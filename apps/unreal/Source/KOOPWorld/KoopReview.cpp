@@ -10,7 +10,7 @@
 void AKoopController::RunReview()
 {
     static const TCHAR* const Names[] = {
-        TEXT("city"), TEXT("river"), TEXT("lamp"), TEXT("entrance"), TEXT("night")
+        TEXT("city"), TEXT("river"), TEXT("lamp"), TEXT("entrance"), TEXT("night"), TEXT("lab")
     };
     if (!GetPawn()) return;
     const double Now = FPlatformTime::Seconds();
@@ -39,6 +39,7 @@ void AKoopController::RunReview()
         bShore = LastView == 1;
         bStudio = LastView == 2 || LastView == 3;
         bEntrance = LastView == 3;
+        bLab = LastView == 5;
         Slot = LastView == 4 ? 39 : 25;
         Day = 0;
         if (bShore && !PrepareShore()) { Fail(TEXT("Invalid shore view")); return; }

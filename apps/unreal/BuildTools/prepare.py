@@ -14,10 +14,11 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import zipfile
 import zlib
 from pathlib import Path
 
-from review import check_capture
+from review import VIEWS, check_capture
 
 PROJECT = Path(__file__).resolve().parents[1]
 UPROJECT = PROJECT / "KOOPWorld.uproject"
@@ -311,9 +312,35 @@ def check_stats(csv):
     ]}
 
 
+def bundle_results(views, report, csv, output):
+    """Collect just this run. Never include project files, editor logs or save games."""
+    ensure(set(views) == {"ko", "en"}, "Missing language")
+    ensure(check_stats(csv)["frames"] == report["frames"], "Frame data changed")
+    safe = ("unreal", "profile", "base", "scene", "language", "system", "architecture",
+            "cores", "memoryGiB", "gpuOrChip", "node", "xcode", "metalCompiler")
+    common = {key: report[key] for key in safe if key in report}
+    series = {}
+    for lang, folder in views.items():
+        item = json.loads((folder / "Review.json").read_text())
+        for key in ("scene", "unreal", "profile", "base"):
+            ensure(item[key] == report[key], "Capture and benchmark mismatch")
+        ensure(item["language"] == lang and item["frames"] == check_capture(folder), "Stale review")
+        series[lang] = item["frames"]
+    with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("Benchmark.json", json.dumps({**common, **check_stats(csv)}, indent=2))
+        bundle.write(csv, "Frames.csv")
+        bundle.writestr("Review.json", json.dumps(series, indent=2))
+        for lang, folder in views.items():
+            for view in VIEWS:
+                bundle.write(folder / (view + ".png"), f"{lang}/{view}.png")
+    with zipfile.ZipFile(output) as bundle:
+        ensure(bundle.testzip() is None, "Invalid local result archive")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review", "benchmark", "package", "all"])
+    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review",
+                                           "benchmark", "package", "all", "evaluate"])
     parser.add_argument("--engine", type=Path, help="Installed Unreal root containing Engine/")
     parser.add_argument("--scene", type=Path, default=INPUT)
     parser.add_argument("--profile", choices=["mini", "full"], default="mini" if SYSTEM == "Darwin" else "full")
@@ -325,13 +352,16 @@ def main():
     ensure([m["Type"] for m in config["Modules"]] == ["Runtime", "Editor"], "Incorrect module configuration")
     root = find_engine(args.engine) if args.action != "verify" else None
     version = engine_version(root) if root else None
-    if args.action == "doctor":
+    evaluate = args.action == "evaluate"
+    if args.action == "doctor" or evaluate:
         print(json.dumps(diagnose(root, pack, args.profile), ensure_ascii=False, indent=2))
+    if args.action == "doctor":
         return
     if args.action != "build":
         meshes = check_pack(pack)
-        if args.action == "verify":
+        if args.action == "verify" or evaluate:
             check_reader(meshes)
+        if args.action == "verify":
             return
     ensure(root and TARGET, "Unreal Editor unavailable. Set UE_ROOT to an installed engine folder.")
     ensure(version[:2] >= [5, 6] and version[0] == 5, "This project targets UE 5.6 or newer 5.x")
@@ -353,6 +383,7 @@ def main():
         preview.extend(["-ResX=2560", "-ResY=1440", "-ExecCmds=sg.ShadowQuality 3,sg.GlobalIlluminationQuality 3,sg.ReflectionQuality 3,r.ScreenPercentage 100"])
     if args.base:
         preview.append("-KoopBase")
+    shared = preview.copy()
     if args.english:
         preview.append("-KoopEnglish")
     def run(*cmd, timeout=None):
@@ -370,29 +401,33 @@ def main():
             text = log.read_text(errors="replace")
             ensure(marker in text and "KOOP_FAILED" not in text, "Missing success marker in " + log.name)
             ensure(not re.search(r"Failed to compile Material.*M_V[0-9]+_", text, re.I), "Material compilation failed")
-    if args.action in ("all", "build"):
+    if evaluate or args.action in ("all", "build"):
         run(builder, "KOOPWorldEditor", TARGET, "Development", "-Project=" + str(UPROJECT), "-WaitMutex",
             *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
-    if args.action in ("all", "bake"):
+    if evaluate or args.action in ("all", "bake"):
         editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
-    if args.action in ("all", "smoke", "play", "review", "benchmark", "package"):
+    if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package"):
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
         ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),
                "Run bake first for this revision")
-    if args.action in ("all", "smoke"):
+    if evaluate or args.action in ("all", "smoke"):
         editor("smoke", "-game", "-KoopVerify", "-unattended", *preview)
     if args.action == "play":
         editor("play", "-game", *preview)
-    if args.action == "review":
+    language = "en" if args.english else "ko"
+    captures = {}
+    for lang in (["ko", "en"] if evaluate else [language] if args.action == "review" else []):
         tag = uuid.uuid4().hex
         directory = PROJECT / "Saved" / "KOOP-Review" / tag
-        editor("review", "-game", "-KoopCapture=" + tag, "-unattended", *preview)
+        editor("review", "-game", "-KoopCapture=" + tag, "-unattended", *shared,
+               *(["-KoopEnglish"] if lang == "en" else []))
         report = {"unreal": version, "profile": args.profile, "base": args.base,
-                  "language": "en" if args.english else "ko", "frames": check_capture(directory),
+                  "language": lang, "frames": check_capture(directory),
                   "scene": hashlib.sha256(runtime.read_bytes()).hexdigest()}
         (directory / "Review.json").write_text(json.dumps(report, indent=2))
-        print("Five game views verified in", directory.relative_to(PROJECT))
-    if args.action == "benchmark":
+        print(len(VIEWS), "game frames checked in", directory.relative_to(PROJECT))
+        captures[lang] = directory
+    if evaluate or args.action == "benchmark":
         csv = PROJECT / "Saved/KOOP-Frames.csv"
         if csv.is_file():
             csv.replace(csv.with_suffix(".previous.csv"))
@@ -402,6 +437,10 @@ def main():
                   "language": "en" if args.english else "ko", **check_stats(csv)}
         (PROJECT / "Saved/KOOP-Benchmark.json").write_text(json.dumps(report, indent=2))
         print(json.dumps(report, indent=2))
+        if evaluate:
+            output = PROJECT / "Saved" / ("KOOP-Results-" + uuid.uuid4().hex[:12] + ".zip")
+            bundle_results(captures, report, csv, output)
+            print("Local results:", output.relative_to(PROJECT))
     if args.action == "package":
         run(automation, "BuildCookRun", "-project=" + str(UPROJECT), "-platform=" + TARGET, "-nop4",
             "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-iostore", "-package", "-archive",

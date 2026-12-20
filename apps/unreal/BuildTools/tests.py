@@ -6,6 +6,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zipfile
 import zlib
 from pathlib import Path
 from unittest.mock import patch
@@ -50,11 +51,41 @@ class LocalTools(unittest.TestCase):
     def test_review(self):
         for i, name in enumerate(review.VIEWS):
             (self.path / (name + ".png")).write_bytes(image(i))
-        self.assertEqual(len(review.check_capture(self.path)), 5)
+        self.assertEqual(len(review.check_capture(self.path)), len(review.VIEWS))
         for candidate in [image(0), image(6)[:-12], image(7, True), bytes(256)]:
             (self.path / "night.png").write_bytes(candidate)
             with self.assertRaises(ValueError):
                 review.check_capture(self.path)
+
+    def test_local_bundle(self):
+        # Test with artificial images and timings, never used as engine results.
+        csv = self.path / "samples.csv"
+        csv.write_text("frame,frame_ms,view\n" + "".join(f"{i},16.67,{i}\n" for i in range(8)))
+        report = {"unreal": [5, 6, 1], "scene": "test", "base": False, "profile": "mini",
+                  "frames": 8, "unknown": str(self.path)}
+        views = {}
+        for lang in ("ko", "en"):
+            folder = self.path / lang
+            folder.mkdir()
+            views[lang] = folder
+            for i, name in enumerate(review.VIEWS):
+                (folder / (name + ".png")).write_bytes(image(i + (10 if lang == "en" else 0)))
+            (folder / "editor.log").write_text("excluded")
+            meta = {**report, "language": lang, "frames": review.check_capture(folder)}
+            (folder / "Review.json").write_text(json.dumps(meta))
+        target = self.path / "result.zip"
+        prepare.bundle_results(views, report, csv, target)
+        with zipfile.ZipFile(target) as result:
+            self.assertEqual(len(result.namelist()), 2*len(review.VIEWS) + 3)
+            self.assertNotIn("ko/editor.log", result.namelist())
+            self.assertNotIn(b"unknown", result.read("Benchmark.json"))
+            self.assertNotIn(b"unknown", result.read("Review.json"))
+            self.assertEqual(result.read("en/city.png"), image(10))
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            prepare.bundle_results(views, {**report, "scene": "other"}, csv, self.path / "bad.zip")
+        (views["ko"] / "river.png").write_bytes(image(31))
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            prepare.bundle_results(views, report, csv, self.path / "bad.zip")
 
     def test_texture_binding(self):
         folder = self.path / "Textures"

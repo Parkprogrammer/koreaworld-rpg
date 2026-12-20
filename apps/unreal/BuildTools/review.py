@@ -1,4 +1,4 @@
-"""Check the five original game frames from a single UE review run, offline."""
+"""Check the original game frames from a single UE review run, offline."""
 from __future__ import annotations
 
 import hashlib
@@ -6,7 +6,7 @@ import struct
 import zlib
 from pathlib import Path
 
-VIEWS = ("city", "river", "lamp", "entrance", "night")
+VIEWS = ("city", "river", "lamp", "entrance", "night", "lab")
 
 
 def image_info(file: Path):
@@ -46,17 +46,18 @@ def image_info(file: Path):
     raw = decoder.decompress(data, h*stride+1)
     require(decoder.eof and not decoder.unused_data and len(raw) == h*stride)
     require(all(f <= 4 for f in raw[::stride]))
-    # Reject blank or repeated scanlines, including transparent captures. A
-    # passing frame still needs human review for art, text and material errors.
+    # Reject uniform scanline payloads. The pixels under the overlay still
+    # require visual review for lighting, font fallback and material errors.
     sample = [raw[y*stride+1:(y+1)*stride] for y in range(0, h, max(1, h//100))]
     require(len(set(sample)) > 8 and len(set(b"".join(sample))) > 16)
-    return {"width": w, "height": h, "sha256": hashlib.sha256(png).hexdigest()}
+    return {"width": w, "height": h, "sha256": hashlib.sha256(png).hexdigest(),
+            "scanlines": hashlib.sha256(raw).hexdigest()}
 
 
 def check_capture(directory: Path):
     frames = {view: image_info(directory / (view + ".png")) for view in VIEWS}
     if len({(row["width"], row["height"]) for row in frames.values()}) != 1:
         raise ValueError("Window size changed during capture")
-    if len({row["sha256"] for row in frames.values()}) != len(VIEWS):
+    if len({row["scanlines"] for row in frames.values()}) != len(VIEWS):
         raise ValueError("Two game views returned identical frames")
     return frames
