@@ -1,0 +1,108 @@
+# 한국 전역 PC 전환 / Bringing the whole game to PC
+
+[한국어](#한국어) | [English](#english) | [실행 명령 / Commands](#commands)
+
+## 한국어
+
+제주에서 식사를 마친 시민이 일을 하고 서울로 이동해 지하철을 타고 귀가한다. 어느 화면으로 접속해도 같은 사람에게 같은 영수증과 남은 임금, 집, 소지품, 약속이 남아야 한다. 이 과정을 반복해서 확인할 수 있어야 PC판을 정식으로 연다. 여행과 날짜, 신의 권능, 사람을 바꾸는 규칙, 행정과 경제, 지도 전체가 범위에 든다. 번동은 변화를 재현하는 고정 검사 장소다.
+
+### 지금 실행하는 네 가지 경로
+
+| 경로 | 지금 할 수 있는 일 | 확인해야 할 경계 |
+|---|---|---|
+| 배포 웹 | 기존 게임을 브라우저에서 플레이 | PC 코드, 파일, 네이티브 요청이 없어야 한다. 웹의 프레임과 전송량을 독립 측정한다. |
+| [전국 로컬 검증판](../tools/pc/world/README.md) | 검증한 웹 빌드 전체를 PC에 두고 같은 동작을 오프라인으로 반복 | 웹 UI와 WebGL을 쓴다. 온라인 전용 자료와 계정은 포함하지 않는다. 로컬 저장은 주소별로 분리된다. |
+| [Godot](../tools/pc/README.md) | 번동 독립 조작, 시민과 경제 실험, 변환한 모델 비교 | 전국 장면 검사 도구는 변환 좌표, 카메라와 재질 입력을 검토한다. 실제 언리얼의 화질이나 성능과는 다르다. |
+| [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ 프로젝트에서 기본 장면, 17개 지역의 개발용 자유 시점과 로컬 게임에 연결하는 실험을 준비 | 엔진을 설치한 기기에서 컴파일, 입력, 화면, 프레임, 패키지를 확인해야 한다. 브라우저 없이 모든 규칙과 UI를 독립 실행하는 Steam판은 후속 단계다. |
+
+### 같은 결과, 독립된 표현
+
+1. **한 세션에 판정 주체는 하나다.** 오늘은 원본 JS가 플레이어 이동, 충돌, 승차, 고용, 지불, 시간, 소유권을 계산한다. 기존 모듈을 읽는 Node 재생과 일회용 Chromium에서 같은 입력과 결과를 비교한다. 언리얼 연결 실험은 그 세션의 두 번째 시점이다. 언리얼이 별도로 임금을 주거나 소지품을 기록하지 않는다.
+2. **판정과 표현의 빈도를 분리한다.** 사람이 보이지 않아도 시간, 급여 구간과 약속은 흘러간다. 화면이 느리면 과거 그림을 건너뛸 수 있다. 지불과 보상은 안정적인 행동 ID로 중복을 거부하고 재접속 시 거래를 복구하는 것이 출시 조건이다. 해상도, 군중 표시 수, 반사와 옷 시뮬레이션은 저장하지 않는다.
+3. **거리와 실내를 이어 준다.** 외부는 1 km 좌표를 기준으로 500 m 청크 네 개씩 변환한다. 실제 지형, 도로, 건물, 교량과 식재 제외 자료는 원본 작업자가 읽는다. 오프라인 지형, 건물 치수와 색, 내부 구조는 자료에 따라 추정이다. 집이나 매장에서는 해당 장면의 가구와 등 위치를 별도로 읽는다. 장식 변경에 플레이 판정이 따라붙지 않도록 출입구, 바닥, 상호작용 지점과 충돌은 기존 게임이 소유한다.
+4. **PC 표현을 웹 사양에 고정하지 않는다.** 기본 GLB, 차량 팩, 군중 자세를 즉시 사용하고, 검증된 상세 모델과 언리얼 자체 에셋을 하나씩 덮어쓴다. 고해상도 외장재, 실내 배치, 스켈레탈 리그, 다중 모니터, 전용 관찰 도구와 대형 시뮬레이션 실험은 독립 설계한다. 구조물의 출입구 변경, 노면 상태에 따른 제동 변화처럼 플레이 결과가 달라지면 두 판에 공통 명령과 재생을 먼저 추가한다. 아직 호환되지 않는 실험에는 별도 저장 공간을 쓴다.
+5. **다음 단계에서 공통 실행 환경을 분리한다.** DOM, Three.js 객체와 브라우저 저장을 사용하는 부분에 시간, 저장소, 지형, 경로 탐색, 난수, 명령 전달 인터페이스를 둔다. 기능별로 기존 실행과 둘 다 돌려 결과를 비교한 뒤 같은 JS 규칙을 로컬 또는 서버 한 곳에서 실행한다. 배포 클라이언트는 인증된 명령, 상태 변화와 지역 구독만 교환한다. 현재의 임시 Chromium, 파일 연결은 개발 검사 용도다.
+
+### 기능별 인수 조건
+
+| 계통 | 지금 비교하는 것 | 출시 전에 더 확인할 것 |
+|---|---|---|
+| 시간과 시민 | 한국 날짜, 휴일, 121개 권역 가상 배역, 직업별 일정과 급여 구간 | 같은 사람을 다른 기기에서 이어 할 때 직장, 가족, 기억, 관계와 예약의 연속성 |
+| 경제, 소비 | 17개 시도 모형, 급여 재생, 점심 주문, 취소, 지갑, 영수증과 재시작 | 재고, 세금, 주거와 자산의 원자적 거래, 장기 부재와 재전송 |
+| 이동, 날씨 | 도보, 운전, 비행, 날씨, 서울 전철, 부산 환승역 도장, 제주 이동 | 교통편 간 환승, 열차 보상, 주유와 충전, 차량 피해, 순간 이동과 국경 확인 |
+| 집, 상점 | 식사, 집 안 조명, 편의점 진입과 복귀, 가구 형상과 광원 | 가족과 점원의 동작, 수납, 방 편집, 방 안의 모든 상호작용 |
+| 여행, 권능 | 좌표, 여정 코드, 오프라인 인물 사본과 충돌 거부 | 퀘스트와 능력의 전체 진행, 인물 전환 시 계정 및 기기 상태 분리, 우주와 시간 실험 |
+| 온라인과 Steam | 비공개 로컬 세션, 출처 및 배포 경로 분리 | 협동, 서버 재시작, 모드와 DLC 권한, Steam Cloud 충돌, 입력 장치, 서명과 배포 허가 |
+
+검사 항목은 표본이다. 인구와 경제는 모형 추정이다. 모든 장소, 기능, 언어, 하드웨어에서 통과했다고 해석하지 않는다. [인물별 저장](GOD-BODY.md)과 [호환 계약](CLIENTS.md#life)을 함께 읽는다.
+
+## English
+
+A citizen eats in Jeju, works, travels to Seoul, rides the metro and goes home. Across screens that same person must keep the same receipt, remaining wages, property, inventory and appointments. Repeating that journey across both platforms is a release gate. All regions, travel, time, powers, switching bodies, public services and the economy are in scope. Beon is the fixed regression site.
+
+### Paths available today
+
+| Path | Scope | Boundary |
+|---|---|---|
+| Public web client | Play the existing game in a browser | No PC code, files or native requests. Measure web frame time and transfer independently. |
+| [Local Korea playtest](../tools/pc/world/README.md) | Replay the entire web release from verified local files | Uses the web UI and WebGL. Online-only data and accounts are excluded. Each local origin has separate storage. |
+| [Godot](../tools/pc/README.md) | Independent Beon controls, citizen and economic experiments, asset comparison | The regional inspection tool checks converted coordinates, cameras and material inputs. Its images and performance do not represent Unreal. |
+| [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ project for the default scene, free inspection of 17 examples and a second viewport linked to local play | Verify compilation, controls, images, timing and packaging with the installed engine. A self-contained Steam client with native controls for every system is a later milestone. |
+
+### Shared outcomes, independent presentation
+
+1. **One authority per session.** Original JS owns movement, collision, travel, employment, payment, time and ownership. Compare the same inputs through Node and temporary Chromium sessions using the existing modules. The Unreal experiment views one local session. It cannot issue another wage payment or write inventory.
+2. **Separate game time from rendering.** Schedules, paid intervals and appointments continue out of sight. A slow viewer can skip pictures. A release must reject duplicate purchases or rewards by stable action ID and recover transactions on reconnect. Never save display density, resolution, reflection or cloth simulation settings as character state.
+3. **Connect streets and interiors.** Each 1 km outdoor tile uses four 500 m chunks. Use the game's terrain, roads, buildings, bridges and tree exclusion data. Offline relief, building dimensions, colours and interiors can be estimates. At home or inside a shop, read furniture geometry and lighting separately. Doors, floors, interaction anchors and collision remain with the game.
+4. **Give PC its own rendering budget.** Start with ordinary GLBs, vehicle packs and crowd poses, then replace verified assets one at a time. Design high-resolution surfaces, rooms, skeletal rigs, multiple monitors, inspection controls and large simulations independently. If a new door or wet braking changes gameplay, introduce the common command and replay across clients first. Keep incompatible experiments on separate saves.
+5. **Extract the shared runtime incrementally.** Isolate clocks, storage, terrain, routing, randomness and commands where rules depend on DOM, Three.js or browser persistence. Compare each extraction with current play before moving the same JS rules to one local or remote authority. Production clients should exchange authenticated commands, state changes and region subscriptions. The current private Chromium session and file exchange are development tools.
+
+### Acceptance by system
+
+| System | Compared now | Before release |
+|---|---|---|
+| Time and people | Korean dates, holidays, synthetic roles in 121 areas, schedules and wage intervals | Employment, family, memory, relationships and appointments survive a device change |
+| Economy and purchases | Models for 17 regions, wages, lunch, cancellation, wallet, receipts and reload | Atomic inventory, tax, home and asset transactions, long absences and retries |
+| Travel and weather | Walking, driving, flight, weather, Seoul train ride, Busan interchange stamp, Jeju travel | Intermodal routes, rail rewards, fuel, charging, damage, teleport and frontier confirmation |
+| Homes and shops | Eating, lights, entering a convenience store, returning outside, furniture and lamps | Household and staff animation, storage, editing rooms, every indoor action |
+| Journey and powers | Coordinates, journey codes, copied character records and conflict rejection | Full quest and power progression, body, account and device separation, space and timeline experiments |
+| Online and Steam | Private local sessions, attribution and separate delivery | Cooperative play, server restarts, mods, DLC, cloud conflicts, controllers, signing and distribution rights |
+
+These checks are samples. People and the economy are model estimates. Coverage varies across locations, features, languages and hardware. Read [body ownership](GOD-BODY.md) and the [save contract](CLIENTS.md#life).
+
+## Commands
+
+루트에서 Node 22, Python 3.9 이상, C++17 이상, Playwright Chromium으로 실행한다. Node에서 C++ 도구를 호출할 때는 C++20을 지원하는 `c++` 또는 `CXX`가 필요하다. 로컬 서비스는 Python 표준 라이브러리를 사용한다. 대규모 팩과 전국 순회는 수동 검사로 둔다.
+
+Run at the repository root with Node 22, Python 3.9+, a C++ compiler and Playwright Chromium. Use C++17 for the portable reader and a C++20-capable `c++` or `CXX` for the Node harness. The local service uses the Python standard library. Large packs and exhaustive surveys are manual.
+
+```sh
+npm ci
+npm run test:clients
+npm run test:world
+npm run pc:world
+npm run pc:world:check
+npm run pc:world:play
+python3 tools/pc/world/archive.py release
+node tools/pc/world/nation.mjs < tools/pc/beon.json
+node tools/pc/world/survey.mjs
+node tools/pc/world/region.mjs 35.1578 129.0592
+```
+
+- `pc:world`는 새 배포 빌드의 모든 파일을 `out/pc-world/World.zip`으로 묶고 바이트 단위로 대조한다. `release`는 원본 주소, 시작 도구와 고지를 포함하는 `KO-OP-Korea.zip`을 만든다. `pc:world:check -- --capture out/pc-capture`로 게임의 임시 검증 세션에서만 화면과 이진 입력을 남긴다. 다른 사람의 저장 기록이나 채팅을 입력하지 않는다.
+- `pc:world` packages a fresh release build under `out/pc-world/World.zip` and compares each file byte for byte. `release` writes `KO-OP-Korea.zip` including source reference, launcher and notices. Use `pc:world:check -- --capture out/pc-capture` with npm run to preserve frames and screenshots only from the temporary test session. Never supply another person's records or chat.
+
+```sh
+npm run pc:atlas
+npm run test:unreal
+npm run pc:archive -- Unreal
+python3 apps/unreal/BuildTools/prepare.py doctor
+python3 apps/unreal/BuildTools/prepare.py build
+python3 apps/unreal/BuildTools/prepare.py bake
+python3 apps/unreal/BuildTools/prepare.py visit --place jeju --period evening
+npm run pc:link -- --editor "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor"
+```
+
+컴퓨터별 명령과 변환 도구, 메모리 선택, 지도 및 에셋의 확인 범위는 [언리얼 안내](../apps/unreal/README.md#korea)에 있다. 운영 웹은 이 도구와 생성물을 가져오지 않는다.
+
+The [Unreal guide](../apps/unreal/README.md#korea) covers platform commands, art conversion, memory profiles, map and asset coverage. The live web client never imports these tools or outputs.

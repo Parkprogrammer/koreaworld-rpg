@@ -1,0 +1,110 @@
+// Portable checks on disposable state. Run under Node, never in the player.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { snapshot } from '../bridge.mjs';
+import { regions, nation, residents } from './nation.mjs';
+import { shift } from './shift.mjs';
+import { accrue, paidIv, noteAdvance, workPay } from '../../../public/npc/life-pay.js';
+
+const root = new URL('../../../public/', import.meta.url);
+const menu = JSON.parse(readFileSync(new URL('data/city-interact.json', root)));
+const sample = JSON.parse(readFileSync(new URL('../beon.json', import.meta.url)));
+const now = sample.utcMs;
+const provinces = [...new Set(regions.map(r => r.sido))];
+function memory() {
+  const rows = new Map();
+  return { get length() { return rows.size; }, getItem: k => rows.get(k) ?? null,
+    setItem: (k, v) => rows.set(k, String(v)), removeItem: k => rows.delete(k) };
+}
+
+export async function compareShifts(browser, url) {
+  const existing = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const page = browser && await browser.newPage({ timezoneId: 'America/Los_Angeles' });
+  try {
+    if (page) {
+      await page.route('**/*', route => {
+        const path = route.request().url();
+        if (!path.startsWith(url)) return route.abort();
+        if (path === url + 'test') return route.fulfill({ contentType: 'text/html', body: '<title>KO-OP</title>' });
+        return route.continue();
+      });
+      await page.goto(url + 'test');
+    }
+    let tested = 0;
+    for (const province of provinces) {
+      const area = regions.find(r => r.sido === province);
+      const resident = residents(area.key, now).find(n => {
+        const work = n.plan.find(b => b[2] === 'work_focus');
+        return work && work[1]-work[0] >= 1 && n.plan.some(b => b[2] === 'lunch_local' && b[0] >= work[1]);
+      });
+      assert.ok(resident, province);
+      Object.defineProperty(globalThis, 'localStorage', { value: memory(), configurable: true });
+      const input = { resident, menu, now, openingWon: 30000 };
+      const pc = await shift({ ...input, root: root.href });
+      assert.ok(Math.abs(pc.hours - 1) < 1e-12);
+      assert.equal(pc.duplicateHours, 0);
+      assert.equal(pc.wage, pc.rate);
+      assert.equal(pc.closingWon, pc.openingWon + pc.wage - pc.item[1]);
+      assert.equal(pc.receipts.length, 1);
+      assert.equal(pc.receipts[0][2], pc.item[1]);
+      assert.equal(pc.completed, true);
+      if (page) {
+        await page.evaluate(() => localStorage.clear());
+        const game = await page.evaluate(shift, { ...input, root: url });
+        assert.deepEqual(game, pc, province);
+      }
+      tested++;
+    }
+    console.log('[PASS]', tested, 'shifts, lunch orders and reloads in', page ? 'Chromium and Node' : 'Node');
+  } finally {
+    if (existing) Object.defineProperty(globalThis, 'localStorage', existing);
+    else delete globalThis.localStorage;
+    await page?.close();
+  }
+}
+
+export function replayAll() {
+  const seen = new Set();
+  let worked = 0;
+  for (const region of regions) for (const n of residents(region.key, now)) {
+    assert.ok(!seen.has(n.uuid), 'citizen shared across areas');
+    seen.add(n.uuid);
+    const work = n.plan?.find(t => t[2] === 'work_focus' && t[1] - t[0] >= 1);
+    if (!work) continue;
+    const [a,b] = work, ls = memory();
+    const first = accrue({ hrs: 0, h: a }, a + 1, b-a);
+    noteAdvance(workPay(n,first.hrs).won, ls, 'work', first.iv);
+    const old = first.iv.map(span => span.map(t => +t.toFixed(3)));
+    for (const pd of [paidIv('work', ls), old]) {
+      const next = accrue({ hrs: 0, h: a, pd }, a + 1, b-a);
+      assert.equal(next.hrs, 0, 'duplicate work for ' + n.uuid);
+    }
+    worked++;
+  }
+  const full = nation(sample);
+  assert.equal(full.count, seen.size);
+  assert.ok(worked > 0);
+  assert.equal(provinces.length, 17);
+  assert.deepEqual(new Set(full.economy.map(r => r.sido)), new Set(provinces));
+  assert.deepEqual(full.national, snapshot(sample).economy);
+  const policy = { ...sample, timeline: [{ week: 1, patch: { minWage: 12000 } }] };
+  const local = nation({ ...policy, province: '제주' });
+  assert.deepEqual(local.national, snapshot(policy).economy);
+  assert.ok(local.count > 0 && local.count < full.count);
+  assert.equal(local.economy.length, 1);
+  assert.throws(() => nation({ ...sample, province: 'invalid' }));
+  assert.throws(() => nation({ ...sample, timeline: [{ week: 2, patch: {} }, { week: 1, patch: {} }] }));
+  assert.throws(() => nation({ ...sample, utcMs: -1 }));
+  const weekEnd = nation({ ...sample, province: '부산', utcMs: Date.parse('2026-12-19T15:00Z') });
+  assert.equal(weekEnd.kst.date, '2026-12-20');
+  assert.equal(weekEnd.kst.rest, true);
+  assert.equal(weekEnd.kst.hour, 0);
+  console.log('[PASS]', regions.length, 'areas,', seen.size, 'synthetic roles,', worked, 'wage replays per ledger format');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  replayAll();
+  await compareShifts();
+}

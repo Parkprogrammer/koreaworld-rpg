@@ -10,7 +10,7 @@ import { simulateDay } from './bridge.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-export function stageScene(out) {
+export function stageScene(out, extraIds = []) {
   const scene = 'seoul_5_-8';
   const json = p => JSON.parse(readFileSync(join(root, p)));
   const input = json('tools/pc/beon.json'), metadata = json('out/pc/tiles/' + scene + '.json');
@@ -30,8 +30,9 @@ export function stageScene(out) {
   };
   const assets = {};
   // Stage the base even if an optional model is already available. Each can be removed independently.
-  for (const id of new Set([light, entrance, ...layout.instances.concat(trees).map(i => i.asset)])) {
+  for (const id of new Set([light, entrance, ...layout.instances.concat(trees).map(i => i.asset), ...extraIds])) {
     const asset = catalog.assets[id];
+    if (!asset?.base) throw Error('Missing web fallback for ' + id);
     assets[id] = {};
     for (const tier of tiers) if (asset[tier]) {
       const result = resolveAsset(asset, tier);

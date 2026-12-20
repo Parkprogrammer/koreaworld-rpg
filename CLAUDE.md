@@ -14,6 +14,8 @@
 - [클라이언트 설계](docs/CLIENTS.md#한국어)와 AGENTS.md의 브라우저, PC 호환 규칙을 따릅니다. 시민, 경제, 시간, 행동, 충돌, 저장은 공유하고 UI, 카메라, 렌더링은 독립적으로 개발합니다. 화질별로 시뮬레이션을 복제하지 않습니다. 공통 동작이나 변환 규칙을 바꾸면 `npm run test:clients`의 재생 사례도 맞추고 결과를 대조합니다.
 - 웹 GLB 하나로 PC 기본 단계까지 지원합니다. 추가 모델은 같은 ID와 기준점으로 별도 팩에서 교체합니다. PC 전용 코드와 파일은 웹 번들, public, 사전 로딩에서 제외합니다. 관련 변경은 `node tools/pc/catalog.mjs`, `node tests/pc-compat.mjs`로 확인합니다.
 - [언리얼](apps/unreal/README.md)을 고사양 개발 대상으로, [Godot](tools/pc/README.md)을 독립 검증판으로 둡니다. PC 장면 변경은 `npm run pc:unreal && npm run test:unreal`, `npm run pc:native && npm run test:pc-native`로 대조하고 실제 에디터, 기기 검증과 구분합니다. 호환되지 않는 새 동작과 저장 실험은 공유 월드에서 격리합니다.
+- 호환 기준은 [전국 게임](docs/PC-WORLD.md#한국어)입니다. 번동은 반복 검증 장소입니다. 판정은 한 곳에서 실행하고 지역 이동, 인물 전환, 취소와 재시작 후 결과를 비교합니다. PC 연결과 플레이 변경은 AGENTS.md의 전국 검사 절차를 따릅니다.
+- Follow the [whole-game contract](docs/PC-WORLD.md#english). Beon is one sample. Run decisions once and check travel, actor switches, cancellation and reload. Apply the nationwide checks from AGENTS.md when changing the PC link or gameplay.
 
 ## 1. 지형, 도로, 건물, 상가 변경 전
 - `.claude/skills/real-world-reconstruction/SKILL.md`를 읽고 따릅니다 (도로: `references/urban-roads.md`, 상가와 간판: `references/urban-commerce.md`).

@@ -8,7 +8,7 @@
 
 번동에서 시민 한 명이 다리를 건너 점심을 산다. 휴대폰에서는 지도를 열고 그 사람을 따라간다. PC에서는 창문 너머로 식당 주방이 보이고, 지나가는 버스의 물보라가 인도에 닿는다. 옆 모니터에는 동네의 상권과 가계 지출이 함께 보인다. 두 화면에서 누가 어느 가게에서 얼마를 썼는지, 언제 다리를 건넜는지, 주인과의 관계가 어떻게 변했는지는 같다. 이것이 두 판의 출시 기준이다.
 
-**오늘 실행할 수 있는 범위**는 [웹 게임과 기존 앱](../apps/README.md), 번동을 불러오는 [Godot 검증판](../tools/pc/README.md), 같은 장면과 규칙을 쓰는 [언리얼 5 C++ 프로젝트](../apps/unreal/README.md)와 [제작 도구](#tools)다. Godot에서는 도시 탐사, 날짜와 임금 실험, 모델 비교, 위치 교환을 확인할 수 있다. 언리얼은 현지 엔진으로 빌드하고 검증할 소스 단계다. 시민의 하루와 경제 계산은 기존 JS가 담당한다. 웹에서는 여정 도장을 옮길 수 있다. 개발 도구는 별도로 제공한 오프라인 [인물 상태](#life)도 변환한다. 전체 저장, 실시간 동기화, 상점 구매, 운전과 Steam 출시는 아래 단계에서 다룬다.
+**[전환 범위는 게임 전체다](PC-WORLD.md#한국어)**. [웹 게임과 기존 앱](../apps/README.md), [전국 로컬 검증판](../tools/pc/world/README.md)은 원래 게임을 실행한다. [Godot 검증판](../tools/pc/README.md)은 번동에서 독립 조작과 모델 교체를 검증한다. [언리얼 5 C++ 프로젝트](../apps/unreal/README.md#korea)는 17개 시도 검증 장면과 전국 지도, 실내, 교통, 인물 상태를 원본 세션에서 읽는 개발 경로를 제공한다. 실제 에디터에서 빌드하고 검증해야 한다. [제작 도구](#tools)와 [오프라인 인물 기록](#life)은 여정 도장과 별도로 쓴다. 전체 저장 동기화, 모든 조작의 독립 실행과 Steam 출시는 단계별로 검증한다.
 
 ### 기능을 추가하는 사람의 판단 기준
 
@@ -64,7 +64,7 @@ PC 품질 목표는 확장 가능하게 둔다. 초기 제안은 고급 사양 1
 
 A citizen crosses the Ui stream for lunch in Beon-dong. Follow them on a phone map. On PC, see into the kitchen, watch a bus spray the pavement and compare household spending with shop income on another monitor. Identity, time of crossing, the purchase amount, the receipt and the relationship with the shopkeeper must agree.
 
-**Current scope.** The [existing desktop shell](../apps/README.md) runs the web client. The [Godot preview](../tools/pc/README.md) loads Beon, compares models, exchanges locations and supports day and wage experiments. The [Unreal 5 project](../apps/unreal/README.md) is source to build and validate with a local engine. The [tools](#tools) stage one scene and reuse the original JS rules for citizens and the national economy. The web game exports journey stamps. A developer tool can also stage separately supplied [offline body records](#life). Full saves, real-time synchronization, purchases, driving and Steam release are milestones below.
+**[The whole game is in scope](PC-WORLD.md#english).** The [existing desktop shell](../apps/README.md) and [local Korea test](../tools/pc/world/README.md) run the original game. The [Godot preview](../tools/pc/README.md) checks independent controls and asset substitution in Beon. The [Unreal 5 project](../apps/unreal/README.md#korea) stages 17 inspection areas and an experimental link to the original game for travel, interiors, traffic and people. It needs a build and verification in a local editor. Use the [tools](#tools) and [offline character records](#life) separately from journey stamps. Complete save sync, independent controls for every feature and Steam distribution are later milestones.
 
 ### Decide where a change belongs
 
