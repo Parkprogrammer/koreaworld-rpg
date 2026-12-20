@@ -142,6 +142,46 @@ pool.free(terr1);
 pool.free(terrStep.value);
 console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 terrain widening and visibility');
 
+// Interleaved cancellations create gaps of different sizes in the vertex
+// and index buffers. Verify first-fit offsets and full coalescing in both.
+{
+  const isolated = createShellPool(new Group(), new Scene());
+  const slot = i => isolated.prepare('wall', material, true, true, {
+    ...pack(3 * (1 + i % 9)), pos: new Float32Array(3 * (3 + i % 7))
+  }, new Object3D(), false).next().value;
+  const ranges = Array.from({length: 97}, (_, i) => slot(i));
+  const { page } = ranges[0];
+  const end = list => list.at(-1)[0] + list.at(-1)[1];
+  const v = end(page.vf), x = end(page.xf);
+  const gaps = (offset, size, capacity) => {
+    const out = [];
+    let last = 0;
+    for (const h of [...page.ranges].sort((a, b) => a[offset] - b[offset])) {
+      assert.ok(h[offset] >= last);
+      if (h[offset] > last) out.push([last, h[offset] - last]);
+      last = h[offset] + h[size];
+    }
+    if (last < capacity) out.push([last, capacity - last]);
+    return out;
+  };
+  for (let i = 0; i < ranges.length; i++) {
+    const h = ranges[i * 41 % ranges.length];
+    assert.equal(h.page, page);
+    isolated.free(h);
+    assert.deepEqual(page.vf, gaps('vs', 'nv', v));
+    assert.deepEqual(page.xf, gaps('is', 'ni', x));
+    if (i % 6 === 0) {
+      const a = page.vf.find(f => f[1] >= h.nv)[0], b = page.xf.find(f => f[1] >= h.ni)[0];
+      const j = slot(i * 41 % ranges.length);
+      assert.deepEqual([j.vs, j.is], [a, b]);
+      isolated.free(j);
+    }
+  }
+  assert.deepEqual(page.vf, [[0, v]]);
+  assert.deepEqual(page.xf, [[0, x]]);
+  assert.equal(isolated.pending, 0);
+}
+
 // Charge GL bytes across both passes and all materials. A partial stream or
 // rebased index tail never contributes a draw, even if its slot is reused.
 {

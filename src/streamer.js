@@ -1257,7 +1257,7 @@ export function buildHLODMesh(scene, buf) {
   });
   const im = Object.assign(new THREE.InstancedMesh(geo, mat, blocks.length), { frustumCulled: false });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  const byC = new Map(), refs = new Uint8Array(blocks.length), hidden = new Map(), cMsk = new Set();
+  const byC = new Map(), refs = new Uint8Array(blocks.length), hidden = new Array(blocks.length), spare = [], cMsk = new Set();
   const ckOf = (tx, tz) => (tx + 32768) * 65536 + tz + 32768;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i], yaw = b.yaw || 0;
@@ -1276,9 +1276,17 @@ export function buildHLODMesh(scene, buf) {
     for (const idx of list) {
       if (wh ? refs[idx]++ : --refs[idx]) continue;
       const o = idx * 16;
-      // Save just the covered footprints, not a second full-city matrix set.
-      if (wh) { hidden.set(idx, arr.slice(o, o + 11)); arr.fill(0, o, o + 11); }
-      else { arr.set(hidden.get(idx), o); hidden.delete(idx); }
+      // Reuse basis storage across tiles, keeping the last reference to
+      // a straddling tower until both sides have left the detailed view.
+      if (wh) {
+        const basis = hidden[idx] = spare.pop() || new Float32Array(11);
+        for (let j = 0; j < 11; j++) { basis[j] = arr[o + j]; arr[o + j] = 0; }
+      } else {
+        const basis = hidden[idx];
+        arr.set(basis, o);
+        hidden[idx] = null;
+        if (spare.length < 512) spare.push(basis);
+      }
       dirty(idx);
       ch = true;
     }

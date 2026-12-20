@@ -35,8 +35,25 @@ const take = (F, n) => {
   return -1;
 };
 const give = (F, s, n) => {
-  F.push([s, n]); F.sort((a, b) => a[0] - b[0]);
-  for (let i = F.length; --i;) if (F[i - 1][0] + F[i - 1][1] === F[i][0]) F[i - 1][1] += F.splice(i, 1)[0][1];
+  // take() keeps the list ordered. A released interval can only touch its
+  // two neighbours, even if several generations retire on the same frame.
+  let lo = 0, hi = F.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (F[mid][0] < s) lo = mid + 1;
+    else hi = mid;
+  }
+  const prev = F[lo - 1], next = F[lo];
+  if (prev && prev[0] + prev[1] === s) {
+    prev[1] += n;
+    if (next && s + n === next[0]) {
+      prev[1] += next[1];
+      F.splice(lo, 1);
+    }
+  } else if (next && s + n === next[0]) {
+    next[0] = s;
+    next[1] += n;
+  } else F.splice(lo, 0, [s, n]);
 };
 
 // Keep the hot typed-array loop out of the resumable generator.

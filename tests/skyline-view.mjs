@@ -68,6 +68,18 @@ check(137, 730, 400, 2.33, -.52, 1.76);
 check(-8000, 1530, -2432, -2.52, -1.18);
 for (let tx = -2; tx < 3; tx++) for (let tz = -5; tz < 2; tz++) setChunkMasked(tx, tz, false);
 assert.deepEqual(initial, a);
+// Return and reuse storage in different orders, including buildings that
+// stay partly masked through each pass. Preserve the exact float matrices.
+for (const dir of [1, -1]) {
+  for (let tx = -5; tx < 5; tx++) for (let tz = -3; tz < 4; tz++) {
+    setChunkMasked(tx * dir, tz, true);
+    setChunkMasked((tx - 3) * dir, tz, false);
+  }
+  check(0, 280, 0, dir * 1.2, -.12);
+  for (let tz = 3; tz >= -3; tz--) for (let tx = 4; tx >= 2; tx--)
+    setChunkMasked(tx * dir, tz, false);
+  assert.deepEqual(initial, a);
+}
 check(0, 280, 0, 0, -.1);
 scene.onBeforeRender(null, scene, new T.ArrayCamera());
 assert.equal(draw.count, mesh.count);
