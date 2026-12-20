@@ -85,10 +85,14 @@ function collect(out,{dv,counts},ox,oz,x,z,r,border,guards) {
   }
 }
 
-export async function hdNear(x,z,r,border,guards) {
+export async function hdNear(x,z,r,onMissing,border,guards) {
   const out=Object.fromEntries(names.map(k=>[k,[]]));
   if (!Number.isFinite(x+z+r) || r<0 || r>2000) return out;
-  const ids=await (index ??= get('index.json').catch(()=>{ index=null; return {}; }));
+  const ids=await (index ??= get('index.json').then(ids=>{
+    if (!ids || typeof ids!=='object' || Array.isArray(ids)) throw Error('Invalid HD road index');
+    return ids;
+  }).catch(()=>{ index=null; return null; }));
+  if (!ids) { onMissing?.('index'); return out; }
   // Determine tile ownership using segment centres, filter on first point.
   const reach=r+40, jobs=[];
   for (let i=Math.floor((x-reach)/2000); i<=Math.floor((x+reach)/2000); i++)
@@ -98,6 +102,7 @@ export async function hdNear(x,z,r,border,guards) {
     }
   for (const [t,i,j] of await Promise.all(jobs)) {
     if (t) collect(out,t,i*2000,j*2000,x,z,reach,border,guards);
+    else onMissing?.(i+'_'+j);
   }
   return out;
 }
@@ -330,7 +335,7 @@ async function surveyLines({tx,tz}) {
 export async function hdChunk(m) {
   const border=[],guards=[];
   const [{stops,crossings,bumps,lanes,links},paint,city,survey]=await Promise.all([
-    hdNear(500*m.tx+250,500*m.tz+250,250,border,guards),paintChunk(m).catch(()=>null),
+    hdNear(500*m.tx+250,500*m.tz+250,250,null,border,guards),paintChunk(m).catch(()=>null),
     cityLines(m).catch(()=>null),surveyLines(m).catch(()=>null)
   ]);
   if(survey?.raised?.length && guards.length) {
