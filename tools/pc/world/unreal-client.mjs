@@ -34,8 +34,8 @@ export function launchUnreal({exe,args},folder,radius,budget) {
   // Only the live development client receives these overrides. UE graphics
   // console variables stay adjustable independently from simulation density.
   if (budget?.level) {
-    const [street,car]=[[120,52],[120,52],[200,92],[320,150]][budget.level];
-    options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car);
+    const [street,car,walkers]=[[120,52,0],[120,52,12],[200,92,32],[320,150,64]][budget.level];
+    options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car+',r.KOOP.CrowdRigCount '+walkers);
   }
   return spawn(exe,options,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius))},
     stdio:'inherit',shell:false});

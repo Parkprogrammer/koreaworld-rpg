@@ -1,0 +1,115 @@
+// Optional data on a private, local Development link. A consumer must
+// advertise a capability for this session before receiving its first block.
+// A legacy consumer always gets an unmodified KWF4, including indoor frames.
+import { statSync,readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { writeFade } from '../../../public/npc/gait.js';
+import { encodeFrame,publish } from './protocol.mjs';
+
+export const capabilities=Object.freeze({gait:1});
+const rowBytes=48*20*12*2;
+export async function rigTable(session) {
+  const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
+  const head=Buffer.alloc(16),records=[head],names=new Set();
+  head.write('KGC1');
+  head.writeUInt32LE(session,4);
+  if (!session || !Number.isInteger(session)) throw Error('Missing session');
+  for await (const {body,bones,poses,index,node,prim} of citizenRigs()) {
+    if (!/^kr-[a-z-]{1,22}$/.test(body.id) || names.has(body.id) || names.size>=32 ||
+        bones.quantScale!==2048 || node.getWorldMatrix().some((v,i)=>v!==Number(i%5===0)))
+      throw Error('Unexpected crowd rig');
+    names.add(body.id);
+    const mesh=encodeMesh(node,prim),key=Buffer.alloc(40);
+    key.write(body.id);
+    key.writeUInt32LE(mesh.length,32);
+    // The wrist on these models carries the bag in the original gait shader.
+    key.writeUInt32LE(Number([1,3,8].includes(index)),36);
+    records.push(key,mesh,poses.subarray(index*rowBytes,(index+1)*rowBytes));
+  }
+  if (!names.size) throw Error('Missing crowd');
+  head.writeUInt32LE(names.size,8);
+  return Buffer.concat(records);
+}
+
+export function gaitBlock(frame) {
+  if (!frame.gait?.length || !frame.actors.length) return;
+  const rows=Buffer.alloc(frame.gait.length*20);
+  let index=-1;
+  // Let the web module compute the outgoing pose, clip wrap and weight.
+  // Each archetype in the wire format owns its own local 48 row table.
+  const attr={
+    setZ(k,z) {rows.writeFloatLE(z,k+16);},
+    setXYZ(k,x,y,z) {
+      rows.writeFloatLE(x,k+8);
+      rows.writeUInt32LE(y,k+12);
+      rows.writeFloatLE(z,k+16);
+    }
+  };
+  for (const [i,row] of frame.gait.entries()) {
+    const [actor,fraction,fadeMode,phase,weight]=row;
+    const a=frame.actors[actor],k=i*20;
+    if (!Number.isInteger(actor) || actor<=index || a?.[1]!=='citizen' ||
+        !(Number.isFinite(fraction) && fraction>=0 && fraction<1)) throw Error('Invalid citizen phase');
+    index=actor;
+    rows.writeUInt32LE(actor,k);
+    rows.writeFloatLE(fraction,k+4);
+    if (fadeMode==null || weight==null || weight===0) continue;
+    if (![-3,-2,-1,0,1,2].includes(fadeMode) || !Number.isFinite(weight) || weight<0 || weight>1 ||
+        !Number.isFinite(phase??0)) throw Error('Invalid citizen transition');
+    if (Math.fround(weight)===0) continue;
+    const fadePhase=(phase??0)-Math.floor(phase??0);
+    writeFade({fadeMode,fadePhase,fadeWeight:weight},attr,k,0);
+  }
+  return rows;
+}
+
+export function withLayers(base,blocks) {
+  const list=Object.entries(blocks).filter(([,data])=>data?.length);
+  if (!list.length) return base;
+  if (list.length>8 || base.toString('ascii',0,4)!=='KWF4') throw Error('Invalid frame base');
+  const head=Buffer.alloc(16);
+  head.write('KXL1');
+  head.writeUInt32LE(base.length,4);
+  head.writeUInt32LE(list.length,8);
+  const parts=[head,base];
+  for(const [tag,bytes] of list) {
+    if (!/^[A-Z][A-Z0-9]{3}$/.test(tag) || !Buffer.isBuffer(bytes) || bytes.length>524288)
+      throw Error('Invalid optional layer');
+    const h=Buffer.alloc(8);
+    h.write(tag);
+    h.writeUInt32LE(bytes.length,4);
+    parts.push(h,bytes);
+  }
+  return Buffer.concat(parts);
+}
+
+export function frameWriter(folder,session,now=()=>performance.now()) {
+  const ready=join(folder,'Features.kxl');
+  let enabled=0,advertised=0,next=0;
+  async function prepare() {
+    try {
+      const table=await rigTable(session);
+      publish(join(folder,'Citizens.kgc'),table);
+      enabled|=capabilities.gait;
+    } catch (error) {
+      console.warn('기본 보행 자세 유지 / Keeping the original poses',error.message);
+    }
+  }
+  function write(frame,serial) {
+    const base=encodeFrame(frame,session,serial);
+    if (!enabled) return base;
+    if (!advertised && now()>=next) {
+      next=now()+250;
+      try {
+        if (statSync(ready).size===12) {
+          const ack=readFileSync(ready);
+          if (ack.length===12 && ack.toString('latin1',0,4)==='KXA1' && ack.readUInt32LE(4)===session)
+            advertised=ack.readUInt32LE(8)&enabled;
+        }
+      } catch (e) {if (!['ENOENT','EBUSY','EPERM','EACCES'].includes(e.code)) throw e;}
+    }
+    if (!(advertised&capabilities.gait) || !frame.gait?.length || !frame.actors.length) return base;
+    return withLayers(base,{GAI1:gaitBlock(frame)});
+  }
+  return {prepare,write};
+}

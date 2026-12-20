@@ -83,6 +83,7 @@ export async function drive(argv=process.argv.slice(2)) {
     session=await openPhysics(args);
     if (!values.empty) session.minds=mindChannel(budget,null,values.model);
     channel=control(session,folder,vehicle);
+    if (budget.level>0 && !values.empty) await channel.layers.prepare();
     const outfits=session.outfits=dresser(folder,channel.session,budget.name);
     const month=new Date(spawnAt.utcMs+9*36e5).getUTCMonth()+1;
     const {label,...outfit}=collection[Number(values.look??(month>=5 && month<=9?2:0))];

@@ -52,6 +52,7 @@
     "test:pc-detail": "node tools/pc/world/test-detail.mjs",
     "test:pc-minds": "node tools/pc/world/test-minds.mjs",
     "test:pc-wardrobe": "node tools/pc/world/test-wardrobe.mjs && node tools/pc/world/test-street.mjs",
+    "test:pc-layers": "node tools/pc/world/test-layers.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
     "pc:fit": "node tools/pc/world/fitting.mjs",
     "pc:appearance": "node tools/pc/world/portrait-slot.mjs",
