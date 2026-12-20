@@ -56,7 +56,7 @@ export const cellOf = (tx, tz) => {
   const r = macro('r', tx >> 5, tz >> 5), rs = slot(r, tx, tz);
   if (rs) {
     let o = rs[0]; const nr = r.readUInt16LE(o), ox = cx0 + 250, oz = cz0 + 250; o += 2;
-    for (let k = 0; k < nr; k++) { const rc = r[o], fl = r[o + 1], w = r.readUInt16LE(o + 2) * .1, np = r.readUInt16LE(o + 4); o += 6; const P = []; for (let i = 0; i < np; i++, o += 4) P.push(ox + r.readInt16LE(o) * .1, oz + r.readInt16LE(o + 2) * .1); c.r.push([w * 0.5, P, rc, fl & 1]); }
+    for (let k = 0; k < nr; k++) { const rc = r[o], fl = r[o + 1], w = r.readUInt16LE(o + 2) * .1, np = r.readUInt16LE(o + 4); o += 6; const P = []; for (let i = 0; i < np; i++, o += 4) P.push(ox + r.readInt16LE(o) * .1, oz + r.readInt16LE(o + 2) * .1); c.r.push([w * 0.5, P, rc, fl & 1, fl & 2]); }
   }
   return c;
 };
