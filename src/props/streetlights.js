@@ -1,7 +1,7 @@
 // 서울 보도 가로등 + 야간 발광, 상세 Near 간선도로 보도 스냅, 추가 Draw Call ≤ 2
 import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
-import { pointInPoly } from '../streamer.js';
+import { pointInPoly, tracePass } from '../streamer.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreetlightPlacementScratch, placeStreetlights, placeStreetlightsSteps } from './streetlight-placement.js';
@@ -186,7 +186,22 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // downward light on the ground keeps its own world coordinates.
   // 등마다 바닥 빛 세기를 달리한다(lamp.dim): 평평한 웅덩이라 쓰이지 않는 인스턴스 행렬의 y 축 길이에 세기를 싣는다. 기본 1.
   poolMat.vertexShader = (TM.lampVert || poolMat.vertexShader).replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
-  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'varying float vK;void main(){').replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb*=vK;\n#include <tonemapping_fragment>');
+  poolMat.uniforms.uTrace = tracePass;
+  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace;varying float vK;void main(){')
+    .replace('#include <tonemapping_fragment>', `
+      gl_FragColor.rgb*=vK;
+      if(uTrace>1.5 && vP.x<=2.){
+        // This pool sits above the road and cannot read the opaque surface.
+        // Limit the additive veil and filter its estimated aggregate by footprint.
+        vec2 cell=floor(vW.xz*34.);
+        vec3 hash=fract(cell.xyx*vec3(.1031,.11369,.13787));
+        hash+=dot(hash,hash.yzx+19.19);
+        float fleck=fract((hash.x+hash.y)*hash.z);
+        float nearby=1.-smoothstep(.007,.046,length(fwidth(vW.xz)));
+        float falloff=1./(1.+1.7*dot(vP,vP));
+        gl_FragColor.rgb*=falloff*(.51+nearby*.21*(fleck-.5));
+      }
+      #include <tonemapping_fragment>`);
   const { poolGeo, pools } = makePoolMesh(maxCount, poolMat, 'streetlight-pools', !!TM.lampVert);
   const head = typeAttribute(poolGeo, maxCount);
   pools.frustumCulled = true;

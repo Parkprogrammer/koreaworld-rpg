@@ -58,7 +58,36 @@ export function lakeRipples(source){
     if(i<0||j<0)throw new Error('Lake shader boundary missing at '+left);
     source=source.slice(0,i+left.length)+part+source.slice(j);
   };
-  patch('varying vec3 vW;','vec3 lwN(',ripples);
+  patch('varying vec3 vW;','vec3 lwN(',ripples+`
+varying vec2 lakeBed;
+uniform float uLakeValid;
+uniform mat4 uLakeClip;
+uniform sampler2D uLakeFrame;
+// Intersect the reflected ray with the previous view's linear depth.
+// Use a distant starting plane to avoid sampling the water itself. A
+// disocclusion, the sky or an offscreen hit falls back to the sky tint.
+vec4 lakeMirror(vec3 ray){
+  vec4 origin=uLakeClip*vec4(vW,1.);
+  vec4 dir=uLakeClip*vec4(ray,0.);
+  if(dir.w<.15 || ray.y<.015)return vec4(0.);
+  float t=125.;
+  vec4 hit;
+  float edge=0.;
+  for(int i=0;i<4;i++){
+    vec4 p=origin+dir*t;
+    vec2 uv=.5+.5*p.xy/p.w;
+    edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
+    if(edge<0.)return vec4(0.);
+    hit=textureLod(uLakeFrame,uv,0.);
+    float dt=(hit.a-p.w)/dir.w;
+    if(abs(dt)<.75+.018*t)
+      return vec4(min(hit.rgb,vec3(3.)),smoothstep(0.,.055,edge)*smoothstep(2.,10.,t));
+    t+=dt;
+    if(t<1. || t>600.)break;
+  }
+  return vec4(0.);
+}
+`);
   patch('vec2 g=w.yz*de','if(vMoj>0.)',`*.51;
 vec2 pixel=fwidth(vW.xz);
 float footprint=max(pixel.x,pixel.y);
@@ -67,12 +96,23 @@ if(footprint<.55){
   vec2 drift=vec2(h,spk)*.21+vec2(chop.x-.5,chop.y*.25)*.115;
   g+=(windRipples(vW.xz,t,pixel,drift)*.85+chop.yz*.24)*(1.-smoothstep(.075,.55,footprint));
 }
+// Sheltered water has a shorter fetch than the open river.
+g*=mix(.38,1.,vMoj);
 vec3 N=normalize(vec3(g.x*.44,1.,g.y*.44));
 vec3 V=normalize(cameraPosition-vW),L=normalize(uSunDir),H=normalize(L+V);
 float fr=.0204+.9796*pow(1.-clamp(dot(N,V),0.,1.),5.);
 vec3 body=mix(uHC[0],uHC[1],clamp(.51+.23*h,0.,1.));
 vec3 sky=mix(uHC[2],uSkyTint,.32*(1.-uNight));
+float shelf=lakeBed.y*exp(-2.9*max(0.,lakeBed.x));
+body=mix(body,vec3(.26,.235,.15)*(.78+.34*spk),shelf*(1.-uNight));
 vec3 col=mix(body,sky,.052+.78*fr);
+if(uLakeValid>.5 && vMoj<.01 && dm<450.){
+  vec3 ray=reflect(-V,normalize(vec3(N.x*.41,1.,N.z*.41)));
+  vec4 hit=lakeMirror(ray);
+  // This shader decodes the display-like lake palette below. Convert the
+  // linear history back to that palette before mixing in the reflection.
+  col=mix(col,sqrt(hit.rgb*.87),hit.a*(.23+.62*fr)*(1.-smoothstep(200.,450.,dm)));
+}
 float nh=clamp(dot(N,H),0.,1.);
 float sunVis=smoothstep(-.05,.12,L.y)*(1.-uNight*.72)+uNight*.22;
 float glint=waterGlint(nh,footprint);

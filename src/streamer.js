@@ -259,12 +259,14 @@ export function makeLakeGeo(pk) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pk.pos, 3));
   g.setIndex(new THREE.BufferAttribute(pk.idx, 1));
+  if (pk.bed) g.setAttribute('uv', new THREE.BufferAttribute(pk.bed, 2));
   if (pk.bs) g.boundingSphere = mkBs(pk.bs); else g.computeBoundingSphere();
   return g;
 }
 
 const mkLakeMat = () => new THREE.ShaderMaterial({
   uniforms: {
+    uLakeFrame: { value:null }, uLakeClip: { value:new THREE.Matrix4() }, uLakeValid: { value:0 },
     uTime: _px.uTime, uNight: _px.uNight, uSkyTint: _px.uSkyTint, uHC: { value: HAN_PAL }, uWave: SWAY_U.uWave, uIce: SWAY_U.uIce, // 바람 따라 물결 (tree-wind.js waveK), 겨울 호수 얼음(weather.lakeIce)
     uSunDir: { value: new THREE.Vector3(.3, .85, .4).normalize() },
     uSunCol: { value: new THREE.Color(0xfff5e4) },
@@ -323,7 +325,7 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
     hasLake = 1;
   }
   if (!hasLake) return null;
-  const lPos = [], lIdx = [];
+  const lPos = [], lIdx = [], bed = [];
   let bx0 = 1e9, by0 = 1e9, bz0 = 1e9, bx1 = -1e9, by1 = -1e9, bz1 = -1e9;
   const emitTri = (qa, qb, qc, xa, za, xb, zb, xc, zc) => {
     const la = lyg[qa], lb = lyg[qb], lc = lyg[qc];
@@ -332,6 +334,9 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
     const o = lPos.length / 3;
     lPos.push(xa, ly, za, xb, ly, zb, xc, ly, zc);
     lIdx.push(o, o + 1, o + 2);
+    // Estimated depth above the shaped bed. Signed heights interpolate
+    // to zero at the terrain intersection. No change to collision data.
+    bed.push(ly-H[qa],1,ly-H[qb],1,ly-H[qc],1);
     bx0 = Mn(bx0, xa, xb, xc); bx1 = Mx(bx1, xa, xb, xc);
     by0 = Mn(by0, ly); by1 = Mx(by1, ly);
     bz0 = Mn(bz0, za, zb, zc); bz1 = Mx(bz1, za, zb, zc);
@@ -346,7 +351,7 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
   if (!lPos.length) return null;
   const cx = (bx0 + bx1) * .5, cy = (by0 + by1) * .5, cz = (bz0 + bz1) * .5; let r2 = 0;
   for (let k = 0; k < lPos.length; k += 3) r2 = Mx(r2, (lPos[k] - cx) ** 2 + (lPos[k + 1] - cy) ** 2 + (lPos[k + 2] - cz) ** 2);
-  return { pos: new Float32Array(lPos), idx: new Uint32Array(lIdx), bs: [cx, cy, cz, r2 ** .5] };
+  return { pos: new Float32Array(lPos), bed:new Float32Array(bed), idx: new Uint32Array(lIdx), bs: [cx, cy, cz, r2 ** .5] };
 }
 
 // [STREAM-BANKS] 소하천 수면: 물 정점(cover 3, 호수,한강 제외)에 whOf 높이 + 0.25 m 수면 삼각형을 호수 메시에 합쳐 그린다(추가 Draw Call 0~1).
@@ -442,7 +447,9 @@ function mergeWaterPk(a, b) {
   for (let k = 0; k < pos.length; k += 3) { x0 = Mn(x0, pos[k]); x1 = Mx(x1, pos[k]); y0 = Mn(y0, pos[k + 1]); y1 = Mx(y1, pos[k + 1]); z0 = Mn(z0, pos[k + 2]); z1 = Mx(z1, pos[k + 2]); }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (let k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return { pos: new Float32Array(pos), idx: new Uint32Array(idx), bs: [cx, cy, cz, r2 ** .5] };
+  const bed = a?.bed && new Float32Array(pos.length / 3 * 2);
+  if (bed) bed.set(a.bed);
+  return { bed, pos: new Float32Array(pos), idx: new Uint32Array(idx), bs: [cx, cy, cz, r2 ** .5] };
 }
 
 // The raw and decoded LRUs evict independently. Tag the matching pair without
@@ -1138,8 +1145,8 @@ export function buildHLODMesh(scene, buf) {
   const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = new THREE.MeshStandardMaterial({ roughness: .94, metalness: .04, envMapIntensity: .22 });
   if (SH?.hlod) hookM(mat, 'hlod-facade-v1', sh => { // 원거리 상자: 층,창 띠(해상 안 되면 평균 톤)로 파스텔 상자 대신 건물처럼, 밤엔 약 25% 창 불빛 카펫
     sh.uniforms.uNight = _px.uNight; sh.uniforms.uWindowRates = _px.uWindowRates;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHw,vHn;').replace('#include <project_vertex>', SH.hlod[0] + '\n#include <project_vertex>');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;uniform vec4 uWindowRates;varying vec3 vHw,vHn;').replace('#include <color_fragment>', '#include <color_fragment>\n' + SH.hlod[1]).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SH.hlod[2]);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHw,vHn,vRoof;').replace('#include <project_vertex>', SH.hlod[0] + '\n#include <project_vertex>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;uniform vec4 uWindowRates;varying vec3 vHw,vHn,vRoof;').replace('#include <color_fragment>', '#include <color_fragment>\n' + SH.hlod[1]).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + SH.hlod[2]);
   });
   const im = Object.assign(new THREE.InstancedMesh(geo, mat, blocks.length), { frustumCulled: false });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -2075,7 +2082,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
   return {
-    root, mats, hlod, collider, terrainHeightAt: readH,
+    root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
     shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),

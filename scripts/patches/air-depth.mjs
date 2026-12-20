@@ -115,6 +115,24 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       assert.ok(data.lake[1].includes(mark+'col=mix('), 'review the existing lake depth');
       data.lake[1] = data.lake[1].replace(mark, mark + lakeDepth);
     }
+    // Let groups of floors outlive individual windows. Use local roof
+    // coordinates so the parapet turns with the instanced block.
+    const profile = '/* distant floors */';
+    data.hlod[0]=data.hlod[0].split(profile)[0]+profile+`
+vRoof=vec3(position.xz+.5,position.y);
+`;
+    data.hlod[1]=data.hlod[1].split(profile)[0]+profile+`
+vec2 roofPixel=max(fwidth(vRoof.xy),vec2(.001));
+float levelPixel=max(hFw.y,.001);
+float groupBand=sin(hP.y*1.49)*(.16+.065*sin(hP.x*.88));
+float ledge=1.-smoothstep(.018,.041+levelPixel,abs(fract(hP.y)-.89));
+float storeys=mix(groupBand,-.35*ledge+.064,hA)*(1.-smoothstep(.8,2.6,levelPixel));
+float roofEdge=min(.5-abs(vRoof.x-.5),.5-abs(vRoof.y-.5));
+float parapet=1.-smoothstep(.015,.035+max(roofPixel.x,roofPixel.y),roofEdge);
+float deck=step(.18,vRoof.x)*step(vRoof.x,.55)*step(.33,vRoof.y)*step(vRoof.y,.64);
+float roofDetail=(1.-smoothstep(.09,.28,max(roofPixel.x,roofPixel.y)))*(.18*parapet-.24*deck);
+diffuseColor.rgb*=1.+mix(roofDetail-.13,storeys,hS)*(1.-uNight);
+`;
     data.ui.fogFragment = fogChunk();
     delete data.ui.sunFog;
     writeFileSync(file,JSON.stringify(data));

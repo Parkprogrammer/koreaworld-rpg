@@ -147,7 +147,14 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
   pool*=S(.946,.999,vR01N.y);
   if(uTrace>1.5){
     float rim=1.-S(.018,.12,rdFw);
-    pool=mix(pool,S(.18,.86,pool),rim*.76);
+    // Linked hollows at two scales. Preserve dry stone peaks through
+    // the light film and let water mask their relief only inside a pool.
+    float basin=trN(r03(stPos,.44,1024.)+vec2(17.,4.));
+    float worn=trN(r03(stPos,3.25,1024.));
+    float fill=S(.49,.65,basin*.60+mac*.26+worn*.14+.14*stWear-.23*roadScan.z);
+    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,uWet);
+    pool=mix(pool,max(standing,S(.22,.87,pool)*(.68+.32*fill)),rim*.89);
+    diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
   float film=.16+.19*S(-.21,.19,edge);
@@ -221,7 +228,9 @@ if(rdWater>.001){
     float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,distance(cameraPosition,vR01W)));
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
-  float reflected=rdWater*rdFresnel;
+  // Local grain remains visible in the reflection as the view turns.
+  float reflectance=uTrace>1.5?clamp(.77+.22*rdGloss+.92*stGrain-.48*roadScan.z,.36,1.12):1.;
+  float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;
   reflectedLight.indirectDiffuse*=1.-reflected;
   // The substrate is still visible through the film. Attenuate its

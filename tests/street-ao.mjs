@@ -196,7 +196,8 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
 // The world stays visible during driver linking. Switching away during
 // warm-up must cancel the transition without losing the compiled programs.
 {
-  const city = {
+  const lake={uLakeClip:{value:new THREE.Matrix4()},uLakeFrame:{},uLakeValid:{}};
+  const city = { lake,
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
     cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null,
   };
@@ -214,9 +215,18 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     renderer.info.programs.push({isReady(){polls++;return linked;}});
   };
   const world=createStreetAO(THREE,renderer,camera,trace,city);
-  const frame=(cinematic,expected)=>{
+  const frame=(cinematic,expected,valid=0)=>{
     const before=draws;
-    assert.ok(world.render(()=>{assert.equal(trace.value,expected);draw();},cinematic));
+    assert.ok(world.render(()=>{
+      assert.equal(trace.value,expected);
+      if(expected===2){
+        assert.equal(lake.uLakeValid.value,valid);
+        assert.ok(lake.uLakeFrame.value.isTexture);
+        assert.notEqual(lake.uLakeFrame.value,bound.texture);
+      }
+      draw();
+    },cinematic));
+    assert.ok(!lake.uLakeValid.value && !lake.uLakeFrame.value);
     assert.equal(draws,before+1);
     assert.equal(trace.value,0);
     assert.equal(bound,null);
@@ -236,7 +246,9 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   assert.equal(gather.uniforms.gatherSize.value.x,400);
   frame(true,2);
   assert.equal(gather.defines.TEMPORAL,1);
-  frame(true,2);
+  frame(true,2,1);
+  camera.position.z+=100;
+  frame(true,2,0);
   assert.equal(compiles,1);
   world.dispose();
 }
@@ -280,7 +292,13 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   gl.checkFramebufferStatus=check;
   renderer.domElement.width=3840;
   renderer.domElement.height=2160;
+  assert.equal(fresh().defines.TEMPORAL,1);
+  assert.equal(frames.length,7);
+  assert.equal(target.samples,0);
+  assert.equal(fresh().uniforms.historyWeight.value,1);
+  renderer.domElement.width=4096;
   assert.equal(fresh().defines.TEMPORAL,undefined);
+  assert.equal(target.samples,4);
   assert.equal(frames.length,6);
   temporal.dispose();
 }

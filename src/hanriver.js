@@ -93,14 +93,16 @@ function mkBuf(hasUv, hasN) {
       for (let j = 0; j < 3; j++) out[i][j] = P[j] + R[j] * rw + U[j] * uh;
     }
   };
-  const pr = (P0, P1, w0, h0, col, caps, up, w1 = w0, h1 = h0) => {
+  // First atlas column stays white. Mark cast faces without another material.
+  const pierUV = [0,0,0,0,0,0,0,0];
+  const pr = (P0, P1, w0, h0, col, caps, up, w1 = w0, h1 = h0, pier = false) => {
     const dv = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], L = Math.hypot(...dv);
     if (L < 1e-4) return;
     const T = [dv[0] / L, dv[1] / L, dv[2] / L], R = NV(X(T, up || (Math.abs(T[1]) > 0.96 ? [1, 0, 0] : [0, 1, 0]))), U = X(R, T);
     corners(a, P0, w0, h0, R, U);
     corners(b, P1, w1, h1, R, U);
     const H = [U, R, NG(U), NG(R)];
-    for (let i = 0; i < 4; i++) q(a[i], b[i], b[(i + 1) & 3], a[(i + 1) & 3], col, H[i]);
+    for (let i = 0; i < 4; i++) q(a[i], b[i], b[(i + 1) & 3], a[(i + 1) & 3], col, H[i], pier ? pierUV : null);
     if (caps) { q(a[0], a[1], a[2], a[3], col, NG(T)); q(b[0], b[3], b[2], b[1], col, T); }
   };
   const packed = (key, stride = 3) => {
@@ -197,7 +199,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   HAN_BRIDGE_PROFILES.forEach((b, bi) => {
     const rail = isRail(bi), lights = !rail, nx = -b.uz, nz = b.ux, ax = [b.ux, 0, b.uz];
     const pt = (s, l, y) => { l += offsetAt(b.curve,s); return [b.x1 + b.ux * s + nx * l, y, b.z1 + b.uz * s + nz * l]; };
-    const vp = (P, s, l, y0, y1, w0, h0, c, w1 = w0, h1 = h0) => P(pt(s, l, y0), pt(s, l, y1), w0, h0, c, 1, ax, w1, h1);
+    const vp = (P, s, l, y0, y1, w0, h0, c, w1 = w0, h1 = h0) => P(pt(s, l, y0), pt(s, l, y1), w0, h0, c, 1, ax, w1, h1, P === Dp);
     const U = b.decks[0], L = b.decks[1], sm = (U.sa + U.sb) * 0.5, span = Math.max(60, U.sb - U.sa);
     const deckY = U.D, dBot = deckY - U.t, hw = U.w * 0.5, lenU = U.sB - U.sA, cS = bi === 23 ? 0xb0a99d : C;
     const lc = s => brCol(bi, s, lenU).getHex();
@@ -568,6 +570,17 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   }
 
   const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
+  if (_hanWater?.concrete) {
+    const concrete = _hanWater.concrete;
+    deckMat.onBeforeCompile = shader => {
+      shader.uniforms.riverLevel = { value: waterY };
+      shader.vertexShader = 'varying vec3 vCast;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvCast=vec3(dot(position.xz,vec2(-normal.z,normal.x)),position.y,float(uv.x==0.));');
+      shader.fragmentShader = concrete[0] + shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n' + concrete[1]);
+    };
+    deckMat.customProgramCacheKey = () => 'cast-concrete';
+  }
   const accentMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: new THREE.Color(0xffe4b8), emissiveIntensity: 0, roughness: 0.42, metalness: 0.36 });
   const lightMat = beams ? new THREE.ShaderMaterial({
     uniforms:{uF:waterMat.uniforms.uF}, vertexShader:beams[0], fragmentShader:beams[1],

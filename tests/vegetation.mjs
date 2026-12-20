@@ -75,3 +75,35 @@ for (const id of ['zelkova', 'ginkgo', 'pine']) {
   Canopy.dispose();
 }
 console.log('[PASS] Fluted trunk, species UV ranges, geometry and file limits on three tree models');
+
+// Near grass stays on the same ground when the camera moves away and back.
+{
+  const T=await import('../src/three-ns.js');
+  const {createMeadow}=await import('../public/app-ext/meadow.js');
+  const camera=new T.PerspectiveCamera(), scene=new T.Scene(), weather={snowCover:0};
+  const meadow=createMeadow(T,camera,{scene,weather,coverAt:x=>x<0?3:2,
+    heightAt:(x,z)=>z*.1,coll:{kindAt:(x,z)=>z<0?1:0}});
+  const mesh=scene.getObjectByName('lawn-blades');
+  meadow.update(true);
+  const {geometry:g}=mesh, n=g.drawRange.count, pos=g.attributes.position;
+  assert.ok(mesh.visible && n>0 && n<=pos.count && n%9===0);
+  for(let i=0;i<n;i+=3){
+    assert.ok(pos.getX(i)>=-.012 && pos.getZ(i)>=-.012);
+    assert.ok(Math.abs(pos.getY(i)-pos.getZ(i)*.1)<.017);
+    assert.ok(pos.getY(i+2)>pos.getY(i));
+  }
+  const first=pos.array.slice(0,n*3);
+  camera.position.x=-10;
+  meadow.update(true);
+  assert.ok(!mesh.visible);
+  camera.position.x=0;
+  meadow.update(true);
+  assert.deepEqual(pos.array.slice(0,n*3),first);
+  meadow.update(false);
+  assert.ok(!mesh.visible);
+  weather.snowCover=.5;
+  meadow.update(true);
+  assert.ok(!mesh.visible);
+  meadow.dispose();
+  assert.equal(scene.children.length,0);
+}

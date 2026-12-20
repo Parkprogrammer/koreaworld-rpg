@@ -3,6 +3,7 @@
 // colour transfer and reflection tracing, then a full-resolution bilateral resolve.
 // Horizon formulation follows Jimenez et al., Practical Real-Time Strategies
 // for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
+import { createMeadow } from './meadow.js';
 import { createGlow } from './cinematic-glow.js';
 import { createCityLight } from './skyline-light.js';
 import { accumulation, createTemporal } from './temporal-light.js';
@@ -367,6 +368,7 @@ void main() {
 }`;
 
 export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, city) {
+  let meadow;
   const lighting = city && createCityLight(T, renderer, camera, city);
   const bounce = !!renderer.extensions?.has('EXT_color_buffer_float');
   function worldTarget(samples) {
@@ -454,10 +456,11 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     ao.needsUpdate = true;
     delete resolve.defines.TEMPORAL;
     resolve.needsUpdate = true;
-    // Two RGBA16F histories stay below 64 MiB together. Keep single-frame
+    // Up to 128 MiB for two histories. Above 3 MP the single-sample world
+    // frees more than this in MSAA colour and depth storage. Keep single-frame
     // HDR if the driver rejects an attachment or the display is larger.
-    if (!hdr || width*height>4194304) return;
-    const history = createTemporal(T,camera,resolve,vertexShader,display);
+    if (!hdr || width*height>8388608) return;
+    const history = createTemporal(T,camera,resolve,vertexShader,display,city?.lake);
     if (!history.allocate(renderer,width,height,complete)) {
       history.dispose();
       return;
@@ -514,8 +517,20 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       setCinematic(cinematic);
       scene.setSize(width, height);
       lighting?.update();
+      if (cinematic && city?.coverAt && !meadow) meadow=createMeadow(T,camera,city);
+      meadow?.update(cinematic && !city.env.cutaway);
       const reset = renderer.info.autoReset;
       try {
+        if (resized) {
+          resetHistory(width,height);
+          // At high density subpixel jitter replaces the multisample buffer.
+          // Keep MSAA if the driver cannot allocate the history pair.
+          const samples = hdr && temporal && width*height>3000000 ? 0 : hdr ? hdrSamples : 4;
+          if (scene.samples !== samples) {
+            scene.dispose();
+            scene.samples = samples;
+          }
+        }
         renderer.setRenderTarget(scene);
         if (resized && !complete()) {
           if (!hdr) return false;
@@ -524,15 +539,17 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           hdrSamples = 0;
           setCinematic(false);
           setCinematic(true);
+          resetHistory(width,height);
           scene.setSize(width,height);
           renderer.setRenderTarget(scene);
           if (!complete()) return false;
         }
-        if (resized) resetHistory(width,height);
         // Scale only the lighting gather. The world, resolve and HUD keep
-        // their native dimensions. Cap the larger axis on high-DPI displays.
+        // their native dimensions. Limit the temporal pass to the pixel
+        // count of 1200 x 675, including on portrait and ultrawide displays.
         const density = cinematic ? (temporal ? .5625 : .75) : city?.env.quality === 'ultra' ? .55 : .5;
-        const scale = Math.max(.5,Math.min(density,1920/Math.max(width,height)));
+        const scale = temporal ? Math.min(density, Math.sqrt(810000/(width*height)))
+          : Math.max(.5,Math.min(density,1920/Math.max(width,height)));
         gatherSize.set(Math.ceil(width*scale),Math.ceil(height*scale));
         if (resized || half.width!==gatherSize.x || half.height!==gatherSize.y) {
           half.setSize(gatherSize.x,gatherSize.y);
@@ -577,6 +594,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       temporal?.dispose();
       glow?.dispose();
       lighting?.dispose();
+      meadow?.dispose();
       scene.dispose(); half.dispose();
       quad.geometry.dispose(); ao.dispose(); resolve.dispose();
     },

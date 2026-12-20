@@ -188,6 +188,42 @@ void main(){
 // landmass from the terrain tiles, not individual trees or structures.
 export const island = {centre:468, lateral:-17, skew:.07, a:106, b:373};
 export const range = {bright:960, standard:580};
+// Estimated formwork sizes. Project along each face to keep grain in
+// metres on tapered columns without stretching the roadway atlas.
+const concrete = [`
+varying vec3 vCast;
+uniform float riverLevel;
+float castHash(vec2 x){
+  vec3 p=fract(x.xyx*vec3(.1031,.11369,.13787));
+  p+=dot(p,p.yzx+19.19);
+  return fract((p.x+p.y)*p.z);
+}
+float castNoise(vec2 p){
+  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(castHash(i),castHash(i+vec2(1,0)),f.x),
+             mix(castHash(i+vec2(0,1)),castHash(i+vec2(1)),f.x),f.y);
+}
+`,`
+vec2 castSize=fwidth(vCast.xy);
+if(vCast.z>.5){
+  vec2 m=vCast.xy-vec2(0.,riverLevel);
+  float px=max(.001,max(castSize.x,castSize.y));
+  float close=1.-smoothstep(.07,.32,px);
+  vec2 cell=m/vec2(1.8,1.14);
+  float stain=castNoise(m*vec2(4.7,.53)), runoff=castNoise(m*vec2(12.,.63));
+  float mottling=castNoise(m*2.3)*.17+.14*stain+.09*runoff;
+  vec2 seam=abs(fract(cell+.5)-.5)*vec2(1.8,1.14);
+  float joint=1.-smoothstep(.002,.009+px,min(seam.x,seam.y));
+  float hole=length((fract(cell*vec2(2.,2.))-.5)*vec2(.90,.57));
+  float ties=(1.-smoothstep(.012,.023+px,hole))*(1.-smoothstep(.02,.06,px));
+  float grit=(castHash(floor(m*144.))-.5)*(1.-smoothstep(.004,.022,px));
+  float wet=1.-smoothstep(.08,.61,m.y-.19*stain-.13*runoff);
+  float tide=1.-smoothstep(.02,.08,abs(m.y-.41-.094*stain));
+  vec3 tone=vec3(.79,.78,.73)*(.58+close*(mottling-.20+.16*grit
+       +.08*(castHash(floor(cell))-.5)-.105*joint-.23*ties));
+  diffuseColor.rgb*=tone*mix(vec3(1.),vec3(.39,.46,.34),wet)*(1.-tide*.24);
+}
+`];
 const bridge=`
   // Cast the planar reflected view onto the near edge of each deck. The
   // signed longitudinal coordinate follows the view as the observer moves.
@@ -225,12 +261,14 @@ SEVIT
         float edge=length(max(delta,0.))+min(max(delta.x,delta.y),0.);
         float tail=max(0.,downstream-.6*hw);
         float feather=vn(vec2(station,downstream-t*.84)*2.1+w.yz*.08).x;
-        float bow=exp(-2.1*abs(edge+.21*h));
+        // Foam gathers on the upstream edge and breaks into streaks downstream.
+        float nose=1.-S(-.61*hw,-.40*hw,downstream);
+        float bow=exp(-3.6*abs(edge+.25*h+.18*(feather-.5)))*(.12+.88*nose);
         float flank=across-2.3-.24*tail+.38*h;
         float trail=exp(-abs(flank)/( .35+.06*tail))*S(.1,1.,tail)*(1.-S(3.,22.,tail));
         float ripple=.5+.5*cos(8.*edge-3.4*t+h*2.);
         float fringe=ripple*exp(-.73*abs(edge))*(1.-S(.09,.29,pixel));
-        wake=max(wake,(bow+.46*trail+.27*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
+        wake=max(wake,(bow+.61*trail+.12*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
       }
     }
     #endif
@@ -306,7 +344,7 @@ SEVIT
     shine+=smear*(direct+lamps*fleck*(.24+.96*flutter)*lamp);
   }
   col*=1.-.39*shade;
-  col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.72,wake*.77));
+  col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.52,wake*.52));
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
   float glint=waterGlint(nh,pixel);
@@ -375,19 +413,21 @@ ${lights}
   const spans=bridge.replace('PIER_OFFSETS',offsets.join('\n        ')).replace('SKIP_PIERS',[11,13,18].map(atPier).join('||'))
                     .replace('WEST_PIERS',[8,9].map(atPier).join('||'))
                     .replace('WIDE_PIERS',atPier(4));
-  return {v:vertex, f:common+city+spans.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
+  return {concrete, v:vertex, f:common+city+spans.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
   const source=readFileSync(url,'utf8'), {hanWater:row,lake}=JSON.parse(source);
   const fragment=lakeRipples(lake[1]);
+  const lakeVertex=lake[0].replace('void main(){vec4 w=', 'varying vec2 lakeBed;void main(){lakeBed=uv;vec4 w=');
   const fresh=hanWater();
   if (process.argv.includes('--write')) {
-    const patched=source.replace(JSON.stringify(lake[1]),()=>JSON.stringify(fragment))
+    const patched=source.replace(JSON.stringify(lake[0]),()=>JSON.stringify(lakeVertex)).replace(JSON.stringify(lake[1]),()=>JSON.stringify(fragment))
       .replace(JSON.stringify(row),()=>JSON.stringify({...row,...fresh}));
     assert.deepEqual(JSON.parse(patched).hanWater,{...row,...fresh});
     writeFileSync(url,patched);
   } else {
+    assert.equal(lake[0],lakeVertex);
     assert.equal(lake[1],fragment);
     for (const key of Object.keys(fresh)) assert.deepEqual(row[key],fresh[key]);
   }

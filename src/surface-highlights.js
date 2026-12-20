@@ -93,8 +93,30 @@ function streetGlazing(shader, frontage) {
   streetLight(shader);
 }
 
-// All coated panes pick up the changing sky light. Keep the baked glass
-// and unlit mullions on models that do not have a nearby street projection.
+// Estimated slab size and runoff on vertical masonry. Retain authored colours.
+function panelFinish(shader) {
+  const hook='#include <color_fragment>';
+  shader.fragmentShader=shader.fragmentShader.replace(hook,hook+`
+  {
+    vec3 point=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+    vec3 axis=normalize((vec4(vNormal,0.)*viewMatrix).xyz);
+    vec2 wall=vec2(dot(point.xz,vec2(-axis.z,axis.x)),point.y);
+    vec2 sheet=wall/vec2(1.32,.82);
+    vec2 pixel=max(vec2(.0001),fwidth(wall));
+    float resolve=1.-smoothstep(.085,.29,max(pixel.x,pixel.y));
+    if(abs(axis.y)<.16 && resolve>.001){
+      vec2 joint=abs(fract(sheet+.5)-.5)*vec2(1.32,.82);
+      vec2 gap=1.-smoothstep(vec2(.001),pixel+.012,joint);
+      gap*=min(vec2(1.),.018/pixel);
+      float lot=fract(sin(dot(floor(sheet),vec2(.93,2.54)))*917.14);
+      float drift=sin(wall.x*17.+.47*sin(wall.x*10.+wall.y*.68));
+      float stain=smoothstep(.41,1.,drift)*pow(fract(sheet.y),3.);
+      diffuseColor.rgb*=1.+resolve*(.10*(lot-.5)-.57*max(gap.x,gap.y)-.14*stain);
+    }
+  }`);
+}
+
+// Keep the baked glass and unlit mullions outside the street projection.
 function coatedGlazing(shader) {
   softenHighlights(shader, 'wall');
   const end = '#include <lights_fragment_end>';
@@ -159,7 +181,17 @@ function coatedGlazing(shader) {
   float amount = energy * fresnel * pane * (1.-bead);
   reflectedLight.indirectDiffuse *= 1.-amount*.82;
   reflectedLight.directDiffuse *= 1.-amount*.64;
-  vec3 tint = mix(vec3(.51,.73,.88),diffuseColor.rgb*2.,.35);
+  // Modulate the transmitted office light, leaving the reflected street
+  // continuous across adjacent windows and preserving the model's frames.
+  float floorId=floor(at.y/3.55);
+  float room=fract(sin(dot(vec2(floor(p.y/4.8),floorId),vec2(13.27,5.73)))*731.37);
+  vec3 interior=mix(vec3(.77,.83,.89),vec3(1.19,1.06,.92),room);
+  float recess=smoothstep(.69,.99,fract(at.y/3.55));
+  float nearPane=1.-smoothstep(52.,143.,length(vViewPosition));
+  vec3 transmission=mix(vec3(1.),interior*(1.-.32*recess),pane*nearPane);
+  reflectedLight.indirectDiffuse*=transmission;
+  reflectedLight.directDiffuse*=transmission;
+  vec3 tint = mix(vec3(.67,.79,.84),diffuseColor.rgb*1.7,.27);
   reflectedLight.indirectDiffuse += tint*sky*(opposite*opposite*.53+.008)*amount;
 }
 #endif
@@ -269,6 +301,10 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
   }
   if (m.name === 'Pearl glazing') {
     m.onBeforeCompile = shader => pearlGlazing(shader, time || { value: 0 });
+    return;
+  }
+  if (m.name === 'Masonry' && !m.flatShading) {
+    m.onBeforeCompile = panelFinish;
     return;
   }
   if (m.name === 'Sky glazing') {

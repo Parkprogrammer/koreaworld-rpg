@@ -47,7 +47,7 @@ const offsets = [
   [3/16,5/18],[-1/16,-5/18],[7/16,1/18],[-7/16,7/18],
 ];
 
-export function createTemporal(T, camera, resolve, vertexShader, display) {
+export function createTemporal(T, camera, resolve, vertexShader, display, lake) {
   const frames = [0,1].map(() => new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType, depthBuffer:false,
   }));
@@ -87,6 +87,17 @@ export function createTemporal(T, camera, resolve, vertexShader, display) {
       last=-Infinity; // A failed frame must never seed the next one.
       const proj=camera.projectionMatrix, inv=camera.projectionMatrixInverse;
       const e=proj.elements, x=e[8], y=e[9], jitter=offsets[sample];
+      // Water reads only the last completed frame. Reject a teleport,
+      // a lens change, or a new sky before any world material can sample it.
+      if (lake) {
+        camera.updateMatrixWorld();
+        const a=world.elements, b=camera.matrixWorld.elements;
+        const close=(a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2 < 36;
+        const aligned=a[8]*b[8]+a[9]*b[9]+a[10]*b[10]>.91;
+        lake.uLakeValid.value=+(elapsed<180 && close && aligned && fov===e[5] && tod===preset);
+        lake.uLakeFrame.value=frames[1-index].texture;
+        lake.uLakeClip.value.copy(previous);
+      }
       inverse.copy(inv);
       try {
         e[8]+=2*jitter[0]/width;
@@ -94,6 +105,10 @@ export function createTemporal(T, camera, resolve, vertexShader, display) {
         inv.copy(proj).invert();
         draw();
       } finally {
+        if (lake) {
+          lake.uLakeValid.value=0;
+          lake.uLakeFrame.value=null;
+        }
         e[8]=x;
         e[9]=y;
         inv.copy(inverse);

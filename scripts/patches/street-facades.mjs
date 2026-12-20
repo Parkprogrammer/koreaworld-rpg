@@ -185,6 +185,23 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float openRoom=(1.-blind*height)*resolved*(1.-wFr)*(1.-uNight);
         view*=1.-.34*shade*clear;
         view*=1.+openRoom*(.53*head-.37*corner-.16);
+        if(uTrace>1.5 && openRoom>.01){
+          // Intersect the sightline with an estimated box behind the reveal.
+          // The nearest of a side return, ceiling, floor or back wall wins.
+          vec2 origin=vec2(wFu.x-.5,yd-.5*span);
+          vec2 depth=(vec2(.5-frame,.5*span)+sign(slope)*origin)/max(abs(slope),vec2(.001));
+          float rear=.52+.58*w2;
+          float distanceIn=min(rear,min(depth.x,depth.y));
+          vec2 hit=origin-slope*distanceIn;
+          float casing=1.-S(.005,.024+aw,abs(abs(hit.x)-(.5-frame)));
+          float ceiling=S(span*.37,span*.51,hit.y);
+          float shelf=1.-S(.008,.025+aw,abs(hit.y+.11));
+          vec3 roomTone=mix(vec3(.065,.076,.09),vec3(.21,.179,.13),w1);
+          roomTone*=.48+.35*casing+.93*ceiling-.24*shelf;
+          float blindShade=1.-.56*blind*height;
+          view=mix(view,roomTone,openRoom*blindShade*.54);
+          view*=1.-openRoom*.39*S(.74,.95,y);
+        }
         // Glass sits behind the projecting head. Occlusion falls off into
         // the reveal and is independent of the street reflection.
         float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
@@ -289,6 +306,16 @@ function applyCurtainGlass(px,section) {
     vec2 bow=pu-.5;
     paneTilt=bow*(.008+.025*dot(bow,bow))*(.62+variation)*(1.-gLod);
     pane*=mix(vec3(.86,.89,.96),vec3(1.07,1.058,1.03),variation);
+    if(uTrace>1.5){
+      float floorTone=pxH(vec2(bay.y,17.));
+      float grey=dot(pane,vec3(.25,.6,.15));
+      pane=mix(pane,vec3(grey),.21+.16*floorTone);
+      vec2 strip=min(pu,1.-pu);
+      float gasket=1.-S(.006,.02+gFw.x,strip.x);
+      float headShadow=S(.82,.99,pu.y);
+      float shade=(1.-gLod)*(1.-S(.04,.16,max(gFw.x,gFw.y)));
+      pane*=1.-shade*(.29*headShadow+.46*gasket);
+    }
     #ifdef USE_ROUGHNESSMAP
     gProbeUV=glassUV(gEye,gN,vPxW,pu,fl)+paneTilt*vec2(.31,.60);
     gTint=vec4(skT,gFr);
