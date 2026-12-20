@@ -2921,5 +2921,23 @@
     "lat": 39.01366706, "lon": 125.68322913, "h": 22.3, "y": 13.84, "angle": -113.67, "city": "평양시", "pack": "sports-village",
     "finish": "sportvillage", "near": 198, "view": [39.0139407,125.68435283,257.844,-0.144], "horizon": 2400,
     "clear": [[-1,10,65,54],[1,-41.5,43,43],[-1,47.5,46,24,13.84,14],[34.5,10.2,16.7,21.7,14.5,14]]
+  },
+  {
+    "key": "athleticsHall", "id": "w24150926", "name": "경경기관", "en": "Athletics Gymnasium",
+    "lat": 39.01291315, "lon": 125.68667635, "h": 29.7, "y": 13.05, "angle": 66.33, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01195288,125.68697052,2.304,-0.287], "horizon": 2400,
+    "clear": [[0,0,144,85],[0,43.3,135,31,13.05,16],[76,0,32,72,13.05,17]]
+  },
+  {
+    "key": "athletesDorm", "id": "w1050227661", "name": "체육인숙소", "en": "Athletes' Dormitory",
+    "lat": 39.01166345, "lon": 125.68745623, "h": 48.6, "y": 10.71, "angle": 67.15, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01118385,125.68662344,53.535,-0.252], "horizon": 2400,
+    "clear": [[0,12,24,20],[18,-2,16,49,null,0,34],[-18,-2,16,49,null,0,-34],[0,34.81,63,59,10.71,15]]
+  },
+  {
+    "key": "tableTennisHall", "id": "w24150927", "name": "탁구경기관", "en": "Table Tennis Gymnasium",
+    "lat": 39.01042831, "lon": 125.68796478, "h": 26.9, "y": 9.18, "angle": 66.6, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01016817,125.68703199,73.669,-0.18], "horizon": 2400,
+    "clear": [[0,0,115,79],[0,46.7,119,33,9.18,16]]
   }
 ]

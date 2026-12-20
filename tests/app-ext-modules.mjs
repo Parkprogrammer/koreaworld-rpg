@@ -96,6 +96,32 @@ for (const f of walk('public/app-ext')) {
     const bike = await import('../public/app-ext/north-utility-bike.js');
     assert.equal(typeof bike.utilityBike, 'function');
     assert.ok(Number.isFinite(bike.axle) && bike.axle > 0);
+  } else if (f === 'public/app-ext/north-chongchun-east.js') {
+    // The next three buildings use the same stonework, doors and lamp
+    // masks. Only the public sibling supplies them, even on a cold load.
+    assert.deepEqual(imps, ['./north-sport-village.js']);
+    const {paintHeritage: shared} = await import('../public/app-ext/north-sport-village.js');
+    const {paintHeritage: east} = await import('../public/app-ext/north-chongchun-east.js');
+    const trace = (paint, cell, lamps) => {
+      const ops = [];
+      const g = {
+        createLinearGradient(...p) {
+          ops.push(['gradient', ...p]);
+          return {addColorStop(...v) { ops.push(['stop', ...v]); }};
+        },
+        fillRect(...p) { ops.push([typeof this.fillStyle === 'string' ? this.fillStyle : 'gradient', ...p]); },
+        beginPath() {}, arc(...p) { ops.push(['arc', ...p]); }, fill() { ops.push(['fill', this.fillStyle]); },
+        moveTo(...p) { ops.push(['from', ...p]); }, lineTo(...p) { ops.push(['to', ...p]); },
+        stroke() { ops.push(['stroke', this.lineWidth, this.strokeStyle]); }
+      };
+      assert.equal(paint(g, cell, lamps), true);
+      if (!lamps) assert.ok(ops.length > 0);
+      return ops;
+    };
+    for (const cell of [3, 4, 5, 6, 7]) for (const lamps of [false, true]) {
+      assert.deepEqual(trace(east, cell, lamps), trace(shared, cell, lamps));
+    }
+    assert.notDeepEqual(trace(east, 1, false), trace(shared, 1, false));
   } else if (f === 'public/app-ext/north-trolley.js') {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);
