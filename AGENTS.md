@@ -45,7 +45,8 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 
 ## 3. Korean and English
 
-- New or changed on-screen Korean text needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
+- New or changed web UI text in Korean needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
+- For native-only UI, pair every Korean string with English in the client and test both languages on the same views. Keep native-only copy out of the web download. Shared web views still use the web dictionary.
 - Docs aimed at people (README, VISION, guides) have both a Korean and an English version.
 - 3D signs and street signs stay in Korean, as in the real country.
 - In English mode no Korean appears on screen, or at least only in parentheses after English (`Paik's Coffee (빽다방)`). This covers 2D UI, screen-space labels and canvas text; only 3D signs and street signs are exempt. Test: `node tests/i18n-names-en.mjs`.
@@ -146,7 +147,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 ## 3. 한국어와 영어
 
-- 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
+- 웹 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
+- 네이티브 전용 UI는 해당 클라이언트에서 한국어와 영어를 함께 작성하고 같은 화면에서 두 언어를 검증합니다. 네이티브 전용 문구는 웹에 내려보내지 않습니다. 웹과 공용인 화면은 웹 사전 규칙을 따릅니다.
 - 사람이 읽는 문서(README, VISION, 안내서)는 한국어와 영어를 함께 둡니다.
 - 3D 간판과 표지판은 실제처럼 한국어로 둡니다.
 - 영어 화면에는 한국어가 뜨지 않거나, 최소한 영어 뒤 괄호로만 함께 씁니다 (`Paik's Coffee (빽다방)`). 2D UI와 화면 위 이름표, 캔버스 글자 모두 해당하고 3D 간판과 표지판만 예외입니다. 시험: `node tests/i18n-names-en.mjs`.

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import sharp from 'sharp';
+import { encodeTexture, texturePack } from '../tools/pc/ue-textures.mjs';
 import { NodeIO } from '@gltf-transform/core';
 import { throwStone } from '../tools/pc/stone.mjs';
 import { catalog, inspect, resolveAsset } from '../tools/pc/catalog.mjs';
@@ -31,6 +33,11 @@ assert.throws(() => snapshot({ ...input, tile: [1000, 1000] }), /outside/);
 const area = { anchor: [5000, 0, -8000], origin: JSON.parse(read('public/chunks/manifest.json')).origin };
 const weekday = simulateDay(input, area);
 assert.equal(weekday.samples.length, 48);
+assert.equal(weekday.sun.track.length, 48);
+assert.ok(weekday.sun.track[0].sun.alt < 0 && weekday.sun.track[25].sun.alt > 25 &&
+  weekday.sun.track[25].sun.alt < 32 && Math.abs(weekday.sun.track[25].sun.az - 180) < 4);
+assert.ok(weekday.sun.track.every(({ moon, phase }) =>
+  moon.az >= 0 && moon.az < 360 && Math.abs(moon.alt) <= 90 && phase >= 0 && phase <= 1));
 assert.deepEqual(weekday.samples[25], noon);
 assert.deepEqual(weekday.alternativeEconomy, whatIf.economy);
 assert.ok(weekday.residents.length && weekday.residents.every(r => r.activity.length === 48 && r.activity.every(Boolean)));
@@ -139,7 +146,32 @@ try {
   const converted = await webCandidate(plain);
   assert.ok((await inspect(converted)).triangles > 0);
   assert.ok((await io.readBinary(converted)).getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('COLOR_0'));
+  // Deterministic, two pixels. Normal Y is inverted only for tangent data.
+  const pixels = Buffer.from([26, 156, 244, 255, 65, 82, 233, 255]);
+  const png = await sharp(pixels, { raw: { width: 2, height: 1, channels: 4 } }).png().toBuffer();
+  const packed = await encodeTexture(png, 2, 33071, 33648);
+  assert.equal(packed.toString('ascii', 0, 4), 'KWT1');
+  assert.deepEqual([4, 8, 12, 16, 20].map(i => packed.readUInt32LE(i)), [2, 1, 2, 1, 2]);
+  assert.deepEqual([...packed.subarray(24)], [244, 99, 26, 255, 233, 173, 65, 255]);
+  await assert.rejects(encodeTexture(png, 3, 33071, 33648), /encoding/);
+  const map = doc.createTexture().setMimeType('image/png').setImage(png);
+  const material = doc.createMaterial().setBaseColorTexture(map).setMetallicRoughnessTexture(map)
+    .setNormalTexture(map).setOcclusionTexture(map).setEmissiveTexture(map);
+  const makeSurface = texturePack(dir);
+  const primitive = doc.createPrimitive().setMaterial(material);
+  await assert.rejects(makeSurface(primitive), /TEXCOORD/);
+  const coord = doc.createAccessor().setType('VEC2').setArray(new Float32Array([0, 0, 0, 1, 1, 0]));
+  primitive.setAttribute('TEXCOORD_0', coord).setAttribute('TEXCOORD_1', coord);
+  const pbr = await makeSurface(primitive);
+  assert.equal(pbr.maps.albedo.name, pbr.maps.glow.name);
+  assert.equal(pbr.maps.ao.name, pbr.maps.orm.name);
+  assert.equal(new Set(Object.values(pbr.maps).map(m => m.name)).size, 3);
+  assert.deepEqual([...readFileSync(join(dir, 'Textures', pbr.maps.orm.name + '.kwt')).subarray(24, 28)], [244, 156, 26, 255]);
+  material.getBaseColorTextureInfo().setTexCoord(1);
+  assert.notEqual((await makeSurface(primitive)).surfaceKey, pbr.surfaceKey);
+  material.getNormalTextureInfo().setTexCoord(1);
+  await assert.rejects(makeSurface(primitive), /tangent normal/);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-console.log('[PASS] PC asset fallback, conversion,', rows.length, 'placements, KST replay, policy change and journey round-trip');
+console.log('[PASS] PC asset fallback, PBR conversion,', rows.length, 'placements, KST replay, policy change and journey round-trip');

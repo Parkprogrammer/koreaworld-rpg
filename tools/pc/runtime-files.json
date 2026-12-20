@@ -7,6 +7,7 @@
   "tools/pc/bridge.mjs",
   "tools/pc/day.mjs",
   "src/session-time.js",
+  "src/sun-pos.js",
   "public/lib/kr-holidays.js",
   "public/lib/sun-times.js",
   "public/npc/citizen-sim.js",

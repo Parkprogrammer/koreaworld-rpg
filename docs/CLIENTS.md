@@ -121,6 +121,8 @@ npm run test:clients
 
 - 첫 명령은 기본과 선택 모델 목록, 번동 지형 GLB, 배치 파일과 소품 모델, 시민과 경제 표본을 준비한다. Blender와 PC 팩 없이도 시작한다. 두 번째 명령은 Chromium에서 웹 모듈을 실행해 평일 아침과 점심, 공휴일, 최저임금 변경의 한국 시각, 활동 표본, 경제 지표를 PC 도구와 대조하고 여정 코드를 왕복한다. Playwright용 Chromium이 없으면 `npx playwright install chromium`을 실행하거나 설치된 브라우저의 실행 경로를 `CHROME_PATH`로 지정한다.
 - The first command prepares the catalog, Beon terrain GLB, prop layout and models, plus a citizen and economy sample. It works without Blender or optional packs. The second runs the web modules in Chromium and compares KST, outdoor activity and indicators for a weekday morning, lunch, a holiday and a wage change with the PC tools. It also exchanges journey codes both ways. Use `npx playwright install chromium` or set `CHROME_PATH` to the executable.
+- 겨울과 여름의 96개 시점에서 같은 위도와 경도의 태양과 달의 방위각, 고도, 달의 밝은 면 비율을 브라우저와 비교한다. PC는 `src/sun-pos.js`의 값을 읽고 광원과 노출은 각 엔진에서 표현한다.
+- For 96 winter and summer instants, compare solar and lunar azimuth, altitude and illuminated fraction to the browser at the same location. PC tools use `src/sun-pos.js`. Lighting and exposure are renderer choices.
 
 ### Engine data / 엔진 입력
 
@@ -141,6 +143,7 @@ node tools/pc/convert.mjs pc "$id" base
 # Optional example / 고디테일 예시
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/pc/path-light.py
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/pc/villa-entry.py
+node tools/pc/entry-materials.mjs
 node tools/pc/catalog.mjs
 node tools/pc/convert.mjs pc "$id" ultra
 node tools/pc/convert.mjs web "$id" detail
@@ -152,6 +155,9 @@ node tests/pc-compat.mjs
 - Put replacements for `public/<id>.glb` in `out/pc/{detail,ultra}/<id>.glb`. Record the base SHA-256 from `out/pc/catalog.json`, license and credit per tier in [variants.json](../tools/pc/variants.json). The check covers a single static scene, triangles, finite attributes and each bound within 2 mm. A rejected variant is omitted and fails the command. Selection falls back on missing files or changed hashes. No usable file is an error.
 - `pc`는 선택한 원본과 출처 정보를 `out/pc-staging/`에 복사한다. `web`은 텍스처, 리깅, 애니메이션과 기존 정점색이 없는 불투명 정적 소품용이다. 색을 정점에 굽고 형상을 단순화한다. `out/web-staging/`의 후보와 출처를 검토한다. 고급 재질과 미세 형상은 손실될 수 있다. 원본 역복구, 자동 설치, 배포 권리 확인은 하지 않는다.
 - `pc` stages the selected bytes and provenance in `out/pc-staging/`. `web` simplifies opaque solid-colour static props without textures, rigs, animation or existing vertex colours. Review the candidate and source metadata in `out/web-staging/`. Fine geometry and materials may be lost. This does not recover a master, install content or grant rights.
+
+- `entry-materials.mjs`는 공동현관의 벽돌, 화강석과 금속에 각각 기본색, 법선, ORM 맵을 만든다. ORM의 빨강은 주변광 차폐, 초록은 거칠기, 파랑은 금속성이다. 언리얼 변환기는 불투명 정적 GLB에 내장된 PNG, JPEG, WebP를 읽는다. UV 변환을 먼저 굽고 UV0 또는 UV1을 쓴다. 접선 공간 법선은 UV0에 두고 초록 채널 반전은 언리얼 변환 시 한 번만 한다. 원본은 유지한다.
+- `entry-materials.mjs` makes base colour, normal and ORM maps for brick, granite and metal on the entrance. ORM stores occlusion in red, roughness in green and metalness in blue. The UE converter reads embedded PNG, JPEG and WebP in opaque static GLBs. Bake texture transforms into UV0 or UV1 first. Use UV0 for tangent-space normals. Conversion flips normal green once for UE and leaves the originals intact.
 
 - 보행등은 `detail`, 공동현관은 `detail`과 `ultra`의 예시다. 기둥과 캐노피, 디지털 로비폰, 우편함은 예시 디자인이다. 실주소, 주민 정보와 연결하지 않는다. 상위 단계가 없으면 모델별로 남은 단계로 표시한다.
 - The path light has a detail variant. The shared entrance has detail and ultra variants. Clay pillars, canopy, interphone and mailboxes are illustrative. They carry no address or resident data. Missing levels fall back individually.

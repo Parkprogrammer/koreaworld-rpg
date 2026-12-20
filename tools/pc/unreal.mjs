@@ -9,6 +9,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { Matrix3, Matrix4, Vector3 } from 'three';
 import { inspect } from './catalog.mjs';
 import { stageScene } from './stage.mjs';
+import { texturePack } from './ue-textures.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -18,7 +19,7 @@ export const toUE = (x, y, z) => [-z * 100 || 0, x * 100, y * 100];
 
 // A glTF right-handed face becomes clockwise in UE. Preserve its order
 // unless the scene hierarchy contains an additional reflection.
-export function encodeMesh(node, primitive) {
+export function encodeMesh(node, primitive, textures = false) {
   const p = primitive.getAttribute('POSITION'), normals = primitive.getAttribute('NORMAL');
   const color = primitive.getAttribute('COLOR_0'), uv = primitive.getAttribute('TEXCOORD_0');
   const tags = primitive.getAttribute('TEXCOORD_1'), indices = primitive.getIndices();
@@ -26,9 +27,9 @@ export function encodeMesh(node, primitive) {
   if (primitive.getMode() !== 4 || primitive.listTargets().length || node.getSkin() ||
       (mat && (mat.getAlphaMode() !== 'OPAQUE' || mat.listExtensions().some(e =>
         !['KHR_materials_emissive_strength', 'KHR_materials_specular', 'KHR_materials_ior'].includes(e.extensionName)) ||
-        mat.getNormalTexture() || mat.getEmissiveTexture() || mat.getOcclusionTexture() ||
-        mat.getBaseColorTexture() || mat.getMetallicRoughnessTexture())))
-    throw Error('use an authored UE asset for textured, transparent, animated or non-triangle content: ' + node.getName());
+        (!textures && (mat.getNormalTexture() || mat.getEmissiveTexture() || mat.getOcclusionTexture() ||
+        mat.getBaseColorTexture() || mat.getMetallicRoughnessTexture())))))
+    throw Error('use an authored UE asset for unsupported textures, transparent, animated or non-triangle content: ' + node.getName());
   const transform = new Matrix4().fromArray(node.getWorldMatrix());
   const normalMatrix = new Matrix3().getNormalMatrix(transform);
   const nv = p.getCount(), ni = indices?.getCount() ?? nv;
@@ -86,6 +87,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
   const manifest = stageScene(out);
   const pack = join(out, 'Unreal'), geom = join(pack, 'Meshes');
   mkdirSync(geom, { recursive: true });
+  const textures = texturePack(pack);
   const read = entry => {
     const bytes = readFileSync(join(out, 'data', entry.path));
     if (sha(bytes) !== entry.sha256) throw Error('invalid source digest');
@@ -98,15 +100,19 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
   async function parts(id, tier, entry, category) {
     const doc = await io.readBinary(read(entry)), source = doc.getRoot();
     if (source.listScenes().length !== 1 || source.listAnimations().length) throw Error('expected a static scene');
-    const parts = [];
-    source.listScenes()[0].traverse(node => {
+    const parts = [], nodes = [];
+    source.listScenes()[0].traverse(node => { nodes.push(node); });
+    for (const node of nodes) {
       for (const prim of node.getMesh()?.listPrimitives() ?? []) {
-        const bytes = encodeMesh(node, prim), hash = sha(bytes);
+        const surface = await textures(prim);
+        if (surface.maps && category === 'map') throw Error('map layers have dedicated shaders');
+        const bytes = encodeMesh(node, prim, !!surface.maps), hash = sha(bytes);
         const mat = prim.getMaterial();
         const material = category === 'map' ? mat?.getName() : 'prop';
         if (!['prop','terrain','road','wall','shop','glass','det','water'].includes(material)) throw Error('unknown surface');
         // Distinct editor build settings must not alias an old cached mesh.
-        const name = 'SM_1_' + material + (mat?.getDoubleSided() ? '_Both_' : '_Front_') + hash.slice(0, 24);
+        const name = 'SM_1_' + material + (mat?.getDoubleSided() ? '_Both_' : '_Front_') + hash.slice(0, 24) +
+          (surface.maps ? '_P' + surface.surfaceKey : '');
         const ior = mat?.getExtension('KHR_materials_ior')?.getIOR() ?? 1.5;
         const spec = mat?.getExtension('KHR_materials_specular');
         const specular = ((ior - 1) / (ior + 1)) ** 2 * (spec?.getSpecularFactor() ?? 1) / 0.08;
@@ -115,13 +121,13 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
         triangles += indexCount / 3;
         count++;
         writeFileSync(join(geom, name + '.kwm'), bytes);
-        parts.push({ name, hash, material, sourceNode: node.getName(), vertices: bytes.readUInt32LE(4),
+        parts.push({ name, hash, material, ...surface, sourceNode: node.getName(), vertices: bytes.readUInt32LE(4),
           indices: indexCount, recalcNormals: !prim.getAttribute('NORMAL'),
           roughness: mat?.getRoughnessFactor() ?? 0.8, metal: mat?.getMetallicFactor() ?? 0,
           specular, emission: (mat?.getEmissiveFactor() ?? [0, 0, 0]).map(v => v * strength), twoSided: mat?.getDoubleSided() ?? false,
           nanite: material !== 'water' && indexCount >= 1536 });
       }
-    });
+    }
     if (!parts.length) throw Error('empty mesh ' + id);
     return { tier, sourceHash: entry.sha256, credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
   }

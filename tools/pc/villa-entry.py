@@ -5,6 +5,7 @@ unit number, camera feed, lock or gameplay role. Blender uses -Y outwards.
 """
 from pathlib import Path
 from random import Random
+from shutil import copyfile
 import sys
 
 import bmesh
@@ -183,6 +184,10 @@ def build(tier):
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_extras=True,
                               export_animations=False, export_cameras=False,
                               export_copyright=obj['attribution'])
+    if fine:
+        original = ROOT / 'out/pc-staging/masters' / (obj['assetId'] + '.glb')
+        original.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(path, original)
 
 
 for level in ('detail', 'ultra'):

@@ -6,6 +6,7 @@ import { seoulHour } from '../../src/session-time.js';
 import { kstDate, isRestDay, isSchoolBreak, dayOfYearMs } from '../../public/lib/kr-holidays.js';
 import { createPopulation, decodeCapacity, queryLocal, setTerm, stateAt, ACT, ROLE } from '../../public/npc/citizen-sim.js';
 import { sunTimes } from '../../public/lib/sun-times.js';
+import { sunPosition, moonPosition, moonFraction } from '../../src/sun-pos.js';
 import { CORE_VERSION, WEEK_MS, runTo, indicators } from '../../public/economy/econ-core.js';
 import { validate, encode, decode } from '../../public/journey/save-code.js';
 
@@ -94,7 +95,13 @@ export function simulateDay(input, area, offset = 0, wage = 12000) {
     const activity = samples.map(s => names[stateAt(population, i, day, rest, s.kst.hour, seg, [])[0]]);
     residents.push({ id: 'sample:' + samples[0].population.seed + ':' + i, role, activity });
   }
-  return { offset, wage, sun: sunTimes(lat, lon, start), samples, alternativeEconomy, residents };
+  // Altitude above the horizon and clockwise azimuth from true north.
+  // Direction and phase use the same functions as the web sky at this instant.
+  const track = samples.map(({ utcMs }) => ({
+    sun: sunPosition(utcMs, lat, lon), moon: moonPosition(utcMs, lat, lon), phase: moonFraction(utcMs),
+  }));
+  const sun = { ...sunTimes(lat, lon, start), lat, lon, track };
+  return { offset, wage, sun, samples, alternativeEconomy, residents };
 }
 
 function known({ data, dropped }) {

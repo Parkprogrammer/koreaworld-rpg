@@ -516,7 +516,7 @@ def attribute_spikes(res, evs, complete):
             gc_ms = union_ms(gc.get(thread, []), start, end)
             attributed = min(wall, max(0.0, cpu - gc_ms))
         # Missing or ambiguous thread time is always charged at full wall cost.
-        res["legs"][li]["spikes"].append({"traceKey": name, "wallMs": round(wall, 3), "commitCpuMs": cpu,
+        res["legs"][li]["spikes"].append({"wallMs": round(wall, 3), "commitCpuMs": cpu,
                                           "gcMs": gc_ms, "attributedMs": round(attributed, 3)})
     for leg in res["legs"]:
         maximum = leg["maxCommitMs"]

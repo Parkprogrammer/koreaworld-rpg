@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { throwStone } from './stone.mjs';
-import { snapshot, importJourney, exportJourney } from './bridge.mjs';
+import { snapshot, importJourney, exportJourney, simulateDay } from './bridge.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('beon.json', import.meta.url)));
 const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/sun-times.js', '/lib/shop-hours.js',
@@ -19,6 +19,8 @@ try {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/src/sun-pos.js')
+      return route.fulfill({ path: fileURLToPath(new URL('../../src/sun-pos.js', import.meta.url)) });
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<title>KO-OP</title>' });
     if (!files.has(url.pathname)) return route.abort();
     return route.fulfill({ path: fileURLToPath(new URL('../../public' + url.pathname, import.meta.url)) });
@@ -60,6 +62,23 @@ try {
     assert.deepEqual(web, { kst: pc.kst, economy: pc.economy, citizens: pc.citizens });
     console.log('[PASS]', web.kst.date, web.kst.hour, 'KST, citizens', web.citizens.length, 'minimum wage', web.economy.minWage);
   }
+  const { origin: geo } = JSON.parse(readFileSync(new URL('../../public/chunks/manifest.json', import.meta.url)));
+  const area = { anchor: [5000, 0, -8000], origin: geo };
+  for (const offset of [0, 182]) {
+    const { samples, sun } = simulateDay(sample, area, offset);
+    const web = await page.evaluate(async ({ times, lat, lon }) => {
+      const sky = await import('/src/sun-pos.js');
+      return times.map(t => ({
+        sun: sky.sunPosition(t, lat, lon), moon: sky.moonPosition(t, lat, lon), phase: sky.moonFraction(t),
+      }));
+    }, { times: samples.map(s => s.utcMs), lat: sun.lat, lon: sun.lon });
+    for (const [i, sample] of web.entries()) {
+      for (const item of ['sun', 'moon']) for (const angle of ['az', 'alt'])
+        assert.ok(Math.abs(sun.track[i][item][angle] - sample[item][angle]) < 1e-7, 'sky direction');
+      assert.ok(Math.abs(sun.track[i].phase - sample.phase) < 1e-8, 'lunar illumination');
+    }
+  }
+  console.log('[PASS] Sun, moon and phase across 96 KST instants in two seasons');
   const shore = { place: 'seoul', origin: [318, 30, 410], direction: [0, 0, -1], spacing: 1, surface: Array(55).fill(30) };
   const inputs = [[0, 0, 0, 0, 0], [600, 999999, 5, 6, 0], [600, 999999, 12, 6, 1],
     [1199, 409812, 11, 6, 0], [2390, 250000, 2, 3, 0], [6000, 77915, 4, 31, 1]];
