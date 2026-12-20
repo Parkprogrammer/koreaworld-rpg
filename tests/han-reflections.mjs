@@ -44,6 +44,24 @@ assert.equal(u.uP.value.length,n*3);
 assert.match(material.fragmentShader,/\.16\*uWave/);
 assert.equal((material.fragmentShader.match(/skyline\(col,/g)||[]).length,7);
 assert.equal(light.material.uniforms.uF,u.uF);
+// Check the rendered Mapo pier caps, not only the generated GLSL.
+{
+  const concrete=han.group.children.find(m=>m.material.customProgramCacheKey()==='cast-concrete');
+  const pass={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  concrete.material.onBeforeCompile(pass);
+  assert.equal(pass.uniforms.riverClock,u.uF);
+  assert.equal(pass.uniforms.riverLevel.value,han.waterY);
+  const {position:p,normal:n,uv}=concrete.geometry.attributes;
+  let cap=0;
+  for(let i=0;i<p.count;i++){
+    if(Math.hypot(p.getX(i)+3685,p.getZ(i)-3675)>32 || n.getY(i)<.99) continue;
+    if(Math.abs(p.getY(i)-han.waterY-1.8)<.001) {
+      assert.equal(uv.getX(i),0,'missing horizontal concrete tag');
+      cap++;
+    }
+  }
+  assert.equal(cap,4);
+}
 assert.ok(light.material.forceSinglePass && !light.material.depthWrite);
 assert.equal(light.material.blending,AdditiveBlending);
 const {axis,uv,position}=light.geometry.attributes;

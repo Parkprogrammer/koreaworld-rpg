@@ -227,6 +227,7 @@ export const range = {bright:960, standard:580};
 const concrete = [`
 varying vec3 vCast;
 uniform float riverLevel;
+uniform vec3 riverClock;
 float castHash(vec2 x){
   vec3 p=fract(x.xyx*vec3(.1031,.11369,.13787));
   p+=dot(p,p.yzx+19.19);
@@ -239,7 +240,17 @@ float castNoise(vec2 p){
 }
 `,`
 vec2 castSize=fwidth(vCast.xy);
-if(vCast.z>.5){
+if(vCast.z>1.5){
+  // Horizontal caps need two plan coordinates. A wall projection collapses
+  // on an upward normal and used to leave a glowing white rectangle.
+  vec2 top=vCast.xy;
+  float fade=1.-smoothstep(.035,.21,max(castSize.x,castSize.y));
+  float grain=castNoise(top*6.)-.5, wear=castNoise(top*.86)-.5;
+  float grit=castHash(floor(top*107.))-.5;
+  vec2 line=abs(fract(top/1.8+.5)-.5)*1.8;
+  float seam=1.-smoothstep(.004,.017+max(castSize.x,castSize.y),min(line.x,line.y));
+  diffuseColor.rgb*=vec3(.36,.35,.32)*(.97+fade*(.26*grain+.38*wear-.1*seam+.19*grit));
+}else if(vCast.z>.5){
   vec2 m=vCast.xy-vec2(0.,riverLevel);
   float px=max(.001,max(castSize.x,castSize.y));
   float close=1.-smoothstep(.07,.32,px);
@@ -251,11 +262,30 @@ if(vCast.z>.5){
   float hole=length((fract(cell*vec2(2.,2.))-.5)*vec2(.90,.57));
   float ties=(1.-smoothstep(.012,.023+px,hole))*(1.-smoothstep(.02,.06,px));
   float grit=(castHash(floor(m*144.))-.5)*(1.-smoothstep(.004,.022,px));
-  float wet=1.-smoothstep(.08,.61,m.y-.19*stain-.13*runoff);
+  float waterline=m.y;
+  if(close>0. && m.y<1.2){
+    // Run-up on the exposed face. The actual river level and the deck
+    // geometry stay fixed. Slightly lag the darker retreating water mark.
+    float t=riverClock.x;
+    float surge=.5+.5*sin(2.6*m.x-2.9*t+2.4*stain);
+    float crossWave=.5+.5*sin(5.4*m.x+4.5*t+runoff);
+    waterline-=close*(.018+.063*surge+.049*crossWave+.032*(runoff-.5));
+  }
+  float wet=1.-smoothstep(.045,.46,waterline-.18*stain-.15*runoff);
   float tide=1.-smoothstep(.02,.08,abs(m.y-.41-.094*stain));
   vec3 tone=vec3(.79,.78,.73)*(.58+close*(mottling-.20+.16*grit
        +.08*(castHash(floor(cell))-.5)-.105*joint-.23*ties));
-  diffuseColor.rgb*=tone*mix(vec3(1.),vec3(.39,.46,.34),wet)*(1.-tide*.24);
+  float moss=smoothstep(.39,.86,runoff*.38+stain*.62)*wet;
+  diffuseColor.rgb*=tone*mix(vec3(1.),vec3(.37,.44,.36),wet)*(1.-tide*.24-.29*moss);
+  if(close>.0 && m.y<.35){
+    float froth=castNoise(m*vec2(34.,54.)-vec2(riverClock.x*1.7,0.));
+    float swash=waterline+.046*(froth-.5);
+    float rim=1.-smoothstep(.0,.029+px,abs(swash));
+    vec3 film=vec3(.006,.013,.016)*(.38+1.37*froth);
+    float crest=smoothstep(.39,.79,.73*froth+.27*runoff);
+    diffuseColor.rgb=mix(diffuseColor.rgb,film,close*(1.-smoothstep(-.038,.028+px,swash)));
+    diffuseColor.rgb+=vec3(.049,.070,.071)*close*rim*crest;
+  }
 }
 `];
 const bridge=`
@@ -264,7 +294,7 @@ const bridge=`
   int first=min(max(0,int(vIndex+.5)-1),NB-3);
   vec3 shine=vec3(0.);
 SEVIT
-  float shade=0., wake=0.;
+  float shade=0., wake=0., pierLight=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
     vec2 o=uA[i].xy,u=uA[i].zw,n=vec2(-u.y,u.x);
@@ -290,6 +320,33 @@ SEVIT
       if(centre>=start&&centre<end&&across<13.){
         float lateral=side;
         PIER_OFFSETS
+        // Intersect the reflected ray with the footing and the closest
+        // shaft in deck coordinates. The same normal moves both the
+        // outline and the sky; a view parallel to a face stays finite.
+        vec3 ray=reflect(-V,N);
+        vec2 pos=vec2(station-centre,lateral);
+        vec2 dir=vec2(dot(ray.xz,u),dot(ray.xz,n));
+        vec2 inv=mix(vec2(-1.),vec2(1.),step(vec2(0.),dir))/max(abs(dir),vec2(.0001));
+        vec2 halfBase=vec2(2.30,.604*hw);
+        vec2 mid=-pos*inv, extent=halfBase*abs(inv);
+        vec2 entry=mid-extent, exitAt=mid+extent;
+        float startHit=max(entry.x,entry.y);
+        float endHit=min(exitAt.x,exitAt.y);
+        float height=ray.y*startHit;
+        float baseHit=step(max(.0,startHit),endHit)*step(.0,height)*(1.-S(1.64,1.86,height));
+        bool twin=hw>=13.;
+        float axis=twin?sign(lateral)*hw*.432:0.;
+        mid.y+=axis*inv.y;
+        extent=vec2(1.8,twin?1.42:hw*.41)*abs(inv);
+        entry=mid-extent;
+        exitAt=mid+extent;
+        float shaft=max(entry.x,entry.y);
+        float yHit=shaft*ray.y;
+        float shaftHit=step(.0,shaft)*step(shaft,min(exitAt.x,exitAt.y))*S(1.68,1.92,yHit)
+                       *(1.-S(.52*abs(b.w),.86*abs(b.w),yHit))*(1.-S(9.,24.,shaft));
+        float clear=(1.-S(7.,13.,across))*(1.-S(.08,.29,pixel))*S(.01,.13,ray.y);
+        float image=max(baseHit*mix(.43,.83,S(.05,.59,height)),shaftHit);
+        pierLight=max(pierLight,image*clear*(.26+.32*fr));
         float downstream=-sign(n.x)*lateral;
         vec2 delta=vec2(across-2.3,abs(lateral)-.604*hw);
         float edge=length(max(delta,0.))+min(max(delta.x,delta.y),0.);
@@ -297,12 +354,20 @@ SEVIT
         float feather=vn(vec2(station,downstream-t*.84)*2.1+w.yz*.08).x;
         // Foam gathers on the upstream edge and breaks into streaks downstream.
         float nose=1.-S(-.61*hw,-.40*hw,downstream);
-        float bow=exp(-3.6*abs(edge+.25*h+.18*(feather-.5)))*(.27+.73*nose);
+        float front=edge+.18*h+.16*(feather-.5);
+        float bow=exp(-3.6*abs(front))*(.32+.68*nose);
+        // Swash stays attached to the footing while the outer crests move.
+        // Use the same filtered wind field as the rest of the river.
+        float lace=1.-S(.025,.16+pixel,abs(front-.12-.08*wave.x));
+        float stipple=S(.16,.8,feather+.25*spk+.21*wave.y);
         float flank=across-2.3-.24*tail+.38*h;
         float trail=exp(-abs(flank)/( .35+.06*tail))*S(.1,1.,tail)*(1.-S(3.,22.,tail));
         float ripple=.5+.5*cos(8.*edge-3.4*t+h*2.);
         float fringe=ripple*exp(-.73*abs(edge))*(1.-S(.09,.29,pixel));
-        wake=max(wake,(bow+.69*trail+.21*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
+        float bubbles=pixel<.13 ? vn(vW.xz*13.+vec2(t,-t*.71)).x : .5;
+        float foam=(.21+.79*stipple)*bow+(.76*trail+.29*fringe+.69*lace)*stipple;
+        foam*=1.+1.31*(bubbles-.5)*(1.-S(.03,.13,pixel));
+        wake=max(wake,foam*(1.-S(.14,.32,pixel)));
       }
     }
     #endif
@@ -381,6 +446,7 @@ SEVIT
     shine+=smear*(direct+lamps*fleck*(.17+.89*flutter)*lamp*breakup);
   }
   col*=1.-.39*shade;
+  col=mix(col,vec3(.39,.41,.42)*(1.-.82*uF.z),pierLight);
   col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.52,wake*.52));
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);

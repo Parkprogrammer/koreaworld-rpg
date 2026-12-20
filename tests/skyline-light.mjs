@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import * as T from '../src/three-ns.js';
 import { createCityLight } from '../public/app-ext/skyline-light.js';
+import { facadeGrid } from '../src/facade-grid.js';
 import sharp from 'sharp';
 
 const texture = name => sharp(fileURLToPath(new URL('../public/textures/'+name+'.webp',import.meta.url)));
@@ -119,6 +120,41 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   effect.update(350);
   assert.equal(u.uBlockMix.value,0);
   assert.equal(frames.length,before+5);
+  effect.dispose();
+  await new Promise(setImmediate);
+  assert.equal(textures.size,0);
+}
+
+// A single tile can cover an open intersection and two separated blocks.
+// Preserve a long face across the camera even when all its vertices lie
+// outside the 36 m reflection radius. Check negative world cells as well.
+{
+  const box=[-96,0,-72,96,10,72];
+  const gap={pos:[-96,0,-72,96,0,-72,96,10,-72,-96,0,72,96,0,72,96,10,72],idx:[0,1,2,3,4,5],box};
+  const pane={pos:[-96,0,-35,96,0,-35,96,10,-35],idx:[0,1,2],box};
+  const build=(pack,sliced=false)=>{
+    const it=facadeGrid([null,pack],sliced);
+    let step;
+    do step=it.next(); while(!step.done);
+    return step.value;
+  };
+  assert.equal(build({box}),undefined,'unknown geometry uses broad bounds');
+  assert.equal(build({...gap,box:[-5000,0,-5000,5000,0,5000]}),undefined,'bound memory on large spans');
+  const long={...pane,idx:Array(4100).fill(pane.idx).flat()};
+  assert.deepEqual(build(long,true), build(pane));
+  const tile={facades:[box],facadeGrid:build(gap)};
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const count=frames.length;
+  camera.position.set(-7,2,0);
+  assert.equal(effect.update(0),false,'a dense junction keeps the normal lighting filter');
+  assert.equal(frames.length,count,'no panorama in the gap');
+  tile.back={facades:[box],facadeGrid:build(pane)};
+  effect.update(50);
+  assert.equal(frames.length,count+1,'pending pane spans the gap');
+  tile.back=null;
+  camera.position.z=38;
+  effect.update(100);
+  assert.equal(frames.length,count+2,'approaching a block starts capture');
   effect.dispose();
   await new Promise(setImmediate);
   assert.equal(textures.size,0);

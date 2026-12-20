@@ -104,7 +104,7 @@ function mkBuf(hasUv, hasN) {
     corners(b, P1, w1, h1, R, U);
     const H = [U, R, NG(U), NG(R)];
     for (let i = 0; i < 4; i++) q(a[i], b[i], b[(i + 1) & 3], a[(i + 1) & 3], col, H[i], pier ? pierUV : null);
-    if (caps) { q(a[0], a[1], a[2], a[3], col, NG(T)); q(b[0], b[3], b[2], b[1], col, T); }
+    if (caps) { q(a[0], a[1], a[2], a[3], col, NG(T)); q(b[0], b[3], b[2], b[1], col, T, pier ? pierUV : null); }
   };
   const packed = (key, stride = 3) => {
     const out = new Float32Array(count * stride);
@@ -619,8 +619,9 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     const concrete = _hanWater.concrete;
     deckMat.onBeforeCompile = shader => {
       shader.uniforms.riverLevel = { value: waterY };
+      shader.uniforms.riverClock = waterMat.uniforms.uF;
       shader.vertexShader = 'varying vec3 vCast;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvCast=vec3(dot(position.xz,vec2(-normal.z,normal.x)),position.y,float(uv.x==0.));');
+        '#include <begin_vertex>\nvCast=uv.x==0. && normal.y>.99 ? vec3(position.xz,2.) : vec3(dot(position.xz,vec2(-normal.z,normal.x)),position.y,float(uv.x==0.));');
       shader.fragmentShader = concrete[0] + shader.fragmentShader.replace('#include <color_fragment>',
         '#include <color_fragment>\n' + concrete[1]);
     };

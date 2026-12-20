@@ -40,15 +40,41 @@ function measuredDay(T, map) {
 // The pane shader fades to zero at 36 m. Start a complete capture early
 // and allow the previous panorama to lag by the 20 m camera cut distance.
 // A pending tile may still have its predecessor on screen.
-function needsPanorama(tiles, {x,y,z}) {
-  for (const tile of tiles.values()) {
-    for (let t=tile; t; t=t.back) {
-      for (const b of t.facades) {
-        if (!b || (x>=b[0]-60 && x<=b[3]+60 && y>=b[1]-60 && y<=b[4]+60 && z>=b[2]-60 && z<=b[5]+60)) return true;
-      }
+// Test the distance to each covered cell, not its centre. Keep a 6 m
+// lead for the first four faces. Tiles without a grid use the broad test.
+function nearPane({cells,x0,z0,nx,nz,cell}, x, z) {
+  const r=42/cell;
+  x=x/cell-x0;
+  z=z/cell-z0;
+  for(let j=Math.max(0,Math.floor(z-r));j<nz && j<=z+r;j++){
+    const dz=Math.max(j-z,z-j-1,0);
+    for(let i=Math.max(0,Math.floor(x-r));i<nx && i<=x+r;i++){
+      if(!cells[j*nx+i])continue;
+      const dx=Math.max(i-x,x-i-1,0);
+      if(dx*dx+dz*dz<=r*r)return true;
     }
   }
   return false;
+}
+// Return 0 only in open areas. A dense junction with no near pane still
+// has enough indirect light that testing for empty kernels wastes four
+// full-resolution texture reads per non-reflective pixel.
+const OPEN = 0, JUNCTION = 1, CAPTURE = 2;
+function panoramaCoverage(tiles, {x,y,z}) {
+  let result=OPEN;
+  for (const tile of tiles.values()) {
+    for (let t=tile; t; t=t.back) {
+      for (const b of t.facades) {
+        if (!b) return CAPTURE;
+        if (x>=b[0]-60 && x<=b[3]+60 && y>=b[1]-60 && y<=b[4]+60 && z>=b[2]-60 && z<=b[5]+60) {
+          if (!t.facadeGrid || nearPane(t.facadeGrid,x,z)) return CAPTURE;
+          result=JUNCTION;
+          break;
+        }
+      }
+    }
+  }
+  return result;
 }
 
 // Four 90 degree perspective views for upright glazing. Render one face
@@ -98,10 +124,11 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       if (env.cutaway) return;
     }
     if (now<due) return;
-    if (facadeTiles && !needsPanorama(facadeTiles,pos)) {
+    const coverage = facadeTiles ? panoramaCoverage(facadeTiles,pos) : CAPTURE;
+    if (coverage !== CAPTURE) {
       face=0;
       u.uBlockMix.value=0;
-      return true; // Also a candidate for sparse light filtering.
+      return coverage === OPEN;
     }
     if (face===0) origin.copy(pos);
     view.position.copy(origin);
