@@ -65,6 +65,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   for (const key of ['planW','planR','planS']) if (n[key]) out[key] = localDay(n[key]);
   if (n.plan) out.plan = n.plan === n.planW ? out.planW : n.plan === n.planR ? out.planR : localDay(n.plan);
   let farmW = null;
+  if (n.housing_type) out.housing_type = regionHouse(n.housing_type, reg.sido, ((h >>> 3) % 997) / 997, ((h >>> 17) % 991) / 991);
   // 농부가 된 시민은 평일 일과도 농부 출근 시각(work-day farm 6~7시)으로 다시 옮긴다(이미 옮긴 일과를 새 시작 시각으로 밀기). 쉬는 날 일과는 그대로.
   //   밤, 저녁 근무 일과(첫 행부터 일하거나 14시 넘어 시작)인 시민은 농부로 바꾸지 않는다
   const wk = Array.isArray(n.planW) ? n.planW.findIndex(r => r[2] === 'work_focus') : -1, dayJob = !Array.isArray(n.planW) || wk > 0 && n.planW[wk][0] < 14;
@@ -94,6 +95,26 @@ export const FARM_KM = [1.5, 4], FARM_WORK = '{0} 들녘 논밭';
 export function farmShare(sido, age) {
   const a = AGRI_SIDO[sido]; if (!a) return 0;
   const all = a / 100 * AGRI_ALL; return +age >= OLD_JOB_AGE ? Math.min(.6, all / (AGRI_ALL * .047) * OLD_JOBS.농림어업 / 100) : all;
+}
+// 지방 시민 집 형태: 서울 시민 묶음 집 형태(아파트, 다세대가 많음)를 시도 구성으로 옮긴다. 2025 인구주택총조사(등록센서스) 표 28
+//   시도 및 거처종류별 가구 구성비(%): 단독, 아파트, 연립, 다세대, 비주거용 건물 내 주택, 주택 이외의 거처. 원래 형태 k를 쉬운 쪽으로만 바꾼다:
+//   p_sido(k) / p_서울(k) 몫은 그대로 두고, 나머지는 서울보다 많은 형태(p_sido - p_서울 > 0)에 그 차이 비례로 나눈다(해시, 추정:
+//   원래 묶음이 서울 구성을 따른다고 보면 결과가 시도 구성이 됨). 나이, 가족과 집 형태의 짝은 따지지 않음(단순화)
+export const HOUSE_KINDS = ['단독주택', '아파트', '연립주택', '다세대주택', '비주거용 건물 내 주택', '주택 이외의 거처'];
+export const HOUSE_SIDO = {
+  서울: [23.0, 44.8, 2.4, 18.6, 1.9, 9.3], 부산: [19.3, 60.3, 1.7, 9.7, 1.2, 7.8], 대구: [28.9, 61.6, 0.7, 4.4, 1.1, 3.2], 인천: [12.8, 59.5, 2.1, 15.0, 0.9, 9.6],
+  광주: [23.8, 68.8, 1.6, 0.9, 1.0, 4.0], 대전: [31.8, 58.5, 1.4, 4.4, 1.1, 2.8], 울산: [27.0, 61.9, 1.5, 4.3, 1.8, 3.6], 세종: [16.5, 79.4, 0.6, 0.7, 0.5, 2.3],
+  경기: [18.5, 61.1, 2.1, 10.4, 0.9, 6.9], 강원: [41.6, 49.7, 2.3, 1.4, 2.0, 3.1], 충북: [39.0, 52.7, 1.7, 2.1, 1.5, 3.0], 충남: [38.5, 51.0, 1.8, 3.1, 1.3, 4.3],
+  전북: [41.5, 51.2, 1.7, 1.3, 1.3, 3.0], 전남: [47.5, 43.8, 1.8, 1.0, 1.7, 4.2], 경북: [45.1, 44.7, 2.1, 3.1, 1.7, 3.3], 경남: [36.1, 55.2, 1.5, 2.2, 1.4, 3.7],
+  제주: [43.1, 25.8, 10.0, 11.0, 2.7, 7.4],
+};
+/** 서울 시민의 집 형태 ht를 시도 sido 구성으로 옮긴 형태. u, v: 0~1 해시 둘 */
+export function regionHouse(ht, sido, u, v) {
+  const S = HOUSE_SIDO.서울, R = HOUSE_SIDO[sido], k = HOUSE_KINDS.indexOf(ht);
+  if (!R || sido === '서울' || k < 0 || u < Math.min(1, R[k] / S[k])) return ht;
+  const ex = R.map((r, i) => Math.max(0, r - S[i])), t = ex.reduce((a, b) => a + b, 0); if (!(t > 0)) return ht;
+  let x = v * t; for (let i = 0; i < ex.length; i++) if ((x -= ex[i]) < 0) return HOUSE_KINDS[i];
+  return HOUSE_KINDS[ex.findLastIndex(e => e > 0)];
 }
 // 지역 하나의 시민 묶음(이름 겹침 없음)
 export function regionPool(citizens, reg, places, T, hash, traitOf) {
