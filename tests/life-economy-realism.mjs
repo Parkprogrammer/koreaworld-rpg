@@ -161,3 +161,7 @@ assert.deepEqual([REGIONS.gyeongbuk.transit.taxiBase, REGIONS.gyeongbuk.transit.
 assert.deepEqual([REGIONS.gyeongnam.transit.taxiBase, REGIONS.gyeongnam.transit.taxiStepM], [4600, 128]);
 assert.equal(calcTaxiFare({ distM: 1000, region: REGIONS.gyeongbuk, hour: 12 }).fare, 4500);
 console.log('[PASS] 경북 경남 택시');
+// 지방 시내버스 인상(전북 2025-08, 충북 2024-11: 카드 1,650원), 전북 택시 134 m
+assert.equal(REGIONS.jeonbuk.transit.bus, 1650); assert.equal(REGIONS.chungbuk.transit.bus, 1650); assert.equal(REGIONS.jeonbuk.transit.taxiStepM, 134);
+console.log('[PASS] 전북 충북 버스');
+assert.deepEqual([REGIONS.sejong.transit.taxiBase, REGIONS.sejong.transit.taxiStepM], [4000, 97], '세종 택시 2024-08');
