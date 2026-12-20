@@ -46,6 +46,17 @@ To rebuild only the spatial index from the exact stored coordinates, run
 `node scripts/build-seoul-turn-arrows.mjs --reindex public/data/seoul-turn-arrows.bin --out out/arrows.bin`.
 This preserves the decimetre positions and groups them in the same 250 m cells the game queries.
 
+### Checking the bus lanes
+
+Run `node tests/seoul-bus-lanes.mjs` to compare the simplified OA-22396 lines with the Seoul A058_L export.
+Check the driving table with `node scripts/build-bus-lane-roads.mjs --check` and the chunk flags with
+`node scripts/build-seoul-bus-lanes.mjs --check --stats`. Both checks work offline.
+
+Each builder measures how much of the road runs alongside a surveyed line. Overlapping stretches of the same
+kind count once. The map needs 40% coverage within half a road width plus 4 m. Chunks need 45% and at
+least 20 m within half a road width plus 2 m. These estimates account for the different road geometries.
+A chunk favours a median lane and preserves the separate use of the kerb bit on explicit roads.
+
 ### Field codes
 
 Tunnels (`SCLS`): `A0110020` road tunnel, `A0071213` railway tunnel. `LENG` length m, `WIDT` width m, `HEIG` height m, `NAME` name (may be missing).
@@ -110,6 +121,13 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 두 파일은 물리적 행 번호로 연결하며 DBF에서 삭제한 행의 도형은 함께 건너뜁니다.
 방향 값이 없는 자전거 표지 두 곳은 화면 표시용으로 기존 회전값 0을 유지합니다.
 [색인 재생성 명령](#checking-the-road-markings)은 저장된 좌표를 보존하고 게임과 같은 250 m 격자로 묶습니다.
+
+`node tests/seoul-bus-lanes.mjs`로 서울시 A058_L 가공본과 OA-22396 단순화 선형을 대조합니다.
+[주행용 표와 청크 검사](#checking-the-bus-lanes)는 인터넷 연결 없이 실행할 수 있습니다.
+도로와 나란한 버스전용차로의 길이를 재고 같은 종류가 겹친 구간은 한 번만 셉니다.
+지도에서는 도로 반폭에 4 m를 더한 거리 안에서 40% 이상, 청크에서는 2 m를 더한 거리 안에서 45% 이상이면서
+20 m 이상인 경우를 채택합니다. 두 도로망의 선형 차이를 고려한 추정 기준입니다.
+청크는 중앙차로를 우선하고 별도 지정 도로에서는 가로변 차로와 같은 비트에 든 기존 정보를 유지합니다.
 
 정밀도로 작업은 [3D 조회 예제](#ngii-hd-road-map-정밀도로지도)에서 시작합니다. 원본은 프로젝트 드라이브에 보관합니다. [도로 자료 안내](../../docs/ROAD-SOURCES.md#한국어), [API 목록](road-apis.json), [필드별 코드](hd-codes.json)를 함께 확인하세요.
 
