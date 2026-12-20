@@ -3,6 +3,7 @@
 // and 통도사 금계단.jpg. Estimated geometry, generated surfaces and lettering.
 import {execFileSync} from "node:child_process";
 import {PNG} from 'pngjs';
+import {statSync} from 'node:fs';
 import sharp from 'sharp';
 import {NodeIO} from '@gltf-transform/core';
 import {weld} from '@gltf-transform/functions';
@@ -143,99 +144,10 @@ export async function buildSansaHall(id){
   }
   // A plain gable at Bongjeongsa. At Tongdosa a north-south ridge
   // meets the projecting east half roof above the altar entrance.
-  function roof(axisZ,half,depth,peak,branch=false){
-    const map=(u,y,v)=>axisZ?[v,y,u]:[u,y,v+(branch?-2.82:0)];
-    const start=branch?0:-half,hip=small?0:2.91;
-    const lift=(u,t)=>E+.76*(Math.abs(u)/half)**5+(peak-E-.47*(Math.abs(u)/half)**5)*(1-t)**1.53;
-    const eave=(u,v)=>map(u,lift(u,Math.abs(v)/depth),v);
-    const drop=([x,y,z],h)=>[x,y-h,z];
-    for(const s of both){
-      const point=(u,t)=>{
-        const trim=hip*Math.min(1,2*(1-t));
-        const a=start+(branch?0:trim),d=half-trim;
-        return eave(a+(d-a)*u,s*depth*t);
-      };
-      for(let j=0;j<8;j++)for(let i=0;i<16;i++){
-        const a=j/8,d=a+.125,u=i/16,v=u+.0625;
-        tile(point(u,a),point(v,a),point(v,d),point(u,d),axisZ);
-      }
-      for(let i=0;i<16;i++){
-        const a=point(i/16,1),d=point((i+1)/16,1);
-        addQuad(b,a,d,drop(d,.22),drop(a,.22),slate);
-        const inside=u=>map(u*(axisZ?Z:X),E-.17,s*(axisZ?X:Z));
-        if(!branch)addQuad(b,drop(a,.22),drop(d,.22),inside((i+1)/8-1),inside(i/8-1),small?0x9a5936:0x74472e);
-      }
-      if(!branch){
-        const n=small?40:56;
-        for(let i=0;i<=n;i++){
-          const u=i*2/n-1,edge=point(i/n,1);
-          const inner=map(u*(axisZ?Z:X),E-.24,s*(axisZ?X:Z));
-          bar(inner,drop(edge,.28),.073,green);
-          const tip=map(u*half,edge[1]-.28,s*(depth+.085));
-          bar(drop(edge,.28),tip,.066,small?light:0x976b42);
-        }
-      }
-      if(branch&&s<0)continue;
-      const end=(v,t)=>map(s*(half-hip*(1-t)),lift(s*(half-hip*(1-t)),.5+.5*t),v*depth*(.5+.5*t));
-      if(hip){
-        for(let j=0;j<5;j++){
-          const a=j/5,d=(j+1)/5;
-          tile(end(-1,a),end(1,a),end(1,d),end(-1,d),!axisZ);
-        }
-        addQuad(b,end(-1,1),end(1,1),drop(end(1,1),.26),drop(end(-1,1),.26),slate);
-        const inner=u=>map(s*(half-1.96),E-.21,u*depth*.78);
-        addQuad(b,drop(end(-1,1),.26),drop(end(1,1),.26),inner(1),inner(-1),oak);
-        for(let j=-15;j<=15;j++)bar(drop(end(j/15,1),.3),inner(j/15),.076,oak);
-      }
-      const x=s*(half-hip);
-      for(let i=-12;i<12;i++){
-        const v=i*depth*(small?1:.5)/12,d=(i+1)*depth*(small?1:.5)/12;
-        const y=small?H+.02:lift(x,.5)-.04;
-        const a=eave(x,v),c=eave(x,d);
-        addQuad(b,map(x,y,v),map(x,y,d),c,a,i%2?ink:0x59402f);
-        bar(a,c,.127,slate);
-      }
-      if(hip)for(const t of both)for(let j=0;j<5;j++)bar(end(t,j/5),end(t,(j+1)/5),.127,slate);
-      if(small)for(const t of both){
-        bar(map(s*X,H,t*Z),map(s*X,peak-.12,0),.108,green);
-        bar(map(x,H,t*depth),map(x,H,0),.1,oak);
-      }
-    }
-    const ridge=i=>{
-      const u=start+(branch?0:hip)+(half-start-hip*(branch?1:2))*i/18;
-      return map(u,lift(u,0)+.09,0);
-    };
-    for(let i=0;i<18;i++)bar(ridge(i),ridge(i+1),.18,slate);
-  }
+  const roof=(...args)=>templeRoof({b,bar,tile,small,X,Z,H,E,green,oak},...args);
   if(small){
     roof(false,6.55,4.72,7.57);
-    // The altar and canopy are visible through the open doors.
-    box(0,F+.07,-1.7,3.24,.63,1.83,red);
-    for(let j=0;j<3;j++)disc(0,F+.7+.11*j,-1.45,.12,.71-j*.064,.68-j*.05,gold);
-    oval(0,2.14,-1.45,.53,.19,.35,gold);
-    oval(0,2.54,-1.45,.38,.51,.29,gold);
-    oval(0,3.12,-1.45,.23,.28,.22,gold);
-    oval(0,3.31,-1.45,.22,.146,.22,ink);
-    // Downcast eyes, urna, elongated ears and a folded robe.
-    oval(0,3.427,-1.45,.099,.059,.1,ink);
-    oval(0,3.094,-1.245,.033,.067,.029,0xf9bb57);
-    oval(0,3.205,-1.25,.017,.017,.016,light);
-    bar([-.047,3.012,-1.255],[.047,3.012,-1.255],.009,0x9c4124);
-    for(const k of both){
-      oval(k*.217,3.071,-1.45,.045,.119,.059,gold);
-      bar([k*.038,3.128,-1.231],[k*.123,3.143,-1.269],.009,ink);
-      bar([k*.042,3.171,-1.243],[k*.135,3.18,-1.294],.012,0x753914);
-      oval(k*.081,2.276,-1.087,.108,.042,.078,0xf6b95a);
-      oval(k*.306,2.195,-1.315,.262,.134,.236,0xe29b41);
-      for(let j=0;j<3;j++){
-        const y=2.529+j*.068;
-        bar([0,y,-1.154],[k*.169,y+.06,-1.184],.014,0xffc367);
-        bar([k*.169,y+.06,-1.184],[k*.274,y+.189,-1.281],.014,0xffc367);
-      }
-      bar([k*.32,2.77,-1.46],[k*.42,2.32,-1.23],.105,gold);
-      bar([k*.42,2.32,-1.23],[k*.064,2.26,-1.11],.083,gold);
-    }
-    for(let i=0;i<4;i++)box(0,H-.49+i*.123,-1.35,2.1+i*.34,.12,1.59+i*.23,[gold,red,green,gold][i]);
+    seatedAltar({box,disc,oval,bar,F,H,green});
     // Three-storey stone pagoda on the approach, west of the central flight.
     const x=-1.86,z=8.35;
     const block=(y,h,w,c)=>box(x,y,z,w,h,w,c);
@@ -318,6 +230,10 @@ export async function buildSansaHall(id){
       disc(x,2.77,13,.31,.13,.035,ash,8);
     }
   }
+  return writeTemple({b,id,uv,labels,F,small});
+}
+
+export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[]}){
   const outPath='public/models/heroes/'+id+'.glb';
   const stats=await exportHeritageGlb(b,{prefix:id,outPath});
   const io=new NodeIO(),doc=await io.read(outPath);
@@ -335,16 +251,24 @@ export async function buildSansaHall(id){
   for(let i=0;i<pos.getCount();i++){
     const [x,y,z]=pos.getElement(i,[]);
     const [r,g]=body.getAttribute('COLOR_0').getElement(i,[]);
-    const gain=y<F?.29:z<-14?.56:small&&z<0&&Math.abs(x)<1?.99:.34+.56*Math.exp(-Math.abs(x)/3);
-    wash.setElement(i,[Math.min(.99,Math.max(.006,gain*wash.getElement(i,[])[0])),r>g*2&&!(small&&z<0&&Math.abs(x)<1)?.75:.25]);
+    const altar=small ? z<0&&Math.abs(x)<1 : flowerUV.length>0&&x<-5&&x>-7.9&&Math.abs(z)<2.2;
+    let gain=.34+.56*Math.exp(-Math.abs(x)/3);
+    if(y<F) gain=.29;
+    else if(z<-14) gain=.56;
+    else if(altar) gain=small ? .99 : 1.17;
+    wash.setElement(i,[Math.min(.99,Math.max(.006,gain*wash.getElement(i,[])[0])),r>g*2&&!altar?.75:.25]);
   }
   tileCourses(doc,roofMesh,uv);
-  const n=labels.length;
+  const n=labels.length+(flowerUV.length?2:0);
+  const flowers=flowerUV.length ? '<defs><pattern id="petals" patternTransform="scale(.333333)" width="64" height="64" patternUnits="userSpaceOnUse">'+
+    '<rect width="64" height="64" fill="#dbcdb1"/><path d="M0 0L64 64M0 64L64 0M32 0V64M0 32H64" stroke="#6d4933" stroke-width="5"/>'+
+    Array.from({length:8},(_,i)=>'<ellipse cx="32" cy="20" rx="5" ry="10" fill="'+(i%2?'#995644':'#476956')+'" transform="rotate('+45*i+' 32 32)"/>').join('')+
+    '<circle cx="32" cy="32" r="6" fill="#e6b464"/></pattern></defs><rect y="'+128*labels.length+'" width="512" height="256" fill="url(#petals)"/>' : '';
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="512" height="'+128*n+'"><rect width="512" height="'+128*n+'" fill="#241b13"/>'+
-    labels.map((name,i)=>'<text x="256" y="'+(101+i*128)+'" text-anchor="middle" font-family="Noto Serif CJK KR" font-weight="bold" font-size="100" fill="#ecc47a">'+name+'</text>').join('')+'</svg>';
+    labels.map((name,i)=>'<text x="256" y="'+(101+i*128)+'" text-anchor="middle" font-family="Noto Serif CJK KR" font-weight="bold" font-size="100" fill="#ecc47a">'+name+'</text>').join('')+flowers+'</svg>';
   const tex=doc.createTexture('Temple plaques').setImage(await sharp(Buffer.from(svg)).png().toBuffer()).setMimeType('image/png');
   sign.setAttribute('TEXCOORD_0',doc.createAccessor().setType('VEC2').setBuffer(doc.getRoot().listBuffers()[0])
-    .setArray(new Float32Array(labels.flatMap((_,i)=>[0,(i+1)/n,1,(i+1)/n,1,i/n,0,i/n]))));
+    .setArray(new Float32Array(labels.flatMap((_,i)=>[0,(i+1)/n,1,(i+1)/n,1,i/n,0,i/n]).concat(flowerUV))));
   sign.getMaterial().setBaseColorTexture(tex).setEmissiveTexture(tex).setEmissiveFactor([.26,.195,.11]);
   for(const p of [body,roofMesh]){
     const c=p.getAttribute('COLOR_0');
@@ -354,5 +278,100 @@ export async function buildSansaHall(id){
   await doc.transform(weld());
   await io.write(outPath,doc);
   execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
-  console.log(id,stats.triangles,stats.minY,stats.maxY);
+  return {...stats,bytes:statSync(outPath).size};
 }
+
+export function seatedAltar({box,disc,oval,bar,F,H,green}){
+    // The altar and canopy are visible through the open doors.
+    box(0,F+.07,-1.7,3.24,.63,1.83,red);
+    for(let j=0;j<3;j++)disc(0,F+.7+.11*j,-1.45,.12,.71-j*.064,.68-j*.05,gold);
+    oval(0,2.14,-1.45,.53,.19,.35,gold);
+    oval(0,2.54,-1.45,.38,.51,.29,gold);
+    oval(0,3.12,-1.45,.23,.28,.22,gold);
+    oval(0,3.31,-1.45,.22,.146,.22,ink);
+    // Downcast eyes, urna, elongated ears and a folded robe.
+    oval(0,3.427,-1.45,.099,.059,.1,ink);
+    oval(0,3.094,-1.245,.033,.067,.029,0xf9bb57);
+    oval(0,3.205,-1.25,.017,.017,.016,light);
+    bar([-.047,3.012,-1.255],[.047,3.012,-1.255],.009,0x9c4124);
+    for(const k of both){
+      oval(k*.217,3.071,-1.45,.045,.119,.059,gold);
+      bar([k*.038,3.128,-1.231],[k*.123,3.143,-1.269],.009,ink);
+      bar([k*.042,3.171,-1.243],[k*.135,3.18,-1.294],.012,0x753914);
+      oval(k*.081,2.276,-1.087,.108,.042,.078,0xf6b95a);
+      oval(k*.306,2.195,-1.315,.262,.134,.236,0xe29b41);
+      for(let j=0;j<3;j++){
+        const y=2.529+j*.068;
+        bar([0,y,-1.154],[k*.169,y+.06,-1.184],.014,0xffc367);
+        bar([k*.169,y+.06,-1.184],[k*.274,y+.189,-1.281],.014,0xffc367);
+      }
+      bar([k*.32,2.77,-1.46],[k*.42,2.32,-1.23],.105,gold);
+      bar([k*.42,2.32,-1.23],[k*.064,2.26,-1.11],.083,gold);
+    }
+    for(let i=0;i<4;i++)box(0,H-.49+i*.123,-1.35,2.1+i*.34,.12,1.59+i*.23,[gold,red,green,gold][i]);
+}
+
+export function templeRoof({b,bar,tile,small,X,Z,H,E,green,oak,rafters},axisZ,half,depth,peak,branch=false,cz=0){
+    const map=(u,y,v)=>axisZ?[v,y,u+cz]:[u,y,v+(branch?-2.82:0)+cz];
+    const start=branch?0:-half,hip=small?0:2.91;
+    const lift=(u,t)=>E+.76*(Math.abs(u)/half)**5+(peak-E-.47*(Math.abs(u)/half)**5)*(1-t)**1.53;
+    const eave=(u,v)=>map(u,lift(u,Math.abs(v)/depth),v);
+    const drop=([x,y,z],h)=>[x,y-h,z];
+    for(const s of both){
+      const point=(u,t)=>{
+        const trim=hip*Math.min(1,2*(1-t));
+        const a=start+(branch?0:trim),d=half-trim;
+        return eave(a+(d-a)*u,s*depth*t);
+      };
+      for(let j=0;j<8;j++)for(let i=0;i<16;i++){
+        const a=j/8,d=a+.125,u=i/16,v=u+.0625;
+        tile(point(u,a),point(v,a),point(v,d),point(u,d),axisZ);
+      }
+      for(let i=0;i<16;i++){
+        const a=point(i/16,1),d=point((i+1)/16,1);
+        addQuad(b,a,d,drop(d,.22),drop(a,.22),slate);
+        const inside=u=>map(u*(axisZ?Z:X),E-.17,s*(axisZ?X:Z));
+        if(!branch)addQuad(b,drop(a,.22),drop(d,.22),inside((i+1)/8-1),inside(i/8-1),small?0x9a5936:0x74472e);
+      }
+      if(!branch){
+        const n=rafters??(small?40:56);
+        for(let i=0;n&&i<=n;i++){
+          const u=i*2/n-1,edge=point(i/n,1);
+          const inner=map(u*(axisZ?Z:X),E-.24,s*(axisZ?X:Z));
+          bar(inner,drop(edge,.28),.073,green);
+          const tip=map(u*half,edge[1]-.28,s*(depth+.085));
+          bar(drop(edge,.28),tip,.066,small?light:0x976b42);
+        }
+      }
+      if(branch&&s<0)continue;
+      const end=(v,t)=>map(s*(half-hip*(1-t)),lift(s*(half-hip*(1-t)),.5+.5*t),v*depth*(.5+.5*t));
+      if(hip){
+        for(let j=0;j<5;j++){
+          const a=j/5,d=(j+1)/5;
+          tile(end(-1,a),end(1,a),end(1,d),end(-1,d),!axisZ);
+        }
+        addQuad(b,end(-1,1),end(1,1),drop(end(1,1),.26),drop(end(-1,1),.26),slate);
+        const inner=u=>map(s*(half-1.96),E-.21,u*depth*.78);
+        addQuad(b,drop(end(-1,1),.26),drop(end(1,1),.26),inner(1),inner(-1),oak);
+        if(rafters!==0)for(let j=-15;j<=15;j++)bar(drop(end(j/15,1),.3),inner(j/15),.076,oak);
+      }
+      const x=s*(half-hip);
+      for(let i=-12;i<12;i++){
+        const v=i*depth*(small?1:.5)/12,d=(i+1)*depth*(small?1:.5)/12;
+        const y=small?H+.02:lift(x,.5)-.04;
+        const a=eave(x,v),c=eave(x,d);
+        addQuad(b,map(x,y,v),map(x,y,d),c,a,i%2?ink:0x59402f);
+        bar(a,c,.127,slate);
+      }
+      if(hip)for(const t of both)for(let j=0;j<5;j++)bar(end(t,j/5),end(t,(j+1)/5),.127,slate);
+      if(small)for(const t of both){
+        bar(map(s*X,H,t*Z),map(s*X,peak-.12,0),.108,green);
+        bar(map(x,H,t*depth),map(x,H,0),.1,oak);
+      }
+    }
+    const ridge=i=>{
+      const u=start+(branch?0:hip)+(half-start-hip*(branch?1:2))*i/18;
+      return map(u,lift(u,0)+.09,0);
+    };
+    for(let i=0;i<18;i++)bar(ridge(i),ridge(i+1),.18,slate);
+  }

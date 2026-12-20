@@ -110,7 +110,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   assert.equal(templeName(hero.name), spec.temple, `${id}: unexpected templeName("${hero.name}")=${templeName(hero.name)}`);
   if (id === 'gongju-magoksa-daegwangbojeon') {
     const dPagoda = distM(hero.lat, hero.lon, magoksaPagoda.lat, magoksaPagoda.lon);
-    assert.ok(dPagoda >= 50 && dPagoda < 400, `${id}: distance to gongju-magoksa-pagoda ${dPagoda.toFixed(1)} m outside [50, 400)`);
+    assert.ok(dPagoda >= 18 && dPagoda < 23, `${id}: distance to gongju-magoksa-pagoda ${dPagoda.toFixed(1)} m outside [18, 23)`);
   }
 
   // External clearance >= 250 m against all existing non-batch landmarks (allowing authentic Magoksa hall-to-pagoda pairing)
@@ -170,17 +170,46 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const halfDiag = Math.hypot(spanX, spanZ) / 2;
 
   const engraved=id==='ulsan-bangudae-petroglyphs';
-  assert.equal(stats.drawCalls, engraved ? 3 : 2, id);
-  assert.equal(stats.textures.length, engraved ? 3 : 0, id);
-  assert.ok(glbBuf.length < (engraved ? 1024 : 100) * 1024, id+' exceeds byte budget');
-  assert.ok(stats.tris >= 1100 && stats.tris <= (engraved ? 10000 : 4500), id+' exceeds triangle budget');
+  const temple=id==='gongju-magoksa-daegwangbojeon';
+  assert.equal(stats.drawCalls, temple || engraved ? 3 : 2, id);
+  assert.equal(stats.textures.length, temple ? 4 : engraved ? 3 : 0, id);
+  assert.ok(glbBuf.length < (temple ? 1536 : engraved ? 1024 : 100) * 1024, id+' exceeds byte budget');
+  assert.ok(stats.tris >= 1100 && stats.tris <= (temple ? 30000 : engraved ? 10000 : 4500), id+' exceeds triangle budget');
   assert.ok(spanX >= 22 && spanZ >= 22, `${id}: footprint ${spanX.toFixed(1)}x${spanZ.toFixed(1)}m < 22m`);
   assert.ok(minY <= -6.0 && minY <= spec.maxSkirtY && minY >= -10.5, `${id}: minY=${minY.toFixed(2)} not in [-10.5, ${spec.maxSkirtY}]`);
   assert.ok(Math.abs(maxY - hero.h) <= 0.5, `${id}: maxY=${maxY.toFixed(2)} vs hero.h=${hero.h}`);
 
   const gltfJson = JSON.parse(glbBuf.toString('utf8', 20, 20 + glbBuf.readUInt32LE(12)));
   const mats = gltfJson.materials || [];
-  assert.equal(mats.filter(m => m.emissiveFactor?.some(v => v > 0)).length, engraved ? 3 : 1, id+' emissive materials');
+  assert.equal(mats.filter(m => m.emissiveFactor?.some(v => v > 0)).length, temple ? 2 : engraved ? 3 : 1, id+' emissive materials');
+  if(temple){
+    const tower=readFileSync('public/models/heroes/gongju-magoksa-pagoda.glb');
+    const report=await validateBytes(tower);
+    assert.equal(report.issues.numErrors+report.issues.numWarnings,0);
+    const model=JSON.parse(tower.toString('utf8',20,20+tower.readUInt32LE(12)));
+    assert.equal(model.textures.length,1);
+    assert.equal(model.materials.length,2);
+    assert.ok(model.materials.every(m=>m.emissiveTexture.index===0 && m.extras.receiveShadow));
+    const parts=model.meshes.flatMap(m=>m.primitives);
+    assert.equal(parts.reduce((sum,p)=>sum+model.accessors[p.indices].count/3,0),8712);
+    assert.ok(Math.abs(Math.max(...parts.map(p=>model.accessors[p.attributes.POSITION].max[1]))-8.6)<.01);
+
+    const blocked=(x,z)=>meta.coll.some(([l,r,a,b])=>x>=l&&x<=r&&z>=a&&z<=b);
+    assert.ok(blocked(-6.5,0) && blocked(0,-27.5));
+    assert.ok(!blocked(0,4.7) && blocked(2,4.7));
+    assert.ok(!blocked(-10.5,-15) && blocked(0,-15));
+    assert.equal(meta.plat.length,34);
+    const levels=meta.plat.map(p=>p.h);
+    assert.deepEqual(levels.slice(0,3),[1.02,5.42,6.27]);
+    const steps=[0,...levels.slice(3,8).reverse(),1.02,...levels.slice(8,30).reverse(),5.42,...levels.slice(30).reverse(),6.27];
+    for(let i=1;i<steps.length;i++)assert.ok(steps[i]>=steps[i-1] && steps[i]-steps[i-1]<.201);
+    assert.ok(gltfJson.images.some(t=>t.name==='Tile courses'));
+    assert.equal(mats.filter(m=>m.extras?.receiveShadow).length,2);
+    if(!preIntegration){
+      assert.deepEqual(landmarksMeta.find(e=>e.id===id),meta);
+      assert.deepEqual(worldStatic.heroLandmarks.find(e=>e.id===id),hero);
+    }
+  }
   if(engraved){
     const face=gltfJson.meshes.flatMap(m=>m.primitives).find(p=>mats[p.material].name==='Bangudae shale');
     const pos=gltfJson.accessors[face.attributes.POSITION];

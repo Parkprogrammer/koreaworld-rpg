@@ -41522,12 +41522,46 @@
       "id": "gongju-magoksa-daegwangbojeon",
       "name": "공주 마곡사 대광보전과 태화산 사찰숲",
       "gu": "충남 공주시",
-      "lat": 36.55958,
-      "lon": 127.01222,
-      "h": 11.2,
-      "exclusionRadius": 26,
+      "lat": 36.559205958,
+      "lon": 127.012129335,
+      "h": 19.3,
+      "exclusionRadius": 41,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -11.6962,
+          -38.7711
+        ],
+        [
+          16.2534,
+          -37.0921
+        ],
+        [
+          14.8743,
+          -14.1335
+        ],
+        [
+          10.8815,
+          -14.3734
+        ],
+        [
+          11.4807,
+          9.0046
+        ],
+        [
+          -12.4761,
+          7.5655
+        ],
+        [
+          -11.0789,
+          -15.6926
+        ],
+        [
+          -13.0753,
+          -15.8125
+        ]
+      ]
     },
     {
       "id": "gyeongju-daereungwon-cheonmachong",
@@ -44583,7 +44617,7 @@
     "buyeo-naseong-east-gate": 32.88,
     "hwasun-dolmen-park": 77.7,
     "ulsan-bangudae-petroglyphs": 61.04,
-    "gongju-magoksa-daegwangbojeon": 121.48,
+    "gongju-magoksa-daegwangbojeon": 116.67,
     "gyeongju-daereungwon-cheonmachong": 45.27,
     "gyeongju-hwangryongsa-site": 58.96,
     "gyeongju-poseokjeong": 49.32,

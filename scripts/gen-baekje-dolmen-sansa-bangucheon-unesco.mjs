@@ -8,7 +8,8 @@
 // 6. gongju-magoksa-daegwangbojeon (Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest)
 //
 // Zero runtime JS impact: offline build-time procedural generator using heritage-park-kit.mjs
-// Five lean models and one textured rock face at Bangudae.
+// Four compact sites, Bangudae rock art and the two main halls at Magoksa.
+import {magoksaSite,buildMagoksaDaegwangbojeon as buildMagoksa} from './lib/magoksa.mjs';
 
 import { riverCliff, shadeCliff } from './lib/bangudae-cliff.mjs';
 import fs from 'node:fs';
@@ -1581,161 +1582,11 @@ async function buildBangudaePetroglyphs() {
   return stat;
 }
 
-/**
- * 6) gongju-magoksa-daegwangbojeon:
- *    Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest (Sansa UNESCO, Treasure No. 802)
- *    Grand 5x3 bay Daegwangbojeon main hall on two-tier granite podium with floral-lattice
- *    glowing sanctuary doors and sweeping closed paljak giwa roof (11.20 m), flanking
- *    Simgeomdang monastic wing, temple walls, lanterns, and Taehwasan pines & autumn maples.
- *    (Intentionally omits the 5-story pagoda, which already stands 62.5 m south!)
- */
-async function buildMagoksaDaegwangbojeon() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.68, metal: 0.05 },
-    emissive: [0.98, 0.80, 0.44],
-    seed: 7306,
-  });
-
-  addTerrainPlinthSkirt(b, {
-    x0: -17.8, x1: 17.8, z0: -14.8, z1: 14.8,
-    topY: 0.0, skirtDepth: 6.40,
-    topHex: PAL.sandCourt, sideHex: PAL.graniteDark, copingHex: PAL.graniteMid,
-    batter: 0.60, courses: 3, topSurface: true,
-  });
-
-  // Solid 3D Granite Temple Walkway leading south toward Five-story Pagoda (clear of stair cheeks by >= 70 mm!)
-  addBox(b, -4.55, 0.15, 0.0, 0.04, 2.08, 14.4, PAL.graniteLight, BUCKET.MATTE);
-  addBox(b, 0.17, 8.8, 0.0, 0.04, 2.08, 4.8, PAL.graniteLight, BUCKET.MATTE);
-
-  // 2) Grand 5-bay by 3-bay Daegwangbojeon Main Hall (hallCx = -2.2, hallCz = -5.2)
-  const hallCx = -2.2, hallCz = -5.2;
-  addBox(b, -11.4, 7.0, 0.0, 0.62, -10.4, 0.0, PAL.graniteDark, BUCKET.MATTE);
-  addBox(b, -11.0, 6.6, 0.60, 1.24, -10.0, -0.4, PAL.graniteLight, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: -4.2, x1: -0.2, z0: 0.0, z1: 2.0, yBot: 0.0, yTop: 1.24, steps: 5,
-    dir: '+z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteMid,
-  });
-
-  const mainRoof = addClosedPaljakRoof(b, {
-    cx: hallCx, cz: hallCz,
-    eaveX: 11.2, eaveZ: 6.1, ridgeX: 6.6,
-    eaveH: 5.52, ridgeH: 10.62, topH: 11.20,
-    eaveLift: 0.44, ridgeLift: 0.22,
-    roofThick: 0.36, xSegs: 3, zSegs: 2, gableSplit: 0.46,
-  });
-
-  const wallTopY = minRoofTopOverRect(mainRoof, -10.1, 5.7, -9.0, -1.4) - 0.12;
-  addBox(b, -10.1, 5.7, 1.22, wallTopY, -9.0, -1.4, PAL.plasterWarm, BUCKET.MATTE);
-  // Upper recessed sanctuary cavity cleanly bounded >= 140 mm inside gable & inner roof tiles
-  const innerCavTop = minRoofTopOverRect(mainRoof, -8.65, 4.25, -8.0, -2.4) - 0.14;
-  if (innerCavTop > wallTopY + 0.15) {
-    addBox(b, -8.65, 4.25, wallTopY - 0.06, innerCavTop, -8.0, -2.4, PAL.plasterShade, BUCKET.MATTE);
-  }
-
-  const colXs = [-10.35, -7.09, -3.83, -0.57, 2.69, 5.95];
-  let frontMinTop = Infinity;
-  let rearMinTop = Infinity;
-  for (const pz of [-0.95, -9.45]) {
-    for (const px of colXs) {
-      let maxSoff = -Infinity, minTop = Infinity;
-      for (const [ox, oz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) {
-        maxSoff = Math.max(maxSoff, mainRoof.meshBotY(px + ox, pz + oz));
-        minTop = Math.min(minTop, mainRoof.meshTopY(px + ox, pz + oz));
-      }
-      const cTop = (maxSoff + minTop) * 0.5;
-      if (pz > -5) frontMinTop = Math.min(frontMinTop, cTop);
-      else rearMinTop = Math.min(rearMinTop, cTop);
-      addBox(b, px - 0.25, px + 0.25, 1.22, 1.48, pz - 0.25, pz + 0.25, PAL.graniteDark, BUCKET.MATTE);
-      addPillar(b, px - 0.17, px + 0.17, 1.46, cTop, pz - 0.17, pz + 0.17, PAL.crimson, BUCKET.MATTE);
-    }
-  }
-  let minFrontBeamTop = Infinity;
-  let minRearBeamTop = Infinity;
-  for (let bx = -10.35; bx <= 5.96; bx += 1.02) {
-    minFrontBeamTop = Math.min(minFrontBeamTop, mainRoof.meshTopY(bx, -0.82));
-    minRearBeamTop = Math.min(minRearBeamTop, mainRoof.meshTopY(bx, -9.58));
-  }
-  const fBeamTop = Math.min(frontMinTop - 0.04, minFrontBeamTop - 0.10);
-  const rBeamTop = Math.min(rearMinTop - 0.04, minRearBeamTop - 0.10);
-  addBox(b, -10.35, 5.95, fBeamTop - 0.42, fBeamTop, -1.07, -0.83, PAL.celadon, BUCKET.MATTE, { bottom: true });
-  addBox(b, -10.35, 5.95, fBeamTop - 0.64, fBeamTop - 0.42, -1.05, -0.85, PAL.ochre, BUCKET.MATTE, { bottom: true });
-  addBox(b, -10.35, 5.95, rBeamTop - 0.42, rBeamTop, -9.57, -9.33, PAL.celadon, BUCKET.MATTE, { bottom: true });
-
-  addSolidHanjiDoors(b, {
-    u0: -9.5, u1: 5.1, y0: 1.46, y1: 4.58, wallCoord: -1.40,
-    face: '+z', bays: 5, mullionHex: PAL.crimson, frameHex: PAL.hanokDark, glowHex: PAL.glowWarm,
-  });
-  addSolidHanjiDoors(b, {
-    u0: -7.8, u1: 3.4, y0: 1.75, y1: 4.42, wallCoord: -9.00,
-    face: '-z', bays: 3, mullionHex: PAL.crimson, frameHex: PAL.hanokDark, glowHex: PAL.glowSoft,
-  });
-
-  // Solid 3D Temple Signboard Plaque embedded into front dancheong beam (fl2 = 0!)
-  addBox(b, -3.55, -0.85, fBeamTop - 1.12, fBeamTop - 0.46, -1.00, -0.74, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  addBox(b, -3.35, -1.05, fBeamTop - 1.00, fBeamTop - 0.58, -0.78, -0.70, PAL.ochre, BUCKET.MATTE, { bottom: true });
-
-  // 2 Hanging Temple Porch Lanterns anchored directly to front eave tie beam (0.00 mm gap!)
-  for (const lx of [-5.45, 1.05]) {
-    const lTop = fBeamTop - 0.62;
-    addPillar(b, lx - 0.04, lx + 0.04, lTop - 0.34, lTop + 0.08, -0.99, -0.91, PAL.hanokDark, BUCKET.MATTE);
-    addBox(b, lx - 0.18, lx + 0.18, lTop - 0.74, lTop - 0.32, -1.13, -0.77, PAL.glowWarm, BUCKET.GLOW, { bottom: false });
-    addBox(b, lx - 0.24, lx + 0.24, lTop - 0.36, lTop - 0.28, -1.19, -0.71, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-    addBox(b, lx - 0.23, lx + 0.23, lTop - 0.80, lTop - 0.72, -1.18, -0.72, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  }
-
-  // 3) Flanking Simgeomdang Monastic Wing on East Side (x: +9.6..+15.4, z: -8.4..+2.8)
-  addBox(b, 9.6, 15.4, 0.0, 0.70, -8.4, 2.8, PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 9.75, 10.95, 0.68, 0.84, -8.1, 2.5, PAL.maruLight, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: 8.4, x1: 9.6, z0: -4.2, z1: -1.4, yBot: 0.0, yTop: 0.70, steps: 3,
-    dir: '-x', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  const wingRoof = addClosedMatbaeRoof(b, {
-    x0: 9.0, x1: 16.0, z0: -9.0, z1: 3.4,
-    eaveY: 4.35, ridgeY: 6.86, finialTopY: 7.10,
-    axis: 'z', roofThick: 0.34,
-  });
-  const wingWallTop = Math.min(wingRoof.topY(10.9), wingRoof.topY(15.0)) - 0.10;
-  addBox(b, 10.9, 15.0, 0.70, wingWallTop, -7.8, 2.2, PAL.plasterWarm, BUCKET.MATTE);
-  const wColTop = (wingRoof.botY(10.10) + wingRoof.topY(10.10)) * 0.5;
-  for (const pz of [-7.7, -4.4, -1.1, 2.1]) {
-    addBox(b, 9.90, 10.30, 0.70, 0.94, pz - 0.20, pz + 0.20, PAL.graniteDark, BUCKET.MATTE);
-    addPillar(b, 9.97, 10.23, 0.92, wColTop, pz - 0.13, pz + 0.13, PAL.hanokPine, BUCKET.MATTE);
-  }
-  const wBeamTop = Math.min(wColTop - 0.04, wingRoof.topY(9.96) - 0.10);
-  // Inset tie beam 40 mm inside column faces (10.01..10.19 vs 9.97..10.23)
-  addBox(b, 10.01, 10.19, wBeamTop - 0.28, wBeamTop, -7.7, 2.1, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  addSolidHanjiDoors(b, {
-    u0: -7.1, u1: 1.5, y0: 0.96, y1: 3.48, wallCoord: 10.90,
-    face: '-x', bays: 3, glowHex: PAL.glowSoft,
-  });
-
-  // 4) Rear & West Mossy Temple Walls (clean non-overlapping corner joint)
-  addSolidHanokWall(b, { x0: -16.8, x1: 15.4, z0: -14.0, z1: -13.4, y: 0.0, height: 2.05, axis: 'x' });
-  addSolidHanokWall(b, { x0: -16.8, x1: -16.2, z0: -13.2, z1: 6.2, y: 0.0, height: 2.05, axis: 'z' });
-
-  // 5) Temple Stone Lanterns, Benches & Taehwasan Mountain Temple Forest (Pines + Autumn Maples)
-  addCleanStoneLantern(b, { x: -6.4, z: 3.2, y: 0.0, scale: 0.94 });
-  addCleanStoneLantern(b, { x: 2.0, z: 3.2, y: 0.0, scale: 0.94 });
-  addCleanBench(b, { x: 11.4, z: 7.4, y: 0.0, axis: 'x', style: 'granite' });
-  addCleanBench(b, { x: -11.4, z: 9.8, y: 0.0, axis: 'x', style: 'timber' });
-
-  addCleanPine(b, { x: -14.2, z: -10.8, y: 0.0, scale: 1.24, leanX: 0.42, leanZ: 0.25, seed: 601 });
-  addCleanPine(b, { x: -14.4, z: -2.2, y: 0.0, scale: 1.18, leanX: 0.36, leanZ: 0.18, seed: 602 });
-  addCleanPine(b, { x: -14.0, z: 11.2, y: 0.0, scale: 1.12, leanX: 0.32, leanZ: -0.22, seed: 603 });
-  addCleanBroadleafTree(b, { x: -13.6, z: 4.4, y: 0.0, scale: 0.95, seed: 604, tint: 'maple' });
-  addCleanBroadleafTree(b, { x: 13.8, z: 11.0, y: 0.0, scale: 0.98, seed: 605, tint: 'maple' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/gongju-magoksa-daegwangbojeon.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'gongju_magoksa_daegwangbojeon', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
-
 // ============================================================================
 // 4. Master Site Specifications & Batch Manifest Writer
 // ============================================================================
+
+const buildMagoksaDaegwangbojeon=()=>buildMagoksa(addCleanPine);
 
 async function main() {
   const siteSpecs = [
@@ -1890,22 +1741,15 @@ async function main() {
       enName: 'Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest',
       gu: '충남 공주시',
       enGu: 'Gongju, Chungnam',
-      lat: 36.55958,
-      lon: 127.01222,
-      hx: 17.8,
-      hz: 14.8,
-      exR: 26,
-      metaR: 25,
-      tcR: 27,
-      yOff: -0.25,
+      ...magoksaSite,
+      hx: 14,
+      hz: 38,
+      exR: 41,
+      metaR: 41,
+      tcR: 28,
+      yOff: 0,
       maxSkirtY: -6.2,
-      coll: [
-        [-11.6, 7.2, -10.6, 0.2, 11.2],
-        [9.4, 15.8, -8.8, 3.0, 7.1],
-        [-17.2, 15.8, -14.4, -12.6, 3.2],
-        [-17.2, -14.4, -12.6, 6.4, 5.5],
-      ],
-      notes: 'Original procedural GLB exterior of Gongju Magoksa Daegwangbojeon and Taehwasan Temple Forest (UNESCO World Heritage Sansa Buddhist Mountain Monasteries in Korea, Treasure No. 802) in Gongju, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Grand 5-by-3 bay Daegwangbojeon main hall on a two-tier dressed-granite podium with stepped altar stairway, crimson pillars, dancheong eaves, floral-lattice glowing sanctuary doors, sweeping closed paljak giwa roof, and porch lanterns, paired with the flanking Simgeomdang monastic gable wing, mossy temple walls, stone lanterns, Taehwasan pines and autumn maples, and open south courtyard facing the existing Five-story Stone Pagoda are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      notes: 'Original procedural model of Gongju Magoksa created with scripts/lib/magoksa.mjs. Two halls aligned to building outlines from OpenStreetMap contributors, with a west altar facing east, patterned flower lattice, hipped roofs, stone retaining wall and stairs. Visual references on Wikimedia Commons: Magoksa_Deagwangbojeon.JPG, Magoksa_Daewoongjeon.JPG and 20140809_마곡사_대광보전.jpg. Dimensions, orientation, terrain, decoration and lighting estimated. No photo pixels used.',
       build: buildMagoksaDaegwangbojeon,
     },
   ];
@@ -1942,15 +1786,17 @@ async function main() {
     const s = siteSpecs[i];
     const stats = await s.build();
     const subDem = demVals.slice(i * 5, i * 5 + 5);
-    const centerDemY = Number(subDem[0].toFixed(2));
+    const temple = s.build === buildMagoksaDaegwangbojeon;
+    // The courtyard uses the same terrace pad anchor as korea-atlas.json.
+    const centerDemY = temple ? 116.67 : Number(subDem[0].toFixed(2));
     const minCornerDem = Math.min(...subDem);
     const maxCornerDem = Math.max(...subDem);
 
     const engraved=s.build===buildBangudaePetroglyphs;
-    if (stats.bytes >= (engraved?1024:100) * 1024) {
+    if (stats.bytes >= (temple?1536:engraved?1024:100) * 1024) {
       throw new Error(`${s.id}: GLB size ${stats.bytes} bytes exceeds model budget`);
     }
-    if (stats.drawCalls !== (engraved?3:2)) {
+    if (stats.drawCalls !== (temple||engraved?3:2)) {
       throw new Error(`${s.id}: unexpected draw calls, got ${stats.drawCalls}`);
     }
     if (stats.minY > s.maxSkirtY) {
@@ -1992,6 +1838,7 @@ async function main() {
         exclusionRadius: s.exR,
         kr: 1,
         est: 1,
+        ...(s.exclusionOutline ? {exclusionOutline:s.exclusionOutline} : {}),
       },
       demY: centerDemY,
       meta: {
@@ -2005,7 +1852,7 @@ async function main() {
         approxDims: true,
         emissiveNight: 1.25,
         glb: `models/heroes/${s.id}.glb`,
-        ry: 0,
+        ry: s.ry ?? 0,
         coll: s.coll,
         ...(s.plat ? {plat:s.plat} : {}),
         yOff: s.yOff,
@@ -2037,4 +1884,5 @@ async function main() {
 }
 
 if(process.argv.includes('--bangudae-only'))console.log(await buildBangudaePetroglyphs());
+else if(process.argv.includes('--magoksa-only'))console.log(await buildMagoksaDaegwangbojeon());
 else await main();
