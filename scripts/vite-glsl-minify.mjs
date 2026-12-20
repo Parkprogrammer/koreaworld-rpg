@@ -1,8 +1,8 @@
 // [JS-DIET] Vite/Rolldown plugin: minify GLSL source embedded in JS string/template literals of output chunks.
 // Only literals that look like multi-line GLSL are touched. JS code itself is never rewritten.
 // Rules (semantics-preserving for GLSL ES 3.0, GLSL has no string literals):
-//   - remove /* */ and // comments, leading/trailing whitespace, blank lines; every newline is KEPT
-//     (preprocessor directives are line based)
+//   - remove comments and blank lines, preserving line boundaries between code
+//     and at fragment joins (preprocessor directives are line based)
 //   - preprocessor lines (#...) are only trimmed
 //   - other lines: drop spaces around operators/punctuation, unless that would create a new
 //     `--` / `++` token (e.g. `a - -b`), in which case the trimmed original line is kept
@@ -41,11 +41,15 @@ export function minifyGLSL(text, escapedNL) {
   let s = escapedNL ? text.replace(/\\t/g, '\t') : text;
   s = s.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = [];
-  for (let l of s.split(NL)) {
+  const lines = s.split(NL);
+  for (let i = 0; i < lines.length; i++) {
+    let l = lines[i];
     const c = l.indexOf('//');
     if (c >= 0) l = l.slice(0, c);
     l = minifyLine(l);
-    if (l) out.push(l);
+    // A material patch can precede "#define STANDARD" or follow a
+    // directive. Preserve one line break at either such fragment boundary.
+    if (l || i === 0 || i === lines.length - 1) out.push(l);
   }
   return out.join(NL);
 }
