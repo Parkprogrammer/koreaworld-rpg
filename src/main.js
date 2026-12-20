@@ -305,7 +305,7 @@ const kH = [
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
   e => (e.shiftKey ? avatar.toggleWardrobe() : swapSkin()), () => env.cycleTod(), () => env.toggleCutaway(),
-  () => env.cycleQuality(), e => { e.preventDefault(); env.togglePerf(); },
+  () => ensureUi().then(ui => ui.cycleQuality()), e => { e.preventDefault(); env.togglePerf(); },
   () => { const e = $(HP[6]).style; e.display = e.display === 'none' ? '' : 'none'; }, () => closeModals(1),
   () => { if (st.mode !== 'walk') return; if (fleet.paraOpen) fleet.stowParachute(); else ensureFleet().then(f => { if (!f.deployParachute(person)) toast(T[2]); }); },
   () => (R.community?.open ? R.community.close() : openCommunity()), phoneT,
@@ -792,11 +792,11 @@ function resumeFrames(n) {
 D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
 canvas.addEventListener('webglcontextrestored', () => { contextLost = false; resumeFrames(12); });
-// Desktop high and ultra share the depth resolve. ?ao=0 keeps the direct renderer.
+// Desktop high, ultra and cinematic share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
 let streetAO, createAO, loadingAO;
 function drawWorld() {
-  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high')) {
+  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high' || env.quality === 'cinematic')) {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {

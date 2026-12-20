@@ -117,5 +117,27 @@ assert.throws(() => lit.render(() => { throw Error('draw failed'); }), /draw fai
 assert.equal(trace.value, 0);
 assert.equal(bound, null);
 assert.equal(renderer.info.autoReset, true);
+// An explicit cinematic switch updates both passes without another
+// world draw. Three glow levels are released on the way back to High.
+frames.length = 0;
+const normalDraws = draws;
+assert.ok(lit.render(draw, true));
+assert.equal(draws, normalDraws + 1);
+assert.equal(frames.length, 5);
+assert.equal(gather.defines.CINEMATIC, 1);
+assert.equal(apply.defines.CINEMATIC, 1);
+assert.deepEqual(gather.uniforms.gatherSize.value.toArray(), [600,507]);
+const glow = frames.slice(0,3).map(([rt]) => rt);
+assert.deepEqual(glow.map(rt=>rt.width), [200,100,50]);
+assert.deepEqual(apply.uniforms.glow.value, glow.map(rt=>rt.texture));
+const pending = new Set([...glow,frames[0][1]]);
+for (const item of pending) item.addEventListener('dispose',()=>pending.delete(item));
+frames.length = 0;
+assert.ok(lit.render(draw, false));
+assert.equal(frames.length, 2);
+assert.equal(gather.defines.CINEMATIC, undefined);
+assert.equal(apply.uniforms.glow, undefined);
+assert.equal(pending.size, 0);
+assert.equal(bounceTarget.width, 400);
 lit.dispose();
 console.log('[PASS] Screen reflections share depth and restrict alpha tags to the scene draw');

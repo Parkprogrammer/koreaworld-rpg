@@ -42,7 +42,7 @@ function measuredDay(T, map) {
 export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3();
-  const size = 256;
+  let size = 256;
   function target() {
     const rt = new T.WebGLRenderTarget(4*size,size,{
       colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
@@ -67,6 +67,16 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   });
   function update(now=performance.now()) {
     if (stopped) return;
+    const nextSize = env.quality === 'cinematic' ? 512 : 256;
+    if (size !== nextSize) {
+      // Discard incomplete faces and detach the old image before resize.
+      size = nextSize;
+      face = due = 0;
+      u.uBlockMix.value = 0;
+      u.uBlock.value = null;
+      read.setSize(4*size,size);
+      write.setSize(4*size,size);
+    }
     const pos=camera.position;
     if (env.cutaway || preset!==env.tod || pos.distanceToSquared(origin)>400) {
       face=0; due=0; preset=env.tod;
@@ -101,7 +111,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       u.uBlockEye.value.copy(origin);
       u.uBlockMix.value=1;
     }
-    due=now+(env.quality==='ultra' ? 32 : 49);
+    due=now+(size===512 ? 24 : env.quality==='ultra' ? 32 : 49);
   }
   return {
     update,

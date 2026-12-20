@@ -3,6 +3,7 @@
 // colour transfer and reflection tracing, then a full-resolution bilateral resolve.
 // Horizon formulation follows Jimenez et al., Practical Real-Time Strategies
 // for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
+import { createGlow } from './cinematic-glow.js';
 import { createCityLight } from './skyline-light.js';
 
 const vertexShader = `
@@ -15,7 +16,15 @@ const depth = `
 varying vec2 vUv;
 uniform highp sampler2D sceneDepth;
 uniform vec2 clipPlanes;
+#ifdef CINEMATIC
+const float rangeEnd = 82.;
+const int slices=5, steps=5, raySteps=35;
+const float advance=1.19;
+#else
 const float rangeEnd = 55.;
+const int slices=3, steps=4, raySteps=23;
+const float advance=1.31;
+#endif
 float linearDepth(float d) {
   return clipPlanes.x * clipPlanes.y / mix(clipPlanes.y, clipPlanes.x, d);
 }`;
@@ -24,7 +33,7 @@ const occlusion = depth + `
 uniform sampler2D image;
 layout(location=1) out highp vec4 reflection;
 #endif
-uniform vec2 projection;
+uniform vec2 projection, gatherSize;
 
 vec3 positionAt(vec2 uv, float d) {
   return vec3((2. * uv - 1.) / projection, -1.) * linearDepth(d);
@@ -73,7 +82,7 @@ vec4 traceReflection(vec3 p, vec3 n, float noise,float mask) {
   vec3 start=p+n*(.034-.0018*p.z);
   float last=0., travel=.13-.005*p.z;
   travel*=.92+.16*noise;
-  for(int stepId=0;stepId<23;stepId++){
+  for(int stepId=0;stepId<raySteps;stepId++){
     vec3 q=start+direction*travel;
     if(q.z>=-clipPlanes.x || travel>125.)break;
     vec2 at=.5-.5*projection*q.xy/q.z;
@@ -101,15 +110,14 @@ vec4 traceReflection(vec3 p, vec3 n, float noise,float mask) {
       return vec4(reflected*confidence,confidence);
     }
     last=travel;
-    travel=travel*1.31+.075;
+    travel=travel*advance+.075;
   }
   return vec4(0.);
 }
 #endif
 void main(){
   vec2 size=vec2(textureSize(sceneDepth,0));
-  vec2 centres=ceil(size*.5);
-  vec2 uv=(floor(gl_FragCoord.xy*size/centres)+.5)/size;
+  vec2 uv=(floor(gl_FragCoord.xy*size/gatherSize)+.5)/size;
   float d=raw(uv);
   vec3 p=positionAt(uv,d);
 #ifdef COLOR_BOUNCE
@@ -128,13 +136,14 @@ void main(){
   vec3 n=dot(grad,grad)>1e-16 ? normalize(grad) : eye;
   if(dot(n,eye)<0.)n=-n;
   float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  float angle=noise*1.04719755;
+  const float turn=3.14159265/float(slices);
+  float angle=noise*turn;
   vec2 dir=vec2(cos(angle),sin(angle));
   float visibility=0., openArc=0.;
   float nz=clamp(dot(n,eye),.0001,1.);
   float bias=.008-.0011*p.z;
   vec3 bounce=vec3(0.);
-  for(int slice=0;slice<3;slice++){
+  for(int slice=0;slice<slices;slice++){
     vec3 axis=vec3(dir,0.);
     vec3 tangent=normalize(axis-eye*dot(eye,axis));
     float nx=dot(tangent,n);
@@ -144,8 +153,8 @@ void main(){
       float x=nx*signX;
       float base=clamp(-x/len,-1.,1.);
       float horizon=base;
-      for(int i=0;i<4;i++){
-        float phase=(float(i)+.32+.55*fract(noise*7.3+float(slice+side)*.31))*.25;
+      for(int i=0;i<steps;i++){
+        float phase=(float(i)+.32+.55*fract(noise*7.3+float(slice+side)*.31))/float(steps);
         float radius=max(.018,2.55*phase*phase);
         vec2 at=uv+signX*dir*projection*(.5*radius/-p.z);
         if(any(greaterThan(abs(at-.5),vec2(.5))))break;
@@ -170,14 +179,14 @@ void main(){
       openArc+=arc(acos(base),x,nz);
       visibility+=arc(acos(clamp(horizon,-1.,1.)),x,nz);
     }
-    dir=mat2(.5,.8660254,-.8660254,.5)*dir;
+    dir=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*dir;
   }
   float fade=1.-smoothstep(27.,rangeEnd,-p.z);
   float ao=clamp(1.-visibility/max(openArc,.0001),0.,1.)*fade;
 #ifdef COLOR_BOUNCE
   // Keep incident light and obscurance separate, so a bright shop can
   // illuminate dark paving even when its wall blocks most of the sky.
-  gl_FragColor=vec4(min(bounce*(fade*.148),vec3(.48)),ao);
+  gl_FragColor=vec4(min(bounce*(fade*.148*12./float(slices*steps)),vec3(.48)),ao);
   float mask=1.-textureLod(image,uv,0.).a;
   if(mask>.035 && fade>.01)reflection=traceReflection(p,n,noise,mask)*fade;
 #else
@@ -187,6 +196,9 @@ void main(){
 }`;
 const composite = depth + `
 uniform sampler2D image, obscurance;
+#ifdef CINEMATIC
+uniform sampler2D glow[3];
+#endif
 // ACES and the display transfer have already run. Grade luma in display
 // space to keep lit signs neutral, with a gentle toe, a shoulder on bright
 // skies and subtle separation of cool shadows and warm sunlight.
@@ -265,6 +277,15 @@ void main() {
     color.rgb*=sqrt(visibility);
 #endif
   }
+#ifdef CINEMATIC
+  // Veiling glare fades into the shoulder. Keep whites neutral and
+  // avoid raising the black level throughout the whole scene.
+  vec3 spill=texture2D(glow[0],vUv).rgb*.055
+            +texture2D(glow[1],vUv).rgb*.068
+            +texture2D(glow[2],vUv).rgb*.092;
+  vec3 energy=color.rgb*color.rgb;
+  color.rgb=sqrt(energy+spill*(1.-clamp(energy,0.,1.)));
+#endif
   gl_FragColor = vec4(printGrade(clamp(color.rgb,0.,1.)),1.);
 }`;
 
@@ -282,7 +303,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     ...(bounce && { type: T.HalfFloatType, count: 2 }),
     depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
   });
-  const clip = new T.Vector2(), projection = new T.Vector2();
+  const clip = new T.Vector2(), projection = new T.Vector2(), gatherSize = new T.Vector2();
   function pass(fragmentShader, uniforms) {
     return new T.ShaderMaterial({
       defines: bounce ? { COLOR_BOUNCE: 1 } : {},
@@ -290,9 +311,26 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       uniforms: { sceneDepth: { value: scene.depthTexture }, clipPlanes: { value: clip }, ...uniforms },
     });
   }
-  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection } });
+  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection }, gatherSize: { value: gatherSize } });
   const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture },
     ...(bounce && { reflections: { value: half.textures[1] } }) });
+  let glow;
+  function setCinematic(active) {
+    if (active === !!glow) return;
+    if (active) {
+      glow = createGlow(T, vertexShader);
+      resolve.uniforms.glow = { value: glow.textures };
+    } else {
+      glow.dispose();
+      glow = null;
+      delete resolve.uniforms.glow;
+    }
+    for (const pass of [ao, resolve]) {
+      if (active) pass.defines.CINEMATIC = 1;
+      else delete pass.defines.CINEMATIC;
+      pass.needsUpdate = true;
+    }
+  }
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), ao);
   quad.frustumCulled = false;
   const ortho = new T.OrthographicCamera();
@@ -303,11 +341,15 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   }
   return {
-    render(draw) {
+    render(draw, cinematic = city?.env.quality === 'cinematic') {
       const { width, height } = renderer.domElement;
-      const resized = scene.width !== width || scene.height !== height;
+      const resized = scene.width !== width || scene.height !== height || cinematic !== !!glow;
+      setCinematic(cinematic);
       scene.setSize(width, height);
-      half.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+      // Keep the denser pass bounded on a high-DPI or 4K screen.
+      const scale = cinematic ? Math.max(.5, Math.min(.75, 1920/Math.max(width,height))) : .5;
+      gatherSize.set(Math.ceil(width*scale), Math.ceil(height*scale));
+      half.setSize(gatherSize.x,gatherSize.y);
       lighting?.update();
       const reset = renderer.info.autoReset;
       try {
@@ -324,6 +366,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         const m = camera.projectionMatrix.elements;
         projection.set(m[0], m[5]);
         renderer.info.autoReset = false;
+        glow?.draw(renderer, quad, ortho, scene);
         renderer.setRenderTarget(half);
         quad.material = ao;
         renderer.render(quad, ortho);
@@ -338,6 +381,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       }
     },
     dispose() {
+      glow?.dispose();
       lighting?.dispose();
       scene.dispose(); half.dispose();
       quad.geometry.dispose(); ao.dispose(); resolve.dispose();

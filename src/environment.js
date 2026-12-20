@@ -10,7 +10,15 @@ let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
 export const setSkyFrag = s => { if (s) SKY_FRAG = s; };
 
-const QO = ['high', 'med', 'low', 'ultra'], QL = { high: '고화질', med: '중화질', low: '저화질', ultra: '최고화질' };
+// Label, pixel ratio cap, shadow size and sky probe face size.
+const QUALITY = {
+  high: ['고화질', 1.5, 2048, 128],
+  med: ['중화질', 1.15, 1024, 128],
+  low: ['저화질', .85, 1024, 128],
+  ultra: ['최고화질', 2, 4096, 256],
+  cinematic: ['시네마틱', 2, 4096, 512],
+};
+const QO = Object.keys(QUALITY);
 const DAY_GAIN = 2.9, CLOUD_GAIN = 1.55;
 const G = {
   noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xc0d4e8, 0, 0, .08],
@@ -67,7 +75,7 @@ export function skyLock(presets, current, apply, offline) {
 }
 
 export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial, landmarks = null, onToast, here = null }) {
-  let qTok = 0, todIndex = 0, cutaway = false, qualityIdx = 0, envRT = null, disposed = false;
+  let qTok = 0, todIndex = 0, cutaway = false, quality = 'high', envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 };
   Object.assign(sky.material.uniforms, { uCitySkyglow: skyglow, uHa: hAmt, uOvc: ovc });
   // Vite already folded the four cloud layers into the shared sky source.
@@ -110,7 +118,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     starsP = Promise.all([import(/* @vite-ignore */ new URL('lib/star-sky.js', document.baseURI).href), fetch(new URL('data/stars-bsc5.json', document.baseURI)).then(r => r.json())])
       .then(([m, d]) => { if (disposed) return; starMod = m; if (skyglow.value) skyglow.value = glowAt(); stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
   }
-  const probeSize = () => QO[qualityIdx] === 'ultra' ? 256 : 128;
+  const probeSize = () => QUALITY[quality][3];
   let daylight;
   function refreshProbe() {
     daylight?.update(TOD_PRESETS[todIndex].id, ocv, dsv);
@@ -283,20 +291,20 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   const dpr = adaptiveDpr(renderer);
   function setQuality(level, automatic = false) {
-    const idx = QO.indexOf(level); qualityIdx = idx >= 0 ? idx : 0;
-    const q = QO[qualityIdx], sm = q === 'ultra' ? 4096 : q === 'high' ? 2048 : 1024;
-    dpr.set(Math.min(window.devicePixelRatio || 1, [1.5, 1.15, .85, 2][qualityIdx]), automatic);
+    const q = quality = QO.includes(level) ? level : 'high';
+    const [, cap, sm] = QUALITY[q];
+    dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {
       if (tok !== qTok) return; sw(sh);
       if (sun.shadow.mapSize.width !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
       if (envRT && !disposed && envRT.width !== probeSize()) refreshProbe();
-      streamer?.setQuality(q);
+      streamer?.setQuality(q === 'cinematic' ? 'ultra' : q);
     };
     if (camera && sh !== renderer.shadowMap.enabled) { let p; sw(sh); try { p = renderer.compileAsync(scene, camera); } catch (e) {} sw(!sh); Promise.resolve(p).catch(() => {}).then(go); } else go();
     return q;
   }
-  const cycleQuality = () => { const q = setQuality(QO[(qualityIdx + 1) % (window.__koopApp === 'desktop' ? 4 : 3)]); onToast?.(`⚙️ 화질: ${QL[q]}`); return q; };
+  const cycleQuality = (levels = QO) => { const q = setQuality(levels[(levels.indexOf(quality) + 1) % levels.length]); onToast?.(`⚙️ 화질: ${QUALITY[q][0]}`); return q; };
 
   const BUF = 120, fts = new Float32Array(BUF), srt = new Float32Array(BUF), hudEl = document.getElementById('perf');
   let ftIdx = 0, ftCount = 0, perfVis = false, lastHud = 0;
@@ -317,7 +325,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     Object.assign(P, {
       calls: info.calls, tris: info.triangles, triangles: info.triangles, geometries: mem.geometries, textures: mem.textures,
       heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0,
-      quality: QO[qualityIdx], tod: TOD_PRESETS[todIndex].id, cutaway, chunks: streamer ? streamer.stats() : null,
+      quality, tod: TOD_PRESETS[todIndex].id, cutaway, chunks: streamer ? streamer.stats() : null,
     });
     if (ftCount > 0) computePct();
     return P;
@@ -341,7 +349,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (perfVis && hudEl) {
       refreshPerf();
       const cs = P.chunks, zh = cs?.zeroHitch;
-      hudEl.innerHTML = `<b>⚡ PERF (F3)</b>, ${QL[P.quality]}, ${P.tod}<br>FPS: <b>${P.fps}</b> (p95 ${P.p95}, p99 ${P.p99} ms)<br>Draw Calls: <b>${P.calls}</b> / 220 (목표 ≤120), Tris: ${(P.triangles / 1e3).toFixed(0)}k<br>`
+      hudEl.innerHTML = `<b>⚡ PERF (F3)</b>, ${QUALITY[P.quality][0]}, ${P.tod}<br>FPS: <b>${P.fps}</b> (p95 ${P.p95}, p99 ${P.p99} ms)<br>Draw Calls: <b>${P.calls}</b> / 220 (목표 ≤120), Tris: ${(P.triangles / 1e3).toFixed(0)}k<br>`
         + (cs ? `Chunks: N:${cs.near} M:${cs.mid} / ${cs.totalChunks} (Q:${cs.queued}, C:${cs.commitQueueLen ?? 0}${zh ? ` ${zh.lastCommitMs}ms` : ''})<br>DEM: ${cs.terrainLoaded ?? 0}/${cs.terrainTotal ?? 0}, Streamed: ${(cs.bytesFetched / 1024).toFixed(0)} KB, HLOD: ${cs.hlodBlocks}<br>` : '')
         + `VRAM: geo=${P.geometries} tex=${P.textures}` + (P.heapMB ? `, Heap: ${P.heapMB} MB` : '');
     }
@@ -392,7 +400,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (dome) envScene.add(dome.mesh);
       refreshProbe();
     },
-    sampleFps: dpr.sample, get quality() { return QO[qualityIdx]; },
+    sampleFps: dpr.sample, get quality() { return quality; },
     syncLandmarks: () => { landmarks?.setTod?.(curP || TOD_PRESETS[todIndex]); landmarks?.setCutaway?.(cutaway); },
     get tod() { return TOD_PRESETS[todIndex].id; },
     get sun() { return sunAt; }, get stars() { return stars?.info ?? null; }, get skyglow() { return skyglow.value; },
