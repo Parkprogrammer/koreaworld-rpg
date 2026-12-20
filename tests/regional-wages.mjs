@@ -19,7 +19,13 @@ assert.equal(w('마포구'), Math.round(469 * 4852 / 4294));
 assert.equal(w('제주특별자치도 제주시'), Math.round(469 * 3408 / 4294));
 assert.ok(w('울산 남구') > w('부산 해운대구') && w('부산 해운대구') > w('대구 수성구'), 'Ulsan > Busan > Daegu');
 // 3. 일하지 않는 사람, 정해 둔 임금은 그대로
-assert.equal(payOf({ age: 70, occupation: '은퇴', district: '마포구' }), 120);
+assert.equal(payOf({ age: 70, occupation: '은퇴' }), 120, 'unknown place: national 65+');
+// 65세 이상 일 안 하는 시민: 연금 아닌 몫(사적이전, 재산)만 시도 1인당 가계총처분가능소득 비(2024 지역소득)
+assert.equal(payOf({ age: 70, occupation: '은퇴', district: '마포구' }), 127);
+assert.equal(payOf({ age: 70, occupation: '은퇴', district: '제주특별자치도 제주시' }), 115);
+{ const { DISP_SIDO, oldIncK } = await import('../public/lib/kr-paycheck.js');
+  for (const id of Object.keys(REGIONS)) assert.ok(DISP_SIDO[id] > 2000, 'disp for ' + id);
+  assert.equal(oldIncK('national'), 1); assert.equal(oldIncK('nowhere'), 1); assert.ok(oldIncK('ulsan') > oldIncK('busan') && oldIncK('busan') > oldIncK('jeju'), 'old income order'); }
 assert.equal(payOf({ age: 30, occupation: '회사원', district: '마포구', sim: { wageMan: 300 } }), 300);
 // 4. 한 달 돈 흐름에 들어감
 assert.ok(monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '마포구', household_type: '1인 가구' }, Date.UTC(2026, 4, 10, 3)).gross > monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '제주시', household_type: '1인 가구' }, Date.UTC(2026, 4, 10, 3)).gross, 'gross');

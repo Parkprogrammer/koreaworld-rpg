@@ -10,7 +10,7 @@ import { earns, UNEMPLOYED } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 import { tenureOf } from '../lib/tenure.js';
-import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax, resTax, childAllow, wageK } from '../lib/kr-paycheck.js';
+import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax, resTax, childAllow, wageK, oldIncK } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -166,7 +166,7 @@ export function payOf(n, t = Date.now()) {
   }
   if (age < 19) return KID_ALLOW.find(k => age < k[0])[1];
   if (age < 25) return STUDENT_ALLOW;
-  if (age >= 65) return 120;
+  if (age >= 65) return Math.round(120 * oldIncK(detectRegion(placeOf(n)).id)); /* 연금 말고 사적이전, 재산소득 몫만 시도 비(kr-paycheck oldIncK) */
   if (npOn(age, t)) return NP_AVG_MAN;
   if (!onLivelihood(n, t)) return 60;
   const place = placeOf(n);
