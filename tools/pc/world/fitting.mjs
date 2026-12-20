@@ -1,7 +1,7 @@
 // Renderer-neutral inspection of the current skinned pose. No name,
 // location, save or wardrobe metadata is written into the exported GLB.
 import { Document,NodeIO } from '@gltf-transform/core';
-import { Vector3,Color,BufferGeometry,Float32BufferAttribute } from 'three';
+import { Vector3,Color,Matrix3,BufferGeometry,Float32BufferAttribute } from 'three';
 import { pathToFileURL } from 'node:url';
 import { readFileSync,writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -9,6 +9,7 @@ import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
 import { fitPortrait,checkSculpt } from './portrait.mjs';
 import { fabric } from './fabric.mjs';
+import { channels,expression } from './expression.mjs';
 
 export function sections(root,level='shared') {
   const layers=[];
@@ -54,10 +55,35 @@ export function sample(layer) {
   return layer.smooth?layer.smooth(p):p;
 }
 
-export async function display(root,level='shared') {
+// Morph deltas are vectors, never points. The same remap is used when
+// baking world-space GLB targets and head-local Unreal attachments.
+export function* morphLayers({mesh,vertices},matrix) {
+  const g=mesh.geometry;
+  if (!g.morphTargetsRelative || mesh.isSkinnedMesh || !mesh.morphTargetDictionary) return;
+  const vector=new Matrix3().setFromMatrix4(matrix),normal=new Matrix3().getNormalMatrix(matrix);
+  const v=new Vector3(),base=new Vector3();
+  for (const [name,id] of Object.entries(mesh.morphTargetDictionary)) {
+    const channel=channels.indexOf(name);
+    if (channel<0) continue;
+    const p=new Float32Array(3*vertices.length),n=new Float32Array(p.length);
+    const dp=g.morphAttributes.position[id],dn=g.morphAttributes.normal[id];
+    for(let i=0;i<vertices.length;i++) {
+      const j=vertices[i];
+      v.fromBufferAttribute(dp,j).applyMatrix3(vector).toArray(p,3*i);
+      base.fromBufferAttribute(g.attributes.normal,j);
+      v.fromBufferAttribute(dn,j).add(base).applyNormalMatrix(normal);
+      v.sub(base.applyNormalMatrix(normal)).toArray(n,3*i);
+    }
+    yield {channel,name,p,n};
+  }
+}
+
+export async function display(root,level='shared',animate=false) {
   const doc=new Document(),block=doc.createBuffer();
   const scene=doc.createScene('Studio');
   const attr=(t,a)=>doc.createAccessor().setBuffer(block).setType(t).setArray(a);
+  let animation,time;
+  const frames=animate ? Array.from({length:18*60+1},(_,i)=>expression(i/60)) : [];
   for (const layer of sections(root,level)) {
     const xyz=sample(layer),g=new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(xyz,3));
@@ -71,16 +97,36 @@ export async function display(root,level='shared') {
       .setAttribute('COLOR_0',attr('VEC3',new Float32Array(layer.colours)))
       .setIndices(attr('SCALAR',g.index.array));
     const model=doc.createMesh(layer.name).addPrimitive(prim);
-    scene.addChild(doc.createNode(layer.name).setMesh(model));
+    const node=doc.createNode(layer.name).setMesh(model);
+    scene.addChild(node);
+    if (animate) {
+      const names=[],indices=[];
+      for(const {name,channel,p,n} of morphLayers(layer,layer.mesh.matrixWorld)) {
+        prim.addTarget(doc.createPrimitiveTarget(name)
+          .setAttribute('POSITION',attr('VEC3',p)).setAttribute('NORMAL',attr('VEC3',n)));
+        names.push(name);
+        indices.push(channel);
+      }
+      if (names.length) {
+        animation??=doc.createAnimation('Portrait');
+        time??=attr('SCALAR',Float32Array.from(frames,(_,i)=>i/60));
+        model.setWeights(names.map(()=>0)).setExtras({targetNames:names});
+        const data=new Float32Array(frames.flatMap(frame=>indices.map(i=>frame[i])));
+        const sampler=doc.createAnimationSampler().setInput(time)
+          .setOutput(attr('SCALAR',data)).setInterpolation('LINEAR');
+        animation.addSampler(sampler).addChannel(doc.createAnimationChannel()
+          .setSampler(sampler).setTargetNode(node).setTargetPath('weights'));
+      }
+    }
     g.dispose();
   }
   return new NodeIO().writeBinary(doc);
 }
 
 async function run() {
-  const {values:{look,input,output,level}}=parseArgs({options:{
+  const {values:{look,input,output,level,animate}}=parseArgs({options:{
     look:{type:'string',default:'1'},level:{type:'string',default:'ultra'},
-    input:{type:'string'},output:{type:'string'}
+    input:{type:'string'},output:{type:'string'},animate:{type:'boolean'}
   }});
   if (!output?.endsWith('.glb') || !['shared','mini','full','ultra'].includes(level))
     throw Error('Select --output filename.glb and --level shared, mini, full or ultra');
@@ -91,8 +137,9 @@ async function run() {
   const studio=await atelier();
   try {
     const model=await studio.dress(base);
-    const face=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
-    const bytes=await display(model.obj,level);
+    const face=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level,animate);
+    if (animate && !face) throw Error('The selected source head has no portrait rig');
+    const bytes=await display(model.obj,level,animate);
     writeFileSync(output,bytes,{flag:'wx',mode:0o600});
     console.log('외형 / Appearance',face?level:'shared',bytes.byteLength,'bytes');
     model.dispose();

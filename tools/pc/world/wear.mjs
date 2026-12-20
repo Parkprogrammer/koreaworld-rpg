@@ -4,6 +4,7 @@
 import { BufferGeometry,Float32BufferAttribute,Matrix3,Vector3 } from 'three';
 import { sections,sample } from './fitting.mjs';
 import { fitPortrait } from './portrait.mjs';
+import { encodeExpression,hasMotion } from './expressive-outfit.mjs';
 
 const byte=v=>Math.max(0,Math.min(255,Math.round(v*255)));
 const count=layers=>layers.reduce(([nv,ni],l)=>[nv+l.colours.length/3,ni+l.index.length],[0,0]);
@@ -26,11 +27,13 @@ function colourAndIndices(out,at,layers,base) {
   return base;
 }
 export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
-  const hd=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
+  const live=['full','ultra'].includes(level);
+  const hd=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level,live);
   const head=model.fittings.head;
   const body=[],rigid=[];
   for(const part of sections(model.obj,level))
     (head && !part.mesh.isSkinnedMesh && owned(part.mesh,head) ? rigid:body).push(part);
+  if(live && hd) rigid.sort((a,b)=>Number(hasMotion(b))-Number(hasMotion(a)));
   const [b,bi]=count(body),[h,hi]=count(rigid);
   const bytes=32+4*(b+bi+h+hi)+h*24+48*(48+b*24);
   if (!session || !serial || !b || !bi || b>48000 || h>950000 || bytes>96*1024*1024)
@@ -85,5 +88,7 @@ export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
   }
   for(const g of geos) g.dispose();
   if(at!==bytes) throw Error('Mismatched outfit size');
-  return {out,summary:{vertices:b+h,rigid:h,triangles:(bi+hi)/3,bytes,face:!!hd}};
+  const expression=live && hd ? encodeExpression(rigid,inv,session,serial,h,hi) : undefined;
+  return {out,expression,summary:{vertices:b+h,rigid:h,triangles:(bi+hi)/3,bytes,face:!!hd,
+    movementBytes:expression?.length??0,deforming:expression?.readUInt32LE(20)??0}};
 }

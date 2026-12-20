@@ -5,6 +5,7 @@
 import { BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,
   Color,DoubleSide,Group } from 'three';
 import { weave,comb } from './locks.mjs';
+import { motionTargets } from './expression.mjs';
 
 export const features=Object.freeze([
   ['jaw','턱 너비','Jaw width'],['chin','턱 길이','Chin length'],['malar','광대','Cheekbones'],
@@ -49,14 +50,23 @@ function section(y) {
   });
 }
 
-function surface(root,name,roughness,metalness=0) {
-  const pos=[],colour=[],idx=[];
-  function grid(cols,rows,point,flip=false,wrap=false) {
+function surface(root,animation,name,roughness,metalness=0) {
+  const pos=[],colour=[],idx=[],arcs=new Map();
+  function grid(cols,rows,point,flip=false,wrap=false,samples) {
     const base=pos.length/3,n=cols+Number(!wrap);
     for (let j=0;j<=rows;j++) for(let i=0;i<n;i++) {
       const [x,y,z,c]=point(i/cols,j/rows);
       pos.push(x*.001,y*.001,z*.001);
       colour.push(...c);
+    }
+    if (animation && samples) for (const [key,value] of Object.entries(samples)) {
+      const xyz=[];
+      for (let j=0;j<=rows;j++) for(let i=0;i<n;i++) {
+        const [x,y,z]=point(i/cols,j/rows,value);
+        xyz.push(x*.001,y*.001,z*.001);
+      }
+      if (!arcs.has(key)) arcs.set(key,[]);
+      arcs.get(key).push({start:base*3,xyz});
     }
     for (let j=0;j<rows;j++) for(let i=0;i<cols;i++) {
       const a=base+j*n+i,b=base+j*n+((i+1)%n);
@@ -71,6 +81,7 @@ function surface(root,name,roughness,metalness=0) {
     geometry.setAttribute('color',new Float32BufferAttribute(colour,3));
     geometry.setIndex(idx);
     geometry.computeVertexNormals();
+    if (animation) motionTargets(geometry,name,arcs,animation.centre,animation.mouth);
     const material=new MeshStandardMaterial({vertexColors:true,roughness,metalness,side:DoubleSide});
     material.name=name;
     const mesh=new Mesh(geometry,material);
@@ -82,7 +93,7 @@ function surface(root,name,roughness,metalness=0) {
   return {grid,finish};
 }
 
-export function faceRig(bind,values={},level='full') {
+export function faceRig(bind,values={},level='full',live=false) {
   const p=bind.profile,adultMale=p.body==='m',male=Number(adultMale),ultra=level==='ultra';
   const sliders=checkSculpt(values);
   const s=key=>sliders[key]??0;
@@ -90,9 +101,10 @@ export function faceRig(bind,values={},level='full') {
   root.name='portrait';
   root.position.fromArray(bind.eye);
   // The original hairline and the frames of glasses stay in rig space.
-  const skin=surface(root,'skin',.55),lip=surface(root,'lips',.34),eye=surface(root,'eyes',.2);
-  const hair=surface(root,'brows',.72),wet=surface(root,'waterline',.24);
-  const jewel=surface(root,'earrings',.23,.75);
+  const motion=live && level!=='draft' ? {} : null;
+  const skin=surface(root,motion,'skin',.55),lip=surface(root,motion,'lips',.34),eye=surface(root,motion,'eyes',.2);
+  const hair=surface(root,motion,'brows',.72),wet=surface(root,motion,'waterline',.24);
+  const jewel=surface(root,null,'earrings',.23,.75);
   const tone=bind.skin;
   const brows=rgb(hex('#241912'),bind.hair,.42);
   const flesh=rgb(lit(tone,.67),hex('#b34648'),.52);
@@ -111,6 +123,8 @@ export function faceRig(bind,values={},level='full') {
   const noseW=12.9+1.5*male+2.4*s('alar');
   const mouthY=-69-1.7*male;
   const mouthW=23+1.3*male+4.4*s('mouth');
+  if (motion) Object.assign(motion,{centre:cx,mouth:mouthW});
+  const lids={LidHalf:.5,Blink:1};
   const lipSize=1+.28*s('lip');
   const smile=.95+[0,.75,1.76,-.5,-1.2,1.1,.35,2,-1.9,-1][p.mouth??1]+4.4*s('smile');
   const lineY=u=>mouthY+smile*u*u-.63*bell(u/.22)+.52*bell((abs(u)-.35)/.24);
@@ -244,45 +258,56 @@ export function faceRig(bind,values={},level='full') {
       const sparkle=spot(dx,dy,-sign*2.33,2.9,1.36,1.23)+.83*spot(dx,dy,sign*2.1,-1.6,.67,.62);
       return rgb(c,[1,.976,.94],min(1,sparkle*1.35));
     }
-    eye.grid(ultra?112:72,ultra?40:26,(u,v)=>{
+    eye.grid(ultra?112:72,ultra?40:26,(u,v,look=0)=>{
       const t=(2*u-1)*.999,x=cx+rx*t,[lo,hi]=edges(t),y=mix(lo,hi,v);
       let c=iris(x,y);
       c=lit(c,1-.45*pow(v,5)-.14*pow(1-v,8));
-      return [sign*x,y,cornea(t,y),c];
-    },sign<0);
+      // Slide the pupil along the corneal surface, fixed at the canthi.
+      const tx=t+sign*look*2.72/rx*smooth((1-abs(t))/.52);
+      const [a,b]=edges(tx),gy=mix(a,b,v);
+      return [sign*(cx+rx*tx),gy,cornea(tx,gy),c];
+    },sign<0,false,{Look:1});
     for (const upper of [false,true]) {
       const direction=upper?1:-1;
       const k=s('fold'),line=(upper?1.05:.34)*(1+.6*s('liner'))*(1-.27*male);
-      const row=(t,v)=>{
-        const x=cx+rx*t,edge=edges(t)[+upper],outside=direction*(7.4+(upper?k*2:0))*v;
-        const y=edge+outside;
-        const z=front(x,y)+(cornea(t,edge)-front(x,edge))*(1-smooth(v))
-          +(upper?1.35:.94)*bell((v-.28)/.28)*(1-t*t)+.13;
+      const row=(t,v,blink=0)=>{
+        const x=cx+rx*t,[a,b]=edges(t),edge=upper?b:a;
+        const travel=blink*(mix(a,b,.172)-edge);
+        const outer=direction*(7.4+(upper?k*2:0));
+        const y=edge+outer*v+travel*(1-v);
+        // Each lid covers the globe until the orbital rim. Keep the wet
+        // margin slightly proud of the cornea at intermediate samples.
+        const factor=1-smooth(max(0,direction*(y-edge)/abs(outer)));
+        const z=front(x,y)+(cornea(t,y)-front(x,y))*factor
+          +(upper?1.14:.75)*bell((v-.28)/.28)*(1-t*t)+.20+blink*.48*factor;
         return [x,y,z,edge];
       };
-      skin.grid(56,10,(u,v)=>{
-        const t=u*2-1,[x,y,z]=row(t,v);
+      skin.grid(72,14,(u,v,blink)=>{
+        const t=u*2-1,[x,y,z]=row(t,v,blink);
         const ink=upper?bell((v-.56)/.12)*(.39+k*.25):.11*bell((v-.15)/.14);
         const c=rgb(colour(x,y),flesh,.37*(1-v)*(1-t*t));
         return [sign*x,y,z,rgb(c,brows,ink*bell(t/.87))];
-      },sign*direction<0);
-      hair.grid(64,3,(u,v)=>{
-        const t=u*2-1,[x,y,z]=row(t,0);
+      },sign*direction<0,false,lids);
+      hair.grid(72,3,(u,v,blink)=>{
+        const t=u*2-1,[x,y,z]=row(t,0,blink);
         const w=(.18+1.09*sqrt(1-t*t))*(1+.4*t)*line*(upper?1:.55);
         const col=upper?lit(brows,.42):rgb(flesh,brows,.33);
         return [sign*x,y+direction*w*(v-.24),z+.46,col];
-      },sign*direction<0);
-      if (!upper) wet.grid(48,2,(u,v)=>{
-        const [x,y,z]=row(u*2-1,0);
+      },sign*direction<0,false,lids);
+      if (!upper) wet.grid(72,2,(u,v,blink)=>{
+        const [x,y,z]=row(u*2-1,0,blink);
         return [sign*x,y+.28*v,z+.75,rgb(flesh,hex('#fff7ee'),.38)];
-      },sign<0);
+      },sign<0,false,lids);
       const n=upper?(ultra?60:44):(ultra?19:9);
       for (let i=0;i<n;i++) {
         const t=-.68+1.66*i/n;
-        const [x,y,z]=row(t,0);
         const length=(upper?4.5:1.83)*(1-.31*male)*(.8+.16*cos(i*15)+.34*t);
-        hair.grid(1,3,(u,v)=>[sign*(x+v*length*(.34+.35*t)+(u-.5)*(.39-.32*v)),
-          y+direction*v*v*length*.67,z+.38+length*v*.89,lit(brows,.55+.68*v)],sign*direction<0);
+        hair.grid(1,3,(u,v,blink=0)=>{
+          const [x,y,z]=row(t,0,blink);
+          return [sign*(x+v*length*(.34+.35*t)+(u-.5)*(.39-.32*v)),
+            y+direction*v*length*(.67*v-(upper?.97:.18)*blink),
+            z+.38+length*v*(.89+.09*blink),lit(brows,.55+.68*v)];
+        },sign*direction<0,false,lids);
       }
     }
     const n=ultra?110:84;
@@ -352,7 +377,7 @@ export function faceRig(bind,values={},level='full') {
 
 // Use the game rig only where the dressing room provided measured
 // anchors. Unrecognised heads keep their original face and animation.
-export function fitPortrait(model,values={},level='full') {
+export function fitPortrait(model,values={},level='full',live=false) {
   const {profile:p,fittings:{pieces,eyes,face,head}}=model;
   if (!eyes || !head || !['m-suit-head','f-suit-head'].includes(p.head)) return;
   const selected=pieces.filter(piece=>piece.sl==='head' && piece.m.visible);
@@ -365,7 +390,7 @@ export function fitPortrait(model,values={},level='full') {
     skin:skin.m.material.color.toArray(),hair:hair.m.material.color.toArray(),
     ear:model.fittings.refitAccessories?.()
   };
-  const mesh=faceRig(bind,values,level);
+  const mesh=faceRig(bind,values,level,live);
   for(const t of selected) {
     if (is(t,/hair/i)) {
       comb(t.m);

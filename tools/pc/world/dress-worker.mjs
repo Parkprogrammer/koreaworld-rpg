@@ -8,7 +8,9 @@ try {
   const model=await studio.dress(base);
   try {
     const result=encodeOutfit(model,session,revision,{level,sculpt});
-    parentPort.postMessage(result,[result.out.buffer]);
+    const transfer=[result.out.buffer];
+    if (result.expression) transfer.push(result.expression.buffer);
+    parentPort.postMessage(result,transfer);
   } finally { model.dispose(); }
 } catch {
   parentPort.postMessage({invalid:true});
