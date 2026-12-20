@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium } from 'playwright';
-import { openGame, localOnly } from './session.mjs';
+import { openGame } from './session.mjs';
+import { launchLocal } from './checkpoint.mjs';
+import { openSlot } from './slots.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
@@ -139,30 +140,36 @@ export function connect(page, folder, queue) {
 }
 
 async function run() {
-  const { values: { pack, editor, radius } } = parseArgs({ options: { pack: { type:'string' },
+  const { values: { pack, editor, radius, web, slot } } = parseArgs({ options: { pack: { type:'string' },
+    web:{type:'boolean'},slot:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
+  if (web && editor) throw Error('Choose web or the Unreal link');
+  if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
   if (editor && (!/^UnrealEditor(\.exe)?$/.test(basename(editor)) || !statSync(editor).isFile()))
     throw Error('Pass the path to UnrealEditor');
+  const save=slot===undefined ? undefined : await openSlot(slot);
   const { url,close } = await openGame(pack);
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
   mkdirSync(regions);
-  let browser, native, stream, done = false, fault;
+  let browser, native, stream, done = false, fault,session;
   const queue = regionQueue(regions,buildRegion,Number(radius));
   function stop() { done = true; }
   process.once('SIGINT',stop);
   process.once('SIGTERM',stop);
   try {
+    const { chromium } = await import('playwright');
     browser = await chromium.launch({ headless: false, executablePath: process.env.CHROME_PATH || undefined,
       args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'] });
-    const page = await browser.newPage({ viewport: null });
+    session=await launchLocal(browser,url,save);
+    const {page}=session;
     page.once('close',stop);
-    await localOnly(page,url);
-    await page.goto(url, { waitUntil:'domcontentloaded' });
-    console.log('로컬 임시 세션 / Local temporary session', folder);
+    await page.goto(session.start, { waitUntil:'domcontentloaded' });
+    if (save) console.log('로컬 인물 저장 / Local life slot',slot);
+    if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
-    stream = connect(page,folder,queue);
+    if (!web) stream = connect(page,folder,queue);
     if (editor) {
       const project = fileURLToPath(new URL('../../../apps/unreal/KOOPWorld.uproject', import.meta.url));
       native = spawn(resolve(editor), [project,'-game','-KoopLink','-windowed'], {
@@ -173,8 +180,8 @@ async function run() {
     while (!done) {
       const start = performance.now();
       if (!page.url().startsWith(url)) throw Error('Leaving the local game closes the link');
-      await stream.tick();
-      await delay(Math.max(1, 1000/60 - (performance.now()-start)));
+      await stream?.tick();
+      await delay(web?250:Math.max(1, 1000/60 - (performance.now()-start)));
     }
     if (fault) throw fault;
   } catch (e) {
@@ -182,10 +189,14 @@ async function run() {
   } finally {
     if (native?.exitCode === null) native.kill();
     await stream?.release().catch(() => {});
+    let saveError;
+    try { await session?.finish(); }
+    catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
     close();
     await queue.stop().catch(() => {});
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    if (saveError) throw saveError;
   }
 }
 

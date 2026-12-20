@@ -9,6 +9,7 @@ export const PHONE = 'seoulworld-rpg.phone.v1';
 const WORLD = 'seoulworld-rpg';
 const FORMAT = 'koop-life';
 const KEYS = Object.freeze([STORE, ACTIVE, RESUME, ...Object.keys(SCOPE)].sort());
+export { KEYS as lifeKeys, parse as parseGameRecord };
 const safeID = id => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,160}$/.test(id) && !(id in Object.prototype);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 

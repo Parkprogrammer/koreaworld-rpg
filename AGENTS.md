@@ -30,6 +30,8 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 For paired local builds use `npm run pc:sync`. Check existing inputs without writing with `npm run pc:sync -- --check`. Fix changes in the original rule or asset and run the command again. Never patch an exported copy. A build receipt covers local files only. It cannot certify engine rendering or synchronize player saves.
 
+For a local continuation test use the same named slot with `pc:local` and `pc:link`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check`. Preserve both copies when histories diverge.
+
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
 
 - Write rules once. Keep world and entity IDs, KST time, seeds, commands, collision, interactions and save semantics independent of renderer, frame rate and quality. Exercise changes with the same input and compare state after reload. Extend the replay fixture for new shared outcomes and run `npm run test:clients` when changing the adapter or the rules it covers.
@@ -141,6 +143,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 ### 하나의 시뮬레이션, 독립적인 클라이언트
 
 웹과 PC의 로컬 빌드를 함께 갱신할 때는 `npm run pc:sync`를 사용합니다. `npm run pc:sync -- --check`는 읽기만 합니다. 원본 규칙이나 모델을 고친 뒤 다시 실행하고 내보낸 사본을 따로 고치지 않습니다. 확인 기록은 로컬 파일만 다룹니다. 엔진 렌더링과 기기 간 저장 동기화는 별도로 검증합니다.
+
+로컬 이어하기는 `pc:local`과 `pc:link`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check`로 가상 인물만 검사합니다. 이력이 갈라지면 두 기록을 모두 보존합니다.
 
 시뮬레이션, UI, 그래픽, 저장, 에셋 작업은 [클라이언트 설계](docs/CLIENTS.md#한국어)를 먼저 봅니다. 고사양 PC 개발 기준은 [언리얼 프로젝트](apps/unreal/README.md)입니다. [Godot 검증판](tools/pc/README.md)은 같은 입력을 독립적으로 검증합니다. 두 판 모두 개발 중입니다.
 

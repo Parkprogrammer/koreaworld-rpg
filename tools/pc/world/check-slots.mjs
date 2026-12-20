@@ -1,0 +1,130 @@
+// Manual end-to-end check with a synthetic resident and two independent
+// loopback origins. No existing profile or browser session is read.
+import assert from 'node:assert/strict';
+import { mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { seedOf,swap } from '../../../public/god/body.js';
+import { noteAdvance,paidIv } from '../../../public/npc/life-pay.js';
+import { logSpend } from '../../../public/lib/spend-log.js';
+import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
+import { regions,residents } from './nation.mjs';
+import { openGame } from './session.mjs';
+import { launchLocal } from './checkpoint.mjs';
+import { openSlot } from './slots.mjs';
+import { JOURNEY } from './progress.mjs';
+import { REWARD } from '../../../public/journey/city-discovery.js';
+
+const root=mkdtempSync(join(tmpdir(),'KO-OP handoff '));
+const storage=values=>({
+  getItem:k=>values[k]??null,
+  setItem:(k,v)=>{values[k]=String(v);},
+  removeItem:k=>{delete values[k];}
+});
+const now=Date.now();
+const resident=residents(regions.find(r=>r.sido==='부산').key,now)
+  .find(n=>n.age>25 && n.age<50 && n.anchors?.home && n.plan?.length);
+const initial=storage({});
+swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
+initial.setItem(ACTIVE,resident.uuid);
+const {lat,lon}=resident.anchors.home;
+const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
+const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0];
+let firstStamp;
+initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
+  pl:resident.district,h:12.5,t:now,lat,lon}));
+initial.setItem(QUEST,JSON.stringify({won:432100,xp:123}));
+noteAdvance(10320,initial,'day-test',[[8,9]]);
+logSpend('☕','동네 카페',3000,now,initial);
+
+let browser;
+async function visit(slot,byTab) {
+  const server=await openGame();
+  let page;
+  try {
+    const session=await launchLocal(browser,server.url,slot,
+      {viewport:{width:960,height:600},timezoneId:'Asia/Seoul',locale:'ko-KR',reducedMotion:'reduce'});
+    page=session.page;
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.setDefaultTimeout(120000);
+    await page.addInitScript(()=>{
+      localStorage.setItem('seoulworld.ui.v1','{"guide":1}');
+      localStorage.setItem('unrelated','private');
+    });
+    await page.goto(session.start+'&lang=ko',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.__game && document.querySelector('#start').style.display==='block');
+    const label=await page.locator('#start').innerText();
+    assert.match(label,/이어서 살기/);
+    assert.ok(label.includes(resident.displayName));
+    await page.evaluate(()=>{
+      window.__game.env.setQuality('low');
+      window.__game.renderer.setPixelRatio(.25);
+    });
+    await page.click('#start');
+    await page.waitForFunction(()=>window.__game.worldFrames>1 &&
+      getComputedStyle(document.querySelector('#loading')).display==='none');
+    if (await page.locator('#uc-skip').isVisible()) await page.click('#uc-skip');
+    await page.waitForFunction(id=>window.__game.npc?.life?.n?.uuid===id,resident.uuid);
+    await page.waitForFunction(key=>window.__game.quests?.state?.xp>=key,expectedXp);
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'{}').cities?.['부산'],JOURNEY);
+    // A regenerated arrival might otherwise be queued just after checking
+    // the restored wallet. Exercise the game's real discovery tick.
+    await page.evaluate(async()=>{
+      const g=window.__game, city=await g.loadCities();
+      city.tick(g.st.pos.x,g.st.pos.z);
+    });
+    const info=await page.evaluate(key=>({
+      frames:window.__game.worldFrames,
+      balance:JSON.parse(localStorage.getItem(key)).won,
+      live:window.__game.quests.state.won,
+      xp:window.__game.quests.state.xp
+    }),QUEST);
+    assert.equal(info.balance,expectedWon);
+    assert.equal(info.live,expectedWon);
+    assert.equal(info.xp,expectedXp);
+    console.log('Resumed a Busan resident',info,byTab?'close tab':'close sidecar');
+    // Test both the user closing the tab and the UE process exiting.
+    if (byTab) await page.close();
+    await session.finish();
+    assert.deepEqual(errors,[]);
+    const rows=slot.rows;
+    assert.equal(rows[ACTIVE],resident.uuid);
+    assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
+    assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
+    assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);
+    assert.equal(rows.unrelated,undefined);
+    assert.equal(JSON.parse(rows[QUEST]).xp,expectedXp);
+    const ledger=JSON.parse(rows[JOURNEY]);
+    const stamps=[ledger.cities['부산'],ledger.spots['부산/부산 해운대해수욕장']];
+    assert.ok(stamps.every(Number.isFinite));
+    if (byTab) firstStamp=stamps;
+    else assert.deepEqual(stamps,firstStamp);
+    const delta=JSON.parse(rows[RESUME]);
+    assert.ok(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)<50);
+    console.log('After pagehide',delta.h,Math.round(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)),'m');
+  } finally {
+    await page?.context().close();
+    server.close();
+  }
+}
+try {
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
+    args:['--use-gl=angle','--use-angle=swiftshader-webgl','--enable-unsafe-swiftshader']});
+  const left=await openSlot('web',root);
+  await left.save(sampleStorage(initial));
+  await visit(left,true);
+  const go=join(root,'go.json'),back=join(root,'back.json');
+  left.exportTo(go);
+  const right=await openSlot('pc',root);
+  await right.importFrom(go);
+  await visit(right,false);
+  right.exportTo(back);
+  await left.importFrom(back);
+  assert.equal(left.revision,right.revision);
+  console.log('[PASS] Two local game origins, same body, location, wallet and paid interval');
+} finally {
+  await browser?.close();
+  rmSync(root,{recursive:true,force:true});
+}

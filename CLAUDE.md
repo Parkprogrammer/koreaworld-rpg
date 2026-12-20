@@ -12,7 +12,9 @@
 ### 웹과 PC 공통 원칙
 
 - 원본을 한 번 수정하고 `npm run pc:sync`로 웹 로컬 팩과 UE 입력을 함께 맞춥니다. `npm run pc:sync -- --check`로 누락되거나 바뀐 입력을 점검합니다. 사용자의 저장 기록은 대상에서 제외합니다.
+- 로컬 이어하기는 `pc:local`과 `pc:link`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check`로 가상 인물만 검사합니다. 이력이 갈라지면 두 기록을 모두 보존합니다.
 - Edit the source once. Use `npm run pc:sync` for the local web pack and UE inputs. Use `npm run pc:sync -- --check` to detect drift. Leave private saves out.
+- For a local continuation test use the same named slot with `pc:local` and `pc:link`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check`. Preserve both copies when histories diverge.
 
 - [클라이언트 설계](docs/CLIENTS.md#한국어)와 AGENTS.md의 브라우저, PC 호환 규칙을 따릅니다. 시민, 경제, 시간, 행동, 충돌, 저장은 공유하고 UI, 카메라, 렌더링은 독립적으로 개발합니다. 화질별로 시뮬레이션을 복제하지 않습니다. 공통 동작이나 변환 규칙을 바꾸면 `npm run test:clients`의 재생 사례도 맞추고 결과를 대조합니다.
 - 웹 GLB 하나로 PC 기본 단계까지 지원합니다. 추가 모델은 같은 ID와 기준점으로 별도 팩에서 교체합니다. PC 전용 코드와 파일은 웹 번들, public, 사전 로딩에서 제외합니다. 관련 변경은 `node tools/pc/catalog.mjs`, `node tests/pc-compat.mjs`로 확인합니다.
