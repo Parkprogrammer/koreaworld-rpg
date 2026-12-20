@@ -23,6 +23,9 @@ for (const c of C.filter(c => hikers.has(c.uuid))) {
   assert.ok(pk[3] >= 100, `${m.label} is at least 100 m high (${pk[3]})`);
   const d = km(home, m); far.push(d);
   assert.ok(d <= 8, `${m.label} is within 8 km of home (${d.toFixed(1)})`);
+  // 걸어서 다녀올 수 있는 산인가: 평지 시속 5 km, 오르막 600 m에 1시간, 내리막은 그 절반, 길은 직선의 1.3배 (bake-npc-routines.mjs HIKE_H 와 같은 추정)
+  const need = 2 * d * 1.3 / 5 + Math.max(0, pk[3] - 40) / 600 * 1.5;
+  assert.ok(need <= 2.5 + 1e-9, `${m.label} fits a morning on foot (${need.toFixed(2)} h)`);
   // 전의 목적지였던 여가 장소가 그 산자락이 아닌 한, 산은 여가 장소와 다른 곳이다
   assert.ok(km(c.anchors.leisure, m) > .2, `${m.label} is not the neighbourhood leisure spot`);
 }

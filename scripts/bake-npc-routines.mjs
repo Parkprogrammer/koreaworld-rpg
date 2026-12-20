@@ -93,6 +93,9 @@ function workHours(n, r) {
 //   집에서 HIKE_KM 안의 산 가운데 높고 가까운 곳(높이 / (거리 km + 1)^2, 사람마다 조금 다르게)을 고른다. 거리 기준과 점수식은 추정이다
 //   (등산 통행의 거리 분포 자료를 찾지 못함). 갈 만한 산이 없는 사람은 산행을 하지 않는다. 목적지는 봉우리 좌표다 (등산로, 들머리 자료 없음, 단순화).
 const HIKE_KM = 8;
+// 집에서 걸어 다녀올 수 있는 산만 고른다. 걸리는 시간은 평지 시속 5 km, 오르막 600 m에 1시간(네이스미스 규칙), 내리막은 그 절반, 길은 직선의 1.3배,
+// 들머리 높이 40 m로 잡은 추정이다. 한도는 산행 최대 길이 3시간에서 30분을 뺀 값 (전에는 2시간 45분 일과로 도봉산 자운봉 740 m를 4.4 km 밖 집에서 다녀왔다)
+const HIKE_H = 2.5;
 const PEAKS = (() => {
   const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
   const keep = [];
@@ -109,6 +112,7 @@ function mountainFor(n) {
   let best = null, bs = 0;
   for (const m of PEAKS) {
     const km = Math.hypot((m[1] - h.lat) * 111, (m[2] - h.lon) * 88.4); if (km > HIKE_KM) continue;
+    if (2 * km * 1.3 / 5 + Math.max(0, m[3] - 40) / 600 * 1.5 > HIKE_H) continue;
     const sc = m[3] / (km + 1) ** 2 * (.75 + (hash(n.uuid + ':mt:' + m[0]) % 1000) / 2000);
     if (sc > bs) { bs = sc; best = m; }
   }
