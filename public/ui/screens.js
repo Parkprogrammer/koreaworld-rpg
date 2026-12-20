@@ -309,8 +309,14 @@ export function screens(game, ic) {
     zoom = step ? Math.max(.25, Math.min(4, zoom * 1.4 ** step)) : 1;
     const scale = Math.max(w / canvas.width, h / canvas.height, .9) * zoom;
     canvas.style.width = Math.round(scale * canvas.width) + 'px';
-    view.scrollLeft = canvas.offsetLeft + (outside ? .5 : cx) * canvas.clientWidth - w/2;
-    view.scrollTop = canvas.offsetTop + (outside ? .5 : cy) * canvas.clientHeight - h/2;
+    // Keep drag room around edge labels, but do not show that padding on open or recenter.
+    const offset = (point, size, viewport) => {
+      const range = size - viewport;
+      if (outside || range <= 0) return range / 2;
+      return Math.max(0, Math.min(range, point * size - viewport / 2));
+    };
+    view.scrollLeft = canvas.offsetLeft + offset(cx, canvas.clientWidth, w);
+    view.scrollTop = canvas.offsetTop + offset(cy, canvas.clientHeight, h);
   }
   function markPlace(x,z) {
     if (!game.map.bigOpen) return;
