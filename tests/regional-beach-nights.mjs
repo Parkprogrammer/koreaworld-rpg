@@ -128,7 +128,10 @@ if (!process.argv[2]) {
   console.log('[PASS] 2. floodlights: ' + lampRes.join(', '));
   // 3
   const crowd = [];
-  for (const [name, la, lo] of POINTS) {
+  // Keep every light layout and the full measurement window. PRs only
+  // need one representative beach to exercise the shared crowd simulation.
+  const sites = process.env.KOOP_TEST_SCOPE === 'pr' ? POINTS.slice(0, 1) : POINTS;
+  for (const [name, la, lo] of sites) {
     const r = kid(la, lo), m = /^RES (.*)$/m.exec(r.stdout || '');
     assert.ok(m, `${name} crowd: ${(r.stderr || '').slice(-1500)}`);
     const R = JSON.parse(m[1]);

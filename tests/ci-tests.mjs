@@ -14,6 +14,14 @@ for (const path of ['index.html', 'public/ui/menu.js', 'src/mobile-touch.css', '
 assert.equal(plan(['README.md', 'design-principle/changes/hud/mobile.png'], []).ui, false);
 assert.equal(plan(['src/streamer.js', 'public/chunks/manifest.json']).ui, false);
 
+assert.equal(plan(['public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/phone/phone.js', 'public/racing/racing.css']).areas, 'drive,phone');
+assert.equal(plan(['public/phone/phone.js', 'public/i18n/en.json']).areas, 'all');
+assert.equal(plan(['src/ui/exploration.css']).areas, 'all');
+assert.equal(plan(['tests/phone.mjs']).testsOnly, true);
+assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
+assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
+
 const names = files => [...plan(files).selected.keys()];
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);

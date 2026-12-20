@@ -47,6 +47,7 @@ runs:
       shell: bash
       env:
         CHECK_MODE: ${{ inputs.mode }}
+        TESTS_ONLY: ${{ steps.plan.outputs.testsOnly }}
         GEOMETRY: ${{ steps.plan.outputs.geometry }}
       run: |
         if [[ "$CHECK_MODE" == pr ]]; then
@@ -63,7 +64,7 @@ runs:
         fi
         npm run perf:quick
         if [[ -n "${audit_pid:-}" ]]; then wait "$audit_pid"; fi
-        npm run smoke
+        if [[ "$TESTS_ONLY" != true ]]; then npm run smoke; fi
         if [[ "$CHECK_MODE" == pr ]]; then
           node scripts/ci-tests.mjs related HEAD^1 remaining
           wait "$world"
@@ -73,6 +74,8 @@ runs:
     - name: Verify HUD layout, design and interaction (ko, en)
       if: inputs.mode == 'full' || steps.plan.outputs.ui == 'true'
       shell: bash
+      env:
+        UI_AREAS: ${{ steps.plan.outputs.areas }}
       run: |
         if [[ -z "$(fc-list :lang=ko)" ]]; then
           sudo apt-get update -qq
@@ -83,4 +86,4 @@ runs:
         else
           npx playwright install chromium --only-shell
         fi
-        npm run ui:verify
+        npm run ui:verify -- --parallel

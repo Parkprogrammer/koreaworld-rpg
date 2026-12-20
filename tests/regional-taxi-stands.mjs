@@ -50,10 +50,15 @@ for (const l of lines) console.log('[info]', l);
 const src = fs.readFileSync('src/traffic/index.js', 'utf8');
 assert.ok(/PK_N = lowSpec \? 3 : 10, PK_A = lowSpec \? 0 : 12/.test(src) && src.includes('pk <= 5 || pk === 9 ? PK_A : 0') && src.includes('krN && j === 9 ? lim : PK_N') && src.includes('best[9].slice(0, PK_N + PK_A)'), 'taxi rank pool 10 + 12 in regional cities');
 // Combine the two tests only for identical five-decimal player positions.
+// Data checks above cover every location. Exercise a straight queue and
+// the Ulsan loop on PRs. Full runs retain all stations and fallback points.
+const sample = process.env.KOOP_TEST_SCOPE === 'pr';
+const runtime = sample ? runAt.filter(([name]) => name === '부산역' || name === '울산') : runAt;
+assert.equal(runtime.length, sample ? 2 : STATIONS.length);
 const queues = new Set(process.argv.includes('--with-queue') ?
-  QUEUES.map(([,lat,lon]) => [lat.toFixed(5),lon.toFixed(5)].join(',')) : []);
+  QUEUES.filter(([name]) => !sample || name === 'busan').map(([,lat,lon]) => [lat.toFixed(5),lon.toFixed(5)].join(',')) : []);
 // 3. runtime at each station
-for (const [n, la, lo] of runAt) {
+for (const [n, la, lo] of runtime) {
   console.log(`[info] runtime at ${n}`);
   const point = [la.toFixed(5), lo.toFixed(5)];
   const checkQueue = queues.delete(point.join(','));
@@ -66,8 +71,8 @@ for (const [n, la, lo] of runAt) {
     console.log(n, result);
   }
   assert.ok(out.includes('=== KOREA TAXI RANKS TESTS PASSED ==='), `${n}: runtime ranks`);
-  console.log(`[info] ${n} ${la.toFixed(5)},${lo.toFixed(5)}: ${(out.match(/\[info\] 300 s: (\{[^}]*\})/) || [])[1]}`);
+  console.log(n, out.split('\n').find(l => l.startsWith('[info] ') && l.includes(' s: ')));
 }
-console.log(`[PASS] regional taxi stands: the five metro KTX stations hold 9+ rank taxis in 2+ ranks (forecourt), their terminals 6+, citizens board and the ranks refill at all five`);
+console.log(`[PASS] regional taxi stands: all five station and terminal layouts, boarding and refill at ${runtime.length} stations`);
 // If rank data moves, still cover every original queue coordinate.
 for (const point of queues) execFileSync(process.execPath, ['tests/regional-ktx-taxi-queue.mjs', ...point.split(',')], { stdio: 'inherit' });

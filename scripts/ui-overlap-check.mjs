@@ -436,7 +436,7 @@ async function runPoss(pw, vp, lang) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
   const b = await pw.chromium.launch({ args: browserArgs, executablePath: process.env.CHROMIUM_PATH });
-  const ctx = await b.newContext({ locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const ctx = await b.newContext({ reducedMotion: verify ? 'reduce' : 'no-preference', locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
@@ -469,7 +469,12 @@ async function runPoss(pw, vp, lang) {
       // Exercise DOM layout, game ticks and HUD input. WebGL rendering has
       // its own boot and performance checks against this same build.
       await p.evaluate(() => {
-        window.__game.renderer.render = (_scene, camera) => camera.updateMatrixWorld();
+        const g = window.__game;
+        g.renderer.render = (_scene, camera) => camera.updateMatrixWorld();
+        // The layout suite never draws the 3D scene. Avoid compiling its
+        // shaders a second time after the real WebGL boot check.
+        g.renderer.compileAsync = async () => {};
+        g.renderer.compile = () => new Set();
       });
     }
     await startGame(p, touch);

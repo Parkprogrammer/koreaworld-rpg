@@ -8,7 +8,8 @@
 import { execFileSync } from 'node:child_process';
 import { STATIONS } from './helpers/taxi-queue.mjs';
 
-const stations = process.argv.length < 4 ? STATIONS : [['custom', ...process.argv.slice(2, 4)]];
+const defaults = process.env.KOOP_TEST_SCOPE === 'pr' ? STATIONS.slice(0, 1) : STATIONS;
+const stations = process.argv.length < 4 ? defaults : [['custom', ...process.argv.slice(2, 4)]];
 const res = [];
 for (const [name, la, lo] of stations) {
   const out = execFileSync(process.execPath, ['tests/korea-taxi-ranks.mjs', String(la), String(lo), '--queue-only'], { encoding: 'utf8' });

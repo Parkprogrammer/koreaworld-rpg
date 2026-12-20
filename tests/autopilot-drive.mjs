@@ -164,12 +164,16 @@ try {
   await traffic.readySignals;
   const G = traffic.graph;
   const spec = FleetSpecs.sedan_c;
-  // 출발지 이름, 목적지 방향(m). CI는 앞 6곳, AP_ALL=1이면 10곳.
+  // 출발지 이름, 목적지 방향(m). PR은 큰길과 골목 진입·출발, 기본 6곳, AP_ALL=1이면 10곳.
   // 다섯째 값 'in'은 목적지가 골목 안(큰길에서 50 m 넘게), 'out'은 골목 안에서 출발.
   const all = [['강남역', [4377, 7606], 1200, 1500], ['신촌', 1300, -700], ['종로3가', 1800, 300], ['광화문', -900, 1700], ['골목 도착', [4377, 7606], 900, 700, 'in'], ['골목 출발', 'place:신촌', 900, -400, 'out'],
     ['서울대입구', 1400, -900], ['여의도', 1500, 900], ['잠실', -1600, 600], ['사당', -1200, -1100]]
     .map(t => t.length === 3 ? [t[0], place(t[0]), t[1], t[2]] : typeof t[1] === 'string' ? [t[0], place(t[1].slice(6)), ...t.slice(2)] : t);
-  const trips = all.filter(t => process.env.AP_ONLY ? process.env.AP_ONLY.split(',').includes(t[0]) : process.env.AP_ALL || all.indexOf(t) < 6);
+  const only = process.env.AP_ONLY?.split(',');
+  const sample = !only && !process.env.AP_ALL && process.env.KOOP_TEST_SCOPE === 'pr';
+  const trips = all.filter((t, i) => only ? only.includes(t[0]) :
+    sample ? i === 0 || t[4] === 'in' || t[4] === 'out' : process.env.AP_ALL || i < 6);
+  if (sample) assert.equal(trips.length, 3, 'main road and both alley directions');
   // 큰길(교통 그래프 c0..2)에서 minD..minD+80 m 떨어진 골목(c3,c4) 꼭짓점 중 (cx, cz)에 가장 가까운 것: [x, z, 방향x, 방향z]
   const alleyPoint = (cx, cz, minD) => {
     const X = traffic.apm.X, C = [];

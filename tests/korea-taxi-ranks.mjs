@@ -91,10 +91,10 @@ const taxiIM = scene.getObjectByName('traffic-taxi'), M = new THREE.Matrix4(), V
 const slotPos = () => { const o = []; for (let i = taxiIM.pk0; i < taxiIM.count; i++) { taxiIM.getMatrixAt(i, M); V.setFromMatrixPosition(M); o.push([V.x, V.y, V.z]); } return o; };
 const queueOnly = process.argv.includes('--queue-only');
 const queue = queueOnly || process.argv.includes('--with-queue') ? observeQueue(taxiIM, trafficMeta, slotPos) : null;
-let before = slotPos();
+let before = slotPos(), frames = 0;
 const prevNear = new Set();
 for (let k = 0; k < 300 * 30; k++) {
-  frame(); walk(1 / 30);
+  frame(); walk(1 / 30); frames++;
   const r = T.stats().taxiRanks;
   let gone = -1;
   if (r.departs > lastDep) {
@@ -110,11 +110,13 @@ for (let k = 0; k < 300 * 30; k++) {
   for (const a of taxisNear()) if (a.kb > 0 && !prevNear.has(a)) { prevNear.add(a); a._t0 = k; a._p0 = [a.motion[4], a.motion[6]]; }
   // farthest within 10 s, not the spot at 10 s: a forecourt loop road brings the taxi back past the rank (Ulsan station)
   for (const a of prevNear) if (a.active && a._t0 <= k && k <= a._t0 + 300) { a._dm = Math.max(a._dm || 0, Math.hypot(a.motion[4] - a._p0[0], a.motion[6] - a._p0[1])); if (k === a._t0 + 300 && a._dm > 20) drove++; }
+  if (process.env.KOOP_TEST_SCOPE === 'pr' && r.boards >= 2 && r.departs >= 2 &&
+      r.joins >= 1 && drove && jumps.length && (!queue || queue.done())) break;
 }
 queue?.verify(T);
 if (queueOnly) process.exit(0);
 const rs = T.stats().taxiRanks;
-console.log(`[info] 300 s: ${JSON.stringify(rs)}; launched taxis seen ${prevNear.size}, of them more than 20 m away within 10 s ${drove}; distance from the rank head to the launched taxi ${jumps.map(j => j.toFixed(1)).join(', ')} m`);
+console.log(`[info] ${Math.ceil(frames / 30)} s: ${JSON.stringify(rs)}; launched taxis seen ${prevNear.size}, of them more than 20 m away within 10 s ${drove}; distance from the rank head to the launched taxi ${jumps.map(j => j.toFixed(1)).join(', ')} m`);
 assert.ok(rs.boards >= 2 && rs.departs >= 2, 'citizens board and rank taxis leave');
 assert.ok(rs.joins >= 1, 'a new taxi joins the rank');
 assert.ok(drove >= 1, 'a launched taxi drives off');

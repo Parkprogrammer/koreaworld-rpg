@@ -19,6 +19,27 @@ const uiPaths = [
   /^(?:scripts\/(?:ui-|ci-tests\.mjs)|design-principle\/indoor-entry\.mjs|\.github\/(?:actions\/verify\/|workflows\/ci\.yml))/,
 ];
 
+// Shared HUD, locale and runner changes need the entire route. For a
+// feature-only change still boot both languages/devices and exercise the HUD.
+const uiFeatures = [
+  [/^public\/(?:phone\/|data\/phone)/, ['phone']],
+  [/^public\/(?:home|interact)\//, ['home']],
+  [/^public\/(?:racing\/|data\/racing)|^src\/(?:subway|metro|traffic\/wanted-hud)/, ['drive']],
+  [/^src\/(?:map|minimap)/, ['map']],
+  [/^src\/search\/|^public\/(?:quests\/|data\/quests|social\/)/, ['screens']],
+  [/^public\/life\//, ['screens', 'home']],
+];
+function uiScope(files) {
+  const areas = new Set();
+  for (const f of files) {
+    if (!uiPaths.some(p => p.test(f))) continue;
+    const feature = uiFeatures.find(([p]) => p.test(f));
+    if (!feature) return 'all';
+    for (const area of feature[1]) areas.add(area);
+  }
+  return [...areas].sort().join(',');
+}
+
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
@@ -105,8 +126,11 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     }
   }
   const geometry = [...changes].some(f => /^(?:src\/(?:chunk-|worker-|streamer|districts|landmarks)|public\/(?:chunks\/|korea\/|zones\/|snu\/|structs\/|models\/|data\/(?:landmarks|world-static|road))|scripts\/(?:build-|audit-conflicts))/.test(f));
-  const ui = [...changes].some(f => uiPaths.some(pattern => pattern.test(f)));
-  return { docsOnly: !changes.size, geometry, ui, selected };
+  const areas = uiScope(changes);
+  // Test-only edits still run their selected checks, including any which
+  // read dist. Skip the game launch when no deployed files changed.
+  const testsOnly = changes.size > 0 && [...changes].every(f => f.startsWith('tests/') && !standalone.has(basename(f)));
+  return { docsOnly: !changes.size, geometry, testsOnly, ui: !!areas, areas, selected };
 }
 
 function changedFiles(base) {
@@ -169,6 +193,7 @@ async function run(entries, { retry = false, workers = 1, strict = false } = {})
       const { name, args } = entries[next++];
       const file = 'tests/' + name;
       console.log('Running ' + [file, ...args].join(' '));
+      const started = performance.now();
       const execute = () => new Promise((done, reject) => {
         let skipped = false;
         const child = spawn(process.execPath, [file, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -179,7 +204,11 @@ async function run(entries, { retry = false, workers = 1, strict = false } = {})
             skipped = true;
           }
         });
-        child.once('error', reject).once('close', code => done(code === 0 && !(strict && skipped)));
+        child.once('error', reject).once('close', code => {
+          const elapsed = (performance.now() - started) / 1000;
+          if (elapsed >= 2) console.log('[timing] ' + name + ' ' + elapsed.toFixed(1) + 's');
+          done(code === 0 && !(strict && skipped));
+        });
       });
       if (await execute()) { passed++; continue; }
       if (retry && await execute()) {
@@ -206,6 +235,9 @@ async function run(entries, { retry = false, workers = 1, strict = false } = {})
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [mode, base = 'origin/main', phase] = process.argv.slice(2);
+  // Only the related-test command opts in, including its nested simulations.
+  // Direct file runs, nightly and manual full regressions stay exhaustive.
+  process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : 'full';
   if (mode === 'full') {
     const entries = executionPlan(suite, base === '--hosted');
     await run(entries.filter(e => independent.has(e.name)), { retry: true, workers: 2 });
@@ -214,17 +246,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const names = mode === 'terrain' ? terrain : blender;
     await run(names.map(name => ({ name, args: ['--require-' + mode] })), { strict: true });
   } else if (mode === 'plan' || mode === 'related') {
-    const { docsOnly, geometry, ui, selected } = plan(changedFiles(base));
+    const { docsOnly, geometry, testsOnly, ui, areas, selected } = plan(changedFiles(base));
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
-      if (ui) console.log('UI verification enabled (ko, en)');
+      if (ui) console.log('UI verification (ko, en): ' + areas);
+      if (testsOnly) console.log('Tests only, skip game launch');
       for (const [name, file] of selected) console.log('  ' + name + ' <- ' + JSON.stringify(file));
       if (!docsOnly && !selected.size) {
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\nui=' + ui + '\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\ntestsOnly=' + testsOnly + '\nui=' + ui + '\nareas=' + areas + '\n');
     }
     if (mode === 'related') {
       if (phase && !['isolated', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
