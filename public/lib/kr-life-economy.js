@@ -250,7 +250,7 @@ export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3)
 }
 
 /**
- * 주거 형태에 따른 주거비 비중 조정(추정): 월세는 높고, 자가는 관리비 중심이라 낮다.
+ * 점유 형태(lib/tenure.js tenureOf)에 따른 주거비 비중 조정(추정): 월세는 높고, 자가는 관리비 중심이라 낮다.
  */
 export function housingShareOf(region, housingType = '') {
   const base = (region || REGIONS.national).housingShare;
@@ -258,6 +258,7 @@ export function housingShareOf(region, housingType = '') {
   if (/월세|사글세/.test(ht)) return Math.min(0.32, base + 0.05);
   if (/자가/.test(ht)) return Math.max(0.06, base - 0.04);
   if (/전세/.test(ht)) return Math.max(0.07, base - 0.02);
+  if (/무상/.test(ht)) return Math.max(0.04, base - 0.06); /* 관사, 가족 집 등 집세 없이 관리비만 (추정) */
   return base;
 }
 
