@@ -36,7 +36,8 @@ if (!process.argv[2]) {
   let i = 0;
   // Daegu: beside the Sincheon-daero on-ramp the rebuilt regional roads carry (543 m slip road, 320 m away). At the earlier spot
   // (35.8630, 128.6110) the nearest slip roads are now 790 m and more away, outside the range cars run in, and no ramp car was ever seen
-  for (const [name, la, lo] of [['Daegu Sincheon-daero', 35.8546, 128.6033], ['Busan urban expressway', 35.1915, 129.1160]]) {
+  // Busan: keep both merge ends inside the 420 m spawn radius. At 35.1915 the midpoints were near, but the merges were 704 and 743 m away.
+  for (const [name, la, lo] of [['Daegu Sincheon-daero', 35.8546, 128.6033], ['Busan urban expressway', 35.1950, 129.1160]]) {
     i++;
     const r = spawnSync(process.execPath, [me, String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 });
     const line = (r.stdout || '').split('\n').find(l => l.startsWith('{"ramps"'));
