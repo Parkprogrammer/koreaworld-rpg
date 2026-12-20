@@ -124,13 +124,9 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   let wk = -1, st = null, hist = [];
   function sync() {
     const w = weekNow(); if (w === wk) return;
-    wk = w;
-    const r = C.runTo(B, w, sv.tl, 6, 'seoul', EPOCH);
-    st = r.st; r.events.sort((a, b) => a.t - b.t).forEach(emit);
-    // history for sparklines: replay cheaply (same deterministic path) keeping the last 26 weeks of indicators
-    const s2 = C.initState(B); hist = [];
-    for (let k = 0; k < w; k++) { C.step(B, s2, C.policyAt(B, sv.tl, k)); if (k >= w - 26) hist.push(C.indicators(B, s2)); }
-    if (!hist.length) hist.push(C.indicators(B, st));
+    const r = C.runTo(B, w, sv.tl, 6, 'seoul', EPOCH, 26);
+    wk = w; st = r.st; hist = r.hist;
+    r.events.sort((a, b) => a.t - b.t).forEach(emit);
   }
   sync();
 
@@ -145,14 +141,9 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   }, null).promise;
   function syncNat(b = NB) {
     if (!b || nwk === wk) return;
-    const state = C.initState(b), history = [];
-    for (let k = 0; k < wk; k++) {
-      C.step(b, state, C.policyAt(b, sv.tl, k), 'korea');
-      if (k >= wk - 26) history.push(C.indicators(b, state));
-    }
-    if (!history.length) history.push(C.indicators(b, state));
-    if (!Object.values(history.at(-1)).every(Number.isFinite)) throw Error('Invalid national indicators');
-    NB = b; nst = state; nhist = history; nwk = wk;
+    const r = C.runTo(b, wk, sv.tl, 0, 'korea', EPOCH, 26);
+    if (!Object.values(r.hist.at(-1)).every(Number.isFinite)) throw Error('Invalid national indicators');
+    NB = b; nst = r.st; nhist = r.hist; nwk = wk;
   }
   const rIx = id => (NB ? NB.gus.indexOf(id) : -1);
   function regionView(r) {
