@@ -61,6 +61,17 @@ for (const file of ['scripts/lib/fleet-bake/models.js', 'scripts/bake-fleet-mode
 assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));
 assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
 
+for (const [file, test] of [
+  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'], ['npc-avatars', 'citizen-avatar'],
+  ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
+]) {
+  const appearance = plan(['public/npc/' + file + '.js']);
+  assert.ok(!appearance.ui && appearance.selected.has(test + '.mjs'), file);
+}
+assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).areas, 'all');
+assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
+
 const before = { scripts: { build: 'vite build' } };
 const pc = { scripts: { ...before.scripts, 'pc:play': 'node tools/pc/play.mjs', 'test:pc-native': 'node tools/pc/play.mjs --verify' } };
 const withPackage = (after, ...paths) => plan(['package.json', ...paths], undefined, undefined, { before, after });

@@ -60,10 +60,13 @@ const uiFeatures = [
   [/^src\/search\/|^public\/(?:app-ext\/search\.js|quests\/|data\/quests|social\/)/, ['screens']],
   [/^public\/life\//, ['screens', 'home']],
 ];
+// These modules only draw bodies, clothing, movement and contact shadows.
+// Unknown NPC files still get the full route. Evaluate mixed changes per path.
+const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|npc-avatars|npc-geo|walk-style|foot-shade)\.js$/;
 function uiScope(files) {
   const areas = new Set();
   for (const f of files) {
-    if (!uiPaths.some(p => p.test(f))) continue;
+    if (npcAppearance.test(f) || !uiPaths.some(p => p.test(f))) continue;
     const feature = uiFeatures.find(([p]) => p.test(f));
     if (!feature) return 'all';
     for (const area of feature[1]) areas.add(area);
