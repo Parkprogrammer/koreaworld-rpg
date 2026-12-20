@@ -2304,17 +2304,31 @@
     {
       "path": "models/heroes/andong-byeongsanseowon-mandaeru.glb",
       "watermarkId": "models/heroes/andong-byeongsanseowon-mandaeru.glb",
-      "sha256": "8d21531b777352186f691ba48a92847cd1c10cc618f4e3397b5612bf4511c058",
-      "bytes": 73676,
+      "sha256": "d46aaae50a48a19ab1e06048525cec06ab725faf6c4be7139cd17c051d87e904",
+      "bytes": 77964,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 849,
-      "matchedBits": 849,
+      "geomBits": 1533,
+      "matchedBits": 1533,
       "matchRate": 1,
-      "zScore": 29.1376,
-      "tris": 916
+      "zScore": 39.1535,
+      "tris": 1862,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/andong-unheung-pagoda.glb",
