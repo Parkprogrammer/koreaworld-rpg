@@ -19,7 +19,8 @@ import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
     return s.medians((layer,visit)=>{
       if(layer==='B2') {
         visit(bounds,['m','501',type,null,'a','2025'],[[0,40,0,length,0,0]]);
-        const boundary=taper?[length,-16,grade,-510,-24,0,510-length,0,0]:[length,-40,grade,-length,0,0];
+        const boundary=taper==='long'?[length,-89,grade,-length,80,0]:
+          taper?[length,-16,grade,-510,-24,0,510-length,0,0]:[length,-40,grade,-length,0,0];
         visit(bounds,['n','501',type,null,'b',date],[boundary]);
       }
       if(layer==='A4' && footway!=null)visit([start,footway,length,footway+50],['kerb','3'],[[[
@@ -36,6 +37,10 @@ import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
   assert.ok(taper.length>1 && taper.at(-1).length<8,'short final width change');
   assert.equal(taper.at(-1).at(-1)[0],2000);
   assert.equal(taper[0].at(-1),taper[1][0],'continuous observations share the exact station');
+  const long=sample({taper:'long',length:1500});
+  assert.ok(long.length>=4 && long.every(p=>p.length<8));
+  assert.equal(long.at(-1).at(-1)[0],1500);
+  for(let i=1;i<long.length;i++)assert.equal(long[i-1].at(-1),long[i][0]);
   const close=sample({footway:380});
   assert.equal(close.length,1);
   assert.ok(close[0].every(p=>p[5]===380));
@@ -45,6 +50,27 @@ import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
   for(let i=1;i<split.length;i++)assert.deepEqual(split[i-1].at(-1),split[i][0]);
   for(const bad of [{grade:90},{date:'2022'},{footway:-25},{footway:270},{kind:'6'},{length:220}])
     assert.deepEqual(sample(bad),[]);
+}
+
+// A2 and B2 often place a split at slightly different stations.
+// Keep the B2 endpoint only across a real, aligned A2 continuation.
+{
+  function observed({node='j',offset=0,h=0,year='2025',d=0,stop=1955}={}) {
+    const s=busSurvey();
+    const add=(id,a,b,y,points)=>s.add([id,a,b,,,,,,'1',,'4',,,y],[points]);
+    add('a','p','j','2025',[0,200,0,stop,0,0]);
+    add('b',node,'q',year,[stop+offset,200,h,2000,d,0]);
+    add('c','r','s','2025',[2000,-200,0,-2000,0,0]);
+    const runs=s.medians((layer,visit)=>{
+      if(layer!=='B2')return;
+      visit([],['m','501','111',,'a','2025'],[[0,40,0,2000,0,0]]);
+      visit([],['n','501','111',,'c','2025'],[[2000,-40,0,-2000,0,0]]);
+    });
+    return runs.at(-1).at(-1)[0];
+  }
+  assert.equal(observed(),2000);
+  for(const bad of [{node:'k'},{offset:18},{h:35},{year:'2024'},{d:650},{stop:1930}])
+    assert.ok(observed(bad)<2000,'unconfirmed A2 continuation '+JSON.stringify(bad));
 }
 
 // Directional widths measured in centimetres. A sidewalk on one

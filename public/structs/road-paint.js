@@ -295,10 +295,16 @@ export const MEDIANS={
     -3338.5,6447.7,.0418855,-.9991224,55,2,
     [[11.4,77.717,-3.488,.0041417,7.303,0,3],[109.117,156.484,-1.171,-.022663,7.345,0,3]],0]}
 };
-function geometrySignature(ch,layers) {
+function geometrySignature(ch,layers,walks=false) {
   let h=0;
-  for(const r of ch.roads)
-    h=Math.imul(h^paintKey(r.c,r.w,r.flags,r.pts),16777619);
+  for(const r of ch.roads) {
+    // Street fits depend on the shape and direction of a large road.
+    // A change of bus designation elsewhere in the tile cannot move a
+    // crossing. Keep explicit continuation bits and every median key.
+    const f=r.flags;
+    const flags=walks && r.c>0 && r.c<=3 && r.w>=9 && f<=10?f&~12:f;
+    h=Math.imul(h^paintKey(r.c,r.w,flags,r.pts),16777619);
+  }
   for(const a of layers) {
     if(!a)return;
     for(const row of a) {
@@ -315,11 +321,11 @@ export function medianSignature(ch,hd) {
 // has changed. Stops and crossing shapes are part of the fit. The two
 // yellow endpoints at a U-turn are checked separately when used.
 export function stationSignature(ch,hd) {
-  return geometrySignature(ch,[hd.stops,hd.crossings]);
+  return geometrySignature(ch,[hd.stops,hd.crossings],true);
 }
 export function streetSignature(ch,hd) {
   return geometrySignature(ch,[hd.stops,hd.crossings,hd.survey?.medians,
-    hd.border?.filter(p=>p.length===4)||[]]);
+    hd.border?.filter(p=>p.length===4)||[]],true);
 }
 function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
   if(windows && extra==null)return;

@@ -18,6 +18,7 @@ const {format,origin,tiles,layers,source,licence,fetched}=JSON.parse(index);
 assert.equal(format,'KO-OP survey 1');
 assert.deepEqual(origin,JSON.parse(readFileSync('public/chunks/manifest.json')).origin);
 assert.deepEqual(layers.B2.fields.slice(0,5),['id','kind','type','l_linkid','r_linkid']);
+assert.deepEqual(layers.A2.fields.slice(1,3),['fromnodeid','tonodeid']);
 assert.deepEqual(layers.A2.fields.slice(8,11),['roadtype','roadno','linktype']);
 assert.deepEqual(layers.B3.fields,['id','kind','type','linkid','updatedate']);
 assert.deepEqual(layers.A4.fields.slice(0,2),['id','subtype']);

@@ -9,7 +9,7 @@ import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
 import { compileMedian, compileSplit, compileCorridor, compileApproach } from '../scripts/build-road-medians.mjs';
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
-import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
+import { MEDIANS,forkEdges,deckPaint,setPaint,stationSignature,streetSignature,medianSignature } from '../public/structs/road-paint.js';
 import { STATIONS, SAMSEONG, PLATFORM_WALKS } from '../public/structs/station-paint.js';
 import { platformPads, streetPads } from '../public/traffic-ext/crossing-paint.js';
 import { throughStreets } from '../scripts/lib/through-streets.mjs';
@@ -637,7 +637,7 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
       const packed=i=>(code(i)>>9&255)-1;
       const med=.5+.05*blend(i=>{
         const q=3+packed(i)%9;
-        return q===11?14:q===10?11:q;
+        return q===11?19:q>=8?3*q-15:q;
       }),hw=Math.floor(m.detail[face.a]/16)*.1;
       const extra=blend(i=>{
         const band=Math.floor(packed(i)/9);
@@ -650,6 +650,21 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   }
   for(const m of surfaces){m.geometry.dispose();m.material.dispose();}
   assert.ok(probes>=minProbes,'both sides of a surveyed bus median');
+}
+// A designation-only refresh elsewhere in a tile cannot retire its
+// station walks. Keep the stricter signature for baked lane meshes.
+{
+  const hd={stops:[],crossings:[],bumps:[],lanes:[],survey:{medians:[]}};
+  const road=(flags,w=17)=>({roads:[{c:1,w,flags,pts:[10,12,10,36]}]});
+  for(const signature of [stationSignature,streetSignature]) {
+    const key=signature(road(2),hd);
+    for(const flags of [6,10])assert.equal(signature(road(flags),hd),key);
+    for(const flags of [0,8,18,130])assert.notEqual(signature(road(flags),hd),key);
+    assert.notEqual(signature(road(130),hd),signature(road(138),hd));
+    assert.notEqual(signature(road(2,17.1),hd),key);
+    assert.notEqual(signature(road(2),{...hd,stops:[[9,15,11,15]]}),key);
+  }
+  assert.notEqual(medianSignature(road(6),hd),medianSignature(road(2),hd));
 }
 // Only an outward T with a measured through median can keep the full
 // lane mask. A register point or stop protects even an unpainted walk.
@@ -768,6 +783,10 @@ for(const [tx,tz,x,z,probes] of [
   [-19,4,-9226.64,2166.18,460],
   [21,4,10788.84,2225.54,440],
   [-15,20,-7013.92,10150.74,80],
+  [26,6,13442.04,3325.84,40],
+  [27,6,13474.08,3337.32,95],
+  [-5,-3,-2059.94,-1253.94,25],
+  [-5,5,-2467.86,2649.30,120],
 ]) {
   const hd=await hdChunk({tx,tz});
   const p=hd.survey.medians.find(p=>Math.hypot(p[2]-x,p[3]-z)<.03);

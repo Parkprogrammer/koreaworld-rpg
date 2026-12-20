@@ -171,7 +171,8 @@ async function cityLines({tx,tz}) {
   return lines.length?lines:undefined;
 }
 
-// HGP1 paths, HGP2 crossings, HGP3 central bus lanes and HGP4 platforms. The index is
+// HGP1 paths, HGP2 crossings, HGP3 central bus lanes, HGP4 platforms
+// and HGP5 directional clearances share a grid. The index is
 // sparse even inside a 16 km pack. One 500 m cell owns a whole curve,
 // including where its ends extend into the neighbouring worker's mesh.
 let guideIndex;
@@ -260,7 +261,7 @@ async function surveyLines({tx,tz}) {
         if(median) {
           const first=d.getUint16(p,true),gap=first&255,refs=first>>8;
           const packed=d.getUint16(p+2,true),width=packed&511;
-          if(gap!==0 && (gap<13 || gap>(magic>=0x48475035?155:105)) || packed>32767 || width<220 || width>472 ||
+          if(gap!==0 && (gap<13 || gap>(magic>=0x48475035?195:105)) || packed>32767 || width<220 || width>472 ||
               refs>(style===4?0:2) || style===6 && (n<4+refs || n>98+refs)){p+=4*n;continue;}
           row[0]=gap*.01;
           row.push(width*.01);

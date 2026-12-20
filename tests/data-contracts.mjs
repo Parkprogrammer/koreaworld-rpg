@@ -269,7 +269,7 @@ for(const [id,rev] of Object.entries(guidePacks)) {
         const header=style===6?2+refs:1;
         assert.ok(packed<=32767,'six bits of footway clearance');
         assert.ok(refs<=(style===6?2:0) && count-header>=2 && count-header<=96);
-        assert.ok((!gap || gap>=13 && gap<=155) && width>=220 && width<=472);
+        assert.ok((!gap || gap>=13 && gap<=195) && width>=220 && width<=472);
         if(style===6) {
           features.corridors++;
           const bounds=[b.readUInt16LE(p+4),b.readUInt16LE(p+6)];

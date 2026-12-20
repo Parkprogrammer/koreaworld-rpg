@@ -48,6 +48,8 @@ HGP4는 중앙버스정류장의 양쪽 연석을 최대 1.5 m 간격으로 담�
 
 HGP5는 중앙선에서 양쪽으로 차도를 넓힐 수 있는 거리를 따로 기록합니다. 같은 날 조사한 지상 일반차로의 중심과 승강장 외 보도, 자전거도로에서 35 cm를 남기고 최대 10.5 m로 제한합니다. 필요한 승강장 좌표가 빠지면 보도를 넘겨 확장하지 않습니다. 연속된 구간에서 선 간격이 서서히 바뀌는 짧은 부분은 살리고, 조사가 끊긴 구간은 별개로 다룹니다. 이 거리와 차로 폭은 렌더링을 위한 추정치입니다.
 
+양쪽 501의 간격이 1.95 m 이내이고 각 방향 A2 버스차로와 맞아야 합니다. A2와 B2의 분할 위치가 어긋나면 같은 노드의 차로가 방향, 높이, 조사일까지 맞을 때에만 A2를 최대 60 cm 연장해 확인합니다. B2가 없는 구간은 이 방식으로 잇지 않습니다. 큰길의 버스차로 분류만 바뀌어도 횡단보도는 유지합니다. 형상, 통행 방향, 정지선이나 횡단보도 원본이 바뀌면 다시 계산합니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -255,6 +257,8 @@ Extend only the inside edge where the road directions and existing centre survey
 HGP4 stores the two edges of median bus platforms at intervals up to 1.5 m along the platform axis. Require ground-level bus and general lanes from the same survey date, travelling in the same direction on either side of an A4 footway. Check for a centre line inside the bus lane. Require agreement on at least 60% of sections. Platform identification, kerb lifts and ramps at crossings are estimates.
 
 HGP5 records separate limits for pavement extensions on each side of the centre. Leave 35 cm before the outer ground traffic lane centre from the same survey date and before any other footway or cycleway. Cap each side at 10.5 m. Require the referenced platform coordinates before extending beneath a platform. Keep short changes of stripe spacing within a continuous run and separate runs across breaks in the survey. These distances and lane widths are display estimates.
+
+Pair two 501 boundaries up to 1.95 m apart only with an A2 bus lane on each side. If the A2 and B2 splits differ, allow up to 60 cm of A2 overhang at a shared node with a matching heading, height and survey date. Keep gaps in B2. A change in bus designation alone on a wide road preserves fitted crossings. Rebuild the fits when the road geometry, direction, stop bars or crossing survey change.
 
 ### Centre lines and station crossings
 

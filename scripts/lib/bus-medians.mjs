@@ -79,7 +79,7 @@ export function busSurvey() {
   function add(p,parts) {
     if(!p[0] || p[8]!=='1' || p[10]!=='4')return;
     ids.add(p[0]);
-    for(const line of parts)spread(lanes,path(line),365,{id:p[0],date:p.at(-1)});
+    for(const line of parts)spread(lanes,path(line),460,{id:p[0],date:p.at(-1),from:p[1],to:p[2]});
   }
   return {add,medians:scan=>medians(scan,ids,lanes)};
 }
@@ -94,7 +94,7 @@ function medians(scan,ids,lanes) {
       const p=path(line);
       if(p.length<2)continue;
       paths.push({id,type,link,date,p});
-      spread(marks,p,150,{id,link,date,type});
+      spread(marks,p,210,{id,link,date,type});
     }
   });
   scan('A4',(bounds,[,sub],parts)=>{
@@ -113,7 +113,9 @@ function medians(scan,ids,lanes) {
       // The evidence threshold applies to a continuous measurement,
       // before splitting it to encode the changing line separation.
       // Keep short pieces only when attached to a sustained section.
-      if(parts.some(p=>p.length>=8))for(const p of parts) {
+      // A gradual taper may have fewer than seven intervals in every
+      // piece, even though the underlying measurement is continuous.
+      if(parts.reduce((n,p)=>n+p.length-1,0)>=7)for(const p of parts) {
         if(p.length>=8)splitAtKerb(p,result);
         else result.push(p);
       }
@@ -126,11 +128,24 @@ function medians(scan,ids,lanes) {
       const x=a+u*delta,z=b+v*delta,h=y+w*delta;
       // Intersect at a common perpendicular station in plan and
       // interpolate both source elevations there. Reject stale links.
-      const sample=(s,dir)=>{
+      const sample=(s,dir,lane=false)=>{
         const dot=u*s.u+v*s.v;
         if(dir*dot<.985 || date!==s.date)return;
         const t=((x-s.x)*u+(z-s.z)*v)/dot;
-        if(t<-.5 || t>s.len+.5 || abs(h-s.h-s.w*t)>35)return;
+        if(abs(h-s.h-s.w*t)>35)return;
+        if(t<-.5 || t>s.len+.5) {
+          // An A2 node can be a few centimetres before the corresponding
+          // B2 split. Only continue along an aligned link at this exact node.
+          if(!lane || t< -60 || t>s.len+60)return;
+          const node=t>0?s.to:s.from;
+          const end=t>0?s.len:0,dx=s.x+end*s.u,dz=s.z+end*s.v,dy=s.h+end*s.w;
+          if(!node || !lanes.at(x,z).some(p=>{
+            if(node!==(t>0?p.from:p.to))return false;
+            if(s.id===p.id || p.date!==date || s.u*p.u+s.v*p.v<.985)return false;
+            const along=t>0?0:p.len;
+            return hypot(p.x+p.u*along-dx,p.z+p.v*along-dz)<=4 && abs(p.h+along*p.w-dy)<20;
+          }))return;
+        }
         return (z-s.z-t*s.v)*u-(x-s.x-t*s.u)*v;
       };
       // Positive offsets are to the left. Visit the pair once by ID,
@@ -139,7 +154,7 @@ function medians(scan,ids,lanes) {
       for(const s of marks.at(x,z)) {
         if(s.link===link)continue;
         const q=sample(s,-1);
-        if(q>=-12 && q<=155 && (!pair || abs(q)<abs(width))) {
+        if(q>=-12 && q<=195 && (!pair || abs(q)<abs(width))) {
           pair=s;width=q;
         }
       }
@@ -152,7 +167,7 @@ function medians(scan,ids,lanes) {
       for(const s of lanes.at(x,z)) {
         const self=s.id===link;
         if(!self && pair && s.id!==pair.link)continue;
-        const q=sample(s,self?1:-1);
+        const q=sample(s,self?1:-1,true);
         if(self && q<=-110 && q>=-236)right=min(right??Infinity,-q);
         if(!self && q-width>=110 && q-width<=236)left=min(left??Infinity,q-width);
       }

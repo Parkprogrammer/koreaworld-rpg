@@ -59,7 +59,7 @@ function indexLines() {
   // Intersect both directions of the survey at the same station. Some
   // approaches have a turn pocket: both yellow lines stop and resume in
   // parallel. Continue the lane frame across that gap, not the yellow.
-  function offset(x,z,ux,uz,wide,bus) {
+  function offset(x,z,ux,uz,wide,bus,radius=5.6) {
     const rows=centres.get(bin(floor(x/64),floor(z/64)));
     if(!rows)return;
     let lo=Infinity,hi=-Infinity,pair=0;
@@ -71,7 +71,7 @@ function indexLines() {
       const d=(dx*s.uz-dz*s.ux)/dot;
       const direction=s.type===121?3:dot>0?1:2;
       if(t>=-.2 && t<=s.len+.2) {
-        if(abs(d)>(wide?5.6:1.1))continue;
+        if(abs(d)>(wide?radius:1.1))continue;
         pair|=direction;
         lo=min(lo,d);
         hi=max(hi,d);
@@ -90,7 +90,7 @@ function indexLines() {
         }
       }
     }
-    if(bus && pair===3 && hi-lo>=1.2 && hi-lo<1.6)
+    if(bus && pair===3 && hi-lo>=1.2 && hi-lo<2.03)
       return {shift:(lo+hi)*.5,confirmed:true,divided:true};
     if(hi>=lo && hi-lo<1.2 && (pair===3 || max(abs(lo),abs(hi))<=1.1))
       return {shift:(lo+hi)*.5,confirmed:pair===3};
@@ -133,7 +133,11 @@ function fairMedian(P,rows,edge=.52) {
   const low=[],high=[],reach=[];
   function sweep(i,j) {
     if(rows[i]?.end && !rows[j])return;
-    const d=.2*hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]);
+    // Taper to the nearer edge of a diverging yellow pair. Using
+    // the centre of the growing gap bends both stripes too early.
+    const half=!rows[j] && rows[i]?.bus?.gap>1.15 && rows[i].target<edge?
+      .5*rows[i].bus.gap:0;
+    const d=.2*hypot(P[i][0]-P[j][0],P[i][1]-P[j][1])+half;
     low[i]=min(low[i],low[j]+d);
     high[i]=max(high[i],high[j]-d);
     reach[i]=min(reach[i],reach[j]+d);
@@ -433,7 +437,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     if(!r.o || !r.c || turns.has(r))return;
     const profile=[],urban=r.f<=10 && !r.t && r.c<=4;
     const narrow=hw<(fitted?6.2:6.5);
-    const bus=!fitted && (r.f===6 || r.f===2) && r.c<=3 && hw>=3.35 && !P.taper && hd?.survey?.medians;
+    const bus=!fitted && (r.f===6 || r.f===2 || r.f===10) && r.c<=3 && hw>=3.35 && !P.taper && hd?.survey?.medians;
     const minimum=bus?.length?3.35:4;
     if(narrow && (!urban || hw<minimum || fitted))return;
     let any=false;
@@ -456,26 +460,33 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
           // eight metres on a turn approach. Keep the pairing through
           // the width change while both axes are outside the other strip.
           const shared=max(8,min(9.6,.92*min(hw,s[4])));
-          const canMeet=bus?.length && (!o || o.f===2 || o.f===6);
+          const canMeet=bus?.length && (!o || o.f===2 || o.f===6 || o.f===10);
           if(overlap<(canMeet?-13.6:0) || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
           const along=(X-gap*nx)*s[5]+(Z-gap*nz)*s[6];
           const beyond=max(0,-along,along-hypot(s[2]-s[0],s[3]-s[1]));
           if(beyond>(wide?4:2) || beyond>=best)continue;
           const base=round(10*overlap)*.05,ac=base-hw;
           let centre=lines.offset(x+nx*ac,z+nz*ac,ux,uz,wide,canMeet);
-          let axis=canMeet && centre?.confirmed &&
-            busAxis(bus,x+nx*ac,z+nz*ac,ux,uz,centre.shift);
+          // Only use the larger radius to locate an independent A2 and
+          // B2 match. Keep the ordinary fit if either side is missing.
+          const pair=canMeet && !centre?.confirmed?lines.offset(x+nx*ac,z+nz*ac,ux,uz,wide,true,10.5):centre;
+          let axis=canMeet && pair?.confirmed &&
+            busAxis(bus,x+nx*ac,z+nz*ac,ux,uz,pair.shift);
           // A pair that fans out at the start of a turn pocket is no
           // longer one shared 501. Fall back to the overlapping roads
           // there. Losing the whole row would also bend both approaches.
-          if(centre?.divided && !(axis?.gap>=1.05))axis=centre=undefined;
+          if(pair?.divided && !(axis?.gap>=1.05)) {
+            axis=undefined;
+            if(centre===pair)centre=undefined;
+          }
           // The OSM width can omit both dedicated lanes. Require a
           // measured, unobstructed route from each edge to the 501.
           const need=axis && abs(axis.shift)-base;
           // A platform can occupy most of the missing width on just
           // one side. Check both directions against the separate A2
           // and A4 limits and require the actual platform geometry.
-          const corridor=axis?.refs && abs(axis.shift)<=5.33 &&
+          const corridor=axis?.refs && (abs(axis.shift)<=5.33 ||
+            min(hw-base-axis.shift,s[4]-base+axis.shift)>=1.33+.5*axis.gap) &&
             -base-axis.shift<=axis.own && axis.shift-base<=axis.facing &&
             axis.refs.every(([a,b])=>hd.survey.platforms?.some(({profile:[p]})=>
               abs(p[0]-a)<.015 && abs(p[1]-b)<.015));
@@ -490,14 +501,14 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
               t[0],t[1],t[2],t[3])<t[4]+.5;
           }))continue;
           const driftLimit=overlap>=0 && need<=axis?.clearance?min(5.33,.48*min(hw,s[4])):4;
-          const joined=corridor || axis && hw>=4.5 && s[4]>=4.45 && overlap>=-10 && abs(axis.shift)<=max(4,driftLimit) &&
+          const joined=corridor || axis && r.f!==10 && o?.f!==10 && hw>=4.5 && s[4]>=4.45 && overlap>=-10 && abs(axis.shift)<=max(4,driftLimit) &&
             (need<=axis.clearance || need<=7.6 &&
               platformAt(hd.survey.platforms,x+nx*(ac+axis.shift),z+nz*(ac+axis.shift),ux,uz));
           if((hw<4 || s[4]<4) && !corridor)continue;
           // Neighbour strips carry no traffic flags. Require the two
           // surveyed sides before accepting a cross-tile continuation.
-          if(foreign && !centre?.confirmed)continue;
-          const tentative=small && !centre?.confirmed &&
+          if(foreign && !centre?.confirmed && !corridor)continue;
+          const tentative=small && !joined && !centre?.confirmed &&
             lines.match(x+nx*ac,z+nz*ac,ux,uz,true,false,true)!==121;
           const bay=wide && (hasTurns && lines.bay(x+nx*ac,z+nz*ac,ux,uz,4.7) ||
             hasBay && turnBay(x+nx*ac,z+nz*ac,ux,uz));
@@ -582,8 +593,8 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     const half=bus.gap?bus.gap*.5:.145;
     const scale=3.15/max(2.8,min(3.8,bus.width));
     const value=20*half*scale;
-    const q=value>12.5?11:value>10?10:max(3,min(9,round(value)));
-    const inset=.5+.05*(q===11?14:q===10?11:q);
+    const q=value>17?11:value>13.5?10:value>10.5?9:value>8?8:max(3,min(7,round(value)));
+    const inset=.5+.05*(q===11?19:q>=8?3*q-15:q);
     // A wider inner half needs its own paint width. Otherwise its UV
     // range compresses the outer lanes or even reverses their order.
     // Use half metres up to 3.5 m, then metres through 10.5 m.
