@@ -38,7 +38,7 @@ import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { attachRoutine } from './work-day.js';
+import { attachRoutine, restWorks } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
@@ -2218,7 +2218,7 @@ export function createNpcManager(
     const body = ux?.life?.n;
     regCit.clear();
     const residents = body && /^(national|kr):/.test(body.uuid) ? [...citizens, body] : citizens;
-    for (const c of residents) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
+    for (const c of residents) if (c.planW) c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;

@@ -10,7 +10,7 @@ import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js'
 import { materialize } from '../../../public/npc/named-citizen.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import * as look from '../../../public/npc/core.js';
-import { attachRoutine } from '../../../public/npc/work-day.js';
+import { attachRoutine,restWorks } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
@@ -30,7 +30,7 @@ function seoulResident(raw) {
   return attachRoutine(n,routines);
 }
 let heights,atlas;
-function streetResident(id,rest,exam,local) {
+function streetResident(id,rest,exam,local,utcMs) {
   if (!atlas) {
     const raw=json('korea-atlas');
     atlas={
@@ -48,7 +48,7 @@ function streetResident(id,rest,exam,local) {
       citizens.push(materialize(entry,pattern,rest));
   }
   for (const c of citizens)
-    c.plan=rest ? c.planR || c.planW : exam ? suneungPlan(c.planW) : c.planW;
+    c.plan=rest && !restWorks(c,utcMs) ? c.planR || c.planW : exam ? suneungPlan(c.planW) : c.planW;
   const person=cast.restore(id,citizens,atlas.regions,atlas.places);
   if (!person?.plan?.length || !person.anchors?.home) throw Error('Street citizen missing. Keep the original slot.');
   return person;
@@ -73,10 +73,11 @@ export function residentBody(id,utcMs,local,fix) {
   if (local && !street && (!base?.planW?.length || !base.planR?.length || base.age<20 || !base.anchors?.home || id!==local.id))
     throw Error('Unknown local citizen pattern');
   const person=id?.startsWith('census:') ? fromCensus(id,fix,utcMs,rest)
-    : street ? streetResident(id,rest,!rest && isSuneung(utcMs),local)
+    : street ? streetResident(id,rest,!rest && isSuneung(utcMs),local,utcMs)
     : local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
-  if (base) person.plan=rest ? person.planR || person.planW : isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;
+  if (person.planW) person.plan=rest && !restWorks(person,utcMs) ? person.planR || person.planW
+    : !rest && isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;
   if (!heights) {
     look.setNpcTemplates(json('npc/templates'));
     const source=new URL('../../../public/models/citizens/manifest.json',import.meta.url);
@@ -95,7 +96,7 @@ export function residents(key, utcMs) {
     // Seoul's directory points at the original templates. Attach the two
     // schedules the same way as npc.js without mutating the shared roster.
     const n = row.stops ? raw : seoulResident(raw);
-    n.plan = rest ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
+    n.plan = rest && !restWorks(n,utcMs) ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
     return n;
   });
 }

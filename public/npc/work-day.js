@@ -5,6 +5,8 @@
 //   교대(21:00 무렵까지), 사무직은 8:30 ~ 9:30에 사람마다 20분 안팎을 더한다. 일하는 길이(점심 포함)는 구운 일과의 길이를 지킨다.
 //   퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 들르지 않는다.
 import { NO_WORKPLACE } from '../lib/kr-occupation.js';
+import { FARM_MONTH } from '../traffic-ext/farm-vehicles.js';
+import { lunarPhase } from '../lib/kr-holidays.js';
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const u01 = (s, k) => (hash(s + ':' + k) % 10007) / 10007;
 const r5 = h => Math.round(h * 12) / 12; // 5분 단위
@@ -13,6 +15,16 @@ export const SERV = /판매|매장|음식|조리|주방|서빙|바리스타|바�
 // 농림어업 직업(ko-personas '기반산업 농림어업'): 해 뜬 뒤 이른 아침 6:00 ~ 7:00에 밭, 논으로 나간다 (추정: 시각 분포 자료는 못 찾음.
 //   농촌진흥청 최윤지 외 2006, 2005 농번기 남편 농업노동 하루 9시간 35분으로 긴 낮 일을 본 어림). 밤 근무는 없다
 export const FARM_J = /농림어업/, FARM_START = [6, 7];
+// 농번기(농기계 달 비율 FARM_MONTH가 FARM_BUSY 이상: 4~6월, 9~11월)에는 농부가 쉬는 날(주말, 공휴일)에도 평일처럼 일한다. 설, 추석 당일은 쉼
+//   (추정: 농사일은 작물 일정을 따르고 주말이 따로 없다는 일반 관행, 요일별 농작업 자료는 못 찾음). __game.month(1~12)로 고정 가능
+export const FARM_BUSY = .8;
+export const farmBusy = (mon, t) => {
+  mon ??= t === undefined ? globalThis.__game?.month : undefined;
+  mon ??= new Date((t ?? Date.now()) + 9 * 36e5).getUTCMonth() + 1;
+  return (FARM_MONTH[mon - 1] ?? 0) >= FARM_BUSY && lunarPhase(t) !== 2;
+};
+/** 쉬는 날에도 평일 일과를 쓰는 사람(농번기 농부) */
+export const restWorks = (n, t) => FARM_J.test(n?.occupation || '') && farmBusy(undefined,t);
 export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 
