@@ -3320,6 +3320,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {
       visitObstacles(x, z, r, f);
+      const bikes = krN ? cyc : cycS, y = st?.car?.pos?.y ?? st?.pos?.y ?? 0;
+      bikes?.city?.obs?.(x, y, z, r, f);
+      bikes?.inner?.obs?.(x, y, z, r, f);
       // 골목,갓길 주차 차량(장애물 격자에 없다)도 멈춘 차로 본다
       for (const q of parked) { const m = q.motion; if ((m[4] - x) ** 2 + (m[6] - z) ** 2 < r * r) { apPO.x = m[4]; apPO.z = m[6]; apPO.y = m[5]; apPO.ref = q; f(apPO); } }
     },
