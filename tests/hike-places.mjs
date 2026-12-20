@@ -46,7 +46,7 @@ for (const [u, p] of Object.entries(R.plansRest)) for (const r of p) if (r[2] ==
     assert.ok(r[1] <= 15.01, `${u}: back down by 15:00`);
     // 돌아오는 구간 (51회차): 긴 산행 바로 뒤에는 집까지 오는 시간(거리 / 시속 20 km + 15분)만큼 다른 곳의 일정이 없다
     const back = Math.ceil((km(R.homes?.[u] || C.find(c => c.uuid === u).anchors.home, m) / 20 + .25) / .25 - 1e-9) * .25, nx = p[p.indexOf(r) + 1];
-    assert.ok(!nx || nx[3] === 'home' && nx[1] - nx[0] >= back - .01 || nx[6] !== nx[2], `${u}: ${back} h to get home after the long hike (next ${nx?.[2]} ${nx?.[0]} to ${nx?.[1]})`);
+    assert.ok(!nx || nx[3] === 'home' && nx[6] !== 'nap' && nx[1] - nx[0] >= back - .01 || nx[6] !== nx[2] && nx[6] !== 'nap', `${u}: ${back} h to get home after the long hike (next ${nx?.[2]} ${nx?.[0]} to ${nx?.[1]})`);
   }
 }
 assert.deepEqual(Object.keys(R.hikesRest || {}).sort(), [...longU].sort(), 'a long hike mountain for every long hiker and for nobody else');

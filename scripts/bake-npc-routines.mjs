@@ -102,6 +102,9 @@ const WEEKDAY_HIKE = .25;
 // 쉬는 날 산행의 길이. 2022년 등산 등 숲길 체험 국민의식 실태조사(산림청, 보도 수치)의 한 번 산행 시간은 2시간 이내 38%, 3 ~ 4시간 41%, 5 ~ 6시간 15%, 7시간 이상 6%인데
 // 전에는 모든 산행이 3시간 이하였다. 사람마다 [몫의 위 끝, 목표 길이 h]로 나눈다: 처음 38%는 그대로(짧은 산행), 다음 41%는 3시간 30분, 나머지 21%는 5시간 30분 (7시간 이상은 5시간 30분에 합친 단순화).
 // 긴 산행은 집 근처 산이 아니라 대중교통으로 가는 산을 따로 고른다 (hikesRest, 장소 표시 'hikeR').
+// 낮잠. 2024년 생활시간조사(보도 수치)에서 수면은 하루 8시간 1분, 밤잠만은 7시간 31분이라 낮잠 등은 하루 평균 30분쯤인데 일과에는 낮잠이 없었다.
+// 누가 얼마나 자는지는 자료가 없어 추정이다: [65세 미만, 65세 이상]이 낮잠을 자는 날의 몫, 길이 1시간. 실행 쪽은 이유가 'nap'인 행을 자는 시간으로 본다 (daily-life.js sleepPeriod).
+const NAP = [.35, .7], NAP_H = 1;
 const HIKE_LEN = [[.38, 0], [.79, 3.5], [1, 5.5]], HIKE_KM_LONG = 15, HIKE_END = 15;
 const PEAKS = (() => {
   const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
@@ -218,7 +221,7 @@ function bake(n, rest = false) {
     i = j;
   }
   // 쉬는 날의 긴 산행: 고른 산행 칸 뒤의 자유 칸을 목표 길이까지 산행으로 바꾼다 (점심은 산에서). 고정 칸(PIN), 일하는 칸, 15시 이후는 넘지 않는다. 난수 순서는 그대로다.
-  let longHike = 0;
+  let longHike = 0, backEnd = 0; // backEnd: 긴 산행에서 집에 돌아와 있는 시각
   if (rest) {
     const i = slots.findIndex(x => x[1] === 'hike' && x[2] === 'free'), q = hash(n.uuid + ':hikelen') / 4294967296, len = HIKE_LEN.find(([p]) => q < p)[1];
     if (i >= 0 && len) {
@@ -231,6 +234,7 @@ function bake(n, rest = false) {
       //   전에는 산행이 끝나는 시각에 6 ~ 8 km 떨어진 동네 수다나 장보기가 바로 시작했다. 그 때문에 최소 길이보다 짧게 남는 활동은 나가지 않은 것으로 한다.
       if (m) {
         const hm = HOMES[n.uuid] || n.anchors.home, back = Math.ceil((Math.hypot((m.lat - hm.lat) * 111, (m.lon - hm.lon) * 88.4) / 20 + .25) / STEP - 1e-9);
+        backEnd = slots[j][0] + STEP + back * STEP;
         for (let k = j + 1; k <= j + back && slots[k] && slots[k][2] === 'free' && !pinned(slots[k][0]); k++) slots[k][1] = 'home_rest';
         let e = j + back + 1; const a2 = slots[e]?.[1], A2 = ACT[a2];
         if (A2 && a2 !== 'home_rest' && slots[e][2] === 'free' && slots[e - 1][1] === 'home_rest') {
@@ -240,13 +244,23 @@ function bake(n, rest = false) {
       }
     }
   }
+  // 낮잠: 점심 뒤 집에 1시간 15분 넘게 있는 날, 사람마다 정한 몫(NAP)만 1시간 잔다. 다른 칸과 난수 순서는 그대로다.
+  {
+    const q = hash(n.uuid + ':nap' + (rest ? 'r' : '')) / 4294967296, free = k => slots[k] && slots[k][1] === 'home_rest' && slots[k][2] === 'free' && !pinned(slots[k][0]);
+    if (q < NAP[senior ? 1 : 0]) for (let i = 0; i < slots.length; i++) {
+      if (slots[i][0] < Math.max(13, backEnd) || slots[i][0] >= 15 || !free(i) || free(i - 1) && slots[i - 1][0] >= Math.max(13, backEnd)) continue; // 산에서 돌아오는 중에는 자지 않는다
+      let j = i; while (free(j)) j++;
+      if (j - i >= 5) { for (let k = i + 1; k < i + 1 + NAP_H / STEP; k++) slots[k][2] = 'nap'; }
+      break;
+    }
+  }
   // 같은 행동의 연속 칸을 블록으로 합친다.
   const rows = [];
   for (const [h, act, why] of slots) {
     const last = rows.at(-1);
     // 아침에 잠에서 깬 뒤 집에 있는 시간은 잠 칸과 합치지 않는다. 합치면 칸의 이유가 'sleep'으로 남아 실행 쪽(daily-life.js sleepPeriod)이
     // 집을 나설 때까지 자는 것으로 보았다 (평일 밤잠 8.6시간, 생활시간조사 2024는 7시간 45분). 저녁에 잠드는 쪽은 전처럼 합쳐 실행 쪽 bedHour가 정한다.
-    if (last && last[2] === act && !(last[6] === 'sleep' && why !== 'sleep')) { last[1] = h + STEP; continue; }
+    if (last && last[2] === act && !(last[6] === 'sleep' && why !== 'sleep') && (last[6] === 'nap') === (why === 'nap')) { last[1] = h + STEP; continue; }
     const A = ACT[act] || (act === 'work_focus' ? { an: 'work', sp: 1.2, in: 1 } : { an: 'shelter', sp: 1.3, in: 0 });
     if (act === 'hike') hikes[n.uuid] ||= mountainFor(n);
     rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : act === 'hike' && longHike ? 'hikeR' : act === 'hike' && hikes[n.uuid] ? 'hike' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
