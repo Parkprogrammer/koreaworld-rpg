@@ -58,6 +58,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const shelter = sp ? { lat: sp.lat, lon: sp.lon, label: placeName(sp.name) } : { ...around(reg, h >>> 8, 0.2, 0.8), label: `${gu} 버스 정류장` };
   const out = { ...n };
   let farmW = null;
+  if (n.family_type) out.family_type = regionAlone(n.family_type, reg.sido, n.age, ((h >>> 23) % 997) / 997); /* 1인 가구 비율(시도) */
   if (n.housing_type) out.housing_type = regionHouse(n.housing_type, reg.sido, ((h >>> 3) % 997) / 997, ((h >>> 17) % 991) / 991);
   // 농부가 된 시민은 평일 일과도 농부 출근 시각(work-day farm 6~7시)으로 다시 옮긴다(이미 옮긴 일과를 새 시작 시각으로 밀기). 쉬는 날 일과는 그대로.
   //   밤, 저녁 근무 일과(첫 행부터 일하거나 14시 넘어 시작)인 시민은 농부로 바꾸지 않는다
@@ -106,6 +107,14 @@ export const HOUSE_SIDO = {
   제주: [43.1, 25.8, 10.0, 11.0, 2.7, 7.4],
 };
 /** 서울 시민의 집 형태 ht를 시도 sido 구성으로 옮긴 형태. u, v: 0~1 해시 둘 */
+// 혼자 사는 지방 시민: 서울 시민 묶음 가족 형태(혼자 거주가 많음)를 그대로 쓰면 1인 가구가 적은 경기, 울산에도 서울만큼 혼자 살았다.
+//   2025 인구주택총조사(등록센서스) 표 51 시도별 1인 가구 비율(%)을 서울 값으로 나눈 몫만큼 혼자를 남기고, 나머지는 35세 아래면 부모와,
+//   그 위는 배우자와 사는 것으로 바꾼다(가구 비율을 사람 몫 비로 쓴 어림, 바꿀 형태도 추정). 서울보다 높은 시도는 없음(대전 40.3도 그대로)
+export const ALONE_SIDO = { 서울: 40.5, 부산: 37.8, 대구: 36.1, 인천: 33.1, 광주: 37.7, 대전: 40.3, 울산: 32.3, 세종: 33.3, 경기: 32.2, 강원: 40.1, 충북: 39.7, 충남: 38.7, 전북: 38.9, 전남: 38.3, 경북: 39.6, 경남: 36.2, 제주: 34.3 };
+export function regionAlone(ft, sido, age, u) {
+  const r = ALONE_SIDO[sido]; if (!r || sido === '서울' || !/^혼자/.test(ft) || u < r / ALONE_SIDO.서울) return ft;
+  return +age < 35 ? '부모와 동거' : '배우자와 거주';
+}
 export function regionHouse(ht, sido, u, v) {
   const S = HOUSE_SIDO.서울, R = HOUSE_SIDO[sido], k = HOUSE_KINDS.indexOf(ht);
   if (!R || sido === '서울' || k < 0 || u < Math.min(1, R[k] / S[k])) return ht;
