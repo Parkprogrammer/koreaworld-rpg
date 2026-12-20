@@ -1,4 +1,4 @@
-import {paintKey} from '../traffic-ext/paint-key.js';
+import {paintKey,stripeFlags} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
 import {STATIONS,SAMSEONG,SIDE_STREETS} from './station-paint.js';
 
@@ -40,7 +40,7 @@ function motorwayTaper(P,r,packed) {
 export function setPaint(rp,P,r,paint) {
   if(!paint || r.w<5)return 0;
   const original=r.beforeClip || r.pts;
-  const record=paint.get(paintKey(r.c,r.w,r.f,original));
+  const record=paint.get(paintKey(r.c,r.w,stripeFlags(r.c,r.w,r.f),original));
   if(!record)return 0;
   const [packed,a,b]=record;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];

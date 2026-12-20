@@ -17,7 +17,7 @@ import { medianWalks } from '../scripts/lib/median-walks.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
-import { paintKey } from '../public/traffic-ext/paint-key.js';
+import { paintKey, stripeFlags } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri, triHitY, initTerrainOverview } from '../src/streamer.js';
 import { placeBoulevardTrees } from '../src/props/sidewalk-props-placement.js';
 import { cellOf, plan } from '../public/nav/nav.js';
@@ -40,6 +40,19 @@ const first=r([10,80,28,80]), reverse=r([51,80,28,80]);
 const straight=compile([first,reverse]);
 assert.equal(straight.stats.joins,1);
 assert.equal(straight.out.get('0,0').get(paintKey(2,14,0,reverse.pts))[0],2*512);
+// A blue line can start or end with no change of road direction,
+// centre, width or lane count. Keep the longitudinal coordinate.
+{
+  const pair=(a,b)=>compile([r(first.pts,a),r([28,80,57,80],b)]);
+  for(const [a,b] of [[2,6],[2,10],[6,10],[4,8]]) {
+    assert.deepEqual(pair(a,b).out,pair(a&2,b&2).out);
+    assert.equal(pair(a,b).stats.joins,1);
+  }
+  for(const f of [1,5,9,16,18,50,130,138,147])
+    assert.equal(stripeFlags(2,14,f),f,'keep deck and continuation flags');
+  assert.equal(pair(2,4).stats.joins,0);
+  assert.equal(pair(130,138).stats.joins,0);
+}
 for(const pair of [
   [first,reverse,r([28,80,28,130])], [first,r([28,80,28,130])],
   [first,r([28,80,60,80],1)], [first,r([28,80,60,80],0,15)],
@@ -516,6 +529,20 @@ for(const [from,to,x,z,w,flags] of [
   assert.ok(a.dist<.001 && b.dist<.001);
   assert.equal(a.count,b.count);
   assert.ok(phaseError(a.arc,b.arc)<.0021);
+}
+// At the start of the median bus lane near Gwanghwamun and a second
+// boundary in the east, both road ends share a transverse row and
+// dash phase. The surface codes still distinguish the bus designation.
+for(const [ax,az,bx,bz,x,z,c] of [
+  [-2,-1,-1,-1,-518,-391,1073],[14,1,14,0,7244.5,498.7,1233]
+]) {
+  const first=await build(ax,az),next=await build(bx,bz);
+  const a=row(first,x,z,c),b=row(next,x,z,c+2);
+  assert.ok(a.dist<.001 && b.dist<.001);
+  assert.ok(phaseError(a.arc,b.arc)<.002);
+  assert.equal(a.count,b.count);
+  for(const t of [-1,0,1])for(const axis of [0,2])
+    assert.equal(first.pos[3*(a.i+t)+axis],next.pos[3*(b.i+t)+axis]);
 }
 // An orthogonal arm in the next chunk must clear the centre stripe.
 const ix=-1290.73,iz=4479.86;
