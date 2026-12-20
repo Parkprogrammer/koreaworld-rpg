@@ -270,8 +270,11 @@ async function tile(tx,tz) {
 }
 // Gwanghwamun. The two surveyed U-turn arrows and a reversing
 // lane 1 movement confirm the opening between the B2 yellow endpoints.
+const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.json')));
 {
-  const {entry,hd,crossing,surveyed,perimeter}=await tile(-1,-2);
+  const {entry,ch,hd,crossing,surveyed,perimeter}=await tile(-1,-2);
+  assert.ok(abs(ch.roads[41].w-19.4)<.01);
+  entry.verge=[41,pavement.profile.filter(([z])=>z<=-523)];
   crossing(30532,[[66,4]]);
   crossing(1986,[[67,1]]);
   crossing(30621,[[48,1]]);
@@ -287,7 +290,48 @@ async function tile(tx,tz) {
   entry.turn=[x,z,X,Z].map(cm);
 }
 {
-  const {perimeter,surveyed}=await tile(-1,-1);
+  const {entry,ch,hd,perimeter,surveyed}=await tile(-1,-1);
+  const [x,z]=ch.roads[27].pts;
+  assert.ok(hypot(x+72.9,z+545.1)<.02);
+  entry.verge=[27,pavement.profile.filter(([z])=>z>=-590)];
+  entry.islands=islands.map(({profile},i)=>{
+    const [l,r]=i===0?[-102,-93.5]:[-61.8,-54];
+    const [a,b]=profile.find(([x])=>x===l).slice(1);
+    const bands=hd.crossings.filter(([x,z,u])=>x>l && x<r && abs(u)>.99 && z>a-14 && z<b+14);
+    for(const sign of [-1,1])assert.equal(bands.filter(([,z])=>sign*(z-(a+b)/2)>0).length,2);
+    return [l,r,profile];
+  });
+  // On both arms an inner bus lane reaches the stop bar alongside the
+  // refuge. The split road meshes leave a gap across the B3 bands here.
+  // Bound the infill by the surveyed stop bar and island nose, and by
+  // the inner asphalt edges. Do not extend it through a bus platform.
+  function busLane(i,north,south) {
+    const [l,r,profile]=entry.islands[i];
+    const [a,b]=[profile[0][0],profile.at(-1)[0]];
+    const edge=(id,side,x)=>{
+      const {pts:p,w,flags}=ch.roads[id];
+      assert.ok(flags===2 || flags===6);
+      for(let k=2;k<p.length;k+=2) {
+        const t=(x-p[k-2])/(p[k]-p[k-2]);
+        if(t>=0 && t<=1)return p[k-1]+t*(p[k+1]-p[k-1])+side*w/2;
+      }
+      assert.fail('missing approach to refuge');
+    };
+    const section=x=>{
+      const n=edge(north,1,x),s=edge(south,-1,x);
+      assert.ok(s>n && s-n<5);
+      return [(n+s)/2,s-n];
+    };
+    const [z,w]=section(a),[Z,W]=section(b);
+    const x=(l+r)/2,[m,d]=section(x);
+    assert.ok(abs(m-z-(Z-z)*(x-a)/(b-a))<.25);
+    assert.ok(hd.stops.some(([u,v,U,V])=>abs(u-(i?b:a))<1 && abs(u-U)<.5 &&
+      abs((v+V)/2-m)<2 && abs(v-V)>3));
+    for(const dir of [-1,1])assert.ok(hd.links.some(([u,v,U,V,k])=>k===1 &&
+      (U-u)*dir>0 && (u-x)*(U-x)<=0 && abs(v+(V-v)*(x-u)/(U-u)-m)<5));
+    return [a,z,b,Z,max(w,W,d)+1].map(cm);
+  }
+  entry.aprons=[busLane(0,34,36),busLane(1,61,62)];
   perimeter(surveyed(23200),surveyed(46713),surveyed(46716),surveyed([-77.7,-394.7]));
 }
 // Gangnam Station. Only the dashed median bus lines joining the two

@@ -457,3 +457,29 @@ for(const [x,z,w,r] of [[312.74,9978.875,9.5,.02766],[332.68,9981.02,9.7,.06289]
   assert.ok(ink>=35 && ink<=46,'retain the gaps between full stripes');
 }
 console.log('[PASS] Sadang opposing approaches share the same zebra phase');
+
+// A4 footway, Gwanghwamun Square. Check the actual visible triangles,
+// including the two approaches sharing the kerb near -545.1.
+{
+  const north=await near(-1,-2),south=await near(-1,-1);
+  const top=(m,x,z)=>sample(m,x,z,()=>true);
+  for(const z of [-645,-592,-546,-545.15,-545.05,-544,-520,-496]) {
+    const visible=x=>[north,south].map(m=>top(m,x,z)).filter(Boolean).sort((a,b)=>b.y-a.y)[0];
+    assert.equal(visible(-81)?.code,1,'walkable square edge at '+z);
+    const lane=visible(-76);
+    assert.ok(lane?.code>=10,'open traffic lane at '+z);
+    assert.ok((lane.ink&16)!==0,'no fourth lane at the footway '+z);
+  }
+  for(const [x,z] of [[-100,-408.5],[-95.5,-408.5],[-60,-416.3],[-56,-416.3]]) {
+    const h=top(south,x,z);
+    assert.equal(h?.code,1,'A4 refuge at '+[x,z]);
+    for(const side of [-1,1])for(let i=0;i<=6;i++) {
+      const q=z+side*(3.3+i*.25),bar=top(south,x,q);
+      assert.equal(bar?.code,2,'a crossing reaches either side of '+[x,q]);
+      const layers=[],road=sample(south,x,q,d=>d>=10,layers);
+      assert.ok(bar.y-road.y>.008,'visible above overlapping lanes '+[x,q]);
+      assert.ok(layers.some(h=>Math.abs(bar.y-h.y-.022)<.001),'on pavement '+[x,q]);
+    }
+  }
+}
+console.log('[PASS] Sejong-daero sidewalk, lane count and both pedestrian refuges');

@@ -11,6 +11,7 @@
 // drawn twice. A half is skipped (and its strip left as it was) when it would cross a carriageway or a building.
 // Fillet radius by the wider road: 12 m (25 m and wider), 10 m, 8 m, 6 m, and smaller for sharp corners so the curve
 // starts the same distance back. Typical urban design values, not surveyed per corner (estimate).
+import {sejongKerb} from './road-paint.js';
 const { min, max, hypot, ceil, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
 const MAX_REACH = 24, STEP = 1.2;
 const rOf = W => W >= 25 ? 12 : W >= 15 ? 10 : W >= 9 ? 8 : 6;
@@ -21,9 +22,12 @@ const wOf = W => W >= 15 ? 4 : W >= 9 ? 3 : 1.8;
 // another 12 m along a candidate plus the one metre end tolerance.
 const gridKey=(x,z)=>x*65536+z;
 let S = new Map(), cx0 = 0, cz0 = 0, B = null, TB, ht, F = [], XS = null, D = new Set();
+let verge,sections;
 // per chunk: B the road geometry builder, ways the chunk's roads (null for Mid chunks), T worker tables, h terrain height
 // hd: surveyed paint of this chunk (traffic-ext/hd-roads.js), or null
-export const reset = (b, ways, ch, T, h, hd) => {
+export const reset = (b, ways, ch, T, h, hd, station) => {
+  verge=station?.verge;
+  sections=verge?[]:null;
   B = b; TB = T; ht = h; cx0 = ch.tx * 500; cz0 = ch.tz * 500; S = new Map(); F = []; D = new Set(); XS = hd?.crossings?.length ? hd.crossings : null;
   (ways || []).forEach((r, wi) => {
     if (r.c < 1 || r.c > 4 || r.b) return;
@@ -126,9 +130,68 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     draw(E, c, g);
     out = q2;
   }
+  if(verge && wi===verge[0] && s===1 && w===4)sections.push([B.p.length/3,out]);
   return out;
 }
 
+// A4 footway cross sections for the plaza. Widen the existing sidewalk
+// up to the measured kerb without moving the traffic or the asphalt axis.
+// Use this only on the two reviewed full-width, left-hand mesh edges.
+export function fitFootway({pos,uv}) {
+  if(!sections)return;
+  const [,edge]=verge;
+  const move=(j,d,z)=>{
+    const p=j*3,x=pos[p],t=pos[p+2];
+    pos[p]+=d;
+    pos[p+2]=z;
+    pos[p+1]+=ht(pos[p],z)-ht(x,t);
+  };
+  for(const [start,q] of sections)for(let i=0;i<q.length;i++) {
+    const z=q[i][1],x=sejongKerb(edge,z);
+    if(x==null)continue;
+    const u=start+2*i;
+    const shift=x-pos[3*u+3];
+    if(shift<.001)continue;
+    // The worker emits the paving followed by each strip of its kerb
+    // profile. Keep the profile, surface UVs and props on the same edge.
+    move(u,0,z);
+    move(u+1,shift,z);
+    uv[2*u]+=shift;
+    for(let j=1;j<TB[17][16][11].length;j++) {
+      move(u+2*j*q.length,shift,z);
+      move(u+2*j*q.length+1,shift,z);
+    }
+  }
+  sections=verge=null;
+}
+
+// A4 pedestrian refuges. Match the local road lift. The low section
+// spanning both bands is an estimated kerb ramp. Never add a barrier
+// or a traffic collider across the walking route.
+export function refuges(islands) {
+  for(const [left,right,profile] of islands) {
+    const rim=[];
+    let last;
+    for(const [x,n,s] of profile) {
+      const lift=TB[5][1]+.05+.08*min(1,max(0,left-x,x-right));
+      const top=z=>B.v(x,ht(x,z)+lift,z,0,1,0,TB[6],1,abs(z-n),x);
+      const i=top(n),j=top(s);
+      if(last)B.q(last[0],i,j,last[1]);
+      rim.push([i,j]);
+      last=[i,j];
+    }
+    const ring=rim.map(a=>a[0]).concat(rim.reverse().map(a=>a[1]));
+    const edge=k=>B.p.slice(k*3,k*3+3);
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+      const [x,y,z]=edge(ring[j]),[X,Y,Z]=edge(ring[i]);
+      const L=hypot(X-x,Z-z);
+      if(L<.001)continue;
+      const face=(a,h,b,u,v)=>B.v(a,h,b,(Z-z)/L,0,(x-X)/L,TB[7],-1,u,v);
+      B.q(face(x,y,z,1,0),face(X,Y,Z,1,L),
+        face(X,Y-.22,Z,0,L),face(x,y-.22,z,0,0));
+    }
+  }
+}
 
 // q shortened by len metres at its start (e 0) or end (e 1), or null when under 3 m would be left
 function trim(q, e, len) {

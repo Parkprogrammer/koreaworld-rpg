@@ -48,6 +48,8 @@
 
 `node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
 
+광화문광장 동쪽 연석과 남단 교차로의 보행섬 두 곳은 정밀도로지도 A4 보도(세부 유형 3)의 경계를 따릅니다. 차로와 접하는 경계를 50 cm마다 확인하고 표본 오차가 10 cm 이내가 되도록 단순화했습니다. 보행섬 경사와 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 원본 세 건을 대조합니다. 새 자료를 적용할 때는 이 명령에 `--write`를 추가한 다음 역 주변 보정을 다시 생성합니다.
+
 ### 전국 도로와 차량 경로
 
 [도로명주소 전자지도](https://business.juso.go.kr/jst/jstAddressCuration)의 도로구간(TL_SPRD_MANAGE)과 도로면(TL_SPRD_RW)을 구분합니다. 도로면은 곡선을 놓을 수 있는 범위를 확인하는 데 씁니다. 차로 수나 위아래 도로를 도로면 하나로 판단할 수 없습니다. 국토지리정보원의 교량 경계(N3A_A0070000) 중 도로교만 사용합니다. 교량을 통과하는 길의 높이, 접속부 기울기와 지하도로 위치 보정은 모형 추정입니다. 모든 터널을 입체로 굴착한 것은 아닙니다.
@@ -233,6 +235,8 @@ The [Seoul crossing register](../data/ngii/README.md) supplies a point and a cro
 Surveys overlap during construction at Samseong. The fit uses the 2020 approach layout consistent with the registered crossings and islands and excludes the 2023 diversion there. The endpoints and radii of 20 guide paths, the stops and the crossing widths are estimates fitted to the game carriageways and work site. The current construction stage may differ.
 
 Run `node scripts/build-station-paint.mjs` to check the fit. If a source changes, inspect the road sections, stops and islands, then regenerate with `--write`. A changed road, stop or crossing invalidates the tile's fit. Run `node tests/road-paint.mjs` and `node tests/hd-zebra-clearance.mjs` to check the surface and paint clearances.
+
+The eastern kerb of Gwanghwamun Square and both pedestrian refuges at its south end use A4 footway boundaries (subtype 3). The edge along the road is sampled every 50 cm and simplified within 10 cm of those samples. Island heights and kerb ramps are estimates on the local game terrain. Run `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d` to check the three records. To publish reviewed changes add `--write`, then rebuild the station fit.
 
 ## Regional road build
 

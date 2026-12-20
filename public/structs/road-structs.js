@@ -9,7 +9,7 @@ import { fitPavement } from './pavement.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
-import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
+import { reset as swReset, strip, zebra, fitFootway, refuges } from './sidewalk-corners.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -105,8 +105,8 @@ export function mk(I, b, h) {
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
-    swReset(B, ways, ch, TB, ht, hd);
     forks=hd && ways ? forkEdges(hd,ch) : null;
+    swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted) : null;
     f.paint=forks || paint ? (rp,P,r)=>{
@@ -139,6 +139,7 @@ export function mk(I, b, h) {
     wallPaint=B.jamsu && trimJamsu(B.p,B.jamsu);
     if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
+    if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
     for(const strip of forks?.marks?.station?.aprons||[])junctionSurface(B,strip,ranges);
     forks?.reserve?.(B);
     f.paint=null;
@@ -156,6 +157,7 @@ export function mk(I, b, h) {
     }
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
+    if(forks?.marks?.station?.verge)fitFootway(road);
     if(crossings) fitCrossings(road,deckStart,crossings);
     let marks=paint && !forks?.fitted ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
     // A surveyed median replaces the automatic lane fit, never the
@@ -215,7 +217,8 @@ export function mk(I, b, h) {
 function junctionSurface(B,[x,z,X,Z,w],ranges) {
   const length=hypot(X-x,Z-z),n=Math.ceil(length/2.5),u=(X-x)/length,v=(Z-z)/length;
   const dy=TB[5][1]-.008,shade=[TB[4][1][0]**2.2,0,0],code=Math.round(w*5)*16;
-  ranges.push(B.p.length/3,(n+1)*5,dy);
+  const start=B.p.length/3;
+  ranges.push(start,start+(n+1)*5,dy);
   for(let i=0;i<=n;i++)for(let j=0;j<=4;j++) {
     const s=length*i/n,t=(.5-j*.25)*w,a=x+u*s-v*t,b=z+v*s+u*t;
     const k=B.v(a,ht(a,b)+dy,b,0,1,0,shade,code,t*.2,s*.2);

@@ -1,4 +1,4 @@
-import {alignDashes} from './road-paint.js';
+import {alignDashes,sejongKerb} from './road-paint.js';
 import {roadJoins} from './road-joins.js';
 
 // One transverse row describes all the lanes at a station on the road.
@@ -217,6 +217,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
   const hasTurns=hd?.survey?.turns?.length;
   const hasStyles=hd?.city?.length || hd?.lanes?.length || hasTurns;
   const openingEnds=hd?.station?.turn;
+  const verge=hd?.station?.verge;
   const hasBay=openingEnds && [0,2].every(i=>hd.lanes?.some(([x,z,X,Z,k])=>k===501 &&
     min(hypot(x-openingEnds[i],z-openingEnds[i+1]),hypot(X-openingEnds[i],Z-openingEnds[i+1]))<.05));
   // A verified U-turn links the two ends of the yellow line. Keep a
@@ -508,6 +509,11 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
           const {target,wide,opening,other}=median;
           const inset=wide?max(.5,target):min(3.1,target);
           const code=1+round(20*inset);
+          // Only the southbound three-lane stretch alongside the square.
+          // Suppress the third divider until an actual fourth lane fits
+          // between it and the measured footway edge.
+          const curb=verge && ways[verge[0]]===r ? sejongKerb(verge[1],z) : undefined;
+          const narrow=curb!=null && (x-curb)*abs(nx)+hw-target<3*3.15+2.4;
           if(wide) {
             // Put the same centre in the paint frame of both surfaces.
             // Retain the original kerb even if the centre lies just
@@ -521,6 +527,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
             mark(col,j,code*MEDIAN|(opening?SINGLE:0));
             // HD centre styles otherwise belong only to two-way roads.
             if(median.bay?.open)col[3*j+2]|=2;
+            if(narrow)col[3*j+2]|=16;
           }
         }
         if(fitted && (!median || !median.bay && col[3*(a+(n>>1))+1]<.29))continue;

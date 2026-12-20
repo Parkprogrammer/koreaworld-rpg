@@ -2,6 +2,16 @@ import {paintKey} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
 import {STATIONS,SAMSEONG} from './station-paint.js';
 
+// East edge of the A4 footway on Sejong-daero, shared by the curb
+// mesh and the adjacent lane count. Never extend beyond the survey.
+export function sejongKerb(edge,z) {
+  if(z<edge[0][0] || z>edge.at(-1)[0])return;
+  let k=1;
+  while(edge[k][0]<z)k++;
+  const [a,l]=edge[k-1],[b,r]=edge[k];
+  return l+(z-a)*(r-l)/(b-a);
+}
+
 // A directed motorway uses 3.4 m lanes. Keep the through dividers
 // parallel as an outside lane opens up. Both edges of the pavement move
 // towards the narrower measured axis, including the underside of a deck.
