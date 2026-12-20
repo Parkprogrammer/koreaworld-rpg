@@ -18,7 +18,36 @@ export function weave(mesh,level) {
     v.fromBufferAttribute(attr,i).lerp(temp.fromBufferAttribute(attr,j),f);
   };
   const temp=new Vector3();
-  const order=[0,1,2];
+  const order=[0,1,2],joints=new Map(),span=p.count;
+  const edge=new Vector3(),opposite=new Vector3(),ends=[0,0,0,0];
+  // Neighbouring triangles cross the exact same strand at their common
+  // edge. Reuse its two vertices and bisect the turn to avoid cracks.
+  function joint(i,j,t,id,point,normal,width,lift,color,at) {
+    if (uv.getX(i)===t) j=i;
+    if (uv.getX(j)===t) i=j;
+    const key=(id*span+i)*span+j;
+    const last=joints.get(key);
+    lateral.crossVectors(normal,tangent).normalize();
+    if (last!==undefined) {
+      edge.fromArray(pos,(last+1)*3).sub(opposite.fromArray(pos,last*3));
+      if (edge.dot(lateral)<0) lateral.negate();
+      const swap=edge.dot(v.crossVectors(normal,tangent))<0?1:0;
+      lateral.add(edge.normalize()).normalize();
+      ends[at]=last+swap;
+      ends[at+1]=last+1-swap;
+    } else {
+      ends[at]=pos.length/3;
+      ends[at+1]=ends[at]+1;
+      joints.set(key,ends[at]);
+      colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
+    }
+    const base=last??ends[at];
+    for(let k=0;k<2;k++) {
+      const sign=k*2-1,offset=3*(base+k);
+      v.copy(point).addScaledVector(normal,lift).addScaledVector(lateral,sign*width).toArray(pos,offset);
+      v.copy(normal).addScaledVector(lateral,sign*.44).normalize().toArray(normals,offset);
+    }
+  }
   for (let i=0;i<g.index.count;i+=3) {
     for(let k=0;k<3;k++) order[k]=g.index.getX(i+k);
     order.sort((x,y)=>uv.getX(x)-uv.getX(y));
@@ -41,19 +70,9 @@ export function weave(mesh,level) {
       const u=t*mesh.material.map.repeat.x;
       const grain=texture.data[4*Math.floor((u-Math.floor(u))*texture.width)]/255;
       const color=dye.clone().multiplyScalar((.6+1.05*h+.55*f)*grain+.16);
-      const base=pos.length/3;
-      for(const corner of [0,1]) {
-        const normal=corner?nb:na;
-        lateral.crossVectors(normal,tangent).normalize();
-        for(const sign of [-1,1]) {
-          v.copy(corner?b:a).addScaledVector(normal,lift).addScaledVector(lateral,sign*width);
-          pos.push(v.x,v.y,v.z);
-          v.copy(normal).addScaledVector(lateral,sign*.44).normalize();
-          normals.push(v.x,v.y,v.z);
-          colors.push(color.r,color.g,color.b);
-        }
-      }
-      index.push(base,base+2,base+1,base+1,base+2,base+3);
+      joint(x,z,t,id,a,na,width,lift,color,0);
+      joint(l,r,t,id,b,nb,width,lift,color,2);
+      index.push(ends[0],ends[2],ends[1],ends[1],ends[2],ends[3]);
       if(pos.length>3000000) throw Error('Invalid strand count');
     }
   }

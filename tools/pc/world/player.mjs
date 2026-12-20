@@ -1,4 +1,8 @@
 import { profile } from './detail.mjs';
+import { dresser } from './dresser.mjs';
+import { facialEdits } from './appearance.mjs';
+import { collection } from '../../../public/avatar/collection.js';
+import { ACTIVE } from '../life-state.mjs';
 // Launch an existing UE development bake with the renderer-free game process.
 // Full sessions with shops and menus still use link.mjs.
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
@@ -33,7 +37,7 @@ export async function drive(argv=process.argv.slice(2)) {
     editor:{type:'string'}, client:{type:'string'}, radius:{type:'string',default:'1'}, list:{type:'boolean'},
     vehicle:{type:'string',default:'sedan_c'}, weather:{type:'string',default:'clear'},
     place:{type:'string'}, lat:{type:'string'}, lon:{type:'string'}, at:{type:'string'},
-    profile:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
+    profile:{type:'string'},look:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
   }});
   const {radius,vehicle,weather,at}=values;
   const refs=await driverReferences();
@@ -58,6 +62,8 @@ export async function drive(argv=process.argv.slice(2)) {
   }
   const spawnAt=trip?.start ?? {...origin(values),utcMs:at===undefined?Date.now():Date.parse(at)};
   const budget=profile(values.profile);
+  if (values.look!==undefined && (save || !/^\d+$/.test(values.look) || !collection[Number(values.look)]))
+    throw Error('Use a collection number in a temporary session without --slot');
   console.log('PC 정밀도 / Simulation',budget.name);
   const args={...spawnAt,weather,city:!values.empty,quality:budget.name};
   const folder=mkdtempSync(join(tmpdir(),'KO-OP-Drive-')), regions=join(folder,'Regions');
@@ -71,6 +77,11 @@ export async function drive(argv=process.argv.slice(2)) {
     queue=regionQueue(regions,undefined,Number(radius));
     session=await openPhysics(args);
     channel=control(session,folder,vehicle);
+    const outfits=session.outfits=dresser(folder,channel.session,budget.name);
+    const month=new Date(spawnAt.utcMs+9*36e5).getUTCMonth()+1;
+    const {label,...outfit}=collection[Number(values.look??(month>=5 && month<=9?2:0))];
+    const rows=save?.rows;
+    outfits.set(args.body?.profile??outfit,facialEdits(rows)[rows?.[ACTIVE]??'me']);
     const frame=session.frame();
     const centre=frame.tile.join('_');
     lastBuild=queue.update(frame);
@@ -113,6 +124,7 @@ export async function drive(argv=process.argv.slice(2)) {
     process.removeListener('SIGTERM',stop);
     if (client?.exitCode===null && client.signalCode===null) client.kill();
     await channel?.release();
+    await session?.outfits?.close();
     session?.close();
     await queue?.stop().catch(()=>{});
     rmSync(folder,{recursive:true,force:true,maxRetries:3});

@@ -6,6 +6,7 @@ import { SHELF } from '../../../public/journey/shelf-core.js';
 import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
 import { energyKeys,checkEnergy } from './energy.mjs';
 import { wardrobeKeys,checkWardrobe,takeWardrobe } from './wardrobe.mjs';
+import { SCULPT,verifyEdits,facialEdits } from './appearance.mjs';
 
 export const JOURNEY='koreaCityStamps', PENDING=JOURNEY+':held';
 // Private to the local playtest. No extra record on the public site.
@@ -56,7 +57,8 @@ function flight(f,rows) {
 }
 
 export function checkPlayer(player) {
-  if (!fields(player,['quest','journey','pending','flight','energy','wardrobe'])) throw Error('Invalid player state');
+  if (!fields(player,['quest','journey','pending','flight','energy','wardrobe','portraits'])) throw Error('Invalid player state');
+  if (player.portraits!==undefined) verifyEdits(player.portraits);
   if (player.wardrobe!==undefined) checkWardrobe(player.wardrobe);
   if (player.energy!==undefined) checkEnergy(player.energy);
   if (player.quest!==undefined && (!map(player.quest) ||
@@ -69,6 +71,10 @@ export function checkPlayer(player) {
 export async function captureProgress(records) {
   const {[JOURNEY]:history,[PENDING]:pending,[FLIGHT]:pose,...rows}=records;
   const player={};
+  if (rows[SCULPT]!==undefined) {
+    player.portraits=facialEdits(rows);
+    delete rows[SCULPT];
+  }
   const wardrobe=takeWardrobe(rows);
   if (wardrobe) player.wardrobe=wardrobe;
   for (const key of energyKeys) if (rows[key]!==undefined) {
@@ -93,6 +99,7 @@ export async function captureProgress(records) {
 
 export function restoreProgress({life,player}) {
   const rows={...life.rows};
+  if (player.portraits!==undefined) rows[SCULPT]=JSON.stringify(verifyEdits(player.portraits));
   if (player.wardrobe!==undefined) {
     for (const [k,v] of Object.entries(checkWardrobe(player.wardrobe))) rows[k]=JSON.stringify(v);
   }

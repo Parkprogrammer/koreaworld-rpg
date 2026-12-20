@@ -1,5 +1,6 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
+#include "KoopDress.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -171,6 +172,7 @@ using namespace KoopLiveInternal;
 
 struct FKoopLiveView
 {
+    KoopFitting::FDisplay Outfit;
     FString Folder;
     FIntPoint Centre = FIntPoint::ZeroValue;
     TMap<FIntPoint,FLoadedRegion> Loaded;
@@ -208,6 +210,7 @@ struct FKoopLiveView
     }
     void Remove()
     {
+        Outfit.Clear();
         ClearRoom();
         for (auto& Spot : StreetPool) if (Spot.IsValid()) Spot->DestroyComponent();
         StreetPool.Empty();
@@ -694,6 +697,7 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
             }
         }
     };
+    const bool bFitted = Outfit.Apply(Owner,Folder,F);
     if (F.Mode == 2)
     {
         const auto R = KoopLive::DrivenMesh(F);
@@ -701,7 +705,7 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
         Add(ID,F.Player,R.Yaw,1,R.Pitch,R.Roll,0,true);
         if (F.HasWheels) Wheels.FindOrAdd(ID).Emplace(F.Steer,F.Spin);
     }
-    else
+    else if (!bFitted)
         Add(FString(TEXT("crowd/")) + UTF8_TO_TCHAR(F.Model),F.Player,F.Yaw,F.PlayerScale,F.Pitch,F.Roll);
     for (uint32 I = 0; I < F.Count; ++I)
     {

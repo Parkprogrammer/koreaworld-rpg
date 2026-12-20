@@ -1,6 +1,7 @@
 // Local fixtures only. Read profiles from the game and exercise the same
 // offline exchange used when moving between a PC and a fresh web client.
 import assert from 'node:assert/strict';
+import { SCULPT,verifyEdits,facialEdits } from './appearance.mjs';
 import { mkdtempSync,rmSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -40,6 +41,12 @@ assert.throws(()=>checkWardrobe({...wardrobe,account:'private'}),/appearance/);
 const root=mkdtempSync(join(tmpdir(),'KO-OP-wardrobe-'));
 try {
   const rows={};
+  const edits={me:{jaw:-.3},[n.uuid]:{eye:.4,chin:-.5,arch:.7}};
+  rows[SCULPT]=JSON.stringify(edits);
+  assert.throws(()=>verifyEdits({me:{gap:1.1}}),/adjustment/);
+  assert.throws(()=>verifyEdits({me:{eye:NaN}}),/adjustment/);
+  assert.throws(()=>verifyEdits({me:{height:0}}),/adjustment/);
+  assert.throws(()=>verifyEdits({constructor:{}}),/owner/);
   const storage={getItem:k=>rows[k]??null,setItem:(k,v)=>{rows[k]=String(v);},removeItem:k=>{delete rows[k];}};
   swap(storage,n.uuid,()=>seedOf(n,{},now),now);
   rows[ACTIVE]=n.uuid;
@@ -58,6 +65,7 @@ try {
   assert.deepEqual(trip.start.body.profile,profile);
   assert.deepEqual(trip.balance(),{won:430000,xp:900});
   assert.deepEqual(pc.rows,slot.rows);
+  assert.deepEqual(facialEdits(pc.rows),edits);
   const before=pc.revision;
   await assert.rejects(pc.save({...pc.rows,[AVATAR]:'{"body":"m","heightM":9}'}),/appearance/);
   assert.equal(before,pc.revision);

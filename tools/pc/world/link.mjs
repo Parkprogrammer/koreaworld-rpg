@@ -1,4 +1,6 @@
 import { profile,attachDetail } from './detail.mjs';
+import { dresser } from './dresser.mjs';
+import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
 import { randomInt } from 'node:crypto';
@@ -79,8 +81,11 @@ export async function installBody() {
   window.__game.residentBody={look,heights};
 }
 
-export function connect(page, folder, queue) {
+export function connect(page, folder, queue, budget, records) {
   const session = randomInt(1,0xffffffff);
+  const outfits=budget && dresser(folder,session,budget.name);
+  const edits=facialEdits(records);
+  let inspectAt=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
   const receive = inputState(session, async (code,down) => {
     // Dispatch only to the game's event target. Never control the OS or
@@ -145,6 +150,17 @@ export function connect(page, folder, queue) {
     await receive(bytes, performance.now(), ready && !frame.controlsBlocked && (!entering || !!indoor));
     if (!ready || !newSample) return null;
     past = frame.frame;
+    if (outfits && frame.player.mode==='walk') {
+      if (performance.now()>=inspectAt) {
+        inspectAt=performance.now()+250;
+        const fitted=await page.evaluate(()=>{
+          const g=globalThis.__game;
+          return {base:g.avatar?.profile,owner:g.npc?.life?.n?.uuid??'me'};
+        });
+        outfits.follow(fitted.base,edits[fitted.owner]);
+      }
+      outfits.apply(frame);
+    } else inspectAt=0;
     publish(output, encodeFrame(frame,session,++serial));
     const work = !frame.player.inside && queue.update(frame);
     if (work && work !== pending) {
@@ -153,7 +169,10 @@ export function connect(page, folder, queue) {
     }
     return frame;
   }
-  return { tick, session, release: () => receive(null, Infinity) };
+  return { tick, session, outfits, release: async () => {
+    try { await receive(null,Infinity); }
+    finally { await outfits?.close(); }
+  }};
 }
 
 export async function run(args=process.argv.slice(2)) {
@@ -192,7 +211,7 @@ export async function run(args=process.argv.slice(2)) {
     if (save) console.log('로컬 인물 저장 / Local life slot',slot);
     if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
-    if (!web) stream = connect(page,folder,queue);
+    if (!web) stream = connect(page,folder,queue,budget,save?.rows);
     if (target) {
       native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });

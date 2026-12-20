@@ -4,12 +4,13 @@ import { FLIGHT,slotKeys } from './progress.mjs';
 import { ACTIVE } from '../life-state.mjs';
 import { localOnly } from './session.mjs';
 import { saveGauges } from './energy.mjs';
+import { SCULPT } from './appearance.mjs';
 
 export async function launchLocal(browser,url,slot,options={}) {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)) throw Error('Expected loopback');
   const start=slot?.rows;
   const storageState=start && {cookies:[],origins:[{origin:new URL(url).origin,
-    localStorage:Object.entries(start).map(([name,value])=>({name,value}))}]};
+    localStorage:Object.entries(start).filter(([key])=>key!==SCULPT).map(([name,value])=>({name,value}))}]};
   const context=await browser.newContext({...options,viewport:options.viewport??null,
     serviceWorkers:'block',storageState});
   await localOnly(context,url);
@@ -98,6 +99,7 @@ export async function launchLocal(browser,url,slot,options={}) {
         return {rows,car:JSON.parse(localStorage.getItem(seal+'.car'))};
       },{origin:new URL(url).origin,keys:slotKeys,seal});
       saveGauges(rows,car);
+      if (start[SCULPT]!==undefined) rows[SCULPT]=start[SCULPT];
       if (Object.keys(rows).length) await slot.save(rows);
     } catch (error) {
       if (error.message==='KO-OP life: no body state') return;

@@ -17,6 +17,7 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
     else play.keys.add(key);
   },play.look,time=>{heartbeat=time;});
   const write=frame=>{
+    play.outfits?.apply(frame);
     publish(output,encodeFrame(frame,session,++serial));
     return frame;
   };
