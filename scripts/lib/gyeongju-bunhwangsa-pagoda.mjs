@@ -1,6 +1,7 @@
 // Commons visual references Korea-Gyeongju-Bunhwangsa_seoktap-04.jpg,
 // Korea-Gyeongju-Bunhwangsa_seoktap-Diamond_Men-01.jpg, 분황사_모전석탑.jpg.
 // Present three-storey silhouette. Approximate masonry, carvings and lighting.
+import {markHeritageGlb} from './heritage-watermark.mjs';
 import {NodeIO} from '@gltf-transform/core';
 import {weld} from '@gltf-transform/functions';
 import {execFileSync} from 'node:child_process';
@@ -144,4 +145,5 @@ color.setArray(Uint8Array.from(color.getArray(),v=>Math.round(v*255))).setNormal
 await doc.transform(weld());
 await io.write(outPath,doc);
 execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
+markHeritageGlb(id, outPath);
 console.log(id,stats.triangles,stats.maxY);

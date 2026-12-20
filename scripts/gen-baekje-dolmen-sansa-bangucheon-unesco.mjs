@@ -9,6 +9,7 @@
 //
 // Zero runtime JS impact: offline build-time procedural generator using heritage-park-kit.mjs
 // Four compact sites, Bangudae rock art and the two main halls at Magoksa.
+import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 import {magoksaSite,buildMagoksaDaegwangbojeon as buildMagoksa} from './lib/magoksa.mjs';
 
 import { riverCliff, shadeCliff } from './lib/bangudae-cliff.mjs';
@@ -16,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import {
@@ -94,7 +96,7 @@ const PAL = Object.freeze({
 });
 
 // ============================================================================
-// 1. Lean GLB Quantizer (copied verbatim from gen-reusable-kr-public-civic-halls)
+// 1. Lean GLB Quantizer (adapted from gen-reusable-kr-public-civic-halls)
 // ============================================================================
 
 async function packLeanGlb(outPath) {
@@ -1422,14 +1424,66 @@ async function buildHwasunDolmenPark() {
   const points = stone.getAttribute('POSITION');
   const normals = stone.getAttribute('NORMAL');
   const colors = stone.getAttribute('COLOR_0');
+  // Estimated pale flecks and runoff, following the two dated approaches
+  // in the source audit. Bake them before simplifying so a few small patches
+  // survive on the crest, beside the carved field and along the lower seam.
+  const flecks = [
+    // centre in local metres, horizontal and vertical radii, brightness
+    [-2.28, 1.62, 2.21, .12, .33, .49], [-2.25, 2.2, 2.23, .09, .16, .12],
+    [-2.91, .90, 1.76, .16, .19, .24], [-2.99, .65, 1.56, .20, .20, .36],
+    [-1.70, 3.69, 1.95, .15, .16, .50], [-.50, 3.06, 2.45, .17, .20, .31],
+    [-.10, 3.52, 1.51, .15, .13, .45], [1.21, 2.26, 2.34, .14, .26, .46],
+    [2.89, 2.31, 1.48, .13, .21, .21], [2.73, .88, 1.96, .13, .24, .34],
+    [2.61, 1.50, 2.03, .11, .18, .33], [3.46, 1.06, .70, .18, .28, .25],
+  ];
+  function weather(i, x, y, z, [r, g, b]) {
+    if (y < .36 || (x > .05 && x < 1.06 && y > 1.34 && y < 3.02 && z > 2)) return [r, g, b];
+    let lichen = 0;
+    for (const [cx, cy, cz, w, h, gain] of flecks) {
+      const d = ((x - cx) ** 2 + (z - cz) ** 2) / (w * w) + ((y - cy) / h) ** 2;
+      if (d < 1.95 && gain > .31) locked[i] = 1;
+      lichen = Math.max(lichen, gain * Math.exp(-1.33 * d));
+    }
+    const u = x + .12 * z + .045 * Math.sin(4 * y + 3 * x) + .018 * Math.sin(14 * y);
+    const flow = Math.sin(15 * u - 2 * Math.cos(2 * u)) * .5 + .5;
+    const base = Math.max(0, 1.35 - y);
+    const seam = z > 1.8
+      ? Math.max(0, 1 - Math.abs(u + 2.03) * 5) * Math.max(0, Math.min(1, 3.2 - y))
+      : 0;
+    if (seam > .59 && y > .58) locked[i] = 1;
+    const shade = Math.max(.24, .87 + .57 * (g - .1) - .49 * seam - .33 * base + .44 * (flow - .5));
+    const pale = .53 * lichen + .125 * base * flow ** 4;
+    return [(.64 * r + .36 * g) * shade + pale, g * shade + 1.02 * pale, (.62 * b + .38 * g) * shade + .93 * pale];
+  }
+
+  // Simplify the exhibit only. Hold the panel, the contacts, the dimensional
+  // extremes and the brightest mineral spots. Retain the source normals.
+  const locked = new Uint8Array(points.getCount());
+  const attributes = new Float32Array(points.getCount() * 6);
   for (let i = 0; i < points.getCount(); i++) {
     const [x, y, z] = points.getElement(i, []);
-    const [r, g, blue] = colors.getElement(i, []);
+    const panel = x > 0 && x < 1.08 && y > 1.20 && y < 2.9 && z > 2;
+    locked[i] = panel || y < .01 || y > 4.299 || Math.abs(x) > 3.649 || Math.abs(z) > 2.499;
+    attributes.set(normals.getElement(i, []), 6 * i);
+    const rgb = weather(i, x, y, z, colors.getElement(i, []));
+    if (Math.abs(z) < .2 && y > 2.5 && Math.abs(x) > 2.5) locked[i] = 1;
+    attributes.set(rgb, 6 * i + 3);
+  }
+  await MeshoptSimplifier.ready;
+  const [indices] = MeshoptSimplifier.simplifyWithAttributes(
+    Uint32Array.from(stone.getIndices().getArray()), points.getArray(), 3,
+    attributes, 6, [.045, .045, .045, .27, .27, .27], locked, 2200 * 3, .05, ['RegularizeLight']
+  );
+  const remap = new Map();
+  for (const i of new Set(indices)) {
+    remap.set(i, first + remap.size);
+    const [x, y, z] = points.getElement(i, []);
+    const tint = attributes.subarray(6 * i + 3, 6 * i + 6);
     surface.pos.push(x - 1.2, y + .04, z - 3.8);
     surface.norm.push(...normals.getElement(i, []));
-    surface.color.push(r, g, blue);
+    surface.color.push(...tint);
   }
-  for (const index of stone.getIndices().getArray()) surface.idx.push(first + index);
+  for (const i of indices) surface.idx.push(remap.get(i));
 
   addTimberRailing(b, { x0: -6.8, z0: 0.8, x1: 4.4, z1: 0.8, y: 0.0, height: 0.88, postStep: 2.8 });
   addTimberRailing(b, { x0: -6.8, z0: -8.2, x1: 4.4, z1: -8.2, y: 0.0, height: 0.88, postStep: 2.8 });
@@ -1477,8 +1531,8 @@ async function buildHwasunDolmenPark() {
   addCleanBroadleafTree(b, { x: 17.4, z: 2.8, y: 0.0, scale: 1.04, seed: 404, tint: 'zelkova' });
 
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/hwasun-dolmen-park.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath });
-  stat.bytes = await packLeanGlb(outPath);
+  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath, millimetres: true });
+  stat.bytes = markHeritageGlb('hwasun-dolmen-park', outPath);
   return stat;
 }
 
@@ -1698,7 +1752,7 @@ async function main() {
         [10.0, 15.2, -3.8, 0.2, 2.5],
         [4.6, 16.8, 7.6, 15.6, 4.2],
       ],
-      notes: 'Original procedural GLB exterior of Hwasun Dolmen Site Park (UNESCO World Heritage Gochang, Hwasun and Ganghwa Dolmen Sites, Historic Site No. 410) in Hwasun, Jeonnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Park exhibit using the original hwasun-pingmaebawi-dolmen model (7.30 x 5.00 x 4.00 m capstone, five supports and recessed inscription frame, see audit/regional-landmarks/hwasun-pingmaebawi-dolmen.md). The exhibit position, orientation and path lighting are estimated. Surroundings including timber viewing rail, five satellite table-style and capstone-style Bronze Age dolmens, wedge-cut quarry rock-face demonstration outcrop, two conical Bronze Age thatched pit-dwellings with warm hearth doorway glow, gravel interpretive trails, heritage stele, stone lanterns, benches, valley Korean red pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      notes: 'Original procedural GLB exterior of Hwasun Dolmen Site Park (UNESCO World Heritage Gochang, Hwasun and Ganghwa Dolmen Sites, Historic Site No. 410) in Hwasun, Jeonnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Simplified park exhibit derived from the original hwasun-pingmaebawi-dolmen model (7.30 x 5.00 x 4.00 m capstone, five supports, recessed inscription frame and estimated mineral stains and lichen, see audit/regional-landmarks/hwasun-pingmaebawi-dolmen.md). The exhibit position, orientation and path lighting are estimated. Surroundings including timber viewing rail, five satellite table-style and capstone-style Bronze Age dolmens, wedge-cut quarry rock-face demonstration outcrop, two conical Bronze Age thatched pit-dwellings with warm hearth doorway glow, gravel interpretive trails, heritage stele, stone lanterns, benches, valley Korean red pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildHwasunDolmenPark,
     },
     {
