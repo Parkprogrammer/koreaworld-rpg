@@ -55,7 +55,7 @@ try{
   const scene=new T.Scene(),active=new Set(),weather={mode:'clear',feelsC:12};
   globalThis.__game={mobile:{lowSpecActive:true},weather};
   const site={x:50055.45,z:-260222.16,angle:128.271,y:11.46};
-  const x=50036.83,z=-260240.87;
+  const x=50035.9,z=-260239.69;
   const collider={addExtra:list=>list.forEach(b=>active.add(b)),
     removeExtra:list=>list.forEach(b=>assert(active.delete(b)))};
   const run=forecourt({T,scene,site,x,z,collider,bytes});
