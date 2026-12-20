@@ -3062,7 +3062,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     jamL = !north && krN && RX?.jamLevel ? RX.jamLevel(rushH, wd) : 0;
     jamP = jamL > 0.3 && RX.jamZone(px, pz, manifest.origin) > 0;
     jamA = jamL > 0.3 && krJA.length > 0 && !!RX.artCity?.(px, pz, manifest.origin);
-    jamR = jamL > 0.3 && krJR.some(e => Mabs(e.mx - px) < RX.RAMP_NEAR && Mabs(e.mz - pz) < RX.RAMP_NEAR);
+    jamR = jamL > 0.3 && krJR.some(e => !e.dead && Mabs(nodes[e.v][0] - px) < RX.RAMP_NEAR && Mabs(nodes[e.v][1] - pz) < RX.RAMP_NEAR);
     // [BLDG-B] the flight level near an airport (0 elsewhere)
     airL = krAP.length && RX.airportNear?.(px, pz, manifest.origin) ? RX.airLevel(rushH) : 0;
     // [BLDG-B] riverside cyclists in regional cities (traffic-ext/cyclists.js, loaded on first use)

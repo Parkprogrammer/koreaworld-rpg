@@ -153,6 +153,11 @@
           "date": "2026-12-20",
           "ko": "저장한 시민의 하루를 이어 살고 시간을 앞당길 수 있게 하고 버스 노선과 다음 정류장 안내를 개선해 주셨습니다.",
           "en": "Added the option to resume a citizen’s day, advance the clock and see better bus route and next stop information."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "고속도로의 차량 구성과 화물차 경로를 다듬고 새 도로망에 맞춰 심야 버스와 카페리 운항을 개선해 주셨습니다.",
+          "en": "Improved expressway traffic, freight routes, night bus coverage and ferry access on the rebuilt road network."
         }
       ]
     },
