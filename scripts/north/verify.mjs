@@ -1141,7 +1141,22 @@ for(const p of heritage) {
     assert(photo?.visible);
     assert(requests.includes('north/park-portrait.bin'));
     const [px,pz]=world(p,-44.991346,26.337198);
-    assert(boxes.some(b=>b.x0<=px && px<=b.x1 && b.z0<=pz && pz<=b.z1 && b.top>p.y+1.8));
+    // The rotated upper pool has a large bounding box over this path.
+    // Use the live collision polygons at walking height, not their bounds.
+    const present=()=>{
+      const index=new ChunkCollider();
+      index.addExtra(boxes);
+      return index.push({x:px,z:pz},.35,p.y+.63);
+    };
+    assert(present());
+    displayHour=21;
+    local.update({x,z},new Map(),collider);
+    assert(!photo.visible && !present());
+    displayHour=12;
+    local.update({x,z},new Map(),collider);
+    assert(photo.visible && present());
+    const [u,v]=world(p,-40.521346,26.476198);
+    assert(nearby.push({x:u,z:v},.35,p.y+.63),'The lower pool needs a solid bank');
     // The OSM park pin is offset from the common theatre axes.
     const path=(x,z)=>[x+9.198654,z-189.803802,.13];
     await crossSite(p,nearby,[path(-58.9,220.6),path(-57.9,216.28),
@@ -1666,7 +1681,7 @@ for(const p of heritage) {
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls','chonsinFalls','kumgangFalls','myoYuson','myoPison'].includes(p.key)){
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls','chonsinFalls','kumgangFalls','myoYuson','myoPison','mansuFountainPark'].includes(p.key)){
     // Seasonal foliage can replace the mesh. Observe the live water material
     // as motion is toggled, including the waterfall in the Pibong woods.
     const water=scene.getObjectByName(p.name);

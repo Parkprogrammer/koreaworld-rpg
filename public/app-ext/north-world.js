@@ -722,7 +722,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       return;
     }
     if(party)return party.update(pos,light);
-    const game=globalThis.__game,h=light??game?.clockH?.()??12;
+    const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
+    if(wx==='rain'||wx==='snow'||wx==='storm')return;
     if(photoJob || !game?.THREE || d2>95**2 || h<8 || h>=17.5 || Date.now()<retryAt)return;
     const job=photoJob=new AbortController();
     Promise.all([loadHeritage('north-park.js'),file('park-portrait',job.signal)])
