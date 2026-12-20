@@ -65,6 +65,12 @@ in the wire format); see "Calibration" below.
   live server; with `--pack` (`layout="pack"`) one hour pack `nsim_h<hour>.bin` per game hour instead: 16 byte
   header (`NSPK`, version, entry size, count, hour), 16 byte entries (tx, tz, offset, length), then the unchanged
   tile blobs, so a static deploy holds 24 files.
+  The feed indexes the directory once and decodes up to nine nearby tiles together. A new hour replaces
+  the previous snapshot even if it is empty. A failed download or invalid tile is retried after one, two
+  and four polls. An individual tile returning HTTP 404 means there is no tile at that location.
+  시간별 파일은 목록을 한 번 읽고 주변 타일을 최대 9개까지 함께 해석합니다. 새 시간대의 자료가
+  비어 있어도 이전 시간대의 기록을 지웁니다. 내려받기에 실패하거나 내용이 잘못되면 조회 주기 기준
+  1회, 2회, 4회 간격으로 다시 시도합니다. 개별 타일의 HTTP 404 응답은 빈 지역으로 처리합니다.
 - **Client** (`client/nationsim-feed.js`, about 5.1 KB gzip, no dependencies): `decodeTile`, `positionAt` (follows
   the waypoints of the path block or the compact path block when a record has them), `underAt` (true while the agent rides the subway,
   underground block),

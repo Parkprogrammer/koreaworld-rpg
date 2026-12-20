@@ -50,7 +50,7 @@ for (const [dir, area] of [['tiles', 'demo'], ['tiles-busan', 'busan']]) {
   let paths = 0, trains = 0;
   for (const hour of sampled ? [0, 8, 19, 23] : hours) {
     const data = readFileSync(packs[hour]);
-    const tiles = unpackHour(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    const tiles = unpackHour(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), hour);
     assert.equal(tiles.size, m.hours[hour], dir + ' hour ' + hour);
     for (const [key, payload] of tiles) {
       const tile = decodeTile(payload);

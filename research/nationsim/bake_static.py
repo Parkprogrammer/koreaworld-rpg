@@ -37,6 +37,8 @@ PACK_MAGIC, PACK_VERSION, PACK_HEADER, PACK_ENTRY = b"NSPK", 1, 16, 16
 
 def pack_hour(blobs: dict, hour: int) -> bytes:
     """blobs: {"tx_tz": bytes} -> one hour pack."""
+    if hour not in range(24):
+        raise ValueError("expected an NSPK hour from 0 to 23")
     keys = sorted(blobs, key=lambda k: tuple(int(v) for v in k.split("_"))[::-1])
     off = PACK_HEADER + PACK_ENTRY * len(keys)
     head = [PACK_MAGIC, struct.pack("<BBHII", PACK_VERSION, 0, PACK_ENTRY, len(keys), hour)]
@@ -47,15 +49,30 @@ def pack_hour(blobs: dict, hour: int) -> bytes:
     return b"".join(head + [blobs[k] for k in keys])
 
 
-def unpack_hour(buf: bytes) -> dict:
-    """Inverse of pack_hour: {"tx_tz": bytes}."""
-    if buf[:4] != PACK_MAGIC or buf[4] != PACK_VERSION:
+def unpack_hour(buf: bytes, expected_hour: int | None = None) -> dict:
+    """Index an NSPK v1 file. Check the directory and headers before returning any tiles."""
+    if len(buf) < PACK_HEADER or buf[:4] != PACK_MAGIC or buf[4] != PACK_VERSION:
         raise ValueError("not an NSPK v1 hour pack")
-    _, _, size, count, _ = struct.unpack_from("<BBHII", buf, 4)
+    size, count, hour = struct.unpack_from("<HII", buf, 6)
+    if hour > 23 or (expected_hour is not None and expected_hour != hour):
+        raise ValueError("unexpected NSPK hour")
+    end = PACK_HEADER + count * size
+    if size < PACK_ENTRY or end > len(buf):
+        raise ValueError("invalid NSPK index")
     out = {}
+    snapshot = None
     for i in range(count):
         tx, tz, off, n = struct.unpack_from("<iiII", buf, PACK_HEADER + i * size)
-        out[f"{tx}_{tz}"] = bytes(buf[off:off + n])
+        key = f"{tx}_{tz}"
+        if key in out or off < end or off + n > len(buf):
+            raise ValueError(f"invalid NSPK tile entry {key}")
+        end = off + n
+        blob = bytes(buf[off:end])
+        _, _, _, _, x, z, ms, *_ = tiles.read_header(blob)
+        if (x, z) != (tx, tz) or ms % 86_400_000 != hour * 3_600_000 or (snapshot is not None and ms != snapshot):
+            raise ValueError(f"mismatched NSPK tile {key} at hour {hour}")
+        snapshot = ms
+        out[key] = blob
     return out
 
 
