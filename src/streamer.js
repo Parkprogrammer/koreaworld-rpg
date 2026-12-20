@@ -634,11 +634,10 @@ const street = {
   tScanTint: { value: null }, tScanRelief: { value: null }, uScans: { value: 0 },
   tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
-  tExterior: { value: null }, uExterior: { value: 0 },
+  uExterior: { value: 0 },
   tStreetWear: { value: null }, uStreetWear: { value: 0 }
 };
-// Replace the wall pair in place so a fully lit facade still fits WebGL2's
-// 16 fragment texture units. Ground and asphalt retain the original scans.
+// Only the wall switches to cladding. Ground and asphalt retain the original scans.
 export const cityLight = {
   uBlock: { value: null }, uBlockEye: { value: new THREE.Vector3() }, uBlockMix: { value: 0 },
   uCladding: { value: 0 },
@@ -1269,6 +1268,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
     Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'road' ? null : glazing);
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
+    // Static shells already carry world coordinates. Only the coloured
+    // archetype batches in arch-instancing need per-draw transforms.
+    if (mk === 'wall') s.vertexShader = pFrag(s.vertexShader, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
     softenHighlights(s, fk);

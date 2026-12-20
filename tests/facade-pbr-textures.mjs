@@ -37,23 +37,32 @@ assert.equal(UI.pbr[11], 'bark_albedo'); assert.equal(UI.pbr[12], 'bark_normal')
 assert.deepEqual([iB, iA], [13, 14]);
 assert.ok('villa_brick_albedo'.endsWith('o') && !'facade_detail_atlas'.endsWith('o'));
 assert.ok(UI.pbr.every(n => n[0] !== 'b' || n.startsWith('bark')), 'only bark gets the 2.5x vertical repeat');
-assert.ok(UI.pbrB.some(r => JSON.stringify(r) === JSON.stringify([0, 'uR01Fac', 'tR01BrickA', 'tR01At', 13, 14])));
-for (const k of ['uR01Fac', 'tR01BrickA', 'tR01At']) assert.ok(UI.r01[0].split(',').includes(k), `wall uniform ${k}`);
-assert.ok(UI.hk.some(h => h[0] === 'wall' && h[1] === 'r01-wall-detail-v6-t45'), 'wall program cache key bumped');
+assert.deepEqual(UI.pbrB, [[1, 'uR01Walk', 'tR01WalkA', 'tR01WalkN', 9, 10]]);
+for (const k of ['uR01Fac', 'tR01BrickA', 'tR01At', 'tR01Colour', 'tR01Data', 'uWallRough']) assert.ok(UI.r01[0].split(',').includes(k), `wall uniform ${k}`);
+assert.ok(UI.hk.some(h => h[0] === 'wall' && h[1] === 'r01-wall-detail-v7-t45'), 'wall program cache key bumped');
 assert.ok(UI.hk.some(h => h[0] === 'glass' && h[1] === 'seoul-parallax-glass-v4-t45'), 'glass program cache key bumped');
 
 // 3. No new materials, hooks or draw calls: the wall material samples two more textures, nothing else is created
 assert.deepEqual(Object.keys(UI.mats), ['wall', 'glass', 'shop', 'road', 'tree0', 'tree1', 'trunk']);
-assert.equal(UI.hk.length, 4); assert.equal(UI.pbrM.length, 5); assert.equal(UI.pbrB.length, 4);
+assert.equal(UI.hk.length, 4); assert.equal(UI.pbrM.length, 4); assert.ok(!UI.pbrM.some(([key]) => key === 'wall'));
 const streamer = read('src/streamer.js').toString();
 assert.equal((streamer.match(/new THREE\.Mesh\(/g) || []).length, 6, 'streamer.js mesh constructions unchanged');
 
-// 4. Sampler budget: three r187 standard material with map, emissiveMap, roughnessMap, envMap, dfgLUT and one sun shadow map = 6,
-//    plus the street irradiance texture and nine wall samplers fill the WebGL2 minimum.
+// 4. Standard map, emissiveMap, envMap, dfgLUT, one shadow and street irradiance.
 const wallCommon = hook('wall', 'common');
-const hookSamplers = (wallCommon.match(/uniform sampler2D ([^;]+);/g) || []).flatMap(s => s.replace('uniform sampler2D ', '').replace(';', '').split(','));
-assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tScanTint', 'tScanRelief', 'tExterior']);
-assert.ok(7 + hookSamplers.length <= 16, 'wall fragment texture units <= 16');
+const hookSamplers = [...wallCommon.matchAll(/uniform (?:highp )?sampler2D(?:Array)? ([^;]+);/g)].flatMap(s => s[1].split(','));
+assert.deepEqual(hookSamplers,['tR01Colour','tR01Data','tR01BrickA','tR01At','tScanTint','tScanRelief']);
+assert.ok(6 + hookSamplers.length <= 12);
+assert.equal(JSON.stringify(SH.wall).match(/surfaceRead\(tR01(?:Data|Colour),/g).length, 5);
+assert.match(wallCommon,/textureGrad\(tR01At,[^;]*\.b,m,/);
+assert.match(wallCommon,/surfaceRead\(tR01At,coord,[^;]*\.rg;/);
+assert.ok(hook('wall','roughnessmap_fragment').includes('texture(tR01Data,vec3(vMapUv,2.)).g'));
+assert.ok(hook('wall','color_fragment').includes('surfaceRead(tR01Data,vec3(probeUV,2.)'));
+assert.ok(streamer.includes('#ifndef USE_BATCHING_COLOR\\n#undef USE_BATCHING'));
+for (const [channel,section] of [['Colour','color_fragment'],['Data','normal_fragment_maps']]) {
+  for (const [uv,layer] of [['rfU',0],['wlU',1]])
+    assert.ok(hook('wall',section).includes(`surfaceRead(tR01${channel},vec3(${uv},${layer}.)`));
+}
 
 // 5. Shader contract: local precision safe coordinates, flag guarded, night windows and weather untouched
 const r01v = Object.fromEntries(SH.misc.r01v);
@@ -93,4 +102,4 @@ const assetsMd = read('docs/ASSETS.md').toString();
 for (const s of [...Object.keys(FILES).map(n => n + '.webp'), 'red_brick_03', 'painted_concrete', 'painted_plaster_wall', 'long_white_tiles']) assert.ok(assetsMd.includes(s), `docs/ASSETS.md lists ${s}`);
 for (const m of manifests) assert.ok(!/[\u00B7\u2013\u2014]/.test(JSON.stringify(m)), 'plain ASCII punctuation');
 
-console.log(`[PASS] facade PBR textures: ${Object.keys(FILES).length} files ${(bytes / 1024).toFixed(1)} KB, wall samplers ${7 + hookSamplers.length}/16, villa archetypes ${villa.join('')}, 0 new materials`);
+console.log(`[PASS] facade PBR textures: ${Object.keys(FILES).length} files ${(bytes / 1024).toFixed(1)} KB, wall samplers ${6 + hookSamplers.length}/16, villa archetypes ${villa.join('')}, 0 new materials`);

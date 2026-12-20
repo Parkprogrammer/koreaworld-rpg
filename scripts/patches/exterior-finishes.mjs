@@ -24,13 +24,32 @@ if (!ui.pbr.includes('exterior_finishes')) {
   wall[1][1] = wall[1][1].split('float stBase=')[0].trimEnd();
   shop[6][1] = shop[6][1].split('totalEmissiveRadiance+=vec3(.052')[0].trimEnd();
 }
-// The full shader already occupies 16 fragment units. The HD atlas contains
-// brick, so use the legacy brick slot for the local panorama in this mode.
+// The HD atlas contains brick, freeing the legacy slot for the panorama.
 wall[0][1]=wall[0][1].replace('vec3 r02Brk(vec3 c,vec2 m,vec2 dx,vec2 dy){vec3 a=',
   'float hdBrick(vec2 m,vec2 dx,vec2 dy);vec3 r02Brk(vec3 c,vec2 m,vec2 dx,vec2 dy){float hd=hdBrick(m,dx,dy);if(hd>=0.)return c*hd;vec3 a=');
+// Pack the legacy facade hooks once. Keep UVs and their unwrapped gradients
+// intact. The two 512px arrays have different hardware colour transfers.
+if (!wall[0][1].includes('uniform highp sampler2DArray tR01Colour')) {
+  ui.pbrM = ui.pbrM.filter(([key]) => key !== 'wall');
+  ui.pbrB = ui.pbrB.filter(([set]) => set !== 0);
+  ui.r01[0]='uR01Giwa,uR01Granite,uWallRough,tR01Colour,tR01Data,uR01Fac,tR01BrickA,tR01At';
+  wall[0][1]=wall[0][1]
+    .replace('uniform sampler2D tR01GiwaA,tR01GiwaN,tR01GranA,tR01GranN;',
+      'uniform highp sampler2DArray tR01Colour,tR01Data;uniform float uWallRough;')
+    .replace('dx*.5,dy*.5).r,m,S(3.,4.,l)', 'dx*.5,dy*.5).b,m,S(3.,4.,l)');
+  for (const [i,layer] of [[1,'Colour'],[4,'Data']]) {
+    wall[i][1]=wall[i][1]
+      .replace(/textureGrad\(tR01Giwa[AN],rfU,/, 'surfaceRead(tR01'+layer+',vec3(rfU,0.),')
+      .replace(/textureGrad\(tR01Gran[AN],wlU,/, 'surfaceRead(tR01'+layer+',vec3(wlU,1.),');
+  }
+}
 section(wall[0], 'finishes', `
 ${scans}
-uniform sampler2D tExterior;
+// Array layers have no gradient. Pass the original two-dimensional
+// derivatives so their mip and anisotropic filtering match the 2D maps.
+vec3 surfaceRead(highp sampler2DArray source,vec3 uv,vec2 dx,vec2 dy){
+  return textureGrad(source,uv,dx,dy).rgb;
+}
 uniform float uExterior,uCladding;
 float hdBrick(vec2 m,vec2 dx,vec2 dy){
   if(uCladding<.5)return -1.;
@@ -41,7 +60,7 @@ float hdBrick(vec2 m,vec2 dx,vec2 dy){
 vec2 exteriorCell(float id,vec2 uv,vec2 dx,vec2 dy){
   vec2 cell=vec2(mod(id,4.),3.-floor(id*.25));
   vec2 coord=(cell*256.+4.+fract(uv)*248.)/1024.;
-  return surfaceRead(tExterior,coord,dx*.2421875,dy*.2421875).rg;
+  return surfaceRead(tR01At,coord,dx*.2421875,dy*.2421875).rg;
 }`);
 
 // Tile frequencies are multiples of 1/8192 so a change of local origin preserves phase.
@@ -187,7 +206,11 @@ wQt*=1.-stMix;`);
 // Pane masks separate dielectric glass from frames and opaque cladding.
 // Rebuild these blocks before appending finishRoughness and sharedGlass.
 Object.assign(ui.mats.glass, { r: .34, mt: .04 });
-wall[2][1] = 'roughnessFactor=mix(mix(mix(mix(mix(mix(roughnessFactor,mix(mix(max(wRg,.46),.18,wWm),.58,wLod),wFc),.8,rRf),.58,rPl),rRg,rCo),mix(.56,.18,wWm),wSp),.55,wS);';
+// The original roughness UV and map UV share the same T45 transform.
+wall[2][1] = `#ifdef USE_MAP
+if(uWallRough>.5)roughnessFactor*=texture(tR01Data,vec3(vMapUv,2.)).g;
+#endif
+roughnessFactor=mix(mix(mix(mix(mix(mix(roughnessFactor,mix(mix(max(wRg,.46),.18,wWm),.58,wLod),wFc),.8,rRf),.58,rPl),rRg,rCo),mix(.56,.18,wWm),wSp),.55,wS);`;
 wall[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(mix(wMt,.04,wWm),.08,wLod),wFc)*(1.-wS*.85);';
 shader.px[2][1] = 'roughnessFactor=mix(max(roughnessFactor,.31),mix(max(gSr,.4),.18+.18*gLod,gPm),gWm);';
 shader.px[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(gSm,.04,gPm),gWm);';

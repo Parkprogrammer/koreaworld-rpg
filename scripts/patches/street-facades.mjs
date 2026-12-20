@@ -87,7 +87,7 @@ vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,floa
 }`;
 
 export function applyStreetFacades({ wall, px, ui }, section) {
-  ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
+  ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v7-t45';
   ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v4-t45';
   section(wall[0], 'dayGlass', localReflection + glaze);
   section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + localReflection + street);
@@ -136,8 +136,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
       float az=clamp(.22+wFr*.76,0.,.94);
       vec3 view=mix(gBs*(.66+.77*w1),wSk*(.38+.87*wFr)*(.62+.56*S(-.16,.4,-wEye.y))*(1.-uNight*.42),az)*shd;
       wLight=skyGlass(wEye,rN,vR01W,skT,wFr,clear,fl+wFu.y)*(.85+.25*w2);
-      #ifdef USE_ROUGHNESSMAP
-      if(clear>.01){
+      if(uWallRough>.5&&clear>.01){
         // Project the opposing elevation in metres. A slight pane bow bends
         // the reflection at its edges without bending the frame or the sign.
         float facing=max(.25,dot(wEye,rN));
@@ -150,14 +149,13 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         probeUV.y=clamp(probeUV.y,.035,.947);
         float footprint=clamp(max(wfw.x,wfw.y)*5./facing,.16,4.);
         vec2 blur=footprint/vec2(112.,56.);
-        vec2 tower=surfaceRead(roughnessMap,probeUV,vec2(blur.x,0.),vec2(0.,blur.y)).rb;
+        vec2 tower=surfaceRead(tR01Data,vec3(probeUV,2.),vec2(blur.x,0.),vec2(0.,blur.y)).rb;
         float sky=tower.r*tower.r;
         vec3 reflected=mix(uSkyTint,skT,.38)*(.025+.31*sky)*(.6+1.35*wFr);
         vec3 lit=vec3(1.,.65,.33)*tower.g*tower.g*.096;
         wLight=mix(wLight,mix(reflected,lit,uNight),clear*.86);
         view*=1.-clear*(1.-uNight)*(.31-.22*sky);
       }
-      #endif
       if(uCladding>.5)wLight=streetReflection(tR01BrickA,wLight,vR01W,rN,clear);
       if(clear>.01){
         // A dark rubber gasket, the brushed sill and a narrow opening light.

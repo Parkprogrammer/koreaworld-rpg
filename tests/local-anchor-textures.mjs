@@ -22,12 +22,28 @@ const defOf = (txt, id) => { const m = new RegExp(`(?:^|[^\\w.])${id}=([^;]*)`).
 let sampled = 0;
 for (const sec of ['wall', 'road', 'plaza', 'shop', 'px', 'terrain', 'ground']) {
   const txt = secText(sec);
-  for (const m of txt.matchAll(/texture(?:Grad|Lod)?\((tR01\w+),([^,()]+)/g)) {
+  for (const m of txt.matchAll(/(?:texture(?:Grad|Lod)?|surfaceRead)\((tR01\w+),(?:vec3\()?([^,()]+)/g)) {
     const [, smp, uv] = m; assert.ok(samplers.includes(smp), `${smp} is a public/textures sampler`); sampled++;
     const id = uv.trim();
     if (/^(u|m|o\+clamp)/.test(id)) continue; // wall atlas helper parameters, call sites checked below
-    const def = defOf(txt, id); assert.ok(def, `${sec}: uv ${id} defined`);
-    UV_DEF[`${sec}:${smp}`] = def;
+    const def = defOf(txt, id);
+    if (id === 'coord') {
+      assert.equal(smp, 'tR01At');
+      assert.match(def, /fract\(uv\)/);
+      continue;
+    }
+    if (id === 'probeUV') {
+      assert.ok(txt.includes('projected=r03(vR01L.xz,wT.xz,112.)'));
+      assert.match(def, /^\(hit\+/);
+      continue;
+    }
+    if (id === 'vMapUv') {
+      assert.equal(smp,'tR01Data');
+      assert.ok(SH.misc.t45v[1][1].includes('vMapUv.y-=vT45;'));
+      continue;
+    }
+    assert.ok(def, `${sec}: uv ${id} defined`);
+    UV_DEF[`${sec}:${smp}:${id}`] = def;
     assert.match(def, /v(R01|Tr)L/, `${sec}: ${smp} uv ${id} built from the local position: ${def}`);
     assert.doesNotMatch(def.replace(/v(R01|Tr)W\.y/g, ''), /v(R01|Tr)W/, `${sec}: ${smp} uv ${id} has no absolute x/z: ${def}`);
   }
@@ -80,7 +96,7 @@ assert.ok(r03Calls.length >= 50, `phased lookups: ${r03Calls.length}`);
 // horizontal photo tiles carry the exact phase; the wall granite plinth runs along the wall tangent (any angle), so it is local without a
 // phase and shifts once when the anchor moves (documented in the patch header)
 for (const [k, v] of Object.entries(UV_DEF)) {
-  if (k === 'wall:tR01GranA' || k === 'wall:tR01GranN') { assert.match(v, /^vec2\(dot\(vR01L,wT\),vR01W\.y\)\/1\.80/, k); continue; }
+  if (k === 'wall:tR01Colour:wlU' || k === 'wall:tR01Data:wlU') { assert.match(v, /^vec2\(dot\(vR01L,wT\),vR01W\.y\)\/1\.80/, k); continue; }
   assert.match(v, /r03\(v(R01|Tr)L\.xz,1\.\/(3\.|2\.3),1\.\)\*vec2\(1\.,-1\.\)/, `${k}: photo tile on the anchor phase`);
 }
 for (const k of [1.0625, .625, .48828125, .390625]) assert.ok(Number.isInteger(8192 * k), `plain local facade scale ${k} divides 8192 m`);
