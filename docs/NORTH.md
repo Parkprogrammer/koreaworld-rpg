@@ -110,6 +110,16 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 평양역 승강장과 전기기관차 / Platforms and electric trains
+
+**평양역**을 검색해 시계탑 건물을 옆으로 돌아가면 철골 지붕이 보인다. 마당에서 넓은 다섯 계단을 오르면 [평의선 옆 승강장](NORTH_PHOTOS.md#rail-fleet)에 닿는다. 가까운 정차 지점에서 시작하면 하늘색과 짙은 녹색의 전기기관차 뒤에 객차 네 량이 서 있다. 32초 뒤 출발하고 빈 화차와 짐을 실은 화차 여섯 량을 단 열차가 반대편에서 온다. 이 열차는 거리 풍경용이다. 승차 기능은 없다. 객차 수와 순서, 정차 시간, 운행 방향은 연출이다.
+
+Search for **Pyongyang Station** and walk around the clock tower building to the steel roof. Five broad steps lead up to the [platform by the Pyongui Line](NORTH_PHOTOS.md#rail-fleet). Start near a usable stop to see the blue and green electric with four passenger coaches. After a 32 second pause it departs. Six empty and loaded wagons later pass in the opposite direction. The trains are scenery. There is no boarding. The consist, sequence, dwell and direction are illustrative.
+
+북한 일반선이 화면에 들어올 때만 별도 차량과 운행 자료를 요청한다. OSM에서 표준궤와 전철화가 모두 확인되는 일반선 5,565구간을 선별하고 지상역 528곳의 가까운 선로에 정차 후보를 두었다. 역과 선로 사이가 72m를 넘거나 측선, 차량기지, 지하철, 경전철인 곳은 제외했다. 이 중 근처에 600m 이상 이어진 선로와 열차가 설 공간이 있어야 실제로 정차한다. 지형이 바뀌면 대차별 바퀴 위치를 다시 맞춘다. 지역별로 다른 운행 경로를 사용하고 기존 건널목 경보에 열차 위치를 전달한다.
+
+Only a visible northern conventional railway requests the fleet and service files. The index identifies 5,565 sections mapped with both standard gauge and electrification, with 528 candidate stop positions along nearby surface tracks. It excludes sidings, yards, subway and light rail stations and those over 72 m from a qualifying line. A train stops only where the nearby loaded track continues for at least 600 m and the whole train fits. Each bogie follows the track as terrain updates. The two regions have independent routes and pass positions to the existing level crossing warnings.
+
 ### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
 
 `옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
@@ -398,6 +408,7 @@ export OPENBLAS_NUM_THREADS=1
 python "$tools/sources.py"
 python "$tools/heights.py"
 python "$tools/streets.py"
+python "$tools/rail_service.py"
 python "$tools/trolley.py"
 python "$tools/terrain.py" --jobs 2
 python "$tools/regional_roofs.py"
@@ -418,6 +429,7 @@ python "$tools/transit.py"
 # 새 전차는 tram-cars.bin을 사용한다. cars.bin은 이전 탭용이다.
 # New game sessions use tram-cars.bin. Keep cars.bin for older open tabs.
 node "$tools/transit-models.mjs"
+node "$tools/rail-cars.mjs"
 node "$tools/trolley-model.mjs"
 node "$tools/trolley-profile.mjs"
 node "$tools/navigation.mjs"
