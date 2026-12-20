@@ -952,6 +952,17 @@ export function createAutopilot(X) {
         // if the gap can close within one second at the current speeds.
         let halfWidth = wid() * .5;
         if (!tau && car && o.ref.kind === 'bicycle') {
+          // A partial lane survey can move the planned centre sideways
+          // before the car has moved. Keep following a parallel rider
+          // while our actual front bumper still spans their path.
+          const ux = om[7], uz = om[8], align = fx * ux + fz * uz;
+          if (ov > 0 && align > .8) {
+            const dx = qx - c.pos.x - fx * hl, dz = qz - c.pos.z - fz * hl;
+            const gap = dx * ux + dz * uz - olen - abs(fz * ux - fx * uz) * halfWidth;
+            if (gap >= -1 && gap < S0 + ov * T_GAP &&
+                abs(dz * ux - dx * uz) <= align * halfWidth + ow + .25 &&
+                (!lead || gap < lead[0])) lead = [gap, ov, S0, o, 0];
+          }
           const lateral = ddz * rtx[bk] - ddx * rtz[bk];
           const turn = fz * rtx[bk] - fx * rtz[bk];
           const forward = fx * rtx[bk] + fz * rtz[bk];
