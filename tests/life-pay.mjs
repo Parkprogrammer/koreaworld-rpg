@@ -111,3 +111,12 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(day.nh, 0); assert.equal(night.nh, 4); assert.equal(night.won, Math.round(4 * 1.5 * night.rate / 10) * 10); assert.ok(/50 %/.test(night.t) && !/50 %/.test(day.t));
   assert.equal(workPay(n, 4).won, day.won, 'iv 없으면 가산 없음');
   console.log('night pay OK'); }
+// 휴일근로 가산(근로기준법 56조 2항): 공휴일 8시간까지 50 %, 넘으면 100 %
+{ const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' };
+  const a = workPay(n, 4, [[9, 13]], false), b = workPay(n, 4, [[9, 13]], true), c = workPay(n, 10, [[9, 19]], true), d = workPay(n, 4, [[22, 26]], true);
+  assert.equal(b.won, Math.round(4 * 1.5 * b.rate / 10) * 10); assert.equal(c.won, Math.round((10 + 4 + 2) * c.rate / 10) * 10); assert.equal(d.won, Math.round((4 + 2 + 2) * d.rate / 10) * 10);
+  assert.ok(b.hol && !a.hol && /공휴일/.test(b.t) && /공휴일/.test(d.t) && /\{5\}/.test(d.t));
+  const { holidayOf } = await import('../public/lib/kr-holidays.js');
+  globalThis.__game = { weekday: 3 }; assert.equal(workPay(n, 4, [[9, 13]]).hol, false, '요일 고정 판은 공휴일 아님'); delete globalThis.__game;
+  assert.equal(workPay(n, 4, [[9, 13]]).hol, !!holidayOf());
+  console.log('holiday pay OK'); }

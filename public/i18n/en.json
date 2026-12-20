@@ -15552,5 +15552,7 @@
 "하룻밤 묵기 (여관, 욕실 있는 1인실)": "Stay the night (inn, single room with bath)",
 "여관": "inn",
 "여인숙": "lodging house",
-"💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, {5} h between 10 PM and 6 AM paid 50 % more, model estimate)"
+"💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, {5} h between 10 PM and 6 AM paid 50 % more, model estimate)",
+"💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 공휴일 근무와 밤 10시~아침 6시 {5}시간 가산, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, holiday rate plus {5} h of night rate between 10 PM and 6 AM, model estimate)",
+"💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 공휴일 근무라 50 % 더, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, 50 % more for working a public holiday, model estimate)"
 }
