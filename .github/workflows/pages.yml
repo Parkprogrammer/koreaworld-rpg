@@ -22,6 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Keep the review notes and all game assets. Only the PR
+          # comparison screenshots are unused by the build and tests.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/design-principle/changes/**/*.png
           fetch-depth: 2
           persist-credentials: false
       # Gate this exact build before restoring any previously deployed chunks.

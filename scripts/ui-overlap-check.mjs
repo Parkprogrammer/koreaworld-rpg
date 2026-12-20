@@ -532,6 +532,9 @@ async function runPoss(pw, vp, lang) {
     }, [selected, choose]);
     res.how = (card ? 'card' : 'late card') + ' at frame ' + frame;
     if (verify) {
+      // The UI checks wait for live controls and world frames. Limit background
+      // simulation while Playwright drives the DOM on CPU-only runners.
+      if (process.env.CI) await p.evaluate(() => { window.__game.st.fpsCap = 8; });
       await checkJourney(p, touch, sample);
       if (!touch) await checkClockAndNews(p);
     } else await walkWithCitizen(p, touch, sample, setTag, selected, res);

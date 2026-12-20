@@ -32,6 +32,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Keep the review notes and all game assets. Only the PR
+          # comparison screenshots are unused by the build and tests.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/design-principle/changes/**/*.png
           persist-credentials: false
           fetch-depth: 2
       - uses: ./.github/actions/verify
@@ -56,6 +62,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Keep the review notes and all game assets. Only the PR
+          # comparison screenshots are unused by the build and tests.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/design-principle/changes/**/*.png
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

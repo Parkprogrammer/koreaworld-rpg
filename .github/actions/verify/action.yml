@@ -75,6 +75,7 @@ runs:
       if: inputs.mode == 'full' || steps.plan.outputs.ui == 'true'
       shell: bash
       env:
+        SWIFTSHADER_WEBGL_ONLY: '1'
         UI_AREAS: ${{ steps.plan.outputs.areas }}
       run: |
         if [[ -z "$(fc-list :lang=ko)" ]]; then
@@ -86,4 +87,4 @@ runs:
         else
           npx playwright install chromium --only-shell
         fi
-        npm run ui:verify -- --parallel
+        npm run ui:verify
