@@ -7,7 +7,7 @@
 const analysisEnabled = false;
 const unavailable = id => id === 'ai' && !analysisEnabled;
 const D = document, mkEl = (t, p, par) => { const e = D.createElement(t); if (p) Object.assign(e, p); par?.appendChild(e); return e; };
-const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } }, svJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } }, svJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
@@ -86,7 +86,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const sv = ldJ(KEY, {}), save = () => svJ(KEY, sv);
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
-  addEventListener('koop:body-save', save);
+  addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
   let owner = 0, chatU = null, typing = null;
   addEventListener('koop:body', () => {
     ++owner;
