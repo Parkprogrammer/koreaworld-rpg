@@ -19,9 +19,11 @@ export function bugeunri(b) {
   const surface=b.buckets[0];
   const start=surface.pos.length;
   let prev;
-  for(const [r,y,color] of [[1,-.89,'#5d763c'],[.72,-.22,'#6c803e'],[.53,-.04,'#788848'],
-      [.41,-.01,'#756040'],[.31,0,'#624633'],[0,0,'#49372a']]){
-    const row=ring(40,a=>point(7*r*cos(a)*(1+.096*sin(5*a)),y,5.6*r*sin(a)*(1+.12*cos(7*a))));
+  // Keep the raised part inside the existing obstacle. The outer row
+  // meets the paths below the local datum (park yOff = -0.25 m).
+  for(const [r,y,color] of [[1,-.89,'#5d763c'],[.76,-.48,'#6c803e'],[.64,-.082,'#788848'],
+      [.54,-.01,'#756040'],[.43,0,'#624633'],[0,0,'#49372a']]){
+    const row=ring(40,a=>point(5.05*r*cos(a)*(1+.036*sin(5*a)),y,3.72*r*sin(a)*(1+.045*cos(7*a))));
     if(prev) join(prev,row,()=>color);
     prev=row;
   }
@@ -52,7 +54,12 @@ export function bugeunri(b) {
     const fault=Math.max(0,sin(a*2))**5;
     const wear=r*(1+.043*sin(5*a)+.023*cos(11*a)+.014*sin(17*a+k)-.08*fault*(k===5));
     const z=2.6*wear*square(sin(a));
-    return [3.25*wear*square(cos(a)),h-.125*z+r*(.065*cos(3*a)+.035*sin(17*a+k)),z];
+    // Avoid radiating creases on the crown. Run the upper weathering
+    // across the slab in metres, leaving the broken lip intact.
+    const x=3.25*wear*square(cos(a));
+    const wearY=k<8 ? .065*cos(3*a)+.035*sin(17*a+k)
+      : .043*sin(1.9*x+1.3*z)+.019*sin(4.5*z-2.7*x)+.007*cos(9*x+6*z);
+    return [x,h-.125*z+r*wearY,z];
   }));
   const bounds=[0,1,2].map(j=>{
     const v=rows.flat().map(p=>p[j]);
@@ -63,7 +70,7 @@ export function bugeunri(b) {
   prev=null;
   for(const [k,ringPoints] of rows.entries()){
     const row=ringPoints.map(([x,y,z])=>point(6.5*scale(x,0)-3.25,y*2.6/bounds[1][1],5.2*scale(z,2)-2.6));
-    if(prev) join(prev,row,i=>granite(i,k,k<3?.34:k===5?.73:k<7?.83:1.21));
+    if(prev) join(prev,row,i=>k>=8 ? [.34,.297,.25] : granite(i,k,k<3?.34:k===5?.73:k<7?.83:1.21));
     prev=row;
   }
 
@@ -78,7 +85,9 @@ export function bugeunri(b) {
   for(const indices of groups.values()){
     const [x,y,z]=surface.pos.slice(indices[0],indices[0]+3);
     const mix=y<ground+.02 || y>ground+2.27 ? .99 : .67;
-    const tint=1+.18*sin(7*x+5*y)*cos(9*z-6*y)+.06*sin(29*z+17*x);
+    const tint=y>ground+2.10
+      ? 1+.14*sin(4*x+3*z)*cos(7*z-2*x)+.08*sin(11*z-9*x)
+      : 1+.18*sin(7*x+5*y)*cos(9*z-6*y)+.06*sin(29*z+17*x);
     for(const data of [surface.norm,surface.color]){
       for(let j=0;j<3;j++){
         const avg=indices.reduce((n,i)=>n+data[i+j],0)/indices.length;
