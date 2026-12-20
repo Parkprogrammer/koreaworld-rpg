@@ -66,7 +66,9 @@ HGP5는 중앙선에서 양쪽으로 차도를 넓힐 수 있는 거리를 따�
 
 중앙 승강장 끝 37곳은 양쪽에 서울시 이단 횡단보도가 있고 각각 B3 띠 두 개가 맞습니다. 네 띠의 자료가 그대로 있고 해당 쪽 두 띠가 노면에 그려졌을 때만 같은 방향의 추정 표시를 걷어냅니다. 옆 구역에 두 띠가 모두 있는 경우에는 반대쪽 쌍도 확인합니다. 다른 등록점 근처의 표시는 그 골목의 횡단보도가 그려질 때까지 남깁니다.
 
-큰길 바깥쪽으로만 난 골목 앞뒤로 정밀도로의 중앙버스차로가 12 m 이상 이어지면 갓길 선만 엽니다. 다른 도로가 가로지르면 교차로 처리를 유지합니다. 골목 양옆의 긴 자동 생성 횡단보도는 양쪽 차선이 맞고 등록점, 정지선, 실측 횡단보도와 짧은 횡단보도가 모두 없을 때만 쌍으로 걷어냅니다. 도로 또는 측량 자료가 바뀌면 다시 계산해야 합니다.
+큰길 바깥쪽으로만 난 골목 앞뒤로 정밀도로의 중앙버스차로가 12 m 이상 이어지면 갓길 선만 엽니다. 다른 도로가 가로지르면 교차로 처리를 유지합니다. 골목 양옆의 긴 자동 생성 횡단보도는 양쪽 차선이 맞고 등록점, 정지선, 실측 횡단보도와 짧은 횡단보도가 모두 없을 때 쌍으로 걷어냅니다.
+
+골목 입구에 일단 횡단보도 한 곳만 등록된 경우에는 정지선이 중앙선 어느 쪽에 있는지 확인합니다. 큰길을 건넌다는 근거가 없으면 골목의 B3를 먼저 찾습니다. B3가 빠진 곳은 골목 폭과 3.6 m 구간의 양 끝으로 방향과 길이를 추정하고, 휘어진 도로에서 가운데 지점의 오차가 20 cm를 넘거나 큰길을 침범하면 그 자리를 피합니다. 이렇게 맞춘 18곳과 B3가 있는 4곳에서는 같은 높이의 노면에 골목 횡단보도가 실제로 그려져야 큰길의 중복 표시를 지웁니다. 폭 6 m 미만 골목은 기존 SXWK가 큰길에 붙인 표시도 확인합니다. 도로 또는 측량 자료가 바뀌면 다시 계산해야 합니다.
 
 골목 12곳은 등록점을 도로에 맞추고 큰길을 침범하지 않는 가장 가까운 곳을 찾습니다. 국민연금 북부지사 근처 한 곳은 항공사진에서 횡단보도를 확인했지만 두 자료에는 없습니다. 이곳의 중심은 OSM 도로의 첫 번째 분기 후 정점으로 추정했습니다. 골목 폭은 지형에 맞춰 자르기 전의 도로에서 읽고 실제 노면에 표시가 이어지는지 검사합니다.
 
@@ -280,7 +282,9 @@ Five crossings near Gangdong Station, Gangseo Health Center, Gwangjang Junction 
 
 At 37 platform ends, each of two registered split crossings agrees with two B3 bands. Require all four source bands and a painted pair on the relevant side before retiring a parallel estimate. If both bands fall in the adjacent tile, check the opposite pair locally. Keep estimates near other registered points until their side street crossing has been drawn.
 
-Where a side street runs outward and a surveyed median bus lane continues for at least 12 m on each side, open only the kerb line. An intersecting through street can still clear the junction. Retire paired long estimates only where both sides fit and no register point, stop bar, measured crossing or short crossing protects them. Rebuild after changes to roads or survey geometry.
+Where a side street runs outward and a surveyed median bus lane continues for at least 12 m on each side, open only the kerb line. An intersecting through street can still clear the junction. Retire paired long estimates where both sides fit and no register point, stop bar, measured crossing or short crossing protects them.
+
+For a single registered crossing at a street mouth, check which carriageway each stop bar serves. If there is no evidence of a walk across the avenue, look for an existing B3 on the branch. Where B3 is missing, estimate the band from the street width and the chord over its 3.6 m depth. Reject positions that enter the through lanes or deviate from the bend by more than 20 cm at the midpoint. At 18 estimated and four measured sites, remove conflicting marks only once this crossing reaches the same deck. On branches narrower than 6 m, also check for SXWK points snapped to the avenue. Rebuild after changes to roads or survey geometry.
 
 Fit 12 registered side crossings to the nearest clear position outside the through lanes. A further crossing by the northern National Pension Service office is visible in aerial imagery but absent from both registers. Its estimated centre uses the first OSM road node beyond the junction. Read widths from the uncut road and verify continuous coverage on the actual terrain triangles.
 

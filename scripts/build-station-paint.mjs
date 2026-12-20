@@ -11,7 +11,7 @@ import {hdNear,hdChunk} from '../public/traffic-ext/hd-roads.js';
 import {samseongGuides} from './lib/samseong-guides.mjs';
 import {registeredWalks,platformWalks,accessOffset} from './lib/platform-walks.mjs';
 import {medianWalks} from './lib/median-walks.mjs';
-import {throughStreets} from './lib/through-streets.mjs';
+import {throughStreets,sideCrossing} from './lib/through-streets.mjs';
 
 const {abs,hypot,min,max,round}=Math;
 const local=([lon,lat])=>{
@@ -456,6 +456,13 @@ for(const [key,city] of registeredWalks(registry.values())) {
     }
   }
   const arms=throughStreets(ch.roads,hd,city);
+  for(const row of arms) {
+    const band=sideCrossing(row,ch,hd,city);
+    if(!band)continue;
+    const [x,z]=band;
+    if(Math.floor(x/500)!==tx || Math.floor(z/500)!==tz || tunnels.some(t=>inside(t,x,z)))continue;
+    if(!tiles[key]?.walks?.some(([a,b])=>hypot(a-x,b-z)<6))row.push(band);
+  }
   if(arms.length)streets[key]=[streetSignature(ch,hd),...arms];
 }
 assert.ok(Object.keys(streets).length>=90,'missing bus median coverage');

@@ -36,27 +36,40 @@ export function cycleStrips(hd,bands,paint) {
 
 // At an outward T the worker can infer two crossings of the avenue
 // facing away from the node. Retire only the matched pair of long
-// estimates. A short explicit crossing or a lone pad keeps both sides.
-export function streetPads(approaches,pads,remove,retire) {
-  for(const {x,z,u,v,first,next,lo,hi,nearest,y,keep} of approaches) {
-    if(keep || !first || !next || lo> -3 || hi<3 || nearest>4)continue;
+// estimates unless a registered side crossing reached this same deck.
+export function streetPads(approaches,pads,remove,retire,bands) {
+  for(const {x,z,u,v,side,first,next,lo,hi,nearest,y,keep,mark} of approaches) {
+    if(!first || !next)continue;
+    const fitted=lo<=-3 && hi>=3 && nearest<=4;
+    const band=mark && bands?.find(b=>hypot(b.x-mark[0],b.z-mark[1])<.05 && abs(u*b.u+v*b.v)<.53);
+    if(!band && (keep || mark || !fitted))continue;
     const pair=[];
     for(const pad of pads) {
       const {dx,dz,hw}=pad,dot=dx*u+dz*v;
       if(remove.has(pad.i) || abs(dot)<.95)continue;
       const X=pad.x+1.8*dx-x,Z=pad.z+1.8*dz-z,t=X*u+Z*v,s=Z*u-X*v;
-      if(abs(t)>12 || abs(s)>hw+1 || abs(pad.y+1.8*pad.dy-y)>.75+.06*abs(t))continue;
+      const h=pad.y+1.8*pad.dy;
+      if(abs(t)>12 || abs(s)>hw+1 || fitted && abs(h-y)>.75+.06*abs(t))continue;
+      if(band) {
+        // Inferred pads begin 6 m from the T. The 3.6 m SXWK mark
+        // can also snap to the T if the arm is too narrow for SXWK.
+        if(h<band.lo-.6 || h>band.hi+.6 || abs(s)>.7 || abs(dot)<.985 ||
+            abs(hw-(t>0?next:first).w/2)>.4)continue;
+        const inferred=pad.len>=6 && abs(t*dot-7.8)<.3;
+        if(fitted && (inferred || side?.w<6 && abs(pad.len-3.6)<.02 && abs(t)<1.25))retire(pad);
+        if(fitted || !inferred)continue;
+      }
       if(pad.len<6) {
         pair.length=0;
         break;
       }
-      const side=+(t>0);
-      if(abs(s)>1.5 || t*dot<5 || abs(t)>11 || abs(hw-(side?next:first).w/2)>1.8)continue;
-      if(pair[side]) {
+      const end=+(t>0);
+      if(abs(s)>1.5 || t*dot<5 || abs(t)>11 || abs(hw-(end?next:first).w/2)>1.8)continue;
+      if(pair[end]) {
         pair.length=0;
         break;
       }
-      pair[side]=pad;
+      pair[end]=pad;
     }
     if(pair[0] && pair[1])for(const pad of pair)retire(pad);
   }

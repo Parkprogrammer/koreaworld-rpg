@@ -56,7 +56,7 @@ export async function platformWalks(registry,lookup) {
 // Keep a short side-street crossing out of the adjacent through lanes.
 // Test its outside corners and centre against the pavement on both
 // carriageways. Unmarked service roads also pass beneath the sidewalk.
-export function accessOffset(ch,x,z,u,v,w,h,service) {
+export function accessClearance(ch,x,z,service=false) {
   const distance=(a,b,x,z,X,Z)=>{
     const p=X-x,q=Z-z,l=p*p+q*q,t=l?Math.min(1,Math.max(0,((a-x)*p+(b-z)*q)/l)):0;
     return hypot(a-x-t*p,b-z-t*q);
@@ -69,8 +69,11 @@ export function accessOffset(ch,x,z,u,v,w,h,service) {
       if(distance(x,z,...a)<width/2+14)nearby.push([...a,width/2+(service?3.2:.3)]);
     }
   }
-  for(let i=0;i<=50;i++)for(const t of [i*.1,-i*.1]) {
-    if([-h,h].every(d=>[-w,0,w].every(s=>nearby.every(([a,b,A,B,q])=>
-      distance(x+u*(t+d)+s*v,z+v*(t+d)-s*u,a,b,A,B)>q))))return t;
-  }
+  return (x,z,u,v,w,h)=>[-h,0,h].every(d=>[-w,0,w].every(s=>nearby.every(([a,b,A,B,q])=>
+    distance(x+u*d+s*v,z+v*d-s*u,a,b,A,B)>q)));
+}
+export function accessOffset(ch,x,z,u,v,w,h,service) {
+  const clear=accessClearance(ch,x,z,service);
+  for(let i=0;i<=50;i++)for(const t of [i*.1,-i*.1])
+    if(clear(x+u*t,z+v*t,u,v,w,h))return t;
 }

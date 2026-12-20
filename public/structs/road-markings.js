@@ -736,8 +736,8 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     const {col,detail,pos,uv}=road;
     if(!fitted)openRings({col,detail,pos},portals,limit);
     const data=collect();
-    const streets=data?.streets?.map(([id,i,j,x,z,u,v,dist,keep])=>({
-      side:ways[id],first:ways[i],next:ways[j],x,z,u,v,dist,keep,
+    const streets=data?.streets?.map(([id,i,j,x,z,u,v,dist,keep,mark])=>({
+      side:ways[id],first:ways[i],next:ways[j],x,z,u,v,dist,keep,mark,
       lo:Infinity,hi:-Infinity,nearest:Infinity
     }));
     if(streets)data.approaches=streets;

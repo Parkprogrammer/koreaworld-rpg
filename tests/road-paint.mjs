@@ -10,9 +10,9 @@ import { compileMedian, compileSplit, compileCorridor, compileApproach } from '.
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges,deckPaint,setPaint,stationSignature,streetSignature,medianSignature } from '../public/structs/road-paint.js';
-import { STATIONS, SAMSEONG, PLATFORM_WALKS } from '../public/structs/station-paint.js';
+import { STATIONS, SAMSEONG, PLATFORM_WALKS, SIDE_STREETS } from '../public/structs/station-paint.js';
 import { platformPads, streetPads } from '../public/traffic-ext/crossing-paint.js';
-import { throughStreets } from '../scripts/lib/through-streets.mjs';
+import { throughStreets, sideCrossing } from '../scripts/lib/through-streets.mjs';
 import { medianWalks } from '../scripts/lib/median-walks.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
@@ -120,22 +120,24 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw,hd=undefin
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
 }
+const midblock=new Map();
 // Yongsan Station. Replay the client's actual SXWK stream and inspect only
 // the indexed faces, including where the bus lane slopes across the DEM.
 {
   const bytes=Buffer.from(ab('data/seoul-crossings.bin'));
   assert.ok(fitStationCrossings(bytes).equals(bytes),'station crossing bake is current');
-  const xw=[],before=[Buffer.from(bytes.subarray(0,10))];
+  const before=[Buffer.from(bytes.subarray(0,10))];
   for(let q=10;q<bytes.length;q+=14) {
     const x=bytes.readInt32LE(q)/10,z=bytes.readInt32LE(q+4)/10;
     if(!(x===-1077.2 && z===4165.7 || x===-1057.8 && z===4200.6))before.push(bytes.subarray(q,q+14));
-    if(Math.floor(x/500)!==-3 || Math.floor(z/500)!==8)continue;
+    const key=Math.floor(x/500)+','+Math.floor(z/500);
+    if(!midblock.has(key))midblock.set(key,[]);
     const u=bytes.readInt16LE(q+8)/1e4,v=bytes.readInt16LE(q+10)/1e4;
-    xw.push(x-u*1.8,z-v*1.8,u,v,bytes[q+12]/10,bytes[q+13]);
+    midblock.get(key).push(x-u*1.8,z-v*1.8,u,v,bytes[q+12]/10,bytes[q+13]);
   }
   before[0].writeUInt32LE(before.length-1,6);
   assert.deepEqual(fitStationCrossings(Buffer.concat(before)),bytes,'repeatable bake, all other rows unchanged');
-  for(const marks of [null,Float32Array.from(xw)]) {
+  for(const marks of [null,Float32Array.from(midblock.get('-3,8'))]) {
     const {pos,uv,detail:d,idx}=await build(-3,8,{xw:marks});
     const g=new BufferGeometry();
     g.setAttribute('position',new BufferAttribute(pos,3));
@@ -714,9 +716,9 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   assert.equal(streets(side,{...hd,crossings:[[9,0,1,0,6,2]]})[0].at(-1),1);
   const mouth={x:0,z:0,u:1,v:0,first:main[0],next:main[1],lo:-8,hi:8,nearest:1,y:4};
   const pads=[-1,1].map(dx=>({i:dx,x:6*dx,z:0,dx,dz:0,hw:7,len:12.2,y:4,dy:0}));
-  function retired(rows=pads,changes={}) {
+  function retired(rows=pads,changes={},bands=[]) {
     const gone=[];
-    streetPads([{...mouth,...changes}],rows,new Set(),p=>gone.push(p.i));
+    streetPads([{...mouth,...changes}],rows,new Set(),p=>gone.push(p.i),bands);
     return gone;
   }
   assert.deepEqual(retired(),[-1,1]);
@@ -725,6 +727,51 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   assert.deepEqual(retired([pads[0],{...pads[1],y:9}]),[]);
   assert.deepEqual(retired(pads,{keep:1}),[]);
   assert.deepEqual(retired(pads,{lo:1}),[]);
+  const city=[[0,8,'일단']],arm=streets(side,hd,city)[0],ch={roads:[...main,side]};
+  const fit=(d=hd,c=city)=>sideCrossing(arm,ch,d,c);
+  const [x,z,u,v,w]=fit();
+  assert.ok(!x && z>9 && z<10 && !u && v===1 && w===3);
+  assert.deepEqual(fit({...hd,stops:[[10,-7,10,-10]]}),fit());
+  assert.equal(fit({...hd,stops:[[10,-7,10,3]]}),undefined);
+  assert.equal(fit({...hd,stops:[[-3,11,3,11]]}),undefined);
+  assert.equal(fit(hd,[...city,[7,2,'일단']]),undefined);
+  assert.equal(fit(hd,[[0,8,'이단']]),undefined);
+  assert.deepEqual(fit({...hd,crossings:[[0,8,0,1,3,2]]}),[0,8]);
+  assert.equal(fit({...hd,crossings:[[0,8,1,0,3,2]]}),undefined);
+  const guard={keep:1,side:{w:5},mark:[x,z]},band={x,z,u,v,lo:4,hi:4.2};
+  const snapped={...pads[1],i:3,x:-1.8,len:3.6};
+  assert.deepEqual(retired([...pads,snapped],guard),[]);
+  assert.deepEqual(retired([...pads,snapped],guard,[band]),[-1,1,3]);
+  assert.deepEqual(retired([snapped],{...guard,side},[band]),[]);
+  assert.deepEqual(retired([pads[1]],{...guard,nearest:9},[band]),[]);
+  assert.deepEqual(retired(pads,guard,[{...band,lo:7,hi:8}]),[]);
+  assert.deepEqual(retired(pads,guard,[{...band,u:1,v:0}]),[]);
+}
+// Replay every guarded T with the same SXWK points the worker sees.
+// Inspect pedestrian paths so a duplicate invisible to the road shader
+// cannot direct pedestrians across the bus median.
+{
+  let measured=0,added=0;
+  for(const [key,[,...arms]] of Object.entries(SIDE_STREETS)) {
+    const fitted=arms.filter(row=>row[9]);
+    if(!fitted.length)continue;
+    const [tx,tz]=key.split(',').map(Number);
+    const paths=liveWalks(await build(tx,tz,{xw:Float32Array.from(midblock.get(key)||[])}));
+    for(const [,,,x,z,u,v,,,[X,Z,,,w]] of fitted) {
+      const near=paths.filter(p=>Math.hypot(p.x-X,p.z-Z)<.05);
+      assert.equal(near.length,1,'one crossing at '+[X,Z]);
+      const [walk]=near;
+      assert.ok(Math.abs(u*walk.ux+v*walk.uz)>.84);
+      if(w) {
+        assert.ok(Math.abs(walk.w-w)<.01);
+        added++;
+      } else measured++;
+      assert.ok(!paths.some(p=>Math.hypot(p.x-x,p.z-z)<9 &&
+        Math.abs(p.ux*u+p.uz*v)<.15),'no false crossing on the avenue at '+[x,z]);
+    }
+  }
+  assert.equal(measured,4);
+  assert.equal(added,18);
 }
 // The central lanes west of the Sinchon platforms were missing even
 // where the A4 polygons show neither a platform nor a traffic island.

@@ -301,8 +301,16 @@ function clearJunction({pos,col,detail},deckStart,edges,pads,retire) {
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.survey?.paths?.length)) return stats;
-  const {walks,edges,sides,perimeters,duplicates}=hd.station||{};
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
+  const {edges,perimeters,duplicates}=hd.station||{};
+  let {walks,sides}=hd.station||{};
+  // An existing B3 band carries only its centre. Append a full fitted
+  // band only while the original street and median signature matches.
+  for(const row of hd.streets||[])if(row[9]?.length>2) {
+    const mark=row[9];
+    walks=(walks||[]).concat([mark]);
+    sides=(sides||[]).concat([[mark[0],mark[1],2*mark[4]]]);
+  }
   const walkBoxes=edges?(walks||[]).concat(edges):walks;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
@@ -769,9 +777,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     // Internal junction links must not each grow a second zebra. Only
     // retire the estimates after the entire measured perimeter is present.
-    if(count===walks.length && hd.station.works)
+    if(count===walks.length && hd.station?.works)
       clearJunction(road,deckStart,hd.station.works.bounds.map(([x,z,u,v,w])=>({x,z,u,v,w})));
-    if(count===walks.length && hd.station.junction) {
+    if(count===walks.length && hd.station?.junction) {
       const [x,z,r]=hd.station.junction;
       for(const pad of pads)if(pad.len>3.61 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<r)retire(pad);
     }
@@ -782,7 +790,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
-    if(key==='bumps' && hd.station) {
+    if(key==='bumps' && (hd.station || walks)) {
       if(walks)stationWalks();
       // The owning tile paints the entire pair. Clip only the stripe
       // clearances on the confirmed continuation in the adjacent tile.
@@ -871,7 +879,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
   }
   if(hd.survey?.platforms?.length)platformPads(hd,bands,pads,remove,retire);
-  if(hd.approaches)streetPads(hd.approaches,pads,remove,retire);
+  if(hd.approaches)streetPads(hd.approaches,pads,remove,retire,bands);
   alignCrossings(out,bands);
   if(hd.survey?.bikes?.length)cycleStrips(hd,bands,(x,z,u,v,w,h,adjacent)=>{
     const pending=[],first=out.idx.length;
