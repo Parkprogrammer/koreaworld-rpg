@@ -1274,6 +1274,38 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='sunan'){
+    const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);
+    // Walk along each level, sample both edges of the road and measure
+    // the step from the two lanes to the sloping departure pavement.
+    let previous;
+    for(let i=0;i<=470;i++){
+      const u=-31+i*.2,z=52.95+u*.0037,[x0,z0]=world(p,u,z);
+      const deck=floor.surfaceAt(x0,z0);
+      assert.ok(deck-p.y>3.48 && deck-p.y<6.2,'Airport ramp '+u);
+      if(previous!=null)assert.ok(Math.abs(deck-previous)<.04);
+      previous=deck;
+      assert.ok(!nearby.push({x:x0,z:z0},.35,p.y+.5),'Passage below departures '+u);
+      for(const s of [-1,1]){
+        const [a,b]=world(p,u,z+s*3.71);
+        const h=nearby.roofAt(a,b,deck,.32);
+        assert.ok(h>=deck-.014&&h<deck+.226,'Departures kerb '+[u,s,h,deck]);
+        assert.ok(!nearby.push({x:a,z:b},.35,h+.5),'Upper path '+[u,s]);
+        const [cx,cz]=world(p,u,z+s*2.85);
+        assert.ok(!nearby.push({x:cx,z:cz},.37,deck+.5),'Blocked departures '+[u,s]);
+      }
+    }
+    const [far,near]=counts.get(p.key);
+    assert(far<4500*3 && near<28000*3 && near>far*3);
+    assert.equal(p.walks.length,24);
+    for(const [u,v] of [[-4.63,-79.84],[-.64,-98.23],[-8.62,-98.23],[-14.33,-76.33]]){
+      const [x,z]=world(p,u,v);
+      assert.equal(local.deck(x,z),p.y);
+      assert(nearby.push({x,z},.3,p.y+.45),'Missing landing gear or tractor');
+    }
+    await crossSite(p,nearby,[[-39,-57,0],[67,-57,0]]);
+    await crossSite(p,nearby,[[-28,-110,0],[-28,-76,0]]);
+  }
   if(p.key==='pohangPlaza'){
     const name='KP plaza cyclists',pos={x,z};
     for(let i=0;i<80&&!scene.getObjectByName(name);i++)

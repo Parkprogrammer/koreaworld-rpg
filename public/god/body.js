@@ -123,7 +123,9 @@ export function skillsOf(n) {
 //   기반산업은 농림어업 244, 광업 524, 전기가스 699, 수도하수 411이 섞인 묶음이라 수도하수 값으로 둠(추정)
 export const IND_PAY = { 기반산업: 411, 제조: 488, 건설: 324, 도소매: 328, 운수: 355, 음식숙박: 188, 정보통신: 517, 금융: 777, 부동산: 299, 전문서비스: 447, 사업지원: 252, 공공행정: 430, 교육: 418, 보건복지: 276, 여가: 295, 개인서비스: 229 };
 export const IND_ALL = 375;
-export const indPayK = n => { const k = String(n?.occupation || '').split(' ')[0]; return IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
+// 농림어업 직업(ko-personas '기반산업 농림어업')은 묶음 값 대신 같은 자료의 농림어업 평균 244
+export const IND_AGRI = 244;
+export const indPayK = n => { const o = String(n?.occupation || '').split(' '), k = o[0]; return k === '기반산업' && o[1] === '농림어업' ? IND_AGRI / IND_ALL : IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
 // 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
 //   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
@@ -134,7 +136,10 @@ export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36
 export const CIVIL = /^공공행정 |공무원|경찰|소방/;
 // 자영업자(가게 사장 등): 연말정산(근로소득), 직장 건강보험료 정산, 회사 명절 상여는 임금 근로자만의 일이라 받지 않는다.
 //   자영업자는 5월 종합소득세 신고로 정산하지만 그 분포 자료가 없어 넣지 않음(단순화). 4대 보험 몫은 임금 근로자 식 그대로(추정)
-export const SELF = /사장|자영업|개인사업/;
+// 농림어업 직업(ko-personas '기반산업 농림어업')도 대부분 자기 농사를 짓는 비임금 근로자라 같이 본다: 2025 상반기 지역별고용조사
+//   농림어업 취업자 약 1,420천 명 중 임금근로자 90천 명(6 %). 6 % 임금 근로자는 넣지 않음(단순화)
+export const FARM = /농림어업/;
+export const SELF = /사장|자영업|개인사업|농림어업/;
 const wageJob = n => earns(n) && !SELF.test(n?.occupation || '');
 /** 20일에 돈이 들어오는 시민(생계급여 또는 공무원) */
 export const pays20 = (n, t = Date.now()) => onLivelihood(n, t) || (earns(n) && CIVIL.test(n?.occupation || ''));

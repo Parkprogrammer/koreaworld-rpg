@@ -11721,6 +11721,8 @@
   "{0} 후 {1} 이동": "{0}, then continue {1}",
   "나들목": "Interchange",
   "도착": "Arrive",
+  "도 착": "Arrivals",
+  "출 발": "Departures",
   "목적지": "Destination",
   "분기점": "Junction",
   "오른쪽 방향": "Bear right",
@@ -15572,5 +15574,8 @@
   "청주 문화제조창 본관": "Cheongju Culture Factory Main Hall",
   "👪 부모님": "👪 Parents",
 "👪 이번 달 용돈이 들어왔어요": "👪 This month's allowance has arrived",
-"이번 달 용돈 {n} 가운데 저축 {s}를 빼고 {v}을 보내 주셨어요.": "Your parents sent {v} of this month's {n} allowance, after {s} put into savings."
+"이번 달 용돈 {n} 가운데 저축 {s}를 빼고 {v}을 보내 주셨어요.": "Your parents sent {v} of this month's {n} allowance, after {s} put into savings.",
+"🌾 농사 수입": "🌾 Farm income",
+"🌾 이번 달 농사 수입을 정리했어요": "🌾 Settled this month's farm income",
+"이번 달 농사로 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance and tax (rough) {n}, {s} went to savings and {v} moved to the living account."
 }
