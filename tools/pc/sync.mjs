@@ -7,6 +7,7 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync,
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { python } from '../../scripts/lib/python.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const shared=['src','public','data','world.json','package.json','package-lock.json','scripts/lib'];
@@ -98,7 +99,7 @@ function build(folder,name) {
   const task=targets[name].task;
   if (process.env.npm_execpath) execute(folder,process.execPath,[process.env.npm_execpath,'run',task]);
   else execute(folder,'npm',['run',task]);
-  if (name==='unreal') execute(folder,process.env.PYTHON || 'python3',
+  if (name==='unreal') execute(folder,python,
     ['-B','apps/unreal/BuildTools/prepare.py','verify']);
 }
 

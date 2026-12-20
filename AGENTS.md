@@ -40,7 +40,7 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 - A simulation change includes its replay, migrations and parity checks. Preserve opaque future fields or fail before writing. An optional native feature with gameplay effects must have a shared command and result or stay in an explicitly isolated experiment. Keep artistic detail and PC performance settings out of saves.
 - For life and save work, follow [body ownership](docs/GOD-BODY.md) and the [offline checks](docs/CLIENTS.md#life). Test the same actor before and after a switch, reload and conflicting edit. Use synthetic data. Keep private player records out of builds and commits.
 - For PC scene changes, stage both clients from source. Run `npm run pc:unreal` and `npm run test:unreal` for the pack and reader. Test the actual editor separately. For the preview use `npm run pc:native` and `npm run test:pc-native`. Exercise base-only, missing optional art, mixed detail and full art. Report which engines and platforms actually ran. Never auto-publish assets or copy output into the live web client.
-- Treat the [whole game](docs/PC-WORLD.md#english) as the compatibility target. Beon is one regression scene. For a new game command, test a replay, reload, cancellation and the active character, including a non-Seoul case when geography matters. Add a fallback to the model pipeline before optional art. For the PC link run `npm run test:world`, then `npm run pc:world` and `npm run pc:world:check` when gameplay changes. Only one session may apply a command. Keep private sessions and developer inputs out of Shipping.
+- Treat the [whole game](docs/PC-WORLD.md#english) as the compatibility target. Beon is one regression scene. For a new game command, test a replay, reload, cancellation and the active character, including a non-Seoul case when geography matters. Add a fallback to the model pipeline before optional art. For the PC link run `npm run test:pc-world`, then `npm run pc:world` and `npm run pc:world:check` when gameplay changes. Only one session may apply a command. Keep private sessions and developer inputs out of Shipping.
 
 ## 2. Honest claims
 
@@ -154,7 +154,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 시뮬레이션 변경에는 재생 사례, 이전 절차, 양쪽 결과 대조를 포함합니다. 미래 형식은 보존하거나 쓰기 전에 중단합니다. PC에서 먼저 만든 기능이 게임 결과에 영향을 주면 공유 명령과 결과를 구현하거나 별도 실험으로 격리합니다. 에셋 단계와 PC 성능 설정은 세이브와 분리합니다.
 - 생활과 저장 작업은 [인물별 소유 범위](docs/GOD-BODY.md)와 [오프라인 변환 검사](docs/CLIENTS.md#life)를 따릅니다. 가상 자료로 인물 전환, 새로고침과 동시 변경을 확인합니다. 개인 저장 기록은 빌드와 커밋에 넣지 않습니다.
 - PC 장면을 바꾸면 원본에서 양쪽을 다시 준비합니다. `npm run pc:unreal`, `npm run test:unreal`로 팩과 판독기를 확인하고 실제 언리얼 에디터는 따로 검증합니다. 검증판은 `npm run pc:native`, `npm run test:pc-native`로 확인합니다. 기본만 설치, 선택 파일 누락, 일부 교체, 전체 교체를 시험합니다. 실행한 엔진과 운영체제를 구분해 기록합니다. 생성물을 운영 웹판에 자동 반영하지 않습니다.
-- 호환 범위는 [게임 전체](docs/PC-WORLD.md#한국어)입니다. 번동은 고정 검증 구역입니다. 새 명령을 만들면 재생, 재시작, 취소, 현재 몸을 검사하고 지역 차이가 있으면 서울 밖도 확인합니다. 모델 변환은 기본형부터 연결합니다. PC 연결은 `npm run test:world`로, 플레이 변경은 `npm run pc:world`와 `npm run pc:world:check`로 확인합니다. 명령을 적용하는 세션은 하나만 둡니다. 임시 세션과 개발 입력은 Shipping에서 제외합니다.
+- 호환 범위는 [게임 전체](docs/PC-WORLD.md#한국어)입니다. 번동은 고정 검증 구역입니다. 새 명령을 만들면 재생, 재시작, 취소, 현재 몸을 검사하고 지역 차이가 있으면 서울 밖도 확인합니다. 모델 변환은 기본형부터 연결합니다. PC 연결은 `npm run test:pc-world`로, 플레이 변경은 `npm run pc:world`와 `npm run pc:world:check`로 확인합니다. 명령을 적용하는 세션은 하나만 둡니다. 임시 세션과 개발 입력은 Shipping에서 제외합니다.
 
 ## 2. 정직한 주장
 
