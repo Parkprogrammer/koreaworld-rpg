@@ -995,6 +995,20 @@ export function createAutopilot(X) {
       const car = o.kind === 0, om = car ? o.ref.motion : null, ov = car ? om[1] : 0, vx = car ? om[7] * ov : 0, vz = car ? om[8] * ov : 0;
       const ow = car ? o.ref.wid * 0.5 : o.r, olen = car ? o.ref.len * 0.5 : o.r;
       if (abs(o.y - c.pos.y) > 3.5) return;
+      // 분기에서 앞차와 다른 길로 가는 자전거도 회전 중인 차의 앞 모서리에 닿을 수 있다.
+      // 차간 시간 안에 따라잡으면 현재 조향으로 그릴 원호와 차체를 진행 방향의 법선에 투영한다.
+      if (inJ && car && o.ref.kind === 'bicycle') {
+        const dx = o.x - c.pos.x, dz = o.z - c.pos.z, along = dx * fx + dz * fz;
+        const ahead = vx * fx + vz * fz, closing = v - ahead;
+        if (ahead > 0 && along > hl + ow && along < T_GAP * closing) {
+          const t = along / closing, angle = -steer * v * t / wb / (1 + v / 30);
+          const side = (dz + vz * t) * fx - (dx + vx * t) * fz;
+          const sweep = angle ? v * t * (1 - cos(angle)) / angle : 0;
+          const half = abs(cos(angle)) * wid() * .5 + abs(sin(angle)) * hl;
+          if (side * angle > 0 && abs(side - sweep) < half + ow + .25)
+            stops.push([along - hl - olen, ahead, S0, o]);
+        }
+      }
       // 예외로 다른 진입로에서 같은 출구로 먼저 들어오는 빠른 차에는 양보한다.
       // 두 차의 상대속도로 최근접 시각을 구한다. 높이가 다른 교량은 위에서 제외했다.
       if (inJ && car && ov > spd + 3 && o.ref.edge !== e && o.ref.nx && o.ref.nx === AP.path[AP.k + 1]) {

@@ -431,6 +431,42 @@ try {
     }
     piers.length = 0;
   }
+  // 여의도 분기에서는 자전거가 직진할 때 차가 회전하며 앞 모서리로 접촉했다.
+  // 분기 직전의 위치, 속도와 조향에서 시작해 실제 지도와 범퍼 판정으로 확인한다.
+  if (!only || only.includes('여의도분기')) {
+    await traffic.prepareAutopilot();
+    const start = { id: 'sedan_c', pos: new THREE.Vector3(-1989.226, 0, 5845.765), yaw: 4.16033, speed: 12.479, steer: -.06109 };
+    piers.length = 0;
+    loadAround(start.pos.x, start.pos.z);
+    // 단독 실행에서도 시작 위치의 정밀도로지도와 연석을 준비한다.
+    st.car = { ...start, pos: start.pos.clone(), speed: 0 };
+    st.pos.copy(start.pos);
+    traffic.onTeleport(st.pos);
+    for (let i = 0; i < 30; i++) {
+      traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] });
+      if (i % 5 === 0) await new Promise(setImmediate);
+    }
+    for (const hz of [30, 60]) for (const offset of [-.1, 0, .1]) {
+      const car = { ...start, pos: start.pos.clone() };
+      const rider = { on: true }, bikes = bikeObstacles([rider]);
+      const pilot = createAutopilot({ ...traffic.apm.X, st: { mode: 'drive', car },
+        sig: () => 0, obs(x, z, r, add) { bikes(x, 0, z, r, add); } });
+      await new Promise(setImmediate);
+      assert.ok(pilot.set(true, -3177, 5871));
+      const dt = 1 / hz, dx = 3 / Math.sqrt(13), dz = 2 / Math.sqrt(13), speed = 5.124;
+      const advance = s => bikePose(rider, -1982.339 + dx * s, 0, 5855.210 + dz * s, dx, dz, speed);
+      advance(offset * speed);
+      let yielded = false;
+      for (let i = 0; i < 2.4 * hz; i++) {
+        pilot.update(dt);
+        if (pilot.AP.why?.[3]?.ref === rider.obstacle.ref) yielded = true;
+        stepCar(car, spec, dt);
+        advance(((i + 1) * dt + offset) * speed);
+        assert.ok(!touch(drivingBody(car, spec), rider.obstacle, .52, dt, dx * speed, dz * speed), '여의도 분기 자전거 접촉 ' + [hz, offset]);
+      }
+      assert.ok(yielded && pilot.AP.k > 0 && car.speed > 0, '자전거에 양보하며 분기로 진입');
+    }
+  }
   // 원효대교, 이촌동. 실제 그래프의 고가와 하부 분기에서 Z의 계획과
   // 조향을 확인한다. 평면 시험이므로 주변 차량과 지형 판정은 제외한다.
   if (!only || only.includes('한강분기')) {
