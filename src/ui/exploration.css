@@ -238,6 +238,14 @@ body.explore:not(.photo-mode) #life-pill { display: grid; grid-template-columns:
   background: linear-gradient(to right,var(--c) var(--v),#ffffff52 var(--v)); box-shadow: 0 1px 3px #000b; }
 .mb-touch.explore #life-pill canvas { width: 40px; height: 40px; }
 .mb-touch.explore .explore-name { font-size: 12px; }
+/* Leave the clock/news row and portrait their own hit areas. Wrap the level
+   as a unit before breaking a long citizen name. */
+.mb-port.explore .explore-name {
+  max-width: calc(100vw - var(--edge-x) - var(--end-x) - var(--radar) - 180px);
+  display: flex; flex-wrap: wrap; justify-content: flex-end; line-height: 16px;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.mb-port.explore .explore-name b { white-space: nowrap; }
 .mb-touch.explore #life-pill i { width: 7px; }
 .explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; }
 /* Only text over the street needs an outline. The shortcut panel has its own surface. */
