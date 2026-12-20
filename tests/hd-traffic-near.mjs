@@ -14,6 +14,8 @@ import { setFleetSpecs, FleetSpecs } from '../src/fleet/specs.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { createTrafficManager } from '../src/traffic/index.js';
 import { laneCount, laneOffset } from '../src/traffic/lanes.js';
+import { stepCar } from './helpers/autopilot-car.mjs';
+import { createAutopilot } from '../public/traffic-ext/autopilot.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 
@@ -124,6 +126,43 @@ for (const [name,x,z] of probes) {
   }
   console.log(name,'minimum clearance (m), yellow / white / opposing centres',
     ...[minYellow,minWhite,minGap].map(v=>v.toFixed(3)));
+}
+// After the right turn the road keeps bending right. Check both bumpers
+// against the rendered centre even before the drive harness starts counting.
+{
+  const across=await nearMesh(-2069,7864);
+  await nearMesh(-1900,7900); // The kerb scan needs both chunks of the exit.
+  await hd.update(-2069,7864,1);
+  traffic.update(0);
+  const entry=X.edges.find(e=>e.pts[0]===-2043 && e.pts[1]===7935 && e.pts[2]===-2089 && e.pts[3]===7871);
+  const exit=X.edges.find(e=>e.u===entry?.v && e.pts[2]===-2080 && e.pts[3]===7866);
+  assert.ok(entry && exit?.hd?.ln,'Gwanak right turn');
+  const spec=FleetSpecs.sedan_c, p=[];
+  for (const [distance,speed] of [[25,5],[65,50/3.6]]) {
+    const s=entry.L-distance, lo=X.laneOff(entry,X.laneCount(entry)-1,car,s);
+    X.sample(entry,[s],p);
+    const pos=new THREE.Vector3(p[0]-p[3]*lo,0,p[1]+p[2]*lo);
+    const c={id:'sedan_c',pos,speed,yaw:Math.atan2(-p[2],-p[3]),steer:0};
+    const pilot=createAutopilot({...X,st:{mode:'drive',car:c},sig:()=>0,obs(){}});
+    await new Promise(setImmediate);
+    assert.ok(pilot.set(true,-903,8843) && pilot.AP.path[1]===exit);
+    let samples=0;
+    for (let i=0;i<600 && pilot.AP.on;i++) {
+      pilot.update(1/30);
+      stepCar(c,spec,1/30,coll);
+      const fx=-Math.sin(c.yaw), fz=-Math.cos(c.yaw);
+      for (const f of [-spec.length/2,spec.length/2]) for (const l of [-car/2,car/2]) {
+        const x=pos.x+fx*f-fz*l, z=pos.z+fz*f+fx*l;
+        assert.equal(coll.kindAt(x,z),1,'Gwanak right turn reached kerb');
+        if (pilot.AP.k===1 && pilot.AP.s>=13 && pilot.AP.s<=25) {
+          assert.ok(across(x,z)[0]<-.22,'Gwanak right turn crossed the centre');
+          samples++;
+        }
+      }
+      if (pilot.AP.k===1 && pilot.AP.s>30) break;
+    }
+    assert.ok(samples && pilot.AP.k===1 && pilot.AP.s>30,'Gwanak turn complete');
+  }
 }
 hd.dispose();
 traffic.dispose();
