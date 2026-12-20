@@ -774,7 +774,7 @@ export function create(X) {
     // Memory locations default to four decimals. Resuming needs the
     // actual pavement, including when the player returns from a PC trip.
     const [lat, lon] = toLL(p.x, p.z, 6);
-    svJ(CONT_KEY, { u: life.n.uuid, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: +(S.simClockH ?? effH()).toFixed(3), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
+    svJ(CONT_KEY, { u: life.n.uuid, cell: life.cell, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: +(S.simClockH ?? effH()).toFixed(3), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
   } catch {} };
   // T 키, 시계 누르기, 하늘 바꾸기 메뉴는 모두 env.cycleTod 를 부른다: 깃든 동안은 그 사람의 시계를 앞당긴다 (skipBand)
   if (env && !env.__skipT) { const c0 = env.cycleTod; env.__skipT = 1; env.cycleTod = (...a) => skipBand() ?? c0.apply(env, a); }
@@ -792,6 +792,11 @@ export function create(X) {
     }
     // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
     const body = await BP;
+    let cell;
+    if (n?.sim?.pop === 'census') {
+      const { homeCell } = await import('./population-clock.js');
+      cell = homeCell(n.anchors.home,toX,toZ);
+    }
     if (ticket !== request || S.disposed) return;
     const checkout = g?.interact?.beforeBody?.();
     if (checkout != null) {
@@ -831,7 +836,7 @@ export function create(X) {
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
-    life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null,
+    life = { n, cell, done: new Set(), k: '', dest: () => lx?.dest?.() || null,
       get waypoint() { return lx?.waypoint || null; } }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
     pinP ||= import(/* @vite-ignore */ new URL('npc/goal-pin.js', D.baseURI).href).then(m => m.install(G()), () => { pinP = null; }); // 16차: 지금 할 일 핀과 걷는 길 (미니맵, 큰 지도)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
@@ -1632,7 +1637,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (S.disposed || !canResume(globalThis, chosen)) return;
     try {
       const u = localStorage[lifeKey];
-      const remote = /^(national|kr):/.test(u);
+      const remote = /^(national|kr|census):/.test(u);
       const c = remote ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
       if (remote && (c?.uuid !== u || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
       void liveAs(playable(c) ? c : null, 1);

@@ -86,6 +86,6 @@ export function openTrip(slot,clock=Date.now) {
     return found?{xp,won}:undefined;
   }
   const flight=rows[FLIGHT] && read(rows[FLIGHT]);
-  const body=residentBody(before.u,utcMs,localResident(rows,before.u));
+  const body=residentBody(before.u,utcMs,localResident(rows,before.u),before);
   return {start:{x,z,street:false,utcMs,flight,body,energy},balance,update,flush};
 }

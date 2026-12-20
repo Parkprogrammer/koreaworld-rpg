@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync,rmSync,readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { restoreCensus } from '../../../public/npc/census-return.js';
+import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
 import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
 import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js';
 import { attachRoutine } from '../../../public/npc/work-day.js';
@@ -86,4 +89,22 @@ async function exchange(n,continuation={}) {
   } finally { rmSync(folder,{recursive:true,force:true}); }
 }
 for(const n of examples) await exchange(n);
+const load=k=>new Uint8Array(gunzipSync(readFileSync(
+  new URL('../../../public/population-v1/'+k+'.bin',import.meta.url)))).buffer;
+for (const cell of ['0_0','-2_1']) {
+  const t=decodeTile(load(cell));
+  const index=t.id.findIndex((id,i)=>(t.sexage[i]&127)>=21 && t.work[i] && tileKey(t.x[i]/500,t.z[i]/500)===cell);
+  assert.ok(index>=0);
+  const u='census:'+t.id[index],fix={u,cell,h:12.5};
+  for(const date of [now,sunday]) {
+    const n=await restoreCensus(u,fix,date,undefined,load);
+    const body=residentBody(u,date,undefined,fix);
+    assert.deepEqual(body.person,n);
+    assert.deepEqual(body.profile,citizenAvatar(n));
+    if(date===now) await exchange(n,{cell});
+  }
+  assert.throws(()=>residentBody(u,now,undefined,{...fix,cell:'../bad'}),/home cell/);
+  assert.throws(()=>residentBody(u,now,undefined,{...fix,cell:cell==='0_0'?'-2_1':'0_0'}),/citizen missing/);
+}
+console.log('[PASS] Two census homes, weekday, weekend, transfer and wrong home refusal');
 console.log('[PASS] Regional identity, cache eviction, local hikes, two distant resumes, wardrobe and wallet',regions.length,ids.size);

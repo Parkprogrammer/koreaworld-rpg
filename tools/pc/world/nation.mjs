@@ -1,6 +1,8 @@
 // National simulation read model for any renderer. It samples the game's
 // existing synthetic casts and employment rules, not actual people.
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { censusKeys,readResident } from '../../../public/npc/census-return.js';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
@@ -53,13 +55,25 @@ function streetResident(id,rest,exam,local) {
 }
 // The character stays in the game process. Only a mesh key and a scale
 // factor enter the frame. Resolve again on open so roster updates apply.
-export function residentBody(id,utcMs,local) {
+function fromCensus(id,fix,utcMs,rest) {
+  const keys=censusKeys(id,fix);
+  if (!keys) throw Error('Missing census home cell. Keep the original slot.');
+  const data=keys.map(k=>{
+    const source=new URL('../../../public/population-v1/'+k+'.bin',import.meta.url);
+    return new Uint8Array(gunzipSync(readFileSync(source))).buffer;
+  });
+  const person=readResident(id,fix,utcMs,rest,data);
+  if (!person) throw Error('Census citizen missing. Keep the original slot.');
+  return person;
+}
+export function residentBody(id,utcMs,local,fix) {
   const rest=isRestDay(utcMs);
   const street=id?.startsWith('kr:');
   const base=!street && seoulResident(people.citizens.find(n=>n.uuid===(local?.pattern??id)));
   if (local && !street && (!base?.planW?.length || !base.planR?.length || base.age<20 || !base.anchors?.home || id!==local.id))
     throw Error('Unknown local citizen pattern');
-  const person=street ? streetResident(id,rest,!rest && isSuneung(utcMs),local)
+  const person=id?.startsWith('census:') ? fromCensus(id,fix,utcMs,rest)
+    : street ? streetResident(id,rest,!rest && isSuneung(utcMs),local)
     : local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
   if (base) person.plan=rest ? person.planR || person.planW : isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;

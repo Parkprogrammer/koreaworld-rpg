@@ -154,6 +154,11 @@ export function createNpcManager(
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
   async function resolveCitizen(u) {
     const existing = findNpc(u);
+    if (!existing && u?.startsWith('census:')) {
+      const { restoreCensus } = await import('./census-return.js');
+      const fix = ldJ('seoulworld-rpg.cont.v1');
+      return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
+    }
     if (!existing && u?.startsWith('kr:')) {
       const k = streamer.korea || await streamer.enableKorea?.();
       if (!disposed) return regCit.restore(u, citizens, k?.regions, k?.places);
