@@ -26,6 +26,19 @@ function collider(mesh,offset=0) {
   coll.setRoad(offset/500+',0',mesh);
   return coll;
 }
+{
+  // Project a 3.2 m bar over duplicate triangles. The same footprint
+  // cannot validate itself without independent central bus support.
+  const place=medians=>{
+    const road=build();
+    road.idx=Uint32Array.from([...road.idx,...road.idx]);
+    return applyHdPaint(road,{stops:[[100.4,125,103.6,125]],survey:{medians}}).stops;
+  };
+  assert.equal(place([[.8,3.2,100,127,100,150]]),1);
+  for(const unsupported of [[],[[.8,3.2,100,135,100,150]],[[.8,3.2,101,100,101,150]],
+      [[.8,3.2,80,125,120,125]],[[.8,2.5,100,100,100,150]]])
+    assert.equal(place(unsupported),0);
+}
 for (const offset of [0,180000]) {
   const x=offset+100, road=build(offset), before=collider(road,offset), n=road.detail.length;
   assert.ok(Number.isFinite(before.sidewalkAt(x,81,2)));

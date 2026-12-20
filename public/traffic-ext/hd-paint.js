@@ -158,6 +158,27 @@ function sharedSpan(out,first,hw,firstVertex,length) {
   return true;
 }
 
+// A one-lane stop bar can be staggered back from the rest of the
+// approach, beyond the keep-clear perimeter. Require the measured
+// width, orientation and offset from a pair of ground bus lanes.
+function busBar(paths,x,z,ux,uz,hw) {
+  if(!paths || hw<1.2 || hw>2)return false;
+  for(const path of paths) {
+    const [gap,width]=path;
+    if(abs(width-2*hw)>.55)continue;
+    for(let i=4;i<path.length;i+=2) {
+      const a=path[i-2],b=path[i-1],u=path[i]-a,v=path[i+1]-b;
+      const dot=u*ux+v*uz;
+      if(!dot || dot*dot<.955*(u*u+v*v))continue;
+      const t=((x-a)*ux+(z-b)*uz)/dot;
+      if(max(0,-t,t-1)*abs(dot)>3)continue;
+      const across=abs(((x-a)*v-(z-b)*u)/dot);
+      if(abs(across-hw-gap*.5)<.45)return true;
+    }
+  }
+  return false;
+}
+
 // B3 may split one crossing into two or three bands, in either direction.
 // Use the widest band as a stable origin. Walk the connected neighbours
 // so a narrower band can join its peers via a band sorted after it.
@@ -595,8 +616,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
       planarStripe(start,startI,x,z,ux,uz,hw,hdp);
     const fittedStop=stop && hd.station?.works?.bars.some(([a,b,c,d])=>abs(a+c-2*x)+abs(b+d-2*z)<.05);
+    const measuredStop=stop && ratio>1.18 && hw<2 && busBar(hd.survey?.medians,x,z,ux,uz,hw);
     if (invalid || ratio<(pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
-        (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2) && ratio<(pending || fittedStop?3.01:2.01) &&
+        (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2 || measuredStop) &&
+          ratio<(pending || fittedStop?3.01:2.01) &&
           sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6))) {
       rewind(start,startI);
       return false;

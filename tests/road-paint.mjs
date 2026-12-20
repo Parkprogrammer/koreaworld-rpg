@@ -640,6 +640,24 @@ for(const mesh of samseong) {
     }
   }
   for(const m of surfaces){m.geometry.dispose();m.material.dispose();}
+  // Both short bus bars are staggered back from the wide regular
+  // stops. The overlap must not suppress the markings on either side.
+  const bars=full.stops.filter(([x,z,X,Z])=>Math.hypot(x-X,z-Z)<3.5 &&
+    Math.hypot(x-4377,z-7605)<32);
+  assert.equal(bars.length,2);
+  const pavement=new BufferGeometry();
+  pavement.setAttribute('position',new BufferAttribute(pos,3));
+  pavement.setIndex(new BufferAttribute(gangnam.idx,1));
+  const roadMesh=new Mesh(pavement);
+  for(const [x,z,X,Z] of bars)for(let i=0;i<25;i++) {
+    const t=(i+.5)/25;
+    const ray=new Raycaster(new Vector3(x+t*(X-x),200,z+t*(Z-z)),new Vector3(0,-1,0));
+    const [top]=ray.intersectObject(roadMesh),j=top.face.a;
+    assert.ok(detail[j]===3 && gangnam.col[3*j]>.6 && gangnam.col[3*j+2]>.6,
+      'bus stop bar is visible '+[x,z,t]);
+  }
+  pavement.dispose();
+  roadMesh.material.dispose();
   // Each sampled rim must follow the actual 531 arc. Check the
   // surface below the paint, including the gaps on the two east slips.
   const ground=new ChunkCollider(),{idx,uv,col}=gangnam;
