@@ -221,6 +221,16 @@ function firstPasser(chains,E,rand) {
   return best;
 }
 
+// On promenades a far walker can change direction between sparse updates.
+// Spread the correction across the intervening frames and bound the
+// lateral catch-up on tight corners. Speeds are visual estimates in m/s.
+function strideGain(dt,frames,speed,dx,dz){
+  const k=Math.min(1,dt*frames*7)/frames;
+  const limit=Math.max(1.92,speed+.38)*dt;
+  const d2=dx*dx+dz*dz;
+  return k*k*d2>limit*limit?limit/Math.sqrt(d2):k;
+}
+
 // A few modelled approaches have no sidewalk graph. Anchor their footpaths
 // to the same local frame as the actual plaza, including its rotation.
 // The anonymous crowd uses arc lengths and links at matching endpoints.
@@ -238,7 +248,7 @@ function plazaNet(site) {
       if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
-    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,strideGain,groundDelay:.075,
       _wr:width,_wl:width,n0:[],n1:[]};
     if(site.key==='station'||site.key==='square')ch.courtY=site.y;
     for(const e of [0,1]){
@@ -586,7 +596,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   for (const p of sites) {
     const name = districtName(p);
     if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
-    districts.get(name).sites.push(p);
+    const district=districts.get(name);
+    district.sites.push(p);
+    // Bring in a replacement before the former 500 m skyline tile
+    // would become visible. Detail still has its own short range.
+    if(p.horizon)district.reach=Math.max(district.reach||0,p.horizon+250);
   }
   // Keep the low-detail model and its walkable surfaces available during
   // every transition. An early turn back usually reuses the same vertices.
@@ -665,6 +679,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    changjon:{file:'north-changjon.js',plain:{},panel:{}},
     aviation:{file:'north-aviation.js',plain:{},panel:{}},
     frontier:{file:'north-frontier.js',plain:{},panel:{}},
     outings:{file:'north-outings.js',plain:{},panel:{}},
@@ -929,7 +944,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(ride)work.push(ride);
     for (const d of districts.values()) {
       const capital=d.name==='평양';
-      const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
+      const reach=d.reach||(capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500);
       const limit=(reach+(d.task?900:0))**2;
       if (!d.sites.some(p=>(p.x-x)**2+(p.z-z)**2<limit)) {
         if(d.city) {
