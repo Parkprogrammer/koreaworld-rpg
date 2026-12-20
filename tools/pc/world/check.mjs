@@ -14,6 +14,7 @@ import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
 import { collection } from '../../../public/avatar/collection.js';
 import { SCULPT } from './appearance.mjs';
+import { observe,report } from '../coverage.mjs';
 
 const { values: { pack, capture, source } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' } } });
 if (source && pack) throw Error('Choose the current source or a game pack');
@@ -26,6 +27,7 @@ try {
   await compareShifts(browser, url);
   const page = await browser.newPage({ viewport: capture ? { width: 1440, height: 900 } : { width: 960, height: 600 },
     timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
+  const loaded=source?observe(page,url):null;
   page.setDefaultTimeout(120000);
   const errors = [], external = [], missed = new Set();
   page.on('pageerror', e => { console.warn('page error', e.message); errors.push(e.message); });
@@ -321,6 +323,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
+  if (loaded) report(process.cwd(),loaded);
 } finally {
   try { await browser?.close(); } finally { await close(); }
 }
