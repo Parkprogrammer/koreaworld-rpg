@@ -3,7 +3,7 @@
 //  1) 경로: 간선 단위 A*(도로 등급, 회전 각도, 좌회전,유턴 벌점, OSM 회전 금지 제외). 지도 도로선에는 T자 교차로 노드가 빠진 곳이 많아
 //     (막다른 간선이 그래프를 작은 조각으로 끊는다) 간선 끝이 다른 도로선 위(차도 폭 안)에 닿으면 그 지점에서 이어지는 길로 본다.
 //     목적지에 닿지 못하면 가장 가까이 가는 길.
-//  2) 차로 계획: 다음 회전에 맞는 차로(좌회전 1차로, 우회전 끝 차로, 직진은 2차로, 도착 전 끝 차로)로 옆 차로에 빈틈이 있을 때만 옮긴다.
+//  2) 차로 계획: 다음 회전에 맞는 차로(좌회전 1차로, 우회전 끝 차로, 직진은 현재 차로, 도착 전 끝 차로)로 옆 차로에 빈틈이 있을 때만 옮긴다.
 //     비상등 켜고 선 차나 오래 멈춘 차가 길을 막으면 옆 차로로 비켜 간다.
 //  3) 기준 경로: 차로 중심선, 교차로는 진입,진출 차로를 잇는 2차 베지어 곡선, 지금 차 위치에서 목표 차로로 부드럽게 붙는 횡 이동.
 //  4) 속도 계획: 제한속도(앞 구간 제한이 낮으면 미리 감속), 곡률 x 속도² <= 편안한 횡가속, 신호(황색 딜레마 구간,
@@ -92,6 +92,14 @@ const B_SAFE = 3;
 export function mergeFrontGap(speed, ahead) {
   const closing = Math.max(0, speed - ahead);
   return 1.5 + closing * closing / (2 * B_SAFE);
+}
+
+// At a blocked intersection a crossing street can be closer than the
+// continuation of this lane. Its tangent must point more forward than
+// sideways at the car, even if the street starts on a different bearing.
+export function canRejoinRoad(width, distance2, yaw, [dx, dz]) {
+  const forward = -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+  return distance2 <= (width * .5 + 4) ** 2 && forward >= Math.SQRT1_2;
 }
 
 export function createAutopilot(X) {
@@ -348,7 +356,10 @@ export function createAutopilot(X) {
     if (t2 === 1) return 0;
     if (t2 === 2) return n - 1;
     AP.wm = 0; // 회전,도착이 없는 직진 구간의 평소 차로(꼭 가야 하는 차로는 아니다)
-    return straightLane(i, min(n - 1, n > 2 ? 1 : 0));
+    // Keep a legal through lane. Look-ahead and temporary passing still
+    // need an independent target for the end of the manoeuvre.
+    const lane = i === AP.k && !AP.ov ? AP.lane : n > 2 ? 1 : 0;
+    return straightLane(i, min(n - 1, lane));
   }
   // 간선 i(i > k)에 들어설 때의 차로: 돈 쪽 가장자리, 직진은 이어 받는다.
   function linkedLane(e, n, l) {
@@ -694,7 +705,12 @@ export function createAutopilot(X) {
     BAN.set(e.id, performance.now()); set(true, ...D);
     if (!AP.reach) { BAN.delete(e.id); set(true, ...D); }
     const n = AP.path[0], p = n && proj(n, c.pos.x, c.pos.z);
-    if (!AP.on || !p || sqrt(p[2]) > n.w * 0.5 + 4) { BAN.delete(e.id); Object.assign(AP, keep); c.ai = c.ai || { st: 0, a: 0, b: 0 }; }
+    if (!AP.on || !p || !canRejoinRoad(n.w, p[2], c.yaw, dirAt(n, p[0]))) {
+      BAN.delete(e.id);
+      Object.assign(AP, keep);
+      if (AP.pkE) AP.pkO.active = true;
+      c.ai = c.ai || { st: 0, a: 0, b: 0 };
+    }
   }
   function set(on = !AP.on, gx, gz) {
     if (AP.pkO) AP.pkO.active = false;
