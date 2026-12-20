@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { nodeulOffset, bridgeSurfaceAt, setHanBridgePacked, HAN_BRIDGE_PROFILES, getWorkerBridges } from '../src/han-geo.js';
-import { ChunkCollider, initTerrainOverview, pickY, chunkTerrainOffsets, createDeckSampler } from '../src/streamer.js';
+import { roadCells, ChunkCollider, initTerrainOverview, pickY, chunkTerrainOffsets, createDeckSampler } from '../src/streamer.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { through } from './helpers/approach-lanes.mjs';
 import { heightAt } from '../scripts/bake-props.mjs';
@@ -233,7 +233,11 @@ for (const side of [-1,1]) {
     self.onmessage({data:{type:'build',id:2,key,lod:'near',
       buffer:ab('chunks/c_'+tx+'_'+tz+'.bin'),demBuf,extraDemBufs}});
     assert.equal(res.type,'built');
-    coll.setRoad(key,res.road,res.roadSegs);
+    const staged=roadCells(tx,tz,res.roadSegs,true);
+    let step=staged.next();
+    while (!step.done) step=staged.next();
+    assert.deepEqual(step.value,roadCells(tx,tz,res.roadSegs,false).next().value,'same road index across frames');
+    coll.setRoad(key,res.road,res.roadSegs,step.value);
     coll.setChunk(key,res.coll);
     parts.set(key,{tx,tz,lod:'near',rs:res.roadSegs,road:res.road});
   }
@@ -243,6 +247,12 @@ for (const side of [-1,1]) {
   const key='-2,10', owner=parts.get(key);
   const check=()=>coll.roadAt(-1081,5164,ground(-1081,5164)+2.8,ground(-1081,5164));
   assert.ok(Number.isFinite(check()),'missing Ichon road');
+  // Dense tiles must yield before publishing. Dropping a replacement
+  // part way through cannot make the old road disappear.
+  const pending=roadCells(owner.tx,owner.tz,Array(65).fill({c:1,w:9,pts:[[-1120,5160],[-860,5160]]}),true);
+  assert.equal(pending.next().done,false);
+  pending.return();
+  assert.ok(Number.isFinite(check()),'replacement visible before commit');
   coll.setRoad(key,null);
   assert.equal(check(),-Infinity,'stale road after eviction');
   coll.setRoad(key,owner.road,owner.rs);

@@ -879,6 +879,32 @@ function* chunkBounds(list, sliced) {
   return { n: list.length, f: list[0], l: list[list.length - 1], x0, z0, x1, z1 };
 }
 
+// Build the remote 20 m cell index in the same time slices as mesh
+// preparation. Do not publish any part of it until the entire tile is
+// ready. A cancelled job then leaves the old drivable surface intact.
+export function* roadCells(tx,tz,roads,sliced) {
+  const x0 = tx*CHUNK_SIZE-ROAD_REACH, z0 = tz*CHUNK_SIZE-ROAD_REACH;
+  const x1 = x0+CHUNK_SIZE+2*ROAD_REACH, z1 = z0+CHUNK_SIZE+2*ROAD_REACH;
+  let cells=null, work=0;
+  // Ground carriageways also cross ownership boundaries. An A2 link
+  // on Gangbyeonbuk-ro starts 96 m outside its source chunk.
+  for (const r of roads) if (r.c<=4) {
+    const pad = r.w*.5+3;
+    for (let j=1; j<r.pts.length; j++) {
+      if (sliced && ++work===64) { work=0; yield; }
+      const a=r.pts[j-1], b=r.pts[j];
+      const l=Mn(a[0],b[0])-pad, h=Mx(a[0],b[0])+pad, t=Mn(a[1],b[1])-pad, u=Mx(a[1],b[1])+pad;
+      if (l>=x0 && h<x1 && t>=z0 && u<z1) continue;
+      for (let x=Mf(l/RCELL); x<=Mf(h/RCELL); x++) for (let z=Mf(t/RCELL); z<=Mf(u/RCELL); z++) {
+        if (sliced && ++work===64) { work=0; yield; }
+        if (x*RCELL>=x0 && x*RCELL<x1 && z*RCELL>=z0 && z*RCELL<z1) continue;
+        (cells ??= new Set()).add(rcKey(x,z));
+      }
+    }
+  }
+  return cells;
+}
+
 export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
@@ -892,7 +918,7 @@ export class ChunkCollider {
     if (list?.length >= 48) this._bg.set(list, bounds || chunkBounds(list, false).next().value);
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
-  setRoad(key, pk, roads) {
+  setRoad(key, pk, roads, prepared) {
     this._lastRoad.ck = NaN;
     const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
@@ -909,23 +935,7 @@ export class ChunkCollider {
     }
     if (!pk?.idx?.length || !roads) return;
     const tx = Math.round(nk/65536), tz = nk-tx*65536;
-    const x0 = tx*CHUNK_SIZE-ROAD_REACH, z0 = tz*CHUNK_SIZE-ROAD_REACH;
-    const x1 = x0+CHUNK_SIZE+2*ROAD_REACH, z1 = z0+CHUNK_SIZE+2*ROAD_REACH;
-    let cells;
-    // Ground carriageways also cross ownership boundaries. An A2 link
-    // on Gangbyeonbuk-ro starts 96 m outside its source chunk.
-    for (const r of roads) if (r.c<=4) {
-      const pad = r.w*.5+3;
-      for (let j=1; j<r.pts.length; j++) {
-        const a=r.pts[j-1], b=r.pts[j];
-        const l=Mn(a[0],b[0])-pad, h=Mx(a[0],b[0])+pad, t=Mn(a[1],b[1])-pad, u=Mx(a[1],b[1])+pad;
-        if (l>=x0 && h<x1 && t>=z0 && u<z1) continue;
-        for (let x=Mf(l/RCELL); x<=Mf(h/RCELL); x++) for (let z=Mf(t/RCELL); z<=Mf(u/RCELL); z++) {
-          if (x*RCELL>=x0 && x*RCELL<x1 && z*RCELL>=z0 && z*RCELL<z1) continue;
-          (cells ??= new Set()).add(rcKey(x,z));
-        }
-      }
-    }
+    const cells=prepared===undefined ? roadCells(tx,tz,roads,false).next().value : prepared;
     if (cells) {
       this._cells.set(nk,cells);
       for (const cell of cells) {
@@ -1638,6 +1648,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (sliced && sp) yield;
       yield* add('road', mats.road, 0, sn);
       if (sliced && built.road) yield;
+      if (sliced && near && built.roadSegs?.length) {
+        built.roadCells=yield* roadCells(built.tx,built.tz,built.roadSegs,true);
+        yield;
+      }
       if (sliced && near && built.coll?.length >= 48) {
         built.bounds = yield* chunkBounds(built.coll, true);
         yield;
@@ -1827,7 +1841,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
     loaded.set(k, { facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
-    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs);
+    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
