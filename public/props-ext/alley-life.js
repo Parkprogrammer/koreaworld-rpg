@@ -350,6 +350,9 @@ function hasParkingTile(X, Z) {
   return false;
 }
 const pkTile = (X, Z) => {
+  // The alley survey covers Seoul. Regional shoulders have a different
+  // catalogue. In particular a DMZ arrival must not probe Seoul tiles.
+  if (Math.abs(X) > 10 || Math.abs(Z) > 8) return Promise.resolve(null);
   const k = X + '_' + Z;
   if (pkTiles.has(k)) return pkTiles.get(k);
   if (!hasParkingTile(X, Z)) pkTiles.set(k, Promise.resolve(null));
