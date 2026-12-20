@@ -1374,6 +1374,47 @@ for(const p of heritage) {
       [15.26,28.97,.6],[17.81,28.97,.045]]);
   }
 
+  if(p.pack==='chongchun'){
+    assert.ok(details.has(p.key) && p.estimated && grassRanges.has(p.key));
+    const youth=p.key==='chongnyonHotel';
+    const axis=(x,z,degrees)=>(u,v,h=0)=>{
+      const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+      return [x+c*u-s*v,z+s*u+c*v,h];
+    };
+    const enter=youth?axis(-14.365,26.685,46.81):axis(-8.83,-33.42,-173);
+    // A replacement must displace the anonymous extrusion, including
+    // its collision wall, even when the tower is far from the door.
+    for(const [a,b] of youth?[[-19,-14],[13,39]]:[[-9,0],[-43,-21]]){
+      const [u,v]=world(p,a,b);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(u,v,o.pts)));
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+.65));
+    }
+    // Sample the upper walls as well as the ground floor. Only the
+    // authored flat roof areas should stop a descending player.
+    for(const [a,b,h] of youth?[[-19.5,-10,107],[1.82,-5.39,109],[-40.8,-22.58,109]]
+      :[[-9,4,103],[-13,-5,97]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(nearby.push({x:u,z:v},.6,p.y+65),'Missing high wall '+p.key);
+      assert.ok(!nearby.push({x:u,z:v},.6,p.y+h+1),'Obstructed landing '+p.key);
+      assert.equal(nearby.roofAt(u,v,p.y+h+2),p.y+h);
+    }
+    if(youth){
+      assert.equal(p.walks.length,6);
+      await crossSite(p,nearby,[enter(0,12),enter(0,1.73,.93)]);
+    }else{
+      assert.equal(p.walks.length,2);
+      assert.ok(p.grassEstimated.includes(0) && crowns.has(p.key));
+      await crossSite(p,nearby,[enter(-2.58,3.2),enter(-2.58,.94,.64)]);
+      // Room for a car under the hotel canopy and a walker between
+      // both rows of benches along the sloping garden trellis.
+      for(const v of [2.51,4.1,5.49])await crossSite(p,nearby,[enter(-13,v),enter(13,v)]);
+      const garden=axis(32,-96.18,3.85);
+      for(const z of [-.75,0,.75]){
+        await crossSite(p,nearby,[garden(-16.5,z,-3.031),garden(16.5,z,-4.549)]);
+      }
+    }
+  }
   if(p.key==='chongsanHomes'){
     assert.ok(p.estimated && details.has(p.key));
     assert.equal(p.walks.length,15);
