@@ -1,3 +1,5 @@
+import { NodeIO } from '@gltf-transform/core';
+import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -169,12 +171,13 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const spanZ = maxZ - minZ;
   const halfDiag = Math.hypot(spanX, spanZ) / 2;
 
+  const park=id==='hwasun-dolmen-park';
   const engraved=id==='ulsan-bangudae-petroglyphs';
   const temple=id==='gongju-magoksa-daegwangbojeon';
   assert.equal(stats.drawCalls, temple || engraved ? 3 : 2, id);
   assert.equal(stats.textures.length, temple ? 4 : engraved ? 3 : 0, id);
-  assert.ok(glbBuf.length < (temple ? 1536 : engraved ? 1024 : 100) * 1024, id+' exceeds byte budget');
-  assert.ok(stats.tris >= 1100 && stats.tris <= (temple ? 30000 : engraved ? 10000 : 4500), id+' exceeds triangle budget');
+  assert.ok(glbBuf.length < (temple ? 1536 : engraved ? 1024 : park ? 410 : 100) * 1024, id+' exceeds byte budget');
+  assert.ok(stats.tris >= 1100 && stats.tris <= (temple ? 30000 : engraved ? 10000 : park ? 22500 : 4500), id+' exceeds triangle budget');
   assert.ok(spanX >= 22 && spanZ >= 22, `${id}: footprint ${spanX.toFixed(1)}x${spanZ.toFixed(1)}m < 22m`);
   assert.ok(minY <= -6.0 && minY <= spec.maxSkirtY && minY >= -10.5, `${id}: minY=${minY.toFixed(2)} not in [-10.5, ${spec.maxSkirtY}]`);
   assert.ok(Math.abs(maxY - hero.h) <= 0.5, `${id}: maxY=${maxY.toFixed(2)} vs hero.h=${hero.h}`);
@@ -245,7 +248,21 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   }
   const collRatio = rectUnionArea(meta.coll) / (spanX * spanZ);
   assert.ok(collRatio > 0.15 && collRatio < 0.65, `${id}: coll union ratio ${(collRatio * 100).toFixed(1)}% outside (15%, 65%)`);
-  if (id === 'hwasun-dolmen-park') {
+  if (park) {
+    // Match every reindexed vertex of the five supports and cap at full scale.
+    const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
+    async function stonePositions(file) {
+      const root = (await io.read(file)).getRoot();
+      const prim = root.listMeshes()[0].listPrimitives()[0];
+      const points = prim.getAttribute('POSITION');
+      return Array.from(prim.getIndices().getArray(), i => points.getElement(i, []));
+    }
+    const key = (x, y, z) => [x, y, z].map(v => Math.round(v * 1000)).join(',');
+    const vertices = new Set((await stonePositions(glbPath)).map(p => key(...p)));
+    const source = await stonePositions('public/models/heroes/hwasun-pingmaebawi-dolmen.glb');
+    for (const [x, y, z] of source) {
+      assert.ok(vertices.has(key(Math.fround(x - 1.2), Math.fround(y + .04), Math.fround(z - 3.8))));
+    }
     for (const box of meta.coll) {
       const overlapsWalkwayZ = box[2] < 4.2 && box[3] > 1.4;
       const overlapsWalkwayX = box[0] < 14.8 && box[1] > -14.8;
