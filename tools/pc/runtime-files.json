@@ -4,6 +4,7 @@
   "public/lib/kr-life-economy.js",
   "public/lib/spend-log.js",
   "public/npc/life-pay.js",
+  "public/share/share.js",
   "tools/pc/life-state.mjs",
   "tools/pc/life.mjs",
   "public/journey/skip-core.js",

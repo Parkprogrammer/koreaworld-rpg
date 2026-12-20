@@ -80,12 +80,20 @@ for (const patch of [
 for (const patch of [{ world:'elsewhere' }, { version:2 }, { extra:true }, { revision:'x' },
   { rows:{ ...packed.rows, [QUEST]:'{"won":1}' } }]) await assert.rejects(validateLife({ ...packed, ...patch }));
 assert.deepEqual(source, sampleStorage(web));
-assert.equal(Object.keys(SCOPE).length > 0, true);
-const cli = (mode, input) => spawnSync(process.execPath, ['tools/pc/life.mjs', mode], { input: JSON.stringify(input), encoding: 'utf8' });
+assert.deepEqual(SCOPE[QUEST], ['won']);
+const cli = (mode, input) => {
+  const processResult = spawnSync(process.execPath, ['tools/pc/life.mjs', mode], {
+    input: JSON.stringify(input), encoding: 'utf8', timeout: 15000,
+  });
+  if (processResult.error) throw processResult.error;
+  return processResult;
+};
 assert.deepEqual(JSON.parse(cli('pack', source).stdout), packed);
 assert.deepEqual(JSON.parse(cli('unpack', packed).stdout), packed.rows);
 assert.deepEqual(JSON.parse(cli('stage', { incoming: changed, local: source, expected: packed.revision }).stdout), result);
 assert.equal(JSON.parse(cli('check', packed).stdout).count, Object.keys(packed.rows).length);
+assert.equal(cli('location', packed).stdout.trim(), 'https://yj-yu.github.io/koreaworld-rpg/?lat=37.63410&lon=127.03827');
+assert.equal(cli('location', changed).status, 1);
 const fail = cli('unpack', { ...packed, revision: 'private-marker' });
 assert.equal(fail.status, 1);
 assert.equal(fail.stdout, '');
