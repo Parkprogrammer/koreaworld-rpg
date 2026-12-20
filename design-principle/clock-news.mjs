@@ -42,7 +42,10 @@ export async function run({page,device,url,side,capture}){
     function match(){
       const mood=meters.querySelector('.lp-m');
       if(mood.textContent!=='😆')mood.textContent='😆';
-      for(const bar of meters.querySelectorAll('i'))bar.style.setProperty('--v','80%');
+      for(const bar of meters.querySelectorAll('i')){
+        bar.style.setProperty('--v','80%');
+        bar.style.setProperty('--c','#22c55e');
+      }
       if(count.textContent!=='18')count.textContent='18';
       if(news.hidden)news.hidden=false;
       if(news.textContent!=='📰9')news.innerHTML='📰<b>9</b>';
