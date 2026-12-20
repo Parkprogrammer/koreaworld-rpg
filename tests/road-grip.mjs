@@ -58,7 +58,7 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
     assert.match(src, /if \(fuelOn && !c\.speed && !c\.wrecked && c\.fuel > 0\) c\.fuel = max\(0, c\.fuel - idleUse\(dt, currentId\)\);/); }
   assert.equal(fuelUse(40000, 25, 'scooter_125'), 1); assert.equal(fuelUse(12000, 25, 'sedan_c'), 1); assert.ok(NO_FUEL.has('suv_ev') && NO_FUEL.has('ambulance') && !NO_FUEL.has('sedan_c'));
   const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
-  assert.match(src, /c\.vid = currentId; const fuelOn = !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
+  assert.match(src, /c\.vid = currentId; const fuelOn = !parked && !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
   console.log('fuel OK'); }
 // 연료 눈금: 속도계 안 작은 글자, 연료 차만, 10 % 이하 빨강, 안 쓰는 차면 숨김
 { const { fuelGauge } = await import('../public/app-ext/fleet.js');
