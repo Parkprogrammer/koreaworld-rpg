@@ -1144,7 +1144,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       view.innerHTML = (folder >= 0 ? '' : `<div class=ph-w>
         <div class=ph-local><div><strong>${kst()}</strong><small>${date}</small></div>
         <button data-k=${A(() => go('wx'))}><b>${esc(sky)} ${weather}</b><small>${esc($('where')?.textContent || '')}${w && !w.live ? ' (' + T.wxNorm + ')' : ''}</small></button></div>
-        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small>${nav ? '길 안내' : head || '오늘의 일정'}　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
+        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small><span>${nav ? '길 안내' : head || '오늘의 일정'}</span>　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
         ${Q ? `<button data-k=${A(() => go('pay'))}><small>내 지갑</small><b>${won(Q.state.won)}</b></button>` : ''}</div>
         ${mus ? `<button class=ph-now data-k=${A(() => go('music'))}><i class=mu-art style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}</div>`) + launcher();
       if (folder === folders.length) filterRows('.ph-a');
