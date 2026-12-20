@@ -3,6 +3,32 @@ import { seoulHour } from './session-time.js';
 // Borrowed by wet pavement while the landmark manager owns the texture.
 export const wetFrontage = { value: null };
 
+// One lazy RGB texture, three heights of diffuse irradiance relative to open
+// sky. Keep direct sun, artificial lights, reflections and emissive signs.
+export const streetIrradiance = { value: null };
+export function streetLight(shader) {
+  shader.uniforms.uStreetLight = streetIrradiance;
+  const hook = '#include <aomap_fragment>';
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
+    '#include <common>\nuniform sampler2D uStreetLight;').replace(hook, hook + /* glsl */ `
+#if NUM_HEMI_LIGHTS > 0
+{
+  vec3 local = cameraPosition - (vec4(vViewPosition,0.) * viewMatrix).xyz - vec3(4376.574,26.61,7605.622);
+  vec2 grid = mat2(.934124,.356949,-.356949,.934124)*local.xz;
+  float edge = max(abs(grid.x),abs(grid.y));
+  if(edge < 240. && local.y < 86. && textureSize(uStreetLight,0).x > 1) {
+    vec3 light = textureLod(uStreetLight,grid/480.+.5,0.).rgb;
+    float sky = mix(mix(light.r,light.g,smoothstep(2.,15.,local.y)),light.b,smoothstep(15.,45.,local.y));
+    float day = smoothstep(.035,.23,hemisphereLights[0].skyColor.g);
+    float influence = day*(1.-smoothstep(184.,240.,edge))*(1.-smoothstep(45.,86.,local.y));
+    // Sunlit masonry returns warmer light than open blue sky.
+    reflectedLight.indirectDiffuse *= 1.-vec3(.75,.87,.98)*((1.-sky)*influence);
+  }
+}
+#endif
+`);
+}
+
 // Roll off only specular energy in linear space. One gain preserves hue and
 // leaves diffuse paint, night signs and light through windows untouched.
 export function softenHighlights(shader, surface) {
@@ -64,6 +90,7 @@ function streetGlazing(shader, frontage) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
     '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;');
   coatedGlazing(shader);
+  streetLight(shader);
 }
 
 // All coated panes pick up the changing sky light. Keep the baked glass

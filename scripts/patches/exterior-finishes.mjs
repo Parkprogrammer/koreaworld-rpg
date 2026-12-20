@@ -145,6 +145,23 @@ roadNormal[1] = roadNormal[1]
   .replace('normal=normalize(mix(normal,mat3(viewMatrix)*n,rdFade*stRoad));',
     'normal=normalize(normal+(bump-normal*dot(bump,normal))*rdFade*1.12);');
 
+// Surface gradients in view space (Mikkelsen, as in Three.js bump mapping).
+// Retain metric derivatives so a 4 mm rib stays the same height when the
+// camera approaches or turns. Filter near silhouettes and tile boundaries.
+const roadBump = roadNormal[1].indexOf('}else if(rdAsp>.1)');
+if (roadBump < 0) throw Error('Unexpected asphalt normal block');
+roadNormal[1] = `float stHeight=.013*stGrain*(1.-walkSeal)+.018*walkHeight;
+vec2 stSlope=vec2(dFdx(stHeight),dFdy(stHeight));
+vec3 dxP=-dFdx(vViewPosition),dyP=-dFdy(vViewPosition);
+if(stPaved>.001){
+  vec3 tx=cross(dyP,normal),ty=cross(normal,dxP);
+  float area=dot(dxP,tx);
+  vec3 grade=(stSlope.x*tx+stSlope.y*ty)*sign(area)/max(abs(area),.000001);
+  float damp=stPaved*(1.-rdSn)*(1.-.44*rdPud);
+  normal=normalize(normal-grade*(damp*inversesqrt(1.+9.*dot(grade,grade))));
+`+roadNormal[1].slice(roadBump);
+
+// Under a wet film the joints stay rougher than sealed tile tops.
 // Only exposed asphalt collects smooth pools. Keep painted lines and pavers
 // textured, even when uWet reaches 1. Retain the snow and slush masks.
 shader.road[2][1] = `vec3 stPbr=vec3(0.);
@@ -157,7 +174,10 @@ if(stRoad>.0){
 }
 float rdFilm=mix(.60,.35,rdPud);
 if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
-if(isWalk>.5)roughnessFactor+=uWet*(.07-.10*walkSeal-.12*rdPud);
+if(isWalk>.5){
+  float pores=clamp(-stGrain*1.25-walkHeight*.44,-.12,.18);
+  roughnessFactor=clamp(roughnessFactor+stPaved*(pores+.16*(mac-.5))+uWet*(.07-.10*walkSeal-.12*rdPud),.36,.98);
+}
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
 section(wall[2], 'finishRoughness', `
 roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);

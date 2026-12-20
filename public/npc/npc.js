@@ -2062,6 +2062,7 @@ export function createNpcManager(
       const gx = S.x[i], gz = S.z[i]; if (abs(gx - px) > 60 || abs(gz - pz) > 60) continue;
       const g = ambGhP[i] ||= { x: 0, y: 0, z: 0 }; g.x = gx; g.y = S.y[i]; g.z = gz;
       const w = g._walk, mv = S.st[i] === WK || S.st[i] === CR; if (w) { w.intentX = mv ? sin(S.yaw[i]) : 0; w.intentZ = mv ? cos(S.yaw[i]) : 0; }
+      g.shade = S.fade[i];
       ambGh.push(g);
     }
   }
@@ -3072,13 +3073,13 @@ export function createNpcManager(
     // Defer the bubble before recording a greeting as seen on landscape phones.
     if (bubA && D.body.classList.contains?.('mb-land') && D.querySelector('#god-vg, #god-wish:not(.min), #hud.xp')) bubA = null;
     drawNear(dt, all, playerPos, low, bubA);
-    if ((low || env?.quality === 'low') && !flyH) {
-      const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
-      (shade ||= footShade(THREE,scene,fittedWalk)).update(all,playerPos,feetDown,tod === 'night',
-        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0);
-    } else shade?.hide();
     finishDraw(low);
     ambFrame(dt, px, pz, h, wKey, low);
+    if (!flyH) {
+      const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
+      (shade ||= footShade(THREE,scene,fittedWalk,true)).update(all,playerPos,feetDown,tod === 'night',
+        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,ambGh);
+    } else shade?.hide();
 
     if (song) {
       const a = song.actor;

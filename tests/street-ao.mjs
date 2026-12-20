@@ -69,3 +69,18 @@ for (const obj of resources) obj.addEventListener('dispose', () => resources.del
 effect.dispose();
 assert.equal(resources.size, 0);
 console.log('[PASS] Street AO draws once, resolves at full size and releases its targets');
+
+// Floating-point targets keep scene depth and RGB return in one pass.
+complete = true;
+renderer.extensions = { has: name => name === 'EXT_color_buffer_float' };
+const lit = createStreetAO(THREE,renderer,camera);
+frames.length = 0;
+assert.equal(lit.render(draw),true);
+assert.equal(frames.length,2);
+const [[bounceTarget,gather],[,apply]] = frames;
+assert.equal(bounceTarget.texture.type, THREE.HalfFloatType);
+assert.equal(gather.uniforms.image.value,target.texture);
+assert.equal(gather.defines.COLOR_BOUNCE,1);
+assert.equal(apply.defines.COLOR_BOUNCE,1);
+assert.equal(ao.defines.COLOR_BOUNCE,undefined);
+lit.dispose();

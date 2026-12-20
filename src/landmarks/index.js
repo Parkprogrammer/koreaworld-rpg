@@ -1,6 +1,6 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { prepareLandmarkMaterial, wetFrontage } from '../surface-highlights.js';
+import { prepareLandmarkMaterial, wetFrontage, streetIrradiance } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
@@ -1271,7 +1271,7 @@ export function createLandmarkManager({
   const toZ = lat => -(lat - curOrigin.lat) * curOrigin.kz;
 
   // One shared, lazy elevation atlas for the station blocks only.
-  let frontage;
+  let frontage, probes;
   function gangnamFrontage() {
     if (!frontage && typeof Image !== 'undefined') {
       const image = new Image();
@@ -1279,6 +1279,12 @@ export function createLandmarkManager({
       frontage.flipY = false;
       image.onload = () => { if (!disposed) { frontage.needsUpdate = true; wetFrontage.value = frontage; } };
       image.src = 'textures/gangnam_frontage.webp';
+      const light = new Image();
+      probes = new THREE.Texture(light);
+      probes.flipY = probes.generateMipmaps = false;
+      probes.minFilter = THREE.LinearFilter;
+      light.onload = () => { if (!disposed) { probes.needsUpdate = true; streetIrradiance.value = probes; } };
+      light.src = 'textures/gangnam_irradiance.webp';
     }
     return frontage;
   }
@@ -1829,6 +1835,8 @@ export function createLandmarkManager({
     glassTex.emissiveMap?.dispose?.();
     if (wetFrontage.value === frontage) wetFrontage.value = null;
     frontage?.dispose();
+    if (streetIrradiance.value === probes) streetIrradiance.value = null;
+    probes?.dispose();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {
       if (coll.viewWalls === viewWalls) delete coll.viewWalls;

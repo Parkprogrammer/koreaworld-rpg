@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { Matrix4, Vector3 } from 'three';
 import sharp from 'sharp';
+import { bakeStreetLight } from './street-irradiance.mjs';
 
 const data = path => JSON.parse(readFileSync('public/' + path));
 const { meta } = data('data/landmarks-meta.json');
@@ -94,3 +95,10 @@ const atlas = await sharp(image,{raw:{width,height:4*height,channels:1}})
   .webp({quality:78,effort:6}).toBuffer();
 writeFileSync('public/textures/gangnam_frontage.webp',atlas);
 console.log('Gangnam reflected facades',count,'sites,',atlas.length,'bytes');
+
+// Three height slices in the RGB channels, sampled in linear space.
+const light = bakeStreetLight(depth,image,width,height,verticalScale);
+const probes = await sharp(light.atlas,{raw:{width:light.size,height:light.size,channels:3}})
+  .blur(1.35).webp({lossless:true,effort:6}).toBuffer();
+writeFileSync('public/textures/gangnam_irradiance.webp',probes);
+console.log('Gangnam daylight probes',probes.length,'bytes');

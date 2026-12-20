@@ -17,6 +17,9 @@ float linearDepth(float d) {
   return clipPlanes.x * clipPlanes.y / mix(clipPlanes.y, clipPlanes.x, d);
 }`;
 const occlusion = depth + `
+#ifdef COLOR_BOUNCE
+uniform sampler2D image;
+#endif
 uniform vec2 projection;
 uniform vec3 probes[${count}];
 
@@ -37,7 +40,14 @@ void main() {
   vec2 uv = (floor(vUv * size) + .5) / size;
   float d = raw(uv);
   vec3 p = positionAt(uv, d);
-  if (-p.z >= rangeEnd) { gl_FragColor = vec4(0., 1., 0., 1.); return; }
+  if (-p.z >= rangeEnd) {
+#ifdef COLOR_BOUNCE
+    gl_FragColor = vec4(0., 0., 0., rangeEnd);
+#else
+    gl_FragColor = vec4(0., 1., 0., 1.);
+#endif
+    return;
+  }
   vec3 n = normalize(cross(slope(uv, vec2(1./size.x,0.), p, d),
                            slope(uv, vec2(0.,1./size.y), p, d)));
   vec3 t = normalize(cross(abs(n.y) > .99 ? vec3(1,0,0) : vec3(0,1,0), n));
@@ -49,18 +59,38 @@ void main() {
   mat3 basis = mat3(axis, cross(n, axis), n);
   float bias = .009 - p.z * .0018;
   float ao = 0.;
+  vec3 bounce = vec3(0.);
   for (int i = 0; i < ${count}; ++i) {
     float radius = .78 * fract(noise * 7.3 + float(i) / ${count}.);
     vec3 q = p + basis * probes[i] * radius;
     vec2 at = .5 - .5 * projection * q.xy / q.z;
     if (-q.z < clipPlanes.x || any(greaterThan(abs(at - .5), vec2(.5)))) continue;
     float z = linearDepth(raw(at));
-    ao += step(z + bias, -q.z) * (1. - smoothstep(.22, .96, abs(z + p.z)));
+    float hit = step(z + bias, -q.z) * (1. - smoothstep(.22, .96, abs(z + p.z)));
+    ao += hit;
+#ifdef COLOR_BOUNCE
+    // The same depth probes that block sky light can return diffuse light.
+    // Ignore silhouettes on the far side of a gap and restrict to the
+    // receiver hemisphere. Squared display RGB approximates linear light.
+    if (hit > 0.) {
+      vec3 delta = vec3((2.*at-1.)/projection,-1.)*z - p;
+      float d2 = dot(delta,delta);
+      float facing = max(dot(n,delta)-bias,0.) * inversesqrt(d2+.0004);
+      vec3 c = textureLod(image,at,0.).rgb;
+      bounce += c*c * (hit*facing*(1.-smoothstep(.06,.72,d2)));
+    }
+#endif
   }
+#ifdef COLOR_BOUNCE
+  // RGB obscurance, alpha in metres. A white neighbour returns only
+  // part of the blocked light. This is a local screen-space estimate.
+  gl_FragColor = vec4((vec3(ao)-.74*bounce) * ((1.-smoothstep(27.,rangeEnd,-p.z)) / ${count}.), -p.z);
+#else
   // Store linear depth in two UNORM8 channels for edge-aware upsampling.
   float scaled = -p.z * (255. / rangeEnd);
   gl_FragColor = vec4(ao / ${count}. * (1. - smoothstep(27., rangeEnd, -p.z)),
                       floor(scaled) / 255., fract(scaled), 1.);
+#endif
 }`;
 const composite = depth + `
 uniform sampler2D image, obscurance;
@@ -70,14 +100,21 @@ void main() {
   if (z < rangeEnd) {
     vec2 size = vec2(textureSize(obscurance, 0));
     vec2 at = vUv * size;
-    float sum = 0., weights = .001;
+    vec3 sum = vec3(0.);
+    float weights = .001;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec2 cell = floor(at) + vec2(x,y) + .5;
-      vec3 tap = textureLod(obscurance, cell / size, 0.).rgb;
-      float dz = (dot(tap.gb, vec2(1., 1./255.)) * rangeEnd - z) / (.035 + .013 * z);
+      vec4 tap = textureLod(obscurance, cell / size, 0.);
+#ifdef COLOR_BOUNCE
+      float depthAtTap = tap.a;
+#else
+      float depthAtTap = dot(tap.gb, vec2(1., 1./255.)) * rangeEnd;
+      tap.rgb = tap.rrr;
+#endif
+      float dz = (depthAtTap - z) / (.035 + .013 * z);
       vec2 delta = cell - at;
       float weight = exp2(-.8 * dot(delta,delta) - dz * dz);
-      sum += weight * tap.r;
+      sum += weight * tap.rgb;
       weights += weight;
     }
     color.rgb *= 1. - .67 * sum / weights;
@@ -93,7 +130,9 @@ export function createStreetAO(T, renderer, camera) {
   // Three r187 selects the display shader path for XR targets. Keep per-material
   // ACES and sRGB (including unlit signs), storing the display bytes as RGBA8.
   scene.isXRRenderTarget = true;
+  const bounce = !!renderer.extensions?.has('EXT_color_buffer_float');
   const half = new T.WebGLRenderTarget(1, 1, {
+    ...(bounce && { type: T.HalfFloatType }),
     depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
   });
   const probes = Array.from({ length: count }, (_, k) => {
@@ -103,11 +142,12 @@ export function createStreetAO(T, renderer, camera) {
   const clip = new T.Vector2(), projection = new T.Vector2();
   function pass(fragmentShader, uniforms) {
     return new T.ShaderMaterial({
+      defines: bounce ? { COLOR_BOUNCE: 1 } : {},
       vertexShader, fragmentShader, depthWrite: false, depthTest: false, toneMapped: false,
       uniforms: { sceneDepth: { value: scene.depthTexture }, clipPlanes: { value: clip }, ...uniforms },
     });
   }
-  const ao = pass(occlusion, { projection: { value: projection }, probes: { value: probes } });
+  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection }, probes: { value: probes } });
   const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture } });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), ao);
   quad.frustumCulled = false;

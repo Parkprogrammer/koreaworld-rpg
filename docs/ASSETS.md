@@ -284,6 +284,28 @@ and light levels are estimates. Moving vehicles and pedestrians are omitted.
 강남역 주변 게임 모델의 외관을 도로 네 방향에서 투영해 주간 유리 반사에 사용합니다.
 맞은편 건물까지의 거리와 밝기는 추정치입니다. 이동하는 차량과 사람은 반사에 포함하지 않습니다.
 
+The same builder bakes `gangnam_irradiance.webp` over 480 m around the crossing.
+Its RGB channels store estimated diffuse daylight at 2, 15 and 45 m above
+the intersection. The model samples 32 directions and approximates one
+bounce from the projected facades. Run `node scripts/textures/build-gangnam-reflections.mjs`
+to regenerate both maps.
+
+같은 스크립트로 강남역 교차로 주변 480 m 구간의 간접광 지도도 만듭니다.
+교차로 기준 높이 2, 15, 45 m에서 32방향의 하늘 가림과 건물 외벽에서 한 번
+반사되는 빛을 근사한 값입니다.
+
+### Gangnam media poles / 강남대로 미디어폴
+
+Run `node scripts/gwanghwamun/media-poles.mjs` after rebuilding the Gangnam
+street metadata. The 18 existing placements are estimates. The three LED
+faces and lower kiosk follow the [district description](https://www.gangnam.go.kr/board/B_000031/1072536/view.do?mid=ID01_0313)
+and [installation photos](https://www.veaminteractive.com/portfolio-collections/works/202205-g-light).
+The model, artwork and map rendering are original. No photographs or ads are bundled.
+
+강남대로 메타데이터를 다시 만든 뒤 위 스크립트를 실행합니다. 기존 18곳의 추정 위치를 유지했습니다.
+강남구 설명과 제작사 사진을 참고해 세 면의 LED 화면과 하단 키오스크를 만들었습니다.
+치수는 추정이며, 사진과 광고 원본은 포함하지 않습니다. 지도는 게임 도로와 역 좌표로 그립니다.
+
 ### Wet pavement / 젖은 노면
 
 The road shader reuses the four Gangnam elevations above, the standard material's sky radiance

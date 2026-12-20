@@ -23,6 +23,7 @@ export {
   Float32BufferAttribute,
   Fog,
   FrontSide,
+  HalfFloatType,
   Frustum,
   Group,
   OrthographicCamera,
