@@ -15,6 +15,28 @@ const NAMES = {
   m: { 민준: 1, 서준: 1, 도윤: 1, 현우: 1, 지훈: 1, 성민: 1, 영호: 1, 정수: 1, 동현: 1, 상철: 1, 재민: 1, 건우: 1, 태호: 1, 준영: 1, 병철: 1, 승현: 1, 진우: 1, 광수: 1 },
 };
 export const GIVEN = { f: Object.keys(NAMES.f), m: Object.keys(NAMES.m) };
+// 외국인 주민: 지방 시민 묶음은 서울 시민(모두 한국인)을 바꿔 써서 외국인이 한 명도 없었다. 2025 인구주택총조사(등록센서스) 표 16 시도별 외국인 수를
+//   표 5 시도 인구로 나눈 비율(%, 전국 4.1)만큼, 20~59세 시민 가운데 FOREIGN_K배(외국인은 일할 나이가 많음: 30대가 가장 큼, 배율은 추정) 몫을 외국인으로 둔다.
+//   국적은 표 15 2025 상위 넷(한국계 중국 535, 베트남 318, 중국 221, 태국 159 천명)의 비로 고르고 나머지 국적(약 876천명)도 이 넷에 나눔(단순화, 추정).
+//   한국계 중국인은 한국식 이름 그대로. 이름은 흔한 이름을 한글로 적은 것(실제 인물 아님)
+export const FOREIGN_SIDO = { 서울: 4.0, 부산: 2.1, 대구: 2.0, 인천: 4.2, 광주: 2.6, 대전: 2.2, 울산: 3.3, 세종: 2.0, 경기: 4.9, 강원: 2.6, 충북: 5.0, 충남: 6.5, 전북: 3.5, 전남: 4.4, 경북: 4.3, 경남: 4.2, 제주: 4.5 };
+export const FOREIGN_AGE = [20, 59], FOREIGN_K = 1.45;
+export const FOREIGN_NAT = [['중국(한국계)', 535], ['베트남', 318], ['중국', 221], ['태국', 159]];
+const FN_SUR = { 베트남: { 응우옌: 1, 호앙: 1, 부이: 1 }, 중국: { 왕: 1, 장: 1, 류: 1, 천: 1 }, 태국: { 분미: 1, 시리: 1, 통디: 1, 차이윳: 1 } }; /* 이름 조각은 객체 키(i18n 사전 추출에서 빠짐) */
+// 외국인 이름은 성과 이름을 짝지은 전체를 en.json에 로마자로 넣어 둠(응우옌 마이 Nguyen Mai: 한글 소리대로 읽으면 Eunguyen이 되고, 조각만 넣으면 쉼표로 나뉨)
+const FN_GIVEN = { 베트남: { f: { 마이: 1, 흐엉: 1, 투이: 1, 프엉: 1, 타오: 1 }, m: { 뚜언: 1, 즈엉: 1, 하이: 1, 꽝민: 1, 반남: 1 } }, 중국: { f: { 메이: 1, 팅팅: 1, 징: 1 }, m: { 웨이: 1, 하오: 1, 밍: 1 } }, 태국: { f: { 니라: 1, 쑤다: 1, 아라야: 1 }, m: { 솜차이: 1, 아논: 1, 쏨삭: 1 } } };
+export const FN = Object.fromEntries(Object.keys(FN_SUR).map(k => [k, { sur: Object.keys(FN_SUR[k]), f: Object.keys(FN_GIVEN[k].f), m: Object.keys(FN_GIVEN[k].m) }]));
+export function foreignOf(sido, age, u, v) {
+  const r = FOREIGN_SIDO[sido]; if (!r || !(age >= FOREIGN_AGE[0] && age <= FOREIGN_AGE[1]) || u >= r * FOREIGN_K / 100) return null;
+  const tot = FOREIGN_NAT.reduce((a, q) => a + q[1], 0); let w = v * tot;
+  for (const [k, c] of FOREIGN_NAT) { if (w < c) return k; w -= c; }
+  return FOREIGN_NAT[0][0];
+}
+// 베트남은 성 이름(띄어 씀), 중국은 성이름 붙여, 태국은 이름 성
+export function foreignName(nat, sx, h) {
+  const F = FN[nat], g = F[sx][(h >>> 5) % F[sx].length], s = F.sur[h % F.sur.length];
+  return nat === '중국' ? s + g : nat === '태국' ? g + ' ' + s : s + ' ' + g;
+}
 // 서울 이야기(이름이 든 글): 지방 시민에게서 빼는 칸. 취미 칸(templates.json pf)은 따로 다시 씀
 export const SEOUL_TEXT = ['persona', 'professional_persona', 'family_persona', 'cultural_background', 'skills_and_expertise', 'career_goals_and_ambitions', 'sports_persona', 'arts_persona', 'culinary_persona', 'travel_persona', 'hobbies_and_interests'];
 export const SEOUL_RE = /서울|한강|고궁|종로|강남|잠실|올림픽|북한산|남산|홍대|성수|을지로|강동|송파/;
@@ -46,7 +68,8 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const h = hash(`${reg.sido}|${reg.sigungu}|${n.uuid}`) >>> 0, gu = reg.sigungu.split(' ')[0], sx = n.sex === '여자' ? 'f' : 'm';
   // 이름: 지역 안에서 겹치지 않게
   let name = '';
-  for (let k = 0; k < 40 && (!name || usedNames.has(name)); k++) name = SUR[(h + k * 7) % SUR.length] + GIVEN[sx][((h >>> 5) + k * 3) % GIVEN[sx].length];
+  const hf = hash(`fr|${reg.sido}|${n.uuid}`) >>> 0, nat = foreignOf(reg.sido, +n.age, (hf % 997) / 997, ((hf >>> 10) % 991) / 991); /* 외국인 주민(시도 몫, 추정) */
+  for (let k = 0; k < 40 && (!name || usedNames.has(name)); k++) name = nat && FN[nat] ? foreignName(nat, sx, h + k * 7) : SUR[(h + k * 7) % SUR.length] + GIVEN[sx][((h >>> 5) + k * 3) % GIVEN[sx].length];
   usedNames.add(name);
   const near = places.filter(p => km(p, reg) <= 12), stops = near.filter(p => STOP_KINDS.has(p.kind)), sights = near.filter(p => SIGHT_KINDS.has(p.kind));
   const home = { ...around(reg, h, 0.4, 1.8), label: fill(HOME[h % HOME.length], gu) };
@@ -81,7 +104,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   Object.assign(out, {
     uuid: `kr:${reg.sido}:${reg.sigungu}:${n.uuid}`, base: n.uuid, displayName: name, district: `${reg.sido} ${gu}`, districtShort: gu, province: reg.sido, region: `${reg.sido} ${reg.sigungu}`,
     anchors: { home, work: farmW || work, leisure, shelter }, rel: [], ties: [], met: {}, sim: false,
-    persona: `${name} 씨는 ${reg.sido} ${gu}에 사는 동네 주민입니다.`,
+    persona: nat ? `${name} 씨는 ${nat}에서 와 ${reg.sido} ${gu}에 사는 주민입니다.` : `${name} 씨는 ${reg.sido} ${gu}에 사는 동네 주민입니다.`, ...(nat ? { nationality: nat } : {}),
   });
   return out;
 }

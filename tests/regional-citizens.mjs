@@ -63,7 +63,10 @@ for (const C of CASES) {
     const o = byUuid.get(n.base);
     assert.ok(o && n.uuid === `kr:${krR.sido}:${krR.sigungu}:${o.uuid}` && regCit.find(n.uuid) === n);
     // 이름: 성 + 성별에 맞는 이름
-    assert.ok(SUR.includes(n.displayName[0]) && GIVEN[o.sex === '여자' ? 'f' : 'm'].includes(n.displayName.slice(1)), n.displayName);
+    // 외국인 주민(RC.foreignOf): 국적별 이름(한국계 중국인은 한국식), persona에 국적
+    const F = n.nationality && RC.FN[n.nationality], sxk = o.sex === '여자' ? 'f' : 'm';
+    if (F) assert.ok(F[sxk].some(g => n.displayName.includes(g)) && F.sur.some(x => n.displayName.includes(x)) && n.persona.includes(n.nationality), n.displayName);
+    else assert.ok(SUR.includes(n.displayName[0]) && GIVEN[sxk].includes(n.displayName.slice(1)), n.displayName);
     // 사는 곳: 그 지역 구, 서울 구 아님
     assert.equal(n.districtShort, gu); assert.ok(!SEOUL_GU.has(n.districtShort));
     assert.equal(n.district, `${krR.sido} ${gu}`); assert.equal(n.province, krR.sido);
@@ -151,7 +154,7 @@ await win.__i18n.enable();
 const tr = s => win.__i18n.tr(s);
 for (const [, , e] of pools) for (const n of e.pool.slice(0, 30)) {
   for (const s of [n.anchors.home.label, n.anchors.work.label, n.anchors.shelter.label, n.persona]) assert.ok(!/[가-힣]/.test(tr(s)), s + ' > ' + tr(s));
-  assert.ok(/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(tr(n.displayName)), n.displayName + ' > ' + tr(n.displayName));
+  assert.ok((n.nationality && RC.FN[n.nationality] ? /^[A-Z][a-z]+ [A-Z][a-z]+/ : /^[A-Z][a-z]+ [A-Z][a-z]+$/).test(tr(n.displayName)), n.displayName + ' > ' + tr(n.displayName)); /* 외국인 이름은 en.json 전체 이름(베트남 이름은 세 낱말일 수 있음) */
 }
 assert.ok(/^Haeundae.* apartment complex$/.test(tr('해운대구 아파트 단지')), tr('해운대구 아파트 단지'));
 // 지방 어디서나 단골,들르는 곳이 될 수 있는 장소 이름(지도 장소 + 터미널): 영어로 읽힘(한글 없음, 'Hosu Park' 같은 반쪽 로마자 없음)
