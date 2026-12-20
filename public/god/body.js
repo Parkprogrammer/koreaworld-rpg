@@ -21,6 +21,8 @@ export const SCOPE = {
   'seoulworld-rpg.wage.v1': '*',
   'seoulworld-rpg.spend.v1': '*',
   'seoulworld-rpg.spend-month.v1': '*',
+  'seoulworld-rpg.kpass.v1': '*',
+  'seoulworld-rpg.lotto.v1': '*',
   'seoulsim.nim.key.mem': '*',
   'seoulsim.nim.key.citizen-memory': '*',
   'seoulsim.nim.key.seen': '*',

@@ -9,9 +9,10 @@ import { seedOf,swap } from '../../../public/god/body.js';
 import { FUEL,BATT } from '../../../public/app-ext/fleet.js';
 import { planAt } from '../../../public/npc/core.js';
 import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
+import { ECONOMY,POWERS } from './player-records.mjs';
 import { purchase } from './purchase.mjs';
 import { logSpend,SPEND } from '../../../public/lib/spend-log.js';
-import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
+import { ACTIVE,RESUME,QUEST,PHONE,sampleStorage } from '../life-state.mjs';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
@@ -59,7 +60,8 @@ const initial=storage({});
 swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
 initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=host.anchors.home;
-let payment;
+let payment,order;
+const activation=JSON.parse(readFileSync(new URL('../../../public/data/phone.json',import.meta.url))).fare.gift;
 let expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
 // A workday at home can finish an actual schedule slot on arrival.
 const block=planAt(resident,12.5);
@@ -172,6 +174,36 @@ async function visit(slot,byTab) {
       assert.deepEqual(restored,{first:payment.receipt,month:payment.month});
       console.log('Reloaded receipt and monthly total with the same resident');
     }
+    // Record a future policy through the original live economy. The PC
+    // session must leave the timeline untouched when it advances movement.
+    const rule=await page.evaluate(async ({key,amend})=>{
+      const g=window.__game;
+      await g.economy();
+      const before=g.econ.now();
+      if (amend) g.econ.setPolicy({minWage:before.policy.minWage===12000?13000:12000});
+      const tl=JSON.parse(localStorage.getItem(key)).tl;
+      const { policyAt }=await import('/economy/econ-core.js');
+      return {week:before.week,rate:before.policy.minWage,tl,following:policyAt({},tl,before.week+1).minWage};
+    },{key:ECONOMY,amend:byTab});
+    if (byTab) {
+      assert.equal(rule.tl.at(-1).week,rule.week+1);
+      assert.notEqual(rule.following,rule.rate);
+      order=rule.tl;
+    } else assert.deepEqual(rule.tl,order);
+    console.log('Policy schedule',rule.week,rule.rate,rule.following);
+    // Only the first activation pays. A second independent origin receives
+    // the previous phone record and the player's power flags.
+    const cash=expectedWon;
+    if (byTab) expectedWon+=activation;
+    await page.evaluate(async()=>{(await window.__game.phone()).go('pay');});
+    await page.waitForFunction(()=>document.querySelector('#ph.on [data-page=pay] .balance'));
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'{}').gift===1,PHONE);
+    const after=await page.evaluate(async key=>{
+      (await window.__game.phone()).close();
+      return [window.__game.quests.state.won,JSON.parse(localStorage.getItem(key)).won,window.__god.s.gift];
+    },QUEST);
+    assert.deepEqual(after,[expectedWon,expectedWon,1]);
+    console.log('Phone credit',byTab?'first activation':'reopened',expectedWon-cash);
     // Test both the user closing the tab and the UE process exiting.
     if (byTab) await closeTab(page);
     await session.finish();
@@ -181,6 +213,9 @@ async function visit(slot,byTab) {
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
     assert.equal(JSON.parse(rows[RESUME]).cell,cell);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
+    assert.deepEqual(JSON.parse(rows[ECONOMY]).tl,order);
+    assert.equal(JSON.parse(rows[POWERS]).gift,1);
+    assert.equal(JSON.parse(rows[PHONE]).gift,1);
     assert.deepEqual(JSON.parse(rows[SPEND.key])[0],payment.receipt);
     assert.deepEqual(JSON.parse(rows[SPEND.monthKey]),payment.month);
     assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);

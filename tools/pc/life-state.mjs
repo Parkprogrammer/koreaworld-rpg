@@ -2,11 +2,14 @@
 // takes explicit data, never the browser's global storage or the player's login.
 import { SCOPE, STORE, BUDGET } from '../../public/god/body.js';
 import { SPEND } from '../../public/lib/spend-log.js';
+import { LOTTO } from '../../public/lib/lotto.js';
 
 export const ACTIVE = 'seoulsim.nim.key.life';
 export const RESUME = 'seoulworld-rpg.cont.v1';
 export const QUEST = 'seoulworld.quests.v1';
 export const PHONE = 'seoulworld-rpg.phone.v1';
+export const PASS = 'seoulworld-rpg.kpass.v1', TICKETS = 'seoulworld-rpg.lotto.v1';
+const addedScope = new Set([SPEND.monthKey, PASS, TICKETS]);
 const WORLD = 'seoulworld-rpg';
 const FORMAT = 'koop-life';
 const KEYS = Object.freeze([STORE, ACTIVE, RESUME, ...Object.keys(SCOPE)].sort());
@@ -45,6 +48,30 @@ function owned(o, fields) {
   return Object.fromEntries(fields.filter(k => Object.hasOwn(o, k)).map(k => [k, o[k]]));
 }
 
+const count = n => Number.isSafeInteger(n) && n >= 0;
+const month = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+const shape = (o, keys) => object(o) && Object.keys(o).every(k => keys.includes(k));
+
+function spending(v) {
+  if (!shape(v, ['m', 'n', 'by', 'prev']) || !month(v.m) || !count(v.n) || !object(v.by)) return false;
+  if (!Object.entries(v.by).every(([icon, amount]) => icon.length <= 4 && count(amount))) return false;
+  if (!count(Object.values(v.by).reduce((a,b) => a+b, 0))) return false;
+  const p = v.prev;
+  return p === undefined || (shape(p, ['m', 'won', 'n']) && month(p.m) && count(p.won) && count(p.n));
+}
+
+function tickets(rows) {
+  if (!Array.isArray(rows) || rows.length > 10000) return false;
+  const byDraw = new Map();
+  for (const t of rows) {
+    if (!shape(t, ['d', 'n']) || !count(t.d) || !count(t.n) || !t.n) return false;
+    const n = (byDraw.get(t.d) ?? 0) + t.n;
+    if (n * LOTTO.price > LOTTO.limit) return false;
+    byDraw.set(t.d, n);
+  }
+  return true;
+}
+
 function validateOwned(data) {
   check(object(data), 'invalid body data');
   for (const [k, value] of Object.entries(data)) {
@@ -55,6 +82,22 @@ function validateOwned(data) {
   if (data[QUEST] && Object.hasOwn(data[QUEST], 'won')) {
     const won = data[QUEST].won;
     check(Number.isSafeInteger(won) && won >= 0, 'invalid balance');
+  }
+  if (Object.hasOwn(data, SPEND.monthKey))
+    check(spending(data[SPEND.monthKey]), 'invalid monthly spending');
+  if (Object.hasOwn(data, PASS)) {
+    const v = data[PASS];
+    check(shape(v, ['m', 'won', 'metro', 'seoul', 'trips']) && month(v.m) &&
+      count(v.won) && typeof v.metro === 'boolean' && (v.seoul === undefined || typeof v.seoul === 'boolean') &&
+      Array.isArray(v.trips) && v.trips.length <= 200 && v.trips.every(r =>
+        Array.isArray(r) && r.length === 2 && count(r[0]) && (r[1] === 0 || r[1] === 1)), 'invalid transit history');
+    // kpassAdd keeps only the first 200 fares and continues adding to won.
+    const recorded = v.trips.reduce((sum, [fare]) => sum + fare, 0);
+    check(v.trips.length === 200 ? v.won >= recorded : v.won === recorded, 'invalid transit total');
+  }
+  if (Object.hasOwn(data, TICKETS)) {
+    // The original shop loops over n when collecting a due ticket.
+    check(tickets(data[TICKETS]), 'invalid ticket history');
   }
 }
 
@@ -105,9 +148,9 @@ async function revision(rows) {
   // The digest only checks accidental changes and overlapping edits.
   // Preserve the original v1 revision (and its entire handoff history)
   // until the new record exists on this body or one of its parked peers.
-  const monthly = Object.hasOwn(rows, SPEND.monthKey) || (rows[STORE] &&
-    Object.values(parse(rows[STORE]).by).some(s => s.d && Object.hasOwn(s.d, SPEND.monthKey)));
-  const scope = Object.entries(SCOPE).filter(([k]) => k !== SPEND.monthKey || monthly);
+  const parked = rows[STORE] ? Object.values(parse(rows[STORE]).by) : [];
+  const scope = Object.entries(SCOPE).filter(([k]) => !addedScope.has(k) ||
+    Object.hasOwn(rows, k) || parked.some(s => s.d && Object.hasOwn(s.d, k)));
   const bytes = new TextEncoder().encode(JSON.stringify([FORMAT, 1, WORLD, scope, rows]));
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
