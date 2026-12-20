@@ -14,7 +14,8 @@ import { authoredVariant, encodeMesh, toUE } from '../tools/pc/unreal.mjs';
 import { toEditor, fromEditor } from '../tools/pc/layout.mjs';
 import { webCandidate } from '../tools/pc/convert.mjs';
 import { exportJourney, importJourney, snapshot, simulateDay } from '../tools/pc/bridge.mjs';
-import { decode, encode } from '../public/journey/save-code.js';
+import { deflateRawSync } from 'node:zlib';
+import { crc32, decode, encode } from '../public/journey/save-code.js';
 
 // Each 150 m piece alone is too short to infer a current. Together the
 // duplicate bank vertices form one reach. Only water UV1 may change.
@@ -111,6 +112,21 @@ const stamps = {
   },
 };
 for (const compress of [true, false]) {
+  // A newer client can add an SWJ1 field the current writer cannot emit.
+  // Build that wire record independently so normalization cannot hide it.
+  const next = {
+    trips: { km: 42, n: 2, legs: ['서울', '대전'] },
+    tour: { ...stamps.tour, mode: 'reverse', active: { ...stamps.tour.active, nextVisit: 3 } },
+  };
+  const bytes = Buffer.from(JSON.stringify(next));
+  const body = compress ? deflateRawSync(bytes) : bytes;
+  const code = 'SWJ1' + (compress ? 'z' : 'j') + '.' + body.toString('base64url') +
+    '.' + crc32(bytes).toString(16).padStart(8, '0');
+  const web = await decode(code);
+  assert.deepEqual(web.data.tour, stamps.tour);
+  assert.deepEqual(web.data.trips, { km: 42, n: 2, at: null });
+  assert.deepEqual(web.dropped.sort(), ['tour.active.nextVisit', 'tour.mode', 'trips.legs']);
+  await assert.rejects(importJourney(code), /unsupported journey fields.*trips\.legs/);
   const imported = await importJourney(await encode(stamps, { compress }));
   assert.deepEqual(imported.journey, stamps);
   const route = imported.journey.tour.active;
