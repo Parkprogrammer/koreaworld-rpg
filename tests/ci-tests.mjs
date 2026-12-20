@@ -67,9 +67,18 @@ const withPackage = (after, ...paths) => plan(['package.json', ...paths], undefi
 const helpers = withPackage(pc);
 assert.ok(helpers.selected.has('pc-compat.mjs') && !helpers.docsOnly && !helpers.testsOnly);
 assert.ok(!helpers.render && !helpers.flight && !helpers.ui);
+const street = { scripts: { ...before.scripts, 'test:street': 'node tests/walk-together-hidden.mjs' } };
+const justTest = withPackage(street);
+assert.deepEqual([...justTest.selected.keys()], ['walk-together-hidden.mjs']);
+assert.ok(!justTest.ui && !justTest.render && !justTest.flight);
+const together = withPackage(street, 'public/npc/npc.js', 'tests/walk-together-hidden.mjs');
+assert.ok(together.ui && !together.render && !together.flight && !splitChecks(together).length);
+assert.ok(together.selected.has('npc-sim.mjs') && together.selected.has('walk-together-hidden.mjs'));
 const combined = withPackage(pc, 'src/streamer.js', 'public/phone/phone.js');
 assert.ok(combined.flight && !combined.render && combined.areas === 'phone');
 for (const check of [plan(['package.json']), withPackage(pc, 'package-lock.json'),
+  withPackage({ scripts: { ...before.scripts, 'test:street': 'node scripts/custom.mjs' } }),
+  withPackage({ scripts: { ...street.scripts, postinstall: 'changed' } }),
   withPackage({ ...pc, dependencies: { three: 'changed' } }),
   withPackage({ scripts: { ...pc.scripts, build: 'changed' } })]) {
   assert.ok(check.render && check.flight && check.areas === 'all');

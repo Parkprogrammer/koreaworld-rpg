@@ -136,15 +136,32 @@ const owners = [
   [/^(?:src\/(?:chunk-|streamer|worker-init)|public\/data\/worker-tables)/, ['data-contracts']],
 ];
 
-// PC helper commands do not change the web build. Keep every other package
-// field (including lifecycle hooks) and package-lock.json on the full path.
-function pcCommandsOnly(before, after) {
-  if (!before?.scripts || !after?.scripts) return false;
-  const web = pkg => ({
-    ...pkg,
-    scripts: Object.fromEntries(Object.entries(pkg.scripts).filter(([name]) => !/^(?:pc:|test:pc-)/.test(name))),
-  });
-  return !isDeepStrictEqual(before.scripts, after.scripts) && isDeepStrictEqual(web(before), web(after));
+// Only narrow browser coverage for known PC helpers or direct test entries.
+// Compare the individual commands so a long test:street list adds one test.
+// Never evaluate package scripts while planning. Unknown edits stay broad.
+function helperTests(before, after, available) {
+  if (!before?.scripts || !after?.scripts) return;
+  const { scripts: old, ...prev } = before;
+  const { scripts: next, ...current } = after;
+  if (!isDeepStrictEqual(prev, current)) return;
+  const picked = new Set();
+  for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {
+    if (old[key] === next[key]) continue;
+    if (/^(?:pc:|test:pc-)/.test(key)) {
+      picked.add('pc-compat.mjs');
+      continue;
+    }
+    if (!/^test(?::|$)/.test(key)) return;
+    const commands = value => new Set(value?.split(/\s*&&\s*/));
+    const a = commands(old[key]), b = commands(next[key]);
+    for (const cmd of new Set([...a, ...b])) {
+      if (a.has(cmd) && b.has(cmd)) continue;
+      const name = /^node\s+(?:\.\/)?tests\/([\w.-]+\.mjs)$/.exec(cmd)?.[1];
+      if (!available.has(name)) return;
+      picked.add(name);
+    }
+  }
+  if (picked.size) return picked;
 }
 
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
@@ -177,9 +194,10 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   }
   const geometry = [...changes].some(f => /^(?:src\/(?:chunk-|worker-|streamer|districts|landmarks)|public\/(?:chunks\/|korea\/|zones\/|snu\/|structs\/|models\/|data\/(?:landmarks|world-static|road))|scripts\/(?:build-|audit-conflicts))/.test(f));
   const browserFiles = new Set(changes);
-  if (changes.has('package.json') && pcCommandsOnly(manifests?.before, manifests?.after)) {
+  const helpers = changes.has('package.json') && helperTests(manifests?.before, manifests?.after, available);
+  if (helpers) {
     browserFiles.delete('package.json');
-    add('pc-compat.mjs', 'package.json');
+    for (const name of helpers) add(name, 'package.json');
   }
   const areas = uiScope(browserFiles);
   // Test-only edits still run their selected checks, including any which
