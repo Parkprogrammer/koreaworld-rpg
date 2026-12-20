@@ -73,4 +73,7 @@ for (const [ko, k, en] of [
 // 흔한 말만 남은 조각은 로마자로 읽지 않는다 ('쉬는 중'이 'Swineun Jung'), 다 빠지면 원문 괄호 앞에 로마자를 둔다
 assert.doesNotMatch(I.tr('🍙 쉬는 중'), /Swineun|Jung/);
 assert.ok(ok(I.tr('수다 떨기 좋은')));
+// 24차 비평: 틀 글을 먼저 옮기고 자리를 채우는 곳(장면 카드 '선택지 {n}개')이 'Seontaekji {n}Gae'로 읽혔다
+assert.equal(I.tr('선택지 {n}개'), '{n} choices');
+assert.equal(I.tr('선택지 3개'), '3 choices');
 console.log('i18n-names-en ok:', sample.length, 'names');

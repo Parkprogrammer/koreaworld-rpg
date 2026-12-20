@@ -35,6 +35,8 @@
     for (const k of Object.keys(d)) {
       const key = sq(k), v = d[k];
       if (!/\{\w+\}/.test(key)) { exact.set(key, v); continue; }
+      // 24차: 틀 글 그대로('선택지 {n}개')를 먼저 옮긴 뒤 자리를 채우는 곳(vignette fill)은 숫자 자리 패턴에 안 맞아 'Seontaekji {n}Gae'가 됐다. 틀 자체는 값 틀로
+      exact.set(key, v);
       const names = [], lits = [], mult = {};
       const bits = key.split(/(\{\w+\})/);
       // 세 자리 이상에 한글 한 글자만 붙은 키(택시 번호판 '{r} {a}사 {b}'): 한글 앞 자리는 숫자만. 아니면 '점심 식사 외출 동료'가 'Lunch Siksa Out Coworker'로 (10차 비평)
