@@ -363,3 +363,19 @@ The sign above the [entrance](https://commons.wikimedia.org/?curid=91787388) sup
 서산호텔 맞은편 [산책로](https://www.openstreetmap.org/way/718188213)에 2019년 사진 속 [아치](https://commons.wikimedia.org/?curid=141043250)와 [벤치](https://commons.wikimedia.org/?curid=141043251), [야간 조명](https://commons.wikimedia.org/?curid=141043252)을 배치했다. [주변 야경](https://commons.wikimedia.org/?curid=141042116)을 참고해 창마다 불빛을 달리했다. Sentinel-2 장면 `S2C_51SYD_20250921_0_L2A`와 `S2B_51SYD_20260514_0_L2A` 모두 정원 중심을 포함한 20 m 격자 25칸 중 20칸을 식생으로 분류했다. 꽃밭의 경계와 나무 위치는 지도를 따랐다. 두 호텔의 뒤쪽 마감과 창 배치, 계단 단수와 정원 시설 간격은 추정했다.
 
 The [park path](https://www.openstreetmap.org/way/718188213) opposite Sosan carries the [arches](https://commons.wikimedia.org/?curid=141043250), [benches](https://commons.wikimedia.org/?curid=141043251) and [night lighting](https://commons.wikimedia.org/?curid=141043252) seen in 2019. [Nearby windows](https://commons.wikimedia.org/?curid=141042116) informed the night pattern. In each Sentinel-2 scene listed above, 20 of the 25 native 20 m cells around the park centre, including the centre cell, were classified as vegetation. Garden beds and tree positions follow the map. The rear finishes, window pattern, step counts and spacing of garden fixtures are estimates.
+
+<a id="chongchun-gyms"></a>
+### 청춘거리 경기관 / Sports halls on Chongchun Street
+
+평양 청춘거리의 네 경기관은 OpenStreetMap 건물 외곽과 Jan Engelhardt가 2019년 7월과 8월에 촬영한 사진을 참고했다. 아래 사진은 모두 위키미디어 공용의 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 자료다. 게임 안의 외벽, 장식과 표지판은 도형으로 그렸다.
+
+The four halls follow OpenStreetMap footprints and photographs by Jan Engelhardt taken in July and August 2019. All photographs linked below are on Wikimedia Commons under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The game draws its own facades, ornaments and signage.
+
+- [수영경기관](https://www.openstreetmap.org/way/24150921)의 [정면 사진](https://commons.wikimedia.org/?curid=141042395)에서 청록색 유리벽, 중앙 탑과 경사진 잔디밭을, [옆면 사진](https://commons.wikimedia.org/?curid=141042393)에서 위층 창과 하늘색 벽을 확인했다. 입구의 긴 현판은 건물 이름으로 바꿨다. / The pool has a green curtain wall, a central tower and sloping strips of lawn. On the long elevation, the upper windows run above a blue wall. The entrance panel gives the building name in place of the longer inscription.
+- [바드민톤관](https://www.openstreetmap.org/way/24150922)의 [정면](https://commons.wikimedia.org/?curid=141042389)과 [비스듬히 본 현관](https://commons.wikimedia.org/?curid=141042392), [길 건너편](https://commons.wikimedia.org/?curid=141042391)에서 팔각형 모서리마다 높아지는 지붕선, 파란 차양 세 곳과 셔틀콕 장식을 확인했다. / The badminton hall has a high point at each corner of its octagonal plan. Three blue gables shelter the entrance and the two adjoining window bays. A gilded shuttlecock marks the centre.
+- [중경기관](https://www.openstreetmap.org/way/24150925)은 [정면 사진](https://commons.wikimedia.org/?curid=141042401)의 붉은 기단과 흰 사선 벽, 원형 부조를 참고했다. 길가 표지판에는 권투 장갑과 한영 표기가 있다. / The combat hall has a red plinth, angled white wings and a circular relief. The roadside marker shows a pair of boxing gloves and the hall name in Korean and English.
+- [력기경기관](https://www.openstreetmap.org/way/1097532744)은 원형 두 동을 연결했다. [정면](https://commons.wikimedia.org/?curid=141042388)의 넓은 계단과 바벨 장식, [옆면](https://commons.wikimedia.org/?curid=141042387)의 이중 기둥과 녹색 간판을 참고했다. / The weightlifting gym has two joined circular halls. The front has broad steps and a barbell emblem. Paired ribs and a small green sign distinguish the side entrance.
+
+지도에서 평면과 주변 도로를 가져왔다. 높이와 지붕, 보이지 않는 뒷면, 작은 글씨, 야간 조명, 나무와 자전거의 배치, 보행로는 추정이다. 차량이 다니는 자리를 비워 두기 위해 력기경기관 앞계단을 안쪽으로 당기고 중경기관 표지판은 길가 잔디밭으로 옮겼다.
+
+The plans and adjacent roads are mapped. Heights, roofs, unseen elevations, fine lettering, lighting, planting, parked cycles and pedestrian paths are estimates. The front stair of the weightlifting hall sits slightly farther back and the round marker stands on the verge to leave room for vehicles.
