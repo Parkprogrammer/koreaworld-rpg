@@ -1,4 +1,6 @@
 // Offline geometry. Regenerate road paint after moving the shared knots.
+import {paintKey} from '../public/traffic-ext/paint-key.js';
+import {sideStreet} from './lib/street-sections.mjs';
 import fs from 'node:fs';
 import {busLaneCoverage,decodeBusLanes,enoughLane} from './lib/seoul-bus-lanes.mjs';
 import {RFLAG_BUSLANE,RFLAG_CURBBUS,RFLAG_ONEWAY} from '../src/chunk-decode.js';
@@ -63,31 +65,56 @@ function road(tx,c,x,X) {
   return found[0];
 }
 
-const a=road(-2,1,-633.2,-518),b=road(-1,1,-518,-481),c=road(-1,1,-481,-312.8);
-const d=road(-2,1,-481,-784.7),e=road(-1,1,-265.2,-481);
+const fitSide=sideStreet(survey(-475,-607,267,root));
+const {north:N,south:S}=fitSide;
+const a=road(-2,1,-633.2,-518),b=tile(-1,-1).roads[2],c=tile(-1,-1).roads[25];
+const d=tile(-2,-1).roads[57],e=tile(-1,-1).roads[22];
+for(const [r,x,X] of [[b,[-518],[-481,S]],[c,[-481,S],[-312.8]],
+    [d,[-481,N],[-784.7]],[e,[-265.2],[-481,N]]]) {
+  assert.equal(r.c,1);
+  assert.ok(x.includes(dm(r.pts[0])) && X.includes(dm(r.pts.at(-2))));
+}
 const right=xs=>xs.flatMap(x=>fit(x,1));
 const left=xs=>xs.flatMap(x=>fit(x,-1));
 a.pts=[-633.2,-313.9,...right([-605,-590,-580,-570,-562,-554,-546,-538,-531,-524,-518])];
-b.pts=right([-518,-510,-497,-481]);
-c.pts=[...right([-481,-462,-417.5,-382,-361]),-312.8,-396.9];
+b.pts=right([-518,-510,-497,S]);
+c.pts=[...right([S,-462,-417.5,-382,-361]),-312.8,-396.9];
 const cut=Array.from(d.pts).findIndex((t,i)=>!(i%2) && dm(t)===-647.5);
 assert.ok(cut>=0);
-d.pts=[...left([-481,-505,-513,-521,-527,-533.3,-540,-548,-556,-564,-572,-580,-589,-599,-609.9]),
+d.pts=[...left([N,-505,-513,-521,-527,-533.3,-540,-548,-556,-564,-572,-580,-589,-599,-609.9]),
   ...Array.from(d.pts.slice(cut),dm)];
-e.pts=[-265.2,-413.3,-289.9,-410.8,...left([-365.1,-417.5,-462,-481])];
+e.pts=[-265.2,-413.3,-289.9,-410.8,...left([-365.1,-417.5,-462,N])];
 graph(70,[a,b]);
 graph(74,[c]);
 graph(71,[d]);
 graph(73,[e]);
-const south=fit(-481,1),north=fit(-481,-1);
-road(-1,4,-481,-481).pts=[...south,...north];
-function move(r,pt,end=0) {
+const south=fit(S,1),north=fit(N,-1);
+const lower=tile(-1,-1).roads,upper=tile(-1,-2).roads;
+// Accept the original OSM geometry or this exact rebuild. A concurrent
+// edit to a lane, a width or an intermediate point needs a fresh fit.
+function set(r,w,p,source) {
+  const key=paintKey(r.c,r.w,r.flags,r.pts);
+  assert.ok(key===source || key===paintKey(4,w,0,p),'Unexpected side road '+key);
+  assert.equal(r.c,4);
+  assert.equal(r.flags,0);
+  r.w=w;
+  r.pts=p;
+}
+set(lower[1],11.5,[...south,...north],1215553994);
+set(lower[0],10.7,[...north,...fitSide.approach],3377079316);
+set(lower[4],10.6,[-468.2,-325.4,-470.6,-340.5,-473,-359.5,S,-378,...south],1045922098);
+set(upper[6],9.4,[fitSide.x,-559.2,fitSide.X,-566.5],3998152128);
+set(upper[5],10.5,fitSide.street,1379762511);
+function move(r,pt,end=0,limit=5,old) {
   const i=end?r.pts.length-2:0;
-  assert.ok(hypot(r.pts[i]-pt[0],r.pts[i+1]-pt[1])<5);
+  if(old)assert.ok([old,pt].some(([x,z])=>dm(r.pts[i])===x && dm(r.pts[i+1])===z));
+  assert.ok(hypot(r.pts[i]-pt[0],r.pts[i+1]-pt[1])<limit);
   r.pts.set(pt,i);
 }
-move(road(-1,4,-481,-477.2),north);
-move(road(-1,4,-468.2,-481),south,1);
+move(upper[7],[fitSide.x,-559.2],0,10,[-477.2,-559.2]);
+move(upper[13],[fitSide.X,-566.5],0,10,[-477,-566.5]);
+for(const [i,end] of [[1,1],[4,0],[22,0]])
+  move(upper[i],fitSide.street.slice(-2),end,5,[-468.4,-836.7]);
 for(const [x,ty]of [[-533.3,5],[-609.9,7],[-417.5,5],[-365.1,7]]) {
   const first=x<-500;
   const roads=tile(first?-2:-1,-1).roads.filter(r=>r.c===ty && dm(r.pts.at(first?0:-2))===x);
@@ -97,4 +124,4 @@ for(const [x,ty]of [[-533.3,5],[-609.9,7],[-417.5,5],[-365.1,7]]) {
 // All four routes meet at the two ends of the same connector.
 assert.deepEqual(map.mapRoads[70].slice(-2),map.mapRoads[74].slice(2,4));
 assert.deepEqual(map.mapRoads[73].slice(-2),map.mapRoads[71].slice(2,4));
-save(write,{before,maxMove:5,ids:changed});
+save(write,{before,maxMove:8,ids:changed});

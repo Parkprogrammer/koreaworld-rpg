@@ -337,7 +337,19 @@ const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.
   entry.turn=[x,z,X,Z].map(cm);
 }
 {
-  const {entry,ch,hd,perimeter,surveyed}=await tile(-1,-1);
+  const {entry,ch,hd,perimeter,surveyed,crossing}=await tile(-1,-1);
+  // Salvation Army Hall. B3 records the actual crossing north of the
+  // junction. The city point lies beside the southern ramp of that band.
+  const [x0,z0]=registry.get(51280);
+  const group=(await hdChunk({tx:-1,tz:-1})).survey.raised.filter(g=>g.length===1 &&
+    hypot(g[0][0]-x0,g[0][1]-z0)<5);
+  assert.equal(group.length,1);
+  const [[a,b,,,w,h]]=group[0];
+  const north=crossing([a,b],[[0,0]]);
+  assert.ok(abs(north[4]-w)<1);
+  north[5]=h;
+  crossing(51281,[[4,3]]);
+  entry.junction=[-475,-405,17.5];
   const [x,z]=ch.roads[27].pts;
   assert.ok(hypot(x+72.9,z+545.1)<.02);
   entry.verge=[27,pavement.profile.filter(([z])=>z>=-590)];

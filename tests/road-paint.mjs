@@ -678,6 +678,16 @@ for(const [key,fit] of Object.entries(STATIONS)) {
     for(const [x,z,X,Z] of fit.works.bars)
       assert.ok(road.detail.some((d,i)=>d===3 && Math.hypot(road.pos[3*i]-x,road.pos[3*i+2]-z)<.5),
         'Samseong stop bar '+[x,z,X,Z]);
+  } else if(key==='-1,-1') {
+    // The raised crossing and the registered south arm are a pair
+    // across the side street. No crossing of Saemunan-ro here.
+    assert.deepEqual(fit.junction,[-475,-405,17.5]);
+    const near=paths.filter(p=>Math.hypot(p.x+475,p.z+405)<25);
+    assert.equal(near.length,2,'Salvation Army Hall');
+    for(const [x,z] of [[-476.4,-424.8],[-473.7,-386.85]]) {
+      const p=near.find(p=>Math.hypot(p.x-x,p.z-z)<.05);
+      assert.ok(p && p.w>5.2 && p.w<5.4 && Math.abs(p.ux)>.995);
+    }
   } else if(fit.junction) {
     const [x,z,r]=fit.junction;
     assert.equal(paths.filter(p=>Math.hypot(p.x-x,p.z-z)<r).length,20,'Jamsil perimeter');

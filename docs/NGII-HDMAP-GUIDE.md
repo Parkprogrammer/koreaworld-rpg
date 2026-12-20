@@ -331,6 +331,8 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 새문안로 서울역사박물관에서 구세군회관 앞까지는 `node scripts/fit-median-routes.mjs --check`로 확인합니다. 원본은 아래 고정 버전의 `data-hdmap`이며 로컬 사본은 `--root=../data-hdmap/survey-3d`로 지정합니다. 양방향 B2 501 사이에서 직각으로 단면을 잡고 양쪽 A2 버스차로와 일반차로 세 개의 방향, 연결 노드, 상대 높이를 확인합니다. 승강장에서 더 넓은 쪽은 맨 바깥 차로로 경계를 정합니다. 501이 끝나는 교차로 안에서는 A2로 도로 형태만 연결합니다. 차도와 주행 지도, 골목, 보행로의 접점을 함께 수정합니다.
 
+구세군회관 앞의 남북 길은 2024년 A2 양쪽 바깥 차로와 B2 530 정지선을 따라 접속합니다. 도로 폭과 조사 범위 밖의 연결 곡선은 추정값입니다. 북쪽 B3 533과 남쪽 서울시 등록점 51281의 횡단보도가 모두 노면에 놓인 경우에만 교차로 안의 추정 표시를 제거합니다. Esri Wayback 항공사진은 도로와 횡단보도 배치의 시각 검토에만 사용했습니다.
+
 형상을 다시 만들 때는 같은 명령의 `--write`로 적용하고 `node scripts/build-station-paint.mjs --write`, `node scripts/build-road-paint.mjs --write`를 차례로 실행합니다. `node tests/road-paint.mjs`로 굽은 구간의 노면, 중앙선 두 줄과 버스전용차로 양쪽 선을 1m 간격으로 검사합니다.
 
 사당역 고가도로와 한강대교 양안은 [저장한 차로 단면](../data/roads/approach-sections.json)을 씁니다. A2의 진행 방향과 연결 노드를 따라 20m마다 차로 위치를 읽고, 사당역 아래의 회전 동선은 4m 간격으로 읽습니다. 한강대교 본선 아래로 강변북로와 올림픽대로가 지나갑니다. 원효대교 쪽 진입로는 강변북로를 위로 건넌 뒤 다섯 차로 중 1차로가 됩니다. 이촌동에서는 분기 차로와 직진 차로를 따로 잇습니다. 상대 높이는 참고값입니다. 상판 두께, 절대 표고, 갓길 폭과 접속 경사는 게임 지형에 맞춘 추정입니다.
@@ -354,6 +356,8 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 ### Seoul boundaries and underpasses
 
 Check the Saemunan-ro bend between Seoul Museum of History and the Salvation Army with `node scripts/fit-median-routes.mjs --check`. The script reads `data-hdmap` revision `657649b55caa501460f009686f20dc0753d8617b` through the local survey reader. Use `--root=../data-hdmap/survey-3d` for an unpacked copy. Take normals to the paired B2 501s. Validate the direction, nodes and relative heights of each A2 bus lane and its three adjacent through lanes. The outermost lane allows a wider section at the boarding island. In the unmarked junction only the road shape follows the connecting A2 links. Keep road, graph, alley and pedestrian endpoints together.
+
+At Salvation Army Hall, the north and south arms follow the outer A2 lanes and B2 530 stop markings surveyed in 2024. Widths and transitions beyond the survey are estimates. Keep the inner junction pads until both the northern B3 533 crossing and the southern city crossing 51281 land on the pavement. Esri Wayback imagery served only as a visual check of the layout.
 
 To regenerate, run the same command with `--write`, then `node scripts/build-station-paint.mjs --write` and `node scripts/build-road-paint.mjs --write`. Run `node tests/road-paint.mjs` to probe the surface, both yellow stripes and both bus boundaries at 1 m intervals.
 
