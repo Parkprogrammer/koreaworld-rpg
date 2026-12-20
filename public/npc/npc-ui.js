@@ -922,12 +922,12 @@ export function create(X) {
   function payWork(l, wk, q) {
     if (!wk || !(wk.hrs >= .05) || wk.paid) return;
     wk.paid = 1;
-    const r = workPay(l.n, wk.hrs);
+    const r = workPay(l.n, wk.hrs, wk.iv); /* 야간 가산은 일한 시각 구간으로 */
     if (!(r.won > 0)) return;
     noteAdvance(r.won, void 0, wk.k, wk.iv);
     if (q?.addXp) q.addXp(r.xp, r.won); else G()?.ensureQuests?.().then(q => q?.addXp?.(r.xp, r.won), () => {});
     if (ffNote({ won: r.won })) return;
-    onToast?.(trTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString()], [1]));
+    onToast?.(trTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString(), r.nh], [1]));
   }
   // 18차 비평: 빨리 감기(배속)와 일정 따라가기가 함께 켜지면 일과마다 뜨던 알림(제안, 놓침, 완료, 임금, 지하철)을 모아 게임 2시간에 한 장으로 ('하루 요약')
   const SLOT_FX = { park_leisure: 'leisure', dog_walk: 'leisure', hike: 'leisure', night_fountain: 'leisure', cafe_break: 'leisure', exercise_run: 'fit', social_chat: 'talk', home_rest: 'homerest' }; // 카페는 산 음료(기운)와 따로 쉬는 재미
