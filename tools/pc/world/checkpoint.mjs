@@ -11,10 +11,18 @@ export async function launchLocal(browser,url,slot,options={}) {
     serviceWorkers:'block',storageState});
   await localOnly(context,url);
   const page=await context.newPage();
-  if (slot) await page.addInitScript(origin=>{
-    if (location.origin===origin && window===window.top)
-      addEventListener('pagehide',()=>dispatchEvent(new CustomEvent('koop:body-save')),{capture:true});
-  },new URL(url).origin);
+  // A failed body flush can leave half of a wallet or a receipt updated.
+  // Require positive confirmation even if the user closed the original tab.
+  const seal='koop.checkpoint.'+crypto.randomUUID();
+  if (slot) await page.addInitScript(({origin,seal})=>{
+    if (location.origin!==origin || window!==window.top || location.pathname!=='/') return;
+    localStorage.removeItem(seal);
+    addEventListener('pagehide',()=>{
+      localStorage.removeItem(seal);
+      const saved=dispatchEvent(new CustomEvent('koop:body-save',{cancelable:true}));
+      localStorage.setItem(seal,saved?'ok':'blocked');
+    },{capture:true});
+  },{origin:new URL(url).origin,seal});
   const blank=url+'__slot_'+crypto.randomUUID();
   // Navigating here runs the game's normal pagehide handlers. If the user
   // has already closed the tab, read the same context from an inert page.
@@ -27,10 +35,18 @@ export async function launchLocal(browser,url,slot,options={}) {
     try {
       const reader=page.isClosed() ? await context.newPage() : page;
       await reader.goto(blank,{waitUntil:'domcontentloaded',timeout:15000});
-      const rows=await reader.evaluate(({origin,keys})=>{
+      // A close notification can beat the old renderer's pagehide task.
+      // Do not treat a missing signal as a successful flush.
+      await reader.waitForFunction(key=>localStorage.getItem(key)!==null,seal,
+        {polling:50,timeout:8000}).catch(error=>{
+          if (error.name!=='TimeoutError') throw error;
+          throw Error('No body snapshot received, local slot unchanged');
+        });
+      const rows=await reader.evaluate(({origin,keys,seal})=>{
         if (location.origin!==origin) throw Error('Wrong game origin');
+        if (localStorage.getItem(seal)!=='ok') throw Error('Incomplete body snapshot, local slot unchanged');
         return Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]).filter(([,v])=>v!==null));
-      },{origin:new URL(url).origin,keys:slotKeys});
+      },{origin:new URL(url).origin,keys:slotKeys,seal});
       if (Object.keys(rows).length) await slot.save(rows);
     } catch (error) {
       if (error.message==='KO-OP life: no body state') return;

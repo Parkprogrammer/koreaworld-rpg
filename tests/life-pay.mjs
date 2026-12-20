@@ -120,6 +120,10 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
       const late = workPay(cleaner, 2, [[22,24]], undefined, 8, replay);
       assert.equal(late.ot, holiday ? 0 : 2);
       assert.equal(late.won, replayRate * (holiday ? 5 : 4));
+      // The same instant must still respect the job's eligibility.
+      const owner = workPay({...cleaner, occupation: '도소매 가게 사장'}, 2, [[22,24]], undefined, 8, replay);
+      assert.deepEqual([owner.hol, owner.nh, owner.ot], [false, 0, 0]);
+      assert.equal(owner.won, Math.round(owner.rate * 2 / 10) * 10);
       assert.equal(workPay(cleaner, 2, [[22,24]], false, 0, replay).won, replayRate*3);
       const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], undefined, 0, replay);
       assert.equal(split.nh, 1);
@@ -170,3 +174,7 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   const n = { age: 45, occupation: '제조 장치조작', district: '마포구' };
   assert.equal(hourly(n), Math.max(10320, Math.round(payOf(n) * 1e4 / 209 * .9 / 10) * 10), '장치조작 .9');
   console.log('ksco names OK'); }
+// 가게 사장(자영업자)은 근로자가 아니라 가산 없음
+{ const own = { uuid: 'o1', age: 50, occupation: '도소매 가게 사장', district: '마포구' }, r = workPay(own, 10, [[20, 30]], true, 4);
+  assert.equal(r.won, Math.round(10 * r.rate / 10) * 10); assert.equal(r.nh, 0); assert.equal(r.ot, 0); assert.equal(r.hol, false); assert.ok(!/50 %|가산/.test(r.t));
+  console.log('shop owner no premium OK'); }

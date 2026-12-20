@@ -142,6 +142,20 @@ against the previous commit with a state and tile hash, and in `tests/test_calen
 
 ## Usage
 
+The Node checks use `python` on Windows and `python3` elsewhere. Set `PYTHON` to one executable path
+to use a virtual environment, or `NSIM_PY` to override it for NationSim clients. The live tests start the
+engine and relay at game time Thursday noon so the selected tiles contain active trips. On Windows the
+test parent gives `run_server.py`, `relay.py` and `backbone.py` a pipe and `--stop-on-stdin-close`.
+Closing it lets the service finish normally, including any backbone checkpoint. Only use this option with
+a supervisor that holds stdin open. It is off by default.
+
+Node 검사는 Windows에서 `python`, 그 외에서는 `python3`을 사용합니다. 가상 환경을 쓰려면
+`PYTHON`에 실행 파일 경로를 넣으세요. NationSim 클라이언트에서는 `NSIM_PY`가 우선합니다.
+실시간 전송 검사는 이동 중인 시민을 확인할 수 있도록 게임 시각 목요일 정오에 시작합니다.
+Windows에서는 상위 프로세스가 `run_server.py`, `relay.py`, `backbone.py`에 표준 입력 파이프와
+`--stop-on-stdin-close`를 전달합니다. 파이프를 닫으면 서버가 정상 종료하고 백본의 체크포인트도
+저장됩니다. 표준 입력을 열어 두는 상위 프로세스가 있을 때만 이 옵션을 사용하세요. 기본값은 꺼짐입니다.
+
 ```bash
 # tests (numpy only)
 python3 -m venv /tmp/nsim-venv && /tmp/nsim-venv/bin/pip install numpy pytest websockets
@@ -750,6 +764,37 @@ Calibration hooks for other real data:
   area and use per building) and the census of establishments (전국사업체조사, jobs per sigungu).
 - `regions.cell_people(R)`: estimated residents and jobs per cell, for validation against SGIS 1 km grid
   population (격자 인구) or the Seoul living population by hour.
+
+## Optional KO-Personas datasets
+
+These are synthetic people. The age, sex and province totals come from the registration tables in this
+repository. Names, family relationships, addresses and individual behaviour are simulated. Neither build
+needs the other. Install NumPy, DuckDB and PyArrow in a Python environment, then run either command.
+Omit `--out` to use the paths for `--personas 10pct` or `--personas 51m`. With a custom directory, pass the
+same path to `--personas`. The full build writes several GiB. Keep enough room for a second copy when rebuilding.
+
+```sh
+python scripts/build_ko_personas_10pct.py --out out/people-sample
+python scripts/build_ko_personas_full_51m.py --out out/people-full
+python research/nationsim/run_server.py --personas out/people-sample --agents 2000 --backend numpy
+```
+
+The builder checks column names, row counts and the order of every agent ID in all five modules before
+replacing the dataset. It writes Parquet checksums last and leaves local extensions alone. Stop readers
+before replacing a dataset in use. An update to an existing directory replaces files individually.
+
+### 합성 인구 자료 선택하기
+
+시도, 성별, 연령대별 인원은 저장소의 주민등록 통계에서 가져옵니다. 이름과 가족 관계, 거주지,
+개인의 행동은 시뮬레이션을 위한 추정입니다. Python 환경에 NumPy, DuckDB, PyArrow를 설치한 뒤
+위의 표본 또는 전국판 생성 명령 중 하나를 실행합니다. 두 자료는 각각 독립적으로 만들 수 있습니다.
+`--out`을 생략하면 서버의 `--personas 10pct` 또는 `--personas 51m`에 대응하는 경로에 저장합니다.
+직접 지정한 경로는 서버의 `--personas`에도 그대로 사용합니다. 전국판은 수 GiB가 필요하고,
+다시 생성할 때는 기존 파일과 새 파일을 모두 담을 공간이 필요합니다.
+
+생성기는 다섯 파일의 열 이름, 행 수, 전체 시민 ID 순서를 검사한 뒤 기존 파일을 하나씩 교체합니다.
+체크섬을 마지막에 기록하고 별도 확장 파일은 남겨 둡니다. 기존 자료를 교체할 때는 읽는 프로그램을
+먼저 종료하세요.
 
 ## Travel times (optional road and subway table, ESTIMATED speeds)
 

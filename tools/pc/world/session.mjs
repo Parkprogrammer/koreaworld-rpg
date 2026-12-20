@@ -2,12 +2,13 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
+import { python } from '../../../scripts/lib/python.mjs';
 
 // Share a read-only archive on loopback. Never reuse another app's port.
 export async function openGame(pack) {
   const runner = fileURLToPath(new URL('./play.py', import.meta.url));
   const args = [runner, '--port', '0', ...(pack ? ['--pack', pack] : [])];
-  const service = spawn(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), args,
+  const service = spawn(python, ['-B',...args],
     { stdio: ['ignore', 'pipe', 'inherit'] });
   const lines = createInterface({ input: service.stdout });
   try {

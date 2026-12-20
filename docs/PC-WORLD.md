@@ -130,6 +130,10 @@ npm run pc:slot:check
 
 ## Commands
 
+Windows에서도 `npm run pc:sync`와 PC 검사를 그대로 실행한다. Python 실행 파일은 Windows에서 `python`, Linux와 macOS에서 `python3`으로 찾는다. 가상 환경이나 별도 설치본은 `PYTHON`에 실행 파일의 전체 경로를 지정한다. 공백이 있는 경로도 그대로 사용한다.
+
+The PC build, archive, editor checks and local server use the same Python selector. It uses `python` on Windows and `python3` on Linux and macOS. Set `PYTHON` to the full path of a virtual environment or another Python executable, including spaces if needed.
+
 루트에서 Node 22, Python 3.9 이상, C++17 이상, Playwright Chromium으로 실행한다. Node에서 C++ 도구를 호출할 때는 C++20을 지원하는 `c++` 또는 `CXX`가 필요하다. 로컬 서비스는 Python 표준 라이브러리를 사용한다. 대규모 팩과 전국 순회는 수동 검사로 둔다.
 
 Run at the repository root with Node 22, Python 3.9+, a C++ compiler and Playwright Chromium. Use C++17 for the portable reader and a C++20-capable `c++` or `CXX` for the Node harness. The local service uses the Python standard library. Large packs and exhaustive surveys are manual.
@@ -137,11 +141,11 @@ Run at the repository root with Node 22, Python 3.9+, a C++ compiler and Playwri
 ```sh
 npm ci
 npm run test:clients
-npm run test:world
+npm run test:pc-world
 npm run pc:world
 npm run pc:world:check
 npm run pc:world:play
-python3 tools/pc/world/archive.py release
+node tools/pc/python.mjs tools/pc/world/archive.py release
 node tools/pc/world/nation.mjs < tools/pc/beon.json
 node tools/pc/world/survey.mjs
 node tools/pc/world/region.mjs 35.1578 129.0592
