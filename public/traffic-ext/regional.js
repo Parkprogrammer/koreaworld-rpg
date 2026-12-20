@@ -1185,8 +1185,9 @@ export function rushDensity(h, wd, sn = suneungCached()) {
 const sidoOf = ctx => (x, z) => { const O = ctx.origin; return O ? globalThis.__game?.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
 // 시도별 다니는 택시 몫(서울 1, src/traffic dnT에 곱): 택시 면허 대수(택시감차보상재원관리기관 시군별 면허대수 2025-12-31 시군 총계, 울산시 2025,
 // 서울시 2026-01 71,615대, 대구 15,703대 2025 제5차 총량 산정 보도) / 주민등록 인구(korea-gov.json, 2025-10-31)를 서울(천 명당 7.69대)에 견줌. 경기 2.76, 충남 3.10, 강원 4.84, 제주 8.03.
-// 표를 못 구한 광역시(부산 인천 광주 대전)와 세종은 1(추정). 도시와 군을 가리지 않는 시도 평균(단순화).
-export const TAXI_SIDO = { 대구: .87, 경기: .36, 강원: .63, 충북: .53, 충남: .40, 전북: .60, 전남: .46, 경북: .48, 경남: .48, 울산: .67, 제주: 1 };
+// 세종은 같은 표의 충남 아래 세종시 행(2025-12-31 법인 170, 개인 336, 합 506대) / 392,230명 = 천 명당 1.29대(.17).
+// 표를 못 구한 광역시(부산 인천 광주 대전)는 1(추정). 도시와 군을 가리지 않는 시도 평균(단순화).
+export const TAXI_SIDO = { 대구: .87, 경기: .36, 강원: .63, 충북: .53, 충남: .40, 전북: .60, 전남: .46, 경북: .48, 경남: .48, 울산: .67, 제주: 1, 세종: .17 };
 let tsC = '', tsV = 1;
 export function taxiSido(x, z, O) {
   const c = Math.round(x / 1000) + ',' + Math.round(z / 1000);
