@@ -1,6 +1,7 @@
 // Seoul World RPG 자동 성능 예산, 타일형 DEM, 스트리밍, 거리뷰 회귀 테스트
 // 사용: node tests/perf-budget.mjs
 import assert from 'node:assert/strict';
+import { TOTAL_JS_GUARD_KB } from '../scripts/lib/js-budget.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -228,9 +229,7 @@ assert.ok(
   bootCoreGzip < BUDGET.maxCoreGzipBytes,
   `Boot core JS gzip ${(bootCoreGzip / 1024).toFixed(1)} KB exceeded 300 KB budget`
 );
-// 히어로 랜드마크(A01~)는 지연 로드 청크로 자산당 ~2KB씩 늘어남. 부팅 경로는 bootJS(<300KB),entry(<60KB) 가드가 지키므로
-// totalJS는 트리셰이킹 회귀(three 중복 번들 등)만 잡는 여유 가드로 390KB 유지. (2026-12-07,R09 통합 시 사용자 승인으로 375→390 임시 상향, JS 감량 후 375 복귀 예정(JS-DIET), 2026-12-07 M5B-1 IBL+Parallax 오케스트레이터 통합 승인, 개별 브랜치에서 낮추지 말 것)
-const TOTAL_JS_GUARD_KB = 400; // 390→400: 사용자 승인 2026-12-08, 임시, JS-DIET 때 복귀(bldg-integrate 병합)
+// 지연 로드 청크까지 합산해 라이브러리 중복 번들링 등 전체 용량 회귀를 검사한다.
 assert.ok(
   totalJsGzip < TOTAL_JS_GUARD_KB * 1024,
   `Total JS gzip ${(totalJsGzip / 1024).toFixed(1)} KB exceeded ${TOTAL_JS_GUARD_KB} KB tree-shake guard`
