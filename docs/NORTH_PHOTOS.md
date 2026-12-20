@@ -307,3 +307,18 @@ The [Wikidata point](https://www.wikidata.org/wiki/Q113535526) falls in the [mai
 본관은 지도 외곽을 약 42m x 53m, 별관은 약 26m x 26m로 단순화했다. 마당의 [서쪽](https://www.openstreetmap.org/way/1272560673)과 [동쪽](https://www.openstreetmap.org/way/1272560672) 잔디 구역을 따라 길을 냈다. 계단은 단차를 줄여 재구성했고 후면, 지붕, 수목의 위치, 높이와 재료는 추정이다. 본관 뒤 [작은 건물](https://www.openstreetmap.org/way/1075612563)은 사진에서 지붕 위로 솟지 않는다. 높이나 층수 기록이 없어 면적에 따른 추정치 6.5m를 사용했다.
 
 The map outlines are approximated by a main hall of about 42 by 53 m and a 26 by 26 m annex. The approach follows the space between the [west](https://www.openstreetmap.org/way/1272560673) and [east](https://www.openstreetmap.org/way/1272560672) lawns. Short risers divide the climb. The rear, roof, planting positions, heights and materials are estimates. A [small building](https://www.openstreetmap.org/way/1075612563) behind the museum does not project above the roof in this view. In the absence of a recorded height or floor count it uses the 6.5 m estimate for its footprint size.
+
+<a id="chongsan-hall"></a>
+### 청산리 마을회관 / Chongsan-ri Community Hall
+
+[지도에 마을회관으로 분류된 건물](https://www.openstreetmap.org/way/1075612383)의 폭은 앞쪽 약 31m, 가운데 약 20m, 뒤쪽 약 26m다. 앞뒤 길이는 약 51m다. [2013년 청산리 사진](https://commons.wikimedia.org/?curid=31661141)을 따라 양옆보다 뒤로 들어간 중앙부에 출입문 세 개를 냈다. 중앙 지붕은 양옆 두 지붕보다 높고 처마 양끝이 들려 있다. 사진 속 글귀와 그림이 있던 자리에는 마을 이름과 새로 그린 농촌 풍경을 넣었다. 마을회관은 검색을 위한 설명이며 공식 명칭은 확인하지 못했다.
+
+The [mapped community centre](https://www.openstreetmap.org/way/1075612383) is about 31 m wide in front, 20 m in the middle and 26 m at the rear. It is about 51 m deep. The [2013 photograph](https://commons.wikimedia.org/?curid=31661141) guides the recessed entrance, three doors, tall middle roof, lower side roofs and rising eaves. The boards carry the village name and newly drawn rural scenery. Community Hall is a descriptive search name. The official name is unconfirmed.
+
+마당의 계단과 겹치던 [옆길](https://www.openstreetmap.org/way/1075612282)과 [진입로](https://www.openstreetmap.org/way/1075612290) 일부를 걸을 수 있는 포장으로 바꿨다. [2008년 농장 사진](https://commons.wikimedia.org/?curid=47897358)의 붉은 트랙터와 짐칸은 [맞은편 밭](https://www.openstreetmap.org/way/1075723032) 가장자리에 놓았다. 차량 위치, 계단 높이와 개수, 건물의 높이와 뒷면, 담장과 수목은 추정이다. 게임은 원본 사진을 내려받지 않는다.
+
+Walkable paving replaces short sections of the [side road](https://www.openstreetmap.org/way/1075612282) and [approach](https://www.openstreetmap.org/way/1075612290) that overlapped the steps. The tractor and trailer draw on the [2008 farm photograph](https://commons.wikimedia.org/?curid=47897358). Their placement on the [opposite field margin](https://www.openstreetmap.org/way/1075723032) is estimated, as are riser counts, heights, the back of the building, the wall and planting. The game does not download these photographs.
+
+센티넬 2호의 2025년 9월 21일과 2026년 5월 14일 자연색 영상에서 회관 안에 중심이 드는 10m 화소 12개는 사적관 안의 22개보다 대체로 어두웠다. 나무와 그림자가 섞이므로 두 지붕의 명암 차이만 참고했다. 재료는 확인할 수 없다.
+
+On 21 September 2025 and 14 May 2026 the median of the 12 Sentinel-2 natural colour pixels centred on the hall footprint was darker than that of the 22 centred on the museum. At 10 m resolution trees and shadows mix with the roofs. Only relative brightness guided the design. The images cannot confirm the materials. Tile 51SYD, Level 2A. Contains modified Copernicus Sentinel data (2025 and 2026).
