@@ -8,7 +8,7 @@ const yellow=[.70,.44,.03];
 function sameDivider([a,b,A,B],paths) {
   const x=(a+A)/2,z=(b+B)/2,dx=A-a,dz=B-b;
   for(const row of paths) {
-    if(row[0]===111)continue;
+    if(row[0]<200)continue;
     for(let j=3;j<row.length;j+=2) {
       const u=row[j]-row[j-2],v=row[j+1]-row[j-1],l=hypot(u,v);
       if(abs(dx*u+dz*v)<.95*hypot(dx,dz)*l)continue;
@@ -52,7 +52,7 @@ export function streetLines(hd,detail,col,out,limit,surface,avoid,bands) {
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
   // At the tip of a new turn pocket the yellow line has priority.
   const dividers=boxes.slice();
-  for(const path of paths)if(path[0]===111)for(let j=3;j<path.length;j+=2) {
+  for(const path of paths)if(path[0]<200)for(let j=3;j<path.length;j+=2) {
     const x=path[j-2],z=path[j-1],dx=path[j]-x,dz=path[j+1]-z,l=hypot(dx,dz);
     if(!l)return;
     dividers.push([x+dx/2,z+dz/2,dx/l,dz/l,.12,l/2]);
@@ -74,7 +74,7 @@ export function streetLines(hd,detail,col,out,limit,surface,avoid,bands) {
       const a=path[j-2],b=path[j-1],dx=path[j]-a,dz=path[j+1]-b,l=hypot(dx,dz);
       if(!(l>0 && l<=25))return;
       const u=dx/l,v=dz/l;
-      const intervals=cuts(a,b,u,v,l,type===111?boxes:dividers);
+      const intervals=cuts(a,b,u,v,l,type<200?boxes:dividers);
       intervals.push([l,l]);
       let from=0;
       for(const [lo,hi] of intervals) {
@@ -100,6 +100,6 @@ export function streetLines(hd,detail,col,out,limit,surface,avoid,bands) {
   const seen=new Set();
   for(const row of hd.lanes||[])if(row?.[4]===503 && sameDivider(row,paths))seen.add(row);
   for(const {type,points} of strips)
-    paintStroke(out,detail.length,points,.08,type===212?4:3,type===111?yellow:undefined);
+    paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:undefined);
   return seen;
 }

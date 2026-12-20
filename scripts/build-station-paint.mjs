@@ -322,9 +322,9 @@ async function tile(tx,tz) {
 // Saemunan-ro. Use the measured dividers only together with the
 // pavement and B2 source they were checked against.
 const asymmetric=JSON.parse(fs.readFileSync(url('data/roads/saemunan-lines.json')));
-function undivided(ch,hd,i,j) {
-  const {c,w,flags,pts}=ch.roads[i],lines=asymmetric[j];
-  assert.ok(c===4 && !flags && w>7 && w<16);
+function undivided(ch,hd,i,lines) {
+  const {c,w,flags,pts}=ch.roads[i];
+  assert.ok((c===4 || c===2) && !flags && w>7 && w<16);
   assert.equal(lines[0],paintKey(c,w,flags,pts));
   const sig=stripeSignature(ch,hd,lines.slice(1));
   assert.ok(sig);
@@ -335,7 +335,7 @@ function undivided(ch,hd,i,j) {
 const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.json')));
 {
   const {entry,ch,hd,crossing,surveyed,perimeter}=await tile(-1,-2);
-  entry.undivided=undivided(ch,hd,5,1);
+  entry.undivided=undivided(ch,hd,5,asymmetric[1]);
   // One full cross-section per entrance. The two raised bands have a
   // different source width, so the ordinary width-match test skips them.
   const entrances=JSON.parse(fs.readFileSync(url('data/roads/saemunan-entrances.json')));
@@ -380,7 +380,7 @@ const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.
   const {entry,ch,hd,perimeter,surveyed,crossing}=await tile(-1,-1);
   // Salvation Army Hall. B3 records the actual crossing north of the
   // junction. The city point lies beside the southern ramp of that band.
-  entry.undivided=undivided(ch,hd,0,0);
+  entry.undivided=undivided(ch,hd,0,asymmetric[0]);
   const [x0,z0]=registry.get(51280);
   const group=(await hdChunk({tx:-1,tz:-1})).survey.raised.filter(g=>g.length===1 &&
     hypot(g[0][0]-x0,g[0][1]-z0)<5);
@@ -488,6 +488,11 @@ for(const [tx,tz,arms] of [
 ]) {
   const {crossing}=await tile(tx,tz);
   for(const [id,r,j] of arms)crossing(id,[[r,j]],null,0,true);
+}
+for(const [tz,i,...paths] of JSON.parse(fs.readFileSync(url('data/roads/donhwamun-lines.json')))) {
+  assert.ok(!tiles['2,'+tz]);
+  const {ch,hd,entry}=await tile(2,tz);
+  entry.undivided=undivided(ch,hd,i,paths);
 }
 const platforms=await platformWalks(registry.values(),hdChunk);
 assert.ok(Object.keys(platforms).length>=35,'missing A4 / B3 joins');

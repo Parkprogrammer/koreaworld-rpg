@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { crossingKey, diagonalPads } from '../public/traffic-ext/crossing-paint.js';
+import { crossingKey, diagonalPads, raisedStrips, overlap } from '../public/traffic-ext/crossing-paint.js';
 import { diagonalArms } from '../scripts/lib/diagonal-arms.mjs';
 import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { DIAGONALS, STATIONS } from '../public/structs/station-paint.js';
@@ -510,6 +510,54 @@ async function near(tx,tz,override,buffer) {
     demBuf:ab('chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin')}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Only a small conflict with a live diagonal can trim the inside of a
+// single raised crossing. Do not translate its street-side edge or
+// squeeze a pair, a short crossing or a crossing against a stop bar.
+{
+  const border={x:0,z:0,u:0,v:1,w:7,h:2,ref:true};
+  const arm=[0,3.8,0,1,3.3,2];
+  function raised(group,band=border,stops=[]) {
+    const rows=[];
+    raisedStrips({survey:{raised:[group]},stops},[band],null,g=>rows.push(...g));
+    return rows;
+  }
+  const [[x,z,u,v,w,h]]=raised([arm]);
+  assert.ok(Math.abs(z+h-5.8)<1e-8 && h>=1.5 && !overlap({x,z,u,v,w,h:h+.09},border));
+  assert.deepEqual(raised([[0,4.25,0,1,3.3,1.9]]),[[0,4.25,0,1,3.3,1.9]]);
+  assert.deepEqual(raised([arm],{...border,ref:false}),[]);
+  assert.deepEqual(raised([arm,[0,8.2,0,1,3.3,2]]),[]);
+  assert.deepEqual(raised([[0,3.2,0,1,3.3,2]]),[]);
+  assert.deepEqual(raised([[0,3.4,0,1,3.3,1.55]]),[]);
+  assert.deepEqual(raised([arm],border,[[-3,5,3,5]]),[]);
+}
+// Both B3 diagonals at the Jongmyo entrance are surrounded by two
+// measured raised crossings and two ordinary city-registered arms.
+{
+  const m=await near(2,-2),it=paintedCrossings(m);
+  let step=it.next();
+  while(!step.done)step=it.next();
+  const live=step.value.filter(p=>Math.hypot(p.x-1195.44,p.z+674.91)<14);
+  assert.equal(live.length,6);
+  for(const [x,z] of [[1196,-676],[1196,-674.5],[1193.1,-685.1],[1198.3,-666],
+      [1185.2,-675.3],[1206.9,-675.2]]) {
+    assert.equal(live.filter(p=>Math.hypot(p.x-x,p.z-z)<.18).length,1);
+    assert.ok(sample(m,x,z,d=>d===2));
+  }
+}
+// Yellow and white stripes must both survive on the two asymmetric
+// approaches. Check the real B2 coordinates in the rendered triangles.
+for(const tz of [-3,-2,-1]) {
+  const road=await near(2,tz);
+  for(const [type,...xy] of STATIONS['2,'+tz].undivided.slice(2)) {
+    let hits=0;
+    for(let i=2;i<xy.length;i+=2) {
+      const x=(xy[i]+xy[i-2])*.5,z=(xy[i+1]+xy[i-1])*.5;
+      const m=sample(road,x,z,d=>d===(type%10===2?4:3));
+      if(m && Math.abs(m.ink-(type<200 ? .03 : .62))<.01)hits++;
+    }
+    assert.ok(hits>0,'Missing B2 type '+type+' on Donhwamun-ro tile '+tz);
+  }
 }
 // Amsa and Anam used to have a lone diagonal and Jongno Christian
 // Hall had neither. Test the actual packed bindings on sloping roads.

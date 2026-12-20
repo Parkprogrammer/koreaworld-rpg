@@ -146,12 +146,28 @@ export function raisedStrips(hd,bands,reserved,paint) {
   // both sides even when one of the pavement tiles is unavailable.
   for(const [x,z,u,v,w,h,split] of reserved||[])
     avoid.push({x,z,u,v,w,h:split?2*h+.2:h});
-  for(const group of hd.survey.raised) {
-    if(group.some(([x,z,u,v,w,h])=>{
+  outer:for(const group of hd.survey.raised) {
+    let result=group;
+    for(const [x,z,u,v,w,h] of group) {
       const a={x,z,u,v,w,h};
-      return avoid.some(q=>overlap(a,q)) || bands.some(q=>overlap(a,q));
-    }))continue;
-    paint(group);
+      if(avoid.some(q=>overlap(a,q)))continue outer;
+      const hit=bands.find(q=>overlap(a,q));
+      if(!hit)continue;
+      // Fitting to the kerb can bring a corner of a raised zebra just
+      // inside a diagonal. Shorten only the edge facing the X. Keep the
+      // far edge fixed, with a 10 cm gap and at least 3 m of depth.
+      if(!hit.ref || group.length!==1)continue outer;
+      const s=sign((hit.x-x)*u+(hit.z-z)*v);
+      for(const r of [.1,.15,.2,.25]) {
+        if(h-r<1.5)break;
+        const b={x:x-s*r*u,z:z-s*r*v,u,v,w,h:h-r+.1};
+        if(bands.some(q=>overlap(b,q)))continue;
+        result=[[b.x,b.z,u,v,w,h-r]];
+        break;
+      }
+      if(result===group)continue outer;
+    }
+    paint(result);
   }
 }
 

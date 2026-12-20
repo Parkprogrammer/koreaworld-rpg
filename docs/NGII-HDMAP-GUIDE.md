@@ -341,6 +341,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 ### 서울 접속부와 지하차도
 
+돈화문로는 `node scripts/fit-jongmyo-street.mjs --check`로 검사합니다. 양방향 A2 연결과 높이를 확인하고 직진 차로와 회전 차로의 바깥 중심을 따라 포장 축을 정합니다. 도로 폭과 종묘입구 동서 도로의 접속부는 추정입니다. B2 501 중앙선과 503, 506 차로 경계는 `data/roads/donhwamun-lines.json`에 보관합니다. 기존 경로 번호를 유지하고 빠졌던 두 연결만 뒤에 붙입니다.
+
+종묘입구에서는 서울시 대장과 B3를 대조합니다. 대각선 두 방향과 남북의 고원식 횡단보도는 실측 자료에서 가져옵니다. 동서 횡단보도는 대장의 위치와 현지 차도 폭으로 추정합니다. 보도에 맞춘 고원식 횡단보도가 대각선에 조금 겹칠 때만 안쪽을 최대 50cm 줄입니다. 바깥 끝과 정지선은 움직이지 않습니다. 두 띠로 나뉜 횡단보도에는 적용하지 않습니다.
+
 새문안로 서울역사박물관에서 구세군회관 앞까지는 `node scripts/fit-median-routes.mjs --check`로 확인합니다. 원본은 아래 고정 버전의 `data-hdmap`이며 로컬 사본은 `--root=../data-hdmap/survey-3d`로 지정합니다. 양방향 B2 501 사이에서 직각으로 단면을 잡고 양쪽 A2 버스차로와 일반차로 세 개의 방향, 연결 노드, 상대 높이를 확인합니다. 승강장에서 더 넓은 쪽은 맨 바깥 차로로 경계를 정합니다. 501이 끝나는 교차로 안에서는 A2로 도로 형태만 연결합니다. 차도와 주행 지도, 골목, 보행로의 접점을 함께 수정합니다.
 
 구세군회관 앞의 남북 길은 2024년 A2 양쪽 바깥 차로와 B2 530 정지선을 따라 접속합니다. 도로 폭과 조사 범위 밖의 연결 곡선은 추정값입니다. 북쪽 B3 533과 남쪽 서울시 등록점 51281의 횡단보도가 모두 노면에 놓인 경우에만 교차로 안의 추정 표시를 제거합니다. Esri Wayback 항공사진은 도로와 횡단보도 배치의 시각 검토에만 사용했습니다.
@@ -370,6 +374,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 전국 도로 보정 단계가 서울 경계에서 원본 도로의 진행 방향과 지나는 층을 비교해 두 자료를 잇습니다. `node scripts/join-seoul-edge-roads.mjs --check`는 구운 결과만으로 경계 양쪽의 노면이 닿는지 검사합니다. 도로 중심선이 일치하는지와 모든 회전이 가능한지는 별도의 검사가 필요합니다. 오류가 있으면 원본 연결을 확인하고 위의 전국 도로와 차선 생성 단계를 다시 실행합니다.
 
 ### Seoul boundaries and underpasses
+
+Check Donhwamun-ro with `node scripts/fit-jongmyo-street.mjs --check`. Check the A2 connections and elevations in both directions, then use the outside through and turning lanes to locate the pavement axis. Widths and the two side street transitions at the Jongmyo entrance are estimates. Store the independent B2 centre line (501) and lane boundaries (503 and 506) in `data/roads/donhwamun-lines.json`. Append the two missing road links without renumbering existing routes.
+
+At the Jongmyo entrance, compare the Seoul register with B3. Both diagonals and the two raised crossings on the north and south arms use survey data. Estimate the east and west bands from the register and local road widths. If fitting a single raised zebra brings its inner edge just inside a diagonal, trim at most 50 cm from that edge. Keep its outer edge and the stop line fixed. Never trim a split pair.
 
 Check the Saemunan-ro bend between Seoul Museum of History and the Salvation Army with `node scripts/fit-median-routes.mjs --check`. The script reads `data-hdmap` revision `657649b55caa501460f009686f20dc0753d8617b` through the local survey reader. Use `--root=../data-hdmap/survey-3d` for an unpacked copy. Take normals to the paired B2 501s. Validate the direction, nodes and relative heights of each A2 bus lane and its three adjacent through lanes. The outermost lane allows a wider section at the boarding island. In the unmarked junction only the road shape follows the connecting A2 links. Keep road, graph, alley and pedestrian endpoints together.
 

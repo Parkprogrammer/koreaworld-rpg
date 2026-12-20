@@ -173,7 +173,7 @@ export function forkEdges(hd,ch) {
   let extra;
   const arms=new Map();
   function add(P,r,base) {
-    if(measured && !r.f && r.c===4 && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16 &&
+    if(measured && !r.f && (r.c===4 || r.c===2) && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16 &&
         measured[1]===paintKey(r.c,r.w,r.f,r.pts))
       marks.undivided={start:base,end:base+P.length*3,paths:measured.slice(2)};
     if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
