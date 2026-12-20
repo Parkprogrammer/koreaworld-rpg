@@ -6,7 +6,7 @@
 //   돈 흐름: 일한 몫은 근무가 끝날 때 지갑에 들어오고, 다음 월급날 실수령에서 먼저 받은 몫으로 빠진다
 //     (god/body.js settleWallet adv, 저장 칸 seoulworld-rpg.wage.v1). 그래서 월급을 두 번 받지 않는다.
 //   여가, 이웃 만남, 출퇴근, 집에서 쉬기: 경험치만, 돈 0원. 식사, 카페, 장보기: 가게에서 낸 값 그대로(결제 때 이미 지갑에서 나감).
-import { payOf } from '../god/body.js';
+import { payOf, IND_PAY } from '../god/body.js';
 
 export const MIN_WAGE = 10320, MONTH_H = 209, NEAR_WORK = 150;
 // 최저임금 고시(한국 날짜부터): 2026 10,320원, 2027 10,700원(고용노동부 고시 2026-08-05, economy/econ-core.js LAW와 같은 값)
@@ -19,7 +19,9 @@ const OCC = [[/관리자|임원|대표이사/, 1.9], [/판매|영업|계산원|�
 export const NOJOB = /무직|은퇴|구직|주부|학생|해당없음|^없음$/;
 export function hourly(n, at) {
   const mw = minWageAt(at); if (!n) return mw;
-  const k = OCC.find(([re]) => re.test(n.occupation || ''))?.[1] ?? 1;
+  /* '음식숙박 서비스'처럼 산업 이름이 앞에 오면 월급에 이미 산업 비가 있어서 직업 비는 뒤의 직업 대분류만 본다(산업 낱말로 두 번 깎지 않게) */
+  const o = String(n.occupation || ''), w = o.split(' '), job = IND_PAY[w[0]] && w.length > 1 ? w.slice(1).join(' ') : o;
+  const k = OCC.find(([re]) => re.test(job))?.[1] ?? 1;
   return Math.max(mw, Math.round(payOf(n) * 1e4 / MONTH_H * k / 10) * 10);
 }
 // 예전 저장은 시각을 소수 셋째 자리까지 반올림했다. 경계를 가로지를 때만 최대 1.8초의 오차를 허용한다.
@@ -76,9 +78,17 @@ export function slotReward(act, { name = '', place = '', price = 0, manual = fal
   return { xp, won: 0, t: manual ? '{0} 완료, {1} (+{2} XP)' : '{0} 완료, {1} 도착 (+{2} XP)', a: [name, place, xp] };
 }
 // 근무가 끝났을 때 받는 몫
-export function workPay(n, hrs, at) {
-  const r = hourly(n, at), h = Math.round(hrs * 4) / 4, won = Math.round(h * r / 10) * 10;
-  return { won, xp: 10 + Math.round(h * 8), h, rate: r, t: '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
+// 야간근로 가산(근로기준법 56조 3항): 22시부터 다음 날 6시 사이 일한 시간은 통상임금의 50 %를 더 준다.
+//   5인 미만 사업장은 적용 제외(11조)지만 시민의 사업장 규모를 몰라 모두 준다(단순화, 추정). iv: 일한 [시작, 끝] 게임 시각(24 넘으면 다음 날)
+export const NIGHT_PAY = { from: 22, to: 30, add: .5 };
+export const nightHours = (iv = []) => {
+  let s = 0;
+  for (const [x, y] of iv) for (const o of [-24, 0, 24]) s += Math.max(0, Math.min(y, NIGHT_PAY.to + o) - Math.max(x, NIGHT_PAY.from + o));
+  return s;
+};
+export function workPay(n, hrs, iv, at) {
+  const r = hourly(n, at), h = Math.round(hrs * 4) / 4, nh = Math.min(h, Math.round(nightHours(iv) * 4) / 4), won = Math.round((h + NIGHT_PAY.add * nh) * r / 10) * 10;
+  return { won, xp: 10 + Math.round(h * 8), h, nh, rate: r, t: nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)' : '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
 }
 // 깃들어 번 임금을 몸의 저장 칸에 적는다 (다음 월급날 실수령에서 뺌)
 export const WAGE_KEY = 'seoulworld-rpg.wage.v1';

@@ -80,7 +80,7 @@ export function replayAll() {
     if (!work) continue;
     const [a,b] = work, ls = memory();
     const first = accrue({ hrs: 0, h: a }, a + 1, b-a);
-    noteAdvance(workPay(n,first.hrs,now).won, ls, 'work', first.iv);
+    noteAdvance(workPay(n,first.hrs,first.iv,now).won, ls, 'work', first.iv);
     const old = first.iv.map(span => span.map(t => +t.toFixed(3)));
     for (const pd of [paidIv('work', ls), old]) {
       const next = accrue({ hrs: 0, h: a, pd }, a + 1, b-a);

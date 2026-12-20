@@ -142,9 +142,13 @@ Look for cyclists on the paths around Pyongyang and Tokchon, for example near 39
 
 The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits road and rail crossings, buildings, tunnels, bridges, wet ground and steep terrain. Coverage is incomplete. Rider counts, hours, speeds, seasonal clothes and intervals are estimates for the scene. These anonymous riders do not measure population or traffic volume or enter the South Korean simulation.
 
-북한에 들어온 뒤 근처에 해당 구간이 있을 때만 `north/cycles.bin`과 자전거 모델 코드를 불러온다. 화면 주위에 최대 다섯 명, 저사양 설정에서는 두 명까지 그리며 구역을 벗어나면 해제한다.
+청진을 고르면 포항광장의 야외 그림 전시대 옆으로 자전거가 지나간다. 정원 쪽의 낮은 경계석 두 줄 사이에서도 볼 수 있다. [청진 거리 사진](https://commons.wikimedia.org/?curid=202369383)에서 짐을 싣고 넓은 포장면을 건너는 모습을 참고했다. 사진을 찍은 광장의 위치는 확인하지 못했다. 두 동선과 비나 눈이 오지 않는 날의 오전 6시 30분부터 오후 7시까지라는 시간은 추정이다. 위의 자전거길 길이에는 포함하지 않았다.
 
-After entry in the north, only nearby paths trigger `north/cycles.bin` and the rider code. Up to five riders appear nearby, or two on low-spec devices. Leaving the area releases their meshes.
+Choose Chongjin to see cyclists beside the outdoor paintings at Pohang Plaza. A second route passes between the two rows of low dividers near the gardens. A [street scene in Chongjin](https://commons.wikimedia.org/?curid=202369383) shows people riding with luggage across a paved area. Its exact location is unknown. Both routes and the dry weather hours of 6:30 am to 7 pm are estimates. They are excluded from the mapped distance above.
+
+북한에서 자전거길이나 이 광장에 접근했을 때만 자전거 모델을 불러온다. `north/cycles.bin`은 지도에 기록된 길에서만 받는다. 화면 주위에 최대 다섯 명, 저사양 설정에서는 두 명까지 그리며 구역을 벗어나면 해제한다.
+
+Only an approach to the cycleways or this square in the north loads the bicycle model. Only mapped paths request `north/cycles.bin`. Up to five riders appear nearby, or two on low-spec devices. Leaving the area releases their meshes.
 
 지도에서 `자전거 임대소`나 `자전거 보관소`를 검색하면 광복거리와 광복다리 일대의 세 곳을 찾아갈 수 있다. 외관과 정차한 자전거를 볼 수 있다. 대여 기능은 없다.
 

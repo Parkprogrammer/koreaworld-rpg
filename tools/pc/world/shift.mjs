@@ -18,7 +18,7 @@ export async function shift({ resident, now, menu, openingWon, root }) {
     return pay.accrue(time, after, work[1]-work[0]);
   }
   const time = attend();
-  const { won, xp, rate } = pay.workPay(person, time.hrs, now);
+  const { won, xp, rate } = pay.workPay(person, time.hrs, time.iv, now);
   pay.noteAdvance(won, ls, key, time.iv);
   const repeat = attend();
   const state = { won: openingWon + won, xp };

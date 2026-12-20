@@ -43,7 +43,7 @@ export function lifeAt(n, hour, utcMs) {
   const point = block && n.anchors[block[3]];
   return { id: n.uuid, job: n.occupation, activity: block?.[2] ?? null,
     planTarget: point && Number.isFinite(point.lat) && Number.isFinite(point.lon) ? [point.lat,point.lon] : null,
-    hourlyWon: hourly(n,utcMs), firstHourEstimate: block?.[2] === 'work_focus' ? workPay(n,1,utcMs).won : null };
+    hourlyWon: hourly(n,utcMs), firstHourEstimate: block?.[2] === 'work_focus' ? workPay(n,1,[[hour,hour+1]],utcMs).won : null };
 }
 
 export function nation(input) {

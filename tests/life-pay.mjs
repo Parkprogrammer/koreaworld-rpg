@@ -112,12 +112,31 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
       assert.equal(hourly(cleaner), oldRate);
       assert.equal(workPay(cleaner, 2).won, oldRate * 2);
       assert.equal(hourly(cleaner, replay), replayRate);
-      assert.equal(workPay(cleaner, 2, replay).won, replayRate * 2);
-      assert.equal(workPay(cleaner, 2, replay).rate, replayRate);
-      assert.equal(workPay(lawyer, 2, replay).rate, hourly(lawyer, clock));
+      const night = workPay(cleaner, 2, [[22,24]], replay);
+      assert.equal(night.nh, 2);
+      assert.equal(night.won, replayRate * 3);
+      const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], replay);
+      assert.equal(split.nh, 1);
+      assert.equal(split.won, replayRate * 2.5);
+      assert.equal(workPay(cleaner, 2, undefined, replay).won, replayRate * 2);
+      assert.equal(workPay(cleaner, 2, undefined, replay).rate, replayRate);
+      assert.equal(workPay(lawyer, 2, undefined, replay).rate, hourly(lawyer, clock));
     }
   } finally {
     Date.now = realTime;
   }
   console.log('[PASS] Replay KST and live wage dates stay independent');
 }
+// 산업 이름이 앞에 오는 직업('정보통신 사무'): 직업 비는 뒤 낱말만 보고, 산업 낱말('음식숙박')로 한 번 더 깎지 않음
+{ const { payOf } = await import('../public/god/body.js');
+  const a = { age: 45, occupation: '음식숙박 사무', district: '마포구' }, b = { age: 45, occupation: '정보통신 사무', district: '마포구' };
+  assert.equal(hourly(a), Math.max(10320, Math.round(payOf(a) * 1e4 / 209 * 1.1 / 10) * 10), '음식숙박 사무는 사무 비 1.1');
+  assert.ok(hourly(b) > hourly(a), 'industry ratio carries into hourly');
+  console.log('industry hourly OK'); }
+// 야간근로 가산(근로기준법 56조): 22~6시 일한 시간 50 % 더
+{ const { nightHours } = await import('../public/npc/life-pay.js');
+  assert.equal(nightHours([[20, 24]]), 2); assert.equal(nightHours([[23, 26.5]]), 3.5); assert.equal(nightHours([[1, 3], [9, 18]]), 2); assert.equal(nightHours([[9, 18]]), 0);
+  const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' }, day = workPay(n, 4, [[9, 13]]), night = workPay(n, 4, [[22, 26]]);
+  assert.equal(day.nh, 0); assert.equal(night.nh, 4); assert.equal(night.won, Math.round(4 * 1.5 * night.rate / 10) * 10); assert.ok(/50 %/.test(night.t) && !/50 %/.test(day.t));
+  assert.equal(workPay(n, 4).won, day.won, 'iv 없으면 가산 없음');
+  console.log('night pay OK'); }
