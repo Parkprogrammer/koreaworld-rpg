@@ -7,8 +7,6 @@
   border-radius:14px; color:var(--task-text); font:500 var(--body-type)/1.45 var(--task-font);
   text-shadow:none; word-break:keep-all; overflow-wrap:anywhere;
 }
-/* Keep the initial card below the top bar and metro prompt until exploration mounts. */
-body:not(.explore) #quest-hud { top:88px; }
 #quest-hud button { all:unset; box-sizing:border-box; cursor:pointer; border-radius:9px; }
 body.explore #quest-hud .qh-top {
   display:flex; align-items:center; gap:8px; width:100%; font-size:var(--task-title);
