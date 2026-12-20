@@ -10,6 +10,7 @@ import { checkGlbStats, inspectGlb } from '../../public/contribute/asset-checks.
 const sites = [
   'jeju-dream-tower', 'daejeon-expo-tower', 'daegu-the-arc', 'yeosu-sky-tower',
   'busan-maritime-museum', 'cheongju-culture-factory',
+  'gangneung-skybay', 'busan-nurimaru', 'gyeongju-jungdo-tower',
 ];
 const selected = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
