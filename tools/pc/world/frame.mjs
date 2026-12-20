@@ -17,9 +17,12 @@ export function worldFrame(g = globalThis.__game) {
   // IDs persist only during this session. Keep vehicles and pedestrians
   // stable when arrays reorder without serialising a name or account ID.
   const state = globalThis.__koopLocalActors ??= { ids: new WeakMap(), next: 1 };
-  const actors = [];
+  const actors = [], seen = new Set();
   function actor(ref, type, model, x, y, z, yaw, speed, scale = 1) {
-    if (!finite(x,y,z,yaw)) return;
+    // A citizen can belong to both live collections during a handoff.
+    // Identity, never appearance or coordinates, determines this overlap.
+    if (!finite(x,y,z,yaw) || seen.has(ref)) return;
+    seen.add(ref);
     if (!state.ids.has(ref)) state.ids.set(ref, state.next++);
     actors.push([state.ids.get(ref), type, symbol(model), ...point(x,y,z), yaw, optional(speed), optional(scale)]);
   }
