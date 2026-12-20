@@ -46,7 +46,7 @@ export function crossingBox(points) {
 }
 
 const cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
-export function surveyCrossings(scan) {
+export function surveyCrossings(scan,city=[]) {
   const bikes=[],raised=[],walks=new Map();
   scan('B3',(_,[,kind,type,,date],parts)=>{
     if(type!=='5' || !(+date>20000000) || !['5321','534','533','544'].includes(kind))return;
@@ -65,7 +65,29 @@ export function surveyCrossings(scan) {
       }
     }
   });
-  return {bikes:bicycleCrossings(walks,bikes),raised:raisedCrossings(walks,raised)};
+  return {bikes:bicycleCrossings(walks,bikes),raised:raisedCrossings(walks,raised),
+    diagonals:diagonalCrossings(walks,city)};
+}
+
+// An intersection of two B3 rectangles alone isn't proof of an X crossing.
+// Require one city record, two conventional bands in the same survey and
+// a continuous elevation at the shared centre before dropping height.
+function diagonalCrossings(walks,city) {
+  const result=[];
+  const box=a=>[a.x,a.z,a.u*1e4,a.v*1e4,a.w,a.h].map(Math.round);
+  for(const [id,x,z] of city) {
+    const near=[];
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) {
+      const group=walks.get(cell(x+1200*i,z+1200*j));
+      for(const a of group||[])if(a.kind==='5321' && hypot(x-a.x,z-a.z)<500)near.push(a);
+    }
+    if(near.length!==2 || near.some(a=>a.w<500 || a.h<=100 || a.w<=2*a.h))continue;
+    const [a,b]=near;
+    if(a.date!==b.date || abs(a.y-b.y)>80 || hypot(a.x-b.x,a.z-b.z)>=500 ||
+        abs(a.u*b.u+a.v*b.v)>=.68 || min(a.w,b.w)<=.47*max(a.w,b.w))continue;
+    result.push([id,box(a),box(b)]);
+  }
+  return result.sort(([a],[b])=>a-b);
 }
 
 // Match a 534 bicycle crossing to an adjacent 5321 pedestrian band from

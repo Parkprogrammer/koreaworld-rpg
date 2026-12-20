@@ -1,6 +1,14 @@
 import {PLATFORM_WALKS} from '../structs/station-paint.js';
 
 const {abs,hypot,min,sign}=Math;
+
+// Bind the city and 3D match to the exact decimetre records in the
+// worker. Orientation matters, even when two centres round to one point.
+export function crossingKey([x,z,u,v,w,h]) {
+  let key=2166136261;
+  for(const n of [x,z,100*u,100*v,w,h])key=Math.imul(key^Math.round(10*n),16777619);
+  return key>>>0;
+}
 function overlap(a,b) {
   const dx=a.x-b.x,dz=a.z-b.z,d=abs(a.u*b.u+a.v*b.v),s=abs(a.u*b.v-a.v*b.u);
   return abs(dx*a.u+dz*a.v)<a.h+d*b.h+s*b.w &&
@@ -57,6 +65,40 @@ function avoidStops(avoid,stops,h) {
     if(!bar)continue;
     const [x,z,X,Z]=bar,len=hypot(x-X,z-Z);
     if(len>1)avoid.push({x:(x+X)/2,z:(z+Z)/2,u:(z-Z)/len,v:(X-x)/len,w:len/2,h});
+  }
+}
+
+// An X is one facility. The old, individually fitted bands stay in
+// place if either side loses its ground or its survey signature.
+export function diagonalStrips(hd,paint) {
+  const rows=new Map(),used=new Set(),avoid=[];
+  for(const row of hd.crossings.slice(0,1200))if(row?.length>=6)rows.set(crossingKey(row),row);
+  for(const bump of hd.bumps||[])if(bump) {
+    const [x,z,u,v,w,h]=bump;
+    avoid.push({x,z,u,v,w,h});
+  }
+  avoidStops(avoid,hd.stops,.225);
+  for(const keys of hd.diagonals) {
+    const pair=keys.map(k=>rows.get(k));
+    if(pair.length!==2 || pair.some(a=>!a || used.has(a)))continue;
+    const [a,b]=pair;
+    if(hypot(a[0]-b[0],a[1]-b[1])>5 || abs(a[2]*b[2]+a[3]*b[3])>.69)continue;
+    if(pair.some(([x,z,u,v,w,h])=>avoid.some(q=>overlap({x,z,u,v,w,h},q))))continue;
+    if(paint(pair,true))for(const a of pair)used.add(a);
+  }
+  return used;
+}
+
+// Leave the diagonal box clear of stripes without splitting the
+// pedestrian route at its centre. The two signed distances to the
+// other band produce the four edges of the shared outline.
+export function outlineBox(out,a,b) {
+  for(const [r,q] of [[a,b],[b,a]]) {
+    r.ref=true;
+    for(let i=r.start;i<r.end;i++) {
+      out.col[3*i+1]=64+(out.pos[3*i]-q.x)*q.u+(out.pos[3*i+2]-q.z)*q.v;
+      out.col[3*i+2]=q.h;
+    }
   }
 }
 

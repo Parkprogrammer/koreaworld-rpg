@@ -1,7 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {cycleStrips,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
+import {cycleStrips,diagonalStrips,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -533,7 +533,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     out.pos.length=out.col.length=out.norm.length=start*3;
     out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false) {
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -572,7 +572,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           // Fast roads can take surveyed lane paint but never an inferred
           // surface crossing or speed hump at a grade-separated junction.
           if (!elevated && !mask && (t.code & 8)) continue;
-          if (!aligned && !elevated) continue;
+          if (!aligned && !elevated && !diagonal) continue;
           if (mask && !elevated) {
             // Avoid drawing a second parallel curb line or a white lane divider
             // over a two-way centre line when the base map and survey diverge.
@@ -816,11 +816,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // Require a continuous strip of surface at both kerbs and across the
   // centre of every band. Defer masks, pad removal and pedestrian paths
   // until both members have passed, even on opposite sides of a seam.
-  function raisedWalks(group) {
+  function groupedWalks(group,diagonal=false) {
     const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
-    const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending));
+    const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending,false,diagonal));
     const a=bands[before],b=bands[before+1];
-    const replace=ok && raisedPads(bands.slice(before),pads,remove);
+    const replace=ok && (diagonal?[]:raisedPads(bands.slice(before),pads,remove));
     if(!replace || b && (b.lo>a.hi+.4 || a.lo>b.hi+.4)) {
       rewind(start,first);
       bands.length=before;
@@ -828,11 +828,14 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     for(const [bar,mask] of pending)commit(bar,mask);
     for(const pad of replace)retire(pad);
+    if(diagonal)outlineBox(out,a,b);
     for(const [x,z,u,v,w,h] of group)clearPads(x,z,u,v,w,h,first);
     stats.crossings+=group.length;
+    return true;
   }
   let artsWest=false, artsEast=false;
   const unplaced=[],bands=[];
+  const paired=hd.diagonals && hd.crossings && diagonalStrips(hd,groupedWalks);
   // Phase is measured over the complete survey, even where a parallel
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
@@ -851,7 +854,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         for(const pad of pads)if(pad.len>4 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<.35)retire(pad);
       }
     }
-    if(key==='bumps' && raised?.length)raisedStrips(hd,bands,reserved,raisedWalks);
+    if(key==='bumps' && raised?.length)raisedStrips(hd,bands,reserved,groupedWalks);
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.
     if(key==='lanes' && (hd.undivided || hd.guides?.length || hd.gores?.length || hd.survey?.paths?.length))
@@ -861,7 +864,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     seen.clear();
     for (let i=0; i<min(rows.length,1200) && out.detail.length<LIMIT-20; i++) {
       const row = rows[i];
-      if (!row || row.length<4) continue;
+      if (!row || row.length<4 || key==='crossings' && paired?.has(row)) continue;
       const [a,b,u,v,w,h] = row;
       if (key==='lanes') {
         if (dash[i]<0 || projected?.has(row)) continue;

@@ -1,6 +1,6 @@
 import {paintKey,stripeFlags} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
-import {STATIONS,SAMSEONG,SIDE_STREETS} from './station-paint.js';
+import {STATIONS,SAMSEONG,SIDE_STREETS,DIAGONALS} from './station-paint.js';
 
 // East edge of the A4 footway on Sejong-daero, shared by the curb
 // mesh and the adjacent lane count. Never extend beyond the survey.
@@ -237,6 +237,8 @@ export function forkEdges(hd,ch) {
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
+  const diagonals=ch && DIAGONALS[ch.tx+','+ch.tz];
+  if(diagonals && hd?.crossings?.length)marks={...(marks||hd),diagonals};
   return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks};
 }
 

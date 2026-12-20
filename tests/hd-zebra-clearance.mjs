@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
+import { crossingKey } from '../public/traffic-ext/crossing-paint.js';
+import { paintedCrossings } from '../public/npc/crosswalk.js';
+import { DIAGONALS } from '../public/structs/station-paint.js';
 import { forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
@@ -327,6 +330,51 @@ assert.ok(frag.includes('abs(ac)<hw-.52){float stripe=ac+(vColor.g<-.5?vColor.g+
 assert.ok(frag.includes('1.-S(.24-aa,.24+aa,zf)') && frag.includes('if(pnt<.48)discard;'));
 assert.ok(frag.includes('if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;'));
 assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
+// One decimetre cell at Banghak contains both pedestrian axes. Keep the
+// mesh and the walking routes whole through the unstriped diamond.
+{
+  assert.ok(frag.includes('if(vColor.g>32.){float q=abs(vColor.g-64.)-vColor.b;'));
+  assert.ok(frag.includes('pnt=q<.08?step(-.08,q):pnt*step(.3,q)'));
+  const a=Math.SQRT1_2,crossings=[[0,0,a,a,7,1.5],[0,0,-a,a,7,1.8]];
+  const diagonals=[crossings.map(crossingKey)];
+  for(const rows of [crossings,crossings.slice().reverse()]) {
+    const road=mesh({},{arm:true});
+    assert.equal(applyHdPaint(road,{diagonals,crossings:rows}).crossings,2);
+    const walk=paintedCrossings(road);
+    let step=walk.next();
+    while(!step.done)step=walk.next();
+    const [p,q]=step.value;
+    assert.equal(step.value.length,2);
+    assert.ok(Math.abs(p.ux*q.ux+p.uz*q.uz)<.001);
+    for(const [,,u,v] of rows)for(const t of [-1,0,1,3]) {
+      const layers=[];
+      sample(road,t*v,-t*u,d=>d===2,layers);
+      const hit=layers.find(r=>Math.abs(r.u-t)<.0001 && Math.abs(r.v-1.8)<.0001);
+      assert.ok(hit);
+      const other=Math.abs((hit.j+6)/24-64)-hit.ink;
+      assert.ok(t===3 ? other>.3 : other<-.08);
+      assert.ok(sample(road,t*v,-t*u).clearance>=0);
+    }
+  }
+  // A failed second band cannot leave an outline, a cut or an extra
+  // walking route on the first. Retain ordinary aligned crossings.
+  for(const [road,rows,extra] of [
+    [mesh({}),crossings.slice(0,1),{}],
+    [mesh({}),crossings,{diagonals:[[diagonals[0][0],0]]}],
+    [mesh({}),crossings,{stops:[[-4,0,4,0]]}],
+    [mesh({}),crossings,{bumps:[[0,0,0,1,4,1]]}],
+    [mesh({},{deck:true}),crossings,{}],
+    [mesh({},{arm:true,height:.45}),crossings,{}],
+    [mesh({}),[crossings[0],[0,0,-a,a,19,1.8]],{}],
+    [mesh({}),[[0,0,0,1,7,1.8],[0,0,-a,a,19,1.8]],{}]
+  ]) {
+    const original=structuredClone(road);
+    applyHdPaint(original,{crossings:rows,...extra});
+    applyHdPaint(road,{diagonals:[rows.map(crossingKey)],crossings:rows,...extra});
+    assert.deepEqual(road,original);
+  }
+  assert.equal(Object.values(DIAGONALS).flat().length,134);
+}
 const phase=(u,w)=>{
   const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
   return Math.abs(f-Math.floor(f)-.5);
@@ -435,6 +483,24 @@ async function near(tx,tz,override,buffer) {
     demBuf:ab('chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin')}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Amsa and Anam used to have a lone diagonal and Jongno Christian
+// Hall had neither. Test the actual packed bindings on sloping roads.
+for(const [tx,tz,x,z] of [[26,3,13196,1816],[9,-5,4532,-2198],[4,-2,2122,-755]]) {
+  const hd=await hdChunk({tx,tz}),m=await near(tx,tz,hd);
+  const pair=hd.crossings.filter(([a,b])=>Math.hypot(a-x,b-z)<4);
+  assert.equal(pair.length,2);
+  const walk=paintedCrossings(m);
+  let step=walk.next();
+  while(!step.done)step=walk.next();
+  for(const [a,b,u,v,w] of pair) {
+    const match=step.value.filter(p=>Math.hypot(p.x-a,p.z-b)<.01 && Math.abs(p.ux*v-p.uz*u)>.999);
+    assert.equal(match.length,1);
+    for(const t of [-.6,0,.6]) {
+      const hit=sample(m,a+t*w*v,b-t*w*u,d=>d===2);
+      assert.ok(hit && hit.j>32*24-6);
+    }
+  }
 }
 // Dapsimni Station. The 501s stop about 56 m apart. Follow the chord
 // between the measured ends. Keep the asphalt but no yellow stripes

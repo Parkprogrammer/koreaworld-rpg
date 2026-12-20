@@ -6,6 +6,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {surveyCrossings} from './lib/hd-crossings.mjs';
+import {wgs84ToLocal} from './lib/ngii-hdmap.js';
 import {busSurvey} from './lib/bus-medians.mjs';
 import {busCorridors} from './lib/bus-platforms.mjs';
 
@@ -169,7 +170,18 @@ for(const {style,points,samples} of lines) {
 // the same signed 2 cm offsets as paths. Keep the normalized traffic
 // axis in ten-thousandths, then the half width and depth in centimetres.
 totals.bikes=0;
-const {bikes,raised}=surveyCrossings(scan);
+const city=[];
+const registry=gunzipSync(readFileSync('data/ngii/seoul-crosswalks-20260824.geojson.gz'));
+for(const {properties:p,geometry:g} of JSON.parse(registry).features) {
+  if(!p.횡단보도종류?.startsWith('대각선'))continue;
+  const [lon,lat]=g.coordinates,[x,,z]=wgs84ToLocal(lat,lon);
+  city.push([+p.횡단보도관리번호.split('-')[1],100*x,100*z]);
+}
+const {bikes,raised,diagonals}=surveyCrossings(scan,city);
+const crossFile='data/roads/diagonal-crossings.json';
+const pairs='[\n'+diagonals.map(a=>JSON.stringify(a)).join(',\n')+'\n]\n';
+if(write)writeFileSync(crossFile,pairs);
+else assert.equal(readFileSync(crossFile,'utf8'),pairs,crossFile);
 for(const [a,b] of bikes) {
   const i=floor(a.x/50000),j=floor(a.z/50000),line=Buffer.alloc(18);
   line[0]=3;line[1]=4;

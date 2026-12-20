@@ -6,7 +6,7 @@ const {abs, ceil, hypot, max, min, round} = Math;
 export function* paintedCrossings(pk) {
   const {idx, pos, uv, detail, col} = pk, out = [];
   if (!idx || !pos || !uv || !col || !detail || detail.indexOf(2) < 0) return out;
-  const seen = new Set();
+  const seen = new Map();
   for (let i=0; i<idx.length; i+=3) {
     if (!(i & 2047)) yield;
     const a=idx[i];
@@ -19,14 +19,24 @@ export function* paintedCrossings(pk) {
     if (q<-.0001 || r<-.0001 || q+r>1.0001) continue;
     const dx=pos[3*b]-pos[3*a], dz=pos[3*b+2]-pos[3*a+2];
     const ex=pos[3*c]-pos[3*a], ez=pos[3*c+2]-pos[3*a+2];
-    const x=pos[3*a]+dx*q+ex*r, z=pos[3*a+2]+dz*q+ez*r, id=round(x*10)*1e6+round(z*10);
-    if (seen.has(id)) continue;
+    const x=pos[3*a]+dx*q+ex*r, z=pos[3*a+2]+dz*q+ez*r;
+    let id=round(x*10)*1e6+round(z*10);
+    // A diagonal pair can share one decimetre cell. Keep both walking
+    // axes while collapsing repeated triangles of the same stripe.
+    const prior=seen.get(id);
+    if(prior && col[3*a+1]<=32)continue;
     const nx=dx*cv-ex*bv, nz=dz*cv-ez*bv, scale=hypot(nx,nz);
     if (abs(scale/abs(det)-1)>.04) continue;
     const w=col[3*a]*30, depth=1.8*hypot(dx*cu-ex*bu,dz*cu-ez*bu)/abs(det);
     if (!(w>1 && depth>.45 && depth<=11)) continue;
-    seen.add(id);
-    out.push({x,z,ux:nx/scale,uz:nz/scale,w,depth});
+    if(prior) {
+      if(abs(prior.ux*nx+prior.uz*nz)>.8*scale)continue;
+      id+='X';
+      if(seen.has(id))continue;
+    }
+    const band={x,z,ux:nx/scale,uz:nz/scale,w,depth};
+    seen.set(id,band);
+    out.push(band);
   }
   return out;
 }
