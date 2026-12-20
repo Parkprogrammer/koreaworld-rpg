@@ -42,6 +42,7 @@
     "perf": "node tests/perf-budget.mjs",
     "smoke": "node scripts/boot-smoke.mjs",
     "ui:visual": "node design-principle/visual-review.mjs",
+    "ui:verify": "node scripts/ui-quality-selftest.mjs && node scripts/ui-overlap-check.mjs --verify",
     "ui:quality": "node scripts/ui-overlap-check.mjs --quality",
     "ui:overlap": "node scripts/ui-overlap-check.mjs",
     "ui:drive": "node scripts/mobile-drive-check.mjs",

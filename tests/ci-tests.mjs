@@ -7,6 +7,13 @@ assert.equal(phaseFor('sidewalk-props.mjs'), 'world');
 assert.equal(phaseFor('regional-fuel-traffic.mjs'), 'remaining');
 assert.equal(phaseFor('citizen-drawer.mjs'), 'remaining');
 
+for (const path of ['index.html', 'public/ui/menu.js', 'src/mobile-touch.css', 'public/npc/npc-ui.js',
+  'public/phone/phone.js', 'public/i18n/en.json', 'public/racing/race.js', 'scripts/ui-design-check.mjs']) {
+  assert.equal(plan([path]).ui, true, path);
+}
+assert.equal(plan(['README.md', 'design-principle/changes/hud/mobile.png'], []).ui, false);
+assert.equal(plan(['src/streamer.js', 'public/chunks/manifest.json']).ui, false);
+
 const names = files => [...plan(files).selected.keys()];
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);

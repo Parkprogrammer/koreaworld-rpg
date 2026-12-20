@@ -10,6 +10,15 @@ const standalone = new Set(['asset-audit.mjs', 'perf-budget.mjs']);
 const suite = readdirSync('tests').filter(f => f.endsWith('.mjs') && !standalone.has(f)).sort();
 const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$))|\.md$/i;
 
+// Include lazy-loaded screens, HUD entry points and the checks themselves.
+const uiPaths = [
+  /^(?:index\.html|package(?:-lock)?\.json|(?:src|public)\/.*\.css)$/,
+  /^src\/(?:main|startup|seoul-boot|lazy-entry|map|minimap|search|mobile|ui\/|subway|metro|traffic\/wanted-hud)/,
+  /^public\/(?:ui|mobile|phone|life|home|interact|racing|news|quests|god|npc|journey|social|i18n)\//,
+  /^public\/data\/(?:phone|npc\/spawn-pool|ui|racing|quests)/,
+  /^(?:scripts\/(?:ui-|ci-tests\.mjs)|design-principle\/indoor-entry\.mjs|\.github\/(?:actions\/verify\/|workflows\/ci\.yml))/,
+];
+
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
@@ -96,7 +105,8 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     }
   }
   const geometry = [...changes].some(f => /^(?:src\/(?:chunk-|worker-|streamer|districts|landmarks)|public\/(?:chunks\/|korea\/|zones\/|snu\/|structs\/|models\/|data\/(?:landmarks|world-static|road))|scripts\/(?:build-|audit-conflicts))/.test(f));
-  return { docsOnly: !changes.size, geometry, selected };
+  const ui = [...changes].some(f => uiPaths.some(pattern => pattern.test(f)));
+  return { docsOnly: !changes.size, geometry, ui, selected };
 }
 
 function changedFiles(base) {
@@ -204,16 +214,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const names = mode === 'terrain' ? terrain : blender;
     await run(names.map(name => ({ name, args: ['--require-' + mode] })), { strict: true });
   } else if (mode === 'plan' || mode === 'related') {
-    const { docsOnly, geometry, selected } = plan(changedFiles(base));
+    const { docsOnly, geometry, ui, selected } = plan(changedFiles(base));
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
+      if (ui) console.log('UI verification enabled (ko, en)');
       for (const [name, file] of selected) console.log('  ' + name + ' <- ' + JSON.stringify(file));
       if (!docsOnly && !selected.size) {
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\nui=' + ui + '\n');
     }
     if (mode === 'related') {
       if (phase && !['isolated', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
