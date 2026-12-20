@@ -765,6 +765,37 @@ Calibration hooks for other real data:
 - `regions.cell_people(R)`: estimated residents and jobs per cell, for validation against SGIS 1 km grid
   population (격자 인구) or the Seoul living population by hour.
 
+## Optional KO-Personas datasets
+
+These are synthetic people. The age, sex and province totals come from the registration tables in this
+repository. Names, family relationships, addresses and individual behaviour are simulated. Neither build
+needs the other. Install NumPy, DuckDB and PyArrow in a Python environment, then run either command.
+Omit `--out` to use the paths for `--personas 10pct` or `--personas 51m`. With a custom directory, pass the
+same path to `--personas`. The full build writes several GiB. Keep enough room for a second copy when rebuilding.
+
+```sh
+python scripts/build_ko_personas_10pct.py --out out/people-sample
+python scripts/build_ko_personas_full_51m.py --out out/people-full
+python research/nationsim/run_server.py --personas out/people-sample --agents 2000 --backend numpy
+```
+
+The builder checks column names, row counts and the order of every agent ID in all five modules before
+replacing the dataset. It writes Parquet checksums last and leaves local extensions alone. Stop readers
+before replacing a dataset in use. An update to an existing directory replaces files individually.
+
+### 합성 인구 자료 선택하기
+
+시도, 성별, 연령대별 인원은 저장소의 주민등록 통계에서 가져옵니다. 이름과 가족 관계, 거주지,
+개인의 행동은 시뮬레이션을 위한 추정입니다. Python 환경에 NumPy, DuckDB, PyArrow를 설치한 뒤
+위의 표본 또는 전국판 생성 명령 중 하나를 실행합니다. 두 자료는 각각 독립적으로 만들 수 있습니다.
+`--out`을 생략하면 서버의 `--personas 10pct` 또는 `--personas 51m`에 대응하는 경로에 저장합니다.
+직접 지정한 경로는 서버의 `--personas`에도 그대로 사용합니다. 전국판은 수 GiB가 필요하고,
+다시 생성할 때는 기존 파일과 새 파일을 모두 담을 공간이 필요합니다.
+
+생성기는 다섯 파일의 열 이름, 행 수, 전체 시민 ID 순서를 검사한 뒤 기존 파일을 하나씩 교체합니다.
+체크섬을 마지막에 기록하고 별도 확장 파일은 남겨 둡니다. 기존 자료를 교체할 때는 읽는 프로그램을
+먼저 종료하세요.
+
 ## Travel times (optional road and subway table, ESTIMATED speeds)
 
 Default trips stay straight line x 1.3 at one door to door speed (`travel=None` or `"line"`, byte identical to
