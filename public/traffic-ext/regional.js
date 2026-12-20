@@ -1,7 +1,7 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
-import { connectRamps } from './ramp-traffic.js';
+import { connectRamps, trafficDeck } from './ramp-traffic.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -1632,10 +1632,34 @@ export function fuseBusStops(graph, pts, BUS) {
   return busStops.length;
 }
 
-export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corridorOffset, SIGNAL_FLAG }) {
+function bindMidStop(e, lid, L, lim) {
+  const x = L[0], z = L[1], P = e.pts;
+  // Test the end guards at the closest point on the entire road.
+  // Stopping at the first segment in range depends on vertex spacing.
+  let best = lim, s = -1, axis;
+  for (let j = 0; j + 3 < P.length; j += 2) {
+    const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
+    const len2 = dx * dx + dz * dz;
+    if (!len2) continue;
+    const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const dist = (x - (ax + dx * t)) ** 2 + (z - (az + dz * t)) ** 2;
+    if (dist >= best) continue;
+    best = dist;
+    const len = Msqrt(len2);
+    s = e.cumLen[j >> 1] + t * len;
+    axis = Mabs(dx * L[2] + dz * L[3]) >= .65 * len ? 0 : 1;
+  }
+  if (s > 12 && s < e.L - 4 && !e.ms?.some(q => q[1] === lid)) (e.ms ||= []).push([s, lid, axis]);
+}
+
+export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGNAL_FLAG }) {
     if (!parsed?.count) return 0;
     const CELL = 50, grid = new Map();
-    const put = (x, z, lid) => { const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(lid); };
+    function put(x, z, lid, cell = CELL) {
+      const k = cellKey(Mfloor(x / cell), Mfloor(z / cell));
+      const list = grid.get(k);
+      if (list) list.push(lid); else grid.set(k, [lid]);
+    }
     for (let i = 0; i < lights.length; i++) put(lights[i][0], lights[i][1], i);
     const { count, xs, zs, flags, yaws } = parsed;
     for (let i = 0; i < count; i++) {
@@ -1673,9 +1697,9 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
     }
     // A survey can confirm an existing light without adding a new one.
     if (edges.length) {
-      const bound = new Set();
+      const bound = new Uint8Array(lights.length);
       for (const e of edges) {
-        if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound.add(e.el); continue; }
+        if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound[e.el] = 1; continue; }
         const v = nodes[e.v];
         if (!v) continue;
         let match = e.el >= 0 ? lights[e.el].dup : -1, bestD2 = 784;
@@ -1683,36 +1707,33 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
           const L = lights[lid], d2 = (L[0] - v[0]) ** 2 + (L[1] - v[1]) ** 2;
           if (d2 < bestD2) { bestD2 = d2; match = L.dup >= 0 ? L.dup : lid; }
         });
-        if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound.add(match); }
+        if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound[match] = 1; }
       }
-      // 교차로가 아닌 길 중간 횡단보도 신호: 지나가는 엣지에 정지 지점(e.ms)을 단다.
+      // The traffic index stores only an edge midpoint. A long road can
+      // have a crossing several cells away from it. Search the signal grid
+      // over the full bounds of each surface road instead.
+      const span = 150;
+      grid.clear();
       for (let lid = 0; lid < lights.length; lid++) {
         const L = lights[lid];
-        if (!L.real || bound.has(lid)) continue;
-        const x = L[0], z = L[1];
-        eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), eid => {
-          const e = edges[eid], P = e.pts;
-          if (e.ys) return;
-          // every point of the edge lies in its box, so a light farther than the reach from the box matches no segment (same answer, no scan)
-          const lim = (e.w * 0.5 + 9) ** 2, bb = edgeBox(e), ox = x < bb[0] ? bb[0] - x : x > bb[2] ? x - bb[2] : 0, oz = z < bb[1] ? bb[1] - z : z > bb[3] ? z - bb[3] : 0;
-          if (ox * ox + oz * oz > lim) return;
-          // Test the end guards at the closest point on the entire road.
-          // Stopping at the first segment in range depends on vertex spacing.
-          let best = lim, s = -1, axis;
-          for (let j = 0; j + 3 < P.length; j += 2) {
-            const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
-            const len2 = dx * dx + dz * dz;
-            if (!len2) continue;
-            const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
-            const dist = (x - (ax + dx * t)) ** 2 + (z - (az + dz * t)) ** 2;
-            if (dist >= best) continue;
-            best = dist;
-            const len = Msqrt(len2);
-            s = e.cumLen[j >> 1] + t * len;
-            axis = Mabs(dx * L[2] + dz * L[3]) >= .65 * len ? 0 : 1;
+        if (L.real && !bound[lid]) put(L[0], L[1], lid, span);
+      }
+      for (const e of edges) {
+        if (trafficDeck(e)) continue;
+        const [x0,z0,x1,z1] = edgeBox(e), reach = e.w * .5 + 9;
+        const u1 = Mfloor((x1 + reach) / span), v1 = Mfloor((z1 + reach) / span);
+        for (let u = Mfloor((x0 - reach) / span); u <= u1; u++) {
+          for (let v = Mfloor((z0 - reach) / span); v <= v1; v++) {
+            const ids = grid.get(cellKey(u, v));
+            if (!ids) continue;
+            for (const lid of ids) {
+              const L = lights[lid];
+              if (L[0] < x0 - reach || L[0] > x1 + reach ||
+                  L[1] < z0 - reach || L[1] > z1 + reach) continue;
+              bindMidStop(e, lid, L, reach * reach);
+            }
           }
-          if (s > 12 && s < e.L - 4 && !e.ms?.some(q => q[1] === lid)) (e.ms ||= []).push([s, lid, axis]);
-        });
+        }
       }
     }
     return count;

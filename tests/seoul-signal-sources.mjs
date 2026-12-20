@@ -150,3 +150,65 @@ for (const b of broken) {
 assert.throws(() => encodeSignals([]));
 for (const x of [NaN, 30000, -30000]) assert.throws(() => encodeSignals([{ x, z: 0, flags: 8, yawByte: 0 }]));
 console.log('[PASS] SSIG grouping, measured axes, grid edges, source separation and repeat builds');
+
+// The fit uses lane links and stop bars. B3 rectangles are a separate
+// geometric check. The nearest one can be skew or diagonal, and it
+// cannot tell us whether an estimated signal phase is correct.
+if (process.argv.includes('--fit')) {
+  const { hdNear } = await import('../public/traffic-ext/hd-roads.js');
+  const baseline = process.argv.slice(2).find(x => x.startsWith('--compare='));
+  const old = baseline && parseSeoulSignals(readFileSync(baseline.slice(10)));
+  if (baseline) {
+    assert.ok(old);
+    assert.deepEqual(old.xs,table.xs,'compare the same locations in the same order');
+    assert.deepEqual(old.zs,table.zs);
+  }
+  const cells = new Map();
+  for (let i=0;i<total;i++) {
+    const x = Math.floor(table.xs[i]/4000)*4000+2000;
+    const z = Math.floor(table.zs[i]/4000)*4000+2000;
+    const key = x+','+z;
+    if (!cells.has(key)) cells.set(key,{ x,z, indices:[] });
+    cells.get(key).indices.push(i);
+  }
+  const errors = [], prior = [];
+  // hdNear includes a 40 m margin. One 4 km square per batch covers
+  // every candidate within 25 m even on a tile boundary.
+  const fetch0 = globalThis.fetch;
+  try {
+    globalThis.fetch = async url => new Response(readFileSync(url));
+    for (const { x,z,indices } of cells.values()) {
+      const { crossings } = await hdNear(x,z,2000);
+      for (const i of indices) {
+        let nearest = Infinity, angle;
+        for (const [cx,cz,dx,dz,w] of crossings) {
+          if (w<4) continue;
+          const d = (table.xs[i]-cx)**2 + (table.zs[i]-cz)**2;
+          if (d<=625 && d<nearest) {
+            nearest = d;
+            angle = Math.atan2(dx,dz);
+          }
+        }
+        if (angle == null) continue;
+        const error = yaw => {
+          const delta = (yaw-angle)*180/Math.PI;
+          return Math.abs(delta - 90*Math.round(delta/90));
+        };
+        errors.push(error(table.yaws[i]));
+        if (old) prior.push(error(old.yaws[i]));
+      }
+    }
+  } finally { globalThis.fetch = fetch0; }
+  assert.ok(errors.length,'no matching B3 crossings');
+  function report(values) {
+    return { locations:values.length,
+      meanDegrees:+(values.reduce((a,b)=>a+b,0)/values.length).toFixed(3),
+      atLeast30:values.filter(a=>a>=30).length };
+  }
+  if (old) console.log('Prior B3 alignment', report(prior));
+  console.log('B3 alignment',report(errors));
+  if (old) console.log('Changed by more than one degree', {
+    closer:errors.filter((v,i)=>v+1<prior[i]).length,
+    farther:errors.filter((v,i)=>v>prior[i]+1).length,
+  });
+}

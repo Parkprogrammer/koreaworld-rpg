@@ -38,6 +38,12 @@ Licence: Korea Open Government Licence Type 1 (공공누리 제1유형) for NGII
 ### Checking the Seoul signals
 
 Run `node tests/seoul-signal-sources.mjs` for an offline comparison with the 21,775 located crossings.
+Add `--fit` to measure the angle to the closest B3 crossing at least 4 m wide within 25 m.
+The smaller angle to either crossing axis checks alignment. It cannot establish signal timing.
+With `--fit --compare=before.bin` the two tables must have the same positions in the same order.
+Use `node scripts/build-hd-elevated.mjs --check` after road changes to check which decks
+exclude mid-block stops from the roads below.
+
 The [Seoul workbook](https://data.seoul.go.kr/dataList/OA-23081/F/1/datasetView.do) for 2026-08-24
 has one more row without coordinates. Its 6,607 groups with a pedestrian signal come first in
 `public/data/seoul-signals.bin`. The header stores this count at byte 12. A zero there denotes a legacy
@@ -163,6 +169,12 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 ### 서울 신호 자료 검사
 
 `node tests/seoul-signal-sources.mjs`로 좌표가 있는 횡단보도 21,775곳과 신호 표를 오프라인에서 대조합니다.
+`--fit`을 붙이면 반경 25 m에서 폭 4 m 이상인 가장 가까운 B3 횡단보도와 각도를 비교합니다.
+횡단보도의 두 축 중 작은 각도 차이로 정렬을 확인합니다. 신호 주기는 알 수 없습니다.
+`--fit --compare=before.bin`을 쓰면 좌표와 순서가 같은 두 표를 비교합니다.
+도로를 바꾼 뒤에는 `node scripts/build-hd-elevated.mjs --check`로 아래 도로의 횡단 신호를
+제외할 고가도로를 확인합니다.
+
 [서울시 2026년 8월 24일 자료](https://data.seoul.go.kr/dataList/OA-23081/F/1/datasetView.do)에는 좌표가 빈 행이 하나 더 있습니다.
 `public/data/seoul-signals.bin` 앞에는 보행등이 있는 교차로 6,607곳을 담습니다. 머리의 12바이트 위치에
 그 수를 기록합니다. 예전 표에서 0이면 전체가 서울시 자료입니다. 나머지 1,838곳은 Overture Maps 2026-11-18.0과
