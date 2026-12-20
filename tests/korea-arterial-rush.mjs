@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // Evening rush on the big arterials of Ulsan, Changwon and Daejeon (public/traffic-ext/regional.js ARTS, jamArterial, artCity,
 // ART_JW, ART_SPAWN and the new JAMS junctions; hooks in src/traffic/index.js: e.ja, krJA, jamA). Lead request: at 18 to 19 h the
 // big arterials there should be denser and slower, with brake lights in the queues at the signals. Before, congestion existed only
@@ -35,7 +36,7 @@ if (!process.argv[2]) {
   assert.equal(RX.jamArterial(xz(35.545, 129.325)[0], xz(35.545, 129.325)[1], 2, 10, O), 0, 'narrow c2 roads keep free flow');
   console.log(`[PASS] 0. ART_JW ${RX.ART_JW}, ART_SPAWN ${RX.ART_SPAWN}; 4 new junctions in their city areas; sites off the junction zones`);
   const { execFileSync } = await import('node:child_process');
-  for (const s of SITES) {
+  for (const s of sampled ? SITES.slice(0, 1) : SITES) {
     const o = execFileSync(process.execPath, [process.argv[1], ...s], { encoding: 'utf8', maxBuffer: 1 << 26 });
     process.stdout.write(o.split('\n').filter(l => /^\[(info|PASS)\]/.test(l)).join('\n') + '\n');
   }

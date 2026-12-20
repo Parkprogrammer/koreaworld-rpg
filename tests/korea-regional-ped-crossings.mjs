@@ -90,9 +90,13 @@ T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
 const controls = new Map();
 const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
-const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: control, remove() {}, addEventListener() {}, blur() {}, before() {}, setAttribute() {}, querySelectorAll: () => [], get children() { return [element(), element()]; } }); // before, children: 대화창의 대화/동네 상황판 전환 단추(npc-ui.js)
-globalThis.window = globalThis; // npc-ui.js selectCitizen reads window.__game
-globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
+const element = tag => ({
+  style: {}, classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, before() {},
+  querySelector: control, querySelectorAll: () => [], remove() {}, addEventListener() {}, blur() {},
+  setAttribute() {}, children: tag === 'nav' ? [element(),element()] : []
+});
+const startButton = new EventTarget();
+globalThis.document = { body: element(), createElement: element, getElementById: id => id === 'start' ? startButton : element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
 globalThis.innerWidth = 1280; globalThis.innerHeight = 720;
@@ -104,6 +108,11 @@ const { createNpcManager } = await import('../public/npc/npc.js');
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
 const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
 await npc.readyPromise;
+// The start screen now defers the drawer module until the entry click.
+globalThis.window = globalThis;
+startButton.dispatchEvent(new Event('click'));
+await import('../public/npc/npc-ui.js');
+await new Promise(resolve => setImmediate(resolve));
 
 globalThis.__game.traffic = T;
 globalThis.__game.hour = 18;
@@ -340,9 +349,7 @@ Object.assign(localStorage, { getItem: k => storage.get(k) ?? null, setItem: (k,
   // Give the player enough time to read a reply. An open drawer cannot
   // hold somebody in traffic or during their commute.
   const stop = friend.x;
-  // 대화 창 코드는 처음 쓸 때 불러온다(e887f73c9). 첫 호출은 불러오기를 시작하고 false를 돌려주므로, 다 불러온 뒤에 연다.
-  if (!npc.openDrawer(uid)) for (let i = 0; i < 200 && !npc.talkingTo; i++) await new Promise(r => setTimeout(r, 10));
-  assert.ok(npc.talkingTo === uid || npc.openDrawer(uid), 'the drawer opens on this citizen');
+  assert.ok(npc.openDrawer(uid));
   walk(240);
   assert.equal(friend.x,stop,'the conversation is still in reach four seconds later');
   friend.activity = 'commute_transit';

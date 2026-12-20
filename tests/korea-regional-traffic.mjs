@@ -49,8 +49,8 @@ const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinit
 const trafficMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')), ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
 setTrafficMeta(trafficMeta);
 await loadTrafficPack('models/traffic-pack.fmb');
-// 일요일 감차(BUS_WE 0.8)에서는 일산 버스가 6대에 못 미친다. 실제 요일을 타지 않게 수요일로 고정한다.
-globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
+// Timetables reduce Sunday service. Sample a weekday noon consistently.
+globalThis.__game = { hour: 12, weekday: 3, env: { tod: 'noon' } };
 const st = { pos: new THREE.Vector3(0, 0, 0), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 // regional stops as public/props-ext/korea-stops.js hands them over (scene.userData.xs within 1.5 km, real public/korea/bs_*.json tiles)
 const scene = new THREE.Scene(), xs = [];

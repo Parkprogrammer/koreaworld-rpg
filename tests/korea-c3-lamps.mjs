@@ -6,7 +6,7 @@
 // Real regional chunks (korea tiles, worker-built near LOD, real ChunkCollider), placement as the module calls it (requireSidewalk,
 // R 250 m around each audit point; heightAt, coverAt and isBlocked flat):
 //  1. Changwon: at least 12 lamps within 120 m of each dark point (was 2 to 7), Ulsan more than before
-//  2. no lamp foot on a carriageway; every lamp added by pavedAt stands on pavement; Seomyeon (hardly any c3 pavement near) keeps its lamps
+//  2. no lamp foot on a carriageway; every lamp added by pavedAt stands on pavement; Seomyeon keeps its original lamps and adds lights along the new pavement
 //  3. the module's 420 m radius stays under its 600 lamp cap
 // Run: node tests/korea-c3-lamps.mjs
 import assert from 'node:assert/strict';
@@ -71,13 +71,14 @@ for (const st of SITES) {
   if (/Changwon/.test(st.id)) assert.ok(n(after, 120) >= 12 && n(after, 120) > n(before, 120), `${st.id}: lit streets (${n(after, 120)} within 120 m, was ${n(before, 120)})`);
   else if (/Ulsan/.test(st.id)) assert.ok(n(after, 250) > n(before, 250), `${st.id}: more lamps (${n(after, 250)} within 250 m, was ${n(before, 250)})`);
   else {
-    // Seomyeon had no c3 pavement nearby. Since the regional roads were refitted (7bcda3143) a short stretch has one, so a few lamps may
-    // be added there (on pavement, checked above). The lamps it already had all stay.
-    const now = new Set(after.map(key));
-    assert.ok(before.every(l => now.has(key(l))) && added.length <= before.length * 0.1, `${st.id}: existing lamps kept (${before.length} -> ${after.length}, added ${added.length})`);
+    // Current Seomyeon tiles have qualifying c3 pavement. Preserve every
+    // old light and exercise the original no-pavement case explicitly.
+    assert.deepEqual(after.filter(l => old.has(key(l))).map(key), before.map(key), `${st.id}: original lamps`);
+    assert.ok(added.length > 0, `${st.id}: fills paved gaps`);
+    assert.deepEqual(place(() => false).map(key), before.map(key), `${st.id}: unchanged without pavement`);
   }
 }
 console.log('[PASS] 1. Changwon and Ulsan c3 streets lit');
-console.log('[PASS] 2. lamps off the carriageway, added ones on pavement; Seomyeon keeps its lamps');
+console.log('[PASS] 2. lamps off the carriageway, added ones on pavement; Seomyeon retains all original lamps');
 console.log('[PASS] 3. under the 600 lamp cap');
 console.log('=== KOREA C3 LAMPS TESTS PASSED ===');
