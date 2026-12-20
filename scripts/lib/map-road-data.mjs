@@ -8,15 +8,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 export const roadSig = rs => { let h = 2166136261; for (const r of rs) for (let i = 0; i < r.length; i += 7) h = Math.imul(h ^ Math.round(r[i] * 10), 16777619); return (h >>> 0).toString(36) + ':' + rs.length; };
 
 // OA-22396 segment index. Keep in sync with the builder's documented thresholds.
-export function busLaneRoads(roads, b) {
+export function busLaneRoads(roads, b, mapOW) {
+  if (mapOW != null) assert.ok(typeof mapOW === 'string' && mapOW.length === roads.length && /^[012]*$/.test(mapOW), 'road directions');
   const measure = busLaneCoverage(decodeBusLanes(b));
-  const v = roads.map(r => {
+  const v = roads.map((r, i) => {
     if (r[0] > 3 || r.length < 6) return '0';
-    const { total, median, curb } = measure(r, (r[1] || 14) / 2 + 4, 2);
+    const travel = mapOW?.[i] === '1' ? 1 : mapOW?.[i] === '2' ? -1 : 0;
+    const { total, median, curb } = measure(r, (r[1] || 14) / 2 + 4, 2, travel);
     if (!total) return '0';
     return String((enoughLane(median, total, .4) ? 1 : 0) | (enoughLane(curb, total, .4) ? 2 : 0));
   }).join('');
-  return { n: roads.length, sig: roadSig(roads), order: roadOrder(roads), v };
+  return { n: roads.length, sig: roadSig(roads), order: roadOrder(roads, roads.length, mapOW), v };
 }
 
 // An alignment can refine intermediate control points and effective widths.
@@ -49,7 +51,7 @@ export function alignTables(before, after, lanes, speed, busBytes) {
     }
     changed.push(i);
   }
-  const bus = busLaneRoads(after.mapRoads, busBytes);
+  const bus = busLaneRoads(after.mapRoads, busBytes, after.mapOW);
   return { changed, tables: [{...lanes, sig:bus.sig}, {...speed, sig:bus.sig}, bus] };
 }
 
