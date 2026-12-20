@@ -349,6 +349,49 @@ float handDistance(vec2 p, float turns, float radius) {
 `);
 }
 
+// Local x,z coordinates of the trail lanterns and entrance lights. One
+// shared program keeps the relief visible after dark without point lights.
+const ridgeLamps = {
+  'goryeong-jisan-tumuli': [-6.6,4.4, 2.6,3.2, 9.8,2.8, -2,12.2],
+  'haman-marisan-tumuli': [-5.6,3.6, 2.4,3.4, -15.2,5.2, 13.8,10.4],
+  'gimhae-daeseongdong-tumuli': [-3.2,4.6, 3,1, -4.2,14.5, .2,14.5],
+  'hapcheon-okjeon-tumuli': [-3.4,2.4, 9.6,6.2, -3.4,14, 1,14],
+  'goseong-songhakdong-tumuli': [-.4,5.2, 6.2,2.2, -.2,14.2, 4.2,14.2],
+  'namwon-yugok-durak-tumuli': [2.4,7.6, 11.2,7.6, -4,14.4, .2,14.4],
+  'changnyeong-gyodong-tumuli': [-3.8,5.2, 3.8,5.2, -5.2,13.4, 5.2,13.4],
+};
+
+function lightRidge(m, lamps) {
+  m.userData.receiveShadow = true;
+  m.emissive.setRGB(.62,.44,.22);
+  m.roughness = .94;
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uRidgeLamps = { value: lamps };
+    const varying = 'varying vec3 vRidge;\n';
+    const begin = '#include <begin_vertex>';
+    shader.vertexShader = varying + shader.vertexShader.replace(begin, begin + `
+      vRidge = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
+    `);
+    const light = '#include <emissivemap_fragment>';
+    shader.fragmentShader = varying + 'uniform vec2 uRidgeLamps[4];\n' +
+      shader.fragmentShader.replace(light, light + `
+        vec3 slope = inverseTransformDirection(normal, viewMatrix);
+        float wash = 0.;
+        for (int i=0; i<4; i++) {
+          vec3 lamp = vec3(uRidgeLamps[i].x, 1.36, uRidgeLamps[i].y) - vRidge;
+          float d = max(.01, length(lamp));
+          wash += (.30 + .70 * max(0.,dot(slope,lamp/d))) * (1. - smoothstep(1.,10.,d));
+        }
+        vec3 grain = fract(floor(vRidge * vec3(47.,18.,47.)) * vec3(.1031,.103,.0973));
+        grain += dot(grain, grain.yzx + 33.33);
+        float straw = fract((grain.x+grain.y)*grain.z) - .5;
+        float turf = smoothstep(.002,.028,diffuseColor.g - diffuseColor.b) * max(0.,slope.y);
+        diffuseColor.rgb *= 1. + .44 * turf * straw * (1. - smoothstep(.018,.09,length(fwidth(vRidge))));
+        totalEmissiveRadiance *= diffuseColor.rgb * min(1.,wash);
+      `);
+  };
+}
+
 // Coplanar road and landmark paving must use the same depth bias.
 // Leave vertical masonry and the overhead vault in geometric depth.
 export const roadDepth = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
@@ -359,6 +402,7 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (ridgeLamps[id] && m.name.endsWith('_panel')) return lightRidge(m, ridgeLamps[id]);
   if (id === 'haenam-daeheungsa-daeungbojeon' && m.name === 'daeheungsa_panel') {
     // Warm sanctuary light, shaded brackets and the lantern over the drum.
     // Use the original vertex colours and the existing time of day gain.
@@ -421,6 +465,50 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         vec3 shrineNormal = inverseTransformDirection(normal, viewMatrix);
         float bounce = max(0.0, dot(shrineNormal, normalize(vec3(-.25, -.38, .89))));
         totalEmissiveRadiance *= diffuseColor.rgb * (.24 + .76 * bounce);
+      `);
+    };
+    return;
+  }
+  if (id === 'daejeon-korail-towers' && m.name === 'DaejeonKorailTowers_panel') {
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.68,.55,.36);
+    m.onBeforeCompile = shader => {
+      // Meshopt stores the panel in a normalised box. Undo its uniform
+      // scale and centre in tower space before the station rotation.
+      const point = 'varying vec3 vOffice;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvOffice = position * 78. + vec3(-3.6464,72.,0.);');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook,hook + `
+        float y = vOffice.y * (28. / 136.);
+        float across = (vOffice.z + .23 * vOffice.x) / 1.85;
+        vec2 cell = floor(vec2(across*.5, y));
+        float occ = fract(sin(dot(cell,vec2(14.247,72.567))) * 1435.12);
+        float pane = step(.043,diffuseColor.b - diffuseColor.r) * step(0.,y) * (1. - step(28.,y));
+        float seam = smoothstep(.015,.06,abs(fract(across)-.5));
+        float band = smoothstep(.08,.14,fract(y)) * (1.-smoothstep(.79,.86,fract(y)));
+        float facade = pane * band * seam;
+        float sun = .6 + .26 * sin(across*.23) + .13 * cos(y*.63);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.35,.41,.46),diffuseColor.rgb * (.56+sun),band*seam),pane);
+        totalEmissiveRadiance *= diffuseColor.rgb * .18 + facade * step(.77,occ) * (.37+.35*fract(occ*13.));
+      `);
+    };
+    return;
+  }
+  if (id === 'daejeon-station-ktx' && !m.name.endsWith('_glow')) {
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.54,.5,.41);
+    m.onBeforeCompile = shader => {
+      const point = 'varying vec3 vConcourse;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvConcourse = position * .004;');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        float end = smoothstep(37.,50.,abs(vConcourse.x));
+        float window = .5 + .5 * cos(vConcourse.z*.637);
+        float apron = 1. - smoothstep(2.,10.,abs(vConcourse.y-5.));
+        float portico = 1. - smoothstep(4.,18.,length(vConcourse.xz-vec2(-87.,-11.)));
+        totalEmissiveRadiance *= diffuseColor.rgb * end * (.075+.48*apron*(.55+window)+.46*portico);
       `);
     };
     return;
