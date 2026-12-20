@@ -33186,28 +33186,28 @@
       "id": "daejeon-korail-towers",
       "name": "대전역 철도기관사옥",
       "gu": "대전 동구",
-      "lat": 36.3312194,
-      "lon": 127.4362917,
+      "lat": 36.331469,
+      "lon": 127.4363089,
       "h": 150,
       "exclusionRadius": 46,
       "kr": 1,
       "est": 1,
       "exclusionPoly": [
         [
-          36.331696,
-          127.4357246
+          36.3321204,
+          127.4356507
         ],
         [
-          36.3318512,
-          127.4361957
+          36.3322756,
+          127.4361219
         ],
         [
-          36.3307187,
-          127.4367856
+          36.3307934,
+          127.4368939
         ],
         [
-          36.3305635,
-          127.4363144
+          36.3306382,
+          127.4364227
         ]
       ]
     },
@@ -41451,8 +41451,8 @@
       "id": "gyeongju-oksanseowon",
       "name": "경주 옥산서원 구인당과 자계천 공원",
       "gu": "경북 경주시",
-      "lat": 36.01167,
-      "lon": 129.16278,
+      "lat": 36.0118898,
+      "lon": 129.163287,
       "h": 9,
       "exclusionRadius": 28,
       "kr": 1,
@@ -41473,8 +41473,8 @@
       "id": "jeongeup-museongseowon",
       "name": "정읍 무성서원 현가루와 고목공원",
       "gu": "전북 정읍시",
-      "lat": 35.60194,
-      "lon": 126.98361,
+      "lat": 35.6019214,
+      "lon": 126.9836552,
       "h": 8.6,
       "exclusionRadius": 27,
       "kr": 1,
@@ -45050,7 +45050,7 @@
     "busan-cinema-center": 5,
     "gwangju-acc": 52,
     "busan-station-ktx": 5,
-    "daejeon-korail-towers": 56.97,
+    "daejeon-korail-towers": 56.72,
     "dongdaegu-station-ktx": 42,
     "gwangju-songjeong-station-ktx": 22,
     "incheon-airport-t1": 7,
@@ -45775,9 +45775,9 @@
     "rural-ulleung-nari": 356.98,
     "ranch-jeju-songdang": 223.31,
     "hamyang-namgyeseowon": 155.74,
-    "gyeongju-oksanseowon": 77.18,
+    "gyeongju-oksanseowon": 81.21,
     "jangseong-piramseowon": 54.92,
-    "jeongeup-museongseowon": 36.89,
+    "jeongeup-museongseowon": 36.47,
     "gimhae-daeseongdong-tumuli": 7.56,
     "hapcheon-okjeon-tumuli": 68.89,
     "goseong-songhakdong-tumuli": 17.1,
