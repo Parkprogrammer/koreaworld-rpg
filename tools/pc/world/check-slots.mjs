@@ -11,7 +11,10 @@ import { planAt } from '../../../public/npc/core.js';
 import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
 import { logSpend } from '../../../public/lib/spend-log.js';
 import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
-import { regions,residents } from './nation.mjs';
+import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
+import { regions,residents,residentBody } from './nation.mjs';
 import { playGame } from './session.mjs';
 
 import { launchLocal } from './checkpoint.mjs';
@@ -30,20 +33,39 @@ const storage=values=>({
   removeItem:k=>{delete values[k];}
 });
 const now=Date.now();
-const resident=residents(regions.find(r=>r.sido==='부산').key,now)
+const host=residents(regions.find(r=>r.sido==='부산').key,now)
   .find(n=>n.age>25 && n.age<50 && n.anchors?.home && n.plan?.length);
+// The same destination separates rewards for the journey from actor identity.
+// One case starts far from the worker's household, the other from a different
+// regional street cast than the nationwide picker.
+const kind=process.argv.includes('--street')?'street':process.argv.includes('--census')?'census':'national';
+const cell=kind==='census'?'0_0':undefined;
+function choose() {
+  if (kind==='national') return host;
+  if (kind==='street') {
+    const base=residents('seoul',now).find(b=>b.age>=25 && b.planW?.length && b.planR?.length);
+    return residentBody('kr:부산:부산진구 서면:'+base.uuid,now).person;
+  }
+  const file=new URL('../../../public/population-v1/'+cell+'.bin',import.meta.url);
+  const t=decodeTile(new Uint8Array(gunzipSync(readFileSync(file))).buffer);
+  const i=t.id.findIndex((id,i)=>(t.sexage[i]&127)>=25 && t.work[i] && tileKey(t.x[i]/500,t.z[i]/500)===cell);
+  assert.ok(i>=0);
+  const u='census:'+t.id[i];
+  return residentBody(u,now,undefined,{u,cell,h:12.5}).person;
+}
+const resident=choose();
 const initial=storage({});
 swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
 initial.setItem(ACTIVE,resident.uuid);
-const {lat,lon}=resident.anchors.home;
+const {lat,lon}=host.anchors.home;
 const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
 // A workday at home can finish an actual schedule slot on arrival.
 const block=planAt(resident,12.5);
-const homeXp=block[2]==='home_rest' && block[3]==='home'?slotReward(block[2]).xp:0;
+const homeXp=kind==='national' && block[2]==='home_rest' && block[3]==='home'?slotReward(block[2]).xp:0;
 const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0]+homeXp;
 let firstStamp,native,hover,portrait;
 initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
-  pl:resident.district,h:12.5,t:now,lat,lon}));
+  pl:host.district,h:12.5,t:now,lat,lon,cell}));
 initial.setItem(QUEST,JSON.stringify({won:432100,xp:123}));
 noteAdvance(10320,initial,'day-test',[[8,9]]);
 logSpend('☕','동네 카페',3000,now,initial);
@@ -90,6 +112,11 @@ async function visit(slot,byTab) {
       getComputedStyle(document.querySelector('#loading')).display==='none');
     if (await page.locator('#uc-skip').isVisible()) await page.click('#uc-skip');
     await page.waitForFunction(id=>window.__game.npc?.life?.n?.uuid===id,resident.uuid);
+    const identity=await page.evaluate(()=>{
+      const n=window.__game.npc.life.n;
+      return {name:n.displayName,occupation:n.occupation,home:n.anchors.home,work:n.anchors.work};
+    });
+    assert.deepEqual(identity,{name:resident.displayName,occupation:resident.occupation,home:resident.anchors.home,work:resident.anchors.work});
     await page.evaluate(installBody);
     const live=await page.evaluate(worldFrame);
     assert.ok(!JSON.stringify(live).includes(resident.uuid));
@@ -130,7 +157,7 @@ async function visit(slot,byTab) {
     assert.equal(info.balance,expectedWon);
     assert.equal(info.live,expectedWon);
     assert.equal(info.xp,expectedXp);
-    console.log('Resumed a Busan resident',info,byTab?'close tab':'close sidecar');
+    console.log('Resumed in Busan',kind,info,byTab?'close tab':'close sidecar');
     // Test both the user closing the tab and the UE process exiting.
     if (byTab) await closeTab(page);
     await session.finish();
@@ -138,6 +165,7 @@ async function visit(slot,byTab) {
     const rows=slot.rows;
     assert.equal(rows[ACTIVE],resident.uuid);
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
+    assert.equal(JSON.parse(rows[RESUME]).cell,cell);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
     assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);
     if (homeXp) {
