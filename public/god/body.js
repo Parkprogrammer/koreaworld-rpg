@@ -132,6 +132,10 @@ export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36
 // 공무원 보수 지급일: 매월 20일, 토요일, 공휴일이면 그 전날(공무원보수규정 20조). 시민 직업이 공공행정 업종(ko-personas '공공행정 …', 국방 행정 포함)이거나
 //   이름에 공무원, 경찰, 소방이 들어가면 20일(kr-holidays benefitDay와 같은 날짜 규칙, 추정: 국공립 교원은 업종 '교육'에 사교육과 섞여 있어 뺌)
 export const CIVIL = /^공공행정 |공무원|경찰|소방/;
+// 자영업자(가게 사장 등): 연말정산(근로소득), 직장 건강보험료 정산, 회사 명절 상여는 임금 근로자만의 일이라 받지 않는다.
+//   자영업자는 5월 종합소득세 신고로 정산하지만 그 분포 자료가 없어 넣지 않음(단순화). 4대 보험 몫은 임금 근로자 식 그대로(추정)
+export const SELF = /사장|자영업|개인사업/;
+const wageJob = n => earns(n) && !SELF.test(n?.occupation || '');
 /** 20일에 돈이 들어오는 시민(생계급여 또는 공무원) */
 export const pays20 = n => onLivelihood(n) || CIVIL.test(n?.occupation || '');
 export const onLivelihood = n => { const age = +n.age || 35; return /무직|^없음$|해당없음/.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age); };
@@ -176,7 +180,7 @@ export function shareOf(n, fam = familyOf(n), net) {
 }
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
-  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now(), n.age) : null, net = pc ? pc.net : gross;
+  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now(), n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
   const fam = familyOf(n), sp = spouseOf(n, fam);
   const reg = detectRegion(placeOf(n));
   const month = now != null ? kd(now).m + 1 : 0;
@@ -186,13 +190,14 @@ export function monthOf(n, now = null) {
   const C = Math.min(net * (job ? APC : 0.95), rawC);
   const housingShare = housingShareOf(reg, n.housing_type);
   // 2월이면 이번 달 월급날 연말정산(환급 +, 추가 납부 -, 해마다 다른 운). 일하는 사람만
-  const ye = job && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;
+  const wj = wageJob(n); /* 자영업자 빼고 */
+  const ye = wj && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;
   // 건강보험료 연말정산(kr-paycheck hiSettle): 4월 환급, 또는 4월부터 열 달 나눠 추가 납부. 일하는 사람만
-  const hi = job && month ? hiSettle(gross, n.uuid || n.name || '', kd(now).y, month) : 0;
+  const hi = wj && month ? hiSettle(gross, n.uuid || n.name || '', kd(now).y, month) : 0;
   // 8월이면 월급날에 근로장려금(kr-paycheck eitc): 배우자 없으면 단독, 배우자가 일하지 않으면 홑벌이, 일하면 맞벌이(배우자 세전은 실수령 / 0.9 어림, 추정)
   const ei = eitcOf(gross, sp, job, month);
   // 설날, 추석 앞 월급날이면 회사에 따라 명절 상여(kr-paycheck holBonus, 추정)
-  const hb = job && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
+  const hb = wj && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
   return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, now ?? Date.now()), pt: month ? propTax(n.housing_type, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0 };
 }
 // 아이(familyOf 'ch') 나이 어림: 부모 나이 - 33(2024 출생아 어머니 평균 33.6세 어림) 앞뒤 3살, 아이는 한 명으로 단순화(추정)
@@ -218,7 +223,7 @@ export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1, CIVIL.test(n.occupation || '')).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); const a = Math.min(Math.max(0, adv), net); adv -= a; w += net - save + y - a; inc += net + y - a; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
+    if (liv ? isBenefitDay(t) : isPayDay(t)) { const wj = wageJob(n), y = (wj ? (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1, CIVIL.test(n.occupation || '')).won : 0) /* 연말정산, 건보 정산, 명절 상여는 임금 근로자만 */ + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); const a = Math.min(Math.max(0, adv), net); adv -= a; w += net - save + y - a; inc += net + y - a; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;
