@@ -142,8 +142,24 @@ for (const mode of ['both','partial','narrow','reverse','pocket','swap','neighbo
       close(laneOffset(a,0,w,50),1.5);
       close(laneOffset(a,1,w,50),5.7);
     }
+    // A large surveyed median can press the inside car onto a
+    // narrower painted divider. Keep the opposing clearance as well.
+    const wide = {...a,hdDivider:3.25,hd:{ln:{...a.hd.ln,aligned:(_,i)=>i?5.4:2.3}}};
+    close(laneOffset(wide,0,1.825,50),1.85);
+    close(laneOffset(wide,1,1.825,50),5.4);
     a.hdDivider=0;
     close(laneOffset(a,1,1.825,50),4.4);
+    // A bend loses one half-metre sample to the driveway filter.
+    // Restore it only while the paired kerbs fit the painted width.
+    a.hdDivider=b.hdDivider=3.25;
+    a.crA=b.crA=a.clA=Float32Array.of(6.75,6.75);
+    a.crRaw=b.clA=Float32Array.of(7.25,7.25);
+    close(laneOffset(a,0,1.9,50),1.75);
+    close(laneOffset(b,0,1.9,50),1.25);
+    a.crA=b.crA=a.clA=b.clA=Float32Array.of(7.25,7.25);
+    a.crRaw=Float32Array.of(10.75,10.75);
+    close(laneOffset(a,0,1.9,50),1.5);
+    close(laneOffset(b,0,1.9,50),1.5);
     a.hd.ln.facing={n:1};
     assert.ok(Number.isFinite(laneOffset(a,0,1.9,50)));
   }

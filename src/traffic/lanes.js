@@ -52,7 +52,16 @@ export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
         // Extra pavement at a junction or driveway can move just one
         // kerb out. The nearer kerb must also support a sideways shift.
         const limit = Mmin(.75, Mmax(.25, e.w*.5-Mmin(own,other)));
-        axis = Mmax(-limit, Mmin(limit, (own-other)*.5));
+        let shift = own-other;
+        // Filtering can flatten the outside kerb of a bend. Accept
+        // only the width missing from the mesh plus one 0.5 m sample.
+        const room = e.hdDivider && 4*e.hdDivider+1.5-own-other;
+        if (room > 0) {
+          if (e.crRaw) shift += Mmin(room, Mmax(0, curbAt(e.crRaw,e,s)-own));
+          const raw = L.otherKerb(true);
+          if (raw) shift -= Mmin(room, Mmax(0, curbAt(raw,e,e.L-s)-other));
+        }
+        axis = Mmax(-limit, Mmin(limit, shift*.5));
       }
       let lo = left+pad;
       if (facing) {
@@ -75,10 +84,11 @@ export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
       }
       if (last-first <= hi-lo) {
         const centre = v + Mmax(lo-first,Mmin(axis,hi-last));
-        // Where the painted road is wider than the fitted A2 pair,
-        // leave room for a 2.5 m bus and 30 cm beyond the white line.
-        return L.estimatedMedian && i === 1 && e.hdDivider ?
-          Mmax(centre, Mmin(hi, axis+e.hdDivider+1.55)) : centre;
+        if (!L.estimatedMedian || !e.hdDivider) return centre;
+        // Reserve half a bus plus 30 cm outside the white line and
+        // 15 cm inside. Keep the opposing clearance and the kerb limit.
+        return i ? Mmax(centre, Mmin(hi, axis+e.hdDivider+1.55)) :
+          Mmax(lo, Mmin(centre, axis+Mmax(1.55,e.hdDivider-1.4)));
       }
       if (hi-lo <= reserve + 1e-6) return .5*(lo+hi) + (i-.5*(n-1))*step;
       return lo+i*step + (v-first-i*step)*(hi-lo-reserve)/(last-first-reserve);

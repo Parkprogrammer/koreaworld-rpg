@@ -230,7 +230,7 @@ function recoverPair(e,o,a,b) {
       else edge.hd.ln = fit;
       edge.hd.ln.estimatedMedian = true;
       const back = edge === e ? o : e;
-      edge.hd.ln.otherKerb = () => back.crA;
+      edge.hd.ln.otherKerb = raw => raw ? back.crRaw : back.crA;
     }
   }
 }
