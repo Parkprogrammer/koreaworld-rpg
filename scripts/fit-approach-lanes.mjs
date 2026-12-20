@@ -49,6 +49,7 @@ function chunk(key) {
     const bytes = encode(), digest = createHash('sha256').update(bytes).digest();
     stage(path, bytes);
     meta.bytes = bytes.length;
+    meta.r = data.roads.length;
     if (arch.chunks[meta.file]) arch.chunks[meta.file].chunkSha256 = digest.toString('hex');
     const inst = 'public/data/arch-inst/' + key + '.bin';
     if (fs.existsSync(inst)) {
@@ -426,7 +427,10 @@ bank('southEastOuter',10810,8.4,-480,1820,[
   const ground=fresh ? {...y} : cells[cells.indexOf(y)+1];
   if (fresh) cells.splice(cells.indexOf(y)+1,0,ground);
   else assert.deepEqual(points(ground.pts)[0],enter(817.5));
-  x.pts=[start, ...row(420,480),joint].flat();
+  // Leave the street at grade. The carriageways diverge before the
+  // first survey point on 050. Delay the climb until the lanes clear.
+  const lead=[[-1070.4,5111.2],[-1063.6,5118.1]];
+  x.pts=[start,...lead,...row(420,480),joint].flat();
   y.pts=[joint,...row(500,820)].flat();
   ground.pts=[enter(817.5),...row(840,920)].flat();
   x.w=y.w=ground.w=5;
@@ -437,7 +441,7 @@ bank('southEastOuter',10810,8.4,-480,1820,[
   const line=map.mapRoads[1341];
   assert.deepEqual(line.slice(0,4),[0,22,-1077,5100]);
   assert.deepEqual(line.slice(-2),[-637,5373]);
-  map.mapRoads[1341]=[...line.slice(0,4),...row(420,880).flat().map(round),...line.slice(-2)];
+  map.mapRoads[1341]=[...line.slice(0,4),...[...lead,...row(420,880)].flat().map(round),...line.slice(-2)];
   map.mapW[1341]=5;
   deck(1341,2.5,1);
   // The lower pair 587/588 used to end in the middle of the cut.
@@ -547,6 +551,66 @@ for (const [i, lanes] of Object.entries(routes)) for (const [j] of lanes)
   assert.deepEqual(map.mapRoads[i].slice(-2),map.mapRoads[j].slice(2,4));
 Object.assign(map.laneRoutes ??= {}, routes);
 
+// The short road at the foot of Ichon-ro 64-gil was also drawn across
+// nine lanes of Gangbyeonbuk-ro. OSM way 412420687 (layer -1) is a tube
+// ending at the park, with no onward vehicle road. Use the walkable RSTR
+// path. The apertures and levels are estimates fitted to the game DEM.
+// https://www.openstreetmap.org/way/412420687 (OpenStreetMap contributors)
+{
+  const roads=chunk('-2_10').roads;
+  const [approach,...duplicates]=roads.filter(r=>r.c===4 && dm(r.w)===5.9 &&
+      dm(r.pts.at(-2))===-705 && dm(r.pts.at(-1))===5189.2);
+  assert.ok(approach && !duplicates.length);
+  const onTop=roads.filter(r=>r.c===4 && dm(r.pts[0])===-740.9 &&
+    dm(r.pts.at(-2))===-760.1 && dm(r.pts.at(-1))===5339.3);
+  const walk=[
+    [-733.1,5260.4,21],[-740.1,5278.1,18.8],[-741,5281,18.6],
+    [-756.6,5328.5,18.3],[-757.5,5331.3,18.7],[-760.1,5339.2,21.4]
+  ];
+  if (onTop.length) {
+    assert.equal(onTop.length,1);
+    assert.deepEqual(points(approach.pts)[0],[-740.9,5280.4]);
+    roads.splice(roads.indexOf(onTop[0]),1);
+    approach.pts=[-732.3,5258.4,-705,5189.2];
+  } else assert.deepEqual(points(approach.pts)[0],[-732.3,5258.4]);
+
+  const file='public/data/road-structures.bin';
+  const blob=fs.readFileSync(file);
+  assert.equal(blob.toString('ascii',0,4),'RSTR');
+  const header=Buffer.from(blob.subarray(0,8)), records=[];
+  let p=8;
+  for (let i=0;i<header.readUInt32LE(4);i++) {
+    const end=p+4+10*blob.readUInt16LE(p+2);
+    records.push(blob.subarray(p,end));
+    p=end;
+  }
+  const entry=records.findIndex(b=>b[0]===8 && b.readInt32LE(4)===-7331 && b.readInt32LE(8)===52604);
+  const extra=[
+    [8,3.6,walk], [9,3.6,[walk[1],walk[4]]],
+    [5,4,[[-733.5,5261.4,0],[-739.9,5277.5,0]]],
+    [5,4,[[-757.6,5331.6,0],[-759.8,5338.3,0]]]
+  ];
+  for (const [i,[type,width,path]] of extra.entries()) {
+    const b=Buffer.alloc(4+10*path.length);
+    b[0]=type;
+    b[1]=round(width*10);
+    b.writeUInt16LE(path.length,2);
+    for (const [j,[x,z,y]] of path.entries()) {
+      b.writeInt32LE(round(x*10),4+10*j);
+      b.writeInt32LE(round(z*10),8+10*j);
+      b.writeInt16LE(round(y*10),12+10*j);
+    }
+    if (entry<0) records.push(b);
+    else {
+      assert.equal(records[entry+i][0],type);
+      records[entry+i]=b;
+    }
+  }
+  header.writeUInt32LE(records.length,4);
+  // Appending unnamed records preserves every index in the name table.
+  stage(file,Buffer.concat([header,...records,blob.subarray(p)]));
+}
+
 // Eastbound under the railway. A2 A223AD000228 to 232. Preserve both
 // graph junctions and blend the five lanes into the existing merge and
 // split. Stations are 20 m apart, offsets and shoulder widths are fitted.
@@ -655,6 +719,7 @@ for (const [tx,tz] of [[-3,4],[-2,4],[-2,5],[-1,5]]) {
 }
 
 for (const item of touched.values()) item.save();
+map.stats.roads=Object.values(map.chunks).reduce((s,c)=>s+c.r,0);
 map.stats.totalChunkBytes=Object.values(map.chunks).reduce((s,c)=>s+c.bytes,0);
 saveMap();
 saveArch();

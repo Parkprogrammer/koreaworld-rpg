@@ -101,6 +101,7 @@ const shared = new Map(Object.entries({
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
   'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
+  'scripts/lib/deck-forks.mjs': ['road-continuity','han-bank-clearance'],
   'scripts/fit-approach-lanes.mjs': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
   'scripts/grade-river-lanes.mjs': ['road-paint'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],

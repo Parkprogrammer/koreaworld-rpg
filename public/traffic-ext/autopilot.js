@@ -187,7 +187,26 @@ export function createAutopilot(X) {
   const turnK = (e, dx, dz) => { const r = dx * -e.dz1 + dz * e.dx1; return r > 0.4 ? 2 : r < -0.4 ? 1 : 0; };
   const push = (c, s) => { const d = dirAt(c, s); AP.path.push(c); AP.off.push(s); AP.ix.push(d[0]); AP.iz.push(d[1]); };
   // 목적지 없이 달릴 때 다음 길: 가장 곧은 길, 막다른 곳이면 아무 길이나
+  // A surveyed fork can split or renumber lanes without changing heading.
+  // Keep the current lane when it reaches the chosen branch.
+  function incoming(e, n, l) {
+    const r = e.laneRoutes;
+    if (!r || !n) return -1;
+    if (r[l]?.[0] === n) return l;
+    let k = -1;
+    for (let j = 0; j < r.length; j++) if (r[j][0] === n && (k < 0 || abs(j - l) < abs(k - l))) k = j;
+    return k;
+  }
   function pickNext(e) {
+    if (e.laneRoutes) {
+      let l = AP.lane;
+      for (let j = AP.k; j < AP.path.length - 1; j++) {
+        const a = AP.path[j], k = incoming(a, AP.path[j + 1], l);
+        if (k >= 0) l = a.laneRoutes[k][1];
+      }
+      const c = e.laneRoutes[l]?.[0];
+      if (c && !c.dead && !banned(c) && !X.tb()?.has(e.id * 1048576 + c.id)) return [c, 0];
+    }
     let best = null, bs = -Infinity;
     for (const [c, s] of nbrs(e)) {
       const d = dirAt(c, s), sc = e.dx1 * d[0] + e.dz1 * d[1] + (c.c <= 2 ? 0.3 : 0) + (X.tb()?.has(e.id * 1048576 + c.id) ? -6 : 0) + Math.random() * 0.5;
@@ -283,6 +302,10 @@ export function createAutopilot(X) {
     const e = E(i), n = X.laneCount(e), t = turnAt(i);
     AP.wm = 1;
     if (n < 2) return 0;
+    if (e.laneRoutes) {
+      const k = incoming(e, E(i + 1), AP.lane);
+      if (k >= 0) return k;
+    }
     if (AP.dest && (i === AP.path.length - 1 || i === AP.path.length - 2 && AP.goalS < 120)) return n - 1;
     if (t === 1) return 0;
     if (t === 2) return n - 1;
@@ -293,7 +316,13 @@ export function createAutopilot(X) {
     return min(n - 1, n > 2 ? 1 : 0);
   }
   // 간선 i(i > k)에 들어설 때의 차로: 돈 쪽 가장자리, 직진은 이어 받는다.
+  function linkedLane(e, n, l) {
+    const k = incoming(e, n, l);
+    return k < 0 ? -1 : fitLane(n, busFit(n, e.laneRoutes[k][1], false));
+  }
   function entryLane(i) {
+    const linked = linkedLane(E(i - 1), E(i), AP.lane);
+    if (linked >= 0) return linked;
     const n = X.laneCount(E(i)), t = turnAt(i - 1);
     // 교차로 안 짧은 간선을 끼고 두 번 좌회전(유턴)하면 바깥 차로로 크게 돈다(안쪽 차로끼리는 최소 회전 반경보다 좁다).
     if (t === 1 && i > 1 && turnAt(i - 2) === 1 && E(i - 1).L - OFF(i - 1) < 30) return fitLane(E(i), n - 1);
@@ -304,6 +333,7 @@ export function createAutopilot(X) {
   function cornerR(i) {
     const e = E(i), n = E(i + 1);
     if (!e || !n || e.ys || n.ys) return 0;
+    if (e.laneRoutes && incoming(e, n, AP.lane) >= 0) return min(20, (e.L - OFF(i)) * .45, (n.L - OFF(i + 1)) * .45);
     const dot = e.dx1 * AP.ix[i + 1] + e.dz1 * AP.iz[i + 1];
     return dot < 0.985 && dot > -0.5 ? min(11, (e.L - OFF(i)) * 0.45, (n.L - OFF(i + 1)) * 0.45) : 0;
   }
@@ -323,6 +353,7 @@ export function createAutopilot(X) {
     const d = abs(tgt - AP.lat), urgent = AP.ov?.st || AP.nud || AP.lc?.e === e && fitLane(e, AP.lc.lane) !== AP.lc.lane, curved = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99;
     let len = urgent ? max(6, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
     len = max(6, min(len, rem - 3));
+    if (AP.k && E(AP.k - 1).laneRoutes && AP.s < cornerR(AP.k - 1)) len = min(len, max(1, cornerR(AP.k - 1) - AP.s));
     AP.lc = { e, s0: AP.s, l0: AP.lat, len, lane: AP.lane, nud: AP.nud };
   }
   // 기준 경로에서 차 위치(AP.s)부터 d 미터 앞 점: o6. W.i, W.s(그 간선 위 위치), W.end(경로 끝)
@@ -355,9 +386,20 @@ export function createAutopilot(X) {
   // 간선 i 끝 R 앞(차로 오프셋)과 간선 i+1 들어선 곳에서 R 뒤를 잇는 2차 베지어, t는 0..1
   function bez(i, t, wi, ws) {
     const e = E(i), n = E(i + 1), R = cornerR(i), nx = AP.ix[i + 1], nz = AP.iz[i + 1], s1 = OFF(i + 1) + R;
-    const la = i === AP.k ? (AP.s >= e.L - R ? AP.lat : latPlan(e, e.L - R, LO(e, AP.lane, wid(), e.L - R))) : LO(e, laneAt(i), wid(), e.L - R);
-    pt(e, e.L - R, la); const ax = o6[0], az = o6[1];
+    const linked = e.laneRoutes && incoming(e, n, AP.lane) >= 0;
+    const la = !linked && i === AP.k ? (AP.s >= e.L - R ? AP.lat : latPlan(e, e.L - R, LO(e, AP.lane, wid(), e.L - R))) : LO(e, laneAt(i), wid(), e.L - R);
+    pt(e, e.L - R, la); const ax = o6[0], az = o6[1], ux = o6[2], uz = o6[3];
     pt(n, s1, LO(n, laneAt(i + 1), wid(), s1)); const qx = o6[0], qz = o6[1];
+    // Match both tangents on the same 20 m blend as traffic vehicles.
+    if (linked) {
+      const h = hypot(qx - ax, qz - az) * .5, k = 1 - t;
+      const bx = ax + ux * h, bz = az + uz * h, cx = qx - o6[2] * h, cz = qz - o6[3] * h;
+      const gx = k*k*(bx-ax) + 2*k*t*(cx-bx) + t*t*(qx-cx), gz = k*k*(bz-az) + 2*k*t*(cz-bz) + t*t*(qz-cz), gl = hypot(gx, gz) || 1;
+      o6[0] = k*k*k*ax + 3*k*t*(k*bx + t*cx) + t*t*t*qx; o6[1] = k*k*k*az + 3*k*t*(k*bz + t*cz) + t*t*t*qz;
+      o6[2] = gx/gl; o6[3] = gz/gl;
+      W.i = wi; W.s = ws;
+      return W;
+    }
     const det = e.dx1 * nz - e.dz1 * nx, u = abs(det) > 0.05 ? ((qx - ax) * nz - (qz - az) * nx) / det : -1, ok = u > 0 && u < 3 * R;
     const cx = ok ? ax + e.dx1 * u : (ax + qx) / 2, cz = ok ? az + e.dz1 * u : (az + qz) / 2, k = 1 - t;
     const gx = k * (cx - ax) + t * (qx - cx), gz = k * (cz - az) + t * (qz - cz), gl = hypot(gx, gz) || 1;
@@ -381,19 +423,38 @@ export function createAutopilot(X) {
   const BAN = new Map(), banned = e => { const t = BAN.get(e.id); return t !== undefined && performance.now() - t < 3e5; };
   function nearestEdge(x, z, fx, fz) {
     let best = null, bd = 1600, bs = 0;
-    X.edgesNear(x, z, id => {
+    const consider = id => {
       const e = X.edges[id], P = e.pts;
       if (e.ys || e.dead || banned(e)) return;
       for (let i = 0; i + 3 < P.length; i += 2) {
         const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], l2 = dx * dx + dz * dz || 1e-6, l = sqrt(l2), t = max(0, min(1, ((x - P[i]) * dx + (z - P[i + 1]) * dz) / l2));
-        const d = (x - P[i] - dx * t) ** 2 + (z - P[i + 1] - dz * t) ** 2 + (1 - (dx * fx + dz * fz) / l) * 120;
+        const rx = x - P[i] - dx * t, rz = z - P[i + 1] - dz * t;
+        let d = rx * rx + rz * rz + (1 - (dx * fx + dz * fz) / l) * 120;
+        if (e.laneRoutes && d < 1600) {
+          // The outside lane of a wide mainline may be closer to a
+          // parallel ramp axis than its own. Compare lane centres.
+          const lat = (dx * rz - dz * rx) / l, s = e.cumLen[i >> 1] + t * l;
+          let err = Infinity;
+          for (let j = 0; j < e.laneRoutes.length; j++) err = min(err, abs(lat - X.laneOff(e, j, wid(), s)));
+          d += err * err - lat * lat;
+        }
         if (d < bd) { bd = d; best = e; bs = e.cumLen[i >> 1] + t * l; }
       }
-    });
+    };
+    X.edgesNear(x, z, consider);
+    // The normal index uses edge midpoints. Long mainlines can be
+    // missing from its window even next to a parallel entry ramp.
+    if (bd > 4 || best?.deckLanes != null || best?.laneRoutes) {
+      const grid = segGrid(), a = floor(x / CELL), b = floor(z / CELL);
+      for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
+        const p = grid.get(ck(i, j));
+        if (p) for (let k = 0; k < p.length; k += 2) if (X.edges[p[k]].laneRoutes) consider(p[k]);
+      }
+    }
     return best && [best, bs];
   }
   // 1) 경로: 간선 단위 A*. 목표는 목적지에서 가장 가까운 간선들(양방향). 못 닿으면 목적지에 가장 가까이 간 간선까지.
-  function route(e0, s0, gx, gz, only) {
+  function route(e0, s0, gx, gz, only, committed) {
     const edges = X.edges, N = edges.length, goals = new Map();
     let gd = Infinity;
     if (only) { gd = 0; for (const h of only) if (!goals.has(h.e.id)) goals.set(h.e.id, [h.s, 0, 0, h]); }
@@ -415,6 +476,7 @@ export function createAutopilot(X) {
       if (goals.has(id) && goals.get(id)[0] >= offA[id] + (id === e0.id ? 8 : 0)) { found = id; break; }
       const h = hd(id); if (h < bestH) { bestH = h; bestId = id; }
       for (const [c, s] of nbrs(e)) {
+        if (e === e0 && committed && c !== committed) continue;
         if (c.dead || banned(c) || noMw && c.c === 0 && c !== e0 || tb?.has(e.id * 1048576 + c.id)) continue;
         const d = dirAt(c, s), t = turnK(e, d[0], d[1]), dot = e.dx1 * d[0] + e.dz1 * d[1];
         // 도로 등급(큰길 선호), 교차로마다 6(신호 대기 몫), 회전 각도, 좌회전은 더(신호가 길다), 유턴 크게
@@ -424,6 +486,15 @@ export function createAutopilot(X) {
         const tight = uu && pv?.sep && c.sep && e.sep && e.L < 2 * turnRadius && pv.L < 3 * turnRadius && c.L < 3 * turnRadius;
         const nc = cost[id] + (c.L - s) * (c.c <= 1 ? 0.75 : c.c === 2 ? 0.88 : 1) + 6 + (1 - dot) * 14 + (t === 1 ? 18 : 0) + (tight ? 1200 : uu ? 120 : 0);
         if (nc < cost[c.id]) { cost[c.id] = nc; via[c.id] = id; offA[c.id] = s; hp(nc + hd(c.id) * 0.75, c.id); }
+      }
+    }
+    // Two ribbons that rejoin share their endpoint. Prefer the one
+    // actually under the destination pin if both were reachable.
+    if (!only && found >= 0 && via[found] >= 0) {
+      const parent = edges[via[found]];
+      if (parent.laneRoutes) for (const [c] of parent.laneRoutes) {
+        const p = goals.get(c.id);
+        if (p && c.v === edges[found].v && via[c.id] === parent.id && p[0] >= offA[c.id] && p[2] < goals.get(found)[2]) found = c.id;
       }
     }
     const end = found >= 0 ? found : bestId, ids = [];
@@ -701,14 +772,26 @@ export function createAutopilot(X) {
       AP.k--; e = b; p = q; AP.lane = min(X.laneCount(b) - 1, AP.pl); AP.ov = AP.nud = null;
       if (AP.rorK > AP.k) AP.rorK = -1;
     }
+    // Past the lane-change window, stay on the actual branch and
+    // route from there. Never steer across the splitter to make the exit.
+    const branch = e.laneRoutes?.[AP.lane]?.[0];
+    if (branch && p[0] >= e.L - 18 && E(AP.k + 1) && E(AP.k + 1) !== branch &&
+        !branch.dead && !banned(branch) && !X.tb()?.has(e.id * 1048576 + branch.id)) {
+      if (AP.dest) {
+        route(e, p[0], ...AP.dest, null, branch);
+        AP.k = 0; AP.pl = AP.lane; AP.tail = AP.gd > 20 ? 1 : 0; AP.tN = AP.tT = 0;
+      } else for (const a of [AP.path, AP.off, AP.ix, AP.iz]) a.length = AP.k + 1;
+      AP.pn = AP.ov = null;
+    }
     for (let g = 0; g < 3; g++) {
       const n = E(AP.k + 1);
       if (!n) break;
       const q = proj(n, c.pos.x, c.pos.z, OFF(AP.k + 1));
       if (p[0] > e.L - 0.6 || q[0] > OFF(AP.k + 1) + 0.5 && q[2] <= p[2] + 0.25 && p[0] > e.L - cornerR(AP.k) - 2) {
         const t = turnAt(AP.k), nl = X.laneCount(n);
+        const linked = linkedLane(e, n, AP.lane);
         AP.pl = AP.lane; AP.k++; e = n; p = q;
-        AP.lane = fitLane(n, busFit(n, t === 1 ? 0 : t === 2 ? nl - 1 : min(nl - 1, AP.lane), t === 2));
+        AP.lane = linked >= 0 ? linked : fitLane(n, busFit(n, t === 1 ? 0 : t === 2 ? nl - 1 : min(nl - 1, AP.lane), t === 2));
         AP.ov = AP.nud = null;
         if (AP.goL && X.lights[E(AP.k - 1).el] === AP.goL) AP.goL = null;
         if (AP.k > 40 && !AP.dest) { for (const a of [AP.path, AP.off, AP.ix, AP.iz]) a.splice(0, 30); AP.k -= 30; if (AP.rorK >= 0) AP.rorK -= 30; }

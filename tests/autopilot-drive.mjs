@@ -377,6 +377,56 @@ try {
     }
     console.log('[autopilot-drive]', JSON.stringify(r));
   }
+  // 원효대교, 이촌동. 실제 그래프의 고가와 하부 분기에서 Z의 계획과
+  // 조향을 확인한다. 평면 시험이므로 주변 차량과 지형 판정은 제외한다.
+  if (!only || only.includes('한강분기')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, pilot = createAutopilot({ ...X, road: () => true, hit: () => false, obs() {} });
+    const pose = (e, l, s) => {
+      const p = [];
+      X.sample(e, [s], p);
+      const d = X.laneOff(e, l, spec.width, s);
+      return [p[0] - d * p[3], p[1] + d * p[2], Math.atan2(-p[2], -p[3])];
+    };
+    let count = 0;
+    function drive(ri, lane, distance, goalLane) {
+      const e = G.edges.find(q => q.ri === ri && q.laneRoutes);
+      const [next, target] = e.laneRoutes[lane], [x, z, yaw] = pose(e, lane, e.L - distance);
+      const car = st.car = { id: 'sedan_c', pos: new THREE.Vector3(x, 0, z), yaw, speed: 12, steer: 0 };
+      const tag = 'Z ' + ri + '/' + lane + ' ' + distance + 'm';
+      const goal = e.laneRoutes[goalLane];
+      assert.ok(pilot.set(true, ...goal ? pose(goal[0], goal[1], Math.min(goal[0].L - 8, 140)).slice(0, 2) : []), tag);
+      const a = pilot.AP;
+      assert.equal(a.path[0].ri, ri, tag + ' start');
+      let crossed = false;
+      for (let i = 0; i < 600 && a.on; i++) {
+        pilot.update(1 / 30);
+        if (a.k === 1 && !crossed) {
+          assert.deepEqual([a.pl, a.path[1].ri, a.lane], [lane, next.ri, target], tag);
+          crossed = true;
+        }
+        if (a.k === 1 && a.s >= 24) {
+          const error = Math.abs(a.lat - X.laneOff(next, target, spec.width, a.s));
+          assert.ok(error < 1, tag + ' lateral error ' + error);
+          count++;
+          return;
+        }
+        stepCar(car, spec, 1 / 30);
+      }
+      assert.fail(tag + ' could not finish the merge');
+    }
+    for (const ri of [1220, 1228, 1225, 1255, 1341, 1343, 1339]) {
+      const r = G.edges.find(e => e.ri === ri && e.laneRoutes).laneRoutes;
+      for (let l = 0; l < r.length; l++) drive(ri, l, 95, l);
+    }
+    drive(1225, 0, 95);
+    drive(1255, 3, 35);
+    drive(1343, 0, 35);
+    // 출구를 놓친 뒤에는 분리대를 가로지르지 않고 현재 차로를 이어 간다.
+    drive(1225, 4, 14, 0);
+    assert.equal(count, 28);
+    console.log('[autopilot-drive] Han River lane transitions', count);
+  }
   traffic.dispose();
   // 급제동은 AI 차에 받혀 밀린 프레임(push)을 빼고 센다.
   // 기준(2026-12-12 고치기 전 같은 경로): 켜면 교통 갱신이 매 프레임 오류(앞차 판단에서 ag.edge 없음), 코너 횡가속 최대 21 m/s², 신호 위반 경로당 0~4.

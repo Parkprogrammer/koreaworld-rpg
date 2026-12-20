@@ -207,8 +207,6 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     // The two one-lane U-turns on Nodeul Island inherit the 18 m
     // carriageway width in mapRoads. Match their start coordinates, not IDs.
     if (h && arr.length>=10 && (arr[0]===-1670 && arr[1]===5366 || arr[0]===-1708 && arr[1]===5491)) w = 3.8;
-    // The one-lane elevated exit at Ichon crosses the two westbound lanes.
-    if (ri===1341 && arr[0]===-1077 && arr[1]===5100) w=5.6;
     if (ri===1338 && arr[0]===-665 && arr[1]===5336) w=12.5;
     // Wonhyo A2 has two lanes per direction. The 11 m generic road
     // width would paint a third lane into the opposite carriageway.

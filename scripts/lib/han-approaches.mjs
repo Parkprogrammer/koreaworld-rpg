@@ -11,7 +11,7 @@ const controls = new Map([
   ['-2159.5,4528,-2033.7,4638.2',[18.55,null,[[78,18.55],[108,18.35]]]],
   // Ichon on-ramp 050 beside 395. Fit their difference in A2 heights
   // to the existing ground at the two junctions.
-  ['-1076.7,5100,-1003.4,5167.3',[null,25.34,[[21,20.21],[74,23.68]]]],
+  ['-1076.7,5100,-1003.4,5167.3',[null,25.34,[[10,19.18],[15,19.24],[41,21.10],[77,23.68]]]],
   ['-1003.4,5167.3,-714.4,5326.3',[25.34,null,[[35,27.35],[85,27.10],[150,26.12],[250,24.34],[304,22.75]]]],
   // A2 374..377 dip about 8 m below 372 at the Wonhyo crossing.
   // Absorb the offset from the game bridge datum on the way to 382.
