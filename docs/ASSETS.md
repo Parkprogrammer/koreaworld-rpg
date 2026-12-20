@@ -104,6 +104,12 @@ Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.
 
 환경광은 런던에서 촬영된 HDRI를 사용합니다. 가까운 일반 건물의 창에는 게임 내 거리의 네 방향을 번갈아 렌더링해 반영합니다. 외벽 재료와 색은 건물 분류와 색상에 따라 추정했습니다. 각 건물의 실측 자료는 아닙니다.
 
+### Cinematic lighting / 시네마틱 조명
+
+Desktop High and Ultra gather indirect light at 50% and 55% of each output dimension. Cinematic with temporal filtering uses 56.25% and rotates the lighting samples between frames. The scene and final image keep the selected output size. The two RGBA16F history buffers use about 32 MiB at 1920 × 1080. Above 4,194,304 pixels or if either buffer is incomplete, the renderer skips temporal filtering and uses a denser single-frame gather. Camera cuts and projection changes discard history. Moving objects rely on depth and colour rejection, so fast motion can still leave trails.
+
+시네마틱에서는 카메라 움직임을 따라 이전 화면의 빛을 누적합니다. 깊이나 색이 크게 달라지면 이전 값을 제외합니다. 물체별 이동 속도는 추적하지 않아 빠른 움직임에 잔상이 남을 수 있습니다. 두 버퍼의 합이 64 MiB를 넘거나 할당에 실패하면 현재 프레임만 사용합니다. 한강의 물살은 일반 교각 배치와 다리의 굴곡을 이용한 근사치이며 복층교와 불규칙한 구간은 제외했습니다.
+
 ### Turf and trees / 잔디와 나무
 
 Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.webp`. This original procedural 512 px tile covers 2 m. Green stores blade brightness and red and blue encode surface slopes. Run `node scripts/patches/vegetation.mjs --write` to apply the terrain and canopy shader changes. Leaf and twig patterns are generated in `folTex` at runtime.

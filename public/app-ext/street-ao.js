@@ -26,8 +26,15 @@ vec3 sceneLight(vec3 rgb){
 }
 #ifdef CINEMATIC
 const float rangeEnd = 82.;
+#ifdef TEMPORAL
+// Rotated horizons cover the missing directions on following frames.
+// Keep the same travel limit by spacing distant ray samples farther apart.
+const int slices=4, steps=4, raySteps=30;
+const float advance=1.22;
+#else
 const int slices=5, steps=5, raySteps=35;
 const float advance=1.19;
+#endif
 #else
 const float rangeEnd = 55.;
 const int slices=3, steps=4, raySteps=23;
@@ -443,6 +450,8 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   function resetHistory(width,height) {
     temporal?.dispose();
     temporal = null;
+    delete ao.defines.TEMPORAL;
+    ao.needsUpdate = true;
     delete resolve.defines.TEMPORAL;
     resolve.needsUpdate = true;
     // Two RGBA16F histories stay below 64 MiB together. Keep single-frame
@@ -454,7 +463,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       return;
     }
     temporal = history;
-    resolve.defines.TEMPORAL = 1;
+    ao.defines.TEMPORAL = resolve.defines.TEMPORAL = 1;
   }
   function setCinematic(active) {
     if (active === !!glow) return;
@@ -504,17 +513,9 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       const resized = scene.width !== width || scene.height !== height || cinematic !== !!glow;
       setCinematic(cinematic);
       scene.setSize(width, height);
-      // Keep the denser pass bounded on a high-DPI or 4K screen.
-      const scale = cinematic ? Math.max(.5, Math.min(.75, 1920/Math.max(width,height))) : .5;
-      gatherSize.set(Math.ceil(width*scale), Math.ceil(height*scale));
-      half.setSize(gatherSize.x,gatherSize.y);
       lighting?.update();
       const reset = renderer.info.autoReset;
       try {
-        if (resized) {
-          renderer.setRenderTarget(half);
-          if (!complete()) return false;
-        }
         renderer.setRenderTarget(scene);
         if (resized && !complete()) {
           if (!hdr) return false;
@@ -527,8 +528,16 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           renderer.setRenderTarget(scene);
           if (!complete()) return false;
         }
-        if (resized) {
-          resetHistory(width,height);
+        if (resized) resetHistory(width,height);
+        // Scale only the lighting gather. The world, resolve and HUD keep
+        // their native dimensions. Cap the larger axis on high-DPI displays.
+        const density = cinematic ? (temporal ? .5625 : .75) : city?.env.quality === 'ultra' ? .55 : .5;
+        const scale = Math.max(.5,Math.min(density,1920/Math.max(width,height)));
+        gatherSize.set(Math.ceil(width*scale),Math.ceil(height*scale));
+        if (resized || half.width!==gatherSize.x || half.height!==gatherSize.y) {
+          half.setSize(gatherSize.x,gatherSize.y);
+          renderer.setRenderTarget(half);
+          if (!complete()) return false;
           renderer.setRenderTarget(scene);
         }
         tracePass.value = hdr ? 2 : bounce ? 1 : 0;

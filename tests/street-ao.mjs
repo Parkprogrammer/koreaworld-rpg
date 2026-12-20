@@ -146,7 +146,7 @@ assert.equal(apply.uniforms.adaptation.value,meterTarget.texture);
 assert.notEqual(meter.uniforms.history.value,meterTarget.texture);
 assert.equal(gather.defines.CINEMATIC, 1);
 assert.equal(apply.defines.CINEMATIC, 1);
-assert.deepEqual(gather.uniforms.gatherSize.value.toArray(), [600,507]);
+assert.deepEqual(gather.uniforms.gatherSize.value.toArray(), [450,381]);
 const glow = frames.slice(1,4).map(([rt]) => rt);
 assert.deepEqual(glow.map(rt=>rt.width), [200,100,50]);
 assert.deepEqual(apply.uniforms.glow.value, glow.map(rt=>rt.texture));
@@ -226,8 +226,16 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   frame(true,1);
   assert.equal(polls,1);
   linked=true;
+  city.env.quality='ultra';
   frame(false,1);
+  const gather=frames.at(-2)[1];
+  assert.equal(gather.uniforms.gatherSize.value.x,Math.ceil(renderer.domElement.width*.55));
+  assert.equal(gather.defines.TEMPORAL,undefined);
+  city.env.quality='high';
+  frame(false,1);
+  assert.equal(gather.uniforms.gatherSize.value.x,400);
   frame(true,2);
+  assert.equal(gather.defines.TEMPORAL,1);
   frame(true,2);
   assert.equal(compiles,1);
   world.dispose();
@@ -255,7 +263,8 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   const uniforms=fresh().uniforms;
   assert.equal(uniforms.historyWeight.value,1);
   const motion=uniforms.clipToPrevious.value.elements;
-  assert.ok(Math.abs(motion[12]+motion[8])>0);
+  // A rightward move puts the centre ray to the right in the prior view.
+  assert.ok(Math.abs(motion[12]+motion[8]-.08*projection.elements[0]/camera.far)<1e-10);
   camera.position.x+=80;
   assert.equal(fresh().uniforms.historyWeight.value,0);
   assert.equal(fresh().uniforms.historyWeight.value,1);
