@@ -267,6 +267,39 @@ const phase=(u,w)=>{
   const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
   return Math.abs(f-Math.floor(f)-.5);
 };
+// A three-band crossing on one surface. The far band sorts before the
+// middle one, and the first two face the same way. Match the stripe
+// grid of the widest band through the middle, in any arrival order.
+{
+  const a=[0,-3.2,0,1,6.5,1.4],b=[.3,0,.02,Math.sqrt(1-.02**2),5.9,1.4];
+  const c=[-.3,3.2,.01,-Math.sqrt(1-.01**2),6,1.4];
+  for(const crossings of [[a,b,c],[b,c,a],[c,b,a]]) {
+    const road=mesh({});
+    assert.equal(applyHdPaint(road,{crossings}).crossings,3);
+    for(const [x,z] of crossings) {
+      const centre=sample(road,x,z,d=>d===2);
+      assert.ok(Math.abs(centre.u)<1e-5 && Math.abs(centre.v-1.8)<1e-5);
+      for(let t=-4.5;t<=4.5;t+=.1) {
+        const h=sample(road,t,z,d=>d===2);
+        assert.ok(Math.abs(phase(h.stripe,h.hw)-phase(t,6.5))<1e-5);
+      }
+    }
+  }
+  // Separate heights, staggered approaches, missing middle and a
+  // different heading are all reasons to leave a second grid alone.
+  for(const [road,other] of [
+    [mesh({end:-1.6},{start:-1.6,height:1}),b],
+    [mesh({}),[1.2,0,0,1,6.5,1.4]],
+    [mesh({}),c],
+    [mesh({}),[.2,0,.1,Math.sqrt(.99),6,1.4]]
+  ]) {
+    assert.equal(applyHdPaint(road,{crossings:[a,other]}).crossings,2);
+    for(const [x,z] of [a,other]) {
+      const h=sample(road,x,z,d=>d===2);
+      assert.equal(h.u,h.stripe);
+    }
+  }
+}
 // The survey covers 21 m of pavement, including a double-counted
 // 7 m overlap. One end is clipped by the kerb. Reversing the input
 // order must not change either the origin or the pitch of the stripes.
@@ -463,6 +496,20 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
 {
   const north=await near(-1,-2),south=await near(-1,-1);
   const top=(m,x,z)=>sample(m,x,z,()=>true);
+  // Three B3 rectangles near the middle of the square and a pair
+  // facing the same way east of the southern junction.
+  for(const [road,tz,centres] of [
+    [north,-2,[[-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4]]],
+    [south,-1,[[-59.9,-405.5],[-56.7,-406.1]]]
+  ]) {
+    const {crossings}=await hdChunk({tx:-1,tz});
+    const [a,b,u,v,w]=crossings.find(([x,z])=>Math.hypot(x-centres[0][0],z-centres[0][1])<.05);
+    for(const [X,Z] of centres)for(let i=-50;i<=50;i++) {
+      const x=X+v*i*.1,z=Z-u*i*.1,h=sample(road,x,z,d=>d===2);
+      assert.ok(h && Math.abs(phase(h.stripe,h.hw)-phase((x-a)*v-(z-b)*u,w))<.001,
+        'one stripe grid at '+[x,z]);
+    }
+  }
   for(const z of [-645,-592,-546,-545.15,-545.05,-544,-520,-496]) {
     const visible=x=>[north,south].map(m=>top(m,x,z)).filter(Boolean).sort((a,b)=>b.y-a.y)[0];
     assert.equal(visible(-81)?.code,1,'walkable square edge at '+z);

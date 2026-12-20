@@ -157,35 +157,48 @@ function sharedSpan(out,first,hw,firstVertex,length) {
   return true;
 }
 
-// Adjacent B3 rectangles often face in opposite directions and have
-// slightly different centres. Use a common 96 cm stripe grid, keeping
-// each original clipped footprint, approach direction and walking surface.
+// B3 may split one crossing into two or three bands, in either direction.
+// Use the widest band as a stable origin. Walk the connected neighbours
+// so a narrower band can join its peers via a band sorted after it.
 function alignCrossings(out,bands) {
-  bands.sort((a,b)=>b.w-a.w || a.x-b.x || a.z-b.z);
-  for(let i=0;i<bands.length;i++) {
-    const a=bands[i];
-    for(let j=0;j<i;j++) {
-      const b=bands[j],dot=a.u*b.u+a.v*b.v,dx=a.x-b.x,dz=a.z-b.z;
-      // Same-direction surveys on separate approaches may be deliberately
-      // staggered. Only join them on a verified shared pavement.
-      if(abs(dot)<.998 || dot>0 && !(a.shared && b.shared) ||
-          abs(dx*b.v-dz*b.u)>min(a.shared&&b.shared?3.2:2,.24*a.w) ||
-          abs(dx*b.u+dz*b.v)>a.h+b.h+.85 || abs(a.w-b.w)>min(2.5,.25*b.w))continue;
-      const r=b.ref||b;
-      if(abs(a.u*r.u+a.v*r.v)<.998)continue;
-      a.ref=r;
-      // The shader centres even and odd stripe counts half a pitch apart.
-      const shift=(a.x-r.x)*r.v-(a.z-r.z)*r.u+
-        .48*(floor((r.w-.275)/.48)-floor((a.w-.275)/.48));
-      const offset=shift-.96*Math.round(shift/.96);
-      // NPCs recover the walking axis at U=0, V=1.8. Leave both
-      // coordinates alone. Only HD zebras use negative green, encoding
-      // the small phase and rotation adjustment in the paint material.
-      for(let k=a.start;k<a.end;k++) {
-        const u=(out.pos[3*k]-a.x)*r.v-(out.pos[3*k+2]-a.z)*r.u+offset;
-        out.col[3*k+1]=-4+Math.sign(a.u*r.u+a.v*r.v)*u-out.uv[2*k];
+  bands.sort((a,b)=>b.w-a.w || a.x-b.x || a.z-b.z || b.h-a.h || a.u-b.u || a.v-b.v);
+  const queue=[];
+  for(let j=0;j<bands.length;j++) {
+    const r=bands[j];
+    if(r.ref)continue;
+    queue.length=0;
+    queue.push(r);
+    for(let i=0;i<queue.length;i++) {
+      const b=queue[i];
+      for(let k=j+1;k<bands.length;k++) {
+        const a=bands[k];
+        if(a.ref || a.lo>b.hi+.5 || b.lo>a.hi+.5 ||
+          a.lo>r.hi+.85 || r.lo>a.hi+.85)continue;
+        const dot=a.u*b.u+a.v*b.v,dir=a.u*r.u+a.v*r.v;
+        if(abs(dot)<.998 || abs(dir)<.998 || r.w-a.w>min(2.5,.25*r.w))continue;
+        const dx=a.x-b.x,dz=a.z-b.z,across=abs(dx*b.v-dz*b.u);
+        const gap=abs(dx*b.u+dz*b.v)-a.h-b.h;
+        // Distinct same-facing approaches may be staggered. Only accept
+        // adjacent, closely centred bands unless both span overlapping
+        // pavement. Reject any drift along a long chain of small shifts.
+        const shared=a.shared&&b.shared,narrow=min(a.w,b.w);
+        if(gap>.85 || across>min(shared?3.2:2,.24*narrow) ||
+          !shared && dot>0 && (abs(gap)>.85 || across>min(1.1,.12*narrow)) && hypot(dx,dz)>.35)continue;
+        const delta=(a.x-r.x)*r.v-(a.z-r.z)*r.u;
+        if(abs(delta)>min(3.2,.25*a.w) ||
+          abs((a.x-r.x)*r.u+(a.z-r.z)*r.v)>a.h+r.h+5)continue;
+        a.ref=r;
+        queue.push(a);
+        // Even and odd stripe counts differ by half a 96 cm period.
+        const shift=delta+.48*(floor((r.w-.275)/.48)-floor((a.w-.275)/.48));
+        const offset=shift-.96*Math.round(shift/.96);
+        // Keep the pedestrian centre U=0, V=1.8. Negative green holds
+        // only the stripe phase and the correction to the common axis.
+        for(let n=a.start;n<a.end;n++) {
+          const u=(out.pos[3*n]-a.x)*r.v-(out.pos[3*n+2]-a.z)*r.u+offset;
+          out.col[3*n+1]=-4+Math.sign(dir)*u-out.uv[2*n];
+        }
       }
-      break;
     }
   }
 }
@@ -555,7 +568,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       out.uv[j]+=(out.uv[j]-phase)*adjust;
     if (detail===2 || stop) {
       const bar=stop ? null : {x,z,ux,uz};
-      if(!stop)bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,start,end:out.detail.length,shared:ratio>1.18});
+      if(!stop)bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,lo,hi,start,end:out.detail.length,shared:ratio>1.18});
       if(pending)pending.push([bar,touched.slice()]);
       else commit(bar,touched);
       return true;

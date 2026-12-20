@@ -38,6 +38,8 @@
 
 #### 중앙선과 역 주변 횡단보도
 
+하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
+
 지상 유턴 구역선(502)은 차도 방향과 맞을 때만 해당 구간의 황색 중앙선을 흰색 점선으로 바꿉니다. 분리되지 않은 차도에서는 좌우 차로 폭을 유지합니다. 서로 겹치는 두 차도에서는 중앙버스전용차로와 가로변 버스전용차로 구간도 같은 기준을 씁니다. 좁은 차도는 복선이 확인되어야 하며, 그 양 끝은 같은 두 차도가 겹치는 범위에서 최대 14 m까지 보완합니다.
 
 마주 보는 일방통행 차도가 겹치면 양쪽에서 같은 중앙선을 먼저 구하고 차선을 배치합니다. B2 중앙선이 양쪽에 있으면 그 사이를 기준으로 삼습니다. 자료가 끊기는 지점의 연결 기울기와 차로 폭은 추정입니다. 교차로와 유턴 허용 구간, 중앙섬을 가로질러 황색선을 잇지 않습니다.
@@ -225,6 +227,8 @@ The NGII [survey-3d data on data-hdmap](https://github.com/yj-yu/koreaworld-rpg/
 Guide paths and colours come from the survey. Stroke width (20 cm) and timing (1 m paint, 1 m gap) are estimates. The paths avoid decks, gaps in the pavement, crossings and stop bars. Existing city guides cover missing areas. Two matching Gangnam Station bus guides take their blue colour from the Seoul median bus lane survey.
 
 ### Centre lines and station crossings
+
+When one crossing spans several B3 polygons, start at the widest span and follow adjacent bands. Check heading, elevation, width and centre spacing before sharing the stripe direction and 96 cm pitch. Keep the pedestrian coordinates and clipped ends of each polygon. Separate levels and distant bands keep independent stripe grids.
 
 Ground U-turn markings (502) replace the yellow centre with white dashes only along aligned sections. Undivided roads keep both lane widths. Opposing roads with a median or kerbside bus lane share the same centre reference. Narrow pairs require a confirmed double line. At its ends the fit can extend up to 14 m along the same overlapping pair.
 
