@@ -90,6 +90,7 @@ const shared = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log)\.js)$/, ['pc-life']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
