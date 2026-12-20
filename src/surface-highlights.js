@@ -410,20 +410,28 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
       const hook = '#include <emissivemap_fragment>';
-      const point = 'varying vec3 vPark;\n';
+      // Reuse the stone grain hash. The fourth component confines stronger
+      // weathering to the cap, leaving the rail and paths unchanged.
+      const point = 'varying vec4 vPark;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvPark = position;');
+        `#include <begin_vertex>
+        vPark.xyz = mat3(modelMatrix) * position;
+        vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);`);
       shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
         vec3 stoneNormal = inverseTransformDirection(normal, viewMatrix);
-        vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark;
+        vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark.xyz;
         float falloff = 1. - smoothstep(2., 9., length(toPath));
         float facing = max(0., dot(stoneNormal, normalize(toPath)));
-        vec3 toRail = vec3(3.6, 1.3, .6) - vPark;
+        vec3 toRail = vec3(3.6, 1.3, .6) - vPark.xyz;
         float fill = max(0., dot(stoneNormal, normalize(toRail))) * (1. - smoothstep(2., 8., length(toRail)));
-        vec3 seed = fract(floor(vPark * 68.) * vec3(.1031, .1030, .0973));
+        vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
-        diffuseColor.rgb *= 1. + .22 * grit * (1. - smoothstep(.009, .036, length(fwidth(vPark))));
+        float pixel = length(fwidth(vPark.xyz)) * (1. - .27 * vPark.w);
+        grit *= 1. - smoothstep(.009, .036, pixel);
+        diffuseColor.rgb *= 1. + (.22 + .26 * vPark.w) * grit;
+        float pale = smoothstep(.21, .40, vPark.w * (diffuseColor.g + .22 * grit));
+        diffuseColor.rgb += vec3(0.24, 0.25, 0.23) * pale;
         totalEmissiveRadiance *= diffuseColor.rgb * (falloff * (.16 + .94 * facing) + .52 * fill);
       `);
     };

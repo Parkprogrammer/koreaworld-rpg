@@ -14796,17 +14796,31 @@
     {
       "path": "models/heroes/hwasun-dolmen-park.glb",
       "watermarkId": "models/heroes/hwasun-dolmen-park.glb",
-      "sha256": "fd4909c513c737cf19195f2cb7d89dfa0fd50e209379c39c8172067e1e6da99d",
-      "bytes": 87724,
+      "sha256": "374eb5d22eeb99058182296c6363167300440da0967ef80610fd3bd84b6b669b",
+      "bytes": 99832,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
-      "geomMask": 0,
-      "geomBits": 1397,
-      "matchedBits": 1397,
-      "matchRate": 1,
-      "zScore": 37.3765,
-      "tris": 1995
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 314,
+      "matchedBits": 308,
+      "matchRate": 0.980892,
+      "zScore": 17.0428,
+      "tris": 4077,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/hwasun-neungju-station.glb",
