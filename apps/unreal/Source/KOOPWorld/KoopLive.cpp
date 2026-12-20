@@ -1,6 +1,7 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
 #include "KoopDress.h"
+#include "KoopCrowdLayer.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -173,6 +174,7 @@ using namespace KoopLiveInternal;
 struct FKoopLiveView
 {
     KoopFitting::FDisplay Outfit;
+    KoopCrowd::FView Crowd;
     FString Folder;
     FIntPoint Centre = FIntPoint::ZeroValue;
     TMap<FIntPoint,FLoadedRegion> Loaded;
@@ -211,6 +213,7 @@ struct FKoopLiveView
     void Remove()
     {
         Outfit.Clear();
+        Crowd.Clear();
         ClearRoom();
         for (auto& Spot : StreetPool) if (Spot.IsValid()) Spot->DestroyComponent();
         StreetPool.Empty();
@@ -297,7 +300,7 @@ struct FKoopLiveView
         return FMath::Abs(int64(P.X)-Centre.X) <= Radius && FMath::Abs(int64(P.Y)-Centre.Y) <= Radius;
     }
     void AttachProps(AKoopController* Owner, FLoadedRegion& Destination, const FString& Text, FVector Offset);
-    void Animate(AKoopController* Owner, const KoopLive::Packet& Packet);
+    void Animate(AKoopController* Owner, const KoopLayers::Frame& Layers);
     void Interior(AKoopController* Owner, const KoopLive::Packet& Packet)
     {
         const auto& State = Packet.Room;
@@ -635,8 +638,9 @@ void FKoopLiveView::AttachProps(AKoopController* Owner, FLoadedRegion& Destinati
     }
 }
 
-void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Packet)
+void FKoopLiveView::Animate(AKoopController* Owner, const KoopLayers::Frame& Layers)
 {
+    const auto& Packet=Layers.Base;
     TMap<FString,TArray<FTransform>> Poses;
     TMap<FString,TArray<FVector2D>> Wheels;
     const auto& F = Packet.State;
@@ -707,8 +711,18 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
     }
     else if (!bFitted)
         Add(FString(TEXT("crowd/")) + UTF8_TO_TCHAR(F.Model),F.Player,F.Yaw,F.PlayerScale,F.Pitch,F.Roll);
+    Crowd.Update(Owner,Layers,[this](const char* Name)
+    {
+        const FJsonLink* Entry=Catalog.Find(FString(TEXT("crowd/"))+UTF8_TO_TCHAR(Name));
+        if (!Entry || !Entry->IsValid()) return false;
+        const auto& Tiers=(*Entry)->GetArrayField(TEXT("variants"));
+        // A hand-made higher tier has first refusal. Never paint both
+        // it and the interpolated base person at the same location.
+        return Tiers.Num()==1 && Tiers[0]->AsObject()->GetStringField(TEXT("tier"))==TEXT("base");
+    });
     for (uint32 I = 0; I < F.Count; ++I)
     {
+        if (Crowd.Shown.Contains(I)) continue;
         const auto A = Packet.At(I);
         const FString Key = FString(A.Type == 1 ? TEXT("crowd/") : TEXT("traffic/")) + UTF8_TO_TCHAR(A.Model);
         Add(Key,A.At,A.Yaw,A.Scale,A.Pitch,A.Roll,A.Signal);
@@ -859,14 +873,18 @@ void AKoopController::TickLocalGame()
     }
     const FString File = FPaths::Combine(L.Folder,TEXT("Latest.kwf"));
     TArray<uint8> Bytes;
-    KoopLive::Packet Packet;
-    if (FPaths::FileExists(File) && FFileHelper::LoadFileToArray(Bytes,*File) && Packet.Open(Bytes.GetData(),Bytes.Num()))
+    KoopLayers::Frame Layers;
+    const auto& Packet=Layers.Base;
+    const int64 FrameBytes=IFileManager::Get().FileSize(*File);
+    if (FrameBytes>=int64(sizeof(KoopLive::Frame)) && FrameBytes<=8*1024*1024 &&
+        FFileHelper::LoadFileToArray(Bytes,*File) && Layers.Open(Bytes.GetData(),Bytes.Num()))
     {
         const auto& F = Packet.State;
         if (F.Session != L.Session)
         {
             L.Remove();
             L.Session = F.Session;
+            if (!L.bBaseOnly) L.Crowd.Attach(L.Folder,F.Session);
             L.Sequence = L.Last = 0;
             L.LookX = L.LookY = L.Mask = 0;
             L.FractionX = L.FractionY = 0;
@@ -917,7 +935,7 @@ void AKoopController::TickLocalGame()
                 Haze->SetFogDensity(0);
             }
             L.Weather(1.f-Daylight,L.bInside ? 0.f : F.Wet,L.bInside ? 0.f : F.Snow);
-            L.Animate(this,Packet);
+            L.Animate(this,Layers);
         }
     }
     if (!L.Last) return;

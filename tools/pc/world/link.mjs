@@ -19,7 +19,8 @@ import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
 import { validTile } from './terrain.mjs';
-import { encodeFrame, inputState, publish } from './protocol.mjs';
+import { frameWriter } from './layers.mjs';
+import { inputState, publish } from './protocol.mjs';
 
 // Nearest first. A jump discards any queued work for the old destination.
 // Cache completed map tiles only for the lifetime of this private session.
@@ -84,6 +85,7 @@ export async function installBody() {
 
 export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
+  const layers=frameWriter(folder,session);
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
   const edits=facialEdits(records);
@@ -164,7 +166,7 @@ export function connect(page, folder, queue, budget, records,model) {
       }
       outfits.apply(frame);
     } else inspectAt=0;
-    publish(output, encodeFrame(frame,session,++serial));
+    publish(output, layers.write(frame,++serial));
     const work = !frame.player.inside && queue.update(frame);
     if (work && work !== pending) {
       pending = work;
@@ -172,7 +174,7 @@ export function connect(page, folder, queue, budget, records,model) {
     }
     return frame;
   }
-  return { tick, session, outfits, minds, release: async () => {
+  return { tick, session, layers, outfits, minds, release: async () => {
     try { await receive(null,Infinity); }
     finally { await Promise.all([outfits?.close(),minds?.close()]); }
   }};
@@ -217,6 +219,7 @@ export async function run(args=process.argv.slice(2)) {
     console.log('게임을 시작하세요. / Start the game in the local window.');
     if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
     if (target) {
+      if (budget.level>0) await stream.layers.prepare();
       native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });
       native.once('exit',(code,signal) => {

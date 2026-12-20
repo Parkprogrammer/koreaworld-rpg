@@ -17,7 +17,7 @@ export function worldFrame(g = globalThis.__game) {
   // IDs persist only during this session. Keep vehicles and pedestrians
   // stable when arrays reorder without serialising a name or account ID.
   const state = globalThis.__koopLocalActors ??= { ids: new WeakMap(), next: 1 };
-  const actors = [], seen = new Set();
+  const actors = [], gait = [], seen = new Set();
   function actor(ref, type, model, x, y, z, yaw, speed, scale = 1, pitch=0,roll=0,spin=0,steer=0,signal=0) {
     // A citizen can belong to both live collections during a handoff.
     // Identity, never appearance or coordinates, determines this overlap.
@@ -26,6 +26,7 @@ export function worldFrame(g = globalThis.__game) {
     if (!state.ids.has(ref)) state.ids.set(ref, state.next++);
     actors.push([state.ids.get(ref),type,symbol(model),...point(x,y,z),yaw,optional(speed),optional(scale),
       pitch,roll,spin,steer,signal]);
+    return actors.length;
   }
   for (const a of g.traffic?.agents ?? []) {
     if (!a?.active || !a.motion) continue;
@@ -51,13 +52,17 @@ export function worldFrame(g = globalThis.__game) {
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
   for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
     if (!a || a.ab || (person?.uuid && a.npc?.uuid===person.uuid)) continue;
-    // Same 48-row bone layout as npc/gait.js. Only a render model and a
-    // pose index leave this page. The simulation owns speed and gait.
+    // Keep the ordinary 48-row model key as the fallback. The optional
+    // layer reads the same phase and transition, never a citizen record.
     const mode = a.gaitMode ?? 0, phase = (mode > 0 ? a.p : a.idlePhase) || 0;
     const row = (mode === 2 ? 32 : mode === 1 ? 0 : 16-mode*4) +
       Math.floor((phase - Math.floor(phase))*(mode > 0 ? 16 : 4));
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
-    actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
+    const k=actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
+    if (k && row>=0 && row<48 && Number.isFinite(phase)) {
+      const p=(phase-Math.floor(phase))*(mode>0?16:4);
+      gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
+    }
   }
   const sun = g.env?.sun, moon = sun?.moon, weather = g.weather;
   // A night preset keeps the astronomical sun under the moon record.
@@ -124,6 +129,6 @@ export function worldFrame(g = globalThis.__game) {
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
-    actors,
+    actors,gait,
   };
 }
