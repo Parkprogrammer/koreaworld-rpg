@@ -121,7 +121,8 @@ assert.ok(txJeju.base < txSeoulDay.base);
 // 5) 외식, 편의점, 저가커피, 배달팁, 보증금, KTX 지역 가격 계층
 assert.ok(scaleMealPrice(10000, REGIONS.gangnam) > scaleMealPrice(10000, REGIONS.seoul));
 assert.ok(scaleMealPrice(10000, REGIONS.seoul) > scaleMealPrice(10000, REGIONS.jeonbuk));
-assert.ok(scaleMealPrice(10000, REGIONS.jeju) > scaleMealPrice(10000, REGIONS.seoul), '제주 관광, 물류 외식 단가 반영');
+assert.ok(scaleMealPrice(10000, REGIONS.jeju) < scaleMealPrice(10000, REGIONS.seoul), '참가격 2026-08: 제주 8개 메뉴도 서울보다 쌈(기하평균 0.94)');
+assert.equal(REGIONS.chungbuk.mealIdx, .85); assert.equal(REGIONS.daejeon.mealIdx, .94);
 assert.ok(calcDeliveryTip(300, REGIONS.seoul) < calcDeliveryTip(1000, REGIONS.seoul));
 assert.ok(calcDeliveryTip(1000, REGIONS.seoul) < calcDeliveryTip(2000, REGIONS.seoul));
 assert.ok(calcHomeDeposit(30, REGIONS.gangnam) > calcHomeDeposit(30, REGIONS.seoul));
