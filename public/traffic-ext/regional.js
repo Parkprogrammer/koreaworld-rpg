@@ -516,8 +516,13 @@ export const busesOut = (n, h, wd, k = 1) => { const s = busShare(h, wd); return
 export const busHeadway = (hw, h, wd, k = 1) => { const s = busShare(h, wd) * k; return s > 0 ? Math.min(Math.max(hw, HW_MAX), Math.round(hw / s)) : hw; };
 let NB = false;
 export const nightBus = h => (NB = h >= NIGHT_BUS_H[0] || h < NIGHT_BUS_H[1]);
-export function nightRoutes(routes) {
-  const o = routes.map((r, i) => [i, r.est === 1 ? 1 : 0, r.n, r.seq?.length || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2] || b[3] - a[3] || a[0] - b[0]);
+// Night lines are the trunk lines through the centre the routes were planned around (x, z, the player then): a line running within
+// NIGHT_NEAR m of it comes first. Without this the three longest lines of Daegu all ran 770 m or more from Dongseong-ro once the
+// regional carriageways became one-way, beyond where a bus may start (BUS_RK), and no night bus came at 02:00 (estimate).
+export const NIGHT_NEAR = 600;
+export function nightRoutes(routes, x, z) {
+  const near = r => x == null || !r.seq ? 0 : r.seq.some(e => Math.hypot(e.mx - x, e.mz - z) < NIGHT_NEAR) ? 1 : 0;
+  const o = routes.map((r, i) => [i, r.est === 1 ? 1 : 0, r.n, r.seq?.length || 0, near(r)]).sort((a, b) => b[4] - a[4] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3] || a[0] - b[0]);
   return new Set(o.slice(0, NIGHT_BUS_ROUTES).map(r => r[0]));
 }
 export const nightLine = r => (r ? { no: r.est === 1 ? 'N' + r.no : '심야 ' + r.no, name: '심야 ' + r.name } : { no: '', name: '' });
@@ -948,6 +953,16 @@ export function artCity(x, z, O) {
 // All values ESTIMATED.
 export const RAMP_W = 10, RAMP_MAIN_W = 18, RAMP_DOT = 0.5, RAMP_MIN_L = 25, RAMP_STOP = 2, RAMP_HEAD = 4, RAMP_SPAWN = 0.35, RAMP_JW = 1, RAMP_NEAR = 1200;
 // e (regional graph edge) ends where the expressway carriageway f leaves, running the same way
+// the heading of a slip road's last RAMP_TAN m: the rebuilt carriageway tiles join many ramp ends to the expressway with a short stub at a
+// sharper angle than the ramp runs, so the last segment alone reads as a side road meeting at a right angle
+export const RAMP_TAN = 30;
+export const rampEnd = e => {
+  const P = e.pts; if (!P || P.length < 6) return e;
+  const n = P.length, ex = P[n - 2], ez = P[n - 1]; let k = n - 4;
+  while (k > 0 && Math.hypot(P[k] - ex, P[k + 1] - ez) < RAMP_TAN) k -= 2;
+  const dx = ex - P[k], dz = ez - P[k + 1], l = Math.hypot(dx, dz);
+  return l > 1 ? { ...e, dx1: dx / l, dz1: dz / l } : e;
+};
 export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
 // seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
 export const rampHead = L => (L > 0.3 ? RAMP_HEAD * L : 0);
@@ -1088,6 +1103,15 @@ function popAt(px, pz, O) {
   return v;
 }
 export const popKAt = popAt; // 시군구 인구 밀도 / POPK_FULL (0..1, freight.js 우편 집배가 씀)
+// 고속도로 몫(0..1): 고속도로는 동네와 상관없이 지나가는 차가 다닌다(경부 천안 부근 낮 한 방향 약 20대/km). 보이는 거리 ROADK_HW_R 안 고속도로
+//   길이를 ROADK_W[0] 무게로 placeK처럼 센 값. placeK보다 큰 만큼의 차는 고속도로에서만 나고 고속도로를 따라간다(src/traffic xo). 동네 몫은
+//   그대로라 고속도로 옆 시골(보성) 길에는 차가 늘지 않는다. 천안 경부에서 2.2대/km가 약 4대/km(추정, 실제보다는 여전히 적다).
+export const ROADK_HW_R = 1500;
+export function hwK(edges, px, pz) {
+  let hw = 0;
+  for (const e of edges) if (e && e.kr && !e.dead && !e.c && Math.abs(e.mx - px) < ROADK_HW_R && Math.abs(e.mz - pz) < ROADK_HW_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_HW_R) hw += e.L / 1000 * ROADK_W[0];
+  return Math.min(1, (hw / ROADK_FULL) ** 1.5);
+}
 export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
@@ -1133,8 +1157,9 @@ export function edgeLimits(edges, from = 0) {
 }
 // 지방 고속도로 차: 새 차는 간선마다 두 번(큰길)씩 뽑혀 길이와 무관해, 간선이 긴(평균 500 m) 고속도로는 km당 뽑힘이 짧은 길보다 훨씬 적었다
 //   (점검: 경부 천안 근처 고속도로 0.87대/km, 고속버스가 고속도로 차의 34 %). 하루 교통량(국토교통부 도로교통량 통계 2025): 고속국도 52,888,
-//   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게 고속버스 13 %).
-export const HW_SPAWN = 28;
+//   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게. 2026-12-19 한 방향 차로로 구운 뒤 다시 맞춤:
+//   120에서 고속도로 2.2대/km, 고속버스 7 %, 화물 21 %; 60은 화물 39 %).
+export const HW_SPAWN = 120;
 // 고속도로 앞차 간격: 도로용량편람(국토교통부) 고속도로 기본구간 용량 2,200 승용차/시/차로면 차두시간 3600/2200 = 1.64 s이고,
 // 차 길이 약 5 m를 100 km/h에서 빼면 앞차 꽁무니까지 약 1.45 s. 따라오는 차는 간격 1 m마다 HW_GAP_K m/s까지만 낸다(1 / 1.45, 추정 단순화).
 // 시내 길은 그대로(index.js 1.15).
@@ -1333,7 +1358,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
     {
       const mn = new Set();
-      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(e, f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
+      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(rampEnd(e), f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
       if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RAMP_JW);
     }
     feeders(E1, krJC, krJB);
