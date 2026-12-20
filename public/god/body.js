@@ -173,6 +173,16 @@ export function payOf(n, t = Date.now()) {
   const rid = detectRegion(place).id, rent = tenureOf(n, rid) === '월세' ? housingBenAt(rentTier(rid, place), t) : 0; /* 점유 형태는 lib/tenure.js(시도, 거처 종류) */
   return Math.round((livelihoodAt(t) + rent) / 1e3) / 10;
 }
+// 일하지 않는 65세 이상의 생활비 원천(2025 인구주택총조사 표본, 표 21 60세 이상 행에서 본인 일 24.3 % 뺀 나머지 비중):
+//   공적연금 10.0, 국가, 지방정부 보조 11.5, 자녀, 부모 도움 6.9, 금융자산, 실물자산 4.8 + 기타(개인연금) 1.6, 배우자 일 8.0, 복합수단 32.9.
+//   복합수단은 대개 연금이 끼므로 연금 몫에 넣음(추정). 금액은 payOf 그대로(원천별 금액 자료 없음), 폰 입금 문자 보낸 이만 바뀐다.
+export const OLD_SRC = [['pen', 42.9], ['gov', 11.5], ['kid', 6.9], ['asset', 6.4], ['sp', 8.0]];
+const OLD_SUM = OLD_SRC.reduce((a, b) => a + b[1], 0);
+export function oldSrc(n) {
+  let u = h32('osrc' + (n?.uuid || n?.name || '')) / 2 ** 32 * OLD_SUM;
+  for (const [k, w] of OLD_SRC) { if ((u -= w) < 0) return k; }
+  return 'pen';
+}
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay
 // (4대 보험과 간이세액표 소득세, 그 날 요율). TAKE는 예전 평균 어림(0.85), 다른 모듈 호환용
