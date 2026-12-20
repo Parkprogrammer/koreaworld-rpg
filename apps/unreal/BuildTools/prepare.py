@@ -1,0 +1,377 @@
+"""Local KO-OP Unreal development tools. No network, credentials or elevated access."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import uuid
+import zlib
+from pathlib import Path
+
+from review import check_capture
+
+PROJECT = Path(__file__).resolve().parents[1]
+UPROJECT = PROJECT / "KOOPWorld.uproject"
+SYSTEM = platform.system()
+TARGET = {"Darwin": "Mac", "Linux": "Linux", "Windows": "Win64"}.get(SYSTEM)
+INPUT = PROJECT / "Inputs" / "Unreal"
+if not INPUT.exists():
+    INPUT = PROJECT.parents[1] / "out/pc-ue/Unreal"
+
+
+def ensure(valid, reason):
+    if not valid:
+        raise ValueError(reason)
+
+
+def probe(*args):
+    if not shutil.which(args[0]):
+        return None
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=12, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip()
+
+
+def hardware():
+    ram = ""
+    gpu = ""
+    if SYSTEM == "Darwin":
+        ram = probe("sysctl", "-n", "hw.memsize")
+        gpu = probe("sysctl", "-n", "machdep.cpu.brand_string")
+    elif SYSTEM == "Linux":
+        info = Path("/proc/meminfo")
+        if info.exists():
+            ram = int(info.read_text().split("MemTotal:")[1].split()[0]) * 1024
+        gpu = probe("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
+        if not gpu:
+            pci = probe("lspci") or ""
+            gpu = ", ".join(line for line in pci.splitlines() if "VGA" in line or "3D controller" in line)
+    elif SYSTEM == "Windows":
+        ram = probe("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory")
+        gpu = probe("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController).Name")
+    return {
+        "system": SYSTEM, "architecture": platform.machine(), "cores": os.cpu_count(),
+        "memoryGiB": round(int(ram) / 2**30, 1) if ram else None,
+        "projectFreeGiB": round(shutil.disk_usage(PROJECT).free / 2**30, 1),
+        "gpuOrChip": gpu or "unknown", "node": probe("node", "--version"),
+        "xcode": probe("xcodebuild", "-version") if SYSTEM == "Darwin" else None,
+    }
+
+
+def engine_bin(folder):
+    candidates = {
+        "Mac": ["Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"],
+        "Linux": ["Linux/UnrealEditor"],
+        "Win64": ["Win64/UnrealEditor-Cmd.exe", "Win64/UnrealEditor.exe"],
+    }
+    for name in candidates.get(TARGET, ()):
+        path = folder / "Engine/Binaries" / name
+        if path.is_file():
+            return path
+
+
+def find_engine(option):
+    preferred = option or os.environ.get("UE_ROOT")
+    if preferred:
+        paths = [Path(preferred).expanduser()]
+    else:
+        paths = []
+        for base in [Path.home(), Path("/opt"), Path("/Users/Shared/Epic Games"),
+                     Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Epic Games"]:
+            for pattern in ("UE_5*", "UnrealEngine*", "Linux_Unreal_Engine*"):
+                if base.exists():
+                    paths.extend(sorted(base.glob(pattern), reverse=True))
+        found = shutil.which("UnrealEditor")
+        if found:
+            paths.append(Path(found).resolve().parents[3])
+    candidates = []
+    for folder in paths:
+        if not (folder.is_dir() and engine_bin(folder)):
+            continue
+        try:
+            version = engine_version(folder)
+        except (OSError, ValueError, KeyError, TypeError):
+            if preferred:
+                raise
+            continue
+        if preferred:
+            return folder.resolve()
+        # Select numerically, so 5.10 takes precedence over 5.9. Prefer a
+        # supported version to an incompatible or partial installation.
+        candidates.append(((version[0] == 5 and version[1] >= 6, version), folder.resolve()))
+    if candidates:
+        return max(candidates, key=lambda row: row[0])[1]
+
+
+def engine_version(root):
+    ver = json.loads((root / "Engine/Build/Build.version").read_text(encoding="utf-8-sig"))
+    return [int(ver[k]) for k in ("MajorVersion", "MinorVersion", "PatchVersion")]
+
+
+def check_surface(directory, part, textures):
+    slots = {"albedo": 0, "glow": 0, "normal": 2, "orm": 1, "ao": 1}
+    maps = part.get("maps")
+    if maps is None:
+        ensure("surfaceKey" not in part, "Unexpected surface key")
+        return ""
+    ensure(part["material"] == "prop" and maps and not set(maps).difference(slots) and
+           math.isfinite(part["normalScale"]) and 0 <= part["occlusion"] <= 1, "Invalid PBR inputs")
+    signature = []
+    for slot, mode in slots.items():
+        if slot not in maps:
+            signature.append("")
+            continue
+        entry = maps[slot]
+        digest, uv = entry["hash"], entry["uv"]
+        ensure(re.fullmatch("[a-f0-9]{64}", digest) and entry["name"] == "T_1_" + digest[:24]
+               and uv in (0, 1) and (slot != "normal" or not uv), "Invalid PBR map")
+        signature.append(digest + "/" + str(uv))
+        path = directory / "Textures" / (entry["name"] + ".kwt")
+        if path not in textures:
+            payload = path.read_bytes()
+            ensure(hashlib.sha256(payload).hexdigest() == digest, "Texture changed " + path.name)
+            magic, w, h, kind, s, t = struct.unpack_from("<4sIIIII", payload)
+            ensure(magic == b"KWT1" and 0 < w <= 8192 and 0 < h <= 8192 and
+                   s <= 2 and t <= 2 and len(payload) == 24 + 4*w*h, "Invalid texture data")
+            textures[path] = (digest, kind)
+        ensure(textures[path] == (digest, mode), "Incorrect colour space or normal convention")
+    key = hashlib.sha256("|".join(signature).encode()).hexdigest()[:24]
+    ensure(part["surfaceKey"] == key, "Outdated material binding")
+    return "_P" + key
+
+
+def check_pack(directory):
+    data = json.loads((directory / "World.json").read_bytes())
+    ensure(data["schema"] == 1 and data["world"] == "seoulworld-rpg", "Unknown scene")
+    ensure(data["unit"] == "cm" and data["coordinates"] == ["north", "east", "up"], "Incorrect axes")
+    shore = data["metadata"]["shore"]
+    ensure(shore["place"] == "seoul" and len(shore["origin"]) == len(shore["direction"]) == 3 and
+           abs(sum(d*d for d in shore["direction"]) - 1) < 1e-6 and
+           len(shore["surface"]) * shore["spacing"] >= 52 and shore["limit"] > 0 and shore["period"] > 0 and
+           all(math.isfinite(v) for v in shore["origin"] + shore["surface"]), "Invalid shore profile")
+    layout = data["layout"]
+    ensure(layout["axes"] == data["coordinates"] and layout["anchorMetres"] == data["metadata"]["anchor"]
+           and layout["tile"] == data["metadata"]["tile"] and layout["units"] == "cm"
+           and layout["world"] == data["world"] and layout["yawUnits"] == "degrees", "Bad layout")
+    ids = set()
+    paths = set()
+    textures = {}
+    triangles = 0
+    for group in data["groups"]:
+        name = group["id"]
+        ensure(name not in ids, "Duplicate model")
+        ids.add(name)
+        variants = group["variants"]
+        ensure(variants and variants[-1]["tier"] == "base", "The model requires a fallback")
+        for variant in variants:
+            ensure(variant["tier"] in data["tiers"], "Unknown tier")
+            if "package" in variant:
+                ensure(variant["tier"] != "base" and re.fullmatch(r"/Game/KOOP/Art/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+", variant["package"])
+                       and variant["sourceHash"] == variants[-1]["sourceHash"] and variant["credit"] and variant["license"],
+                       "Invalid native override")
+                ensure(not variant["parts"] and len(variant["min"]) == len(variant["max"]) == 3 and
+                       all(math.isfinite(lo) and math.isfinite(hi) and lo <= hi
+                           for lo, hi in zip(variant["min"], variant["max"])), "Invalid native bounds")
+                continue
+            ensure(variant["parts"], "Empty variant")
+            for part in variant["parts"]:
+                digest = part["hash"]
+                material = part["material"]
+                ensure(material in ("prop", "terrain", "road", "wall", "shop", "glass", "det", "water"), "Invalid surface")
+                name = "SM_1_" + material + ("_Both_" if part["twoSided"] else "_Front_") + digest[:24]
+                name += check_surface(directory, part, textures)
+                ensure(re.fullmatch(r"[a-f0-9]{64}", digest) and part["name"] == name,
+                       "Invalid geometry name")
+                path = directory / "Meshes" / (part["name"] + ".kwm")
+                payload = path.read_bytes()
+                ensure(hashlib.sha256(payload).hexdigest() == digest, "Geometry changed: " + path.name)
+                magic, nv, ni, stride = struct.unpack_from("<4sIII", payload)
+                ensure(magic == b"KWM1" and stride == 14 and 0 < nv == part["vertices"] and
+                       0 < ni == part["indices"] and ni % 3 == 0 and len(payload) == 16 + 56*nv + 4*ni,
+                       "Invalid geometry layout")
+                ensure(all(i < nv for i, in struct.iter_unpack("<I", memoryview(payload)[16+56*nv:])), "Invalid index")
+                ensure(all(math.isfinite(v) for v, in struct.iter_unpack("<f", memoryview(payload)[16:16+56*nv])),
+                       "Non-finite geometry")
+                paths.add(path)
+                triangles += ni // 3
+    ensure({"centre", "context", data["light"], data["entrance"]}.issubset(ids), "Missing views")
+    poses = layout["instances"] + layout["trees"]
+    ensure(sorted(r["row"] for r in layout["instances"]) == list(range(len(layout["instances"]))), "Missing placement")
+    for row in poses:
+        ensure(row["asset"] in ids and len(row["location"]) == len(row["scale"]) == 3 and
+               all(math.isfinite(n) for n in row["location"] + row["scale"] + [row["yaw"]]) and
+               min(row["scale"]) > 0, "Bad instance")
+    ensure(len(data["days"]) == 2, "Missing dates")
+    for d in data["days"]:
+        ensure(len(d["samples"]) == 48 and d["residents"] and all(len(r["activity"]) == 48 for r in d["residents"]),
+               "Missing simulation samples")
+        track = d["sun"]["track"]
+        ensure(len(track) == 48 and all(0 <= frame["phase"] <= 1 and all(
+            0 <= frame[key]["az"] < 360 and -90 <= frame[key]["alt"] <= 90
+            for key in ("sun", "moon")) for frame in track), "Bad sky data")
+        for i, frame in enumerate(d["samples"]):
+            ensure(frame["schema"] == 1 and frame["world"] == data["world"] and frame["kst"]["hour"] == i / 2 and
+                   frame["utcMs"] == d["samples"][0]["utcMs"] + 1800000*i, "Mismatched KST")
+    print(f"Pack verified: {len(paths)} meshes, {len(textures)} PBR maps, {triangles} source faces, {len(poses)} placements, 96 time samples")
+    return sorted(paths) + sorted(textures)
+
+
+def check_reader(meshes):
+    compiler = shutil.which("c++")
+    if not compiler:
+        print("C++ reader check unavailable. The Unreal build will compile it with the editor.")
+        return
+    with tempfile.TemporaryDirectory() as work:
+        exe = Path(work) / ("check.exe" if SYSTEM == "Windows" else "check")
+        subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools/check.cpp"), "-o", str(exe)], check=True)
+        # Send only verified local names. A large pack can exceed Win32's command length.
+        root = meshes[0].parents[1]
+        names = "\n".join(f.relative_to(root).as_posix() for f in meshes)
+        subprocess.run([str(exe)], cwd=root, input=names, text=True, check=True)
+
+
+def metrics(values):
+    ensure(values and all(math.isfinite(t) and t > 0 for t in values), "Invalid frame samples")
+    times = sorted(values)
+    p = lambda q: times[math.ceil(q*len(times))-1]
+    tail = times[-math.ceil(len(times)/100):]
+    return {"frames": len(times), "elapsedSeconds": round(sum(times)/1000, 3),
+            "averageFPS": round(1000*len(times)/sum(times), 2),
+            "slowest1PercentFPS": round(1000*len(tail)/sum(tail), 2),
+            "p50ms": p(.5), "p95ms": p(.95), "p99ms": p(.99), "worstMs": times[-1],
+            "over33ms": sum(t > 1000/30 for t in times)}
+
+
+def check_stats(csv):
+    lines = csv.read_text(encoding="utf-8-sig").splitlines()
+    ensure(lines and lines[0] == "frame,frame_ms,view", "Incorrect frame data")
+    views = [[] for _ in range(8)]
+    last = -1
+    for i, line in enumerate(lines[1:]):
+        frame, value, view = line.split(",")
+        j = int(view)
+        ensure(int(frame) == i and 0 <= j < 8 and last <= j <= last+1, "Frames out of order")
+        views[j].append(float(value))
+        last = j
+    ensure(all(views), "One or more camera poses did not complete")
+    return {**metrics([t for pose in views for t in pose]), "poses": [
+        {"camera": i%4, "kst": "12:30" if i < 4 else "18:30", **metrics(pose)} for i, pose in enumerate(views)
+    ]}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review", "benchmark", "package", "all"])
+    parser.add_argument("--engine", type=Path, help="Installed Unreal root containing Engine/")
+    parser.add_argument("--scene", type=Path, default=INPUT)
+    parser.add_argument("--profile", choices=["mini", "full"], default="mini" if SYSTEM == "Darwin" else "full")
+    parser.add_argument("--base", action="store_true")
+    parser.add_argument("--english", action="store_true")
+    args = parser.parse_args()
+    pack = args.scene.resolve()
+    config = json.loads(UPROJECT.read_text())
+    ensure([m["Type"] for m in config["Modules"]] == ["Runtime", "Editor"], "Incorrect module configuration")
+    root = find_engine(args.engine) if args.action != "verify" else None
+    version = engine_version(root) if root else None
+    if args.action == "doctor":
+        print(json.dumps({**hardware(), "unreal": version, "sceneReady": (pack / "World.json").is_file(),
+                          "profile": args.profile}, ensure_ascii=False, indent=2))
+        return
+    if args.action != "build":
+        meshes = check_pack(pack)
+        if args.action == "verify":
+            check_reader(meshes)
+            return
+    ensure(root and TARGET, "Unreal Editor unavailable. Set UE_ROOT to an installed engine folder.")
+    ensure(version[:2] >= [5, 6] and version[0] == 5, "This project targets UE 5.6 or newer 5.x")
+    batch = root / "Engine/Build/BatchFiles"
+    builder = batch / "Build.bat" if SYSTEM == "Windows" else batch / TARGET / "Build.sh"
+    automation = batch / ("RunUAT.bat" if SYSTEM == "Windows" else "RunUAT.sh")
+    env = os.environ.copy()
+    env["KOOP_SCENE"] = str(pack)
+    js = pack.parent / "simulation/tools/pc/day.mjs"
+    if js.is_file() and shutil.which("node"):
+        env.update(KOOP_NODE=shutil.which("node"), KOOP_DAY_SCRIPT=str(js))
+    else:
+        env.pop("KOOP_DAY_SCRIPT", None)
+        env.pop("KOOP_NODE", None)
+        print("Local runtime unavailable. Two precomputed days remain accessible.")
+    flags = ["-nop4", "-nosplash", "-NoLiveCoding", "-NoSound"]
+    preview = ["-windowed"]
+    if args.profile == "mini":
+        preview.extend(["-KoopCentre", "-ResX=1440", "-ResY=900", "-ExecCmds=sg.ShadowQuality 2,sg.GlobalIlluminationQuality 1,sg.ReflectionQuality 1,r.ScreenPercentage 75"])
+    else:
+        preview.extend(["-ResX=2560", "-ResY=1440", "-ExecCmds=sg.ShadowQuality 3,sg.GlobalIlluminationQuality 3,sg.ReflectionQuality 3,r.ScreenPercentage 100"])
+    if args.base:
+        preview.append("-KoopBase")
+    if args.english:
+        preview.append("-KoopEnglish")
+    def run(*cmd, timeout=None):
+        subprocess.run([str(v) for v in cmd], env=env, check=True, cwd=PROJECT, timeout=timeout)
+    def editor(action, *cmd):
+        log = PROJECT / "Saved" / ("Koop-" + action + ".log")
+        log.parent.mkdir(exist_ok=True)
+        if log.is_file():
+            log.replace(log.with_suffix(".previous.log"))
+        run(engine_bin(root), UPROJECT, *flags, *cmd, "-abslog=" + str(log),
+            timeout=3600 if action in ("smoke", "review", "benchmark") else None)
+        if action != "play":
+            marker = {"bake": "KOOP_BAKE_OK", "smoke": "KOOP_VIEW_OK",
+                      "review": "KOOP_CAPTURE_OK", "benchmark": "KOOP_BENCH_OK"}[action]
+            text = log.read_text(errors="replace")
+            ensure(marker in text and "KOOP_FAILED" not in text, "Missing success marker in " + log.name)
+            ensure(not re.search(r"Failed to compile Material.*M_V[0-9]+_", text, re.I), "Material compilation failed")
+    if args.action in ("all", "build"):
+        run(builder, "KOOPWorldEditor", TARGET, "Development", "-Project=" + str(UPROJECT), "-WaitMutex",
+            *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
+    if args.action in ("all", "bake"):
+        editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
+    if args.action in ("all", "smoke", "play", "review", "benchmark", "package"):
+        runtime = PROJECT / "Content/KOOP/Runtime/World.json"
+        ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),
+               "Run bake first for this revision")
+    if args.action in ("all", "smoke"):
+        editor("smoke", "-game", "-KoopVerify", "-unattended", *preview)
+    if args.action == "play":
+        editor("play", "-game", *preview)
+    if args.action == "review":
+        tag = uuid.uuid4().hex
+        directory = PROJECT / "Saved" / "KOOP-Review" / tag
+        editor("review", "-game", "-KoopCapture=" + tag, "-unattended", *preview)
+        report = {"unreal": version, "profile": args.profile, "base": args.base,
+                  "language": "en" if args.english else "ko", "frames": check_capture(directory),
+                  "scene": hashlib.sha256(runtime.read_bytes()).hexdigest()}
+        (directory / "Review.json").write_text(json.dumps(report, indent=2))
+        print("Five game views verified in", directory.relative_to(PROJECT))
+    if args.action == "benchmark":
+        csv = PROJECT / "Saved/KOOP-Frames.csv"
+        if csv.is_file():
+            csv.replace(csv.with_suffix(".previous.csv"))
+        editor("benchmark", "-game", "-KoopBenchmark", "-unattended", "-NoVSync", *preview)
+        report = {**hardware(), "unreal": version, "profile": args.profile, "base": args.base,
+                  "scene": hashlib.sha256(runtime.read_bytes()).hexdigest(),
+                  "language": "en" if args.english else "ko", **check_stats(csv)}
+        (PROJECT / "Saved/KOOP-Benchmark.json").write_text(json.dumps(report, indent=2))
+        print(json.dumps(report, indent=2))
+    if args.action == "package":
+        run(automation, "BuildCookRun", "-project=" + str(UPROJECT), "-platform=" + TARGET, "-nop4",
+            "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-iostore", "-package", "-archive",
+            "-archivedirectory=" + str(PROJECT / "Saved/Evaluation" / TARGET))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, IndexError, struct.error, zlib.error, OSError, subprocess.SubprocessError) as exc:
+        sys.exit("KO-OP: " + str(exc))
