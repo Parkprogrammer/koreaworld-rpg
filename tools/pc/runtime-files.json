@@ -1,5 +1,6 @@
 [
   "public/god/body.js",
+  "public/lib/kr-occupation.js",
   "public/lib/kr-paycheck.js",
   "public/lib/kr-life-economy.js",
   "public/lib/spend-log.js",

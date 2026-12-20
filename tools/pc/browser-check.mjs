@@ -38,7 +38,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     const lifeFiles = ['/tools/pc/life-state.mjs', '/public/god/body.js', '/public/lib/kr-paycheck.js',
-      '/public/lib/kr-holidays.js', '/public/lib/sun-times.js', '/public/lib/kr-life-economy.js',
+      '/public/lib/kr-holidays.js', '/public/lib/kr-occupation.js', '/public/lib/sun-times.js', '/public/lib/kr-life-economy.js',
       '/public/lib/spend-log.js', '/public/npc/life-pay.js'];
     if (lifeFiles.includes(url.pathname))
       return route.fulfill({ path: fileURLToPath(new URL('../..' + url.pathname, import.meta.url)), contentType: 'text/javascript' });
