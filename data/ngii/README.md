@@ -4,7 +4,9 @@
 
 ## English
 
-The owner keeps the original public road datasets in a Google Drive folder (`antigravity project/road`). Cloud agents cannot read every file there: the Drive connector refuses any file over 10 MB, and SHP/XLSX needs GIS tools. This folder holds the same data converted to plain gzipped GeoJSON so any agent (Claude, Codex, scripts) can use it with `zcat` and a JSON parser.
+For 3D lane paths and heights start with the [HD road map](#ngii-hd-road-map-정밀도로지도). For API requests and field meanings see the [source guide](../../docs/ROAD-SOURCES.md#english), [API index](road-apis.json) and [codebook](hd-codes.json). Original deliveries stay on the project Drive.
+
+The four local files below are compressed GeoJSON, ready to read with `zcat` or a JSON parser.
 
 Every file is a `FeatureCollection` with:
 
@@ -50,15 +52,25 @@ Dropped admin columns (not road facts): police station codes, work and approval 
 
 ### NGII HD road map (정밀도로지도)
 
-The surveyed lane map is too large for main. It lives on the branch `data-hdmap` (do not delete it):
+Keep [data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/data-hdmap) separate from main. There are two ways to inspect a location.
 
-- `hd-tiles/`: lanes, lane links, stop lines, signals, crosswalks and speed bumps decoded from the game's tiles (`public/data/hd`) by `scripts/export-hd-tiles-geojson.mjs`. No heights, only the kinds the game keeps.
-- `raw/`: the full 8 V-World layers with heights, being fetched again (the old `data-hdmap-raw` branch was deleted).
+- `survey-3d/` holds 3,562,557 objects from eight layers collected on 2026-12-13. Use the command below for heights, lane topology, edges and types. These 17 urban extracts and 10 motorway corridors have gaps. Check the local coverage before modelling.
+- `hd-tiles/` contains six 2D GeoJSON files exported by `scripts/export-hd-tiles-geojson.mjs` from the game's filtered `public/data/hd` tiles. Compare these against what the renderer actually draws.
+
+The [reader](../../scripts/hd-survey.py) uses Python 3.11+ with the standard library. It checks the hash of each selected tile. Use the local Git ref or pass `--root` with a checked-out `survey-3d` directory. The first fetch transfers the dataset. Later queries use local objects. Use [the fixed snapshot](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55caa501460f009686f20dc0753d8617b) with `--ref 657649b55` for this example if the branch moves.
 
 ```sh
-git fetch origin data-hdmap --depth=1
-git show FETCH_HEAD:hd-tiles/lanes.geojson.gz > lanes.geojson.gz
+git fetch --no-tags --depth=1 origin refs/heads/data-hdmap:refs/remotes/origin/data-hdmap
+python3 scripts/hd-survey.py --near 126.981667 37.476584 --radius 230 --format summary
+python3 scripts/hd-survey.py --world 323.6 9976.3 --radius 230 --format levels
+python3 scripts/hd-survey.py --bbox 126.977 37.473 126.986 37.480 --layers A1,A2,B2 --out sadang.geojson
+python3 scripts/hd-survey.py --world -1916.5 5854.8 --radius 225 --layers A2 --id A223AD000889 --format game
+git show origin/data-hdmap:hd-tiles/lanes.geojson.gz | gzip -dc | head -c 500
 ```
+
+The reader uses `--bbox W S E N` and `--near longitude latitude`. GeoJSON returns longitude, latitude and optional source height. In `--format game` vertices are **[east x, south z, source height]** in game metres. The separate WFS collector accepts a south-first bbox and stores **[x, height, z]**. Do not swap axes between these tools.
+
+Match the feature ID (layer plus WFS number) within one release. A road reference in `properties.id` can recur. Check geometry, travel direction and adjacent references before joining. `--format levels` estimates vertical separation where A2 links cross at a transverse angle. Check the actual bridge underside, rails and supports for vehicle clearance. Absolute vertical datum remains unverified. See [how to validate and rebuild](../../docs/ROAD-SOURCES.md#english).
 
 ### What is still only on Drive
 
@@ -82,11 +94,18 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 
 ## 한국어
 
-소유자는 원본 공공 도로 자료를 Google Drive `antigravity project/road` 폴더에 둡니다. 클라우드 에이전트는 이 폴더를 다 읽지 못합니다. Drive 커넥터는 10 MB를 넘는 파일을 내려받지 않고, SHP와 XLSX는 GIS 도구가 필요합니다. 이 폴더는 같은 자료를 gzip GeoJSON으로 바꿔 어떤 에이전트든 `zcat`과 JSON 파서로 쓸 수 있게 합니다.
+정밀도로 작업은 [3D 조회 예제](#ngii-hd-road-map-정밀도로지도)에서 시작합니다. 원본은 프로젝트 드라이브에 보관합니다. [도로 자료 안내](../../docs/ROAD-SOURCES.md#한국어), [API 목록](road-apis.json), [필드별 코드](hd-codes.json)를 함께 확인하세요.
+
+[별도 브랜치 data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/data-hdmap)는 유지합니다. `survey-3d/`는 2026년 12월 13일 8개 레이어를 가공한 3,562,557건입니다. 도시 17개 권역과 고속도로 10개 구간에도 빈 곳이 있습니다. `hd-tiles/`는 현재 게임이 사용하는 6종의 2차원 도형입니다.
+
+처음 한 번 받으면 Python 3.11 이상에서 키 없이 조회합니다. 위 예제는 사당역과 한강대교 남단을 다룹니다. `--bbox`는 서, 남, 동, 북 순이고 `--near`는 경도, 위도 순입니다. 일반 GeoJSON은 경도, 위도, 유효한 높이를 반환합니다. `--format game`은 [동쪽 x, 남쪽 z, 원자료 높이] 순이고, 별도 WFS 수집기는 [x, 높이, z] 순입니다. 수직 기준은 미확인입니다.
+
+한 수집본에서는 레이어와 WFS 번호로 객체를 구별합니다. `properties.id`가 같은 도형이 있으므로 좌표와 진행 방향, 인접 관계도 확인합니다. `--format levels`는 A2가 비스듬히 가로지르는 곳의 노면 간격을 추정합니다. 아래에서 차량이 지나갈 여유는 상판 밑면, 난간과 교각을 따로 검사합니다.
+
+이 폴더의 압축 GeoJSON 4개는 지리정보 도구 없이 `zcat`이나 JSON 파서로 읽을 수 있습니다.
 
 - 좌표는 WGS84 `[경도, 위도]`이고 1e-6도(약 0.1 m)로 반올림했습니다. 반올림 단위는 측량 정확도가 아닙니다.
 - 원본 속성은 모두 남기고 경찰서 코드, 작업 상태 같은 관리 열만 뺐습니다. 코드 뜻은 위 영어 표와 같습니다.
 - 출처: 국토지리정보원, 서울특별시 (공공누리 제1유형). 원 출처를 밝혀 씁니다.
 - 터널 자료는 아직 게임에 쓰지 않았습니다. 방향표시, 버스차로, 횡단보도는 기존 빌드 스크립트가 이미 씁니다.
-- 정밀도로지도(차선, 링크, 정지선, 신호, 횡단보도, 과속방지턱)는 용량 때문에 `data-hdmap` 브랜치에 있습니다. 이 브랜치는 지우지 않습니다.
 - 10 MB를 넘는 A054_P 노면 문자표시, 차선시설물현황, C_UQ151 도시계획도로는 아직 Drive에만 있습니다.
