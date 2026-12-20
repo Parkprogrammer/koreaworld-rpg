@@ -1,6 +1,6 @@
 import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
-import { streamWalks } from './stream-walks.js';
+import { streamWalks, walkwayY } from './stream-walks.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
 import { destinations, walkingPoint, selectedStop, outingWelcome, placeStationGuide, nextCorner, atCorner, entryCorner, waterHint } from './outing.js';
@@ -2034,7 +2034,7 @@ export function createNpcManager(
     // squares and setbacks beside main roads (ambient-crowd plazaChains): one net a frame, cached on the net, added to the walk graph
     if (!ambPzK || ambPzK.length !== nets.length || nets.some((n, k) => n !== ambPzK[k])) { ambPzK = nets; ambPzL = null; } // active() is a new array each call
     // Cheonggyecheon walkways (stream-walks.js): footway lines the chunks do not carry, added once to each net when the channel data is in
-    if (cgcD === undefined) { cgcD = null; fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(d => { cgcD = d; }, () => { cgcD = 0; }); }
+    if (cgcD === undefined) { cgcD = null; fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(d => { cgcD = d; cgcY = walkwayY(d); }, () => { cgcD = 0; }); }
     if (cgcD) for (const n of nets) if (!n._cgc) { n._cgc = 1; const w = n.fw ? streamWalks(cgcD, n.tx, n.tz, CS) : []; if (w.length) { n.fw.push(...w); n._ydOk = 0; ambPzL = null; } }
     if (!ambPzL) {
       const todo = nets.find(n => !n._pzOk || n.fw?.length && !n._ydOk);
@@ -2069,14 +2069,16 @@ export function createNpcManager(
       ambGh.push(g);
     }
   }
-  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0, cgcD;
+  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0, cgcD, cgcY = null;
+  // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
+  const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [], propGh = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
   // the flat (park groves under 55 m; hill and mountain trails above stay out)
-  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), groundLow: heightAt, foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => { const g = (x, z) => { const v = coverAt?.(x, z); return v === 1 || v === 2; }; if (!g(x, z)) return false; if (coverAt?.(x, z) === 2) return true; let n = 0; for (const [a, b] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) n += g(x + a, z + b); return n >= 3 && heightAt(x, z) < 55; }, kind: (x, z) => coll.kindAt?.(x, z) };
+  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), groundLow: lowY, foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => { const g = (x, z) => { const v = coverAt?.(x, z); return v === 1 || v === 2; }; if (!g(x, z)) return false; if (coverAt?.(x, z) === 2) return true; let n = 0; for (const [a, b] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) n += g(x + a, z + b); return n >= 3 && heightAt(x, z) < 55; }, kind: (x, z) => coll.kindAt?.(x, z) };
   const ambE = {
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => c.kp ? inNorth : !!hRd(c.tx, c.tz),
@@ -2107,7 +2109,7 @@ export function createNpcManager(
     },
     pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
-    groundLow: heightAt, // walkways below street level (stream-walks.js): the terrain, not a pavement that overhangs the channel
+    groundLow: lowY, // walkways below street level (stream-walks.js): not a pavement that overhangs the channel
     walk: (mx, mz, dx, dz, x, z, y) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
       ambCross.x = x; ambCross.z = z; ambCross.y = y; ambCross._np = {};

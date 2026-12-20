@@ -1,7 +1,7 @@
 // 청계천 산책로: 수로 양쪽 산책로 가운데로 먼 군중의 보행 선이 생기고(yardChains), 길 위 인도로 뛰어오르지 않고, 다리 밑(지면이 다리 높이)에서 끊긴다
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { streamWalks, STREAM_K } = await import('../public/npc/stream-walks.js');
+const { streamWalks, STREAM_K, walkwayY } = await import('../public/npc/stream-walks.js');
 const { yardChains } = await import('../public/npc/ambient-crowd.js');
 const D = JSON.parse(fs.readFileSync('public/data/cheonggyecheon.json', 'utf8'));
 
@@ -17,6 +17,10 @@ for (const f of fw) {
   }
 }
 assert.equal(streamWalks(D, 5, 8, 500).length, 0, 'no stream, no lines');
+// 산책로 높이: 선 위 어디서나 (다리 밑 포함) 선의 높이와 같고, 수로 밖은 NaN
+const wy = walkwayY(D);
+for (const f of fw) f.pts.forEach(([x, z], i) => assert.ok(Math.abs(wy(x, z) - f.ys[i]) < .15, `walkway height at ${x},${z}`));
+assert.ok(Number.isNaN(wy(0, 0)) && Number.isNaN(wy(140, -330)));
 assert.ok(STREAM_K > 2 && STREAM_K < 6);
 
 // 2. 체인: 인도 체인이 바로 위(3 m 옆)에 있어도 산책로 선은 남고(low), 인도로 오르는 연결(hp)은 없고, 구역은 공원, 방문객 바닥 배수를 가진다.
@@ -38,5 +42,5 @@ assert.equal(yardChains({ tx: 0, tz: -1, chs: [pave], fw: [{ pts: f0.pts, c: 7, 
 
 // 3. 연결: npc.js가 네트에 선을 더하고 낮은 길의 지면과 밀도를 쓴다
 const npc = fs.readFileSync('public/npc/npc.js', 'utf8');
-assert.ok(/streamWalks\(cgcD, n\.tx, n\.tz, CS\)/.test(npc) && /groundLow: heightAt/.test(npc) && /c\.pkK \? ambPkM \* c\.pkK/.test(npc));
+assert.ok(/streamWalks\(cgcD, n\.tx, n\.tz, CS\)/.test(npc) && /groundLow: lowY/.test(npc) && /cgcY = walkwayY\(d\)/.test(npc) && /c\.pkK \? ambPkM \* c\.pkK/.test(npc));
 console.log(`PASS stream-walks ${JSON.stringify({ lines: fw.map(f => f.pts.length), chains: chains.map(c => Math.round(c.l)) })}`);
