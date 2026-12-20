@@ -349,6 +349,49 @@ float handDistance(vec2 p, float turns, float radius) {
 `);
 }
 
+// Local x,z coordinates of the trail lanterns and entrance lights. One
+// shared program keeps the relief visible after dark without point lights.
+const ridgeLamps = {
+  'goryeong-jisan-tumuli': [-6.6,4.4, 2.6,3.2, 9.8,2.8, -2,12.2],
+  'haman-marisan-tumuli': [-5.6,3.6, 2.4,3.4, -15.2,5.2, 13.8,10.4],
+  'gimhae-daeseongdong-tumuli': [-3.2,4.6, 3,1, -4.2,14.5, .2,14.5],
+  'hapcheon-okjeon-tumuli': [-3.4,2.4, 9.6,6.2, -3.4,14, 1,14],
+  'goseong-songhakdong-tumuli': [-.4,5.2, 6.2,2.2, -.2,14.2, 4.2,14.2],
+  'namwon-yugok-durak-tumuli': [2.4,7.6, 11.2,7.6, -4,14.4, .2,14.4],
+  'changnyeong-gyodong-tumuli': [-3.8,5.2, 3.8,5.2, -5.2,13.4, 5.2,13.4],
+};
+
+function lightRidge(m, lamps) {
+  m.userData.receiveShadow = true;
+  m.emissive.setRGB(.62,.44,.22);
+  m.roughness = .94;
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uRidgeLamps = { value: lamps };
+    const varying = 'varying vec3 vRidge;\n';
+    const begin = '#include <begin_vertex>';
+    shader.vertexShader = varying + shader.vertexShader.replace(begin, begin + `
+      vRidge = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
+    `);
+    const light = '#include <emissivemap_fragment>';
+    shader.fragmentShader = varying + 'uniform vec2 uRidgeLamps[4];\n' +
+      shader.fragmentShader.replace(light, light + `
+        vec3 slope = inverseTransformDirection(normal, viewMatrix);
+        float wash = 0.;
+        for (int i=0; i<4; i++) {
+          vec3 lamp = vec3(uRidgeLamps[i].x, 1.36, uRidgeLamps[i].y) - vRidge;
+          float d = max(.01, length(lamp));
+          wash += (.30 + .70 * max(0.,dot(slope,lamp/d))) * (1. - smoothstep(1.,10.,d));
+        }
+        vec3 grain = fract(floor(vRidge * vec3(47.,18.,47.)) * vec3(.1031,.103,.0973));
+        grain += dot(grain, grain.yzx + 33.33);
+        float straw = fract((grain.x+grain.y)*grain.z) - .5;
+        float turf = smoothstep(.002,.028,diffuseColor.g - diffuseColor.b) * max(0.,slope.y);
+        diffuseColor.rgb *= 1. + .44 * turf * straw * (1. - smoothstep(.018,.09,length(fwidth(vRidge))));
+        totalEmissiveRadiance *= diffuseColor.rgb * min(1.,wash);
+      `);
+  };
+}
+
 // Coplanar road and landmark paving must use the same depth bias.
 // Leave vertical masonry and the overhead vault in geometric depth.
 export const roadDepth = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
@@ -359,6 +402,29 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (ridgeLamps[id] && m.name.endsWith('_panel')) return lightRidge(m, ridgeLamps[id]);
+  if (id === 'haenam-daeheungsa-daeungbojeon' && m.name === 'daeheungsa_panel') {
+    // Warm sanctuary light, shaded brackets and the lantern over the drum.
+    // Use the original vertex colours and the existing time of day gain.
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.58,.35,.15);
+    m.onBeforeCompile = shader => {
+      const varying = 'varying float vTempleLight;\n';
+      const hook = '#include <begin_vertex>';
+      shader.vertexShader = varying + shader.vertexShader.replace(hook, hook + `
+        vec3 local = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
+        float sanctuary = 1. - smoothstep(2.2,4.6,length(local - vec3(0.,3.7,-9.2)));
+        float drum = 1. - smoothstep(.7,4.8,length(local - vec3(-1.55,4.8,13.)));
+        float beams = 1. - smoothstep(.5,3.2,length(local.yz - vec2(5.5,-2.)));
+        beams *= 1. - smoothstep(6.,9.,abs(local.x));
+        vTempleLight = (.54 * sanctuary + .5 * drum + .43 * beams) * (.72 + .28 * normal.z);
+      `);
+      const light = '#include <emissivemap_fragment>';
+      shader.fragmentShader = varying + shader.fragmentShader.replace(light,
+        light + '\ntotalEmissiveRadiance *= diffuseColor.rgb * vTempleLight;');
+    };
+    return;
+  }
   if (id === 'gyeongju-cheomseongdae') {
     // Keep the 27 granite courses in a single untextured draw. The game
     // controls the amber wash with its existing sunset and night gain.
@@ -426,13 +492,16 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
   }
   const ganghwa = id === 'ganghwa-bugeunri-dolmen' && m.name === 'ganghwa_dolmen_panel';
   const gochang = id === 'gochang-dolmen-park' && m.name === 'gochang_panel';
-  if (ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+  const arch = id === 'suncheon-seonamsa-seungseongyo' && m.name === 'seonamsa_panel';
+  if (arch || ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+    if (arch) m.defines.SEUNGSEONGYO = 1;
     if (gochang) m.defines.GOCHANG = 1;
     if (ganghwa) m.defines.GANGHWA = 1;
     m.metalness = 0;
     m.roughness = .96;
     m.userData.receiveShadow = true;
-    if (gochang) m.emissive.setRGB(.65, .45, .23);
+    if (arch) m.emissive.setRGB(.55, .36, .19);
+    else if (gochang) m.emissive.setRGB(.65, .45, .23);
     else if (ganghwa) m.emissive.setRGB(.75, .54, .3);
     else m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
@@ -447,7 +516,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         float metres = length(modelMatrix[0].xyz) < .01 ? .001 : 1.;
         vPark.xyz = position * metres;
         vParkNormal = normal;
-#if defined(GANGHWA) || defined(GOCHANG)
+#if defined(GANGHWA) || defined(GOCHANG) || defined(SEUNGSEONGYO)
         vPark.w = 0.;
 #else
         vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
@@ -455,7 +524,12 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
 `);
       shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
         vec3 stoneNormal = normalize(vParkNormal) * (gl_FrontFacing ? 1. : -1.);
-#ifdef GOCHANG
+#ifdef SEUNGSEONGYO
+        // Low light from both banks, mirrored on the other side of the bridge.
+        float bankX = vPark.x < -1.5 ? -6.4 : 3.4;
+        vec3 toPath = vec3(bankX, .85, -3.7) - vPark.xyz;
+        vec3 toRail = vec3(bankX, .85, 3.7) - vPark.xyz;
+#elif defined(GOCHANG)
         vec3 toPath = vec3(-5.8, 1.8, -1.6) - vPark.xyz;
         vec3 toRail = vec3(8.2, 1.8, 1.) - vPark.xyz;
 #elif defined(GANGHWA)
@@ -476,7 +550,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
-#if defined(GANGHWA) || defined(GOCHANG)
+#if defined(GANGHWA) || defined(GOCHANG) || defined(SEUNGSEONGYO)
         vec3 flake = floor(vPark.xyz * vec3(16., 32., 16.) + grit * .55);
         vec3 mineral = fract(flake * vec3(.1031, .11369, .13787));
         mineral += dot(mineral, mineral.yzx + 19.19);
