@@ -14,7 +14,7 @@ import { alignTables } from '../scripts/lib/map-road-data.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // the signature the game computes (public/carjack/street-traffic.js, scripts/build-road-paint.mjs)
 const roadSig = rs => { let h = 2166136261; for (const r of rs) for (let i = 0; i < r.length; i += 7) h = Math.imul(h ^ Math.round(r[i] * 10), 16777619); return (h >>> 0).toString(36) + ':' + rs.length; };
-const roads = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).mapRoads;
+const { mapRoads: roads, mapOW } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8'));
 assert.ok(Array.isArray(roads) && roads.length > 1000, 'manifest.mapRoads');
 const sig = roadSig(roads);
 
@@ -36,7 +36,7 @@ const bad = [];
 for (const { f, w, b } of files) {
   const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   seen.add(f);
-  if (f === 'bus-lane-roads.json') assert.ok(matchingBusLanes(roads, j) === j.v, 'autopilot rejected the current bus lanes');
+  if (f === 'bus-lane-roads.json') assert.ok(matchingBusLanes(roads, j, mapOW) === j.v, 'autopilot rejected the current bus lanes');
   if (j.sig !== sig) bad.push(`${f} (sig ${j.sig}, map roads ${sig}): rerun ${b}`);
   else if (w && j.v.length !== roads.length * w) bad.push(`${f}: ${j.v.length} values for ${roads.length} roads x ${w}`);
   if (j.n !== undefined) assert.equal(j.n, roads.length, `${f}: n`);
