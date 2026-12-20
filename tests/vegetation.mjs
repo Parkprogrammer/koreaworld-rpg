@@ -35,3 +35,43 @@ assert.deepEqual(order()[0], transforms[0]);
 assert.deepEqual(order()[5], transforms[5]);
 assert.deepEqual(order().sort((a, b) => a[0] - b[0]), transforms);
 console.log('[PASS] Turf tile, shader consistency and tree shadow packing');
+
+// Use the game loader: each tree must still fit a matching pair of
+// instance buffers, including impact, wind, winter and shadow passes.
+const { parseGlbGeometries } = await import('../src/glb-lite.js');
+const recipes = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json',import.meta.url)));
+assert.equal(recipes.tex.stems[0][1] - recipes.tex.stems[1][1], 4, 'stem reaches the first fork');
+for (const id of ['zelkova', 'ginkgo', 'pine']) {
+  const source = readFileSync(new URL('../public/models/tree-' + id + '.glb',import.meta.url));
+  assert.ok(source.byteLength < 45*1024);
+  const tree = parseGlbGeometries(Uint8Array.from(source).buffer);
+  assert.deepEqual(Object.keys(tree).sort(),['Canopy','Trunk']);
+  const { Trunk, Canopy } = tree;
+  assert.ok(Trunk.index.count + Canopy.index.count < 950*3);
+  for (const mesh of [Trunk, Canopy]) {
+    for (const attr of ['position','normal','color','uv']) {
+      const v = mesh.attributes[attr];
+      assert.equal(v.count, mesh.attributes.position.count);
+      assert.ok(v.array.every(Number.isFinite));
+    }
+  }
+  Canopy.computeBoundingBox();
+  assert.ok(Math.abs(Canopy.boundingBox.max.y - 1) < .001, id + ' normalized height');
+  const {position:p} = Trunk.attributes;
+  const foot=[], stem=[];
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i), r=Math.hypot(p.getX(i),p.getZ(i));
+    if(Math.abs(y)<.018) foot.push(r);
+    if(y>.1 && y<.19) stem.push(r);
+  }
+  assert.ok(stem.length && Math.max(...stem) < .03, id + ' taper already baked');
+  assert.ok(foot.length >= 12 && Math.max(...foot) > 1.45*Math.max(...stem), id + ' flared collar');
+  const uv = Canopy.attributes.uv;
+  for(let i=0;i<uv.count;i++){
+    const u = uv.getX(i);
+    assert.ok(id==='pine' ? u>=0 && u<=1 : id==='ginkgo' ? u>.5 && u<1 : u>0 && u<.5, id + ' leaf atlas');
+  }
+  Trunk.dispose();
+  Canopy.dispose();
+}
+console.log('[PASS] Fluted trunk, species UV ranges, geometry and file limits on three tree models');

@@ -7,6 +7,10 @@ const file = new URL('../../public/data/streamer-shaders.json', import.meta.url)
 const original = readFileSync(file, 'utf8');
 const data = JSON.parse(original);
 const { terrain, ui, misc } = data;
+// Start the stem at its first lateral fork, including on winter twigs.
+// A dangling stem below a vertical card looks like a truncated branch.
+data.tex.stems[0] = [256,409,256,130,4.3];
+data.tex.fol.st[1]='rgba(143,128,94,.95)';
 if (!ui.pbr.includes('turf')) ui.pbr.push('turf');
 if (!terrain[0].includes('tTurf')) terrain[0] += '\nuniform sampler2D tTurf;uniform float uTurf;\n';
 
@@ -96,6 +100,17 @@ set('color_fragment', `
 diffuseColor.a*=1.+.42*smoothstep(.002,.022,length(fwidth(vMapUv)));
 #endif
 `);
+// The interpolated crown normal is smooth across the entire spray.
+// Pick up the two halves of each leaf without flipping a backlit card.
+set('normal_fragment_maps', `
+#ifdef USE_MAP
+float bladeTone=dot(sampledDiffuseColor.rgb,vec3(.25,.63,.12));
+vec2 roll=vec2(dFdx(bladeTone),dFdy(bladeTone));
+float bladeDetail=1.-smoothstep(.002,.014,length(fwidth(vMapUv)));
+normal=normalize(normal+vec3(roll,0.)*bladeDetail*.83);
+roughnessFactor=mix(roughnessFactor,.53+.28*(1.-bladeTone),bladeDetail);
+#endif
+`);
 set('lights_fragment_end', `
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.09,.13,.06)*(1.-uNight*.85);
 #if NUM_DIR_LIGHTS > 0
@@ -116,6 +131,37 @@ vec3 scatter=diffuseColor.rgb*vec3(1.51,1.16,.55)*sunFlux/(1.+.23*sunFlux);
 reflectedLight.indirectDiffuse+=scatter*thin*through;
 #endif
 `);
+// A stable phase per tree, independent of pool index, camera and wind.
+// Shift normal and pigment UVs together so flakes stay on the same ridges.
+misc.barkV=[['common','varying float vCollar;'],['uv_vertex',`
+vCollar=1.-smoothstep(.002,.155,position.y);
+#if defined(USE_INSTANCING) && defined(USE_MAP) && defined(USE_NORMALMAP)
+vec2 offset=fract(instanceMatrix[3].xz*vec2(.171875,.234375));
+vMapUv+=offset;
+vNormalMapUv+=offset;
+#endif
+`]];
+misc.bark=[['common','varying float vCollar;'],['color_fragment',`
+#ifdef USE_MAP
+vec2 barkUv=vMapUv*vec2(3.,1.93);
+float closeBark=1.-smoothstep(.018,.074,length(fwidth(barkUv)));
+vec3 flakes=texture2D(map,barkUv).rgb;
+float grain=dot(flakes,vec3(.3,.57,.13));
+float fissure=1.-smoothstep(.04,.23,grain);
+float stain=smoothstep(.11,.43,grain)*vCollar;
+diffuseColor.rgb*=mix(vec3(1.1,1.09,1.035),vec3(.89,1.15,.82),stain);
+diffuseColor.rgb*=1.+closeBark*(.41*(grain-.19)-.21*fissure);
+#endif
+`],['roughnessmap_fragment',`
+#ifdef USE_MAP
+roughnessFactor=clamp(.84+.11*fissure-.115*vCollar,.64,.97);
+#endif
+`],['normal_fragment_maps',`
+#if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
+vec3 fibre=texture2D(normalMap,barkUv).xyz*2.-1.;
+normal=normalize(normal+tbn*vec3(fibre.xy,0.)*(.43*closeBark));
+#endif
+`]];
 const packed = JSON.stringify(data);
 if (process.argv.includes('--write')) writeFileSync(file, packed);
 else assert.ok(original === packed, 'run node scripts/patches/vegetation.mjs --write');

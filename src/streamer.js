@@ -527,7 +527,7 @@ function recipeTex(k) {
 
 function folTex(pine, sz = treeSeason()) {
   // 수천 번의 곡선 그리기 직후 픽셀을 읽으므로 GPU에서 다시 복사하는 대기를 피한다.
-  const F = SH.tex.fol, S = 512, bg = F.bg[+!pine], [c, g] = mkCv(S, S, { willReadFrequently: true }), fc = F.c[+!pine]; let seed = F.s[+!pine];
+  const F = SH.tex.fol, S = pine ? 512 : 768, W = pine ? S : 2*S, bg = F.bg[+!pine], [c, g] = mkCv(W, S, { willReadFrequently: true }), fc = F.c[+!pine]; let seed = F.s[+!pine];
   const pr = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const qc = (x0, y0, cx, cy, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); };
   const rgb = tn => `rgb(${Mr(fc[0] + tn * fc[1])},${Mr(fc[2] + tn * fc[3])},${Mr(fc[4] + tn * fc[5])})`;
@@ -547,16 +547,35 @@ function folTex(pine, sz = treeSeason()) {
         qc(u, v, u + Mco(b) * h * .7, v + Ms(b) * h * .7, u + Mco(b) * h, v + Ms(b) * h + 4);
       }
     }
-  } else {
+  } else for (let fan = 0; fan < 2; fan++) {
+    // Left panel is zelkova, right panel ginkgo. Keep the draws apart
+    // even for a long twig crossing the edge of its panel.
+    g.save(); g.translate(fan*S, 0); g.scale(S/512, S/512);
+    g.beginPath(); g.rect(4,4,504,504); g.clip();
     const bare = sz.k === 'bare';
-    if (bare) g.strokeStyle = 'rgba(205,198,186,.97)';
+    g.strokeStyle = bare ? 'rgba(205,198,186,.97)' : F.st[1];
     const leaf = (x, y, a) => {
-      const l = 19 + pr() * 22, w = l * (.27 + pr() * .32), tn = pr() * .84;
-      g.save(); g.translate(x, y); g.rotate(a);
-      g.fillStyle = rgb(tn); g.beginPath(); g.moveTo(0, 0);
-      g.quadraticCurveTo(l * .42, -w, l, 0); g.quadraticCurveTo(l * .43, w, 0, 0); g.fill();
-      g.fillStyle = rgb(tn + .19); g.beginPath(); g.moveTo(0, 0);
-      g.quadraticCurveTo(l * .42, -w, l, 0); g.quadraticCurveTo(l * .48, -w * .18, 0, 0); g.fill();
+      const l = 16 + pr() * 21, w = l * (.28 + pr() * .26), tn = pr() * .78;
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(l, w);
+      // A folded blade catches different light on each side of the rib.
+      for (const side of [-1,1]) {
+        g.fillStyle = rgb(tn + (side < 0 ? .20 : 0));
+        g.beginPath(); g.moveTo(0,0);
+        if (fan) {
+          g.quadraticCurveTo(.28,.08,.78,.83);
+          g.quadraticCurveTo(1,.68,1,.12);
+          g.lineTo(.84,0);
+        } else {
+          for(let j=1;j<=9;j++){
+            const t=j/10, h=Ms(t*MPI)*(.67-.26*t);
+            g.lineTo(t,h); g.lineTo(t-.013,h-.077);
+          }
+          g.lineTo(1,0);
+        }
+        g.fill();
+        g.scale(1,-1);
+      }
+      g.fillStyle=rgb(tn+.32); g.fillRect(0,-.034,.81,.068);
       g.restore();
     };
     // Grow the leaves or fine winter twigs directly from the side shoots.
@@ -567,9 +586,9 @@ function folTex(pine, sz = treeSeason()) {
         const t = (i + 2) / 9, u = x + t * dx, v = y + t * dy;
         const a = angle + (i & 1 ? -1 : 1) * (.41 + pr() * .82), l = 34 + pr() * 38;
         const h = Mco(a) * l, k = Ms(a) * l;
-        g.lineWidth = 3.8; qc(u, v, u + h * .5, v + k * .5, u + h, v + k);
-        for (let j = 0; j < 5; j++) {
-          const f = .2 * (j + 1), b = a + (j === 4 ? 0 : (j & 1 ? 1 : -1) * (.48 + pr() * .77));
+        g.lineWidth = 2.7; qc(u, v, u + h * .5, v + k * .5, u + h, v + k);
+        for (let j = 0; j < 6; j++) {
+          const f = (j + 1)/6, b = a + (j === 5 ? 0 : (j & 1 ? 1 : -1) * (.48 + pr() * .77));
           const bx = u + f * h, by = v + f * k;
           if (!bare) leaf(bx, by, b);
           else if (j & 1) {
@@ -578,8 +597,9 @@ function folTex(pine, sz = treeSeason()) {
         }
       }
     }
+    g.restore();
   }
-  const img = g.getImageData(0, 0, S, S), d = img.data;
+  const img = g.getImageData(0, 0, W, S), d = img.data;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 16) { d[i] = bg[0]; d[i + 1] = bg[1]; d[i + 2] = bg[2]; }
   g.putImageData(img, 0, 0);
   return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
@@ -1224,8 +1244,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const swayV = (s, bl) => { Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow }); s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]); s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]); s.uniforms.uSnowL = SG_U.uSnowL; snowLineTrees(s); }; // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
   SWAY_U.uChShare.value = CHERRY_SHARE;
   [mats.tree0, mats.tree1].forEach((m, i) => hookM(m, UI.hk2[0] + (i ? '-sway-bl' : '-sway'), s => { s.uniforms.uNight = _px.uNight; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s, i === 1); }));
+  hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.fragmentShader = pFrag(s.fragmentShader, SH.misc.bark); });
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
-  [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, plazaMat].forEach(keepHook);
+  [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, mats.trunk, plazaMat].forEach(keepHook);
 
   let nightMap;
   const pbrTexs = [pTex, lTex]; pbrTexs.forEach(t => zeroHitch?.initTexture?.(t));
@@ -1241,11 +1262,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const k of ['position', 'normal']) G.setAttribute(k, new THREE.BufferAttribute(Float32Array.from([...A.attributes[k].array, ...B.attributes[k].array]), 3));
     tGeos.farC = colGeo(G, .03, .062, .026, 1, 1); A.dispose(); B.dispose(); } mats.far = hookM(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .25, flatShading: true }), 'far-tree-sway', swayV);
   const tSwap = []; let tGlbDone = false;
-  const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb`)).catch(() => null))).then(glbs => {
-    // 줄기 모델 밑동 반지름이 높이의 7%라 10 m 가로수 줄기가 1.4 m 굵기였다. 밑동은 절반, 가지 끝은 거의 그대로 가늘게 (서울 가로수 흉고 지름 30~50 cm 안팎)
-    const thin = (G, ds) => { const a = G.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i), t = y < .12 ? 0 : y > .55 ? 1 : (y - .12) / .43, f = .5 + .38 * t * t * (3 - 2 * t); a.setX(i, a.getX(i) * f); a.setZ(i, a.getZ(i) * f); } a.needsUpdate = true; G.boundingSphere = null; const c = G.attributes.color; if (c) { for (let i = 0; i < c.count; i++) { const l = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3, k = (l > 0 && l < .12 ? Mn(5, .12 / l) : 1) * Mn(1, .55 + 6.5 * a.getY(i)); if (k !== 1) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); if (ds) { const m = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3; c.setXYZ(i, m + (c.getX(i) - m) * .6, m + (c.getY(i) - m) * .6, m + (c.getZ(i) - m) * .6); } } c.needsUpdate = true; } };
+  const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
+    // Taper, fluted roots and species-specific UVs are baked together.
     const old = new Set(), sw = (sl, g) => g && (tGeos[sl] && old.add(tGeos[sl]), tGeos[sl] = g);
-    glbs.forEach((g, i) => { const k = SS.tk[i]; if (g?.Canopy && g?.Trunk) { thin(g.Trunk, k === 'pine'); sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk); } });
+    glbs.forEach((g, i) => { const k = SS.tk[i]; if (g?.Canopy && g?.Trunk) { sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk); } });
     tGlbDone = true; for (const { im, sl } of tSwap) if (im && tGeos[sl]) im.geometry = tGeos[sl]; tSwap.length = 0;
     const live = new Set(Object.values(tGeos)); for (const g of old) if (!live.has(g)) g.dispose();
   }).catch(() => { tGlbDone = true; tSwap.length = 0; });
