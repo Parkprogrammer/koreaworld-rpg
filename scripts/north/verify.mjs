@@ -19,11 +19,11 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
-import { service } from '../../public/app-ext/north-transit.js';
+import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
@@ -2334,6 +2334,7 @@ assert.equal(scene.children.length,0);
 assert.equal(collider.siteWalls,undefined);
 assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.includes('north/cars.bin'));
+assert(!requests.includes('north/tram-cars.bin'));
 const stops=JSON.parse(inflate('stops'));
 verifyShelters(stops,atlas);
 const [sx,sz]=stops[0].map(v=>v/100);
@@ -2379,6 +2380,10 @@ for (const row of lines) {
   }
   for (const mark of row.stops) {
     const p=mark/10,t=r.timeAt(p);
+    assert.equal(r.opening(t-14),0,'stay closed while braking');
+    assert.equal(r.opening(t-6),1,'open only during a dwell');
+    assert.equal(r.opening(t-.2),0,'latch before departure');
+    assert.equal(r.opening(t+1),0,'closed while moving');
     assert.ok(Math.abs(r.distance(t-6)-p)<.01,'tram dwells at the stop');
     assert.ok(Math.abs(r.distance(t+3)-p-3.96)<.03,'pull away without snapping');
   }
@@ -2388,9 +2393,131 @@ for (const row of lines) {
     assert.ok(r.xy(d).every(Number.isFinite));
   }
 }
+const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
+// Before, during and after dwell at a mapped stop, check the two folding
+// designs and sliding pairs. Never deform geometry shared with another car.
+{
+  const bytes=inflate('tram-cars');
+  const cars=unpackCars(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+  const { decoder }=await import('../../public/app-ext/pyongyang.js');
+  const { directory }=decoder(runtimeThree,cars);
+  const sets=[['nose','middle','rear'],['swiftNose','swiftLink','swiftRear'],['cream']];
+  for(const [line,keys] of sets.entries()){
+    const yard=new THREE.Scene(),r=service(lines[line]);
+    const set=streetcars({T:runtimeThree,scene:yard,lines:[lines[line]],cars,decode:decoder});
+    const d=lines[line].stops[5]/10,[x,z]=r.xy(d-2),pos={x,z};
+    set.rebuild([Array.from({length:151},(_,i)=>[...r.xy(d-150+i*2),12])],x,z);
+    const departure=r.timeAt(d)-r.timeAt(r.nearest(x,z).arc-4);
+    let elapsed=0;
+    set.frame(0,pos,12);
+    function sample(sec){
+      const end=departure+sec;
+      while(elapsed<end){
+        elapsed=Math.min(end,elapsed+.15);
+        set.frame(elapsed*1000,pos,12);
+      }
+      const list=yard.getObjectByName('KP streetcars').children.filter(m=>m.visible&&m.name.startsWith('평양시'));
+      assert.equal(list.length,keys.length);
+      return list.map(m=>m.geometry);
+    }
+    const closed=sample(-14),open=sample(-7);
+    const versions=open.map(g=>g.attributes.position.version);
+    const held=sample(-6);
+    for(const [i,key] of keys.entries()){
+      const entry=directory.get(key),arr=entry.motion,p=closed[i].attributes.position;
+      const q=open[i].attributes.position;
+      const leaves=line===2?[4,4,4]:line===1?i===1?[2]:[2,2]:i===1?[4]:[4,3];
+      assert.deepEqual(arr.map((v,k)=>((arr[k+1]?.start??p.count)-v.start)/6),leaves);
+      assert.deepEqual(p.array.subarray(0,arr[0].start*3),q.array.subarray(0,arr[0].start*3));
+      assert.equal(held[i],open[i]);assert(versions[i]>0);
+      assert.equal(q.version,versions[i],'no uploads while held open');
+      const ray=new THREE.Raycaster(),mesh=new THREE.Mesh(open[i],new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+      for(let k=0;k<arr.length;k++){
+        const start=arr[k].start,end=arr[k+1]?.start??p.count;
+        const left=p.getX(start),right=p.getX(end-2);
+        for(const h of [.89,1.63,2.26]){
+          ray.set(new THREE.Vector3((left+right)*.5,h,2),new THREE.Vector3(0,0,-1));
+          const hit=ray.intersectObject(mesh,false)[0];
+          assert.ok(hit&&hit.point.z<.8,'Strip crosses the open door on '+key);
+        }
+        for(let j=start;j<end;j++){
+          const x=q.getX(j);
+          if(leaves[k]===2){
+            assert(x<left+.04||x>right-.04);
+            assert(q.getZ(j)>p.getZ(j));
+          }else{
+            assert(Math.min(Math.abs(x-left),Math.abs(x-right))<.12);
+            assert(q.getZ(j)>.8&&q.getZ(j)<=p.getZ(j));
+          }
+        }
+      }
+      mesh.material.dispose();
+      assert.equal(p.version,0);
+    }
+    motion.matches=true;
+    sample(-5).forEach((g,i)=>assert.equal(g,closed[i],'doors shut with reduced motion'));
+    motion.matches=false;
+    sample(-4).forEach((g,i)=>assert.equal(g,open[i],'reuse moving leaves'));
+    sample(-.2).forEach((g,i)=>assert.equal(g,closed[i],'original on departure'));
+    set.dispose();assert.equal(yard.children.length,0);
+  }
+  // Near the terminal curve, the front bogie and each of the two shared
+  // hinges should sit on the drawn rail centre, including on a gradient.
+  const yard=new THREE.Scene(),set=streetcars({T:runtimeThree,scene:yard,lines:[lines[0]],cars,decode:decoder});
+  const [x,z]=run.xy(122),p={x,z},d=run.nearest(x,z).arc-4;
+  set.rebuild([Array.from({length:321},(_,i)=>[...run.xy(i*.75),11+i*.003])],x,z);
+  set.frame(0,p,12);
+  const visible=yard.getObjectByName('KP streetcars').children.filter(o=>o.visible&&o.name.startsWith('평양시'));
+  assert.equal(visible.length,3);
+  const pivot=(i,x)=>visible[i].localToWorld(new THREE.Vector3(x,0,0));
+  for(const [i,lo,hi] of [[0,-5.05,1.48],[1,-5.05,5.05],[2,-1.48,5.05]]){
+    for(const crank of [lo,hi]){
+      const [u,v]=run.xy(d-i*10.1+crank),q=pivot(i,crank);
+      assert(Math.hypot(q.x-u,q.z-v)<.001,'bogie missed the curve');
+    }
+    if(i)assert(pivot(i,hi).distanceTo(pivot(i-1,-5.05))<.001,'gap at the hinge');
+  }
+  set.dispose();
+  // The public track tile is a simplified chord. Test a 26 cm lateral
+  // difference like the one at a stop on line 2. Service distance stays
+  // on the OSM route but the three bodies ride the drawn rail centre.
+  const straight={city:'평양시',line:2,path:[0,0,1000,0,1000,1000,0,1000,0,0],stops:[0,2000]};
+  const placed=streetcars({T:runtimeThree,scene:yard,lines:[straight],cars,decode:decoder});
+  placed.rebuild([[[0,.26,12],[100,.26,13]]],61,0);
+  placed.frame(0,{x:61,z:0},12);
+  const joined=yard.getObjectByName('KP streetcars').children.filter(o=>o.visible&&o.name.startsWith('평양시'));
+  assert.equal(joined.length,3);
+  for(const [i,lo,hi]of [[0,-4.98,1.36],[1,-3.13,3.13],[2,-1.36,4.98]]){
+    for(const axle of [lo,hi]){
+      const q=joined[i].localToWorld(new THREE.Vector3(axle,0,0));
+      assert.ok(Math.abs(q.z-.26)<1e-6 && Math.abs(q.y-12.47-q.x*.01)<1e-6,'tram missed its rails');
+    }
+  }
+  placed.dispose();
+}
+// A long way can begin far from the stop. The solid rails should still
+// meet the wheels when the middle crosses raised paving. Ignore the
+// viaduct above the track, retain bridge elevations and skip far probes.
+{
+  const row=[[-2833,0,8.69,0],[-16,0,8.69,0],[-8,0,8.69,0],[0,0,8.69,0],
+    [8,0,8.69,0],[16,0,8.69,0],[23,0,15,1],[30,0,15,1]];
+  let queries=0;
+  local.tramGrade(row,0,0,220,{roadAt(x,z,top){
+    queries++;
+    return Math.max(-Infinity,...[15,x===0?9.24:9.09].filter(y=>y<top));
+  }});
+  assert.equal(queries,5);
+  assert.deepEqual(row.map(s=>s[8]),[0,2,2,2,2,2,1,1]);
+  for(const i of [2,3,4])assert.ok(Math.abs(row[i][2]+.47-9.28)<1e-6);
+  for(const i of [0,1,5])assert.equal(row[i][2],8.69);
+  assert.deepEqual(row.slice(-2).map(s=>s[2]),[15,15]);
+  const field=[[10,0,8.69,0]];
+  local.tramGrade(field,0,0,220);
+  assert.equal(field[0][8],1);
+  assert.equal(field[0][2],8.69);
+}
 // Three independent articulated sections stay on the rail when the terrain
 // changes. An obsolete async response must not bring back a hidden fleet.
-const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
 const {miss,arc}=run.nearest(station.x,station.z);
 assert.ok(miss<40);
 const sampleTrack=Array.from({length:171},(_,k)=>[...run.xy(arc-142+k*2),12+k*.005,0,k*2]);
@@ -2398,6 +2525,8 @@ const args=[[sampleTrack],station.x,station.z];
 const preparing=local.tramTracks(...args);
 local.tramTracks([],0,0);
 await preparing;
+assert.equal(requests.filter(p=>p==='north/tram-cars.bin').length,1);
+assert(!requests.includes('north/cars.bin'));
 local.vehicles.frame(0,station);
 const fleet=scene.getObjectByName('KP streetcars');
 assert.equal(fleet.children.length,0);
