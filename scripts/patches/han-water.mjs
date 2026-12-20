@@ -273,6 +273,13 @@ SEVIT
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
   float glint=waterGlint(nh,pixel);
   float radiance=4.8*glint+pow(nh,94.)*.43+pow(nh,11.)*.105*(.35+.65*fr);
+  // The river palette and panorama are display-referred. Decode the
+  // body before adding the sun so strong glints retain their headroom.
+  #ifndef TONE_MAPPING
+  col=max(col,vec3(0.));
+  col=col*col*(.92+.59*min(col,vec3(1.)));
+  radiance*=1.65;
+  #endif
   col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*radiance*(1.-wb*.5)*(1.-.73*shade);
   gl_FragColor=vec4(col,.96*ea);
 }`;

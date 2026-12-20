@@ -60,5 +60,11 @@ float sunVis=smoothstep(-.05,.12,L.y)*(1.-uNight*.72)+uNight*.22;
 float glint=waterGlint(nh,footprint);
 col+=mix(uSunCol,vec3(.55,.72,1.),uNight)*sunVis*(glint*3.8+pow(nh,108.)*.42+pow(nh,12.)*.095*fr);
 `);
-  return source;
+  return source.replace(/(col=mix\(col,pow\(uFogCol,vec3\(\.4545\)\),fg\);)(gl_FragColor=)/,
+    `$1
+#ifndef TONE_MAPPING
+col=max(col,vec3(0.));
+col=col*col*(.92+.59*min(col,vec3(1.)));
+#endif
+$2`);
 }

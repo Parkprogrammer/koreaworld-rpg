@@ -1,5 +1,5 @@
 // Depth edge selection adapted from N8AO 2.1.2 (CC0-1.0), https://github.com/N8python/n8ao
-// Perspective WebGL2. One main view, half-resolution horizon integration,
+// Perspective WebGL2. One main view, reduced-resolution horizon integration,
 // colour transfer and reflection tracing, then a full-resolution bilateral resolve.
 // Horizon formulation follows Jimenez et al., Practical Real-Time Strategies
 // for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
@@ -16,6 +16,13 @@ const depth = `
 varying vec2 vUv;
 uniform highp sampler2D sceneDepth;
 uniform vec2 clipPlanes;
+vec3 sceneLight(vec3 rgb){
+#ifdef SCENE_HDR
+  return clamp(rgb,0.,128.);
+#else
+  return rgb*rgb;
+#endif
+}
 #ifdef CINEMATIC
 const float rangeEnd = 82.;
 const int slices=5, steps=5, raySteps=35;
@@ -61,7 +68,7 @@ float arc(float h, float nx, float nz) {
 // Exclude foreground geometry across the reflected silhouette.
 vec3 filteredHit(vec2 hit,float z,float travel,float mask){
   vec3 c=textureLod(image,hit,0.).rgb;
-  vec3 sum=c*c*2.;
+  vec3 sum=sceneLight(c)*2.;
   float weight=2.;
   float spread=(1.-smoothstep(.10,.68,mask))*smoothstep(.3,8.,travel);
   if(spread>.025){
@@ -71,7 +78,7 @@ vec3 filteredHit(vec2 hit,float z,float travel,float mask){
       vec2 uv=hit+footprint*taps[i];
       float w=1.-smoothstep(.02,.12,abs(linearDepth(raw(uv))-z)/max(z,.1));
       vec3 tap=textureLod(image,uv,0.).rgb;
-      sum+=tap*tap*w;
+      sum+=sceneLight(tap)*w;
       weight+=w;
     }
   }
@@ -168,11 +175,11 @@ void main(){
         horizon=max(horizon,mix(base,elevation,weight));
 #ifdef COLOR_BOUNCE
         // Diffuse light from visible neighbours in the receiver hemisphere.
-        // Decode display RGB before averaging. Do not reuse the last frame.
+        // Limit isolated highlights before integrating nearby diffuse light.
         float cosine=max(0.,dot(delta,n)-bias)*inv;
         if(cosine>.015){
           vec3 light=textureLod(image,at,0.).rgb;
-          bounce+=light*light*(cosine*(1.-smoothstep(.25,9.,r2)));
+          bounce+=min(sceneLight(light),vec3(2.5))*(cosine*(1.-smoothstep(.25,9.,r2)));
         }
 #endif
       }
@@ -198,8 +205,11 @@ const composite = depth + `
 uniform sampler2D image, obscurance;
 #ifdef CINEMATIC
 uniform sampler2D glow[3];
+#ifdef SCENE_HDR
+uniform sampler2D adaptation;
 #endif
-// ACES and the display transfer have already run. Grade luma in display
+#endif
+// Grade luma after the display transfer. Work in display
 // space to keep lit signs neutral, with a gentle toe, a shoulder on bright
 // skies and subtle separation of cool shadows and warm sunlight.
 vec3 printGrade(vec3 rgb){
@@ -224,6 +234,7 @@ uniform sampler2D reflections;
 #endif
 void main() {
   vec4 color = texture2D(image, vUv);
+  vec3 radiance=sceneLight(color.rgb);
   float z = linearDepth(texture2D(sceneDepth, vUv).x);
   if (z < rangeEnd) {
     vec2 size = vec2(textureSize(obscurance, 0));
@@ -263,7 +274,7 @@ void main() {
     float occluded=blocked/weights;
     float visibility=1.-.83*occluded/(1.+.55*occluded*occluded);
 #ifdef COLOR_BOUNCE
-    vec3 radiance=color.rgb*color.rgb;
+
     // Approximate diffuse reflectance from display RGB, allowing for the
     // missing unlit albedo on the shadowed side of the receiver.
     float floorLight=.012+.065*smoothstep(.003,.064,max(max(radiance.r,radiance.g),radiance.b));
@@ -272,9 +283,8 @@ void main() {
       float confidence=clamp(ray.a/weights,0.,1.);
       radiance=mix(radiance,ray.rgb/ray.a,.89*mask*confidence);
     }
-    color.rgb=sqrt(radiance);
 #else
-    color.rgb*=sqrt(visibility);
+    radiance*=visibility;
 #endif
   }
 #ifdef CINEMATIC
@@ -283,22 +293,47 @@ void main() {
   vec3 spill=texture2D(glow[0],vUv).rgb*.055
             +texture2D(glow[1],vUv).rgb*.068
             +texture2D(glow[2],vUv).rgb*.092;
-  vec3 energy=color.rgb*color.rgb;
-  color.rgb=sqrt(energy+spill*(1.-clamp(energy,0.,1.)));
+#ifdef SCENE_HDR
+  // Combine the reflected scene and scattered light before the single
+  // display transform. Three supplies the same ACES preset as direct mode.
+  float gain=exp2(texture2D(adaptation,vec2(.5)).r);
+  radiance=(radiance+.52*spill)*gain;
+#else
+  radiance+=spill*(1.-clamp(radiance,0.,1.));
+#endif
+#endif
+#ifdef SCENE_HDR
+  #ifdef TONE_MAPPING
+    radiance=toneMapping(radiance);
+  #endif
+  color.rgb=linearToOutputTexel(vec4(radiance,1.)).rgb;
+#else
+  color.rgb=sqrt(radiance);
 #endif
   gl_FragColor = vec4(printGrade(clamp(color.rgb,0.,1.)),1.);
 }`;
 
 export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, city) {
   const lighting = city && createCityLight(T, renderer, camera, city);
-  const scene = new T.WebGLRenderTarget(1, 1, {
-    depthTexture: new T.DepthTexture(1, 1), samples: 4,
-    colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
-  });
-  // Three r187 selects the display shader path for XR targets. Keep per-material
-  // ACES and sRGB (including unlit signs), storing the display bytes as RGBA8.
-  scene.isXRRenderTarget = true;
   const bounce = !!renderer.extensions?.has('EXT_color_buffer_float');
+  function worldTarget(samples) {
+    const rt = new T.WebGLRenderTarget(1,1,{
+      depthTexture:new T.DepthTexture(1,1), samples:samples || 4,
+      ...(samples ? { type:T.HalfFloatType, internalFormat:'RGBA16F' }
+                  : { colorSpace:renderer.outputColorSpace, internalFormat:'RGBA8' }),
+    });
+    // The legacy target uses the display shader path. Regular offscreen
+    // targets keep linear RGB and defer tone mapping until the composite.
+    rt.isXRRenderTarget = !samples;
+    return rt;
+  }
+  let scene = worldTarget(0), hdrSamples, hdr = false;
+  function supportedSamples() {
+    if (!bounce) return 0;
+    const gl = renderer.getContext();
+    const counts = gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES);
+    return counts.includes(4) ? 4 : counts.includes(2) ? 2 : 0;
+  }
   const half = new T.WebGLRenderTarget(1, 1, {
     ...(bounce && { type: T.HalfFloatType, count: 2 }),
     depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
@@ -317,18 +352,32 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   let glow;
   function setCinematic(active) {
     if (active === !!glow) return;
+    if (active) hdrSamples ??= supportedSamples();
+    const nextHDR = active && hdrSamples > 0;
+    if (hdr !== nextHDR) {
+      scene.dispose();
+      hdr = nextHDR;
+      scene = worldTarget(hdr ? hdrSamples : 0);
+      resolve.toneMapped = hdr;
+    }
     if (active) {
-      glow = createGlow(T, vertexShader);
+      glow = createGlow(T, vertexShader, hdr);
       resolve.uniforms.glow = { value: glow.textures };
+      if (hdr) resolve.uniforms.adaptation = glow.adaptation;
     } else {
       glow.dispose();
       glow = null;
       delete resolve.uniforms.glow;
+      delete resolve.uniforms.adaptation;
     }
-    for (const pass of [ao, resolve]) {
-      if (active) pass.defines.CINEMATIC = 1;
-      else delete pass.defines.CINEMATIC;
-      pass.needsUpdate = true;
+    for (const material of [ao, resolve]) {
+      material.uniforms.image.value = scene.texture;
+      material.uniforms.sceneDepth.value = scene.depthTexture;
+      if (active) material.defines.CINEMATIC = 1;
+      else delete material.defines.CINEMATIC;
+      if (hdr) material.defines.SCENE_HDR = 1;
+      else delete material.defines.SCENE_HDR;
+      material.needsUpdate = true;
     }
   }
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), ao);
@@ -358,8 +407,18 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           if (!complete()) return false;
         }
         renderer.setRenderTarget(scene);
-        if (resized && !complete()) return false;
-        tracePass.value = bounce ? 1 : 0;
+        if (resized && !complete()) {
+          if (!hdr) return false;
+          // Retry the original display target before drawing anything.
+          renderer.setRenderTarget(null);
+          hdrSamples = 0;
+          setCinematic(false);
+          setCinematic(true);
+          scene.setSize(width,height);
+          renderer.setRenderTarget(scene);
+          if (!complete()) return false;
+        }
+        tracePass.value = hdr ? 2 : bounce ? 1 : 0;
         draw();
         tracePass.value = 0;
         clip.set(camera.near, camera.far);

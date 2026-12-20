@@ -9,6 +9,7 @@ const camera = new THREE.PerspectiveCamera(65, 16 / 9, .3, 24000);
 let bound = null, complete = true, checks = 0;
 const gl = {
   FRAMEBUFFER_COMPLETE: 1,
+  getInternalformatParameter() { return [4,2]; },
   checkFramebufferStatus() { checks++; return complete ? 1 : 0; },
 };
 const frames = [];
@@ -31,7 +32,7 @@ function draw() {
   draws++;
   target = bound;
   assert.ok(target.depthTexture.isDepthTexture);
-  assert.equal(target.texture.colorSpace, renderer.outputColorSpace);
+  if (target.isXRRenderTarget) assert.equal(target.texture.colorSpace, renderer.outputColorSpace);
   assert.equal(target.width, renderer.domElement.width);
 }
 assert.equal(effect.render(draw), true);
@@ -123,14 +124,33 @@ frames.length = 0;
 const normalDraws = draws;
 assert.ok(lit.render(draw, true));
 assert.equal(draws, normalDraws + 1);
-assert.equal(frames.length, 5);
+assert.equal(frames.length, 6);
+assert.equal(target.texture.internalFormat, 'RGBA16F');
+assert.equal(target.texture.type, THREE.HalfFloatType);
+assert.equal(target.isXRRenderTarget, false);
+assert.equal(target.samples,4);
+assert.equal(apply.toneMapped,true);
+assert.equal(gather.defines.SCENE_HDR,1);
+assert.equal(apply.defines.SCENE_HDR,1);
+assert.equal(apply.uniforms.sceneDepth.value,target.depthTexture);
+const [[meterTarget,meter]] = frames;
+assert.equal(meterTarget.width,1);
+assert.equal(meter.uniforms.dt.value,0);
+assert.equal(apply.uniforms.adaptation.value,meterTarget.texture);
+assert.notEqual(meter.uniforms.history.value,meterTarget.texture);
 assert.equal(gather.defines.CINEMATIC, 1);
 assert.equal(apply.defines.CINEMATIC, 1);
 assert.deepEqual(gather.uniforms.gatherSize.value.toArray(), [600,507]);
-const glow = frames.slice(0,3).map(([rt]) => rt);
+const glow = frames.slice(1,4).map(([rt]) => rt);
 assert.deepEqual(glow.map(rt=>rt.width), [200,100,50]);
 assert.deepEqual(apply.uniforms.glow.value, glow.map(rt=>rt.texture));
-const pending = new Set([...glow,frames[0][1]]);
+assert.ok(glow.every(rt=>rt.texture.type===THREE.HalfFloatType));
+const filter = frames[1][1];
+frames.length=0;
+assert.ok(lit.render(draw,true));
+assert.equal(meter.uniforms.history.value,meterTarget.texture);
+assert.notEqual(frames[0][0],meterTarget);
+const pending = new Set([...glow,filter,meter,meterTarget,frames[0][0],target]);
 for (const item of pending) item.addEventListener('dispose',()=>pending.delete(item));
 frames.length = 0;
 assert.ok(lit.render(draw, false));
@@ -138,6 +158,28 @@ assert.equal(frames.length, 2);
 assert.equal(gather.defines.CINEMATIC, undefined);
 assert.equal(apply.uniforms.glow, undefined);
 assert.equal(pending.size, 0);
+assert.ok(target.isXRRenderTarget);
+assert.equal(apply.toneMapped,false);
+assert.equal(apply.uniforms.adaptation,undefined);
+assert.equal(apply.defines.SCENE_HDR,undefined);
 assert.equal(bounceTarget.width, 400);
 lit.dispose();
 console.log('[PASS] Screen reflections share depth and restrict alpha tags to the scene draw');
+
+// Some GPUs expose floating point textures but no multisampled RGBA16F.
+// Others reject only the large scene attachment. Both keep LDR cinematic.
+for (const advertised of [false,true]) {
+  const fallback=createStreetAO(THREE,renderer,camera,trace);
+  gl.getInternalformatParameter=()=>advertised?[4]:[];
+  gl.checkFramebufferStatus=()=>bound.texture.internalFormat==='RGBA16F'?0:1;
+  frames.length=0;
+  const count=draws;
+  assert.ok(fallback.render(()=>{assert.equal(trace.value,1);draw();},true));
+  assert.equal(draws,count+1);
+  assert.equal(frames.length,5);
+  assert.equal(target.texture.internalFormat,'RGBA8');
+  assert.equal(frames.at(-1)[1].defines.SCENE_HDR,undefined);
+  assert.equal(bound,null);
+  fallback.dispose();
+}
+console.log('[PASS] HDR metering history, display fallback and resource disposal');

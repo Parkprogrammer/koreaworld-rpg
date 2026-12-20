@@ -1,15 +1,49 @@
-// The main view is already tone mapped. Select bright display pixels with
-// a soft knee, then spread their light in linear space at three scales.
-// Only used by the final world composite. HUD text never enters the filter.
+// Meter the world before glare, tone mapping and HUD composition. A pair of
+// one-pixel textures keeps the adaptation history entirely on the GPU.
+const meter = `
+uniform sampler2D source, history;
+uniform float exposure, dt;
+void main(){
+  float logSum=0., weights=0.;
+  for(int y=0;y<8;y++) for(int x=0;x<12;x++){
+    vec2 uv=(vec2(x,y)+.5)/vec2(12.,8.);
+    vec2 offset=uv-.5;
+    float weight=1./(1.+12.*dot(offset,offset));
+    float luma=dot(texture2D(source,uv).rgb,vec3(.2126,.7152,.0722))*exposure;
+    logSum+=log2(clamp(luma,.008,2.))*weight;
+    weights+=weight;
+  }
+  // Preserve the time-of-day exposure. A dark street should still read as night.
+  float target=clamp((log2(.13)-logSum/weights)*.19,-.46,.38);
+  float ev=target;
+  if(dt>0.){
+    float previous=texture2D(history,vec2(.5)).r;
+    float rate=target<previous?3.8:1.45;
+    ev=mix(previous,target,1.-exp(-rate*dt));
+  }
+  gl_FragColor=vec4(ev,0.,0.,1.);
+}`;
+
 const filter = `
 varying vec2 vUv;
 uniform sampler2D source;
 uniform bool extract;
+#ifdef SCENE_HDR
+uniform float exposure;
+uniform sampler2D adaptation;
+#endif
 vec3 lightAt(vec2 uv) {
   vec3 c=texture2D(source,uv).rgb;
   if(!extract)return c;
+#ifdef SCENE_HDR
+  // Keep the hue of highlights above white. Bound fireflies from the sun disc.
+  c=clamp(c,0.,32.);
+  float peak=max(c.r,max(c.g,c.b))*exposure*exp2(texture2D(adaptation,vec2(.5)).r);
+  return c*smoothstep(.52,1.65,peak);
+#else
   float peak=max(c.r,max(c.g,c.b));
   return c*c*smoothstep(.65,1.,peak);
+#endif
 }
 void main(){
   vec2 texel=1./vec2(textureSize(source,0));
@@ -21,15 +55,35 @@ void main(){
   gl_FragColor=vec4(c/16.,1.);
 }`;
 
-export function createGlow(T, vertexShader) {
-  const levels = [4,8,16].map(() => new T.WebGLRenderTarget(1,1,{ depthBuffer:false }));
-  const uniforms = { source:{ value:null }, extract:{ value:false } };
-  const material = new T.ShaderMaterial({
-    uniforms, vertexShader, fragmentShader:filter, depthTest:false, depthWrite:false, toneMapped:false,
+export function createGlow(T, vertexShader, hdr) {
+  const target = () => new T.WebGLRenderTarget(1,1,{ depthBuffer:false, ...(hdr && { type:T.HalfFloatType }) });
+  const levels = [target(),target(),target()];
+  const adaptation = { value:null }, exposure = { value:1 };
+  const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({
+    defines: hdr ? { SCENE_HDR:1 } : {}, uniforms, vertexShader, fragmentShader,
+    depthTest:false, depthWrite:false, toneMapped:false,
   });
+  const uniforms = { source:{ value:null }, extract:{ value:false }, exposure, adaptation };
+  const material = pass(filter,uniforms);
+  const metering = hdr && pass(meter,{ source:uniforms.source, exposure, history:{ value:null }, dt:{ value:0 } });
+  let previousEV = hdr && target(), nextEV = hdr && target(), last;
   return {
+    adaptation,
     textures: levels.map(rt => rt.texture),
-    draw(renderer, quad, camera, scene) {
+    draw(renderer, quad, camera, scene, now=performance.now()) {
+      if (hdr) {
+        const elapsed=(now-last)*.001;
+        last=now;
+        metering.uniforms.dt.value=elapsed>0 && elapsed<1 ? Math.min(.1,elapsed) : 0;
+        metering.uniforms.history.value=previousEV.texture;
+        exposure.value=renderer.toneMappingExposure;
+        uniforms.source.value=scene.texture;
+        quad.material=metering;
+        renderer.setRenderTarget(nextEV);
+        renderer.render(quad,camera);
+        adaptation.value=nextEV.texture;
+        [previousEV,nextEV]=[nextEV,previousEV];
+      }
       quad.material = material;
       let previous = scene;
       for (const target of levels) {
@@ -45,6 +99,7 @@ export function createGlow(T, vertexShader) {
       }
     },
     dispose() {
+      if (hdr) { metering.dispose(); previousEV.dispose(); nextEV.dispose(); }
       material.dispose();
       for (const target of levels) target.dispose();
     },
