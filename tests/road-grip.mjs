@@ -68,4 +68,13 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   for (const m of Object.values(BATT_MSG)) assert.ok(en[m], m);
   const src = fs.readFileSync('public/app-ext/fleet.js', 'utf8'); assert.match(src, /const evOn = c\.ev = !c\.raceMode && !c\.raceLock && EV\.has\(currentId\)/); 
   assert.match(fs.readFileSync('public/traffic-ext/fuel-stations.js', 'utf8'), /api\.evNear = \(x, z, r\) =>/);
+  // 집(아파트, 오피스텔)에서 자면 집 150 m 안에 세운 전기차를 완속 294.3원으로 100 %까지(home/home.js)
+  { const { homeEvCharge, HOME_EV, HOME_EV_MSG } = await import('../public/home/home.js'), pl = { cx: 0, cz: 0, type: 'apt84' };
+    assert.deepEqual(homeEvCharge({ ev: true, cap: 80, batt: 30, pos: { x: 50, z: 0 } }, pl), { need: 50, w: Math.round(50 * HOME_EV.p / 10) * 10 });
+    assert.equal(homeEvCharge({ ev: true, cap: 80, batt: 30, pos: { x: 500, z: 0 } }, pl), null, '멀리 세움');
+    assert.equal(homeEvCharge({ ev: true, cap: 80, batt: 30, pos: { x: 5, z: 0 } }, { ...pl, type: 'villa' }), null, '빌라 충전기 없음');
+    assert.equal(homeEvCharge({ ev: false, pos: { x: 5, z: 0 } }, pl), null); assert.equal(homeEvCharge({ ev: true, cap: 80, batt: 79.5, pos: { x: 5, z: 0 } }, pl), null, '거의 참');
+    assert.ok(homeEvCharge({ ev: true, cap: 80, batt: 30, pos: { x: 5, z: 0 } }, { ...pl, type: 'studio' }));
+    for (const m of [HOME_EV_MSG.done, HOME_EV_MSG.poor, HOME_EV_MSG.spend]) assert.ok(en[m], m);
+    assert.match(fs.readFileSync('public/home/home.js', 'utf8'), /finish\(T\.done\.sleep\); evNight\(cur\?\.pl\);/); }
   console.log('ev battery OK'); }
