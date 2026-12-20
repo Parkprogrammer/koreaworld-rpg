@@ -125,6 +125,7 @@ const northPacks = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
+  [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
   [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings']],
