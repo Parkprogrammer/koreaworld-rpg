@@ -650,6 +650,17 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const b = EVC.evNearest(G, P.x, P.z, 3000), pct = Math.round(Math.max(0, c.batt ?? 0) / (c.cap || 80) * 100);
     return card('🔋 ' + f('evBatt', { p: pct }), b ? row('🔌', b.rest ? T.evRest : T.evSpot, `<span>${dir(b)}${T.dirSfx}</span> ${b.bays >= 3 ? '100 kW' : '50 kW'}`, dist(dd(b)), () => G.map.preview({ label: b.rest ? T.evRest : T.evSpot, x: b.x, z: b.z, detail: T.evBattShort }, close)) : note(T.evNone));
   };
+  // 연료 차를 몰 때: 남은 연료 %와 3 km 안 가장 가까운 주유소(지방 주유소 앞마당 traffic-ext/fuel-stations.js 그려진 것, 고속도로 휴게소 주유소)
+  const fuelCard = () => {
+    const c = st.car; if (st.mode !== 'drive' || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
+    let b = null;
+    for (const k of ['fuelStations', 'fuelStationsOsm']) for (const q of G[k]?.drawn?.() || []) { const d = dd(q); if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d }; }
+    // 받아 둔 청크의 간판(streamer signInfo [x, z, y, 이름, ...])에서 이름에 주유소가 든 곳: 서울과 지방 시내 모두
+    for (const grp of G.streamer?.root?.children || []) for (const o of grp.children || []) for (const q of o.userData?.signInfo || []) if (/주유소/.test(q[3] || '')) { const d = H(q[0] - P.x, q[1] - P.z); if (d < 3000 && (!b || d < b.d)) b = { x: q[0], z: q[1], d, name: q[3] }; }
+    const r = EVC?.restEv?.(G.scene?.userData?.restLots, P.x, P.z, 3000); if (r && (!b || r.d < b.d)) b = { x: r.x, z: r.z, d: r.d, rest: 1 };
+    const pct = Math.round(Math.max(0, c.fuel) / c.tank * 100), nm = b?.rest ? T.restFuelPh : b?.name ? esc(b.name) : T.fuelSpot;
+    return card('⛽ ' + f('fuelLeft', { p: pct }), b ? row('⛽', nm, `<span>${dir(b)}${T.dirSfx}</span>`, dist(dd(b)), () => G.map.preview({ label: nm, x: b.x, z: b.z, detail: T.fuelSpot }, close)) : note(T.fuelNone));
+  };
   // 운전 중: 30 km 안 가장 가까운 고속도로 휴게소(전국, lib/ev-charge.js restSites). 누르면 지도에서 보기
   const restCard = () => {
     if (st.mode !== 'drive' || !st.car || !EVC?.restSites) return '';
@@ -665,7 +676,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         .finally(() => { loadingPsy = null; if (cur === 'psy') refresh(); });
       return note(T.loading);
     }],
-    map: [() => roadView() + evCard() + restCard() + (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `<span>${dir(lp)}${T.dirSfx}</span>`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + '<div class=ph-map-actions>' + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k') + '</div>' + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
+    map: [() => roadView() + evCard() + fuelCard() + restCard() + (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `<span>${dir(lp)}${T.dirSfx}</span>`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + '<div class=ph-map-actions>' + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k') + '</div>' + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
       + search(T.mapPh),
     () => placeRows(p => G.map.preview({ label: p.name, x: p.x, z: p.z, detail: p.k }, close))],
     sub: [() => {
@@ -1144,7 +1155,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       view.innerHTML = (folder >= 0 ? '' : `<div class=ph-w>
         <div class=ph-local><div><strong>${kst()}</strong><small>${date}</small></div>
         <button data-k=${A(() => go('wx'))}><b>${esc(sky)} ${weather}</b><small>${esc($('where')?.textContent || '')}${w && !w.live ? ' (' + T.wxNorm + ')' : ''}</small></button></div>
-        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small>${nav ? '길 안내' : head || '오늘의 일정'}　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
+        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small><span>${nav ? '길 안내' : head || '오늘의 일정'}</span>　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
         ${Q ? `<button data-k=${A(() => go('pay'))}><small>내 지갑</small><b>${won(Q.state.won)}</b></button>` : ''}</div>
         ${mus ? `<button class=ph-now data-k=${A(() => go('music'))}><i class=mu-art style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}</div>`) + launcher();
       if (folder === folders.length) filterRows('.ph-a');

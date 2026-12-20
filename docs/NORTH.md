@@ -96,6 +96,12 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 평양역 앞 택시 / Taxis outside Pyongyang Station
+
+역 광장 양쪽에 초록색 택시 두 대와 흰색 택시 한 대가 서 있다. [사진을 참고한 차체](NORTH_PHOTOS.md#평양역--pyongyang-station)는 역에 가까워질 때 받는 건물 파일에 들어 있다. 세 대는 외관 연출용이며 탑승이나 호출 기능은 없다. 중앙 계단으로 이어지는 길은 비워 뒀다.
+
+Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
+
 ### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
 
 `옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
@@ -154,9 +160,17 @@ Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to
 
 The game follows Article I of the armistice for the approximate 2 km on each side. A simplified line about 244 km long through the game's administrative map guides the yellow markers and two fence lines. Marker intervals, gaps, guard posts and layouts are invented for play. This depiction cannot identify real installations or routes.
 
+초소 가까이에서는 갈대 잎과 이삭이 흔들리고 지붕 위 깃발의 주름이 움직인다. 주변 들판의 풀도 같은 방향으로 기운다. 눈이 오면 흔들림이 약해지고 폭풍 때는 커진다. 기기의 동작 줄이기 설정을 켜면 멈춘다. 낮은 그래픽 품질에서는 주변 들판을 정지 상태로 그린다.
+
+Near the posts, look for swaying reed heads and folds moving along the flags. Grass in the surrounding fields bends in the same direction. The effect eases in snow and intensifies in storms. The device's reduced motion setting stops both effects. At low graphics quality the outlying fields stay still.
+
 서부와 중부의 겨울 들판에서는 목을 숙여 먹이를 찾는 두루미와 재두루미를 볼 수 있다. 가까이 가면 고개를 들고 한 쌍이 차례로 떠오른다. 장소와 마릿수, 행동은 연출이다. [사진과 자연사 자료](NORTH_PHOTOS.md#dmz)에는 깃털과 날개 동작을 그릴 때 살펴본 종별 자료가 있다.
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
+
+여름에는 서부 초소 입구에서 오른쪽 갈대밭을 살펴보자. 오전 5시 30분부터 오후 7시 30분 전까지 폭풍이 없으면 [왜가리](NORTH_PHOTOS.md#dmz) 한 마리가 얕은 물에서 먹이를 찾는다. 부리가 물에 닿으면 파문이 번진다. 가까이 다가가면 목을 펴서 살핀 뒤 날아오른다. 기기의 움직임 줄이기 설정을 켜면 새와 물결이 멈춘다. 풀과 물웅덩이는 가상의 풍경이다.
+
+In summer, look among the reeds to the right of the path approaching the western post. A grey heron fishes in the shallows from 05:30 until 19:30 outside storms. Rings spread where its bill touches the surface. Come closer and the bird straightens its neck, then lifts off. Reduced motion keeps the bird and water still. The summer scene loads only near this fictional exhibit.
 
 동부 초소의 앞 계단에서 왼쪽으로 돌아 바깥 계단을 오르면 전망실이 있다. 긴 나무 의자 사이에서 소나무 숲을 바라보거나, 안쪽 책상에 놓인 관찰 수첩과 보온병을 찾아보자. 계단과 실내는 게임을 위해 창작했다.
 
