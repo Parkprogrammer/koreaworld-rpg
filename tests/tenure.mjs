@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { tenureOf, tenureMix, TENURE_SIDO, TENURE_NAT, TENURE_KINDS, PUBLIC_SIDO, publicRent } from '../public/lib/tenure.js';
-import { REGIONS, housingShareOf } from '../public/lib/kr-life-economy.js';
+import { REGIONS, housingShareOf, RIR, rirK } from '../public/lib/kr-life-economy.js';
 const sum = a => a.reduce((x, y) => x + y, 0);
 for (const id of Object.keys(TENURE_SIDO)) { assert.ok(REGIONS[id], id + ' 지역 id'); assert.ok(Math.abs(sum(TENURE_SIDO[id]) - 100) < .25, id + ' 합 100'); }
 assert.equal(Object.keys(TENURE_SIDO).length, 17);
@@ -52,4 +52,9 @@ if (BD.monthOf) {
   const R2 = REGIONS.gwangju;
   assert.ok(housingShareOf(R2, '월세', true) < housingShareOf(R2, '월세') && housingShareOf(R2, '전세', true) < housingShareOf(R2, '전세') && housingShareOf(R2, '자가', true) === housingShareOf(R2, '자가'), '공공임대 주거비');
 }
+// 월세 더 내는 몫은 시도 RIR 비(2025 주거실태조사): 서울 21.5 > 도지역 13.3
+for (const id of Object.keys(REGIONS)) assert.ok(RIR[id] > 10, 'RIR ' + id);
+assert.equal(rirK('national'), 1); assert.equal(rirK(undefined), 1);
+{ const prem = id => housingShareOf(REGIONS[id], '월세') - REGIONS[id].housingShare;
+  assert.ok(Math.abs(prem('seoul') - .05 * 21.5 / 17) < 1e-9 && Math.abs(prem('jeonnam') - .05 * 13.3 / 17) < 1e-9 && prem('busan') > prem('daegu'), 'RIR premium'); }
 console.log('[PASS] tenure');
