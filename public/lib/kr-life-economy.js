@@ -252,13 +252,20 @@ export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3)
   return { extraWon: 0, season: 'mild', label: '' };
 }
 
+// 월소득 대비 월임대료 비율(RIR, 중위수, 국토교통부 2025년도 주거실태조사, 2026-11 발표): 전국 17.0, 서울 21.5, 세종 18.2, 경기 17.4, 인천 17.0,
+//   부산 17.0, 광역시 등 16.2, 도지역 13.3 %. 발표에 없는 광역시는 광역시 등 값, 도는 도지역 값(추정). 월세 세입자의 더 내는 몫(0.05)을 이 비로 늘이고 줄인다
+export const RIR = { national: 17.0, seoul: 21.5, gangnam: 21.5, sejong: 18.2, gyeonggi: 17.4, incheon: 17.0, busan: 17.0, daegu: 16.2, daejeon: 16.2, gwangju: 16.2, ulsan: 16.2, gangwon: 13.3, chungbuk: 13.3, chungnam: 13.3, jeonbuk: 13.3, jeonnam: 13.3, gyeongbuk: 13.3, gyeongnam: 13.3, jeju: 13.3 };
+export const rirK = id => (RIR[id] || RIR.national) / RIR.national;
 /**
- * 점유 형태(lib/tenure.js tenureOf)에 따른 주거비 비중 조정(추정): 월세는 높고, 자가는 관리비 중심이라 낮다.
+ * 점유 형태(lib/tenure.js tenureOf)에 따른 주거비 비중 조정(추정): 월세는 높고(시도 RIR 비), 자가는 관리비 중심이라 낮다.
  */
-export function housingShareOf(region, housingType = '') {
+export function housingShareOf(region, housingType = '', pub = false) {
   const base = (region || REGIONS.national).housingShare;
   const ht = String(housingType || '');
-  if (/월세|사글세/.test(ht)) return Math.min(0.32, base + 0.05);
+  // 공공임대(LH 국민임대 시세 60~80 %, 영구임대 30 % 안팎): 시세 세입자보다 주거비 몫이 작게, 월세 base, 전세 base - 0.04 (추정)
+  if (pub && /월세|사글세/.test(ht)) return base;
+  if (pub && /전세/.test(ht)) return Math.max(0.06, base - 0.04);
+  if (/월세|사글세/.test(ht)) return Math.min(0.32, base + 0.05 * rirK(region?.id));
   if (/자가/.test(ht)) return Math.max(0.06, base - 0.04);
   if (/전세/.test(ht)) return Math.max(0.07, base - 0.02);
   if (/무상/.test(ht)) return Math.max(0.04, base - 0.06); /* 관사, 가족 집 등 집세 없이 관리비만 (추정) */
