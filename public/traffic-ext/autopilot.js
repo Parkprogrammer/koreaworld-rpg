@@ -297,7 +297,9 @@ export function createAutopilot(X) {
   // 버스전용차로(data/bus-lane-roads.json, scripts/build-bus-lane-roads.mjs, 서울 OA-22396): 중앙 버스차로(맨 왼쪽 차로)는 들어가지 않고,
   // 가로변 버스차로(맨 오른쪽)는 출퇴근 시간(게임 시간대 아침,저녁. 요일,구간별 시간은 자료가 없어 평일 07~10시, 17~21시로 추정)에 우회전,도착 직전에만 쓴다. 토, 일, 공휴일(lib/shop-hours.js dayType)에는 가로변 버스차로 시간제가 쉬어 일반 차로처럼 쓴다.
   let BL = null;
-  fetch(new URL('../data/bus-lane-roads.json', import.meta.url)).then(r => r.json()).then(j => { const R = globalThis.__game?.manifest?.mapRoads; if (!R || R.length === j.n) BL = j.v; }, () => {});
+  fetch(new URL('../data/bus-lane-roads.json', import.meta.url))
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { BL = X.busLanes?.(j) ?? null; }, () => {});
   const busOf = e => (BL && e.ri >= 0 && e.ri < BL.length ? +BL[e.ri] : 0);
   const busRush = () => { const t = globalThis.__game?.env?.tod; return (t === 'morning' || t === 'sunset') && dayType() === 'wd'; }; // 가로변 버스차로는 평일만 (토, 일, 공휴일은 일반 차로)
   // 차로 l 이 버스차로라 못 쓰면 옆 일반 차로로. turnR: 우회전,도착 직전이라 가로변 버스차로를 써도 된다.
