@@ -300,7 +300,8 @@ export function createAutopilot(X) {
   fetch(new URL('../data/bus-lane-roads.json', import.meta.url))
     .then(r => r.ok ? r.json() : null)
     .then(j => { BL = X.busLanes?.(j) ?? null; }, () => {});
-  const busOf = e => (BL && e.ri >= 0 && e.ri < BL.length ? +BL[e.ri] : 0);
+  // Regional graphs reuse local road indices unrelated to Seoul's table.
+  const busOf = e => (BL && !e.kr && e.ri >= 0 && e.ri < BL.length ? +BL[e.ri] : 0);
   const busRush = () => { const t = globalThis.__game?.env?.tod; return (t === 'morning' || t === 'sunset') && dayType() === 'wd'; }; // 가로변 버스차로는 평일만 (토, 일, 공휴일은 일반 차로)
   // 차로 l 이 버스차로라 못 쓰면 옆 일반 차로로. turnR: 우회전,도착 직전이라 가로변 버스차로를 써도 된다.
   function busFit(e, l, turnR) {
