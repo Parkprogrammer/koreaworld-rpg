@@ -1645,7 +1645,8 @@ export function devTraffic(toast) {
     if (F !== 1 && (!globalThis.document || globalThis.navigator?.webdriver || F === 0)) return (k = 1);
     if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
     ema = ema ? ema + (d - ema) * .03 : d;
-    const hi = low ? 36 : 23, lo = low ? 27 : 15;
+    // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
+    const hi = low ? 36 : 23, lo = low ? 27 : 18;
     slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
     if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
