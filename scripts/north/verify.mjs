@@ -456,8 +456,8 @@ const local = await loadNorth({ toXZ:xy, scene, land,
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
-    const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
-    return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
+    const {paintHeritage,animateRides,createFountains,postWind}=await import('../../public/app-ext/'+name);
+    return {animateRides,createFountains,postWind,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
@@ -1015,8 +1015,18 @@ function checkSeasons(p,x,z,obj) {
     assert.equal(winter.drawRange.count,leaves??Infinity);
     assert.equal(show(season),winter);
     assert.equal(show().drawRange.count,Infinity);
-    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
     const start=turf??cut;
+    if(start<cut)for(const k of ['spring','summer']) {
+      const green=show(()=>({k,a:0})).attributes.color.array;
+      // Only the reed and sedge range changes at the posts. Paths and
+      // house walls, and the turf on other sites, keep their own colours.
+      if(p.finish==='frontier'){
+        assert.deepEqual(green.subarray(0,start*3),original.subarray(0,start*3));
+        assert.ok(green[start*3]<original[start*3],p.key+' '+k+' reeds');
+      }else assert.deepEqual(green.subarray(0,cut*3),original.subarray(0,cut*3));
+      show();
+    }
+    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
     assert.deepEqual(original.subarray(0,start*3),gold.subarray(0,start*3));
     if(start<cut) {
       const grass=a=>a.subarray(start*3,cut*3);
