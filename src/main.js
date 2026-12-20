@@ -467,7 +467,7 @@ const border = regionTravel(streamer, () => {
 }, toast);
 // Terrain for an earlier choice can arrive after the player picked another place.
 let changingWorld = false, travelId = 0;
-async function teleport(x, z, prepared = false) {
+async function teleport(x, z, prepared = false, options) {
   if (prepared !== true) {
     if (border.busy || changingWorld) return false;
     travelId++;
@@ -477,7 +477,7 @@ async function teleport(x, z, prepared = false) {
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
-  st.tpFrom = [P.x, P.z, performance.now()]; // 출발점: public/journey 철도 여행 카드
+  st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel'];
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
@@ -519,7 +519,7 @@ async function safeTeleport(x, z, label, lat, lon, options) {
     if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
       await streamer.ensureInitial(tx, tz);
     if (id !== travelId) return false;
-    await teleport(tx, tz, true);
+    await teleport(tx, tz, true, options);
     if (id !== travelId) return false;
   } finally {
     if (id === travelId) changingWorld = false;
