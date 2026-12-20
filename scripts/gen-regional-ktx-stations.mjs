@@ -165,7 +165,7 @@ async function buildDaejeonKorailTowers() {
     [6,20],[13,14],[15,0],[13,-14],[6,-20]];
   // The convex west facade faces the station square.
   for (const side of [-1,1]) {
-    const cz=side*46;
+    const cz=side*67; // OSM 470130745 and 470130746, estimated centre spacing
     const point = (i,y,extra=0) => {
       const [x,z]=section[i%section.length];
       const u=x<0 ? -19-(11+x)*.6 : x;
@@ -203,9 +203,9 @@ async function buildDaejeonKorailTowers() {
       face([screen(i,136),screen(i+1,136),screen(i+1,h(i+1)),screen(i,h(i))],steel);
     }
   }
-  box(-17,15,-6,12,-28,28,0x466679);
-  for(let j=0;j<3;j++)box(-19,16,4*j+3.4,4*j+4,-28,28,steel);
-  for(let i=-6;i<=6;i++)box(-17.4,-17,0,11.5,i*4-.16,i*4+.16,steel);
+  box(-17,15,-6,12,-49,49,0x466679);
+  for(let j=0;j<3;j++)box(-19,16,4*j+3.4,4*j+4,-49,49,steel);
+  for(let i=-6;i<=6;i++)box(-17.4,-17,0,11.5,i*7.8-.16,i*7.8+.16,steel);
   box(-22,-16,4.4,5.1,-10,10,steel);
   box(-22.1,-22,4.5,4.9,-9.8,9.8,0xf4ca88,1);
   const out='public/models/heroes/daejeon-korail-towers.glb';

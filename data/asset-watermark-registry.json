@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1796,
-  "layer2Assets": 1691,
+  "totalAssets": 1797,
+  "layer2Assets": 1692,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -8592,8 +8592,8 @@
     {
       "path": "models/heroes/daejeon-korail-towers.glb",
       "watermarkId": "models/heroes/daejeon-korail-towers.glb",
-      "sha256": "8f748a7b192766db19728fe32e991706d492ee31fac5e4eebe0d73e927a16bf6",
-      "bytes": 17700,
+      "sha256": "7184367730b1fa6d977e51b3a9fe430368c2d5a6cacaf14dbbd638dbf6a70b93",
+      "bytes": 17816,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -8606,9 +8606,9 @@
       "quantTransforms": [
         {
           "s": [
-            0.002380443739127781,
-            0.002380443739127781,
-            0.002380443739127781
+            0.0026575518610508953,
+            0.0026575518610508953,
+            0.0026575518610508953
           ],
           "t": [
             -3.6464004516601562,
@@ -8618,13 +8618,42 @@
         },
         {
           "s": [
-            0.002220221564378796,
-            0.002220221564378796,
-            0.002220221564378796
+            0.0026612139331718553,
+            0.0026612139331718553,
+            0.0026612139331718553
           ],
           "t": [
             -8.685999631881714,
             77.25,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/daejeon-station-ktx.glb",
+      "watermarkId": "models/heroes/daejeon-station-ktx.glb",
+      "sha256": "98f66fbc5dee4d51ce80e000ad5fdf84f645142939fc12aa455dd412f462b159",
+      "bytes": 464192,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 979,
+      "matchedBits": 707,
+      "matchRate": 0.722165,
+      "zScore": 13.9027,
+      "tris": 12752,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004,
+            0.004,
+            0.004
+          ],
+          "t": [
+            0,
+            0,
             0
           ]
         }
