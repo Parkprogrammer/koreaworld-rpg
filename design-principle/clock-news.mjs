@@ -37,14 +37,16 @@ export async function run({page,device,url,side,capture}){
   await page.addStyleTag({content:'html body #hud-time *, html body #life-pill * {font-family:"DejaVu Sans",system-ui!important}'});
   await page.evaluate(()=>{
     const news=document.getElementById('nw-pill'),clock=document.getElementById('ui-clock');
+    const count=document.querySelector('#topbar .citizen-count');
     function match(){
+      if(count.textContent!=='18')count.textContent='18';
       if(news.hidden)news.hidden=false;
       if(news.textContent!=='📰9')news.innerHTML='📰<b>9</b>';
       if(clock.textContent!=='☀️ 11:11')clock.innerHTML='<i>☀️ </i>11:11';
     }
     match();
     const observer=new MutationObserver(match);
-    for(const el of [news,clock])observer.observe(el,{childList:true,attributes:true});
+    for(const el of [news,clock,count])observer.observe(el,{childList:true,attributes:true});
   });
   await page.evaluate(()=>document.fonts.ready);
   const gaps=await page.evaluate(()=>{
