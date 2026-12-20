@@ -233,7 +233,7 @@ export async function buildSansaHall(id){
   return writeTemple({b,id,uv,labels,F,small});
 }
 
-export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[],baseLight=()=>.29}){
+export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[],baseLight=()=>.29,finishGeometry}){
   const outPath='public/models/heroes/'+id+'.glb';
   const stats=await exportHeritageGlb(b,{prefix:id,outPath});
   const io=new NodeIO(),doc=await io.read(outPath);
@@ -275,6 +275,7 @@ export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[],base
     c.setArray(Uint8Array.from(c.getArray(),v=>Math.round(255*v))).setNormalized(true);
   }
   wash.setArray(Uint16Array.from(wash.getArray(),v=>Math.round(v*65535))).setNormalized(true);
+  finishGeometry?.(doc);
   await doc.transform(weld());
   await io.write(outPath,doc);
   execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
