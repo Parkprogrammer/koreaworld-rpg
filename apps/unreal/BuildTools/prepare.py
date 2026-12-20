@@ -392,7 +392,7 @@ def bundle_results(views, report, csv, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review",
+    parser.add_argument("action", choices=["doctor", "editor", "verify", "build", "bake", "smoke", "play", "review",
                                            "benchmark", "package", "all", "evaluate", "visit"])
     parser.add_argument("--place", default="seoul")
     parser.add_argument("--period", choices=["day","evening","night"], default="day")
@@ -407,6 +407,13 @@ def main():
     ensure([m["Type"] for m in config["Modules"]] == ["Runtime", "Editor"], "Incorrect module configuration")
     root = find_engine(args.engine) if args.action != "verify" else None
     version = engine_version(root) if root else None
+    if args.action == "editor":
+        ensure(root and TARGET and version[0] == 5 and version[1] >= 6,
+               "UE 5.6 or newer 5.x required. Set UE_ROOT to the folder containing Engine/.")
+        executable = engine_bin(root).with_name("UnrealEditor.exe" if TARGET == "Win64" else "UnrealEditor")
+        ensure(executable.is_file(), "Install the interactive editor to start a development session")
+        print(json.dumps({"exe": str(executable), "root": str(root), "version": version}))
+        return
     evaluate = args.action == "evaluate"
     if args.action == "doctor" or evaluate:
         print(json.dumps(diagnose(root, pack, args.profile), ensure_ascii=False, indent=2))

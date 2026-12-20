@@ -1,6 +1,6 @@
 // Local, offline source for native map builds. Use inside a dedicated Node
 // process, since the game's regional provider fetches URL-based resources.
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './build-inputs.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { boundary } from '../../../public/app-ext/crossing.js';

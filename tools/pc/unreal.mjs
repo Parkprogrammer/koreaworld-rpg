@@ -8,6 +8,7 @@ import { readModel } from './gltf.mjs';
 import { Matrix3, Matrix4, Vector3 } from 'three';
 import { inspect } from './catalog.mjs';
 import { stageScene } from './stage.mjs';
+import { meshCache,writeChanged } from './mesh-cache.mjs';
 import { texturePack, surfaceCoordinates } from './ue-textures.mjs';
 import { writeCurrents } from './current.mjs';
 import { cookSkips } from './skip-table.mjs';
@@ -90,6 +91,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
   const pack = join(out, 'Unreal'), geom = join(pack, 'Meshes');
   mkdirSync(geom, { recursive: true });
   const textures = texturePack(pack);
+  const cache = meshCache(out,{force:process.env.KOOP_REBUILD==='1'});
   const rivers = [];
   const read = entry => {
     const bytes = readFileSync(join(out, 'data', entry.path));
@@ -148,7 +150,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     part.hash = sha(bytes);
     part.name = 'SM_1_' + part.material + (part.twoSided ? '_Both_' : '_Front_') +
       part.hash.slice(0, 24) + (part.maps ? '_P' + part.surfaceKey : '') + (part.alpha ? '_' + part.alpha : '');
-    writeFileSync(join(geom, part.name + '.kwm'), bytes);
+    writeChanged(join(geom, part.name + '.kwm'), bytes);
   }
   for (const [id, entry] of [['centre', manifest.tile], ['context', manifest.context], ['banks', manifest.banks]]) {
     product.groups.push({ id, category: 'map', variants: [await parts(id, 'base', entry, 'map')] });
@@ -163,7 +165,13 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     for (const tier of manifest.tiers) {
       if (rules[tier]) variants.push(await authoredVariant(rules[tier], tier, read(assets.base),id));
       if (assets[tier]) {
-        try { variants.push(await parts(id, tier, assets[tier], 'prop')); }
+        try {
+          const cached=cache.get(id,tier,assets[tier]);
+          if (cached) {
+            for (const part of cached.parts) { triangles+=part.indices/3; ++count; }
+            variants.push(cached);
+          } else variants.push(await parts(id,tier,assets[tier],'prop'));
+        }
         catch (error) { throw Error('Could not convert ' + id + ' ' + tier,{ cause:error }); }
       }
     }
@@ -218,7 +226,9 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
   const skips = cookSkips(product.metadata.shore);
   product.skipTable = sha(skips);
   writeFileSync(join(pack, 'Skips.kws'), skips);
-  writeFileSync(join(pack, 'World.json'), JSON.stringify(product));
+  writeChanged(join(pack, 'World.json'), JSON.stringify(product));
+  const {hit,miss}=cache.finish();
+  console.log('배경 모델 변환 / Scenery builds',miss,'of',hit+miss);
   console.log('UE editor input:', product.groups.length, 'groups,', count, 'parts,', triangles, 'source triangles');
   return product;
 }

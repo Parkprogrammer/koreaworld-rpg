@@ -139,8 +139,8 @@ export function connect(page, folder, queue) {
   return { tick, session, release: () => receive(null, Infinity) };
 }
 
-async function run() {
-  const { values: { pack, built, editor, radius, web, slot } } = parseArgs({ options: { pack: { type:'string' }, built:{type:'boolean'},
+export async function run(args=process.argv.slice(2)) {
+  const { values: { pack, built, editor, radius, web, slot } } = parseArgs({ args, options: { pack: { type:'string' }, built:{type:'boolean'},
     web:{type:'boolean'},slot:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
   if (web && editor) throw Error('Choose web or the Unreal link');

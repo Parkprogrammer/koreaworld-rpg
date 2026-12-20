@@ -42,7 +42,11 @@ try {
   put('out/pc/actors/ultra/fleet/car.glb','only art');
   assert.deepEqual(results(),['current','refreshed']);
   put(rule,'second');
-  assert.deepEqual(results(),['refreshed','refreshed']);
+  // The actual production updater handles a rule change without an
+  // installed engine, rebuilding the town or changing its mesh file.
+  assert.deepEqual(results({requested:['unreal'],run:undefined}),['refreshed']);
+  assert.equal(text(mesh),'0');
+  assert.deepEqual(results(),['refreshed','current']);
   assert.equal(text(mixed),'second');
   assert.equal(text('out/pc-world/World.zip'),'second');
   put(mesh,'corrupted');

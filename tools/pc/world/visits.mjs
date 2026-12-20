@@ -8,6 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { sunPosition, moonPosition, moonFraction } from '../../../src/sun-pos.js';
 import { landmarks } from './landmarks.mjs';
 import { buildRegion } from './region.mjs';
+import { regionCache } from './region-cache.mjs';
 import { manifest } from './terrain.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 
@@ -54,21 +55,28 @@ export function reference(site,layout,utcMs,angle = 0) {
   };
 }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-export async function visits(out) {
+export async function visits(out,{force=false}={}) {
   const pack = join(out,'Unreal'), folder = join(pack,'Visits'), regions = join(folder,'Regions');
   const json = readFileSync(join(pack,'World.json')), scene = JSON.parse(json);
   if (scene.profile !== 'atlas') throw Error('Stage the complete --atlas first');
   const catalog = new Set(scene.groups.map(g => g.id));
   const index = { schema:1,world:scene.world,source:digest(json),estimated:true,places:[] };
   mkdirSync(regions,{ recursive:true });
+  const cache=regionCache(out);
+  let built=0;
   for (const [i,{key,province,site}] of places.entries()) {
     const stem = site.tile.join('_');
-    await buildRegion(...site.tile,regions,true);
+    let inputs;
+    if (force || !cache.current(stem,join(regions,stem))) {
+      ({inputs}=await buildRegion(...site.tile,regions,true));
+      ++built;
+    }
     const local = readFileSync(join(regions,stem+'.json'));
     const { layout } = JSON.parse(local);
     for (const { asset } of layout.instances) if (!catalog.has(asset)) throw Error('Missing artwork ' + asset);
     const row = { key,province,site:site.id,tile:site.tile,instances:layout.instances.length,layout:digest(local),
       geometry:digest(readFileSync(join(regions,stem+'.kwr'))),frames:{} };
+    if (inputs) cache.store(stem,inputs,row);
     for (const [label,hour] of [['day',14],['evening',18],['night',21]]) {
       const utc = Date.UTC(2026,8,12,hour-9);
       const frame = reference(site,layout,utc);
@@ -80,8 +88,10 @@ export async function visits(out) {
     console.log(key,site.id,stem,row.instances);
   }
   publish(join(folder,'Index.json'),JSON.stringify(index,null,2)+'\n');
+  cache.finish();
+  console.log('지역 변환 / Regional builds',built,'of',places.length);
   return index;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  await visits(fileURLToPath(new URL('../../../out/pc-ue',import.meta.url)));
+  await visits(fileURLToPath(new URL('../../../out/pc-ue',import.meta.url)),{force:process.env.KOOP_REBUILD==='1'});

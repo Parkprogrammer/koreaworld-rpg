@@ -1,5 +1,5 @@
 // Stage a shared scene without bundling an engine or an asset pack into the web game.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { checkShore } from './stone.mjs';
 import { fromEditor } from './layout.mjs';
 import { stageRules } from './runtime.mjs';
+import { writeChanged } from './mesh-cache.mjs';
 import { buildShareUrl } from '../../public/share/share.js';
 import { resolveAsset, tiers } from './catalog.mjs';
 import { simulateDay } from './bridge.mjs';
@@ -35,7 +36,7 @@ export function stageScene(out, extraIds = []) {
   const save = (path, bytes) => {
     const file = join(out, 'data', path);
     mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(file, bytes);
+    writeChanged(file, bytes);
     return { path, sha256: createHash('sha256').update(bytes).digest('hex') };
   };
   const assets = {};

@@ -6,18 +6,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { seedOf,swap } from '../../../public/god/body.js';
-import { noteAdvance,paidIv } from '../../../public/npc/life-pay.js';
+import { planAt } from '../../../public/npc/core.js';
+import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
 import { logSpend } from '../../../public/lib/spend-log.js';
 import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
 import { regions,residents } from './nation.mjs';
 import { playGame } from './session.mjs';
 
-const local=()=>playGame({pack:process.env.KOOP_TEST_PACK,built:process.argv.includes('--built')});
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
 import { JOURNEY } from './progress.mjs';
 import { REWARD } from '../../../public/journey/city-discovery.js';
 
+const local=()=>playGame({pack:process.env.KOOP_TEST_PACK,built:process.argv.includes('--built')});
 const root=mkdtempSync(join(tmpdir(),'KO-OP handoff '));
 const storage=values=>({
   getItem:k=>values[k]??null,
@@ -32,7 +33,10 @@ swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
 initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=resident.anchors.home;
 const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
-const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0];
+// A workday at home can finish an actual schedule slot on arrival.
+const block=planAt(resident,12.5);
+const homeXp=block[2]==='home_rest' && block[3]==='home'?slotReward(block[2]).xp:0;
+const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0]+homeXp;
 let firstStamp;
 initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
   pl:resident.district,h:12.5,t:now,lat,lon}));
@@ -107,6 +111,11 @@ async function visit(slot,byTab) {
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
     assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);
+    if (homeXp) {
+      const progress=JSON.parse(rows['seoulworld-rpg.life.v1']).autoOrders;
+      assert.equal(progress.uuid,resident.uuid);
+      assert.equal(progress.slots.filter(s=>s===JSON.stringify(block.slice(0,4))).length,1);
+    }
     assert.equal(rows.unrelated,undefined);
     assert.equal(JSON.parse(rows[QUEST]).xp,expectedXp);
     const ledger=JSON.parse(rows[JOURNEY]);

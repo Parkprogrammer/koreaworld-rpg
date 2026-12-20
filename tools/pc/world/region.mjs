@@ -2,6 +2,7 @@
 // geometry work off the game and frame delivery threads.
 import { NodeIO } from '@gltf-transform/core';
 import { Worker } from 'node:worker_threads';
+import * as modules from 'node:module';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -51,8 +52,10 @@ export async function packageRegion(glb, meta) {
 
 export function buildRegion(x,z,folder = directory,inspection = false) {
   if (!validTile(x,z)) throw Error('Outside the Korea atlas');
-  const source = new URL('../tile.mjs', import.meta.url);
-  const worker = new Worker(source, { argv: [String(x), String(z), inspection ? '--visit' : '--korea'], execArgv: [] });
+  const capture=inspection && typeof modules.registerHooks==='function';
+  const source = new URL(capture?'./compile-region.mjs':'../tile.mjs', import.meta.url);
+  const worker = new Worker(source, { argv: [String(x), String(z), inspection ? '--visit' : '--korea'],
+    workerData:{capture},execArgv: [] });
   return new Promise((ok, fail) => {
     let result;
     worker.once('message', packet => { result = packet; });
@@ -69,7 +72,8 @@ export function buildRegion(x,z,folder = directory,inspection = false) {
         publish(name + '.json', JSON.stringify({ ...meta,
           layout: { axes: ['north','east','up'], units: 'cm', instances: [...props,...trees,...landmarks] } }) + '\n');
         publish(name + '.kwr', packed);
-        ok({ tile: [x,z], props: props.length, trees: trees.length, landmarks: landmarks.length, bytes: packed.length });
+        const inputs=result.inputs?.concat('public/chunks/bake_'+x+'_'+z+'.json');
+        ok({ tile: [x,z], props: props.length, trees: trees.length, landmarks: landmarks.length, bytes: packed.length,inputs });
       } catch (e) { fail(e); }
     });
   });
