@@ -102,6 +102,15 @@ let lowSpec = process.env.NPC_LOW_BOOT === '1';
 const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => lowSpec, () => {});
 await npc.readyPromise;
 
+// Check the same clock override traffic uses, before the simulation starts advancing.
+{
+  const game = globalThis.__game;
+  globalThis.__game = { ...game, hour: 24, clockH: () => 9.5 };
+  assert.equal(npc.countInView().hour, 0, 'hour override wraps to midnight and takes priority over the map clock');
+  globalThis.__game.hour = -1;
+  assert.equal(npc.countInView().hour, 9.5, 'disabling the override restores the map clock');
+  globalThis.__game = game;
+}
 
 import * as RC from '../public/npc/regional-crowd.js';
 import { MARKET_DATA } from '../public/journey/market-data.js';
