@@ -1,14 +1,38 @@
 // The two optional static demos ship a manifest and one binary pack per game hour.
 // Catch partial rebuilds and a pack copied to the wrong hour or city.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { decodeTile, unpackHour } from '../public/nationsim/nationsim-feed.js';
-import { python } from '../scripts/lib/python.mjs';
+import { hasNumpy, python } from '../scripts/lib/python.mjs';
 import { sampled } from './helpers/coverage.mjs';
 
 const root = new URL('../', import.meta.url);
 execFileSync(python, ['-B', 'research/nationsim/build_kosis.py', '--check'], { cwd: root, windowsHide: true });
+
+// Invalid input used to remove the previous demo before population setup.
+if (hasNumpy()) {
+  const out = mkdtempSync(join(tmpdir(), 'nsim-bake-'));
+  const pack = join(out, 'nsim_h0.bin');
+  try {
+    const original = readFileSync(new URL('public/nationsim/tiles/nsim_h0.bin', root));
+    writeFileSync(pack, original);
+    const failed = spawnSync(python, ['-B', 'research/nationsim/bake_seoul_tiles.py', '--agents', '-1', '--out', out],
+      { cwd: root, windowsHide: true, encoding: 'utf8' });
+    if (failed.error) throw failed.error;
+    assert.equal(failed.status, 2, failed.stderr);
+    assert.match(failed.stderr, /--agents must be positive/);
+    assert.deepEqual(readFileSync(pack), original);
+  } finally {
+    rmSync(pack, { force: true });
+    rmdirSync(out);
+  }
+} else {
+  console.log('Skipping the optional failed rebuild check without NumPy');
+}
+
 const hours = Array.from({ length: 24 }, (_, i) => i);
 for (const [dir, area] of [['tiles', 'demo'], ['tiles-busan', 'busan']]) {
   const base = new URL('public/nationsim/' + dir + '/', root);
@@ -26,7 +50,7 @@ for (const [dir, area] of [['tiles', 'demo'], ['tiles-busan', 'busan']]) {
   let paths = 0, trains = 0;
   for (const hour of sampled ? [0, 8, 19, 23] : hours) {
     const data = readFileSync(packs[hour]);
-    const tiles = unpackHour(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    const tiles = unpackHour(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), hour);
     assert.equal(tiles.size, m.hours[hour], dir + ' hour ' + hour);
     for (const [key, payload] of tiles) {
       const tile = decodeTile(payload);
