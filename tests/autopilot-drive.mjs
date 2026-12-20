@@ -536,6 +536,57 @@ try {
     assert.equal(count, 28);
     console.log('[autopilot-drive] Han River lane transitions', count);
   }
+  // 서울대입구 부근의 짧은 연결로. 안쪽에서 먼저 진입한 SUV가 우리 차로로 붙었다.
+  // 접촉 시 측정값을 기준으로 그 전 1.2초를 역산해 SUV 한 대만 재현한다.
+  if (!only || only.includes('관악합류')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, suv = FleetSpecs.suv_c;
+    const start = new THREE.Vector3(-1508.671, 0, 7965.061);
+    piers.length = 0;
+    loadAround(start.x, start.z);
+    st.car = { id: 'sedan_c', pos: start.clone(), speed: 0, yaw: 4.515 };
+    st.pos.copy(start);
+    traffic.onTeleport(st.pos);
+    for (let i = 0; i < 30; i++) {
+      traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] });
+      if (i % 5 === 0) await new Promise(setImmediate);
+    }
+    for (const hz of [30, 60]) for (const fast of [true, false]) {
+      const dt = 1 / hz;
+      const car = { id: 'sedan_c', pos: start.clone(), speed: 1.35, yaw: 4.515, steer: -.036 };
+      const motion = new Float64Array(14), ref = { kind: 'suv', lane: 1, wid: suv.width, len: suv.length, motion };
+      const other = { kind: 0, y: 0, ref };
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, sig: () => 0, obs(x, z, r, add) { add(other); } });
+      await new Promise(setImmediate);
+      assert.ok(pilot.set(true, -903, 8843));
+      const edge = ref.edge = pilot.AP.path[1], p = [];
+      assert.ok(edge?.pts[0] === -1505 && edge.pts[1] === 7960, '관악 합류 지점');
+      const advance = t => {
+        const a = t < 0 ? 1.1 : .82;
+        const s = fast ? .212 + 10 * (t + 1.2) : 3.631 + 4.169 * t + a * t * t;
+        const target = X.laneOff(edge, ref.lane, suv.width, s);
+        ref.lo = Math.min(target, 4.189 + 1.77 * t + .385 * Math.min(0, t) ** 2);
+        ref.lv = ref.lo === target ? 0 : 1.77 + .77 * Math.min(0, t);
+        X.sample(edge, [s], p);
+        other.x = p[0] - ref.lo * p[3]; other.z = p[1] + ref.lo * p[2];
+        motion.set([s, fast ? 10 : 4.169 + 2 * a * t, 0, 0, other.x, 0, other.z, p[2], p[3]]);
+      };
+      const overlap = () => obbHit(other.x - car.pos.x, other.z - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+        spec.length, spec.width, p[2], p[3], suv.length, suv.width);
+      advance(-1.2);
+      let yielded = false;
+      for (let i = 0; i < 5 * hz; i++) {
+        pilot.update(dt);
+        if (pilot.AP.why?.[3]?.ref === ref && car.ai.b) yielded = true;
+        advance((i + 1) * dt - 1.2);
+        assert.ok(!overlap(), '관악 합류 SUV 접촉 ' + [hz, i]);
+        stepCar(car, spec, dt);
+        assert.ok(!overlap(), '관악 합류 주행 중 SUV 접촉 ' + [hz, i]);
+        if (fast && i < hz) assert.ok(car.speed >= 1.35, '이미 앞을 벗어날 SUV에 급제동 금지');
+      }
+      assert.ok((fast || yielded) && pilot.AP.k > 0 && car.speed > 1, '관악 합류 후 주행 재개');
+    }
+  }
   traffic.dispose();
   // 급제동은 AI 차에 받혀 밀린 프레임(push)을 빼고 센다.
   // 기준(2026-12-12 고치기 전 같은 경로): 켜면 교통 갱신이 매 프레임 오류(앞차 판단에서 ag.edge 없음), 코너 횡가속 최대 21 m/s², 신호 위반 경로당 0~4.

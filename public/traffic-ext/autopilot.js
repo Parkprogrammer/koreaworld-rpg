@@ -1009,6 +1009,19 @@ export function createAutopilot(X) {
             stops.push([along - hl - olen, ahead, S0, o]);
         }
       }
+      // 간선이 바뀌면 차로 변경 표시 없이도 새 중심으로 붙는다. 먼저 진입한 차의
+      // 뒤 모서리가 옆에서 다가오는 동안은 범퍼가 나란해도 그 차에 양보한다.
+      if (car && ov > 0 && o.ref.edge && o.ref.lv && om[0] < hl + olen) {
+        const dx = o.x - c.pos.x, dz = o.z - c.pos.z, along = dx * fx + dz * fz, side = dz * fx - dx * fz;
+        const dot = om[7] * fx + om[8] * fz, lateral = vz * fx - vx * fz + dot * o.ref.lv;
+        if (dot > .97 && along > hl && along < hl + olen && side * o.ref.lv < 0 && side * lateral < 0) {
+          const i = o.ref.edge === e ? AP.k : o.ref.edge === AP.path[AP.k + 1] ? AP.k + 1 : -1;
+          const ahead = ov * dot + (om[7] * fz - om[8] * fx) * o.ref.lv;
+          const t = max(0, abs(side) - wid() * .5 - ow - .25) / abs(lateral);
+          if (i >= 0 && t < T_GAP && along + (ahead - spd) * t < hl + olen && o.ref.lane === laneAt(i))
+            stops.push([along - hl - olen, ahead, S0, o]);
+        }
+      }
       // 예외로 다른 진입로에서 같은 출구로 먼저 들어오는 빠른 차에는 양보한다.
       // 두 차의 상대속도로 최근접 시각을 구한다. 높이가 다른 교량은 위에서 제외했다.
       if (inJ && car && ov > spd + 3 && o.ref.edge !== e && o.ref.nx && o.ref.nx === AP.path[AP.k + 1]) {
