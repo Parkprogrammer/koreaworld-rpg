@@ -150,15 +150,27 @@ export function createZeroHitch({ renderer, scene, camera }) {
     return (prewarmMs = +(performance.now() - t0).toFixed(1));
   }
 
-  function createPlaceLabels(...args) {
-    return makeLabels(...args, scene, s => add0.call(scene, s));
+  function createPlaceLabels(places, heightAt, buildings = [], heroes = [], toXZ, regional = () => []) {
+    return makeLabels(places, heightAt, buildings, heroes, toXZ, regional, scene, s => add0.call(scene, s));
   }
 
   function updateLabels(labels, cam = camera, hideAll = false, maxVis = 8, fly = false) {
     if (_wq.length && ++_wf > 90) _wFlush();
-    if (hideAll || !maxVis) { labels.hide(); return 0; }
+    if (!labels?.length) return 0;
+    const cap = hideAll ? 0 : Number.isFinite(maxVis) ? Math.max(0, Math.floor(maxVis)) : 8;
+    if (!cap) { for (const s of labels) s.visible = false; return 0; }
+    // Standalone sprite lists are also used by renderer clients without a place index.
+    if (!labels.update) {
+      const frustum = updateFrustum(cam);
+      let count = 0;
+      for (const s of labels) {
+        s.visible = count < cap && frustum.containsPoint(s.position);
+        if (s.visible) count++;
+      }
+      return count;
+    }
     cam.updateMatrixWorld();
-    return labels.update(cam, maxVis, fly);
+    return labels.update(cam, cap, fly);
   }
 
   function cullChunkDetails(loadedMap, cam = camera, maxD = 520, fast = false) {

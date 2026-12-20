@@ -91,7 +91,7 @@ export function createPlaceLabels(places, heightAt, buildings, heroes, toXZ, reg
   }
   places.forEach(addPlace);
   const labels = [], atlasTextures = [];
-  for (let j = 0; j < 10; j++) {
+  for (let j = 0; j < Math.min(10, points.length); j++) {
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 112;
     const map = new THREE.CanvasTexture(cv);
@@ -119,7 +119,7 @@ export function createPlaceLabels(places, heightAt, buildings, heroes, toXZ, reg
       addPlace({ ...p, name: p.name.split(',')[0], kind: 'landmark' });
     }
     const W = innerWidth, H = innerHeight, small = W < 700 || H < 500;
-    cap = Math.min(cap, small ? 4 : fly ? 10 : 7);
+    cap = Math.min(cap, labels.length, small ? 4 : fly ? 10 : 7);
     const scale = small ? .88 : 1;
     const unit = scale * 2 / (H * cam.projectionMatrix.elements[5]);
     const range = fly ? 5200 : 1500;
@@ -176,5 +176,6 @@ export function createPlaceLabels(places, heightAt, buildings, heroes, toXZ, reg
     }
     return n;
   }
-  return { labels: { update, addPlace, hide: () => labels.forEach(s => { s.visible = false; }) }, atlasTextures };
+  Object.defineProperties(labels, { update: { value: update }, addPlace: { value: addPlace } });
+  return { labels, atlasTextures };
 }

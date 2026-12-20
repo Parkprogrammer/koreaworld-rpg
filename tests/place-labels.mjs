@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { PerspectiveCamera } from 'three';
-import { buildingLabels, createPlaceLabels } from '../src/place-labels.js';
+import { PerspectiveCamera, Scene } from 'three';
+import { createZeroHitch } from '../src/zero-hitch.js';
+import { buildingLabels } from '../src/place-labels.js';
 
 const groups = buildingLabels([
   [0, 0, 80, '한빛아파트 101동'], [20, 0, 90, '한빛아파트 102동'], [40, 0, 70, '한빛아파트 103동'],
@@ -17,9 +18,11 @@ Object.assign(globalThis, {
   document: { createElement: () => ({ getContext: () => context }) },
   window: {}, innerWidth: 1280, innerHeight: 720, Path2D: class {},
 });
-const scene = { children: [] }, regional = [];
-const { labels } = createPlaceLabels([], () => 0, [], [], null, () => regional, scene, s => scene.children.push(s));
+const scene = new Scene(), regional = [];
+
 const cam = new PerspectiveCamera(65, 1280/720, .3, 24000);
+const zh = createZeroHitch({ renderer: null, scene, camera: cam });
+const { labels } = zh.createPlaceLabels([{ name: '구청', x: 0, z: 500, kind: 'campus' }], () => 0, [], [], null, () => regional);
 cam.position.set(0, 28, 0);
 cam.updateMatrixWorld();
 const station = { x: 1300, z: -2600, name: '서울역', kind: 'station' };
@@ -38,6 +41,6 @@ assert.equal(labels.update(cam, 10, true), 0);
 regional.push({ x: -1300, z: -2600, name: '산성', kind: 'l' });
 cam.position.y = 1100;
 assert.ok(labels.update(cam, 10, true) > 0);
-labels.hide();
-assert.ok(scene.children.slice(0, 10).every(s => !s.visible));
+zh.updateLabels(labels, cam, true);
+assert.ok(labels.every(s => !s.visible));
 console.log('Place labels OK');
