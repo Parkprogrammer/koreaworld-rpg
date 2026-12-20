@@ -72,7 +72,9 @@ const shiftJob = o => /음식|서비스|바텐더|경비|청소|운전|판매원
 
 function workHours(n, r) {
   const o = n.occupation || '';
-  if (jobless(o) || n.age >= 70) return null;
+  // 전에는 70세 이상이면 직업이 있어도 일하지 않게 했다 (6명). 그래서 55 ~ 79세 취업 비율이 31%였는데 통계청 경제활동인구조사
+  //   고령층 부가조사(2024년 5월)의 55 ~ 79세 고용률은 59.0%다. 직업이 적힌 사람은 나이와 상관없이 일한다.
+  if (jobless(o)) return null;
   if (/바텐더/.test(o)) return [18, 23.75];
   if (shiftJob(o)) { const s = 9 + Math.floor(r() * 4) * .5; return [s, s + 8.5 + r() * .5]; }
   const s = 8.5 + Math.floor(r() * 3) * .5; return [s, s + 9];
