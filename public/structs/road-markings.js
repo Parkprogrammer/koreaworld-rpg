@@ -576,6 +576,11 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     const {col,detail,pos,uv}=road;
     if(!fitted)openRings({col,detail,pos},portals,limit);
     const data=collect();
+    const streets=data?.streets?.map(([id,i,j,x,z,u,v,dist,keep])=>({
+      side:ways[id],first:ways[i],next:ways[j],x,z,u,v,dist,keep,
+      lo:Infinity,hi:-Infinity,nearest:Infinity
+    }));
+    if(streets)data.approaches=streets;
     for(const ribbon of ribbons) {
       const {start,P,r,n}=ribbon;
       const hw=fitted ? round(5*r.w)*.1 : floor(detail[start]/16)*.1,one=!!r.o;
@@ -688,6 +693,25 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
             }
             const d=dist(x,z,s[0],s[1],s[2],s[3])-s[4]-1.5;
             if(d>=18)return;
+            // The side street meets one kerb. Confirm the same fitted
+            // bus axis on the mesh. Still visit every other road here
+            // so a crossing street can clear the full intersection.
+            if(streets && median?.bus && other && !turn && s[4]<=4.26)for(const e of streets) {
+              if(e.side!==other || abs(e.u*ux+e.v*uz)<.94)continue;
+              const t=(x-e.x)*e.u+(z-e.z)*e.v,l=(z-e.z)*e.u-(x-e.x)*e.v;
+              const offset=l+(nz*e.u-nx*e.v)*(median.target-hw);
+              if(abs(t)>23 || abs(l+e.dist)>e.dist+3 || abs(offset+e.dist)>4)continue;
+              if(abs(l)<3 && (r===e.first || r===e.next)) {
+                e.lo=min(e.lo,t);
+                e.hi=max(e.hi,t);
+                if(abs(t)<e.nearest) {
+                  e.nearest=abs(t);
+                  e.y=pos[3*(a+(n>>1))+1];
+                }
+              }
+              minor=true;
+              return;
+            }
             if(turn)branch=true;
             else if(s[4]<=min(3,r.w*.18) && (!other || other.c>r.c))minor=true;
             else limit=min(limit,d);

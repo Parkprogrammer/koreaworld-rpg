@@ -1,7 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {cycleStrips,platformPads} from './crossing-paint.js';
+import {cycleStrips,platformPads,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -841,6 +841,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
   }
   if(hd.survey?.platforms?.length)platformPads(hd,bands,pads,remove,retire);
+  if(hd.approaches)streetPads(hd.approaches,pads,remove,retire);
   alignCrossings(out,bands);
   if(hd.survey?.bikes?.length)cycleStrips(hd,bands,(x,z,u,v,w,h,adjacent)=>{
     const pending=[],first=out.idx.length;

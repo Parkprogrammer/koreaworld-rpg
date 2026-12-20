@@ -1,9 +1,8 @@
-// Seoul keeps one point per single or split crossing. Associate an A4
-// platform end only when split crossings reach it from both sides,
-// each with two independent B3 bands at the registered location.
+// Seoul keeps one point per single or split crossing. Include a halo so
+// a neighbouring tile's crossing can protect a side street or platform.
 const {abs,hypot,floor,round}=Math;
-export async function platformWalks(registry,lookup) {
-  const out={},cells=new Map();
+export function registeredWalks(registry) {
+  const cells=new Map();
   for(const [x,z,kind] of registry) {
     for(let tx=floor((x-84)/500);tx<=floor((x+84)/500);tx++)
       for(let tz=floor((z-84)/500);tz<=floor((z+84)/500);tz++) {
@@ -12,7 +11,13 @@ export async function platformWalks(registry,lookup) {
         cells.get(key).push([x,z,kind]);
       }
   }
-  for(const [key,city] of cells) {
+  return cells;
+}
+// Associate an A4 platform end only when split crossings reach it from
+// both sides, each with two independent B3 bands at the registered point.
+export async function platformWalks(registry,lookup) {
+  const out={};
+  for(const [key,city] of registeredWalks(registry)) {
     if(city.filter(([,,kind])=>/^이단/.test(kind)).length<2)continue;
     const [tx,tz]=key.split(',').map(Number);
     const hd=await lookup({tx,tz});

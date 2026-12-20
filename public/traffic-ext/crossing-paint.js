@@ -34,6 +34,34 @@ export function cycleStrips(hd,bands,paint) {
   }
 }
 
+// At an outward T the worker can infer two crossings of the avenue
+// facing away from the node. Retire only the matched pair of long
+// estimates. A short explicit crossing or a lone pad keeps both sides.
+export function streetPads(approaches,pads,remove,retire) {
+  for(const {x,z,u,v,first,next,lo,hi,nearest,y,keep} of approaches) {
+    if(keep || !first || !next || lo> -3 || hi<3 || nearest>4)continue;
+    const pair=[];
+    for(const pad of pads) {
+      const {dx,dz,hw}=pad,dot=dx*u+dz*v;
+      if(remove.has(pad.i) || abs(dot)<.95)continue;
+      const X=pad.x+1.8*dx-x,Z=pad.z+1.8*dz-z,t=X*u+Z*v,s=Z*u-X*v;
+      if(abs(t)>12 || abs(s)>hw+1 || abs(pad.y+1.8*pad.dy-y)>.75+.06*abs(t))continue;
+      if(pad.len<6) {
+        pair.length=0;
+        break;
+      }
+      const side=+(t>0);
+      if(abs(s)>1.5 || t*dot<5 || abs(t)>11 || abs(hw-(side?next:first).w/2)>1.8)continue;
+      if(pair[side]) {
+        pair.length=0;
+        break;
+      }
+      pair[side]=pad;
+    }
+    if(pair[0] && pair[1])for(const pad of pair)retire(pad);
+  }
+}
+
 // A central bus stop often has a side street beside it. Mapped street
 // ends and the sidewalk stream can both infer extra crosswalks there.
 // Require two registered crossings at the platform and a pair of bands

@@ -11,7 +11,8 @@ import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
 import { STATIONS, SAMSEONG, PLATFORM_WALKS } from '../public/structs/station-paint.js';
-import { platformPads } from '../public/traffic-ext/crossing-paint.js';
+import { platformPads, streetPads } from '../public/traffic-ext/crossing-paint.js';
+import { throughStreets } from '../scripts/lib/through-streets.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
@@ -591,7 +592,7 @@ for(const mesh of samseong) {
   mesh.geometry.dispose();
   mesh.material.dispose();
 }
-function checkBus(pair,roads,from=-Infinity,to=Infinity) {
+function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   let probes=0;
   const surfaces=roads.map(road=>{
     const g=new BufferGeometry();
@@ -632,7 +633,34 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
     }
   }
   for(const m of surfaces){m.geometry.dispose();m.material.dispose();}
-  assert.ok(probes>=160,'both sides of a surveyed bus median');
+  assert.ok(probes>=minProbes,'both sides of a surveyed bus median');
+}
+// Only an outward T with a measured through median can keep the full
+// lane mask. A register point or stop protects even an unpainted walk.
+{
+  const main=[r([-25,0,0,0],2),r([0,0,25,0],2)];
+  const side={...r([0,0,0,30],0,6),c:4};
+  const hd={survey:{medians:[[.4,3,-16,-6,16,-6]]},crossings:[],stops:[]};
+  const streets=(p=side,d=hd,city=[])=>throughStreets([...main,p],d,city);
+  assert.equal(streets()[0].at(-1),0);
+  assert.deepEqual(streets({...side,pts:[0,0,0,-30]}),[]);
+  assert.deepEqual(streets(side,{...hd,survey:{medians:[[.4,3,-16,-6,-1,-6],[.4,3,1,-6,16,-6]]}}),[]);
+  assert.equal(streets(side,hd,[[9,1]])[0].at(-1),1);
+  assert.equal(streets(side,{...hd,stops:[[12,-4,12,6]]})[0].at(-1),1);
+  assert.equal(streets(side,{...hd,crossings:[[9,0,1,0,6,2]]})[0].at(-1),1);
+  const mouth={x:0,z:0,u:1,v:0,first:main[0],next:main[1],lo:-8,hi:8,nearest:1,y:4};
+  const pads=[-1,1].map(dx=>({i:dx,x:6*dx,z:0,dx,dz:0,hw:7,len:12.2,y:4,dy:0}));
+  function retired(rows=pads,changes={}) {
+    const gone=[];
+    streetPads([{...mouth,...changes}],rows,new Set(),p=>gone.push(p.i));
+    return gone;
+  }
+  assert.deepEqual(retired(),[-1,1]);
+  assert.deepEqual(retired([pads[0]]),[]);
+  assert.deepEqual(retired([...pads,{...pads[1],len:3.6}]),[]);
+  assert.deepEqual(retired([pads[0],{...pads[1],y:9}]),[]);
+  assert.deepEqual(retired(pads,{keep:1}),[]);
+  assert.deepEqual(retired(pads,{lo:1}),[]);
 }
 // The central lanes west of the Sinchon platforms were missing even
 // where the A4 polygons show neither a platform nor a traffic island.
@@ -706,6 +734,15 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
   mesh.material.dispose();
   const west=survey.medians.find(p=>Math.hypot(p[2]+3799,p[3]-1187)<2);
   checkBus(west,[road],-3845,-3806);
+  for(const [start,n] of [[-3888,85],[-3774,55],[-3786,60]]) {
+    const section=survey.medians.find(p=>Math.abs(p[2]-start)<.5 && Math.abs(p[3]-1170)<35);
+    checkBus(section,[road],-Infinity,Infinity,n);
+  }
+  const east=r=>liveWalks(r).filter(p=>Math.hypot(p.x+3778,p.z-1196)<28);
+  assert.equal(east(road).length,1,'only the side street crosses east of the platform');
+  assert.ok(east(road)[0].w<3.6);
+  const missing=await build(-8,2,{hd:{...hd,survey:{...survey,medians:[]}}});
+  assert.equal(east(missing).length,5,'unconfirmed street ends retain the original estimates');
 }
 // A double zebra west of Gwanghwamun. Both yellow lines and the blue
 // line must stop. Asphalt must continue through the gap in the 501s.

@@ -1,6 +1,6 @@
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
-import {STATIONS,SAMSEONG} from './station-paint.js';
+import {STATIONS,SAMSEONG,SIDE_STREETS} from './station-paint.js';
 
 // East edge of the A4 footway on Sejong-daero, shared by the curb
 // mesh and the adjacent lane count. Never extend beyond the survey.
@@ -219,6 +219,9 @@ export function forkEdges(hd,ch) {
     marks={...(marks||hd),station};
     if(station.works)samseong(marks,station.works);
   }
+  const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
+  if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
+    marks={...(marks||hd),streets:streets.slice(1)};
   return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks};
 }
 
@@ -292,11 +295,11 @@ export const MEDIANS={
     -3338.5,6447.7,.0418855,-.9991224,55,2,
     [[11.4,77.717,-3.488,.0041417,7.303,0,3],[109.117,156.484,-1.171,-.022663,7.345,0,3]],0]}
 };
-export function medianSignature(ch,hd) {
+function geometrySignature(ch,layers) {
   let h=0;
   for(const r of ch.roads)
     h=Math.imul(h^paintKey(r.c,r.w,r.flags,r.pts),16777619);
-  for(const a of [hd.stops,hd.crossings,hd.bumps,hd.lanes]) {
+  for(const a of layers) {
     if(!a)return;
     for(const row of a) {
       if(!row)return;
@@ -305,11 +308,18 @@ export function medianSignature(ch,hd) {
   }
   return h>>>0;
 }
+export function medianSignature(ch,hd) {
+  return geometrySignature(ch,[hd.stops,hd.crossings,hd.bumps,hd.lanes]);
+}
 // Do not discard measured walking routes because a distant lane style
 // has changed. Stops and crossing shapes are part of the fit. The two
 // yellow endpoints at a U-turn are checked separately when used.
 export function stationSignature(ch,hd) {
-  return medianSignature(ch,{stops:hd.stops,crossings:hd.crossings,bumps:[],lanes:[]});
+  return geometrySignature(ch,[hd.stops,hd.crossings]);
+}
+export function streetSignature(ch,hd) {
+  return geometrySignature(ch,[hd.stops,hd.crossings,hd.survey?.medians,
+    hd.border?.filter(p=>p.length===4)||[]]);
 }
 function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
   if(windows && extra==null)return;
