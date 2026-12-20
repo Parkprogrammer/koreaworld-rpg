@@ -614,6 +614,11 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
     assert.equal(ci.current?.kind, 'restFood'); assert.equal(ci.current.label, J.t.restFood);
     await ci.run(ci.current); const rows = all('ci-row').map(r => r.children.map(c => c.textContent).join(' ')).join(' ');
     assert.ok(rows.includes('호두과자') && rows.includes('5,400') && rows.includes('11,500'), rows);
+    // 마지막 줄은 잠깐 쉬어 가기(졸음운전 예방 안내 + 생활 행동 reststop: 기력 회복)
+    const brk = all('ci-row').at(-1), ev = [], de = globalThis.dispatchEvent; globalThis.dispatchEvent = e => ev.push(e);
+    assert.equal(brk.children[0].textContent, J.t.restBreak); await brk.onclick(); globalThis.dispatchEvent = de;
+    assert.equal(toasts.at(-1), J.t.restBreakTip); assert.equal(ev[0]?.type, 'koop:act'); assert.equal(ev[0].detail.fx, 'reststop');
+    assert.ok(JSON.parse(fs.readFileSync('public/data/life.json', 'utf8')).acts.reststop[0].ene > 0);
     ci.close(); delete scene0.userData.restLots; st.pos.x = p0.x; st.pos.z = p0.z; }
   wallet.addWon = addWon;
 }
