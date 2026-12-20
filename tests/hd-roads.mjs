@@ -79,37 +79,6 @@ for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   assert.ok(Math.abs(u)<.01 && Math.abs(v)>.999 && w>11 && h>1.1 && h<1.3);
   assert.ok(square.crossings.some(([x,z])=>Math.hypot(x-X,z-Z)<.1),'measured pedestrian neighbour');
 }
-// Walk every cell boundary, including old packs with no cycle crossings.
-// No extra network request for the supplement, even on a cold load.
-{
-  const {ids,totals}=JSON.parse(fs.readFileSync(file('data/hd-guides/index.json')));
-  const computed={guides:0,bus:0,turns:0,bikes:0};
-  for(const [id,revision] of Object.entries(ids)) {
-    const data=fs.readFileSync(file('data/hd-guides/'+id+'.bin'));
-    assert.equal(createHash('sha256').update(data).digest('hex').slice(0,10),revision);
-    const count=data.readUInt16LE(4);
-    let offset=6+count*6,hasBikes=false;
-    for(let i=0;i<count;i++) {
-      assert.equal(offset,data.readUInt32LE(8+i*6));
-      const end=i+1<count ? data.readUInt32LE(14+i*6) : data.length;
-      assert.ok(end>offset && end<=data.length);
-      while(offset<end) {
-        const k=data[offset],n=data[offset+1];
-        assert.ok(k<=3 && n>=2);
-        if(k===3) {
-          assert.equal(n,4);
-          hasBikes=true;
-        }
-        computed[['guides','bus','turns','bikes'][k]]++;
-        offset+=2+n*4;
-      }
-      assert.equal(offset,end);
-    }
-    assert.equal(data.toString('ascii',0,4),hasBikes?'HGP2':'HGP1');
-  }
-  assert.deepEqual(computed,totals);
-}
-
 // The real worker must transfer the updated arrays, including on the
 // first chunk built after init. Never leave detached sidewalk views.
 let msg;

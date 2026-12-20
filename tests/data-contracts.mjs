@@ -232,13 +232,13 @@ assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
-const features={guides:0,bus:0,turns:0};
+const features={guides:0,bus:0,turns:0,bikes:0};
 assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
   Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
 for(const [id,rev] of Object.entries(guidePacks)) {
   assert.match(id,/^-?\d+_-?\d+$/);
   const b=read('public/data/hd-guides/'+id+'.bin');
-  assert.equal(b.toString('ascii',0,4),'HGP1');
+  let hasBikes=false;
   assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
   const n=b.readUInt16LE(4);
   assert.ok(n>0 && n<=1024);
@@ -250,12 +250,21 @@ for(const [id,rev] of Object.entries(guidePacks)) {
     prev=cell;
     while(p<end) {
       const style=b[p++],count=b[p++];
-      assert.ok(style<3 && count>=2);
-      features[['guides','bus','turns'][style]]++;
+      assert.ok(style<=3 && count>=2 && p+4*count<=end);
+      if(style===3) {
+        hasBikes=true;
+        assert.equal(count,4);
+        const [x,z,X,Z,u,v,w,h]=Array.from({length:8},(_,i)=>b.readInt16LE(p+2*i));
+        assert.ok(Math.hypot(x-X,z-Z)<450,'adjoining bands within 9 m');
+        assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit axis');
+        assert.ok(w>=200 && w<=3200 && h>=44 && h<=190 && w+1>=2*h);
+      }
+      features[['guides','bus','turns','bikes'][style]]++;
       p+=4*count;
     }
     assert.equal(p,end);
   }
+  assert.equal(b.toString('ascii',0,4),hasBikes?'HGP2':'HGP1');
 }
 assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');
