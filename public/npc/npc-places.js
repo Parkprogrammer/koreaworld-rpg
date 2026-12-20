@@ -178,6 +178,9 @@ export const BREATH = [8, -4], BR_EX = .45;
 export const REST_R = 260, REST_WALK = 8, REST_STAND = 5;
 // 주유소 직원(ex 안 주유소 장면): 플레이어 FUEL_R m 안 앞마당, 간판 찾는 거리 FUEL_SIGN m, 첫째 근무 FUEL_H, 둘째 FUEL_H2(추정)
 export const FUEL_R = 150, FUEL_SIGN = 45, FUEL_H = [6, 22], FUEL_H2 = [8, 20];
+// 농부(ex 안 농기계 장면): 플레이어 FARMER_R m 안 세워 둔 트랙터 옆, 농사 비율(farmWork) x FARMER_K 몫(추정)에 한 명.
+// 65세 이상 몫 FARM_OLD: 2025 농림어업총조사 농가인구 250만 7천 명 중 128만 5천 명 51.3 %
+export const FARMER_R = 120, FARMER_K = .5, FARM_OLD = .513;
 export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BREATH[0] - BREATH[1]));
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
 // 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
@@ -751,6 +754,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           const sd = j ? -1 : 1, lx = sd * 2.85 * (q.sd || 1), lz = (j ? 1.6 : -1.6) * (q.sl || 1), x = q.x + lx * c + lz * sn, z = q.z - lx * sn + lz * c;
           out.push({ i: 'fs:' + q.key + ':' + j, a: ar[4], x, z, y: atan2(sd * c, -sd * sn), ac: 'work_focus', wv: (u >>> 4) % 3 ? 0 : 1e9 });
         }
+      }
+      // 농사철 농부(traffic-ext/farm-vehicles.js __game.farmVehicles near, fw): 세워 둔 트랙터 옆에서 일하는 사람 한 명. 낮, 농사철, 비와 눈, 폭염 낮,
+      //   명절은 farmWork, farmHol이 이미 fw에 담음(밤이면 0). 트랙터마다 해시가 fw x FARMER_K 아래일 때만. 어르신 몫은 농가인구 고령 비율(FARM_OLD)
+      const FV = G0?.farmVehicles, fwk = (FV?.fw || 0) * FARMER_K;
+      if (fwk > 0) for (const [, x0, z0, yaw, kd] of FV.near || []) {
+        if (kd || hypot(x0 - px, z0 - pz) > FARMER_R) continue;
+        const id = 'fm:' + (x0 | 0) + ',' + (z0 | 0), q = hs(id); if ((q % 1000) / 1000 >= fwk) continue;
+        const sd = q & 1 ? 1 : -1, c = cos(yaw), sn = sin(yaw), lx = sd * 2.4, lz = ((q >>> 3) % 3 - 1) * .8, x = x0 + lx * c + lz * sn, z = z0 - lx * sn + lz * c;
+        out.push({ i: id, a: ar[((q >>> 6) % 1000) / 1000 < FARM_OLD ? 7 + ((q >>> 16) & 1) : 4], x, z, y: atan2(x0 - x, z0 - z), ac: 'work_focus' });
       }
       // 평일 오전, 오후 커피 타임(K.cof): 바닥 면적 K.cfA㎡ 이상 큰 상업 건물(오피스로 추정) 앞 보도에 직장인 2~4명이 둥글게 서서
       // 잠깐 이야기한다 (일부 휴대폰). 15분마다 바뀌고 최대 K.cfMax무리. 아파트 단지(종류 1, 큰 바닥) 앞에는 작업복 차림 경비원 한 명(K.grd 시간)
