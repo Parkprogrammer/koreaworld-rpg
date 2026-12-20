@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { snapshot } from '../bridge.mjs';
-import { regions, nation, residents } from './nation.mjs';
+import { regions, nation, residents, lifeAt } from './nation.mjs';
 import { shift } from './shift.mjs';
-import { accrue, paidIv, noteAdvance, workPay } from '../../../public/npc/life-pay.js';
+import { accrue, paidIv, noteAdvance, workPay, minWageAt } from '../../../public/npc/life-pay.js';
 
 const root = new URL('../../../public/', import.meta.url);
 const menu = JSON.parse(readFileSync(new URL('data/city-interact.json', root)));
@@ -67,15 +67,20 @@ export async function compareShifts(browser, url) {
 
 export function replayAll() {
   const seen = new Set();
-  let worked = 0;
+  const midnight = Date.parse('2027-01-01T00:00:00+09:00');
+  let worked = 0, changed = 0;
   for (const region of regions) for (const n of residents(region.key, now)) {
     assert.ok(!seen.has(n.uuid), 'citizen shared across areas');
     seen.add(n.uuid);
+    const past = lifeAt(n, 10, midnight-1), next = lifeAt(n, 10, midnight);
+    assert.equal(next.hourlyWon, Math.max(past.hourlyWon, minWageAt(midnight)));
+    if (next.firstHourEstimate != null) assert.equal(next.hourlyWon, next.firstHourEstimate);
+    if (next.hourlyWon !== past.hourlyWon) changed++;
     const work = n.plan?.find(t => t[2] === 'work_focus' && t[1] - t[0] >= 1);
     if (!work) continue;
     const [a,b] = work, ls = memory();
     const first = accrue({ hrs: 0, h: a }, a + 1, b-a);
-    noteAdvance(workPay(n,first.hrs).won, ls, 'work', first.iv);
+    noteAdvance(workPay(n,first.hrs,now).won, ls, 'work', first.iv);
     const old = first.iv.map(span => span.map(t => +t.toFixed(3)));
     for (const pd of [paidIv('work', ls), old]) {
       const next = accrue({ hrs: 0, h: a, pd }, a + 1, b-a);
@@ -86,6 +91,7 @@ export function replayAll() {
   const full = nation(sample);
   assert.equal(full.count, seen.size);
   assert.ok(worked > 0);
+  assert.ok(changed > 0 && changed < seen.size, 'hourly estimates follow the replay date');
   assert.equal(provinces.length, 17);
   assert.deepEqual(new Set(full.economy.map(r => r.sido)), new Set(provinces));
   assert.deepEqual(full.national, snapshot(sample).economy);
@@ -102,6 +108,7 @@ export function replayAll() {
   assert.equal(weekEnd.kst.rest, true);
   assert.equal(weekEnd.kst.hour, 0);
   console.log('[PASS]', regions.length, 'areas,', seen.size, 'synthetic roles,', worked, 'wage replays per ledger format');
+  console.log('[PASS]', changed, 'hourly estimates changed at midnight KST');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

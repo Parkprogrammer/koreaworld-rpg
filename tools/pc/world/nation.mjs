@@ -38,12 +38,12 @@ export function residents(key, utcMs) {
   });
 }
 
-export function lifeAt(n, hour) {
+export function lifeAt(n, hour, utcMs) {
   const block = planAt(n, hour);
   const point = block && n.anchors[block[3]];
   return { id: n.uuid, job: n.occupation, activity: block?.[2] ?? null,
     planTarget: point && Number.isFinite(point.lat) && Number.isFinite(point.lon) ? [point.lat,point.lon] : null,
-    hourlyWon: hourly(n), firstHourEstimate: block?.[2] === 'work_focus' ? workPay(n,1).won : null };
+    hourlyWon: hourly(n,utcMs), firstHourEstimate: block?.[2] === 'work_focus' ? workPay(n,1,utcMs).won : null };
 }
 
 export function nation(input) {
@@ -58,7 +58,7 @@ export function nation(input) {
       const type = planAt(n, hour)?.[2] || 'unscheduled';
       activities[type] = (activities[type] || 0) + 1;
     }
-    return { ...r, count: list.length, activities, example: lifeAt(list[0],hour) };
+    return { ...r, count: list.length, activities, example: lifeAt(list[0],hour,utcMs) };
   });
   const economy = national.gus.flatMap((sido,i) => province == null || province === sido
     ? [{ sido, ...guView(national, st, i) }] : []);
