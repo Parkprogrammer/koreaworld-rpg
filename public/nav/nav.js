@@ -150,13 +150,13 @@ const KC = [1.25, 4.5, 1, 1.05]; // 땅, 차도, 보도, 횡단보도 판
 const cellCost = (g, id) => g.cost ? g.cost[id] * .05 : KC[g.kind[id]];
 // 늦게 재는 땅 높이와 물: 처음 볼 때 heightAt, coverAt을 부르고 물이면 막는다
 function hAt(g, id) {
-  let h = g.hgt[id];
-  if (h !== h) {
-    const i = id % g.nx, x = g.x0 + i * g.C, z = g.z0 + (id - i) / g.nx * g.C, G = g.G;
-    h = g.hgt[id] = G?.heightAt ? G.heightAt(x, z) : 0;
-    if (!g.kind[id] && G?.coverAt && G.coverAt(x, z) === 3) g.blk[id] = 1;
-  }
-  return h;
+  const h = g.hgt[id];
+  if (h === h) return h;
+  const i = id % g.nx, x = g.x0 + i * g.C, z = g.z0 + (id - i) / g.nx * g.C, G = g.G;
+  g.hgt[id] = G?.heightAt ? G.heightAt(x, z) : 0;
+  if (!g.kind[id] && G?.coverAt && G.coverAt(x, z) === 3) g.blk[id] = 1;
+  // Use the same stored precision for the first search and every replan.
+  return g.hgt[id];
 }
 // 횡단보도와 교차로 자료 (한 번만 받는다. 서울 25개구 범위 안에서만 적용)
 const SEOUL_NAV_R = 26000;

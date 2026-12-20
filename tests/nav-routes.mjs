@@ -41,6 +41,16 @@ for (const [x, z] of [[34, 33], [33, 34]]) {
   assert.ok((await route(corner, 15, 15, 55, 55)).pts.length > 2);
 }
 
+// A lazy height sample just below the grade limit rounds up in Float32.
+const ledge = room();
+ledge.G = { heightAt: x => x < 30 ? 100 : 100.7999999 };
+ledge.hgt.fill(NaN);
+ledge.blk.fill(1);
+ledge.blk.fill(0, 36 * ledge.nx, 37 * ledge.nx);
+const first = await route(ledge), repeat = await route(ledge);
+assert.equal(first.ok, false);
+assert.deepEqual(first.pts, repeat.pts);
+
 // An unloaded chunk may keep its route. A new bake at the same key may not.
 const byChunk = new Map([['60,60', []]]), collider = { byChunk, _p: new Map(), extra: [] };
 const world = { ...G, streamer: { collider } };
