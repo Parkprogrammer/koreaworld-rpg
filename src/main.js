@@ -99,7 +99,10 @@ try {
   }
   // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 public/data/npc/spawn-pool.json에서 고른 역 출구 앞 보도). 없으면 서울대입구역
   const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
-  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * 3.2 - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * 3.2 - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  // Only station exits need a setback. Reapplying it to a saved position
+  // moved a returning citizen north on every load. Keep collision recovery.
+  const setback = bs?.cont ? 0 : 3.2;
+  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
   await step(UI.st[2], .72);
   P.set(spawn.x + 18, 0, spawn.z + 6);
   await streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));

@@ -771,7 +771,9 @@ export function create(X) {
   const saveCont = () => { try {
     const p = G()?.st?.pos;
     if (!life || life.online || !p || S.disposed || !Number.isFinite(p.x)) return;
-    const [lat, lon] = toLL(p.x, p.z);
+    // Memory locations default to four decimals. Resuming needs the
+    // actual pavement, including when the player returns from a PC trip.
+    const [lat, lon] = toLL(p.x, p.z, 6);
     svJ(CONT_KEY, { u: life.n.uuid, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: +(S.simClockH ?? effH()).toFixed(3), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
   } catch {} };
   // T 키, 시계 누르기, 하늘 바꾸기 메뉴는 모두 env.cycleTod 를 부른다: 깃든 동안은 그 사람의 시계를 앞당긴다 (skipBand)
