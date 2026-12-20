@@ -124,7 +124,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     const col = streamer?.collider,
       extra = col?.extra;
     const cover = (t) => {
-      if (t) ctx.drawImage(t.c, (t.x0 - x) * ppm, (t.z0 - z) * ppm, t.cw * t.step * ppm, t.ch * t.step * ppm);
+      if (t) ctx.drawImage(t.night || t.c, (t.x0 - x) * ppm, (t.z0 - z) * ppm, t.cw * t.step * ppm, t.ch * t.step * ppm);
     };
     cover(overview);
     cover(local);

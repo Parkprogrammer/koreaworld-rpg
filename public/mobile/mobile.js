@@ -240,6 +240,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
       else btnBoost.removeAttribute('aria-pressed');
     }
     const dr = m === 'drive', fl = m === 'fly', wheel = drive.show(dr && !air);
+    rootEl.dataset.mode = m;
     btnAuto.hidden = dr && air;
     lab(btnAuto, dr ? '🎯 자동 운전' : '🎯 자동 비행');
     lab(btnCar, dr ? '🚶 내리기' : '🚗 차'); btnCar.classList.toggle('accent-car', dr);

@@ -153,6 +153,10 @@ for (const { p: Q } of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/h
     }
 }
 
+// Interchanges fitted to the surveyed road plan cut their own ground through the levee: scripts/fit-yeoui-interchange.mjs
+// (Yeouiharyu split, merge and portals) and scripts/fit-mangwon-underpass.mjs (Mangwon passage, rings). Leave those cuts as fitted.
+const FIT_CUTS = [[-6250, -5880, 3560, 3930], [-7430, -7070, 910, 1370]];
+const fitCut = g => { const x = gx0 + (g % nx) * CELL, z = gz0 + Math.floor(g / nx) * CELL; return FIT_CUTS.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d); };
 // ── elevated roads: no levee under a viaduct deck (the deck height follows the ground around it in the worker, so raising the
 //   ground under it would only eat the headroom). Kept clear: bridge road points farther than LANDING m from every point where a
 //   bridge piece meets a ground road (its landings, where the deck is low and meets the raised road), out to the deck edge + 6 m.
@@ -405,7 +409,7 @@ const PROT = A.find(a => a.startsWith('--protect-out='))?.slice(14);
 if (PROT) {
   const out = [];
   // only vertices the apply step below may raise (kept building, deck and water vertices are never raised, so lowering them is safe)
-  for (let g = 0; g < N; g++) if (V[g] && T[g] > -Infinity && !bldMask[g] && !deckMask[g] && !(deckNear[g] && !BAND[g]) && !(isW3(g) && !CREST[g]) && !lowKept(g)) out.push(gx0 + (g % nx) * CELL, gz0 + Math.floor(g / nx) * CELL, ...(A.includes('--protect-h') ? [Math.round(T[g])] : []));
+  for (let g = 0; g < N; g++) if (V[g] && T[g] > -Infinity && !bldMask[g] && !fitCut(g) && !deckMask[g] && !(deckNear[g] && !BAND[g]) && !(isW3(g) && !CREST[g]) && !lowKept(g)) out.push(gx0 + (g % nx) * CELL, gz0 + Math.floor(g / nx) * CELL, ...(A.includes('--protect-h') ? [Math.round(T[g])] : []));
   // --protect-h: x, z, profile height (dm) triples, for smooth-road-profiles (it may move them, but never below the profile)
   fs.writeFileSync(PROT, JSON.stringify(out));
   console.log(`[han-levee] protect list ${out.length / (A.includes('--protect-h') ? 3 : 2)} vertices -> ${PROT}`);
@@ -414,10 +418,11 @@ if (PROT) {
 
 // ── apply ──
 const list = [];
-let keptB = 0, keptL = 0, keptD = 0, keptW = 0, maxR = 0, nGrass = 0;
+let keptB = 0, keptL = 0, keptD = 0, keptW = 0, keptF = 0, maxR = 0, nGrass = 0;
 for (let g = 0; g < N; g++) {
   if (!V[g] || T[g] === -Infinity || T[g] <= H[g]) continue;
   if (bldMask[g]) { keptB++; continue; }
+  if (fitCut(g)) { keptF++; continue; }
   if (lowKept(g)) { keptL++; continue; }
   if (deckMask[g] || deckNear[g] && !BAND[g]) { keptD++; continue; } // near a deck only road bands rise (smooth deck datum)
   const w = isW3(g);

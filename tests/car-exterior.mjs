@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { finishCar, fleetBrake } from '../src/fleet/exterior.js';
 import { loadFleetPack, loadTrafficPack, parkedGeometry, create } from '../src/fleet/models.js';
-import { parseGlbGeometries } from '../src/glb-lite.js';
 import { setFleetSpecs } from '../src/fleet/specs.js';
 import { minifyGLSLInCode, minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
 
@@ -47,15 +46,7 @@ for (const [key, id, finish] of JSON.parse(read('data/traffic-meta.json')).agent
   finishCar(mat(), g, 'traffic-' + key);
   check([g], key);
 }
-for (const suffix of ['', '-2']) {
-  const buf = await (await fetch('models/seoul-traffic' + suffix + '.glb')).arrayBuffer();
-  for (const [key, g] of Object.entries(parseGlbGeometries(buf))) {
-    const m = mat();
-    finishCar(m, g, 'traffic-' + key);
-    if (['bus', 'police', 'firetruck', 'truck'].includes(key)) assert.ok(!g.attributes.aCoat, 'non-car unchanged');
-    else check([g], 'GLB ' + key);
-  }
-}
+// Street cars have no near GLB since 2026-12-19: the traffic-pack geometry above is what is seen at every distance.
 
 // The production plugin trims GLSL literals, including trailing newlines. Keep directives on their own lines.
 const src = fs.readFileSync(new URL('../src/fleet/exterior.js', import.meta.url), 'utf8');

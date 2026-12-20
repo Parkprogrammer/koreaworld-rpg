@@ -1,3 +1,4 @@
+import { garagePicker } from '../ui/transport.js';
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 통합 차량, 항공 플릿 & 낙하산 매니저
 import { wheelRig } from './fleet-wheels.js';
@@ -285,15 +286,21 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   function toggleGarage(force) {
     garageOpen = force != null ? !!force : !garageOpen;
-    if (garageOpen) FleetModels.loadFleetFull().catch(() => {}); // 차고를 열면 다른 차들을 미리 받는다
+
     if (garageEl) { garageEl.style.display = garageOpen ? 'flex' : 'none'; if (garageOpen && D.pointerLockElement) D.exitPointerLock(); }
+    if (garageOpen) picker?.show(currentId); else picker?.hide();
     return garageOpen;
   }
 
+  let picker;
   const listEl = garageEl?.querySelector(FC[16]);
   if (listEl) {
     listEl.innerHTML = FLEET_ORDER.map(id => { const s = FleetSpecs[id]; return fmt(UI.fltCard, { i: id, c: s.icon, n: s.name, d: s.desc }); }).join('');
-    listEl.onclick = e => { const b = e.target.closest(FC[17]); if (!b) return; selectVehicle(b.dataset.veh); toggleGarage(false); if (st.mode !== 'drive') onModeChange?.('summon'); b.blur(); };
+    picker = garagePicker(listEl.parentNode, listEl, FleetSpecs, id => {
+      selectVehicle(id);
+      toggleGarage(false);
+      if (st.mode !== 'drive') onModeChange?.('summon');
+    }, () => FleetModels.loadFleetFull(), disposeObject3D);
   }
   const fb = D.getElementById(FC[18]), cb = D.getElementById(FC[19]);
   if (fb) fb.onclick = () => { toggleGarage(); fb.blur(); };
@@ -306,7 +313,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     get paraOpen() { return paraOpen; }, get garageOpen() { return garageOpen; }, get sirenOn() { return sirenOn; },
     model: id => (FleetSpecs[id] ? id === FC[5] ? createPlane() : id === FC[6] ? createHeli() : FleetModels.create(id) : null),
     selectVehicle, toggleGarage, toggleSiren, deployParachute, stowParachute, updateParachuteMotion, update,
-    dispose() { scene.remove(root); damage.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
+    dispose() { picker?.hide(); scene.remove(root); damage.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
   };
 }
 return { createFleetManager };

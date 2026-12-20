@@ -85,7 +85,7 @@ function makeBadgeTex() {
   return cTex(cv);
 }
 
-function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
+function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
@@ -441,16 +441,44 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   };
   const getNearestStation = (x, z, md = Infinity) => { const b = nearestSt(x, z, md); return b ? { station: b, dist: nsD } : null; };
 
-  const prEl = mkEl('div', { id: SI[0], onclick: () => (cutOn ? toggleCutawayPlatform(false) : nearSt && toggleCutawayPlatform(nearSt)) }, D.body); prEl.style.display = 'none';
+  const local = s => globalThis.__i18n?.tr?.(s) ?? s;
+  const stationName = st => fmt(local('{n}역'), { n: st.labelName });
+  const lineNames = st => st.lines.map(lineLbl).join(', ');
+  const platformLabel = () => local(cutOn ? '승강장 닫기' : '승강장 보기');
+  const togglePlatform = () => toggleCutawayPlatform(cutOn ? false : nearSt);
+  const prEl = mkEl('div', { id: SI[0] }, D.body);
+  prEl.style.display = 'none';
   const mEl = mkEl('div', { id: SI[1], innerHTML: M.modalHtml }, D.body);
   const $ = s => mEl.querySelector(s), lBar = $(SI[2]), svgE = $(SI[3]), lstE = $(SI[4]);
-  $(SI[5]).onclick = () => toggleModal(false); $(SI[6]).onclick = () => { toggleModal(false); toggleCutawayPlatform(actSt); };
+  const closeBtn = $(SI[5]), platformBtn = $(SI[6]);
+  closeBtn.onclick = () => toggleModal(false);
+  platformBtn.onclick = () => {
+    toggleModal(false);
+    toggleCutawayPlatform(cutOn ? false : nearD < 45 ? nearSt : actSt);
+  };
+  function showPrompt(st, compact, touch) {
+    if (!compact) {
+      prEl.onclick = togglePlatform;
+      prEl.textContent = fmt(META[touch ? 'promptT' : 'prompt'], { n: st.labelName, ls: st.lines.map(lineLbl).join(',') });
+      return;
+    }
+    prEl.onclick = null;
+    prEl.textContent = '';
+    const name = stationName(st);
+    const platform = mkEl('button', { type: 'button', textContent: name, onclick: togglePlatform }, prEl);
+    platform.title = name + ' (' + lineNames(st) + ') ' + platformLabel();
+    platform.setAttribute('aria-label', platform.title);
+    const map = mkEl('button', { type: 'button', onclick: () => toggleModal(true) }, prEl);
+    mkEl('kbd', { textContent: 'U' }, map);
+    mkEl('span', { textContent: local('노선도') }, map);
+  }
   mEl.onclick = e => { if (e.target === mEl) toggleModal(false); };
   const sInp = mkEl('input', { className: SI[7], placeholder: M.searchPh, oninput: () => { sQ = sInp.value; renderM(); } });
   const stByN = n => stations.find(s => s.name === n || s.id === n);
   function rideTo(tg, cut = false) {
     const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
+    globalThis.__koopSfx?.cue?.('subway_arrive', .55); // 열차 도착과 문 열림(public/sfx, 효과음을 켰을 때만)
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
     onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;
@@ -461,6 +489,36 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       mkEl('button', { className: SI[8] + (selL === ln.id ? ' on' : ''), textContent: ln.name, onclick: () => { selL = ln.id; pills(); renderM(); } }, lBar).style.background = ln.color;
     lBar.appendChild(sInp);
   };
+  const mapWrap = svgE.parentElement;
+  const focusStation = mkEl('div', {className:'sm-focus'}, mapWrap);
+  const mapTools = mkEl('div', {className:'sm-controls'}, mapWrap);
+  let zoom = 1, chosen = null;
+  function frameStation() {
+    const dot = svgE.querySelector('[data-stn].chosen');
+    const w = 560 / zoom, h = 440 / zoom;
+    const x = dot ? +dot.getAttribute('cx') : 280, y = dot ? +dot.getAttribute('cy') : 220;
+    svgE.setAttribute('viewBox', [Math.max(0,Math.min(560-w,x-w/2)),Math.max(0,Math.min(440-h,y-h/2)),w,h].join(' '));
+  }
+  for (const [label, scale] of [['확대',2],['축소',.5],['전체',0]]) {
+    mkEl('button',{type:'button',textContent:label,onclick:()=>{
+      zoom = scale ? Math.min(8, Math.max(1,zoom*scale)) : 1;
+      frameStation();
+    }},mapTools);
+  }
+  function highlight(s, scroll) {
+    chosen = s;
+    for (const node of mEl.querySelectorAll('.chosen')) node.classList.remove('chosen');
+    focusStation.textContent = s ? stationName(s) + '　' + lineNames(s) : local('검색 결과가 없습니다');
+    if (s) {
+      const row = [...lstE.children].find(el=>el.dataset.station===s.id);
+      row?.classList.add('chosen');
+      if (row && scroll) lstE.scrollTop += row.getBoundingClientRect().top - lstE.getBoundingClientRect().top;
+      for (const dot of svgE.querySelectorAll(SI[10])) {
+        if (dot.getAttribute(SI[20])===s.id) dot.classList.add('chosen');
+      }
+    }
+    frameStation();
+  }
   function renderM() {
     const mp = M.map, sx = lo => mp[0] + (lo - mp[1]) / mp[2] * mp[3], sy = la => mp[4] - (la - mp[5]) / mp[6] * mp[7];
     let svg = fmt(M.svgRiver, { y0: sy(mp[8]), y1: sy(mp[9]), y2: sy(mp[10]), y3: sy(mp[11]) });
@@ -476,14 +534,46 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       if (nearSt?.id === s.id) svg += fmt(M.svgRing, { cx, cy });
       svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.labelName, gu: s.gu });
     }
-    svgE.innerHTML = svg; svgE.querySelectorAll(SI[10]).forEach(e => { e.onclick = () => rideTo(e.getAttribute(SI[20])); });
+    svgE.innerHTML = svg;
+    svgE.querySelectorAll(SI[10]).forEach(e => {
+      e.onclick = () => {
+        const stop = stByN(e.getAttribute(SI[20]));
+        if (stop && fSet.has(stop.id)) highlight(stop, true);
+      };
+    });
     lstE.innerHTML = '';
     for (const s of flt) {
       const r = mkEl('div', { className: SI[9], innerHTML: fmt(M.rowTpl, { n: s.name.replace(/역$/, ''), gu: s.gu, b: s.lines.map(l => fmt(M.badgeTpl, { c: lCol(l), l: lineLbl(l) })).join(''), dl: M.depthLabel, d: s.depth, id: s.id, cb: M.cutBtn, rb: M.rideBtn }) }, lstE);
+      r.dataset.station = s.id;
+      const name = r.querySelector('.sm-nm');
+      name.tabIndex = 0;
+      name.setAttribute('role','button');
+      name.onkeydown = e => { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); highlight(s,false); } };
+      r.onclick = e => { if (!e.target.closest('button')) highlight(s,false); };
       r.querySelector(SI[11]).onclick = () => rideTo(s, true); r.querySelector(SI[12]).onclick = () => rideTo(s, false);
     }
+    highlight(flt.includes(chosen) ? chosen : flt[0], true);
   }
-  const toggleModal = (f = null) => { mOpen = typeof f === 'boolean' ? f : !mOpen; mEl.style.display = mOpen ? 'flex' : 'none'; if (mOpen) { D.exitPointerLock?.(); pills(); renderM(); } return mOpen; };
+  const toggleModal = (f = null) => {
+    mOpen = typeof f === 'boolean' ? f : !mOpen;
+    mEl.style.display = mOpen ? 'flex' : 'none';
+    if (mOpen) {
+      D.exitPointerLock?.();
+      if (D.body.classList.contains('explore')) {
+        const title = $('.sm-title');
+        const station = nearD < 45 ? nearSt : null;
+        title.textContent = station ? stationName(station) : local('지하철 노선도');
+        title.nextElementSibling.textContent = station ? lineNames(station) : '';
+        closeBtn.textContent = local('닫기');
+        platformBtn.textContent = platformLabel();
+      }
+      chosen = nearSt; zoom = 1;
+      pills();
+      renderM();
+    }
+    return mOpen;
+  };
+  let promptTouch, promptCompact, promptCut;
 
   function update(dt, pos, todId) {
     dt = Mn(.1, Mx(0, Number(dt) || 0));
@@ -492,8 +582,13 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (todId) uN.value = SUB.tod[todId] || 0;
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
-      if (nearSt && nearD < 45 && !mOpen) {
-        if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.labelName, ls: nearSt.lines.map(lineLbl).join(',') }); }
+      // Keep tracking the nearest station for the map while driving.
+      if (nearSt && nearD < 45 && !mOpen && !isDriving?.()) {
+        const touch = D.body.classList.contains('mb-touch'), compact = D.body.classList.contains('explore');
+        if (pSt !== nearSt || promptTouch !== touch || promptCompact !== compact || promptCut !== cutOn) {
+          pSt = nearSt; promptTouch = touch; promptCompact = compact; promptCut = cutOn;
+          showPrompt(nearSt, compact, touch);
+        }
         if (!pShw) { pShw = true; prEl.style.display = 'block'; }
       } else if (pShw) { pShw = false; pSt = null; prEl.style.display = 'none'; prEl.textContent = ''; } // 숨길 때 글도 비운다 (11차 비평: 숨은 안내가 먼 역 이름을 들고 있음)
     }

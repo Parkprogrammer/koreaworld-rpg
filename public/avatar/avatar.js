@@ -5,6 +5,7 @@ import { buildCarry, buildHeadAcc, buildBackAcc, critique, improve, generate, se
 import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepCitizenMotion, restoreGrip } from './avatar-motion.js';
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
+import { readTarget } from '../ui/read-target.js';
 const { WIDTH } = LK;
 
 let AM, amP, SKEY, PKEY, ADIR, MPATH, PARTS, COLORS, COP, PRULES, FGEO, AVC, AVRE;
@@ -489,7 +490,7 @@ function buildFaceMesh(s, fIdx, fx) {
   if (fx.beard) {
     ax = rt; af = f; qe = q;
     const mid = midOf(s), b = fx.beard, hc = new THREE.Color(fx.hair || AVC[29]), sk = new THREE.Color(fx.skin || DEF_SKIN);
-    const mix = k => sk.clone().lerp(hc, k).getHex(), dk = hc.clone().multiplyScalar(.85).getHex();
+    const mix = k => sk.clone().lerp(hc, k).getHex();
     const at = (y, sx, sy, hex, ox = 0, oz = -.012, rz = 0) => { const fv = faceDepth(s, ox, y); push(FGEO.disc, hex, mid, sx, sy, 1, ox, y, (fv == null ? -.04 : fv - .04) + oz, rz); };
     // 크리틱(2026-12-12): 짙은 턱 원 하나는 구멍이나 입마개처럼 보였다. 턱수염은 피부와 섞은 넓은 타원 위에 짙은 가운데, 구레나룻은 턱선 띠로
     if (b === 1 || b === 4) { const k = b === 4 ? .4 : .26; at(-.95, .6, .34, mix(k)); at(-.63, .3, .07, mix(k)); if (b === 4) for (const sd of [-1, 1]) at(-.5, .09, .3, mix(k), sd * .56); }
@@ -1917,15 +1918,65 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     lookAt(act,sdt,motion.mo,state.lifeChat?.yaw,state.lifeChat?.eye);
     blinkI(act,bl,sdt);
   }
+  // Render the same dressed character once, using the eye spacing to frame every head.
+  let portraitProfile, portrait;
+  function drawIdPhoto(canvas, renderer) {
+    if (!act?.sp || !act.hb || !renderer?.getContext) return;
+    const { w, sp, hb } = act, parent = w.parent;
+    const { width, height } = canvas, ctx = canvas.getContext('2d');
+    if (!parent || !ctx) return;
+    if (portrait && portraitProfile === prof && portrait.width === width && portrait.height === height) {
+      ctx.putImageData(portrait, 0, 0);
+      canvas.hidden = false;
+      return;
+    }
+    const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff4ea, 1.75);
+    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace });
+    const previous = renderer.getRenderTarget(), clear = renderer.autoClear;
+    try {
+      scene.background = new THREE.Color(0xbad0df);
+      scene.add(w, key, new THREE.HemisphereLight(0xfffaff, 0xe4d9d1, 1.85));
+      scene.updateMatrixWorld(true);
+      const matrix = hb.matrixWorld, eyes = midOf(sp).applyMatrix4(matrix);
+      const forward = sp.f.clone().transformDirection(matrix), up = sp.u.clone().transformDirection(matrix);
+      const unit = sp.l.clone().applyMatrix4(matrix).distanceTo(sp.r.clone().applyMatrix4(matrix));
+      const half = unit * 3.2, side = half * width / height;
+      const cam = new THREE.OrthographicCamera(-side, side, half, -half, .01, 5);
+      const centre = eyes.addScaledVector(up, -unit * .68);
+      cam.up.copy(up);
+      cam.position.copy(centre).addScaledVector(forward, 2);
+      cam.lookAt(centre);
+      key.position.copy(forward).addScaledVector(up, .65).addScaledVector(sp.rt.clone().transformDirection(matrix), -.5);
+      renderer.setRenderTarget(target);
+      renderer.autoClear = true;
+      renderer.render(scene, cam);
+      const pixels = new Uint8Array(width * height * 4), photo = ctx.createImageData(width, height);
+      readTarget(renderer, target, width, height, pixels);
+      const stride = width * 4;
+      for (let y = 0; y < height; y++)
+        photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
+      ctx.putImageData(photo, 0, 0);
+      portraitProfile = prof;
+      portrait = photo;
+      canvas.hidden = false;
+    } finally {
+      parent.add(w);
+      w.updateWorldMatrix(true, true);
+      renderer.setRenderTarget(previous);
+      renderer.autoClear = clear;
+      target.dispose();
+    }
+  }
   ensureUI();
   return {
     get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
     get presets() { return [...presets.values()].map(p => ({ id: p.id, body: p.body, label: lbl(p) })); },
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
+    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       closeW(true); dispInst(act); act = null;
       for (const ins of live) dispInst(ins); live.clear();

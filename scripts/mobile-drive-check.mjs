@@ -56,7 +56,10 @@ try {
     await p.touchscreen.tap(pt.x, pt.y);
     console.log('tapped', sel, pt);
   };
-  await tap('#mb-btn-car');
+  await tap('#mb-menu');
+  await p.locator('#ui-menu [data-t=quick]').tap();
+  await p.locator('#ui-travel summary').tap();
+  await p.locator('#ui-travel [data-a=vehicle]').tap();
   await wait(() => window.__game.st.mode === 'drive');
   for (const [width, height] of [[390, 844], [480, 300], [844, 390]]) {
     await p.setViewportSize({ width, height });

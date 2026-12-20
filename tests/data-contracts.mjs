@@ -62,7 +62,7 @@ const buildConsumers = {
   'npc/who-pick.json': ['public/npc/who-pick.js'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
   'npc/places.json': ['public/npc/npc-places.js'],
-  'npc/life.json': ['public/npc/npc-ui.js'],
+  'npc/life.json': ['public/npc/life-spawn.js'],
   'npc/stories.json': ['public/npc/npc-ui.js'],
   // 시정 대시보드(번들 밖, research/seoulsim/governance.mjs 가 굽는다)
   'gov/seoul-gov.json': ['public/gov/gov.js'],
@@ -114,7 +114,7 @@ const consumers = {
   'side-roads.json': ['src/lazy-entry.js'],
   'turn-links.json': ['src/lazy-entry.js'],
   'community.json': ['src/worker-init-data.js'],
-  'fleet-meta.json': ['src/fleet/models.js'],
+  'fleet-meta.json': ['public/carjack/parts.js', 'src/fleet/models.js'],
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
@@ -170,6 +170,8 @@ const consumers = {
   'railways.json': ['public/props-ext/railways.js'],
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
+  // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
+  'traffic-parts.json': ['public/carjack/parts.js'],
   'parked-tiles.json': ['src/traffic/index.js'],
   'worker-tables.json': ['src/worker-init-data.js'],
   'world-static.json': ['src/seoul-boot.js'],
@@ -177,7 +179,7 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();

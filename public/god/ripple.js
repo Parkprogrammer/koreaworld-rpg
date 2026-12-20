@@ -170,6 +170,7 @@ function threads(n, touched) {
 
 // 번진 사람 수만큼 맑은 소리 (Web Audio, 파일 없음). 하나도 없으면 소리 없음
 function chime(k) {
+  if (k && globalThis.__koopSfx?.cue?.('ripple_chime', .4, undefined, undefined, { own: true, delay: .05 })) { for (let i = 1; i < Math.min(5, k + 1); i++) globalThis.__koopSfx?.cue?.('ripple_chime', .4, undefined, undefined, { own: true, delay: .05 + i * .16, rate: [1, 1.26, 1.5, 1.68, 2][i] }); return; } // 녹음, 번진 수만큼 높아짐
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC || !k) return;
   let a; try { a = globalThis.__koopAC ||= new AC(); if (a.state !== 'running') a.resume?.().catch?.(() => {}); } catch { return; }
   const t0 = a.currentTime + 0.05, out = a.createGain(); out.gain.value = 0.4; out.connect(a.destination);

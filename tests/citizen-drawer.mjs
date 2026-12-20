@@ -33,7 +33,7 @@ try {
     return asset.startsWith(path.resolve('public') + path.sep) ? route.fulfill({ path: asset }) : route.abort();
   });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   const setupDrawer = async ({id,at,bonds,conversation,wishes,regional} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
@@ -162,7 +162,6 @@ try {
       };
     };
     if (bonds) window.bonds = {actor,S,pos,render:drawer.render,
-      register:()=>chatMap.get(npc.uuid)?.at(-1)?.g,
       async messages(sameBody=false) {
         const { friendIds } = await import('./npc/bond-greeting.js');
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
@@ -367,12 +366,14 @@ try {
     assert.ok(chat.height >= 100, `${width}x${height}: chat collapsed to ${chat.height}px`);
     await page.locator('#ni-form button').tap({ trial: true, timeout: 3000 });
   }
-  async function send(text, answer) {
+  async function send(text, answer, register) {
     const count = await replies.count();
     await page.locator('#ni-in').fill(text);
     await page.locator('#ni-form button').tap();
     await replies.nth(count).waitFor();
     assert.match(await replies.last().innerText(), answer);
+    // Register is displayed above the conversation, outside the message.
+    if (register) assert.match(await page.locator('#ni-reg').innerText(), register);
   }
   await send('좋아요', /내일부터/);
   for (const [w,h] of [[320,568],[568,320],[390,844]]) {
@@ -565,7 +566,7 @@ try {
   let loads = 0;
   page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -653,17 +654,10 @@ try {
   await send("How's the menu?", /방금.*아이스티/);
   await send('메뉴 어때요?', /방금.*아이스티/);
   await page.locator('#ni-rel').selectOption({index:3});
-  // The drawer shows the current register in its own field. Each
-  // reply keeps its own register in the conversation history.
-  const casualReply = async (text,answer) => {
-    await send(text,answer);
-    assert.match(await page.locator('#ni-reg').innerText(),/편한 반말/);
-    assert.equal(await page.evaluate(()=>window.bonds.register()),'편한 반말');
-  };
-  await casualReply('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티/s);
-  await casualReply('저번 메뉴 뭐였지?', /네가 카페라테 시켰어/s);
+  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티/s, /편한 반말/);
+  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어/s, /편한 반말/);
   await page.evaluate(()=>{window.bonds.S.room[0].table={again:false,last:false,served:'주스'}});
-  await casualReply('What did we drink last time?', /잘 기억이 안 나/s);
+  await send('What did we drink last time?', /잘 기억이 안 나/s, /편한 반말/);
   await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
@@ -813,7 +807,7 @@ try {
   const at = Date.parse('2026-10-15T12:00:00+09:00');
   const introduce = async (conversation,time) => {
     await page.goto(base);
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.evaluate(setupDrawer,{bonds:true,conversation,at:time});
     await page.locator('#ni-chat .npc-msg:not(.user):not(.old)').first().waitFor({timeout:5000});
   };
@@ -862,7 +856,7 @@ try {
   // A route or a remote reply isn't a rendezvous. Only an accepted call
   // and a subsequent street conversation with that person count once.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1043,7 +1037,7 @@ try {
   // A week after an order, explicitly asking to go back can lead
   // to a walk. The opening line is still just an opening line.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1106,7 +1100,7 @@ try {
   // must leave the visible speaker, the day's activity and visits alone.
   await page.goto(base);
   await page.setViewportSize({width:390,height:844});
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1124,13 +1118,23 @@ try {
   assert.equal(remote.claims,0);
   assert.equal(remote.selected,pair.original);
   assert.equal(remote.pick,pair.original);
+  const checkPhoneShape = async () => {
+    const box = await page.locator('#ph.on').boundingBox();
+    const {width, height} = page.viewportSize();
+    const rotated = width > height && height <= 500 && width >= 450;
+    assert.ok(box && Math.abs(box.width * (rotated ? 15 / 31 : 31 / 15) - box.height) < 1,
+      'phone must keep its 300 by 620 proportions in either orientation at ' + JSON.stringify(page.viewportSize()));
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+  };
   for (const [w,h] of [[320,568],[568,320],[844,390],[390,844]]) {
     await mobileSize(w,h);
+    await checkPhoneShape();
     await touchRow('#ph-say,#ph-chat ~ .cin button');
     assert.ok((await page.locator('#ph-chat').boundingBox()).height >= 90);
   }
   await page.evaluate(() => window.phoneHome());
   await mobileSize(320,568);
+  await checkPhoneShape();
   const icons = await page.locator('#ph .ph-v > .ph-g .ph-a,#ph .ph-dk .ph-a').evaluateAll(apps =>
     apps.length > 4 && apps.every(a => {
       a.scrollIntoView({block:'nearest'});
@@ -1184,7 +1188,7 @@ try {
   for (const path of ['text','here']) {
     await page.goto(base);
     await page.evaluate(()=>localStorage.clear());
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(setupDrawer,{wishes:true,id:'16f95abbf0824b1eb2e822d4ed3bb151',at:Date.parse('2026-12-16T15:00:00+09:00')});
     await page.evaluate(()=>window.encounter.start());
@@ -1304,6 +1308,14 @@ try {
     document.querySelector('#god-wish.min').style.height = '54px';
   });
   const card = page.locator('#god-vg.on');
+  const tease = card.locator('.vg-tease');
+  assert.equal(await tease.getAttribute('aria-expanded'), 'false');
+  assert.equal(await card.locator('.c').isVisible(), false);
+  await tease.tap();
+  assert.ok(await card.locator('.c').isVisible());
+  await card.locator('.vg-fold').tap();
+  assert.ok(await tease.isVisible());
+  await tease.tap();
   await card.locator('.sd-grip').waitFor();
   const box = await card.boundingBox(), tip = await page.locator('#toast').boundingBox(), wish = await page.locator('#god-wish').boundingBox();
   assert.ok(box.y >= tip.y + tip.height && box.y + box.height <= wish.y, JSON.stringify({box,tip,wish}));

@@ -601,7 +601,6 @@ export class LandmarkAssembler {
       const rArch = Math.min(ow * 0.5, op.h * 0.42);
       const springY = y0 + op.h - rArch;
       const crownY = y0 + op.h;
-      const topY = y0 + h;
 
       // 아치 상부 인방 석축
       if (h > op.h + 0.15) {
@@ -1260,7 +1259,7 @@ export function createLandmarkManager({
   coll = null,
   // 저사양(모바일)에서는 상세 메시 반경을 줄여 draw call과 메모리를 아낀다. 밖은 원거리 실루엣(배치 1개)
   nearScale = null,
-  // 저사양에서 같은 셰이더 부품을 한 메시로 합칠지 (merge-glb.js)
+  // 같은 셰이더 부품을 한 메시로 합칠지 (merge-glb.js). 게임은 모든 기기에서 켬(Mac 강남: draw 204 -> 183, render 6.3 -> 5.6 ms), 테스트는 부품별 이름을 보므로 끔
   mergeParts = null,
   shadowMap = null,
   zeroHitch = null,
@@ -1547,8 +1546,9 @@ export function createLandmarkManager({
               if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime);
             }
           });
-          // 저사양(휴대폰)은 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
-          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
+          // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
+          // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
+          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           await warmObj(gltf.scene);
           const g = gltf.scene;

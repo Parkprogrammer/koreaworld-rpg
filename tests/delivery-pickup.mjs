@@ -34,7 +34,7 @@ let row, hud, moved, tile;
 const cards = [];
 const el = () => ({ children: [{}, {}], style: {}, querySelector: el, querySelectorAll: () => [], remove() {} });
 globalThis.document = {
-  head: { appendChild() {} }, body: { classList: { remove() {} } }, createElement: el, getElementById: () => null
+  head: { appendChild() {} }, body: { classList: { contains() { return false; }, remove() {} } }, createElement: el, getElementById: () => null
 };
 globalThis.window = globalThis;
 const events = new EventTarget(), saves = new Map();

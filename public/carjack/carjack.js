@@ -13,6 +13,9 @@ export function createCarjack(g) {
   let save = {}; try { save = JSON.parse(localStorage.getItem(LS) || '{}'); } catch {}
   const store = () => { try { localStorage.setItem(LS, JSON.stringify(save)); } catch {} };
   const pick = a => a[(random() * a.length) | 0];
+  // 교통 차 부품(parts.js: 순찰차 무늬, 운전석 문 삼각형): 따로 받아 둔다. 못 받으면 무늬 없이, 문은 예전 판으로 동작
+  let prints = null;
+  import(new URL('./parts.js', import.meta.url).href).then(m => { prints = m.createParts(THREE); }).catch(() => {});
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
   // ---- 문구 ----
@@ -94,7 +97,7 @@ export function createCarjack(g) {
     }
     // 골목에 세워 둔 차(traffic.parked)도 통과할 수 없고 지붕에 올라설 수 있다.
     for (const q of tr()?.parked || []) { const m = q.motion; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, 0, q); }
-    const F = fl(), sp = curSpec();
+    const sp = curSpec();
     if (sp && st.mode === 'walk' && !(jack && jack.swapped)) {
       const air = sp.kind === 'plane' || sp.kind === 'heli';
       solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * (air ? 0.3 : 0.5), sp.width * (air ? 0.3 : 0.5), sp.height || 1.5, coast ? coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
@@ -327,28 +330,88 @@ export function createCarjack(g) {
 
   // ---- 3. 탈취 연출 ----
   let jack = null, door = null, coast = null, shake = 0;
+  let copR = null, copT = 0;
   function doorLeaf() {
-    if (door) return door;
+    if (door?.hinge) return door;
     const hinge = new THREE.Group(), leaf = new THREE.Group(); hinge.add(leaf);
     door = { hinge, low: box(0.06, 0.55, 1, 0x888888, 0, 0.42, 0.5, leaf), win: box(0.04, 0.42, 0.9, 0x1d232b, 0, 0.92, 0.48, leaf) };
     door.win.material = new THREE.MeshStandardMaterial({ color: 0x1d232b, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.75 });
     return door;
   }
-  // 문짝: 차 왼쪽(운전석) 앞문. 차 모델의 몸체색을 따라 칠하고, 열린 각도만큼 경첩을 돈다.
+  // 도장색: 교통 차 무늬(skin)의 인스턴스 색, 없으면 차 모델에서 가장 넓은 몸체 재질색
+  function paintOf(F) {
+    let col = null, big = 0;
+    if (skin) {
+      col = new THREE.Color();
+      skin.m.getColorAt(0, col);
+      // 지역 차량의 도색은 한 채널에 본체와 띠가 함께 들어 있다.
+      if (col.r > 1.5) col.setRGB(...col.toArray().map(v => Math.floor(v - 2) % 256 / 255));
+    } else {
+      F.root.traverse(o => { if (o.isMesh && o.material?.color && o.geometry && o !== door?.low && o !== door?.win) { o.geometry.computeBoundingBox?.(); const b = o.geometry.boundingBox, v = b ? (b.max.x - b.min.x) * (b.max.z - b.min.z) : 0; if (v > big) { big = v; col = o.material.color; } } });
+    }
+    return col;
+  }
+  // 운전석 앞문(door-N, userData.side 1)을 연다. 교통 무늬(skin)를 입은 차는 길거리에서 보이던 그 형상 그대로다:
+  // 차종(변형 포함)마다 구워 둔 문 삼각형 범위(traffic-parts.json)만 따로 그려 경첩을 따라 돌린다.
+  // 내 차에서 내릴 때는 플레이어 모델의 문 부품을 돌린다. 문이 없는 차(소방차, 화물 트럭 등)만 예전 판.
+  const driverDoor = model => { let src = null; model.traverse(o => { if (!src && o.isMesh && /^door-\d+$/.test(o.name) && o.userData.side === 1) src = o; }); return src; };
+  function realDoor(F) {
+    const model = F.root.children.find(seatModel);
+    if (!model) return null;
+    if (door?.model === model && door.src?.parent) return door;
+    hideDoor();
+    const src = driverDoor(model);
+    if (!src) return null;
+    return (door = { model, src, leaf: src, id: model.userData.fleetId, mode: src.userData.mode || 'swing', base: src.rotation.clone(), at: src.position.clone() });
+  }
+  function skinDoor() {
+    if (door?.skin === skin.m) return door;
+    hideDoor();
+    const geo = skin.m.geometry, idx = geo.index, n = idx ? idx.count : geo.attributes.position.count;
+    const info = prints?.door(skin.base, n / 3);
+    if (!info) return null;
+    const [t0, tn] = info.door, at = j => (idx ? idx.getX(j) : j), body = [], leaf = [];
+    for (let j = 0; j < n; j++) (j >= t0 * 3 && j < (t0 + tn) * 3 ? leaf : body).push(at(j));
+    // 문짝 형상은 무늬 형상의 정점 자료를 같이 쓰고 삼각형 목록만 따로 갖는다(셰이더 분류, 신호, 색 모두 같음)
+    const big = geo.attributes.position.count > 65535, I = a => new THREE.BufferAttribute(big ? new Uint32Array(a) : new Uint16Array(a), 1);
+    const lg = new THREE.BufferGeometry();
+    for (const k in geo.attributes) lg.setAttribute(k, geo.attributes[k]);
+    lg.setIndex(I(leaf));
+    const mesh = new THREE.InstancedMesh(lg, skin.m.material, 1), col = new THREE.Color();
+    mesh.name = 'carjack-door'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+    mesh.setMatrixAt(0, new THREE.Matrix4());
+    if (skin.m.instanceColor) { skin.m.getColorAt(0, col); mesh.setColorAt(0, col); }
+    skin.m.add(mesh);
+    const d = { skin: skin.m, mesh, idx0: idx, leaf: new THREE.Object3D(), id: skin.base, mode: info.mode, base: new THREE.Euler(...info.rot), at: new THREE.Vector3(...info.at),
+      parent: new THREE.Matrix4(), print: skin.prints?.[info.name] };
+    d.leaf.position.copy(d.at); d.leaf.rotation.copy(d.base); d.leaf.updateMatrix();
+    d.restInv = d.leaf.matrix.clone().invert();
+    geo.setIndex(I(body));
+    if (d.print) mesh.add(d.print);
+    return (door = d);
+  }
+  // 문 동작은 굽는 모델 라이브러리(scripts/lib/fleet-bake/models.js door())와 같다: 여닫이는 바깥으로 1.12 rad,
+  // 걸윙은 A필러 밑의 기울어진 축으로 들리고, 미닫이는 바깥으로 7.7 cm 나온 뒤 뒤로 0.83 m 밀린다
+  const WING = { cab_2s: [new THREE.Vector3(.71, -.58, .13).normalize(), 1.30], roadster: [new THREE.Vector3(.91, -.46, .15).normalize(), 1.36] };
+  const _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion();
+  // 문짝: 차 왼쪽(운전석) 앞문. 열린 각도(라디안)만큼 경첩을 돈다. 여닫이는 바깥으로, 걸윙(butterfly)은 위로 들린다.
   function showDoor(spec, ang) {
     const F = fl(); if (!F?.root) return;
-    const d = doorLeaf();
+    const d = skin ? skinDoor() : realDoor(F);
+    if (!d) return showSlab(spec, ang);
+    const f = clamp(ang / 1.15, 0, 1), p = d.leaf;
+    if (d.mode === 'slide') { p.rotation.copy(d.base); p.position.set(d.at.x + min(1, f * 5) * .077, d.at.y, d.at.z - .83 * f); }
+    else if (d.mode === 'butterfly' && WING[d.id]) { const [ax, max0] = WING[d.id]; p.quaternion.copy(_q.setFromAxisAngle(ax, f * max0)).multiply(_q0.setFromEuler(d.base)); }
+    else p.rotation.set(d.base.x, d.base.y - f * 1.12, d.base.z);
+    // 무늬 형상의 문짝: 모델 좌표에서 (열린 자세) x (닫힌 자세)^-1
+    if (d.mesh) { p.updateMatrix(); d.mesh.matrix.multiplyMatrices(d.parent, p.matrix).multiply(d.restInv); d.mesh.matrixWorldNeedsUpdate = true; }
+  }
+  // 문 부품이 없는 차: 몸체색 판
+  function showSlab(spec, ang) {
+    const F = fl(), d = doorLeaf();
     if (d.hinge.parent !== F.root) {
       F.root.add(d.hinge);
-      let col = null, big = 0;
-      if (skin) {
-        col = new THREE.Color();
-        skin.m.getColorAt(0, col);
-        // 지역 차량의 도색은 한 채널에 본체와 띠가 함께 들어 있다.
-        if (col.r > 1.5) col.setRGB(...col.toArray().map(v => Math.floor(v - 2) % 256 / 255));
-      } else {
-        F.root.traverse(o => { if (o.isMesh && o.material?.color && o.geometry && o !== d.low && o !== d.win) { o.geometry.computeBoundingBox?.(); const b = o.geometry.boundingBox, v = b ? (b.max.x - b.min.x) * (b.max.z - b.min.z) : 0; if (v > big) { big = v; col = o.material.color; } } });
-      }
+      const col = paintOf(F);
       if (col) { if (!d.own) { d.low.material = d.low.material.clone(); d.own = true; } d.low.material.color.copy(col); }
     }
     const len = spec.length, w = spec.width, h = spec.height || 1.5, dl = min(1.15, len * 0.24);
@@ -356,7 +419,23 @@ export function createCarjack(g) {
     d.hinge.scale.set(1, clamp(h / 1.5, 0.8, 1.25), dl);
     d.hinge.rotation.y = -ang; d.hinge.visible = ang > 0.02;
   }
-  function hideDoor() { if (door) { door.hinge.visible = false; door.hinge.removeFromParent(); } }
+  function hideDoor() {
+    if (!door) return;
+    if (door.hinge) { door.hinge.visible = false; door.hinge.removeFromParent(); }
+    if (door.src) {
+      door.leaf.rotation.copy(door.base); door.leaf.position.copy(door.at);
+      door = null;
+    } else if (door.mesh) {
+      // 무늬 형상의 삼각형 목록을 되돌린다. 문짝 형상은 정점 자료를 같이 쓰므로 목록만 지운다.
+      const { mesh, skin: m, idx0, print } = door, lg = mesh.geometry;
+      if (print) m.add(print);
+      mesh.removeFromParent(); m.geometry.setIndex(idx0);
+      for (const k in lg.attributes) lg.deleteAttribute(k);
+      lg.dispose(); mesh.dispose();
+      door = null;
+    }
+  }
+
 
   // 차 좌표계: along = 앞(+), lat = 왼쪽(+) (운전석)
   const W = (j, along, lat) => ({ x: j.cx + j.fx * along + j.fz * lat, z: j.cz + j.fz * along - j.fx * lat });
@@ -413,6 +492,7 @@ export function createCarjack(g) {
   let skin = null;
   function undress() {
     if (!skin) return;
+    if (door?.skin === skin.m) hideDoor();
     const { m, hid, visible } = skin;
     m.removeFromParent(); m.geometry.dispose(); m.dispose();
     if (hid) hid.visible = visible;
@@ -448,7 +528,7 @@ export function createCarjack(g) {
     const color = new THREE.Color();
     if (im.instanceColor) im.getColorAt(i, color);
     m.setColorAt(0, color);
-    skin = { m, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
+    skin = { m, base: ag.model, prints: ag.police ? prints?.dress(m) : null, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
       x: C.pos.x, z: C.pos.z, phase: ag.wp || 0, flash: 0, signal: im.sigA?.[i] };
     cover(hid);
     F.root.add(m);
@@ -496,7 +576,7 @@ export function createCarjack(g) {
   function stepJack(dt) {
     const j = jack, person = g.getPerson(); if (!person) return;
     j.t += dt; const f = clamp(j.t / j.dur, 0, 1), e = ease(f);
-    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; };
+    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; if (!j.moto && (ph === 'open' || ph === 'close')) globalThis.__koopSfx?.cue?.(ph === 'open' ? 'door_open' : 'door_close', .55); }; // 차 문 소리(public/sfx)
     switch (j.ph) {
       case 'approach': {
         // 경로를 따라 달려가 마지막에 차 쪽으로 돈다
@@ -1366,6 +1446,7 @@ export function createCarjack(g) {
   return {
     f,
     get busy() { return !!(jack || exitA); }, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
+    get nearCar() { return near; },
     nearest, pushProps, avoid, get obstacles() { return obs; },
     update(dt) {
       lastDt = min(dt, 0.05);
@@ -1386,6 +1467,9 @@ export function createCarjack(g) {
         prompt.style.display = near ? 'block' : 'none';
         if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? T.takeParked : T.take); // 터치: 키 글자 없이
       }
+      // 길거리 순찰차 무늬: 순찰차 교통 배치를 찾아 둔다(교통을 다시 만들면 새로 찾음)
+      if ((copT -= dt) <= 0 || copR && !copR.parent) { copT = 2; copR = agents().find(x => x.police && x.im?.rIM)?.im.rIM || null; }
+      prints?.street(copR);
       guardNaN(); stepSkin(); stepFp(lastDt); stepRider();
       stepTaxi(lastDt); stepEm(lastDt); stepWanted();
       street?.update(lastDt); stepStunt(lastDt); if ((scanT2 -= dt) <= 0) { scanT2 = 0.5; syncMb(); }

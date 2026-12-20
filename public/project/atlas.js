@@ -11,10 +11,12 @@ class LandmarkAtlas extends HTMLElement {
     const thumb = 'img/landmarks.webp'+atlasVersion, full = 'img/landmarks-full.webp'+atlasVersion;
     const text = english ? 'Explore the sites by touch, mouse or arrow keys' : '손가락이나 마우스로 훑어보세요. 방향키로도 이동할 수 있습니다.';
     const alt = english ? `${names.length} landmark sites across Korea` : `전국 랜드마크 ${names.length}곳`;
+    const lazy=this.hasAttribute?.('defer-image') && typeof IntersectionObserver!=='undefined';
     root.innerHTML = `
       <style>
         :host{display:block;width:min(100%,95svh);margin:auto;color:#192a38;font:500 14px/1.45 system-ui,sans-serif}
-        #sheet{position:relative;cursor:crosshair;touch-action:pinch-zoom}
+        #sheet{aspect-ratio:${cols}/${rows};position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
+        img:not([src]){visibility:hidden}
         img{display:block;width:100%;height:auto;user-select:none}
         :focus-visible{outline:3px solid #bf4932;outline-offset:4px}
         #lens{position:absolute;z-index:2;pointer-events:none;background:#f6f4ee;border:2px solid #17283c;border-radius:12px;box-shadow:0 12px 36px #12172240;width:152px;overflow:hidden}
@@ -22,30 +24,45 @@ class LandmarkAtlas extends HTMLElement {
         strong{display:block;background:#17283c;color:white;text-align:center;padding:6px;font-size:13px;overflow-wrap:anywhere;line-height:1.25}
         #mark{position:absolute;width:${100/cols}%;height:${100/rows}%;outline:2px solid #c0432f;pointer-events:none}
         .help{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:#465568}
-        a{white-space:nowrap;color:#a43429;font-weight:700}
+        a{white-space:nowrap;color:var(--blue,#a43429);font-weight:700}
         @media(max-width:560px){#lens{width:116px}#sample{width:116px;height:116px}.help{font-size:12px}}
       </style>
       <div id="sheet" tabindex="0" role="slider" aria-label="${text}" aria-valuemin="1" aria-valuemax="${names.length}" aria-valuenow="1">
-        <img fetchpriority="low" decoding="async" src="${thumb}" width="${cols*60}" height="${rows*60}" draggable="false" alt="${alt}">
+        <img loading="lazy" fetchpriority="low" decoding="async" ${lazy?'':`src="${thumb}"`} width="${cols*60}" height="${rows*60}" draggable="false" alt="${alt}">
         <div id="mark" hidden></div><div id="lens" hidden><div id="sample"></div><strong></strong></div>
       </div>
       <div class="help"><span>${text}</span><a href="${full}" target="_blank" rel="noopener">${english?'Full image':'원본 보기'} ↗</a></div>`;
     const get = sel => root.querySelector(sel);
     const sheet=get('#sheet'), lens=get('#lens'), sample=get('#sample'), mark=get('#mark');
+    if(lazy){
+      const observer=new IntersectionObserver(entries=>{
+        if(!entries.some(e=>e.isIntersecting))return;
+        get('img').src=thumb;
+        observer.disconnect();
+      },{rootMargin:'540px 0px'});
+      observer.observe(sheet);
+    }
     sheet.setAttribute('aria-valuetext', names[0]);
     let selected=0, drag=null;
-    function show(index) {
+    this.sites=names;
+    this.selectSite=(index,preview)=>Number.isInteger(index)?show(index,preview):hide();
+    const show=(index,preview)=>{
       selected=Math.min(names.length-1,Math.max(0,index));
       const x=selected%cols, y=Math.floor(selected/cols);
       const name=names[selected];
+      this.onSiteChange?.(selected,!!preview);
       sheet.setAttribute('aria-valuenow',selected+1);
       sheet.setAttribute('aria-valuetext',name);
       get('strong').textContent=name;
-      mark.hidden=lens.hidden=false;
+      mark.hidden=false;
+      lens.hidden=!!preview;
       mark.style.left=x*100/cols+'%';
       mark.style.top=y*100/rows+'%';
-      sample.style.backgroundImage=`url(${full}),url(${thumb})`;
-      sample.style.backgroundPosition=x*100/Math.max(1,cols-1)+'% '+y*100/Math.max(1,rows-1)+'%';
+      const tile=preview||sample;
+      tile.style.backgroundSize=cols*100+'% '+rows*100+'%';
+      tile.style.backgroundImage=`url(${full}),url(${thumb})`;
+      tile.style.backgroundPosition=x*100/Math.max(1,cols-1)+'% '+y*100/Math.max(1,rows-1)+'%';
+      if(preview)return;
       const w=sheet.clientWidth,h=sheet.clientHeight, center=w*(x+.5)/cols;
       const box=sheet.getBoundingClientRect(), view=document.documentElement;
       const lw=lens.offsetWidth, lh=lens.offsetHeight;
@@ -58,9 +75,21 @@ class LandmarkAtlas extends HTMLElement {
         else left=box.left+center<view.clientWidth/2?center+14:center-lw-14;
         top=Math.max(4-box.top,Math.min(view.clientHeight-box.top-lh-4,(y+.5)*h/rows-lh/2));
       }
+      // The research page has a search field immediately above the sheet.
+      if(this.containLens){
+        const low=Math.max(0,4-box.top), high=Math.min(h,view.clientHeight-4-box.top)-lh;
+        const below=(y+1)*h/rows+12, above=y*h/rows-lh-12;
+        if(above>=low)top=above;
+        else if(below<=high)top=below;
+        else{
+          left=center<w/2?center+10:center-lw-10;
+          top=Math.max(low,Math.min(high,(y+.5)*h/rows-lh/2));
+        }
+        left=Math.max(0,Math.min(w-lw,left));
+      }
       lens.style.left=left+'px';
       lens.style.top=top+'px';
-    }
+    };
     function hide(){mark.hidden=lens.hidden=true}
     function point(e){
       const b=sheet.getBoundingClientRect(),x=Math.floor((e.clientX-b.left)*cols/b.width),y=Math.floor((e.clientY-b.top)*rows/b.height);

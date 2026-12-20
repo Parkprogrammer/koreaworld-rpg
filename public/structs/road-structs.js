@@ -51,6 +51,36 @@ const DECK = await fetch(new URL('../data/deck-ends.json', import.meta.url)).the
   .catch(() => import('node:fs').then(fs => JSON.parse(fs.readFileSync(new URL('../data/deck-ends.json', import.meta.url), 'utf8')))).catch(() => ({}));
 const VETO = await fetch(new URL('../data/pier-veto.json', import.meta.url)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 // I: 워커 init 자료(structs, tables), box, ht: 워커 전역 함수(지연 모듈이라 순환 import 대신 init 때 받는다)
+// An urban footway (OSM footway or path, class 7) running beside a street within its pavement or forecourt is
+// block paving in Seoul, not asphalt: the worker drew it as a dark alley-asphalt strip down the middle of wide
+// pavements (Hongdae, Yanghwa-ro, 2026-12-19). When 80 % of its points sit within w/2 + 12 m of a parallel ground
+// street (class 4 or lower) of this chunk and none lies in forest cover, it comes back cut into pieces: paved pieces
+// (.p = 1) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
+// paint stay on top (alley mouths stay paved: Seoul pavements run on across them). Otherwise false.
+function besideRoad(P, at, dist, dy) {
+  if (P.length < 2 || dy?.[0] != null) return false;
+  const on = [], arc = [0];
+  let n = 0;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i ? i - 1 : 0], b = P[i ? i : 1], [x, z] = P[i];
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    if (i) arc.push(arc[i - 1] + l);
+    if (ht(x, z, 1) % 6 == 1) return false; // forest cover: a trail beside a mountain road stays earth
+    const G = at(x, z);
+    on.push(G.some(g => !g[9] && g[8] <= 4 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + .5));
+    if (G.some(g => g[8] <= 4 && !g[9] && Math.abs((g[5] * dx + g[6] * dz) / l) > .9 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + 12)) n++;
+  }
+  if (n < .8 * P.length) return false;
+  // a segment is a crossing when an inner end of it is on a carriageway (the path's own ends may meet a kerb)
+  const cross = k => on[k] && k > 0 || on[k + 1] && k + 1 < P.length - 1, out = [];
+  let s = 0;
+  for (let k = 1; k <= P.length - 1; k++) if (k == P.length - 1 || cross(k) != cross(k - 1)) {
+    const piece = P.slice(s, k + 1); piece.arc = (P.arc || 0) + arc[s]; piece.p = cross(s) ? 0 : 1;
+    out.push(piece); s = k;
+  }
+  return out;
+}
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   const dv = new DataView(I.structs), items = [];
@@ -74,6 +104,7 @@ export function mk(I, b, h) {
   let forks, paint, umyeonNorth, crossings;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
     swReset(B, ways, ch, TB, ht, hd);
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;

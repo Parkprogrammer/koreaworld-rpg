@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 빌드 뒤 dist/models 안에서 glb-lite(src/glb-lite.js loadGlbGeometries)로만 읽는 GLB를 gzip으로 바꿔 둔다.
- *   대상: public/data/rooftop-props-meta.json files(165개, 시작할 때 모두 받음) + seoul-traffic, seoul-traffic-2, seoul-signal, models/arch/*.glb(arch-instancing).
+ *   대상: public/data/rooftop-props-meta.json files(165개, 시작할 때 모두 받음) + seoul-signal, models/arch/*.glb(arch-instancing).
  *   호스팅(GitHub Pages 등)이 .glb를 압축해 보내지 않아도 전송량이 약 7 MB에서 1.4 MB로 준다. glb-lite는 1f 8b로 시작하면
  *   DecompressionStream('gzip')으로 풀어 읽는다. GLTFLoader로 읽는 파일은 건드리지 않는다. 원본(public/models)은 그대로.
  *   사용: vite build 뒤 node scripts/gzip-lite-glbs.mjs [distDir]

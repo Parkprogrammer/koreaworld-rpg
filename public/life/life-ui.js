@@ -15,19 +15,33 @@ export async function mountUi(c) {
   const J = Object.assign(Object.create(c.J), await fetch(new URL('data/life-ui.json', D.baseURI)).then(r => r.json()));
   const T = { ...c.T, ...J.t }, ITEM = Object.fromEntries(J.items.map(a => [a[0], a]));
   // 창 -----------------------------------------------------------------------------------------------------------
-  const win = D.createElement('div'); win.id = 'life-win'; D.body.appendChild(win);
+  const win = D.createElement('div'); win.id = 'life-win'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-modal', 'true');
+  win.setAttribute('aria-labelledby', 'lf-title'); win.inert = true; D.body.appendChild(win);
+  let opener;
   let open = false, tab = 'me', sel = null, placing = null, cv = null, raf = 0, me = { x: 3.5, y: 3.5, tx: 3.5, ty: 3.5, bub: '', bt: 0 };
   const A = {}; let aid = 0; const on = fn => { const k = 'a' + aid++; A[k] = fn; return k; };
   win.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) { e.stopPropagation(); A[b.dataset.a](); } });
-  function show(t) { open = true; if (t) tab = t; win.classList.add('on'); D.exitPointerLock?.(); refreshGu(); render(); }
-  function close() { open = false; placing = null; sel = null; win.classList.remove('on'); cancelAnimationFrame(raf); raf = 0; }
+  function show(t) { if (!open) opener = D.activeElement; win.inert = false; open = true; if (t) tab = t; win.classList.add('on'); D.exitPointerLock?.(); refreshGu(); render(); win.querySelector("nav .on")?.focus({ preventScroll: true }); }
+  function close() { open = false; placing = null; sel = null; win.classList.remove('on'); win.inert = true; opener?.focus?.({ preventScroll: true }); cancelAnimationFrame(raf); raf = 0; }
   const bar = (v, c) => `<span class=lf-bar><i style="width:${cl(v).toFixed(0)}%;background:${c}"></i></span>`;
   const won = n => fill(T.won, { n: round(n).toLocaleString() });
 
   function render() {
     for (const k in A) delete A[k]; aid = 0; sv.dec = decor();
-    const tabs = T.tabs.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-a="${on(() => { tab = k; sel = null; placing = null; render(); })}">${l}</button>`).join('');
-    win.innerHTML = `<div class=lf-hd><b>🙂 ${T.title}</b><nav>${tabs}</nav><button class=lf-x data-a="${on(close)}">✕</button></div><div class=lf-bd>${body()}</div>`;
+    const focused = win.contains?.(D.activeElement) ? D.activeElement : null;
+    const oldBody = win.querySelector('.lf-bd');
+    const same = oldBody?.dataset.tab === tab;
+    const financeOpen = same && win.querySelector('.lf-finance')?.open;
+    const scroll = same ? oldBody.scrollTop : 0;
+    const tabs = T.tabs.map(([k, l]) => `<button aria-pressed="${k === tab}" class="${k === tab ? 'on' : ''}" data-a="${on(() => { tab = k; sel = null; placing = null; render(); })}">${l}</button>`).join('');
+    win.innerHTML = `<div class=lf-hd><b id=lf-title>${T.title}</b><nav>${tabs}</nav><button class=lf-x aria-label="닫기" data-a="${on(close)}">✕</button></div><div class=lf-bd data-tab="${tab}">${body()}</div>`;
+    G.screens?.life(win, (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n);
+    if (financeOpen) win.querySelector('.lf-finance').open = true;
+    win.querySelector('.lf-bd').scrollTop = scroll;
+    if (focused) {
+      const next = focused.matches('summary') ? 'summary' : same && focused.dataset.a ? `[data-a="${focused.dataset.a}"]` : 'nav .on';
+      win.querySelector(next)?.focus({ preventScroll: true });
+    }
     if (tab === 'home' && home()) mountRoom(); else { cancelAnimationFrame(raf); raf = 0; cv = null; }
   }
   /* 이 몸의 한 달 돈 흐름 (public/god/body.js monthOf, 모형 추정): 실수령, 생활비 몫, 저축, 배우자 벌이, 지역 물가와 계절 광열비 */
@@ -36,19 +50,20 @@ export async function mountUi(c) {
     const regNote = m.util?.extraWon > 0
       ? ' ' + fill(T.bodyRegUtil, { r: m.region, u: m.util.label, v: w(m.util.extraWon) })
       : (m.region && m.region !== '전국' ? ' ' + fill(T.bodyReg, { r: m.region }) : '');
-    return '<br>' + fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.gross ? ' ' + fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }) : '') + (m.ye ? ' ' + fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }) : '') + (m.hi ? ' ' + fill(m.hi > 0 ? T.bodyHiUp : T.bodyHiDown, { v: w(Math.abs(m.hi)) }) : '') + (m.ei ? ' ' + fill(T.bodyEi, { v: w(m.ei) }) : '') + (m.pt ? ' ' + fill(T.bodyPt, { v: w(-m.pt) }) : '') + (m.rt ? ' ' + fill(T.bodyRt, { v: w(-m.rt) }) : '') + (m.ca ? ' ' + fill(T.bodyCa, { v: w(m.ca) }) : '') + (m.hb ? ' ' + fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }) : '') + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
+    return fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.gross ? ' ' + fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }) : '') + (m.ye ? ' ' + fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }) : '') + (m.hi ? ' ' + fill(m.hi > 0 ? T.bodyHiUp : T.bodyHiDown, { v: w(Math.abs(m.hi)) }) : '') + (m.ei ? ' ' + fill(T.bodyEi, { v: w(m.ei) }) : '') + (m.pt ? ' ' + fill(T.bodyPt, { v: w(-m.pt) }) : '') + (m.rt ? ' ' + fill(T.bodyRt, { v: w(-m.rt) }) : '') + (m.ca ? ' ' + fill(T.bodyCa, { v: w(m.ca) }) : '') + (m.hb ? ' ' + fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }) : '') + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
   }
   function body() {
     if (tab === 'me') {
       const s = moodScore(), m = moodOf(s), L = mls();
       // 지금 몸: 욕구, 능력, 지갑, 집, 관계는 이 몸의 것, 레벨과 권능은 신의 것 (public/god/body.js)
       const bn = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n;
-      return `<p class=lf-note>🫀 ${bn ? fill(T.bodyNpc, { n: esc(bn.displayName), a: bn.age, j: esc(bn.occupation || '') }) : T.bodyMe} ${T.bodyNote}${bn ? money(bn) : ''}</p>`
-        + `<div class=lf-mood style="--mc:${m[3]}"><span>${m[1]}</span><div><small>${T.moodNow}</small><b>${m[2]}</b>${bar(s, m[3])}</div></div>`
-        + `<h4>${T.needsH}</h4>` + J.needs.map(([k, i, l]) => `<div class=lf-need><span>${i} ${l}</span>${bar(sv.n[k], sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e')}<em>${sv.n[k].toFixed(0)}</em></div>`).join('')
-        + `<h4>${T.mlH}</h4><div class=lf-mls>` + (L.map(([k, t]) => { const x = J.moodlets[k]; return `<span class="${x[2] < 0 ? 'neg' : ''}">${x[0]} ${x[1]} <b>${x[2] > 0 ? '+' : ''}${x[2]}</b><small>${max(1, round((t - Date.now()) / 6e4))}분</small></span>`; }).join('') || `<small>${T.noMl}</small>`) + '</div>'
-        + `<h4>${T.hpH} <b class=lf-hp>💖 ${round(sv.hp)}</b></h4><p class=lf-note>${T.hpNote}</p>`
-        + `<h4>${T.perksH}</h4><div class=lf-perks>` + J.perks.map(([id, i, n, d, c]) => `<div class="lf-perk${has(id) ? ' own' : ''}"><span>${i}</span><div><b>${n}</b><small>${d}</small></div>${has(id) ? `<em>${T.owned}</em>` : `<button ${sv.hp < c ? 'disabled' : ''} data-a="${on(() => { if (sv.hp < c) return; sv.hp -= c; sv.perk.push(id); log(`${i} 특성 ${n}`); save(); render(); })}">💖 ${c}</button>`}</div>`).join('') + '</div>';
+      const who = bn ? fill(T.bodyNpc, { n: esc(bn.displayName), a: bn.age, j: esc(bn.occupation || '') }) : T.bodyMe;
+      return `<div class=lf-mood><span>${m[1]}</span><div><small>${who}</small><b><span>${T.moodNow}</span> ${m[2]}</b></div><strong>${round(s)}<small> / 100</small></strong></div>`
+        + `<h4>생활 상태</h4>` + J.needs.map(([k, , l]) => `<div class=lf-need><span>${l}</span>${bar(sv.n[k], sv.n[k] < 20 ? '#ff878b' : sv.n[k] < 45 ? '#f59e0b' : '#9ddaf9')}<em>${sv.n[k].toFixed(0)}</em></div>`).join('')
+        + `<details class=lf-finance><summary>${bn ? '생활비와 저축' : '생활 정보'}</summary><p class=lf-note>${T.bodyNote}</p>${bn ? `<p class=lf-note>${money(bn)}</p>` : ''}</details>`
+        + `<details><summary>${T.mlH}</summary><div class=lf-mls>` + (L.map(([k, t]) => { const x = J.moodlets[k]; return `<span class="${x[2] < 0 ? 'neg' : ''}">${x[0]} ${x[1]} <b>${x[2] > 0 ? '+' : ''}${x[2]}</b><small>${max(1, round((t - Date.now()) / 6e4))}분</small></span>`; }).join('') || `<small>${T.noMl}</small>`) + '</div></details>'
+        + `<h4>${T.hpH} <b class=lf-hp>${round(sv.hp)} P</b></h4><p class=lf-note>${T.hpNote}</p>`
+        + `<h4>${T.perksH}</h4><div class=lf-perks>` + J.perks.map(([id, i, n, d, c]) => `<div class="lf-perk${has(id) ? ' own' : ''}"><span>${i}</span><div><b>${n}</b><small>${d}</small></div>${has(id) ? `<em>${T.owned}</em>` : `<button ${sv.hp < c ? 'disabled' : ''} data-a="${on(() => { if (sv.hp < c) return; sv.hp -= c; sv.perk.push(id); log(`${i} 특성 ${n}`); save(); render(); })}">${c} P</button>`}</div>`).join('') + '</div>';
     }
     if (tab === 'goal') {
       const a = J.asp.find(x => x[0] === sv.asp);
@@ -60,14 +75,14 @@ export async function mountUi(c) {
         + `<h4>${T.goalChange}</h4><div class="lf-asps sm">${pick}</div>`;
     }
     if (tab === 'skill') return `<p class=lf-note>${T.skillNote}</p>` + J.skills.map(([k, i, n]) => { const l = lvl(k), x = sv.sk[k] || 0, a = 20 * (l - 1) ** 2, b = 20 * l ** 2; return `<div class=lf-need><span>${i} ${n}</span>${bar(l >= 10 ? 100 : (x - a) / (b - a) * 100, '#8b5cf6')}<em>${fill(T.lv, { l })}</em></div>`; }).join('');
-    if (tab === 'diary') { if (sv.day !== kstDay()) { sv.day = kstDay(); sv.log = []; } return `<h4>📔 ${T.diaryH} (${sv.day})</h4>` + (sv.log.slice().reverse().map(([t, x]) => `<div class=lf-log><small>${t}</small>${esc(x)}</div>`).join('') || `<p class=lf-note>${T.diaryNone}</p>`); }
+    if (tab === 'diary') { if (sv.day !== kstDay()) { sv.day = kstDay(); sv.log = []; } return `<h4>${T.diaryH} (${sv.day})</h4>` + (sv.log.slice().reverse().map(([t, x]) => `<div class=lf-log><small>${t}</small>${esc(x)}</div>`).join('') || `<p class=lf-note>${T.diaryNone}</p>`); }
     // 우리 집
     const h = home();
-    if (!h) return `<p class=lf-note>${T.noHome}</p><button class=lf-btn data-a="${on(() => { close(); G.phone?.().then(p => p.go?.('home')); })}">📱 ${T.openPhoneHome}</button>`;
+    if (!h) return `<p class=lf-note>${T.noHome}</p><button class=lf-btn data-a="${on(() => { close(); G.phone?.().then(p => p.go?.('home')); })}">${T.openPhoneHome}</button>`;
     const d = homeD(), here = d <= J.homeR, s = sel != null ? sv.room.it[sel] : null, si = s && ITEM[s[0]], use = si && J.uses[si[9]];
     return `<div class=lf-home-hd><b>${esc(fill(T.homeName, { n: h.name }))}</b><span class=lf-decor>✨ ${fill(T.decor, { s: decor() })}</span></div>`
       + `<p class=lf-note>${placing ? T.place : here ? T.atHome : fill(T.farHome, { d: d < 1000 ? round(d) + 'm' : (d / 1000).toFixed(1) + 'km' })}${here ? '' : ` <button class=lf-mini data-a="${on(() => { close(); G.teleport?.(h.x, h.z); })}">${T.goHome}</button>`}</p>`
-      + `<div class=lf-row><button class="lf-btn party" data-a="${on(() => { close(); G.enterHome?.(); })}">🚪 ${T.goIn3d}</button></div>`
+      + `<div class=lf-row><button class="lf-btn party" data-a="${on(() => { close(); G.enterHome?.(); })}">${T.goIn3d}</button></div>`
       + `<div class=lf-room><canvas id=lf-cv width=480 height=330></canvas></div>`
       + (s ? `<div class=lf-sel><b>${si[1]} ${si[2]}</b>${use ? `<button class=lf-mini ${here ? '' : 'disabled'} data-a="${on(() => useItem(sel))}">${use[5] === 'zzz' ? '😴' : use[5]} ${use[0]}</button>` : ''}<button class=lf-mini data-a="${on(() => { s[3] = (s[3] + 1) % 2; if (!fits(s[0], s[1], s[2], s[3], sel)) s[3] = (s[3] + 1) % 2; save(); render(); })}">🔄 ${T.rotate}</button><button class=lf-mini data-a="${on(() => { placing = { id: s[0], r: s[3], from: sel }; render(); })}">✋ ${T.move}</button><button class="lf-mini warn" data-a="${on(() => sellItem(sel))}">💸 ${T.sell}</button></div>` : '')
       + `<div class=lf-row><button class="lf-btn party" data-a="${on(party)}">${T.party}</button></div>`
