@@ -195,23 +195,6 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // polylines. A point on a bent road is at most half the path length from
 // the midpoint of its endpoints. Keep the original cell and edge order
 // for equally close stops on overlapping carriageways.
-// The one edge entering e.u when e.u is a plain split node: one way in and one way on (plus their reverses), heading kept within 25 degrees.
-function passIn(e, edges, nodes, edgeBuckets, e0) {
-  const n = nodes[e.u]; if (!n) return null;
-  let f = null;
-  for (let u = Mfloor(n[0]/250)-1; u <= Mfloor(n[0]/250)+1; u++) for (let v = Mfloor(n[1]/250)-1; v <= Mfloor(n[1]/250)+1; v++) for (const i of edgeBuckets.get(cellKey(u,v)) || []) {
-    const g = edges[i];
-    if (i < e0 || g.dead || g.v !== e.u || g.u === e.v || g === f) continue;
-    if (f) return null;
-    f = g;
-  }
-  if (!f || f.c !== e.c) return null;
-  for (const i of n[3]) if (i >= e0 && i !== e.id && !edges[i].dead && edges[i].v !== f.u) return null; // a branch leaves here
-  const P = f.pts, Q = e.pts, k = P.length;
-  const ax = P[k-2]-P[k-4], az = P[k-1]-P[k-3], bx = Q[2]-Q[0], bz = Q[3]-Q[1];
-  return (ax*bx + az*bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1) > Math.cos(25 * Math.PI / 180) ? f : null;
-}
-
 function snapStop(st, edges, edgeBuckets, e0) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = 400, bs;
@@ -388,12 +371,17 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   const S = [];
   for (const st of xs) {
     const match = snapStop(st, edges, edgeBuckets, e0);
-    if (!match) continue;
+    if (!match || snap.has(match[0].id)) continue;
     let [be,bs] = match;
-    // A stop just past a plain split node (the road goes straight on, nothing joins: carriageway pieces, survey breaks) moves to the
-    // piece behind it, so the bus can stand with its front door at the shelter instead of 18 m past it (tests/korea-bus-shelters.mjs).
-    if (bs < 18) { const f = passIn(be, edges, nodes, edgeBuckets, e0); if (f && f.L >= 25) { bs += f.L; be = f; } }
-    if (snap.has(be.id)) continue;
+    // A stop in the first 18 m of an edge that only continues the road behind it (no junction at its start: one way in, one way on)
+    // belongs to the end of that edge behind: the bus then stands at the shelter, not 18 m past it (Busan Seomyeon, a 28 m piece
+    // with the shelter 1.4 m in). It keeps the usual 7 m from the end: a route that turns at the next node starts its arc there.
+    if (bs < 18) {
+      const out = nodes[be.u]?.[3] || [];
+      let p = null, n = 0;
+      for (let i = e0; i < edges.length && n < 2; i++) { const q = edges[i]; if (q.v === be.u && q.u !== be.v && !q.dead) { p = q; n++; } }
+      if (n === 1 && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
+    }
     snap.set(be.id, 1);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
@@ -1260,6 +1248,34 @@ export function regionalWays(ways) {
     if(pins.has(k))groundPins.add(k);
   }
   const locked=pins.size?(x,z)=>pins.has(id(x,z)):undefined;
+  // A bridge or underpass piece that ends on a ground road's line without a shared vertex (the rebuilt Busan urban expressway
+  // slip roads stop 0.1 to 0.3 m off the carriageway line) touches down there: the ground road gets a vertex at that point, or the
+  // end moves onto a vertex within 0.5 m. Ends that continue in another piece, routed ways and class 0 ground are left alone.
+  if(separate.length) {
+    const cell=new Map();
+    ground.forEach((g,a)=>{ if(!g[0])return; for(let j=2;j+3<g.length;j+=2)for(let gx=Mfloor(Mmin(g[j],g[j+2])/50);gx<=Mfloor(Mmax(g[j],g[j+2])/50);gx++)for(let gz=Mfloor(Mmin(g[j+1],g[j+3])/50);gz<=Mfloor(Mmax(g[j+1],g[j+3])/50);gz++){ const k=cellKey(gx,gz); (cell.get(k)||cell.set(k,[]).get(k)).push(a); } });
+    for(const r of separate) {
+      if(r.routed)continue;
+      for(const e of [0,1]) {
+        if(tips.get(end(r,e)).length!==1)continue;
+        const i=e?r.length-2:2,x=r[i],z=r[i+1];
+        if(x%500===0 || z%500===0)continue;
+        let best=null,bd=.25;
+        for(const a of new Set(cell.get(cellKey(Mfloor(x/50),Mfloor(z/50)))||[])) {
+          const g=ground[a];
+          for(let j=2;j+3<g.length;j+=2) { const q=segProj(x,z,g[j],g[j+1],g[j+2],g[j+3]); if(q[3]<bd){ bd=q[3]; best=[g,j,q]; } }
+        }
+        if(!best)continue;
+        const [g,j,q]=best,L=Msqrt(q[4]),at=q[0]*L;
+        if(at<.5){ r[i]=g[j]; r[i+1]=g[j+1]; }
+        else if(L-at<.5){ r[i]=g[j+2]; r[i+1]=g[j+3]; }
+        else { r[i]=Mround(q[1]*10)/10; r[i+1]=Mround(q[2]*10)/10; g.splice(j+2,0,r[i],r[i+1]); }
+        const k=end(r,e);
+        if(!tips.has(k))tips.set(k,[]);
+        tips.get(k).push([r,e]);
+      }
+    }
+  }
   const [roads,ow]=noderizeWays(ground,direction,locked);
   if(locked)roads.ports={locked,connectRamps};
   const used=new Set();
@@ -1678,3 +1694,28 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
     return count;
 }
 
+
+// 기기 성능에 맞춘 교통량(단순화, 실제 교통량이 아님): 평균 프레임 시간이 길게 이어지면 도로의 일반 차를 10%씩 줄이고(최대 50%),
+//   여유가 오래 이어지면 10%씩 되돌린다. 끄는 차는 멀리 있을 때만 사라진다(traffic off 판정에 곱함). 버스, 경찰, 구급차는 그대로.
+//   저사양(휴대폰)은 30 fps, 나머지는 45 fps 아래를 느리다고 본다. 자동화 브라우저(시험)는 늘 100% (node 시험도 100%, globalThis.__koopDevTraffic = 1 이면 켬, 0과 1 사이 값이면 그 몫으로 고정)
+export function devTraffic(toast) {
+  let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
+  return (now, low) => {
+    const d = last ? now - last : 0; last = now;
+    const F = globalThis.__koopDevTraffic;
+    if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
+    if (F !== 1 && (!globalThis.document || globalThis.navigator?.webdriver || F === 0)) return (k = 1);
+    if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
+    ema = ema ? ema + (d - ema) * .03 : d;
+    // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
+    const hi = low ? 36 : 23, lo = low ? 27 : 18;
+    slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
+    if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
+    else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
+    if (k !== told && now - tT > 60000) {
+      tT = now; told = k;
+      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.');
+    }
+    return k;
+  };
+}

@@ -7,13 +7,11 @@ import { createCityInteract } from '../public/interact/city-interact.js';
 const element = () => ({
   ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   style: {}, dataset: {}, clientWidth: 360, clientHeight: 480, getContext: () => null,
-  appendChild(el) { this.children.push(el); el.parentNode = this; }, append(...els) { for (const e of els) { e.remove?.(); this.appendChild(e); } }, prepend() {},
-  querySelectorAll(s) { const m = /^\[([\w-]+)\]$/.exec(s), out = [], walk = e => { for (const c of e.children || []) { if (m && c.attrs?.[m[1]] != null) out.push(c); walk(c); } }; walk(this); return out; },
-  // 값이 있는 줄은 고르고 나서 결제 단추로 낸다(city-interact show). 줄을 누르면 그 단추까지 누른 것으로 친다.
-  set onclick(f) { this._on = f; }, get onclick() { const f = this._on; if (!f || this.className !== 'ci-row') return f; return async (...a) => { const r = await f(...a), card = this.parentNode?.parentNode, c = card && [...card.children, ...card.children.flatMap(x => x.children || [])].find(x => x.className === 'ci-confirm'); return c && !c.hidden && c.onclick ? c.onclick() : r; }; },
+  appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
   set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
-  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute(k, v) { (this.attrs ||= {})[k] = String(v); }, getAttribute(k) { return this.attrs?.[k] ?? null; },
+  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute(k, v) { (this.attrs ||= {})[k] = v; },
+  querySelectorAll(q) { const k = q.slice(1, -1), out = [], walk = e => { for (const c of e.children) { if (c.attrs && k in c.attrs) out.push(c); walk(c); } }; walk(this); return out; },
 });
 const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
 Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
@@ -25,7 +23,13 @@ let won = 100000, sido = '광주', riding = null, npcNow = null;
 const wallet = { stats: () => ({ won }), addWon(n) { won += n; } };
 const tr = { regional: true, agents: [], get riding() { return riding; }, nearestBus: () => ({ agent: {} }), toggleBusRide: () => { riding = { lineNo: 1 }; return true; } };
 const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => npcNow, toast() {}, toLL: () => [37.5, 127], quests: async () => wallet, traffic: () => tr, streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }) });
-const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
+const find = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : find(cls, e));
+// a priced row is picked first and paid with the confirm button (city-interact.js show): one press here does both
+const all = (cls, el = D.body) => {
+  const r = find(cls, el);
+  if (cls === 'ci-row') for (const b of r) if (b.attrs && 'aria-pressed' in b.attrs && !b.twoStep) { const pick = b.onclick; b.twoStep = true; b.onclick = () => { pick(); return find('ci-confirm').at(-1).onclick(); }; }
+  return r;
+};
 const text = () => all('ci-sub').map(e => e.textContent).join(' | ');
 const tick = n => { for (let i = 0; i < n; i++) ci.update(0.2); };
 const gate = async () => { await ci.run({ kind: 'subway', s: { name: '시청' }, x: 0, z: 0 }); const t = text(); await all('ci-row')[0].onclick(); return t; };

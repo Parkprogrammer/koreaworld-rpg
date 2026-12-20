@@ -41,12 +41,12 @@ try {
   globalThis.Request = class { constructor(u) { this.url = String(u); } };
   const asked = new Set();
   globalThis.fetch = async u => {
-    let s = String(u?.url || u).replace(/[?#].*$/, '');
+    let s = String(u?.url || u);
     // near GLB,지역 빌더는 받지 않음(이 테스트는 충돌 외곽만)
     if (/\.glb$/.test(s)) return new Response(null, { status: 404 });
     const m = /(?:^|\/)data\/(landmarks-meta\.json|lm-coll\/([\w-]+)\.json)$/.exec(s);
     if (m) { if (m[2]) asked.add(m[2]); const f = DIST + 'data/' + m[1]; return fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response(null, { status: 404 }); }
-    s = s.startsWith('file:') ? fileURLToPath(s) : path.join(PUB, s);
+    s = s.startsWith('file:') ? fileURLToPath(s) : path.join(PUB, s.split('?')[0]);
     return fs.existsSync(s) ? new Response(fs.readFileSync(s)) : new Response(null, { status: 404 });
   };
   const { loadSeoulBootData } = await import('../src/seoul-boot.js');

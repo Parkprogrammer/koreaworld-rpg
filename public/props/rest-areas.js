@@ -35,7 +35,7 @@ export function make(L) {
       const yawU = Matan2(-s.uz, s.ux), yawN = Matan2(-s.nz, s.nx), at = (u, n) => xzOf(s, u, n);
       const box = (u, n, y, sz, col, yaw = yawU) => { const [x, z] = at(u, n); out.push({ x, y, z, yaw, s: sz, col }); };
       const rect = (u, n, hu, hn) => [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => at(u + a * hu, n + b * hn));
-      const nA = s.hw + 12;
+      const nA0 = s.hw + 12;
       // 건물 찾기
       const [cx, cz] = at(0, s.d), seen = new Set();
       let best = null;
@@ -46,7 +46,7 @@ export function make(L) {
         let mu = 0, mn = 0, u0 = Infinity, u1 = -Infinity, n0 = Infinity;
         for (let i = 0; i < P.length; i += 2) { const dx = P[i] - s.ox, dz = P[i + 1] - s.oz, u = dx * s.ux + dz * s.uz, n = dx * s.nx + dz * s.nz; mu += u; mn += n; u0 = Mmin(u0, u); u1 = Mmax(u1, u); n0 = Mmin(n0, n); }
         mu /= P.length / 2; mn /= P.length / 2;
-        if (A < 250 || A > 12000 || mn < s.hw + 27 || Mabs(mu) > 150 || n0 < nA + 8) continue;
+        if (A < 250 || A > 12000 || mn < s.hw + 27 || Mabs(mu) > 150 || n0 < nA0 + 8) continue;
         if (!best || A > best.A) best = { A, u0, u1, n0 };
       }
       let bu0, bu1, nF, gen = false;
@@ -72,6 +72,14 @@ export function make(L) {
       }
       // 주차장
       const nB = nF - 10, lu0 = Mmax(bu0 - 25, cm - 70), lu1 = Mmin(bu1 + 25, cm + 70);
+      // 진출입 연결로가 본선과 주차장 사이를 따라 지나는 곳(연결로가 따로 그려진 휴게소)은 버스 줄을 그 길 너머에서 시작한다(추정).
+      // 주차장 폭의 3할 넘게 차도인 줄만 본다(주차장을 가로질러 들어오는 길은 칸마다 따로 비운다). 버스 줄과 승용차 두 줄 자리(32 m)는 남긴다.
+      let nA = nA0;
+      for (let n = nA0; n <= nA0 + 18 && n + 1 <= nB - 32; n++) {
+        let hit = 0, all = 0;
+        for (let u = lu0; u <= lu1; u += 5) { all++; const [x, z] = at(u, n); if (rd(x, z, 0.5, 5)) hit++; }
+        if (hit > all * 0.3) nA = n + 1;
+      }
       if (nB - nA < 20) { stat.sites++; continue; }
       for (let u = lu0; u + 10 <= lu1 + 1e-6; u += 10) for (let n = nA; n + 6 <= nB + 1e-6; n += 6) {
         const pts = rect(u + 5, n + 3, 5, 3);
@@ -84,26 +92,20 @@ export function make(L) {
       let buses = 0;
       // [BLDG-B] stalls left empty by the static cars (lot for the rest area traffic, public/traffic-ext/rest-stops.js): bus [u], car [u, row n, row k]
       const lot = { id: s.id, ox: s.ox, oz: s.oz, ux: s.ux, uz: s.uz, nx: s.nx, nz: s.nz, hw: s.hw, nA, lu0, lu1, bus: [], car: [], ok: (x, z) => !bld(x, z) && cover?.(x, z) !== 3 };
-      // the bus row takes the first 12 m band from the road side where stalls fit (a slip road along the lot edge can take the first one;
-      // the rebuilt regional roads draw the rest area ramps, Maesong)
-      const busFits = b => { let k = 0; for (let u = lu0 + 2; u + 2 <= lu1; u += 4) if (tileOk(u, b + 1) && tileOk(u, b + 11) && rect(u, b + 6, 1.3, 5.9).every(([x, z]) => free(x, z, 0.3))) k++; return k; };
-      let bA = nA;
-      for (const o of [0, 6, 12, 18]) if (nA + o + 12 <= nB && busFits(nA + o) >= 4) { bA = nA + o; break; }
-      lot.nA = bA;
       for (let u = lu0 + 2; u + 2 <= lu1; u += 4) {
-        if (!tileOk(u, bA + 1) || !tileOk(u, bA + 11)) continue;
-        const g = H(...at(u, bA + 6)) + 0.1;
-        box(u - 2, bA + 6, g + 0.01, [0.12, 0.02, 12], LINE);
-        if (!rect(u, bA + 6, 1.3, 5.9).every(([x, z]) => free(x, z, 0.3))) continue;
+        if (!tileOk(u, nA + 1) || !tileOk(u, nA + 11)) continue;
+        const g = H(...at(u, nA + 6)) + 0.1;
+        box(u - 2, nA + 6, g + 0.01, [0.12, 0.02, 12], LINE);
+        if (!rect(u, nA + 6, 1.3, 5.9).every(([x, z]) => free(x, z, 0.3))) continue;
         if (buses >= 5 || hs(s.id, u, 3) >= 0.35) { lot.bus.push(u); continue; }
         const c = BUS[Mfloor(hs(s.id, u, 4) * BUS.length)];
-        box(u, bA + 6, g + 0.35 + 1.5, [11.5, 3, 2.5], c, yawN);
-        box(u, bA + 6, g + 2.55, [11.3, 0.9, 2.54], GLASS, yawN);
+        box(u, nA + 6, g + 0.35 + 1.5, [11.5, 3, 2.5], c, yawN);
+        box(u, nA + 6, g + 2.55, [11.3, 0.9, 2.54], GLASS, yawN);
         buses++; stat.buses++;
       }
       // 승용차 줄: 5m 줄 시작 n(nA + 20부터 7m 통로 / 등 맞댐 번갈아)
       const rows = [];
-      for (let n = bA + 20, k = 0; n + 5 <= nB; k++) { rows.push(n); n += 5 + (k % 2 === 0 ? 0 : 7); }
+      for (let n = nA + 20, k = 0; n + 5 <= nB; k++) { rows.push(n); n += 5 + (k % 2 === 0 ? 0 : 7); }
       rows.forEach((n, k) => { for (let u = lu0 + 1.25; u + 1.25 <= lu1; u += 2.5) {
         if (!tileOk(u, n + 0.5) || !tileOk(u, n + 4.5)) continue;
         const g = H(...at(u, n + 2.5)) + 0.1;

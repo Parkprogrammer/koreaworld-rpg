@@ -47,7 +47,7 @@ await kr.readyP;
 const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full = new Map();
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, b: !!(r.flags & 1), o: r.flags >> 1 & 1, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const loaded = new Map();
 let cc = 1;
@@ -120,8 +120,7 @@ T.dispose?.();
 {
   const ix = fs.readFileSync(path.join(ROOT, 'src/traffic/index.js'), 'utf8'), npc = fs.readFileSync(path.join(ROOT, 'public/npc/npc.js'), 'utf8');
   assert.match(ix, /const dnT = (?:north \? dn \* \.3 : )?\(krN && RX\?\.nightTaxi \? Mmax\(dn, RX\.nightTaxi\(px, pz, rushH, manifest\.origin\)\) : dn\) \* \(RX\?\.taxiWx \? RX\.taxiWx\(wd\)\.s : 1\)( \* \(krN && RX\?\.taxiSido[^;]*\))?;/);
-  // the despawn test goes through xoOff since expressway-only cars (they keep their own share band); taxis still use dnT
-assert.match(ix, /% 1 > \(ag\.kind === 'taxi' \? dnT : dn\)( \* \([^;]*plK\))?[; ]|% 1, ag\.kind === 'taxi' \? dnT : dn,/);
+  assert.match(ix, /xoOff\(ag, [^;]+% 1, \(ag\.kind === 'taxi' \? dnT : dn\) \* devK,/);
   assert.match(npc, /night: rc\.night, nightW: rc\.nightW/);
   assert.match(npc, /getUTCDate\(\), weekday\(\)[,)]/, 'citizens pass the real weekday');
   assert.match(npc, /sim\?\.gen \| 0\}:\$\{weekday\(\)\}[:`]/, 'a weekday change re-plans the crowd');
