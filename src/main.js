@@ -301,7 +301,7 @@ const closeModals = all => {
 };
 const kH = [
   () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
-  () => { if (!exploration?.useNearby()) toggleCar(); }, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
+  () => { if (!(R.cj?.nearCar && R.cj.f()) && !exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
   e => (e.shiftKey ? avatar.toggleWardrobe() : swapSkin()), () => env.cycleTod(), () => env.toggleCutaway(),
