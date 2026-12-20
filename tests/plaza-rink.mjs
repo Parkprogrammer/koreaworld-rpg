@@ -11,6 +11,9 @@ assert.deepEqual(ev.d, SEASON);
 for (const [md, on] of [['1218', false], ['1219', true], ['1231', true], ['0101', true], ['0208', true], ['0209', false], ['0715', false]]) assert.equal(inWindow(md, SEASON), on, md);
 // 운영 시간: 일 ~ 금 10:00 ~ 21:30, 토 10:00 ~ 23:00
 assert.ok(!openAt(9.9, 2) && openAt(10, 2) && openAt(21.4, 2) && !openAt(21.5, 2) && openAt(22.9, 6) && !openAt(23, 6) && !openAt(3, 6));
+// 공휴일(성탄절, 1월 1일, 설)은 토요일 시간
+assert.ok(openAt(22.5, 4, true) && !openAt(22.5, 4) && !openAt(23, 4, true));
+{ const { holidayOf } = await import('../public/lib/kr-holidays.js'); assert.ok(holidayOf(Date.UTC(2026, 11, 25, 3)) && holidayOf(Date.UTC(2027, 0, 1, 3)) && !holidayOf(Date.UTC(2026, 11, 22, 3))); }
 
 // 배치: 기울어진 잔디(게임 지형, 동서 약 2.5 m) 위에서도 링크는 수평이고 잔디 타원과 노란 마름모 띠 안에 든다
 const ground = (x, z) => 41.4 + x * .034 + (z - 97.5) * .011;

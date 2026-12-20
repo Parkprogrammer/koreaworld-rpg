@@ -1,7 +1,7 @@
 // Seoul Plaza winter skating rink (서울광장 스케이트장): every winter the lawn of Seoul Plaza is covered by a public rink.
 //   When: the 'plaza-rink' window in public/data/news/events.json (19 December to 8 February, the 2025 to 2026 season from the city
 //   press release; the city announces the dates each year, so other years are an estimate). Open Sunday to Friday 10:00 to 21:30,
-//   Saturday 10:00 to 23:00 (same release; public holidays keep Saturday hours there, not modelled). ?rink=1 forces it on, ?rink=0 off.
+//   Saturday 10:00 to 23:00 (same release; public holidays keep Saturday hours: lib/kr-holidays.js holidayOf). ?rink=1 forces it on, ?rink=0 off.
 //   Where: on the lawn (Overture park polygon, x -35 to 33, z 56 to 139). The release only says "a yellow diamond ring around the plaza
 //   with two rinks and a rest area inside, facilities along the edge". Rink sizes (18 x 32 m and 10 x 12 m, one behind the other between the two pine groups), the level decks, the
 //   portal spacing, cabin count and the number of skaters are estimates, not a survey.
@@ -12,6 +12,7 @@
 //   rink stands without skaters there, like the streets around it. Decks and cabins are solid (streamer collider extra list); the rink is ticketed, so the player
 //   stays outside the boards. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { kstMD, inWindow } from './winter-festa.js';
+import { holidayOf } from '../lib/kr-holidays.js';
 import { styPose, STY } from '../npc/walk-style.js';
 
 export const SPOT = { x: -1, z: 97.5, near: 600 };
@@ -22,8 +23,8 @@ const lin = c => c.map(v => v ** 2.2);
 const ICE = lin([.84, .9, .95]), WHITE = lin([.9, .9, .88]), YEL = lin([.96, .78, .12]), MAT = lin([.2, .22, .26]), CABIN = lin([.86, .86, .84]), DARK = lin([.16, .17, .19]);
 const LAMP = lin([1, .86, .55]), ICELIT = [.5, .56, .62];
 
-/** Open now? h = hour of day 0..24, dow = 0 Sunday .. 6 Saturday (KST) */
-export const openAt = (h, dow) => h >= 10 && h < (dow === 6 ? 23 : 21.5);
+/** Open now? h = hour of day 0..24, dow = 0 Sunday .. 6 Saturday (KST), hol = a public holiday (Christmas, New Year's Day, Seollal: Saturday hours) */
+export const openAt = (h, dow, hol = false) => h >= 10 && h < (dow === 6 || hol ? 23 : 21.5);
 const forced = () => { try { const v = new URLSearchParams(globalThis.location?.search || '').get('rink'); return v == null ? null : v !== '0'; } catch { return null; } };
 const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -127,7 +128,7 @@ export function createPlazaRink({ THREE: T0 }, scene, heightAt) {
   fetch(new URL('../data/news/events.json', import.meta.url)).then(r => r.json()).then(j => { D = (j?.fest || []).find(f => f.id === 'plaza-rink') || null; }, () => {});
   const now = () => G()?.news?.now?.() ?? Date.now();
   const on = () => { const f = forced(); return f != null ? f : inWindow(kstMD(now()), D?.d || SEASON); };
-  const open = () => { const g = G(), h = ((g?.hour ?? 12) % 24 + 24) % 24, dow = g?.weekday ?? new Date(now() + 9 * 36e5).getUTCDay(); return openAt(h, dow); };
+  const open = () => { const g = G(), h = ((g?.hour ?? 12) % 24 + 24) % 24, dow = g?.weekday ?? new Date(now() + 9 * 36e5).getUTCDay(); return openAt(h, dow, !!holidayOf(now())); };
   const glow = () => G()?.streamer?.mats?.shop?.emissiveIntensity ?? 0;
   const coll = () => G()?.streamer?.collider;
   function dropSkaters() {
