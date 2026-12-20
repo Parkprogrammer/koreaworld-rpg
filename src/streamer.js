@@ -1,3 +1,4 @@
+import { setSignFinish } from './sign-glyphs.js';
 import { installPbrTextures } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -633,7 +634,7 @@ export const setWeatherPbr = (w, s, rain = 0) => {
   const t = Date.now();
   if (Math.abs(t - snT) > 5e3) { snT = t; snowLineSync(); }
 };
-export function setStreamerShaders(d) { SH = d; }
+export function setStreamerShaders(d) { SH = d; setSignFinish(d?.lettering); }
 if (!import.meta.env?.PROD) {
   const g = typeof process < 'u' && process.getBuiltinModule;
   if (g) try { const f = g('node:fs'), p = g('node:path'), u = g('node:url'); SH = JSON.parse(f.readFileSync(p.resolve(p.dirname(u.fileURLToPath(import.meta.url)), '../public/data/streamer-shaders.json'), 'utf8')); } catch {}
