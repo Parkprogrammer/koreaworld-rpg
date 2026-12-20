@@ -56,7 +56,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   if(stMix>.001){
     vec2 finish=exteriorCell(id,stFacade*k,stFX*k,stFY*k);
     float relief=finish.r-.502;
-    stRelief=relief*stMix;
+    stRelief=relief*(id<2.?.032:.016);
     stRough=finish.g;
     vec3 body=diffuseColor.rgb;
     if(rPl>.5)body=mix(body,mix(vec3(.20,.195,.19),vColor.rgb*.60,.35),.80);
@@ -64,7 +64,30 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     else if(wQt>.5)body=mix(body,vColor.rgb,.74);
     vec3 finishColor=body*max(.38,1.+relief*(id<6.?2.75:1.85));
     if(id<2.)finishColor=mix(finishColor,vec3(.45,.414,.374),S(.17,.31,relief));
-    if(id==8.)finishColor*=1.-.18*(1.-S(.008,.021,abs(fract(stFacade.x*.5)-.5)));
+    // Split granite, precast panels and ribbed concrete. Only the opaque
+    // material gets joints. Existing brick and mosaic courses keep their scale.
+    if(id==4.||id==7.||id==8.){
+      vec2 freq=id==4.?vec2(.875,1.75):id==7.?vec2(.5,.625):vec2(.75,1.);
+      vec2 tile=stFacade*freq+vec2(seed,.06);
+      vec2 cell=mod(floor(tile),8192.*freq);
+      vec2 uv=fract(tile);
+      vec2 edge=min(uv,1.-uv)/freq;
+      float joint=min(edge.x,edge.y);
+      float aw=max(.001,.5*length((edge.x<edge.y?vec2(stFX.x,stFY.x):vec2(stFX.y,stFY.y))));
+      float width=id==4.?.005:.009;
+      float grout=(1.-S(width-aw,width+aw,joint))*min(1.,width/aw);
+      float bevel=1.-S(width,width+.016+aw,joint);
+      float cut=trH(cell)-.5;
+      float tint=trH(cell+3.7)-.5;
+      float drip=trN(vec2(stFacade.x*4.,mod(cell.y,1024.)));
+      float trail=S(.48,.88,drip)*(1.-S(.01,.64,1.-uv.y));
+      // Break the uniform grey with stone grain and oxidised vertical runs.
+      finishColor*=vec3(1.+.14*tint,1.+.044*tint,1.-.08*tint)*(1.+.21*cut);
+      finishColor*=1.-trail*vec3(.18,.21,.24);
+      finishColor*=1.-.55*grout-.095*bevel;
+      stRelief-=.007*bevel+.003*grout;
+      stRough+=.13*cut+.18*grout+.08*trail;
+    }
     diffuseColor.rgb=mix(diffuseColor.rgb,finishColor,stMix*(1.-.30*wSp));
   }
   if(stBase<3.6){
@@ -183,7 +206,14 @@ section(wall[2], 'finishRoughness', `
 roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);
 section(wall[4], 'finishNormals', `
 vec2 gradFinish=vec2(dFdx(stRelief),dFdy(stRelief));
-normal=normalize(normal-vec3(clamp(gradFinish,vec2(-.21),vec2(.21)),0.)*stMix*(1.-.55*wSp));`);
+vec3 finishX=-dFdx(vViewPosition),finishY=-dFdy(vViewPosition);
+if(stMix>.001){
+  vec3 tx=cross(finishY,normal),ty=cross(normal,finishX);
+  float area=dot(finishX,tx);
+  vec3 grade=(gradFinish.x*tx+gradFinish.y*ty)*sign(area)/max(abs(area),1e-8);
+  float damp=stMix*(1.-.55*wSp);
+  normal=normalize(normal-grade*(damp*inversesqrt(1.+6.*dot(grade,grade))));
+}`);
 
 // Give occupied panes a brighter ceiling and a soft falloff. Keep all original
 // occupancy, shutter, sign and window masks. Do not add point lights per building.

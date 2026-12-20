@@ -22,7 +22,8 @@ if(gF2>.001){
 vec2 turfSlope=vec2(0.);
 {
   vec2 coord=vTrL.xz*.5,dx=dFdx(coord),dy=dFdy(coord);
-  float amount=(1.-S(.01,.055,length(abs(dx)+abs(dy))))*uTurf*tG*(1.-tW)*(1.-.6*tFm);
+  float bank=tFm*S(.008,.075,1.-tN.y)*(1.-tW);
+  float amount=(1.-S(.01,.055,length(abs(dx)+abs(dy))))*uTurf*tG*(1.-tW)*(1.-.38*tFm);
   if(amount>.001){
     mat2 rot=mat2(.75,.5,-.5,.75);
     vec3 a=textureGrad(tTurf,coord,dx,dy).rgb-.502;
@@ -31,6 +32,15 @@ vec2 turfSlope=vec2(0.);
     float blade=mix(a.g,b.g,weight)*amount;
     nG*=clamp(1.+blade*vec3(2.45,2.1,1.55),.42,1.98);
     turfSlope=mix(a.rb,b.rb*rot,weight)*amount;
+    // Exposed earth below the canopy, broken up at turf and pebble scales.
+    if(bank>.002){
+      float humus=S(.32,.69,.47*tCn+.31*tMs+.22*tMi+blade*.7);
+      float fleck=S(.12,.29,a.g-b.g);
+      vec3 earth=mix(vec3(.057,.041,.024),vec3(.16,.113,.061),tMi);
+      earth*=clamp(.91+2.4*blade+.66*fleck,.4,2.);
+      nG=mix(nG*(.74+.46*tCn),earth,bank*amount*humus*.92);
+      turfSlope*=1.+bank*(.52+fleck);
+    }
   }
 }
 `;
