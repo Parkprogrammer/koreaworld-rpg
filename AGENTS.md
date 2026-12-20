@@ -26,6 +26,16 @@ Game allowances are fine where they are clearly play, not the simulation:
 
 The exception covers the player's powers, not the world they act on. The citizens, traffic, economy, population and public services underneath stay true to real data, and what a power shows (for example a what-if result) is still a model estimate on real inputs.
 
+### One simulation, independent clients
+
+Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. Unreal Engine 5 is the target for high-end development. Keep engine trials independent of the web build.
+
+- Write rules once. Keep world and entity IDs, KST time, seeds, commands, collision, interactions and save semantics independent of renderer, frame rate and quality. Exercise changes with the same input and compare state after reload. Extend the replay fixture for new shared outcomes and run `npm run test:clients` when changing the adapter or the rules it covers.
+- Design PC controls, panels, camera and graphics independently. Keep PC code, manifests, SDKs and optional packs outside `src/`, `public/` and the web build graph. Check web boot bytes, requests and frame cost.
+- Ordinary web GLBs are the PC fallback. No second model is required. Preserve the logical ID, metre scale, axes, pivot, bounds and anchors. Validate optional packs with `node tools/pc/catalog.mjs` and `node tests/pc-compat.mjs`. Check rights per asset before distribution.
+- A simulation change includes its replay, migrations and parity checks. Preserve opaque future fields or fail before writing. An optional native feature with gameplay effects must have a shared command and result or stay in an explicitly isolated experiment. Keep artistic detail and PC performance settings out of saves.
+- Stage PC input with `npm run pc:unreal`. Exercise base-only, missing optional art, mixed detail and full art. Report engine tests separately from data checks. Never auto-publish assets or copy output into the live web client.
+
 ## 2. Honest claims
 
 - Measured and estimated values never mix. Unverified heights, facades, shop names and statistics carry an estimated flag.
@@ -35,7 +45,8 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ## 3. Korean and English
 
-- New or changed on-screen Korean text needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
+- New or changed web UI text in Korean needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
+- For native-only UI, pair every Korean string with English in the client and test both languages on the same views. Keep native-only copy out of the web download. Shared web views still use the web dictionary.
 - Docs aimed at people (README, VISION, guides) have both a Korean and an English version.
 - 3D signs and street signs stay in Korean, as in the real country.
 - In English mode no Korean appears on screen, or at least only in parentheses after English (`Paik's Coffee (빽다방)`). This covers 2D UI, screen-space labels and canvas text; only 3D signs and street signs are exempt. Test: `node tests/i18n-names-en.mjs`.
@@ -67,6 +78,12 @@ Ordinary PRs target five minutes. Use `npm run ci:plan` to check whether the sha
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows no collisions between essential fixed HUD controls.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
+
+**PR status**
+
+- Open unfinished work as a **Draft PR**. Never merge a draft, even if `verify` passes.
+- When the work is complete, the author opens a regular PR or selects **Ready for review** on the draft. If more work is needed, the author selects **Convert to draft**. Only regular PRs that satisfy the merge requirements above and any applicable UI/UX requirements may be merged.
+- An AI agent needs the author's explicit permission to mark someone else's draft ready or merge it. Permission to change the status alone does not authorize a merge. Passing checks and inactivity do not imply permission.
 
 ### 6.1. Required UI/UX review
 
@@ -117,6 +134,16 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 예외는 플레이어의 힘에만 해당하고, 그 힘이 닿는 세상에는 해당하지 않습니다. 그 아래의 시민, 교통, 경제, 인구, 공공 서비스는 실제 데이터를 따르고, 권능이 보여 주는 것(예: 만약에 결과)도 실제 입력에 기반한 모형 추정입니다.
 
+### 하나의 시뮬레이션, 독립적인 클라이언트
+
+시뮬레이션, UI, 그래픽, 저장, 에셋 작업은 [클라이언트 설계](docs/CLIENTS.md#한국어)를 먼저 봅니다. 고사양 개발 대상은 언리얼 엔진 5입니다. 엔진 실험은 웹 빌드와 분리합니다.
+
+- 규칙은 한 곳에 구현합니다. 월드와 개체 ID, 한국 시각, 시드, 명령, 충돌, 상호작용, 저장 의미는 렌더러, 프레임률, 화질에 의존하지 않습니다. 같은 입력을 재생하고 다시 불러온 상태를 비교합니다. 공통 동작이나 변환 규칙을 바꾸면 재생 사례를 보완하고 `npm run test:clients`로 확인합니다.
+- PC 조작, 패널, 카메라와 그래픽은 독립적으로 설계합니다. PC 코드, 목록, SDK, 선택 팩은 `src/`, `public/`과 웹 빌드 의존성 밖에 둡니다. 웹 시작 용량, 요청, 프레임 비용을 확인합니다.
+- 웹 GLB가 PC 기본 모델입니다. 두 벌을 만들 필요가 없습니다. 논리 ID, 미터 단위, 축, 원점, 외곽, 연결점을 유지합니다. 선택 팩은 `node tools/pc/catalog.mjs`와 `node tests/pc-compat.mjs`로 검증합니다. 배포 전에 에셋별 권리를 확인합니다.
+- 시뮬레이션 변경에는 재생 사례, 이전 절차, 양쪽 결과 대조를 포함합니다. 미래 형식은 보존하거나 쓰기 전에 중단합니다. PC에서 먼저 만든 기능이 게임 결과에 영향을 주면 공유 명령과 결과를 구현하거나 별도 실험으로 격리합니다. 에셋 단계와 PC 성능 설정은 세이브와 분리합니다.
+- PC 장면은 `npm run pc:unreal`로 변환합니다. 기본형, 선택 팩 누락, 일부와 전체 적용을 검사합니다. 실제 엔진 검증과 데이터 검사를 구분합니다. 에셋을 자동 배포하거나 웹 원본에 덮어쓰지 않습니다.
+
 ## 2. 정직한 주장
 
 - 실측과 추정을 섞지 않습니다. 확인되지 않은 높이, 외벽, 상호, 통계에는 추정 표시를 답니다.
@@ -126,7 +153,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 ## 3. 한국어와 영어
 
-- 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
+- 웹 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
+- 네이티브 전용 UI는 해당 클라이언트에서 한국어와 영어를 함께 작성하고 같은 화면에서 두 언어를 검증합니다. 네이티브 전용 문구는 웹에 내려보내지 않습니다. 웹과 공용인 화면은 웹 사전 규칙을 따릅니다.
 - 사람이 읽는 문서(README, VISION, 안내서)는 한국어와 영어를 함께 둡니다.
 - 3D 간판과 표지판은 실제처럼 한국어로 둡니다.
 - 영어 화면에는 한국어가 뜨지 않거나, 최소한 영어 뒤 괄호로만 함께 씁니다 (`Paik's Coffee (빽다방)`). 2D UI와 화면 위 이름표, 캔버스 글자 모두 해당하고 3D 간판과 표지판만 예외입니다. 시험: `node tests/i18n-names-en.mjs`.
@@ -158,6 +186,12 @@ CI를 추가하거나 확대할 때는 **[최소 검사 원칙](.github/workflow
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
+
+**PR 상태**
+
+- 작업이 끝나지 않았으면 **Draft PR**로 엽니다. Draft 상태에서는 `verify`가 통과해도 머지하지 않습니다.
+- 작업이 끝나면 작성자가 일반 PR로 열거나 기존 Draft에서 **Ready for review**를 선택합니다. 추가 작업이 필요해지면 작성자가 **Convert to draft**로 되돌립니다. 일반 PR은 위의 머지 조건과 해당하는 UI/UX 승인 조건을 충족하면 머지할 수 있습니다.
+- AI 에이전트가 다른 사람의 Draft를 해제하거나 해당 PR을 머지하려면 작성자의 명시적 허락이 필요합니다. 상태 전환만 허락받았다면 머지하지 않습니다. 검사 통과나 커밋이 없는 기간을 허락으로 간주하지 않습니다.
 
 ### 6.1. UI/UX 변경 필수 지침
 

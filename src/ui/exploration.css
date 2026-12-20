@@ -40,6 +40,8 @@ body.explore.mb-touch #mb-top { display: flex; gap: 0; }
 .explore #topbar > #more-btn svg { stroke-width: 4; }
 .explore #topbar > button.explore-tool:hover, .explore .explore-tool:active { background: #0b142370; }
 .explore #topbar > button.explore-tool:active, .explore #mb-top > button.explore-tool:active { background: #38bdf859; }
+.explore #mb-top > button.et-lbl svg { width: 19px; height: 19px; margin-top: -12px; }
+.explore #mb-top > button.et-lbl small { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font: 700 12px/1 system-ui; color: #fff; text-shadow: 0 1px 2px #071220; white-space: nowrap; pointer-events: none; }
 .explore .citizen-count:not(:empty) {
   position: absolute; top: 0; right: 0; border-radius: 9px; padding: 0 4px; color: #102a40;
   background: #9adfff; box-shadow: 0 1px 3px #0006; font: 750 10px/15px system-ui;
@@ -217,7 +219,7 @@ body.explore:has(#hud.xp) :is(#npc-life-btn,#god-vg) { visibility: hidden; }
 html body.explore.mb-land #hud.xp {
   width: min(300px, 100vw - 234px); max-height: calc(100dvh - var(--hud-top) - 140px);
 }
-body.explore.mb-touch #hud:not(.xp) #where { font-size: 11px; }
+html body.explore.mb-touch #hud:not(.xp) #where { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 body.explore.mb-touch #hud:not(.xp) #hud-me .hm-a { font-size: 12px; }
 
 html body.explore #life-pill {
@@ -435,10 +437,20 @@ html body.explore.mb-land:has(#speed[style*="block"]) #toast {
 body.explore #topbar > button.explore-tool svg { display: block; }
 body.explore:not(.mb-touch) #topbar:has(#more-btn[aria-expanded=true]) { z-index: 18; }
 
+/* Eight unchanged button targets leave 14 px more room for the clock
+   on desktops with wide system fonts just above the compact layout. */
+@media (660px < width <= 700px) {
+  body.explore:not(.mb-touch) #topbar { gap: 2px; }
+}
 @media (max-width: 660px) {
   body.explore:not(.mb-touch) { --radar: 86px; --edge-x: 10px; --edge-y: 10px; --end-x: 10px; --profile-top: 58px; }
   body.explore #topbar > button.explore-tool { width: min(40px, 10vw); height: 38px; }
   body.explore:not(.mb-touch) #hud-time { top: 55px; flex-direction: row; gap: 8px; }
+}
+/* In narrow desktop windows, the toolbar starts immediately beside the radar.
+   Drop the clock group below the toolbar so its hit targets stay clear. */
+@media (660px < width <= 820px) {
+  body.explore:not(.mb-touch) #hud-time { top: calc(var(--edge-y) + 60px); }
 }
 /* At 431px news moves beside the clock. Reserve space for both controls
    even with wider system fonts and a translated citizen name. */
@@ -701,5 +713,7 @@ html body.explore.mb-land #hud-time {top:var(--edge-y); left:calc(var(--edge-x) 
   html body.explore.mb-port #hud-time { left:var(--edge-x); }
   body.explore.mb-port .explore-name { max-width:calc(100vw - 246px); }
   body.explore:not(.mb-touch) { --radar:50px; }
-  body.explore:not(.mb-touch) #hud-time { left:var(--edge-x); top:62px; flex-direction:row; gap:2px; }
+  /* Allow a full news badge next to the profile without adding a row. */
+  body.explore:not(.mb-touch) #hud-time { left:calc(var(--edge-x) - 4px); top:62px; flex-direction:row; gap:4px; }
+  body.explore:not(.mb-touch,.photo-mode) #life-pill { column-gap:3px; }
 }
