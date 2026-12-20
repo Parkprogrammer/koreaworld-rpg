@@ -32,6 +32,10 @@ export function foreignOf(sido, age, u, v) {
   for (const [k, c] of FOREIGN_NAT) { if (w < c) return k; w -= c; }
   return FOREIGN_NAT[0][0];
 }
+// 일하는 외국인 주민의 일: 상주 외국인 취업자 산업(한국고용정보원 고용동향브리프 2026-2, 2025년 5월): 광업, 제조업 44.9, 도소매, 숙박, 음식점업 20.4,
+//   사업, 개인, 공공서비스업 13.4 %. 나머지(농림어업, 건설 등 21.3)는 원래 일 그대로(농사는 위 farmShare가 고름). 직업 이름은 그 산업의 흔한 일(추정)
+export const FOREIGN_JOBS = [['공장 생산 단순 종사원', 44.9], ['음식 서비스 종사원', 20.4], ['건물 청소원', 13.4]];
+export function foreignJob(u) { let w = u * 100; for (const [k, p] of FOREIGN_JOBS) { if (w < p) return k; w -= p; } return null; }
 // 베트남은 성 이름(띄어 씀), 중국은 성이름 붙여, 태국은 이름 성
 export function foreignName(nat, sx, h) {
   const F = FN[nat], g = F[sx][(h >>> 5) % F[sx].length], s = F.sur[h % F.sur.length];
@@ -90,7 +94,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
     if (Array.isArray(n.planW)) { out.planW = varyDay(n.planW, { ...n, occupation: FARM_OCC }); if (n.plan === n.planW || n.plan === n.planR && restWorks(out)) out.plan = out.planW; delete out.planS; } /* 농번기 쉬는 날도 일함 */
     // 일터는 시내가 아니라 지역 중심에서 FARM_KM km 떨어진 논밭(방향, 거리는 해시, 추정: 시군 중심 둘레 들녘)
     farmW = { ...around(reg, h >>> 13, FARM_KM[0], FARM_KM[1]), label: fill(FARM_WORK, gu) };
-  }
+  } else if (nat && earns(n)) { const j = foreignJob(((hf >>> 20) % 997) / 997); if (j) out.occupation = j; } /* 일하는 외국인 주민은 외국인 취업자 산업 몫으로 */
   // 출퇴근길은 시도 평균 통근 시간 비로 줄인다(commute-time.js, 2025 센서스 표 28). 지금 일과(plan)가 가리키던 것을 그대로 가리키게
   //   출퇴근 수단(시도 몫, 해시): 걷는 사람은 곧장, 차로 다니는 사람은 정류장에 서지 않음(commute-time.js modeCommute)
   { const ck = commuteK(reg.sido), md = out.commute = reg.sido === '서울' ? 'transit' : commuteMode(reg.sido, ((h >>> 19) % 997) / 997); /* 서울 시민은 원래 일과 그대로 */

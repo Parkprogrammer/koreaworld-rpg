@@ -24,3 +24,8 @@ for (const nat of Object.keys(FN)) for (const sx of ['f', 'm']) for (let h = 0; 
 assert.equal(en['{0} 씨는 {1}에서 와 {2} {3}에 사는 주민입니다.'], '{0} came from {1} and lives in {3}, {2}.');
 for (const [k] of FOREIGN_NAT) assert.ok(en[k], k);
 console.log('[PASS] foreign-residents');
+// 4. 일하는 외국인 주민의 일(외국인 취업자 산업 몫): 공장 44.9 %, 음식 서비스 20.4 %, 청소 13.4 %, 나머지는 원래 일
+{ const { foreignJob, FOREIGN_JOBS } = await import('../public/npc/regional-citizen.js'); const c = {}; for (let i = 0; i < 10000; i++) { const j = foreignJob(i / 10000); c[j] = (c[j] || 0) + 1; }
+  for (const [k, p] of FOREIGN_JOBS) assert.ok(Math.abs(c[k] / 100 - p) < .2, k + ' ' + c[k]); assert.ok(Math.abs(c.null / 100 - 21.3) < .2);
+  for (const [k] of FOREIGN_JOBS) assert.ok(en[k], k); }
+console.log('[PASS] foreign-residents jobs');
