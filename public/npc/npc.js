@@ -1,5 +1,6 @@
 import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
+import { streamWalks, walkwayY } from './stream-walks.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
 import { destinations, walkingPoint, selectedStop, outingWelcome, placeStationGuide, nextCorner, atCorner, entryCorner, waterHint } from './outing.js';
@@ -12,7 +13,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
@@ -2032,6 +2033,9 @@ export function createNpcManager(
     ambNets = nets;
     // squares and setbacks beside main roads (ambient-crowd plazaChains): one net a frame, cached on the net, added to the walk graph
     if (!ambPzK || ambPzK.length !== nets.length || nets.some((n, k) => n !== ambPzK[k])) { ambPzK = nets; ambPzL = null; } // active() is a new array each call
+    // Cheonggyecheon walkways (stream-walks.js): footway lines the chunks do not carry, added once to each net when the channel data is in
+    if (cgcD === undefined) { cgcD = null; fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(d => { cgcD = d; cgcY = walkwayY(d); }, () => { cgcD = 0; }); }
+    if (cgcD) for (const n of nets) if (!n._cgc) { n._cgc = 1; const w = n.fw ? streamWalks(cgcD, n.tx, n.tz, CS) : []; if (w.length) { n.fw.push(...w); n._ydOk = 0; ambPzL = null; } }
     if (!ambPzL) {
       const todo = nets.find(n => !n._pzOk || n.fw?.length && !n._ydOk);
       if (todo) {
@@ -2066,19 +2070,21 @@ export function createNpcManager(
       ambGh.push(g);
     }
   }
-  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0;
+  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0, cgcD, cgcY = null;
+  // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
+  const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [], propGh = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
   // the flat (park groves under 55 m; hill and mountain trails above stay out)
-  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => { const g = (x, z) => { const v = coverAt?.(x, z); return v === 1 || v === 2; }; if (!g(x, z)) return false; if (coverAt?.(x, z) === 2) return true; let n = 0; for (const [a, b] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) n += g(x + a, z + b); return n >= 3 && heightAt(x, z) < 55; }, kind: (x, z) => coll.kindAt?.(x, z) };
+  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), groundLow: lowY, foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => { const g = (x, z) => { const v = coverAt?.(x, z); return v === 1 || v === 2; }; if (!g(x, z)) return false; if (coverAt?.(x, z) === 2) return true; let n = 0; for (const [a, b] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) n += g(x + a, z + b); return n >= 3 && heightAt(x, z) < 55; }, kind: (x, z) => coll.kindAt?.(x, z) };
   const ambE = {
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => c.kp ? inNorth : !!hRd(c.tx, c.tz),
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
-    density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, ambPkM) : d; },
+    density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, c.pkK ? ambPkM * c.pkK * (globalThis.__game?.news?.crowd?.(c.x, c.z) ?? 1) : ambPkM) : d; }, // pkK: stream walkways (stream-walks.js), with the festival crowd of the day
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
     capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
     // which side of the chain is the kerb: +1 for the +lat side (-tz, tx), else -1
@@ -2104,6 +2110,7 @@ export function createNpcManager(
     },
     pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
+    groundLow: lowY, // walkways below street level (stream-walks.js): not a pavement that overhangs the channel
     walk: (mx, mz, dx, dz, x, z, y) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
       ambCross.x = x; ambCross.z = z; ambCross.y = y; ambCross._np = {};
@@ -2224,7 +2231,7 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
-    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); skyU ||= scene?.children?.find(o => o.material?.uniforms?.sunPosition)?.material.uniforms.sunPosition.value; { const sv = skyU, L = sv && hy(sv.x, sv.z), el = sv && Math.atan2(sv.y, L); sunLow = sv && L > 1e-6 && el > .05 && el < .31 && /^(clear|wind)$/.test(weather?.mode ?? 'clear') && !(weather?.liveData?.cloudPct > 60) ? [sv.x / L, sv.z / L] : null; } coldS = fc < -8 ? .22 : fc < 0 ? .13 : fc < 5 ? .05 : fc >= 5 ? 0 : mo === 12 || mo <= 2 ? .08 : 0; } // 긴소매 몫 (walk-style.js, 추정). 추위에는 어깨를 웅크리고 고개를 묻는다 (체감 5도, 0도, 영하 8도 아래, 추정)
+    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); PUFF.value = puffOf(fc, mo); BEANIE.value = beanieShare(fc, mo); SCARF.value = scarfShare(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); skyU ||= scene?.children?.find(o => o.material?.uniforms?.sunPosition)?.material.uniforms.sunPosition.value; { const sv = skyU, L = sv && hy(sv.x, sv.z), el = sv && Math.atan2(sv.y, L); sunLow = sv && L > 1e-6 && el > .05 && el < .31 && /^(clear|wind)$/.test(weather?.mode ?? 'clear') && !(weather?.liveData?.cloudPct > 60) ? [sv.x / L, sv.z / L] : null; } coldS = fc < -8 ? .22 : fc < 0 ? .13 : fc < 5 ? .05 : fc >= 5 ? 0 : mo === 12 || mo <= 2 ? .08 : 0; } // 긴소매 몫 (walk-style.js, 추정). 추위에는 어깨를 웅크리고 고개를 묻는다 (체감 5도, 0도, 영하 8도 아래, 추정)
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
@@ -2391,7 +2398,7 @@ export function createNpcManager(
       p.y = a._gy ?? a.y; (p._walk ||= { x: p.x, z: p.z }).own = a._walk || p; if (p._walk.intentX === undefined) p._walk.intentX = p._walk.intentZ = 0;
       propGh.push(p);
     }
-    flow.frame(ambGh.length || propGh.length ? all.concat(ambGh, propGh) : all, dt, shopper, px-pvX, pz-pvZ);
+    flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;

@@ -56,7 +56,7 @@ export function createPoliceHeli({ THREE, scene, heightAt, coll = null, spec = {
       [0xff3020, 1.25, 0.9, 0.6, 0, 0.012], [0x30ff60, -1.25, 0.9, 0.6, 0, 0.012]]) {
       const mt = new THREE.SpriteMaterial({ map: tex, color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: false, fog: false });
       const sp = new THREE.Sprite(mt);
-      sp.raycast = () => {}; // Display-only flare, also skipped by camera-less rays.
+      sp.raycast = () => {}; // The navigation lights are display only, including on camera-less ground queries.
       sp.position.set(px, py, pz); sp.scale.setScalar(sz); sp.renderOrder = 4; sp.userData.k = k; sp.userData.sz = sz;
       own.push(mt); navs.push(sp); root.add(sp);
     }

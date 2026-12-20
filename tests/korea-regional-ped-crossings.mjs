@@ -90,8 +90,13 @@ T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
 const controls = new Map();
 const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
-const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: control, remove() {}, addEventListener() {}, blur() {} });
-globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
+const element = tag => ({
+  style: {}, classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, before() {},
+  querySelector: control, querySelectorAll: () => [], remove() {}, addEventListener() {}, blur() {},
+  setAttribute() {}, children: tag === 'nav' ? [element(),element()] : []
+});
+const startButton = new EventTarget();
+globalThis.document = { body: element(), createElement: element, getElementById: id => id === 'start' ? startButton : element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
 globalThis.innerWidth = 1280; globalThis.innerHeight = 720;
@@ -103,6 +108,11 @@ const { createNpcManager } = await import('../public/npc/npc.js');
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
 const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
 await npc.readyPromise;
+// The start screen now defers the drawer module until the entry click.
+globalThis.window = globalThis;
+startButton.dispatchEvent(new Event('click'));
+await import('../public/npc/npc-ui.js');
+await new Promise(resolve => setImmediate(resolve));
 
 globalThis.__game.traffic = T;
 globalThis.__game.hour = 18;
