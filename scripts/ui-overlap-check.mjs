@@ -701,13 +701,14 @@ async function checkClockAndNews(p) {
 async function checkDesktopBars(p, sample) {
   await p.evaluate(() => document.exitPointerLock());
   const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
-  // Six shared tools and the desktop More button. Secondary shortcuts stay collapsed.
-  if (await p.locator('#topbar > .explore-tool:visible').count() !== 7 ||
+  // Seven shared tools and the desktop More button. Secondary shortcuts stay collapsed.
+  if (await p.locator('#topbar > .explore-tool:visible').count() !== 8 ||
+      !await p.locator('#topbar > #net-btn').isVisible() ||
       await p.locator('#top-extra').isVisible() ||
       await p.locator('#keys .k-hint:visible').count() !== 1 ||
       await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
   await more.click();
-  for (const id of ['fleet', 'race', 'quest', 'net', 'hub', 'oss']) {
+  for (const id of ['fleet', 'race', 'quest', 'hub', 'oss']) {
     if (!await p.locator('#top-extra #' + id + '-btn').isVisible()) throw Error('missing shortcut ' + id);
   }
   await sample('desktop-more');
