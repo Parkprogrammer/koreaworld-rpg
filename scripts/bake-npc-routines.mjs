@@ -96,6 +96,9 @@ const HIKE_KM = 8;
 // 집에서 걸어 다녀올 수 있는 산만 고른다. 걸리는 시간은 평지 시속 5 km, 오르막 600 m에 1시간(네이스미스 규칙), 내리막은 그 절반, 길은 직선의 1.3배,
 // 들머리 높이 40 m로 잡은 추정이다. 한도는 산행 최대 길이 3시간에서 30분을 뺀 값 (전에는 2시간 45분 일과로 도봉산 자운봉 740 m를 4.4 km 밖 집에서 다녀왔다)
 const HIKE_H = 2.5;
+// 평일 일과는 날마다 같은 표라 평일 산행은 '거의 매일 산행'이 된다. 2021년 등산 등 숲길 체험 국민의식 실태조사(산림청, 한국등산트레킹지원센터, 성인 1,800명)에서
+// 거의 매일 등산하는 사람은 2.2%인데 전에는 125명 가운데 11명(8.8%)이 평일마다 산에 갔다. 산행하는 사람 가운데 이 몫만 평일에도 간다 (2.2 / 8.8, 추정)
+const WEEKDAY_HIKE = .25;
 const PEAKS = (() => {
   const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
   const keep = [];
@@ -133,6 +136,7 @@ function bake(n, rest = false) {
   const up = wk && wk[0] - com < wake + PREP && wk[0] - com > 3 ? wk[0] - com - PREP : wake;
   const upSlot = Math.ceil(up / STEP - 1e-9) * STEP; // 일과표에서 잠 행이 끝나는 칸 (15분 단위)
   const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t) && !!mountainFor(n), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
+  const hikeWd = hash(n.uuid + ':hikewd') / 4294967296 < WEEKDAY_HIKE; // 평일에도 산에 가는 사람인가
   const club = !senior || hash(n.uuid + ':club' + (rest ? 'r' : '')) / 4294967296 < SENIOR_CLUB; // 이 날 모임에 나가는 사람인가 (65세 이상만 가림)
   const fixed = h => {
     if (h < up || h >= bed) return ['home_rest', 'sleep'];
@@ -157,6 +161,7 @@ function bake(n, rest = false) {
         if (!A.win.some(([a, b]) => h >= a && h + A.min <= b + .01)) continue;
         if (k === 'dog_walk' && !like.dog) continue;
         if (k === 'hike' && !like.hike) continue;
+        if (k === 'hike' && !rest && !hikeWd) continue;
         if (k === 'exercise_run' && !like.run) continue;
         if (k === 'lunch_local' && k !== cur && need.h > .55) continue;
         if (k === 'lunch_local' && !eatOut[h < 16 ? 0 : 1]) continue;
