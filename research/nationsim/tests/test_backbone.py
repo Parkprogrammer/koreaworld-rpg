@@ -498,7 +498,14 @@ class TestProfilesAndPreflight(unittest.TestCase):
     def test_preflight_nvidia_smi_when_no_torch(self):
         smi = lambda: {"source": "nvidia-smi", "name": "RTX 5080", "vram_total_mb": 16303.0,
                        "vram_free_mb": 15900.0, "vram_used_mb": 403.0, "compute_cap": "sm_120"}
-        res = backbone.preflight_gpu(backend="auto", device=None, torch_mod=None, nvidia_smi_fn=smi)
+        from unittest.mock import patch
+        fake = types.SimpleNamespace(__version__="local-cpu", cuda=types.SimpleNamespace(is_available=lambda: False))
+        with patch.dict(sys.modules, torch=fake):
+            detected = backbone.preflight_gpu(backend="auto", device=None, nvidia_smi_fn=smi)
+            res = backbone.preflight_gpu(backend="auto", device=None, torch_mod=None, nvidia_smi_fn=smi)
+        self.assertEqual(detected["torch_version"], "local-cpu")
+        self.assertIsNone(res["torch_version"])
+        self.assertIn("not installed", res["guidance"])
         self.assertTrue(res["ok"])
         self.assertEqual(res["backend"], "numpy")
         self.assertEqual(res["gpu"]["compute_cap"], "sm_120")
