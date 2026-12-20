@@ -103,18 +103,19 @@ export function faceRig(bind,values={},level='full') {
   const jaw=5*male+9*s('jaw')+[0,0,-4,5,2][shape];
   const chin=9*s('chin')+[0,0,3,-2,-5][shape];
   const full=5*s('fullness')+[0,0,-1,1,3][shape];
-  const cx=33.7+1.3*male+2.6*gap+3.2*s('gap');
-  const rx=18.7-1.3*male+1.2*size+2.2*s('eye');
-  const ht=7.4-.9*male+size+1.6*s('eye')+((p.face??1)%3-1)*.38;
+  const cx=32.6+1.2*male+2.5*gap+3.0*s('gap');
+  const rx=16.8-.8*male+1.25*size+2.15*s('eye');
+  const ht=6.15-.7*male+.8*size+1.38*s('eye')+((p.face??1)%3-1)*.38;
   const corner=2.1+1.45*tilt+2.3*s('tilt')+(p.face===8?1:p.face===9?-1:0);
-  const irisR=7.35+.52*(p.irisSize??0)+.91*s('iris');
+  const irisR=6.64+.43*(p.irisSize??0)+.91*s('iris');
   const noseW=12.9+1.5*male+2.4*s('alar');
   const mouthY=-69-1.7*male;
   const mouthW=23+1.3*male+4.4*s('mouth');
   const lipSize=1+.28*s('lip');
-  const smile=2+(p.mouth===1?1:0)+4.8*s('smile');
+  const smile=.95+[0,.75,1.76,-.5,-1.2,1.1,.35,2,-1.9,-1][p.mouth??1]+4.4*s('smile');
   const lineY=u=>mouthY+smile*u*u-.63*bell(u/.22)+.52*bell((abs(u)-.35)/.24);
-  const browY=u=>23+4*s('brow')-.6*male+(5+3*s('arch'))*bell((u-.64)/.37)-5*pow(u,4);
+  const browY=u=>20.5+4*s('brow')-1.3*male+(4.7+3*s('arch')+
+    [0,0,-1.2,2.2,1.3,-.8][p.brow??1])*bell((u-.63)/.38)-4.4*pow(u,4);
   function dims(y) {
     const [w,front,mid,back]=section(y);
     return [w+jaw*bell((y+76)/32)+s('malar')*4*bell((y+24)/19)+1.9*male,
@@ -122,20 +123,21 @@ export function faceRig(bind,values={},level='full') {
   }
   function relief(x,y) {
     x=abs(x);
-    const brow=spot(x,y,cx,18,26,12);
+    const brow=spot(x,y,cx,16,29,12);
     const socket=spot(x,y,cx,2,19,11);
     const cheek=spot(x,y,41,-26,30,27);
-    const bridge=bell(x/(8.9+male+3*s('bridge')))*bell((y+18)/34);
-    const tip=spot(x,y,0,-40,10+1.2*male,10);
-    const wing=spot(x,y,noseW,-44,5.7,6.4);
+    const bridge=bell(x/(9.6+male+2.75*s('bridge')))*bell((y+18)/34);
+    const tip=spot(x,y,0,-40,11.9+1.2*male,9.5);
+    const wing=spot(x,y,noseW,-44,6.4,6.5);
     const groove=spot(x,y,noseW*.69,-48,3.4,2.3);
     const ridge=spot(x,y,0,-47,4.5,6);
-    const philtrum=spot(x,y,4,-57,2.1,7.2);
+    const philtrum=spot(x,y,3.9,-57,2.8,7.2);
     const lipBed=spot(x,y,0,mouthY,23,13);
-    return (4+male)*brow-5.4*socket+(4.2+full)*cheek
+    return (3.3+male)*brow-4.45*socket+(4.2+full)*cheek
       +(12.4+nose*1.8+4*s('bridge'))*bridge+(11.2+nose*1.6+4*s('tip'))*tip
-      +8*wing-4*groove+6*ridge+1.65*philtrum+4.6*lipBed
-      -2.1*spot(x,y,0,mouthY-13,16,4.7)+2.2*spot(x,y,0,-98,15,9)
+      +6.56*wing-2.8*groove+5.5*ridge+1.27*philtrum+4.35*lipBed
+      -1.8*spot(x,y,0,mouthY-13,16,4.7)+2.1*spot(x,y,0,-98,19,11)
+      -1.1*spot(x,y,noseW+6-(y+44)*.43,-53,3.6,15)
       -1.4*spot(x,y,mouthW,mouthY+smile,3.8,5.2);
   }
   function front(x,y,d=dims(y)) {
@@ -145,13 +147,14 @@ export function faceRig(bind,values={},level='full') {
   const yOf=y=>y-chin*smooth((-y-67)/51);
   function colour(x,y) {
     const X=abs(x);
-    const shade=.25*spot(X,y,cx,4,25,13)+.07*spot(X,y,cx,-11,22,6)
+    const shade=.29*spot(X,y,cx,5,22,11)+.115*spot(X,y,cx,-9,17,4.5)
       +.16*spot(X,y,noseW,-47,9,4.2)+.3*spot(X,y,6,-50,8,3)
       +.1*spot(X,y,mouthW,mouthY+smile,5,6)+.085*spot(X,y,0,mouthY-11,19,4)
       +.16*spot(X,y,52,19,21,31)+.17*spot(X,y,58,-59,21,38)+.26*smooth((y-45)/40);
-    const blush=spot(X,y,43,-23,23,15)*(.33-.1*male+s('flush')*.26+(p.cheek??0)*.02)
+    const blush=spot(X,y,43,-23,23,15)*(.28-.1*male+s('flush')*.26+(p.cheek??0)*.02)
       +.15*spot(X,y,0,-42,14,8)+.21*spot(X,y,cx,6,25,9);
-    let c=rgb(tone,hex('#e16870'),blush);
+    const temples=.08*spot(X,y,52,-24,22,61)+.08*spot(X,y,19,-5,15,10);
+    let c=rgb(rgb(tone,hex('#a46d62'),temples),hex('#dc6c78'),blush);
     c=rgb(c,hex('#70352f'),shade);
     if (p.bd===1 || p.bd===4) {
       const beard=spot(X,y,3,-96,50,21)+spot(X,y,13,-60,13,5)
@@ -189,11 +192,11 @@ export function faceRig(bind,values={},level='full') {
       const hoop=kind==='hoops',r=hoop?2.4:3.7;
       jewel.grid(26,14,(u,v)=>{
         const a=2*PI*u,b=PI*(v-.5);
-        return [sign*(77+r*cos(b)*cos(a)),-42+r*sin(b),-69+r*cos(b)*sin(a),lit(c,.88+.12*sin(b))];
+        return [sign*(78+r*cos(b)*cos(a)),-42+r*sin(b),-65+r*cos(b)*sin(a),lit(c,.88+.12*sin(b))];
       },sign>0,true);
       if (hoop) jewel.grid(60,10,(u,v)=>{
         const a=2*PI*u,b=2*PI*v,R=11.4+1.25*cos(b);
-        return [sign*(77+.32*sin(a)*R+1.25*sin(b)),-53+cos(a)*R,-69+sin(a)*R,lit(c,.91+.09*cos(a))];
+        return [sign*(78+.32*sin(a)*R+1.25*sin(b)),-53+cos(a)*R,-65+sin(a)*R,lit(c,.91+.09*cos(a))];
       },sign>0,true);
     }
     // Ear helix and antihelix. Keep earrings on the source head bone.
@@ -217,27 +220,27 @@ export function faceRig(bind,values={},level='full') {
   // avoids the original eye crossing the cheek in oblique close-ups.
   for (const sign of [-1,1]) {
     function edges(t) {
-      const w=pow(max(0,1-t*t),.68),base=corner*t+1.3*bell((t+.85)/.34);
-      const hi=base+ht*w*(1.04-.22*t);
-      const lo=base-ht*w*(.67+.17*t);
+      const w=pow(max(0,1-t*t),.78),base=corner*t+.7*bell((t+.79)/.24);
+      const hi=base+ht*w*(1.02-.24*t);
+      const lo=base-ht*w*(.72+.21*t);
       return [lo,hi];
     }
     function cornea(t,y) {
       const x=cx+rx*t;
       const lift=(1-t*t)*max(0,1-(y/16)**2);
-      return front(x,y)+.72+4.75*lift;
+      return front(x,y)+.76+3.36*lift;
     }
     function iris(x,y) {
-      const dx=x-cx+.8,dy=y-.74;
+      const dx=x-cx+1.06,dy=y-.76;
       const angle=Math.atan2(dy,dx),r=Math.hypot(dx,dy)/irisR;
       const grain=.24*sin(54*angle+r*4)+.17*cos(angle*73+r*7)+.14*sin(angle*111);
-      const w=rgb(hex('#f8f4f2'),hex('#c98f92'),.58*pow(abs((x-cx)/rx),3));
+      const w=rgb(hex('#e8e4e3'),hex('#be7779'),.68*pow(abs((x-cx)/rx),3));
       let c=lit(baseIris,max(.38,1.28-.80*dy/irisR+grain));
       c=rgb(c,hex('#8c4f23'),.40*bell((r-.6)/.15));
       c=rgb(c,hex('#1b110e'),smooth((r-.83)/.16));
       c=rgb(c,w,smooth((r-1.02)/.046));
-      c=rgb(c,hex('#120e0d'),smooth((.54-r)/.08));
-      c=lit(c,1-.41*smooth((y-2)/4));
+      c=rgb(c,hex('#120e0d'),smooth((.51-r)/.08));
+      c=lit(c,1-.43*smooth((y-1.1)/4));
       const sparkle=spot(dx,dy,-sign*2.33,2.9,1.36,1.23)+.83*spot(dx,dy,sign*2.1,-1.6,.67,.62);
       return rgb(c,[1,.976,.94],min(1,sparkle*1.35));
     }
@@ -249,17 +252,17 @@ export function faceRig(bind,values={},level='full') {
     },sign<0);
     for (const upper of [false,true]) {
       const direction=upper?1:-1;
-      const k=s('fold'),line=(upper?1.18:.42)*(1+.6*s('liner'))*(1-.27*male);
+      const k=s('fold'),line=(upper?1.05:.34)*(1+.6*s('liner'))*(1-.27*male);
       const row=(t,v)=>{
-        const x=cx+rx*t,edge=edges(t)[+upper],outside=direction*(5.5+(upper?k*2:0))*v;
+        const x=cx+rx*t,edge=edges(t)[+upper],outside=direction*(7.4+(upper?k*2:0))*v;
         const y=edge+outside;
         const z=front(x,y)+(cornea(t,edge)-front(x,edge))*(1-smooth(v))
-          +1.25*bell((v-.28)/.36)*(1-t*t)+.13;
+          +(upper?1.35:.94)*bell((v-.28)/.28)*(1-t*t)+.13;
         return [x,y,z,edge];
       };
       skin.grid(56,10,(u,v)=>{
         const t=u*2-1,[x,y,z]=row(t,v);
-        const ink=upper?bell((v-.64)/.143)*(.33+k*.19):.11*bell((v-.15)/.14);
+        const ink=upper?bell((v-.56)/.12)*(.39+k*.25):.11*bell((v-.15)/.14);
         const c=rgb(colour(x,y),flesh,.37*(1-v)*(1-t*t));
         return [sign*x,y,z,rgb(c,brows,ink*bell(t/.87))];
       },sign*direction<0);
@@ -286,7 +289,7 @@ export function faceRig(bind,values={},level='full') {
     // Each brow follows the brow ridge. A low-density underlayer supports
     // tapered individual strands so they read from a distance too.
     function brow(u,v) {
-      const x=cx-22+u*45,thick=3.8+male+((p.brow??1)===2?.65:0);
+      const x=cx-22+u*45,thick=3.32+1.15*male+((p.brow??1)===2?.65:0);
       const y=browY(u)+(v-.5)*thick*(1.55-.67*u)*smooth((1-u)*5)*(.73+.27*smooth(u*5));
       return [x,y,front(x,y)+.64];
     }
@@ -305,21 +308,21 @@ export function faceRig(bind,values={},level='full') {
   }
   for (const upper of [true,false]) {
     const k=upper?1:-1;
-    const base=rgb(lit(tone,.7),hex('#bd484c'),.74-.24*male+.24*s('tint'));
+    const base=rgb(lit(tone,.7),hex('#b6444b'),.63-.32*male+.32*s('tint'));
     lip.grid(76,13,(u,v)=>{
       const t=u*2-1,x=t*mouthW;
-      const h=(upper?5.3+1.3*bell((abs(t)-.31)/.23)-1.4*bell(t/.18):6.6);
-      const y=lineY(t)+k*lipSize*(.12+h*v)*pow(max(0,1-t*t),.71);
+      const h=(upper?4.82+1.01*bell((abs(t)-.31)/.23)-1.02*bell(t/.2):6.31);
+      const y=lineY(t)+k*lipSize*(.12+h*v)*pow(max(0,1-t*t),.88);
       const z=front(x,y)+.32+(1-t*t)*((1-v)*1.24+(upper?2.6:3.2)*sin(PI*v));
-      let c=rgb(base,dark,upper?.15:.02);
+      let c=rgb(base,dark,upper?.21:.047);
       c=lit(c,1+.035*sin(113*t)+.14*bell((v-.4)/.24));
       c=rgb(c,dark,.55*pow(1-v,4));
-      c=rgb(c,colour(x,y),.74*pow(v,6));
+      c=rgb(c,colour(x,y),.88*pow(v,4));
       return [x,yOf(y),z,c];
     },k<0);
   }
   lip.grid(72,2,(u,v)=>{
-    const t=u*2-1,x=t*mouthW,y=lineY(t)+(v-.5)*(.48+.66*(1-t*t));
+    const t=u*2-1,x=t*mouthW,y=lineY(t)+(v-.5)*(.36+.49*(1-t*t));
     return [x,yOf(y),front(x,y)+.63+1.44*(1-t*t),dark];
   });
   for(let i=0;i<Math.round(max(0,s('freckles'))*84);i++) {
