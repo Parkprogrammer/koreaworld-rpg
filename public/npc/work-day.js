@@ -80,6 +80,8 @@ export function varyDay(plan, n) {
   for (const r of plan.slice(0, c0)) { if (r[0] >= ms - .25) continue; out.push([r[0], Math.min(r[1], ms), ...r.slice(2)]); }
   if (!out.length) out.push([0, ms, 'home_rest', 'home', 1, 1, 'sleep']);
   out[out.length - 1][1] = ms;
+  // 출근이 앞당겨져 잠 행이 출근길에 바로 붙으면 30분 일찍 일어나 챙긴다 (scripts/bake-npc-routines.mjs의 PREP와 같은 값, 추정)
+  { const l = out[out.length - 1]; if (l[6] === 'sleep' && ms - .5 > 3) { l[1] = ms - .5; out.push([ms - .5, ms, 'home_rest', 'home', 1, 1, 'home_rest']); } }
   // 생산직, 농사짓는 사람은 출근 전 공원 산책을 하지 않는다 (6, 7시대 출근)
   if (/^(?:prod|farm)$/.test(jobKind(n?.occupation))) for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
   out.push(...mid);
@@ -99,5 +101,7 @@ export function varyDay(plan, n) {
   if (t < 24) out.push([t, 24, 'home_rest', 'home', 1, 1, 'home_rest']);
   // 저녁을 거른 하루(늦게 끝나 잘린 경우)는 퇴근 직후 집에서 30분
   if (!ate && me < 22) { const k = ci + 1, r = out[k]; if (r && r[1] - r[0] > .6) { out.splice(k, 0, [r[0], r[0] + .5, 'dinner_local', 'home', 1, 1, 'meal_home']); r[0] += .5; } }
+  // 출근 시각을 옮기다 잘려 30분이 안 되게 남은 나들이(카페, 운동, 산책 등)는 집에 있는 것으로 한다 (오가는 시간보다 짧다, 단순화)
+  for (const r of out) if (r[1] - r[0] < .45 && r[1] - r[0] >= .01 && !/^(?:home_rest|commute_transit|work_focus)$/.test(r[2]) && !MEAL.test(r[2])) Object.assign(r, { 2: 'home_rest', 3: 'home', 4: 1, 5: 1, 6: 'home_rest' });
   return tidy(out);
 }
