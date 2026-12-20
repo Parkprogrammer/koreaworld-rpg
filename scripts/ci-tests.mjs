@@ -93,6 +93,7 @@ const owners = [
   // Streamed map pages and baked landmark models are addressed by
   // short pack names or hashes in the northern atlas.
   [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
+  [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
