@@ -51,7 +51,7 @@ assert.equal(createTasting({ taste: [1] }, FOOD_DATA, toXZ).progress().got, 0, '
 const toasts = [], rewards = [], timers = [], kds = [];
 let poll = null;
 globalThis.setInterval = (fn, ms) => { if (ms === 500) poll = fn; return { unref() {} }; };
-globalThis.setTimeout = (fn, ms) => { if (ms !== 700) timers.push(fn); return 0; }; // 700 ms: 스스로 다시 거는 라디오, 퀴즈 점검 고리 (city-discovery radioChk) globalThis.clearTimeout = () => {};
+globalThis.setTimeout = fn => { timers.push(fn); return 0; }; globalThis.clearTimeout = () => {};
 globalThis.addEventListener = (ty, f, cap) => { if (ty === 'keydown' && cap === true) kds.push(f); };
 globalThis.removeEventListener = (ty, f) => { const i = kds.indexOf(f); if (i >= 0) kds.splice(i, 1); };
 globalThis.document = { createElement: () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, style: {}, dataset: {}, innerHTML: '', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], appendChild() {} }), getElementById: () => null, head: { appendChild() {} }, body: { appendChild() {}, classList: { toggle() {}, contains: () => false } }, documentElement: { style: { setProperty() {} } } };

@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const { createWill } = await import('../public/npc/will.js');
-// 가게 정기 휴무(lib/shop-hours.js WEEKLY, 일, 월, 화)는 실제 요일 따라 바뀌므로 이 검사는 수요일로 고정
+// Opening hours use the weekday. The daily budget also uses the actual
+// number of days to payday, including the holiday adjustment on Dec 25.
+// Compare the two wallets at the same point in the pay cycle (KST noon).
+const lunch = d => Date.UTC(2026, 11, d, 3);
+let today = lunch(9);
+Date.now = () => today;
 globalThis.__game = { weekday: 3 };
-// 하루 몫(지갑 / 월급날까지 남은 날)은 오늘 날짜를 따라 바뀐다 (월급 며칠 전이면 4만원도 식당 값). 시험을 쓴 날(수요일 2026-12-16 12:00 KST, 월급날까지 8일)로 고정
-Date.now = () => Date.UTC(2026, 11, 16, 3);
 const ci = { re: [['food', /식당/, '🍚'], ['cafe', /카페/, '☕'], ['conv', /편의점/, '🏪']], menu: { cafe: [['커피', 4500, 'boost']], conv: [['삼각김밥', 1500, 'eat']] }, meal: { food: ['백반', 9000] }, open: {} };
 const signs = [[100, 0, 0, '먼 식당', 1], [20, 0, 0, '가까운 식당', 1], [30, 0, 0, '편의점', 1], [25, 5, 0, '카페', 1], [60, 10, 0, '다른 식당', 1]];
 const g = { streamer: { root: { children: [{ children: [{ userData: { signInfo: signs } }] }] } }, heightAt: () => 0 };
@@ -25,6 +28,10 @@ const poor = await day(40000), rich = await day(400000);
 assert.ok(poor.conv > .7, `thin wallet eats at the convenience store (${poor.conv})`);
 assert.ok(rich.conv < .3, `with money, lunch is at a restaurant (${rich.conv})`);
 assert.ok(rich.varied > .8, `three picks in a row differ (${rich.varied})`);
+today = lunch(23);
+const eve = await day(40000);
+assert.ok(eve.conv < poor.conv, 'the same wallet stretches further one day before payday');
+today = lunch(9);
 const W = await createWill({ g, n: { uuid: 'x' }, ci });
 assert.equal(W.choose(ctx(12.97), st(400000))?.do?.shop, undefined, 'no shop trip 2 minutes before work');
 // The chunk's shop list arrives between picking lunch and the next 8-second decision.

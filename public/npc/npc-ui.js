@@ -19,6 +19,7 @@ import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
 import { canResume } from './named-citizen.js';
 import { sunPhase } from '../lib/sun-times.js';
+import { PARK_ACT, parksReady, loadParks } from './leisure-places.js';
 const bondNames = {
   friendly:'반가운 이웃', trusted:'마음을 터놓는 사이',
   close:'서로 아끼는 친구', hurt:'마음이 상한 사이', cooling:'잠시 거리를 두는 중',
@@ -1045,7 +1046,7 @@ export function create(X) {
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
     if (!skipping) { const tn = Date.now(); if (tn - contT > 5e3) { contT = tn; saveCont(); } }
-    const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? 'walk' : '';
+    const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? (st.bike ? 'drive' : 'walk') : st.mode === 'drive' && !g0?.fleet?.isAircraft ? 'drive' : '';
     const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const prevDay = life.done, today = syncDay(life, h);
     if (prevDay && today !== prevDay && !life.online) dayEnd(life);
@@ -1072,6 +1073,7 @@ export function create(X) {
         me.hidden = false; return;
       } }
     const rest = localStay(life,b,px,pz,S.curGu);
+    if (PARK_ACT.test(b[2]) && !parksReady()) loadParks();
     if (life.nlK !== b[0] + b[2]) { life.nlK = b[0] + b[2]; life.nl = {}; const [la, lo] = toLL(px, pz); life.nlP = { lat: la, lon: lo, label: S.curGu }; }
     const an0 = rest || nearLeisure(n, b[2], (life.caK === b[0] + b[2] ? life.ca : (life.caK = STNS ? b[0] + b[2] : '', life.ca = commuteAt(n, b))), life.nlP, life.nl) || n.anchors.home, an = !rest && goalFor(b, an0, h, px, pz) || an0, tx = rest?.x ?? toX(an.lon), tz = rest?.z ?? toZ(an.lat), d = round(d2(tx, tz, px, pz)), k = b[0] + b[2];
     // 폰 택시 앱이 맨 위에 '지금 할 일' 자리를 둔다 (11차 비평: 택시가 시민이 가야 할 곳을 모름)
@@ -1140,7 +1142,7 @@ export function create(X) {
       orders: life.orders, pendingFx, meeting: waiting, inDrawer: S.open,
       reserve: fx => { if (life?.done === today && !today.has(k) && markSlot(life, g, b, h, fx)) saveSlots(g); },
       paid: (shop, planned) => recordOrder(life, g, b, h, shop, planned), rain: effW() === NK[26], adv: m => advanceLife(S, m) });
-    if (!waiting && d <= 45 && !life.done.has(k) && meetsPlan(b[2]) && !pendingFx && !lx?.owns?.(b[2])) fin();
+    if (!waiting && d <= (an.r || 45) && !life.done.has(k) && meetsPlan(b[2]) && !pendingFx && !lx?.owns?.(b[2])) fin();
     else if (skipping && !waiting && !life.done.has(k)) offDone(b[2], fin, an.label || S.curGu || ak);
     // 끼니때(8시, 12시 반, 18시 반)를 지나는데 3시간 안에 먹은 끼니가 없으면 집이나 근처에서 먹은 것으로 (집밥 장보기 몫, 추정). 15시 반은 오후 간식 (2,000원, 추정)
     if (skipping && !life.sleeping) { const ph = life.ph ?? h; life.ph = h; for (const t of [8, 12.5, 15.5, 18.5]) if ((t - ph + 24) % 24 < (h - ph + 24) % 24 && !((h - (life.ate ?? -99) + 24) % 24 < 3)) { const sn = t === 15.5; if (!sn) life.ate = h; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: sn ? 'eat' : 'offmeal', w: sn ? .6 : 1, slot: 1 } })); const v = Math.min(sn ? 2000 : HOME_MEAL, QW?.state?.won ?? 0); if (v > 0 && QW.addWon?.(-v) !== false && !sn) ffNote({ meal: 1 }); } } else life.ph = null;
@@ -1539,7 +1541,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     session = tableReply = null;
     hadBondButton = undefined;
     S.sel = n; track(n); el(NK[7]).value = n.uuid;
-    window.__game?.screens?.friends(drawerEl, n, findNpc, selectCitizen);
+    globalThis.__game?.screens?.friends(drawerEl, n, findNpc, selectCitizen);
     if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);
     const cm = chatMap.get(n.uuid), person = social.journal.recall(n.uuid), now = Date.now();
     const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
@@ -1593,7 +1595,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
   drawerEl.innerHTML = fmtTpl(ui.dh, [ui.ir.map((x, i) => f(13, [i, x.label])).join(''), ui.st.map(s => f(14, [s])).join(''), esc(topics[0] || ''), topics.map(t => f(13, [esc(t), ''])).join(''), cfg.model, cfg.endpoint]);
   // Keep scrolling between conversation and neighbourhood available on small screens.
   const panes = drawerEl.querySelector?.('.npc-body');
-  if (panes) {
+  if (panes?.before) {
     const tabs = D.createElement('nav');
     tabs.className = 'npc-switch';
     tabs.innerHTML = '<button type="button" aria-pressed="true">대화</button><button type="button" aria-pressed="false">동네 상황판</button>';

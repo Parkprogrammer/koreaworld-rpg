@@ -67,7 +67,9 @@ console.log('kpass ok');
 // 폰 지하철 앱 결제도 K-패스 기록(kpRec), 두 경로 모두
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
-  assert.equal((ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length, 1); // 폰 개편(70a9986e5) 뒤 두 경로(가까운 역, 역 찾기 목록) 모두 rideSub 하나로 결제
+  // 폰 개편(70a9986e) 뒤 탑승 결제 경로는 하나다. 경로가 몇이든 지하철 결제마다 바로 kpRec가 따라야 한다.
+  const pays = (ph.match(/pay\(res\.fare, T\.subway\)/g) || []).length;
+  assert.ok(pays >= 1 && (ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length === pays, `every subway payment records the K-pass (${pays})`);
   assert.ok((ph.match(/rideSub\(S, s\.s\)/g) || []).length >= 1, '목록에서 고른 역도 rideSub 로 탄다');
   assert.match(ph, /const s0 = ldJ\('seoulworld-rpg\.kpass\.v1', null\)[^\n]+\n\s+const \{ s, done \} = KP\.kpassAdd\(s0, w,/);
   console.log('kpass phone subway ok');
@@ -96,7 +98,8 @@ console.log('kpass ok');
 }
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
-  // 19차 비평 뒤: 주거비는 실제 달력 1일이 아니라 깃든 채 게임 자정을 넘길 때 하루 몫(npc-ui.js dayEnd, 모형 추정)
+  // since cbc85999 housing is paid as a daily share at each game midnight (npc-ui.js dayEnd), not on the calendar 1st in phone.js
+  assert.doesNotMatch(ph, /day\.endsWith\('-01'\)/);
   assert.ok(!/sv\.rent \|\|= \{\}/.test(ph), '실제 달력 1일 주거비는 폰에서 빠짐');
   const ui = fs.readFileSync(new URL('../public/npc/npc-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /hv = Math\.min\(round\(mo\.C \* mo\.housingShare \/ 30 \/ 100\) \* 100, q\.state\?\.won \?\? 0\)/);

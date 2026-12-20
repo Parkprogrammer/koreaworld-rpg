@@ -50,7 +50,7 @@ const el = tag => { const cls = new Set(), e = { tag, classList: { add: c => cls
 globalThis.document = { createElement: el, getElementById: () => null, head: { appendChild() {} }, body: { appendChild() {}, classList: { toggle() {}, contains: () => false } }, documentElement: { style: { setProperty() {} } } };
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 // 타이머는 모아 두었다가 폴 밖에서 돌림(걸 때 ambient 를 기억하는지 봄)
-const timers = []; globalThis.setTimeout = (fn, ms) => { if (ms !== 700) timers.push([fn, ms]); return timers.length; }; // 700 ms: 스스로 다시 거는 라디오, 퀴즈 점검 고리 (city-discovery radioChk) globalThis.clearTimeout = () => {};
+const timers = []; globalThis.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; }; globalThis.clearTimeout = () => {};
 const flush = () => { while (timers.length) timers.shift()[0](); };
 let poll = null; globalThis.setInterval = (fn, ms) => { if (ms === 500) poll = fn; return { unref() {} }; };
 const warns = []; const cw = console.warn; console.warn = (...a) => warns.push(a.join(' '));

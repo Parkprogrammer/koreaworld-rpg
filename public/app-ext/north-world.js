@@ -1,3 +1,4 @@
+import { nearSpan } from './north-spans.js';
 // KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
 // The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
 const M = 16000, T = 1000, C = 500, floor = Math.floor;
@@ -206,6 +207,8 @@ function inland(x0, z0, n, h, cover, wet) {
 function plazaNet(site) {
   const yaw=site.angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
   const ends=new Map();
+  // The trusses leave room for single-file traffic beside the rail.
+  const width=site.key==='taedongSpan'?.36:.59;
   const chs=site.walks.map(line=>{
     const p=[],u=[0];
     let l=0;
@@ -216,7 +219,7 @@ function plazaNet(site) {
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
     const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
-      _wr:.59,_wl:.59,n0:[],n1:[]};
+      _wr:width,_wl:width,n0:[],n1:[]};
     for(const e of [0,1]){
       const id=e?line.slice(-2).join():line.slice(0,2).join();
       if(!ends.has(id))ends.set(id,[]);
@@ -340,6 +343,39 @@ function terrainReader(tile, bank, grade) {
   };
 }
 
+// Switch both the terrain and its provider in the same turn. Preserve the
+// original grid and carry the visible clip masks across either transition.
+export async function attachNorth(options, host) {
+  const { scene, horizon, loadHeritage } = options;
+  const kp = await loadNorth({ ...options,
+    loadScenery: () => loadHeritage('pyongyang.js'),
+    loadTransit: () => loadHeritage('north-transit.js'),
+    loadStops: () => loadHeritage('north-stops.js')
+  });
+  function install(next) {
+    const { southern, chC, chI, lakeC } = host;
+    const base = next && southern ? next.merge(southern) : southern;
+    const old = horizon(), rebuilt = host.buildHorizon(base);
+    host.onWorldChange?.(kp);
+    if (!next) kp.dispose();
+    for (const cache of [chC, chI, lakeC]) for (const k of cache.keys()) {
+      if ((cache === lakeC ? kp.terrainAt : kp.owns)(...k.split(',').map(Number))) cache.delete(k);
+    }
+    host.replace(next,base,rebuilt);
+    if (!old) return;
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    old.mat.dispose();
+    for (const k of old.mT) {
+      const tx = Math.round(k / 65536);
+      host.setTileMasked(tx,k - tx * 65536,true);
+    }
+  }
+  kp.leave = () => install(null);
+  install(kp);
+  return kp;
+}
+
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;
@@ -428,6 +464,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return height;
   }
   const pier = land.shoreDeck(sites);
+  const bridge = nearSpan(sites);
   const crossing = sites.find(p=>p.key==='friendship');
   const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
     c:Math.cos(crossing.angle*Math.PI/180), s:Math.sin(crossing.angle*Math.PI/180) };
@@ -450,7 +487,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // Street-level arrivals use a clear approach on a mapped road. Flight and raw coordinate links
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
-    square: [39.019318,125.754338,283,-.075], study: [39.020052469,125.75045955,283.577,-0.19],
+    square: [39.019318,125.754338,283,-.075], study: [39.020088917,125.750531858,280.842,-0.19],
     ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.01656272,125.76162174,49.967,-.54],
     arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.04837366,125.7731204,53,-.152],
     station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00931126,125.7385188,248.648,-0.292],
@@ -587,6 +624,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
     legacy:{file:'north-legacy.js',plain:{},panel:{}},
     legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
+    keepsakes:{file:'north-keepsakes.js',plain:{},panel:{}},
+    hillShrines:{file:'north-hillShrines.js',plain:{},panel:{}},
+    river:{file:'north-river.js',plain:{},panel:{}},
+    foyers:{file:'north-foyers.js',plain:{},panel:{}},
+    courtyards:{file:'north-courtyards.js',plain:{},panel:{}},
     gorges:{file:'north-gorges.js',plain:{},panel:{}},
     bays:{file:'north-bays.js',plain:{},panel:{}},
     traditions:{file:'north-traditions.js',plain:{},panel:{}},
@@ -705,7 +747,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||s.key==='hungnamRail'||
         s.key==='hamhungRail'||s.key==='rajinRail'||
         s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
@@ -795,6 +837,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     // A single deck datum for both the mapped road and the railway truss.
     crossing(tx,tz) {
       if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
+      return bridge(tx,tz);
     },
     walls(tx, tz) {
       if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
