@@ -823,6 +823,21 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
+    } else if (c===7 && ch.tx===-9 && !r.b &&
+        ((ch.tz===7 && dst(pts[0],[-4562,3790])<2 && dst(pts.at(-1),[-4250,3967])<2) ||
+         (ch.tz===8 && dst(pts[0],[-4314,4040])<2 && dst(pts.at(-1),[-4006,4293])<2))) {
+      // OSM footway 1455693890 and Han south cycleway 925101305/6 + 617983175.
+      // Reuse the exact centreline and surface profile. Finish colours estimated.
+      if (ch.tz===7) ribbon(P,w,ry,lin([.75,.69,.58]),1,0,0,1,2);
+      else {
+        const red=lin([.59,.29,.24]), white=lin([.92,.89,.77]);
+        const span=w/2-.15;
+        for (const side of [-1,1]) {
+          ribbon(P,span,ry,red,0,0,side*(span/2+.05));
+          ribbon(P,.10,ry,white,0,0,side*(w/2-.05));
+        }
+        ribbon(P,.10,ry,lin([.96,.73,.32]),0);
+      }
     } else if (isNear && c == 6 && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 2); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
