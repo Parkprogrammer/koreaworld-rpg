@@ -70,7 +70,7 @@ for (const C of CASES) {
     // 그대로인 것: 나이, 성별, 학력, 집 형태, 가족, 하루 일정. 직업은 그대로이거나, 일하던 사람이 지역 농업 몫만큼 농부(RC.FARM_OCC, 평일 일과는 농부 출근 시각)
     for (const k of ['age', 'sex', 'education_level', ...(n.occupation === RC.FARM_OCC ? [] : ['plan'])]) assert.deepEqual(n[k], o[k], k);
     // 가족: 그대로이거나, 혼자 살던 사람이 시도 1인 가구 비율(RC.ALONE_SIDO)만큼 부모 또는 배우자와 사는 것으로
-    assert.ok(n.family_type === o.family_type || /^혼자/.test(o.family_type) && ['부모와 동거', '배우자와 거주'].includes(n.family_type), 'family ' + n.family_type);
+    assert.ok(n.family_type === o.family_type || /^혼자/.test(o.family_type) && ['부모와 동거', '배우자와 거주'].includes(n.family_type) || +o.age >= 65 && o.family_type === '배우자와 거주' && n.family_type === '혼자 거주', 'family ' + n.family_type);
     assert.ok(RC.HOUSE_KINDS.includes(n.housing_type), 'housing ' + n.housing_type); // 집 형태는 시도 구성으로(regionHouse)
     assert.ok(n.occupation === o.occupation || n.occupation === RC.FARM_OCC && o.occupation !== '무직', 'occupation ' + n.occupation);
     // 앵커 네 곳: 지역 중심 12 km 안, 이름에 서울 것 없음, 서울 시민 앵커 이름도 아님

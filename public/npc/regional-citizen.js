@@ -4,6 +4,7 @@
 // 지역 자료의 장소 이름: korea-atlas places, 시외버스 터미널(traffic-ext/terminals.js), 오일장(journey/market-data.js) = regional-crowd 와 같은 자료),
 // 서울 이야기가 든 글(페르소나 등)은 빼고 취미는 서울 이름 없는 것만(없으면 흔한 동네 취미). 나이, 성별, 학력, 집 형태, 가족, 하루 일정 시각은 그대로(직업은 지역 농업 몫만큼 농부로, farmShare)
 import { TERMINALS } from '../traffic-ext/terminals.js';
+import { OLD_SIDO } from './region-ages.js';
 import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
 import { earns } from '../lib/kr-occupation.js';
 import { varyDay, restWorks } from './work-day.js';
@@ -111,7 +112,16 @@ export const HOUSE_SIDO = {
 //   2025 인구주택총조사(등록센서스) 표 51 시도별 1인 가구 비율(%)을 서울 값으로 나눈 몫만큼 혼자를 남기고, 나머지는 35세 아래면 부모와,
 //   그 위는 배우자와 사는 것으로 바꾼다(가구 비율을 사람 몫 비로 쓴 어림, 바꿀 형태도 추정). 서울보다 높은 시도는 없음(대전 40.3도 그대로)
 export const ALONE_SIDO = { 서울: 40.5, 부산: 37.8, 대구: 36.1, 인천: 33.1, 광주: 37.7, 대전: 40.3, 울산: 32.3, 세종: 33.3, 경기: 32.2, 강원: 40.1, 충북: 39.7, 충남: 38.7, 전북: 38.9, 전남: 38.3, 경북: 39.6, 경남: 36.2, 제주: 34.3 };
+// 혼자 사는 어르신(65세 이상)은 따로: 등록센서스 표 56 시도별 고령자 1인가구 비율(전체 가구 중 %)을 65세 이상 인구 비(region-ages.js OLD_SIDO,
+//   주민등록 2026-11)와 가구당 인원 HH_SIZE 2.2(전국, 시도 차이는 무시, 추정)로 나누면 65세 이상 가운데 혼자 사는 몫 T(서울 .19, 전남 .26, 세종 .20).
+//   서울 시민 묶음 65세 이상 41명 가운데 혼자 4명(OLD_ALONE0), 배우자와 16명(OLD_SP0)이라 T에 모자란 만큼 배우자와 사는 어르신을 혼자로 돌린다
+export const OLD_ALONE_SIDO = { 서울: 9.1, 부산: 13.5, 대구: 12.0, 인천: 9.5, 광주: 10.3, 대전: 9.5, 울산: 9.4, 세종: 5.6, 경기: 8.6, 강원: 14.7, 충북: 12.2, 충남: 12.3, 전북: 14.8, 전남: 16.7, 경북: 15.0, 경남: 13.4, 제주: 9.6 };
+export const HH_SIZE = 2.2, OLD_ALONE0 = 4 / 41, OLD_SP0 = 16 / 41;
+export const oldAloneT = sido => (OLD_ALONE_SIDO[sido] && OLD_SIDO[sido] ? OLD_ALONE_SIDO[sido] / HH_SIZE / OLD_SIDO[sido] : null);
 export function regionAlone(ft, sido, age, u) {
+  if (+age >= 65) { const T = oldAloneT(sido); if (T == null || sido === '서울') return ft;
+    if (/^혼자/.test(ft)) return u < T / OLD_ALONE0 ? ft : '배우자와 거주';
+    return ft === '배우자와 거주' && u < (T - OLD_ALONE0) / OLD_SP0 ? '혼자 거주' : ft; }
   const r = ALONE_SIDO[sido]; if (!r || sido === '서울' || !/^혼자/.test(ft) || u < r / ALONE_SIDO.서울) return ft;
   return +age < 35 ? '부모와 동거' : '배우자와 거주';
 }
