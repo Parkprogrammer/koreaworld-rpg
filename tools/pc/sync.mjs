@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { python } from '../../scripts/lib/python.mjs';
+import { runtimeFiles } from './runtime-index.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const shared=['src','public','data','world.json','package.json','package-lock.json','scripts/lib'];
@@ -25,7 +26,7 @@ const version=2;
 // changes still use the full builder, which can reuse unchanged conversions.
 const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
   'public/lib/kr-occupation.js','public/lib/kr-paycheck.js','public/lib/kr-life-economy.js',
-  'public/lib/spend-log.js','tools/pc/life-state.mjs','tools/pc/life.mjs']);
+  'public/lib/tenure.js','public/lib/spend-log.js','tools/pc/life-state.mjs','tools/pc/life.mjs']);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');
   try {
@@ -56,9 +57,12 @@ function fingerprint(folder,relative,cache=new Map(),separate) {
 const record=(folder,files,cache,separate)=>Object.fromEntries(files.map(k=>[k,fingerprint(folder,k,cache,separate)]));
 const changed=(prev,next)=>Object.keys(next).filter(k=>next[k]!==prev?.[k]);
 function sources(folder,name,cache) {
-  const separate=name==='web'?null:new Set(
-    JSON.parse(readFileSync(join(folder,'tools/pc/runtime-files.json'))).filter(path=>sessionOnly.has(path)));
+  const modules=name==='web'?null:runtimeFiles(folder);
+  const separate=modules && new Set(modules.filter(path=>sessionOnly.has(path)));
   const inputs=record(folder,[...shared,...targets[name].extra],cache,separate);
+  // A new import can point at an unchanged source file which was absent
+  // in the previous pack. Refresh the roster on additions and removals.
+  if (modules) inputs.modules=createHash('sha256').update(JSON.stringify(modules)).digest('hex');
   if (separate) for (const path of separate) {
     const value=fingerprint(folder,path);
     if (!value) throw Error('Missing rule '+path);
@@ -104,10 +108,8 @@ function writeReceipt(folder,name,source,output) {
 
 export function checkRules(folder,name) {
   const directory=name==='unreal'?'pc-ue':'pc-native';
-  const files=JSON.parse(readFileSync(join(folder,'tools/pc/runtime-files.json')));
+  const files=runtimeFiles(folder);
   for(const path of files) {
-    if (!/^(?:world\.json|(?:src|tools\/pc|public)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|json|bin))$/.test(path))
-      throw Error('Unexpected module in runtime-files.json');
     const copy=join(folder,'out',directory,'simulation',path);
     if (!existsSync(copy) || digest(copy)!==digest(join(folder,path)))
       throw Error('Staged rule differs from source '+path);
