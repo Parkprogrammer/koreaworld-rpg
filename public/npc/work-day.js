@@ -10,7 +10,10 @@ const u01 = (s, k) => (hash(s + ':' + k) % 10007) / 10007;
 const r5 = h => Math.round(h * 12) / 12; // 5분 단위
 export const PROD = /생산|조작원|제조|조립|기계|정비|설치|건설|용접|가공|단순 종사|운전|배송|택배|경비|청소|공장|기능원|기사$/;
 export const SERV = /판매|매장|음식|조리|주방|서빙|바리스타|바텐더|미용|이용사|계산|점원|가게|사장|숙박|서비스|요리|제빵|상인|소매/;
-export const jobKind = o => (PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
+// 농림어업 직업(ko-personas '기반산업 농림어업'): 해 뜬 뒤 이른 아침 6:00 ~ 7:00에 밭, 논으로 나간다 (추정: 시각 분포 자료는 못 찾음.
+//   농촌진흥청 최윤지 외 2006, 2005 농번기 남편 농업노동 하루 9시간 35분으로 긴 낮 일을 본 어림). 밤 근무는 없다
+export const FARM_J = /농림어업/, FARM_START = [6, 7];
+export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 
 // Both the live roster and a resumed local resident need the same base
@@ -28,6 +31,7 @@ const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');
+  if (k === 'farm') return r5(FARM_START[0] + b * (FARM_START[1] - FARM_START[0]));
   if (k === 'prod') return a < .12 ? -1 : r5(7.5 + b + (u01(id, 'c') - .5) / 3);
   if (k === 'serv') return r5(10 + b * 3);
   return r5(8.5 + b + (a - .5) * 2 / 3);
@@ -86,8 +90,8 @@ export function varyDay(plan, n) {
   for (const r of plan.slice(0, c0)) { if (r[0] >= ms - .25) continue; out.push([r[0], Math.min(r[1], ms), ...r.slice(2)]); }
   if (!out.length) out.push([0, ms, 'home_rest', 'home', 1, 1, 'sleep']);
   out[out.length - 1][1] = ms;
-  // 생산직은 출근 전 공원 산책을 하지 않는다 (7시대 출근)
-  if (jobKind(n?.occupation) === 'prod') for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
+  // 생산직, 농사짓는 사람은 출근 전 공원 산책을 하지 않는다 (6, 7시대 출근)
+  if (/^(?:prod|farm)$/.test(jobKind(n?.occupation))) for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
   out.push(...mid);
   const ci = out.length - 1;
   if (out[ci][2] === 'commute_transit') out[ci][3] = 'home'; // 퇴근길은 집으로
