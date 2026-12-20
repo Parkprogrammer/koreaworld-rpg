@@ -47,7 +47,6 @@ runs:
       shell: bash
       env:
         CHECK_MODE: ${{ inputs.mode }}
-        CHECK_UI: ${{ inputs.mode == 'full' || steps.plan.outputs.ui == 'true' }}
         GEOMETRY: ${{ steps.plan.outputs.geometry }}
       run: |
         if [[ "$CHECK_MODE" == pr ]]; then
@@ -65,21 +64,23 @@ runs:
         npm run perf:quick
         if [[ -n "${audit_pid:-}" ]]; then wait "$audit_pid"; fi
         npm run smoke
-        if [[ "$CHECK_UI" == true ]]; then
-          if [[ -z "$(fc-list :lang=ko)" ]]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-          fi
-          if [[ -x /usr/bin/google-chrome ]]; then
-            export CHROMIUM_PATH=/usr/bin/google-chrome
-          else
-            npx playwright install chromium --only-shell
-          fi
-          npm run ui:verify &
-          ui_pid=$!
-        fi
         if [[ "$CHECK_MODE" == pr ]]; then
           node scripts/ci-tests.mjs related HEAD^1 remaining
           wait "$world"
         fi
-        if [[ -n "${ui_pid:-}" ]]; then wait "$ui_pid"; fi
+    # Heavy map simulations can starve Chromium of animation frames on
+    # two-core runners. Keep one job, but give UI input its own step.
+    - name: Verify HUD layout, design and interaction (ko, en)
+      if: inputs.mode == 'full' || steps.plan.outputs.ui == 'true'
+      shell: bash
+      run: |
+        if [[ -z "$(fc-list :lang=ko)" ]]; then
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+        fi
+        if [[ -x /usr/bin/google-chrome ]]; then
+          export CHROMIUM_PATH=/usr/bin/google-chrome
+        else
+          npx playwright install chromium --only-shell
+        fi
+        npm run ui:verify

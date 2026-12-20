@@ -134,7 +134,7 @@ export async function checkHome(page, touch, sample) {
 
 // PR path. Keep one world per device and language, sampling on state changes.
 export async function checkJourney(page, touch, sample) {
-  const press = sel => touch ? page.locator(sel).tap({ timeout: 15000 }) : page.locator(sel).click({ timeout: 15000 });
+  const press = (sel, timeout = 15000) => touch ? page.locator(sel).tap({ timeout }) : page.locator(sel).click({ timeout });
   const menu = touch ? '#mb-menu' : '#menu-btn';
   await press('#ui-coach.open #uc-skip');
   await checkWalk(page, touch);
@@ -193,7 +193,9 @@ export async function checkJourney(page, touch, sample) {
   await press('#mini');
   await page.locator('#bigmap').waitFor({ timeout: 15000 });
   await sample('map');
-  await press('#bigmap .map-x');
+  // A newly opened map may still be drawing its first tiles. Use the same
+  // real click/tap and stability checks as the other full-screen panels.
+  await press('#bigmap .map-x', 45000);
   await checkWalk(page, touch);
   await checkScreens(page, touch, sample);
   await press(menu);
