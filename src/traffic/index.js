@@ -1032,15 +1032,24 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 차도 가장자리: 렌더된 Near 청크에서 보도가 아닌 도로면 구간을 간선 15m마다 한 번 재서 쓴다(지도 선 폭 w,위치와
   // 실제 그려진 차도가 다른 곳이 많다). 청크가 안 올라온 곳은 w/2를 쓰고, 한 프레임에 정해진 만큼만 잰다.
   const _cp = new Float64Array(6);
+  const triedCurbs = new Set(), curbSamples = [];
   let curbBudget = 0;
   const curbOf = e => {
-    if (e.cr || e.ys || !coll?.hasRoad || curbBudget <= 0) return;
-    const N = Mmax(1, Mceil(e.L / 15)), R = new Float32Array(N + 1), Lf = new Float32Array(N + 1);
+    if (e.cr || e.ys || !coll?.hasRoad || curbBudget <= 0 || triedCurbs.has(e)) return;
+    triedCurbs.add(e);
+    // A long bridge can leave the loaded area halfway across. Check the
+    // entire edge before scanning its width, reusing the sampled normals.
+    const N = Mmax(1, Mceil(e.L / 15));
     for (let k = 0; k <= N; k++) {
       // 교차로 끝 12m는 옆길 보도가 걸리므로 안쪽 값을 쓴다.
-      _cp[0] = e.L > 30 ? Mmax(12, Mmin(e.L - 12, e.L * k / N)) : e.L * 0.5; sampleEdgeAt(e, _cp, _cp);
-      const x = _cp[0], z = _cp[1], tx = _cp[2], tz = _cp[3];
-      if (!coll.hasRoad(Mfloor(x / 500), Mfloor(z / 500)) || coll.roadReady?.(x, z, e.w * 0.5 + 40) === false) return;
+      const p = curbSamples[k] ||= new Float64Array(4);
+      p[0] = e.L > 30 ? Mmax(12, Mmin(e.L - 12, e.L * k / N)) : e.L * 0.5;
+      sampleEdgeAt(e, p, p);
+      if (!coll.hasRoad(Mfloor(p[0] / 500), Mfloor(p[1] / 500)) || coll.roadReady?.(p[0], p[1], e.w * 0.5 + 40) === false) return;
+    }
+    const R = new Float32Array(N + 1), Lf = new Float32Array(N + 1);
+    for (let k = 0; k <= N; k++) {
+      const p = curbSamples[k], x = p[0], z = p[1], tx = p[2], tz = p[3];
       // 가로로 0.5m씩 훑어 보도가 아닌 도로면(차도) 구간을 찾고, 선에 가장 가까운 구간의 양 끝을 연석으로 본다.
       const W = e.w * 0.5 + 10;
       let best = null, bd = 1e9, a0 = NaN, near2 = -1, bR = null, bL = 0, onC = 0;
@@ -2945,6 +2954,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const entryKey = (e, lane) => e.id * 8 + (separateEntries(e) ? lane : 0);
   const sirs = [], entries = new Map(), entryPool = [], circulating = new Set();
   function update(dt, playerPos, playerCarPos, npc) {
+    triedCurbs.clear(); // Retry missing chunks or cold collision grids on the next update.
     curbBudget = 40;
     uNight.value = todN(); uVSnow.value = vSnowOf();
     if (playerPos) setFarLod(st?.mode === 'fly' && playerPos.y - heightAt(playerPos.x, playerPos.z) > 60, playerPos.x, playerPos.z);
