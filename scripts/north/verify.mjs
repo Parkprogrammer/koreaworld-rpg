@@ -422,6 +422,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
+    if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
     return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
@@ -481,6 +482,7 @@ const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
 assert.equal(sites.goeup.footprintEstimated,true);
 assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
+assert(!requests.includes('north/stop-passengers.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
@@ -1839,6 +1841,29 @@ const [sx,sz]=stops[0].map(v=>v/100);
 await local.prime(sx,sz,collider);
 assert.ok(scene.getObjectByName('KP street shelter')?.count);
 assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
+// The stop renderer stays when the last passengers leave. Only an
+// actual daylight approach should request the separate seated figures.
+{
+  const at={x:sx+2,z:sz+6},who='KP waiting passenger';
+  const count=()=>requests.filter(p=>p==='north/stop-passengers.bin').length;
+  const before=count();
+  displayHour=22;
+  local.update(at,new Map(),collider);
+  assert.equal(count(),before);
+  assert(!scene.getObjectByName(who));
+  displayHour=12;
+  for(let j=0;j<100&&!scene.getObjectByName(who);j++){
+    local.update(at,new Map(),collider);
+    await new Promise(done=>setTimeout(done,10));
+  }
+  assert(scene.getObjectByName(who)?.visible);
+  assert.equal(count(),before+1);
+  displayHour=22;
+  local.update(at,new Map(),collider);
+  assert(!scene.getObjectByName(who));
+  assert(scene.getObjectByName('KP street shelter')?.count);
+  displayHour=12;
+}
 local.update({x:0,z:0},new Map(),collider);
 assert.equal(boxes.length,0);
 assert.equal(scene.children.length,0);
