@@ -44,6 +44,8 @@ HGP3 파일은 양방향 중앙버스전용차로의 공통 기준선을 담습�
 
 게임에서는 양쪽 차도 방향과 기존 중앙선 자료가 맞는 곳에서만 안쪽 끝을 이어 줍니다. 차도 폭과 점선의 진행 방향은 같은 기준선에서 계산합니다. 버스차로 폭은 A2 중심과 B2 경계의 거리로 추정합니다. 정지선과 교차로 사이의 짧은 포장 연결도 추정입니다. 차도의 바깥쪽 가장자리와 차량 경로는 유지합니다.
 
+HGP4는 중앙버스정류장의 양쪽 연석을 최대 1.5 m 간격으로 담습니다. A4 보도 양옆에 같은 날 조사한 지상 버스차로와 일반차로가 같은 방향으로 지나고, 중앙선도 버스차로 안쪽에 있어야 합니다. 이 조건을 단면의 60% 이상에서 확인합니다. 승강장 식별과 연석 높이, 횡단보도 앞 경사는 추정입니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -241,6 +243,8 @@ HGP2 packs add B3 bicycle crossings (534) beside pedestrian bands (5321) from th
 HGP3 packs add a shared axis for opposing dedicated bus lanes. Sample ground A2 bus lanes (LinkType 4) and B2 centre markings (501) at intervals of at most 95 cm. Require matching update dates. Both single (111) and double (121) lines can have a record for each direction. Pair them once. Exclude height differences over 35 cm and axes within 2.7 m of an A4 footway or cycleway.
 
 Extend only the inside edge where the road directions and existing centre survey agree. Both strips use that axis for stripe placement and dash alignment. Bus lane widths are estimated from A2 centres and B2 boundaries. Short pavement joins from stop bars to crossing streets are estimates. Keep outer kerbs and vehicle paths in place.
+
+HGP4 stores the two edges of median bus platforms at intervals up to 1.5 m along the platform axis. Require ground-level bus and general lanes from the same survey date, travelling in the same direction on either side of an A4 footway. Check for a centre line inside the bus lane. Require agreement on at least 60% of sections. Platform identification, kerb lifts and ramps at crossings are estimates.
 
 ### Centre lines and station crossings
 

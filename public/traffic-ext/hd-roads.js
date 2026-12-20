@@ -171,7 +171,7 @@ async function cityLines({tx,tz}) {
   return lines.length?lines:undefined;
 }
 
-// HGP1 paths, HGP2 crossings and HGP3 central bus lanes. The index is
+// HGP1 paths, HGP2 crossings, HGP3 central bus lanes and HGP4 platforms. The index is
 // sparse even inside a 16 km pack. One 500 m cell owns a whole curve,
 // including where its ends extend into the neighbouring worker's mesh.
 let guideIndex;
@@ -181,7 +181,7 @@ async function guidePack(id,rev) {
   if(job)guideCache.delete(id);
   else job=get('../hd-guides/'+id+'.bin?v='+rev).then(bytes=>{
     const d=new DataView(bytes),count=d.getUint16(4,true),magic=d.getUint32(0);
-    if(magic<0x48475031 || magic>0x48475033 || !count || count>1024)throw Error('Invalid guide pack');
+    if(magic<0x48475031 || magic>0x48475034 || !count || count>1024)throw Error('Invalid guide pack');
     const cells=new Map();
     let prev=-1;
     for(let i=0,o=6;i<count;i++,o+=6) {
@@ -192,8 +192,9 @@ async function guidePack(id,rev) {
       for(let p=start;p<end;) {
         const style=d.getUint8(p),n=d.getUint8(p+1);
         p+=2+n*4;
-        if(n<2 || p>end || style>4 || style===3 && (magic<0x48475032 || n!==4) ||
-            style===4 && (magic<0x48475033 || n<3 || n>97))
+        if(n<2 || p>end || style>5 || style===3 && (magic<0x48475032 || n!==4) ||
+            style===4 && (magic<0x48475033 || n<3 || n>97) ||
+            style===5 && (magic<0x48475034 || n%2 || n<18 || n>222))
           throw Error('Invalid guide');
       }
       cells.set(slot,[start,end]);
@@ -210,7 +211,7 @@ async function surveyLines({tx,tz}) {
     guideIndex=null;
     throw e;
   }));
-  const jobs=new Map(),paths=[],turns=[],bikes=[],medians=[];
+  const jobs=new Map(),paths=[],turns=[],bikes=[],medians=[],platforms=[];
   for(let i=tx-1;i<=tx+1;i++)for(let j=tz-1;j<=tz+1;j++) {
     const id=((i+16)>>5)+'_'+((j+16)>>5);
     if(!ids[id])continue;
@@ -227,6 +228,21 @@ async function surveyLines({tx,tz}) {
       const x=i*500+250,z=j*500+250;
       for(let p=span[0];p<span[1];) {
         const style=d.getUint8(p++),n=d.getUint8(p++);
+        if(style===5) {
+          const profile=[];
+          let valid=true,near=false;
+          for(let k=0;k<n;k+=2,p+=8) {
+            const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
+            const A=x+d.getInt16(p+4,true)*.02,B=z+d.getInt16(p+6,true)*.02;
+            const prev=profile.at(-1),w=Math.hypot(A-a,B-b);
+            if(w<.01 || w>7 || prev && (Math.hypot(prev[0]-a,prev[1]-b)>5 ||
+              Math.hypot(prev[2]-A,prev[3]-B)>5))valid=false;
+            if(Math.abs(a-tx*500-250)<340 && Math.abs(b-tz*500-250)<340)near=true;
+            profile.push([a,b,A,B]);
+          }
+          if(near && valid)platforms.push({profile,owned:i===tx && j===tz});
+          continue;
+        }
         if(style===3) {
           const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
           const X=x+d.getInt16(p+4,true)*.02,Z=z+d.getInt16(p+6,true)*.02;
@@ -257,7 +273,8 @@ async function surveyLines({tx,tz}) {
       }
     }
   }
-  if(paths.length || turns.length || bikes.length || medians.length)return {paths,turns,bikes,medians};
+  if(paths.length || turns.length || bikes.length || medians.length || platforms.length)
+    return {paths,turns,bikes,medians,platforms};
 }
 
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic

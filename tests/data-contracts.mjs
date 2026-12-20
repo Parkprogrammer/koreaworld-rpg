@@ -232,13 +232,13 @@ assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
-const features={guides:0,bus:0,turns:0,bikes:0,medians:0};
+const features={guides:0,bus:0,turns:0,bikes:0,medians:0,platforms:0};
 assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
   Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
 for(const [id,rev] of Object.entries(guidePacks)) {
   assert.match(id,/^-?\d+_-?\d+$/);
   const b=read('public/data/hd-guides/'+id+'.bin');
-  let hasBikes=false,hasMedians=false;
+  let hasBikes=false,hasMedians=false,hasPlatforms=false;
   assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
   const n=b.readUInt16LE(4);
   assert.ok(n>0 && n<=1024);
@@ -250,7 +250,7 @@ for(const [id,rev] of Object.entries(guidePacks)) {
     prev=cell;
     while(p<end) {
       const style=b[p++],count=b[p++];
-      assert.ok(style<=4 && count>=2 && p+4*count<=end);
+      assert.ok(style<=5 && count>=2 && p+4*count<=end);
       if(style===3) {
         hasBikes=true;
         assert.equal(count,4);
@@ -269,12 +269,29 @@ for(const [id,rev] of Object.entries(guidePacks)) {
           b.readInt16LE(q)-b.readInt16LE(q-4),b.readInt16LE(q+2)-b.readInt16LE(q-2));
         assert.ok(length>=4 && length<=100,'bounded bus median length '+length);
       }
-      features[['guides','bus','turns','bikes','medians'][style]]++;
+      if(style===5) {
+        hasPlatforms=true;
+        assert.ok(count>=18 && count<=222 && count%2===0);
+        let prev;
+        for(let q=p;q<p+4*count;q+=8) {
+          const [x,z,X,Z]=[0,2,4,6].map(k=>b.readInt16LE(q+k)*.02);
+          const w=Math.hypot(X-x,Z-z);
+          assert.ok(w>=.01 && w<=7);
+          if(prev) {
+            const [a,c,A,C]=prev;
+            assert.ok(Math.hypot(x-a,z-c)<5 && Math.hypot(X-A,Z-C)<5);
+            assert.ok((x-a)*(C-c)>(z-c)*(A-a) && (X-A)*(Z-z)>(Z-C)*(X-x),
+              'platform edges in the same order');
+          }
+          prev=[x,z,X,Z];
+        }
+      }
+      features[['guides','bus','turns','bikes','medians','platforms'][style]]++;
       p+=4*count;
     }
     assert.equal(p,end);
   }
-  assert.equal(b.toString('ascii',0,4),hasMedians?'HGP3':hasBikes?'HGP2':'HGP1');
+  assert.equal(b.toString('ascii',0,4),hasPlatforms?'HGP4':hasMedians?'HGP3':hasBikes?'HGP2':'HGP1');
 }
 assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');

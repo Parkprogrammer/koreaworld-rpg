@@ -2,7 +2,7 @@
 // Coordinates, lengths and elevation differences are in centimetres.
 const {min,max,hypot,abs,floor,ceil}=Math;
 const cell=(x,z)=>floor(x/1600)*1e6+floor(z/1600);
-function grid() {
+export function grid() {
   const g=new Map();
   function add([x,z,X,Z],r,item) {
     for(let i=floor((x-r)/1600);i<=floor((X+r)/1600);i++)
@@ -20,7 +20,7 @@ function grid() {
   }
   return {add,nearby,at:(x,z)=>g.get(cell(x,z))||[]};
 }
-function path(line) {
+export function path(line) {
   let x=0,z=0,h=0,d=0;
   const p=[];
   for(let i=0;i<line.length;i+=3) {
@@ -34,7 +34,7 @@ function segment(p,i) {
   const [x,z,h,d]=p[i-1],[X,Z,H,D]=p[i],len=D-d;
   return {x,z,h,len,u:(X-x)/len,v:(Z-z)/len,w:(H-h)/len};
 }
-function spread(index,p,r,props) {
+export function spread(index,p,r,props) {
   for(let i=1;i<p.length;i++){
     const [x,z]=p[i-1],[X,Z]=p[i],s=segment(p,i);
     if(s.len>1)index.add([min(x,X),min(z,Z),max(x,X),max(z,Z)],r,{...s,...props});
@@ -160,7 +160,7 @@ function medians(scan,ids,lanes) {
         close();
         if(!!gap===!!last[2])run.push(last);
       }
-      run.push([X,Z,gap,left,right,space]);
+      run.push([X,Z,gap,left,right,space,h]);
     }
     close();
   }

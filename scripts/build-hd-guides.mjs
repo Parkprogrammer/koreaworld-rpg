@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {bicycleCrossings} from './lib/hd-crossings.mjs';
 import {busSurvey} from './lib/bus-medians.mjs';
+import {busPlatforms} from './lib/bus-platforms.mjs';
 
 const root=process.argv[2];
 assert.ok(root && !root.startsWith('-'),'node scripts/build-hd-guides.mjs /path/to/survey-3d [--write]');
@@ -181,8 +182,9 @@ for(const [a,b] of bicycleCrossings(scan)) {
 // a single 121 feature) and estimated bus lane width, in centimetres.
 // Six bits above the 9-bit width hold a conservative lower bound for
 // footway clearance, in 5 cm steps from 2.7 m.
-totals.medians=0;
-for(const run of dedicated.medians(scan)) {
+const medians=dedicated.medians(scan);
+totals.medians=medians.length;
+for(const run of medians) {
   const [a,b]=run[run.length>>1],i=floor(a/50000),j=floor(b/50000);
   const path=simplify(run),line=Buffer.alloc(6+4*path.length);
   line[0]=4;line[1]=1+path.length;
@@ -195,7 +197,21 @@ for(const run of dedicated.medians(scan)) {
     line.writeInt16LE(round((z-50000*j-25000)/2),8+4*m);
   }
   cellRows(i,j).push(line);
-  totals.medians++;
+}
+// HGP4 stores pairs of A4 kerb points ordered along the approaching
+// bus. The inboard kerb comes first. A single tile owns the top and
+// sides, even when the platform extends into a neighbouring tile.
+const platforms=busPlatforms(scan,medians);
+totals.platforms=platforms.length;
+for(const {p} of platforms) {
+  const [x,z]=p[p.length>>1],i=floor(x/50000),j=floor(z/50000);
+  const line=Buffer.alloc(2+8*p.length);
+  line[0]=5;line[1]=2*p.length;
+  for(const [k,row] of p.entries())for(let m=0;m<4;m++) {
+    const origin=(m%2?j:i)*50000+25000;
+    line.writeInt16LE(round((row[m]-origin)/2),2+8*k+2*m);
+  }
+  cellRows(i,j).push(line);
 }
 if(write)mkdirSync(folder,{recursive:true});
 function emit(file,bytes) {
@@ -208,7 +224,7 @@ let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
   const has=style=>[...pack.values()].some(rows=>rows.some(row=>row[0]===style));
-  head.write(has(4)?'HGP3':has(3)?'HGP2':'HGP1');
+  head.write(has(5)?'HGP4':has(4)?'HGP3':has(3)?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {

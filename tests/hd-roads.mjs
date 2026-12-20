@@ -6,6 +6,7 @@ import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { busSurvey } from '../scripts/lib/bus-medians.mjs';
+import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
 
 // Eastbound and westbound bus lanes, each with a 501 on its left.
 // Keep survey centimetres, including height, throughout the compiler.
@@ -39,6 +40,29 @@ import { busSurvey } from '../scripts/lib/bus-medians.mjs';
   for(let i=1;i<split.length;i++)assert.deepEqual(split[i-1].at(-1),split[i][0]);
   for(const bad of [{grade:90},{date:'2022'},{footway:-25},{footway:270},{kind:'6'},{length:220}])
     assert.deepEqual(sample(bad),[]);
+}
+
+// A simple A4 footway is not necessarily a median platform. Check the
+// dedicated and general lanes on either side at the surveyed height.
+{
+  function fit({height=0,reverse=false,date='2025',kind='4',extra=false,hole=false}={}) {
+    const kerb=[0,370,0,6000,0,0,0,300,0,-6000,0,0,0,-300,0];
+    return busPlatforms((layer,visit)=>{
+      if(layer==='A4')visit([0,370,6000,670],['island','3'],[hole?[kerb,kerb]:[kerb]]);
+      if(layer!=='A2')return;
+      function lane(z,type,year,back=false) {
+        visit([0,z,6000,z],[type,,,,,,,,'1',,type,year],[[back?6000:0,z,height,back?-6000:6000,0,0]]);
+      }
+      lane(200,kind,'2025');
+      lane(840,'6',date,reverse);
+      if(extra)lane(500,'6','2025');
+    },[[[0,0,80,160,160,370,0],[6000,0,80,160,160,370,0]]]);
+  }
+  const [island]=fit();
+  assert.ok(island.p.length>=40 && island.p[0][0]<island.p.at(-1)[0]);
+  assert.ok(island.p.slice(2,-2).every(([,z,,Z])=>Math.abs(z-370)<1 && Math.abs(Z-670)<1));
+  for(const bad of [{height:140},{date:'2020'},{reverse:true},{kind:'6'},{hole:true},{extra:true}])
+    assert.deepEqual(fit(bad),[]);
 }
 
 const file = name => new URL('../public/'+name, import.meta.url);
@@ -116,6 +140,11 @@ for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   assert.ok(Math.abs(u)<.01 && Math.abs(v)>.999 && w>11 && h>1.1 && h<1.3);
   assert.ok(square.crossings.some(([x,z])=>Math.hypot(x-X,z-Z)<.1),'measured pedestrian neighbour');
 }
+const west=(await hdChunk({tx:-7,tz:11})).survey.platforms;
+const east=(await hdChunk({tx:-6,tz:11})).survey.platforms;
+const platform=west.find(p=>p.owned && Math.hypot(p.profile[0][0]+3073,p.profile[0][1]-5857)<1);
+assert.ok(platform && platform.profile.at(-1)[0]>-3000);
+assert.deepEqual(east.find(p=>!p.owned),{...platform,owned:false},'one mesh across the tile boundary');
 // The real worker must transfer the updated arrays, including on the
 // first chunk built after init. Never leave detached sidewalk views.
 let msg;
