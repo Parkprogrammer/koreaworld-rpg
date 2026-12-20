@@ -147,6 +147,18 @@ export function weave(mesh,level) {
   // Neighbouring triangles cross the exact same strand at their common
   // edge. Reuse its two vertices and bisect the turn to avoid cracks.
   function joint(i,j,t,id,point,normal,width,lift,color,at) {
+    const travel=(t-uv.getX(i))/(uv.getX(j)-uv.getX(i));
+    const along=uv.getY(i)+travel*(uv.getY(j)-uv.getY(i));
+    // Lock the root and tip to the original part. Individual fibres arc
+    // slightly away from it in between, varying by strand and lock. Work
+    // in UV space so the two sides of a shared edge remain coincident.
+    const arc=Math.sin(Math.PI*Math.max(0,Math.min(1,along)));
+    const wave=Math.sin(along*8.5+id*.13+Math.sin(id*4.51)*.41);
+    const swing=arc*(.44+.56*wave);
+    const free=level!=='mini' && (id%37===3 || id%43===5);
+    lift+=arc*(free?.0039:.00076)*(1+.42*wave);
+    width*=1-.36*Math.pow(Math.max(0,Math.min(1,along)),6);
+    const sheen=1+arc*(.21*wave+.16*Math.sin(along*13.7+id*.079));
     if (uv.getX(i)===t) j=i;
     if (uv.getX(j)===t) i=j;
     const key=(id*span+i)*span+j;
@@ -163,13 +175,15 @@ export function weave(mesh,level) {
       ends[at]=pos.length/3;
       ends[at+1]=ends[at]+1;
       joints.set(key,ends[at]);
-      colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
+      for(let j=0;j<2;j++) colors.push(
+        Math.min(1,color.r*sheen),Math.min(1,color.g*sheen),Math.min(1,color.b*sheen));
     }
     const base=last??ends[at];
     for(let k=0;k<2;k++) {
       const sign=k*2-1,offset=3*(base+k);
-      v.copy(point).addScaledVector(normal,lift).addScaledVector(lateral,sign*width).toArray(pos,offset);
-      v.copy(normal).addScaledVector(lateral,sign*.44).normalize().toArray(normals,offset);
+      const bend=(free?.0035:.00058)*swing;
+      v.copy(point).addScaledVector(normal,lift).addScaledVector(lateral,sign*width+bend).toArray(pos,offset);
+      v.copy(normal).addScaledVector(lateral,sign*.32+.13*swing).normalize().toArray(normals,offset);
     }
   }
   for (let i=0;i<g.index.count;i+=3) {
