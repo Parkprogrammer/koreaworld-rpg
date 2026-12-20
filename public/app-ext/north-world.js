@@ -30,6 +30,15 @@ export function unpackDetail(planes) {
   return vertices;
 }
 
+// The streetcar archive uses the same delta planes as detail meshes,
+// following a plain model directory. Each request owns its decoded bytes.
+export function unpackCars(buffer) {
+  const offset=4+new DataView(buffer).getUint32(0,true);
+  const vertices=new Uint8Array(buffer,offset);
+  vertices.set(unpackDetail(vertices));
+  return buffer;
+}
+
 function cache(read, cap) {
   const memo = new Map();
   return key => {
@@ -996,11 +1005,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(vehicles) return vehicles.rebuild(tracks,x,z);
     if(!tracks.length){pending=null;return;}
     pending=[tracks,x,z];
-    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('tram-cars')])
       .then(([models,rides,data,cars])=>{
         if(signal.aborted)return;
         vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
-          lines:JSON.parse(td.decode(data)),cars });
+          lines:JSON.parse(td.decode(data)),cars:unpackCars(cars) });
         if(pending)vehicles.rebuild(...pending);
         pending=null;
       }).catch(error=>{
