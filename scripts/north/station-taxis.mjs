@@ -15,7 +15,7 @@ export const parkedCabs=[
 ];
 
 function tyre(m,s,z) {
-  const at=(i,x,r,n=16)=>[s*x,.31+cos(TAU*i/n)*r,z+sin(TAU*i/n)*r];
+  const at=(i,x,r,n=16)=>[s*x,.294+cos(TAU*i/n)*r,z+sin(TAU*i/n)*r];
   for(let i=0;i<16;i++){
     const a=at(i,.87,.294),b=at(i+1,.87,.294);
     m.face(at(i,.664,.294),at(i+1,.664,.294),b,a,black);
@@ -26,6 +26,23 @@ function tyre(m,s,z) {
     const a=at(i-.21,.907,.189,7),b=at(i+.17,.907,.189,7);
     m.face(at(i-.38,.919,.066,7),at(i+.37,.919,.066,7),b,a,chrome);
     m.tri(at(i-.5,.919,.066,7),at(i+.5,.919,.066,7),at(0,.937,0),silver);
+  }
+}
+
+// Narrow ambient occlusion beneath the chassis and the tyre contacts.
+// This lives in the near geometry even when live sun shadows are off.
+function underbody(m) {
+  const rim=[[-.66,-1.98],[.66,-1.98],[.93,-1.64],[1.03,-1.33],
+    [.89,-.91],[.89,.86],[1.03,1.28],[.93,1.71],[.64,2.02],
+    [-.64,2.02],[-.93,1.71],[-1.03,1.28],[-.89,.86],[-.89,-.91],
+    [-1.03,-1.33],[-.93,-1.64]];
+  const at=([x,z],outer)=>m.vertex([x*(outer?1:.77),.02,z*(outer?1:.84)],
+    outer?0x59585b:0x252933,0,[.5,.5]);
+  for(let i=0;i<rim.length;i++) {
+    const a=rim[i],b=rim[(i+1)%rim.length];
+    at(a,true);at(b,true);at(a,false);
+    at(a,false);at(b,true);at(b,false);
+    at(a,false);at(b,false);at([0,0],false);
   }
 }
 
@@ -184,6 +201,7 @@ export function stationTaxis(m){
   for(const [x,z,yaw,col,band,checker] of parkedCabs)m.frame(x,z,yaw*DEG,()=>{
     m.block([[-.732,-2.105],[.732,-2.105],[.932,-1.72],[.932,1.74],
       [.724,2.168],[-.724,2.168],[-.932,1.74],[-.932,-1.72]],1.51);
+    underbody(m);
     body(m,col,band,checker);
     cabin(m,col,checker);
     ends(m,col,band);
