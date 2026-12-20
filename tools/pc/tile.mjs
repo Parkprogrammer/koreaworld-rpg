@@ -143,7 +143,7 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
   for (const x of [cx * 2, cx * 2 + 1]) for (const z of [cz * 2, cz * 2 + 1]) {
     const key = x + ',' + z, cell = manifest.chunks[key];
     if (!cell && !region) continue;
-    const geometry = region ? await region.cell(x, z) : (() => {
+    const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
       return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean) };
     })();

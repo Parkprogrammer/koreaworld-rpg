@@ -98,7 +98,7 @@ export async function openMap() {
       if (!seoul && !tile.lake) tile.lake = kr.getLakeData(tx,tz);
       return tile;
     }
-    async function cell(x, z) {
+    async function cell(x, z, lod='near') {
       const key = x + ',' + z, entry = manifest.chunks[key];
       const tx = Math.floor(x/2), tz = Math.floor(z/2);
       await prepare(tx,tz);
@@ -106,7 +106,9 @@ export async function openMap() {
         : await kr.buildChunk(x, z);
       const [demBuf, ...extraDemBufs] = await Promise.all(chunkTerrainOffsets(x, z, reach)
         .map(([i,j]) => ground(tx+i, tz+j)));
+      const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
+        xw:stripes?.length ? Float32Array.from(stripes) : undefined,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
     return { mesh, ground, cell, prepare, restore, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };

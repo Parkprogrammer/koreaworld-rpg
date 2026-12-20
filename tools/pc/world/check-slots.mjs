@@ -64,6 +64,11 @@ async function visit(slot,byTab) {
     const label=await page.locator('#start').innerText();
     assert.match(label,/이어서 살기/);
     assert.ok(label.includes(resident.displayName));
+    const drift=await page.evaluate(({lat,lon})=>{
+      const {st,manifest:{origin:o}}=window.__game;
+      return Math.hypot(st.pos.x-(lon-o.lon)*o.kx,st.pos.z-(o.lat-lat)*o.kz);
+    },JSON.parse(slot.rows[RESUME]));
+    assert.ok(drift<.1,'Applied the station exit offset when resuming');
     await page.evaluate(()=>{
       window.__game.env.setQuality('low');
       window.__game.renderer.setPixelRatio(.25);
@@ -108,7 +113,7 @@ async function visit(slot,byTab) {
     if (byTab) firstStamp=stamps;
     else assert.deepEqual(stamps,firstStamp);
     const delta=JSON.parse(rows[RESUME]);
-    assert.ok(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)<50);
+    assert.ok(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)<.1);
     console.log('After pagehide',delta.h,Math.round(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)),'m');
   } finally {
     await page?.context().close();
