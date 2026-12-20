@@ -150,7 +150,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   assert.deepEqual(manifest.files, [meta.glb]);
   assert.ok(Math.abs(manifest.origin[0] - hero.lon) < 1e-4 && Math.abs(manifest.origin[1] - hero.lat) < 1e-4, `${id}: origin must be [lon, lat]`);
 
-  // GLB validator + lean budget + bounds + draw calls + 0 textures
+  // GLB validator + lean budget + bounds + draw calls + texture budgets
   const glbPath = `public/${meta.glb}`;
   assert.equal(existsSync(glbPath), true, `${glbPath}: missing GLB`);
   const glbBuf = readFileSync(glbPath);
@@ -169,17 +169,40 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const spanZ = maxZ - minZ;
   const halfDiag = Math.hypot(spanX, spanZ) / 2;
 
-  assert.equal(stats.drawCalls, 2, `${id}: expected strictly 2 draw calls (panel + glow), got ${stats.drawCalls}`);
-  assert.equal(stats.textures.length, 0, `${id}: expected 0 embedded textures`);
-  assert.ok(glbBuf.length < 100 * 1024, `${id}: bytes=${glbBuf.length} >= 102400 (100 KB lean budget)`);
-  assert.ok(stats.tris >= 1100 && stats.tris <= 4500, `${id}: tris=${stats.tris} outside [1100, 4500]`);
+  const engraved=id==='ulsan-bangudae-petroglyphs';
+  assert.equal(stats.drawCalls, engraved ? 3 : 2, id);
+  assert.equal(stats.textures.length, engraved ? 3 : 0, id);
+  assert.ok(glbBuf.length < (engraved ? 1024 : 100) * 1024, id+' exceeds byte budget');
+  assert.ok(stats.tris >= 1100 && stats.tris <= (engraved ? 10000 : 4500), id+' exceeds triangle budget');
   assert.ok(spanX >= 22 && spanZ >= 22, `${id}: footprint ${spanX.toFixed(1)}x${spanZ.toFixed(1)}m < 22m`);
   assert.ok(minY <= -6.0 && minY <= spec.maxSkirtY && minY >= -10.5, `${id}: minY=${minY.toFixed(2)} not in [-10.5, ${spec.maxSkirtY}]`);
   assert.ok(Math.abs(maxY - hero.h) <= 0.5, `${id}: maxY=${maxY.toFixed(2)} vs hero.h=${hero.h}`);
 
   const gltfJson = JSON.parse(glbBuf.toString('utf8', 20, 20 + glbBuf.readUInt32LE(12)));
   const mats = gltfJson.materials || [];
-  assert.equal(mats.filter(m => m.emissiveFactor?.some(v => v > 0)).length, 1, `${id}: expected 1 emissive material`);
+  assert.equal(mats.filter(m => m.emissiveFactor?.some(v => v > 0)).length, engraved ? 3 : 1, id+' emissive materials');
+  if(engraved){
+    const face=gltfJson.meshes.flatMap(m=>m.primitives).find(p=>mats[p.material].name==='Bangudae shale');
+    const pos=gltfJson.accessors[face.attributes.POSITION];
+    const [w,h]=pos.max.map((v,i)=>v-pos.min[i]);
+    assert.ok(Math.abs(w-10)<.4 && Math.abs(h-4)<.5);
+    const mat=mats[face.material];
+    assert.equal(mat.emissiveTexture.index,mat.pbrMetallicRoughness.baseColorTexture.index);
+    if(!preIntegration){
+      const live=landmarksMeta.find(m=>m.id===id);
+      assert.deepEqual(live.plat,meta.plat);
+      assert.deepEqual(live.coll,meta.coll);
+    }
+    // Trace the centre line from the uphill approach to the rail.
+    let last=2.64;
+    for(let i=0;i<=145;i++){
+      const z=-16.74+i*.1;
+      assert.ok(!meta.coll.some(([l,r,a,b])=>l<.4 && r>-.4 && z>=a && z<=b));
+      const y=Math.max(...meta.plat.filter(({pts})=>z>=pts[0][1] && z<=pts[2][1]).map(p=>p.h));
+      assert.ok(Number.isFinite(y) && Math.abs(last-y)<=.25,'broken deck at '+z);
+      last=y;
+    }
+  }
 
   // Meta, walkable collision bounds, treeClear, and i18n checks
   assert.ok(meta.approxFacade && meta.approxDims && meta.far === false && meta.emissiveNight > 0);

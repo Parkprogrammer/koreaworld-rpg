@@ -8,8 +8,9 @@
 // 6. gongju-magoksa-daegwangbojeon (Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest)
 //
 // Zero runtime JS impact: offline build-time procedural generator using heritage-park-kit.mjs
-// + KHR_mesh_quantization lean packing (< 100 KB, 2 draw calls panel+glow, 0 embedded textures).
+// Five lean models and one textured rock face at Bangudae.
 
+import { riverCliff, shadeCliff } from './lib/bangudae-cliff.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1475,8 +1476,7 @@ async function buildHwasunDolmenPark() {
 /**
  * 5) ulsan-bangudae-petroglyphs:
  *    Ulsan Bangucheon Bangudae Petroglyphs Observatory Park (2025 UNESCO)
- *    Stratified dark-shale Bangudae cliff rising to 9.0 m with 3D ochre carved petroglyph
- *    relief panel and uplight trough, flush single-layer matte Bangucheon stream channel,
+ *    Stratified Bangudae cliff with a textured 10 x 4 m face, stream channel,
  *    raised north timber observation deck with viewing telescopes & sheltered pavilion.
  */
 async function buildBangudaePetroglyphs() {
@@ -1493,47 +1493,21 @@ async function buildBangudaePetroglyphs() {
     batter: 0.60, courses: 3, topSurface: true,
   });
 
-  // Single Flush Matte Bangucheon Stream Channel (z: -1.8..+3.6, y: 0.0..0.04, ZERO stacked water!)
-  addBox(b, -18.8, 18.8, 0.0, 0.04, -1.8, -0.7, PAL.waterEdge, BUCKET.MATTE);
-  addBox(b, -18.8, 18.8, 0.0, 0.04, -0.7, 2.5, PAL.waterDeep, BUCKET.MATTE);
-  addBox(b, -18.8, 18.8, 0.0, 0.04, 2.5, 3.6, PAL.waterMid, BUCKET.MATTE);
-
-  // Smooth shoreline shale boulders seated cleanly on banks (clear of 0.44 / 0.56 terraces and open water channel!)
-  const cobbles = [
-    [-14.6, -2.25, 0.95, 0.68], [-7.4, -2.18, 0.82, 0.64], [14.8, -2.25, 1.05, 0.72],
-    [-12.8, 3.92, 1.15, 0.84], [-6.2, 3.90, 0.85, 0.76], [6.4, 3.92, 0.95, 0.80], [13.2, 3.95, 1.20, 0.86],
-  ];
-  for (const [cx, cz, cr, ch] of cobbles) {
-    addPolyFrustum(b, { cx, cz, y0: 0.0, y1: ch, r0: cr, r1: cr * 0.68, sides: 6, hex: PAL.shaleLight, altHex: PAL.shaleMid });
+  const uv=riverCliff(b);
+  // The stream and the deck need to clear the sloping game terrain.
+  addBox(b,-18.8,18.8,0,1.37,-1.8,4.13,0x456466);
+  const rand=mulberry32(1971);
+  for(let i=0;i<95;i++){
+    const x=rand()*36-18,z=rand()*5-1.48;
+    addBox(b,x-.18,x+.18,1.368,1.376,z,z+.03,i%2?0x5d7874:0x3c5c60,BUCKET.MATTE);
   }
-
-  // 3) Stratified Dark-Shale Bangudae Cliff Rock-Face along South Edge (exact contiguous Y interfaces, zero overlap!)
-  addBox(b, -18.8, 18.8, 0.0, 0.56, 3.6, 15.8, PAL.shaleMid, BUCKET.MATTE);
-  addTaperedBox(b, -17.8, 17.8, 4.6, 15.5, -17.2, 17.2, 4.4, 15.1, 0.56, 2.65, PAL.shaleDark, true, BUCKET.MATTE);
-  addTaperedBox(b, -16.6, 16.6, 4.5, 14.9, -15.8, 15.8, 4.8, 14.5, 2.65, 4.55, PAL.shaleMid, true, BUCKET.MATTE);
-  addTaperedBox(b, -15.2, 15.2, 4.9, 14.3, -14.2, 14.2, 5.4, 13.9, 4.55, 6.25, PAL.shaleDark, true, BUCKET.MATTE);
-  addTaperedBox(b, -13.4, 13.4, 5.6, 13.7, -12.0, 12.0, 6.3, 13.3, 6.25, 7.75, PAL.shaleLight, true, BUCKET.MATTE);
-  addTaperedBox(b, -10.8, 10.8, 6.5, 13.1, -8.6, 8.6, 7.6, 12.5, 7.75, 9.00, PAL.shaleMid, true, BUCKET.MATTE);
-  addBox(b, -7.8, 7.8, 8.96, 9.08, 8.0, 12.1, PAL.turfShade, BUCKET.MATTE);
-
-  // Carved Pale-Ochre Bangudae Petroglyph Panel (SOLID 3D addBox embedded into -Z cliff face, fl2 = 0!)
-  addBox(b, -4.4, 4.4, 0.92, 4.12, 4.26, 4.78, PAL.petroOchre, BUCKET.MATTE, { bottom: true });
-  addBox(b, -3.4, -0.4, 2.25, 3.05, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, -0.4, 0.35, 2.48, 2.84, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 0.35, 0.85, 2.18, 3.12, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 1.55, 3.25, 2.55, 3.08, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 1.65, 1.92, 2.02, 2.58, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 2.95, 3.22, 2.02, 2.58, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, -2.1, 2.1, 1.32, 1.66, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  for (const bx of [-1.4, -0.5, 0.5, 1.4]) {
-    addBox(b, bx - 0.12, bx + 0.12, 1.64, 2.00, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
+  for(let i=0;i<41;i++){
+    const x=i*.89-17.8;
+    addBlob(b,{x,y:1.26,z:3.98+rand()*.25,rx:.34+rand()*.39,ry:.19+rand()*.36,rz:.43,sub:0,seed:i+9,hex:0x665d54});
   }
-
-  // Conservation stone uplight trough at cliff base with 3 unblocked upward BUCKET.GLOW diffusers
-  addBox(b, -4.6, 4.6, 0.54, 0.86, 3.72, 4.18, PAL.graniteDark, BUCKET.MATTE);
-  for (const lx of [-3.0, 0.0, 3.0]) {
-    addBox(b, lx - 0.65, lx + 0.65, 0.82, 0.94, 3.80, 4.10, PAL.glowWarm, BUCKET.GLOW, { bottom: false });
-  }
+  addBox(b,-18.8,18.8,0,2.85,-15.8,-1.8,PAL.graniteDark,BUCKET.MATTE);
+  for(let i=0;i<3;i++)addBox(b,-2,2,0,3.12-i*.17,-15.8-(i+1)*.32,-15.8-i*.32,PAL.graniteMid);
+  const start=b.buckets.map(bucket=>bucket.pos.length);
 
   // 4) Raised North Riverside Terrace & Timber Observation Deck (z: -15.8..-1.8, y: 0.0..0.44)
   addBox(b, -18.8, 18.8, 0.0, 0.44, -15.8, -1.8, PAL.turfMid, BUCKET.MATTE);
@@ -1542,7 +1516,13 @@ async function buildBangudaePetroglyphs() {
   for (const px of [-10.6, -5.3, 0.0, 5.3, 10.6]) {
     addPillar(b, px - 0.14, px + 0.14, 0.0, 0.46, -2.18, -1.90, PAL.hanokDark, BUCKET.MATTE);
   }
-  addTimberRailing(b, { x0: -11.2, z0: -2.02, x1: 11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 2.8 });
+  // Leave the central sight line between the posts clear.
+  for(let i=0;i<=9;i++){
+    const x=11.2*(2*i/9-1);
+    addBox(b,x-.058,x+.058,.56,1.52,-2.08,-1.96,PAL.hanokDark);
+  }
+  addBox(b,-11.2,11.2,1.47,1.52,-2.07,-1.97,PAL.cedarDark);
+  for(const y of [.78,1.02,1.26])addBox(b,-11.2,11.2,y,y+.013,-2.03,-2.01,PAL.bronzeDark);
   addTimberRailing(b, { x0: -11.2, z0: -5.6, x1: -11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 1.8, skipLastPost: true });
   addTimberRailing(b, { x0: 11.2, z0: -5.6, x1: 11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 1.8, skipLastPost: true });
 
@@ -1571,10 +1551,13 @@ async function buildBangudaePetroglyphs() {
   addBox(b, -6.9, 6.9, pvBeamY - 0.26, pvBeamY, -8.20, -8.00, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
   addBox(b, -6.9, 6.9, pvBeamY - 0.26, pvBeamY, -12.60, -12.40, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
 
-  // Solid 3D Backlit Interpretive Display Board inside Pavilion (fl2 = 0, unblocked glow!)
-  addBox(b, -3.2, 3.2, 0.72, 2.48, -11.4, -10.95, PAL.bronzeDark, BUCKET.MATTE);
-  addBox(b, -2.9, 2.9, 1.04, 2.28, -10.98, -10.88, PAL.glowSoft, BUCKET.GLOW, { bottom: false });
-  addBox(b, -2.9, 2.9, 1.04, 2.28, -11.47, -11.37, PAL.glowSoft, BUCKET.GLOW, { bottom: false });
+  // Keep the central approach open, facing the river.
+  addBox(b,3.02,6.13,.72,2.48,-11.4,-10.95,PAL.bronzeDark);
+  addBox(b,3.15,6,1.04,2.28,-10.98,-10.88,PAL.glowSoft,BUCKET.GLOW);
+  for(let i=0;i<22;i++){
+    const z=-5.8+i*.179;
+    addBox(b,-11.4,11.4,.556,.58,z,z+.17,i%3?PAL.cedarLight:PAL.cedarDark);
+  }
 
   // 6) Stele, Stone Lanterns, Benches & Riverside Pines + Willows
   addCleanStele(b, { x: -13.6, z: -11.2, y: 0.44, scale: 0.95, facing: '-z' });
@@ -1588,9 +1571,13 @@ async function buildBangudaePetroglyphs() {
   addCleanPine(b, { x: -15.8, z: -13.4, y: 0.44, scale: 1.15, leanX: 0.35, leanZ: 0.20, seed: 503 });
   addCleanPine(b, { x: 15.6, z: -13.2, y: 0.44, scale: 1.12, leanX: -0.35, leanZ: 0.20, seed: 504 });
 
+  for(const [i,bucket] of b.buckets.entries()){
+    for(let k=start[i]+1;k<bucket.pos.length;k+=3)bucket.pos[k]+=2.85;
+  }
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/ulsan-bangudae-petroglyphs.glb');
   const stat = await exportHeritageGlb(b, { prefix: 'ulsan_bangudae_petroglyphs', outPath });
-  stat.bytes = await packLeanGlb(outPath);
+  await shadeCliff(outPath,uv);
+  stat.bytes=fs.statSync(outPath).size;
   return stat;
 }
 
@@ -1871,12 +1858,30 @@ async function main() {
       yOff: -0.25,
       maxSkirtY: -6.2,
       coll: [
-        [-18.6, 18.6, 4.2, 15.8, 9.1],
-        [-18.6, 18.6, -1.8, 3.6, 1.2],
-        [-7.6, -5.2, -13.2, -7.2, 5.6],
-        [5.2, 7.6, -13.2, -7.2, 5.6],
+        [-18.6,18.6,4.2,15.8,9.1],
+        [-18.6,18.6,-2.04,4.2,4.12],
+        [3,6.14,-11.4,-10.88,5.2],
+        [-7.12,-6.68,-12.72,-12.28,7],
+        [-7.12,-6.68,-8.32,-7.88,7],
+        [-2.52,-2.08,-12.72,-12.28,7],
+        [-2.52,-2.08,-8.32,-7.88,7],
+        [2.08,2.52,-12.72,-12.28,7],
+        [2.08,2.52,-8.32,-7.88,7],
+        [6.68,7.12,-12.72,-12.28,7],
+        [6.68,7.12,-8.32,-7.88,7],
+        [-4.36,-4.04,-3.65,-2.56,4.6],
+        [4.04,4.36,-3.65,-2.56,4.6]
       ],
-      notes: 'Original procedural GLB exterior of Ulsan Bangucheon Bangudae Petroglyphs Observatory Park (UNESCO World Heritage Petroglyphs along the Bangucheon Stream, National Treasure No. 285) in Ulju, Ulsan, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Stratified dark-shale Bangudae cliff rock-face with carved pale-ochre prehistoric whale, deer, and boat petroglyph relief panel and warm conservation uplight trough, shallow Bangucheon stream channel with river cobbles, raised north timber observation deck with viewing telescopes and safety railing, sheltered gable viewing pavilion with backlit interpretive display, heritage stele, stone lanterns, riverside willows and pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      plat: [
+        {"pts":[[-18.8,-15.8],[18.8,-15.8],[18.8,-1.8],[-18.8,-1.8]],"h":3.04},
+        {"pts":[[-11.2,-15.2],[11.2,-15.2],[11.2,-5.82],[-11.2,-5.82]],"h":3.08},
+        {"pts":[[-7.6,-13.2],[7.6,-13.2],[7.6,-7.4],[-7.6,-7.4]],"h":3.32},
+        {"pts":[[-11.4,-5.8],[11.4,-5.8],[11.4,-1.85],[-11.4,-1.85]],"h":3.18},
+        {"pts":[[-2,-16.12],[2,-16.12],[2,-15.8],[-2,-15.8]],"h":2.87},
+        {"pts":[[-2,-16.44],[2,-16.44],[2,-16.12],[-2,-16.12]],"h":2.7},
+        {"pts":[[-2,-16.76],[2,-16.76],[2,-16.44],[-2,-16.44]],"h":2.53}
+      ],
+      notes: "Original procedural exterior generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs with scripts/lib/bangudae-cliff.mjs. Based on the published 10 x 4 m rock face size (https://ko.wikipedia.org/wiki/반구천의_암각화) and motif groupings in https://commons.wikimedia.org/wiki/File:Bangudae3.jpg. Whales, a hunting line, boats, deer and boars are illustrative, not a complete tracing. No photo pixels used. The stream, night lighting, shelter and observation deck are estimated and compressed to fit the game terrain.",
       build: buildBangudaePetroglyphs,
     },
     {
@@ -1941,11 +1946,12 @@ async function main() {
     const minCornerDem = Math.min(...subDem);
     const maxCornerDem = Math.max(...subDem);
 
-    if (stats.bytes >= 100 * 1024) {
-      throw new Error(`${s.id}: GLB size ${stats.bytes} bytes >= 102400 (100 KB budget)`);
+    const engraved=s.build===buildBangudaePetroglyphs;
+    if (stats.bytes >= (engraved?1024:100) * 1024) {
+      throw new Error(`${s.id}: GLB size ${stats.bytes} bytes exceeds model budget`);
     }
-    if (stats.drawCalls !== 2) {
-      throw new Error(`${s.id}: expected strictly 2 draw calls, got ${stats.drawCalls}`);
+    if (stats.drawCalls !== (engraved?3:2)) {
+      throw new Error(`${s.id}: unexpected draw calls, got ${stats.drawCalls}`);
     }
     if (stats.minY > s.maxSkirtY) {
       throw new Error(`${s.id}: skirt minY=${stats.minY.toFixed(2)} > required ${s.maxSkirtY}`);
@@ -2001,6 +2007,7 @@ async function main() {
         glb: `models/heroes/${s.id}.glb`,
         ry: 0,
         coll: s.coll,
+        ...(s.plat ? {plat:s.plat} : {}),
         yOff: s.yOff,
       },
       treeClear: [s.lat, s.lon, s.tcR, `지방 랜드마크 ${s.name}`],
@@ -2029,4 +2036,5 @@ async function main() {
   console.log(`[OK] Wrote batch manifest: ${path.relative(REPO_ROOT, batchPath)}`);
 }
 
-await main();
+if(process.argv.includes('--bangudae-only'))console.log(await buildBangudaePetroglyphs());
+else await main();
