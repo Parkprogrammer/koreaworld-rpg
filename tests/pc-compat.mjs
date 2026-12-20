@@ -104,6 +104,49 @@ assert.equal(newYear.samples[47].kst.hour, 23.5);
 assert.equal(newYear.alternativeEconomy.minWage, 11500);
 assert.deepEqual(newYear.residents.map(r => r.id), weekday.residents.map(r => r.id));
 assert.throws(() => simulateDay(input, area, 0.25), /invalid/);
+// Only the assumed wage should change, even when a later policy combines
+// a wage and a tax change. Week zero precedes the experiment.
+{
+  const timeline = [
+    { week: 0, patch: { minWage: 10500, baseRate: 4.25, vat: .12 } },
+    { week: 1, patch: { smallBizSubsidy: 25000, minWage: 10990 } },
+    { week: 1, patch: { basicPension: 360000 } },
+    { week: 2, patch: { minWage: 11010, vat: .115 } },
+    { week: 3, patch: { minWage: 11050 } },
+  ];
+  const custom = { ...input, timeline };
+  const before = structuredClone(custom);
+  const run = simulateDay(custom, area, 17, 12050);
+  const replay = patchList => snapshot({ ...input, utcMs: run.samples[0].utcMs, timeline: patchList });
+  assert.deepEqual(run.samples[0], replay(timeline));
+  assert.equal(run.alternativeEconomy.rate, run.samples[0].economy.rate);
+  assert.equal(run.alternativeEconomy.minWage, 12050);
+  assert.deepEqual(run.alternativeEconomy, replay([
+    timeline[0],
+    { week: 1, patch: { smallBizSubsidy: 25000, minWage: 12050 } },
+    timeline[2],
+    { week: 2, patch: { vat: .115 } },
+  ]).economy);
+  assert.deepEqual(custom, before);
+  assert.deepEqual(run.residents, newYear.residents);
+  assert.deepEqual(run.sun, newYear.sun);
+  const early = simulateDay({ ...input, utcMs: Date.parse(noon.bakedAt + 'T00:00:00+09:00'), timeline }, area);
+  assert.deepEqual(early.alternativeEconomy, early.samples[0].economy);
+}
+
+// The browser records real switches and clears caps with null. Numeric
+// switch values from older PC snapshots are accepted only as zero or one.
+for (const patch of [{ autoRate: 5 }, { autoRate: null }, { baseRate: null }, { vat: false }, { unknown: 1 }]) {
+  assert.throws(() => snapshot({ ...input, timeline: [{ week: 0, patch }] }), /timeline/);
+}
+const ratePath = autoRate => snapshot({ ...input, timeline: [
+  { week: 0, patch: { autoRate, rentCapPct: 2, commRentCapPct: 1 } },
+  { week: 1, patch: { rentCapPct: null, commRentCapPct: null } },
+] }).economy;
+assert.deepEqual(ratePath(true), ratePath(1));
+assert.deepEqual(ratePath(false), ratePath(0));
+assert.notEqual(ratePath(true).rate, ratePath(false).rate);
+
 const stamps = {
   cities: { seoul: input.utcMs }, quiz: { river: 1 },
   tour: {
