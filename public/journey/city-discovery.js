@@ -105,7 +105,7 @@ export function discoveryPay(ev) {
   const nA = +ev.first, nS = ev.found.length, nC = +!!ev.complete, nF = ev.foodFound.length, nFC = +!!ev.foodComplete;
   const xp = nA * R.arrive[0] + nS * R.spot[0] + nC * R.complete[0] + nF * R.food[0] + nFC * R.foodComplete[0];
   const won = nA * R.arrive[1] + nS * R.spot[1] + nC * R.complete[1] + nF * R.food[1] + nFC * R.foodComplete[1];
-  return { xp, won, nS, nF };
+  return { xp, won, nS, nF, nC, nFC };
 }
 
 export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requestedAt = performance.now() }) {
@@ -3408,7 +3408,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     flushHeld(x, z);
     checkRail(x, z); checkPhoto(x, z);
     const ev = core.step(x, z), c = core.current, R = REWARD;
-    const { xp, won, nS, nF } = discoveryPay(ev);
+    const { xp, won, nS, nF, nC, nFC } = discoveryPay(ev);
     // 표시해 둔 지점을 찾았거나 도시를 떠났으면: 같은 도시에 남은 곳이 있으면 다음으로 옮기고, 없으면 앞 목적지로 돌려놓음
     const hitMark = s => s.x === markD.x && s.z === markD.z;
     if (mealStop) {
