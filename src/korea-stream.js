@@ -680,39 +680,21 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     return { kov, atlas };
   });
 
-  // Only a confirmed trip can attach a second world. Keep the KR grid intact
-  // so returning needs no network and leaves no extra terrain draw calls.
-  function switchWorld(next) {
-    const base = next && southern ? next.merge(southern) : southern;
-    const old = horizon, rebuilt = buildHorizon(base), kp = next || north;
-    onWorldChange?.(kp);
-    north?.dispose();
-    for (const cache of [chC, chI, lakeC]) for (const k of cache.keys()) {
-      if ((cache === lakeC ? kp.terrainAt : kp.owns)(...k.split(',').map(Number))) cache.delete(k);
-    }
-    north = next;
-    kov = base;
-    horizon = rebuilt;
-    if (!old) return;
-    scene.remove(old.mesh);
-    old.mesh.geometry.dispose();
-    old.mat.dispose();
-    for (const k of old.mT) {
-      const tx = Mr(k / 65536);
-      setTileMasked(tx, k - tx * 65536, true);
-    }
-  }
+  // Only the northern provider ever needs to replace or restore the
+  // overview. Keep the southern grid and all the lifecycle hooks local.
   function enableNorth() {
     if (north) return Promise.resolve(north);
     return northPending ||= Promise.all([northPart('north-world.js'), northPart('north-land.js'), readyP])
-      .then(([m, land]) => m.loadNorth({ toXZ, scene, land, lakeMat, loadScenery: () => northPart('pyongyang.js'),
-        loadTransit: () => northPart('north-transit.js'), loadStops: () => northPart('north-stops.js'), loadHeritage: northPart,
-        horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg }))
-      .then(kp => { switchWorld(kp); return kp; })
-      .finally(() => { northPending = null; });
+      .then(([m,land]) => m.attachNorth({
+        toXZ, scene, land, lakeMat, loadHeritage:northPart,
+        horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg
+      }, {
+        southern, buildHorizon, onWorldChange, chC, chI, lakeC, setTileMasked,
+        replace(provider,base,mesh) { north=provider; kov=base; horizon=mesh; }
+      })).finally(() => { northPending = null; });
   }
   function disableNorth() {
-    if (north) switchWorld(null);
+    north?.leave();
   }
   const inside=(t,x,z)=>t?Mn(x-t.x0,z-t.z0,t.x0+(t.nx-1)*t.cell-x,t.z0+(t.nz-1)*t.cell-z):-1;
   const height=(t,x,z)=>sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z);
@@ -1115,11 +1097,6 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       const sx = heights[j * n + Mn(n - 1, i + 1)] - heights[j * n + Mx(0, i - 1)], sz = heights[Mn(n - 1, j + 1) * n + i] - heights[Mx(0, j - 1) * n + i];
       if (heights[q] > 95 || Mh(sx, sz) / 20 > .13) cover[q] = 1;
     }
-    const scan = (b, fn) => {
-      if (!ovl(b, x0, z0, x1, z1)) return;
-      for (let j = Mx(0, Mc((b.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((b.z1 - z0) / cell)); j <= j1; j++)
-        for (let i = Mx(0, Mc((b.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((b.x1 - x0) / cell)); i <= i1; i++) fn(j * n + i, x0 + i * cell, z0 + j * cell);
-    };
     const stamp = (wx, wz, hr, v, keepW, minH = 0, markIn = null) => {
       const ci = Mr((wx - x0) / cell), cj = Mr((wz - z0) / cell);
       for (let dj = -hr; dj <= hr; dj++) for (let di = -hr; di <= hr; di++) {

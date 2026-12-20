@@ -88,7 +88,7 @@ function wheel(s,x,y,z,r,thick,side,style){
     quad(s,0x303238,ring(mid,r,i),ring(mid,r,j),ring(rx,r*.91,j),ring(rx,r*.91,i));
     quad(s,0x25282d,ring(rx,r*.91,i),ring(rx,r*.91,j),ring(rx,r*.66,j),ring(rx,r*.66,i));
     quad(s,0xb6bec3,ring(rx+side*.002,r*.675,i),ring(rx+side*.002,r*.675,j),ring(rx+side*.002,r*.63,j),ring(rx+side*.002,r*.63,i));
-    const disk=style==="cab_2s"?0xb99a65:style==="pickup_ev"?0x30363b:style==="suv_ev"?0x343b41:0x40484e;
+    const disk=style==="cab_2s"?0x4a5056:style==="pickup_ev"?0x30363b:style==="suv_ev"?0x343b41:0x40484e;
     tri(s,disk,[rx,y,z],ring(rx,r*.63,i),ring(rx,r*.63,j));
     if(style==="police_ev")continue; // The cut aero spokes are part of its dedicated wheel face.
     if(style==="roadster"){
@@ -862,20 +862,23 @@ const fGlass=0x2c3338;
 const rectX=(s,col,x,y0,y1,za,zb)=>quad(s,col,[x,y0,za],[x,y1,za],[x,y1,zb],[x,y0,zb]);
 function cabOver(g,s,z0,col){
   // 캡오버 운전석(앞 = +z, z0 = 운전석 뒷면), 폭 2.4 m, 높이 3.1 m
-  // 2026-12-19 운전석 문(door-0, 앞쪽 경첩): 앞바퀴 위 1.1 m부터 몸통 윗선까지, 옆 창 포함. 빼앗을 때 이 문이 열린다.
-  const W=1.2,ck=0x2b2e33,y0=.175,y1=2.125,zr=z0+1.0,zf=z0+2.15,sill=1.1;
-  {const p=[];for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])p.push([i*W,1.15+j*.975,z0+1.15+k*1.15]);
+  // 2026-12-19 운전석 문(door-0, 앞쪽 경첩): 앞바퀴 위 1.1 m부터 지붕 아래까지, 옆 창 포함. 빼앗을 때 이 문이 열린다.
+  // 운전실 몸통을 지붕(3.05 m)까지 채우고 유리는 겉에 붙인다(예전에는 2.1 m 위가 비어 옆에서 하늘이 보였다).
+  const W=1.2,ck=0x2b2e33,y0=.9,yt=3.05,zr=z0+1.0,zf=z0+2.15,sill=1.1,dt=2.95; // 몸통 아래 0.9 m: 앞바퀴(지름 1.04 m)가 옆에서 보인다
+  {const p=[];for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])p.push([i*W,j<0?y0:yt,z0+1.15+k*1.15]);
    for(const [a,b,c,d] of [[0,1,3,2],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(s,col,p[a],p[b],p[c],p[d]);}
-  rectX(s,col,W,y0,sill,z0,z0+2.3);rectX(s,col,W,sill,y1,z0,zr);rectX(s,col,W,sill,y1,zf,z0+2.3);
-  rectX(s,ck,W-.55,sill,y1,zr,zf);quad(s,0x3a3f45,[W-.55,sill,zr],[W-.55,sill,zf],[W,sill,zf],[W,sill,zr]);
+  rectX(s,col,W,y0,sill,z0,z0+2.3);rectX(s,col,W,sill,yt,z0,zr);rectX(s,col,W,sill,yt,zf,z0+2.3);rectX(s,col,W,dt,yt,zr,zf);
+  rectX(s,ck,W-.55,sill,dt,zr,zf);quad(s,0x3a3f45,[W-.55,sill,zr],[W-.55,sill,zf],[W,sill,zf],[W,sill,zr]);
   box(s,col,0,3.1,z0+1.0,W*2-.1,.12,2.0);
-  box(s,fGlass,0,2.45,z0+2.31,W*1.85,.95,.03);box(s,fGlass,-(W-.01),2.45,z0+1.55,.02,.75,1.0);
+  box(s,fGlass,0,2.45,z0+2.31,W*1.85,.95,.03);box(s,fGlass,-(W+.002),2.45,z0+1.55,.01,.75,1.0);
   for(const side of [-1,1])box(s,0x6d7176,side*(W+.12),2.3,z0+2.05,.05,.45,.2);
   const d=shape();
-  box(d,col,W-.02,(sill+y1)/2,(zr+zf)/2,.04,y1-sill-.01,zf-zr-.02);box(d,fGlass,W-.01,2.45,z0+1.6,.02,.75,1.0);
+  box(d,col,W-.02,(sill+dt)/2,(zr+zf)/2,.04,dt-sill-.01,zf-zr-.02);box(d,fGlass,W+.002,2.45,z0+1.6,.01,.75,1.0);
   box(d,0x55595e,W+.005,1.8,zr+.16,.02,.05,.18);
-  const door=part(g,"door-0",d,[W,(sill+y1)/2,zf]);door.userData.side=1;door.userData.mode="swing";
-  box(s,0x30343a,0,1.55,z0+2.31,1.9,.45,.03);box(s,ck,0,.75,z0+2.33,W*2,.35,.14);
+  const door=part(g,"door-0",d,[W,(sill+dt)/2,zf]);door.userData.side=1;door.userData.mode="swing";
+  // 앞 그릴(짙은 띠), 회색 범퍼, 전조등, 발판
+  box(s,col,0,.62,z0+2.2,W*2,.56,.2);
+  box(s,0x30343a,0,1.5,z0+2.31,1.9,.32,.03);box(s,0x6d7176,0,.75,z0+2.33,W*2,.3,.14);
   for(const side of [-1,1]){box(s,lamp,side*.92,1.0,z0+2.38,.32,.18,.05);box(s,0x55595e,side*(W-.25),.55,z0+1.25,.5,.25,.9);}
 }
 // 컨테이너 트럭(약 16.5 m): 캡오버 트랙터 + 골격 트레일러 + 40피트 컨테이너(12.2 x 2.4 x 2.6 m, 세로 골), 바퀴 앞 1축, 구동 2축, 트레일러 2축

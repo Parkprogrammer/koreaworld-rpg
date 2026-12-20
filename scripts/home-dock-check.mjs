@@ -18,6 +18,11 @@ try {
     return r.fulfill({ path });
   });
   await page.goto('http://home.test/');
+  await page.addStyleTag({ path: 'src/ui/exploration.css' });
+  await page.evaluate(() => {
+    document.body.classList.add('explore');
+    document.body.insertAdjacentHTML('beforeend', '<canvas id="mini" width="68" height="68"></canvas>');
+  });
   await page.evaluate(async () => {
     const THREE = await import('/three.module.js'), { createHome } = await import('/home/home.js');
     const st = { pos: new THREE.Vector3(), mode: 'walk', camDist: 3 };
@@ -59,6 +64,7 @@ try {
     };
     st.seat(1 / 60);
   });
+  assert.ok(await page.locator('#mini').isVisible(), 'show the surrounding area at home');
   const entry = await page.evaluate(() => sight());
   assert.ok(entry.top < -0.4 && entry.y <= 2.0001, 'see over the player at the entrance ' + JSON.stringify(entry));
   assert.ok(await page.evaluate(() => wall().y < 2.01), 'clear the interior door frame');
@@ -149,28 +155,31 @@ try {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   await page.evaluate(async markup => {
-    document.body.insertAdjacentHTML('beforeend', '<button id="net-btn"></button><button id="ui-clock"></button>' + markup);
+    document.body.innerHTML = markup;
     const { createUi } = await import('/ui/menu.js');
     const { indoorUi } = await import('/interact/indoor-ui.js');
     localStorage.setItem('seoulworld.ui.v1', '{"guide":1}');
     const P = { x: 0, z: 0 }, st = { mode: 'walk', camYaw: 0, camPitch: 0 };
+    st.pos = P;
+    window.walk = () => { P.x += 4; };
     window.guide = createUi({ P, st, keys: new Set(), map: {}, env: {}, toast() {}, anyOpen: () => false, toLL: () => [37, 127] });
     indoorUi({ cls: 'hm-in', id: 'hm-ui', active: () => false });
     window.changeRoom = cls => { document.body.classList.toggle(cls); P.x += 50; st.camYaw += 1.3; };
     window.guideState = () => [document.getElementById('uc-n').textContent, !!document.getElementById('ui-coach').getClientRects().length];
-  }, readFileSync('index.html', 'utf8').match(/<div id="ui-menu"[\s\S]*?(?=<div id="toast")/)[0]);
+  }, readFileSync('index.html', 'utf8').match(/<div id="topbar"[\s\S]*?(?=<div id="loading")/)[0]);
   for (const cls of ['hm-in', 'ci-inside']) {
     await page.evaluate(() => guide.startGuide());
     await page.clock.fastForward(5000);
     await page.evaluate(c => changeRoom(c), cls);
     await page.clock.fastForward(30000);
-    assert.deepEqual(await page.evaluate(() => guideState()), ['1/5', false]);
+    assert.deepEqual(await page.evaluate(() => guideState()), ['1/3', false]);
     await page.evaluate(c => changeRoom(c), cls);
     await page.clock.runFor(500);
     await page.clock.fastForward(18000);
-    assert.deepEqual(await page.evaluate(() => guideState()), ['1/5', true]);
-    await page.clock.fastForward(3000);
-    assert.deepEqual(await page.evaluate(() => guideState()), ['2/5', true]);
+    assert.deepEqual(await page.evaluate(() => guideState()), ['1/3', true]);
+    await page.evaluate(() => walk());
+    await page.clock.runFor(300);
+    assert.deepEqual(await page.evaluate(() => guideState()), ['2/3', true]);
   }
   // The citizen introduction can stay open while the player reads. Neither
   // its own camera nor a delayed answer counts towards the walking tutorial.
@@ -179,16 +188,17 @@ try {
     document.body.insertAdjacentHTML('beforeend', '<div id="god-dn"></div>');
   });
   await page.clock.fastForward(30000);
-  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/3');
   await page.evaluate(() => { document.getElementById('god-dn').id = 'koop-me'; });
   await page.clock.fastForward(30000);
-  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/3');
   await page.evaluate(() => document.getElementById('koop-me').remove());
   await page.clock.runFor(500);
   await page.clock.fastForward(23000);
-  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
-  await page.clock.fastForward(3000);
-  assert.equal(await page.evaluate(() => guideState()[0]), '2/5');
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/3');
+  await page.evaluate(() => walk());
+  await page.clock.runFor(300);
+  assert.equal(await page.evaluate(() => guideState()[0]), '2/3');
   assert.deepEqual(errors, []);
   console.log('[PASS] Home HUD, touch targets, menus, rotations, cancel, progress and shortcuts');
 } finally { await browser.close(); }

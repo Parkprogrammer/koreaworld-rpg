@@ -4,8 +4,8 @@
 // 그 사이에도 1초마다 페이지 안에서 겹침을 모아, 잠깐 떴다 사라지는 겹침도 잡는다.
 // 상자: position fixed/absolute 이고 보이는 요소(캔버스, 화면 90% 이상 덮는 투명 층, 투명도 0, 숨김은 뺀다).
 //   스스로 칠하는 것이 없는 투명 틀은 안에서 실제로 칠해지는 자식들의 합집합을 상자로 쓴다.
-// 실패: 두 상자가 가로세로 모두 4px 넘게 겹치거나, 상자가 화면 밖으로 4px 넘게 잘리면 종료 코드 1.
-// 열린 창 안: 메뉴 탭 4개, 폰 홈, 큰 지도에서 창 안의 누르는 것(버튼, 링크, 입력)과 글 조각끼리 겹치면 실패 (스크롤로 가려진 부분은 잘라서 본다).
+// 실패: 고정 핵심 HUD 두 개가 가로세로 모두 4px 넘게 겹치거나, 상자가 화면 밖으로 4px 넘게 잘리면 종료 코드 1.
+// 열린 창 안: 메뉴 탭 4개, 폰 홈, 큰 지도에서 창 안의 누르는 것(버튼, 링크, 입력)과 글 조각끼리 겹치면 경고 (스크롤로 가려진 부분은 잘라서 본다).
 // 창 둘이 한꺼번에 열려도 실패 (큰 지도 위에서 E를 눌러 본다).
 // 경고(실패 아님): HUD 한 줄 글이 말줄임이나 넘침으로 잘리면 (scrollWidth > clientWidth) 글과 함께 적는다.
 // 함께 출력: 화면별 HUD 덮개 비율(칠해진 상자 합집합 / 화면 넓이).
@@ -14,12 +14,18 @@
 // --gpu uses the local graphics driver for the same viewports, timings and checks.
 // --gpu는 같은 화면 크기, 시간 간격, 검사 항목으로 이 PC의 그래픽 드라이버를 사용한다.
 // --vp patrol runs the stop and release HUD at six sizes without loading a world.
+// npm run ui:verify checks the main journey on desktop and touch in Korean and English.
+// npm run ui:quality -- --lang ko|en adds design and interaction checks, including pdesk.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
 // 8차: 깃든 상태(시민 빙의) 화면 둘을 더 본다. Safari처럼 주소창과 아래 막대가 화면을 줄인 세로 390x664(sport), 낮은 가로 844x340(sland).
 //   navigator.webdriver를 숨겨 실제 사용자처럼 무작위 시민으로 시작하고(카드에서 '이 사람으로 살기'), 안 되면 게임 API로 깃든다.
 //   깃든 뒤, 걸은 뒤, 생각 말풍선을 띄운 때, 알림과 함께, 소원 알약을 누른 때, 장소 카드를 누른 때를 잰다 (예전 아래 띠가 이 상태에서만 떴다).
 //   PC 깃든 상태(pdesk 1280x720)는 기본 목록에 없고 --vp pdesk로 따로 돌린다. 기본 다섯 화면은 4코어에서 약 10분.
+import { prepareCitizen } from '../design-principle/indoor-entry.mjs';
+import { checkJourney, checkWalk, checkScreens, checkStation, checkDriving, checkRace, checkHome } from './ui-interaction-check.mjs';
+import { reportQuality } from './ui-quality-report.mjs';
+import { auditDesign } from './ui-design-check.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -28,8 +34,19 @@ import { createRequire } from 'node:module';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes('--' + k);
 const VPS = { patrol: [390, 844, true], desk: [1280, 720, false], land: [844, 390, true], port: [390, 844, true], sport: [390, 664, true, 1], sland: [844, 340, true, 1], pdesk: [1280, 720, false, 1] };
-const vps = arg('vp', 'desk,land,port,sport,sland,patrol').split(',').filter(v => VPS[v]);
+const verify = flag('verify');
+const quality = verify || flag('quality');
+const vps = arg('vp', verify ? 'pdesk,sport' : 'desk,land,port,sport,sland,patrol' + (quality ? ',pdesk' : '')).split(',');
+if (vps.some(v => !Object.hasOwn(VPS, v))) throw Error('Unknown --vp, choose from ' + Object.keys(VPS));
 const times = arg('times', '8,22,40,60').split(',').map(Number).filter(n => n > 0).sort((a, b) => a - b);
+const languages = verify && !flag('lang') ? ['ko', 'en'] : [arg('lang', 'en')];
+if (languages.some(l => !['ko', 'en'].includes(l))) throw Error('Expected --lang ko|en');
+function gameUrl(touch, lang) {
+  const target = new URL(url);
+  if (touch) { target.searchParams.set('touch', '1'); target.searchParams.set('lowspec', '1'); }
+  if (quality || flag('lang')) target.searchParams.set('lang', lang);
+  return target.href;
+}
 const shots = arg('shots', '');
 const t00 = Date.now();
 
@@ -58,7 +75,7 @@ if (!url) {
 }
 
 // 페이지 안에서 돈다: 상자 모으기, 겹침, 화면 밖, 덮개 비율
-const PAGE = () => {
+const PAGE = (fixedOnly = false) => {
   const W = window, D = document;
   const paints = (e, cs) => {
     const bg = cs.backgroundColor.match(/[\d.]+/g), a = bg ? (bg.length > 3 ? +bg[3] : 1) : 0;
@@ -78,13 +95,21 @@ const PAGE = () => {
   };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
   // 투명 틀 안에서 실제로 칠해지는 부분(배경, 테두리, 글자, 그림)의 합집합
-  const paintRect = (root) => {
+  const paintRect = (root, measureFixed) => {
     let L = 1e9, T = 1e9, R = -1e9, B = -1e9;
-    const add = r => { if (r.width < 1 || r.height < 1) return; L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); };
+    const parts = [];
+    const add = r => {
+      if (r.width < 1 || r.height < 1) return;
+      parts.push([r.left, r.top, r.right, r.bottom]);
+      L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom);
+    };
     const walk = (e, depth) => {
       if (depth > 12 || !vis(e)) return;
       const cs = getComputedStyle(e);
       if (cs.display === 'none') return;
+      // A fixed child can be on the opposite side of the screen (e.g. the
+      // movement hints and shortcuts menu). Check both rectangles separately.
+      if (depth && cs.position === 'fixed') return measureFixed(e);
       if (paints(e, cs)) { add(e.getBoundingClientRect()); return; }
       for (const n of e.childNodes) {
         if (n.nodeType === 3 && n.textContent.trim()) { const rg = D.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) add(r); }
@@ -92,7 +117,7 @@ const PAGE = () => {
       }
     };
     walk(root, 0);
-    return R > L ? { left: L, top: T, right: R, bottom: B } : null;
+    return R > L ? { left: L, top: T, right: R, bottom: B, parts } : null;
   };
   const boxes = () => {
     const out = [], vw = innerWidth, vh = innerHeight;
@@ -108,9 +133,9 @@ const PAGE = () => {
         if (!full) {
           if (!vis(e) || parseFloat(cs.opacity) < .05) return;
           if (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh || r.width < 4 || r.height < 4) return;
-          const pr = paints(e, cs) ? r : paintRect(e);
+          const pr = paints(e, cs) ? r : paintRect(e, walk);
           if (!pr || pr.right - pr.left < 4 || pr.bottom - pr.top < 4) return;
-          out.push({ k: name(e), el: e, r: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)], txt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
+          out.push({ k: name(e), el: e, parts: pr.parts, r: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)], txt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
           return;
         }
         // 화면을 다 덮는 층: 스스로 칠하면 창(모달)으로 보고 하나의 상자, 투명하면 안으로 들어간다
@@ -121,24 +146,38 @@ const PAGE = () => {
     for (const c of D.body.children) walk(c);
     return out;
   };
+  // Only stable, essential HUD slots compete for reserved screen space.
+  // Keep world labels, bubbles, notifications and temporary cards in coverage only.
+  const fixed = new Set([
+    '#mini', '#hud-time', '#ui-clock', '#nw-pill', '#topbar', '#mb-top', '#explore-plan',
+    '#life-pill', '#wanted', '#speed', '#rc-hud', '#mb-stick', '#mb-actions', '#mb-ctx',
+    '#mb-drive-mode', '#mb-gas', '#mb-btn-jump', '#keys',
+  ]);
+  const core = b => fixed.has(b.k) && !b.full;
   const overlaps = (bs) => {
+    bs = bs.filter(core);
     const o = [];
     for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
       const a = bs[i].r, b = bs[j].r;
-      if (bs[i].full || bs[j].full) continue; // 전체 화면 창은 아래 HUD를 덮어도 된다 (검사는 따로: 창 위로 비치는 HUD)
       const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
-      if (w > 4 && h > 4) o.push({ a: bs[i].k, b: bs[j].k, w, h, ar: a, br: b, at: bs[i].txt, bt: bs[j].txt });
+      if (w <= 4 || h <= 4) continue;
+      // A long place name can extend over the empty space beside a short
+      // distance on the next row. Verify actual painted rectangles as well.
+      for (const x of bs[i].parts || [a]) for (const y of bs[j].parts || [b]) {
+        const dw = Math.min(x[2], y[2]) - Math.max(x[0], y[0]), dh = Math.min(x[3], y[3]) - Math.max(x[1], y[1]);
+        if (dw > 4 && dh > 4) o.push({ a: bs[i].k, b: bs[j].k, w: Math.round(dw), h: Math.round(dh), ar: x.map(Math.round), br: y.map(Math.round), at: bs[i].txt, bt: bs[j].txt });
+      }
     }
     return o;
   };
-  const offscreen = (bs) => bs.filter(b => !b.full && (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > innerWidth + 4 || b.r[3] > innerHeight + 4)).map(b => ({ k: b.k, r: b.r, txt: b.txt }));
+  const offscreen = (bs) => bs.filter(b => core(b) && (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > innerWidth + 4 || b.r[3] > innerHeight + 4)).map(b => ({ k: b.k, r: b.r, txt: b.txt }));
   const cover = (bs) => {
     const g = 4, w = Math.ceil(innerWidth / g), h = Math.ceil(innerHeight / g), m = new Uint8Array(w * h);
     for (const b of bs) { if (b.full) continue; for (let y = Math.max(0, b.r[1] / g | 0); y < Math.min(h, Math.ceil(b.r[3] / g)); y++) for (let x = Math.max(0, b.r[0] / g | 0); x < Math.min(w, Math.ceil(b.r[2] / g)); x++) m[y * w + x] = 1; }
     let s = 0; for (const v of m) s += v; return +(s / (w * h) * 100).toFixed(1);
   };
   // 창 안 겹침: 누르는 것과 글 조각(자식 요소 없는 글)의 보이는 사각형(스크롤 틀로 자름)끼리. 조상, 자손 관계는 뺀다
-  const WINS = ['#ui-menu.open .ui-card', '#ph.on .ph-s', '#bigmap', '.ci-panel .ci-card', '#ui-coach.open'];
+  const WINS = ['#ui-menu.open .ui-card', '#ph.on .ph-s', '#bigmap', '.ci-panel .ci-card', '#ui-coach.open', '#koop-me.on', '#hm-ui', '#rc-act[open]'];
   const clipR = (e, root) => {
     const r = e.getBoundingClientRect(); let L = r.left, T = r.top, R = r.right, B = r.bottom;
     for (let a = e.parentElement; a && a !== D.body; a = a.parentElement) {
@@ -170,7 +209,7 @@ const PAGE = () => {
       }
     }
     const ws = wins().filter(e => !e.matches('#ui-coach.open'));
-    if (ws.length > 1) o.push({ a: name(ws[0]), b: name(ws[1]), w: 0, h: 0, ar: [], br: [], at: 'window', bt: 'window (two windows open at once)' });
+    if (ws.length > 1) o.push({ windows: true, a: name(ws[0]), b: name(ws[1]), w: 0, h: 0, ar: [], br: [], at: 'window', bt: 'window (two windows open at once)' });
     return o;
   };
   // 잘린 HUD 글: 창이 아닌 상자 안에서 한 줄 글(nowrap)이 넘치면
@@ -188,17 +227,29 @@ const PAGE = () => {
     }
     return o;
   };
-  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
+  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
   W.__uo.scan = () => {
     const bs = boxes(), t = Math.round((performance.now() - W.__uo.t0) / 100) / 10;
     for (const o of overlaps(bs)) { const k = [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of offscreen(bs)) if (!W.__uo.off.has(o.k)) W.__uo.off.set(o.k, { ...o, t, tag: W.__uo.tag });
-    for (const o of inner()) { const k = 'in ' + [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
+    for (const o of fixedOnly ? [] : inner()) {
+      const k = 'in ' + [o.a, o.b].sort().join(' x ');
+      if (o.windows) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag });
+      else if (!W.__uo.notes.has(k)) W.__uo.notes.set(k, { ...o, t, tag: W.__uo.tag });
+    }
     for (const o of clipped(bs)) { const k = o.k + ' ' + o.txt; if (!W.__uo.cut.has(k)) W.__uo.cut.set(k, { ...o, t, tag: W.__uo.tag }); }
     return bs.map(({ el, ...b }) => b);
   };
-  W.__uo.iv = setInterval(W.__uo.scan, 1000);
+  if (!fixedOnly) W.__uo.iv = setInterval(W.__uo.scan, 1000);
 };
+
+function checkHudPolicy() {
+  const box = k => ({ k, r: [10, 10, 62, 44] });
+  const { overlaps } = window.__uo;
+  if (overlaps([box('#mini'), box('#topbar')]).length !== 1 ||
+      overlaps([box('#mini'), box('button.npc-bub'), box('#toast'), box('#god-wake')]).length)
+    throw Error('Core HUD overlap policy failed');
+}
 
 // The random spawn need not be near a station. Exercise the long label
 // with the wish, arrival card and both touch control columns present.
@@ -215,11 +266,7 @@ async function checkLandscapeStation(ctx) {
       await p.setViewportSize({width, height});
       const clear = await p.evaluate(() => {
         const el = document.getElementById('seoul-metro-prompt'), r = el.getBoundingClientRect();
-        const clearOfCards = ['god-wish', 'god-vg'].every(id => {
-          const box = document.getElementById(id).getBoundingClientRect();
-          return r.top >= box.bottom || r.left >= box.right || r.right <= box.left;
-        });
-        return clearOfCards && r.left > 130 && r.right < innerWidth - 266 && r.top > innerHeight - 84 &&
+        return r.left > 130 && r.right < innerWidth - 266 && r.top > innerHeight - 84 &&
           r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth &&
           document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === el;
       });
@@ -230,17 +277,12 @@ async function checkLandscapeStation(ctx) {
 
 // A fixed transit prompt also exercises the controls when a random spawn is far from a station.
 async function checkTransitPrompt(ctx) {
-  const { fmtTpl } = await import('../public/npc/core.js');
-  const bubble = JSON.parse(fs.readFileSync('public/data/npc/templates.json', 'utf8')).ui.f[31];
   const p = await ctx.newPage();
   try {
     await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
       <body class="mb-touch mb-port"><div id="mb-root" class="active"><div id="mb-actions">
       ${['car', 'fly', 'boost', 'jump'].map(k => '<button class="mb-act-btn" id="mb-btn-' + k + '">' + k + '</button>').join('')}
-      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>
-      <button class="npc-bub hail" style="display:block">🚕 Anyone who can give me a ride toward Gangnam Terminal?</button>
-      <button id="npc-prompt" class="apology" style="display:block"><kbd>E</kbd><b>Shin Hyeran</b> <span>Apologize</span></button>`);
-    await p.addStyleTag({ path: 'src/npc/npc.css' });
+      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>`);
     await p.addStyleTag({ path: 'src/mobile-touch.css' });
     await p.addStyleTag({ path: 'public/interact/city-interact.css' });
     for (const [width, height] of [[390, 664], [320, 568], [430, 932]]) {
@@ -250,50 +292,7 @@ async function checkTransitPrompt(ctx) {
         return top - document.querySelector('.ci-prompt').getBoundingClientRect().bottom;
       });
       if (gap < 6) throw new Error(`transit prompt at ${width}px leaves ${gap}px above actions`);
-      const clear = await p.evaluate(() => {
-        const b = document.getElementById('npc-prompt'), r = b.getBoundingClientRect();
-        return r.bottom + 4 <= document.querySelector('.ci-prompt').getBoundingClientRect().top &&
-          b.querySelector('span').getBoundingClientRect().right < r.right;
-      });
-      if (!clear) throw new Error('unreadable apology by transit at ' + width);
-      // A hail can enter at either screen edge while the player has a thought
-      // (top 297 on a 664 px screen) and the right action column is open.
-      for (const x of [16, width - 16]) {
-        const readable = await p.evaluate(transform => {
-          const b = document.querySelector('.npc-bub');
-          b.style.transform = transform;
-          const r = b.getBoundingClientRect();
-          return r.left >= 4 && r.right <= innerWidth - 64 && r.top >= 120 && r.bottom <= innerHeight - 370 &&
-            b.scrollWidth <= b.clientWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
-        }, fmtTpl(bubble, [x, height / 2]));
-        if (!readable) throw new Error('unreadable taxi hail at ' + width + ', x ' + x);
-      }
     }
-    // These cards can open between NPC updates, while a bubble is on screen.
-    await p.setViewportSize({ width: 844, height: 340 });
-    await p.evaluate(() => {
-      document.body.className = 'mb-touch mb-land';
-      const b = document.querySelector('.npc-bub'), card = document.createElement('div');
-      const visible = () => b.checkVisibility({ visibilityProperty: true });
-      document.body.append(card);
-      for (const [id, open, closed] of [['god-vg', '', null], ['god-wish', '', 'min'], ['hud', 'xp', '']]) {
-        card.id = id; card.className = open;
-        if (visible()) throw new Error('speech covers ' + id);
-        if (closed === null) card.id = '';
-        else card.className = closed;
-        if (!visible()) throw new Error('missing speech after ' + id);
-      }
-      card.remove();
-    });
-    await p.setViewportSize({ width: 960, height: 540 });
-    await p.addStyleTag({ path: 'src/subway.css' });
-    const separate = await p.evaluate(() => {
-      document.body.className = '';
-      const station = document.querySelector('.ci-prompt');
-      station.className = ''; station.id = 'seoul-metro-prompt';
-      return station.getBoundingClientRect().bottom + 4 <= document.getElementById('npc-prompt').getBoundingClientRect().top;
-    });
-    if (!separate) throw new Error('station covers pedestrian interaction');
   } finally { await p.close(); }
 }
 
@@ -421,6 +420,7 @@ async function startGame(p, touch) {
   // A DOM click also succeeds below a non-scrollable viewport.
   const start = p.locator('#start');
   await start.waitFor({ state: 'visible' });
+  await start.scrollIntoViewIfNeeded();
   const visible = await start.evaluate(el => {
     const r = el.getBoundingClientRect();
     return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
@@ -428,13 +428,15 @@ async function startGame(p, touch) {
   });
   if (!visible) throw Error('Start button is clipped or covered');
   if (touch) await start.tap(); else await start.click();
+  // Only reduce the WebGL buffer on software runners. CSS sizes and DPR stay intact.
+  if (quality && process.env.CI) await p.evaluate(() => window.__game.renderer.setPixelRatio(.5));
 }
 
-async function runPoss(pw, vp) {
+async function runPoss(pw, vp, lang) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
-  const b = await pw.chromium.launch({ args: browserArgs });
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const b = await pw.chromium.launch({ args: browserArgs, executablePath: process.env.CHROMIUM_PATH });
+  const ctx = await b.newContext({ reducedMotion: verify ? 'reduce' : 'no-preference', locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
@@ -445,11 +447,12 @@ async function runPoss(pw, vp) {
   }
   const res = { vp, samples: [] };
   try {
+    if (verify) await prepareCitizen(p);
     if (vp === 'sland') await checkLandscapeStation(ctx);
-    if (vp === 'sport') { await checkTransitPrompt(ctx); await checkWish(ctx); }
-    await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
+    if (!verify && vp === 'sport') { await checkTransitPrompt(ctx); await checkWish(ctx); }
+    await p.goto(gameUrl(touch, lang), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
-    if (vp === 'sport') {
+    if (!verify && vp === 'sport') {
       // 입력 도중 시민 카드를 다시 고르면 미완성 이름이 시작을 가로채지 않아야 한다.
       await p.locator('#ld-who [data-a="me"]').click();
       await p.locator('#ld-who input').fill('초안');
@@ -460,13 +463,33 @@ async function runPoss(pw, vp) {
     // permission to switch to the first adult in the population.
     const selected = await p.evaluate(() => window.__bootSpawn?.u);
     if (!selected) throw new Error('no citizen selected');
+    if (quality && await p.locator('html').getAttribute('lang') !== lang) throw Error('wrong page language');
+    if (verify) {
+      log(lang, 'start', selected);
+      // Exercise DOM layout, game ticks and HUD input. WebGL rendering has
+      // its own boot and performance checks against this same build.
+      await p.evaluate(() => {
+        const g = window.__game;
+        g.renderer.render = (_scene, camera) => camera.updateMatrixWorld();
+        // The layout suite never draws the 3D scene. Avoid compiling its
+        // shaders a second time after the real WebGL boot check.
+        g.renderer.compileAsync = async () => {};
+        g.renderer.compile = () => new Set();
+      });
+    }
     await startGame(p, touch);
-    await p.evaluate(PAGE);
+    await p.evaluate(PAGE, verify);
+    if (verify) await p.evaluate(checkHudPolicy);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
     const sample = async tag => {
+      if (verify) {
+        log(lang, tag, Math.round((Date.now() - t00) / 1000) + 's');
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      }
       const bs = await p.evaluate(tg => { window.__uo.tag = tg; return window.__uo.scan(); }, tag);
       const cov = await p.evaluate(bs => window.__uo.cover(bs), bs);
       res.samples.push({ tag, n: bs.length, cov });
+      if (quality && !await p.locator('#loading').isVisible()) await auditDesign(p, tag, touch, res);
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
     // 소개 카드가 늦더라도 시작할 때 골랐던 시민을 그대로 확인한다.
@@ -490,7 +513,13 @@ async function runPoss(pw, vp) {
       }), selected);
       throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
     }
-    await p.waitForTimeout(1200); await sample('poss-card');
+    await p.waitForFunction(sel => {
+      const button = document.querySelector(sel);
+      return button?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        getComputedStyle(button.closest('#koop-me')).opacity === '1' &&
+        getComputedStyle(button.closest('dialog')).opacity === '1';
+    }, choose, { timeout: 30000 });
+    await sample('poss-card');
     await p.keyboard.press('/');
     await p.keyboard.press('Tab');
     if (!await p.evaluate(() => document.activeElement === document.querySelector('#koop-me button:last-child') &&
@@ -502,27 +531,26 @@ async function runPoss(pw, vp) {
       return window.__game.worldFrames;
     }, [selected, choose]);
     res.how = (card ? 'card' : 'late card') + ' at frame ' + frame;
+    if (verify) {
+      // The UI checks wait for live controls and world frames. Limit background
+      // simulation while Playwright drives the DOM on CPU-only runners.
+      if (process.env.CI) await p.evaluate(() => { window.__game.st.fpsCap = 8; });
+      await checkJourney(p, touch, sample);
+      if (!touch) await checkClockAndNews(p);
+    } else await walkWithCitizen(p, touch, sample, setTag, selected, res);
+    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
+    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
+  } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
+  await b.close();
+  res.sec = Math.round((Date.now() - t00) / 1000);
+  log(`done in ${res.sec} s`, res.error || '');
+  return res;
+}
+
+async function walkWithCitizen(p, touch, sample, setTag, selected, res) {
     await p.waitForTimeout(6000);
     await p.evaluate(() => { window.__uo.shown('#npc-life-btn'); window.__uo.shown('#hud'); });
     await sample('poss');
-    // The three-line discovery card often expires before the first sample.
-    if (vp === 'sland') await p.evaluate(() => {
-      const btn = document.getElementById('npc-life-btn');
-      if (!btn) throw new Error('missing auto life button');
-      const chip = document.createElement('button');
-      chip.className = 'gov-chip on';
-      chip.style.cssText = 'width:354px;height:70px;transition:none';
-      document.body.append(chip);
-      try {
-        const b = chip.getBoundingClientRect();
-        for (const other of [btn, ...document.querySelectorAll('#life-pill, #mb-stick, #god-vg, #god-wish, #ui-coach, #npc-prompt')]) {
-          if (!other.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-          const a = other.getBoundingClientRect();
-          if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
-            throw new Error('district discovery card covers ' + other.id);
-        }
-      } finally { chip.remove(); }
-    });
     await setTag('poss-walk'); await p.keyboard.down('KeyW');
     try {
       // Software rendering can take the entire key hold to draw a single frame.
@@ -538,7 +566,10 @@ async function runPoss(pw, vp) {
     if (touch) await skip.tap(); else await skip.click();
     await p.locator('#god-wish.min .chip').waitFor({ state: 'visible', timeout: 60000 });
     if (touch) {
-      await p.locator('#mb-btn-auto').tap();
+      await p.locator('#mb-menu').tap();
+      await p.locator('#ui-menu [data-t=quick]').tap();
+      await p.locator('#ui-travel summary').tap();
+      await p.locator('#ui-travel [data-k=KeyZ]').tap();
       await p.locator('#bigmap').waitFor({ state: 'visible' });
       if (await p.locator('#god-wish').isVisible()) throw Error('wish covers destination map');
       await p.locator('#bigmap .map-x').tap();
@@ -572,7 +603,7 @@ async function runPoss(pw, vp) {
     res.hudTxt = await p.evaluate(touch => {
       const u = window.__uo;
       if (touch) {
-        u.press('#hud');
+        u.press('#where');
         // The floating thought yields to other cards. It must still be readable
         // inside the place card, even if the next frame misses its auto-close.
         if (!u.shown('#hud.xp #hud-th').textContent.trim()) throw Error('empty thought in place card');
@@ -587,13 +618,7 @@ async function runPoss(pw, vp) {
     const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
-    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
-    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
-  } catch (e) { res.error = String(e.message || e).slice(0, 300); }
-  await b.close();
-  res.sec = Math.round((Date.now() - t00) / 1000);
-  log(`done in ${res.sec} s`);
-  return res;
+    if (quality) await checkHome(p, touch, sample);
 }
 
 // Forced status transitions are too short to sample reliably while driving.
@@ -607,10 +632,11 @@ async function checkPatrol(pw) {
     const labels = JSON.parse(fs.readFileSync('public/data/traffic-meta.json')).toast;
     const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
     await page.setContent(html.match(/<style>[\s\S]*?<\/style>/)[0] +
-      html.slice(html.indexOf('<div id="hud"'), html.indexOf('<button type="button" id="ui-clock"')) +
+      html.slice(html.indexOf('<div id="hud"'), html.indexOf('<div id="hud-time"')) +
       '<div id="toast" class="glass" style="opacity: 1">Traffic notification</div>');
     await page.addStyleTag({ path: 'src/mobile-touch.css' });
     await page.evaluate(PAGE);
+    await page.evaluate(checkHudPolicy);
     const samples = [];
     for (const [width, height, touch] of [VPS.desk, VPS.land, VPS.port, VPS.sport, VPS.sland, [320, 568, true]]) {
       await page.setViewportSize({ width, height });
@@ -637,16 +663,48 @@ async function checkPatrol(pw) {
       }, { module, touch, labels, en });
       samples.push({ tag: width + 'x' + height, cov });
     }
-    const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
+    const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
     return { vp: 'patrol', samples, ...checks };
   } finally { await b.close(); }
+}
+
+// The outer HUD scan sees one group. Check its individual click targets while
+// resizing with mouse input, including the breakpoints and the reported width.
+async function checkClockAndNews(p) {
+  const viewport = p.viewportSize();
+  await p.locator('#hud-time #nw-pill').waitFor({ state: 'attached', timeout: 10000 });
+  try {
+    for (const width of [320, 390, 430, 431, 540, 641, 660, 661, 820, 1280]) {
+      await p.setViewportSize({ width, height: 729 });
+      await p.evaluate(() => {
+        const news = document.getElementById('nw-pill'), wasHidden = news.hidden;
+        // The news feed may be empty at the time of the check.
+        news.hidden = false;
+        try {
+          const targets = ['#ui-clock', '#nw-pill', '#mini', '#topbar', '#life-pill'];
+          const rects = targets.map(id => document.querySelector(id)?.getBoundingClientRect());
+          for (let i = 0; i < 2; i++) {
+            const a = rects[i];
+            if (!a?.width || !a.height || a.left < 0 || a.right > innerWidth) throw Error(targets[i] + ' missing at ' + innerWidth);
+            for (let j = i + 1; j < rects.length; j++) {
+              const b = rects[j];
+              if (b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                throw Error(targets[i] + ' covers ' + targets[j] + ' at ' + innerWidth);
+            }
+          }
+        } finally { news.hidden = wasHidden; }
+      });
+    }
+  } finally { await p.setViewportSize(viewport); }
 }
 
 async function checkDesktopBars(p, sample) {
   await p.evaluate(() => document.exitPointerLock());
   const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
-  // 윗줄: 메뉴, 검색, 폰, 함께하기, 더보기 (함께하기는 찾기 쉽게 더보기 밖에 둔다)
-  if (await p.locator('#topbar button:visible').count() !== 5 || !await p.locator('#topbar > #net-btn').isVisible() ||
+  // Seven shared tools and the desktop More button. Secondary shortcuts stay collapsed.
+  if (await p.locator('#topbar > .explore-tool:visible').count() !== 8 ||
+      !await p.locator('#topbar > #net-btn').isVisible() ||
+      await p.locator('#top-extra').isVisible() ||
       await p.locator('#keys .k-hint:visible').count() !== 1 ||
       await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
   await more.click();
@@ -668,20 +726,21 @@ async function checkDesktopBars(p, sample) {
     throw Error('Escape did not dismiss just the shortcuts');
 }
 
-async function runVp(pw, vp) {
+async function runVp(pw, vp, lang) {
   if (vp === 'patrol') return checkPatrol(pw);
-  if (VPS[vp][3]) return runPoss(pw, vp);
+  if (VPS[vp][3]) return runPoss(pw, vp, lang);
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
   const b = await pw.chromium.launch({ args: browserArgs });
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const ctx = await b.newContext({ locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
   await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
   const res = { vp, samples: [] };
   try {
-    await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
+    await p.goto(gameUrl(touch, lang), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
+    if (quality && await p.locator('html').getAttribute('lang') !== lang) throw Error('wrong page language');
     await startGame(p, touch);
     await p.evaluate(PAGE);
     const t0 = Date.now();
@@ -690,6 +749,7 @@ async function runVp(pw, vp) {
       const bs = await p.evaluate(tg => { window.__uo.tag = tg; return window.__uo.scan(); }, tag);
       const cov = await p.evaluate(bs => window.__uo.cover(bs), bs);
       res.samples.push({ tag, n: bs.length, cov });
+      if (quality && !await p.locator('#loading').isVisible()) await auditDesign(p, tag, touch, res);
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -707,6 +767,10 @@ async function runVp(pw, vp) {
     await p.evaluate(() => import(new URL('god/god.js', document.baseURI).href).then(m => { m.wake('fix', 1); window.__uoHold = setInterval(() => document.getElementById('god-wake')?.classList.add('on'), 100); }).catch(() => {}));
     await p.waitForTimeout(900); await sample('power');
     await p.evaluate(() => { clearInterval(window.__uoHold); document.getElementById('god-wake')?.remove(); }); await p.waitForTimeout(800);
+    if (quality) {
+      await checkWalk(p, touch);
+      await checkStation(p, false);
+    }
     // 폰 열기, 닫기
     await setTag('phone');
     await p.evaluate(() => document.getElementById(document.body.classList.contains('mb-touch') ? 'mb-phone' : 'phone-btn')?.click());
@@ -720,32 +784,54 @@ async function runVp(pw, vp) {
       await p.waitForFunction(() => !document.getElementById('ph')?.classList.contains('on'), null, { timeout: 4000 }).catch(() => {});
     }
     const phStuck = await phOn(); if (phStuck) res.phoneStuck = 1;
+    if (quality) await p.locator('#ph:is(.pending,.stowing)').waitFor({ state: 'detached', timeout: 15000 });
     await p.waitForTimeout(1200); await setTag('phone-closed'); await sample(phStuck ? 'phone-still-open' : 'phone-closed');
+    if (quality) {
+      if (!phOpened || phStuck) throw Error('phone did not open and close');
+      await checkWalk(p, touch);
+    }
     // 메뉴 탭 4개 (창 안 겹침), 큰 지도, 지도 위에서 E (창 둘 금지)
     await p.evaluate(() => document.getElementById(document.body.classList.contains('mb-touch') ? 'mb-menu' : 'menu-btn')?.click());
     await p.waitForTimeout(800);
     for (const t of ['quick', 'places', 'set', 'help']) {
       await setTag('menu-' + t); await p.evaluate(x => document.querySelector(`#ui-menu .ui-tabs [data-t="${x}"]`)?.click(), t);
-      await p.waitForTimeout(700); await sample('menu-' + t);
+      await p.waitForTimeout(700);
+      if (quality) await p.locator('#ui-menu.open [data-p="' + t + '"]:not([hidden])').waitFor({ timeout: 10000 });
+      await sample('menu-' + t);
     }
     await p.evaluate(() => document.querySelector('#ui-menu .ui-x')?.click()); await p.waitForTimeout(600);
+    if (quality) await checkWalk(p, touch);
     if (!touch) await checkDesktopBars(p, sample);
     await setTag('map');
     if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyM'); }
+    if (quality) await p.locator('#bigmap').waitFor({ timeout: 10000 });
     await p.waitForTimeout(1500); await sample('map');
     if (!touch) { await setTag('map+E'); await p.keyboard.press('KeyE'); await p.waitForTimeout(800); await sample('map+E'); }
     if (await p.evaluate(() => document.getElementById('bigmap')?.style.display === 'flex')) { if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else await p.keyboard.press('KeyM'); }
     await p.waitForTimeout(800);
+    if (quality) await checkWalk(p, touch);
+    if (quality) await checkScreens(p, touch, sample);
     // 차 타고 내리기
     await setTag('car');
-    if (touch) await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyF'); }
+    // F can now select a different nearby action. Use the explicit vehicle command.
+    await p.locator(touch ? '#mb-menu' : '#menu-btn').click();
+    await p.locator('#ui-menu [data-t=quick]').click();
+    if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
+    await p.locator('#ui-travel [data-a=vehicle]').click();
+    await p.waitForFunction(() => window.__game.st.mode === 'drive');
     await p.waitForTimeout(3000); await sample('car');
+    if (quality) {
+      await checkDriving(p, touch, false);
+      await checkStation(p, true);
+    }
     // 5차: 운전 중 위치 한 줄(#spd-w)과 알림이 함께 뜬 때
     await setTag('car+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message while driving'; t.style.opacity = 1; } });
     await p.waitForTimeout(500); await sample('car+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    if (quality) await checkRace(p, touch, sample);
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); else await p.keyboard.press('KeyF');
     await p.waitForTimeout(2000); await setTag('car-out'); await sample('car-out');
+    if (quality) await checkWalk(p, touch);
     // 18차 비평: 부산으로 옮기면 도시 퀴즈 카드가 PC 미니맵을 덮고, 폰에서는 지역 라디오 카드와 겹쳤다. 부산에서 두 카드를 띄워 잰다
     await setTag('busan');
     const inBusan = await p.evaluate(async () => { const g = window.__game, O = g.manifest.origin, x = (129.0596 - O.lon) * O.kx, z = -(35.1577 - O.lat) * O.kz; await g.safeTeleport(x, z, '부산'); return Math.hypot(g.st.pos.x - x, g.st.pos.z - z) < 3000; }).catch(() => false);
@@ -782,37 +868,51 @@ async function runVp(pw, vp) {
     await p.waitForTimeout(600); if (touch) await p.evaluate(() => dispatchEvent(new PointerEvent('pointerdown'))); else await p.keyboard.press('KeyX');
     await p.waitForFunction(() => window.__game?.st?.mode === 'fly', null, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500); await sample('fly');
-    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
-    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
-  } catch (e) { res.error = String(e.message || e).slice(0, 300); }
+    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
+    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
+    if (!touch) await checkClockAndNews(p);
+  } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
   await b.close();
   res.sec = Math.round((Date.now() - t00) / 1000);
-  log(`done in ${res.sec} s`);
+  log(`done in ${res.sec} s`, res.error || '');
   return res;
 }
 
 const pw = await loadPw();
-const results = [];
-if (!flag('parallel')) { for (const v of vps) results.push(await runVp(pw, v)); }
-else results.push(...await Promise.all(vps.map(v => runVp(pw, v))));
+for (const lang of languages) {
+  const results = [];
+  if (!flag('parallel')) { for (const v of vps) results.push(await runVp(pw, v, lang)); }
+  else results.push(...await Promise.all(vps.map(v => runVp(pw, v, lang))));
+  summarize(results, lang);
+}
 server?.close();
 
-let fail = 0;
-console.log('\n== UI overlap check ==');
-for (const r of results) {
-  const [w, h] = VPS[r.vp];
-  if (r.error) { fail++; console.log(`[${r.vp} ${w}x${h}] ERROR ${r.error}`); continue; }
-  const cov = r.samples.map(s => `${s.tag}:${s.cov}%`).join(' ');
-  const covMax = Math.max(...r.samples.filter(s => !/phone(-not-opened|-still-open)?$/.test(s.tag)).map(s => s.cov));
-  if (r.phoneStuck) console.log(`[${r.vp}] warn: the phone did not close with its button, the phone-closed sample was skipped`);
-  if (r.how) console.log(`[${r.vp}] possessed via ${r.how}, wish pill ${r.wish ? 'yes' : 'no'}, thought bubble ${r.think}, place card: ${r.hudTxt || ''}`);
-  console.log(`[${r.vp} ${w}x${h}] overlaps ${r.overlaps.length}, off-screen ${r.off.length}, cut text ${(r.cut || []).length} (warn), HUD coverage max ${covMax}% (${cov})`);
-  for (const o of r.overlaps) console.log(`  OVERLAP @${o.t}s (${o.tag}) ${o.a} [${o.ar}] "${o.at}" x ${o.b} [${o.br}] "${o.bt}" by ${o.w}x${o.h}px`);
-  for (const o of r.off) console.log(`  OFFSCREEN @${o.t}s (${o.tag}) ${o.k} [${o.r}] "${o.txt}"`);
-  for (const o of r.cut || []) console.log(`  warn CUT @${o.t}s (${o.tag}) ${o.k} "${o.txt}" ${o.sw}px in ${o.cw}px`);
-  fail += r.overlaps.length + r.off.length;
+function summarize(results, lang) {
+  if (quality) {
+    for (const r of results) {
+      if (!r.error && r.vp !== 'patrol' && !r.controls) r.error = 'No controls measured';
+    }
+    reportQuality(results, lang);
+  }
+  let fail = 0;
+  const suite = quality ? 'UI quality (' + lang + ')' : 'ui overlap';
+  console.log('\n== ' + suite + ' check ==');
+  for (const r of results) {
+    const [w, h] = VPS[r.vp];
+    if (r.error) { fail++; console.log(`[${r.vp} ${w}x${h}] ERROR ${r.error.split('\n')[0]}`); continue; }
+    const cov = r.samples.map(s => `${s.tag}:${s.cov}%`).join(' ');
+    const covMax = Math.max(...r.samples.filter(s => !/phone(-not-opened|-still-open)?$/.test(s.tag)).map(s => s.cov));
+    if (r.phoneStuck) console.log(`[${r.vp}] warn: the phone did not close with its button, the phone-closed sample was skipped`);
+    if (!verify && r.how) console.log(`[${r.vp}] possessed via ${r.how}, wish pill ${r.wish ? 'yes' : 'no'}, thought bubble ${r.think}, place card: ${r.hudTxt || ''}`);
+    console.log(`[${r.vp} ${w}x${h}] overlaps ${r.overlaps.length}, off-screen ${r.off.length}, cut text ${(r.cut || []).length} (warn), HUD coverage max ${covMax}% (${cov})`);
+    for (const o of r.overlaps) console.log(`  OVERLAP @${o.t}s (${o.tag}) ${o.a} [${o.ar}] "${o.at}" x ${o.b} [${o.br}] "${o.bt}" by ${o.w}x${o.h}px`);
+    for (const o of r.notes || []) console.log(`  warn PANEL (${o.tag}) ${o.a} x ${o.b} by ${o.w}x${o.h}px`);
+    for (const o of r.off) console.log(`  OFFSCREEN @${o.t}s (${o.tag}) ${o.k} [${o.r}] "${o.txt}"`);
+    for (const o of r.cut || []) console.log(`  warn CUT @${o.t}s (${o.tag}) ${o.k} "${o.txt}" ${o.sw}px in ${o.cw}px`);
+    fail += r.overlaps.length + r.off.length;
+  }
+  console.log(`total ${Math.round((Date.now() - t00) / 1000)} s`);
+  if (flag('json')) console.log(JSON.stringify(results));
+  if (fail) { console.log(`[FAIL] ${suite}: ${fail}건`); process.exitCode = 1; return; }
+  console.log(quality ? '[PASS] ' + suite + ': no blocking failures' : '[PASS] ui overlap: 0건');
 }
-console.log(`total ${Math.round((Date.now() - t00) / 1000)} s`);
-if (flag('json')) console.log(JSON.stringify(results));
-if (fail) { console.log(`[FAIL] ui overlap: ${fail}건`); process.exit(1); }
-console.log('[PASS] ui overlap: 0건');

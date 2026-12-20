@@ -62,11 +62,22 @@ for (const f of walk('public/app-ext')) {
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
-  if (f === 'public/app-ext/north-fronts.js') {
+  if (f === 'public/app-ext/fleet.js') {
+    // The shared garage lives outside the bundle and loads its public preview on demand.
+    assert.deepEqual(imps, ['../ui/transport.js', './fleet-wheels.js', './fleet-aircraft.js', './fleet-damage.js']);
+    for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
+    assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
+    assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
+    assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
+  } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.
     assert.deepEqual(imps, ['./north-homes.js', './north-shops.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
+  } else if (f === 'public/app-ext/north-world.js' || f === 'public/app-ext/north-homes.js') {
+    // Both the optional map and its road worker share the bridge grades.
+    assert.deepEqual(imps, ['./north-spans.js']);
+    assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
   } else if (f === 'public/app-ext/north-trolley.js') {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);

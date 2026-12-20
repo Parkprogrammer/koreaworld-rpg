@@ -32,11 +32,13 @@ export const DEFAULT_POLICY = Object.freeze({
 // Shared behavioural parameters (assumptions, tagged in research/seoulsim/data/economy-kr.json; audit and sources in
 // docs/research/AUDIT-2026-12.md). phillips 0.4: wage growth per point of labour market tightness, inside the US range
 // of Gali and Gambetti (2019), 0.11 to 0.58 per point of unemployment; no Korean wage slope is published as a number in
-// the Bank of Korea notes reviewed (issue notes 2022-44, 2022-47).
+// the Bank of Korea notes reviewed (issue notes 2022-44, 2022-47). rateDemand 0.0025: fitted so a 1 point base rate
+// cut raises CPI y/y by 0.12 points after a year (Bank of Korea estimate cited in the audit); one number, one parameter,
+// not validated (docs/research/frontiers/findings/2026-12-19-rate-passthrough.md).
 export const PARAM = Object.freeze({
   targetInfl: 2.0, demandElasticity: 0.85, priceElasticity: 0.3, laborElasticity: 0.75, wageElasticity: 0.3,
   shockRho: 0.92, shockSigma: 0.012, aggSigma: 0.004, sepMonth: 0.018, match: 0.55, layoff: 0.03,
-  phillips: 0.4, priceAdj: 0.9, expectAdj: 0.08, rateDemand: 0.005, rentRate: 1.2, rentIncome: 0.6, rentRepriceRes: 0.5, rentRepriceCom: 0.2,
+  phillips: 0.4, priceAdj: 0.9, expectAdj: 0.08, rateDemand: 0.0025, rentRate: 1.2, rentIncome: 0.6, rentRepriceRes: 0.5, rentRepriceCom: 0.2,
   closureYear: 0.105, entryYear: 0.105, closureK: 1.5,
   // Yearly closure (= entry, steady state) by storefront sector: Statistics Korea 2024 Business Demography (preliminary,
   // 2025-10-23) enterprise death rates, accommodation and food 14.7%, wholesale and retail 13.0%, arts and leisure 13.5%,
@@ -89,7 +91,7 @@ export function step(B, st, pol, seed = 'seoul') {
   const yReal = yNom / st.cpi, rateF = 1 - P.rateDemand * dr;
   st.agg = 0.95 * st.agg + P.aggSigma * gauss(seed, wk, 'agg');
   // Demand (real), labour demand and open posts
-  let V = 0, sep = 0; const Ls = new Float64Array(GS), real = new Float64Array(GS);
+  let V = 0; const Ls = new Float64Array(GS), real = new Float64Array(GS);
   // Region wide demand shocks (national base only), shared by all sectors of a region
   const rg = B.trade ? (st.rg ||= new Float64Array(G)) : null;
   if (rg) for (let g = 0; g < G; g++) rg[g] = 0.95 * rg[g] + P.aggSigma * 1.5 * gauss(seed, wk, 'r', g);
@@ -109,7 +111,7 @@ export function step(B, st, pol, seed = 'seoul') {
     const i = g * S + s;
     st.D[i] = B.D0[i] * real[i] * st.p[s] * (B.shopSector[s] ? vatF : 1);
     Ls[i] = B.E0[i] * Math.pow(real[i], P.laborElasticity) * Math.pow(st.w[s] / st.cpi, -P.wageElasticity);
-    const si = st.E[i] * sepW; sep += si;
+    const si = st.E[i] * sepW;
     st.V[i] = Math.max(0, si + (Ls[i] - st.E[i]) * 0.25); V += st.V[i];
   }
   // Matching: efficiency set so that hires equal separations in the bake week (steady state)

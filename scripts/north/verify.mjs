@@ -16,7 +16,7 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
-import { locate } from '../../public/app-ext/crossing.js';
+import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
@@ -776,7 +776,7 @@ for(const ticks of [0,8]){
   assert.equal(queries,15,'75 ms timer should not trigger on every 50 ms frame');
 }
 
-async function checkPromenades(p,collider,px,pz,traffic) {
+async function checkPromenades(p,collider,px,pz,traffic,bridge) {
   const lookup=()=>{
     const nets=[];
     local.addPromenades(nets,px,pz);
@@ -803,11 +803,14 @@ async function checkPromenades(p,collider,px,pz,traffic) {
       const n=Math.ceil(L/.15);
       const lanes=traffic.filter(r=>r.x0<=Math.max(u,u+dx)&&r.x1>=Math.min(u,u+dx)
         &&r.z0<=Math.max(v,v+dz)&&r.z1>=Math.min(v,v+dz));
-      for(const offset of [-.62,0,.62]) {
+      const margin=p.key==='taedongSpan'?.4:.62;
+      assert.ok(margin>=ch._wr+.025 && margin>=ch._wl+.025);
+      for(const offset of [-margin,0,margin]) {
         let last;
         for(let step=0;step<=n;step++) {
           const x=u+dx*step/n-dz*offset/L,z=v+dz*step/n+dx*offset/L;
-          const h=local.deck(x,z)??await groundAt(x,z);
+          const h=bridge?bridge.collider.sidewalkAt(x,z,1):local.deck(x,z)??await groundAt(x,z);
+          if(bridge)assert.ok(h>5,'River footway '+[p.key,x,z,h]);
           const at=[p.key,k,j,offset,Math.round(L*step/n*10)/10];
           if(!Number.isFinite(h)||last!=null&&Math.abs(h-last)>.235)
             assert.fail('Plaza step '+[...at,last,h]);
@@ -815,7 +818,15 @@ async function checkPromenades(p,collider,px,pz,traffic) {
           if(!offset)for(const r of lanes) {
             const a=x-r.u,b=z-r.v;
             const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
-            if((a-t*r.dx)**2+(b-t*r.dz)**2<r.r2)assert.fail('Plaza traffic '+at);
+            if((a-t*r.dx)**2+(b-t*r.dz)**2<r.r2){
+              // A bank road passing underneath must be physically separate
+              // from the upper route. Its clear height is tested on both meshes.
+              if(bridge){
+                const low=bridge.heightAt(x,z);
+                if(h-bridge.surfaceAt(x,z,low,.63)>5)continue;
+              }
+              assert.fail('Plaza traffic '+at);
+            }
           }
           last=h;
           footfalls++;
@@ -826,12 +837,16 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   }
   const sim=createAmbientSim(360,ambRand(401));
   const env={nets:[net],px,pz,ok:c=>c.kp,density:c=>.028*c.v*classWeight(c.c),
-    oldShare:0,pairs:.12,ground:(x,z)=>local.deck(x,z)??p.y};
+    oldShare:0,pairs:.12,ground:(x,z)=>bridge?bridge.collider.sidewalkAt(x,z,1):local.deck(x,z)??p.y};
   for(let i=0;i<300;i++)sim.frame(.05,env);
   assert.ok(sim.live && sim.stats.walk,p.key);
   assert.equal(sim.stats.taxis+sim.stats.hails,0);
   for(let i=0;i<sim.N;i++)if(sim.ch[i]) {
     assert.ok(sim.ch[i].kp && [sim.x[i],sim.y[i],sim.z[i],sim.yaw[i]].every(Number.isFinite));
+    if(bridge){
+      assert.ok(sim.y[i]>5);
+      assert.ok(Math.abs(sim.y[i]-bridge.collider.sidewalkAt(sim.x[i],sim.z[i],1))<.12,'Low footway at '+p.key);
+    }
   }
   if(['tongsin','puyong','science'].includes(p.key)) {
     for(const kp of [true,false]) {
@@ -948,6 +963,21 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
     assert.ok(top-tilt<32*Math.PI/180,'Cropped crown at '+p.key);
   }
   if(p.key==='square'){
+    // The avenue photographs show pavement where two extracted roofs
+    // used to sit. Test both the kerb side and the column side of the trees.
+    for(const u of [38.01,41.64,43.2]){
+      await crossSite(p,nearby,[[u,-73,.17],[u,-41,0]]);
+      await crossSite(p,nearby,[[u,82,0],[u,111,.05]]);
+    }
+    // The long colonnades face one another. Enter from the square on
+    // both sets of stairs and follow the arcades to the two ends.
+    for(const [u,v,s] of [[93.57,-37.95,1],[90.54,80.7,-1]]) {
+      for(const end of [-27,27])for(const offset of [-7.55,-2.52,2.52]){
+        const x=offset*s;
+        await crossSite(p,nearby,[[u+x,v+s*3.12,0],[u+x,v+s*.2,1.05],
+          [u+x,v-s*2.83,1.05],[u+end,v-s*2.83,1.05]]);
+      }
+    }
     const stand=(u,v,h)=>[-187.16+u*Math.sin(.011)+v*Math.cos(.011),
       21.8-u*Math.cos(.011)+v*Math.sin(.011),h];
     // Both edges of the viewing terrace and each side of the lawn.
@@ -1469,6 +1499,32 @@ for(const p of heritage) {
     }
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
+  if(['exhibitHouse','hungnamRail','kwandok','songchonGate','unpyongCairns','ansimStupas'].includes(p.key)){
+    assert.ok(details.has(p.key));
+    if(p.key==='exhibitHouse'||p.key==='hungnamRail'){
+      // Neither the old exhibition hall nor the station has a second, generic roof.
+      const [u,v]=world(p,0,0);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const roofs=decodeChunk(raw.raw).buildings.filter(b=>pointInPoly(u,v,b.pts));
+      assert.equal(roofs.length,0,'Overlapping building at '+p.key);
+    }
+  }
+  if(p.key==='exhibitHouse'){
+    for(const x of [-10.48,-9.58,-8.68,8.68,9.58,10.48])
+      await crossSite(p,nearby,[[x,15.38,.08],[x,9.53,2.78]]);
+  }
+  if(p.key==='hungnamRail'){
+    for(const x of [-2.72,0,2.72]){
+      await crossSite(p,nearby,[[x,12,.08],[x,7.51,1.52]]);
+      await crossSite(p,nearby,[[x,-11.5,.08],[x,-7.55,1.44]]);
+    }
+  }
+  if(p.key==='songchonGate'){
+    // Pass under the gate, then turn up to the gallery on its west side.
+    await crossSite(p,nearby,[[.05,3.79,.48],[.05,-3.5,.48]]);
+    await crossSite(p,nearby,[[.18,3.394,.48],[-2.92,3.576,.48],[-4.015,3.53,.48],
+      [-4.015,-2.557,3.68],[-2.53,-2.557,3.68],[-2.447,-1.046,3.68],[.261,.45,3.68]]);
+  }
   if(p.key==='tokwonAcademy'){
     assert.equal(p.walks.length,39);
     assert.ok(details.has(p.key));
@@ -1494,7 +1550,10 @@ for(const p of heritage) {
       assert.ok(roofs[0].hEst && Math.abs(roofs[0].h-h)<.01,'Tokwon campus height '+[a,b]);
     }
   }
-  if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
+  if(p.key==='okryuSpan'||p.key==='taedongSpan'){
+    const bridge=await checkCrossings(w,manifest,local,p,world,boxes,obj.geometry.getAttribute('position').array);
+    await checkPromenades(p,nearby,x,z,traffic,bridge);
+  }else if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
@@ -1728,13 +1787,12 @@ const demo={
   ensureInitial(){loads++;}
 };
 const gate=regionTravel(demo,()=>pauses++,assert.fail,async()=>({
-  locate:()=>inside,
-  async confirmCrossing(enter){
+  crossing:(...args)=>crossing(...args,async enter=>{
     prompts++;
     assert.ok(gate.busy);
     if(!consent)return false;
     await enter(); return true;
-  }
+  },()=>inside)
 }));
 const pyongyang=xy(39.019,125.754), se=xy(37.566,126.978);
 assert.equal(gate.needed(...se),false);
@@ -1752,4 +1810,26 @@ assert.equal(demo.korea.north,null);
 assert.equal(gate.needed(...pyongyang),true);
 assert.equal(await gate.travel(...pyongyang,true),true);
 assert.deepEqual([prompts,enters,loads,pauses],[2,2,2,2]);
+// A first load can fail after the atlas is active, while the road and
+// terrain tiles are still arriving. Roll it back and retry with the same
+// frontier. A failed request must not leave the gate busy or auto-confirm.
+let notices=0, confirmations=0, attempts=0, lookups=0;
+const retry=regionTravel(demo,()=>{},()=>notices++,async()=>({
+  crossing:(...args)=>crossing(...args,async enter=>{
+    confirmations++;
+    await enter();
+    return true;
+  },()=>{ lookups++;return inside; })
+}));
+demo.ensureInitial=()=>{ if(!attempts++)throw new Error('Unavailable terrain'); };
+await gate.travel(...se);
+assert.equal(await retry.travel(...pyongyang),false);
+assert.equal(retry.busy,false);
+assert.equal(demo.korea.north,null);
+assert.equal(retry.needed(...pyongyang),true);
+assert.equal(await retry.travel(...pyongyang),true);
+assert.equal(retry.needed(...se),true);
+assert.equal(await retry.travel(...se),true);
+assert.equal(demo.korea.north,null);
+assert.deepEqual([notices,confirmations,attempts,lookups],[1,2,2,1]);
 console.log('North offline checks passed');

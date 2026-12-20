@@ -5,6 +5,7 @@ import { buildCarry, buildHeadAcc, buildBackAcc, critique, improve, generate, se
 import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepCitizenMotion, restoreGrip } from './avatar-motion.js';
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
+import { readTarget } from '../ui/read-target.js';
 const { WIDTH } = LK;
 
 let AM, amP, SKEY, PKEY, ADIR, MPATH, PARTS, COLORS, COP, PRULES, FGEO, AVC, AVRE;
@@ -134,13 +135,14 @@ const xfPos = (pos, m, v) => { const a = new Float32Array(pos.count * 3); for (l
 // 아바타 정점은 수천 개뿐이라 처음 한 번 Float32(관절 번호는 Uint16)로 풀어 둔다.
 // 긴소매: 윗옷 부품의 맨살 메쉬에서 위팔, 아래팔 본이 주인인 삼각형을 뒤쪽 그룹(재질 1)으로 모은다. 손과 목은 그룹 0.
 // 재질이 하나뿐인 메쉬는 그룹을 무시하고 전체를 그리므로 반팔로 보던 사람은 그대로다
+// 꼭짓점 하나라도 팔이면 소매로 본다: 둘 이상일 때만 고르면 손목 둘레에서 삼각형이 하나 걸러 뽑혀 소매 끝이 톱니가 된다 (tests/sleeve-cuff.mjs)
 function* sleeveG(g, names) {
   const ix = g.index, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   if (!ix || !si || !sw || si.itemSize !== 4 || si.isInterleavedBufferAttribute || sw.isInterleavedBufferAttribute || g.groups.length) return;
   const arm = names.map(n => /^(UpperArm|LowerArm)/.test(n)), I = si.array, W = sw.array, n = si.count, isArm = new Uint8Array(n);
   for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (W[i * 4 + k] > w) { w = W[i * 4 + k]; b = I[i * 4 + k]; } isArm[i] = arm[b] ? 1 : 0; if (!(i & 2047)) yield; }
   const a = ix.array, H = [], A = [];
-  for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 2 ? A : H).push(a[f], a[f + 1], a[f + 2]);
+  for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 1 ? A : H).push(a[f], a[f + 1], a[f + 2]);
   if (!A.length) return;
   a.set(H, 0); a.set(A, H.length); ix.needsUpdate = true;
   g.addGroup(0, H.length, 0); g.addGroup(H.length, A.length, 1); g.userData.slv = A.length / 3;
@@ -175,7 +177,7 @@ const nightMats = new Set(), previewMats = new Set();
 // All garments share one program. No environment map or outline pass.
 function surface(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
-  const hair = isHair(m.name), skin = isSkin(m.name);
+  const hair = isHair(m.name), skin = isSkin(m.name) && !m.userData.cloth; // 살 재질에 옷 색을 입힌 긴소매, 스타킹은 천처럼 빛을 받는다 (살 마감이면 하늘빛 보탬이 줄어 윗옷보다 어둡게 보였다)
   const finish = V3(skin ? .024 : hair ? .046 : .012, skin ? .034 : hair ? .042 : .029, skin ? 1 : 0);
   const padU = m.userData.padU; // 겨울옷 부피 (거리 시민 윗옷만, 미터 uniform: npc walk-style PAD)
   m.customProgramCacheKey = () => 'koop-surface-' + (padU ? 'pad-' : '') + key;
@@ -489,7 +491,7 @@ function buildFaceMesh(s, fIdx, fx) {
   if (fx.beard) {
     ax = rt; af = f; qe = q;
     const mid = midOf(s), b = fx.beard, hc = new THREE.Color(fx.hair || AVC[29]), sk = new THREE.Color(fx.skin || DEF_SKIN);
-    const mix = k => sk.clone().lerp(hc, k).getHex(), dk = hc.clone().multiplyScalar(.85).getHex();
+    const mix = k => sk.clone().lerp(hc, k).getHex();
     const at = (y, sx, sy, hex, ox = 0, oz = -.012, rz = 0) => { const fv = faceDepth(s, ox, y); push(FGEO.disc, hex, mid, sx, sy, 1, ox, y, (fv == null ? -.04 : fv - .04) + oz, rz); };
     // 크리틱(2026-12-12): 짙은 턱 원 하나는 구멍이나 입마개처럼 보였다. 턱수염은 피부와 섞은 넓은 타원 위에 짙은 가운데, 구레나룻은 턱선 띠로
     if (b === 1 || b === 4) { const k = b === 4 ? .4 : .26; at(-.95, .6, .34, mix(k)); at(-.63, .3, .07, mix(k)); if (b === 4) for (const sd of [-1, 1]) at(-.5, .09, .3, mix(k), sd * .56); }
@@ -536,11 +538,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // A street or shop can see thousands of different outfits. Only keep
   // their dyes while a cached double owns them. The wardrobe is separate.
   const doubleC = new Map();
-  const dye = (owner, src, hex, dk, trim = '', padU = null) => {
+  const dye = (owner, src, hex, dk, trim = '', padU = null, cloth = 0) => {
     const dyes = owner.dyes, cache = dyes ? doubleC : paintC;
-    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' : ''}`;
+    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' + (padU.k || '') : ''}${cloth ? '|c' : ''}`;
     let m = cache.get(k);
-    if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
+    if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (cloth) m.userData.cloth = 1; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
     if (dyes) { dyes.push(k); m.dyeUsers = (m.dyeUsers || 0)+1; }
     return m;
   };
@@ -995,18 +997,18 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       if (ins.sp && ins.hb && (ins.fm = buildFaceMesh(ins.sp, p.face, { ...eyeSettings(p), brow: bw, mouth: p.mouth, cheek: p.cheek, hair: hh, beard: bd, skin: sk }))) ins.hb.add(ins.fm);
       ins.lk = ''; ins.ftOn = 0;
     }
-    const lk = `${p.sleeve ? 'L' : ''}${p.trim || ""}|${JSON.stringify(p.colors)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
+    const lk = `${p.sleeve ? 'L' : ''}${p.tights || ''}${p.trim || ""}|${JSON.stringify(p.colors)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
     const hasH = ins.pc.some(x => x.sl === AVC[32] && x.src.some(s => isHair(s.name)));
     const paintFor = dye.bind(null,ins);
     for (const x of ins.pc) {
       const hex = p.colors[COP[x.sl]], sk = p.colors.skin || DEF_SKIN;
       const field = p.trim === 'work' && p[x.sl]?.startsWith('m-worker-');
-      const ms = x.src.map((s, i) => isSkin(s.name) ? paintFor(s, sk, reT(4, s.name))
+      const ms = x.src.map((s, i) => isSkin(s.name) ? (x.sl === 'legs' && p.tights ? paintFor(s, p.tights, 0, '', null, 1) : paintFor(s, sk, reT(4, s.name)))
         : (x.sl === 'top' && p.top.endsWith('-suit-top') && (s.name === 'White' || s.name === 'Tie')) ? s
         : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '', x.sl === 'top' ? ins.padU : null)
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
-      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0, '', ins.padU)];
+      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0, p.trim === 'puffer' ? p.trim : '', ins.padU, 1)];
     }
     if (!deferFace) faceTex(ins);
   }
@@ -1809,11 +1811,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null, tights = null, hat = null, scarf = null } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
-    const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
+    const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; if (hat && !p.acc?.hat?.[0]) p.acc = { ...p.acc, hat: ['beanie', hat] }; if (scarf) p.acc = { ...p.acc, scarf: ['wrap', scarf] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
     const ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
+    if (tights) p.tights = tights; // 겨울 거리 시민: 치마 아래 맨다리 대신 스타킹 색 (npc-avatars가 정한다)
     if (sleeve) p.sleeve = true; // 겨울 거리 시민: 반팔 윗옷 위에 긴소매 (npc-avatars가 정한다)
     if (!ins) return null;
     ins.padU = pad; // 겨울옷 부피 uniform {value: m} (npc walk-style PAD). 플레이어와 쌍둥이는 null
@@ -1917,15 +1920,65 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     lookAt(act,sdt,motion.mo,state.lifeChat?.yaw,state.lifeChat?.eye);
     blinkI(act,bl,sdt);
   }
+  // Render the same dressed character once, using the eye spacing to frame every head.
+  let portraitProfile, portrait;
+  function drawIdPhoto(canvas, renderer) {
+    if (!act?.sp || !act.hb || !renderer?.getContext) return;
+    const { w, sp, hb } = act, parent = w.parent;
+    const { width, height } = canvas, ctx = canvas.getContext('2d');
+    if (!parent || !ctx) return;
+    if (portrait && portraitProfile === prof && portrait.width === width && portrait.height === height) {
+      ctx.putImageData(portrait, 0, 0);
+      canvas.hidden = false;
+      return;
+    }
+    const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff4ea, 1.75);
+    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace });
+    const previous = renderer.getRenderTarget(), clear = renderer.autoClear;
+    try {
+      scene.background = new THREE.Color(0xbad0df);
+      scene.add(w, key, new THREE.HemisphereLight(0xfffaff, 0xe4d9d1, 1.85));
+      scene.updateMatrixWorld(true);
+      const matrix = hb.matrixWorld, eyes = midOf(sp).applyMatrix4(matrix);
+      const forward = sp.f.clone().transformDirection(matrix), up = sp.u.clone().transformDirection(matrix);
+      const unit = sp.l.clone().applyMatrix4(matrix).distanceTo(sp.r.clone().applyMatrix4(matrix));
+      const half = unit * 3.2, side = half * width / height;
+      const cam = new THREE.OrthographicCamera(-side, side, half, -half, .01, 5);
+      const centre = eyes.addScaledVector(up, -unit * .68);
+      cam.up.copy(up);
+      cam.position.copy(centre).addScaledVector(forward, 2);
+      cam.lookAt(centre);
+      key.position.copy(forward).addScaledVector(up, .65).addScaledVector(sp.rt.clone().transformDirection(matrix), -.5);
+      renderer.setRenderTarget(target);
+      renderer.autoClear = true;
+      renderer.render(scene, cam);
+      const pixels = new Uint8Array(width * height * 4), photo = ctx.createImageData(width, height);
+      readTarget(renderer, target, width, height, pixels);
+      const stride = width * 4;
+      for (let y = 0; y < height; y++)
+        photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
+      ctx.putImageData(photo, 0, 0);
+      portraitProfile = prof;
+      portrait = photo;
+      canvas.hidden = false;
+    } finally {
+      parent.add(w);
+      w.updateWorldMatrix(true, true);
+      renderer.setRenderTarget(previous);
+      renderer.autoClear = clear;
+      target.dispose();
+    }
+  }
   ensureUI();
   return {
     get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
     get presets() { return [...presets.values()].map(p => ({ id: p.id, body: p.body, label: lbl(p) })); },
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
+    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       closeW(true); dispInst(act); act = null;
       for (const ins of live) dispInst(ins); live.clear();

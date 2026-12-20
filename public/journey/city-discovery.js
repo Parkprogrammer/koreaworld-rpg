@@ -622,7 +622,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       dots += `<i class="yd${s >= 0 ? ' p' + s : ''}${['O0', 'O5', 'O10', 'O15', 'C'].includes(n) ? ' big' : ''}" style="left:${x}%;top:${y}%">${k > 1 ? k : ''}</i>`;
     }
     const left = s => g.pieces[s].filter(p => p.pos === null).length, out = s => g.pieces[s].filter(p => p.pos === 'OUT').length;
-    let html = `<b>🥢 윷놀이: 나 대 동네 어르신</b><div class="yb">${dots}</div>`
+    let html = `<b>윷놀이</b><div class="yb">${dots}</div><div class="yt-actions">`
       + `<div class="yl">🔴 나: 기다림 ${left(0)}, 남 ${out(0)} / 🔵 어르신: 기다림 ${left(1)}, 남 ${out(1)}</div>`
       + ytLog.slice(-3).map(l => `<div class="yl">${l}</div>`).join('');
     if (g.winner >= 0) html += g.winner === 0 ? '<div><b>🎉 이겼어요!</b></div>' : '<div><b>어르신이 이겼어요</b></div>';
@@ -630,7 +630,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     else if (g.canThrow) html += (g.queue.length ? `<div><small>모은 결과: ${g.queue.map(n => LABEL[n]).join(', ')}</small></div>` : '') + '<button type="button" data-yut="throw">🥢 윷 던지기</button>';
     else html += '<div><small>어느 말을 옮길까요</small></div>' + yut.choices(g).map((c, k) => `<button type="button" data-yut="m${k}">${LABEL[c.n]}: ${g.pieces[0][c.i].pos === null ? '새 말' : '말 ' + (c.i + 1)}${ytWhere(c.to) ? ' (' + ytWhere(c.to) + ')' : ''}</button>`).join('');
     html += g.winner >= 0 ? '<button type="button" data-yut="close">닫기</button>' : '<button type="button" data-yut="quit">그만두기</button>';
-    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html; }
+    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html + '</div>'; }
     ytPanel.classList.add('on');
   }
   function ytBoxDraw(now = Date.now()) {
@@ -3495,12 +3495,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 #city-quiz button:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}
 body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 @media (prefers-reduced-motion:reduce){#city-quiz{transition:none}}
-body:is(.photo-mode,.ui-modal,.ui-quiet) #city-quiz,
-body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]) #city-quiz{visibility:hidden!important;pointer-events:none}
-body.mb-touch #city-quiz{left:calc(12px + var(--mb-l,0px));right:auto;width:min(250px,calc(100vw - 100px));top:calc(200px + var(--mb-t,0px));bottom:auto;max-height:calc(100vh - 380px);transform:translateY(8px);font-size:12px}body.mb-touch:has(#city-quiz.on) #journey-radio{visibility:hidden;opacity:0}body.mb-touch #city-quiz.on{transform:none}@media (orientation:landscape){body.mb-touch #city-quiz{left:50%;width:min(230px,36vw);top:calc(56px + var(--mb-t,0px));max-height:calc(100vh - 175px);transform:translate(-50%,8px)}body.mb-touch #city-quiz.on{transform:translate(-50%,0)}}
-/* The quiz sits at the centre of a landscape phone. Keep a simultaneous
-   travel reward to its left, including the inset and the card padding. */
-body.mb-land:has(#city-quiz.on) #toast{max-width:min(420px,calc(50vw - 140px - var(--mb-l,0px)))!important}
+body:is(.photo-mode,.ui-modal,.ui-quiet,.hm-in,.ci-inside,.road-drive) #city-quiz,
+body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
+body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
 body.mb-touch #city-quiz .qz-h{display:none}
 body.mb-touch:has(#city-quiz.on) #ui-nearby:not([open]){visibility:hidden!important}
 body.mb-touch:has(#city-quiz.on,#journey-radio.on,#city-banner.on) #god-wish{visibility:hidden!important}
@@ -3512,8 +3509,8 @@ body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도�
   qel.setAttribute('role', 'region'); qel.setAttribute?.('aria-label', '도시 퀴즈'); qel.setAttribute?.('aria-live', 'polite');
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
-  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.cb-on') ||
-    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on');
+  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.cb-on,.hm-in,.ci-inside,.road-drive') ||
+    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on,#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
   const qkd = e => {
     if (quizCovered()) return;
     if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -3532,7 +3529,7 @@ body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도�
     qlog.mark(q.city, i < 0 ? -1 : ok ? 1 : 0); save();
     if (i < 0) return closeQuiz();
     if (ok) { try { reward?.(R.quiz[0], R.quiz[1]); } catch {} }
-    qel.innerHTML = `<div class="qz-k">🧠 <span>${q.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
+    qel.innerHTML = `<div class="qz-k"><span>${q.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
       + `<div class="qz-r">${ok ? `✅ 정답! 보너스 +${R.quiz[0]} XP, +${R.quiz[1].toLocaleString()}원` : '❌ 아쉬워요. 정답:'} <span>${q.opts[q.ans]}</span></div><div class="qz-s">근거: ${q.src}</div>`;
     qT = setTimeout(closeQuiz, 3200);
     return ok;
@@ -3541,7 +3538,7 @@ body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도�
     const q = qz.make(c, rnd);
     if (!q) return null;
     quiz = q;
-    qel.innerHTML = `<button type="button" class="qz-x" data-i="-1" aria-label="퀴즈 넘기기 (Esc)">✕</button><div class="qz-k">🧠 <span>${c.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
+    qel.innerHTML = `<button type="button" class="qz-x" data-i="-1" aria-label="퀴즈 넘기기 (Esc)">✕</button><div class="qz-k"><span>${c.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
       + `<div class="qz-o">${q.opts.map((o, i) => `<button type="button" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join('')}</div>`
       + `<div class="qz-f"><span class="qz-h">1, 2, 3 키로 답, Esc 넘기기</span><button type="button" data-off="1">퀴즈 그만 보기</button></div>`;
     qel.onclick = e => {
@@ -4434,7 +4431,7 @@ body.photo-mode #view-hint{display:none}`;
     b.innerHTML = `<b id="jc-title">${exported ? '📤 여정 코드 (직접 골라 복사하세요)' : '📥 여정 코드 붙여 넣기'}</b><textarea rows="5" spellcheck="false" aria-label="여정 코드"></textarea>`
       + '<div class="jc-msg" role="alert"></div><div class="jc-btns"><button type="button" data-m="merge">합치기</button><button type="button" data-m="replace">덮어쓰기</button><button type="button" data-m="close">닫기</button></div>';
     if (!D.getElementById?.('journey-code-css')) { const cs = D.createElement('style'); cs.id = 'journey-code-css'; cs.textContent = '#journey-code button{font:inherit;margin:4px 6px 0 0;padding:5px 12px;border-radius:8px;border:1px solid #60a5fa66;background:#1d4ed8cc;color:#fff;cursor:pointer}#journey-code button:focus-visible,#journey-code textarea:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}#journey-code .jc-msg{min-height:1.4em;color:#fde68a}body.ui-z #journey-code{scale:var(--uiz);transform-origin:50% 0}'; D.head?.appendChild?.(cs); }
-    Object.assign(b.style, { position: 'fixed', left: '50%', top: '30%', transform: 'translateX(-50%)', zIndex: 60, width: 'min(440px,90vw)', padding: '12px', borderRadius: '12px', background: 'rgba(20,24,32,.95)', color: '#fff', font: '13px/1.45 sans-serif' });
+    Object.assign(b.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 60, width: 'min(440px,90vw)', color: '#fff', font: '13px/1.45 sans-serif' });
     D.body.appendChild(b);
     const ta = b.querySelector?.('textarea'), msg = b.querySelector?.('.jc-msg');
     if (ta) { Object.assign(ta.style, { width: '100%', boxSizing: 'border-box', margin: '6px 0', font: '12px monospace', wordBreak: 'break-all' }); ta.value = prefill; }

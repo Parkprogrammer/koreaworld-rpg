@@ -31,42 +31,112 @@ function tank(G, cy, z0, z1, r, col, part) {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], B[i], B[j]); tri(A[i], B[j], A[j]); }
   for (let i = 1; i + 1 < n; i++) { tri(A[0], A[i + 1], A[i]); tri(B[0], B[i], B[i + 1]); }
 }
-const DK = [.05, .055, .06], GR = [.22, .23, .24], WH = [.86, .87, .88], GL = [.08, .1, .12], LAMP = [1, .95, .8], WIN = [.55, .5, .38];
-// 대차 2개(바퀴 쪽은 짙은 상자): 가운데 z ±b
-const bogies = (G, b, part) => { for (const z of [-b, b]) { box(G, 0, 0, z, 2.3, .85, 2.8, DK, part); for (const s of [-1, 1]) box(G, s * .95, .05, z, .12, .6, 2.2, GR, part); } };
-// 객차 몸통: 길이 L, 몸통 색, 창 띠(밤에 빛남), 아래 띠
-function coach(G, part, L, body, stripe) {
-  box(G, 0, .95, 0, 3.0, 2.85, L - .6, body, part); box(G, 0, 3.8, 0, 2.6, .25, L - 1.2, GR, part);
-  for (const s of [-1, 1]) {
-    box(G, s * 1.51, 2.05, 0, .03, .78, L - 3.2, GL, part); box(G, s * 1.515, 2.12, 0, .02, .62, L - 3.6, WIN, part, 1);
-    box(G, s * 1.51, 1.3, 0, .03, .22, L - .8, stripe, part);
-    for (const z of [-(L / 2 - 1.4), L / 2 - 1.4]) box(G, s * 1.515, 1.0, z, .02, 2.0, .9, GL, part);
+const DK = [.05, .055, .06], GR = [.22, .23, .24], WH = [.86, .87, .88], GL = [.08, .1, .12], LAMP = [1, .95, .8], WIN = [.3, .29, .25];
+// 2026-12-19 차체를 단면 잇기(loft)로: 아래로 살짝 오므린 옆면, 둥근 지붕(타원 4조각), 띠는 면마다 색칠하고 창,출입문은 옆면에 붙인 판(꼭짓점 8000개 안).
+// 치수(추정 포함): KTX 동력차 22.7 x 2.81 x 4.1 m(코 6.5 m), KTX 객차 18.7 x 2.9 x 3.5, 무궁화 객차 23.5 x 3.18 x 3.95,
+//   디젤 기관차 19.5 x 3.1 x 4.2, 광역전철 19.5 x 3.12 x 3.8(바닥 1.13). 높이는 레일 윗면 기준. 바퀴 지름 0.86 m.
+const tri3 = (G, a, b, c, col, part, e = 0) => { G.p.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) { G.c.push(...col); G.k.push(part); G.e.push(e); } };
+// 단면(반시계, +z에서 봄): 아래 폭 hb, 옆 hw, 옆면 아래 y0, 지붕 시작 yr, 꼭대기 h, 옆면 가르는 높이 cuts
+function profile(hw, y0, yr, h, cuts = []) {
+  const R = [[hw - .1, y0], [hw, y0 + .3], ...cuts.filter(y => y > y0 + .3 && y < yr).sort((a, b) => a - b).map(y => [hw, y]), [hw, yr]];
+  for (const t of [.45, .9, 1.25]) R.push([hw * cos(t) ** .7, yr + (h - yr) * sin(t)]);
+  const L = R.map(([x, y]) => [-x, y]).reverse();
+  return [...R, [0, h], ...L];
+}
+// 단면 고리를 z 자리마다 이음: ring(z) -> [[x, y], ...] (같은 개수), paint(x, y, z) -> [색, 발광]
+function loft(G, part, zs, ring, paint, caps = [DK, DK]) {
+  const R = zs.map(z => ring(z).map(([x, y]) => [x, y, z])), n = R[0].length;
+  for (let i = 1; i < R.length; i++) for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n, A = R[i - 1], B = R[i], m = [(A[k][0] + A[j][0] + B[k][0] + B[j][0]) / 4, (A[k][1] + A[j][1] + B[k][1] + B[j][1]) / 4, (A[k][2] + B[k][2]) / 2];
+    const [col, e] = paint(...m);
+    tri3(G, A[k], A[j], B[j], col, part, e); tri3(G, A[k], B[j], B[k], col, part, e);
   }
-  for (const z of [-(L / 2 - .15), L / 2 - .15]) box(G, 0, 1.0, z, 1.4, 2.4, .3, DK, part);
+  for (const [ri, flip, col] of [[0, true, caps[0]], [R.length - 1, false, caps[1]]]) {
+    const Q = R[ri], c = Q.reduce((s, q) => [s[0] + q[0] / n, s[1] + q[1] / n, s[2] + q[2] / n], [0, 0, 0]);
+    if (col) for (let k = 0; k < n; k++) { const j = (k + 1) % n; flip ? tri3(G, c, Q[j], Q[k], col, part) : tri3(G, c, Q[k], Q[j], col, part); }
+  }
+}
+// 바깥(x 부호 s)을 보는 판: 옆면 x에서 y0~y1, z0~z1 (뒤집힌 삼각형은 감기 방향을 바꿈)
+function plateX(G, s, x, y0, y1, z0, z1, col, part, e = 0) {
+  const a = [x, y0, z0], b = [x, y0, z1], c = [x, y1, z1], d = [x, y1, z0];
+  if (s > 0) { tri3(G, a, c, b, col, part, e); tri3(G, a, d, c, col, part, e); } else { tri3(G, a, b, c, col, part, e); tri3(G, a, c, d, col, part, e); }
+}
+// 바깥을 보는 6각 바퀴 판(가운데 x, y, z, 반지름 r)
+function wheelX(G, s, x, y, z, r, col, part) {
+  const P = Array.from({ length: 6 }, (_, i) => [x, y + r * sin(i * PI / 3), z + r * cos(i * PI / 3)]);
+  for (let i = 1; i < 5; i++) s > 0 ? tri3(G, P[0], P[i], P[i + 1], col, part) : tri3(G, P[0], P[i + 1], P[i], col, part);
+}
+// 대차 2개(가운데 z ±b): 옆에서 보이는 것만 그림(밑은 그늘): 대차 틀 판, 2축 바퀴 판, 틀 사이 짙은 판
+const bogies = (G, b, part, r = .43) => {
+  for (const z of [-b, b]) for (const s of [-1, 1]) {
+    plateX(G, s, s * .78, .1, .95, z - 1.9, z + 1.9, DK, part);
+    for (const dz of [-1.25, 1.25]) wheelX(G, s, s * .9, r, z + dz, r, [.16, .16, .17], part);
+    plateX(G, s, s * 1.0, .25, .62, z - 1.45, z + 1.45, GR, part);
+  }
+};
+// 객차: 길이 L, 폭 W, 지붕 h, 몸통 색, 창 띠 색, 아래 띠
+function coach(G, part, L, W, h, body, band, stripe) {
+  const y0 = 1.0, yr = h - .5, w0 = 1.75, w1 = 2.55, n = Math.round((L - 2.2) / 1.9), pitch = (L - 2.2) / n, pil = .4, cuts = [1.32, 1.46, w0, w1], P = profile(W / 2, y0, yr, h, cuts);
+  loft(G, part, [-L / 2, -L / 2 + 1.05, L / 2 - 1.05, L / 2], () => P, (x, y, z) => {
+    if (y > yr) return [GR, 0];
+    if (abs(z) > L / 2 - 1.05 && y < w1) return [GL, 0]; // 출입문
+    if (y > w0 && y < w1) return [band, 0];
+    if (y > 1.32 && y < 1.46) return [stripe, 0];
+    return [body, 0];
+  });
+  // 창 칸(기둥 폭 pil만큼 띠 색이 남음)
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = -L / 2 + 1.1 + i * pitch; plateX(G, s, s * (W / 2 + .006), w0 + .06, w1 - .06, a + pil / 2, a + pitch - pil / 2, WIN, part, 1); }
+  for (const z of [-(L / 2 + .05), L / 2 + .05]) box(G, 0, 1.0, z, 1.4, 2.3, .3, DK, part);
   bogies(G, L / 2 - 3.2, part);
 }
-// 0 KTX 동력차(22 m): 앞 6 m를 6조각으로 좁고 낮게 깎은 코, 운전석 유리, 전조등
+const abs = Math.abs;
+// 0 KTX 동력차: 몸통 16 m + 코 6.5 m(폭,높이를 줄여 낮고 둥근 끝), 운전석 유리, 전조등, 지붕 집전기
 function ktxPower(G) {
-  const p = 0, L = 22, nose = 6, body = WH, band = [.16, .22, .34];
-  box(G, 0, .95, -(nose / 2), 2.95, 2.9, L - nose, body, p); box(G, 0, 3.85, -2, 1.6, .25, 9, GR, p);
-  for (const s of [-1, 1]) { box(G, s * 1.49, 1.25, -(nose / 2), .03, .35, L - nose, band, p); box(G, s * 1.49, 2.1, -6.5, .03, .5, 3, GL, p); }
-  for (let i = 0; i < 6; i++) { const t = (i + .5) / 6, z = L / 2 - nose + i + .5, h = 2.9 * (1 - .62 * t * t), w = 2.95 * (1 - .4 * t * t); box(G, 0, .95, z, w, h, 1.02, body, p); if (i === 1 || i === 2) box(G, 0, .95 + h - .55, z, w * .8, .5, 1.04, GL, p); }
-  for (const s of [-.55, .55]) box(G, s, 1.15, L / 2 - .2, .32, .18, .1, LAMP, p, 1);
-  box(G, 0, .55, L / 2 - .5, 2.1, .45, 1.2, band, p);
-  bogies(G, 7, p);
+  const p = 0, L = 22, nose = 6.5, W = 2.81, h = 4.05, y0 = .95, yr = 3.45, body = WH, band = [.13, .2, .36], zb = L / 2 - nose;
+  const P = profile(W / 2, y0, yr, h, [1.2, 1.38, 2.0, 2.6]);
+  const zs = [-L / 2, -L / 2 + 1.2, -7.2, -5.6, zb - 2, zb]; for (let i = 1; i <= 5; i++) zs.push(zb + nose * (1 - (1 - i / 5) ** 1.15));
+  const sc = z => { const t = max(0, (z - zb) / nose); return [1 - .5 * t ** 2.2, 1 - .72 * t ** 1.5]; };
+  loft(G, p, zs, z => { const [sx, sy] = sc(z); return P.map(([x, y]) => [x * sx, y0 + (y - y0) * sy]); }, (x, y, z) => {
+    const t = max(0, (z - zb) / nose), [, sy] = sc(z), yl = y0 + (y - y0) / sy; // 원래 높이로 되돌려 띠를 고른다
+    if (t > .12 && t < .55 && yl > 2.45 && yl < 3.6) return [GL, 0];
+    if (t > .9 && yl > 1.1 && yl < 1.5) return [LAMP, 1];
+    if (yl > yr && t < .1) return [GR, 0];
+    if (t < .05 && z > -7.4 && z < -5.4 && yl > 2.0 && yl < 2.6) return [GL, 0];
+    if (yl > 1.2 && yl < 1.38) return [band, 0];
+    if (t < .12 && yl > 2.0 && yl < 2.6 && z < zb - .5) return [band, 0];
+    return [body, 0];
+  }, [DK, null]);
+  box(G, 0, h, -2.5, .5, .25, .8, GR, p); beam(G, [0, h + .25, -2.5], [0, h + .9, -1.3], .06, GR, p); beam(G, [0, h + .9, -1.3], [0, h + .95, -.2], .05, GR, p);
+  bogies(G, 6.5, p, .46);
 }
-// 2 디젤 기관차(19.5 m): 양쪽 운전석, 앞 노란 띠, 지붕 기관 덮개, 전조등
+// 굵기 t인 네모 막대(a에서 b)
+function beam(G, a, b, t, col, part) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hypot(d[0], d[1], d[2]) || 1, u = d.map(v => v / l);
+  const up = abs(u[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s = [u[1] * up[2] - u[2] * up[1], u[2] * up[0] - u[0] * up[2], u[0] * up[1] - u[1] * up[0]], sl = hypot(...s);
+  const S = s.map(v => v / sl * t / 2), V = [u[1] * S[2] - u[2] * S[1], u[2] * S[0] - u[0] * S[2], u[0] * S[1] - u[1] * S[0]].map(v => v / (t / 2) * t / 2);
+  const C = (q, i, j) => [q[0] + i * S[0] + j * V[0], q[1] + i * S[1] + j * V[1], q[2] + i * S[2] + j * V[2]];
+  const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let k = 0; k < 4; k++) { const [i, j] = sq[k], [i2, j2] = sq[(k + 1) % 4]; tri3(G, C(a, i, j), C(a, i2, j2), C(b, i2, j2), col, part); tri3(G, C(a, i, j), C(b, i2, j2), C(b, i, j), col, part); }
+}
+// 2 디젤 기관차: 양쪽 운전실, 앞 노란 띠, 지붕 기관 덮개, 전조등, 옆 환기창
 function loco(G) {
-  const p = 2, L = 19.5, body = [.12, .17, .27], yel = [.85, .62, .06];
-  box(G, 0, 1.05, 0, 3.0, 3.0, L - .4, body, p); box(G, 0, 4.05, 0, 2.2, .3, 9, [.16, .17, .19], p);
-  for (const z of [-(L / 2 - .25), L / 2 - .25]) { const s = Math.sign(z); box(G, 0, 2.5, z + s * .02, 2.6, .8, .04, GL, p); box(G, 0, 1.25, z + s * .03, 3.0, .4, .04, yel, p); for (const x of [-.8, .8]) box(G, x, 1.85, z + s * .05, .3, .2, .06, LAMP, p, s > 0 ? 1 : 0); }
-  for (const s of [-1, 1]) { box(G, s * 1.51, 2.45, 7.6, .03, .7, 1.6, GL, p); box(G, s * 1.51, 2.45, -7.6, .03, .7, 1.6, GL, p); box(G, s * 1.51, 1.5, 0, .03, .25, 12, yel, p); }
-  bogies(G, 6.2, p);
+  const p = 2, L = 19.5, W = 3.1, h = 4.1, y0 = 1.05, yr = 3.75, body = [.12, .17, .27], yel = [.85, .62, .06];
+  const P = profile(W / 2, y0, yr, h, [1.4, 1.62, 2.1, 2.85]);
+  loft(G, p, [-L / 2, -L / 2 + 1.0, -L / 2 + 2.9, -5, 5, L / 2 - 2.9, L / 2 - 1.0, L / 2], () => P, (x, y, z) => {
+    if (y > yr) return [[.16, .17, .19], 0];
+    if (abs(z) > L / 2 - 2.9 && abs(z) < L / 2 - 1.0 && y > 2.1 && y < 2.85) return [GL, 0];
+    if (abs(z) < 5 && y > 2.1 && y < 2.85) return [[.08, .1, .14], 0];
+    if (y > 1.4 && y < 1.62) return [yel, 0];
+    return [body, 0];
+  }, [body, body]);
+  for (const z of [-(L / 2 + .01), L / 2 + .01]) { const sg = Math.sign(z); box(G, 0, 2.45, z, 2.4, .75, .04, GL, p); box(G, 0, 1.3, z, 3.0, .35, .04, yel, p); for (const x of [-.85, .85]) box(G, x, 1.85, z + sg * .02, .3, .2, .06, LAMP, p, sg > 0 ? 1 : 0); box(G, 0, .6, z - sg * .3, 2.9, .45, .6, DK, p); }
+  box(G, 0, h - .05, 0, 2.0, .3, 9, [.16, .17, .19], p);
+  bogies(G, 6.2, p, .5);
 }
 // 4 컨테이너 화차(14 m): 낮은 골격 + 40피트 컨테이너(흰색, 인스턴스 색이 칠함)
 function wagonBox(G) {
   const p = 4; box(G, 0, .9, 0, 2.6, .3, 13.6, DK, p); box(G, 0, 1.2, 0, 2.44, 2.6, 12.2, [.95, .95, .95], p);
-  for (const s of [-1, 1]) for (let i = 0; i <= 10; i++) box(G, s * 1.225, 1.25, -5.9 + i * 1.18, .02, 2.5, .08, [.72, .72, .72], p);
+  for (const s of [-1, 1]) for (let i = 0; i <= 10; i++) { const z = -5.9 + i * 1.18; plateX(G, s, s * 1.226, 1.25, 3.75, z - .05, z + .05, [.72, .72, .72], p); }
   bogies(G, 4.6, p);
 }
 // 5 시멘트 탱크 화차(14 m): 골격 + 회색 8각 탱크 + 위 투입구
@@ -75,19 +145,28 @@ function wagonTank(G) {
   for (const z of [-3, 0, 3]) box(G, 0, 3.85, z, .7, .2, .7, [.45, .46, .46], p);
   bogies(G, 4.6, p);
 }
-// 6 광역전철 전동차(19.5 m, 스테인리스): 한쪽 4개 출입문, 창 띠, 파란 띠(일반 색, 특정 운영사 도장 아님), 양 끝 운전창(앞뒤 같은 차를 뒤집어 씀)
+// 6 광역전철 전동차(19.5 m, 스테인리스): 한쪽 4개 출입문(1.3 m), 문 사이 창, 파란 띠(일반 색, 특정 운영사 도장 아님), 양 끝 운전창(앞뒤 같은 차를 뒤집어 씀)
 function emu(G) {
-  const p = 6, L = 19.5, body = [.76, .77, .78];
-  box(G, 0, .95, 0, 3.1, 2.8, L - .4, body, p); box(G, 0, 3.8, 0, 2.6, .2, L - 1.4, GR, p);
+  const p = 6, L = 19.5, W = 3.12, h = 3.8, y0 = 1.0, yr = 3.35, body = [.76, .77, .78], blue = [.12, .32, .62], w0 = 1.95, w1 = 2.75;
+  const P = profile(W / 2, y0, yr, h, [1.3, 1.45, w0, w1, 3.0]), doors = Array.from({ length: 4 }, (_, i) => -L / 2 + 2.3 + i * (L - 4.6) / 3);
+  loft(G, p, [-L / 2, -L / 2 + .9, L / 2 - .9, L / 2], () => P, (x, y, z) => {
+    if (y > yr) return [GR, 0];
+    if (abs(z) > L / 2 - .9) return [y > w0 && y < w1 ? GL : body, 0];
+    if (y > 1.3 && y < 1.45) return [blue, 0];
+    return [body, 0];
+  }, [body, body]);
+  // 옆판: 출입문(회색 판 + 문 창), 문 사이 창 2칸, 끝 창
+  const xs = W / 2 + .006, win = (s, z0, z1) => plateX(G, s, s * xs, w0 + .05, w1 - .05, z0, z1, WIN, p, 1);
   for (const s of [-1, 1]) {
-    box(G, s * 1.56, 2.1, 0, .03, .8, L - 2.4, GL, p); box(G, s * 1.565, 2.15, 0, .02, .64, L - 2.8, WIN, p, 1);
-    box(G, s * 1.56, 1.35, 0, .03, .2, L - .6, [.12, .32, .62], p);
-    for (let i = 0; i < 4; i++) box(G, s * 1.565, 1.05, -L / 2 + 2.3 + i * (L - 4.6) / 3, .02, 2.0, 1.3, GL, p);
+    for (const d of doors) { plateX(G, s, s * xs, y0 + .1, 3.0, d - .65, d + .65, [.62, .63, .64], p); plateX(G, s, s * (xs + .004), w0, w1, d - .6, d - .05, GL, p); plateX(G, s, s * (xs + .004), w0, w1, d + .05, d + .6, GL, p); }
+    for (let i = 0; i < 3; i++) { const a = doors[i] + .85, b = doors[i + 1] - .85, m = (a + b) / 2; win(s, a, m - .15); win(s, m + .15, b); }
+    win(s, -L / 2 + 1.05, doors[0] - .8); win(s, doors[3] + .8, L / 2 - 1.05);
   }
-  for (const z of [-(L / 2 - .2), L / 2 - .2]) { const sg = Math.sign(z); box(G, 0, 2.3, z + sg * .02, 2.4, .9, .04, GL, p); box(G, 0, 1.3, z + sg * .03, 2.8, .25, .04, [.12, .32, .62], p); }
+  for (const z of [-(L / 2 + .01), L / 2 + .01]) { const sg = Math.sign(z); box(G, 0, 2.15, z, 2.5, .85, .04, GL, p); box(G, 0, 1.3, z, 2.9, .2, .04, blue, p); for (const x of [-1.0, 1.0]) box(G, x, 1.7, z + sg * .01, .25, .14, .04, LAMP, p, sg > 0 ? 1 : 0); }
+  box(G, 0, h - .02, 4.5, .6, .2, 1.2, GR, p); beam(G, [0, h + .18, 4.5], [0, h + .7, 5.2], .05, GR, p); beam(G, [0, h + .7, 5.2], [0, h + .72, 5.9], .05, GR, p);
   bogies(G, L / 2 - 3.2, p);
 }
-const CARS = [ktxPower, (G) => coach(G, 1, 18.7, WH, [.16, .22, .34]), loco, (G) => coach(G, 3, 23.5, [.78, .75, .66], [.36, .07, .06]), wagonBox, wagonTank, emu];
+const CARS = [ktxPower, (G) => coach(G, 1, 18.7, 2.9, 3.5, WH, [.13, .2, .36], [.13, .2, .36]), loco, (G) => coach(G, 3, 23.5, 3.18, 3.95, [.78, .75, .66], [.42, .4, .36], [.36, .07, .06]), wagonBox, wagonTank, emu];
 const LEN = [22, 18.7, 19.5, 23.5, 14, 14, 19.5], GAP = .8;
 const SPEC = { ktx: { v: 42, cars: [0, 1, 1, 1, 1, 1, 1, -1] }, mugunghwa: { v: 28, cars: [2, 3, 3, 3, 3, 3] }, freight: { v: 19, cars: [2, 4, 4, 5, 4, 4, 5, 5, 4, 4, 5] },
   // 광역전철 6량(뒤 차는 ~6 = -7로 뒤집음), 최고 25 m/s(90 km/h, 추정), 기동가속도 3.0 km/h/s(기존 전동차 규격, 한국철도학회 JAKO201504641501078)

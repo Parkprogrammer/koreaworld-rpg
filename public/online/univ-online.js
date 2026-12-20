@@ -34,8 +34,6 @@ export function createOnline(g) {
 #mp-chat form{display:none;margin-top:6px;pointer-events:auto}#mp-chat.open form{display:flex;gap:6px}
 #mp-chat input{flex:1;background:rgba(2,6,23,.9);border:1px solid #475569;color:#fff;border-radius:8px;padding:6px 9px;font:inherit}
 #mp-chat button{background:#2563eb;border:0;color:#fff;border-radius:8px;padding:6px 10px;font:inherit}
-#mp-panel .inv{display:flex;gap:6px;margin:6px 0}#mp-panel .inv[hidden]{display:none}#mp-panel .inv input{font-size:11.5px;color:#93c5fd}
-body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:70vh;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #mp-panel .emo{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}#mp-panel .emo button{font-size:18px;padding:3px 7px}
 #mp-race{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:58;background:rgba(124,45,18,.9);color:#fff;border-radius:12px;padding:6px 14px;font:700 14px/1.4 Pretendard Variable,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);pointer-events:none}#mp-race[hidden]{display:none}
 @media (max-width:700px){#mp-chat{bottom:200px}}` }));
@@ -43,24 +41,27 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
   // ───────── 패널, 채팅 UI ─────────
   const panel = el('div', null, null, D.body); panel.id = 'mp-panel'; panel.hidden = true;
   const h3 = el('h3', null, null, panel), title = el('span', null, '🌐 함께하기', h3), xBtn = el('button', 'x', '✕', h3);
+  xBtn.ariaLabel = '닫기';
   const info = el('div', 'sub', '', panel);
   const nameRow = el('div', 'row', null, panel); el('span', 'sub', '내 이름', nameRow);
-  const nameIn = el('input', null, null, nameRow); nameIn.maxLength = 12; nameIn.placeholder = '서울여행자';
+  const nameIn = el('input', null, null, nameRow); nameIn.ariaLabel = '내 이름'; nameIn.maxLength = 12; nameIn.placeholder = '서울여행자';
   const nameOk = el('button', 'b', '바꾸기', nameRow);
   const who = el('ul', 'who', null, panel);
-  const actRow = el('div', 'row', null, panel);
-  const inviteB = el('button', 'b go', '🔗 친구 초대', actRow), chatB = el('button', 'b', '💬 채팅 (Enter)', actRow), outB = el('button', 'b out', '나가기', actRow);
+  const actRow = el('div', 'row actions', null, panel);
+  const inviteB = el('button', 'b go', '친구 초대', actRow), chatB = el('button', 'b', '채팅', actRow), outB = el('button', 'b out', '나가기', actRow);
   inviteB.title = '초대 링크를 보내면 친구가 열자마자 같은 채널로 들어옵니다';
   const invRow = el('div', 'inv', null, panel), invIn = el('input', null, null, invRow); invRow.hidden = true; invIn.readOnly = true;
+  invIn.ariaLabel = '초대 링크';
   invIn.onkeydown = e => e.stopPropagation(); invIn.onfocus = () => invIn.select();
   const emoRow = el('div', 'emo', null, panel);
   EMOTES.forEach(([ico, t], i) => { const b = el('button', 'b', ico, emoRow); b.title = `${t} (${i + 1})`; b.onclick = () => emote(i); });
-  const funRow = el('div', 'row', null, panel), raceB = el('button', 'b go', '🏁 같이 달리기', funRow), rideOff = el('button', 'b', '🚪 내리기', funRow);
+  const funRow = el('div', 'row', null, panel), raceB = el('button', 'b go', '같이 달리기', funRow), rideOff = el('button', 'b', '내리기', funRow);
   raceB.title = '지도에서 정한 목적지(없으면 앞쪽 900m 도로)까지 2분 경주. 같은 방 모두에게 결승점이 보입니다.'; rideOff.hidden = true;
   raceB.onclick = () => startRace(); rideOff.onclick = () => stopRide(true);
   const raceBar = el('div', null, null, D.body); raceBar.id = 'mp-race'; raceBar.hidden = true;
-  el('div', 'sub', '숫자 1~8 감정표현, Enter 채팅. 친구가 운전 중이면 같이 타기로 옆자리에 탑니다. 함께하기 버튼을 다시 누르면 혼자 하기로 돌아갑니다.', panel);
+
   const chatBox = el('div', null, null, D.body); chatBox.id = 'mp-chat'; chatBox.hidden = true;
+  const chatHeader = el('div', 'chat-title', '채널 대화', chatBox);
   const log = el('div', 'log', null, chatBox), form = el('form', null, null, chatBox), chatIn = el('input', null, null, form), sendB = el('button', null, '보내기', form);
   chatIn.maxLength = 200; chatIn.placeholder = '메시지 (Enter 보내기, Esc 닫기)'; sendB.type = 'submit';
   const logLine = (name, text, color, sys) => {
@@ -69,7 +70,9 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
     while (log.children.length > 8) log.firstChild.remove();
     setTimeout(() => d.classList.add('old'), 9000);
   };
-  const openChat = () => { if (state !== 'online') return; chatBox.classList.add('open'); for (const k of [...(keys || [])]) keys.delete(k); chatIn.focus(); };
+  const chatClose = el('button', 'x', '닫기', chatHeader);
+  chatClose.onclick = () => closeChat();
+  const openChat = () => { if (state !== 'online') return; panel.hidden = true; chatBox.classList.add('open'); for (const k of [...(keys || [])]) keys.delete(k); chatIn.focus(); };
   const closeChat = () => { chatBox.classList.remove('open'); chatIn.blur(); };
   form.onsubmit = e => { e.preventDefault(); const t = chatIn.value.trim(); if (t) say(t); chatIn.value = ''; closeChat(); };
   chatIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); };
@@ -84,10 +87,12 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
   chatB.onclick = () => { panel.hidden = true; openChat(); };
   // 친구 초대: 폰은 공유 시트, PC는 클립보드에 복사. 둘 다 안 되면 패널 안에 링크를 펼쳐 직접 복사하게 한다
   inviteB.onclick = async () => {
+    if (state !== 'online') return;
     const url = inviteUrl(), touch = D.body.classList.contains('mb-touch');
-    if (touch && navigator.share) { try { await navigator.share({ title: 'KO-OP', text: '같은 서울에서 만나요! 링크를 열면 바로 같은 채널로 들어와요.', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); toast?.('🔗 초대 링크를 복사했어요. 친구가 열면 같은 채널로 바로 들어와요'); invRow.hidden = true; return; } catch {}
-    invIn.value = url; invRow.hidden = false; invIn.focus(); toast?.('🔗 아래 링크를 복사해 친구에게 보내 주세요');
+    if (touch && navigator.share) { try { await navigator.share({ title: 'KO-OP', text: window.__i18n?.on ? 'Join my channel in KO-OP!' : 'KO-OP에서 같은 채널로 만나요!', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); toast?.('초대 링크를 복사했어요.'); invRow.hidden = true; return; } catch {}
+    if (state !== 'online' || url !== inviteUrl()) return;
+    invIn.value = url; invRow.hidden = false; invIn.focus(); toast?.('초대 링크를 선택해 복사해 주세요.');
   };
   outB.onclick = () => { leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 혼자 하기로 돌아왔어요'); };
   nameOk.onclick = () => { const n = nameIn.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12); if (!n) return; PP().set?.({ name: n }); if (n !== myName) join(roomKey, n); };
@@ -96,16 +101,25 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
   // ───────── 연결 상태 ─────────
   let socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0;
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
-  let peopleBtn = null;
   const updateBtn = () => {
+    chatBox.hidden = state !== 'online';
+    if (chatBox.hidden && chatBox.classList.contains?.('open')) closeChat();
     if (!btn) return;
     const on = state === 'online', conn = state === 'connecting';
-    btn.textContent = on ? `🟢 함께하기 ${peers.size + 1}명` : conn ? '🟡 연결 중' : '🌐 함께하기';
-    btn.style.background = on ? 'rgba(22,163,74,.85)' : conn ? 'rgba(202,138,4,.85)' : '';
-    btn.title = on || conn ? '함께하기 끄기' : '함께하기 켜기: 누르면 바로 채널에 들어갑니다';
-    if (peopleBtn) peopleBtn.hidden = !on;
-    const mb = D.getElementById('mb-net');
-    if (mb) { mb.dataset.st = on ? 'on' : conn ? 'conn' : 'off'; if (on) mb.dataset.n = peers.size + 1; else delete mb.dataset.n; mb.title = on ? '함께하기 접속자, 초대, 나가기' : btn.title; }
+    const status = on ? 'on' : conn ? 'conn' : 'off';
+    const label = on ? '함께하기 접속자, 초대, 나가기' : conn ? '연결 취소' : '함께하기 켜기: 누르면 바로 채널에 들어갑니다';
+    for (const b of [btn, D.getElementById('mb-net')]) {
+      if (!b) continue;
+      if (b.dataset.st !== status) {
+        b.dataset.st = status;
+        b.title = label;
+        b.setAttribute('aria-label', label);
+      }
+      if (on) {
+        const count = String(peers.size + 1);
+        if (b.dataset.n !== count) b.dataset.n = count;
+      } else delete b.dataset.n;
+    }
   };
   const send = o => { if (socket?.readyState === 1) { try { socket.send(JSON.stringify(o)); return true; } catch {} } return false; };
 
@@ -292,6 +306,7 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
     if (socket) { socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null; if (socket.readyState < 2) socket.close(); }
     if (chat) { chat.onclose = null; try { chat.close(); } catch {} }
     socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; stopRide(); endRace();
+    invRow.hidden = true; invIn.value = '';
     if (!keepPeers) for (const e of [...peers.values()]) dropPeer(e);
     updateBtn(); renderPanel();
   }
@@ -314,7 +329,7 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
         for (const o of m.players || []) { const e = peers.get(o.id); if (!e && o.id !== myId) (makePeer(o)).quiet = !first; }
         onState(m.players); publish(0, true); connectChat(); send({ t: 'visible', value: !D.hidden });
         if (first) {
-          toast?.(peers.size ? `🌐 함께하기 연결! 방 ${roomKey}, ${peers.size + 1}명` : '🌐 함께하기 연결! 아직 혼자예요. 🔗 친구 초대로 링크를 보내 보세요');
+          toast?.(peers.size ? `🌐 함께하기 연결! 방 ${roomKey}, ${peers.size + 1}명` : '🌐 함께하기 연결! 아직 혼자예요. 친구 초대로 링크를 보내 보세요');
           logLine('', `🌐 방 ${roomKey}에 들어왔어요. Enter로 채팅`, '', true);
           if (!saved.seen) { remember({ seen: 1 }); panel.hidden = false; }   // 처음 한 번은 접속자와 초대 단추가 있는 창을 열어 다음 할 일을 보여 준다
         }
@@ -339,13 +354,15 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
   D.addEventListener('visibilitychange', () => send({ t: 'visible', value: !D.hidden }));
   addEventListener('pagehide', () => { if (state !== 'offline') { const on = saved.on; leave(); remember({ on }); } });
 
-  const inviteUrl = () => { const u = new URL(location.href); u.search = ''; u.searchParams.set('room', roomKey); u.searchParams.set('autojoin', '1'); return u.toString(); };
+  const inviteUrl = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', roomKey); u.searchParams.set('autojoin', '1'); return u.toString(); };
   function renderPanel() {
     if (panel.hidden) return;
     const on = state === 'online';
-    title.textContent = on ? (CHANNELS.includes(roomKey) ? `🌐 함께하기, 채널 ${CHANNELS.indexOf(roomKey) + 1}` : '🌐 함께하기, 친구 채널') : state === 'connecting' ? '🌐 연결 중' : '🌐 함께하기 (꺼짐)';
+    title.textContent = on ? (CHANNELS.includes(roomKey) ? `함께하기 · 채널 ${CHANNELS.indexOf(roomKey) + 1}` : '함께하기 · 친구 채널') : state === 'connecting' ? '🌐 연결 중' : '🌐 함께하기 (꺼짐)';
     info.textContent = on ? `지금 ${peers.size + 1}명이 같은 서울에 있어요.` : state === 'connecting' ? '서버에 붙는 중이에요.' : '버튼을 누르면 바로 다시 들어갑니다.';
     if (D.activeElement !== nameIn) nameIn.value = myName || PP().get().name || '';
+    chatB.disabled = inviteB.disabled = !on;
+    if (!on) invRow.hidden = true;
     outB.textContent = on || state === 'connecting' ? '나가기' : '접속하기';
     outB.onclick = on || state === 'connecting' ? () => { leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 혼자 하기로 돌아왔어요'); } : () => join(CHANNELS[0], nameIn.value);
     who.textContent = '';
@@ -360,7 +377,7 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
       const go = el('button', 'b', '만나러 가기', li);
       go.onclick = () => { stopRide(); const a = st.yaw + PI; teleport?.(e.x + Math.sin(a) * 3, e.z + Math.cos(a) * 3); toast?.(`🚀 ${e.name}님 곁으로 이동!`); };
     }
-    if (on && !list.length) el('li', 'sub', '아직 아무도 없어요. 초대 링크를 보내 보세요.', who);
+
     rideOff.hidden = !ride; raceB.disabled = !on || !list.length;
   }
 
@@ -511,9 +528,14 @@ body.mb-touch #mp-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:7
   // 접속자, 감정표현, 같이 타기, 같이 달리기는 옆의 👥 버튼(켜져 있을 때만 보임)으로 연다.
   function button() {
     if (state === 'offline') { join(CHANNELS[0]); return; }
+    if (state === 'online') {
+      if (chatBox.classList.contains('open')) closeChat();
+      panel.hidden = !panel.hidden;
+      renderPanel();
+      return;
+    }
     leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 함께하기를 껐어요. 혼자 하기');
   }
-  if (btn) { peopleBtn = el('button', null, '👥'); peopleBtn.id = 'mp-people'; peopleBtn.title = '함께하기 접속자, 감정표현, 같이 타기, 같이 달리기'; peopleBtn.hidden = true; btn.after(peopleBtn); peopleBtn.onclick = () => { peopleBtn.blur(); panel.hidden = !panel.hidden; renderPanel(); }; }
   updateBtn();
   return {
     join, leave, button, inviteUrl, say, openChat, emote, rideWith: id => rideWith(peers.get(id)), stopRide, startRace,
