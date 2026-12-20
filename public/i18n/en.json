@@ -9269,6 +9269,7 @@
   "{0} 아파트 단지": "{0} apartment complex",
   "{0} 골목 동네": "{0} back-alley neighbourhood",
   "{0} 시내 근무지": "{0} downtown workplace",
+  "{0} 들녘 논밭": "{0} farm fields",
   "{0} 상가 거리 근무지": "{0} shopping street workplace",
   "{0} 사무실 거리 근무지": "{0} office street workplace",
   "{0} 버스 정류장": "{0} bus stop",
@@ -15595,5 +15596,6 @@
 "🌾 농사 수입": "🌾 Farm income",
 "🌾 이번 달 농사 수입을 정리했어요": "🌾 Settled this month's farm income",
 "이번 달 농사로 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance and tax (rough) {n}, {s} went to savings and {v} moved to the living account.",
-"국기봉(돌산바위)": "Gukgibong Peak (Dolsan Rock)"
+  "국기봉(돌산바위)": "Gukgibong Peak (Dolsan Rock)",
+  "농림어업 숙련 종사자": "Skilled agricultural, forestry and fishery worker"
 }
