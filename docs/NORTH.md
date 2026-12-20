@@ -36,6 +36,10 @@ OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을
 
 Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
 
+평양 중앙광장 중심에서 북쪽으로 약 80m 걸어가면 차양 밑에서 신문을 읽거나 차를 기다리는 사람을 볼 수 있다. 옥류관과 보통문 근처에도 정류소가 있다. [거리 사진](NORTH_PHOTOS.md#stop-passengers)의 차림과 줄 서는 방향을 참고했다. 게임 시각 오전 6시부터 오후 8시 30분 전까지 정류소 76m 안에 들어가면 승객 모형을 읽는다. 의자가 표시된 다섯 곳에서만 사람이 앉는다. 승객은 별도 인구 기록이 없는 가상의 성인이다. 인원과 대기 시간은 연출이며 탑승 기능은 없다.
+
+Walk about 80 metres north from the centre of Pyongyang’s central square to see people waiting under the canopy and reading a newspaper. There are also shelters near Okryu Restaurant and Pothong Gate. [Street photographs](NORTH_PHOTOS.md#stop-passengers) informed their clothes and the direction of the queue. The figures load within 76 metres of a shelter from 06:00 until 20:30 in game time. Only the five stops with recorded benches have seated readers. These are fictional adults without population records. Crowd sizes and waiting times are illustrative. Boarding is unavailable.
+
 장소 검색에서 **곽산역**, **고읍역**을 고르면 승강장 쪽에서 역사를 바라본다. 곽산의 본관과 신호 건물은 OSM 외곽선을 따른다. 고읍은 선로 위의 역 지점만 있어서 2025년 6월과 9월, 2026년 5월 Sentinel-2 51SXD 영상의 밝은 띠와 선로 방향으로 본관의 중심과 길이를 추정했다. 지도에 `footprintEstimated`를 기록한다.
 
 Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
@@ -277,6 +281,7 @@ python "$tools/shelters.py"
 python "$tools/cycles.py"
 node "$tools/models.mjs"
 node "$tools/park-portrait.mjs"
+node "$tools/stop-passengers.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"

@@ -670,6 +670,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
+  const capitalAt=(x,z)=>meta.provinces[surf.codeAt(x,z)]==='평양시';
   const stopCells=new Set(meta.stopCells);
   let shelters,stopJob;
   function inRange(cells,x,z) {
@@ -690,7 +691,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     job.task=Promise.all([loadStops(),file('stops',job.controller.signal)])
       .then(([module,data])=>{
         if(signal.aborted || stopJob!==job)return;
-        shelters=module.shelters({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data))});
+        shelters=module.shelters({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data)),
+          capitalAt,loadWaiting:loadHeritage && (stopSignal=>Promise.all([
+            loadHeritage('north-waiting.js'),file('stop-passengers',stopSignal)
+          ]))});
         shelters.rebuild(lastX,lastZ);
       }).catch(error=>{
         if(!signal.aborted && stopJob===job)console.warn('KP shelters',error);
@@ -933,7 +937,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
     },
     has: (x, z) => !!surf.codeAt(x, z),
-    capitalAt: (x,z) => meta.provinces[surf.codeAt(x,z)] === '평양시',
+    capitalAt,
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
@@ -951,6 +955,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
+      shelters?.watch(pos,light);
       gardenWalk(pos,light,collider);
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },

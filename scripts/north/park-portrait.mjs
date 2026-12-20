@@ -22,7 +22,7 @@ function unit(v){
 
 // Build shared indexed rings and two small relative head movements. The
 // same layout also serves the photographer's bent and raised elbows.
-function party(lower=false) {
+export function portraitParts(lower=false, pigment) {
   const pos=[],tri=[],rgb=[],nod=[],turn=[];
   const ink=new T.Color(),cache=new Map();
   let offset,scale,ca,sa,head;
@@ -34,6 +34,7 @@ function party(lower=false) {
     if(head)y+=.042;
     pos.push(offset[0]+scale*(x*ca-z*sa),offset[1]+y*scale,offset[2]+scale*(x*sa+z*ca));
     if(lower)return i;
+    pigment?.(paint);
     if(!cache.has(paint))cache.set(paint,ink.setHex(paint).toArray());
     rgb.push(...cache.get(paint));
     if(!head){
@@ -103,12 +104,12 @@ function party(lower=false) {
     }
     flower(plus(h,0,0,.058),.045,ivory);
   }
-  function face(woman,wedding,photographer) {
-    const flesh=woman?peach:skin;
+  function face(woman,wedding,photographer,options={}) {
+    const flesh=options.skin??(woman?peach:skin);
     // A tapered chin, cheek line, crown and hair parting. Move ears,
     // eyebrows, hair ornaments and collar clearance with the same pivot.
     stem([0,1.337,0],[0,1.492,.015],.064,.054,flesh);
-    head=[1.437,photographer ? .044:.089,wedding ? -.21:woman ? .23:.115];
+    head=options.pose??[1.437,photographer ? .044:.089,wedding ? -.21:woman ? .23:.115];
     shape([[1.405,.037,.041,0,.046],[1.44,.073,.082,0,.024],
       [1.51,.088,.101,0,.009],[1.573,.085,.091],[1.599,.064,.069]],flesh,12);
     for(const s of both){
@@ -149,6 +150,7 @@ function party(lower=false) {
       stem([s*.009,1.52,.115],[s*.012,1.49,.115],.002,.002,coal,4);
       stem([s*.06,1.49,.107],[s*.012,1.49,.115],.002,.002,coal,4);
     }
+    options.detail?.();
     head=null;
   }
   function shoes(color) {
@@ -158,6 +160,12 @@ function party(lower=false) {
       bead([x,.019,z+.043],.064,.016,.145,sole,9,3);
     }
   }
+  return {place,vertex,rings,shape,bead,stem,panel,face,flower,bouquet,shoes,
+    data:{pos,tri,rgb,nod,turn}};
+}
+
+function party(lower=false) {
+  const {place,vertex,rings,shape,bead,stem,panel,face,flower,bouquet,shoes,data}=portraitParts(lower);
   function gown(bride) {
     const cloth=bride?silk:scarlet,base=bride?0xd6246a:0xa9142e;
     const fold=bride?0xa91956:0x84112a,lit=bride?0xf04a85:0xd82934;
@@ -277,7 +285,7 @@ function party(lower=false) {
   place(-.095,0,-.087,1.63,.99);gown(true);
   place(-.079,0,.612,1.754,1.064);jacket(false);
   place(-4.47,-.45,-.139,-1.56,1.028);jacket(true);
-  return {pos,tri,rgb,nod,turn};
+  return data;
 }
 
 // Store positions in millimetres and the change for each articulated
