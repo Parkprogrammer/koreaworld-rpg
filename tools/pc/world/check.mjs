@@ -15,8 +15,13 @@ import { replayAll, compareShifts } from './replay.mjs';
 import { collection } from '../../../public/avatar/collection.js';
 import { SCULPT } from './appearance.mjs';
 import { observe,report } from '../coverage.mjs';
+import { profile,attachDetail } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
 
-const { values: { pack, capture, source } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' } } });
+const { values: { pack, capture, source,profile:quality } } = parseArgs({ options: {
+  pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' },profile:{type:'string'}
+} });
+const budget=profile(quality??'shared');
 if (source && pack) throw Error('Choose the current source or a game pack');
 const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
@@ -38,6 +43,7 @@ try {
     if (response.status() >= 400) missed.add(new URL(response.url()).pathname);
   });
   await localOnly(page, url, external);
+  if (budget.level) await attachDetail(page,url,budget);
   await page.addInitScript(() => {
     localStorage.setItem('seoulworld.ui.v1',JSON.stringify({ guide:1 }));
   });
@@ -202,6 +208,27 @@ try {
       regions: economy.B.gus.length, week: economy.now().week };
   });
   console.log('Systems', systems);
+  if (budget.level) {
+    const minds=mindChannel(budget,page);
+    try {
+      for(let i=0;i<16;i++) {
+        await page.evaluate(()=>globalThis.__game.tick(10,1/60));
+        minds.advance(2000*i);
+        await minds.settled();
+        if (minds.stats?.thoughts) break;
+        await page.waitForTimeout(100);
+      }
+      const seen=await page.evaluate(()=>{
+        const layer=globalThis.__koopDetail,sim=globalThis.__seoulsim;
+        const onBoard=[...layer.minds].filter(([id,m])=>sim?.minds?.get(id)===m);
+        return {shown:layer.minds.size,shared:onBoard.length,
+          en:onBoard.every(([id,m])=>layer.recall(id,'What are you thinking?',true)===m.en),
+          ko:onBoard.every(([id,m])=>layer.recall(id,'무슨 생각 해요?',false)?.includes(m.line))};
+      });
+      console.log('PC resident memory',budget.name,seen,minds.stats);
+      assert.ok(seen.shown && seen.shared && seen.en && seen.ko);
+    } finally {await minds.close();}
+  }
   assert.ok(systems.stations && systems.traffic && systems.rain && systems.regions === 17 && Number.isFinite(systems.week));
   for (const name of ['quests','doors','people']) assert.equal(systems[name], 'function');
   const roomDir = mkdtempSync(join(tmpdir(),'KO-OP-interior-'));

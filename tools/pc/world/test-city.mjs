@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openPhysics } from './physics.mjs';
+import { profile } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
 import { origin } from './player.mjs';
 import { encodeFrame, frameSize, actorSize } from './protocol.mjs';
 import { localAsset, locate, targets } from './terrain.mjs';
@@ -51,6 +53,7 @@ const launch=destination?{...locate(destination.lat,destination.lon),street:true
 const label=destination?'district-'+targets.indexOf(destination):place;
 const play=await openPhysics({...launch,utcMs,city:true,quality});
 const {npc,traffic}=play.residents;
+const minds=mindChannel(profile(quality));
 const batches=new Map(),moving={citizen:new Set(),traffic:new Set()}, pending=new WeakMap();
 const models=new Set();
 let lit=0,waiting=0,started=0,signals=0,maxPeople=0,maxTraffic=0,poses=0,maxTiles=0;
@@ -106,6 +109,15 @@ try {
     return maxTiles>=1 && moving.citizen.size>0 && moving.traffic.size>0 && poses>0;
   }
   const frame=play.frame();
+  if (minds) {
+    minds.advance();
+    await minds.settled();
+    assert.equal(minds.failed,false);
+    assert.ok(minds.stats.thoughts>0,'No nearby active minds in this city');
+    assert.ok(play.detail.minds.size>0 && play.detail.minds.size<=minds.stats.hot);
+    console.log('Nearby minds',minds.stats.hot,'updates',minds.stats.updates,
+      'memories',minds.stats.memories,'meetings',minds.stats.meetings);
+  }
   if (!batchReady()) {
     const {place:area,regional,walkChains,crowdWanted,cands,rejected,hidden}=npc.countInView();
     const {x,z}=play.st.pos;
@@ -123,6 +135,7 @@ try {
     writeFileSync(join('out/pc-motion',label+'-city.kwf'),encodeFrame(frame,1,frame.frame));
   }
 } finally {
+  await minds?.close();
   npc.update=onStep;
   play.close();
   assert.equal(globalThis.__game,undefined);

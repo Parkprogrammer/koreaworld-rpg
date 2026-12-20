@@ -102,7 +102,16 @@ export function installDetail({budget,origin}) {
     if (target<limit) { stats.slowed++; if (target===0) stats.stops++; }
     return target;
   }
-  globalThis.__koopDetail=Object.freeze({budget,stats,frame,approach,
+  const minds=new Map();
+  function recall(id,text,english) {
+    const row=minds.get(id);
+    if (!row || typeof text!=='string' || text.length>56) return;
+    // Only answer a direct question about the current thought. A reply
+    // comes from witnessed events, never from a prompt or generated text.
+    if (!/^(?:(?:지금\s*)?(?:무슨|어떤)\s*생각\s*(?:중|해|하세요|중이에|하고\s*(?:있어|계세요))?(?:요|세요)?|what(?:'s| is) on your mind|what are you thinking(?: about)?)[?!. ]*$/i.test(text.trim())) return;
+    return english?row.en:'“'+row.line+'” 하는 생각이 들었어요.';
+  }
+  globalThis.__koopDetail=Object.freeze({budget,stats,frame,approach,minds,recall,
     count:(kind,count)=>kinds.has(kind)?Math.round(count*budget.cars):count});
 }
 

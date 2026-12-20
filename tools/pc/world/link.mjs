@@ -1,4 +1,5 @@
 import { profile,attachDetail } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
 import { dresser } from './dresser.mjs';
 import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
@@ -81,8 +82,9 @@ export async function installBody() {
   window.__game.residentBody={look,heights};
 }
 
-export function connect(page, folder, queue, budget, records) {
+export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
+  const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
   const edits=facialEdits(records);
   let inspectAt=0;
@@ -149,6 +151,7 @@ export function connect(page, folder, queue, budget, records) {
     // primary client owns home and shop interactions and modal decisions.
     await receive(bytes, performance.now(), ready && !frame.controlsBlocked && (!entering || !!indoor));
     if (!ready || !newSample) return null;
+    minds?.advance();
     past = frame.frame;
     if (outfits && frame.player.mode==='walk') {
       if (force || performance.now()>=inspectAt) {
@@ -169,18 +172,19 @@ export function connect(page, folder, queue, budget, records) {
     }
     return frame;
   }
-  return { tick, session, outfits, release: async () => {
+  return { tick, session, outfits, minds, release: async () => {
     try { await receive(null,Infinity); }
-    finally { await outfits?.close(); }
+    finally { await Promise.all([outfits?.close(),minds?.close()]); }
   }};
 }
 
 export async function run(args=process.argv.slice(2)) {
-  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality } } = parseArgs({ args,options: { pack: { type:'string' },
+  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality, model } } = parseArgs({ args,options: { pack: { type:'string' },
+    model:{type:'string'},
     profile:{ type:'string' },web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
     client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
-  if (web && quality!==undefined) throw Error('The browser uses its original settings');
+  if (web && (quality!==undefined || model!==undefined)) throw Error('The browser uses its original settings');
   const budget=profile(web?'shared':quality);
   const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
@@ -211,7 +215,7 @@ export async function run(args=process.argv.slice(2)) {
     if (save) console.log('로컬 인물 저장 / Local life slot',slot);
     if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
-    if (!web) stream = connect(page,folder,queue,budget,save?.rows);
+    if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
     if (target) {
       native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });

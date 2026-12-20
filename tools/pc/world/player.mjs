@@ -1,4 +1,5 @@
 import { profile } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
 import { loadPortrait } from './portrait-slot.mjs';
 import { dresser } from './dresser.mjs';
 import { facialEdits } from './appearance.mjs';
@@ -38,7 +39,7 @@ export async function drive(argv=process.argv.slice(2)) {
     editor:{type:'string'}, client:{type:'string'}, radius:{type:'string',default:'1'}, list:{type:'boolean'},
     vehicle:{type:'string',default:'sedan_c'}, weather:{type:'string',default:'clear'},
     place:{type:'string'}, lat:{type:'string'}, lon:{type:'string'}, at:{type:'string'},
-    profile:{type:'string'},portrait:{type:'string'},look:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
+    model:{type:'string'},profile:{type:'string'},portrait:{type:'string'},look:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
   }});
   const {radius,vehicle,weather,at}=values;
   const refs=await driverReferences();
@@ -80,6 +81,7 @@ export async function drive(argv=process.argv.slice(2)) {
     mkdirSync(regions);
     queue=regionQueue(regions,undefined,Number(radius));
     session=await openPhysics(args);
+    if (!values.empty) session.minds=mindChannel(budget,null,values.model);
     channel=control(session,folder,vehicle);
     const outfits=session.outfits=dresser(folder,channel.session,budget.name);
     const month=new Date(spawnAt.utcMs+9*36e5).getUTCMonth()+1;
@@ -108,6 +110,7 @@ export async function drive(argv=process.argv.slice(2)) {
       const start=performance.now();
       const packet=await channel.tick(start);
       if (packet) {
+        session.minds?.advance(start);
         if (trip && channel.connected) {
           const payment=await trip.update(packet);
           if (payment) console.log('새 발견 / Discovery',payment);
@@ -128,7 +131,7 @@ export async function drive(argv=process.argv.slice(2)) {
     process.removeListener('SIGTERM',stop);
     if (client?.exitCode===null && client.signalCode===null) client.kill();
     await channel?.release();
-    await session?.outfits?.close();
+    await Promise.all([session?.outfits?.close(),session?.minds?.close()]);
     session?.close();
     await queue?.stop().catch(()=>{});
     rmSync(folder,{recursive:true,force:true,maxRetries:3});
