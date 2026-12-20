@@ -2,7 +2,7 @@
 // from the existing Nemotron citizen pack. Work and interests use the regional
 // KO-Personas distributions. Arrival points are public stops, not real homes.
 import { sampleKoPersona } from './ko-personas.js';
-import { regionalize } from './regional-citizen.js';
+import { regionalize, localDay as local } from './regional-citizen.js';
 import { hashString } from './core.js';
 import { isRestDay } from '../lib/kr-holidays.js';
 import { varyDay } from './work-day.js';
@@ -24,7 +24,6 @@ export function createDirectory({ areas, origin }, tables, { citizens }, routine
     return adults.map(base => {
       const uuid = 'national:' + area.key + ':' + base.uuid, seed = hashString(uuid);
       // 서울 일과의 산행 행은 서울의 산(장소 표시 'hike')을 가리킨다. 지역 시민은 산 자료가 없어 이 지역의 여가 자리로 돌린다 (단순화).
-      const local = p => p?.some(r => r[3] === 'hike') ? p.map(r => r[3] === 'hike' ? [r[0], r[1], r[2], 'leisure', ...r.slice(4)] : r) : p;
       const planR = local(routines.plansRest[base.uuid]);
       const traits = sampleKoPersona(tables, { sido: area.sido, sex: base.sex, age: base.age,
         seed, employed: routines.plans[base.uuid].some(row => row[2] === 'work_focus') });

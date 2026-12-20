@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
+import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
 import { materialize } from '../../../public/npc/named-citizen.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import * as look from '../../../public/npc/core.js';
@@ -26,15 +27,40 @@ function seoulResident(raw) {
   placeStationGuide(n);
   return attachRoutine(n,routines);
 }
-let heights;
+let heights,atlas;
+function streetResident(id,rest,exam,local) {
+  if (!atlas) {
+    const raw=json('korea-atlas');
+    atlas={
+      regions:raw.regions.map(([sido,sigungu,lat,lon])=>({sido,sigungu,lat,lon})),
+      places:raw.places.map(([name,sub,kind,lat,lon])=>({name,sub,kind,lat,lon})),
+    };
+  }
+  const T=json('npc/templates');
+  look.setNpcTemplates(T);
+  const cast=createRegionalCitizens({hash:look.hashString,trait:look.npkTrait,T});
+  const citizens=people.citizens.map(seoulResident);
+  for (const entry of local??[]) {
+    const pattern=citizens.find(n=>n.uuid===entry.pattern);
+    if (pattern?.planW?.length && pattern.planR?.length && pattern.age>=20 && pattern.anchors?.home)
+      citizens.push(materialize(entry,pattern,rest));
+  }
+  for (const c of citizens)
+    c.plan=rest ? c.planR || c.planW : exam ? suneungPlan(c.planW) : c.planW;
+  const person=cast.restore(id,citizens,atlas.regions,atlas.places);
+  if (!person?.plan?.length || !person.anchors?.home) throw Error('Street citizen missing. Keep the original slot.');
+  return person;
+}
 // The character stays in the game process. Only a mesh key and a scale
 // factor enter the frame. Resolve again on open so roster updates apply.
 export function residentBody(id,utcMs,local) {
   const rest=isRestDay(utcMs);
-  const base=seoulResident(people.citizens.find(n=>n.uuid===(local?.pattern??id)));
-  if (local && (!base?.planW?.length || !base.planR?.length || base.age<20 || !base.anchors?.home || id!==local.id))
+  const street=id?.startsWith('kr:');
+  const base=!street && seoulResident(people.citizens.find(n=>n.uuid===(local?.pattern??id)));
+  if (local && !street && (!base?.planW?.length || !base.planR?.length || base.age<20 || !base.anchors?.home || id!==local.id))
     throw Error('Unknown local citizen pattern');
-  const person=local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
+  const person=street ? streetResident(id,rest,!rest && isSuneung(utcMs),local)
+    : local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
   if (base) person.plan=rest ? person.planR || person.planW : isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;
   if (!heights) {

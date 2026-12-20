@@ -38,6 +38,12 @@ export function safeHobbies(npk) {
 }
 
 // reg: { sido, sigungu, lat, lon }(지역 중심), places: [{ name, kind, lat, lon }], T: templates.json(npk, pf), hash: 문자열 → 정수, trait(n): 원래 시민의 취미 이름들
+// Seoul's mountain anchor is unavailable here. Keep the activity and timing,
+// but point the walker at the same local fallback as the nationwide picker.
+export function localDay(p) {
+  return p?.some(r => r[3] === 'hike') ? p.map(r => r[3] === 'hike' ? [r[0], r[1], r[2], 'leisure', ...r.slice(4)] : r) : p;
+}
+
 export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set()) {
   const h = hash(`${reg.sido}|${reg.sigungu}|${n.uuid}`) >>> 0, gu = reg.sigungu.split(' ')[0], sx = n.sex === '여자' ? 'f' : 'm';
   // 이름: 지역 안에서 겹치지 않게
@@ -53,6 +59,8 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const sp0 = stops.length ? stops.reduce((b, p) => (km(p, home) < km(b, home) ? p : b)) : null, sp = sp0 && km(sp0, home) <= STOP_KM ? sp0 : null;
   const shelter = sp ? { lat: sp.lat, lon: sp.lon, label: placeName(sp.name) } : { ...around(reg, h >>> 8, 0.2, 0.8), label: `${gu} 버스 정류장` };
   const out = { ...n };
+  for (const key of ['planW','planR','planS']) if (n[key]) out[key] = localDay(n[key]);
+  if (n.plan) out.plan = n.plan === n.planW ? out.planW : n.plan === n.planR ? out.planR : localDay(n.plan);
   for (const k of SEOUL_TEXT) delete out[k];
   // 취미: 원래 취미 가운데 서울 이름 없는 것, 없으면 흔한 동네 취미 하나(해시)
   const safe = safeHobbies(T.npk), keep = (trait || []).map(l => safe.find(s => s[1] === l)).filter(Boolean);
@@ -98,5 +106,12 @@ export function createRegionalCitizens({ hash, trait, T, MAX = 6 }) {
     return e;
   }
   const find = u => { if (!String(u).startsWith('kr:')) return null; for (const e of pools.values()) { const n = e.pool.find(c => c.uuid === u); if (n) return n; } return null; };
-  return { poolAt, find, get size() { return pools.size; } };
+  // Rebuild the original cast in its original order. Name collisions are
+  // resolved in order, so recreating a single member can change their name.
+  function restore(id, citizens, regions, places) {
+    if (!id?.startsWith('kr:')) return;
+    const reg = regions?.find(r => id.startsWith('kr:' + r.sido + ':' + r.sigungu + ':'));
+    return reg && poolAt(reg, citizens, regions, places)?.pool.find(n => n.uuid === id);
+  }
+  return { poolAt, find, restore, clear: () => pools.clear(), get size() { return pools.size; } };
 }

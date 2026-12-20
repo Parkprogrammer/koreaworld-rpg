@@ -1,0 +1,89 @@
+// Leave the neighbourhood of a playable walker, evict it, then change
+// clients. Resolving the nearest new cast instead loses the old wallet.
+import assert from 'node:assert/strict';
+import { mkdtempSync,rmSync,readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
+import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js';
+import { attachRoutine } from '../../../public/npc/work-day.js';
+import { placeStationGuide } from '../../../public/npc/outing.js';
+import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
+import { swap,seedOf } from '../../../public/god/body.js';
+import { ACTIVE,RESUME,QUEST,safeID } from '../life-state.mjs';
+import { SCULPT,facialEdits } from './appearance.mjs';
+import { openSlot } from './slots.mjs';
+import { openTrip } from './trip.mjs';
+import { residentBody } from './nation.mjs';
+
+const now=Date.parse('2026-12-15T03:30:00Z'), sunday=Date.parse('2026-12-20T03:30:00Z');
+const json=name=>JSON.parse(readFileSync(new URL('../../../public/data/'+name+'.json',import.meta.url)));
+const {citizens}=json('npc/seoul-citizens'), rt=json('npc/routines'), T=json('npc/templates'), a=json('korea-atlas');
+setNpcTemplates(T);
+const regions=a.regions.map(([sido,sigungu,lat,lon])=>({sido,sigungu,lat,lon}));
+const places=a.places.map(([name,sub,kind,lat,lon])=>({name,sub,kind,lat,lon}));
+for(const n of citizens) { placeStationGuide(n); attachRoutine(n,rt); }
+const cast=createRegionalCitizens({hash:hashString,trait:npkTrait,T,MAX:1});
+const examples=[], ids=new Set();
+for(const region of regions) {
+  for(const n of citizens) {
+    const key='kr:'+region.sido+':'+region.sigungu+':'+n.uuid;
+    assert.ok(safeID(key),key);
+    ids.add(key);
+  }
+  if (!['부산진구 서면','제주시 조천,함덕'].includes(region.sigungu)) continue;
+  const {pool}=cast.poolAt(region,citizens,regions,places);
+  for (const n of pool)
+    for (const row of [...n.planW,...n.planR]) if (row[2]==='hike')
+      assert.ok(row[3]==='leisure' && n.anchors[row[3]]);
+  const n=pool.findLast(n=>n.age>=20 && rt.hikes?.[n.base])||pool.at(-1);
+  examples.push(n);
+}
+assert.equal(examples.length,2);
+assert.equal(ids.size,regions.length*citizens.length);
+const old=examples[0];
+assert.equal(cast.find(old.uuid),null);
+assert.deepEqual(cast.restore(old.uuid,citizens,regions,places),old);
+assert.ok(!cast.restore(old.uuid+'0',citizens,regions,places));
+for (const n of examples) for (const t of [now,sunday]) {
+  const body=residentBody(n.uuid,t);
+  assert.equal(body.person.uuid,n.uuid);
+  assert.equal(body.person.displayName,n.displayName);
+  assert.deepEqual(body.person.anchors,n.anchors);
+  assert.deepEqual(body.person.plan,t===sunday ? n.planR : n.planW);
+  assert.deepEqual(body.profile,citizenAvatar(n));
+}
+assert.ok(safeID('sim:r-12,405:128'));
+for(const bad of ['kr:x:y:1','kr:서울:./x:1','sim:r0,1:bad','sim:r1,-1:22/www',
+  'other:부산','toString','__proto__',old.uuid+'\n',old.uuid.replace('서면','../here')])
+  assert.equal(safeID(bad),false);
+assert.throws(()=>residentBody(old.uuid.replace('부산진구','미지의'),now),/missing/);
+
+async function exchange(n,continuation={}) {
+  const folder=mkdtempSync(join(tmpdir(),'KO-OP-street-'));
+  try {
+    const edits={[n.uuid]:{chin:0.2},me:{jaw:-.3}};
+    const rows={[SCULPT]:JSON.stringify(edits)};
+    const storage={getItem:k=>rows[k]??null,setItem:(k,v)=>{rows[k]=String(v);},removeItem:k=>{delete rows[k];}};
+    swap(storage,n.uuid,()=>seedOf(n,{},now),now);
+    rows[ACTIVE]=n.uuid;
+    rows[QUEST]=JSON.stringify({won:520000,xp:133});
+    // Resume in Seoul even though this citizen lives elsewhere.
+    rows[RESUME]=JSON.stringify({u:n.uuid,nm:n.displayName,h:12.5,t:now,
+      lat:37.5665,lon:126.978,...continuation});
+    const slot=await openSlot('street',folder);
+    await slot.save(rows);
+    const path=join(folder,'trip.json');
+    slot.exportTo(path);
+    const next=await openSlot('other',folder);
+    await next.importFrom(path);
+    const trip=openTrip(next,()=>now);
+    assert.equal(trip.start.body.person.uuid,n.uuid);
+    assert.equal(trip.start.body.person.displayName,n.displayName);
+    assert.deepEqual(trip.start.body.person.anchors,n.anchors);
+    assert.equal(trip.balance().won,520000);
+    assert.deepEqual(facialEdits(next.rows),edits);
+  } finally { rmSync(folder,{recursive:true,force:true}); }
+}
+for(const n of examples) await exchange(n);
+console.log('[PASS] Regional identity, cache eviction, local hikes, two distant resumes, wardrobe and wallet',regions.length,ids.size);

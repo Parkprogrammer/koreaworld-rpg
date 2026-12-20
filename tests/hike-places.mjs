@@ -3,6 +3,7 @@
 //   (docs/research/frontiers/findings/2026-12-20-hike-places.md). 봉우리 자료: Overture Maps base land class peak (OpenStreetMap, ODbL).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { localDay } from '../public/npc/regional-citizen.js';
 import { attachRoutine } from '../public/npc/work-day.js';
 const J = f => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const R = J('public/data/npc/routines.json'), C = J('public/data/npc/seoul-citizens.json').citizens, peaks = J('data/places/overture-peaks.json').rows;
@@ -31,7 +32,14 @@ for (const c of C.filter(c => hikers.has(c.uuid))) {
   assert.ok(km(c.anchors.leisure, m) > .2, `${m.label} is not the neighbourhood leisure spot`);
 }
 // 지역 시민은 서울의 산을 가리키지 않는다 (public/npc/national-citizens.js 가 그 지역의 여가 자리로 돌린다)
-assert.match(fs.readFileSync(new URL('../public/npc/national-citizens.js', import.meta.url), 'utf8'), /r\[3\] === 'hike' \? \[r\[0\], r\[1\], r\[2\], 'leisure'/);
+const picker = fs.readFileSync(new URL('../public/npc/national-citizens.js', import.meta.url), 'utf8');
+assert.match(picker, /local\(routines\.plansRest\[base.uuid\]\)/);
+assert.match(picker, /local\(routines\.plans\[base.uuid\]\)/);
+for (const u of hikers) for (const rows of [R.plans[u], R.plansRest[u]]) {
+  const local = localDay(rows);
+  assert.deepEqual(local, rows.map(r => r[3] === 'hike' ? [r[0],r[1],r[2],'leisure',...r.slice(4)] : r));
+  assert.ok(rows.every(r => (r[2] === 'hike') === (r[3] === 'hike')));
+}
 // 런타임이 산을 anchors.hike 로 넣는다
 assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /attachRoutine\(c,\s*rt\)/);
 for (const source of C) {

@@ -10,7 +10,14 @@ const WORLD = 'seoulworld-rpg';
 const FORMAT = 'koop-life';
 const KEYS = Object.freeze([STORE, ACTIVE, RESUME, ...Object.keys(SCOPE)].sort());
 export { KEYS as lifeKeys, parse as parseGameRecord };
-const safeID = id => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,160}$/.test(id) && !(id in Object.prototype);
+// A Korean street cast includes its atlas district verbatim, including
+// spaces in 부산진구 서면 and the comma in 제주시 조천,함덕. This is a map
+// key, never a filename. Keep unrelated slots on the original alphabet.
+export function safeID(id) {
+  if (typeof id !== 'string' || id.length > 160 || id in Object.prototype) return false;
+  if (id.startsWith('kr:')) return /^kr:[가-힣]{1,12}:[가-힣0-9A-Za-z]+(?:[ ,][가-힣0-9A-Za-z]+)*:(?:local:)?[a-f0-9]{32}$/u.test(id);
+  return /^[a-zA-Z0-9_.:-]+$/.test(id) || /^sim:r-?\d{1,6},-?\d{1,6}:\d{1,10}$/.test(id);
+}
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function check(ok, reason) {

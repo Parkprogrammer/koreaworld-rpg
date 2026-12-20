@@ -1632,9 +1632,9 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (S.disposed || !canResume(globalThis, chosen)) return;
     try {
       const u = localStorage[lifeKey];
-      const national = u?.startsWith('national:');
-      const c = national ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
-      if (national && (!c || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
+      const remote = /^(national|kr):/.test(u);
+      const c = remote ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
+      if (remote && (c?.uuid !== u || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
       void liveAs(playable(c) ? c : null, 1);
     } catch {}
   }, 1500);

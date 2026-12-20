@@ -154,6 +154,10 @@ export function createNpcManager(
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
   async function resolveCitizen(u) {
     const existing = findNpc(u);
+    if (!existing && u?.startsWith('kr:')) {
+      const k = streamer.korea || await streamer.enableKorea?.();
+      if (!disposed) return regCit.restore(u, citizens, k?.regions, k?.places);
+    }
     if (existing || !u?.startsWith('national:')) return existing;
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
@@ -2207,7 +2211,8 @@ export function createNpcManager(
     if (!force && on === restOn && sn === snOn) return;
     restOn = on; snOn = sn;
     const body = ux?.life?.n;
-    const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
+    regCit.clear();
+    const residents = body && /^(national|kr):/.test(body.uuid) ? [...citizens, body] : citizens;
     for (const c of residents) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
   }
   function directions(px,pz,d,target = ride) {

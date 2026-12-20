@@ -73,6 +73,7 @@ export function takeWardrobe(rows) {
 }
 
 export function localResident(rows,id) {
+  if (id.startsWith('kr:') && id.includes(':local:')) return parseGameRecord(rows[RECORDS]||'[]');
   if (!id.startsWith('local:')) return;
   const record=parseGameRecord(rows[RECORDS]||'[]').find(n=>n.id===id);
   if (!record) throw Error('Local citizen missing. Reopen the original local slot and save again.');
