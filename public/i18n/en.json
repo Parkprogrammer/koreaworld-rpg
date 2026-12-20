@@ -15608,5 +15608,9 @@
 "이번 달 농사로 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance and tax (rough) {n}, {s} went to savings and {v} moved to the living account.",
   "국기봉(돌산바위)": "Gukgibong Peak (Dolsan Rock)",
   "농림어업 숙련 종사자": "Skilled agricultural, forestry and fishery worker",
-  "월세": "monthly rent"
+  "월세": "monthly rent",
+  "🏛️ 기초연금 등 정부 지원": "🏛️ Government support (basic pension etc.)",
+  "💰 이자, 임대 수입": "💰 Interest and rental income",
+  "👪 자녀": "👪 Children",
+  "👫 배우자": "👫 Spouse"
 }
