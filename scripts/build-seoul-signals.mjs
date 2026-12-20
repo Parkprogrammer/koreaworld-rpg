@@ -10,7 +10,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { parseArgs } from 'node:util';
 import { laneSurvey } from './lib/approach-links.mjs';
-import { DEFAULT_BIN, citySignals, encodeSignals, publishSignals, signalAxis } from './lib/seoul-signals.mjs';
+import { DEFAULT_BIN, citySignals, encodeSignals, publishSignals, signalByte } from './lib/seoul-signals.mjs';
 
 const DEFAULT_XLSX = '.cache/seoul-gis-cache/seoul_intersections.xlsx';
 const MANIFEST_PATH = path.resolve('public/chunks/manifest.json');
@@ -319,7 +319,7 @@ export function buildCity(XLSX_PATH = DEFAULT_XLSX, survey) {
     if (major4Way) { flags |= 4; majorCount++; }
     flags |= (spanCode << 4);
 
-    const yawByte = Math.round(signalAxis(survey, cx, cz, ang) / Math.PI * 256) & 255;
+    const yawByte = signalByte(survey, cx, cz, ang, manifest.oneWayLinks);
     records.push({ x: cx, z: cz, flags, yawByte });
   }
 

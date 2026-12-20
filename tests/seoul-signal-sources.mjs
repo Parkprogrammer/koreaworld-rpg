@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buildRoadGrid } from '../scripts/build-seoul-signals.mjs';
 import { clusterGaps, fillGaps } from '../scripts/build-osm-signal-gaps.mjs';
-import { citySignals, encodeSignals, signalAxis } from '../scripts/lib/seoul-signals.mjs';
+import { citySignals, encodeSignals, signalAxis, signalByte } from '../scripts/lib/seoul-signals.mjs';
 import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url));
@@ -101,6 +101,19 @@ const turns = [0,1,2].map(() => segment(-15,-15,15,15));
 near(axis([...turns, segment(-2,0,2,0,true)],.09),0);
 near(axis([segment(-3,0,3,0,true),segment(-2.12,-2.12,2.12,2.12,true)],.21),.21);
 near(axis([segment(-25,-8,-25,13)],.42),.42);
+
+// A diagonal map segment can put a restored through road on the opposite
+// phase. Keep the measured axis and use the closest incoming end to label it.
+{
+  const grid = new Map([[0, [segment(0,-16,0,16)]]]);
+  const bearing = links => signalByte(() => grid, 0, 0, .6, links);
+  const through = [2,16, -20,12, 0,12], other = [2,12, 0,35, 0,18];
+  assert.equal(bearing([]), 0);
+  assert.equal(bearing([other, through]), 128);
+  assert.equal(bearing([through, other]), 128);
+  assert.equal(bearing([[2,16, 0,0, 28,0]]), 0, 'the outgoing end starts here');
+  assert.equal(bearing([[2,16, 1,1, 1,1]]), 0, 'zero length has no bearing');
+}
 
 // Check the grid against the original first-match rule. A centroid may
 // cross a cell edge, then qualify before a closer, newer cluster.

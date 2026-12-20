@@ -90,8 +90,25 @@ export function signalAxis(survey, x, z, fallback) {
   s += gain * barS;
   sum += gain * bars;
   // Keep the map estimate around sparse or conflicting paths. Preserve
-  // the original phase group by taking the nearer of the two axes.
+  // the reference orientation by taking the nearer of the two axes.
   if (sum < 12 || Math.hypot(c, s) < .25 * sum) return fallback;
   const axis = Math.atan2(s, c) * .25, quarter = Math.PI / 2;
   return axis + Math.round((fallback-axis) / quarter) * quarter;
+}
+
+// Restored one-way roads arrive after the mapRoads grid was built. Use
+// the nearest incoming end within the runtime's 28 m attachment radius,
+// so a diagonal connector cannot pick the first green for a through road.
+export function signalByte(survey, x, z, fallback, oneWayLinks = []) {
+  let best = 28 ** 2;
+  for (const road of oneWayLinks) {
+    if (road.length < 6) continue;
+    const ax = road.at(-2), az = road.at(-1), d2 = (ax-x)**2 + (az-z)**2;
+    if (d2 >= best) continue;
+    const dx = ax - road.at(-4), dz = az - road.at(-3);
+    if (!dx && !dz) continue;
+    best = d2;
+    fallback = Math.atan2(dx, dz);
+  }
+  return Math.round(signalAxis(survey, x, z, fallback) / Math.PI * 256) & 255;
 }

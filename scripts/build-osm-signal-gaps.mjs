@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { buildCity, buildRoadGrid, normPi } from './build-seoul-signals.mjs';
 import { laneSurvey } from './lib/approach-links.mjs';
-import { DEFAULT_BIN, citySignals, encodeSignals, publishSignals, signalAxis } from './lib/seoul-signals.mjs';
+import { DEFAULT_BIN, citySignals, encodeSignals, publishSignals, signalByte } from './lib/seoul-signals.mjs';
 
 const cell = x => Math.floor(x / 60);
 const key = (i,j) => i + ',' + j;
@@ -82,8 +82,8 @@ export function fillGaps(input, source, manifest, survey) {
     const major = sig >= 3 || (sig >= 2 && r?.w >= 14) || (sig >= 1 && road.crossing(x,z));
     const span = Math.max(8, Math.min(36, r ? r.w * 0.55 + 4 : 10));
     const flags = 8 | (major ? 5 : 0) | (Math.round((span - 6) / 2) << 4);
-    const yaw = signalAxis(survey, x, z, normPi(r?.ang ?? 0));
-    return { x, z, flags, yawByte: Math.round(yaw / Math.PI * 256) & 255 };
+    const yawByte = signalByte(survey, x, z, normPi(r?.ang ?? 0), manifest.oneWayLinks);
+    return { x, z, flags, yawByte };
   });
   extra.sort((a,b) => Math.floor(a.x / 500) - Math.floor(b.x / 500) ||
     Math.floor(a.z / 500) - Math.floor(b.z / 500) || a.x - b.x);
