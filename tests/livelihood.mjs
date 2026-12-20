@@ -29,4 +29,6 @@ console.log('livelihood OK');
   assert.ok(pays20(gov) && !pays20(co) && CIVIL.test('소방공무원') && !CIVIL.test('교육 전문가'));
   assert.equal(settleWallet(gov, 1e5, 60, Date.parse('2027-01-20T03:00Z')).pay, 1); assert.equal(settleWallet(gov, 1e5, 60, Date.parse('2027-01-26T03:00Z')).pay, 0);
   assert.equal(settleWallet(co, 1e5, 60, Date.parse('2027-01-26T03:00Z')).pay, 1);
+  { const fs = await import('node:fs'), ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), PJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+    assert.ok(/BD\.CIVIL\?\.test\(me\.occupation/.test(ph) && /'civIn'/.test(ph) && PJ.t.civFrom && /20일/.test(PJ.t.civIn), '공무원 보수 문자'); }
   console.log('civil payday OK'); }
