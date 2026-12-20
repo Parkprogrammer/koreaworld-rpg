@@ -64,6 +64,25 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   assert.ok(sh.road[3][1].includes('dFdx(stHeight)'));
 }
 
+// Embedded lane masks and independent crosswalk meshes should wear alike.
+// Keep road signs legible even at a fully chipped sample. Fade before minification.
+{
+  const code = sh.road[1][1];
+  assert.ok(code.includes('lanePaint=anyP;stRoad*=1.-anyP;'));
+  const extract = name => code.slice(code.indexOf('if(uTrace>1.5')).match(new RegExp('(?:^| )'+name+'=([^;]+);','m'))[1];
+  const coating = new Function('S','max','lanePaint','decal','rdSn','rdFw','return '+extract('coat'));
+  const chips = new Function('S','mix','pits','fade','return '+extract('chips'));
+  for (const [lane,crossing] of [[1,0],[0,1]]) {
+    assert.equal(coating(smooth,Math.max,lane,crossing,0,.004),1);
+    assert.equal(coating(smooth,Math.max,lane,crossing,1,.004),0);
+    assert.equal(coating(smooth,Math.max,lane,crossing,0,.14),0);
+  }
+  assert.equal(coating(smooth,Math.max,0,0,0,.004),0);
+  assert.equal(chips(smooth,mix,.5,1),0);
+  assert.ok(chips(smooth,mix,.9,1)<.81);
+  assert.ok(chips(smooth,mix,.9,0)<chips(smooth,mix,.9,1));
+}
+
 // Sample the baked response, including the boundaries between puddles,
 // wet asphalt and rough paving. A wet pavement must retain its grain.
 {

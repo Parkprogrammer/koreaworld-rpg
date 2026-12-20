@@ -148,6 +148,21 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     finishColor*=1.+(.28*weathering+.095*erosion-.1875)*(id<2.?.46:1.);
     finishColor*=1.-vec3(.41,.46,.49)*runoff;
     stRough+=.13*runoff+.11*(weathering-.5);
+    if(uTrace>1.5){
+      // Wind-driven rain follows cap ends and panel edges. Porous mortar
+      // darkens more than a sealed slab and retains a rougher finish.
+      float seam=min(fract(panel.x),1.-fract(panel.x))/panelRate.x;
+      float bead=1.-S(.004,.023+stFoot,seam);
+      float dirt=trN(vec2(stFacade.x*5.,stFacade.y*.375)+seed*17.);
+      float wick=S(.31,.83,.68*dirt+.32*erosion);
+      float splash=1.-S(.09,.52+.41*weathering,stBase);
+      float wet=uWet*clamp(.22+.58*wick+.34*splash+.51*runoff+.34*bead,0.,1.);
+      float absorb=S(.42,.86,stRough);
+      finishColor*=1.-vec3(.16,.18,.19)*(bead*wick+splash*.74)
+                     -wet*(.15+.23*absorb);
+      stRough=mix(stRough,.28+.22*absorb,wet);
+      wallSlope+=vec2((dirt-.5)*.16,(erosion-.5)*.06)*(wet+.38)*wick;
+    }
     diffuseColor.rgb=mix(diffuseColor.rgb,finishColor,stMix*(1.-.30*wSp));
   }
   if(stBase<3.6){
@@ -262,13 +277,14 @@ if(isWalk>.5){
   float pores=clamp(-stGrain*1.25-walkHeight*.44+dot(walkSlope,walkSlope),-.12,.18);
   roughnessFactor=clamp(roughnessFactor+stPaved*(pores+.16*(mac-.5))+uWet*(.07-.10*walkSeal-.12*rdPud),.36,.98);
 }
+roughnessFactor=mix(roughnessFactor,mix(.69,.37,uWet)+.21*chips,coat);
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
 section(wall[1], 'sillEdge', `
 diffuseColor.rgb*=1.-.58*sillProfile.y;
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.38,.39),.85*sillProfile.x);
 `);
 section(wall[2], 'finishRoughness', `
-roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));
+roughnessFactor=mix(roughnessFactor,clamp(stRough,uTrace>1.5?.27:.50,.94),.84*stMix*(1.-wSp));
 roughnessFactor=mix(roughnessFactor,.32,sillProfile.x);`);
 section(wall[4], 'finishNormals', `
 vec2 gradFinish=vec2(dFdx(stRelief),dFdy(stRelief));

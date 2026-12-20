@@ -59,7 +59,7 @@ ${glaze.trim()}
 
 // The live strip contains display RGB. Use the centre of the actual capture
 // and a local 38 m sphere to approximate parallax without a second depth map.
-const block = `
+export const localReflection = `
 uniform vec3 uBlockEye;
 uniform float uBlockMix;
 vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,float pane){
@@ -89,8 +89,8 @@ vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,floa
 export function applyStreetFacades({ wall, px, ui }, section) {
   ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
   ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v4-t45';
-  section(wall[0], 'dayGlass', block + glaze);
-  section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + block + street);
+  section(wall[0], 'dayGlass', localReflection + glaze);
+  section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + localReflection + street);
   between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
     w1=t45Sample(wCl.x,wCl.y,wCl.z+203);
     w2=t45Sample(wCl.x,wCl.y,wCl.z-83);
@@ -252,6 +252,7 @@ function applyCurtainGlass(px,section) {
   between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP',`
     vec3 gReflect=vec3(0.),gTrim=vec3(0.);
     vec2 paneTilt=vec2(0.);
+    float glassDust=0.;
     #ifdef USE_ROUGHNESSMAP
     vec2 gProbeUV=vRoughnessMapUv;
     vec4 gTint=vec4(0.);
@@ -326,6 +327,13 @@ function applyCurtainGlass(px,section) {
     // Work from the bay rather than a new world grid to avoid double frames.
     float closeUp=1.-S(.022,.093,max(gFw.x,gFw.y));
     if(closeUp>.001){
+      if(uTrace>1.5){
+        // Narrow deposits collect under the top seal and above the sill.
+        float run=pxH(vec2(floor(pu.x*28.),variation));
+        float film=S(.60,.94,run)*(1.-S(.18,.8,1.-pu.y))*(1.-S(.009,.035,gFw.x));
+        glassDust=(.22*film+.51*(1.-S(.0,.086,abs(pu.y-.28)))+.18*(1.-pu.y))*gPm*closeUp;
+        paneTilt+=vec2(pu.x-.5,.5-pu.y)*(.018*variation*closeUp);
+      }
       float edgeX=pu.x<.5?pu.x:pu.x-1.;
       float post=gs==1?.045:gs==2?.028:gs==4?.024:.058;
       float border=abs(edgeX)-post;
@@ -372,6 +380,8 @@ function applyCurtainGlass(px,section) {
     vec3 paneN=normalize(vPxN);
     paneN=normalize(paneN+vec3(paneN.z*paneTilt.x,paneTilt.y,-paneN.x*paneTilt.x));
     gReflect=streetReflection(uBlock,gReflect,vPxW,paneN,gWm*gPm*(1.-gLod));
+    roughnessFactor+=.14*glassDust;
+    gReflect*=1.-.47*glassDust;
     gReflect+=gTrim;`);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
     int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));

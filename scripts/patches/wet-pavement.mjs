@@ -79,6 +79,13 @@ vec3 wetShop(vec3 ray){
 }
 `);
 
+// Preserve the analytic lane coverage before stRoad excludes paint.
+// Separate crossing meshes (2..6) already discard unpainted fragments.
+if (!color[1].includes('float lanePaint=')) {
+  color[1]=color[1].replace('float rdDet=', 'float lanePaint=0.;float rdDet=')
+    .replace('stRoad*=1.-anyP;', 'lanePaint=anyP;stRoad*=1.-anyP;');
+}
+assert.ok(color[1].includes('lanePaint=anyP;'));
 edit('color_fragment', `
 // The road mask already excludes paint, utility lids and sidewalk paving.
 // Bitumen stays smoother between the stones under a rain film.
@@ -99,6 +106,38 @@ if(poreMix>.001){
   walkSlope=pores.slope*poreMix;
   diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
 }
+// Pigment wears off the peaks of the aggregate. Lock pits and scuffs to
+// the street rather than the camera, fading each scale at its pixel size.
+float coat=0.,chips=0.;
+vec2 beadSlope=vec2(0.);
+if(uTrace>1.5 && rdFw<.14 && vR01N.y>.85){
+  float decal=step(1.5,rdDet)*(1.-step(6.5,rdDet));
+  coat=max(lanePaint,decal)*(1.-rdSn)*(1.-S(.044,.14,rdFw));
+  if(coat>.001){
+    float tooth=trN(r03(stPos,45.,1024.));
+    float flakes=trN(r03(stPos,12.,1024.));
+    float fade=1.-S(.008,.035,rdFw);
+    float grain=mix(.5,tooth,fade);
+    float worn=trN(r03(stPos,2.75,1024.));
+    float pits=.42*flakes+.38*grain+.20*worn+stGrain*.47;
+    chips=S(.61,.82,pits)*mix(.26,.78,fade);
+    vec3 pigment=diffuseColor.rgb*(.66+.24*worn+.18*grain);
+    vec3 base=vec3(.071,.067,.063)*(1.+stGrain);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(pigment,base,chips),coat);
+    beadSlope=vec2(grain-.5,flakes-.5)*coat*(.24+.31*chips)*(1.-S(.018,.064,rdFw));
+    // Painted crossings share the rain film but retain a different lobe.
+    rdAsp=max(rdAsp,coat);
+    stRoad=max(stRoad,coat*.76);
+  }
+  if(stRoad>.1 && rdAsp>.5 && coat<.01){
+    float splotch=trN(r03(stPos,.75,1024.));
+    float fines=trN(r03(stPos,7.5,1024.));
+    float scar=S(.57,.83,splotch*.67+fines*.33)*rdWt*stNear;
+    diffuseColor.rgb*=1.-.32*scar;
+    rdPud=clamp(rdPud+uWet*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
+    rdRough-=.13*scar;
+  }
+}
 float rdWater=0.;
 vec2 rdRing=vec2(0.);
 if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
@@ -106,6 +145,11 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
   // Micro hollows retain a little water. No standing pools on steep roads.
   pool*=S(.946,.999,vR01N.y);
+  if(uTrace>1.5){
+    float rim=1.-S(.018,.12,rdFw);
+    pool=mix(pool,S(.18,.86,pool),rim*.76);
+    rdPud=mix(rdPud,pool,rim*.69);
+  }
   float film=.16+.19*S(-.21,.19,edge);
   rdWater=uWet*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
@@ -120,6 +164,7 @@ if(poreMix>.001){
   normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
 }
 float rdFresnel=0.,rdGloss=0.;
+if(coat>.001)normal=normalize(normal+mat3(viewMatrix)*vec3(beadSlope.x,0.,beadSlope.y));
 if(rdWater>.001){
   // A filled depression levels the gravel normal but retains the rain waves.
   vec3 up=normalize(mat3(viewMatrix)*vR01N);
