@@ -8,6 +8,7 @@ import { regions, nation, residents, lifeAt } from './nation.mjs';
 import { shift } from './shift.mjs';
 import { accrue, paidIv, noteAdvance, workPay, minWageAt } from '../../../public/npc/life-pay.js';
 import { earns } from '../../../public/lib/kr-occupation.js';
+import { FARM_J } from '../../../public/npc/work-day.js';
 import { SELF } from '../../../public/god/body.js';
 
 const root = new URL('../../../public/', import.meta.url);
@@ -69,6 +70,20 @@ export async function compareShifts(browser, url) {
 }
 
 export function replayAll() {
+  const east = regions.find(r => r.sido === '경북');
+  // Run the same residents on a busy Saturday, a winter Sunday and
+  // Chuseok itself, even if the host is playing a different month.
+  let farmers;
+  for (const [day,work] of [['2026-05-09',true],['2026-12-20',false],['2026-09-25',false]]) {
+    const sample = residents(east.key, Date.parse(day+'T03:00:00Z'))
+      .filter(n=>FARM_J.test(n.occupation) && n.planR && n.planW);
+    assert.ok(sample.length);
+    const ids=sample.map(n=>n.uuid);
+    farmers??=ids;
+    assert.deepEqual(ids,farmers);
+    for (const n of sample) assert.equal(n.plan,work?n.planW:n.planR,day+' farm schedule');
+  }
+  console.log('[PASS] Farm calendar, spring, winter and Chuseok',farmers.length);
   const seen = new Set();
   const midnight = Date.parse('2027-01-01T00:00:00+09:00');
   let worked = 0, changed = 0, unpaid = 0;

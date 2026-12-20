@@ -18,11 +18,27 @@ export const FARM_J = /농림어업/, FARM_START = [6, 7];
 // 농번기(농기계 달 비율 FARM_MONTH가 FARM_BUSY 이상: 4~6월, 9~11월)에는 농부가 쉬는 날(주말, 공휴일)에도 평일처럼 일한다. 설, 추석 당일은 쉼
 //   (추정: 농사일은 작물 일정을 따르고 주말이 따로 없다는 일반 관행, 요일별 농작업 자료는 못 찾음). __game.month(1~12)로 고정 가능
 export const FARM_BUSY = .8;
-export const farmBusy = (mon = globalThis.__game?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => (FARM_MONTH[mon - 1] ?? 0) >= FARM_BUSY && lunarPhase() !== 2;
+export const farmBusy = (mon, t) => {
+  mon ??= t === undefined ? globalThis.__game?.month : undefined;
+  mon ??= new Date((t ?? Date.now()) + 9 * 36e5).getUTCMonth() + 1;
+  return (FARM_MONTH[mon - 1] ?? 0) >= FARM_BUSY && lunarPhase(t) !== 2;
+};
 /** 쉬는 날에도 평일 일과를 쓰는 사람(농번기 농부) */
-export const restWorks = n => FARM_J.test(n?.occupation || '') && farmBusy();
+export const restWorks = (n, t) => FARM_J.test(n?.occupation || '') && farmBusy(undefined,t);
 export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
+
+// Both the live roster and a resumed local resident need the same base
+// schedule and home before applying the resident's individual time shift.
+export function attachRoutine(c,rt) {
+  c.planW = c.plan = varyDay(rt.plans?.[c.uuid],c);
+  c.planR = rt.plansRest?.[c.uuid];
+  if (rt.homes?.[c.uuid]) Object.assign(c.anchors.home,rt.homes[c.uuid]);
+  // 산행은 이 시민에게 배정한 실제 봉우리를 향한다 (bake-npc-routines.mjs).
+  if (rt.hikes?.[c.uuid]) c.anchors.hike = rt.hikes[c.uuid];
+  c.rel = rt.rel?.[c.uuid];
+  return c;
+}
 
 // 붙은 집 쉬기 행 합치기, 길이 0 행 빼기
 const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .01) continue; const p = res.at(-1); if (p && p[2] === r[2] && p[3] === r[3] && p[6] === r[6] && p[2] === 'home_rest') { p[1] = r[1]; continue; } res.push(r); } return res; };

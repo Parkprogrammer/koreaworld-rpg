@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
 import { planAt } from '../../../public/npc/core.js';
-import { varyDay } from '../../../public/npc/work-day.js';
+import { attachRoutine,restWorks } from '../../../public/npc/work-day.js';
+import { placeStationGuide } from '../../../public/npc/outing.js';
 import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
@@ -29,11 +30,10 @@ export function residents(key, utcMs) {
     // schedules the same way as npc.js without mutating the shared roster.
     const n = row.stops ? raw : structuredClone(raw);
     if (!row.stops) {
-      n.planW = varyDay(routines.plans[n.uuid], n);
-      n.planR = routines.plansRest[n.uuid];
-      Object.assign(n.anchors.home, routines.homes?.[n.uuid]);
+      placeStationGuide(n);
+      attachRoutine(n,routines);
     }
-    n.plan = rest ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
+    n.plan = rest && !restWorks(n,utcMs) ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
     return n;
   });
 }
