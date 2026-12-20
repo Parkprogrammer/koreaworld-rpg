@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { windowBlock,windowCoordinates } from './windows.mjs';
+import { windowUvOffset,windowRatesForHour } from '../../../src/night-windows.js';
+import { sunTimes } from '../../../public/lib/sun-times.js';
 import { worldFrame } from './frame.mjs';
 import { encodeFrame } from './protocol.mjs';
 import { encodeMesh } from '../unreal.mjs';
@@ -78,6 +81,33 @@ const game={
   env:{sun:{h:12,alt:30,az:180}}
 };
 const frame=worldFrame(game);
+for (const group of ['glass','shop','wall']) for(let seed=0;seed<32;seed++) for(const office of [false,true]) {
+  const source=new Float32Array([-2.375,windowUvOffset(seed,office)-4.25,128.5,windowUvOffset(seed,office)+295.375]);
+  const {uv,tag}=windowCoordinates(group,source);
+  for(let i=0;i<source.length;i+=2) {
+    assert.equal(uv[i],source[i]);
+    assert.equal(uv[i+1]+tag[i]*512+16,source[i+1]);
+    assert.equal((tag[i]-1)>>1,seed);
+    assert.equal((tag[i]-1)&1,+office);
+    assert.equal(tag[i+1],group==='shop'?2:1);
+  }
+}
+assert.equal(windowCoordinates('road',[0,512]),undefined);
+assert.equal(windowCoordinates('wall',[0,0]).tag[1],-1);
+assert.throws(()=>windowCoordinates('wall',[1,NaN]));
+assert.throws(()=>windowCoordinates('wall',[1]));
+for (const [day,rest] of [['2026-07-08',false],['2026-12-23',false],['2026-12-25',true],['2026-12-26',true]]) {
+  const utcMs=Date.parse(day+'T12:00:00+09:00');
+  for (const [lat,lon] of [[37.566,126.978],[35.179,129.075],[33.52,126.56]]) {
+    const sun=sunTimes(lat,lon,utcMs);
+    for(let hour=0;hour<24;hour+=.25) {
+      const rates=windowBlock({lat,lon,sky:{hour,utcMs}});
+      assert.deepEqual(Array.from({length:4},(_,i)=>rates.readFloatLE(i*4)),
+        windowRatesForHour(hour,rest,sun.set,sun.rise).map(Math.fround));
+    }
+  }
+}
+console.log('[PASS] 192 building tags and 1152 regional window schedules including December 25');
 assert.equal(frame.gait.length,2);
 assert.equal(frame.actors.length,3);
 assert.equal(frame.actors[1][2],'kr-office-f_3');
@@ -121,6 +151,18 @@ try {
   assert.ok(count>=432);
   assert.deepEqual(link.write(frame,7),withLayers(base,{GAI1:gait}));
   assert.deepEqual(link.write({...frame,gait:[]},7),base);
+  for(const mask of [2,3]) {
+    ack.writeUInt32LE(mask,8);
+    save('Features.kxl',ack.subarray(0,12));
+    const src=frameWriter(dir,95);
+    await src.prepare();
+    const night={...frame,sky:{...frame.sky,hour:19.5,utcMs:Date.parse('2026-12-25T19:30:00+09:00')}};
+    const live=src.write(night,7);
+    assert.deepEqual(live,withLayers(encodeFrame(night,95,7),{GAI1:mask===3?gait:null,WIN1:windowBlock(night)}));
+    save('Windows'+mask+'.kxl',live);
+    const room={...night,player:{...night.player,inside:true},room:{serial:4,lights:[],ambient:.4}};
+    assert.deepEqual(src.write(room,7),withLayers(encodeFrame(room,95,7),{GAI1:mask===3?gait:null}));
+  }
   // Independent double precision sampler, using the same outgoing seated
   // rows 26 and 27, walking rows 3 and 4, shoulder and wrist coefficients.
   for await (const {body,bones,index,poses,prim} of citizenRigs()) {

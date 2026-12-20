@@ -18,6 +18,7 @@ SHARED = {
     "Wetness": "float", "SnowCover": "float",
 }
 EXTRA = {
+    "Evening windows": {name: "float" for name in ("HomeBase","HomeSpread","OfficeRate","RetailRate")},
     "Moving ripple normal": {f"Hit{i}": "float3" for i in range(6)},
     "Lens": {"LensR": "float", "LensG": "float", "LensB": "float"},
     "Albedo": {"ColourMap": "float3"},

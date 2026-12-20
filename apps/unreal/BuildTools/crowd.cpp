@@ -71,6 +71,24 @@ int main(int Argc,char** Argv)
     const auto Plain=Read(Path+"/Plain.kwf");
     assert(F.Open(Plain.data(),Plain.size()) && !F.Count && F.Base.State.Serial==7);
     assert(F.Open(Envelope.data(),Envelope.size()));
+    for (const int Mask : {2,3})
+    {
+        const auto Windows=Read(Path+"/Windows"+std::to_string(Mask)+".kxl");
+        KoopLayers::Frame View;
+        assert(View.Open(Windows.data(),Windows.size()) && View.Count==(Mask==2 ? 0u:2u));
+        assert(View.Rates[0]>.4f && View.Rates[2]<.24f && View.Rates[3]>.85f);
+        for (std::size_t I=0;I<4;I++)
+        {
+            auto Broken=Windows;
+            std::memset(Broken.data()+Broken.size()-16+I*4,255,4);
+            assert(!View.Open(Broken.data(),Broken.size()) && !View.Count);
+        }
+        auto Short=Windows;
+        Short[Short.size()-20]=12;
+        Short.resize(Short.size()-4);
+        assert(!View.Open(Short.data(),Short.size()));
+        assert(View.Open(Plain.data(),Plain.size()) && View.Rates[2]==.36f);
+    }
     U32 Length,Row;
     for (const char* Key:{"a","_1","b_","a_-1","a_01","a_48","a_7g","none_111"})
         assert(!KoopLayers::Split(Key,Length,Row));

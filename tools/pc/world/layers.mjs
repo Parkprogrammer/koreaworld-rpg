@@ -3,10 +3,11 @@
 // A legacy consumer always gets an unmodified KWF4, including indoor frames.
 import { statSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { windowBlock } from './windows.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
-export const capabilities=Object.freeze({gait:1});
+export const capabilities=Object.freeze({gait:1,windows:2});
 const rowBytes=48*20*12*2;
 export async function rigTable(session) {
   const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
@@ -87,6 +88,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
   const ready=join(folder,'Features.kxl');
   let enabled=0,advertised=0,next=0;
   async function prepare() {
+    enabled|=capabilities.windows;
     try {
       const table=await rigTable(session);
       publish(join(folder,'Citizens.kgc'),table);
@@ -108,8 +110,11 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
         }
       } catch (e) {if (!['ENOENT','EBUSY','EPERM','EACCES'].includes(e.code)) throw e;}
     }
-    if (!(advertised&capabilities.gait) || !frame.gait?.length || !frame.actors.length) return base;
-    return withLayers(base,{GAI1:gaitBlock(frame)});
+    if (!advertised) return base;
+    const blocks={};
+    if ((advertised&capabilities.gait) && frame.gait?.length && frame.actors.length) blocks.GAI1=gaitBlock(frame);
+    if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame);
+    return withLayers(base,blocks);
   }
   return {prepare,write};
 }

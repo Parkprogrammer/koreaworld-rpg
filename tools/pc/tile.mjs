@@ -8,6 +8,7 @@ import { buildTerrainTileMesh, chunkTerrainOffsets, initTerrainOverview, decodeS
 import { setHanRiverData } from '../../src/hanriver.js';
 import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
+import { windowCoordinates } from './world/windows.mjs';
 import { localWorker } from './world/local-worker.mjs';
 import { shoreChannels } from './surface.mjs';
 import { bankArt } from './banks.mjs';
@@ -67,6 +68,11 @@ function add(name, group, part, shore = null) {
       }
     }
     prim.setAttribute('COLOR_0', attr('VEC3', rgb));
+  }
+  const windows=national && windowCoordinates(group,part.uv);
+  if (windows) {
+    prim.setAttribute('TEXCOORD_0',attr('VEC2',windows.uv));
+    prim.setAttribute('TEXCOORD_1',attr('VEC2',windows.tag));
   }
   if (shore) prim.setAttribute('TEXCOORD_0', attr('VEC2', shore));
   if (norm) prim.setAttribute('NORMAL', attr('VEC3', norm));

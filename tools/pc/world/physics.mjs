@@ -215,7 +215,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       const c=camera.position;
       if (ground.ready(c.x,c.z)) c.y=Math.max(c.y,surfaceAt(c.x,c.z,pos.y,1.5)+.8);
       camera.lookAt(target);
-      return worldFrame(game);
+      const snapshot=worldFrame(game);
+      if (snapshot) {
+        // Physics supplies a real calendar instant, not a weekday override.
+        snapshot.sky.utcMs=utcMs;
+        delete snapshot.sky.weekday;
+      }
+      return snapshot;
     }
     frame();
     if (city) residents=await (await import('./city.mjs')).openCity(game,ground,scene,toast);

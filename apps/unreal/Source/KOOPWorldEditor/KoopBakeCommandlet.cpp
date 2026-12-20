@@ -252,6 +252,15 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         Character->SetStringField(TEXT("material"),TEXT("portrait1"));
         Character->SetBoolField(TEXT("twoSided"),true);
         if (!BakeMaterial(Source,Character,FString())) return 2;
+        // Keep the baked mesh and texture cache. Only the live facade
+        // materials need a new version for the split window attributes.
+        for (const auto* Surface : {TEXT("wall"),TEXT("glass"),TEXT("shop")})
+        {
+            auto Facade=MakeShared<FJsonObject>();
+            Facade->SetStringField(TEXT("material"),Surface);
+            Facade->SetBoolField(TEXT("twoSided"),false);
+            if (!BakeMaterial(Source,Facade,TEXT("_F1"))) return 2;
+        }
     }
     int32 Count = 0;
     for (const auto& Group : World->GetArrayField(TEXT("groups")))

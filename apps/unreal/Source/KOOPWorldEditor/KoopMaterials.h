@@ -119,22 +119,42 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
     }
     else if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
     {
-        // World-aligned glass and inset frames on proxy buildings. Lighting
-        // is illustrative. It does not create residents or simulate rooms.
+        // Ribbon holds the worker's perimeter bay and storey. The high
+        // bits of its original V channel travel separately in RoadTag to
+        // preserve the identity of each window through Unreal origin shifts.
+        // Match src/night-windows.js unsigned sample() even for negative rows.
         const FString Grid = TEXT(
-            "float3 p=Pcm*.01; float3 n=normalize(cross(ddx(p),ddy(p)));\n"
+            "float3 p=Pcm*.01; float3 g=cross(ddx(p),ddy(p)); float3 n=g*rsqrt(max(.0000000001,dot(g,g)));\n"
+            "bool nativeCell=RoadTag.x>=.5; bool retail=RoadTag.y>1.5;\n"
             "float2 xy=float2(abs(n.x)>abs(n.y)?p.y:p.x,p.z);\n"
-            "float2 q=xy/float2(2.68,3.15); float2 d=abs(frac(q)-.5);\n"
-            "float2 aa=clamp(fwidth(q)*.55,.001,.35); float2 size=float2(.315,.266);\n"
+            "float2 q=nativeCell?Ribbon:xy/float2(2.68,3.15);\n"
+            "int2 ij=int2(floor(q)); int tag=max(0,(int)round(RoadTag.x)-1);\n"
+            "uint key=(uint)((tag>>1)+1)*73856093u;\n"
+            "uint2 h=uint2(key^((uint)ij.x*19349663u)^((uint)ij.y*83492791u),key^((uint)(-17)*83492791u));\n"
+            "h=(h^(h>>16u))*0x7feb352du; float2 seed=(float2)((h^(h>>15u))&65535u)/65536.;\n"
+            "float rnd=seed.x; float2 d=abs(frac(q)-.5); float2 pixel=fwidth(q);\n"
+            "float2 aa=clamp(pixel*.52,.001,.38); float2 size=retail?float2(.44,.39):float2(.324,.277);\n"
             "float2 pane=1-smoothstep(size-aa,size+aa,d);\n"
-            "float glass=pane.x*pane.y*smoothstep(.006,.014+aa.x,d.x)*step(abs(n.z),.45);\n"
-            "float rnd=frac(sin(dot(floor(q),float2(13.105,53.23)))*3928.453);\n");
+            "float facing=step(abs(n.z),.45)*step(-.1,RoadTag.y);\n"
+            "float glass=pane.x*pane.y*smoothstep(.003,.013+aa.x,d.x)*facing;\n"
+            "float2 surrounds=1-smoothstep(size+.028-aa,size+.028+aa,d);\n"
+            "float frame=saturate(surrounds.x*surrounds.y*facing-glass);\n"
+            "float shade=1-.45*smoothstep(.14,.22,frac(q.y)-frac(rnd*13.93)*1.3);\n");
         Data->BaseColor.Connect(0, Custom(TEXT("Facade"), Grid + TEXT(
             "float3 sky=lerp(float3(.036,.073,.11),float3(.20,.32,.43),rnd);\n"
-            "return lerp(Tint*.86,sky,glass);"), -610));
-        Data->EmissiveColor.Connect(0, Custom(TEXT("Evening windows"), Grid + TEXT(
-            "return lerp(float3(1,.48,.20),float3(.9,.84,.67),frac(rnd*11))*"
-            "glass*step(.64,rnd)*NightAmount*(.8+2*rnd);"), -290));
+            "float3 wall=lerp(Tint*.86,Tint*.32+.036,frame);\n"
+            "return lerp(wall,sky*shade,glass);"), -610));
+        auto* Windows=Custom(TEXT("Evening windows"), Grid + TEXT(
+            "bool office=(tag&1)!=0; float rate=retail?RetailRate:(office?OfficeRate:HomeBase+HomeSpread*seed.y);\n"
+            "float lit=1-step(rate,rnd);\n"
+            "float3 warm=lerp(float3(1,.48,.20),float3(.9,.84,.67),frac(rnd*11));\n"
+            "float3 lamp=(office&&!retail)?lerp(warm,float3(.72,.87,1),.74):warm;\n"
+            "return lamp*glass*lit*shade*NightAmount*(1.1+1.6*frac(rnd*33.71));"), -290);
+        Input(Windows,TEXT("HomeBase"),Param(TEXT("HomeBase"),.36f,2080));
+        Input(Windows,TEXT("HomeSpread"),Param(TEXT("HomeSpread"),0,2260));
+        Input(Windows,TEXT("OfficeRate"),Param(TEXT("OfficeRate"),.36f,2440));
+        Input(Windows,TEXT("RetailRate"),Param(TEXT("RetailRate"),.36f,2620));
+        Data->EmissiveColor.Connect(0,Windows);
     }
     else if (Style == TEXT("road"))
     {

@@ -40,6 +40,8 @@ inline bool Split(const char* Name,U32& Length,U32& Row)
 struct Frame
 {
     KoopLive::Packet Base;
+    // Default matches the original constant evening estimate on KWF4.
+    float Rates[4]={.36f,0.f,.36f,.36f};
     const Byte* Motion=nullptr;
     U32 Count=0;
 
@@ -74,7 +76,13 @@ struct Frame
             for (U32 J=0;J<K;++J) if (Seen[J]==Seen[K]) return false;
             Cursor+=8;
             if (!Bytes || Bytes>524288 || Bytes>Size-Cursor) return false;
-            if (!std::memcmp(Tag,"GAI1",4))
+            if (!std::memcmp(Tag,"WIN1",4))
+            {
+                if (Bytes!=sizeof(Result.Rates)) return false;
+                std::memcpy(Result.Rates,Data+Cursor,Bytes);
+                for (const float Rate:Result.Rates) if (!KoopLive::Level(Rate)) return false;
+            }
+            else if (!std::memcmp(Tag,"GAI1",4))
             {
                 if (Bytes%sizeof(Gait)) return false;
                 Result.Motion=Data+Cursor;

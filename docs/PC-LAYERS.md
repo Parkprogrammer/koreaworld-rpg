@@ -43,6 +43,14 @@
 - `pc:fit`은 같은 원본에서 GLB를 내보낸다. `--look`은 코디 번호다. 웹의 골격과 피부색, 액세서리 정보를 읽고 가까이서 보이는 표면과 모발을 생성한다. 게임 중 `KWO1`은 몸의 자세와 머리 부착물을 나눠 보낸다. 머리 형상을 48회 반복 전송하지 않는다.
 - `KWF4`는 카메라, 물체와 인물, 조명, 코디 세대와 걸음 진행도를 담는다. `KWI2`는 입력이고 `KWR1`은 지형과 실내 형상이다. 이 파일들은 개발용 임시 데이터다. 잘못된 크기, 범위와 세션을 거부한다. 출시 빌드에서 개발용 연결을 열지 않는다.
 
+### 화면 확장을 추가할 때
+
+1. 먼저 웹에서 쓰는 입력과 판정 함수를 찾는다. 같은 JS를 가져오고, 재질이나 관절에 필요한 최소한의 값만 로컬 링크에 보낸다. 그래픽 변환 실패는 저장, 결제와 근무 시각을 바꾸지 않는다.
+2. 구형 연결로 먼저 시작한다. 현재 세션의 `KXA1` 응답이 명시한 기능만 `KXL1`에 붙인다. 첫 항목은 항상 원본 `KWF4`다. 모르는 블록은 건너뛰고 길이가 잘못되거나 중복된 블록은 거절한다. 추가 정보가 없으면 원래 프레임만 보낸다. 웹 배포와 계정 저장에는 이 파일이 없다.
+3. 시민은 원래 9종 모델의 관절과 자세를 사용한다. `GAI1`은 발의 진행도와 자세 전환만 추가한다. 가까운 인원은 `r.KOOP.CrowdRigCount`로 조절한다. 전용 모델이 있으면 우선하며 관절 자료가 손상됐더라도 창 조명과 기본 자세는 유지한다.
+4. 창 위치는 원래 청크의 가로 칸과 층을 보존한다. `WIN1`은 웹 점등 곡선에서 받아온 주거 기본값과 편차, 업무 및 상업 점등률을 전한다. 공휴일과 현지 일출, 일몰을 반영하는 추정치다. 실제 점유 기록은 없다. 새로 변환한 창 재질이 없으면 기존 재질로 돌아간다.
+5. 원본과의 수치 비교, 이전 버전 연결, 누락과 손상 검사를 추가한다. 메시와 재질을 구울 때 필요한 원본을 캐시 의존성에 포함한다. 아래 검사는 개발용이다. 출시판은 실제 기기에서 다시 측정한다.
+
 ### 다음 검증판의 합격 조건
 
 | 단계 | 직접 확인할 플레이 | 다음 단계로 가는 조건 |
@@ -73,6 +81,14 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 - `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 21 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
 - `KWF4` carries rendering state, the outfit generation and stride. `KWO1` keeps rigid head attachments separate from 48 sampled body poses. `KWI2` carries input. `KWR1` carries terrain and rooms. Check sizes, ranges and session IDs. No development file link runs in Shipping.
 
+### Adding a rendering feature
+
+1. Find and import the original JS rule first. Send only what the material or animation needs. Appearance failures must leave saves, charges and civic time untouched.
+2. Start in legacy mode. Attach only features acknowledged by the current session's `KXA1` response. `KXL1` keeps an exact `KWF4` as its first payload. Skip unknown blocks. Reject duplicate blocks and malformed lengths. With no payload, send only the original frame. The link is private to local development and never enters web delivery or account storage.
+3. Nearby citizens use the original nine models, joints and pose library. `GAI1` adds stride phase and blends. Adjust the local budget with `r.KOOP.CrowdRigCount`. Custom art takes precedence. If the skeleton table fails, base models and windows still work.
+4. Preserve the original chunk's bay and floor. `WIN1` carries residential base and variation, office and retail rates from the web curve. These estimates account for holidays, sunrise and sunset. They do not record actual occupants. An older bake keeps its existing materials.
+5. Compare against the source numerically. Test old peers, missing inputs and malformed data. Include mesh and material dependencies in bake invalidation. Repeat measurements on real hardware for a release.
+
 ### Release evidence
 
 Verify local continuity, duplicate prevention and fallback assets first. Next, build, cook, run and measure the actual engine on Mac and Ubuntu for day, night, interiors, traffic and close-ups. Capture frame times, memory and streaming pressure. Validate face animation, garment fit, seating and weather against cleared art. Implement remaining menu actions once and review both languages and input modes. Steam distribution also needs cleared rights, signing, platform access, an AppID, a clean installation and update, offline testing and safe save migrations.
@@ -93,6 +109,8 @@ npm run test:pc-minds
 npm run test:pc-city -- --all --profile ultra
 npm run test:pc-wardrobe
 npm run test:pc-outfit -- --all
+npm run test:pc-layers -- --city --sanitize
+npm run test:pc-windows
 npm run pc:fit -- --look 1 --level ultra --output gallery.glb
 npm run pc:appearance -- --slot busan --output face.json
 npm run pc:appearance -- --slot busan --input face.json

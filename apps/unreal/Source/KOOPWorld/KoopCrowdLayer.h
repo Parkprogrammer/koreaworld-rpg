@@ -104,24 +104,23 @@ struct FView
         Shown.Empty();
     }
 
-    // Negotiate after the first verified base frame. Old sources and damaged
-    // packs never get an acknowledgement and keep ordinary actor rendering.
+    // Negotiate the two independent features after the first verified
+    // base frame. A missing skeleton cannot disable time of day lighting.
     void Attach(const FString& Folder,uint32 Session)
     {
         const FString Path=FPaths::Combine(Folder,TEXT("Citizens.kgc"));
         const int64 Bytes=IFileManager::Get().FileSize(*Path);
-        if (Bytes<16 || Bytes>Collection::Budget) return;
         TArray<uint8> Table;
-        if (!FFileHelper::LoadFileToArray(Table,*Path) ||
-            !Data.Open(Table.GetData(),Table.Num(),Session)) return;
+        const bool bValid=Bytes>=16 && Bytes<=Collection::Budget &&
+            FFileHelper::LoadFileToArray(Table,*Path) && Data.Open(Table.GetData(),Table.Num(),Session);
         TArray<uint8> Ack;
-        const uint32 Feature=1u;
+        const uint32 Feature=2u | (bValid ? 1u : 0u);
         Ack.Append(reinterpret_cast<const uint8*>("KXA1"),4);
         Ack.Append(reinterpret_cast<const uint8*>(&Session),4);
         Ack.Append(reinterpret_cast<const uint8*>(&Feature),4);
         const FString Out=FPaths::Combine(Folder,TEXT("Features.kxl"));
         const FString Temp=Out+TEXT(".partial");
-        Ready=FFileHelper::SaveArrayToFile(Ack,*Temp) && IFileManager::Get().Move(*Out,*Temp,true);
+        Ready=FFileHelper::SaveArrayToFile(Ack,*Temp) && IFileManager::Get().Move(*Out,*Temp,true) && bValid;
     }
 
     template<typename Accept>

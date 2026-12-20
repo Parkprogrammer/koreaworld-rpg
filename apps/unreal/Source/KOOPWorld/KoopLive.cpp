@@ -192,6 +192,7 @@ struct FKoopLiveView
     TFuture<FIncoming> Furniture;
     uint32 RoomSerial = 0;
     float Night = 0, Wet = 0, Snow = 0;
+    float WindowRates[4]={.36f,0.f,.36f,.36f};
     bool bInspect = false, bInside = false, bBaseOnly = false;
     TFuture<FIncoming> Reading;
     FIncoming Upload;
@@ -265,16 +266,45 @@ struct FKoopLiveView
         auto& Weak = Materials.FindOrAdd(Id);
         if (!Weak.IsValid())
         {
-            const FString Name = FString::Printf(TEXT("M_V4_%s_Front"), LiveSurfaces[Id]);
+            const bool bFacade=Kind==KoopLive::Surface::Wall || Kind==KoopLive::Surface::Glass ||
+                Kind==KoopLive::Surface::Shop;
+            const FString Name = FString::Printf(TEXT("M_V4_%s_Front%s"), LiveSurfaces[Id],
+                bFacade ? TEXT("_F1") : TEXT(""));
             const FString Path = TEXT("/Game/KOOP/Generated/V4/") + Name + TEXT(".") + Name;
             auto* Base = LoadObject<UMaterialInterface>(nullptr,*Path);
+            if (!Base && bFacade)
+            {
+                // Keep an older editor bake usable until the next material import.
+                const FString Legacy=FString::Printf(TEXT("M_V4_%s_Front"),LiveSurfaces[Id]);
+                const FString Fallback=TEXT("/Game/KOOP/Generated/V4/")+Legacy+TEXT(".")+Legacy;
+                Base=LoadObject<UMaterialInterface>(nullptr,*Fallback);
+            }
             if (Base)
             {
                 Weak = UMaterialInstanceDynamic::Create(Base,Owner);
-                if (Weak.IsValid()) ApplyWeather(Weak.Get());
+                if (Weak.IsValid())
+                {
+                    ApplyWeather(Weak.Get());
+                    if (bFacade) ApplyWindows(Weak.Get());
+                }
             }
         }
         return Weak.Get();
+    }
+    void ApplyWindows(UMaterialInstanceDynamic* Mat) const
+    {
+        Mat->SetScalarParameterValue(TEXT("HomeBase"),WindowRates[0]);
+        Mat->SetScalarParameterValue(TEXT("HomeSpread"),WindowRates[1]);
+        Mat->SetScalarParameterValue(TEXT("OfficeRate"),WindowRates[2]);
+        Mat->SetScalarParameterValue(TEXT("RetailRate"),WindowRates[3]);
+    }
+    void Windows(const KoopLayers::Frame& Layers)
+    {
+        if (!FMemory::Memcmp(WindowRates,Layers.Rates,sizeof(WindowRates))) return;
+        FMemory::Memcpy(WindowRates,Layers.Rates,sizeof(WindowRates));
+        for (const auto Kind : {KoopLive::Surface::Wall,KoopLive::Surface::Glass,KoopLive::Surface::Shop})
+            if (auto* Material=Materials.Find(int32(Kind)))
+                if (auto* Mat=Material->Get()) ApplyWindows(Mat);
     }
     void ApplyWeather(UMaterialInstanceDynamic* Mat) const
     {
@@ -934,6 +964,7 @@ void AKoopController::TickLocalGame()
                 Moon->SetIntensity(0);
                 Haze->SetFogDensity(0);
             }
+            L.Windows(Layers);
             L.Weather(1.f-Daylight,L.bInside ? 0.f : F.Wet,L.bInside ? 0.f : F.Snow);
             L.Animate(this,Layers);
         }
