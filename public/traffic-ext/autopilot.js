@@ -358,7 +358,13 @@ export function createAutopilot(X) {
     AP.wm = 0; // 회전,도착이 없는 직진 구간의 평소 차로(꼭 가야 하는 차로는 아니다)
     // Keep a legal through lane. Look-ahead and temporary passing still
     // need an independent target for the end of the manoeuvre.
-    const lane = i === AP.k && !AP.ov ? AP.lane : n > 2 ? 1 : 0;
+    let lane = i === AP.k && !AP.ov ? AP.lane : n > 2 ? 1 : 0;
+    // 정차한 앞차 뒤로 바짝 붙기 전에 방향지시등을 켠다.
+    // 실제 이동은 평소처럼 옆 차로의 앞뒤 간격을 다시 확인한 뒤에만 한다.
+    if (i === AP.k && !AP.ov && AP.lsPass && AP.lsR?.edge === e && AP.lsR.lane === lane) {
+      if (lane > 0 && canPass(e, lane - 1)) lane--;
+      else if (lane + 1 < n && canPass(e, lane + 1)) lane++;
+    }
     return straightLane(i, min(n - 1, lane));
   }
   // 간선 i(i > k)에 들어설 때의 차로: 돈 쪽 가장자리, 직진은 이어 받는다.
@@ -404,11 +410,12 @@ export function createAutopilot(X) {
     const u = min(1, max(0, (s - P.s0) / P.len));
     return P.l0 + (tgt - P.l0) * u ** 3 * (10 + u * (6 * u - 15));
   };
+  const LANE_CHANGE_M = 10;
   // 실제 차로 변경 시간은 대개 3~6초(Toledo, Zohar 2007 평균 약 4.6초): 3.5초 거리로 옮기되 옮길 폭이 작으면 줄인다.
   // 저속 굽은 길에서는 뒤 모서리가 연석을 넘지 않게 18 m 이상. 장애물을 비켜 갈 때는 짧게(2초).
   function planLat(e, tgt, rem) {
     const d = abs(tgt - AP.lat), urgent = AP.ov?.st || AP.nud || AP.lc?.e === e && fitLane(e, AP.lc.lane) !== AP.lc.lane, curved = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99;
-    let len = urgent ? max(MIN_LANE_CHANGE_M, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
+    let len = urgent ? max(MIN_LANE_CHANGE_M, AP.v * 2) : max(curved ? 18 : LANE_CHANGE_M, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
     len = max(MIN_LANE_CHANGE_M, min(len, rem - 3));
     if (AP.k && E(AP.k - 1).laneRoutes && AP.s < cornerR(AP.k - 1)) len = min(len, max(1, cornerR(AP.k - 1) - AP.s));
     AP.lc = { e, s0: AP.s, l0: AP.lat, len, lane: AP.lane, nud: AP.nud };
@@ -753,7 +760,7 @@ export function createAutopilot(X) {
     AP.pl = AP.lane;
     let len = -AP.s; for (let i = 0; i < AP.path.length; i++) len += AP.path[i].L - OFF(i);
     if (AP.dest) len -= AP.path[AP.path.length - 1].L - AP.goalS;
-    Object.assign(AP, { lc: null, pn: null, rv: null, sbT: 0, sb: Infinity, sw: Infinity, on: true, nud: null, goL: null, done: 0, t: 0, aD: 0, pw: 0, hold: null, rorT: 0, rorK: -1, lvT: 0, lsR: null, lsT: 0, ov: null, kt: null, ktN: 0, t0: 0 });
+    Object.assign(AP, { lc: null, pn: null, rv: null, sbT: 0, sb: Infinity, sw: Infinity, on: true, nud: null, goL: null, done: 0, t: 0, aD: 0, pw: 0, hold: null, rorT: 0, rorK: -1, lvT: 0, lsR: null, lsPass: false, lsT: 0, ov: null, kt: null, ktN: 0, t0: 0 });
     c.ai = { st: 0, a: 0, b: 0 }; c.onTakeover = () => { AP.on = false; X.toast('apOff'); };
     X.toast(AP.dest ? 'apGo' : 'apOn', { d: (max(0, len) / 1000).toFixed(1) });
     return true;
@@ -1127,6 +1134,7 @@ export function createAutopilot(X) {
         break;
       }
     });
+    let passA = A_MAX;
     if (lead) {
       stops.push(lead);
       // 꼬리 물기 금지: 정지선 너머에 거의 선 차가 있으면 초록이어도 정지선에서 기다린다.
@@ -1143,6 +1151,12 @@ export function createAutopilot(X) {
       const atLine = om && !onc && o.ref.edge === e && !o.pk && o.ref.sig !== 3 &&
         e.el >= 0 && !X.inBox(e) && abs(e.L - om[0] - o.ref.len * .5 - X.stopRem(e)) <= 1.6;
       const queue = atLine || firstStop < lead[0] + 40;
+      // 앞차도 다른 차나 신호를 기다리는 줄이면 우회하지 않는다.
+      AP.lsPass = !queue && !inJ && !onc && !!AP.lsR && o.ref._who < 0;
+      // 옆 차로가 빌 때까지 저속 조향 거리를 남긴다. 여유 확보만으로 급제동하지 않고
+      // 실제 앞차에 대한 제동은 그대로 적용한다.
+      if (AP.lsPass && AP.pn && !AP.pn.d && o.ref.edge === e && o.ref.lane === AP.lane)
+        passA = max(-4.5, idm(spd, 0, lead[0] - LANE_CHANGE_M, lim(e)));
       if (om && om[1] < .3 && lead[0] < 25 && (AP.lsT > 150 ||
           !queue && (onc || o.pk || o.ref.sig === 3 || om[2] > 0 || o.ref.blockT > 5 || AP.lsT > 15 && o.ref._who < 0))) AP.lvT += dt;
       else AP.lvT = 0;
@@ -1245,7 +1259,7 @@ export function createAutopilot(X) {
       const accel = q[3]?.kind === 0 && !q[4] ? followingBrake(aq, vv, q[1], g) : aq;
       if (accel < a) { a = accel; AP.why = q; }
     }
-    a = max(-8, min(A_MAX, a));
+    a = max(-8, min(passA, a));
     // 저크 제한(편안함): 가속은 초당 2.5, 감속은 4 m/s³까지. 급한 상황(요구 감속 3.5 넘음)은 바로, 세게 밟은 브레이크는 빨리(12 m/s³) 뗀다.
     AP.aD = a < -3.5 && a < AP.aD ? a : AP.aD + max(-4 * dt, min((AP.aD < -1.5 ? 12 : 2.5) * dt, a - AP.aD));
     const aD = AP.aD;

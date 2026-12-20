@@ -310,7 +310,7 @@ try {
       }
       n++;
       if (!nearNode && Math.abs(v) > 1 && AP.lane === 0 && traffic.apm.X.laneCount(e) > 1 && traffic.apm.busOf(e) & 1) busT += 0.2; // 중앙 버스전용차로 주행(표본 0.2초마다, 막힌 길 비켜 가기 포함, 보고만 한다)
-      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
+      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, spec.width, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, spec.width, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
       if (!nearNode && Math.abs(v) > 2) {
         const dev = Math.abs(AP.cte); latSum += dev; latMax = Math.max(latMax, dev);
       }
@@ -418,6 +418,42 @@ try {
       assert.equal(state.ov?.l, 2, '정차 구급차 옆 일반차로로 우회');
     }
     console.log('[autopilot-drive]', JSON.stringify(r));
+  }
+  // 빈 직선에서는 차로를 지키되 신호 대기와 무관하게 멈춘 앞차는 조향할 거리가 남았을 때 피한다.
+  if (!only || only.includes('직진정차')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X;
+    piers.length = 0;
+    for (const hz of [30, 60]) for (const mode of ['stopped', 'blocked', 'red', 'queue', 'empty']) {
+      const edges = [0, 1, 2].map(id => Object.assign(X.mkEdge(1, 10.5, [140 * id, 0, 140 * (id + 1), 0]),
+        { id, u: id, v: id + 1, ow: 1 }));
+      const red = mode === 'red', blocked = mode === 'blocked', queue = red || mode === 'queue';
+      if (red) edges[0].el = 0;
+      const car = { id: 'sedan_c', pos: new THREE.Vector3(24, 0, 3.5), yaw: -Math.PI / 2, speed: 5, steer: 0 };
+      const x = red ? 140 - 6 - spec.length / 2 : blocked ? 48 : 63;
+      const stopped = (x, z, lane) => ({ kind: 0, x, y: 0, z, ref: { edge: edges[0], lane,
+        _who: mode === 'queue' ? 0 : -1, len: spec.length, wid: spec.width, motion: [x, 0, 0, 0, x, 0, z, 1, 0] } });
+      const front = stopped(x, 3.5, 2), side = stopped(36, 0, 1);
+      let occupied = blocked;
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, edges, nodes: [], tb: () => null,
+        edgesNear: (x, z, add) => edges.forEach(e => add(e.id)), laneCount: () => 3, laneOff: (e, i) => 3.5 * (i - 1),
+        lights: [[0, 0, 1, 0, 0, 0, 0]], sig: () => +red, stopRem: () => 6, inBox: () => false,
+        road: (x, z) => Math.abs(z) <= 5.25, obs(x, z, radius, add) {
+          if (mode !== 'empty' && Math.hypot(x - front.x, z - front.z) <= radius) add(front);
+          if (occupied && Math.hypot(x - side.x, z - side.z) <= radius) add(side);
+        } });
+      assert.ok(pilot.set(true, 390, 0) && pilot.AP.lane === 2);
+      for (let i = 0; i < hz * (queue ? 22 : 15) && car.pos.x <= x + 5; i++) {
+        occupied = blocked && i < 6 * hz;
+        pilot.update(1 / hz);
+        stepCar(car, spec, 1 / hz);
+        if (mode !== 'empty') assert.ok(!obbHit(x - car.pos.x, 3.5 - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+          spec.length, spec.width, 1, 0, spec.length, spec.width), '직진 중 정차 차량 접촉');
+        if (queue || occupied || mode === 'empty') assert.equal(pilot.AP.lane, 2, '직진 차로 유지 ' + mode);
+      }
+      if (queue) assert.ok(car.speed < .3 && car.pos.x < x - spec.length, '대기 행렬 뒤 정차');
+      else assert.ok(car.pos.x > x + 5 && pilot.AP.lane === (mode === 'empty' ? 2 : 1), '직진 중 정차 차량 통과 ' + mode);
+    }
   }
   // 강남역에서 골목으로 가던 중 기둥을 피해 오른쪽으로 두 차로를 옮겨야 했다.
   // 첫 변경 또는 두 번째 변경을 나란히 가는 차가 막으면 조향할 거리를 남기고 기다린다.
