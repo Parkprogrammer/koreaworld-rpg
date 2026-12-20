@@ -364,7 +364,26 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
+  // 멀티플레이는 시계가 현실 시간이라 택시도 건너뛰지 않는다: 길가에서 차에 올라 실제 찻길을 자동 주행으로 달려 간다 (걸리는 시간 = 실제 주행 시간).
+  // 차 모양은 내 차 그대로이고 요금은 탈 때 낸 예상 요금 그대로다 (단순화). 찻길이나 경로를 못 찾으면 예전처럼 옮긴다
+  const liveRide = async () => {
+    const tr = await G.ensureTraffic?.().catch(() => null), tp = trip; if (!tp || !tr?.autopilot || !toggleCar || !G.st) return false;
+    close(); toggleCar(true); for (let i = 0; i < 30 && G.st.mode !== 'drive'; i++) await new Promise(r => setTimeout(r, 200));
+    if (trip !== tp) return true;
+    if (G.st.mode !== 'drive' || !tr.autopilot(true, tp.p.x, tp.p.z)) { if (G.st.mode === 'drive') G.setMode?.('walk'); return false; }
+    tp.live = tr; tp.t1 = performance.now(); tp.ct = 0; return true;
+  };
+  const liveEnd = async () => {
+    const tp = trip, { p, fare, plate, t1, live } = tp, left = dd(p), arr = !!live.apm?.AP?.done && G.st.mode === 'drive'; tp.live = null;
+    if (left > 150 && !arr && performance.now() - t1 < 8e3) { tp.solo = 1; if (G.st.mode === 'drive') G.setMode?.('walk'); return void ride(); } // 경로가 없어 바로 풀림: 예전 방식으로
+    if (G.st.mode === 'drive') G.setMode?.('walk');
+    if (arr && left > 150) await safeTeleport(p.x, p.z, p.name); // 자동 주행 길이 목적지 앞까지 닿지 않는 곳(길 자료의 빈 곳): 남은 구간은 예전처럼 옮긴다 (단순화)
+    if (trip === tp) trip = null; if (nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
+    msg('🚕 ' + T.taxi, !arr && left > 150 ? f('taxiOff', { p: plate, n: p.name, d: dist(left) }) : f('taxiDone', { p: plate, n: p.name, f: won(fare) })); cnt('taxi');
+  };
   const ride = async () => {
+    if (G.online?.hour != null && !trip.solo && await liveRide()) return;
+    if (!trip) return;
     const { p, fare, plate, min } = trip;
     fl.style.background = '#000'; fl.style.opacity = 1; close();
     await new Promise(r => setTimeout(r, 450)); await safeTeleport(p.x, p.z, p.name);
@@ -1443,6 +1462,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }
     if (bikeM && st.mode !== 'walk') bikeM.visible = false;
     if (trip && !trip.go && performance.now() > trip.t) { trip.go = 1; ride(); }
+    if (trip?.live) { if (G.st.mode !== 'drive') liveEnd(); else if (trip.live.autopiloting) trip.ct = 0; else if (performance.now() - (trip.ct ||= performance.now()) > 1500) liveEnd(); } // 멀티플레이 택시: 자동 주행이 끝났거나(도착) 내가 내리면 하차
     if (open && (G.map?.bigOpen || D.querySelector('#ui-menu.open, #sw-srch.open'))) close(); // 메뉴, 큰 지도, 검색이 열리면 폰은 닫는다 (창 둘이 겹치지 않게)
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
     if (++tk % 10) return;
