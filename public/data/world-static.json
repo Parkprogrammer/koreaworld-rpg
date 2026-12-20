@@ -33505,12 +33505,30 @@
       "id": "hapcheon-haeinsa-janggyeong",
       "name": "합천 해인사 장경판전",
       "gu": "경남 합천군",
-      "lat": 35.80212,
-      "lon": 128.09815,
-      "h": 8.5,
-      "exclusionRadius": 24,
+      "lat": 35.801592735,
+      "lon": 128.098719487,
+      "h": 14.79,
+      "exclusionRadius": 38,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -2.0702,
+          -38.0225
+        ],
+        [
+          33.9223,
+          17.2996
+        ],
+        [
+          -0.8636,
+          39.9312
+        ],
+        [
+          -36.8561,
+          -15.3909
+        ]
+      ]
     },
     {
       "id": "gangneung-ojukheon",
@@ -43814,7 +43832,7 @@
     "iksan-mireuksa-pagoda": 38,
     "gongju-gongsanseong-geumseoru": 54,
     "yeongju-buseoksa-muryangsujeon": 490.48,
-    "hapcheon-haeinsa-janggyeong": 653.03,
+    "hapcheon-haeinsa-janggyeong": 653.37,
     "gangneung-ojukheon": 14,
     "yeosu-jinnamgwan": 31.48,
     "gurye-hwaeomsa-gakhwangjeon": 263.95,

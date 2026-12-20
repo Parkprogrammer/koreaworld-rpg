@@ -8,6 +8,7 @@ const worldStatic = JSON.parse(bytes('data/world-static.json'));
 const en = JSON.parse(bytes('i18n/en.json'));
 
 async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
+  const complex = id === 'hapcheon-haeinsa-janggyeong';
   const heroes = worldStatic.heroLandmarks.filter(e => e.id === id);
   assert.equal(heroes.length, 1, `${id}: expected single heroLandmarks entry`);
   const [hero] = heroes;
@@ -23,8 +24,20 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
   const entries = meta.filter(e => e.id === id);
   assert.equal(entries.length, 1, `${id}: expected single landmarks-meta entry`);
   const [asset] = entries;
-  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === 1);
-  assert.equal(asset.yOff, -1.5, `${id}: expected yOff=-1.5`);
+  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === (complex ? 7 : 1));
+  assert.equal(asset.yOff, complex ? 0 : -1.5);
+  if (complex) {
+    assert.ok(asset.ry < -.9 && asset.ry > -1.1);
+    assert.equal(hero.exclusionOutline.length, 4);
+    assert.equal(asset.plat.length, 93);
+    // Clear axial route through the two portals, with a solid north hall.
+    const blockers = z => asset.coll.filter(([l,r,a,b]) => l < 0 && r > 0 && a < z && b > z);
+    assert.equal(blockers(20.33).length, 0);
+    assert.equal(blockers(12).length, 0);
+    assert.equal(blockers(-12).length, 1);
+    const stairs = asset.plat.slice(-50);
+    for(let i=0;i<stairs.length;i++) assert.ok(Math.abs(stairs[i].h-(.964-(i+1)*.2))<.001);
+  }
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
@@ -39,9 +52,9 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
   const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
   const draws = model.meshes.flatMap(m => m.primitives);
   const triangles = draws.reduce((sum, p) => sum + model.accessors[p.indices].count / 3, 0);
-  assert.equal(draws.length, 2, `${id}: expected 2 draw calls (panel + glow)`);
+  assert.equal(draws.length, complex ? 3 : 2, `${id}: draw calls`);
   assert.ok(triangles <= maxTris && glb.length <= maxBytes, `${id}: budget exceeded (${triangles} tris, ${glb.length} bytes)`);
-  assert.equal(model.materials.filter(m => m.emissiveFactor?.some(v => v > 0)).length, 1, `${id}: expected 1 emissive material`);
+  assert.equal(model.materials.filter(m => m.emissiveFactor?.some(v => v > 0)).length, complex ? 2 : 1, `${id}: emissive materials`);
 
   let minY = Infinity, maxY = -Infinity;
   for (const node of model.nodes) {
@@ -50,7 +63,7 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
     minY = Math.min(minY, yAt(a.min[1]));
     maxY = Math.max(maxY, yAt(a.max[1]));
   }
-  assert.ok(minY >= -0.05 && minY <= 0.1, `${id}: base should sit at Y=0 (got ${minY})`);
+  assert.ok(complex ? minY === -11 : minY >= -0.05 && minY <= 0.1, `${id}: wrong foundation (got ${minY})`);
   assert.ok(Math.abs(maxY - h) < 0.5, `${id}: model height mismatch (${maxY} vs ${h})`);
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(2) };
 }
@@ -69,8 +82,8 @@ const haeinsa = await checkHeritage({
   name: '합천 해인사 장경판전',
   enName: 'Hapcheon Haeinsa Janggyeong Panjeon',
   gu: '경남 합천군',
-  h: 8.5,
-  maxTris: 2000,
-  maxBytes: 80000
+  h: 14.79,
+  maxTris: 20000,
+  maxBytes: 1536 * 1024
 });
 console.log('[PASS] Yeongju and Hapcheon heritage landmarks (Buseoksa Muryangsujeon, Haeinsa Janggyeong Panjeon)', buseoksa, haeinsa);
