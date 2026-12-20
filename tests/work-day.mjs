@@ -7,7 +7,7 @@ import { createDirectory } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const roster = get('seoul-citizens'), routines = get('routines');
 const d = createDirectory(get('citizen-areas'), get('ko-personas-tables'), roster, routines, get('spawn-pool'));
-const seoul = roster.citizens.map(c => ({ ...c, plan: varyDay(routines.plans[c.uuid], c) }));
+const seoul = roster.citizens.map(c => ({ ...c, anchors: { ...c.anchors, ...(routines.hikes?.[c.uuid] ? { hike: routines.hikes[c.uuid] } : {}) }, plan: varyDay(routines.plans[c.uuid], c) })); // 산행 장소는 런타임처럼 routines.json hikes에서
 const people = [...seoul];
 for (const a of d.regions.filter(r => r.stops).slice(0, 4)) people.push(...d.list(a, false));
 const emp = people.filter(n => n.plan?.some(r => r[2] === 'work_focus')).slice(0, 400);
