@@ -4,6 +4,7 @@
 // 2. hwaseong-yunggeolleung (Hwaseong Yungneung and Geolleung Pine Forest Park)
 // 3. yeongwol-jangneung (Yeongwol Jangneung Royal Tomb of King Danjong)
 
+import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 import { bugeunri } from './lib/bugeunri.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -476,7 +477,7 @@ async function buildGanghwaDolmen() {
 
   // 4 warm bronze monument uplights illuminating the Great Dolmen at night
   for (const [ux, uz] of [[-5.6, 1.4], [2.6, 1.4], [-5.6, -4.4], [2.6, -4.4]]) {
-    addBox(b, ux - 0.18, ux + 0.18, 0.14, 0.32, uz - 0.18, uz + 0.18, '#3d3b37', 0);
+    addBox(b, ux - 0.18, ux + 0.18, 0, 0.32, uz - 0.18, uz + 0.18, '#3d3b37', 0);
     addBox(b, ux - 0.13, ux + 0.13, 0.32, 0.40, uz - 0.13, uz + 0.13, PALETTE.glowWarm, BUCKET.GLOW);
   }
 
@@ -582,7 +583,9 @@ async function buildGanghwaDolmen() {
   addParkBench(b, { x: 8.6, z: 1.4, y: 0, ry: -Math.PI / 2, length: 1.75, style: 'timber' });
 
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/ganghwa-bugeunri-dolmen.glb');
-  return exportHeritageGlb(b, { prefix: 'ganghwa_dolmen', outPath });
+  const stats = await exportHeritageGlb(b, { prefix: 'ganghwa_dolmen', outPath, millimetres: true });
+  stats.bytes = markHeritageGlb('ganghwa-bugeunri-dolmen', outPath);
+  return stats;
 }
 
 // ============================================================================

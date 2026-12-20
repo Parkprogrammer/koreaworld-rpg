@@ -1,6 +1,7 @@
 // Generates the 4 Honam UNESCO Sansa, Dolmen, and Classical Garden Heritage Park GLBs,
 // their CC-BY-SA-4.0 contribution manifests, and the declarative batch manifest for M3.
 import {BufferGeometry, Float32BufferAttribute} from 'three';
+import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1259,6 +1260,14 @@ const SITES = [
   },
 ];
 
+async function exportPark(site, b) {
+  const outPath = path.join(REPO_ROOT, 'public/models/heroes', `${site.id}.glb`);
+  const gochang = site.id === 'gochang-dolmen-park';
+  const stats = await exportHeritageGlb(b, { prefix: site.prefix, outPath, millimetres: gochang });
+  if (gochang) stats.bytes = markHeritageGlb(site.id, outPath);
+  return stats;
+}
+
 async function main() {
   const landmarks = [];
 
@@ -1282,8 +1291,7 @@ async function main() {
     };
 
     const { b, coll, yOff } = site.build(dem);
-    const outPath = path.join(REPO_ROOT, 'public/models/heroes', `${site.id}.glb`);
-    const stats = await exportHeritageGlb(b, { prefix: site.prefix, outPath });
+    const stats = await exportPark(site, b);
 
     const halfDiag = Math.hypot(stats.spanX, stats.spanZ) / 2;
     const h = Number(stats.maxY.toFixed(2));
@@ -1363,8 +1371,9 @@ async function main() {
   console.log(`[gen-honam] Wrote batch manifest: ${path.relative(REPO_ROOT, batchPath)}`);
 }
 
-if(process.argv.includes('--gochang-only')) {
+if (process.argv.includes('--gochang-only')) {
   // The current DEM at Gochang uses the minimum 2.6 m skirt.
-  const {b} = buildGochangDolmenPark({drop:0});
-  console.log(await exportHeritageGlb(b,{prefix:'gochang',outPath:path.join(REPO_ROOT,'public/models/heroes/gochang-dolmen-park.glb')}));
+  const site = SITES.find(s => s.id === 'gochang-dolmen-park');
+  const { b } = site.build({ drop: 0 });
+  console.log(await exportPark(site, b));
 } else await main();
