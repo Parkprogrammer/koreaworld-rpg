@@ -92,6 +92,41 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   hd.dispose();
 }
 
+// A2 numbers identify links, not counts. On an offset road lane 2
+// must be to the right of lane 1 in each direction of travel.
+for (const mode of ['both','partial','narrow','reverse','pocket','swap','neighbour','deck','one-way','ambiguous','permuted']) {
+  const g=junction(0,0,false), a=g.edges.find(e=>e.el===0&&e.dx1===1), b=g.edges.find(e=>e.v===a.u);
+  a.w=b.w=mode==='narrow'?9:12;
+  const links=[[-100,-1.1,mode==='partial'?-75:0,-1.1,1,0],[-100,1.8,0,1.8,2,0],
+    [0,-4.1,-100,-4.1,1,0],[0,-7.3,-100,-7.3,2,0]];
+  if (mode==='reverse') links[0]=[0,-1.1,-100,-1.1,1,0];
+  if (mode==='pocket') links[0][4]=91;
+  if (mode==='swap') { links[2][4]=2; links[3][4]=1; }
+  if (mode==='deck') a.bridge=true;
+  if (mode==='one-way') b.ow=1;
+  if (mode==='ambiguous' || mode==='permuted') {
+    links.push([-100,-2.1,0,-2.1,1,0]);
+    if (mode==='permuted') links.reverse();
+  }
+  if (mode==='neighbour') {
+    const id=g.edges.length;
+    g.edges.push({...a,id,ow:1,w:2,pts:[-100,-1.1,0,-1.1]});
+    for (const ids of g.edgeBuckets.values()) if (ids.includes(a.id)) ids.push(id);
+  }
+  const hd=hdTraffic(g,estimate,()=>{},async()=>({links}));
+  await hd.update(0,0,0);
+  for (const e of [a,b]) assert.equal(!!e.hd?.ln?.estimatedMedian,mode==='both',mode);
+  if (mode==='both') {
+    const {laneOffset}=await import('../src/traffic/lanes.js');
+    assert.deepEqual([a.hd.ln.n,b.hd.ln.n],[2,2]);
+    close(laneOffset(a,0,1.9,50),1.5);
+    close(laneOffset(b,0,1.9,50),1.5);
+    a.hd.ln.facing={n:1};
+    assert.ok(Number.isFinite(laneOffset(a,0,1.9,50)));
+  }
+  hd.dispose();
+}
+
 // Survey gaps in just one lane cannot move a second traffic stream onto
 // its neighbour. Use an incomplete middle and a brief extra turn lane.
 {
@@ -302,13 +337,17 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     for (const [x,z,X,Z,cr,cl,n,m] of [
       [-2089,7871,-1683,7932,6.75,7.25,2,2],
       [-1628,7942,-1513,7958,7.25,6.75,3,2],
-      [22,9146,78,9124,6.75,7.25,4,3]
+      [-1085,8547,-994,8750,7.25,6.75,2,2],
+      [22,9146,78,9124,6.75,7.25,4,3],
+      [-994,8750,-903,8843,6.75,7.25,2,2],
+      [-903,8843,-857,8890,7.25,6.75,2,2],
+      [-1505,7960,-1300,8217,6.75,7.25,2,2]
     ]) {
       await hd.update((x+X)/2,(z+Z)/2,0);
       const f = {...edge(x,z,X,Z),cr,cl}, r = {...edge(X,Z,x,z),cr:cl,cl:cr};
       assert.equal(f.hd?.ln?.n, n);
       assert.equal(r.hd?.ln?.n, m);
-      if (n === 2) assert.ok(f.hd.ln.at(209,0) + r.hd.ln.at(f.L-209,0) < 1);
+      if (x === -2089) assert.ok(f.hd.ln.at(209,0) + r.hd.ln.at(f.L-209,0) < 1);
       const fit = cr + cl >= 2.5 + (n + m - 1) * 2.4;
       for (let s = 0; s <= f.L; s += .25) {
         const at = (e,t) => {
@@ -319,8 +358,28 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
           return a[0];
         };
         assert.ok(at(f,s) + at(r,f.L-s) >= 2.4 - 1e-6, 'opposing cars at ' + s);
+        // At the 14 m two-way approach the road shader draws a yellow
+        // pair around U=0 and the first white divider at 3.25 m.
+        if (x === -994) for (const [e,t] of [[f,s],[r,f.L-s]]) {
+          const inner=laneOffset(e,0,1.825,t), outer=laneOffset(e,1,1.825,t);
+          assert.ok(inner>1.3 && inner<2.2 && outer>4.3,'keep both lanes clear of the paint');
+        }
+        if (fit) for (const [u,v] of [[1.825,2.5],[2.5,1.825],[2.5,2.5]]) {
+          const gap = laneOffset(f,0,u,s) + laneOffset(r,0,v,f.L-s);
+          assert.ok(gap >= 2.5, 'bus clearance at '+[x,z,s,u,v,gap]);
+        }
       }
     }
+    // A five-metre street still fits two ordinary cars.
+    const narrow = {L:60,w:5,hd:{ln:{n:1,at:()=>1.25,facing:{n:1,at:()=>1.25}}}};
+    close(laneOffset(narrow,0,1.9,30),1.25);
+    // At a short link only one side has both bins. Its survey centre
+    // used to pass within 0.63 m of the other direction's estimate.
+    await hd.update(-1510,7960,0);
+    const f = {...edge(-1513,7958,-1505,7960),cr:7.25,cl:11.75};
+    const r = {...edge(-1505,7960,-1513,7958),cr:11.75,cl:7.25};
+    for (let s=0; s<f.L; s+=.25)
+      assert.ok(laneOffset(f,0,1.9,s)+laneOffset(r,0,1.9,r.L-s)>=2.4);
     // Express Bus Terminal. The viaduct in c_4_13 and c_3_13 used to
     // inherit the B3 crossings of the one-way streets on either side.
     await hd.update(2030,6810,0);

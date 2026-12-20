@@ -97,6 +97,14 @@ assert.equal(applyHdPaint(shifted,{lanes:[
   [95.6,100,95.6,140,503,212], [92.5,100,92.5,140,503,212]
 ]}).lanes,0);
 assert.deepEqual(shifted,original);
+// Skewed B2 dashes on a 14 m two-way ribbon crossed the two traffic
+// lanes near Gwanak. A rejected stroke must not mask a shader divider.
+for (const line of [[102.3,100,102.8,108],[95.5,108,96.7,100]]) {
+  const m=build(), original=structuredClone(m);
+  assert.equal(applyHdPaint(m,{lanes:[[...line,503,212]]}).lanes,0);
+  assert.deepEqual(m,original);
+}
+checkDividers(14,[[103.04,100,103.46,108,503,212]],[[103.25,104,4,true]]);
 // A shallow taper crosses two slots. Assign the clipped portion on each
 // triangle, independent of survey direction or the whole stripe's midpoint.
 checkDividers(22,[[106.3,140,104.2,100,503,212]],[

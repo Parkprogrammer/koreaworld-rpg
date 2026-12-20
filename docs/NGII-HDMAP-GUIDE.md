@@ -233,6 +233,8 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 사당역은 교차로 바깥의 B3 3229, 3230, 3250, 3251 네 구간을 사용합니다. 교차로 안의 짧은 연결로 양끝에 횡단보도를 추정해 넣지 마세요. 제방과 하부도로를 다시 만들 때는 `scripts/lib/approach-grade.mjs`에서 같은 단면을 참조합니다. 제방 검사에서 보호한 위치는 하부도로 보정기로 다시 검사합니다.
 
+서울대입구처럼 지도 축과 주행 궤적이 어긋난 일반도로는 정방향과 역방향의 도형을 먼저 대조합니다. 누락된 A2 1차로와 2차로를 복원하려면 같은 단면에서 양쪽 번호와 진행 방향이 맞고 전체 길이의 절반 이상이 확인돼야 합니다. 차로 사이 거리는 실측에서, 게임의 중앙선 위치는 양쪽 연석에서 추정합니다. 한쪽에 두 개 이상의 점선 자리가 있는 구간, 버스전용차로와 고가도로에 같은 기준을 일괄 적용하지 마세요. `node tests/hd-traffic.mjs`와 `node tests/hd-paint.mjs`가 각각 주행과 화면 표시를 확인합니다.
+
 한강 북단의 월드컵대교, 성산대교, 양화대교, 영동대교는 지형과 진입로 길이, OpenStreetMap의 교차 순서와 접속점을 사용합니다. 높이와 경사, 구조물 치수는 추정입니다. 망원나들목 표지의 3.0m는 차량 제한 높이입니다. 상하부 도로의 노면 간격으로 실제 통과 높이를 알 수는 없습니다.
 
 지형과 도로를 바꾼 뒤에는 아래 영문 절의 순서로 굽습니다. 보행 통로와 차량 통로는 구분합니다. 차선 자료나 측량 높이가 새로 들어오면 접속부를 다시 검사합니다.
@@ -250,6 +252,8 @@ At Sadang and on both banks of Hangang Bridge, the road fit uses [A2 cross secti
 After `git fetch origin data-hdmap`, use `node scripts/sample-approach-lanes.mjs --check` to compare with the pinned revision. Review changed link IDs, directions and joins before refreshing with `--write`. Normal builds and CI use the committed sections. At Mapo north and Cheonho south, the terrain fit uses B2 relative grades. Both fitters below also accept `--check`.
 
 At Sadang the two pairs of B3 crosswalks (3229, 3230, 3250 and 3251) sit outside the junction. Keep the short connectors inside the box free of estimated crossings. The levee generator uses the same fitted ground profiles as the lower roads in `scripts/lib/approach-grade.mjs`. The levee test also checks both fitters.
+
+Around Seoul National University Station, a shifted map axis can hide an outer A2 lane. Match reversed road shapes first. To recover a pair, the two directions must agree on lane numbers 1 and 2 at the same sections over at least half the road length. The survey sets lane spacing. The game estimates the centre from the kerbs. Use `node tests/hd-traffic.mjs` for vehicle paths and `node tests/hd-paint.mjs` for the markings. The single divider rule applies to ordinary streets with two lanes each way. Extra divider slots, bus lanes and raised decks need their own checks.
 
 The north approaches of World Cup, Seongsan, Yanghwa and Yeongdong bridges use the terrain, ramp lengths, OpenStreetMap crossing order and shared nodes. Elevations, grades and structural dimensions are estimates. The observed 3.0 m limit at Mangwon applies to vehicles. Surface separation does not establish real headroom. Keep the pedestrian and vehicle bores separate. Recheck connections when new lane or elevation surveys arrive.
 

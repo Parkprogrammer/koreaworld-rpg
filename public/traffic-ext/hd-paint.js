@@ -206,7 +206,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     // A displaced survey can put two parallel broken lines in the same
     // lane. Keep the road's own evenly spaced dashes for that entire
     // marking. Tapers can legitimately travel between lanes.
-    if(parallelDash && (nr<1 || nr>=count || abs(across-nr*span/count)>.35))return -1;
+    // A plain two-way street with two lanes each way has only one
+    // divider on each side. A skewed single dash cannot reach a second
+    // slot without crossing the centre or a kerb. Keep the road dash.
+    const singleSlot = n && !(code&15) && count===2;
+    if ((parallelDash || singleSlot) && (nr<1 || nr>=count || abs(across-nr*span/count)>.35))return -1;
     // A skewed white survey can cross a fixed edge or bus stripe even
     // when its midpoint is inside the road. Restrict the test to painted
     // parts of the clipped centreline. Preserve gaps and interior tapers.

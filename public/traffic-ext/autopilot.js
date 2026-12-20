@@ -825,7 +825,7 @@ export function createAutopilot(X) {
         AP.pl = AP.lane; AP.k++; e = n; p = q;
         AP.lane = linked >= 0 ? linked : fitLane(n, busFit(n, t === 1 ? 0 : t === 2 ? nl - 1 : min(nl - 1, AP.lane), t === 2));
         AP.ov = AP.nud = null;
-        if (!t) AP.lane = straightLane(AP.k, AP.lane);
+        if (!t && linked < 0) AP.lane = straightLane(AP.k, AP.lane);
         if (AP.goL && X.lights[E(AP.k - 1).el] === AP.goL) AP.goL = null;
         if (AP.k > 40 && !AP.dest) { for (const a of [AP.path, AP.off, AP.ix, AP.iz]) a.splice(0, 30); AP.k -= 30; if (AP.rorK >= 0) AP.rorK -= 30; }
       } else break;

@@ -131,8 +131,11 @@ function lanes(grid, rows, state) {
 // or median, as in the game's own lanes. Duplicates closer than 1.2 m merge.
 // Bins whose spacing is below 2.4 m (a taper or a ramp nose) are dropped.
 const BIN = 5;
-function centres(grid, rows, state) {
-  for (const [x,z,X,Z] of rows) {
+function centres(grid, links, state, rows) {
+  // Keep outlying tracks separate. An unclaimed track alone must never
+  // create a phantom parallel road in the duplicate-edge check in bind().
+  const missed = new Map();
+  for (const [x,z,X,Z,number] of links) {
     const len = hypot(X-x,Z-z);
     if (len < .5) continue;
     const ux = (X-x)/len, uz = (Z-z)/len;
@@ -141,13 +144,21 @@ function centres(grid, rows, state) {
       // A ground approach keeps every sample it can claim, as before decks
       // took part. A deck or expressway takes only samples no ground road
       // could claim: without heights a lane under a viaduct is ambiguous.
-      let best, bestD = Infinity, station, off, deck, deckD = Infinity, deckS, deckO;
+      let best, bestD = Infinity, station, off, deck, deckD = Infinity, deckS, deckO, extra, extraS, extraD;
       for (const a of grid.get(key(px,pz)) || []) {
         if (a.dx*ux+a.dz*uz < .94) continue;
         const u = (px-a.x)*a.dx + (pz-a.z)*a.dz;
         if (u < -1 || u > a.len+1) continue;
         const l = (pz-a.z)*a.dx - (px-a.x)*a.dz, d = abs(l);
-        if (d > min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) continue;
+        if (d > min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) {
+          // A shifted two-way axis may clip either lane. Retain only
+          // aligned, otherwise unclaimed links for a joint check below.
+          if ((number === 1 || number === 2) && !a.deck && !a.e.ow && !a.e.sep &&
+              d <= a.e.w * .5 + 2 && a.dx*ux+a.dz*uz > .98 && (!extra || d < abs(extraD))) {
+            extra = a.e; extraS = a.base+u; extraD = l;
+          }
+          continue;
+        }
         const o = l + (a.e.ow || a.e.sep ? 0 : a.e.w/4);
         // The tails of a fitted deck can be ground links in A2. Let
         // those match their own carriageway instead of the street beside
@@ -156,11 +167,74 @@ function centres(grid, rows, state) {
         else if (d < bestD) { bestD = d; best = a.e; station = a.base+u; off = o; }
       }
       if (best?.deckLanes) continue;
-      if (best) (state(best).ln ||= []).push(station, off);
-      else if (deck) { const r = state(deck); r.deck = 1; (r.ln ||= []).push(deckS, deckO); }
+      if (best) {
+        const row = state(best);
+        (row.ln ||= []).push(station, off);
+        if ((number === 1 || number === 2) && !best.ow && !best.sep && !best.bridge)
+          (row.numbered ||= []).push(station,off,number);
+      } else if (deck) { const r = state(deck); r.deck = 1; (r.ln ||= []).push(deckS, deckO); }
+      else if (extra) {
+        if (!missed.has(extra)) missed.set(extra, []);
+        missed.get(extra).push(extraS,extra.w*.25+extraD,number);
+      }
+    }
+  }
+  for (const [e, samples] of missed) {
+    const row = rows.get(e);
+    if (!row?.numbered) continue;
+    row.missed = true;
+    for (const value of samples) row.numbered.push(value);
+  }
+}
+
+// The map road and directed A2 tracks can differ by more than a lane.
+// Require numbered lanes 1 and 2 in both directions on at least half
+// the road. Translate the four centres together to the game axis. Their
+// distances are surveyed, the position of the median is an estimate.
+function recoverPair(e,o,a,b) {
+  if (e.fitLanes || o.fitLanes || !a.numbered || !b.numbered || !(a.missed || b.missed) || e.L < 30 ||
+      max(e.hd.ln.n,o.hd.ln.n) > 2 || (e.hd.ln.pk?.kind & 3) || (o.hd.ln.pk?.kind & 3)) return;
+  // Allow two 2.4 m intervals, the opposing gap and outside kerb margins.
+  const right = edge => edge.crA ? min(...edge.crA) : edge.cr || edge.w*.5;
+  if (min(e.w,o.w,right(e)+right(o)) < 10.5) return;
+  const bins = [];
+  for (const r of [a,b]) {
+    const data = r.numbered;
+    for (let i=0; i<data.length; i+=3) {
+      const k = floor((r === a ? data[i] : e.L-data[i])/BIN);
+      const j = data[i+2]+(r === a ? -1 : 1);
+      if (k < 0 || k*BIN >= e.L) continue;
+      const bin = bins[k] ||= [];
+      // Two diverging paths with the same number indicate a junction.
+      // Discard that cross-section whichever survey row was visited first.
+      const v = data[i+1];
+      if (bin[j] === undefined) bin[j] = v;
+      else if (abs(bin[j]-v) > .65) bin[j] = NaN;
+    }
+  }
+  const forward = [], reverse = [];
+  for (let k=0; k<bins.length; k++) if (bins[k]) {
+    const [x,X,y,Y] = bins[k], gap = x+y;
+    if (!(X-x >= 2.5 && X-x <= 3.8 && Y-y >= 2.5 && Y-y <= 3.8 && gap >= 2.4 && gap <= 4.5)) continue;
+    const s = min((k+.5)*BIN, e.L), shift = (x-y)*.5;
+    forward.push(s,x-shift,s,X-shift);
+    reverse.push(e.L-s,y+shift,e.L-s,Y+shift);
+  }
+  if (forward.length/4*BIN < e.L*.5) return;
+  const p = laneTable(e,forward,false), q = laneTable(o,reverse,false);
+  if (p?.n === 2 && q?.n === 2) {
+    // Keep measured tables visible when they already contain both lanes.
+    // Only the fitted positions are used for motion on the game road.
+    for (const [edge,fit] of [[e,p],[o,q]]) {
+      if (edge.hd.ln.n === 2 && !edge.hd.ln.pk) edge.hd.ln.aligned = fit.at;
+      else edge.hd.ln = fit;
+      edge.hd.ln.estimatedMedian = true;
+      const back = edge === e ? o : e;
+      edge.hd.ln.otherKerb = () => back.crA;
     }
   }
 }
+
 function laneTable(e, list, deck) {
   if (globalThis.__noHdLn) return null;
   const bins = [], raw = [];
@@ -452,7 +526,7 @@ function bind(graph, x, z, data, touched, stopRem) {
   };
   const grid = segments(graph,x,z,signals.length && state);
   lanes(grid,links,state);
-  centres(grid,links,state);
+  centres(grid,links,state,rows);
   for (const [x,z,X,Z] of stops) {
     const len = hypot(X-x,Z-z);
     if (len < 1) continue;
@@ -522,15 +596,21 @@ function bind(graph, x, z, data, touched, stopRem) {
     if (row.deck || e.ow || e.sep || !e.hd?.ln || e.u === e.v) continue;
     for (const id of graph.nodes[e.v]?.[3] || []) {
       const opposite = graph.edges[id];
-      if (id >= e.id || opposite.v !== e.u || opposite.ri !== e.ri || opposite.ow || opposite.sep ||
-          !opposite.hd?.ln || !rows.has(opposite) || rows.get(opposite).deck) continue;
+      if (opposite.v !== e.u || opposite.ri !== e.ri || opposite.ow || opposite.sep ||
+          !rows.has(opposite) || rows.get(opposite).deck) continue;
+      if (opposite.hd?.ln ? id >= e.id : e.L >= 2*BIN) continue;
       const a = e.pts, b = opposite.pts;
       if (a.length !== b.length) continue;
       let i = 0;
       for (let j = b.length - 2; j >= 0 && a[i] === b[j] && a[i+1] === b[j+1]; j -= 2) i += 2;
       if (i !== a.length) continue;
-      e.hd.ln.facing = { n: opposite.hd.ln.n, at: opposite.hd.ln.at };
-      opposite.hd.ln.facing = { n: e.hd.ln.n, at: e.hd.ln.at };
+      // Less than two bins may survive on one side of a short link.
+      // Mixing that partial track with the reverse estimate can place
+      // two cars in one lane. Use the same road estimate on both sides.
+      if (!opposite.hd?.ln) { e.hd.ln = null; break; }
+      recoverPair(e,opposite,row,rows.get(opposite));
+      e.hd.ln.facing = { n: opposite.hd.ln.n, at: opposite.hd.ln.aligned || opposite.hd.ln.at };
+      opposite.hd.ln.facing = { n: e.hd.ln.n, at: e.hd.ln.aligned || e.hd.ln.at };
     }
   }
   medians(rows);
