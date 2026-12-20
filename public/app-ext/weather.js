@@ -142,11 +142,14 @@ export function rainBlock(t = Date.now(), DAYS = RAIN_DAYS) {
 //   영동, 제주는 바다를 건너온 눈구름) 비 덩어리만으로는 서울 눈일수가 10일 남짓이었음. 11~3월 비 덩어리 없는 날 관측소별 확률 FLURRY로
 //   7~18시에 한두 시간, 그 시각 기온이 FLURRY_T 2도 아래일 때만 눈(지상 2도 안팎까지는 눈이 섞여 내림)(쌓임 FLURRY_MM cm/h). 확률은 모형 눈일수가 기상청 신평년 눈일수(서울 24.0, 강릉 19.5,
 //   대전 28.9, 광주 28.4, 부산 4.2, 대구 11.3, 제주 18.2일; 2021-03-25 보도자료)에 가깝도록 맞춘 값, 춘천은 서울 값(추정). 제주는 아래 SEA_SNOW
-export const FLURRY = { seoul: .25, busan: .03, daegu: .13, gangneung: .5, gwangju: .75, jeju: .6, daejeon: .45, chuncheon: .25 }, FLURRY_MM = .1, FLURRY_T = 2;
+//   새 관측소 일곱은 영문 위키 기후표 눈일수(청주 28.5, 전주 24.4, 안동 17.0, 포항 7.1, 목포 26.1, 진주 7.2일, 1991~2020; 원주 27.1일, 1981~2010)에 3년 모형으로
+//   맞춘 값(진주는 눈발 없이도 7.3일). 목포는 서해안 해기차 눈이라 SEA_SNOW .5도(추정)
+export const FLURRY = { seoul: .25, busan: .03, daegu: .13, gangneung: .5, gwangju: .75, jeju: .6, daejeon: .45, chuncheon: .25,
+  cheongju: .54, jeonju: .63, andong: .23, pohang: .07, mokpo: .84, wonju: .32, jinju: 0 }, FLURRY_MM = .1, FLURRY_T = 2;
 // 제주는 겨울 찬 공기가 따뜻한 바다를 건너며 만드는 소나기 눈구름(해기차 눈)이 지상 기온이 몇 도 높아도 눈, 싸락눈으로 떨어져 눈일수가 1월 평균
 //   기온(약 6도)에 비해 많음: 비 덩어리가 눈이 되는 문턱(1도)과 눈발 문턱(FLURRY_T)을 관측소마다 SEA_SNOW도 올림(값은 모형 제주 눈일수가
 //   신평년 18.2일에 가깝도록 맞춘 추정)
-export const SEA_SNOW = { jeju: 3.5 };
+export const SEA_SNOW = { jeju: 3.5, mokpo: .5 };
 const seaSnow = (DAYS = RAIN_DAYS) => SEA_SNOW[CLIM_ST.find(c => c[3] === DAYS)?.[0]] || 0;
 export const snowT = (DAYS = RAIN_DAYS) => 1 + seaSnow(DAYS), flurryT = (DAYS = RAIN_DAYS) => FLURRY_T + seaSnow(DAYS);
 // 눈 깊이 배율(물 1 mm당 cm, 추정): 기본 1(물 1 mm = 눈 1 cm)에 관측소마다 곱함. 영동, 호남 서해안은 바다를 건너온 가볍고 많은 눈, 서울, 대전, 영남은

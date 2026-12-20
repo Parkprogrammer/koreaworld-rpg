@@ -196,3 +196,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
 { const D = RAIN_DAYS; let a = 0, b = 0, j = 0; const Y = 30;
   for (let y = 2025; y < 2025 + Y; y++) { for (let d = 21; d <= 30; d++) a += !!rainBlock(Date.UTC(y, 5, d, 3), D); for (let d = 1; d <= 10; d++) b += !!rainBlock(Date.UTC(y, 6, d, 3), D); for (let d = 1; d <= 31; d++) j += !!rainBlock(Date.UTC(y, 6, d, 3), D); }
   const jump = (b - a) / 10 / Y, step = D[6] / 31 - D[5] / 30; assert.ok(jump < step * .8, 'jump ' + jump + ' step ' + step); assert.ok(Math.abs(j / Y - D[6]) < 1.5, 'july ' + j / Y + ' ' + D[6]); console.log('smooth rain OK', jump.toFixed(3), step.toFixed(3)); }
+// 관측소 표가 서로 맞음: 비 관측소(CLIM_ST)마다 눈발 확률(FLURRY), 눈 깊이 배율(SNOW_K)이 있고, 기온 관측소(TEMP_ST)도 같은 이름(서울 빼고)
+{ const { FLURRY, SNOW_K, CLIM_ST: CS, TEMP_ST: TS, RH_ST: RS, SUN_ST: SS } = await import('../public/app-ext/weather.js');
+  for (const [n] of CS) { assert.ok(FLURRY[n] != null && SNOW_K[n] != null, 'flurry, snow k ' + n); if (n !== 'seoul') assert.ok(TS.some(s => s[0] === n), 'temp ' + n); }
+  assert.equal(RS.length, CS.length); assert.equal(SS.length, CS.length); console.log('station tables OK', CS.length); }
