@@ -399,6 +399,38 @@ try {
     }
     console.log('[autopilot-drive]', JSON.stringify(r));
   }
+  // 강남역에서 골목으로 가던 중 기둥을 피해 오른쪽으로 두 차로를 옮겨야 했다.
+  // 첫 변경 또는 두 번째 변경을 나란히 가는 차가 막으면 조향할 거리를 남기고 기다린다.
+  if (!only || only.includes('기둥우회')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, dt = 1 / 30;
+    const edge = X.mkEdge(1, 12, [0, 0, 200, 0]);
+    edge.id = 0;
+    const lane = i => (i - 1.5) * 3;
+    piers.length = 0;
+    for (let i = 0; i < 3; i++) piers.push({ x: 50, z: lane(i), r: .8 });
+    for (const blocked of [2, 3]) {
+      const car = { id: 'sedan_c', pos: new THREE.Vector3(4, 0, lane(1)), yaw: -Math.PI / 2, speed: 9, steer: 0 };
+      const beside = { kind: 0, x: 0, y: 0, z: lane(blocked),
+        ref: { len: spec.length, wid: spec.width, motion: [0, 0, 0, 0, 0, 0, 0, 1, 0] } };
+      let occupied = true;
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, edges: [edge], nodes: [], edgesNear: (x, z, add) => add(0),
+        laneCount: () => 4, laneOff: (_, i) => lane(i), road: (x, z) => Math.abs(z) <= 6,
+        obs(x, z, r, add) { if (occupied) add(beside); } });
+      assert.ok(pilot.set(true));
+      for (let i = 0; i < 30 * 32 && car.pos.x < 60; i++) {
+        occupied = i < 30 * 18;
+        beside.x = car.pos.x;
+        beside.ref.motion[1] = car.speed;
+        pilot.update(dt);
+        if (occupied) assert.ok(pilot.AP.lane < blocked, '옆 차가 있는 동안 진입 금지');
+        assert.ok(!stepCar(car, spec, dt), '기둥 접촉');
+        assert.ok(car.speed > -.3, '후진 없이 기둥 우회');
+      }
+      assert.ok(car.pos.x >= 60 && Math.abs(car.pos.z - lane(3)) < .5, '두 차로를 옮겨 기둥 통과');
+    }
+    piers.length = 0;
+  }
   // 원효대교, 이촌동. 실제 그래프의 고가와 하부 분기에서 Z의 계획과
   // 조향을 확인한다. 평면 시험이므로 주변 차량과 지형 판정은 제외한다.
   if (!only || only.includes('한강분기')) {

@@ -96,7 +96,7 @@ export function mergeFrontGap(speed, ahead) {
 
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
-  const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
+  const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5, MIN_LANE_CHANGE_M = 6;
   const AP = { on: false, path: [], off: [], ix: [], iz: [], k: 0, s: 0, lat: 0, lane: 0, pl: 0, dest: null, goalS: -1, t: 0, aD: 0, pw: 0, hold: null, rorT: 0, lvT: 0, ov: null, cte: 0, v: 0 };
   const o6 = new Float64Array(6), m1 = [0];
   const spec = () => X.spec(X.st.car.id) || { length: 4.6, width: 1.9, steer: 0.52, accel: 10, brake: 16, maxSpeed: 34 };
@@ -386,8 +386,8 @@ export function createAutopilot(X) {
   // 저속 굽은 길에서는 뒤 모서리가 연석을 넘지 않게 18 m 이상. 장애물을 비켜 갈 때는 짧게(2초).
   function planLat(e, tgt, rem) {
     const d = abs(tgt - AP.lat), urgent = AP.ov?.st || AP.nud || AP.lc?.e === e && fitLane(e, AP.lc.lane) !== AP.lc.lane, curved = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99;
-    let len = urgent ? max(6, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
-    len = max(6, min(len, rem - 3));
+    let len = urgent ? max(MIN_LANE_CHANGE_M, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
+    len = max(MIN_LANE_CHANGE_M, min(len, rem - 3));
     if (AP.k && E(AP.k - 1).laneRoutes && AP.s < cornerR(AP.k - 1)) len = min(len, max(1, cornerR(AP.k - 1) - AP.s));
     AP.lc = { e, s0: AP.s, l0: AP.lat, len, lane: AP.lane, nud: AP.nud };
   }
@@ -1106,7 +1106,7 @@ export function createAutopilot(X) {
     const cr = max(1.1, min(2.6, (sp.width || 1.85) * 0.88)) + 0.15, cy = c.pos.y + 0.6;
     if ((AP.sT = (AP.sT || 0) + dt) > 0.2) {
       // 여유 0.15 m로 닿으면(sw) 비켜 갈 길을 찾고 천천히, 실제 충돌 원에 닿으면(sb) 그 앞에 선다.
-      AP.sT = 0; AP.sb = AP.sw = Infinity;
+      AP.sT = 0; AP.waitLanes = 0; AP.sb = AP.sw = Infinity;
       const kn = min(ns - 1, ceil((spd * spd / (2 * B_COMF) + 45) / STEP));
       for (let k = 1; k <= kn; k++) if (X.hit(rx[k], rz[k], cy, cr)) { if (AP.sw === Infinity) AP.sw = k * STEP; if (X.hit(rx[k], rz[k], cy, cr - 0.12)) { AP.sb = k * STEP; break; } }
       if (AP.sw < Infinity && (!AP.ov || !AP.ov.st || AP.ov.l === AP.lane) && !AP.nud && AP.s + AP.sw < e.L - 2) {
@@ -1120,6 +1120,7 @@ export function createAutopilot(X) {
           if (l < 0 || l >= nL || abs(LO(e, l, wid(), sb) - LO(e, AP.lane, wid(), sb)) < wid() * 0.5 || !clear(LO(e, l, wid(), sb))) continue;
           const l1 = AP.lane + sign(l - AP.lane); AP.sp = 1;
           if (mobil(LO(e, l1, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: sb, st: 1 }; AP.lane = l1; }
+          else AP.waitLanes = dl;
           done = true; break;
         }
         if (!done) {
@@ -1131,7 +1132,10 @@ export function createAutopilot(X) {
     }
     // 앞길이 막혔으면 비켜 갈 핸들 여유(6 m)를 두고 선다. 비켜 갈 길이 없이 6초 서 있으면 그 간선을 빼고 경로를 다시 짠다.
     if (AP.sb < Infinity) {
-      stops.push([max(min(AP.sb - STEP - hl, 1), AP.sb - STEP - hl - 6), 0, 0.4]);
+      // MOBIL이 첫 변경을 보류했거나 다음 차로를 기다리는 동안에는
+      // 1 m 간격으로 계속 전진하지 않고 변경 한 번마다 planLat의 최소 거리 6 m를 남긴다.
+      const wait = AP.waitLanes || (AP.ov?.st ? abs(AP.ov.l - AP.lane) : 0), gap = AP.sb - STEP - hl;
+      stops.push([wait ? gap - MIN_LANE_CHANGE_M * wait : max(min(gap, 1), gap - MIN_LANE_CHANGE_M), 0, 0.4]);
       if (spd < 0.3 && !AP.sp && !AP.nud && !(AP.ov && AP.ov.st) && AP.dest) {
         if ((AP.bT = (AP.bT || 0) + dt) > 6) { AP.bT = 0; reroute(e); return; }
       } else AP.bT = 0;
