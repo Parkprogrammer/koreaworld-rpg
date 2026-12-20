@@ -6,7 +6,7 @@
 import { TERMINALS } from '../traffic-ext/terminals.js';
 import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
 import { earns } from '../lib/kr-occupation.js';
-import { varyDay } from './work-day.js';
+import { varyDay, restWorks } from './work-day.js';
 export const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍', '전', '고', '문', '양', '배'];
 // 이름은 사람 이름이라 영어 화면에서 i18n.js 가 로마자로 읽음(서울 시민 이름처럼 사전에 넣지 않음): 그래서 사전 뽑기(i18n-extract)가 건너뛰는 객체 키로 둠
 const NAMES = {
@@ -62,7 +62,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const wk = Array.isArray(n.planW) ? n.planW.findIndex(r => r[2] === 'work_focus') : -1, dayJob = !Array.isArray(n.planW) || wk > 0 && n.planW[wk][0] < 14;
   if (earns(n) && dayJob && ((h >>> 11) % 1000) / 1000 < farmShare(reg.sido, n.age)) {
     out.occupation = FARM_OCC;
-    if (Array.isArray(n.planW)) { out.planW = varyDay(n.planW, { ...n, occupation: FARM_OCC }); if (n.plan === n.planW) out.plan = out.planW; delete out.planS; }
+    if (Array.isArray(n.planW)) { out.planW = varyDay(n.planW, { ...n, occupation: FARM_OCC }); if (n.plan === n.planW || n.plan === n.planR && restWorks(out)) out.plan = out.planW; delete out.planS; } /* 농번기 쉬는 날도 일함 */
     // 일터는 시내가 아니라 지역 중심에서 FARM_KM km 떨어진 논밭(방향, 거리는 해시, 추정: 시군 중심 둘레 들녘)
     farmW = { ...around(reg, h >>> 13, FARM_KM[0], FARM_KM[1]), label: fill(FARM_WORK, gu) };
   }
