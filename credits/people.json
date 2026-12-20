@@ -176,6 +176,11 @@
           "date": "2026-12-16",
           "en": "Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.",
           "ko": "첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "밤길 가로등 아래 나무의 줄기와 잎에 빛이 닿도록 하고 저사양 기기에서도 조명 계산량을 제한했습니다.",
+          "en": "Street trees now catch the light from nearby lamps at night, with fewer lights to process on low-end devices."
         }
       ],
       "github": "Parkprogrammer"

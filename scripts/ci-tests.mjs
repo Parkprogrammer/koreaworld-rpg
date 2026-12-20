@@ -91,6 +91,9 @@ const shared = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log)\.js)$/, ['pc-life']],
+  // Streamed map pages and baked landmark models are addressed by
+  // short pack names or hashes in the northern atlas.
+  [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
@@ -180,7 +183,8 @@ const common = ['validate-assets.mjs', 'i18n-coverage.mjs', 'indoor-furnishings.
 const terrain = ['korea-bike-paths-water.mjs', 'korea-ferries.mjs', 'port-boats-rendered.mjs'];
 const blender = ['asset-watermark.mjs'];
 const imports = {
-  'north-map.mjs': ['north-homes.mjs', 'north-pages.mjs', 'north-studies.mjs'],
+  'north-map.mjs': ['north-homes.mjs', 'north-pages.mjs', 'north-studies.mjs',
+    'north-wardrobe.mjs', 'north-cycles.mjs', 'north-park.mjs', 'north-waiting.mjs', 'north-signals.mjs', 'dmz-border.mjs', 'dmz-cranes.mjs', 'dmz-goral.mjs'],
   'npc-gait.mjs': ['crowd-grip.mjs'],
 };
 // Only independent read-only simulations go in the two-worker lane. Timed
