@@ -65,6 +65,12 @@ in the wire format); see "Calibration" below.
   live server; with `--pack` (`layout="pack"`) one hour pack `nsim_h<hour>.bin` per game hour instead: 16 byte
   header (`NSPK`, version, entry size, count, hour), 16 byte entries (tx, tz, offset, length), then the unchanged
   tile blobs, so a static deploy holds 24 files.
+  The feed indexes the directory once and decodes up to nine nearby tiles together. A new hour replaces
+  the previous snapshot even if it is empty. A failed download or invalid tile is retried after one, two
+  and four polls. An individual tile returning HTTP 404 means there is no tile at that location.
+  시간별 파일은 목록을 한 번 읽고 주변 타일을 최대 9개까지 함께 해석합니다. 새 시간대의 자료가
+  비어 있어도 이전 시간대의 기록을 지웁니다. 내려받기에 실패하거나 내용이 잘못되면 조회 주기 기준
+  1회, 2회, 4회 간격으로 다시 시도합니다. 개별 타일의 HTTP 404 응답은 빈 지역으로 처리합니다.
 - **Client** (`client/nationsim-feed.js`, about 5.1 KB gzip, no dependencies): `decodeTile`, `positionAt` (follows
   the waypoints of the path block or the compact path block when a record has them), `underAt` (true while the agent rides the subway,
   underground block),
@@ -839,6 +845,22 @@ Default trips stay straight line x 1.3 at one door to door speed (`travel=None` 
 before: `tests/test_travel.py` checks the engine state digest recorded on the previous code). `Engine(pop, B,
 travel="table")` (or a `travel.TravelTable`; `state_at(..., travel=...)`, `bench.py --travel table`) uses
 `data/travel_korea.npz` instead. Built offline, no path finding at run time:
+
+### Replacing static snapshots / 시연 파일 교체
+
+`bake_static.py` and `bake_seoul_tiles.py` write into a temporary `.nsim-stage-*` directory on the output
+volume. Allow space for both generations. The demo builder retires old NSIM files when switching
+layouts. Library calls to `bake()` keep other hours by default. The manifest describes the requested hours.
+Files are replaced individually, with the manifest last. For a live site build in a separate directory
+and switch after success. If a process stops abruptly or rollback fails, check `.nsim-previous` for the
+previous files before removing it or publishing again.
+
+두 생성기는 출력 폴더 안에 임시 자료를 만듭니다. 두 세대의 자료를 모두 담을 공간이 필요합니다.
+시연 자료의 저장 방식을 바꾸면 이전 형식의 NSIM 파일을 정리합니다. `bake()`의 기본 설정은
+요청하지 않은 시간의 파일을 남깁니다. 목록에는 이번에 요청한 시간만 적습니다.
+파일을 하나씩 바꾼 뒤 목록을 마지막에 교체합니다. 운영 중에는 다른 폴더에서 생성을 마친 뒤
+서비스 경로를 바꾸세요. 작업이 강제 종료됐거나 복구가 실패했다면 다음 작업 전에
+`.nsim-previous`에 남은 이전 파일을 확인하세요.
 
 ### Rebuilding the road tables / 도로망과 통행 시간표 재생성
 
