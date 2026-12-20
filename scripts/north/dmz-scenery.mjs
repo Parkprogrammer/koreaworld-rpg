@@ -2,6 +2,7 @@
 // artistic choices. No operational inventory, real unit or post locations.
 // The historical elevations are credited in docs/NORTH_HERITAGE.md.
 import { sin,cos,PI,TAU,mix,tint } from './model-kit.mjs';
+import { shelf } from '../../public/dmz/goral.js';
 
 const stone=7, lime=8, daub=9, glass=10, tin=11, gravel=12, cloth=13, boards=14;
 const ivory=0xe7e1ca, steel=0x505247, rust=0x79563d, base=0x868176, dark=0x30332d;
@@ -23,9 +24,12 @@ function pad(m,x,z,w,d,y,col,tex=lime) {
   if(m.near)path(m,x,z,w,d,y+.022,col,tex);
 }
 function flight(m,x,z,w,height,n,depth) {
-  // z is the front edge of the landing. Every riser has a walking sample.
+  // z is the front edge of the landing. The 10 cm DEM samples under
+  // all three approaches are one decimetre below the model origin.
+  // Include that offset in the rise before spacing the steps.
+  const ground=-.1,level=j=>ground+(height-ground)*(n-j)/(n+1);
   for(let j=0;j<n;j++) {
-    const v=z+depth*(j+.5),y=height*(n-j)/(n+1);
+    const v=z+depth*(j+.5),y=level(j);
     m.box(x,v,w,depth,-.28,y,0x958e7d,0,1,1,j%2?0xc2b9a3:0xcac2b0);
     m.tread(x,v,w,depth,y);
     if(m.near)m.box(x,v+depth*.43,w+.035,.09,y-.071,y+.008,0xb1a58f);
@@ -33,10 +37,10 @@ function flight(m,x,z,w,height,n,depth) {
   if (m.near) for(const side of pair) {
     const u=x+side*(w/2-.09);
     for (const j of [0,n-1]){
-      const y=height*(n-j)/(n+1);
+      const y=level(j);
       m.box(u,z+depth*(j+.5),.08,.08,y,y+.97,steel);
     }
-    m.beam([u,height+.97,z-depth*.5],[u,.97,z+(n+.5)*depth],.072,steel,6);
+    m.beam([u,height+.97,z-depth*.5],[u,ground+.97,z+(n+.5)*depth],.072,steel,6);
   }
 }
 function sideFaces(m,w,d,draw) {
@@ -310,6 +314,44 @@ function track(m,r,points,width) {
       boulder(m,r,u,v,.085+.14*r(),.161+r()*.11);
     }
   }
+  trailEnd(m,sections.at(-1),width);
+}
+
+// Run the path behind the arrival camera, diminishing to narrow wheel
+// marks among tufts of grass. Each elevation follows the local 10 m DEM
+// triangles and includes the small offset used for the path above.
+const tails={
+  pineGP:[[-8.5,29,-.026],[-9.9,33.3,-.008],[-12.1,36.8,.03],[-13.5,39.3,.047]],
+  reedGP:[[-6.2,29.4,-.029],[-6.1,33.3,-.03],[-4.6,37,-.045],[-3.8,39.5,-.069]],
+  hillGP:[[6.25,31,.017],[5.6,34.3,.19],[5.1,36.9,.369],[4.5,40,.574]]
+};
+function trailEnd(m,previous,width) {
+  const tail=tails[m.site.key],r=random(433);
+  const blend=(a,b,left,right)=>[mix(a,b,left),mix(a,b,right)];
+  for(let j=0;j<tail.length;j++){
+    const [x,z,y]=tail[j],w=width*(.49-j*.062);
+    const next=[[x-w,y,z],[x+w,y,z]];
+    const tracks=j<2?[[0,1]]:j===2?[[.02,.4],[.54,.95]]:[[.19,.32],[.68,.79]];
+    for(const [a,b] of tracks){
+      const [l,h]=blend(...previous,a,b);
+      const [p,q]=blend(...next,a,b);
+      m.face(l,h,q,p,[0xd7ccb3,0xc6bda3,0xaea789,0x958a71][j],m.near?gravel:0);
+    }
+    if(m.near)m.turf(()=>{
+      for(const s of pair)for(let k=0;k<22;k++){
+        const seed=mix(previous[s<0?0:1],next[s<0?0:1],(k+r())/22);
+        const dx=s*(.06+r()**2*3.85),u=seed[0]+dx,v=seed[2],h=seed[1]-.09;
+        const reach=.14+.33*r();
+        for(let i=0;i<6;i++){
+          const a=i*TAU/6,bx=u+cos(a)*.163,bz=v+sin(a)*.163;
+          const c=tint(0xb4a76e,.65+.51*r());
+          m.tri([bx-.023,h-.17,bz],[bx+.025,h-.14,bz+.021],
+            [bx+.12*cos(a),h+reach*r()+.12,bz+.154*sin(a)],c);
+        }
+      }
+    });
+    previous=next;
+  }
 }
 function wireGate(m,x,z,w,h,ang,hinge) {
   m.frame(x,z,ang,()=>{
@@ -481,10 +523,56 @@ export function hillGP(m) {
   pine(m,r,-12.75,-8.12,5.97);
 }
 
+// A level granite lip and broken lower course. Keep the grazing surface
+// identical at both detail levels and above the pedestrian height limit.
+function forestLedge(m) {
+  const {x,z,h}=shelf,r=random(6303);
+  const rim=[[-1.12,-.09],[-.82,-.68],[.25,-.76],[.98,-.47],
+    [1.17,.11],[.73,.74],[-.34,.77],[-.87,.57]];
+  const points=[],foot=[],mid=[],top=[];
+  for(const [a,b] of rim) {
+    points.push([x+a,h,z+b]);
+    foot.push([x+a*(1.3+r()*.32),-.16,z+b*1.7]);
+    mid.push([x+a*1.39,h*(.49+.15*r()),z+b*1.46]);
+    top.push([x+a*1.25,h*(.76+.11*r()),z+b*1.25]);
+  }
+  for(let j=0;j<rim.length;j++){
+    const k=(j+1)%rim.length;
+    m.tri([x,h,z],points[k],points[j],0xbab19f,15);
+    m.face(foot[k],foot[j],mid[j],mid[k],tint(0x857b6e,.79+.32*r()),15);
+    m.face(mid[k],mid[j],top[j],top[k],tint(0xa99a8a,.76+.38*r()),15);
+    m.face(top[k],top[j],points[j],points[k],tint(0xb9b5a9,.82+.22*r()),15);
+  }
+  m.rect(x,z,2.49,1.85,h);
+  boulder(m,r,x+1.14,z+.62,.73,.72);
+  boulder(m,r,x+1.82,z+.29,.66,.47);
+  boulder(m,r,x-1.07,z-.55,.61,.65);
+  if(!m.near)return;
+  // The rock top stays dry beneath the hooves. Four short occlusion
+  // marks work on devices that do not cast real-time animal shadows.
+  m.frame(x,z,shelf.yaw,()=>{
+    for(const s of pair)for(const front of [true,false]){
+      const u=(front?.248:-.316)+s*(front?.058:-.044)+.013;
+      const v=s*(front?.094:.101);
+      const edge=a=>[u+cos(a)*.081,h+.017,v+sin(a)*.044];
+      for(let j=0;j<8;j++)m.tri([u,h+.017,v],edge((j+1)*TAU/8),edge(j*TAU/8),0x766e5e,15);
+    }
+  });
+  for(const [u,v] of [[-.74,.12],[.63,-.46],[.51,.47],[-.61,-.41]]){
+    for(let i=0;i<17;i++){
+      const a=r()*TAU,dx=cos(a),dz=sin(a),ray=.04+r()*.13;
+      const bx=x+u+dx*ray,bz=z+v+dz*ray;
+      m.tri([bx-.012*dz,h-.01,bz+.012*dx],[bx+.012*dz,h-.01,bz-.012*dx],
+        [bx+.093*dx,h+.061+r()*.101,bz+.097*dz],tint(0xb0a56d,.66+r()*.53));
+    }
+  }
+}
+
 // Eastern woodland. A longer ribbon of glass and a stepped stone base
 // sit beneath a shallow folded roof. The trail curls around a rock outcrop.
 export function pineGP(m) {
   const r=random(7923);
+  forestLedge(m);
   pad(m,0,0,14.58,11.2,1.75,0xbdb7a5,stone);
   flight(m,-1.13,5.6,2.75,1.75,10,.38);
   block(m,0,-.69,11.66,6.43,1.74,5.09,0xd0cdc1,stone);

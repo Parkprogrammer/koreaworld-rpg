@@ -103,7 +103,7 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
 
 <a id="dmz"></a>
-### 비무장지대의 경관과 겨울 철새 / The DMZ and its winter visitors
+### 비무장지대의 경관과 야생동물 / Landscapes and wildlife of the DMZ
 
 [공개된 옛 고성 초소](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?VdkVgwKey=79,07520000,32)의 벽과 철문, [1998년의 북쪽 초소 사진](https://commons.wikimedia.org/?curid=12118897)의 돌쌓기와 창 비례를 참고했다. 세 초소의 형태와 주변은 게임을 위해 새로 구성했다. [유네스코 연천 임진강 생물권보전지역](https://www.unesco.org/en/mab/yeoncheon-imjin-river)과 국제두루미재단의 [두루미](https://savingcranes.org/learn/species-field-guide/red-crowned-crane/), [재두루미](https://savingcranes.org/learn/species-field-guide/white-naped-crane/) 설명을 참고했다.
 
@@ -116,6 +116,12 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | 두루미의 검은 목과 흰 뒷목, 먹이 찾는 자세 / Black throat, white nape and foraging | [1](https://commons.wikimedia.org/?curid=88964465), [2](https://commons.wikimedia.org/?curid=144209821), [3](https://commons.wikimedia.org/?curid=63266486), [4](https://commons.wikimedia.org/?curid=19059007), [5](https://commons.wikimedia.org/?curid=109826775), [6](https://commons.wikimedia.org/?curid=109826777) |
 | 두루미의 날개깃과 비행 중 뻗은 다리 / White primaries, dark secondaries and trailing legs | [1](https://commons.wikimedia.org/?curid=157261866), [2](https://commons.wikimedia.org/?curid=157261297), [3](https://commons.wikimedia.org/?curid=157259558) |
 | 재두루미의 연회색 날개와 붉은 얼굴 / Silvery wing coverts and red facial patch | [1](https://commons.wikimedia.org/?curid=117866459), [2](https://commons.wikimedia.org/?curid=177431379), [3](https://commons.wikimedia.org/?curid=44289635) |
+| 산양의 목덜미와 앞다리 무늬, 뿔과 귀 / Coat markings, horns and ears on a long-tailed goral | [1](https://commons.wikimedia.org/?curid=70048693), [2](https://commons.wikimedia.org/?curid=70048692), [3](https://commons.wikimedia.org/?curid=70048694) |
+| 산양의 풀 뜯는 자세 / Lowered neck while browsing | [1](https://commons.wikimedia.org/?curid=1285959) |
+
+[유네스코 강원생태평화 생물권보전지역](https://www.unesco.org/en/mab/gangwon-eco-peace)의 동부 산악 지형 설명을 참고했다. 산양은 [동물다양성정보망](https://animaldiversity.org/accounts/Naemorhedus_caudatus/)이 소개한 어깨높이 55~80cm 범위에서 약 73cm로 그렸다. 국립생태원에서 찍은 사진에서는 뿔의 마디와 목의 흰 털, 발굽 위의 밝은 털을 살폈다. 바위와 산양이 고개를 돌리는 거리는 연출이다.
+
+UNESCO describes the transition from plains to mountains toward the east. The goral stands about 73 cm at the shoulder, within the 55 to 80 cm range in Animal Diversity Web. Photographs taken at the National Institute of Ecology in Korea informed the horn ridges, white throat and light fur above the hooves. The ledge and reaction distances are artistic choices.
 
 ### 자전거와 짐받이 / Bicycles in everyday use
 

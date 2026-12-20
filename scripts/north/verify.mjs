@@ -1100,6 +1100,23 @@ for(const p of heritage) {
   // on each small bay line up across the aisle between the bike banks.
   if(p.pack==='kwangbok-bikes'){
     const park=p.key==='kwangbokPark';
+    // An open pavement can still put the camera on the tramway. Read
+    // the actual decimetre track lines, including both directions.
+    const gx=Math.floor(x/16000),gz=Math.floor(z/16000);
+    const {t}=await w.north.rail(gx+'_'+gz);
+    let rails=0;
+    for(const [,path] of t){
+      let u=0,v=0;
+      for(let i=0;i<path.length;i+=3){
+        const dx=path[i]*.1,dz=path[i+1]*.1;
+        if(i && Math.abs(u-x)<Math.abs(dx)+40 && Math.abs(v-z)<Math.abs(dz)+40) {
+          traffic.push({u,v,dx,dz,len2:dx*dx+dz*dz,r2:3.5**2});
+          rails++;
+        }
+        u+=dx;v+=dz;
+      }
+    }
+    if(!park)assert(rails>0,p.key+' beside the tramway');
     assert(details.has(p.key));
     const [far,bikes]=counts.get(p.key);
     assert(far<4300 && bikes>far*8 && bikes<78000);
@@ -1111,6 +1128,18 @@ for(const p of heritage) {
       await crossSite(p,nearby,[[1.84,3.4,h],[1.84,2.73,0],[1.84,0,0],[1.84,-2.73,0],[1.84,-3.4,h]]);
     }
   }
+  // From the end of the worn trail to each landing and back. In the
+  // middle exhibit the path must also clear both leaves of the gate.
+  if(p.key==='reedGP')await crossSite(p,nearby,[
+    [-3.8,39.5,-.1],[-6.1,33.3,-.1],[-5.7,25.48,-.1],[-4.4,19,-.1],
+    [-2.12,14,-.1],[0,9.08,-.1],[0,5.8,-.1],[0,3.92,.56],[-.81,3.39,.56]]);
+  if(p.key==='hillGP')await crossSite(p,nearby,[
+    [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
+    [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
+    [1.8,8.64,-.1],[1.8,5.1,.93]]);
+  if(p.key==='pineGP')await crossSite(p,nearby,[
+    [-13.5,39.3,-.01],[-9.9,33.3,-.08],[-7.8,26,-.1],[-6.6,20.6,-.1],
+    [-5.14,17.03,-.1],[-2.77,13.42,-.1],[-1.13,9.55,-.1],[-1.13,3.5,1.75]]);
   // Walk both flights of the footbridge, the crossing above the road and the paths below it.
   if(p.key==='songhwa'){
     await crossSite(p,nearby,[[35.9,231.5,-0.607],[12,196.4,0],[14.7,194.2,0],[1.3,173.3,0],

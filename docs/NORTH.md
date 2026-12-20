@@ -124,6 +124,10 @@ The game follows Article I of the armistice for the approximate 2 km on each sid
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
 
+동부 산길의 낮은 바위에는 산양이 한 마리 있다. 바위에서 풀을 뜯다가 사람이 다가오면 고개를 들고 귀를 움직인다. 동부의 가상 초소에 가까워져야 모델을 불러온다. 이 장면은 실제 관측지나 개체 수를 나타내지 않는다.
+
+On the eastern path a long-tailed goral browses on a ledge. Approach and watch it raise its head, turn and flick its ears. Its model loads only near the fictional eastern post. The encounter is illustrative and gives no information about real sightings or population size.
+
 ## 휴전선과 메모리 / Crossing and memory
 
 경계 가까이에서만 `dmz/`의 경관을 받는다. 철책은 지면의 높이를 따르며 길과 수면을 비운다. 북한 전용 지도와 초소는 기존 진입 동의를 거친다. 북쪽을 불러오기 전에는 북측 철책을 그리지 않는다. 화면에서 멀어진 경관은 지오메트리와 충돌 영역을 회수하고, 지대를 벗어나면 공용 무늬와 새의 동작 자료도 해제한다.

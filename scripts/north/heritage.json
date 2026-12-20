@@ -2812,21 +2812,21 @@
   {
     "key": "kwangbokWest", "id": "w718479165", "name": "평양 광복거리 서쪽 자전거 임대소", "en": "Kwangbok Street west bicycle rental, Pyongyang",
     "lat": 39.02884775, "lon": 125.68425468, "h": 3.3, "y": 20.41, "angle": -31.48, "city": "평양시", "pack": "kwangbok-bikes",
-    "view": [39.02877242,125.68431267,328.52,-0.066], "near": 152,
+    "view": [39.02892065,125.68431084,211.496,-0.077], "near": 152,
     "pads": [[0,0,13.65,5.7,20.2,14]],
     "exclude": ["w718479166"]
   },
   {
     "key": "kwangbokEast", "id": "w718479170", "name": "평양 광복거리 동쪽 자전거 임대소", "en": "Kwangbok Street east bicycle rental, Pyongyang",
     "lat": 39.03322195, "lon": 125.69208965, "h": 3.3, "y": 16.09, "angle": 149.04, "city": "평양시", "pack": "kwangbok-bikes",
-    "view": [39.03329769,125.69203252,149.04,-0.066], "near": 152,
+    "view": [39.03314946,125.69203266,32.016,-0.077], "near": 152,
     "pads": [[0,0,13.65,5.7,16,3]],
     "exclude": ["w718479167"]
   },
   {
     "key": "kwangbokPark", "id": "w718479171", "name": "평양 광복다리 북쪽 자전거 보관소", "en": "Bicycle parking north of Kwangbok Bridge, Pyongyang",
     "lat": 39.035676, "lon": 125.7006335, "h": 3.3, "y": 11.15, "angle": 36.57, "city": "평양시", "pack": "kwangbok-bikes",
-    "view": [39.0356342,125.70055218,57.126,-0.065], "near": 174,
+    "view": [39.03562533,125.70058623,36.57,-0.065], "near": 174,
     "pads": [[0,0,25.5,10.65,11.03,14]]
   }
 ]
