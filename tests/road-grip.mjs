@@ -72,7 +72,7 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
     assert.ok(Math.abs(bu(7500, 25, 0, 'cab_2s') - 1) < 1e-9); assert.ok(bu(1000, 25, 0, 'shuttle') > bu(1000, 25, 0, 'suv_ev') * 4);
     const mem = new Map(), L0 = globalThis.localStorage; globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
     assert.equal(battLoadBy('cab_2s'), 24); battSaveBy('cab_2s', 50); assert.equal(battLoadBy('cab_2s'), 30); mem.set(B.key, '33'); assert.equal(battLoadBy('suv_ev'), 33); assert.equal(battLoadBy('pickup_ev'), 96); globalThis.localStorage = L0;
-    assert.match(src, /c\.cap = capOf\(currentId\); c\.batt = keep \? min\(c\.cap, c\.batt\) : battLoadBy\(currentId\)/); }
+    assert.match(src, /c\.cap = capOf\(currentId\); c\.maxKW = BATT_BY\[currentId\]\?\.\[2\] \?\? 0; c\.batt = keep \? min\(c\.cap, c\.batt\) : battLoadBy\(currentId\)/); }
   assert.equal(fuelUse(40000, 25, 'scooter_125'), 1); assert.equal(fuelUse(12000, 25, 'sedan_c'), 1); assert.ok(NO_FUEL.has('suv_ev') && NO_FUEL.has('ambulance') && !NO_FUEL.has('sedan_c'));
   const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
   assert.match(src, /c\.vid = currentId; const fuelOn = !parked && !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);

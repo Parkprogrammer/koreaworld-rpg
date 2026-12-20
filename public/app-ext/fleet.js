@@ -43,7 +43,8 @@ export const FAST = { v0: 80, k: .0072 };
 export const speedK = v => 1 + FAST.k * Math.max(0, Math.abs(+v || 0) * 3.6 - FAST.v0);
 // 전기차마다 배터리(kWh)와 상온 전비(km/kWh): 흔한 차급 어림(추정). 로드스터 80, 5.8; 셔틀(소형 전기 버스) 150, 1.3; 전기 SUV 80, 5.5;
 //   전기 픽업 120, 3.6; 2인승 자율주행 택시 30, 7.5. 남은 양은 차마다 localStorage(BATT.keyBy)
-export const BATT_BY = { roadster: [80, 5.8], roadster_open: [80, 5.8], shuttle: [150, 1.3], suv_ev: [80, 5.5], pickup_ev: [120, 3.6], cab_2s: [30, 7.5] };
+//   세 번째 값: 차가 받는 급속 최대 출력 kW(추정: 작은 배터리일수록 낮음). 충전기보다 낮으면 충전 시간이 그만큼 길어짐(interact/city-interact.js evCharge)
+export const BATT_BY = { roadster: [80, 5.8, 150], roadster_open: [80, 5.8, 150], shuttle: [150, 1.3, 100], suv_ev: [80, 5.5, 150], pickup_ev: [120, 3.6, 150], cab_2s: [30, 7.5, 50] };
 export const capOf = id => BATT_BY[id]?.[0] ?? BATT.kWh, kmkOf = id => BATT_BY[id]?.[1] ?? BATT.kmK;
 /** 달린 거리 m만큼 쓴 전기(kWh), v는 속도(m/s, 없으면 빠르기 없음), id는 차 */
 export const battUse = (m, T, v, id) => Math.abs(m) / 1000 / kmkOf(id) * evColdK(T) * hotK(T, 1) * speedK(v);
@@ -249,7 +250,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai, gk = ai ? 1 : roadGrip();
     if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
     c.vid = currentId; const fuelOn = !parked && !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn && c._fid !== currentId) { const keep = c._fid == null && Number.isFinite(c.fuel); if (c._fid && Number.isFinite(c.fuel)) fuelSaveBy(c._fid, c.fuel); c._fid = currentId; c.tank = tankOf(currentId); c.fuel = keep ? min(c.tank, c.fuel) : fuelLoadBy(currentId); }
-    const evOn = c.ev = !c.raceMode && !c.raceLock && EV.has(currentId); if (evOn && c._bid !== currentId) { const keep = c._bid == null && Number.isFinite(c.batt); if (c._bid && Number.isFinite(c.batt)) battSaveBy(c._bid, c.batt); c._bid = currentId; c.cap = capOf(currentId); c.batt = keep ? min(c.cap, c.batt) : battLoadBy(currentId); }
+    const evOn = c.ev = !c.raceMode && !c.raceLock && EV.has(currentId); if (evOn && c._bid !== currentId) { const keep = c._bid == null && Number.isFinite(c.batt); if (c._bid && Number.isFinite(c.batt)) battSaveBy(c._bid, c.batt); c._bid = currentId; c.cap = capOf(currentId); c.maxKW = BATT_BY[currentId]?.[2] ?? 0; c.batt = keep ? min(c.cap, c.batt) : battLoadBy(currentId); }
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
     if (!c.wrecked && (hand || brk && !touch?.reverse && c.speed >= 0)) fleetBrake.value = 1;
