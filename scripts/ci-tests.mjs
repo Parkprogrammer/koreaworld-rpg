@@ -22,7 +22,7 @@ export function browserChecks(files) {
   let render = false, flight = false;
   for (const f of files) {
     if (engine.test(f)) return { render: true, flight: true };
-    if (rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
+    if (f === 'scripts/vite-glsl-minify.mjs' || rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
     if (streaming.test(f)) flight = true;
   }
   return { render, flight };
@@ -93,7 +93,7 @@ const shared = new Map(Object.entries({
   'public/data/korea-atlas.json': ['korea-stream'],
   'public/data/korea-overview.bin': ['korea-stream'],
   'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth'],
-  'public/data/world-static.json': ['data-contracts', 'landmark-anchors'],
+  'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77'],
   'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline'],
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui'],
