@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-B] Night beaches (lead request after gpu-a 1215: Gwangalli, Yeongildae and Haeundae at 20 h read as black slabs): beach floodlights
 // lighting the sand, evening strollers on the sand and the promenade (ESTIMATED places, heights, spacing and crowd)
 //   node tests/regional-beach-nights.mjs              (parent: runs the checks, spawns itself for the beach runs)
@@ -128,7 +129,10 @@ if (!process.argv[2]) {
   console.log('[PASS] 2. floodlights: ' + lampRes.join(', '));
   // 3
   const crowd = [];
-  for (const [name, la, lo] of POINTS) {
+  // Keep every light layout and the full measurement window. Sampled runs only
+  // need one representative beach to exercise the shared crowd simulation.
+  const sites = sampled ? POINTS.slice(0, 1) : POINTS;
+  for (const [name, la, lo] of sites) {
     const r = kid(la, lo), m = /^RES (.*)$/m.exec(r.stdout || '');
     assert.ok(m, `${name} crowd: ${(r.stderr || '').slice(-1500)}`);
     const R = JSON.parse(m[1]);
@@ -244,6 +248,12 @@ let tNpc = 0, nNpc = 0;
 let aNpc = 0; const ambT = () => npc.ambient?.spent?.() || 0;
 const frames = async (n) => { for (let k = 0; k < n; k++) { const t0 = performance.now(); npc.update(1 / 30, st.pos, env.tod, 'clear'); tNpc += performance.now() - t0; nNpc++; T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 
+// Prime the manager at its initial 10:00 before switching time of day.
+// Every sampled hour then gets the same 360 settling and 330 measured
+// frames. Keep the cold cost visible separately from the steady-state budget.
+await frames(600);
+const cold = { near: +((tNpc - ambT()) / nNpc).toFixed(3), far: +(ambT() / nNpc).toFixed(3) };
+console.log('COLD ' + JSON.stringify(cold));
 const res = {};
 for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h; env.tod = h >= 19 || h < 6 ? 'night' : 'noon';

@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // Regional city buses by time of day (public/traffic-ext/regional.js BUS_SHARE, FIRST_BUS, busesOut, busHeadway; src/traffic/index.js
 // off rule and shown headway). ESTIMATED timetable: first buses about 05:30, most out in the commute peaks, fewer at midday, few after
 // 22:00; 23:00 to 05:00 the V36 night service (NIGHT_BUS_N buses on the night lines).
@@ -58,7 +59,7 @@ import { setDayRoster, busShare, busesOut, busHeadway, FIRST_BUS, BUS_SHARE, NIG
 
 const CITIES = [['Busan Seomyeon', 35.1565, 129.0590], ['Daegu Dongseong-ro', 35.8690, 128.5960], ['Gwangju Geumnam-ro', 35.1480, 126.9170], ['Daejeon Dunsan', 36.3510, 127.3780]];
 const res = [];
-for (const [name, LAT, LON] of CITIES) {
+for (const [name, LAT, LON] of sampled ? CITIES.slice(0, 1) : CITIES) {
   const X = (LON - O.lon) * O.kx, Z = (O.lat - LAT) * O.kz;
 
   const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p });
@@ -126,6 +127,6 @@ for (const [name, LAT, LON] of CITIES) {
   T.dispose?.();
 }
 for (const r of res) console.log('[info] buses out / timetable (hour: out/want) ' + r);
-console.log('[PASS] 2. the four metro cities follow the timetable');
+console.log('[PASS] 2. sampled city services follow the timetable');
 console.log('=== KOREA BUS DAY TESTS PASSED ===');
 process.exit(0);
