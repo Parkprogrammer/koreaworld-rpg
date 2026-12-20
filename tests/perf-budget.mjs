@@ -189,6 +189,10 @@ console.log(
 
 // 3) dist/ 번들 크기(vendor-split 대응 gzip < 300KB) 및 불필요 world.json 부재 검증
 const DIST = path.resolve('dist');
+for (const dir of ['tools/pc', 'apps/unreal', 'pc-ue', 'out/pc-ue', 'out/pc', 'out/pc-staging', 'out/web-staging', 'out/pc-native', 'out/pc-export',
+  'pc-native', 'pc-export', 'pc-staging', 'web-staging']) {
+  assert.ok(!fs.existsSync(path.join(DIST, dir)), 'Offline client files in web build: ' + dir);
+}
 assert.ok(fs.existsSync(path.join(DIST, 'index.html')), 'Missing dist/index.html, run npm run build');
 assert.equal(fs.existsSync(path.join(DIST, 'data/world.json')), false, 'Dead dist/data/world.json must NOT be shipped into dist/');
 
@@ -512,7 +516,7 @@ def attribute_spikes(res, evs, complete):
             gc_ms = union_ms(gc.get(thread, []), start, end)
             attributed = min(wall, max(0.0, cpu - gc_ms))
         # Missing or ambiguous thread time is always charged at full wall cost.
-        res["legs"][li]["spikes"].append({"wallMs": round(wall, 3), "commitCpuMs": cpu,
+        res["legs"][li]["spikes"].append({"traceKey": name, "wallMs": round(wall, 3), "commitCpuMs": cpu,
                                           "gcMs": gc_ms, "attributedMs": round(attributed, 3)})
     for leg in res["legs"]:
         maximum = leg["maxCommitMs"]
