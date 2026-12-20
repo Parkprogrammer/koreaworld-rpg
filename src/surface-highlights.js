@@ -403,6 +403,32 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
+  if (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel') {
+    m.metalness = 0;
+    m.roughness = .96;
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.44, .3, .16);
+    m.onBeforeCompile = shader => {
+      const hook = '#include <emissivemap_fragment>';
+      const point = 'varying vec3 vPark;\n';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvPark = position;');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        vec3 stoneNormal = inverseTransformDirection(normal, viewMatrix);
+        vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark;
+        float falloff = 1. - smoothstep(2., 9., length(toPath));
+        float facing = max(0., dot(stoneNormal, normalize(toPath)));
+        vec3 toRail = vec3(3.6, 1.3, .6) - vPark;
+        float fill = max(0., dot(stoneNormal, normalize(toRail))) * (1. - smoothstep(2., 8., length(toRail)));
+        vec3 seed = fract(floor(vPark * 68.) * vec3(.1031, .1030, .0973));
+        seed += dot(seed, seed.yzx + 33.33);
+        float grit = fract((seed.x + seed.y) * seed.z) - .5;
+        diffuseColor.rgb *= 1. + .22 * grit * (1. - smoothstep(.009, .036, length(fwidth(vPark))));
+        totalEmissiveRadiance *= diffuseColor.rgb * (falloff * (.16 + .94 * facing) + .52 * fill);
+      `);
+    };
+    return;
+  }
   if (m.name === 'JonggakStone' || m.name === 'JonggakLit') {
     m.defines.USE_UV = '';
     m.onBeforeCompile = punchedWindows;
