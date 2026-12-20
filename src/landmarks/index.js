@@ -1562,7 +1562,7 @@ export function createLandmarkManager({
             if (!o.isMesh) return;
             for (const m of [].concat(o.material)) {
               if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime,
-                m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null);
+                m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null, e.id);
             }
           });
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다

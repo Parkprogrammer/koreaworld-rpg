@@ -19,7 +19,7 @@ const sunSetAt = (la, lo) => {
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
-import { softenHighlights, roadDepth, wetFrontage, streetLight } from './surface-highlights.js';
+import { softenHighlights, roadDepth, wetFrontage, streetLight, tracePass } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
@@ -663,7 +663,7 @@ export const loadPbr = (rel, srgb, ry) => new Promise(res => {
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
-export const tracePass = { value: 0 };
+export { tracePass };
 const street = {
   uTrace: tracePass, uFrontage: wetFrontage, uRain: { value: 0 },
   tScanTint: { value: null }, tScanRelief: { value: null }, uScans: { value: 0 },

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { MeshStandardMaterial, ShaderChunk, ShaderLib, Texture } from 'three';
-import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
+import { prepareLandmarkMaterial, tracePass } from '../src/surface-highlights.js';
 import { applyShopRooms } from '../scripts/patches/shop-rooms.mjs';
 import { applyStreetFacades } from '../scripts/patches/street-facades.mjs';
 
@@ -136,6 +136,26 @@ for (const [name, texture, enabled] of [
     assert.ok(Math.abs(anchor[1] - JSON.parse(read('data/world-static.json')).landmarkDemY[site.id]) < .01);
     assert.ok(pass.fragmentShader.includes(Math.cos(site.ry).toFixed(6).slice(1)));
   }
+}
+// Only this atlas uses station_gangnam_crossing.windows. The exported
+// V coordinate starts at the ceiling, unlike the two street shaders.
+for (const id of ['gangnam-crossing', 'meritz-tower']) {
+  const glass = new MeshStandardMaterial({name:'Sky glazing', map});
+  prepareLandmarkMaterial(glass,undefined,undefined,map,id);
+  const pass = {...ShaderLib.standard, uniforms:{}};
+  glass.onBeforeCompile(pass);
+  assert.equal(pass.uniforms.uTrace,tracePass);
+  assert.equal(pass.uniforms.uCrossingAtlas.value,id==='gangnam-crossing');
+  assert.ok(pass.fragmentShader.includes('uvRoom.y=1.-uvRoom.y;'));
+  const source = readFileSync(new URL('../scripts/blender/station_gangnam_crossing.py',import.meta.url),'utf8');
+  const strips = source.split('GLASS = {')[1].split('}')[0];
+  const grid = [...strips.matchAll(/\), (\d+), (\d+), \d+\),/g)].map(([,rows,bays])=>`vec2(${bays},${rows})`);
+  assert.equal(grid.length,7);
+  assert.ok(pass.fragmentShader.replace(/\s/g,'').includes(grid.join(',')));
+}
+for (const hook of [wall,px]) {
+  assert.equal(hook[0][1].split('vec3 officeInterior(').length,2);
+  assert.ok(hook[1][1].includes('officeInterior('));
 }
 const repeat=structuredClone(state);
 applyShopRooms(repeat);

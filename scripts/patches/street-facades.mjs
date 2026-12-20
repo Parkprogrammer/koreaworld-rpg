@@ -1,3 +1,5 @@
+import { officeInterior } from '../../src/window-interior.js';
+
 // Run through exterior-finishes.mjs. All changes are made in the build asset.
 // A bay is the unit of variation, including across a world grid boundary.
 // Tint, window proportions, room depth and the reflected skyline are estimates.
@@ -89,8 +91,8 @@ vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,floa
 export function applyStreetFacades({ wall, px, ui }, section) {
   ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v7-t45';
   ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v4-t45';
-  section(wall[0], 'dayGlass', localReflection + glaze);
-  section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + localReflection + street);
+  section(wall[0], 'dayGlass', localReflection + officeInterior + glaze);
+  section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + localReflection + officeInterior + street);
   between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
     w1=t45Sample(wCl.x,wCl.y,wCl.z+203);
     w2=t45Sample(wCl.x,wCl.y,wCl.z-83);
@@ -184,20 +186,11 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         view*=1.-.34*shade*clear;
         view*=1.+openRoom*(.53*head-.37*corner-.16);
         if(uTrace>1.5 && openRoom>.01){
-          // Intersect the sightline with an estimated box behind the reveal.
-          // The nearest of a side return, ceiling, floor or back wall wins.
-          vec2 origin=vec2(wFu.x-.5,yd-.5*span);
-          vec2 depth=(vec2(.5-frame,.5*span)+sign(slope)*origin)/max(abs(slope),vec2(.001));
-          float rear=.52+.58*w2;
-          float distanceIn=min(rear,min(depth.x,depth.y));
-          vec2 hit=origin-slope*distanceIn;
-          float casing=1.-S(.005,.024+aw,abs(abs(hit.x)-(.5-frame)));
-          float ceiling=S(span*.37,span*.51,hit.y);
-          float shelf=1.-S(.008,.025+aw,abs(hit.y+.11));
-          vec3 roomTone=mix(vec3(.065,.076,.09),vec3(.21,.179,.13),w1);
-          roomTone*=.48+.35*casing+.93*ceiling-.24*shelf;
-          float blindShade=1.-.56*blind*height;
-          view=mix(view,roomTone,openRoom*blindShade*.54);
+          vec2 size=vec2(1.-2.*frame,span);
+          vec2 uv=(wFu-vec2(frame,sill))/size;
+          vec3 light=officeInterior(uv,slope/size,w2,max(.003,aw));
+          vec3 roomTone=mix(vec3(.087,.105,.126),vec3(.22,.19,.15),w1);
+          view=mix(view,light*roomTone,openRoom*.64);
           view*=1.-openRoom*.39*S(.74,.95,y);
         }
         // Glass sits behind the projecting head. Occlusion falls off into
@@ -392,7 +385,16 @@ function applyCurtainGlass(px,section) {
       float backX=pu.x-.38*sideRay;
       float recessLight=S(.03,.23,min(backX,1.-backX));
       float room=closeUp*gPm*(1.-gFr)*(1.-uNight);
-      diffuseColor.rgb*=1.-room*(1.-recessLight)*.31;
+      if(uTrace>1.5 && room>.01){
+        // Adjacent half-bays share the same office behind their mullion.
+        vec2 coord=gUV*vec2(.5,1.);
+        vec2 slope=vec2(sideRay,gEye.y/facingRoom);
+        float seed=pxH(floor(coord)+vec2(9.71,7.5));
+        vec3 interior=officeInterior(fract(coord),slope,seed,max(px,gFw.y));
+        diffuseColor.rgb*=mix(vec3(1.),interior,.75*room);
+      }else{
+        diffuseColor.rgb*=1.-room*(1.-recessLight)*.31;
+      }
       float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
       float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
       float curtain=step(.62,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);

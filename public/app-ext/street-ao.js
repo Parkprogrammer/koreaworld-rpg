@@ -78,9 +78,10 @@ float arc(float h, float nx, float nz) {
 // Exclude foreground geometry across the reflected silhouette.
 vec3 filteredHit(vec2 hit,float z,float travel,float mask){
   vec3 c=textureLod(image,hit,0.).rgb;
-  vec3 sum=sceneLight(c)*2.;
-  float weight=2.;
-  float spread=(1.-smoothstep(.10,.68,mask))*smoothstep(.3,8.,travel);
+  float clearFilm=smoothstep(.09,.58,mask);
+  float weight=2.+4.*clearFilm;
+  vec3 sum=sceneLight(c)*weight;
+  float spread=(1.-clearFilm)*smoothstep(.3,8.,travel);
   if(spread>.025){
     vec2 footprint=vec2(2.1,4.7)*spread/vec2(textureSize(image,0));
     const vec2 taps[4]=vec2[4](vec2(.86,.5),vec2(-.86,-.5),vec2(-.5,.86),vec2(.5,-.86));
@@ -192,8 +193,13 @@ void main(){
         float r2=dot(delta,delta);
         if(r2<.00001 || r2>9.)continue;
         float inv=inversesqrt(r2);
+        float elevation=(dot(delta,eye)-bias)*inv;
+#ifdef SCENE_HDR
+        // Walk near to far. A more distant emitter below the previous
+        // horizon is screened by the closer surface, even if on screen.
+        float exposure=smoothstep(-.13,.045,elevation-horizon);
+#endif
         if(r2<3.24){
-          float elevation=(dot(delta,eye)-bias)*inv;
           float weight=1.-smoothstep(.09,3.24,r2);
           horizon=max(horizon,mix(base,elevation,weight));
         }
@@ -207,7 +213,8 @@ void main(){
 #ifdef SCENE_HDR
           // Nearby luminaires and shop walls cast a stronger local return.
           // Bound total energy where many taps land on the same emitter.
-          transfer*=1.+.82*(1.-smoothstep(.06,1.55,r2));
+          // Finite source radius bounds the inverse-square falloff.
+          transfer*=exposure*(2.6/(1.+1.45*r2));
           contact+=transfer;
 #endif
           bounce+=min(sceneLight(light),vec3(2.5))*transfer;
@@ -313,6 +320,8 @@ void main() {
 #ifdef COLOR_BOUNCE
     vec3 indirect=vec3(0.);
     vec4 ray=vec4(0.);
+    float rayWeights=0.;
+    float clarity=smoothstep(.07,.46,mask);
 #endif
     float weights = .001;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -334,13 +343,26 @@ void main() {
       weights += weight;
 #ifdef COLOR_BOUNCE
       indirect+=weight*tap.rgb;
-      if(mask>.035)ray+=weight*textureLod(reflections,cell/size,0.);
+      if(mask>.035){
+        // A clear puddle needs a smaller reconstruction footprint than
+        // diffuse bounce. Reuse the bilateral kernel and its depth rejection.
+        float sharp=weight*weight;
+        float w=mix(weight,sharp*sharp,clarity);
+        ray+=w*textureLod(reflections,cell/size,0.);
+        rayWeights+=w;
+      }
 #endif
     }
     // A single sample on a narrow depth edge should not black out a kerb.
     weights=max(weights,1.8);
     float occluded=blocked/weights;
+#ifdef SCENE_HDR
+    // Keep contact shade in narrow joints. Only the blocked sky term
+    // darkens here, reflected light is added separately below.
+    float visibility=1.-.98*occluded/(1.+.33*occluded*occluded);
+#else
     float visibility=1.-.83*occluded/(1.+.55*occluded*occluded);
+#endif
 #ifdef COLOR_BOUNCE
 
     // Approximate diffuse reflectance from display RGB, allowing for the
@@ -348,7 +370,7 @@ void main() {
     float floorLight=.012+.065*smoothstep(.003,.064,max(max(radiance.r,radiance.g),radiance.b));
     radiance=radiance*visibility+(indirect/weights)*(floorLight+.86*radiance);
     if(mask>.035 && ray.a>.001){
-      float confidence=clamp(ray.a/weights,0.,1.);
+      float confidence=clamp(ray.a/max(rayWeights,mix(1.8,.64,clarity)),0.,1.);
       radiance=mix(radiance,ray.rgb/ray.a,.89*mask*confidence);
     }
 #else
@@ -431,6 +453,12 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       }
     }
     if (warming.some(p => renderer.info.programs.includes(p) && !p.isReady())) return false;
+    // Three defers link diagnostics and uniform discovery until first use.
+    // Finish those queries before the 4K draw queue builds up. A hidden
+    // bus door or exhaust plume may otherwise flush many frames later.
+    for (const program of warming) {
+      if (renderer.info.programs.includes(program)) program.getUniforms();
+    }
     warming = null;
     ready = true;
     return true;

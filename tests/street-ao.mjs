@@ -210,7 +210,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
     cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null,
   };
-  let linked=false, compiles=0, polls=0;
+  let linked=false, compiles=0, polls=0, discovered=0;
   gl.checkFramebufferStatus=()=>1;
   gl.getInternalformatParameter=()=>[4,2];
   renderer.info.programs=[];
@@ -221,7 +221,10 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     assert.equal(bound.width,1);
     assert.ok(!bound.isXRRenderTarget);
     compiles++;
-    renderer.info.programs.push({isReady(){polls++;return linked;}});
+    renderer.info.programs.push({isReady(){polls++;return linked;},getUniforms(){
+      assert.ok(linked);
+      discovered++;
+    }});
   };
   const world=createStreetAO(THREE,renderer,camera,trace,city);
   const frame=(cinematic,expected,valid=0)=>{
@@ -244,6 +247,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   assert.equal(polls,0);
   frame(true,1);
   assert.equal(polls,1);
+  assert.equal(discovered,0);
   linked=true;
   city.env.quality='ultra';
   frame(false,1);
@@ -259,6 +263,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   camera.position.z+=100;
   frame(true,2,0);
   assert.equal(compiles,1);
+  assert.equal(discovered,1);
   world.dispose();
 }
 console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode changes');

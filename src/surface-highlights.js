@@ -1,4 +1,8 @@
+import { officeInterior } from './window-interior.js';
 import { seoulHour } from './session-time.js';
+
+// Shared with street materials. Only the cinematic HDR draw sets this to 2.
+export const tracePass = { value: 0 };
 
 // Borrowed by wet pavement while the landmark manager owns the texture.
 export const wetFrontage = { value: null };
@@ -85,10 +89,12 @@ function punchedWindows(shader) {
 // Project the view ray onto the opposite side of the two main streets.
 // Elevations come from the shipped blocks. The setback is estimated at 33 m
 // from the street centre. Fade at side alleys and beyond the baked frontage.
-function streetGlazing(shader, frontage) {
+function streetGlazing(shader, frontage, id) {
+  shader.uniforms.uTrace = tracePass;
+  shader.uniforms.uCrossingAtlas = { value: id === 'gangnam-crossing' };
   shader.uniforms.uFrontage = { value: frontage };
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
-    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;');
+    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;\nuniform float uTrace;\nuniform bool uCrossingAtlas;\n' + officeInterior);
   // Bright lines in the baked skyline are coarser than the panel grid.
   // Sample a wider cone only for those highlights at close range. Use
   // the original map for dark mullions and the normal distant mip chain.
@@ -201,14 +207,62 @@ function coatedGlazing(shader) {
   reflectedLight.directDiffuse *= 1.-amount*.64;
   // Modulate the transmitted office light, leaving the reflected street
   // continuous across adjacent windows and preserving the model's frames.
-  float floorId=floor(at.y/3.55);
-  float room=fract(sin(dot(vec2(floor(p.y/4.8),floorId),vec2(13.27,5.73)))*731.37);
-  vec3 interior=mix(vec3(.77,.83,.89),vec3(1.19,1.06,.92),room);
-  float recess=smoothstep(.69,.99,fract(at.y/3.55));
   float nearPane=1.-smoothstep(52.,143.,length(vViewPosition));
-  vec3 transmission=mix(vec3(1.),interior*(1.-.32*recess),pane*nearPane);
-  reflectedLight.indirectDiffuse*=transmission;
-  reflectedLight.directDiffuse*=transmission;
+#ifdef USE_MAP
+  // station_gangnam_crossing.windows packs seven 140x440 day strips,
+  // then separate night, poster and lobby regions. Follow the model's UVs
+  // through clipped panels and corners, including its half-texel insets.
+  if(uCrossingAtlas && uTrace>1.5){
+    vec2 sheet=vMapUv*1024.-2.5;
+    int tile=clamp(int(sheet.x/144.),0,6);
+    const vec2 bays[7]=vec2[7](vec2(13,18),vec2(10,6),vec2(16,16),
+      vec2(8,19),vec2(15,21),vec2(21,17),vec2(14,14));
+    vec2 uvRoom=(sheet-vec2(float(tile)*144.,0.))/vec2(139.,439.);
+    uvRoom.y=1.-uvRoom.y;
+    vec2 coord=uvRoom*bays[tile];
+    // Project the eye independently on each elevation. Derivatives recover
+    // the local UV scale even on a narrow return or a curved corner.
+    vec2 tangent=vec2(N.z,-N.x);
+    vec3 dxWorld=dFdx(at),dyWorld=dFdy(at);
+    vec2 extent=vec2(abs(dot(dxWorld.xz,tangent))+abs(dot(dyWorld.xz,tangent)),
+                     abs(dxWorld.y)+abs(dyWorld.y));
+    vec2 roomCoord=coord*vec2(.25,1.);
+    vec2 pixel=fwidth(roomCoord);
+    float aa=max(.003,max(pixel.x,pixel.y));
+    if(nearPane>.001 && aa<.09 && all(greaterThanEqual(uvRoom,vec2(-.001))) &&
+        all(lessThanEqual(uvRoom,vec2(1.001)))){
+      vec3 worldEye=transformDirectionByInverseViewMatrix(eye,viewMatrix);
+      vec2 slope=vec2(dot(worldEye.xz,tangent),worldEye.y)/max(.23,facing);
+      slope*=clamp(3.45*pixel/max(extent,vec2(.0001)),vec2(.29,.65),vec2(1.4,1.42));
+      float seed=fract(dot(floor(roomCoord),vec2(.618,.278))+.137*float(tile));
+      vec3 light=officeInterior(fract(roomCoord),slope,seed,aa);
+      // Roller shades are close to the glass and move less than the desk.
+      float blind=fract(dot(floor(coord),vec2(.7341,.561))+.9*seed);
+      float height=fract(coord.y)-.052*slope.y;
+      float hem=height-.34-.53*fract(blind*7.);
+      float fabric=smoothstep(-aa,aa,hem)*step(.72,blind);
+      float cord=1.-smoothstep(.003,.013+aa,abs(hem));
+      float slats=cos(height*126.)*(1.-smoothstep(.007,.026,aa));
+      light=mix(light,vec3(1.21,1.15,1.02)*(.98+.065*slats-.49*cord),fabric*.85);
+      float cover=nearPane*(1.-smoothstep(.025,.09,aa))*smoothstep(.14,.69,facing)*(1.-bead);
+      // Reflect the street in front of the room. The emissive map still
+      // controls the night schedule, including the unoccupied rooms.
+      vec3 filterLight=mix(vec3(1.),light,.76*cover*pane);
+      reflectedLight.indirectDiffuse*=filterLight;
+      reflectedLight.directDiffuse*=filterLight;
+      totalEmissiveRadiance*=mix(vec3(1.),light*1.44,.84*cover);
+    }
+  }else
+#endif
+  {
+    float floorId=floor(at.y/3.55);
+    float room=fract(sin(dot(vec2(floor(p.y/4.8),floorId),vec2(13.27,5.73)))*731.37);
+    vec3 interior=mix(vec3(.77,.83,.89),vec3(1.19,1.06,.92),room);
+    float recess=smoothstep(.69,.99,fract(at.y/3.55));
+    vec3 transmission=mix(vec3(1.),interior*(1.-.32*recess),pane*nearPane);
+    reflectedLight.indirectDiffuse*=transmission;
+    reflectedLight.directDiffuse*=transmission;
+  }
   // Temper the blue cast of the transmitted sky on saturated curtain walls.
   float coated = smoothstep(.045,.24,diffuseColor.b-diffuseColor.r)*pane;
   vec3 luma = vec3(.22,.67,.11);
@@ -302,7 +356,7 @@ export const roadDepth = { polygonOffset: true, polygonOffsetFactor: -2, polygon
 // Apply before prewarming so the first visible frame uses the right program.
 // GLBs can contain painted masonry and luminous signs alongside the glass.
 export const facade = shader => softenHighlights(shader, 'wall');
-export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage) {
+export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
   if (m.name === 'JonggakStone' || m.name === 'JonggakLit') {
@@ -331,7 +385,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     return;
   }
   if (m.name === 'Sky glazing') {
-    m.onBeforeCompile = frontage ? shader => streetGlazing(shader, frontage) : coatedGlazing;
+    m.onBeforeCompile = frontage ? shader => streetGlazing(shader, frontage, id) : coatedGlazing;
     return;
   }
   if (glass || m.roughness <= .5 || m.metalness >= .4) m.onBeforeCompile = facade;

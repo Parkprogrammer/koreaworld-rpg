@@ -275,6 +275,9 @@ if(rdWater>.001){
   vec3 ray=reflect(-v,n);
   ray.y=max(.035,ray.y);
   float blur=mix(5.6,.82,rdGloss)+2.1*S(.012,.17,rdFw);
+  // Only a continuous film resolves the finer skyline. Keep distant
+  // reflections footprint-filtered and exposed aggregate rough.
+  if(uTrace>1.5)blur*=1.-.36*rdPud*rdGloss*(1.-S(.04,.19,rdFw));
   vec3 sky=uSkyTint;
   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
     sky=radiance;
