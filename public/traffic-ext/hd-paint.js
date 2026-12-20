@@ -293,6 +293,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     for(let a=floor((min(x,X)-.15)/16);a<=floor((max(x,X)+.15)/16);a++)
       for(let b=floor((min(z,Z)-.15)/16);b<=floor((max(z,Z)+.15)/16);b++)grid.set(cell(a,b),null);
   }
+  for(const area of hd.station?.safety||[]) {
+    const xs=area.map(a=>a[0]),zs=area.map(a=>a[1]);
+    for(let i=floor(min(...xs)/16);i<=floor(max(...xs)/16);i++)
+      for(let j=floor(min(...zs)/16);j<=floor(max(...zs)/16);j++)grid.set(cell(i,j),null);
+  }
   if (!grid.size) return stats;
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i], b = ix[i+1], f = ix[i+2], code = d[a];

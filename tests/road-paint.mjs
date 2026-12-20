@@ -580,6 +580,30 @@ for(const mesh of samseong) {
   // Losing the national pack must preserve supported city guidance,
   // without inventing islands or a keep-clear box from the older loop.
   const full=await hdChunk({tx:8,tz:15}),{city}=full;
+  // Each sampled rim must follow the actual 531 arc. Check the
+  // surface below the paint, including the gaps on the two east slips.
+  const ground=new ChunkCollider(),{idx,uv,col}=gangnam;
+  ground.setRoad('8,15',{...gangnam,idx:idx.filter(i=>detail[i]>=10)});
+  const islands=[];
+  for(let i=0;i<detail.length;i++)if(detail[i]===7 && near(i,95)) {
+    const [x,y,z]=pos.slice(3*i,3*i+3);
+    islands.push([x,z]);
+    assert.ok(Math.abs(y-ground.roadAt(x,z)-.022)<.001,'Gangnam safety area above pavement');
+    const u=uv[2*i],v=uv[2*i+1],w=col[3*i]-u-v;
+    if(Math.min(u,v,w)<0)continue;
+    for(const [a,b,A,B] of full.movements) {
+      const dx=A-a,dz=B-b;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+      assert.ok(Math.hypot(x-a-t*dx,z-b-t*dz)>1.7,'clear of the vehicle path');
+    }
+  }
+  for(const [, ...arc] of STATIONS['8,15'].safety)for(const [a,b] of arc)
+    assert.ok(islands.some(([x,z])=>Math.hypot(x-a,z-b)<1.01),'follow the surveyed bend');
+  for(let j=0;j<idx.length;j+=3)if(detail[idx[j]]===7) {
+    const a=idx[j]*3,b=idx[j+1]*3,c=idx[j+2]*3;
+    assert.ok((pos[b]-pos[a])*(pos[c+2]-pos[a+2])<(pos[b+2]-pos[a+2])*(pos[c]-pos[a]),
+      'all safety triangles face up');
+  }
   const dots=({detail,uv,pos,col})=>{
     let count=0;
     for(let i=0;i+3<detail.length;i++)if(detail[i]===3 && col[3*i]>.6 && uv[2*i]===0 &&

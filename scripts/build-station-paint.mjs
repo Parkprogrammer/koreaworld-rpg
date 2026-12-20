@@ -346,6 +346,23 @@ const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.
 // approaches within the verified junction. No red fill across the box.
 {
   const {entry,surveyed,hd,ch}=await tile(8,15);
+  const {areas}=JSON.parse(fs.readFileSync(url('data/ngii/gangnam-safety.json')));
+  assert.equal(areas.length,4);
+  entry.safety=areas.map(({corner,curve})=>{
+    const [x,z]=corner;
+    assert.ok(hd.stops.some(([a,b,A,B])=>min(hypot(a-x,b-z),hypot(A-x,B-z))<9));
+    return [corner,...curve];
+  });
+  // On the two eastern corners the slip road and the through lanes do
+  // not quite cover the space below the marking. Continue the paving
+  // from the inner corner to just over half the length of each arm.
+  // The extent is an estimate on the game mesh, not an extra lane.
+  entry.aprons=entry.safety.filter(([[x]])=>x>4377).map(([c,a,...p])=>{
+    const b=p.at(-1),l=hypot(b[0]-c[0],b[1]-c[1]);
+    const x=c[0]+.28*(b[0]-c[0]),z=c[1]+.28*(b[1]-c[1]);
+    return [x,z,x+.56*(a[0]-c[0]),z+.56*(a[1]-c[1]),.56*l].map(cm);
+  });
+  assert.equal(entry.aprons.length,2);
   // The registered zebra crosses the narrow side street. The worker
   // had inferred a second, much wider one on the through carriageway.
   const [x,z,u,v]=surveyed(37070,6);

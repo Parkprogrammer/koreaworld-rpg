@@ -54,6 +54,8 @@ Dropped admin columns (not road facts): police station codes, work and approval 
 
 `sejong-kerbs.json` contains three A4 footway profiles for Gwanghwamun Square, with the source tile digest. The plaza edge is stored as [Z, X] and the islands as [X, north Z, south Z] in game metres. See the [road guide](../../docs/NGII-HDMAP-GUIDE.md) for extraction and terrain fitting.
 
+`gangnam-safety.json` records the B2 feature numbers for four yellow safety areas and the source tile digest. Each area stores the intersection of its two straight arms and the measured bend as [X, Z] in game metres.
+
 Keep [data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/data-hdmap) separate from main. There are two ways to inspect a location.
 
 - `survey-3d/` holds 3,562,557 objects from eight layers collected on 2026-12-13. Use the command below for heights, lane topology, edges and types. These 17 urban extracts and 10 motorway corridors have gaps. Check the local coverage before modelling.
@@ -97,6 +99,8 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 ## 한국어
 
 `sejong-kerbs.json`에 광화문광장 A4 보도 경계 3건과 원본 타일의 해시를 담았습니다. 게임 좌표(m)로 광장 경계는 [Z, X], 보행섬은 [X, 북쪽 Z, 남쪽 Z] 순서입니다. 추출 방법과 지형 보정은 [정밀도로 안내](../../docs/NGII-HDMAP-GUIDE.md)를 참고하세요.
+
+`gangnam-safety.json`에 강남역의 황색 안전지대 네 곳을 구성하는 B2 번호와 원본 타일의 해시를 담았습니다. 두 직선의 교점과 실측 곡선은 게임 좌표(m) [X, Z]로 저장했습니다.
 
 정밀도로 작업은 [3D 조회 예제](#ngii-hd-road-map-정밀도로지도)에서 시작합니다. 원본은 프로젝트 드라이브에 보관합니다. [도로 자료 안내](../../docs/ROAD-SOURCES.md#한국어), [API 목록](road-apis.json), [필드별 코드](hd-codes.json)를 함께 확인하세요.
 

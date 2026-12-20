@@ -30,6 +30,8 @@
 
 서울의 교차로는 A058의 유도선(012), 정차금지지대(014), 중앙버스전용차로(017)도 읽습니다. 네 변이 맞는 정차금지지대에만 황색 테두리와 안쪽 짧은 선을 그립니다. 정밀지도 정지선과 함께 위치가 확인되면 그 안을 가로지르는 추정 횡단보도를 제외합니다. 유도선의 점선 간격과 모서리의 안전지대 모양은 추정입니다. 항공사진은 모양을 눈으로 대조할 때만 사용합니다.
 
+강남역사거리의 안전지대 네 곳은 B2 안전지대(531) 중 황색 실선(111)을 사용합니다. 두 직선이 정지선 앞에서 끊긴 경우 각각 2.3 m 이내의 교점을 구합니다. 곡선은 실측 경계를 따릅니다. 50 cm 이하 간격으로 같은 높이의 A2 차로와 대조합니다. 내부 빗금의 간격과 동쪽 두 곳의 빈 차도 보완 범위는 추정입니다. `node scripts/build-junction-areas.mjs ../data-hdmap/survey-3d`로 대조하고 변경할 때는 `--write`를 추가한 후 역 주변 보정을 다시 생성합니다.
+
 #### 3D 지도에서 읽는 교차로 유도선
 
 국토지리정보원 정밀도로지도 [data-hdmap의 survey-3d](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55/survey-3d)에서 B2 유도선(525)과 유턴 구역선(502)을 읽습니다. A2 지상 차로와 다섯 지점의 상대 높이를 대조합니다. 높이의 기준면이 다를 수 있어 실제 표고를 그대로 적용하지 않습니다. [도로 표시 색인](../public/data/hd-guides/index.json)은 원본 색인 해시와 출처, 집계를 담습니다. 별도 체크아웃에서 `node scripts/build-hd-guides.mjs ../data-hdmap/survey-3d`로 대조하고 `--write`로 생성합니다.
@@ -221,6 +223,8 @@ In Seoul, [T-GIS OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datase
 Extract `A058_L_차선.zip` to `raw/a058/` and run `node scripts/build-seoul-lines.mjs raw/a058 --write`. Omit `--write` to verify the files.
 
 Seoul also uses A058 guide lines (012), keep-clear areas (014) and central bus lanes (017). Four matching sides establish a yellow box with inward ticks. The renderer suppresses an estimated zebra inside the box only with additional HD stop line evidence. Guide spacing and the corner island shapes are estimates. Aerial images serve as visual references only.
+
+The four corner markings at Gangnam Station use single yellow B2 safety lines (531, type 111). Where the two arms stop short of a corner, their intersection must lie within 2.3 m of both ends. Keep the measured bend. Check clearance against same-level A2 lanes every 50 cm or less. Hatch spacing and the extent of two pavement fills on the east are estimates. Run `node scripts/build-junction-areas.mjs ../data-hdmap/survey-3d` to check the fit. To apply reviewed changes, add `--write` and rebuild the station fit.
 
 ### Junction guides from the 3D survey
 
