@@ -830,9 +830,11 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     // spawn toward the target: everyone at the first fill, the whole cap within about 2.5 s while the place is fresh (so a slow
     // frame rate fills it just as fast), else a few per frame out of sight
     let budget = first ? N : fresh ? max(12, ceil(N * dt / 2.5)) : 4;
+    const arrival = (first || newView) && !live && target >= 3 && E.arrival?.(cands, E, rand);
     if (cands.length) for (let i = 0; i < N && live < target && budget > 0; i++) {
       if (ch[i] || st[i] !== FREE) continue;
-      const c = pickChain(), t = spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
+      const lead = !live && arrival;
+      const c = lead ? lead.ch : pickChain(), t = lead ? lead.t : spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
       spawn(i, c, t, pickDir(c, E), E, !first, E.look); budget--;
       // young children are not out alone away from the school gates: a parent or grandparent walks with them, at the child's pace
       const esc = !!E.escort?.(i); if (E.escort && !esc && E.kidAt?.(i)) stats.kidsFree = (stats.kidsFree || 0) + 1;
@@ -1046,10 +1048,11 @@ export function createAmbientCrowd(o) {
   const amat = mat.clone();
   amat.onBeforeCompile = sh => {
     mat.onBeforeCompile(sh);
+    o.fabric?.(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAmb;\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){vAmb=aAmb;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){if(vAmb<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAmb)discard;');
   };
-  amat.customProgramCacheKey = () => 'koop-amb';
+  amat.customProgramCacheKey = () => o.fabric ? 'koop-amb-kp' : 'koop-amb';
   amat.userData = mat.userData;
   const cap = N + TN;
   if (N) archs.forEach((a, k) => {
