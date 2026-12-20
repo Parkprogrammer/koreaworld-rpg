@@ -1638,7 +1638,6 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
     const put = (x, z, lid) => { const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(lid); };
     for (let i = 0; i < lights.length; i++) put(lights[i][0], lights[i][1], i);
     const { count, xs, zs, flags, yaws } = parsed;
-    let added = 0;
     for (let i = 0; i < count; i++) {
       const rx = xs[i], rz = zs[i], fl = flags[i], yaw = yaws[i], spanM = 6 + (fl >> 4) * 2;
       let match = -1, bestD2 = 1024;
@@ -1648,7 +1647,10 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
       });
       if (match >= 0) {
         const L = lights[match];
-        L[6] = (L[6] & ~(SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL)) | (fl & (SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL | SIGNAL_FLAG.MAJOR_4WAY | SIGNAL_FLAG.PED_LIGHT));
+        // Replace estimated movements once. Two records can then share
+        // this controller, including separate diagonal and arrow surveys.
+        const observed = L.real ? L[6] : L[6] & ~(SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL);
+        L[6] = observed | (fl & 15);
         L[4] = corridorOffset(L[0], L[1], L[6]);
         L[7] = Mmax(L[7] || 10, spanM);
         L[8] = -2; L.real = 1;
@@ -1657,13 +1659,20 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
         const f = fl & 15;
         lights.push(Object.assign([rx, rz, Math.sin(yaw), Math.cos(yaw), corridorOffset(rx, rz, f), null, f, spanM, -2], { real: 1 }));
         put(rx, rz, lid);
-        added++;
       }
     }
     // 실데이터와 짝이 없는 추정 신호(큰 교차로의 군더더기)는 80m 안 실제 신호로 합친다.
-    for (const L of lights) if (!L.real) eachNear(grid, Mfloor(L[0] / CELL), Mfloor(L[1] / CELL), lid => { const R = lights[lid]; if (R.real && !(L.dup >= 0) && (R[0] - L[0]) ** 2 + (R[1] - L[1]) ** 2 < 6400) L.dup = lid; }, 2);
-    // Bind unlinked road edges ending near newly fused real intersections so AI obeys them
-    if (added && edges.length) {
+    for (const L of lights) if (!L.real) {
+      let best = 80 * 80;
+      eachNear(grid, Mfloor(L[0] / CELL), Mfloor(L[1] / CELL), lid => {
+        const R = lights[lid];
+        if (!R.real) return;
+        const d2 = (R[0] - L[0]) ** 2 + (R[1] - L[1]) ** 2;
+        if (d2 < best) { best = d2; L.dup = lid; }
+      }, 2);
+    }
+    // A survey can confirm an existing light without adding a new one.
+    if (edges.length) {
       const bound = new Set();
       for (const e of edges) {
         if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound.add(e.el); continue; }
@@ -1687,12 +1696,22 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
           // every point of the edge lies in its box, so a light farther than the reach from the box matches no segment (same answer, no scan)
           const lim = (e.w * 0.5 + 9) ** 2, bb = edgeBox(e), ox = x < bb[0] ? bb[0] - x : x > bb[2] ? x - bb[2] : 0, oz = z < bb[1] ? bb[1] - z : z > bb[3] ? z - bb[3] : 0;
           if (ox * ox + oz * oz > lim) return;
+          // Test the end guards at the closest point on the entire road.
+          // Stopping at the first segment in range depends on vertex spacing.
+          let best = lim, s = -1, axis;
           for (let j = 0; j + 3 < P.length; j += 2) {
-            // segProj inline (same arithmetic, no array per segment)
-            const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, Ls = dx * dx + dz * dz, t = Ls ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / Ls)) : 0, px = ax + dx * t, pz = az + dz * t;
-            const s = e.cumLen[j >> 1] + t * Msqrt(Ls);
-            if ((x - px) ** 2 + (z - pz) ** 2 < lim && s > 12 && s < e.L - 4) { (e.ms ||= []).push([s, lid, Mabs(dx * L[2] + dz * L[3]) >= 0.65 * Msqrt(Ls) ? 0 : 1]); break; }
+            const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
+            const len2 = dx * dx + dz * dz;
+            if (!len2) continue;
+            const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
+            const dist = (x - (ax + dx * t)) ** 2 + (z - (az + dz * t)) ** 2;
+            if (dist >= best) continue;
+            best = dist;
+            const len = Msqrt(len2);
+            s = e.cumLen[j >> 1] + t * len;
+            axis = Mabs(dx * L[2] + dz * L[3]) >= .65 * len ? 0 : 1;
           }
+          if (s > 12 && s < e.L - 4 && !e.ms?.some(q => q[1] === lid)) (e.ms ||= []).push([s, lid, axis]);
         });
       }
     }

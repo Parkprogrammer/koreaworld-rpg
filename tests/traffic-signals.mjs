@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
-import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
+import { fuseSignals, parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
 import {
   createTrafficManager,
@@ -17,6 +17,52 @@ import {
   SIGNAL_FLAG,
 } from '../src/traffic/index.js';
 import { epsg5186ToWgs84 } from '../scripts/build-seoul-signals.mjs';
+
+// Give the same mid-block signal coarse, split and reversed centrelines.
+// The first vertex inside the search radius can be 12 m short of the stop.
+{
+  function fuse(xs, flags, edges = [], lights = [], nodes = []) {
+    const n = xs.length;
+    const parsed = { count:n, xs, zs:Array(n).fill(1), flags, yaws:Array(n).fill(0) };
+    const edgeBuckets = new Map([[0,edges.map((_,i) => i)]]);
+    assert.equal(fuseSignals(parsed, { lights, edges, nodes, edgeBuckets,
+      corridorOffset: () => 0, SIGNAL_FLAG }),n);
+    return lights;
+  }
+  const { PED_LIGHT:ped, DIAGONAL:diag, LEFT_ARROW:arrow } = SIGNAL_FLAG;
+  const makeEdge = xs => ({ v:0, el:-1, w:8, L:100, dx1:1, dz1:0,
+    pts:xs.flatMap(x => [x,0]), cumLen:xs.map(x => Math.abs(x-xs[0])) });
+  for (const xs of [[0,100], [0,40,50,50,60,100], [100,60,50,40,0]]) {
+    const e = makeEdge(xs), raised = { ...makeEdge(xs), ys:[3,3] };
+    const lights = fuse([52],[ped],[e,raised]);
+    assert.deepEqual(e.ms,[[xs[0] ? 48 : 52,0,1]]);
+    assert.equal(raised.ms,undefined);
+    fuse([52],[ped],[e,raised],lights);
+    assert.equal(e.ms.length,1,'refresh must not duplicate the stop');
+  }
+  // An end guard must not be defeated by adding an earlier vertex.
+  for (const x of [12,96]) {
+    const e = makeEdge([0,17,89,100]);
+    fuse([x],[ped],[e]);
+    assert.equal(e.ms,undefined);
+  }
+  // No new controller is needed. A previously unbound approach still
+  // has to obey the signal that was confirmed by the survey.
+  const known = () => [52,1,0,1,0,[],0,10,-1];
+  const e = makeEdge([0,100]);
+  fuse([52],[ped],[e],[known()],[[52,1]]);
+  assert.equal(e.el,0);
+  assert.equal(e.ea,1);
+  assert.equal(e.ms,undefined);
+  for (const flags of [[ped|arrow,ped|diag],[ped|diag,ped|arrow]]) {
+    const lights = fuse([52,58],flags,[],[known()]);
+    assert.equal(lights.length,1);
+    assert.equal(lights[0][6],ped|arrow|diag,'preserve both observed movements');
+  }
+  const estimate = known();
+  const lights = fuse([-18,95],[ped,ped],[],[estimate]);
+  assert.equal(lights[estimate.dup][0],95,'prefer the nearer survey across the grid boundary');
+}
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
