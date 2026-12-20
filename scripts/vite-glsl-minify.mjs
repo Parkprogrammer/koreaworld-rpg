@@ -36,7 +36,9 @@ function minifyLine(l) {
 }
 
 // text uses real '\n' newlines (template quasis) or the two-char escape "\n" (quoted strings)
-export function minifyGLSL(text, escapedNL) {
+// Standalone shader assets have explicit separators in their packers.
+// Embedded JS fragments may instead supply their own boundary newlines.
+export function minifyGLSL(text, escapedNL, fragment = false) {
   const NL = escapedNL ? '\\n' : '\n';
   let s = escapedNL ? text.replace(/\\t/g, '\t') : text;
   s = s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -49,7 +51,7 @@ export function minifyGLSL(text, escapedNL) {
     l = minifyLine(l);
     // A material patch can precede "#define STANDARD" or follow a
     // directive. Preserve one line break at either such fragment boundary.
-    if (l || i === 0 || i === lines.length - 1) out.push(l);
+    if (l || (fragment && (i === 0 || i === lines.length - 1))) out.push(l);
   }
   return out.join(NL);
 }
@@ -90,7 +92,7 @@ export function minifyGLSLInCode(code) {
           void e;
         }
       });
-      const min = minifyGLSL(body, false);
+      const min = minifyGLSL(body, false, true);
       const seen = new Set([...min.matchAll(PH_RE)].map(m => +m[1]));
       if (seen.size !== exprs.length) continue;
       const rebuilt = '`' + min.replace(PH_RE, (_, i) => exprs[+i]) + '`';
@@ -100,7 +102,7 @@ export function minifyGLSLInCode(code) {
       if (q !== '"' && q !== "'") continue;
       const inner = raw.slice(1, -1);
       if (!inner.includes('\\n')) continue;
-      const rebuilt = q + minifyGLSL(inner, true) + q;
+      const rebuilt = q + minifyGLSL(inner, true, true) + q;
       if (rebuilt.length < raw.length) edits.push([n.start, n.end, rebuilt]);
     }
   }
