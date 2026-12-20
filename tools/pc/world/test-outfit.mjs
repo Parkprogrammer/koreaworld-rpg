@@ -9,11 +9,20 @@ import { fileURLToPath } from 'node:url';
 import { collection } from '../../../public/avatar/collection.js';
 import { dresser } from './dresser.mjs';
 import { features } from './portrait.mjs';
+import { srgb } from './palette.mjs';
 import { parseArgs } from 'node:util';
 
 const {values}=parseArgs({options:{all:{type:'boolean'},sanitize:{type:'boolean'}}});
 const root=mkdtempSync(join(tmpdir(),'KO-OP-outfit-test-'));
 try {
+  const dim=new Set(),original=new Set();
+  for(let i=0;i<=4096;i++) {
+    const c=i/4096,u=srgb(c)/255;
+    assert.ok(Math.abs(c-(u<=.04045?u/12.92:((u+.055)/1.055)**2.4))<.0045);
+    if (c<=.05) {dim.add(u);original.add(Math.round(255*c));}
+  }
+  assert.ok(dim.size>4*original.size);
+  console.log('[PASS] Distinct tones below 5% linear',original.size,dim.size);
   const cpp=fileURLToPath(new URL('../../../apps/unreal/BuildTools/outfit.cpp',import.meta.url));
   const file=join(root,'Outfit.kwo'),exe=join(root,'reader'+(process.platform==='win32'?'.exe':''));
   const flags=values.sanitize?['-fno-omit-frame-pointer','-fsanitize=address,undefined','-fno-sanitize-recover=all']:[];
@@ -61,7 +70,17 @@ try {
           assert.equal(statSync(movement).size,d.summary.movementBytes);
           if(process.platform!=='win32') assert.equal(statSync(movement).mode & 0o077,0);
         }
-        execFileSync(exe,active?[file,movement]:[file],{stdio:'inherit'});
+        const palette=join(root,'Palette.kwp');
+        assert.equal(!!d.summary.paletteBytes,face);
+        if (face) {
+          assert.equal(statSync(palette).size,d.summary.paletteBytes);
+          assert.equal(d.summary.paletteBytes,32+4*d.summary.vertices);
+          if(process.platform!=='win32') assert.equal(statSync(palette).mode & 0o077,0);
+        }
+        const files=face?[file,active?movement:'-',palette]:[file];
+        execFileSync(exe,files,{stdio:'inherit'});
+        // Removing the optional companion does not invalidate the KWO1.
+        if (face && k===1) execFileSync(exe,[file],{stdio:'inherit'});
         for (const mode of ['walk','drive','fly','walk']) {
           frame.player.mode=mode;
           d.apply(frame);

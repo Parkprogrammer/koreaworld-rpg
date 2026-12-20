@@ -2,6 +2,8 @@
 
 #include "KoopOutfit.h"
 #include "KoopExpression.h"
+#include "KoopPalette.h"
+#include "KoopSurfaces.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
 #include "Materials/MaterialInterface.h"
@@ -23,6 +25,7 @@ struct FPrepared
 {
     TArray<uint8> Bytes;
     TArray<uint8> Movement;
+    bool bPalette=false;
     KoopOutfit::View View;
     KoopExpression::View Expression;
     FProcMeshSection Body,Head,Fixed;
@@ -46,6 +49,12 @@ inline FReady ReadOutfit(const FString& File,uint32 Session,uint32 Revision)
         FFileHelper::LoadFileToArray(Item->Movement,*Curves) &&
         !Expression.Open(Item->Movement.GetData(),Item->Movement.Num(),V,Session)) Item->Movement.Empty();
     const bool Moving=Expression.Vertices()!=0;
+    const FString Finish=FPaths::Combine(FPaths::GetPath(File),TEXT("Palette.kwp"));
+    TArray<uint8> Bytes;
+    KoopPalette::View Palette;
+    const int64 LengthOfFinish=IFileManager::Get().FileSize(*Finish);
+    Item->bPalette=LengthOfFinish>0 && LengthOfFinish<=KoopPalette::MaximumBytes &&
+        FFileHelper::LoadFileToArray(Bytes,*Finish) && Palette.Open(Bytes.GetData(),Bytes.Num(),V,Session);
     // Keep hair and accessories out of the per-frame vertex upload.
     for (int32 Part=0;Part<(Moving?3:2);++Part)
     {
@@ -71,6 +80,15 @@ inline FReady ReadOutfit(const FString& File,uint32 Session,uint32 Revision)
             Out.Normal.FindBestAxisVectors(Tangent,Other);
             Out.Tangent=FProcMeshTangent(Tangent,false);
             Out.Color=FColor(C.Red,C.Green,C.Blue,C.Roughness);
+            if (Item->bPalette)
+            {
+                const auto Colour=Palette.At(Face,First+I);
+                Out.Color=FColor(Colour.Red,Colour.Green,Colour.Blue,C.Roughness);
+                // Store the neutral position in centimetres once. Shading
+                // moves with the garment through every subsequent pose.
+                Out.UV0=FVector2D(Out.Position.X,Out.Position.Y);
+                Out.UV1=FVector2D(Out.Position.Z,uint8(Colour.Kind));
+            }
             Mesh.SectionLocalBox+=Out.Position;
         }
         for (uint32 I=0;I<M;++I) Mesh.ProcIndexBuffer[I]=V.At(Face,Offset+I)-First;
@@ -107,7 +125,30 @@ struct FDisplay
     }
     bool Install(AActor* Owner,FReady Item)
     {
-        UMaterialInterface* Mat=LoadObject<UMaterialInterface>(nullptr,
+        UMaterialInterface* Mat=nullptr;
+        if (Item->bPalette)
+        {
+            const FString Name=TEXT("M_V4_portrait2_Both")+KoopSurfaces::Suffix();
+            const FString Path=TEXT("/Game/KOOP/Generated/V4/")+Name+TEXT(".")+Name;
+            Mat=LoadObject<UMaterialInterface>(nullptr,*Path,nullptr,LOAD_NoWarn);
+            if (!Mat)
+            {
+                // A previous bake can still display this outfit. Give it
+                // the linear values that its material actually expects.
+                auto Restore=[&](FProcMeshSection& Mesh,bool Face,uint32 First)
+                {
+                    for (auto& V : Mesh.ProcVertexBuffer)
+                    {
+                        const auto C=Item->View.Colour(Face,First++);
+                        V.Color=FColor(C.Red,C.Green,C.Blue,C.Roughness);
+                    }
+                };
+                Restore(Item->Body,false,0);
+                Restore(Item->Head,true,0);
+                Restore(Item->Fixed,true,Item->Expression.Vertices());
+            }
+        }
+        if (!Mat) Mat=LoadObject<UMaterialInterface>(nullptr,
             TEXT("/Game/KOOP/Generated/V4/M_V4_portrait1_Both.M_V4_portrait1_Both"));
         if (!Mat) return false;
         auto Set=[&](TWeakObjectPtr<UProceduralMeshComponent>& Target,FProcMeshSection& Data)
@@ -126,9 +167,9 @@ struct FDisplay
                 Target->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Target->SetGenerateOverlapEvents(false);
                 Target->SetCastShadow(true);
-                Target->SetMaterial(0,Mat);
                 Target->RegisterComponent();
             }
+            Target->SetMaterial(0,Mat);
             Target->SetProcMeshSection(0,Data);
             Data=FProcMeshSection();
         };

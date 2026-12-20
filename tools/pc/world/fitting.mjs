@@ -40,7 +40,7 @@ export function sections(root,level='shared') {
       if (!vertices.length) continue;
       const name=material.name || mesh.name || 'cloth';
       const rough=material.roughness??(/hair/i.test(name)?.47:/skin/i.test(name)?.56:.79);
-      const layer=fabric({name,mesh,index,vertices,colours,rough},level);
+      const layer=fabric({name,mesh,index,vertices,colours,rough,metal:material.metalness??0},level);
       if (anchor && mesh.userData.koopGarment?.slot==='top' && /^skin/i.test(name)) layer.collar=anchor;
       layers.push(layer);
     }
@@ -99,7 +99,7 @@ export async function display(root,level='shared',animate=false) {
     g.setIndex(layer.index);
     normals(layer,g);
     const mat=doc.createMaterial(layer.name).setDoubleSided(true)
-      .setRoughnessFactor(layer.rough).setMetallicFactor(0);
+      .setRoughnessFactor(layer.rough).setMetallicFactor(layer.metal);
     const prim=doc.createPrimitive().setMaterial(mat)
       .setAttribute('POSITION',attr('VEC3',xyz))
       .setAttribute('NORMAL',attr('VEC3',g.attributes.normal.array))

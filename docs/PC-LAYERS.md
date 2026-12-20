@@ -42,6 +42,8 @@
 - `pc:appearance`는 각 저장 칸에서 현재 조종하는 사람의 얼굴 값만 읽고 쓴다. 인물 교체, 외부 변경, 미래 형식이 감지되면 쓰기 전에 멈춘다. 다른 인물의 값은 유지한다. 설정 파일은 얼굴 값만 담는다. 닉네임, 외형 원본, 게임 저장은 넣지 않는다.
 - `pc:fit`은 같은 원본에서 GLB를 내보낸다. `--look`은 코디 번호다. 웹의 골격과 피부색, 액세서리 정보를 읽고 가까이서 보이는 표면과 모발을 생성한다. 게임 중 `KWO1`은 몸의 자세와 머리 부착물을 나눠 보낸다. 머리 형상을 48회 반복 전송하지 않는다.
 - `pc:fit -- --animate`는 시선, 눈꺼풀, 볼, 입과 눈썹이 움직이는 GLB를 내보낸다. `KWE1`은 같은 변형의 변화량을 추가로 전달한다. 지원하지 않는 얼굴에는 원본 자세를 적용한다. 과거의 얼굴 파일은 명시된 조절값만 읽고 새 조절값은 중립을 유지한다.
+- `mini`부터 지원하는 얼굴에는 선택 파일 `Palette.kwp`가 있다. `KWP1`은 같은 옷의 정점 순서대로 sRGB 세 채널과 재질 번호를 한 번 보낸다. 피부, 입술, 눈, 물기, 머리카락, 눈썹, 금속과 옷감을 구분한다. 기본 자세에 고정한 미세 무늬는 멀어지면 사라진다. 저장 파일과 프레임마다 보내는 항목은 늘지 않는다.
+- 파일 누락, 세션 또는 코디 세대 불일치, 한 삼각형에 섞인 재질 번호, 구형 재질이면 원래 `KWO1` 색을 사용한다. `npm run test:pc-outfit -- --all --sanitize`로 옷장과 잘못된 파일을 검사한다. 실제 기기에서는 편집기 재빌드와 베이크 후 표정, 옷의 움직임, 먼 거리에서의 깜박임을 확인한다.
 - `KWF4`는 카메라, 물체와 인물, 조명, 코디 세대와 걸음 진행도를 담는다. `KWI2`는 입력이고 `KWR1`은 지형과 실내 형상이다. 이 파일들은 개발용 임시 데이터다. 잘못된 크기, 범위와 세션을 거부한다. 출시 빌드에서 개발용 연결을 열지 않는다.
 
 ### 화면 확장을 추가할 때
@@ -81,6 +83,8 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 - No model is required. Only use `--model MODEL_NAME` with a local OpenAI-compatible server you started at `http://127.0.0.1:8000/v1/chat/completions`. Model input excludes names, IDs, coordinates, wallet and conversations. Redirects are disabled. Invalid or missing responses fall back to rules. The model never writes a transaction, relationship or save.
 - `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 32 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
 - `pc:fit -- --animate` exports a GLB with eye movement, blinks, cheeks, lips and brow motion. `KWE1` transmits the sparse changes for that same rig. Unsupported heads retain their original pose. Old presets leave new controls neutral.
+- Supported heads from `mini` upwards can supply `Palette.kwp`. The optional `KWP1` file carries three sRGB channels and a surface ID per vertex in outfit order. Skin, lips, eyes, wet margins, hair, brows, metal and fabric have distinct responses. Fine patterns follow the rest pose and fade with distance. There is no extra save or per-frame payload.
+- Fall back to the original `KWO1` colour for absent data, mismatched sessions or outfit revisions, mixed surface IDs on a triangle or older materials. Run `npm run test:pc-outfit -- --all --sanitize` for wardrobe and corrupt file tests. Rebuild and bake in the editor before inspecting facial motion, moving garments and distant shimmer on the device.
 - `KWF4` carries rendering state, the outfit generation and stride. `KWO1` keeps rigid head attachments separate from 48 sampled body poses. `KWI2` carries input. `KWR1` carries terrain and rooms. Check sizes, ranges and session IDs. No development file link runs in Shipping.
 
 ### Adding a rendering feature

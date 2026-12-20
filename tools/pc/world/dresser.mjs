@@ -10,6 +10,7 @@ import { checkSculpt } from './portrait.mjs';
 export function dresser(folder,session,level) {
   const target=join(folder,'Outfit.kwo'),partial=target+'.partial';
   const movement=join(folder,'Expression.kwe');
+  const tint=join(folder,'Palette.kwp');
   let revision=0,ready=0,closed=false,worker,job,requested,key;
   let summary,failed=false,rejected=false;
   function kick() {
@@ -26,14 +27,17 @@ export function dresser(folder,session,level) {
       });
       if (closed || task.revision!==revision) return;
       if (result.invalid) throw Error('Unsupported wardrobe');
-      if (result.expression) {
-        // Publish the optional layer before advertising the matching fit.
-        // If its file is busy the reader keeps the neutral expression.
+      // Publish optional files first. A busy file only affects its layer.
+      for (const [file,data,warning] of [
+        [movement,result.expression,'기본 표정 유지 / Keeping the neutral expression'],
+        [tint,result.finish,'기본 재질 유지 / Keeping the original colours']
+      ]) {
+        if (!data) continue;
         try {
-          await writeFile(movement+'.partial',result.expression,{mode:0o600});
+          await writeFile(file+'.partial',data,{mode:0o600});
           if (closed || task.revision!==revision) return;
-          await rename(movement+'.partial',movement);
-        } catch { console.warn('기본 표정 유지 / Keeping the neutral expression'); }
+          await rename(file+'.partial',file);
+        } catch { console.warn(warning); }
       }
       await writeFile(partial,result.out,{mode:0o600});
       if (closed || task.revision!==revision) return;

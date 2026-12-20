@@ -18,6 +18,7 @@ SHARED = {
     "Wetness": "float", "SnowCover": "float",
 }
 EXTRA = {
+    "Portrait polish": {"SourceFinish": "float"},
     "Evening windows": {name: "float" for name in ("HomeBase","HomeSpread","OfficeRate","RetailRate")},
     "Moving ripple normal": {f"Hit{i}": "float3" for i in range(6)},
     "Lens": {"LensR": "float", "LensG": "float", "LensB": "float"},
@@ -28,7 +29,8 @@ EXTRA = {
     "Occlusion": {"OcclusionMap": "float3", "Amount": "float"},
     "Emission": {"LensRGB": "float3", "GlowMap": "float3"},
 }
-SCALAR = {"Facade finish", "Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film"}
+SCALAR = {"Facade finish", "Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film",
+          "Portrait polish", "Portrait reflection", "Portrait jewellery"}
 
 
 def expressions(header=HEADER):

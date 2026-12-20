@@ -1,5 +1,6 @@
 #include "../Source/KOOPWorld/Public/KoopOutfit.h"
 #include "../Source/KOOPWorld/Public/KoopExpression.h"
+#include "../Source/KOOPWorld/Public/KoopPalette.h"
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -10,7 +11,7 @@
 int main(int Argc,char** Argv)
 {
     using namespace KoopOutfit;
-    if (Argc!=2 && Argc!=3) return 1;
+    if (Argc<2 || Argc>4) return 1;
     std::ifstream Stream(Argv[1],std::ios::binary);
     std::vector<Byte> Bytes(std::istreambuf_iterator<char>(Stream),{});
     if (!Stream || Bytes.size()<sizeof(Header)) return 2;
@@ -19,7 +20,55 @@ int main(int Argc,char** Argv)
     const auto N=Bytes.size();
     View V;
     if (!V.Open(P,N,Info.Session,Info.Revision)) return 3;
-    if (Argc==3)
+    if (Argc==4)
+    {
+        std::ifstream Colours(Argv[3],std::ios::binary);
+        std::vector<Byte> Samples(std::istreambuf_iterator<char>(Colours),{});
+        const auto Size=Samples.size();
+        auto* Data=Samples.data();
+        KoopPalette::View Palette;
+        if (!Colours || !Palette.Open(Data,Size,V,Info.Session)) return 31;
+        U32 Appearances=0;
+        for (U32 Group=0;Group<2;++Group)
+        {
+            bool Rigid=Group==1;
+            for (U32 I=0;I<V.Vertices(Rigid);++I)
+            {
+                auto Pixel=Palette.At(Rigid,I);
+                auto Expected=V.Colour(Rigid,I);
+                auto Matches=[](Byte SRGB,Byte Linear)
+                {
+                    double U=double(SRGB)/255;
+                    double F=U<=.04045?U/12.92:std::pow((U+.055)/1.055,2.4);
+                    return std::abs(F*255-Linear)<1.66;
+                };
+                if (!Matches(Pixel.Red,Expected.Red) || !Matches(Pixel.Green,Expected.Green) ||
+                    !Matches(Pixel.Blue,Expected.Blue)) return 32;
+                Appearances|=1u<<U32(Pixel.Kind);
+            }
+        }
+        constexpr U32 Required=(1u<<1)|(1u<<2)|(1u<<3)|(1u<<4)|(1u<<5)|(1u<<8);
+        if ((Appearances&Required)!=Required ||
+            Palette.Open(Data,Size-1,V,Info.Session) || Palette.Open(Data,Size,V,Info.Session+1)) return 33;
+        for (U32 K=0;K<32;K+=4)
+        {
+            Data[K]^=1;
+            if (Palette.Open(Data,Size,V,Info.Session)) return 34;
+            Data[K]^=1;
+        }
+        const U32 At=sizeof(Header)+4*V.At(false,0)+3;
+        const Byte Before=Data[At];
+        for (Byte Invalid : {Byte(255),Byte((Before+1)%9)})
+        {
+            Data[At]=Invalid;
+            if (Palette.Open(Data,Size,V,Info.Session)) return 35;
+        }
+        Data[At]=Before;
+        if (!Palette.Open(Data,Size,V,Info.Session) || !V.Revision()) return 36;
+        std::cout<<"[PASS] Portrait palette "<<Appearances<<", "<<Size
+                 <<" bytes. Rejected mixed triangles and stale companions."<<std::endl;
+    }
+    if (Argc>=3 && std::strcmp(Argv[2],"-")!=0)
     {
         using Motion=KoopExpression::View;
         using Shape=KoopExpression::Header;

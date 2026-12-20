@@ -27,11 +27,11 @@ T* Node(UMaterial* M, int32 X, int32 Y)
     return E;
 }
 
-inline void Input(UMaterialExpressionCustom* Out, const TCHAR* Name, UMaterialExpression* Value)
+inline void Input(UMaterialExpressionCustom* Out, const TCHAR* Name, UMaterialExpression* Value, int32 Output=0)
 {
     FCustomInput& Link = Out->Inputs.AddDefaulted_GetRef();
     Link.InputName = FName(Name);
-    Link.Input.Connect(0, Value);
+    Link.Input.Connect(Output, Value);
 }
 
 struct FLayer
@@ -116,6 +116,51 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
     {
         Data->BaseColor.Connect(0, Base);
         Data->Roughness.Connect(4, Base);
+    }
+    else if (Style == TEXT("portrait2"))
+    {
+        // KWP1 packs sRGB and the surface kind. The two UV channels
+        // hold the rest position in cm, independent of world origin and
+        // animation. Attenuate pore and thread detail below pixel size.
+        const FString Grain = TEXT(
+            "float3 p=float3(Ribbon,RoadTag.x)*10.0; float kind=round(RoadTag.y);\n"
+            "float skin=kind==1.0, lip=kind==2.0, eye=kind==3.0||kind==8.0;\n"
+            "float hair=kind==4.0||kind==5.0, cloth=kind==7.0;\n"
+            "float footprint=max(length(ddx(p)),length(ddy(p)));\n"
+            "float fine=1.0-smoothstep(.16,.61,footprint);\n"
+            "float mid=1.0-smoothstep(.58,2.1,footprint);\n"
+            "float3 q=p*2.47; float3 cell=floor(q); float3 d=frac(q)-.5;\n"
+            "float3 n=frac(cell*float3(.1031,.1030,.0973)); n+=dot(n,n.yzx+33.33);\n"
+            "float3 jitter=frac((n.xxy+n.yzz)*n.zyx)-.5; d-=.36*jitter;\n"
+            "float pore=fine*max(0.0,1.0-8.0*dot(d,d));\n"
+            "float waves=mid*sin(dot(p,float3(.64,1.31,2.22)))*cos(dot(p,float3(-.96,2.1,.83)));\n"
+            "float weave=fine*sin((p.y+p.z*.31)*10.5)*sin((p.x-p.z*1.22)*9.6);\n");
+        Data->BaseColor.Connect(0,Custom(TEXT("Portrait pigment"), Grain + TEXT(
+            "float3 c=lerp(Tint/12.92,pow(max((Tint+.055)/1.055,0.0),2.4),step(.04045,Tint));\n"
+            "float3 blood=float3(.012,-.008,-.012)*(skin+.62*lip)*waves;\n"
+            "float finish=1.0-.153*skin*pore+cloth*(.102*weave+.021*waves)+.021*hair*waves;\n"
+            "return saturate(c*(finish+blood));"),-1250));
+        auto* Finish=Custom(TEXT("Portrait polish"), Grain + TEXT(
+            "float value=lerp(SourceFinish,.48+.21*pore+.051*waves,skin);\n"
+            "value=lerp(value,.294+.042*waves,lip); value=lerp(value,.167,eye);\n"
+            "value=lerp(value,.429+.064*waves,hair);\n"
+            "return clamp(value+cloth*(.07*weave+.02*waves),.085,1.0);"),110);
+        Input(Finish,TEXT("SourceFinish"),Base,4);
+        Finish->OutputType=CMOT_Float1;
+        Data->Roughness.Connect(0,Finish);
+        auto* Shine=Custom(TEXT("Portrait reflection"), TEXT(
+            "float kind=round(RoadTag.y);\n"
+            "return kind==1.0?.34:(kind==3.0||kind==8.0?.59:(kind==7.0?.26:.44));"),380);
+        Shine->OutputType=CMOT_Float1;
+        Data->Specular.Connect(0,Shine);
+        auto* Inlay=Custom(TEXT("Portrait jewellery"), TEXT(
+            "return round(RoadTag.y)==6.0?.79:0.0;"),615);
+        Inlay->OutputType=CMOT_Float1;
+        Data->Metallic.Connect(0,Inlay);
+        Data->Normal.Connect(0,Custom(TEXT("Portrait grain"), Grain + TEXT(
+            "float2 slope=.13*skin*pore*d.yz+.022*(skin+.3*lip)*waves*float2(1.0,-.63);\n"
+            "slope+=.058*cloth*float2(weave,.45*waves);\n"
+            "return normalize(float3(slope,1.0));"),885));
     }
     else if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
     {

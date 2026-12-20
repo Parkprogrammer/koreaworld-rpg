@@ -9,6 +9,7 @@ try {
   try {
     const result=encodeOutfit(model,session,revision,{level,sculpt});
     const transfer=[result.out.buffer];
+    if (result.finish) transfer.push(result.finish.buffer);
     if (result.expression) transfer.push(result.expression.buffer);
     parentPort.postMessage(result,transfer);
   } finally { model.dispose(); }
