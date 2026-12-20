@@ -7,7 +7,10 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize, weld } from '@gltf-transform/functions';
 import { checkGlbStats, inspectGlb } from '../../public/contribute/asset-checks.mjs';
 
-const sites = ['jeju-dream-tower', 'daejeon-expo-tower', 'daegu-the-arc', 'yeosu-sky-tower'];
+const sites = [
+  'jeju-dream-tower', 'daejeon-expo-tower', 'daegu-the-arc', 'yeosu-sky-tower',
+  'busan-maritime-museum', 'cheongju-culture-factory',
+];
 const selected = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 for (const id of selected.length ? selected : sites) {
