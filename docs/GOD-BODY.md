@@ -24,7 +24,7 @@
 | 욕구, 기분 효과, 생활 능력, 행복 포인트와 특성, 인생 목표, 일기, 방 꾸미기 | 몸 | `seoulworld-rpg.life.v1` 전체 |
 | 지갑(돈) | 몸 | `seoulworld.quests.v1`의 `won` |
 | 깃들어 일한 임금 중 다음 월급날 실수령에서 뺄 몫 | 몸 | `seoulworld-rpg.wage.v1` (12차, `public/npc/life-pay.js`) |
-| 지출 기록 | 몸 | `seoulworld-rpg.spend.v1` |
+| 최근 영수증과 이번 달 지출, 지난달 합계 | 몸 | `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
 | 연락처, 함께 사는 가족, 메시지, 집, 전화번호 | 몸 | `seoulworld-rpg.phone.v1`의 `ct fam msgs unread home num` |
 | 수배 단계 | 몸 (저장 안 함) | 몸을 바꾸면 풀린다 |
 | 시민이 이 몸에 대해 가진 호감, 대화, 함께한 기억 | 몸 | `seoulsim.nim.key.mem` |
@@ -34,6 +34,8 @@
 | 이 몸이 시민에게 한 일(도움, 다툼)과 동네 평판 | 몸 | `seoulsim.nim.key.deed`, `seoulsim.nim.key.rep` |
 
 표는 `public/god/body.js`의 `SCOPE`와 같아야 합니다. 몸 상태를 새로 저장하는 기능을 만들면 여기와 `SCOPE`에 함께 넣습니다.
+
+예전 웹 저장에서 여러 시민의 월 합계가 이미 섞여 있으면 각 결제의 주인을 복구할 수 없습니다. 첫 전환 때 기존 합계를 현재 몸에 두고 이후부터 분리합니다. 합계가 빠진 이전 PC 저장은 그대로 읽습니다. 최근 영수증만으로 한 달 치를 추측하지 않습니다.
 
 ## 몸을 바꾸는 순서
 
@@ -102,13 +104,15 @@ The active ID in `seoulworld-rpg.body.v1` must agree with the citizen resume key
 | Settings, photos and achievements | God | Other fields of `seoulworld-rpg.phone.v1` |
 | Needs, mood, skills, traits, goals, diary and furnishings | Body | `seoulworld-rpg.life.v1` |
 | Wallet | Body | `won` in `seoulworld.quests.v1` |
-| Advance against the next paycheck and spending history | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1` |
+| Advance against the next paycheck, recent receipts and monthly spending | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
 | Contacts, family, messages, home and phone number | Body | `ct`, `fam`, `msgs`, `unread`, `home` and `num` in `seoulworld-rpg.phone.v1` |
 | Conversations, social memory and familiarity | Body | `seoulsim.nim.key.mem`, `seoulsim.nim.key.citizen-memory`, `seoulsim.nim.key.seen` |
 | Companionship, deeds and local reputation | Body | `seoulworld-rpg.psy.v1`, `seoulsim.nim.key.deed`, `seoulsim.nim.key.rep` |
 | Wanted level | Body | Cleared on a switch |
 
 Keep both tables in sync with `SCOPE` in [body.js](../public/god/body.js). Award XP and money through `quests.addXp(xp, won)` or `addWon(w)` so each goes to the correct owner. Existing contacts and a home inherited from a citizen do not count towards achievements.
+
+Older web saves can have a combined monthly total with no reliable attribution. The active body keeps that value at the first switch. Later spending stays separate. Older PC saves without totals keep their original history. Recent receipts cannot reconstruct a complete month.
 
 ### Switching and recovery
 

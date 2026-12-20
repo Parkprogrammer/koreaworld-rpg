@@ -1,6 +1,7 @@
 // A portable, local view of the body's actual web save contract. This module
 // takes explicit data, never the browser's global storage or the player's login.
 import { SCOPE, STORE, BUDGET } from '../../public/god/body.js';
+import { SPEND } from '../../public/lib/spend-log.js';
 
 export const ACTIVE = 'seoulsim.nim.key.life';
 export const RESUME = 'seoulworld-rpg.cont.v1';
@@ -102,7 +103,12 @@ function select(input) {
 
 async function revision(rows) {
   // The digest only checks accidental changes and overlapping edits.
-  const bytes = new TextEncoder().encode(JSON.stringify([FORMAT, 1, WORLD, Object.entries(SCOPE), rows]));
+  // Preserve the original v1 revision (and its entire handoff history)
+  // until the new record exists on this body or one of its parked peers.
+  const monthly = Object.hasOwn(rows, SPEND.monthKey) || (rows[STORE] &&
+    Object.values(parse(rows[STORE]).by).some(s => s.d && Object.hasOwn(s.d, SPEND.monthKey)));
+  const scope = Object.entries(SCOPE).filter(([k]) => k !== SPEND.monthKey || monthly);
+  const bytes = new TextEncoder().encode(JSON.stringify([FORMAT, 1, WORLD, scope, rows]));
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
