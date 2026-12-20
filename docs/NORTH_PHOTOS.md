@@ -322,3 +322,14 @@ Walkable paving replaces short sections of the [side road](https://www.openstree
 센티넬 2호의 2025년 9월 21일과 2026년 5월 14일 자연색 영상에서 회관 안에 중심이 드는 10m 화소 12개는 사적관 안의 22개보다 대체로 어두웠다. 나무와 그림자가 섞이므로 두 지붕의 명암 차이만 참고했다. 재료는 확인할 수 없다.
 
 On 21 September 2025 and 14 May 2026 the median of the 12 Sentinel-2 natural colour pixels centred on the hall footprint was darker than that of the 22 centred on the museum. At 10 m resolution trees and shadows mix with the roofs. Only relative brightness guided the design. The images cannot confirm the materials. Tile 51SYD, Level 2A. Contains modified Copernicus Sentinel data (2025 and 2026).
+
+<a id="farm-homes"></a>
+### 청산리 살림집 / Chongsan-ri Farm Homes
+
+회관 서쪽 다섯 채의 지도 외곽에는 모서리가 여덟 개씩 있다. 기울기를 맞추면 약 14.7m x 13.9m에 두 귀퉁이가 빈 형태가 겹친다. [동쪽 집](https://www.openstreetmap.org/way/1075612524)은 파랑, [앞줄](https://www.openstreetmap.org/way/1075612525)의 [나머지 두 채](https://www.openstreetmap.org/way/1075612526)와 [뒷줄](https://www.openstreetmap.org/way/1075612527)의 [두 채](https://www.openstreetmap.org/way/1075612528)는 빨강으로 기록된 지붕색을 썼다. 지도에 층수와 높이는 없다.
+
+Five eight-corner outlines west of the hall fit the same 14.7 by 13.9 m plan with two open corners. In the front row, the [eastern roof](https://www.openstreetmap.org/way/1075612524) is tagged blue. The [middle roof](https://www.openstreetmap.org/way/1075612525) and [western roof](https://www.openstreetmap.org/way/1075612526) are tagged red. The [western](https://www.openstreetmap.org/way/1075612527) and [eastern](https://www.openstreetmap.org/way/1075612528) houses behind them also have red roofs on the map. The map records neither heights nor floor counts.
+
+[거리 사진](https://commons.wikimedia.org/?curid=47897361)의 두 층 유리 베란다와 직각으로 만나는 지붕, [굴뚝 옆 안테나](https://commons.wikimedia.org/?curid=26289155), [창 너머 이랑](https://commons.wikimedia.org/?curid=47897354)을 참고했다. [대문과 꽃](https://commons.wikimedia.org/?curid=31632955), [마당의 나무문](https://commons.wikimedia.org/?curid=31722924)은 같은 마을의 다른 형태 집에서 따왔다. 사진 속 집과 지도 건물을 일대일로 확인하지는 못했다. 두 층과 높이, 외벽, 창호, 대문과 작물의 배치, 주민이 걷는 길은 추정이다.
+
+The [street photograph](https://commons.wikimedia.org/?curid=47897361) shows two glazed storeys and crossing ridges. Other views show [aerials beside the chimney](https://commons.wikimedia.org/?curid=26289155) and [vegetable rows beyond a window](https://commons.wikimedia.org/?curid=47897354). The [gate and flowers](https://commons.wikimedia.org/?curid=31632955) and [painted doors](https://commons.wikimedia.org/?curid=31722924) come from a different type of home in the same village. The pictures do not identify individual buildings on the map. The two storeys, heights, finishes, gates, planting and walking routes are estimates.

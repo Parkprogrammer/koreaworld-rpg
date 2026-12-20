@@ -3,6 +3,7 @@ import { Mmin, Mmax, Mabs, Mfloor, Mround, Mceil, Msin, Mcos, Matan2, Msqrt, PI 
 import { CELL_SIZE as OB, createObstacleGrid } from './obstacles.js';
 import { parkingPlane } from './parking-plane.js';
 import { busDisplay } from './bus-display.js';
+import { matchingBusLanes } from './bus-lanes.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
@@ -806,7 +807,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const be = RX.remapRoad(graph, E1, a);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
       if (be) {
-        a.edge = be; a.lane = pickLane(a, be);
+        // Keep the lane through streaming, clamping to the rebuilt road.
+        a.lane = pickLane(a, be, 1); a.edge = be;
         if (a.isBus && be.kr) rebindBus(a);
       } else a.respawn = 1;
     }
@@ -3323,6 +3325,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   let apEid = -1e6;
   const apHP = { x: 0, y: 0, z: 0 }, apPO = { kind: 0, pk: 1, x: 0, y: 0, z: 0, ref: null };
   const apX = {
+    busLanes: data => matchingBusLanes(manifest?.mapRoads, data),
     THREE, fleetTurn, fleetRoot: () => globalThis.__game?.fleet?.root,
     mkEdge: (c, w, pts) => mkEdge(--apEid, -1, -1, c, w, Float32Array.from(pts)), ways: (x, z, r) => streamer?.roadWaysAround ? streamer.roadWaysAround(x, z, r) : [],
     hit: (x, z, y, r) => (apHP.x = x, apHP.z = z, !!coll?.push?.(apHP, r, y)), road: (x, z) => !coll?.kindAt || coll.kindAt(x, z) === 1,
