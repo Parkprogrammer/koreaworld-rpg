@@ -186,6 +186,11 @@
           "date": "2026-12-20",
           "ko": "제주돌문화공원을 지도에 추가하고 외부 지도에서 찾은 같은 장소가 검색 결과에 한 번만 나오도록 개선해 주셔서 고맙습니다.",
           "en": "Thank you for adding Jeju Stone Park and removing duplicate places when search results include external map data."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "영어 시작 화면에서 터치와 마우스 모두에 맞게 위치 선택 방법을 안내하고 GPS 권한 문구를 다듬어 주셔서 고맙습니다.",
+          "en": "Thank you for clarifying GPS permissions and making the English starting location instructions work for both touch and mouse users."
         }
       ]
     },
