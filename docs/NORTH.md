@@ -28,6 +28,10 @@ While in the North, open search (`/`), choose **3D gallery**, select a place and
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
 
+평양, 청진, 원산 전차의 대차는 노선과 가장 가까운 화면 속 선로의 중심에 놓인다. 정차 시각과 운행 거리는 원래 경로가 정한다. 포장된 곳은 침목을 드러내지 않고, 대략적인 노면 위에 두 레일을 놓는다. 터널 내부는 그리지 않는다.
+
+The bogies follow the nearest visible track centre in Pyongyang, Chongjin and Wonsan. The route itself sets service distance and stop times. On paved segments, the two rails sit just above the estimated road surface and the sleepers are hidden. Tunnel interiors are omitted.
+
 평양 전차가 정류장에 멈추면 오른쪽 출입문이 열린다. 창이 넓고 앞이 기울어진 차량은 양옆으로 미닫문을 밀고, 나머지는 문을 안으로 접는다. 긴 전차는 세 칸이 이어지고, 짧은 전차는 둥근 앞면과 나란히 달린 전조등이 보인다. 정차하는 14초 가운데 처음과 마지막 0.75초에는 문이 닫혀 있다. 동작 줄이기를 켜면 문은 계속 닫혀 있다. [사진과 추정 범위](NORTH_PHOTOS.md#streetcars)에는 도색과 문 위치의 근거를 정리했다. 외관만 구현해 승차할 수 없다.
 
 In Pyongyang, watch the right-hand doors at a stop. The sloping cab with wide windows has sliding pairs. The other cars have folding leaves. Long cars have three sections. Short cars have rounded cabs with twin headlights. The doors stay latched for the first and last 0.75 seconds of the estimated 14 second stop, and at all times with reduced motion. See the [photos and estimates](NORTH_PHOTOS.md#streetcars) for the livery and door positions. The models are exteriors without boarding.

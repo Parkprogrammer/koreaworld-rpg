@@ -2478,6 +2478,43 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
     if(i)assert(pivot(i,hi).distanceTo(pivot(i-1,-5.05))<.001,'gap at the hinge');
   }
   set.dispose();
+  // The public track tile is a simplified chord. Test a 26 cm lateral
+  // difference like the one at a stop on line 2. Service distance stays
+  // on the OSM route but the three bodies ride the drawn rail centre.
+  const straight={city:'평양시',line:2,path:[0,0,1000,0,1000,1000,0,1000,0,0],stops:[0,2000]};
+  const placed=streetcars({T:runtimeThree,scene:yard,lines:[straight],cars,decode:decoder});
+  placed.rebuild([[[0,.26,12],[100,.26,13]]],61,0);
+  placed.frame(0,{x:61,z:0},12);
+  const joined=yard.getObjectByName('KP streetcars').children.filter(o=>o.visible&&o.name.startsWith('평양시'));
+  assert.equal(joined.length,3);
+  for(const [i,lo,hi]of [[0,-4.98,1.36],[1,-3.13,3.13],[2,-1.36,4.98]]){
+    for(const axle of [lo,hi]){
+      const q=joined[i].localToWorld(new THREE.Vector3(axle,0,0));
+      assert.ok(Math.abs(q.z-.26)<1e-6 && Math.abs(q.y-12.47-q.x*.01)<1e-6,'tram missed its rails');
+    }
+  }
+  placed.dispose();
+}
+// A long way can begin far from the stop. The solid rails should still
+// meet the wheels when the middle crosses raised paving. Ignore the
+// viaduct above the track, retain bridge elevations and skip far probes.
+{
+  const row=[[-2833,0,8.69,0],[-16,0,8.69,0],[-8,0,8.69,0],[0,0,8.69,0],
+    [8,0,8.69,0],[16,0,8.69,0],[23,0,15,1],[30,0,15,1]];
+  let queries=0;
+  local.tramGrade(row,0,0,220,{roadAt(x,z,top){
+    queries++;
+    return Math.max(-Infinity,...[15,x===0?9.24:9.09].filter(y=>y<top));
+  }});
+  assert.equal(queries,5);
+  assert.deepEqual(row.map(s=>s[8]),[0,2,2,2,2,2,1,1]);
+  for(const i of [2,3,4])assert.ok(Math.abs(row[i][2]+.47-9.28)<1e-6);
+  for(const i of [0,1,5])assert.equal(row[i][2],8.69);
+  assert.deepEqual(row.slice(-2).map(s=>s[2]),[15,15]);
+  const field=[[10,0,8.69,0]];
+  local.tramGrade(field,0,0,220);
+  assert.equal(field[0][8],1);
+  assert.equal(field[0][2],8.69);
 }
 // Three independent articulated sections stay on the rail when the terrain
 // changes. An obsolete async response must not bring back a hidden fleet.

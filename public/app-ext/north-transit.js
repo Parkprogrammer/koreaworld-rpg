@@ -94,13 +94,18 @@ function profile(tracks,px,pz) {
         index.get(k).push(seg);
       }
   }
-  function top(x,z,clearance=.93) {
+  function top(x,z,clearance=.93,contact) {
     let value,e=clearance*clearance;
     const segs=index.get(key(x,z));
     if(segs)for(const a of segs) {
       const u=x-a.x,v=z-a.z,t=clamp((u*a.dx+v*a.dz)/a.d,1);
       const err=(u-a.dx*t)**2+(v-a.dz*t)**2;
-      if(err<e){ e=err;value=a.y+t*a.dy; }
+      if(err<e){
+        e=err;value=a.y+t*a.dy;
+        // Track tiles simplify the mapped line by up to 30 cm. Seat
+        // the bogie on the same chord without changing service time.
+        if(contact){contact[0]=a.x+t*a.dx;contact[1]=a.z+t*a.dz;}
+      }
     }
     return value;
   }
@@ -392,8 +397,9 @@ export function streetcars({ T,scene,lines,cars,decode }) {
   };
   function pose(route,arc,key) {
     const [lo,hi]=pivots[key]??short, n=hi-lo;
-    const [x,z]=route.xy(arc+lo), [a,b]=route.xy(arc+hi);
-    const h=top(x,z), t=top(a,b);
+    const back=route.xy(arc+lo), front=route.xy(arc+hi);
+    const h=top(back[0],back[1],.93,back), t=top(front[0],front[1],.93,front);
+    const [x,z]=back,[a,b]=front;
     if(h==null||t==null||Math.abs(t-h)>n*.185)return;
     const dx=a-x, dy=t-h, dz=b-z, d=hypot(dx,dz);
     if(d<n*.5)return;

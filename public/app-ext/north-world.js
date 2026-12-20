@@ -1,6 +1,34 @@
 import { nearSpan } from './north-spans.js';
 // KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
 // The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
+// Ground trams only. The order of the first eight fields comes from
+// railways.js. Reserve field 8 for the rail finish and 9 for the rise.
+// 0 distant, 1 exposed track, 2 embedded. The road can arrive after the
+// terrain. Re-evaluate only when the parent rebuilds this local track.
+export function tramGrade(row,px,pz,radius,collider){
+  for(const s of row){
+    const x=s[0],z=s[1];
+    s[8]=(x-px)**2+(z-pz)**2<radius*radius?1:0;
+    if(!s[8]||s[3]===1||!collider?.roadAt)continue;
+    const h=s[2]+.31, y=collider.roadAt(x,z,h+.45);
+    // Exclude viaducts. Leave a narrow exposed rail head above the
+    // estimated street level, including the raised pavement.
+    if(y>h+.055){
+      s[8]=2;
+      s[9]=Math.max(0,y-h+.04-.16);
+    }
+  }
+  // A point can be in the asphalt while its neighbour is on the kerb.
+  // Hold the higher clearance for one sample across either edge.
+  for(let i=0;i<row.length;i++){
+    const s=row[i];
+    if(!s[8]||s[3]===1)continue;
+    const lift=Math.max(row[i-1]?.[9]||0,s[9]||0,row[i+1]?.[9]||0);
+    s[2]+=lift;
+    if(lift>0)s[8]=2;
+  }
+}
+
 const M = 16000, T = 1000, C = 500, floor = Math.floor;
 const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
@@ -1057,6 +1085,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           nets.push(court.net ||= plazaNet(p));
       }
     },
+    tramGrade,
     tramTracks,
     get vehicles() { return bus||cycles||plaza?.frame?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
