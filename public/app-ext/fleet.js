@@ -133,9 +133,34 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     model.rotation.y = PI;
     root.add(activeModel = model);
   }
+  // A phone taxi borrows the driving controls, never the parked car or its fuel.
+  let parked = null;
+  function boardTaxi() {
+    if (parked || st.car.raceMode || st.car.raceLock) return false;
+    const { pos, yaw, hp, wrecked, ev, vid } = st.car;
+    parked = { id: currentId, pos: pos.clone(), yaw, hp, wrecked, ev, vid, sirenOn };
+    sirenOn = false;
+    selectVehicle('sedan_mid', true);
+    return true;
+  }
+  function returnTaxi() {
+    if (!parked) return;
+    const { id, pos, yaw, hp, wrecked, ev, vid } = parked;
+    sirenOn = parked.sirenOn;
+    parked = null;
+    st.car.pos.copy(pos);
+    st.car.yaw = yaw;
+    selectVehicle(id, true);
+    Object.assign(st.car, { hp, wrecked, ev, vid, ai: null, onTakeover: null });
+  }
   function selectVehicle(id, silent = false) {
     // 옛 실제 차명 id(테스트,저장 호환)는 data ui.fltA로 새 일반 id로 바꾼다
     if (!FleetSpecs[id]) id = UI.fltA[id] || FC[4];
+    if (parked && id !== 'sedan_mid') {
+      // An explicit garage change supersedes the parked selection.
+      parked = null;
+      st.car.ai = null;
+    }
     currentId = id;
     if (activeModel) { root.remove(activeModel); disposeObject3D(activeModel); }
     const model = id === FC[5] ? createPlane() : id === FC[6] ? createHeli() : FleetModels.create(id);
@@ -201,7 +226,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     }
     const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai, gk = ai ? 1 : roadGrip();
     if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
-    c.vid = currentId; const fuelOn = !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn) { c.tank ??= FUEL.tank; if (!Number.isFinite(c.fuel)) c.fuel = fuelLoad(); }
+    c.vid = currentId; const fuelOn = !parked && !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn) { c.tank ??= FUEL.tank; if (!Number.isFinite(c.fuel)) c.fuel = fuelLoad(); }
     const evOn = c.ev = !c.raceMode && !c.raceLock && EV.has(currentId); if (evOn) { c.cap ??= BATT.kWh; if (!Number.isFinite(c.batt)) c.batt = battLoad(); }
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
@@ -294,6 +319,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   }
 
   function update(dt, keys, velVec) {
+    if (parked && st.mode !== 'drive') returnTaxi();
     fleetBrake.value = 0;
     updateLamps(); damage.update(dt);
     if (activeModel && currentId === FC[7]) {
@@ -336,6 +362,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   return {
     root, specs: FleetSpecs, order: FLEET_ORDER,
+    prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
+    boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); },
     get paraOpen() { return paraOpen; }, get garageOpen() { return garageOpen; }, get sirenOn() { return sirenOn; },
     model: id => (FleetSpecs[id] ? id === FC[5] ? createPlane() : id === FC[6] ? createHeli() : FleetModels.create(id) : null),
