@@ -89,6 +89,19 @@ function streetGlazing(shader, frontage) {
   shader.uniforms.uFrontage = { value: frontage };
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
     '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;');
+  // Bright lines in the baked skyline are coarser than the panel grid.
+  // Sample a wider cone only for those highlights at close range. Use
+  // the original map for dark mullions and the normal distant mip chain.
+  const mapChunk = '#include <map_fragment>';
+  shader.fragmentShader = shader.fragmentShader.replace(mapChunk, mapChunk + /* glsl */ `
+#ifdef USE_MAP
+  vec2 px = fwidth(vMapUv)*vec2(textureSize(map,0));
+  float nearGlass = 1.-smoothstep(.9,2.,length(px));
+  vec3 broad = textureLod(map,vMapUv,1.8).rgb;
+  float sheen = smoothstep(.055,.21,max(sampledDiffuseColor.g,broad.g));
+  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*broad,.86*nearGlass*sheen);
+#endif
+`);
   coatedGlazing(shader);
   streetLight(shader);
 }
@@ -159,20 +172,25 @@ function coatedGlazing(shader) {
   float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp;
   bead = max(0.,-detail);
   bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp;
-  reflectedLight.indirectDiffuse *= 1.+detail*.78;
-  reflectedLight.directDiffuse *= 1.+detail*.65;
+  reflectedLight.indirectDiffuse *= 1.+min(0.,detail)*.52;
+  reflectedLight.directDiffuse *= 1.+min(0.,detail)*.42;
   reflectedLight.indirectSpecular *= 1.-.85*bead;
 #endif
   // Local curvature changes the reflected ray, never the baked floor lines.
   vec2 film = sin(vec2(p.y*2.26,at.y*1.57)+.22*sin(p.y+at.y));
-  hit += (film*.004+vec2(.017*bend,0.))*clamp(travel,0.,90.);
+  hit += (film*.0019+vec2(.006*bend,0.))*clamp(travel,0.,90.);
   float activeSide = smoothstep(.76,.96,abs(n.x)) * smoothstep(.15,.38,d.x * dir);
   float activeBlock = smoothstep(3.,24.,travel) * (1.-smoothstep(90.,120.,abs(p.x)));
   float end = side > 0. ? 304. : 430.;
   float coverage = 1.-smoothstep(end,end+50.,abs(hit.x));
   float band = side + step(dir,0.);
   vec2 uv = vec2(.5 + hit.x/1024., (band+clamp((240.-hit.y*1.5)/256.,.04,.96))*.25);
-  float opposite = texture2D(uFrontage,uv).r;
+  // A polished pane still integrates a finite cone. Preserve the actual
+  // footprint at grazing angles and filter sub-texel steps in the skyline.
+  float spread = clamp(.72 + .008 * travel + .42 * (1.-facing), .8, 1.85);
+  vec2 projected = fwidth(uv) * 1024.;
+  vec2 footprint = max(projected, vec2(spread,spread*1.35)) / 1024.;
+  float opposite = textureGrad(uFrontage,uv,vec2(footprint.x,0.),vec2(0.,footprint.y)).r;
   float energy = step(2.,float(textureSize(uFrontage,0).x)) * activeSide * activeBlock * coverage * smoothstep(.04,.24,sky.g);
   // Keep the street below the horizon dark even between two buildings.
   opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
@@ -191,7 +209,12 @@ function coatedGlazing(shader) {
   vec3 transmission=mix(vec3(1.),interior*(1.-.32*recess),pane*nearPane);
   reflectedLight.indirectDiffuse*=transmission;
   reflectedLight.directDiffuse*=transmission;
-  vec3 tint = mix(vec3(.67,.79,.84),diffuseColor.rgb*1.7,.27);
+  // Temper the blue cast of the transmitted sky on saturated curtain walls.
+  float coated = smoothstep(.045,.24,diffuseColor.b-diffuseColor.r)*pane;
+  vec3 luma = vec3(.22,.67,.11);
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,vec3(dot(reflectedLight.indirectDiffuse,luma)),.42*coated);
+  reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse,vec3(dot(reflectedLight.directDiffuse,luma)),.42*coated);
+  vec3 tint = mix(vec3(.67,.79,.84),diffuseColor.rgb*1.7,.17);
   reflectedLight.indirectDiffuse += tint*sky*(opposite*opposite*.53+.008)*amount;
 }
 #endif

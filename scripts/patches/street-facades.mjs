@@ -144,10 +144,10 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         vec2 at=vec2(projected.x+projected.y,(fl+wFu.y)*3.35);
         vec2 ray=vec2(dot(wEye,wT),wEye.y);
         vec2 bow=vec2(wFu.x-.5,y-.5);
-        vec2 hit=at-ray*(24./facing)+bow*(.37+dot(bow,bow)*.74);
+        vec2 hit=at-ray*(24./facing)+bow*(.15+dot(bow,bow)*.32);
         vec2 probeUV=(hit+vec2(435.75,6.))/vec2(112.,56.);
         probeUV.y=clamp(probeUV.y,.035,.947);
-        float footprint=clamp(max(wfw.x,wfw.y)*5./facing,.16,4.);
+        float footprint=clamp(max(wfw.x,wfw.y)*6./facing,.32,4.);
         vec2 blur=footprint/vec2(112.,56.);
         vec2 tower=surfaceRead(tR01Data,vec3(probeUV,2.),vec2(blur.x,0.),vec2(0.,blur.y)).rb;
         float sky=tower.r*tower.r;
@@ -302,12 +302,14 @@ function applyCurtainGlass(px,section) {
     vec2 bay=floor(gUV);
     float variation=pxH(bay+vec2(13.4,5.1));
     vec2 bow=pu-.5;
-    paneTilt=bow*(.008+.025*dot(bow,bow))*(.62+variation)*(1.-gLod);
+    paneTilt=bow*(.003+.011*dot(bow,bow))*(.62+variation)*(1.-gLod);
     pane*=mix(vec3(.86,.89,.96),vec3(1.07,1.058,1.03),variation);
     if(uTrace>1.5){
       float floorTone=pxH(vec2(bay.y,17.));
       float grey=dot(pane,vec3(.25,.6,.15));
-      pane=mix(pane,vec3(grey),.21+.16*floorTone);
+      float elevation=pxH(vec2(floor(vPxW.y/3.8),floor(vPxW.x*.016)+floor(vPxW.z*.016)));
+      pane=mix(pane,vec3(grey),.26+.16*floorTone);
+      pane*=mix(vec3(.86,.93,.97),vec3(1.1,1.045,.94),elevation);
       vec2 strip=min(pu,1.-pu);
       float gasket=1.-S(.006,.02+gFw.x,strip.x);
       float headShadow=S(.82,.99,pu.y);
@@ -382,10 +384,18 @@ function applyCurtainGlass(px,section) {
       float recess=closeUp*seat*(1.-rail);
       // Partly drawn roller shades one layer behind the exposed glass.
       // Mask off the opaque slab, top rail and the night room schedule.
-      float blindEnd=.25+.5*fract(variation*5.19);
+      float blindEnd=.17+.65*fract(variation*5.19);
+      // Back wall sits behind the mullions. A shared floor shade keeps
+      // adjacent bays related while vertical partitions move with parallax.
+      float facingRoom=max(.32,dot(gN,gEye));
+      float sideRay=dot(gEye.xz,vec2(gN.z,-gN.x))/facingRoom;
+      float backX=pu.x-.38*sideRay;
+      float recessLight=S(.03,.23,min(backX,1.-backX));
+      float room=closeUp*gPm*(1.-gFr)*(1.-uNight);
+      diffuseColor.rgb*=1.-room*(1.-recessLight)*.31;
       float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
       float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
-      float curtain=step(.74,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
+      float curtain=step(.62,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
       float weighted=curtain*cover;
       float hem=1.-S(.004,.014+gFw.y,abs(screenY-blindEnd));
       vec3 fabric=mix(vec3(.15,.166,.165),vec3(.27,.244,.202),light);
@@ -406,6 +416,10 @@ function applyCurtainGlass(px,section) {
     paneN=normalize(paneN+vec3(paneN.z*paneTilt.x,paneTilt.y,-paneN.x*paneTilt.x));
     gReflect=streetReflection(uBlock,gReflect,vPxW,paneN,gWm*gPm*(1.-gLod));
     roughnessFactor+=.14*glassDust;
+    if(uTrace>1.5){
+      float lum=dot(gReflect,vec3(.21,.72,.07));
+      gReflect=mix(gReflect,vec3(lum),.22*(1.-uNight)*gPm);
+    }
     gReflect*=1.-.47*glassDust;
     gReflect+=gTrim;`);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`

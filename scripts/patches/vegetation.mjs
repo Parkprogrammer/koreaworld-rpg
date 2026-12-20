@@ -80,6 +80,9 @@ vec2 turfSlope=vec2(0.);
     float cover=canopy*debris;
     vec3 green=mix(nG,vec3(.093,.145,.043),.43)*lawn.tint*lawn.tint;
     vec3 litter=vec3(.105,.062,.025)*fall.tint*mix(vec3(.76),fall.tint,.38);
+    // Mown and sparse patches must remain visible beyond the blade LOD.
+    float thin=S(.50,.74,tMs*.47+tCn*.29+tMi*.24);
+    green=mix(green,vec3(.116,.092,.048)*lawn.tint,thin*.52);
     vec3 floorColor=mix(green,litter,cover);
     // Darken the gaps below the grass tips, not the entire lawn.
     float root=S(.37,.79,1.-dot(lawn.tint,vec3(.24,.59,.17)));
@@ -92,14 +95,14 @@ vec2 turfSlope=vec2(0.);
     float blades=(1.-S(.002,.012,area))*(1.-cover)*(1.-tFm)*amount;
     if(uTrace>1.5 && blades>.001){
       vec2 gust=vec2(.003,.0015)*sin(uTime*2.1+dot(vTrL.xz,vec2(1.53398,.76699))+tMs*4.);
-      vec2 parallax=clamp(sight,vec2(-2.),vec2(2.))*.016;
+      vec2 parallax=clamp(sight,vec2(-2.),vec2(2.))*(.023-.015*thin);
       vec3 stalks=vec3(0.);
       float occluded=0.;
       for(int j=0;j<6;j++){
         float h=(5.5-float(j))/6.;
         vec2 patchUV=coord+h*(parallax-h*gust);
         vec3 sprig=textureGrad(tTurf,patchUV,dx,dy).rgb;
-        float alpha=S(.46,.58,sprig.g-.137*h)*(.91-.25*h)*(1.-occluded);
+        float alpha=S(.46,.58,sprig.g-(.112+.066*thin)*h)*(.91-.25*h)*(1.-occluded);
         stalks+=alpha*mix(vec3(.29,.38,.23),vec3(1.95,1.87,1.16),h)*(.72+.56*sprig.g);
         occluded+=alpha;
       }
@@ -140,7 +143,9 @@ set('normal_fragment_maps', `
 float bladeTone=dot(sampledDiffuseColor.rgb,vec3(.25,.63,.12));
 vec2 roll=vec2(dFdx(bladeTone),dFdy(bladeTone));
 float bladeDetail=1.-smoothstep(.002,.014,length(fwidth(vMapUv)));
-normal=normalize(normal+vec3(roll,0.)*bladeDetail*.83);
+// Folded ribs and a diffuse underside break up broad coplanar highlights.
+normal=normalize(normal+vec3(roll,0.)*bladeDetail*1.24);
+diffuseColor.rgb*=1.+bladeDetail*(.19*(bladeTone-.36)-(gl_FrontFacing?0.:.082));
 float film=uWet*bladeDetail*smoothstep(.002,.035,diffuseColor.g-diffuseColor.b);
 roughnessFactor=mix(roughnessFactor,.53+.28*(1.-bladeTone),bladeDetail);
 roughnessFactor=mix(roughnessFactor,.22+.12*bladeTone,film);

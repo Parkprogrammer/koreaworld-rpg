@@ -209,7 +209,10 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     if (i > 0) { const k = i * 2; rIdx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
   }
   const waterMat = new THREE.ShaderMaterial({
+    // Three refreshes these together with the terrain as altitude and weather change.
+    fog: true,
     uniforms: {
+      fogColor: { value: new THREE.Color() }, fogNear: { value: 0 }, fogFar: { value: 1 },
       uF: { value: new THREE.Vector3(0, 0.85, 0) }, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
       uL: { value: new THREE.Vector3(0.3, 0.7, 0.5).normalize() },
       uC: { value: HAN_PAL },

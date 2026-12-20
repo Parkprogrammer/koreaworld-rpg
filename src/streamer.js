@@ -17,6 +17,7 @@ const sunSetAt = (la, lo) => {
   return sunT ? sunT.sunTimes(la, lo) : null;
 };
 import * as THREE from './three-ns.js';
+import { boulevardGrates } from './props/boulevard-grates.js';
 import { softenHighlights, roadDepth, wetFrontage, streetLight } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
@@ -119,6 +120,30 @@ function readH(x, z, out, idx) {
 let hOv;
 export const heightAt = (x, z) => { const h = readH(x, z); return hOv ? hOv(x, z, h) : h; };
 export const sampleTerrainPair = p => { readH(p[0], p[1], p, 0); readH(p[2], p[3], p, 1); };
+// The worker uses raw DEM heights. Re-seat both species on the smoothed
+// Bamseom bank and skip roots on the newly submerged edge. Compact once,
+// before splitting crowns and trunks so the instance indices stay paired.
+function settleBankTrees(built) {
+  const b = built.treeBs;
+  if (!b || Mh(b[0]+3870, b[2]-3320) > b[3]+160) return;
+  for (const key of ['trees0Mats', 'trees1Mats']) {
+    const a = built[key];
+    if (!a) continue;
+    let out = 0;
+    for (let i = 0; i < a.length; i += 16) {
+      const x = a[i+12], z = a[i+14];
+      if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && getCachedT(x,z)) {
+        const y = readH(x,z);
+        if (y < 5.8 || coverAt(x,z) === 3) continue;
+        a[i+13] = y;
+      }
+      if (out !== i) a.copyWithin(out, i, i+16);
+      out += 16;
+    }
+    if (out !== a.length) built[key] = a.subarray(0,out);
+  }
+}
+
 export function coverAt(x, z) {
   if (z < -11000 && _kr?.north?.deck?.(x,z) != null) return 0;
   const t = getCachedT(x, z);
@@ -376,6 +401,10 @@ export function dryHanBank(d) {
     const x = x0 + (q % n) * cell, z = z0 + Mf(q / n) * cell;
     let e = 1e9; for (const [ax, az, bx, bz, r] of near) e = Mn(e, Math.sqrt(segProj(x, z, ax, az, bx, bz)[3]) - r + 150); // 강물 띠 가장자리에서 거리(m)
     if (e > 150) continue; Z[q] = 1;
+    // The east tip of Bamseom has a short strip labelled as man-made
+    // cover under the bridge. It otherwise bypasses the natural bank
+    // interpolation and rises by 12 m in one cell. The island is unbuilt.
+    if ((CV[q] === 1 || CV[q] === 11) && x >= -3890 && x <= -3820 && z >= 3220 && z <= 3420) CV[q] = 2;
     // Around Bamseom the ribbon covers both channels. Keep the high banks
     // between them and below Gangbyeonbuk-ro above the shared water plane.
     if (CV[q] != 3) continue;
@@ -563,7 +592,7 @@ function folTex(pine, sz = treeSeason()) {
     g.strokeStyle = bare ? 'rgba(205,198,186,.97)' : F.st[1];
     const leaf = (x, y, a) => {
       const l = 16 + pr() * 21, w = l * (.28 + pr() * .26), tn = pr() * .78;
-      g.save(); g.translate(x, y); g.rotate(a); g.scale(l, w);
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(l, w * (.82 + .32 * tn));
       // A folded blade catches different light on each side of the rib.
       for (const side of [-1,1]) {
         g.fillStyle = rgb(tn + (side < 0 ? .20 : 0));
@@ -588,12 +617,17 @@ function folTex(pine, sz = treeSeason()) {
     // Grow the leaves or fine winter twigs directly from the side shoots.
     for (const [x, y, ex, ey, width] of SH.tex.stems) {
       const dx = ex - x, dy = ey - y, angle = Mat(dy, dx);
-      g.lineWidth = width * 1.65; qc(x, y, x + dx * .5, y + dy * .5, ex, ey);
+      // Narrow the outer shoot instead of drawing a uniform dark rod.
+      for (let j = 0; j < 4; j++) {
+        g.lineWidth = width * (1.43 - j * .31);
+        const t = j * .25;
+        qc(x+dx*t, y+dy*t, x+dx*(t+.125), y+dy*(t+.125), x+dx*(t+.25), y+dy*(t+.25));
+      }
       for (let i = 0; i < 8; i++) {
         const t = (i + 2) / 9, u = x + t * dx, v = y + t * dy;
         const a = angle + (i & 1 ? -1 : 1) * (.41 + pr() * .82), l = 34 + pr() * 38;
         const h = Mco(a) * l, k = Ms(a) * l;
-        g.lineWidth = 2.7; qc(u, v, u + h * .5, v + k * .5, u + h, v + k);
+        g.lineWidth = 1.65; qc(u, v, u + h * .43, v + k * .55, u + h, v + k);
         for (let j = 0; j < 6; j++) {
           const f = (j + 1)/6, b = a + (j === 5 ? 0 : (j & 1 ? 1 : -1) * (.48 + pr() * .77));
           const bx = u + f * h, by = v + f * k;
@@ -1304,7 +1338,22 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
     // Taper, fluted roots and species-specific UVs are baked together.
     const old = new Set(), sw = (sl, g) => g && (tGeos[sl] && old.add(tGeos[sl]), tGeos[sl] = g);
-    glbs.forEach((g, i) => { const k = SS.tk[i]; if (g?.Canopy && g?.Trunk) { sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk); } });
+    glbs.forEach((g, i) => {
+      if (!g?.Canopy || !g?.Trunk) return;
+      const k = SS.tk[i];
+      // The centre and tips of each nine-vertex spray bend in opposite
+      // directions. Do this once on load, without per-frame vertex noise.
+      if (k !== 'pine') {
+        const { position: p, uv } = g.Canopy.attributes;
+        for (let j = 0; j < p.count; j++) {
+          const u = (uv.getX(j) % .5) * 4 - 1, v = uv.getY(j) * 2 - 1;
+          const twist = Ms(p.getX(j)*14 + p.getZ(j)*11);
+          p.setY(j, p.getY(j) + .021*u*v*twist - .012*(u*u+v*v));
+        }
+        g.Canopy.computeBoundingSphere();
+      }
+      sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk);
+    });
     tGlbDone = true; for (const { im, sl } of tSwap) if (im && tGeos[sl]) im.geometry = tGeos[sl]; tSwap.length = 0;
     const live = new Set(Object.values(tGeos)); for (const g of old) if (!live.has(g)) g.dispose();
   }).catch(() => { tGlbDone = true; tSwap.length = 0; });
@@ -1425,7 +1474,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // rule for regional chunks (realTrees used to be null then, and every arterial, rural ones included, got estimated trees; reviewer 1211 nit)
   const BV_EST = { at: () => -1 };
   let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvReal = BV_EST;
-  let bvJob = null;
+  let bvJob = null, grates;
   // 가로수 배치는 생성기로 프레임마다 3 ms까지만 돌린다 (빠른 비행 중 한 번에 20 ms 걸렸다). 다 끝나면 한꺼번에 바꿔 끼우고, 그 전엔 이전 가로수를 그대로 둔다
   const syncBv = (px, pz) => {
     if (!shell || !bvFn || !treeClearC.length) return;
@@ -1455,6 +1504,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
   const applyBv = (list, px, pz) => {
     bvList = krMod?.north?.filterProps?.(list) || list; const R = 360;
+    if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
     const gArr = [], zArr = [], pArr = [];
     for (const t of bvList) {
       const a = [gArr, zArr, pArr][t.k], w = t.h * [.92, .84, 1][t.k], c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
@@ -1525,6 +1575,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
       if (built.trees0Mats || built.trees1Mats) {
         krMod?.north?.clearTrees?.(built);
+        settleBankTrees(built);
         const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; } // Mid 청크 나무는 원뿔 하나

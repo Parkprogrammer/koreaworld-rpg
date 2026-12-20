@@ -36,6 +36,7 @@ void main(){
   gl_FragColor=vec4(uF.z*(c*(.54*halo*halo+.86*core)+vColour*.28*core),1.);
 }`;
 const vertex=`
+#include <fog_pars_vertex>
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -51,7 +52,9 @@ void main(){
     float d=abs(vW.x-uA[i].x-uA[i].z*(uB[i].x+uB[i].y)*.5);
     if(d<best){best=d;vIndex=float(i);}
   }
-  gl_Position=projectionMatrix*viewMatrix*w;
+  vec4 mvPosition=viewMatrix*w;
+  gl_Position=projectionMatrix*mvPosition;
+  #include <fog_vertex>
 }`;
 // Bake the same four lattice corners on the rendering GPU. Keep interpolation
 // and analytic derivatives live so time, wind and footprint filtering agree.
@@ -65,6 +68,7 @@ void main(){gl_FragColor=corners(floor(gl_FragCoord.xy));}`;
 const common=`
 #define S smoothstep
 #define C(x) clamp(x,0.,1.)
+#include <fog_pars_fragment>
 uniform vec3 uF,uL,uC[4],uP[NB];
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
@@ -161,8 +165,8 @@ void main(){
   // independently of the camera, without an extra noise lookup.
   vec2 g=w.yz*de*.264;
   if(pixel<.65){
-    vec2 drift=vec2(h,spk-.5)*.24+w.yz*.029;
-    float packet=.92+.22*(spk-.5)+.13*h;
+    vec2 drift=vec2(h,spk-.5)*.46+w.yz*.044;
+    float packet=.91+.42*(spk-.5)+.22*h;
     g+=windRipples(vW.xz,t,foot,drift)*packet;
   }
   float close=1.-S(.012,.10,pixel);
@@ -185,7 +189,7 @@ void main(){
     vec3 sky=textureLod(uRiverSky,ray,.62+.75*(1.-de)+.53*uRiverLight.z).rgb;
     sky=sky/(1.+.78*sky);
     float day=1.-S(.58,.98,uF.z);
-    sky=mix(sky,vec3(.365,.403,.446),day*uRiverLight.z*.75);
+    sky=mix(sky,vec3(.445,.481,.515),day*uRiverLight.z*.79);
     // Approximate shallow sediment through a refracted ray near the bank.
     // The strip has no measured bed depth or underwater scene texture.
     vec3 body=mix(uC[0],uC[1],C(.47+.36*h));
@@ -293,12 +297,12 @@ SEVIT
         float feather=vn(vec2(station,downstream-t*.84)*2.1+w.yz*.08).x;
         // Foam gathers on the upstream edge and breaks into streaks downstream.
         float nose=1.-S(-.61*hw,-.40*hw,downstream);
-        float bow=exp(-3.6*abs(edge+.25*h+.18*(feather-.5)))*(.12+.88*nose);
+        float bow=exp(-3.6*abs(edge+.25*h+.18*(feather-.5)))*(.27+.73*nose);
         float flank=across-2.3-.24*tail+.38*h;
         float trail=exp(-abs(flank)/( .35+.06*tail))*S(.1,1.,tail)*(1.-S(3.,22.,tail));
         float ripple=.5+.5*cos(8.*edge-3.4*t+h*2.);
         float fringe=ripple*exp(-.73*abs(edge))*(1.-S(.09,.29,pixel));
-        wake=max(wake,(bow+.61*trail+.12*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
+        wake=max(wake,(bow+.69*trail+.21*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
       }
     }
     #endif
@@ -340,9 +344,11 @@ SEVIT
     vec3 hue=rail?vec3(.079,.64,1.):uP[i];
     if(b.w<0.||(legacy&&b.w>0.))hue=C(abs(mod((span-b.x)/(b.y-b.x)*5.1+vec3(0.,4.,2.),6.)-3.)-1.);
     float width=rail?40.:52.;
-    float dx=span-b.x+wave.x*min(rail?16.:22.,2.4+.092*along);
+    // Separate the projected lamps with the local surface slope. Keep
+    // the anchor fixed at the waterline and blur the more distant tails.
+    float dx=span-b.x+(wave.x+.45*wave.y+.34*(spk-.5))*min(rail?16.:22.,2.4+.092*along);
     float bulb=abs(fract((dx-(rail?0.:18.))/width+.5)-.5)*width;
-    float fleck=(1.-S(0.,3.2+aa,bulb));
+    float fleck=1.-S(0.,2.4+aa,bulb);
     float projection=mix(.24,1.,line)*(.47+.53*line);
     // The illuminated pier reaches the water. Its reflection begins
     // at the foot and ends below a fan of blue along the girder.
@@ -371,7 +377,8 @@ SEVIT
         fleck=mix(fleck,fan,.55);
       }
     }
-    shine+=smear*(direct+lamps*fleck*(.24+.96*flutter)*lamp);
+    float breakup=mix(1.,.26+1.05*S(.21,.81,spk+.48*h),S(3.,49.,along));
+    shine+=smear*(direct+lamps*fleck*(.17+.89*flutter)*lamp*breakup);
   }
   col*=1.-.39*shade;
   col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.52,wake*.52));
@@ -388,6 +395,7 @@ SEVIT
   #endif
   col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*radiance*(1.-wb*.5)*(1.-.73*shade);
   gl_FragColor=vec4(col,.96*ea);
+  #include <fog_fragment>
 }`;
 
 // Project the mapped major office masses only, not annexes and antennas.

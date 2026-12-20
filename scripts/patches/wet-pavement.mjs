@@ -139,10 +139,16 @@ edit('color_fragment', `
 if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
   float grit=trN(r03(stPos,21.,1024.));
   float patchiness=trN(r03(stPos,6.25,1024.));
-  float shoulder=pathEdge+.11*(grit-.5)+.19*(patchiness-.5);
+  // A small, world-locked fringe exposes the actual grass underneath.
+  // Coarse grit fades before it becomes subpixel at grazing angles.
+  float detail=1.-S(.009,.041,rdFw);
+  float chips=trN(r03(stPos,53.,1024.));
+  float shoulder=pathEdge+.17*(grit-.5)+.24*(patchiness-.5)+detail*.11*(chips-.5);
+  if(shoulder<.048*detail && pathEdge<.19*detail)discard;
   float edge=1.-S(.012,.29,shoulder);
   vec3 fines=mix(vec3(.10,.065,.037),vec3(.26,.208,.139),grit);
-  vec3 shoots=vec3(.095,.134,.044)*(.63+.68*grit);
+  fines*=.8+.4*chips+.41*S(.68,.83,chips);
+  vec3 shoots=vec3(.068,.111,.032)*(.37+.75*grit+.55*chips);
   vec3 verge=mix(fines,shoots,1.-S(-.038,.11,shoulder));
   diffuseColor.rgb=mix(diffuseColor.rgb,verge,edge*(1.-rdSn)*(1.-S(.05,.13,rdFw)));
 }
@@ -205,14 +211,15 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
   // Micro hollows retain a little water. No standing pools on steep roads.
   pool*=S(.946,.999,vR01N.y);
   if(uTrace>1.5){
-    float rim=1.-S(.018,.12,rdFw);
+    float rim=1.-S(.028,.17,rdFw);
     // Linked hollows at two scales. Preserve dry stone peaks through
     // the light film and let water mask their relief only inside a pool.
     float basin=trN(r03(stPos,.44,1024.)+vec2(17.,4.));
     float worn=trN(r03(stPos,3.25,1024.));
-    float fill=S(.49,.65,basin*.60+mac*.26+worn*.14+.14*stWear-.23*roadScan.z);
+    float fill=S(.48,.68,basin*.49+mac*.24+worn*.27+.14*stWear-.23*roadScan.z);
     float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,uWet);
-    pool=mix(pool,max(standing,S(.22,.87,pool)*(.68+.32*fill)),rim*.89);
+    float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
+    pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
@@ -235,7 +242,7 @@ if(rdWater>.001){
   // A filled depression levels the gravel normal but retains the rain waves.
   vec3 up=normalize(mat3(viewMatrix)*vR01N);
   rdGloss=S(.59,.82,1.-roughnessFactor)*rdWater;
-  normal=normalize(mix(normal,up,.76*rdGloss)+mat3(viewMatrix)*vec3(rdRing.x,0.,rdRing.y)*(.41*rdWater));
+  normal=normalize(mix(normal,up,rdGloss*(.42+.43*rdPud))+mat3(viewMatrix)*vec3(rdRing.x,0.,rdRing.y)*(.41*rdWater));
   float g=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
   // Schlick water/air interface, n = 1.333. Dampen grazing microfacets
   // on coarse asphalt. This response drives both probes and screen rays.
@@ -267,12 +274,14 @@ if(rdWater>.001){
   vec3 n=normalize(normal*mat3(viewMatrix));
   vec3 ray=reflect(-v,n);
   ray.y=max(.035,ray.y);
-  float blur=mix(7.,1.1,rdGloss)+3.*S(.012,.17,rdFw);
+  float blur=mix(5.6,.82,rdGloss)+2.1*S(.012,.17,rdFw);
   vec3 sky=uSkyTint;
   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
     sky=radiance;
   #endif
   float facade=uNight>.93?1.:wetBlock(ray,blur);
+  // At night retain the dark gaps between pools, including at shallow angles.
+  float filmGrain=clamp(.77+1.64*stGrain-.81*roadScan.z+.29*rdPud,.34,1.08);
   // Keep the probe in scene-linear units through ACES. Near the horizon
   // rough lobes sample below the ground, so restore the skylight there.
   vec3 horizon=uSkyTint;
@@ -288,7 +297,7 @@ if(rdWater>.001){
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
   // Local grain remains visible in the reflection as the view turns.
-  float reflectance=uTrace>1.5?clamp(.77+.22*rdGloss+.92*stGrain-.48*roadScan.z,.36,1.12):1.;
+  float reflectance=uTrace>1.5?mix(filmGrain,1.,rdGloss*.64):1.;
   float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;
   reflectedLight.indirectDiffuse*=1.-reflected;
