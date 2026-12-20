@@ -3,6 +3,7 @@ import argparse
 from math import cos, pi, sin
 from pathlib import Path
 import sys
+from subprocess import run
 from random import Random
 
 import bpy
@@ -158,3 +159,6 @@ bpy.ops.export_scene.gltf(filepath=str(args.output), export_format="GLB",
                           use_selection=True, export_yup=True, export_texcoords=False,
                           export_vertex_color="ACTIVE",
                           export_active_vertex_color_when_no_material=True)
+root = Path(__file__).resolve().parents[2]
+run(["node", str(root / "scripts/lib/heritage-watermark.mjs"),
+     "gyeongju-cheomseongdae", str(args.output.resolve())], cwd=root, check=True)
