@@ -1,8 +1,8 @@
 # 북한 거리 사진 자료 / North Korean street references
 
-지역과 관찰 대상을 기준으로 나눈 위키미디어 공용의 사진과 영상 자료 링크 398개다. 괄호 안 연도는 원본 설명에서 확인되는 촬영 연도다. 사진마다 촬영 시기와 구도가 다르므로 가로수나 도색이 지금도 그대로라는 뜻은 아니다. 개인, 초상화, 구호는 모델링 대상에서 제외했다. 사진 파일은 게임에 들어가지 않는다. 지도와 위성 자료 및 추정 방법은 [북한 지도](NORTH.md)에서 확인할 수 있다.
+지역과 관찰 대상을 기준으로 나눈 위키미디어 공용의 사진과 영상 자료다. 괄호 안 연도는 원본 설명에서 확인되는 촬영 연도다. 사진마다 촬영 시기와 구도가 다르므로 가로수나 도색이 지금도 그대로라는 뜻은 아니다. 개인, 초상화, 구호는 모델링 대상에서 제외했다. 사진 파일은 게임에 들어가지 않는다. 지도와 위성 자료 및 추정 방법은 [북한 지도](NORTH.md)에서 확인할 수 있다.
 
-These 398 links to Wikimedia Commons are grouped by place and visual detail. Years in parentheses come from capture metadata when available. Each file page gives the creator and terms. Conditions vary by date and viewpoint. These are visual references for architecture and public spaces. People, portraits and slogans are outside the modelling scope. No photographs ship with the game. [Map sources and estimation methods](NORTH.md) cover the geographic data.
+These links to Wikimedia Commons are grouped by place and visual detail. Years in parentheses come from capture metadata when available. Each file page gives the creator and terms. Conditions vary by date and viewpoint. These are visual references for architecture and public spaces. People, portraits and slogans are outside the modelling scope. No photographs ship with the game. [Map sources and estimation methods](NORTH.md) cover the geographic data.
 
 | 장소 / Place | 관찰 항목 / Features | 원본 / Files |
 | --- | --- | --- |
@@ -101,3 +101,18 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | 겨울 겉옷과 세운 옷깃 / Winter outerwear and standing collars | [1](https://commons.wikimedia.org/?curid=31632870), [2](https://commons.wikimedia.org/?curid=57298526), [3](https://commons.wikimedia.org/?curid=57298501) |
 | 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
+
+<a id="dmz"></a>
+### 비무장지대의 경관과 겨울 철새 / The DMZ and its winter visitors
+
+[공개된 옛 고성 초소](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?VdkVgwKey=79,07520000,32)의 벽과 철문, [1998년의 북쪽 초소 사진](https://commons.wikimedia.org/?curid=12118897)의 돌쌓기와 창 비례를 참고했다. 세 초소의 형태와 주변은 게임을 위해 새로 구성했다. [유네스코 연천 임진강 생물권보전지역](https://www.unesco.org/en/mab/yeoncheon-imjin-river)과 국제두루미재단의 [두루미](https://savingcranes.org/learn/species-field-guide/red-crowned-crane/), [재두루미](https://savingcranes.org/learn/species-field-guide/white-naped-crane/) 설명을 참고했다.
+
+The preserved Goseong post informed the worn concrete and gate. The 1998 photograph informed the stonework and window proportions. The three posts and landscapes are fictional. UNESCO describes the Imjin River landscape. The International Crane Foundation gives adult height, field marks and winter ranges. Photos taken elsewhere in East Asia helped with the anatomy of each species.
+
+| 관찰한 특징 / Detail | 원본 자료 / Sources |
+| --- | --- |
+| 철망과 경고판, 임진각 부근의 초소 / Mesh, warning sign and booth near Imjingak | [1](https://commons.wikimedia.org/?curid=56335749), [2](https://commons.wikimedia.org/?curid=24521572) |
+| 마른 갈대와 산비탈의 수풀 / Dry reeds and hillside vegetation | [1](https://commons.wikimedia.org/?curid=36997233), [2](https://commons.wikimedia.org/?curid=150323188), [3](https://commons.wikimedia.org/?curid=150324504) |
+| 두루미의 검은 목과 흰 뒷목, 먹이 찾는 자세 / Black throat, white nape and foraging | [1](https://commons.wikimedia.org/?curid=88964465), [2](https://commons.wikimedia.org/?curid=144209821), [3](https://commons.wikimedia.org/?curid=63266486), [4](https://commons.wikimedia.org/?curid=19059007), [5](https://commons.wikimedia.org/?curid=109826775), [6](https://commons.wikimedia.org/?curid=109826777) |
+| 두루미의 날개깃과 비행 중 뻗은 다리 / White primaries, dark secondaries and trailing legs | [1](https://commons.wikimedia.org/?curid=157261866), [2](https://commons.wikimedia.org/?curid=157261297), [3](https://commons.wikimedia.org/?curid=157259558) |
+| 재두루미의 연회색 날개와 붉은 얼굴 / Silvery wing coverts and red facial patch | [1](https://commons.wikimedia.org/?curid=117866459), [2](https://commons.wikimedia.org/?curid=177431379), [3](https://commons.wikimedia.org/?curid=44289635) |

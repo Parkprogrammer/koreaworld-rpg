@@ -6,7 +6,8 @@ import {
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
   RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
-import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
+import { nearDMZ } from './dmz-range.js';
+import { pointInPoly as pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
 import { decodeDemPatches, patchHeight } from './dem-patches.js';
 // [BLDG-A] V90 mountain sites (public/props/mountain-sites-drop.js, scripts/bake-mountain-sites.mjs: OSM points, 0.6 KB): pavilion boxes left out
@@ -656,6 +657,29 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // Keep public feature modules independent. The city renderer is requested
   // only on approach, with the same base URL as the map in Node and browsers.
   const northPart = name => import(/* @vite-ignore */ new URL(name, northURL).href);
+  // The armistice landscape is local to the border. Approaching from KR
+  // must never activate the KP provider or open a country data request.
+  let zone, borderFactory, loadingBorder = false, retryBorder = 0;
+  function scenery(pos, loaded, collider, season, tint, THREE, low) {
+    north?.update(pos, loaded, collider, season, tint);
+    if (!nearDMZ(pos.x, pos.z)) {
+      if (zone) { zone.dispose(); zone = null; }
+      return;
+    }
+    if (!borderFactory) {
+      if (!loadingBorder && Date.now() >= retryBorder) {
+        loadingBorder = true;
+        northPart('../dmz/border.js').then(m => { borderFactory = m.createBorder; })
+          .catch(() => { retryBorder = Date.now()+60000; })
+          .finally(() => { loadingBorder = false; });
+      }
+      return;
+    }
+    // An import finishing after a teleport has no side effects. Only the
+    // live update can add geometry, using the current terrain and provider.
+    zone ??= borderFactory({ THREE, scene, loaded, collider, heightAt, coverAt, terrain:getCachedT });
+    zone.update(pos, north, season().k, low);
+  }
   const readyP = Promise.all([
     fetch(assetUrl(KOREA_OVERVIEW_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
     fetch(assetUrl(KOREA_ATLAS_URL)).then(r => (r.ok ? r.json() : null)).catch(() => null),
@@ -1620,7 +1644,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   }
 
   return {
-    readyP, enableNorth, disableNorth, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
+    readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
     buildTerrain, buildChunk, krSigns, krPublic, patchChunk, detectRegion,

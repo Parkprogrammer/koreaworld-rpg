@@ -2784,5 +2784,29 @@
     "view": [37.98090007, 126.58290798, 17.876, -0.108], "near": 286,
     "pads": [[0, -4, 41, 33, 37.85, 9, 90, -0.017], [0, 28, 35, 14, 36.88, 10]],
     "finish": "courtyards"
+  },
+  {
+    "key": "reedGP", "id": "illustration-reedGP", "name": "비무장지대 서부 GP와 갈대밭 (가상)", "en": "DMZ Western guard post and reed beds (fictional)",
+    "lat": 38.06762663, "lon": 126.84540314, "h": 8.64, "y": 25, "angle": -12, "city": "개성시", "pack": "dmz-reeds",
+    "view": [38.06738664, 126.84540066, 0.47, -0.082], "near": 360,
+    "pads": [[0, 4, 54, 54, 24.94, 17]],
+    "grassEstimated": [0],
+    "finish": "frontier"
+  },
+  {
+    "key": "hillGP", "id": "illustration-hillGP", "name": "비무장지대 중부 GP와 옛 철문 (가상)", "en": "DMZ Central guard post and old gate (fictional)",
+    "lat": 38.34162393, "lon": 127.25792671, "h": 9.2, "y": 304, "angle": 27, "city": "강원도", "pack": "dmz-field",
+    "view": [38.3413424, 127.25782266, 16.38, -0.084], "near": 360,
+    "pads": [[0, 4, 54, 54, 303.94, 17]],
+    "grassEstimated": [0],
+    "finish": "frontier"
+  },
+  {
+    "key": "pineGP", "id": "illustration-pineGP", "name": "비무장지대 동부 GP와 산길 (가상)", "en": "DMZ Eastern guard post and forest path (fictional)",
+    "lat": 38.41192587, "lon": 128.22917041, "h": 10.36, "y": 205, "angle": -40, "city": "강원도", "pack": "dmz-pines",
+    "view": [38.41170116, 128.2292921, 336.699, -0.118], "near": 360,
+    "pads": [[0, 4, 54, 54, 204.94, 17]],
+    "grassEstimated": [0],
+    "finish": "frontier"
   }
 ]

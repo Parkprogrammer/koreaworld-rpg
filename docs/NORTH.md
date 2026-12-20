@@ -92,7 +92,25 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 비무장지대 둘러보기 / The demilitarized zone
+
+지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. 판문점 회담장 사이에는 걸어서 지나는 낮은 경계턱이 있다.
+
+Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to a stone watch house, inspect the weathered gate and old masonry on the central plain, or take the eastern mountain steps among the pines. A low sill runs between the meeting rooms at Panmunjom.
+
+[정전협정 제1조](https://www.archives.gov/milestone-documents/armistice-agreement-restoration-south-korean-state)의 양쪽 2 km를 참고했다. 게임의 행정 경계를 단순화한 약 244 km의 선을 따라 노란 표지판을 세우고 양쪽에 철책을 그린다. 표지판 간격과 철책의 열린 부분은 게임용 설정이다. 세 초소의 위치와 배치도 창작했다. 실제 시설이나 출입 경로를 안내하는 자료로 쓸 수 없다.
+
+The game follows Article I of the armistice for the approximate 2 km on each side. A simplified line about 244 km long through the game's administrative map guides the yellow markers and two fence lines. Marker intervals, gaps, guard posts and layouts are invented for play. This depiction cannot identify real installations or routes.
+
+서부와 중부의 겨울 들판에서는 목을 숙여 먹이를 찾는 두루미와 재두루미를 볼 수 있다. 가까이 가면 고개를 들고 한 쌍이 차례로 떠오른다. 장소와 마릿수, 행동은 연출이다. [사진과 자연사 자료](NORTH_PHOTOS.md#dmz)에는 깃털과 날개 동작을 그릴 때 살펴본 종별 자료가 있다.
+
+Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
+
 ## 휴전선과 메모리 / Crossing and memory
+
+경계 가까이에서만 `dmz/`의 경관을 받는다. 철책은 지면의 높이를 따르며 길과 수면을 비운다. 북한 전용 지도와 초소는 기존 진입 동의를 거친다. 북쪽을 불러오기 전에는 북측 철책을 그리지 않는다. 화면에서 멀어진 경관은 지오메트리와 충돌 영역을 회수하고, 지대를 벗어나면 공용 무늬와 새의 동작 자료도 해제한다.
+
+Only the approach to the border requests the `dmz/` scenery. Fences follow the ground and leave roads and water clear. The existing confirmation controls access to KP maps and guard posts. The northern fence appears only while the KP provider is active. Distant geometry and collision shapes are released as the player moves. Leaving the area also releases the shared texture and bird pose data.
 
 남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
 
@@ -218,6 +236,7 @@ python "$tools/calibrate.py"
 python "$tools/buildings.py" --jobs 2
 python "$tools/fronts.py"
 python "$tools/atlas.py"
+python "$tools/dmz.py"
 python "$tools/shelters.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"
