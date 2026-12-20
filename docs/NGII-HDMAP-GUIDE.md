@@ -28,6 +28,14 @@
 
 서울의 교차로는 A058의 유도선(012), 정차금지지대(014), 중앙버스전용차로(017)도 읽습니다. 네 변이 맞는 정차금지지대에만 황색 테두리와 안쪽 짧은 선을 그립니다. 정밀지도 정지선과 함께 위치가 확인되면 그 안을 가로지르는 추정 횡단보도를 제외합니다. 유도선의 점선 간격과 모서리의 안전지대 모양은 추정입니다. 항공사진은 모양을 눈으로 대조할 때만 사용합니다.
 
+#### 중앙선과 역 주변 횡단보도
+
+마주 보는 일방통행 차도가 겹치면 양쪽에서 같은 중앙선을 먼저 구하고 차선을 배치합니다. B2 중앙선이 양쪽에 있으면 그 사이를 기준으로 삼습니다. 자료가 끊기는 지점의 연결 기울기와 차로 폭은 추정입니다. 교차로와 유턴 허용 구간, 중앙섬을 가로질러 황색선을 잇지 않습니다.
+
+[서울시 횡단보도 시설 자료](../data/ngii/README.md)의 점은 위치와 종류만 알려 줍니다. 정밀도로 B3가 빠진 일부 지점에서는 차도 폭과 정지선을 이용해 방향, 폭, 두 줄 사이의 간격을 추정합니다. 이단 횡단보도는 두 줄 모두 같은 높이의 차도 위에 놓일 때만 적용합니다. 보행 경로는 실제 그려진 횡단보도에서 계산합니다. 대각선의 양 끝을 확인할 수 없는 곳은 자동으로 연결하지 않습니다.
+
+`node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
+
 ### 전국 도로와 차량 경로
 
 [도로명주소 전자지도](https://business.juso.go.kr/jst/jstAddressCuration)의 도로구간(TL_SPRD_MANAGE)과 도로면(TL_SPRD_RW)을 구분합니다. 도로면은 곡선을 놓을 수 있는 범위를 확인하는 데 씁니다. 차로 수나 위아래 도로를 도로면 하나로 판단할 수 없습니다. 국토지리정보원의 교량 경계(N3A_A0070000) 중 도로교만 사용합니다. 교량을 통과하는 길의 높이, 접속부 기울기와 지하도로 위치 보정은 모형 추정입니다. 모든 터널을 입체로 굴착한 것은 아닙니다.
@@ -189,6 +197,14 @@ In Seoul, [T-GIS OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datase
 Extract `A058_L_차선.zip` to `raw/a058/` and run `node scripts/build-seoul-lines.mjs raw/a058 --write`. Omit `--write` to verify the files.
 
 Seoul also uses A058 guide lines (012), keep-clear areas (014) and central bus lanes (017). Four matching sides establish a yellow box with inward ticks. The renderer suppresses an estimated zebra inside the box only with additional HD stop line evidence. Guide spacing and the corner island shapes are estimates. Aerial images serve as visual references only.
+
+### Centre lines and station crossings
+
+Where opposing one-way carriageways overlap, the renderer aligns their centre before placing dividers. A pair of B2 centre lines supplies a common reference. The taper between observations and the lane width are estimates. Junctions, confirmed U-turn openings and islands interrupt the yellow line.
+
+The [Seoul crossing register](../data/ngii/README.md) supplies a point and a crossing type. At selected sites missing from B3, the fit estimates bearing, width and band spacing from road sections and stop lines. Both bands of a double crossing must fit continuous pavement at the same level. Walking paths come from the visible triangles. A point alone cannot establish the endpoints of a diagonal crossing.
+
+Run `node scripts/build-station-paint.mjs` to check the fit. If a source changes, inspect the road sections, stops and islands, then regenerate with `--write`. A changed road, stop or crossing invalidates the tile's fit. Run `node tests/road-paint.mjs` and `node tests/hd-zebra-clearance.mjs` to check the surface and paint clearances.
 
 ## Regional road build
 

@@ -10,6 +10,7 @@ import { compileMedian, compileSplit, compileCorridor, compileApproach } from '.
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
+import { STATIONS } from '../public/structs/station-paint.js';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
@@ -449,9 +450,46 @@ const ix=-1290.73,iz=4479.86;
 assert.equal(row(await build(-3,9,{neighbours:false}),ix,iz,624).j,18);
 assert.ok(row(await build(-3,9),ix,iz,624).j<0);
 
-// The parallel main road has five lanes. The unresolved 20.5 m branch must
-// use its own six-lane width estimate across the old 2 m texture boundary.
+function liveWalks(road) {
+  const live=paintedCrossings(road);
+  let result=live.next();
+  while(!result.done)result=live.next();
+  return result.value;
+}
 const gangnam=await build(8,15);
+// Check both bands as the pedestrian code sees them. A closed junction
+// must not keep extra estimated crossings from its short internal ways.
+for(const [key,fit] of Object.entries(STATIONS)) {
+  const [tx,tz]=key.split(',').map(Number);
+  const road=key==='8,15'?gangnam:await build(tx,tz);
+  const paths=liveWalks(road);
+  const at=(x,z)=>paths.find(p=>Math.hypot(p.x-x,p.z-z)<.025);
+  for(const [x,z,u,v,w,h,split] of fit.walks||[])for(const t of split?[-h-.2,h+.2]:[0]) {
+    const bar=at(x+t*u,z+t*v);
+    assert.ok(bar && Math.abs(bar.w-w)<.01 && Math.abs(bar.ux*v-bar.uz*u)>.995,'city crossing '+[x,z,t]);
+  }
+  for(const [x,z] of fit.duplicates||[])assert.ok(!at(x,z),'no duplicate at '+[x,z]);
+  if(fit.junction) {
+    const [x,z,r]=fit.junction;
+    assert.equal(paths.filter(p=>Math.hypot(p.x-x,p.z-z)<r).length,20,'Jamsil perimeter');
+    const g=new BufferGeometry();
+    g.setAttribute('position',new BufferAttribute(road.pos,3));
+    g.setIndex(new BufferAttribute(road.idx,1));
+    const mesh=new Mesh(g);
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++) {
+      const hits=new Raycaster(new Vector3(x+a,200,z+b),new Vector3(0,-1,0)).intersectObject(mesh);
+      assert.ok(hits.some(h=>road.detail[h.face.a]>=10),'pavement under Jamsil turns '+[a,b]);
+    }
+    g.dispose();
+    mesh.material.dispose();
+  }
+  if(fit.turn) {
+    const [x,z,X,Z]=fit.turn;
+    assert.ok(road.detail.some((d,i)=>d>10 && (road.col[3*i+2]&2) && road.col[3*i]<0 &&
+      (Math.floor(-4*road.col[3*i])&64) && Math.hypot(road.pos[3*i]-(x+X)/2,road.pos[3*i+2]-(z+Z)/2)<4),
+    'white U-turn line '+key);
+  }
+}
 {
   const {pos,detail}=gangnam;
   const near=(i,d)=>Math.hypot(pos[3*i]-4377,pos[3*i+2]-7605)<d;
@@ -477,6 +515,11 @@ const gangnam=await build(8,15);
   };
   const backup=await build(8,15,{hd:{city,stops:[],lanes:[],crossings:[],bumps:[]}});
   assert.ok(dots(gangnam)>35 && dots(backup)>35,'white guidance inside Gangnam Station junction');
+  const blue=m=>m.detail.filter((d,i)=>d===3 && m.col[3*i+2]>.635 && m.col[3*i]<.1).length;
+  assert.ok(blue(gangnam)>=120 && !blue(backup),'two bus guide lines require the surveyed outline');
+  assert.ok(liveWalks(gangnam).some(p=>p.w<3 && Math.hypot(p.x-4322.9,p.z-7650.9)<.01));
+  const wide=p=>Math.hypot(p.x-4320.9,p.z-7633.5)<.2;
+  assert.ok(!liveWalks(gangnam).some(wide) && liveWalks(backup).some(wide),'keep original if the fit is stale');
   assert.ok(!backup.detail.includes(6) && !backup.detail.includes(7));
   assert.equal(dots(await build(8,15,{hd:{city:city.filter(a=>a[4]!==14)}})),0,
     'no unanchored dots');
@@ -487,6 +530,8 @@ const gangnam=await build(8,15);
       assert.ok(Number.isFinite(road.pos[i*3+1]) && road.uv[i*2+1]>=0);
   }
 }
+// The parallel main road has five lanes. The unresolved 20.5 m branch must
+// use its own six-lane width estimate across the old 2 m texture boundary.
 const mid=row(gangnam,4346,7569.2,1649);
 assert.ok(mid.paint&65536,'the short turning branch yields to the main carriageway');
 assert.ok(row(gangnam,4352.5,7569.2,1731).j>6,'Gangnam through lanes stay visible');
@@ -798,12 +843,10 @@ function section({pos,uv,col},ids,x,axis) {
   const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
-  const live=paintedCrossings(road);
-  let result=live.next();
-  while(!result.done)result=live.next();
+  const paths=liveWalks(road);
   for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
     [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
-    assert.ok(result.value.some(p=>p.w>=10 && Math.hypot(p.x-x,p.z-z)<.02),'surveyed crossing at '+[x,z]);
+    assert.ok(paths.some(p=>p.w>=10 && Math.hypot(p.x-x,p.z-z)<.02),'surveyed crossing at '+[x,z]);
   assert.ok(road.detail.some((k,i)=>k===3 && Math.hypot(road.pos[3*i]+321,road.pos[3*i+2]+942)<5),
     'a fitted corridor does not remove guidance from the rest of the tile');
   const bare=await build(-1,-2,{paint:false});

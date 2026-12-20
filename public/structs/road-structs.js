@@ -139,6 +139,7 @@ export function mk(I, b, h) {
     wallPaint=B.jamsu && trimJamsu(B.p,B.jamsu);
     if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
+    for(const strip of forks?.marks?.station?.aprons||[])junctionSurface(B,strip,ranges);
     forks?.reserve?.(B);
     f.paint=null;
     deckStart=B.p.length/3;
@@ -160,6 +161,8 @@ export function mk(I, b, h) {
     // A surveyed median replaces the automatic lane fit, never the
     // municipal junction markings for the rest of the tile.
     if(forks?.fitted && marks?.city)marks={...marks,guides:marks.city.filter(junctionMark)};
+    if(marks?.station?.bus && marks.guides?.length)
+      marks={...marks,guides:marks.guides.concat(marks.station.bus.map(row=>[...row,52]))};
     // Roads can extend past the ownership halo. Keep any outlying stop
     // bars clipped to this mesh, without changing the traffic query.
     if(marks?.border?.length) {
@@ -204,6 +207,20 @@ export function mk(I, b, h) {
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
+}
+
+// Ground only, just under the through ribbons, like a kerb fillet.
+// Match their grade. A low junction channel suppresses synthetic paint
+// while letting the surveyed dots and crossings use the actual surface.
+function junctionSurface(B,[x,z,X,Z,w],ranges) {
+  const length=hypot(X-x,Z-z),n=Math.ceil(length/2.5),u=(X-x)/length,v=(Z-z)/length;
+  const dy=TB[5][1]-.008,shade=[TB[4][1][0]**2.2,0,0],code=Math.round(w*5)*16;
+  ranges.push(B.p.length/3,(n+1)*5,dy);
+  for(let i=0;i<=n;i++)for(let j=0;j<=4;j++) {
+    const s=length*i/n,t=(.5-j*.25)*w,a=x+u*s-v*t,b=z+v*s+u*t;
+    const k=B.v(a,ht(a,b)+dy,b,0,1,0,shade,code,t*.2,s*.2);
+    if(i && j)B.q(k-6,k-5,k,k-1);
+  }
 }
 
 // 한강대교(양녕로, layer 2) 아래의 노량대교 3개 고가. OSM 228476234,

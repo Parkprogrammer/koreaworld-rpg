@@ -46,7 +46,7 @@ function boxes(rows,verified,emit) {
   }
 }
 
-export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads}) {
+export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
   for(const row of hd.guides)if(row[4]===14) {
@@ -77,6 +77,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   const avoid=[];
   for(const pad of pads)if(!remove.has(pad.i))avoid.push([pad.x+1.8*pad.dx,pad.z+1.8*pad.dz,pad.dx,pad.dz,pad.hw,1.8]);
   for(const row of hd.crossings||[])if(row)avoid.push(row);
+  if(hd.station?.walks)for(const a of bands)avoid.push([a.x,a.z,a.u,a.v,a.w,a.h]);
   for(const a of stops)avoid.push([a.x,a.z,-a.v,a.u,a.h,.25]);
 
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
@@ -87,7 +88,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
     if(!tris)return;
     let y=-Infinity;
     for(const t of tris) {
-      if(x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1)continue;
+      if(!t.code || x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1)continue;
       const i=3*t.a,j=3*t.b,k=3*t.f;
       const dx=x-p[i],dz=z-p[i+2],bx=p[j]-p[i],bz=p[j+2]-p[i+2];
       const fx=p[k]-p[i],fz=p[k+2]-p[i+2],det=bx*fz-bz*fx;
@@ -178,13 +179,15 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   });
   for(const row of hd.guides) {
     const [x,z,X,Z,code]=row;
-    if(code<32 || code>=52)continue;
+    // 52 is the separately checked A058_L 017/002 median bus guide.
+    const bus=code===52;
+    if(code<32 || code>52 || bus && !boundaries.length)continue;
     const length=hypot(X-x,Z-z),ux=(X-x)/length,uz=(Z-z)/length;
     if(!(length>.2 && length<41))continue;
     const span=edge(row);
     const anchored=boundaries.some(a=>near(a,span,36,20)) || stops.some(a=>near(a,span,26,18));
     if(!anchored && !loops.length)continue;
-    for(let t=-(code-32)/10;t<length;t+=2) {
+    for(let t=bus?0:-(code-32)/10;t<length;t+=2) {
       const a=max(t,0),b=min(t+1,length);
       if(b-a<.12)continue;
       if(out.detail.length+4>limit)return;
@@ -199,7 +202,8 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       const i=detail.length+out.detail.length,dx=.10*uz,dz=-.10*ux;
       out.pos.push(x0-dx,y0,z0-dz,x0+dx,y0,z0+dz,x1-dx,y1,z1-dz,x1+dx,y1,z1+dz);
       for(let j=0;j<4;j++) {
-        out.col.push(.67,.66,.62);
+        if(bus)out.col.push(.055,.28,.65);
+        else out.col.push(.67,.66,.62);
         out.norm.push(0,1,0);
         out.detail.push(3);
         out.uv.push(j%2,j>>1);

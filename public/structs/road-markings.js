@@ -192,6 +192,18 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
   const turns=new Set(),removed=new Set();
   const joins=roadJoins(ways,nearby,neighbours,dist);
   const hasStyles=hd?.city?.length || hd?.lanes?.length;
+  const openingEnds=hd?.station?.turn;
+  const hasBay=openingEnds && [0,2].every(i=>hd.lanes?.some(([x,z,X,Z,k])=>k===501 &&
+    min(hypot(x-openingEnds[i],z-openingEnds[i+1]),hypot(X-openingEnds[i],Z-openingEnds[i+1]))<.05));
+  // A verified U-turn links the two ends of the yellow line. Keep a
+  // continuous lane frame across it, but paint only a white broken line.
+  function turnBay(x,z,ux,uz) {
+    const [a,b,A,B]=openingEnds;
+    const L=hypot(A-a,B-b),u=(A-a)/L,v=(B-b)/L,dot=u*ux+v*uz;
+    if(abs(dot)<.99)return;
+    const t=((x-a)*ux+(z-b)*uz)/dot,shift=((x-a)*v-(z-b)*u)/dot;
+    if(t>=-5 && t<=L+5 && abs(shift)<5.6)return {shift,open:t>=0 && t<=L};
+  }
   function add(start,P,r) {
     if(isTurn(r,nearby,ways))turns.add(r);
     else if(!fitted)joins.add(r);
@@ -346,13 +358,14 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
           // Neighbour strips carry no traffic flags. Require the two
           // surveyed sides before accepting a cross-tile continuation.
           if(foreign && !centre?.confirmed)continue;
-          const shift=centre?.shift||0;
+          const bay=wide && hasBay && turnBay(x+nx*ac,z+nz*ac,ux,uz);
+          const shift=bay?.shift??centre?.shift??0;
           const target=base+(abs(shift)<base+(wide?2.55:-.25)?shift:0);
           const opening=centre?.gap>=12 && hd?.movements?.some(([X,Z,A,B,k])=>k===91 &&
             abs((A-X)*ux+(B-Z)*uz)>.96*hypot(A-X,B-Z) &&
             dist(x+nx*(target-hw),z+nz*(target-hw),X,Z,A,B)<2.6);
           best=beyond;
-          match={target,wide,opening,other:o && (abs(ux)>abs(uz)?ux:uz)<0?o:null};
+          match={target,wide,opening:bay?.open??opening,bay,other:o && (abs(ux)>abs(uz)?ux:uz)<0?o:null};
           if(!best)break;
         }
       };
@@ -448,9 +461,13 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
             if(other)paired.push({a,end,x,z,other,r});
           }
           // The single-line bit is free on one-way streets.
-          for(let j=a;j<=end;j++)mark(col,j,code*MEDIAN|(opening?SINGLE:0));
+          for(let j=a;j<=end;j++) {
+            mark(col,j,code*MEDIAN|(opening?SINGLE:0));
+            // HD centre styles otherwise belong only to two-way roads.
+            if(median.bay?.open)col[3*j+2]|=2;
+          }
         }
-        if(fitted && (!median || col[3*(a+(n>>1))+1]<.29))continue;
+        if(fitted && (!median || !median.bay && col[3*(a+(n>>1))+1]<.29))continue;
         // A driveway opening interrupts the kerb line only. A full-width
         // crossing road or a conflicting carriageway still clears all lanes.
         if(r.c<=3 && r.w>=10 && (main || median || col[3*(a+(n>>1))+1]<1 || turns.size)) {

@@ -190,18 +190,49 @@ function alignCrossings(out,bands) {
   }
 }
 
+// Clip the synthetic through lanes to the inside of the measured zebra
+// perimeter. The stop and guide overlays are separate. A missing arm or
+// a partial download must never create an unmarked approach.
+function clearJunction({pos,col,detail},deckStart,edges) {
+  if(edges.some(e=>!e) || edges.length<3)return;
+  let x=0,z=0,r=0;
+  for(const e of edges){x+=e.x;z+=e.z;}
+  x/=edges.length;
+  z/=edges.length;
+  const planes=[];
+  for(const e of edges) {
+    const a=e.x-x,b=e.z-z,d=a*e.u+b*e.v;
+    if(abs(d)<5)return;
+    const s=Math.sign(d);
+    planes.push([s*e.u,s*e.v,abs(d)]);
+    r=max(r,hypot(a,b)+e.w*.5);
+  }
+  for(let j=0;j<deckStart;j++) {
+    if(detail[j]<10 || detail[j]&8)continue;
+    const k=j*3,a=pos[k]-x,b=pos[k+2]-z;
+    if(abs(a)>r+4 || abs(b)>r+4)continue;
+    let out=hypot(a,b)-r;
+    for(const [u,v,d] of planes)out=max(out,u*a+v*b-d);
+    // Ramp the ordinary junction distance through the band. This keeps
+    // lane ends square on skew crossings, even between sparse mesh rows.
+    col[k+1]=min(col[k+1],max(.20,.30+.15*out));
+  }
+}
+
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length)) return stats;
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks)) return stats;
+  const {walks,side,perimeters,duplicates}=hd.station||{};
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','bumps','stops','lanes','guides','gores']) {
-    const rows = hd[key];
+  for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores']) {
+    const rows = key==='walks'?walks:hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
-      const [x,z,a,b,w,h] = rows[i], box = key==='crossings' || key==='bumps';
+      const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps';
+      const h=key==='walks' && split?2*depth+.2:depth;
       const pad=hd.slips && key==='guides' && w===14?20:.25;
       const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
       const x0 = box ? x-rx : min(x,a)-rx, x1 = box ? x+rx : max(x,a)+rx;
@@ -214,7 +245,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   if (!grid.size) return stats;
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i], b = ix[i+1], f = ix[i+2], code = d[a];
-    if (code < 10) continue; // exclude sidewalks, dirt, structures and old markings
+    // An unstriped side street (code 0) can support its audited B3 only.
+    // Match the width of the actual approach ribbon, never a footpath.
+    if (code < 10 && !(side && code===0 && abs(abs(uv[2*a])*10-side[2])<.01 &&
+        abs(p[3*a]-side[0])<12 && abs(p[3*a+2]-side[1])<12)) continue;
     const x0 = min(p[3*a],p[3*b],p[3*f]), x1 = max(p[3*a],p[3*b],p[3*f]);
     const z0 = min(p[3*a+2],p[3*b+2],p[3*f+2]), z1 = max(p[3*a+2],p[3*b+2],p[3*f+2]);
     if (x1 - x0 > 120 || z1 - z0 > 120) continue;
@@ -378,7 +412,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       touched.push(a,edge-abs(da),b,edge-abs(db),f,edge-abs(df));
     }
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0) {
+  function rewind(start,startI) {
+    out.pos.length=out.col.length=out.norm.length=start*3;
+    out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
+  }
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -406,6 +444,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         if (!bucket) continue;
         for (const t of bucket) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
+          if(!t.code && !(detail===2 && abs(x-side[0])<.05 && abs(z-side[1])<.05))continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
           const row=t.source || t;
@@ -440,7 +479,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
-          if (detail===2) clearance(row,x,z,ux,uz,hw,hdp);
+          if (detail===2 && t.code) clearance(row,x,z,ux,uz,hw,hdp);
           else if (stop && (t.code&15)===1) {
             const sign=(t.dz*ux-t.dx*uz>0)===t.positive ? 1 : -1;
             const near=i=>{
@@ -499,11 +538,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const ratio = area/(4*hw*hdp);
     if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
       planarStripe(start,startI,x,z,ux,uz,hw,hdp);
-    if (invalid || ratio<.48 || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
-        ratio>1.18 && !((detail===2 && hw>=8 || stop && hw>=2) && ratio<2.01 &&
+    if (invalid || ratio<(pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
+        (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2) && ratio<(pending?3.01:2.01) &&
           sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6))) {
-      out.pos.length=out.col.length=out.norm.length=start*3;
-      out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
+      rewind(start,startI);
       return false;
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
@@ -511,17 +549,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if (detail===2 || stop) {
       const bar=stop ? null : {x,z,ux,uz};
       if(!stop)bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,start,end:out.detail.length,shared:ratio>1.18});
-      // Commit only after this marking survives the area, level and budget checks.
-      // Three (index, margin) pairs per axis. The transverse byte and the
-      // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
-      for (let i=0;i<touched.length;i+=2) {
-        const b=3*touched[i]+2, u=i%12<6, offset=u?8:16, limit=u?255:127;
-        const q=(limit+1)/2+Math.ceil(8*touched[i+1]);
-        // Same vertex, V margin six slots after U. Only a committed zebra
-        // can lend its approach mask to a nearby one-way stop triangle.
-        if (!stop && u && (d[touched[i]]&15)===1 && touched[i+1]>=0 && touched[i+7]>=-2) outgoing.set(touched[i],bar);
-        if (q>((c[b]>>offset)&limit)) c[b]=(c[b]&~(limit<<offset)) | min(q,limit)<<offset;
-      }
+      if(pending)pending.push([bar,touched.slice()]);
+      else commit(bar,touched);
       return true;
     }
     if (mask===2) {
@@ -534,6 +563,18 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       c[b]=(c[b]|0) | touched[i];
     }
     return true;
+  }
+  // Three (index, margin) pairs per axis. The transverse byte and the
+  // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
+  function commit(bar,mask) {
+    for(let i=0;i<mask.length;i+=2) {
+      const b=3*mask[i]+2,u=i%12<6,offset=u?8:16,limit=u?255:127;
+      const q=(limit+1)/2+Math.ceil(8*mask[i+1]);
+      // Same vertex, V margin six slots after U. Only a committed zebra
+      // can lend its approach mask to a nearby one-way stop triangle.
+      if(bar && u && (d[mask[i]]&15)===1 && mask[i+1]>=0 && mask[i+7]>=-2)outgoing.set(mask[i],bar);
+      if(q>((c[b]>>offset)&limit))c[b]=(c[b]&~(limit<<offset)) | min(q,limit)<<offset;
+    }
   }
   // At wide junctions the surveyed zebra can lie on the arrows of the
   // estimated approach, well past its stop bar. Check the accepted triangles
@@ -583,13 +624,44 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
             continue;
           }
         }
-        for (let j=i; j<=end; j++) remove.add(j);
-        // Curved kerb wings start at V=.001, a new pad at V=0.
-        for(let j=end+1;d[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
-        stats.replaced++;
+        retire(pad);
       } else if (abs(along-5.3)<=5) {
         for (let j=i; j<=end; j++) c[j*3+2]=0; // suppress estimated stop, retain zebra
       }
+    }
+  }
+  function retire({i,end}) {
+    if(remove.has(i))return;
+    for(let j=i;j<=end;j++)remove.add(j);
+    // Curved kerb wings start at V=.001, a new pad at V=0.
+    for(let j=end+1;d[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
+    stats.replaced++;
+  }
+  // City records report a centre and a single or split crossing. Use
+  // only the audited fits. Each pair is atomic, including its clearances.
+  function stationWalks() {
+    let count=0;
+    for(const [x,z,u,v,w,h,split] of walks) {
+      const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
+      const offsets=split?[-h-.2,h+.2]:[0];
+      if(!offsets.every(t=>stamp(x+t*u,z+t*v,u,v,w,h,2,[w/30,0,0],0,0,pending))) {
+        rewind(start,first);
+        bands.length=before;
+        continue;
+      }
+      for(const [bar,mask] of pending)commit(bar,mask);
+      for(const pad of pads) {
+        const a=pad.x+1.8*pad.dx-x,b=pad.z+1.8*pad.dz-z;
+        if(abs(pad.dx*u+pad.dz*v)>.9 && abs(a*u+b*v)<min(15,4+pad.hw) && abs(a*v-b*u)<max(pad.hw,w))retire(pad);
+      }
+      stats.crossings+=offsets.length;
+      count++;
+    }
+    // Internal junction links must not each grow a second zebra. Only
+    // retire the estimates after the entire measured perimeter is present.
+    if(count===walks.length && hd.station.junction) {
+      const [x,z,r]=hd.station.junction;
+      for(const pad of pads)if(pad.len>3.61 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<r)retire(pad);
     }
   }
   let artsWest=false, artsEast=false;
@@ -598,10 +670,19 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
+    if(key==='bumps' && hd.station) {
+      if(walks)stationWalks();
+      const band=([x,z])=>bands.find(a=>hypot(a.x-x,a.z-z)<2);
+      for(const edge of perimeters||[])clearJunction(road,deckStart,edge.map(band));
+      for(const [x,z,a,b,u,v] of duplicates||[]) {
+        if(!band([a,b]) || u!=null && !band([u,v]))continue;
+        for(const pad of pads)if(pad.len>4 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<.35)retire(pad);
+      }
+    }
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.
     if(key==='lanes' && (hd.guides?.length || hd.gores?.length))
-      junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
+      junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads,bands});
     const rows = hd[key];
     if (!rows) continue;
     seen.clear();

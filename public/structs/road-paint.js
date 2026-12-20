@@ -1,5 +1,6 @@
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
+import {STATIONS} from './station-paint.js';
 
 // A directed motorway uses 3.4 m lanes. Keep the through dividers
 // parallel as an outside lane opens up. Both edges of the pavement move
@@ -132,6 +133,7 @@ function workZone(ch,hd) {
 // The centre-dash bits are unused on ordinary one-way roads.
 export function forkEdges(hd,ch) {
   const fit=ch && MEDIANS[ch.tx]?.[ch.tz];
+  const station=ch && STATIONS[ch.tx+','+ch.tz];
   const rows=hd && (fit ? medianSignature(ch,hd)===fit[0] : ch?.tx===0 && ch.tz===19) && new Map();
   const windows=rows && Array.isArray(fit?.[10]) && fit[10];
   let extra;
@@ -185,7 +187,11 @@ export function forkEdges(hd,ch) {
         B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
     }
   });
-  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks:workZone(ch,hd)};
+  // Keep the national records unchanged for traffic. If a road, crossing
+  // or stop has moved, the extra station fit automatically falls away.
+  let marks=workZone(ch,hd);
+  if(station && hd && stationSignature(ch,hd)===station.sig)marks={...(marks||hd),station};
+  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD
@@ -270,6 +276,12 @@ export function medianSignature(ch,hd) {
     }
   }
   return h>>>0;
+}
+// Do not discard measured walking routes because a distant lane style
+// has changed. Stops and crossing shapes are part of the fit. The two
+// yellow endpoints at a U-turn are checked separately when used.
+export function stationSignature(ch,hd) {
+  return medianSignature(ch,{stops:hd.stops,crossings:hd.crossings,bumps:[],lanes:[]});
 }
 function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
   if(windows && extra==null)return;

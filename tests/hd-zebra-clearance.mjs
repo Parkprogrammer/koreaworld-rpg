@@ -55,6 +55,36 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// A city double crossing is one facility. The second band may miss
+// the asphalt, or a hole may be disguised by an overlapping ribbon.
+{
+  const station={walks:[[0,0,0,1,7,1.5,1]]};
+  for(const road of [mesh({end:.2}),mesh({offset:-6},{offset:-6},{offset:8.5})]) {
+    const original=structuredClone(road);
+    assert.equal(applyHdPaint(road,{station}).crossings,0);
+    assert.deepEqual(road,original,'no orphan band or partial clearance');
+  }
+  const road=mesh({});
+  assert.equal(applyHdPaint(road,{station}).crossings,2);
+  for(const z of [-1.7,1.7]) {
+    assert.ok(sample(road,0,z,d=>d===2));
+    assert.ok(sample(road,0,z).clearance>=0);
+  }
+  assert.ok(!sample(road,0,0,d=>d===2));
+}
+// Through lanes terminate inside each crossing, but only if all the
+// reference bands were actually placed. Deck colour stays untouched.
+{
+  const crossings=[[0,9,0,1,7,1.4],[0,-9,0,-1,7,1.4],[9,0,1,0,7,1.4],[-9,0,-1,0,7,1.4]];
+  const station={perimeters:[crossings.map(r=>r.slice(0,2))]};
+  for(const n of [3,4]) {
+    const arm={start:-18,end:18},road=mesh(arm,{...arm,arm:true},{deck:true,start:-2,end:2});
+    const deck=road.detail.indexOf(1128);
+    assert.equal(applyHdPaint(road,{station,crossings:crossings.slice(0,n)},deck).crossings,n);
+    assert.equal(sample(road,0,6,d=>d===1120).j<4.3,n===4);
+    assert.ok(sample(road,0,14).j>6 && sample(road,0,0).j>6);
+  }
+}
 for (const bend of [false,true]) {
   const road=mesh({bend},{arm:true});
   const attrs=structuredClone(road), n=road.detail.length;
