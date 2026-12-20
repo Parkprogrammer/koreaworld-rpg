@@ -4537,7 +4537,11 @@ body.photo-mode #view-hint{display:none}`;
       if (msg) msg.textContent = '';
     });
     b.addEventListener?.('keydown', e => {
-      if (e.key === 'Escape') { e.stopPropagation?.(); closeImport(); return; }
+      if (codeBox !== b) return;
+      // Keep game shortcuts out of every dialog control, including buttons.
+      // Native typing, copy, paste and button activation still use their defaults.
+      e.stopPropagation?.();
+      if (e.key === 'Escape') { e.preventDefault?.(); closeImport(); return; }
       if (e.key !== 'Tab') return;
       const f = [...(b.querySelectorAll?.('textarea,button') || [])]; if (!f.length) return;
       const i = f.indexOf(D.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
