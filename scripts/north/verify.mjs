@@ -17,7 +17,8 @@ import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
-import { detailPlanes } from './model-kit.mjs';
+import { detailPlanes, Model } from './model-kit.mjs';
+import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
@@ -204,6 +205,19 @@ for (const [key,wanted] of streams) {
     for(const i of entry.lofts || []) {
       assert.ok(entry.colliders[i].length===10 && entry.colliders[i][1]!=null);
       assert.ok(!entry.treads?.includes(i),'An elevated floor cannot seal its passage');
+    }
+    if(entry.key==='station'){
+      // The forecourt travels with the station detail file. A rebuild
+      // must update the parked bodies and their collision rings together.
+      const cabs=new Model({key:'station'},true);
+      stationTaxis(cabs);
+      const body=cabs.finish();
+      assert.equal(cabs.obstacles.length,3);
+      assert.ok(body.length>0 && body.equals(extra.subarray(0,body.length)));
+      assert.deepEqual(entry.colliders.slice(0,3),cabs.obstacles);
+      const far=new Model({key:'station'},false);
+      stationTaxis(far);
+      assert.equal(far.data.length,0);
     }
     if(entry.key==='jongbang')assert.equal(entry.lofts?.length,3);
     if(entry.key==='hoemunStones'){
@@ -438,12 +452,13 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
+    if(name==='north-fair.js')return import('../../public/app-ext/north-fair.js');
     if(name==='north-anglers.js')return import('../../public/app-ext/north-anglers.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
-    const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
-    return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
+    const {paintHeritage,animateRides,createFountains,postWind}=await import('../../public/app-ext/'+name);
+    return {animateRides,createFountains,postWind,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
@@ -501,6 +516,7 @@ assert.equal(sites.goeup.footprintEstimated,true);
 assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 assert(!requests.includes('north/stop-passengers.bin'));
+assert(!requests.includes('north/fair-stall.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
@@ -1001,8 +1017,18 @@ function checkSeasons(p,x,z,obj) {
     assert.equal(winter.drawRange.count,leaves??Infinity);
     assert.equal(show(season),winter);
     assert.equal(show().drawRange.count,Infinity);
-    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
     const start=turf??cut;
+    if(start<cut)for(const k of ['spring','summer']) {
+      const green=show(()=>({k,a:0})).attributes.color.array;
+      // Only the reed and sedge range changes at the posts. Paths and
+      // house walls, and the turf on other sites, keep their own colours.
+      if(p.finish==='frontier'){
+        assert.deepEqual(green.subarray(0,start*3),original.subarray(0,start*3));
+        assert.ok(green[start*3]<original[start*3],p.key+' '+k+' reeds');
+      }else assert.deepEqual(green.subarray(0,cut*3),original.subarray(0,cut*3));
+      show();
+    }
+    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
     assert.deepEqual(original.subarray(0,start*3),gold.subarray(0,start*3));
     if(start<cut) {
       const grass=a=>a.subarray(start*3,cut*3);
@@ -1065,6 +1091,29 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
   checkKerb(p,lanes,x,z,yaw,pitch);
   checkSeasons(p,x,z,scene.getObjectByName(p.name));
+  if(p.key==='station') {
+    const apron=await streetSampler(w,manifest,parkedCabs.map(([u,v])=>world(p,u,v)));
+    for(const [u,v,angle] of parkedCabs) {
+      const [cx,cz]=world(p,u,v),a=angle*Math.PI/180;
+      assert.ok(nearby.push({x:cx,z:cz},.35,p.y+.5),'Missing parked cab');
+      // Sample both ends, the two axles and the mirrors. Roads include
+      // a margin for the sideways motion of passing traffic.
+      for(const w of [-1.02,1.02])for(const d of [-2.12,-1.33,.76,1.28,2.19]){
+        const [x,z]=world(p,u+w*Math.cos(a)-d*Math.sin(a),v+w*Math.sin(a)+d*Math.cos(a));
+        const floor=apron.surfaceAt(x,z);
+        assert.ok(Math.abs(floor-p.y)<.04,'Cab off level ground '+[u,v,w,d,floor]);
+        assert.notEqual(apron.collider.kindAt(x,z),1,'Cab on roadway');
+        for(const r of lanes) {
+          if(x<r.x0||x>r.x1||z<r.z0||z>r.z1)continue;
+          const i=x-r.u,j=z-r.v;
+          const t=r.len2?Math.min(1,Math.max(0,(i*r.dx+j*r.dz)/r.len2)):0;
+          assert.ok((i-t*r.dx)**2+(j-t*r.dz)**2>=r.r2,'Parked cab in traffic');
+        }
+      }
+    }
+    await crossSite(p,nearby,[[24,-20,0],[24,0,0],[29,0,0]]);
+    await crossSite(p,nearby,[[24,20,0],[24,0,0],[22.53,0,0]]);
+  }
   if(central.has(p.key)) {
     await checkSurface(p);
     assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
@@ -1185,6 +1234,38 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='electronicsHall'){
+    const name='KP exhibition kiosk';
+    for(let k=0;k<80&&!scene.getObjectByName(name);k++){
+      await new Promise(done=>setTimeout(done,10));
+      local.update({x,z},new Map(),collider);
+    }
+    const stall=scene.getObjectByName(name),[u,v]=world(p,15,43.5);
+    assert(stall?.visible&&requests.includes('north/fair-stall.bin'));
+    assert(Math.hypot(stall.position.x-u,stall.position.z-v)<.001);
+    const h=stall.position.y;
+    const solid=()=>{
+      const near=new ChunkCollider();
+      near.addExtra(boxes);
+      return near.push({x:u,z:v},.34,h+.58);
+    };
+    assert(solid());
+    displayHour=21;
+    local.update({x,z},new Map(),collider);
+    assert(!solid()&&!stall.visible);
+    // Grid samples beneath the stall, plus an aisle around it. Keep the
+    // handrails, stairs, all three approach paths and the road unobstructed.
+    const surrounds=new ChunkCollider();
+    surrounds.addExtra(boxes);
+    for(let i=-70;i<=62;i++)for(let j=-33;j<=33;j++){
+      const [a,b]=world(p,15+i*.05,43.5+j*.05);
+      assert(Math.abs(local.deck(a,b)-h)<.001,'Step under fair stall');
+      assert(!surrounds.push({x:a,z:b},.28,h+.52),'Blocked exhibition court');
+    }
+    displayHour=12;
+    local.update({x,z},new Map(),collider);
+    assert(stall.visible&&solid());
+  }
   if(p.key==='okryugwan'){
     // Sample the rendered pavement, not the map centreline. The officer
     // must neither stand on the carriageway nor block the arrival point.

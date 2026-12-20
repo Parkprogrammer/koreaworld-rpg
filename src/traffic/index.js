@@ -5,7 +5,7 @@ import { busDisplay } from './bus-display.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
-import { finishCar } from '../fleet/exterior.js';
+import { finishCar, fleetTurn } from '../fleet/exterior.js';
 import { parkedGeometry, loadTrafficPack as _loadTrafficPack } from '../fleet/models.js';
 export { setFleetSpecs } from '../fleet/specs.js';
 import { setTrafficMeta, getTrafficMeta, patchShader, colorPart } from '../props/streetlights.js';
@@ -1005,10 +1005,12 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     for (let k = 0; k <= N; k++) {
       const p = curbSamples[k], x = p[0], z = p[1], tx = p[2], tz = p[3];
       // 가로로 0.5m씩 훑어 보도가 아닌 도로면(차도) 구간을 찾고, 선에 가장 가까운 구간의 양 끝을 연석으로 본다.
-      const W = e.w * 0.5 + 10;
+      // Sample the pavement of this approach. A sidewalk under a deck
+      // and a ramp crossing overhead are on other levels.
+      const W = e.w * 0.5 + 10, level = surfY(e, x, z, Infinity, tx, tz);
       let best = null, bd = 1e9, a0 = NaN, near2 = -1, bR = null, bL = 0, onC = 0;
       for (let o = -W; o <= W + 1e-6; o += 0.5) {
-        const px = x - tz * o, pz = z + tx * o, kd = coll.kindAt(px, pz, e.bridge), sw = kd > 1, cw = kd === 1;
+        const px = x - tz * o, pz = z + tx * o, kd = coll.kindAt(px, pz, e.bridge, level), sw = kd > 1, cw = kd === 1;
         if ((sw || cw) && o > -2 && o < 2) near2 = 1;
         if (cw && o > -0.6 && o < 0.6) onC = 1;
         if (cw && a0 !== a0) a0 = o;
@@ -1063,6 +1065,23 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (e.w >= 16 && e.ow) for (let k = 2; k + 1 < N; k++) {
       if (Lf[k] > 5 && Lf[k] < e.w * .5 && Lf[k-1] - Lf[k] >= 4 && Lf[k+1] - Lf[k] >= 4 &&
           Mabs(R[k] - R[k+1]) < 1 && Mabs(R[k] - R[k-1]) < 1) Lf[k-1] = Lf[k+1] = Lf[k];
+    }
+    // A kerb on a parallel carriageway can be closer to a sample than
+    // its own kerb, especially beside a traffic island. Repair invalid
+    // cross sections as a pair, using both sides of the same neighbours.
+    // Only a separately mapped direction is expected to straddle its axis.
+    for (let i = 0, a = -1; i <= R.length; i++) {
+      if (i < R.length && (R[i]+Lf[i] < 2.45 || (e.ow || e.sep) &&
+          (R[i] < -.5 || Lf[i] < -.5 || R[i]+Lf[i] < Mmin(e.w*.55, 7)))) continue;
+      if (i > a+1) {
+        const b = i < R.length ? i : a, p = a < 0 ? b : a;
+        for (let k = a+1; k < i; k++) {
+          const t = (k-a)/(i-a);
+          R[k] = b < 0 ? e.w*.5 : R[p]*(1-t)+R[b]*t;
+          Lf[k] = b < 0 ? e.w*.5 : Lf[p]*(1-t)+Lf[b]*t;
+        }
+      }
+      a = i;
     }
     curbBudget -= N;
     const med = a => Array.from(a).sort((p, q) => p - q)[a.length >> 1];
@@ -3275,7 +3294,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   let apEid = -1e6;
   const apHP = { x: 0, y: 0, z: 0 }, apPO = { kind: 0, pk: 1, x: 0, y: 0, z: 0, ref: null };
   const apX = {
-    THREE, fleetRoot: () => globalThis.__game?.fleet?.root,
+    THREE, fleetTurn, fleetRoot: () => globalThis.__game?.fleet?.root,
     mkEdge: (c, w, pts) => mkEdge(--apEid, -1, -1, c, w, Float32Array.from(pts)), ways: (x, z, r) => streamer?.roadWaysAround ? streamer.roadWaysAround(x, z, r) : [],
     hit: (x, z, y, r) => (apHP.x = x, apHP.z = z, !!coll?.push?.(apHP, r, y)), road: (x, z) => !coll?.kindAt || coll.kindAt(x, z) === 1,
     st, get edges() { return edges; }, get nodes() { return nodes; }, get lights() { return lights; },
@@ -3372,7 +3391,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     return { kind, d: Mround(bd) };
   }
   return {
-    siren,
+    siren, prepareAutopilot: apLoad,
     root, graph, agents, parked, wanted, wantedSpec: WS, update, readyImpacts, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
     onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2

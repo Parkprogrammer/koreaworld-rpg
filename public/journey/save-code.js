@@ -1,6 +1,8 @@
 // 여정 저장 코드 (DOM 없음, node 테스트 가능): localStorage 'koreaCityStamps'(도장 저장 객체)를 짧은 글자 코드로 바꿔 다른 브라우저로 옮김. 네트워크 없음.
 // 코드: 'SWJ' + 판(1) + 방식('z' deflate-raw 압축, 'j' 압축 없음) + '.' + base64url(바이트) + '.' + CRC-32(원래 JSON, 16진 8자리)
 // 읽기: 모양, 판(더 새 판이면 거절), 크기, CRC(글자 하나만 틀려도 거절), JSON, 칸마다 모양 검사. 모르는 칸은 버리고 알려 줌(더 새 게임의 기록)
+import { activityFields } from './save-activities.js';
+
 export const VERSION = 1, PREFIX = 'SWJ', MAX_CODE = 300000, MAX_JSON = 1000000, MAX_ENTRIES = 5000, MAX_STR = 160;
 
 const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -16,22 +18,38 @@ async function pipe(bytes, Stream, limit = Infinity) {
 }
 export class SaveCodeError extends Error { constructor(code, detail = '') { super(`${code}${detail ? ': ' + detail : ''}`); this.code = code; } }
 
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const okKey = k => typeof k === 'string' && k.length > 0 && k.length <= MAX_STR && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+const okStr = v => typeof v === 'string' && v.length <= MAX_STR;
+const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const activities = activityFields({
+  maxEntries: MAX_ENTRIES, validKey: okKey, validString: okStr,
+  invalid(path) { throw new SaveCodeError('schema', path); },
+});
+
 // 칸 모양: stamp(이름 → 시각 수), count(이름 → 0 이상 수), quiz(이름 → -1|0|1), pass(이름 → [시각, 노선 글]), day(이름 → 날짜 글),
 // trips, tour, week, flag(1)
 export const SCHEMA = {
   cities: 'stamp', spots: 'stamp', food: 'stamp', photo: 'stamp', rail: 'stamp', view: 'stamp', sun: 'stamp', legend: 'stamp', metro: 'stamp', souv: 'stamp',
   post: 'count', quiz: 'quiz', pass: 'pass', mktv: 'day', festv: 'day', trips: 'trips', tour: 'tour', week: 'week', quizOff: 'flag',
+  ...Object.fromEntries(Object.keys(activities).map(k => [k, 'activity'])),
 };
-const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const okKey = k => typeof k === 'string' && k.length > 0 && k.length <= MAX_STR && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
-const okStr = v => typeof v === 'string' && v.length <= MAX_STR;
-const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 function mapOf(v, ok, path) {
   if (!isObj(v)) throw new SaveCodeError('schema', path);
   const ks = Object.keys(v); if (ks.length > MAX_ENTRIES) throw new SaveCodeError('schema', path + ' too many');
   const out = {}; for (const k of ks) { if (!okKey(k) || !ok(v[k])) throw new SaveCodeError('schema', `${path}.${k}`); out[k] = Array.isArray(v[k]) ? [...v[k]] : v[k]; }
   return out;
 }
+// Fixed records can gain fields in a newer client. Report omitted fields
+// before returning a normalized copy, including fields on a running tour.
+// Stamp and counter maps have user-defined keys and stay open-ended.
+function checkedRecord(raw, result, path, dropped) {
+  for (const key of Object.keys(raw)) {
+    if (!Object.hasOwn(result, key)) dropped.push(path + '.' + key);
+  }
+  return result;
+}
+
 const CHECK = {
   stamp: (v, p) => mapOf(v, num, p),
   count: (v, p) => mapOf(v, x => num(x) && x <= 1e6, p),
@@ -39,13 +57,13 @@ const CHECK = {
   pass: (v, p) => mapOf(v, x => Array.isArray(x) && x.length === 2 && num(x[0]) && okStr(x[1]), p),
   day: (v, p) => mapOf(v, okStr, p),
   flag: (v, p) => { if (v !== 1) throw new SaveCodeError('schema', p); return 1; },
-  trips(v, p) {
+  trips(v, p, dropped) {
     if (!isObj(v) || !num(v.km) || !num(v.n)) throw new SaveCodeError('schema', p);
     const at = v.at == null ? null : Array.isArray(v.at) && v.at.length === 3 && Number.isFinite(v.at[0]) && Number.isFinite(v.at[1]) && (v.at[2] === null || okStr(v.at[2])) ? [...v.at] : undefined;
     if (at === undefined) throw new SaveCodeError('schema', p + '.at');
-    return { km: v.km, n: v.n, at };
+    return checkedRecord(v, { km: v.km, n: v.n, at }, p, dropped);
   },
-  tour(v, p) {
+  tour(v, p, dropped) {
     if (!isObj(v)) throw new SaveCodeError('schema', p);
     const done = v.done == null ? {} : mapOf(v.done, num, p + '.done');
     let active = null;
@@ -53,14 +71,49 @@ const CHECK = {
       const a = v.active;
       if (!isObj(a) || !okStr(a.id) || !Array.isArray(a.got) || a.got.length > 20 || !a.got.every(i => Number.isInteger(i) && i >= 0 && i < 20)) throw new SaveCodeError('schema', p + '.active');
       active = { id: a.id, got: [...a.got] };
+      // Older v1 codes have indices only. Keep names when present so that a
+      // changed route can be reconciled by the same logic used on startup.
+      if (a.order !== undefined) {
+        const names = a.order;
+        if (!Array.isArray(names) || !names.length || names.length > 20 ||
+            !names.every(name => okStr(name) && name.length > 0) ||
+            new Set(names).size !== names.length || a.got.some(i => i >= names.length)) {
+          throw new SaveCodeError('schema', p + '.active.order');
+        }
+        active.order = [...names];
+      }
     }
-    return { active, done };
+    if (active) checkedRecord(v.active, active, p + '.active', dropped);
+    return checkedRecord(v, { active, done }, p, dropped);
   },
   week(v, p) {
-    if (!isObj(v) || !/^\d{4}-W\d{2}$/.test(v.key) || !Array.isArray(v.ids) || v.ids.length > 5 || !v.ids.every(okStr)) throw new SaveCodeError('schema', p);
+    if (!isObj(v) || !Object.keys(v).every(okKey) || typeof v.key !== 'string' || !/^\d{4}-W\d{2}$/.test(v.key) ||
+        !Array.isArray(v.ids) || v.ids.length > 5 || new Set(v.ids).size !== v.ids.length ||
+        !v.ids.every(id => okKey(id) && !Object.hasOwn(Object.prototype, id))) {
+      throw new SaveCodeError('schema', p);
+    }
     // 안쪽(진행, 과제별 기록)은 JSON 으로 다시 만들어 깊은 복사(크기는 위에서 이미 막음)
     const w = JSON.parse(JSON.stringify(v));
     for (const k of ['base', 'keys', 'val', 'done', 'sub']) if (w[k] != null && !isObj(w[k])) throw new SaveCodeError('schema', `${p}.${k}`);
+    for (const k of ['base', 'val', 'done']) {
+      if (w[k] != null) w[k] = mapOf(w[k], num, p + '.' + k);
+    }
+    if (w.keys != null) {
+      w.keys = mapOf(w.keys, list => Array.isArray(list) &&
+        list.length <= MAX_ENTRIES && list.every(okStr) && new Set(list).size === list.length, p + '.keys');
+    }
+    // The weekly collectors run on the same records as the lifetime
+    // versions. Check their known shapes and retain future task payloads.
+    if (w.sub != null) {
+      for (const [id, field] of [['bus', 'pass'], ['sun', 'sun'], ['metro', 'metro']]) {
+        const sub = w.sub[id];
+        if (sub == null) continue;
+        if (!isObj(sub)) throw new SaveCodeError('schema', p + '.sub.' + id);
+        if (sub[field] != null) sub[field] = CHECK[SCHEMA[field]](sub[field], p + '.sub.' + id + '.' + field);
+      }
+    }
+    if (w.all != null && !num(w.all)) throw new SaveCodeError('schema', p + '.all');
+    if (w.city != null && !okStr(w.city)) throw new SaveCodeError('schema', p + '.city');
     return w;
   },
 };
@@ -71,7 +124,7 @@ export function validate(obj) {
   const data = {}, dropped = [];
   for (const k of Object.keys(obj)) {
     if (!Object.hasOwn(SCHEMA, k)) { dropped.push(k); continue; }
-    data[k] = CHECK[SCHEMA[k]](obj[k], k);
+    data[k] = SCHEMA[k] === 'activity' ? activities[k].read(obj[k], k) : CHECK[SCHEMA[k]](obj[k], k, dropped);
   }
   return { data, dropped };
 }
@@ -80,7 +133,9 @@ export async function encode(saved, { compress = typeof CompressionStream === 'f
   const { data } = validate(saved), json = JSON.stringify(data), raw = enc(json);
   if (raw.length > MAX_JSON) throw new SaveCodeError('size');
   const body = compress ? await pipe(raw, CompressionStream) : raw;
-  return `${PREFIX}${VERSION}${compress ? 'z' : 'j'}.${b64u(body)}.${crc32(raw).toString(16).padStart(8, '0')}`;
+  const code = `${PREFIX}${VERSION}${compress ? 'z' : 'j'}.${b64u(body)}.${crc32(raw).toString(16).padStart(8, '0')}`;
+  if (code.length > MAX_CODE) throw new SaveCodeError('size');
+  return code;
 }
 
 export async function decode(code) {
@@ -102,31 +157,83 @@ export async function decode(code) {
   return { ...validate(obj), version: Number(m[1]) };
 }
 
+// Weekly counters are deltas from lifetime totals. Combining devices changes
+// those totals even while standing still. Carry the selected task's progress
+// across that change without turning older trips or postcards into new ones.
+function totalFor(data, id) {
+  if (id === 'trips') return data.trips?.km;
+  if (id === 'post' && data.post) return Object.values(data.post).reduce((sum, n) => sum + n, 0);
+}
+
+function progress(data, id) {
+  const w = data.week, total = totalFor(data, id);
+  const pending = total != null && w.base?.[id] != null ? total - w.base[id] : 0;
+  const value = w.val?.[id] ?? 0;
+  return id === 'trips' || id === 'post' ? Math.max(value, pending) : Math.max(value, w.keys?.[id]?.length ?? 0);
+}
+
+function mergeWeek(local, incoming, merged) {
+  const a = local.week, b = incoming.week;
+  const completed = w => w.ids.filter(id => w.done?.[id]).length;
+  const useIncoming = !a || (b && (b.key > a.key || (b.key === a.key && completed(b) > completed(a))));
+  const primary = useIncoming ? incoming : local, other = useIncoming ? local : incoming;
+  const w = primary.week, alt = other.week;
+  const same = alt && alt.key === w.key && w.ids.length === alt.ids.length &&
+    w.ids.every(id => alt.ids.includes(id)) && (!w.ids.includes('bus') || w.city === alt.city);
+  const out = { ...w };
+  if (same && alt.all && !w.all) out.all = alt.all;
+  for (const id of w.ids) {
+    // Use a real snapshot of each task. Combining partial key lists could
+    // invent a completion, or separate the collector state from its keys.
+    let source = primary;
+    if (same && !w.done?.[id] && (alt.done?.[id] || progress(other, id) > progress(primary, id))) {
+      source = other;
+      for (const k of ['done', 'keys', 'sub', 'val', 'base']) {
+        if (!out[k] && !alt[k]) continue;
+        out[k] = { ...out[k] };
+        if (Object.hasOwn(alt[k] || {}, id)) out[k][id] = alt[k][id];
+        else delete out[k][id];
+      }
+    }
+    const total = totalFor(merged, id);
+    if (total == null || (total === totalFor(source, id) && out.base?.[id] != null)) continue;
+    if (out.base?.[id] == null && out.val?.[id] == null) continue;
+    out.base = { ...out.base, [id]: Math.max(0, total - progress(source, id)) };
+  }
+  return out;
+}
+
 // 합치기: 두 기록을 잃지 않게. 도장은 이른 시각, 횟수,거리는 큰 값, 퀴즈는 맞힘 > 틀림 > 넘김, 날짜 기록,진행 중 투어는 지금 것 먼저,
-// 주간 도전은 더 나중 주(같은 주면 끝낸 과제가 많은 쪽)
+// 주간 도전은 더 나중 주, 같은 과제면 완료 기록과 과제별 진행을 유지
 export function merge(local, inc) {
-  const out = validate(local).data, I = inc;
-  const minMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = k in o ? Math.min(o[k], b[k]) : b[k]; return o; };
-  const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = k in o ? Math.max(o[k], b[k]) : b[k]; return o; };
+  const L = validate(local).data, I = validate(inc).data, out = { ...L };
+  const minMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Object.hasOwn(o, k) ? Math.min(o[k], b[k]) : b[k]; return o; };
+  const maxMap = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Object.hasOwn(o, k) ? Math.max(o[k], b[k]) : b[k]; return o; };
   for (const k of Object.keys(I)) {
+    if (k === 'week') continue; // Requires the final counters, regardless of field order.
     const kind = SCHEMA[k], a = out[k], b = I[k];
     if (a == null) { out[k] = b; continue; }
-    if (kind === 'stamp') out[k] = minMap(a, b);
+    if (kind === 'activity') out[k] = activities[k].merge(a, b);
+    else if (kind === 'stamp') out[k] = minMap(a, b);
     else if (kind === 'count' || kind === 'quiz') out[k] = maxMap(a, b);
-    else if (kind === 'pass') { const o = { ...a }; for (const c in b) if (!(c in o) || b[c][0] < o[c][0]) o[c] = b[c]; out[k] = o; }
+    else if (kind === 'pass') { const o = { ...a }; for (const c in b) if (!Object.hasOwn(o, c) || b[c][0] < o[c][0]) o[c] = b[c]; out[k] = o; }
     else if (kind === 'day') out[k] = { ...b, ...a };
     else if (kind === 'flag') out[k] = 1;
     else if (kind === 'trips') out[k] = { km: Math.max(a.km, b.km), n: Math.max(a.n, b.n), at: a.at ?? b.at };
     else if (kind === 'tour') out[k] = { active: a.active ?? b.active, done: maxMap(a.done, b.done) };
-    else if (kind === 'week') { const da = Object.keys(a.done || {}).length, db = Object.keys(b.done || {}).length; out[k] = b.key > a.key || (b.key === a.key && db > da) ? b : a; }
   }
-  return out;
+  if (L.week || I.week) out.week = mergeWeek(L, I, out);
+  // Two individually valid maps may exceed the per-field limit together.
+  return validate(out).data;
 }
 
 // 저장 객체를 그 자리에서 바꿈: 여러 기능이 안쪽 객체(saved.cities 등)를 붙잡고 있으므로 안쪽 객체는 비우고 다시 채움(참조 그대로)
 export function applyInPlace(saved, next) {
   for (const k of Object.keys(SCHEMA)) {
     const a = saved[k], b = next[k];
+    // Original v1 exports had no activity fields. Their absence cannot
+    // wipe newer progress or empty the maps held by a running minigame.
+    if (a === b || (b === undefined && SCHEMA[k] === 'activity')) continue;
     if (b === undefined) { if (isObj(a)) { for (const x of Object.keys(a)) delete a[x]; } else delete saved[k]; continue; }
     if (isObj(a) && isObj(b)) { for (const x of Object.keys(a)) delete a[x]; Object.assign(a, b); }
     else saved[k] = b;

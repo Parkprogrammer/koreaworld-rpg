@@ -62,6 +62,10 @@ The Encyclopedia of Korean Culture gives a height of 60 m, a 50 by 36.1 m base, 
 
 The mapped main building and neighbouring parts anchor two rows of nine columns and a four-faced clock on a 41 m tower. Side, platform, rooftop and night views show the pediments, hall windows, steel canopy and station lettering. Step heights, rear doors, roof member spacing and light intensity are estimates.
 
+[2014년 역 앞](https://commons.wikimedia.org/?curid=31721114)과 [2018년 역 앞](https://commons.wikimedia.org/?curid=99548530)을 보고 초록 차체의 주황 띠, 흰 지붕등과 앞 범퍼를 그렸다. [고려항공 사무소 앞](https://commons.wikimedia.org/?curid=31720921)에서도 밝은 차체 옆면의 바둑판 무늬와 두 가지 색으로 칠한 택시를 함께 볼 수 있다. 차종, 글씨와 광장에 세운 세 대의 위치는 추정했다. 지도에서 승강장 위치를 확인하지 못해 보행로와 차도 사이를 골랐다.
+
+Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
+
 ### 인민대학습당 / Grand People's Study House
 
 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0046889)에 기록된 길이 190.4m, 너비 150.8m, 높이 63.6m와 [건물 외곽](https://www.openstreetmap.org/way/594224301)을 기준으로 했다. [정면](https://commons.wikimedia.org/?curid=31660383), [분수공원 쪽](https://commons.wikimedia.org/?curid=42597235), [높은 시점](https://commons.wikimedia.org/?curid=131748949), [계단](https://commons.wikimedia.org/?curid=99516253), [현관과 익랑](https://commons.wikimedia.org/?curid=99516254), [야경](https://commons.wikimedia.org/?curid=57298542)에서 녹색 지붕의 단차, 주랑과 좌우 시계를 대조했다. 서쪽 출입구와 지붕 접합부, 계단 폭과 단차는 추정했다.
@@ -124,8 +128,15 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | 두루미의 검은 목과 흰 뒷목, 먹이 찾는 자세 / Black throat, white nape and foraging | [1](https://commons.wikimedia.org/?curid=88964465), [2](https://commons.wikimedia.org/?curid=144209821), [3](https://commons.wikimedia.org/?curid=63266486), [4](https://commons.wikimedia.org/?curid=19059007), [5](https://commons.wikimedia.org/?curid=109826775), [6](https://commons.wikimedia.org/?curid=109826777) |
 | 두루미의 날개깃과 비행 중 뻗은 다리 / White primaries, dark secondaries and trailing legs | [1](https://commons.wikimedia.org/?curid=157261866), [2](https://commons.wikimedia.org/?curid=157261297), [3](https://commons.wikimedia.org/?curid=157259558) |
 | 재두루미의 연회색 날개와 붉은 얼굴 / Silvery wing coverts and red facial patch | [1](https://commons.wikimedia.org/?curid=117866459), [2](https://commons.wikimedia.org/?curid=177431379), [3](https://commons.wikimedia.org/?curid=44289635) |
+| 왜가리의 옆모습, 검은 눈썹깃과 가슴 줄무늬 / Grey heron profile, black crest and breast streaks | [1](https://commons.wikimedia.org/?curid=155288122), [2](https://commons.wikimedia.org/?curid=141431141), [3](https://commons.wikimedia.org/?curid=71587902) |
+| 얕은 물에서의 자세와 돌, 물가의 풀 / Shallows, stones, bank plants and stance | [1](https://commons.wikimedia.org/?curid=155193419), [2](https://commons.wikimedia.org/?curid=42534541), [3](https://commons.wikimedia.org/?curid=108112611) |
+| 왜가리 날개의 회색 덮깃과 검은 깃 끝, 비행 자세 / Grey coverts, dark flight feathers and flight posture | [1](https://commons.wikimedia.org/?curid=51995455), [2](https://commons.wikimedia.org/?curid=51912164), [3](https://commons.wikimedia.org/?curid=73792044) |
 | 산양의 목덜미와 앞다리 무늬, 뿔과 귀 / Coat markings, horns and ears on a long-tailed goral | [1](https://commons.wikimedia.org/?curid=70048693), [2](https://commons.wikimedia.org/?curid=70048692), [3](https://commons.wikimedia.org/?curid=70048694) |
 | 산양의 풀 뜯는 자세 / Lowered neck while browsing | [1](https://commons.wikimedia.org/?curid=1285959) |
+
+왜가리는 부산의 연못과 안산 갈대습지 등 한반도 여러 물가에서 찍은 사진을 참고했다. 이 사진들은 새의 생김새와 자세를 보여 준다. 서부 초소의 작은 물웅덩이와 새의 출현은 게임에서 만든 장면이다.
+
+Photographs taken at ponds and streams, including a pond in Busan and reed wetlands in Ansan, guide the bird's shape and posture. The pool at the fictional western post and the visit of this bird are illustrative. The photographs do not document a sighting there.
 
 [유네스코 강원생태평화 생물권보전지역](https://www.unesco.org/en/mab/gangwon-eco-peace)의 동부 산악 지형 설명을 참고했다. 산양은 [동물다양성정보망](https://animaldiversity.org/accounts/Naemorhedus_caudatus/)이 소개한 어깨높이 55~80cm 범위에서 약 73cm로 그렸다. 국립생태원에서 찍은 사진에서는 뿔의 마디와 목의 흰 털, 발굽 위의 밝은 털을 살폈다. 바위와 산양이 고개를 돌리는 거리는 연출이다.
 
@@ -187,6 +198,20 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 | 신호봉을 들어 올린 자세 / Raised baton | [Commons 57298497](https://commons.wikimedia.org/?curid=57298497) |
 | 팔을 뻗은 자세 / Extended arm | [Commons 57298493](https://commons.wikimedia.org/?curid=57298493) |
 | 도로 가장자리 보도에서의 자세 / Posture on the pavement beside a road | [Commons 21298460](https://commons.wikimedia.org/?curid=21298460) |
+
+<a id="exhibition-stall"></a>
+
+### 평양 전람회장의 간식 매대 / Pyongyang trade fair stalls
+
+| 관찰한 부분 / Features | 2014년 9월 사진 / September 2014 photographs |
+| --- | --- |
+| 천막 끝단, 세 칸 진열장과 뒤 선반, 두 판매원의 차림, 오른쪽 손수레 / Scalloped edge, cases, shelves, clothing and trolley | [매대 / Counter](https://commons.wikimedia.org/?curid=36440020) |
+| 이동식 천막, 탁자와 컵 / Temporary canopies, tables and cups | [1](https://commons.wikimedia.org/?curid=36440024), [2](https://commons.wikimedia.org/?curid=36440008) |
+| 전시관과 앞뜰, 은빛 구가 있는 전자공업관과 야외 전시의 관계 / Grounds, outdoor displays and the silver sphere | [1](https://commons.wikimedia.org/?curid=36440022), [2](https://commons.wikimedia.org/?curid=36440023), [3](https://commons.wikimedia.org/?curid=36440026) |
+
+사진은 3대혁명전시관에서 열린 제10차 평양가을철국제상품전람회 당시 모습이다. 사진에 나온 매대의 정확한 위치는 확인되지 않았다. 게임에서는 [전자공업관](https://www.openstreetmap.org/way/42416733) 앞뜰의 계단과 경사로, 보행로를 피해 배치했다. 색과 포장, 동작은 직접 만들었다.
+
+These photographs show the tenth autumn trade fair at the Three Revolutions Exhibition. The exact location of the counter is unknown. The game places it on the [Electronics Hall](https://www.openstreetmap.org/way/42416733) forecourt, clear of the stairs, ramps and footpaths. Colours, packaging and gestures are original interpretations.
 
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling

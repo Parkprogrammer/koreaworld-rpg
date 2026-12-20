@@ -10,7 +10,7 @@ import { snapshot, importJourney, exportJourney, simulateDay } from './bridge.mj
 const sample = JSON.parse(readFileSync(new URL('beon.json', import.meta.url)));
 const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/sun-times.js', '/lib/shop-hours.js',
   '/economy/job-rules.js', '/economy/job-shift.js', '/npc/leisure-places.js', '/lib/meal-options.js', '/data/city-interact.json',
-  '/journey/skip-core.js', '/journey/save-code.js', '/economy/econ-core.js', '/economy/economy.js', '/data/citizens/capacity.bin',
+  '/journey/skip-core.js', '/journey/save-code.js', '/journey/save-activities.js', '/economy/econ-core.js', '/economy/economy.js', '/data/citizens/capacity.bin',
   '/data/economy/base.json', '/data/economy/national.json', '/data/economy/chunks.bin']);
 const origin = 'https://ko-op.test';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -98,8 +98,23 @@ try {
     assert.equal(gravity, 9.81);
   }
   console.log('[PASS] Chromium and PC,', inputs.length, 'stone throws including rough water and records');
-  const code = await page.evaluate(async ts => (await import('/journey/save-code.js')).encode({ cities: { seoul: ts } }), sample.utcMs);
+  const journey = {
+    cities: { seoul: sample.utcMs },
+    tour: {
+      active: { id: '대구', order: ['칠성시장', '서문시장', '두류공원'], got: [2, 0] },
+      done: {},
+    },
+    trips: { n: 2, km: 85.3, at: [120, -300, '대구'] },
+    skips: { best: { 대구: 7 }, throws: 11 },
+    railKm: { km: 321.4, n: 2 },
+    fish: { casts: 4, log: { 붕어: { n: 2, best: 28, first: sample.utcMs, city: '대구' } } },
+  };
+  const code = await page.evaluate(async data => {
+    const { encode } = await import('/journey/save-code.js');
+    return encode(data);
+  }, journey);
   const record = await importJourney(code);
+  assert.deepEqual(record.journey, journey);
   record.journey.spots = { ui: sample.utcMs };
   const back = await page.evaluate(async code => (await import('/journey/save-code.js')).decode(code), await exportJourney(record));
   assert.deepEqual(back.data, record.journey);

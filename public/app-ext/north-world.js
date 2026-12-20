@@ -749,6 +749,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return {watch,clear};
   }
+  const fair=streetFigure('electronicsHall',p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
+  },'north-fair.js','fair-stall','exhibition',9,17.5,true);
   const garden=streetFigure('mansuFountainPark',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-40.521346*c-26.476198*s,p.z-40.521346*s+26.476198*c];
@@ -871,6 +875,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
           shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
+          postWind:paint?.postWind,
         });
       }).catch(e=>{
         if(d.task===task) {
@@ -914,6 +919,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      fair?.clear();
       garden?.clear();
       corner?.clear();
       for(const person of anglers)person?.clear();
@@ -982,6 +988,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       shelters?.watch(pos,light);
+      fair?.watch(pos,light,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       for(const person of anglers)person?.watch(pos,light,collider);

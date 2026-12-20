@@ -78,6 +78,22 @@ export function laneNeighbors(X, tOff, x, z, fx, fz, sp) {
   return [f, b];
 }
 
+// A pass holds the adjacent lane for 45 m. Leave room for the return
+// before turning, including when a short link splits the junction in two.
+const PASS_HOLD = 45;
+export function passBeforeTurn(turn, direction, remaining, speed) {
+  if (!turn || (turn === 1 ? direction < 0 : direction > 0)) return true;
+  return remaining > PASS_HOLD + Math.max(18, 3.5 * speed + 3);
+}
+
+// Distance needed to match the target lane's speed without crossing
+// the standstill gap. Even a mandatory move must clear the queue ahead.
+const B_SAFE = 3;
+export function mergeFrontGap(speed, ahead) {
+  const closing = Math.max(0, speed - ahead);
+  return 1.5 + closing * closing / (2 * B_SAFE);
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
@@ -610,12 +626,12 @@ export function createAutopilot(X) {
   const idm = (v, vl, gap, v0) => { const ss = S0 + max(0, v * T_GAP + v * (v - vl) / (2 * sqrt(A_MAX * B_COMF))); return A_MAX * (1 - (v / max(0.1, v0)) ** 4 - (gap < 1e8 ? (ss / max(0.1, gap)) ** 2 : 0)); };
   // MOBIL(Kesting, Treiber, Helbing 2007) 차로 변경 판단. 안전: 옮긴 뒤 새 뒤차가 B_SAFE보다 세게 밟지 않고 앞뒤 간격이 남는다.
   // 이득: 내 가속 이득 + 공손함 p x (새 뒤차 손해 + 옛 뒤차 이득) > 문턱. 꼭 가야 하는 차로(회전,도착)는 안전만 본다.
-  const B_SAFE = 3, POLITE = 0.3, A_TH = 0.25;
+  const POLITE = 0.3, A_TH = 0.25;
   // force: 차도 밖이나 버스전용 차로처럼 있어선 안 될 차로에서 나오는 변경. 실제 끼어들기처럼 뒤차가 조금 더 세게(4.5 m/s2까지) 줄이게 둔다.
   function mobil(tOff, x, z, fx, fz, v, sp, v0, must, cur, force) {
     const [f, b] = laneNeighbors(X, tOff, x, z, fx, fz, sp);
     if (force) AP.mg = b && b[0] < 1.5 && b[0] > -(sp.length || 4.6) ? { v: b[1], s: AP.s } : null;
-    if (f && f[0] < 1.5 || b && b[0] < 1.5) return false;
+    if (f && f[0] < mergeFrontGap(v, f[1]) || b && b[0] < 1.5) return false;
     const bNew = b ? idm(b[1], v, b[0], b[2].maxSpeed || v0) : 0;
     if (bNew < -B_SAFE * (force ? 1.5 : 1)) return false;
     if (must) return true;
@@ -623,9 +639,18 @@ export function createAutopilot(X) {
     const bOld = b ? idm(b[1], f ? f[1] : b[1], b[0] + (f ? f[0] + sp.length : 1e9), b[2].maxSpeed || v0) : 0;
     return aNew - aOld + POLITE * (bNew - bOld) > A_TH;
   }
-  // 방향지시등: 내 차 모형 네 귀퉁이에 호박색 등(차 모형에는 등 부품이 없다). 모형 뼈대(fleet root) 자식 순서는 건드리지 않게 장면에 따로 두고 행렬만 따라간다.
+  // 택시는 기존 렌즈를 직접 밝힌다. 나머지 차종은 차체 모서리의 보조등을 쓴다.
   let LB = null;
   function lamps(sig, t) {
+    const on = sig && (t * 3) % 2 < 1.2;
+    if (X.fleetTurn) {
+      const taxi = X.st.car.id === 'sedan_mid';
+      X.fleetTurn.value = taxi && on ? sig : 0;
+      if (taxi) {
+        if (LB) LB.g.visible = false;
+        return;
+      }
+    }
     const R = X.fleetRoot?.(), T = X.THREE;
     if (!R || !R.parent || !T) return;
     const m = R.children[R.children.length - 1];
@@ -640,7 +665,6 @@ export function createAutopilot(X) {
       for (const [x, z, a] of [[cx - hx, bb.min.z + 0.02, L], [cx - hx, bb.max.z - 0.02, L], [cx + hx, bb.min.z + 0.02, Rr], [cx + hx, bb.max.z - 0.02, Rr]]) { const k = new T.Mesh(geo, mat); k.position.set(x, y, z); g.add(k); a.push(k); }
       g.matrixAutoUpdate = false; R.parent.add(g); LB = { g, m, L, R: Rr };
     }
-    const on = sig && (t * 3) % 2 < 1.2;
     LB.g.visible = !!(R.visible && on);
     if (LB.g.visible) { LB.g.matrix.copy(R.matrixWorld); for (const k of LB.L) k.visible = sig !== 2; for (const k of LB.R) k.visible = sig !== 1; }
   }
@@ -922,7 +946,14 @@ export function createAutopilot(X) {
         if (lo < 0 && need > 0 && need <= room) AP.nud = [need, AP.s + lead[0] + len + 12];
       }
       if (AP.lvT > 4 && !AP.ov && nL > 1) {
-        for (const l of [AP.lane - 1, AP.lane + 1]) if (l >= 0 && l < nL && canPass(e, l) && mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: AP.s }; AP.lane = l; break; }
+        const next = E(AP.k + 1);
+        const turn = turnAt(AP.k) || (next && next.L - OFF(AP.k + 1) < 70 && turnAt(AP.k + 1));
+        for (const l of [AP.lane - 1, AP.lane + 1]) {
+          if (l < 0 || l >= nL || !passBeforeTurn(turn, l - AP.lane, rem, spd) || !canPass(e, l)) continue;
+          if (mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) {
+            AP.ov = { l, s: AP.s }; AP.lane = l; break;
+          }
+        }
       }
       // 서로 기다림: 앞차가 나 때문에(내 차를 보고) 서 있고 나도 그 차 때문에 4초 넘게 서 있으면 내가 뒤로 조금 물러나 길을 내준다.
       if (o.kind === 0 && o.ref._who === 3 && om[1] < 0.3 && spd < 0.3 && !AP.rv) { if ((AP.mwT = (AP.mwT || 0) + dt) > 4) { AP.mwT = 0; AP.rv = { x: c.pos.x, z: c.pos.z, t: 0 }; } } else AP.mwT = 0;
@@ -986,7 +1017,7 @@ export function createAutopilot(X) {
     if (AP.ov && AP.ov.s < -1e8) { const w = wantLane(AP.k); if (w !== AP.ov.l && (AP.wm || AP.s > AP.ov.s0 + 200)) AP.ov = null; }
     // 비켜 간 차로가 그려진 차도 밖(laneRange 밖)이면 장애물을 지나자마자(차 길이와 여유 15 m) 놓고 바로 돌아간다.
     // 예전에는 45 m를 그 차로로 달린 뒤에도 옆 차로 틈을 기다리며 중앙 쪽 차도 밖에 100 m 넘게 머물렀다(종로3가 229).
-    if (AP.ov && AP.ov.s > -1e8 && AP.s > AP.ov.s + (AP.ov.st && fitLane(e, AP.ov.l) !== AP.ov.l ? 15 : 45)) AP.ov = null;
+    if (AP.ov && AP.ov.s > -1e8 && AP.s > AP.ov.s + (AP.ov.st && fitLane(e, AP.ov.l) !== AP.ov.l ? 15 : PASS_HOLD)) AP.ov = null;
     if (AP.nud && AP.s > AP.nud[1]) AP.nud = null;
     // --- IDM: 자유 주행 항 + 앞 대상마다 간격 항, 가장 작은 가속도
     // 희망 속도보다 빠르면 IIDM(Treiber, Kesting 2013)처럼 편안한 감속 B_COMF 안에서 줄인다(원래 IDM의 (v/v0)^4는 급제동이 된다).
@@ -1038,5 +1069,5 @@ export function createAutopilot(X) {
     signal(e, rem, spd, dt);
     c.ai.st = steer; c.ai.a = min(1, acc); c.ai.b = brk;
   }
-  return { set, update, nbrs, X, laneRange, busOf, idle() { if (LB?.g.visible) LB.g.visible = false; AP.sig = 0; }, get on() { return AP.on; }, AP };
+  return { set, update, nbrs, X, laneRange, busOf, idle() { if (X.fleetTurn) X.fleetTurn.value = 0; if (LB?.g.visible) LB.g.visible = false; AP.sig = 0; }, get on() { return AP.on; }, AP };
 }

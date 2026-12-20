@@ -6,13 +6,15 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { encodeTexture, texturePack } from '../tools/pc/ue-textures.mjs';
 import { NodeIO } from '@gltf-transform/core';
+import { surfaceAt, shoreChannels } from '../tools/pc/surface.mjs';
 import { throwStone } from '../tools/pc/stone.mjs';
 import { catalog, inspect, resolveAsset } from '../tools/pc/catalog.mjs';
 import { authoredVariant, encodeMesh, toUE } from '../tools/pc/unreal.mjs';
 import { toEditor, fromEditor } from '../tools/pc/layout.mjs';
 import { webCandidate } from '../tools/pc/convert.mjs';
 import { exportJourney, importJourney, snapshot, simulateDay } from '../tools/pc/bridge.mjs';
-import { decode, encode } from '../public/journey/save-code.js';
+import { deflateRawSync } from 'node:zlib';
+import { crc32, decode, encode } from '../public/journey/save-code.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
 const input = JSON.parse(read('tools/pc/beon.json'));
@@ -47,10 +49,38 @@ assert.equal(newYear.samples[47].kst.hour, 23.5);
 assert.equal(newYear.alternativeEconomy.minWage, 11500);
 assert.deepEqual(newYear.residents.map(r => r.id), weekday.residents.map(r => r.id));
 assert.throws(() => simulateDay(input, area, 0.25), /invalid/);
-const stamps = { cities: { seoul: input.utcMs }, quiz: { river: 1 } };
+const stamps = {
+  cities: { seoul: input.utcMs }, quiz: { river: 1 },
+  tour: {
+    active: { id: '광주', got: [2, 0], order: ['사직공원', '대인시장', '말바우시장'] },
+    done: { 대구: input.utcMs },
+  },
+};
 for (const compress of [true, false]) {
+  // A newer client can add an SWJ1 field the current writer cannot emit.
+  // Build that wire record independently so normalization cannot hide it.
+  const next = {
+    trips: { km: 42, n: 2, legs: ['서울', '대전'] },
+    tour: { ...stamps.tour, mode: 'reverse', active: { ...stamps.tour.active, nextVisit: 3 } },
+  };
+  const bytes = Buffer.from(JSON.stringify(next));
+  const body = compress ? deflateRawSync(bytes) : bytes;
+  const code = 'SWJ1' + (compress ? 'z' : 'j') + '.' + body.toString('base64url') +
+    '.' + crc32(bytes).toString(16).padStart(8, '0');
+  const web = await decode(code);
+  assert.deepEqual(web.data.tour, stamps.tour);
+  assert.deepEqual(web.data.trips, { km: 42, n: 2, at: null });
+  assert.deepEqual(web.dropped.sort(), ['tour.active.nextVisit', 'tour.mode', 'trips.legs']);
+  await assert.rejects(importJourney(code), /unsupported journey fields.*trips\.legs/);
   const imported = await importJourney(await encode(stamps, { compress }));
   assert.deepEqual(imported.journey, stamps);
+  const route = imported.journey.tour.active;
+  await assert.rejects(exportJourney({
+    ...imported, journey: { tour: { active: { ...route, future: true } } },
+  }), /unsupported/);
+  await assert.rejects(exportJourney({
+    ...imported, journey: { tour: { active: { ...route, order: ['사직공원'] } } },
+  }), /schema/);
   imported.journey.spots = { ui: input.utcMs };
   assert.deepEqual((await decode(await exportJourney(imported))).data, imported.journey);
   await assert.rejects(exportJourney({ ...imported, journey: { future: {} } }), /unsupported/);
@@ -58,6 +88,22 @@ for (const compress of [true, false]) {
   await assert.rejects(exportJourney({ ...imported, journey: { trips: { km: 2, n: 1, future: 1 } } }), /unsupported/);
 }
 await assert.rejects(importJourney('SWJ3j.e30.00000000'), /version/);
+
+// The grade break is on the a-d diagonal. At a negative tile boundary
+// the last point must remain valid. Outside the actual triangles stays dry.
+const slope = { pos: [0,0,-10, 10,5,-10, 0,3,0, 10,0,0], idx: [0,2,3, 0,3,1] };
+const at = surfaceAt(slope);
+assert.equal(at(10, 0), 0);
+assert.equal(at(5, -5), 0);
+assert.equal(at(5, 0), 1.5);
+assert.equal(at(10, -5), 2.5);
+assert.equal(at(10.01, 0), null);
+const lake = { pos: [0,1,-10, 10,1,-10, 5,1,-5], idx: [0,2,1] };
+const projected = shoreChannels({ ...slope, lake });
+assert.deepEqual([...projected.land], [1,1, -4,1, -2,0, -2,0]);
+assert.deepEqual([...projected.stream], [1,1, -4,1, 1,1]);
+assert.deepEqual(shoreChannels(slope), {});
+assert.throws(() => surfaceAt({ pos: [0,0,0], idx: [0,1,2] }), /triangle/);
 
 const profile = { place: 'seoul', origin: [318, 30, 410], direction: [0, 0, -1], spacing: 1, surface: Array(55).fill(30) };
 const launch = throwStone(profile, 600, 999999, 4, 2);
