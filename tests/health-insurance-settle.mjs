@@ -14,6 +14,6 @@ assert.ok(Math.abs(ex / 4000 - .62) < .03 && Math.abs(rf / 4000 - .21) < .03, `s
 { let seed = 0; while (!(hiSettle(G, 'r' + seed, 2027, 4) > 0)) seed++; assert.equal(hiSettle(G, 'r' + seed, 2027, 5), 0, 'refund once in April'); }
 assert.equal(hiSettle(0, 'x', 2027, 4), 0); assert.equal(HI_SETTLE.split, 10);
 const body = fs.readFileSync('public/god/body.js', 'utf8'), ph = fs.readFileSync('public/phone/phone.js', 'utf8');
-assert.match(body, /const hi = job && month \? hiSettle\(/); assert.match(body, /\+ hiSettle\(gross, n\.uuid \|\| n\.name \|\| '', kd\(t\)\.y, kd\(t\)\.m \+ 1\)/);
+assert.match(body, /const hi = wj && month \? hiSettle\(/); assert.match(body, /\+ hiSettle\(gross, n\.uuid \|\| n\.name \|\| '', kd\(t\)\.y, kd\(t\)\.m \+ 1\)/);
 assert.match(ph, /\['hi', 'payHi'\]/); assert.match(ph, /k === 'hi' \? 'payHiOut'/);
 console.log('[PASS] health insurance settlement: April refunds and ten installments');

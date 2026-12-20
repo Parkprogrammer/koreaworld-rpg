@@ -27,7 +27,7 @@ from nationsim import population, regions  # noqa: E402
 from nationsim.backend import Backend  # noqa: E402
 from nationsim.clock import WorldClock  # noqa: E402
 from nationsim.engine import Engine  # noqa: E402
-from nationsim.fanout import raise_nofile  # noqa: E402
+from nationsim.fanout import raise_nofile, stop_on_stdin_close  # noqa: E402
 from nationsim.server import LiveServer, TileHub  # noqa: E402
 
 
@@ -39,6 +39,7 @@ def build_args(argv=None):
     ap.add_argument("--tick", type=float, default=0.5, help="real seconds between simulation steps")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--stop-on-stdin-close", action="store_true", help="stop when a supervising process closes stdin")
     ap.add_argument("--backend", default="auto")
     ap.add_argument("--device", default=None)
     ap.add_argument("--max-records", type=int, default=4096)
@@ -140,6 +141,8 @@ def main(argv=None):
         srv = LiveServer(hub, **kw)
 
     def ready(port):
+        if a.stop_on_stdin_close:
+            stop_on_stdin_close(srv.stop)
         print(f"nationsim listening ws://{a.host}:{port} agents={a.agents} backend={hub.engine.B} "
               f"build_s={build_s:.2f}", flush=True)
 
