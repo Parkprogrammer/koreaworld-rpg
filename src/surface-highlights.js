@@ -404,30 +404,40 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     return;
   }
   const ganghwa = id === 'ganghwa-bugeunri-dolmen' && m.name === 'ganghwa_dolmen_panel';
-  if (ganghwa || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+  const gochang = id === 'gochang-dolmen-park' && m.name === 'gochang_panel';
+  if (ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+    if (gochang) m.defines.GOCHANG = 1;
     if (ganghwa) m.defines.GANGHWA = 1;
     m.metalness = 0;
     m.roughness = .96;
     m.userData.receiveShadow = true;
-    if (ganghwa) m.emissive.setRGB(.75, .54, .3);
+    if (gochang) m.emissive.setRGB(.65, .45, .23);
+    else if (ganghwa) m.emissive.setRGB(.75, .54, .3);
     else m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
       const hook = '#include <emissivemap_fragment>';
       // Reuse the stone grain hash. The fourth component confines stronger
       // weathering to the cap, leaving the rail and paths unchanged.
-      const point = 'varying vec4 vPark;\n';
+      const point = 'varying vec4 vPark;\nvarying vec3 vParkNormal;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         `#include <begin_vertex>
-#ifdef GANGHWA
-        vPark = vec4(position, 0.);
+        // These parks use millimetre mesh nodes. Older cached copies
+        // use metres. Keep the lights and grit local under model rotation.
+        float metres = length(modelMatrix[0].xyz) < .01 ? .001 : 1.;
+        vPark.xyz = position * metres;
+        vParkNormal = normal;
+#if defined(GANGHWA) || defined(GOCHANG)
+        vPark.w = 0.;
 #else
-        vPark.xyz = mat3(modelMatrix) * position;
         vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
 #endif
 `);
       shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
-        vec3 stoneNormal = inverseTransformDirection(normal, viewMatrix);
-#ifdef GANGHWA
+        vec3 stoneNormal = normalize(vParkNormal) * (gl_FrontFacing ? 1. : -1.);
+#ifdef GOCHANG
+        vec3 toPath = vec3(-5.8, 1.8, -1.6) - vPark.xyz;
+        vec3 toRail = vec3(8.2, 1.8, 1.) - vPark.xyz;
+#elif defined(GANGHWA)
         vec3 toPath = vec3(2.6, .4, 1.4) - vPark.xyz;
         vec3 toRail = vec3(-5.6, .4, -4.4) - vPark.xyz;
 #else
@@ -437,10 +447,15 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         float falloff = 1. - smoothstep(2., 9., length(toPath));
         float facing = max(0., dot(stoneNormal, normalize(toPath)));
         float fill = max(0., dot(stoneNormal, normalize(toRail))) * (1. - smoothstep(2., 8., length(toRail)));
+#ifdef GOCHANG
+        vec3 entry = vec3(5.6, 1.8, 7.6) - vPark.xyz;
+        fill = 1.7 * max(fill, max(0., dot(stoneNormal, normalize(entry))) * (1. - smoothstep(2., 8., length(entry))));
+        falloff = max(falloff, .54 * (1. - smoothstep(4., 11., length(toRail))));
+#endif
         vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
-#ifdef GANGHWA
+#if defined(GANGHWA) || defined(GOCHANG)
         vec3 flake = floor(vPark.xyz * vec3(16., 32., 16.) + grit * .55);
         vec3 mineral = fract(flake * vec3(.1031, .11369, .13787));
         mineral += dot(mineral, mineral.yzx + 19.19);
