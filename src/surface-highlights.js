@@ -437,41 +437,60 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     else m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
       const hook = '#include <emissivemap_fragment>';
-      const point = 'varying vec3 vPark;\n';
+      // Reuse the stone grain hash. The fourth component confines stronger
+      // weathering to the cap, leaving the rail and paths unchanged.
+      const point = 'varying vec4 vPark;\nvarying vec3 vParkNormal;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvPark = position;');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
-        vec3 stoneNormal = inverseTransformDirection(normal, viewMatrix);
-#ifdef GOCHANG
-        vec3 toPath = vec3(-5.8, 1.8, -1.6) - vPark;
-        vec3 toRail = vec3(8.2, 1.8, 1.) - vPark;
-#elif defined(GANGHWA)
-        vec3 toPath = vec3(2.6, .4, 1.4) - vPark;
-        vec3 toRail = vec3(-5.6, .4, -4.4) - vPark;
+        `#include <begin_vertex>
+        // These parks use millimetre mesh nodes. Older cached copies
+        // use metres. Keep the lights and grit local under model rotation.
+        float metres = length(modelMatrix[0].xyz) < .01 ? .001 : 1.;
+        vPark.xyz = position * metres;
+        vParkNormal = normal;
+#if defined(GANGHWA) || defined(GOCHANG)
+        vPark.w = 0.;
 #else
-        vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark;
-        vec3 toRail = vec3(3.6, 1.3, .6) - vPark;
+        vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
+#endif
+`);
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        vec3 stoneNormal = normalize(vParkNormal) * (gl_FrontFacing ? 1. : -1.);
+#ifdef GOCHANG
+        vec3 toPath = vec3(-5.8, 1.8, -1.6) - vPark.xyz;
+        vec3 toRail = vec3(8.2, 1.8, 1.) - vPark.xyz;
+#elif defined(GANGHWA)
+        vec3 toPath = vec3(2.6, .4, 1.4) - vPark.xyz;
+        vec3 toRail = vec3(-5.6, .4, -4.4) - vPark.xyz;
+#else
+        vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark.xyz;
+        vec3 toRail = vec3(3.6, 1.3, .6) - vPark.xyz;
 #endif
         float falloff = 1. - smoothstep(2., 9., length(toPath));
         float facing = max(0., dot(stoneNormal, normalize(toPath)));
         float fill = max(0., dot(stoneNormal, normalize(toRail))) * (1. - smoothstep(2., 8., length(toRail)));
 #ifdef GOCHANG
-        vec3 entry = vec3(5.6, 1.8, 7.6) - vPark;
+        vec3 entry = vec3(5.6, 1.8, 7.6) - vPark.xyz;
         fill = 1.7 * max(fill, max(0., dot(stoneNormal, normalize(entry))) * (1. - smoothstep(2., 8., length(entry))));
         falloff = max(falloff, .54 * (1. - smoothstep(4., 11., length(toRail))));
 #endif
-        vec3 seed = fract(floor(vPark * 68.) * vec3(.1031, .1030, .0973));
+        vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
 #if defined(GANGHWA) || defined(GOCHANG)
-        vec3 flake = floor(vPark * vec3(16., 32., 16.) + grit * .55);
+        vec3 flake = floor(vPark.xyz * vec3(16., 32., 16.) + grit * .55);
         vec3 mineral = fract(flake * vec3(.1031, .11369, .13787));
         mineral += dot(mineral, mineral.yzx + 19.19);
         float mica = fract((mineral.x + mineral.y) * mineral.z);
-        float closeUp = smoothstep(.64, .82, vPark.y) * (1. - smoothstep(.018, .046, length(fwidth(vPark))));
+        float closeUp = smoothstep(.64, .82, vPark.y) * (1. - smoothstep(.018, .046, length(fwidth(vPark.xyz))));
         diffuseColor.rgb *= 1. + closeUp * ((mica - .5) * .28 + grit * .14);
+        diffuseColor.rgb *= 1. + .22 * grit * (1. - smoothstep(.009, .036, length(fwidth(vPark.xyz))));
+#else
+        float pixel = length(fwidth(vPark.xyz)) * (1. - .27 * vPark.w);
+        grit *= 1. - smoothstep(.009, .036, pixel);
+        diffuseColor.rgb *= 1. + (.22 + .26 * vPark.w) * grit;
+        float pale = smoothstep(.21, .40, vPark.w * (diffuseColor.g + .22 * grit));
+        diffuseColor.rgb += vec3(0.24, 0.25, 0.23) * pale;
 #endif
-        diffuseColor.rgb *= 1. + .22 * grit * (1. - smoothstep(.009, .036, length(fwidth(vPark))));
         totalEmissiveRadiance *= diffuseColor.rgb * (falloff * (.16 + .94 * facing) + .52 * fill);
       `);
     };

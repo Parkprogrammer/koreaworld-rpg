@@ -1,5 +1,6 @@
-import { NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { Box3, Raycaster, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -176,8 +177,8 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const temple=id==='gongju-magoksa-daegwangbojeon';
   assert.equal(stats.drawCalls, temple || engraved ? 3 : 2, id);
   assert.equal(stats.textures.length, temple ? 4 : engraved ? 3 : 0, id);
-  assert.ok(glbBuf.length < (temple ? 1536 : engraved ? 1024 : park ? 410 : 100) * 1024, id+' exceeds byte budget');
-  assert.ok(stats.tris >= 1100 && stats.tris <= (temple ? 30000 : engraved ? 10000 : park ? 22500 : 4500), id+' exceeds triangle budget');
+  assert.ok(glbBuf.length < (temple ? 1536 : engraved ? 1024 : 100) * 1024, id+' exceeds byte budget');
+  assert.ok(stats.tris >= 1100 && stats.tris <= (temple ? 30000 : engraved ? 10000 : 4500), id+' exceeds triangle budget');
   assert.ok(spanX >= 22 && spanZ >= 22, `${id}: footprint ${spanX.toFixed(1)}x${spanZ.toFixed(1)}m < 22m`);
   assert.ok(minY <= -6.0 && minY <= spec.maxSkirtY && minY >= -10.5, `${id}: minY=${minY.toFixed(2)} not in [-10.5, ${spec.maxSkirtY}]`);
   assert.ok(Math.abs(maxY - hero.h) <= 0.5, `${id}: maxY=${maxY.toFixed(2)} vs hero.h=${hero.h}`);
@@ -249,20 +250,51 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const collRatio = rectUnionArea(meta.coll) / (spanX * spanZ);
   assert.ok(collRatio > 0.15 && collRatio < 0.65, `${id}: coll union ratio ${(collRatio * 100).toFixed(1)}% outside (15%, 65%)`);
   if (park) {
-    // Match every reindexed vertex of the five supports and cap at full scale.
-    const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
-    async function stonePositions(file) {
-      const root = (await io.read(file)).getRoot();
-      const prim = root.listMeshes()[0].listPrimitives()[0];
-      const points = prim.getAttribute('POSITION');
-      return Array.from(prim.getIndices().getArray(), i => points.getElement(i, []));
+    // Compare the smaller exhibit with the standalone original in metres.
+    const load = async buf => (await new GLTFLoader().parseAsync(Uint8Array.from(buf).buffer, '')).scene;
+    const original = await load(readFileSync('public/models/heroes/hwasun-pingmaebawi-dolmen.glb'));
+    const exhibit = await load(glbBuf);
+    exhibit.position.set(1.2, -.04, 3.8);
+    exhibit.updateMatrixWorld();
+    original.updateMatrixWorld();
+    const mesh = exhibit.children.find(child => child.material?.name === 'hwasun_dolmen_park_panel');
+    assert.ok(mesh, 'missing park surface');
+    const points = mesh.geometry.attributes.position;
+    const bounds = new Box3(), p = new Vector3();
+    for (let i = 0; i < points.count; i++) {
+      p.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld);
+      if (Math.abs(p.x) < 4 && Math.abs(p.z) < 3 && p.y >= -.002) bounds.expandByPoint(p);
     }
-    const key = (x, y, z) => [x, y, z].map(v => Math.round(v * 1000)).join(',');
-    const vertices = new Set((await stonePositions(glbPath)).map(p => key(...p)));
-    const source = await stonePositions('public/models/heroes/hwasun-pingmaebawi-dolmen.glb');
-    for (const [x, y, z] of source) {
-      assert.ok(vertices.has(key(Math.fround(x - 1.2), Math.fround(y + .04), Math.fround(z - 3.8))));
+    assert.ok(bounds.min.distanceTo(new Vector3(-3.65, 0, -2.5)) < .005);
+    assert.ok(bounds.max.distanceTo(new Vector3(3.65, 4.3, 2.5)) < .005);
+    const hit = (at, dir, scene = exhibit) => new Raycaster(new Vector3(...at), new Vector3(...dir))
+      .intersectObject(scene)[0]?.point;
+    for (const x of [-3.5, -3, -2.5, -1, 0, 1, 2, 2.5, 3, 3.3]) {
+      const crown = scene => hit([x, 5, 0], [0, -1, 0], scene)?.y;
+      assert.ok(Math.abs(crown(exhibit) - crown(original)) < .12, 'crown at x=' + x);
     }
+    // Cross each support below the cap and probe the open underside.
+    for (const [x,z] of [[-1.42,1.82],[-.27,1.89],[-1.47,-.84],[.71,-1.20],[1.92,.46]]) {
+      for (const sign of [-1, 1]) {
+        const width = sign * (hit([x,.13,z], [sign,0,0])?.x - x);
+        assert.ok(width > .3 && width < .8, 'missing support at ' + [x,z]);
+      }
+    }
+    const underside = hit([.3,.05,.8], [0,1,0])?.y;
+    assert.ok(underside > .28 && underside < .44);
+    const face = (x,y) => hit([x,y,3], [0,0,-1])?.z;
+    for (const y of [1.65, 2.15, 2.55]) {
+      const depth = face(-.01,y) - face(.56,y);
+      assert.ok(depth > .15 && depth < .32, 'inscription recess');
+    }
+    assert.ok(face(.21,2.74) > face(.59,2.74) + .01 && face(.1,1.4) > face(.1,1.32) + .02);
+    prepareLandmarkMaterial(mesh.material, undefined, null, null, id);
+    assert.ok(mesh.material.userData.receiveShadow && mesh.material.emissive.r > mesh.material.emissive.b);
+    const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
+    mesh.material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader, /vPark\.xyz = position \* metres/);
+    assert.equal(mesh.material.defines.GANGHWA, undefined);
+    assert.match(shader.fragmentShader, /totalEmissiveRadiance \*= diffuseColor/);
     for (const box of meta.coll) {
       const overlapsWalkwayZ = box[2] < 4.2 && box[3] > 1.4;
       const overlapsWalkwayX = box[0] < 14.8 && box[1] > -14.8;

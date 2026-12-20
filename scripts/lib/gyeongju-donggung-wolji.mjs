@@ -1,6 +1,7 @@
 // Reconstructed open pavilion above the Wolji embankment. Commons references
 // Korea-Gyeongju-Anapji_Pond-05.jpg, Anapji,_S_Korea.jpg and Anapji_Pond.jpg.
 // Proportions, balustrade patterns and night lighting estimated.
+import {markHeritageGlb} from './heritage-watermark.mjs';
 import {NodeIO} from '@gltf-transform/core';
 import {weld} from '@gltf-transform/functions';
 import {execFileSync} from 'node:child_process';
@@ -121,4 +122,5 @@ for(const p of [body,roof]){
 await doc.transform(weld());
 await io.write(outPath,doc);
 execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
+markHeritageGlb(id, outPath);
 console.log(id,stats.triangles,stats.maxY);
