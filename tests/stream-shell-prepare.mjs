@@ -1,6 +1,7 @@
-import { createTilePresentation, detachTrees, isTilePresented } from '../src/tile-presentation.js';
+import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
+import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { createShellPool } from '../src/shell-pool.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -141,6 +142,57 @@ assert.deepEqual(values.get(0), new Uint32Array([0, 1, 2]));
 pool.free(terr1);
 pool.free(terrStep.value);
 console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 terrain widening and visibility');
+
+// A tile can leave and return between the tick and draw. Compare actual
+// projection and view matrices, even when Three reuses the camera object.
+{
+  const cam = new PerspectiveCamera(60, 1, .1, 1200);
+  const im = treeInstances(undefined, material, 24576);
+  assert.equal(im.count, 0);
+  assert.equal(im.instanceMatrix.count, 24576);
+  assert.equal(im.instanceMatrix.array.at(-1), 0);
+  const p = { im, hs: new Set() }, fill = treePacker([p]);
+  function add(x, z) {
+    const a = new Float32Array(16);
+    a[0] = a[5] = a[10] = a[15] = 1;
+    a[12] = x; a[14] = z;
+    const h = { p, a, b: [x, 0, z, .1], on: false };
+    attachTrees(h);
+    return h;
+  }
+  const front = add(0, -30), back = add(0, 30);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [1, -30, 1]);
+  const v = im.instanceMatrix.version;
+  fill(cam, true);
+  detachTrees(back);
+  const side = add(50, -40);
+  fill(cam, true);
+  assert.equal(im.instanceMatrix.version, v, 'offscreen replacement should not upload');
+  detachTrees(side);
+  add(0, -180);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[30], p.near], [2, -180, 1]);
+  detachTrees(front);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [1, -180, 0]);
+  add(50, -40);
+  fill(cam, true);
+  assert.equal(im.count, 1);
+  cam.fov = 120;
+  cam.updateProjectionMatrix();
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [2, -40, 1]);
+  fill(cam, false);
+  assert.deepEqual([im.count, im.castShadow, p.near], [2, false, 0]);
+  cam.rotation.y = Math.PI;
+  cam.updateMatrixWorld();
+  fill(cam, false);
+  assert.equal(im.count, 0);
+  assert.deepEqual(im.instanceMatrix.updateRanges, []);
+  im.geometry.dispose();
+  im.dispose();
+}
 
 // Interleaved cancellations create gaps of different sizes in the vertex
 // and index buffers. Verify first-fit offsets and full coalescing in both.
