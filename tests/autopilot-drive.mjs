@@ -359,23 +359,42 @@ try {
     if (mode === 'out') {
       // 신촌에서 고가 기둥을 피하려고 옮긴 오른쪽 차로에 자전거가 있었다.
       // 같은 지점, 속도와 방향에서 2초간 실제 범퍼 판정으로 간격을 확인한다.
-      const testCar = { id: car.id, pos: new THREE.Vector3(-3431.194, 0, 1200.328), yaw: 4.934, speed: 7.917, steer: .125 };
-      const rider = { on: true }, bikes = bikeObstacles([rider]);
-      const follow = createAutopilot({ ...traffic.apm.X, st: { mode: 'drive', car: testCar },
-        sig: () => 0, hit: () => false, obs(x, z, r, add) { bikes(x, 0, z, r, add); } });
-      await new Promise(setImmediate);
-      assert.ok(follow.set(true, gx, gz));
-      const angle = Math.atan2(100, -41), dx = Math.sin(angle), dz = Math.cos(angle), speed = 4.094;
-      const advance = s => bikePose(rider, -3424.974 + dx * s, 0, 1199.504 + dz * s, dx, dz, speed);
-      advance(0);
-      for (let frame = 0; frame < 60; frame++) {
-        follow.update(dt);
-        if (!frame) assert.equal(follow.AP.why[3]?.ref, rider.obstacle.ref, '자전거를 앞차로 인식');
-        stepCar(testCar, spec, dt);
-        advance((frame + 1) * dt * speed);
-        assert.ok(!touch(drivingBody(testCar, spec), rider.obstacle, .52, dt, dx * speed, dz * speed), '자전거와 접촉');
+      async function followProbe(X, side = 0) {
+        const testCar = { id: car.id, pos: new THREE.Vector3(-3431.194, 0, 1200.328), yaw: 4.934, speed: 7.917, steer: .125 };
+        const rider = { on: true }, bikes = bikeObstacles([rider]);
+        const follow = createAutopilot({ ...X, st: { mode: 'drive', car: testCar },
+          sig: () => 0, hit: () => false, obs(x, z, r, add) { bikes(x, 0, z, r, add); } });
+        await new Promise(setImmediate);
+        assert.ok(follow.set(true, gx, gz));
+        const angle = Math.atan2(100, -41), dx = Math.sin(angle), dz = Math.cos(angle), speed = 4.094;
+        const advance = s => bikePose(rider, -3424.974 + dx * s - dz * side, 0, 1199.504 + dz * s + dx * side, dx, dz, speed);
+        advance(0);
+        for (let frame = 0; frame < 60; frame++) {
+          follow.update(dt);
+          if (side) assert.notEqual(follow.AP.why[3]?.ref, rider.obstacle.ref, 'next lane stays clear');
+          else if (!frame || frame === 5) assert.equal(follow.AP.why[3]?.ref, rider.obstacle.ref, '자전거를 앞차로 인식');
+          stepCar(testCar, spec, dt);
+          advance((frame + 1) * dt * speed);
+          assert.ok(!touch(drivingBody(testCar, spec), rider.obstacle, .52, dt, dx * speed, dz * speed), '자전거와 접촉');
+        }
+        if (side) assert.ok((testCar.pos.x - rider.obstacle.x) * dx + (testCar.pos.z - rider.obstacle.z) * dz > 0,
+          'continue past a rider in the adjacent lane');
+        else assert.ok(testCar.speed > 0 && testCar.speed < speed + .5, '자전거 뒤에서 서행');
       }
-      assert.ok(testCar.speed > 0 && testCar.speed < speed + .5, '자전거 뒤에서 서행');
+      const X = traffic.apm.X;
+      await followProbe(X);
+      // At the west edge of a 500 m HD query the outer lane on this
+      // Sinchon approach moved from 4.55 m to 2.94 m. Replay the partial
+      // fit without depending on the completion order of nearby loads.
+      const approach = G.edges.find(e => e.pts[0] === -3448 && e.pts[1] === 1203 && e.pts[2] === -3348 && e.pts[3] === 1162);
+      assert.ok(approach, 'Sinchon approach');
+      const offsets = [-3.155, -.136, 2.938];
+      const partial = { ...X,
+        laneCount: e => e === approach ? offsets.length : X.laneCount(e),
+        laneOff: (e, l, w, s) => e === approach ? offsets[l] : X.laneOff(e, l, w, s),
+      };
+      await followProbe(partial);
+      await followProbe(partial, -5.6);
 
       // 신촌오거리 동쪽 방향. 정차한 구급차 뒤에서 4초 기다리면
       // 정지 차량 우회만 중앙 버스전용차로로 들어가 차체가 걸쳤다.
