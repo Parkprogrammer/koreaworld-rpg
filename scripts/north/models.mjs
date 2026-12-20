@@ -161,7 +161,11 @@ import * as electronicsHall from './electronics-hall.mjs';
 import * as habiro from './habiro.mjs';
 import * as chongjinGallery from './chongjin-gallery.mjs';
 import * as mokchong from './mokchong.mjs';
+import * as frontier from './dmz-scenery.mjs';
+import * as kwangbok from './kwangbok-cycles.mjs';
 const heritage = {
+  ...kwangbok,
+  ...frontier,
   ...habiro, ...chongjinGallery, ...mokchong,
   ...seopohang, ...amnokTheatre, ...electronicsHall,
   ...riverBridges,

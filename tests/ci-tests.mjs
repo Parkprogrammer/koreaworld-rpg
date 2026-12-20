@@ -24,6 +24,7 @@ assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.sli
 assert.deepEqual(regressionGroups(probes, false), [[], probes]);
 assert.equal(phaseFor('korea-evening-home.mjs'), 'isolated');
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
+for (const t of ['korea-crowd-time', 'regional-beach-walkers', 'regional-night-crowd', 'regional-weekday-evening']) assert.equal(phaseFor(t + '.mjs'), 'isolated', t + ' has a ms a frame budget');
 assert.equal(phaseFor('autopilot-drive.mjs'), 'world');
 assert.equal(phaseFor('sidewalk-props.mjs'), 'world');
 assert.equal(phaseFor('regional-fuel-traffic.mjs'), 'remaining');
@@ -71,7 +72,9 @@ assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-que
 for (const name of [taxi, queue, 'crowd-grip.mjs', 'north-pages.mjs']) {
   assert.deepEqual(executionPlan([name]), [{ name, args: [] }]);
 }
-const imported = ['north-homes.mjs', 'north-studies.mjs', 'north-pages.mjs', 'crowd-grip.mjs'];
+assert(plan(['public/north/dmz-pines.bin']).selected.has('north-map.mjs'));
+const imported = ['north-homes.mjs', 'north-studies.mjs', 'north-pages.mjs', 'crowd-grip.mjs',
+  'north-wardrobe.mjs', 'north-cycles.mjs', 'north-park.mjs', 'north-waiting.mjs', 'north-signals.mjs', 'dmz-border.mjs', 'dmz-cranes.mjs', 'dmz-goral.mjs'];
 const parents = ['north-map.mjs', 'npc-gait.mjs'];
 assert.deepEqual(executionPlan([...parents, ...imported]).map(t => t.name), parents);
 const dedicated = ['validate-assets', 'i18n-coverage', 'indoor-furnishings', 'korea-bike-paths-water',
