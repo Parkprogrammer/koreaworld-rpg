@@ -1,20 +1,20 @@
 # 미니맵과 순간이동 / Minimap and teleport
 
-[Before, main 5d4c28323](https://github.com/yj-yu/koreaworld-rpg/commit/5d4c283234668bbaa7ee05162f206e09fff3344d)　[After 2c3eeae4d](https://github.com/yj-yu/koreaworld-rpg/commit/2c3eeae4d7484f37dc82ba73703c084ef567c0c4)
+[Before, main 96823ba1e](https://github.com/yj-yu/koreaworld-rpg/commit/96823ba1ee74fa92915e6caed04943a380732e6b) / [After f7ff8bcb3](https://github.com/yj-yu/koreaworld-rpg/commit/f7ff8bcb31df0b4f2bef30808c0ebb9327dd1e70) / [Guide and help d576cabdd](https://github.com/yj-yu/koreaworld-rpg/commit/d576cabdd8b24548c664c7f74b5241f21c3effc9)
 
 게임 시작과 일반 클릭 후 커서를 자유롭게 쓸 수 있습니다. 드래그로 시점을 돌리고 우클릭으로 커서를 잠급니다. Esc로 풀 수 있습니다. 미니맵이나 M으로 지도를 열면 순간이동이 선택됩니다. 지명은 표시된 장소로, 빈 곳은 누른 지점으로 이동합니다. 길 안내 / 저장과 자동 비행의 목적지 선택은 이동 없이 열립니다.
 
 The cursor stays free on entry and after ordinary clicks. Drag to look, right-click to toggle capture and use Esc to release. The minimap and M open the map in teleport mode. Names target the place shown. Empty terrain uses the selected coordinates. Directions, saving and flight planning stay available without a jump.
 
-오른쪽의 내 위치, 확대, 축소 버튼은 44 x 44px를 유지하고 간격을 6px로 맞췄습니다. 작은 가로 화면에서도 검색과 명소 목록, 확대 버튼을 누를 수 있습니다. [처음 검토한 버전](https://github.com/yj-yu/koreaworld-rpg/tree/dc7850e724e76c152c7d7d40472feb2512482b96/design-principle/changes/map-travel)과 [시작 전 퀘스트 영역 비교](initial-hud/README.md)를 별도로 남겼습니다.
+오른쪽의 내 위치, 확대, 축소 버튼은 44 x 44px를 유지하고 간격을 6px로 맞췄습니다. 작은 가로 화면에서도 검색과 명소 목록, 확대 버튼을 누를 수 있습니다.
 
-The location and zoom controls retain 44 x 44 px targets with 6 px between them. Short landscape screens keep room for the search field, the first row of places and all three map controls. The [original review](https://github.com/yj-yu/koreaworld-rpg/tree/dc7850e724e76c152c7d7d40472feb2512482b96/design-principle/changes/map-travel) and the [pre-entry quest area check](initial-hud/README.md) are available separately.
+The location and zoom controls retain 44 x 44 px targets with 6 px between them. Short landscape screens keep room for the search field, the first row of places and all three map controls.
 
 ## 촬영 조건 / Capture conditions
 
-두 빌드 모두 Windows Chrome, 서울 시간, 배율 1, 동작 줄이기를 사용했습니다. 봉천동에서 같은 기본 인물로 시작했고 터치 환경은 브라우저에서 재현했습니다. 첫 가이드에서 게임 루프를 멈춰 배경 움직임을 줄이고, 양쪽에 같은 시스템 글꼴을 적용했습니다. 시계, 교통, 표지판 등 실시간 요소는 조금씩 다를 수 있습니다. 세로 390 x 664 화면은 시민 선택지 검사와 같은 별도 예시로 첫 알림과 선택지를 함께 띄웠습니다.
+두 빌드 모두 macOS Chrome, 서울 시간, 배율 1, 동작 줄이기를 사용했습니다. 봉천동에서 같은 기본 인물로 시작했고 터치 환경은 브라우저에서 재현했습니다. 첫 가이드에서 게임 루프를 멈춰 배경 움직임을 줄이고, 양쪽에 같은 시스템 글꼴을 적용했습니다. 시계, 교통, 표지판 등 실시간 요소는 조금씩 다를 수 있습니다. 세로 390 x 664 화면은 시민 선택지 검사와 같은 별도 예시로 첫 알림과 선택지를 함께 띄웠습니다.
 
-Both local builds use Chrome on Windows, Asia/Seoul, scale 1 and reduced motion. The same default character starts in Bongcheon-dong. Touch is emulated. We froze the world at the first guide and used the same system fonts. Live clocks, traffic and signs can vary in the originals. The 390 x 664 portrait fixture uses the citizen drawer scenario with the power notice and opening choices active together.
+Both local builds use Chrome on macOS, Asia/Seoul, scale 1 and reduced motion. The same default character starts in Bongcheon-dong. Touch is emulated. We froze the world at the first guide and used the same system fonts. Live clocks, traffic and signs can vary in the originals. The 390 x 664 portrait fixture uses the citizen drawer scenario with the power notice and opening choices active together.
 
 목적지 카드 비교에는 양쪽 모두 같은 명소를 썼습니다. 변경 후에는 먼저 길 안내 / 저장을 골랐습니다. 조작과 시점 안내는 PC 전용입니다. 그 외 공통 화면은 PC와 세로, 가로 터치로 비교했습니다. 검토할 화면 중 빠진 비교는 없습니다.
 
@@ -24,7 +24,9 @@ Both direction cards show the same landmark. The new path explicitly selects dir
 
 The main views are in Korean. For the compact landscape comparison both builds start in the same location with the guide already seen. We compared the map and its places list in English at 568 x 320 and in Korean at 480 x 320 with mouse and touch.
 
-아래 명령의 scenario.mjs를 compact.mjs로 바꾸면 작은 가로 화면을 촬영합니다. / Replace scenario.mjs with compact.mjs in the command below for the compact landscape comparison.
+안내와 도움말은 첫 안내 문장을 줄인 뒤 다시 촬영했습니다. 작은 가로 화면은 아래 명령에서 scenario.mjs를 compact.mjs로 바꿔 촬영합니다.
+
+We captured the guide and help again after shortening the opening tip. Replace scenario.mjs with compact.mjs to capture short landscape screens.
 
 [작은 가로 화면 / Compact landscape](compact.mjs)　[재현 시나리오 / Capture scenario](scenario.mjs)　[검토 절차 / Review instructions](../../README.en.md#pr-review-process)
 
