@@ -452,6 +452,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
+    if(name==='north-fair.js')return import('../../public/app-ext/north-fair.js');
     if(name==='north-anglers.js')return import('../../public/app-ext/north-anglers.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
@@ -515,6 +516,7 @@ assert.equal(sites.goeup.footprintEstimated,true);
 assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 assert(!requests.includes('north/stop-passengers.bin'));
+assert(!requests.includes('north/fair-stall.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
@@ -1222,6 +1224,38 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='electronicsHall'){
+    const name='KP exhibition kiosk';
+    for(let k=0;k<80&&!scene.getObjectByName(name);k++){
+      await new Promise(done=>setTimeout(done,10));
+      local.update({x,z},new Map(),collider);
+    }
+    const stall=scene.getObjectByName(name),[u,v]=world(p,15,43.5);
+    assert(stall?.visible&&requests.includes('north/fair-stall.bin'));
+    assert(Math.hypot(stall.position.x-u,stall.position.z-v)<.001);
+    const h=stall.position.y;
+    const solid=()=>{
+      const near=new ChunkCollider();
+      near.addExtra(boxes);
+      return near.push({x:u,z:v},.34,h+.58);
+    };
+    assert(solid());
+    displayHour=21;
+    local.update({x,z},new Map(),collider);
+    assert(!solid()&&!stall.visible);
+    // Grid samples beneath the stall, plus an aisle around it. Keep the
+    // handrails, stairs, all three approach paths and the road unobstructed.
+    const surrounds=new ChunkCollider();
+    surrounds.addExtra(boxes);
+    for(let i=-70;i<=62;i++)for(let j=-33;j<=33;j++){
+      const [a,b]=world(p,15+i*.05,43.5+j*.05);
+      assert(Math.abs(local.deck(a,b)-h)<.001,'Step under fair stall');
+      assert(!surrounds.push({x:a,z:b},.28,h+.52),'Blocked exhibition court');
+    }
+    displayHour=12;
+    local.update({x,z},new Map(),collider);
+    assert(stall.visible&&solid());
+  }
   if(p.key==='okryugwan'){
     // Sample the rendered pavement, not the map centreline. The officer
     // must neither stand on the carriageway nor block the arrival point.

@@ -1,0 +1,148 @@
+// Temporary refreshments on the public forecourt of the Electronics Hall.
+// All poses and shelves share one draw. The highlights on the glass are
+// an independent, close-only surface so the products can show through.
+const {min,max,sin,cos,PI,abs}=Math;
+
+export function decodeKiosk(T,bytes){
+  const file=new DataView(bytes);
+  if(bytes.byteLength<20||file.getUint32(0)!==0x4b504531)throw Error('Missing KP exhibition stall');
+  const n=file.getUint16(4,true),fixed=file.getUint16(6,true),split=file.getUint16(8,true);
+  const nc=file.getUint16(10,true),count=file.getUint32(12,true),shell=file.getUint32(16,true);
+  if(!fixed || fixed>=split || split>=n || !nc || nc>255 || !shell || shell>=count ||
+    count%3 || shell%3 || bytes.byteLength!==20+nc*4+2*count+7*n+6*(n-fixed))
+    throw Error('Incomplete KP exhibition stall');
+  const paint=new T.Color(),colors=new Uint8Array(nc*3);
+  for(let i=0;i<nc;i++){
+    paint.setHex(file.getUint32(20+i*4,true));
+    colors[3*i]=Math.round(paint.r*255);
+    colors[3*i+1]=Math.round(paint.g*255);
+    colors[3*i+2]=Math.round(paint.b*255);
+  }
+  const index=new Uint16Array(bytes,20+nc*4,count).slice();
+  for(let i=0,j=0;i<count;i++){
+    j=(index[i]+j)&65535;
+    if(j>=n)throw Error('Invalid KP exhibition triangle');
+    index[i]=j;
+  }
+  const mm=new Int16Array(bytes,20+nc*4+count*2,n*3).slice();
+  for(let j=3;j<mm.length;j++)mm[j]+=mm[j-3];
+  const pigment=new Uint8Array(bytes,bytes.byteLength-n,n),rgb=new Uint8Array(n*3);
+  for(let i=0;i<n;i++){
+    const k=3*pigment[i];
+    if(k>=colors.length)throw Error('Invalid KP exhibition colour');
+    rgb[i*3]=colors[k];rgb[i*3+1]=colors[k+1];rgb[i*3+2]=colors[k+2];
+  }
+  const g=new T.BufferGeometry();
+  g.setIndex(new T.BufferAttribute(index,1));
+  g.setAttribute('position',new T.BufferAttribute(mm,3));
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true));
+  g.morphTargetsRelative=true;
+  g.morphAttributes.position=[];
+  let offset=20+nc*4+count*2+6*n;
+  for(const [lo,hi] of [[fixed,split],[split,n]]){
+    const delta=new Int16Array(n*3);
+    delta.set(new Int16Array(bytes,offset,(hi-lo)*3),lo*3);
+    offset+=(hi-lo)*6;
+    g.morphAttributes.position.push(new T.BufferAttribute(delta,3));
+  }
+  g.boundingSphere=new T.Sphere(new T.Vector3(-171,1176,0),2900);
+  const surface=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true});
+  const kiosk=new T.Mesh(g,surface);
+  kiosk.name='KP exhibition kiosk';
+  kiosk.castShadow=kiosk.receiveShadow=true;
+  kiosk.scale.setScalar(.001);
+  kiosk.userData.shell=shell;
+  return kiosk;
+}
+
+function cabinet(T){
+  const positions=[],colors=[];
+  function pane(left,right,drop,bottom,top,alpha,depth){
+    const c=[.56,.78,.93];
+    const a=[left,bottom,depth],b=[right,bottom,depth],
+      p=[right+drop,top,depth],q=[left+drop,top,depth];
+    for(const v of [a,b,p,a,p,q]){
+      positions.push(...v);
+      colors.push(...c,alpha*(v[1]===top?1:.48));
+    }
+  }
+  for(let j=-1;j<=1;j++){
+    const x=j*1318;
+    for(const [a,b] of [[155,568],[610,1004]]){
+      pane(x-630,x+630,0,a,b,.127,896);
+      pane(x-530,x-438,267,a,b,.16,897);
+      pane(x-418,x-393,267,a,b,.13,897);
+      pane(x+215,x+231,267,a,b,.19,897);
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(positions),3));
+  g.setAttribute('color',new T.BufferAttribute(new Float32Array(colors),4));
+  const m=new T.MeshBasicMaterial({transparent:true,depthWrite:false,vertexColors:true});
+  const glass=new T.Mesh(g,m);
+  glass.name='KP exhibition glass';
+  return glass;
+}
+
+function ease(t){
+  const u=min(1,max(0,t));
+  return u*u*(3-2*u);
+}
+export function serve(mesh,elapsed,still){
+  const a=elapsed%8.3,b=elapsed%10.6;
+  const w=mesh.morphTargetInfluences;
+  w[0]=still?.23:ease((a-1.4)*1.1)*(1-ease((a-3.4)*.92));
+  w[1]=still?.62:ease((b-3.15)*.84)*(1-ease((b-6.22)*.71));
+}
+
+// Fit the base to the continuous 8 cm tread below the stairs and ramps.
+// The side tubs share the footprint. Never materialise around a player.
+export function exhibition({T,scene,site,collider,bytes,x,z}){
+  const a=site.angle*PI/180,c=cos(a),s=sin(a),y=site.y+.08;
+  const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+  const pts=[...at(-2.5,-1.03),...at(2.08,-1.03),...at(2.08,1.02),...at(-2.5,1.02)];
+  const xs=pts.filter((_,i)=>!(i%2)),zs=pts.filter((_,i)=>i%2);
+  const bounds=[{pts,x0:min(...xs),x1:max(...xs),z0:min(...zs),z1:max(...zs),low:y,top:y+2.35}];
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let mesh,glass,active=false;
+  function show(value){
+    if(active===value)return;
+    if(value)collider?.addExtra(bounds);
+    else collider?.removeExtra(bounds);
+    mesh.visible=active=value;
+  }
+  function update(pos,light,seconds=performance.now()/1000){
+    const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
+    const u=pos.x-x,v=pos.z-z,d2=u*u+v*v;
+    const reach=(game?.mobile?.lowSpecActive?45:75)+(active?8:0);
+    if(h<9||h>=17.5||wx==='snow'||wx==='rain'||wx==='storm'||d2>reach*reach||
+       (!active&&abs(u*c+v*s+.21)<2.86&&abs(v*c-u*s)<1.57)){
+      show(false);
+      return;
+    }
+    if(!mesh){
+      mesh=decodeKiosk(T,bytes);
+      glass=cabinet(T);
+      mesh.add(glass);
+      mesh.position.set(x,y,z);
+      mesh.rotation.y=-a;
+      mesh.onBeforeRender=()=>serve(mesh,performance.now()/1000,reduced?.matches);
+      scene.add(mesh);
+    }
+    mesh.geometry.setDrawRange(0,d2>42*42?mesh.userData.shell:Infinity);
+    glass.visible=d2<24*24;
+    show(true);
+    serve(mesh,seconds,reduced?.matches);
+  }
+  function dispose(){
+    if(!mesh)return;
+    show(false);
+    scene.remove(mesh);
+    for(const part of [mesh,glass]){
+      part.geometry.dispose();
+      part.material.dispose();
+    }
+    mesh=glass=null;
+  }
+  return {update,dispose};
+}
