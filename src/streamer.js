@@ -50,7 +50,7 @@ export const lruCap = (m, n) => { while (m.size > n) m.delete(m.keys().next().va
 export const mkEl = (t, p, par) => { const e = document.createElement(t); if (p) Object.assign(e, p); par?.appendChild(e); return e; };
 export const mkCv = (w, h, opt) => { const c = mkEl('canvas', { width: w, height: h }); return [c, c.getContext('2d', opt)]; };
 export const ldJ = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } };
-export const svJ = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} };
+export const svJ = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
 export const kd = (keys, a, b) => keys.has(a) || (b && keys.has(b));
 export const n3 = fn => { for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) fn(x, z); };
 export const axes = k => { const a = SH.ui.ax, w = kd(k, a[0], a[1]), s = kd(k, a[2], a[3]); return [+w - +s, +kd(k, a[4], a[5]) - +kd(k, a[6], a[7]), kd(k, a[8], a[9]), +k.has(a[10]) - +kd(k, a[11], a[12]), w, s]; };
@@ -1990,7 +1990,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
-    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz), xw = xa && Float32Array.from(xa);
+    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz);
+    const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : null;
+    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
     const paint = await hd;

@@ -3,6 +3,7 @@
 // 가구(family_type), 아는 사람(ties), 오늘 만난 사람(met), 근처 게임 속 소식(__game.news.active), 집 칸의 동네 사정(__game.social.near). 없는 사실은 문장째 빠진다.
 // 정치, 선거, 정책 찬반은 말하지 않고 자기 일상으로 돌린다. 문장 모음은 public/data/npc/stories.json.
 // 메인 번들 밖 모듈이라 JS 예산에 들지 않는다. npc-ui.js가 불러 쓰고, 노드 테스트(tests/npc-story.mjs)도 그대로 쓴다.
+import { HOMEMAKER, RETIRED, SEEKING, STUDENT, UNEMPLOYED } from '../lib/kr-occupation.js';
 const RL = 'wtcrhsn'; // citizen-sim ROLE 순서: 직장인, 학생, 어린이, 은퇴, 가사, 가게, 야간. j: 55세 아래 일이 없는 사람(구직), 23차 비평
 const JO = { 이에요: '예요', 이야: '야', 을: '를', 이랑: '랑', 이: '가', 은: '는', 으로: '로' };
 const hs = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -29,7 +30,13 @@ export function create(J, o = {}) {
   function role(n) {
     const oc = String(n.occupation || ''), a = +n.age || 35;
     if (n.sim && n.sim.role != null) { const r = RL[n.sim.role] || 'w'; return r === 'r' && a < 55 ? 'j' : r; }
-    return a < 13 ? 'c' : a < 20 || /학생/.test(oc) ? 't' : /구직|취업 ?준비/.test(oc) && a < 55 ? 'j' : /무직/.test(oc) ? (a < 55 ? 'j' : 'r') : /은퇴/.test(oc) || a >= 68 ? 'r' : /주부|가사/.test(oc) ? 'h' : 'x';
+    if (a < 13) return 'c';
+    if (a < 20 || STUDENT.test(oc)) return 't';
+    if (RETIRED.test(oc)) return 'r';
+    if (HOMEMAKER.test(oc)) return 'h';
+    // 55세 아래 일이 없는 사람은 구직 문장(j), 그 위는 직업이나 은퇴를 단정할 수 없어 공통 이야기만 고른다.
+    if (UNEMPLOYED.test(oc) || SEEKING.test(oc)) return a < 55 ? 'j' : 'u';
+    return 'x';
   }
   // '전직 바텐더, 현재 구직중' -> '바텐더' (구직 문장 한 줄에 통째로 넣는다. 쉼표로 나뉘면 영어 화면이 조각마다 옮겨 'former Bartender, Being a now..')
   const pjOf = oc => String(oc || '').match(/^전직\s*([^,]+?)\s*,\s*(?:현재|지금은)?\s*구직\s*중?$/)?.[1] || null;

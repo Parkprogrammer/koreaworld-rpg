@@ -62,7 +62,8 @@ export const REGIONS = {
   sejong: {
     id: 'sejong', label: '세종', platePrefix: '세종',
     costIdx: 1.03, mealIdx: 0.91, rentIdx: 0.80, housingShare: 0.145, climate: 'mild',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 1800, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    // 중형택시 4,000원, 97 m당 100원(2024-08-01, KPI뉴스 2024-07-26; 참가격 2026-07 세종 4,000원과 같음). 기본거리는 기사에 없어 그대로(추정)
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 97, taxiStep: 100, nightPeak: 1.2 },
     lat: 36.4801, lon: 127.289,
   },
   gangwon: {
@@ -96,7 +97,8 @@ export const REGIONS = {
   jeonnam: {
     id: 'jeonnam', label: '전남', platePrefix: '전남',
     costIdx: 0.83, mealIdx: 0.86, rentIdx: 0.60, housingShare: 0.10, climate: 'warm',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
+    // 시내버스: 목포, 여수, 순천, 광양 약 1,600원, 나주 1,450원, 군 지역은 950원부터 무료까지(아시아경제 2026-07-08). 도시 값 1,600원(추정)
+    transit: { sub: 1500, bus: 1600, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
     lat: 34.8356, lon: 127.0363,
   },
   gyeongbuk: {
@@ -109,8 +111,9 @@ export const REGIONS = {
   gyeongnam: {
     id: 'gyeongnam', label: '경남', platePrefix: '경남',
     costIdx: 0.92, mealIdx: 0.90, rentIdx: 0.62, housingShare: 0.11, climate: 'warm',
+    // 시내버스: 창원 2025-08-01부터 200원 올라(아시아경제 2025-07-10) 카드 1,450 -> 1,650원으로 봄(추정, 다른 시군도 같게)
     // 중형택시 4,600원, 128 m당 100원(창원 등 7개 시 2026-07-01, 도 상한 4,600원, 서울신문 2026-06-29; 군 지역은 단순화로 같게, 기본거리는 그대로 추정)
-    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1500, bus: 1650, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
     lat: 35.0936, lon: 128.5286,
   },
   jeju: {
