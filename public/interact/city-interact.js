@@ -11,12 +11,13 @@ import { termDay } from '../lib/sun-times.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 import { restEv, restFront } from '../lib/ev-charge.js';
+import { selfStation } from '../lib/fuel-self.js';
 export { restEv };
 export { lunarLate };
 const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } = shopHours;
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
 // 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
-export const selfStation = (S, name) => { if (/셀프/.test(name || '')) return true; let h = 2166136261; for (const c of String(name || '')) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296 < S.share; };
+export { selfStation } from '../lib/fuel-self.js'; /* 주유소 사람(npc/npc-places.js)도 같은 규칙 */
 export const fuelOf = (FP, vid, sido, name) => {
   const k = FP.kind?.[vid] ?? 'gas', t = k === 'gas' ? { all: FP.gas, region: FP.region } : FP[k], p = t.region?.[sido] ?? t.all, S = FP.self;
   if (!S || name == null || !S.kinds.includes(k)) return { k, p, self: false };
@@ -28,6 +29,10 @@ const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?
 // 지역 집값 비 (kr-life-economy.js REGIONS rentIdx, 서울 1): 부동산의 원룸 월세 시세
 const RENT_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'gangnam').map(r => [r.label, r.rentIdx]));
 const MEAL_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'national' && r.id !== 'gangnam').map(r => [r.label, (r.mealIdx || 1) / (REGIONS.seoul.mealIdx || 1)]));
+// 개인서비스 값 시도 비(서울 1): by[시도] = [세탁, 숙박, 이용, 미용, 목욕](참가격 2026-07). 종류와 메뉴 이름으로 항목을 고르고, 나머지 종류는 숙박 뺀 네 비의 기하평균. 표에 없으면 null
+export const svcRatio = (by, sd, k, name = '') => { const a = by?.[sd], s = by?.['서울']; if (!a || !s || !sd || sd === '서울') return null; const q = i => a[i] / s[i];
+  const i = /^(laundry|tailor)$/.test(k) ? 0 : k === 'stay' || k === 'inn' ? 1 : k === 'bath' || k === 'jjim' ? 4 : k === 'hair' ? (/남자|남성|이발/.test(name) ? 2 : 3) : -1;
+  return i >= 0 ? q(i) : Math.exp([0, 2, 3, 4].reduce((t, j) => t + Math.log(q(j)), 0) / 4); };
 const ecoTaxi = t => t && { base: t.taxiBase, baseM: t.taxiBaseM, stepM: t.taxiStepM, night: t.night || [[22, 23, 1.2], [23, 24, t.nightPeak || 1.2], [0, 2, t.nightPeak || 1.2], [2, 4, 1.2]] };
 // Walk from the doorway, then down a clear aisle. Only run on entry.
 // Keep the same shoulder clearance as step() plus room for a first stride.
@@ -474,7 +479,10 @@ export async function createCityInteract(g) {
   const checkOk = name => { const C = J.checkup; if (!C || name !== C.name) return true; const a = +g.npc?.()?.life?.n?.age; if (!(a >= C.minAge)) return false; let d = null; try { d = JSON.parse(localStorage.getItem(CK_KEY)); } catch {} return (yNow() - a) % 2 === yNow() % 2 && d?.[g.npc?.()?.life?.n?.uuid] !== yNow(); };
   const checkDone = name => { if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
-  const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
+  //   시도 표(J.svcRegion.by: 참가격 개인서비스요금 2026-07 [세탁, 숙박, 이용, 미용, 목욕])가 있으면 그 비(svcRatio), 없으면 외식 물가 비
+  // 종량제 봉투: 시도 값(J.bagRegion, 참가격 공공요금 2026-07) x 묶음 장수. 서울 모드와 표에 없는 곳은 서울 값
+  const bagWon = (name, n) => { const B = J.bagRegion; if (!B || name !== B.name) return n; const w = B.by?.[regionSido(st.pos)] ?? B.by?.['서울']; return w > 0 ? w * (B.n || 1) : n; };
+  const svcWon = (k, n, name = '') => { if (!J.svcRegion?.kinds?.includes(k)) return n; const sd = regionSido(st.pos), r = svcRatio(J.svcRegion.by, sd, k, name) ?? MEAL_BY[sd] ?? 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
   // 선불 음료와 계산대 식사도 결제한 시민이 직접 받는다.
@@ -534,7 +542,7 @@ export async function createCityInteract(g) {
       }
     };
   }
-  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, async () => {
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, bagWon(name, n0))), name), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
@@ -933,7 +941,9 @@ export async function createCityInteract(g) {
     },
     conv: c => show(c.icon + ' ' + fmt(T.conv, { s: g.guAt(c.x, c.z) || '' }), '', [...buy('conv', c.icon), atm()]),
     ramen: c => show(c.icon + ' ' + c.label, '', buy('ramen', c.icon)),
-    restFood: c => show(c.icon + ' ' + T.restFoodName, T.restFoodSub, buy('restFood', c.icon)),
+    // 쉬어 가기: 한국도로공사 2023~2025 7월 고속도로 사망자 83 %가 졸음, 전방 주시 태만(뉴시스 2026-07-07), 2시간 넘게 몰았으면 휴게소, 졸음쉼터에서 쉬라고 권함.
+    //   깃든 시민 기운 +15(life.json acts.reststop)
+    restFood: c => show(c.icon + ' ' + T.restFoodName, T.restFoodSub, [...buy('restFood', c.icon), [T.restBreak, null, () => { g.toast(T.restBreakTip); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'reststop', icon: '😌' } })); return true; }]]),
     down() {
       const b = liftBack; liftBack = null; fade.classList.add('on');
       setTimeout(() => { st.pos.set(b.x, g.heightAt(b.x, b.z), b.z); st.vy = 0; fade.classList.remove('on'); sfx('lift'); g.toast(T.liftDownGo); }, 1000);

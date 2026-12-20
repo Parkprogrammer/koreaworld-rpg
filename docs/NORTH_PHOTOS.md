@@ -36,6 +36,7 @@ These links to Wikimedia Commons are grouped by place and visual detail. Years i
 | 두 청사 / Western court buildings | 중앙 통로, 기둥, 금속 간판과 지지대 / Central aisles, columns, roof boards and supports | [1 (2012)](https://commons.wikimedia.org/?curid=20972737), [2 (2011)](https://commons.wikimedia.org/?curid=22137523), [3 (2011)](https://commons.wikimedia.org/?curid=22138226), [4 (2011)](https://commons.wikimedia.org/?curid=22137505), [5 (2011)](https://commons.wikimedia.org/?curid=22138200), [6 (2018)](https://commons.wikimedia.org/?curid=99263732), [7 (2011)](https://commons.wikimedia.org/?curid=20974483), [8 (2019)](https://commons.wikimedia.org/?curid=141032562), [9 (2019)](https://commons.wikimedia.org/?curid=141032567) |
 | 강변 두 박물관 / River galleries | 열주, 기둥머리, 옥상 그림과 조명 / Colonnades, capitals, painted cut-outs and lights | [1 (2014)](https://commons.wikimedia.org/?curid=36440595), [2](https://commons.wikimedia.org/?curid=141690964), [3 (2008)](https://commons.wikimedia.org/?curid=5140934), [4 (2019)](https://commons.wikimedia.org/?curid=141032568), [5 (2019)](https://commons.wikimedia.org/?curid=141032571), [6 (2018)](https://commons.wikimedia.org/?curid=99263551), [7 (2018)](https://commons.wikimedia.org/?curid=99263550), [8 (2012)](https://commons.wikimedia.org/?curid=26361532), [9 (2012)](https://commons.wikimedia.org/?curid=26360023), [10 (2014)](https://commons.wikimedia.org/?curid=31720990), [11](https://commons.wikimedia.org/?curid=11334864), [12 (2007)](https://commons.wikimedia.org/?curid=56778214), [13 (2018)](https://commons.wikimedia.org/?curid=99292715) |
 | 곽산역과 고읍역 / Kwaksan and Koup | 승강장 쪽 정면, 별관, 역명판과 정원 / Platform fronts, wings, signs and shrubs | [1 (2015)](https://commons.wikimedia.org/?curid=131802587), [2 (2015)](https://commons.wikimedia.org/?curid=131802588) |
+| 청산리 온실 / Chongsan-ri greenhouse | 둥근 피복, 가로 묶음, 걷힌 아랫단 / Arched film, horizontal ties and the raised skirt | [1 (2013)](https://commons.wikimedia.org/?curid=31661141) |
 | 평안도와 황해도 농가 / Rural houses | 안뜰, 처마, 문틀과 담장 / Courtyards, eaves, door frames and low walls | [1 (2015)](https://commons.wikimedia.org/?curid=47777723), [2 (2013)](https://commons.wikimedia.org/?curid=31632955), [3 (2012)](https://commons.wikimedia.org/?curid=31722928), [4 (2008)](https://commons.wikimedia.org/?curid=26285000), [5 (2011)](https://commons.wikimedia.org/?curid=31637230), [6 (2013)](https://commons.wikimedia.org/?curid=39256115), [7 (2013)](https://commons.wikimedia.org/?curid=39256663), [8 (2013)](https://commons.wikimedia.org/?curid=31632606) |
 | 개성 기와집 / Kaesong tiled houses | 용마루, 창방, 돌담과 개울 / Ridge lines, transverse beams, stone walls and stream | [1 (2012)](https://commons.wikimedia.org/?curid=39950454), [2 (2011)](https://commons.wikimedia.org/?curid=31812305), [3 (2011)](https://commons.wikimedia.org/?curid=31812311), [4 (2011)](https://commons.wikimedia.org/?curid=31812314), [5 (2011)](https://commons.wikimedia.org/?curid=31812308), [6 (2011)](https://commons.wikimedia.org/?curid=31812312), [7 (2011)](https://commons.wikimedia.org/?curid=31812316) |
 | 개성 공동주택 / Kaesong flats | 박공과 수평 난간, 계단실 / Gables, horizontal railings and stairwells | [1 (2015)](https://commons.wikimedia.org/?curid=47777875), [2 (2012)](https://commons.wikimedia.org/?curid=21478508), [3 (2011)](https://commons.wikimedia.org/?curid=24690241), [4](https://commons.wikimedia.org/?curid=161882363), [5](https://commons.wikimedia.org/?curid=374319), [6](https://commons.wikimedia.org/?curid=57298702), [7 (2016)](https://commons.wikimedia.org/?curid=63969817), [8 (2012)](https://commons.wikimedia.org/?curid=21478069) |
@@ -102,7 +103,8 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | --- | --- |
 | 평양 거리, 어두운 상의와 작은 옷깃 장식 / Dark jackets and lapel details | [1](https://commons.wikimedia.org/?curid=47776479), [2](https://commons.wikimedia.org/?curid=47776484), [3](https://commons.wikimedia.org/?curid=47776491) |
 | 지하철역 주변, 셔츠와 바지 / Shirts and trousers near metro stations | [1](https://commons.wikimedia.org/?curid=115319135), [2](https://commons.wikimedia.org/?curid=32145604), [3](https://commons.wikimedia.org/?curid=22754970) |
-| 겨울 겉옷과 세운 옷깃 / Winter outerwear and standing collars | [1](https://commons.wikimedia.org/?curid=31632870), [2](https://commons.wikimedia.org/?curid=57298526), [3](https://commons.wikimedia.org/?curid=57298501) |
+| 창전거리와 평양 시내의 겨울 외투, 장갑, 어린이 털모자 / Winter coats, gloves and children's knit hats on Changjon Street and elsewhere in Pyongyang | [2013](https://commons.wikimedia.org/?curid=31632870), [2014](https://commons.wikimedia.org/?curid=31721110), [2014](https://commons.wikimedia.org/?curid=31721108) |
+| 봄철 재킷의 세운 옷깃과 주머니 / Standing collars and pockets on spring jackets | [1](https://commons.wikimedia.org/?curid=57298526), [2](https://commons.wikimedia.org/?curid=57298501) |
 | 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
 
@@ -137,6 +139,10 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | 산양의 목덜미와 앞다리 무늬, 뿔과 귀 / Coat markings, horns and ears on a long-tailed goral | [1](https://commons.wikimedia.org/?curid=70048693), [2](https://commons.wikimedia.org/?curid=70048692), [3](https://commons.wikimedia.org/?curid=70048694) |
 | 산양의 풀 뜯는 자세 / Lowered neck while browsing | [1](https://commons.wikimedia.org/?curid=1285959) |
 
+[1998년 사진](https://commons.wikimedia.org/?curid=12118897)에서 밝게 칠한 모서리, 돌벽을 가로지르는 띠와 위층의 낮은 창, 벽을 타는 덩굴을 살폈다. 게임 속 서부 초소는 그 특징을 빌려 만든 가상의 건물이다. 내부의 탁자와 보온병, 수첩은 상상해서 배치했다. 위 표의 새 사진을 보며 두루미의 붉은 정수리와 흰 뒷목, 왜가리의 검은 눈썹깃과 가슴 무늬를 그렸다. 그림과 수첩에는 게임에서 직접 그린 같은 도안을 쓴다.
+
+The [1998 photograph](https://commons.wikimedia.org/?curid=12118897) shows whitewashed corners, a pale band across the stonework, short upper windows and a climbing vine. These details informed the fictional western building. The desk, flask and notebook are invented. Photographs in the table guided the crane's red crown and white nape, and the heron's dark crest and breast markings. The wall chart and notebook share an original illustration drawn in the game.
+
 왜가리는 부산의 연못과 안산 갈대습지 등 한반도 여러 물가에서 찍은 사진을 참고했다. 이 사진들은 새의 생김새와 자세를 보여 준다. 서부 초소의 작은 물웅덩이와 새의 출현은 게임에서 만든 장면이다.
 
 Photographs taken at ponds and streams, including a pond in Busan and reed wetlands in Ansan, guide the bird's shape and posture. The pool at the fictional western post and the visit of this bird are illustrative. The photographs do not document a sighting there.
@@ -160,6 +166,8 @@ We compared handlebar and rack heights, garment and luggage colours, and the sha
 | 평양의 자전거 이용자와 복장 / Riders and clothing in Pyongyang | [1 (2018)](https://commons.wikimedia.org/?curid=99457425), [2 (2018)](https://commons.wikimedia.org/?curid=99457428) |
 | 일상용 자전거의 안장, 짐받이와 바구니 / Saddles, luggage racks and baskets | [1 (2015)](https://commons.wikimedia.org/?curid=48833975), [2 (2008)](https://commons.wikimedia.org/?curid=47897333) |
 | 생활 도로의 옷차림과 짐 / Street clothes and cargo | [1 (2012)](https://commons.wikimedia.org/?curid=21202026), [2 (2012)](https://commons.wikimedia.org/?curid=21202016), [3 (2012)](https://commons.wikimedia.org/?curid=21202021), [4 (2014)](https://commons.wikimedia.org/?curid=39854399) |
+| 청진의 넓은 포장면, 낮은 경계석, 바구니와 짐 / Paving, low dividers, baskets and loads in Chongjin | [1 (2015)](https://commons.wikimedia.org/?curid=202369383) |
+| 함흥의 청록색 차대와 철망 바구니, 개성의 짐받이 / Teal frame and wire baskets in Hamhung, carriers in Kaesong | [1 (2012)](https://commons.wikimedia.org/?curid=21770688), [2 (2014)](https://commons.wikimedia.org/?curid=38335342), [3 (2015)](https://commons.wikimedia.org/?curid=47778017) |
 | 평양의 공용 자전거와 파란 차양, 매점 / Shared bicycles, arched blue canopies and booths in Pyongyang | [1 (2019)](https://commons.wikimedia.org/?curid=141031235), [2 (2019)](https://commons.wikimedia.org/?curid=141031240) |
 
 [광복거리 서쪽](https://www.openstreetmap.org/way/718479165)과 [동쪽](https://www.openstreetmap.org/way/718479170) 임대소의 지붕과 단층 매점은 지도에서 위치를 확인할 수 있다. 사진 속 임대소와 이 두 곳의 일치 여부는 확인하지 못했다. [광복다리 북쪽 보관소](https://www.openstreetmap.org/way/718479171)는 외곽선과 용도를 알고 있다. 차양의 굴곡, 지지대와 창문, 거치대의 수와 배치는 추정이다. 게임에서 자전거를 빌릴 수는 없다.
@@ -220,6 +228,13 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 
 These photographs show the tenth autumn trade fair at the Three Revolutions Exhibition. The exact location of the counter is unknown. The game places it on the [Electronics Hall](https://www.openstreetmap.org/way/42416733) forecourt, clear of the stairs, ramps and footpaths. Colours, packaging and gestures are original interpretations.
 
+<a id="hamhung-forecourt"></a>
+### 함흥역과 짐을 실은 자전거 / A loaded bicycle at Hamhung Station
+
+[함흥역 사진](https://namu.wiki/w/함흥역)에 광장을 사이에 두고 역 건물 앞의 흰 승합차와 짐을 얹은 자전거가 보인다. [함흥의 자전거](https://commons.wikimedia.org/?curid=21770688)에서 철망 바구니와 차대를, [정류장 사진](https://commons.wikimedia.org/?curid=75726647)에서 기다리는 사람들의 옷 색을 참고했다. 정류장 사진은 역전과 다른 장소다. 정차 위치와 사람들 사이의 거리는 추정이다.
+
+A [view of Hamhung Station](https://namu.wiki/w/함흥역) shows a white coach by the station building and a loaded bicycle across the square. A [Hamhung cyclist](https://commons.wikimedia.org/?curid=21770688) informed the frame and wire basket. Clothing colours draw on a [bus stop elsewhere in the city](https://commons.wikimedia.org/?curid=75726647). The positions of the vehicles and the spacing of the people are estimates.
+
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
 
@@ -237,3 +252,14 @@ The September 2015 photographs show a low, open edge beyond the suspension bridg
 [원산 해안선](https://www.openstreetmap.org/way/22805141)과 [장덕도](https://www.openstreetmap.org/way/300974599) 사이에서 40m 격자 27곳의 높이가 주변 바다보다 높았다. [Sentinel-2 L2A의 2026년 5월 1일 분류](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CJ/2026/5/S2B_52SCJ_20260501_0_L2A/SCL.tif)에서 각 격자 중심을 포함하는 20m 화소가 모두 물(분류 6)이었다. 길보다 큰 화소이므로 수면 판별에만 썼다. 이곳의 물을 게임의 공통 해수면으로 되돌리고 보행 높이는 별도로 유지했다. 조수와 실제 바닥 높이는 측정하지 않았다.
 
 Between the mainland and Jangdok, 27 samples of the 40 m elevation grid rose above the surrounding sea. The 20 m Sentinel-2 scene classification pixel at each centre was water (class 6) on 1 May 2026. These pixels exceed the width of the path. We used them to identify water and kept the mapped walk on a separate deck over the game's continuous sea plane. Tide and actual deck elevation were not measured.
+
+<a id="sunan"></a>
+### 순안공항 제2항공역사 / Sunan Terminal 2
+
+[청사 정면](https://commons.wikimedia.org/?curid=62426816)에서 지붕 아래로 말려 들어가는 금속판, 둥근 기둥과 옥상 글자를 보았다. [계류장 쪽](https://commons.wikimedia.org/?curid=47774919)은 아랫부분에 유리창과 흰 띠가 교차하고 윗부분은 넓은 유리벽이다. [탑승교 옆 사진](https://commons.wikimedia.org/?curid=45948086)을 참고해 날개 달린 말과 노란 번호판을 그렸다. [기체 옆면](https://commons.wikimedia.org/?curid=26361655)과 [기수와 엔진](https://commons.wikimedia.org/?curid=31660762)을 보고 두 엔진과 날개 끝, 붉은 창문 띠를 만들었다.
+
+The [street side](https://commons.wikimedia.org/?curid=62426816) shows the rolled metal canopy, round columns and rooftop lettering. On the [apron](https://commons.wikimedia.org/?curid=47774919), ribbons of glazing and white panels sit below the upper glass wall. A [view along that wall](https://commons.wikimedia.org/?curid=45948086) informed the winged horse drawing and yellow gate signs. [Side](https://commons.wikimedia.org/?curid=26361655) and [front](https://commons.wikimedia.org/?curid=31660762) views informed the twin engines, upturned wingtips and red window stripe.
+
+[지도](https://www.openstreetmap.org/way/365298038)의 청사 외곽과 층수, [출발층 도로](https://www.openstreetmap.org/way/588207197), 탑승교 선 여섯 개를 참고했다. 기체의 주기 위치, 짐수레, 조명, 승하차 공간의 높이와 시민의 이동은 장면을 위해 추정했다. 사진 파일은 배포하지 않는다.
+
+The model follows the mapped [terminal outline and storey count](https://www.openstreetmap.org/way/365298038), the [departures ramp](https://www.openstreetmap.org/way/588207197) and six boarding bridge traces. The aircraft stand, baggage train, lighting, kerb heights and walking paths are estimates. The photographs stay outside the game.

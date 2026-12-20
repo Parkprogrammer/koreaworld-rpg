@@ -27,4 +27,28 @@ assert.ok(monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '마
 const { spouseOf } = await import('../public/god/body.js');
 const sp = d => spouseOf({ uuid: 'w2', age: 42, occupation: '주부', district: d, household_type: '부부' }, [{ k: 'sp' }]);
 assert.ok(sp('마포구').net > sp('제주시').net, 'spouse pay by region ' + sp('마포구').net + ' ' + sp('제주시').net);
+// 6. 산업별 임금 비(국가데이터처 2024 임금근로일자리 소득): ko-personas 직업 '산업 직업' 꼴
+const { indPayK, IND_PAY } = await import('../public/god/body.js');
+const wi = o => payOf({ age: 42, occupation: o, district: '마포구' });
+assert.ok(wi('금융 사무') > wi('제조 사무') && wi('제조 사무') > wi('음식숙박 서비스'), 'industry order ' + wi('금융 사무') + ' ' + wi('제조 사무') + ' ' + wi('음식숙박 서비스'));
+assert.equal(indPayK({ occupation: '회사원' }), 1, '산업 모르면 1');
+assert.ok(Math.abs(indPayK({ occupation: '금융 전문가' }) - 777 / 375) < 1e-9);
+assert.equal(Object.keys(IND_PAY).length, 16, 'KSIC-16 모두');
+assert.equal(payOf({ age: 42, occupation: '금융 사무', district: '마포구', sim: { wageMan: 300 } }), 300, '모형 임금이 있으면 그대로');
+// 7. 성별, 연령대별 평균(같은 자료 PAY_SX): 40대 남자 544, 여자 363. 배우자는 다른 성별 값
+const { payBand } = await import('../public/god/body.js');
+assert.equal(payBand(45, false), 544); assert.equal(payBand(45, true), 363); assert.equal(payBand(45), 469, '성별 모르면 PAY');
+const ws = sx => payOf({ age: 45, occupation: '회사원', district: '마포구', sex: sx });
+assert.ok(ws('남자') > ws('여자') && ws('여자') > 0, 'sex gap ' + ws('남자') + ' ' + ws('여자'));
+const spx = sx => spouseOf({ uuid: 'w2', age: 45, occupation: '회사원', district: '마포구', sex: sx, household_type: '부부' }, [{ k: 'sp' }]);
+assert.ok(spx('여자').work === spx('남자').work);
+if (spx('여자').work) assert.ok(spx('여자').net > spx('남자').net, '남편 벌이가 더 큼');
 console.log('[PASS] regional-wages');
+// 19세 아래 학생은 용돈(KID_ALLOW): 초등 저학년 2만, 고등학생 8.5만, 주거비 몫 0
+{ const { KID_ALLOW, monthOf: mo } = await import('../public/god/body.js');
+  const k = a => ({ uuid: 'k' + a, age: a, occupation: '학생', district: '마포구', family_type: '부모와 자녀' });
+  assert.equal(payOf(k(8)), 2); assert.equal(payOf(k(17)), 8.5); assert.equal(payOf(k(20)), 51, '대학생 용돈(알바몬 2024)'); assert.equal(KID_ALLOW.length, 4);
+  assert.equal(mo(k(12), Date.UTC(2026, 11, 10, 3)).housingShare, 0); assert.ok(mo(k(30), Date.UTC(2026, 11, 10, 3)).housingShare > 0);
+  const T = Date.UTC(2026, 11, 10, 3), solo = { ...k(21), uuid: 's21', family_type: '혼자 거주', housing_type: '월세' };
+  assert.equal(mo(k(21), T).housingShare, 0, '부모와 사는 대학생은 집세 없음'); assert.ok(mo(solo, T).housingShare > 0, '혼자 사는 대학생은 주거비');
+  console.log('[PASS] kid allowance'); }

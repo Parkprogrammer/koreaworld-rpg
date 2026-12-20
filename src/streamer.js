@@ -50,7 +50,7 @@ export const lruCap = (m, n) => { while (m.size > n) m.delete(m.keys().next().va
 export const mkEl = (t, p, par) => { const e = document.createElement(t); if (p) Object.assign(e, p); par?.appendChild(e); return e; };
 export const mkCv = (w, h, opt) => { const c = mkEl('canvas', { width: w, height: h }); return [c, c.getContext('2d', opt)]; };
 export const ldJ = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } };
-export const svJ = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} };
+export const svJ = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
 export const kd = (keys, a, b) => keys.has(a) || (b && keys.has(b));
 export const n3 = fn => { for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) fn(x, z); };
 export const axes = k => { const a = SH.ui.ax, w = kd(k, a[0], a[1]), s = kd(k, a[2], a[3]); return [+w - +s, +kd(k, a[4], a[5]) - +kd(k, a[6], a[7]), kd(k, a[8], a[9]), +k.has(a[10]) - +kd(k, a[11], a[12]), w, s]; };
@@ -1997,7 +1997,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
-    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz), xw = xa && Float32Array.from(xa);
+    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz);
+    const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : null;
+    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
     const paint = await hd;
@@ -2213,6 +2215,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
   return {
+    // A replacement may own the ground too. Keep the same projected outlines
+    // when the near model streams out, without clearing the whole load radius.
+    yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
     shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)

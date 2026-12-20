@@ -4,12 +4,16 @@
 //   생산, 기능, 운전직은 7:30 ~ 8:30 출근, 그중 약 12 %는 밤 근무(22:00 ~ 6:00), 판매, 음식, 서비스는 10:00 ~ 13:00에 시작하는
 //   교대(21:00 무렵까지), 사무직은 8:30 ~ 9:30에 사람마다 20분 안팎을 더한다. 일하는 길이(점심 포함)는 구운 일과의 길이를 지킨다.
 //   퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 들르지 않는다.
+import { NO_WORKPLACE } from '../lib/kr-occupation.js';
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const u01 = (s, k) => (hash(s + ':' + k) % 10007) / 10007;
 const r5 = h => Math.round(h * 12) / 12; // 5분 단위
 export const PROD = /생산|조작원|제조|조립|기계|정비|설치|건설|용접|가공|단순 종사|운전|배송|택배|경비|청소|공장|기능원|기사$/;
 export const SERV = /판매|매장|음식|조리|주방|서빙|바리스타|바텐더|미용|이용사|계산|점원|가게|사장|숙박|서비스|요리|제빵|상인|소매/;
-export const jobKind = o => (PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
+// 농림어업 직업(ko-personas '기반산업 농림어업'): 해 뜬 뒤 이른 아침 6:00 ~ 7:00에 밭, 논으로 나간다 (추정: 시각 분포 자료는 못 찾음.
+//   농촌진흥청 최윤지 외 2006, 2005 농번기 남편 농업노동 하루 9시간 35분으로 긴 낮 일을 본 어림). 밤 근무는 없다
+export const FARM_J = /농림어업/, FARM_START = [6, 7];
+export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 
 // 붙은 집 쉬기 행 합치기, 길이 0 행 빼기
@@ -17,6 +21,7 @@ const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');
+  if (k === 'farm') return r5(FARM_START[0] + b * (FARM_START[1] - FARM_START[0]));
   if (k === 'prod') return a < .12 ? -1 : r5(7.5 + b + (u01(id, 'c') - .5) / 3);
   if (k === 'serv') return r5(10 + b * 3);
   return r5(8.5 + b + (a - .5) * 2 / 3);
@@ -39,12 +44,11 @@ function night(n, ev) {
 // 12차 비평: 일이 없는 사람(무직, 은퇴, 구직 중)에게도 직장 앵커와 '직장에서 점심'이 있었고(택시 앱이 '직장'을 꽂음),
 //   장보기 43칸이 모두 자기 집을 가리켰다. 직장 앵커를 지우고 그 칸은 집 가까운 역 둘레(1.5 km 안, 역 앞 상가, 단순화)나 집으로,
 //   장보기는 집 가까운 역 둘레 상가로 옮긴다 (실제 가게 하나를 고른 것은 아님, 추정)
-const NOJOB = /무직|은퇴|구직/;
 const mll = (a, b) => Math.hypot((a.lat - b.lat) * 111e3, (a.lon - b.lon) * 88.4e3);
 export function roleDay(plan, n) {
   const A = n?.anchors;
   if (!Array.isArray(plan) || !A?.home) return plan;
-  const near = A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home', idle = NOJOB.test(n.occupation || '');
+  const near = A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home', idle = !n.sim?.wageMan && NO_WORKPLACE.test(n.occupation || '');
   if (idle) delete A.work;
   if (!idle && !plan.some(r => r[2] === 'errand_shop' && r[3] === 'home')) return plan;
   return plan.map(r => {
@@ -76,8 +80,8 @@ export function varyDay(plan, n) {
   for (const r of plan.slice(0, c0)) { if (r[0] >= ms - .25) continue; out.push([r[0], Math.min(r[1], ms), ...r.slice(2)]); }
   if (!out.length) out.push([0, ms, 'home_rest', 'home', 1, 1, 'sleep']);
   out[out.length - 1][1] = ms;
-  // 생산직은 출근 전 공원 산책을 하지 않는다 (7시대 출근)
-  if (jobKind(n?.occupation) === 'prod') for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
+  // 생산직, 농사짓는 사람은 출근 전 공원 산책을 하지 않는다 (6, 7시대 출근)
+  if (/^(?:prod|farm)$/.test(jobKind(n?.occupation))) for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
   out.push(...mid);
   const ci = out.length - 1;
   if (out[ci][2] === 'commute_transit') out[ci][3] = 'home'; // 퇴근길은 집으로
