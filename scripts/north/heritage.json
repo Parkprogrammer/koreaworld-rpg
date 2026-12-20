@@ -2967,7 +2967,7 @@
   {
     "key": "sportsFactory", "id": "r9516328", "name": "평양체육기자재공장", "en": "Pyongyang Sports Equipment and Materials Factory",
     "lat": 39.02115661, "lon": 125.68338348, "h": 14.14, "y": 29.29, "angle": 60.8, "city": "평양시", "pack": "chongchun-courts",
-    "finish": "chongchuncourts", "near": 198, "view": [39.02081709,125.68242168,68.029,-0.151], "horizon": 2400,
+    "finish": "chongchuncourts", "near": 198, "view": [39.02079911,125.68259401,53.969,-0.149], "horizon": 2400,
     "clear": [[2,-5,73,119],[1,53.71,77,31,29.29,18],[1,83,19,45]]
   }
 ]
