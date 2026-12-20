@@ -76,4 +76,15 @@ for (const change of [e => e.pts.reverse(), e => e.w++, e => e.c++, e => e.pts[2
   back.b = true;
   assert.equal(remapRoad(graph,0,car),back);
 }
+{
+  const {graph,from}=fixture();
+  const car={edge:{...from,id:0,dead:1,pts:from.pts.slice()},motion:[70,0,0,0,100,0,155.25,1,0]};
+  assert.equal(remapRoad(graph,0,car),from,'outside lane survives a rebuild with recycled ids');
+  assert.equal(car.motion[0],70);
+  for(const change of [{ys:[2,2]},{ow:1},{w:14},{c:3},{pts:[30,150,130,151]}]) {
+    const edge={...car.edge,...change};
+    assert.equal(remapRoad(graph,0,{...car,edge}),undefined,'no wider snap onto a changed road');
+  }
+  assert.equal(remapRoad(graph,0,{...car,isBus:true}),undefined,'no service at this curb');
+}
 console.log('[PASS] boarded bus recovers its stop after road turnover without teleport or U-turn');

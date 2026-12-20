@@ -273,7 +273,17 @@ function busPath(a, b, heap, rejoin = false) {
 // projection onto rebuilt regional roads. Search neighbouring cells
 // only. Match first, then update progress once, without a tuple per
 // segment on each vehicle's search.
-export function remapRoad({ edges, edgeBuckets }, start, a) {
+export function remapRoad(graph, start, a) {
+  // A car in the outside lane of a 14 m street runs 5.25 m from
+  // the centre. Recover the same directed geometry before looking
+  // for a nearby road. Keep the 5 m limit for changed geometry.
+  const old = a.edge;
+  if (old?.dead) {
+    const e = sameRoad(old, graph, start);
+    if (e && (!a.isBus || e.b) && e.ow === old.ow && (e.ys === old.ys ||
+        e.ys && old.ys && e.ys.length === old.ys.length && e.ys.every((y,i) => y === old.ys[i]))) return e;
+  }
+  const { edges, edgeBuckets } = graph;
   const m = a.motion, x = m[4], z = m[6];
   let best, dist = 25, at;
   eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => {
