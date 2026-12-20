@@ -272,6 +272,95 @@ function addDolmen(b, { x, z, y, ry, capW, capD, capH, supportH, style, seed }) 
 // ============================================================================
 // Site 1: Suncheon Seonamsa Seungseongyo Bridge & Valley Park
 // ============================================================================
+// Dimensions from 순천 선암사 승선교 (ko.wikipedia.org). Masonry, pendant and
+// bank grades estimated from Commons Seonamsa_Seungseongyo_11-06765.JPG.
+// The 14 m span excludes the two trail approaches.
+function buildSeungseongyo(b) {
+  const plat = [];
+  const rng = mulberry32(400);
+  const stone = () => ['#938778','#a59d8f','#857e73','#b1a797','#978f80'][Math.floor(rng()*5)];
+  const round = n => +n.toFixed(3);
+  function tread(a, z, h, left = -3.5, right = .5) {
+    plat.push({pts:[[left,a],[right,a],[right,z],[left,z]],h:round(h+.03)});
+  }
+  const polar = (x,r,t) => [x,.32+r*Math.sin(t),r*Math.cos(t)];
+  // Radial joints run into the soffit, staggered between the five rings.
+  for (let row=0; row<5; row++) {
+    const x = -3.5+row*.8, n = 33+2*(row%2);
+    for (let i=0; i<n; i++) {
+      const a = Math.PI*i/n, c = Math.PI*(i+1)/n;
+      const p = (angle,r) => polar(x,r,angle);
+      const q = (angle,r) => polar(x+.8,r,angle);
+      addQuad(b,p(a,3.5),p(c,3.5),q(c,3.5),q(a,3.5),row===0||row===4?stone():'#645b50');
+      for (const side of [-1,1]) {
+        if (side<0 ? row!==0 : row!==4) continue;
+        const sx = -1.5+side*2;
+        const ring = (lo,hi,color,offset) => {
+          const face = [[a,lo],[c,lo],[c,hi],[a,hi]].map(([t,r])=>polar(sx+side*offset,r,t));
+          if (side>0) face.reverse();
+          addQuad(b,...face,color);
+        };
+        ring(3.5,4.07,stone(),0);
+        const joint = [[a,3.5],[a+.005,3.5],[a+.005,4.07],[a,4.07]].map(([t,r])=>polar(sx+side*.003,r,t));
+        if (side>0) joint.reverse();
+        addQuad(b,...joint,'#4c453e');
+      }
+    }
+  }
+  for (const sign of [-1,1]) {
+    const ordered = (a,c) => sign>0 ? [a,c] : [-c,-a];
+    addBox(b,-3.5,.5,0,.32,...ordered(3.5,7),'#766d61');
+    for (let i=0;i<28;i++) {
+      const [a,c] = ordered(i*.25,(i+1)*.25);
+      const h = round(4.7-.6*(i/27)**2);
+      const start = z => .32+Math.sqrt(Math.max(0,4.04**2-z*z));
+      const u=start(a), v=start(c);
+      addQuad(b,[-3.5,u,a],[-3.5,v,c],[-3.5,h,c],[-3.5,h,a],'#62594d');
+      addQuad(b,[.5,u,a],[.5,h,a],[.5,h,c],[.5,v,c],'#62594d');
+      addBox(b,-3.5,.5,h-.14,h,a,c,i%3?'#99886e':'#a18f75');
+      tread(a,c,h);
+    }
+    // Irregular dry stone courses, clipped against the outside of the arch.
+    for (let j=0;j<15;j++) {
+      const y=.32+j*.28;
+      const edge = Math.sqrt(Math.max(0,4.07**2-(y-.32)**2));
+      for (let z=edge;z<6.98;) {
+        const end=Math.min(7,z+.38+rng()*.64);
+        const top=Math.min(y+.255,4.53-.6*(end/7)**2);
+        if (top>y+.05) for (const x of [-3.5,.5]) {
+          const depth=.02+rng()*.055;
+          addBox(b,x-depth,x+depth,y,top,...ordered(z,end-.016),stone());
+        }
+        z=end;
+      }
+    }
+    addBox(b,-3.5,.5,0,4.1,...ordered(6.9,7),'#887e70');
+    for (let i=0;i<20;i++) {
+      const h=round(4.1*(20-i)/21);
+      const [a,c]=ordered(round(7+i*.33),round(7.33+i*.33));
+      addBox(b,-3.25,.25,0,h,a,c,stone());
+      tread(a,c,h,-3.25,.25);
+      // Recessed spandrels behind the treads hide the tall riser ends.
+      if (i%2===0) for (const edge of [-3.25,.25]) {
+        const [lo,hi]=ordered(7+i*.33,7.66+i*.33);
+        for (let j=0; j<=18-i; j+=2) {
+          const depth=.12+rng()*.12;
+          addBox(b,edge-depth,edge+depth,j*.195,(j+2)*.195-.014,lo,hi-.014,stone());
+        }
+      }
+    }
+  }
+  // Carved pendant hangs below the crown, with brow, eyes, muzzle and chin.
+  addPolyFrustum(b,{cx:-1.5,cz:0,y0:3.45,y1:3.84,r0:.12,r1:.22,sides:8,hex:'#8e8272'});
+  addBox(b,-1.8,-1.45,3.49,3.62,-.12,.12,'#ad9e87');
+  addBox(b,-1.77,-1.47,3.41,3.47,-.095,.095,'#776857');
+  for (const z of [-.12,.12]) {
+    addBox(b,-1.73,-1.55,3.68,3.74,z-.06,z+.06,'#b5aa98');
+    addBox(b,-1.72,-1.69,3.63,3.67,z-.03,z+.03,'#382e27');
+  }
+  return plat;
+}
+
 function buildSuncheonSeonamsa(dem) {
   const b = createHeritageBuilder({
     matteOpts: { rough: 0.72, metal: 0.04 },
@@ -340,30 +429,14 @@ function buildSuncheonSeonamsa(dem) {
     addBoulder(b, { x, y, z, rx, ry, rz, mossy: true, seed: 4100 + idx * 23 });
   });
 
-  // 3) Seungseongyo Rainbow Granite Arch Bridge (Treasure No. 400) spanning N-S at x = -1.5.
-  addArchedBridge(b, {
-    x: -1.5,
-    z: 0,
-    y: 0.04,
-    span: 11.4,
-    width: 3.6,
-    archRise: 2.65,
-    ry: Math.PI / 2,
-    style: 'honggyo',
-    segs: 14,
-  });
-  // Carved granite dragon-head keystone pendant (yongmeori) projecting under the arch crown.
-  addBox(b, -1.78, -1.22, 2.25, 2.75, -0.32, 0.32, '#b9b3a7', 0);
-  addPolyFrustum(b, { cx: -1.5, cz: 0, y0: 2.02, y1: 2.28, r0: 0.14, r1: 0.26, sides: 6, hex: '#c4beb2' });
-  // Stepped granite bridge approach ramps on South (+Z) and North (-Z) ends.
-  for (const sz of [-1, 1]) {
-    for (let s = 0; s < 3; s++) {
-      const d0 = 5.75 + s * 0.55;
-      const d1 = d0 + 0.55;
-      const sy = 0.58 - s * 0.17;
-      const za = sz > 0 ? d0 : -d1;
-      const zb = sz > 0 ? d1 : -d0;
-      addBox(b, -3.3, 0.3, 0, sy, za, zb, s % 2 === 0 ? '#b2aca0' : '#a49e92', 0);
+  const plat = buildSeungseongyo(b);
+  const bankRng = mulberry32(431);
+  for (const side of [-1,1]) {
+    for (let i=0;i<48;i++) {
+      const x=bankRng()*33-16.5;
+      if (x>-3.8 && x<.8) continue;
+      addBoulder(b,{ x, y:.12, z:side*(2.9+bankRng()*1.35),
+        rx:.2+bankRng()*.6, ry:.15+bankRng()*.48, rz:.22+bankRng()*.5, seed:5200+side*i });
     }
   }
 
@@ -503,7 +576,7 @@ function buildSuncheonSeonamsa(dem) {
     [4.0, 5.6, 9.8, 11.4, 3.0],     // Memorial stele
   ];
 
-  return { b, coll, yOff: -0.35 };
+  return { b, coll, plat, yOff: .03 };
 }
 
 // ============================================================================
@@ -1214,7 +1287,7 @@ const SITES = [
     hx: 18,
     hz: 15,
     build: buildSuncheonSeonamsa,
-    notes: 'Original procedural GLB exterior of Suncheon Seonamsa Seungseongyo Bridge (Treasure No. 400, UNESCO Sansa), Gangseollu two-story valley pavilion, rocky mountain stream with glossy water bucket, autumn crimson maples, Korean red pines, stone lanterns, and terrain plinth skirt generated by scripts/gen-honam-heritage-parks.mjs. Dimensions, facade details, and surrounding valley park layout are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+    notes: 'Original procedural GLB exterior of Suncheon Seonamsa Seungseongyo Bridge (Treasure No. 400, UNESCO Sansa), Gangseollu two-story valley pavilion, rocky mountain stream with glossy water bucket, autumn crimson maples, Korean red pines, stone lanterns, and terrain plinth skirt generated by scripts/gen-honam-heritage-parks.mjs. Bridge dimensions 14 x 4 x 4.7 m from ko.wikipedia.org/wiki/순천_선암사_승선교. Masonry and pendant based on Wikimedia Commons Seonamsa_Seungseongyo_11-06765.JPG, no photo pixels used. Individual stones, pavilion, approaches, bank lighting and terrain are estimates.',
   },
   {
     id: 'haenam-daeheungsa-daeungbojeon',
@@ -1262,9 +1335,9 @@ const SITES = [
 
 async function exportPark(site, b) {
   const outPath = path.join(REPO_ROOT, 'public/models/heroes', `${site.id}.glb`);
-  const gochang = site.id === 'gochang-dolmen-park';
-  const stats = await exportHeritageGlb(b, { prefix: site.prefix, outPath, millimetres: gochang });
-  if (gochang) stats.bytes = markHeritageGlb(site.id, outPath);
+  const detail = ['gochang-dolmen-park','suncheon-seonamsa-seungseongyo'].includes(site.id);
+  const stats = await exportHeritageGlb(b, { prefix: site.prefix, outPath, millimetres: detail });
+  if (detail) stats.bytes = markHeritageGlb(site.id, outPath);
   return stats;
 }
 
@@ -1290,7 +1363,7 @@ async function main() {
       rise: Math.max(0, maxCorner - centerY),
     };
 
-    const { b, coll, yOff } = site.build(dem);
+    const { b, coll, yOff, plat } = site.build(dem);
     const stats = await exportPark(site, b);
 
     const halfDiag = Math.hypot(stats.spanX, stats.spanZ) / 2;
@@ -1344,6 +1417,7 @@ async function main() {
         glb: `models/heroes/${site.id}.glb`,
         ry: 0,
         coll,
+        plat,
         yOff,
       },
       treeClear: [site.lat, site.lon, treeClearRadius, `지방 랜드마크 ${site.name}`],
@@ -1371,7 +1445,11 @@ async function main() {
   console.log(`[gen-honam] Wrote batch manifest: ${path.relative(REPO_ROOT, batchPath)}`);
 }
 
-if (process.argv.includes('--gochang-only')) {
+if (process.argv.includes('--seonamsa-only')) {
+  const site = SITES[0];
+  const { b } = site.build({ drop: 4 });
+  console.log(await exportPark(site, b));
+} else if (process.argv.includes('--gochang-only')) {
   // The current DEM at Gochang uses the minimum 2.6 m skirt.
   const site = SITES.find(s => s.id === 'gochang-dolmen-park');
   const { b } = site.build({ drop: 0 });

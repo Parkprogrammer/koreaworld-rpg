@@ -405,13 +405,16 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
   }
   const ganghwa = id === 'ganghwa-bugeunri-dolmen' && m.name === 'ganghwa_dolmen_panel';
   const gochang = id === 'gochang-dolmen-park' && m.name === 'gochang_panel';
-  if (ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+  const arch = id === 'suncheon-seonamsa-seungseongyo' && m.name === 'seonamsa_panel';
+  if (arch || ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+    if (arch) m.defines.SEUNGSEONGYO = 1;
     if (gochang) m.defines.GOCHANG = 1;
     if (ganghwa) m.defines.GANGHWA = 1;
     m.metalness = 0;
     m.roughness = .96;
     m.userData.receiveShadow = true;
-    if (gochang) m.emissive.setRGB(.65, .45, .23);
+    if (arch) m.emissive.setRGB(.55, .36, .19);
+    else if (gochang) m.emissive.setRGB(.65, .45, .23);
     else if (ganghwa) m.emissive.setRGB(.75, .54, .3);
     else m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
@@ -426,7 +429,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         float metres = length(modelMatrix[0].xyz) < .01 ? .001 : 1.;
         vPark.xyz = position * metres;
         vParkNormal = normal;
-#if defined(GANGHWA) || defined(GOCHANG)
+#if defined(GANGHWA) || defined(GOCHANG) || defined(SEUNGSEONGYO)
         vPark.w = 0.;
 #else
         vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
@@ -434,7 +437,12 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
 `);
       shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
         vec3 stoneNormal = normalize(vParkNormal) * (gl_FrontFacing ? 1. : -1.);
-#ifdef GOCHANG
+#ifdef SEUNGSEONGYO
+        // Low light from both banks, mirrored on the other side of the bridge.
+        float bankX = vPark.x < -1.5 ? -6.4 : 3.4;
+        vec3 toPath = vec3(bankX, .85, -3.7) - vPark.xyz;
+        vec3 toRail = vec3(bankX, .85, 3.7) - vPark.xyz;
+#elif defined(GOCHANG)
         vec3 toPath = vec3(-5.8, 1.8, -1.6) - vPark.xyz;
         vec3 toRail = vec3(8.2, 1.8, 1.) - vPark.xyz;
 #elif defined(GANGHWA)
@@ -455,7 +463,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
-#if defined(GANGHWA) || defined(GOCHANG)
+#if defined(GANGHWA) || defined(GOCHANG) || defined(SEUNGSEONGYO)
         vec3 flake = floor(vPark.xyz * vec3(16., 32., 16.) + grit * .55);
         vec3 mineral = fract(flake * vec3(.1031, .11369, .13787));
         mineral += dot(mineral, mineral.yzx + 19.19);
