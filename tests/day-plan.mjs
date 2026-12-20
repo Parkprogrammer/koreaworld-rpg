@@ -2,7 +2,7 @@
 //   전에는 쉬는 날 산행이 있는 시민이 쉬는 날마다 산에 갔다 (docs/research/frontiers/findings/2026-12-21-day-to-day-variation.md).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dayPlan, HIKE_DAY } from '../public/npc/work-day.js';
+import { dayPlan, HIKE_DAY, dayKey, restPlan } from '../public/npc/work-day.js';
 const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
 const hikers = Object.entries(R.plansRest).filter(([, p]) => p.some(r => r[2] === 'hike'));
 assert.ok(hikers.length >= 10, `rest day hikers ${hikers.length}`);
@@ -37,4 +37,13 @@ assert.equal(dayPlan(hikers[0][1], { uuid: hikers[0][0] }, null), hikers[0][1]);
 assert.equal(dayPlan(null, {}, days[0]), null);
 // 실행 쪽은 쉬는 날 일과를 고를 때 이 단계를 거친다
 assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /if \(on && c\.plan === c\.planR\) c\.plan = dayPlan\(c\.plan, c, dk\)/);
+// 날짜 키와 쉬는 날 일과 고르기 (57회차): 한국 날짜로 가르고, 요일을 고정한 점검에서는 가르지 않는다. 식구의 쉬는 날 일과도 같은 단계를 거친다
+assert.equal(dayKey(Date.UTC(2027, 0, 1, 14, 59)), '2027-01-01'); assert.equal(dayKey(Date.UTC(2027, 0, 1, 15, 0)), '2027-01-02'); // 한국 자정
+{
+  const [u, p] = hikers[0], c = { uuid: u, planR: p, planW: R.plans[u] }, off = days.find(d => dayPlan(p, c, d) !== p);
+  assert.deepEqual(restPlan(c, off), dayPlan(p, c, off)); assert.equal(restPlan({ uuid: u, planW: R.plans[u] }, off), R.plans[u], 'no rest plan: the weekday plan');
+  globalThis.__game = { weekday: 6 }; assert.equal(dayKey(), null); assert.equal(restPlan(c), p, 'pinned weekday keeps the baked plan'); delete globalThis.__game;
+  const fam = fs.readFileSync(new URL('../public/god/family.js', import.meta.url), 'utf8'), out = fs.readFileSync(new URL('../public/home/famout.js', import.meta.url), 'utf8');
+  assert.match(fam, /c\.plan = o\.rest \? restPlan\(c\) :/); assert.match(out, /p\.c\.plan = N\.rest \? F\.restPlan\(p\.c\) :/);
+}
 console.log(`[PASS] day plan: ${hikers.length} rest day hikers, hike on ${(share * 100).toFixed(1)}% of rest days over ${days.length} days`);

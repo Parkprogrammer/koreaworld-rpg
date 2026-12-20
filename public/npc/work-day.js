@@ -31,6 +31,10 @@ const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .
 //   산림청 2021년 등산 등 숲길 체험 국민의식 실태조사(보도 수치)에서 가장 흔한 빈도는 한 달에 한두 번(19.5%)이다.
 //   HIKE_DAY: 쉬는 날 하루에 산에 가는 몫. 한 달 쉬는 날 약 9일 가운데 2일 (추정).
 export const HIKE_DAY = .22;
+/** 날짜 키: 한국 날짜. 요일을 고정한 점검(__game.weekday)에서는 null이라 날짜로 가르지 않는다 */
+export const dayKey = (t = Date.now()) => Number.isInteger(globalThis.__game?.weekday) ? null : new Date(t + 9 * 36e5).toISOString().slice(0, 10);
+/** 쉬는 날 일과를 그날 것으로 (실행 쪽이 쉬는 날 일과를 고르는 자리들이 함께 쓴다) */
+export const restPlan = (c, key = dayKey()) => dayPlan(c.planR || c.planW, c, key);
 /** 그날의 일과. dayKey(한국 날짜 문자열)가 없으면(요일을 고정한 점검 등) 그대로 돌려준다. 바뀌지 않는 날은 같은 배열을 돌려준다 */
 export function dayPlan(plan, n, dayKey) {
   if (!Array.isArray(plan) || dayKey == null || !plan.some(r => r[2] === 'hike')) return plan;

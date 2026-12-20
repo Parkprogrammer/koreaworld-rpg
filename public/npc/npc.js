@@ -38,7 +38,7 @@ import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { varyDay, restWorks, dayPlan } from './work-day.js';
+import { varyDay, restWorks, dayPlan, dayKey } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
@@ -2202,7 +2202,7 @@ export function createNpcManager(
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
     // 그날의 일과(work-day.js dayPlan): 한국 날짜가 바뀌면 다시 고른다. 요일을 고정한 점검(__game.weekday)에서는 날짜로 가르지 않는다
-    const dk = Number.isInteger(globalThis.__game?.weekday) ? null : new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    const dk = dayKey();
     if (!force && on === restOn && sn === snOn && dk === dayK) return;
     restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
