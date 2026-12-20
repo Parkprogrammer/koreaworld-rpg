@@ -205,7 +205,7 @@ const trafficSpecs = [
   ['suv_mid', 'van'],
   // 'garbage' 종류: 탑차 대신 압축 수거차 몸통. 탑차 키(truck_1t 흰색)는 교통 팩에서 뺌
   ['truck_1t', 'pack'],
-  // 'ambulance': 승합차에 경광등,빨간 띠(traffic-glb-sync.mjs가 옛 고정밀 구급차 메시를 뺌)
+  // 'ambulance': 승합차에 경광등,빨간 띠
   ['suv_mid', 'amb'],
   // 'hatch' 종류(+1 DC): 경차 치수 소형 해치백
   ['kcar_box', 'hatch'],
@@ -234,6 +234,40 @@ for (const [id, finish] of trafficSpecs) {
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';
 fs.writeFileSync(trafficOut, trafficBin);
+
+// 3) 교통 팩에 없는 부품 정보(public/data/traffic-parts.json, public/carjack/parts.js가 읽음)
+//    prints: 순찰차 무늬(patrol-print) 판. 교통 팩은 정점색 메시만 담아 무늬가 빠진다. 모델 좌표 꼭짓점과 UV를 부품(문, 몸체)별로 적는다.
+//    doors: 교통 차종마다 운전석 앞문(door-N, side 1)의 삼각형 범위와 경첩 자세. 빼앗은 차는 길거리 형상 그대로 이 삼각형만 따로 열린다.
+{
+  const THREE = await import('three'), v = new THREE.Vector3(), r4 = x => Math.round(x * 1e4) / 1e4;
+  const model = FM.create('police_ev'), prints = {};
+  model.updateMatrixWorld(true);
+  model.traverse(o => {
+    if (!o.isMesh || o.name !== 'patrol-print') return;
+    const part = (prints[o.parent.name] ||= { pos: [], uv: [] }), { position, uv } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      part.pos.push(...v.toArray().map(r4));
+      part.uv.push(r4(uv.getX(i)), r4(uv.getY(i)));
+    }
+  });
+  // parkedGeometry와 같은 순서(traverseVisible, 정점색 메시)로 삼각형을 센다
+  const doors = {};
+  for (const [id, finish] of trafficSpecs) {
+    const m = FM.create(id, finish), leaf = m.children.find(o => /^door-\d+$/.test(o.name) && o.userData.side === 1);
+    let t = 0, t0 = -1, n = 0;
+    m.traverseVisible(o => {
+      if (!o.isMesh || !o.geometry.attributes.color) return;
+      const k = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+      let p = o; while (p && p.parent !== m) p = p.parent;
+      if (leaf && p === leaf) { if (t0 < 0) t0 = t; if (t0 + n !== t) throw Error('door triangles not contiguous: ' + id); n += k; }
+      t += k;
+    });
+    if (!leaf || !n) continue;
+    doors[id + ':' + (finish ?? 'default')] = { tris: t, name: leaf.name, door: [t0, n], at: leaf.position.toArray().map(r4), rot: [leaf.rotation.x, leaf.rotation.y, leaf.rotation.z].map(r4), mode: leaf.userData.mode || 'swing' };
+  }
+  fs.writeFileSync('public/data/traffic-parts.json', JSON.stringify({ prints, doors }) + '\n');
+}
 
 for (const [file, buf] of [[fleetOut, fleetBin], [trafficOut, trafficBin]]) {
   const sha = crypto.createHash('sha256').update(buf).digest('hex');

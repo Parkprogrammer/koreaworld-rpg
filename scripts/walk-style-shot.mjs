@@ -28,6 +28,7 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost/');
+  await page.evaluate(([m, b, gp, lkO, slv]) => { globalThis.WS_MODE = m; globalThis.WS_BLEND = b; globalThis.WS_GRIP = gp; globalThis.WS_LOOK = lkO; globalThis.WS_SLV = slv; }, [+(process.env.WS_MODE ?? 1), process.env.WS_BLEND ? process.env.WS_BLEND.split(",").map(Number) : [0, 0], process.env.WS_GRIP ? process.env.WS_GRIP.split(",").map(Number) : null, !!process.env.WS_LOOK, process.env.WS_SLV ?? null]);
   await page.evaluate(async ([arch, phases, yaw]) => {
     const T = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     const { blendPoses } = await import('/npc/gait.js'), geo = (await import('/npc/npc-geo.js')).create(T);
@@ -42,7 +43,7 @@ try {
     tex.minFilter = tex.magFilter = T.NearestFilter; tex.needsUpdate = true;
     const ai = man.archetypes.findIndex(a => a.id === arch), A = man.archetypes[ai];
     const ids = man.archetypes.map(a => a.id), wd = ws.bakeArmStyles(f32, 60, ids, f32.subarray(i16.length));
-    const wt = new T.DataTexture(wd, ws.BAKE_WIDTH, 16 * ids.length * 16, T.RGBAFormat, T.FloatType); wt.minFilter = wt.magFilter = T.NearestFilter; wt.needsUpdate = true;
+    const wt = new T.DataTexture(wd, ws.BAKE_WIDTH, ws.ROWS * ids.length * 16, T.RGBAFormat, T.FloatType); wt.minFilter = wt.magFilter = T.NearestFilter; wt.needsUpdate = true;
     const glb = await new GLTFLoader().loadAsync('/' + A.file);
     let g = geo.eyes(glb.scene.getObjectByProperty('isMesh', true).geometry);
     const hp = geo.pivot(g);
@@ -53,6 +54,8 @@ try {
       tpl.ui.gl.forEach((p, i) => { const k = i < 4 ? 'vertexShader' : 'fragmentShader'; sh[k] = sh[k].replace(...p); });
       blendPoses(sh, grip); geo.blink(sh); sh.uniforms.uHP = uHP; geo.look(sh); ws.walkStyleShader(sh, { value: wt }, ids.length);
     };
+    if (globalThis.WS_SLV != null) ws.SLEEVE.value = +globalThis.WS_SLV;
+    const mode = +(globalThis.WS_MODE ?? 1), blend = globalThis.WS_BLEND || [0, 0];
     const n = 16 * phases.length, m = new T.InstancedMesh(g, mat, n);
     const an = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3), fa = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), lk = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     g.setAttribute('aAnim', an); g.setAttribute('aFade', fa); g.setAttribute('aLk', lk);
@@ -60,8 +63,10 @@ try {
     phases.forEach((ph, r) => { for (let s = 0; s < 16; s++) {
       const k = r * 16 + s;
       o.position.set((s - 7.5) * .95, -r * 2.05, 0); o.rotation.y = yaw; o.updateMatrix(); m.setMatrixAt(k, o.matrix);
-      m.setColorAt(k, new T.Color(1, 1, 1));
-      an.setXYZ(k, ph, 1 + .38 * ws.styPose(.2, s), ai);
+      m.setColorAt(k, new T.Color(.5, .56, .66));
+      an.setXYZ(k, ph, mode + .38 * ws.styPose(.2, s, blend[0], blend[1]), ai);
+      if (globalThis.WS_LOOK) lk.setXYZ(k, 0xc08a6e, 0x1a1410, 0x303b50); // WS_LOOK=1 실제 피부, 머리, 아래옷 칠하기 (WS_SLV=긴소매 몫)
+      if (globalThis.WS_GRIP) { const [gx, gy, gz] = globalThis.WS_GRIP; fa.setW(k, Math.round(gx * 160 + 96) * 65536 + Math.round(gy * 128) * 256 + Math.round(gz * 160 + 96)); } // WS_GRIP=x,y,z 빈손 IK 목표 (모형 m) // WS_MODE 0 = 서 있기, WS_BLEND=p,w 직전 스타일과 섞기
     } });
     const scene = new T.Scene(); scene.add(m, new T.HemisphereLight(0xffffff, 0x8a8480, .9));
     const L = new T.DirectionalLight(0xffffff, 1.1); L.position.set(3, 6, 8); scene.add(L);

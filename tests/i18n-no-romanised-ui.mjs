@@ -13,7 +13,7 @@ const { collect } = await import('../scripts/i18n-extract.mjs');
 const DICT = JSON.parse(rd('public/i18n/en.json'));
 // 새 i18n 하나(캐시 따로). strict: 로마자로 바꾸지 않음
 async function mkTr(dict, strict = false) {
-  const win = { __i18nStrict: strict, __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const win = { __i18nStrict: strict, __i18nNoLast: true, /* 17차: 마지막 수단(로마자 (한국어))은 끄고 사전 번역만 본다 */ __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
   const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
   vm.runInContext(rd('public/i18n/i18n.js'), ctx);
   await win.__i18n.enable();
@@ -91,4 +91,41 @@ for (const [ko, en] of [
 ]) assert.equal(tr(ko), en);
 assert.ok(rd('public/i18n/i18n.js').includes('w = hc && look(t, Math.ceil(hc * 0.6));'));
 
+// 4. 18차 비평: 시민으로 살아보기 알림(public/npc/npc-ui.js lifeStep)은 틀 + 이미 합친 일과 이름 + 장소라 통째로 옮기면
+//   'Ilgwa: Neighbor chat .. Swineun Jung (Notchin)', 'Missed: Kapeeseo Hyusik', 'Neighborhood Walk Jung done'이 되었다.
+//   life-text.js trTpl(틀과 칸을 따로 옮김)로 모든 일과 이름 x 모든 알림 틀을 마지막 수단까지 켠 실제 i18n.js로 읽어 본다
+{
+  const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => DICT }) };
+  const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
+  vm.runInContext(rd('public/i18n/i18n.js'), ctx);
+  await win.__i18n.enable();
+  const I = win.__i18n, { trTpl } = await import('../public/npc/life-text.js'), { slotReward, workPay, XP } = await import('../public/npc/life-pay.js');
+  const BAD = /\b(Jung|Ilgwa|Hyusik|Swineun|Notchin|Dojang|Haesuyokjang|Junjunghyeong|Kapeeseo|Daehyeong|Gyeongcha)\b/;
+  const T = JSON.parse(rd('public/data/npc/templates.json')).ui, src = rd('public/npc/npc-ui.js');
+  const objOf = name => Object.values(new Function('return ' + new RegExp(`const ${name} = (\\{[\\s\\S]*?\\});`).exec(src)[1])());
+  const vocab = [...new Set([...Object.values(T.ak), ...objOf('activityName'), ...objOf('HM_NAME'), '귀가', '쉬는 중', '카페에서 쉬기', '집에서 쉬는 중'])];
+  const sugg = objOf('suggestions'), places = ['예술의전당', '서초구 방배동 오피스텔 4층', '서초구 방배동 동네', '키엘리커피'];
+  const bad = [], chk = (s, w) => { if (HAN.test(s.replace(/\([^()]*\)/g, '')) || BAD.test(s)) bad.push(`${w} > ${s}`); };
+  for (const ak of vocab) for (const pl of places) {
+    chk(trTpl(T.lv.now, ['13:30', ak, pl], [2], I), 'now');
+    for (const t of sugg) chk(trTpl(t, ['17:16', ak, pl], [2], I), t);
+    chk(trTpl('놓친 일과: {0}', [ak], [], I) + '. ' + trTpl(T.lv.now, ['13:30', ak, pl], [2], I), 'miss');
+    for (const act of Object.keys(XP)) for (const price of [0, 4500]) { const r = slotReward(act, { name: ak, place: pl, price }); chk(trTpl(r.t, r.a, r.a.length === 1 ? [0] : [1], I), act); }
+  }
+  const w = workPay({ occupation: '사무 보조원', age: 40, district: '서울-종로구' }, 6.5);
+  chk(trTpl(w.t, [w.h, '종로구 혜화동 근무지', w.won.toLocaleString(), w.xp, w.rate.toLocaleString()], [1], I), 'wage');
+  const day = trTpl('📋 {0}까지 하루: {1}. 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)', ['15:00', vocab.slice(0, 3).map(x => I.tr(x)).join(', '), '61,920', '13,500'], [], I) + ' ' + trTpl('놓친 일과 {0}개', [1], [], I);
+  chk(day, 'day');
+  assert.match(day, /^📋 Day so far, to 15:00: .+\. Earned \+61,920 won, spent 13,500 won \(model estimate\) 1 missed$/);
+  assert.match(trTpl(T.lv.now, ['13:30', '귀가,쉬는 중', '서초구 방배동 오피스텔 4층'], [2], I), /^Home, resting \(13:30\)\. Shall we go to Seocho-gu Bangbae-dong Officetel/);
+  // 차 이름, 검색 부제, 가족 문자 (같은 비평)
+  for (const c of ['준중형 세단', '준중형 SUV', '중형 SUV', '대형 세단']) chk(I.tr(`🚙 ${c}: W 가속, S 브레이크, Shift 부스트, V 차고`), c);
+  chk(I.tr('부산 🎫 도시 도장'), 'stamp'); chk(I.tr('부산 해운대 해수욕장'), 'beach');
+  assert.equal(I.tr('💬 Kwon Yunseo (eldest child)님의 새 문자'), '💬 New text from Kwon Yunseo (eldest child)');
+  assert.deepEqual(bad, [], 'life toasts read badly in English:\n' + bad.slice(0, 12).join('\n'));
+  // 이 시험이 그 버그를 잡는지: 예전처럼 합친 한국어 문장을 통째로 옮기면 한글이나 로마자 낱말이 남는다
+  const old = I.tr('놓친 일과: 카페에서 휴식 ' + '17:16 동네 산책 중 시간, 예술의전당(으)로 가 볼까요?'), oldW = I.tr('놓친 일과: 이웃과 담소 13:30 귀가,쉬는 중 시간, 서초구 방배동 오피스텔 4층(으)로 가 볼까요?');
+  assert.ok(!/^Missed: Café break/.test(old) && !/^Missed: Neighbor chat/.test(oldW), 'the composite path is the one that failed');
+  console.log(`[PASS] life toasts: ${vocab.length} activity names x ${sugg.length + 2} templates x ${places.length} places read in English (trTpl), wage and day summary too`);
+}
 console.log(`[PASS] i18n no romanised UI: ${pieces.length} UI strings of the journey modules, J window and regional npc modules read in English with none of ${ROM.size} romanised Korean UI words (Dojang etc.); the extractor collects templates nested in + chains; '도장 2/5' reads 'Stamps 2/5'`);

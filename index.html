@@ -79,7 +79,7 @@
     #hud .mode { display: inline-flex; align-items: center; padding: 1.5px 7px; border-radius: 5px; background: rgba(248, 250, 252, .14); border: 1px solid rgba(255, 255, 255, .18); color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .02em; margin-right: 7px; }
 
     #perf { position: fixed; top: 116px; left: 12px; padding: 8px 11px; max-width: 228px; font-size: 11px; line-height: 1.5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; color: #a7f3d0; display: none; pointer-events: none; z-index: 5; }
-    #wanted:not([hidden]) { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 40; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 10px; background: #101b2bef; color: #ffda56; font: 700 15px/18px system-ui, sans-serif; }
+    #wanted:not([hidden]) { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 10px; background: #101b2bef; color: #ffda56; font: 700 15px/18px system-ui, sans-serif; }
     #wanted span { color: #fff; font-size: 12px; }
     #wanted b { font-variant-numeric: tabular-nums; font-size: 13px; }
     #speed { position: fixed; right: 248px; bottom: 20px; font-size: 36px; font-weight: 900; letter-spacing: -.04em; font-variant-numeric: tabular-nums; text-shadow: 0 4px 18px rgba(0, 0, 0, .75); display: none; z-index: 5; }
@@ -90,42 +90,56 @@
     #mini::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 22px rgba(8, 11, 18, .48), inset 0 0 0 1px rgba(255, 255, 255, .18); }
     #mini canvas { width: 100%; height: 100%; display: block; }
 
-    /* Categorized AAA Quick-Action Dock & Sub-Menu (Bottom-Left) */
+    /* 왼쪽 아래에는 현재 조작만 남기고 전체 목록은 위로 펼친다. */
     #keys { position: fixed; left: 12px; bottom: 12px; padding: 4px; display: flex; align-items: center; gap: 3px; border-radius: 11px; background: rgba(10, 13, 20, .76); border: 1px solid var(--line); z-index: 7; user-select: none; }
     #keys .k-tab { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 7px; font-size: 11.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink-2); transition: background .14s ease, color .14s ease; white-space: nowrap; }
     #keys .k-tab:hover { background: rgba(255, 255, 255, .1); color: #fff; }
     #keys .k-tab.on { background: #f8fafc; color: #090d14; }
-    #keys .k-hint { padding: 0 9px 0 7px; margin-left: 3px; border-left: 1px solid rgba(255, 255, 255, .1); font-size: 10.5px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    #keys .k-hint { padding: 0 9px 0 7px; margin-left: 3px; border-left: 1px solid rgba(255, 255, 255, .1); font-size: 11.5px; color: #e2e8f0; display: none; align-items: center; gap: 6px; white-space: nowrap; }
     #keys .k-hint b { font: 700 9.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1.5px 4.5px; border-radius: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16); border-bottom-width: 2px; color: #f8fafc; }
-    #keys-pop { position: absolute; left: 0; bottom: calc(100% + 8px); width: 348px; max-width: calc(100vw - 24px); padding: 12px; border-radius: 12px; background: rgba(9, 12, 19, .96); backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%); border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 18px 46px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 255, 255, .1); display: none; flex-direction: column; gap: 9px; z-index: 9; }
-    #keys-pop.open { display: flex; }
+    #keys-pop { position: absolute; left: 0; bottom: calc(100% + 8px); padding: 12px; border-radius: 12px; background: rgba(9, 12, 19, .96); backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%); border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 18px 46px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 255, 255, .1); display: none; flex-direction: column; gap: 9px; z-index: 9; }
+    #keys-pop:not([hidden]) { display: flex; }
+    #keys-pop { width: min(404px, calc(100vw / var(--uiz, 1) - 32px)); max-height: calc((100dvh - 96px) / var(--uiz, 1)); overflow: auto; overscroll-behavior: contain; box-sizing: border-box; }
+    #keys-pop > * { flex: none; }
+    /* 중앙의 긴 지하철 안내 옆에 여백을 남긴다. */
+    @media (max-width: 1360px) { #keys-pop { max-width: 364px; } }
+    @media (max-width: 1279px) {
+      body:not(.mb-touch):has(#keys-toggle[aria-expanded=true]) :is(#seoul-metro-prompt, #npc-prompt, .ci-prompt, #ui-coach) { visibility: hidden !important; }
+    }
+    .kp-tabs { display: flex; gap: 4px; }
+    #keys .kp-tabs button {
+      flex: 1; justify-content: center; padding: 0 3px; min-height: 32px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 700; line-height: 16px; letter-spacing: normal;
+      white-space: normal; text-align: center; overflow-wrap: anywhere;
+    }
+    #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=ride] .ride { display: inline-flex; }
+    #keys .k-hint b:not(:first-child) { margin-left: 5px; }
+    #keys-toggle::after, #more-btn::after { content: ""; width: 5px; height: 5px; margin: 2px 2px 0 3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
+    #more-btn::after, #keys-toggle[aria-expanded=true]::after { transform: rotate(135deg); margin-block: -3px 0; }
+    #more-btn[aria-expanded=true]::after { transform: rotate(-45deg); margin-block: 2px 0; }
     .kp-hd { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .09); }
     .kp-hd strong { font-size: 13px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+    #keys-list { display: grid; gap: 9px; }
     .kp-hd small { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
-    .kp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .kp-item { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .08); color: var(--ink-2); font-size: 11.5px; font-weight: 700; transition: background .14s, border-color .14s, color .14s, transform .12s; }
-    .kp-item:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); color: #fff; transform: translateY(-1px); }
-    .kp-item:active { transform: translateY(0); }
-    .kp-item.info { cursor: default; opacity: .82; }
-    .kp-item.info:hover { transform: none; background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .08); color: var(--ink-2); }
-    .kp-item kbd { font: 700 9.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-bottom-width: 2px; color: #f8fafc; white-space: nowrap; }
+    .kp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 6px; }
+    .kp-item {
+      all: unset; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 8px; border: 1px solid transparent; border-radius: 8px;
+      font-size: 12px; font-weight: 550; line-height: 1.35; color: #e1e8f1;
+      word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+    }
+    button.kp-item { cursor: pointer; background: #ffffff0b; border-color: var(--line); transition: background .14s, border-color .14s; }
+    button.kp-item:hover { background: #ffffff18; border-color: var(--line-hi); color: white; }
+    button.kp-item:active { background: #ffffff24; }
+    .kp-item kbd { flex: none; max-width: 52%; }
 
     /* Big World Map Modal */
     #bigmap { position: fixed; inset: 0; background: rgba(6, 9, 15, .86); backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; z-index: 8; }
     #bigmap canvas { max-width: 94vw; max-height: min(78vh, calc(100vh - 180px)); border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
     #bigmap .hint { font-size: 12.5px; color: var(--ink-3); letter-spacing: .01em; }
     #bigmap .ht, body.mb-touch #bigmap .hk { display: none; } body.mb-touch #bigmap .ht { display: inline; }
-    #bigmap .map-x { all: unset; position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 18px; color: #f8fafc; background: rgba(15, 23, 42, .85); border: 1px solid var(--line-hi); z-index: 1; }
-    #map-search-bar { display: flex; gap: 6px; align-items: center; width: min(760px, 93vw); flex-wrap: wrap; justify-content: center; }
-    #map-search-bar input { flex: 1; min-width: 220px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-hi); background: rgba(12, 16, 25, .92); color: #fff; font: 600 13px Pretendard Variable, sans-serif; outline: none; transition: border-color .15s; }
+    #map-search-bar input { flex: 1; min-width: 0; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-hi); background: rgba(12, 16, 25, .92); color: #fff; font: 600 13px Pretendard Variable, sans-serif; outline: none; transition: border-color .15s; }
     #map-search-bar input:focus { border-color: rgba(255, 255, 255, .45); }
-    #map-search-bar .mp-b { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 8px; font: 700 12px Pretendard Variable, sans-serif; white-space: nowrap; text-decoration: none; color: #f8fafc; background: rgba(255, 255, 255, .1); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
-    #map-search-bar .mp-b:hover { background: rgba(255, 255, 255, .18); border-color: var(--line-hi); }
-    #map-search-bar .mp-nv { background: rgba(3, 199, 90, .16); border-color: rgba(3, 199, 90, .38); color: #86efac; }
-    #map-search-bar .mp-kk { background: rgba(254, 229, 0, .14); border-color: rgba(254, 229, 0, .35); color: #fef08a; }
-    #map-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; width: 100%; min-height: 26px; }
-    #map-chips button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; background: rgba(255, 255, 255, .08); border: 1px solid var(--line); color: var(--ink-2); transition: background .15s, color .15s; }
-    #map-chips button:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 
     /* Fast-Travel Rail (Top-Right) */
     #jump { display: none !important; }
@@ -246,8 +260,22 @@
     #topbar button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
     #topbar button kbd { font: 700 9.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 4.5px; border-radius: 4px; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .12); color: var(--ink-3); }
     #topbar button:hover kbd { color: #fff; border-color: rgba(255, 255, 255, .28); }
-    #search-btn { background: rgba(255, 255, 255, .11) !important; color: #fff !important; }
-    #search-btn:hover { background: rgba(255, 255, 255, .2) !important; }
+    #topbar > button, #keys #keys-toggle { font-size: 12px; color: #f1f5f9; min-height: 17px; }
+    #topbar svg, #keys-toggle svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    #topbar > #more-btn { margin-left: 3px; color: #cbd5e1; background: #ffffff0f; }
+    #topbar #more-btn[aria-expanded=true], #keys #keys-toggle[aria-expanded=true] { color: #bae6fd; background: #38bdf824; }
+    #topbar button:focus-visible, #keys button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: -2px; }
+    #top-extra:not([hidden]) { position: absolute; top: calc(100% + 7px); right: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: min(292px, 100%); padding: 7px; border-radius: 13px; background: rgba(9, 12, 19, .97); border: 1px solid var(--line); box-shadow: var(--shadow); max-height: calc((100dvh - 84px) / var(--uiz, 1)); overflow: auto; box-sizing: border-box; }
+    #top-extra button:not([hidden]) { justify-content: space-between; padding: 10px; font-size: 12px; background: #ffffff09; white-space: normal; overflow-wrap: anywhere; }
+    #top-extra button:hover { background: #ffffff18; }
+    #top-extra #oss-btn { grid-column: 1 / -1; }
+    #topbar:has(#more-btn[aria-expanded=true]), #keys:has(#keys-toggle[aria-expanded=true]) { z-index: 18; }
+    @media (max-width: 720px) {
+      #top-extra:not([hidden]) { grid-template-columns: 1fr; }
+      #keys .k-hint { display: none !important; }
+      #topbar > button svg { display: none; }
+      #topbar > button { font-size: 11px; }
+    }
 
     @media (max-width: 1120px), (max-height: 600px) {
       #hud { width: 170px; max-width: 170px; padding: 6px 8px 6px 11px; font-size: 11px; top: 8px; left: 8px; }
@@ -261,7 +289,6 @@
       #credit { right: 10px; bottom: 176px; font-size: 8.5px; line-height: 1.25; max-width: 280px; }
       #keys { left: 8px; bottom: 8px; padding: 3px; gap: 2px; }
       #keys .k-tab { padding: 4px 7.5px; font-size: 10px; }
-      #keys .k-hint { display: none; }
       #speed { right: 180px; bottom: 14px; font-size: 26px; }
     }
 
@@ -281,6 +308,43 @@
     #garage .g-list .nm small { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #cross { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 255, 255, .75); box-shadow: 0 0 6px rgba(0, 0, 0, .8); display: none; }
     html.i18n-wait #loading .ld-wrap, html.i18n-wait #loading #ld-src { visibility: hidden; }
+    /* 준비가 끝나면 진행 표시 자리에서 상태만 다시 펼칠 수 있다. */
+    #loading.ld-ready :is(#bar, #ld-pct, #ld-tip) { display: none; }
+    #loading.ld-ready #ld-status { min-height: 0; padding-right: 0; font-size: 12px; color: var(--ld-mute); }
+    #loading[inert] #ld-lang { display: none; }
+    #loading[inert] #start { cursor: progress; }
+    #loading .ld-wrap { min-height: 0; max-height: 100%; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+    #loading .ld-info { min-width: 0; padding: 3px; }
+    #loading .ld-pick { box-sizing: border-box; max-width: 100%; }
+    #loading #ld-loc { min-width: 0; overflow-wrap: anywhere; }
+    #loading button:active { filter: brightness(.84); }
+    @media (max-width: 760px), (max-height: 570px) {
+      #loading::before, #ld-src, #loading :is(.eyebrow, .rule), #loading.ld-ready :is(.slogan, .vision) { display: none; }
+      #loading .ld-wrap { width: 100%; max-width: 460px; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+      #loading .ld-info { align-items: stretch; gap: 10px; text-align: left; }
+      #loading h1 { font-size: 25px; padding-right: 96px; }
+      #loading #ld-lang { top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+      #loading #ld-who { max-width: 100%; }
+      #loading #ld-who .wh-hd, #loading #ld-who .wh-t { justify-content: space-between; gap: 4px; }
+      #loading #ld-who .wh-c { min-width: 0; padding: 7px 6px; }
+      #loading #ld-who .wh-c > span { max-width: 100%; }
+      #loading #ld-who :is(.wh-hd, .wh-t) button { min-height: 32px; padding: 3px 7px; }
+      #loading .ld-pick { gap: 6px; padding: 4px 8px; font-size: 12px; }
+      #loading .ld-pick button { min-height: 24px; }
+      #loading #kr-svg { max-height: min(340px, 39dvh); }
+    }
+    @media (min-width: 650px) and (max-height: 570px) {
+      #loading { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+      #loading .ld-wrap { grid-template-columns: minmax(0, 1.72fr) minmax(190px, 1fr); gap: 18px; max-width: 890px; align-items: center; }
+      #loading .ld-info { gap: 6px; }
+      #loading .ld-map { margin-top: 34px; padding: 8px; }
+      #loading #kr-svg { max-height: calc(100dvh - 116px); }
+      #loading .ld-map-hd { flex-wrap: wrap; }
+      #loading .ld-pick { flex-wrap: nowrap; }
+      #loading .ld-pick > :not(b) { flex-shrink: 0; }
+      #loading #ld-loc { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      #loading .ld-cta { position: sticky; bottom: 2px; }
+    }
     .ui-lang button[aria-pressed="true"] { background: #f8fafc; color: #090d14; }
   </style>
 </head>
@@ -288,76 +352,110 @@
   <canvas id="c"></canvas>
   <div id="topbar">
     <button id="menu-btn" title="메뉴: 설정, 도움말, 내 장소 (Esc)">☰ 메뉴 <kbd>Esc</kbd></button>
-    <button id="search-btn" title="장소,초성,네이버/카카오 지도 URL 검색 (/)">검색 <kbd>/</kbd></button>
-    <button id="fleet-btn">차고 <kbd>V</kbd></button>
-    <button id="race-btn">레이싱 <kbd>Y</kbd></button>
-    <button id="quest-btn">퀘스트 <kbd>J</kbd></button>
-    <button id="npc-btn" hidden style="display:none">AI 시민</button>
-    <button id="net-btn">온라인</button>
-    <button id="hub-btn">허브</button>
-    <button id="phone-btn" title="스마트폰: 지도, 지하철, 버스, 따릉이, 택시, 알바, 카메라 (I)">폰 <kbd>I</kbd></button>
-    <button id="oss-btn" title="내 동네 건물색,3D 간판,명소,캠퍼스 오픈소스 참여 (O)">참여 <kbd>O</kbd></button>
+    <button id="search-btn" title="장소,초성,네이버/카카오 지도 URL 검색 (/)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 4.5 4.5"/></svg>검색</button>
+    <button id="phone-btn" title="스마트폰: 지도, 지하철, 버스, 따릉이, 택시, 알바, 카메라 (I)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="1.5" width="11" height="17" rx="2"/><path d="M9 15.5h2"/></svg>폰</button>
+    <button type="button" id="more-btn" aria-controls="top-extra" aria-expanded="false">더보기</button>
+    <div id="top-extra" hidden>
+      <button id="quest-btn">퀘스트 <kbd>J</kbd></button>
+      <button id="fleet-btn">차고 <kbd>V</kbd></button>
+      <button id="race-btn">레이싱 <kbd>Y</kbd></button>
+      <button id="npc-btn" hidden style="display:none">AI 시민</button>
+      <button id="net-btn">온라인</button>
+      <button id="hub-btn">허브</button>
+      <button id="oss-btn" title="내 동네 건물색,3D 간판,명소,캠퍼스 오픈소스 참여 (O)">오픈소스 참여 <kbd>O</kbd></button>
+    </div>
   </div>
   <div id="mb-top"><button type="button" id="mb-menu" aria-label="메뉴">☰</button><button type="button" id="mb-search" aria-label="장소 검색">🔍</button><button type="button" id="mb-phone" aria-label="스마트폰">📱</button></div>
-  <div id="hud" class="glass">
+  <div id="hud" class="glass" role="button" tabindex="0" aria-expanded="false" aria-label="위치와 이동 정보">
     <div class="t">KO-OP / KOREA 3D</div>
     <div class="where" id="where">-</div>
     <div class="sub" id="near"></div>
-    <div class="sub"><span class="mode" id="mode">걷기</span><span id="alt"></span></div>
+    <div class="sub hud-motion"><span class="mode" id="mode">걷기</span><span id="alt"></span></div>
   </div>
   <div id="perf" class="glass"></div>
   <div id="speed"><span id="spd">0</span><small>km/h</small></div>
   <div id="spd-w"><span class="dn"></span><span class="gu"></span></div>
-  <div id="mini"><canvas id="minic" width="460" height="460"></canvas></div>
-  <button type="button" id="ui-clock" hidden title="게임 속 시각, 누르면 시간대 바꾸기 (T)"></button>
+  <div id="mini" tabindex="0" role="button" aria-label="전국 지도"><canvas id="minic" width="460" height="460"></canvas></div>
+  <div id="hud-time">
+    <button type="button" id="ui-clock" hidden title="게임 속 시각, 누르면 시간대 바꾸기 (T)"></button>
+  </div>
   <div id="credit" hidden>지도 © OpenStreetMap 기여자 (ODbL), 고도 AWS Terrain Tiles, 토지피복 ESA WorldCover 2021 (CC BY 4.0), 재질 Poly Haven (CC0)<br />건물 바닥 보강 © Overture Maps Foundation (ODbL), 공공데이터 서울 열린데이터광장, 행정안전부, 소상공인시장진흥공단 (공공누리 제1유형), 시민 특성 NVIDIA Nemotron-Personas-Korea (CC BY 4.0), 오픈소스 MIT</div>
-  <div id="keys" class="glass">
-    <div id="keys-pop"></div>
-    <button type="button" class="k-tab" data-cat="move">이동</button>
-    <button type="button" class="k-tab" data-cat="fly">비행</button>
-    <button type="button" class="k-tab" data-cat="world">탐험</button>
-    <button type="button" class="k-tab" data-cat="env">환경</button>
-    <button type="button" class="k-tab" data-cat="ctrl">조작</button>
-    <span class="k-hint"><b>WASD</b>이동 <b>Space</b>점프 <b>H</b>숨김</span>
+  <div id="keys" class="glass" data-mode="walk">
+    <button type="button" class="k-tab" id="keys-toggle" aria-controls="keys-pop" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M4 8h.2M8 8h.2M12 8h.2M16 8h.2M6 12h8"/></svg>단축키</button>
+    <span class="k-hint walk"><b>WASD</b>이동 <b>Shift</b>달리기 <b>Space</b>점프 <b>F</b>상호작용</span>
+    <span class="k-hint drive"><b>WASD</b>운전 <b>F</b>내리기</span>
+    <span class="k-hint fly"><b>Space/C</b>상승,하강 <b>Shift</b>가속</span>
+    <span class="k-hint air"><b>WASD</b>조종 <b>Space/C</b>상승,하강</span>
+    <span class="k-hint ride"><b>B</b>내리기</span>
+    <div id="keys-pop" hidden>
+      <div class="kp-tabs">
+        <button type="button" class="k-tab" data-cat="move">이동</button>
+        <button type="button" class="k-tab" data-cat="fly">비행</button>
+        <button type="button" class="k-tab" data-cat="world">탐험</button>
+        <button type="button" class="k-tab" data-cat="env">환경</button>
+        <button type="button" class="k-tab" data-cat="ctrl">조작</button>
+      </div>
+      <div id="keys-list"></div>
+      <div id="ui-tips" hidden></div>
+    </div>
   </div>
   <div id="jump" class="glass"></div>
   <div id="cross"></div>
   <div id="garage"><div class="panel glass"><div class="ghdr"><span>🚗 서울 차고, 항공 플릿 (T22)</span><button id="garage-close">닫기 (V/Esc)</button></div><div class="g-list"></div></div></div>
-  <div id="bigmap">
-    <div id="map-search-bar">
-      <span id="map-scopes" style="display:inline-flex;gap:4px">
-        <button type="button" class="mp-b mp-s" data-sc="seoul" style="background:rgba(37,99,235,.85)">서울</button>
-        <button type="button" class="mp-b mp-s" data-sc="metro" style="background:rgba(15,23,42,.78)">수도권</button>
-        <button type="button" class="mp-b mp-s" data-sc="korea" style="background:rgba(15,23,42,.78)">전국</button>
-      </span>
-      <input id="map-inp" type="search" placeholder="서울,수도권,전국 장소,초성(ㅍㄱㅇ, ㅎㅇㄷ), 네이버/카카오 URL 입력 후 Enter" />
-      <button id="map-sp" type="button" class="mp-b">🔍 검색<span class="hk"> (/)</span></button>
-      <a id="map-nv" class="mp-b mp-nv" target="_blank" rel="noopener noreferrer">🗺️ 네이버 지도</a>
-      <a id="map-kk" class="mp-b mp-kk" target="_blank" rel="noopener noreferrer">📍 카카오맵</a>
-      <div id="map-chips"></div>
+  <div id="bigmap" role="dialog" aria-modal="true" aria-labelledby="map-title">
+    <div class="map-panel">
+      <div id="map-search-bar">
+        <div class="map-head"><b id="map-title">지도</b><button type="button" class="map-x" aria-label="지도 닫기"></button></div>
+        <div id="map-scopes" role="group" aria-label="지도 범위">
+          <button type="button" class="mp-b mp-s" data-sc="seoul" aria-pressed="true">서울</button>
+          <button type="button" class="mp-b mp-s" data-sc="metro" aria-pressed="false">수도권</button>
+          <button type="button" class="mp-b mp-s" data-sc="korea" aria-pressed="false">전국</button>
+        </div>
+        <div class="map-input">
+          <input id="map-inp" type="search" aria-label="장소 검색" placeholder="장소, 초성, 지도 링크" />
+          <button id="map-sp" type="button" class="mp-b">검색<span class="hk"> (/)</span></button>
+        </div>
+        <div id="map-chips"></div>
+        <div class="map-links">
+          <a id="map-nv" class="mp-b mp-nv" target="_blank" rel="noopener noreferrer">네이버 지도</a>
+          <a id="map-kk" class="mp-b mp-kk" target="_blank" rel="noopener noreferrer">카카오맵</a>
+        </div>
+      </div>
+      <div class="map-view"><canvas id="bigc"></canvas><div class="hint"><span class="hk">지도를 눌러 길 안내, 바로 이동, 저장 선택 / 휠 확대 및 축소 / M 또는 Esc 닫기</span><span class="ht">지도를 눌러 장소 선택, 오른쪽 위 ✕로 닫기</span></div></div>
     </div>
-    <canvas id="bigc"></canvas><div class="hint"><span class="hk">서울, 수도권, 전국 어디든 누르면 실시간 스트리밍 이동, 휠 확대/축소, M / Esc 닫기</span><span class="ht">지도를 누르면 그곳으로 실시간 이동, 오른쪽 위 ✕로 닫기</span></div>
-    <button type="button" class="map-x" aria-label="지도 닫기">✕</button>
   </div>
-  <div id="sw-srch" style="display:none" data-k="seoulworld_recent_tp_v1" data-f="subway-stations,seoul-parks,racing-circuits" data-oob="한반도 권역(33.02~43.1°N, 124.1~131.97°E) 밖 좌표입니다" data-nom="https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=kr,kp&viewbox=124.1,43.1,131.97,33.02&accept-language=ko&q="><div class="sw-card">
-    <div class="sw-top"><span class="ico">🔍</span><input id="sw-inp" type="search" autocomplete="off" placeholder="서울,전국 장소,초성(ㄱㄴㅇ, ㅍㄱㅇ, ㅎㅇㄷ) 또는 네이버,카카오,구글 지도 URL / 좌표" /><button id="sw-x" type="button">Esc</button></div>
-    <div class="sw-tabs"><button id="sw-t0" type="button" data-t="a" class="on">전체</button><button type="button" data-t="l">랜드마크,명소</button><button type="button" data-t="s">역,KTX</button><button type="button" data-t="p">산,바다,공원</button><button type="button" data-t="u">대학</button></div>
-    <div class="sw-hint"><div>💡 서울 중심 + 전국 실시간 스트리밍, 네이버,카카오,구글 지도 링크나 좌표 붙여넣기 → 3D 순간이동</div><span id="sw-st">전국 즉시 검색</span></div>
+  <dialog id="ui-place" aria-labelledby="up-name">
+    <div class="up-head"><span>목적지</span><button type="button" id="up-close" autofocus>닫기</button></div>
+    <strong id="up-name"></strong><div id="up-detail"></div>
+    <div class="up-actions">
+      <button type="button" id="up-route">길 안내</button>
+      <button type="button" id="up-auto" hidden>자동 비행</button>
+      <button type="button" id="up-go">바로 이동</button>
+      <button type="button" id="up-save">저장</button>
+    </div>
+    <div id="up-status" role="status"></div>
+  </dialog>
+  <div id="sw-srch" role="dialog" aria-modal="true" aria-label="장소 검색" style="display:none" data-k="seoulworld_recent_tp_v1" data-f="subway-stations,seoul-parks,racing-circuits" data-oob="한반도 권역(33.02~43.1°N, 124.1~131.97°E) 밖 좌표입니다" data-nom="https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=kr,kp&viewbox=124.1,43.1,131.97,33.02&accept-language=ko&q="><div class="sw-card">
+    <div class="sw-top"><label for="sw-inp"><span class="ico" aria-hidden="true"></span><input id="sw-inp" type="search" aria-label="장소 검색" autocomplete="off" placeholder="장소, 초성, 지도 링크 또는 좌표" /></label><button id="sw-x" type="button" aria-label="닫기" title="Esc"></button></div>
+    <div class="sw-tabs"><button id="sw-t0" type="button" data-t="a" class="on" aria-pressed="true">전체</button><button type="button" aria-pressed="false" data-t="l">명소</button><button type="button" aria-pressed="false" data-t="s">역, KTX</button><button type="button" aria-pressed="false" data-t="p">자연</button><button type="button" aria-pressed="false" data-t="u">대학</button></div>
+    <div class="sw-notice" role="status"></div>
+    <div class="sw-hint"><div>네이버, 카카오, 구글 지도 링크도 검색할 수 있어요.</div><span id="sw-st">전국 즉시 검색</span></div>
+    <div class="sw-pick">검색 결과를 누르면 자동 이동 목적지로 설정합니다.</div>
     <div class="sw-list" id="sw-list"></div>
-    <div class="sw-foot"><div class="sw-cur" id="sw-cur"></div><div class="sw-links"><a id="sw-nv" class="sw-nv" target="_blank" rel="noopener noreferrer">🗺️ 네이버 지도에서 보기</a><a id="sw-kk" class="sw-kk" target="_blank" rel="noopener noreferrer">📍 카카오맵에서 보기</a></div></div>
+    <div class="sw-foot"><div class="sw-cur" id="sw-cur"></div><div class="sw-links"><a id="sw-nv" class="sw-nv" target="_blank" rel="noopener noreferrer">네이버 지도</a><a id="sw-kk" class="sw-kk" target="_blank" rel="noopener noreferrer">카카오맵</a></div></div>
   </div></div>
   <div id="oss-modal">
     <div class="oc">
       <div class="oh">
-        <h2>🤝 서울,전국 3D 월드 오픈소스 참여 <span class="obadge" id="oss-stat">명소, 건물색, 구역</span></h2>
+        <h2>오픈소스 참여 <span class="obadge" id="oss-stat">명소, 건물색, 구역</span></h2>
         <div style="display:flex;gap:6px">
-          <a class="obtn" href="https://github.com/yj-yu/koreaworld-rpg" target="_blank" rel="noopener noreferrer">⭐ GitHub 저장소 ↗</a>
-          <button type="button" class="obtn" id="oss-x">닫기 (Esc)</button>
+          <a class="obtn" href="https://github.com/yj-yu/koreaworld-rpg" target="_blank" rel="noopener noreferrer">GitHub 저장소 ↗</a>
+          <button type="button" class="obtn" id="oss-x">닫기</button>
         </div>
       </div>
       <div class="otabs">
-        <button type="button" id="oss-t0" class="on">📍 지금 위치 제보, 기여 JSON 만들기</button>
-        <button type="button" id="oss-t1">🌟 커뮤니티 기여 명소, 4대 참여 트랙</button>
+        <button type="button" id="oss-t0" class="on">장소 제안과 JSON 만들기</button>
+        <button type="button" id="oss-t1">참여 목록과 참여 방법</button>
       </div>
       <div class="obody" id="oss-p0">
         <a href="./contribute/report.html" target="_blank" rel="noopener noreferrer" style="color:#99f6e4;font-size:14px;padding:6px 0">길, 건물, 시민 행동을 글로 제보하기 ↗</a>
@@ -416,9 +514,9 @@
         <div style="font-size:11.5px;color:#94a3b8">생성 파일 경로: <code id="oss-path" style="color:#93c5fd">contributions/places/my-neighborhood-spot.json</code></div>
         <pre id="oss-pre"></pre>
         <div class="oacts">
-          <button type="button" class="obtn" id="oss-prev">✨ 내 화면에 즉시 미리보기</button>
-          <button type="button" class="obtn pri" id="oss-copy">📋 PR용 JSON 복사</button>
-          <button type="button" class="obtn gh" id="oss-gh">🚀 코드 없이 GitHub 이슈로 30초 제보 ↗</button>
+          <button type="button" class="obtn" id="oss-prev">게임에서 미리보기</button>
+          <button type="button" class="obtn pri" id="oss-copy">PR용 JSON 복사</button>
+          <button type="button" class="obtn gh" id="oss-gh">GitHub 이슈로 제보하기 ↗</button>
         </div>
       </div>
       <div class="obody" id="oss-p1" style="display:none">
@@ -433,91 +531,158 @@
       </div>
     </div>
   </div>
+  <div id="ph" inert></div>
   <div id="ui-menu" role="dialog" aria-label="메뉴"><div class="ui-card">
     <div class="ui-hd"><b>메뉴</b><div class="ui-tabs"><button type="button" data-t="quick">홈</button><button type="button" data-t="places">내 장소</button><button type="button" data-t="set">설정</button><button type="button" data-t="help">도움말</button></div><button type="button" class="ui-x">닫기 <kbd>Esc</kbd></button></div>
     <div class="ui-nt" role="status"></div>
     <div class="ui-body" data-p="quick">
-      <div class="ui-me" id="ui-me"></div>
-      <div class="ui-today" id="ui-today"></div>
-      <div class="ui-here"><div><small>지금 위치</small><b id="ui-where"></b><small id="ui-ll"></small></div><div class="ui-acts"><button type="button" class="ui-b" data-a="save">⭐ 이곳 저장</button><button type="button" class="ui-b" data-a="link">🔗 위치 링크 복사</button></div></div>
+      <div class="ui-overview">
+      <div class="ui-me">
+        <div id="ui-me"></div>
+        <button type="button" class="ui-b" data-a="guide">처음 가이드 다시 보기</button>
+      </div>
+      <div id="ui-goal-slot"><div class="ui-today" id="ui-today"></div></div>
+      <div class="ui-grid ui-shortcuts">
+        <button type="button" class="ui-tile" data-k="Slash"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><b>장소 검색</b><kbd>/</kbd></button>
+        <button type="button" class="ui-tile" data-k="KeyM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg><b>전국 지도</b><kbd>M</kbd></button>
+        <button type="button" class="ui-tile" data-c="phone-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg><b>스마트폰</b><kbd>I</kbd></button>
+      </div>
+      <div class="ui-here"><div><small>지금 위치</small><b id="ui-where"></b><small id="ui-ll"></small></div><div class="ui-acts"><button type="button" class="ui-b" data-a="save">이곳 저장</button><button type="button" class="ui-b" data-a="link">위치 링크 복사</button></div></div>
       <div class="ui-favs" id="ui-favs"></div>
-      <h4 class="ui-h">나의 권능</h4>
-      <div id="ui-god"></div>
-      <h4 class="ui-h">세계 시뮬레이션</h4>
-      <div class="ui-sims">
-        <button type="button" data-c="life-pill"><span>🙂</span><b>나의 생활</b><small>욕구, 집 꾸미기, 인생 목표</small></button>
-        <button type="button" data-c="npc-pill"><span>🧑‍🤝‍🧑</span><b>동네 시민</b><small>주변 시민, 대화, 친밀도</small></button>
-        <button type="button" data-sim="gov"><span>🏛️</span><b>시정 국정</b><small>구별 만족도, 정책 실험</small></button>
-        <button type="button" data-sim="social"><span>🧭</span><b>사회문제 실험실</b><small>심정지, 폭염, 고립</small></button>
-        <button type="button" data-sim="whatif"><span>⏳</span><b>만약에 타임머신</b><small>우리 동네 가상 미래</small></button>
-        <button type="button" data-sim="pop"><span>👶</span><b>인구</b><small>출생, 이사, 서울의 미래</small></button>
-        <button type="button" data-sim="econ"><span>📈</span><b>경제</b><small>임금, 물가, 가게 매출</small></button>
-        <button type="button" data-sim="news"><span>📰</span><b>도시 뉴스</b><small>축제, 사고, 특보</small></button>
-        <button type="button" data-sim="twin"><span>🛰️</span><b>디지털 트윈</b><small>실제 날씨, 출처, 통계 검증</small></button>
       </div>
-      <h4 class="ui-h">할 수 있는 것</h4>
-      <div class="ui-grid">
-        <button type="button" class="ui-tile" data-k="Slash"><span>🔍</span><b>장소 검색</b><kbd>/</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyM"><span>🗺️</span><b>전국 지도</b><kbd>M</kbd></button>
-        <button type="button" class="ui-tile" data-c="phone-btn"><span>📱</span><b>스마트폰</b><kbd>I</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyF"><span>🚗</span><b>차 타기</b><kbd>F</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyV"><span>🚙</span><b>차고, 항공기</b><kbd>V</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyU"><span>🚇</span><b>지하철 노선도</b><kbd>U</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyJ"><span>📜</span><b>퀘스트, 도감</b><kbd>J</kbd></button>
-        <button type="button" class="ui-tile" data-a="photo"><span>📸</span><b>사진 모드</b><kbd>F2</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyT"><span>🌙</span><b>시간대 바꾸기</b><kbd>T</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyN"><span>🌦️</span><b>날씨 바꾸기</b><kbd>N</kbd></button>
-        <button type="button" class="ui-tile" data-k="KeyK" data-sh="1"><span>👕</span><b>아바타 복장</b><kbd>Shift+K</kbd></button>
-        <button type="button" class="ui-tile" data-c="race-btn"><span>🏁</span><b>레이싱</b><kbd>Y</kbd></button>
-        <button type="button" class="ui-tile" data-c="sim-btn"><span>📊</span><b>시민 상황판</b></button>
-        <button type="button" class="ui-tile" data-c="net-btn"><span>🌐</span><b>온라인 함께하기</b></button>
+      <div class="ui-sections">
+      <details class="ui-group">
+        <summary><b>나의 하루</b><small><span>목적지, 퀘스트, 권능</span> <strong id="ui-power-count"></strong></small></summary>
+        <div id="ui-goal-shelf"></div>
+        <button type="button" class="ui-b" data-a="door">무작위 여행</button>
+        <div class="ui-grid">
+          <button type="button" class="ui-tile" data-k="KeyJ"><span>📜</span><b>퀘스트, 도감</b><kbd>J</kbd></button>
+        </div>
+        <h4 class="ui-h">나의 권능</h4>
+        <div id="ui-god"></div>
+      </details>
+      <details class="ui-group" id="ui-travel">
+        <summary><b>이동과 여행</b><small>차, 지하철, 비행, 시점</small></summary>
+        <div class="ui-grid">
+          <button type="button" class="ui-tile" data-a="vehicle"><span>🚗</span><b>차 타기</b></button>
+          <button type="button" class="ui-tile" data-k="KeyV"><span>🚙</span><b>차고, 항공기</b><kbd>V</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyU"><span>🚇</span><b>지하철 노선도</b><kbd>U</kbd></button>
+          <button type="button" class="ui-tile" data-c="race-btn"><span>🏁</span><b>레이싱</b><kbd>Y</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyZ"><span>🎯</span><b>자동 비행</b><kbd>Z</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyC"><span>👁</span><b>시점 전환</b><kbd>C</kbd></button>
+        </div>
+      </details>
+      <details class="ui-group">
+        <summary><b>세계 시뮬레이션</b><small>생활, 시민, 도시와 경제</small></summary>
+        <div class="ui-sims">
+          <button type="button" data-c="life-pill"><span>🙂</span><b>나의 생활</b><small>욕구, 집 꾸미기, 인생 목표</small></button>
+          <button type="button" data-c="npc-pill"><span>🧑‍🤝‍🧑</span><b>동네 시민</b><small>주변 시민, 대화, 친밀도</small></button>
+          <button type="button" data-sim="gov"><span>🏛️</span><b>시정 국정</b><small>구별 만족도, 정책 실험</small></button>
+          <button type="button" data-sim="social"><span>🧭</span><b>사회문제 실험실</b><small>심정지, 폭염, 고립</small></button>
+          <button type="button" data-sim="whatif"><span>⏳</span><b>만약에 타임머신</b><small>우리 동네 가상 미래</small></button>
+          <button type="button" data-sim="pop"><span>👶</span><b>인구</b><small>출생, 이사, 서울의 미래</small></button>
+          <button type="button" data-sim="econ"><span>📈</span><b>경제</b><small>임금, 물가, 가게 매출</small></button>
+          <button type="button" data-sim="news"><span>📰</span><b>도시 뉴스</b><small>축제, 사고, 특보</small></button>
+          <button type="button" data-sim="twin"><span>🛰️</span><b>디지털 트윈</b><small>실제 날씨, 출처, 통계 검증</small></button>
+        </div>
+        <div class="ui-grid">
+          <button type="button" class="ui-tile" data-c="sim-btn"><span>📊</span><b>시민 상황판</b></button>
+        </div>
+      </details>
+      <details class="ui-group">
+        <summary><b>꾸미기와 함께하기</b><small>사진, 시간, 날씨, 아바타, 온라인</small></summary>
+        <div class="ui-grid">
+          <button type="button" class="ui-tile" data-a="photo"><span>📸</span><b>사진 모드</b><kbd>F2</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyT"><span>🌙</span><b>시간대 바꾸기</b><kbd>T</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyN"><span>🌦️</span><b>날씨 바꾸기</b><kbd>N</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyK" data-sh="1"><span>👕</span><b>아바타 복장</b><kbd>Shift+K</kbd></button>
+          <button type="button" class="ui-tile" data-c="net-btn"><span>🌐</span><b>온라인 함께하기</b></button>
+        </div>
+      </details>
+      <details class="ui-group" id="ui-oss">
+        <summary><b>오픈소스 리더보드</b><small id="ui-oss-sum">함께 만드는 사람들과 기여 비율</small></summary>
+        <div class="ui-seg" data-s="oss" role="group" aria-label="오픈소스 리더보드 기간"><button type="button" data-v="all">전체</button><button type="button" data-v="week">이번 주</button></div>
+        <ol class="ui-oss" id="ui-oss-list"></ol>
+        <div class="ui-acts"><button type="button" class="ui-b pri" data-a="ossJoin">기여하고 순위에 오르기</button><button type="button" class="ui-b" data-a="ossAll">전체 순위</button></div>
+      </details>
+      <div class="ui-acts"><button type="button" class="ui-b" data-a="unstuck">끼었을 때 가까운 길로 탈출</button></div>
       </div>
-      <div class="ui-acts"><button type="button" class="ui-b" data-a="unstuck">🧭 끼었을 때 가까운 길로 탈출</button><button type="button" class="ui-b" data-a="guide">🎓 처음 가이드 다시 보기</button></div>
     </div>
     <div class="ui-body" data-p="places">
-      <div class="ui-acts"><button type="button" class="ui-b pri" data-a="save">⭐ 지금 위치 저장</button><span class="ui-note"><span id="ui-pn"></span>/12, 이 브라우저에만 저장됩니다</span></div>
+      <div class="ui-here"><div><small>지금 위치</small><b id="ui-place-name"></b><small id="ui-place-coords"></small></div><button type="button" class="ui-b pri" data-a="save">지금 위치 저장</button></div>
+      <div class="ui-acts"><span class="ui-note"><span id="ui-pn"></span>/12, 이 브라우저에만 저장됩니다</span></div>
       <div class="ui-list" id="ui-pl"></div>
+      <div id="ui-undo" hidden><span role="status">장소를 삭제했어요</span> <button type="button" class="ui-b" data-a="undo">실행 취소</button></div>
       <p class="ui-empty">저장한 장소가 없습니다. 마음에 드는 곳에서 <b>지금 위치 저장</b>을 누르면 다음에 바로 돌아올 수 있습니다.</p>
     </div>
     <div class="ui-body" data-p="set">
-      <div class="ui-row"><div><b>Language, 언어</b><small>화면 문구만 바꾸고 간판과 지명은 한국어로 둡니다</small></div><div class="ui-seg ui-lang" translate="no"><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="en">English</button></div></div>
-      <div class="ui-row"><div><b>그래픽 화질</b><small>자동은 끊기면 알아서 낮춥니다</small></div><div class="ui-seg" data-s="q"><button type="button" data-v="">자동</button><button type="button" data-v="low">낮음</button><button type="button" data-v="med">보통</button><button type="button" data-v="high">높음</button><button type="button" data-v="ultra" class="ui-app-only">최고</button></div></div>
-      <div class="ui-row" id="ui-sky" hidden>
-        <div><b>시간대 고정</b><small>혼자 할 때 하늘과 조명을 고정합니다. 시민의 일과는 계속됩니다.</small></div>
-        <div class="ui-seg" role="group" aria-label="시간대 고정">
-          <button type="button" data-sky="">자동</button><button type="button" data-sky="morning">아침</button><button type="button" data-sky="noon">낮</button><button type="button" data-sky="sunset">노을</button><button type="button" data-sky="night">밤</button>
+      <div class="pref-col">
+      <section><h3>언어와 화면</h3>
+        <div class="ui-row"><div><b id="pref-0">Language, 언어</b><small>화면 문구만 바꾸고 간판과 지명은 한국어로 둡니다</small></div><div class="ui-seg ui-lang" translate="no"><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="en">English</button></div></div>
+        <div class="ui-row"><div><b id="pref-6">화면 글자 크기</b><small>위치판, 상단 버튼, 메뉴 크기</small></div><div class="ui-seg" data-s="zoom"><button type="button" data-v="90">작게</button><button type="button" data-v="100">기본</button><button type="button" data-v="115">크게</button><button type="button" data-v="130">아주 크게</button></div></div>
+        <div class="ui-row"><div><b id="pref-7">몰입 모드</b><small class="uc-kb">F4 또는 Esc로 화면 표시 복원</small><small class="uc-tc">화면을 한 번 탭해 표시 복원</small></div><button type="button" class="ui-b" data-a="immerse">화면 숨기기</button></div>
+      </section>
+      <section><h3>그래픽과 소리</h3>
+        <div class="ui-row"><div><b id="pref-1">그래픽 화질</b><small>자동은 끊기면 알아서 낮춥니다</small></div><div class="ui-seg" data-s="q"><button type="button" data-v="">자동</button><button type="button" data-v="low">낮음</button><button type="button" data-v="med">보통</button><button type="button" data-v="high">높음</button><button type="button" data-v="ultra" class="ui-app-only">최고</button></div></div>
+        <div class="ui-row" id="ui-sky" hidden>
+          <div><b id="pref-2">시간대 고정</b><small>혼자 할 때 하늘과 조명을 고정합니다. 시민의 일과는 계속됩니다.</small></div>
+          <div class="ui-seg" role="group" aria-label="시간대 고정">
+            <button type="button" data-sky="">자동</button><button type="button" data-sky="morning">아침</button><button type="button" data-sky="noon">낮</button><button type="button" data-sky="sunset">노을</button><button type="button" data-sky="night">밤</button>
+          </div>
         </div>
+        <div class="ui-row"><div><b id="pref-3">배터리 절약</b><small>초당 30프레임으로 제한해 발열과 배터리 소모를 줄입니다</small></div><button type="button" class="ui-tog" aria-labelledby="pref-3" data-g="bat"><i></i></button></div>
+        <div class="ui-row"><div><b id="pref-fx">효과음</b><small>발소리, 빗소리, 차 엔진과 충돌 소리</small></div><button type="button" class="ui-tog" aria-labelledby="pref-fx" data-g="fx"><i></i></button></div>
+        <div class="ui-row"><div><b id="pref-11">도시 거리 소리</b><small>광역시에서 시장 웅성임/갈매기/버스 소리를 작게 (녹음 없는 합성음)</small></div><button type="button" class="ui-tog" aria-labelledby="pref-11" data-g="snd"><i></i></button></div>
+      </section>
       </div>
-      <div class="ui-row"><div><b>배터리 절약</b><small>초당 30프레임으로 제한해 발열과 배터리 소모를 줄입니다</small></div><button type="button" class="ui-tog" data-g="bat"><i></i></button></div>
-      <div class="ui-row"><div><b><span class="uc-kb">마우스, 터치 감도</span><span class="uc-tc">화면 끌기 감도</span></b></div><div class="ui-ctl"><input type="range" min="0.3" max="2.5" step="0.1" data-r="sens" aria-label="감도"><output></output></div></div>
-      <div class="ui-row"><div><b>시점 상하 반전</b></div><button type="button" class="ui-tog" data-g="inv"><i></i></button></div>
-      <div class="ui-row"><div><b>화면 글자 크기</b><small>위치판, 상단 버튼, 메뉴 크기</small></div><div class="ui-seg" data-s="zoom"><button type="button" data-v="90">작게</button><button type="button" data-v="100">기본</button><button type="button" data-v="115">크게</button><button type="button" data-v="130">아주 크게</button></div></div>
-      <div class="ui-row"><div><b>미니맵</b></div><button type="button" class="ui-tog" data-g="mini"><i></i></button></div>
-      <div class="ui-row ui-kb-only"><div><b>추천 단축키</b><small>메뉴 막대 아래, 지금 상황에 맞는 키 안내</small></div><button type="button" class="ui-tog" data-g="tips"><i></i></button></div>
-      <div class="ui-row"><div><b>미니맵 북쪽 고정</b><small>끄면 보는 방향이 위로 오게 돌아갑니다</small></div><button type="button" class="ui-tog" data-g="mup"><i></i></button></div>
-      <div class="ui-row"><div><b>도시 거리 소리</b><small>광역시에서 시장 웅성임/갈매기/버스 소리를 작게 (녹음 없는 합성음)</small></div><button type="button" class="ui-tog" data-g="snd"><i></i></button></div>
-      <div class="ui-row ui-kb-only"><div><b>단축키 안내 막대</b><small>왼쪽 아래, H 키로도 켜고 끔</small></div><button type="button" class="ui-tog" data-g="dock"><i></i></button></div>
+      <div class="pref-col">
+      <section><h3>시점과 조작</h3>
+        <div class="ui-row"><div><b id="pref-4"><span class="uc-kb">마우스, 터치 감도</span><span class="uc-tc">화면 끌기 감도</span></b></div><div class="ui-ctl"><input type="range" min="0.3" max="2.5" step="0.1" data-r="sens" aria-label="감도"><output></output></div></div>
+        <div class="ui-row"><div><b id="pref-5">시점 상하 반전</b></div><button type="button" class="ui-tog" aria-labelledby="pref-5" data-g="inv"><i></i></button></div>
+        <div class="ui-row ui-kb-only"><div><b id="pref-9">추천 단축키</b><small>단축키를 펼치면 지금 상황에 맞는 조작을 추천합니다.</small></div><button type="button" class="ui-tog" aria-labelledby="pref-9" data-g="tips"><i></i></button></div>
+        <div class="ui-row ui-kb-only"><div><b id="pref-12">단축키 안내 막대</b><small>왼쪽 아래, H 키로도 켜고 끔</small></div><button type="button" class="ui-tog" aria-labelledby="pref-12" data-g="dock"><i></i></button></div>
+      </section>
+      <section><h3>지도</h3>
+        <div class="ui-row"><div><b id="pref-8">미니맵</b></div><button type="button" class="ui-tog" aria-labelledby="pref-8" data-g="mini"><i></i></button></div>
+        <div class="ui-row"><div><b id="pref-10">미니맵 북쪽 고정</b><small>끄면 보는 방향이 위로 오게 돌아갑니다</small></div><button type="button" class="ui-tog" aria-labelledby="pref-10" data-g="mup"><i></i></button></div>
+      </section>
+      </div>
       <div class="ui-acts"><button type="button" class="ui-b" data-a="reset">기본값으로 되돌리기</button></div>
     </div>
     <div class="ui-body" data-p="help">
+      <div class="ui-filter">
+        <input id="ui-help-find" class="ui-in" type="search" placeholder="기능이나 단축키 검색" aria-label="기능이나 단축키 검색" autocomplete="off">
+        <button id="ui-help-switch" type="button" class="ui-b uc-tc" aria-pressed="false">키보드</button>
+      </div>
       <p class="ui-note uc-kb">화면을 클릭하면 마우스로 시점을 돌립니다. Esc로 마우스를 풀고, 한 번 더 누르면 이 메뉴가 열립니다. F1은 이 도움말입니다.</p>
-      <p class="ui-note uc-tc">왼쪽 스틱으로 이동하고 오른쪽 화면을 끌어 시점을 돌립니다. 키보드를 연결하면 아래 키도 쓸 수 있습니다.</p>
+      <p class="ui-note uc-tc">터치 조작을 보거나 키보드를 눌러 단축키를 확인하세요.</p>
       <div class="ui-help" id="ui-help"></div>
+      <p id="ui-help-empty" role="status" hidden>일치하는 도움말이 없어요. 다른 단어를 입력하세요.</p>
+      <details class="ui-group">
+        <summary><b>이 세계와 권능</b></summary>
+        <p class="ui-note">이 한국은 공공데이터로 지은 시뮬레이션입니다. 당신은 그 바깥에서 왔습니다. 몸이 없어 시민 한 사람에게 깃들어야 세상을 만질 수 있고, 깃들어 지내는 동안 권능이 하나씩 깨어납니다.</p>
+      </details>
       <div class="ui-src"><b>데이터 출처</b><p>지도 © OpenStreetMap 기여자 (ODbL), 고도 AWS Terrain Tiles, 토지피복 ESA WorldCover 2021 (CC BY 4.0), 재질 Poly Haven (CC0)<br />건물 바닥 보강 © Overture Maps Foundation (ODbL), 공공데이터 서울 열린데이터광장, 행정안전부, 소상공인시장진흥공단 (공공누리 제1유형), 시민 특성 NVIDIA Nemotron-Personas-Korea (CC BY 4.0), 오픈소스 MIT</p></div>
     </div>
   </div></div>
-  <div id="ui-tips" hidden></div>
-  <div id="ui-photo" role="toolbar" aria-label="사진 모드"><button type="button" class="pri" data-p="shot">📸 찍기<kbd>Enter</kbd></button><button type="button" data-p="share">🔗 공유</button><button type="button" data-p="me">🙈 캐릭터</button><button type="button" data-p="x">✕ 나가기<kbd>F2</kbd></button></div>
+  <div id="ui-photo" role="toolbar" aria-label="사진 모드">
+    <button type="button" data-p="me" aria-pressed="true">인물</button>
+    <button type="button" data-p="grid" aria-pressed="false">격자</button>
+    <button type="button" class="pri" data-p="shot" aria-label="사진 찍기" title="사진 찍기 (Enter)"></button>
+    <button type="button" data-p="share">공유</button>
+    <button type="button" data-p="x" title="나가기 (F2)">나가기</button>
+  </div>
   <div id="ui-coach">
-    <div class="uc-top"><span><span class="uc-lbl">처음 가이드 </span><span id="uc-n"></span></span><button type="button" aria-label="가이드 끄기">가이드 끄기</button></div>
-    <ol id="uc-steps">
-      <li><b>걸어 보기</b><p class="uc-kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걷고 <kbd>Shift</kbd>로 달립니다. <kbd>Space</kbd>는 점프입니다.</p><p class="uc-tc">왼쪽 아래 스틱을 밀어 걸어 보세요.</p></li>
-      <li><b>둘러보기</b><p class="uc-kb">화면을 클릭한 뒤 마우스를 움직여 시점을 돌립니다. 휠로 카메라 거리를 조절합니다.</p><p class="uc-tc">오른쪽 화면을 손가락으로 끌어 시점을 돌려 보세요.</p></li>
-      <li><b>어디든 가기</b><p class="uc-kb"><kbd>/</kbd>로 장소를 검색하거나 <kbd>M</kbd> 지도에서 원하는 곳을 누르면 순간이동합니다.</p><p class="uc-tc">오른쪽 위 🔍 검색에서 장소 이름을 찾으면 바로 그곳으로 이동합니다.</p></li>
-      <li><b>메뉴</b><p class="uc-kb"><kbd>Esc</kbd>로 마우스를 풀고 한 번 더 누르면 메뉴가 열립니다. 설정, 도움말, 내 장소 저장이 있습니다.</p><p class="uc-tc">왼쪽 위 ☰ 메뉴 버튼에 설정, 도움말, 내 장소 저장이 있습니다.</p></li>
-      <li><b>탈것</b><p class="uc-kb"><kbd>F</kbd>로 차를 불러 타고 내립니다. <kbd>G</kbd>를 누르면 스카이 슈트로 변신해 날고, 내리면 다시 사람으로 돌아옵니다.</p><p class="uc-tc">차 버튼을 누르면 바로 운전할 수 있습니다.</p></li>
+    <div class="uc-top"><span><span class="uc-lbl">처음 가이드 </span><span id="uc-n"></span></span>
+      <button type="button" id="uc-next" aria-label="다음 단계">다음</button>
+      <button type="button" id="uc-skip" aria-label="가이드 건너뛰기">건너뛰기</button>
+    </div>
+    <ol id="uc-steps" aria-live="polite" aria-atomic="true">
+      <li><b>첫걸음</b><p class="uc-kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 걸어 보세요.</p><p class="uc-tc">왼쪽 스틱을 밀어 걸어 보세요.</p></li>
+      <li hidden><b>둘러보기</b><p class="uc-kb">화면을 클릭하고 마우스로 주위를 둘러보세요.</p><p class="uc-tc">화면 오른쪽을 끌어 둘러보세요.</p></li>
+      <li hidden><b>다음 목적지 찾기</b><p class="uc-kb"><kbd>Esc</kbd>로 마우스를 풀고 화면 상단의 메뉴를 열어 보세요.</p><p class="uc-tc">왼쪽 위 ☰ 메뉴를 열어 보세요.</p></li>
     </ol>
-    <div class="uc-dots"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="uc-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
   <div id="toast" class="glass"></div>
   <div id="loading">
@@ -586,16 +751,16 @@
       ];
       const NORTH = [
         ['평양', 39.019318, 125.754338, 11, 4],
-        ['개성', 37.9717, 126.5528, 10, 4],
-        ['해주', 38.0421, 125.7084, -10, 4],
-        ['남포', 38.7367, 125.4115, -10, 4],
-        ['신의주', 40.0941, 124.3978, 10, 4],
-        ['강계', 40.971, 126.5937, -10, 4],
-        ['원산', 39.1726, 127.4284, 10, 4],
-        ['함흥', 39.9165, 127.5384, 10, 4],
-        ['청진', 41.7868, 129.7964, 10, 4],
-        ['백두산', 41.9934043, 128.0783021, -10, 4],
-        ['라선', 42.2497, 130.3113, -10, 4],
+        ['개성', 37.97178337, 126.55650227, 10, 4],
+        ['해주', 38.0433727, 125.7027738, -10, 4],
+        ['남포', 38.73385239, 125.41194638, -10, 4],
+        ['신의주', 40.11184377, 124.397123, 10, 4],
+        ['강계', 40.9713612, 126.5878524, -10, 4],
+        ['원산', 39.1754139, 127.4294073, 10, 4],
+        ['함흥', 39.91613293, 127.5377721, 10, 4],
+        ['청진', 41.7875267, 129.7964888, 10, 4],
+        ['백두산', 41.993462, 128.0783078, -10, 4],
+        ['라선', 42.24095668, 130.30783627, -10, 4],
       ];
       let PINS = SOUTH;
       const svg = document.getElementById('kr-svg'), pinsG = document.getElementById('kr-pins'), ret = document.getElementById('kr-reticle');
@@ -737,13 +902,13 @@
       const T = touch ? [
         '왼쪽 아래 아무 곳이나 눌러 끌면 그 자리에 이동 스틱이 생깁니다.',
         '오른쪽 화면을 끌어 시점을 돌리고, 두 손가락으로 벌려 카메라 거리를 바꿉니다.',
-        '오른쪽 위 미니맵을 누르면 전국 지도가 열리고, 원하는 곳을 누르면 바로 이동합니다.',
+        '미니맵을 누른 뒤 원하는 곳을 선택하면 길 안내를 받거나 바로 이동할 수 있어요.',
         '☰ 메뉴에서 마음에 드는 곳을 저장해 두면 다음에 한 번에 돌아올 수 있습니다.',
         '휴대폰이 뜨거우면 ☰ 메뉴, 설정에서 배터리 절약을 켜 보세요.',
-        '🎯 자동 버튼을 누르면 차는 자동 운전, 비행 중에는 자동 비행을 합니다.',
+        '🎯 자동 비행은 하늘로, 자동 운전은 도로를 따라 목적지까지 이동합니다.',
       ] : [
-        '<kbd>/</kbd> 키로 장소 이름이나 초성(ㄱㅎㅁ)으로 검색해 바로 이동합니다.',
-        '<kbd>M</kbd> 전국 지도에서 원하는 곳을 누르면 그 자리로 순간이동합니다.',
+        '<kbd>/</kbd> 키로 장소 이름이나 초성(ㄱㅎㅁ)을 검색하고 길 안내나 바로 이동을 선택하세요.',
+        '<kbd>M</kbd> 전국 지도에서 원하는 곳을 눌러 길 안내, 바로 이동, 저장을 선택하세요.',
         '<kbd>F</kbd>로 차를 불러 타고, <kbd>G</kbd>로 하늘을 날 수 있습니다.',
         '<kbd>E</kbd>로 가게, 벤치, 정류장 같은 도시와 상호작용합니다.',
         '<kbd>Esc</kbd>를 두 번 누르면 메뉴가 열립니다. 설정, 도움말, 내 장소가 있습니다.',
@@ -775,7 +940,7 @@
     (() => {
       const C = {
         move: ['이동 / 탈것', 'MOBILITY', [
-          ['타기 / 내리기', 'F', 'KeyF'], ['버스 손들기 / 승하차', 'B', 'KeyB'],
+          ['주변 상호작용 / 차 타기, 내리기', 'F', 'KeyF'], ['버스 손들기 / 승하차', 'B', 'KeyB'],
           ['차고 / 항공', 'V', 'KeyV', 1], ['스트리트 레이싱', 'Y', 'KeyY', 1],
           ['슈트 변신 비행', 'G', 'KeyG'], ['낙하산 펼치기', 'P', 'KeyP'],
           ['경찰 경광등', 'L', 'KeyL'],
@@ -790,13 +955,13 @@
         world: ['탐험 / 시민', 'EXPLORATION', [
           ['전국 지도', 'M', 'KeyM', 1], ['장소 / URL 검색', '/', 'Slash', 1],
           ['퀘스트 / 도감', 'J', 'KeyJ', 1], ['나의 생활 (욕구, 집, 목표)', 'Shift+J', 'KeyJ', 1, 1], ['아바타 복장', 'Shift+K', 'KeyK', 1, 1],
-          ['슈트 변신 (비행)', 'K', 'KeyK'], ['AI 시민 대화', 'E', 'KeyE', 1],
+          ['슈트 변신 (비행)', 'K', 'KeyK'], ['AI 시민 대화', 'E', 'KeyE', 1], ['마음 보기 (힘든 사람 찾기)', 'Shift+M', 'KeyM', 1, 1],
           ['지하철 노선도', 'U', 'KeyU', 1], ['스마트폰', 'I', 'KeyI', 1], ['시정 대시보드', 'Shift+I', 'KeyI', 1, 1], ['사회문제 실험실', 'Shift+U', 'KeyU', 1, 1], ['오픈소스 참여', 'O', 'KeyO', 1],
         ]],
         env: ['환경 / 그래픽', 'ATMOSPHERE', [
           ['시간대 / 야경', 'T', 'KeyT'], ['날씨 전환', 'N', 'KeyN'],
           ['건물 투명화', 'X', 'KeyX'], ['그래픽 화질', 'Q', 'KeyQ'],
-          ['성능 계측 HUD', 'F3', 'F3'],
+          ['성능 계측 HUD', 'F3', 'F3'], ['몰입 모드', 'F4', 'F4', 1],
         ]],
         ctrl: ['기본 조작 / 도움말', 'CONTROLS', [
           ['시점 둘러보기', '클릭'], ['커서 풀기 / 닫기', 'Esc', 'Escape', 1],
@@ -806,27 +971,72 @@
         ]],
       };
       window.__keyHelp = Object.fromEntries(Object.entries(C).map(([k, [t, en, rows]]) => [k, [t, en, rows.map(([l, kb]) => [l, kb])]]));
-      const box = document.getElementById('keys'), pop = document.getElementById('keys-pop');
-      let cur = null;
-      const close = () => { cur = null; pop.classList.remove('open'); box.querySelectorAll('.k-tab').forEach(b => b.classList.remove('on')); };
-      const open = id => {
-        if (cur === id) return close();
-        cur = id; const [t, en, rows] = C[id];
-        box.querySelectorAll('.k-tab').forEach(b => b.classList.toggle('on', b.dataset.cat === id));
-        pop.innerHTML = `<div class="kp-hd"><strong>${t}</strong><small>${en}</small></div><div class="kp-grid">${rows.map(([lb, kb, cd, cl, sh]) => `<button type="button" class="kp-item${cd ? '' : ' info'}"${cd ? ` data-k="${cd}"` : ''}${cl ? ' data-cl="1"' : ''}${sh ? ' data-sh="1"' : ''}><span>${lb}</span><kbd>${kb}</kbd></button>`).join('')}</div>`;
-        pop.classList.add('open');
+      const byId = id => document.getElementById(id);
+      const box = byId('keys'), pop = byId('keys-pop'), list = byId('keys-list');
+      const panel = id => {
+        const button = byId(id);
+        return { button, content: byId(button.getAttribute('aria-controls')) };
       };
-      box.addEventListener('click', e => {
-        const tb = e.target.closest('.k-tab'); if (tb) { e.stopPropagation(); return open(tb.dataset.cat); }
-        const it = e.target.closest('.kp-item[data-k]'); if (!it) return;
-        e.stopPropagation();
+      const more = panel('more-btn'), shortcuts = panel('keys-toggle');
+      let active;
+      function close(restoreFocus = false) {
+        if (!active) return;
+        const { button, content } = active;
+        active = null;
+        content.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) button.focus({ preventScroll: true });
+      }
+      function category(id) {
+        const [title, en, rows] = C[id];
+        for (const tab of pop.querySelectorAll('[data-cat]')) {
+          tab.classList.toggle('on', tab.dataset.cat === id);
+          tab.setAttribute('aria-pressed', String(tab.dataset.cat === id));
+        }
+        list.innerHTML = `<div class="kp-hd"><strong>${title}</strong><small>${en}</small></div><div class="kp-grid">${rows.map(([lb, kb, cd, , sh]) => {
+          const label = `<span>${lb}</span><kbd>${kb}</kbd>`;
+          return cd ? `<button type="button" class="kp-item" data-k="${cd}"${sh ? ' data-sh="1"' : ''}>${label}</button>`
+            : `<span class="kp-item info">${label}</span>`;
+        }).join('')}</div>`;
+        pop.scrollTop = 0;
+      }
+      for (const item of [more, shortcuts]) item.button.onclick = e => {
+        if (e.detail) item.button.blur();
+        if (active === item) return close();
+        close();
+        active = item;
+        item.button.setAttribute('aria-expanded', 'true');
+        item.content.hidden = false;
+        if (item === shortcuts) category(box.dataset.mode === 'fly' ? 'fly' : 'move');
+      };
+      more.content.addEventListener('click', e => { if (e.target.closest('button')) close(); }, true);
+      pop.addEventListener('click', e => {
+        const tab = e.target.closest('[data-cat]');
+        if (tab) return category(tab.dataset.cat);
+        const it = e.target.closest('.kp-item[data-k]');
+        if (!it) return;
+        close();
         const code = it.dataset.k, key = code === 'Slash' ? '/' : code === 'Escape' ? 'Escape' : code;
-        window.dispatchEvent(new KeyboardEvent('keydown', { code, key, shiftKey: !!it.dataset.sh, bubbles: true }));
-        window.dispatchEvent(new KeyboardEvent('keyup', { code, key, bubbles: true }));
-        if (it.dataset.cl) close();
+        if (code === 'Escape') return;
+        for (const type of ['keydown', 'keyup'])
+          window.dispatchEvent(new KeyboardEvent(type, { code, key, shiftKey: !!it.dataset.sh, bubbles: true }));
       });
-      document.addEventListener('click', e => { if (cur && !box.contains(e.target)) close(); });
-      window.addEventListener('keydown', e => { if (cur && e.code === 'Escape') close(); });
+      const outside = e => {
+        if (active && !active.content.contains(e.target) && !active.button.contains(e.target)) close();
+      };
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside);
+      window.addEventListener('blur', () => close());
+      window.addEventListener('keydown', e => {
+        // 키보드로 버튼을 누를 때는 점프나 다른 동작을 함께 실행하지 않는다.
+        if (e.code === 'Space' && e.target.closest?.('#keys button, #topbar button')) return e.stopImmediatePropagation();
+        if (!active || e.repeat) return;
+        if (e.key === 'Escape') {
+          e.preventDefault(); e.stopImmediatePropagation();
+          return close(active.content.contains(document.activeElement));
+        }
+        if (!/^(Tab|Shift|Alt|Control|Meta|Enter|Arrow|Page|Home|End)/.test(e.code)) close();
+      }, true);
     })();
   </script>
   <script>
@@ -846,11 +1056,20 @@
       setTimeout(() => gm('playlog.js').then(m => m.start()).catch(() => {}), 8000);
       // 작은 옆 카드 끌어 옮기기와 폰에서 작게(public/ui/side-dock.js)
       setTimeout(() => import(new URL('ui/side-dock.js', document.baseURI).href).then(m => m.start()).catch(() => {}), 1500);
+      // 마음의 파문(public/god/ripple.js): 남은 빛이 있을 때만 세상이 뜬 뒤 한 번 불러와 하늘과 지도에 건다
+      if (s.lx) { const rb = () => (window.__game && window.__game.scene ? gm('ripple.js').then(m => m.boot()).catch(() => {}) : setTimeout(rb, 3000)); setTimeout(rb, 7000); }
       if (s.m) { const bt = () => (window.__game && window.__game.scene ? gm('me.js').then(m => m.boot()).catch(() => {}) : setTimeout(bt, 3000)); setTimeout(bt, 6000); }
       addEventListener('koop:act', e => { if (e.detail?.fx === 'possess' && !e.detail.quiet) setTimeout(() => window.__game?.ensureNpc?.().then(n => { const c = n.life?.n; return c && gm('descend.js').then(m => m.play(window.__game, c.displayName)).catch(() => {}).then(() => n.life?.n === c && gm('vignette.js').then(m => m.start(c))); }).catch(() => {}), 1200); });
-      const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space' };
+      const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space', KeyM: 'heart' };
+      // 마음 보기(public/god/heart.js): Shift+M 또는 메뉴 권능 단추(window.__heart)로 켜고 끈다. 처음 누를 때만 불러온다
+      window.__heart = () => { hit('heart'); if (window.__game && window.__game.st) gm('heart.js').then(m => m.toggle()).catch(() => {}); };
+      addEventListener('keydown', e => { if (e.shiftKey && e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) window.__heart(); });
       addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return; const id = (e.shiftKey ? SH : KM)[e.code]; if (id) hit(id); }, true);
       const CK = [['[data-sim="twin"]', 'twin'], ['[data-sim="whatif"]', 'whatif'], ['[data-sim="gov"],#mb-gov', 'gov'], ['[data-sim="social"],#mb-social', 'social'], ['#oss-btn', 'fix'], ['#mb-btn-fly', 'sky'], ['[data-a="door"]', 'door']];
+      // 목격담(public/god/sighting.js): 처음 하늘 걸음을 쓸 때 불러온다 (날고 있을 때만 둘레 시민이 올려다본 것을 센다)
+      let sgL = 0; const sg = () => { if (!sgL) { sgL = 1; gm('sighting.js').then(m => m.start()).catch(() => { sgL = 0; }); } };
+      addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) sg(); });
+      addEventListener('click', e => { if (e.target?.closest?.('#mb-btn-fly')) sg(); }, true);
       const ck = e => { const t = e.target; if (t && t.closest) for (const [q, id] of CK) if (t.closest(q)) return hit(id); };
       addEventListener('pointerdown', ck, true); addEventListener('click', ck, true);
       (function w(n) { const r = document.getElementById('ui-menu'); if (r) new MutationObserver(() => { if (r.classList.contains('open')) load().then(g => g.menu()).catch(() => {}); }).observe(r, { attributes: true, attributeFilter: ['class'] }); else if (n < 50) setTimeout(() => w(n + 1), 500); })(0);

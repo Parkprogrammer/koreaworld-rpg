@@ -1,0 +1,178 @@
+// Speed limit signs (최고속도제한 규제표지): the white disc with a red ring and black numerals that stands at the right kerb a little
+//   after a junction on every Seoul main road since the 안전속도 5030 rollout (50 on arterials, 30 on local and school roads).
+//   Values: public/data/speed-limits.json (scripts/build-speed-limits.mjs): OpenStreetMap maxspeed where mapped, else the 5030 rule
+//   (estimate, source 'e'), one value per traffic map road. Used only when the file matches the map roads (sig).
+//   Where: for each map road of 60 m or more, one sign per driving direction 22 m after its start, at the right kerb (Korea drives on
+//   the right) found by scanning the drawn road outward, facing oncoming drivers; none within 80 m of another, never in a building, on
+//   paint or on another solid thing. Real sign positions are not in the data: the spots are estimates.
+//   Drawing: one instanced mesh (+1 draw call within 300 m, 180 m on the low tier); the number cell rides in instance colour r.
+//   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+const R = 300, RLOW = 180, MAX = 160, AT = 22, MIN_L = 60;
+const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
+export const VALUES = [30, 40, 50, 60, 70, 80, 90, 100, 110];
+export const roadSig = rs => { let h = 2166136261; for (const r of rs) for (let i = 0; i < r.length; i += 7) h = Math.imul(h ^ Math.round(r[i] * 10), 16777619); return (h >>> 0).toString(36) + ':' + rs.length; };
+// one map road row [class, width, x0, z0, x1, z1, ...] -> per driving direction a list of candidate spots [x, z, ux, uz] (road points
+// AT, AT + 10 and AT + 20 m in while in the first half, travel direction); the first that passes the kerb checks is used
+export function signSpots(row, oneWay) {
+  const P = [];
+  for (let i = 2; i + 1 < row.length; i += 2) P.push([row[i], row[i + 1]]);
+  if (P.length < 2) return [];
+  let L = 0; const cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  if (L < MIN_L) return [];
+  const at = s => { let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const a = P[i - 1], b = P[i], l = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const fw = [], bw = [];
+  for (let a = AT; a <= Math.max(AT, L / 2); a += 10) { fw.push(at(a)); const [x, z, ux, uz] = at(L - a); bw.push([x, z, -ux, -uz]); if (fw.length === 3) break; }
+  return oneWay ? [fw] : [fw, bw];
+}
+
+function signGeometry(THREE) {
+  const parts = [];
+  const pole = new THREE.CylinderGeometry(.04, .045, 2.95, 8); pole.translate(0, 1.475, 0); parts.push([pole, [.68, .7, .72], false]);
+  const back = new THREE.CylinderGeometry(.3, .3, .02, 28); back.rotateX(Math.PI / 2); back.translate(0, 2.6, .05); parts.push([back, [.62, .64, .66], false]);
+  const face = new THREE.CircleGeometry(.3, 28); face.translate(0, 2.6, .062); parts.push([face, [1, 1, 1], true]);
+  for (const y of [2.42, 2.78]) { const b = new THREE.BoxGeometry(.1, .04, .05); b.translate(0, y, .025); parts.push([b, [.5, .5, .52], false]); }
+  const P = [], C = [], U = [], I = [];
+  for (const [g, rgb, tex] of parts) {
+    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
+    for (let i = 0; i < p.length; i++) P.push(p[i]);
+    for (let i = 0; i < p.length / 3; i++) { C.push(...rgb); I.push(o + i); U.push(tex ? uv[i * 2] : -1, tex ? uv[i * 2 + 1] : -1); }
+    if (g2 !== g) g2.dispose();
+    g.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I); g.computeVertexNormals();
+  return g;
+}
+// 3 x 3 atlas of sign faces: white disc, red ring, black numerals (Korean regulatory sign 224)
+function faceTexture(THREE) {
+  const S = 160, cv = document.createElement('canvas'); cv.width = cv.height = S * 3;
+  const x = cv.getContext('2d');
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  VALUES.forEach((v, k) => {
+    const cx = (k % 3) * S + S / 2, cy = Math.floor(k / 3) * S + S / 2;
+    x.fillStyle = '#d4211a'; x.beginPath(); x.arc(cx, cy, S / 2, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, S / 2 * .78, 0, 7); x.fill();
+    x.fillStyle = '#111'; x.font = 'bold ' + (v >= 100 ? 54 : 68) + 'px "Noto Sans KR","Helvetica Neue",Arial,sans-serif'; x.fillText(String(v), cx, cy + 3, S * .66);
+  });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+export function createSpeedSigns({ THREE }, scene) {
+  const G = () => globalThis.__game, o3 = new THREE.Object3D(), col = new THREE.Color();
+  let J = null, grid = null, mesh = null, key = '', dead = 0, colls = [];
+  const per = new Map(), why = { cand: 0, notRoad: 0, noKerb: 0, blocked: 0, near: 0, avoid: 0 };
+  fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => { J = j; key = ''; }, () => {});
+  // map roads by 250 m cell of their sign points (built once)
+  function index() {
+    const g = G(), R0 = g.manifest?.mapRoads;
+    if (!R0 || !J) return false;
+    if (roadSig(R0.slice(0, J.n)) !== J.sig) { console.warn('[speed-signs] map roads changed, rerun scripts/build-speed-limits.mjs'); J = null; return false; }
+    const ow = g.manifest.mapOW || '';
+    grid = new Map();
+    for (let i = 0; i < J.n; i++) {
+      const v = parseInt(J.v[i], 36) * 10, k = VALUES.indexOf(v);
+      if (k < 0 || !(R0[i][0] >= 1)) continue; // not on expressways (class 0): decks and ramps need their own placement
+      signSpots(R0[i], ow[i] === '1').forEach((opts, dir) => {
+        const c = Math.floor(opts[0][0] / 250) + ',' + Math.floor(opts[0][1] / 250);
+        (grid.get(c) || grid.set(c, []).get(c)).push([opts, k, i, dir]);
+      });
+    }
+    return true;
+  }
+  // the kerb spot for one candidate: [x, y, z, yaw, cell, collider] or false, null while the road is not drawn yet
+  function spot(c) {
+    const id = c[2] + ':' + c[3];
+    if (per.has(id)) return per.get(id);
+    const g = G(), sr = g.streamer, coll = sr.collider, k = c[1];
+    let res = false;
+    for (const [x, z, ux, uz] of c[0]) {
+      if (!sr.isChunkLoaded?.(Math.floor(x / 500), Math.floor(z / 500))) return null;
+      if (coll.warmAt && coll.warmAt(x, z, 1) === false) return null;
+      why.cand++;
+      if (coll.kindAt(x, z) !== 1) { why.notRoad++; continue; }
+      const nx = -uz, nz = ux;
+      let d = 0;
+      for (let q = .5; q < 22; q += .25) if (coll.kindAt(x + nx * q, z + nz * q) !== 1) { d = q; break; }
+      if (!d) { why.noKerb++; continue; }
+      const sx = x + nx * (d + .45), sz = z + nz * (d + .45);
+      let ok = coll.kindAt(sx, sz) !== 1 && !coll.hits?.({ x: sx, z: sz }, .35);
+      // not on a crossing landing: no zebra or stop bar on the road beside it within 6 m along
+      for (let a = -6; a <= 6 && ok; a += 1.5) { const px = x + nx * (d - .8) + ux * a, pz = z + nz * (d - .8) + uz * a; if (coll.kindAt(px, pz) === 1 && coll.sidewalkAt(px, pz, 2) > -1e8) ok = false; }
+      if (!ok) { why.blocked++; continue; }
+      const y = g.heightAt(sx, sz), sw = coll.sidewalkAt(sx, sz), yy = sw > -1e8 ? sw : y, h = .06;
+      res = [sx, yy, sz, Math.atan2(-ux, -uz), k, { pts: new Float32Array([sx - h, sz - h, sx + h, sz - h, sx + h, sz + h, sx - h, sz + h]), x0: sx - h, z0: sz - h, x1: sx + h, z1: sz + h, top: yy + 2.95, aspeed: 1 }];
+      break;
+    }
+    per.set(id, res);
+    return res;
+  }
+  function make() {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: faceTexture(THREE) });
+    mat.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader
+        .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING_COLOR)\nfloat cI = floor(instanceColor.r + .5);\nvMapUv = uv.x >= 0. ? vec2((mod(cI, 3.) + uv.x) / 3., 1. - (floor(cI / 3.) + 1. - uv.y) / 3.) : vec2(-1.);\n#endif');
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
+    };
+    mat.customProgramCacheKey = () => 'speed-signs';
+    mesh = new THREE.InstancedMesh(signGeometry(THREE), mat, MAX); mesh.name = 'speed-signs'; mesh.frustumCulled = false; mesh.castShadow = true;
+    mesh.setColorAt(0, col.setRGB(0, 0, 0));
+  }
+  function rebuild(px, pz) {
+    const g = G(), coll = g.streamer.collider, ex = coll.extra;
+    if (!grid && !index()) return false;
+    if (!mesh) make();
+    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    colls = [];
+    const avoid = [];
+    for (const t of g.streamer.boulevardTrees || []) avoid.push([t.x, t.z, .8]);
+    for (const l of g.streetlights?.lamps || []) avoid.push([l.x, l.z, .8]);
+    for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 6]);
+    const RR = forceLow || g.mobile?.lowSpecActive ? RLOW : R, placed = [];
+    let n = 0, cold = false;
+    for (let cx = Math.floor((px - RR) / 250); cx <= Math.floor((px + RR) / 250); cx++) for (let cz = Math.floor((pz - RR) / 250); cz <= Math.floor((pz + RR) / 250); cz++) {
+      for (const c of grid.get(cx + ',' + cz) || []) {
+        const o0 = c[0][0];
+        if ((o0[0] - px) ** 2 + (o0[1] - pz) ** 2 > RR * RR || n >= MAX) continue;
+        const b = spot(c);
+        if (b === null) { cold = true; continue; }
+        if (!b) continue;
+        if (placed.some(([a, d]) => (a - b[0]) ** 2 + (d - b[2]) ** 2 < 6400)) { why.near++; continue; }
+        if (avoid.some(([a, d, r]) => (a - b[0]) ** 2 + (d - b[2]) ** 2 < r * r)) { why.avoid++; continue; }
+        placed.push([b[0], b[2]]);
+        o3.position.set(b[0], b[1] - .02, b[2]); o3.rotation.set(0, b[3], 0); o3.updateMatrix();
+        mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n, col.setRGB(b[4], 0, 0)); n++;
+        colls.push(b[5]);
+      }
+    }
+    if (colls.length) ex.push(...colls);
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+    if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
+    scene.userData.speedSigns = { n, last: placed.slice(0, 6), why };
+    return !cold;
+  }
+  const tick = setInterval(() => {
+    if (dead || !J) return;
+    const g = G(), P = g?.st?.pos, sr = g?.streamer;
+    if (!P || !sr?.collider?.kindAt || !g.heightAt) return;
+    for (const [id, b] of per) if (b && !sr.isChunkLoaded?.(Math.floor(b[0] / 500), Math.floor(b[2] / 500))) per.delete(id);
+    const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (sr.committedCount >> 3) + ',' + (g.streetlights?.version | 0);
+    if (k === key) return;
+    key = k;
+    if (!rebuild(P.x, P.z)) key = '';
+  }, 1000);
+  return {
+    get count() { return mesh ? mesh.count : 0; },
+    dispose() {
+      dead = 1; clearInterval(tick);
+      const ex = G()?.streamer?.collider?.extra;
+      if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose(); mesh.dispose?.(); }
+    },
+  };
+}

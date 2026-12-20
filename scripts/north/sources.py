@@ -10,7 +10,7 @@ import numpy as np
 import osmium
 import pyarrow.dataset as ds
 import shapely as geom
-from shapely.affinity import affine_transform
+from shapely.affinity import affine_transform, rotate
 
 HERE = Path(__file__).resolve().parent
 PUBLIC = HERE.parents[1] / 'public'
@@ -18,6 +18,7 @@ OUT = Path('tiles')  # Intermediate 16 km cells, outside the served asset tree.
 ORIGIN = json.loads((PUBLIC / 'chunks/manifest.json').read_text())['origin']
 LAT, LON, KX, KZ = (ORIGIN[k] for k in ('lat', 'lon', 'kx', 'kz'))
 FILES = json.loads((HERE / 'sources.json').read_text())
+HERITAGE = json.loads((HERE / 'heritage.json').read_text())
 MACRO = 16_000
 SCENES = ('S2B_51SYD_20260514_0_L2A', 'S2C_51SYD_20250921_0_L2A')
 
@@ -161,20 +162,42 @@ def extract():
                     'height': batch.column('height')[i].as_py(), 'building:levels': batch.column('num_floors')[i].as_py()}
             store('extra', batch.column('id')[i].as_py(), float(cx[i]), float(cy[i]),
                   {k: v for k, v in tags.items() if v is not None}, batch.column('geometry')[i].as_py())
-    db.executescript('CREATE INDEX tiles ON features(gx,gz,kind); CREATE INDEX kinds ON features(kind);')
+    db.executescript('CREATE INDEX tiles ON features(gx,gz,kind); CREATE INDEX kinds ON features(kind); CREATE INDEX ids ON features(id);')
     db.close()
     print('Inventory', stats)
 
 
 def landmarks(db):
-    for key, osm_id, ko, en, height, elevation, angle in json.loads((HERE / 'landmarks.json').read_text()):
-        row = db.execute("SELECT lat,lon,shape FROM features WHERE id=? AND kind IN ('building','ground')", (osm_id,)).fetchone()
+    # Local ground corrections and planting clearances for capital landmarks.
+    plazas = json.loads((HERE / 'plazas.json').read_text())
+    for key, osm_id, ko, en, height, elevation, angle, *region in json.loads((HERE / 'landmarks.json').read_text()):
+        # Koup is mapped only at the track. Estimate the hall in the bright strip
+        # parallel to it on three 10 m Sentinel-2 observations, offset NE.
+        estimate = key == 'goeup'
+        kinds = ('point', 'point') if estimate else ('building', 'ground')
+        row = db.execute("SELECT lat,lon,shape FROM features WHERE id=? AND kind IN (?,?)",
+                         (osm_id, *kinds)).fetchone()
         if not row:
             raise ValueError(f'Missing footprint {osm_id}')
         lat, lon, raw = row
-        shape = project(geom.from_wkb(raw))
+        if estimate:
+            lat, lon = lat + 26 / KZ, lon + 26 / KX
+            x, z = (lon - LON) * KX, (LAT - lat) * KZ
+            shape = rotate(geom.box(x - 31, z - 5, x + 31, z + 5), angle)
+        else:
+            shape = project(geom.from_wkb(raw))
+        # Centre the modelled piers between the two carriageways. The mapped
+        # outer roof still defines the terrain pad, including its overhang.
+        if key == 'arch':
+            lon += 2.1 * math.cos(math.radians(angle)) / KX
+            lat -= 2.1 * math.sin(math.radians(angle)) / KZ
         yield dict(key=key, id=osm_id, name=ko, en=en, lat=round(lat, 7), lon=round(lon, 7),
-                   h=height, y=elevation, angle=angle), shape
+                   **({'axisEstimated': True} if key == 'arch' else {}),
+                   **plazas.pop(key, {}),
+                   **({'footprintEstimated': True} if estimate else {}),
+                   h=height, y=elevation, angle=angle, **({'city': region[0]} if region else {})), shape
+    if plazas:
+        raise ValueError('Unknown plaza: ' + ', '.join(plazas))
 
 
 if __name__ == '__main__':

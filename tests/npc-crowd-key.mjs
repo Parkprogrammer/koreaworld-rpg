@@ -21,7 +21,8 @@ const body = name => { const i = src.indexOf(`function ${name}(`); assert.ok(i >
 const ra = body('refreshActive'), up = body('update');
 assert.match(ra, /key = crowdKey\(wKey, h\)/); assert.match(ra, /lastKey = key/);
 assert.match(up, /key = crowdKey\(wKey, h\)/); assert.match(up, /key !== lastKey[^\n]*refreshActive\(/);
-assert.equal((src.match(/\$\{~~\(h \*/g) || []).length, 1, 'the time slot key is built in crowdKey only');
+// the far street crowd (ambKey, quarter hour + weekend + net count) is a separate cache with its own key, not a copy of crowdKey
+assert.equal(src.split('\n').filter(l => /\$\{~~\(h \*/.test(l) && !/ambKey|wkEnd/.test(l)).length, 1, 'the time slot key is built in crowdKey only');
 console.log('[PASS] 2. refreshActive stores and update compares the same key; no other copy');
 
 // 3) the key itself, evaluated from the source

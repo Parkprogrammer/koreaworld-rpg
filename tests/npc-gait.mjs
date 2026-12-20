@@ -387,4 +387,16 @@ for (let i = 0; i < 32; i++) {
 assert.ok(arrivals.size > 15);
 console.log('[PASS] staggered rest cues, interruptions, weather, daylight and age');
 
+// A listener's laugh tips the head and shoulders back and bounces, then
+// returns to the same posture. It never crosses into the stooped range.
+{
+  const a = { lauAt: 10 }, base = stepPosture(a, 9, 0, .2), qs = [];
+  for (let t = 10; t < 11.3; t += 1 / 60) qs.push(stepPosture(a, t, 0, .2));
+  assert.ok(Math.max(...qs) < .5 && Math.max(...qs) > base + .1, 'leans back while laughing');
+  let turns = 0; for (let i = 2; i < qs.length; i++) if ((qs[i] - qs[i - 1]) * (qs[i - 1] - qs[i - 2]) < 0) turns++;
+  assert.ok(turns >= 6, 'shoulders bounce with the laugh');
+  assert.equal(stepPosture(a, 11.4, 0, .2), base);
+  assert.ok(a.lauW === 0);
+}
+
 await import('./crowd-grip.mjs');

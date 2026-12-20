@@ -111,6 +111,7 @@ assert.ok(Math.abs(red - 30) < 1, '45 s at a red light keeps the old 90 s per ho
 { const S = { simClockH: 10 }; L.lifeHour(S, .1, () => 10, 0, 0, 'drive'); L.lifeHour(S, .1, () => 10, 5000, 0, 'drive'); assert.ok((S.simClockH - 10) * 60 < .2, 'a teleport is not driven'); }
 const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8');
 assert.match(ui, /st\.bike \? 'drive' : 'walk'/); assert.match(ui, /st\.mode === 'drive' && !g0\?\.fleet\?\.isAircraft \? 'drive'/);
-assert.match(ui, /d <= \(an\.r \|\| 45\)/); assert.match(ui, /if \(PLAN_KINDS\[b\[2\]\] && !rest\)/);
+assert.match(ui, /d <= \(an\.r \|\| 45\)/); assert.match(ui, /!rest && goalFor\(b, an0, h, px, pz\)/);
+assert.match(ui, /LG\.track\(life\.sg, act,/);
 
 console.log(`[PASS] real leisure places: ${parks.length} parks, ${cz.length - none}/${cz.length} citizens have one in walking range (median ${Math.round(med)} m), Boramae resident goes to ${bp.label}; cafes ${globalThis.__cafe[1]}/${globalThis.__cafe[0]} sampled blocks (${globalThis.__cafe[2]} shut at 4 am), lunch ${globalThis.__cafe[3]} and errands ${globalThis.__cafe[4]} of ${globalThis.__cafe[5]}; car 10 km at 30 km/h ${car.toFixed(1)} min, bike 3 km ${bike.toFixed(1)} min`);

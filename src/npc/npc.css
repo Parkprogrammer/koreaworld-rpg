@@ -209,6 +209,17 @@ body.mb-port .npc-bub {
   box-sizing: border-box; max-width: min(230px, 100vw - var(--bub-right) - 8px);
   white-space: normal; overflow-wrap: anywhere;
 }
+/* 가로 화면의 말풍선은 일정 버튼 오른쪽, 역 안내와 조작 버튼 위에서 움직인다. */
+body.mb-land .npc-bub {
+  --bub-left: calc(122px + var(--mb-l, 0px));
+  --bub-right: calc(274px + var(--mb-r, 0px));
+  --bub-top: calc(min(120px, 100dvh - 232px) + var(--mb-t, 0px));
+  --bub-bottom: calc(168px + var(--mb-b, 0px));
+  max-width: clamp(114px, 100vw - var(--bub-left) - var(--bub-right), 230px);
+  box-sizing: border-box;
+}
+/* A card can open between game frames. Resume nearby speech on collapse. */
+body.mb-land:has(#god-vg, #god-wish:not(.min), #hud.xp) .npc-bub { visibility: hidden; }
 /* Bring the first-visit guide back as soon as the short reply disappears. */
 body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }
@@ -267,13 +278,21 @@ body:not(.mb-touch) #hud-me .hm-a { white-space: normal; display: -webkit-box; -
 #hud-me .hm-v { display: none; position: absolute; right: 0; top: 0; font-style: normal; opacity: .85; }
 #hud:not(.xp):not(:hover) #hud-th, #hud:not(:hover):not(.xp) #hud-me .hm-c { display: none; }
 body.mb-touch #hud #hud-me:not([hidden]) { display: block; }
-body.mb-touch #hud:not(.xp) #hud-th, body.mb-touch #hud:not(.xp) #hud-me :is(.hm-p, .hm-n, .hm-c) { display: none; }
+body.mb-touch #hud:not(.xp) #hud-th, body.mb-touch #hud:not(.xp) #hud-me :is(.hm-n, .hm-c, .hm-x) { display: none; }
+/* 15차 비평: 폰 한 줄이 'Chat with a n...'로 잘려 목적지 이름이 안 보였다. 접힌 카드에도 목적지(.hm-p)를 두고, 일과 이름이 먼저 줄어든다.
+   쉼표로 시작하는 조각(.hm-o, .hm-p)은 flex gap 4px을 되돌려 'resting , Arrived' 같은 빈칸이 없게 */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-p { flex: 0 6 auto; min-width: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > :is(.hm-o, .hm-p) { margin-left: -4px; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-v { display: inline; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-a { padding-right: 13px; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-a { display: flex; align-items: baseline; gap: 4px; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-a > * { flex: none; }
-body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 18차 비평: 일과 이름이 35 px('Nei...')까지 눌렸다. 이제 목적지(.hm-p)가 먼저 줄고 이름은 다 보인다 (이름은 짧은 말: Chat, Groceries) */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-t { flex: 0 1 auto; min-width: min(6.5em, 45%); overflow: hidden; text-overflow: ellipsis; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-k { display: none; }
+/* 16차 비평: 'Ho…   , Arrived ✓, Yeongd…'. 이름 칸이 최소 폭(3.2em)까지 눌리고 말줄임이 한 글자를 못 넣어 빈칸이 남았다.
+   도착한 칸의 목적지는 지금 서 있는 곳이라 접힌 카드에서는 빼고(펼치면 보임) 이름을 살린다 */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-o ~ .hm-p { display: none; }
 body.mb-touch #hud.xp #hud-me > div { white-space: normal; }
 /* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: src/main.js) */
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#ui-coach, #god-vg, #npc-life, #god-wish:not(.min)) { visibility: hidden !important; }
@@ -291,8 +310,12 @@ body.mb-port #npc-prompt {
   box-sizing: border-box; bottom: calc(178px + var(--mb-b)); left: 94px; right: 66px; margin: auto; width: fit-content;
   max-width: calc(100vw - 160px); transform: none; padding: 7px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis;
 }
+body.mb-port #npc-prompt:not(.apology) { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 5px 8px; }
 body.mb-port #npc-prompt.apology b { display: inline-block; max-width: calc(100% - 72px); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
 body.mb-port:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(232px + var(--mb-b)); }
+body.mb-port:has(#npc-life-btn):has(.ci-prompt[style*="block"]) #npc-prompt {
+  left: 120px; max-width: calc(100vw - 186px); font-size: 11.5px; padding: 4px 6px;
+}
 body.mb-land:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(124px + var(--mb-b)); }
 /* 9차: 폰 장소 카드에 지금 할 일 한 줄이 늘 붙어 카드가 한 줄(약 17px) 길다. 그 아래 알림, 안내, 수배 줄도 그만큼 내린다 (속도판이 뜨면 카드가 숨어 그대로) */
 body.mb-touch:has(#hud #hud-me:not([hidden])):not(:has(#speed[style*="block"])) { --mb-stack: calc(72px + var(--mb-t) + var(--mb-wanted, 0px)); }

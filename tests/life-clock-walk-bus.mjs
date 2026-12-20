@@ -33,7 +33,7 @@ const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) 
 const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
 vm.runInContext(fs.readFileSync('public/i18n/i18n.js', 'utf8'), ctx);
 await win.__i18n.enable();
-for (const [k, v] of [['종로구 혜화동 근무지', 'Jongno-gu Hyehwa-dong workplace'], ['노원구 생활권', 'Nowon-gu area'], ['성수동 크리에이티브 지구', 'Seongsu-dong creative district'], ['상계동동양메이저아파트', 'Sanggye-dong apartment complex']])
+for (const [k, v] of [['종로구 혜화동 근무지', 'Jongno-gu Hyehwa-dong workplace'], ['노원구 생활권', 'Nowon-gu area'], ['성수동 크리에이티브 지구', 'Seongsu-dong creative district'], ['상계동동양메이저아파트', 'Sanggye-dong Dongyang Major Apartment']])
   assert.equal(win.__i18n.place(k), v);
 for (const s of ['해링턴 플레이스 노원 센트럴', '교보생명보험(주) 상계동사옥', '장안현대홈타운 제122동', '여의도 업무지구']) assert.doesNotMatch(win.__i18n.place(s), /[가-힣]|Geunmuji|Saenghwalgwon|Eommuji/, s);
 for (const d of JSON.parse(fs.readFileSync('public/data/npc/templates.json', 'utf8')).ui.rd.dirs) assert.match(win.__i18n.tr(d), /^\S [NSEW]{1,2}$/, d);

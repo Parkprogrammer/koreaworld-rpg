@@ -1,7 +1,10 @@
-import { createTilePresentation } from '../src/tile-presentation.js';
+import { createTilePresentation, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { createShellPool } from '../src/shell-pool.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 
 const scene = new Scene(), root = new Group(), material = new MeshBasicMaterial();
 const pool = createShellPool(root, scene);
@@ -37,6 +40,28 @@ const drawPass = () => {
 // Newly created GL pages are not available until the next scene pass.
 const drain = () => { drawPass(); drawPass(); };
 const first = pool.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+// The production renderer can discard an empty batch before it binds an
+// index. A cold page cannot publish a range until that binding happens.
+{
+  const file = fileURLToPath(import.meta.resolve('three/src/renderers/WebGLRenderer.js'));
+  const code = threeLeanPlugin().transform(readFileSync(file, 'utf8'), file).code;
+  const start = code.indexOf('this.renderBufferDirect = function');
+  const end = code.indexOf('const frontFaceCW', start);
+  assert.ok(start > 0 && end > start);
+  const attrs = new Map(), api = {};
+  new Function('attributes', code.slice(start, end) + 'return true; };').call(api, attrs);
+  const page = root.children[0], g = page.geometry;
+  const needsBinding = () => api.renderBufferDirect(camera, scene, g, material, page, null) === true;
+  assert.equal(page._multiDrawCount, 0);
+  assert.ok(needsBinding(), 'first pass must create the index even with no published ranges');
+  attrs.set(g.index, {});
+  assert.ok(!needsBinding(), 'skip a cached page with no ranges in view');
+  attrs.clear();
+  assert.ok(needsBinding(), 'restore the binding after a context reset');
+  g.index.isGLBufferAttribute = true;
+  assert.ok(!needsBinding(), 'a pre-uploaded empty page needs no setup');
+  delete g.index.isGLBufferAttribute;
+}
 const large = pack(32769), proxy = new Object3D();
 proxy.visible = false;
 const cancelled = pool.prepare('wall', material, true, true, large, proxy, true);
@@ -193,6 +218,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(masks.size, 0);
   assert.deepEqual(draw(), [0, 1]);
   assert.deepEqual([...masks], [0]);
+  assert.ok(!isTilePresented(undefined) && !isTilePresented(far) && isTilePresented(near));
   assert.ok(!far.group.visible && !farTree.p.hs.size);
   assert.deepEqual(draw(), [1, 2]);
   assert.ok(far.group.visible && farTree.p.hs.has(farTree));
@@ -205,6 +231,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.deepEqual(draw(), [0, 1]);
   assert.equal(near.group.parent, scene);
   assert.ok(!interim.group.visible);
+  assert.ok(isTilePresented(interim), 'keep decorations mounted on the previous drawn host');
   const last = stage(0, [add('wall', 530000, 3)], interim);
   assert.deepEqual(map.children, [last.group]);
   assert.ok(disposed.has(interim.group));
@@ -214,9 +241,23 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(disposed.has(near.group) && last.group.visible);
   visual.evict(last);
 
+  // Paused cameras should not need to redraw the scene to settle uploads.
+  const still = stage(0, [add('wall', 530000, 3)]);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.equal(bytes, cap);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.ok(bytes > 0 && bytes < cap && isTilePresented(still));
+  assert.equal(pool.pending, 0);
+  visual.evict(still);
+
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.
   const tile = stage(2, [add('terrain', 3, 3)], null, true);
+  assert.equal(pool.advance(r, camera), false, 'new pages require a first draw');
   draw();
   assert.ok(!tile.lakeMesh.visible && !masks.has(2));
   assert.deepEqual(draw(), [0, 0, 1]);

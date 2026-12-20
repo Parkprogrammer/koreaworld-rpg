@@ -50,7 +50,7 @@ assert.ok(a > 5 && b > a * (M.SEOUL_METRO_K - 0.6), a + ' ' + b);
 // 서울 평일 0시 54분에도 막차(0시 30분)에서 내린 사람이 올라옴, 지방 어림은 닫힘
 assert.equal(run(0, 0.9, undefined, 4000), 0); assert.ok(run(M.SEOUL_METRO_K, 0.9, M.SEOUL_METRO_LATE, 4000) > 0);
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), sub = fs.readFileSync(new URL('../public/app-ext/subway.js', import.meta.url), 'utf8');
-assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
+assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE, pulse: 1 \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
 assert.match(sub, /scene\.userData\.mxSeoul = \(\) => \{/);
 console.log('seoul-metro-flow ok', a, b);
 
@@ -81,3 +81,10 @@ console.log('seoul-metro-flow ok', a, b);
   f.frame(1,1,[{...exit,x:-102,z:-777,mx:-102,mz:-778}],[walker],ctx);
   assert.ok(walker._rd===5 && walker.x===-102.8 && walker.z===-779.33,'a nearby pedestrian can still walk in');
 }
+
+// exits come up in waves after each train: mean kept, a burst a little after the arrival, quiet between
+{ const m = { mx: 812, mz: -2290 }, H = M.seoulHeadway(12, false) * 60; let s = 0, hi = 0, lo = 9; const N = H * 20;
+  for (let t = 0; t < N; t++) { const v = M.metroPulse(m, t, 12, false); s += v; hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  console.log(`[metro] pulse mean ${(s / N).toFixed(3)}, ${lo.toFixed(2)} to ${hi.toFixed(2)}, headway ${H / 60} min`);
+  assert.ok(Math.abs(s / N - 1) < .02 && hi > 3 && lo <= M.PULSE.steady + 1e-9, 'train waves keep the mean');
+  assert.equal(M.seoulHeadway(8, false), 3); assert.equal(M.seoulHeadway(8, true), 7); }

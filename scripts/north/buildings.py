@@ -8,16 +8,55 @@ from pathlib import Path
 import re
 import sqlite3
 import struct
+import zlib
+from scipy.ndimage import uniform_filter
 import numpy as np
 import shapely as geom
-from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE
+from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE, HERITAGE
 from heights import Heights
 from streets import num, write_macro
 from terrain import central
 
 EXCLUDE = {r[1] for r in json.loads((HERE / 'landmarks.json').read_text())}
-# Reviewing terrace and two museum colonnades are part of the custom square mesh.
-EXCLUDE.update(('w119268977','w594258033','w594289526'))
+for site in HERITAGE:
+    EXCLUDE.add(site['id'])
+    EXCLUDE.update(site.get('exclude', []))
+# Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
+EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
+                'w594260893','w594260895','w594323369','w594323370'))
+# Raised gallery at the Sci-Tech Complex and two roofs with surveyed outlines.
+EXCLUDE.update(('r10861491', 'r10861492', 'w940418225'))
+# Each pair of Ryomyong towers shares a single mapped shopping podium.
+EXCLUDE.update(('w1176255373', 'w1176290148', 'w1178153346'))
+# The supplementary outline extends 8.5 m into the six lanes of Ponghwa
+# Street (w776601926). Keep the mapped 16-storey w362489724 behind it.
+EXCLUDE.add('bdf8e511-5917-47df-87f2-751ecf1d2b36')
+# The supplemental polygon covers the open pitch inside r2108737.
+EXCLUDE.add('21884722-59d8-4f2a-a494-99c16b1e1936')
+# The maze and the smaller pavilion behind Songdowon pond sit below
+# the surrounding tree canopy. These photo estimates only apply where
+# no height or level count is mapped. The aviary has a dedicated roof.
+SONGDOWON_HEIGHT = {'w718369133': 4.0, 'w718369134': 5.5}
+# The photograph shows low, dark pitched roofs east of Ryongtong. The
+# three adjoining blocks further uphill have no identifiable roof colour.
+# https://www.bulkyo21.com/news/articleView.html?idxno=51670
+RYONGTONG_EAST = {'w1121007713': 6.0, 'w1121007720': 5.5, 'w1121007721': 6.0, 'w1121007722': 5.5}
+RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
+# The ridge above Sungyang has no tall silhouette in the gate views.
+# The winter Sentinel-2 scenes do not resolve floors. Keep both footprints
+# and use low-rise estimates only in place of the high raster matches.
+SUNGYANG_RIDGE = {'w976065488': 9.5, 'w1080006954': 7.5}
+# The wooded campus at Tokwon has a cluster of unlikely 32 to 113 m
+# raster heights. Even the two-storey seminary had a 77 m match before
+# modelling. Use low-rise estimates for the eight other untagged buildings
+# only. The church and school history and the satellite scene are linked
+# in NORTH_HERITAGE.md. Keep explicit heights and storey counts first.
+TOKWON_CAMPUS = {
+    'w761714965': 10.5, 'w761714964': 9.0,
+    'w761714961': 5.0, 'w761714959': 9.0, 'w761714955': 7.5, 'w761714953': 7.5,
+    '666008f2-02f5-490d-af3d-a3928280f2c8': 5.0,
+    'bbcd2539-eafb-4c75-ba34-d3d53451b4ed': 3.5,
+}
 INDUSTRY = re.compile('industrial|warehouse|factory|manufactur|barn|greenhouse|shed|창고|공장')
 CIVIC = re.compile('school|university|college|hospital|civic|government|public|religious|church|temple|cultural|학교|병원|대학|학원|도서관|극장|문화회관')
 BUSINESS = re.compile('commercial|retail|office|hotel|supermarket|kiosk|service|train_station|호텔|백화점|상점|시장')
@@ -45,7 +84,7 @@ def kind_of(t, area, h):
     return 2 if area < 280 else 0
 
 
-def height_of(t, area, estimated, prior):
+def height_of(t, area, estimated, prior, fid=None):
     raw = num(t.get('height'))
     floors = num(t.get('building:levels'))
     if 2.5 <= raw <= 450:
@@ -54,8 +93,19 @@ def height_of(t, area, estimated, prior):
         return floors * 3.1, 'floors'
     if t.get('building') in ('greenhouse', 'barn', 'shed', 'garage', 'garages'):
         return 3.5, 'outbuilding'
+    if fid in SONGDOWON_HEIGHT:
+        return SONGDOWON_HEIGHT[fid], 'photoEstimate'
     if estimated:
         return estimated, 'calibrated'
+    if prior and prior > 24 and fid in TOKWON_CAMPUS:
+        return TOKWON_CAMPUS[fid], 'hillsideEstimate'
+    if prior and prior > 12:
+        if fid in RYONGTONG_EAST:
+            return RYONGTONG_EAST[fid], 'photoEstimate'
+        if fid in RYONGTONG_UPHILL:
+            return RYONGTONG_UPHILL[fid], 'hillsideEstimate'
+        if fid in SUNGYANG_RIDGE:
+            return SUNGYANG_RIDGE[fid], 'hillsideEstimate'
     if prior and area > 15:
         return prior, 'gloBFP'
     # Unknown heights outside the calibration domain. Do not infer high rises from area alone.
@@ -131,6 +181,44 @@ def components(p, parts, records, h, source):
         yield piece, h, source
 
 
+def nearby_fields(gx, gz):
+    """Share of cropland and built surface in a roughly 200 m neighbourhood."""
+    fn = OUT / f't_{gx}_{gz}.bin'
+    if not fn.is_file():
+        return None
+    raw = zlib.decompress(fn.read_bytes(), -15)
+    magic, _, step = struct.unpack_from('<4sHH', raw)
+    if magic != b'KPT1':
+        raise ValueError(fn)
+    n = MACRO//step+1
+    cover = np.frombuffer(raw, 'u1', n*n, offset=len(raw)-n*n).reshape(n,n)
+    # Group on a common 40 m grid even where the central terrain is denser.
+    a = cover[::40//step, ::40//step]
+    return tuple(uniform_filter((a == code).astype('f4'), 5, mode='nearest') for code in (11, 0))
+
+
+def roof_form(t, area, h, kind, color, village):
+    """0 flat or ordinary, 1 gable, 2 hip, 3 barrel. Never override a shape tag."""
+    tag = t.get('roof:shape')
+    if tag:
+        return {'gabled': 1, 'hipped': 2, 'half-hipped': 2, 'hipped-and-gabled': 2,
+                'pyramidal': 2, 'round': 3}.get(tag, 0)
+    if t.get('building') == 'greenhouse':
+        return 3
+    if kind == 6:
+        return int(h <= 10 and area >= 26)
+    if kind == 2 and h <= 10.5 and area >= 18:
+        if color in (8,15):
+            return 2
+        if village or t.get('building') in ('detached', 'house', 'bungalow'):
+            return 2 if color in (3,5,6,7) and area > 78 else 1
+        if color in (6,9,11) and h < 8:
+            return 1
+    if kind == 0 and village and h <= 8:
+        return 1
+    return 0
+
+
 def build(tile):
     gx, gz = tile
     rows = db.execute("""SELECT id,kind,tags,shape FROM features WHERE gx=? AND gz=?
@@ -157,6 +245,16 @@ def build(tile):
     slots = defaultdict(list)
     core = central(gx, gz)
     roofs = np.load(f'roofs/{gx}_{gz}.npy') if core else None
+    density = nearby_fields(gx,gz)
+    # Sort order is stable for the two vintages of footprint. Reject evidence
+    # outside the polygon, including holes, then test the final clipped part.
+    with np.load(f'roofs/observed_{gx}_{gz}.npz') as cache:
+        if int(cache['count']) != len(primary)+len(extra):
+            raise ValueError('Run regional_roofs.py again for this building inventory')
+        ids, sx, sz, colors = (cache[k] for k in ('i','x','z','color'))
+    valid = geom.contains_xy(polygons[ids], sx, sz)
+    ids, sx, sz, colors = (a[valid] for a in (ids, sx, sz, colors))
+    candidates = np.searchsorted(ids, np.arange(len(primary)+len(extra)+1))
     far = []
     for i in primary + extra:
         fid = rows[i][0]
@@ -170,8 +268,10 @@ def build(tile):
         if size[i] < 9 or t.get('building') in ('roof', 'collapsed', 'demolished', 'ruins', 'ship') or t.get('location') == 'underground':
             stats['smallOrOpen'] += 1
             continue
-        height, method = height_of(t, size[i], local.get(fid), matched[i])
+        height, method = height_of(t, size[i], local.get(fid), matched[i], fid)
         color = ROOFS.get(t.get('roof:colour'))
+        if method == 'photoEstimate' and fid in RYONGTONG_EAST and not t.get('roof:colour'):
+            color = 8
         seen = False
         for footprint in parts_of(polygons[i]):
             for part, elev, source in components(footprint, part_tree, parts, height, method):
@@ -190,19 +290,50 @@ def build(tile):
                     if len(set(pts)) < 3:
                         continue
                     roof = color
-                    if not roof and core and poly.area >= 65:
+                    if not roof and roofs is not None and poly.area >= 65:
                         col, row = round((cx-gx*MACRO)/10), round((cz-gz*MACRO)/10)
                         if 0 <= row <= 1600 and 0 <= col <= 1600 and geom.contains_xy(poly, gx*MACRO+col*10, gz*MACRO+row*10):
                             roof = int(roofs[row, col])
                             if roof:
-                                stats['spectralRoof'] += 1
+                                stats['spectralRoof' if core else 'regionalRoof'] += 1
+                    if not roof and poly.area >= 65:
+                        for obs in range(candidates[i], candidates[i+1]):
+                            if geom.contains_xy(poly, sx[obs], sz[obs]):
+                                roof = int(colors[obs])
+                                stats['nativeRoof'] += 1
+                                break
                     kind = kind_of(t, size[i], elev)
+                    # Small courtyard houses in the photographed Kaesong old town.
+                    # A dark roof class is a visual estimate, never an individual
+                    # historic designation. Keep known colour, height and storey tags.
+                    if (tile == (-3,-3) and kind == 2 and not color and roof in (None,0,3,5)
+                            and size[i] <= 210 and elev <= 11.5
+                            and (126.5498-LON)*KX < cx < (126.5658-LON)*KX
+                            and (LAT-37.9810)*KZ < cz < (LAT-37.9722)*KZ):
+                        roof = 8
+                        if source in ('gloBFP', 'size') and elev > 6:
+                            elev = 5.5
+                            source = 'oldTownEstimate'
+                        stats['darkTile'] += 1
                     if not roof:
                         roof = 10 if elev > 35 else 4 if kind == 6 else 3 if size[i] > 130 else 5
                     glass = t.get('building:material') == 'glass'
                     elev = min(max(elev, 3.5), 465)
                     code = round(2*elev) if elev <= 90 else 180 + round((elev-90)/5)
-                    hd = len(pts) | (kind << 4) | (glass << 7) | (roof << 8) | ((source != 'height') << 12)
+                    village = False
+                    if density is not None and kind in (0,2):
+                        u = min(400, max(0, round((cx-gx*MACRO)/40)))
+                        v = min(400, max(0, round((cz-gz*MACRO)/40)))
+                        village = density[0][v,u] >= .12 or density[1][v,u] < .50
+                    shape = roof_form(t, size[i], elev, kind, roof, village)
+                    estimated = not t.get('roof:shape')
+                    stats[('flatOrOther','gabled','hipped','barrel')[shape]] += 1
+                    if not estimated:
+                        stats['shapeTag'] += 1
+                    # KP-only SKRB extension. Bits 13,14 select the profile,
+                    # bit 15 distinguishes inference from a mapped roof shape.
+                    hd = (len(pts) | (kind << 4) | (glass << 7) | (roof << 8) |
+                          ((source != 'height') << 12) | (shape << 13) | (estimated << 15))
                     buf = struct.pack(f'<HBB{len(pts)*2}H', hd, code, 0, *(v for p in pts for v in p))
                     slots[(tz & 31)*32+(tx & 31)].append(buf)
                     seen = True

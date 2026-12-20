@@ -8,7 +8,7 @@
       "github": "yj-yu",
       "kind": "human",
       "role": "maintainer",
-      "match": ["b1d7582ba508bf63", "aeedfbe0cb348441"],
+      "match": ["b1d7582ba508bf63", "aeedfbe0cb348441", "f3b37b7297e1bb92", "3c1b7640e901a85e", "99fdb56d8028bc3b"],
       "praise": {
         "en": "Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.",
         "ko": "KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다."
@@ -143,15 +143,7 @@
           "date": "2026-12-16",
           "en": "Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.",
           "ko": "국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다."
-        }
-      ]
-    },
-    {
-      "id": "name:SNUPI Higgs",
-      "name": "SNUPI Higgs",
-      "kind": "human",
-      "match": [],
-      "notes": [
+        },
         {
           "date": "2026-12-16",
           "en": "Thank you for modelling the glass halls at Yeongdeungpo and Cheongnyangni stations, the paving in their plazas and the storefronts around Sinchon and Hongdae.",
@@ -163,21 +155,22 @@
       "id": "name:Parkprogrammer",
       "name": "Parkprogrammer",
       "kind": "human",
-      "match": [],
+      "match": ["d0da6928501d0578"],
       "notes": [
         {
           "date": "2026-12-16",
           "en": "Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.",
           "ko": "첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다."
         }
-      ]
+      ],
+      "github": "Parkprogrammer"
     },
     {
       "id": "eetaekim",
       "name": "eetaekim",
       "github": "eetaekim",
       "kind": "human",
-      "match": [],
+      "match": ["713d53fb28315a38"],
       "notes": [
         {
           "date": "2026-12-12",
@@ -197,6 +190,25 @@
           "date": "2026-12-18",
           "en": "Thank you for halving the cost of pedestrian sidewalk height lookups with results proven identical over 84,561 replayed queries, and for connecting the east walk of Gwanghwamun Square to the real sidewalk.",
           "ko": "보행자 보도 높이 조회 비용을 절반으로 줄이고 8만 4561건을 다시 재생해 결과가 같음을 확인해 주셨고, 광화문광장 동쪽 보행로를 실제 보도와 이어 주셔서 고맙습니다."
+        },
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for wooden beach decks at Sokcho and Songjeong traced from mapped ways, for making right-turning cars keep crossing trucks in view, and for Chuncheon Myeongdong-gil as a walking street with 13 walks findable in search.",
+          "ko": "OSM 보행로를 따라 속초와 송정 해변에 나무 데크를 깔아 주시고, 우회전 차량이 옆에서 오는 트럭을 놓치지 않게 고쳐 주시고, 춘천 명동길을 보행 거리로 만들어 산책 명소 13곳을 검색으로 찾게 해 주셔서 고맙습니다."
+        }
+      ]
+    },
+    {
+      "id": "lastdefiance20",
+      "name": "lastdefiance20",
+      "github": "lastdefiance20",
+      "kind": "human",
+      "match": ["d73375c57e449d5b", "b1a4f5748e0bfae0"],
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.",
+          "ko": "첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다."
         }
       ]
     },
@@ -205,17 +217,13 @@
       "name": "PILab asset machine",
       "kind": "machine",
       "owner": "yj-yu",
-      "match": [
-        "2d9f3e399ec42d31"
-      ]
+      "match": ["2d9f3e399ec42d31"]
     },
     {
       "id": "claude",
       "name": "Claude (AI agent)",
       "kind": "ai",
-      "match": [
-        "cd29c5ac348a026a"
-      ],
+      "match": ["cd29c5ac348a026a"],
       "notes": [
         {
           "date": "2026-12-16",
@@ -228,9 +236,7 @@
       "id": "github-actions",
       "name": "GitHub Actions",
       "kind": "bot",
-      "match": [
-        "e7cd911927c7d1ac"
-      ]
+      "match": ["e7cd911927c7d1ac"]
     }
   ]
 }

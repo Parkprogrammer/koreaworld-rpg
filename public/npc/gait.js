@@ -22,14 +22,13 @@ export function turnStride(a, x, z, dt) {
 // Add the nod in radians so crossing from upright to stooped stays smooth.
 export function stepPosture(a, now, stoop, lift) {
   const q = a.pq = stoop > lift ? .5 + .49 * stoop : .49 * lift;
-  if (a.nodAt == null || a.nodAt <= now - .64 || a.nodAt > now) {
-    a.nodWeight = 0;
-    return q;
-  }
-  const pulse = Math.sin((now - a.nodAt) * Math.PI / .64);
-  a.nodWeight = pulse * pulse;
-  const lean = (q < .5 ? -q * .14 : (q - .5) * .44) + .156 * a.nodWeight;
-  return lean < 0 ? -lean / .14 : Math.min(.99, .5 + lean / .44);
+  const nod = a.nodAt == null || a.nodAt <= now - .64 || a.nodAt > now ? 0 : Math.sin((now - a.nodAt) * Math.PI / .64) ** 2;
+  // 웃음: 1.3초 동안 고개와 어깨를 살짝 뒤로 젖히고 웃음 박자(초당 4.5번쯤, 추정)로 들썩인다
+  const lt = a.lauAt == null ? -1 : now - a.lauAt, lau = lt < 0 || lt >= 1.3 ? 0 : Math.sin(lt * Math.PI / 1.3) ** 2;
+  a.nodWeight = nod; a.lauW = lau; a.lauT = lt;
+  if (!nod && !lau) return q;
+  const lean = (q < .5 ? -q * .14 : (q - .5) * .44) + .156 * nod - lau * (.045 + .02 * Math.sin(lt * 28));
+  return lean < 0 ? Math.min(.49, -lean / .14) : Math.min(.99, .5 + lean / .44);
 }
 
 // A park seat includes half a metre of travel. Keep the shorter blend
@@ -172,7 +171,10 @@ if(aFade.w!=0. && b>=upper && b<upper+3){
 // Estimated pauses, in real seconds. One cue per rest, then a quiet gap.
 // Only choose when a pause begins, so a changing queue or clock cannot
 // restart a gesture every frame. Never extend a wait to finish a pose.
-export function idleCue(a, dt, busy, wet, hour) {
+// 직업 묶음 (시민 occupation 자유 문장): 책상 일, 몸 쓰는 일, 손님 맞는 일, 구직
+const JOB = [[/사무|비서|상담|프로그래머|전문가|변호사|컨설턴트|설계사|관리자|관제|연구원/, 'desk'], [/건설|청소|경비|포장|정비|조작원|운전원|설치|배달/, 'manual'], [/판매|서비스|영업|바텐더|모집인|접수/, 'serve']];
+const jobOf = o => !o ? '' : /구직|무직/.test(o) ? 'idle' : JOB.find(([r]) => r.test(o))?.[1] || '';
+export function idleCue(a, dt, busy, wet, hour, tempC) {
   if (busy || a.xg || a.sit || !(a.wt > 0)) {
     a.restIn = 0;
     return 'none';
@@ -196,14 +198,24 @@ export function idleCue(a, dt, busy, wet, hour) {
   let k;
   if (wet) k = r % 2 ? 'sleeve' : 'look';
   else if (a.activity === 'exercise_run' || a.activity === 'hike') k = r % 2 ? 'breathe' : 'stretch';
+  else if (a.restCue) { a.restCue = 0; k = r % 3 ? 'breathe' : 'hips'; } // 쉬어 가는 어르신: 숨 고르기나 허리에 손
   else if (a.npc?.age < 13) k = r % 2 ? 'bounce' : 'look';
   else if (a.wt >= 5.3 && (a.ph || (a._rd === 10 || a._rd === 6) && r % 3 === 0)) k = 'phone';
   else if (a.activity === 'commute_transit' || a._rd) k = 'watch';
   else if (a.activity === 'park_leisure' && hour >= 11 && hour < 16) k = 'shade';
   else {
-    const W = [['neck', 1 + .45 * N], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O], ['hips', 1 + .4 * E - .2 * N], ['breathe', .5 - .2 * E], ['watch', .3 + .5 * C]];
+    // 직업 버릇(추정): 책상 일은 목과 어깨를 풀고 시계를 보고, 몸 쓰는 일은 허리를 펴고 기지개, 손님 맞는 일은 주위를 살피고, 구직 중이면 한숨이 잦다.
+    // 기분이 가라앉으면 한숨(breathe)이 늘고 두리번은 준다. 추우면(3도 아래) 손을 비비거나 입김으로 녹인다
+    // 하품 (추정): 졸린 시간에 잦다. 아침 6~9시 반, 밤 10시~새벽 3시, 점심 뒤 1~3시(식곤증)에 늘고, 기분이 가라앉아도 조금 는다
+    const yawn = (hour >= 6 && hour < 9.5 ? .9 : hour >= 22 || hour < 3 ? 1.1 : hour >= 13 && hour < 15 ? .35 : .06) + (a.md === 0 ? .2 : 0);
+    // 기침 (추정): 감기와 독감이 도는 겨울(11~3월)에 잦고 추울수록 조금 더. 그 밖에는 드물다
+    const mo0 = new Date(Date.now() + 324e5).getUTCMonth() + 1, cough = (mo0 >= 11 || mo0 <= 3 ? .25 : .04) + (tempC != null && tempC < 0 ? .1 : 0);
+    const j = a.job ??= jobOf(a.npc?.occupation), low = a.md === 0 ? 1 : 0, cold = tempC == null ? 0 : Math.min(1.5, Math.max(0, (3 - tempC) / 6));
+    const W = [['neck', 1 + .45 * N + (j === 'desk' ? .6 : 0)], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O + (j === 'serve' ? .5 : 0) - .4 * low],
+      ['hips', 1 + .4 * E - .2 * N + (j === 'manual' ? .5 : 0)], ['breathe', .5 - .2 * E + .8 * low + (j === 'idle' ? .4 : 0)], ['watch', .3 + .5 * C + (j === 'desk' ? .4 : 0)],
+      ['stretch', .12 + (j === 'manual' ? .5 : j === 'desk' ? .3 : 0)], ['rub', 2 * cold], ['warm', 1.6 * cold], ['yawn', yawn], ['cough', cough]];
     let sum = 0;
-    for (const w of W) sum += w[2] = Math.max(.08, w[1]);
+    for (const w of W) sum += w[2] = w[0] === 'rub' || w[0] === 'warm' || w[0] === 'yawn' || w[0] === 'cough' ? w[1] : Math.max(.08, w[1]);
     let x = (n & 65535) / 65536 * sum;
     k = W.find(w => (x -= w[2]) < 0)?.[0] || 'look';
   }

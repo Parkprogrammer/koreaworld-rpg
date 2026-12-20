@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import { decodeChunk, RFLAG_ONEWAY, RFLAG_BRIDGE } from '../src/chunk-decode.js';
 const dir = new URL('../public/chunks/', import.meta.url);
-const file = new URL('../src/traffic/roundabouts.json', import.meta.url);
+const file = new URL('../public/data/traffic-meta.json', import.meta.url);
+const traffic = JSON.parse(fs.readFileSync(file, 'utf8'));
 const { mapRoads } = JSON.parse(fs.readFileSync(new URL('manifest.json', dir)));
 const rings = new Map(), outgoing = new Map();
 const endpoint = (q, end) => end ? q.slice(-2) : q.slice(2, 4);
@@ -82,8 +83,17 @@ for (const [, links, ...arcs] of rings.values()) {
     links.push({ exit: [...p, ...q.slice(4)] });
   }
 }
-const out = JSON.stringify([...rings.values()]) + '\n';
+// These four arcs belong to the local street pack. Their map indices
+// guard against loading an isolated circle when only arterials are present.
+const data=name=>JSON.parse(fs.readFileSync(new URL('../data/'+name+'.json',dir)));
+const side=data('side-roads'), linked=data('road-links'), tunnels=data('tunnel-roads');
+const arcs=side.roads.slice(-4), first=mapRoads.length+tunnels.length+linked.roads.length+side.roads.length-4;
+if(arcs[0][2]!==-7124.4 || !side.ow.endsWith('1111') ||
+  !arcs.every((p,i)=>p[0]===4 && same(p.slice(-2),arcs[(i+1)%4].slice(2,4))))
+  throw Error('Rebuild Mangwon connections with scripts/build-side-roads.mjs');
+rings.set('mangwon',[11,[],...arcs.map((p,i)=>[first+i,...p])]);
+const out = JSON.stringify([...rings.values()]);
 console.log('Seoul roundabouts', rings.size, out.length);
 if (process.argv.includes('--check')) {
-  if (fs.readFileSync(file, 'utf8') !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
-} else fs.writeFileSync(file, out);
+  if (JSON.stringify(traffic.roundabouts) !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
+} else fs.writeFileSync(file, JSON.stringify({ ...traffic, roundabouts: [...rings.values()] }));

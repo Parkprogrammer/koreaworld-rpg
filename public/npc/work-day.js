@@ -36,9 +36,28 @@ function night(n, ev) {
   return tidy(rows);
 }
 
+// 12차 비평: 일이 없는 사람(무직, 은퇴, 구직 중)에게도 직장 앵커와 '직장에서 점심'이 있었고(택시 앱이 '직장'을 꽂음),
+//   장보기 43칸이 모두 자기 집을 가리켰다. 직장 앵커를 지우고 그 칸은 집 가까운 역 둘레(1.5 km 안, 역 앞 상가, 단순화)나 집으로,
+//   장보기는 집 가까운 역 둘레 상가로 옮긴다 (실제 가게 하나를 고른 것은 아님, 추정)
+const NOJOB = /무직|은퇴|구직/;
+const mll = (a, b) => Math.hypot((a.lat - b.lat) * 111e3, (a.lon - b.lon) * 88.4e3);
+export function roleDay(plan, n) {
+  const A = n?.anchors;
+  if (!Array.isArray(plan) || !A?.home) return plan;
+  const near = A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home', idle = NOJOB.test(n.occupation || '');
+  if (idle) delete A.work;
+  if (!idle && !plan.some(r => r[2] === 'errand_shop' && r[3] === 'home')) return plan;
+  return plan.map(r => {
+    if (idle && r[3] === 'work') return r[2] === 'work_focus' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest'] : [r[0], r[1], r[2], MEAL.test(r[2]) ? near : (A.leisure ? 'leisure' : 'home'), ...r.slice(4)];
+    if (r[2] === 'errand_shop' && r[3] === 'home' && near !== 'home') return [r[0], r[1], r[2], near, ...r.slice(4)];
+    return r;
+  });
+}
+
 // plan: 구운 평일 일과 [시작, 끝, 활동, 앵커, 속도, 실내, 이유]. 일이 없으면 그대로 돌려준다
 export function varyDay(plan, n) {
   if (!Array.isArray(plan) || !plan.length) return plan;
+  plan = roleDay(plan, n);
   const iw = plan.findIndex(r => r[2] === 'work_focus');
   if (iw < 0) return plan;
   let jw = iw; for (let j = iw; j < plan.length; j++) if (plan[j][2] === 'work_focus') jw = j;

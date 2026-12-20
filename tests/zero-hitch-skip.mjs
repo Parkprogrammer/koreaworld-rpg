@@ -22,7 +22,11 @@ function rig({ ext = true } = {}) {
     render(sc, cam) { for (const [s, m] of this.list) this.renderBufferDirect(cam, s === 'scene' ? scene : s, null, m, m.obj ||= {}); },
     list: [],
   };
-  const program = mat => ({ isReady: () => !!mat.ready, getUniforms() { if (!mat.ready) log.blocked++; return {}; } });
+  const program = mat => ({ isReady: () => !!mat.ready, getUniforms() {
+    assert.equal(this, mat.p, 'the deferred call keeps its WebGL program');
+    if (!mat.ready) log.blocked++;
+    return {};
+  } });
   const draw0 = renderer.renderBufferDirect, zh = createZeroHitch({ renderer, scene, camera });
   return { scene, camera, renderer, log, zh, draw0 };
 }

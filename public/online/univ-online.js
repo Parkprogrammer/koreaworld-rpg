@@ -57,6 +57,7 @@ export function createOnline(g) {
   const raceBar = el('div', null, null, D.body); raceBar.id = 'mp-race'; raceBar.hidden = true;
   el('div', 'sub', '숫자 1~8 감정표현, Enter 채팅. 친구가 운전 중이면 같이 타기로 옆자리에 탑니다. 함께하기 버튼을 다시 누르면 혼자 하기로 돌아갑니다.', panel);
   const chatBox = el('div', null, null, D.body); chatBox.id = 'mp-chat'; chatBox.hidden = true;
+  const chatHeader = el('div', 'chat-title', '채널 대화', chatBox);
   const log = el('div', 'log', null, chatBox), form = el('form', null, null, chatBox), chatIn = el('input', null, null, form), sendB = el('button', null, '보내기', form);
   chatIn.maxLength = 200; chatIn.placeholder = '메시지 (Enter 보내기, Esc 닫기)'; sendB.type = 'submit';
   const logLine = (name, text, color, sys) => {
@@ -65,7 +66,9 @@ export function createOnline(g) {
     while (log.children.length > 8) log.firstChild.remove();
     setTimeout(() => d.classList.add('old'), 9000);
   };
-  const openChat = () => { if (state !== 'online') return; chatBox.classList.add('open'); for (const k of [...(keys || [])]) keys.delete(k); chatIn.focus(); };
+  const chatClose = el('button', 'x', '닫기', chatHeader);
+  chatClose.onclick = () => closeChat();
+  const openChat = () => { if (state !== 'online') return; panel.hidden = true; chatBox.classList.add('open'); for (const k of [...(keys || [])]) keys.delete(k); chatIn.focus(); };
   const closeChat = () => { chatBox.classList.remove('open'); chatIn.blur(); };
   form.onsubmit = e => { e.preventDefault(); const t = chatIn.value.trim(); if (t) say(t); chatIn.value = ''; closeChat(); };
   chatIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); };
@@ -87,6 +90,8 @@ export function createOnline(g) {
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
   let peopleBtn = null;
   const updateBtn = () => {
+    chatBox.hidden = state !== 'online';
+    if (chatBox.hidden && chatBox.classList.contains?.('open')) closeChat();
     if (!btn) return;
     const on = state === 'online', conn = state === 'connecting';
     btn.textContent = on ? `🟢 함께하기 ${peers.size + 1}명` : conn ? '🟡 연결 중' : '🌐 함께하기';

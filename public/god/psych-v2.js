@@ -719,10 +719,10 @@ export function startMotorTutorial({ onComplete = null, onCancel = null } = {}) 
   const hud = D.createElement('div');
   hud.id = 'koop-mot-hud';
   hud.setAttribute('role', 'status');
-  hud.innerHTML = `<div class="hd"><b id="km-title">🎯 중립 이동 튜토리얼 (블록 1/2)</b><span class="tm" id="km-tm">45.0s</span></div>`
+  hud.innerHTML = `<div class="hd"><b id="km-title">이동 연습 (1/2)</b><span class="tm" id="km-tm">45.0s</span></div>`
     + `<div class="sub" id="km-sub">빛나는 파란색 기둥 4곳을 순서대로 통과하세요 (게임 조작 숙련도 DIF 보정용, 최대 45초)</div>`
     + `<div class="bar"><i id="km-bar"></i></div>`
-    + `<div class="ft"><span id="km-info">목표까지 거리 계산 중</span><button type="button" id="km-stop">중단 (Esc)</button></div>`;
+    + `<div class="ft"><span id="km-info">목표까지 거리 계산 중</span><button type="button" id="km-stop"><span>중단</span><kbd>Esc</kbd></button></div>`;
   D.body.appendChild(hud);
 
   const $title = hud.querySelector('#km-title');
@@ -792,7 +792,7 @@ export function startMotorTutorial({ onComplete = null, onCancel = null } = {}) 
     }
     const [tx, tz] = targetOf(bi, 0);
     placeBeacon(tx, tz);
-    $title.textContent = `🎯 중립 이동 튜토리얼 (블록 ${bi + 1}/2)`;
+    $title.textContent = `이동 연습 (${bi + 1}/2)`;
     $sub.textContent = bi === 0
       ? '1차 구간: 빛나는 파란색 기둥 4곳을 순서대로 통과하세요 (최대 45초)'
       : '2차 구간: 반대 방향 기둥 4곳을 통과하면 2-블록 보정이 완료됩니다';

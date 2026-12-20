@@ -1,6 +1,7 @@
 // 지방 강변,해변 산책로 소품: 물 쪽 난간, 물을 보는 의자, 땅 쪽 가로등. 절차적 추정(실측 아님: 산책로 선은 추정, 소품 위치,간격 데이터 없음)
 // 선: public/props/promenades.json(scripts/bake-regional-promenades.mjs)
 //   해변(해운대,광안리, [BLDG-B] 경포,영일대,일산): WorldCover 모래 칸 육지 끝 + 3m, 물 쪽 water(+1 = 진행 방향 왼쪽)
+//   속초, 송정: OSM 보행로와 해변로에서 바다 쪽으로 옮긴 추정선. 데크는 지형을 따라 깔고 기존 보행 높이를 유지
 //   바닷가 산책로(해운대 동백섬,마린시티,미포, 광안리 민락,남천, 여수 종포,돌산): public/props/seafronts.json(scripts/bake-seafronts.mjs, 해안선 30 m 안 OSM 보행 길, 마린시티는 해안선 + 3.4 m), 해변 선 뒤에
 //   강변(태화강,금호강,갑천): bldg-b public/traffic-ext/bike-paths.json 둑 자전거길 그대로(복사 안 함), 물 쪽은 promenades.json rivers[].water
 // 소품(선의 호 길이 s로 정함, 청크와 무관하게 같은 자리):
@@ -33,10 +34,11 @@ export function make(L) {
   const POST = 2.5, GAPE = 60, GAPW = 4, BENCH = 45, LAMP = 30, DR = 2.6, DB = 1.6, DL = -2.2, C0 = 500;
   // [BLDG-B] beach floodlights (see the head comment)
   const FLOOD = 40, DF = 3.4, FH = 9, DFP = 13, FPX = 13, FPZ = 10, FTOL = 0.5;
+  const BOARDS = [[.59, .47, .35], [.56, .44, .33], [.62, .5, .38], [.58, .46, .35]].map(lin);
   // 선 목록 [{ id, kind, P: [[x, z]...], water }]
   const linesOf = (prom, bike, sea, hill, river) => {
     const out = [], pairs = p => { const o = []; for (let i = 0; i + 1 < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
-    for (const b of prom?.beaches || []) b.paths.forEach((p, i) => out.push({ id: b.id, kind: 'beach', P: pairs(p), water: b.water[i] }));
+    for (const b of prom?.beaches || []) b.paths.forEach((p, i) => out.push({ id: b.id, kind: 'beach', P: pairs(p), water: b.water[i], deckWidth: b.deckWidth }));
     for (const f of sea?.fronts || []) f.paths.forEach((p, i) => out.push({ id: f.id, kind: 'sea', P: pairs(p), water: f.water[i] }));
     for (const r of bike?.rivers || []) { const w = prom?.rivers?.find(q => q.id === r.id)?.water; r.paths.forEach((p, i) => w && w[i] && out.push({ id: r.id, kind: 'river', P: pairs(p), water: w[i] })); }
     for (const h of hill?.walks || []) h.paths.forEach((p, i) => out.push({ id: h.id, kind: 'hill', P: pairs(p), water: h.water[i] }));
@@ -65,6 +67,18 @@ export function make(L) {
       if (ln.kind !== 'hill' && ln.kind !== 'rwalk') for (let s = BENCH / 2; s <= w.len; s += BENCH) at(s, DB, 'bench');
       for (let s = 0; s <= w.len; s += LAMP) at(s, DL, 'lamp');
       if (ln.kind === 'beach') for (let s = FLOOD / 2; s <= w.len; s += FLOOD) at(s, DF, 'flood');
+      // Space boards along the whole line so a chunk edge never resets the pattern.
+      if (ln.deckWidth) {
+        const n = Math.ceil(w.len / .5), step = w.len / n;
+        const ahead = walker(ln.P), behind = walker(ln.P);
+        for (let i = 0; i < n; i++) {
+          const s = (i + .5) * step, [x, z] = w.at(s);
+          // Ease the rotation over a bend so adjacent planks still meet on the outside.
+          const [ax, az] = behind.at(Mmax(0, s - 4)), [bx, bz] = ahead.at(Mmin(w.len, s + 4));
+          const d = Mhypot(bx - ax, bz - az);
+          put({ k: 'deck', line: li, s, x, z, tx: (bx - ax) / d, tz: (bz - az) / d, step, width: ln.deckWidth, board: i });
+        }
+      }
     };
     const ck = o => Mfloor(o.x / C0) + ',' + Mfloor(o.z / C0), pk = o => o.line + ':' + o.s.toFixed(2);
     const cache = new Map();
@@ -104,6 +118,28 @@ export function make(L) {
     let n = 0;
     for (const p of S) {
       if (++n % 256 === 0) yield;
+      if (p.k === 'deck') {
+        const { x, z, tx, tz, step, width } = p;
+        const dx = -tz * width / 2, dz = tx * width / 2;
+        const clear = (x, z) => cover?.(x, z) !== 3 && ok(x, z);
+        if (!clear(x, z) || !clear(x - dx, z - dz) || !clear(x + dx, z + dz)) continue;
+        const l = step + .045;
+        const board = (x, z, w, left, right) => {
+          // Split only across terrain folds. A planar slope needs one plank.
+          const mid = H(x, z), mean = (left + right) / 2;
+          if (w > .5 && Math.abs(mean - mid) >= .025) {
+            board(x + tz * w / 4, z - tx * w / 4, w / 2, left, mid);
+            board(x - tz * w / 4, z + tx * w / 4, w / 2, mid, right);
+            return;
+          }
+          const rise = H(x + tx * l / 2, z + tz * l / 2) - H(x - tx * l / 2, z - tz * l / 2);
+          const y = Mmax(mean, mid) + .035;
+          out.push({ x, y: y - .07, z, yaw: Matan2(-tz, tx), s: [l, .14, w],
+            col: BOARDS[p.board % BOARDS.length], rise, cross: right - left });
+        };
+        board(x, z, width, H(x - dx, z - dz), H(x + dx, z + dz));
+        continue;
+      }
       // [BLDG-B] beach floodlight: pole, arm and pool middle (on the sand) out of buildings and roads. No water check, as for the
       //   other beach props (the line is 3 m inland of the sand's edge, so the pole is on the sand; on narrow sand the pool reaches the
       //   shallows)
@@ -113,7 +149,8 @@ export function make(L) {
         const g = H(p.x, p.z), yawT = Matan2(-p.tz, p.tx);
         stat.lines.add(p.line);
         box(p.x, g + FH / 2, p.z, yawT, [0.2, FH, 0.2], POLE);
-        box(p.x + p.nx * 0.7, g + FH - 0.1, p.z + p.nz * 0.7, yawT + Math.PI / 2, [0.1, 0.1, 1.4], POLE);
+        // The long local Z axis already points across the path, from pole to head.
+        box(p.x + p.nx * 0.7, g + FH - 0.15, p.z + p.nz * 0.7, yawT, [0.1, 0.1, 1.4], POLE);
         out.push({ x: p.x + p.nx * 1.35, y: g + FH - 0.3, z: p.z + p.nz * 1.35, yaw: yawT, s: [0.6, 0.22, 0.4], col: HEAD, fh: 1, px, pz });
         stat.floods++;
         continue;
@@ -133,7 +170,7 @@ export function make(L) {
       } else {
         box(p.x, g + 2.3, p.z, yawT, [0.14, 4.6, 0.14], POLE);
         // 팔은 산책로 쪽(+n)으로 1m
-        box(p.x + p.nx * 0.5, g + 4.55, p.z + p.nz * 0.5, yawT + Math.PI / 2, [0.08, 0.08, 1.0], POLE);
+        box(p.x + p.nx * 0.5, g + 4.55, p.z + p.nz * 0.5, yawT, [0.08, 0.08, 1.0], POLE);
         box(p.x + p.nx * 0.95, g + 4.45, p.z + p.nz * 0.95, yawT, [0.4, 0.14, 0.26], HEAD, 1);
         stat.lamps++;
       }
@@ -221,9 +258,17 @@ export function make(L) {
     const build = (prom, bike, sea, hill, river) => {
       if (dead || inner) return;
       const lines = linesOf(prom, bike, sea, hill, river), samples = samplesOf(lines);
+      const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), color = new THREE.Color();
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX, radius: [450, 280], move: 60, target: 'coll', col: true,
         compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, samples, cover: o.coverAt }) : []; },
+        write(it, i, mesh) {
+          matrix.makeRotationY(it.yaw).scale(scale.set(...it.s)).setPosition(it.x, it.y, it.z);
+          // Local X follows the path, Z spans the deck. Fit both slopes without moving the corners in plan.
+          if (it.rise != null) { matrix.elements[1] = it.rise; matrix.elements[9] = it.cross; }
+          mesh.setMatrixAt(i, matrix);
+          mesh.setColorAt(i, color.setRGB(...it.col));
+        },
         onRebuild: placed => night.set(placed),
       });
       inner.mesh.name = 'promenades';

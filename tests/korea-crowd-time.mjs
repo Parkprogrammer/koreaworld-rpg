@@ -155,6 +155,8 @@ const { pedDensity, PED_SHARE, PED_SHARE_WE, WE_PEAK, WE_LOCAL, createRegionalCr
 }
 // 3) the citizen manager at the scene
 let tNpc = 0, nNpc = 0;
+// the far street crowd (ambient-crowd.js) is its own tier with its own budget: the citizen budget below is the near tier
+let aNpc = 0; const ambT = () => npc.ambient?.spent?.() || 0;
 const frames = async (n) => { for (let k = 0; k < n; k++) { const t0 = performance.now(); npc.update(1 / 30, st.pos, env.tod, 'clear'); tNpc += performance.now() - t0; nNpc++; T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 // NPC_LOW_BOOT=1 also exercises a cold start without cached sidewalks.
 if (lowSpec) {
@@ -176,14 +178,14 @@ const res = {};
 for (const [wd, h] of [[3, 8], [3, 14], [6, 8], [6, 14], [3, 8]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h;
   await frames(30 * 12);
-  tNpc = nNpc = 0;
+  tNpc = nNpc = 0; aNpc = ambT();
   let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
   const r = npc.countInView().regional;
-  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +(tNpc / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
+  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
 }
 console.log('[info] people placed: ' + JSON.stringify(res));
 const N = k => res[k].people;
-assert.ok(Object.values(res).every(r => r.ms < 1), `citizens under 1 ms a frame at every hour (${Object.values(res).map(r => r.ms)})`);
+assert.ok(Object.values(res).every(r => r.ms < 1 && !(r.amb >= .7)), `citizens under 1 ms a frame at every hour, far crowd under .7 (${Object.values(res).map(r => r.ms + "/" + r.amb)})`);
 assert.ok(N('Sat 8') < N('Wed 8') * 0.6, `Saturday morning quieter than Wednesday morning (${N('Sat 8')} vs ${N('Wed 8')})`);
 const down = res['Wed 14'].down, uni = res['Wed 14'].uni;
 if (uni) assert.ok(N('Sat 14') < N('Wed 14'), `university quarter quieter on Saturday afternoon (${N('Sat 14')} vs ${N('Wed 14')})`);

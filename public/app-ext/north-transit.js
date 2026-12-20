@@ -1,0 +1,272 @@
+// Tram exteriors. OSM geometry is in decimetres, speed in m/s, time in
+// seconds. The envelopes below are estimates, independent of player traffic.
+const { min,max,hypot,floor,sqrt }=Math;
+const clamp=(t,hi)=>min(hi,max(0,t));
+const wrap=(s,n)=>s-n*floor(s/n);
+function segment(a,s) {
+  let lo=0,hi=a.length-1;
+  while(lo+1<hi) {
+    const m=(lo+hi)>>1;
+    if(a[m]<=s)lo=m;
+    else hi=m;
+  }
+  return lo;
+}
+
+export function service({ path,stops,city,line }) {
+  const way=path.map(v=>v*.1), dist=[0];
+  let length=0;
+  for(let i=2;i<way.length;i+=2) {
+    length+=hypot(way[i]-way[i-2],way[i+1]-way[i-1]);
+    dist.push(length);
+  }
+  // Cap acceleration, coast through the middle of a leg, brake to a
+  // complete stop, then dwell. Short legs never reach the line speed.
+  const acc=.88, cruise=7.4, wait=14, legs=[], departures=[0], at=stops.map(s=>s/10);
+  const points=at.concat(at[0]+length);
+  let duration=0;
+  for (let i=0;i<at.length;i++) {
+    const start=at[i], run=(i+1<at.length?at[i+1]:at[0]+length)-start;
+    const v=min(cruise,sqrt(acc*run)),ramp=v/acc,travel=run/v+ramp;
+    legs.push({ start,run,v,ramp,travel });
+    duration+=travel+wait;
+    departures.push(duration);
+  }
+  function timeAt(s) {
+    // Projected stops are in integer decimetres. An exact stop maps to
+    // departure, including the first stop immediately after the loop seam.
+    s=wrap(s,length);
+    if (s<at[0]) s+=length;
+    const i=segment(points,s),{ start,run,v,ramp,travel }=legs[i];
+    if (points[i+1]-s < 1e-8) return departures[i+1];
+    const x=s-start, edge=.5*v*ramp;
+    return departures[i]+(x<edge?sqrt(2*x/acc):run-x<edge?travel-sqrt(2*(run-x)/acc):x/v+.5*ramp);
+  }
+  function distance(t) {
+    t=wrap(t,duration);
+    const i=segment(departures,t), {start,run,v,ramp,travel}=legs[i];
+    const a=t-departures[i], b=max(0,travel-a);
+    return wrap(start+(a<ramp?.5*acc*a*a:b<ramp?run-.5*acc*b*b:v*(a-.5*ramp)),length);
+  }
+  function xy(s) {
+    const d=wrap(s,length),i=segment(dist,d),k=i*2;
+    const u=(d-dist[i])/(dist[i+1]-dist[i]);
+    return [way[k]+(way[k+2]-way[k])*u,way[k+1]+(way[k+3]-way[k+1])*u];
+  }
+  function nearest(x,z) {
+    let best=Infinity,arc;
+    for(let i=0;i<way.length-2;i+=2) {
+      const a=x-way[i],b=z-way[i+1],u=way[i+2]-way[i],v=way[i+3]-way[i+1];
+      const d=clamp((a*u+b*v)/(u*u+v*v),1), error=(a-u*d)**2+(b-v*d)**2;
+      if(error<best) {
+        best=error;
+        arc=dist[i/2]+d*(dist[i/2+1]-dist[i/2]);
+      }
+    }
+    return { miss:sqrt(best), arc };
+  }
+  return { length,duration,city,line,distance,timeAt,xy,nearest };
+}
+
+// Only geometry that the rail renderer actually drew is eligible. Interpolate
+// its two rail heads, including over bridge approaches and terrain tile seams.
+function profile(tracks,px,pz) {
+  const index=new Map(), cells=[];
+  const key=(x,z)=>floor(x/20)*65536+floor(z/20);
+  for(const row of tracks) for(let i=1;i<row.length;i++) {
+    const [x,z,y]=row[i-1], [a,b,h]=row[i], dx=a-x,dz=b-z,d=dx*dx+dz*dz;
+    if (d<.0001 || (x-px)**2+(z-pz)**2>930**2) continue;
+    const seg={x,z,y:y+.47,dx,dz,dy:h-y,d};
+    cells.push(seg);
+    for(let u=floor((min(x,a)-1.65)/20);u<=floor((max(x,a)+1.65)/20);u++)
+      for(let v=floor((min(z,b)-1.65)/20);v<=floor((max(z,b)+1.65)/20);v++){
+        const k=u*65536+v;
+        if(!index.has(k))index.set(k,[]);
+        index.get(k).push(seg);
+      }
+  }
+  function top(x,z,clearance=.93) {
+    let value,e=clearance*clearance;
+    const segs=index.get(key(x,z));
+    if(segs)for(const a of segs) {
+      const u=x-a.x,v=z-a.z,t=clamp((u*a.dx+v*a.dz)/a.d,1);
+      const err=(u-a.dx*t)**2+(v-a.dz*t)**2;
+      if(err<e){ e=err;value=a.y+t*a.dy; }
+    }
+    return value;
+  }
+  return {top,cells};
+}
+
+// Catenary, arms and isolated messenger supports share one draw. Sections
+// belong to the visible piece of track, so leaving the city removes them too.
+function wires(T,tracks,top,px,pz) {
+  const boxes=[],white=0xbcc5c3,dark=0x404a47;
+  const beam=(a,b,w,c)=>boxes.push([a,b,w,c]);
+  const base=q=>[q[0],q[2]+.47,q[1]];
+  const high=([x,y,z],h=5.39)=>[x,y+h,z];
+  for(const row of tracks) {
+    let step=0,prev;
+    for(let i=1;i<row.length;i++){
+      const p=base(row[i-1]),q=base(row[i]);
+      const dx=q[0]-p[0],dz=q[2]-p[2],d=hypot(dx,dz);
+      if(d<.01 || (p[0]-px)**2+(p[2]-pz)**2>790**2){prev=null;continue;}
+      const near=(p[0]-px)**2+(p[2]-pz)**2<235**2;
+      beam(high(p),high(q),near?.034:.052,dark);
+      if(near) {
+        beam(high(p,6.04),high(q,6.04),.028,dark);
+        if(i%3===1)beam(high(p),high(p,6.04),.025,dark);
+      }
+      step+=d;
+      if(prev && step<34)continue;
+      prev=p;step=0;
+      const x=p[0]-2.48*dz/d,z=p[2]+2.48*dx/d;
+      if(top(x,z,1.6)!=null)continue;
+      const foot=[x,p[1]-.78,z],mast=[x,p[1]+6.6,z];
+      beam(foot,mast,.126,0x707d79);
+      beam(foot,[x,p[1]+.83,z],.21,white);
+      beam([x,p[1]+5.56,z],high(p,5.56),.079,dark);
+      beam(mast,high(p,5.56),.047,dark);
+      beam(high(p,5.39),high(p,5.61),.12,white);
+    }
+  }
+  if (!boxes.length) return;
+  const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),boxes.length);
+  const dir=new T.Vector3(),o=new T.Object3D(),col=new T.Color(),up=new T.Vector3(0,1,0);
+  boxes.forEach(([[a,h,b],[x,y,z],w,c],i)=>{
+    dir.set(x-a,y-h,z-b);
+    o.position.set((a+x)*.5,(h+y)*.5,(b+z)*.5);
+    o.scale.set(w,dir.length()+.016,w);o.quaternion.setFromUnitVectors(up,dir.normalize());
+    o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,col.setHex(c));
+  });
+  m.name='KP tram overhead'; m.computeBoundingSphere();
+  return m;
+}
+
+export function paint(T,number,lamp) {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const c=canvas.getContext('2d');
+  const fill=(x,y,w,h,col)=>{ c.fillStyle=col;c.fillRect(x,y,w,h); };
+  fill(0,0,512,512,lamp?'#000':'#fff');
+  for(let i=1;i<=3;i++) {
+    const x=128*i;
+    fill(x,0,128,128,lamp?'#795d37':['','#384b56','#3c535b','#2c4449'][i]);
+    fill(x,0,128,14,lamp?'#ecd4a1':'#536a77');
+    fill(x,86,128,42,lamp?'#261d16':'#2a383b');
+    fill(x+15,34,4,71,lamp?'#362819':'#89908a');
+    // Anonymous seated silhouettes behind the tinted glass.
+    for(let j=0;j<i;j++){
+      const a=x+35+j*34,b=58+(j+i)%2*13;
+      c.fillStyle=lamp?'#100e0a':'#19252c';
+      c.beginPath();c.arc(a,b,11,0,Math.PI*2);c.fill();
+      fill(a-16,b+12,32,30,c.fillStyle);
+    }
+    if(!lamp)fill(x,29,128,28,'#a4b7b932');
+  }
+  fill(0,128,128,128,'#242623');
+  c.save();c.translate(64,193);c.scale(.7,2.7);
+  c.font='bold 36px sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='#ffd698';c.fillText(number?String(number):'전차',0,0);c.restore();
+  fill(128,128,128,128,lamp?'#fff3bd':'#fffbdd');
+  fill(256,128,128,128,'#ed4230');
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  return texture;
+}
+
+export function streetcars({ T,scene,lines,cars,decode }) {
+  const { directory,geo }=decode(T,cars);
+  const routes=lines.map(service), geometries=new Map(), materials=new Map();
+  const group=new T.Group(), pool=[];
+  group.name='KP streetcars'; scene.add(group);
+  let active=[],used=0,wire,top,last,elapsed=0;
+  function rebuild(tracks,px,pz) {
+    if(wire) {
+      group.remove(wire);wire.geometry.dispose();wire.material.dispose();wire.dispose();wire=null;
+    }
+    for(const m of pool)m.visible=false;
+    active=[];
+    if(!tracks.length) {top=null;return;}
+    const sheet=profile(tracks,px,pz);
+    if(!sheet.cells.length){top=null;return;}
+    top=sheet.top;
+    wire=wires(T,tracks,top,px,pz);
+    if(wire)group.add(wire);
+    for(const route of routes){
+      const { arc,miss }=route.nearest(px,pz);
+      if(miss>910)continue;
+      // A continuous phase per corridor, including when a terrain tile
+      // refreshes. Phase is set once at first arrival, never on every rebuild.
+      route.phase??=route.timeAt(arc-4)-elapsed;
+      route.count=Math.max(2,Math.round(route.length/1880));
+      active.push(route);
+    }
+  }
+  function draw(route,key,near,pose){
+    const [x,y,z,dx,dy,dz,d,n]=pose;
+    const g=key+(near?'near':'far');
+    if(!geometries.has(g))geometries.set(g,geo(directory.get(key)[near?'near':'far']));
+    const geometry=geometries.get(g);
+    if(!materials.has(route.line))materials.set(route.line,new T.MeshLambertMaterial({
+      vertexColors:true,side:T.DoubleSide,map:paint(T,route.line,false),emissive:0xfff3dc,
+      emissiveMap:paint(T,route.line,true),emissiveIntensity:.28
+    }));
+    const material=materials.get(route.line);
+    let m=pool[used];
+    if(!m) {
+      m=new T.Mesh(geometry,material);
+      group.add(m);pool.push(m);
+    }
+    used++;m.visible=true;m.castShadow=near;m.receiveShadow=true;
+    m.name=route.city+' 전차 '+(route.line||'');
+    m.geometry=geometry;m.material=material;
+    m.position.set(x,y,z);
+    m.rotation.set(0,-Math.atan2(dz,dx),Math.atan2(dy,d),'YXZ');
+    m.scale.x=d/n;
+  }
+  function pose(route,arc,len) {
+    const [x,z]=route.xy(arc-len*.5), [a,b]=route.xy(arc+len*.5);
+    const h=top(x,z), t=top(a,b);
+    if (h==null || t==null || Math.abs(t-h)>len*.185)return;
+    return [(x+a)/2,(h+t)/2,(z+b)/2,a-x,t-h,b-z,hypot(a-x,b-z),len];
+  }
+  const modern=['nose','middle','rear'];
+  function frame(now,pos,skyHour) {
+    const dt=last==null ? 0 : clamp((now-last)*.001,.18);
+    last=now;elapsed+=dt;
+    if(!active.length)return;
+    used=0;
+    const hour=globalThis.__game?.clockH?.() ?? 12;
+    const night=Math.abs((skyHour??hour)-12)>6;
+    for(const material of materials.values())material.emissiveIntensity=night?.9:.26;
+    // Two lines share part of their track. Avoid rendering a following
+    // vehicle over another consist if their estimated phases coincide.
+    const shown=[];
+    for (const r of active)for(let i=0;i<r.count;i++) {
+      if ((hour<5 || hour>23) && i%3) continue;
+      const arc=r.distance(r.phase+elapsed+i*r.duration/r.count);
+      const [x,z]=r.xy(arc),dist=(x-pos.x)**2+(z-pos.z)**2;
+      if(dist>550**2 || shown.some(q=>(x-q[0])**2+(z-q[1])**2<29**2))continue;
+      const green=r.city==='청진시';
+      const car=green || (i+r.line)%3===0;
+      const keys=car?[green?'green':'cream']:modern, step=car?13.9:8.84;
+      const list=keys.map((_,j)=>pose(r,arc-j*step,step));
+      if(list.some(v=>!v))continue;
+      shown.push([x,z]);
+      keys.forEach((name,j)=>draw(r,name,dist<185**2,list[j]));
+    }
+    for(let i=used;i<pool.length;i++)pool[i].visible=false;
+  }
+  function dispose() {
+    rebuild([]);
+    scene.remove(group);
+    for(const g of geometries.values())g.dispose();
+    for(const m of materials.values()){
+      m.map.dispose();
+      m.emissiveMap.dispose();
+      m.dispose();
+    }
+  }
+  return { rebuild,frame,dispose };
+}

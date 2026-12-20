@@ -91,7 +91,6 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const regionOf = (x, z) => { const s = regionAt?.(x, z); return s && s !== '서울' ? s : null; };
 
   // Daily storefront mood per district and sector (shared by date), plus a daily news item
-  const SHOP = B.sectors.map((id, s) => (B.shopSector[s] ? id : null)).filter(Boolean);
   const dayF = (day, g, id) => 1 + 0.07 * C.gauss('day', day, g, id) + 0.03 * C.gauss('day', day, id);
   function dailyNews() {
     const { day } = kstNow(); if (sv.newsDay === day) return; sv.newsDay = day; save();
@@ -261,7 +260,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     return `<svg width=${w} height=${h} viewBox="0 0 ${w} ${h}" style="vertical-align:middle"><polyline fill=none stroke="${col}" stroke-width=2 points="${pts}"/></svg>`;
   };
   const bar = (v, max, col) => `<span style="display:inline-block;height:8px;border-radius:4px;background:${col};width:${Math.max(2, R(v / max * 100))}%"></span>`;
-  const kpi = (l, v, sub = '') => `<div style="flex:1;min-width:46%;background:rgba(127,127,127,.12);border-radius:12px;padding:8px 10px"><small style="opacity:.75">${l}</small><div style="font-size:18px;font-weight:800">${v}</div>${sub ? `<small style="opacity:.7">${sub}</small>` : ''}</div>`;
+  const kpi = (l, v, sub = '') => `<div class=ec-metric style="flex:1;min-width:46%;background:rgba(127,127,127,.12);border-radius:12px;padding:8px 10px"><small style="opacity:.75">${l}</small><div style="font-size:18px;font-weight:800">${v}</div>${sub ? `<small style="opacity:.7">${sub}</small>` : ''}</div>`;
   const grid = items => `<div style="display:flex;flex-wrap:wrap;gap:6px">${items.join('')}</div>`;
   function render(u) {
     ui = u; sync(); const A = u.A || (f => f), tabs = [['korea', '전국'], ['seoul', '서울'], ['gu', '우리 동네'], ['shop', '주변 가게'], ['job', '알바']];
@@ -354,8 +353,8 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   }
 
   // Loop: week rollover, daily news, district card, part-time job
-  let t = 0, tj = 0;
-  const iv = setInterval(() => { t += 1; tj += 1; if (t % 30 === 0) { sync(); dailyNews(); } tickJob(1); if (t % 5 === 0) govHook(); }, 1000);
+  let t = 0;
+  const iv = setInterval(() => { t += 1; if (t % 30 === 0) { sync(); dailyNews(); } tickJob(1); if (t % 5 === 0) govHook(); }, 1000);
   setTimeout(dailyNews, 3000); loadChunks();
 
   const api = {

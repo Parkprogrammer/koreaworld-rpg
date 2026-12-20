@@ -14,6 +14,16 @@ const defined = [...block.matchAll(/^ {4}(\w+): \[/gm)].map(m => m[1]);
 assert.deepEqual([...appIds].sort(), [...defined].sort(), 'phone.json apps and APPS must match');
 for (const k of ['sub', 'bus', 'bike', 'taxi', 'gift']) assert.ok(Number.isInteger(J.fare[k]) && J.fare[k] > 0, `fare.${k}`);
 assert.equal(J.dir.length, 8);
+assert.ok(J.talk.length >= 8 && J.dialTalk.length >= 2);
+assert.equal(J.talk.length, J.callHours.length);
+for (let h = 0; h < 24; h++)
+  assert.ok(J.callHours.filter(([a,b]) => h >= a && h < b).length >= 2, 'avoid repeating the previous topic at ' + h);
+assert.equal(new Set(J.talk.map(t => t[0])).size, J.talk.length);
+for (const turn of [...J.talk, ...J.dialTalk]) {
+  assert.equal(turn.length, 5, 'opening and two answer/reaction pairs');
+  assert.equal(new Set(turn).size, 5);
+  assert.ok(turn.every(t => t.trim() && !t.includes('{p}')), 'ordinary calls need no meeting place');
+}
 for (const [k] of J.t.jobs) assert.ok(['taxi', 'delivery', 'bus'].includes(k), `job kind ${k}`);
 // 메인 진입 코드에는 폰 지연 로드 한 줄만 있어야 한다 (부팅 JS 예산)
 const main = fs.readFileSync('src/main.js', 'utf8');

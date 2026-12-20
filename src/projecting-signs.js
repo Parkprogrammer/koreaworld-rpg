@@ -8,7 +8,7 @@
 // 워커 무수정: Near 청크의 shop 메시 정점,collider(byChunk),roadSegs만 읽음.
 // 청크 캐시,상가 띠 메시 찾기,충돌체 색인,프레임당 1청크,InstancedMesh 관리는 공용 src/street-props.js, 여기엔 배치,지오메트리만
 import * as THREE from './three-ns.js';
-import { createStreetProps, pip, hash, run, mergeParts, ring, Mmax, Mmin, Mround, Mhypot, Matan2, Mfloor } from './street-props.js';
+import { createStreetProps, atPorch, pip, hash, run, mergeParts, ring, Mmax, Mmin, Mround, Mhypot, Matan2, Mfloor } from './street-props.js';
 import { getSh } from './streamer.js';
 
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
@@ -73,7 +73,7 @@ export function* placeSignsSteps({ shop, faces = facesFromShop(shop), blds, rd, 
     // 바깥 끝(벽 앞 1.025m),벽쪽 끝(벽 앞 0.1m) 4점 모두 차도 밖,어느 건물 밖일 때만(대체된 워커 차양의 끝선 검사와 같은 취지)
     //   같은 판 메시를 납작하게(로컬 X = 법선, 판 x 0.15~0.75 × 1.7 → 원점을 벽 안쪽 0.25m로(판 뒷면이 벽 앞 5mm) 옮겨 판 뒷면 = 벽, 철물은 벽 속)
     for (let w = L / Mmax(1, Mround(L / 4.5)), t = w / 2, X, Z; t < L; t += w)
-      hash(X = f.ax + ux * t + f.nx, Z = f.az + uz * t + f.nz) < 0.4 && H(X, Z) < f.st - 3.8 && [[0, 0], [0.025, 1], [0.025, -1], [-0.9, 1], [-0.9, -1]].every(([o, e]) => { const x = X + f.nx * o + ux * e * (0.54 * w - 0.324), z = Z + f.nz * o + uz * e * (0.54 * w - 0.324); return !overRoad(x, z) && !bAt(x, z).some(b => pip(x, z, b.pts)); }) &&
+      hash(X = f.ax + ux * t + f.nx, Z = f.az + uz * t + f.nz) < 0.4 && !atPorch(own, X, Z, w / 2) && H(X, Z) < f.st - 3.8 && [[0, 0], [0.025, 1], [0.025, -1], [-0.9, 1], [-0.9, -1]].every(([o, e]) => { const x = X + f.nx * o + ux * e * (0.54 * w - 0.324), z = Z + f.nz * o + uz * e * (0.54 * w - 0.324); return !overRoad(x, z) && !bAt(x, z).some(b => pip(x, z, b.pts)); }) &&
         out.push({ x: X - f.nx * 1.25, y: f.st - 1.5, z: Z - f.nz * 1.25, yaw: Matan2(-f.nz, f.nx), s: [1.7, 0.4, w * 4 - 2.4], col: f.col.map(v => 0.6 - v * 0.5) });
     // [SIGN-V] 글자 없는 추정 돌출 판은 뺌: 실제 상호가 적힌 돌출 세로 간판을 src/signs.js(fl 5)가 상가 자료로 그림
   }

@@ -1,6 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 export default function make(__lib) {
-const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS } = __lib;
+const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide } = __lib;
 const _SR = getSh().ui.srch;
 const ltn = q => /[a-z]/i.test(q) && q.toLowerCase().replace(/[^a-z0-9]/g, '');
 function createSearchManager({ manifest, st, teleport, onToast, bridges, map, streamer }) {
@@ -10,7 +10,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const [rt, inp, ls, ce, nv, kk, t0] = SR.ids.split(',').map(s => doc.getElementById('sw-' + s)), wh = doc.getElementById('where'), ds = rt.dataset;
   let jp = null, ldI = 0, db = [], seen = new Set(), ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
   const dist = i => Math.hypot(i[3] - pos.x, i[4] - pos.z) / 1e3, esc = s => (s || '').replace(/</g, '&lt;');
-  const pushDb = row => { if (!seen.has(row[0])) { seen.add(row[0]); db.push(row); } }, add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
+  const pushDb = row => {
+    const key = row.join('|');
+    if (!seen.has(key)) { seen.add(key); db.push(row); }
+  };
+  const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
   const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
 
@@ -30,9 +34,33 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     )));
   };
 
+  let pick = null;
+  // Explicit GPS travel and automated destination pickers have their own consent step.
+  const hereNorth=()=>{
+    const area=streamer?.korea?.north;
+    return area?.has?.(pos.x,pos.z) ? area : null;
+  };
+  const choose = i => {
+    if (pick || !map.preview) return go(i);
+    const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
+    if(guide?.viewNote)place.note=guide.viewNote(i,doc);
+    else if(i[2]==='l' && hereNorth()?.sites?.some(p=>p.name===i[0] && Math.hypot(p.x-i[3],p.z-i[4])<2)){
+      const slot=place.note=doc.createElement('div');
+      loadGuide().then(({viewNote})=>{
+        if(slot.isConnected)slot.append(viewNote(i,doc));
+      }).catch(()=>{});
+    }
+    map.preview(place, () => set(0), () => go(i));
+  };
   const go = async (i, src, ns) => {
+    if (pick) {
+      const select = pick;
+      pick = null;
+      set(0);
+      select({ label: i[0], x: i[3], z: i[4] });
+      return { ok: true, label: i[0], source: src };
+    }
     set(0); const [a, o] = ll(i[3], i[4]);
-    ns || stg([[...i.slice(0, 5), '최근'], ...stg().filter(r => r[0] !== i[0])].slice(0, 6));
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
@@ -40,13 +68,22 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       // different neighbourhood, shared URL or flight must keep its own view.
       const pin = globalThis.__jumpSpots?.find(p => p[0] === i[0] && Number.isFinite(p[3]) && Math.hypot(x - p[1], z - p[2]) < 1);
       const view = pin ? [x, z, pin[3]] : i[0] === '서울역' && Math.hypot(x + 584, z - 1178) < 2 ? [-502, 1289, 1.68]
-        : /^왕십리역?$/.test(i[0]) && Math.hypot(x - 5300, z - 560) < 80 ? [5242, 560, -1.69] : streamer?.korea?.north?.view(i[0], x, z);
+        : /^왕십리역?$/.test(i[0]) && Math.hypot(x - 5300, z - 560) < 80 ? [5242, 560, -1.69] : null;
       if (view) {
         [x, z, st.camYaw] = view;
         st.camPitch = view[3] ?? -.04; st.yaw = st.camYaw - Math.PI;
       }
     }
-    await teleport(x, z, i[0], a, o);
+    const ok = await teleport(x, z, i[0], a, o, { approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
+    if (ok === false) return { ok:false, cancelled:true };
+    // A guide angle belongs to its walking spot, including in recents.
+    // Apply it only after travel, so cancelling a crossing keeps the old view.
+    const angle = i[2] === 'l' && Array.isArray(i[6]) && i[6].length === 2 && i[6].every(Number.isFinite) && i[6];
+    if (angle && (!src || src === 'offline') && st.mode !== 'fly') {
+      [st.camYaw, st.camPitch] = angle;
+      st.yaw = st.camYaw - Math.PI;
+    }
+    ns || stg([[...i.slice(0, 5), '최근', ...(angle ? [angle] : [])], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
@@ -55,40 +92,101 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const rmAll = i => (i.rma ??= ltn(romanizeKo((i[0] || '') + ' ' + (i[1] || ''))) || '');
   const find = (q, c = tab) => {
     init(); const ql = ltn(q);
-    return db
+    const matches = db
       .filter(i => (c === 'a' || i[2] === c) && (map.mk(i[0] + ' ' + i[1], q) || ql && (rmAll(i).includes(ql) || enOf(i).includes(ql))))
-      .sort((x, y) => rankSearchMatch(x, q, dist(x), ql ? enOf(x) : '') - rankSearchMatch(y, q, dist(y), ql ? enOf(y) : ''))
-      .slice(0, 14);
+      .sort((x, y) => rankSearchMatch(x, q, dist(x), ql ? enOf(x) : '') - rankSearchMatch(y, q, dist(y), ql ? enOf(y) : ''));
+    const results = [];
+    for (const i of matches) {
+      // 자료마다 띄어쓰기만 다른 가까운 장소는 한 번만 보여 준다.
+      const name = i[0].replace(/\s+/g, '');
+      if (results.some(r => r[0].replace(/\s+/g, '') === name && Math.hypot(i[3] - r[3], i[4] - r[4]) < 400)) continue;
+      results.push(i);
+      if (results.length === 14) break;
+    }
+    return results;
   };
+  let guide;
+  // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
+  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
+  function previewRow(row) {
+    if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
+  }
   const draw = (q = inp.value.trim()) => {
+    if (guide) {
+      vw = guide.rows;
+      ls.innerHTML = guide.head + vw.map(row).join('');
+      previewRow(vw[ai]);
+      return;
+    }
     const e = parseExternalMapInput(q);
+    const recent = !q && tab === 'a' ? stg() : [];
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
-      : [...(!q && tab === 'a' ? stg() : []), ...find(q, tab), ...(q[1] ? nom : [])];
+      : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
-    const nav = (a, k, h, cls = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr'))
+    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
+    ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
-        : vw.map((i, k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) })).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+        : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+    previewRow(vw[ai]);
     return e;
   };
+  async function tour(action) {
+    ai=0;
+    ls.scrollTop=0;
+    if(action==='close') {
+      guide=null;
+      draw();
+      ls.querySelector?.('[data-tour=open]')?.focus();
+      return;
+    }
+    if(action!=='open' && action!=='gallery'){
+      guide=guide.select(+action);
+      draw();
+      ls.querySelector?.('[aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    const pending=guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오는 중입니다.</b></nav>'};
+    draw();
+    try {
+      const [mod,sites]=await Promise.all([loadGuide(),map.destinations()]);
+      if(guide!==pending)return;
+      guide=mod.guideFor(sites,dist,xz);
+      if(action==='gallery')guide=guide.select(9);
+    } catch {
+      if(guide!==pending)return;
+      guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오지 못했습니다.</b><button data-tour=open>다시 시도</button></nav>'};
+    }
+    draw();
+    ls.querySelector?.('[aria-pressed=true],[data-tour=open]')?.focus({preventScroll:true});
+  }
   const upd = () => {
+    guide=null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
+    map.destinations?.(q);
     !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
-      nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [...x.display_name.split(',').slice(0, 2), 'o', ...xz(+x.lat, +x.lon), 'OSM']),
+      nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
   };
-  const set = (on, q) => {
-    op = !!on; rt.className = op ? 'open' : ''; if (!op) return;
+  let opener;
+  const set = (on, q, select) => {
+    if (on && !op) opener = doc.activeElement;
+    if (!on && op) opener?.focus?.({ preventScroll: true });
+    pick?.(null);
+    pick = select;
+    guide=null;
+    op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;
     init(); doc.exitPointerLock();
     const [a, o] = ll(pos.x, pos.z), w = wh.textContent;
-    ce.innerHTML = `${ct = `${w} (${fx(a, o)})`}<button data-q=c>📋 링크 복사</button>`;
-    [nv.href, kk.href] = map.ext(a, o, w); q && (inp.value = q); upd(); inp.focus();
+    ce.innerHTML = `${esc(ct = `${w} (${fx(a, o)})`)}<button data-q=c>링크 복사</button>`;
+    [nv.href, kk.href] = map.ext(a, o, w); if (q != null) inp.value = q; upd(); inp.focus();
   };
   const teleportByInput = async txt => {
+    if (!txt?.trim()) return { ok: false };
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
-    init(); await jp;
+    init(); await Promise.all([jp, map.destinations?.(txt)]);
     const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a')[0];
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
@@ -106,12 +204,25 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       go(['내 위치', '', 'e', ...xz(a, o)], 'gps', 1);
     }, e => say(e?.code === 1 ? 2 : e?.code === 3 ? 4 : 3, 1), { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 });
   };
+  const selectTab = b => {
+    tab = b.dataset.t || 'a';
+    tb.className = ''; tb.setAttribute?.('aria-pressed', 'false');
+    tb = b; tb.className = 'on'; tb.setAttribute?.('aria-pressed', 'true');
+  };
+  ls.onmouseover = ls.onfocusin = e => {
+    const b = e.target.closest('[data-i]');
+    if (b && !b.contains(e.relatedTarget)) previewRow(vw[b.dataset.i]);
+  };
   rt.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
-    if (d?.t) tab = d.t, ai = 0, tb.className = '', (tb = b).className = 'on', draw(), inp.focus();
-    else if (d?.i) go(vw[d.i]);
+    if (d?.tour) return tour(d.tour);
+    if (d?.t) {
+      guide = null; ai = 0; selectTab(b);
+      draw(); ls.scrollTop = 0; inp.focus();
+    }
+    else if (d?.i) choose(vw[d.i]);
     else if (d?.g) gps();
-    else if (q) go([q[0], '', 'l', ...xz(q[1], q[2])]);
+    else if (q) choose([q[0], '', 'l', ...xz(q[1], q[2])]);
     else if (d?.q) {
       const t = `${ct} ${nv.href}`, v = inp.value, fb = () => { inp.value = t; inp.select(); doc.execCommand('copy'); inp.value = v; };
       navigator.clipboard?.writeText(t).catch(fb) || fb();
@@ -120,10 +231,24 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   inp.oninput = upd;
   inp.onkeydown = e => {
+    if (e.isComposing || e.keyCode === 229) return;
     const k = e.key, n = vw.length, d = (k === 'ArrowDown') - (k === 'ArrowUp');
-    if (d || k === 'Enter') e.preventDefault(), d ? n && (ai = (ai + d + n) % n, draw()) : vw[ai] ? go(vw[ai]) : teleportByInput(inp.value);
+    if (d || k === 'Enter') e.preventDefault();
+    if (d && n) {
+      ai = (ai + d + n) % n; draw();
+      ls.querySelector?.('[data-i].a')?.scrollIntoView({ block: 'nearest' });
+    } else if (k === 'Enter' && (guide || inp.value.trim()) && vw[ai]) choose(vw[ai]);
   };
-  return { get open() { return op; }, openModal: q => set(1, q), close: () => set(0), teleportByInput };
+  const suggest = async q => {
+    if (!q.trim()) return [];
+    init(); await jp;
+    const e = parseExternalMapInput(q);
+    return e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : []) : find(q, 'a');
+  };
+  return { suggest, visit: go, get open() { return op; }, openModal: (q, select) => {
+    if (q != null) selectTab(t0);
+    set(1, q, select);
+  }, close: () => set(0), teleportByInput };
 }
 return { createSearchManager };
 }

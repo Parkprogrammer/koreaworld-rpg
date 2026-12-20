@@ -31,7 +31,7 @@ export function* placeRooftopSteps({ coll: list, bAt, H: heightAt, hk }) {
   const out = [];
   let nb = 0;
   for (const b of list) {
-    if (b.bx !== undefined || b.tank || b.ridge) continue;
+    if (b.fittedRoof || b.bx !== undefined || b.tank || b.ridge) continue;
     if (++nb % 4 === 0) yield;
     const P = b.pts;
     if (P.length < 6) continue;

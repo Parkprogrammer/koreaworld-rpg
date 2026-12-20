@@ -165,6 +165,10 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       .replace('#include <emissivemap_fragment>', meta.frag || '#include <emissivemap_fragment>');
   };
 
+  // The multi-draw pages get their own copy of this material: shared with the instancers, three rebuilt its shader key twice a frame
+  // (batching on, then off). Same settings and onBeforeCompile, so the same program is reused.
+  let bmat = null;
+  const bm = () => bmat ||= Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile });
   const meshes = [];
   // A sparse batch can straddle the street while every prop lies outside
   // the camera. Refine Three's aggregate sphere only for small batches.
@@ -297,7 +301,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      obs.push({ pts, x0, x1, z0, z1, top: y + h * sy });
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy };
+      if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
+      obs.push(box);
     }
   };
 
@@ -364,7 +370,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     for (const list of [...coll.byChunk.values()]) for (const b of list) {
       if (!(++it & 15) && over()) yield;
       const P = b.pts;
-      if (b.tank || b.ledge || b.bx !== undefined || !P || P.length < 6 || Mabs(P[0] - px) > 880 || Mabs(P[1] - pz) > 880) continue;
+      if (b.fittedRoof || b.tank || b.ledge || b.bx !== undefined || !P || P.length < 6 || Mabs(P[0] - px) > 880 || Mabs(P[1] - pz) > 880) continue;
       const n = P.length >> 1;
       let cx = 0, cz = 0, bestL = 0, ux = 1, uz = 0;
       for (let i = 0; i < n; i++) {
@@ -376,6 +382,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       const d = Mhypot(cx - px, cz - pz);
       if (!Number.isFinite(d) || d > 850) continue;
       const bk = (cx | 0) * 1e5 + (cz | 0);
+      // The two screens at the junction have their own gantries.
+      if (Mabs(cx - 4311.84) < 1 && Mabs(cz - 7570.58) < 1 ||
+          Mabs(cx - 4393.5) < 1 && Mabs(cz - 7516.8) < 1) continue;
       // 에그옐로우 전용 옥상 프레임과 간판을 가리는 임의 광고판을 만들지 않는다.
       if (seen.has(bk) || blk(cx, cz) || Mabs(cx + 2282) < 1 && Mabs(cz - 9493) < 1) continue;
       seen.add(bk);
@@ -450,12 +459,12 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     // geometry before publishing the next positions and collision grid.
     if (streets === undefined && S.some(row => row[0] < 43)) {
       streets = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, mat, meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
+        ? detailPage(scene, bm(), meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
       if (over()) yield;
     }
     if (community && detail === undefined) {
       detail = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, mat, meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
+        ? detailPage(scene, bm(), meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
       if (over()) yield;
     }
     shN.length = 0;
@@ -544,7 +553,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
-      mat.dispose();
+      mat.dispose(); bmat?.dispose();
     },
   };
 }

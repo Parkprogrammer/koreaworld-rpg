@@ -75,7 +75,7 @@ export async function hdNear(x,z,r) {
 // packed bytes on the main thread and transfer this chunk's entries by value.
 let paintIndex;
 const paintCache=new Map();
-async function paintChunk({tx,tz}) {
+export async function paintChunk({tx,tz}) {
   const id=(tx>>5)+'_'+(tz>>5);
   const ids=await (paintIndex??=get('../paint/index.json').then(r=>r.json()).catch(()=>{
     paintIndex=null;
@@ -104,12 +104,60 @@ async function paintChunk({tx,tz}) {
   return rows;
 }
 
+// Older Seoul T-GIS observations only fill absent styles. Keep these out
+// of hdNear: the signal/traffic queries never need pavement decoration.
+const streets=new Map();
+let streetIndex;
+async function cityLines({tx,tz}) {
+  const x=tx*500+250,z=tz*500+250;
+  if(x < -20100 || x > 20100 || z < -16100 || z > 16100)return;
+  const base='../seoul-lines/';
+  const {index}=await (streetIndex??=get(base+'index.json').then(r=>r.json()).catch(e=>{
+    streetIndex=null;
+    throw e;
+  }));
+  const jobs=[];
+  // Up to 20 m from the midpoint to either end, plus the road half width.
+  for(let i=Math.floor((x-300)/4000);i<=Math.floor((x+300)/4000);i++)
+    for(let j=Math.floor((z-300)/4000);j<=Math.floor((z+300)/4000);j++) {
+      const id=i+'_'+j;
+      if(!index[id])continue;
+      let job=streets.get(id);
+      if(job)streets.delete(id);
+      else job=get(base+id+'.bin?v='+index[id]).then(r=>r.arrayBuffer()).then(b=>{
+        const d=new DataView(b);
+        if(d.getUint32(0)!==0x534c4e31 || 134+9*d.getUint16(132,true)!==b.byteLength)
+          throw Error('Invalid SLN1');
+        return d;
+      }).catch(()=>{if(streets.get(id)===job)streets.delete(id);});
+      streets.set(id,job);
+      if(streets.size>6)streets.delete(streets.keys().next().value);
+      jobs.push(job.then(d=>[d,i,j]));
+    }
+  const lines=[];
+  for(const [d,i,j] of await Promise.all(jobs))if(d) {
+    const X=4000*i+2000,Z=4000*j+2000,u=tx-8*i,v=tz-8*j;
+    const left=Math.max(0,u-1),right=Math.min(7,u+1);
+    // Read at most three contiguous ranges per pack, including a halo.
+    for(let row=Math.max(0,v-1);row<=Math.min(7,v+1);row++) {
+      const start=d.getUint16(4+16*row+2*left,true),end=d.getUint16(6+16*row+2*right,true);
+      if(end>d.getUint16(132,true))continue;
+      for(let k=134+9*start;k<134+9*end;k+=9) {
+        const a=X+d.getInt16(k,true)/10,b=Z+d.getInt16(k+2,true)/10;
+        if(Math.abs(a-x)>315 || Math.abs(b-z)>315)continue;
+        lines.push([a,b,X+d.getInt16(k+4,true)/10,Z+d.getInt16(k+6,true)/10,d.getUint8(k+8)]);
+      }
+    }
+  }
+  return lines.length?lines:undefined;
+}
+
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
-  const [{stops,crossings,bumps,lanes},paint]=await Promise.all([
-    hdNear(500*m.tx+250,500*m.tz+250,250),paintChunk(m).catch(()=>null)
+  const [{stops,crossings,bumps,lanes,links},paint,city]=await Promise.all([
+    hdNear(500*m.tx+250,500*m.tz+250,250),paintChunk(m).catch(()=>null),cityLines(m).catch(()=>null)
   ]);
-  return paint || stops.length || crossings.length || bumps.length || lanes.length ?
-    {stops,crossings,bumps,lanes,paint} : null;
+  return city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
+    {stops,crossings,bumps,lanes,paint,city,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
 }

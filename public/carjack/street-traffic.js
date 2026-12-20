@@ -74,6 +74,7 @@ export function createStreetTraffic() {
   // 경찰 단속: 순찰 중인 경찰차가 가끔 같은 길 앞차를 길가에 세우고 뒤에 붙어 서서 경광등과 비상등을 켠다(30~40초). 빈도는 추정.
   const pulls = new Set();
   let pullT = 0;
+  // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
       const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
@@ -90,7 +91,7 @@ export function createStreetTraffic() {
     const P = G().st?.pos;
     if (!P || pulls.size || tr.wanted?.level > 0 || tr.wanted > 0) return;
     for (const pc of tr.agents) {
-      if (!pc.police || !pc.active || !pc.edge || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
+      if (!pc.police || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
       const e = pc.edge, pm = pc.motion;
       if ((pm[4] - P.x) ** 2 + (pm[6] - P.z) ** 2 > 160000 || e.L - pm[0] < 90) continue;
       const car = tr.agents.find(a => a !== pc && a.active && a.edge === e && !a.isBus && !a.emg && !a.police && !a.hl && !a._ps && a !== tr.riding?.agent && a.motion[2] <= 0 && a.motion[0] - pm[0] > 8 && a.motion[0] - pm[0] < 40);
@@ -310,12 +311,12 @@ export function createStreetTraffic() {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '', limNow = 0;
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos) { if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -339,12 +340,23 @@ export function createStreetTraffic() {
       document.body.appendChild(bEl);
     }
     const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
-    bEl.style.display = kmh ? '' : 'none';
+    bEl.style.display = kmh ? '' : 'none'; limNow = kmh;
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
     bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+  }
+  // 과속 단속(추정): 지금 길 제한속도(위 limBadge)보다 20 km/h 넘게(범칙금이 커지는 구간, 도로교통법 시행령 별표 8) 달리는 것을
+  //   70 m 안의 순찰차가 보면 수배 +1. 한 번 걸리면 30초 동안은 다시 올리지 않는다. 보는 거리와 사이 간격은 추정(건물에 가리는 것은 보지 않음).
+  let spT = 0;
+  function speeding(tr, dt) {
+    if ((spT -= dt) > 0 || !limNow) return;
+    const st = G().st, c = st?.car, kind = G().fleet?.currentSpec?.kind || 'car';
+    if (st?.mode !== 'drive' || !c?.pos || !/car|bus|moto/.test(kind) || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
+    if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
+    spT = 30;
+    tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },
@@ -360,7 +372,7 @@ export function createStreetTraffic() {
       if (!limSt) loadLimits(tr);
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
-      if (limSt === 2) limBadge(tr, P, dt);
+      if (limSt === 2) { limBadge(tr, P, dt); speeding(tr, dt); }
       // 긴급차 사이렌은 출동 한 번에 40~90초만 켠다(계속 울리지 않음).
       for (const ag of tr.agents) if (ag.emg && ag.sr) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
       flow(tr, dt);

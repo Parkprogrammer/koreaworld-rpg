@@ -126,8 +126,14 @@ const run = async tod => {
   let bad = 0; for (const c of onStall) { const q = all.find(q => Math.hypot(q.x - c.x, q.z - c.z) < 0.05); const dy = Math.abs(c.y - q.y), da = Math.abs(Math.atan2(Math.sin(c.yaw - q.yaw), Math.cos(c.yaw - q.yaw))); if (dy > 1e-3 || da > 1e-3) bad++; }
   let overlap = 0; for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) if (Math.hypot(cars[i].x - cars[j].x, cars[i].z - cars[j].z) < 2.4) overlap++;
   const fill = near.filter(q => onStall.some(c => Math.hypot(q.x - c.x, q.z - c.z) < 0.05)).length / Math.max(1, near.length);
+  // A parked car the player steals (public/carjack.js takeParked writes its spot to traffic.parked.gone, keys at 0.25 m): once the slots
+  // are chosen again (walk 45 m away and back) nothing stands on that spot
+  const tk = T.parked.find(c => c.im), tx = tk?.motion[4], tz = tk?.motion[6];
+  const taken = !!tk; if (tk) T.parked.gone = new Set([Math.round(tx * 4) + ',' + Math.round(tz * 4)]);
+  for (const dx of [45, -45]) { st.pos.x += dx; for (let f = 0; f < 3; f++) T.update(1 / 10, st.pos, null, null); }
+  const refilled = T.parked.length, back = T.parked.filter(c => Math.hypot(c.motion[4] - tx, c.motion[6] - tz) < 0.05).length;
   T.dispose();
-  return { stat, cars: cars.length, onStall: onStall.length, bad, overlap, fill, near: near.length, kinds: [...new Set(onStall.map(c => c.k))].length };
+  return { taken, refilled, back, stat, cars: cars.length, onStall: onStall.length, bad, overlap, fill, near: near.length, kinds: [...new Set(onStall.map(c => c.k))].length };
 };
 const D = await run('noon'), N = await run('night');
 for (const [nm, R] of [['day', D], ['night', N]]) console.log(`[info] ${nm}: ${R.stat.candidates} filled stalls within 170 m (candidates), ${R.onStall} cars on stalls of ${R.cars} parked; ${R.near} stalls within 40 m, ${(R.fill * 100).toFixed(0)} % filled; ${R.kinds} kinds; ${R.bad} off-stall pose, ${R.overlap} overlaps`);
@@ -136,6 +142,7 @@ assert.ok(N.fill > D.fill * 1.8 && N.fill > 0.6, `fuller at night (${(D.fill * 1
 assert.ok(N.stat.candidates > D.stat.candidates * 2, 'night candidates');
 assert.equal(D.bad + N.bad, 0, 'cars at the stall centre, heading and asphalt height');
 assert.equal(D.overlap + N.overlap, 0, 'no overlapping parked cars');
+for (const R of [D, N]) { assert.ok(R.taken, 'a parked car to steal'); assert.ok(R.refilled > 0 && R.back === 0, `stolen spot refilled (${R.back}) after the slots were chosen again`); }
 assert.ok(N.kinds >= 3, 'mixed kinds');
 console.log(`[PASS] apartment parking: ${all.length} Gimhae stalls handed to traffic; ${(D.fill * 100).toFixed(0)} % of stalls near the player filled by day, ${(N.fill * 100).toFixed(0)} % at night, cars at stall pose and height, no overlaps`);
 process.exit(0);

@@ -20,9 +20,30 @@ export function create(THREE) {
     for (let i = 0; i < nv0; i++) if (isH(i) && abs(pos[i * 3 + 1] - eyeY) < h * .2) { xS += pos[i * 3]; xN++; }
     const cx = xN ? xS / xN : 0;
     // 앞(+z)에서 본 (x, y) 자리의 머리 표면 z와 그 자리 피부색 (없으면 NaN)
+    // xy box of each head triangle, widened by 1e-3 of its span: a point the barycentric test below accepts (u, v, w >= -1e-4) lies within
+    // 2e-4 of the span past the box, so skipping the others gives the same answer with far fewer tests (setup was 190 ms on a slow PC)
+    const tb = new Float64Array(tris.length / 3 * 4);
+    for (let t = 0, o = 0; t < tris.length; t += 3, o += 4) {
+      const a = tris[t] * 3, b = tris[t + 1] * 3, d = tris[t + 2] * 3;
+      const x0 = Math.min(pos[a], pos[b], pos[d]), x1 = Math.max(pos[a], pos[b], pos[d]), y0 = Math.min(pos[a + 1], pos[b + 1], pos[d + 1]), y1 = Math.max(pos[a + 1], pos[b + 1], pos[d + 1]);
+      const mx = (x1 - x0) * 1e-3 + 1e-9, my = (y1 - y0) * 1e-3 + 1e-9;
+      tb[o] = x0 - mx; tb[o + 1] = x1 + mx; tb[o + 2] = y0 - my; tb[o + 3] = y1 + my;
+    }
+    // 24 x 24 grid over those boxes; each cell lists its triangles in index order, so the scan order (and the first of equal z) is unchanged
+    let gx0 = Infinity, gx1 = -Infinity, gy0 = Infinity, gy1 = -Infinity;
+    for (let o = 0; o < tb.length; o += 4) { if (tb[o] < gx0) gx0 = tb[o]; if (tb[o + 1] > gx1) gx1 = tb[o + 1]; if (tb[o + 2] < gy0) gy0 = tb[o + 2]; if (tb[o + 3] > gy1) gy1 = tb[o + 3]; }
+    const GN = 24, gsx = GN / ((gx1 - gx0) || 1), gsy = GN / ((gy1 - gy0) || 1), gc = v => v < 0 ? 0 : v >= GN ? GN - 1 : v | 0, cells = Array.from({ length: GN * GN }, () => []);
+    for (let t = 0, o = 0; t < tris.length; t += 3, o += 4) {
+      const i0 = gc((tb[o] - gx0) * gsx), i1 = gc((tb[o + 1] - gx0) * gsx), j0 = gc((tb[o + 2] - gy0) * gsy), j1 = gc((tb[o + 3] - gy0) * gsy);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cells[j * GN + i].push(t);
+    }
     const surf = (x, y) => {
       let best = -9, c = null;
-      for (let t = 0; t < tris.length; t += 3) {
+      if (!(x >= gx0 && x <= gx1 && y >= gy0 && y <= gy1)) return null;
+      const cl = cells[gc((y - gy0) * gsy) * GN + gc((x - gx0) * gsx)];
+      for (let q = 0; q < cl.length; q++) {
+        const t = cl[q], o = t / 3 * 4;
+        if (x < tb[o] || x > tb[o + 1] || y < tb[o + 2] || y > tb[o + 3]) continue;
         const a = tris[t] * 3, b = tris[t + 1] * 3, d = tris[t + 2] * 3;
         const ax = pos[a], ay = pos[a + 1], bx = pos[b], by = pos[b + 1], qx = pos[d], qy = pos[d + 1];
         const den = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy); if (abs(den) < 1e-9) continue;
@@ -87,6 +108,39 @@ export function create(THREE) {
     }
     if (mOk) for (let k = 0; k < MC - 1; k++) I.push(mb + k, mb + k + 1, mb + MC + k + 1, mb + k, mb + MC + k + 1, mb + MC + k);
     else { const keep = mb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
+    // 마스크(분류 8): 눈 아래부터 턱 위까지 얼굴 표면을 따르는 흰 패치(13 x 8 격자, 표면 위 7.5 mm: 성기면 코와 볼이 격자 사이로 비쳐 얼룩졌다). 쓴 사람만 보이고(셰이더 walk-style uMsk), 아니면 머리 속으로 넣는다.
+    // 머리 본(5)에만 붙어 고개를 돌려도 얼굴에서 뜨지 않는다 (예전 npc-places 마스크는 따로 놓아 떴다)
+    const kb = nv0 + P.length / 3, KX = 13, KY = 8, mx0 = dx + h * .085, yB = eyeY - h * .085; let kOk = 0, yA = eyeY - h * .34;
+    // 긴 머리로 머리 높이를 넓게 잡은 여자 원형은 턱이 더 위에 있다: 아래 끝 가운데가 얼굴에 닿을 때까지 올린다 (입보다 아래까지만)
+    for (let q = 0; q < 8 && !surf(cx, yA - h * .021); q++) yA += h * .02;
+    kOk = !!surf(cx, yA - h * .021) && yA < eyeY - h * .22;
+    for (let r = 0; r < KY && kOk; r++) for (let k = 0; k < KX; k++) {
+      const u = k / (KX - 1) * 2 - 1, v = r / (KY - 1), x = cx + u * mx0, y = yA + (yB - yA) * v - (1 - u * u) * h * .02 * (v > .99 ? 0 : 1) + (v > .99 ? -Math.abs(u) * h * .04 : 0), sf0 = surf(x, y);
+      let sf = sf0, xs = x; for (let q = 0; q < 6 && !sf; q++) { xs = cx + (xs - cx) * .85; sf = surf(xs, y); } // 얼굴 가장자리 밖이면 가운데 쪽으로 당긴다
+      if (!sf) { kOk = 0; break; }
+      P.push(xs, y, sf[0] + .0075); N.push(0, 0, 1); Cc.push(.93, .94, .95); U.push(5 * 256 + 5, 1.001); K.push(8); // uv.y 1.001: 머리 본 하나, 머리 중심(pivot) 계산에서는 빠진다
+    }
+    if (kOk) { for (let r = 0; r < KY - 1; r++) for (let k = 0; k < KX - 1; k++) { const a = kb + r * KX + k; I.push(a, a + 1, a + KX + 1, a, a + KX + 1, a + KX); } }
+    else { const keep = kb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
+    // 휴대폰(분류 9): 왼손(손목 본 9, 모델 +x 쪽) 손바닥 안쪽 면에 쥔 7 x 14.5 x 1 cm 상자. 통화와 화면 보기 걸음(walk-style call, screen)일 때만 보이고
+    // 아니면 몸속으로 넣는다. 근거리 아바타는 같은 크기의 휴대폰 메시를 손에 붙인다(avatar-motion makePhone)
+    {
+      let n = 0, x0 = 9, z0 = 9, z1 = -9, yc = 0;
+      for (let i = 0; i < nv0; i++) { const b = Math.round(uv[i * 2]); if (b >> 8 === 9 && uv[i * 2 + 1] > .9) { n++; const x = pos[i * 3]; if (x < x0) x0 = x; const z = pos[i * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; yc += pos[i * 3 + 1]; } }
+      if (n > 8 && x0 > 0) {
+        yc /= n;
+        const xa = x0 - .007, xb = x0 + .003, ya = yc + .025, yb = ya - .145, zm = (z0 + z1) / 2, za = zm - .035, zb = zm + .035;
+        const back = [.05, .052, .058], scr = [.1, .13, .17];
+        // 여섯 면, 면마다 정점 4개(각진 법선). 안쪽 면(-x)이 화면
+        const F = [[[-1, 0, 0], xa, scr], [[1, 0, 0], xb, back]];
+        const quad = (pts, nr, c) => { const b = nv0 + P.length / 3; for (const p of pts) { P.push(...p); N.push(...nr); Cc.push(...c); U.push(9 * 256 + 9, 1); K.push(9); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+        for (const [nr, x, c] of F) quad(nr[0] < 0 ? [[x, ya, za], [x, yb, za], [x, yb, zb], [x, ya, zb]] : [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], nr, c);
+        quad([[xa, ya, za], [xa, ya, zb], [xb, ya, zb], [xb, ya, za]], [0, 1, 0], back);
+        quad([[xa, yb, za], [xb, yb, za], [xb, yb, zb], [xa, yb, zb]], [0, -1, 0], back);
+        quad([[xa, ya, zb], [xa, yb, zb], [xb, yb, zb], [xb, ya, zb]], [0, 0, 1], back);
+        quad([[xa, ya, za], [xb, ya, za], [xb, yb, za], [xa, yb, za]], [0, 0, -1], back);
+      }
+    }
     const catF = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
     const g2 = new THREE.BufferGeometry();
     g2.setAttribute('position', new THREE.BufferAttribute(catF(pos, P), 3));

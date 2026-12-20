@@ -95,6 +95,11 @@ for (const a of cit.archetypes) {
   const pieces = {'kr-office-m':16,'kr-office-f':40,'kr-youth-m':86,'kr-youth-f':12,'kr-senior-f':12,'kr-senior-m':15,
     'kr-child-boy':86,'kr-child-girl':86,'kr-worker':0};
   assert.equal(hidden.size,pieces[a.id],a.id + ' rigid bag or cane vertices');
+  // Crowd phone (class 9): a 6 face box held in the left hand palm, bound to wrist bone 9 only; walk-style shows it for call and screen walkers
+  { let k9 = 0, hx0 = 9; const p = e.attributes.position.array;
+    for (let i = 0; i < cls.length; i++) if (cls[i] !== 9 && Math.round(uv[i*2]) >> 8 === 9 && uv[i*2+1] > .9) hx0 = Math.min(hx0, p[i*3]);
+    for (let i = 0; i < cls.length; i++) if (cls[i] === 9) { k9++; assert.ok(Math.round(uv[i*2]) === 9 * 257 && Math.abs(p[i*3] - hx0) < .012, a.id + ' phone in the left palm'); }
+    assert.equal(k9, 24, a.id + ' phone box'); }
   if (['kr-youth-m','kr-child-boy','kr-child-girl'].includes(a.id)) {
     checkPack(e,a.id,hidden);
     // A loop alone is insufficient. The shoulder ribbons must be on

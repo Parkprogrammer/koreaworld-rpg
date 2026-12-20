@@ -63,6 +63,17 @@
 .gov-chip { position: fixed; left: 12px; top: 146px; z-index: 12; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 340px; padding: 7px 13px 8px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, .35);
   background: rgba(15, 23, 42, .88); color: #e2e8f0; font: 13px Pretendard Variable, system-ui, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; box-sizing: border-box;
   opacity: 0; pointer-events: none; transform: translateX(-10px); transition: opacity .35s, transform .35s; }
+/* Follow the measured HUD height when a new district appears after a race. */
+body.explore:not(.mb-touch) .gov-chip {
+  left: var(--edge-x); top: calc(var(--follow-y, var(--hud-top)) + 44px);
+}
+html body.explore.mb-land.road-drive .gov-chip {
+  left: calc(174px + var(--mb-l)) !important;
+  top: calc(var(--hud-top) + 38px) !important;
+  bottom: auto !important;
+  max-width: min(320px, 100vw - 368px - var(--mb-l) - var(--mb-r)) !important;
+  min-height: 44px; white-space: normal; overflow-wrap: anywhere;
+}
 .gov-chip.on { opacity: 1; pointer-events: auto; transform: none; }
 .gov-chip:not(.on) { visibility: hidden; }
 .gov-chip b { font-size: 14px; }

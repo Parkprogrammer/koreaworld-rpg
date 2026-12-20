@@ -2,7 +2,7 @@
 //  1. bake --check: promenades.json = scripts/bake-regional-promenades.mjs 결과(결정적)
 //  2. 선: 해운대 1.2~1.7km, 광안리 0.6km+; 해변 점의 물 쪽 60~120m에 물 칸, 물 쪽 50m 안 모래 칸(80%+), 점 자체는 물 아님.
 //     강 선 = bike-paths.json 경로 그대로(같은 수), 물 쪽 판정이 다수결로 맞음
-//  3. 배치(워커 빌드, 해운대 3×3 + 태화강 3×3): 기둥,가로대,의자,가로등이 있고 모든 상자 가운데가 건물 밖, 차도(등급 ≤ 5) 0.3m 밖.
+//  3. 배치(워커 빌드, 해운대, 태화강, 속초, 송정 3×3): 기둥,가로대,의자,가로등이 있고 모든 상자 가운데가 건물 밖, 차도(등급 ≤ 5) 0.3m 밖.
 //     기둥은 물 쪽, 가로등은 땅 쪽, 의자 등판은 땅 쪽, 60m마다 4m 틈엔 기둥 없음, 가로대 양끝 = 기둥 자리, 청크 경계를 넘는 가로대도 있음, 결정적
 //  4. 런타임: 지방 = 그림(수 = 배치), 서울 청크 = 0, dispose. 번들 URL 적재(자료 둘은 모듈 URL 기준 fetch): streetPoles.life.life, 메시 이름 promenades
 import assert from 'node:assert/strict';
@@ -35,6 +35,17 @@ const lines = PR.linesOf(prom, bike);
 const bl = id => lines.filter(l => l.id === id).reduce((s, l) => s + len(l.P), 0);
 assert.ok(bl('haeundae') >= 1200 && bl('haeundae') <= 1700, `Haeundae front ${bl('haeundae').toFixed(0)} m`);
 assert.ok(bl('gwangalli') >= 600, `Gwangalli front ${bl('gwangalli').toFixed(0)} m`);
+const decks = [['sokcho', 38.188365, 128.605302, 500], ['songjeong', 35.179400, 129.200195, 850]];
+for (const [id, lat, lon, min] of decks) {
+  const l = lines.find(l => l.id === id), [x, z] = toXZ(lat, lon);
+  assert.ok(l?.deckWidth && l.kind === 'beach' && len(l.P) >= min, id + ': continuous beach walk');
+  assert.ok(l.P.some(([a, b]) => Math.hypot(a - x, b - z) < 15), id + ': follows the beachfront');
+  const dx = l.P.at(-1)[0] - l.P[0][0], dz = l.P.at(-1)[1] - l.P[0][1];
+  for (let i = 1; i < l.P.length; i++) {
+    const [a, b] = l.P[i - 1], [c, d] = l.P[i];
+    assert.ok((c - a) * dx + (d - b) * dz > 0, id + ': no backtracking along the shore');
+  }
+}
 for (const l of lines.filter(l => l.kind === 'beach')) {
   let sea = 0, sand = 0, n = 0;
   for (let i = 1; i < l.P.length; i++) {
@@ -56,7 +67,8 @@ const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const origFetch = globalThis.fetch;
 // 태화강은 강 가운데가 아니라 둑길(bike-paths 첫 경로) 가운데 점
 const tP = bike.rivers.find(r => r.id === 'taehwa').paths[0], tm = (tP.length >> 2) << 1;
-const sites = [['haeundae', ...toXZ(35.1587, 129.1604)], ['taehwa', tP[tm], tP[tm + 1]]].map(([id, x, z]) => ({ id, x, z, TX: Math.floor(x / CHUNK_SIZE), TZ: Math.floor(z / CHUNK_SIZE), raws: [] }));
+const sites = [['haeundae', ...toXZ(35.1587, 129.1604)], ['taehwa', tP[tm], tP[tm + 1]],
+  ...decks.map(([id, lat, lon]) => [id, ...toXZ(lat, lon)])].map(([id, x, z]) => ({ id, x, z, TX: Math.floor(x / CHUNK_SIZE), TZ: Math.floor(z / CHUNK_SIZE), raws: [] }));
 globalThis.fetch = async url => {
   const s = String(url);
   if (s.endsWith('korea-overview.bin')) { const b = fs.readFileSync('public/data/korea-overview.bin'); return { ok: true, arrayBuffer: async () => ab(b) }; }
@@ -82,10 +94,61 @@ try {
   for (const st of sites) st.built = st.raws.map(r => { last = null; self.onmessage({ data: { type: 'build', lod: 'near', buffer: r.buf.slice(0) } }); assert.equal(last?.type, 'built'); return { tx: r.tx, tz: r.tz, coll: last.coll, roads: last.roadSegs }; });
 } finally { delete globalThis.self; globalThis.fetch = origFetch; }
 const samples = PR.samplesOf(lines), H = () => 0;
+const posts = [...samples.posts.values()];
+// The long axis of each arm must reach the pole and the light, even on a diagonal path.
+for (const water of [-1, 1]) {
+  const samples = PR.samplesOf([{ P: [[20, 20], [60, 50]], water, kind: 'beach' }]);
+  const items = PR.place({ tx: 0, tz: 0, samples, H, bAt: () => [], rd: () => false });
+  assert.ok(items.some(it => it.fh) && items.some(it => it.lh));
+  items.forEach((head, i) => {
+    if (!head.lh && !head.fh) return;
+    const pole = items[i - 2], arm = items[i - 1];
+    for (const part of [pole, head]) {
+      const dx = part.x - arm.x, dz = part.z - arm.z;
+      assert.ok(Math.abs(dx * Math.cos(arm.yaw) - dz * Math.sin(arm.yaw)) < 1e-6);
+      assert.ok(Math.hypot(dx, dz) <= arm.s[2] / 2 + 1e-6);
+      assert.ok(Math.abs(arm.y - part.y) <= (arm.s[1] + part.s[1]) / 2);
+    }
+  });
+}
+// A dry centre is insufficient if the outer boards reach water or traffic.
+{
+  const samples = PR.samplesOf([{ P: [[0, 20], [40, 20]], water: 1, kind: 'beach', deckWidth: 4 }]);
+  const ctx = { tx: 0, tz: 0, samples, H: (x, z) => .04 * x + .02 * z, bAt: () => [],
+    rd: (x, z) => x < 10 && z < 19, cover: (x, z) => x > 30 && z > 21 ? 3 : 0 };
+  const boards = PR.place(ctx).filter(it => it.rise != null);
+  assert.equal(boards.length, 40);
+  for (const it of boards) {
+    assert.ok(it.x >= 10 && it.x <= 30, 'both edges are clear');
+    assert.ok(Math.abs(it.rise / it.s[0] - .04) < 1e-6 && Math.abs(it.cross / it.s[2] - .02) < 1e-6, 'both slopes fit');
+  }
+  // A fold one metre off centre requires a second split on just one half.
+  const fold = (x, z) => .2 * Math.abs(z - 19);
+  const pieces = PR.place({ ...ctx, H: fold }).filter(it => it.rise != null);
+  assert.equal(pieces.length, boards.length * 3);
+  for (const it of pieces) for (const t of [-.5, 0, .5]) {
+    const gap = it.y + it.s[1] / 2 + t * it.cross - fold(it.x, it.z + t * it.s[2]);
+    assert.ok(gap > 0 && gap < .05, 'deck follows the fold');
+  }
+}
 const tot = { posts: 0, rails: 0, benches: 0, lamps: 0, cross: 0 };
 for (const st of sites) {
   const blds = st.built.flatMap(c => c.coll.filter(b => sp.isBldg(b) && b.pts)), roads = st.built.flatMap(c => c.roads);
   const rd = sp.run(sp.roadIndex(roads, 9, undefined, 0.3)), bAt = sp.gridIndex(blds, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]);
+  if (decks.some(([id]) => id === st.id)) {
+    const deck = lines.find(l => l.id === st.id);
+    let count = 0;
+    for (const { tx, tz } of st.built) {
+      const items = PR.place({ tx, tz, bAt, rd, H, samples, cover: (x, z) => cls(x, z) === 13 ? 3 : 0 });
+      for (const it of items) if (it.rise != null) {
+        assert.equal(it.s[2], deck.deckWidth);
+        assert.equal(it.cross, 0);
+        assert.ok(it.y + it.s[1] / 2 > 0 && it.y + it.s[1] / 2 < .05);
+        count++;
+      }
+    }
+    assert.equal(count, Math.ceil(len(deck.P) / .5), st.id + ': full deck, including both sides of chunk seams');
+  }
   const c = st.built.find(c => c.tx === st.TX && c.tz === st.TZ);
   let here = 0;
   for (const cc of st.built) {
@@ -101,7 +164,7 @@ for (const st of sites) {
     }
     const rails = items.filter(i => Math.abs(i.s[1] - 0.05) < 1e-9 && Math.abs(i.s[2] - 0.04) < 1e-9);
     // 가로대 양끝 = 기둥 자리(선 꺾인 곳 바깥쪽은 2.5m보다 김). 이웃 청크 쪽 끝은 그 청크 기둥 표본으로
-    const postAt = (x, z) => [...samples.posts.values()].some(q => Math.hypot(q.x - x, q.z - z) < 1e-6);
+    const postAt = (x, z) => posts.some(q => Math.hypot(q.x - x, q.z - z) < 1e-6);
     for (const r of rails) {
       const ex = Math.cos(r.yaw) * r.s[0] / 2, ez = -Math.sin(r.yaw) * r.s[0] / 2;
       assert.ok(r.s[0] > 1 && r.s[0] < 4.5 && postAt(r.x - ex, r.z - ez) && postAt(r.x + ex, r.z + ez), `rail ends on posts (length ${r.s[0].toFixed(2)})`);

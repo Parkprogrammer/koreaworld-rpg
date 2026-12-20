@@ -1,4 +1,5 @@
 // node tests/traffic-snu.mjs
+// node tests/traffic-snu.mjs --weekend  (토요일 정오 합류 상황 재현)
 // 서울대입구역 6분 교통 회귀. traffic-drive와 같은 실제 청크, 차종 제원, 정오 군중으로
 // 차량의 첫 정지선 통과는 30Hz, 장기 대기는 0.5초마다 집계한다. 렌더 성능 시험은 아니다.
 import assert from 'node:assert/strict';
@@ -88,6 +89,7 @@ try {
   setFleetSpecs(worldStatic.fleetSpecs);
   await loadFleetTrafficPack('models/traffic-pack.fmb');
   globalThis.__game = { env: { tod: 'noon' } };
+  if (process.argv.includes('--weekend')) globalThis.__game.weekday = 6;
   const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
   await traffic.readySignals;

@@ -229,6 +229,10 @@ const {
   const seoulSub = ['남대문국밥', '부산 돼지국밥', 'l', 500, 500];
 
   assert.ok(rankSearchMatch(busanCity, '부산', 325) < rankSearchMatch(busanTower, '부산', 325));
+  const palace = ['광화문, 경복궁', '종로구', 'l'];
+  assert.ok(rankSearchMatch(palace, '광화문', 16) < rankSearchMatch(['광화문 교보빌딩'], '광화문', 15));
+  assert.ok(rankSearchMatch(palace, '광화문', 16) < rankSearchMatch(['광화문,을지로 도심 나이트 서킷'], '광화문', 14));
+  assert.ok(rankSearchMatch(['경복궁'], '경복궁', 17) < rankSearchMatch(palace, '경복궁', 16));
   assert.ok(rankSearchMatch(busanTower, '부산', 325) < rankSearchMatch(busanSta, '부산', 325));
   assert.ok(rankSearchMatch(busanSta, '부산', 325) < rankSearchMatch(seoulSub, '부산', 0.7));
 
@@ -284,11 +288,28 @@ const {
           { n: '제주국제공항', s: '제주특별자치도', c: 'l', x: -40000, z: 450000 },
           { n: '신림역', s: '2호선', c: 's', x: -4200, z: 9100 },
           { n: '종로', s: '종로구', c: 'l', x: 600, z: -400 },
+          { n: '관광안내소', s: '북문', c: 'l', x: 150, z: 100 },
+          { n: '관광 안내소', s: '북문 중복', c: 'l', x: 160, z: 120 },
+          { n: '관광안내소', s: '남문', c: 'l', x: 150, z: 3500 },
         ],
         ext: (a, o, n) => [buildNaverMapUrl(a, o), buildKakaoMapUrl(a, o, n)],
         mk: matchKorean,
       },
     });
+
+    const picks = [];
+    mgr.openModal('관광안내소', dest => picks.push(dest));
+    assert.match(ls.innerHTML, /북문/);
+    assert.doesNotMatch(ls.innerHTML, /북문 중복/);
+    assert.match(ls.innerHTML, /남문/);
+    inp.onkeydown({ key: 'Enter', preventDefault() {} });
+    assert.equal(mgr.open, false);
+    assert.deepEqual(picks, [{ label: '관광안내소', x: 150, z: 100 }]);
+    mgr.openModal('부산', dest => picks.push(dest));
+    mgr.close();
+    mgr.close();
+    assert.deepEqual(picks.slice(1), [null], 'cancelling resolves the destination once');
+    assert.equal(teleports.length, 0, 'picking a route never teleports the player');
 
     for (const [query, expectedLabel] of [
       ['busan', '부산'],
@@ -305,6 +326,7 @@ const {
       const res = await mgr.teleportByInput(query);
       assert.equal(res.ok, true, `teleportByInput(${query}) ok`);
       assert.equal(res.label, expectedLabel, `teleportByInput(${query}) -> ${expectedLabel}`);
+      assert.equal(teleports.at(-1).label, expectedLabel, 'normal search still teleports');
     }
     console.log('[PASS] Nationwide search: mixed choseong, multi-token, romanized English & ranking');
   } finally {

@@ -308,6 +308,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     for (let i = 0; i < L.length; i += 2) { const gx = L[i], gz = L[i + 1], cx = Math.max(gx * S, Math.min(px, gx * S + S)), cz = Math.max(gz * S, Math.min(pz, gz * S + S)); if ((cx - px) ** 2 + (cz - pz) ** 2 < R * R) o.push(gx + '_' + gz); }
     return o;
   };
+  let activeRail;
   const northRail = () => window.__game?.streamer?.korea?.north;
   const ktiles = (px, pz) => {
     const kp = northRail(), tiles = near(D.k, 16000, px, pz);
@@ -331,7 +332,11 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       for (let i = 0; i < a.length; i += 3) { x += a[i]; z += a[i + 1]; s += a[i + 2]; p.push([x / 10, z / 10, (s >> 2) / 10, s & 3]); if (!near && (x / 10 - px) ** 2 + (z / 10 - pz) ** 2 < R * R) near = true; }
       if (near) {
         const q = tileApproach(cls,p);
-        if (q.length > 1) { q.kr = 1; out.push([cls,q]); }
+        if (q.length > 1) {
+          q.kr = 1;
+          if (cls === 1 && k.startsWith('kp:')) q.kpTram = true;
+          out.push([cls,q]);
+        }
       }
     }
     return out;
@@ -359,7 +364,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
   function* buildGen(px, pz) {
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
-    const newProbes = [], newTrk = [], newPlat = [], newCross = []; kG.clear();
+    const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = []; kG.clear();
     const nTG = new Map(), nPier = [], nSG = new Map(), nSlab = [];
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
@@ -427,6 +432,12 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           const ya = i ? S[i - 1][2] : g[i], yb = j + 1 < S.length ? S[j + 1][2] : g[j], d0 = S[i][4], d1 = S[j][4] || d0 + 1;
           for (let k = i; k <= j; k++) S[k][2] = Math.max(ya + (yb - ya) * (S[k][4] - d0) / (d1 - d0 || 1), g[k] + S[k][5]);
           i = j;
+        }
+        if (p.kpTram) {
+          // Embedded street tracks run near asphalt grade. Share these
+          // final samples with the tram wheels and overhead contact wire.
+          for (let i=0;i<S.length;i++) if (S[i][3]!==1) S[i][2]=g[i]-.31;
+          newTrams.push(S);
         }
         for (const s of S) { const kk = Math.floor(s[0] / 20) + ',' + Math.floor(s[1] / 20); (kG.get(kk) || kG.set(kk, []).get(kk)).push(s); }
         if (cls === 0) newTrk.push(airportRun(S).map(s => [s[0], s[1], s[2]]));
@@ -498,7 +509,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           }
         }
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
-        W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
+        if (!p.kpTram) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
       }
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
       //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
@@ -646,6 +657,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
     clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
+    northRail()?.tramTracks?.(newTrams, px, pz);
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); TR?.setCrossings?.(newCross); });
     if (I.length) {
@@ -689,6 +701,8 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     trackNear(x, z, r) { return gridNear(tG, x, z, r); },
     // [BLDG-A] V77 a drawn bridge (viaduct) track point within r m (at most 20) of (x, z), or null
     deckNear(x, z, r) { return gridNear(tG, x, z, r, 1); },
+    // drawn bridge (viaduct) track points [x, z, rail y, 1] with a 20 m cell in the box (x0, z0) to (x1, z1) (viaduct-lights.js)
+    decks(x0, z0, x1, z1) { const out = []; for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of tG.get(gx + ',' + gz) || []) if (s[3]) out.push(s); return out; },
     // [BLDG-A] V80 ground track segments [ax, az, bx, bz] (world x, z; states 0 and 2, no bridges) with a 20 m cell in the box (x0, z0)
     //   to (x1, z1); version: a new number each time the near track is rebuilt (the player moved on), for layers that cache by it
     segs(x0, z0, x1, z1) { const out = new Set(); for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of sG.get(gx + ',' + gz) || []) out.add(s); return [...out]; },
@@ -715,13 +729,19 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
         low = light; R = low ? 750 : 1500;
         gen = null; key = '';
       }
+      if (activeRail !== northRail()) {
+        activeRail = northRail();
+        for (const t of KT.keys()) if (t.startsWith('kp:')) KT.delete(t);
+        dirty = 1; gen = null; key = '';
+      }
       if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       const kt = ktiles(px, pz);
       for (const t of kt) if (!KT.has(t)) {
         KT.set(t, null);
-        const data = t.startsWith('kp:') ? northRail().rail(t.slice(3))
+        const source = t.startsWith('kp:') && activeRail;
+        const data = source ? source.rail(t.slice(3))
           : fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null);
-        data.then(j => { if (j && KT.has(t)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
+        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
       }
       // 멀어진 전국 타일은 버린다(메모리)
       if (KT.size > kt.length + 2) for (const t of KT.keys()) if (!kt.includes(t)) KT.delete(t);

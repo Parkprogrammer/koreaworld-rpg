@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // 자동 주행(Z) 점검: 플레이어 차가 실제 청크 차도 안에서, 차로 가운데로, 신호를 지키고, 다른 차와 겹치지 않고 목적지까지 간다.
 // Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름(쉼표로 여러 곳), AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
 // 차량 물리는 src/fleet/index.js updateGroundVehicle의 지상 주행 식을 그대로 옮겨 쓴다(경사,건물 충돌 제외).
@@ -5,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createAutopilot, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, alleyStop, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -15,6 +16,17 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+// 골목에서 세 번에 나눠 돌 때 보통 제동과 장애물 앞 긴급제동을 구분한다.
+for (const dt of [1/60, 1/30, .1]) {
+  const v = 2.2, brake = 16;
+  const { distance, pedal } = alleyStop(v, dt, brake, false);
+  const decel = brake * 1.4 * pedal;
+  assert.ok(decel > 0 && decel <= 4);
+  assert.ok(distance >= v * dt + v * v / (2 * decel) - 1e-6);
+  assert.equal(alleyStop(v, dt, brake, true).pedal, 1);
+  assert.equal(alleyStop(-v, dt, brake, true).pedal, 0);
+}
 
 // 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.
 {
@@ -153,12 +165,16 @@ try {
   await traffic.readySignals;
   const G = traffic.graph;
   const spec = FleetSpecs.sedan_c;
-  // 출발지 이름, 목적지 방향(m). CI는 앞 6곳, AP_ALL=1이면 10곳.
+  // 출발지 이름, 목적지 방향(m). PR과 야간은 큰길과 골목 진입·출발, 기본 6곳, AP_ALL=1이면 10곳.
   // 다섯째 값 'in'은 목적지가 골목 안(큰길에서 50 m 넘게), 'out'은 골목 안에서 출발.
   const all = [['강남역', [4377, 7606], 1200, 1500], ['신촌', 1300, -700], ['종로3가', 1800, 300], ['광화문', -900, 1700], ['골목 도착', [4377, 7606], 900, 700, 'in'], ['골목 출발', 'place:신촌', 900, -400, 'out'],
     ['서울대입구', 1400, -900], ['여의도', 1500, 900], ['잠실', -1600, 600], ['사당', -1200, -1100]]
     .map(t => t.length === 3 ? [t[0], place(t[0]), t[1], t[2]] : typeof t[1] === 'string' ? [t[0], place(t[1].slice(6)), ...t.slice(2)] : t);
-  const trips = all.filter(t => process.env.AP_ONLY ? process.env.AP_ONLY.split(',').includes(t[0]) : process.env.AP_ALL || all.indexOf(t) < 6);
+  const only = process.env.AP_ONLY?.split(',');
+  const sample = !only && !process.env.AP_ALL && sampled;
+  const trips = all.filter((t, i) => only ? only.includes(t[0]) :
+    sample ? i === 0 || t[4] === 'in' || t[4] === 'out' : process.env.AP_ALL || i < 6);
+  if (sample) assert.equal(trips.length, 3, 'main road and both alley directions');
   // 큰길(교통 그래프 c0..2)에서 minD..minD+80 m 떨어진 골목(c3,c4) 꼭짓점 중 (cx, cz)에 가장 가까운 것: [x, z, 방향x, 방향z]
   const alleyPoint = (cx, cz, minD) => {
     const X = traffic.apm.X, C = [];

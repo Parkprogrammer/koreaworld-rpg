@@ -22,12 +22,36 @@ export function make(THREE) {
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
   const polyD = (x, z, P) => { if (inPoly(x, z, P)) return 0; let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) d = Mmin(d, segD(x, z, P[j][0], P[j][1], P[i][0], P[i][1])); return d; };
   // e: 히어로 항목({ x, z, ry, scale, coll: [{ pts: [[lx, lz]], h }] }), meshes: nearGroup 자식 메시(행렬 = 그룹 좌표)
-  function prepare(e, meshes) {
+  // prepare in steps (a generator yields between meshes and every 256 pieces), so the landmark manager can spread a hanok village fit
+  // over frames (130 to 190 ms in one task at Gyeongju on a fast laptop); prepare runs it to the end, same result
+  function prepare(e, meshes) { const it = prepareSteps(e, meshes); let r; while (!(r = it.next()).done); return r.value; }
+  function* prepareSteps(e, meshes) {
     if (e.fitProps) return prepareProps(e, meshes);
     const coll = (e.coll || []).filter(c => c && !Array.isArray(c) && c.pts?.length >= 3);
     if (coll.length < 2) return null;
     const nb = coll.length, base = new Float64Array(nb).fill(Infinity), anyLow = new Float64Array(nb).fill(Infinity), V = new THREE.Vector3();
     const parts = [];
+    // Piece to house: the first polygon (by index) with the smallest polyD, as a plain scan over all polygons gives. Palaces have
+    //   hundreds of polygons and thousands of pieces (a 3 s freeze at Gyeongbokgung on a fast laptop). The distance to a polygon's
+    //   bounding box is a lower bound of polyD, so only polygons whose box is no farther than the best distance so far are measured,
+    //   still in index order with the same strict comparison: same answer, same floats.
+    const bx0 = new Float64Array(nb), bx1 = new Float64Array(nb), bz0 = new Float64Array(nb), bz1 = new Float64Array(nb), lb = new Float64Array(nb);
+    coll.forEach((c, b) => { let a = Infinity, A = -Infinity, q = Infinity, Q = -Infinity; for (const [x, z] of c.pts) { if (x < a) a = x; if (x > A) A = x; if (z < q) q = z; if (z > Q) Q = z; } bx0[b] = a; bx1[b] = A; bz0[b] = q; bz1[b] = Q; });
+    const nearestPoly = (cx, cz) => {
+      let b0 = 0, l0 = Infinity;
+      for (let b = 0; b < nb; b++) {
+        const dx = Math.max(bx0[b] - cx, 0, cx - bx1[b]), dz = Math.max(bz0[b] - cz, 0, cz - bz1[b]), l = Math.sqrt(dx * dx + dz * dz) * (1 - 1e-9) - 1e-6;
+        lb[b] = l; if (l < l0) { l0 = l; b0 = b; }
+      }
+      let U = polyD(cx, cz, coll[b0].pts), best = 0, bd = Infinity;
+      for (let b = 0; b < nb; b++) {
+        if (!(lb[b] <= U)) continue;
+        const d = polyD(cx, cz, coll[b].pts);
+        if (d < bd) { bd = d; best = b; if (d === 0) break; }
+        if (d < U) U = d;
+      }
+      return best;
+    };
     for (const o of meshes) {
       const g = o.geometry, pa = g?.attributes?.position; if (!pa) continue;
       o.updateMatrix();
@@ -49,10 +73,12 @@ export function make(THREE) {
       for (let i = 0; i < n; i++) { const r = root(i); let s = sums.get(r); if (!s) sums.set(r, s = [0, 0, 0, sums.size]); s[0] += gp[i * 3]; s[1] += gp[i * 3 + 2]; s[2]++; cid[i] = s[3]; }
       // 조각 → 집: 가운데가 든 다각형, 아니면 가장 가까운 다각형
       const own = new Int32Array(sums.size);
-      for (const [, s] of sums) { const cx = s[0] / s[2], cz = s[1] / s[2]; let best = 0, bd = Infinity; for (let b = 0; b < nb; b++) { const d = polyD(cx, cz, coll[b].pts); if (d < bd) { bd = d; best = b; if (d === 0) break; } } own[s[3]] = best; }
+      let np = 0;
+      for (const [, s] of sums) { own[s[3]] = nearestPoly(s[0] / s[2], s[1] / s[2]); if ((++np & 255) === 0) yield; }
       for (let i = 0; i < n; i++) { const b = own[cid[i]], y = gp[i * 3 + 1]; if (y < anyLow[b]) anyLow[b] = y; if (y < base[b] && inPoly(gp[i * 3], gp[i * 3 + 2], coll[b].pts)) base[b] = y; }
       const arr = new Float32Array(orig);
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      yield;
       parts.push({ g, arr, orig, dv, own, cid, n, ...(e.fitTilt ? { gxz: Float32Array.from({ length: n * 2 }, (_, k) => gp[(k >> 1) * 3 + (k & 1 ? 2 : 0)]) } : {}) });
     }
     for (let b = 0; b < nb; b++) if (base[b] === Infinity) base[b] = anyLow[b];
@@ -180,5 +206,5 @@ export function make(THREE) {
     else if (fps) F.coll.forEach((c, b) => { const fp = fps[e.coll.indexOf(c)]; if (fp) fp.top = baseY + (c.h ?? e.h) + F.delta[b] * s; });
     return true;
   }
-  return { prepare, lowGround, fitPlane };
+  return { prepare, prepareSteps, lowGround, fitPlane };
 }
