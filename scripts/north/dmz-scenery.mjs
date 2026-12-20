@@ -177,6 +177,38 @@ function boulder(m,r,x,z,w,h,y=-.12) {
     }
   }
 }
+// The dry, arching heads stand above the leaves. Separate awns leave
+// slits of sky between them. Keep widths above the two cm packing grid.
+function panicle(m,u,v,k,angle,col){
+  const lean=angle*.77-.44;
+  const x=cos(lean),z=sin(lean);
+  const h=Math.min(k,.98),length=.36*h;
+  const root=[u,-.11,v],joint=[u+.119*x,k-length,v+.119*z];
+  const stalk=tint(col,.87);
+  for(let i=0;i<2;i++){
+    const a=lean+i*PI/2,dx=.017*cos(a),dz=.017*sin(a);
+    const edge=(p,s)=>[p[0]+dx*s,p[1],p[2]+dz*s];
+    m.face(edge(root,1),edge(root,-1),edge(joint,-1),edge(joint,1),stalk);
+  }
+  const point=t=>{
+    const d=h*t*(.1+.16*t);
+    return [joint[0]+d*x,joint[1]+length*t*(1.49-.49*t),joint[2]+d*z];
+  };
+  const base=point(0),mid=point(.56),tip=point(1.06);
+  m.tri([base[0]-.019*z,base[1],base[2]+.019*x],
+    [base[0]+.019*z,base[1],base[2]-.019*x],mid,stalk);
+  m.tri([mid[0]-.016*z,mid[1]-.027,mid[2]+.016*x],
+    [mid[0]+.016*z,mid[1]-.027,mid[2]-.016*x],tip,0xc4a771);
+  for(let i=0;i<10;i++) {
+    const t=i*.081,side=i%2?1:-1,a=lean+i*2.4;
+    const p=point(t),q=point(t+.23+.09*(1-t));
+    const d=side*h*(.12-.079*t),dx=.019*cos(a),dz=.019*sin(a);
+    const offset=t<.52?.034:.009;
+    m.tri([p[0]-dx,p[1]-.012,p[2]-dz],[p[0]+dx,p[1]+.026,p[2]+dz],
+      [q[0]-z*d,q[1]-offset,q[2]+x*d],i%3===0?0xb79763:i%2?0xd0b077:0xe0c28b);
+  }
+}
+
 function reedBed(m,r,x,z,w,d,h=1.42) {
   const count=Math.ceil(w*d*(m.near?1.6:.205));
   m.turf(()=>{
@@ -213,7 +245,10 @@ function reedBed(m,r,x,z,w,d,h=1.42) {
       for(let i=0;i<(m.near?4:2);i++) {
         const t=angle+i*2.31,dx=sin(t),dz=cos(t),s=m.near ? .03 : .144;
         const a=[u+dz*s,-.12,v-dx*s],b=[u-dz*s,-.12,v+dx*s],p=[u+dx*.35,k*(.46+r()*.3),v+dz*.35];
+        // Use one low basal blade and three folded leaves. Reuse the
+        // saved faces for the seed heads without shifting later props.
         if(!m.near) m.tri(a,b,p,col);
+        else if(i===3)m.tri(a,b,mix([u,0,v],p,.61),tint(col,.87));
         else {
           const c=mix(a,p,.53),d=mix(b,p,.53);
           c[1]+=.125*k;d[1]+=.125*k;
@@ -222,13 +257,7 @@ function reedBed(m,r,x,z,w,d,h=1.42) {
         }
       }
       if(!m.near || j%4)continue;
-      const base=[u,-.11,v],top=[u+.11,k,v+.22];
-      m.beam(base,top,.021,0xae8f57,3);
-      for(let i=-1;i<2;i++) {
-        const a=mix(base,top,.78+.05*i), b=mix(base,top,1.05+.061*i);
-        b[0]+=.116+.05*i; b[2]+=.033*i;
-        m.tri([a[0]-.045,a[1],a[2]],[a[0]+.05,a[1],a[2]+.047],b,0xdec38b);
-      }
+      panicle(m,u,v,k,angle,col);
     }
   });
 }

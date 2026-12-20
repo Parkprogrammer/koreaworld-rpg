@@ -96,6 +96,16 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
+
+`옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
+
+Search for `Okryu Restaurant` and follow the pavement in front of the entrance to the side road on Okryu Street. The officer gestures between 07:00 and 18:30 game time unless there is a storm. Perceived temperature selects a white jacket, a blue jacket or a winter coat with a heavy collar. With reduced motion enabled the baton stays lowered.
+
+[당시 거리 사진](NORTH_PHOTOS.md#okryu-traffic)을 참고해 창작한 익명 인물이다. 사진에 나온 차도에서 보도로 자리를 옮겼다. 위치와 등장 시간, 동작 순서는 연출이다. 실제 근무 현황을 나타내지 않으며 차의 주행이나 신호 체계를 바꾸지 않는다. 남한 주민 정보나 통계에 등록되지 않는다.
+
+The anonymous figure is based on [period street photographs](NORTH_PHOTOS.md#okryu-traffic). The game moves the officer from the roadway to the pavement. The location, schedule and sequence are illustrative. They convey no current staffing information and have no effect on driving, traffic lights or South Korean population records.
+
 ### 만수대분수공원의 기념사진 / A wedding portrait in Mansudae Fountain Park
 
 `만수대분수공원`을 검색하면 만수대예술극장 앞의 낮은 산책로에서 시작한다. 비나 눈이 오지 않는 낮에는 석폭포 앞에서 기념사진을 찍는 신혼부부와 하객이 보인다. 신부의 연두색 저고리와 진분홍 치마, 고름과 치맛단을 가까이서 볼 수 있다. 사진사가 카메라를 내릴 때 사람들이 잠시 옆을 본다. 동작 줄이기를 켜면 촬영 자세를 유지한다.
@@ -282,6 +292,7 @@ python "$tools/cycles.py"
 node "$tools/models.mjs"
 node "$tools/park-portrait.mjs"
 node "$tools/stop-passengers.mjs"
+node "$tools/okryu-signal.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"

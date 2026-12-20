@@ -113,6 +113,7 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | --- | --- |
 | 철망과 경고판, 임진각 부근의 초소 / Mesh, warning sign and booth near Imjingak | [1](https://commons.wikimedia.org/?curid=56335749), [2](https://commons.wikimedia.org/?curid=24521572) |
 | 마른 갈대와 산비탈의 수풀 / Dry reeds and hillside vegetation | [1](https://commons.wikimedia.org/?curid=36997233), [2](https://commons.wikimedia.org/?curid=150323188), [3](https://commons.wikimedia.org/?curid=150324504) |
+| 갈대 이삭의 휨과 작은 가지 사이의 틈, 식물 형태 참고 / Curved reed panicles and gaps between branches, botanical references only | [1](https://commons.wikimedia.org/?curid=39094537), [2](https://commons.wikimedia.org/?curid=57140087), [3](https://commons.wikimedia.org/?curid=73640694) |
 | 두루미의 검은 목과 흰 뒷목, 먹이 찾는 자세 / Black throat, white nape and foraging | [1](https://commons.wikimedia.org/?curid=88964465), [2](https://commons.wikimedia.org/?curid=144209821), [3](https://commons.wikimedia.org/?curid=63266486), [4](https://commons.wikimedia.org/?curid=19059007), [5](https://commons.wikimedia.org/?curid=109826775), [6](https://commons.wikimedia.org/?curid=109826777) |
 | 두루미의 날개깃과 비행 중 뻗은 다리 / White primaries, dark secondaries and trailing legs | [1](https://commons.wikimedia.org/?curid=157261866), [2](https://commons.wikimedia.org/?curid=157261297), [3](https://commons.wikimedia.org/?curid=157259558) |
 | 재두루미의 연회색 날개와 붉은 얼굴 / Silvery wing coverts and red facial patch | [1](https://commons.wikimedia.org/?curid=117866459), [2](https://commons.wikimedia.org/?curid=177431379), [3](https://commons.wikimedia.org/?curid=44289635) |
@@ -162,3 +163,20 @@ OpenStreetMap supplies the [park outline](https://www.openstreetmap.org/way/5943
 [2010년의 대기줄](https://commons.wikimedia.org/?curid=31638692)과 [2011년 높은 곳에서 본 줄](https://commons.wikimedia.org/?curid=24690197)을 대조했다. 사람들이 길을 따라 서 있는 모습, 밝은 셔츠와 짙은 하의, 가방을 참고했다. [전차 옆 보행자](https://commons.wikimedia.org/?curid=10423510)와 [차창에 비친 복장](https://commons.wikimedia.org/?curid=25169939)도 보았다. 차양의 풍경화와 기둥은 [정면](https://commons.wikimedia.org/?curid=31721003)과 [모퉁이](https://commons.wikimedia.org/?curid=179205627) 사진을 참고했다. 긴 줄은 통행에 지장이 없도록 정류소 한 곳에 두세 명으로 줄였다. 신문과 소포, 손동작과 겨울옷은 창작했다. 신문에는 실제 기사가 없다.
 
 The two views of bus queues show people lined up along the kerb, light shirts, darker trousers and skirts, and bags. The two tram photographs provide additional views of clothing. The final two photographs show the landscape panels and canopy posts. Two or three fictional passengers stand in for a longer line so that the path stays open. The paper, parcel, gestures and cold weather variants are original. The newspaper carries no real text.
+
+<a id="okryu-traffic"></a>
+
+### 옥류관 앞의 수신호 / Hand signals outside Okryu Restaurant
+
+2017년 옥류관 앞 사진에서 흰 상의와 긴 남색 바지, 모자, 어깨 장식과 신호봉을 확인했다. 다른 사진에서는 푸른 제복과 겨울 외투, 장갑과 신호 동작을 참고했다. [옥류거리](https://www.openstreetmap.org/way/23715226)와 [골목](https://www.openstreetmap.org/way/1105574676)이 만나는 곳 옆의 게임 보도에 세웠다.
+
+The 2017 photograph outside the restaurant shows a white jacket, dark trousers, a peaked cap, shoulder boards and a red baton. Other photographs inform the cold weather clothing and gestures. The exact pavement position at the junction is an estimate. The game uses an original figure with a plain cap disk and no identifying marks.
+
+| 관찰 항목 / Observation | 사진 / Photograph |
+| --- | --- |
+| 옥류관 옆 흰 제복과 모자, 선글라스와 대각선 가죽띠 / White jacket and cap, sunglasses and cross belt at Okryu Restaurant | [Commons 62530931](https://commons.wikimedia.org/?curid=62530931) |
+| 푸른 제복과 어깨 장식, 완장 / Blue uniform, shoulder boards and armband | [Commons 47776346](https://commons.wikimedia.org/?curid=47776346) |
+| 겨울 옷깃과 소매 / Winter collar and cuffs | [Commons 31721005](https://commons.wikimedia.org/?curid=31721005) |
+| 신호봉을 들어 올린 자세 / Raised baton | [Commons 57298497](https://commons.wikimedia.org/?curid=57298497) |
+| 팔을 뻗은 자세 / Extended arm | [Commons 57298493](https://commons.wikimedia.org/?curid=57298493) |
+| 도로 가장자리 보도에서의 자세 / Posture on the pavement beside a road | [Commons 21298460](https://commons.wikimedia.org/?curid=21298460) |

@@ -10,6 +10,9 @@ import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient
 import * as land from '../../public/app-ext/north-land.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { verifyShelters } from './verify-stops.mjs';
+import { paintedCrossings } from '../../public/npc/crosswalk.js';
+import { tactileEnd } from '../../public/props-ext/road-covers.js';
+import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
@@ -421,6 +424,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
+    if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
@@ -483,6 +487,7 @@ assert.equal(sites.goeup.footprintEstimated,true);
 assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 assert(!requests.includes('north/stop-passengers.bin'));
+assert(!requests.includes('north/okryu-signal.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
@@ -1099,6 +1104,59 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='okryugwan'){
+    // Sample the rendered pavement, not the map centreline. The officer
+    // must neither stand on the carriageway nor block the arrival point.
+    const px=p.x-42.4,pz=p.z-35.57;
+    const sampler=await streetSampler(w,manifest,[[px,pz]]);
+    const road=sampler.collider;
+    for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+      const u=px+i*.09,v=pz+j*.09;
+      assert.equal(road.kindAt(u,v),2,'Okryu signal off sidewalk');
+      assert(Math.abs(sampler.surfaceAt(u,v)-14.86)<.02);
+    }
+    // Keep the landing and both types of tactile blocks clear. Include
+    // the approach on the far side, even when furniture hasn't streamed.
+    const marks=paintedCrossings(road.hasRoad(Math.floor(px/500),Math.floor(pz/500)));
+    let step,pads=0;
+    do step=marks.next();while(!step.done);
+    const paved=(u,v)=>road.kindAt(u,v)===2?road.sidewalkAt(u,v):null;
+    for(const bar of step.value||[])for(const dir of [-1,1]){
+      if(Math.hypot(bar.x-px,bar.z-pz)>20)continue;
+      for(const [u,v,,a,,l,b] of tactileEnd(bar,dir,paved)||[]){
+        const dx=px-u,dz=pz-v,c=Math.cos(a),s=Math.sin(a);
+        const across=Math.max(0,Math.abs(dx*c-dz*s)-l/2);
+        const along=Math.max(0,Math.abs(dx*s+dz*c)-b/2);
+        assert(Math.hypot(across,along)>1.2,'Leave the guidance strip clear');
+        pads++;
+      }
+    }
+    assert(pads>=2);
+    assert(!nearby.push({x:px,z:pz},.39,15.2));
+    collider.sidewalkAt=road.sidewalkAt.bind(road);
+    const name='KP Okryu signal';
+    for(let i=0;i<80&&!scene.getObjectByName(name);i++){
+      await new Promise(done=>setTimeout(done,10));
+      local.update({x,z},new Map(),collider);
+    }
+    const officer=scene.getObjectByName(name);
+    assert(officer?.visible&&requests.includes('north/okryu-signal.bin'));
+    assert(Math.abs(officer.position.y-sampler.surfaceAt(px,pz))<.01);
+    const solid=()=>{
+      const c=new ChunkCollider();
+      c.addExtra(boxes);
+      assert(!c.push({x,z},.35,y+.5));
+      return c.push({x:px,z:pz},.33,15.22);
+    };
+    assert(solid());
+    displayHour=21;
+    local.update({x,z},new Map(),collider);
+    assert(!solid()&&!officer.visible);
+    displayHour=12;
+    local.update({x,z},new Map(),collider);
+    assert(solid()&&officer.visible);
+    delete collider.sidewalkAt;
+  }
   // Keep the rental stands on their own raised slabs. The two gates
   // on each small bay line up across the aisle between the bike banks.
   if(p.pack==='kwangbok-bikes'){
