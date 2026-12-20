@@ -557,7 +557,7 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res) {
       const f = await p.evaluate(() => window.__game.worldFrames);
       await Promise.all([p.waitForTimeout(3000), p.waitForFunction(start =>
         window.__game.worldFrames > start && window.__game.keys.has('KeyW'), f, { polling: 250, timeout: 30000 })]);
-      log('walk frames', f, await p.evaluate(() => window.__game.worldFrames));
+      console.log('[walk] frames', f, await p.evaluate(() => window.__game.worldFrames));
     } finally { await p.keyboard.up('KeyW'); }
     await sample('poss-walk');
     // Exercise both the first-play guide and the wish that follows it.
