@@ -19,6 +19,11 @@ assert.deepEqual(splitChecks(plan(['public/app-ext/skyline-light.js'])), []);
 assert.deepEqual(splitChecks(plan(['src/main.js'])), ['render','flight','ui','remaining']);
 assert.deepEqual(splitChecks({ render:true, flight:true, selected:new Map([['autopilot-drive.mjs',1]]) }), ['render','flight']);
 assert.deepEqual(splitChecks({ ui:true, selected:new Map(Array.from({length:100},(_,i)=>[i+'.mjs',1])) }), ['ui','remaining']);
+for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
+  'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
+  // Isolate the dynamic rule from the separate literal-path scan.
+  assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
+}
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
 assert.ok(searchBody.ui && searchBody.selected.has('search.mjs') && searchBody.selected.has('search-teleport.mjs'));
