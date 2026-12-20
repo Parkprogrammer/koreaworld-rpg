@@ -755,16 +755,17 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         if(actor||pending)clear();
         return;
       }
-      if(actor)return actor.update(pos,light);
+      if(actor?.update)return actor.update(pos,light);
       const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
       if(h<open||h>=close||wx==='storm'||(dry&&(wx==='rain'||wx==='snow'))){
-        if(pending)clear();
+        if(pending||actor)clear();
         return;
       }
-      if(pending || sharedFile?.loading || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
+      if(actor||pending || sharedFile?.loading || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
       const job=pending=new AbortController();
       if(sharedFile)sharedFile.loading=job;
-      Promise.all([loadHeritage(moduleName),sharedFile?.bytes??file(fileName,job.signal).then(restoreFigure)])
+      const data=sharedFile?.bytes??(fileName&&file(fileName,job.signal).then(restoreFigure));
+      Promise.all([loadHeritage(moduleName),data])
         .then(([module,bytes])=>{
           if(job!==pending || signal.aborted)return;
           actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z,spot});
@@ -779,8 +780,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(pending===job)pending=null;
         });
     }
-    return {watch,clear};
+    return {watch,clear,get frame(){return actor?.frame;}};
   }
+  const plaza=streetFigure('pohangPlaza',p=>[p.x,p.z],
+    'north-plaza.js',null,'plazaCyclists',6.5,19,true);
   const fair=streetFigure('electronicsHall',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
@@ -863,6 +866,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     vehicles?.frame(now,pos,light);
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
+    plaza?.frame?.(now,pos,light);
   }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -951,6 +955,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      plaza?.clear();
       fair?.clear();
       garden?.clear();
       corner?.clear();
@@ -980,7 +985,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       }
     },
     tramTracks,
-    get vehicles() { return bus||cycles?fleet:vehicles; },
+    get vehicles() { return bus||cycles||plaza?.frame?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
@@ -1020,6 +1025,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       shelters?.watch(pos,light);
+      plaza?.watch(pos,light,collider);
       fair?.watch(pos,light,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
