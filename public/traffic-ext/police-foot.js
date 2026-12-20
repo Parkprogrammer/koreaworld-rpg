@@ -181,9 +181,12 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           o.v = 0;
         }
       } else if (carOk) {
-        // 순찰차로 돌아가 탄다
-        gx = cm[4]; gz = cm[6]; spd = lvl ? RUN : WALK * 1.5;
-        if (hypot(gx - o.x, gz - o.z) < (ag.wid || 1.9) / 2 + 0.9) { remove(o); continue; }
+        // 긴 추격 뒤 멀리 주차한 순찰차까지 뛰어간다. 수배가 풀리면
+        // 마지막 8 m는 걷도록 차에 가까워지면서 속도를 줄인다.
+        gx = cm[4]; gz = cm[6];
+        const distance = hypot(gx - o.x, gz - o.z);
+        if (distance < (ag.wid || 1.9) / 2 + 0.9) { remove(o); continue; }
+        spd = lvl ? RUN : min(RUN, WALK * 1.5 + max(0, distance - 8) * .4);
       } else {
         // 탈 차가 없으면 걸어서 물러나고 보이지 않을 때 사라진다
         gx = o.x + sin(o.yaw) * 10; gz = o.z + cos(o.yaw) * 10; spd = WALK;
