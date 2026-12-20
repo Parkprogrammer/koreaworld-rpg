@@ -176,6 +176,24 @@ Turn left on the first terrace of the eastern post and follow the outside stairs
 
 On the eastern path a long-tailed goral browses on a ledge. Approach and watch it raise its head, turn and flick its ears. Its model loads only near the fictional eastern post. The encounter is illustrative and gives no information about real sightings or population size.
 
+### 다섯 가지 환경음 / Five soundscapes
+
+설정에서 `도시 거리 소리`를 켜고 걸어 보자. 기본값은 꺼짐이다.
+
+* 평양역, 중앙광장, 옥류관 근처에서는 멀리 차가 지나가고 여러 목소리가 섞인다. 밤이 되면 거리가 조용해진다.
+* 만수대분수공원 석폭포 앞에서 시선을 좌우로 돌리면 물소리가 나는 쪽이 바뀐다. 원산 해상산책로에서는 길이 휘어지는 곳에서도 가까운 방파제 쪽에서 파도가 부서진다.
+* 서부와 중부의 가상 초소 주변에는 갈대가 스치는 소리가 난다. 동부 초소에 가면 소나무 사이로 바람이 분다. 눈이 오면 바람 소리가 작아진다.
+
+Switch on `City street sounds` in Settings. It is off by default.
+
+* Walk near Pyongyang Station, the central square or Okryu Restaurant for distant traffic and a murmur of voices. The streets quiet down at night.
+* Turn by the stone cascade in Mansudae Fountain Park to hear the water change sides. Follow the curved sea walk in Wonsan to hear waves break against the nearby seawall.
+* At the fictional western and central posts, wind rustles the reeds. At the eastern post it passes through the pines. The wind dies down in snow.
+
+현장 녹음이나 음성 대사 없이 게임에서 만든 합성음이다. 음색, 위치와 세기는 경관에 맞춘 연출이다. 인구나 통행량을 추정하는 데 쓰지 않는다. 남한 도시 목록과 분리해 북한을 방문하고 소리 설정을 켰을 때만 북한용 모듈을 불러온다. 한 번에 두 겹을 재생하고 장소를 떠나면 소리를 줄인 뒤 버퍼와의 연결을 끊는다.
+
+All sounds are synthesized, with no field recordings or dialogue. Timbre, placement and levels are artistic choices, independent of population or traffic estimates. The northern module loads only on a northern visit with sound enabled. It uses a separate set of sites, outside the South Korean city list. Two loops play together. They fade out and disconnect when you leave the area.
+
 ## 휴전선과 메모리 / Crossing and memory
 
 경계 가까이에서만 `dmz/`의 경관을 받는다. 철책은 지면의 높이를 따르며 길과 수면을 비운다. 북한 전용 지도와 초소는 기존 진입 동의를 거친다. 북쪽을 불러오기 전에는 북측 철책을 그리지 않는다. 화면에서 멀어진 경관은 지오메트리와 충돌 영역을 회수하고, 지대를 벗어나면 공용 무늬와 새의 동작 자료도 해제한다.
