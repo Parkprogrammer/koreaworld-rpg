@@ -41,6 +41,8 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 960, "height": 540}, reduced_motion="reduce")
     pg.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+    pg.on("request", lambda req: errors.append("Unexpected PC asset request: " + req.url)
+          if any(s in req.url for s in ("/tools/pc/", "/apps/unreal/", "/pc-ue/", "/out/pc/", "/pc-staging/", "/web-staging/", "/pc-native/", "/pc-export/")) else None)
     pg.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     t0 = time.time()
     if os.environ.get("BOOT_TRACE"):
