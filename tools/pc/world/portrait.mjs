@@ -122,24 +122,25 @@ export function faceRig(bind,values={},level='full',live=false) {
     hex(s('irisShade')<0?'#354555':'#9a7340'),abs(s('irisShade'))*.94);
   const size=(p.eyeSize??0)/2, gap=(p.eyeGap??0)/2, tilt=(p.eyeTilt??0)/2;
   const shape=(p.fs??1),nose=(p.ns??1);
-  const jaw=5*male+9*s('jaw')+[0,0,-4,5,2][shape];
-  const chin=9*s('chin')+[0,0,3,-2,-5][shape];
+  const jaw=6*male-1+9*s('jaw')+[0,0,-4,5,2][shape];
+  const chin=9*s('chin')+[0,0,3,-2,-5][shape]-4.8+3.1*male;
   const full=5*s('fullness')+[0,0,-1,1,3][shape];
   const cx=32+1.2*male+2.5*gap+3.0*s('gap');
   const rx=17.1-.8*male+1.25*size+2.15*s('eye');
-  const ht=6.15-.7*male+.8*size+1.38*s('eye')+((p.face??1)%3-1)*.38;
-  const corner=2.1+1.45*tilt+2.3*s('tilt')+(p.face===8?1:p.face===9?-1:0);
-  const irisR=6.64+.43*(p.irisSize??0)+.91*s('iris');
+  const ht=6.48-.8*male+.8*size+1.38*s('eye')+((p.face??1)%3-1)*.38;
+  const corner=1.5+1.45*tilt+2.3*s('tilt')+(p.face===8?1:p.face===9?-1:0);
+  const irisR=6.86+.43*(p.irisSize??0)+.91*s('iris');
   const length=4.2*s('noseLength'),turn=2.6*s('noseAngle');
   const noseW=12.9+1.5*male+2.4*s('alar');
-  const mouthY=-68.2-1.7*male-.25*length;
-  const mouthW=23+1.3*male+4.4*s('mouth');
+  const mouthY=-69.5-1.7*male-.25*length;
+  const mouthW=23.25+1.3*male+4.4*s('mouth');
   if (motion) Object.assign(motion,{centre:cx,mouth:mouthW});
   const lids={LidHalf:.5,Blink:1};
-  const lipSize=1.14+.32*s('lip');
+  const lipSize=1.22+.32*s('lip');
   const smile=.95+[0,.75,1.76,-.5,-1.2,1.1,.35,2,-1.9,-1][p.mouth??1]+4.4*s('smile');
-  const lineY=u=>mouthY+smile*u*u-(.44+.33*s('cupid'))*bell(u/.22)+.36*bell((abs(u)-.35)/.24);
-  const browY=u=>20.5+4*s('brow')-1.3*male+(4.7+3*s('arch')+
+  const lineY=u=>mouthY+smile*u*u-(.57+.33*s('cupid'))*bell(u/.22)+.55*bell((abs(u)-.35)/.24)
+    +.31*u-.58*bell((abs(u)-.79)/.17);
+  const browY=u=>19.7+4*s('brow')-1.3*male+(4.1+3*s('arch')+
     [0,0,-1.2,2.2,1.3,-.8][p.brow??1])*bell((u-.63)/.38)-4.4*pow(u,4);
   function dims(y) {
     const [w,front,mid,back]=section(y);
@@ -153,19 +154,24 @@ export function faceRig(bind,values={},level='full',live=false) {
     const socket=spot(x,y,cx,2,20,14);
     const cheek=spot(x,y,41,-26,30,27);
     const yn=y+length;
-    const bridge=bell(x/(10.4+male+2.75*s('bridge')))*bell((y+18+.53*length)/(34+.47*length));
-    const tip=spot(x,yn,0,-39+turn,11.3+1.2*male,11);
-    const wing=spot(x,yn,noseW,-44,6.4,6.5);
-    const groove=spot(x,yn,noseW*.69,-48+.4*turn,3.4,2.3);
-    const ridge=spot(x,yn,0,-47+.67*turn,4.5,6);
-    const philtrum=spot(x,y,3.9,-57-.63*length,2.8,7.2-.24*length);
+    const bridge=bell(x/(11.6+male+2.75*s('bridge')+3.6*bell(y/12)))*bell((y+18+.53*length)/(31+.47*length));
+    const tip=spot(x,yn,0,-39+turn,10.7+1.2*male,10.4);
+    const wing=spot(x,yn,noseW-.45,-44,6.5,7.1);
+    const groove=spot(x,yn,noseW*.69,-48+.4*turn,4.2,2.8);
+    const ridge=spot(x,yn,0,-47+.67*turn,5.3,6.9);
+    const philtrum=spot(x,y,4.1,-58-.63*length,3.2,7.2-.24*length);
     const lipBed=spot(x,y,0,mouthY,23,13);
-    return (3.3+male)*brow-3.58*socket+(4.2+full)*cheek
-      +(11.5+nose*1.8+4*s('bridge'))*bridge+(10.6+nose*1.6+4*s('tip'))*tip
-      +6.35*wing-2.4*groove+5.1*ridge+.95*philtrum+4.55*lipBed
-      -1.8*spot(x,y,0,mouthY-13,16,4.7)+(2.1+4.45*s('chinDepth'))*spot(x,y,0,-101,22,15)
-      -1.1*spot(x,yn,noseW+6-(yn+44)*.43,-53,3.6,15)
-      -1.4*spot(x,y,mouthW,mouthY+smile,3.8,5.2);
+    // Round the lower orbital rim into the cheek, preserving the shallow
+    // valley from the inner canthus to the side of the nose.
+    const orbit=spot(x,y,cx,-10,16,6);
+    const hollow=spot(x,y,cx-9,-11-.47*(x-cx+9),13,3.6);
+    return (3.8+male)*brow-4.38*socket+(5.56+full)*cheek
+      +(1.01+.39*s('underEye'))*orbit-.84*hollow
+      +(9.3+nose*1.74+4*s('bridge'))*bridge+(11.6+nose*1.6+4*s('tip'))*tip
+      +6.52*wing-1.69*groove+5.8*ridge+1.16*philtrum+5.18*lipBed
+      -2.03*spot(x,y,0,mouthY-13,15,5.4)+(2.8+4.45*s('chinDepth'))*spot(x,y,0,-99,22,15)
+      -1.34*spot(x,yn,noseW+5.4-(yn+44)*.45,-52,4.6,16)
+      -1.93*spot(x,y,mouthW,mouthY+smile,4.2,4.2);
   }
   function front(x,y,d=dims(y)) {
     const [w,f,m]=d;
@@ -174,12 +180,13 @@ export function faceRig(bind,values={},level='full',live=false) {
   const yOf=y=>y-chin*smooth((-y-67)/51);
   function colour(x,y) {
     const X=abs(x),yn=y+length;
-    const shade=.30*spot(X,y,cx,6,22,11)+.038*spot(X,y,cx,-9,19,7.1)
-      +.16*spot(X,yn,noseW,-47,9,4.2)+.3*spot(X,yn,6,-50,8,3)
+    const shade=.34*spot(X,y,cx,6,22,11)+.097*spot(X,y,cx-4,-9,19,7.1)
+      +.16*spot(X,yn,noseW,-47,9,4.2)+.26*spot(X,yn,6,-50,8,3.4)
       +.1*spot(X,y,mouthW,mouthY+smile,5,6)+.085*spot(X,y,0,mouthY-11,19,4)
       +.16*spot(X,y,52,19,21,31)+.17*spot(X,y,58,-59,21,38)+.26*smooth((y-45)/40);
-    const blush=spot(X,y,43,-23,25,17)*(.39-.16*male+s('flush')*.31+(p.cheek??0)*.02)
-      +.21*spot(X,yn,0,-42,14,8)+.25*spot(X,y,cx,6,25,9);
+    const blush=spot(X,y,43,-22,26,17)*(.35-.14*male+s('flush')*.31+(p.cheek??0)*.02)
+      +.23*spot(X,yn,0,-42,14,8)+.23*spot(X,y,cx,6,24,9)
+      +.08*spot(X,y,19,-25,15,13)+.11*spot(X,y,13,mouthY,22,10);
     const temples=.08*spot(X,y,52,-24,22,61)+.08*spot(X,y,19,-5,15,10);
     let c=rgb(rgb(rgb(tone,undertone,smooth((y+120)/42)),hex('#a46d62'),temples),hex('#dc6c78'),blush);
     c=rgb(c,hex('#70352f'),shade);
@@ -188,10 +195,13 @@ export function faceRig(bind,values={},level='full',live=false) {
         +spot(X,y,56,-67,15,30)+spot(X,y,69,-32,8,27);
       c=rgb(c,brows,beard*(p.bd===1?.31:.65)*(.86+.14*sin(x*71+13*y)));
     }
-    const contour=.13*spot(X,y,11,-24,5.5,17)+.12*spot(X,y,59,-55,9,17);
-    const high=.24*spot(X,y,0,-27,4,16)+.20*spot(X,yn,0,-40,6,4)+.11*spot(X,y,38,-17,18,5);
+    const contour=.22*spot(X,y,11,-23,6,18)+.15*spot(X,y,59,-55,16,22)
+      +.17*spot(X,yn,noseW+4,-43,3.4,6)+.1*spot(X,y,15,6,8,11);
+    const high=.18*spot(X,y,0,-24,4,16)+.27*spot(X,yn,0,-39+turn,5,3.4)
+      +.11*spot(X,y,38,-17,18,5)+.088*spot(X,y,18,22,12,24)+.09*spot(X,y,0,-95,18,8);
     c=rgb(rgb(c,hex('#854843'),contour*(1+.92*s('contour'))),hex('#ffeadc'),high*(1+.77*s('contour')));
-    return lit(c,1+.013*sin(37*x+19*y)*sin(41*y)+.006*sin(9*x+27*y));
+    return lit(c,1+.012*sin(37*x+19*y)*sin(41*y)+.007*sin(9*x+27*y)
+      +.012*sin(x*.37+y*.12)*sin(.71*y+.49*x));
   }
   // Dense cheek, nose, orbit and lip loops. Fewer samples on the skull.
   const height=ultra?160:level==='draft'?60:112, sides=ultra?200:level==='draft'?72:144;
@@ -199,7 +209,7 @@ export function faceRig(bind,values={},level='full',live=false) {
   skin.grid(sides,height,(u,v)=>{
     const y=mix(-118,111,v);
     if (y!==lastY) { d=dims(y); lastY=y; }
-    const a=PI*(u*2-1),t=a*.60+.40*a*a*a/(PI**2),cs=cos(t),x=sin(t)*d[0];
+    const a=PI*(u*2-1),t=a*.47+.53*a*a*a/(PI**2),cs=cos(t),x=sin(t)*d[0];
     const z=cs>0?front(x,y,d):mix(d[2],d[3],-cs);
     return [x,yOf(y),z,cs>0?colour(x,y):lit(tone,.9)];
   },false,true);
@@ -243,19 +253,21 @@ export function faceRig(bind,values={},level='full',live=false) {
       return [sign*x,y,z,rgb(tone,flesh,inner?.34:.15)];
     },sign<0,true);
     // Nostrils follow the alar wing even as the nose width changes.
-    skin.grid(24,5,(u,v)=>{
+    skin.grid(32,8,(u,v)=>{
       const a=PI*2*u, r=.01+.99*v;
-      const X=noseW*.68+cos(a)*3.05*r, y=-48.2-length+.4*turn+sin(a)*(1.62+.15*turn)*r+cos(a)*.62*r;
-      return [sign*X,y,front(X,y)+.68,rgb(dark,colour(X,y),.8*pow(r,2.5))];
+      const X=noseW*.68+cos(a)*3.44*r, y=-48.2-length+.4*turn+
+        sin(a)*(1.84+.13*turn+.29*cos(a))*r+cos(a)*.62*r;
+      const rim=rgb(flesh,colour(X,y),.17+.74*smooth((r-.73)/.27));
+      return [sign*X,y,front(X,y)+.49+.22*r,rgb(dark,rim,.08+.92*smooth((r-.22)/.78))];
     },sign>0,true);
   }
   // The eyelid, sclera and iris use a single parametric aperture. This
   // avoids the original eye crossing the cheek in oblique close-ups.
   for (const sign of [-1,1]) {
     function edges(t) {
-      const w=pow(max(0,1-t*t),.78),base=corner*t+.7*bell((t+.79)/.24);
-      const hi=base+ht*w*(1.02-.24*t);
-      const lo=base-ht*w*(.72+.21*t);
+      const w=pow(max(0,1-t*t),.83),base=corner*t+.66*bell((t+.79)/.17)-.22*bell((t+.56)/.18);
+      const hi=base+ht*w*(1.05-.19*t);
+      const lo=base-ht*w*(.74+.18*t);
       return [lo,hi];
     }
     function cornea(t,y) {
@@ -264,18 +276,21 @@ export function faceRig(bind,values={},level='full',live=false) {
       return front(x,y)+.21+.25*smooth((1-abs(t))/.19)+2.36*lift;
     }
     function iris(x,y) {
-      const dx=x-cx+1.26,dy=y-.81;
+      const dx=x-cx+.9,dy=y-.66;
       const angle=Math.atan2(dy,dx),r=Math.hypot(dx,dy)/irisR;
       const grain=.24*sin(54*angle+r*4)+.17*cos(angle*73+r*7)+.14*sin(angle*111);
-      const w=rgb(hex('#e5e1e1'),hex('#bc7576'),.86*pow(abs((x-cx)/rx),3));
-      let c=lit(baseIris,max(.38,1.28-.80*dy/irisR+grain));
-      c=rgb(c,hex('#8c4f23'),.40*bell((r-.6)/.15));
-      c=rgb(c,hex('#1b110e'),smooth((r-.83)/.16));
-      c=rgb(c,w,smooth((r-1.02)/.046));
-      c=rgb(c,hex('#120e0d'),smooth((.51-r)/.08));
+      const t=(x-cx)/rx;
+      const w=rgb(hex('#e4e0de'),hex('#bc7576'),.83*pow(abs(t),3));
+      let c=lit(baseIris,max(.28,1.18-.83*dy/irisR+grain));
+      c=rgb(c,hex('#a86030'),.31*bell((r-.56-.031*sin(16*angle))/.12));
+      c=rgb(c,hex('#1b1313'),smooth((r-.78)/.19));
+      c=rgb(c,w,smooth((r-.97)/.10));
+      c=rgb(c,hex('#100e0f'),smooth((.52-r)/.076));
+      c=rgb(c,hex('#af5e59'),.85*smooth((-t-.77)/.2));
       c=lit(c,1-.43*smooth((y-1.1)/4));
-      const sparkle=spot(dx,dy,-sign*2.33,2.9,1.36,1.23)+.83*spot(dx,dy,sign*2.1,-1.6,.67,.62);
-      return rgb(c,[1,.976,.94],min(1,sparkle*1.35));
+      const sparkle=spot(dx,dy,-sign*2.18,2.63,1.13,1.12)+.52*spot(dx,dy,sign*2.6,-1.58,.61,.57);
+      c=rgb(c,hex('#d6e6fa'),.085*spot(dx,dy,-sign*2.64,2.85,3.6,1.47));
+      return rgb(c,[1,.976,.94],min(1,sparkle*1.64));
     }
     eye.grid(ultra?112:72,ultra?40:26,(u,v,look=0)=>{
       const t=(2*u-1)*.999,x=cx+rx*t,[lo,hi]=edges(t),y=mix(lo,hi,v);
@@ -288,7 +303,7 @@ export function faceRig(bind,values={},level='full',live=false) {
     },sign<0,false,{Look:1});
     for (const upper of [false,true]) {
       const direction=upper?1:-1;
-      const k=s('fold'),line=(upper?1.05:.34)*(1+.6*s('liner'))*(1-.27*male);
+      const k=s('fold'),line=(upper?1.15:.31)*(1+.6*s('liner'))*(1-.32*male);
       const row=(t,v,blink=0)=>{
         const x=cx+rx*t,taper=1-t*t,[a,b]=edges(t),edge=upper?b:a;
         const travel=blink*(mix(a,b,.172)-edge);
@@ -308,9 +323,11 @@ export function faceRig(bind,values={},level='full',live=false) {
       };
       skin.grid(82,20,(u,v,blink)=>{
         const t=u*2-1,[x,y,z]=row(t,v,blink);
-        const ink=upper?bell((v-.32)/.11)*(.35+k*.22):
-          (.044+.035*s('underEye'))*bell((v-.36)/.145)+.028*bell((v-.03)/.11);
-        const c=rgb(colour(x,y),flesh,.29*(1-v)**3*(1-t*t));
+        const ink=upper?bell((v-.32-.031*t)/.094)*(.37+k*.21):
+          (.117+.056*s('underEye'))*bell((v-.34)/.13)+.062*bell((v-.03)/.11);
+        const soft=upper?.23*bell((v-.26)/.33):.16*bell((v-.09)/.31);
+        let c=rgb(colour(x,y),flesh,(.36*(1-v)**3+soft)*(1-t*t));
+        if (!upper) c=rgb(c,hex('#ffe2bf'),.19*bell((v-.18)/.082)*bell(t/.63));
         return [sign*x,y,z,rgb(c,brows,ink*bell(t/.87))];
       },sign*direction<0,false,lids);
       hair.grid(72,3,(u,v,blink)=>{
@@ -345,38 +362,44 @@ export function faceRig(bind,values={},level='full',live=false) {
     }
     hair.grid(40,4,(u,v)=>{
       const [x,y,z]=brow(u,v);
-      return [x*sign,y,z,rgb(colour(x,y),brows,(.95-.18*abs(2*v-1))*smooth(u*7))];
+      return [x*sign,y,z,rgb(colour(x,y),brows,(.90-.32*abs(2*v-1)**2)*smooth((u+.015)*5.7))];
     },sign<0);
     for(let i=0;i<n;i++) {
       const t=i/n,h=.85+.14*cos(i*16);
       hair.grid(1,4,(u,v)=>{
-        const k=min(1,t+v*(.04+t*.078)),[x,y,z]=brow(k,h*v);
-        const w=(.39-.33*v)*smooth((t+.025)*7);
-        return [sign*(x+(u-.5)*w),y+sin(i*8)*.38,z+.39,lit(brows,.68+sin(i*28)*.16)];
+        const k=min(1,t+v*(.018+t*.11+.017*cos(i*9.51))),[x,y,z]=brow(k,h*v);
+        const w=(.33-.29*v)*smooth((t+.025)*7);
+        const strand=lit(brows,.84+sin(i*28)*.24);
+        const c=rgb(colour(x,y),strand,(.86+.10*sin(i*19))*smooth((t+.09)*5));
+        return [sign*(x+(u-.5)*w),y+sin(i*8)*.29,z+.39,c];
       },sign<0);
     }
   }
   for (const upper of [true,false]) {
     const k=upper?1:-1;
-    const base=rgb(lit(tone,.66),hex('#ca334e'),.73-.35*male+.24*s('tint'));
+    const base=rgb(lit(tone,.63),hex('#ce344b'),.72-.26*male+.26*s('tint'));
     lip.grid(84,18,(u,v)=>{
       const t=u*2-1,x=t*mouthW;
       const bow=(.85+.72*s('cupid'))*(bell((abs(t)-.31)/.23)-bell(t/.2));
       const h=(upper?4.98+bow:6.51)*(1+.25*k*s('lipRatio'));
-      const y=lineY(t)+k*lipSize*(.12+h*v)*pow(max(0,1-t*t),.88);
-      const z=front(x,y)+.14+.14*(1-smooth(v))+(1-t*t)*
-        ((1-smooth(v))*1.25+(upper?1.28:1.7)*pow(sin(PI*v),2.28));
-      let c=rgb(base,dark,upper?.14:.047);
-      c=lit(c,1+.039*sin(113*t+.6*v)+.019*cos(89*t)+.15*bell((v-.4)/.24));
-      c=rgb(c,dark,.31*pow(1-v,4));
-      c=rgb(c,colour(x,y),.98*smooth((v-.43)/.57));
-      if (!upper) c=rgb(c,hex('#ffbcaf'),.36*spot(abs(t),v,.22,.42,.26,.19));
+      const taper=pow(max(.0001,1-t*t),.74);
+      const y=lineY(t)+k*lipSize*(.1+h*v)*taper;
+      const z=front(x,y)+.067+.15*(1-smooth(v))+(1-t*t)*
+        ((1-smooth(v))*1.43+(upper?1.12:1.65)*pow(sin(PI*v),2.06));
+      let c=rgb(base,dark,upper?.21:.09);
+      c=lit(c,1+.048*sin(113*t+.6*v)+.03*cos(89*t)+.14*bell((v-.4)/.24));
+      c=rgb(c,dark,.47*pow(1-v,4)+.18*pow(abs(t),5));
+      const rim=1-(1-smooth((v-.39)/.58))*(1-.72*smooth((abs(t)-.7)/.32));
+      c=rgb(c,colour(x,y),rim);
+      if (!upper) c=rgb(c,hex('#ffbcaf'),.32*spot(abs(t),v,.22,.43,.32,.15));
       return [x,yOf(y),z,c];
     },k<0);
   }
   lip.grid(72,2,(u,v)=>{
-    const t=u*2-1,x=t*mouthW,y=lineY(t)+(v-.5)*(.25+.37*(1-t*t));
-    return [x,yOf(y),front(x,y)+.54+1.36*(1-t*t),rgb(dark,flesh,.23)];
+    const t=u*2-1,x=t*mouthW,fade=smooth((abs(t)-.7)/.3);
+    const y=lineY(t)+(v-.5)*(.28+.37*(1-t*t))*(1-.82*fade);
+    const c=rgb(dark,flesh,.27+.12*abs(2*v-1));
+    return [x,yOf(y),front(x,y)+.54+1.36*(1-t*t)-.42*fade,rgb(c,colour(x,y),fade)];
   });
   for(let i=0;i<Math.round(max(0,s('freckles'))*84);i++) {
     const x=sin(i*97.18+1)*58,y=-21+sin(i*23.4)*9;
