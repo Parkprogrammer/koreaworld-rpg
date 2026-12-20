@@ -134,6 +134,7 @@ const owners = [
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-world\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
+  [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
   [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],

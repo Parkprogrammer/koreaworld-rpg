@@ -19,8 +19,29 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const stride = 14;
 export const toUE = (x, y, z) => [-z * 100 || 0, x * 100, y * 100];
 
-// A glTF right-handed face becomes clockwise in UE. Preserve its order
-// unless the scene hierarchy contains an additional reflection.
+// Preserve the glTF winding through conversion and mirrored transforms.
+// On double-sided sheets, correct only flat faces that point decisively
+// away from their authored light direction. Smooth and one-sided edges
+// can intentionally have opposing corner normals and keep their indices.
+function alignSheets(data, nv) {
+  const first = 16 + nv * stride * 4;
+  const at = i => 16 + data.readUInt32LE(i) * stride * 4;
+  const read = (v,i) => v.set(data.readFloatLE(i), data.readFloatLE(i+4), data.readFloatLE(i+8));
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3();
+  for (let i = first; i < data.length; i += 12) {
+    const x = at(i), y = at(i+4), z = at(i+8);
+    read(n,x+12);
+    if (!n.lengthSq() || read(b,y+12).distanceToSquared(n) > 1e-10 ||
+        read(c,z+12).distanceToSquared(n) > 1e-10) continue;
+    read(a,x);
+    const normal = read(c,z).sub(a).cross(read(b,y).sub(a)).normalize();
+    if (normal.dot(n) >= -.75) continue;
+    const index = data.readUInt32LE(i+4);
+    data.writeUInt32LE(data.readUInt32LE(i+8),i+4);
+    data.writeUInt32LE(index,i+8);
+  }
+}
+
 export function encodeMesh(node, primitive, textures = false) {
   const p = primitive.getAttribute('POSITION'), normals = primitive.getAttribute('NORMAL');
   const color = primitive.getAttribute('COLOR_0'), uv = primitive.getAttribute('TEXCOORD_0');
@@ -69,6 +90,7 @@ export function encodeMesh(node, primitive, textures = false) {
     data.writeUInt32LE(index, at);
     at += 4;
   }
+  if (normals && mat?.getDoubleSided()) alignSheets(data,nv);
   return data;
 }
 
