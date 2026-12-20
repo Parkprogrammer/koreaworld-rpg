@@ -31,8 +31,8 @@ const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
 // portrait. They never enter a cooked region, the rule package or web ZIP.
 // Unclassified tools remain inputs. Do not add an asset producer here.
 const liveTools=new Set(['tools/pc/studio',...[
-  'appearance','atelier','dress-worker','dresser','fabric','fitting','locks','portrait',
-  'portrait-file','portrait-slot','wardrobe','wear','test-outfit','test-wardrobe'
+  'appearance','atelier','collar','dress-worker','dresser','expression','fabric','fitting','locks','portrait',
+  'portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
 ].map(name=>'tools/pc/world/'+name+'.mjs')]);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');

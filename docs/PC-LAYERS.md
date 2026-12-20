@@ -37,10 +37,11 @@
 
 ### 인물과 고해상도 모델
 
-기본 코디는 `public/avatar`와 원본 옷장 데이터를 사용한다. 상세 레이어는 눈의 위치와 머리 관절을 기준으로 눈꺼풀, 홍채, 얼굴 윤곽, 코와 입, 메이크업 등 21개 값을 적용한다. 지원하는 머리 모델은 `m-suit-head`와 `f-suit-head`다. 다른 머리나 알 수 없는 코디는 기본 표현으로 돌아간다. 웹의 14개 외형 항목과 21개 세부 값은 범위와 단위가 다르다. 기본 코디를 변경할 때 PC의 세부 값을 웹 기본값으로 역산해 덮어쓰지 않는다.
+기본 코디는 `public/avatar`와 원본 옷장 데이터를 사용한다. 상세 레이어는 눈의 위치와 머리 관절을 기준으로 눈꺼풀, 홍채, 얼굴 윤곽, 코와 입, 메이크업 등 32개 값을 적용한다. 지원하는 머리 모델은 `m-suit-head`와 `f-suit-head`다. 다른 머리나 알 수 없는 코디는 기본 표현으로 돌아간다. 웹의 14개 외형 항목과 32개 세부 값은 범위와 단위가 다르다. 기본 코디를 변경할 때 PC의 세부 값을 웹 기본값으로 역산해 덮어쓰지 않는다.
 
 - `pc:appearance`는 각 저장 칸에서 현재 조종하는 사람의 얼굴 값만 읽고 쓴다. 인물 교체, 외부 변경, 미래 형식이 감지되면 쓰기 전에 멈춘다. 다른 인물의 값은 유지한다. 설정 파일은 얼굴 값만 담는다. 닉네임, 외형 원본, 게임 저장은 넣지 않는다.
 - `pc:fit`은 같은 원본에서 GLB를 내보낸다. `--look`은 코디 번호다. 웹의 골격과 피부색, 액세서리 정보를 읽고 가까이서 보이는 표면과 모발을 생성한다. 게임 중 `KWO1`은 몸의 자세와 머리 부착물을 나눠 보낸다. 머리 형상을 48회 반복 전송하지 않는다.
+- `pc:fit -- --animate`는 시선, 눈꺼풀, 볼, 입과 눈썹이 움직이는 GLB를 내보낸다. `KWE1`은 같은 변형의 변화량을 추가로 전달한다. 지원하지 않는 얼굴에는 원본 자세를 적용한다. 과거의 얼굴 파일은 명시된 조절값만 읽고 새 조절값은 중립을 유지한다.
 - `KWF4`는 카메라, 물체와 인물, 조명, 코디 세대와 걸음 진행도를 담는다. `KWI2`는 입력이고 `KWR1`은 지형과 실내 형상이다. 이 파일들은 개발용 임시 데이터다. 잘못된 크기, 범위와 세션을 거부한다. 출시 빌드에서 개발용 연결을 열지 않는다.
 
 ### 화면 확장을 추가할 때
@@ -78,7 +79,8 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 - `shared` runs the original settings. `mini`, `full` and `ultra` extend the active population, ordinary traffic, path planning and driver look-ahead. Service vehicle capacity stays with the original managers. A larger population can change nearby reactions. Do not assume identical frames. Record the budget used in comparisons.
 - A worker selects up to 12, 32 or 72 nearby people. It uses memory, reflection, summarisation and pooled work from `research/seoulsim/society`. Samples include activities, conditions and observed meetings. The player's current body is excluded. The original city board can display these thoughts. During a face-to-face exchange “What is on your mind?” can recall a witnessed event after other dialogue rules have run. Existing promises and long-term relationships use normal game storage. The worker’s memories expire at shutdown.
 - No model is required. Only use `--model MODEL_NAME` with a local OpenAI-compatible server you started at `http://127.0.0.1:8000/v1/chat/completions`. Model input excludes names, IDs, coordinates, wallet and conversations. Redirects are disabled. Invalid or missing responses fall back to rules. The model never writes a transaction, relationship or save.
-- `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 21 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
+- `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 32 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
+- `pc:fit -- --animate` exports a GLB with eye movement, blinks, cheeks, lips and brow motion. `KWE1` transmits the sparse changes for that same rig. Unsupported heads retain their original pose. Old presets leave new controls neutral.
 - `KWF4` carries rendering state, the outfit generation and stride. `KWO1` keeps rigid head attachments separate from 48 sampled body poses. `KWI2` carries input. `KWR1` carries terrain and rooms. Check sizes, ranges and session IDs. No development file link runs in Shipping.
 
 ### Adding a rendering feature
@@ -108,10 +110,11 @@ npm run pc:dev -- --direct --slot busan --profile full
 npm run test:pc-minds
 npm run test:pc-city -- --all --profile ultra
 npm run test:pc-wardrobe
+npm run test:pc-expression
 npm run test:pc-outfit -- --all
 npm run test:pc-layers -- --city --sanitize
 npm run test:pc-windows
-npm run pc:fit -- --look 1 --level ultra --output gallery.glb
+npm run pc:fit -- --animate --look 1 --level ultra --output gallery.glb
 npm run pc:appearance -- --slot busan --output face.json
 npm run pc:appearance -- --slot busan --input face.json
 npm run pc:sync -- --target web --target unreal
