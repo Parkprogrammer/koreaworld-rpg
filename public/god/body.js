@@ -192,7 +192,7 @@ export function monthOf(n, now = null) {
   // 8월이면 월급날에 근로장려금(kr-paycheck eitc): 배우자 없으면 단독, 배우자가 일하지 않으면 홑벌이, 일하면 맞벌이(배우자 세전은 실수령 / 0.9 어림, 추정)
   const ei = eitcOf(gross, sp, job, month);
   // 설날, 추석 앞 월급날이면 회사에 따라 명절 상여(kr-paycheck holBonus, 추정)
-  const hb = job && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month) : { won: 0, kind: '' };
+  const hb = job && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
   return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, now ?? Date.now()), pt: month ? propTax(n.housing_type, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0 };
 }
 // 아이(familyOf 'ch') 나이 어림: 부모 나이 - 33(2024 출생아 어머니 평균 33.6세 어림) 앞뒤 3살, 아이는 한 명으로 단순화(추정)
@@ -218,7 +218,7 @@ export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); const a = Math.min(Math.max(0, adv), net); adv -= a; w += net - save + y - a; inc += net + y - a; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
+    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1, CIVIL.test(n.occupation || '')).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); const a = Math.min(Math.max(0, adv), net); adv -= a; w += net - save + y - a; inc += net + y - a; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;
