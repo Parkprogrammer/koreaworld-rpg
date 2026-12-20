@@ -911,6 +911,14 @@ function section({pos,uv,col},ids,x,axis) {
 // only part of its length. Keep the surveyed dashes at either approach.
 {
   const ch=decodeChunk(ab('chunks/'+manifest.chunks['-1,-2'].file));
+  // The A4 footway west of Sejong-daero reaches the zebra directly.
+  // No road or approach sidewalk crosses the plaza lawn.
+  for(const {c,flags,pts} of ch.roads)if(c<=4 && !(flags&1))
+    for(let i=2;i<pts.length;i+=2) {
+      const [x,z,X,Z]=pts.slice(i-2,i+2);
+      if((x<-115)!==(X<-115))
+        assert.ok(Math.abs(z+(-115-x)*(Z-z)/(X-x)+865)>16,'road through Gwanghwamun Square');
+    }
   const hd=await hdNear(-250,-750,250);
   const intact=([x,z,,,k])=>k!==501||Math.abs(z+789.4)>.01||Math.abs(x+74.8)>.01;
   assert.deepEqual(compileCorridor(ch,hd),MEDIANS[-1][-2]);

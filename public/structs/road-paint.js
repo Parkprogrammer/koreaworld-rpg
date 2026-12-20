@@ -271,7 +271,7 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
 export const MEDIANS={
   14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
     [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
-  "-1":{"-2":[3110636208,[24620080,2295332707,2451313982,4119216388],
+  "-1":{"-2":[841559026,[24620080,2295332707,2451313982,4119216388],
     -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
     [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
       [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],
@@ -370,6 +370,10 @@ function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,
     const step=sizes[r][1];
     for(let j=i;j<i+step*n;j++){
       const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
+      // The plaza is pedestrian space. The old connector across it
+      // happened to hide the material change. Use the stop line itself.
+      if(s<start && (r===0 || r===3))
+        col[3*j+1]=Math.min(col[3*j+1],Math.max(0,(10.3+(start-4-s)*3)/24));
       if(s<start||s>end)continue;
       const b=3*j+1;
       if(r===3){if(s>north)col[b]=0;continue;}
