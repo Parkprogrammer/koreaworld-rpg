@@ -42817,6 +42817,28 @@
       "exclusionRadius": 3.05,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gangneung-imyeonggwan-gate",
+      "name": "강릉 임영관 삼문",
+      "gu": "강원 강릉시",
+      "lat": 37.7529334,
+      "lon": 128.8919027,
+      "h": 7.01,
+      "exclusionRadius": 11,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gangjin-muwisa-geungnakbojeon",
+      "name": "강진 무위사 극락보전",
+      "gu": "전남 강진군",
+      "lat": 34.7388073,
+      "lon": 126.6867412,
+      "h": 8.55,
+      "exclusionRadius": 11,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -44507,7 +44529,9 @@
     "gyeongju-hwangboksa-pagoda": 70.87,
     "gyeongju-jeonghyesa-pagoda": 95.07,
     "namwon-baekjangam-pagoda": 565.75,
-    "jeongseon-sumanotap": 1127.82
+    "jeongseon-sumanotap": 1127.82,
+    "gangneung-imyeonggwan-gate": 21.72,
+    "gangjin-muwisa-geungnakbojeon": 157.23
   },
   "jumpSpots": [
     [
