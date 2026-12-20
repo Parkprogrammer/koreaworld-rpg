@@ -314,6 +314,7 @@ const url = `http://127.0.0.1:${port}/`;
 
 const pyScript = `
 import json, os, sys, time
+from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1]
@@ -372,12 +373,13 @@ def open_game(browser, **options):
     page.on("console", lambda m: print(m.text, file=sys.stderr, flush=True) if m.text.startswith("[perf] ") else None)
     return page
 
-def load_game(page, query=""):
+def load_game(page, **options):
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
-    if hosted and not query:
-        query = "?touch=0&lowspec=1"
+    if hosted:
+        options.setdefault("touch", 0)
+        options["lowspec"] = 1
     # 화면 기본 언어는 English지만 이 검사의 문구 비교(#where, 역 안내)는 한국어 기준이라 lang=ko로 고정
-    query = query + ("&" if "?" in query else "?") + "lang=ko"
+    query = "?" + urlencode(dict(options, lang="ko"))
     page.goto(url + query, wait_until="domcontentloaded", timeout=15000)
     page.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=25000)
 
@@ -596,7 +598,7 @@ def measure_mobile(browser):
     page = open_game(browser, viewport={"width": 844, "height": 390},
                      is_mobile=True, has_touch=True, device_scale_factor=2)
     try:
-        load_game(page, "?touch=1&lowspec=1")
+        load_game(page, touch=1, lowspec=1)
         page.wait_for_function("() => __game.mobile.enabled && __game.mobile.lowSpecActive")
         return page.evaluate("""async () => {
             const g = window.__game;
@@ -1209,7 +1211,7 @@ with sync_playwright() as p:
     # 시작 버튼을 누른 뒤 3초 동안 플레이어,차 위치가 유한해야 한다 (carjack 내 차 충돌 상자 NaN으로 화면이 검게 되던 회귀)
     page = open_game(browser)
     try:
-        load_game(page, "?npc=0")
+        load_game(page, npc=0)
         page.evaluate("() => document.getElementById('start').click()")
         page.wait_for_timeout(3500)
         start_pos = page.evaluate("() => { const s = window.__game.st; return { p: s.pos.toArray(), c: s.car.pos.toArray(), cj: !!window.__game.cj }; }")
