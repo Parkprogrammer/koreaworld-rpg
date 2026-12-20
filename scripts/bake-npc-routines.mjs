@@ -147,7 +147,9 @@ function bake(n, rest = false) {
   const rows = [];
   for (const [h, act, why] of slots) {
     const last = rows.at(-1);
-    if (last && last[2] === act) { last[1] = h + STEP; continue; }
+    // 아침에 잠에서 깬 뒤 집에 있는 시간은 잠 칸과 합치지 않는다. 합치면 칸의 이유가 'sleep'으로 남아 실행 쪽(daily-life.js sleepPeriod)이
+    // 집을 나설 때까지 자는 것으로 보았다 (평일 밤잠 8.6시간, 생활시간조사 2024는 7시간 45분). 저녁에 잠드는 쪽은 전처럼 합쳐 실행 쪽 bedHour가 정한다.
+    if (last && last[2] === act && !(last[6] === 'sleep' && why !== 'sleep')) { last[1] = h + STEP; continue; }
     const A = ACT[act] || (act === 'work_focus' ? { an: 'work', sp: 1.2, in: 1 } : { an: 'shelter', sp: 1.3, in: 0 });
     rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
   }
