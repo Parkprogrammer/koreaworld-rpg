@@ -1986,7 +1986,7 @@ export function createNpcManager(
       });
       return;
     }
-    const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
+    const nets = sidewalks.active(floor(px / CS), floor(pz / CS));
     if (!nets.length) { amb.hide(); ambGh.length = 0; ambKey = ''; return; }
     if (inNorth) {
       const north = streamer.korea?.north;
@@ -1996,18 +1996,22 @@ export function createNpcManager(
       // clothes even if the weather changes while in view.
       streetLook = northClothes?.wardrobe(north?.capitalAt?.(px, pz), SLEEVE.value);
     }
-    const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
+    const day = weekday(), wkEnd = day === 0 || day === 6;
+    const late = h < 6 ? wkEnd : day === 5 || day === 6; // Friday or Saturday night, including holiday eves
+    const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${late}`;
+    // A replaced tile can leave the number of networks unchanged.
+    const netsChanged = nets.length !== ambNets?.length || nets.some((net, i) => net !== ambNets[i]);
     if (inNorth) {
       // Visual spacing only. No population claim or shared population accumulator.
       const pace = (h >= 6 && h < 21 ? .028 : .006) * (low ? .4 : 1);
-      ambE.netsChanged = key !== ambKey || nets.length !== ambNets?.length || nets.some((net, i) => net !== ambNets[i]);
+      ambE.netsChanged = key !== ambKey || netsChanged;
       if (ambE.netsChanged) {
         ambKey = key; ambRho.clear(); ambFlow.clear(); ambCapF.clear();
         for (const net of nets) for (const ch of net.chs) ambRho.set(ch.tx + ',' + ch.tz, pace);
         ambKids = 0;
         Object.assign(ambE, { oldShare: .14, pairs: .12, hurry: 1, stopMul: 1, hail: 0, tipsy: 0, umb: wKey === NK[26] ? .65 : 0 });
       }
-    } else if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length || !!ambMx !== ambHubMx) {
+    } else if (key !== ambKey || netsChanged || !!ambMx !== ambHubMx) {
       ambHubMx = !!ambMx;
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
       ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true; const isRainW = wKey === NK[26];
@@ -2036,7 +2040,6 @@ export function createNpcManager(
       const isRain = wKey === NK[26], rain = isRain ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
       // night: the day curves empty the streets by 22:00, so a share of the evening (19:30) crowd stays out (ambient-crowd NIGHT,
       // estimated): nightlife districts most, later on Friday and Saturday nights, other shopping streets less, homes least
-      const nDay = new Date(Date.now() + 9 * 36e5 - (h < 6 ? 864e5 : 0)).getUTCDay(), late = nDay === 5 || nDay === 6; // the night of a KST Friday or Saturday
       const nk = ambM.nightKeep, night = nk(h, 'cm', late) > 0, mulE = night ? min(2.5, max(1, pl?.mul?.(px, pz, 20, wkEnd) || 1)) : 1;
       let kidW = 0, oldW = 0, nW = 0, nlP = 0, offW = 0, youW = 0, fldW = 0;
       for (const [k, W] of ambLen) {
@@ -2075,7 +2078,7 @@ export function createNpcManager(
     }
     ambNets = nets;
     // squares and setbacks beside main roads (ambient-crowd plazaChains): one net a frame, cached on the net, added to the walk graph
-    if (!ambPzK || ambPzK.length !== nets.length || nets.some((n, k) => n !== ambPzK[k])) { ambPzK = nets; ambPzL = null; } // active() is a new array each call
+    if (netsChanged) ambPzL = null;
     // Cheonggyecheon walkways (stream-walks.js): footway lines the chunks do not carry, added once to each net when the channel data is in
     if (cgcD === undefined) { cgcD = null; fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(d => { cgcD = d; cgcY = walkwayY(d); }, () => { cgcD = 0; }); }
     if (cgcD) for (const n of nets) if (!n._cgc) { n._cgc = 1; const w = n.fw ? streamWalks(cgcD, n.tx, n.tz, CS) : []; if (w.length) { n.fw.push(...w); n._ydOk = 0; ambPzL = null; } }
@@ -2090,6 +2093,7 @@ export function createNpcManager(
       else { ambPzL = nets.slice(); for (const n of nets) if (n._pzc?.length) ambPzL.push({ chs: n._pzc }); ambE.netsChanged = true; ambKey = ''; } // density again with the footways
     }
     ambE.nets = ambPzL || nets; ambE.px = px; ambE.pz = pz;
+    ambE.hour = h; ambE.rain = wKey === NK[26];
     // other people the far walkers step around: the near citizens and the player
     let n = 0; const O = ambOth;
     O[n++] = px; O[n++] = pz;
@@ -2113,7 +2117,7 @@ export function createNpcManager(
       ambGh.push(g);
     }
   }
-  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0, cgcD, cgcY = null;
+  let ambKids = .04, ambM = null, ambWait = 0, ambPzL = null, ambPzMs = 0, cgcD, cgcY = null;
   // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
   const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();

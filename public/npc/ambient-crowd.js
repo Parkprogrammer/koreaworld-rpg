@@ -1111,7 +1111,7 @@ export function createAmbientCrowd(o) {
     const M = meshes[k]; tlooks[b] = look(M.id, sd, M.h); tpers[b] = crowdPerson(M.id, sd); tsty[b] = tpers[b] ? pickStyle(tpers[b], tctx) : 0;
     return k;
   };
-  const tctx = { tempC: undefined, hour: 12, rain: false, t: 0 };
+  const tctx = { tempC: undefined, hour: 12, rain: false, t: 0, umbrella: false };
   const E0 = { tlook: tLookAs, tkid: b => /child/.test(meshes[sim.tail.tarch[b]]?.id || ''),
     adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = styP[i] = tsty[b]; styB[i] = 0; styT[i] = styClock + 1 + (i & 7) * .1; },
     toTail: (b, i) => { tlooks[b] = looks[i]; tpers[b] = pers[i]; tsty[b] = sty[i]; },
@@ -1162,12 +1162,17 @@ export function createAmbientCrowd(o) {
     E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     camX = camera.position.x; camZ = camera.position.z;
+    // The outer ring picks a style at spawn, inside sim.frame. Give both
+    // tiers the same clock and reset the previous walker's umbrella.
+    const gm = globalThis.__game, wx = gm?.weather;
+    tctx.hour = E.hour ?? gm?.hour ?? 12;
+    tctx.rain = E.rain ?? wx?.mode === 'rain';
+    tctx.tempC = wx?.liveData?.tempC;
+    tctx.t = styClock + dt;
+    tctx.umbrella = false;
     sim.frame(dt, E);
     syncHail();
-    // 걸음걸이 개성(walk-style.js): 보이는 사람만 1초 남짓마다 다시 고른다(휴대폰 꺼내기, 기온)
     styClock += dt;
-    const gm = globalThis.__game, wx = gm?.weather, sctx = { tempC: wx?.liveData?.tempC, hour: +gm?.hour || 12, rain: wx?.mode === 'rain', t: styClock };
-    Object.assign(tctx, sctx);
     for (const M of meshes) if (M) M.k = 0;
     const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
     // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
@@ -1201,7 +1206,7 @@ export function createAmbientCrowd(o) {
       const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
       const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
       const fresh = styT[i] === 0;
-      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
+      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; tctx.umbrella = holder; styN[i] = pickStyle(pers[i], tctx); }
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
       if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
       if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기

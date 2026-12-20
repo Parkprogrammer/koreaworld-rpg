@@ -310,10 +310,11 @@ console.log('[ambient] ok');
   camera.lookAt(0, 0, -90);
   const G = new THREE.BufferGeometry(), mat = new THREE.MeshBasicMaterial();
   G.setAttribute('aKd', new THREE.Float32BufferAttribute([0,0,0], 1));
-  const crowd = createAmbientCrowd({
-    THREE, scene, G, mat, max: 240, archs: [{ id: 'kr-office-m' }],
+  const make = (tail = 0) => createAmbientCrowd({
+    THREE, scene, G, mat, max: 240, tail, archs: [{ id: 'kr-office-m' }],
     animName: 'aAnim', look: () => ({ c: 0x112233 }), phase: (p, d) => p + d,
   });
+  const crowd = make();
   const env = { ...E, walk: () => true, red: () => false };
   let prior = new Map(), moved = false;
   for (let f = 0; f < 150 && !moved; f++) {
@@ -355,6 +356,23 @@ console.log('[ambient] ok');
   crowd.dispose();
   assert.ok(fare.ab, 'release the waiting taxi');
   assert.equal(crowd.ob.length, 0);
+
+  // Sample the real per-instance walking clips, including the outer ring
+  // that chooses its style before its first draw.
+  function clips(hour) {
+    const group = make(120);
+    group.frame(1/30, { ...E, hour }, camera);
+    const m = scene.children.find(m => m.name === 'ambient-crowd');
+    const a = m.geometry.getAttribute('aAnim');
+    const result = Array.from({ length: m.count }, (_, i) => a.getY(i));
+    assert.ok(group.stats().tailSeen > 0 && group.stats().tailSeen < m.count);
+    group.dispose();
+    return result;
+  }
+  const midnight = clips(0);
+  assert.deepEqual(midnight, clips(23.99));
+  assert.deepEqual(midnight, clips(.01));
+  assert.notDeepEqual(midnight, clips(12));
   mat.dispose();
   G.dispose();
 }
