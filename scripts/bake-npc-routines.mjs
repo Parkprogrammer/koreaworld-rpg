@@ -49,6 +49,10 @@ const DECAY = { e: -.018, h: -.04, s: -.018, f: -.02 };
 //   일터 점심이 아닌 끼니(일하지 않는 사람의 점심, 모두의 저녁)를 밖에서 먹을지는 사람과 끼니마다 MEAL_OUT 확률로 정한다 (그 통계를 빌려 쓴 추정,
 //   끼니별 외식 비율 공표값은 찾지 못했다). 집에서 먹는 끼니는 HOME_MEAL 시간대에 집에 있으면 허기가 차고, 배고프면 그 시간에 집에 있으려 한다.
 const MEAL_OUT = .25, HOME_MEAL = [[7, 8.5], [12, 13], [18.5, 20]];
+// 65세 이상이 하루 일과에 모임(수다)을 넣는 비율. 전에는 일하지 않는 65세 이상 전원이 평일에도 쉬는 날에도 수다를 했다 (욕구 계산이
+//   결정적이라 빈 시간이 있으면 누구나 고른다). 보건복지부 2023년 노인실태조사의 친목 단체 참여율 54.2%(경로당 이용 26.5%)를
+//   '보통 날에 모임이 있는 사람의 비율'로 빌렸다 (추정: 하루 단위 교제 행위자 비율의 공표값을 찾지 못함). 이야기 장면용 고정 칸은 그대로.
+const SENIOR_CLUB = .542;
 const PREP = .5, HOME_BASE = .05, ERRAND_BASE = .1, REST_BONUS = .5;
 
 // 고정 칸: 이야기 장면이 기대는 시민의 빈 시간 칸. 효용 값이나 난수가 바뀌어도 이 칸은 남는다 (일, 잠, 출퇴근 같은 의무 칸은 덮지 않는다).
@@ -98,6 +102,7 @@ function bake(n, rest = false) {
   const up = wk && wk[0] - com < wake + PREP && wk[0] - com > 3 ? wk[0] - com - PREP : wake;
   const upSlot = Math.ceil(up / STEP - 1e-9) * STEP; // 일과표에서 잠 행이 끝나는 칸 (15분 단위)
   const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
+  const club = !senior || hash(n.uuid + ':club' + (rest ? 'r' : '')) / 4294967296 < SENIOR_CLUB; // 이 날 모임에 나가는 사람인가 (65세 이상만 가림)
   const fixed = h => {
     if (h < up || h >= bed) return ['home_rest', 'sleep'];
     if (wk) {
@@ -124,6 +129,7 @@ function bake(n, rest = false) {
         if (k === 'exercise_run' && !like.run) continue;
         if (k === 'lunch_local' && k !== cur && need.h > .55) continue;
         if (k === 'lunch_local' && !eatOut[h < 16 ? 0 : 1]) continue;
+        if (k === 'social_chat' && !club) continue;
         const cont = k === cur;
         if (!cont && (used[k] || 0) >= A.n) continue;
         if (cont && curT >= A.max) continue;
