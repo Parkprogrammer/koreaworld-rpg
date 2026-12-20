@@ -57,6 +57,16 @@ kind count once. The map needs 40% coverage within half a road width plus 4 m. C
 least 20 m within half a road width plus 2 m. These estimates account for the different road geometries.
 A chunk favours a median lane and preserves the separate use of the kerb bit on explicit roads.
 
+The driving table checks the one-way direction in `mapOW` as well as the centreline. A kerb line
+only seen more than 2.5 m to the left of traffic is likely on another carriageway. The allowance
+is an estimate for survey and map offsets. This filter leaves median and two-way flags alone.
+Regional packs have local road numbers, so never index the Seoul table with a regional edge.
+
+서울 주행표는 지도선의 순서와 `mapOW`의 일방통행 방향을 함께 확인합니다. 가로변 선이
+진행 방향 왼쪽 2.5m 밖에서만 관측되면 옆 차도에 그려진 것으로 봅니다. 2.5m는
+측량선과 지도선의 차이를 고려한 추정치입니다. 중앙차로와 양방향 판정은 유지합니다.
+지방 도로 번호는 서울 도로 번호와 겹치므로 서울 주행표를 조회하지 않습니다.
+
 If two road edits conflict in the compact `public/data/arch-map/index.json`, finish merging the chunks,
 the manifest and the matching `arch-inst` tiles first. Run `node scripts/resolve-arch-index.mjs` to check
 the two versions in the conflict markers. It accepts only identical building assignments and verifies each
