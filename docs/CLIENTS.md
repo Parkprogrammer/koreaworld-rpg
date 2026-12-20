@@ -157,6 +157,10 @@ npm run pc:play
 
 ### Life
 
+웹 생활 규칙이 다른 모듈을 사용하게 되면 새 상대 경로를 원본에만 작성한다. `node tools/pc/runtime-index.mjs`는 `runtime-files.json`의 시작점과 데이터에서 출발해 `src`와 `public`의 정적 가져오기, 다시 내보내기, 문자열이 확정된 동적 가져오기를 추적한다. 독립 검증판의 준비, 브라우저 대조와 압축이 같은 목록을 읽는다. 데이터나 PC 도구를 더할 때는 배포할 파일만 명시한다. 계산식 경로나 링크는 검사에서 차단한다. `node tests/pc-offline.mjs`로 원본 폴더 밖에서 실제 인물 기록 모듈을 불러오는지 확인한다.
+
+Add a new relative import once at its source. `node tools/pc/runtime-index.mjs` starts at the reviewed entries and data in `runtime-files.json`. It follows static imports, re-exports and literal dynamic imports into `src` and `public`. Staging, the isolated browser comparison and the offline archive share this list. Declare additional data and PC tools explicitly. Computed paths and symlinks are rejected. Run `node tests/pc-offline.mjs` to load the staged life rules outside the checkout.
+
 **한국어**
 
 - 웹에서 기존 여정 코드를 그대로 쓴다. 아래 개발 도구는 별도로 입력받은 인물 저장 사본을 읽는다. 브라우저 전체 저장소, API 키, 실계정 정보는 넣지 않는다. 게임 안의 내보내기 버튼과 온라인 동기화는 후속 작업이다.

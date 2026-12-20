@@ -5,6 +5,7 @@ import json
 import plistlib
 import re
 import stat
+import subprocess
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -71,8 +72,11 @@ def app_bundle(bundle, arc):
 def rules(source, arc, prefix):
     # The staging command copies only these shared modules. No user records,
     # shell environment, credentials or local tools are part of an archive.
-    files = json.loads((ROOT / "tools/pc/runtime-files.json").read_bytes())
-    for item in [*files, "package.json", ".gdignore", "tools/pc/area.json"]:
+    files = json.loads(subprocess.check_output(["node", "tools/pc/runtime-index.mjs"], cwd=ROOT))
+    for item in files:
+        path = "simulation/" + item
+        arc.add(source, path, prefix + path, expected=hashlib.sha256((ROOT / item).read_bytes()).hexdigest())
+    for item in ["package.json", ".gdignore", "tools/pc/area.json"]:
         path = "simulation/" + item
         arc.add(source, path, prefix + path)
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { runtimeFiles } from './runtime-index.mjs';
 import { captureLife, stageLife, ACTIVE, RESUME, QUEST } from './life-state.mjs';
 import { swap } from '../../public/god/body.js';
 import { recentSpend } from '../../public/lib/spend-log.js';
@@ -31,19 +32,15 @@ const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/kr-oc
   '/journey/skip-core.js', '/journey/save-code.js', '/journey/save-activities.js', '/economy/econ-core.js', '/economy/economy.js', '/data/citizens/capacity.bin',
   '/data/economy/base.json', '/data/economy/national.json', '/data/economy/chunks.bin']);
 const origin = 'https://ko-op.test';
+const rules = new Set(runtimeFiles().filter(f=>/\.m?js$/.test(f)).map(f=>'/'+f));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 try {
   const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const lifeFiles = ['/tools/pc/life-state.mjs', '/public/god/body.js', '/public/lib/kr-paycheck.js',
-      '/public/lib/kr-holidays.js', '/public/lib/kr-occupation.js', '/public/lib/sun-times.js', '/public/lib/kr-life-economy.js',
-      '/public/lib/spend-log.js', '/public/npc/life-pay.js'];
-    if (lifeFiles.includes(url.pathname))
+    if (rules.has(url.pathname))
       return route.fulfill({ path: fileURLToPath(new URL('../..' + url.pathname, import.meta.url)), contentType: 'text/javascript' });
-    if (url.pathname === '/src/sun-pos.js')
-      return route.fulfill({ path: fileURLToPath(new URL('../../src/sun-pos.js', import.meta.url)) });
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<title>KO-OP</title>' });
     if (!files.has(url.pathname)) return route.abort();
     return route.fulfill({ path: fileURLToPath(new URL('../../public' + url.pathname, import.meta.url)) });
