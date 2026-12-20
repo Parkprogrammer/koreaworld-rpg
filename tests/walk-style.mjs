@@ -216,6 +216,9 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   let n = 0, k = 0;
   for (let i = 0; i < 20000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0); n++; k += pushesStroller(sd, 33, 14, false, 'park_leisure') ? 1 : 0; }
   assert.ok(k / n > .025 && k / n < .055, 'stroller share ' + k / n);
+  // 시도 아이 비(region-ages.js ageK): 세종은 서울의 2배쯤, 모르는 시도는 서울과 같음
+  let sj = 0, se = 0, un = 0; for (let i = 0; i < 20000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0); sj += pushesStroller(sd, 33, 14, false, 'park_leisure', '세종') ? 1 : 0; se += pushesStroller(sd, 33, 14, false, 'park_leisure', '서울') ? 1 : 0; un += pushesStroller(sd, 33, 14, false, 'park_leisure', null) ? 1 : 0; }
+  assert.ok(se === k && un === k && sj / k > 1.7 && sj / k < 2.2, 'stroller sido ' + [sj, se, k]);
   for (let i = 0; i < 4000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0);
     assert.ok(!pushesStroller(sd, 33, 8, false, 'commute_transit') && !pushesStroller(sd, 33, 14, true, 'park_leisure') && !pushesStroller(sd, 33, 21, false, 'park_leisure') && !pushesStroller(sd, 60, 14, false, 'park_leisure') && !pushesStroller(sd, 15, 14, false, 'park_leisure'), 'no stroller off hours, rain, commute, other ages'); }
 }
