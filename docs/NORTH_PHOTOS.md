@@ -231,6 +231,13 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 
 These photographs show the tenth autumn trade fair at the Three Revolutions Exhibition. The exact location of the counter is unknown. The game places it on the [Electronics Hall](https://www.openstreetmap.org/way/42416733) forecourt, clear of the stairs, ramps and footpaths. Colours, packaging and gestures are original interpretations.
 
+<a id="hamhung-forecourt"></a>
+### 함흥역과 짐을 실은 자전거 / A loaded bicycle at Hamhung Station
+
+[함흥역 사진](https://namu.wiki/w/함흥역)에 광장을 사이에 두고 역 건물 앞의 흰 승합차와 짐을 얹은 자전거가 보인다. [함흥의 자전거](https://commons.wikimedia.org/?curid=21770688)에서 철망 바구니와 차대를, [정류장 사진](https://commons.wikimedia.org/?curid=75726647)에서 기다리는 사람들의 옷 색을 참고했다. 정류장 사진은 역전과 다른 장소다. 정차 위치와 사람들 사이의 거리는 추정이다.
+
+A [view of Hamhung Station](https://namu.wiki/w/함흥역) shows a white coach by the station building and a loaded bicycle across the square. A [Hamhung cyclist](https://commons.wikimedia.org/?curid=21770688) informed the frame and wire basket. Clothing colours draw on a [bus stop elsewhere in the city](https://commons.wikimedia.org/?curid=75726647). The positions of the vehicles and the spacing of the people are estimates.
+
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
 
