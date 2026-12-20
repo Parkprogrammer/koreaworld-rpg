@@ -8301,17 +8301,31 @@
     {
       "path": "models/heroes/daegu-dodongseowon.glb",
       "watermarkId": "models/heroes/daegu-dodongseowon.glb",
-      "sha256": "9f048574f46a5322683837966d906145d550367f922a0c2439355e8c8b8023a0",
-      "bytes": 531384,
+      "sha256": "3fcbe3b4b9bc5d6d1b2793af06cf64efbd5d9fda75ca8260a9c25c2c2474ee11",
+      "bytes": 327188,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 753,
-      "matchedBits": 753,
-      "matchRate": 1,
-      "zScore": 27.4408,
-      "tris": 8349
+      "geomBits": 1051,
+      "matchedBits": 1039,
+      "matchRate": 0.988582,
+      "zScore": 31.6788,
+      "tris": 10883,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/daegu-donghwasa-flagpole-supports.glb",
@@ -19719,17 +19733,31 @@
     {
       "path": "models/heroes/nonsan-donamseowon.glb",
       "watermarkId": "models/heroes/nonsan-donamseowon.glb",
-      "sha256": "ec5c20f7ccbbe10e14299ea2db4302e2e534b980b98526790eb69e0e735e2ae6",
-      "bytes": 487520,
+      "sha256": "4af77828612bc38404aa7f41ecca14a036a4de6d72ff95089a7112ab4dd896e4",
+      "bytes": 289076,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 741,
-      "matchedBits": 741,
-      "matchRate": 1,
-      "zScore": 27.2213,
-      "tris": 7796
+      "geomBits": 903,
+      "matchedBits": 881,
+      "matchRate": 0.975637,
+      "zScore": 28.5857,
+      "tris": 9200,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/nonsan-gwanchoksa-stone-lantern.glb",
