@@ -78,7 +78,7 @@ def build_args(argv=None):
                     help="trip durations: straight line (default) or the road and subway table (travel.py); with "
                          "--paths and table, subway trips go underground between stations")
     ap.add_argument("--personas", default="",
-                    help="load grounded KO-Personas Parquet dataset ('10pct', '51m', or directory path) instead of synthetic draws")
+                    help="load synthetic KO-Personas from Parquet ('10pct', '51m', or directory path)")
     ap.add_argument("--play-calib", default="",
                     help="path to opt-in koop.playdata.v1 JSON/JSONL file or folder for KOSIS-MRP archetype calibration")
     return ap.parse_args(argv)
