@@ -1,12 +1,16 @@
-"""Shared readers and writer for the offline capacity, travel and road path tables."""
+"""Shared readers and publication helpers for offline tables and static tiles."""
 from __future__ import annotations
 
 import io
 import json
+import os
+import re
+import shutil
 import struct
 import tempfile
 import zipfile
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +56,97 @@ def tile_jobs(repo, coords, prefix, *, atlas_order=False):
             raise FileNotFoundError(f"{path}: tile listed in korea-atlas.json is missing")
         jobs.append((path, gx, gz))
     return jobs
+
+
+# Both NSIM layouts are flat. Only generated names can be retired on a full rebuild.
+_OUTPUTS = {
+    "pack": re.compile(r"nsim_h([0-9]|1[0-9]|2[0-3])\.bin"),
+    "tile": re.compile(r"nsim_-?[0-9]+_-?[0-9]+_([0-9]|1[0-9]|2[0-3])\.bin"),
+}
+
+
+def _previous_manifest(out: Path):
+    path = out / "manifest.json"
+    if path.is_symlink():
+        raise ValueError(f"{path}: refusing to replace a symlink")
+    if not path.exists():
+        return {}
+    old = json.loads(path.read_bytes())
+    if not isinstance(old, dict) or old.get("format") != "NSIM" or not isinstance(old.get("hours"), dict):
+        raise ValueError(f"{path}: expected an NSIM manifest")
+    return old
+
+
+def _publish_tiles(out: Path, stage: Path, prune: bool) -> None:
+    """Install completed files, then the manifest. On failure restore files in reverse order."""
+    # Reserve the output during publication. Keep backups if recovery itself fails.
+    backup = out / ".nsim-previous"
+    backup.mkdir()
+    changed, copies = [], []
+    keep_backup = False
+    try:
+        old = _previous_manifest(out)
+        pattern = _OUTPUTS.get(old.get("layout"))
+        new = {p.name for p in stage.glob("nsim_*.bin")}
+        stale = set()
+        if prune and pattern is not None:
+            for p in out.glob("nsim_*.bin"):
+                match = pattern.fullmatch(p.name)
+                if match and match[1] in old["hours"] and p.name not in new:
+                    stale.add(p.name)
+        for name in [*sorted(new), *sorted(stale), "manifest.json"]:
+            target, saved = out / name, backup / name
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise ValueError(f"{target}: expected a regular output file")
+            if target.exists():
+                if name != "manifest.json":
+                    with target.open("rb") as f:
+                        magic = f.read(4)
+                    if magic != (b"NSPK" if name.startswith("nsim_h") else b"NSIM"):
+                        if name in stale:
+                            continue
+                        raise ValueError(f"{target}: refusing to overwrite unrelated data")
+                copies.append(saved)
+                try:
+                    os.link(target, saved)
+                except OSError:
+                    shutil.copy2(target, saved)
+            if name in stale:
+                target.unlink()
+            else:
+                (stage / name).replace(target)
+            changed.append(name)
+    except BaseException:
+        errors = []
+        for name in reversed(changed):
+            try:
+                saved, target = backup / name, out / name
+                if saved.exists():
+                    saved.replace(target)
+                else:
+                    target.unlink(missing_ok=True)
+            except OSError as exc:
+                errors.append(exc)
+        if errors:
+            keep_backup = True
+            raise RuntimeError(f"Tile rollback incomplete. Previous files retained at {backup}") from errors[0]
+        raise
+    finally:
+        if not keep_backup:
+            for saved in copies:
+                saved.unlink(missing_ok=True)
+            backup.rmdir()
+
+
+@contextmanager
+def staged_tiles(out: Path, *, prune=False):
+    """Build into a private directory on the output volume before touching the previous bake."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".nsim-stage-", dir=out) as tmp:
+        stage = Path(tmp)
+        yield stage
+        _publish_tiles(out, stage, prune)
 
 
 def save_npz(path: Path, arrays: dict, meta: dict) -> None:
