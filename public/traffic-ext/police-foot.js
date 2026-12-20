@@ -1,4 +1,4 @@
-// 걸어서 달아나는 플레이어를 쫓는 경찰관 (보이는 거리 150 m, 90 m 안이면 수배가 식지 않음, 추정) (수배 중, traffic-ext/pursuit.js가 처음 걸어서 수배될 때 받는다. 번들 밖 모듈)
+// 걸어서 달아나는 플레이어를 쫓는 경찰관 (건물에 가리지 않으면 wanted.seeR m(1 km)까지 보고, 보는 동안 수배가 식지 않음, 추정) (수배 중, traffic-ext/pursuit.js가 처음 걸어서 수배될 때 받는다. 번들 밖 모듈)
 // 순찰차가 플레이어 가까이(wanted.footIn m) 와서 서면 경찰관 둘이 내려 뛰어서 쫓는다. 보이면 곧장, 건물에 가리면 플레이어가 지나간 자리를
 //   차례로 밟아 골목, 계단, 광장 어디든 따라간다. 손이 닿으면(1.1 m) 붙잡고, 붙잡힌 채 3초가 지나면 체포된다(street-life.js wanted.tick).
 // ★ wanted.taser 이상: 보이는 2.5 ~ 7 m 안에서 테이저건을 쏜다. 맞으면 5초 동안 움직이지 못한다(전극 두 가닥, 한 번 쏘면 5초 주기).
@@ -66,7 +66,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
   // ---- 보이는가(건물에 가리지 않는가): 2.5 m 간격으로 건물 밀어내기 탐침 ----
   function los(x0, z0, x1, z1, y) {
     if (!coll?.push) return true;
-    const d = hypot(x1 - x0, z1 - z0), n = min(24, floor(d / 2.5));
+    const d = hypot(x1 - x0, z1 - z0), n = min(60, floor(d / 2.5));
     for (let i = 1; i < n; i++) { probe.x = x0 + (x1 - x0) * i / n; probe.z = z0 + (z1 - z0) * i / n; if (coll.push(probe, 0.25, y + 0.8)) return false; }
     return true;
   }
@@ -161,7 +161,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
       if (chase) {
         if ((o.losT -= dt) <= 0) {
           o.losT = 0.25;
-          const s = dP < 150 && abs(py - o.y) < 3 && los(o.x, o.z, px, pz, o.y);
+          const s = dP < (WS.seeR ?? 1000) && abs(py - o.y) < 3 && los(o.x, o.z, px, pz, o.y);
           if (!s && o.see) o.k = nearestTrail(o.x, o.z);
           o.see = s; if (s) o.k = tn - 1;
         }
@@ -170,7 +170,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           while (o.k < tn - 1 && hypot(tX[at(o.k)] - o.x, tZ[at(o.k)] - o.z) < 1.3) o.k++;
           gx = tX[at(o.k)]; gz = tZ[at(o.k)];
         }
-        if (dP < 90) near = true;
+        if (o.see || dP < 30) near = true;
         if (dP < REACH && abs(py - o.y) < 1.5) { hold = hold || o; spd = 0; W?.pin?.(0.4); }
         else if (dP < 0.9) spd = 0;
         // 테이저건: 보이는 2.5 ~ 7 m

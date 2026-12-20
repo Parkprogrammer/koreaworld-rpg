@@ -168,3 +168,22 @@ console.log('[PASS] officers on foot wear the citizen avatar');
   globalThis.__game = g0;
   console.log('[PASS] speeding seen by police raises the wanted level');
 }
+
+// 6. 순찰차는 1 km 안에서 건물에 가리지 않으면 플레이어를 본다(수배가 식지 않음). 가리면 못 본다
+{
+  const { createPursuit } = await import('../public/traffic-ext/pursuit.js');
+  const wall = { push: p => (p.x > 400 && p.x < 420 ? { nx: 1, nz: 0 } : null) }; // x 400 ~ 420 m에 건물 하나
+  const pc = { police: true, active: true, pursuit: true, motion: new Float64Array(14) };
+  const WS = { seeR: 1000, heli: 9, free: 9, speed: [0, 19] };
+  const noop = () => {};
+  const ctx = [THREE, new THREE.Scene(), () => 0, wall, false, WS, [], [], new Map(), noop, noop, noop, noop, noop, noop,
+    noop, () => true, () => true, () => false, () => true, noop, noop, [pc], [150, 360], k => k, noop, () => 1, () => null, noop, null];
+  const PU = createPursuit(ctx);
+  const see = (x, z) => { pc.motion[4] = x; pc.motion[6] = z; PU.frame(0.6, 0, 0, 0, 1, { yaw: 0, speed: 0 }); return PU.sees; };
+  assert.equal(see(0, 900), true, 'a patrol car 900 m down an open road sees the player');
+  assert.equal(see(0, 1100), false, 'not beyond 1 km');
+  assert.equal(see(800, 0), false, 'a building in between hides the player');
+  assert.equal(see(300, 0), true);
+  PU.dispose();
+  console.log('[PASS] patrol cars see the player up to 1 km unless a building is in between');
+}
