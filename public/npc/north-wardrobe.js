@@ -14,6 +14,7 @@ const shirt = [0xf4f2eb,0xe6eef1,0xd3dfe6,0xe6e8e8,0xc9d4e7,0xdde4de,0xedeade];
 const blouse = [0xe7eaed,0xacc8cb,0x7c98a7,0xf1ece3,0xd4bccb,0x9496af,0xcbe1e8,0x96b5b2];
 const jacket = [0x655663,0x495c70,0x882f46,0x424458,0x39495b,0x557376,0x713f50,0x626d76];
 const coat = [0x343947,0x252934,0x47505a,0x34576a,0x40353d,0x532d3b,0x3d4146,0x2e2f35];
+const anoraks = [0xac3e30,0x643958,0x852b41,0x364b64,0x496e7d,0x3d4758,0xb65334,0x764774];
 const uniform = [0x222e49,0x273a5a,0x252e41,0x243653], navy = packLin('#23334c');
 const mix = n => {
   n = Math.imul(n ^ n >>> 16, 0x7feb352d);
@@ -39,7 +40,7 @@ function set(capital, season) {
     const office = id.startsWith('kr-office'), field = id === 'kr-worker';
     const female = id.endsWith('-f'), city = capital && !field;
     let tops = city ? ink : work;
-    if (child) tops = winter || !summer && chance < 44 ? uniform : shirt;
+    if (child) tops = winter ? anoraks : !summer && chance < 44 ? uniform : shirt;
     else if (winter) tops = female && chance < 31 ? jacket : city ? coat : work;
     else if (female) tops = summer || !office && chance < (city ? 55 : 34) ? blouse : jacket;
     else if (summer && !office || !field && !office && chance < (city ? 32 : 14)) tops = shirt;
@@ -73,6 +74,12 @@ export function fabric(sh) {
   // Keep the basic shader usable if the optional animation texture
   // misses a load. Dark stockings follow the same cutoff as padded coats.
   const stocking = sh.uniforms?.uSlv ? '(uSlv>=1.?_lk(aLk.z)*.72:_lk(aLk.x)*.53)' : '_lk(aLk.x)*.53';
+  // For cold weather, coordinate some gloves with the trousers. Leave
+  // sleeve and luggage vertices under their existing material. If the
+  // walk shader is missing there's no call pose or mask selection.
+  const accessories=sh.uniforms?.uSlv
+    ? 'if(uSlv>=1.&&_k==1&&(_b0==9||_b0==13)&&!_slv&&mod(abs(aLk.z),3.)<1.)bc=_lk(aLk.z)*.52;'
+    : 'if(_k==8||_k==9){gl_Position=vec4(0.,0.,2.,1.);return;}';
   const blend='if(_w0<.999&&_b1!=_b0){', weight='float _w1=1.-_w0;';
   const draped=sh.vertexShader.includes(blend) && sh.vertexShader.includes(weight);
   // Wrap the fabric around both thighs before the shader blends
@@ -94,14 +101,24 @@ export function fabric(sh) {
 }
 `+weight);
   sh.vertexShader = sh.vertexShader
-    .replace('vColor.rgb=bc;', `vColor.rgb=_k==10||_k==12?color.rgb:_k==11?instanceColor.rgb*color.rgb:_k==13?_lk(aLk.z)*color.rrr:_k==14?${stocking}:bc;`)
+    .replace('vColor.rgb=bc;', `${accessories}
+if(_k==15)bc=(color.r>1.5?vec3(.73,.61,.49):color.rgb*(instanceColor.rgb+vec3(.027,.018,.023)));
+vColor.rgb=_k==10||_k==12?color.rgb:_k==11?instanceColor.rgb*color.rgb:_k==13?_lk(aLk.z)*color.rrr:_k==14?${stocking}:bc;`)
     // In a KP city the world translation can be over 160 km. Preserve
     // millimetre details by adding the local offset in camera space.
     .replace('#include <project_vertex>', `${draped?'if(_k==13&&_b0==14) transformed=_hem;':''}
 vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
 mvPosition.xyz += mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
 gl_Position = projectionMatrix * mvPosition;`)
-    .replace('if(_k==3||_slv)', 'if(_k==3||_slv||_k==10||_k==11)');
+    // Bit 4 carries the displacement across a change of material.
+    .replace('int _k=int(aCls+.5);','int _k=int(aCls+.5);bool _sewn=_k>=16;if(_sewn)_k-=16;')
+    // On three bodies the underarm is weighted to the right shoulder.
+    .replace('bool _slv=_k==1&&(', 'bool _slv=_k==1&&(_b0==10&&_b1==11||')
+    .replace('if(_k==3||_slv)', `if(_k==15&&uSlv>=1.){
+  vec3 p=vec3(-.02,1.1,0.);
+  transformed=p+(transformed-p)*4.;
+}
+if(_sewn||(_k==3&&_b0!=9&&_b0!=13)||_slv||_k==10||_k==11)`);
 }
 
 // Measurements in millimetres on the nine existing CC0 bind meshes. Each
@@ -238,6 +255,31 @@ function sew(id, g, faces, vertex) {
   }
 }
 
+// A folded knit band dipped at the nape. Hide it inside the head in
+// the unanimated shadow pass. The winter shader expands it before posing.
+function knit(emit,girl) {
+  const n=10,y=girl?1.072:1.108;
+  const rows=[[.55,.012],[.98,0],[1,.029],[.98,.039],[.9,.084],[.59,.12],[0,.143]];
+  const head=(x,y,z)=>[-.02+(x+.02)*.25,1.1+(y-1.1)*.25,z*.25,1285,1];
+  function pt(i,j) {
+    const a=i*Math.PI*2/n, [r,h]=rows[j], f=Math.cos(a);
+    return head(-.021+Math.sin(a)*r*.105,y+h+f*r*.026,-.005+f*r*(girl && f>0 ? .144 : .128)-h*.17);
+  }
+  for(let i=0;i<n;i++)for(let j=1;j<rows.length;j++){
+    const a=pt(i,j-1),b=pt(i+1,j-1),c=pt(i+1,j),d=pt(i,j);
+    const shade=j===1?.5:j===2?(i%2?.65:.54):j===3?1.7:i%2?1.12:1.02;
+    for(const p of j===rows.length-1?[a,b,c]:[a,b,c,a,c,d])emit(p,shade,15);
+  }
+  if(girl){
+    const edge=(i,s)=>head(-.021+Math.sin(i*Math.PI/3)*.024,y+.146+s*.014,-.03+Math.cos(i*Math.PI/3)*.024);
+    const hi=head(-.021,y+.171,-.03),lo=head(-.021,y+.121,-.03);
+    for(let i=0;i<6;i++){
+      const a=edge(i,-1), b=edge(i+1,-1), c=edge(i+1,1), d=edge(i,1);
+      for(const p of [a,b,c,a,c,d,d,c,hi,b,a,lo])emit(p,1.7,15);
+    }
+  }
+}
+
 // A low, slightly peaked cloth cap, sewn in the head's local frame.
 function flatCap(vertex) {
   const n=12, centre=-.027;
@@ -334,7 +376,7 @@ function spectacles(points,frame,nose,emit) {
 export function tailor(T, base, ids) {
   const {position,normal,color,uv,aKd,aCls}=base.attributes;
   if(!base.index || !aCls || color.itemSize!==3) return base;
-  const P=[],N=[],C=[],U=[],K=[],A=[],I=[],groups=ids.map(()=>[]);
+  const P=[],N=[],C=[],U=[],K=[],A=[],I=[],groups=ids.map(()=>[]),cuffs=[];
   const nv=position.count, rgb=new T.Color();
   const index=base.index.array, classes=aCls.array.slice(), shades=color.array.slice(), points=position.array.slice();
   for(let n=0;n<index.length;n+=3){
@@ -343,6 +385,23 @@ export function tailor(T, base, ids) {
     // This cap was fitted below the crown of the children's haircut.
     if(ids[k]==='kr-child-boy' && !classes[i] && (uv.getX(i)>>8)===5 &&
       position.getY(i)>1.105 && color.getZ(i)>.22)continue;
+    // The smaller office mesh has skin-coloured faces interrupting its
+    // white cuffs. Split them off at the wrist seam, keeping the hand
+    // vertices free to use their own skin tone and grip weights.
+    if(ids[k]==='kr-office-f' && classes[i]===1) {
+      const bone=uv.getX(i)>>8;
+      if(bone===8||bone===9||bone===12||bone===13){
+        const forearm=bone<10?8:12;
+        const band=v=>{
+          const bits=uv.getX(v);
+          return (bits>>8)===forearm || bits===((forearm+1)<<8|forearm);
+        };
+        if(band(i)&&band(j)&&band(l)&&[i,j,l].some(v=>(uv.getX(v)>>8)===forearm)){
+          cuffs.push(i,j,l);
+          continue;
+        }
+      }
+    }
     groups[k].push(i,j,l);
   }
   const frames=ids.map(()=>[]), nose=ids.map(()=>-Infinity);
@@ -385,13 +444,27 @@ export function tailor(T, base, ids) {
     if((bone===16||bone===19||bone===15||bone===18) && (id.includes('youth') || id.includes('child')))
       rgb.setHex(rgb.r>.82 && id.includes('child') ? 0x898987 : 0x303842).toArray(shades,i*3);
   }
+  // The nine source meshes split a seam into consecutive vertices
+  // with the same position, normal and weights, one per material. Carry
+  // the jacket offset across those splits without changing the colours.
+  for(let i=0;i<nv;i++){
+    const bone=uv.getX(i)>>8;
+    if(classes[i]!==3 || bone===9 || bone===13)continue;
+    for(const step of [-1,1]){
+      for(let j=i+step;j>=0 && j<nv;j+=step){
+        if(position.getX(i)!==position.getX(j) || position.getY(i)!==position.getY(j) ||
+           position.getZ(i)!==position.getZ(j) || aKd.getX(i)!==aKd.getX(j))break;
+        if(classes[j]<2 && uv.getX(i)===uv.getX(j) && uv.getY(i)===uv.getY(j))classes[j]+=16;
+      }
+    }
+  }
   const a=new T.Vector3(),b=new T.Vector3(),o=new T.Vector3();
   for(let k=0;k<ids.length;k++){
     for(const i of groups[k])I.push(i);
     const emit=([x,y,z,bones,weight,direction,across,deep],col,kind)=>{
       I.push(nv+K.length); P.push(x,y,z); U.push(bones,weight); K.push(k);
       if(col<2){C.push(col,across??col,deep??col);A.push(kind||11);}
-      else {rgb.setHex(col);C.push(rgb.r,rgb.g,rgb.b);A.push(kind||10);}
+      else {rgb.setHex(col);C.push(rgb.r,rgb.g,rgb.b);A.push(kind??10);}
       if(direction)N.push(...direction);
       else if(K.length%3===0) {
         o.fromArray(P,P.length-9);
@@ -404,7 +477,16 @@ export function tailor(T, base, ids) {
       spectacles(points,frames[k],nose[k],emit);
       sew(ids[k],base,groups[k],emit);
       if(ids[k]==='kr-senior-m')flatCap(emit);
-      if(ids[k]==='kr-office-f')skirt(emit);
+      if(ids[k].startsWith('kr-child'))knit(emit,ids[k]==='kr-child-girl');
+      if(ids[k]==='kr-office-f'){
+        skirt(emit);
+        for(const i of cuffs){
+          const bits=uv.getX(i),bone=bits>>8;
+          const axis=[normal.getX(i),normal.getY(i),normal.getZ(i)];
+          emit([position.getX(i),position.getY(i),position.getZ(i),bits,uv.getY(i),axis],
+            0xf4efe8,bone===8||bone===12?10:0);
+        }
+      }
     }
   }
   const g=new T.BufferGeometry();

@@ -88,9 +88,9 @@ The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim 
 
 ### 평양과 다른 지역의 옷차림 / Street clothes in Pyongyang and beyond
 
-평양역과 시내에서는 짙은 양복, 얇은 셔츠, 색이 다른 재킷과 치마를 볼 수 있다. 다른 시도에서는 회녹색과 흙빛 옷, 덮개 주머니가 달린 상의를 더 자주 입는다. 학생의 목수건, 어르신의 챙 달린 모자, 겨울의 두꺼운 옷과 스타킹도 가까이서 볼 수 있다. 행인의 차림과 등장 빈도는 [거리 사진](NORTH_PHOTOS.md#street-clothes)을 참고해 만든 연출이다. 사람들의 직업이나 인구 비중을 추정하는 자료로 쓰지 않는다.
+평양역과 시내에서는 짙은 양복, 얇은 셔츠, 색이 다른 재킷과 치마를 볼 수 있다. 다른 시도에서는 회녹색과 흙빛 옷, 덮개 주머니가 달린 상의를 더 자주 입는다. 학생의 목수건과 어르신의 챙 달린 모자는 가까이서 볼 수 있다. 추운 날에는 두꺼운 외투와 스타킹, 짙은 장갑을 낀 행인도 보인다. 아이들은 자주색과 주황색 등 여러 빛깔의 겨울 외투에 줄무늬 털모자를 쓴다. 행인의 차림과 등장 빈도는 [거리 사진](NORTH_PHOTOS.md#street-clothes)을 참고해 만든 연출이다. 사람들의 직업이나 인구 비중을 추정하는 자료로 쓰지 않는다.
 
-The anonymous walkers around Pyongyang Station and in the capital wear dark suits, shirts, jackets and skirts. Other regions favour more grey greens, earth tones and flap pockets. Look for school scarves, flat caps and the thicker coats and dark stockings in cold weather. Street photos inform these combinations. Clothing and frequency are illustrative. The characters have no individual records or employment data.
+The anonymous walkers around Pyongyang Station and in the capital wear dark suits, shirts, jackets and skirts. Other regions favour more grey greens, earth tones and flap pockets. Look for school scarves and flat caps. In cold weather, the walkers wear thicker coats and dark stockings. Some wear gloves. Children wear striped knit caps with winter jackets in colours including plum and orange. Street photos inform these combinations. Clothing and frequency are illustrative. The characters have no individual records or employment data.
 
 북한의 첫 군중을 그릴 때만 `npc/north-wardrobe.js`를 요청한다. 기존 시민 아홉 종류의 뼈대에 맞춰 옷깃과 주머니를 붙인다. 남한에 돌아오면 전용 메시를 해제한다. 실황이나 기후 자료로 체감온도를 알 수 없으면 게임의 기존 월별 옷차림 기준을 따른다.
 

@@ -102,7 +102,8 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | --- | --- |
 | 평양 거리, 어두운 상의와 작은 옷깃 장식 / Dark jackets and lapel details | [1](https://commons.wikimedia.org/?curid=47776479), [2](https://commons.wikimedia.org/?curid=47776484), [3](https://commons.wikimedia.org/?curid=47776491) |
 | 지하철역 주변, 셔츠와 바지 / Shirts and trousers near metro stations | [1](https://commons.wikimedia.org/?curid=115319135), [2](https://commons.wikimedia.org/?curid=32145604), [3](https://commons.wikimedia.org/?curid=22754970) |
-| 겨울 겉옷과 세운 옷깃 / Winter outerwear and standing collars | [1](https://commons.wikimedia.org/?curid=31632870), [2](https://commons.wikimedia.org/?curid=57298526), [3](https://commons.wikimedia.org/?curid=57298501) |
+| 창전거리와 평양 시내의 겨울 외투, 장갑, 어린이 털모자 / Winter coats, gloves and children's knit hats on Changjon Street and elsewhere in Pyongyang | [2013](https://commons.wikimedia.org/?curid=31632870), [2014](https://commons.wikimedia.org/?curid=31721110), [2014](https://commons.wikimedia.org/?curid=31721108) |
+| 봄철 재킷의 세운 옷깃과 주머니 / Standing collars and pockets on spring jackets | [1](https://commons.wikimedia.org/?curid=57298526), [2](https://commons.wikimedia.org/?curid=57298501) |
 | 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
 
