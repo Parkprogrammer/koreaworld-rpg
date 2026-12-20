@@ -18,6 +18,7 @@
 // npm run ui:quality -- --lang ko|en adds design and interaction checks, including pdesk.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
+// 24차: 깃든 폰 화면(sport, sland)은 걷기 뒤에 차 부르기(걷는 화면의 버튼 한 번), 내린 뒤, 비행, 비행 중 검색 도착에서도 핵심 조작과 카드끼리 잰다 (checkModes).
 // 8차: 깃든 상태(시민 빙의) 화면 둘을 더 본다. Safari처럼 주소창과 아래 막대가 화면을 줄인 세로 390x664(sport), 낮은 가로 844x340(sland).
 //   navigator.webdriver를 숨겨 실제 사용자처럼 무작위 시민으로 시작하고(카드에서 '이 사람으로 살기'), 안 되면 게임 API로 깃든다.
 //   깃든 뒤, 걸은 뒤, 생각 말풍선을 띄운 때, 알림과 함께, 소원 알약을 누른 때, 장소 카드를 누른 때를 잰다 (예전 아래 띠가 이 상태에서만 떴다).
@@ -626,7 +627,55 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res, log = co
     const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
+    if (touch) await checkModes(p, sample, setTag, res, log);
     if (quality) await checkHome(p, touch, sample);
+}
+
+// 24차 비평: 걷기 화면만 재서 차, 내린 뒤, 비행, 비행 중 검색 도착의 겹침(소원 칩과 자동 운전, Follow와 장소 줄,
+// 도착 배너와 장소 줄, 장면 카드와 날기 버튼, 화면 밖 알림)을 놓쳤다. 폰에서 그 모드마다 핵심 조작과 카드의 상자를 하나씩 잰다.
+// 차는 걷는 화면에서 보이는 버튼 한 번으로 불러 탄다.
+const MODE_BOXES = '#god-wish.min .chip,#god-wish.min .duo,#god-vg,#npc-life-btn,#spd-w,#city-banner,#nw-pill,#ui-clock,#toast,#mb-root button,#mb-ctx > *,#mb-drive-mode,#use-more,#use-action,#where,#mini,#mb-top button';
+const modeScan = sel => {
+  const W = innerWidth, H = innerHeight, bs = [], u = window.__uo, t = Math.round((performance.now() - u.t0) / 100) / 10;
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.getClientRects().length || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || +getComputedStyle(e).opacity < .05) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
+    bs.push({ e, k: e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0], r: [r.left, r.top, r.right, r.bottom].map(Math.round), txt: (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 30) });
+  }
+  let n = 0;
+  for (const b of bs) if (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > W + 4 || b.r[3] > H + 4) { n++; if (!u.off.has('mode ' + b.k)) u.off.set('mode ' + b.k, { k: b.k, r: b.r, txt: b.txt, t, tag: u.tag }); }
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+    const a = bs[i], b = bs[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+    const w = Math.min(a.r[2], b.r[2]) - Math.max(a.r[0], b.r[0]), h = Math.min(a.r[3], b.r[3]) - Math.max(a.r[1], b.r[1]);
+    if (w <= 4 || h <= 4) continue;
+    n++;
+    const k = 'mode ' + [a.k, b.k].sort().join(' x ');
+    if (!u.seen.has(k)) u.seen.set(k, { a: a.k, b: b.k, w, h, ar: a.r, br: b.r, at: a.txt, bt: b.txt, t, tag: u.tag });
+  }
+  return n;
+};
+async function checkModes(p, sample, setTag, res, log) {
+  const mode = () => p.evaluate(() => window.__game.st.mode);
+  const until = (m, timeout = 40000) => p.waitForFunction(x => window.__game.st.mode === x, m, { timeout, polling: 250 });
+  const scan = async tag => { await setTag(tag); const n = await p.evaluate(modeScan, MODE_BOXES); await sample(tag); return n; };
+  await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+  // 차: 걷는 화면에 보이는 버튼 한 번 (가려지지 않았는지도 본다)
+  await setTag('car-call');
+  await p.evaluate(() => { const u = window.__uo, el = u.shown('#mb-btn-car'), r = el.getBoundingClientRect(); if (!el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) throw Error('car button covered on foot'); });
+  const t0 = Date.now();
+  await p.locator('#mb-btn-car').tap();
+  await until('drive');
+  res.carMs = Date.now() - t0;
+  await p.waitForTimeout(5000); await scan('car');
+  if (!await p.locator('#spd-w').isVisible()) throw Error('no place line while driving');
+  await p.locator('#mb-btn-car').tap(); await until('walk');
+  await p.waitForTimeout(5000); await scan('after-exit');
+  await p.locator('#mb-btn-fly').tap(); await until('fly');
+  await p.waitForTimeout(5000); await scan('fly');
+  // 비행 중 검색으로 다른 도시에 내린 뒤 0 ~ 10초 (도착 배너, 도착 알림)
+  await p.evaluate(() => window.__game.searchTeleport('Busan Station'));
+  for (let i = 0; i <= 4; i++) { await p.waitForTimeout(2500); await scan('search-landing'); }
+  log('modes ok, car in', res.carMs, 'ms, mode', await mode());
 }
 
 // Forced status transitions are too short to sample reliably while driving.

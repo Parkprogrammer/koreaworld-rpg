@@ -626,9 +626,7 @@ html body.explore.mb-port:has(#god-vg.folded) #toast {
   top: calc(var(--follow-y,var(--hud-top)) + var(--vg-clear,13px) + 85px) !important;
 }
 html body.explore.mb-land #god-vg.folded { top: calc(var(--profile-top) + 51px); }
-/* 24차: 접힌 장면 카드는 제목과 미리보기를 한 줄씩. 가로에서는 날기, 부스트, 내리기 버튼 위에서 끝난다 */
-html body.explore.mb-touch #god-vg.folded .vg-copy strong { display: flex; min-width: 0; white-space: nowrap; }
-html body.explore.mb-touch #god-vg.folded .vg-copy strong > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 24차: 가로의 접힌 장면 카드는 미리보기를 한 줄로. 날기, 부스트, 내리기 버튼 위에서 끝난다 */
 html body.explore.mb-land #god-vg.folded .vg-copy > span { -webkit-line-clamp: 1; }
 @media (max-width: 560px) {
   html body.explore:not(.mb-touch) #god-vg.folded {
