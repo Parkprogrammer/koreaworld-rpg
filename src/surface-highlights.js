@@ -359,6 +359,22 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (id === 'jongmyo' && m.name === 'Night_Emissive') m.emissive.setRGB(.32, .176, .0704);
+  if (id === 'jongmyo' && (m.name === 'Timber_Dancheong' || m.name === 'Roof_Giwa')) {
+    // Apply reflected light to the paint and tiles, preserving dark iron and joints.
+    m.userData.receiveShadow = true;
+    if (m.name === 'Roof_Giwa') m.emissive.setRGB(.068, .081, .11);
+    else m.emissive.setRGB(.19, .115, .054);
+    m.onBeforeCompile = shader => {
+      const hook = '#include <emissivemap_fragment>';
+      shader.fragmentShader = shader.fragmentShader.replace(hook, hook + `
+        vec3 shrineNormal = inverseTransformDirection(normal, viewMatrix);
+        float bounce = max(0.0, dot(shrineNormal, normalize(vec3(-.25, -.38, .89))));
+        totalEmissiveRadiance *= diffuseColor.rgb * (.24 + .76 * bounce);
+      `);
+    };
+    return;
+  }
   if (m.name === 'JonggakStone' || m.name === 'JonggakLit') {
     m.defines.USE_UV = '';
     m.onBeforeCompile = punchedWindows;

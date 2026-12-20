@@ -246,12 +246,19 @@ try {
   // A1_NODE (PointZ)
   fs.writeFileSync(path.join(tmpDir, 'A1_NODE.shp'), buildShp(11, [
     [gx, gy, 21.5],
+    [gx + 10, gy + 20, 99], // deleted in the DBF, which keeps the physical row
     [gx + 80, gy + 120, 29.8],
   ]));
-  fs.writeFileSync(path.join(tmpDir, 'A1_NODE.dbf'), buildDbf(
+  const nodeTable = buildDbf(
     [{ name: 'ID', type: 'C', length: 16 }, { name: 'NodeType', type: 'N', length: 4 }],
-    [{ ID: 'N001', NodeType: 1 }, { ID: 'N002', NodeType: 4 }]
-  ));
+    [{ ID: 'N001', NodeType: 1 }, { ID: 'deleted', NodeType: 7 }, { ID: 'N002', NodeType: 4 }]
+  );
+  const nodeView = new DataView(nodeTable.buffer);
+  nodeTable[nodeView.getUint16(8, true) + nodeView.getUint16(10, true)] = 0x2a;
+  assert.deepEqual(parseDbf(nodeTable).rows.map(r => r.ID), ['N001', 'N002']);
+  assert.equal(parseDbf(nodeTable, { shapeCount: 3 }).rows[1], null);
+  assert.throws(() => parseDbf(nodeTable, { shapeCount: 2 }), /record count mismatch/);
+  fs.writeFileSync(path.join(tmpDir, 'A1_NODE.dbf'), nodeTable);
   fs.writeFileSync(path.join(tmpDir, 'A1_NODE.prj'), prj5186);
 
   // A2_LINK (PolyLineZ: 3D overpass ramp climbing from 21.5m to 29.8m)
@@ -314,6 +321,7 @@ try {
   assert.equal(result.crs, 'EPSG:5186');
 
   assert.equal(result.stats.nodes, 2);
+  assert.deepEqual(result.layers.nodes.map(r => [r.id, r.nodeType, r.pos[1]]), [['N001', 1, 21.5], ['N002', 4, 29.8]]);
   assert.equal(result.stats.links, 1);
   assert.equal(result.stats.lineMarks, 2);
   assert.equal(result.stats.stopLines, 1);
@@ -357,8 +365,54 @@ try {
     type: 'Feature', properties: { ID: 'N001' },
     geometry: { type: 'Point', coordinates: [127.02762, 37.49795] },
   });
+  assert.equal(nodes.features[1].properties.ID, 'N002');
+  const second = tmToWgs84(gx + 80, gy + 120, 'EPSG:5186');
+  assert.deepEqual(nodes.features[1].geometry.coordinates, second.map(x => +x.toFixed(6)));
   run(...args, '--check');
+  const doubled = { 'A055_P.shp': archive['A1_NODE.shp'], 'A055_P.dbf.dbf': nodeTable, 'A055_P.prj': archive['A1_NODE.prj'] };
+  fs.writeFileSync(path.join(tmpDir, 'double.zip'), zipSync(doubled));
+  run('double.zip', '--out=double.geojson.gz', '--drop=NodeType');
+  assert.deepEqual(readLayer('double.geojson.gz').features, nodes.features);
   assert.throws(() => run(...args.slice(0, 2), '--check'), /differs from rebuild/);
+
+  // The arrow builder receives the same physical row numbers as the public exporter.
+  const arrowScript = fileURLToPath(new URL('../scripts/build-seoul-turn-arrows.mjs', import.meta.url));
+  const arrow = (...a) => execFileSync(process.execPath, [arrowScript, ...a], { cwd: tmpDir, stdio: 'pipe' });
+  const table = buildDbf([
+    { name: 'VIEW_CDE', type: 'C', length: 3 }, { name: 'EVE_CDE', type: 'C', length: 3 },
+    { name: 'A055_KND_C', type: 'C', length: 3 }, { name: 'DRN', type: 'N', length: 4 },
+  ], [null, 45, 0].map(DRN => ({ VIEW_CDE: '002', EVE_CDE: '001', A055_KND_C: '007', DRN })));
+  const header = new DataView(table.buffer);
+  table[header.getUint16(8, true) + header.getUint16(10, true)] = 0x2a;
+  fs.writeFileSync(path.join(tmpDir, 'A055_P.shp'), archive['A1_NODE.shp']);
+  fs.writeFileSync(path.join(tmpDir, 'A055_P.dbf.dbf'), table);
+  arrow('--dir', '.', '--out', '표시.bin');
+  const built = fs.readFileSync(path.join(tmpDir, '표시.bin'));
+  assert.equal(built.readUInt32LE(8), 1, 'a missing angle differs from a measured zero');
+  const [x, , z] = wgs84ToLocal(second[1], second[0]);
+  assert.equal(built.readInt32LE(28), Math.round(x * 10));
+  assert.equal(built.readInt32LE(32), Math.round(z * 10));
+  assert.equal(built.readUInt16LE(36), 0);
+  arrow('--reindex', '표시.bin', '--out', '표시.bin');
+  assert.deepEqual(fs.readFileSync(path.join(tmpDir, '표시.bin')), built);
+  fs.writeFileSync(path.join(tmpDir, 'short.bin'), built.subarray(0, -1));
+  assert.throws(() => arrow('--reindex', 'short.bin', '--out', '표시.bin'), /Truncated/);
+  assert.deepEqual(fs.readFileSync(path.join(tmpDir, '표시.bin')), built);
+
+  // A058_L uses the same deletion marker. Keep only the two surviving lane styles.
+  const laneScript = fileURLToPath(new URL('../scripts/build-seoul-lines.mjs', import.meta.url));
+  const laneRows = buildDbf(['STAT_CDE', 'VIEW_CDE', 'EVE_CDE', 'A058_KND_C', 'A058_KND2_'].map(name => ({ name, type: 'C', length: 3 })),
+    ['012', '017', '014'].map(A058_KND_C => ({ STAT_CDE: '001', VIEW_CDE: '002', EVE_CDE: '001', A058_KND_C, A058_KND2_: '001' })));
+  const laneHeader = new DataView(laneRows.buffer);
+  laneRows[laneHeader.getUint16(8, true) + laneHeader.getUint16(10, true)] = 0x2a;
+  fs.writeFileSync(path.join(tmpDir, 'A058_L.shp'), buildShp(13,
+    [0, 50, 100].map(dx => [[[gx + dx, gy, 0], [gx + dx, gy + 30, 0]]])));
+  fs.writeFileSync(path.join(tmpDir, 'A058_L.dbf'), laneRows);
+  fs.writeFileSync(path.join(tmpDir, 'A058_L.prj'), 'PARAMETER["False_Northing",600000]');
+  execFileSync(process.execPath, [laneScript, '.', '--write'], { cwd: tmpDir, stdio: 'pipe' });
+  const lanes = JSON.parse(fs.readFileSync(path.join(tmpDir, 'public/data/seoul-lines/index.json'), 'utf8'));
+  assert.deepEqual(lanes.source.counts, { 12: 1, 14: 1 });
+  execFileSync(process.execPath, [laneScript, '.'], { cwd: tmpDir, stdio: 'pipe' });
 
   // Seoul point tables use Korean headers and may contain rows without XY.
   const sheet = '<worksheet><sheetData>' +
@@ -383,6 +437,9 @@ try {
 
   assert.throws(() => parseDbf(new Uint8Array(10)), /Truncated DBF header/);
   const validDbf = buildDbf([{ name: 'ID', type: 'C', length: 8 }], [{ ID: 'A1' }]);
+  const invalidWidth = validDbf.slice();
+  invalidWidth[32 + 16] = 9;
+  assert.throws(() => parseDbf(invalidWidth), /field layout/);
   assert.throws(() => parseDbf(validDbf.subarray(0, validDbf.byteLength - 4)), /Truncated DBF body/);
 }
 
