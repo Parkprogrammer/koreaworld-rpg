@@ -2,13 +2,11 @@
 // Decimetres rounded in the resort frame. Wikimedia Commons references
 // Inspire_Arena.jpg and Inspire_Entertainment_Resort_Exterior.jpg.
 // Roof curves, entrance heights, finishes and light levels are estimates.
+import { exportLandmarkAtlas } from './lib/landmark-atlas.mjs';
 import fs from 'node:fs';
 import { ShapeUtils, Vector2 } from 'three';
-import { NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization } from '@gltf-transform/extensions';
-import { weldPrimitive } from '@gltf-transform/functions';
 import { PNG } from 'pngjs';
-import { createHeritageBuilder, exportHeritageGlb, addStrut, mulberry32 } from './lib/heritage-park-kit.mjs';
+import { createHeritageBuilder, addStrut, mulberry32 } from './lib/heritage-park-kit.mjs';
 
 const pool = [[-58.0,-87.0],[-80.3,-77.2],[-92.6,-77.9],[-113.6,-90.2],[-123.3,-112.5],[-122.5,-124.8],[-110.0,-145.7],[-85.1,-155.4],[-55.7,-147.5],[-45.7,-124.1],[-45.3,-110.5]];
 const west = [[-115.5,5.1],[-107.5,-34.3],[-191.2,-52.3],[-237.4,-79.7],[-256.1,-42.3],[-201.2,-14.3]];
@@ -26,7 +24,6 @@ const read = path => JSON.parse(fs.readFileSync('public/'+path));
 const world=read('data/world-static.json'), meta=read('data/landmarks-meta.json');
 const trees=read('data/landmark-tree-clear.json'), origin=read('chunks/manifest.json').origin;
 const ll=(x,z)=>[+(origin.lat-z/origin.kz).toFixed(7),+(origin.lon+x/origin.kx).toFixed(7)];
-const io=new NodeIO().registerExtensions([KHRMeshQuantization]);
 
 // Bake diffuse and emissive maps together so frames and curtains stay dark.
 // Horizontal strips below the hotel floors hold the dome, screens and lobby.
@@ -241,26 +238,7 @@ for(const isArena of [true,false]){
     bucket.pos[i]-=dx;bucket.pos[i+2]-=dz;
   }
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
-  const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
-  const doc=await io.read(file),root=doc.getRoot();
-  doc.createExtension(KHRMeshQuantization).setRequired(true);
-  const [day,night]=atlas(isArena).map(image=>doc.createTexture().setMimeType('image/png').setImage(image));
-  for(const node of root.listNodes()){
-    const prim=node.getMesh().listPrimitives()[0],mat=prim.getMaterial();
-    const pos=prim.getAttribute('POSITION'),norm=prim.getAttribute('NORMAL'),color=prim.getAttribute('COLOR_0');
-    if(mat.getName().endsWith('_water')){
-      if(uv.length!==2*pos.getCount())throw Error('UV count');
-      prim.setAttribute('TEXCOORD_0',doc.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(root.listBuffers()[0]));
-      mat.setBaseColorTexture(day).setEmissiveTexture(night).setEmissiveFactor([1,1,1]).setExtras({receiveShadow:true});
-    }
-    if(pos.getArray().some(v=>Math.abs(v)>327.67))throw Error('Centimetre range');
-    pos.setArray(Int16Array.from(pos.getArray(),v=>Math.round(100*v)));
-    norm.setArray(Int8Array.from(norm.getArray(),v=>Math.round(127*v))).setNormalized(true);
-    color.setArray(Uint8Array.from(color.getArray(),v=>Math.round(255*v))).setNormalized(true);
-    weldPrimitive(prim,{overwrite:true});
-    node.setScale([.01,.01,.01]);
-  }
-  await io.write(file,doc);
+  const stats=await exportLandmarkAtlas(b,id,file,uv,atlas(isArena));
   console.log(id,stats.triangles,fs.statSync(file).size,JSON.stringify(coll).length);
   const [lat,lon]=ll(x,z);
   const upsert=(a,v)=>{const old=a.findIndex(e=>e.id===id); if(old<0)a.push(v);else a[old]=v;};
