@@ -55,7 +55,7 @@ export function create(J, o = {}) {
     const cur = plan.find(r => h >= r[0] && h < r[1]);
     const v = {
       n: n.displayName, a: n.age, o: n.occupation, rl, kid, fz, ft: n.family_type,
-      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, ''), wkd: s.work || null, k: wp?.label,
+      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, '').replace(/\s*\d+층.*$|\s+(?:아파트|빌라|주택|오피스텔|원룸|다세대|연립)\S*$/, ''), wkd: s.work || null, k: wp?.label,
       wgu: s.work ? s.work.split(' ')[0] : null, ind: s.industry || null, wage: s.wageMan || null,
       w0: w0 != null ? tK(w0) : null, w1: w1 != null ? tK(w1) : null,
       km: d != null && d >= 1.2 ? (d < 10 ? d.toFixed(1) : Math.round(d)) : null, near: d != null && d < 1.2,

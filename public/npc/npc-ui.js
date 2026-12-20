@@ -866,7 +866,7 @@ export function create(X) {
       const hh = onlineHour() ?? S.simClockH ?? effH(), v = seed && n.plan?.length && dailyNeeds(n, hh); // 21차 비평: 새 몸이 늘 80/80/80/80/80 '신나요'였다 (n.sim이 없는 몸은 하루 일정을 건너뛰었다)
       // 20차 비평: 같은 사람에게 다시 깃들면 욕구가 늘 같은 70/40/60/70/80으로 돌아갔다 (몸 저장이 밀려나면 새 몸). 떠날 때 적어 둔 그 사람의 욕구(하루 안)를 먼저 쓴다
       const rem = seed && (ldJ(NEED_KEY, {}) || {})[n.uuid], remN = rem && Date.now() - rem.t < 864e5 ? rem.n : null;
-      const need = remN ? { ...remN } : seed && p ? { soc: p.lonely && !s.r.friend ? 25 : p.iso ? 45 : 70, ene: p.stress ? 40 : p.timePoor ? 50 : 75, fun: p.ls <= 5 ? 35 : p.ls >= 8 ? 80 : 60, hun: 70, hyg: 80 } : void 0;
+      const need = remN ? { ...remN } : seed && p ? { soc: p.lonely && !s.r.friend ? 25 : p.iso ? 45 : 70, ene: p.stress ? 40 : p.timePoor ? 50 : 75, fun: p.ls <= 5 ? 35 : p.ls >= 8 ? 80 : 60, hun: 70, hyg: 80 } : seed ? { soc: 60, ene: 70, fun: 60, hun: 70, hyg: 80 } : void 0; // 22차 비평: 마음 모형이 없는 몸(고르기 카드 길)도 기본 80 대신 일정과 시각으로
       // 초기 몸에만 오늘의 식사와 수면, 만남을 반영한다. 저장된 몸으로 돌아오면 그대로 이어 간다.
       if (need && v && !remN) {
         need.hun = round(v.hun * 100);
@@ -1018,6 +1018,8 @@ export function create(X) {
     let i = 0;
     try { S.lifeP = [p.x, p.z]; lifeStep(0, p.x, p.z); } catch {} // 누른 때 하던 일과도 화면 밖에서 마친 것으로 (첫 칸이 바뀌며 '놓침'으로 세지 않게)
     const end = () => {
+      // 아침에 끝났는데 밤 사이 먹은 끼니가 없으면(일어난 시각을 못 지나쳤어도) 아침 한 끼를 집밥으로 (22차 비평: 07:28에 배고픔 0)
+      { const he = S.simClockH; if (life === l0 && he >= 5 && he < 10.5 && !((he - (life.ate ?? -99) + 24) % 24 < 8)) { life.ate = he; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'offmeal', w: 1, slot: 1 } })); const v = Math.min(HOME_MEAL, QW?.state?.won ?? 0); if (v > 0 && QW.addWon?.(-v) !== false) ffNote({ meal: 1, done: '아침 식사' }); } }
       S.speedMult = sm; skipping = globalThis.__skipQuiet = 0; globalThis.__needQuietTo = performance.now() + 2e4; // 끝난 뒤 20초는 욕구 알림을 묶는다 (요약 한 장이 먼저, 22차 비평)
       if (life !== l0) return;
       const sp = g.teleport && spotAt(life.n, S.simClockH, nearLeisure), sx = sp && toX(sp.lon), sz = sp && toZ(sp.lat), sd = sp ? d2(sx, sz, p.x, p.z) : 0;

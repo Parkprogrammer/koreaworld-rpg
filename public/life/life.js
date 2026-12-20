@@ -118,7 +118,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
         const f = (RATE[k]?.(has) ?? 1) * (moving && (k === 'ene' || k === 'hyg') ? 1.3 : 1);
         if (!Number.isFinite(sh) || !hr) { sv.n[k] = cl(sv.n[k] - 100 / sec * f); continue; }
         // 19차 비평: 저녁 내내 집에서 쉬는데 재미가 0에 머물렀다. 집에서 쉬는 칸에는 TV, 가족과 지내며 재미가 조금 차고 친구 욕구는 절반만 준다 (단순화)
-        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .25 : k === 'ene' ? 0 : k === 'hyg' ? .3 : .1) : rest && k === 'soc' ? .5 : 1)) * gh);
+        sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .15 : k === 'ene' ? 0 : k === 'hyg' ? .3 : .1) : rest && k === 'soc' ? .5 : 1)) * gh);
       }
   };
   setInterval(() => {
@@ -127,7 +127,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     const moving = st.mode === 'walk' && mv > 0.5 && mv < 40, here = atHome();
     // 깃든 동안은 그 시민의 일과 시계(게임 시각)로 줄고 찬다: 배고픔 100 -> 0 약 6시간, 에너지 깨어 있는 약 16시간 (life.json needs 6번째 값, 단순화).
     //   잠(sleep) 칸에 집에 닿아 있으면 에너지가 약 7시간에 다 차고, 집에서 쉬기(home_rest)는 에너지가 줄지 않고 조금 찬다. 신(깃들지 않음)은 예전처럼 실제 초.
-    //   22차 비평: 자는 동안 배고픔은 깨어 있을 때의 1/4, 재미와 친구는 1/10만 준다 (밤을 넘기면 굶어 깨던 것, 단순화)
+    //   22차 비평: 자는 동안 배고픔은 깨어 있을 때의 0.15배, 재미와 친구는 1/10만 준다 (밤을 넘기면 굶어 깨던 것, 단순화)
     needStep(moving);
     if (st.mode === 'fly') { sv.n.fun = cl(sv.n.fun + 0.15); if (!sv.ml.sky) addMl('sky'); }
     else if (st.mode === 'drive') { sv.n.fun = cl(sv.n.fun + 0.05); if (!sv.ml.drive) addMl('drive'); }
