@@ -45,6 +45,24 @@ assert.equal(resolve.uniforms.obscurance.value, half.texture);
 assert.equal(resolve.uniforms.image.value, target.texture);
 assert.equal(half.textures.length, 1);
 assert.equal(resolve.uniforms.reflections, undefined);
+// Verify the display-space curve on the no-float path too. Preserve order
+// throughout the toe and shoulder, leaving room above the brightest sky.
+const grade = resolve.fragmentShader;
+assert.ok(grade.includes('gl_FragColor = vec4(printGrade('));
+const curve = grade.slice(grade.indexOf('float mid='), grade.indexOf('float shadow='));
+const value = new Function('y','smoothstep',curve.replaceAll('float ','const ')+'return value;');
+const smooth = (a,b,v) => {
+  const t = Math.max(0,Math.min(1,(v-a)/(b-a)));
+  return t*t*(3-2*t);
+};
+let last = value(0,smooth);
+assert.ok(last >= 0 && last < .03);
+for(let i=1;i<=255;i++){
+  const v = value(i/255,smooth);
+  assert.ok(v > last && v < 1);
+  last = v;
+}
+assert.ok(last > .95);
 assert.match(ao.fragmentShader, /openArc.*arc\(acos\(base\)/);
 assert.match(ao.fragmentShader, /visibility.*arc\(acos\(clamp\(horizon/);
 assert.equal(bound, null);

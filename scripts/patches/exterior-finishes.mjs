@@ -244,7 +244,7 @@ if(stRoad>.0){
   float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
   rdRough=clamp(rdRough+.32*stPbr.b+roadScan.z-stRoad*(polish+.22*stOil),.56,1.);
 }
-float rdFilm=mix(.60,.35,rdPud);
+float rdFilm=mix(.60,.26,rdPud);
 if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
 if(isWalk>.5){
   float pores=clamp(-stGrain*1.25-walkHeight*.44+dot(walkSlope,walkSlope),-.12,.18);

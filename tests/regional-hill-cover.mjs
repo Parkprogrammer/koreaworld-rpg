@@ -111,6 +111,11 @@ console.log('[PASS] 1. placeSteps: shrubs, rocks and tufts by cover, rocks grow 
   assert.ok(api.meshes.every(m => m.isInstancedMesh && !m.castShadow && m.instanceColor), 'instanced, coloured, no shadows');
   assert.deepEqual([api.meshes[1].instanceMatrix.count, api.meshes[2].instanceMatrix.count], [MAX[1], MAX[2]]);
   assert.equal(api.meshes[2].material.side, THREE.DoubleSide);
+  for (const mesh of api.meshes) {
+    const shader = { fragmentShader: '#include <lights_fragment_end>' };
+    mesh.material.onBeforeCompile(shader);
+    assert.equal(shader.fragmentShader.includes('sunPower'), mesh.name !== 'hill-rocks');
+  }
   assert.ok(added.some(m => m.name === 'hill-contact' && !m.material.depthWrite));
   for (const mesh of added) {
     for (const attr of ['position', 'normal', 'color'])

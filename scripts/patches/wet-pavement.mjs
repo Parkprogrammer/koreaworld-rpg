@@ -1,7 +1,7 @@
 // Rebuild with node scripts/patches/wet-pavement.mjs --write.
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { scans } from './surface-scans.mjs';
+import { scans, relief } from './surface-scans.mjs';
 import { rings } from './rain-rings.mjs';
 
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
@@ -22,6 +22,7 @@ edit('common', `
 uniform float uRain,uTime;
 uniform sampler2D uFrontage;
 ${scans}
+${relief}
 vec2 roadProjection(sampler2D source,vec2 uv,vec2 dx,vec2 dy,vec2 scale){
   return surfaceRead(source,uv,dx*scale,dy*scale).rg;
 }
@@ -83,9 +84,10 @@ edit('color_fragment', `
 // Bitumen stays smoother between the stones under a rain film.
 vec3 roadScan=vec3(0.);
 vec2 walkSlope=vec2(0.);
+vec2 sight=groundView(cameraPosition-vR01W,normalize(vR01N));
 float grainMix=uScans*stRoad*rdAsp*(1.-rdSn)*(1.-S(.023,.12,rdFw));
 if(grainMix>.001){
-  SurfaceSample aggregate=readScan(vec2(0.),stPos*.25,stDx*.25,stDy*.25);
+  SurfaceSample aggregate=groundScan(vec2(0.),stPos*.25,stDx*.25,stDy*.25,sight,.72*(1.-rdPud));
   float grit=dot(aggregate.tint,vec3(.25,.6,.15))-1.;
   roadScan=vec3(aggregate.slope,aggregate.rough-.35*grit)*grainMix;
   diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint+.78*grit,.53,1.58),grainMix);
@@ -93,7 +95,7 @@ if(grainMix>.001){
 // Concrete aggregate sits under the existing herringbone and tactile ribs.
 float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
 if(poreMix>.001){
-  SurfaceSample pores=readScan(vec2(1.,0.),stPos,stDx,stDy);
+  SurfaceSample pores=groundScan(vec2(1.,0.),stPos,stDx,stDy,sight,.92);
   walkSlope=pores.slope*poreMix;
   diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
 }
@@ -102,11 +104,14 @@ vec2 rdRing=vec2(0.);
 if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
   float edge=(mac-.5)*.4+stGrain+roadScan.z;
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
-  rdWater=uWet*rdAsp*(1.-rdSn)*(.14+.86*pool)*(1.-S(.14,.65,rdFw));
+  // Micro hollows retain a little water. No standing pools on steep roads.
+  pool*=S(.946,.999,vR01N.y);
+  float film=.16+.19*S(-.21,.19,edge);
+  rdWater=uWet*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
     rdRing=rainSlope(vR01L.xz,uTime,rdFw*.5)*uRain*(1.-S(.014,.072,rdFw));
   }
-  diffuseColor.rgb*=1.-.31*rdWater;
+  diffuseColor.rgb*=1.-.22*rdWater;
 }
 `);
 edit('normal_fragment_maps', `
@@ -114,8 +119,16 @@ if(poreMix>.001){
   vec3 bump=mat3(viewMatrix)*vec3(walkSlope.x,0.,walkSlope.y);
   normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
 }
-if(rdWater>.05){
-  normal=normalize(normal+mat3(viewMatrix)*vec3(rdRing.x,0.,rdRing.y)*(.32*rdWater));
+float rdFresnel=0.,rdGloss=0.;
+if(rdWater>.001){
+  // A filled depression levels the gravel normal but retains the rain waves.
+  vec3 up=normalize(mat3(viewMatrix)*vR01N);
+  rdGloss=S(.59,.82,1.-roughnessFactor)*rdWater;
+  normal=normalize(mix(normal,up,.76*rdGloss)+mat3(viewMatrix)*vec3(rdRing.x,0.,rdRing.y)*(.41*rdWater));
+  float g=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+  // Schlick water/air interface, n = 1.333. Dampen grazing microfacets
+  // on coarse asphalt. This response drives both probes and screen rays.
+  rdFresnel=.02037+(.97963-.58*roughnessFactor)*g*g*g*g*g;
 }
 `);
 // The original two layers of amber street lamps only contribute after dusk.
@@ -131,31 +144,44 @@ if (!em[1].includes('if(uNight>.15){vec2 vd=')) {
     .replace('*.09*rdPud;totalEmissiveRadiance', '*.09*rdPud;}totalEmissiveRadiance');
 }
 assert.ok(em[1].includes('if(uNight>.15){vec2 vd=') && em[1].includes('rdPud;}totalEmissiveRadiance'));
+// Avoid a second sky highlight in the old additive lamp layer.
+em[1]=em[1].replace(/rdFr=\.05[^;]*?,aaS=/,'rdFr=rdFresnel,aaS=')
+  .replace('uSkyTint*rdFr*mix(.018,.078,rdPud)*(1.+stOil*.55-.24*stPbr.b)+nRef','nRef');
+assert.ok(em[1].includes('rdFr=rdFresnel,aaS='));
 // Reuse the prefiltered sky radiance that MeshStandardMaterial has already
 // evaluated at the rippled normal. No second environment read.
 edit('lights_fragment_end', `
 if(rdWater>.001){
   vec3 v=normalize(cameraPosition-vR01W);
-  vec2 ripple=rdRing*.23+stPbr.xy*.078;
-  vec3 n=normalize(vR01N+vec3(ripple.x,0.,ripple.y));
+  vec3 n=normalize(normal*mat3(viewMatrix));
   vec3 ray=reflect(-v,n);
   ray.y=max(.035,ray.y);
-  float grazing=1.-clamp(dot(n,v),0.,1.);
-  float reflectance=.046+.72*grazing*grazing*grazing;
-  float blur=mix(6.,1.55,rdPud)+3.*S(.012,.17,rdFw);
-  vec3 sky=uSkyTint*.34;
+  float blur=mix(7.,1.1,rdGloss)+3.*S(.012,.17,rdFw);
+  vec3 sky=uSkyTint;
   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
-    sky=radiance/max(.05,envMapIntensity);
+    sky=radiance;
   #endif
   float facade=uNight>.93?1.:wetBlock(ray,blur);
-  vec3 ref=sky/(1.+sky)*facade*(1.-.86*uNight);
-  ref*=.79+.24*stGrain;
+  // Keep the probe in scene-linear units through ACES. Near the horizon
+  // rough lobes sample below the ground, so restore the skylight there.
+  vec3 horizon=uSkyTint;
+  #if NUM_HEMI_LIGHTS > 0
+    horizon=mix(horizon,hemisphereLights[0].skyColor*.49,.45);
+  #endif
+  float horizonWeight=1.-S(.025,.54,ray.y);
+  sky=mix(sky,max(sky,horizon),.68*horizonWeight);
+  vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain);
   ref+=vec3(.11,.14,.17)*length(rdRing)*(1.-.76*uNight);
   if(uNight>.2&&rdWater>.15&&uShopEdge[0].w>0.){
     float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,distance(cameraPosition,vR01W)));
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
-  totalEmissiveRadiance+=rdWater*reflectance*ref;
+  float reflected=rdWater*rdFresnel;
+  reflectedLight.directDiffuse*=1.-reflected;
+  reflectedLight.indirectDiffuse*=1.-reflected;
+  // The substrate is still visible through the film. Attenuate its
+  // reflection on entry and exit instead of replacing it at full coverage.
+  reflectedLight.indirectSpecular=reflectedLight.indirectSpecular*(1.-reflected)*(1.-reflected)+ref*reflected;
 }
 `);
 const next=JSON.stringify(data);

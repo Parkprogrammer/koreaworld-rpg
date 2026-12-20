@@ -11,7 +11,7 @@ const mask = expression => `
 if(uTrace>.5)gl_FragColor.a=1.-clamp(${expression},0.,.94);
 #endif`;
 for (const [key, expression] of Object.entries({
-  road: 'rdWater*(.78+.32*rdPud)*stRoad',
+  road: 'rdWater*rdFresnel*(.72+.46*rdGloss)*stRoad',
   wall: '.61*wWm*(1.-wLod)',
   shop: '.53*shG',
   px: '.77*gWm*gPm*(1.-gLod)',

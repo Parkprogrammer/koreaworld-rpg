@@ -1,4 +1,6 @@
 // Fragment hook costs are source-level bounds, not counts of machine instructions.
+import '../scripts/patches/wet-pavement.mjs';
+import '../scripts/patches/vegetation.mjs';
 import { prepareLandmarkMaterial, softenHighlights } from '../src/surface-highlights.js';
 import { MeshStandardMaterial, ShaderLib } from 'three';
 import assert from 'node:assert/strict';
@@ -70,6 +72,16 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   const paving = Number(rough.match(/mix\(([.\d]+),rdFilm,stRoad\),uWet\)/)?.[1]);
   assert.ok(film && paving >= .55 && paving < .82);
   const wet = Number(film[1]), pool = Number(film[2]);
+  // Evaluate the baked Fresnel term at both ends of the roughness range.
+  const response = sh.road[3][1].match(/rdFresnel=(\.02037[^;]+);/)[1];
+  const water = new Function('g', 'roughnessFactor', 'return ' + response);
+  assert.ok(Math.abs(water(0, pool) - ((1.333 - 1) / (1.333 + 1)) ** 2) < .0001);
+  for (let i = 0; i < 128; i++) {
+    const g = i / 128, next = (i + 1) / 128;
+    assert.ok(water(g, pool) <= water(next, pool) && water(next, pool) <= 1);
+    assert.ok(water(g, wet) <= water(g, pool) && water(g, wet) > 0);
+  }
+  assert.ok(sh.road[6][1].includes('rdWater*rdFresnel') && sh.road[5][1].includes('rdWater*rdFresnel'));
   assert.ok(pool >= .25 && pool < wet && wet < paving);
   assert.ok(wet >= .58, 'ordinary wet asphalt must not become a mirror');
   assert.ok(sh.ui.mats.glass.mt <= .05 && sh.ui.mats.glass.r >= .28);

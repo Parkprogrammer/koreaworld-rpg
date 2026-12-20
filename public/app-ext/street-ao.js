@@ -47,7 +47,28 @@ float arc(float h, float nx, float nz) {
 #ifdef COLOR_BOUNCE
 // Project a view-space ray. Only accept its first front-to-back crossing.
 // Depth discontinuities, sky and off-screen misses keep the material probe.
-vec4 traceReflection(vec3 p, vec3 n, float noise) {
+// Filter the hit, never the entire view. The mask includes Fresnel and
+// loss to roughness. Less coherent reflections cover a broader footprint.
+// Exclude foreground geometry across the reflected silhouette.
+vec3 filteredHit(vec2 hit,float z,float travel,float mask){
+  vec3 c=textureLod(image,hit,0.).rgb;
+  vec3 sum=c*c*2.;
+  float weight=2.;
+  float spread=(1.-smoothstep(.10,.68,mask))*smoothstep(.3,8.,travel);
+  if(spread>.025){
+    vec2 footprint=vec2(2.1,4.7)*spread/vec2(textureSize(image,0));
+    const vec2 taps[4]=vec2[4](vec2(.86,.5),vec2(-.86,-.5),vec2(-.5,.86),vec2(.5,-.86));
+    for(int i=0;i<4;i++){
+      vec2 uv=hit+footprint*taps[i];
+      float w=1.-smoothstep(.02,.12,abs(linearDepth(raw(uv))-z)/max(z,.1));
+      vec3 tap=textureLod(image,uv,0.).rgb;
+      sum+=tap*tap*w;
+      weight+=w;
+    }
+  }
+  return sum/weight;
+}
+vec4 traceReflection(vec3 p, vec3 n, float noise,float mask) {
   vec3 direction=reflect(normalize(p),n);
   vec3 start=p+n*(.034-.0018*p.z);
   float last=0., travel=.13-.005*p.z;
@@ -76,8 +97,8 @@ vec4 traceReflection(vec3 p, vec3 n, float noise) {
       float confidence=smoothstep(.0,.085,min(edge.x,edge.y))*(1.-smoothstep(.2,1.,error/width));
       confidence*=smoothstep(.12,.48,hi)*(1.-smoothstep(62.,125.,hi));
       if(confidence<.001)break;
-      vec3 c=textureLod(image,at,0.).rgb;
-      return vec4(c*c*confidence,confidence);
+      vec3 reflected=filteredHit(at,-q.z,hi,mask);
+      return vec4(reflected*confidence,confidence);
     }
     last=travel;
     travel=travel*1.31+.075;
@@ -158,7 +179,7 @@ void main(){
   // illuminate dark paving even when its wall blocks most of the sky.
   gl_FragColor=vec4(min(bounce*(fade*.148),vec3(.48)),ao);
   float mask=1.-textureLod(image,uv,0.).a;
-  if(mask>.035 && fade>.01)reflection=traceReflection(p,n,noise)*fade;
+  if(mask>.035 && fade>.01)reflection=traceReflection(p,n,noise,mask)*fade;
 #else
   float scaled=-p.z*(255./rangeEnd);
   gl_FragColor=vec4(ao,floor(scaled)/255.,fract(scaled),1.);
@@ -166,6 +187,26 @@ void main(){
 }`;
 const composite = depth + `
 uniform sampler2D image, obscurance;
+// ACES and the display transfer have already run. Grade luma in display
+// space to keep lit signs neutral, with a gentle toe, a shoulder on bright
+// skies and subtle separation of cool shadows and warm sunlight.
+vec3 printGrade(vec3 rgb){
+  const vec3 luma=vec3(.2126,.7152,.0722);
+  float y=dot(rgb,luma);
+  float mid=4.*y*(1.-y);
+  float toe=.014*(1.-smoothstep(.0,.28,y));
+  float shoulder=.032*smoothstep(.71,1.,y);
+  float value=y+mid*(.104*(y-.42))+toe-shoulder;
+  float shadow=1.-smoothstep(.12,.56,y);
+  float warm=smoothstep(.42,.82,y);
+  vec3 split=mix(vec3(-.017,.004,.019)*shadow,vec3(.035,.006,-.033),warm)*mid;
+  vec3 chroma=(rgb-y)*(1.+.067*mid-.12*shadow-.18*warm)+split;
+  // Compress out-of-gamut chroma instead of clipping individual primaries.
+  float peak=max(max(chroma.r,chroma.g),chroma.b);
+  float low=min(min(chroma.r,chroma.g),chroma.b);
+  float room=min((1.-value)/max(peak,.0001),value/max(-low,.0001));
+  return vec3(value)+chroma*min(1.,room);
+}
 #ifdef COLOR_BOUNCE
 uniform sampler2D reflections;
 #endif
@@ -224,7 +265,7 @@ void main() {
     color.rgb*=sqrt(visibility);
 #endif
   }
-  gl_FragColor = vec4(color.rgb,1.);
+  gl_FragColor = vec4(printGrade(clamp(color.rgb,0.,1.)),1.);
 }`;
 
 export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, city) {

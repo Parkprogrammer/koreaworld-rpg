@@ -59,6 +59,28 @@ export function make(L) {
     return g;
   }
 
+  // Retain the existing instanced fans. Tip brightness is baked into their
+  // vertex colours, so the roots stay dark even when sunlit from behind.
+  function foliage(map) {
+    const mat = new THREE.MeshLambertMaterial({ map, alphaTest: map ? .32 : 0,
+      vertexColors: true, side: THREE.DoubleSide });
+    mat.onBeforeCompile = shader => {
+      const hook = '#include <lights_fragment_end>';
+      shader.fragmentShader = shader.fragmentShader.replace(hook, hook + `
+#if NUM_DIR_LIGHTS > 0
+  vec3 sunDir=directionalLights[0].direction;
+  vec3 sunPower=directionalLights[0].color;
+  float back=max(0.,dot(-normalize(vViewPosition),sunDir));
+  float wrap=clamp(.43-.57*dot(normal,sunDir),0.,1.);
+  float tip=smoothstep(.014,.095,diffuseColor.g);
+  float glow=tip*(.11+.27*wrap+.52*back*back*back);
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.04,.94,.56)*glow*sunPower/(1.+.32*sunPower);
+#endif
+`);
+    };
+    return mat;
+  }
+
   // Deterministic cutout with woody forks and pairs of tapered leaves.
   function leafMap() {
     if (typeof document === 'undefined') return null;
@@ -165,7 +187,7 @@ export function make(L) {
     const scene = o.scene, extra = [];
     const mk = (geo, mat, max, name) => { const m = new THREE.InstancedMesh(geo, mat, max); m.name = name; m.count = 0; m.visible = false; m.setColorAt(0, C.setRGB(1, 1, 1)); scene.add(m); extra.push(m); return m; };
     const rock = mk(rockGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), MAX[1], 'hill-rocks');
-    const tuft = mk(fan(13, true), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), MAX[2], 'hill-tufts');
+    const tuft = mk(fan(13, true), foliage(null), MAX[2], 'hill-tufts');
     // Transparent contact patches follow the local tangent of the DEM.
     const patch = new THREE.PlaneGeometry(2, 2, 4, 4);
     const pos = patch.attributes.position, rgba = [];
@@ -180,7 +202,7 @@ export function make(L) {
     let all;
     const api = createStreetProps({
       ...o, geometry: fan(9, false),
-      material: new THREE.MeshLambertMaterial({ map: leafMap(), alphaTest: .32, vertexColors: true, side: THREE.DoubleSide }),
+      material: foliage(leafMap()),
       maxCount: MAX[0] + MAX[1] + MAX[2], radius: [R_HI, R_LO], move: 18, target: 'coll', col: true, shadow: false,
       compute: function* (ctx) { return yield* placeGen({ ...ctx, cover: o.coverAt, seoul: inSeoul(o, ctx.tx, ctx.tz) }); }, write: () => {},
       onRebuild: (placed, px, pz) => {
