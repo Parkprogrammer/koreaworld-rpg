@@ -1333,6 +1333,46 @@ for(const p of heritage) {
       }
     }
   }
+  if(p.key==='chongsan'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.walks.length,12);
+    const [u,v]=world(p,31.34,-49.32);
+    const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+    const back=decodeChunk(raw.raw).buildings.filter(o=>pointInPoly(u,v,o.pts));
+    assert.equal(back.length,1,'Retain the small rear footprint');
+    assert.ok(back[0].hEst && Math.abs(back[0].h-6.5)<.01);
+    // Arrive from the square and reach all three paired doors. Check
+    // both staircases in both directions, and the route to the annex.
+    for(const x of [-3.42,0,3.42]){
+      await crossSite(p,nearby,[[x,54,0],[x,42,.16],[x,35.55,.86],[x,27.45,1.98]]);
+    }
+    await crossSite(p,nearby,[[0,35.55,.86],[-38.2,35.55,.92],[-38.2,21.87,1.65]]);
+    await crossSite(p,nearby,[[-48.22,35.55,1.19],[-43,35.55,1.05],[-38.2,35.55,.92]]);
+  }
+  if(p.key==='chongsanHall'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.walks.length,8);
+    // Use decoded geometry and the actual terrain, including the paired
+    // trailer axles. An upright model leaves tyres floating on this grade.
+    const a=obj.geometry.attributes.position;
+    for(const [dx,w]of [[-2.11,.79],[0,.84],[3.43,.91],[6.51,.91]])for(const side of [-1,1]){
+      const x=-18.56+dx,z=45.50+side*w;
+      let contact=Infinity;
+      for(let i=0;i<a.count;i++)if(Math.abs(a.getX(i)-x)<.23&&Math.abs(a.getZ(i)-z)<.23)
+        contact=Math.min(contact,a.getY(i));
+      const ground=await groundAt(...world(p,x,z))-p.y;
+      assert.ok(Math.abs(ground-contact)<.031,'Tractor tyre '+[x,z,ground,contact]);
+    }
+    // A short flight from the village road, then the three separate doors.
+    for(const x of [-2.12,0,2.12]){
+      await crossSite(p,nearby,[[x,38.9,-.815+x*.023],[x,35.48,-.38],
+        [x,30.72,.60],[x*1.53,27.74,.60],[x*1.53,24.95,1.72]]);
+    }
+    // The mapped side approaches meet either end of the paved court.
+    await crossSite(p,nearby,[[-21.72,28.97,-.85],[-15.4,28.97,.6],
+      [15.26,28.97,.6],[17.81,28.97,.045]]);
+  }
+
   if(p.key==='sunan'){
     const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);
     // Walk along each level, sample both edges of the road and measure
