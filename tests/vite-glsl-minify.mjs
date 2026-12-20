@@ -29,6 +29,10 @@ for (const [id, name, varying = 'vParkNormal'] of [
   ['hwasun-dolmen-park', 'hwasun_dolmen_park_panel'],
   ['suncheon-seonamsa-seungseongyo', 'seonamsa_panel'],
   ['haenam-daeheungsa-daeungbojeon', 'daeheungsa_panel', 'vTempleLight'],
+  ...['changdeokgung','changdeokgung-donhwamun'].flatMap(id =>
+    ['Stone_Granite','Timber_Dancheong','Roof_Giwa','Night_Emissive',
+     id==='changdeokgung'?'Bronze_Gold':'Bronze_Hardware'].map(name=>[id,name,'vRoyal'])),
+  ['busan-station-ktx', 'BusanStationKtx_panel', 'vBusan'],
   ['daejeon-korail-towers', 'DaejeonKorailTowers_panel', 'vOffice'],
   ['daejeon-station-ktx', 'daejeon-station-ktx_panel', 'vConcourse'],
   ['goryeong-jisan-tumuli', 'jisan_panel', 'vRidge'],
