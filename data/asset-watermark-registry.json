@@ -28469,17 +28469,31 @@
     {
       "path": "models/heroes/suncheon-seonamsa-seungseongyo.glb",
       "watermarkId": "models/heroes/suncheon-seonamsa-seungseongyo.glb",
-      "sha256": "9fbfe9069174d5f196b80cee1bd549a7b46a31a352ebff8e6dc0135188c4f111",
-      "bytes": 369536,
+      "sha256": "376cfe8143a1a0656357e919560a85c328d3a1486621a3c59eaca01a423b4788",
+      "bytes": 473760,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 587,
-      "matchedBits": 587,
-      "matchRate": 1,
-      "zScore": 24.2281,
-      "tris": 6879
+      "geomBits": 1447,
+      "matchedBits": 1445,
+      "matchRate": 0.998618,
+      "zScore": 37.9343,
+      "tris": 15629,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/suncheon-songgwangsa-daeungbojeon.glb",

@@ -1,3 +1,5 @@
+import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
+import { terracePads } from '../src/korea-stream.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Raycaster, Vector3 } from 'three';
 import assert from 'node:assert/strict';
@@ -84,6 +86,39 @@ for (const entry of batch.landmarks) {
   assert.equal(report.issues.numWarnings, 0, `${id}: gltf-validator warnings`);
 
   const st = inspectGlb(glbBuf);
+  if (id === 'suncheon-seonamsa-seungseongyo') {
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(glbBuf).buffer, '');
+    scene.updateMatrixWorld(true);
+    const live = lm.meta.find(m => m.id === id);
+    assert.deepEqual(live.plat, meta.plat);
+    assert.equal(live.yOff, .03);
+    assert.ok(verifyGlbBuffer(glbBuf).passed);
+    const stone = scene.children.find(o => o.material?.name === 'seonamsa_panel');
+    prepareLandmarkMaterial(stone.material, false, null, null, id);
+    assert.equal(stone.material.defines.SEUNGSEONGYO, 1);
+    const down = z => new Raycaster(new Vector3(-1.5, 8, z), new Vector3(0,-1,0))
+      .intersectObject(stone)[0].point.y;
+    const steps = [...live.plat].sort((a,b) => a.pts[0][1]-b.pts[0][1]);
+    let prev = 0, end = -13.6;
+    for (const {pts,h} of steps) {
+      const a=pts[0][1], b=pts[2][1];
+      assert.equal(a,end);
+      assert.ok(Math.abs(h-prev)<.23);
+      assert.ok(Math.abs(h-live.yOff-down((a+b)/2))<.002);
+      if (Math.abs((a+b)/2)<7) assert.equal(pts[1][0]-pts[0][0],4);
+      prev=h;
+      end=b;
+    }
+    assert.equal(end,13.6);
+    assert.ok(Math.abs(down(0)-4.7)<.002);
+    const clear = new Raycaster(new Vector3(-5,3,0),new Vector3(1,0,0),0,7);
+    assert.equal(clear.intersectObject(stone).length,0,'open arch under the pendant');
+    const {pads}=JSON.parse(readFileSync('public/data/korea-atlas.json')).cfg;
+    const heights=new Float32Array(105*105).fill(160), cover=new Uint8Array(105*105);
+    heights[68*105+41]=154;
+    terracePads(32,285,heights,cover,cover,pads);
+    for(let i=66;i<=70;i++) for(let j=39;j<=43;j++) assert.equal(heights[i*105+j],154);
+  }
   if (id === 'gochang-dolmen-park') {
     const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(glbBuf).buffer, '');
     scene.updateMatrixWorld(true);
