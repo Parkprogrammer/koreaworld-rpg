@@ -44,3 +44,11 @@ console.log('holiday-bonus ok', share.toFixed(2), got.length);
   const fs = await import('node:fs'), ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), PJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
   assert.ok(/payHbCiv/.test(ph) && /명절휴가비/.test(PJ.t.payHbCivChu));
   console.log('civil holiday allowance OK'); }
+// 자영업자(가게 사장)는 연말정산, 건보 정산, 명절 상여 없음
+{ const { monthOf, SELF } = await import('../public/god/body.js');
+  assert.ok(SELF.test('도소매 가게 사장') && !SELF.test('제조 사무'));
+  const base = { age: 45, district: '마포구', household_type: '1인 가구' }; let hbN = 0, yeN = 0;
+  for (const s of seeds) { const emp = monthOf({ ...base, uuid: s, occupation: '도소매 판매' }, Date.UTC(2027, 1, 10, 3)), own = monthOf({ ...base, uuid: s, occupation: '도소매 가게 사장' }, Date.UTC(2027, 1, 10, 3)), own9 = monthOf({ ...base, uuid: s, occupation: '도소매 가게 사장' }, Date.UTC(2026, 8, 10, 3)), emp9 = monthOf({ ...base, uuid: s, occupation: '도소매 판매' }, Date.UTC(2026, 8, 10, 3));
+    assert.equal(own.ye, 0); assert.equal(own9.hb, 0); assert.equal(own.hi, 0); if (emp9.hb) hbN++; if (emp.ye) yeN++; }
+  assert.ok(hbN > 0 && yeN > 0, 'employees still get them ' + hbN + ' ' + yeN);
+  console.log('self-employed extras OK'); }
