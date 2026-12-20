@@ -15558,5 +15558,7 @@
 "💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 하루 8시간 넘긴 {6}시간과 밤 10시~아침 6시 {5}시간 가산, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, overtime rate for {6} h past 8 h a day and night rate for {5} h between 10 PM and 6 AM, model estimate)",
 "💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 하루 8시간 넘긴 {6}시간은 50 % 더, 모형 추정)": "💼 {0} h shift done, {1}: +{2} won, +{3} XP ({4} won/h, 50 % more for {6} h past 8 h a day, model estimate)",
 "🏛️ 보수": "🏛️ Civil service pay",
-"오늘 공무원 보수 지급일(20일)이에요. 실수령 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Today is civil service payday (the 20th). Of {n} take-home pay, {s} went to savings and {v} landed in your living-expenses account."
+"오늘 공무원 보수 지급일(20일)이에요. 실수령 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Today is civil service payday (the 20th). Of {n} take-home pay, {s} went to savings and {v} landed in your living-expenses account.",
+  "고양 킨텍스 제1전시장": "Goyang KINTEX Exhibition Center 1",
+  "고양 킨텍스 제2전시장": "Goyang KINTEX Exhibition Center 2"
 }
