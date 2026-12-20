@@ -1,6 +1,7 @@
 // Rebuild with node scripts/patches/wet-pavement.mjs --write.
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { scans } from './surface-scans.mjs';
 import { rings } from './rain-rings.mjs';
 
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
@@ -20,8 +21,9 @@ color[1] = color[1].replace('textureGrad(tStreetWear,uv,stDx*flip*.19375,stDy*fl
 edit('common', `
 uniform float uRain,uTime;
 uniform sampler2D uFrontage;
+${scans}
 vec2 roadProjection(sampler2D source,vec2 uv,vec2 dx,vec2 dy,vec2 scale){
-  return textureGrad(source,uv,dx*scale,dy*scale).rg;
+  return surfaceRead(source,uv,dx*scale,dy*scale).rg;
 }
 ${rings}
 // Intersect the reflected ray with the same four street elevations used
@@ -77,10 +79,28 @@ vec3 wetShop(vec3 ray){
 `);
 
 edit('color_fragment', `
+// The road mask already excludes paint, utility lids and sidewalk paving.
+// Bitumen stays smoother between the stones under a rain film.
+vec3 roadScan=vec3(0.);
+vec2 walkSlope=vec2(0.);
+float grainMix=uScans*stRoad*rdAsp*(1.-rdSn)*(1.-S(.023,.12,rdFw));
+if(grainMix>.001){
+  SurfaceSample aggregate=readScan(vec2(0.),stPos*.25,stDx*.25,stDy*.25);
+  float grit=dot(aggregate.tint,vec3(.25,.6,.15))-1.;
+  roadScan=vec3(aggregate.slope,aggregate.rough-.35*grit)*grainMix;
+  diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint+.78*grit,.53,1.58),grainMix);
+}
+// Concrete aggregate sits under the existing herringbone and tactile ribs.
+float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
+if(poreMix>.001){
+  SurfaceSample pores=readScan(vec2(1.,0.),stPos,stDx,stDy);
+  walkSlope=pores.slope*poreMix;
+  diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
+}
 float rdWater=0.;
 vec2 rdRing=vec2(0.);
 if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
-  float edge=(mac-.5)*.4+stGrain;
+  float edge=(mac-.5)*.4+stGrain+roadScan.z;
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
   rdWater=uWet*rdAsp*(1.-rdSn)*(.14+.86*pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
@@ -90,6 +110,10 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
 }
 `);
 edit('normal_fragment_maps', `
+if(poreMix>.001){
+  vec3 bump=mat3(viewMatrix)*vec3(walkSlope.x,0.,walkSlope.y);
+  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
+}
 if(rdWater>.05){
   normal=normalize(normal+mat3(viewMatrix)*vec3(rdRing.x,0.,rdRing.y)*(.32*rdWater));
 }

@@ -1,4 +1,5 @@
 // Reapply the readable shader sections after changing this file. No runtime patching.
+import { scans } from './surface-scans.mjs';
 import { applyShopRooms } from './shop-rooms.mjs';
 import { applyStreetFacades } from './street-facades.mjs';
 import { applyShopSpill } from './shop-spill.mjs';
@@ -24,12 +25,13 @@ if (!ui.pbr.includes('exterior_finishes')) {
   shop[6][1] = shop[6][1].split('totalEmissiveRadiance+=vec3(.052')[0].trimEnd();
 }
 section(wall[0], 'finishes', `
+${scans}
 uniform sampler2D tExterior;
 uniform float uExterior;
 vec2 exteriorCell(float id,vec2 uv,vec2 dx,vec2 dy){
   vec2 cell=vec2(mod(id,4.),3.-floor(id*.25));
   vec2 coord=(cell*256.+4.+fract(uv)*248.)/1024.;
-  return textureGrad(tExterior,coord,dx*.2421875,dy*.2421875).rg;
+  return surfaceRead(tExterior,coord,dx*.2421875,dy*.2421875).rg;
 }`);
 
 // Tile frequencies are multiples of 1/8192 so a change of local origin preserves phase.
@@ -41,6 +43,7 @@ vec2 stAxis=abs(rN.x)>abs(rN.z)?vec2(0.,1.):vec2(1.,0.);
 vec2 stFacade=vec2(dot(vR01L.xz,stAxis),vR01L.y);
 vec2 stFX=dFdx(stFacade),stFY=dFdy(stFacade);
 float stFoot=max(length(stFX),length(stFY));
+vec2 wallSlope=vec2(0.);
 float stMix=0.,stRough=.8,stRelief=0.;
 if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   float seed=trH(vec2(float(wCl.x),floor(vColor.r*83.)));
@@ -64,14 +67,29 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     else if(wQt>.5)body=mix(body,vColor.rgb,.74);
     vec3 finishColor=body*max(.38,1.+relief*(id<6.?2.75:1.85));
     if(id<2.)finishColor=mix(finishColor,vec3(.45,.414,.374),S(.17,.31,relief));
+    // Pores, mineral flecks and vertical weathering follow the same
+    // scanned coordinates, including the dominant-axis frame on side walls.
+    vec2 panelRate=id==4.?vec2(.875,1.75):id==7.?vec2(.5,.625):vec2(.75,1.);
+    vec2 panel=stFacade*panelRate+vec2(seed,.06);
+    vec2 panelID=mod(floor(panel),8192.*panelRate);
+    if(uScans>.5&&id>=4.&&id!=5.){
+      vec2 rate=id==8.?vec2(.5,.375):vec2(.5);
+      // Change the texture origin at actual panel cuts. Mortar hides the
+      // discontinuity while uninterrupted render keeps a continuous sample.
+      vec2 shift=id==6.||id==9.?vec2(seed):vec2(trH(panelID+1.3),trH(panelID+8.1));
+      SurfaceSample cement=readScan(vec2(1.,0.),stFacade*rate+shift,stFX*rate,stFY*rate);
+      float amount=(id==4.?.31:id==8.?.48:.62)*(1.-S(.014,.047,stFoot));
+      vec3 grain=mix(vec3(dot(cement.tint,vec3(.25,.6,.15))),cement.tint,.72);
+      finishColor*=mix(vec3(1.),clamp(grain*grain,.39,1.78),amount);
+      wallSlope=cement.slope*amount;
+      stRough+=amount*(cement.rough+.28*(1.-grain.g));
+    }
     // Split granite, precast panels and ribbed concrete. Only the opaque
     // material gets joints. Existing brick and mosaic courses keep their scale.
     if(id==4.||id==7.||id==8.){
-      vec2 freq=id==4.?vec2(.875,1.75):id==7.?vec2(.5,.625):vec2(.75,1.);
-      vec2 tile=stFacade*freq+vec2(seed,.06);
-      vec2 cell=mod(floor(tile),8192.*freq);
-      vec2 uv=fract(tile);
-      vec2 edge=min(uv,1.-uv)/freq;
+      vec2 cell=panelID;
+      vec2 uv=fract(panel);
+      vec2 edge=min(uv,1.-uv)/panelRate;
       float joint=min(edge.x,edge.y);
       float aw=max(.001,.5*length((edge.x<edge.y?vec2(stFX.x,stFY.x):vec2(stFX.y,stFY.y))));
       float width=id==4.?.005:.009;
@@ -190,15 +208,16 @@ if(stPaved>.001){
 shader.road[2][1] = `vec3 stPbr=vec3(0.);
 #ifdef USE_ROUGHNESSMAP
 stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
+stPbr.xy=mix(stPbr.xy,roadScan.xy*1.65,.74*grainMix);
 #endif
 if(stRoad>.0){
   float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
-  rdRough=clamp(rdRough+.32*stPbr.b-stRoad*(polish+.22*stOil),.56,1.);
+  rdRough=clamp(rdRough+.32*stPbr.b+roadScan.z-stRoad*(polish+.22*stOil),.56,1.);
 }
 float rdFilm=mix(.60,.35,rdPud);
 if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
 if(isWalk>.5){
-  float pores=clamp(-stGrain*1.25-walkHeight*.44,-.12,.18);
+  float pores=clamp(-stGrain*1.25-walkHeight*.44+dot(walkSlope,walkSlope),-.12,.18);
   roughnessFactor=clamp(roughnessFactor+stPaved*(pores+.16*(mac-.5))+uWet*(.07-.10*walkSeal-.12*rdPud),.36,.98);
 }
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
@@ -211,6 +230,8 @@ if(stMix>.001){
   vec3 tx=cross(finishY,normal),ty=cross(normal,finishX);
   float area=dot(finishX,tx);
   vec3 grade=(gradFinish.x*tx+gradFinish.y*ty)*sign(area)/max(abs(area),1e-8);
+  vec3 bump=mat3(viewMatrix)*vec3(stAxis.x*wallSlope.x,wallSlope.y,stAxis.y*wallSlope.x);
+  grade-=bump-normal*dot(normal,bump);
   float damp=stMix*(1.-.55*wSp);
   normal=normalize(normal-grade*(damp*inversesqrt(1.+6.*dot(grade,grade))));
 }`);

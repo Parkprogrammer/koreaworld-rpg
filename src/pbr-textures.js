@@ -20,6 +20,14 @@ export function installPbrTextures({ ui, load, mats, uniforms, street, normalMap
       if (tex && id !== 'StreetGrain') register(tex); // Grain already belongs to the road material.
     }));
   }
+  // Keep the original procedural materials until both halves have arrived.
+  jobs.push(pair(ui.pbr.indexOf('scan_tint'), ui.pbr.indexOf('scan_relief'), (tint, relief) => {
+    street.tScanTint.value = tint;
+    street.tScanRelief.value = relief;
+    street.uScans.value = 1;
+    register(tint);
+    register(relief);
+  }));
   for (const [set, flag, color, relief, i, j] of ui.pbrB) {
     jobs.push(pair(i, j, (a, b) => {
       const u = uniforms[set];

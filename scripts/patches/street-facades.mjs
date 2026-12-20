@@ -107,6 +107,28 @@ export function applyStreetFacades({ wall, px, ui }, section) {
       float az=clamp(.22+wFr*.76,0.,.94);
       vec3 view=mix(gBs*(.66+.77*w1),wSk*(.38+.87*wFr)*(.62+.56*S(-.16,.4,-wEye.y))*(1.-uNight*.42),az)*shd;
       wLight=skyGlass(wEye,rN,vR01W,skT,wFr,clear,fl+wFu.y)*(.85+.25*w2);
+      #ifdef USE_ROUGHNESSMAP
+      if(clear>.01){
+        // Project the opposing elevation in metres. A slight pane bow bends
+        // the reflection at its edges without bending the frame or the sign.
+        float facing=max(.25,dot(wEye,rN));
+        vec2 projected=r03(vR01L.xz,wT.xz,112.);
+        vec2 at=vec2(projected.x+projected.y,(fl+wFu.y)*3.35);
+        vec2 ray=vec2(dot(wEye,wT),wEye.y);
+        vec2 bow=vec2(wFu.x-.5,y-.5);
+        vec2 hit=at-ray*(24./facing)+bow*(.37+dot(bow,bow)*.74);
+        vec2 probeUV=(hit+vec2(435.75,6.))/vec2(112.,56.);
+        probeUV.y=clamp(probeUV.y,.035,.947);
+        float footprint=clamp(max(wfw.x,wfw.y)*5./facing,.16,4.);
+        vec2 blur=footprint/vec2(112.,56.);
+        vec2 tower=surfaceRead(roughnessMap,probeUV,vec2(blur.x,0.),vec2(0.,blur.y)).rb;
+        float sky=tower.r*tower.r;
+        vec3 reflected=mix(uSkyTint,skT,.38)*(.025+.31*sky)*(.6+1.35*wFr);
+        vec3 lit=vec3(1.,.65,.33)*tower.g*tower.g*.096;
+        wLight=mix(wLight,mix(reflected,lit,uNight),clear*.86);
+        view*=1.-clear*(1.-uNight)*(.31-.22*sky);
+      }
+      #endif
       if(clear>.01){
         // A dark rubber gasket, the brushed sill and a narrow opening light.
         // The bar follows the bay, not a coarse world-space coordinate.

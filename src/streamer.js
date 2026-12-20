@@ -602,6 +602,7 @@ const loadPbr = (rel, srgb, ry) => new Promise(res => {
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
 const street = {
   uFrontage: wetFrontage, uRain: { value: 0 },
+  tScanTint: { value: null }, tScanRelief: { value: null }, uScans: { value: 0 },
   tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
   tExterior: { value: null }, uExterior: { value: 0 },

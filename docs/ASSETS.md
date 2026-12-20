@@ -71,6 +71,21 @@ Seoul and regional chunks share three linear WebP maps. Finishes and prop locati
 | `street_pbr.webp` | Asphalt normal X | Asphalt normal Y | Asphalt roughness variation |
 | `street_wear.webp` | [Crack repair](https://3d.freegameui.net/decals/asphalt-crack-sealant-patch) | [Worn pavement](https://3d.freegameui.net/decals/asphalt-wear-crack-oil) | [Wall staining](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
 
+### Scanned surfaces / 실사 기반 지면과 외벽
+
+Two generated 2048 px atlases serve terrain, road and wall shaders. Each 1024 px cell has a 32 px wrap border. `scan_tint.webp` stores relative RGB and cavity shading. `scan_relief.webp` stores OpenGL slopes in red and green and relative roughness in blue. These are linear data maps. The placement of materials, leaf cover and weathering is illustrative.
+
+| Source, [Poly Haven CC0](https://polyhaven.com/license) | Contributors | Cell |
+| --- | --- | --- |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | Top left |
+| [Forest Leaves 03](https://polyhaven.com/a/forest_leaves_03) | Dimitrios Savva, Rob Tuytel | Top right |
+| [Asphalt 04](https://polyhaven.com/a/asphalt_04) | Sergej Majboroda, Jenelle van Heerden | Bottom left |
+| [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) | Charlotte Baglioni, Dario Barresi | Bottom right |
+
+Run `node scripts/textures/build-surface-scans.mjs` to download and verify the twelve 1K source maps and rebuild the pair. The shared sampler is in `scripts/patches/surface-scans.mjs`. Reapply it with `node scripts/patches/vegetation.mjs --write`, `node scripts/patches/wet-pavement.mjs --write` and `node scripts/patches/exterior-finishes.mjs`. Running `node scripts/textures/build-glass-street.mjs` also stores the existing Jongno day and night elevations in the unused red and blue channels of `wall_rough.webp`, retaining green roughness.
+
+네 종류의 재질을 두 장에 묶어 사용합니다. 원본의 색상 편차와 미세한 음영, 표면 기울기와 거칠기를 함께 보존합니다. 낙엽 분포와 재질 배치는 추정한 모습입니다. 일반 창의 반사는 게임에 들어 있는 종로 건물 자료를 재사용하므로 실제 맞은편 건물과 다를 수 있습니다.
+
 ### Turf and trees / 잔디와 나무
 
 Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.webp`. This original procedural 512 px tile covers 2 m. Green stores blade brightness and red and blue encode surface slopes. Run `node scripts/patches/vegetation.mjs --write` to apply the terrain and canopy shader changes. Leaf and twig patterns are generated in `folTex` at runtime.

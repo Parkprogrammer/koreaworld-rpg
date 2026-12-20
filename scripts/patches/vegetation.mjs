@@ -1,5 +1,6 @@
 // Run with --write to install the vegetation layers, or without it to check them.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { scans } from './surface-scans.mjs';
 import assert from 'node:assert/strict';
 
 const file = new URL('../../public/data/streamer-shaders.json', import.meta.url);
@@ -8,6 +9,10 @@ const data = JSON.parse(original);
 const { terrain, ui, misc } = data;
 if (!ui.pbr.includes('turf')) ui.pbr.push('turf');
 if (!terrain[0].includes('tTurf')) terrain[0] += '\nuniform sampler2D tTurf;uniform float uTurf;\n';
+
+for (const name of ['scan_tint', 'scan_relief']) if (!ui.pbr.includes(name)) ui.pbr.push(name);
+const marker = '/* surface scans */';
+terrain[0] = terrain[0].split(marker)[0].trimEnd() + '\n' + marker + scans;
 
 // Both transforms repeat exactly across 8192 m origin changes. Evaluate
 // derivatives outside the mask and rotate the second slope back to world XZ.
@@ -19,6 +24,7 @@ if(gF2>.001){
   float gm=trN(r03(vTrL.xz,8.,1024.)+trN(r03(vTrL.xz,1.9,1024.)+2.)*1.4)*.6+trN(r03(vTrL.xz,15.,1024.)+3.3)*.4;
   nG*=mix(1.,1.-.55*.5+.55*gm,gF2);
 }}}
+float groundRough=0.;
 vec2 turfSlope=vec2(0.);
 {
   vec2 coord=vTrL.xz*.5,dx=dFdx(coord),dy=dFdy(coord);
@@ -42,9 +48,33 @@ vec2 turfSlope=vec2(0.);
       turfSlope*=1.+bank*(.52+fleck);
     }
   }
+  // Keep both plant layers in metres. Use different orientations so leaf
+  // clumps do not repeat in lockstep with the smaller grass features.
+  float footprint=max(length(dx),length(dy));
+  float area=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
+  float closeUp=uScans*tG*(1.-tW)*(1.-S(.012,.064,max(.39*footprint,area)));
+  if(closeUp>.001){
+    mat2 turn=mat2(.625,.625,-.625,.625);
+    SurfaceSample lawn=readScan(vec2(0.,1.),coord,dx,dy);
+    SurfaceSample fall=readScan(vec2(1.,1.),turn*coord,turn*dx,turn*dy);
+    float canopy=clamp(.85*tFm+.46*bank,0.,1.);
+    float debris=S(.41,.72,.5*tCn+.27*tMi+.23*tMs+.18*(fall.tint.r-lawn.tint.g));
+    float cover=canopy*debris;
+    vec3 green=mix(nG,vec3(.093,.145,.043),.43)*lawn.tint*lawn.tint;
+    vec3 litter=vec3(.105,.062,.025)*fall.tint*mix(vec3(.76),fall.tint,.38);
+    vec3 floorColor=mix(green,litter,cover);
+    // Reintroduce the macro canopy shade in filtered mips.
+    floorColor*=mix(1.,.7+.53*tMs,S(.009,.04,footprint));
+    nG=mix(nG,floorColor*(.68+.52*tCn),closeUp*.94);
+    turfSlope=mix(turfSlope,mix(lawn.slope,fall.slope*turn,cover),closeUp*.85);
+    groundRough=closeUp*(mix(lawn.rough,fall.rough,cover)-.13);
+  }
 }
 `;
 terrain[1] = terrain[1].slice(0, start) + layer + terrain[1].slice(end);
+terrain[2] = terrain[2].split(marker)[0].trimEnd() + '\n' + marker + `
+roughnessFactor+=groundRough*(1.-trSn)*(1.-gM)*(1.-tRk)*(1.-wM)*(1.-uWet);
+`;
 const normal = 'pW=max(pW,f*.82);';
 assert.ok(terrain[3].includes(normal));
 if (!terrain[3].includes('turfSlope')) terrain[3] = terrain[3].replace(normal,
