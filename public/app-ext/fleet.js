@@ -303,7 +303,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       c.yaw += c.spin * dt;
       c.spin = abs(c.spin) < .01 ? 0 : c.spin * Math.exp(-3 * gk * dt);
     }
-    if (!parked && !c.raceMode && !c.raceLock) { const dh = driveRest(DRIVE_S, dt, abs(c.speed) > 1); if (dh) onToast?.((globalThis.__i18n?.tr?.(DRIVE_REST_MSG) ?? DRIVE_REST_MSG).replace('{h}', Math.floor(dh / 3600))); }
+    if (!parked && !c.raceMode && !c.raceLock) { const dh = driveRest(DRIVE_S, dt, abs(c.speed) > 1); if (globalThis.__game) globalThis.__game.driveRest = DRIVE_S; if (dh) onToast?.((globalThis.__i18n?.tr?.(DRIVE_REST_MSG) ?? DRIVE_REST_MSG).replace('{h}', Math.floor(dh / 3600))); }
     if (fuelOn && !c.speed && !c.wrecked && c.fuel > 0) c.fuel = max(0, c.fuel - idleUse(dt, currentId));
     if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel / fuelUse(1000, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; fuelSaveBy(currentId, c.fuel); } }

@@ -116,4 +116,5 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   DRIVE_S.t = 9999; globalThis.dispatchEvent?.(new CustomEvent('koop:act', { detail: { fx: 'reststop' } }));
   assert.match(fs.readFileSync('public/app-ext/fleet.js', 'utf8'), /fx === 'reststop'\) \{ DRIVE_S\.t = 0/);
   assert.match(fs.readFileSync('public/app-ext/fleet.js', 'utf8'), /if \(!parked && !c\.raceMode && !c\.raceLock\) \{ const dh = driveRest\(DRIVE_S, dt, abs\(c\.speed\) > 1\)/);
+  assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /dm >= 30 \? note\(\(dm >= 120 \? '😴 ' : ''\) \+ f\('driveFor'/); assert.ok(JSON.parse(fs.readFileSync('public/data/phone.json', 'utf8')).t.driveFor.includes('{h}'));
   console.log('drive rest OK'); }

@@ -5,7 +5,10 @@ export const SPEND = { key: 'seoulworld-rpg.spend.v1', max: 20, monthKey: 'seoul
 // 이번 달(한국 날짜) 아이콘별 합계: 카드 앱의 월별 이용 금액처럼. { m: 'YYYY-MM', by: { 아이콘: 원 }, n: 건수 }. 달이 바뀌면 새로
 const kstMonth = t => new Date(t + 9 * 36e5).toISOString().slice(0, 7);
 export function monthSpend(t = Date.now(), L = ls()) {
-  try { const o = JSON.parse(L?.getItem(SPEND.monthKey) || 'null'); return o && o.m === kstMonth(t) && o.by && typeof o.by === 'object' ? o : { m: kstMonth(t), by: {}, n: 0 }; } catch { return { m: kstMonth(t), by: {}, n: 0 }; }
+  // 달이 바뀌면 지난달 합계만 prev {m, won, n}로 남긴다(바로 앞 달일 때만)
+  const m = kstMonth(t), pm = kstMonth(Date.parse(m + '-01T00:00:00+09:00') - 864e5), sum = o => Object.values(o.by).reduce((a, w) => a + (w > 0 ? w : 0), 0);
+  try { const o = JSON.parse(L?.getItem(SPEND.monthKey) || 'null'); if (!o || !o.by || typeof o.by !== 'object') return { m, by: {}, n: 0 }; if (o.m === m) return o;
+    return { m, by: {}, n: 0, ...(o.m === pm ? { prev: { m: pm, won: sum(o), n: o.n || 0 } } : {}) }; } catch { return { m, by: {}, n: 0 }; }
 }
 const ls = () => { try { return globalThis.localStorage; } catch { return null; } };
 export function recentSpend(n = SPEND.max, L = ls()) {
