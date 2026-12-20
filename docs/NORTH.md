@@ -124,6 +124,10 @@ The game follows Article I of the armistice for the approximate 2 km on each sid
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
 
+동부 초소의 앞 계단에서 왼쪽으로 돌아 바깥 계단을 오르면 전망실이 있다. 긴 나무 의자 사이에서 소나무 숲을 바라보거나, 안쪽 책상에 놓인 관찰 수첩과 보온병을 찾아보자. 계단과 실내는 게임을 위해 창작했다.
+
+Turn left on the first terrace of the eastern post and follow the outside stairs to the viewing room. Look out over the pines from between the wooden benches, or find the notebook and flask on the desk. The stairs and interior were invented for the game.
+
 동부 산길의 낮은 바위에는 산양이 한 마리 있다. 바위에서 풀을 뜯다가 사람이 다가오면 고개를 들고 귀를 움직인다. 동부의 가상 초소에 가까워져야 모델을 불러온다. 이 장면은 실제 관측지나 개체 수를 나타내지 않는다.
 
 On the eastern path a long-tailed goral browses on a ledge. Approach and watch it raise its head, turn and flick its ears. Its model loads only near the fictional eastern post. The encounter is illustrative and gives no information about real sightings or population size.

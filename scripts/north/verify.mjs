@@ -1140,6 +1140,26 @@ for(const p of heritage) {
   if(p.key==='pineGP')await crossSite(p,nearby,[
     [-13.5,39.3,-.01],[-9.9,33.3,-.08],[-7.8,26,-.1],[-6.6,20.6,-.1],
     [-5.14,17.03,-.1],[-2.77,13.42,-.1],[-1.13,9.55,-.1],[-1.13,3.5,1.75]]);
+  if(p.key==='pineGP'){
+    // Cross the stone terrace, climb the outer steps, enter through
+    // the side door and walk between the benches to the open view.
+    await crossSite(p,nearby,[[-1.13,4.45,1.75],[-7.21,4.45,1.75],
+      [-7.21,3.8,1.75],[-7.21,-2.83,5.14],[-4.6,-2.83,5.14],
+      [-4.6,-.5,5.14],[.94,-.5,5.14],[.94,1.79,5.14]]);
+    // The open bays must frame the trail at eye height but still stop
+    // the walker at the sill. Check the solid desk and bench as well.
+    for(const [u,v] of [[.94,2.36],[3.55,-2.9],[-3.69,1.05]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+5.64),'Missing pine room obstacle '+[u,v]);
+    }
+    obj.updateWorldMatrix(true,false);
+    for(const [a,b,c,d,h] of [[.94,1.79,.94,10,6.76],[-6.81,-2.83,-4.6,-2.83,7.04]]){
+      const [x,z]=world(p,a,b),[u,v]=world(p,c,d);
+      const delta=new THREE.Vector3(u-x,0,v-z),eye=new THREE.Vector3(x,p.y+h,z);
+      const ray=new THREE.Raycaster(eye,delta.clone().normalize(),0,delta.length());
+      assert.equal(ray.intersectObject(obj).length,0,'Obstructed pine room opening '+[a,b]);
+    }
+  }
   // Walk both flights of the footbridge, the crossing above the road and the paths below it.
   if(p.key==='songhwa'){
     await crossSite(p,nearby,[[35.9,231.5,-0.607],[12,196.4,0],[14.7,194.2,0],[1.3,173.3,0],

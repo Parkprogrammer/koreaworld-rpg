@@ -568,6 +568,161 @@ function forestLedge(m) {
   }
 }
 
+// An invented public viewing room in a disused exhibit. The stairs,
+// furnishings and interior are interpretive, with no real post layout.
+const roomLevel=5.14;
+function mountainSteps(m) {
+  const x=-7.21,w=2.17,start=3.69,end=-1.92,deck=1.75,n=19;
+  const step=(start-end)/n,rise=(roomLevel-deck)/(n+1);
+  // Wear on the outer stone edges, even risers on the walking line.
+  pad(m,-7.83,4.556,1.43,1.75,deck,0xb2ae9f);
+  for(let j=0;j<n;j++){
+    const z=start-(j+.5)*step,y=deck+(j+1)*rise;
+    m.box(x,z,w,step,-.42,y,0xa09a87,0,1,1,0xcecab6);
+    m.tread(x,z,w,step+.005,y);
+    if(m.near){
+      m.box(x,z+.427*step,w+.014,.068,y-.048,y+.009,0x908b7c);
+      m.box(x-w/2-.014,z,.052,step,y-.293,y+.092,0x918976);
+    }
+    for(const s of pair){
+      const u=x+s*(w/2-.074);
+      m.rect(u,z,.094,step+.01,y+1.02,deck-.079);
+      if(m.near&&j%3===0) {
+        m.box(u,z,.092,.092,y,y+1.07,steel);
+        m.box(u,z,.13,.13,y,y+.08,rust);
+      }
+    }
+  }
+  const landing=-2.93;
+  pad(m,-7.013,landing,2.606,2.057,roomLevel,0xb3b2a6);
+  function guard(u,v,a,b,y,h) {
+    const len=Math.hypot(a-u,b-v);
+    for(const h0 of [.55,1.02])m.beam([u,y+h0,v],[a,h+h0,b],.074,steel,5);
+    if(m.near)for(const t of [0,.5,1]){
+      const by=y+(h-y)*t;
+      m.box(u+(a-u)*t,v+(b-v)*t,.091,.091,by,by+1.046,steel);
+    }
+    if(y===h && len>0)m.rect((u+a)/2,(v+b)/2,Math.abs(a-u)+.096,Math.abs(b-v)+.096,h+1.07,y-.02);
+  }
+  for(const s of pair){
+    const u=x+s*(w/2-.074);
+    guard(u,start, u,end,deck+.078,roomLevel-.079);
+  }
+  guard(-8.225,-1.94,-8.225,-3.85,roomLevel,roomLevel);
+  guard(-8.225,-3.85,-5.91,-3.85,roomLevel,roomLevel);
+  guard(-8.223,5.17,-8.223,3.69,deck,deck);
+  guard(-8.223,5.17,-5.43,5.17,deck,deck);
+  if(!m.near)return;
+  // Raking stone course along the outer face of the solid stair.
+  for(let j=0;j<n;j++){
+    const z=start-(j+.5)*step,y=deck+(j+1)*rise;
+    m.box(-8.298,z,.066,step,-.24,y-.23,0xd3c9b8,stone,.59,.65);
+  }
+  m.box(-8.311,-2.919,.069,2.03,-.19,roomLevel-.181,0xd3c9b8,stone,.6,.65);
+}
+
+function forestRoom(m) {
+  // Local origin is above the solid lower storey. The short canopy stays
+  // below the front window. The left-hand end bay admits the stair landing.
+  const w=11.93,d=6.52,h=roomLevel,top=7.49;
+  const wall=0xb7cdad,frame=0xbcb6a3;
+  m.box(0,0,w+.33,d+.33,h-.24,h,base,0,1,1,0x918a72);
+  m.tread(0,0,w,d,h);
+  m.box(0,0,w+.82,d+.82,top,top+.25,0xbebbad);
+  m.rect(0,0,w+.82,d+.82,top+.25,top);
+  sideFaces(m,w,d,(span,z,side)=>{
+    const count=side%2?3:6,unit=(span-.29)/count;
+    // Arrive from the open end of the staircase. The doorway and the
+    // landings share one level. Every other bay has a solid parapet.
+    for(let j=0;j<count;j++) {
+      const left=-span/2+.145+j*unit,mid=left+.5*unit;
+      const gate=side===1 && !j;
+      m.box(left,z-.137,.29,.321,h,top,frame);
+      m.rect(left,z-.137,.29,.321,top,h-.13);
+      if(gate) {
+        if(m.near){
+          m.box(mid,z-.13,unit-.29,.272,top-.157,top,steel);
+          m.box(mid,z-.137,unit-.284,.376,h,h+.022,0xbaae8b);
+          for(const s of pair)m.box(mid+s*(unit*.5-.179),z-.14,.069,.359,h,top-.137,0x576451);
+        }
+        continue;
+      }
+      m.box(mid,z-.104,unit,.207,h,h+.866,wall,m.near?lime:0,.68,.32,0xb6b091);
+      m.box(mid,z-.035,unit,.354,h+.865,h+.956,frame);
+      m.rect(mid,z-.094,unit,.27,h+1.02,h-.062);
+      m.box(mid,z-.082,unit,.172,top-.192,top,wall);
+      if(!m.near)continue;
+      m.box(mid,z-.19,unit-.275,.067,top-.37,top-.171,0x73918a,glass);
+      m.box(mid,z-.19,unit-.254,.094,top-.416,top-.36,steel);
+      // Narrow glazed end panes flank a continuous open central view.
+      const glazed=side===2 || (side===0 && (j===0 || j===count-1)) || (side===3 && j===1);
+      if(glazed) {
+        m.frame(mid,z-.176,0,()=>windowBand(m,unit-.27,0,h+.964,top-.42-h-.964,1,0x515349));
+      }else{
+        for(const s of pair) {
+          const u=mid+s*(.5*unit-.17);
+          m.box(u,z-.19,.061,.12,h+.953,top-.398,steel);
+          m.beam([u,h+1.18,z-.19],[u-s*.269,h+.966,z-.19],.045,0x665f50);
+        }
+      }
+    }
+    m.box(0,z+.398,span+.82,.087,top+.09,top+.17,0x716b60);
+    if(m.near) {
+      for(let j=0;j<2*count;j++){
+        const u=span*((j+.5)/(2*count)-.5);
+        m.beam([u,top-.18,z],[u,top+.01,z+.33],.092,0x8a877a);
+      }
+      m.box(0,z+.174,span+.35,.389,top-.06,top+.012,0x777565);
+    }
+  });
+  if(!m.near)return;
+  const oak=0x886a4b;
+  for(let j=0;j<26;j++){
+    const z=(j-12.5)*.231;
+    m.box(0,z,11.49,.227,h-.032,h+.022,tint(0xc19d78,.96+.086*sin(j*5.67)),boards,2.58,.24);
+  }
+  for(let j=-2;j<=2;j++){
+    const x=j*1.96;
+    m.box(x,0,.138,5.96,top-.143,top,0x665c48);
+    if(Math.abs(j)!==1)continue;
+    m.box(x,0,.28,1.18,top-.213,top-.14,0xa4a091);
+    m.box(x,0,.209,1.1,top-.244,top-.211,0xc0bcae);
+  }
+  function seat(x,z,width) {
+    for(const s of pair)for(const t of pair)
+      m.box(x+s*(width/2-.08),z+t*.146,.065,.065,h,h+.413,0x4c4438);
+    for(const j of [-1,0,1])m.box(x,z+j*.135,width,.126,h+.413,h+.465,oak);
+    m.rect(x,z,width,.415,h+.64,h-.012);
+  }
+  seat(-3.69,1.74,2.63);
+  seat(3.22,1.74,2.63);
+  seat(3.51,-.82,.48);
+  for(const x of [2.39,4.71])for(const z of [-2.51,-1.91]){
+    m.box(x,z,.093,.093,h,h+.774,0x585341);
+    m.box(x,z,.118,.118,h+.028,h+.082,steel);
+  }
+  const t=h+.849;
+  m.box(3.55,-2.21,2.62,.92,h+.774,t,0xb89468,boards,1.52,.45);
+  m.box(3.55,-1.858,2.39,.094,h+.602,h+.778,oak);
+  m.rect(3.55,-2.21,2.62,.94,t,h-.039);
+  // An open notebook, a pencil, an enamel mug and a two-tone flask.
+  for(const s of pair){
+    const x=3.56+s*.107;
+    m.box(x,-2.013,.214,.291,t,t+.022,0x423a2e);
+    m.box(x,-2.013,.203,.278,t+.022,t+.045,0xe7dcc0);
+    for(let k=0;k<5;k++)m.box(x,-2.11+k*.038,.158,.011,t+.045,t+.056,0x958778);
+  }
+  m.beam([3.864,t+.02,-1.899],[3.894,t+.02,-2.082],.022,0xb97a33);
+  m.disc(4.32,-2.41,.09,t,t+.294,0x557575,10);
+  m.disc(4.32,-2.41,.092,t+.052,t+.083,0xccc2b2,10);
+  m.ring(4.32,-2.41,.09,.09,t+.29,.054,.054,t+.35,steel,10);
+  m.disc(4.32,-2.41,.065,t+.349,t+.422,0x8b8271,10);
+  m.disc(4.115,-2.22,.057,t,t+.109,0xe1d8bf,10);
+  m.disc(4.115,-2.22,.059,t+.108,t+.124,0x40596b,10);
+  m.disc(4.115,-2.22,.045,t+.124,t+.138,0x7d7461,10);
+  m.box(4.187,-2.22,.047,.023,t+.03,t+.087,0xe1d8bf);
+}
+
 // Eastern woodland. A longer ribbon of glass and a stepped stone base
 // sit beneath a shallow folded roof. The trail curls around a rock outcrop.
 export function pineGP(m) {
@@ -575,7 +730,8 @@ export function pineGP(m) {
   forestLedge(m);
   pad(m,0,0,14.58,11.2,1.75,0xbdb7a5,stone);
   flight(m,-1.13,5.6,2.75,1.75,10,.38);
-  block(m,0,-.69,11.66,6.43,1.74,5.09,0xd0cdc1,stone);
+  mountainSteps(m);
+  block(m,0,-.69,11.66,6.43,1.74,5.075,0xd0cdc1,stone);
   for(const s of pair) {
     m.frame(0,-.69,s*PI/2,()=>windowBand(m,4.1,5.89,3.56,.75,3,steel));
     m.frame(s*4.23,0,0,()=>windowBand(m,2.53,2.55,3.56,.75,2,steel));
@@ -583,7 +739,7 @@ export function pineGP(m) {
   door(m,-1.2,2.52,1.75,1.27,ivory);
   m.box(-1.2,3.19,2.47,1.54,4.25,4.45,0x616d57);
   m.frame(0,-.69,0,()=>{
-    gallery(m,11.93,6.52,5.08,2.41,6,0xb7cdad,lime,.41);
+    forestRoom(m);
     roof(m,13.22,7.88,7.77,.92,0x607775);
     pole(m,4.66,-1.85,7.67,10.24);
   });
