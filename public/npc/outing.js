@@ -452,6 +452,8 @@ export function outingTurn(text, greeting, route, o, question, atStop = false, p
         '바로 여기예요! 제가 추천한 곳에 벌써 와 계시네요.'};
     }
     if (fav && stop === fav) return {line:`전에 ${fav.label} 쪽이 좋다고 하셨죠? 오늘도 그쪽으로 안내할게요.`};
+    // 24차 비평: '맛집이나 산책길'을 물었는데 대학 이름만 ('I'd try Seoul National University'). 학교는 교정 산책길로 말한다
+    if (stop && /대학교|대학|캠퍼스|학교$/.test(stop.label)) return {line:`저는 ${stop.label} 교정을 자주 걸어요. 위에 있는 길안내를 눌러 보세요.`};
     return {line:stop ? `저는 ${stop.label} 쪽을 추천해요. 위에 있는 길안내를 눌러 보세요.` :
       '이 근처는 아직 추천할 만한 곳을 잘 몰라요.'};
   }

@@ -1431,7 +1431,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
         trip.action === 'reverse' && !trip.here ? back :
         next === 'detour' ? selectedStop(route,{...history.outing,next}) :
         next ? route[next] : selectedStop(route,history?.outing));
-      if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
+      if (Number.isFinite(d) && d > (text === ui.rd.sAsk || /walking paths/i.test(text) ? 1000 : 1600)) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
     const promise = !remote && !arrival && promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
     // A fresh suggestion can wait. A promise already made still comes first.

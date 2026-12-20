@@ -135,3 +135,50 @@ console.log('npc story english ok');
   assert.equal(win.__i18n.tr('최유리 씨는 요즘 잘 지내나.'), 'I wonder how Choi Yuri is doing these days.');
   console.log('npc story consistency ok: ' + idle.length + ' job seekers, ' + times.size + ' outing times');
 }
+// 9. 24차 비평: 가족과 사는데 '집에 말할 사람이 없어서', 소식 뒤에 'Nothing much', 아버지와 둘이 사는 22세의 어린이집 걱정,
+//    대학 이름만 대는 '근처 맛집이나 산책길', 편부모를 'single parent'로
+{
+  const vm = await import('node:vm');
+  const dict = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+  const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'ko', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} }, URL, fetch: () => win.__i18nDict });
+  vm.runInContext(fs.readFileSync('public/i18n/i18n.js', 'utf8'), ctx);
+  await win.__i18n.enable();
+  const named = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens;
+  const lonely = { t: { sit: 'lonely', emoji: '' }, p: { jeong: 40, nunchi: 40, free: 3, ls: 5 }, r: {} };
+  const L = create(J, { now: () => 15, game: () => ({ news: { active: [] } }), psy: () => lonely });
+  const fam = [...named.filter(c => c.family_type && !/혼자|1인/.test(c.family_type)).slice(0, 30), ...people.filter(p => !/1인/.test(p.family_type || ''))];
+  let lonelyN = 0;
+  for (const c of fam) for (const lv of ['L0', 'L1']) for (const tp of ['mind', 'recent', 'all']) for (let k = 0; k < 4; k++) {
+    const s = L.tell(c, { todHour: 15 }, tp, lv), e = win.__i18n.tr(s);
+    if (/외로|말 걸어|속 얘기/.test(s)) lonelyN++;
+    assert.ok(!/(이야기|얘기)할 사람이 없|하루 종일 말 한마디/.test(s) && !/no one to talk to at home|without saying a word/.test(e), 'lives with others: ' + c.family_type + ' ' + e);
+  }
+  assert.ok(lonelyN > 0, 'lonely people with family still say they feel lonely');
+  // 소식 한 줄을 말했으면 '별일 없어요'를 덧붙이지 않는다
+  const NW = create(J, { now: () => 15, game: () => ({ news: { active: [{ k: 'fest', n: '동네 가을 음악회', p: 2 }] } }) });
+  for (const c of [...people, ...named.slice(0, 40)]) for (const lv of ['L0', 'L1']) for (let k = 0; k < 3; k++) {
+    const s = NW.tell(c, { todHour: 15 }, 'recent', lv), e = win.__i18n.tr(s);
+    if (/음악회/.test(s)) assert.ok(!/별일/.test(s) && !/Nothing much/i.test(e), 'news and nothing much in one answer: ' + e);
+  }
+  // 어린이집 걱정은 어린 자녀를 키울 만한 사람만 (28 ~ 49세, 식구 셋 이상, 가구 글이 있으면 자녀)
+  const care = { publicSeatsPerChild: 0.1, floodLow: 0, heatUncovered: 0 };
+  const C = create(J, { now: () => 15, game: () => ({ news: { active: [] }, social: { near: () => care } }) });
+  let careN = 0;
+  for (const c of [...named, ...people]) {
+    if (!c.anchors?.home) continue;
+    const lab = C.facts(c, { todHour: 15 }).lab;
+    if (lab?.k !== 'care') continue;
+    careN++;
+    assert.ok(c.age >= 28 && c.age < 50, 'daycare talk from ' + c.age + ' ' + c.family_type);
+    assert.ok(!c.family_type || /\d인/.test(c.family_type) || /자녀|아이/.test(c.family_type), 'daycare talk without children: ' + c.family_type);
+  }
+  assert.ok(careN > 0, 'parents still talk about daycare');
+  // '근처 맛집이나 산책길': 학교는 교정 산책으로 (outing.js), 편부모는 'one of my parents'
+  const { outingTurn } = await import('../public/npc/outing.js');
+  const uni = { label: '서울대학교 관악캠퍼스', key: 'u', kind: 'first', lat: 37.46, lon: 126.95 };
+  const ans = outingTurn('근처에 자주 가시는 맛집이나 산책길 있어요?', false, { first: uni }, null, '근처에 자주 가시는 맛집이나 산책길 있어요?');
+  assert.match(win.__i18n.tr(ans.line), /walk around the .+ campus/, ans.line);
+  assert.equal(win.__i18n.tr('청운동에 살아요. 배우자, 편부모랑 같이 살고 있어요.'), 'I live in Cheongun-dong, with my spouse and one of my parents.');
+  console.log('npc story r24 ok: ' + fam.length + ' citizens living with others, ' + careN + ' daycare talkers');
+}

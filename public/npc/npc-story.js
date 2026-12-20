@@ -77,11 +77,14 @@ export function create(J, o = {}) {
     const d = hm && L.lat != null && hm.lat != null ? km(hm, L) : 0;
     return d <= 1 ? { l: L.label } : { lf: L.label, lkm: d < 10 ? d.toFixed(1) : String(Math.round(d)) };
   }
+  // 어린 자녀를 키울 만한 사람: 24차 비평, 아버지와 둘이 사는 22세 구직자가 '어린이집 들어가기가 하늘의 별 따기'.
+  //   식구 셋 이상이고 28 ~ 49세, 가구 글이 있으면 자녀가 적혀 있어야 한다 (시뮬 'N인 가구'는 나이로만 추정)
+  const young = (n, fz, kid) => { const a = +n.age || 0, t = String(n.family_type || ''); return !kid && fz >= 3 && a >= 28 && a < 50 && (!t || /\d인/.test(t) || /자녀|아이/.test(t)); };
   // 우리 동네 사정: 사회문제 실험실(__game.social.near)이 계산한 집 칸의 사실에서 하나 (없으면 null)
   function labOf(n, hm, rl, fz, kid, d) {
     let L; try { L = hm?.lat != null ? G()?.social?.near?.(hm.lat, hm.lon) : null; } catch { L = null; } if (!L) return null;
     const k = L.floodLow >= 30 ? 'flood' : rl === 'r' && L.heatUncovered > 0 ? 'heat' : rl === 'r' && L.heatUncovered === 0 ? 'heatOk'
-      : fz >= 3 && !kid && L.publicSeatsPerChild != null && L.publicSeatsPerChild < 0.3 ? 'care' : (rl === 'w' || rl === 'n') && d != null && d > 12 ? 'commute' : null;
+      : young(n, fz, kid) && L.publicSeatsPerChild != null && L.publicSeatsPerChild < 0.3 ? 'care' : (rl === 'w' || rl === 'n') && d != null && d > 12 ? 'commute' : null;
     return k ? { k, L } : null;
   }
   // 근처(2.5km) 게임 속 소식 하나: 축제, 장날, 정체, 명절, 날씨. 사고와 정책 소식은 고르지 않는다.
@@ -125,7 +128,9 @@ export function create(J, o = {}) {
     if (ps && SAL.test(ps.t.sit)) out.push(mind(n, v, B, ps));
     if (v.ev && B.ev[v.ev.k]) out.push(pick(n, B.ev[v.ev.k], { ...v, ev: v.ev.n }, 'ev'));
     if (v.lab && B.lab?.[v.lab.k]) out.push(pick(n, B.lab[v.lab.k], v, 'lab'));
-    out.push(pick(n, B.recent, v, 'rc'));
+    // 24차 비평: 소식 한 줄 뒤에 '별일은 없어요'가 붙었다. 앞에 할 말이 있으면 '별일 없다' 문장은 빼고 고른다
+    const told = out.filter(Boolean).length;
+    out.push(pick(n, told ? B.recent.filter(s => !/별일/.test(s)) : B.recent, v, 'rc'));
     return out.filter(Boolean).slice(0, 2).join(SEP);
   }
   // 마음: 마음 모형(o.psy, public/npc/psyche.js)의 오늘 상황 한 줄 + 정이나 눈치 색깔 한 줄. 모형이 없으면 평범한 한 줄
