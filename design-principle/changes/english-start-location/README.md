@@ -1,14 +1,25 @@
 # 영어 시작 화면 / English start screen
 
-영어 시작 화면에서 위치 선택, 시작 버튼, 프로젝트 소개와 GPS 안내 등 10개 문구를 다듬었습니다. 지도를 터치로 조작할 때도 자연스럽도록 클릭 지시를 없앴습니다. 화면은 위치 접근을 요청하기 전 준비 완료 상태입니다. GPS 권한 거절 및 미지원 상태는 별도로 촬영하지 않았습니다.
+PC와 터치 화면에서 같은 위치 선택 안내를 사용합니다. 모바일에서 GPS 버튼이 다음 줄로 밀리지 않게 위치와 권한 문구를 줄였습니다. 한국어와 GPS 동작은 그대로입니다.
 
-The English start screen now explains how to choose a starting location without assuming a mouse. Ten strings cover the introduction, map, start button and GPS feedback. Both screens show the ready state before a location request. GPS denial and unsupported GPS are not pictured.
+The English start screen uses the same map instructions for touch and mouse input. Shorter labels keep GPS on the same line as the location. Korean text and GPS behavior are unchanged.
 
-`dd658badfce3586a1bb4bd6a0354b6425b621476` → `d9dc102f7e67f72889fafac1e1e003a267aa3167`
+Before `c56049c2fdacd6845a014d73380ac353ce1a2887` → After `6ee6637e20b44d3bd584fd1ebfa13b8e978b50d6`
 
-Chromium, PC 1280 × 720, 모바일 터치 / mobile touch 390 × 844, en, #loading
+Chrome, en, #loading, 1 CSS px per pixel, fresh session, default location, no saved position. PC 1280 × 720, mobile 390 × 844, compact 360 × 800. Both mobile views use touch and low graphics.
 
-| 화면 / View | 이전 / Before | 이후 / After | 차이 / Diff |
+권한 거절과 미지원 상태는 브라우저 위치 API를 모의해 확인했습니다. 실제 위치와 운영체제 권한 창은 사용하지 않았습니다.
+
+The GPS button was pressed with a simulated permission denial or an unavailable geolocation API. No real location or OS permission dialog was used.
+
+| 화면 / View | Before | After | Diff |
 | --- | --- | --- | --- |
-| PC | ![PC before](pc-before.png) | ![PC after](pc-after.png) | ![PC diff](pc-diff.png) |
-| 모바일 / Mobile | ![Mobile before](mobile-before.png) | ![Mobile after](mobile-after.png) | ![Mobile diff](mobile-diff.png) |
+| pc 준비 / Ready | ![pc ready before](pc-before.png) | ![pc ready after](pc-after.png) | ![pc ready diff](pc-diff.png) |
+| mobile 준비 / Ready | ![mobile ready before](mobile-before.png) | ![mobile ready after](mobile-after.png) | ![mobile ready diff](mobile-diff.png) |
+| compact 준비 / Ready | ![compact ready before](compact-before.png) | ![compact ready after](compact-after.png) | ![compact ready diff](compact-diff.png) |
+| pc 권한 거절 / Denied | ![pc denied before](denied/pc-before.png) | ![pc denied after](denied/pc-after.png) | ![pc denied diff](denied/pc-diff.png) |
+| mobile 권한 거절 / Denied | ![mobile denied before](denied/mobile-before.png) | ![mobile denied after](denied/mobile-after.png) | ![mobile denied diff](denied/mobile-diff.png) |
+| compact 권한 거절 / Denied | ![compact denied before](denied/compact-before.png) | ![compact denied after](denied/compact-after.png) | ![compact denied diff](denied/compact-diff.png) |
+| pc 미지원 / Unavailable | ![pc unavailable before](unavailable/pc-before.png) | ![pc unavailable after](unavailable/pc-after.png) | ![pc unavailable diff](unavailable/pc-diff.png) |
+| mobile 미지원 / Unavailable | ![mobile unavailable before](unavailable/mobile-before.png) | ![mobile unavailable after](unavailable/mobile-after.png) | ![mobile unavailable diff](unavailable/mobile-diff.png) |
+| compact 미지원 / Unavailable | ![compact unavailable before](unavailable/compact-before.png) | ![compact unavailable after](unavailable/compact-after.png) | ![compact unavailable diff](unavailable/compact-diff.png) |
