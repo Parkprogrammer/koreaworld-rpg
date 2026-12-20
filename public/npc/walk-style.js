@@ -77,7 +77,41 @@ export const callShare = age => age < 30 ? .14 : age < 40 ? .28 : age < 50 ? .45
 const LEISURE = new Set(['park_leisure', 'dog_walk', 'night_fountain', 'social_chat', 'errand_shop']);
 
 // p: { seed, age, male, b5:[O,C,E,A,N] (z), mood 0~3 (0 가장 나쁨), activity, carry, cane, rush }
-// c: { tempC, hour, rain, t (게임 초), umbrella }
+// c: { tempC, hour, rain, t (게임 초), umbrella, wait (건널목 신호 기다림) }
+// 유모차 미는 사람 (추정): 28~42세 중 일과 출퇴근, 운동, 반려견 산책이 아닌 사람의 4%, 낮 9~19시, 비 안 올 때.
+// 서울 0~2세 아이는 약 11만 명(주민등록, 2025)이고 28~42세는 약 220만 명이라 열에 한 명꼴로 어린 아이 부모. 그중 지금 밖에서 유모차를 미는 몫은 게임 추정
+export const pushesStroller = (seed, age, hour, rain, activity) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((Math.imul(seed ^ 0x2c1b3c6d, 0x297a2d39) >>> 0) % 100) < 4 && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
+// 장바구니 끌개 (추정): 60세 이상이 장보러 나왔을 때 여자 30%, 남자 8%, 시장 골목이면 1.5배. 낮 8~19시, 비 안 올 때
+export const pullsTrolley = (seed, age, female, hour, rain, activity, market) => !rain && hour >= 8 && hour < 19 && age >= 60 && (market || activity === 'errand_shop') && ((seed >>> 17) % 100) < (female ? 30 : 8) * (market ? 1.5 : 1);
+// 앉아서 휴대폰 보는 시간 몫 (추정): 젊을수록 길다. 사람마다 150초 주기에서 그만큼 화면을 보고 나머지는 쉬며 둘러본다
+export const seatPhoneShare = age => age < 13 ? .2 : age < 30 ? .65 : age < 45 ? .55 : age < 60 ? .4 : age < 70 ? .25 : .12;
+export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 150 * seatPhoneShare(age);
+// 장 본 봉지 (추정): 전통시장 근처를 걷는 사람의 55%, 그 밖에서 장보러 나온 사람의 30%가 빈손에 봉지를 든다. 낮 8~21시, 비 안 올 때.
+// 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
+export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
+// 테이크아웃 커피 컵 (추정): 성인 한 해 커피 약 400잔(한국 2023 근사)에 들고 다니는 문화. 20~64세, 비 오면 없음.
+// 점심 뒤(12시 반~14시 반) 일터로 돌아가거나 쉬는 사람 30%, 아침 출근길(8~10시) 15%, 카페 들른 사람 45%, 그 밖 낮 4%. 사람마다 고정 해시.
+// 아이스(4)와 따뜻한 컵(5): 추운 철(체감 8도 아래)에도 아이스가 40%, 그 밖 75% (이른바 얼죽아, 추정). shopBag과 같은 손(왼쪽)과 소품을 쓴다
+export const takeoutCup = (seed, activity, hour, rain, age, cold) => {
+  if (rain || !(age >= 20 && age < 65) || hour < 7.5 || hour >= 21) return 0;
+  const p = activity === 'cafe_break' ? 45 : hour >= 12.5 && hour < 14.5 && /work_focus|lunch_local|commute_transit/.test(activity) ? 30 : hour < 10 && /work_focus|commute_transit/.test(activity) ? 15 : 4;
+  const h = Math.imul(seed ^ 0x6a09e667, 0x85ebca6b) >>> 0;
+  return h % 100 >= p ? 0 : ((h >>> 8) % 100 < (cold ? 40 : 75) ? 4 : 5);
+};
+// 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
+// 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
+export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
+  if (maleA === maleB || !(ageA >= 19 && ageA <= 39 && ageB >= 19 && ageB <= 39) || Math.abs(ageA - ageB) > 8 || /commut|work|exercise|run|hike/.test(activity || '')) return false;
+  const h = Math.imul((sa ^ sb) >>> 0, 0x85ebca6b) >>> 0;
+  return h % 1000 < 450 && (((t + (h >>> 12) % 80) % 80) + 80) % 80 < 52;
+};
+export const smokes = (seed, age, male) => age >= 19 && ((Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 0) % 1000) < (male ? 300 : 60);
+// 담배 한 모금 주기 11초 (추정): 0~1.8초 손을 입에(빨기), 1.8~2.4초 내림, 2~4초 내뿜음. 반환 [손이 입에 간 정도 0~1, 내뿜음 진행 0~1 또는 -1]
+export const smokeBeat = t => { const u = ((t % 11) + 11) % 11, k = u < .5 ? u / .5 : u < 1.8 ? 1 : u < 2.4 ? 1 - (u - 1.8) / .6 : 0, s = k * k * (3 - 2 * k); return [s, u >= 2 && u < 4 ? (u - 2) / 2 : -1]; };
+// 앉아서 다리 꼬기 (추정): 앉은 시간 중 다리를 꼰 몫. 관찰 연구는 자주 꼰다는 방향만 준다(성인 절반 이상이 습관적으로 꼰다).
+// 사람마다 90초 주기에서 그만큼 꼬았다가 풀고, 위에 올리는 다리는 오른쪽이 조금 많다. 0 안 꼼, 1 왼다리 위, 2 오른다리 위
+export const seatCrossShare = (age, female) => age < 13 ? .05 : age < 70 ? (female ? .45 : .3) : .15;
+export const seatCross = (seed, age, female, t) => ((t + (seed >>> 8 & 255) * .37) % 90) < 90 * seatCrossShare(age, female) ? ((seed >>> 16) % 10 < 6 ? 2 : 1) : 0;
 export function pickStyle(p, c = {}) {
   const seed = p.seed >>> 0, age = Number.isFinite(+p.age) ? +p.age : 35, male = !!p.male;
   const [O = 0, C = 0, E = 0, A = 0, N = 0] = p.b5 || [];
@@ -87,7 +121,8 @@ export function pickStyle(p, c = {}) {
   // 휴대폰: 40초 단위로 꺼내고 넣는다. 비 오는 날 우산을 들면 줄어든다.
   if (!p.cane && !c.umbrella) {
     const slot = Math.floor(((c.t || 0) + hr(seed, 2) * 40) / 40);
-    const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1);
+    // 신호를 기다리는 동안은 1.25배 (서울 건널목 관찰: 건너는 중 16.4%, 기다리는 중 20.5%). 빨간불에 꺼냈다가 파란불이 되면 넣는 사람이 생긴다
+    const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1) * (c.wait ? 1.25 : 1);
     if (hr(seed ^ slot * 2654435761, 3) < share) return hr(seed, 4) < callShare(age) ? STY.call : STY.screen;
   }
   // 우산 없이 비를 맞으면 걸음을 재촉한다 (손으로 머리를 가리는 것은 근거리 아바타가 따로)
@@ -142,7 +177,7 @@ export function nearPose(s, phase) {
     case STY.power: return { a: [[0, 0, 1.1, .5], [0, 0, 1.1, .5]], to: [.06, 0, roll] };
     case STY.low: return { to: [.06, 0, roll], hd: [.16, 0, 0] };
     case STY.swagger: return { a: [[.1, 0, 0], [.1, 0, 0]], to: [-.03, .04 * Math.sin(2 * Math.PI * phase), roll], hd: [-.04, 0, 0] };
-    case STY.shuffle: return { to: [.05, 0, roll], hd: [.05, 0, 0] };
+    case STY.shuffle: return { to: [.13, 0, roll], hd: [-.02, 0, 0] }; // 굽은 등: 윗몸을 숙이고 고개는 앞을 보려 든다 (추정)
     default: return roll ? { to: [0, 0, roll] } : null;
   }
 }
@@ -159,8 +194,10 @@ export const BAKED = [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 export const ROWS = 20; // 스타일 x 아키타입마다 걷기 16장면 + 서 있기 4장면
 const CW = BAKED.length * 3;
 const CARRY = new Set(['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f']);
+// 서 있을 때 팔짱 끼는 원형 (가방이나 지팡이를 드는 원형은 빼서 군중과 근거리 아바타가 같다)
+export const crossOk = arch => !!arch && !CARRY.has(arch) && arch !== 'kr-senior-m';
 // 3x4 행 우선 아핀 행렬
-const mul = (A, B) => { const o = new Float64Array(12); for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
+const mul = (A, B, o = new Float64Array(12)) => { for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
 function inv(A) {
   const [a, b, c, , d, e, f, , g, h, i] = A, det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), q = 1 / det;
   const R = [(e * i - f * h) * q, (c * h - b * i) * q, (b * f - c * e) * q, (f * g - d * i) * q, (a * i - c * g) * q, (c * d - a * f) * q, (d * h - e * g) * q, (b * g - a * h) * q, (a * e - b * d) * q];
@@ -168,7 +205,10 @@ function inv(A) {
   for (let r = 0; r < 3; r++) { o[r * 4] = R[r * 3]; o[r * 4 + 1] = R[r * 3 + 1]; o[r * 4 + 2] = R[r * 3 + 2]; o[r * 4 + 3] = -(R[r * 3] * t[0] + R[r * 3 + 1] * t[1] + R[r * 3 + 2] * t[2]); }
   return o;
 }
-const lerp = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+// 같은 자리에 반복해서 혼합해도 원본 포즈와 캐시 행렬은 건드리지 않는다.
+function blendMatrix(out, A, B, t) {
+  for (let i = 0; i < 12; i++) out[i] = A[i] + (B[i] - A[i]) * t;
+}
 const xf = (M, p) => [0, 1, 2].map(r => M[r * 4] * p[0] + M[r * 4 + 1] * p[1] + M[r * 4 + 2] * p[2] + M[r * 4 + 3]);
 const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b) => a.map((v, i) => v + b[i]), scl = (a, k) => a.map(v => v * k);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.sqrt(dot(a, a)), nrm = a => scl(a, 1 / (len(a) || 1));
@@ -211,7 +251,7 @@ function rig(M, ar, joints, texWidth) {
   }
   for (const b of [5, 14, 15, 16, 17, 18, 19]) J[b] = jointLS(M, ar, PARENT[b], b);
   const yi = ar * 48 + 16, pose = {};
-  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]]]) {
+  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]], ['cross', [6, 10]]]) {
     const P = {};
     for (const sb of sides) {
       const UA = sb + 1, LA = sb + 2, WR = sb + 3, Mi = b => M(yi, b);
@@ -220,6 +260,8 @@ function rig(M, ar, joints, texWidth) {
       // 팔꿈치 방향과 손목 목표 (모델: +x 옆, +y 위, +z 앞)
       const [eDir, wGoal] = name === 'behind' ? [[side * .38, -.72, -.58], [side * .02 * L1, s[1] - 1.55 * L1, s[2] - .62 * L1]]
         : name === 'pocket' ? [[side * .3, -.94, -.16], [s[0] * .9, s[1] - 1.9 * L1, s[2] + .3 * L1]]
+        // 팔짱: 팔꿈치는 아래 조금 앞, 손목은 반대쪽 팔 앞까지 건너간다. 왼팔(side +)이 조금 더 앞에 와서 두 팔뚝이 겹치지 않는다
+        : name === 'cross' ? [[side * .3, -.85, .45], [-s[0] * .45, s[1] - .82 * L1, s[2] + (side > 0 ? .7 : .58) * L1]]
         : [[side * .16, -.93, .3], [s[0] * .25, s[1] - .78 * L1, s[2] + 1.15 * L1]];
       const eT = add(s, scl(nrm(eDir), L1)), R1 = rotTo(sub(e, s), sub(eT, s));
       for (const b of [UA, LA, WR]) P[b] = around(P[b] || Mi(b), R1, s);
@@ -244,39 +286,45 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
   const rigs = cache.rigs ||= ids.map((_, ar) => rig(M, ar, joints, texWidth)), relC = cache.rel ||= new Map();
   const rel = (row, j) => { const k = row * 32 + j; let v = relC.get(k); if (!v) relC.set(k, v = mul(inv(M(row, PARENT[j])), M(row, j))); return v; };
   const relP = (k, Pp, Cp) => { let v = relC.get(k); if (!v) relC.set(k, v = mul(inv(Pp), Cp)); return v; };
+  // 팔과 다리의 중간 결과만 번갈아 쓴다. 출력 행은 out.set이 복사한다.
+  const Q = new Float64Array(12), first = new Float64Array(12), second = new Float64Array(12);
   for (const s of styles || STYLES.keys()) for (const ar of arches || ids.keys()) {
     const [, swL0, swR0, rn, [pwL, pwR], , stride, , poseName, nod] = STYLES[s], base = ar * 48, yi = base + 16;
     const R = rigs?.[ar], carry = CARRY.has(ids[ar]);
+    const headPose = R && nod ? { 5: around(M(yi, 5), pitch(nod), xf(M(yi, 4), R.J[5])) } : null;
+    const call = poseName === 'call', pose = R?.pose[poseName];
+    let chains;
     for (let c = 0; c < ROWS; c++) {
       // 0~15 걷기, 16~19 서 있기(Idle): 서 있을 때는 흔들기와 보폭 없이 자세(주머니, 뒷짐, 휴대폰)와 고개만 입힌다
       const row = (s * NA + ar) * ROWS + c, still = c >= 16;
       // 사슬: [첫 뼈의 부모, 뼈들, 흔들기, 달리기 섞기, 자세 무게, 자세 행렬 맵]
-      const headPose = R && nod ? { 5: around(M(yi, 5), pitch(nod), xf(M(yi, 4), R.J[5])) } : null;
-      const call = poseName === 'call', pose = R?.pose[poseName];
-      const chains = [
+      // 팔짱 (추정): 조용한 걸음(reserved, 내향적인 사람)은 서 있을 때 팔짱을 낀다. 가방이나 지팡이를 든 원형은 빼고
+      const cross = still && s === STY.reserved && crossOk(ids[ar]) && R?.pose.cross;
+      if (c === 0 || c === 16) chains = [
         [4, [5], 0, 0, nod ? 1 : 0, headPose, false, false, 'n' + nod],
-        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, pwL, call ? null : pose, false, call, poseName],
-        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
+        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, cross ? 1 : pwL, cross || (call ? null : pose), false, call && !cross, cross ? 'cross' : poseName],
+        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, cross ? 1 : carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, cross || pose, ids[ar] === 'kr-senior-m', false, cross ? 'cross' : poseName],
         [0, [14, 15, 16], still ? 1 : stride, 0, 0, null, false],
         [0, [17, 18, 19], still ? 1 : stride, 0, 0, null, false],
       ];
       for (const [pb, list, sw, rn2, pw, P, keep, callRow, pk] of chains) {
-        let X = M(base + c, pb), Pp = callRow ? M(base + 20, pb) : M(yi, pb);
         const styled = !keep && (sw !== 1 || rn2 || pw) && (pb !== 4 || headPose);
+        const needsPose = styled && pw && !callRow;
+        let X = styled && M(base + c, pb), Pp = needsPose && M(yi, pb);
         for (const j of list) {
-          const Cw = M(base + c, j), Cp = callRow ? null : P?.[j] || M(yi, j);
+          const Cp = needsPose && (P?.[j] || M(yi, j));
           if (styled) {
             // 부모 기준 상대 행렬은 스타일과 무관하니 한 번만 계산해 둔다
             const W = rel(base + c, j), I = rel(yi, j);
-            let Q = rn2 ? lerp(W, rel(base + 32 + c, j), rn2) : W;
-            Q = lerp(I, Q, sw);
-            if (pw) Q = lerp(Q, callRow ? rel(base + 20, j) : relP(pk + ar + '|' + j, Pp, Cp), pw);
+            if (rn2) blendMatrix(Q, W, rel(base + 32 + c, j), rn2);
+            blendMatrix(Q, I, rn2 ? Q : W, sw);
+            if (pw) blendMatrix(Q, Q, callRow ? rel(base + 20, j) : relP(pk + ar + '|' + j, Pp, Cp), pw);
             for (let k = 0; k < 3; k++) { const l = Math.hypot(Q[k], Q[4 + k], Q[8 + k]), lw = Math.hypot(W[k], W[4 + k], W[8 + k]); for (let r = 0; r < 3; r++) Q[r * 4 + k] *= lw / l; }
             const jv = R.J[j];
             for (let r = 0; r < 3; r++) Q[r * 4 + 3] = jv[r] - (Q[r * 4] * jv[0] + Q[r * 4 + 1] * jv[1] + Q[r * 4 + 2] * jv[2]);
-            X = mul(X, Q);
+            X = mul(X, Q, X === first ? second : first);
             out.set(X, (row * CW + BAKED.indexOf(j) * 3) * 4);
-          } else out.set(Cw, (row * CW + BAKED.indexOf(j) * 3) * 4);
+          } else out.set(M(base + c, j), (row * CW + BAKED.indexOf(j) * 3) * 4);
           Pp = Cp;
         }
       }
@@ -321,6 +369,17 @@ export function switchOk(id, phase, walking = true) {
 export function walkStyleShader(sh, styleTex, archCount) {
   if (!styleTex || !sh.vertexShader.includes('void bM(int b')) return;
   sh.uniforms.uW = styleTex; sh.uniforms.uSw = SWAY;
+  // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
+  const SK = 'bc=_k==1?_lk(aLk.x):', KK = 'int _k=int(aCls+.5);';
+  if (sh.vertexShader.includes(SK) && sh.vertexShader.includes(KK)) {
+    sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
+    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
+      .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):')
+      // 휴대폰(분류 9, npc-geo): 통화와 화면 보기 걸음일 때만 왼손에 보인다
+      // 겨울옷 부피: 윗옷과 긴소매를 본 공간 법선 쪽으로 uPad(m)만큼 부풀린다 (PAD, 추정)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk||_k==9&&_sty()!=${STY.call}&&_sty()!=${STY.screen})transformed=vec3(0.,1.2,0.);`)
+      .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;uniform float uMsk;');
+  }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
 void bM0(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2);
@@ -349,5 +408,38 @@ void bM0(int b`;
 if(aAnim.y>.5&&aAnim.y<1.5){vec2 _sp=_stp();float _sa=mix(uSw[_sty()],uSw[int(_sp.x)],_sp.y);
 if(_sa!=0.){float _sq0=_b0>=1&&_b0<=13?1.:0.,_sq1=_b1>=1&&_b1<=13?1.:0.;_sa*=sin(6.2832*fract(aAnim.x))*(_b1==_b0?_sq0:_w0*_sq0+(1.-_w0)*_sq1);
 float _sc=cos(_sa),_sn=sin(_sa);vec2 _sd=vec2(transformed.x,transformed.y-${pivot});transformed.xy=vec2(_sd.x*_sc-_sd.y*_sn,${pivot}+_sd.x*_sn+_sd.y*_sc);}}`);
+  // 굽은 등 (추정): 75세 이상(셔플 걸음)은 윗몸을 엉덩이 높이에서 앞으로 7도쯤 숙이고 걷고 선다. 다리와 발은 그대로
+  // 짝다리 (근거리 아바타와 같은 생각, 추정): 서 있는 군중(모드 0)은 7~14초마다 몸무게를 한쪽 다리로 옮긴다. 발은 그대로 두고
+  // 골반까지는 높이에 비례해 3 cm 옆으로 밀고(디딘 다리 쪽으로 비스듬히), 윗몸은 반대로 조금 기울여 머리가 발 위에 남게 한다.
+  // 사람마다 주기와 위상은 서 있는 자리(인스턴스 위치)에서 뽑아 서 있는 동안 바뀌지 않는다
+  if (sh.vertexShader.includes('uniform float uT')) sh.vertexShader = sh.vertexShader.replace('transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));',
+    `transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));
+if(aAnim.y>=0.&&aAnim.y<.5){float _wz=fract(sin(dot(floor(instanceMatrix[3].xz*2.),vec2(12.9898,78.233)))*43758.5453),_ws=clamp(sin(6.2832*(uT/(7.+_wz*7.)+_wz))*3.,-1.,1.);
+float _wy=transformed.y/${pivot};transformed.x+=.03*_ws*clamp(_wy,0.,1.)-.025*_ws*max(0.,transformed.y-${pivot});}
+if(aAnim.y>-.5&&_sty()==${STY.shuffle}){float _kq0=_b0>=1&&_b0<=13?1.:0.,_kq1=_b1>=1&&_b1<=13?1.:0.,_ka=.12*(_b1==_b0?_kq0:_w0*_kq0+(1.-_w0)*_kq1);
+if(_ka>0.){float _kc=cos(_ka),_kn=sin(_ka),_ky=transformed.y-${pivot};transformed.yz=vec2(${pivot}+_ky*_kc-transformed.z*_kn,_ky*_kn+transformed.z*_kc);}}`);
 }
 const SWAY = { value: STYLES.map(s => s[5]) };
+// 긴소매 몫 (추정): 체감온도 8도 아래(겨울옷 철, look.js TEMP_SEA와 같은 경계)는 모두, 8~23도는 85%, 23도 이상은 12%(사무실 셔츠, 햇빛 가리개 토시)
+// 실황이나 평년 체감온도가 없으면 달로 (11~3월 겨울, 6~8월 여름: look.js seasonOf)
+export const sleeveShare = (t, mo) => !Number.isFinite(t) ? (mo >= 11 || mo <= 3 ? 1 : mo >= 6 && mo <= 8 ? .12 : .85) : t < 8 ? 1 : t < 23 ? .85 : .12;
+export const SLEEVE = { value: 1 };
+// 겨울옷 부피 (추정): 체감 8도 아래는 패딩, 코트로 윗옷이 2.2 cm 두껍게, 간절기 .6 cm, 여름 0. 군중 셰이더와 근거리 아바타(outfit-batch PAD)가 같은 값을 쓴다
+export const padOf = (t, mo) => { const s = sleeveShare(t, mo); return s >= 1 ? .022 : s > .5 ? .006 : 0; };
+export const PAD = { value: .022 };
+// 마스크 (추정): 거리에서 마스크 쓴 몫. 겨울(긴소매 철) 10%, 그 밖 5%, 미세먼지 나쁨이면 +20%p, 매우 나쁨 +35%p (환경부 행동요령에 따르는 사람이 는다고 본 추정)
+export const maskShare = (t, mo, air = 0) => Math.min(.6, (sleeveShare(t, mo) >= 1 ? .1 : .05) + (air >= 3 ? .35 : air >= 2 ? .2 : 0));
+export const MASK = { value: .1 };
+// 셰이더 _msk와 같은 해시: 20 m에서 근거리 아바타로 바뀌어도 마스크가 같다
+export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs(lk[1]) % 977) * .0097) % 1 < MASK.value;
+// 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
+export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
+
+// 일행 걸음 배 (Moussaid 외 2010, PLoS ONE 5(4) e10047, 낮은 밀도 직선 맞춤 v = 1.26 - .04 n m/s): 혼자(n 1) 대비, 따라오는 동료 c명이면 n = c + 1. 6명 넘으면 더 느려지지 않게 둔다
+// 건너기 전 좌우 살피기 (추정): 어린이(학교 교통안전 교육) 85%, 65세 이상 60%, 그 밖 40%, 화면을 보며 걷는 사람은 그 몫의 1/3
+// (주의 분산 보행자는 좌우를 덜 살핀다는 관찰 연구의 방향만 따름; 몫 자체는 추정). 사람마다 정해진 버릇이라 seed 해시
+export const crossLook = (seed, age = 35, screen = false) => {
+  const s = (age < 13 ? .85 : age >= 65 ? .6 : .4) * (screen ? 1 / 3 : 1);
+  return hr(seed >>> 0, 31) < s;
+};
+export const grpPace = c => c > 0 ? (1.26 - .04 * (Math.min(c, 5) + 1)) / 1.22 : 1;

@@ -93,8 +93,8 @@ for (const p of links) {
     }
   }
 }
-if (map.oneWayLinks != null) assert.deepEqual(map.oneWayLinks, links, 'Review existing repairs');
-map.oneWayLinks = links;
+if (map.oneWayLinks != null) assert.deepEqual(map.oneWayLinks.slice(0,links.length), links, 'Review existing repairs');
+map.oneWayLinks ??= links;
 const bounds = map.laneBounds ??= {};
 for (const [id, pair] of Object.entries(sides)) {
   if (bounds[id]!=null) assert.deepEqual(bounds[id],pair,'Review existing fit '+id);

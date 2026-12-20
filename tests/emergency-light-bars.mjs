@@ -1,10 +1,10 @@
 // V41 ambulance and fire engine light bars at night (gpu-a shots-1212-w 2: the ambulance bar looked dark in 6 night shots).
 //   The path: the agent's sr (siren) sets aSig bits 8 / 16 alternating at 3 Hz (src/traffic/index.js); syncHi copies them, plus 32 x slot,
-//   to the drawn instances (rIM); the traffic shader (traffic-meta veh) lights class 8 vertices (above 1.5 m, red near (0.6, <0.03, x) or
+//   to the drawn instances (rIM or hiIM), the traffic shader (traffic-meta veh) lights class 8 vertices (above 1.5 m, red near (0.6, <0.03, x) or
 //   blue near (x, >0.04, 0.55)): bit 8 the right side, bit 16 the left; with no bit the bar is dimmed (an idle vehicle drives dark).
 //   1) the ambulance (red left, blue right) and fire engine (red both sides) low-poly meshes carry class 8 bar vertices on both sides; the
 //      lit colour comes from the side (left red, right blue), not the vertex (the police car's bar is
-//      painted, not class 8); the ambulance is not swapped for a near GLB (traffic-glb-sync DROP), so the low-poly bar is what is seen
+//      painted, not class 8); no street car is swapped for a near GLB (only buses have one), so the low-poly bar is what is seen
 //   2) Busan Seomyeon at 22:00 (real roads, the harness of tests/regional-night-buses.mjs, copied): traffic.siren('ambulance') lights the
 //      nearest ambulance; over 4 s its drawn instance shows the right and the left side lit in turn (shader rule evaluated on the drawn aSig);
 //      an idle ambulance's drawn bar is dark; siren(kind, false) turns it off; the same for the fire engine
@@ -83,16 +83,38 @@ const IM = k => T.agents.find(a => a.kind === k).im;
 const ca = cls(IM('ambulance')), cf = cls(IM('firetruck')), cp = cls(IM('police'));
 console.log(`[info] class 8 bar vertices (left/right): ambulance red ${ca.red} blue ${ca.blue}; fire engine red ${cf.red} blue ${cf.blue}; police red ${cp.red} blue ${cp.blue}`);
 for (const [n, o] of [['ambulance', ca], ['fire engine', cf]]) assert.ok(o.red[0] + o.blue[0] >= 12 && o.red[1] + o.blue[1] >= 12, `${n}: bar vertices on both sides`);
-assert.ok(fs.readFileSync(path.join(ROOT, 'scripts/traffic-glb-sync.mjs'), 'utf8').match(/DROP = new Set\(\[[^\]]*'ambulance'/), 'no near GLB for the ambulance');
+assert.ok(fs.readFileSync(path.join(ROOT, 'src/traffic/index.js'), 'utf8').includes("for (const f of ['bus']) loadGlbGeometries"), 'no near GLB for the ambulance');
 const VEH = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')).veh[3];
-assert.ok(VEH.includes('else if(k>7.5){float r=mod(floor(vS*.125),4.);'), 'shader light bar rule as tested');
+// The phase may be scaled by the parked-dark factor (pkd, 1 for any moving car: b79aadc32), which leaves the tested rule unchanged.
+assert.ok(/else if\(k>7\.5\)\{float r=mod\(floor\(vS\*\.125\),4\.\)(\*pkd)?;/.test(VEH), 'shader light bar rule as tested');
 
 // 2) Seomyeon at night
 st.pos.set(X, 0, Z); T.onTeleport(st.pos); scene.userData.xs = xs; scene.userData.xsV = 1;
 for (const k of order) loaded.set(k, full.get(k)); cc++;
 for (let k = 0; k < 300; k++) T.update(1 / 10, st.pos, null, null);
 // the shader's side rule on the drawn instance: 1 right side lit, 2 left side lit, 3 both, 0 dark
-const drawn = ag => { const r = ag.im.rIM, n = [...r.sigA.subarray(0, r.count)].findIndex(v => Math.floor(v / 32) === ag.slot); if (n < 0) return null; const vS = Math.floor(r.sigA[n]); let q = Math.floor(vS * 0.125) % 4; if (q < 0.5 && vS % 4 > 2.5) q = 3; return q; };
+const checked = new Set();
+const drawn = ag => {
+  // A nearby engine is promoted to the detailed mesh. Ensure the signal
+  // reaches exactly one visible instance carrying both halves of the bar.
+  let phase = null;
+  for (const r of [ag.im.rIM, ag.im.hiIM]) {
+    if (!r?.visible) continue;
+    for (const value of r.sigA.subarray(0,r.count)) {
+      if (Math.floor(value / 32) !== ag.slot) continue;
+      assert.equal(phase, null, 'duplicate emergency light bar');
+      if (!checked.has(r)) {
+        const { red, blue } = cls(r);
+        for (const side of [0,1]) assert.ok(red[side] + blue[side] >= 12, r.name + ' bar side ' + side);
+        checked.add(r);
+      }
+      const vS = Math.floor(value);
+      phase = Math.floor(vS * .125) % 4;
+      if (!phase && vS % 4 > 2.5) phase = 3;
+    }
+  }
+  return phase;
+};
 for (const kind of ['ambulance', 'firetruck']) {
   const idle = T.agents.filter(a => a.kind === kind && a.active && !a.sr);
   const s = T.siren(kind);

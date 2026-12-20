@@ -1,6 +1,7 @@
 // 마음의 파문 (public/god/ripple.js) 시험: 번지는 비율이 연구 값(Fowler와 Christakis 2008)과 맞는지, 같은 날 같은 답인지, 오래된 빛이 빠지는지
 import assert from 'node:assert/strict';
-import { ties, spread, lights, P1, DEG2, NEAR_F, NEXT_DOOR } from '../public/god/ripple.js';
+import fs from 'node:fs';
+import { ties, spread, lights, hopPick, litGu, guCentres, P1, DEG2, NEAR_F, NEXT_DOOR } from '../public/god/ripple.js';
 
 const at = (lat, lon) => ({ anchors: { home: { lat, lon } } });
 const mk = (uuid, lat, lon, rel = [], age = 40) => ({ uuid, displayName: '김' + uuid.slice(-2), age, rel, ...at(lat, lon) });
@@ -45,4 +46,22 @@ assert.equal(ties(alone, { cs: pool, implied: false }).length, 0);
 const s = { lx: { a: [37.5, 127, '2026-12-17'], old: [37.6, 127, '2026-10-01'] }, rp: { b: ['2026-12-18', 'a', 'f', 1, 37.51, 127, '김', ''], c: ['2026-10-02', 'old', 'f', 1, 37.6, 127.01, '이', ''] } };
 const L = lights(s, '2026-12-18');
 assert.equal(L.big.length, 1); assert.equal(L.small.length, 1); assert.deepEqual(L.links, [[37.5, 127, 37.51, 127]]);
+
+// 건너 깃들기: 실제 시민만 (추정 옆집, 식구, 아이, 지금 몸 제외), 친구가 먼저, 두 다리는 나중
+const pl = (u, age = 40) => ({ uuid: u, displayName: '정' + u, age, plan: [[8, 9, 'work']], anchors: { home: { lat: 37.5, lon: 127 } } });
+const cF = pl('ff1'), cN = pl('nn1'), cK = pl('kk1', 9), cur = pl('cur');
+const HT = [
+  { u: 'me:nd:0', k: 'nd', deg: 1, c: { uuid: 'me:nd:0', age: 50, plan: [1], anchors: { home: {} } } },
+  { u: 'me:fam:sp0', k: 'sp', deg: 1, c: { uuid: 'me:fam:sp0', age: 50, anchors: { home: {} } } },
+  { u: 'kk1', k: 'f', deg: 1, c: cK }, { u: 'cur', k: 'f', deg: 1, c: cur },
+  { u: 'nn1', k: 'nd', deg: 1, c: cN }, { u: 'ff1', k: 'f', deg: 2, c: cF }];
+assert.equal(hopPick(HT, cur).u, 'nn1');
+assert.equal(hopPick([...HT, { u: 'ff2', k: 'f', deg: 1, c: pl('ff2') }], cur).u, 'ff2');
+assert.equal(hopPick(HT.slice(0, 4), cur), null);
+// 25구 빛: 도운 사람, 번진 사람(추정 옆집은 그 사람 구), 이미 밝힌 구는 다시 세지 않음
+const gs = { lx: { u1: [] }, rp: { u2: [], 'u1:nd:0': [] }, gl: { 마포구: 'x' } }, gc = [{ uuid: 'u1', districtShort: '강남구' }, { uuid: 'u2', districtShort: '마포구' }];
+assert.deepEqual(litGu(gs, gc, 'd'), ['강남구']); assert.deepEqual(litGu(gs, gc, 'd'), []); assert.equal(Object.keys(gs.gl).length, 2);
+const en2 = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['빛이 닿은 구', '{0}에 처음 빛이 닿았어요 ({1}/25)']) assert.ok(en2[k], k);
+const gcs = guCentres([{ districtShort: 'A', anchors: { home: { lat: 1, lon: 2 } } }, { districtShort: 'A', anchors: { home: { lat: 3, lon: 4 } } }, { districtShort: 'B' }]);
+assert.deepEqual(gcs, [{ g: 'A', lat: 2, lon: 3 }]);
 console.log('ripple ok', Object.fromEntries(Object.entries(hit).map(([k, v]) => [k, +(v / N).toFixed(3)])), '2nd', +(h2 / N).toFixed(3));

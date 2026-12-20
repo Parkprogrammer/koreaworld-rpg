@@ -146,7 +146,9 @@ function markCanvas() {
 
 export function createSchoolZone({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), shopC = new Map(), m4 = new THREE.Matrix4(), o3 = new THREE.Object3D();
-  let Z = [], fence = null, sign = null, mark = null, key = '', dead = 0, colls = [];
+  let Z = [], fence = null, sign = null, mark = null, key = '', dead = 0, colls = [], more = 0;
+  // take this module's colliders out of the shared list in one pass (same order as splicing them one by one)
+  const drop = (ex, cs) => { if (!cs.length) return; const S = new Set(cs); let j = 0; for (let i = 0; i < ex.length; i++) if (!S.has(ex[i])) ex[j++] = ex[i]; ex.length = j; };
   fetch(new URL('data/school-zones.json', document.baseURI)).then(r => r.json()).then(a => { Z = a; key = ''; }, () => {});
   const box = (cx, cz, ux, uz, hl, hw, top) => {
     const pts = new Float32Array(8);
@@ -206,8 +208,9 @@ export function createSchoolZone({ THREE }, scene) {
   }
   function rebuild(px, pz) {
     const g = G(), coll = g.streamer.collider, ex = coll.extra;
-    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    drop(ex, colls);
     colls = [];
+    const t0 = performance.now();
     if (!fence) {
       const fm = new THREE.MeshLambertMaterial({ vertexColors: true });
       fence = new THREE.InstancedMesh(fenceGeometry(THREE), fm, MAXF); fence.name = 'school-fences'; fence.frustumCulled = false;
@@ -225,6 +228,8 @@ export function createSchoolZone({ THREE }, scene) {
     for (let i = 0; i < Z.length; i++) {
       const z = Z[i];
       if ((z[0] - px) ** 2 + (z[1] - pz) ** 2 > R * R) continue;
+      // a new zone's fences take several ms: past 4 ms in this call the rest wait for the quick retry (a moment later, same result)
+      if (!per.has(i) && performance.now() - t0 > 4) { cold = true; more = 1; continue; }
       const it = zoneItems(i);
       if (!it) { cold = true; continue; }
       for (const [x, y, zz, dx, dz] of it.F) {
@@ -249,11 +254,13 @@ export function createSchoolZone({ THREE }, scene) {
     if (colls.length) ex.push(...colls);
     for (const [m, n] of [[fence, nf], [sign, ns], [mark, nd]]) {
       m.count = n; m.instanceMatrix.needsUpdate = true;
+      // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, one draw call less when it is all behind the camera)
+      if (n) { m.computeBoundingSphere(); m.frustumCulled = true; }
       if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent();
     }
     return !cold;
   }
-  const tick = setInterval(() => {
+  const run = () => {
     if (dead || !Z.length) return;
     const g = G(), P = g?.st?.pos, st = g?.streamer;
     if (!P || !st?.roadsOfChunk || !st.collider?.kindAt) return;
@@ -261,15 +268,17 @@ export function createSchoolZone({ THREE }, scene) {
     for (const i of per.keys()) { const z = Z[i]; if (!st.isChunkLoaded?.(Math.floor(z[0] / 500), Math.floor(z[1] / 500))) per.delete(i); }
     const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (st.committedCount >> 3);
     if (k === key) return;
-    key = k;
+    key = k; more = 0;
     if (!rebuild(P.x, P.z)) key = '';
-  }, 1000);
+    if (more) setTimeout(run, 50);
+  };
+  const tick = setInterval(run, 1000);
   return {
     get count() { return [fence?.count || 0, sign?.count || 0, mark?.count || 0]; },
     dispose() {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
-      if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      if (ex) drop(ex, colls);
       for (const m of [fence, sign, mark]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
     },
   };

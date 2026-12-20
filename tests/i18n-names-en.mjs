@@ -1,0 +1,76 @@
+// 17차 비평, 사용자 규칙 (2026-12-19): 영어 화면에는 한국어가 뜨지 않거나, 뜨더라도 영어 뒤 괄호 안에만 ('Insudang Pharmacy (인수당약국)').
+// 실제 자료(가게, 버스 정류장, 따릉이 대여소, 교차로, 커뮤니티 명소)에서 이름 200개를 골라 public/i18n/i18n.js의
+// __i18n.name(목록 이름)과 __i18n.tr(마지막 수단 포함)을 돌리고, 결과에 괄호 밖 한글이 없는지 본다. 브라우저 없이 몇 초.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const root = new URL('../', import.meta.url);
+const J = f => JSON.parse(fs.readFileSync(new URL(f, root), 'utf8'));
+const dict = J('public/i18n/en.json'), win = { __i18nStrict: false };
+const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: async () => ({ ok: true, json: async () => dict }) });
+vm.runInContext(fs.readFileSync(new URL('public/i18n/i18n.js', root), 'utf8'), ctx);
+await win.__i18n.enable();
+const I = win.__i18n;
+const HAN = /[가-힣]/;
+// 괄호 밖에 한글이 없고, 한글이 있다면 괄호 앞에 라틴 글자가 있어야 한다
+const ok = s => { const out = String(s).replace(/\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ''); return !HAN.test(out) && (!HAN.test(s) || /[A-Za-z]{2,}/.test(out)); };
+// 결정적 고르기: 고른 간격으로 n개
+const pick = (a, n) => { const u = [...new Set(a.filter(x => typeof x === 'string' && HAN.test(x)))]; if (u.length <= n) return u; const s = u.length / n; return Array.from({ length: n }, (_, i) => u[Math.floor(i * s)]); };
+
+// 가게 (상가정보 청크): 음식(0)과 생활(4)
+const sh = [];
+const sfiles = fs.readdirSync(new URL('public/chunks/', root)).filter(f => /^s_-?\d+_-?\d+\.json$/.test(f)).sort();
+for (const f of sfiles.filter((_, i) => i % 40 === 0)) for (const r of J('public/chunks/' + f)) if (r[4] && r[4] !== '업소명없음') sh.push(r[4]);
+// 버스 정류장 (OSM 타일)
+const bus = [];
+for (const f of fs.readdirSync(new URL('public/busb/', root)).sort().filter((_, i) => i % 4 === 0)) { const o = J('public/busb/' + f); for (const c in o) for (const s of o[c]) bus.push(s[2]); }
+// 따릉이 대여소와 정류소 (seoul-transit-points.bin, 이름 줄)
+const bin = fs.readFileSync(new URL('public/data/seoul-transit-points.bin', root)), dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+const count = dv.getUint32(8, true), nb = dv.getUint32(12, true), oN = 16 + count * 4 + count + (count & 1), oS = oN + count * 2;
+const bike = new TextDecoder().decode(bin.subarray(oS, oS + nb)).split('\n');
+// 교차로, 커뮤니티 명소
+const ix = J('public/data/intersections.json').rows.map(r => r[0]);
+const com = J('public/data/community.json').places.flatMap(p => [p.n, p.sign, p.reg]);
+
+const sample = [
+  ...pick(sh, 60).map(n => [n, 'shop']),
+  ...pick(bus, 45).map(n => [n, 'place']),
+  ...pick(bike, 45).map(n => [n, 'place']),
+  ...pick(ix, 35).map(n => [n, 'place']),
+  ...pick(com, 15).map(n => [n, 'place']),
+];
+assert.ok(sample.length >= 190, 'sample too small: ' + sample.length);
+const bad = [];
+for (const [n, k] of sample) {
+  const a = I.name(n, k), b = I.tr(n);
+  if (!ok(a)) bad.push(`${k} ${n} => ${a}`);
+  if (!ok(b)) bad.push(`tr ${n} => ${b}`);
+}
+assert.deepEqual(bad, [], 'Hangul outside parentheses: ' + bad.slice(0, 12).join(' | '));
+
+// 비평에 나온 것: 상표 사전, 위치 말(앞, 옆, 방향), 붙은 문구
+assert.equal(I.name('빽다방', 'shop'), 'Paik’s Coffee');
+assert.equal(I.name('메가엠지씨커피', 'shop'), 'Mega MGC Coffee');
+assert.match(I.name('인수당약국', 'place'), /Pharmacy \(인수당약국\)$/);
+assert.equal(I.name('종로6가역 버스정류장(동대문 방향)', 'place'), 'Jongno 6-ga Station bus stop (toward Dongdaemun)');
+assert.equal(I.name('종로꽃시장 입구 옆', 'place'), 'Next to Jongno Flower Market Entrance');
+assert.match(I.name('맥스타일 앞', 'place'), /^In front of .+ \(맥스타일 앞\)$/);
+assert.equal(I.tr('1일 전'), '1d ago');
+assert.equal(I.tr('⛅ 구름많음'), '⛅ Mostly cloudy');
+assert.ok(ok(I.tr('Gangnam Station ,테헤란로')));
+// 18차 비평: 반만 옮긴 이름 ('Ap Junction', '11Gugan', 'Sanggo', 'Gyeongbokgogyo', 'Jeongbo', 'Junggae', 'Beondong D')
+for (const [ko, k, en] of [
+  ['청운초등학교앞 삼거리', 'place', 'Cheongun Elementary School Junction'],
+  ['한양도성 성곽 11구간', 'place', 'Seoul City Wall section 11'],
+  ['경기상고', 'place', 'Gyeonggi Commercial High School'],
+  ['경복고교', 'place', 'Gyeongbok High School'],
+  ['강북문화정보도서관', 'place', 'Gangbuk Culture Information Library'],
+  ['경복궁부동산중개사무소', 'shop', 'Gyeongbokgung Real Estate Agency'],
+  ['경복궁부동산중개사무소', 'place', 'Gyeongbokgung Real Estate Agency'],
+  ['한국맥도날드 서울번동D', 'shop', 'Korea McDonald’s Seoul Beon-dong'],
+  ['신의주찹쌀순대 쭈꾸미', 'shop', 'Sinuiju Chapssal Sundae Jjukkumi'],
+]) assert.equal(k === 'shop' ? I.shop(ko) : I.place(ko), en, ko);
+// 흔한 말만 남은 조각은 로마자로 읽지 않는다 ('쉬는 중'이 'Swineun Jung'), 다 빠지면 원문 괄호 앞에 로마자를 둔다
+assert.doesNotMatch(I.tr('🍙 쉬는 중'), /Swineun|Jung/);
+assert.ok(ok(I.tr('수다 떨기 좋은')));
+console.log('i18n-names-en ok:', sample.length, 'names');

@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // KO-OP 사회문제 실험실 (번들 밖 지연 모듈, JS 가드와 무관)
 // 가상 시민(합성 인구)의 하루 동선과 관계망으로 서울의 사회문제를 재고, 해결책을 비교하고, 추천 지점을 지도와 3D 세계에 보여 준다.
 // 데이터: public/data/social/seoul-social.json (npm run sim:social 이 굽는다, research/seoulsim/social.mjs)
@@ -247,7 +248,7 @@ export async function createSocial(G = window.__game) {
     const cv = body.querySelector('canvas[data-map]'); if (cv) drawMap(cv, cv.dataset.map);
     if (beaconsOn) placeBeacons();
   }
-  function show(t = tab) { if (t) tab = t; open = true; win.classList.add('on'); D.exitPointerLock?.(); render(); }
+  function show(t = tab) { if (t) tab = t; open = true; districtContext(win, G); win.classList.add('on'); D.exitPointerLock?.(); render(); }
   function hide() { open = false; win.classList.remove('on'); }
 
   function goXZ(x, z) { if (!G?.teleport) return; hide(); G.teleport(x, z); }

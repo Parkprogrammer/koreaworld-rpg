@@ -186,9 +186,90 @@ export function front(z) {
   }
   return shore.at(-1)[0];
 }
-export function embankment(site) {
+// OSM w979388166 and w304526013 in the same frame as the bank.
+// Half-width along each hull, from the stern to the bow. These stations
+// define both the rendered gunwale and the walkable water boundary.
+export const rim = [[-1,0],[-.97,.63],[-.83,1],[.75,1],[.93,.66],[1,0]];
+function mooring(x,z,angle,length,beam,deck) {
+  const a=angle*Math.PI/180;
+  return { x,z,a,c:Math.cos(a),s:Math.sin(a),length,beam,deck };
+}
+export const cruise=mooring(301.683,217.955,90.21,119.8,25.7,5);
+export const ferry=mooring(279.464,515.907,88.31,28.3,5.9,3.5);
+function onBoard(p,x,z) {
+  const u=x-p.x,v=z-p.z;
+  const a=(p.c*u+p.s*v)*2/p.length, b=Math.abs(p.c*v-p.s*u)*2/p.beam;
+  if(a < -1 || a > 1 || b > 1)return;
+  for(let i=1;i<rim.length;i++){
+    const [t,r]=rim[i];
+    if(a>t)continue;
+    const [s,q]=rim[i-1];
+    if(b<=q+(r-q)*(a-s)/(t-s))return p.deck;
+    return;
+  }
+}
+// East bank, from water relation 2364383. The local X axis at the tower
+// runs downstream. Keep the returns at both landings clear of the river.
+export const eastEdge=[
+  [-240,135.27],[-102.7,139.44],[-102.7,149.28],[-42.4,151.27],
+  [-42.4,148.34],[41,151.22],[41,154.87],[101,155],[101,146.99],
+  [239.25,150.61],[255.21,150.35],
+];
+export const eastLevel=5.26;
+export function eastFront(u) {
+  for(let i=1;i<eastEdge.length;i++){
+    const [x,b]=eastEdge[i], [a,t]=eastEdge[i-1];
+    if(u<=x&&x>a)return t+(b-t)*(u-a)/(x-a);
+  }
+  return eastEdge.at(-1)[1];
+}
+
+function eastQuay(site) {
+  const angle=(site.angle+90)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const first=eastEdge[0][0],last=eastEdge.at(-1)[0];
+  function grade(x,z,h,cover,wet,k){
+    const dx=x-site.x,dz=z-site.z;
+    if(Math.abs(dx)>263||Math.abs(dz)>348)return;
+    const v=c*dz-s*dx;
+    if(v<68||v>190)return;
+    const u=c*dx+s*dz;
+    if(u<first-18||u>last+18)return;
+    const distance=eastFront(u)-v;
+    if(distance<.4){
+      cover[k]=3;wet[k]=2.5;h[k]=1.4;
+      return;
+    }
+    // The raw grid treated the ornamental basins as river water. Restore
+    // their dry surrounds and grade the public path down to the low quay.
+    const fade=Math.min(1,(u-first+18)/14,(last+18-u)/14);
+    const across=Math.min(1,Math.max(0,(Math.abs(u)-50)/15));
+    const blend=Math.min(1,(v-68)/10);
+    const slope=v<=78?10.35:Math.max(eastLevel-.12,10.35-(v-78)*.116);
+    const lower=Math.max(eastLevel-.12,7.87-(v-108)*.151);
+    const target=Math.min(lower,v>=114?slope:slope*across+h[k]*(1-across));
+    const scale=fade*blend;
+    h[k]+=(target-h[k])*scale;
+    if(scale>=.5||cover[k]===3){
+      cover[k]=v>=126?0:2;
+      wet[k]=0;
+    }
+  }
+  function deck(x,z){
+    const dx=x-site.x,dz=z-site.z;
+    if(Math.abs(dx)>225||Math.abs(dz)>321)return;
+    const v=c*dz-s*dx;
+    if(v<129||v>155)return;
+    const u=c*dx+s*dz;
+    if(u>=first&&u<=last&&v<=eastFront(u))return eastLevel;
+  }
+  return {grade,deck};
+}
+
+export function embankment(site,tower) {
+  const east=tower&&eastQuay(tower);
   const angle=site.angle*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
   function grade(x,z,heights,cover,wet,k) {
+    east?.grade(x,z,heights,cover,wet,k);
     const dx=x-site.x,dz=z-site.z;
     if (Math.abs(dx)>480 || Math.abs(dz)>645) return;
     const v=c*dz-s*dx, u=c*dx+s*dz;
@@ -206,12 +287,16 @@ export function embankment(site) {
     if (cover[k]!==3) wet[k]=0;
   }
   function deck(x,z) {
+    const lower=east?.deck(x,z);
+    if(lower!==undefined)return lower;
     const dx=x-site.x,dz=z-site.z;
     if (Math.abs(dx)>480 || Math.abs(dz)>645) return;
     const v=c*dz-s*dx;
     if (v < -346 || v > 535) return;
-    const d=front(v)-(c*dx+s*dz);
+    const u=c*dx+s*dz,d=front(v)-u;
     if (d>=0 && d<=20) return level;
+    if (u>=288 && u<=316 && v>157 && v<279) return onBoard(cruise,u,v);
+    if (u>=275 && u<=284 && v>501 && v<531) return onBoard(ferry,u,v);
   }
   return { grade,deck };
 }

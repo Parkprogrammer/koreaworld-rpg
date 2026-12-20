@@ -15,7 +15,8 @@ const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach
 
 // 수령과 배달 모두 지도의 보행 출입구를 쓴다. 이웃 청크를 불러오기 전에도 판정할 수 있게
 // 퀘스트 목록의 외곽을 쓴다. 배달 건물은 이름과 위치가 모두 맞아야 한다.
-function deliveryPoint([x, z], areas, buildingName) {
+function deliveryPoint(row, areas, buildingName) {
+  const [x,z] = row;
   for (const [name, pts] of areas || []) {
     if (buildingName !== undefined && name !== buildingName) continue;
     let inside = false, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -30,6 +31,10 @@ function deliveryPoint([x, z], areas, buildingName) {
       Number.isFinite(px) && Number.isFinite(pz) && px >= x0 - 30 && px <= x1 + 30 && pz >= z0 - 30 && pz <= z1 + 30);
     if (pin) return { x: pin[1], z: pin[2], entrance: { yaw: pin[3] } };
   }
+  // A manually surveyed entrance above takes precedence over the
+  // estimated pavement point carried with a named building.
+  if (buildingName && row[3] === buildingName && Number.isFinite(row[4] + row[5]))
+    return { x: row[4], z: row[5], entrance: { yaw: Mat(row[4]-x, row[5]-z) } };
   return { x, z };
 }
 
@@ -69,10 +74,16 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   const hudEl = mkEl('div', { id: QI[0], className: 'glass', innerHTML: Q.hudHtml }, D.body);
   const modalEl = mkEl('div', { id: QI[1], innerHTML: Q.modalHtml }, D.body);
-  const [hTitle, hDist] = hudEl.querySelector(QI[2]).children, hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
+  const toggleActions = hudEl.querySelector(QI[2]), [hTitle, hDist] = toggleActions.children;
+  const hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
+  const setExpanded = show => {
+    toggleActions.setAttribute?.('aria-expanded', String(show));
+    hActs.hidden = hBody.hidden = !show;
+  };
+  toggleActions.onclick = () => { setExpanded(hActs.hidden); upHud(true); };
   const statsEl = modalEl.querySelector(QI[5]), bodyEl = modalEl.querySelector(QI[6]), tabBtns = [...modalEl.querySelectorAll(QI[7])];
   // 화면 읽기: J 창은 이름 있는 대화 상자(제목 h2), 열면 지금 탭에 초점, Tab 은 창 안에서 돌고, 닫으면 앞 초점으로(journey 접근성)
-  { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
+  { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; h2.textContent = '퀘스트, 도감'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
   let qReturn = null, qcN = 0;
   modalEl.addEventListener?.('keydown', e => {
     if (e.key !== 'Tab' || !open) return;
@@ -89,6 +100,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   // 수집 지도 탭(public/journey/progress-map-core.js): 시도마다 모은 것을 칠한 도식 지도, 시도를 누르면 그곳 목록(모듈이 옛 판이면 탭 내용 없음)
   const MTAB = 'map', mapTab = guideTab && mkEl('button', { type: 'button', textContent: '🗺️ 수집 지도' }, guideTab.parentNode);
   if (mapTab) { mapTab.dataset.qtab = MTAB; tabBtns.push(mapTab); }
+  const names = { jobs: '직업', codex: '구 도감', photos: '사진 미션', timemachine: '한양 타임머신', cities: '도시 도장', guide: '여정 안내', map: '수집 지도' };
+  for (const b of tabBtns) { b.title = b.textContent; b.textContent = names[b.dataset.qtab] || b.textContent; }
   let mapSel = -1, mapFocus = -1;
   let cityP = null, cityTok = 0;
   const cityStat = mkEl('div', { className: 'qstats' }, statsEl.parentNode); // 도시 도장 수(journey 모듈을 받은 뒤에만, 25구 통계 줄과 따로라 그 줄 번역 그대로)
@@ -100,30 +113,39 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const gy = heightAt(actM.x, actM.z); bcn.m.visible = true; bcn.m.position.set(actM.x, gy, actM.z);
     gateM.m.visible = actM.kind === QI[13] && !actM.hasHeroModel; if (gateM.m.visible) gateM.m.position.set(actM.x, gy, actM.z);
   };
-  const doneM = (xp, won, msg, hud) => { reward(xp, won); onToast?.(msg); actM = null; upMark(); if (hud) { upHud(true); if (open) renderModal(); } };
+  const doneM = (xp, won, msg, hud) => { globalThis.__koopSfx?.cue?.('reward', .45); reward(xp, won); onToast?.(msg); actM = null; upMark(); if (hud) { upHud(true); if (open) renderModal(); } };
 
   function upHud(force = false) {
     if (!actM) { hudEl.style.display = 'none'; hSig = ''; return; }
     const m = actM, dx = m.x - P.x, dz = m.z - P.z, d = Mr(Mh(dx, dz));
-    const sig = `${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
+    const moving = window.__game?.map?.moving?.(m);
+    const key = !!D.pointerLockElement && window.__game?.map?.travelTarget?.() === m;
+    const sig = `${key}|${moving}|${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
-    const ab = (a, l) => fmt(Q.actBtn, { a, l }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
-    let btns = ab('go', QB.go);
+    hudEl.style.display = 'block';
+    hDist.textContent = dist;
+    hTitle.textContent = hActs.hidden ? m.targetName : m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+    if (hActs.hidden) return;
+    const ab = (a, l) => fmt(Q.actBtn, { a, l: l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
+    let btns = ab('auto', moving ? '이동 중지' : '자동 이동') + ab('go', QB.go);
     const desc = {
       [QI[15]]: () => fmt(pk ? QH.taxiPickup : QH.taxiDrop, { from: m.fromName, to: m.toName, dir, dist, fare: fa }),
       [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: escapeLabel(m.shopName), to: escapeLabel(m.toName), dir, dist, fare: fa }),
-      [QI[16]]: () => fmt(QH.busDesc, { r: traffic?.riding ? fmt(QH.busRide, { line: traffic.riding.showNo ?? traffic.riding.lineNo }) : fleet?.currentId === QI[25] ? QH.busShuttle : QH.busHint, hit: m.stopsHit, t: m.targetName, dir, dist }),
+      [QI[16]]: () => fmt(QH.busDesc, { r: traffic?.riding ? fmt(QH.busRide, { line: traffic.riding.showNo ?? traffic.riding.lineNo }) : fleet?.currentId === QI[25] ? QH.busShuttle : D.body.classList.contains('mb-touch') ? '버스 또는 셔틀 이용' : QH.busHint, hit: m.stopsHit, t: m.targetName, dir, dist }),
       [QI[17]]: () => (btns += ab('snap', QB.snap), fmt(QH.photo, { t: m.targetName, dir, dist })),
       [QI[13]]: () => (btns += ab('tm', tmOn ? QB.tmOn : QB.tmOff), fmt(QH.tm, { t: m.targetName, dir, dist })),
     }[m.kind]?.() || '';
-    btns += ab('cancel', QB.cancel); hudEl.style.display = 'block'; hTitle.textContent = m.title; hDist.textContent = dist; hBody.innerHTML = desc;
+    btns += ab('cancel', '취소');
+    hBody.innerHTML = desc.replace(' ' + dist + ')', ')');
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    if (key !== !!hudEl.dataset?.hotkey) hudEl.dataset.hotkey = key ? 'Z' : '';
   }
 
   hudEl.onclick = e => {
     const a = e.target?.dataset?.qact; if (!a || !actM) return;
-    if (a === 'go') {
+    if (a === 'auto') { window.__game?.map?.travel?.(actM); upHud(true); }
+    else if (a === 'go') {
       const entrance = actM.phase === QI[18] ? actM.entrance : actM.toEntrance;
       const offset = entrance ? 0 : 12;
       if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
@@ -141,7 +163,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   function visitDistrictAt(x, z) {
     const zc = zones?.activeAt?.(x, z);
     let f = zc?.gu ? dists.find(d => d.code === Q.zoneGu[zc.id] || d.en.toLowerCase().startsWith(zc.gu)) : null;
-    if (!f) { const det = Dist.detectSeoulDistrict(O.lat - z / O.kz, O.lon + x / O.kx); if (det) f = dists.find(d => d.code === det.code) || null; }
+    if (!f) { const det = Dist.detectSeoulDistrictStrict(O.lat - z / O.kz, O.lon + x / O.kx); if (det) f = dists.find(d => d.code === det.code) || null; }
     // 9차: 시작한 구(세션 첫 1분, 깃든 시민이 사는 곳)는 '발견'이 아니라 조용히 방문으로만 적는다 (시작 22초 뒤 '새 구 발견'이 뜨던 것)
     if (f && !state.visited[f.code] && performance.now() < 6e4) { state.visited[f.code] = Date.now(); save(); return f; }
     if (f && !state.visited[f.code]) { state.visited[f.code] = Date.now(); reward(150, 0); /* 탐험 보상은 신의 경험치만: 깃든 시민의 지갑에 돈이 생기지 않게 (7차 비평) */ if (!window.__game?.governance?.district?.(f.name, `🗺️ 새 구 발견 (+150 XP, ${nK(state.visited)}/25)`, fmt(QT.district, { n: f.name, c: nK(state.visited) }))) onToast?.(fmt(QT.district, { n: f.name, c: nK(state.visited) })); if (open && tab === QI[20]) renderModal(); }
@@ -157,7 +179,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return [a, b];
   };
   let request = 0;
-  const activate = (m, msg) => { request++; actM = m; upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
+  const activate = (m, msg) => { request++; actM = m; setExpanded(!D.body.classList.contains('mb-land')); upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
 
   const nearDrop = o => o && Mh(P.x - o.atX, P.z - o.atZ) <= 85;
   const canReturn = o => !actM && o === state.returnTrip && nearDrop(o);
@@ -300,6 +322,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (!actM || (hudT += dt) < .22) return;
     const stepTime = hudT; hudT = 0;
     const m = actM, d = Mh(m.x - P.x, m.z - P.z);
+    // A flight can pass over a target before it reaches the pavement.
+    if (window.__game?.map?.flyingTo?.(m)) return upHud();
     if (m.kind === QI[15] || m.kind === QI[14]) {
       const isT = m.kind === QI[15];
       if (m.phase === QI[18] && d <= (isT ? 26 : 24)) {
@@ -347,32 +371,43 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   }
 
   function addCard(done, t, s, btns, e = '') {
-    const c = mkEl('div', { className: QI[23] + (done ? ' done' : ''), innerHTML: fmt(Q.cardTpl, { t, s, e, b: btns.map(([l], i) => `<button type=button data-i=${i}>${l}</button>`).join('') }) }, bodyEl);
+    const c = mkEl('div', { className: QI[23] + (done ? ' done' : ''), innerHTML: fmt(Q.cardTpl, { t, s, e, b: btns.map(([l], i) => `<button type=button data-i=${i}>${[QB.go, QB.mis, QB.warp].includes(l) ? l.replace(/^\S+\s+/, '') : l}</button>`).join('') }) }, bodyEl);
     c.querySelectorAll('button').forEach((el, i) => { el.onclick = btns[i][1]; });
     // 같은 이름 단추(지도에 표시 등)가 여러 카드에 있으므로 단추마다 카드 제목을 설명으로 이어 줌
     const tb = c.querySelector?.('b'); if (tb) { tb.id = `qcard-t${++qcN}`; c.querySelectorAll('button').forEach(el => el.setAttribute?.('aria-describedby', tb.id)); }
+    return c;
   }
   function renderModal() {
+    const screens = window.__game?.screens;
+    screens?.header(modalEl.querySelector('.qpanel'), 2);
     const { roofs, titles, hopBest, tankN } = getRoofProgress();
     statsEl.textContent = fmt(Q.statsTpl, { lv: 1 + Mf(Msq(state.xp / 80)), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
     const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : '';
-    tabBtns.forEach(b => b.classList.toggle(QI[27], b.dataset.qtab === tab)); bodyEl.replaceChildren();
-    if (tab === QI[22]) for (const [id, t, desc, btn] of QSTAT.jobs || []) {
-      const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
-      let detail = desc;
-      if (id === QI[14] && canReturn(back)) {
-        const name = escapeLabel(back.shop);
-        detail = fmt('{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”', { shop: name });
-        actions.push(['돌아가는 길 배달', () => startJob(id, back)]);
-      }
-      addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), detail, actions);
+    for (const b of tabBtns) {
+      const active = b.dataset.qtab === tab;
+      b.classList.toggle(QI[27], active);
+      b.setAttribute?.('aria-pressed', String(active));
     }
-    else if (tab === QI[20]) for (const d of dists) {
+    if (bodyEl.dataset) bodyEl.dataset.section = tab;
+    bodyEl.replaceChildren();
+    if (tab === QI[22]) {
+      for (const [id, t, desc, btn] of QSTAT.jobs || []) {
+        const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
+        let detail = desc;
+        if (id === QI[14] && canReturn(back)) {
+          const name = escapeLabel(back.shop);
+          detail = fmt('{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”', { shop: name });
+          actions.push(['돌아가는 길 배달', () => startJob(id, back)]);
+        }
+        addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), detail, actions);
+      }
+      screens?.jobs(bodyEl, QSTAT.jobs, state.jobsDone, state.won);
+    } else if (tab === QI[20]) for (const d of dists) {
       const g = !!state.visited[d.code], tag = d.status === 'enriched' ? QC.enriched : d.lm ? QC.spec + d.lm : QC.ready;
-      addCard(g, `${g ? '✅' : '⬜'} ${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
+      addCard(g, `${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
     } else if (tab === QI[21]) for (const p of photos) {
       const g = !!state.photos[p.id], th = thumbs.get(p.id);
-      addCard(g, `${g ? '📸' : '⬜'} ${p.name}`, `${p.gu}, ${p.tip}`, [[QB.go, async () => { startPhoto(p.id); await teleport(p.x + 18, p.z + 18); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
+      addCard(g, p.name, `${p.gu}, ${p.tip}`, [[QB.go, async () => { startPhoto(p.id); await teleport(p.x + 18, p.z + 18); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
     } else if (tab === CTAB) {
       const tok = ++cityTok;
       cityMod().then(cd => {
@@ -382,7 +417,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 여행 업적: 놀이마다 배지와 막대, 가장 가까운 다음 추천(지도 표시, 가기)
         // 오늘의 도시: 지금 도시(서울이면 가장 가까운 도시)의 날씨,장날,축제,야시장,맛
         if (cd.todayCard) { const v = cd.todayCard(P.x, P.z); if (v) addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
-        if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
+        if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])).classList.add('q-passport'); }
         // 여행 돌아보기: 도장 50개면 열리는 한 장 요약
         if (cd.reviewCard) { const v = cd.reviewCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.summaryCard) { const j = cd.summaryCard(); addCard(j.got, j.title, j.desc, [['📋 공유 문구 복사', () => cd.copyShare()]]); }
@@ -506,7 +541,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       }).catch(() => {});
     } else if (tab === QI[13]) {
       addCard(tmOn, Q.era.title, Q.era.desc, [[tmOn ? QB.eraOn : QB.eraOff, () => toggleTimeMachineEra()]]);
-      for (const g of gates) addCard(!!state.gates[g.id], `${state.gates[g.id] ? '🏯' : '⬜'} ${g.name}`, `${g.gu}, ${g.desc}`, [[QB.warp, async () => { startTimeMachine(g.id); await teleport(g.x + 18, g.z + 24); }]]);
+      for (const g of gates) addCard(!!state.gates[g.id], g.name, `${g.gu}, ${g.desc}`, [[QB.warp, async () => { startTimeMachine(g.id); await teleport(g.x + 18, g.z + 24); }]]);
     }
   }
   const toggle = force => {
@@ -516,7 +551,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return open;
   };
 
-  tabBtns.forEach(b => { b.onclick = () => { tab = b.dataset.qtab; renderModal(); }; });
+  tabBtns.forEach(b => { b.onclick = () => { tab = b.dataset.qtab; renderModal(); bodyEl.scrollTop = 0; }; });
   modalEl.querySelector(QI[8]).onclick = () => toggle(false); modalEl.onclick = e => { if (e.target === modalEl) toggle(false); };
   const qb = D.getElementById(QI[9]); if (qb) qb.onclick = () => { toggle(); qb.blur(); };
   visitDistrictAt(st.pos.x, st.pos.z);

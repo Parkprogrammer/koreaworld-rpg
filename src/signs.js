@@ -17,9 +17,8 @@ const CAT = ['012', '345', '65', '34', '04', '01'];
 const pharmacy = (cat, name) => cat === 2 && name.includes('약국');
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
-const COLS = 8, CW = 384, CH = 96, MAX_N = 1200, VPS = 20, IPS = 30;
+const CW = 384, CH = 96, MAX_N = 1200, VPS = 20, IPS = 30;
 const clamp = (v, a, b) => Mmax(a, Mmin(b, v));
-const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Mfl(s); };
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 // 상호 정리(지점명 빼기, 프랜차이즈 표기)는 데이터 단계 scripts/lib/sign-names.mjs에서 끝냄(번들 절약)
 
@@ -401,6 +400,16 @@ export function* planSignsGen(shops, ctx) {
     if (eT >= st - .1 && yT - y0 >= (isShop ? 1.6 : 2.4)) {
       const f = [ax, az, y0, st, yT, eT, nx, nz, dx / L, dz / L, L, own, isShop, null, null, null];
       if (uv && isShop) f[18] = v;
+      if (ctx.signMountCm) {
+        const cm = ctx.signMountCm[Mrd(ax * 10) + ',' + Mrd(az * 10)];
+        if (cm) {
+          // An authored porch can project farther than the upper facade.
+          // Keep the first floor sign below its shelter.
+          f[19] = (cm[0] ?? cm) / 100;
+          f[20] = (cm[1] || 0) / 100;
+          f[4] -= (cm[2] || 0) / 100;
+        }
+      }
       hasFaces = true;
       // 32m 칸 색인: 외벽 선분 상자를 16m 넓혀 겹치는 칸마다 넣어, 상가는 자기 칸 하나만 봄
       if (real.length) for (let gx = (Mmin(ax, bx) - 16) >> 5, gx1 = (Mmax(ax, bx) + 16) >> 5; gx <= gx1; gx++) for (let gz = (Mmin(az, bz) - 16) >> 5, gz1 = (Mmax(az, bz) + 16) >> 5; gz <= gz1; gz++) putG(fGrid, gx * 65536 + gz, f);
@@ -628,7 +637,7 @@ const _c = new THREE.Color(), _uv = [0, 0, 0, 0], _su = [0, 0];
 const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]; };
 
 // 프랜차이즈 공용 간판: 판과 글자 대표색, 실제 간판의 표기(영문 워드마크면 영문), 글자 묶음별 색, 가로 색 띠.
-// 그림 로고(심벌 도형)는 그리지 않음. 자료는 public/data/sign-brands.json, streamer가 받아 setSignBrands로 넣음(번들 절약). 받기 전 간판은 기본 색
+// 심벌 도형도 글자와 같은 아틀라스에 그린다. streamer가 public/data/sign-brands.json을 받아 setSignBrands로 넣기 전에는 기본 색을 쓴다.
 // 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율, y: 글자 올림 비율, g: [[64칸 SVG 경로, 색], ...] 글자 앞 도형(겹쳐 그림) }] 또는 같은 브랜드의 다른 이름(문자열)
 let BRAND_STYLE = {};
 export const setSignBrands = o => {
@@ -685,6 +694,13 @@ export function countSignVerts(items) {
   return [v, i];
 }
 
+function finishQuad(B) {
+  const v = B.v;
+  const I = B.idx, o = B.i;
+  I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
+  B.v += 4; B.i += 6;
+}
+
 // 사각형 1장(벽 법선 방향 평면): 중심(cx,cz), 오른쪽 r, 수평 오프셋 x0..x1, 높이 y0..y1, 깊이 d
 function quad(B, cx, cz, nx, nz, d, x0, x1, y0, y1, u, col, em) {
   const rx = nz, rz = -nx, bx = cx + nx * d, bz = cz + nz * d, v = B.v, p = v * 3, t = v * 2;
@@ -697,9 +713,7 @@ function quad(B, cx, cz, nx, nz, d, x0, x1, y0, y1, u, col, em) {
   }
   if (u.length === 4) { B.uv[t] = B.uv[t + 6] = u[0]; B.uv[t + 2] = B.uv[t + 4] = u[2]; B.uv[t + 1] = B.uv[t + 3] = u[3]; B.uv[t + 5] = B.uv[t + 7] = u[1]; }
   else for (let k = 0; k < 8; k += 2) { B.uv[t + k] = u[0]; B.uv[t + k + 1] = u[1]; }
-  const I = B.idx, o = B.i;
-  I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
-  B.v += 4; B.i += 6;
+  finishQuad(B);
 }
 
 // 판넬 상자 5면(앞,위,아래,좌,우). 뒷면은 외벽에 0.02m 묻힘
@@ -719,22 +733,24 @@ function box(B, cx, cz, nx, nz, hw, yB, yT, frontD, col, side, em) {
       B.uv[v * 2 + k * 2] = _su[0]; B.uv[v * 2 + k * 2 + 1] = _su[1];
       B.em[v + k] = fi ? 0 : em;
     }
-    const I = B.idx, o = B.i;
-    I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
-    B.v += 4; B.i += 6;
+    finishQuad(B);
   }
 }
 
 // 돌출 세로 간판: 외벽에서 0.12m 띄워 직각으로 0.62m 내민 판, 글자는 위에서 아래로 양면
 function bakeVertical(B, it, atlas) {
   const [f, t, , vh, yB, yT, , , name] = it, nx = f[6], nz = f[7], tx = f[8], tz = f[9];
-  const out = .12 + .31, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .07;
+  // Extend the back of a projecting panel to its support. Do not
+  // change its lettering or the original shop position used for lookup.
+  const mount = f[19] || 0;
+  const out = .12 + .31 + mount, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .07;
   atlas.solidUv(_su);
   // 세로 간판은 원색 판에 흰 글자(흰 판이면 빨간 글자)가 대부분이라 어두운 판 대신 원색표에서 고릅니다
   const br = BRAND_STYLE[name], h = hashStr(name), bg = br ? br[0] : V_BG[h % V_BG.length], wht = !br && bg === '#f2efe6';
   const bgC = lin(bg), faceC = lin(br ? br[1] : wht ? '#c92a2a' : '#fbf8f2');
   // box는 (법선 n', 반폭 축 r'=(n'z,-n'x))로 그리므로 n'=외벽 접선, r'=±외벽 법선이 됩니다
-  box(B, cx - tx * (th * .5 - .02), cz - tz * (th * .5 - .02), tx, tz, .31, yB, yT, th - .02, bgC, lin(bg, .45), .5);
+  box(B, cx - tx * (th * .5 - .02) - nx * mount / 2, cz - tz * (th * .5 - .02) - nz * mount / 2,
+    tx, tz, .31 + mount / 2, yB, yT, th - .02, bgC, lin(bg, .45), .5);
   quad(B, cx, cz, -tx, -tz, th * .5, -.31, .31, yB, yT, _su, bgC, .5); // 뒷면(box는 5면만 그림)
   const chars = [...name];
   if (!chars.length) return;
@@ -751,8 +767,8 @@ function bakeVertical(B, it, atlas) {
 }
 
 // 유리창 글자: 판 없이 창 면 2cm 앞에 글자 1겹 + 아래 가는 색 띠
-function bakeWindow(B, it, atlas, S) {
-  const [f, t, hw, , yB, yT, , , name] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, h = yT - yB;
+function bakeWindow(B, it, atlas, S, mount) {
+  const [f, t, hw, , yB, yT, , , name] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t + nx * mount, cz = f[1] + f[9] * t + nz * mount, h = yT - yB;
   atlas.solidUv(_su);
   quad(B, cx, cz, nx, nz, .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
   const chars = [...name], slots = chars.map(ch => atlas.glyph(ch));
@@ -773,17 +789,18 @@ function bakeWindow(B, it, atlas, S) {
 export function bakeGlyphSign(B, it, atlas) {
   if (it[6] === 5) return bakeVertical(B, it, atlas);
   const [f, t, hw, , yB, yT, , cat, name] = it, S = signStyle(it), nx = f[6], nz = f[7], sp = S.sp;
-  if (S.style === 'win') return bakeWindow(B, it, atlas, S);
+  const mount = f[it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
+  if (S.style === 'win') return bakeWindow(B, it, atlas, S, mount);
   const cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, h = yT - yB, ym = (yB + yT) * .5;
   atlas.solidUv(_su);
   const bar = S.style === 'bar', halo = S.style === 'halo';
-  const frontD = bar ? .16 : halo ? .10 : .16;
+  const frontD = mount + (halo ? .10 : .16);
   const bgC = lin(S.bg), faceC = lin(S.face), sideC = lin(S.face, .28);
   // 1) 판넬 또는 레일
   if (bar) {
     const rail = lin('#202630');
-    quad(B, cx, cz, nx, nz, .03, -hw * .92, hw * .92, ym - h * .3 - .025, ym - h * .3 + .025, _su, rail, 0);
-    quad(B, cx, cz, nx, nz, .03, -hw * .92, hw * .92, ym + h * .3 - .025, ym + h * .3 + .025, _su, rail, 0);
+    quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, ym - h * .3 - .025, ym - h * .3 + .025, _su, rail, 0);
+    quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, ym + h * .3 - .025, ym + h * .3 + .025, _su, rail, 0);
   } else {
     box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, lin(S.bg, .45), halo ? .12 : .45); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
     // 브랜드 간판은 실제 간판의 가로 색 띠, 그 밖에는 하단 포인트 띠
@@ -815,7 +832,7 @@ export function bakeGlyphSign(B, it, atlas) {
     atlas.uv(s, _uv);
     quad(B, cx, cz, nx, nz, frontD + .02 + i * .003, gx, gx + gs, ym + yo - gs * .5, ym + yo + gs * .5, _uv, lin(sp.g[i][1]), .8);
   }
-  const fD = bar ? .16 : frontD + .045, layers = bar ? [fD, fD - .04, fD - .09] : [fD, fD - .016, fD - .032];
+  const fD = bar ? frontD : frontD + .045, layers = bar ? [fD, fD - .04, fD - .09] : [fD, fD - .016, fD - .032];
   const em = halo ? .3 : NEON.test(name) ? 2 : 1;
   for (let k = 0; k < chars.length; k++) {
     const s = slots[k], a = atlas.adv(s), cxk = pen + a * lw * .5;

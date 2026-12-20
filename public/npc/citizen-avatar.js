@@ -30,15 +30,28 @@ const hands = {
   'kr-senior-m': { h:.959, body:0x593822, trim:0x1e1c1c },
 };
 
+const CARRY_P = { 'kr-office-m': .5, 'kr-office-f': .8, 'kr-youth-f': .65, 'kr-senior-f': .6 };
 // 군중은 같은 프로필에서 셰이더의 세 채널을 뽑는다. 안경 여부는 아래옷 색의 부호로 담는다.
 export function lookFor(n, arch, seed, heightM) {
   const look = archLook(n, arch, seed), avatar = citizenAvatar(n, arch, seed, heightM, look);
   // 꾸미기에서 부품 원색을 쓰면 colors에 없는 채널이 있다. 원거리 군중용 팔레트만 보충한다.
   const { bw, acc } = avatar;
   const colors = n?.local ? { ...archAvatar(n, arch, {}, look, seed).colors, ...avatar.colors } : avatar.colors;
-  return { avatar, look, carry: n?.local ? undefined : hands[arch], wf: WIDTH[bw + 2] || 1, c: parseInt(colors.top.slice(1), 16),
+  // 손가방은 모두가 들지 않는다: 빈손이거나 등에 가방을 멘 사람도 많다 (비율은 추정). 숨기면 원경 군중 메쉬에서도 함께 숨긴다(피부 채널 음수)
+  // 지팡이 (추정): 65세 이상 남자 모두가 아니라 65~74세 5%, 75~84세 18%, 85세 이상 40%만 짚는다 (노인실태조사의 보행보조기 사용이 열에 한 명 남짓인 것에 맞춘 연령별 추정)
+  const caneP = a => a < 75 ? .05 : a < 85 ? .18 : .4;
+  const bag = n?.local ? undefined : hands[arch], noBag = !!bag && (arch === 'kr-senior-m' ? ((seed >>> 11) % 100) >= caneP(+n?.age || 72) * 100 : !!acc?.back || ((seed >>> 11) % 100) >= (CARRY_P[arch] ?? 1) * 100);
+  // 아이 책가방 (추정): 학교 가는 평일 7시 반~17시 반 90%, 평일 저녁 학원길(~21시) 50%, 그 밖(주말, 밤) 15%. 안 메면 근경과 원경(가슴 본 소품) 모두 숨긴다
+  let packOff = false;
+  if ((arch === 'kr-child-boy' || arch === 'kr-child-girl') && acc?.back && !n?.local) {
+    const now = new Date(Date.now() + 324e5), wd = now.getUTCDay(), h = +(globalThis.__game?.hour ?? now.getUTCHours() + now.getUTCMinutes() / 60);
+    const p = wd === 0 || wd === 6 ? .15 : h >= 7.5 && h < 17.5 ? .9 : h >= 17.5 && h < 21 ? .5 : .15;
+    if (((seed >>> 7) % 100) >= p * 100) { packOff = true; avatar.acc = { ...acc }; delete avatar.acc.back; }
+  }
+  const skin = packLin(colors.skin);
+  return { avatar, look, carry: noBag ? undefined : bag, bagHand: noBag || undefined, wf: WIDTH[bw + 2] || 1, c: parseInt(colors.top.slice(1), 16),
     // Hair sign selects the ivory sleeve on the instanced jacket. _lk takes abs.
-    lk: [packLin(colors.skin), packLin(colors.hair) * (avatar.trim === 'varsity' ? -1 : 1), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
+    lk: [noBag || packOff ? -Math.abs(skin) : skin, packLin(colors.hair) * (avatar.trim === 'varsity' ? -1 : 1), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
 }
 
 // A room controls the route. Only the visible pose and clothing belong here.
@@ -56,7 +69,7 @@ export function stepGuest(q, slots, dt) {
     if (q.duty) {
       if (arch !== 'kr-senior-m') { // keep a walking cane
         a.lk[0] = -Math.abs(a.lk[0]); // hide bags on the crowd mesh too
-        a.carry = undefined;
+        a.carry = undefined; a.bagHand = true;
       }
       const acc = { ...a.avatar.acc };
       delete acc.back;

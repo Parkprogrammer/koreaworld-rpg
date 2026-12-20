@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // KO-OP "만약에" 타임머신 (번들 밖 지연 모듈, JS 가드와 무관)
 // 지금 서 있는 동네에 생활 시설 하나(마을버스, 국공립 어린이집, 공원, 사랑방, 소아과)를 더하고 몇 년을 빨리 돌려,
 // 시설이 없는 미래와 있는 미래의 거리와 시민 생활을 나란히 보여 준다. 모든 결과는 가상 시뮬레이션이다.
@@ -143,10 +144,11 @@ export function createWhatIf(G = window.__game) {
     holo.parent?.remove(holo); holo = null;
   }
   function label(T, text, sub) {
+    const L = x => (x && globalThis.__i18n?.tr?.(x)) || x; text = L(text); sub = L(sub); // 17차: 화면에 뜨는 이름표도 영어로
     const cv = D.createElement('canvas'); cv.width = 512; cv.height = 160; const c = cv.getContext('2d');
     c.fillStyle = 'rgba(15,23,42,.82)'; c.beginPath(); c.roundRect(6, 6, 500, 148, 26); c.fill(); c.strokeStyle = '#a78bfa'; c.lineWidth = 5; c.stroke();
-    c.fillStyle = '#fff'; c.font = 'bold 54px Pretendard Variable, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(text, 256, 74);
-    c.fillStyle = '#c4b5fd'; c.font = '34px Pretendard Variable, system-ui, sans-serif'; c.fillText(sub, 256, 126);
+    c.fillStyle = '#fff'; c.font = 'bold 54px Pretendard Variable, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(text, 256, 74, 480);
+    c.fillStyle = '#c4b5fd'; c.font = '34px Pretendard Variable, system-ui, sans-serif'; c.fillText(sub, 256, 126, 480);
     const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false })); sp.scale.set(11, 3.4, 1); sp.raycast = () => {}; return sp;
   }
@@ -200,7 +202,7 @@ export function createWhatIf(G = window.__game) {
 
   // 마음 모형의 고립과 외로움 연관(public/data/npc/psyche.json link.isoLonely65): 고립이 줄어든 어르신 중 외로움이 풀리는 몫
   let LISO = 0; fetch(new URL('data/npc/psyche.json', D.baseURI)).then(r => r.json()).then(j => { LISO = j.link?.isoLonely65 || 0; if (S.R) S.R.liso = LISO; }, () => {});
-  function show(kind) { if (kind && KINDS.some(k => k.id === kind)) { S.kind = kind; S.R = null; } open = true; win.classList.add('on'); D.exitPointerLock?.(); render(); if (!W) load().then(() => open && render(), () => { body.innerHTML = '<div class=wi-card><p>자료를 불러오지 못했어요.</p></div>'; }); }
+  function show(kind) { if (kind && KINDS.some(k => k.id === kind)) { S.kind = kind; S.R = null; } open = true; districtContext(win, G); win.classList.add('on'); D.exitPointerLock?.(); render(); if (!W) load().then(() => open && render(), () => { body.innerHTML = '<div class=wi-card><p>자료를 불러오지 못했어요.</p></div>'; }); }
   function hide() { open = false; win.classList.remove('on'); }
 
   win.addEventListener('click', e => {

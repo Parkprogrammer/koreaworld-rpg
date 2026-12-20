@@ -55,7 +55,7 @@ export function createCommunityManager({ manifest, st, streamer, map, teleport, 
 
   const setTab = i => {
     t0.classList.toggle('on', !i); t1.classList.toggle('on', !!i);
-    p0.style.display = i ? 'none' : 'flex'; p1.style.display = i ? 'flex' : 'none';
+    p0.style.display = i ? 'none' : ''; p1.style.display = i ? 'flex' : 'none';
     if (i) renderShowcase(); else syncPre();
   };
 

@@ -20,7 +20,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 520 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.text().startsWith('phones')) console.log(m.text()); });
+  page.on('console', m => { if (/^(phones|SLV)/.test(m.text())) console.log(m.text()); });
   // Shader compilation can leave a missing garment without throwing a JS exception.
   page.on('console', msg => {
     if (msg.type() === 'error' && /WebGLProgram|Shader Error|VALIDATE_STATUS/i.test(msg.text())) errors.push(msg.text());
@@ -69,11 +69,18 @@ try {
     for (const [i, s] of styles.entries()) {
       const arch = ['kr-office-m', 'kr-youth-f', 'kr-senior-m', 'kr-youth-m', 'kr-office-f'][i % 5];
       const p = look.archAvatar({ uuid: 'ws' + i, age: s === 15 || s === 6 ? 72 : 30 }, arch);
-      const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, bd: 0 });
+
+      const CARRY = { 'kr-office-m': { w:.082, d:.35, h:.223, body:0x2a201b, trim:0x181310, brass:true, rigid:true }, 'kr-youth-f': { w:.088, d:.26, h:.29, body:0xebe3d2, trim:0xcfc4ae }, 'kr-office-f': { w:.082, d:.24, h:.23, body:0x5a3c2e, trim:0x3b261c, brass:true } }; const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, bd: 0 }, { carry: globalThis.GEST === 'wet' ? CARRY[arch] : undefined, sleeve: globalThis.GEST === 'sleeve' && i % 2 === 0, mask: globalThis.GEST === 'sleeve' && i % 3 === 0 ? '#eef0f1' : null, pad: globalThis.GEST === 'sleeve' && i % 2 === 0 ? { value: .022 } : null }); // WS_GEST=sleeve: 짝수 칸만 겨울 긴소매 if (globalThis.GEST === 'sleeve') { const L = []; d.obj.traverse(o => { if (o.isSkinnedMesh && /skin/i.test([].concat(o.material)[0]?.name || '')) L.push([o.name, d.profile.sleeve, o.geometry.groups.length, o.geometry.userData.slv, [].concat(o.material).length].join(':')); }); console.log('SLV', i, arch, L.join(' ')); }
       scene.add(d.obj);
       d.obj.position.x = (i - (styles.length - 1) / 2) * .9;
       d.obj.rotation.y = .75;
-      people.push({ d, a: { yaw: .75, hdY: 0, gaitMode: STILL ? 0 : 1, pq: .3, gesture: globalThis.GEST === 'wet' ? 'none' : globalThis.GEST || 'none', wet: globalThis.GEST === 'wet', talkT: globalThis.GEST === 'talk' ? 99 : 0, say: globalThis.GEST === 'talk' ? '네' : '', b5: [0, 0, 1, 0, 0], ws: s, p: 0, hs0: i, x: d.obj.position.x, z: 0, _gy: 0 } });
+      // WS_GEST=sit, sitphone: 높이 45 cm 벤치에 앉힌다 (sitphone은 앉아서 휴대폰 보기, sitcross는 다리 꼬기)
+      if (/^sit/.test(globalThis.GEST)) { const bench = new T.Mesh(new T.BoxGeometry(.5, .05, .42), new T.MeshLambertMaterial({ color: 0x8b6b4a })); bench.position.set(d.obj.position.x - Math.sin(.75) * .12, .425, -Math.cos(.75) * .12); bench.rotation.y = .75; scene.add(bench); }
+      // WS_GEST=trolley: 끌개 손잡이(왼쪽 22 cm, 몸 뒤 20 cm, 높이 90 cm 막대 끝 80 cm)를 막대로 그린다
+      if (globalThis.GEST === 'trolley') { const bar = new T.Mesh(new T.CylinderGeometry(.016, .016, .36, 8).rotateZ(Math.PI / 2), new T.MeshLambertMaterial({ color: 0x334155 })); const s = Math.sin(.75), c = Math.cos(.75); bar.position.set(d.obj.position.x + c * .22 - s * .2, .82, -s * .22 - c * .2); bar.rotation.y = .75; scene.add(bar); }
+      // WS_GEST=stroller: 유모차 손잡이 자리(몸 앞 38 cm, 높이 98 cm, 폭 46 cm)에 막대를 그려 손이 닿는지 본다
+      if (globalThis.GEST === 'stroller') { const bar = new T.Mesh(new T.CylinderGeometry(.016, .016, .46, 8).rotateZ(Math.PI / 2), new T.MeshLambertMaterial({ color: 0x334155 })); bar.position.set(d.obj.position.x + Math.sin(.75) * .38, .98, Math.cos(.75) * .38); bar.rotation.y = .75; scene.add(bar); }
+      people.push({ d, a: { arch, gesture: /^(yawn|cough)$/.test(globalThis.GEST) ? globalThis.GEST : undefined, lauW: globalThis.GEST === 'laugh' ? 1 : 0, lauT: .05, carry: globalThis.GEST === 'wet' ? 1 : 0, yaw: .75, hdY: 0, gaitMode: STILL ? 0 : 1, pq: .3, strl: globalThis.GEST === 'stroller', trl: globalThis.GEST === 'trolley', ...(/^sit/.test(globalThis.GEST) ? { sit: 1, st: { seatHeight: .45, rest: 1, seatPhase: 1 }, sph: globalThis.GEST === 'sitphone' ? 1 : 0, xl: globalThis.GEST === 'sitcross' ? 1 + (i & 1) : 0 } : {}), gesture: globalThis.GEST === 'wet' ? 'none' : globalThis.GEST || 'none', wet: globalThis.GEST === 'wet', vis: globalThis.GEST === 'visor', talkT: globalThis.GEST === 'talk' ? 99 : 0, say: globalThis.GEST === 'talk' ? '네' : '', b5: [0, 0, 1, 0, 0], ws: s, p: 0, hs0: i, x: d.obj.position.x, z: 0, _gy: 0 } });
     }
     for (let f = 1; f <= Math.round(time * 60); f++) for (const [i, { d, a }] of people.entries()) { a.p = STILL ? a.p : (a.p + 1.35 / 60 / 1.34 / 2) % 1; d.step(1 / 60, STILL ? 0 : 1.35, undefined, a); }
     const report = people.map(({ d, a }) => {

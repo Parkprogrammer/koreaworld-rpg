@@ -51,8 +51,8 @@ for (const start of [.72, .85, .9]) {
 console.log('ok: stable DPR, burst filtering, overload, restoration, preset and low-resolution limits');
 
 // Run the actual menu callback. No frame statistics or sorted percentile buffers are needed.
-const el = { addEventListener() {}, classList: { toggle() {} }, style: { setProperty() {} } };
-let poll, onNetworkChange;
+const el = { addEventListener() {}, querySelectorAll: () => [], classList: { toggle() {} }, style: { setProperty() {} } };
+let poll, onNetworkChange, menuKey;
 const network = {}, sky = { querySelectorAll: () => [] };
 Object.assign(globalThis, {
   document: { body: el, getElementById: id => id === 'net-btn' ? network : id === 'ui-sky' ? sky : el },
@@ -61,7 +61,8 @@ Object.assign(globalThis, {
     constructor(callback) { this.callback = callback; }
     observe(target, options) { if (target === network && options.childList) onNetworkChange = this.callback; }
   },
-  addEventListener() {}, setInterval(fn, ms) { if (ms === 2000) poll ??= fn; },
+  addEventListener(type, fn, capture) { if (type === 'keydown' && capture === true) menuKey = fn; },
+  setInterval(fn, ms) { if (ms === 2000) poll ??= fn; },
 });
 const { createUi } = await import('../public/ui/menu.js');
 const gpu = rig(1.5), st = {}, presets = [];
@@ -97,3 +98,13 @@ assert.equal(env.pinnedTod, '');
 assert.deepEqual(presets, ['med']);
 assert.deepEqual(gpu.changes, [1.5 * .85, 1.15]);
 console.log('ok: network transitions release the sky override and preserve display quality');
+
+// The window capture handler runs before a modal dialog can stop propagation.
+document.getElementById = id => id === 'crossing' ? { open: true } : null;
+el.classList.contains = () => false;
+for (const code of ['Escape', 'F1', 'F2', 'F4']) {
+  const intercept = () => assert.fail('Menu intercepted ' + code + ' while crossing');
+  menuKey({ code, stopImmediatePropagation: intercept, preventDefault: intercept });
+  assert.equal(ui.isOpen, false);
+}
+console.log('ok: the crossing dialog owns its keys');

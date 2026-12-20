@@ -11,12 +11,13 @@ const read = path => new Uint8Array(fs.readFileSync(file(path))).buffer;
 const manifest = JSON.parse(fs.readFileSync(file('chunks/manifest.json')));
 const {origin:O} = manifest;
 const calls = new Set();
-let broken=false;
+let broken=false,brokenCity=false;
 globalThis.fetch=async url=>{
   calls.add(url.href);
   const data=fs.readFileSync(url);
   if (url.search) assert.equal(createHash('sha256').update(data).digest('hex').slice(0,10),url.searchParams.get('v'));
-  return new Response(broken ? data.subarray(0,25) : data);
+  return new Response(broken || brokenCity && url.pathname.includes('/seoul-lines/') && url.search ?
+    data.subarray(0,25) : data);
 };
 async function region(lat,lon) {
   const rows=await hdNear((lon-O.lon)*O.kx,(O.lat-lat)*O.kz,500);
@@ -38,6 +39,15 @@ const gangnam=()=>hdNear(4800,7600,100);
 assert.equal((await gangnam()).links.length,0,'truncated data safely ignored');
 broken=false;
 assert.ok((await gangnam()).links.length,'retry after transient failure');
+assert.ok(![...calls].some(s=>s.includes('/seoul-lines/')),'traffic skips city paint');
+brokenCity=true;
+const cold=await hdChunk({tx:8,tz:15});
+assert.ok(!cold.city && cold.lanes.length,'an incomplete city file keeps the national survey');
+brokenCity=false;
+const recovered=await hdChunk({tx:8,tz:15});
+assert.ok(recovered.city.some(a=>a[4]===17),'central bus lines after a retry');
+assert.ok(recovered.city.every(([x,z])=>Math.abs(x-4250)<=315 && Math.abs(z-7750)<=315));
+assert.deepEqual(recovered.lanes,cold.lanes);
 
 // The real worker must transfer the updated arrays, including on the
 // first chunk built after init. Never leave detached sidewalk views.

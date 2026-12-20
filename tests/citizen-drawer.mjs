@@ -33,7 +33,7 @@ try {
     return asset.startsWith(path.resolve('public') + path.sep) ? route.fulfill({ path: asset }) : route.abort();
   });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   const setupDrawer = async ({id,at,bonds,conversation,wishes,regional} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
@@ -166,7 +166,7 @@ try {
         const { friendIds } = await import('./npc/bond-greeting.js');
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
         const G = window.__game;
-        const manager = { active:S.active, who:id=>friends.find(n=>n.uuid===id),
+        const manager = { active:S.active, get open(){return S.open;}, who:id=>friends.find(n=>n.uuid===id),
           friendIds:()=>friendIds(bondBook,Date.now()), meetingSpot:drawer.meetingSpot, canMeet:drawer.canMeet,
           readyPromise:Promise.resolve(), chat:drawer.chat, chatLog:id=>chatMap.get(id)||[], aff:()=>0 };
         Object.assign(G,{st:{pos},renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},npc:manager,
@@ -366,12 +366,14 @@ try {
     assert.ok(chat.height >= 100, `${width}x${height}: chat collapsed to ${chat.height}px`);
     await page.locator('#ni-form button').tap({ trial: true, timeout: 3000 });
   }
-  async function send(text, answer) {
+  async function send(text, answer, register) {
     const count = await replies.count();
     await page.locator('#ni-in').fill(text);
     await page.locator('#ni-form button').tap();
     await replies.nth(count).waitFor();
     assert.match(await replies.last().innerText(), answer);
+    // Register is displayed above the conversation, outside the message.
+    if (register) assert.match(await page.locator('#ni-reg').innerText(), register);
   }
   await send('좋아요', /내일부터/);
   for (const [w,h] of [[320,568],[568,320],[390,844]]) {
@@ -564,7 +566,7 @@ try {
   let loads = 0;
   page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -652,10 +654,10 @@ try {
   await send("How's the menu?", /방금.*아이스티/);
   await send('메뉴 어때요?', /방금.*아이스티/);
   await page.locator('#ni-rel').selectOption({index:3});
-  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티.*편한 반말/s);
-  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어.*편한 반말/s);
+  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티/s, /편한 반말/);
+  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어/s, /편한 반말/);
   await page.evaluate(()=>{window.bonds.S.room[0].table={again:false,last:false,served:'주스'}});
-  await send('What did we drink last time?', /잘 기억이 안 나.*편한 반말/s);
+  await send('What did we drink last time?', /잘 기억이 안 나/s, /편한 반말/);
   await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
@@ -805,7 +807,7 @@ try {
   const at = Date.parse('2026-10-15T12:00:00+09:00');
   const introduce = async (conversation,time) => {
     await page.goto(base);
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.evaluate(setupDrawer,{bonds:true,conversation,at:time});
     await page.locator('#ni-chat .npc-msg:not(.user):not(.old)').first().waitFor({timeout:5000});
   };
@@ -854,12 +856,21 @@ try {
   // A route or a remote reply isn't a rendezvous. Only an accepted call
   // and a subsequent street conversation with that person count once.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
   await page.locator('#ni-close').tap();
-  await page.evaluate(() => window.bonds.messages(true));
+  await page.evaluate(async () => {
+    // Each visit jumps a full day while the real phone timer keeps ticking.
+    // Schedule unsolicited messages outside the scenario. dateTest.ring()
+    // still initiates the incoming call through the normal contact handler.
+    const key = 'seoulworld-rpg.phone.v1';
+    const saved = JSON.parse(localStorage.getItem(key) || '{}');
+    const afterVisits = window.at + 30 * 86400000;
+    localStorage.setItem(key, JSON.stringify({ ...saved, nextC: afterVisits, nextF: afterVisits }));
+    await window.bonds.messages(true);
+  });
   const offer = (h,d=40,offset=12) => page.evaluate(([h,d,offset]) => window.dateTest.call(h,d,offset),[h,d,offset]);
   const attended = () => page.evaluate(() => window.dateTest.meets());
   assert.equal(await offer(12.125),false,'workplace lunch');
@@ -868,9 +879,9 @@ try {
   assert.equal(await offer(20.95,1),false,'leaving in 4.5 seconds');
   const answer = page.locator('#ph .call .yes'), agree = page.locator('#ph .call .btn.g');
   async function takeCall() {
-    // Both the phone and the answer button move continuously while ringing.
-    const b = await answer.boundingBox();
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    // The handset slides in from offscreen. Tap when the actual answer
+    // control is stable, in the viewport and receiving touch events.
+    await answer.tap();
     await agree.waitFor();
   }
   assert.ok(await offer(19.625));
@@ -916,8 +927,14 @@ try {
     document.body.classList.remove('mb-port');
   });
   assert.equal(await attended(),0,'the public marker is still 12 m from the caller');
-  async function messagesWithCaller() {
-    await page.evaluate(() => window.listFriends());
+  async function messagesWithCaller(nextDay=false,table=false) {
+    // Jump the game clock and open Messages in the same turn. A real-time
+    // tick between them can otherwise ring the phone after a simulated day.
+    await page.evaluate(([nextDay,table]) => {
+      if (nextDay) window.dateTest.later();
+      if (table) window.dateTest.table();
+      window.listFriends();
+    },[nextDay,table]);
     await page.locator('#ph .row').filter({hasText:'이준엽'}).first().tap();
   }
   async function followCaller() {
@@ -959,8 +976,7 @@ try {
   await page.evaluate(() => { window.bonds.pos.x -= 11; });
   // A later visit to the same place. Initiate it ourselves, with no
   // random phone call, route replacing another one, or credit on preview.
-  await page.evaluate(() => window.dateTest.later());
-  await messagesWithCaller();
+  await messagesWithCaller(true);
   const askAgain = page.locator('#ph .chips button').filter({hasText:'지난번처럼 홍대입구에서 볼까요?'});
   await askAgain.waitFor();
   assert.equal(await page.evaluate(() => window.dateTest.wait()),0);
@@ -972,8 +988,7 @@ try {
   await page.evaluate(() => dispatchEvent(new CustomEvent('koop:body')));
   assert.equal(await page.evaluate(() => window.dateTest.nav()),null);
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
-  await page.evaluate(() => window.dateTest.later());
-  await messagesWithCaller();
+  await messagesWithCaller(true);
   await askAgain.tap();
   await page.evaluate(() => window.dateTest.arrive(-1));
   await page.waitForFunction(() => !window.dateTest.nav());
@@ -997,8 +1012,8 @@ try {
   await page.locator('#ni-close').tap();
   // On a third visit, respond to the actual question instead of replaying
   // the first reunion. Conditions can change while we walk there.
-  await page.evaluate(() => { window.bonds.pos.x -= 11; window.dateTest.later(); });
-  await messagesWithCaller();
+  await page.evaluate(() => { window.bonds.pos.x -= 11; });
+  await messagesWithCaller(true);
   await askAgain.tap();
   await page.evaluate(() => { window.raining = true; window.dateTest.arrive(-1); });
   await page.waitForFunction(() => !window.dateTest.nav());
@@ -1031,7 +1046,7 @@ try {
   // A week after an order, explicitly asking to go back can lead
   // to a walk. The opening line is still just an opening line.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1057,8 +1072,7 @@ try {
   // follow-up can change the walk, never the meeting count.
   const nextTable = async () => {
     await page.locator('#ni-close').tap();
-    await page.evaluate(() => { window.dateTest.later(); window.dateTest.table(); });
-    await messagesWithCaller();
+    await messagesWithCaller(true,true);
     await askAgain.tap();
     await page.evaluate(() => window.dateTest.arrive(-1));
     await page.waitForFunction(() => !window.dateTest.nav());
@@ -1095,7 +1109,7 @@ try {
   // must leave the visible speaker, the day's activity and visits alone.
   await page.goto(base);
   await page.setViewportSize({width:390,height:844});
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1113,13 +1127,23 @@ try {
   assert.equal(remote.claims,0);
   assert.equal(remote.selected,pair.original);
   assert.equal(remote.pick,pair.original);
+  const checkPhoneShape = async () => {
+    const box = await page.locator('#ph.on').boundingBox();
+    const {width, height} = page.viewportSize();
+    const rotated = width > height && height <= 500 && width >= 450;
+    assert.ok(box && Math.abs(box.width * (rotated ? 15 / 31 : 31 / 15) - box.height) < 1,
+      'phone must keep its 300 by 620 proportions in either orientation at ' + JSON.stringify(page.viewportSize()));
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+  };
   for (const [w,h] of [[320,568],[568,320],[844,390],[390,844]]) {
     await mobileSize(w,h);
+    await checkPhoneShape();
     await touchRow('#ph-say,#ph-chat ~ .cin button');
     assert.ok((await page.locator('#ph-chat').boundingBox()).height >= 90);
   }
   await page.evaluate(() => window.phoneHome());
   await mobileSize(320,568);
+  await checkPhoneShape();
   const icons = await page.locator('#ph .ph-v > .ph-g .ph-a,#ph .ph-dk .ph-a').evaluateAll(apps =>
     apps.length > 4 && apps.every(a => {
       a.scrollIntoView({block:'nearest'});
@@ -1173,7 +1197,7 @@ try {
   for (const path of ['text','here']) {
     await page.goto(base);
     await page.evaluate(()=>localStorage.clear());
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(setupDrawer,{wishes:true,id:'16f95abbf0824b1eb2e822d4ed3bb151',at:Date.parse('2026-12-16T15:00:00+09:00')});
     await page.evaluate(()=>window.encounter.start());
@@ -1191,7 +1215,8 @@ try {
       await page.locator('#ph-chat .cb:not(.me):not(.dots)').first().waitFor();
       assert.equal(await page.locator('#ph-say').inputValue(),'나중에 쓸 말');
       assert.equal(await page.locator('#ph-chat+.chips [data-check-in]').count(),0);
-      assert.match(await page.locator('#god-wish .chip').innerText(),/문자를 보냈습니다/);
+      // the wish chip hides under an open phone (body.ui-modal, first-play UI): so read its text, not what is drawn
+      assert.match(await page.locator('#god-wish .chip').textContent(),/문자를 보냈습니다/);
       assert.equal(await page.evaluate(()=>window.encounter.post()),undefined);
       assert.deepEqual(await stats(),[1,1,0,1]);
     }
@@ -1292,16 +1317,30 @@ try {
     document.querySelector('#god-wish.min').style.height = '54px';
   });
   const card = page.locator('#god-vg.on');
+  const tease = card.locator('.vg-tease');
+  assert.equal(await tease.getAttribute('aria-expanded'), 'false');
+  assert.equal(await card.locator('.c').isVisible(), false);
+  await tease.tap();
+  assert.ok(await card.locator('.c').isVisible());
+  await card.locator('.vg-fold').tap();
+  assert.ok(await tease.isVisible());
+  await tease.tap();
   await card.locator('.sd-grip').waitFor();
   const box = await card.boundingBox(), tip = await page.locator('#toast').boundingBox(), wish = await page.locator('#god-wish').boundingBox();
   assert.ok(box.y >= tip.y + tip.height && box.y + box.height <= wish.y, JSON.stringify({box,tip,wish}));
   const touch = await page.context().newCDPSession(page);
+  // Listen before swiping. During momentum scrolling the next tap can
+  // stop the fling instead of activating the button.
+  await card.evaluate(el => {
+    el.addEventListener('scrollend', () => { el.dataset.swipeDone = '1'; }, { once: true });
+  });
   for (let i = 0; i <= 6; i++) {
     await touch.send('Input.dispatchTouchEvent', { type:i ? 'touchMove' : 'touchStart',
       touchPoints:[{x:box.x + 40,y:box.y + box.height - 10 - i * 16}] });
   }
   await touch.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(() => document.querySelector('#god-vg')?.scrollTop > 0,null,{timeout:2000});
+  await page.locator('#god-vg[data-swipe-done]').waitFor({ timeout: 3000 });
+  assert.ok(await card.evaluate(el => el.scrollTop > 0), 'the swipe scrolled the choices');
   assert.equal((await card.boundingBox()).y,box.y,'scrolling moved the card');
   await card.locator('button.s').tap({ timeout:3000 });
   await card.waitFor({ state:'hidden',timeout:2000 });

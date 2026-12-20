@@ -18,6 +18,7 @@ OUT = Path('tiles')  # Intermediate 16 km cells, outside the served asset tree.
 ORIGIN = json.loads((PUBLIC / 'chunks/manifest.json').read_text())['origin']
 LAT, LON, KX, KZ = (ORIGIN[k] for k in ('lat', 'lon', 'kx', 'kz'))
 FILES = json.loads((HERE / 'sources.json').read_text())
+HERITAGE = json.loads((HERE / 'heritage.json').read_text())
 MACRO = 16_000
 SCENES = ('S2B_51SYD_20260514_0_L2A', 'S2C_51SYD_20250921_0_L2A')
 
@@ -167,6 +168,8 @@ def extract():
 
 
 def landmarks(db):
+    # Local ground corrections and planting clearances for capital landmarks.
+    plazas = json.loads((HERE / 'plazas.json').read_text())
     for key, osm_id, ko, en, height, elevation, angle, *region in json.loads((HERE / 'landmarks.json').read_text()):
         # Koup is mapped only at the track. Estimate the hall in the bright strip
         # parallel to it on three 10 m Sentinel-2 observations, offset NE.
@@ -183,9 +186,18 @@ def landmarks(db):
             shape = rotate(geom.box(x - 31, z - 5, x + 31, z + 5), angle)
         else:
             shape = project(geom.from_wkb(raw))
+        # Centre the modelled piers between the two carriageways. The mapped
+        # outer roof still defines the terrain pad, including its overhang.
+        if key == 'arch':
+            lon += 2.1 * math.cos(math.radians(angle)) / KX
+            lat -= 2.1 * math.sin(math.radians(angle)) / KZ
         yield dict(key=key, id=osm_id, name=ko, en=en, lat=round(lat, 7), lon=round(lon, 7),
+                   **({'axisEstimated': True} if key == 'arch' else {}),
+                   **plazas.pop(key, {}),
                    **({'footprintEstimated': True} if estimate else {}),
                    h=height, y=elevation, angle=angle, **({'city': region[0]} if region else {})), shape
+    if plazas:
+        raise ValueError('Unknown plaza: ' + ', '.join(plazas))
 
 
 if __name__ == '__main__':

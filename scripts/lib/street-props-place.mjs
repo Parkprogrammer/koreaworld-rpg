@@ -367,6 +367,9 @@ export function createRooftopProps({ scene, manifest, heightAt, streamer, coll, 
                 for (const al of O.gAl) {
                   const gx = fx + tx * al + nx * (bestS.w * .5 + ex), gz = fz + tz * al + nz * (bestS.w * .5 + ex);
                   if (!far(gates, gx, gz, 45) || !far(avoid, gx, gz, 9.5) || !far(bikes, gx, gz, 7.5)) continue;
+                  // the gate opens onto the complex grounds: no building within 8 m behind it (a gate against a wall was a common
+                  //   street view mismatch, 2026-12-18)
+                  if ([[0, 2.5], [0, 5], [0, 8], [-2.5, 5], [2.5, 5]].some(([u, v]) => inR(gx + tx * u + nx * v, gz + tz * u + nz * v))) continue;
                   const pts = [-3.85, 0, 3.85].flatMap(u => [-.95, .95].map(v => [gx + tx * u + nx * v, gz + tz * u + nz * v]));
                   const y0 = spanH(pts, .85, .55);
                   if (y0 != null) { put(16, gx, y0 + (ex <= (bestS.c <= 1 ? 4.5 : 3.5) ? (SW_Y[bestS.c] || 0) : 0), gz, Matan2(-nx, -nz)); gates.push([gx, gz]); placed = 1; break; }

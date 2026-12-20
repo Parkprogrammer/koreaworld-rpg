@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 골목,동네길 길가 주차 차량 자리 (청크 도로선 c3 tertiary, c4 동네길 폭 5m 이상, OSM ODbL에서 절차적 추정).
+// 골목,동네길 길가 주차 차량 자리 (청크 도로선 c3 tertiary, c4 동네길과 c5 골목 폭 5m 이상, OSM ODbL에서 절차적 추정).
 // 실제 주차 위치 데이터는 없어서 한쪽 길가에 5.8m 간격으로 자리를 잡고 일부를 비운다(추정 배치, 실측 아님).
 // 교차로(다른 도로선 가까이), 다리, 건물 안에 걸리는 자리와 주차 금지 구역(교차로 횡단보도,정지선 판, 횡단보도 앞뒤 10 m, 모퉁이 5 m,
 // scripts/lib/parking-clear.mjs)은 뺀다. 교통 AI가 달리는 간선(c0~c2)에는 세우지 않는다.
@@ -25,9 +25,9 @@ for (const f of fs.readdirSync(CHK)) {
 }
 // 주차 금지 구역(교차로 횡단보도,정지선 판, 횡단보도 앞뒤 10 m, 모퉁이 5 m), scripts/lib/parking-clear.mjs
 const XWB = path.join(ROOT, 'public/data/seoul-crossings.bin'), clear = parkingClearZones([...chunks.values()].map(d => d.roads), fs.existsSync(XWB) ? fs.readFileSync(XWB) : null);
-// 가게 앞(상가정보 점 public/chunks/s_*.json이 차 옆 10 m 안, 길이 방향 반 차 + 1 m 안)은 비운다: 손님,배달 오토바이가 서는 자리
+// 가게 앞(상가정보 점 public/chunks/s_*.json, 좌표는 이미 세계 좌표라 청크 원점을 더하지 않는다)이 차 옆 10 m 안, 길이 방향 반 차 + 1 m 안이면 비운다: 손님,배달 오토바이가 서는 자리
 const shopG = new Map();
-for (const f of fs.readdirSync(CHK)) { const m = f.match(/^s_(-?\d+)_(-?\d+)\.json$/); if (!m) continue; for (const [x, z, , , label] of JSON.parse(fs.readFileSync(path.join(CHK, f), 'utf8'))) if (label) { const sx = +m[1] * 500 + x, sz = +m[2] * 500 + z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shopG.get(k) || shopG.set(k, []).get(k)).push([sx, sz]); } }
+for (const f of fs.readdirSync(CHK)) { const m = f.match(/^s_(-?\d+)_(-?\d+)\.json$/); if (!m) continue; for (const [x, z, , , label] of JSON.parse(fs.readFileSync(path.join(CHK, f), 'utf8'))) if (label) { const sx = x, sz = z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shopG.get(k) || shopG.set(k, []).get(k)).push([sx, sz]); } }
 const besideShop = (x, z, ux, uz) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [sx, sz] of shopG.get((Math.floor(x / 50) + a) + ',' + (Math.floor(z / 50) + b)) || []) { const u = (sx - x) * ux + (sz - z) * uz, v = Math.abs(-(sx - x) * uz + (sz - z) * ux); if (Math.abs(u) < LEN / 2 + 1 && v > 1 && v < 10) return true; } return false; };
 let lenKerb = 0;
 const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -45,7 +45,9 @@ for (const [key, d] of chunks) {
   }
   const segD = (x, z, s) => { const [ax, az, bx, bz] = s, dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
   d.roads.forEach((r, ri) => {
-    if (!(r.c === 3 || r.c === 4 && r.w >= 5) || r.flags & 1) return;
+    // c5 residential alleys 5 m and wider too (2026-12-19): one side lined with residents' cars is the usual Seoul 이면도로 view,
+    //   a bit sparser than c3/c4 (estimate, no per-street survey)
+    if (!(r.c === 3 || (r.c === 4 || r.c === 5) && r.w >= 5) || r.flags & 1) return;
     const P = r.pts, side = hash(ri * 7 + tx * 131, tz * 977 + P.length) < 0.5 ? 1 : -1, off = r.w * 0.5 - WID * 0.5 - 0.12;
     let acc = 0;
     for (let i = 0; i + 3 < P.length; i += 2) {
@@ -53,7 +55,7 @@ for (const [key, d] of chunks) {
       const ux = (P[i + 2] - ax) / L, uz = (P[i + 3] - az) / L, nx = -uz * side, nz = ux * side;
       for (let s = (PITCH - acc % PITCH) % PITCH; s < L; s += PITCH) {
         const k = Math.round((acc + s) / PITCH);
-        if (hash(k + ri * 1013, tx * 31 + tz) < 0.38 || hash((k >> 2) + ri * 389, tz * 17 - tx) < 0.22) continue;
+        if (hash(k + ri * 1013, tx * 31 + tz) < (r.c === 5 ? 0.45 : 0.38) || hash((k >> 2) + ri * 389, tz * 17 - tx) < 0.22) continue;
         // 저장 정밀도(0.05 m, 방향 1/256 바퀴)로 먼저 맞춘 자리,방향으로 판정한다(저장 뒤 차체가 건물,금지 구역에 걸치지 않게)
         const fw = hash(k, ri * 5) < 0.7 ? 1 : -1, qy = Math.round(((Math.atan2(ux * side * fw, uz * side * fw) / (2 * Math.PI)) % 1 + 1) % 1 * 256) & 255;
         const cx = Math.round((ax + ux * s + nx * off) / 0.05) * 0.05, cz = Math.round((az + uz * s + nz * off) / 0.05) * 0.05, gx = Math.sin(qy * Math.PI / 128), gz = Math.cos(qy * Math.PI / 128);

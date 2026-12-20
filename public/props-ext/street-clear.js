@@ -20,8 +20,9 @@ export function createStreetClear({ THREE }, scene) {
     }
     return false;
   }
-  // returns false while the roads under the model are not loaded yet
-  function clean(o) {
+  // returns false while the roads under the model are not loaded yet. A generator: a big street model has tens of thousands of
+  //   vertices and hundreds of pieces, so the work runs in slices of a few ms (pump) instead of one long frame; same result
+  function* cleanG(o) {
     const g = G(), st = g?.streamer;
     if (!st?.roadSegsAround || !g.heightAt) return false;
     o.updateWorldMatrix(true, true);
@@ -29,6 +30,16 @@ export function createStreetClear({ THREE }, scene) {
     o.traverse(m => m.isMesh && m.geometry?.index && meshes.push(m));
     const c = o.getWorldPosition(new THREE.Vector3());
     if (!st.roadSegsAround(c.x, c.z, 400, 7).length) return false;
+    // every chunk under the model must be loaded, with the near-detail roads in the middle one, now and when the last slice ends:
+    //   a model 500 m away can load while its chunks are near detail and run after they drop to mid detail (no road list), which
+    //   left every piece standing (the checks are no longer one synchronous pass, so this can no longer be left to timing)
+    const bx = new THREE.Box3().setFromObject(o), mx = (bx.min.x + bx.max.x) / 2, mz = (bx.min.z + bx.max.z) / 2, under = () => {
+      if (!st.isChunkLoaded) return true;
+      if (st.roadsOfChunk && !st.roadsOfChunk(Math.floor(mx / 500), Math.floor(mz / 500)).length) return false;
+      for (let tx = Math.floor(bx.min.x / 500); tx <= Math.floor(bx.max.x / 500); tx++) for (let tz = Math.floor(bx.min.z / 500); tz <= Math.floor(bx.max.z / 500); tz++) if (!st.isChunkLoaded(tx, tz)) return false;
+      return true;
+    };
+    if (!under()) return false;
     let cut = 0, kept = 0;
     const boxes = [], seen = new Set();
     for (const m of meshes) {
@@ -36,6 +47,7 @@ export function createStreetClear({ THREE }, scene) {
       for (let i = 0; i < n; i++) par[i] = i;
       const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
       for (let t = 0; t < I.count; t += 3) { const a = f(I.getX(t)), b = f(I.getX(t + 1)), e = f(I.getX(t + 2)); par[b] = a; par[e] = a; }
+      yield;
       const bb = new Map();
       for (let i = 0; i < n; i++) {
         const r = f(i);
@@ -44,8 +56,11 @@ export function createStreetClear({ THREE }, scene) {
         if (!b) bb.set(r, b = [v.x, v.y, v.z, v.x, v.y, v.z, i]);
         else { b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); }
       }
+      yield;
       const drop = new Set();
+      let np = 0;
       for (const [r, b] of bb) {
+        if ((++np & 31) === 0) yield;
         const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2, w = Math.max(b[3] - b[0], b[5] - b[2]), gy = g.heightAt(x, z);
         if (w > MAXW || !Number.isFinite(gy)) continue;
         if (b[1] - gy < LOW && onCar(st, x, z)) { drop.add(r); continue; }
@@ -63,7 +78,9 @@ export function createStreetClear({ THREE }, scene) {
       P.needsUpdate = true; if (P.isInterleavedBufferAttribute) P.data.needsUpdate = true;
       geo.computeBoundingSphere();
       cut += drop.size;
+      yield;
     }
+    if (!under()) return false;
     const ex = st.collider?.extra;
     if (ex && boxes.length) { ex.push(...boxes); colls.set(o, boxes); }
     stats[o.name] = { cut, posts: kept };
@@ -76,11 +93,24 @@ export function createStreetClear({ THREE }, scene) {
     // a landmark that unloaded takes its posts' colliders with it
     for (const [o, boxes] of colls) if (!o.parent) { if (ex) for (const b of boxes) { const i = ex.indexOf(b); if (i >= 0) ex.splice(i, 1); } colls.delete(o); }
     if (!root) return;
-    for (const o of root.children) if (NAME.test(o.name) && !done.has(o) && clean(o)) done.add(o);
+    for (const o of root.children) if (NAME.test(o.name) && !done.has(o) && !jobs.has(o)) { jobs.set(o, cleanG(o)); pump(o); }
   }, 2000);
+  // each model runs as its own job in 4 ms slices, so a big model does not hold back the next one (they start when they load, as before)
+  const jobs = new Map();
+  function pump(o) {
+    const g = jobs.get(o);
+    if (dead || !g) return;
+    if (!o.parent) { jobs.delete(o); return; }
+    const t = performance.now();
+    let r;
+    do r = g.next(); while (!r.done && performance.now() - t < 4);
+    if (!r.done) { setTimeout(pump, 0, o); return; }
+    jobs.delete(o);
+    if (r.value) done.add(o);
+  }
   return {
     dispose() {
-      dead = 1; clearInterval(iv);
+      dead = 1; clearInterval(iv); jobs.clear();
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const boxes of colls.values()) for (const b of boxes) { const i = ex.indexOf(b); if (i >= 0) ex.splice(i, 1); }
       colls.clear();

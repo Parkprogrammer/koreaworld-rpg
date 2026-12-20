@@ -1,22 +1,11 @@
-"""Sentinel-2 roof colour evidence for six northern cities. Run after terrain.py."""
+"""Sparse 10 m roof observations over mapped KP footprints. Run after terrain.py."""
 import sqlite3
 from pathlib import Path
 import numpy as np
 import rasterio as rio
-from sources import LAT, LON, KX, KZ, MACRO
-from terrain import warp
-
-# Select local scenes so a very long shadow or a cloudy distant city in the
-# same swath cannot win. A high-resolution building outline remains mandatory.
-SCENES = {
-    '개성시': 'S2C_52SBH_20260916_0_L2A',
-    '원산시': 'S2B_52SCJ_20260501_0_L2A',
-    '함흥시': 'S2B_52TCK_20250814_0_L2A',
-    '청진시': 'S2C_52TEM_20260602_0_L2A',
-    '신의주시': 'S2B_51TXE_20260904_0_L2A',
-    '라선시': 'S2A_52TFM_20260912_0_L2A',
-}
-
+from rasterio.warp import transform, transform_bounds
+import shapely as geom
+from sources import FILES, LAT, LON, KX, KZ
 
 def classes(rgb, scl):
     r, g, b = rgb.astype('i2')
@@ -30,31 +19,77 @@ def classes(rgb, scl):
     return np.where(keep, out, 0).astype('u1')
 
 
+def samples(scene, lon, lat):
+    """One nearest native pixel per candidate, before any resampling."""
+    with rio.open(scene+'-TCI.tif') as src, rio.open(scene+'-SCL.tif') as mask:
+        if src.crs != mask.crs or src.res != (10, 10) or mask.transform != src.transform * src.transform.scale(2):
+            raise ValueError('Inconsistent Sentinel-2 grid '+scene)
+        a,b,c,d = transform_bounds(src.crs, 'EPSG:4326', *src.bounds)
+        ids = np.flatnonzero((lon >= a) & (lon < c) & (lat >= b) & (lat < d))
+        if not len(ids):
+            return
+        east,north = transform('EPSG:4326',src.crs,lon[ids],lat[ids])
+        vx,vy = ~src.transform * (np.asarray(east),np.asarray(north))
+        col,row = np.floor(vx).astype(int),np.floor(vy).astype(int)
+        valid = (col >= 0) & (col < src.width) & (row >= 0) & (row < src.height)
+        ids, col, row = ids[valid], col[valid], row[valid]
+        # Read only occupied COG blocks. The quality classification covers
+        # four adjacent visible pixels. Keep the centre of the visible pixel.
+        bh,bw = src.block_shapes[0]
+        block = row//bh * 65536 + col//bw
+        scl = mask.read(1)[row//2,col//2]
+        rgb = np.empty((3,len(ids)),dtype='u1')
+        for k in np.unique(block):
+            i = np.flatnonzero(block == k)
+            w = src.block_window(1,int(k//65536),int(k%65536))
+            rgb[:,i] = src.read((1,2,3),window=w)[:,row[i]%bh,col[i]%bw]
+        color = classes(rgb,scl)
+        ix = np.flatnonzero(color)
+        if not len(ix):
+            return
+        # For overlapping scenes prefer the pixel closer to the centre.
+        # Use the newer date as a deterministic tie break.
+        e,n = src.transform * (col[ix]+.5,row[ix]+.5)
+        a,b = transform(src.crs,'EPSG:4326',e,n)
+        chosen = ids[ix]
+        offset = np.hypot((lon[chosen]-a)*KX,(lat[chosen]-b)*KZ)
+        return chosen, (np.asarray(a)-LON)*KX, (LAT-np.asarray(b))*KZ, color[ix], offset
+
+
 def main():
     db = sqlite3.connect('north.sqlite')
-    radius = 11000
-    for name, scene in SCENES.items():
-        lat, lon = db.execute("""SELECT lat,lon FROM features WHERE kind='point' AND
-            json_extract(tags,'$.place')='city' AND json_extract(tags,'$.name')=?""", (name,)).fetchone()
-        cx, cz = (lon-LON)*KX, (LAT-lat)*KZ
-        xy = np.arange(0, MACRO+1, 10)
-        cells = 0
-        with rio.open(f's2/{scene}-TCI.tif') as src, rio.open(f's2/{scene}-SCL.tif') as quality:
-            for gx in range(int((cx-radius)//MACRO),int((cx+radius)//MACRO)+1):
-                for gz in range(int((cz-radius)//MACRO),int((cz+radius)//MACRO)+1):
-                    x, z = gx*MACRO, gz*MACRO
-                    if not Path(f'tiles/t_{gx}_{gz}.bin').exists():
-                        continue
-                    rgb = warp([src],x,z,10,'u1',pad=0,count=3)
-                    scl = warp([quality],x,z,10,'u1',pad=0)
-                    out = classes(rgb, scl)
-                    out[(x+xy-cx)**2+(z+xy[:,None]-cz)**2 > radius**2] = 0
-                    np.save(f'roofs/regional_{gx}_{gz}.npy',out)
-                    cells += np.count_nonzero(out)
-        if cells < 1000:
-            raise ValueError(f'No usable scene for {name}: {scene}')
-        print(name, scene, cells, flush=True)
+    # Same ID order as buildings.py. The final test against the actual clipped
+    # polygon there prevents a roof returning a sample from a courtyard.
+    tiles = sorted(db.execute("SELECT DISTINCT gx,gz FROM features WHERE kind IN ('building','extra')"))
+    blocks,centres,count = [],[],0
+    for gx,gz in tiles:
+        records = db.execute("""SELECT shape FROM features WHERE gx=? AND gz=?
+            AND kind IN ('building','extra') ORDER BY kind,id""",(gx,gz)).fetchall()
+        polys = geom.from_wkb([q for q, in records])
+        a,b,c,d = geom.bounds(polys).T
+        centres.append(np.stack(((a+c)/2,(b+d)/2)))
+        blocks.append((gx,gz,count,count+len(polys)))
+        count += len(polys)
     db.close()
+    lon,lat = np.concatenate(centres,axis=1)
+    scenes = sorted((k[:-8] for k in FILES if k.endswith('-TCI.tif')),
+                    key=lambda k:k.split('_')[2], reverse=True)
+    found = []
+    for scene in scenes:
+        result = samples(scene,lon,lat)
+        if result is not None:
+            found.append(result)
+            print(scene,len(result[0]),flush=True)
+    ids,px,pz,color,dist = (np.concatenate(a) for a in zip(*found))
+    order = np.lexsort((dist,ids))
+    ids,px,pz,color = (a[order] for a in (ids,px,pz,color))
+    # This intermediate file contains no RGB imagery. It never enters public/.
+    Path('roofs').mkdir(exist_ok=True)
+    for gx,gz,start,end in blocks:
+        i,j = np.searchsorted(ids,[start,end])
+        np.savez_compressed(f'roofs/observed_{gx}_{gz}.npz', i=(ids[i:j]-start).astype('i4'),
+                            x=px[i:j],z=pz[i:j],color=color[i:j],count=end-start)
+    print(len(scenes),'scenes,',len(np.unique(ids)),'candidates before footprint checks')
 
 
 if __name__ == '__main__':

@@ -128,9 +128,15 @@ assert.equal(createCitySounds({ P, st, toXZ, game, AC: null, doc }).set(true), f
 
 // 5. 설정: 기본 꺼짐, 켤 때만 불러옴, 기본값으로 되돌리면 꺼짐
 const menu = rd('public/ui/menu.js'), html = rd('index.html'), en = JSON.parse(rd('public/i18n/en.json'));
-assert.ok(menu.includes('tips: 1, guide: 0, snd: 0, places: [] };'), 'off by default');
+const defaults = menu.match(/\bconst DEF\s*=\s*\{([^}]*)\}/)?.[1] ?? '';
+assert.match(defaults, /\btips:\s*1\s*(?:,|$)/);
+assert.match(defaults, /\bguide:\s*0\s*(?:,|$)/);
+assert.match(defaults, /\bplaces:\s*\[\]\s*(?:,|$)/);
+assert.deepEqual([...defaults.matchAll(/\bsnd:\s*([^,]+)/g)].map(m => m[1].trim()), ['0'], 'off by default');
+assert.match(menu, /Object\.assign\(s,\s*\{\s*\.\.\.DEF\b(?![^}]*\bsnd:)[^}]*\}\)/, 'reset restores the sound default');
 assert.ok(menu.includes("if (s.snd || sndP) (sndP ||= import('../journey/city-sounds.js')"), 'loaded only when switched on');
-assert.ok(html.includes('<b>도시 거리 소리</b>') && html.includes('data-g="snd"'));
+const soundLabel = html.match(/<b id="([^"]+)">도시 거리 소리<\/b>/)?.[1];
+assert.ok(soundLabel && html.match(/<button [^>]*data-g="snd"[^>]*>/)?.[0].includes('aria-labelledby="' + soundLabel + '"'));
 assert.equal(en['도시 거리 소리'], 'City street sounds');
 assert.ok(en['광역시에서 시장 웅성임/갈매기/버스 소리를 작게 (녹음 없는 합성음)'].includes('no recordings'));
 // 녹음,외부 소리 파일 없음

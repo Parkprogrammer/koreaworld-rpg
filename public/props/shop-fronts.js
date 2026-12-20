@@ -28,6 +28,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const ped = ctx.ped || (() => false), onRoad = (x, z) => rd(x, z, 0.3, 9, 0, 1) && !ped(x, z), inB = (x, z) => bAt(x, z).some(b => isBldg(b) && pip(x, z, b.pts));
     // [BLDG-B] 보행 쇼핑 거리 소품 자리(ctx.pedSlots, ped-streets.js slotsOf [x, z, r])는 처음부터 차 있음
     const occ = (ctx.pedSlots || []).filter(([x, z]) => x > tx * 500 - 30 && x < tx * 500 + 530 && z > tz * 500 - 30 && z < tz * 500 + 530); // 놓인 바닥 소품 원 [x, z, r](칸,면 사이 겹침 방지)
+    const porches = [];
+    for (const b of ctx.coll || []) if (b.porch) porches.push(b.porch);
+    occ.push(...porches);
     let k = 0;
     for (const f of faces) {
       if (++k % 8 === 0) yield;
@@ -44,6 +47,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       };
       for (let j = 0; j < sb; j++) {
         const t = (j + 0.5) * w, [cx, cz] = P(t, 0, 0.2), h = i => hash(cx * (0.71 + i * 0.13) + i, cz * (0.53 + i * 0.07) - i);
+        if (porches.length && porches.some(([x, z, r]) => Mhypot(cx - x, cz - z) < r + w / 2)) continue;
         const r = h(0), kind = r < 0.35 ? 1 : r < 0.47 ? 2 : 0; // 1 식당, 2 편의점, 0 소매
         // Use the same bay number and viewer's right as the glass shader,
         // including clockwise faces and the first bay of the next wall.

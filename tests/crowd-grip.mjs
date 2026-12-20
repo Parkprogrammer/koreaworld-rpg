@@ -41,7 +41,7 @@ for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
   }).sort((a,b)=>a.hs*a.wf-b.hs*b.wf);
   // The largest relative reach can occur at a middle height where the
   // lateral span stops growing. Include the median as well as the extremes.
-  for(const actor of new Set([sizes[0],sizes[sizes.length>>1],sizes.at(-1)])) for(const side of actor.carry ? [1] : [1,-1]) {
+  for(const actor of new Set([sizes[0],sizes[sizes.length>>1],sizes.at(-1)])) for(const side of actor.carry || actor.bagHand ? [1] : [1,-1]) {
     const upper=side===1?7:11, n=2*i+(side<0?1:0);
     // Address the same seven texels as the shader, including row padding.
     const off=(Math.floor(n/8)*ba.texWidth+n%8*7)*4;

@@ -1,5 +1,9 @@
 // CPU road queries must see the new tile immediately. Keep only the last
 // *drawn* generation as a stand-in until all of its replacement is on the GPU.
+export function isTilePresented(tile) {
+  return !!tile && (!tile.waiting || !!tile.back);
+}
+
 export function createTilePresentation(scene, pool, free, dispose, mask) {
   function remove(e) {
     const node = e.group || e.mesh;

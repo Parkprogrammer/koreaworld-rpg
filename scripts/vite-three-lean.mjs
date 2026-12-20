@@ -17,9 +17,12 @@ function stubRenderer(code) {
 }
 // Empty draws (an instanced mesh with no instances yet, a multi-draw with nothing in view, an empty draw range or group) draw nothing, but three still ran setProgram,
 // uniform uploads and vertex array setup for them first: about 44 of 210 calls per frame in Gangnam (0.7 ms on an M5 Pro).
-// Return before that work. onBeforeRender has already run (it may set the count), and the picture is byte-identical.
+// New indexed batches need one binding pass even at count zero. Shell pages
+// wait for the index upload callback before publishing their first visible
+// range. Vertex buffers alone are created during scene traversal. A primed
+// GLBufferAttribute already owns its buffer, so it can skip immediately.
 const EMPTY_AT = '\t\t\tif ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)\n';
-const EMPTY_SKIP = '\t\t\tif ( object.isInstancedMesh === true && object.count === 0 || object.isBatchedMesh === true && object._multiDrawCount === 0 || geometry.drawRange.count === 0 || group !== null && group.count === 0 ) return;\n' +
+const EMPTY_SKIP = '\t\t\tif ( object.isInstancedMesh === true && object.count === 0 || object.isBatchedMesh === true && object._multiDrawCount === 0 && ( geometry.index === null || geometry.index.isGLBufferAttribute || attributes.get( geometry.index ) ) || geometry.drawRange.count === 0 || group !== null && group.count === 0 ) return;\n' +
   '\t\t\tif ( material.wireframe !== true && ( geometry.index !== null ? geometry.index.count : geometry.attributes.position !== undefined ? geometry.attributes.position.count : - 1 ) === 0 ) return;\n';
 function skipEmptyDraws(code) {
   const k = code.indexOf(EMPTY_AT);

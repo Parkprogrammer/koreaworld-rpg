@@ -253,6 +253,20 @@ console.log('[PASS] shared driver rig, cancellation, fall, pursuit and release')
     assert.equal(client.stats.escapes, 2);
     assert.equal(messages.length, 2);
     assert.ok(!wanted.takeEscape(), 'the next consumer must not receive the same reward');
+
+    // An arrest costs the level's fine (traffic-meta wanted.fine, as much as the wallet holds) and tows the car being driven.
+    const lib = globalThis.__koopLib;
+    globalThis.__koopLib = { ...lib, lifeText: (k, o) => [k, ...Object.values(o || {})].join(' ') };
+    window.__game.quests = { won: 50000, stats() { return { won: this.won }; }, addWon(n) { this.won += n; payments.push(n); return true; } };
+    window.__game.traffic.wantedSpec = { fine: [0, 30000, 100000, 300000, 700000, 1500000], tow: 40000 };
+    payments.length = 0; messages.length = 0;
+    isolated.mode = 'drive'; const y0 = isolated.car.pos.y;
+    wanted.add(3);
+    for (let i = 0; i < 360; i++) { wanted.tick(dt, true, incident); render(); }
+    assert.deepEqual(payments, [-50000], 'fine capped by the wallet, nothing left for the tow');
+    assert.ok(messages.includes('bustedShort 300,000 50,000'), messages.join('|'));
+    assert.ok(isolated.car.pos.y < y0 - 1000, 'towed');
+    isolated.car.pos.y = y0; globalThis.__koopLib = lib;
   } finally {
     window.__game = game;
   }

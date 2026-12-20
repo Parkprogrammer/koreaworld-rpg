@@ -47,7 +47,7 @@ async function init() {
 // 사람 고르기 (1초마다): 둘레 R m 안 이름 있는 시민(아이 빼고) 가운데 빛이 있는 사람, 가까운 순 MAX명
 function pick() {
   const { g, PY } = S, P = g.st?.pos, npc = g.npc; if (!P || !npc) return { need: [], warm: [] };
-  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy;
+  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy || s.vs?.[u] === dy;
   const now = performance.now(), need = [], warm = [];
   const me = npc.life?.n?.uuid;
   for (const a of npc.active || []) {
@@ -85,12 +85,82 @@ export async function toggle(force) {
   S.on = on; const g = S.g;
   if (on) {
     g.scene.add(S.grp); const r = pick(); say(r);
-    S.told.clear(); S.tm = setInterval(() => { if (D.hidden || !S.on) return; pick(); }, 1000);
+    if (!S.ml) { S.ml = 1; (globalThis.__mapLayers ||= []).push(drawMap); (globalThis.__mapHits ||= []).push(mapHit); }
+    cityList().then(l => { const n = l.filter(p => p.k === 1 && !p.home).length; if (S.on && n) setTimeout(() => S.on && g.toast?.(`🗺️ ${L('서울 전체')}: ${L('힘든 사람')} ${n}. ${L('큰 지도(M)에서 어디 있는지 볼 수 있어요')}`), 4500); });
+    import(U('god/visit.js')).then(V => S.on && V.watch(() => (CM?.list || []).filter(p => p.home && p.k === 1).map(p => p.n))).catch(() => {});
+    S.told.clear(); S.tm = setInterval(() => { if (D.hidden || !S.on) return; pick(); if (G()?.map?.bigOpen) cityList(); }, 1000);
   } else {
-    clearInterval(S.tm); g.scene.remove(S.grp); S.blue.list = []; S.gold.list = [];
+    clearInterval(S.tm); g.scene.remove(S.grp); import(U('god/visit.js')).then(V => V.watch(null)).catch(() => {}); S.blue.list = []; S.gold.list = [];
     g.toast?.(`💗 ${L('마음 보기 끔')}`);
   }
   return on;
+}
+// 서울 전체 (큰 지도 M): 거리 시민 모두의 마음 상태를 지금 거리에 나온다면 설 자리(npc.whereNow, 거리 명단과 같은 목표)에 찍는다. 집에 있는 사람은 뺀다.
+//   찾아가서 도울 사람이 어디 있는지 보이게 한다. 자리는 일과표로 추정한 곳이라 실제 그 사람의 걸음과 다를 수 있다.
+// 집에 있는 사람이 다음에 밖으로 나오는 시각 (일과표에서 집이 아닌 다음 행의 시작, 오늘 없으면 내일 첫 행)
+export function nextOut(n, h) {
+  const rows = (n?.plan || []).filter(r => r[3] !== 'home');
+  const r = rows.find(r => r[0] > h) || rows[0];
+  return r ? r[0] % 24 : null;
+}
+export const hhmm = h => h == null ? '' : `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`;
+export function cityNeed(cs, stateOf, spot, mine, me) {
+  const out = [];
+  for (const n of cs || []) {
+    if (!n?.uuid || n.uuid === me || String(n.uuid).includes(':') || +n.age < 13 || !n.plan?.length) continue;
+    const st = stateOf(n), k = tone(st?.t?.sit || 'ok', !!st?.r?.relief, mine(n.uuid)); if (!k) continue;
+    const p = spot(n); if (!p || !Number.isFinite(+p.lat)) continue;
+    out.push({ n, k, sit: st?.t?.sit, lat: +p.lat, lon: +p.lon, home: !!p.home, next: p.next });
+  }
+  return out;
+}
+let CM = null; // { t, list }
+async function cityList() {
+  const g = G(), npc = g?.npc; if (!npc?.citizens || !S?.PY) return [];
+  if (CM && performance.now() - CM.t < 20000) return CM.list;
+  const LS = await import(U('npc/life-spawn.js')).catch(() => null);
+  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy || s.vs?.[u] === dy;
+  const h = +g.clockH?.() >= 0 ? +g.clockH() : (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60);
+  const list = cityNeed(npc.citizens, n => { try { return S.PY.state(n); } catch { return null; } }, n => { const hm = n.anchors?.home, atH = hm && { lat: hm.lat, lon: hm.lon, home: 1, next: nextOut(n, h) }; if (npc.whereNow) { const w = npc.whereNow(n); return w && !w.home ? w : atH; } return LS?.spotAt?.(n, h) || atH; }, mine, npc.life?.n?.uuid);
+  CM = { t: performance.now(), list }; return list;
+}
+const xz = (lat, lon) => { const O = G()?.manifest?.origin; return O && Number.isFinite(+lat) ? [(+lon - O.lon) * O.kx, -(+lat - O.lat) * O.kz] : null; };
+function drawMap(bg, X, Z) {
+  if (!S?.on || !CM?.list?.length) return;
+  const cw = bg.canvas.getBoundingClientRect?.().width || 700, k = Math.max(1, bg.canvas.width / cw);
+  let nb = 0, nw = 0, nh = 0;
+  bg.save();
+  // 집에 있는 사람: 작은 빈 점 (지금은 거리에서 못 만난다. 누르면 언제 나오는지)
+  for (const p of CM.list) {
+    if (!p.home) continue; const q = xz(p.lat, p.lon); if (!q) continue; nh++;
+    bg.fillStyle = '#0f172acc'; bg.strokeStyle = p.k === 1 ? '#93c5fd' : '#fde68a'; bg.lineWidth = 2 * k; bg.beginPath(); bg.arc(X(q[0]), Z(q[1]), 3.6 * k, 0, 7); bg.fill(); bg.stroke();
+  }
+  for (const p of CM.list) {
+    if (p.home) continue;
+    const q = xz(p.lat, p.lon); if (!q) continue; const x = X(q[0]), y = Z(q[1]), r = 5 * k;
+    if (p.k === 1) nb++; else nw++;
+    const gr = bg.createRadialGradient(x, y, 0, x, y, r * 2.8); gr.addColorStop(0, p.k === 1 ? '#93c5fdcc' : '#fde68acc'); gr.addColorStop(1, '#93c5fd00');
+    bg.fillStyle = gr; bg.beginPath(); bg.arc(x, y, r * 2.8, 0, 7); bg.fill();
+    bg.fillStyle = p.k === 1 ? '#3b82f6' : '#fbbf24'; bg.strokeStyle = '#fff'; bg.lineWidth = 1.5 * k; bg.beginPath(); bg.arc(x, y, r, 0, 7); bg.fill(); bg.stroke();
+  }
+  // 범례: 마음의 빛 범례(왼쪽 위 첫 줄) 아래 둘째 줄
+  const t = `💙 ${L('마음 보기')}: ${L('힘든 사람')} ${nb}, ${L('마음이 풀린 사람')} ${nw}${nh ? `, ${L('집에 있음')} ${nh}` : ''} (${L('일과로 추정한 자리')})`;
+  bg.font = `700 ${14 * k}px system-ui,-apple-system,sans-serif`; const w = bg.measureText(t).width;
+  bg.fillStyle = '#0f1b33d9'; bg.beginPath(); bg.roundRect?.(10 * k, 44 * k, w + 20 * k, 26 * k, 10 * k); bg.fill(); bg.fillStyle = '#bfdbfe'; bg.fillText(t, 20 * k, 62 * k);
+  bg.restore();
+}
+// 큰 지도에서 점을 누르면 그 사람 자리를 목적지로 (지도의 장소 고르기와 같은 흐름, 이름과 이유가 붙는다). m: 화면 1 px당 미터
+export function nearDot(list, x, z, m, toXZ) {
+  let best = null, bd = 16 * m;
+  for (const p of list || []) { const q = toXZ(p.lat, p.lon); if (!q) continue; const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = [p, q]; } }
+  return best;
+}
+function mapHit(x, z, m) {
+  if (!S?.on || !CM?.list?.length) return null;
+  const b = nearDot(CM.list, x, z, m, xz); if (!b) return null;
+  const [p, q] = b; if (p.home) import(U('god/visit.js')).then(V => V.arm(p.n)).catch(() => {});
+  const why = p.k === 1 ? L(WHY[p.sit] || '') : L('마음이 풀린 사람');
+  return { x: q[0], z: q[1], label: `${p.home ? '🏠' : p.k === 1 ? '💙' : '💛'} ${L(p.n.displayName)} (${why})${p.home && p.next != null ? `: ${L(`집에 있어요, ${hhmm(p.next)}에 나와요`)}. ${L('집 앞에서 초인종을 누를 수 있어요')}` : ''}` };
 }
 export const state = () => ({ on: !!S?.on, need: S?.blue.list.length || 0, warm: S?.gold.list.length || 0 });
 export const lists = () => S ? { need: S.blue.list, warm: S.gold.list } : null;

@@ -1,3 +1,4 @@
+import { garagePicker } from '../ui/transport.js';
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 통합 차량, 항공 플릿 & 낙하산 매니저
 import { wheelRig } from './fleet-wheels.js';
@@ -48,7 +49,12 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   let currentId = FC[4], activeModel = null, sirenOn = false, sirenPhase = 0, paraMesh = null, paraOpen = false, garageOpen = false;
   const damage = createCarDamage({ scene, st, onToast, onWreck: () => onModeChange?.('wreck') });
   damage.onRepair = () => selectVehicle(currentId, true);
-  st.car.onHit = (imp, nx, nz) => { if (!isAir(currentId)) damage.hit(imp, nx, nz); };
+  st.car.onHit = (imp, nx, nz, percent) => {
+    if (isAir(currentId)) return;
+    damage.hit(imp, nx, nz, percent);
+    if (imp > 6 && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode)
+      st.car.eject = { imp, nx, nz };
+  };
   const isAir = id => { const k = FleetSpecs[id]?.kind; return k === 'plane' || k === 'heli'; };
   // 두 하향등과 후미등의 노면 반사를 한 번에 그린다. 우측 갓길 쪽을 조금 더 멀리 비추고 가장자리를 서서히 감쇠한다.
   const LAMP_N = { night: 1, sunset: .7, morning: .15, noon: 0 };
@@ -118,7 +124,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       root.remove(model); disposeObject3D(model);
       attach(FleetModels.create(id));
     }, () => {});
-    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0 });
+    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0, impactAir: false, eject: null, kickX: 0, kickZ: 0, spin: 0 });
     const g = sAt(c.pos.x, c.pos.z, c.pos.y);
     if (!isAir(id) || c.pos.y < g) c.pos.y = g;
     root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0);
@@ -162,6 +168,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   function updateGroundVehicle(dt, keys, velVec) {
     const c = st.car, spec = FleetSpecs[currentId]; c.nitro ??= 1;
+    if (c.wrecked || c.raceLock) c.kickX = c.kickZ = c.spin = 0;
     if (c.raceLock) { c.speed = c.drift = 0; c.boosting = false; velVec.set(0, 0, 0); root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0); return; }
     let [, side, sh, , acc, brk] = c.wrecked ? [0, 0, 0, 0, 0, 0] : axes(keys), steerIn = -side, hand = keys.has('Space');
     const touch = !c.wrecked && st.touchDrive;
@@ -202,12 +209,30 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (spd < 2) c.drift *= .8;
     c.yaw += manual ? yawRate * dt : c.steer * c.speed / max(3, spec.length * .85) / (1 + spd / 30) * (dr ? 1.52 : hand ? 1.35 : 1) * dt;
     const my = c.yaw - c.drift * .58, mx = -sin(my), mz = -cos(my), ox = c.pos.x, oz = c.pos.z;
-    c.pos.x += mx * c.speed * dt; c.pos.z += mz * c.speed * dt;
+    // Resolve the lateral component in world space while tyre grip removes it.
+    const vx = mx * c.speed + (c.kickX || 0), vz = mz * c.speed + (c.kickZ || 0);
+    c.pos.x += vx * dt; c.pos.z += vz * dt;
+    if (c.kickX || c.kickZ || c.spin) {
+      const drag = max(0, 1 - 5.5 * gk * dt / (Math.hypot(c.kickX, c.kickZ) || 1));
+      c.kickX *= drag; c.kickZ *= drag;
+      c.yaw += c.spin * dt;
+      c.spin = abs(c.spin) < .01 ? 0 : c.spin * Math.exp(-3 * gk * dt);
+    }
     if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * (KML[currentId] ?? FUEL.kmL) / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; try { globalThis.localStorage?.setItem(FUEL.key, c.fuel.toFixed(2)); } catch {} } }
     if (!ai && ((c._fg = (c._fg || 0) + dt) > .5 || c._fgOn !== fuelOn)) { c._fg = 0; c._fgOn = fuelOn; fuelGauge(fuelOn, c.fuel, c.tank); }
     const hit = coll.push(c.pos, clamp(spec.width * .88, 1.1, 2.6), c.pos.y + .6);
-    if (hit) { const dot = fx * hit.nx + fz * hit.nz; if (dot < -.3 && spd > 3) onToast?.(FT[6]); damage.hit(spd * max(.25, -dot), -hit.nx, -hit.nz); c.speed *= dot < -.3 ? -.25 : .9; c.drift *= .3; }
+    if (hit) {
+      const closing = -(vx * hit.nx + vz * hit.nz);
+      if (closing > 0) {
+        if (closing > 3) onToast?.(FT[6]);
+        c.onHit(closing, -hit.nx, -hit.nz);
+        const outX = vx + 1.25 * closing * hit.nx, outZ = vz + 1.25 * closing * hit.nz;
+        c.speed = outX * mx + outZ * mz;
+        c.kickX = outX - c.speed * mx; c.kickZ = outZ - c.speed * mz;
+        c.drift *= .3;
+      }
+    }
     if (c.pos.y + 1.45 > (coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, c.pos.y, c.pos.y + 1.45) : Infinity)) { c.pos.x = ox; c.pos.z = oz; c.speed *= -.25; }
     clampWorld(c.pos);
     wheels?.((c.pos.x - ox) * mx + (c.pos.z - oz) * mz, c.steer);
@@ -215,9 +240,16 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const wy = (dx, dz) => { const h = sAt(c.pos.x + dx, c.pos.z + dz, cy, 3.2); return abs(h - hC) > 2.4 ? hC : max(hC - .35, h); };
     const hF = wy(fx * halfL, fz * halfL), hB = wy(-fx * halfL, -fz * halfL), hL = wy(-rx * halfW, -rz * halfW), hR = wy(rx * halfW, rz * halfW);
     const tgtY = max(hC, (hF + hB + hL + hR) * .25) + (spec.kind === 'moto' ? .008 : hC > heightAt(c.pos.x, c.pos.z) + .35 ? .02 : .09);
-    if (tgtY >= c.pos.y || c.pos.y - tgtY <= .35) { c.pos.y = tgtY; c.vy = 0; }
+    // A launch must clear the normal .35 m wheel snap before falling back.
+    if (c.vy > 0 || c.impactAir) {
+      const y = c.pos.y + (c.vy - 4.905 * dt) * dt;
+      const ceiling = coll.roadCeilAt?.(c.pos.x, c.pos.z, cy, y + 1.45) ?? Infinity;
+      c.pos.y = max(tgtY, min(y, ceiling - 1.45));
+      c.impactAir = c.pos.y > tgtY;
+      c.vy = c.impactAir && y + 1.45 <= ceiling ? c.vy - 9.81 * dt : 0;
+    } else if (tgtY >= c.pos.y || c.pos.y - tgtY <= .35) { c.pos.y = tgtY; c.vy = 0; }
     else { c.vy = max(-45, (c.vy || 0) - 22 * dt); if ((c.pos.y += c.vy * dt) <= tgtY) { c.pos.y = tgtY; c.vy = 0; } }
-    velVec.set(mx * c.speed, c.vy || 0, mz * c.speed);
+    velVec.set(mx * c.speed + (c.kickX || 0), c.vy || 0, mz * c.speed + (c.kickZ || 0));
     // A single-track vehicle leans into the curve. The sign of the lateral
     // acceleration follows steer even when the rider is backing up.
     const damp = min(1, dt * 11), lean = spec.kind === 'moto' ? clamp(c.steer * (spd / 24) * .65, -.45, .45) : clamp(-c.steer * min(1, spd / 34) * .055 - c.drift * .08, -.09, .09);
@@ -245,7 +277,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       }
     }
     // 세워 둔 차가 멀리(1.2 km 밖) 있으면 그리지 않는다. 시청에서 9 km 밖 주차 차가 모바일 draw call 7개를 쓰고 있었다
-    if (st.mode !== 'drive') { root.position.copy(st.car.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return; }
+    if (st.mode !== 'drive') { st.car.kickX = st.car.kickZ = st.car.spin = 0; root.position.copy(st.car.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return; }
     root.visible = true;
     if (isAir(currentId) && activeModel) updateAircraft(root, currentId, st.car, keys, dt, (x, z) => sAt(x, z, st.car.pos.y, 1.8), clampWorld, velVec, coll);
     else updateGroundVehicle(dt, keys, velVec);
@@ -254,15 +286,21 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   function toggleGarage(force) {
     garageOpen = force != null ? !!force : !garageOpen;
-    if (garageOpen) FleetModels.loadFleetFull().catch(() => {}); // 차고를 열면 다른 차들을 미리 받는다
+
     if (garageEl) { garageEl.style.display = garageOpen ? 'flex' : 'none'; if (garageOpen && D.pointerLockElement) D.exitPointerLock(); }
+    if (garageOpen) picker?.show(currentId); else picker?.hide();
     return garageOpen;
   }
 
+  let picker;
   const listEl = garageEl?.querySelector(FC[16]);
   if (listEl) {
     listEl.innerHTML = FLEET_ORDER.map(id => { const s = FleetSpecs[id]; return fmt(UI.fltCard, { i: id, c: s.icon, n: s.name, d: s.desc }); }).join('');
-    listEl.onclick = e => { const b = e.target.closest(FC[17]); if (!b) return; selectVehicle(b.dataset.veh); toggleGarage(false); if (st.mode !== 'drive') onModeChange?.('summon'); b.blur(); };
+    picker = garagePicker(listEl.parentNode, listEl, FleetSpecs, id => {
+      selectVehicle(id);
+      toggleGarage(false);
+      if (st.mode !== 'drive') onModeChange?.('summon');
+    }, () => FleetModels.loadFleetFull(), disposeObject3D);
   }
   const fb = D.getElementById(FC[18]), cb = D.getElementById(FC[19]);
   if (fb) fb.onclick = () => { toggleGarage(); fb.blur(); };
@@ -275,7 +313,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     get paraOpen() { return paraOpen; }, get garageOpen() { return garageOpen; }, get sirenOn() { return sirenOn; },
     model: id => (FleetSpecs[id] ? id === FC[5] ? createPlane() : id === FC[6] ? createHeli() : FleetModels.create(id) : null),
     selectVehicle, toggleGarage, toggleSiren, deployParachute, stowParachute, updateParachuteMotion, update,
-    dispose() { scene.remove(root); damage.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
+    dispose() { picker?.hide(); scene.remove(root); damage.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
   };
 }
 return { createFleetManager };
