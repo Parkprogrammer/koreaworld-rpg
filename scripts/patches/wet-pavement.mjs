@@ -52,30 +52,35 @@ float wetBlock(vec3 ray,float blur){
 // Shop edges contain actual displayed bays and their on/off and tint bits.
 // Intersect the nearest one above the road and below the top of the shop.
 vec3 wetShop(vec3 ray){
-  vec3 tint=vec3(0.);
+  // Keep the ray tests together. Diving into the bay decoder inside
+  // the loop forces neighbouring pixels to take different paths for
+  // each candidate. A dark shop still occludes a lit shop behind it.
+  int hit=-1;
   float nearest=46.;
   for(int j=0;j<8;j++){
     vec4 a=uShopEdge[2*j];
     if(a.w<=0.)break;
     highp vec4 b=uShopEdge[2*j+1];
     float approach=-dot(ray.xz,b.xy);
-    if(approach<.09)continue;
     vec2 rel=vR01W.xz-a.xy;
-    float t=dot(rel,b.xy)/approach;
-    if(t<=0.||t>=nearest)continue;
+    float t=dot(rel,b.xy)/max(.09,approach);
     float y=vR01W.y-a.z+t*ray.y;
     float x=dot(rel+ray.xz*t,vec2(-b.y,b.x));
-    if(abs(x)>=a.w||y<0.||y>3.9)continue;
-    nearest=t;
-    highp int code=int(b.w),n=code&15;
-    float bay=(x/a.w+1.)*.5*float(n);
-    int tone=(code>>(4+2*int(bay)))&3;
-    vec3 lamp=tone==1?vec3(1.,.58,.27):tone==2?vec3(1.,.78,.54):vec3(.72,.84,1.);
-    float lens=1.-S(.26,.51,abs(fract(bay)-.5));
-    float veil=S(.0,.68,y)*(1.-S(2.5,3.9,y))*(1.-S(28.,46.,t));
-    tint=tone==0?vec3(0.):lamp*(veil*lens*b.z);
+    bool closer=approach>=.09 && t>0. && t<nearest && abs(x)<a.w && y>=0. && y<=3.9;
+    nearest=closer?t:nearest;
+    hit=closer?j:hit;
   }
-  return tint;
+  if(hit<0)return vec3(0.);
+  highp vec4 a=uShopEdge[2*hit],b=uShopEdge[2*hit+1];
+  float x=dot(vR01W.xz-a.xy+ray.xz*nearest,vec2(-b.y,b.x));
+  float y=vR01W.y-a.z+nearest*ray.y;
+  highp int code=int(b.w),n=code&15;
+  float bay=(x/a.w+1.)*.5*float(n);
+  int tone=(code>>(4+2*int(bay)))&3;
+  vec3 lamp=tone==1?vec3(1.,.58,.27):tone==2?vec3(1.,.78,.54):vec3(.72,.84,1.);
+  float lens=1.-S(.26,.51,abs(fract(bay)-.5));
+  float veil=S(.0,.68,y)*(1.-S(2.5,3.9,y))*(1.-S(28.,46.,nearest));
+  return tone==0?vec3(0.):lamp*(veil*lens*b.z);
 }
 `);
 
