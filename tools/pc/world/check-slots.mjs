@@ -9,7 +9,8 @@ import { seedOf,swap } from '../../../public/god/body.js';
 import { FUEL,BATT } from '../../../public/app-ext/fleet.js';
 import { planAt } from '../../../public/npc/core.js';
 import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
-import { logSpend } from '../../../public/lib/spend-log.js';
+import { purchase } from './purchase.mjs';
+import { logSpend,SPEND } from '../../../public/lib/spend-log.js';
 import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
@@ -58,7 +59,8 @@ const initial=storage({});
 swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
 initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=host.anchors.home;
-const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
+let payment;
+let expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
 // A workday at home can finish an actual schedule slot on arrival.
 const block=planAt(resident,12.5);
 const homeXp=kind==='national' && block[2]==='home_rest' && block[3]==='home'?slotReward(block[2]).xp:0;
@@ -158,6 +160,18 @@ async function visit(slot,byTab) {
     assert.equal(info.live,expectedWon);
     assert.equal(info.xp,expectedXp);
     console.log('Resumed in Busan',kind,info,byTab?'close tab':'close sidecar');
+    if (!payment) {
+      payment=await page.evaluate(purchase,{quest:QUEST});
+      expectedWon-=payment.amount;
+      assert.equal(payment.balance,expectedWon);
+      console.log('Cancelled one selection and confirmed twice, one receipt',payment.amount);
+    } else {
+      const restored=await page.evaluate(({key,monthKey})=>({
+        first:JSON.parse(localStorage.getItem(key))[0],month:JSON.parse(localStorage.getItem(monthKey))
+      }),SPEND);
+      assert.deepEqual(restored,{first:payment.receipt,month:payment.month});
+      console.log('Reloaded receipt and monthly total with the same resident');
+    }
     // Test both the user closing the tab and the UE process exiting.
     if (byTab) await closeTab(page);
     await session.finish();
@@ -167,6 +181,8 @@ async function visit(slot,byTab) {
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
     assert.equal(JSON.parse(rows[RESUME]).cell,cell);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
+    assert.deepEqual(JSON.parse(rows[SPEND.key])[0],payment.receipt);
+    assert.deepEqual(JSON.parse(rows[SPEND.monthKey]),payment.month);
     assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);
     if (homeXp) {
       const progress=JSON.parse(rows['seoulworld-rpg.life.v1']).autoOrders;

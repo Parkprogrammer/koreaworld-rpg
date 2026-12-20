@@ -7,6 +7,7 @@ import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
 import { JOURNEY,PENDING } from './progress.mjs';
+import { SPEND } from '../../../public/lib/spend-log.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
 const profile=(name,machine='a')=>openSlot(name,join(root,machine));
@@ -15,6 +16,26 @@ const wallet=won=>({[QUEST]:JSON.stringify({won,xp:22}),[PHONE]:'{"ct":[],"wall"
 const balance=slot=>JSON.parse(slot.rows[QUEST]).won;
 
 try {
+  // A real v1 export made before the monthly ledger belonged to each body.
+  const legacy=file('before-monthly');
+  const stamp='6d8dcb362210f213b0d5ec7c588dd422cb4b957ac0be9915adb8b9aec4ca8a80';
+  writeFileSync(legacy,JSON.stringify({format:'koop-handoff',version:1,life:{
+    format:'koop-life',version:1,world:'seoulworld-rpg',
+    revision:'15be329eb5cc8829309f0b9cff44717d25c8e69d7e6245b0a0f11915ace1c2fc',
+    rows:{[PHONE]:'{"ct":[]}',[QUEST]:'{"won":13000}'}},
+    player:{quest:{xp:22}},parents:[],stamp}));
+  const old=await profile('legacy');
+  await old.importFrom(legacy);
+  assert.equal(balance(old),13000);
+  assert.equal(old.stamp,stamp);
+  assert.equal(await old.save(old.rows),false);
+  const total=JSON.stringify({m:'2026-12',n:1,by:{'☕':1200}});
+  await old.save({...old.rows,[SPEND.monthKey]:total});
+  const now=await profile('legacy');
+  assert.ok(now.follows(stamp));
+  assert.equal(now.rows[SPEND.monthKey],total);
+  await assert.rejects(now.importFrom(legacy),/Different histories/);
+  assert.equal(now.rows[SPEND.monthKey],total);
   for (const bad of ['','A','a/../../b','../slot','x.y','/','a '.repeat(80)])
     await assert.rejects(profile(bad),/letters/);
   const a=await profile('서울');
