@@ -39,7 +39,7 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   for (const c of C) {
     const p = R.plansRest[c.uuid], w = R.plans[c.uuid], work = q => q.filter(r => r[2] === 'work_focus').map(r => r[0] + '-' + r[1]).join();
     assert.equal(p[0][0], 0); assert.equal(p.at(-1)[1], 24);
-    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(p[i][3] === 'hike' ? R.hikes?.[c.uuid]?.lat : c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
+    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(p[i][3] === 'hike' ? R.hikes?.[c.uuid]?.lat : p[i][3] === 'hikeR' ? R.hikesRest?.[c.uuid]?.lat : c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
     if (!work(w)) continue;
     if (shift(c.occupation)) { assert.equal(work(p), work(w), `${c.uuid} shift worker keeps hours`); kept++; }
     else { assert.ok(!p.some(r => r[2] === 'work_focus' || r[2] === 'commute_transit'), `${c.uuid} office worker off on rest day`); off++; }

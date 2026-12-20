@@ -99,6 +99,10 @@ const HIKE_H = 2.5;
 // 평일 일과는 날마다 같은 표라 평일 산행은 '거의 매일 산행'이 된다. 2021년 등산 등 숲길 체험 국민의식 실태조사(산림청, 한국등산트레킹지원센터, 성인 1,800명)에서
 // 거의 매일 등산하는 사람은 2.2%인데 전에는 125명 가운데 11명(8.8%)이 평일마다 산에 갔다. 산행하는 사람 가운데 이 몫만 평일에도 간다 (2.2 / 8.8, 추정)
 const WEEKDAY_HIKE = .25;
+// 쉬는 날 산행의 길이. 2022년 등산 등 숲길 체험 국민의식 실태조사(산림청, 보도 수치)의 한 번 산행 시간은 2시간 이내 38%, 3 ~ 4시간 41%, 5 ~ 6시간 15%, 7시간 이상 6%인데
+// 전에는 모든 산행이 3시간 이하였다. 사람마다 [몫의 위 끝, 목표 길이 h]로 나눈다: 처음 38%는 그대로(짧은 산행), 다음 41%는 3시간 30분, 나머지 21%는 5시간 30분 (7시간 이상은 5시간 30분에 합친 단순화).
+// 긴 산행은 집 근처 산이 아니라 대중교통으로 가는 산을 따로 고른다 (hikesRest, 장소 표시 'hikeR').
+const HIKE_LEN = [[.38, 0], [.79, 3.5], [1, 5.5]], HIKE_KM_LONG = 15, HIKE_END = 15;
 const PEAKS = (() => {
   const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
   const keep = [];
@@ -109,14 +113,21 @@ const PEAKS = (() => {
   return keep;
 })();
 const HOMES = fs.existsSync('data/places/npc-homes.json') ? JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes : {};
-const hikes = {};
-function mountainFor(n) {
+const hikes = {}, hikesRest = {};
+function mountainFor(n, long = 0) {
   const h = HOMES[n.uuid] || n.anchors?.home; if (!h) return null;
   let best = null, bs = 0;
   for (const m of PEAKS) {
-    const km = Math.hypot((m[1] - h.lat) * 111, (m[2] - h.lon) * 88.4); if (km > HIKE_KM) continue;
-    if (2 * km * 1.3 / 5 + Math.max(0, m[3] - 40) / 600 * 1.5 > HIKE_H) continue;
-    const sc = m[3] / (km + 1) ** 2 * (.75 + (hash(n.uuid + ':mt:' + m[0]) % 1000) / 2000);
+    const km = Math.hypot((m[1] - h.lat) * 111, (m[2] - h.lon) * 88.4);
+    if (long) {
+      // 긴 산행: 들머리까지 대중교통(시속 20 km, 오가는 데 15분씩), 산길은 평균 기울기 12%로 잡은 길이를 시속 5 km, 오르막 600 m에 1시간, 내리막은 그 절반 (모두 추정)
+      const up = Math.max(0, m[3] - 40), t = 2 * (km / 20 + .25) + 2 * up / 120 / 5 + up / 600 * 1.5;
+      if (km > HIKE_KM_LONG || t > long || t < long - 2) continue; // 그 시간에 맞는 산: 너무 낮은 산도 뺀다
+    } else {
+      if (km > HIKE_KM) continue;
+      if (2 * km * 1.3 / 5 + Math.max(0, m[3] - 40) / 600 * 1.5 > HIKE_H) continue;
+    }
+    const sc = m[3] / ((long ? km / 4 : km) + 1) ** 2 * (.75 + (hash(n.uuid + ':mt:' + m[0]) % 1000) / 2000);
     if (sc > bs) { bs = sc; best = m; }
   }
   return best && { lat: best[1], lon: best[2], label: best[0] };
@@ -206,6 +217,18 @@ function bake(n, rest = false) {
     }
     i = j;
   }
+  // 쉬는 날의 긴 산행: 고른 산행 칸 뒤의 자유 칸을 목표 길이까지 산행으로 바꾼다 (점심은 산에서). 고정 칸(PIN), 일하는 칸, 15시 이후는 넘지 않는다. 난수 순서는 그대로다.
+  let longHike = 0;
+  if (rest) {
+    const i = slots.findIndex(x => x[1] === 'hike' && x[2] === 'free'), q = hash(n.uuid + ':hikelen') / 4294967296, len = HIKE_LEN.find(([p]) => q < p)[1];
+    if (i >= 0 && len) {
+      let j = i; while (slots[j + 1] && slots[j + 1][1] === 'hike') j++;
+      while ((j + 1 - i) * STEP < len - .01 && slots[j + 1] && slots[j + 1][2] === 'free' && !pinned(slots[j + 1][0]) && slots[j + 1][0] < HIKE_END) slots[++j][1] = 'hike';
+      longHike = (j + 1 - i) * STEP;
+      const m = longHike > ACT.hike.max + .01 && mountainFor(n, longHike);
+      if (m) hikesRest[n.uuid] = m; else longHike = 0;
+    }
+  }
   // 같은 행동의 연속 칸을 블록으로 합친다.
   const rows = [];
   for (const [h, act, why] of slots) {
@@ -215,7 +238,7 @@ function bake(n, rest = false) {
     if (last && last[2] === act && !(last[6] === 'sleep' && why !== 'sleep')) { last[1] = h + STEP; continue; }
     const A = ACT[act] || (act === 'work_focus' ? { an: 'work', sp: 1.2, in: 1 } : { an: 'shelter', sp: 1.3, in: 0 });
     if (act === 'hike') hikes[n.uuid] ||= mountainFor(n);
-    rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : act === 'hike' && hikes[n.uuid] ? 'hike' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
+    rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : act === 'hike' && longHike ? 'hikeR' : act === 'hike' && hikes[n.uuid] ? 'hike' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
   }
   return rows.map(x => [+x[0].toFixed(2), +x[1].toFixed(2), ...x.slice(2)]);
 }
@@ -261,6 +284,8 @@ fs.writeFileSync(OUT, JSON.stringify({
   rel,
   // 산행 행(장소 표시 'hike')의 목적지: 시민마다 고른 실제 산. 런타임이 anchors.hike로 넣는다
   hikes,
+  // 쉬는 날 긴 산행(장소 표시 'hikeR')의 목적지: 대중교통으로 가는 더 높은 산. 런타임이 anchors.hikeR로 넣는다
+  hikesRest,
   // 실제 주거 건물에 배정한 집 (scripts/bake-npc-homes.mjs, 추정 배정): 런타임에 anchors.home을 바꾼다
   homes: fs.existsSync('data/places/npc-homes.json') ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])) : undefined,
 }) + '\n');
