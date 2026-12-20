@@ -92,6 +92,16 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 만수대분수공원의 기념사진 / A wedding portrait in Mansudae Fountain Park
+
+`만수대분수공원`을 검색하면 만수대예술극장 앞의 낮은 산책로에서 시작한다. 비나 눈이 오지 않는 낮에는 석폭포 앞에서 기념사진을 찍는 신혼부부와 하객이 보인다. 신부의 연두색 저고리와 진분홍 치마, 고름과 치맛단을 가까이서 볼 수 있다. 사진사가 카메라를 내릴 때 사람들이 잠시 옆을 본다. 동작 줄이기를 켜면 촬영 자세를 유지한다.
+
+Search for `Mansudae Fountain Park` to start on the lower walk outside the theatre. On dry days a guest joins the newlyweds by the cascade. Look for a light green jeogori jacket, its ribbon ties and the folds in the bride's pink skirt. The group exchange glances when the photographer lowers the camera. With reduced motion they hold their pose.
+
+[공원과 결혼사진](NORTH_PHOTOS.md#park-portrait)을 참고해 만든 가상의 성인 네 명이다. 촬영 시간과 장소, 행동은 연출이다. 이 인물들에게는 시민 기록이나 통계가 없다. 게임 시각으로 오전 8시부터 오후 5시 30분 전까지 공원에 접근하면 별도 파일을 요청한다.
+
+The [photographs of weddings and the park](NORTH_PHOTOS.md#park-portrait) informed four fictional adult figures. The location within the park, hours and actions are illustrative. These figures have no citizen records and contribute no statistics. The game requests their separate file on approach between 08:00 and 17:30 game time.
+
 ### 자전거로 오가는 사람들 / Everyday cyclists
 
 평양과 덕천 일대에서는 자전거를 타고 가는 익명의 행인을 볼 수 있다. 예를 들어 평양의 39.05331° N, 125.74451° E 부근이다. [공개 사진](NORTH_PHOTOS.md)에서 본 바구니와 짐받이, 옷차림을 참고해 직접 모델링했다. 앞뒤 바퀴가 놓인 노면의 높이를 따로 읽고 이동 거리에 맞춰 페달과 발, 바퀴를 움직인다.
@@ -266,6 +276,7 @@ python "$tools/dmz.py"
 python "$tools/shelters.py"
 python "$tools/cycles.py"
 node "$tools/models.mjs"
+node "$tools/park-portrait.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"

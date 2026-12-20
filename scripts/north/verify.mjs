@@ -421,6 +421,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
+    if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
     return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
@@ -1127,6 +1128,25 @@ for(const p of heritage) {
       const h=p.key==='kwangbokWest'?-.19:-.09;
       await crossSite(p,nearby,[[1.84,3.4,h],[1.84,2.73,0],[1.84,0,0],[1.84,-2.73,0],[1.84,-3.4,h]]);
     }
+  }
+  if(p.key==='mansuFountainPark'){
+    // The portrait is optional even in Pyongyang. Let the actual data
+    // stream and module finish, then verify the visitor on the live path.
+    const who='KP park photograph';
+    for(let j=0;j<80&&!scene.getObjectByName(who);j++){
+      await new Promise(done=>setTimeout(done,10));
+      local.update({x,z},new Map(),collider);
+    }
+    const photo=scene.getObjectByName(who);
+    assert(photo?.visible);
+    assert(requests.includes('north/park-portrait.bin'));
+    const [px,pz]=world(p,-44.991346,26.337198);
+    assert(boxes.some(b=>b.x0<=px && px<=b.x1 && b.z0<=pz && pz<=b.z1 && b.top>p.y+1.8));
+    // The OSM park pin is offset from the common theatre axes.
+    const path=(x,z)=>[x+9.198654,z-189.803802,.13];
+    await crossSite(p,nearby,[path(-58.9,220.6),path(-57.9,216.28),
+      path(-57.9,202.27),path(-52,202.27),path(-52,216.28),path(-52,241.76),
+      path(-57.9,241.76),path(-55,256)]);
   }
   // From the end of the worn trail to each landing and back. In the
   // middle exhibit the path must also clear both leaves of the gate.

@@ -1,6 +1,6 @@
 // Mansudae Art Theatre, fountain gardens and Assembly Hall, Pyongyang.
 // Each local +z faces the forecourt. Setbacks and ponds are simplified
-// from OSM r8356671, w425990807 and w178775905-10. Heights are estimates.
+// from OSM r8356671, w425990807, w594304308 and w178775905-10. Heights are estimates.
 // All sculpture, mosaic work and ornament below are original geometry.
 import { ShapeUtils, Vector2 } from 'three';
 import { PI, TAU, TEX, abs, cos, max, min, mix, round, sin, tint } from './model-kit.mjs';
@@ -659,6 +659,41 @@ function grotto(m,x,z,n) {
     }
   }
 }
+// Rocks framing the small waterfall used for souvenir portraits. The
+// lower promenade stays open all the way between the lamp standards.
+function poolEdge(m) {
+  const x=-49.72,z=216.28;
+  m.ring(x,z,1.7,2.36,.072,1.41,2.16,.27,0x766d5d,10,null,.12);
+  m.ring(x,z,1.41,2.16,.27,1.28,1.98,.58,0x817763,10,0xa59983,.12);
+  m.rect(x,z,3.03,4.41,.81);
+  if(!m.near)return;
+  const slate=[0x8c8676,0x938f83,0x6a635e,0xb1a998];
+  for(const s of both){
+    for(let j=0;j<6;j++) {
+      const u=x+.72+.48*cos(j*2.92+s),v=z+s*(2.29+j*.57);
+      const r=.71+.28*cos(j*1.74),h=.46+.24*sin(j*2.45+s);
+      m.ring(u,v,r,.69,.09,r*.68,.49,h,slate[(j+1)%4],6,slate[j%4],j);
+      m.rect(u,v,r*1.7,.83,h+.14);
+    }
+    for(let j=0;j<3;j++){
+      const u=x+1.29+sin(j*4.24)*.44,v=z+s*(2.87+j*1.04);
+      shrub(m,u,v,.61+.19*j,1.04+.28*j,[0x55673a,0x444f2e,0x73804d][j]);
+      for(let k=0;k<7;k++){
+        const a=.72*k+.22*j;
+        const p=[u-.08,1.22+.14*j,v];
+        m.beam(p,[p[0]-.5*cos(a),1.08+.2*j,p[2]+.63*sin(a)],.145,0x748453,5);
+      }
+    }
+  }
+  // The shallow sill leaves a dark line of wet stone under the white water.
+  m.ring(-48.01,z,.52,2.29,.15,.43,1.99,.79,0x544e45,9,0x675e50);
+  for(let j=0;j<16;j++){
+    const a=TAU*j/16;
+    const u=-48.36-.44*cos(a),v=z+1.73*sin(a);
+    m.ring(u,v,.11,.16,.76,.12,.09,.81+.08*sin(11*a),0xacc6c4,5,0xc9dad4);
+  }
+}
+
 function bridge(m) {
   floor(m,3.6,171.16,44.8,3.49,2.65,marble,1.99);
   for(const s of both){
@@ -710,6 +745,7 @@ function fountains(m) {
   m.frame(-56.7,173.41,0,()=>dancers(m));
   bridge(m);
   grotto(m,-44.48,204.92,16);
+  poolEdge(m);
   spray(m,6,211,2.04,y,26.72,m.near?21:6);
   if(!m.near)return;
   parapet(m,-20.96,-3.47,144.12,deck);
@@ -770,5 +806,11 @@ function fountains(m) {
 }
 export function mansuArt(m) {
   theatre(m);
-  fountains(m);
+}
+
+// The theatre and park share an axis and one pair of grading pads. Give
+// the park its own mapped centre and lower promenade approach while
+// retaining the historic alignment of the five pools with the stage.
+export function mansuFountainPark(m) {
+  m.frame(9.198654,-189.803802,0,()=>fountains(m));
 }

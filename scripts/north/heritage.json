@@ -206,6 +206,12 @@
     "exclude": ["736d3c35-697c-4d5b-a49b-1d2de504a8ab"]
   },
   {
+    "key": "mansuFountainPark", "id": "w594304308", "name": "만수대분수공원", "en": "Mansudae Fountain Park",
+    "lat": 39.02360765, "lon": 125.75010715, "h": 29.1, "y": 21, "angle": -75.407, "city": "평양시", "pack": "py-culture",
+    "view": [39.02310421, 125.75030299, 349.44, -0.095], "near": 334,
+    "pads": []
+  },
+  {
     "key": "assembly", "id": "w425990807", "name": "만수대의사당", "en": "Mansudae Assembly Hall",
     "lat": 39.02882695, "lon": 125.74959045, "h": 40.6, "y": 30.5, "angle": -77.01, "city": "평양시", "pack": "py-culture",
     "view": [39.0283954, 125.7516402, 288.0, -0.145], "near": 435,

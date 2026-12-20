@@ -698,6 +698,45 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return job.task;
   }
   const cycleCells=new Set(meta.cycleCells);
+  // A separate, small scene at the lower cascade. Even a trip to the
+  // theatre should not allocate the figures until the player nears them.
+  const garden=sites.find(p=>p.key==='mansuFountainPark');
+  let party,photoJob,retryAt=0;
+  function leaveGarden(){
+    photoJob?.abort();
+    photoJob=null;
+    party?.dispose();
+    party=null;
+  }
+  function gardenWalk(pos,light,collider){
+    if(!garden || !scene || !loadHeritage || signal.aborted)return;
+    const dx=pos.x-garden.x,dz=pos.z-garden.z;
+    if(dx*dx+dz*dz>180**2){
+      if(party||photoJob)leaveGarden();
+      return;
+    }
+    const a=garden.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const d2=(dx*c+dz*s+40.521346)**2+(dz*c-dx*s-26.476198)**2;
+    if(d2>126**2){
+      if(party||photoJob)leaveGarden();
+      return;
+    }
+    if(party)return party.update(pos,light);
+    const game=globalThis.__game,h=light??game?.clockH?.()??12;
+    if(photoJob || !game?.THREE || d2>95**2 || h<8 || h>=17.5 || Date.now()<retryAt)return;
+    const job=photoJob=new AbortController();
+    Promise.all([loadHeritage('north-park.js'),file('park-portrait',job.signal)])
+      .then(([module,bytes])=>{
+        if(job!==photoJob || signal.aborted)return;
+        party=module.portrait({T:game.THREE,scene,site:garden,collider,bytes});
+      }).catch(error=>{
+        if(!signal.aborted && photoJob===job) {
+          retryAt=Date.now()+30000;
+          console.warn('KP park unavailable',error);
+        }
+      }).finally(()=>{if(photoJob===job)photoJob=null;});
+  }
+
   let cycles,cycleJob;
   function cycleways(x,z,collider) {
     if(!loadHeritage || !cycleCells.size)return;
@@ -847,6 +886,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      leaveGarden();
       cycleJob?.controller.abort();
       cycles?.dispose();cycles=null;
       rideJob?.controller.abort();
@@ -910,6 +950,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
+      gardenWalk(pos,light,collider);
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },
   };

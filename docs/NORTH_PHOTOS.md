@@ -139,3 +139,19 @@ We compared handlebar and rack heights, garment and luggage colours, and the sha
 [광복거리 서쪽](https://www.openstreetmap.org/way/718479165)과 [동쪽](https://www.openstreetmap.org/way/718479170) 임대소의 지붕과 단층 매점은 지도에서 위치를 확인할 수 있다. 사진 속 임대소와 이 두 곳의 일치 여부는 확인하지 못했다. [광복다리 북쪽 보관소](https://www.openstreetmap.org/way/718479171)는 외곽선과 용도를 알고 있다. 차양의 굴곡, 지지대와 창문, 거치대의 수와 배치는 추정이다. 게임에서 자전거를 빌릴 수는 없다.
 
 The [western](https://www.openstreetmap.org/way/718479165) and [eastern](https://www.openstreetmap.org/way/718479170) Kwangbok Street bays have mapped roofs and single-storey kiosks. The photographs cannot be securely matched to these two bays. The map records the extent and use of the [larger parking area north of Kwangbok Bridge](https://www.openstreetmap.org/way/718479171). The canopy profiles, braces, windows and dock layouts are estimates. These are scenery with no rental service in the game.
+
+<a id="park-portrait"></a>
+
+### 만수대분수공원과 예복 / The fountain park and wedding clothes
+
+[공원 경계](https://www.openstreetmap.org/way/594304308)와 다섯 수조의 위치는 OpenStreetMap에서 가져왔다. 극장과 공원의 축은 유지하고, 산책로에서 바위로 이어지는 낮은 단은 사진을 보고 추정했다. 인물과 예복 무늬는 새로 그렸다. 실제 예식 일정과 빈도, 방문객 수를 나타내지 않는다.
+
+OpenStreetMap supplies the [park outline](https://www.openstreetmap.org/way/594304308) and the five basin locations. The theatre and park retain their common axis. The rock shelf by the path is an estimate from photographs. The people and embroidery are original designs. The scene represents no actual schedule or visitor count.
+
+| 관찰한 부분 / Observations | 참고 사진 / Sources |
+| --- | --- |
+| 석폭포 옆 예복 색과 소매 / Wedding colours and sleeves beside the cascade | [2013](https://commons.wikimedia.org/?curid=39855446) |
+| 만수대의 예복과 양복 / Formalwear at Mansu Hill | [1](https://commons.wikimedia.org/?curid=95096859), [2](https://commons.wikimedia.org/?curid=71700840) |
+| 치맛단, 고름과 옆모습 / Skirt hems, ribbons and side profiles | [2010](https://commons.wikimedia.org/?curid=31637572) |
+| 수조 높이, 폭포와 다리 / Pool levels, cascade and bridge | [1](https://commons.wikimedia.org/?curid=141032921), [2](https://commons.wikimedia.org/?curid=141032918), [3](https://commons.wikimedia.org/?curid=99262740) |
+| 구형 분수와 군상 / Globe spray and sculpted group | [1](https://commons.wikimedia.org/?curid=21287021), [2](https://commons.wikimedia.org/?curid=99262742) |
