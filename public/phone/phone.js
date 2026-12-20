@@ -366,12 +366,30 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
-  const ride = async () => {
-    const { p, fare, plate, min } = trip;
-    fl.style.background = '#000'; fl.style.opacity = 1; close();
-    await new Promise(r => setTimeout(r, 450)); await safeTeleport(p.x, p.z, p.name);
-    fl.style.opacity = 0; trip = null; if (min) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min); /* 깃든 시민 시계를 탄 시간만큼 */ if (nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
-    msg('🚕 ' + T.taxi, f('taxiDone', { p: plate, n: p.name, f: won(fare) })); cnt('taxi');
+  const finishTaxi = async (tp, result) => {
+    const { p, fare, plate, min } = tp, left = dd(p);
+    tp.live = null;
+    const hop = result === 'hop';
+    if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
+    try {
+      if (hop) await new Promise(r => setTimeout(r, 450));
+      if (hop || (result === 'arrived' && left > 150)) await safeTeleport(p.x, p.z, p.name);
+      if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
+      if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
+      msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left) }) : f('taxiDone', { p: plate, n: p.name, f: won(fare) }));
+      cnt('taxi');
+    } finally {
+      if (hop) fl.style.opacity = 0;
+      if (trip === tp) trip = null;
+    }
+  };
+  const ride = async tp => {
+    close();
+    if (G.online?.hour != null) {
+      const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
+      tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar);
+    }
+    if (!tp.live) await finishTaxi(tp, 'hop');
   };
 
   // 카메라: 지금 화면을 찍어 폰 앨범(최대 12장)에 저장한다.
@@ -652,7 +670,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   // 연료 차를 몰 때: 남은 연료 %와 3 km 안 가장 가까운 주유소(지방 주유소 앞마당 traffic-ext/fuel-stations.js 그려진 것, 고속도로 휴게소 주유소)
   const fuelCard = () => {
-    const c = st.car; if (st.mode !== 'drive' || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
+    const c = st.car; if (st.mode !== 'drive' || G.fleet?.phoneTaxi || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
     let b = null;
     for (const k of ['fuelStations', 'fuelStationsOsm']) for (const q of G[k]?.drawn?.() || []) { const d = dd(q); if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d }; }
     // 받아 둔 청크의 간판(streamer signInfo [x, z, y, 이름, ...])에서 이름에 주유소가 든 곳: 서울과 지방 시내 모두
@@ -1155,7 +1173,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       view.innerHTML = (folder >= 0 ? '' : `<div class=ph-w>
         <div class=ph-local><div><strong>${kst()}</strong><small>${date}</small></div>
         <button data-k=${A(() => go('wx'))}><b>${esc(sky)} ${weather}</b><small>${esc($('where')?.textContent || '')}${w && !w.live ? ' (' + T.wxNorm + ')' : ''}</small></button></div>
-        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small>${nav ? '길 안내' : head || '오늘의 일정'}　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
+        <div class=ph-agenda><button data-k=${A(run)}>${glyph('star')}<span><small><span>${nav ? '길 안내' : head || '오늘의 일정'}</span>　${esc(info)}</small><b${at ? ' ' + at : ''}>${esc(task || '')}</b></span></button>
         ${Q ? `<button data-k=${A(() => go('pay'))}><small>내 지갑</small><b>${won(Q.state.won)}</b></button>` : ''}</div>
         ${mus ? `<button class=ph-now data-k=${A(() => go('music'))}><i class=mu-art style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}</div>`) + launcher();
       if (folder === folders.length) filterRows('.ph-a');
@@ -1469,7 +1487,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       }
     }
     if (bikeM && st.mode !== 'walk') bikeM.visible = false;
-    if (trip && !trip.go && performance.now() > trip.t) { trip.go = 1; ride(); }
+    if (trip && !trip.go && performance.now() > trip.t) { trip.go = 1; ride(trip); }
+    if (trip?.live) {
+      const result = trip.live();
+      if (result !== 'riding') finishTaxi(trip, result);
+    }
     if (open && (G.map?.bigOpen || D.querySelector('#ui-menu.open, #sw-srch.open'))) close(); // 메뉴, 큰 지도, 검색이 열리면 폰은 닫는다 (창 둘이 겹치지 않게)
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
     if (++tk % 10) return;
