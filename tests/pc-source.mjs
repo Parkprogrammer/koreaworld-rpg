@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { addPhase,gamePath } from '../tools/pc/source-trace.mjs';
+import { impact } from '../tools/pc/impact.mjs';
+
+const origin='http://127.0.0.1:9321';
+const url=origin+'/src/main.js?token=never-save#record';
+assert.equal(gamePath(origin,url),'src/main.js');
+assert.equal(gamePath(origin,origin+'/npc/npc.js?import'),'public/npc/npc.js');
+assert.equal(gamePath(origin,origin+'/public/npc/a.mjs'),'public/npc/a.mjs');
+for (const address of ['','data:about','file:///tmp/data.js','https://example.org/src/main.js',
+  'http://127.0.0.1:8321/src/main.js','http://user:secret@127.0.0.1:9321/src/main.js',
+  ...['/tools/pc/spec.mjs','/node_modules/x.js','/out/slot.js','/src/data.json',
+    '/@fs/abc.mjs','/src/a.js?raw','/src/a.js?url','/npc/%2Fdata.js'].map(x=>origin+x)])
+  assert.equal(gamePath(origin,address),undefined);
+
+const log=new Map();
+const fn=(startOffset,count=1)=>({functionName:'private',ranges:[{startOffset,endOffset:startOffset+10,count}]});
+addPhase(log,origin,'startup',[{url,functions:[fn(0),fn(100,0)]}]);
+assert.equal(log.size,0);
+addPhase(log,origin,'walk',[{url,functions:[fn(20),fn(20,5),fn(100,2)]},
+  {url:'http://outside/scripts/nav.js',functions:[fn(100)]}]);
+addPhase(log,origin,'drive',[{url,functions:[fn(20,12)]}]);
+assert.deepEqual([...log.keys()],['src/main.js']);
+assert.equal(log.get('src/main.js').spans.size,2);
+assert.deepEqual([...log.get('src/main.js').phases],['walk','drive']);
+assert.throws(()=>addPhase(log,origin,'invalid',[]));
+
+const row=(file,info={})=>({file,sha256:'a'.repeat(64),imports:[],reachableFrom:[],...info});
+const old={format:1,rows:[
+  row('src/main.js',{imports:['src/road.js'],phases:['drive']}),
+  row('src/road.js',{imports:['src/main.js','public/pay.js'],reachableFrom:['movement']}),
+  row('public/pay.js',{offline:true,phases:['citizens']}),
+  row('public/menu.js',{dynamic:1,phases:['places']})]};
+const after={format:1,rows:[
+  old.rows[0],row('src/road.js',{imports:['public/fare.js'],sha256:'b'.repeat(64)}),
+  row('public/fare.js',{reachableFrom:['save']}),
+  {...old.rows[3],sha256:'c'.repeat(64)}]};
+const out=impact(old,after);
+assert.equal(out.affected,5);
+assert.deepEqual(out.changes.map(v=>v.change),['added','modified','removed','modified']);
+assert.deepEqual(out.phases,['citizens','drive','places']);
+assert.deepEqual(out.extraPlayback,['public/fare.js','public/menu.js','src/road.js']);
+assert.ok(['test:clients','test:pc-motion','pc:slot:check'].every(k=>out.commands.includes(k)));
+assert.deepEqual(impact(old,old).changes,[]);
+assert.deepEqual(impact(old,old).commands,[]);
+assert.throws(()=>impact({...old,format:8},after));
+assert.throws(()=>impact({...old,rows:[row('src/../../personal.js')]},after));
+assert.throws(()=>impact({...old,rows:[...old.rows,old.rows[0]]},after));
+console.log('[PASS] First-party traces, call counts, cycles, removed imports and late-bound paths');

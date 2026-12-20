@@ -1,0 +1,57 @@
+// Exercise the local source checkout in a disposable Chromium page. Keep
+// only first-party source paths, phase labels and distinct function counts.
+// No script text, URL parameters, player values or call arguments are saved.
+const known=new Set(['startup','appearance','walk','drive','flight','citizens','interiors','night',
+  'busan','jeju','seoul','metro','phone','places','map','search']);
+
+export function gamePath(origin,address) {
+  if (!address) return;
+  let url;
+  try { url=new URL(address); } catch { return; }
+  if (url.origin!==origin || url.protocol!=='http:' || url.hostname!=='127.0.0.1' ||
+      url.username || url.password || url.searchParams.has('raw') || url.searchParams.has('url')) return;
+  const name=url.pathname.slice(1);
+  if (!/^(?:[\w.-]+\/)*[\w.-]+\.m?js$/.test(name) || name.includes('..') ||
+      /^(?:node_modules|out|tools|apps|tests|scripts)\//.test(name)) return;
+  return /^(?:src|public)\//.test(name)?name:'public/'+name;
+}
+
+export function addPhase(activity,origin,phase,scripts) {
+  if (!known.has(phase)) throw Error('Unknown source trace phase');
+  for(const {url,functions} of scripts) {
+    const path=gamePath(origin,url);
+    if (!path) continue;
+    for(const fn of functions) {
+      // Ignore the top-level module evaluation and uncalled functions.
+      // V8 reports source offsets in the dev server's transformed script.
+      const r=fn.ranges[0];
+      if (!r || r.count<=0 || r.startOffset<=0 || !(r.endOffset>r.startOffset)) continue;
+      let row=activity.get(path);
+      if (!row) activity.set(path,row={phases:new Set(),spans:new Set()});
+      row.phases.add(phase);
+      row.spans.add(r.startOffset+'-'+r.endOffset);
+    }
+  }
+}
+
+export async function traceSession(page,url) {
+  const origin=new URL(url).origin;
+  if (!gamePath(origin,url+'src/main.js')) throw Error('Trace a local development page only');
+  const profiler=await page.context().newCDPSession(page);
+  const activity=new Map();
+  await profiler.send('Profiler.enable');
+  await profiler.send('Profiler.startPreciseCoverage',{callCount:true,detailed:false});
+  return {
+    activity,
+    async end(phase) {
+      // Sampling resets the counters. An overlapping background task can
+      // be present in several phases. This is evidence of activity only.
+      const {result}=await profiler.send('Profiler.takePreciseCoverage');
+      addPhase(activity,origin,phase,result);
+    },
+    async close() {
+      try { await profiler.send('Profiler.stopPreciseCoverage'); }
+      finally { await profiler.detach(); }
+    }
+  };
+}

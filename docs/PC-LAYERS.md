@@ -25,6 +25,14 @@
 3. 소스 플레이에는 보관용 ZIP이 필요 없다. 릴리스 후보에서는 `pc:sync`를 실행해 바뀐 원본을 반영하고 `--check`로 확인한다. 다른 기기에서는 같은 커밋과 잠금 파일을 사용한다. 서비스의 저장 기록이나 로그인은 가져오지 않는다. 서버에서 실시간으로 상태를 합치는 기능은 별도 과제다.
 4. 같은 시점의 웹 기준 빌드와 비교해 시작 JS, 지연 모듈, GPU 메모리, 비행 중 타일 업로드, 낮은 사양의 입력 결과를 확인한다. 웹에 PC 팩이나 개발 경로가 보이면 릴리스를 보류하고 의존 관계를 바로잡는다. 기존 CI와 화면 승인 절차를 별도로 지킨다.
 
+### 변경한 기능을 다시 찾기
+
+수정 전에 `npm run pc:source:check -- --trace`를 실행한다. 실제 게임이 시작되고 외형, 걷기, 운전, 비행, 시민, 실내, 야간, 부산, 제주, 서울, 지하철을 검사한다. `out/pc-coverage/trace.json`에 변경 전 모듈 정보와 실행 단계를 남긴다. 수정 후 새 기록을 만들기 전에 `npm run pc:impact`를 실행한다. 이전 기록을 따로 보관했다면 `-- --from 경로`로 지정한다. JSON 출력은 `-- --json`이다.
+
+- `observed`는 해당 파일을 요청해 받은 경우다. `called`는 메인 페이지에서 실제 실행한 개발용 JS 함수의 고유 위치 수다. 파일 전체가 평가된 것만으로는 세지 않는다. `phases`는 함수 실행을 관측한 단계다. 단계가 겹치는 동안 다른 작업도 실행될 수 있다.
+- 실행 기록에는 주소 매개변수, 소스 본문, 함수 이름과 인수, 개인 저장값을 넣지 않는다. 계측은 별도 검사에서만 한다. 계측 시간은 성능 측정에 쓰지 않는다. 워커와 엔진 내부의 함수는 집계 대상 밖이다.
+- 이전과 현재 참조 양쪽을 거슬러 변경, 추가, 삭제된 JS와 MJS의 영향을 찾는다. 기록이 없거나 실행 중 경로를 정하는 모듈은 해당 동작을 별도로 재생한다. 데이터, 모델, HTML과 스타일 변경은 자체 검사와 `pc:sync -- --check`로 확인한다.
+
 ### 시민과 차량
 
 `shared`는 기준 실행이다. `mini`, `full`, `ultra`는 시민 활동 한도, 일반 차량 수, 길 찾기 시간과 예측 거리를 단계별로 늘린다. 한도는 실제 인원과 다르다. 길과 일과가 허용해야 사람이 나타난다. 결과에 영향을 주는 변경을 검증할 때는 기본값과 확대된 표본을 구분해 기록한다. 버스와 긴급 차량, 배송 같은 서비스 공급량은 그대로다. 고속 이동이나 복층 도로에서 보행자의 좌표가 갑자기 달라지면 이전 속도를 버린다.
@@ -75,6 +83,14 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 3. `pc:coverage` scans JS and MJS files under `src` and `public`. In `out/pc-coverage/modules.json` inspect per-file digests, direct imports, reachable paths and computed imports. A missing mandatory import fails the command. `pc:source:check` creates `played.json` from actual module responses. Neither count represents end-to-end gameplay coverage. Exercise new dynamic paths explicitly.
 4. The development loop reads live sources. For a release run `pc:sync` and then `pc:sync -- --check`. Keep the commit and lockfile aligned across machines. Review boot, delayed transfers, upload spikes, GPU memory and input against a same-commit web baseline. Keep native-only content and inference outside production web imports. CI and visual approval still apply.
 5. Keep the primary asset ID, origin, scale, collision boundaries and attachments stable. Add higher tiers independently. Test missing, partial and full packs. Client options are local. Slot exchange transfers game data between local clients. This path has no shared online authority and does not import accounts.
+
+### Retesting a change
+
+Before editing, run `npm run pc:source:check -- --trace`. It starts the actual local game and checks the outfit, walking, driving, flight, residents, rooms, night, Busan, Jeju, Seoul and the metro. The baseline lives in `out/pc-coverage/trace.json`. Run `npm run pc:impact` after editing and before replacing the baseline. Use `-- --from PATH` for a saved report or `-- --json` for machine-readable output.
+
+- `observed` identifies received scripts. `called` counts distinct executed function spans in the main page's transformed development scripts. Top-level script evaluation alone is excluded. `phases` lists intervals with activity. Background tasks can overlap an interval.
+- Reports omit URL parameters, source text, function names and arguments and personal saves. Profiling is opt-in and unsuitable for timing. Worker and engine functions are outside this count.
+- Walk both previous and current imports backwards from changed, added and deleted JS or MJS files. Replay any unsampled or computed paths directly. Check data, models, HTML and styles separately, including `pc:sync -- --check`.
 
 ### Residents, faces and transport
 

@@ -15,13 +15,16 @@ import { replayAll, compareShifts } from './replay.mjs';
 import { collection } from '../../../public/avatar/collection.js';
 import { SCULPT } from './appearance.mjs';
 import { observe,report } from '../coverage.mjs';
+import { traceSession } from '../source-trace.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 
-const { values: { pack, capture, source,profile:quality } } = parseArgs({ options: {
+const { values: { pack, capture, source,trace,profile:quality } } = parseArgs({ options: {
+  trace: { type:'boolean' },
   pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' },profile:{type:'string'}
 } });
 const budget=profile(quality??'shared');
+if (trace && !source) throw Error('Use --trace with --source');
 if (source && pack) throw Error('Choose the current source or a game pack');
 const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
@@ -33,6 +36,7 @@ try {
   const page = await browser.newPage({ viewport: capture ? { width: 1440, height: 900 } : { width: 960, height: 600 },
     timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
   const loaded=source?observe(page,url):null;
+  const probe=trace?await traceSession(page,url):null;
   page.setDefaultTimeout(120000);
   const errors = [], external = [], missed = new Set();
   page.on('pageerror', e => { console.warn('page error', e.message); errors.push(e.message); });
@@ -59,6 +63,7 @@ try {
   // After actual rendered world frames, exercise the public fixed-step
   // simulation hook. All inputs go through the browser's keyboard handler.
   await page.evaluate(() => { window.__loopHook = () => {}; });
+  await probe?.end('startup');
   const state = () => page.evaluate(() => {
     const g = window.__game, p = g.st.mode === 'drive' ? g.st.car.pos : g.st.pos;
     return { mode: g.st.mode, x: p.x, z: p.z, h: p.y, frames: g.worldFrames };
@@ -172,7 +177,9 @@ try {
     await stream.release().catch(() => {});
     rmSync(temp,{ recursive: true, force: true });
   }
+  await probe?.end('appearance');
   await forward('walk');
+  await probe?.end('walk');
   await page.evaluate(async () => {
     const g = window.__game;
     await g.ensureFleet();
@@ -191,9 +198,11 @@ try {
   assert.equal(turn.player.rig.brake,1);
   if (capture) writeFileSync(join(capture,'Steer.kwf'),encodeFrame(turn,1,3));
   console.log('Turning with brake',turn.player.rig);
+  await probe?.end('drive');
   await page.evaluate(() => window.__game.setMode('fly'));
   await forward('fly');
   await page.evaluate(() => window.__game.setMode('walk'));
+  await probe?.end('flight');
   console.log('Loading city systems');
   const systems = await page.evaluate(async () => {
     const g = window.__game;
@@ -231,6 +240,7 @@ try {
   }
   assert.ok(systems.stations && systems.traffic && systems.rain && systems.regions === 17 && Number.isFinite(systems.week));
   for (const name of ['quests','doors','people']) assert.equal(systems[name], 'function');
+  await probe?.end('citizens');
   const roomDir = mkdtempSync(join(tmpdir(),'KO-OP-interior-'));
   const local = connect(page,roomDir,{ update:() => {} });
   let interior, first;
@@ -264,6 +274,7 @@ try {
   }
   const indoor = interior;
   console.log('Indoor play',indoor);
+  await probe?.end('interiors');
   assert.ok(indoor.outside && indoor.finite && indoor.after > indoor.before && indoor.home.toggled &&
     indoor.home.restored && indoor.home.spots > 0 && indoor.home.meshes > 0);
   await page.evaluate(() => {
@@ -276,6 +287,7 @@ try {
   console.log('Night',midnight.sky);
   assert.ok(midnight.sky.night && dark.readFloatLE(92) < 0 && Number.isFinite(midnight.sky.moonAltitude));
   await page.evaluate(() => { window.__game.env.pinTod(''); });
+  await probe?.end('night');
   if (capture) mkdirSync(capture, { recursive: true });
   for (const [slug, name, lat, lon] of [['Busan','부산 서면', 35.1578, 129.0592],
     ['Jeju','제주 관덕정', 33.5134, 126.5216], ['Seoul','서울 시청', 37.5665, 126.978]]) {
@@ -335,6 +347,7 @@ try {
       writeFileSync(join(capture, slug + '.json'), JSON.stringify(frame) + '\n');
       writeFileSync(join(capture, slug + '.kwf'), packet);
     }
+    await probe?.end(slug.toLowerCase());
   }
   const ride = await page.evaluate(() => {
     const { subway, st } = window.__game;
@@ -346,11 +359,13 @@ try {
   });
   console.log('Metro', ride);
   assert.ok(ride?.distance > 200 && ride.error < 60);
+  await probe?.end('metro');
+  await probe?.close();
   console.log({ errors, missed: [...missed].slice(0,20), external });
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
-  if (loaded) report(process.cwd(),loaded);
+  if (loaded) report(process.cwd(),loaded,probe?.activity);
 } finally {
   try { await browser?.close(); } finally { await close(); }
 }

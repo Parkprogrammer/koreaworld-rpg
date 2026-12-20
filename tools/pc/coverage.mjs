@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { join,posix,resolve } from 'node:path';
 import { moduleRequests,runtimeFiles } from './runtime-index.mjs';
+import { gamePath } from './source-trace.mjs';
 import { pathToFileURL } from 'node:url';
 
 const required=[
@@ -60,7 +61,7 @@ const entries={
   world:['tools/pc/world/region.mjs','tools/pc/world/rooms.mjs','tools/pc/world/landscape-worker.mjs']
 };
 
-export function inspect(root,loaded=new Set()) {
+export function inspect(root,loaded=new Set(),activity) {
   const files=[...list(root,'src'),...list(root,'public')].sort();
   const modules=new Map(files.map(file=>[file,readModule(root,file)]));
   const direct=new Map(),via=new Map();
@@ -94,12 +95,14 @@ export function inspect(root,loaded=new Set()) {
   const offline=new Set(runtimeFiles(root));
   const rows=files.map(file=>({
     ...modules.get(file),group:family(file),importedBy:[...direct.get(file)??[]].sort(),
-    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file)
+    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file),
+    ...(activity && {phases:[...(activity.get(file)?.phases??[])],called:activity.get(file)?.spans.size??0})
   }));
   const stats=set=>{
     const n=pred=>set.filter(pred).length;
     return {modules:set.length,observed:n(r=>r.observed),offline:n(r=>r.offline),
       imported:n(r=>r.importedBy.length),reachable:n(r=>r.reachableFrom.length),
+      ...(activity && {active:n(r=>r.called>0),functions:set.reduce((n,r)=>n+r.called,0)}),
       dynamicSites:set.reduce((k,v)=>k+v.dynamic,0)};
   };
   const domains=groups.map(([id,ko,en])=>({id,ko,en,...stats(rows.filter(row=>row.group===id))}));
@@ -110,22 +113,21 @@ export function observe(page,url) {
   const origin=new URL(url).origin,seen=new Set();
   page.on('response',r=>{
     if (!r.ok()) return;
-    const address=new URL(r.url());
-    if (address.origin!==origin || !script.test(address.pathname)) return;
-    const name=address.pathname.slice(1);
-    if (!name || name.includes('..')) return;
-    seen.add(name.startsWith('src/')?name:'public/'+name);
+    const name=gamePath(origin,r.url());
+    if (name) seen.add(name);
   });
   return seen;
 }
 
-export function report(root=process.cwd(),loaded) {
-  const inventory=inspect(root,loaded);
+export function report(root=process.cwd(),loaded,activity) {
+  const inventory=inspect(root,loaded,activity);
+  if (activity && !inventory.rows.some(r=>r.file==='src/main.js' && r.called))
+    throw Error('No function samples from the game entry');
   if (loaded && !inventory.rows.some(r=>r.observed && r.file==='src/main.js'))
     throw Error('The local source session did not load the web entry');
   const target=join(root,'out/pc-coverage');
   mkdirSync(target,{recursive:true});
-  const output=loaded?'played.json':'modules.json';
+  const output=activity?'trace.json':loaded?'played.json':'modules.json';
   writeFileSync(join(target,output),JSON.stringify(inventory,null,2)+'\n',{mode:0o600});
   console.table(inventory.domains.map(({id,ko,en,...metrics})=>({domain:id,...metrics})));
   console.log('원본 모듈 / Original modules',inventory.total,'out/pc-coverage/'+output);
