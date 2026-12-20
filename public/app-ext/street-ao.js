@@ -334,6 +334,32 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     const counts = gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES);
     return counts.includes(4) ? 4 : counts.includes(2) ? 2 : 0;
   }
+  // Offscreen linear output selects another Three program for each
+  // material. Submit the scene variants once and keep drawing the
+  // display path while the driver links them in the background.
+  let warming, ready = false;
+  function prepareHDR() {
+    if (ready || !city || !renderer.extensions?.has('KHR_parallel_shader_compile')) return true;
+    if (!warming) {
+      const preview = new T.WebGLRenderTarget(1,1,{ depthBuffer:false });
+      const previous = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(preview);
+        const start = renderer.info.programs.length;
+        renderer.compile(city.scene,camera);
+        warming = renderer.info.programs.slice(start);
+        // Yield before the first completion query so the command buffer flushes.
+        if (warming.length) return false;
+      } finally {
+        renderer.setRenderTarget(previous);
+        preview.dispose();
+      }
+    }
+    if (warming.some(p => renderer.info.programs.includes(p) && !p.isReady())) return false;
+    warming = null;
+    ready = true;
+    return true;
+  }
   const half = new T.WebGLRenderTarget(1, 1, {
     ...(bounce && { type: T.HalfFloatType, count: 2 }),
     depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
@@ -352,7 +378,6 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   let glow;
   function setCinematic(active) {
     if (active === !!glow) return;
-    if (active) hdrSamples ??= supportedSamples();
     const nextHDR = active && hdrSamples > 0;
     if (hdr !== nextHDR) {
       scene.dispose();
@@ -392,6 +417,10 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   return {
     render(draw, cinematic = city?.env.quality === 'cinematic') {
       const { width, height } = renderer.domElement;
+      if (cinematic) {
+        hdrSamples ??= supportedSamples();
+        if (hdrSamples && !prepareHDR()) cinematic = false;
+      }
       const resized = scene.width !== width || scene.height !== height || cinematic !== !!glow;
       setCinematic(cinematic);
       scene.setSize(width, height);
