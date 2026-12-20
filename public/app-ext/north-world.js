@@ -716,6 +716,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    cooperative:{file:'north-cooperative.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
     aviation:{file:'north-aviation.js',plain:{},panel:{}},
     frontier:{file:'north-frontier.js',plain:{},panel:{}},

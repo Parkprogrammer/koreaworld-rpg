@@ -1333,6 +1333,21 @@ for(const p of heritage) {
       }
     }
   }
+  if(p.key==='chongsan'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.walks.length,12);
+    const [u,v]=world(p,31.34,-49.32);
+    const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+    const back=decodeChunk(raw.raw).buildings.filter(o=>pointInPoly(u,v,o.pts));
+    assert.equal(back.length,1,'Retain the small rear footprint');
+    assert.ok(back[0].hEst && Math.abs(back[0].h-6.5)<.01);
+    // Arrive from the square and reach all three paired doors. Check
+    // both staircases in both directions, and the route to the annex.
+    for(const x of [-3.42,0,3.42]){
+      await crossSite(p,nearby,[[x,54,-.104],[x,42,.16],[x,35.55,.86],[x,27.45,1.98]]);
+    }
+    await crossSite(p,nearby,[[0,35.55,.86],[-38.2,35.55,.89],[-38.2,21.87,1.65]]);
+  }
   if(p.key==='sunan'){
     const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);
     // Walk along each level, sample both edges of the road and measure
