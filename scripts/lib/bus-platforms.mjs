@@ -74,8 +74,51 @@ function fit({u,v,rows},axes,lanes) {
   return rows.map(([x,z,,r])=>[x+v*r,z-u*r,x-v*r,z+u*r]);
 }
 
-export function busPlatforms(scan,runs) {
-  const axes=grid(),lanes=grid(),near=grid(),candidates=[];
+// A narrow mapped strip can omit both the bus lane and a platform.
+// Look for ordinary traffic on each side, at the same survey height
+// and date. Keep the inner extension inside those traffic lanes and
+// away from every other A4 footway or cycleway.
+function corridor(run,traffic,areas,platforms) {
+  const reach=[1050,1050],refs=new Set();
+  for(let i=0;i<run.length;i++) {
+    const [x,z,,,,,h,date]=run[i];
+    const [a,b]=run[max(i-1,0)],[A,B]=run[min(i+1,run.length-1)];
+    const len=hypot(A-a,B-b),u=(A-a)/len,v=(B-b)/len;
+    if(!(len>1) || !date)return;
+    let left=0,right=0;
+    for(const s of traffic.at(x,z)) {
+      const dot=s.u*u+s.v*v;
+      if(abs(dot)<.965 || date!==s.date)continue;
+      const t=((x-s.x)*u+(z-s.z)*v)/dot;
+      if(t< -50 || t>s.len+50 || abs(h-s.h-s.w*t)>65)continue;
+      const d=(s.z+t*s.v-z)*u-(s.x+t*s.u-x)*v;
+      if(dot*d<=0 || abs(d)>1700)continue;
+      if(dot>0)right=max(right,d);
+      else left=max(left,-d);
+    }
+    reach[0]=min(reach[0],left-35);
+    reach[1]=min(reach[1],right-35);
+    if(min(...reach)<270)return;
+    for(const s of areas.at(x,z)) {
+      const dot=s.u*u+s.v*v,t=(x-s.x)*u+(z-s.z)*v;
+      const along=abs(dot)>.001?max(0,min(s.len,t/dot)):0;
+      if(abs(t-along*dot)>100)continue;
+      const d=(s.z+along*s.v-z)*u-(s.x+along*s.u-x)*v,side=+(d>0);
+      if(abs(d)>reach[side]+35)continue;
+      // Every platform under which the pavement would continue must
+      // also be present in the worker. Encode its first inboard point.
+      const platform=platforms.get(s.id);
+      if(platform)refs.add(platform);
+      else reach[side]=abs(d)-35;
+    }
+    if(min(...reach)<270 || refs.size>2)return;
+  }
+  if(max(...reach)<590)return;
+  return {reach:reach.map(Math.floor),refs:[...refs]};
+}
+
+export function busCorridors(scan,runs) {
+  const axes=grid(),lanes=grid(),near=grid(),candidates=[],traffic=grid(),areas=grid();
   for(const run of runs) {
     let distance=0,prev;
     const p=run.map(([x,z,,,,,h])=>{
@@ -86,6 +129,8 @@ export function busPlatforms(scan,runs) {
   }
   scan('A4',(bounds,[id,type],parts)=>{
     const [x,z,X,Z]=bounds;
+    if((type==='3' || type==='4') && axes.nearby(bounds,1150))
+      for(const polygon of parts)spread(areas,path(polygon[0]),1100,{id});
     if(type!=='3' || parts.length!==1 || parts[0].length!==1 ||
       max(X-x,Z-z)>16500 || max(X-x,Z-z)<845 || parts[0][0].length>1350 ||
       !axes.nearby(bounds,0))return;
@@ -96,8 +141,11 @@ export function busPlatforms(scan,runs) {
     }
   });
   scan('A2',(bounds,props,parts)=>{
-    if(props[8]!=='1' || !near.nearby(bounds,0))return;
+    if(props[8]!=='1')return;
     const info={type:props[10],date:props.at(-1)};
+    if(info.type==='6' && props[11]>0 && props[11]<20 && axes.nearby(bounds,1750))
+      for(const line of parts)spread(traffic,path(line),1700,info);
+    if(!near.nearby(bounds,0))return;
     for(const line of parts)spread(lanes,path(line),720,info);
   });
   const result=[];
@@ -105,5 +153,7 @@ export function busPlatforms(scan,runs) {
     const p=fit(profile,axes,lanes);
     if(p)result.push({id,p});
   }
-  return result;
+  const ids=new Map(result.map(({id,p})=>[id,p[0].slice(0,2)]));
+  const widths=runs.map(run=>corridor(run,traffic,areas,ids));
+  return {platforms:result,widths};
 }

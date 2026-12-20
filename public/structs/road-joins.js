@@ -137,7 +137,7 @@ export function roadJoins(ways,nearby,neighbours,dist,turns) {
   // Only a confirmed phase-only continuation can taper. Keep the centre
   // fixed and ease the wider set of dividers down to the smaller span.
   // The original cross-section remains available to collision and routing.
-  function taper({P,r,n,start},uv) {
+  function taper({P,r,n,start},uv,locked) {
     const flags=P.transition;
     if(!flags || r.beforeClip || r.u || r.v)return;
     for(const e of [0,1]) {
@@ -159,6 +159,9 @@ export function roadJoins(ways,nearby,neighbours,dist,turns) {
       for(let i=e?P.length-1:0;i>=0 && i<P.length;i+=e?-1:1) {
         const t=max(0,((P[i][0]-x)*dx+(P[i][1]-z)*dz)/L)/len;
         if(!(t<1))break;
+        // An independently fitted bus corridor already has a width
+        // transition and a moving origin. Scaling it would move the 501.
+        if(locked(start+n*i))continue;
         const factor=1+ratio*(1-t)*(1-t)*(1+2*t);
         for(let j=0;j<n;j++)uv[2*(start+n*i+j)]*=factor;
       }

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {bicycleCrossings} from './lib/hd-crossings.mjs';
 import {busSurvey} from './lib/bus-medians.mjs';
-import {busPlatforms} from './lib/bus-platforms.mjs';
+import {busCorridors} from './lib/bus-platforms.mjs';
 
 const root=process.argv[2];
 assert.ok(root && !root.startsWith('-'),'node scripts/build-hd-guides.mjs /path/to/survey-3d [--write]');
@@ -183,25 +183,31 @@ for(const [a,b] of bicycleCrossings(scan)) {
 // Six bits above the 9-bit width hold a conservative lower bound for
 // footway clearance, in 5 cm steps from 2.7 m.
 const medians=dedicated.medians(scan);
+const {platforms,widths}=busCorridors(scan,medians);
 totals.medians=medians.length;
-for(const run of medians) {
+totals.corridors=widths.filter(Boolean).length;
+for(const [k,run] of medians.entries()) {
   const [a,b]=run[run.length>>1],i=floor(a/50000),j=floor(b/50000);
-  const path=simplify(run),line=Buffer.alloc(6+4*path.length);
-  line[0]=4;line[1]=1+path.length;
-  line.writeInt16LE(round(run.reduce((s,p)=>s+p[2],0)/run.length),2);
+  const {reach,refs=[]}=widths[k]||{};
+  const path=refs.concat(simplify(run)),head=reach?10:6,line=Buffer.alloc(head+4*path.length);
+  line[0]=reach?6:4;line[1]=(head-2)/4+path.length;
+  const gap=round(run.reduce((s,p)=>s+p[2],0)/run.length);
+  line.writeInt16LE(gap+256*refs.length,2);
   const space=min(...run.map(p=>p[5]));
   const width=round(run.reduce((s,p)=>s+p[3]+p[4],0)/run.length);
   line.writeInt16LE(width+512*min(63,floor((space-270)/5)),4);
+  // HGP5. Distances left and right of the directed 501 axis, in cm.
+  // Up to two exact A4 inboard points precede the axis when required.
+  if(reach)for(const [h,d] of reach.entries())line.writeInt16LE(d,6+2*h);
   for(const [m,[x,z]] of path.entries()) {
-    line.writeInt16LE(round((x-50000*i-25000)/2),6+4*m);
-    line.writeInt16LE(round((z-50000*j-25000)/2),8+4*m);
+    line.writeInt16LE(round((x-50000*i-25000)/2),head+4*m);
+    line.writeInt16LE(round((z-50000*j-25000)/2),head+2+4*m);
   }
   cellRows(i,j).push(line);
 }
 // HGP4 stores pairs of A4 kerb points ordered along the approaching
 // bus. The inboard kerb comes first. A single tile owns the top and
 // sides, even when the platform extends into a neighbouring tile.
-const platforms=busPlatforms(scan,medians);
 totals.platforms=platforms.length;
 for(const {p} of platforms) {
   const [x,z]=p[p.length>>1],i=floor(x/50000),j=floor(z/50000);
@@ -224,7 +230,7 @@ let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
   const has=style=>[...pack.values()].some(rows=>rows.some(row=>row[0]===style));
-  head.write(has(5)?'HGP4':has(4)?'HGP3':has(3)?'HGP2':'HGP1');
+  head.write(has(4) || has(6)?'HGP5':has(5)?'HGP4':has(3)?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {

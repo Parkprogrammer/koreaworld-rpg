@@ -105,10 +105,19 @@ function medians(scan,ids,lanes) {
   for(const {id,type,link,date,p} of paths) {
     const len=p.at(-1)[3],n=ceil(len/95);
     if(n<7)continue;
-    let k=1,run=[];
-    function close() {
-      splitAtKerb(run,result);
+    let k=1,run=[],parts=[];
+    function close(continuing=false) {
+      if(run.length>1)parts.push(run);
       run=[];
+      if(continuing)return;
+      // The evidence threshold applies to a continuous measurement,
+      // before splitting it to encode the changing line separation.
+      // Keep short pieces only when attached to a sustained section.
+      if(parts.some(p=>p.length>=8))for(const p of parts) {
+        if(p.length>=8)splitAtKerb(p,result);
+        else result.push(p);
+      }
+      parts=[];
     }
     for(let i=0;i<=n;i++) {
       const d=len*i/n;
@@ -130,12 +139,12 @@ function medians(scan,ids,lanes) {
       for(const s of marks.at(x,z)) {
         if(s.link===link)continue;
         const q=sample(s,-1);
-        if(q>=-12 && q<=140 && (!pair || abs(q)<abs(width))) {
+        if(q>=-12 && q<=155 && (!pair || abs(q)<abs(width))) {
           pair=s;width=q;
         }
       }
       // A lone 121 can represent both sides. A lone 111 cannot.
-      if(!pair && type!=='121' || pair && (id>pair.id || width>105 ||
+      if(!pair && type!=='121' || pair && (id>pair.id ||
           width<13 && type==='111' && pair.type==='111')) {
         close();continue;
       }
@@ -157,10 +166,11 @@ function medians(scan,ids,lanes) {
       const gap=width>=13?width:0;
       if(run.length>=96 || run.length && abs(gap-run[0][2])>12) {
         const last=run.at(-1);
-        close();
-        if(!!gap===!!last[2])run.push(last);
+        const continuous=!!gap===!!last[2] && abs(gap-last[2])<=15;
+        close(continuous);
+        if(continuous)run.push(last);
       }
-      run.push([X,Z,gap,left,right,space,h]);
+      run.push([X,Z,gap,left,right,space,h,date]);
     }
     close();
   }

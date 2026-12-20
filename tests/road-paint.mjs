@@ -439,6 +439,16 @@ assert.equal(shift(separated,100),-1);
   const split=[roads[0],{...roads[1],flags:3}];
   assert.ok(!paved(split,{lanes,survey}));
   assert.deepEqual(street(split,{lanes,survey}).road.pos,street(split,{lanes}).road.pos);
+  // A wide separation requires two-sided clearance and the named
+  // platform if the original reach stops at a kerb.
+  const narrow=[r([40,100,160,100],6,8.6),r([160,81,40,81],2,9.3)];
+  const pair=[[42,89.72,158,89.72,501,111],[158,88.28,42,88.28,501,111]];
+  const verified=(sides,refs=[])=>({lanes:pair,survey:{
+    medians:[Object.assign([1.44,3.25,42,89,158,89],{sides,refs})]
+  }});
+  assert.ok(paved(narrow,verified([5,8])),'directed road widths');
+  assert.ok(!paved(narrow,verified([8,5])),'clearance on the wrong side');
+  assert.ok(!paved(narrow,verified([5,8],[[103,93]])),'missing platform');
 }
 // On an undivided road, change the paint at the projected station.
 // Preserve both lane widths even if the surveyed street is offset.
@@ -625,8 +635,14 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
       assert.ok(blend(i=>code(i)&131072?1:0)>.5 && blend(i=>24*m.col[3*i+1]-6)>4.75,
         'paired bus corridor '+[a,b]);
       const packed=i=>(code(i)>>9&255)-1;
-      const med=.5+.05*blend(i=>3+packed(i)%9),hw=Math.floor(m.detail[face.a]/16)*.1;
-      const extra=blend(i=>.5*(Math.floor(packed(i)/9)-13));
+      const med=.5+.05*blend(i=>{
+        const q=3+packed(i)%9;
+        return q===11?14:q===10?11:q;
+      }),hw=Math.floor(m.detail[face.a]/16)*.1;
+      const extra=blend(i=>{
+        const band=Math.floor(packed(i)/9);
+        return .5*(band-13+Math.max(0,band-20));
+      });
       const distance=Math.abs(hit.uv.x*5+hw+extra-med);
       const stripe=off===0?0:med-.5+(Math.abs(off)>h?3.15:0);
       assert.ok(Math.abs(distance-stripe)<.15,'bus stripe alignment '+[a,b,distance,stripe]);
@@ -743,6 +759,22 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   assert.ok(east(road)[0].w<3.6);
   const missing=await build(-8,2,{hd:{...hd,survey:{...survey,medians:[]}}});
   assert.equal(east(missing).length,5,'unconfirmed street ends retain the original estimates');
+}
+// Both yellow lines and both blue dividers at 1 m intervals. Cover
+// unequal platform widths, wider centre pairs and a strip where the
+// road join previously overrode the fitted width on just one side.
+for(const [tx,tz,x,z,probes] of [
+  [-10,2,-4851.94,1131.50,320],
+  [-19,4,-9226.64,2166.18,460],
+  [21,4,10788.84,2225.54,440],
+  [-15,20,-7013.92,10150.74,80],
+]) {
+  const hd=await hdChunk({tx,tz});
+  const p=hd.survey.medians.find(p=>Math.hypot(p[2]-x,p[3]-z)<.03);
+  assert.ok(p,'surveyed centre '+[x,z]);
+  if(tx===-10)assert.equal(p.refs.length,1);
+  const section=tx===-15?[...p.slice(0,2),...p.slice(10,16)]:p;
+  checkBus(section,[await build(tx,tz,{hd})],-Infinity,Infinity,probes);
 }
 // A double zebra west of Gwanghwamun. Both yellow lines and the blue
 // line must stop. Asphalt must continue through the gap in the 501s.

@@ -181,7 +181,7 @@ async function guidePack(id,rev) {
   if(job)guideCache.delete(id);
   else job=get('../hd-guides/'+id+'.bin?v='+rev).then(bytes=>{
     const d=new DataView(bytes),count=d.getUint16(4,true),magic=d.getUint32(0);
-    if(magic<0x48475031 || magic>0x48475034 || !count || count>1024)throw Error('Invalid guide pack');
+    if(magic<0x48475031 || magic>0x48475035 || !count || count>1024)throw Error('Invalid guide pack');
     const cells=new Map();
     let prev=-1;
     for(let i=0,o=6;i<count;i++,o+=6) {
@@ -192,15 +192,16 @@ async function guidePack(id,rev) {
       for(let p=start;p<end;) {
         const style=d.getUint8(p),n=d.getUint8(p+1);
         p+=2+n*4;
-        if(n<2 || p>end || style>5 || style===3 && (magic<0x48475032 || n!==4) ||
+        if(n<2 || p>end || style>6 || style===3 && (magic<0x48475032 || n!==4) ||
             style===4 && (magic<0x48475033 || n<3 || n>97) ||
+            style===6 && (magic<0x48475035 || n<4 || n>100) ||
             style===5 && (magic<0x48475034 || n%2 || n<18 || n>222))
           throw Error('Invalid guide');
       }
       cells.set(slot,[start,end]);
       prev=slot;
     }
-    return {d,cells};
+    return {d,cells,magic};
   }).catch(()=>{if(guideCache.get(id)===job)guideCache.delete(id);});
   guideCache.set(id,job);
   if(guideCache.size>6)guideCache.delete(guideCache.keys().next().value);
@@ -221,7 +222,7 @@ async function surveyLines({tx,tz}) {
   for(const job of jobs.values()) {
     const pack=await job.pack;
     if(!pack)continue;
-    const {d,cells}=pack;
+    const {d,cells,magic}=pack;
     for(const [i,j] of job.cells) {
       const span=cells.get(((i+16)&31)+32*((j+16)&31));
       if(!span)continue;
@@ -254,22 +255,36 @@ async function surveyLines({tx,tz}) {
             bikes.push([a,b,u,v,w,h,X,Z]);
           continue;
         }
-        const row=[style];
-        if(style===4) {
-          const gap=d.getInt16(p,true),packed=d.getUint16(p+2,true),width=packed&511;
-          if(gap!==0 && (gap<13 || gap>105) || packed>32767 || width<220 || width>472){p+=4*n;continue;}
+        const row=[style],median=style===4 || style===6;
+        let points=n;
+        if(median) {
+          const first=d.getUint16(p,true),gap=first&255,refs=first>>8;
+          const packed=d.getUint16(p+2,true),width=packed&511;
+          if(gap!==0 && (gap<13 || gap>(magic>=0x48475035?155:105)) || packed>32767 || width<220 || width>472 ||
+              refs>(style===4?0:2) || style===6 && (n<4+refs || n>98+refs)){p+=4*n;continue;}
           row[0]=gap*.01;
           row.push(width*.01);
           row.clearance=2.7+.05*(packed>>9);
           p+=4;
+          points--;
+          if(style===6) {
+            const left=d.getUint16(p,true),right=d.getUint16(p+2,true);
+            if(left<270 || right<270 || left>1050 || right>1050){p+=4*points;continue;}
+            row.sides=[left*.01,right*.01];
+            row.refs=[];
+            p+=4;
+            points-=1+refs;
+            for(let k=0;k<refs;k++,p+=4)
+              row.refs.push([x+d.getInt16(p,true)*.02,z+d.getInt16(p+2,true)*.02]);
+          }
         }
         let near=false;
-        for(let k=style===4?1:0;k<n;k++,p+=4) {
+        for(let k=0;k<points;k++,p+=4) {
           const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
           row.push(a,b);
           if(Math.abs(a-tx*500-250)<340 && Math.abs(b-tz*500-250)<340)near=true;
         }
-        if(near)(style===4?medians:style===2?turns:paths).push(row);
+        if(near)(median?medians:style===2?turns:paths).push(row);
       }
     }
   }

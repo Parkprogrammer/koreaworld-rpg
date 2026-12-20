@@ -6,12 +6,12 @@ import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { busSurvey } from '../scripts/lib/bus-medians.mjs';
-import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
+import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
 
 // Eastbound and westbound bus lanes, each with a 501 on its left.
 // Keep survey centimetres, including height, throughout the compiler.
 {
-  function sample({grade=0,date='2025',footway,start=0,kind='4',length=2000,type='111'}={}) {
+  function sample({grade=0,date='2025',footway,start=0,kind='4',length=2000,type='111',taper=false}={}) {
     const s=busSurvey(),bounds=[0,-200,length,200];
     const link=(id,type)=>[id,,,,,,,,'1',,type,,,'2025'];
     s.add(link('a',kind),[[0,200,0,length,0,0]]);
@@ -19,7 +19,8 @@ import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
     return s.medians((layer,visit)=>{
       if(layer==='B2') {
         visit(bounds,['m','501',type,null,'a','2025'],[[0,40,0,length,0,0]]);
-        visit(bounds,['n','501',type,null,'b',date],[[length,-40,grade,-length,0,0]]);
+        const boundary=taper?[length,-16,grade,-510,-24,0,510-length,0,0]:[length,-40,grade,-length,0,0];
+        visit(bounds,['n','501',type,null,'b',date],[boundary]);
       }
       if(layer==='A4' && footway!=null)visit([start,footway,length,footway+50],['kerb','3'],[[[
         start,footway,0,length-start,0,0,0,50,0,start-length,0,0,0,-50,0
@@ -31,6 +32,10 @@ import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
   assert.deepEqual(sample({type:'121'}),segments,'one centre for two opposed double lines');
   assert.ok(segments[0].every(([,z,gap,left,right])=>z===0 && gap===80 && left+right===320));
   assert.ok(segments[0].every(p=>p[5]===640));
+  const taper=sample({taper:true});
+  assert.ok(taper.length>1 && taper.at(-1).length<8,'short final width change');
+  assert.equal(taper.at(-1).at(-1)[0],2000);
+  assert.equal(taper[0].at(-1),taper[1][0],'continuous observations share the exact station');
   const close=sample({footway:380});
   assert.equal(close.length,1);
   assert.ok(close[0].every(p=>p[5]===380));
@@ -42,12 +47,31 @@ import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
     assert.deepEqual(sample(bad),[]);
 }
 
+// Directional widths measured in centimetres. A sidewalk on one
+// side cannot shorten the other. A stale or elevated lane gives no fit.
+{
+  function widths({h=0,date='2025',reverse=false}={}) {
+    const run=[[0,0,80,160,160,640,0,'2025'],[900,0,80,160,160,640,0,'2025']];
+    return busCorridors((layer,visit)=>{
+      if(layer==='A4')visit([0,-775,900,-700],['edge','3'],[[[
+        0,-700,0,900,0,0,0,-75,0,-900,0,0,0,75,0
+      ]]]);
+      if(layer!=='A2')return;
+      const lane=(x,z,d,y,time)=>visit([0,z,900,z],['lane',,,,,,,,'1',,'6',3,time],[[x,z,y,d,0,0]]);
+      lane(0,1000,900,0,'2025');
+      lane(reverse?0:900,-900,reverse?900:-900,h,date);
+    },[run]).widths[0];
+  }
+  assert.deepEqual(widths(),{reach:[665,965],refs:[]});
+  for(const opt of [{h:120},{date:'2023'},{reverse:true}])assert.equal(widths(opt),undefined);
+}
+
 // A simple A4 footway is not necessarily a median platform. Check the
 // dedicated and general lanes on either side at the surveyed height.
 {
   function fit({height=0,reverse=false,date='2025',kind='4',extra=false,hole=false}={}) {
     const kerb=[0,370,0,6000,0,0,0,300,0,-6000,0,0,0,-300,0];
-    return busPlatforms((layer,visit)=>{
+    return busCorridors((layer,visit)=>{
       if(layer==='A4')visit([0,370,6000,670],['island','3'],[hole?[kerb,kerb]:[kerb]]);
       if(layer!=='A2')return;
       function lane(z,type,year,back=false) {
@@ -56,7 +80,7 @@ import { busPlatforms } from '../scripts/lib/bus-platforms.mjs';
       lane(200,kind,'2025');
       lane(840,'6',date,reverse);
       if(extra)lane(500,'6','2025');
-    },[[[0,0,80,160,160,370,0],[6000,0,80,160,160,370,0]]]);
+    },[[[0,0,80,160,160,370,0],[6000,0,80,160,160,370,0]]]).platforms;
   }
   const [island]=fit();
   assert.ok(island.p.length>=40 && island.p[0][0]<island.p.at(-1)[0]);

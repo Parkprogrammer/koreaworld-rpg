@@ -46,6 +46,8 @@ HGP3 파일은 양방향 중앙버스전용차로의 공통 기준선을 담습�
 
 HGP4는 중앙버스정류장의 양쪽 연석을 최대 1.5 m 간격으로 담습니다. A4 보도 양옆에 같은 날 조사한 지상 버스차로와 일반차로가 같은 방향으로 지나고, 중앙선도 버스차로 안쪽에 있어야 합니다. 이 조건을 단면의 60% 이상에서 확인합니다. 승강장 식별과 연석 높이, 횡단보도 앞 경사는 추정입니다.
 
+HGP5는 중앙선에서 양쪽으로 차도를 넓힐 수 있는 거리를 따로 기록합니다. 같은 날 조사한 지상 일반차로의 중심과 승강장 외 보도, 자전거도로에서 35 cm를 남기고 최대 10.5 m로 제한합니다. 필요한 승강장 좌표가 빠지면 보도를 넘겨 확장하지 않습니다. 연속된 구간에서 선 간격이 서서히 바뀌는 짧은 부분은 살리고, 조사가 끊긴 구간은 별개로 다룹니다. 이 거리와 차로 폭은 렌더링을 위한 추정치입니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -251,6 +253,8 @@ HGP3 packs add a shared axis for opposing dedicated bus lanes. Sample ground A2 
 Extend only the inside edge where the road directions and existing centre survey agree. Both strips use that axis for stripe placement and dash alignment. Bus lane widths are estimated from A2 centres and B2 boundaries. Short pavement joins from stop bars to crossing streets are estimates. Keep outer kerbs and vehicle paths in place.
 
 HGP4 stores the two edges of median bus platforms at intervals up to 1.5 m along the platform axis. Require ground-level bus and general lanes from the same survey date, travelling in the same direction on either side of an A4 footway. Check for a centre line inside the bus lane. Require agreement on at least 60% of sections. Platform identification, kerb lifts and ramps at crossings are estimates.
+
+HGP5 records separate limits for pavement extensions on each side of the centre. Leave 35 cm before the outer ground traffic lane centre from the same survey date and before any other footway or cycleway. Cap each side at 10.5 m. Require the referenced platform coordinates before extending beneath a platform. Keep short changes of stripe spacing within a continuous run and separate runs across breaks in the survey. These distances and lane widths are display estimates.
 
 ### Centre lines and station crossings
 

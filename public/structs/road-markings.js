@@ -59,7 +59,7 @@ function indexLines() {
   // Intersect both directions of the survey at the same station. Some
   // approaches have a turn pocket: both yellow lines stop and resume in
   // parallel. Continue the lane frame across that gap, not the yellow.
-  function offset(x,z,ux,uz,wide) {
+  function offset(x,z,ux,uz,wide,bus) {
     const rows=centres.get(bin(floor(x/64),floor(z/64)));
     if(!rows)return;
     let lo=Infinity,hi=-Infinity,pair=0;
@@ -90,6 +90,8 @@ function indexLines() {
         }
       }
     }
+    if(bus && pair===3 && hi-lo>=1.2 && hi-lo<1.6)
+      return {shift:(lo+hi)*.5,confirmed:true,divided:true};
     if(hi>=lo && hi-lo<1.2 && (pair===3 || max(abs(lo),abs(hi))<=1.1))
       return {shift:(lo+hi)*.5,confirmed:pair===3};
     if(!pair && prev && next && end-start<26 && abs(to-from)<.22*(end-start) &&
@@ -222,7 +224,8 @@ function busAxis(paths,x,z,ux,uz,expect) {
     const t=((x-a)*ux+(z-b)*uz)/dot,shift=((x-a)*v-(z-b)*u)/dot;
     const beyond=max(0,-t,t-1)*abs(dot),error=abs(shift-expect);
     if(error>.48 || beyond>1.4 || error+beyond>=best)continue;
-    hit={shift,gap:p[0],width:p[1],clearance:p.clearance??2.7};
+    hit={shift,gap:p[0],width:p[1],clearance:p.clearance??2.7,
+      own:p.sides?.[+(dot>0)],facing:p.sides?.[+(dot<0)],refs:p.refs};
     best=error+beyond;
   }
   return hit;
@@ -430,8 +433,9 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     if(!r.o || !r.c || turns.has(r))return;
     const profile=[],urban=r.f<=10 && !r.t && r.c<=4;
     const narrow=hw<(fitted?6.2:6.5);
-    const bus=!fitted && (r.f===6 || r.f===2) && r.c<=3 && hw>=4.5 && !P.taper && hd?.survey?.medians;
-    if(narrow && (!urban || hw<4 || fitted))return;
+    const bus=!fitted && (r.f===6 || r.f===2) && r.c<=3 && hw>=3.35 && !P.taper && hd?.survey?.medians;
+    const minimum=bus?.length?3.35:4;
+    if(narrow && (!urban || hw<minimum || fitted))return;
     let any=false;
     for(let i=0,a=start;i<P.length;i++,a+=n) {
       const [x,z]=P[i],end=a+n-1;
@@ -441,7 +445,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
       const inspect=(segments,foreign)=>{
         for(const s of segments) {
           const o=foreign?null:ways[s[7]],dot=ux*s[5]+uz*s[6];
-          if(dot>-.985 || s[9] || s[4]<(urban && !fitted?4:fitted?6.2:6.5) ||
+          if(dot>-.985 || s[9] || s[4]<(urban && !fitted?minimum:fitted?6.2:6.5) ||
              o && (!o.o || o===r || o.c!==r.c || o.t || turns.has(o)))continue;
           const X=x-s[0],Z=z-s[1],gap=(Z*s[5]-X*s[6])/dot;
           const overlap=hw+round(10*s[4])*.1-gap;
@@ -452,20 +456,44 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
           // eight metres on a turn approach. Keep the pairing through
           // the width change while both axes are outside the other strip.
           const shared=max(8,min(9.6,.92*min(hw,s[4])));
-          const canMeet=bus?.length && s[4]>=4.45 && (!o || o.f===2 || o.f===6);
-          if(overlap<(canMeet?-10:0) || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
+          const canMeet=bus?.length && (!o || o.f===2 || o.f===6);
+          if(overlap<(canMeet?-13.6:0) || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
           const along=(X-gap*nx)*s[5]+(Z-gap*nz)*s[6];
           const beyond=max(0,-along,along-hypot(s[2]-s[0],s[3]-s[1]));
           if(beyond>(wide?4:2) || beyond>=best)continue;
           const base=round(10*overlap)*.05,ac=base-hw;
-          const centre=lines.offset(x+nx*ac,z+nz*ac,ux,uz,wide);
-          const axis=canMeet && centre?.confirmed &&
+          let centre=lines.offset(x+nx*ac,z+nz*ac,ux,uz,wide,canMeet);
+          let axis=canMeet && centre?.confirmed &&
             busAxis(bus,x+nx*ac,z+nz*ac,ux,uz,centre.shift);
+          // A pair that fans out at the start of a turn pocket is no
+          // longer one shared 501. Fall back to the overlapping roads
+          // there. Losing the whole row would also bend both approaches.
+          if(centre?.divided && !(axis?.gap>=1.05))axis=centre=undefined;
           // The OSM width can omit both dedicated lanes. Require a
           // measured, unobstructed route from each edge to the 501.
           const need=axis && abs(axis.shift)-base;
-          const joined=axis && abs(axis.shift)<=4 && (need<=axis.clearance ||
-            need<=7.6 && platformAt(hd.survey.platforms,x+nx*(ac+axis.shift),z+nz*(ac+axis.shift),ux,uz));
+          // A platform can occupy most of the missing width on just
+          // one side. Check both directions against the separate A2
+          // and A4 limits and require the actual platform geometry.
+          const corridor=axis?.refs && abs(axis.shift)<=5.33 &&
+            -base-axis.shift<=axis.own && axis.shift-base<=axis.facing &&
+            axis.refs.every(([a,b])=>hd.survey.platforms?.some(({profile:[p]})=>
+              abs(p[0]-a)<.015 && abs(p[1]-b)<.015));
+          // An outer road can share the bearing of an inner bus
+          // carriageway. Never extend it across the nearer road.
+          if(corridor && -base-axis.shift>3 && nearby(x,z).some(t=>{
+            const inner=ways[t[7]];
+            if(t[9] || inner===r || !inner?.o || inner.c!==r.c || inner.t ||
+              t[4]<4.5 || ux*t[5]+uz*t[6]<.985 || turns.has(inner))return false;
+            const d=(x-t[0])*nx+(z-t[1])*nz;
+            return d>hw*.5 && d<hw+t[4] && dist(x+nx*(ac+axis.shift),z+nz*(ac+axis.shift),
+              t[0],t[1],t[2],t[3])<t[4]+.5;
+          }))continue;
+          const driftLimit=overlap>=0 && need<=axis?.clearance?min(5.33,.48*min(hw,s[4])):4;
+          const joined=corridor || axis && hw>=4.5 && s[4]>=4.45 && overlap>=-10 && abs(axis.shift)<=max(4,driftLimit) &&
+            (need<=axis.clearance || need<=7.6 &&
+              platformAt(hd.survey.platforms,x+nx*(ac+axis.shift),z+nz*(ac+axis.shift),ux,uz));
+          if((hw<4 || s[4]<4) && !corridor)continue;
           // Neighbour strips carry no traffic flags. Require the two
           // surveyed sides before accepting a cross-tile continuation.
           if(foreign && !centre?.confirmed)continue;
@@ -553,13 +581,24 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     }
     const half=bus.gap?bus.gap*.5:.145;
     const scale=3.15/max(2.8,min(3.8,bus.width));
-    const q=max(3,min(11,round(20*half*scale))),inset=.5+.05*q;
+    const value=20*half*scale;
+    const q=value>12.5?11:value>10?10:max(3,min(9,round(value)));
+    const inset=.5+.05*(q===11?14:q===10?11:q);
     // A wider inner half needs its own paint width. Otherwise its UV
     // range compresses the outer lanes or even reverses their order.
-    // The vertex shader unpacks 28 half-metre steps and nine possible
-    // half-gaps from the same eight bits used by ordinary medians.
-    const band=max(0,min(27,round(2*(inset-hw+scale*(hw-target)))+13));
-    const origin=inset-hw-.5*(band-13);
+    // Use half metres up to 3.5 m, then metres through 10.5 m.
+    // Keep nine half-gaps and 28 widths in the same eight bits.
+    const units=13+2*(inset-hw+scale*(hw-target));
+    const band=max(0,min(27,round(min(units,10+.5*units))));
+    const origin=inset-hw-.5*(band-13+max(0,band-20));
+    // Two-column strips have no middle vertex. Anchor their paint at
+    // the original outside kerb as well as the surveyed centre.
+    if(end===a+1) {
+      const d=(pos[3*a]-x)*nx+(pos[3*a+2]-z)*nz;
+      const step=(5*uv[2*a]-origin)/(d-target);
+      uv[2*end]=.2*(origin+step*(-reach-target));
+      return 1+9*band+(q-3);
+    }
     uv[2*end]=.2*(origin+scale*(-reach-target));
     // On a large overlap the centre can lie beyond the innermost
     // quad. Use one scale throughout the inner half so that every
@@ -648,7 +687,9 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
           if(overlap)continue;
         }
         let median=profile?.[i];
-        const fittedBus=median?.bus?fitBus(road,a,end,hw,nx,nz,median.target,median.bus):undefined;
+        // The mesh uses the full decimetre width. The shader stores
+        // its rounded half-width, which can differ by five centimetres.
+        const fittedBus=median?.bus?fitBus(road,a,end,hw,nx,nz,median.target-hw+r.w*.5,median.bus):undefined;
         // A failed grade check leaves the edge in place. Keep its
         // original paint frame too, without projecting across the gap.
         if(median?.bus && fittedBus==null)median=undefined;
@@ -760,7 +801,8 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
     return data;
   }
   function clear({col,pos,detail,uv},deckStart,end) {
-    for(const row of ribbons)if(row.P.transition)joins.taper(row,uv);
+    const locked=i=>col[3*i]<0 && (floor(-4*col[3*i])&BUS);
+    for(const row of ribbons)if(row.P.transition)joins.taper(row,uv,locked);
     // B2 centre styles, including mixed pairs, always have priority.
     for(let i=0;i<fills.length;i+=3)for(let j=fills[i];j<=fills[i+1];j++) {
       const k=3*j+2;
