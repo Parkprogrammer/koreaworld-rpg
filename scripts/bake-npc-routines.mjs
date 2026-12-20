@@ -227,6 +227,17 @@ function bake(n, rest = false) {
       longHike = (j + 1 - i) * STEP;
       const m = longHike > ACT.hike.max + .01 && mountainFor(n, longHike);
       if (m) hikesRest[n.uuid] = m; else longHike = 0;
+      // 돌아오는 구간: 긴 산행이 끝난 뒤 집까지 대중교통으로 오는 시간(거리 / 시속 20 km + 15분, 추정)만큼은 다른 곳의 일정을 두지 않고 귀가로 둔다.
+      //   전에는 산행이 끝나는 시각에 6 ~ 8 km 떨어진 동네 수다나 장보기가 바로 시작했다. 그 때문에 최소 길이보다 짧게 남는 활동은 나가지 않은 것으로 한다.
+      if (m) {
+        const hm = HOMES[n.uuid] || n.anchors.home, back = Math.ceil((Math.hypot((m.lat - hm.lat) * 111, (m.lon - hm.lon) * 88.4) / 20 + .25) / STEP - 1e-9);
+        for (let k = j + 1; k <= j + back && slots[k] && slots[k][2] === 'free' && !pinned(slots[k][0]); k++) slots[k][1] = 'home_rest';
+        let e = j + back + 1; const a2 = slots[e]?.[1], A2 = ACT[a2];
+        if (A2 && a2 !== 'home_rest' && slots[e][2] === 'free' && slots[e - 1][1] === 'home_rest') {
+          let z = e; while (slots[z] && slots[z][1] === a2 && slots[z][2] === 'free') z++;
+          if ((z - e) * STEP < A2.min - .01 && !pinned(slots[e][0])) for (let k = e; k < z; k++) slots[k][1] = 'home_rest';
+        }
+      }
     }
   }
   // 같은 행동의 연속 칸을 블록으로 합친다.
