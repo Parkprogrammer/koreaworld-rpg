@@ -98,7 +98,7 @@ assert.throws(()=>detailPlanes(Buffer.alloc(38)),/triangle/);
 const triangle=Buffer.concat([Buffer.alloc(13,255),Buffer.alloc(13,0),Buffer.alloc(13,1)]);
 assert.deepEqual(detailPlanes(triangle),Buffer.from(Array.from({length:39},(_,i)=>i%3?1:255)));
 assert.ok(triangle.equals(unpackDetail(detailPlanes(triangle))));
-const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
+const streams = new Map(), slopes=new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
   if(!streams.has(key))streams.set(key,[]);
@@ -238,6 +238,20 @@ for (const [key,wanted] of streams) {
     if(entry.nearShine!=null)for(const level of ['near','far']){
       const k=entry[level+'Shine'];
       assert.ok(k>0 && k<entry[level][1] && !(k%3));
+    }
+    if(entry.inclines){
+      const taken=new Set([...(entry.treads||[]),...(entry.lofts||[])]);
+      slopes.set(entry.key,entry.inclines.map(([i,delta])=>{
+        assert.ok(!taken.has(i) && Number.isFinite(delta) && Math.abs(delta)<=.2);
+        taken.add(i);
+        const [h,low,...pts]=entry.colliders[i];
+        assert.ok(pts.length===8 && low===null);
+        return [h-Math.max(0,delta),delta,...pts];
+      }));
+    }
+    if(entry.key==='pyongyangMaternity'){
+      assert.ok(entry.far[1]<=3000 && entry.detail.count<=81000);
+      assert.ok(entry.treads.length===21 && entry.inclines.length>40);
     }
     for(const t of entry.treads || [])assert.equal(entry.colliders[t].length,10);
     for(const i of entry.lofts || []) {
@@ -815,6 +829,17 @@ async function checkApproach(p,x,z,y,yaw,pitch) {
   }
 }
 async function checkSurface(p) {
+  // Check both triangles and the common diagonal. Linear projection
+  // onto the centreline gives the wrong foot height inside a bend.
+  for(const [h,r,x,z,a,b,u,v,c,d] of slopes.get(p.key)||[]){
+    for(const [s,t,w,e] of [[.45,.35,0,.2],[0,.22,.61,.17],[0,.5,0,.5]]){
+      const [px,pz]=world(p,s*x+t*a+w*u+e*c,s*z+t*b+w*v+e*d);
+      const deck=local.deck(px,pz);
+      assert.ok(Math.abs(deck-p.y-h-r*(w+e))<.002,'Ramp height '+[p.key,px,pz,deck]);
+      assert.ok((await groundAt(px,pz))<=deck+.03,'Buried ramp '+p.key);
+      samples++;
+    }
+  }
   for(const [top,,x,z,a,b,,,u,v] of platforms.get(p.key)||[]){
     const n=Math.ceil(Math.hypot(a-x,b-z)/4),m=Math.ceil(Math.hypot(u-x,v-z)/4);
     assert.ok(n>0 && m>0,p.key);
@@ -1432,6 +1457,46 @@ for(const p of heritage) {
       const top=nearby.roofAt(u,v,p.y+h+1);
       assert.ok(Math.abs(top-p.y-h)<.05,'Missing roof '+[p.key,top,h]);
     }
+  }
+  if(p.key==='pyongyangMaternity'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    for(const x of [-19.49,-15.8,-12.11]){
+      await crossSite(p,nearby,[[x,58,0],[x,46.63,3.4],[x,20.2,3.4]]);
+    }
+    // Follow the actual bends up, across the landing and down again.
+    // Keep both sides of the lane usable as well as the centre line.
+    const lane=[[-41.8,75,.01],[-41.6,73.3,.06],[-40.1,61.2,.57],[-42.6,55.9,1.08],
+      [-43.4,51.4,1.53],[-42.7,47.1,1.98],[-41.2,44.2,2.3],[-37.9,41.6,2.69],
+      [-32.5,40.1,3.11],[-23.4,39.8,3.4],[-8.2,39.8,3.4],[1.9,39.8,3.05],
+      [5.9,40.4,2.76],[9.8,42.7,2.35],[12.3,45.8,1.97],[13.6,48.7,1.65],
+      [14,52.6,1.26],[13.2,56.9,.85],[11.7,62.1,.43],[10.4,72.5,.06],[10.2,74.4,.01]];
+    for(const offset of [-1.35,0,1.35]){
+      await crossSite(p,nearby,lane.map(([x,z,h],i)=>{
+        const a=lane[Math.max(0,i-1)],b=lane[Math.min(lane.length-1,i+1)];
+        const t=Math.atan2(b[1]-a[1],b[0]-a[0]);
+        return [x-offset*Math.sin(t),z+offset*Math.cos(t),h];
+      }));
+    }
+    await crossSite(p,nearby,[[-77.8,9,.77],[-77.8,-2,.73],[-77.8,-9,.74]]);
+    await crossSite(p,nearby,[[43.8,9,.34],[43.8,-2,.36],[43.8,-9,.48]]);
+    for(const [a,b,h] of [[-105.86,46.15,1.16],[72.94,44.58,1.23],[89.08,20.4,1.41]]){
+      await crossSite(p,nearby,[[a,b,h],[a,b-2.52,h+.04]]);
+    }
+    for(const u of [-7.43,7.43]){
+      const [a,b]=world(p,-15.8+u,30.5);
+      assert.ok(nearby.push({x:a,z:b},.35,p.y+3.9),'Missing porch rail');
+    }
+    const jets=scene.getObjectByName('KP maternity fountains');
+    assert.ok(jets?.visible && jets.isPoints);
+    const season=k=>local.update({x,z},new Map(),collider,()=>({k,a:0}),seasonTint,12);
+    season('bare');
+    assert.ok(!jets.visible);
+    motion.matches=true;
+    season('green');
+    assert.ok(jets.visible && jets.material.uniforms.time.value===0);
+    motion.matches=false;
+    local.update({x,z},new Map(),collider);
+    assert.ok(jets.material.uniforms.time.value>0);
   }
   if(p.pack==='sports-village'){
     assert.ok(details.has(p.key)&&p.estimated);
