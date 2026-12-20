@@ -4,6 +4,81 @@
 import { BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,
   DoubleSide,Vector3 } from 'three';
 
+// Subdivide the original rigid lock once. UV seams share their curve in
+// space but retain separate dye and direction coordinates. The three
+// millimetre bound protects the eye line, ears and hat fit.
+export function comb(mesh) {
+  const g=mesh.geometry,{position:p,uv}=g.attributes;
+  if (mesh.isSkinnedMesh || !uv || !g.index || !mesh.material?.map?.image?.data || p.count>8000) return;
+  const slots=new Map(),points=[],ids=[],near=[],edgeMap=new Map();
+  const coords=[],indices=[],lookup=new Map();
+  for(let i=0;i<p.count;i++) {
+    const v=new Vector3().fromBufferAttribute(p,i);
+    const key=v.toArray().map(x=>Math.round(50000*x)).join(',');
+    if (!slots.has(key)) {
+      slots.set(key,points.length);
+      points.push(v);near.push(new Set());
+    }
+    ids.push(slots.get(key));
+    coords.push(uv.getX(i),uv.getY(i));
+  }
+  const base=points.length;
+  const pair=(a,b,n)=>Math.min(a,b)*n+Math.max(a,b);
+  function middle(i,j,k) {
+    const a=ids[i],b=ids[j],c=ids[k],edge=pair(a,b,base);
+    let row=edgeMap.get(edge);
+    if (!row) {
+      row={a,b,far:[],id:base+edgeMap.size};
+      edgeMap.set(edge,row);
+      near[a].add(b);near[b].add(a);
+    }
+    row.far.push(c);
+    const key=pair(i,j,p.count);
+    if (!lookup.has(key)) {
+      lookup.set(key,ids.length);
+      ids.push(row.id);
+      coords.push(.5*(uv.getX(i)+uv.getX(j)),.5*(uv.getY(i)+uv.getY(j)));
+    }
+    return lookup.get(key);
+  }
+  for(let i=0;i<g.index.count;i+=3) {
+    const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);
+    const ab=middle(a,b,c),bc=middle(b,c,a),ca=middle(c,a,b);
+    indices.push(a,ab,ca,ab,b,bc,bc,c,ca,ca,ab,bc);
+  }
+  const limit=(v,d)=>v.clone().add(d.clampLength(0,.003));
+  const pin=near.map(()=>[]),next=[];
+  for(const {a,b,far,id} of edgeMap.values()) {
+    const centre=points[a].clone().lerp(points[b],.5);
+    if (far.length!==2) {
+      pin[a].push(b);pin[b].push(a);
+      next[id]=centre;
+    } else {
+      const d=points[far[0]].clone().add(points[far[1]]).addScaledVector(centre,-2);
+      next[id]=limit(centre,d.multiplyScalar(1/8));
+    }
+  }
+  for(let i=0;i<base;i++) {
+    const ring=pin[i].length?pin[i]:Array.from(near[i]),v=points[i];
+    if (ring.length<2) {next[i]=v;continue;}
+    const d=new Vector3();
+    for(const j of ring) d.add(points[j]);
+    d.addScaledVector(v,-ring.length);
+    next[i]=limit(v,d.multiplyScalar((ring.length===2?.25:.375)/ring.length));
+  }
+  const pos=new Float32Array(ids.length*3);
+  ids.forEach((id,i)=>next[id].toArray(pos,i*3));
+  const out=new BufferGeometry();
+  out.setAttribute('position',new Float32BufferAttribute(pos,3));
+  out.setAttribute('uv',new Float32BufferAttribute(coords,2));
+  out.setIndex(indices);
+  out.computeVertexNormals();
+  const normal=out.attributes.normal,temp=new Vector3(),sum=next.map(()=>new Vector3());
+  ids.forEach((id,i)=>sum[id].add(temp.fromBufferAttribute(normal,i)));
+  ids.forEach((id,i)=>sum[id].normalize().toArray(normal.array,i*3));
+  mesh.geometry=out;
+}
+
 export function weave(mesh,level) {
   const g=mesh.geometry,{position:p,normal:n,uv}=g.attributes;
   if (!uv || !n || mesh.isSkinnedMesh || !g.index || !mesh.material?.map?.image?.data) return;

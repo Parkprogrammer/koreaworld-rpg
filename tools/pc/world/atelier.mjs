@@ -43,6 +43,7 @@ export async function atelier() {
     return new Response(read(path),{headers:{'Content-Type':'application/json'}});
   };
   const mod=await import('../../../public/avatar/avatar.js');
+  const style=await import('../../../public/avatar/avatar-style.js');
   await mod.loadAvatarMeta();
   mod.setAvatarUi(WORLD_STATIC.avatarUi);
   const manager=mod.createAvatarManager({skins:{casual:new THREE.Group()},st:{mode:'walk'}});
@@ -57,6 +58,25 @@ export async function atelier() {
       });
       if (!model) throw Error('The avatar manager could not build this outfit');
       model.fittings=fittings;
+      fittings.refitAccessories=()=>{
+        const {head,skull,eyes}=fittings;
+        const attachment=head?.children.find(o=>o.name==='avatar-acc');
+        if (!attachment || !skull || !eyes) return;
+        const acc={...model.profile.acc};
+        const kind=acc.ear?.[0];
+        if (!['hoops','studs'].includes(kind)) return;
+        // Other accessories still use the original fitting, with the high
+        // detail ear now providing both the lobe and the clasp in one space.
+        delete acc.ear;
+        const geometry=style.buildHeadAcc(eyes,skull,acc,
+          h=>'#'+new THREE.Color(h).multiplyScalar(.68).getHexString(),false);
+        if (!geometry) attachment.visible=false;
+        else {
+          attachment.geometry.dispose();
+          attachment.geometry=geometry;
+        }
+        return model.profile.acc.ear;
+      };
       for(const {sl,m} of fittings.pieces) if (sl==='top' || sl==='legs' || sl==='feet') {
         const chart=m.geometry.attributes.uv && model.profile[sl]?.endsWith('-suit-'+sl);
         m.userData.koopGarment={slot:sl,atlas:chart?await (mask??=atlas()):null};
