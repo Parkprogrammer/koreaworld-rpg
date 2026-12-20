@@ -200,7 +200,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -230,6 +230,34 @@ for(const [id,rev] of Object.entries(cityIndex)) {
 }
 assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
+const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
+assert.match(survey,/^[a-f0-9]{64}$/);
+const features={guides:0,bus:0,turns:0};
+assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
+  Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
+for(const [id,rev] of Object.entries(guidePacks)) {
+  assert.match(id,/^-?\d+_-?\d+$/);
+  const b=read('public/data/hd-guides/'+id+'.bin');
+  assert.equal(b.toString('ascii',0,4),'HGP1');
+  assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
+  const n=b.readUInt16LE(4);
+  assert.ok(n>0 && n<=1024);
+  let prev=-1,p=6+6*n;
+  for(let i=0;i<n;i++) {
+    const cell=b.readUInt16LE(6+6*i),end=i+1<n?b.readUInt32LE(14+6*i):b.length;
+    assert.ok(cell>prev && cell<1024 && end>p);
+    assert.equal(b.readUInt32LE(8+6*i),p);
+    prev=cell;
+    while(p<end) {
+      const style=b[p++],count=b[p++];
+      assert.ok(style<3 && count>=2);
+      features[['guides','bus','turns'][style]]++;
+      p+=4*count;
+    }
+    assert.equal(p,end);
+  }
+}
+assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');
 assert.deepEqual(files('public/data/paint', /\.bin$/).sort(), Object.keys(paintIndex).map(id=>'public/data/paint/'+id+'.bin').sort());
 for (const [id,rev] of Object.entries(paintIndex)) {

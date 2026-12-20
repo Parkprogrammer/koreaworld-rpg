@@ -86,9 +86,12 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
   function surface(x,z,allowHighway=false,ground=false) {
+    // Han bridges are separate meshes and their ramps can be within
+    // centimetres of the land. The triangle grid cannot disambiguate them.
+    if(ground && nearDeck(x,z,.25))return null;
     const tris=grid.get(cell(floor(x/16),floor(z/16)));
     if(!tris)return;
-    let y=-Infinity;
+    let y=-Infinity,deck=Infinity;
     for(const t of tris) {
       if(!t.code || x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1)continue;
       const i=3*t.a,j=3*t.b,k=3*t.f;
@@ -97,15 +100,17 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(abs(det)<1e-6)continue;
       const u=(dx*fz-dz*fx)/det,v=(bx*dz-bz*dx)/det;
       if(u<0 || v<0 || u+v>1)continue;
-      // A different level is a hard veto. An empty triangle between
-      // three same-level roads can be tested separately by corners().
+      // Only height-checked B2 ground paths can pass below a deck, and
+      // only where the actual mesh independently confirms headroom.
+      const h=p[i+1]*(1-u-v)+p[j+1]*u+p[k+1]*v;
       if((t.source?.a??t.a)>=deckStart || !allowHighway && t.code&8) {
-        if(ground)continue;
-        return null;
+        if(!ground)return null;
+        deck=min(deck,h);
+        continue;
       }
-      y=max(y,p[i+1]*(1-u-v)+p[j+1]*u+p[k+1]*v);
+      y=max(y,h);
     }
-    if(y>-Infinity)return y+.022;
+    if(y>-Infinity && deck-y>4.5)return y+.022;
   }
   const nearDeck=(x,z,r)=>bridges.some(d=>x>d.x0-r && x<d.x1b+r && z>d.z0-r && z<d.z1b+r);
   function occupied(x,z,m) {
