@@ -1,7 +1,7 @@
 # 번동 언리얼 조작 패널 / Beon Unreal controls
 
-- Before `dc6a97d237979978094ecaf27a07bda871beb547` (origin/main)
-- After `971675de0a49b094d4d0d4117354efd17a7b9727` (codex/unreal-beon)
+- Before `74f8eb5c56fefd45fad79c4d59bd367c54640f9e` (origin/main)
+- After `81f545fd25176866d27261714dfdac103260fe55` (codex/unreal-beon)
 
 ## 한국어
 
@@ -16,7 +16,7 @@ The Unreal Slate panel reuses the [reviewed PC preview](../beon-pc/README.md) na
 The comparison renders the C++ control rectangles, colours and strings on the matte with Noto Sans CJK KR. It checks text fit. The separate C++ test covers 240 states across five viewport shapes and all 48 scrub positions. **These images are layout checks. No Unreal game frames were captured here.** Follow the [hardware review](../../../apps/unreal/README.md) to run `evaluate` and inspect 12 in-game captures on a machine with an installed engine, including Slate font fallback, lighting, reflections and banks.
 
 ```sh
-npm run ui:visual -- --before https://github.com/yj-yu/koreaworld-rpg/tree/dc6a97d237979978094ecaf27a07bda871beb547 --after https://github.com/yj-yu/koreaworld-rpg/tree/971675de0a49b094d4d0d4117354efd17a7b9727 --scenario design-principle/unreal-controls.mjs --out design-principle/changes/unreal-controls
+npm run ui:visual -- --before https://github.com/yj-yu/koreaworld-rpg/tree/74f8eb5c56fefd45fad79c4d59bd367c54640f9e --after https://github.com/yj-yu/koreaworld-rpg/tree/81f545fd25176866d27261714dfdac103260fe55 --scenario design-principle/unreal-controls.mjs --out design-principle/changes/unreal-controls
 ```
 
 | 화면 / View | Before | After | Diff |
