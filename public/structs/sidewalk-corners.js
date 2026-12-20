@@ -180,16 +180,62 @@ export function refuges(islands) {
       rim.push([i,j]);
       last=[i,j];
     }
-    const ring=rim.map(a=>a[0]).concat(rim.reverse().map(a=>a[1]));
-    const edge=k=>B.p.slice(k*3,k*3+3);
-    for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
-      const [x,y,z]=edge(ring[j]),[X,Y,Z]=edge(ring[i]);
-      const L=hypot(X-x,Z-z);
-      if(L<.001)continue;
-      const face=(a,h,b,u,v)=>B.v(a,h,b,(Z-z)/L,0,(x-X)/L,TB[7],-1,u,v);
-      B.q(face(x,y,z,1,0),face(X,Y,Z,1,L),
-        face(X,Y-.22,Z,0,L),face(x,y-.22,z,0,0));
+    kerbFaces(rim);
+  }
+}
+
+// Ignore unsupported kerbs in stale or incomplete road tiles. Use the
+// inboard edge to find the adjacent surface in the direction of travel.
+export function supportedPlatforms(hd,nearby,neighbours,dist) {
+  const platforms=hd.survey.platforms.filter(({profile:p})=>{
+    const [x,z,X,Z]=p[p.length>>1],w=hypot(X-x,Z-z);
+    const u=(Z-z)/w,v=(x-X)/w;
+    const along=s=>!s[9] && s[4]>=3.25 && s[5]*u+s[6]*v>.94 &&
+      dist(x,z,s[0],s[1],s[2],s[3])<s[4]+6.5;
+    return nearby(x,z).some(s=>s[8]<=3 && along(s)) || neighbours(x,z).some(along);
+  });
+  return {...hd,survey:{...hd.survey,platforms}};
+}
+
+// The two A4 edges do not have a constant offset. Walk both of them
+// in the direction of the approaching bus. Drop the kerb across the
+// span where a B3 pedestrian band meets the platform. Lifts and ramp
+// lengths are estimates relative to the same terrain as the road.
+export function busPlatforms({survey,crossings}) {
+  for(const {profile,owned} of survey.platforms) {
+    if(!owned)continue;
+    const rim=[];
+    let last,along=0;
+    for(const [x,z,X,Z] of profile) {
+      let ramp=1;
+      for(const [a,b,u,v,w,h] of crossings||[]) {
+        if(w<2.5)continue;
+        const dx=(x+X)*.5-a,dz=(z+Z)*.5-b;
+        if(abs(dx*v-dz*u)>w+3.6)continue;
+        ramp=min(ramp,max(0,(abs(dx*u+dz*v)-h-.5)/1.5));
+      }
+      if(last)along+=hypot(x-last[0],z-last[1]);
+      const lift=TB[5][1]+.045+.085*ramp;
+      const i=B.v(x,ht(x,z)+lift,z,0,1,0,TB[6],1,0,along);
+      const j=B.v(X,ht(X,Z)+lift,Z,0,1,0,TB[6],1,hypot(X-x,Z-z),along);
+      if(last)B.q(i-2,i,j,j-2);
+      rim.push([i,j]);
+      last=[x,z];
     }
+    kerbFaces(rim);
+  }
+}
+
+function kerbFaces(rim) {
+  const ring=rim.map(a=>a[0]).concat(rim.reverse().map(a=>a[1]));
+  const edge=k=>B.p.slice(k*3,k*3+3);
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const [x,y,z]=edge(ring[j]),[X,Y,Z]=edge(ring[i]);
+    const L=hypot(X-x,Z-z);
+    if(L<.001)continue;
+    const face=(a,h,b,u,v)=>B.v(a,h,b,(Z-z)/L,0,(x-X)/L,TB[7],-1,u,v);
+    B.q(face(x,y,z,1,0),face(X,Y,Z,1,L),
+      face(X,Y-.22,Z,0,L),face(x,y-.22,z,0,0));
   }
 }
 

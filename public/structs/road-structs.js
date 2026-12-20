@@ -9,7 +9,7 @@ import { fitPavement } from './pavement.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
-import { reset as swReset, strip, zebra, fitFootway, refuges } from './sidewalk-corners.js';
+import { reset as swReset, strip, zebra, fitFootway, refuges, busPlatforms, supportedPlatforms } from './sidewalk-corners.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -101,11 +101,13 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings, wallPaint;
+  let forks, paint, umyeonNorth, crossings, wallPaint, platforms;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
+    if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
     forks=hd && ways ? forkEdges(hd,ch) : null;
+    platforms=ways && hd?.survey?.platforms?.length ? hd : null;
     swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted,ht) : null;
@@ -140,9 +142,10 @@ export function mk(I, b, h) {
     if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
     if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
+    if(platforms)busPlatforms(platforms);
     for(const strip of forks?.marks?.station?.aprons||[])junctionSurface(B,strip,ranges);
     forks?.reserve?.(B);
-    f.paint=null;
+    platforms=f.paint=null;
     deckStart=B.p.length/3;
   };
   // Replace the transfer list entries along with the painted arrays.

@@ -228,6 +228,25 @@ function busAxis(paths,x,z,ux,uz,expect) {
   return hit;
 }
 
+// Only a separately drawn, measured platform can cover a continuation
+// below a footway. Its inboard kerb must be alongside this 501 pair.
+function platformAt(platforms,x,z,ux,uz) {
+  if(!platforms)return false;
+  for(const {profile} of platforms)for(let i=1;i<profile.length;i++) {
+    const [a,b]=profile[i-1],[X,Z]=profile[i];
+    const u=X-a,v=Z-b,dot=u*ux+v*uz;
+    if(dot*dot<.92*(u*u+v*v) || !dot)continue;
+    const t=((x-a)*ux+(z-b)*uz)/dot;
+    // A rounded nose can end several samples before the clearance
+    // of the next stored section changes. Only continue the adjacent
+    // carriageway where the two measured 501s still agree.
+    if(max(0,-t,t-1)*abs(dot)>7)continue;
+    const offset=((b-z)*u-(a-x)*v)/Math.hypot(u,v);
+    if(offset>=2.65 && offset<5.5)return true;
+  }
+  return false;
+}
+
 // Yellow 501 features end on either side of a zebra, while the asphalt
 // continues under it. Only bridge a short gap on the same two roads,
 // with a B3 band spanning the measured axis. HD clearance still masks
@@ -444,7 +463,9 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
             busAxis(bus,x+nx*ac,z+nz*ac,ux,uz,centre.shift);
           // The OSM width can omit both dedicated lanes. Require a
           // measured, unobstructed route from each edge to the 501.
-          const joined=axis && abs(axis.shift)<=4 && abs(axis.shift)-base<=min(5.6,axis.clearance);
+          const need=axis && abs(axis.shift)-base;
+          const joined=axis && abs(axis.shift)<=4 && (need<=axis.clearance ||
+            need<=7.6 && platformAt(hd.survey.platforms,x+nx*(ac+axis.shift),z+nz*(ac+axis.shift),ux,uz));
           // Neighbour strips carry no traffic flags. Require the two
           // surveyed sides before accepting a cross-tile continuation.
           if(foreign && !centre?.confirmed)continue;

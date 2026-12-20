@@ -630,7 +630,32 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
   const {survey}=await hdChunk({tx:-8,tz:2});
   const pair=survey.medians.find(p=>Math.hypot(p[2]+3971,p[3]-1111)<4);
   assert.ok(pair && pair.clearance>5);
-  checkBus(pair,[await build(-8,2)],-3956,-3916);
+  const road=await build(-8,2);
+  checkBus(pair,[road],-3956,-3916);
+  // The westbound platform includes a lowered edge at the paired
+  // crossing. Both directions keep their centre through the platform
+  // taper, including the far nose where the road narrows again.
+  const p=survey.platforms.find(s=>s.owned && s.profile[0][0]<-3780).profile;
+  const g=new BufferGeometry(),mesh=new Mesh(g);
+  g.setAttribute('position',new BufferAttribute(road.pos,3));
+  g.setIndex(new BufferAttribute(road.idx,1));
+  let high=0,low=0;
+  for(let i=1;i<p.length-1;i+=2) {
+    const [x,z,X,Z]=p[i];
+    const at=(x,z)=>new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0)).intersectObject(mesh);
+    const hits=at((x+X)/2,(z+Z)/2);
+    const top=hits.find(h=>road.detail[h.face.a]===1),base=hits.find(h=>road.detail[h.face.a]>=10);
+    assert.ok(top && base,'platform over continuous pavement '+i);
+    const lift=top.point.y-base.point.y;
+    if(lift>.09)high++;
+    if(lift<.08)low++;
+    assert.ok(lift>.005 && lift<.23,'kerb height '+[i,lift]);
+  }
+  assert.ok(low>=2 && high>=17,'dropped kerb at the platform crossing');
+  g.dispose();
+  mesh.material.dispose();
+  const west=survey.medians.find(p=>Math.hypot(p[2]+3799,p[3]-1187)<2);
+  checkBus(west,[road],-3845,-3806);
 }
 // A double zebra west of Gwanghwamun. Both yellow lines and the blue
 // line must stop. Asphalt must continue through the gap in the 501s.
