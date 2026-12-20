@@ -82,8 +82,11 @@ globalThis.__game = { hour: 13, weekday: 3 };
 for (let k = 0; k < 120; k++) { frame(); if (k % 10 === 0) await new Promise(r => setTimeout(r, 5)); }
 // 1) the regional graph's edges round the junction carry the zone weight
 const KE = T.graph.edges.filter(e => e.kr && !e.dead), inZ = KE.filter(e => e.jw >= 0.99), outZ = KE.filter(e => Math.hypot(e.mx - X, e.mz - Z) > 1200);
-assert.ok(inZ.length >= 20 && outZ.length && outZ.every(e => !e.jw), `zone edges ${inZ.length}, none far away`);
-console.log(`[PASS] 1. ${inZ.length} regional edges in the Seomyeon zone, ${outZ.length} beyond 1.2 km unflagged`);
+// Ramp merges carry their own weight even beyond the junction zone.
+const merges = new Set(KE.filter(e => e.jr).map(e => e.v));
+const rampWeight = e => e.jw === RX.RAMP_JW && (e.jr || e.c === 1 && e.w >= RX.RAMP_MAIN_W && (merges.has(e.u) || merges.has(e.v)));
+assert.ok(inZ.length >= 20 && outZ.length && outZ.every(e => !e.jw || rampWeight(e)), 'no junction congestion leaks beyond the zone');
+console.log('[PASS] 1. Seomyeon congestion stays local apart from weighted ramps and merges');
 // 2) traffic in the zone by hour: mean speed of cars on full-zone edges, cars standing (queues), and the fastest car there
 const inside = a => a.active && !a.isBus && !a.hw && !a.police && !a.emg && a.edge?.jw >= 0.99;
 const res = {};
