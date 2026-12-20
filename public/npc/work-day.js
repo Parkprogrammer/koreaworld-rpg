@@ -97,5 +97,7 @@ export function varyDay(plan, n) {
   if (t < 24) out.push([t, 24, 'home_rest', 'home', 1, 1, 'home_rest']);
   // 저녁을 거른 하루(늦게 끝나 잘린 경우)는 퇴근 직후 집에서 30분
   if (!ate && me < 22) { const k = ci + 1, r = out[k]; if (r && r[1] - r[0] > .6) { out.splice(k, 0, [r[0], r[0] + .5, 'dinner_local', 'home', 1, 1, 'meal_home']); r[0] += .5; } }
+  // 출근 시각을 옮기다 잘려 30분이 안 되게 남은 나들이(카페, 운동, 산책 등)는 집에 있는 것으로 한다 (오가는 시간보다 짧다, 단순화)
+  for (const r of out) if (r[1] - r[0] < .45 && r[1] - r[0] >= .01 && !/^(?:home_rest|commute_transit|work_focus)$/.test(r[2]) && !MEAL.test(r[2])) Object.assign(r, { 2: 'home_rest', 3: 'home', 4: 1, 5: 1, 6: 'home_rest' });
   return tidy(out);
 }

@@ -147,6 +147,22 @@ function bake(n, rest = false) {
     if (act === 'home_rest' && HOME_MEAL.some(([a, b]) => h >= a && h < b)) need.h = Math.min(1, need.h + .3); // 집밥
     slots.push([h, act, why]);
   }
+  // 최소 길이(ACT.min)보다 짧게 끝난 집 밖 활동: 뒤나 앞의 빈 집 시간으로 최소 길이까지 늘이고, 자리가 없으면 나가지 않은 것으로 한다.
+  //   끼니 시간대나 출근에 밀려 15분짜리 카페, 공원, 산행이 평일 16건, 쉬는 날 17건 있었다 (오가는 시간보다 짧다).
+  //   고정한 이야기 칸(PIN)은 그대로 둔다. 난수 순서와 다른 칸은 바뀌지 않는다.
+  const pinned = h => pins.some(([a, b]) => h >= a && h < b), spare = k => slots[k] && slots[k][1] === 'home_rest' && slots[k][2] === 'free' && !pinned(slots[k][0]);
+  for (let i = 0; i < slots.length;) {
+    let j = i; while (j < slots.length && slots[j][1] === slots[i][1] && slots[j][2] === slots[i][2]) j++;
+    const act = slots[i][1], A = ACT[act];
+    if (slots[i][2] === 'free' && A && act !== 'home_rest' && (j - i) * STEP < A.min - .01 && !pinned(slots[i][0])) {
+      const need = Math.round(A.min / STEP) - (j - i), inWin = k => A.win.some(([a, b]) => slots[k][0] >= a && slots[k][0] + STEP <= b + .01);
+      let f = 0; while (f < need && spare(j + f) && inWin(j + f)) f++;
+      let g = 0; while (f + g < need && spare(i - 1 - g) && inWin(i - 1 - g)) g++;
+      if (f + g >= need) { for (let k = 0; k < f; k++) slots[j + k][1] = act; for (let k = 1; k <= g; k++) slots[i - k][1] = act; j += f; }
+      else for (let k = i; k < j; k++) slots[k][1] = 'home_rest';
+    }
+    i = j;
+  }
   // 같은 행동의 연속 칸을 블록으로 합친다.
   const rows = [];
   for (const [h, act, why] of slots) {
