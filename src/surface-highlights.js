@@ -1,3 +1,4 @@
+import { CanvasTexture } from './three-ns.js';
 import { officeInterior } from './window-interior.js';
 import { seoulHour } from './session-time.js';
 
@@ -351,6 +352,108 @@ float handDistance(vec2 p, float turns, float radius) {
 
 // Local x,z coordinates of the trail lanterns and entrance lights. One
 // shared program keeps the relief visible after dark without point lights.
+// Entry beam Z, lantern offset from the axis, lecture hall Z, painted brackets.
+const seowonPorches = {
+  'hamyang-namgyeseowon': [13.55,3.38,3,0],
+  'gyeongju-oksanseowon': [7.65,1.86,-.5,0],
+  'jangseong-piramseowon': [14.45,3.9,3.1,1],
+  'jeongeup-museongseowon': [12.85,3.77,4.05,0],
+};
+
+// Plaque centres are .81 m below the eaves. Read the boards right to left.
+const seowonTablets = {
+  'namgye_panel': [4.29,'樓詠風'],
+  'oksan_panel': [4.07,'樓邊無'],
+  'piram_panel': [4.39,'樓然廓'],
+  'museong_panel': [4.27,'樓歌絃'],
+};
+
+function seowonFinish(m, porch) {
+  const tablet = seowonTablets[m.name];
+  let ink = null;
+  if (tablet && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width=256;
+    canvas.height=64;
+    const ctx=canvas.getContext('2d');
+    ctx.font='bold 55px "Noto Serif CJK KR",serif';
+    ctx.fillStyle='#fff';
+    ctx.textAlign='center';
+    ctx.fillText(tablet[1],128,52);
+    ink = new CanvasTexture(canvas);
+    m.addEventListener('dispose',()=>ink.dispose());
+  }
+  m.userData.receiveShadow = true;
+  const paper = m.name.endsWith('_glow');
+  if (!paper) m.emissive.setRGB(.68,.44,.23);
+  m.customProgramCacheKey = () => paper ? 'seowon-paper' : 'seowon-timber';
+  m.onBeforeCompile = shader => {
+    const varying = 'varying vec3 vAcademy;\nvarying vec3 vFace;\n';
+    const begin = '#include <begin_vertex>';
+    const hook = '#include <emissivemap_fragment>';
+    if (!paper) {
+      shader.uniforms.uInk = { value: ink };
+      shader.uniforms.uTabletY = { value: tablet[0] };
+    }
+    shader.uniforms.uPorch = { value: porch };
+    shader.vertexShader = varying + shader.vertexShader.replace(begin, begin + `
+      vAcademy = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
+      vFace = normal;
+    `);
+    shader.fragmentShader = varying + 'uniform vec4 uPorch;\n' +
+      (paper ? '' : 'uniform sampler2D uInk;\nuniform float uTabletY;\n') + shader.fragmentShader.replace(hook,hook + `
+      vec3 p = vAcademy;
+      vec3 side = abs(vFace);
+      float u = side.x > side.z ? p.z : p.x;
+      float detail = 1. - smoothstep(.045,.24,fwidth(u));
+    ` + (paper ? `
+      vec2 bars = abs(fract(vec2(u*6.,p.y*5.))-.5);
+      float frame = smoothstep(.36,.49,max(bars.x,bars.y));
+      float stile = smoothstep(.44,.49,abs(fract(u*1.5)-.5));
+      float grid = mix(.8,1.-.94*max(frame,stile),detail);
+      diffuseColor.rgb *= grid;
+      totalEmissiveRadiance *= vec3(.83,.66,.44) * grid * (.83+.17*cos(u*1.5));
+    ` : `
+      vec3 tint = diffuseColor.rgb;
+      float bay = length(vec2(abs(p.x)-uPorch.y,p.z-uPorch.x));
+      float porch = 1. - smoothstep(.5,5.8,length(vec2(bay,p.y-4.)));
+      float hall = (1.-smoothstep(.2,5.,abs(p.z-uPorch.z))) * (1.-smoothstep(6.,11.,abs(p.x)));
+      float court = 1.-smoothstep(.5,5.,abs(p.x));
+      if (tint.b > tint.r+.009 && p.y>1.) {
+        float tile = .5+.5*cos(u*23.);
+        float roll = .68+tile*tile*1.34+.42*step(.94,tile);
+        diffuseColor.rgb *= mix(1.15,roll*(.69+.31*smoothstep(.01,.19,fract(p.y*5.))),detail);
+      } else if (p.y>2.8 && side.y>.5 && tint.r>tint.b+.03) {
+        float pole = smoothstep(.27,.4,abs(fract(u*3.12)-.5));
+        vec3 plaster = mix(vec3(.33,.26,.17),vec3(.08,.29,.22),uPorch.w);
+        diffuseColor.rgb = mix(tint,plaster,pole*detail);
+      } else if (p.y>0. && p.y<1.65 && side.y<.2 && tint.b>.25) {
+        float course = floor(p.y*4.);
+        vec2 joint = abs(fract(vec2(u*1.75+.5*course,p.y*4.))-.5);
+        float gap = smoothstep(.40,.49,max(joint.x,joint.y)+.033*sin(u*42.+p.y*15.));
+        diffuseColor.rgb *= .54+.38*gap+.065*cos(floor(u*1.75+.5*course)*17.+course);
+      } else if (tint.r>tint.b+.046 && p.y>.23) {
+        float fibre = p.y>2.1 && p.y<2.6 ? p.y+.003*cos(u*5.) : u;
+        diffuseColor.rgb *= 1.+detail*.09*sin(fibre*94.+sin(3.5*p.y+u*19.));
+        if (uPorch.w>.5 && p.z>12. && p.y>4.45 && side.y<.25) {
+          float edge = abs(fract(p.y*4. + .1*cos(u*9.))-.5);
+          float petal = .5+.5*cos(16.*u+sin(p.y*56.));
+          diffuseColor.rgb = mix(vec3(.025,.16,.13),vec3(.49,.12,.046),smoothstep(.22,.28,edge));
+          diffuseColor.rgb += vec3(.4,.25,.07)*smoothstep(.36,.42,edge)*petal;
+        }
+      }
+      float overhang = smoothstep(1.,4.7,p.y)*(1.-smoothstep(4.7,5.4,p.y));
+      diffuseColor.rgb *= 1.-.32*overhang*step( .1,tint.r);
+      vec2 uv = vec2(p.x/2.16,(p.y-uTabletY)/.68)+.5;
+      if (abs(p.z-uPorch.x-.19)<.003 && all(lessThan(abs(uv-.5),vec2(.501)))) {
+        diffuseColor.rgb = mix(tint,vec3(.98,.78,.42),texture2D(uInk,uv).a);
+      }
+      float light = .115 + 1.14*porch + .57*hall + .21*court;
+      totalEmissiveRadiance *= diffuseColor.rgb * light * (1.-.7*smoothstep(4.5,7.8,p.y));
+    `));
+  };
+}
+
 const ridgeLamps = {
   'goryeong-jisan-tumuli': [-6.6,4.4, 2.6,3.2, 9.8,2.8, -2,12.2],
   'haman-marisan-tumuli': [-5.6,3.6, 2.4,3.4, -15.2,5.2, 13.8,10.4],
@@ -402,6 +505,7 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (seowonPorches[id] && (seowonTablets[m.name] || m.name.endsWith('_glow'))) return seowonFinish(m,seowonPorches[id]);
   if (ridgeLamps[id] && m.name.endsWith('_panel')) return lightRidge(m, ridgeLamps[id]);
   if (id === 'andong-byeongsanseowon-mandaeru' && m.name === 'mandaeru_panel') {
     m.userData.receiveShadow = true;

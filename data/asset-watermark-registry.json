@@ -12561,17 +12561,31 @@
     {
       "path": "models/heroes/gyeongju-oksanseowon.glb",
       "watermarkId": "models/heroes/gyeongju-oksanseowon.glb",
-      "sha256": "7bfa817706a7de1941cefcc883ef93877cfb743b6cda70eda2e2c80f0f9dfc9e",
-      "bytes": 101328,
+      "sha256": "c42fec2bc816dfac01f999b623cdf1ebd5e2e3215eb8173871e793cc68ef3d71",
+      "bytes": 86588,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1774,
-      "matchedBits": 1774,
-      "matchRate": 1,
-      "zScore": 42.1189,
-      "tris": 2274
+      "geomBits": 1912,
+      "matchedBits": 1905,
+      "matchRate": 0.996339,
+      "zScore": 43.4062,
+      "tris": 2338,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/gyeongju-old-bulguksa-station.glb",
@@ -12968,17 +12982,31 @@
     {
       "path": "models/heroes/hamyang-namgyeseowon.glb",
       "watermarkId": "models/heroes/hamyang-namgyeseowon.glb",
-      "sha256": "0cfd24f1c79fc32adb872c66de07b820060b3e036089657b6a2413e89ccbf8f2",
-      "bytes": 100056,
+      "sha256": "679475ba65358896cb326d6ab767fd185015dcf0ca546a07bb0044f4f39c3792",
+      "bytes": 86072,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1724,
-      "matchedBits": 1724,
-      "matchRate": 1,
-      "zScore": 41.5211,
-      "tris": 2242
+      "geomBits": 1852,
+      "matchedBits": 1838,
+      "matchRate": 0.992441,
+      "zScore": 42.3842,
+      "tris": 2320,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/hamyang-seungansa-pagoda.glb",
@@ -15701,17 +15729,31 @@
     {
       "path": "models/heroes/jangseong-piramseowon.glb",
       "watermarkId": "models/heroes/jangseong-piramseowon.glb",
-      "sha256": "ee1dc6b81ccdb6ef76210f7c75750892c6a9f8f50a45f4f3a9c76b42f9e90631",
-      "bytes": 99548,
+      "sha256": "08b47576f1eb2907908a57d10d343d28207853c44f5d60836d00cd1172875a0c",
+      "bytes": 85972,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1750,
-      "matchedBits": 1750,
-      "matchRate": 1,
-      "zScore": 41.833,
-      "tris": 2234
+      "geomBits": 1878,
+      "matchedBits": 1870,
+      "matchRate": 0.99574,
+      "zScore": 42.9667,
+      "tris": 2320,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/jangsu-yangaktap.glb",
@@ -16016,17 +16058,31 @@
     {
       "path": "models/heroes/jeongeup-museongseowon.glb",
       "watermarkId": "models/heroes/jeongeup-museongseowon.glb",
-      "sha256": "8e733aee36449a272afdb97dd1ea64b6b54a6a4501c838f939930774b15fe7f0",
-      "bytes": 76328,
+      "sha256": "9636bb34cc8e6ca84575ee1678eec8bfb5d436ee370c527014625494af51221d",
+      "bytes": 79304,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1370,
-      "matchedBits": 1370,
-      "matchRate": 1,
-      "zScore": 37.0135,
-      "tris": 1772
+      "geomBits": 1764,
+      "matchedBits": 1755,
+      "matchRate": 0.994898,
+      "zScore": 41.5714,
+      "tris": 2188,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/jeongseon-auraji-station.glb",
