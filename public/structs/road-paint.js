@@ -1,6 +1,6 @@
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {taperLoss} from '../traffic-ext/carriageway.js';
-import {STATIONS} from './station-paint.js';
+import {STATIONS,SAMSEONG} from './station-paint.js';
 
 // A directed motorway uses 3.4 m lanes. Keep the through dividers
 // parallel as an outside lane opens up. Both edges of the pavement move
@@ -88,6 +88,21 @@ export function neighbourCrossings(at,dist) {
       d=Math.min(d,dist(x,z,s[0],s[1],s[2],s[3])-s[4]-1.5);
     return d;
   };
+}
+
+// Fit the 2020 Samseong movement endpoints to the current approaches.
+// The later diversion has different stop lines and crosses the original
+// zebras. Keep separate survey versions out of the same intersection.
+function samseong(hd,{stops,crossings,bars}) {
+  // Preserve HDR1 row numbers. The ASEM crossing fit shares the west tile.
+  hd.crossings=hd.crossings.map((p,i)=>crossings.includes(i)?null:p);
+  hd.stops=hd.stops.map((p,i)=>stops.includes(i)?null:p).concat(bars);
+  const outside=([x,z,X,Z])=>Math.hypot(x+X-15030,z+Z-12788)>106;
+  if(hd.border)hd.border=hd.border.filter(p=>p.length!==4 || outside(p));
+  const other=(hd.survey?.paths||[]).filter(p=>outside([p[1],p[2],p.at(-2),p.at(-1)]));
+  hd.survey={...hd.survey,paths:other.concat(SAMSEONG)};
+  if(hd.city)hd.city=hd.city.filter(outside);
+  if(hd.lanes)hd.lanes=hd.lanes.filter(outside);
 }
 
 // ASEM Tower crossing during the Yeongdong-daero works. On the two
@@ -190,7 +205,10 @@ export function forkEdges(hd,ch) {
   // Keep the national records unchanged for traffic. If a road, crossing
   // or stop has moved, the extra station fit automatically falls away.
   let marks=workZone(ch,hd);
-  if(station && hd && stationSignature(ch,hd)===station.sig)marks={...(marks||hd),station};
+  if(station && hd && stationSignature(ch,hd)===station.sig) {
+    marks={...(marks||hd),station};
+    if(station.works)samseong(marks,station.works);
+  }
   return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks};
 }
 

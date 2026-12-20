@@ -544,8 +544,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const ratio = area/(4*hw*hdp);
     if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
       planarStripe(start,startI,x,z,ux,uz,hw,hdp);
+    const fittedStop=stop && hd.station?.works?.bars.some(([a,b,c,d])=>abs(a+c-2*x)+abs(b+d-2*z)<.05);
     if (invalid || ratio<(pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
-        (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2) && ratio<(pending?3.01:2.01) &&
+        (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2) && ratio<(pending || fittedStop?3.01:2.01) &&
           sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6))) {
       rewind(start,startI);
       return false;
@@ -665,6 +666,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     // Internal junction links must not each grow a second zebra. Only
     // retire the estimates after the entire measured perimeter is present.
+    if(count===walks.length && hd.station.works)
+      clearJunction(road,deckStart,hd.station.works.bounds.map(([x,z,u,v,w])=>({x,z,u,v,w})));
     if(count===walks.length && hd.station.junction) {
       const [x,z,r]=hd.station.junction;
       for(const pad of pads)if(pad.len>3.61 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<r)retire(pad);

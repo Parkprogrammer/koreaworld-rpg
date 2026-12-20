@@ -10,7 +10,7 @@ import { compileMedian, compileSplit, compileCorridor, compileApproach } from '.
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
-import { STATIONS } from '../public/structs/station-paint.js';
+import { STATIONS, SAMSEONG } from '../public/structs/station-paint.js';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
@@ -396,6 +396,11 @@ const pair=[r([40,100,160,100],2,20),r([160,82,40,82],2,20)];
 const median=street(pair).road;
 const shift=(m,z)=>(row(m,100,z,1601).paint>>17)-1;
 for(const z of [82,100])assert.equal(shift(median,z),20);
+// The wide pair east of Samseong overlaps by more than eight metres.
+const arterial=street([pair[0],r([160,88.5,40,88.5],2,20)]).road;
+for(const z of [88.5,100])assert.equal(shift(arterial,z),85);
+const stacked=street([pair[0],r([160,92,40,92],2,20)]).road;
+assert.equal(shift(stacked,100),-1);
 const tilted=street([pair[0],r([160,83,40,81],2,20)]).road;
 assert.equal(shift(tilted,100),20);
 const measured=street(pair,{lanes:[[60,91.2,140,91.2,501,111],[140,91.6,60,91.6,501,111]]}).road;
@@ -487,6 +492,7 @@ function liveWalks(road) {
   return result.value;
 }
 const gangnam=await build(8,15);
+const samseong=[];
 // Check both bands as the pedestrian code sees them. A closed junction
 // must not keep extra estimated crossings from its short internal ways.
 for(const [key,fit] of Object.entries(STATIONS)) {
@@ -499,7 +505,20 @@ for(const [key,fit] of Object.entries(STATIONS)) {
     assert.ok(bar && Math.abs(bar.w-w)<.01 && Math.abs(bar.ux*v-bar.uz*u)>.995,'city crossing '+[x,z,t]);
   }
   for(const [x,z] of fit.duplicates||[])assert.ok(!at(x,z),'no duplicate at '+[x,z]);
-  if(fit.junction) {
+  if(fit.works) {
+    const g=new BufferGeometry();
+    g.setAttribute('position',new BufferAttribute(road.pos,3));
+    g.setAttribute('uv',new BufferAttribute(road.uv,2));
+    g.setIndex(new BufferAttribute(road.idx,1));
+    const mesh=new Mesh(g);
+    mesh.userData.detail=road.detail;
+    samseong.push(mesh);
+    const central=paths.filter(p=>Math.hypot(p.x-7515,p.z-6394)<55);
+    assert.equal(central.length,fit.walks.length*2,'only the Samseong perimeter on '+key);
+    for(const [x,z,X,Z] of fit.works.bars)
+      assert.ok(road.detail.some((d,i)=>d===3 && Math.hypot(road.pos[3*i]-x,road.pos[3*i+2]-z)<.5),
+        'Samseong stop bar '+[x,z,X,Z]);
+  } else if(fit.junction) {
     const [x,z,r]=fit.junction;
     assert.equal(paths.filter(p=>Math.hypot(p.x-x,p.z-z)<r).length,20,'Jamsil perimeter');
     const g=new BufferGeometry();
@@ -519,6 +538,28 @@ for(const [key,fit] of Object.entries(STATIONS)) {
       (Math.floor(-4*road.col[3*i])&64) && Math.hypot(road.pos[3*i]-(x+X)/2,road.pos[3*i+2]-(z+Z)/2)<4),
     'white U-turn line '+key);
   }
+}
+// Both tiles clip the same movement to their own surfaces. Probe the
+// combined result, including the section over the central road opening.
+assert.equal(SAMSEONG.length,20);
+for(const line of SAMSEONG) {
+  let len=0,painted=0;
+  for(let i=3;i<line.length;i+=2) {
+    const [x,z,X,Z]=line.slice(i-2,i+2),n=Math.ceil(Math.hypot(X-x,Z-z)/3);
+    for(let j=0;j<n;j++) {
+      const t=(j+.5)/n,p=new Vector3(x+t*(X-x),200,z+t*(Z-z));
+      const hits=new Raycaster(p,new Vector3(0,-1,0)).intersectObjects(samseong);
+      const kind=h=>h.object.userData.detail[h.face.a];
+      assert.ok(hits.some(h=>kind(h)>=10) && !hits.some(h=>kind(h)===2),'Samseong clearance');
+      if(hits.some(h=>kind(h)===4 && h.uv.x>=1.99))painted++;
+      len++;
+    }
+  }
+  assert.ok(painted>=len*.9,'continuous Samseong path '+line.slice(1,3));
+}
+for(const mesh of samseong) {
+  mesh.geometry.dispose();
+  mesh.material.dispose();
 }
 {
   const {pos,detail}=gangnam;

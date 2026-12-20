@@ -380,7 +380,11 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
           const wide=urban && (!o || o.f<=10);
           const small=narrow || s[4]<(fitted?6.2:6.5) || r.c===4;
           if(small && (!wide || overlap>min(hw,s[4])*.62))continue;
-          if(overlap<0 || overlap>(wide?min(8,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
+          // A four-lane arterial can overlap its opposite by more than
+          // eight metres on a turn approach. Keep the pairing through
+          // the width change while both axes are outside the other strip.
+          const shared=max(8,min(9.6,.92*min(hw,s[4])));
+          if(overlap<0 || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
           const along=(X-gap*nx)*s[5]+(Z-gap*nz)*s[6];
           const beyond=max(0,-along,along-hypot(s[2]-s[0],s[3]-s[1]));
           if(beyond>(wide?4:2) || beyond>=best)continue;
