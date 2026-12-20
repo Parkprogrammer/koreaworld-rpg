@@ -17,14 +17,15 @@ const NAMES = {
 export const GIVEN = { f: Object.keys(NAMES.f), m: Object.keys(NAMES.m) };
 // 외국인 주민: 지방 시민 묶음은 서울 시민(모두 한국인)을 바꿔 써서 외국인이 한 명도 없었다. 2025 인구주택총조사(등록센서스) 표 16 시도별 외국인 수를
 //   표 5 시도 인구로 나눈 비율(%, 전국 4.1)만큼, 20~59세 시민 가운데 FOREIGN_K배(외국인은 일할 나이가 많음: 30대가 가장 큼, 배율은 추정) 몫을 외국인으로 둔다.
-//   국적은 표 15 2025 상위 넷(한국계 중국 535, 베트남 318, 중국 221, 태국 159 천명)의 비로 고르고 나머지 국적(약 876천명)도 이 넷에 나눔(단순화, 추정).
+//   국적은 표 15 2025 상위 아홉(한국계 중국 535, 베트남 318, 중국 221, 태국 159, 우즈베키스탄 91, 네팔 84, 캄보디아 68, 인도네시아 63, 필리핀 60 천명)의
+//   비로 고르고 나머지 국적(미얀마 57 등)도 이 아홉에 나눔(단순화, 추정).
 //   한국계 중국인은 한국식 이름 그대로. 이름은 흔한 이름을 한글로 적은 것(실제 인물 아님)
 export const FOREIGN_SIDO = { 서울: 4.0, 부산: 2.1, 대구: 2.0, 인천: 4.2, 광주: 2.6, 대전: 2.2, 울산: 3.3, 세종: 2.0, 경기: 4.9, 강원: 2.6, 충북: 5.0, 충남: 6.5, 전북: 3.5, 전남: 4.4, 경북: 4.3, 경남: 4.2, 제주: 4.5 };
 export const FOREIGN_AGE = [20, 59], FOREIGN_K = 1.45;
-export const FOREIGN_NAT = [['중국(한국계)', 535], ['베트남', 318], ['중국', 221], ['태국', 159]];
-const FN_SUR = { 베트남: { 응우옌: 1, 호앙: 1, 부이: 1 }, 중국: { 왕: 1, 장: 1, 류: 1, 천: 1 }, 태국: { 분미: 1, 시리: 1, 통디: 1, 차이윳: 1 } }; /* 이름 조각은 객체 키(i18n 사전 추출에서 빠짐) */
+export const FOREIGN_NAT = [['중국(한국계)', 535], ['베트남', 318], ['중국', 221], ['태국', 159], ['우즈베키스탄', 91], ['네팔', 84], ['캄보디아', 68], ['인도네시아', 63], ['필리핀', 60]];
+const FN_SUR = { 베트남: { 응우옌: 1, 호앙: 1, 부이: 1 }, 중국: { 왕: 1, 장: 1, 류: 1, 천: 1 }, 태국: { 분미: 1, 시리: 1, 통디: 1, 차이윳: 1 }, 우즈베키스탄: { 카리모프: 1, 유수포프: 1, 라히모프: 1 }, 네팔: { 구룽: 1, 타파: 1, 라이: 1 }, 캄보디아: { 속: 1, 찬: 1, 킴: 1 }, 인도네시아: { 산토소: 1, 위자야: 1, 사푸트라: 1 }, 필리핀: { 산토스: 1, 레예스: 1, 크루스: 1 } }; /* 이름 조각은 객체 키(i18n 사전 추출에서 빠짐) */
 // 외국인 이름은 성과 이름을 짝지은 전체를 en.json에 로마자로 넣어 둠(응우옌 마이 Nguyen Mai: 한글 소리대로 읽으면 Eunguyen이 되고, 조각만 넣으면 쉼표로 나뉨)
-const FN_GIVEN = { 베트남: { f: { 마이: 1, 흐엉: 1, 투이: 1, 프엉: 1, 타오: 1 }, m: { 뚜언: 1, 즈엉: 1, 하이: 1, 꽝민: 1, 반남: 1 } }, 중국: { f: { 메이: 1, 팅팅: 1, 징: 1 }, m: { 웨이: 1, 하오: 1, 밍: 1 } }, 태국: { f: { 니라: 1, 쑤다: 1, 아라야: 1 }, m: { 솜차이: 1, 아논: 1, 쏨삭: 1 } } };
+const FN_GIVEN = { 베트남: { f: { 마이: 1, 흐엉: 1, 투이: 1, 프엉: 1, 타오: 1 }, m: { 뚜언: 1, 즈엉: 1, 하이: 1, 꽝민: 1, 반남: 1 } }, 중국: { f: { 메이: 1, 팅팅: 1, 징: 1 }, m: { 웨이: 1, 하오: 1, 밍: 1 } }, 태국: { f: { 니라: 1, 쑤다: 1, 아라야: 1 }, m: { 솜차이: 1, 아논: 1, 쏨삭: 1 } }, 우즈베키스탄: { f: { 딜노자: 1, 말리카: 1, 니고라: 1 }, m: { 아지즈: 1, 자수르: 1, 루스탐: 1 } }, 네팔: { f: { 시타: 1, 수니타: 1, 아니타: 1 }, m: { 람: 1, 수닐: 1, 비샬: 1 } }, 캄보디아: { f: { 스레이몸: 1, 소피아: 1, 차냐: 1 }, m: { 다라: 1, 비사: 1, 소피악: 1 } }, 인도네시아: { f: { 시티: 1, 데위: 1, 푸트리: 1 }, m: { 아궁: 1, 부디: 1, 리즈키: 1 } }, 필리핀: { f: { 마리아: 1, 조이: 1, 크리스틴: 1 }, m: { 마크: 1, 존: 1, 호세: 1 } } };
 export const FN = Object.fromEntries(Object.keys(FN_SUR).map(k => [k, { sur: Object.keys(FN_SUR[k]), f: Object.keys(FN_GIVEN[k].f), m: Object.keys(FN_GIVEN[k].m) }]));
 export function foreignOf(sido, age, u, v) {
   const r = FOREIGN_SIDO[sido]; if (!r || !(age >= FOREIGN_AGE[0] && age <= FOREIGN_AGE[1]) || u >= r * FOREIGN_K / 100) return null;
@@ -36,10 +37,12 @@ export function foreignOf(sido, age, u, v) {
 //   사업, 개인, 공공서비스업 13.4 %. 나머지(농림어업, 건설 등 21.3)는 원래 일 그대로(농사는 위 farmShare가 고름). 직업 이름은 그 산업의 흔한 일(추정)
 export const FOREIGN_JOBS = [['공장 생산 단순 종사원', 44.9], ['음식 서비스 종사원', 20.4], ['건물 청소원', 13.4]];
 export function foreignJob(u) { let w = u * 100; for (const [k, p] of FOREIGN_JOBS) { if (w < p) return k; w -= p; } return null; }
-// 베트남은 성 이름(띄어 씀), 중국은 성이름 붙여, 태국은 이름 성
+// 베트남, 캄보디아는 성 이름(띄어 씀), 중국은 성이름 붙여, 그 밖은 이름 성. 우즈베키스탄 여자 성은 -오프 대신 -오바(카리모프 > 카리모바)
+export const FN_ORDER = { 베트남: 'sg', 캄보디아: 'sg', 중국: 'cn' };
 export function foreignName(nat, sx, h) {
-  const F = FN[nat], g = F[sx][(h >>> 5) % F[sx].length], s = F.sur[h % F.sur.length];
-  return nat === '중국' ? s + g : nat === '태국' ? g + ' ' + s : s + ' ' + g;
+  const F = FN[nat], g = F[sx][(h >>> 5) % F[sx].length]; let s = F.sur[h % F.sur.length];
+  if (nat === '우즈베키스탄' && sx === 'f') s = s.replace(/프$/, '바');
+  const o = FN_ORDER[nat]; return o === 'cn' ? s + g : o === 'sg' ? s + ' ' + g : g + ' ' + s;
 }
 // 서울 이야기(이름이 든 글): 지방 시민에게서 빼는 칸. 취미 칸(templates.json pf)은 따로 다시 씀
 export const SEOUL_TEXT = ['persona', 'professional_persona', 'family_persona', 'cultural_background', 'skills_and_expertise', 'career_goals_and_ambitions', 'sports_persona', 'arts_persona', 'culinary_persona', 'travel_persona', 'hobbies_and_interests'];
