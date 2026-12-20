@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { crossingKey } from '../public/traffic-ext/crossing-paint.js';
+import { crossingKey, diagonalPads } from '../public/traffic-ext/crossing-paint.js';
+import { diagonalArms } from '../scripts/lib/diagonal-arms.mjs';
 import { paintedCrossings } from '../public/npc/crosswalk.js';
-import { DIAGONALS } from '../public/structs/station-paint.js';
+import { DIAGONALS, STATIONS } from '../public/structs/station-paint.js';
 import { forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
@@ -375,6 +376,32 @@ assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
   }
   assert.equal(Object.values(DIAGONALS).flat().length,134);
 }
+{
+  const land={x:0,z:0,u:1,v:0,w:8,h:2,lo:0,hi:.1,ref:true};
+  const pairs=[[land,{...land,u:0,v:1}]];
+  const pad={i:0,x:0,z:4,dx:0,dz:1,hw:4,len:7,y:.05,dy:0};
+  const bar={...land,ref:false,w:4,x:0,z:12,u:0,v:1};
+  const count=(p,bands)=>{
+    let n=0;
+    diagonalPads(pairs,bands,[p],new Set(),()=>n++);
+    return n;
+  };
+  assert.equal(count(pad,[]),0);
+  assert.equal(count(pad,[bar]),1);
+  assert.equal(count(pad,[{...bar,z:-5}]),0);
+  assert.equal(count(pad,[{...bar,lo:2,hi:2.1}]),0);
+  assert.equal(count({...pad,len:3.6},[bar]),0);
+  const centre={...pad,len:3.6,z:-1.8};
+  assert.equal(count(centre,[bar]),0);
+  assert.equal(count(centre,[{...bar,z:-10},{...bar,z:10}]),1);
+  const city=[[0,12,'이단']],street={c:4,flags:2,w:6,pts:[0,0,0,30]};
+  const fit=(roads,hd={})=>diagonalArms(0,0,city,roads,{crossings:[],...hd});
+  assert.equal(fit([street])[0][6],1);
+  assert.deepEqual(fit([street,{...street,pts:[-8,30,-8,0]}]),[]);
+  assert.deepEqual(fit([{...street,flags:1}]),[]);
+  assert.deepEqual(fit([street],{stops:[[-6,14,6,14]]}),[]);
+  assert.deepEqual(fit([street],{crossings:[[0,12,0,1,3,1.5]]}),[]);
+}
 const phase=(u,w)=>{
   const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
   return Math.abs(f-Math.floor(f)-.5);
@@ -500,6 +527,29 @@ for(const [tx,tz,x,z] of [[26,3,13196,1816],[9,-5,4532,-2198],[4,-2,2122,-755]])
       const hit=sample(m,a+t*w*v,b-t*w*u,d=>d===2);
       assert.ok(hit && hit.j>32*24-6);
     }
+  }
+}
+// Sujin Pharmacy. The two arms of the main road are absent from B3.
+// The city lists a split crossing on the northwest and a single one
+// opposite it. Keep the old estimate until both diagonals are live.
+{
+  const [site]=STATIONS['13,-11'].arms,hd=await hdChunk({tx:13,tz:-11});
+  const paths=async h=>{
+    const m=await near(13,-11,h),walk=paintedCrossings(m);
+    let step=walk.next();
+    while(!step.done)step=walk.next();
+    return (x,z)=>step.value.filter(p=>Math.hypot(p.x-x,p.z-z)<.08);
+  };
+  const first=await paths(hd);
+  const noPair=await paths({...hd,crossings:hd.crossings.filter(p=>crossingKey(p)!==site[0])});
+  assert.equal(first(6646.86,-5304.78).length,0);
+  assert.equal(noPair(6646.86,-5304.78).length,1);
+  assert.deepEqual(site.slice(1).map(a=>a[6]),[1,0]);
+  for(const [x,z,u,v,w,h,split] of site.slice(1))for(const t of split?[-h-.2,h+.2]:[0]) {
+    const bands=first(x+t*u,z+t*v);
+    assert.equal(bands.length,1);
+    assert.ok(Math.abs(bands[0].w-w)<.01 && Math.abs(bands[0].ux*v-bands[0].uz*u)>.999);
+    assert.equal(noPair(x+t*u,z+t*v).length,0);
   }
 }
 // Dapsimni Station. The 501s stop about 56 m apart. Follow the chord

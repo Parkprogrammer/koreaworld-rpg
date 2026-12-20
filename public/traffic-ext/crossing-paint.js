@@ -9,7 +9,7 @@ export function crossingKey([x,z,u,v,w,h]) {
   for(const n of [x,z,100*u,100*v,w,h])key=Math.imul(key^Math.round(10*n),16777619);
   return key>>>0;
 }
-function overlap(a,b) {
+export function overlap(a,b) {
   const dx=a.x-b.x,dz=a.z-b.z,d=abs(a.u*b.u+a.v*b.v),s=abs(a.u*b.v-a.v*b.u);
   return abs(dx*a.u+dz*a.v)<a.h+d*b.h+s*b.w &&
     abs(dx*a.v-dz*a.u)<a.w+d*b.w+s*b.h &&
@@ -99,6 +99,35 @@ export function outlineBox(out,a,b) {
       out.col[3*i+1]=64+(out.pos[3*i]-q.x)*q.u+(out.pos[3*i+2]-q.z)*q.v;
       out.col[3*i+2]=q.h;
     }
+  }
+}
+
+// A fallback can cross the middle of an X, or sit several metres
+// inside an oblique approach. Retire it only when an ordinary band
+// across that same arm has actually been drawn on the same level.
+export function diagonalPads(pairs,bands,pads,remove,retire) {
+  for(const [a,b] of pairs)for(const pad of pads) {
+    if(remove.has(pad.i))continue;
+    const {dx:u,dz:v,hw:w}=pad;
+    const x=pad.x+1.8*u,z=pad.z+1.8*v,y=pad.y+1.8*pad.dy;
+    const X=x-(a.x+b.x)/2,Z=z-(a.z+b.z)/2,s=X*u+Z*v;
+    const box={x,z,u,v,w,h:1.8};
+    if(abs(X*v-Z*u)>w || a.lo>y+.45 || a.hi<y-.45 ||
+        !overlap(box,a) && !overlap(box,b))continue;
+    const centre=hypot(X,Z)<2;
+    // A surveyed mid-block pad is only displaced if the X replaced
+    // its centre and the same arm is present on both sides.
+    if(pad.len<3.61 && !centre)continue;
+    let forward=false,back=false;
+    for(const q of bands) {
+      if(q.ref || q.lo>y+.5 || q.hi<y-.5 || q.w<.42*w || q.w>1.7*w)continue;
+      const dx=q.x-x,dz=q.z-z,t=u*dx+v*dz;
+      if(abs(t)>11.5 || abs(dx*v-dz*u)>min(.75*w,3.5) ||
+          abs(u*q.u+v*q.v)<.81)continue;
+      if(t>0 && s+t>=5)forward=true;
+      if(t<0 && s+t<=-5)back=true;
+    }
+    if(centre ? forward && back : s>0 ? forward : back)retire(pad);
   }
 }
 

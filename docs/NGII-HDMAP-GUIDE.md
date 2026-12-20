@@ -82,6 +82,8 @@ HGP6는 B3 고원식 횡단보도(533)를 한 줄 또는 두 줄 단위로 저�
 
 안암역과 기독회관처럼 가운데가 빈 교차부에서 보행 경로는 두 방향으로 이어집니다. 가운데 테두리의 두께와 흰 띠의 간격은 추정입니다. 작업 스레드는 두 방향이 모두 실제 노면에 이어지는지 띠마다 세 단면을 검사합니다. 교량, 높이 단차, 정지선이나 방지턱과의 충돌, 자료 누락 등으로 한쪽이라도 통과하지 못하면 원래 도색을 유지합니다.
 
+교차로 바깥쪽에 서울시 등록점만 있는 경우 `build-station-paint.mjs`는 같은 교차로 관리번호의 일단 또는 이단 횡단보도를 찾습니다. 띠의 방향과 길이는 한 지상 도로의 방향과 폭에서 추정합니다. 대각선, 정지선, 방지턱, 기존 횡단보도를 피해 등록점에서 3.5 m 안에 들어갈 때만 후보로 둡니다. 두 대각선과 대체할 띠가 모두 노면에 이어져야 겹친 표시를 지웁니다. 한가운데의 짧은 보행 표시는 교차로 양쪽의 대체 띠가 모두 있어야 지웁니다.
+
 `node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
 
 광화문광장 동쪽 연석과 남단 교차로의 보행섬 두 곳은 정밀도로지도 A4 보도(세부 유형 3)의 경계를 따릅니다. 차로와 접하는 경계를 50 cm마다 확인하고 표본 오차가 10 cm 이내가 되도록 단순화했습니다. 보행섬 경사와 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 원본 세 건을 대조합니다. 새 자료를 적용할 때는 이 명령에 `--write`를 추가한 다음 역 주변 보정을 다시 생성합니다.
@@ -305,6 +307,8 @@ Surveys overlap during construction at Samseong. The fit uses the 2020 approach 
 Match a registered diagonal facility to exactly two B3 5321 bands within 5 m. Require distinct directions, the same survey date and centre heights within 80 cm. `build-hd-guides.mjs` records 134 candidates in `data/roads/diagonal-crossings.json`. Each row contains the numeric suffix of the registration and two [X, Z, U, V, half-width, half-depth] tuples. Positions and distances are in centimetres. Unit directions are scaled by 10,000.
 
 Keep two walking axes through the clear centre seen at Anam Station and Jongno Christian Hall. The outline width and stripe spacing are estimates. Check three sections across each band on the live road mesh. Preserve the original paint if either band fails, including at a change of level, a bridge, a conflicting stop or hump, or an incomplete load.
+
+For an arm missing from B3, `build-station-paint.mjs` looks up a single or split crossing under the same city junction ID. Estimate its direction and length from one ground street. Keep the centre within 3.5 m of the record, clear of both diagonals, stops, humps and existing crossings. Replace overlapping estimates only after both diagonals and the replacement band have landed on the pavement. A short pad at the very centre requires replacements on both sides.
 
 Run `node scripts/build-station-paint.mjs` to check the fit. If a source changes, inspect the road sections, stops and islands, then regenerate with `--write`. A changed road, stop or crossing invalidates the tile's fit. Run `node tests/road-paint.mjs` and `node tests/hd-zebra-clearance.mjs` to check the surface and paint clearances.
 
