@@ -518,7 +518,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const quickTip = $('key-suggestion');
   const showMap = ['M', '전국 지도', 'KeyM'];
   const tipEl = $('ui-tips'), TIPS = {
-    walk: [['R', '내 차 부르기', 'KeyR'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
+    walk: [['/', '장소 검색', 'Slash'], ['R', '내 차 부르기', 'KeyR'], ['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF']],
     walkN: [['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
     st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF'], ['G', '슈트 변신 후 비행', 'KeyG']],
     talk: [['F', '말 걸기', 'KeyF'], ['/', '장소 검색', 'Slash'], showMap],
