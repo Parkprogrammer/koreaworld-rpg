@@ -57,3 +57,21 @@ export function modeCommute(plan, mode) {
     return mode === 'walk' ? [r[0], r[1], r[2], toWork ? 'work' : 'home', ...r.slice(4)] : [r[0], r[1], r[2], toWork ? 'home' : 'work', r[4], 1, ...r.slice(6)];
   });
 }
+// 걷는 사람의 출퇴근길 길이: 굽기의 통근 시간은 대중교통 기준(15분 + 직선거리 / 시속 17 km)이라 직선 2 km를 15분에 걷게 된다.
+//   걷는 시간 = 직선거리 x WALK_DETOUR / WALK_KMH (추정: 길은 직선의 1.3배, 걸음은 시속 4.5 km). 이보다 짧은 출퇴근 행은
+//   출근길은 일찍 나서고(앞의 집 행이 짧아짐), 퇴근길은 늦게 닿게(다음 행이 짧아짐) 늘린다. 잠 행, 일어나서 나서기까지의 30분(굽기의 PREP), 다음 행의 마지막 15분은 건드리지 않는다 (모형 추정)
+export const WALK_KMH = 4.5, WALK_DETOUR = 1.3, WALK_PREP = .5;
+export const walkHours = km => km * WALK_DETOUR / WALK_KMH;
+/** 걷는 사람의 출퇴근 행을 걷는 시간만큼 늘린 새 일과 (늘릴 것이 없으면 그대로) */
+export function walkCommute(plan, km) {
+  if (!Array.isArray(plan) || !(km > 0)) return plan;
+  const need = walkHours(km); let out = plan;
+  for (let i = 0; i < plan.length; i++) {
+    if (plan[i][2] !== 'commute_transit' || need - (plan[i][1] - plan[i][0]) < 1 / 60) continue;
+    if (out === plan) out = plan.map(r => r.slice());
+    const r = out[i], nx = out[i + 1], pv = out[i - 1], toWork = nx && nx[3] === 'work', add = need - (r[1] - r[0]);
+    if (toWork) { if (pv && pv[6] !== 'sleep' && Math.abs(pv[1] - r[0]) < 1e-6) { r[0] = Math.min(r[0], mn(Math.max(pv[0] + WALK_PREP, r[0] - add))); pv[1] = r[0]; } }
+    else if (nx && Math.abs(nx[0] - r[1]) < 1e-6) { r[1] = Math.max(r[1], mn(Math.min(nx[1] - .25, r[1] + add))); nx[0] = r[1]; }
+  }
+  return out;
+}

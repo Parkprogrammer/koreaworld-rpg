@@ -9,7 +9,7 @@ import { FARM_MONTH } from '../traffic-ext/farm-vehicles.js';
 import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { hashString } from './core.js';
 import { commuteMode, modeCommute } from './commute-time.js';
-import { commuteKm } from './commute-time.js';
+import { commuteKm, walkCommute } from './commute-time.js';
 import { suneungPlan } from './suneung-plan.js';
 const u01 = (s, k) => (hashString(s + ':' + k) % 10007) / 10007;
 const r5 = h => Math.round(h * 12) / 12; // 5분 단위
@@ -41,6 +41,8 @@ export function attachRoutine(c,rt) {
   c.commute = commuteMode('서울', ((hashString('cm' + c.uuid) >>> 0) % 997) / 997, commuteKm(rt.homes?.[c.uuid] || c.anchors?.home, c.anchors?.work));
   c.planW = c.plan = modeCommute(varyDay(rt.plans?.[c.uuid], c), c.commute);
   c.planR = modeCommute(rt.plansRest?.[c.uuid], c.commute);
+  // 걷는 사람은 걷는 시간만큼 일찍 나서고 늦게 닿는다 (commute-time.js walkCommute).
+  if (c.commute === 'walk') { const km = commuteKm(rt.homes?.[c.uuid] || c.anchors?.home, c.anchors?.work); c.planW = c.plan = walkCommute(c.planW, km); c.planR = walkCommute(c.planR, km); }
   if (rt.homes?.[c.uuid]) Object.assign(c.anchors.home,rt.homes[c.uuid]);
   // 산행은 이 시민에게 배정한 실제 봉우리를 향한다 (bake-npc-routines.mjs).
   if (rt.hikes?.[c.uuid]) c.anchors.hike = rt.hikes[c.uuid];

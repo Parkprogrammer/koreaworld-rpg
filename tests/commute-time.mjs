@@ -56,7 +56,22 @@ assert.equal(commuteMode('없는 곳', .5), 'transit');
   let n = 0, w = 0;
   for (const raw of (C.citizens || C)) { if (!R.plans[raw.uuid]?.some(r => r[2] === 'work_focus')) continue; const c = attachRoutine(structuredClone(raw), R); n++;
     if (c.commute === 'walk') { w++; assert.ok(commuteKm(c.anchors.home, c.anchors.work) < WALK_MAX, c.uuid + ' walks too far'); } }
-  assert.ok(n >= 50 && Math.abs(w / n - m[0] / 100) < .1, `walk share ${w}/${n}`); }
+  assert.ok(n >= 50 && Math.abs(w / n - m[0] / 100) < .1, `walk share ${w}/${n}`);
+  // 걷는 사람의 출퇴근길은 걷는 시간만큼: 일찍 나서고 늦게 닿는다. 일과는 0시부터 24시까지 이어진다
+  const { walkCommute, walkHours } = await import('../public/npc/commute-time.js');
+  const W = [[0, 7, 'home_rest', 'home', 1, 1, 'sleep'], [7, 8.75, 'home_rest', 'home', 1, 1, 'home_rest'], [8.75, 9, 'commute_transit', 'work', 1.3, 0, 'commute'], [9, 18, 'work_focus', 'work', 1, 1, 'work'], [18, 18.25, 'commute_transit', 'home', 1.3, 0, 'commute'], [18.25, 24, 'home_rest', 'home', 1, 1, 'home_rest']];
+  assert.equal(walkCommute(W, .5), W, 'short walk fits the row');
+  const x = walkCommute(W, 1.8), need = walkHours(1.8); assert.notEqual(x, W); assert.equal(W[2][0], 8.75, 'source rows untouched');
+  assert.ok(Math.abs(x[2][1] - x[2][0] - need) < .02 && x[2][1] === 9 && x[1][1] === x[2][0], 'leaves earlier');
+  assert.ok(Math.abs(x[4][1] - x[4][0] - need) < .02 && x[4][0] === 18 && x[5][0] === x[4][1], 'arrives later');
+  const tight = walkCommute([[0, 8.75, 'home_rest', 'home', 1, 1, 'sleep'], ...W.slice(2)], 1.8); assert.equal(tight[1][0], 8.75, 'sleep is not cut');
+  let longer = 0;
+  for (const raw of (C.citizens || C)) { if (!R.plans[raw.uuid]?.some(r => r[2] === 'work_focus')) continue; const c = attachRoutine(structuredClone(raw), R); if (c.commute !== 'walk') continue;
+    const km = commuteKm(c.anchors.home, c.anchors.work);
+    for (const p of [c.planW, c.planR]) { assert.equal(p[0][0], 0); assert.equal(p.at(-1)[1], 24); for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.ok(Math.abs(p[i][0] - p[i - 1][1]) < 1e-9); } }
+    const go = c.planW.find(r => r[2] === 'commute_transit'); if (go[1] - go[0] > .26) longer++;
+    assert.ok(go[1] - go[0] >= Math.min(walkHours(km), .25) - .02 || c.planW[c.planW.indexOf(go) - 1][6] === 'sleep' || c.planW[c.planW.indexOf(go) - 1][1] - c.planW[c.planW.indexOf(go) - 1][0] < .52, c.uuid + ' walk too fast'); }
+  assert.ok(longer >= 5, 'walkers beyond 1 km leave earlier: ' + longer); }
 assert.equal(modeCommute(P, 'transit'), P);
 const wk = modeCommute(P, 'walk'), cr = modeCommute(P, 'car');
 assert.deepEqual(com(wk).map(r => r[3]), ['work', 'home'], '걷는 사람은 곧장');
