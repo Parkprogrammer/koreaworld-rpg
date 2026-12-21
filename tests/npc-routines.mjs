@@ -416,5 +416,9 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const wh = p => (p || []).filter(r => r[2] === 'work_focus').reduce((a, r) => a + r[1] - r[0], 0);
   const wk = C.map(c => wh(R.plans[c.uuid]) * 5 + wh(R.plansRest[c.uuid]) * 2).filter(h => h > 0), sh = wk.filter(h => h < 36).length / wk.length;
   assert.ok(sh > .15 && sh < .4, `share of workers under 36 h a week ${sh.toFixed(2)}`);
+  // 긴 근무: 주 53시간 이상 취업자 9.6%. 굽기의 LONG_TIME(추정)이 사라지면 하루 10시간 넘게 일하는 사람이 없어진다
+  const day = C.map(c => wh(R.plans[c.uuid])).filter(h => h > 0), lg = day.filter(h => h >= 10).length / day.length;
+  assert.ok(lg > .02 && lg < .2, `share of workers with a 10 h day ${lg.toFixed(2)}`);
+  for (const c of C) for (const r of R.plans[c.uuid]) if (r[2] === 'work_focus') assert.ok(r[1] <= 23.75, 'work ends before midnight');
 }
 console.log('[PASS] npc routines, activity dialogue pools, browser AI tier3 wiring, CIT-4 tracked plan legs');
