@@ -2,6 +2,7 @@
 // Their midpoint is the pavement axis. On an asymmetric approach
 // the B2 501 is off this axis. The lateral margins are estimates.
 import assert from 'node:assert/strict';
+import {simplifyStroke} from '../../public/traffic-ext/guide-curves.js';
 const {abs,round,hypot}=Math;
 const dm=v=>round(v*10)/10;
 
@@ -162,4 +163,32 @@ export function lanePaths(hd,groups,profile) {
     if(!covered)paths.push([type,line]);
   }
   return paths.map(([type,line])=>[type,...line.flatMap(([x,z])=>[x,z])]);
+}
+
+// Clip each measured segment, including the cut point itself. An
+// endpoint snapped to the nearest sample can leave metres unpainted.
+export function trimStroke(station,[type,...pts],lo=-Infinity,hi=Infinity) {
+  const {min,max}=Math,cm=x=>round(x*100)/100;
+  const out=[];
+  let s=0;
+  function add(x,z) {
+    const last=out.at(-1);
+    if(last) {
+      const d=hypot(last.x-x,last.z-z);
+      if(d<.001)return;
+      assert.ok(d<24.9);
+      s+=d;
+    }
+    out.push({x,z,y:0,s});
+  }
+  for(let i=2;i<pts.length;i+=2) {
+    const x=pts[i-2],z=pts[i-1],a=station([x,z]),b=station([pts[i],pts[i+1]]);
+    if(max(a,b)<lo || min(a,b)>hi)continue;
+    const at=f=>add(x+(pts[i]-x)*f,z+(pts[i+1]-z)*f);
+    const p=(lo-a)/(b-a),q=(hi-a)/(b-a);
+    at(a===b?0:max(0,min(p,q)));
+    at(a===b?1:min(1,max(p,q)));
+  }
+  assert.ok(out.length>1);
+  return [type,...simplifyStroke(out,18).flatMap(({x,z})=>[cm(x),cm(z)])];
 }
