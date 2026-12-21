@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { join,dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync,statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { SEOUL_ORIGIN } from '../src/districts.js';
@@ -110,6 +111,22 @@ try {
   assert.equal(m.get('gate','ultra',entry),undefined);
   assert.equal(m.get('gate','base',{...entry,credit:'updated'}).credit,'updated');
   assert.equal(meshCache(out,{force:true}).get('gate','base',entry),undefined);
+  const image='tex/hanyang-wall-stone.jpg',heroes=pathToFileURL(root+'/');
+  const prior=readFileSync(world);
+  put(join(root,image),'stone');
+  const checkImage=images=>{
+    put(world,JSON.stringify({groups:[{id:'gate',category:'prop',variants:[{tier:'base',sourceHash:entry.sha256,parts,images}]}]}));
+    meshCache(out,{heroes}).finish();
+    return meshCache(out,{heroes}).get('gate','base',entry);
+  };
+  assert.equal(checkImage({'../unknown':sha('stone')}),undefined);
+  assert.deepEqual(checkImage({[image]:sha('stone')}).parts,parts);
+  put(join(root,image),'slate');
+  assert.equal(meshCache(out,{heroes}).get('gate','base',entry),undefined);
+  rmSync(join(root,image));
+  assert.equal(meshCache(out,{heroes}).get('gate','base',entry),undefined);
+  put(world,prior);
+  meshCache(out).finish();
   const time=statSync(geo).mtimeMs;
   assert.equal(writeChanged(geo,Buffer.from('mesh')),false);
   assert.equal(statSync(geo).mtimeMs,time);
