@@ -166,8 +166,16 @@ function checkJunction(bytes,x,z) {
       });
     }
     checkSamgakji(layers);
-    checkStationEdges(station,layers,(east,south)=>{
-      const hit=rayAt(east,south).find(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+    // Match the web test's eastern approach mesh (-1,7). The neighbouring
+    // intersection pad overlaps one probe by 5 mm in height. Identify the
+    // approach at the exposed outer kerb, then read all its shader masks.
+    // Keep every mesh in the top-layer checks above and below.
+    const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
+      .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+    assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
+    const owner=ownerHits[0].object;
+    checkStationEdges(station,(east,south)=>{
+      const hit=rayAt(east,south).find(({object,face})=>object===owner && bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
       assert.ok(hit,'missing station approach at '+[east,south]);
       const {object,face,barycoord}=hit;
       const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
