@@ -522,6 +522,8 @@ export function districtPaint(){
     songdowonHall:{file:'north-songdowon-hall.js',plain:{},panel:{}},
     rungnaPark:{file:'north-rungna-park.js',plain:{},panel:{}},
     rungnaWater:{file:'north-rungna-water.js',plain:{},panel:{}},
+    daesongStore:{file:'north-daesong-store.js',plain:{},panel:{}},
+    yokjonStore:{file:'north-yokjon-store.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
