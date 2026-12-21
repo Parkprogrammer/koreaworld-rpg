@@ -30,6 +30,8 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ### One simulation, independent clients
 
+When a placement or exclusion rule starts reading farther across a tile edge, check the range in `tools/pc/world/region-reach.mjs`. Test the old and new locations, a nearby tile and an unrelated one. Compare the outputs with a forced build as described in [PC layers](docs/PC-LAYERS.md#reusing-inspection-scenes). Keep complete source access for geometry generation and live play.
+
 Data-only and model changes count too. A fresh `pc:source:check -- --trace` includes a local fingerprint of game inputs. Check `pc:impact` before overwriting that baseline. Exercise the changed input in the original game and its PC consumer, including base art with the optional tier missing. For delayed regional loads use `npm run pc:source:check -- --profile ultra --trace --atlas`. Keep local reports and PC data out of the shipped web client.
 
 For a change spanning several systems, record a local baseline with `npm run pc:source:check -- --trace` before editing. After editing, `npm run pc:impact` follows new and removed imports back to affected adapters and suggests playbacks. Replay the changed action, including computed loads. These reports never replace CI, native testing or visual review. Apply higher fidelity to the original game objects and retain a working base when optional data is missing.
@@ -169,6 +171,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 예외는 플레이어의 힘에만 해당하고, 그 힘이 닿는 세상에는 해당하지 않습니다. 그 아래의 시민, 교통, 경제, 인구, 공공 서비스는 실제 데이터를 따르고, 권능이 보여 주는 것(예: 만약에 결과)도 실제 입력에 기반한 모형 추정입니다.
 
 ### 하나의 시뮬레이션, 독립적인 클라이언트
+
+배치나 제외 구역 계산이 타일 경계 너머를 더 멀리 읽게 되면 `tools/pc/world/region-reach.mjs`의 범위를 검토합니다. 이전 위치와 새 위치, 인접 타일과 먼 타일을 검사하고 [PC 확장 규칙](docs/PC-LAYERS.md#지역-표본을-재사용하는-조건)에 따라 전체 재계산 결과와 대조합니다. 지형 생성과 실시간 플레이에서는 계속 전체 자료를 읽습니다.
 
 데이터나 모델만 바꿔도 두 클라이언트를 확인합니다. 새 `pc:source:check -- --trace` 기록에는 게임 입력 파일의 지문도 있습니다. 기준을 덮어쓰기 전에 `pc:impact`를 확인합니다. 원본에서 달라진 동작을 실행하고 PC에서 결과와 상위 팩이 없을 때의 기본 모델을 확인합니다. 필요할 때 열리는 지역은 `npm run pc:source:check -- --profile ultra --trace --atlas`로 점검합니다. 로컬 보고서와 PC 데이터는 배포용 웹에 넣지 않습니다.
 
