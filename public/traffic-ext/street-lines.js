@@ -22,7 +22,7 @@ function sameDivider([a,b,A,B],paths) {
 // Intersect the centre of a stripe with the two expanded slabs of a
 // stop or walking strip. Clipping on sample boundaries leaves visible
 // gaps and short fragments, particularly after a shallow turn.
-function cuts(x,z,dx,dz,length,boxes,yellow) {
+function cuts(x,z,dx,dz,length,boxes,yellow,bus) {
   const result=[];
   for(const [X,Z,u,v,w,h,kind] of boxes) {
     const a=x-X,b=z-Z;
@@ -32,13 +32,17 @@ function cuts(x,z,dx,dz,length,boxes,yellow) {
     // with the bar axis before adding clearance. The 8 cm tolerance
     // is half a stripe. Keep cutting through the interior of a bar,
     // all pedestrian bands and the ends of white lane dividers.
-    if(yellow && kind==='stop' && abs(r)>.96 && abs(t-s*q/r)>=w-.08)continue;
+    if(yellow && !bus && kind==='stop' && abs(r)>.96 && abs(t-s*q/r)>=w-.08)continue;
+    // The short bus stop is set back from the general stop. Leave
+    // its full 45 cm clear even where a longitudinal line shares an
+    // endpoint, then resume immediately beyond the opposite edge.
+    const extent=bus && kind==='stop'?.225+.08*abs(q):h+.1;
     let lo=0,hi=length;
     if(abs(r)<1e-7) {
-      if(abs(s)>h+.1)continue;
+      if(abs(s)>extent)continue;
     } else {
-      lo=max(lo,-s/r-(h+.1)/abs(r));
-      hi=min(hi,-s/r+(h+.1)/abs(r));
+      lo=max(lo,-s/r-extent/abs(r));
+      hi=min(hi,-s/r+extent/abs(r));
     }
     if(abs(q)<1e-7) {
       if(abs(t)>w+.1)continue;
@@ -51,7 +55,7 @@ function cuts(x,z,dx,dz,length,boxes,yellow) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ},detail,col,out,limit,surface,avoid,bands,seen,pos) {
+export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,cut},detail,col,out,limit,surface,avoid,bands,seen,pos) {
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
   // At the tip of a new turn pocket the yellow line has priority.
@@ -82,7 +86,7 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ}
       const a=path[j-2],b=path[j-1],dx=path[j]-a,dz=path[j+1]-b,l=hypot(dx,dz);
       if(!(l>0 && l<=25))return;
       const u=dx/l,v=dz/l;
-      const intervals=cuts(a,b,u,v,l,type<200?boxes:dividers,type===111);
+      const intervals=cuts(a,b,u,v,l,type<200?boxes:dividers,type===111,cut);
       intervals.push([l,l]);
       let from=0;
       for(const [lo,hi] of intervals) {
@@ -100,11 +104,36 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ}
     }
     flush();
     if(strips.length===stripsAt || out.detail.length+count>limit)return;
+    if(cut && type%10===2) {
+      // Match the actual lane texture at the outer seam. Reverse the
+      // 3 m painted part of the 8 m cycle on the inbound carriageway.
+      // A common transverse coordinate keeps the dash ends in rows.
+      const [x,z,u,v]=cut;
+      const distance=(a,b)=>(a-x)*u+(b-z)*v;
+      const [a,b]=abs(distance(path[1],path[2]))<.02?path.slice(1,3):path.slice(-2);
+      if(abs(distance(a,b))>=.02)return;
+      const phase=surface(a,b,true);
+      if(!Number.isFinite(phase))return;
+      const shift=(a-x)*v>(b-z)*u?3-phase:phase;
+      for(let k=stripsAt;k<strips.length;k++)for(const q of strips[k].points)
+        q.s=distance(q.x,q.z)+shift;
+    }
   }
   // Mark both lane clearance margins non-negative together. Suppress
   // only the estimated centre and dividers. Keep the actual junction
   // distance for lighting, wear and kerb paint.
-  for(const [a,b] of replace||[[start,end]])for(let i=3*a+2;i<3*b;i+=3)col[i]|=(128<<8)|(64<<16);
+  for(const [a,b] of replace||[[start,end]])for(let i=3*a;i<3*b;i+=3) {
+    if(!cut)col[i+2]|=(128<<8)|(64<<16);
+    else {
+      // A sloping cut across two bus carriageways has no common row.
+      // Interpolate the signed clearance to the same transverse slice
+      // on both meshes. The bus surface and kerb are left untouched.
+      const [x,z,u,v]=cut,d=(x-pos[i])*u+(z-pos[i+2])*v;
+      if(d< -6)continue;
+      const c=col[i+2]|0,s=max(c>>16,min(127,64+Math.round(d*8)));
+      col[i+2]=(c&255)|(max(c>>8&255,128)<<8)|(s<<16);
+    }
+  }
   // Drop only the former inside edge where the fitted strip now
   // carries surveyed 504 and 505 lines. Keep both kerbs intact.
   if(open) {
@@ -129,7 +158,7 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ}
   for(const row of hd.lanes||[])if(row?.[4]===503 && sameDivider(row,paths))seen.add(row);
   for(const {type,points} of strips) {
     if(dashZ!=null && type===212)for(const point of points)point.s=point.z-dashZ;
-    paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:type===311?blue:undefined);
+    paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:type>=300?blue:undefined);
   }
   return true;
 }

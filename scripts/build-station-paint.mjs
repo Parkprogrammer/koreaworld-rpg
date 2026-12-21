@@ -10,10 +10,12 @@ import {paintKey} from '../public/traffic-ext/paint-key.js';
 import {stripeSignature,stationSignature,streetSignature} from '../public/structs/road-paint.js';
 import {hdNear,hdChunk} from '../public/traffic-ext/hd-roads.js';
 import {crossingKey} from '../public/traffic-ext/crossing-paint.js';
+import {busGuide} from '../public/traffic-ext/guide-curves.js';
 import {samseongGuides} from './lib/samseong-guides.mjs';
 import {registeredWalks,platformWalks,accessOffset} from './lib/platform-walks.mjs';
 import {medianWalks} from './lib/median-walks.mjs';
 import {throughStreets,sideCrossing} from './lib/through-streets.mjs';
+import {joinApproach} from './lib/gangnam-strokes.mjs';
 import {stopBoxes,keepClear} from './lib/bus-junctions.mjs';
 import {diagonalArms} from './lib/diagonal-arms.mjs';
 
@@ -339,19 +341,20 @@ function mouth({entry,ch,crossing},id,j,left,right,point) {
 // Saemunan-ro. Use the measured dividers only together with the
 // pavement and B2 source they were checked against.
 const asymmetric=JSON.parse(fs.readFileSync(url('data/roads/saemunan-lines.json')));
-const [officeEast,palaceWest,refuge,squareSouth,squareNorth,plaza]=JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
+const [officeEast,palaceWest,refuge,squareSouth,squareNorth,plaza,...gangnam]=
+  JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
 // A change in pavement width need not interrupt a measured stripe.
 // Keep all road keys together. A different B2, crossing, or missing
 // ribbon must leave the ordinary worker paint on every participating arm.
-function continuous(ch,hd,ids,paths,{minX,minZ,maxZ,dashZ,maxWidth=18}={}) {
+function continuous(ch,hd,ids,paths,{minX,minZ,maxZ,dashZ,maxWidth=18,cut}={}) {
   const keys=ids.map(i=>{
     const {c,w,flags,pts}=ch.roads[i];
-    assert.ok(c>0 && c<=2 && (flags===2 || !flags) && w>8 && w<maxWidth);
+    assert.ok(c>0 && c<=2 && (flags===2 || (cut?flags===6:!flags)) && w>8 && w<maxWidth);
     return paintKey(c,w,flags,pts);
   });
   const sig=stripeSignature(ch,hd,paths);
   assert.ok(sig && new Set(keys).size===keys.length);
-  return {sig,keys,minX,minZ,maxZ,dashZ,paths};
+  return {sig,keys,minX,minZ,maxZ,dashZ,cut,paths};
 }
 function undivided(ch,hd,i,lines) {
   const {c,w,flags,pts}=ch.roads[i];
@@ -627,6 +630,19 @@ const square={maxWidth:20,dashZ:-682};
     g.coordinates.every(q=>{const [x,z]=local(q);return hypot(x-4377,z-7605)<23;}))
     .map(f=>f.geometry.coordinates.flatMap(local).map(cm));
   assert.equal(entry.bus.length,2);
+  // Resolve the two carriageways together, independently on each
+  // side of the junction. The east-west U-turn openings stay intact.
+  assert.equal(gangnam.length,2);
+  const full=await hdChunk({tx:8,tz:15});
+  const approaches=[[0,19,113,103],[2,3,118,121,126]];
+  entry.busArms=gangnam.map((rows,i)=>{
+    const {paths,cut}=joinApproach(rows,full.survey.medians);
+    return continuous(ch,full,approaches[i],paths,{maxWidth:23,cut});
+  });
+  entry.busSig=streetSignature(ch,full,true);
+  assert.ok(entry.busSig);
+  const paths=full.survey.paths.map(p=>busGuide(p,entry.bus,entry.busArms));
+  assert.deepEqual(paths.filter(i=>i>=0).sort(),[0,1],'one verified B2 path per A058 bus guide');
 }
 
 // Seoul records [facility, side street, segment]. Check the turn onto

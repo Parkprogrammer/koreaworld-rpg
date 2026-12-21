@@ -185,7 +185,8 @@ export function forkEdges(hd,ch) {
     }
     // The measured 501s belong to the two through arms. Both must be
     // present before replacing the slip's estimated centre and dividers.
-    if(routes && !r.beforeClip && (through ?
+    if(routes && !r.beforeClip && (busArms ?
+      (r.f===6 || r.f===2) && r.c===1 && r.w>16 : through ?
       (r.f===2 || !r.f) && r.c<=2 && r.w>8 : r.f===2 && r.w>16)) {
       const path=r.paintPath || r.pts,key=paintKey(r.c,r.w,r.f,path);
       for(const {route,spans} of routes) {
@@ -194,7 +195,7 @@ export function forkEdges(hd,ch) {
         // Select whole rows. A long road can continue past the last
         // surveyed cross-section. Preserve that tail on either bearing.
         let i=0,j=P.length;
-        if(route) {
+        if(route && !route.cut) {
           const outside=([x,z])=>x<route.minX || z<route.minZ || z>route.maxZ;
           while(i<j && outside(P[i]))i++;
           while(j>i && outside(P[j-1]))j--;
@@ -205,7 +206,7 @@ export function forkEdges(hd,ch) {
           const [start,end]=spans[0];
           const paths=route?.paths||connector.slice(2);
           (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:route && spans,
-            dashZ:route?.dashZ});
+            dashZ:route?.dashZ,cut:route?.cut});
         }
       }
     }
@@ -280,10 +281,17 @@ export function forkEdges(hd,ch) {
     if(stripeSignature(ch,hd,paths)===sig)measured.set(key,paths);
   const connector=marks?.station?.connector;
   const through=marks?.station?.through;
+  const busArms=marks?.station?.busArms;
   // One road can support two independently surveyed approaches. A
   // missing trace or a stale signature must only revoke its own rows.
-  const routes=through || connector ? [] : null;
-  if(through) {
+  const routes=through || connector || busArms ? [] : null;
+  if(busArms) {
+    // The blue lines need both opposing bus carriageways. A stale
+    // median must not remove the independent guides in the junction.
+    if(marks.station.busSig===streetSignature(ch,hd,true))for(const route of busArms) {
+      if(stripeSignature(ch,hd,route.paths)===route.sig)routes.push({route,spans:[]});
+    }
+  } else if(through) {
     for(const route of [through,marks.station.continuation])if(route) {
       if(stripeSignature(ch,hd,route.paths)===route.sig)routes.push({route,spans:[]});
       else if(route===marks.station.continuation) {
