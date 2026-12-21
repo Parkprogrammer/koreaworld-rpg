@@ -44823,7 +44823,7 @@
       "lat": 37.4788873,
       "lon": 127.1815854,
       "h": 8.66,
-      "exclusionRadius": 13,
+      "exclusionRadius": 10,
       "kr": 1,
       "est": 1
     },
