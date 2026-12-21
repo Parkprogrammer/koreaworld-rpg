@@ -99,6 +99,7 @@ int main(int Argc,char** Argv)
             {
                 auto Blend=Raw;
                 const std::size_t TargetAt=32+36+(G.Bones?20:0);
+                assert(Blend.size()>=TargetAt+4);
                 for (std::size_t Byte=0;Byte<4;++Byte) Blend.at(TargetAt+Byte)=0xff;
                 assert(!Broken.Open(Blend.data(),Blend.size()));
                 ++Malformed;
