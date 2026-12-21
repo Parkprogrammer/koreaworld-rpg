@@ -5,19 +5,20 @@ import { ACTIVE,QUEST,PHONE } from '../life-state.mjs';
 import { SPEND } from '../../../public/lib/spend-log.js';
 import { purchase } from './purchase.mjs';
 import { taxiTrip } from './work-trip.mjs';
-import { transitVisit } from './transit-visit.mjs';
+import { metroTrip } from './metro-trip.mjs';
 
 export async function checkServices(page,probe) {
   const work=await page.evaluate(taxiTrip,{quest:QUEST});
   assert.equal(work.completed,1);
   console.log('Taxi cancellation, pickup and single fare',work);
   await probe?.end('jobs');
-  // A fresh character has no money. Pay for the train with the taxi
-  // fare, before checking the shop receipt and the phone activation.
-  const ride=await page.evaluate(transitVisit);
+
+  // A fresh wallet can be short of the fare. Earn it through the job above.
+  const ride=await page.evaluate(metroTrip,{quest:QUEST});
   console.log('Metro',ride);
-  assert.ok(ride.distance>200 && ride.error<60);
+  assert.ok(ride?.distance>200 && ride.error<60);
   await probe?.end('metro');
+
   const receipt=await page.evaluate(purchase,{quest:QUEST});
   assert.ok(receipt.month.n>0 && receipt.receipt[3]===receipt.amount);
   console.log('Store cancellation, duplicate confirm and single charge',receipt.amount);
