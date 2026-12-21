@@ -203,6 +203,11 @@
           "date": "2026-12-21",
           "ko": "시청역에서 서울역까지 직접 걸어 승차하고 요금과 도착 기록을 확인하는 PC 검사를 함께 다듬어 주셔서 감사합니다.",
           "en": "Thank you for helping verify the walk to the platform, fare, train ride and arrival from City Hall to Seoul Station on PC."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "삼각지 갈림길에서 끊긴 흰 차선을 잇고 예전 파일이 남아 있어도 광화문 도로를 불러올 수 있게 해 주셔서 감사합니다.",
+          "en": "Thank you for joining the white dividers at the Samgakji fork and keeping Gwanghwamun roads available with older cached modules."
         }
       ]
     },
