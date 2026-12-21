@@ -114,4 +114,20 @@ try {
   assert.ok(n >= 50 && corr > .8, `commute time follows home to work distance: n ${n}, corr ${corr.toFixed(2)}`);
   assert.ok(my > 34 && my < 47, `mean one-way commute of the named workers ${my.toFixed(1)} min (Seoul 40.7)`);
 }
+// 90회차: 어르신 일자리. 무직인 65 ~ 84세 일부가 하루 3시간, 평일 이틀 일한다. 직업 칸은 routines.json jobs 가 바꾼다
+{ const fs = await import('node:fs'), { attachRoutine, planForDay, SENIOR_DAYS } = await import('../public/npc/work-day.js');
+  const { SENIOR_JOB, earns, NO_WORKPLACE } = await import('../public/lib/kr-occupation.js'), { payOf } = await import('../public/god/body.js');
+  const R = JSON.parse(fs.readFileSync('public/data/npc/routines.json', 'utf8')), C = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens;
+  const ids = Object.keys(R.jobs || {}); assert.ok(ids.length >= 3 && ids.length <= 10, 'senior jobs ' + ids.length);
+  assert.ok(earns({ occupation: SENIOR_JOB }) && !NO_WORKPLACE.test(SENIOR_JOB));
+  let old = 0, work = 0;
+  for (const raw of C) { if (raw.age < 65) continue; old++; const c = attachRoutine(structuredClone(raw), R); if (c.planW.some(r => r[2] === 'work_focus')) work++;
+    if (!R.jobs[raw.uuid]) continue;
+    assert.ok(raw.age <= 84 && /^무직$/.test(raw.occupation), 'only jobless people aged 65 to 84'); assert.equal(c.occupation, SENIOR_JOB); assert.ok(c.anchors.work, 'keeps a workplace');
+    const day = c.planW.filter(r => r[2] === 'work_focus').reduce((s, r) => s + r[1] - r[0], 0); assert.ok(Math.abs(day - 3) < .01, 'three hours a day: ' + day);
+    assert.ok(!R.plansRest[raw.uuid].some(r => r[2] === 'work_focus'), 'no work on rest days');
+    let days = 0; for (let d = 0; d < 7; d++) { const dt = new Date(Date.UTC(2027, 0, 4 + d)), wd = dt.getUTCDay(); if (planForDay(c, wd === 0 || wd === 6, dt.toISOString().slice(0, 10), false).some(r => r[2] === 'work_focus')) days++; }
+    assert.equal(days, SENIOR_DAYS, 'works two weekdays');
+    const base = payOf({ ...c, occupation: raw.occupation }); assert.ok(payOf(c) > base && payOf(c) < base + 60, 'pension plus a small allowance'); }
+  assert.ok(work / old > .25 && work / old < .45, `share of 65+ working ${work}/${old}`); }
 console.log('[PASS] routine-rules: replica bake leaves the game file and the 125 plans as they are');

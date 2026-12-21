@@ -6,7 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { earns, UNEMPLOYED } from '../lib/kr-occupation.js';
+import { earns, UNEMPLOYED, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 import { tenureOf, publicRent } from '../lib/tenure.js';
@@ -202,6 +202,7 @@ const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '')
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
   if (n.sim?.wageMan) return n.sim.wageMan;
+  if (n.occupation === SENIOR_JOB) return Math.round(120 * oldIncK(detectRegion(placeOf(n)).id)) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
   if (earns(n)) {
     return Math.round(payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n));
   }

@@ -4,7 +4,7 @@
 //   생산, 기능, 운전직은 7:30 ~ 8:30 출근, 그중 약 12 %는 밤 근무(22:00 ~ 6:00), 판매, 음식, 서비스는 10:00 ~ 13:00에 시작하는
 //   교대(21:00 무렵까지), 사무직은 8:30 ~ 9:30에 사람마다 20분 안팎을 더한다. 일하는 길이(점심 포함)는 구운 일과의 길이를 지킨다.
 //   퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 들르지 않는다.
-import { NO_WORKPLACE } from '../lib/kr-occupation.js';
+import { NO_WORKPLACE, SENIOR_JOB } from '../lib/kr-occupation.js';
 import { FARM_MONTH } from '../traffic-ext/farm-vehicles.js';
 import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { hashString } from './core.js';
@@ -38,6 +38,8 @@ const DINNER = [18, 22]; // 집 저녁 행을 넣는 시간대: 18시부터, 22�
 export function attachRoutine(c,rt) {
   // 서울도 출퇴근 수단(2025 센서스 표 27)을 고른다. 차와 걷기는 정류장에 서지 않는다.
   // 걷기는 집과 일터 사이 거리로 정한다(가까운 사람만 걷는다, commute-time.js WALK_MAX).
+  // 어르신 일자리로 구운 사람은 직업 칸을 바꾼다 (bake-npc-routines.mjs SENIOR_JOB). 일터 앵커와 근무 판정이 같은 값을 읽게 맨 먼저.
+  if (rt.jobs?.[c.uuid]) c.occupation = rt.jobs[c.uuid];
   c.commute = commuteMode('서울', ((hashString('cm' + c.uuid) >>> 0) % 997) / 997, commuteKm(rt.homes?.[c.uuid] || c.anchors?.home, c.anchors?.work));
   c.planW = c.plan = modeCommute(varyDay(rt.plans?.[c.uuid], c), c.commute);
   c.planR = modeCommute(rt.plansRest?.[c.uuid], c.commute);
@@ -87,6 +89,8 @@ export function dayPlan(plan, n, dayKey) {
 //   OFF_DAYS: 그런 사람은 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무로 본 단순화, 교대 주기나 요일별 휴무 자료는 찾지 못함).
 //   쉬는 평일의 일과는 평일 일과에서 근무, 출퇴근, 일터 끼니를 집에 있는 것으로 바꾼 것이다 (그날 낮의 나들이는 넣지 않음, 단순화).
 export const OFF_DAYS = 2;
+// SENIOR_DAYS: 어르신 일자리(공익활동)는 한 달 30시간, 하루 3시간이면 열흘이다. 한 주에 이틀로 둔다 (추정)
+export const SENIOR_DAYS = 2;
 export const OFF_ERRAND = 1; // 쉬는 평일 장보기 길이(시간, 추정)
 // OFF_ONE: 그 가운데 한 주에 하루만 쉬는 사람의 몫. 중소기업중앙회 2024년 소상공인 일과 생활의 균형 실태조사(1,000명, 보도 수치)에서
 //   월 휴무일이 7일 이하인 소상공인이 37.1%였다. 소상공인 사업주의 값을 주말 근무자 모두(직원 포함)에게 빌려 쓴 추정이다.
@@ -96,11 +100,12 @@ export const offCount = c => !c?.planR?.some(r => r[2] === 'work_focus') ? 0 : u
 const weekdayOf = key => new Date(key + 'T00:00:00Z').getUTCDay();
 /** 그 날짜가 이 시민의 평일 휴무이면 쉬는 일과, 아니면 null. dayKey가 없으면(요일을 고정한 점검) null */
 export function offDay(c, dayKey) {
-  if (dayKey == null || !Array.isArray(c?.planW) || !c.planR?.some(r => r[2] === 'work_focus')) return null;
+  const senior = c?.occupation === SENIOR_JOB; // 어르신 일자리: 평일 가운데 SENIOR_DAYS 일만 일한다
+  if (dayKey == null || !Array.isArray(c?.planW) || !(senior || c.planR?.some(r => r[2] === 'work_focus'))) return null;
   const wd = weekdayOf(dayKey); if (wd < 1 || wd > 5) return null;
   const id = String(c.uuid ?? c.name ?? ''), a = hashString(id + ':off') % 5, off = [a]; // 월(0) ~ 금(4)
   for (let i = 1, k = offCount(c); i < k; i++) off.push((a + 1 + hashString(id + ':off' + i) % 4) % 5);
-  if (!off.includes(wd - 1)) return null;
+  if (senior ? [a, (a + 1 + hashString(id + ':off1') % 4) % 5].slice(0, SENIOR_DAYS).includes(wd - 1) : !off.includes(wd - 1)) return null;
   const out = tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
     : MEAL.test(r[2]) && r[3] === 'work' ? [r[0], r[1], r[6] === 'work_dinner' ? 'dinner_local' : r[2], 'home', 1, 1, 'meal_home'] : [...r]));
   // 쉬는 평일의 장보기: 이 13명은 평일에도 쉬는 날에도 일해 구운 일과에 장보기가 한 번도 없었다 (한 명 빼고). 일하던 시간대 한가운데(11 ~ 15시로 당김)에

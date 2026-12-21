@@ -11,7 +11,7 @@
 // 결정적: 같은 입력이면 같은 결과 (uuid 해시 시드).
 import fs from 'node:fs';
 import { resolve } from 'node:path';
-import { NOJOB } from '../public/lib/kr-occupation.js';
+import { NOJOB, SENIOR_JOB } from '../public/lib/kr-occupation.js';
 
 const data = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8'));
 // 재는 용도 (scripts/measure-routine-rules.mjs): BAKE_REPLICAS=K면 시민마다 uuid만 다른 사본 K명을 더 굽는다 (나이, 직업, 성향, 집은 같고 난수 씨앗만 다름).
@@ -25,7 +25,7 @@ if (REPLICAS) {
   if (resolve(OUT) === resolve(GAME) || (a && b && a.dev === b.dev && a.ino === b.ino))
     throw Error('BAKE_REPLICAS needs BAKE_OUT separate from the game file');
 }
-const CITIZENS = REPLICAS ? data.citizens.flatMap(c => [c, ...Array.from({ length: REPLICAS }, (_, k) => ({ ...c, uuid: c.uuid + '#' + (k + 1), src: c.uuid }))]) : data.citizens;
+const CITIZENS0 = REPLICAS ? data.citizens.flatMap(c => [c, ...Array.from({ length: REPLICAS }, (_, k) => ({ ...c, uuid: c.uuid + '#' + (k + 1), src: c.uuid }))]) : data.citizens;
 const STEP = 0.25;
 
 function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h >>> 0; }
@@ -117,8 +117,17 @@ function commuteKm(n) {
   const km = Math.hypot((h.lat - w.lat) * 111, (h.lon - w.lon) * 88.4);
   return Math.min(1.5, Math.max(.25, Math.round((COMMUTE_BASE + km / COMMUTE_KMH) / STEP) * STEP));
 }
+// 어르신 일자리: 이름 있는 65세 이상 41명 중 일하는 사람은 8명(19.5%)인데 2024년 서울시 노인실태조사(보도 수치)는 44.1%다.
+//   인물 자료의 직업 칸이 "무직"인 65세 이상 가운데 SENIOR_SHARE 를 해시로 골라 어르신 일자리(공익활동) 참여자로 굽는다.
+//   하루 SENIOR_H 시간, 주 2일(요일은 실행 단계 work-day.js offDay). 몫은 추정: 조사 값을 기사 한 편으로만 확인해 차이의 절반쯤만 메운다 (무직인 65 ~ 84세 24명 중 6명, 65세 이상 취업 34%).
+//   서울의 어르신 일자리는 2025년 95,201개, 그 가운데 공익활동 69,200개(서울시 보도자료 2025-02-05). 고른 사람의 직업은 routines.json jobs 로 싣는다.
+const SENIOR_SHARE = .22, SENIOR_H = 3, SENIOR_MAX_AGE = 84; // 85세부터는 주지 않는다 (추정)
+const jobs = {};
+const seniorJob = n => (n.age ?? 0) >= 65 && n.age <= SENIOR_MAX_AGE && /^\s*무직\s*$/.test(n.occupation || '') && hash(n.uuid + ':silverjob') / 4294967296 < SENIOR_SHARE;
+const CITIZENS = CITIZENS0.map(n => { if (!seniorJob(n)) return n; jobs[n.uuid] = SENIOR_JOB; return { ...n, occupation: SENIOR_JOB }; });
 function workHours(n, r) {
   const o = n.occupation || '';
+  if (o === SENIOR_JOB) { const s = 9 + Math.floor(r() * 3) * .5; return [s, s + SENIOR_H]; }
   // 전에는 70세 이상이면 직업이 있어도 일하지 않게 했다 (6명). 그래서 55 ~ 79세 취업 비율이 31%였는데 통계청 경제활동인구조사
   //   고령층 부가조사(2024년 5월)의 55 ~ 79세 고용률은 59.0%다. 직업이 적힌 사람은 나이와 상관없이 일한다.
   if (NOJOB.test(o)) return null;
@@ -374,6 +383,8 @@ fs.writeFileSync(OUT, JSON.stringify({
   hikes,
   // 쉬는 날 긴 산행(장소 표시 'hikeR')의 목적지: 대중교통으로 가는 더 높은 산. 런타임이 anchors.hikeR로 넣는다
   hikesRest,
+  // 어르신 일자리로 구운 사람의 직업 (인물 자료의 직업 칸은 무직): 런타임이 occupation 을 바꾼다
+  jobs,
   // 실제 주거 건물에 배정한 집 (scripts/bake-npc-homes.mjs, 추정 배정): 런타임에 anchors.home을 바꾼다
   homes: Object.fromEntries(Object.entries(HOMES).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])),
 }) + '\n');
