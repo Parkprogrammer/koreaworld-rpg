@@ -14,11 +14,17 @@ const {origin}=read('chunks/manifest');
 const shrine=world.heroLandmarks.find(o=>o.id==='goyang-ikneung');
 const {lm,coll,heightAt}=await groundFixture();
 const {sin,cos}=Math;
-for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-hongsalmun','myeongneung-twins','myeongneung-inwon']){
+for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-hongsalmun','myeongneung-twins','myeongneung-inwon','gyeongneung-deokjong','gyeongneung-sohye']){
   const gate=key.endsWith('hongsalmun'),twins=key.endsWith('twins'),myeong=key.startsWith('myeongneung');
-  const id='goyang-'+key;
+  const id='goyang-'+key,prince=key.endsWith('deokjong'),gyeong=key.startsWith('gyeongneung');
   const entry=world.heroLandmarks.find(o=>o.id===id),meta=catalog.meta.find(o=>o.id===id);
-  if(myeong&&!gate){
+  if(gyeong){
+    const u=(entry.lon-origin.lon)*origin.kx,v=(origin.lat-entry.lat)*origin.kz;
+    assert.ok(Math.hypot(u+(prince?7336.4:7490.41),v+(prince?7019.75:7055.33))<.02);
+    assert.equal(meta.ry,prince?-.785:-.17);
+    assert.equal(world.landmarkDemY[id],prince?48.27:47.54);
+    assert.ok(read('data/landmark-tree-clear').circles.some(([lat,lon,r])=>lat===entry.lat&&lon===entry.lon&&r>=17));
+  }else if(myeong&&!gate){
     const x=(entry.lon-origin.lon)*origin.kx,z=(origin.lat-entry.lat)*origin.kz;
     assert.ok(Math.hypot(x+(twins?6816.16:6771),z+(twins?6474.565:6542.89))<.02);
     assert.equal(world.landmarkDemY[id],twins?45.98:50.6);
@@ -46,7 +52,23 @@ for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-hongsalm
   const {x,z}=lm.get(id),c=cos(meta.ry),s=sin(meta.ry);
   const point=(u,v)=>({x:x+c*u+s*v,z:z+c*v-s*u});
   const solid=(u,v)=>coll.hits(point(u,v),0);
-  if(myeong&&!gate){
+  if(gyeong){
+    assert.ok(solid(0,0)&&Math.abs(top(0,0)-(prince?3.42:2.91))<.02);
+    for(const v of [6.68,10.48])assert.ok(solid(0,v)&&Number.isFinite(top(0,v)));
+    const post=point(5.26*cos(Math.PI/12),5.26*sin(Math.PI/12));
+    const cap=top(5.26*cos(Math.PI/12),5.26*sin(Math.PI/12));
+    assert.equal(cap>heightAt(post.x,post.z)-heightAt(x,z)+1,!prince);
+    for(const side of [-1,1]){
+      const civil=prince?10.8:10;
+      assert.ok(solid(side*5.03,civil)&&solid(side*6.88,civil));
+      assert.ok(top(side*5.03,civil)>top(side*6.88,civil)+.6);
+      for(const [u,v] of [[5.75,7.28],[5.03,14],[6.88,14]]){
+        assert.equal(solid(side*u,v),!prince);
+        assert.equal(Number.isFinite(top(side*u,v)),!prince);
+      }
+      assert.ok(!solid(side*2.1,11));
+    }
+  }else if(myeong&&!gate){
     for(const x of twins?[-4.04,4.04]:[0]){
       assert.ok(solid(x,0)&&top(x,0)>1.92&&top(x,0)<2.5);
       assert.ok(solid(x,5.78)&&Number.isFinite(top(x,5.78)));
@@ -107,14 +129,14 @@ for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-hongsalm
 lm.dispose();
 
 async function groundFixture(){
-  const tiles=[7,8].map(i=>decodeTerrainTile(readFileSync('public/chunks/height_-7_-'+i+'.bin'),1));
+  const tiles=['-7_-7','-7_-8','-8_-8'].map(i=>decodeTerrainTile(readFileSync('public/chunks/height_'+i+'.bin'),1));
   const heightAt=(x,z)=>{
-    const t=tiles[z< -7000?1:0];
+    const t=tiles[x< -7000?2:z< -7000?1:0];
     return sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover);
   };
   const restore=localLandmarkFiles();
   try{
-    globalThis.fetch=async()=>Response.json({...catalog,meta:catalog.meta.filter(m=>m.id.startsWith(shrine.id+'-')||m.id.startsWith('goyang-myeongneung-'))});
+    globalThis.fetch=async()=>Response.json({...catalog,meta:catalog.meta.filter(m=>m.id.startsWith(shrine.id+'-')||m.id.startsWith('goyang-myeongneung-')||m.id.startsWith('goyang-gyeongneung-'))});
     const {createLandmarkManager}=await import('../src/landmarks/index.js');
     const coll=new ChunkCollider();
     const lm=createLandmarkManager({scene:new Scene(),origin,heightAt,coll});
