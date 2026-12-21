@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
-import { CHUNK_MAGIC, CHUNK_VERSION } from '../src/chunk-format.js';
+import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
 import { setSeoulDistricts, setSeoulDistrictBoundaries } from '../src/districts.js';
 import { setHanRiverData } from '../src/hanriver.js';
 import { setNpcTemplates } from '../public/npc/core.js';
@@ -658,6 +658,9 @@ try {
   });
   assert.ok(packed.bldgColors.length >= buildingColors.buildings.length);
   assert.ok(typeof packed.commSigns?.get === 'function' && packed.commSigns.size >= 5);
+  assert.equal([...packed.commSigns.values()].flat().length, community.signs.length);
+  for (const [key, signs] of packed.commSigns) for (const [x, z] of signs)
+    assert.equal(key, chunkKey(...chunkCoords(x, z)), 'the streamer can find each contributed sign');
   assert.equal(packed.treeClear.length, treeClear.circles.length);
   assert.ok(eqDeep(packed.tables, WORKER_TABLES), 'packed.tables matches WORKER_TABLES within 1e-12');
   assert.ok(packed.bldgColors.every(row => tuple(row, 14)));
