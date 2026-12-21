@@ -26,6 +26,8 @@
   "강변": "Gangbyeon",
   "교통카드 충전": "Transit card top up",
   "구의": "Guui",
+  "{0}내리는 문 {1}": "{0}Doors open on the {1}",
+  "이번 역은 {0}역입니다. 내리실 문은 {1}입니다.{2}": "This stop is {0}. Doors open on the {1}.{2}",
   "내리는 문 왼쪽": "Doors open on the left",
   "대림": "Daerim",
   "승강기": "Lift",

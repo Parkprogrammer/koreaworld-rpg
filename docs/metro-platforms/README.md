@@ -12,8 +12,8 @@ The second pass covers 193 station and line pairs at 148 stations. Follow `sourc
 
 - **N**  양방향 운행을 짝지을 수 있는 62개 조합에서 승강장 양면을 연결했습니다. 통로 폭과 중앙 칸막이 위치, 색은 추정값입니다. 지선과 본선의 승강장은 분리했습니다.
 - **N**  Open island passages join opposing through services at 62 station and line pairs. Passage width, screen positions and cladding are estimated. The Line 2 branch remains separate from the loop.
-- **U**  양면에 선로가 보이지만 종점, 복합식, 다른 노선과의 공유 등으로 반대편 운행을 그대로 연결하기 어려운 18곳입니다. 반대 면에는 고정식 스크린도어 외관만 표시합니다. 수서 GTX-A는 외관 자료에 포함되며 현재 해당 구간의 열차 운행은 없습니다.
-- **U**  In 18 cases, including terminals, shared tracks and multi-platform stations, the far track is represented by fixed screen panels. Only the active side provides boarding. The Suseo GTX-A profile is included for visual review, with no playable service there.
+- **U**  양면에 선로가 보이지만 종점, 복합식, 다른 노선과의 공유 등으로 반대편 운행을 그대로 연결하기 어려운 18곳입니다. 이 경우 뒤쪽 추가 스크린도어는 고정된 외관입니다. 수도권 확장 이후 수서 GTX-A에서도 승차할 수 있습니다.
+- **U**  In 18 cases, including terminals, shared tracks and multi-platform stations, the extra screens behind the boarding area are decorative. The expanded network includes playable service at Suseo on GTX-A.
 
 ## 관찰과 추정 / Evidence and estimates
 

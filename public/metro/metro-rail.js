@@ -7,7 +7,7 @@ export const DWELL=10, LIMIT=300/3.6, ACCEL=15;
 const {sin,cos,atan2,hypot,min,max,PI}=Math;
 // A track occupies -1.25 to +3.8 m about the carriage floor. The
 // intermediate transfer level carries a 3.26 m tall pedestrian tunnel.
-export const DECK=12;
+export const DECK=12, HALF_TRACKS=2.2;
 // Only pair through services. At a terminal or on a one-way loop there
 // may be no reverse train to put on the other side of this floor.
 export function sharedIsland(station,line) {
@@ -42,7 +42,9 @@ export function measure(points) {
       else hi=mid;
     }
     const a=points[lo],b=points[hi],u=(d-a.d)/(b.d-a.d);
-    return {kind:u<.5?a.kind:b.kind,x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
+    const lerp=k=>a[k]+u*(b[k]-a[k]);
+    return {kind:u<.5?a.kind:b.kind,gap:a.gap && lerp('gap'),
+      farX:a.gap && lerp('farX'),farZ:a.gap && lerp('farZ'),x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
       yaw:a.yaw+u*wrap(b.yaw-a.yaw)};
   }
   return {points,length,at};
@@ -90,17 +92,17 @@ export function speedProfile(length) {
 // profile for rail meshes and odometry, including under rivers and valleys.
 export function trackBetween(a,b,ground,survey) {
   const distance=hypot(a.x-b.x,a.z-b.z);
-  const throat=min(30,distance*.12), handle=min(245,distance*.29);
+  // The stacked Seoul Station stairwell needs a longer straight lead.
+  const throat=min(survey?.line==='1' && (a.id==='seoul-stn' || b.id==='seoul-stn')?72:30,distance*.12), handle=min(245,distance*.29);
   const start=shift(a,throat,0),end=shift(b,-throat,0);
   const c=shift(start,handle,0),e=shift(end,-handle,0);
   const points=[{...a},start], n=Math.ceil(distance/5);
   for(let i=1;i<n;i++) {
     const t=i/n,u=1-t;
     const value=k=>u*u*u*start[k]+3*t*u*u*c[k]+3*t*t*u*e[k]+t*t*t*end[k];
-    const slope=k=>u*u*(c[k]-start[k])+2*t*u*(e[k]-c[k])+t*t*(end[k]-e[k]);
     const x=value('x'),z=value('z');
     points.push(survey ? survey.sample(t,x,z) :
-      {x,z,y:ground(x,z)-8,yaw:atan2(-slope('z'),slope('x'))});
+      {x,z,y:0,yaw:0});
   }
   points.push(end,{...b});
   // Round off chord joins from the simplified survey before measuring
@@ -124,9 +126,36 @@ export function trackBetween(a,b,ground,survey) {
     length+=hypot(p.x-prev.x,p.z-prev.z);
     p.d=length;
   }
+  // Both directions sample the same median. Offset along its normal,
+  // opening the spacing only at an island, without a crossover.
+  for(let i=2;i<points.length-2;i++) points[i].yaw=tangent(points[i-1],points[i+1]);
+  const offsets=points.map((p,i)=>{
+    const fan=(d,island)=>{
+      if(!island) return 0;
+      const t=max(0,1-d/min(185,length*.46));
+      return (11.1-HALF_TRACKS)*t*t*(3-2*t);
+    };
+    const d=i<2?0:i>=points.length-2?length:p.d;
+    const half=HALF_TRACKS+fan(d,a.island)+fan(length-d,b.island);
+    const left=shift(p,0,-half),right=shift(p,0,half);
+    p.x=left.x; p.z=left.z; p.gap=half*2;
+    p.farX=right.x; p.farZ=right.z;
+    const l=ground(left.x,left.z),r=ground(right.x,right.z),low=min(l,r);
+    p.ground=p.kind ? max(l,r) : low;
+    if(!survey && i>1 && i<points.length-2) p.y=low-8;
+    return right;
+  });
+  // Use the shorter arc on curves for both grade limits. Measure actual
+  // odometry on each rail after fitting their common vertical profile.
+  length=0;
+  for(let i=2;i<points.length-1;i++) {
+    const p=points[i],prev=points[i-1],q=offsets[i],r=offsets[i-1];
+    length+=min(hypot(p.x-prev.x,p.z-prev.z),hypot(q.x-r.x,q.z-r.z));
+    p.d=length;
+    if(i<points.length-2) p.yaw=tangent(prev,points[i+1]);
+  }
   if (survey) {
-    for(let i=2;i<points.length-2;i++) points[i].yaw=tangent(points[i-1],points[i+1]);
-    fitSurface(points,ground,grade,survey);
+    fitSurface(points,grade,survey);
     const track=measure(points);
     const structureAt=d=>{
       const p=track.at(d);
@@ -145,16 +174,11 @@ export function trackBetween(a,b,ground,survey) {
       : left<ease ? end.y-slope*left*left/(2*ease) : start.y+slope*(p.d-ease/2);
     p.y=min(p.y,y);
   }
-  // Where the running lines fan around an island, lower the inbound
-  // bore through the crossover before applying the same grade limit.
-  if (b.island && !a.island) for(const p of points.slice(2,-2)) {
-    const f=p.d/length;
-    p.y-=8*Math.sin(Math.PI*f)**2;
-  }
+  start.d=0;
   // Spread abrupt DEM drops over the neighbouring tunnel sections.
   for(const dir of [1,-1]) for(let i=2;i<points.length-2;i++) {
     const k=dir>0?i:points.length-1-i, p=points[k],prev=points[k-dir];
-    p.y=min(p.y,prev.y+grade*hypot(p.x-prev.x,p.z-prev.z));
+    p.y=min(p.y,prev.y+grade*Math.abs(p.d-prev.d));
   }
   const track=measure(points);
   return {...track,...speedProfile(track.length),exposed:false,outdoor:()=>false,structureAt:()=>0};
@@ -226,6 +250,8 @@ export function createRailway(stations,services,ground) {
         if (adjacent && adjacent===prev) yaw=tangent(prev,s);
         if (adjacent && adjacent===next) yaw=tangent(s,next);
       }
+      // The one-way loop forks beyond Eungam, not across its platforms.
+      if(line==='6' && s.id==='ov-089') yaw=prev?.id==='ov-085'?tangent(prev,s):tangent(s,next);
       const base=foundation(s);
       // Seongsu and Sindorim have a branch platform in addition to the
       // two ring directions. Munsan has a separate Imjingang shuttle.
@@ -250,12 +276,21 @@ export function createRailway(stations,services,ground) {
       }
       // Opposite directions run on separate tracks.
       const island=!!(prev && next && !branch && sharedIsland(s,line));
-      return {...shift(centre,0,island ? 11.1 : -4),id:s.id,level,kind,openAir:!!kind,
+      // Platform coordinates always look towards the track. The travel
+      // axis is reversed in that frame at islands, where doors are on +Z.
+      const axis={...centre,kind,island,id:s.id};
+      const deck=shift(axis,0,island?-11.1:-HALF_TRACKS);
+      if(island) deck.yaw+=PI;
+      return {...deck,axis,id:s.id,level,kind,openAir:!!kind,
         covered:s.id==='sinchon-rail' || s.id==='osm-5426080900',elevated:kind===2,island,name:s.name};
     });
+    const fork=line==='6' ? order.findIndex(s=>s.id==='ov-089') : -1;
+    const join=fork<0?-1:order.lastIndexOf(order[fork]);
     const times=[0],tracks=[],metres=[0];
     for(let i=1;i<order.length;i++) {
-      const track=trackBetween(platforms[i-1],platforms[i],ground,alignment(platforms[i-1],platforms[i],line,local));
+      const a=platforms[i-1].axis,b=platforms[i].axis;
+      const track=trackBetween(a,b,ground,alignment(a,b,line,local));
+      track.single=i>fork && i<=join;
       tracks.push(track);
       metres.push(metres.at(-1)+track.length);
       times.push(times.at(-1)+DWELL+track.duration);
@@ -310,7 +345,8 @@ export function platformTrain(run,now,index=run.start) {
   const canBoard=doors===1 && age<DWELL-1;
   const d=age<0 ? age : max(0,age-DWELL);
   const offset=.5*ACCEL*d*Math.abs(d);
-  let pose=shift(run.platforms[index],offset,0);
+  const deck=run.platforms[index];
+  let pose=shift({...deck,yaw:deck.axis.yaw},offset,0);
   if (age<0 && (index>0 || run.lap)) {
     const inbound=run.tracks.at(index-1);
     pose=inbound.at(inbound.sample(inbound.duration+age).distance);

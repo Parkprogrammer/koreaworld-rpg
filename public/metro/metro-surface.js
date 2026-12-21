@@ -59,11 +59,10 @@ export function alignment(a,b,line,local) {
 
 // The DEM includes river beds and embankments. Carry the deck between
 // bridge abutments and fit approaches to both platforms with an 8% cap.
-export function fitSurface(points,ground,grade,survey) {
+export function fitSurface(points,grade,survey) {
   const end=points.length-2, first=points[1], last=points[end];
   first.d=0;
   first.kind=points[0].kind; last.kind=points.at(-1).kind;
-  for (const p of points) p.ground=ground(p.x,p.z);
   for (let i=2;i<end;i++) {
     const p=points[i];
     p.y=p.ground+(p.kind===2?10:p.kind?2.12:-8);
@@ -108,9 +107,13 @@ export function fitSurface(points,ground,grade,survey) {
     p.y=min(p.y,reach(p.d,first.y),reach(last.d-p.d,last.y));
   }
   // Smooth vertical kinks without changing the level station approaches.
-  for(let pass=0;pass<6;pass++) for(let i=2;i<end;i++) {
-    const p=points[i],a=points[i-1],b=points[i+1];
-    p.y=(p.y+a.y+(b.y-a.y)*(p.d-a.d)/(b.d-a.d || 1))*.5;
+  for(let pass=0;pass<6;pass++) {
+    let previous=first.y;
+    for(let i=2;i<end;i++) {
+      const p=points[i],a=points[i-1],b=points[i+1],original=p.y;
+      p.y=(original+previous+(b.y-previous)*(p.d-a.d)/(b.d-a.d || 1))*.5;
+      previous=original;
+    }
   }
   for (const p of points) {
     const clearance=p.y-p.ground;

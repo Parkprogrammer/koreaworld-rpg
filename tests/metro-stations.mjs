@@ -227,6 +227,11 @@ async function board() {
   assert.ok(t.ride,t.station.name);
   assert.equal(t.run.id,first.id);
   assert.equal(t.ride.cycle,500);
+  const island=t.run.platforms[t.dock].island;
+  const near=t.view.train.getObjectByName('metro-train-leaf');
+  const far=t.view.train.getObjectByName('metro-train-far-leaf');
+  assert.ok(Math.abs((island?far:near).position.x)>.9,'doors open onto the platform');
+  assert.equal(Math.abs((island?near:far).position.x),0,'opposite doors stay shut');
   assert.equal(t.view.train.name,'metro-carriage');
   assert.ok(t.view.scene.getObjectByName('metro-track'));
   assert.ok(t.view.scene.getObjectByName('metro-concourse'));
@@ -336,6 +341,40 @@ try {
     else st.metro.cancel();
     assert.equal(metroOpening[4],0,'closed pavement aperture');
   }
+  // Walk from a secondary street entrance into the public hall, then
+  // out of a different stair without tapping in or rebuilding the bank.
+  const jonggak=stations.find(s=>s.name==='종각');
+  enter(jonggak._i);
+  const main=st.metro,gatePosition=main.path.frame(main.path.gate);
+  assert.ok(main.view.other && !main.opposite);
+  assert.ok(main.view.other.platformRoom.getObjectByName('metro-station-rails'));
+  main.cancel();
+  const alt=owners.findIndex((s,i)=>s===jonggak && i>=stations.length);
+  enter(alt);
+  const publicHall=st.metro, bank=publicHall.view.readers;
+  assert.deepEqual(publicHall.path.frame(publicHall.path.gate),gatePosition);
+  assert.ok(publicHall.path.route && publicHall.path.mouth.x);
+  assert.ok(!publicHall.view.root.visible,'distant hall walls must not cut through the approach');
+  const beforeFares=entries;
+  for(let j=0;j<5000 && publicHall.z<publicHall.path.hall+1;j++) {
+    const last=st.pos.clone();
+    forward(1);
+    assert.ok(st.pos.distanceTo(last)<.6,'stair to common hall');
+  }
+  assert.ok(publicHall.z>=publicHall.path.hall && publicHall.z<publicHall.path.gate);
+  assert.ok(publicHall.view.root.visible,'the stair opens into the common hall');
+  const target=publicHall.room.mouths[2];
+  for(let j=0;j<300 && Math.abs(publicHall.x-target.x)>.14;j++)
+    publicHall.step(.05,[0,Math.sign(publicHall.x-target.x),true]);
+  assert.ok(Math.abs(publicHall.x-target.x)<.15);
+  st.camYaw=publicHall.yaw;
+  forward(10);
+  assert.equal(publicHall.path.mouth,target);
+  assert.equal(publicHall.view.readers,bank);
+  forward(Math.ceil(publicHall.path.route.length*4)+10);
+  assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
+  assert.equal(entries,beforeFares);
+  console.log('[PASS] two street stairs, one public concourse, no charge');
   assert.equal(entries,rides);
   assert.equal(settled.length,entries);
   enter(stations.findIndex(s=>s.name==='종각'));

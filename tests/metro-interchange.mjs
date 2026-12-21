@@ -4,12 +4,11 @@ import { readFileSync } from 'node:fs';
 import { sampleTri } from '../src/streamer.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { PLATFORM_SPAN } from '../public/metro/metro-path.js';
-import { createTimetable } from '../public/metro/metro-service.js';
+import { createTimetable, passingTrain } from '../public/metro/metro-service.js';
 import { createRailway, DECK, levels, sharedIsland, shift, rideAt } from '../public/metro/metro-rail.js';
 import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
-import { openTracks, openPlatforms, railTerrain } from '../public/metro/metro-surface-data.js';
-
 import { railGround } from '../public/metro/metro-surface.js';
+import { openTracks, openPlatforms, railTerrain } from '../public/metro/metro-surface-data.js';
 
 const data=capitalNetwork(JSON.parse(readFileSync('public/data/subway-stations.json')));
 const {stations,services}=data;
@@ -121,6 +120,38 @@ console.log('[PASS]',count,'interchanges,',links,'interline and',same,'same-line
 // Sample both tracks, including the approaches where neighbouring stations
 // use very different depths (Haengdang to Wangsimni on line 5).
 const byId=new Map(stations.map(s=>[s.id,s]));
+// Compare actual passenger routes with the second rail rendered in the
+// same bore. Ring services repeat the first station in a second lap.
+let pairs=0;
+for(const {line,stops} of services) {
+  const run=network.plan({line,service:stops,stops:stops.map(id=>byId.get(id))});
+  for(const [i,track] of run.tracks.entries()) {
+    if(track.single) {
+      assert.equal(line,'6');
+      continue;
+    }
+    const a=run.order[i],b=run.order[i+1],label=line+' '+a.name+' / '+b.name;
+    const reverse=network.platforms(b,line).flatMap(p=>network.runs(p))
+      .find(r=>r.local===run.local && r.order[r.start+1]===a);
+    assert.ok(reverse,label);
+    const back=reverse.tracks[reverse.start];
+    const deck=run.platforms[i],across=reverse.platforms[reverse.start+1];
+    assert.ok(Math.cos(deck.axis.yaw-across.axis.yaw)<-.99999,label+' bearing');
+    assert.ok(Math.abs(Math.hypot(deck.x-across.x,deck.z-across.z)-(deck.island?22.2:4.4))<1e-5,label);
+    const halfway=back.at(back.length/2);
+    const when=(reverse.times[reverse.start]+10+back.duration/2)*1000;
+    const coming=passingTrain([reverse],a,b,when,halfway);
+    assert.ok(coming && Math.hypot(coming.x-halfway.x,coming.z-halfway.z)<1e-5,label+' opposing train');
+    assert.equal(track.points.length,back.points.length,label);
+    for(let j=0;j<track.points.length;j++) {
+      const p=track.points[j],q=back.points.at(-1-j);
+      assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>=4.399,label+' lane separation');
+      assert.ok(Math.hypot(p.farX-q.x,p.farZ-q.z,p.y-q.y)<1e-5,label+' opposite rails');
+    }
+    pairs++;
+  }
+}
+console.log('[PASS]',pairs,'paired tracks, no crossovers');
 const covered=new Set(),platforms=new Set();
 let checked=0;
 for (const {line,stops} of services) {

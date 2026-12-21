@@ -102,33 +102,32 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
       }
     }
   }
-  // The near leaves slide in front of the side walls. Glazing, weather
+  // Only the platform side slides open. Glazing, weather
   // seals and warning stripes travel on the same parent as the leaf.
-  for(const leaf of sides) {
+  for(const s of sides) for(const leaf of sides) {
     const group=new T.Group(), moving=[], panes=[], seals=profiles(T);
-    group.name='metro-train-leaf';
+    group.name=s===1?'metro-train-far-leaf':'metro-train-leaf';
+    group.userData={side:s,dx:leaf};
     cabin.add(group);
     doors.push(group);
     for(let i=-3;i<=3;i++) {
       const x=i*4.8, dx=x+leaf*.465;
-      for(const s of sides) {
-        const fixed=s===1, parts=fixed?body:moving, z=fixed?3.127:.141;
-        parts.push([.922,.815,.072,dx,.416,z,ivory],[.922,.343,.072,dx,1.886,z,ivory],
-          [.106,.895,.072,dx+leaf*.409,1.269,z,ivory],[.104,.895,.072,dx-leaf*.409,1.269,z,ivory],
-          [.92,.18,.012,dx,.59,z+s*.04,band],[.92,.035,.013,dx,.721,z+s*.04,keyline],
-          [.915,.126,.084,dx,.084,z,steel],[.034,2.055,.091,dx-leaf*.446,1.036,z,rubber],
-          [.042,1.99,.008,dx-leaf*.41,1.031,z-s*.04,0xeaae31],
-          [.223,.056,.012,dx,1.815,z-s*.04,0x606f79]);
-        (fixed?curved:seals).trim(dx,1.27,z,.794,.982,.124,.094,.064,rubber);
-        (fixed?windows:panes).push([.698,.895,.029,dx,1.27,z,white]);
-        // Seal the recess between the running leaf and the side wall.
-        body.push([.066,2.07,.132,x+leaf*.958,1.04,1.7+s*1.426,steel],
-          [.025,2.065,.148,x+leaf*.921,1.035,1.7+s*1.421,rubber]);
-        if(leaf<0) body.push([1.86,.302,.228,x,2.221,1.7+s*1.423,ivory],
-          [1.86,.029,.207,x,2.065,1.7+s*1.448,steel],
-          [1.86,.025,.196,x,.005,1.7+s*1.432,steel],
-          [1.82,.011,.042,x,.011,1.7+s*1.29,0xefbd33]);
-      }
+      const z=s===1?3.127:.141;
+      moving.push([.922,.815,.072,dx,.416,z,ivory],[.922,.343,.072,dx,1.886,z,ivory],
+        [.106,.895,.072,dx+leaf*.409,1.269,z,ivory],[.104,.895,.072,dx-leaf*.409,1.269,z,ivory],
+        [.92,.18,.012,dx,.59,z+s*.04,band],[.92,.035,.013,dx,.721,z+s*.04,keyline],
+        [.915,.126,.084,dx,.084,z,steel],[.034,2.055,.091,dx-leaf*.446,1.036,z,rubber],
+        [.042,1.99,.008,dx-leaf*.41,1.031,z-s*.04,0xeaae31],
+        [.223,.056,.012,dx,1.815,z-s*.04,0x606f79]);
+      seals.trim(dx,1.27,z,.794,.982,.124,.094,.064,rubber);
+      panes.push([.698,.895,.029,dx,1.27,z,white]);
+      // Seal the recess between the running leaf and the side wall.
+      body.push([.066,2.07,.132,x+leaf*.958,1.04,1.7+s*1.426,steel],
+        [.025,2.065,.148,x+leaf*.921,1.035,1.7+s*1.421,rubber]);
+      if(leaf<0) body.push([1.86,.302,.228,x,2.221,1.7+s*1.423,ivory],
+        [1.86,.029,.207,x,2.065,1.7+s*1.448,steel],
+        [1.86,.025,.196,x,.005,1.7+s*1.432,steel],
+        [1.82,.011,.042,x,.011,1.7+s*1.29,0xefbd33]);
     }
     mesh(group,moving);
     mesh(group,panes,glass);

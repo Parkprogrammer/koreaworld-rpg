@@ -15,8 +15,8 @@ export function stationPath(depth,extra=0) {
   descend(2.55);
   z += 1.65;
   descend(2.55);
-  const hall = z, gate = hall + 4;
-  z += 8;
+  const hall = z, gate = hall + 10;
+  z += 14;
   const landing = z, n = Math.ceil((bottom - 5.1)/2.9);
   for (let i=0; i<n; ++i) {
     if (i) z += 1.6;

@@ -13,3 +13,11 @@ The [baseline](https://github.com/yj-yu/koreaworld-rpg/commit/dbe433fa60e1c30cc9
 - Each folder contains before, after and pixel difference images. The gameplay clips omit waits and speed up parts of the walk and ride.
 
 [계단과 개찰구 / Stairs and gates](entry.gif) | [열차 탑승 / Boarding](train.gif) | [환승 / Transfer](transfer.gif) | [인천 환승 / Incheon transfer](incheon.gif)
+
+## 공용 대합실과 복선 / Common hall and paired tracks
+
+- 종각역의 [출구 통로](concourse.jpg)와 [개찰구](fare-bank.jpg)는 같은 대합실입니다. [상대식 승강장](side-platforms.jpg)에서는 두 선로 건너편에 반대 방향 열차가 보입니다. [터널 주행](paired-tracks.jpg) 화면에는 종로3가역을 출발해 다가오는 열차가 보입니다.
+- 서울대입구역의 [섬식 승강장](island-platform.jpg)은 중앙 계단 옆으로 걸어서 반대편 열차를 탈 수 있습니다.
+- [한강철교](hangang.gif)와 [용인 에버라인](everline.gif)은 외부와 운전실 시점을 이어 붙인 영상입니다. 외부는 고정 카메라로 느리게 재생하고, 복선 주행은 탑승 후 게임 속도로 촬영했습니다.
+
+The stills show Jonggak's public hall, fare bank, side platforms and opposing train, plus Seoul National University Station's island platform. Both GIFs combine a slowed exterior shot and a separate cab ride at game speed. The local recording harness controlled the service clock. The earlier entrance and transfer clips above show the previous station layout.

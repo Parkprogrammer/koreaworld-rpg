@@ -1,4 +1,4 @@
-import { createRailway, platformTrain } from './metro-rail.js';
+import { createRailway, platformTrain, DWELL } from './metro-rail.js';
 
 // A platform is defined by the track through the station. Two trains on
 // a shared trunk use the same platform even if their termini differ.
@@ -62,4 +62,50 @@ export function regionalServices(data,stations) {
     line:data.lines[i][2].replace(' ','').replace('호선',''),
     stops:indices.map(j=>ids.get(j)).filter(Boolean)
   })).filter(s=>s.stops.length>1);
+}
+
+// A branch or a parallel line is not the opposite platform. Match the
+// physical deck and the bearings, including arrivals at a line terminal.
+export function otherFace(table,run,index,line) {
+  const station=run.order[index],deck=run.platforms[index];
+  const platforms=table.platforms(station,line);
+  const matches=(r,i)=>{
+    const p=r.platforms[i];
+    return p && p.island===deck.island && Math.abs(p.y-deck.y)<.01 &&
+      Math.hypot(p.axis.x-deck.axis.x,p.axis.z-deck.axis.z)<.01 &&
+      Math.cos(p.yaw-deck.yaw)<-.99999;
+  };
+  for(const platform of platforms) {
+    const runs=table.runs(platform).filter(r=>matches(r,r.start) && r.local===run.local);
+    if(runs.length) return {platform,runs};
+  }
+  const next=run.order[index+1];
+  if(!index && next) {
+    for(const platform of table.platforms(next,line)) {
+      const runs=table.runs(platform)
+        .filter(r=>r.order[r.start+1]===station && matches(r,r.start+1))
+        .map(r=>({...r,start:r.start+1}));
+      if(runs.length) return {platform:{line,arrival:runs[0]},runs};
+    }
+  }
+}
+
+// Find a real scheduled train on the opposite track of the current leg.
+// Use its own travel time and phase, not the player's progress.
+export function passingTrain(runs,from,to,now,eye) {
+  let closest=Infinity,pose;
+  for(const run of runs) {
+    let index=run.order[run.start]===to ? run.start : run.start-1;
+    if(index<0 && run.lap) index=(run.order.length-1)/2-1;
+    if(run.order[index]!==to || run.order[index+1]!==from) continue;
+    const track=run.tracks[index],phase=now/1000-run.times[index];
+    const {headway}=run;
+    for(let age=(phase%headway+headway)%headway;age<DWELL+track.duration;age+=headway) {
+      if(age<DWELL) continue;
+      const p=track.at(track.sample(age-DWELL).distance);
+      const d=Math.hypot(p.x-eye.x,p.z-eye.z);
+      if(d<closest) {closest=d; pose=p;}
+    }
+  }
+  return pose;
 }
