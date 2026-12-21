@@ -500,7 +500,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const incoming={run:t.run,index:i,line:t.line.id,x:t.x,z:t.z-t.path.edge};
     const r=t.run, laps=r.lapTrains ? (t.ride.activeCycle-t.ride.cycle)/r.lapTrains : 0;
     ticket.metres=(ticket.metres || 0)+r.metres[i]-r.metres[t.dock]+(laps ? laps*r.metres[(r.order.length-1)/2] : 0);
-    if (t.station!==dest) onJourney?.(t.station,dest,t.line.brand);
+    if (t.station!==dest) onJourney?.(t.station,dest,t.line.brand,r.times[i]-r.times[t.dock]-DWELL);
     cancel();
     if(dest.intercity) portals.update(dest);
     enter(primary(dest),null,ticket,incoming);

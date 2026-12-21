@@ -8,7 +8,7 @@ import { METRO_DATA } from '../public/journey/metro-data.js';
 import { applySeoulRoutes } from '../scripts/lib/seoul-metro-routes.mjs';
 import { createRailNetwork, platformStep, entrancePoint, fareBarrier, nearestStop, regionalStations, roomFor, stationPath } from '../public/metro/metro-path.js';
 
-import { createRailway, platformTrain, rideAt, trainRoom, LIMIT, DWELL } from '../public/metro/metro-rail.js';
+import { createRailway, platformTrain, rideAt, trainRoom, LIMIT, DWELL, ACCEL } from '../public/metro/metro-rail.js';
 const json = f => JSON.parse(readFileSync(new URL('../public/'+f,import.meta.url)));
 const catalog=json('data/subway-stations.json');
 const rebuilt=structuredClone(catalog);
@@ -287,9 +287,14 @@ console.log('[PASS] shared time with skewed client clocks');
       const dep=(500*run.headway+run.times[i])*1000;
       const arr=(500*run.headway+run.times[i+1])*1000;
       const ride=rideAt(run,500,(dep+DWELL*1000+arr)/2);
-      assert.equal(ride.speed,(line==='M1'?150:300)/3.6);
+      const limit=(line.startsWith('K')?1225:line==='M1'?150:300)/3.6;
+      // The absolute clock round trip can miss a triangular profile's peak by a few picoseconds.
+      const peak=Math.min(limit,Math.sqrt(ACCEL*track.length));
+      assert.ok(ride.speed<=limit && Math.abs(ride.speed-peak)<1e-8);
+      if (i===0 && line==='K1') assert.equal(Math.round(ride.speed*3.6),1225);
       assert.equal(ride.doors,0);
       const landing=rideAt(run,500,arr+1200);
+      assert.equal(landing.speed,0);
       assert.equal(landing.pose,run.platforms[i+1]);
       assert.equal(landing.doors,1);
       assert.ok(track.points.every((p,j,ps)=>Number.isFinite(p.y) &&

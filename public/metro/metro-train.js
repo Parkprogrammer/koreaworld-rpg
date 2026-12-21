@@ -260,7 +260,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     lights.push([.054,.015,.038,17.139,1.074,z,i<2?0xc16d20:0x45777e]);
   }
   function dashboard(speed,station,open) {
-    instruments[0](Math.round(speed*3.6),open);
+    instruments[0](Math.round(speed*3.6),open,line);
     instruments[1](station,open,line);
   }
   dashboard(0,'',false);

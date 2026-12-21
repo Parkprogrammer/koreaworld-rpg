@@ -161,7 +161,7 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
       text(String(main),.29,.548,.393,.428,'#eefffa');
       text('km/h',.673,.556,.287,.192,'#9fb5bf');
       for(let i=0;i<30;i++)
-        box(.048+i*.03,.814,.023,.062,i*10<main?'#61dda3':'#3b5362');
+        box(.048+i*.03,.814,.023,.062,i*(line?.maxKmh ?? 300)<main*30?'#61dda3':'#3b5362');
     } else if(kind==='cabRoute') {
       frame('#12262e');
       box(.044,.157,.034,.676,col);

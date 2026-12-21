@@ -128,11 +128,12 @@ export function createLazy(A) {
       R.subway = createSubwaySystem({ scene,
         walk: { tracePass, quality: () => isLow() ? 'low' : env.quality, st, keys, velVec, camera, renderer, getPerson, surfaceAt,
           citizens: () => R.npc, interact: () => R.interact, riding: () => traffic.riding || R.cj?.busy || R.npc?.open },
-        isDriving: () => st.mode === 'drive', origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onJourney: (from, to, brand) => {
+        isDriving: () => st.mode === 'drive', origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onJourney: (from, to, brand, rideSeconds) => {
           const km = Mh(to.x - from.x, to.z - from.z) / 1e3;
-          // Walking and waiting plus estimated travel time for the citizen clock.
+          // Use the accelerated KTX timetable, including intermediate stops.
           const meanSpeed = brand ? (brand === "mugunghwa" ? 76 : 165) : 32;
-          if (km > .3) R.npc?.advClock?.(Math.round(5 + km * 1.2 / meanSpeed * 60));
+          const minutes = brand === "ktx" ? rideSeconds / 60 : km * 1.2 / meanSpeed * 60;
+          if (km > .3) R.npc?.advClock?.(Math.round(5 + minutes));
         }, onToast: toast, stationsRaw });
       map.drawExits = R.subway.drawExits;
       mergeSubwayStations(R.subway.stations);

@@ -76,7 +76,9 @@ const colours=['#155194','#01757e','#2162a6','#184782','#663466','#884483','#075
 const patterns=[...RAIL_DATA.lines,['mugunghwa','무궁화호 경부선',conventional]];
 export const railLines=Object.fromEntries(patterns.map(([key,name,indices],i)=>{
   const id=codes[i],brand=key.split('-')[0];
-  return [id,{id,name,brand,color:colours[i],indices}];
+  // Game speed caps. Short legs still need room to brake before the platform.
+  const maxKmh={ktx:1225,srt:300,mugunghwa:150}[brand];
+  return [id,{id,name,brand,maxKmh,color:colours[i],indices}];
 }));
 
 export function railNetwork(origin) {
@@ -110,7 +112,7 @@ export function railAlignment(a,b,line,corridors) {
   append(b.x,b.z,b.kind);
   const ramp=Math.min(1500,length*.4);
   let j=1;
-  return {line,spacing:40,limit:railLines[line].brand==='mugunghwa'?150/3.6:300/3.6,
+  return {line,spacing:40,limit:railLines[line].maxKmh/3.6,
     sample(t) {
       const d=t*length;
       while(j<nodes.length-1 && nodes[j].d<d) j++;

@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly as pip, quadsOf, fmt, segProj, getSh, colGeo, n3 } from '../src/streamer.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
-import { DECK, platformTrain, trainRoom } from '../public/metro/metro-rail.js';
+import { ACCEL, DECK, platformTrain, trainRoom } from '../public/metro/metro-rail.js';
 import { createMetroWalk } from '../public/metro/metro-walk.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import make from '../public/app-ext/subway.js';
@@ -303,7 +303,14 @@ function travel(t,n=1) {
     const last=st.pos.clone();
     now=arrival(i)+10000+r.tracks[i].duration*500;
     t.step(.05,[0,0,false]);
-    assert.ok(t.ride.speed>0 && t.ride.speed<=300/3.6);
+    assert.ok(t.ride.speed>0 && t.ride.speed<=(t.line.maxKmh ?? 300)/3.6);
+    if(t.line.brand==='ktx') {
+      t.ride.cab=true;
+      t.step(.05,[0,0,false]);
+      const speed=t.view.train.getObjectByName('metro-sign-speed');
+      assert.ok(speed.material.map.image.words.includes(String(Math.round(t.ride.speed*3.6))));
+      t.ride.cab=false;
+    }
     assert.ok(t.view.train.position.distanceTo(st.pos)<1);
     assert.ok(last.distanceTo(st.pos)>20);
     assert.equal(t.ride.doors,0);
@@ -866,7 +873,8 @@ try {
     assert.ok(t.run.id.startsWith('ic'));
     assert.equal(t.run.platforms[t.dock].openAir,!s.underground);
     const track=t.run.tracks[t.dock];
-    assert.equal(track.sample(track.duration/2).speed,(t.line.id==='M1'?150:300)/3.6);
+    const limit={ktx:1225,srt:300,mugunghwa:150}[t.line.brand]/3.6;
+    assert.ok(Math.abs(track.sample(track.duration/2).speed-Math.min(limit,Math.sqrt(ACCEL*track.length)))<1e-8);
     travel(t);
     assert.equal(t.ride.index,t.dock+1);
     walkOff(t);

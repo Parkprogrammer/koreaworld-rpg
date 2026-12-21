@@ -10,8 +10,9 @@ travel(from,from);
 assert.deepEqual(times,[]);
 travel(from,{x:5900,z:8500});
 assert.deepEqual(times,[28]);
-for (const brand of ['ktx','srt','mugunghwa']) travel(from,{x:5900,z:8500},brand);
-assert.deepEqual(times,[28,9,9,14]);
+travel(from,{x:5900,z:8500},'ktx',52);
+for (const brand of ['srt','mugunghwa']) travel(from,{x:5900,z:8500},brand);
+assert.deepEqual(times,[28,6,9,14]);
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
 assert.match(npc, /advClock\(m\) \{/);
 // 10 km 직선이면 5 + 12 / 32 x 60 = 27.5 -> 28분 (추정)
