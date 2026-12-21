@@ -44,7 +44,7 @@ export { lookFor };
 const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
 // 병합 NPC 메시: 다른 아키타입 정점은 셰이더 첫머리에서 클립 밖 한 점으로 보내고 반환(면적 0 → 래스터 없음, 본 텍스처 조회 생략)
 const fold = (sh, dec) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${dec}attribute float aKd;`).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){\nif(abs(aKd-aAnim.z)>.5){gl_Position=vec4(0,0,2,1);return;}'); };
-const MAX_VIS = 64, CORE_VIS = 14, CROWD_MAX = 40, CS = 500, D = document;
+const CS = 500, D = document;
 const LAUGH = ['하하', '아하하', '후후']; // 듣다가 웃는 사람의 짧은 말풍선
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const show = (e, v) => { e.style.display = v ? 'block' : 'none'; }, cls = (e, c, v) => e?.classList.toggle(c, !!v);
@@ -54,6 +54,9 @@ const turn = (a, dx, dz, k) => { const ty = atan2(dx, dz); a.yaw += atan2(sin(ty
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
 ) {
+  // The PC host can service more real schedules. The browser loads no PC code.
+  const budget = globalThis.__koopDetail?.budget, density = budget?.people ?? 1;
+  const MAX_VIS = 64*density, CORE_VIS = Math.round(14*density), CROWD_MAX = 40*density;
   const NC = getSh().ui.npc, NID = NC.id, NCOL = NC.c, NK = NC.k, NT = NC.t, KEY = NID[0];
   const getKey = () => { try { return sessionStorage[KEY] || ''; } catch { return ''; } };
   const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] }; let slvT = -1e9, coldS = 0, sunLow = null, skyU = null;
@@ -154,6 +157,15 @@ export function createNpcManager(
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
   async function resolveCitizen(u) {
     const existing = findNpc(u);
+    if (!existing && u?.startsWith('census:')) {
+      const { restoreCensus } = await import('./census-return.js');
+      const fix = ldJ('seoulworld-rpg.cont.v1');
+      return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
+    }
+    if (!existing && u?.startsWith('kr:')) {
+      const k = streamer.korea || await streamer.enableKorea?.();
+      if (!disposed) return regCit.restore(u, citizens, k?.regions, k?.places);
+    }
     if (existing || !u?.startsWith('national:')) return existing;
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
@@ -1718,7 +1730,7 @@ export function createNpcManager(
         if (!q || q[2] !== a._g || !active.includes(a) || a.ab || a.kdT > 0) continue;
         NAVM ||= import(new URL('../nav/nav.js', import.meta.url).href);
         const m = await NAVM, G = globalThis.__game; if (!G) break;
-        const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
+        const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: budget?.navMs ?? 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
         if (!r || r.pts.length < 2 || a._np?.via || !active.includes(a) || a.ab || a.kdT > 0 || q[2] !== a._g) continue;
         const meal = q[3];
         let points = r.pts;
@@ -2236,7 +2248,7 @@ export function createNpcManager(
     if (!force && on === restOn && sn === snOn && dk === dayK) return;
     restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
-    const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
+    const residents = body && /^(national|kr):/.test(body.uuid) ? [...citizens, body] : citizens;
     startDay(residents, homeIn, on, dk, sn);
     regCit.updatePlans(applyDay);
   }
@@ -3544,6 +3556,7 @@ export function createNpcManager(
   return {
     get busSeat() { return busSeats?.view(); },
     readyPromise, social, get refreshCount() { return refreshN; }, get terminalFlow() { return regTerm; }, get shelterWait() { return regShel; },
+    get encounters() { return sim?.so?.log; },
     get open() { return open; }, get nearAv() { return nearAv; }, get citizens() { return citizens; }, get rest() { return restOn; }, hide, get active() { return active; }, get crowd() { return crowd; },
     get inNorth() { return inNorth; }, get activeGu() { return curGu; }, get quietMode() { return quietMode; }, get nearest() { return nearest; }, get ride() { return ride; },
     openDrawer, closeDrawer, interactNearest, get talkingTo() { return open && sel?.uuid; },

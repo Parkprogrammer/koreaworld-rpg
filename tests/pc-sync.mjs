@@ -37,6 +37,12 @@ try {
   assert.ok(!existsSync(path('out')));
   assert.deepEqual(results(),['refreshed','refreshed']);
   assert.deepEqual(results({run(){assert.fail('Unchanged layers must be skipped');}}),['current','current']);
+  put('tools/pc/studio/editor.mjs','preview');
+  put('tools/pc/world/portrait.mjs','dynamic portrait');
+  assert.deepEqual(results({check:true}),['current','current']);
+  put('tools/pc/world/new-asset-layer.mjs','not classified');
+  assert.deepEqual(results({check:true}),['current','stale']);
+  assert.deepEqual(results(),['current','refreshed']);
   put('index.html','only browser');
   assert.deepEqual(results(),['refreshed','current']);
   put('out/pc/actors/ultra/fleet/car.glb','only art');

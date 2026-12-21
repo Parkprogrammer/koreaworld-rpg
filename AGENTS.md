@@ -30,11 +30,13 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ### One simulation, independent clients
 
+Start in the existing web source and read [PC layers](docs/PC-LAYERS.md#english). Use `npm run pc:dev -- --web` and `npm run pc:dev` from one checkout. Trace the feature with `npm run pc:coverage` and exercise it in `npm run pc:source:check`. When extending the game, include the real action in a replay. A module response alone does not prove native feature parity. Keep model inference, close-up rigs, editor code and desktop budgets out of production web imports. Verify base and optional tiers, actor changes and old slots. Record which hardware and engine actually ran.
+
 One game, interchangeable renderers. Own each feature, interaction, menu action, AI decision, physics and economy rule, save and source asset once. Device input, visual and audio presentation can be engine-specific. [Run the same source](docs/PC-WORLD.md#development) with `npm run pc:dev -- --web` and `npm run pc:dev`. Higher tiers preserve asset identity and gameplay. Keep unported actions accessible in the original window and document gaps. Never add PC modules or payloads to the deployed browser client.
 
 For paired local builds use `npm run pc:sync`. Check existing inputs without writing with `npm run pc:sync -- --check`. Fix changes in the original rule or asset and run the command again. Never patch an exported copy. A build receipt covers local files only. It cannot certify engine rendering or synchronize player saves.
 
-For a local continuation test use the same named slot with `pc:local` and `pc:link`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check`. Preserve both copies when histories diverge.
+For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
 
@@ -148,11 +150,13 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 ### 하나의 시뮬레이션, 독립적인 클라이언트
 
+먼저 기존 웹 원본과 [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 확인합니다. 같은 작업 폴더에서 `npm run pc:dev -- --web`과 `npm run pc:dev`를 사용합니다. `npm run pc:coverage`로 경로를 찾고 `npm run pc:source:check`로 실행합니다. 기능을 늘리면 해당 행동을 실제로 재생합니다. 모듈 로드 수만으로 네이티브 구현 범위를 판단하지 않습니다. 추론, 근접 리그, 편집기와 PC용 처리량 설정은 웹 배포에서 제외합니다. 기본과 상세 단계, 시민 전환과 예전 저장을 검증하고 실제로 구동한 기기와 엔진을 기록합니다.
+
 게임은 하나이고 렌더러만 다릅니다. 기능, 상호작용과 메뉴의 의미, AI, 물리, 경제, 저장과 에셋 원본을 한 곳에서 관리합니다. 엔진별 구현은 입력 장치와 화면, 그래픽과 음향으로 한정합니다. 웹 변경은 [같은 원본으로 실행](docs/PC-WORLD.md#development)해 확인합니다. `npm run pc:dev -- --web`과 `npm run pc:dev`는 같은 게임을 엽니다. 고급 에셋을 추가할 때는 원본 ID와 게임 판정을 유지합니다. 포팅되지 않은 표시는 원래 화면에 남겨 두고 미완료 항목으로 기록합니다. 배포 웹은 PC 모듈을 호출하거나 PC용 파일을 받지 않습니다.
 
 웹과 PC의 로컬 빌드를 함께 갱신할 때는 `npm run pc:sync`를 사용합니다. `npm run pc:sync -- --check`는 읽기만 합니다. 원본 규칙이나 모델을 고친 뒤 다시 실행하고 내보낸 사본을 따로 고치지 않습니다. 확인 기록은 로컬 파일만 다룹니다. 엔진 렌더링과 기기 간 저장 동기화는 별도로 검증합니다.
 
-로컬 이어하기는 `pc:local`과 `pc:link`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check`로 가상 인물만 검사합니다. 이력이 갈라지면 두 기록을 모두 보존합니다.
+로컬 이어하기는 `pc:local`, `pc:link`, `pc:drive`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check -- --motion`으로 가상 인물만 검사합니다. 임시 비공개 폴더에서 오프라인 충돌을 검사하고 이력이 갈라지면 두 기록을 모두 보존합니다.
 
 시뮬레이션, UI, 그래픽, 저장, 에셋 작업은 [클라이언트 설계](docs/CLIENTS.md#한국어)를 먼저 봅니다. 고사양 PC 개발 기준은 [언리얼 프로젝트](apps/unreal/README.md)입니다. [Godot 검증판](tools/pc/README.md)은 같은 입력을 독립적으로 검증합니다. 두 판 모두 개발 중입니다.
 
