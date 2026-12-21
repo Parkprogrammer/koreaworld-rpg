@@ -249,7 +249,7 @@ export const DUAL = [[30, 0.50], [40, 0.615], [50, 0.592], [60, 0.58], [999, 0.3
 /** 배우자 (추정): 일하는지(시민마다 고정된 운으로 DUAL 확률), 일하면 다른 성별의 같은 연령대 평균 임금(PAY_SX), 성별을 모르면 평균의 0.8 (가구 안 둘째 소득, 단순화) */
 export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
   if (!fam.some(f => f.k === 'sp')) return null;
-  const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = earns(n);
+  const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = payroll(n); /* 어르신 일자리 활동비는 가구의 벌이가 아니다: 배우자 벌이는 일자리가 없을 때와 같다 */
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
   const work = me ? (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000 < p : true;
   return { work, net: work ? netPay((femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id) * 1e4, t, age) : 0 }; /* 같은 시도 임금 비 */
