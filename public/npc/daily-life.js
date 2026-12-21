@@ -45,8 +45,8 @@ export function advanceLife(S, minutes) {
 //   (20대 8시간 26분, 50대 7시간 40분, 60세 이상 7시간 58분)과 젊을수록 늦게 자는 경향만 따랐다. 요일 차이는 넣지 않았다 (단순화).
 //   BED_BASE는 10세 이상 나이 구성(추정: 10대 10%, 20대 13%, 30대 14%, 40대 17%, 50대 18%, 60세 이상 28%)에서 평균이 23시 28분이 되게 둔 값.
 //   67회차에 20대와 30대의 취침 기준을 각각 12분, 9분 앞당겼다. 야간 근무 중인 날은 아래의 낮 수면 규칙을 따른다.
-//   71회차: 40대 .05, 50대 -.15이던 값을 둘 다 -.1로 두었다. 시민마다 난수 씨앗만 다른 사본 40명을 더 구워 잰 값(scripts/measure-routine-rules.mjs, 5,125명)에서
-//   40대의 잠이 조사보다 0.34시간 짧고 50대는 0.18시간 길었다. 고친 뒤 40대 0.21 부족, 50대 0.11 많음. 40대가 50대보다 일찍 자게 하지는 않았다 (젊을수록 늦게 잔다는 방향을 지킴).
+//   71회차에 40대 .05, 50대 -.15를 모두 -.1로 조정했다. 사본을 포함한 5,125명의 주 수면과 낮잠을 sleepPeriod로 쟀다.
+//   scripts/measure-routine-rules.mjs에서 조사 대비 40대 차이는 -0.21시간에서 -0.08시간, 50대는 +0.18시간에서 +0.11시간이 됐다.
 const BED_BASE = 23.69, BED_AGE = [-.3, -.3, .3, .1, -.1, -.1, -.75];
 const bedHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 export function bedHour(n) {
@@ -57,9 +57,18 @@ export function bedHour(n) {
   return bed; // 24를 넘으면 자정 뒤 (24.5 = 0시 30분)
 }
 
+// 야간 근무자가 평일에 쉬면 첫 근무 칸이 집으로 바뀌지만 아침 식사 뒤의 주 수면은 그대로다.
+// 명시한 주 수면이 있는 날에는 새벽과 저녁에 일반 근무자의 밤잠을 한 번 더 넣지 않는다.
+function daySleep(plan) {
+  if (!plan?.length || plan[0][6] === 'sleep') return;
+  return plan.find(r => r[2] === 'home_rest' && r[6] === 'sleep' && r[0] > 0 && r[0] < 12);
+}
+
 // 미리 만든 일과는 수면 이유가 따로 있다. 도시 모형은 야간 근무자의 낮잠 시간도 고려한다.
 export function sleepPeriod(n, row, h) {
   if (row[2] !== 'home_rest') return false;
+  const shift = daySleep(n.plan);
+  if (shift) return row[6] === 'nap' || (h >= shift[0] && h < shift[1]);
   const night = n.plan?.[0]?.[2] === 'work_focus', bed = night ? 0 : bedHour(n);
   if (!night && h < 7 && h < bed - 24) return false; // 자정을 넘겨 자는 사람
   if (row[6] === 'sleep' || row[6] === 'nap') return true; // nap: 구운 일과의 낮잠 행 (scripts/bake-npc-routines.mjs NAP, 추정)
@@ -99,9 +108,12 @@ function start(night) {
 
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
-function advance(v, night, a, b, act, bed = 23, wake = 7) {
+function advance(v, night, a, b, row, shift, bed = 23, wake = 7) {
+  const act = row[2];
   const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
-  const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, Math.max(0, bed - 24), wake) + overlap(a, b, bed, 24);
+  // 낮잠도 같은 수면 회복률로 계산한다. 중간에 빙의하면 실제로 잔 시간만 반영한다.
+  const sleep = !home ? 0 : row[6] === 'nap' ? b - a : night ? overlap(a, b, shift?.[0] ?? 7, shift?.[1] ?? 15)
+    : overlap(a, b, Math.max(0, bed - 24), wake) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
   let meal = act === 'lunch_local' ? awake : 0;
@@ -120,10 +132,12 @@ function advance(v, night, a, b, act, bed = 23, wake = 7) {
 
 // 활동을 정할 때와 상황판, 빙의 시작 때 같은 시계와 욕구를 쓴다.
 export function dailyNeeds(n, h) {
-  const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night), bed = night ? 23 : bedHour(n), wake = wakeHour(n.plan) ?? 7;
-  for (const [a, b, act] of n.plan || []) {
+  const shift = daySleep(n.plan), night = !!shift || n.plan?.[0]?.[2] === 'work_focus';
+  const v = start(night), bed = night ? 23 : bedHour(n), wake = wakeHour(n.plan) ?? 7;
+  for (const row of n.plan || []) {
+    const [a, b] = row;
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), act, bed, wake);
+    advance(v, night, a, Math.min(b, h), row, shift, bed, wake);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);
@@ -132,7 +146,7 @@ export function dailyNeeds(n, h) {
 
 // 출근, 등교, 이동은 그대로 두고 외출 때만 고른다. 같은 시민은 같은 날 같은 선택을 한다.
 export function planOutings(rows, seed, day, age) {
-  const night = rows[0]?.[2] === 'work_focus', v = start(night);
+  const shift = daySleep(rows), night = !!shift || rows[0]?.[2] === 'work_focus', v = start(night);
   const social = (seed & 255) / 255, athletic = ((seed >>> 8) & 255) / 255;
   let last;
   for (let i = 0; i < rows.length; i++) {
@@ -149,7 +163,7 @@ export function planOutings(rows, seed, day, age) {
       r[2] = r[6] = last = act;
       r[4] = act === 'exercise_run' ? 1.9 : act === 'park_leisure' ? .88 : 1;
     }
-    advance(v, night, a, b, r[2]);
+    advance(v, night, a, b, r, shift);
   }
   return rows;
 }

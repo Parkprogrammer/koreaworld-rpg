@@ -10,15 +10,21 @@
 // 결과 행 형식은 templates.json sc 행과 같다: [시작시각, 끝시각, 활동, 앵커, 속도, 실내(0/1), 이유]
 // 결정적: 같은 입력이면 같은 결과 (uuid 해시 시드).
 import fs from 'node:fs';
+import { resolve } from 'node:path';
 import { NOJOB } from '../public/lib/kr-occupation.js';
 
 const data = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8'));
 // 재는 용도 (scripts/measure-routine-rules.mjs): BAKE_REPLICAS=K면 시민마다 uuid만 다른 사본 K명을 더 굽는다 (나이, 직업, 성향, 집은 같고 난수 씨앗만 다름).
-//   125명으로는 나이대 평균의 표준오차가 커서 규칙의 값을 가릴 수 없기 때문이다. 이야기 고정(PIN, STORY_WAKE)은 사본에 걸리지 않는다.
+//   125명으로는 나이대 평균의 표준오차가 커서 규칙의 값을 가릴 수 없기 때문이다. 이야기 고정(PIN)은 사본에 걸리지 않는다.
 //   이때는 반드시 BAKE_OUT으로 다른 파일에 쓴다. 게임이 읽는 파일은 두 값이 없을 때만 쓰며 결과는 전과 같다.
-const REPLICAS = +process.env.BAKE_REPLICAS || 0;
-const OUT = process.env.BAKE_OUT || 'public/data/npc/routines.json';
-if (REPLICAS && !process.env.BAKE_OUT) throw Error('BAKE_REPLICAS needs BAKE_OUT (never overwrite the game file with replicas)');
+const REPLICAS = Number(process.env.BAKE_REPLICAS ?? 0);
+if (!Number.isSafeInteger(REPLICAS) || REPLICAS < 0) throw Error('Expected a nonnegative integer BAKE_REPLICAS');
+const GAME = 'public/data/npc/routines.json', OUT = process.env.BAKE_OUT || GAME;
+if (REPLICAS) {
+  const a = fs.statSync(GAME, { throwIfNoEntry: false }), b = fs.statSync(OUT, { throwIfNoEntry: false });
+  if (resolve(OUT) === resolve(GAME) || (a && b && a.dev === b.dev && a.ino === b.ino))
+    throw Error('BAKE_REPLICAS needs BAKE_OUT separate from the game file');
+}
 const CITIZENS = REPLICAS ? data.citizens.flatMap(c => [c, ...Array.from({ length: REPLICAS }, (_, k) => ({ ...c, uuid: c.uuid + '#' + (k + 1), src: c.uuid }))]) : data.citizens;
 const STEP = 0.25;
 

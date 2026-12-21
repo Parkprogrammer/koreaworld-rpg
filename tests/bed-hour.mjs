@@ -1,6 +1,7 @@
 // 잠드는 시각: 평균은 2024년 생활시간조사(23시 28분), 사람마다 다르고, 같은 사람은 늘 같다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { sleepHours } from '../scripts/lib/routine-sleep.mjs';
 import { varyDay } from '../public/npc/work-day.js';
 import { bedHour, sleepPeriod, dailyNeeds, wakeHour } from '../public/npc/daily-life.js';
 
@@ -32,21 +33,12 @@ assert.equal(sleepPeriod(E, eve, 21), false);
 assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'], 12), true, 'night shift day sleep unchanged');
 // 실제 수면 판정으로 평일 5일과 쉬는 날 2일을 센다. 야간 근무자의 아침 기상 시각은 null이다.
 const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
-function sleepHours(c, plan) {
-  const n = { ...c, plan }, bed = bedHour(n);
-  let total = 0;
-  for (const row of plan) {
-    const cuts = [row[0], ...[bed - 24, 7, 15, bed].filter(h => row[0] < h && h < row[1]), row[1]];
-    for (let i = 1; i < cuts.length; i++) {
-      const a = cuts[i - 1], b = cuts[i];
-      if (sleepPeriod(n, row, (a + b) / 2)) total += b - a;
-    }
-  }
-  return total;
-}
 const nightWorker = {uuid:'night'};
 const nightPlan = [[0,7,'work_focus'],[7,7.75,'commute_transit'],[7.75,16,'home_rest'],[16,24,'exercise_run']];
 assert.equal(wakeHour(nightPlan), null);
+// 야간 근무와 외출 중인 저녁은 취침 시각에서 단순히 빼면 잠으로 잘못 센다.
+assert.equal(sleepHours(L, nightPlan), 7.25, 'a late bedtime never gives negative sleep on a night shift');
+assert.equal(sleepHours(E, [dawn, [7, 23, 'work_focus'], [23, 24, 'home_rest']]), dawn[1] + 1, 'a late shift delays sleep until home');
 assert.equal(sleepHours(nightWorker, nightPlan), 7.25, 'sleep after a night shift counts through 15:00');
 for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   const sample = C.citizens.filter(c => c.age >= age && c.age < age + 10);
@@ -64,6 +56,18 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   assert.equal(sleepPeriod(N, P[1], 13), false, 'awake before the nap');
   assert.equal(sleepPeriod(N, P[3], 15), false, 'awake after the nap');
   assert.equal(wakeHour(P), 6.5, 'the nap does not move the wake hour');
+  const begin = dailyNeeds(N, 13.25).ene, half = dailyNeeds(N, 13.75).ene;
+  assert.ok(Math.abs(half - Math.min(1, begin + .105 / 2)) < 1e-9, 'half an hour asleep when joining a citizen');
+  assert.ok(dailyNeeds(N, 14.25).ene >= half && dailyNeeds(N, 14.5).ene < dailyNeeds(N, 14.25).ene,
+    'resting awake after the nap does not keep recovering');
+  for (const plans of [R.plans, R.plansRest]) for (const [uuid, plan] of Object.entries(plans)) {
+    for (const [a,b,,,,,why] of plan) if (why === 'nap') {
+      const n = { uuid, plan }, before = dailyNeeds(n, a), after = dailyNeeds(n, b);
+      assert.ok(after.ene >= before.ene && (after.ene === 1 || after.ene > before.ene), 'a nap spent energy');
+      assert.ok(after.hun <= before.hun, 'a nap is not a meal');
+    }
+  }
+  assert.ok(Math.abs(sleepHours(N, P) - (6.5 + 24 - bedHour(N) + 1)) < 1e-9, 'count the nap once');
   let naps = 0, people = 0; for (const p of [...Object.values(R.plans), ...Object.values(R.plansRest)]) { people++; for (const r of p) if (r[6] === 'nap') { naps++; assert.ok(r[2] === 'home_rest' && r[3] === 'home' && r[0] >= 13 && r[1] <= 16.5 && Math.abs(r[1] - r[0] - 1) < .01, `nap row ${r}`); } }
   assert.ok(naps >= 30 && naps <= people * .5, `naps ${naps} of ${people} person-days`); // 추정 몫: 조사의 낮잠 평균(하루 30분쯤)을 넘지 않는다
 }

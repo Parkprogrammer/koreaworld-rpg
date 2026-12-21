@@ -2,7 +2,8 @@
 // 퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 가지 않는다 (생활시간조사 기반 단순화, 추정)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { varyDay, jobKind } from '../public/npc/work-day.js';
+import { dailyNeeds, sleepPeriod } from '../public/npc/daily-life.js';
+import { varyDay, jobKind, offDay } from '../public/npc/work-day.js';
 import { createDirectory } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const roster = get('seoul-citizens'), routines = get('routines');
@@ -10,6 +11,21 @@ const d = createDirectory(get('citizen-areas'), get('ko-personas-tables'), roste
 const seoul = roster.citizens.map(c => ({ ...c, anchors: { ...c.anchors, ...(routines.hikes?.[c.uuid] ? { hike: routines.hikes[c.uuid] } : {}) }, plan: varyDay(routines.plans[c.uuid], c) })); // 산행 장소는 런타임처럼 routines.json hikes에서
 const people = [...seoul];
 for (const a of d.regions.filter(r => r.stops).slice(0, 4)) people.push(...d.list(a, false));
+// 야간 근무자의 평일 휴무에도 아침 식사 뒤 한 번만 자고, 자는 동안 기력이 회복된다.
+{
+  const nights = people.filter(n => n.planW?.[0]?.[2] === 'work_focus');
+  assert.ok(nights.length);
+  for (const citizen of nights) {
+    const n = { ...citizen, planR: citizen.planW }; // 주말 근무자 조건으로 평일 휴무를 만든다.
+    n.plan = ['04','05','06','07','08'].map(d => offDay(n, '2027-01-' + d)).find(Boolean);
+    const sleep = n.plan.find(r => r[6] === 'sleep');
+    assert.ok(sleep && sleep[0] > 6 && sleep[1] === 15);
+    assert.equal(sleepPeriod(n, n.plan[0], 2), false);
+    assert.equal(sleepPeriod(n, sleep, 12), true);
+    assert.equal(sleepPeriod(n, n.plan.at(-1), 23.75), false);
+    assert.ok(dailyNeeds(n, 14).ene > dailyNeeds(n, 8).ene);
+  }
+}
 const emp = people.filter(n => n.plan?.some(r => r[2] === 'work_focus')).slice(0, 400);
 assert.ok(emp.length >= 200, 'employed ' + emp.length);
 const startOf = p => { const w = p.filter(r => r[2] === 'work_focus'); return w[0][0] === 0 && w.length > 1 ? w.at(-1)[0] : w[0][0]; };
