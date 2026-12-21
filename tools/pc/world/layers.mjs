@@ -8,7 +8,7 @@ import { faceBlock,faceRecord,faceTable } from './faces.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
-export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8,near:16});
+export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8,near:16,transport:32,paint:64});
 export const maxResidents=4;
 export function nearBlock(frame) {
   if (!frame.near?.length) return;
@@ -132,7 +132,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
   const ready=join(folder,'Features.kxl');
   let enabled=0,advertised=0,next=0;
   async function prepare() {
-    enabled|=capabilities.windows|capabilities.atmosphere;
+    enabled|=capabilities.windows|capabilities.atmosphere|capabilities.transport|capabilities.paint;
     try {
       const faces=[];
       const table=await rigTable(session,faces);
@@ -170,8 +170,12 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
     if ((advertised&capabilities.near) && blocks.FAC1) blocks.NAR1=nearBlock(frame);
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame);
     if (advertised&capabilities.atmosphere) blocks.ATM1=skyBlock(frame);
+    if ((advertised&capabilities.transport) && !frame.player.inside) blocks.MOV1=frame.transport;
+    if ((advertised&capabilities.paint) && blocks.MOV1) blocks.MPT1=frame.paint;
     return withLayers(base,blocks);
   }
   const required=capabilities.gait|capabilities.faces|capabilities.near;
-  return {prepare,write,get canFit(){return (advertised&required)===required;}};
+  return {prepare,write,get canFit(){return (advertised&required)===required;},
+    get transport(){return !!(advertised&capabilities.transport);},
+    get paint(){return !!(advertised&capabilities.paint);}};
 }

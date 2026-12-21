@@ -173,7 +173,8 @@ export function varyDay(plan, n) {
   const ev = plan.slice(c1 + 1).filter(r => !late(r));
   const s = startOf(n);
   if (s < 0) return night(n, ev);
-  const d = s - w0, out = [];
+  // 늦게까지 일하는 사람(굽기의 LONG_TIME)은 출근이 늦어져도 퇴근길이 23시 45분 전에 끝나는 만큼만 민다 (하루 표는 0시에서 24시까지)
+  const d = Math.min(s - w0, Math.max(0, 23.75 - plan[c1][1])), out = [];
   const mid = plan.slice(c0, c1 + 1).map(r => [r[0] + d, r[1] + d, ...r.slice(2)]);
   const ms = mid[0][0], me = mid[mid.length - 1][1];
   // 아침: 출근길 앞의 행은 새 출근 시각 앞에 들어가는 것만, 마지막은 출근길 시작까지 늘이거나 줄인다

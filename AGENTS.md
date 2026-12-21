@@ -40,6 +40,8 @@ For paired local builds use `npm run pc:sync`. Check existing inputs without wri
 
 For storage changes run `npm run pc:coverage -- --check-storage` and inspect `storage` in the report. Classify any new keys, verify a handoff with the original reader and compare rewards on a second open. Keep credentials, device preferences and private research data local. A computed name may need separate inspection.
 
+For train, trolley, cycle or crossing changes, check `npm run test:pc-transport -- --paint --sanitize`. Keep route logic in the game, list new art inputs in `transport-paint.mjs` and verify missing paint, day and night lighting, the reference pivot and a moving part. Use `pc:art` for optional high detail.
+
 For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
@@ -51,6 +53,8 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 - For life and save work, follow [body ownership](docs/GOD-BODY.md) and the [offline checks](docs/CLIENTS.md#life). Test the same actor before and after a switch, reload and conflicting edit. Use synthetic data. Keep private player records out of builds and commits.
 - For PC scene changes, stage both clients from source. Run `npm run pc:unreal` and `npm run test:unreal` for the pack and reader. Test the actual editor separately. For the preview use `npm run pc:native` and `npm run test:pc-native`. Exercise base-only, missing optional art, mixed detail and full art. Report which engines and platforms actually ran. Never auto-publish assets or copy output into the live web client.
 - Treat the [whole game](docs/PC-WORLD.md#english) as the compatibility target. Beon is one regression scene. For a new game command, test a replay, reload, cancellation and the active character, including a non-Seoul case when geography matters. Add a fallback to the model pipeline before optional art. For the PC link run `npm run test:pc-world`, then `npm run pc:world` and `npm run pc:world:check` when gameplay changes. Only one session may apply a command. Keep private sessions and developer inputs out of Shipping.
+
+- Keep [PC region inputs](docs/PC-WORLD.md#roads-and-the-seoul-boundary) aligned with the game's actual loaders. Add worker fields to the shared `chunkInit` or `chunkTask` in `src/streamer.js` and run `node tests/pc-chunk-inputs.mjs`. When a loader, web road attribute or building pack changes, check original neighbours and source tracking. Use the relevant `test:pc-streets`, `test:pc-borders` or `test:pc-districts` fixture. Compare both sides of a boundary. Reserve exhaustive sweeps for manual verification.
 
 ## 2. Honest claims
 
@@ -164,6 +168,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 웹과 PC의 로컬 빌드를 함께 갱신할 때는 `npm run pc:sync`를 사용합니다. `npm run pc:sync -- --check`는 읽기만 합니다. 원본 규칙이나 모델을 고친 뒤 다시 실행하고 내보낸 사본을 따로 고치지 않습니다. 확인 기록은 로컬 파일만 다룹니다. 엔진 렌더링과 기기 간 저장 동기화는 별도로 검증합니다.
 
+열차, 전차, 자전거와 건널목의 표현을 바꾸면 `npm run test:pc-transport -- --paint --sanitize`를 확인합니다. 운행 규칙은 원본 게임에 두고 미술 입력은 `transport-paint.mjs`에 추가합니다. 도색이 없을 때의 표시, 밤낮 조명, 기준축과 움직이는 부품을 검증합니다. 고해상도 교체 모델은 `pc:art`를 사용합니다.
+
 로컬 이어하기는 `pc:local`, `pc:link`, `pc:drive`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check -- --motion`으로 가상 인물만 검사합니다. 임시 비공개 폴더에서 오프라인 충돌을 검사하고 이력이 갈라지면 두 기록을 모두 보존합니다.
 
 시뮬레이션, UI, 그래픽, 저장, 에셋 작업은 [클라이언트 설계](docs/CLIENTS.md#한국어)를 먼저 봅니다. 고사양 PC 개발 기준은 [언리얼 프로젝트](apps/unreal/README.md)입니다. [Godot 검증판](tools/pc/README.md)은 같은 입력을 독립적으로 검증합니다. 두 판 모두 개발 중입니다.
@@ -175,6 +181,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 생활과 저장 작업은 [인물별 소유 범위](docs/GOD-BODY.md)와 [오프라인 변환 검사](docs/CLIENTS.md#life)를 따릅니다. 가상 자료로 인물 전환, 새로고침과 동시 변경을 확인합니다. 개인 저장 기록은 빌드와 커밋에 넣지 않습니다.
 - PC 장면을 바꾸면 원본에서 양쪽을 다시 준비합니다. `npm run pc:unreal`, `npm run test:unreal`로 팩과 판독기를 확인하고 실제 언리얼 에디터는 따로 검증합니다. 검증판은 `npm run pc:native`, `npm run test:pc-native`로 확인합니다. 기본만 설치, 선택 파일 누락, 일부 교체, 전체 교체를 시험합니다. 실행한 엔진과 운영체제를 구분해 기록합니다. 생성물을 운영 웹판에 자동 반영하지 않습니다.
 - 호환 범위는 [게임 전체](docs/PC-WORLD.md#한국어)입니다. 번동은 고정 검증 구역입니다. 새 명령을 만들면 재생, 재시작, 취소, 현재 몸을 검사하고 지역 차이가 있으면 서울 밖도 확인합니다. 모델 변환은 기본형부터 연결합니다. PC 연결은 `npm run test:pc-world`로, 플레이 변경은 `npm run pc:world`와 `npm run pc:world:check`로 확인합니다. 명령을 적용하는 세션은 하나만 둡니다. 임시 세션과 개발 입력은 Shipping에서 제외합니다.
+
+- [PC 지역 입력](docs/PC-WORLD.md#도로와-서울-외곽의-건물)은 실제 게임 로더에 맞춘다. 워커 입력을 늘릴 때는 `src/streamer.js`의 공용 `chunkInit` 또는 `chunkTask`에 추가하고 `node tests/pc-chunk-inputs.mjs`를 돌린다. 웹의 지도 로더, 도로 속성, 건물 자료가 달라지면 이웃 원본과 입력 추적도 확인한다. 관련된 `test:pc-streets`, `test:pc-borders`, `test:pc-districts` 사례를 고르고 경계 양쪽을 비교한다. 전수 검사는 수동으로 진행한다.
 
 ## 2. 정직한 주장
 
