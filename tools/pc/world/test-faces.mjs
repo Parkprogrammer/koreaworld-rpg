@@ -7,19 +7,39 @@ import { execFileSync } from 'node:child_process';
 import { worldFrame } from './frame.mjs';
 import { encodeFrame } from './protocol.mjs';
 import { gaitBlock,withLayers,frameWriter } from './layers.mjs';
-import { faceBlock } from './faces.mjs';
+import { faceBlock,augment } from './faces.mjs';
+import { fitFeatures } from './face-fit.mjs';
 import { citizenRigs } from './models.mjs';
 
 const dir=mkdtempSync(join(tmpdir(),'koop-expression-'));
 const save=(key,bytes)=>writeFileSync(join(dir,key),bytes);
 try {
   const active=[];
-  for await (const {body,index:i} of citizenRigs()) active.push({
-    arch:body.id,x:i,y:20,z:0,yaw:0,hdY:i%2?.48:-.4,hs:.98,wf:.9+i*.02,spd:.5,
-    p:.25+i/32,idlePhase:.25+i/32,gaitMode:[1,2,0,-1,-2,-3][i%6],
-    c:0x4885cc,lk:[i===8?-0xcd8663:0xda916e,i%3?0x130e0c:-0x30180c,i%2?0x15203a:-0x10283a],
-    npc:{uuid:'private-walker-'+i},index:i
-  });
+  let before=0,after=0,samples=0;
+  for await (const {body,index:i,prim} of citizenRigs()) {
+    const base=prim.getAttribute('POSITION').getCount(),g=augment(prim,false);
+    const first=fitFeatures(g,base,false);
+    const head=g.attributes.position.array.slice(0,3*base);
+    fitFeatures(g,base);
+    const last=fitFeatures(g,base,false);
+    assert.deepEqual(g.attributes.position.array.subarray(0,3*base),head);
+    for (const part of ['eyes','cheeks','mouth','glasses','mask']) {
+      const stat=last.counts[part];
+      assert.ok(stat.samples>0 && stat.min>.0005,body.id+' '+part);
+      before+=first.counts[part].leaks;
+      after+=stat.leaks;
+      samples+=stat.samples;
+    }
+    g.dispose();
+    active.push({
+      arch:body.id,x:i,y:20,z:0,yaw:0,hdY:i%2?.48:-.4,hs:.98,wf:.9+i*.02,spd:.5,
+      p:.25+i/32,idlePhase:.25+i/32,gaitMode:[1,2,0,-1,-2,-3][i%6],
+      c:0x4885cc,lk:[i===8?-0xcd8663:0xda916e,i%3?0x130e0c:-0x30180c,i%2?0x15203a:-0x10283a],
+      npc:{uuid:'private-walker-'+i},index:i
+    });
+  }
+  assert.equal(after,0);
+  console.log('[PASS] Facial triangle contacts', {before,after,samples});
   const game={
     manifest:{origin:{lat:37,lon:127,kx:88000,kz:111000}},worldFrames:60,keys:new Set(),
     st:{mode:'walk',pos:{x:9,y:2,z:0},yaw:.9},

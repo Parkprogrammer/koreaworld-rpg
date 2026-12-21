@@ -100,6 +100,7 @@ int main(int Argc,char** Argv)
             const auto Kind=U32(In.Tags[1]);
             if (Kind==7) assert(Show==bool(F.Flags&Glasses));
             if (Kind==8) assert(Show==bool(F.Flags&FaceMask));
+            if (In.Tags[0]>15 || Kind==6) assert(Show!=bool(F.Flags&FaceMask));
             if (In.Tags[0]>15) Mouth++;
             else if (In.Tags[0]>5) Lids++;
         }

@@ -86,7 +86,10 @@ inline bool Hidden(const Vertex& V,const Face& F)
 {
     const auto Joint=U32(V.UV[0]);
     const U32 K=U32(V.Tags[1]);
-    return (K==7 && !(F.Flags&Glasses)) || (K==8 && !(F.Flags&FaceMask)) ||
+    // Opaque masks cover the animated mouth and cheek decals. Do not
+    // let a smile or frown protrude through cloth on the lower face.
+    return ((F.Flags&FaceMask) && (V.Tags[0]>15 || K==6)) ||
+        (K==7 && !(F.Flags&Glasses)) || (K==8 && !(F.Flags&FaceMask)) ||
         (K==0 && (F.Flags&Bare) && (Joint==3*257 || Joint==13*257));
 }
 
