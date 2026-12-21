@@ -272,6 +272,28 @@ npm run pc:local -- --slot busan --exchange "$PRIVATE_FOLDER"
 npm run pc:drive -- --slot busan --exchange "$PRIVATE_FOLDER" --client "$KOOP_CLIENT"
 ```
 
+## Metro
+
+### 역에서 객차까지
+
+원본 `public/metro`가 시계, 승차권, 요금, 환승, 문, 정차, 승객과 이동을 결정한다. 지하철 안에서도 같은 시민과 지갑을 쓴다. 역을 새로 만들거나 역명을 고치면 원본 홀과 안내판을 그대로 읽는다. PC만의 별도 노선표를 만들 필요가 없다.
+
+- `SCN1`을 지원하는 PC 연결에서만 원본 카메라에 필요한 장면을 전달한다. 보이는 물체마다 위치와 회전을 보내고, 바뀌지 않은 메시와 안내판 그림은 세션 안에서 재사용한다. 가까운 승객은 거리에서 쓰는 옷, 보행과 표정 경로를 따른다.
+- 지상과 이어진 입구는 바깥을 함께 그린다. 승강장과 객차 구조를 미리 읽어도 실제로 보이는 장면만 그린다. 안내판과 사람 그림자만 준비된 동안에는 바깥을 가리지 않는다. 운행 중 문이 열리지 않으면 하차할 수 없다.
+- PC가 받는 안내판은 게임이 역을 위해 만든 캔버스의 픽셀이다. 개인 화면, 경로, 브라우저 문서나 셰이더 원본을 전달하지 않는다. 임시 장면 파일은 연결을 닫을 때 지운다.
+
+`npm run test:pc-scenes`는 문이 열릴 때 부품이 움직이는지, 오랫동안 멈춘 뒤에도 미리 읽은 구조물이 남는지, 잘못된 입력을 거부하는지 검사한다. `npm run test:pc-scenes -- --sanitize --ride`는 로컬 게임으로 시청에서 서울역까지 10단계를 진행하고 변환한 좌표와 요금, 보상을 대조한다. 실제 언리얼 에디터에서도 입구 안팎, 승강장 문틈, 움직이는 안내판, 승객의 발과 하차 위치를 점검한다.
+
+### From street to train
+
+The original `public/metro` controls the clock, ticket, fare, transfers, doors, stops, passengers and movement. Keep the same resident and wallet. A new station or name change uses the original hall and displays without a second route table.
+
+- Only a PC connection negotiating `SCN1` receives scene data. Send visible transforms and reuse unchanged geometry and sign faces for the session. Nearby passengers reuse street clothing, gait and expression paths.
+- Keep the exterior at a street entrance. Prefetch platform and carriage structures but draw only visible parts. Keep the exterior until a structural draw is registered. Signs and passenger shadows alone do not qualify. The original service controls when alighting becomes possible.
+- Transfer only pixels from the game's detached station signs. Do not transmit a personal screen, browser document, file path or shader source. Remove temporary scene resources on disconnect.
+
+`npm run test:pc-scenes` checks moving doors, waiting through a long stop and invalid inputs. `npm run test:pc-scenes -- --sanitize --ride` exercises ten stages from City Hall to Seoul Station in the local game, checking transforms, fare and rewards. Inspect the street entrance, door clearance, moving signs, feet and arrival position in Unreal as a separate test.
+
 ## PC detail
 
 ### PC에서 더 멀리 내다보기
