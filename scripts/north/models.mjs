@@ -173,6 +173,7 @@ import * as bowling from './gold-lane.mjs';
 import * as ice from './river-ice.mjs';
 import * as general from './general-hospital.mjs';
 import * as hyesan from './hyesan-station.mjs';
+import * as ryanggang from './ryanggang-river.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -192,6 +193,7 @@ const heritage = {
   ...ice,
   ...general,
   ...hyesan,
+  ...ryanggang,
   ...maternity,
   ...ophthalmic,
   ...chongchun,

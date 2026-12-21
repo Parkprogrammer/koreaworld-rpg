@@ -539,3 +539,20 @@ Seen from Munsu Street, the northern ward marked 1 stands farther back than ward
 The station point sits on the tracks. The passenger hall follows its own outline, with an off-centre entrance that projects toward the square and the rails. The two mapped platforms have different widths. ASIAPRESS photographs from October 2013 show the blue-edged canopy, pale supports and green passenger carriage at the station, and a handcart with tall sacks in town. Daily NK describes luggage porters working outside the station. The building behind the cart informed the colour and rhythm of the entrance. Its identity is uncertain.
 
 Copernicus Sentinel-2 L2A imagery from 18 September 2025 (52TDL) shows a long reddish strip. The 10 m pixels cannot establish roof profiles. We estimated a 13.5 m central ridge and 10 m wings from the photographic context and contrast around the roof. The 37.7 m height match for the station seemed too high. The adjacent footprint has a 3D-GloBFP estimate of 19.3 m. We used five storeys and drew on a street photograph of Hyesan for the paint scheme. The use of that building is unknown. Elevations, floor counts, roofing, canopy length, signs, steps, counters, bicycles and handcarts are interpretations. The models and surface artwork are original. There is no station interior or boarding.
+
+<a id="ryanggang-river"></a>
+### 혜산 압록강변 / Hyesan riverfront
+
+[량강도예술극장](https://www.openstreetmap.org/way/425915424)과 [옆 건물](https://www.openstreetmap.org/way/425915615), [굽은 살림집](https://www.openstreetmap.org/way/425922129)의 외곽선을 [강변 길](https://www.openstreetmap.org/way/425918112)과 대조했다. 이름이 없는 두 건물에는 길을 찾기 쉬운 설명을 붙였다.
+
+- [2012년 6월 강변에서 본 극장](https://www.dailynk.com/?p=198059)에서 아래층의 돌 줄눈, 세 층에 걸친 쌍창, 작은 윗창과 높은 무대탑을 확인했다. [2021년 기사에 실린 혜산 전경](https://www.dailynk.com/?p=281576)에도 극장과 강을 따라 꺾이는 청록색 살림집이 함께 보인다. [2024년 6월 위성사진](https://www.dailynk.com/20240723-2/)에서는 기둥이 있는 면과 광장 방향을 확인했다. 처마의 돌출 폭과 기둥 사이 간격은 사진을 보고 추정했다.
+- 2025년 9월 18일 Copernicus Sentinel-2C L2A 52TDL의 10 m 화소에서 극장 중심부는 희고 가장자리는 연녹색이다. 지붕의 단차와 색은 사진을 더 많이 참고했다. 3D-GloBFP를 같은 외곽선과 맞추면 극장 11.4 m, 옆 건물 12.3 m, 굽은 살림집 25.0 m가 나온다. 극장은 사진에 보이는 지붕 높이 차이가 커서 아래 처마는 약 13 m, 무대탑은 약 24 m로 잡았다.
+- 안마당 건물의 용도와 실제 출입구 위치는 확인하지 못했다. 안 보이는 벽, 문과 계단, 처마 높이, 매표창, 의자, 공연 안내판, 베란다, 빨랫줄과 나무 위치은 추정하거나 창작했다. 실제 공연 일정이나 건물 내부를 재현하지 않는다.
+
+강변도로를 따라 지형의 물 분류가 길을 침범하는 구간이 있다. 약 2.7 km에 걸쳐 길 중심과 두 가장자리가 같은 경사를 따르도록 10 m 지형 격자를 보정했다. 아래쪽 수면은 별도로 유지한다. 둑 높이는 실측 자료가 없어 도로 옆 육지 표본에서 추정했다. 강 쪽 길가의 녹색과 20 m 식생 분류가 함께 나타나는 구간은 풀밭으로 표현했다. 극장 이름은 지역과 건물 종류를 따서 줄였다.
+
+The [river elevation](https://www.dailynk.com/?p=198059) shows paired windows, a band of stone below them and a stage tower above a row of short windows. A [city view published in 2021](https://www.dailynk.com/?p=281576) shows the columns, overlapping roofs and a long turquoise block around the bend. A [June 2024 satellite view](https://www.dailynk.com/20240723-2/) locates the theatre relative to the square. The theatre label is shortened to the province and building type. The footprints and road alignment come from OpenStreetMap. The two unnamed buildings have descriptive labels for navigation.
+
+The 10 m Sentinel-2C tile from 18 September 2025 (52TDL) helps locate the roof areas but cannot resolve their profiles. The respective height matches in 3D-GloBFP are about 11, 12 and 25 m. We estimated the heights of the lower theatre eaves and stage tower separately at 13 and 24 m. The courtyard building's use is unknown. Hidden elevations, doors, stairs, posters, ticket window, seats, balconies, laundry and tree positions are interpretations. The signs and surfaces are original. There is no interior or performance schedule.
+
+The coarse water mask crossed parts of the river road. We graded the 10 m terrain grid along 2.7 km of the road and checked that water remains on the river side. Road levels are estimates based on neighbouring land samples. We estimated grass verges using the visible green strips along the river and the 20 m vegetation classification.

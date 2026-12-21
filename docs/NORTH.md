@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 혜산의 극장과 강변 / Theatre and flats in Hyesan
+
+`량강도예술극장`의 계단을 올라 기둥 사이를 걸어 보자. 긴 의자 곁에 부채와 건반을 그린 공연 안내판이 서 있다. `혜산 극장 옆 안마당`에서 현관을 찾아보고 `혜산 압록강변 살림집`의 강 쪽 베란다와 뒤편 출입구를 돌아볼 수 있다. [사진에서 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#ryanggang-river)을 구분했다.
+
+At the `Ryanggang Provincial Art Theatre`, climb the steps and walk between the columns. Look for a fan and piano keys on the posters. Try the entrance at `Courtyard by the Hyesan Theatre` and the balconies at `Hyesan Flats on the Amnok River`. [Photo notes](NORTH_PHOTOS.md#ryanggang-river) describe the estimates.
+
 ### 혜산청년역 / Hyesan Chongnyon Station
 
 `혜산청년역`으로 가면 광장 건너편에 붉은 지붕과 옅은 청록색 벽이 보인다. 표파는곳에서 손수레 쪽으로 걸어간 뒤 역사를 옆으로 돌아가 보자. 선로 건너 파란 차양 아래에 혜산청년 표지판과 긴 의자가 있다. 열차는 외관만 볼 수 있다. [사진과 추정 범위](NORTH_PHOTOS.md#hyesan-station)
