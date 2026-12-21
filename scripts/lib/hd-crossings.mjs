@@ -47,7 +47,10 @@ export function crossingBox(points) {
 
 const cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
 export function surveyCrossings(scan,city=[]) {
-  const bikes=[],raised=[],walks=new Map();
+  const bikes=[],raised=[],walks=new Map(),corners=new Set();
+  // A raw ring is needed only near a registered diagonal facility.
+  for(const [,x,z] of city)for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)
+    corners.add(cell(x+1200*a,z+1200*b));
   scan('B3',(_,[,kind,type,,date],parts)=>{
     if(type!=='5' || !(+date>20000000) || !['5321','534','533','544'].includes(kind))return;
     for(const [ring] of parts) {
@@ -59,33 +62,40 @@ export function surveyCrossings(scan,city=[]) {
       } else {
         a.kind=kind;
         const id=cell(a.x,a.z);
+        if(kind==='5321' && corners.has(id))a.ring=ring;
         if(!walks.has(id))walks.set(id,[]);
         walks.get(id).push(a);
         if(kind==='533')raised.push(a);
       }
     }
   });
+  const cornersBySite=[];
   return {bikes:bicycleCrossings(walks,bikes),raised:raisedCrossings(walks,raised),
-    diagonals:diagonalCrossings(walks,city)};
+    diagonals:diagonalCrossings(walks,city,cornersBySite),cornersBySite};
 }
 
 // An intersection of two B3 rectangles alone isn't proof of an X crossing.
 // Require one city record, two conventional bands in the same survey and
 // a continuous elevation at the shared centre before dropping height.
-function diagonalCrossings(walks,city) {
+function diagonalCrossings(walks,city,cornersBySite) {
   const result=[];
   const box=a=>[a.x,a.z,a.u*1e4,a.v*1e4,a.w,a.h].map(Math.round);
   for(const [id,x,z] of city) {
-    const near=[];
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) {
+    const near=[],arms=[];
+    for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++) {
       const group=walks.get(cell(x+1200*i,z+1200*j));
-      for(const a of group||[])if(a.kind==='5321' && hypot(x-a.x,z-a.z)<500)near.push(a);
+      for(const a of group||[])if(a.kind==='5321') {
+        const r=hypot(x-a.x,z-a.z);
+        if(r<500)near.push(a);
+        else if(r<4000)arms.push(a);
+      }
     }
     if(near.length!==2 || near.some(a=>a.w<500 || a.h<=100 || a.w<=2*a.h))continue;
     const [a,b]=near;
     if(a.date!==b.date || abs(a.y-b.y)>80 || hypot(a.x-b.x,a.z-b.z)>=500 ||
         abs(a.u*b.u+a.v*b.v)>=.68 || min(a.w,b.w)<=.47*max(a.w,b.w))continue;
     result.push([id,box(a),box(b)]);
+    cornersBySite.push([id,a,b,...arms.filter(q=>q.date===a.date && abs(q.y-a.y)<90 && abs(q.y-b.y)<90)]);
   }
   return result.sort(([a],[b])=>a-b);
 }

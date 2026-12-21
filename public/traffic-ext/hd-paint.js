@@ -1,7 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {crossingKey,cycleStrips,diagonalPads,diagonalStrips,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
+import {crossingKey,cycleStrips,diagonalPads,diagonalPerimeter,diagonalStrips,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -13,10 +13,10 @@ const oneWay = code => (code&1) || (code&6)===4;
 
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
 // the source face, so even across sloping triangle seams paint never bridges air.
-function clip(poly, out, length, axis, sign, limit) {
-  let a=length-3, da=limit-sign*poly[a+axis], n=0;
+function clip(poly, out, length, u, v, limit) {
+  let a=length-3, da=limit-u*poly[a]-v*poly[a+1], n=0;
   for (let b=0; b<length; b+=3) {
-    const db = limit-sign*poly[b+axis];
+    const db = limit-u*poly[b]-v*poly[b+1];
     if (da*db < 0) {
       const t = da/(da-db);
       for (let k=0; k<3; k++) out[n++] = poly[a+k] + t*(poly[b+k]-poly[a+k]);
@@ -124,7 +124,7 @@ function dashPhases(rows) {
 // Overlapping carriageways double-count part of a crossing or stop bar.
 // Verify the union on three transverse sections. A kerb can clip an end,
 // but a gap in the middle or a split in height must not pass as asphalt.
-function sharedSpan(out,first,hw,firstVertex,length) {
+function sharedSpan(out,first,hw,firstVertex,length,planes,depth) {
   const {idx,pos,uv}=out;
   for(const v of [.1*length,.5*length,.9*length]) {
     const spans=[];
@@ -153,7 +153,16 @@ function sharedSpan(out,first,hw,firstVertex,length) {
           abs(ha+(hb-ha)*(s-a)/(b-a)-hc-(hd-hc)*(s-c)/(d-c))>.12)return false;
       if(d>b)[a,b,ha,hb]=spans[i];
     }
-    if(b-left<1.5*hw || left>-.58*hw || b<.58*hw)return false;
+    // At skewed kerbs a slice near one edge is shorter and shifted.
+    // Apply the same coverage test to that section of the actual band.
+    let lo=-hw,hi=hw;
+    if(planes)for(const [p,q,limit] of planes) {
+      const h=limit-q*depth*(2*v/length-1);
+      if(p>0)hi=min(hi,h/p);
+      if(p<0)lo=max(lo,h/p);
+    }
+    const width=hi-lo;
+    if(width<hw || b-left<.75*width || left>lo+.21*width || b<hi-.21*width)return false;
   }
   return true;
 }
@@ -259,7 +268,7 @@ function stripeGrid(out,bands,r) {
 // Clip the synthetic through lanes to the inside of the measured zebra
 // perimeter. The stop and guide overlays are separate. A missing arm or
 // a partial download must never create an unmarked approach.
-function clearJunction({pos,col,detail},deckStart,edges,pads,retire) {
+function clearJunction({pos,col,detail},deckStart,edges,pads,retire,level) {
   if(edges.some(e=>!e) || edges.length<3)return;
   let x=0,z=0,r=0;
   for(const e of edges){x+=e.x;z+=e.z;}
@@ -290,6 +299,7 @@ function clearJunction({pos,col,detail},deckStart,edges,pads,retire) {
     if(detail[j]<10 || detail[j]&8)continue;
     const k=j*3,a=pos[k]-x,b=pos[k+2]-z;
     if(abs(a)>r+4 || abs(b)>r+4)continue;
+    if(level && (pos[k+1]>level.hi+1 || pos[k+1]<level.lo-1))continue;
     let out=hypot(a,b)-r;
     for(const [u,v,d] of planes)out=max(out,u*a+v*b-d);
     // Ramp the ordinary junction distance through the band. This keeps
@@ -399,10 +409,27 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     i = end;
   }
 
-  // A clipped triangle has at most seven vertices. Reuse the buffers across all
-  // candidate triangles. Intern the seams of adjacent faces on each marking.
-  const poly = new Float64Array(24), scratch = new Float64Array(24);
-  const vertices = new Map(), ring = new Int32Array(8), touched = [];
+  // A face gains at most one vertex per clipping plane. Four sides of
+  // the rectangle, plus up to twelve supporting edges from the B3 ring.
+  const outlines=hd.survey?.outlines?.length && new Map(hd.survey.outlines);
+  const capacity=outlines?20:8;
+  const poly = new Float64Array(3*capacity), scratch = new Float64Array(3*capacity);
+  function cut(n,planes) {
+    for(let j=0;j<planes.length && n>=9;j++) {
+      const [u,v,limit]=planes[j];
+      n=j&1 ? clip(scratch,poly,n,u,v,limit) : clip(poly,scratch,n,u,v,limit);
+    }
+    if(n>=9 && (planes.length&1))poly.set(scratch.subarray(0,n));
+    return n;
+  }
+  function targetArea(hw,h,planes) {
+    poly.set([-hw,-h,0,hw,-h,0,hw,h,0,-hw,h,0]);
+    const n=cut(12,planes);
+    let twice=0;
+    for(let j=0,k=n-3;j<n;k=j,j+=3)twice+=poly[k]*poly[j+1]-poly[j]*poly[k+1];
+    return abs(twice)/2;
+  }
+  const vertices = new Map(), ring = new Int32Array(capacity), touched = [];
   const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
   let serial = 0, phase = 0, adjust = 0;
   let displaced=false, edgeTaper=false;
@@ -550,6 +577,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (abs(dz*b.ux-dx*b.uz-(b.off?.[Math.round(s)]||0))<b.w/2+margin) return false;
     }
     const stop=detail===3 && !mask;
+    let planes=detail===2 && outlines && outlines.get(crossingKey([x,z,ux,uz,hw,hdp]));
+    let target=4*hw*hdp;
+    if(planes) {
+      // The offline ring fills >=82% of its centimetre box. Allow for
+      // HDR1 rounding and ignore a truncated or incompatible outline.
+      const area=planes.length<=12 && targetArea(hw,hdp,planes);
+      if(area>=.76*target && area<=target*1.00001)target=area;
+      else planes=null;
+    }
     const start = out.detail.length, startI=out.idx.length;
     vertices.clear(); touched.length=0;
     displaced=edgeTaper=false;
@@ -587,10 +623,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           }
           local(t.a,0); local(t.b,3); local(t.f,6);
           if (min(poly[0],poly[3],poly[6])>hw || max(poly[0],poly[3],poly[6])<-hw) continue;
-          let n = clip(poly,scratch,9,0,1,hw);
-          if (n>=9) n = clip(scratch,poly,n,0,-1,hw);
-          if (n>=9) n = clip(poly,scratch,n,1,1,hdp);
-          if (n>=9) n = clip(scratch,poly,n,1,-1,hdp);
+          let n = clip(poly,scratch,9,1,0,hw);
+          if (n>=9) n = clip(scratch,poly,n,-1,0,hw);
+          if (n>=9) n = clip(poly,scratch,n,0,1,hdp);
+          if (n>=9) n = clip(scratch,poly,n,0,-1,hdp);
+          if(planes && n>=9)n=cut(n,planes);
           if (n<9) continue;
           let twice=0, cu=0, cv=0;
           for (let j=0,k=n-3; j<n; k=j,j+=3) {
@@ -665,7 +702,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       }
     }
     if (displaced && !edgeTaper) invalid=true;
-    const ratio = area/(4*hw*hdp);
+    const ratio = area/target;
     if(edgeOnly) {
       if(!invalid && ratio>0 && ratio<1.25 && hi-lo<=.65+.24*max(hw,hdp))
         commit({x,z,ux,uz},touched);
@@ -678,7 +715,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if (invalid || ratio<(pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
         (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2 || measuredStop) &&
           ratio<(pending || fittedStop?3.01:2.01) &&
-          sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6))) {
+          sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6,planes,hdp))) {
       rewind(start,startI);
       return false;
     }
@@ -827,18 +864,19 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // Require a continuous strip of surface at both kerbs and across the
   // centre of every band. Defer masks, pad removal and pedestrian paths
   // until both members have passed, even on opposite sides of a seam.
-  function groupedWalks(group,diagonal=false,corner=!!hd.cornerFace) {
+  function groupedWalks(group,diagonal=false,skew=false,corner=!!hd.cornerFace) {
     const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
-    const fit=diagonal && {corner};
+    const fit=(diagonal || skew) && {corner};
     const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending,false,fit));
     const a=bands[before],b=bands[before+1];
-    const replace=ok && (diagonal?[]:raisedPads(bands.slice(before),pads,remove));
-    if(!replace || b && (b.lo>a.hi+.4 || a.lo>b.hi+.4)) {
+    const replace=ok && (fit?[]:raisedPads(bands.slice(before),pads,remove));
+    const apart=(a,b)=>b.lo>a.hi+.4 || a.lo>b.hi+.4;
+    if(!replace || b && apart(a,b) || skew && pairs.at(-1).some(q=>apart(q,a) || apart(q,b))) {
       rewind(start,first);
       bands.length=before;
       // A sharply graded wedge can be a poor fit even if the main
       // carriageways are continuous. Retry the complete pair on them.
-      if(diagonal && corner)return groupedWalks(group,true,false);
+      if(fit && corner)return groupedWalks(group,diagonal,skew,false);
       return;
     }
     for(const [bar,mask] of pending)commit(bar,mask);
@@ -847,7 +885,17 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       outlineBox(out,a,b);
       pairs.push([a,b]);
     }
-    for(const [x,z,u,v,w,h] of group)clearPads(x,z,u,v,w,h,first);
+    if(skew) {
+      // At an oblique mouth an estimated pad points along traffic.
+      // Require a nearby replacement on the same arm and level. Leave
+      // mid-block crossings and pads on the far side of the X alone.
+      for(const pad of pads)if(pad.len>3.61) {
+        const y=pad.y+1.8*pad.dy;
+        for(const q of [a,b])if(abs(q.u*pad.dx+q.v*pad.dz)>.72 &&
+            hypot(pad.x+1.8*pad.dx-q.x,pad.z+1.8*pad.dz-q.z)<3 &&
+            q.lo<=y+.45 && q.hi>=y-.45)retire(pad);
+      }
+    } else for(const [x,z,u,v,w,h] of group)clearPads(x,z,u,v,w,h,first);
     stats.crossings+=group.length;
     return true;
   }
@@ -881,6 +929,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if(key==='bumps') {
       if(raised?.length)raisedStrips(hd,bands,reserved,groupedWalks);
       if(pairs.length)diagonalPads(pairs,bands,pads,remove,retire);
+      for(const pair of pairs) {
+        const edge=diagonalPerimeter(pair,bands,hd.lanes);
+        if(edge)clearJunction(road,deckStart,edge,null,null,pair[0]);
+      }
     }
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.

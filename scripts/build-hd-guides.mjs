@@ -6,6 +6,8 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {surveyCrossings} from './lib/hd-crossings.mjs';
+import {crossingOutlines} from './lib/crossing-outlines.mjs';
+import {hdNear} from '../public/traffic-ext/hd-roads.js';
 import {wgs84ToLocal} from './lib/ngii-hdmap.js';
 import {busSurvey} from './lib/bus-medians.mjs';
 import {busCorridors} from './lib/bus-platforms.mjs';
@@ -177,7 +179,7 @@ for(const {properties:p,geometry:g} of JSON.parse(registry).features) {
   const [lon,lat]=g.coordinates,[x,,z]=wgs84ToLocal(lat,lon);
   city.push([+p.횡단보도관리번호.split('-')[1],100*x,100*z]);
 }
-const {bikes,raised,diagonals}=surveyCrossings(scan,city);
+const {bikes,raised,diagonals,cornersBySite}=surveyCrossings(scan,city);
 const crossFile='data/roads/diagonal-crossings.json';
 const pairs='[\n'+diagonals.map(a=>JSON.stringify(a)).join(',\n')+'\n]\n';
 if(write)writeFileSync(crossFile,pairs);
@@ -248,6 +250,24 @@ for(const group of raised) {
   }
   cellRows(i,j).push(line);
 }
+// HGP7. Bind each polygon to a packed HDR1 row. One signed angle
+// (1/10000 radian) and a support distance (mm) per clipping plane.
+globalThis.fetch=async file=>new Response(readFileSync(file));
+const outlines=await crossingOutlines(cornersBySite,async (x,z)=>
+  (await hdNear(x,z,60,id=>assert.fail('Missing HDR1 input '+id))).crossings);
+totals.outlines=outlines.length;
+for(const [x,z,key,planes] of outlines) {
+  const i=floor(x/500),j=floor(z/500),line=Buffer.alloc(10+4*planes.length);
+  line[0]=8;line[1]=2+planes.length;
+  line.writeInt16LE(round(50*(x-500*i-250)),2);
+  line.writeInt16LE(round(50*(z-500*j-250)),4);
+  line.writeUInt32LE(key,6);
+  for(const [k,[angle,d]] of planes.entries()) {
+    line.writeInt16LE(angle,10+4*k);
+    line.writeInt16LE(d,12+4*k);
+  }
+  cellRows(i,j).push(line);
+}
 if(write)mkdirSync(folder,{recursive:true});
 function emit(file,bytes) {
   const target=join(folder,file);
@@ -259,7 +279,7 @@ let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
   const has=style=>[...pack.values()].some(rows=>rows.some(row=>row[0]===style));
-  head.write(has(7)?'HGP6':has(4) || has(6)?'HGP5':has(5)?'HGP4':has(3)?'HGP2':'HGP1');
+  head.write(has(8)?'HGP7':has(7)?'HGP6':has(4) || has(6)?'HGP5':has(5)?'HGP4':has(3)?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {

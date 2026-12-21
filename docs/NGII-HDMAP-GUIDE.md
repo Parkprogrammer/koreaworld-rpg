@@ -54,6 +54,10 @@ HGP6는 B3 고원식 횡단보도(533)를 한 줄 또는 두 줄 단위로 저�
 
 게임에서는 진행 방향이 일치하는 지상 차도 한 곳에 맞춰 양 끝을 연석까지 조절합니다. 두 줄의 폭과 사이 간격은 조사값을 쓰고, 도로 중간에서 끊기거나 다른 층에 걸리는 쌍은 모두 보류합니다. 삼각형의 표시 좌표와 보행 경로는 화면에 쓰는 같은 단정밀도 정점을 기준으로 계산합니다. 높이와 경사로는 추정해 올리지 않고 기존 지형을 따릅니다.
 
+HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 5321의 윤곽을 보완합니다. 두 대각선과 조사일이 같고 높이가 가까운 도형을 HDR1에 한 건씩 대응시킵니다. 8번 레코드는 구역 중심 기준 2 cm 단위 위치, 도색 키와 모서리별 법선 각도(1만분의 1 라디안), 원점에서의 거리(mm)를 담습니다. 원본의 볼록 껍질과 기존 직사각형이 겹치는 영역 안에서 차도 삼각형을 자릅니다. 줄무늬의 방향은 유지합니다. 오목한 부분과 연석에 닿는 끝은 근사값입니다.
+
+한강공원입구 남동쪽 두 줄은 두 대각선과 네 윤곽이 모두 확인될 때만 비스듬한 차도에 맞춥니다. 가락대림사거리 중심은 마주 보는 정지선의 안쪽 끝을 이은 두 선의 교점으로 추정합니다. 정밀도로 파일을 만든 뒤 `node scripts/fit-crossing-arms.mjs --check`로 확인합니다. 중심을 갱신할 때는 `--write`를 사용하고 역 주변 도색, 차선 및 연결로도 다시 생성합니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -279,6 +283,10 @@ Pair two 501 boundaries up to 1.95 m apart only with an A2 bus lane on each side
 HGP6 stores one or two B3 raised pedestrian bands (533) together. Pair parallel shapes from the same survey only after checking height, width and spacing. Adjacent ramp shapes (544) provide supporting evidence. Check for conflicts with ordinary 5321 crossings, surveyed station markings and stop bars.
 
 At runtime, fit both ends to the kerbs of one compatible ground approach. Keep the measured band depths and gap. Reject the entire pair if one strip breaks or meets another level. Use the same Float32 positions for paint coordinates and pedestrian paths. The surface follows the terrain, with no added height or ramp geometry.
+
+HGP7 refines oblique B3 5321 outlines around registered diagonal crossings in Seoul. Match records on the same survey date and level as the central pair to unique HDR1 bands. Record 8 holds the position in 2 cm units from the cell centre, the marking key and up to twelve pairs of normal angle (1/10000 radian) and distance (mm). Clip the road triangles to the intersection of the original box and the convex hull of the ring, preserving stripe direction. Concavities and kerb coverage are approximate.
+
+The southeast pair at the Hangang Park entrance uses an oblique fit only with two live diagonals and four matching outlines. At Garak Daelim, intersect the two lines between opposing stop bars' inner ends to estimate a common road node. After building the survey packs run `node scripts/fit-crossing-arms.mjs --check`. To update the node use `--write` and regenerate station paint, road paint and traffic links.
 
 ### Centre lines and station crossings
 

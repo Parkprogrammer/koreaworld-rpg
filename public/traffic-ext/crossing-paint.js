@@ -78,13 +78,23 @@ export function diagonalStrips(hd,paint) {
     avoid.push({x,z,u,v,w,h});
   }
   avoidStops(avoid,hd.stops,.225);
+  const blocked=group=>group.some(([x,z,u,v,w,h])=>avoid.some(q=>overlap({x,z,u,v,w,h},q)));
   for(const keys of hd.diagonals) {
     const pair=keys.map(k=>rows.get(k));
     if(pair.length!==2 || pair.some(a=>!a || used.has(a)))continue;
     const [a,b]=pair;
     if(hypot(a[0]-b[0],a[1]-b[1])>5 || abs(a[2]*b[2]+a[3]*b[3])>.69)continue;
-    if(pair.some(([x,z,u,v,w,h])=>avoid.some(q=>overlap({x,z,u,v,w,h},q))))continue;
-    if(paint(pair,true))for(const a of pair)used.add(a);
+    if(blocked(pair) || !paint(pair,true))continue;
+    for(const a of pair)used.add(a);
+    // An oblique double crossing needs four verified outlines and a
+    // live X. Never relax alignment for an unrecognised road mouth.
+    for(const [x,z,u,v] of hd.station?.skew||[]) {
+      if(!keys.includes(x) || !keys.includes(z) || x===z || u===v ||
+          ![x,z,u,v].every(k=>hd.survey?.outlines?.some(([id,p])=>id===k && p.length && p.length<=12)))continue;
+      const arm=[rows.get(u),rows.get(v)];
+      if(arm.some(a=>!a || used.has(a)) || blocked(arm))continue;
+      if(paint(arm,false,true))for(const a of arm)used.add(a);
+    }
   }
   return used;
 }
@@ -100,6 +110,42 @@ export function outlineBox(out,a,b) {
       out.col[3*i+2]=q.h;
     }
   }
+}
+
+// A large crossing can leave short pieces of shader centreline between
+// the crossing and the junction. Only four complete ground approaches
+// can define this boundary. Take the inner band of a double crossing.
+export function diagonalPerimeter([a,b],bands,lanes) {
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,arms=[];
+  for(const q of bands) {
+    if(q.ref || q.w<2 || q.lo>a.hi+.45 || q.hi<a.lo-.45)continue;
+    const dx=q.x-x,dz=q.z-z,t=dx*q.u+dz*q.v,r=abs(t);
+    if(r<6 || r>min(26,hypot(a.w,b.w)+6) || abs(dx*q.v-dz*q.u)>min(.7*q.w,3))continue;
+    const u=sign(t)*q.u,v=sign(t)*q.v;
+    const arm=arms.find(e=>e.u*u+e.v*v>.98);
+    if(!arm)arms.push({u,v,r,q});
+    else if(abs(arm.r-r)>6)return;
+    else if(r<arm.r)Object.assign(arm,{u,v,r,q});
+  }
+  if(arms.length!==4 || !arms.every(({u,v})=>
+      arms.some(e=>e.u*u+e.v*v<-.96) && arms.some(e=>abs(e.u*u+e.v*v)<.35)))return;
+  // Never shorten a surveyed yellow or white lane that actually runs
+  // into the junction. Turn guides have their own independent mesh.
+  // A long segment may have both endpoints outside. Clip its entire
+  // parameter interval against the four inward crossing edges.
+  for(const row of lanes||[])if(row && (row[4]===501 || row[4]===503)) {
+    const [X,Z,U,V]=row;
+    let lo=0,hi=1;
+    for(const e of arms) {
+      const d=e.r-e.q.h-(X-x)*e.u-(Z-z)*e.v,s=(U-X)*e.u+(V-Z)*e.v;
+      if(s>0)hi=Math.min(hi,d/s);
+      else if(s<0)lo=Math.max(lo,d/s);
+      else if(d<=0)hi=lo;
+      if(hi<=lo)break;
+    }
+    if(hi>lo)return;
+  }
+  return arms.map(e=>e.q);
 }
 
 // A fallback can cross the middle of an X, or sit several metres

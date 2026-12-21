@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { crossingKey, diagonalPads, raisedStrips, overlap } from '../public/traffic-ext/crossing-paint.js';
+import { crossingKey, diagonalPads, diagonalPerimeter, raisedStrips, overlap } from '../public/traffic-ext/crossing-paint.js';
+import { cornerPlanes } from '../scripts/lib/crossing-outlines.mjs';
 import { diagonalArms } from '../scripts/lib/diagonal-arms.mjs';
 import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { DIAGONALS, STATIONS } from '../public/structs/station-paint.js';
@@ -376,11 +377,37 @@ assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
   }
   assert.equal(Object.values(DIAGONALS).flat().length,134);
 }
+// The oblique corners disappear without tilting the stripe grid. Use
+// the packed plane precision and test both sides of a triangle seam.
+{
+  const row=[0,0,0,1,7,1],id=crossingKey(row);
+  const ring=[-700,-100,0,1200,0,0,200,200,0,-1200,0,0,-200,-200,0];
+  const planes=cornerPlanes(ring,row).map(([a,d])=>[Math.cos(a/1e4),Math.sin(a/1e4),d/1e3]);
+  assert.equal(planes.length,2);
+  for(const [key,cuts,fit] of [[id,planes,true],[id+1,planes,false],[id,[[1,0,.12]],false]]) {
+    const road=mesh({});
+    assert.equal(applyHdPaint(road,{crossings:[row],survey:{outlines:[[key,cuts]]}}).crossings,1);
+    for(const sign of [-1,1]) {
+      assert.equal(!!sample(road,sign*6.3,-sign*.8,d=>d===2),!fit);
+      const hit=sample(road,sign*4.8,-sign*.8,d=>d===2);
+      assert.ok(Math.abs(hit.u-sign*4.8)<.001 && Math.abs(hit.y-.022)<.001);
+    }
+  }
+}
 {
   const land={x:0,z:0,u:1,v:0,w:8,h:2,lo:0,hi:.1,ref:true};
   const pairs=[[land,{...land,u:0,v:1}]];
   const pad={i:0,x:0,z:4,dx:0,dz:1,hw:4,len:7,y:.05,dy:0};
   const bar={...land,ref:false,w:4,x:0,z:12,u:0,v:1};
+  const arms=[bar,{...bar,z:-12},{...bar,z:0,x:12,u:1,v:0},{...bar,z:0,x:-12,u:1,v:0}];
+  const boundary=(q,lanes)=>diagonalPerimeter(pairs[0],q,lanes);
+  assert.deepEqual(boundary([...arms,{...bar,z:16}]),arms);
+  assert.equal(boundary(arms.slice(1)),undefined);
+  assert.equal(boundary([...arms.slice(1),{...bar,lo:4,hi:4.2}]),undefined);
+  assert.equal(boundary(arms,[[0,-20,0,-7,501,111]]),undefined);
+  assert.equal(boundary(arms,[[0,-20,0,-7,503,212]]),undefined);
+  assert.equal(boundary(arms,[[0,-20,0,20,501,111]]),undefined);
+  assert.deepEqual(boundary(arms,[[14,-20,14,20,501,111]]),arms);
   const count=(p,bands)=>{
     let n=0;
     diagonalPads(pairs,bands,[p],new Set(),()=>n++);
@@ -510,6 +537,39 @@ async function near(tx,tz,override,buffer) {
     demBuf:ab('chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin')}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Garak Daelim and Hangang Park entrance. Four ordinary pairs and a
+// central X. At the latter site two bands belong to the western tile.
+{
+  function routes(m,x,z,r) {
+    const it=paintedCrossings(m);
+    let step=it.next();
+    while(!step.done)step=it.next();
+    return step.value.filter(q=>Math.hypot(q.x-x,q.z-z)<r);
+  }
+  const garak=await near(25,15);
+  assert.equal(routes(garak,12588.1,7590.9,22).length,10);
+  for(const side of [-1,1])for(const r of [11,29]) {
+    const hit=sample(garak,12588.1+.55*r*side,7590.9+.835*r*side);
+    assert.ok(r===11?hit.j<4.3:hit.j>4.75,'keep both external centre lines');
+  }
+  const east=await near(-14,2),west=await near(-15,2);
+  const live=m=>routes(m,-6973.14,1152.33,19);
+  assert.equal(live(east).length,8);
+  assert.equal(live(west).length,2);
+  for(const [x,z,w] of [[-6961.728,1155.794,9.1],[-6976.58,1158.26,9.1],[-6985.499,1151.921,5]]) {
+    const hits=[];
+    for(const m of [east,west])sample(m,x,z,d=>d===2,hits);
+    assert.ok(hits.length && hits.every(q=>Math.abs(q.hw-w)<.02),'no rectangular corner overlap');
+  }
+  const hd=await hdChunk({tx:-14,tz:2});
+  const [, ,a,b]=STATIONS['-14,2'].skew[0];
+  for(const key of [a,b]) {
+    const missing={...hd,survey:{...hd.survey,outlines:hd.survey.outlines.filter(([k])=>k!==key)}};
+    const road=await near(-14,2,missing);
+    assert.equal(live(road).filter(q=>Math.abs(q.x+6967.6)<.1 || Math.abs(q.x+6964.6)<.1).length,0);
+    assert.ok(sample(road,-6966.7,1160.1,d=>d===2),'preserve the old approach');
+  }
 }
 // Only a small conflict with a live diagonal can trim the inside of a
 // single raised crossing. Do not translate its street-side edge or
