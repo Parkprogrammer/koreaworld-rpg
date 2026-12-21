@@ -36,6 +36,7 @@ const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc
   'check','check-art','visit-art','check-services','check-tour','metro-trip','work-trip','purchase','test-weather','scalp','test-closure',
   'faces','face-fit','test-faces','test-face-webgl','nearby','test-nearby',
   'transport','test-transport',
+  'street','street-source','stop-letters','test-stops','check-street',
   'activities','activity-source','activity-kit','test-activities','test-district-paint',
   'skate-bindings','skate-face','skate-kit','skate-wardrobe','skate-worker','test-skate-kit',
   'scenery','trees','test-trees','landscape-worker','landscape','test-scenery','palette',
