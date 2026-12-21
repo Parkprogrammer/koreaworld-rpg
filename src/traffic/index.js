@@ -2052,7 +2052,14 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
             // 옆으로 벌어져 있다고 지나쳐 나란히 다가간 뒤 차체를 겹쳐 섰다(광화문 일방 연결로, 신호 대기 택시 옆 트럭).
             const into = ag.shiftE === ag.edge && ag.lane === o.ref.lane && o.ref.edge === ag.edge && om[0] > m[0] && dot >= .92 && !(ag.swT > 0) &&
               Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) <= lim;
-            if (!into && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
+            // A turn queue continues across the link boundary. If a
+            // slow vehicle has claimed our next lane but hasn't moved
+            // over yet, leave it room to pull away (up to 3 m/s, estimated).
+            const queued = oe !== me && ag.nf === me && ag.nx === oe && dot >= .92 &&
+              o.ref.shiftE === oe && o.ref.turn && oe?.el >= 0 && !(o.ref.swT > 0) && om[1] < 3 &&
+              om[0] < o.ref.len * .5 + ag.len + 1.6 && along > (ag.len + o.ref.len) * .5 &&
+              pickLane(ag, oe, 1) === o.ref.lane;
+            if (!into && !queued && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
@@ -3353,7 +3360,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   let apEid = -1e6;
   const apHP = { x: 0, y: 0, z: 0 }, apPO = { kind: 0, pk: 1, x: 0, y: 0, z: 0, ref: null };
   const apX = {
-    busLanes: data => matchingBusLanes(manifest?.mapRoads, data, manifest?.mapOW),
+    busLanes: data => matchingBusLanes(manifest?.mapRoads, data, manifest?.mapOW, manifest?.mapW),
     THREE, fleetTurn, fleetRoot: () => globalThis.__game?.fleet?.root,
     mkEdge: (c, w, pts) => mkEdge(--apEid, -1, -1, c, w, Float32Array.from(pts)), ways: (x, z, r) => streamer?.roadWaysAround ? streamer.roadWaysAround(x, z, r) : [],
     hit: (x, z, y, r) => (apHP.x = x, apHP.z = z, !!coll?.push?.(apHP, r, y)), road: (x, z) => !coll?.kindAt || coll.kindAt(x, z) === 1,

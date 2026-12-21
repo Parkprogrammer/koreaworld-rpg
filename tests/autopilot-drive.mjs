@@ -1,3 +1,4 @@
+import { stepCar as stepOnRoad } from './helpers/autopilot-car.mjs';
 import { sampled } from './helpers/coverage.mjs';
 // 자동 주행(Z) 점검: 플레이어 차가 실제 청크 차도 안에서, 차로 가운데로, 신호를 지키고, 다른 차와 겹치지 않고 목적지까지 간다.
 // Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름(쉼표로 여러 곳), AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
@@ -117,24 +118,7 @@ globalThis.fetch = async url => {
   return { ok: false, status: 404 };
 };
 
-// src/fleet/index.js updateGroundVehicle의 지상 주행 부분(자동 주행 입력만)
-function stepCar(c, spec, dt) {
-  const ai = c.ai;
-  let steerIn = 0, acc = 0, brk = 0;
-  if (ai) { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; }
-  if (acc) c.speed += spec.accel * acc * (c.speed > 0 ? 1 - 0.55 * Math.min(1, c.speed / spec.maxSpeed) ** 2 : 1) * dt;
-  if (brk) c.speed -= (c.speed > 0.3 ? spec.brake * 1.4 : ai ? 0 : spec.accel * 0.65) * brk * dt;
-  if (!acc && !brk || ai && !acc) c.speed = Math.abs(c.speed) < 0.3 ? 0 : c.speed * Math.pow(0.78, dt) - Math.sign(c.speed) * 0.35 * dt;
-  const spd = Math.abs(c.speed);
-  c.speed = Math.max(-12, Math.min(spec.maxSpeed, c.speed));
-  const sLim = Math.max(-1, Math.min(1, steerIn)) * spec.steer / (ai ? 1 : 1 + spd / 38);
-  c.steer += (sLim - c.steer) * Math.min(1, dt * (steerIn ? 7.5 - Math.min(3.5, spd * 0.1) : 9));
-  c.yaw += c.steer * c.speed / Math.max(3, spec.length * 0.85) / (1 + spd / 30) * dt;
-  c.pos.x += -Math.sin(c.yaw) * c.speed * dt; c.pos.z += -Math.cos(c.yaw) * c.speed * dt;
-  const hit = coll.push(c.pos, Math.max(1.1, Math.min(2.6, spec.width * 0.88)), 0.6);
-  if (hit) { const dot = -Math.sin(c.yaw) * hit.nx - Math.cos(c.yaw) * hit.nz; c.speed *= dot < -0.3 ? -0.25 : 0.9; }
-  return hit;
-}
+const stepCar = (c, spec, dt) => stepOnRoad(c, spec, dt, coll);
 
 if (process.env.NO_HDLN) globalThis.__noHdLn = 1;
 try {
@@ -326,7 +310,7 @@ try {
       }
       n++;
       if (!nearNode && Math.abs(v) > 1 && AP.lane === 0 && traffic.apm.X.laneCount(e) > 1 && traffic.apm.busOf(e) & 1) busT += 0.2; // 중앙 버스전용차로 주행(표본 0.2초마다, 막힌 길 비켜 가기 포함, 보고만 한다)
-      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
+      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, spec.width, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, spec.width, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
       if (!nearNode && Math.abs(v) > 2) {
         const dev = Math.abs(AP.cte); latSum += dev; latMax = Math.max(latMax, dev);
       }
@@ -396,6 +380,23 @@ try {
       await followProbe(partial);
       await followProbe(partial, -5.6);
 
+      // Without a rider or other traffic, this straight approach used to
+      // plan a move left immediately and drift out of the outer lane after 3 s.
+      const steady = { id: car.id, pos: new THREE.Vector3(-3431.194, 0, 1200.328), yaw: 4.934, speed: 7.917, steer: .125 };
+      const through = createAutopilot({ ...partial, st: { mode: 'drive', car: steady },
+        sig: () => 0, hit: () => false, obs() {} });
+      await new Promise(setImmediate);
+      assert.ok(through.set(true, gx, gz));
+      assert.ok(through.AP.path[0] === approach && through.AP.s < 17, '신촌 진입');
+      const startS = through.AP.s;
+      for (let frame = 0; frame < 96; frame++) {
+        through.update(dt);
+        assert.equal(through.AP.lane, 2, '신촌 직진 차로 유지');
+        assert.equal(through.AP.pn, null, 'no pending move into the middle lane');
+        stepCar(steady, spec, dt);
+      }
+      assert.ok(through.AP.k === 0 && through.AP.s > startS + 20, '직진하며 20 m 이상 전진');
+
       // 신촌오거리 동쪽 방향. 정차한 구급차 뒤에서 4초 기다리면
       // 정지 차량 우회만 중앙 버스전용차로로 들어가 차체가 걸쳤다.
       const c = { id: car.id, pos: new THREE.Vector3(-3660.286, 0, 1255.717), yaw: 4.369, speed: 0 };
@@ -417,6 +418,44 @@ try {
       assert.equal(state.ov?.l, 2, '정차 구급차 옆 일반차로로 우회');
     }
     console.log('[autopilot-drive]', JSON.stringify(r));
+  }
+  // 빈 직선에서는 차로를 지키되 신호 대기와 무관하게 멈춘 앞차는 조향할 거리가 남았을 때 피한다.
+  if (!only || only.includes('직진정차')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X;
+    piers.length = 0;
+    for (const hz of [30, 60]) for (const mode of ['stopped', 'blocked', 'close', 'red', 'queue', 'empty']) {
+      const edges = [0, 1, 2].map(id => Object.assign(X.mkEdge(1, 10.5, [140 * id, 0, 140 * (id + 1), 0]),
+        { id, u: id, v: id + 1, ow: 1 }));
+      const red = mode === 'red', blocked = mode === 'blocked', queue = red || mode === 'queue', close = mode === 'close';
+      if (red) edges[0].el = 0;
+      const car = { id: 'sedan_c', pos: new THREE.Vector3(24, 0, 3.5), yaw: -Math.PI / 2, speed: close ? 9 : 5, steer: 0 };
+      const x = red ? 140 - 6 - spec.length / 2 : blocked || close ? 48 : 63;
+      const stopped = (x, z, lane) => ({ kind: 0, x, y: 0, z, ref: { edge: edges[0], lane,
+        _who: mode === 'queue' ? 0 : -1, len: spec.length, wid: spec.width, motion: [x, 0, 0, 0, x, 0, z, 1, 0] } });
+      const front = stopped(x, 3.5, 2), side = stopped(36, 0, 1);
+      let occupied = blocked;
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, edges, nodes: [], tb: () => null,
+        edgesNear: (x, z, add) => edges.forEach(e => add(e.id)), laneCount: () => 3, laneOff: (e, i) => 3.5 * (i - 1),
+        lights: [[0, 0, 1, 0, 0, 0, 0]], sig: () => +red, stopRem: () => 6, inBox: () => false,
+        road: (x, z) => Math.abs(z) <= 5.25, obs(x, z, radius, add) {
+          if (mode !== 'empty' && Math.hypot(x - front.x, z - front.z) <= radius) add(front);
+          if (occupied && Math.hypot(x - side.x, z - side.z) <= radius) add(side);
+        } });
+      assert.ok(pilot.set(true, 390, 0) && pilot.AP.lane === 2);
+      for (let i = 0; i < hz * (queue ? 22 : 15) && car.pos.x <= x + 5; i++) {
+        occupied = blocked && i < 6 * hz;
+        pilot.update(1 / hz);
+        stepCar(car, spec, 1 / hz);
+        // 60 Hz에서 범퍼 간격 1.24982 m에 도달한 순간 경로 표본이 1에서 0으로 바뀌며 급제동했다.
+        if (close) assert.ok(pilot.AP.aD >= -6, '평행 정차 차량에서 멀어지며 급제동');
+        if (mode !== 'empty') assert.ok(!obbHit(x - car.pos.x, 3.5 - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+          spec.length, spec.width, 1, 0, spec.length, spec.width), '직진 중 정차 차량 접촉');
+        if (queue || occupied || mode === 'empty') assert.equal(pilot.AP.lane, 2, '직진 차로 유지 ' + mode);
+      }
+      if (queue) assert.ok(car.speed < .3 && car.pos.x < x - spec.length, '대기 행렬 뒤 정차');
+      else assert.ok(car.pos.x > x + 5 && pilot.AP.lane === (mode === 'empty' ? 2 : 1), '직진 중 정차 차량 통과 ' + mode);
+    }
   }
   // 강남역에서 골목으로 가던 중 기둥을 피해 오른쪽으로 두 차로를 옮겨야 했다.
   // 첫 변경 또는 두 번째 변경을 나란히 가는 차가 막으면 조향할 거리를 남기고 기다린다.
@@ -536,6 +575,111 @@ try {
     assert.equal(count, 28);
     console.log('[autopilot-drive] Han River lane transitions', count);
   }
+  // 서울대입구 부근의 짧은 연결로. 안쪽에서 먼저 진입한 SUV가 우리 차로로 붙었다.
+  // 접촉 시 측정값을 기준으로 그 전 1.2초를 역산해 SUV 한 대만 재현한다.
+  if (!only || only.includes('관악합류')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, suv = FleetSpecs.suv_c;
+    const start = new THREE.Vector3(-1508.671, 0, 7965.061);
+    piers.length = 0;
+    loadAround(start.x, start.z);
+    st.car = { id: 'sedan_c', pos: start.clone(), speed: 0, yaw: 4.515 };
+    st.pos.copy(start);
+    traffic.onTeleport(st.pos);
+    for (let i = 0; i < 30; i++) {
+      traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] });
+      if (i % 5 === 0) await new Promise(setImmediate);
+    }
+    for (const hz of [30, 60]) for (const fast of [true, false]) {
+      const dt = 1 / hz;
+      const car = { id: 'sedan_c', pos: start.clone(), speed: 1.35, yaw: 4.515, steer: -.036 };
+      const motion = new Float64Array(14), ref = { kind: 'suv', lane: 1, wid: suv.width, len: suv.length, motion };
+      const other = { kind: 0, y: 0, ref };
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, sig: () => 0, obs(x, z, r, add) { add(other); } });
+      await new Promise(setImmediate);
+      assert.ok(pilot.set(true, -903, 8843));
+      const edge = ref.edge = pilot.AP.path[1], p = [];
+      assert.ok(edge?.pts[0] === -1505 && edge.pts[1] === 7960, '관악 합류 지점');
+      const advance = t => {
+        const a = t < 0 ? 1.1 : .82;
+        const s = fast ? .212 + 10 * (t + 1.2) : 3.631 + 4.169 * t + a * t * t;
+        const target = X.laneOff(edge, ref.lane, suv.width, s);
+        ref.lo = Math.min(target, 4.189 + 1.77 * t + .385 * Math.min(0, t) ** 2);
+        ref.lv = ref.lo === target ? 0 : 1.77 + .77 * Math.min(0, t);
+        X.sample(edge, [s], p);
+        other.x = p[0] - ref.lo * p[3]; other.z = p[1] + ref.lo * p[2];
+        motion.set([s, fast ? 10 : 4.169 + 2 * a * t, 0, 0, other.x, 0, other.z, p[2], p[3]]);
+      };
+      const overlap = () => obbHit(other.x - car.pos.x, other.z - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+        spec.length, spec.width, p[2], p[3], suv.length, suv.width);
+      advance(-1.2);
+      let yielded = false;
+      for (let i = 0; i < 5 * hz; i++) {
+        pilot.update(dt);
+        if (pilot.AP.why?.[3]?.ref === ref && car.ai.b) yielded = true;
+        advance((i + 1) * dt - 1.2);
+        assert.ok(!overlap(), '관악 합류 SUV 접촉 ' + [hz, i]);
+        stepCar(car, spec, dt);
+        assert.ok(!overlap(), '관악 합류 주행 중 SUV 접촉 ' + [hz, i]);
+        if (fast && i < hz) assert.ok(car.speed >= 1.35, '이미 앞을 벗어날 SUV에 급제동 금지');
+      }
+      assert.ok((fast || yielded) && pilot.AP.k > 0 && car.speed > 1, '관악 합류 후 주행 재개');
+    }
+  }
+  // 사당에서 3+3차로가 2+4차로로 바뀐다. 안쪽 차로로 끝까지 가면
+  // 경계에서 마주 오는 택시와 서로 기다린다.
+  if (!only || only.includes('사당직진')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, [x, z] = place('사당');
+    const e = G.edges.find(e => e.pts[0] === 271 && e.pts[1] === 9035 && e.pts[2] === 136 && e.pts[3] === 9100);
+    const link = G.edges.find(n => n.u === e?.v && n.pts[2] === 121 && n.pts[3] === 9107);
+    const facing = link && G.edges.find(n => n.u === link.v && n.v === link.u);
+    assert.ok(e && link && facing, '사당 양방향 도로와 16.6 m 연결 구간');
+    const p = [], s = e.L - 66;
+    X.sample(e, [s], p);
+    piers.length = 0;
+    loadAround(p[0], p[1]);
+    st.pos.set(p[0], 0, p[1]);
+    st.car = { id: 'sedan_c', pos: st.pos.clone(), speed: 0, yaw: Math.atan2(-p[2], -p[3]) };
+    traffic.onTeleport(st.pos);
+    for (let i = 0; i < 30; i++) {
+      traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] });
+      if (i % 5 === 0) await new Promise(setImmediate);
+    }
+    assert.deepEqual([X.laneCount(e), X.laneCount(link), X.laneCount(facing)], [3, 2, 4]);
+    // 주행 중 정체가 재현된 위치와 차체 크기
+    const taxi = { kind: 0, x: 131.414, y: 0, z: 9101.23, ref: { kind: 'taxi', edge: facing,
+      lane: 0, len: 4.91, wid: 1.86, motion: [11.879, 0, 0, 0, 131.414, 0, 9101.23, .905, -.425], _who: 3 } };
+    for (const hz of [30, 60]) {
+      const offset = X.laneOff(e, 0, spec.width, s);
+      const car = { ...st.car, pos: new THREE.Vector3(p[0] - p[3] * offset, 0, p[1] + p[2] * offset), speed: 7, steer: 0 };
+      const m = [s, 7, 0, 0, 0, 0, 0, p[2], p[3]];
+      const side = { kind: 0, y: 0, ref: { edge: e, lane: 1, len: spec.length, wid: spec.width, motion: m } };
+      let beside = true;
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, sig: () => 0,
+        obs(x, z, r, add) { if (beside) add(side); add(taxi); } });
+      await new Promise(setImmediate);
+      assert.ok(pilot.set(true, x - 1200, z - 1100));
+      const A = pilot.AP;
+      assert.ok(A.path[0] === e && A.path[1] === link && A.lane === 0);
+      let signalled = false, passed = false;
+      for (let i = 0; i < 14 * hz && !passed; i++) {
+        beside = i < 2.5 * hz;
+        const d = X.laneOff(e, 1, spec.width, A.s) - A.lat;
+        m[0] = A.s; m[1] = car.speed;
+        side.x = m[4] = car.pos.x - p[3] * d; side.z = m[6] = car.pos.z + p[2] * d;
+        pilot.update(1 / hz);
+        if (A.sig === 2 && A.lane === 0) signalled = true;
+        if (beside) assert.equal(A.lane, 0, '옆 차에 양보');
+        if (A.k === 1) assert.equal(A.lane, 0, '이전 2차로가 다음 1차로로 이어진다');
+        stepCar(car, spec, 1 / hz);
+        assert.ok(!obbHit(taxi.x - car.pos.x, taxi.z - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+          spec.length, spec.width, .905, -.425, taxi.ref.len, taxi.ref.wid), '맞은편 택시 접촉');
+        passed = A.path[A.k] === link && A.s >= 10 && A.lane === 0;
+      }
+      assert.ok(signalled && passed, '안쪽 차로가 끝나기 전에 방향지시등을 켜고 직진 차로로 합류');
+    }
+  }
   traffic.dispose();
   // 급제동은 AI 차에 받혀 밀린 프레임(push)을 빼고 센다.
   // 기준(2026-12-12 고치기 전 같은 경로): 켜면 교통 갱신이 매 프레임 오류(앞차 판단에서 ag.edge 없음), 코너 횡가속 최대 21 m/s², 신호 위반 경로당 0~4.
@@ -544,6 +688,13 @@ try {
   for (const r of rows) {
     assert.equal(r.errs, 0, `${r.name}: traffic update threw while on autopilot`);
     assert.ok(r.offPct <= 1.5, `${r.name}: ${r.offPct}% of samples with a corner off the carriageway`);
+    // The ten-trip replay reaches Sadang after nine other traffic streams.
+    // A stand-off at the 3-to-2 lane transition used to pass the aggregate
+    // arrival threshold while still 962 m short of the destination.
+    if (r.name === '사당' && trips.length === all.length) {
+      assert.ok(r.arrived, `Sadang: stalled ${r.goalM} m short after ${r.sec} s`);
+      assert.equal(r.hits, 0, 'Sadang opposing traffic');
+    }
     // A faster taxi from the other approach used the same exit just before the destination.
     if (r.name === '강남역') assert.equal(r.hits, 0, 'Gangnam station merge');
     assert.ok(r.laneDevAvg <= 0.4, `${r.name}: average ${r.laneDevAvg} m off the lane centre`);
