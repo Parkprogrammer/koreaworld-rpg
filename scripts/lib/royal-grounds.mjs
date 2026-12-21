@@ -12,7 +12,7 @@ import {register} from './namhansanseong.mjs';
 
 const {sin,cos,PI}=Math,both=[-1,1],stone=0xc1b9a6,pale=0xd1c9b5,dark=0x908a7b,roof=0x484b4c;
 
-export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site}){
+export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site,landing}){
   const twins=site==='twins',inwon=site==='inwon';
   const centres=twins?[-4.04,4.04]:[0],radius=site?3.67:6.13;
   const points=[],first=gate?-58:-18;
@@ -87,6 +87,14 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       const v=-43.5-i*.76;
       const p=(x,z)=>[x,ground(x,z)+.084,z];
       quad(p(14.1,v-.742),p(14.1,v),p(15.46,v),p(15.46,v-.742),i%2?stone:0xb7af9d);
+    }
+    if(landing){
+      // Bridge the final gap to the shorter eastern flight at Myeongneung.
+      strip(landing,14.1,-55.67,-54.02,.084);
+      for(const v of [-55.67,-54.845]){
+        const p=(u,z)=>[u,ground(u,z)+.084,z];
+        quad(p(landing,v),p(landing,v+.81),p(14.1,v+.81),p(14.1,v),stone);
+      }
     }
     // A circular three-colour samtaegeuk with opposed, hooked spear tips.
     for(let i=0;i<48;i++){
