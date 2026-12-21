@@ -31,7 +31,7 @@ import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
-import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, cutAtZebras } from './crosswalk.js';
+import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
 import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
@@ -192,6 +192,7 @@ export function createNpcManager(
     if (a.ch?.sky) return pl.skyStep(a,x,z,segProj);
     // A sidestep to pass an oncoming walker must also stay off the stop bar.
     const pad = a._np?.via?.[6], sy = swA(x, z, pad && !onCrossing(pad,x,z) ? 1 : 2);
+    if (!fitsKerb(pad,x,z)) return false;
     if (a.marketWalk && a.ch?.c === 6 && !a._np && canStop(a) && coll.hits?.({x,z},.36)) return false;
     if (a.afterMeet?.room && (!paved(x,z) || coll.hits?.({x,z},.4) || coll.inTrafficLane?.(x,z,sy))) return false;
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
@@ -2156,10 +2157,18 @@ export function createNpcManager(
     pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
     groundLow: lowY, // walkways below street level (stream-walks.js): not a pavement that overhangs the channel
-    walk: (mx, mz, dx, dz, x, z, y) => {
+    walk: (mx, mz, dx, dz, x, z, y, via, speed) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
-      ambCross.x = x; ambCross.z = z; ambCross.y = y; ambCross._np = {};
-      return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz);
+      const site = via?.[6]?.site;
+      // A single-file landing cannot take a second wave through the
+      // foreground walkers. Give those at the same crossing priority.
+      if (site?.gateSlope) {
+        for (const a of active) if (!a.ab && a._np?.via?.[6]?.site === site) return false;
+        for (const a of crowd) if (!a.ab && a._np?.via?.[6]?.site === site) return false;
+      }
+      ambCross.x = x; ambCross.z = z; ambCross.y = y;
+      ambCross.spd = site ? speed : 1.35;
+      return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz, via);
     },
     red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
   };

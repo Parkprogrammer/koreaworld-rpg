@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, cutAtZebras } from '../public/npc/crosswalk.js';
+import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, crossingPace, onCrossing, fitsKerb, cutAtZebras } from '../public/npc/crosswalk.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG } from '../src/traffic/index.js';
 import { pedestrianFlow, pedestrianLink, pedestrianRoute, retracePark } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
@@ -404,6 +404,28 @@ car.motion[4]=10;
 assert.equal(safe(),false);
 car.motion[5]=6;
 assert.equal(safe(),true);
+
+// At a slanted kerb, use the surveyed shift in local coordinates. An
+// ordinary crossing still has its full width and no special signal gate.
+{
+  const pad={x:8,z:-13,ux:.6,uz:.8,site:{start:-11,end:10,shift:.45,gateSlope:.1}};
+  const allowed=(s,u)=>fitsKerb(pad,pad.x+s*.6+u*.8,pad.z+s*.8-u*.6);
+  for(const sign of [-1,1]) {
+    assert.ok(allowed(9.1,.45+sign*.099));
+    assert.ok(!allowed(9.1,.45+sign*.101));
+    assert.ok(allowed(2,.45+sign*.75));
+    assert.ok(!allowed(2,.45+sign*.85));
+  }
+  assert.ok(fitsKerb({},0,0) && fitsKerb(null,0,0));
+  assert.equal(crossingPace(.8,20),20/17);
+  assert.equal(crossingPace(1.7,20),1.7);
+  const via=[null,0,true,null,false,false,pad];
+  for (const sign of [-1,1]) {
+    const person={spd:1.3,_np:{}};
+    assert.ok(crossingClear(person,{},null,8,-13,12*sign,16*sign));
+    assert.equal(crossingClear(person,{},null,8,-13,12*sign,16*sign,via),false);
+  }
+}
 
 // A 45-degree approach and its normal both project onto the same
 // light axis. This is an ordinary green, not an all-axis scramble.

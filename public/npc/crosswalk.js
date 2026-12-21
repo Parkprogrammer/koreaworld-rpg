@@ -103,8 +103,20 @@ function landing(bar,dir,sidewalk,floorOk,offset) {
 // kerb. Never extend the paint or use a general unmarked-road fallback.
 const approaches=[
   // Yongsan, 37.5359619 126.9627956. Keep the adjacent fenced crossing out.
-  {x:-1341.6,z:3388.2,w:9.4,depth:1.9,ux:.631,uz:.776,start:-11.1,end:10.25,shift:.456,inbound:1928}
+  // The two generated bollards are 0.67 and 0.75 m from this line,
+  // roughly 0.9 m before the landing. Keep 0.55 m clear of either post.
+  {x:-1341.6,z:3388.2,w:9.4,depth:1.9,ux:.631,uz:.776,start:-11.1,end:10.25,shift:.456,inbound:1928,gateSlope:.1}
 ];
+// A return to the waiting point must pass through the same opening.
+export function fitsKerb(p,x,z) {
+  const site=p?.site;
+  if (!site?.gateSlope) return true;
+  const u=x-p.x, v=z-p.z, distance=site.end-u*p.ux-v*p.uz;
+  return abs(u*p.uz-v*p.ux-site.shift)<=site.gateSlope*max(1,distance);
+}
+
+export const crossingPace=(speed,length)=>max(speed,length/17);
+
 export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height, cover, index, coll) {
   const floorOk=(x,z,y)=>y>-1e8 && abs(y-height(x,z))<.85 && roof(x,z)<=-1e8 && cover(x,z)!==3;
   function clear(a,b,cross) {
@@ -262,9 +274,9 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
 // Only queried at the kerb. The first two seconds of the ordinary 21 s
 // phase leave time for a brisk walk over a wide road. The all-axis phase
 // lasts just 13 s. A junction without lights returns true for every probe.
-export function crossingClear(a, traffic, go, mx,mz,dx,dz) {
+export function crossingClear(a, traffic, go, mx,mz,dx,dz, via=a._np?.via) {
   const d=hypot(dx,dz);
-  const site=a._np?.via?.[6]?.site;
+  const site=via?.[6]?.site;
   if (site) {
     const light=traffic?.pedLight?.(mx,mz), edge=traffic?.graph?.edges?.[site.inbound];
     // Do not start on a flashing junction, a missing approach or
@@ -273,7 +285,7 @@ export function crossingClear(a, traffic, go, mx,mz,dx,dz) {
         !edge.hd.zones?.length || light!==traffic.graph.lights[edge.el] ||
         go(mx,mz,-dz,dx,0,1)) return false;
   }
-  const speed=max(a.spd,d/17), time=d/speed;
+  const speed=crossingPace(a.spd,d), time=d/speed;
   if (time>5 && go) {
     const light=traffic?.pedLight?.(mx,mz);
     if (light || !traffic?.pedLight) {
