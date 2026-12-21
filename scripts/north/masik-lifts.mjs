@@ -33,7 +33,12 @@ function stairs(m,x,z,w){
 // leaves the apron passable without walking through a moving cabin.
 function guard(m,x,z,len,y,paint=red){
   m.rect(x,z,.088,len,y+1.02,y);
-  if(!m.near)return;
+  if(!m.near){
+    m.box(x,z,.105,len,y+.9,y+1.058,paint);
+    const n=Math.ceil(len/4.5);
+    for(let j=0;j<=n;j++)m.box(x,z+len*(j/n-.5),.091,.091,y,y+1.02,rail);
+    return;
+  }
   const count=Math.ceil(len/1.841);
   for(let i=0;i<=count;i++){
     m.box(x,z-len/2+i*len/count,.083,.084,y,y+1.024,rail);
@@ -197,8 +202,11 @@ function skis(m,x,z){
     m.rect(0,0,3.91,.77,2.56,deck);
     m.box(0,0,3.94,.81,deck,.792,slate);
     for(const s of pair)m.box(1.867*s,0,.125,.588,.771,1.838,rock);
-    if(!m.near)return;
     m.box(0,0,3.848,.072,1.659,1.773,cedar);
+    if(!m.near){
+      for(let i=0;i<10;i++)m.box((i-4.5)*.352,.127,.274,.08,.79,2.37+.088*(i%4),[red,blue,rim][i%3]);
+      return;
+    }
     for(let i=0;i<10;i++){
       const c=[red,blue,0xd39d3e,rim,slate][i%5],h=2.37+.088*(i%4);
       for(const s of pair){
@@ -239,7 +247,6 @@ export function masikBase(m){
 
 // Portable fan gun on a wheeled frame. The nozzle looks over the ridge.
 function fan(m,x,z,a){
-  if(!m.near)return;
   m.frame(x,z,a,()=>{
     m.rect(0,0,1.98,2.06,2.715);
     m.box(0,0,1.407,1.918,.281,.493,steel);
@@ -247,18 +254,19 @@ function fan(m,x,z,a){
     for(const s of pair){
       m.box(s*.719,0,.163,.303,.414,1.987,vinyl);
       for(const t of pair){
-        m.beam([s*.8,.32,t*.662],[s*1.016,.32,t*.662],.621,slate,12);
-        m.box(s*1.026,.32,t*.662,.046,.248,.242,steel);
+        m.beam([s*.8,.32,t*.662],[s*1.016,.32,t*.662],.621,slate,m.near?12:6);
+        if(m.near)m.box(s*1.026,.32,t*.662,.046,.248,.242,steel);
       }
     }
     const circle=(r,b,k)=>[r*cos(k*PI/12),1.946+.29*b+r*sin(k*PI/12),b];
-    for(let i=0;i<24;i++){
-      const surf=(r,p,t,q,c)=>m.face(circle(r,p,i),circle(r,p,i+1),circle(t,q,i+1),circle(t,q,i),c);
+    const step=m.near?1:3;
+    for(let i=0;i<24;i+=step){
+      const surf=(r,p,t,q,c)=>m.face(circle(r,p,i),circle(r,p,i+step),circle(t,q,i+step),circle(t,q,i),c);
       surf(.511,-.83,.67,.677,0xf18c28);
       surf(.67,.677,.536,.731,vinyl);
       surf(.54,.731,.297,.201,slate);
       surf(.511,-.836,.089,-.836,steel);
-      if(i%3===0)m.beam(circle(.568,.736,i),circle(.569,.851,i),.061,rim);
+      if(m.near&&i%3===0)m.beam(circle(.568,.736,i),circle(.569,.851,i),.061,rim);
     }
     m.beam([0,1.921,-.031],[0,2.056,.283],.616,slate,16);
     m.beam([0,1.781,-.583],[0,2.096,.581],.201,steel,8);
