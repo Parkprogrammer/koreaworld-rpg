@@ -44,6 +44,8 @@ For storage changes run `npm run pc:coverage -- --check-storage` and inspect `st
 
 For train, trolley, cycle or crossing changes, check `npm run test:pc-transport -- --paint --sanitize`. Keep route logic in the game, list new art inputs in `transport-paint.mjs` and verify missing paint, day and night lighting, the reference pivot and a moving part. Use `pc:art` for optional high detail.
 
+For a [walkable station](docs/PC-WORLD.md#metro), follow the original ticket, boarding, travel and exit rules. Check the camera, doors, displays, passengers and platform handoff with `npm run test:pc-scenes -- --sanitize --ride`. Keep local geometry transfers out of web play and saves.
+
 For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
@@ -178,6 +180,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 웹과 PC의 로컬 빌드를 함께 갱신할 때는 `npm run pc:sync`를 사용합니다. `npm run pc:sync -- --check`는 읽기만 합니다. 원본 규칙이나 모델을 고친 뒤 다시 실행하고 내보낸 사본을 따로 고치지 않습니다. 확인 기록은 로컬 파일만 다룹니다. 엔진 렌더링과 기기 간 저장 동기화는 별도로 검증합니다.
 
 열차, 전차, 자전거와 건널목의 표현을 바꾸면 `npm run test:pc-transport -- --paint --sanitize`를 확인합니다. 운행 규칙은 원본 게임에 두고 미술 입력은 `transport-paint.mjs`에 추가합니다. 도색이 없을 때의 표시, 밤낮 조명, 기준축과 움직이는 부품을 검증합니다. 고해상도 교체 모델은 `pc:art`를 사용합니다.
+
+[걸어 다니는 역](docs/PC-WORLD.md#metro)은 원본 게임의 요금 결제, 승차, 이동, 하차 규칙을 따릅니다. `npm run test:pc-scenes -- --sanitize --ride`로 시점, 출입문, 안내판, 승객과 승강장 전환을 확인합니다. 로컬로 전달한 장면 데이터는 웹 플레이와 저장 파일에 넣지 않습니다.
 
 로컬 이어하기는 `pc:local`, `pc:link`, `pc:drive`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check -- --motion`으로 가상 인물만 검사합니다. 임시 비공개 폴더에서 오프라인 충돌을 검사하고 이력이 갈라지면 두 기록을 모두 보존합니다.
 

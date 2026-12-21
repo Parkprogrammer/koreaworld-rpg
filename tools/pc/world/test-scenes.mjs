@@ -16,7 +16,7 @@ import { encodeFrame } from './protocol.mjs';
 
 const root=mkdtempSync(join(tmpdir(),'koop-scene-'));
 const read=id=>readFileSync(join(root,'Scene_'+id+'.ksb'));
-const linked=async fn=>fn();
+const linked=async (fn,values)=>fn(values);
 const slot=(doc,i)=>Array.from({length:16},(_,j)=>doc[j<4?'readUInt32LE':'readFloatLE'](16+64*i+4*j));
 const original=()=>true;
 
@@ -46,6 +46,8 @@ async function fixture(exe) {
   const attached=sign.clone();
   attached.material=new T.MeshBasicMaterial({map:new T.CanvasTexture({...canvas,isConnected:true})});
   const hidden=box.clone();hidden.visible=false;
+  hidden.material=new T.MeshStandardMaterial({color:0x94767a});
+  hidden.geometry=new T.BoxGeometry(28,.45,5);
   const remote=box.clone();remote.name='mp-peers';
   body.add(sign,unrelated,attached,hidden,remote);
   const st={mode:'walk',pos:body.position.clone(),yaw:.9,metro:{view:{scene:station}}};
@@ -109,7 +111,9 @@ async function fixture(exe) {
 
     st.metro.ride={seated:true};st.metro.hideSelf=true;
     const guest={arch:'kr-office-m',phase:.37,gaitMode:1,x:st.pos.x,z:st.pos.z,_gy:8,yaw:.2};
-    game.npc.metroGuests(.05,[{lk:guest,private:'never transmit'}]);
+    const offstage={...guest,x:guest.x+.2};
+    game.npc.metroGuests(.05,[{lk:guest,y:8,private:'never transmit'},
+      {lk:offstage,y:-1e4},{lk:offstage,y:NaN}]);
     const before=files.bytes;
     leaf.setMatrixAt(0,new T.Matrix4().makeTranslation(-.93,0,0));
     leaf.setMatrixAt(1,new T.Matrix4().makeTranslation(.93,0,0));
@@ -141,18 +145,26 @@ async function fixture(exe) {
     assert.equal(files.frame(),undefined);
     st.metro={view:{scene:station}};
     body.visible=true;
+    const earlier=files.transfer;
     files.frame(worldFrame().secondary);
     await files.pending;
     const revisit=files.frame(worldFrame().secondary);
+    assert.equal(earlier.received,files.transfer.received);
+    assert.ok(files.transfer.reused>earlier.reused);
     assert.equal(slot(revisit,0)[1],id);
     assert.equal(slot(revisit,4)[2],change);
-    for (const [i,value] of [[0,0],[1,-1],[2,1],[3,5],[4,NaN],[7,Infinity],[11,0],[14,.5],[15,1.01]]) {
+    for (const [i,value] of [[0,0],[1,-1],[2,1],[3,6],[4,NaN],[7,Infinity],[11,0],[14,.5],[15,1.01]]) {
       const row=slot(block,0);row[i]=value;
       assert.throws(()=>sceneBlock({...initial,rows:[row]}));
     }
     assert.throws(()=>sceneBlock({...initial,flags:8}));
     assert.throws(()=>sceneBlock({...initial,rows:[slot(block,0),slot(block,0)]}));
     const face=read(notice),bad=Buffer.from(face);
+    for (const aliases of [[[1,'missing']],[[0,'bad']],[[2]],['not-an-entry']])
+      await assert.rejects(unpackScenes({items:[],data:'',aliases},new Map()),/Invalid scene reference/);
+    const saved=new Map([['stored',{size:1024}]]);
+    await assert.rejects(unpackScenes({items:[],data:'',aliases:[[4,'stored'],[4,'stored']]},saved));
+    await assert.rejects(unpackScenes({items:[[4,32]],data:'1',aliases:[[4,'stored']]},saved));
     bad.writeUInt32LE(4097,4);
     const request={items:[[1,face.length]],data:gzipSync(bad).toString('base64')};
     await assert.rejects(unpackScenes(request));
@@ -161,6 +173,25 @@ async function fixture(exe) {
     await assert.rejects(unpackScenes({...request,items:[[1,face.length-1]]}));
     execFileSync(exe,[root,'Shut','Open'],{stdio:'inherit'});
     console.log('Door vertices, worst error (mm)',vertices,worst);
+    const prepaid=files.bytes;
+    for(let i=0;i<485;i++) {
+      const idle=worldFrame().secondary;
+      assert.ok(!idle.pending);
+      assert.equal(files.frame(idle).readUInt32LE(4),5);
+    }
+    // Long stop at a reader. The hidden platform was kept available but
+    // no draw was sent and walking onto it needs no second transfer.
+    hidden.visible=true;
+    const walk=worldFrame().secondary;
+    assert.equal(walk.pending,false);
+    assert.equal(files.frame(walk).readUInt32LE(4),6);
+    assert.ok(files.bytes<=prepaid);
+    hidden.geometry.attributes.position.needsUpdate=true;
+    const edited=worldFrame().secondary;
+    assert.ok(edited.pending);
+    assert.equal(files.frame(edited).readUInt32LE(4),5);
+    await files.pending;
+    assert.equal(files.frame(worldFrame().secondary).readUInt32LE(4),6);
   } finally {
     await files.close();
     assert.equal(files.bytes,0);
@@ -178,6 +209,10 @@ try {
   const cpp=fileURLToPath(new URL('../../../apps/unreal/BuildTools/scenes.cpp',import.meta.url));
   execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',exe],{stdio:'inherit'});
   await fixture(exe);
+  if (process.argv.includes('--ride')) {
+    const { ride }=await import('./check-scene-trip.mjs');
+    await ride(exe,root);
+  }
 } finally {
   rmSync(root,{force:true,recursive:true});
 }

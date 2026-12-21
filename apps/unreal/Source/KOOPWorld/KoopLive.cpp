@@ -1407,7 +1407,8 @@ void AKoopController::TickLocalGame()
             const float Dust=Air.Dust*Layers.Atmosphere.Yellow;
             Sky->SetLightColor(FLinearColor(1.f,1.f-.11f*Dust,1.f-.29f*Dust));
             L.Secondary.Submit(Layers.Secondary);
-            L.Interior(this,Packet,Layers.Secondary.Items && !(Layers.Secondary.Options&KoopScene::Exterior));
+            L.Interior(this,Packet,Layers.Secondary.Enclosed(
+                [&L](const KoopScene::Pose& Row){return L.Secondary.Visible(Row);}));
             if (L.bBaseOnly || L.bInside || !Layers.Activities.Count) L.Activities.Clear();
             else L.Activities.Submit(L.Folder,Layers.Activities,Centre);
             if (L.bCutaway)

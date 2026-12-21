@@ -216,6 +216,23 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         Input(E, TEXT("SnowCover"), Snow);
         return E;
     };
+    if (Style==TEXT("footshade"))
+    {
+        // The station positions these planes under shoes and bench seats.
+        // Match footShadows in public/metro/metro-passengers.js.
+        M->SetShadingModel(MSM_Unlit);
+        Data->EmissiveColor.Connect(0,Base);
+        auto* Shade=Custom(TEXT("Passenger contact"),TEXT(
+            "float2 p=Ribbon*2.-1.;\n"
+            "float2 q=float2(abs(p.x)-.19,p.y);\n"
+            "float shoe=1.-smoothstep(.015,.34,length(q*float2(1.68,1.)));\n"
+            "float shade=1.-smoothstep(.08,1.,length(p));\n"
+            "return .28*shade+.32*shoe;\n"),120);
+        Shade->OutputType=CMOT_Float1;
+        Data->Opacity.Connect(0,Shade);
+        M->PostEditChange();
+        return;
+    }
     if (Style==TEXT("notice"))
     {
         // Runtime data is a bounded RGBA copy of a detached sign face.

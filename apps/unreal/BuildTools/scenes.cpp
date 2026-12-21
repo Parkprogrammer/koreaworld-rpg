@@ -26,6 +26,27 @@ static Bytes Corrupt(const Bytes& In,std::size_t Start)
 int main(int Argc,char** Argv)
 {
     assert(Argc>=3 && (KoopLayers::Supported(false)&KoopLayers::SceneData));
+    {
+        Pose Poses[2]{};
+        Poses[0].Style=Plate;
+        Poses[1].Style=Contact;
+        Poses[1].Mesh=7;
+        Scene Test;
+        Test.Items=reinterpret_cast<const Byte*>(Poses);
+        auto Loaded=[](const Pose&){return true;};
+        assert(!Test.Enclosed(Loaded));
+        Test.Count=2;
+        assert(!Test.Enclosed(Loaded));
+        for (const auto Style : {Solid,Tunnel})
+        {
+            Poses[1].Style=Style;
+            assert(!Test.Enclosed([](const Pose& Posed){return Posed.Mesh==8;}));
+            assert(Test.Enclosed([](const Pose& Posed){return Posed.Mesh==7;}));
+            Test.Options=Exterior;
+            assert(!Test.Enclosed(Loaded));
+            Test.Options=0;
+        }
+    }
     const std::string Dir=std::string(Argv[1])+"/";
     std::size_t N=0,M=0,Invalid=0,Draws=0,Signs=0;
     std::unordered_set<U32> Seen,Panels;

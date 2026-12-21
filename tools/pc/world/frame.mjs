@@ -55,7 +55,7 @@ export function worldFrame(g = globalThis.__game) {
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
   if (inside || secondary) globalThis.__koopActivities?.clear?.();
   body?.street?.begin();
-  const street=st.mode==='walk' && !inside && !secondary ? body?.street : null,candidates=[];
+  const street=st.mode==='walk' && !inside ? body?.street : null,candidates=[];
   const people=isolated?[]:[g.npc?.active,g.npc?.crowd];
   const guests=secondary && globalThis.__koopScenes.guests;
   if (guests) people.push(guests);
@@ -70,7 +70,7 @@ export function worldFrame(g = globalThis.__game) {
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
     const k=actor(a, 'citizen', arch + '_' + row, a.x, passenger?a._gy:a.y, a.z, a.yaw, a.spd, a.hs);
     if (k && row>=0 && row<48 && Number.isFinite(phase)) {
-      street?.consider(a,k-1,camera.position,candidates);
+      street?.consider(a,k-1,camera.position,candidates,passenger?a._gy:a.y);
       const p=(phase-Math.floor(phase))*(mode>0?16:4);
       gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
       // Decode the actual instanced attributes. Use the original, smooth

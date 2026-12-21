@@ -14,7 +14,7 @@
 // All file reads, validation and mesh buffer preparation happen off thread.
 namespace KoopScene
 {
-static_assert(UE_ARRAY_COUNT(KoopSurfaces::SceneStyles)==Tunnel+1);
+static_assert(UE_ARRAY_COUNT(KoopSurfaces::SceneStyles)==StyleCount);
 struct FPrepared
 {
     FProcMeshSection Section;
@@ -101,7 +101,7 @@ struct FView
     TMap<uint32,FResource> Data;
     TMap<uint32,FDraw> Live;
     TArray<Pose> Items;
-    TWeakObjectPtr<UMaterialInterface> Materials[Tunnel+1];
+    TWeakObjectPtr<UMaterialInterface> Materials[StyleCount];
     uint32 Revision=0;
     void Clear()
     {
@@ -124,8 +124,14 @@ struct FView
     }
     bool Available()
     {
-        for (uint32 I=0;I<=Tunnel;++I) if (!Material(I)) return false;
+        for (uint32 I=0;I<StyleCount;++I) if (!Material(I)) return false;
         return true;
+    }
+    bool Visible(const Pose& Row) const
+    {
+        const auto* Draw=Live.Find(Row.Slot);
+        return Draw && Draw->Style==Row.Style && Draw->Mesh==Row.Mesh &&
+            Draw->Component.IsValid() && Draw->Component->IsRegistered();
     }
     void Submit(const Scene& Snapshot)
     {
@@ -207,7 +213,6 @@ struct FView
             const FTransform PoseNow(FQuat(Row.X,Row.Y,Row.Z,Row.W).GetNormalized(),
                 FVector(Row.At.X,Row.At.Y,Row.At.Z),FVector(Row.Scale.X,Row.Scale.Y,Row.Scale.Z));
             const bool Changed=Draw.Mesh!=Row.Mesh || Draw.Style!=Row.Style || !Draw.Component.IsValid();
-            if (Changed) Draw.Remove();
             if (!Changed && !Draw.Previous.Equals(PoseNow,1.e-7))
             {
                 Draw.Component->SetWorldTransform(PoseNow,false,nullptr,ETeleportType::TeleportPhysics);
@@ -222,6 +227,8 @@ struct FView
             if (Image && !Texture) continue;
             if (Changed)
             {
+                // Keep the old draw until the budget admits its replacement.
+                Draw.Remove();
                 auto* Part=NewObject<UProceduralMeshComponent>(Owner);
                 Owner->AddInstanceComponent(Part);
                 Part->SetMobility(EComponentMobility::Movable);

@@ -12,7 +12,7 @@ using KoopLive::U32;
 using P=KoopLive::Position;
 inline constexpr U32 Limit=4096, MaxFile=20u*1024*1024;
 enum Flags : U32 { Exterior=1, Hidden=2, Seated=4 };
-enum Kind : U32 { Solid, Pane, Lamp, Plate, Tunnel };
+enum Kind : U32 { Solid, Pane, Lamp, Plate, Tunnel, Contact, StyleCount };
 inline bool Id(U32 Value) { return Value && Value<=0x7fffffffu; }
 struct Pose
 {
@@ -24,7 +24,7 @@ struct Pose
     bool Valid() const
     {
         const float Unit=X*X+Y*Y+Z*Z+W*W;
-        return Id(Slot) && Id(Mesh) && Style<=Tunnel &&
+        return Id(Slot) && Id(Mesh) && Style<StyleCount &&
             (Style==Plate ? Id(Image) && Mesh!=Image : Image==0) &&
             std::abs(At.X)<=1.e8f && std::abs(At.Y)<=1.e8f && std::abs(At.Z)<=1.e8f &&
             std::abs(Unit-1.f)<.00021f && Scale.X>0 && Scale.Y>0 && Scale.Z>0 &&
@@ -38,6 +38,18 @@ struct Scene
     U32 Options=0,Count=0;
     float Ambient=0,Key=0;
     const Byte* Items=nullptr;
+    // A descriptor can arrive before its geometry. Signs, lights and
+    // passenger shadows cannot close the world around the camera.
+    template<class IsReady> bool Enclosed(IsReady Ready) const
+    {
+        if (!Items || (Options&Exterior)) return false;
+        for (U32 I=0;I<Count;++I)
+        {
+            const auto Row=At(I);
+            if ((Row.Style==Solid || Row.Style==Tunnel) && Ready(Row)) return true;
+        }
+        return false;
+    }
     Pose At(U32 Index) const
     {
         Pose Row{};

@@ -9,6 +9,9 @@ export function installScenes() {
   let slots=new WeakMap(),shapes=new WeakMap(),plates=new WeakMap();
   let serial=0,next=0,active=false,observed,commuters,draw,installed;
   const queued=new Map();
+  let prepared;
+  const warm=new Set();
+  const published=new Map();
   const id=()=>{
     if (next>=0x7fffffff) throw Error('Scene id overflow');
     return ++next;
@@ -17,6 +20,8 @@ export function installScenes() {
     if (!active) return;
     active=false;
     queued.clear();
+    warm.clear();
+    prepared=undefined;
     slots=new WeakMap(); shapes=new WeakMap(); plates=new WeakMap();
     commuters=undefined;
   }
@@ -61,6 +66,8 @@ export function installScenes() {
     return request(data,dist+25);
   }
   function material(mesh,mat) {
+    // Use only the authored footprint batch. Never transfer shader code.
+    if (mat.isShaderMaterial && mesh.isInstancedMesh && mesh.name==='metro-foot-shadows') return 5;
     if (mat.map) return 3;
     if (mat.isMeshStandardMaterial) return mat.transparent?1:0;
     if (mat.isMeshBasicMaterial) return mesh.geometry.attributes.section?4:2;
@@ -72,7 +79,7 @@ export function installScenes() {
     const start=geo.drawRange.start;
     const count=Math.min(geo.drawRange.count,(geo.index?.count??p.count)-start);
     if (!Number.isInteger(start) || start<0 || count<3 || count%3 || count>1440000) return;
-    const {r,g,b}=mat.color;
+    const {r,g,b}=mat.color??{r:.046,g:.06,b:.074};
     // The same unit panel can be drawn by two different finish materials.
     let byMaterial=shapes.get(geo);
     if (!byMaterial) shapes.set(geo,byMaterial=new WeakMap());
@@ -93,6 +100,30 @@ export function installScenes() {
       byMaterial.set(mat,data);
     }
     return data;
+  }
+  // The hall already owns the train and platform before the stairs come
+  // into view. Queue static geometry once behind the visible scene. Do not
+  // touch visibility, schedule extra sim steps or read hidden sign canvases.
+  function anticipate(scene) {
+    if (prepared===scene) return;
+    prepared=scene;
+    warm.clear();
+    let bytes=0;
+    function gather(mesh) {
+      if (warm.size>=256 || mesh.name==='mp-peers' || mesh.name==='metro-citizens') return;
+      if (mesh.isMesh && !mesh.isSkinnedMesh && !mesh.isBatchedMesh) {
+        const mat=mesh.material;
+        if (mat?.visible && !mat.map && (mat.isMeshStandardMaterial || mat.isMeshBasicMaterial)) {
+          const data=shape(mesh,mat);
+          if (data && !warm.has(data) && bytes+data.bytes<=32*1024*1024) {
+            warm.add(data);
+            bytes+=data.bytes;
+          }
+        }
+      }
+      for (const child of mesh.children) gather(child);
+    }
+    gather(scene);
   }
   function collect(scene,ox,oz,flags) {
     ++serial;
@@ -137,8 +168,12 @@ export function installScenes() {
       for (const child of mesh.children) visit(child);
     }
     visit(scene);
+    anticipate(scene);
+    for (const record of warm) request(record,Number.MAX_SAFE_INTEGER);
     for (const [k,item] of queued) if (item.last!==serial) queued.delete(k);
-    return {flags,sky,key,rows,pending:queued.size>0};
+    const sample={flags,sky,key,rows,pending:queued.size>0};
+    if (!(serial%30) && warm.size) sample.keep=Array.from(warm,r=>r.id);
+    return sample;
   }
   function sample(ox,oz) {
     const t=g.st.metro,view=t?.cross?.view || t?.view;
@@ -212,9 +247,16 @@ export function installScenes() {
     }
     return out;
   }
-  async function drain() {
+  async function drain(available) {
+    if (available) {
+      published.clear();
+      for (const [size,hash] of available) {
+        if (!published.has(size)) published.set(size,new Set());
+        published.get(size).add(hash);
+      }
+    }
     const pending=[...queued.values()].sort((a,b)=>a.priority-b.priority);
-    const group=[];
+    const batch=[];
     let total=0;
     for (const item of pending) {
       if (total && total+item.bytes>2097152) break;
@@ -222,10 +264,26 @@ export function installScenes() {
       queued.delete(item.id);
       if (!data) continue;
       item.sent=true;
-      group.push([item.id,data]);
+      batch.push([item.id,data]);
       total+=item.bytes;
     }
-    if (!group.length) return;
+    if (!batch.length) return;
+    // Alighting rebuilds the Three scene, even for the same train. Match
+    // identical blobs before compressing and sending them over the link.
+    // Only examine sizes present in the private receiver's current cache.
+    const group=[],aliases=[];
+    const matches=await Promise.all(batch.map(async([,bytes])=>{
+      const known=published.get(bytes.byteLength);
+      if (!known || !globalThis.crypto?.subtle) return;
+      const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const hex=Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+      if (known.has(hex)) return hex;
+    }));
+    for (let i=0;i<batch.length;i++) {
+      if (matches[i]) aliases.push([batch[i][0],matches[i]]);
+      else group.push(batch[i]);
+    }
+    if (!group.length) return {aliases,items:[],data:''};
     const stream=new Blob(group.map(r=>r[1])).stream().pipeThrough(new CompressionStream('gzip'));
     const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
     let data;
@@ -236,13 +294,17 @@ export function installScenes() {
         parts.push(String.fromCharCode(...bytes.subarray(i,i+16384)));
       data=btoa(parts.join(''));
     }
-    return {data,items:group.map(([k,b])=>[k,b.byteLength])};
+    return {data,aliases,items:group.map(([k,b])=>[k,b.byteLength])};
   }
   globalThis.__koopScenes={drain,clear,release,
     sample(ox,oz) {
       try { return sample(ox,oz); }
       catch { release(); clear(); delete globalThis.__koopScenes; console.warn('Unsupported secondary scene'); }
     },
-    get guests(){return commuters?.map(q=>q.lk).filter(Boolean)??[];}};
+    get guests(){
+      // stepGuest keeps its cached rig when a passenger moves offstage.
+      // Never draw that old pose at the previous door.
+      return commuters?.filter(q=>q.lk && Number.isFinite(q.y) && q.y!==-1e4).map(q=>q.lk)??[];
+    }};
   return true;
 }

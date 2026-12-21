@@ -307,7 +307,8 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
             Surface->SetStringField(TEXT("material"),Style);
             Surface->SetBoolField(TEXT("twoSided"),false);
             if (FCString::Strcmp(Style,TEXT("notice"))==0) Surface->SetStringField(TEXT("alpha"),TEXT("Mask450000"));
-            if (FCString::Strcmp(Style,TEXT("railpane"))==0) Surface->SetStringField(TEXT("alpha"),TEXT("Blend"));
+            if (FCString::Strcmp(Style,TEXT("railpane"))==0 || FCString::Strcmp(Style,TEXT("footshade"))==0)
+                Surface->SetStringField(TEXT("alpha"),TEXT("Blend"));
             if (!BakeMaterial(Source,Surface,Revision)) return 2;
         }
         for (const auto* Style : KoopSurfaces::Styles)
