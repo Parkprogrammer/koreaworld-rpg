@@ -335,9 +335,25 @@ function canPair(a,p,now) {
 
 // A friend can be walking with the player before the four shared metres
 // are complete. A random stop to text or rest would cancel the walk.
+function sharingWalk(a, partner, now) {
+  return a.afterMeet || a.strollUntil > now || partner === a;
+}
+
 export function canPauseAlone(a, partner, now) {
   return !a.cmp && !a.sit && !a.st && !a.strl && !(a.wt > 0) && canStop(a) &&
-    !a.afterMeet && !(a.strollUntil > now) && partner !== a;
+    !sharingWalk(a, partner, now);
+}
+
+// Optional stops at a path vertex are separate from signals and scheduled arrivals.
+// Keep the original roll for the direction and duration of a stop.
+export function pauseAtWaypoint(a, partner, now, chance, scale, random = Math.random) {
+  if (sharingWalk(a, partner, now)) return;
+  const r = random();
+  if (chance && r < chance[1] * scale) {
+    a.wt = chance[2] + random() * (chance[3] - chance[2]);
+    a.ph = a.wt >= 5.3 && r < chance[1] * .25;
+    return r;
+  }
 }
 
 // A real conversation can lead directly to a walk, even without earlier rain.
