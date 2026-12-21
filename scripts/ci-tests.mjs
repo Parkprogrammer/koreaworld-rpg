@@ -91,6 +91,9 @@ const shared = new Map(Object.entries({
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
   'src/street-props.js': ['sidewalk-props'],
+  // The bundled wrapper imports the public placement engine by URL.
+  'public/app-ext/rooftops.js': ['street-prop-recovery','street-furniture','regress-push-props','regress-bldg-paths','station-guide-sign'],
+  'src/props/rooftop-props.js': ['street-prop-recovery','street-furniture','regress-push-props'],
   'src/districts.js': ['landmark-anchors', 'i18n-place-names'],
   'public/data/korea-atlas.json': ['korea-stream'],
   'public/data/korea-overview.bin': ['korea-stream'],
