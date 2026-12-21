@@ -192,7 +192,7 @@ export function create(J, o = {}) {
     let s = '';
     if (topic === 'pol') s = pick(n, B.pol, v, 'pol');
     else if (topic === 'day') s = day1(n, v, B);
-    else if (topic === 'job') s = two(n, v, B.job, 'j') || pick(n, B.job, { ...v, rl: 'u' }, 'ju'); // 25차: 일 질문에 'Nothing much' 대신 일하지 않는 처지
+    else if (topic === 'job') s = (v.rl === 'u' ? pick(n, B.job, v, 'j1') : two(n, v, B.job, 'j')) || /* 일하지 않는 처지는 한 줄 (두 줄이면 '일 안 해요'를 되풀이) */ pick(n, B.job, { ...v, rl: 'u' }, 'ju'); // 25차: 일 질문에 'Nothing much' 대신 일하지 않는 처지
     else if (topic === 'home') s = [pick(n, B.home, v, 'h1'), area(n, v, B)].filter(Boolean).join(SEP);
     else if (topic === 'fam') s = two(n, v, B.fam, 'f');
     else if (topic === 'recent') s = recent(n, v, B);
