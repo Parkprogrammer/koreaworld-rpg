@@ -5,6 +5,7 @@ import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { join,posix,resolve } from 'node:path';
 import { moduleRequests,runtimeFiles } from './runtime-index.mjs';
 import { gamePath } from './source-trace.mjs';
+import { storageIndex } from './storage-index.mjs';
 import { pathToFileURL } from 'node:url';
 
 const required=[
@@ -120,8 +121,9 @@ export function observe(page,url) {
   return seen;
 }
 
-export function report(root=process.cwd(),loaded,activity) {
+export function report(root=process.cwd(),loaded,activity,samples) {
   const inventory=inspect(root,loaded,activity);
+  inventory.storage=storageIndex(root,inventory.rows.map(r=>r.file),samples);
   if (activity && !inventory.rows.some(r=>r.file==='src/main.js' && r.called))
     throw Error('No function samples from the game entry');
   if (loaded && !inventory.rows.some(r=>r.observed && r.file==='src/main.js'))
@@ -132,7 +134,14 @@ export function report(root=process.cwd(),loaded,activity) {
   writeFileSync(join(target,output),JSON.stringify(inventory,null,2)+'\n',{mode:0o600});
   console.table(inventory.domains.map(({id,ko,en,...metrics})=>({domain:id,...metrics})));
   console.log('원본 모듈 / Original modules',inventory.total,'out/pc-coverage/'+output);
+  console.log('저장 항목 / Storage keys',inventory.storage.total);
+  for (const row of inventory.storage.rows) if (row.owner==='review')
+    console.warn('소유자 확인 / Review ownership',row.key,row.sources);
   console.log('직접 가져오기와 도달 가능 경로는 기능 완성률이 아닙니다. / Imports and reachable paths do not measure gameplay completeness.');
   return inventory;
 }
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) report();
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  const result=report();
+  if (process.argv.includes('--check-storage') && result.storage.total.review)
+    throw Error('미분류 저장 이름을 검토하세요 / Review new storage names before transfer');
+}

@@ -5,6 +5,7 @@ import { join,resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { inspect } from './coverage.mjs';
+import { storageChanges,storageIndex } from './storage-index.mjs';
 
 const handles={
   movement:['test:pc-motion','test:pc-flight','test:pc-vehicles'],
@@ -70,7 +71,12 @@ export function impact(before,after) {
     commands.add('pc:slot:check -- --motion');
   }
   for(const name of clients) if (Object.hasOwn(handles,name)) for(const command of handles[name]) commands.add(command);
-  return {changes,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
+  const storage=storageChanges(before.storage,after.storage);
+  if (storage.length) {
+    commands.add('pc:coverage -- --check-storage');
+    commands.add('pc:slot:check -- --motion');
+  }
+  return {changes,storage,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
     extraPlayback:changes.filter(row=>!row.previous.length || row.computed).map(row=>row.file),
     commands:[...commands]};
 }
@@ -80,9 +86,12 @@ export function compare(root,argv) {
   const previous=values.from??join(root,'out/pc-coverage/trace.json');
   if (!existsSync(previous)) throw Error('먼저 원본 검사 실행 / Run npm run pc:source:check -- --trace first');
   const then=JSON.parse(readFileSync(previous,'utf8'));
-  const result=impact(then,inspect(root));
+  const now=inspect(root);
+  now.storage=storageIndex(root,now.rows.map(r=>r.file));
+  const result=impact(then,now);
   if (values.json) return console.log(JSON.stringify(result));
   console.table(result.changes);
+  if (result.storage.length) console.table(result.storage);
   console.log('변경과 참조 파일 / Changed and dependent modules',result.affected);
   console.log('PC 경로 / Adapter paths',result.adapters);
   console.log('지난 실행에서 관측한 단계 / Previously active in',result.phases);

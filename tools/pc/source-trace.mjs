@@ -1,6 +1,7 @@
 // Exercise the local source checkout in a disposable Chromium page. Keep
 // only first-party source paths, phase labels and distinct function counts.
 // No script text, URL parameters, player values or call arguments are saved.
+import { reviewed,sampleStorageNames } from './storage-index.mjs';
 const known=new Set(['startup','appearance','walk','drive','flight','citizens','interiors','night',
   'busan','jeju','seoul','metro','jobs','purchase','phone','places','map','search']);
 
@@ -58,18 +59,20 @@ export async function traceSession(page,url) {
   const origin=new URL(url).origin;
   if (!gamePath(origin,url+'src/main.js')) throw Error('Trace a local development page only');
   const profiler=await page.context().newCDPSession(page);
-  const activity=new Map();
+  const activity=new Map(),samples=[];
   profiler.on('Network.requestWillBeSent',event=>recordLoader(activity,origin,event));
   await profiler.send('Network.enable',{maxPostDataSize:0});
   await profiler.send('Profiler.enable');
   await profiler.send('Profiler.startPreciseCoverage',{callCount:true,detailed:false});
   return {
-    activity,
+    activity,samples,
     async end(phase) {
       // Sampling resets the counters. An overlapping background task can
       // be present in several phases. This is evidence of activity only.
       const {result}=await profiler.send('Profiler.takePreciseCoverage');
       addPhase(activity,origin,phase,result);
+      const sample=await page.evaluate(sampleStorageNames,{origin,keys:reviewed});
+      samples.push({phase,...sample});
     },
     async close() {
       try { await profiler.send('Profiler.stopPreciseCoverage'); }

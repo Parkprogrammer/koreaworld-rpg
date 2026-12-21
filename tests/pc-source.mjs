@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { addPhase,gamePath,recordLoader } from '../tools/pc/source-trace.mjs';
 import { impact } from '../tools/pc/impact.mjs';
+import { discover,reviewed,sampleStorageNames,storageChanges } from '../tools/pc/storage-index.mjs';
+import { slotKeys } from '../tools/pc/world/progress.mjs';
 
 const origin='http://127.0.0.1:9321';
 const url=origin+'/src/main.js?token=never-save#record';
@@ -65,3 +67,42 @@ assert.throws(()=>impact({...old,format:8},after));
 assert.throws(()=>impact({...old,rows:[row('src/../../personal.js')]},after));
 assert.throws(()=>impact({...old,rows:[...old.rows,old.rows[0]]},after));
 console.log('[PASS] First-party traces, call counts, cycles, removed imports and late-bound paths');
+
+const source=discover('public/npc/future.js',[
+  'const local="device.mode",STORE_KEY="koreaCityStamps";',
+  'let hold=STORE_KEY+":held", life=KEY+".life";',
+  'localStorage.setItem(local, "payload"); localStorage["new.fare"]=1;',
+  'localStorage.getItem("new.game.setting"); // localStorage.getItem("fake")',
+  'localStorage.getItem(name); sessionStorage.getItem("temporary");'
+].join('\n'),'seoulsim.nim.key');
+assert.deepEqual([...source.names].sort(),['device.mode','koreaCityStamps','koreaCityStamps:held',
+  'new.fare','new.game.setting','seoulsim.nim.key.life']);
+assert.equal(source.unresolved,1);
+assert.equal(new Set(slotKeys).size,slotKeys.length);
+for (const key of ['nationsim','univ.passport.v1','seoulworld-rpg.ai-oracle.sec.v1','seoulworld-rpg.online.v1'])
+  assert.ok(reviewed.includes(key) && !slotKeys.includes(key));
+const mock={length:2,key:i=>i?'private-test-key':slotKeys[0],getItem(){assert.fail('Storage contents read');}};
+const preserve=Object.getOwnPropertyDescriptors(globalThis);
+try {
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:mock});
+  Object.defineProperty(globalThis,'location',{configurable:true,value:new URL(origin)});
+  const sample=sampleStorageNames({origin,keys:reviewed});
+  assert.deepEqual(sample,{ids:[reviewed.indexOf(slotKeys[0])],unknown:1});
+  assert.throws(()=>sampleStorageNames({origin:'http://localhost',keys:reviewed}),/local game page/);
+} finally {
+  for (const key of ['localStorage','location']) {
+    if (preserve[key]) Object.defineProperty(globalThis,key,preserve[key]);
+    else delete globalThis[key];
+  }
+}
+const storage=(...keys)=>({rows:keys.map(([key,owner,found=true])=>({key,owner,sources:found?['public/item.js']:[]}))});
+const prevKeys=storage(['cash','player'],['progress','player'],['old','cache']);
+const nextKeys=storage(['cash','citizen'],['progress','player',false],['new','review']);
+const changed=storageChanges(prevKeys,nextKeys);
+assert.deepEqual(changed.map(c=>c.key),['cash','new','old','progress']);
+assert.ok(changed.at(-1).sourceLost);
+const changes=impact({...old,storage:prevKeys},{...old,storage:nextKeys});
+assert.ok(changes.commands.includes('pc:coverage -- --check-storage'));
+assert.ok(changes.commands.includes('pc:slot:check -- --motion'));
+assert.deepEqual(storageChanges(undefined,nextKeys),[]);
+console.log('[PASS] Storage source, ownership, missing use and key-only sampling');

@@ -25,6 +25,15 @@
 3. 소스 플레이에는 보관용 ZIP이 필요 없다. 릴리스 후보에서는 `pc:sync`를 실행해 바뀐 원본을 반영하고 `--check`로 확인한다. 다른 기기에서는 같은 커밋과 잠금 파일을 사용한다. 서비스의 저장 기록이나 로그인은 가져오지 않는다. 서버에서 실시간으로 상태를 합치는 기능은 별도 과제다.
 4. 같은 시점의 웹 기준 빌드와 비교해 시작 JS, 지연 모듈, GPU 메모리, 비행 중 타일 업로드, 낮은 사양의 입력 결과를 확인한다. 웹에 PC 팩이나 개발 경로가 보이면 릴리스를 보류하고 의존 관계를 바로잡는다. 기존 CI와 화면 승인 절차를 별도로 지킨다.
 
+### 인물과 저장 항목
+
+`npm run pc:coverage -- --check-storage`는 원본 JS, 시작 화면의 스크립트와 저장 이름을 지정하는 공통 데이터 파일을 읽는다. `out/pc-coverage/modules.json`의 `storage.rows`는 항목별 출처와 소유자를 표시한다. `review`인 이름이 있으면 검사 명령은 실패한다. 새 이름을 저장 대상으로 자동 등록하지 않는다.
+
+- 시민별 기록은 몸 전환 시 따르는 항목이다. 지갑과 휴대전화처럼 섞인 기록은 필드별로 나눈다. 플레이어 기록은 코디, 업적, 정책, 탐험 등 허용된 값만 옮긴다. 인증 정보와 연결 설정, 연구용 기록은 개인 기기에 둔다.
+- `computed`에는 이름을 확정하지 못한 호출 위치의 파일과 개수가 있다. 저장소 보조 함수나 실행 중 조합되는 이름은 별도로 살핀다. 정적 목록만으로 호환을 판단할 수 없다.
+- `--trace` 검사에서 `present`는 그 단계가 끝날 때 임시 저장소에 이름이 있던 경우다. `maxUnknown`은 한 번에 보인 미분류 이름 수의 최댓값이다. 임시 페이지 밖으로는 미리 정한 번호와 개수만 전달한다. 실제 값은 읽지 않는다.
+- `pc:impact`는 검사 전후의 새 항목, 삭제, 분류 변경, 출처 소실을 찾는다. 기존 파일과 현재 파일을 번갈아 열고 원래 게임의 표시와 보상, 한 번 더 열었을 때의 결과를 확인한다.
+
 ### 변경한 기능을 다시 찾기
 
 수정 전에 `npm run pc:source:check -- --trace`를 실행한다. 실제 게임이 시작되고 외형, 걷기, 운전, 비행, 시민, 실내, 야간, 부산, 제주, 서울과 지하철을 검사한다. 이어서 배차 취소와 완료, 편의점 결제 취소와 두 번 누르기, 휴대전화 지갑 두 번 열기, 장소 목록, 지도, 서울역 검색과 지도 복귀를 확인한다. 택시 승하차 좌표를 직접 지정해 보상을 검사한다. 실제 운전 시간과 경로는 별도 검사다. 결제 관련 변경에는 `npm run pc:slot:check -- --motion`도 권한다. `out/pc-coverage/trace.json`에 변경 전 모듈 정보와 실행 단계를 남긴다. 수정 후 새 기록을 만들기 전에 `npm run pc:impact`를 실행한다. 이전 기록을 따로 보관했다면 `-- --from 경로`로 지정한다. JSON 출력은 `-- --json`이다.
@@ -89,6 +98,10 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 5. Keep the primary asset ID, origin, scale, collision boundaries and attachments stable. Add higher tiers independently. Test missing, partial and full packs. Client options are local. Slot exchange transfers game data between local clients. This path has no shared online authority and does not import accounts.
 
 ### Retesting a change
+
+Run `npm run pc:coverage -- --check-storage` after persistence changes. The report at `out/pc-coverage/modules.json` contains `storage.rows` with owners and references in JS, inline scripts and selected shared game data. The command fails for unclassified names. New keys never become portable automatically. Citizen records follow their body. Mixed phone and wallet fields have separate owners. Player records such as outfit slots, policy decisions and discoveries carry only supported values. Credentials, private research logs and device configuration stay on the device.
+
+Review `computed` call counts separately. Static analysis cannot resolve every wrapper or computed name. In a disposable trace, `present` records key presence at each sampling point. Only reviewed numeric indices and a count leave the page. `maxUnknown` is the maximum number of unclassified keys at a single sample. This sampling does not read their values. Compare reports with `pc:impact` to see new and removed names, owner changes and lost references. Open the handoff twice using the original game and check rewards and displays each time.
 
 Before editing, run `npm run pc:source:check -- --trace`. It starts the actual local game and checks the outfit, walking, driving, flight, residents, rooms, night, Busan, Jeju, Seoul and the metro. It then cancels and completes taxi work, cancels and double-confirms a purchase, opens the wallet twice and searches for Seoul Station from the map. Pickup and dropoff use supplied coordinates to test game rewards. Actual route choice and drive time need separate checks. For changes affecting the wallet, also run `npm run pc:slot:check -- --motion`. The baseline lives in `out/pc-coverage/trace.json`. Run `npm run pc:impact` after editing and before replacing the baseline. Use `-- --from PATH` for a saved report or `-- --json` for machine-readable output.
 

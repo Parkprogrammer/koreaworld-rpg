@@ -367,7 +367,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
-  if (loaded) report(process.cwd(),loaded,probe?.activity);
+  if (loaded) report(process.cwd(),loaded,probe?.activity,probe?.samples);
 } finally {
   try { await browser?.close(); } finally { await close(); }
 }

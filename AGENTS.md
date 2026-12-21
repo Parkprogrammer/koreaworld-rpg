@@ -38,6 +38,8 @@ One game, interchangeable renderers. Own each feature, interaction, menu action,
 
 For paired local builds use `npm run pc:sync`. Check existing inputs without writing with `npm run pc:sync -- --check`. Fix changes in the original rule or asset and run the command again. Never patch an exported copy. A build receipt covers local files only. It cannot certify engine rendering or synchronize player saves.
 
+For storage changes run `npm run pc:coverage -- --check-storage` and inspect `storage` in the report. Classify any new keys, verify a handoff with the original reader and compare rewards on a second open. Keep credentials, device preferences and private research data local. A computed name may need separate inspection.
+
 For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
@@ -151,6 +153,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 예외는 플레이어의 힘에만 해당하고, 그 힘이 닿는 세상에는 해당하지 않습니다. 그 아래의 시민, 교통, 경제, 인구, 공공 서비스는 실제 데이터를 따르고, 권능이 보여 주는 것(예: 만약에 결과)도 실제 입력에 기반한 모형 추정입니다.
 
 ### 하나의 시뮬레이션, 독립적인 클라이언트
+
+저장 변경에는 `npm run pc:coverage -- --check-storage`와 보고서의 `storage` 항목을 확인합니다. 새 항목의 소유자와 형식을 정하고, 원본 코드로 다시 읽어 재접속 보상도 대조합니다. 인증 정보와 기기 설정, 연구용 개인 기록은 옮기지 않습니다. 계산해서 만드는 이름은 따로 확인할 수 있습니다.
 
 여러 기능에 걸친 변경은 수정 전 `npm run pc:source:check -- --trace`로 로컬 기준을 남깁니다. 수정 후 `npm run pc:impact`로 새로 생기거나 사라진 참조를 따라 영향을 받는 PC 경로와 추천 재생 항목을 확인합니다. 동적으로 읽는 경로를 포함해 바뀐 행동을 재생합니다. CI, 기기 검사와 화면 검토도 별도로 진행합니다. 정밀 묘사는 원본 개체에 추가하고 선택 파일이 없어도 기본형으로 플레이할 수 있게 합니다.
 
