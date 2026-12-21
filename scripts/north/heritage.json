@@ -3252,5 +3252,44 @@
     "pads": [
       [0,3.69,46.34,33.36,1335.58,4.78]
     ]
+  },
+  {
+    "key": "sinuijuMuseum", "id": "r2900164", "name": "신의주 평안북도혁명사적관", "en": "North Phyongan Provincial Revolutionary Museum, Sinuiju",
+    "lat": 40.10792617, "lon": 124.39934587, "h": 15.95, "y": 8, "angle": -46.215, "city": "신의주시", "pack": "sinuiju-square",
+    "finish": "sinuijuSquare", "view": [40.10755368,124.39994869,295.243,-0.183], "near": 264, "horizon": 1920,
+    "pads": [
+      [-3.55,20,100.87,56.43,8,5],
+      [9.16,-29.18,68.22,47.38,8,3],
+      [-4.5,55.517,87.72,26.519,8,5.347]
+    ],
+    "exclude": ["3154ed91-cc55-4639-94de-b5448ca764af","e378fa25-26b7-4f83-9fd0-696a1b6582f5"]
+  },
+  {
+    "key": "sinuijuInn", "id": "w591160377", "name": "신의주정거장려관", "en": "Sinuiju Station Hotel",
+    "lat": 40.10571872, "lon": 124.40123102, "h": 18.83, "y": 6.95, "angle": 133.363, "city": "신의주시", "pack": "sinuiju-square",
+    "finish": "sinuijuSquare", "view": [40.10577996,124.40067397,98.585,-0.168], "near": 174, "horizon": 1920,
+    "pads": [
+      [7.82,7.83,65.71,21.63,6.95,6.82],
+      [-18.14,-16.3,16,33.22,6.95,4.27],
+      [11,22,44,13.1,6.95,5.27]
+    ]
+  },
+  {
+    "key": "sinuijuReading", "id": "w591162393", "name": "평안북도도서관", "en": "North Phyongan Provincial Library",
+    "lat": 40.1047396, "lon": 124.4028815, "h": 13.83, "y": 6.25, "angle": -137.972, "city": "신의주시", "pack": "sinuiju-square",
+    "finish": "sinuijuSquare", "view": [40.10491258,124.40325482,243.003,-0.148], "near": 161, "horizon": 1920,
+    "pads": [
+      [-0.19,4.16,52.41,25.85,6.25,2.17],
+      [0,20.9,27.45,10.64,6.25,4.37]
+    ]
+  },
+  {
+    "key": "sinuijuSquare", "id": "w613757126", "name": "신의주역 광장", "en": "Sinuiju Station Square",
+    "lat": 40.10732746, "lon": 124.40013132, "h": 14.24, "y": 7.72, "angle": -46.215, "city": "신의주시", "pack": "sinuiju-square",
+    "finish": "sinuijuSquare", "view": [40.1069767,124.40045013,326.174,-0.162], "near": 228, "horizon": 1890,
+    "pads": [
+      [0,0.3,56.78,42.08,7.72,6.75],
+      [0,28.16,54.25,20.53,7.72,5.669]
+    ]
   }
 ]

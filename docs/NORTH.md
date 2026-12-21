@@ -162,6 +162,16 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 신의주청년역과 역전 / Sinuiju Station and the square
+
+'신의주청년역'에서 시계 아래 계단을 오른다. 대합실의 남색 의자를 지나 '타는 곳'으로 나가면 간식 손수레와 아치형 지붕이 보인다. '신의주역 광장'을 검색하면 꽃이 놓인 단상 앞에 도착한다. 단상 너머 '신의주 평안북도혁명사적관'에는 철교와 배의 모형이 있다.
+
+Take the steps below the clock at Sinuiju Chongnyon Station. Walk past the blue seats to the snack cart and curved platform roof. Search for Sinuiju Station Square to reach the flower display. Inside the North Phyongan Provincial Revolutionary Museum beyond it, look for models of a bridge and a ship.
+
+'신의주정거장려관'의 열쇠판과 '평안북도도서관'의 지구의도 찾아볼 수 있다. 승차와 물건 구입은 지원하지 않는다. [사진과 추정 범위](NORTH_PHOTOS.md#sinuiju-square)에 실제 자료와 게임용 구성을 구분했다.
+
+Find the key rack at Sinuiju Station Hotel and the globe in North Phyongan Provincial Library. Boarding and purchases are unavailable. See [photographs and estimates](NORTH_PHOTOS.md#sinuiju-square) for the sources and limits of the reconstruction.
+
 ### 마식령호텔과 대화봉 / Masikryong and Taehwa Peak
 
 원산시의 '마식령호텔'에서 현관 계단을 오르면 장비 보관대와 두 층 높이의 로비가 보인다. 호텔 남서쪽 '마식령스키장'에는 매표창과 곤돌라가 있다. '대화봉 승강장'을 검색하면 산 위로 이동한다. 주황색 제설기 옆에서 지붕 통로를 따라 내려가면 '대화봉 휴게소' 옆문으로 들어갈 수 있다. 식당 안쪽의 계단은 2층 전망 자리로 이어진다.
