@@ -35,6 +35,17 @@ try {
   const at=(x,z)=>api.update(.016,{x,z});
   at(-4318,3957);
   const [floor,jets,plants,mats,trees,people,signs]=scene.children;
+  const sails=scene.getObjectByName('yeouido-cloud-shades');
+  const steps=scene.getObjectByName('yeouido-terraces');
+  const crowd=scene.getObjectByName('yeouido-water-visitors');
+  assert(steps.visible && crowd.visible && jets.visible);
+  assert(data.shades.length===11 && data.stones.length>100 && data.bank.length>30);
+  for(const [x,y,z,a,b] of data.shades){
+    assert(Math.abs(heightAt(x,z)-y)<.01);
+    assert(data.mats.some(([u,,v])=>u===a && v===b));
+    assert(data.mats.every(([u,,v])=>Math.hypot(u-x,v-z)>1.4));
+  }
+  for(const [x,,z] of data.waders) assert(Math.hypot(x+4328,z-3962)>4.5);
   assert(data.trees.length>=25);
   assert.deepEqual(data.signs.map(s=>s[0]).sort(),[0,0,1,2,3]);
   assert(trees.visible && signs.visible && !people.visible);
@@ -56,9 +67,9 @@ try {
   assert(mats.visible && !jets.visible);
   globalThis.__game.weather.mode='rain';
   at(-4000,4140);
-  assert(!mats.visible && !people.visible);
+  assert(!mats.visible && !people.visible && sails.visible);
   at(-4318,3957);
-  assert(!jets.visible);
+  assert(!jets.visible && !crowd.visible && steps.visible);
   at(0,0);
   for (const m of scene.children) {
     assert(!m.visible);

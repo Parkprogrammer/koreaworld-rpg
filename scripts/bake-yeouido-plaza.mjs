@@ -38,10 +38,34 @@ for (const pad of pads) {
       if (poly.length>=3) floors.push(poly.map(([a,b,u,v])=>[...point([a,b]),round(u*100),round(v*40)]));
     }
   }
-  // Nozzle spacing and height are illustrative. Leave the through path clear.
-  for (let i=1;i<=9;i++) for (const v of [.22,.78]) {
-    const p=at(pad,i/10,v), q=at(pad,i/10,v<.5?.29:.71);
-    if (Math.abs(heightAt(...p)-heightAt(...q))<.65) jets.push([...point(p),...point(q)]);
+  // Central group of vertical sprays, rather than two rows of garden arches.
+  // Radius, placement and operating heights are illustrative.
+  if(pad===pads[1]) for(let i=0;i<31;i++){
+    const a=i*Math.PI*2/(i<20?20:10),r=i<20?3.9:i<30?1.95:0;
+    const [x,z]=[-4328,3962]; // flatter patch within the centre of the lower terrace
+    jets.push([...point([x+Math.sin(a)*r,z+Math.cos(a)*r]),i<20?1.35:i<30?2.35:3.9]);
+  }
+}
+// Terraces are visual stone nosings on the existing sloping ground.
+// Preserve the flat centre crossing and keep each reveal below one riser.
+const stones=[];
+for(const pad of pads){
+  const count=pad===pads[0]?5:10;
+  for(let i=0;i<count;i++) {
+    const u=(i+.5)/count;
+    for(const side of [0,1]){
+      const pt=(offset,d)=>point(at(pad,u+offset/count,side?1-d:d));
+      const taper=(i+side)%3!==0;
+      for(let row=0;row<5;row++){
+        const d=.012+row*.022, w=taper?.456-row*.039:.45;
+        const base=side===1?0xc4b49e:0xd1c4b2;
+        stones.push([base,pt(-w,d),pt(w,d),pt(w,d+.021),pt(-w,d+.021)]);
+      }
+    }
+    if(i%2 && (count===5 || Math.abs(u-.59)>.13)) {
+      const v=i%4===1?.29:.72;
+      stones.push([0xb4a998,...[[-.28,0],[.28,0],[.19,.025],[-.28,.025]].map(([a,b])=>point(at(pad,u+a/count,v+b)))]);
+    }
   }
 }
 const roads=[], buildings=[];
@@ -76,14 +100,17 @@ for (const [a,b] of [[[-4416,3998],[-4324,3925]],[[-4366,4032],[-4273,3960]],[[-
     if (heightAt(x,z)>5 && clear(x,z,1.6)) beds.push(point([x,z]));
   }
 }
-for (let i=0;i<600&&mats.length<22;i++) {
-  const x=-4090+rand()*180,z=4085+(x+4090)*.76+rand()*46;
-  if (z>4210 || mats.some(([a,,b])=>Math.hypot(a-x,b-z)<7) || !clear(x,z,2.2)) continue;
+function placeMat(x,z,spacing) {
+  if (z>4210 || mats.some(([a,,b])=>Math.hypot(a-x,b-z)<spacing) || !clear(x,z,2.2)) return;
   const y=heightAt(x,z);
   const dx=(heightAt(x+1,z)-heightAt(x-1,z))/2, dz=(heightAt(x,z+1)-heightAt(x,z-1))/2;
-  if (y<6 || y>15 || Math.hypot(dx,dz)>.105) continue;
-  if ([-1.5,0,1.5].some(a=>[-1.5,0,1.5].some(b=>Math.abs(heightAt(x+a,z+b)-y-a*dx-b*dz)>.024))) continue;
+  if (y<6 || y>15 || Math.hypot(dx,dz)>.105) return;
+  if ([-1.5,0,1.5].some(a=>[-1.5,0,1.5].some(b=>Math.abs(heightAt(x+a,z+b)-y-a*dx-b*dz)>.024))) return;
   mats.push([...point([x,z]),round(dx),round(dz)]);
+}
+for(let i=0;i<600 && mats.length<22;i++){
+  const x=-4090+rand()*180;
+  placeMat(x,4085+(x+4090)*.76+rand()*46,7);
 }
 // Korean cherry trees are illustrative. Keep the path, both plaza polygons
 // and views across the water open. Exclude steep banks and the bridge approach.
@@ -121,6 +148,45 @@ for(const [id,x,z,yaw] of [[1,-3981,4405,.75],[2,-4021,4366,.75],[3,-4367,4045,.
   }
   if (!placed) throw Error('No clear sign location at '+x);
 }
-const data={source:'OpenStreetMap contributors (ODbL) relation 6033901, game terrain. Planting, signs, picnic props, nozzle layout and finishes estimated.',floors,jets,beds,mats,trees,signs};
+// Seoul Media Hub photo 2008853: cantilevered circular shade sails.
+const shades=[];
+for(const [x,,z] of mats){
+  if(shades.length===11) break;
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6+.35, u=x+2.2*Math.cos(a),v=z+2.2*Math.sin(a);
+    if(!clear(u,v,.7) || trees.some(([a,,b])=>Math.hypot(x-a,z-b)<5)) continue;
+    if(Math.abs(heightAt(u,v)-heightAt(x,z))>.38) continue;
+    shades.push([...point([u,v]),x,z]);
+    break;
+  }
+}
+// Scattered bank trees leave gaps towards Mapo Bridge. Keep the civic
+// footpath across the plaza unobstructed. All visitors are visual estimates.
+const bank=[],waders=[];
+for(const [a,b,n] of [
+  [[-4422,3994],[-4323,3914],22], [[-4322,3909],[-4280,3880],9],
+  [[-4256,3953],[-4223,3922],9], [[-4104,4054],[-3910,4170],36],
+  [[-4082,4081],[-3927,4193],22]
+]) for(let j=0;j<n;j++){
+  const [x,z]=mix(a,b,j/n).map(v=>v+rand()*6-3);
+  if(!clear(x,z,1.25) || heightAt(x,z)<5.6 || [...trees,...bank,...mats].some(([u,,v])=>Math.hypot(x-u,z-v)<5))continue;
+  bank.push([...point([x,z]),round(.8+rand()*.72)]);
+}
+for(const pad of pads) for(let i=0;i<(pad===pads[0]?7:15);i++){
+  const [a,b]=at(pad,.12+.76*rand(),.19+.62*rand());
+  for(let j=0;j<2+i%3;j++){
+    const x=a+2.7*Math.sin(j*2.1+i),z=b+1.65*Math.cos(j*2.1+i);
+    if(Math.hypot(x+4328,z-3962)<4.6 || heightAt(x,z)<5 || waders.some(([u,,v])=>Math.hypot(u-x,v-z)<1.3)) continue;
+    waders.push([...point([x,z]),round(Math.atan2(a-x,b-z)),round(.84+rand()*.25)]);
+  }
+}
+// Smaller groups between the canopy rows, away from their posts.
+for(let i=0;i<300 && mats.length<37;i++) {
+  const x=-4020+rand()*72,z=4148+(x+4020)*.78+rand()*29;
+  if([...trees,...bank].some(([u,,v])=>Math.hypot(u-x,v-z)<2.8) ||
+      shades.some(([u,,v])=>Math.hypot(u-x,v-z)<2.5)) continue;
+  placeMat(x,z,4.6);
+}
+const data={source:'OpenStreetMap contributors (ODbL) relation 6033901, game terrain. Planting, signs, picnic props, nozzle layout and finishes estimated.',floors,jets,beds,mats,trees,signs,stones,shades,bank,waders};
 console.log({faces:floors.length,jets:jets.length,beds:beds.length,mats:mats.length});
 fs.writeFileSync('public/hanriver/yeouido-data.js','// Generated by scripts/bake-yeouido-plaza.mjs\nexport default '+JSON.stringify(data)+';\n');
