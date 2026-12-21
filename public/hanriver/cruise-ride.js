@@ -24,30 +24,37 @@ for(let i=0;i<3;i++)for(let j=0;j<4;j++){
     z:[-2.43,-1.3,1.3,2.43][j],yaw:PI/2,occupied:[0,6,9].includes(i*4+j)});
 }
 
-function seatPicker(area,select){
+const snacks=[
+  {id:'레몬에이드',price:2500},{id:'아이스커피',price:2000},
+  {id:'소금빵',price:1500},{id:'버터 팝콘',price:2000}
+].map((q,index)=>({...q,index,verb:index<2?'마시기':'먹기'}));
+const cost=q=>q.price.toLocaleString('ko-KR')+'원';
+
+function seatPicker(area,select,shop=false){
   if(!globalThis.document?.createElement)return;
   const div=document.createElement('section');
   if(!div?.style)return;
   div.style.cssText='position:fixed;z-index:90;left:50%;top:42%;transform:translate(-50%,-50%);width:min(350px,86vw);max-height:66vh;overflow:auto;background:#10283df7;color:white;border:1px solid #718594;border-radius:18px;padding:16px;box-shadow:0 12px 38px #0006;font:14px system-ui;text-align:center';
   div.innerHTML='<strong>'+(area==='deck'?'2층 야외 갑판':'1층 선실')+' 좌석</strong><p style="font-size:12px;color:#c7dae2">좌현　 A　B　│　C　D　 우현<br>선미에서 선수 방향　 /　 회색은 사용 중</p>';
+  if(shop)div.innerHTML='<strong>선상 카페</strong><p>게임 머니로 한 개씩 구매할 수 있어요.</p>';
   const buttons=[];
   const grid=document.createElement('div');
   grid.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:5px';
   div.append(grid);
-  const list=seats.filter(q=>q.area===area);
+  const list=shop?snacks:seats.filter(q=>q.area===area);
   for(const seat of [...list,null]){
     const b=document.createElement('button');
     b.type='button';
-    const col=seat?'ABCD'.indexOf(seat.id.at(-1))+1:0;
+    const col=seat&&!shop?'ABCD'.indexOf(seat.id.at(-1))+1:0;
     b.style.cssText='border:0;border-radius:6px;padding:9px 2px;margin:0;font:bold 13px system-ui;grid-column:'+(col||'1/-1')+';cursor:pointer';
-    b.textContent=seat?seat.id:'선택 취소';
+    b.textContent=seat?seat.id+(shop?'　'+cost(seat):''):'선택 취소';
     b.disabled=!!seat?.occupied;
     b.onclick=()=>select(seat);
     grid.append(b);buttons.push(b);
   }
   const help=document.createElement('div');
   help.style.cssText='font-size:12px;margin-top:10px;color:#d2e1eb';
-  help.textContent='빈자리 클릭 또는 WASD로 선택 후 E';
+  help.textContent=shop?'메뉴 클릭 또는 WASD로 선택 후 E로 결제':'빈자리 클릭 또는 WASD로 선택 후 E';
   div.append(help);document.body.append(div);
   return {remove:()=>div.remove(),highlight(q){
     buttons.forEach((b,i)=>{
@@ -59,12 +66,13 @@ function seatPicker(area,select){
 
 // Walk in ship coordinates so turns carry both feet and view direction.
 // The aft stair opening and the seat rows use the same dimensions as the mesh.
-export function createRide(ship,travel,storage){
+export function createRide(ship,travel,storage,show){
+  let shopping=false,item=null,eating=0,order=null;
   let ticket=false,busy=false,area='',x=0,z=0,yaw=0,clock=0,active=true;
   let panel,previous,oldPitch;
   let seated=null,menu=null,chosen=null,repeat=0,priorView=null;
   function closeMenu(){
-    menu?.remove();menu=null;chosen=null;
+    menu?.remove();menu=null;chosen=null;shopping=false;order=null;
   }
   function stand(st){
     if(seated&&st){
@@ -85,16 +93,35 @@ export function createRide(ship,travel,storage){
     menu=seatPicker(area,q=>q?sit(st,q):closeMenu())||{remove(){},highlight(){}};
     menu.highlight(chosen);repeat=0;
   }
+  function cafe(st,quests,toast){
+    shopping=true;chosen=snacks[0];repeat=0;
+    const select=q=>{
+      if(!shopping||busy||order!==select)return;
+      closeMenu();
+      if(!q)return;
+      busy=true;
+      Promise.resolve().then(quests).then(wallet=>{
+        if(!active||action(st.pos)!=='cafe'||st.mode!=='walk')return;
+        if(!wallet.addWon(-q.price)){toast('잔액이 부족해요. '+q.id+' 가격은 '+cost(q)+'입니다.');return;}
+        item=q;
+        if(storage)logSpend(q.index<2?'🥤':'🍿','선상 카페 '+q.id,q.price,Date.now(),storage);
+        toast(q.id+' 구매 완료. E로 '+q.verb);
+      }).catch(()=>toast('지갑을 열 수 없습니다.')).finally(()=>busy=false);
+    };
+    order=select;
+    menu=seatPicker(area,select,true)||{remove(){},highlight(){}};
+    menu.highlight(chosen);
+  }
   function navigate(dt,fwd,side){
     repeat-=dt;
     if(!fwd&&!side){repeat=0;return;}
     if(repeat>0)return;
     repeat=.23;
-    const list=seats.filter(q=>q.area===area&&!q.occupied);
+    const list=shopping?[...snacks]:seats.filter(q=>q.area===area&&!q.occupied);
     list.push(null);
     const step=side||-fwd;
     let i=list.indexOf(chosen);
-    if(fwd&&!side&&chosen){
+    if(!shopping&&fwd&&!side&&chosen){
       const col=chosen.id.at(-1);
       do{i=(i+step+list.length)%list.length;}while(list[i]&&list[i].id.at(-1)!==col);
     }else i=(i+step+list.length)%list.length;
@@ -107,17 +134,20 @@ export function createRide(ship,travel,storage){
   }
   const onShip=()=>area==='cabin'||area==='stairs'||area==='deck';
   function release(st){
-    closeMenu();stand(st);
+    closeMenu();stand(st);item=null;eating=0;show.hold(null);show.update(0,false,false,false,false);
     if(area&&st){st.camPitch=oldPitch;st.vy=0;}
     area='';
   }
   function action(p){
     if(area==='pier')return z<=13.7?'board':z>=58?'leave':'';
     if(onShip()){
+      if(item)return eating?'eating':'consume';
       if(clock>=travel)return 'exit';
+      if(shopping)return 'order';
       if(seated)return 'stand';
       if(menu)return 'choose';
       if(area==='cabin'&&Math.abs(x)<1.4&&z>1.75)return 'return';
+      if(area==='cabin'&&x>1.75&&x<4.65&&z>-.38&&z<1.2)return 'cafe';
       return area==='stairs'?'':'seats';
     }
     if(gap(p,office)<6&&Math.abs(p.y-11)<4)return ticket?'transfer':'buy';
@@ -132,13 +162,17 @@ export function createRide(ship,travel,storage){
     if(a==='missing')return 'E  매표소로 이동  /  '+Math.round(gap(p,office))+'m';
     if(a==='pier')return '2터미널   E  승선교 진입';
     if(a==='board')return 'E  승선하기  /  대기 시간 건너뛰기';
+    if(a==='order')return chosen?'E  '+chosen.id+'  '+cost(chosen)+' 구매':'E  선택 취소';
+    if(a==='cafe')return '선상 카페   E  간식과 음료 주문';
+    if(a==='consume')return item.id+'   E  '+item.verb;
+    if(a==='eating')return item.id+(item.index<2?' 마시는 중':' 먹는 중');
     if(a==='choose')return chosen?'E  '+chosen.id+' 착석':'E  선택 취소';
     if(a==='exit')return '2터미널 도착   E  하선';
     if(area==='pier')return '승선구까지 '+Math.max(0,Math.ceil(z-13))+'m  /  W 전진'+(a==='leave'?'  /  E 육지로':'');
     if(onShip()){
       const place=area==='deck'?'2층 갑판':area==='stairs'?'계단':'1층 선실';
       const sec=Math.ceil(travel-clock);
-      return place+'   '+(clock<0?'출항 '+Math.ceil(-clock)+'초 전':'귀항까지 '+Math.floor(sec/60)+'분 '+sec%60+'초')+
+      return place+(clock>0?'  ♫ 라이브  ':'   ')+(clock<0?'출항 '+Math.ceil(-clock)+'초 전':'귀항까지 '+Math.floor(sec/60)+'분 '+sec%60+'초')+
         (a==='return'?'   E  귀항까지 건너뛰기':seated?'   '+seated.id+'   E  일어나기':area==='stairs'?'':'   E  좌석 선택');
     }
     return ticket&&gap(p,gate)<350?'승선권 1장  /  2터미널 '+Math.round(gap(p,gate))+'m':'';
@@ -147,7 +181,10 @@ export function createRide(ship,travel,storage){
     const p=st.pos,a=action(p);
     if(busy)return true;
     if(!a)return !!area;
-    if(a==='seats')openMenu(st);
+    if(a==='cafe')cafe(st,quests,toast);
+    else if(a==='order')order(chosen);
+    else if(a==='consume')eating=.001;
+    else if(a==='seats')openMenu(st);
     else if(a==='choose'){if(chosen)sit(st,chosen);else closeMenu();}
     else if(a==='stand')stand(st);
     else if(a==='buy'){
@@ -170,9 +207,10 @@ export function createRide(ship,travel,storage){
       oldPitch=st.camPitch;st.camPitch=.08;
       area='pier';x=2.23;z=57.8;st.camYaw=angle;
     }else if(a==='board'){
+      show.unlock();
       save(false);area='cabin';x=0;z=0;clock=-8;yaw=angle;
       st.camYaw=angle+PI/2;st.camPitch=.09;
-      toast('승선 완료. 중앙 계단으로 올라가면 야외 갑판입니다.');
+      toast('뒤돌면 라이브 무대와 선상 카페가 있어요. S로 매점에 접근하세요.');
     }else if(a==='return')clock=travel;
     return true;
   }
@@ -233,12 +271,19 @@ export function createRide(ship,travel,storage){
     const p=st.pos,cp=cos(st.camPitch),eye=seated?.693:1.57;
     camera.position.set(p.x,p.y+eye,p.z);
     target.set(p.x-sin(st.camYaw)*cp,p.y+eye-sin(st.camPitch),p.z-cos(st.camYaw)*cp);
+    show.hold(item,eating/2,camera,target);
   }
   return {
     get seat(){return seated?.id;},
     get selection(){return chosen?.id;},
     get area(){return area;},get ticket(){return ticket;},get aboard(){return onShip();},
-    advance(dt,t){if(!onShip())return t;clock=Math.min(travel,clock+dt);if(clock>=travel&&menu)closeMenu();return Math.max(0,clock);},
+    advance(dt,t){
+      if(!onShip())return t;
+      clock=Math.min(travel,clock+dt);
+      if(clock>=travel&&menu)closeMenu();
+      if(eating&&(eating+=dt)>=2){item=null;eating=0;show.hold(null);}
+      return Math.max(0,clock);
+    },
     action,status,use,walk,view,release,
     hud(text,click){
       if(previous===text)return;
@@ -251,6 +296,6 @@ export function createRide(ship,travel,storage){
       }
       if(panel){panel.hidden=!text;panel.textContent=text;}
     },
-    dispose(){closeMenu();active=false;panel?.remove();}
+    dispose(){show.dispose();closeMenu();active=false;panel?.remove();}
   };
 }

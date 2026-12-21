@@ -406,7 +406,7 @@ function grove(T,scene,season,time) {
 
 // One smooth, posed mesh per outfit, shared by all its instances.
 // Local +Z faces the person across the mat. Heights are in metres.
-function figure(g,style,seated,sport) {
+function figure(g,style,seated,sport,performer=false) {
   const skin=[0xd89d77,0xf2c29d,0xe8ad89,0xc48c69,0xe4b192,0xeab994][style];
   const shirt=[0x285568,0xe3d3b9,0x924f45,0x3e6654,0xd8ac52,0x9eafc8][style];
   const jeans=[0x253345,0x495c71,0x36414c,0x968573,0x25354b,0x405572][style];
@@ -510,10 +510,10 @@ function figure(g,style,seated,sport) {
     const knee=chair?[s*.105,.49,.407]:seated?[s*(bent?.13:.273),bent?.45:.165,.29]:[s*.113,.49,s*.068+.025];
     const ankle=chair?[s*.104,.084,.439]:seated?[s*(bent?.135:-.048),.091,.41+s*.052]:[s*.154,.087,s*.116];
     const mid=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
-    const shorts=!seated && style!==1;
+    const shorts=!performer&&!seated&&style!==1;
     capsule(hip,knee,.098,.077,jeans,still,10);
     oval(knee,.079,.079,.079,jeans,still,10);
-    if(!seated && style!==1) {
+    if(shorts) {
       const hem=[knee[0],knee[1]-.035,knee[2]];
       capsule(mid(hip,knee,.8),hem,.086,.083,jeans,still,12);
       capsule(hem,[hem[0],hem[1]-.012,hem[2]],.084,.060,jeans,still,12);
@@ -527,6 +527,7 @@ function figure(g,style,seated,sport) {
       [u,.113,v-.01,.055,.066],[u,.118,v-.01,0,0]],style===3?0x393935:0xece6d9,still,10);
     profile([[u,.012,v+.04,.056,.116],[u,.018,v+.04,.064,.125],[u,.037,v+.04,.064,.125]],0xb5b3ad,still,10);
     for(let j=0;j<3;j++) capsule([u-.03,.099-j*.008,v+.034+j*.019],[u+.03,.099-j*.008,v+.034+j*.019],.004,.004,0xf8f8f2,still,4);
+    if(performer)continue;
     const joint=p(s*.177*scale,shoulder-.045);
     const elbow=p(s*.23*scale,hips+.218,chair?.141:seated?.105:.008);
     const raised=(style===0||style===3)&&s===1;

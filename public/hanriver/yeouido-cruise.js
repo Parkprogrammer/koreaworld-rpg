@@ -1,3 +1,4 @@
+import {createShow} from './cruise-show.js';
 import {createRide,rows,seats} from './cruise-ride.js';
 // Yeouido, OpenStreetMap contributors (ODbL) ways 394095873, 394095887,
 // 851459961. Terminal numbers follow https://ileadon.com/About/TerminalInfo.aspx
@@ -559,10 +560,11 @@ export function createCruise(T,scene,tools){
   const walkers=[false,true].map(deck=>strolling(T,scene,tools,ship,deck));
   let time=0,passengerTime=0,storage;
   try{storage=globalThis.localStorage;}catch{}
-  const ride=createRide(ship,travel,storage);
+  const show=createShow(T,scene,tools,ship);
+  const ride=createRide(ship,travel,storage,show);
   return {
     ride,
-    meshes:[...piers,moored,ship,foam,people,...walkers.map(w=>w.mesh)],
+    meshes:[...piers,moored,ship,foam,people,...show.meshes,...walkers.map(w=>w.mesh)],
     update(dt,P){
       time=ride.advance(dt,(time+dt)%circuitSeconds);
       const q=cruisePose(time);
@@ -581,6 +583,7 @@ export function createCruise(T,scene,tools){
         people.matrix.copy(ship.matrixWorld);
         people.matrixWorldNeedsUpdate=true;
       }
+      show.update(time,people.visible,time>0&&time<travel,ride.aboard,ride.area==='deck');
       for(const w of walkers)w.update(passengerTime,people.visible,P);
     }
   };
