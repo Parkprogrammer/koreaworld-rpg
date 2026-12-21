@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {simplifyStroke} from '../../public/traffic-ext/guide-curves.js';
 import {survey} from './median-sections.mjs';
 import {lanePaths} from './street-sections.mjs';
+import {gangnamStrokes} from './gangnam-strokes.mjs';
 
 const {abs,hypot}=Math;
 function compact([type,...pairs]) {
@@ -88,7 +89,7 @@ export function throughLines(root,tile) {
     return [+x.toFixed(2),+low.toFixed(2),+high.toFixed(2)];
   });
   assert.ok(profile.every(([x],i)=>!i || x>profile[i-1][0]));
-  return [east,sajik,profile,...sejong(root,tile)];
+  return [east,sajik,profile,...sejong(root,tile),...gangnamStrokes(root,compact)];
 }
 
 // Sejong-daero. The western and eastern ribbons end at different
@@ -152,5 +153,31 @@ function sejong(root,tile) {
     (first?south:north).push([row[0],...cut(-step),...row.slice(i-1)]);
   }
   assert.deepEqual([south.length,north.length],[14,16]);
-  return [south,north];
+  return [south,north,plaza(root)];
+}
+
+// The fourth southbound lane tapers into the lane beside it. In the
+// other direction the two yellows spread apart near the north stop.
+// Never mirror one carriageway or centre both on a constant lane pitch.
+function plaza(root) {
+  const src=survey(-75,-764,126,root);
+  const paths=(prefix,date,groups)=>lanePaths(src,groups.map(g=>g.map(n=>prefix+n)),
+    {date,dateFor:()=>date,laneLimit:()=>2.2}).map(compact);
+  const west=paths('B223BF057','20231116',[[236,237],[133],[134],[238],[239,235],[135]]);
+  const east=paths('B2241C801','20240129',[[119,120],[113,114],[115,116],[117,118]]);
+  const bars=paths('B223BF057','20240129',[[230],[232],[234]]);
+  // Each 503 dash chain meets its own 506 solid divider. The outside
+  // west lane merges before the stop. There is no sixth solid line.
+  for(const [dash,solid] of [[west[1],west[2]],[west[3],west[4]],
+    ...bars.map((line,i)=>[east[i+1],line])]) {
+    assert.equal(dash[0],212);
+    assert.equal(solid[0],211);
+    assert.ok(hypot(dash.at(-2)-solid[1],dash.at(-1)-solid[2])<.02);
+  }
+  assert.equal(west[0][0],111);
+  assert.equal(east[0][0],111);
+  const width=(a,i,b,j)=>hypot(a.at(i)-b.at(j),a.at(i+1)-b.at(j+1));
+  assert.ok(abs(width(west[0],-2,east[0],1)-.52)<.02);
+  assert.ok(abs(width(west[0],1,east[0],-2)-3.08)<.02);
+  return [...west,...east,...bars];
 }

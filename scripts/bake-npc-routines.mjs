@@ -10,15 +10,21 @@
 // 결과 행 형식은 templates.json sc 행과 같다: [시작시각, 끝시각, 활동, 앵커, 속도, 실내(0/1), 이유]
 // 결정적: 같은 입력이면 같은 결과 (uuid 해시 시드).
 import fs from 'node:fs';
+import { resolve } from 'node:path';
 import { NOJOB } from '../public/lib/kr-occupation.js';
 
 const data = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8'));
 // 재는 용도 (scripts/measure-routine-rules.mjs): BAKE_REPLICAS=K면 시민마다 uuid만 다른 사본 K명을 더 굽는다 (나이, 직업, 성향, 집은 같고 난수 씨앗만 다름).
-//   125명으로는 나이대 평균의 표준오차가 커서 규칙의 값을 가릴 수 없기 때문이다. 이야기 고정(PIN, STORY_WAKE)은 사본에 걸리지 않는다.
+//   125명으로는 나이대 평균의 표준오차가 커서 규칙의 값을 가릴 수 없기 때문이다. 이야기 고정(PIN)은 사본에 걸리지 않는다.
 //   이때는 반드시 BAKE_OUT으로 다른 파일에 쓴다. 게임이 읽는 파일은 두 값이 없을 때만 쓰며 결과는 전과 같다.
-const REPLICAS = +process.env.BAKE_REPLICAS || 0;
-const OUT = process.env.BAKE_OUT || 'public/data/npc/routines.json';
-if (REPLICAS && !process.env.BAKE_OUT) throw Error('BAKE_REPLICAS needs BAKE_OUT (never overwrite the game file with replicas)');
+const REPLICAS = Number(process.env.BAKE_REPLICAS ?? 0);
+if (!Number.isSafeInteger(REPLICAS) || REPLICAS < 0) throw Error('Expected a nonnegative integer BAKE_REPLICAS');
+const GAME = 'public/data/npc/routines.json', OUT = process.env.BAKE_OUT || GAME;
+if (REPLICAS) {
+  const a = fs.statSync(GAME, { throwIfNoEntry: false }), b = fs.statSync(OUT, { throwIfNoEntry: false });
+  if (resolve(OUT) === resolve(GAME) || (a && b && a.dev === b.dev && a.ino === b.ino))
+    throw Error('BAKE_REPLICAS needs BAKE_OUT separate from the game file');
+}
 const CITIZENS = REPLICAS ? data.citizens.flatMap(c => [c, ...Array.from({ length: REPLICAS }, (_, k) => ({ ...c, uuid: c.uuid + '#' + (k + 1), src: c.uuid }))]) : data.citizens;
 const STEP = 0.25;
 
@@ -56,9 +62,6 @@ const DECAY = { e: -.018, h: -.04, s: -.018, f: -.02 };
 //   일터 점심이 아닌 끼니(일하지 않는 사람의 점심, 모두의 저녁)를 밖에서 먹을지는 사람과 끼니마다 MEAL_OUT 확률로 정한다 (그 통계를 빌려 쓴 추정,
 //   끼니별 외식 비율 공표값은 찾지 못했다). 집에서 먹는 끼니는 HOME_MEAL 시간대에 집에 있으면 허기가 차고, 배고프면 그 시간에 집에 있으려 한다.
 const YOUNG_WAKE = .5;
-// 다른 시험이 이 두 시민의 구운 일과 시각(쉬는 날 8시 30분 산행과 15시 장보기, 10시 30분 장보기와 카페)을 장면으로 쓴다
-//   (tests/national-citizens.mjs 과천 명부, tests/day-plan.mjs 삼성역 다시 만남). 기상을 늦추면 그 시각이 밀리므로 이 둘은 전의 기상 시각을 지킨다.
-const STORY_WAKE = new Set(['06282231204446a08e7f8ac47bdb9ebd', '0620ceb98c66436998493e1b6f4bf6c3']);
 const MEAL_OUT = .25, HOME_MEAL = [[7, 8.5], [12, 13], [18.5, 20]];
 // 65세 이상이 하루 일과에 모임(수다)을 넣는 비율. 전에는 일하지 않는 65세 이상 전원이 평일에도 쉬는 날에도 수다를 했다 (욕구 계산이
 //   결정적이라 빈 시간이 있으면 누구나 고른다). 보건복지부 2023년 노인실태조사의 친목 단체 참여율 54.2%(경로당 이용 26.5%)를
@@ -129,7 +132,7 @@ const WEEKDAY_HIKE = .25;
 const NAP = [.35, .7], NAP_H = 1;
 const HIKE_LEN = [[.38, 0], [.79, 3.5], [1, 5.5]], HIKE_KM_LONG = 15, HIKE_END = 15;
 const PEAKS = (() => {
-  const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
+  const f = 'data/places/overture-peaks.json';
   const keep = [];
   for (const r of JSON.parse(fs.readFileSync(f, 'utf8')).rows.filter(r => r[3] != null && r[3] >= 100).sort((a, b) => b[3] - a[3])) {
     if (keep.some(k => Math.hypot((k[1] - r[1]) * 111e3, (k[2] - r[2]) * 88.4e3) < 1200)) continue;
@@ -137,7 +140,7 @@ const PEAKS = (() => {
   }
   return keep;
 })();
-const HOMES = fs.existsSync('data/places/npc-homes.json') ? JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes : {};
+const HOMES = JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes;
 const hikes = {}, hikesRest = {};
 function mountainFor(n, long = 0) {
   const h = HOMES[n.src || n.uuid] || n.anchors?.home; if (!h) return null;
@@ -159,9 +162,9 @@ function mountainFor(n, long = 0) {
 }
 function bake(n, rest = false) {
   const r = rng(hash(n.uuid + (rest ? ':rest' : ':routine'))), t = text(n), age = n.age ?? 40, senior = age >= 65;
-  // 20, 30대의 기상은 30분 늦다 (YOUNG_WAKE). 2024년 생활시간조사의 나이대별 수면(20대 8시간 26분, 30대 8시간 6분)보다 모형이 0.5시간 짧았다.
-  //   일하는 사람은 아래에서 출근에 묶이므로 평일에는 일하지 않는 사람, 쉬는 날에는 모두가 늦어진다. 나이대별 기상 시각 공표값은 없어 추정이다.
-  const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 && !STORY_WAKE.has(n.uuid) ? YOUNG_WAKE : 0);
+  // 20, 30대의 기상 기준을 30분 늦춘다. 2024년 생활시간조사 수면 시간에 맞춘 추정이다.
+  // 출근에 맞춰 구운 기상 시각은 아래의 up으로, 실행 중 출근 시각과 준비 시간은 varyDay에서 다시 조정한다.
+  const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 ? YOUNG_WAKE : 0);
   const bed = senior ? 21.5 + r() * 1 : age < 30 ? 23.5 + r() * .5 : 22.5 + r() * 1.25;
   let wk = workHours(n, r), com = .5 + r() * .5;
   if (rest) {
@@ -289,7 +292,23 @@ function bake(n, rest = false) {
     if (act === 'hike') hikes[n.uuid] ||= mountainFor(n);
     rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : act === 'hike' && longHike ? 'hikeR' : act === 'hike' && hikes[n.uuid] ? 'hike' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
   }
-  return rows.map(x => [+x[0].toFixed(2), +x[1].toFixed(2), ...x.slice(2)]);
+  return homeDinner(rows).map(x => [+x[0].toFixed(2), +x[1].toFixed(2), ...x.slice(2)]);
+}
+// 집에서 먹는 저녁을 하루 표의 행으로 (75회차). 집밥은 HOME_MEAL 시간대에 집에 있으면 허기가 차는 것으로만 다뤄 행이 없었다:
+//   일하지 않는 57명의 평일 표와 112명의 쉬는 날 표에서 저녁 끼니 행은 외식한 사람(8명, 27명)에게만 있었고,
+//   일하는 사람만 실행 단계(public/npc/work-day.js varyDay)가 집 저녁 행을 넣어 주었다.
+//   16시 뒤에 끼니 행이 없는 하루는 HOME_DINNER 시간대에 집에 머무는 첫 30분을 저녁 식사 행으로 한다 (활동 dinner_local, 장소 집, 이유 meal_home:
+//   실행 단계가 쓰는 것과 같은 꼴). 시간대는 work-day.js의 DINNER와 같은 추정이다. 아침과 점심의 집밥은 아직 행이 없다 (단순화).
+const HOME_DINNER = [18, 22];
+function homeDinner(rows) {
+  if (rows.some(r => r[2] === 'lunch_local' && r[0] >= 16)) return rows;
+  const k = rows.findIndex(r => r[2] === 'home_rest' && r[6] === 'home_rest' && Math.max(r[0], HOME_DINNER[0]) + .5 <= Math.min(r[1], HOME_DINNER[1] + .5));
+  if (k < 0) return rows;
+  const r = rows[k], a = Math.max(r[0], HOME_DINNER[0]), out = rows.slice(0, k);
+  if (a > r[0]) out.push([r[0], a, ...r.slice(2)]);
+  out.push([a, a + .5, 'dinner_local', 'home', 1, 1, 'meal_home']);
+  if (r[1] > a + .5) out.push([a + .5, r[1], ...r.slice(2)]);
+  return out.concat(rows.slice(k + 1));
 }
 
 // 시민 사이 관계: 같은 동네, 비슷한 나이, 같은 취미, 가까운 일터와 집으로 점수를 매겨 시민마다 최대 3명.
@@ -336,7 +355,7 @@ fs.writeFileSync(OUT, JSON.stringify({
   // 쉬는 날 긴 산행(장소 표시 'hikeR')의 목적지: 대중교통으로 가는 더 높은 산. 런타임이 anchors.hikeR로 넣는다
   hikesRest,
   // 실제 주거 건물에 배정한 집 (scripts/bake-npc-homes.mjs, 추정 배정): 런타임에 anchors.home을 바꾼다
-  homes: fs.existsSync('data/places/npc-homes.json') ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])) : undefined,
+  homes: Object.fromEntries(Object.entries(HOMES).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])),
 }) + '\n');
 console.log('relations:', Object.values(rel).flat().reduce((m, r) => (m[r[1]] = (m[r[1]] || 0) + 1, m), {}), 'citizens with none:', Object.values(rel).filter(r => !r.length).length);
 console.log('baked plans for', CITIZENS.length, 'citizens ->', OUT, '; total hours by activity:');

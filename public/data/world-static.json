@@ -44823,7 +44823,7 @@
       "lat": 37.4788873,
       "lon": 127.1815854,
       "h": 8.66,
-      "exclusionRadius": 13,
+      "exclusionRadius": 10,
       "kr": 1,
       "est": 1
     },
@@ -44857,6 +44857,39 @@
       "lon": 127.1816369,
       "h": 6.69,
       "exclusionRadius": 6,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung",
+      "name": "고양 서오릉 익릉 정자각",
+      "gu": "경기 고양시",
+      "lat": 37.6293463,
+      "lon": 126.9001135,
+      "h": 8.95,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung-hongsalmun",
+      "name": "고양 서오릉 익릉 홍살문",
+      "gu": "경기 고양시",
+      "lat": 37.6288815,
+      "lon": 126.8997888,
+      "h": 7.61,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung-neungchim",
+      "name": "고양 서오릉 익릉 능침과 석물",
+      "gu": "경기 고양시",
+      "lat": 37.629858,
+      "lon": 126.9004484,
+      "h": 5.72,
+      "exclusionRadius": 10,
       "kr": 1,
       "est": 1
     }
@@ -46595,7 +46628,10 @@
     "gwangju-oehaengjeon": 357.02,
     "gwangju-oesammun": 352.66,
     "gwangju-jwaseungdang": 362.46,
-    "gwangju-iljanggak": 359.26
+    "gwangju-iljanggak": 359.26,
+    "goyang-ikneung": 55.45,
+    "goyang-ikneung-hongsalmun": 49.41,
+    "goyang-ikneung-neungchim": 70.65
   },
   "jumpSpots": [
     [
