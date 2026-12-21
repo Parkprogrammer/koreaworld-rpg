@@ -216,7 +216,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   globalThis.__game = { avatar: { apply: p => applied.push(p) } };
   const { create } = await import('../public/npc/npc-ui.js');
   const core = await import('../public/npc/core.js');
-  const { attachRoutine } = await import('../public/npc/work-day.js');
+  const { attachRoutine, offDay } = await import('../public/npc/work-day.js');
   const night = attachRoutine(structuredClone(citizens.find(c => c.uuid === '054a0825e8e14fa5bd87c36117058d51')), routines);
   const { lat, lon } = night.anchors.home;
   const S = { open: false, active: [], speedMult: 1 };
@@ -392,6 +392,22 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     assert.ok(summary.includes('집밥 2끼'), summary);
     assert.equal(reported, state.won, 'nothing may post after the summary');
 
+    // 식당에서 직접 결제한 직후 시간을 넘겨도 12:30에 집밥을 다시 사지 않는다.
+    const diner = attachRoutine(structuredClone(citizens.find(c => c.uuid === '195b6f8abd664995ab6e3a30ecd00ceb')), routines);
+    await ui.liveAs(diner, 1, 11.6);
+    charges.length = 0;
+    st.pos.x = (diner.anchors.shelter.lon - lon) * core.SEOUL_ORIGIN.kx;
+    st.pos.z = (lat - diner.anchors.shelter.lat) * core.SEOUL_ORIGIN.kz;
+    ui.lifeStep(0, st.pos.x, st.pos.z);
+    wallet.addWon(-9000);
+    ui.life.manual('food', ['김치찌개 백반'], '식당', 9000);
+    assert.ok(ui.life.done.has('11.5lunch_local'));
+    assert.equal(ui.skipBand(), 1);
+    for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
+    assert.ok(S.simClockH > 13);
+    assert.equal(charges.filter(v => v === 9000).length, 1);
+    assert.ok(!charges.includes(3000), 'no fallback lunch after a paid meal');
+
     // 김승익은 18:20에 귀가하고 18:45에 저녁을 먹는다. 점심을 거른 날에도 귀가하자마자 한 끼 더 청구하지 않는다.
     const worker = attachRoutine(structuredClone(citizens.find(c => c.uuid === '046fc221ea2f4f38b0e00bd3d5b97d58')), routines);
     await ui.liveAs(worker, 1, 12.5);
@@ -411,6 +427,21 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     await visit(18.75, 'home');
     await visit(19.5, 'home');
     assert.deepEqual(charges, [3000], 'one meal covers a late return');
+
+    // 강강민의 평일 휴무. 점심을 집에서 먹고 장을 보는 12:15~16:30에 식당값을 청구하지 않는다.
+    Date.now = () => Date.parse('2027-01-08T12:00:00+09:00');
+    const rest = attachRoutine(structuredClone(citizens.find(c => c.uuid === '009f15a42537445ab7fad126081390f1')), routines);
+    rest.plan = offDay(rest, '2027-01-08');
+    await ui.liveAs(rest, 1, 12.25);
+    charges.length = 0;
+    st.pos.x = (rest.anchors.home.lon - lon) * core.SEOUL_ORIGIN.kx;
+    st.pos.z = (lat - rest.anchors.home.lat) * core.SEOUL_ORIGIN.kz;
+    ui.lifeStep(0, st.pos.x, st.pos.z);
+    await tick();
+    assert.equal(ui.skipBand(), 1);
+    for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
+    assert.deepEqual(charges, [3000, 12000], 'a home lunch and one shopping trip');
+    assert.ok(warnings.at(-1).includes('집밥 1끼'));
   } finally {
     Date.now = now;
     if (raf === undefined) delete globalThis.requestAnimationFrame;

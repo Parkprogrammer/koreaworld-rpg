@@ -56,6 +56,11 @@ signInfo.unshift(sign(20, 'B'));
   assert.ok(supper(90)?.do.shop, 'far from home a hungry resident can still buy a meal');
   assert.ok(!supper(0)?.do.shop, 'no extra order before a home dinner is served');
   assert.ok(!supper(0, true)?.do.shop, 'no extra order after a home dinner');
+  const lunch = [12, 13, 'lunch_local', 'home', 1, 1, 'meal_home'];
+  const atHome = shopper.choose({ ...context, b: lunch, d: 0 }, state);
+  assert.ok(atHome?.do.stay && !atHome.do.shop, 'a day off lunch is served at home');
+  assert.ok(shopper.choose({ ...context, b: [...lunch.slice(0, 6), 'lunch_local'], d: 0 }, state)?.do.shop,
+    'an outing meal near home still selects a restaurant');
 }
 assert.ok(!choose({}, { won: null })?.do.shop, 'cannot spend an unknown balance');
 const first = choose();
