@@ -738,6 +738,18 @@ try {
     assert.equal(entries,before+1);
     t.cancel();
   }
+  // A forward step at the end wall must not send the walker back
+  // into exit 6 when the camera faces the gate up to rounding error.
+  {
+    const t=konkukEntry('6');
+    for(let i=0;i<1400 && t.z<t.path.hall;i++) t.step(1/60,[1,0,true]);
+    assert.ok(t.z>=t.path.hall);
+    st.camYaw=t.yaw+Math.PI;
+    const x=t.x;
+    for(let i=0;i<8;i++) t.step(1/60,[1,0,true]);
+    assert.ok(t.z>=t.path.hall && t.x>x+.5);
+    t.cancel();
+  }
   // Cross the whole public room by foot and use a different end wall.
   {
     const before=entries, t=konkukEntry('6');

@@ -838,7 +838,9 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
             z=tz-(guide.side?0:.06);
           }
         }
-        const side=abs(x)>=t.room.half-.37 && (Math.sign(x)*dx>0 || guide?.side===Math.sign(x)) ? Math.sign(x) : 0;
+        // sin(2*pi) leaves a tiny lateral component even while walking
+        // straight. Do not turn it into a U-turn at a side entrance.
+        const side=abs(x)>=t.room.half-.37 && (Math.sign(x)*dx>1e-6 || guide?.side===Math.sign(x)) ? Math.sign(x) : 0;
         if(side || z<path.hall) {
           const m=t.room.mouths.find(m=>m.side===side && abs(side?z-m.z:x-m.x)<=1.32);
           if(m) {

@@ -20,4 +20,10 @@ The [baseline](https://github.com/yj-yu/koreaworld-rpg/commit/ed38174871a04e7fd7
 - 서울대입구역의 [섬식 승강장](island-platform.jpg)은 중앙 계단 옆으로 걸어서 반대편 열차를 탈 수 있습니다.
 - [한강철교](hangang.gif)와 [용인 에버라인](everline.gif)은 외부와 운전실 시점을 이어 붙인 영상입니다. 외부는 고정 카메라로 느리게 재생하고, 복선 주행은 탑승 후 게임 속도로 촬영했습니다.
 
-The stills show Jonggak's public hall, fare bank, side platforms and opposing train, plus Seoul National University Station's island platform. Both GIFs combine a slowed exterior shot and a separate cab ride at game speed. The local recording harness controlled the service clock. The earlier entrance and transfer clips above show the previous station layout.
+The stills show Jonggak's public hall, fare bank, side platforms and opposing train, plus Seoul National University Station's island platform. Both GIFs combine a slowed exterior shot and a separate cab ride at game speed. The local recording harness controlled the service clock. The entrance and transfer clips include the common hall and paired tracks.
+
+[건대입구 6번 출구에서 7호선으로 / Konkuk University exit 6 to Line 7](konkuk-transfer.gif) | [공용 대합실 / Common hall](concourse-walk.gif) | [종각역 / Jonggak](side-crossing.gif) | [서울대입구역 / Seoul National University](island-crossing.gif)
+
+건대입구역 6번 출구에서 지상 대합실로 올라가 개찰구 한 곳을 지나 7호선으로 내려갑니다. 촬영 중 열차 시계를 제어했고 일부 구간은 빠르게 재생했습니다. 인천 도시 퀴즈와 지역 안내 배너는 촬영 화면에서 가렸습니다.
+
+At Konkuk University, the walk climbs from exit 6, passes one fare gate and descends to Line 7. The recording uses a controlled train clock and speeds up some sections. The city quiz and regional banners were hidden for filming.
