@@ -567,7 +567,9 @@ const square={maxWidth:20,dashZ:-682};
     };
     const l=hit(outer),r=hit(inner),m=(l+r)/2;
     assert.ok(l<0 && r>0 && abs(m)<1.2 && r-l>4 && r-l<7);
-    return [entry.walks.indexOf(walk),cm(x+m*v),cm(z-m*u),u,v,cm((r-l)/2),h,0];
+    // The axis hits both kerbs, but they curve away on either side.
+    // Overlap 12 cm underneath to keep the middle 2 m continuous.
+    return [entry.walks.indexOf(walk),cm(x+m*v),cm(z-m*u),u,v,cm((r-l)/2+.12),h,0];
   }
   const bend=gate.east.corner;
   assert.ok(cm(ch.roads[63].w)===13.8 && cm(ch.roads[67].w)===13.2);

@@ -735,8 +735,8 @@ for(const [key,fit] of Object.entries(STATIONS)) {
   if(key==='-1,-2') {
     // Short crossings between the surveyed kerbs and the refuge.
     assert.ok(!at(-56.44,-863.68) && !at(-56.67,-876.24),'retire both road-width estimates');
-    walks[6]=[-56.45,-863.81,.99315,-.116848,2.4,1.8,0];
-    walks[7]=[-56.75,-877.06,-.99572,.092416,3.11,1.8,0];
+    walks[6]=[-56.45,-863.81,.99315,-.116848,2.52,1.8,0];
+    walks[7]=[-56.75,-877.06,-.99572,.092416,3.23,1.8,0];
   }
   for(const [x,z,u,v,w,h,split] of walks)for(const t of split?[-h-.2,h+.2]:[0]) {
     const bar=at(x+t*u,z+t*v);
@@ -1896,6 +1896,13 @@ function section({pos,uv,col},ids,x,axis) {
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
+  // A stripe can reach the kerbs on its axis but leave gaps beside it.
+  const refuge=new ChunkCollider();
+  refuge.setRoad('-1,-2',measured);
+  for(let i=0;i<=20;i++) {
+    const x=-57.5+i/10,point=z=>[x,z,refuge.sidewalkAt(x,z)];
+    assert.ok(refuge.crossingPaved(point(-882),point(-860)),'continuous Sejong crossing at '+x);
+  }
   const paths=liveWalks(measured);
   for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
     [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
