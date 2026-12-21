@@ -26,6 +26,45 @@ function collider(mesh,offset=0) {
   coll.setRoad(offset/500+',0',mesh);
   return coll;
 }
+{
+  // A wide band can miss the kerb even if its partner fits. Check
+  // both the geometry and the clearance bits after a partial fit.
+  const a=[100,80,0,1,7,1.4],b=[100,83.2,0,-1,7,1.4];
+  const place=(pair,extra={})=>{
+    const road=build(),before=road.detail.length;
+    const stats=applyHdPaint(road,{survey:{raised:[pair]},...extra});
+    return {road,stats,before};
+  };
+  const live=place([a,b]);
+  assert.equal(live.stats.crossings,2);
+  assert.equal(live.stats.replaced,1);
+  assert.ok(live.road.detail.length>live.before);
+  assert.equal(place([a,b],{stops:[[94,84,106,84]]}).stats.crossings,0);
+  assert.equal(place([a,b],{bumps:[[100,83,0,1,7,1]]}).stats.crossings,0);
+  assert.equal(place([a,b],{crossings:[a]}).stats.crossings,1);
+  const guard=place([a,b],{survey:{raised:[[a,b]],guards:[a]}});
+  assert.equal(guard.stats.crossings,0,'unpainted neighbour protects both bands');
+  assert.equal(guard.stats.replaced,0);
+  assert.equal(place([a,b],{survey:{raised:[[a,b],[b,a]]}}).stats.crossings,2);
+  const failed=place([a,[100,83.2,0,-1,17,1.4]]);
+  assert.equal(failed.stats.crossings,0);
+  assert.equal(failed.stats.replaced,0);
+  const original=build();
+  for(const k of ['idx','col','detail','pos','uv'])assert.deepEqual(failed.road[k],original[k],k);
+}
+{
+  // Project a 3.2 m bar over duplicate triangles. The same footprint
+  // cannot validate itself without independent central bus support.
+  const place=medians=>{
+    const road=build();
+    road.idx=Uint32Array.from([...road.idx,...road.idx]);
+    return applyHdPaint(road,{stops:[[100.4,125,103.6,125]],survey:{medians}}).stops;
+  };
+  assert.equal(place([[.8,3.2,100,127,100,150]]),1);
+  for(const unsupported of [[],[[.8,3.2,100,135,100,150]],[[.8,3.2,101,100,101,150]],
+      [[.8,3.2,80,125,120,125]],[[.8,2.5,100,100,100,150]]])
+    assert.equal(place(unsupported),0);
+}
 for (const offset of [0,180000]) {
   const x=offset+100, road=build(offset), before=collider(road,offset), n=road.detail.length;
   assert.ok(Number.isFinite(before.sidewalkAt(x,81,2)));
@@ -97,6 +136,27 @@ assert.equal(applyHdPaint(shifted,{lanes:[
   [95.6,100,95.6,140,503,212], [92.5,100,92.5,140,503,212]
 ]}).lanes,0);
 assert.deepEqual(shifted,original);
+// Skewed B2 dashes on a 14 m two-way ribbon crossed the two traffic
+// lanes near Gwanak. A rejected stroke must not mask a shader divider.
+for (const line of [[102.3,100,102.8,108],[95.5,108,96.7,100]]) {
+  const m=build(), original=structuredClone(m);
+  assert.equal(applyHdPaint(m,{lanes:[[...line,503,212]]}).lanes,0);
+  assert.deepEqual(m,original);
+}
+checkDividers(14,[[103.04,100,103.46,108,503,212]],[[103.25,104,4,true]]);
+// The same taper reaches the edge in paint or in a gap depending
+// on its incoming phase. The lead is outside the usable divider area.
+for (const side of [-1,1]) {
+  const x=100+side*6.8;
+  const taper=[x,100,100+side*4.2,115,503,212];
+  const lead=[x,97,x,100,503,212];
+  const hit=build(), before=structuredClone(hit);
+  assert.equal(applyHdPaint(hit,{lanes:[taper]}).lanes,0);
+  assert.deepEqual(hit,before);
+  const gap=build();
+  assert.equal(applyHdPaint(gap,{lanes:[taper,lead]}).lanes,1);
+  assert.ok(gap.detail.includes(4));
+}
 // A shallow taper crosses two slots. Assign the clipped portion on each
 // triangle, independent of survey direction or the whole stripe's midpoint.
 checkDividers(22,[[106.3,140,104.2,100,503,212]],[

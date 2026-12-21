@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
-import { browserChecks, executionPlan, plan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { splitChecks, browserChecks, executionPlan, plan as buildPlan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
-for (const path of ['src/environment.js', 'src/camera.js', 'src/renderer.js', 'src/shaders/fog.frag']) {
+// The suite on disk stays the same across all these change sets. Read it
+// once per test process. Synthetic fixtures still pass their own reader.
+const suiteText = new Map();
+function readTest(name) {
+  if (!suiteText.has(name)) suiteText.set(name, readFileSync('tests/' + name, 'utf8'));
+  return suiteText.get(name);
+}
+const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
+
+for (const path of ['src/environment.js', 'src/camera.js', 'src/renderer.js', 'scripts/vite-glsl-minify.mjs', 'src/shaders/fog.frag', 'public/app-ext/street-ao.js', 'public/app-ext/skyline-light.js']) {
   assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
 }
-for (const path of ['src/streamer.js', 'src/zero-hitch.js', 'src/gpu-upload.js', 'src/chunk-worker.js', 'public/chunks/c_1_2.bin']) {
+for (const path of ['src/streamer.js', 'src/facade-grid.js', 'src/zero-hitch.js', 'src/gpu-upload.js', 'src/chunk-worker.js', 'public/chunks/c_1_2.bin']) {
   assert.deepEqual(browserChecks([path]), { render: false, flight: true }, path);
 }
 for (const paths of [['src/main.js'], ['tests/perf-budget.mjs'], ['src/streamer.js', 'src/environment.js']]) {
@@ -13,6 +23,18 @@ for (const paths of [['src/main.js'], ['tests/perf-budget.mjs'], ['src/streamer.
 }
 for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', 'public/i18n/en.json', 'public/korea/bs_1_2.json', 'src/ui/menu.css']) {
   assert.deepEqual(browserChecks([path]), { render: false, flight: false }, path);
+}
+assert.deepEqual(splitChecks(plan(['README.md'])), []);
+assert.deepEqual(splitChecks(plan(['public/app-ext/skyline-light.js'])), []);
+const main = plan(['src/main.js']);
+assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
+assert.deepEqual(splitChecks(main), ['render','flight','ui','remaining']);
+assert.deepEqual(splitChecks({ render:true, flight:true, selected:new Map([['autopilot-drive.mjs',1]]) }), ['render','flight']);
+assert.deepEqual(splitChecks({ ui:true, selected:new Map(Array.from({length:100},(_,i)=>[i+'.mjs',1])) }), ['ui','remaining']);
+for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
+  'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
+  // Isolate the dynamic rule from the separate literal-path scan.
+  assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
 }
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
@@ -25,6 +47,19 @@ assert.deepEqual(spread([0, 1, 2, 3, 4], 3), sampled ? [0, 2, 4] : [0, 1, 2, 3, 
 const probes = executionPlan(['autopilot-drive.mjs', 'regional-beach-nights.mjs', 'new-test.mjs']);
 assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.slice(1)]);
 assert.deepEqual(regressionGroups(probes, false), [[], probes]);
+// No omissions, duplicates or new concurrent tests across the two nightly runners.
+const entries = executionPlan(readdirSync('tests').filter(f => f.endsWith('.mjs') &&
+  !['asset-audit.mjs', 'perf-budget.mjs'].includes(f)), true);
+const [parallel, serial] = regressionGroups(entries, true);
+const [verifyParallel, verifySerial] = regressionGroups(entries, true, 'verify');
+const [browserParallel, browserSerial] = regressionGroups(entries, true, 'browser');
+assert.deepEqual(verifyParallel, parallel);
+assert.deepEqual(browserParallel, []);
+assert.deepEqual([...verifySerial, ...browserSerial].map(e => e.name).sort(), serial.map(e => e.name).sort());
+assert.ok(browserSerial.some(e => e.name === 'korea-evening-home.mjs'));
+assert.ok(verifySerial.some(e => e.name === 'citizen-drawer.mjs'));
+assert.throws(() => regressionGroups(entries, true, 'typo'), /Invalid nightly runner/);
+assert.throws(() => regressionGroups(entries, false, 'browser'), /Invalid nightly runner/);
 assert.equal(phaseFor('korea-evening-home.mjs'), 'isolated');
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
 for (const t of ['korea-crowd-time', 'regional-beach-walkers', 'regional-night-crowd', 'regional-weekday-evening']) assert.equal(phaseFor(t + '.mjs'), 'isolated', t + ' has a ms a frame budget');
@@ -49,6 +84,73 @@ assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
 assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
 
 const names = files => [...plan(files).selected.keys()];
+const derived = ['han-reflections', 'project-atlas', 'regional-night-lights', 'regress-playgrounds', 'twin'];
+for (const [file, expected] of [
+  ['public/chunks/manifest.json', ['han-reflections', 'regress-playgrounds', 'twin']],
+  ['public/chunks/c_-3_2.bin', ['regress-playgrounds', 'twin']],
+  ['public/chunks/height_4_-3.bin', ['han-reflections', 'regress-playgrounds']],
+  ['public/chunks/terrain_overview.bin', ['regress-playgrounds']],
+  ['public/data/landmarks-meta.json', ['han-reflections', 'project-atlas']],
+  ['public/project/img/landmarks-full.webp', ['project-atlas']],
+  ['public/data/traffic-meta.json', ['regional-night-lights']],
+  ['public/models/traffic-pack.fmb', ['regional-night-lights']],
+  ['scripts/lib/fleet-bake/models.js', ['regional-night-lights']],
+  ['public/models/fleet-pack.fmb', []],
+  ['docs/research/RESULTS.md', ['twin']],
+  ['docs/research/README.md', []],
+]) {
+  const picked = plan([file]).selected;
+  assert.deepEqual(derived.filter(name => picked.has(name + '.mjs')), expected, file);
+}
+assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
+for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
+  assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
+}
+for (const file of ['scripts/lib/fleet-bake/models.js', 'scripts/bake-fleet-models.mjs', 'public/models/fleet-pack.fmb', 'src/fleet/models.js']) {
+  const picked = names([file]);
+  for (const test of ['fleet-lamps.mjs', 'car-exterior.mjs']) assert.ok(picked.includes(test), file + ' needs ' + test);
+}
+assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));
+assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
+
+for (const [file, test] of [
+  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'], ['npc-avatars', 'citizen-avatar'],
+  ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
+]) {
+  const appearance = plan(['public/npc/' + file + '.js']);
+  assert.ok(!appearance.ui && appearance.selected.has(test + '.mjs'), file);
+}
+assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).areas, 'all');
+assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
+
+assert.deepEqual(names(['scripts/share-ngii-layer.mjs']), ['ngii-hdmap-importer.mjs']);
+assert.deepEqual(names(['scripts/export-hd-tiles-geojson.mjs']), ['export-hd-tiles-geojson.mjs']);
+
+const before = { scripts: { build: 'vite build', 'test:street': 'node scripts/roads.mjs --check && node tests/phone.mjs' } };
+const pc = { scripts: { ...before.scripts, 'pc:play': 'node tools/pc/play.mjs', 'test:pc-native': 'node tools/pc/play.mjs --verify' } };
+const withPackage = (after, ...paths) => plan(['package.json', ...paths], undefined, undefined, { before, after });
+const helpers = withPackage(pc);
+assert.ok(helpers.selected.has('pc-compat.mjs') && !helpers.docsOnly && !helpers.testsOnly);
+assert.ok(!helpers.render && !helpers.flight && !helpers.ui);
+const street = { scripts: { ...before.scripts, 'test:street': before.scripts['test:street'] + ' && node tests/walk-together-hidden.mjs' } };
+const justTest = withPackage(street);
+assert.deepEqual([...justTest.selected.keys()], ['walk-together-hidden.mjs']);
+assert.ok(!justTest.ui && !justTest.render && !justTest.flight);
+const removed = plan(['package.json'], undefined, undefined, { before: street, after: before });
+assert.deepEqual([...removed.selected.keys()], [...justTest.selected.keys()]);
+const together = withPackage(street, 'public/npc/npc.js', 'tests/walk-together-hidden.mjs');
+assert.ok(together.ui && !together.render && !together.flight && !splitChecks(together).length);
+assert.ok(together.selected.has('npc-sim.mjs') && together.selected.has('walk-together-hidden.mjs'));
+const combined = withPackage(pc, 'src/streamer.js', 'public/phone/phone.js');
+assert.ok(combined.flight && !combined.render && combined.areas === 'phone');
+for (const check of [plan(['package.json']), withPackage(pc, 'package-lock.json'),
+  withPackage({ scripts: { ...before.scripts, 'test:street': 'node scripts/custom.mjs' } }),
+  withPackage({ scripts: { ...street.scripts, postinstall: 'changed' } }),
+  withPackage({ ...pc, dependencies: { three: 'changed' } }),
+  withPackage({ scripts: { ...pc.scripts, build: 'changed' } })]) {
+  assert.ok(check.render && check.flight && check.areas === 'all');
+}
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
@@ -64,9 +166,17 @@ assert.equal(plan(['public/ui/screens.js']).geometry, false);
 assert.ok(names(['src/streamer.js']).includes('stream-collision-grid.mjs'));
 assert.ok(names(['src/streamer.js']).includes('seoul-stream-water.mjs'));
 assert.ok(names(['apps/unreal/KOOPWorld.uproject']).includes('pc-compat.mjs'));
+assert.ok(names(['apps/unreal/Source/KOOPWorld/KoopOverlay.h']).includes('pc-unreal.mjs'));
+assert.ok(names(['public/journey/skip-core.js']).includes('pc-unreal.mjs'));
+assert.ok(!names(['src/sky-clouds.js']).includes('pc-unreal.mjs'));
+assert.ok(names(['tools/pc/life.mjs']).includes('pc-life.mjs'));
+assert.ok(names(['public/god/body.js']).includes('pc-life.mjs'));
+assert.ok(names(['public/god/body.js']).includes('pc-offline.mjs'));
+assert.ok(names(['tools/pc/runtime-index.mjs']).includes('pc-offline.mjs'));
+assert.ok(names(['public/share/share.js']).includes('pc-life.mjs'));
 assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
-assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs']);
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(taxi), 'world');
@@ -77,7 +187,16 @@ for (const name of [taxi, queue, 'crowd-grip.mjs', 'north-pages.mjs']) {
 }
 assert(plan(['public/north/dmz-pines.bin']).selected.has('north-map.mjs'));
 for(const path of ['public/dmz/heron.js','public/dmz/border.js'])assert(plan([path]).selected.has('dmz-heron.mjs'));
-for(const path of ['public/app-ext/north-fair.js','public/north/fair-stall.bin'])assert(plan([path]).selected.has('north-fair.mjs'));
+const northRuns = (...files) => executionPlan(names(files)).map(entry => entry.name);
+assert.deepEqual(northRuns('public/npc/north-wardrobe.js', 'tests/north-wardrobe.mjs'), ['north-wardrobe.mjs']);
+assert.deepEqual(northRuns('public/north/fair-stall.bin', 'scripts/north/fair-stall.mjs', 'public/app-ext/north-fair.js'), ['north-fair.mjs']);
+assert.deepEqual(northRuns('public/north/cycles.bin', 'tests/north-cycles.mjs'), ['north-cycles.mjs']);
+assert.deepEqual(northRuns('tests/dmz-goral.mjs'), ['dmz-goral.mjs']);
+assert.deepEqual(northRuns('public/app-ext/north-study.js'), ['north-studies.mjs']);
+const atlas = northRuns('public/north/atlas.bin', 'tests/north-wardrobe.mjs');
+assert.ok(atlas.includes('north-map.mjs') && !atlas.includes('north-wardrobe.mjs'));
+assert.ok(northRuns('public/app-ext/north-world.js').includes('north-map.mjs'));
+assert.ok(northRuns('scripts/north/verify.mjs').includes('north-map.mjs'));
 const imported = ['north-homes.mjs', 'north-studies.mjs', 'north-pages.mjs', 'crowd-grip.mjs',
   'north-wardrobe.mjs', 'north-cycles.mjs', 'north-park.mjs', 'north-waiting.mjs', 'north-signals.mjs', 'north-pier.mjs', 'north-fair.mjs', 'dmz-border.mjs', 'dmz-cranes.mjs', 'dmz-heron.mjs', 'dmz-goral.mjs'];
 const parents = ['north-map.mjs', 'npc-gait.mjs'];

@@ -1,13 +1,11 @@
 // Offline only. Keep PC files and even the variant lookup out of the web build.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getBounds, NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+let io;
 const hash = data => createHash('sha256').update(data).digest('hex');
 export const tiers = ['base', 'detail', 'ultra'];
 
@@ -23,6 +21,13 @@ function* models(dir) {
 // The first importer supports static props only. Never replace gameplay bounds,
 // sockets, placement, collision or behavior with values from an art pack.
 export async function inspect(bytes) {
+  // Editors can restore a layout and select validated models offline with
+  // stock Node. Load the authoring dependencies only to inspect new geometry.
+  const { getBounds, NodeIO } = await import('@gltf-transform/core');
+  if (!io) {
+    const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+    io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  }
   const doc = await io.readBinary(bytes);
   const r = doc.getRoot(), scenes = r.listScenes();
   if (scenes.length !== 1 || r.listSkins().length || r.listAnimations().length || r.listCameras().length)
@@ -92,7 +97,7 @@ export function resolveAsset(asset, tier, read = file => readFileSync(join(root,
   throw Error('missing or corrupt base and no usable variant');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const data = await catalog();
   mkdirSync(join(root, 'out/pc'), { recursive: true });
   writeFileSync(join(root, 'out/pc/catalog.json'), JSON.stringify(data, null, 2) + '\n');

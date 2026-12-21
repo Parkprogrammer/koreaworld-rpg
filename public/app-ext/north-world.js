@@ -1,6 +1,34 @@
 import { nearSpan } from './north-spans.js';
 // KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
 // The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
+// Ground trams only. The order of the first eight fields comes from
+// railways.js. Reserve field 8 for the rail finish and 9 for the rise.
+// 0 distant, 1 exposed track, 2 embedded. The road can arrive after the
+// terrain. Re-evaluate only when the parent rebuilds this local track.
+export function tramGrade(row,px,pz,radius,collider){
+  for(const s of row){
+    const x=s[0],z=s[1];
+    s[8]=(x-px)**2+(z-pz)**2<radius*radius?1:0;
+    if(!s[8]||s[3]===1||!collider?.roadAt)continue;
+    const h=s[2]+.31, y=collider.roadAt(x,z,h+.45);
+    // Exclude viaducts. Leave a narrow exposed rail head above the
+    // estimated street level, including the raised pavement.
+    if(y>h+.055){
+      s[8]=2;
+      s[9]=Math.max(0,y-h+.04-.16);
+    }
+  }
+  // A point can be in the asphalt while its neighbour is on the kerb.
+  // Hold the higher clearance for one sample across either edge.
+  for(let i=0;i<row.length;i++){
+    const s=row[i];
+    if(!s[8]||s[3]===1)continue;
+    const lift=Math.max(row[i-1]?.[9]||0,s[9]||0,row[i+1]?.[9]||0);
+    s[2]+=lift;
+    if(lift>0)s[8]=2;
+  }
+}
+
 const M = 16000, T = 1000, C = 500, floor = Math.floor;
 const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
@@ -28,6 +56,15 @@ export function unpackDetail(planes) {
     for (let j=byte;j<vertices.length;j+=13) vertices[j]=value+=planes[i++];
   }
   return vertices;
+}
+
+// The streetcar archive uses the same delta planes as detail meshes,
+// following a plain model directory. Each request owns its decoded bytes.
+export function unpackCars(buffer) {
+  const offset=4+new DataView(buffer).getUint32(0,true);
+  const vertices=new Uint8Array(buffer,offset);
+  vertices.set(unpackDetail(vertices));
+  return buffer;
 }
 
 function cache(read, cap) {
@@ -221,6 +258,16 @@ function firstPasser(chains,E,rand) {
   return best;
 }
 
+// On promenades a far walker can change direction between sparse updates.
+// Spread the correction across the intervening frames and bound the
+// lateral catch-up on tight corners. Speeds are visual estimates in m/s.
+function strideGain(dt,frames,speed,dx,dz){
+  const k=Math.min(1,dt*frames*7)/frames;
+  const limit=Math.max(1.92,speed+.38)*dt;
+  const d2=dx*dx+dz*dz;
+  return k*k*d2>limit*limit?limit/Math.sqrt(d2):k;
+}
+
 // A few modelled approaches have no sidewalk graph. Anchor their footpaths
 // to the same local frame as the actual plaza, including its rotation.
 // The anonymous crowd uses arc lengths and links at matching endpoints.
@@ -238,7 +285,7 @@ function plazaNet(site) {
       if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
-    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,strideGain,groundDelay:.075,
       _wr:width,_wl:width,n0:[],n1:[]};
     if(site.key==='station'||site.key==='square')ch.courtY=site.y;
     for(const e of [0,1]){
@@ -397,6 +444,39 @@ export async function attachNorth(options, host) {
   return kp;
 }
 
+// The figure packs store index steps and millimetre steps on each
+// axis. Restore once, before the renderer makes read-only views. The
+// original version remains valid in a cache and for repeated visits.
+export function restoreFigure(bytes){
+  const d=new DataView(bytes);
+  if(bytes.byteLength<4)throw Error('Missing northern figure data');
+  const id=d.getUint32(0);
+  if((id&255)===49)return bytes;
+  function row(at,n,count){
+    const ends=count+n*3;
+    if(!n||!count||count%3||at+ends*2>bytes.byteLength)throw Error('Incomplete figure row');
+    const a=new Uint16Array(bytes,at,ends);
+    for(let i=1;i<count;i++)a[i]+=a[i-1];
+    for(let i=count+3;i<ends;i++)a[i]+=a[i-3];
+  }
+  const u16=at=>d.getUint16(at,true);
+  if(id===0x4b505332){ // KPS2, five passengers with three poses each
+    let at=4;
+    for(let i=0;i<5;i++){
+      const n=u16(at),count=u16(at+2);
+      row(at+4,n,count);
+      at+=4+count*2+n*31+(n&1);
+    }
+    if(at!==bytes.byteLength)throw Error('Incomplete passenger data');
+  }else if(id===0x4b505732)row(8,u16(4),u16(6)*3); // KPW2, wedding portrait
+  else if(id===0x4b505432)row(12+u16(10)*4,u16(4),u16(6)); // KPT2, signal
+  else if(id===0x4b504632)row(16+u16(12)*4,u16(4),u16(6)); // KPF2, anglers
+  else if(id===0x4b504832)row(36+u16(10)*4,u16(4),u16(6)); // KPH2, station forecourt
+  else throw Error('Unknown northern figure layout');
+  d.setUint8(3,49);
+  return bytes;
+}
+
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;
@@ -443,7 +523,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'),sites.find(p=>p.key==='juche'));
-  const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
+  // The coarse water mask reaches onto the west approach of Hamhung
+  // bridge w170477817. Support the four mapped lanes up to the abutment.
+  // The estimated bank grade follows the dry road at either end.
+  const hamhungBank={x:46929.45,z:-259534.61,angle:-35.55,
+    pads:[[-32.7,0,47,31,9.96,12,0,0.009]]};
+  // Keep the other abutment and the sharp change of crossfall on the
+  // Seomun approach on the same interpolated surface for both axles.
+  const seomunBank={x:47861.4,z:-260048,angle:-28.58,pads:[[0,0,48,32,10.37,15,0,.044]]};
+  const eastBend={x:48800,z:-260620,angle:-48,pads:[[0,0,10,16,11.56,15]]};
+  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend]);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
@@ -452,13 +541,30 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // the far corner of the Songdowon island landing.
   const edge=.023;
   const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
-  function registerTread(b,owner) {
+  // A curved drive has trapezoidal sections. Evaluate its two rendered
+  // triangles using the same diagonal, even at the inside of a bend.
+  function rampFloor({pts,top},rise){
+    const [x,z,a,b,u,v,c,d]=pts;
+    function half(x,z,a,b,c,d,h,change){
+      const ax=a-x,az=b-z,bx=c-x,bz=d-z,det=ax*bz-bx*az;
+      if(Math.abs(det)<.0001)throw Error('Degenerate ramp');
+      return (px,pz)=>{
+        const dx=px-x,dz=pz-z,s=(dx*bz-bx*dz)/det,t=(ax*dz-az*dx)/det;
+        if(s>=-.00001 && t>=-.00001 && s+t<=1.00001)return h+t*change;
+      };
+    }
+    const left=half(x,z,a,b,c,d,top-Math.max(0,rise),rise);
+    const right=half(u,v,c,d,a,b,top+Math.min(0,rise),-rise);
+    return (px,pz)=>left(px,pz)??right(px,pz);
+  }
+  function registerTread(b,owner,rise) {
     const [x,z,a,c,,,d,e] = b.pts;
     const w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
     // Derive both axes from the long edge. Quantizing the short edge of a
     // narrow 300 m deck to centimetres would displace its far end.
     const ux=w>=h?(a-x)/w:(e-z)/h, uz=w>=h?(c-z)/w:(x-d)/h;
     const t={owner,x,z,ux,uz,vx:-uz,vz:ux,w,h,top:b.top};
+    if(rise!=null)t.floor=rampFloor(b,rise);
     for(let i=floor((b.x0-edge)/16);i<=floor((b.x1+edge)/16);i++)
       for(let j=floor((b.z0-edge)/16);j<=floor((b.z1+edge)/16);j++) {
         const k=i*65536+j;
@@ -479,6 +585,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(!list)return;
     let height;
     for(const t of list) {
+      if(t.floor){
+        const h=t.floor(x,z);
+        if(h!=null && !(height>=h))height=h;
+        continue;
+      }
       const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
       if(u>=-edge && v>=-edge && u<=t.w+edge && v<=t.h+edge && !(height>=t.top)) height=t.top;
     }
@@ -553,7 +664,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   for (const p of sites) {
     const name = districtName(p);
     if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
-    districts.get(name).sites.push(p);
+    const district=districts.get(name);
+    district.sites.push(p);
+    // Bring in a replacement before the former 500 m skyline tile
+    // would become visible. Detail still has its own short range.
+    if(p.horizon)district.reach=Math.max(district.reach||0,p.horizon+250);
   }
   // Keep the low-detail model and its walkable surfaces available during
   // every transition. An early turn back usually reuses the same vertices.
@@ -632,6 +747,20 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    cooperative:{file:'north-cooperative.js',plain:{},panel:{}},
+    village:{file:'north-village.js',plain:{},panel:{}},
+    sportvillage:{file:'north-sport-village.js',plain:{},panel:{}},
+    chongchuneast:{file:'north-chongchun-east.js',plain:{},panel:{}},
+    ophthalmic:{file:'north-ophthalmic.js',plain:{},panel:{}},
+    maternity:{file:'north-maternity.js',plain:{},panel:{}},
+    chongchuncourts:{file:'north-chongchun-courts.js',plain:{},panel:{}},
+    sosanstadium:{file:'north-sosan-stadium.js',plain:{},panel:{}},
+    hamhungquarter:{file:'north-hamhung-quarter.js',plain:{},panel:{}},
+    goldLane:{file:'north-gold-lane.js',plain:{},panel:{}},
+    chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
+    farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
+    changjon:{file:'north-changjon.js',plain:{},panel:{}},
+    aviation:{file:'north-aviation.js',plain:{},panel:{}},
     frontier:{file:'north-frontier.js',plain:{},panel:{}},
     outings:{file:'north-outings.js',plain:{},panel:{}},
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
@@ -678,6 +807,47 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cells.has(cell+i*65536+j))return true;
     return false;
   }
+  // Only loaded KP tiles with greenhouse film carry cover positions.
+  // A flight past an empty field needs no material or draw call.
+  let film,filmJob,nearby,scanAt=0,retryFilm=0,scanX=Infinity,scanZ=Infinity;
+  function clearFilm(){
+    nearby=null;
+    film?.dispose();
+    film=null;
+  }
+  function covers({x,y,z},collider) {
+    if (!scene || !loadHeritage || !collider?.byChunk || signal.aborted) return;
+    const now=performance.now();
+    if ((x-scanX)**2+(z-scanZ)**2<12**2 && now<scanAt) return;
+    scanX=x; scanZ=z; scanAt=now+575;
+    if (!surf.codeAt(x,z)) return clearFilm();
+    const game=globalThis.__game, low=game?.mobile?.lowSpecActive;
+    const radius=low ? 66 : 116, limit=low ? 12 : 36;
+    const a=floor(x/C), b=floor(z/C), rows=[];
+    for (let i=a-1;i<=a+1;i++) for (let j=b-1;j<=b+1;j++) {
+      const list=collider.byChunk.get(i+','+j);
+      if (!list?.covers) continue;
+      for (const cover of list.covers) {
+        const row=list[cover.index];
+        const d=Math.max(row.x0-x,0,x-row.x1)**2+Math.max(row.z0-z,0,z-row.z1)**2+Math.max(0,(y??0)-row.top)**2;
+        if (d<radius*radius) rows.push({row,cover,d});
+      }
+    }
+    if (!rows.length) return clearFilm();
+    if (rows.length>limit) rows.sort((l,r)=>l.d-r.d).length=limit;
+    nearby={rows,radius};
+    if (film) return film.show(nearby);
+    if (filmJob || !game?.THREE || now<retryFilm) return;
+    filmJob=loadHeritage('north-film.js').then(({bindings})=>{
+      if (!nearby || signal.aborted) return;
+      film=bindings(game.THREE,scene);
+      film.show(nearby);
+    }).catch(e=>{
+      retryFilm=performance.now()+12000;
+      if (!signal.aborted) console.warn('KP greenhouse film',e);
+    }).finally(()=>{filmJob=null;});
+  }
+
   function roadside(x,z,collider) {
     if(shelters)return shelters.rebuild(x,z);
     if(!loadStops || !stopCells.size)return;
@@ -693,7 +863,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         if(signal.aborted || stopJob!==job)return;
         shelters=module.shelters({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data)),
           capitalAt,loadWaiting:loadHeritage && (stopSignal=>Promise.all([
-            loadHeritage('north-waiting.js'),file('stop-passengers',stopSignal)
+            loadHeritage('north-waiting.js'),file('stop-passengers',stopSignal).then(restoreFigure)
           ]))});
         shelters.rebuild(lastX,lastZ);
       }).catch(error=>{
@@ -704,7 +874,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const cycleCells=new Set(meta.cycleCells);
   // These vignettes use independent requests. Traversing the rest of the
   // city should never allocate their meshes or keep an old collider alive.
-  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile){
+  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile,enter=95,leave=126){
     const site=sites.find(p=>p.key===key);
     if(!site || !scene || !loadHeritage)return;
     const [x,z,spot]=offset(site);
@@ -719,20 +889,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     function watch(pos,light,collider){
       if(signal.aborted)return;
       const d2=(pos.x-x)**2+(pos.z-z)**2;
-      if(d2>126**2){
+      if(d2>leave**2){
         if(actor||pending)clear();
         return;
       }
-      if(actor)return actor.update(pos,light);
+      if(actor?.update)return actor.update(pos,light);
       const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
       if(h<open||h>=close||wx==='storm'||(dry&&(wx==='rain'||wx==='snow'))){
-        if(pending)clear();
+        if(pending||actor)clear();
         return;
       }
-      if(pending || sharedFile?.loading || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
+      if(actor||pending || sharedFile?.loading || !game?.THREE || d2>enter**2 || Date.now()<retryAt)return;
       const job=pending=new AbortController();
       if(sharedFile)sharedFile.loading=job;
-      Promise.all([loadHeritage(moduleName),sharedFile?.bytes??file(fileName,job.signal)])
+      const data=sharedFile?.bytes??(fileName&&file(fileName,job.signal).then(restoreFigure));
+      Promise.all([loadHeritage(moduleName),data])
         .then(([module,bytes])=>{
           if(job!==pending || signal.aborted)return;
           actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z,spot});
@@ -747,12 +918,28 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(pending===job)pending=null;
         });
     }
-    return {watch,clear};
+    return {watch,clear,get frame(){return actor?.frame;}};
   }
+  const plaza=streetFigure('pohangPlaza',p=>[p.x,p.z],
+    'north-plaza.js',null,'plazaCyclists',6.5,19,true);
   const fair=streetFigure('electronicsHall',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
   },'north-fair.js','fair-stall','exhibition',9,17.5,true);
+  // The photographed parasol stands back from the doors. Anchor its
+  // estimated position to the same junction as the curved flats.
+  const florist=streetFigure('hamhungCorner',p=>[p.x-57.226,p.z-49.072],
+    'north-fair.js','seomun-flowers','flowers',8,18,true,null,72,89);
+  const coach=streetFigure('hamhungRail',p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
+  },'north-forecourt.js','hamhung-pair','forecourt',7,18.5,true);
+  // A short radius keeps the station forecourt and the city approach
+  // independent of these figures. Only the two raised decks can host them.
+  const passengers=streetFigure('station',p=>{
+    const a=p.angle*Math.PI/180;
+    return [p.x-56*Math.cos(a),p.z-56*Math.sin(a),footing];
+  },'north-waiting.js','stop-passengers','platformGroup',6,20.5,false,null,46,65);
   const garden=streetFigure('mansuFountainPark',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-40.521346*c-26.476198*s,p.z-40.521346*s+26.476198*c];
@@ -790,23 +977,36 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   // The bridge and its overhead road service can be visited before the
   // railway renderer has seen a tram. Keep the two loaders independent.
-  let bus,rideJob;
-  const corridor=meta.trolleyCells||[];
+  // One visible road fleet at a time. Keep the 125 m index cheap when
+  // neither route is close, including on a direct trip between cities.
+  let bus,rideJob,currentRoute;
+  function corridor(file,cells=[]){
+    const xs=cells.map(([i])=>(i+.5)*125),zs=cells.map(([,j])=>(j+.5)*125);
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    return {file,near(x,z,r){
+      if(x<x0-r||x>x1+r||z<z0-r||z>z1+r)return false;
+      for(let i=0;i<xs.length;i++)if((xs[i]-x)**2+(zs[i]-z)**2<r*r)return true;
+      return false;
+    }};
+  }
+  const routes=[corridor('trolley',meta.trolleyCells),
+    corridor('hamhung-trolley',meta.hamhungTrolleyCells)];
   function electric(x,z){
-    if(!loadHeritage || !corridor.length)return;
-    const reach=bus?925:702;
-    if(!corridor.some(([i,j])=>((i+.5)*125-x)**2+((j+.5)*125-z)**2<reach**2)){
+    if(!loadHeritage)return;
+    const next=routes.find(r=>r.near(x,z,bus&&r===currentRoute?925:702));
+    if(next!==currentRoute){
       rideJob?.controller.abort();
       rideJob=null;
       bus?.dispose();bus=null;
-      return;
+      currentRoute=next;
     }
+    if(!next)return;
     if(bus)return bus.rebuild(x,z);
     if(rideJob)return rideJob.task;
     const job=rideJob={controller:new AbortController()};
     const fetchRide=name=>file(name,job.controller.signal);
     job.task=Promise.all([loadScenery(),loadHeritage('north-trolley.js'),
-      fetchRide('trolley'),fetchRide('trolley-cars')]).then(([models,rides,data,cars])=>{
+      fetchRide(next.file),fetchRide(next.file+'-cars')]).then(([models,rides,data,cars])=>{
       if(signal.aborted || rideJob!==job)return;
       bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:models.decoder,
         data:JSON.parse(td.decode(data)),cars});
@@ -831,6 +1031,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     vehicles?.frame(now,pos,light);
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
+    plaza?.frame?.(now,pos,light);
   }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -846,7 +1047,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(ride)work.push(ride);
     for (const d of districts.values()) {
       const capital=d.name==='평양';
-      const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
+      const reach=d.reach||(capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500);
       const limit=(reach+(d.task?900:0))**2;
       if (!d.sites.some(p=>(p.x-x)**2+(p.z-z)**2<limit)) {
         if(d.city) {
@@ -873,7 +1074,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
-          art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
+          art, registerTread:(b,rise)=>registerTread(b,d,rise), station:station?.name.slice(0,-1),
           shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
           postWind:paint?.postWind,
         });
@@ -889,6 +1090,24 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return Promise.all(work);
   }
+  // Preserve provenance through the common track mesh. The traffic
+  // controller activates the newest rebuild only after these files load.
+  let regional, preparingRail;
+  function railTraffic(sections) {
+    if(!scene || !loadHeritage || !sections?.length || signal.aborted)return;
+    preparingRail ||= Promise.all([loadScenery(),loadHeritage('north-trains.js'),file('rail-lines'),file('rail-cars')])
+      .then(([models,routes,data,cars])=>{
+        if(signal.aborted)return;
+        regional=routes.railFleet({T:globalThis.__game.THREE,scene,decode:models.decoder,
+          service:JSON.parse(td.decode(data)),cars:unpackCars(cars)});
+        return regional;
+      }).catch(error=>{
+        preparingRail=null;
+        if(!signal.aborted)console.warn('KP rail',error);
+      });
+    return preparingRail.then(fleet=>fleet && !signal.aborted
+      ? (join,x,z)=>fleet.rebuild(sections,join,x,z) : null);
+  }
   // Do not load vehicle meshes in a city until the railway renderer
   // publishes an actual surface tram track. Keep the last request if the
   // player moves again before the modules arrive.
@@ -898,11 +1117,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(vehicles) return vehicles.rebuild(tracks,x,z);
     if(!tracks.length){pending=null;return;}
     pending=[tracks,x,z];
-    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('tram-cars')])
       .then(([models,rides,data,cars])=>{
         if(signal.aborted)return;
         vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
-          lines:JSON.parse(td.decode(data)),cars });
+          lines:JSON.parse(td.decode(data)),cars:unpackCars(cars) });
         if(pending)vehicles.rebuild(...pending);
         pending=null;
       }).catch(error=>{
@@ -919,7 +1138,13 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      regional?.dispose();
+      plaza?.clear();
       fair?.clear();
+      clearFilm();
+      florist?.clear();
+      coach?.clear();
+      passengers?.clear();
       garden?.clear();
       corner?.clear();
       for(const person of anglers)person?.clear();
@@ -947,8 +1172,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           nets.push(court.net ||= plazaNet(p));
       }
     },
+    tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles?fleet:vehicles; },
+    get vehicles() { return bus||cycles||plaza?.frame?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
@@ -981,14 +1207,24 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     blocked,clearTrees,filterProps,
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
-    rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
+    railTraffic, railPlatform:footing,
+    async rail(key) {
+      const tile=JSON.parse(td.decode(await fetchTile('rw',key)));
+      tile.t.forEach(([cls,path],slot)=>{if(cls===0){path.tile=key;path.slot=slot;}});
+      return tile;
+    },
     update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       shelters?.watch(pos,light);
+      plaza?.watch(pos,light,collider);
       fair?.watch(pos,light,collider);
+      florist?.watch(pos,light,collider);
+      coach?.watch(pos,light,collider);
+      passengers?.watch(pos,light,collider);
+      covers(pos,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       for(const person of anglers)person?.watch(pos,light,collider);

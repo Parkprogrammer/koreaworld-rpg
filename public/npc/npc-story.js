@@ -3,11 +3,14 @@
 // 가구(family_type), 아는 사람(ties), 오늘 만난 사람(met), 근처 게임 속 소식(__game.news.active), 집 칸의 동네 사정(__game.social.near). 없는 사실은 문장째 빠진다.
 // 정치, 선거, 정책 찬반은 말하지 않고 자기 일상으로 돌린다. 문장 모음은 public/data/npc/stories.json.
 // 메인 번들 밖 모듈이라 JS 예산에 들지 않는다. npc-ui.js가 불러 쓰고, 노드 테스트(tests/npc-story.mjs)도 그대로 쓴다.
+import { HOMEMAKER, RETIRED, SEEKING, STUDENT, UNEMPLOYED } from '../lib/kr-occupation.js';
 const RL = 'wtcrhsn'; // citizen-sim ROLE 순서: 직장인, 학생, 어린이, 은퇴, 가사, 가게, 야간
 const JO = { 이에요: '예요', 이야: '야', 을: '를', 이랑: '랑', 이: '가', 은: '는', 으로: '로' };
 const hs = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const bat = s => { const q = String(s).charCodeAt(String(s).length - 1) - 0xAC00; return q >= 0 && q < 11172 ? q % 28 !== 0 : /[013678]$/.test(s); };
 const R = Math.PI / 180;
+// 고른 문장 묶음 사이는 빈칸 둘: 화면에서는 한 칸으로 보이고, 영어 화면(i18n.js tr)은 묶음마다 따로 옮긴다 (22차 비평)
+export const SEP = '  ';
 const km = (a, b) => { const x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return Math.hypot(x, y) * 6371; };
 
 export function create(J, o = {}) {
@@ -26,7 +29,12 @@ export function create(J, o = {}) {
   function role(n) {
     if (n.sim && n.sim.role != null) return RL[n.sim.role] || 'w';
     const oc = String(n.occupation || ''), a = +n.age || 35;
-    return a < 13 ? 'c' : a < 20 || /학생/.test(oc) ? 't' : /은퇴|무직/.test(oc) || a >= 68 ? 'r' : /주부|가사/.test(oc) ? 'h' : 'x';
+    if (a < 13) return 'c';
+    if (a < 20 || STUDENT.test(oc)) return 't';
+    if (RETIRED.test(oc)) return 'r';
+    if (HOMEMAKER.test(oc)) return 'h';
+    // 직업이나 은퇴를 단정할 수 없으면 공통 이야기만 고른다.
+    return UNEMPLOYED.test(oc) || SEEKING.test(oc) ? 'u' : 'x';
   }
   // 가구 크기와 '누구랑 산다' 말: 시뮬 시민은 'N인 가구', 이름 있는 시민은 '어머니와 동거', '배우자,자녀와 거주' 같은 글
   const fsz = n => { const t = String(n.family_type || ''), m = t.match(/(\d)인/); return /혼자|1인/.test(t) ? 1 : /부부|^배우자와/.test(t) ? 2 : m ? +m[1] : t ? 3 : 1; };
@@ -53,14 +61,14 @@ export function create(J, o = {}) {
     const cur = plan.find(r => h >= r[0] && h < r[1]);
     const v = {
       n: n.displayName, a: n.age, o: n.occupation, rl, kid, fz, ft: n.family_type,
-      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, ''), wkd: s.work || null, k: wp?.label,
+      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, '').replace(/\s*\d+층.*$|\s+(?:아파트|빌라|주택|오피스텔|원룸|다세대|연립)\S*$/, ''), wkd: s.work || null, k: wp?.label,
       wgu: s.work ? s.work.split(' ')[0] : null, ind: s.industry || null, wage: s.wageMan || null,
       w0: w0 != null ? tK(w0) : null, w1: w1 != null ? tK(w1) : null,
       km: d != null && d >= 1.2 ? (d < 10 ? d.toFixed(1) : Math.round(d)) : null, near: d != null && d < 1.2,
       mode: d == null ? null : J.mode[d < 1.2 ? 0 : d < 5 ? 1 : 2],
       hh: hhOf(n, fz), l: an.leisure?.label, hb: o.hobby?.(n),
       fam: tie('fam'), cow: tie('cow'), nb: tie('nb'), sch: tie('sch'), met: met?.[0], mc: met?.[1] > 1 ? met[1] : null,
-      act: meal(c.activity,cur?.[2] === c.activity ? cur[0] : h), wx: c.weather, h,
+      act: meal(c.activity, cur && cur[2] === c.activity ? cur[0] : h), wx: c.weather, h,
       done: doneOf(plan, h, w0, w1), cur, nx: plan.find(r => r[0] > h + .01),
       ev: evNear(n), lab: labOf(n, hm, rl, fz, kid, d),
     };
@@ -105,7 +113,7 @@ export function create(J, o = {}) {
     if (x) out.push(pick(n, x[2] === 'commute_transit' && x[0] >= 14 ? B.nextHome : B.next, { ...v, h: tK(x[0]), x: B.xk[x[2] === 'work_focus' && v.kid ? 'school' : meal(x[2],x[0])] }, 'nx'));
     const w = /rain/.test(v.wx) ? 'rain' : /snow/.test(v.wx) ? 'snow' : /haze|dust/.test(v.wx) ? 'haze' : '';
     w && out.push(pick(n, B.wx[w], v, 'wx'));
-    return pick(n, B.dayOpen, v, 'op') + out.filter(Boolean).slice(0, 4).join(' ');
+    return [pick(n, B.dayOpen, v, 'op').trim(), ...out.filter(Boolean).slice(0, 4)].filter(Boolean).join(SEP);
   }
   function recent(n, v, B) {
     const out = [], ps = o.psy?.(n);
@@ -113,7 +121,7 @@ export function create(J, o = {}) {
     if (v.ev && B.ev[v.ev.k]) out.push(pick(n, B.ev[v.ev.k], { ...v, ev: v.ev.n }, 'ev'));
     if (v.lab && B.lab?.[v.lab.k]) out.push(pick(n, B.lab[v.lab.k], v, 'lab'));
     out.push(pick(n, B.recent, v, 'rc'));
-    return out.filter(Boolean).slice(0, 2).join(' ');
+    return out.filter(Boolean).slice(0, 2).join(SEP);
   }
   // 마음: 마음 모형(o.psy, public/npc/psyche.js)의 오늘 상황 한 줄 + 정이나 눈치 색깔 한 줄. 모형이 없으면 평범한 한 줄
   const SAL = /^(lonely|relief|st_|busy|low)/;
@@ -123,10 +131,33 @@ export function create(J, o = {}) {
     const x = { ...v, free: s.p.free }, t = s.t, out = [pick(n, s.r.friend ? M.friend : M[t.sit] || M.ok, x, 'm' + t.sit)];
     if (s.p.jeong >= 62 && !/^(st_|lonely)/.test(t.sit)) out.push(pick(n, M.jeong, x, 'mj'));
     else if (s.p.nunchi >= 64 && t.sit === 'st_work') out.push(pick(n, M.nunchi, x, 'mn'));
-    return out.filter(Boolean).join(' ');
+    return out.filter(Boolean).join(SEP);
   }
   // 두 문장: 같은 말로 시작하는 문장(혼자 살아요, 혼자 사니까)은 겹치니 하나만
-  const two = (n, v, arr, k) => { const a = pick(n, arr, v, k + 1), w = a.split(' ')[0], b = pick(n, arr.filter(x => fill(x.replace(/^[a-zN0-9]+\|/, ''), v).split(' ')[0] !== w), v, k + 2); return [a, b].filter(Boolean).join(' '); };
+  const two = (n, v, arr, k) => { const a = pick(n, arr, v, k + 1), w = a.split(' ')[0], b = pick(n, arr.filter(x => fill(x.replace(/^[a-zN0-9]+\|/, ''), v).split(' ')[0] !== w), v, k + 2); return [a, b].filter(Boolean).join(SEP); };
+
+  // 22차 비평: '오늘 어땠어요?'에 일정표를 읽듯 답했다('Right now: ...', 'Next on my list: ...'). 짧은 답(brief)은 사실 하나에 한두 문장,
+  //   같은 사람에게 되물으면 다음 사실로 넘어간다: 지난 일 + 마음, 지금 하는 일 + 다음 일, 날씨나 동네 소식. 사는 얘기는 일 한 줄 + 집이나 식구 한 줄
+  const turn = new Map();
+  function brief(n, c, topic, lv) {
+    const B = P(lv), v = facts(n, c), key = n.uuid + topic, i = turn.get(key) || 0; turn.set(key, i + 1);
+    const ak = r => (r[2] === 'work_focus' && v.kid ? 'school' : r[2] === 'commute_transit' && r[0] >= 14 ? (v.kid ? 'school_home' : 'commute_home') : meal(r[2], r[0]));
+    const ps = o.psy?.(n), feel = () => (ps ? mind(n, v, B, ps).split(SEP)[0] : '') || (B.feel ? pick(n, B.feel, v, 'bf') : '');
+    const last = v.done.at(-1), ca = v.act === 'work_focus' && v.kid ? 'school' : v.act, x = v.nx;
+    const nowL = () => B.now[ca] ? pick(n, B.now[ca], v, 'bnow') : '';
+    const nextL = () => x ? pick(n, x[2] === 'commute_transit' && x[0] >= 14 ? B.nextHome : B.next, { ...v, h: tK(x[0]), x: B.xk[x[2] === 'work_focus' && v.kid ? 'school' : meal(x[2], x[0])] }, 'bnx') : '';
+    const ways = topic === 'all' ? [
+      () => [pick(n, B.job, v, 'baj'), pick(n, B.home, v, 'bah')],
+      () => [pick(n, B.fam, v, 'baf'), feel()],
+      () => [pick(n, B.job, v, 'baj2'), pick(n, B.recent, v, 'bar')],
+    ] : [
+      () => last && B.past[ak(last)] ? [pick(n, B.past[ak(last)], { ...v, h: tK(last[0]), h0: tK(last[0]), h1: tK(last[1]) }, 'bp'), feel()] : null,
+      () => [nowL(), nextL()],
+      () => { const w = /rain/.test(v.wx) ? 'rain' : /snow/.test(v.wx) ? 'snow' : /haze|dust/.test(v.wx) ? 'haze' : ''; return [w ? pick(n, B.wx[w], v, 'bwx') : v.ev && B.ev[v.ev.k] ? pick(n, B.ev[v.ev.k], { ...v, ev: v.ev.n }, 'bev') : pick(n, B.recent, v, 'brc'), feel()]; },
+    ];
+    for (let k = 0; k < ways.length; k++) { const r = ways[(i + k) % ways.length](); const t = r && r.filter(Boolean); if (t?.length) return t.slice(0, 2).join(SEP); }
+    return '';
+  }
 
   /** 주제(topic)에 맞는 자기 이야기. lv: 말투 등급(L0 반말, 그 밖은 해요체) */
   function tell(n, c, topic, lv) {
@@ -141,10 +172,10 @@ export function create(J, o = {}) {
     else if (topic === 'mind') s = mind(n, v, B, o.psy?.(n));
     else {
       const side = hs(n.uuid + day()) % 3;
-      s = [pick(n, B.job, v, 'aj'), day1(n, v, B), side === 0 ? pick(n, B.fam, v, 'af') : side === 1 ? recent(n, v, B) : pick(n, B.home, v, 'ah'), side !== 1 && o.psy ? mind(n, v, B, o.psy(n)) : ''].filter(Boolean).join(' ');
+      s = [pick(n, B.job, v, 'aj'), day1(n, v, B), side === 0 ? pick(n, B.fam, v, 'af') : side === 1 ? recent(n, v, B) : pick(n, B.home, v, 'ah'), side !== 1 && o.psy ? mind(n, v, B, o.psy(n)) : ''].filter(Boolean).join(SEP);
     }
     if (!s) s = pick(n, B.recent, v, 'fb');
-    if (topic !== 'pol' && hs(n.uuid + s) % 3 === 0) s += ' ' + pick(n, B.tail, v, 't');
+    if (topic !== 'pol' && hs(n.uuid + s) % 3 === 0) s += SEP + pick(n, B.tail, v, 't');
     return s.trim();
   }
 
@@ -167,5 +198,5 @@ export function create(J, o = {}) {
   const intent = t => { const u = String(t || '').trim(); return u ? re.find(([, r]) => r.test(u))?.[0] || null : null; };
   // 마음 문장 하나(npc-ui가 말벗이 되었을 때 덧붙인다)
   const say = (n, k, lv, c = {}) => { const M = P(lv).mind; return M?.[k] ? pick(n, M[k], facts(n, c), 'k' + k) : ''; };
-  return { intent, tell, facts, factText, say, pol: t => polRe.test(String(t || '')), tK };
+  return { intent, tell, brief, facts, factText, say, pol: t => polRe.test(String(t || '')), tK };
 }

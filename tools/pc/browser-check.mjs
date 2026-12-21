@@ -4,29 +4,61 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { runtimeFiles } from './runtime-index.mjs';
+import { captureLife, stageLife, ACTIVE, RESUME, QUEST } from './life-state.mjs';
+import { swap } from '../../public/god/body.js';
+import { recentSpend, monthSpend } from '../../public/lib/spend-log.js';
+import { paidIv } from '../../public/npc/life-pay.js';
 import { throwStone } from './stone.mjs';
 import { snapshot, importJourney, exportJourney, simulateDay } from './bridge.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('beon.json', import.meta.url)));
-const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/sun-times.js', '/lib/shop-hours.js',
+// After hundreds of weeks, log, exp and cos in different JS engines can
+// differ in the last digits. Keep week, wage and whole won exact. Only
+// these long projections allow floating point drift in estimated indicators.
+function checkProjection(web, pc) {
+  assert.deepEqual(Object.keys(web).sort(), Object.keys(pc).sort());
+  for (const key of Object.keys(pc)) {
+    const a = web[key], b = pc[key];
+    assert.ok(Number.isFinite(a) && Number.isFinite(b), key);
+    if (key === 'week' || key === 'minWage') assert.equal(a, b, key);
+    else assert.ok(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)), key + ' diverged at week ' + pc.week);
+  }
+  assert.equal(Math.round(web.meanWageMonth), Math.round(pc.meanWageMonth));
+}
+
+const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/kr-occupation.js', '/lib/sun-times.js', '/lib/shop-hours.js',
   '/economy/job-rules.js', '/economy/job-shift.js', '/npc/leisure-places.js', '/lib/meal-options.js', '/data/city-interact.json',
   '/journey/skip-core.js', '/journey/save-code.js', '/journey/save-activities.js', '/economy/econ-core.js', '/economy/economy.js', '/data/citizens/capacity.bin',
   '/data/economy/base.json', '/data/economy/national.json', '/data/economy/chunks.bin']);
 const origin = 'https://ko-op.test';
+const rules = new Set(runtimeFiles().filter(f=>/\.m?js$/.test(f)).map(f=>'/'+f));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 try {
   const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    if (url.pathname === '/src/sun-pos.js')
-      return route.fulfill({ path: fileURLToPath(new URL('../../src/sun-pos.js', import.meta.url)) });
+    if (rules.has(url.pathname))
+      return route.fulfill({ path: fileURLToPath(new URL('../..' + url.pathname, import.meta.url)), contentType: 'text/javascript' });
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<title>KO-OP</title>' });
     if (!files.has(url.pathname)) return route.abort();
     return route.fulfill({ path: fileURLToPath(new URL('../../public' + url.pathname, import.meta.url)) });
   });
   await page.goto(origin);
-  for (const [hours, timeline] of [[-6, []], [-4, []], [0, []], [6, []], [240, []], [0, [{ week: 1, patch: { minWage: 12000 } }]]]) {
+  const { origin: geo } = JSON.parse(readFileSync(new URL('../../public/chunks/manifest.json', import.meta.url)));
+  const area = { anchor: [5000, 0, -8000], origin: geo };
+  const mixed = [
+    { week: 0, patch: { vat: .115, autoRate: true, rentCapPct: 2, commRentCapPct: 1 } },
+    { week: 1, patch: { minWage: 12000, rentCapPct: null, commRentCapPct: null } },
+    { week: 2, patch: { autoRate: false, baseRate: 4.25 } },
+  ];
+  const hoursTo1230 = date => (Date.parse(date + 'T12:30:00+09:00') - sample.utcMs) / 3600000;
+  for (const [hours, timeline, checkEconomy = assert.deepEqual] of [
+    [-6, []], [-4, []], [0, []], [6, []], [240, []],
+    [0, [{ week: 1, patch: { minWage: 12000 } }]], [240, mixed],
+    [hoursTo1230('2033-09-08'), [], checkProjection], [hoursTo1230('2046-02-06'), structuredClone(mixed), checkProjection],
+  ]) {
     const input = { ...sample, utcMs: sample.utcMs + hours * 3600000, timeline };
     const pc = snapshot(input);
     await page.clock.setFixedTime(new Date(input.utcMs));
@@ -59,11 +91,19 @@ try {
         app.dispose();
       }
     }, input);
-    assert.deepEqual(web, { kst: pc.kst, economy: pc.economy, citizens: pc.citizens });
+    const { economy, ...local } = web;
+    assert.deepEqual(local, { kst: pc.kst, citizens: pc.citizens });
+    checkEconomy(economy, pc.economy);
+    if (timeline === mixed) {
+      const baseline = structuredClone(input);
+      baseline.timeline[1].patch.minWage = 11000;
+      const day = simulateDay(baseline, area, 0, 12000);
+      assert.equal(day.samples[25].economy.minWage, 11000);
+      assert.deepEqual(day.alternativeEconomy, web.economy);
+      assert.deepEqual(day.samples[25].citizens, web.citizens);
+    }
     console.log('[PASS]', web.kst.date, web.kst.hour, 'KST, citizens', web.citizens.length, 'minimum wage', web.economy.minWage);
   }
-  const { origin: geo } = JSON.parse(readFileSync(new URL('../../public/chunks/manifest.json', import.meta.url)));
-  const area = { anchor: [5000, 0, -8000], origin: geo };
   for (const offset of [0, 182]) {
     const { samples, sun } = simulateDay(sample, area, offset);
     const web = await page.evaluate(async ({ times, lat, lon }) => {
@@ -120,6 +160,60 @@ try {
   assert.deepEqual(back.data, record.journey);
   assert.deepEqual(back.dropped, []);
   console.log('[PASS] Chromium to PC to Chromium journey stamps');
+  // A standalone origin with synthetic people, no game cookies or account.
+  const fixture = { uuid: 'preview-a', displayName: 'A', age: 36, occupation: '사무직', district: '강북구' };
+  const first = await page.evaluate(async ({ fixture, now }) => {
+    const { ACTIVE, RESUME, PHONE, QUEST, sampleStorage, captureLife } = await import('/tools/pc/life-state.mjs');
+    const body = await import('/public/god/body.js');
+    const { noteAdvance } = await import('/public/npc/life-pay.js');
+    const { logSpend } = await import('/public/lib/spend-log.js');
+    localStorage.setItem(PHONE, JSON.stringify({ wall: 11, shots: ['browser-only'], ct: [] }));
+    localStorage.setItem(QUEST, JSON.stringify({ won: 61000, xp: 700 }));
+    localStorage.setItem(ACTIVE, fixture.uuid);
+    body.switchTo(fixture.uuid, fixture);
+    localStorage.setItem(RESUME, JSON.stringify({ u: fixture.uuid, t: now, h: 12.5, lat: 37.63410, lon: 127.03827 }));
+    noteAdvance(10320, localStorage, 'work-1', [[8, 9]]);
+    logSpend('☕', '시험 상점', 2500, now);
+    const rows = sampleStorage(localStorage);
+    return { file: await captureLife(rows), rows, value: JSON.parse(rows[QUEST]).won };
+  }, { fixture, now: sample.utcMs });
+  assert.deepEqual(first.file, await captureLife(first.rows));
+  const records = await stageLife(first.file);
+  const pc = {
+    getItem(k) { return records[k] ?? null; },
+    setItem(k, v) { records[k] = String(v); },
+    removeItem(k) { delete records[k]; },
+  };
+  assert.equal(JSON.parse(pc.getItem(QUEST)).won, first.value);
+  assert.deepEqual(paidIv('work-1', pc), [[8, 9]]);
+  assert.deepEqual(recentSpend(3, pc), [[sample.utcMs, '☕', '시험 상점', 2500]]);
+  assert.deepEqual(monthSpend(sample.utcMs,pc).by,{ '☕':2500 });
+  assert.equal(JSON.stringify(records).includes('browser-only'), false);
+  swap(pc, 'me', null, sample.utcMs + 30000);
+  pc.removeItem(ACTIVE);
+  pc.removeItem(RESUME);
+  assert.equal(monthSpend(sample.utcMs,pc).n,0);
+  const second = await captureLife(records);
+  assert.equal(second.version,2);
+  const returned = await page.evaluate(async ({ incoming, expected }) => {
+    const { sampleStorage, stageLife } = await import('/tools/pc/life-state.mjs');
+    const next = await stageLife(incoming, sampleStorage(localStorage), expected);
+    // Replace only the test origin's scoped fixture for the reload check.
+    for (const k of Object.keys(sampleStorage(localStorage))) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(next)) localStorage.setItem(k, v);
+    return next;
+  }, { incoming: second, expected: first.file.revision });
+  assert.equal((await captureLife(returned)).revision, second.revision);
+  await page.reload();
+  const resumed = await page.evaluate(async () => {
+    const { cur } = await import('/public/god/body.js');
+    const { PHONE, QUEST, sampleStorage, captureLife } = await import('/tools/pc/life-state.mjs');
+    const rows = sampleStorage(localStorage);
+    return { who: cur(localStorage), wallet: JSON.parse(rows[QUEST]), shots: JSON.parse(rows[PHONE]).shots,
+      file: await captureLife(rows) };
+  });
+  assert.deepEqual(resumed, { who: 'me', wallet: { won: 61000, xp: 700 }, shots: ['browser-only'], file: second });
+  console.log('[PASS] Chromium, Node and Chromium reload agree on actor, wallet, wage, receipt and phone scope');
 } finally {
   await browser.close();
 }

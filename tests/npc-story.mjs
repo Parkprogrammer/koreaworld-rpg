@@ -21,6 +21,18 @@ const ST = create(J, { now: () => 12.5, game: () => ({ news }), hobby: () => '�
 const BAD = [0x2014, 0x2013, 0xB7].map(c => String.fromCharCode(c));
 const clean = s => BAD.every(b => !s.includes(b)) && !/\{|\}|undefined|null|NaN/.test(s);
 
+// A previous job does not imply retirement. A paid helper is not a homemaker.
+for (const [occupation, role] of [['사무직', 'x'], ['가사 도우미', 'x'], ['가사', 'h'], ['은퇴', 'r'], ['전직 바텐더, 현재 구직중', 'u'], ['무직', 'u']]) {
+  const citizen = { uuid: occupation, displayName: '시민', age: 44, occupation, anchors: {} };
+  assert.equal(ST.facts(citizen, {}).rl, role);
+  for (const lv of ['L0', 'L1']) {
+    const s = ST.tell(citizen, {}, 'job', lv);
+    assert.ok(s && clean(s));
+    if (role === 'u') assert.doesNotMatch(s, /은퇴|일은 그만|회사에 다|일터|근무|일이 쉽/);
+  }
+}
+assert.equal(ST.facts({ age: 72, occupation: '영업 사원' }, {}).rl, 'x');
+
 // 1. 의도 분류
 const cases = { '오늘 하루 어떠셨어요?': 'day', '무슨 일 하세요?': 'job', '어디 사세요?': 'home', '가족이랑 같이 사세요?': 'fam', '요즘 별일 없어요?': 'recent', '사는 얘기 좀 들려주세요': 'all', '대통령 어떻게 생각해요?': 'pol', '이번 선거 누구 찍을 거예요?': 'pol', '안녕하세요': null };
 for (const [t, k] of Object.entries(cases)) assert.equal(ST.intent(t), k, t);
@@ -65,3 +77,28 @@ for (const [t,label] of [[9.75,'아침'],[15.75,'점심']]) {
 }
 assert.ok(BAD.every(b => !JSON.stringify(J).includes(b)), 'stories.json clean');
 console.log(`npc-story ok: ${people.length} citizens, ${n} stories. e.g. ${ST.tell(w, { activity: 'lunch_local', todHour: 12.5 }, 'all', 'L1')}`);
+// 7. 22차 비평: 영어 화면의 시민 이야기가 낱말마다 로마자로 읽혀('Juro ... Jinaeyo', 'Pyeonhagin Gakkmeun') 나왔다.
+//    모든 주제, 두 말투, 세 시각의 이야기가 문장마다 영어로 옮겨지고, 괄호 속 긴 한국어 원문이 남지 않아야 한다.
+{
+  const vm = await import('node:vm');
+  const dict = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+  const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'ko', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} }, URL, fetch: () => win.__i18nDict });
+  vm.runInContext(fs.readFileSync('public/i18n/i18n.js', 'utf8'), ctx);
+  await win.__i18n.enable();
+  const ROM = /\b(Juro|Jinaeyo|Geuraedo|Gakkmeun|Pyeonhagin)\b|\b[a-z]+(yo|eyo)\b/, LONG = /\([^()]*[가-힣][^()]{12,}\)/;
+  const bad = [];
+  for (const h of [8.25, 12.5, 19.75]) for (const p of people.slice(0, 24)) for (const lv of ['L0', 'L1']) for (const tp of ['day', 'job', 'home', 'fam', 'recent', 'all', 'mind']) {
+    const s = ST.tell(p, { activity: h < 10 ? 'commute_transit' : h < 16 ? 'lunch_local' : 'park_leisure', weather: 'clear', todHour: h }, tp, lv), e = win.__i18n.tr(s);
+    if (ROM.test(e) || LONG.test(e)) bad.push(tp + ' ' + lv + ': ' + s + '\n   => ' + e);
+  }
+  assert.ok(!bad.length, bad.length + ' citizen stories are not English:\n' + bad.slice(0, 8).join('\n'));
+  // 짧은 답(brief): 한두 문장, 되물으면 다른 사실
+  for (const p of people.slice(0, 6)) for (const tp of ['day', 'all']) {
+    const r = [0, 1, 2].map(() => ST.brief(p, { activity: 'lunch_local', weather: 'clear', todHour: 12.5 }, tp, 'L1'));
+    assert.ok(r.every(x => x && x.split(/ {2,}/).length <= 2), tp + ' brief is one or two lines: ' + r.join(' / '));
+    assert.ok(new Set(r).size >= 2, tp + ' brief varies on repeat: ' + r.join(' / '));
+    for (const x of r) { const e = win.__i18n.tr(x); assert.ok(!ROM.test(e) && !/[가-힣]/.test(e.replace(/\([^()]*\)/g, '')), 'brief english: ' + e); }
+  }
+}
+console.log('npc story english ok');

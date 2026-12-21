@@ -69,6 +69,13 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
+  } else if (f === 'public/app-ext/street-ao.js') {
+    // Keep the desktop lighting helpers local to the public renderer.
+    assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js']);
+    assert.equal(typeof (await import('../public/app-ext/meadow.js')).createMeadow, 'function');
+    assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
+    assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
+    assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.
@@ -78,12 +85,54 @@ for (const f of walk('public/app-ext')) {
     // Both the optional map and its road worker share the bridge grades.
     assert.deepEqual(imps, ['./north-spans.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/north-plaza.js') {
+    // Chongjin borrows the rider pool. Keep its paths local to the square.
+    assert.deepEqual(imps, ['./north-cycles.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-cycles.js')).cyclists, 'function');
+    assert.equal(typeof (await import('../public/app-ext/north-plaza.js')).plazaCyclists, 'function');
   } else if (f === 'public/app-ext/north-cycles.js') {
-    // Only the optional cycleways load the rider geometry and pedal rig.
+    // The optional cycle paths and plaza share the rider geometry and rig.
     assert.deepEqual(imps, ['./north-utility-bike.js']);
     const bike = await import('../public/app-ext/north-utility-bike.js');
     assert.equal(typeof bike.utilityBike, 'function');
     assert.ok(Number.isFinite(bike.axle) && bike.axle > 0);
+  } else if (f === 'public/app-ext/north-chongchun-east.js' || f === 'public/app-ext/north-chongchun-courts.js') {
+    // Both groups share the stonework, door and lamp masks. Only the
+    // public sibling supplies them, even on a cold load.
+    assert.deepEqual(imps, ['./north-sport-village.js']);
+    const {paintHeritage: shared} = await import('../public/app-ext/north-sport-village.js');
+    const {paintHeritage: paintSite} = await import(new URL('../' + f, import.meta.url));
+    const trace = (paint, cell, lamps) => {
+      const ops = [];
+      const g = {
+        createLinearGradient(...p) {
+          ops.push(['gradient', ...p]);
+          return {addColorStop(...v) { ops.push(['stop', ...v]); }};
+        },
+        fillRect(...p) { ops.push([typeof this.fillStyle === 'string' ? this.fillStyle : 'gradient', ...p]); },
+        beginPath() {}, arc(...p) { ops.push(['arc', ...p]); }, fill() { ops.push(['fill', this.fillStyle]); },
+        moveTo(...p) { ops.push(['from', ...p]); }, lineTo(...p) { ops.push(['to', ...p]); },
+        stroke() { ops.push(['stroke', this.lineWidth, this.strokeStyle]); },
+        save() {}, restore() {}, translate() {}, scale() {},
+        fillText(text) { ops.push(['text', text]); }
+      };
+      assert.equal(paint(g, cell, lamps), true);
+      if (!lamps) assert.ok(ops.length > 0);
+      return ops;
+    };
+    for (const cell of [3, 4, 5, 6, 7]) for (const lamps of [false, true]) {
+      assert.deepEqual(trace(paintSite, cell, lamps), trace(shared, cell, lamps));
+    }
+    assert.notDeepEqual(trace(paintSite, 1, false), trace(shared, 1, false));
+    if (f.endsWith('-courts.js')) {
+      const words = (cell, lamps) => trace(paintSite, cell, lamps)
+        .filter(op => op[0] === 'text').map(op => op[1]).join('');
+      for (const lamps of [false, true]) {
+        assert.equal(words(8, lamps), '평양체육기자재공장');
+        assert.equal(words(10, lamps), '평양체육기자재공장');
+        assert.notDeepEqual(trace(paintSite, 1, lamps), trace(paintSite, 2, lamps));
+      }
+    }
   } else if (f === 'public/app-ext/north-trolley.js') {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);

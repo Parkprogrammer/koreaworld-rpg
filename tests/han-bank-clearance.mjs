@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { nodeulOffset, bridgeSurfaceAt, setHanBridgePacked, HAN_BRIDGE_PROFILES, getWorkerBridges } from '../src/han-geo.js';
-import { ChunkCollider, initTerrainOverview, pickY } from '../src/streamer.js';
+import { roadCells, ChunkCollider, initTerrainOverview, pickY, chunkTerrainOffsets, createDeckSampler } from '../src/streamer.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { through } from './helpers/approach-lanes.mjs';
 import { heightAt } from '../scripts/bake-props.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const ab = name => new Uint8Array(read(name)).buffer;
@@ -61,6 +62,20 @@ for (const [tx,tz] of [[-5,11],[-4,11],[-4,9],[-3,9],[-3,10]]) {
     hd:await hdChunk({tx,tz}), demBuf:ab('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
   assert.equal(res.type, 'built');
   const {pos,detail}=res.road;
+  if(tx===-4 && tz===11) {
+    // TURN mutes all lane dividers. Check the visible outer half of the
+    // eastern approach, leaving its overlap with through traffic open.
+    const {col,uv}=res.road;
+    let rows=0;
+    for(let i=0;i<detail.length;i++)if(detail[i]===1185 && uv[2*i]>=0) {
+      const x=pos[3*i]-x1,z=pos[3*i+2]-z1,s=x*ux+z*uz,l=z*ux-x*uz-nodeulOffset(s);
+      if(l<28 || l>48 || s< -12 || s>7)continue;
+      const turn=col[3*i]<0 && (Math.floor(-4*col[3*i])&256);
+      assert.ok(!turn && col[3*i+1]>.82,'muted eastern approach '+[s,l]);
+      if(uv[i*2]>1.46)rows++;
+    }
+    assert.ok(rows>=7,'missing eastern turn rows');
+  }
   for (let i=0;i<detail.length;i++) if (detail[i]>=3 && detail[i]<=5) {
     measured++;
     const x=pos[3*i], z=pos[3*i+2], deck=bridgeSurfaceAt(x,z,0);
@@ -166,6 +181,16 @@ for (const [way,station,dir] of specs) for (const side of [0,-1,1]) {
 }
 assert.deepEqual(failures,[]);
 
+// The actual outer lanes run closer to the abutments than the centre
+// and two flanks checked above. Include the short fifth lane at the merge.
+let surveyed=0;
+for (const name of ['northEast','northWest','northMerge','southEastInner','southEastOuter','southWest']) {
+  surveyed+=through(coll,name,-100,60,(l,s)=>at(s,l),name.startsWith('north') ?
+    (x,z)=>heightAt(x,z)+.1 : ()=>11.75);
+}
+assert.ok(surveyed>=18*320);
+console.log('Han surveyed lower lanes',surveyed);
+
 // A low camera looking north saw 10 m poles sticking through the deck.
 // Isolate the real lower-road fill pass from unrelated pavement exclusions.
 const lampsAt = (ways, ground) => placeStreetlights({
@@ -210,6 +235,148 @@ for (const side of [-1,1]) {
   console.log('Hangang main deck',side,n,'samples, peak step',step.toFixed(2),'m');
 }
 
+// Hangang south. Station and signed offset from the bent deck axis, metres.
+// NGII A2 via V-World WFS (KOGL Type 1), both outer lanes, the inner
+// northbound approach and the turning lane across the mouth of the bridge.
+for (const [lane,path] of [
+  ['A223AC719055/064', [[6,-17.08],[-4,-17.49],[-12,-18.14],[-20,-18.89]]],
+  ['A223AC719057', [[-20,16.2],[-12,17.43],[0,18.85],[6,19.25]]],
+  ['A223AC719059', [[-20,5.3],[-4,7.84],[0,8.5],[6,9.31]]],
+  ['A223AC719060', [[-20,-18.39],[-8,-5.5],[-3,-.1],[0,3.24],[6,7.92]]]
+]) {
+  let last, underpass=false;
+  for (let i=1;i<path.length;i++) {
+    const [a,u]=path[i-1], [b,v]=path[i], n=Math.ceil(Math.hypot(b-a,v-u)*4);
+    for (let j=1;j<=n;j++) {
+      const s=a+(b-a)*j/n, p=at(s,nodeulOffset(s)+u+(v-u)*j/n);
+      const ground=heightAt(p.x,p.z), base=last ?? bridgeSurfaceAt(p.x,p.z,0) ?? ground;
+      const y=pickY(ground,coll.roadAt(p.x,p.z,base+2.8,base),base);
+      const msg=lane+' at '+s+' m, '+base+' to '+y;
+      if (last!=null) assert.ok(Math.abs(y-last)<.06,msg);
+      assert.ok(!coll.push({...p},1.7,y+.6),msg);
+      if (Math.abs(s+11)<.25) {
+        const ceil=coll.roadCeilAt(p.x,p.z,y+.15,y+10);
+        const over=coll.roadAt(p.x,p.z,28,25);
+        assert.ok(Number.isFinite(ceil) && ceil-y>4.5 && over>ceil && over<26,msg);
+        underpass=true;
+      }
+      last=y;
+    }
+  }
+  assert.ok(underpass,lane);
+}
+{
+  const p=at(6,nodeulOffset(6));
+  assert.ok(coll.push({...p},1.7,bridgeSurfaceAt(p.x,p.z,0)+.6),'median beyond junction');
+}
+
+// NGII A2 A223AD681002 and A2242C970013 (V-World WFS, KOGL Type 1).
+// Follow both wheel tracks across the abutment and the western tile seam.
+for(const [lane,path] of [
+  ['west',[[18,-16.7],[13.6,-17.35],[9.4,-18.1],[5,-19.95],[2.3,-22.4],[-.17,-27.54],
+    [-1.63,-31.77],[-2.13,-35.7],[-1.8,-49.2],[-1.37,-63.6],[-1.1,-76.2],[-1.3,-84.7]]],
+  ['east',[[-4.23,41.23],[-2.42,37.2],[.06,32.33],[3.36,26.41],[6.68,22.49],[10.47,20.69],[17.5,19.71]]]
+])for(const side of [-1,0,1]) {
+  let last;
+  for(let i=1;i<path.length;i++) {
+    const [a,u]=path[i-1], ds=path[i][0]-a, dl=path[i][1]-u;
+    const len=Math.hypot(ds,dl), n=Math.ceil(len*5);
+    for(let j=0;j<=n;j++) {
+      const s=a+ds*j/n-side*dl/len, l=u+dl*j/n+side*ds/len;
+      const p=at(s,nodeulOffset(s)+l), ground=heightAt(p.x,p.z);
+      const base=last ?? bridgeSurfaceAt(p.x,p.z,0) ?? ground;
+      const road=coll.roadAt(p.x,p.z,base+2.8,base), y=pickY(ground,road,base);
+      const msg=lane+' turn '+[side,s,l,base,y];
+      assert.ok(Number.isFinite(road) && (last==null || Math.abs(y-last)<.06),msg);
+      assert.ok(!coll.push({...p},1.7,y+.6),msg);
+      last=y;
+    }
+  }
+}
+for(const [s,l] of [[14,25],[14,-25],[2,-40]]) {
+  const p=at(s,nodeulOffset(s)+l), y=coll.roadAt(p.x,p.z,20,17);
+  assert.ok(coll.push({...p},1.7,y+.6),'unguarded turn edge '+[s,l]);
+}
+
+// The owner of the road can lie beyond the usual 40 m collision reach.
+// Load the same neighbouring DEM pages as the renderer. Exercise the two
+// through directions and remove the owner while the adjacent road remains.
+{
+  const parts = new Map();
+  for (const [tx,tz] of [[-5,7],[-5,8],[-5,9],[-4,9],[-3,9],[-3,10],[-2,10],[-1,10]]) {
+    const key=tx+','+tz;
+    const [demBuf,...extraDemBufs]=chunkTerrainOffsets(tx,tz).map(([i,j])=>
+      ab('chunks/height_'+((tx>>1)+i)+'_'+((tz>>1)+j)+'.bin'));
+    self.onmessage({data:{type:'build',id:2,key,lod:'near',
+      buffer:ab('chunks/c_'+tx+'_'+tz+'.bin'),demBuf,extraDemBufs}});
+    assert.equal(res.type,'built');
+    const staged=roadCells(tx,tz,res.roadSegs,true);
+    let step=staged.next();
+    while (!step.done) step=staged.next();
+    assert.deepEqual(step.value,roadCells(tx,tz,res.roadSegs,false).next().value,'same road index across frames');
+    coll.setRoad(key,res.road,res.roadSegs,step.value);
+    coll.setChunk(key,res.coll);
+    parts.set(key,{tx,tz,lod:'near',rs:res.roadSegs,road:res.road});
+  }
+  const project=(l,s)=>at(s,l), ground=(x,z)=>heightAt(x,z)+.11;
+  let n=through(coll,'northEast',400,460,project,ground);
+  n+=through(coll,'northWest',-600,-520,project,ground);
+  const key='-2,10', owner=parts.get(key);
+  const check=()=>coll.roadAt(-1081,5164,ground(-1081,5164)+2.8,ground(-1081,5164));
+  assert.ok(Number.isFinite(check()),'missing Ichon road');
+  // Dense tiles must yield before publishing. Dropping a replacement
+  // part way through cannot make the old road disappear.
+  const pending=roadCells(owner.tx,owner.tz,Array(65).fill({c:1,w:9,pts:[[-1120,5160],[-860,5160]]}),true);
+  assert.equal(pending.next().done,false);
+  pending.return();
+  assert.ok(Number.isFinite(check()),'replacement visible before commit');
+  coll.setRoad(key,null);
+  assert.equal(check(),-Infinity,'stale road after eviction');
+  coll.setRoad(key,owner.road,owner.rs);
+  assert.ok(Number.isFinite(check()),'road not restored');
+  const deck=createDeckSampler(parts,()=>parts.size);
+  const above=(x,z,dx,dz)=>deck(x,z,Infinity,2.8,dx,dz,0);
+  for (const name of ['northForkInner','northForkOuter']) {
+    let covered=0;
+    n+=through(coll,name,-800,-620,project,(x,z)=>{
+      const base=ground(x,z), top=deck(x,z,Infinity,2.8);
+      if (Number.isFinite(top)) {
+        assert.ok(top-base>5.8,'low ramp '+[name,x,z,base,top]);
+        covered++;
+      }
+      return base;
+    });
+    assert.ok(covered>30,'missing ramp over '+name);
+  }
+  // At Wonhyo the high ramp crosses the bank, then takes the inside
+  // lane. Check all four lanes underneath and all five after the join.
+  const across=(z,x)=>({x,z});
+  n+=through(coll,'wonhyoMain',3860,4340,across,above);
+  n+=through(coll,'wonhyoArm',4120,4400,across,above);
+  n+=through(coll,'wonhyoAfter',4360,4400,across,above);
+  n+=through(coll,'northApproach',-909,-869,project,above);
+  n+=through(coll,'northFly',-900,-680,project,above);
+  n+=through(coll,'northEast',-840,-600,project,above);
+  // Verify the two underpass lanes independently of the ramp height.
+  // A2 050 crosses 587 and 588 with a measured difference near 6.5 m.
+  let under=0;
+  n+=through(coll,'northUnder',506,586,project,(x,z)=>{
+    const y=coll.roadAt(x,z,22.8,20.5);
+    const ceiling=coll.roadCeilAt(x,z,y,y+10);
+    if (Number.isFinite(ceiling)) {
+      assert.ok(ceiling-y>5,'Ichon underpass clearance '+[x,z,ceiling-y]);
+      under++;
+    }
+    return 20.5;
+  });
+  assert.ok(under>25,'Ichon underpass did not pass beneath ramp');
+  n+=through(coll,'northEntry',420,800,project,above);
+  n+=through(coll,'northEntry',820,920,project,ground);
+  n+=through(coll,'northEast',820,920,project,ground);
+  n+=through(coll,'northJoined',940,1120,project,ground);
+  console.log('Ichon cross section and ownership samples',n);
+}
+
 // A flight over Dohwa-dong used to show a 10 m staircase of black water
 // and dots of sky along the tile joins. Probe the rendered strip and DEM,
 // including the north channel, the lagoon and the island between them.
@@ -228,6 +395,13 @@ for (const side of [-1,1]) {
     return terrain.get(k);
   };
   const at = (d,x,z) => d.heights[(x-d.x0)/d.cell+d.n*((z-d.z0)/d.cell)];
+  // The east tip of Bamseom must meet the river without a one-cell cliff.
+  const tip = bank(-4,3);
+  for (const z of [3260,3400]) {
+    for (let x=-3870; x < -3820; x+=10) {
+      assert.ok(Math.abs(at(tip,x,z)-at(tip,x+10,z))<5, 'bank discontinuity '+[x,z]);
+    }
+  }
   let samples=0;
   for (const [x,z] of [[-4370,2780],[-4100,2850],[-4000,3000],[-3770,3000],[-3450,3100],[-3600,3150],[-3800,3600],[-4500,3400]]) {
     const d=bank(Math.floor(x/1000),Math.floor(z/1000));

@@ -2,6 +2,7 @@
 // 사용: node tests/perf-budget.mjs
 import assert from 'node:assert/strict';
 import { TOTAL_JS_GUARD_KB } from '../scripts/lib/js-budget.mjs';
+import { publicScriptsIn } from './helpers/public-scripts.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -272,8 +273,7 @@ console.log(
 );
 
 // Inventory only. Most public scripts are fetched on demand, not on every boot.
-const publicScripts = fs.readdirSync(DIST, { recursive: true })
-  .filter(f => f.endsWith('.js') && !f.startsWith('assets' + path.sep));
+const publicScripts = publicScriptsIn(DIST);
 const publicGzip = publicScripts.reduce((sum, f) => sum + zlib.gzipSync(fs.readFileSync(path.join(DIST, f))).length, 0);
 console.log(`[INFO] Public JS gzip ${(publicGzip / 1024).toFixed(1)} KiB across ${publicScripts.length} files outside dist/assets`);
 
@@ -314,6 +314,7 @@ const url = `http://127.0.0.1:${port}/`;
 
 const pyScript = `
 import json, os, sys, time
+from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1]
@@ -372,11 +373,19 @@ def open_game(browser, **options):
     page.on("console", lambda m: print(m.text, file=sys.stderr, flush=True) if m.text.startswith("[perf] ") else None)
     return page
 
-def load_game(page, query=""):
+def load_game(page, **options):
+    hosted = os.environ.get("GITHUB_ACTIONS") == "true"
+    if hosted:
+        options.setdefault("touch", 0)
+        options["lowspec"] = 1
     # 화면 기본 언어는 English지만 이 검사의 문구 비교(#where, 역 안내)는 한국어 기준이라 lang=ko로 고정
-    query = query + ("&" if "?" in query else "?") + "lang=ko"
+    query = "?" + urlencode(dict(options, lang="ko"))
     page.goto(url + query, wait_until="domcontentloaded", timeout=15000)
     page.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=25000)
+
+    if hosted:
+        assert page.evaluate("() => __game.env.quality === 'low' && !__game.renderer.shadowMap.enabled"), "expected low graphics"
+        print("[perf] low graphics", query, file=sys.stderr, flush=True)
 
 flight_scenario = """async () => {
         const g = window.__game;
@@ -516,7 +525,7 @@ def attribute_spikes(res, evs, complete):
             gc_ms = union_ms(gc.get(thread, []), start, end)
             attributed = min(wall, max(0.0, cpu - gc_ms))
         # Missing or ambiguous thread time is always charged at full wall cost.
-        res["legs"][li]["spikes"].append({"wallMs": round(wall, 3), "commitCpuMs": cpu,
+        res["legs"][li]["spikes"].append({"invocation": name, "wallMs": round(wall, 3), "commitCpuMs": cpu,
                                           "gcMs": gc_ms, "attributedMs": round(attributed, 3)})
     for leg in res["legs"]:
         maximum = leg["maxCommitMs"]
@@ -531,7 +540,7 @@ def check_spike_matching():
     # shorter real CPU overrun must still fail even when its trace is partial.
     events, measures = [], []
     for seq, (wall, cpu) in enumerate(((3.3, 260), (2.4, 2200), (2, 1900))):
-        name = "commit-spike-0:" + str(seq)
+        name = "commit-spike-0:" + ("swap" if seq == 1 else "") + str(seq)
         t = 1000 + seq * 4000
         measures.append([name, wall])
         events.extend([dict(pid=1, tid=2, name=name + "/start", ts=t + 130, tts=t),
@@ -539,6 +548,7 @@ def check_spike_matching():
     def check(evs, complete=True):
         result = {"legs": [{"maxCommitMs": 3.3}], "measures": measures, "markCount": 6}
         attribute_spikes(result, evs, complete)
+        assert result["legs"][0]["spikes"][1]["invocation"] == "commit-spike-0:swap1"
         return result["traced"], [s["attributedMs"] for s in result["legs"][0]["spikes"]]
     assert check(events) == (True, [0.26, 2.2, 1.9])
     assert check(events[:2] + events[4:]) == (False, [0.26, 2.4, 1.9])
@@ -589,7 +599,7 @@ def measure_mobile(browser):
     page = open_game(browser, viewport={"width": 844, "height": 390},
                      is_mobile=True, has_touch=True, device_scale_factor=2)
     try:
-        load_game(page, "?touch=1&lowspec=1")
+        load_game(page, touch=1, lowspec=1)
         page.wait_for_function("() => __game.mobile.enabled && __game.mobile.lowSpecActive")
         return page.evaluate("""async () => {
             const g = window.__game;
@@ -655,8 +665,10 @@ with sync_playwright() as p:
         g.streamer.root.traverse(o => { if (o.isMesh && o.userData.isSign) signMeshes++; });
         const prewarm = g.zeroHitch.info;
 
-        // S-Map 환경 기능 점검 (노을 -> 야경 -> 투명화 -> 중화질 -> 고화질)
-        window.__perfMark?.("S-Map 환경 기능 점검 (노을 - 야경 - 투명화 - 중화질 - 고화질)");
+        // The hosted tour stays on low. sky-probe.mjs also checks preset
+        // transitions without asking the software GPU to draw at high.
+        const low = new URLSearchParams(location.search).get('lowspec') === '1';
+        window.__perfMark?.(low ? "S-Map 환경 기능 점검 (저화질)" : "S-Map 환경 기능 점검 (중화질, 고화질)");
         const tod1 = g.env.cycleTod().id;
         const liveTod1 = g.env.tod;
         const tod2 = g.env.cycleTod().id;
@@ -667,8 +679,11 @@ with sync_playwright() as p:
         const cutOff = g.env.toggleCutaway(false);
         const cutWallOff = g.streamer.mats.wall.transparent === false && g.streamer.mats.wall.opacity === 1 && g.streamer.mats.wall.depthWrite === true;
         const lmCutOff = g.landmarks?.mats?.glass?.transparent === false && g.landmarks?.mats?.glass?.depthWrite === true;
-        const qMed = g.env.setQuality('med');
-        const qHigh = g.env.setQuality('high');
+        if (low) {
+          if (g.env.quality !== 'low' || g.renderer.shadowMap.enabled) throw Error('Lost low preset');
+        } else if (g.env.setQuality('med') !== 'med' || g.env.setQuality('high') !== 'high') {
+          throw Error('Quality switch failed');
+        }
         g.env.applyTod(0);
 
         // Sky-baked PMREMGenerator IBL 2-pass applyTod(0..3) GPU 무누수 검증
@@ -1155,7 +1170,7 @@ with sync_playwright() as p:
             greenhouseCalls,
             tris: tris0,
             signMeshes,
-            tod1, liveTod1, tod2, cutOn, cutOff, cutWallOn, cutWallOff, qMed, qHigh,
+            tod1, liveTod1, tod2, cutOn, cutOff, cutWallOn, cutWallOff,
             sirenOn, sirenOff,
             heliClimb: +(heliClimbY - heliStartY).toFixed(2),
             paraOpened,
@@ -1197,7 +1212,7 @@ with sync_playwright() as p:
     # 시작 버튼을 누른 뒤 3초 동안 플레이어,차 위치가 유한해야 한다 (carjack 내 차 충돌 상자 NaN으로 화면이 검게 되던 회귀)
     page = open_game(browser)
     try:
-        load_game(page, "?npc=0")
+        load_game(page, npc=0)
         page.evaluate("() => document.getElementById('start').click()")
         page.wait_for_timeout(3500)
         start_pos = page.evaluate("() => { const s = window.__game.st; return { p: s.pos.toArray(), c: s.car.pos.toArray(), cj: !!window.__game.cj }; }")

@@ -1,7 +1,7 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
-import { connectRamps } from './ramp-traffic.js';
+import { connectRamps, trafficDeck } from './ramp-traffic.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -273,7 +273,16 @@ function busPath(a, b, heap, rejoin = false) {
 // projection onto rebuilt regional roads. Search neighbouring cells
 // only. Match first, then update progress once, without a tuple per
 // segment on each vehicle's search.
-export function remapRoad({ edges, edgeBuckets }, start, a) {
+export function remapRoad(graph, start, a) {
+  // A wide outer lane can fall outside the search radius or project onto
+  // a parallel road. Reuse the exact directed path and its arc length first.
+  const same = a.edge?.dead && sameRoad(a.edge, graph, start);
+  if (same && (!a.isBus || same.b)) {
+    // Stacked roads can share a plan view. Check the height profile too.
+    const ys = a.edge.ys, next = same.ys;
+    if (ys === next || ys && next && ys.length === next.length && ys.every((y,i) => y === next[i])) return same;
+  }
+  const { edges, edgeBuckets } = graph;
   const m = a.motion, x = m[4], z = m[6];
   let best, dist = 25, at;
   eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => {
@@ -306,7 +315,7 @@ function sameRoad(old, graph, e0) {
   const ids = graph.edgeBuckets.get(cellKey(Mfloor(old.mx / 250), Mfloor(old.mz / 250)));
   if (ids) for (const id of ids) {
     const e = graph.edges[id];
-    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c &&
+    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c && !!e.ow === !!old.ow &&
         e.pts.length === old.pts.length && e.pts.every((x,i) => x === old.pts[i])) return e;
   }
 }
@@ -1180,8 +1189,9 @@ export function rushDensity(h, wd, sn = suneungCached()) {
 const sidoOf = ctx => (x, z) => { const O = ctx.origin; return O ? globalThis.__game?.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
 // 시도별 다니는 택시 몫(서울 1, src/traffic dnT에 곱): 택시 면허 대수(택시감차보상재원관리기관 시군별 면허대수 2025-12-31 시군 총계, 울산시 2025,
 // 서울시 2026-01 71,615대, 대구 15,703대 2025 제5차 총량 산정 보도) / 주민등록 인구(korea-gov.json, 2025-10-31)를 서울(천 명당 7.69대)에 견줌. 경기 2.76, 충남 3.10, 강원 4.84, 제주 8.03.
-// 표를 못 구한 광역시(부산 인천 광주 대전)와 세종은 1(추정). 도시와 군을 가리지 않는 시도 평균(단순화).
-export const TAXI_SIDO = { 대구: .87, 경기: .36, 강원: .63, 충북: .53, 충남: .40, 전북: .60, 전남: .46, 경북: .48, 경남: .48, 울산: .67, 제주: 1 };
+// 세종은 같은 표의 충남 아래 세종시 행(2025-12-31 법인 170, 개인 336, 합 506대) / 392,230명 = 천 명당 1.29대(.17).
+// 표를 못 구한 광역시(부산 인천 광주 대전)는 1(추정). 도시와 군을 가리지 않는 시도 평균(단순화).
+export const TAXI_SIDO = { 대구: .87, 경기: .36, 강원: .63, 충북: .53, 충남: .40, 전북: .60, 전남: .46, 경북: .48, 경남: .48, 울산: .67, 제주: 1, 세종: .17 };
 let tsC = '', tsV = 1;
 export function taxiSido(x, z, O) {
   const c = Math.round(x / 1000) + ',' + Math.round(z / 1000);
@@ -1566,7 +1576,7 @@ export function parseSeoulSignals(buf) {
   if (dv.getUint8(0) !== 83 || dv.getUint8(1) !== 83 || dv.getUint8(2) !== 73 || dv.getUint8(3) !== 71) return null;
   if (dv.getUint16(4, true) !== 1) return null;
   const stepM = dv.getUint16(6, true) / 1000, count = dv.getUint32(8, true);
-  if (!count || dv.byteLength < 16 + count * 6) return null;
+  if (!stepM || !count || dv.getUint32(12, true) > count || dv.byteLength !== 16 + count * 6) return null;
   const offX = 16, offZ = offX + count * 2, offF = offZ + count * 2, offY = offF + count;
   const xs = new Float32Array(count), zs = new Float32Array(count), flags = new Uint8Array(count), yaws = new Float32Array(count);
   const kAng = Math.PI / 256;
@@ -1579,61 +1589,222 @@ export function parseSeoulSignals(buf) {
   return { count, xs, zs, flags, yaws };
 }
 
-// bounding box [x0, z0, x1, z1] of an edge's points, kept while its point array stays the same
-const eBox = new WeakMap();
-function edgeBox(e) {
-  const P = e.pts; let b = eBox.get(e);
-  if (b && b[4] === P) return b;
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (let j = 0; j + 1 < P.length; j += 2) { const x = P[j], z = P[j + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-  eBox.set(e, b = [x0, z0, x1, z1, P]); return b;
-}
-// 실제 서울 버스정류장(Overture, ODbL)을 버스 통행 간선(e.b)의 우측 진행 방향 엣지에 붙인다.
-// 매칭이 하나라도 되면 역,구청 기반 임시 정류장을 실제 정류장으로 교체한다. 엣지당 정류장 1개(가장 가까운 것).
-export function fuseBusStops(graph, pts, BUS) {
-  if (!graph || !pts?.count) return 0;
-  const { edges, edgeBuckets, busStops } = graph, BUCKET = 250, best = new Map();
-  for (let i = 0; i < pts.count; i++) {
-    if (pts.kinds[i] !== BUS) continue;
-    const x = pts.xs[i], z = pts.zs[i];
-    let be = null, bd = Infinity, bs = 0;
-    eachNear(edgeBuckets, Mfloor(x / BUCKET), Mfloor(z / BUCKET), eid => {
-      const e = edges[eid], P = e.pts;
-      if (!e.b || e.bridge || e.L < 40) return;
-      const lim = e.w / 2 + 9;
-      for (let j = 0; j + 3 < P.length; j += 2) {
-        const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, L2 = dx * dx + dz * dz;
-        if (L2 < 1) continue;
-        const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L2)), px = x - ax - dx * t, pz = z - az - dz * t, d2 = px * px + pz * pz;
-        // 우측통행: 정류장은 진행 방향 오른쪽 법선 (−dz, dx) 쪽에 있어야 한다
-        if (d2 >= bd || d2 > lim * lim || px * -dz + pz * dx <= 0) continue;
-        bd = d2; be = e; bs = e.cumLen[j >> 1] + t * Msqrt(L2);
-      }
-    });
-    if (!be) continue;
-    const prev = best.get(be.id);
-    if (!prev || bd < prev.d2) best.set(be.id, { d2: bd, s: bs, i });
-  }
-  if (!best.size) return 0;
-  for (const e of edges) { e.stopS = -1; e.sn = ''; }
-  busStops.length = 0;
-  for (const [eid, m] of best) {
-    const e = edges[eid];
-    e.stopS = Mmax(18, Mmin(e.L - 30, Mmax(30, m.s)));
-    e.sn = pts.nameOf(m.i) || '정류소';
-    busStops.push({ name: e.sn, edgeId: eid, x: pts.xs[m.i], z: pts.zs[m.i], real: 1 });
-  }
-  graph.busStopsVersion = (graph.busStopsVersion || 0) + 1;
-  return busStops.length;
+// Midpoint buckets miss long streets. Put the observed points in cells
+// and visit the full bounds of each road, for both stops and crossings.
+const SURVEY_CELL = 150;
+function addSurvey(grid, x, z, id) {
+  const key = cellKey(Mfloor(x / SURVEY_CELL), Mfloor(z / SURVEY_CELL));
+  const list = grid.get(key);
+  if (list) list.push(x,z,id); else grid.set(key, [x,z,id]);
 }
 
-export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corridorOffset, SIGNAL_FLAG }) {
+function visitSurvey(e, grid, visit) {
+  const P = e.pts, reach = e.w * .5 + 9;
+  let x0 = P[0], z0 = P[1], x1 = x0, z1 = z0;
+  for (let i = 2; i + 1 < P.length; i += 2) {
+    const x = P[i], z = P[i+1];
+    if (x < x0) x0 = x; else if (x > x1) x1 = x;
+    if (z < z0) z0 = z; else if (z > z1) z1 = z;
+  }
+  const u1 = Mfloor((x1 + reach) / SURVEY_CELL), v1 = Mfloor((z1 + reach) / SURVEY_CELL);
+  for (let u = Mfloor((x0 - reach) / SURVEY_CELL); u <= u1; u++) {
+    for (let v = Mfloor((z0 - reach) / SURVEY_CELL); v <= v1; v++) {
+      const points = grid.get(cellKey(u, v));
+      if (!points) continue;
+      for (let j = 0; j < points.length; j += 3) {
+        const x = points[j], z = points[j+1];
+        if (x < x0 - reach || x > x1 + reach || z < z0 - reach || z > z1 + reach) continue;
+        visit(e, points[j+2], x, z, reach);
+      }
+    }
+  }
+}
+
+// The graph stores outgoing edges. A one-way side street can also end
+// at this node. Include both sets of tangents before shortening a setback.
+function* stopMargins({ edges, nodes }) {
+  const incoming = new Int32Array(nodes?.length || 0), prevIn = new Int32Array(edges.length);
+  for (let i = 0; i < prevIn.length; i++) {
+    if (i && !(i & 255)) yield;
+    const e = edges[i];
+    if (!e || e.kr || e.dead || trafficDeck(e)) { prevIn[i] = -1; continue; }
+    prevIn[i] = incoming[e.v];
+    incoming[e.v] = i + 1; // 0 ends a list, including at node 0
+  }
+  function margin(e, start) {
+    const id = start ? e.u : e.v, node = nodes?.[id];
+    if (!node || node[4] >= 0) return 30;
+    const dx = start ? e.dx0 : e.dx1, dz = start ? e.dz0 : e.dz1;
+    // A change from a divided road to a one-way approach can start a
+    // taper even where the centreline itself is straight.
+    const junction = (q, x, z) => !!q.sep !== !!e.sep || !!q.ow !== !!e.ow || Mabs(dx*x + dz*z) < .94;
+    for (const i of node[3]) {
+      const q = edges[i];
+      if (q !== e && prevIn[i] >= 0 && junction(q, q.dx0, q.dz0)) return 30;
+    }
+    for (let i = incoming[id] - 1; i >= 0; i = prevIn[i] - 1) {
+      const q = edges[i];
+      if (q !== e && junction(q, q.dx1, q.dz1)) return 30;
+    }
+    return 18;
+  }
+  return { margin, prevIn };
+}
+
+// Match the nearest part of the road first. On a bend the next segment
+// can put a stop on the wrong side even when it lies inside the radius.
+function curbStop(margin, e, x, z, reach) {
+  const P = e.pts, C = e.cumLen;
+  let best = Infinity, s = -1, right = false;
+  for (let j = 0; j + 3 < P.length; j += 2) {
+    const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
+    const len2 = dx * dx + dz * dz;
+    if (!len2) continue;
+    const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const d2 = (x - ax - dx*t) ** 2 + (z - az - dz*t) ** 2;
+    if (d2 >= best) continue;
+    best = d2;
+    s = C[j >> 1] + t * Msqrt(len2);
+    right = (z - az) * dx > (x - ax) * dz;
+  }
+  if (!right || best > reach * reach) return;
+  // Use the same station and tangent as the shelter. A junction setback
+  // can move the bus around a corner, or beyond the original 30 m margin.
+  const lo = s < 30 || e.L < 60 ? margin(e, true) : 18;
+  const hi = s > e.L - 30 || e.L < 60 ? margin(e, false) : 18;
+  // A straight seam only needs the driver's 18 m stopping distance.
+  // If two 30 m junction buffers overlap, share the space evenly.
+  // With only one junction, give it everything beyond the far 18 m.
+  if (e.L < lo + hi) s = lo === hi ? e.L * .5 : lo > hi ? e.L - 18 : 18;
+  else s = Mmin(e.L - hi, Mmax(lo, s));
+  let i = 1;
+  while (i < C.length - 1 && C[i] < s) i++;
+  const j = 2*i - 2, len = C[i] - C[i-1];
+  if (len <= 0) return;
+  const dx = (P[j+2] - P[j]) / len, dz = (P[j+3] - P[j+1]) / len;
+  const px = x - P[j] - dx * (s - C[i-1]), pz = z - P[j+1] - dz * (s - C[i-1]);
+  const side = pz * dx - px * dz;
+  if (side <= 0 || side > reach || Mabs(px * dx + pz * dz) > 30 + 1e-5) return;
+  return { e, s, road: best, d2: px * px + pz * pz };
+}
+
+// Seoul stops from the Overture survey (ODbL). One directed approach per
+// observation, one served stop per approach.
+// Keep source order for ties and preserve the raw coordinates for queries.
+function* surveyBusStops(graph, pts, BUS) {
+  if (!graph || !pts?.count) return 0;
+  const { edges, busStops, busStopsVersion } = graph;
+  const grid = new Map(), nearest = new Array(pts.count);
+  for (let i = 0; i < pts.count; i++) {
+    if (i && !(i & 255)) yield;
+    if (pts.kinds[i] === BUS) addSurvey(grid, pts.xs[i], pts.zs[i], i);
+  }
+  if (!grid.size) return 0;
+  const { margin, prevIn } = yield* stopMargins(graph);
+  function match(e, i, x, z, reach) {
+    const stop = curbStop(margin, e, x, z, reach);
+    if (stop && (!nearest[i] || stop.road < nearest[i].road)) nearest[i] = stop;
+  }
+  for (let i = 0; i < prevIn.length; i++) {
+    if (i && !(i & 127)) yield;
+    const e = edges[i];
+    if (prevIn[i] >= 0 && e?.b && e.L >= 36) visitSurvey(e, grid, match);
+  }
+  // Pick the nearest street first, then the best actual boarding
+  // position if several survey records compete for the same street.
+  const chosen = new Array(edges.length), order = [];
+  for (let i = 0; i < nearest.length; i++) {
+    if (i && !(i & 511)) yield;
+    const stop = nearest[i];
+    if (!stop) continue;
+    const id = stop.e.id, prev = chosen[id];
+    if (!prev) order.push(id);
+    if (!prev || stop.d2 < prev.d2) { stop.i = i; chosen[id] = stop; }
+  }
+  if (!order.length) return 0;
+  // Stage even the station names before touching the working graph.
+  // A malformed record or an interrupted load keeps the previous service.
+  const staged = [];
+  for (const edgeId of order) {
+    const { i } = chosen[edgeId];
+    staged.push({ name: pts.nameOf(i) || '정류소', edgeId, x: pts.xs[i], z: pts.zs[i], real: 1 });
+    if (!(staged.length & 255)) yield;
+  }
+  yield;
+  if (graph.edges !== edges || graph.busStops !== busStops || graph.busStopsVersion !== busStopsVersion) return 0;
+  for (const id of order) if (edges[id] !== chosen[id].e || edges[id].dead) return 0;
+  // Publish once, preserving any regional routes that arrived meanwhile.
+  let kept = 0;
+  for (const stop of busStops) {
+    const e = edges[stop.edgeId];
+    if (e?.kr) busStops[kept++] = stop;
+    else if (e) { e.stopS = -1; e.sn = ''; }
+  }
+  busStops.length = kept;
+  for (const stop of staged) {
+    const e = edges[stop.edgeId];
+    e.stopS = chosen[stop.edgeId].s;
+    e.sn = stop.name;
+    busStops.push(stop);
+  }
+  graph.busStopsVersion = (busStopsVersion || 0) + 1;
+  return staged.length;
+}
+
+export function fuseBusStops(graph, pts, BUS) {
+  const job = surveyBusStops(graph, pts, BUS);
+  let step;
+  do step = job.next(); while (!step.done);
+  return step.value;
+}
+
+// Yield to the browser between small groups of observations and roads.
+// Do not keep a disposed traffic manager alive until the next animation frame.
+export async function fuseBusStopsAsync(graph, pts, BUS, disposed) {
+  const job = surveyBusStops(graph, pts, BUS);
+  let until = performance.now() + 2;
+  while (!disposed()) {
+    const step = job.next();
+    if (step.done) return step.value;
+    if (performance.now() >= until) {
+      if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise(resolve => setTimeout(resolve, 0));
+      until = performance.now() + 2;
+    }
+  }
+  return 0;
+}
+
+function bindMidStop(e, lid, L, lim) {
+  const x = L[0], z = L[1], P = e.pts;
+  // Test the end guards at the closest point on the entire road.
+  // Stopping at the first segment in range depends on vertex spacing.
+  let best = lim, s = -1, axis;
+  for (let j = 0; j + 3 < P.length; j += 2) {
+    const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
+    const len2 = dx * dx + dz * dz;
+    if (!len2) continue;
+    const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const dist = (x - (ax + dx * t)) ** 2 + (z - (az + dz * t)) ** 2;
+    if (dist >= best) continue;
+    best = dist;
+    const len = Msqrt(len2);
+    s = e.cumLen[j >> 1] + t * len;
+    axis = Mabs(dx * L[2] + dz * L[3]) >= .65 * len ? 0 : 1;
+  }
+  if (s > 12 && s < e.L - 4 && !e.ms?.some(q => q[1] === lid)) (e.ms ||= []).push([s, lid, axis]);
+}
+
+export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGNAL_FLAG }) {
     if (!parsed?.count) return 0;
     const CELL = 50, grid = new Map();
-    const put = (x, z, lid) => { const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(lid); };
+    function put(x, z, lid) {
+      const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL));
+      const list = grid.get(k);
+      if (list) list.push(lid); else grid.set(k, [lid]);
+    }
     for (let i = 0; i < lights.length; i++) put(lights[i][0], lights[i][1], i);
     const { count, xs, zs, flags, yaws } = parsed;
-    let added = 0;
     for (let i = 0; i < count; i++) {
       const rx = xs[i], rz = zs[i], fl = flags[i], yaw = yaws[i], spanM = 6 + (fl >> 4) * 2;
       let match = -1, bestD2 = 1024;
@@ -1643,7 +1814,10 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
       });
       if (match >= 0) {
         const L = lights[match];
-        L[6] = (L[6] & ~(SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL)) | (fl & (SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL | SIGNAL_FLAG.MAJOR_4WAY | SIGNAL_FLAG.PED_LIGHT));
+        // Replace estimated movements once. Two records can then share
+        // this controller, including separate diagonal and arrow surveys.
+        const observed = L.real ? L[6] : L[6] & ~(SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL);
+        L[6] = observed | (fl & 15);
         L[4] = corridorOffset(L[0], L[1], L[6]);
         L[7] = Mmax(L[7] || 10, spanM);
         L[8] = -2; L.real = 1;
@@ -1652,44 +1826,50 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
         const f = fl & 15;
         lights.push(Object.assign([rx, rz, Math.sin(yaw), Math.cos(yaw), corridorOffset(rx, rz, f), null, f, spanM, -2], { real: 1 }));
         put(rx, rz, lid);
-        added++;
       }
     }
     // 실데이터와 짝이 없는 추정 신호(큰 교차로의 군더더기)는 80m 안 실제 신호로 합친다.
-    for (const L of lights) if (!L.real) eachNear(grid, Mfloor(L[0] / CELL), Mfloor(L[1] / CELL), lid => { const R = lights[lid]; if (R.real && !(L.dup >= 0) && (R[0] - L[0]) ** 2 + (R[1] - L[1]) ** 2 < 6400) L.dup = lid; }, 2);
-    // Bind unlinked road edges ending near newly fused real intersections so AI obeys them
-    if (added && edges.length) {
-      const bound = new Set();
+    for (const L of lights) if (!L.real) {
+      let best = 80 * 80;
+      eachNear(grid, Mfloor(L[0] / CELL), Mfloor(L[1] / CELL), lid => {
+        const R = lights[lid];
+        if (!R.real) return;
+        const d2 = (R[0] - L[0]) ** 2 + (R[1] - L[1]) ** 2;
+        if (d2 < best) { best = d2; L.dup = lid; }
+      }, 2);
+    }
+    // A survey can confirm an existing light without adding a new one.
+    if (edges.length) {
+      const bound = new Uint8Array(lights.length);
+      // Classify every directed edge once. A deck can end at a surface
+      // intersection, so keep both incoming and outgoing ground links.
+      const deck = new Uint8Array(edges.length), ground = new Uint8Array(nodes.length);
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        if (trafficDeck(e)) deck[i] = 1;
+        else ground[e.u] = ground[e.v] = 1;
+      }
       for (const e of edges) {
-        if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound.add(e.el); continue; }
+        if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound[e.el] = 1; continue; }
         const v = nodes[e.v];
         if (!v) continue;
+        // A through connection between decks cannot acquire the signal
+        // underneath it. Keep existing controls and ramp terminals.
+        if (e.el < 0 && !ground[e.v] && v[3]?.some(id => edges[id].v !== e.u)) continue;
         let match = e.el >= 0 ? lights[e.el].dup : -1, bestD2 = 784;
         eachNear(grid, Mfloor(v[0] / CELL), Mfloor(v[1] / CELL), lid => {
           const L = lights[lid], d2 = (L[0] - v[0]) ** 2 + (L[1] - v[1]) ** 2;
           if (d2 < bestD2) { bestD2 = d2; match = L.dup >= 0 ? L.dup : lid; }
         });
-        if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound.add(match); }
+        if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound[match] = 1; }
       }
-      // 교차로가 아닌 길 중간 횡단보도 신호: 지나가는 엣지에 정지 지점(e.ms)을 단다.
+      grid.clear();
       for (let lid = 0; lid < lights.length; lid++) {
         const L = lights[lid];
-        if (!L.real || bound.has(lid)) continue;
-        const x = L[0], z = L[1];
-        eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), eid => {
-          const e = edges[eid], P = e.pts;
-          if (e.ys) return;
-          // every point of the edge lies in its box, so a light farther than the reach from the box matches no segment (same answer, no scan)
-          const lim = (e.w * 0.5 + 9) ** 2, bb = edgeBox(e), ox = x < bb[0] ? bb[0] - x : x > bb[2] ? x - bb[2] : 0, oz = z < bb[1] ? bb[1] - z : z > bb[3] ? z - bb[3] : 0;
-          if (ox * ox + oz * oz > lim) return;
-          for (let j = 0; j + 3 < P.length; j += 2) {
-            // segProj inline (same arithmetic, no array per segment)
-            const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, Ls = dx * dx + dz * dz, t = Ls ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / Ls)) : 0, px = ax + dx * t, pz = az + dz * t;
-            const s = e.cumLen[j >> 1] + t * Msqrt(Ls);
-            if ((x - px) ** 2 + (z - pz) ** 2 < lim && s > 12 && s < e.L - 4) { (e.ms ||= []).push([s, lid, Mabs(dx * L[2] + dz * L[3]) >= 0.65 * Msqrt(Ls) ? 0 : 1]); break; }
-          }
-        });
+        if (L.real && !bound[lid]) addSurvey(grid, L[0], L[1], lid);
       }
+      const mid = (e, lid, x, z, reach) => bindMidStop(e, lid, lights[lid], reach * reach);
+      for (let i = 0; i < edges.length; i++) if (!deck[i]) visitSurvey(edges[i], grid, mid);
     }
     return count;
 }

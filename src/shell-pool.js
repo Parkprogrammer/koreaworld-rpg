@@ -35,8 +35,25 @@ const take = (F, n) => {
   return -1;
 };
 const give = (F, s, n) => {
-  F.push([s, n]); F.sort((a, b) => a[0] - b[0]);
-  for (let i = F.length; --i;) if (F[i - 1][0] + F[i - 1][1] === F[i][0]) F[i - 1][1] += F.splice(i, 1)[0][1];
+  // take() keeps the list ordered. A released interval can only touch its
+  // two neighbours, even if several generations retire on the same frame.
+  let lo = 0, hi = F.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (F[mid][0] < s) lo = mid + 1;
+    else hi = mid;
+  }
+  const prev = F[lo - 1], next = F[lo];
+  if (prev && prev[0] + prev[1] === s) {
+    prev[1] += n;
+    if (next && s + n === next[0]) {
+      prev[1] += next[1];
+      F.splice(lo, 1);
+    }
+  } else if (next && s + n === next[0]) {
+    next[0] = s;
+    next[1] += n;
+  } else F.splice(lo, 0, [s, n]);
 };
 
 // Keep the hot typed-array loop out of the resumable generator.
@@ -44,9 +61,9 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-export function createShellPool(root, scene, present) {
+export function createShellPool(root, scene, present, fast) {
   const pools = new Map(), I4 = new THREE.Matrix4(), indexBuffers = new Map();
-  let MT, IT, gl, upF = -1, upB = 0;
+  let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
   const UPB = 6 << 20;
   const recycle = a => {
     if (a.buffer.byteLength <= 1 << 20) indexBuffers.set(a.buffer.byteLength, a.buffer);
@@ -78,8 +95,12 @@ export function createShellPool(root, scene, present) {
 
   function upload(renderer, camera) {
     const f = renderer.info?.render?.frame ?? NaN;
-    if (upF !== f) { upF = f; upB = 0; }
-    if (!pending.size || upB === UPB) return;
+    if (upF !== f) { upF = f; upB = revealed = 0; }
+    // Many tiny tiles fit in 6 MiB after a turn. Each visibility change also
+    // retires a scene node, masks the skyline and repacks visible trees.
+    // Keep later tiles queued, still cancellable, in camera priority order.
+    const limit = fast?.() ? 3 : Infinity;
+    if (!pending.size || upB === UPB || revealed >= limit) return;
     const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
     for (const r of pending) {
       if (r.page.buf.size !== r.page.n) continue; // three creates each page on first draw
@@ -113,10 +134,10 @@ export function createShellPool(root, scene, present) {
       if (!q.length) {
         pending.delete(r); r.q = null;
         const b = r.batch; r.batch = null;
-        if (b) { if (!--b.left) ready.push(b.ready); }
+        if (b) { if (!--b.left) { ready.push(b.ready); revealed++; } }
         else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
       }
-      if (upB === UPB) break;
+      if (upB === UPB || revealed >= limit) break;
     }
     if (order.length) { gl.bindBuffer(W, null); order.length = 0; }
     if (ready.length) {
@@ -131,10 +152,38 @@ export function createShellPool(root, scene, present) {
     upload(r, camera);
     return sb.call(this, r, s, camera, ...a);
   };
+  // Static shells share the snapped light projection. Reuse the plane
+  // tests until that projection moves. Visibility and upload readiness
+  // remain live, and animated casters still render on every shadow pass.
+  const lightMatrix = new THREE.Matrix4(), lightFrustum = new THREE.Frustum();
+  let revision = 0;
+  function casts(r, P) {
+    if (r.revision === revision) return r.inside;
+    r.revision = revision;
+    const b = r.box;
+    if (b) for (const plane of P) {
+      const {x,y,z} = plane.normal;
+      if (x*b[x<0?0:3]+y*b[y<0?1:4]+z*b[z<0?2:5]+plane.constant < -.01) return r.inside = false;
+    }
+    return r.inside = inSphere(P, r.x, r.y, r.z, r.rad);
+  }
   const list = (page, cam, shadow) => {
-    const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts, P = planes(cam, I4);
-    let k = 0;
-    for (const r of page.ranges) if (r.ok && (!shadow || r.cast) && r.vis.visible && k < MAXD && inSphere(P, r.x, r.y, r.z, r.rad)) { S[k] = r.is * 4; C[k++] = r.ni; }
+    const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts;
+    let k = 0, P;
+    if (shadow) {
+      pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      if (!revision || !lightMatrix.equals(pm)) {
+        lightFrustum.setFromProjectionMatrix(lightMatrix.copy(pm));
+        revision++;
+      }
+      P = lightFrustum.planes;
+    } else P = planes(cam, I4);
+    for (const r of page.ranges) {
+      if (!r.ok || !r.vis.visible || (shadow && !r.cast)) continue;
+      if (shadow ? !casts(r, P) : !inSphere(P, r.x, r.y, r.z, r.rad)) continue;
+      S[k] = r.is * 4; C[k++] = r.ni;
+      if (k === MAXD) break;
+    }
     // three creates a page's GL buffers on its first draw and upload() waits for them, while no range is ok before its upload:
     // keep one zero-length draw until then, or the empty draw skip (scripts/vite-three-lean.mjs) holds the page back for good.
     if (!k && page.buf.size !== page.n) { S[0] = C[0] = 0; k = 1; }
@@ -188,7 +237,7 @@ export function createShellPool(root, scene, present) {
       page = makePage(pool, v, Math.max(v * 1.6 | 0, ni));
       vs = take(page.vf, nv); is = take(page.xf, ni);
     }
-    const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, x: b[0], y: b[1], z: b[2], rad: b[3] };
+    const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3] };
     page.ranges.add(r);
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);

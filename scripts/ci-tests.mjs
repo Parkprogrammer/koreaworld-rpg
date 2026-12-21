@@ -1,5 +1,6 @@
 // The PR checkout is a synthetic merge. HEAD^1 is its base, even for a
 // multi-commit PR. Disable rename detection to include both old and new owners.
+import { isDeepStrictEqual } from 'node:util';
 import { availableParallelism } from 'node:os';
 import { createInterface } from 'node:readline';
 import { execFileSync, spawn } from 'node:child_process';
@@ -9,22 +10,36 @@ import { pathToFileURL } from 'node:url';
 
 const standalone = new Set(['asset-audit.mjs', 'perf-budget.mjs']);
 const suite = readdirSync('tests').filter(f => f.endsWith('.mjs') && !standalone.has(f)).sort();
+// These three tables are build inputs for the digital twin.
+const twinTables = /^docs\/research\/(?:RESULTS|DEMOGRAPHY|ECONOMY)\.md$/;
 const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$))|\.md$/i;
 
 // Run each affected probe once on the shared build. The flight starts in
 // Seoul and cannot validate a regional bus stop or distant map data.
 const engine = /^(?:src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
 const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|flight-fx|surface-highlights|tree-wind|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
-const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
+const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
 
 export function browserChecks(files) {
   let render = false, flight = false;
   for (const f of files) {
     if (engine.test(f)) return { render: true, flight: true };
-    if (rendering.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
+    if (f === 'scripts/vite-glsl-minify.mjs' || rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
     if (streaming.test(f)) flight = true;
   }
   return { render, flight };
+}
+
+// Keep small changes on one runner. Large combinations would otherwise
+// serialize two SwiftShader tours, UI and all Node tests on the same CPU.
+export function splitChecks({ render, flight, ui, selected }) {
+  const jobs = [];
+  if (render) jobs.push('render');
+  if (flight) jobs.push('flight');
+  if (ui) jobs.push('ui');
+  if (!jobs.length || (jobs.length === 1 && selected.size < 100)) return [];
+  if ([...selected.keys()].some(name => phaseFor(name) === 'remaining')) jobs.push('remaining');
+  return jobs;
 }
 
 // Include lazy-loaded screens, HUD entry points and the checks themselves.
@@ -47,10 +62,13 @@ const uiFeatures = [
   [/^src\/search\/|^public\/(?:app-ext\/search\.js|quests\/|data\/quests|social\/)/, ['screens']],
   [/^public\/life\//, ['screens', 'home']],
 ];
+// These modules only draw bodies, clothing, movement and contact shadows.
+// Unknown NPC files still get the full route. Evaluate mixed changes per path.
+const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|npc-avatars|npc-geo|walk-style|foot-shade)\.js$/;
 function uiScope(files) {
   const areas = new Set();
   for (const f of files) {
-    if (!uiPaths.some(p => p.test(f))) continue;
+    if (npcAppearance.test(f) || !uiPaths.some(p => p.test(f))) continue;
     const feature = uiFeatures.find(([p]) => p.test(f));
     if (!feature) return 'all';
     for (const area of feature[1]) areas.add(area);
@@ -63,41 +81,85 @@ function uiScope(files) {
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
-  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water'],
+  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
   'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash'],
-  'src/fleet/models.js': ['fleet-lamps', 'fleet-wheels', 'traffic-vehicle-lod'],
+  'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
-  'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse'],
+  'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
   'src/street-props.js': ['sidewalk-props'],
   'src/districts.js': ['landmark-anchors', 'i18n-place-names'],
   'public/data/korea-atlas.json': ['korea-stream'],
   'public/data/korea-overview.bin': ['korea-stream'],
-  'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth'],
-  'public/data/world-static.json': ['data-contracts', 'landmark-anchors'],
-  'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline'],
-  'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask'],
-  'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui'],
+  'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth', 'regional-night-lights'],
+  'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77', 'project-atlas', 'han-reflections', 'regional-night-lights'],
+  'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
+  'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections'],
+  'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas'],
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
+  'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
+  'scripts/lib/approach-grade.mjs': ['han-levee','han-bank-clearance','noryang-rail-crossing','road-paint'],
+  'scripts/lib/deck-forks.mjs': ['road-continuity','han-bank-clearance'],
+  'scripts/fit-approach-lanes.mjs': ['sadang-overpass','hd-zebra-clearance','han-bank-clearance','noryang-rail-crossing','han-levee'],
+  'scripts/grade-river-lanes.mjs': ['road-paint'],
+  'scripts/fit-jongmyo-street.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth','namdaemun-links'],
+  'scripts/fit-crossing-arms.mjs': ['road-paint','hd-zebra-clearance','traffic-smooth'],
+  'scripts/fit-median-routes.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'scripts/lib/street-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance'],
+  'scripts/lib/sajik-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'scripts/lib/guide-revisions.mjs': ['data-contracts','hd-roads','road-paint'],
+  'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
+  'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
+  'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
+}));
+
+// A few independent packs have a dedicated generator/decoder round trip.
+// Unknown packs, shared loaders and atlas changes still need the full map.
+const northPacks = new Map(Object.entries({
+  'fair-stall': 'north-fair',
+  'hamhung-pair': 'north-forecourt',
+  'okryu-signal': 'north-signals',
+  'park-portrait': 'north-park',
+  'shore-fishing': 'north-pier',
+  'stop-passengers': 'north-waiting',
+  cycles: 'north-cycles',
 }));
 
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  // Inputs read indirectly by generators, or assembled from tile coordinates.
+  [twinTables, ['twin']],
+  [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
+  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin']],
+  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections']],
+  [/^(?:public\/chunks\/terrain_overview\.bin|data\/osm-school-fields\.json)$/, ['regress-playgrounds']],
+  [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
+  [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
+  [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/traffic-pack\.fmb$)/, ['regional-night-lights']],
+  [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
+  [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
+  [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
+  [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
+  [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings']],
+  [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/fleet-pack\.fmb$)/, ['fleet-lamps', 'car-exterior']],
+  [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
-  [/^public\/(?:app-ext\/north-fair\.js|north\/fair-stall\.bin)$/, ['north-fair']],
-  // Streamed map pages and baked landmark models are addressed by
-  // short pack names or hashes in the northern atlas.
-  [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
+  [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
+  [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
+  [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
+  [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
+  [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],
+  [/^research\/nationsim\/(?:bake_io|bake_static|bake_seoul_tiles|build_kosis|capacity|roadgraph|roadpath|tiles|travel)\.py$/, ['nationsim-tiles']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
@@ -114,6 +176,8 @@ const owners = [
   [/^(?:src\/avatar\/|public\/avatar)/, ['avatar-motion']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
   [/^src\/traffic\//, ['traffic-smooth']],
+  [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
+  [/^(?:public\/data\/seoul-signals\.bin|data\/ngii\/seoul-crosswalks-|scripts\/(?:build-osm-signal-gaps|build-seoul-signals|lib\/seoul-signals)\.mjs)/, ['seoul-signal-sources', 'traffic-signals', 'namdaemun-links']],
   [/^(?:scripts\/bake-farm-vehicles|public\/(?:traffic-ext\/farm-vehicles|data\/farm\/))/, ['farm-vehicles']],
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
@@ -121,8 +185,36 @@ const owners = [
   [/^(?:src\/(?:chunk-|streamer|worker-init)|public\/data\/worker-tables)/, ['data-contracts']],
 ];
 
-export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8')) {
-  const changes = new Set(files.filter(f => !docs.test(f)));
+// Only narrow browser coverage for known PC helpers or direct test entries.
+// Compare the individual commands so a long test:street list adds one test.
+// Never evaluate package scripts while planning. Unknown edits stay broad.
+function helperTests(before, after, available) {
+  if (!before?.scripts || !after?.scripts) return;
+  const { scripts: old, ...prev } = before;
+  const { scripts: next, ...current } = after;
+  if (!isDeepStrictEqual(prev, current)) return;
+  const picked = new Set();
+  for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {
+    if (old[key] === next[key]) continue;
+    if (/^(?:pc:|test:pc-)/.test(key)) {
+      picked.add('pc-compat.mjs');
+      continue;
+    }
+    if (!/^test(?::|$)/.test(key)) return;
+    const commands = value => new Set(value?.split(/\s*&&\s*/));
+    const a = commands(old[key]), b = commands(next[key]);
+    for (const cmd of new Set([...a, ...b])) {
+      if (a.has(cmd) && b.has(cmd)) continue;
+      const name = /^node\s+(?:\.\/)?tests\/([\w.-]+\.mjs)$/.exec(cmd)?.[1];
+      if (!available.has(name)) return;
+      picked.add(name);
+    }
+  }
+  if (picked.size) return picked;
+}
+
+export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
+  const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f)));
   const available = new Set(tests);
   const selected = new Map();
   const add = (name, reason) => {
@@ -130,6 +222,11 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     if (!selected.has(name)) selected.set(name, reason);
   };
   for (const f of changes) {
+    if (/^(?:public|scripts)\/north\//.test(f)) {
+      const pack = /^(?:public\/north\/([\w-]+)\.bin|scripts\/north\/([\w-]+)\.(?:py|mjs))$/.exec(f);
+      const feature = pack && northPacks.get(pack[1] || pack[2]);
+      add((feature || 'north-map') + '.mjs', f);
+    }
     for (const name of shared.get(f) || []) add(name + '.mjs', f);
     if (dirname(f) === 'tests' && available.has(basename(f))) add(basename(f), f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
@@ -146,26 +243,38 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     for (const [, ref] of source.matchAll(/['"\x60]((?:\.\.?\/|src\/|public\/|scripts\/|data\/|tests\/)[^'"\x60\n$]+)['"\x60]/g)) {
       const f = ref.startsWith('.') ? posix.join('tests', ref) : ref;
       const match = changes.has(f) ? f : changes.has('public/' + f) ? 'public/' + f : null;
+      // north-map imports standalone checks for full runs. Editing one of
+      // those checks should run it alone, unless it was removed or renamed.
+      if (name === 'north-map.mjs' && match?.startsWith('tests/') &&
+          imports[name].includes(match.slice(6)) && available.has(match.slice(6))) continue;
       if (match && !shared.has(match)) { add(name, match); break; }
     }
   }
   const geometry = [...changes].some(f => /^(?:src\/(?:chunk-|worker-|streamer|districts|landmarks)|public\/(?:chunks\/|korea\/|zones\/|snu\/|structs\/|models\/|data\/(?:landmarks|world-static|road))|scripts\/(?:build-|audit-conflicts))/.test(f));
-  const areas = uiScope(changes);
+  const browserFiles = new Set(changes);
+  const helpers = changes.has('package.json') && helperTests(manifests?.before, manifests?.after, available);
+  if (helpers) {
+    browserFiles.delete('package.json');
+    for (const name of helpers) add(name, 'package.json');
+  }
+  const areas = uiScope(browserFiles);
   // Test-only edits still run their selected checks, including any which
   // read dist. Skip the game launch when no deployed files changed.
   const testsOnly = changes.size > 0 && [...changes].every(f => f.startsWith('tests/') && !standalone.has(basename(f)));
-  return { ...browserChecks(changes), docsOnly: !changes.size, geometry, testsOnly, ui: !!areas, areas, selected };
+  return { ...browserChecks(browserFiles), docsOnly: !changes.size, geometry, testsOnly, ui: !!areas, areas, selected };
 }
 
 function changedFiles(base) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).split('\0').filter(Boolean);
-  if (process.env.GITHUB_ACTIONS === 'true') {
-    return git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--');
-  }
-  // Local worktrees may not have integrated the latest target branch yet.
-  const fork = git('merge-base', base, 'HEAD')[0].trim();
-  return [...git('diff', '--name-only', '--no-renames', '-z', fork, '--'),
-    ...git('ls-files', '--others', '--exclude-standard', '-z')];
+  const hosted = process.env.GITHUB_ACTIONS === 'true';
+  const fork = hosted ? base : git('merge-base', base, 'HEAD')[0].trim();
+  const files = git('diff', '--name-only', '--no-renames', '-z', fork, ...(hosted ? ['HEAD'] : []), '--');
+  if (!hosted) files.push(...git('ls-files', '--others', '--exclude-standard', '-z'));
+  const manifests = files.includes('package.json') ? {
+    before: JSON.parse(git('show', fork + ':package.json')[0]),
+    after: JSON.parse(hosted ? git('show', 'HEAD:package.json')[0] : readFileSync('package.json', 'utf8')),
+  } : undefined;
+  return { files, manifests };
 }
 
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
@@ -219,9 +328,17 @@ const nightlyParallel = new Set([
   ].map(name => name + '.mjs'),
 ]);
 
-export function regressionGroups(entries, nightly) {
+// Reuse the idle browser runner after its GPU probes. Partition only after
+// deduplication and keep all timing-sensitive tests in a serial queue.
+const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight)-/;
+export function regressionGroups(entries, nightly, runner = 'all') {
   const safe = nightly ? nightlyParallel : independent;
-  return [entries.filter(e => safe.has(e.name)), entries.filter(e => !safe.has(e.name))];
+  const parallel = entries.filter(e => safe.has(e.name));
+  const serial = entries.filter(e => !safe.has(e.name));
+  if (runner === 'all') return [parallel, serial];
+  if (!nightly || !['verify', 'browser'].includes(runner)) throw new Error('Invalid nightly runner: ' + runner);
+  const browser = runner === 'browser';
+  return [browser ? [] : parallel, serial.filter(e => regionalOrTransport.test(e.name) === browser)];
 }
 
 export function executionPlan(names, hosted = false) {
@@ -295,7 +412,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : nightly ? 'nightly' : 'full';
   if (mode === 'full' || mode === 'nightly') {
     const entries = executionPlan(suite, base === '--hosted');
-    const [parallel, serial] = regressionGroups(entries, nightly);
+    const [parallel, serial] = regressionGroups(entries, nightly, base === '--hosted' ? phase : undefined);
     const workers = Math.min(availableParallelism(), nightly ? 3 : 2);
     console.log(mode + ': ' + parallel.length + ' independent (' + workers + ' workers), ' + serial.length + ' isolated');
     await run(parallel, { retry: true, workers });
@@ -304,7 +421,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const names = mode === 'terrain' ? terrain : blender;
     await run(names.map(name => ({ name, args: ['--require-' + mode] })), { strict: true });
   } else if (mode === 'plan' || mode === 'related') {
-    const { docsOnly, geometry, testsOnly, ui, areas, render, flight, selected } = plan(changedFiles(base));
+    const { files, manifests } = changedFiles(base);
+    const { docsOnly, geometry, testsOnly, ui, areas, render, flight, selected } = plan(files, suite, undefined, manifests);
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
       if (render) console.log('Browser: renderer, GPU memory and mobile');
@@ -317,7 +435,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      const outputs = { docs: docsOnly, geometry, testsOnly, ui, areas, render, flight };
+      const jobs = splitChecks({ render, flight, ui, selected });
+      const outputs = { docs: docsOnly, geometry, testsOnly, ui, areas, render, flight, jobs: JSON.stringify(jobs) };
       appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => k + '=' + v + '\n').join(''));
     }
     if (mode === 'related') {

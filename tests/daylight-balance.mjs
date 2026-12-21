@@ -1,4 +1,4 @@
-// Noon daylight: lit ground against the sky, and a steady reflection probe.
+// Lit ground against the sky, and a steady reflection probe throughout the day.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLight } from 'three';
@@ -39,8 +39,13 @@ try {
   near(noon[0], 2.46 * 1.1 * gain, 'noon sunlight');
   near(noon[1], .64 * .55 * gain, 'noon sky fill');
   near(noon[2], .28 * .55 * gain, 'noon environment');
-  // Sun, sky fill and environment rise together, so the share of light that
-  // reaches a shaded pavement is the one the presets were tuned for.
+  // Keep the intensity ratios independent of the tint and shadow settings.
+  const fill = () => [hemi.color.getHex(), hemi.groundColor.getHex(), sun.shadow.intensity];
+  const clear = fill();
+  assert.ok(clear[2] > .8 && clear[2] < 1);
+  assert.ok(hemi.groundColor.r > hemi.groundColor.b, 'warm pavement bounce');
+  const blue = () => hemi.color.b - hemi.color.r;
+  const clearBlue = blue();
   near(noon[1] / noon[0], .64 * .55 / (2.46 * 1.1), 'shade to sun ratio');
   near(noon[2] / noon[1], .28 / .64, 'environment to sky fill ratio');
   // Exposure is shared with the sky, shop interiors, the home and space.
@@ -50,16 +55,34 @@ try {
   assert.equal(bakes.at(-1), 0, 'noon reflection probe has no sun disc');
   assert.equal(sky.material.uniforms.showSunDisc.value, 1, 'the visible sky keeps its sun');
 
-  // Morning, sunset and night keep the light they were tuned with.
+  // The low sun still lights the street directly. Its disc belongs in the
+  // visible sky only, even when weather or a preset switch rebuilds the cube.
   for (const id of ['sunset', 'night', 'morning']) {
     env.applyTod(at(id));
+    assert.equal(sun.shadow.intensity, 1, id + ' shadow reset');
     const first = light();
-    assert.equal(bakes.at(-1), 1, id + ' probe unchanged');
+    const disc = +(id === 'night');
+    assert.equal(bakes.at(-1), disc, id + ' probe');
+    assert.equal(sky.material.uniforms.showSunDisc.value, 1, id + ' visible sky');
+    if (id === 'night') {
+      assert.deepEqual(first, [.72, .76, .58, .42], 'night lighting is independent of daylight');
+    } else {
+      // Keep shaded lanes legible without adding a second specular sun.
+      assert.ok(hemi.intensity > 1.35 && hemi.intensity < 2, id + ' low sun sky fill');
+      assert.ok(scene.environmentIntensity < .6, id + ' reflection gain');
+      const morningContrast = (17 - 15) / 25 * (1 - .15);
+      near(renderer.toneMappingExposure, id === 'morning' ? .46 * (1 + .15 * morningContrast) : .56, id + ' exposure');
+    }
+    const beforeWeather = bakes.length;
+    env.setOvercast(.8);
+    env.setOvercast(0);
+    assert.deepEqual(bakes.slice(beforeWeather), [disc, disc], id + ' weather probes');
+    assert.deepEqual(light(), first, id + ' light after clearing');
     env.applyTod(at('noon'));
     assert.deepEqual(light(), noon, 'noon is the same after ' + id);
     env.applyTod(at(id));
     assert.deepEqual(light(), first, id + ' is the same after noon');
-    assert.equal(bakes.at(-1), 1, id + ' probe unchanged after noon');
+    assert.equal(bakes.at(-1), disc, id + ' probe after noon');
   }
 
   // Under a uniform overcast sky the ground is albedo times sky luminance.
@@ -68,6 +91,11 @@ try {
   env.applyTod(at('noon'));
   for (const o of [1, .5]) {
     env.setOvercast(o);
+    assert.ok(blue() < clearBlue && blue() >= 0, 'clouds neutralize blue fill');
+    assert.ok(sun.shadow.intensity < clear[2] && sun.shadow.intensity > 0);
+    const cloudyFill = fill();
+    env.setOvercast(o, true);
+    assert.deepEqual(fill(), cloudyFill, 'no cumulative change on rebake');
     const k = (gain + (cloudy - gain) * o) / gain;
     near(sun.intensity, noon[0] * (1 - .8 * o) * k, 'sunlight at overcast ' + o);
     near(hemi.intensity, noon[1] * (1 + .5 * o) * k, 'sky fill at overcast ' + o);
@@ -76,6 +104,20 @@ try {
   }
   env.setOvercast(0);
   assert.deepEqual(light(), noon, 'clearing restores noon');
+  assert.deepEqual(fill(), clear, 'clearing restores tint and shadows');
+  // Use the actual moving sky. A passing cloud should affect only direct
+  // light and shadow contrast. The probe must not be baked per frame.
+  const count = bakes.length, u = sky.material.uniforms;
+  const density = u.cloudCoverage.value;
+  u.cloudCoverage.value = 1;
+  for (let i = 0; i < 60; i++) env.recordFrame(1 / 30);
+  assert.ok(env.sunShade > .9 && sun.intensity < noon[0] && sun.shadow.intensity < clear[2]);
+  assert.deepEqual(light().slice(1), noon.slice(1));
+  u.cloudCoverage.value = 0;
+  for (let i = 0; i < 120; i++) env.recordFrame(1 / 30);
+  assert.ok(env.sunShade < .01 && sun.intensity > noon[0] * .99);
+  assert.equal(bakes.length, count);
+  u.cloudCoverage.value = density;
   // Other presets keep their overcast response.
   env.applyTod(at('sunset'));
   const dusk = light();
@@ -88,4 +130,4 @@ try {
   delete SkyProbe.prototype.fromScene;
   if (doc) globalThis.document = doc; else delete globalThis.document;
 }
-console.log('[PASS] daylight balance: noon gain ' + gain + ' clear, ' + cloudy + ' overcast, shade ratio kept, probe without the sun disc');
+console.log('[PASS] daylight balance: noon gain ' + gain + ' clear, ' + cloudy + ' overcast, stable morning and sunset probes, night preserved');

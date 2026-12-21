@@ -1,6 +1,6 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { prepareLandmarkMaterial } from '../surface-highlights.js';
+import { prepareLandmarkMaterial, wetFrontage, streetIrradiance } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
@@ -1280,6 +1280,24 @@ export function createLandmarkManager({
   const toX = lon => (lon - curOrigin.lon) * curOrigin.kx;
   const toZ = lat => -(lat - curOrigin.lat) * curOrigin.kz;
 
+  // One shared, lazy elevation atlas for the station blocks only.
+  let frontage, probes;
+  function gangnamFrontage() {
+    if (!frontage && typeof Image !== 'undefined') {
+      const image = new Image();
+      frontage = new THREE.Texture(image);
+      frontage.flipY = false;
+      image.onload = () => { if (!disposed) { frontage.needsUpdate = true; wetFrontage.value = frontage; } };
+      image.src = 'textures/gangnam_frontage.webp';
+      const light = new Image();
+      probes = new THREE.Texture(light);
+      probes.flipY = probes.generateMipmaps = false;
+      probes.minFilter = THREE.LinearFilter;
+      light.onload = () => { if (!disposed) { probes.needsUpdate = true; streetIrradiance.value = probes; } };
+      light.src = 'textures/gangnam_irradiance.webp';
+    }
+    return frontage;
+  }
   const glassTex = createGlassFacadeTextures();
   const mats = createSharedMaterials(glassTex);
   // Restore the authored LED and floodlight colors in the existing shared glow pass.
@@ -1342,6 +1360,28 @@ export function createLandmarkManager({
   for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(bellPaint, slot, bellPaint[slot]);
   allMats.push(bellPaint);
 
+  // Commons: National Assembly Building of South Korea night view.jpg.
+  // Estimated downlight falloff in model metres, independent of terrain height.
+  const assemblyWash = mats.heritage.clone();
+  assemblyWash.emissive.setHex(0xffffff);
+  assemblyWash.onBeforeCompile = shader => {
+    const varying = 'varying float vAssemblyHeight;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvAssemblyHeight = position.y;');
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+      #include <emissivemap_fragment>
+      float h = vAssemblyHeight;
+      vec3 wash = h > 40.0
+        ? vec3(.82, .95, 1.) * (1. - .92 * smoothstep(42., 57., h))
+        : h > 34.0
+          ? vec3(1.4, 1.13, .75) * (.2 + smoothstep(34., 37., h))
+          : vec3(.92, .96, 1.) * (.14 + 1.6 * smoothstep(24., 33., h));
+      totalEmissiveRadiance *= wash * vColor.rgb;
+    `);
+  };
+  for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(assemblyWash, slot, assemblyWash[slot]);
+  allMats.push(assemblyWash);
+
   const blueRoofMaterial = mats.heritage.clone();
   blueRoofMaterial.emissive.setHex(0x193d78);
   for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(blueRoofMaterial, slot, blueRoofMaterial[slot]);
@@ -1391,7 +1431,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
+      heritageMaterial: meta.id === 'assembly' ? assemblyWash : meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1593,7 +1633,8 @@ export function createLandmarkManager({
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
             for (const m of [].concat(o.material)) {
-              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime);
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime,
+                m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null, e.id);
             }
           });
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
@@ -1721,6 +1762,7 @@ export function createLandmarkManager({
     mats.stone.emissiveIntensity = lastTodId === 'night' ? 0.14 : lastTodId === 'sunset' ? 0.04 : 0.0;
     mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
     mats.heritage.emissiveIntensity = lastTodId === 'night' ? 0.24 : lastTodId === 'sunset' ? 0.12 : 0.0;
+    assemblyWash.emissiveIntensity = lastTodId === 'night' ? .84 : lastTodId === 'sunset' ? .32 : 0;
     bellPaint.emissiveIntensity = lastTodId === 'night' ? .66 : lastTodId === 'sunset' ? .38 : .18;
     blueRoofMaterial.emissiveIntensity = lastTodId === 'night' ? 0.32 : lastTodId === 'sunset' ? 0.14 : 0;
     mats.glow.emissiveIntensity = lastTodId === 'night' ? 1.85 : lastTodId === 'sunset' ? 1.15 : lastTodId === 'morning' ? 0.35 : 0.18;
@@ -1784,8 +1826,11 @@ export function createLandmarkManager({
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
       if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
-        if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
-          const liveY = heightAt(e.x, e.z);
+        // An approach can be at the foot of stairs or on an upper bridge.
+        // groundOffset stores world dx, dz and the approach height in the model.
+        const sx = e.x + (e.groundOffset?.[0] ?? 0), sz = e.z + (e.groundOffset?.[1] ?? 0);
+        if (!hasTerrainAt || hasTerrainAt(sx, sz)) {
+          const liveY = heightAt(sx, sz) - (e.groundOffset?.[2] ?? 0);
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
           if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
@@ -1872,6 +1917,10 @@ export function createLandmarkManager({
     for (const detach of borrowedBindings) detach();
     glassTex.map?.dispose?.();
     glassTex.emissiveMap?.dispose?.();
+    if (wetFrontage.value === frontage) wetFrontage.value = null;
+    frontage?.dispose();
+    if (streetIrradiance.value === probes) streetIrradiance.value = null;
+    probes?.dispose();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {
       if (coll.viewWalls === viewWalls) delete coll.viewWalls;

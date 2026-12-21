@@ -7,13 +7,13 @@ import { createDirectory } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const roster = get('seoul-citizens'), routines = get('routines');
 const d = createDirectory(get('citizen-areas'), get('ko-personas-tables'), roster, routines, get('spawn-pool'));
-const seoul = roster.citizens.map(c => ({ ...c, plan: varyDay(routines.plans[c.uuid], c) }));
+const seoul = roster.citizens.map(c => ({ ...c, anchors: { ...c.anchors, ...(routines.hikes?.[c.uuid] ? { hike: routines.hikes[c.uuid] } : {}) }, plan: varyDay(routines.plans[c.uuid], c) })); // 산행 장소는 런타임처럼 routines.json hikes에서
 const people = [...seoul];
 for (const a of d.regions.filter(r => r.stops).slice(0, 4)) people.push(...d.list(a, false));
 const emp = people.filter(n => n.plan?.some(r => r[2] === 'work_focus')).slice(0, 400);
 assert.ok(emp.length >= 200, 'employed ' + emp.length);
 const startOf = p => { const w = p.filter(r => r[2] === 'work_focus'); return w[0][0] === 0 && w.length > 1 ? w.at(-1)[0] : w[0][0]; };
-const buckets = new Set(), byK = { prod: [], office: [], serv: [] };
+const buckets = new Set(), byK = { prod: [], office: [], serv: [], farm: [] };
 let early = 0, badMeal = 0, lateCafe = 0, bad = 0;
 for (const n of emp) {
   const p = n.plan, s = startOf(p);
@@ -28,12 +28,29 @@ for (const n of emp) {
   if (n.age >= 60) for (const r of p) if (r[2] === 'cafe_break' && r[0] >= 19) lateCafe++;
 }
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+{
+  // 퇴근 뒤 외식: 굽기가 외식으로 고른 끼니(이유 lunch_local)는 집 근처 자리에서 밖에서 먹고, 나머지는 집밥 (모두 집밥으로 바뀌어 평일 저녁 외식이 0%였다)
+  const A = { home: { lat: 37.5, lon: 127 }, work: { lat: 37.55, lon: 127.05 }, shelter: { lat: 37.501, lon: 127.001 } };
+  const base = [[0, 7, 'home_rest', 'home', 1, 1, 'sleep'], [7, 8, 'commute_transit', 'shelter', 1.3, 0, 'commute'], [8, 17, 'work_focus', 'work', 1.2, 1, 'work'], [17, 18, 'commute_transit', 'shelter', 1.3, 0, 'commute']];
+  const day = (why, anchors = A) => varyDay([...base, [18, 20, 'home_rest', 'home', 1, 1, 'home_rest'], [20, 21, 'lunch_local', 'work', 1.05, 0, why], [21, 24, 'home_rest', 'home', 1, 1, 'home_rest']], { uuid: 'eve-meal', age: 40, occupation: '사무 보조원', anchors });
+  const m = p => p.find(r => r[2] === 'lunch_local' && p.indexOf(r) > p.findIndex(q => q[2] === 'work_focus'));
+  const out = m(day('lunch_local')), far = m(day('lunch_local', { ...A, shelter: { lat: 37.53, lon: 127 } })), inn = m(day('work_lunch'));
+  assert.deepEqual([out[3], out[5], out[6]], ['shelter', 0, 'lunch_local'], 'chosen eat-out stays out, near home');
+  assert.deepEqual([far[3], far[6]], ['home', 'lunch_local'], 'no stop within 1.5 km: home area');
+  assert.deepEqual([inn[3], inn[5], inn[6]], ['home', 1, 'meal_home'], 'other meals after work are eaten at home');
+}
 assert.equal(bad, 0, 'plan rows must tile 0 to 24');
 assert.ok(buckets.size >= 25, 'distinct quarter-hour starts ' + buckets.size);
 assert.ok(early / emp.length >= .08, 'early or night ' + early / emp.length);
 assert.equal(badMeal, 0, 'meal at the work anchor after the commute home');
 assert.equal(lateCafe, 0, 'late cafe for 60+ on a workday');
 assert.ok(byK.prod.length >= 5 && mean(byK.office) - mean(byK.prod) >= .5, `prod ${mean(byK.prod)} office ${mean(byK.office)}`);
+// 농사짓는 시민(농림어업)은 6~7시에 나간다 (FARM_START, 추정)
+assert.ok(byK.farm.every(s => s >= 5.9 && s <= 7.1), 'farm starts ' + byK.farm);
+assert.equal(jobKind('기반산업 농림어업'), 'farm'); assert.equal(jobKind('제조 기능원'), 'prod');
+{ const c = seoul.find(n => n.plan?.some(r => r[2] === 'work_focus')), f = { ...c, occupation: '기반산업 농림어업' }, p = varyDay(routines.plans[c.uuid], f);
+  const w = p.find(r => r[2] === 'work_focus'); assert.ok(w[0] >= 6 && w[0] <= 7.1, 'farmer works from ' + w[0]);
+  assert.ok(!p.some(r => r[2] === 'park_leisure' && r[1] <= w[0]), 'no park walk before farm work'); }
 // 같은 사람은 늘 같은 하루 (결정적)
 assert.deepEqual(varyDay(routines.plans[seoul[0].uuid], seoul[0]), seoul[0].plan);
 console.log(`[PASS] work-day: ${emp.length} employed, ${buckets.size} quarter-hour starts, ${(early / emp.length * 100).toFixed(1)}% before 8:00 or nights, 0 meals at work after the commute home, production ${mean(byK.prod).toFixed(2)}h vs office ${mean(byK.office).toFixed(2)}h (n ${byK.prod.length}/${byK.office.length}/${byK.serv.length})`);
