@@ -1,7 +1,7 @@
 
 // OSM-derived entrance traces and counters, in metres relative to each start.
 // Dimensions and stone courses are estimates. The free site has an information board.
-export function createFrontages(T,scene,ground,routes,entries){
+export function createFrontages(T,scene,ground,routes,entries,loadFence){
   const cache=new Map(),unit=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.85});
   const c=new T.Color();
   function build(id){
@@ -135,8 +135,7 @@ export function createFrontages(T,scene,ground,routes,entries){
     mesh.castShadow=mesh.receiveShadow=true;
     group.add(mesh);group.name='palace-entry-'+id;scene.add(group);
     if(id==='deoksugung'){
-      Promise.all([import('./landmarks/index.js'),import('./landmarks/palace-detail.js')])
-        .then(([{getGltfLoader},{loadHeritage}])=>loadHeritage(getGltfLoader,'fence')).then(model=>{
+      loadFence().then(model=>{
           const wall=new T.Group();
           for(const [x0,z0,x1,z1,h] of walls){
             const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/4);
