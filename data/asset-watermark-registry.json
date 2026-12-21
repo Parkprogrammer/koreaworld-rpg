@@ -3462,17 +3462,31 @@
     {
       "path": "models/heroes/buyeo-naseong-east-gate.glb",
       "watermarkId": "models/heroes/buyeo-naseong-east-gate.glb",
-      "sha256": "2269931752cf51bda2f22dd2648b60f924f3de88caae02c96c8bd340ba4241da",
-      "bytes": 84228,
+      "sha256": "e4fa6de099fc2d6a8e3dbc7794a06116a3a75a12de18971e286a03504ceb8355",
+      "bytes": 97516,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
-      "geomMask": 0,
-      "geomBits": 1454,
-      "matchedBits": 1454,
-      "matchRate": 1,
-      "zScore": 38.1314,
-      "tris": 1940
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 421,
+      "matchedBits": 420,
+      "matchRate": 0.997625,
+      "zScore": 20.4208,
+      "tris": 3188,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/buyeo-neungsanri-tombs.glb",
