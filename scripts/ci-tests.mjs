@@ -113,6 +113,7 @@ const shared = new Map(Object.entries({
   'scripts/lib/street-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'scripts/lib/sajik-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
   'scripts/lib/guide-revisions.mjs': ['data-contracts','hd-roads','road-paint'],
+  'scripts/lib/samgakji-platform.mjs': ['hd-roads','road-paint'],
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],

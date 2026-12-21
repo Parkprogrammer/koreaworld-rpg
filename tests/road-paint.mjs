@@ -1028,7 +1028,7 @@ for(const [tx,tz,x,z,probes] of [
     widths.medians.find(r=>r.sides).sides[0]+=.25;
     refs.medians.find(r=>r.refs).refs.push([-490,3611]);
     for(const replacement of [
-      {movements:undefined},{movements:data.movements.filter(r=>r[4]!==2)},
+      {movements:undefined},{movements:data.movements.filter(r=>r[4]!==2)},{city:[]},
       {survey:widths},{survey:refs},
       {survey:{...survey,platforms:[{profile:[[-490,3611,-489,3612]]}]}}
     ])assert.ok(!forkEdges({...data,...replacement},tile).marks?.station,'stale bus approach '+x);
@@ -1069,6 +1069,25 @@ for(const [tx,tz,x,z,probes] of [
     return ray.intersectObjects(meshes).map(({object:{userData:r},face:{a}})=>
       [r.detail[a],Math.round(100*r.col[3*a+2])]);
   }
+  // One B3 keep-clear outline across two cells. A long automatic
+  // pad used to cut straight across the right half of this box.
+  const [owner,...ring]=station.keepClear;
+  assert.ok(owner && !STATIONS['-1,7'].keepClear[0]);
+  assert.deepEqual(STATIONS['-1,7'].keepClear.slice(1),ring);
+  const [fallback]=stopBoxes(ch.roads,{...hd,city:[]});
+  assert.ok(!fallback.zone && fallback.strip[4]<pairs[0].strip[4]);
+  for(const [i,[x,z]] of ring.entries()) {
+    const [a,b]=ring[(i+1)%4],d=Math.hypot(a-x,b-z);
+    for(const t of [.02,.15,.36,.65,.88,.98]) {
+      const p=layers(x+t*(a-x)-.1*(b-z)/d,z+t*(b-z)+.1*(a-x)/d);
+      assert.equal(p[0][0],6,'keep-clear edge '+[x,z,t]);
+      assert.equal(p.filter(([k])=>k===6).length,1);
+    }
+  }
+  for(let t=8;t<23;t+=2)for(let s=-12;s<=19;s+=2) {
+    const hit=layers(p[2]+.6*t+.8*s,p[3]-.8*t+.6*s);
+    assert.ok(!hit.some(([k])=>k===2),'no estimated crossing inside 524 '+[t,s]);
+  }
   // Four B3 arrows on either side, including the outer lane
   // south of the junction and the centre lane to its north.
   for(const [x,z] of [[-492.53,3626.41],[-490.03,3628.22],[-487.31,3630.34],[-483.92,3632.69],
@@ -1089,6 +1108,83 @@ for(const [tx,tz,x,z,probes] of [
     [-446.14,3544.56,65],[-440.11,3549.08,62],[-438.33,3550.42,62]])
     assert.deepEqual(layers(x,z)[0],[3,blue],'measured paint at '+[x,z]);
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
+}
+// The island continues across the cell edge at Samgakji. Check the
+// finished mesh, including footways drawn ahead of the paint fit.
+{
+  const south=await hdChunk({tx:-1,tz:7}),north=await hdChunk({tx:-1,tz:6});
+  const platform=north.survey.platforms.find(({owned,profile:[p]})=>owned &&
+    Math.hypot(p[0]+420.78,p[1]-3522.76)<.04);
+  assert.ok(platform);
+  assert.deepEqual(south.survey.platforms.find(({profile:[p]})=>
+    Math.hypot(p[0]+420.78,p[1]-3522.76)<.04),{...platform,owned:false});
+  const roads=[await build(-1,7,{hd:south}),await build(-1,6,{hd:north})];
+  const mesh=roads.map(road=>{
+    const g=new BufferGeometry();
+    g.setAttribute('position',visiblePositions(road));
+    g.setIndex(new BufferAttribute(road.idx,1));
+    const m=new Mesh(g);
+    m.userData=road;
+    return m;
+  });
+  const hits=(x,z)=>new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0)).intersectObjects(mesh);
+  const code=h=>h.object.userData.detail[h.face.a];
+  const walks=h=>code(h)===1;
+  // Under each hand-over to the measured path the bus material
+  // remains, with both procedural paint margins nonnegative.
+  function masks(x,z) {
+    const h=hits(x,z).find(h=>code(h)>=10);
+    const {face,barycoord:w,object:{userData:{col}}}=h;
+    const channel=f=>w.x*f(col[3*face.a+2])+w.y*f(col[3*face.b+2])+w.z*f(col[3*face.c+2]);
+    return [channel(c=>(c>>8&255)-128),channel(c=>(c>>16)-64)];
+  }
+  for(let t=28;t<=92;t+=4) {
+    const q=-.012*(t-26);
+    for(const s of [-3.9,-.4,.4,3.6]) {
+      const x=-495.78+.6*t+.8*(q+s),z=3618.58-.8*t+.6*(q+s);
+      const [a,b]=masks(x,z);
+      assert.ok(a>=0 && b>=0,'measured paint over the bus lane '+[t,s,a,b]);
+    }
+    for(const s of [-7,10]) {
+      const x=-495.78+.6*t+.8*(q+s),z=3618.58-.8*t+.6*(q+s);
+      const [a,b]=masks(x,z);
+      assert.ok(a<0 || b<0,'outside '+[t,s,a,b]);
+    }
+  }
+  let high=0,low=0;
+  for(const [x,z,X,Z] of platform.profile.slice(1,-1)) {
+    const a=hits((x+X)*.5,(z+Z)*.5);
+    const top=a.find(walks),base=a.find(h=>code(h)>=10);
+    assert.ok(top && base,'platform pavement '+[x,z]);
+    const h=top.point.y-base.point.y;
+    if(h>.09)high++;
+    if(h<.08)low++;
+    assert.ok(h>.005 && h<.23,'platform lift '+[x,z,h]);
+  }
+  assert.ok(high>=43 && low>=5,'continuous raised kerb and dropped crossing');
+  for(const [hd,x,z,count] of [[north,-390,3472.12,245],[north,-389.72,3471.7,130],
+    [south,-421.04,3516.26,220],[south,-449.24,3555.48,240]]) {
+    const p=hd.survey.medians.find(q=>Math.hypot(q[2]-x,q[3]-z)<.04);
+    assert.deepEqual(p.sides,[10.5,10.5]);
+    // Keep the full geometry check below. At the last 35 cm the B2
+    // stop bar takes precedence over the procedural longitudinal paint.
+    const stripe=p.slice();
+    if(x===-449.24) {
+      const d=Math.hypot(stripe[4]-x,stripe[5]-z);
+      stripe[4]+=(x-stripe[4])*.35/d;
+      stripe[5]+=(z-stripe[5])*.35/d;
+    }
+    checkBus(stripe,roads,-Infinity,Infinity,count);
+    for(let i=4;i<p.length;i+=2) {
+      const [a,b,A,B]=p.slice(i-2,i+2),d=Math.hypot(A-a,B-b);
+      for(let j=.5;j<d;j++)for(const s of [-2,0,2]) {
+        const u=(A-a)/d,v=(B-b)/d;
+        const q=hits(a+u*j-v*s,b+v*j+u*s);
+        assert.ok(q.some(h=>code(h)>=10) && !q.some(walks),'clear bus lanes '+[a,b,j,s]);
+      }
+    }
+  }
+  for(const m of mesh){m.geometry.dispose();m.material.dispose();}
 }
 // Saemunan-ro between the museum platform and the Salvation Army.
 // The original routes left part of the bend without any pavement.
