@@ -44694,6 +44694,17 @@
       "exclusionRadius": 10,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "suwon-hwahongmun",
+      "name": "수원 화성 화홍문",
+      "gu": "경기 수원시",
+      "lat": 37.2875095,
+      "lon": 127.0176068,
+      "h": 11.41,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -46415,7 +46426,8 @@
     "incheon-inspire-resort": 0.05,
     "sejong-government-complex": 37.98,
     "suwon-banghwasuryujeong": 63.89,
-    "suwon-dongbuk-gongsimdon": 84.55
+    "suwon-dongbuk-gongsimdon": 84.55,
+    "suwon-hwahongmun": 59.6
   },
   "jumpSpots": [
     [
