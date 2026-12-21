@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { attachRoutine, varyDay } from '../public/npc/work-day.js';
-import { commuteMode, modeCommute } from '../public/npc/commute-time.js';
+import { commuteMode, modeCommute, commuteKm } from '../public/npc/commute-time.js';
 import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
@@ -55,7 +55,7 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   for (const raw of C) {
     const c = structuredClone(raw);
     assert.equal(attachRoutine(c, R), c);
-    const mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997);
+    const mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997, commuteKm(R.homes?.[raw.uuid] || raw.anchors?.home, raw.anchors?.work));
     assert.equal(c.commute, mode);
     assert.deepEqual(c.planW, modeCommute(varyDay(R.plans[c.uuid], raw), mode));
     assert.equal(c.plan, c.planW);
