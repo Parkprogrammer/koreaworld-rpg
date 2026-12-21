@@ -122,8 +122,10 @@ export function worldFrame(g = globalThis.__game) {
   if (!finite(eye.x,eye.y,eye.z,q.x,q.y,q.z,q.w,yaw,camera.fov)) return null;
   return {
     schema: 1, world: 'seoulworld-rpg', frame: g.worldFrames,
+    wardrobe: body?.version?.(),
     // Boolean only. No form contents or DOM metadata ever leave the game.
-    controlsBlocked: !!(globalThis.document?.activeElement?.matches('input,textarea,select,[contenteditable]') ||
+    controlsBlocked: !!(g.modalOpen || g.ui?.isOpen || g.map?.bigOpen ||
+      globalThis.document?.activeElement?.matches('input,textarea,select,[contenteditable]') ||
       globalThis.document?.body?.classList.contains('ui-modal')),
     axes: ['east','up','south'], units: 'm', tile,
     lat: origin.lat - pos.z/origin.kz, lon: origin.lon + pos.x/origin.kx,

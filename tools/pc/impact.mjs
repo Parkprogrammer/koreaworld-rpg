@@ -9,7 +9,7 @@ import { storageChanges,storageIndex } from './storage-index.mjs';
 
 const handles={
   movement:['test:pc-motion','test:pc-flight','test:pc-vehicles'],
-  people:['test:pc-wardrobe','test:pc-expression','test:pc-outfit'],
+  people:['test:pc-wardrobe','test:pc-expression','test:pc-closure','test:pc-outfit'],
   citizens:['test:pc-city','test:pc-minds','test:pc-trip'],
   save:['test:clients','pc:slot:check'],
   rendering:['test:pc-windows','test:pc-layers'],
@@ -67,7 +67,7 @@ export function impact(before,after) {
   // A late loaded wallet, store or fare calculation can affect what the
   // player takes back from another client even without an offline import.
   if ([...touched].some(f=>/^public\/(?:phone|interact|economy|gov|god|quests|avatar)\//.test(f)) ||
-      changes.some(c=>c.previous.some(p=>['jobs','purchase','phone'].includes(p)))) {
+      changes.some(c=>c.previous.some(p=>['jobs','purchase','phone','residents'].includes(p)))) {
     commands.add('pc:slot:check -- --motion');
   }
   for(const name of clients) if (Object.hasOwn(handles,name)) for(const command of handles[name]) commands.add(command);

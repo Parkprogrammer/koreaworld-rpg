@@ -10,7 +10,7 @@ import { worldFrame } from './frame.mjs';
 import { windowBlock } from './windows.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
-import { checkServices } from './check-services.mjs';
+import { checkServices,checkResidents } from './check-services.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
@@ -146,10 +146,25 @@ try {
     await page.evaluate(() => document.querySelector('#local-link-focus').remove());
     await send(4,0,40);
     assert.ok((await send(5,1,40))[0]);
-    await page.evaluate(() => document.body.classList.add('ui-modal'));
+    // The menu owns the delayed body class. Open it for real and check
+    // that the link releases a held key, even with a repeated input packet.
+    await page.evaluate(async()=>{
+      const ui=await window.__game.ensureUi();
+      window.__releasedW=false;
+      window.addEventListener('keyup',function release(e) {
+        if (e.code==='KeyW') {
+          window.__releasedW=true;
+          window.removeEventListener('keyup',release,true);
+        }
+      },true);
+      ui.open();
+    });
+    assert.ok((await page.evaluate(worldFrame)).controlsBlocked);
     assert.ok(!(await send(5,1,40))[0], 'modal should release an already held key');
-    await page.evaluate(() => document.body.classList.remove('ui-modal'));
-    let previous=0;
+    assert.ok(await page.evaluate(()=>window.__releasedW),'link should emit keyup even if the menu cleared the keys');
+    await page.evaluate(()=>{delete window.__releasedW; window.__game.ui.close();});
+    await page.waitForFunction(()=>!document.body.classList.contains('ui-modal'));
+    let previous=0,stamp;
     for (const {label,...look} of collection.slice(0,2)) {
       const base=await page.evaluate(async profile=>{
         const avatar=await window.__game.ensureAvatar();
@@ -158,9 +173,18 @@ try {
       },look);
       assert.equal(base?.top,look.top);
       assert.equal(base?.hair,look.hair);
-      await stream.tick(true);
+      // Neither an in-game step nor a forced poll should be needed when a
+      // wardrobe change or its PC geometry finishes in a paused menu.
+      const changing=await stream.tick(!source);
+      assert.ok(changing && !changing.player.outfit,'previous look remained visible');
+      if (source && stamp!==undefined) {
+        assert.notEqual(changing.wardrobe,stamp);
+        assert.ok(await page.evaluate(old=>window.__game.residentBody.read(old)===null,stamp));
+      }
+      stamp=changing.wardrobe;
       await stream.outfits.idle();
-      const current=await stream.tick(true);
+      const current=await stream.tick(!source);
+      assert.equal(current.frame,changing.frame);
       const outfit=readFileSync(join(temp,'Outfit.kwo'));
       assert.ok(stream.outfits.summary?.face);
       assert.equal(current.player.outfit,stream.outfits.ready);
@@ -371,6 +395,7 @@ try {
   assert.ok(ride?.distance > 200 && ride.error < 60);
   await probe?.end('metro');
   await checkServices(page,probe);
+  if (source) await checkResidents(page,probe);
   await probe?.close();
   console.log({ errors, missed: [...missed].slice(0,20), external });
   assert.deepEqual(errors, []);

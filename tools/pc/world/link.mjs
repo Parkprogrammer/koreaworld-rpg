@@ -81,7 +81,22 @@ export async function installBody() {
     fetch(new URL('models/citizens/manifest.json',base)).then(r=>r.json())
   ]);
   const heights=Object.fromEntries(pack.archetypes.map(a=>[a.id,a.heightM]));
-  window.__game.residentBody={look,heights};
+  const g=window.__game;
+  // The frame carries only a local sequence. A separate read can fetch the
+  // look and its owner if both still belong to the same game frame.
+  let current,owner,generation,revision=0;
+  function version() {
+    const who=g.npc?.life?.n?.uuid??'me',avatar=g.avatar;
+    const worn=avatar && avatar.ready!==false ? avatar.wornGeneration??-1 : 0;
+    if (who!==owner || current!==avatar || generation!==worn) {
+      current=avatar;owner=who;generation=worn;revision++;
+    }
+    return revision;
+  }
+  g.residentBody={look,heights,version,read(stamp) {
+    if (stamp!==version()) return null;
+    return {owner,base:generation?current.profile:null,legacy:generation===-1};
+  }};
 }
 
 export function connect(page, folder, queue, budget, records,model) {
@@ -90,14 +105,15 @@ export function connect(page, folder, queue, budget, records,model) {
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
   const edits=facialEdits(records);
-  let inspectAt=0;
+  let inspectAt=0,inspected=-1,published=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
   const receive = inputState(session, async (code,down) => {
     // Dispatch only to the game's event target. Never control the OS or
     // browser shortcuts, type into forms, or inject commands into other sites.
     await page.evaluate(([code,down]) => {
       const g = window.__game;
-      if (!g || down && (document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
+      if (!g || down && (g.modalOpen || g.ui?.isOpen || g.map?.bigOpen ||
+          document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal'))) return;
       window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code,
         key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace('Left',''),
@@ -105,8 +121,8 @@ export function connect(page, folder, queue, budget, records,model) {
     }, [code,down]);
   }, async (dx,dy) => {
     await page.evaluate(([x,y]) => {
-      const canvas = window.__game?.renderer.domElement;
-      if (!canvas || document.pointerLockElement ||
+      const g=window.__game,canvas=g?.renderer.domElement;
+      if (!canvas || g.modalOpen || g.ui?.isOpen || g.map?.bigOpen || document.pointerLockElement ||
           document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal')) return;
       // Exercise the same camera drag, sensitivity and invert-Y settings.
@@ -132,7 +148,11 @@ export function connect(page, folder, queue, budget, records,model) {
       installed = true;
     }
     const entering = !!frame?.player.inside;
-    const newSample = force || frame && (frame.frame !== past || entering !== !!indoor);
+    // A body or wardrobe change can finish while the world clock is paused.
+    const walking=outfits && frame?.player.mode==='walk';
+    const changed=walking && frame.wardrobe!==inspected;
+    const finished=walking && published!==outfits.ready;
+    const newSample = force || frame && (changed || finished || frame.frame !== past || entering !== !!indoor);
     let ready = !!frame;
     if (newSample && entering) {
       const data = await page.evaluate(readRoom,[...frame.tile,indoor]);
@@ -157,15 +177,15 @@ export function connect(page, folder, queue, budget, records,model) {
     minds?.advance();
     past = frame.frame;
     if (outfits && frame.player.mode==='walk') {
-      if (force || performance.now()>=inspectAt) {
-        inspectAt=performance.now()+250;
-        const fitted=await page.evaluate(()=>{
-          const g=globalThis.__game;
-          return {base:g.avatar?.profile,owner:g.npc?.life?.n?.uuid??'me'};
-        });
-        outfits.follow(fitted.base,edits[fitted.owner]);
+      if (changed || force || performance.now()>=inspectAt) {
+        const fitted=await page.evaluate(stamp=>window.__game.residentBody.read(stamp),frame.wardrobe);
+        inspected=fitted?frame.wardrobe:-1;
+        // Earlier packs cannot notify us when the same person gets dressed.
+        inspectAt=fitted?.legacy?performance.now()+250:Infinity;
+        outfits.follow(fitted?.base??null,fitted?.base?edits[fitted.owner]:undefined);
       }
       outfits.apply(frame);
+      published=frame.player.outfit??0;
     } else inspectAt=0;
     publish(output, layers.write(frame,++serial));
     const work = !frame.player.inside && queue.update(frame);
