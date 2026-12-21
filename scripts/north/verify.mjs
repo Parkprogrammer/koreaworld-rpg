@@ -29,6 +29,7 @@ import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
+import { withinRoofRange } from '../../src/autofly.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
 import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
@@ -1643,6 +1644,7 @@ for(const p of heritage) {
     for(const [a,b,h] of [[7.32,-.65,13.54],[36,-.45,10.01],[-15.63,.05,10.01],[-36.94,1.748,10.01],[19.2,-35.31,4.735],[63.175,.647,18.48]]){
       const [u,v]=world(p,a,b);
       const top=nearby.roofAt(u,v,Infinity)-p.y;
+      assert.ok(withinRoofRange(p.y+top+1,p.y),'Hyesan roof above the query range '+[a,b,top]);
       assert.ok(Math.abs(top-h)<.135,'Hyesan roof '+[a,b,h,top]);
     }
     for(const [a,b] of [[29.12,11.16],[34.77,10.09],[-26.47,12.73],[19.2,-35.31],[53.63,6.619]]){

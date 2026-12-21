@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Scene } from 'three';
 import { ChunkCollider } from '../src/streamer.js';
+import { withinRoofRange } from '../src/autofly.js';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview } from '../src/chunk-format.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
@@ -89,7 +90,13 @@ try {
   assert.ok(coll.push({ x: 10376, z: 3477 }, .35, retail + .5), 'office wall');
   // Fly just inside the wall at elevations on either side of the old cut-off.
   const flight = fs.readFileSync('src/main.js', 'utf8').split('function updateFly(dt) {')[1];
-  assert.match(flight, /const nearSkyline = P.y < 700;/);
+  assert.ok(flight.includes('const nearSkyline = withinRoofRange(P.y, g0);'));
+  // Keep both sides of the old lowland boundary, then move it uphill.
+  for (const ground of [0, 687, 1350]) {
+    assert.ok(withinRoofRange(ground + 699.99, ground));
+    assert.equal(withinRoofRange(ground + 700, ground), false);
+  }
+  assert.ok(withinRoofRange(699.99, -2));
   assert.ok(flight.includes('rf = nearSkyline ? coll.roofAt('));
   assert.ok(flight.includes('if (nearSkyline) coll.push(P, .6, P.y)'));
   for (const y of [199, 200, 205, 212, 213]) {

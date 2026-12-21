@@ -10,6 +10,10 @@ export const capAt = agl => {
   return h <= 300 ? FLY_MAX : Mn(FLY_TOP, FLY_MAX + (FLY_TOP - FLY_MAX) * (h - 300) / 900);
 };
 
+// Roof and wall queries share a 700 m range above the local surface.
+// A pilot approaching a building in Hyesan can already be above 700 m.
+export const withinRoofRange = (y, surface) => y < 700 + Mx(0, surface);
+
 export function createAutoFly(coll, heightAt) {
   let dest = null, probeT = 0, obst = 0, land = 0, fixed = false;
   const hAt = (x, z) => { const h = heightAt?.(x, z); return Number.isFinite(h) ? h : 0; };

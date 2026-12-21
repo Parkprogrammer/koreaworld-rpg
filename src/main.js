@@ -18,7 +18,7 @@ import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { createWalking } from './walking.js';
-import { createAutoFly, FLY_MAX, capAt } from './autofly.js';
+import { createAutoFly, FLY_MAX, capAt, withinRoofRange } from './autofly.js';
 import { createFlightFx } from './flight-fx.js';
 import { createSuitUp } from './suit-up.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
@@ -614,9 +614,9 @@ function updateFly(dt) {
   st.flyVel.lerp(_fW, Mn(1, dt * 3));
   const pY = P.y; P.addScaledVector(st.flyVel, dt); velVec.copy(st.flyVel);
   // 바닥: 땅, 다리, 한강 수면(3.55m), 옥상. 내려가는 키(C)로 천천히 닿으면 그 자리에 착지(옥상 포함).
-  // Roof and wall checks share a ceiling. Some towers rise well above 200 m.
-  const nearSkyline = P.y < 700;
-  const wet = coverAt(P.x, P.z) === 3, g0 = surfaceAt(P.x, P.z, pY, 1.2), rf = nearSkyline ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
+  const wet = coverAt(P.x, P.z) === 3, g0 = surfaceAt(P.x, P.z, pY, 1.2);
+  const nearSkyline = withinRoofRange(P.y, g0);
+  const rf = nearSkyline ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
   const g = Mx(g0, wet ? 3.55 : g0, rf), hv0 = Mh(st.flyVel.x, st.flyVel.z);
   if (P.y < g + 1) {
     P.y = g + 1; if (st.flyVel.y < 0) st.flyVel.y = 0;
