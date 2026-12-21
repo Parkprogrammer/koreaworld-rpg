@@ -526,7 +526,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -554,6 +554,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
+      if(name==='north-rungna-water.js' && cell>0 && cell<=13 && painted)splashSigns++;
       if(name==='north-rungna-park.js' && cell>0 && cell<=15 && painted)rungnaSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
       if(name==='north-ryanggang-river.js' && cell>=8 && cell<=11 && painted)riverSigns++;
@@ -1817,6 +1818,60 @@ for(const p of heritage) {
         await crossSite(p,nearby,[[41.56,0],[54.232,1.98],[67.276,4.14],[79.381,6.12]].map(([r,h])=>[r*Math.sin(a),r*Math.cos(a)-16,h]));
       }
     }
+  }
+  if(p.key==='rungnaWater'){
+    assert.equal(p.finish,'rungnaWater');
+    assert.ok(splashSigns>=26);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=9000&&near<=115000,'Rungna water park mesh budget');
+    assert.ok(p.walks.length>=83);
+    // Feet must stop at the two basins and stay clear of the court posts.
+    for(const [u,v] of [[-13.4,.7],[34,.62],[-40,2],[24,6]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(nearby.push({x,z},.35,p.y+.5),'Open pool at '+[u,v]);
+    }
+    for(const x of [-48,-16,14,52]){
+      await crossSite(p,nearby,[[x,17,0],[x,28.73,-1.9]]);
+    }
+    for(const h of [[-39,37],[-24,39.3],[34,39.7],[46.75,42.4],[-3.2,39.2],[10.82,43.09]]){
+      const [x,z]=world(p,...h);
+      assert.ok(!nearby.push({x,z},.35,p.y-1.4),'Court barrier at '+h);
+    }
+    // The upper cantilever must not hide the lower lookout in third person.
+    // Sweep past both sides of the avatar and over the rails at eye height.
+    scene.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster();
+    const probe=(u,v,h)=>{
+      const [x,z]=world(p,u,v);
+      return new THREE.Vector3(x,p.y+h,z);
+    };
+    const eye=probe(50.21,6.12,9.5);
+    for(const h of [1.31,1.6,1.9])for(let i=-10;i<=10;i++){
+      const d=probe(43.29,6.12+i*.32,7.1+h).sub(eye);
+      ray.set(eye,d.clone().normalize());
+      ray.far=d.length()-.08;
+      assert.equal(ray.intersectObject(obj).length,0,'Sightline under diving board '+[h,i]);
+    }
+    for(const level of [4,6]){
+      const steps=[[53.71,9,0]],heights=[1.775,3.55,5.325,7.1,8.6,10.1];
+      for(let i=0;i<level;i++){
+        const z=i%2?6.12:.04,h=heights[i];
+        steps.push([i%2?51.65:53.71,z,h],[i%2?53.71:51.65,z,h]);
+      }
+      steps.push([43.12,6.12,heights[level-1]]);
+      await crossSite(p,nearby,steps);
+    }
+    await crossSite(p,nearby,[[47.47,3,0],[47.47,11,0]]);
+    // Turn on each rest, climb the alternating stairs and return below
+    // the launch platform. A simple roof or a single deck cannot pass both.
+    const rise=[[-35.67,-19,0]];
+    for(let i=0;i<8;i++){
+      const x=i%2?-33.33:-35.67,z=i%2?-21.21:-27.54;
+      rise.push([x,z,2*i+2],[i%2?-35.67:-33.33,z,2*i+2]);
+    }
+    rise.push([-29.74,-21.21,16],[-29.74,-28.06,16]);
+    await crossSite(p,nearby,rise);
+    await crossSite(p,nearby,[[-29.74,-18.5,0],[-29.74,-31.6,0]]);
   }
   if(p.key==='rungnaGate'){
     assert.equal(p.finish,'rungnaPark');
