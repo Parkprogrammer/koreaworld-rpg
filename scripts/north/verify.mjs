@@ -517,7 +517,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -541,6 +541,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
       if(name==='north-ryanggang-river.js' && cell>=8 && cell<=11 && painted)riverSigns++;
       if(name==='north-hyesan-station.js' && cell>=8 && cell<=11 && painted)hyesanSigns++;
       if(name==='north-general-hospital.js' && cell>=8 && cell<=11 && painted)wardSigns++;
@@ -1634,6 +1635,65 @@ for(const p of heritage) {
     for(const [a,b,h] of [[23.39,43.87,.51],[3.04,4.6,1.32],[-16.36,22.7,1.32]]){
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
+    }
+  }
+  if(p.pack==='hyesan-square'){
+    assert.equal(p.finish,'hyesanSquare');
+    assert.ok(squareSigns>=10);
+    assert.ok(details.has(p.key)&&p.estimated&&p.walks.length>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<3400&&near<72700,'Hyesan Square '+p.key+' '+far+' '+near);
+    function roof(x,z,h){
+      const [u,v]=world(p,x,z),top=nearby.roofAt(u,v,Infinity)-p.y;
+      assert.ok(withinRoofRange(p.y+top+1,p.y));
+      assert.ok(Math.abs(top-h)<.109,'Square roof '+[p.key,x,z,h,top]);
+    }
+    function solid(x,z,h=0){
+      const [u,v]=world(p,x,z);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+h+.53),'Square obstacle '+[p.key,x,z]);
+    }
+    if(p.key==='kwangjangStore'){
+      roof(-7.64,-.114,15.27);roof(23.8,.4,14.013);
+      solid(-11.88,10.08);solid(-21,10.721);
+      for(const [x,z,h] of [[28.913,76.247,.34],[34.456,74.191,.34],
+        [-32.423,64.33,1.09],[-27.008,63.921,1.09],[-21.365,64.394,1.09]]){
+        solid(x,z,h);
+        for(const dx of [-.74,.74])for(const dz of [-1.36,1.36]){
+          const [u,v]=world(p,x+dx,z+dz);
+          assert.ok(Math.abs((await groundAt(u,v))-p.y-h)<.072,'Parked wheels '+[x,z]);
+        }
+      }
+      for(const x of [-13.288,-10.468,-7.648,-4.828,-2.008]){
+        await crossSite(p,nearby,[[x,12.39,0],[x,9.362,.48]]);
+      }
+    }else if(p.key==='hyesanHall'){
+      roof(-10,-5.388,16.14);roof(11.72,13.877,11.063);roof(11.644,-14.962,10.738);
+      // Preserve the open inner ring, including the route under the wing.
+      for(const x of [10.53,11.719,12.76]){
+        const [u,v]=world(p,x,.585);
+        assert.ok(nearby.roofAt(u,v,Infinity)<p.y+.213);
+        await crossSite(p,nearby,[[x,27.945,0],[x,12.023,0],[x,-7.85,0]]);
+      }
+      solid(-8.493,23.573);solid(9.296,9.115);solid(8.092,-5.64);
+      for(const x of [-17.898,-14.136,-10.374,-6.612,-2.85]){
+        await crossSite(p,nearby,[[x,28.278,0],[x,22.378,1.106]]);
+      }
+    }else if(p.key==='hyesanOctagon'){
+      roof(0,0,20.8);roof(7.2,3.75,19.321);
+      for(const [x,z] of [[-14,4],[.31,-14.3],[14,-4.3],[3,14.1]])roof(x,z,13.284);
+      solid(-1,16.22);solid(18.011,-1.24);
+      for(const x of [-3.973,-1.112,1.756]){
+        await crossSite(p,nearby,[[x,22.59,0],[x,18.312,.616]]);
+        await crossSite(p,nearby,[[x+2.625,-22.592,0],[x+2.625,-18.35,.616]]);
+      }
+    }else{
+      assert.equal(p.key,'ryanggangLibrary');
+      roof(-31.75,-7.677,15.527);roof(-.3,9.38,15.64);roof(32.118,-5.218,15.527);
+      roof(-24.467,-14.61,11.958);roof(2.76,-2.01,12.945);
+      for(const x of [-5.552,-2.075,1.421,4.898])solid(x,13.957);
+      for(const x of [-3.819,-.327,3.165]){
+        await crossSite(p,nearby,[[x,17.051,0],[x,13.35,.735]]);
+      }
     }
   }
   if(p.pack==='ryanggang-river'){

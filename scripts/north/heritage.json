@@ -3078,5 +3078,29 @@
     "lat": 41.40350828, "lon": 128.17046141, "h": 25.12, "y": 688.55, "angle": -139.46, "city": "혜산시", "pack": "ryanggang-river",
     "finish": "ryanggangRiver", "near": 195, "view": [41.40411321,128.17078195,185.724,-0.197], "horizon": 1840,
     "clear": [[-23.84,29.22,55.55,29.46,688.55,11],[10.27,-11.36,94.26,32.84,688.55,11,-69.102]]
+  },
+  {
+    "key": "kwangjangStore", "id": "w425921362", "name": "광장백화점", "en": "Kwangjang Department Store",
+    "lat": 41.40338905, "lon": 128.1739899, "h": 15.27, "y": 691.62, "angle": -130.7, "city": "혜산시", "pack": "hyesan-square",
+    "finish": "hyesanSquare", "near": 211, "view": [41.40379427,128.17451912,225.357,-0.141], "horizon": 1745,
+    "clear": [[-3,63,119.7,81.43,692.35,17,0,-0.0124],[0.51,2.65,102.32,35.83,691.62,9],[31.63,76.851,28.55,34.71,691.96,12],[-26.746,66.41,40.166,28.919,692.71,14]]
+  },
+  {
+    "key": "hyesanHall", "id": "r6332801", "name": "혜산시문화회관", "en": "Hyesan City Cultural Hall",
+    "lat": 41.40489882, "lon": 128.17531326, "h": 16.14, "y": 695.32, "angle": 133.19, "city": "혜산시", "pack": "hyesan-square",
+    "finish": "hyesanSquare", "near": 211, "view": [41.4052069,128.17476414,118.039,-0.144], "horizon": 1745,
+    "clear": [[1.892,3.14,60.41,59.79,695.32,12]]
+  },
+  {
+    "key": "hyesanOctagon", "id": "w1027076267", "name": "혜산 광장의 팔각지붕 건물", "en": "Octagonal Roof by Hyesan Square",
+    "lat": 41.40412544, "lon": 128.17562953, "h": 20.8, "y": 699.14, "angle": 37.95, "city": "혜산시", "pack": "hyesan-square",
+    "finish": "hyesanSquare", "near": 211, "view": [41.40405194,128.17493319,82.816,-0.182], "horizon": 1745,
+    "clear": [[-0.524,0.413,49.68,62.83,699.14,21.1]]
+  },
+  {
+    "key": "ryanggangLibrary", "id": "w425915427", "name": "량강도과학기술도서관 (위치 추정)", "en": "Ryanggang Provincial Sci-Tech Library (approximate location)",
+    "lat": 41.40335885, "lon": 128.17867797, "h": 15.64, "y": 707.25, "angle": 40.57, "city": "혜산시", "pack": "hyesan-square",
+    "finish": "hyesanSquare", "near": 211, "view": [41.40295946,128.17824267,40.615,-0.133], "horizon": 1745,
+    "clear": [[-1.648,3.38,86.856,57.43,707.25,12],[-0.37,41.429,80.253,37.993,707.25,16]]
   }
 ]

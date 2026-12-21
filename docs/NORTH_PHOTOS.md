@@ -556,3 +556,18 @@ The [river elevation](https://www.dailynk.com/?p=198059) shows paired windows, a
 The 10 m Sentinel-2C tile from 18 September 2025 (52TDL) helps locate the roof areas but cannot resolve their profiles. The respective height matches in 3D-GloBFP are about 11, 12 and 25 m. We estimated the heights of the lower theatre eaves and stage tower separately at 13 and 24 m. The courtyard building's use is unknown. Hidden elevations, doors, stairs, posters, ticket window, seats, balconies, laundry and tree positions are interpretations. The signs and surfaces are original. There is no interior or performance schedule.
 
 The coarse water mask crossed parts of the river road. We graded the 10 m terrain grid along 2.7 km of the road and checked that water remains on the river side. Road levels are estimates based on neighbouring land samples. We estimated grass verges using the visible green strips along the river and the 20 m vegetation classification.
+
+<a id="hyesan-square"></a>
+### 혜산 광장과 도서관 / Hyesan Square and the library
+
+[2024년 6월에 촬영한 광장](https://www.dailynk.com/20240723-2/)에서 [광장백화점](https://www.openstreetmap.org/way/425921362)의 긴 지붕과 [모서리를 깎은 건물](https://www.openstreetmap.org/way/1027076267), 광장을 사이에 둔 극장의 위치를 대조했다. 한 시점에 모인 차량 수로 평소 교통량을 추정할 수 없다. 장면에는 정차한 화물차 두 대와 승용차 세 대만 그렸다. 차종과 배치, 진열대의 옷감과 그릇, 현관의 생김새는 창작이다.
+
+[혜산시문화회관](https://www.openstreetmap.org/relation/6332801)의 내부 경계를 따라 하늘이 보이는 마당을 냈다. 마당으로 통하는 길과 기둥, 강과 산을 그린 벽화는 추정이다. [팔각지붕 건물](https://www.openstreetmap.org/way/1027076267)은 쓰임과 이름이 확인되지 않았다. 3D-GloBFP가 제시하는 약 35 m는 사진으로 확인할 수 없어 모형 높이를 약 21 m로 추정했다. 백화점과 문화회관은 같은 자료의 약 15 m, 16 m를 참고했다. 2025년 9월 18일 Copernicus Sentinel-2C 52TDL 영상은 지붕과 주변 녹지를 가늠하는 데 썼다. 10 m 화소로는 개별 창이나 문이 보이지 않는다.
+
+[지도에 표시된 량강도 도서관](https://www.openstreetmap.org/way/425915427)에서 양쪽 날개와 가운데 나온 부분을 확인했다. [준공 기사에 함께 실린 사진 두 장](https://chosonsinbo.com/2025/10/17-355/)을 참고했다. 정면 사진에서 양 끝 세 칸과 안쪽 여덟 칸씩의 창, 중앙 유리벽과 금빛 원자 문양을, 현관 사진에서 기둥과 세 쌍의 문, 시설명을 확인했다. 준공 기사만으로 건물 주소를 특정할 수 없어 위치를 추정으로 표시했다. 지붕에는 시설명을 줄여 적었다. 건물 뒷면, 높이, 색과 계단 수는 추정이다. 사진을 게임에 싣지 않았다.
+
+The [June 2024 overhead image](https://www.dailynk.com/20240723-2/) helps locate the long department store and the clipped corners of the building across the square. It records a gathering on a particular day. Two parked lorries and three cars suggest the scale of the space. Their shapes and positions, the shop windows and their contents are original designs.
+
+The inner ring of the cultural hall follows OpenStreetMap. The covered passage, columns and landscape mural are interpretations. The use and name of the octagonal building remain unknown. We estimated its height at 21 m because the available views do not establish the 35 m suggested by 3D-GloBFP. The store and hall use that dataset's approximate heights of 15 and 16 m. The 10 m Sentinel-2C image from 18 September 2025 (52TDL) helps distinguish roof areas from vegetation.
+
+The library uses the provincial library footprint on OpenStreetMap. The facade photograph shows the three window bays at each end, eight in each recessed wing and an atom on the central glazing. The closer view shows the columns, three pairs of doors and the name above them. The photographs do not give a precise address. We marked the location as approximate and used a shortened facility name on the roof. Heights, reverse elevations, colours and step counts are estimates. No photographs are distributed.

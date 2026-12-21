@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 혜산 광장과 도서관 / Hyesan Square and the library
+
+`광장백화점`의 진열창에서 옷감과 그릇을 찾아보자. `혜산시문화회관`은 계단 오른쪽 벽화에서 옆 통로로 들어가면 안마당이 나온다. `혜산 광장의 팔각지붕 건물`은 위에서 보면 지붕의 층이 잘 보인다. 광장 동쪽 `량강도과학기술도서관 (위치 추정)`에는 문 세 쌍 위로 금빛 원자 문양이 걸려 있다. [자료와 추정 범위](NORTH_PHOTOS.md#hyesan-square)
+
+Look for fabric and bowls in the windows at `Kwangjang Department Store`. At `Hyesan City Cultural Hall`, follow the passage beside the mural to the open courtyard. Fly over `Octagonal Roof by Hyesan Square` for a view of the tiers. East of the square, look for a gold atom at `Ryanggang Provincial Sci-Tech Library (approximate location)`. [Photo notes](NORTH_PHOTOS.md#hyesan-square)
+
 ### 혜산의 극장과 강변 / Theatre and flats in Hyesan
 
 `량강도예술극장`의 계단을 올라 기둥 사이를 걸어 보자. 긴 의자 곁에 부채와 건반을 그린 공연 안내판이 서 있다. `혜산 극장 옆 안마당`에서 현관을 찾아보고 `혜산 압록강변 살림집`의 강 쪽 베란다와 뒤편 출입구를 돌아볼 수 있다. [사진에서 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#ryanggang-river)을 구분했다.
