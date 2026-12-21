@@ -12,7 +12,7 @@ export function sajik({root,tile,map,changed,graph,join}) {
   function cut(x,id) {
     if(!traced.has(id)) {
       const {points,p}=hd.line('B221AG06'+String(id).padStart(4,'0'));
-      assert.equal(p.kind,id===690?'502':'501');
+      assert.equal(p.kind,id===690 || id===692?'502':'501');
       traced.set(id,points);
     }
     const q=traced.get(id);
@@ -68,10 +68,26 @@ export function sajik({root,tile,map,changed,graph,join}) {
   fit(s[25],2336349396,16.8,[...D,...F]);
   fit(s[27],3796726407,13.2,[...G,-486.5,-1055.3,...E]);
   fit(w[190],762681704,13.2,[...E,...B]);
-  fit(w[191],2910054512,7,[...A,-503.1,-1044.2,-500.7,-1044.3]);
-  fit(s[28],4003263921,7,[-500.7,-1044.3,-498.7,-1045.9,-498.1,-1048.8,-498.1,-1052.7,-499.3,-1055]);
-  fit(w[192],4223600935,7,[-499.3,-1055,-501.3,-1056.5,...B]);
-  fit(w[193],1725440043,14,[...B,...C]);
+  // The westbound return crosses the B2 502 opening, well before
+  // the stop bar and the 501 pair. It runs entirely on the through
+  // pavement. A third strip would cut the white dashes as a junction.
+  const turn=hd.lanes(['A221AG060300'],1);
+  assert.equal(turn.length,12);
+  const part=(i,j)=>turn.slice(i,j).flatMap(([x,z])=>[dm(x),dm(z)]);
+  const {points:gap,p:mark}=hd.line('B221AG060692');
+  assert.equal(mark.kind,'502');
+  assert.ok(turn.slice(2,-2).every(([x])=>x>gap[0][0] && x<gap.at(-1)[0]));
+  const key=r=>paintKey(r.c,r.w,r.flags,r.pts);
+  const old=[w[191],s[28],w[192]].map(key);
+  if(old[0]!==paintKey(1,14,2,[...B,...C])) {
+    assert.ok([[2587072475,4003263921,4223600935],
+      [2910054512,583774355,3276420808],
+      [446407680,583774355,3276420808]].some(keys=>keys.every((v,i)=>v===old[i])),
+      'Unexpected Sajik-ro turn geometry');
+    w.splice(191,2);
+    s.splice(28,1);
+  }
+  fit(w[191],1725440043,14,[...B,...C]);
   // The two 501s are several metres apart west of lane 91. Carry
   // three eastbound lanes to the fork, and widen after the taper to
   // five lanes. Preserve the traffic graph id and both side streets.
@@ -81,21 +97,45 @@ export function sajik({root,tile,map,changed,graph,join}) {
     ...lane(-759),...lane(-745.9),...lane(-727.4),...lane(-712.2),...lane(-701.8),
     ...lane(-690,5),...lane(-680.8,4.4),-674.9,-1053.9,...arm,...forward.slice(0,2)]);
   const wide=[...forward,...A];
-  if(w.length===198)w.push({c:1,w:16.8,flags:2,pts:wide});
-  assert.equal(w.length,199);
-  fit(w[198],paintKey(1,16.8,2,wide),16.8,wide);
+  if(w.length===196)w.push({c:1,w:16.8,flags:2,pts:wide});
+  assert.equal(w.length,197);
+  fit(w[196],paintKey(1,16.8,2,wide),16.8,wide);
   fit(w[38],18262390,14,Array.from(w[38].pts,dm));
   fit(w[170],2404324840,14.8,[...offset([...west].reverse(),-7.2),-673.8,-1068.9]);
   fit(w[167],3191047475,5.2,[...arm,-671,-1050.4,-672.2,-1021.2,-673.6,-987.8]);
   fit(w[168],1495685836,2.6,[...forward.slice(2,4),-607,-1017.6,-619,-1016.7,-618.3,-992.4]);
-  fit(s[32],1592311757,11.8,[-328.7,-1032.6,...offset([...east].reverse(),-5.25),
+  fit(s[31],1592311757,11.8,[-328.7,-1032.6,...offset([...east].reverse(),-5.25),
     -442.5,-1045.8,-449.9,-1048,...G]);
-  fit(s[33],2295253375,15.4,[...F,-452,-1032.1,-439,-1031.3,...offset(east,7.05),-327.2,-1017.7]);
-  assert.ok(s[32].pts.some((x,i,a)=>x===-398.9 && a[i+1]===-1038.5));
+  fit(s[32],2295253375,15.4,[...F,-452,-1032.1,-439,-1031.3,...offset(east,7.05),-327.2,-1017.7]);
+  assert.ok(s[31].pts.some((x,i,a)=>x===-398.9 && a[i+1]===-1038.5));
   assert.ok(hypot(s[0].pts[0]+469.4,s[0].pts[1]+1022.7)<.01);
-  for(const [i,...roads] of [[302,w[38]],[356,w[166],w[198]],[357,w[170]],[358,s[16],w[184]],
-    [362,w[189],s[25]],[363,s[27],w[190]],[364,w[191],s[28],w[192]],
-    [365,w[193]],[366,s[32]],[367,s[33]]])graph(i,roads);
+  for(const [i,...roads] of [[302,w[38]],[356,w[166],w[196]],[357,w[170]],[358,s[16],w[184]],
+    [362,w[189],s[25]],[363,s[27],w[190]],
+    [365,w[191]],[366,s[31]],[367,s[32]]])graph(i,roads);
+  // Move the graph split only. The two through pavements already
+  // cover the full return. Their axes lie within 7 m of its endpoints.
+  const x=dm(turn[0][0]),X=dm(turn.at(-1)[0]);
+  const entry=[round(x),round(cut(x,690)[0]+7.9)];
+  const exit=[round(X),round(cut(X,692)[0]-6.2)];
+  const roads=map.mapRoads;
+  roads[356].splice(-2,2,...entry);
+  roads[362].splice(2,0,...entry);
+  roads[363].push(...exit);
+  roads[365].splice(2,2,...exit);
+  // The first 4 m set the left-turn tangent. A shorter chord looks
+  // straight to lane selection. Skip the penultimate sample sharing
+  // the exit's 4 m graph cell so the tight arc reaches its last point.
+  assert.equal(map.mapOW[364],'1');
+  assert.deepEqual(roads[364].slice(0,2),[1,18]);
+  roads[364]=[1,18,...part(0,1),...part(3,10),...part(11,12)];
+  // The 3.8 m lane width is an estimate. A2 300 meets 295,
+  // the third lane from the median, on the westbound road.
+  const target=hd.lanes(['A221AG060295'],3);
+  assert.ok(hypot(...turn.at(-1).map((v,i)=>v-target[0][i]))<.1);
+  map.mapW[364]=3.8;
+  changed.push(364);
+  (map.laneBounds??={})[364]=[1.9,1.9,1];
+  (map.laneRoutes??={})[364]=[[365,2]];
   for(const [i,r] of [[360,s[22]],[361,s[23]]]) {
     assert.equal(map.mapOW[i],'0');
     assert.deepEqual(map.mapRoads[i].slice(0,2),[1,18]);
