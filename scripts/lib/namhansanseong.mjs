@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-export function register({id,name,title,angle,x,z,dem,L,south,notes,stats,coll,plat,r=22,exclusionRadius=13,gu='경기 광주시'}){
+export function register({id,name,title,angle,x,z,dem,L,south,notes,stats,coll,plat,r=22,exclusionRadius=13,gu='경기 광주시',clear=[]}){
   const read=key=>JSON.parse(fs.readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta'),trees=read('data/landmark-tree-clear');
   const o=read('chunks/manifest').origin,lat=+(o.lat-z/o.kz).toFixed(7),lon=+(o.lon+x/o.kx).toFixed(7);
@@ -12,6 +12,12 @@ export function register({id,name,title,angle,x,z,dem,L,south,notes,stats,coll,p
   const comment='지방 랜드마크 '+name;
   const circle=[lat,lon,south?18:L+2,comment],j=trees.circles.findIndex(c=>c[3]===comment);
   if(j<0)trees.circles.push(circle);else trees.circles[j]=circle;
+  for(const distance of clear){
+    const label=comment+' '+distance+' m';
+    const row=[+(lat-distance*Math.cos(angle)/o.kz).toFixed(7),+(lon+distance*Math.sin(angle)/o.kx).toFixed(7),5,label];
+    const index=trees.circles.findIndex(c=>c[3]===label);
+    if(index<0)trees.circles.push(row);else trees.circles[index]=row;
+  }
   if(!read('i18n/en')[name]){
     const file='public/i18n/en.json';
     fs.writeFileSync(file,fs.readFileSync(file,'utf8').trimEnd().slice(0,-1).trimEnd()+',\n  '+JSON.stringify(name)+': '+JSON.stringify(title)+'\n}\n');
