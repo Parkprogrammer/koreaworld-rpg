@@ -19,6 +19,7 @@ import zlib
 from pathlib import Path
 
 from review import VIEWS, check_capture
+import visits
 
 PROJECT = Path(__file__).resolve().parents[1]
 UPROJECT = PROJECT / "KOOPWorld.uproject"
@@ -252,6 +253,12 @@ def check_pack(directory):
                 ensure(material in ("prop", "terrain", "road", "wall", "shop", "glass", "det", "water"), "Invalid surface")
                 name = "SM_1_" + material + ("_Both_" if part["twoSided"] else "_Front_") + digest[:24]
                 name += check_surface(directory, part, textures)
+                if "alpha" in part:
+                    alpha = part["alpha"]
+                    ensure(material == "prop" and ((alpha == "Blend" and not part["nanite"]) or
+                           (re.fullmatch(r"Mask(0|[1-9][0-9]{0,6})", alpha) and int(alpha[4:]) <= 1000000)),
+                           "Invalid opacity binding")
+                    name += "_" + alpha
                 ensure(re.fullmatch(r"[a-f0-9]{64}", digest) and part["name"] == name,
                        "Invalid geometry name")
                 path = directory / "Meshes" / (part["name"] + ".kwm")
@@ -287,6 +294,9 @@ def check_pack(directory):
             ensure(frame["schema"] == 1 and frame["world"] == data["world"] and frame["kst"]["hour"] == i / 2 and
                    frame["utcMs"] == d["samples"][0]["utcMs"] + 1800000*i, "Mismatched KST")
     print(f"River drift checked on {len(seams)} unique wet vertices")
+    if data.get("profile") == "atlas":
+        places = visits.validate(directory)
+        print(f"Atlas verified: {len(data['landmarks'])} sites and {len(places)} inspection scenes")
     print(f"Pack verified: {len(paths)} meshes, {len(textures)} PBR maps, {triangles} source faces, {len(poses)} placements, 96 time samples")
     return sorted(paths) + sorted(textures)
 
@@ -315,6 +325,15 @@ def check_reader(meshes):
         # Send only verified local names. A large pack can exceed Win32's command length.
         names = "\n".join(f.relative_to(root).as_posix() for f in meshes)
         subprocess.run([str(exe)], cwd=root, input=names, text=True, check=True)
+        places = visits.validate(root)
+        if places:
+            subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools/world.cpp"),
+                            "-o", str(exe)], check=True)
+            for entry in places.values():
+                for frame in entry["frames"].values():
+                    subprocess.run([str(exe), str(frame.resolve()), str(entry["geometry"].resolve())],
+                                   check=True, stdout=subprocess.PIPE)
+            print("C++ reader checked every regional frame and mesh")
 
 
 def metrics(values):
@@ -373,8 +392,10 @@ def bundle_results(views, report, csv, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review",
-                                           "benchmark", "package", "all", "evaluate"])
+    parser.add_argument("action", choices=["doctor", "editor", "verify", "build", "bake", "smoke", "play", "review",
+                                           "benchmark", "package", "all", "evaluate", "visit"])
+    parser.add_argument("--place", default="seoul")
+    parser.add_argument("--period", choices=["day","evening","night"], default="day")
     parser.add_argument("--engine", type=Path, help="Installed Unreal root containing Engine/")
     parser.add_argument("--scene", type=Path, default=INPUT)
     parser.add_argument("--profile", choices=["mini", "full"], default="mini" if SYSTEM == "Darwin" else "full")
@@ -386,6 +407,13 @@ def main():
     ensure([m["Type"] for m in config["Modules"]] == ["Runtime", "Editor"], "Incorrect module configuration")
     root = find_engine(args.engine) if args.action != "verify" else None
     version = engine_version(root) if root else None
+    if args.action == "editor":
+        ensure(root and TARGET and version[0] == 5 and version[1] >= 6,
+               "UE 5.6 or newer 5.x required. Set UE_ROOT to the folder containing Engine/.")
+        executable = engine_bin(root).with_name("UnrealEditor.exe" if TARGET == "Win64" else "UnrealEditor")
+        ensure(executable.is_file(), "Install the interactive editor to start a development session")
+        print(json.dumps({"exe": str(executable), "root": str(root), "version": version}))
+        return
     evaluate = args.action == "evaluate"
     if args.action == "doctor" or evaluate:
         print(json.dumps(diagnose(root, pack, args.profile), ensure_ascii=False, indent=2))
@@ -440,7 +468,7 @@ def main():
             *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
     if evaluate or args.action in ("all", "bake"):
         editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
-    if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package"):
+    if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package", "visit"):
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
         ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),
                "Run bake first for this revision")
@@ -451,6 +479,11 @@ def main():
         editor("smoke", "-game", "-KoopVerify", "-unattended", *preview)
     if args.action == "play":
         editor("play", "-game", *preview)
+    if args.action == "visit":
+        with tempfile.TemporaryDirectory(prefix="KOOP-Visit-") as folder:
+            visits.install(visits.validate(pack),args.place,args.period,Path(folder))
+            env.update(KOOP_LINK=folder,KOOP_RADIUS="0")
+            editor("play","-game","-KoopLink","-KoopInspect",*preview)
     language = "en" if args.english else "ko"
     captures = {}
     for lang in (["ko", "en"] if evaluate else [language] if args.action == "review" else []):
