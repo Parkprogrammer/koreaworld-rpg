@@ -621,3 +621,25 @@ Six untagged nearby buildings had automatic height estimates of about 46 to 116 
 The name comes from a [2014 account](https://chosonsinbo.com/2014/05/5421sk/). A [high view](https://chosonsinbo.com/2014/04/kcna_140421/) and photos of the [square](https://commons.wikimedia.org/?curid=141028428), [map](https://commons.wikimedia.org/?curid=141028429) and [dormitory](https://commons.wikimedia.org/?curid=141028425) suggest that the large building between the field and dormitory is the hall. The [mapped entrance](https://www.openstreetmap.org/way/506559808) is about 35 m wide. The projecting glass room, seven columns, blue map, long bands of windows and lookout follow the photos.
 
 The stage wall sits back from the mapped edge to leave a walkable service road beside the stands. Heights, glazing, door counts, signs, emblems, planting, flagpole counts and the back passage are estimates or original details. The group of figures in the square is represented by an original sculpture of bronze sails. The interiors are outside the model.
+
+<a id="rungna-park"></a>
+### 릉라인민유원지 정문과 릉라곱등어관 / Rungna gate and dolphinarium
+
+[2012년 정면](https://chosonsinbo.com/2012/07/pyongyang_120726-2/)과 [반대편 사진](https://chosonsinbo.com/2012/07/kcna_120725-5/)에 무지개 띠, 흰 아치 세 개, 원판 일곱 개와 돌고래 장식이 보인다. [다리 쪽](https://commons.wikimedia.org/?curid=141032559)과 [물놀이장 쪽](https://commons.wikimedia.org/?curid=141034260)에서 찍은 2019년 사진을 [도로 축](https://www.openstreetmap.org/way/205182842)에 맞췄다. 게임에서는 세 길이 지나는 자리에 기둥 사이를 비웠다. 기둥 간격, 높이, 화단과 차로별 기호는 추정이다. 그림은 교통 신호에 관여하지 않는다.
+
+[곱등어관의 윤곽](https://www.openstreetmap.org/way/231343451)과 서쪽 부속동, 진입로를 기준으로 잡았다. [외관 사진](https://www.spnews.co.kr/news/articleView.html?idxno=54356)에 보이는 흰 지붕이 앞에서 솟았다가 옆 유리벽 아래로 휘어 내려간다. [2012년 보도](https://chosonsinbo.com/2012/06/pyongyang_120612/)에 나오는 관람석은 1,460석이다. [실내 파노라마](https://dprk360.com/360/rungna_dolphinarium/)와 [수조 전경](https://chosonsinbo.com/2026/12/02-290/)을 보고 중앙 통로, 붉은 객석, 두 조종실과 세 화면, 천장 골조를 만들었다. 높이, 지붕 단면, 뒤쪽, 로비, 좌석 열 수와 계단 치수는 추정이다. 수조 위 조형과 벽화는 창작이며 공연과 보조 수조는 구현하지 않았다.
+
+[Opening photographs](https://chosonsinbo.com/2012/07/pyongyang_120726-2/) show three white arches, two curved rainbow bands, seven name discs and dolphin ornaments. The [bridge view](https://commons.wikimedia.org/?curid=141032559) and the [view across the water park](https://commons.wikimedia.org/?curid=141034260) place the gate on the mapped road. The spacing, height, planting and signs are estimates. The pictograms have no traffic logic.
+
+The [mapped building](https://www.openstreetmap.org/way/231343451) has a small western annex. The [exterior photograph](https://www.spnews.co.kr/news/articleView.html?idxno=54356) shows the white roof curling down over blue glass. A [2012 account](https://chosonsinbo.com/2012/06/pyongyang_120612/) gives 1,460 seats. The [panorama](https://dprk360.com/360/rungna_dolphinarium/) and [pool photograph](https://chosonsinbo.com/2026/12/02-290/) informed the passage, red seats, paired control rooms, three screens and roof trusses. Heights, sections, rear elevation, foyer and the division into twenty rows are estimates. The dolphins and murals are original still artwork. There is no show or access to the service pools.
+
+<a id="rungna-water"></a>
+### 릉라물놀이장 / Rungna Water Park
+
+[2012년 개장 보도](https://chosonsinbo.com/2012/07/pyongyang_120727-2/)가 물미끄럼대 네 개, 7m와 10m 조약대를 기록했다. [다리에서 본 모습](https://commons.wikimedia.org/?curid=141034260)과 [수로 아래](https://chosonsinbo.com/2012/07/kcna_120725-5/), [수조](https://chosonsinbo.com/2023/08/03-126/), [나선 수로](https://www.youngpioneertours.com/wp-content/uploads/2018/05/Rungna-Slide.jpg)에서 흰 굴곡, 푸른 관, 둥근 풀, 분수와 여러 색 천막을 확인했다. OpenStreetMap의 경계, 건물 세 채, 운동장 세 면을 기준으로 삼았다. Sentinel-2 51SYD의 2025년 9월 21일과 2026년 5월 14일 영상을 대조해 수조와 포장의 큰 구획을 잡았다. 10m 화소로 계단이나 수로의 폭을 읽을 수 없다.
+
+수면에서 잰 두 높이 외에는 추정이다. 출발대 16m, 미끄럼대의 굴곡과 회전 수, 작은 도약판, 풀 깊이를 나타내는 색, 계단과 탈의실 등 부속 건물의 용도와 외관, 장비와 표지를 새로 설계했다. 계단으로 두 탑에 오를 수 있다. 물놀이 기구는 탈 수 없고 수영과 다이빙도 지원하지 않는다. 가까운 분수의 물줄기는 동작 줄이기 설정을 따른다. 산책로는 게임용이며 방문객 통계가 없다.
+
+The opening report describes four slides and platforms 7 m and 10 m above the water. The linked views show white humps, blue tubes, a round inner pool, spray heads and striped shades. OpenStreetMap supplies the boundary, three footprints and three sports courts. Sentinel-2 tile 51SYD on 21 September 2025 and 14 May 2026 helps separate pool areas from paving. A 10 m pixel cannot resolve a stair or chute width.
+
+The 16 m launch deck, slide profiles and turns, lower boards, depth colours, stairs, uses and elevations of the ancillary buildings, equipment and signs are estimates. Walk up both towers. The slides are scenery and there is no swimming or diving action. Water on the nearby spray heads follows the reduced motion preference. The paths are for anonymous game visitors. There are no attendance estimates.
