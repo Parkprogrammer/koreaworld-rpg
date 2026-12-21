@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { Matrix4, MeshBasicMaterial, Raycaster, ShaderLib, Vector3 } from 'three';
+import { Matrix4, MeshBasicMaterial, OrthographicCamera, Raycaster, ShaderLib, Vector3 } from 'three';
 import { THREE, S, manifest, overviewBuf, createZeroHitch } from '../scripts/stream-test-world.mjs';
-import { treeInstances } from '../src/tree-shadows.js';
+import { attachTrees, detachTrees } from '../src/tile-presentation.js';
+import { SWAY_K, SWAY_MAX_MS } from '../src/tree-wind.js';
+import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { midTreeGeometry } from '../src/tree-distance.js';
 
 // Keep the old two open five-sided cones' budget. The stem and both
@@ -67,6 +69,54 @@ for (const height of [6.5, 18]) {
   }
 }
 pool.dispose();
+
+// One 500 m patch, four occupied corners and a clear line of sight
+// between them. The tile sphere overlaps every view in this test.
+const far = treeInstances(geometry, material, 4);
+far.treeSlot = 'farC';
+const forest = { im: far, hs: new Set() }, pack = treePacker([forest]);
+const patch = { p: forest, a: new Float32Array(4 * 16), b: [-250, 8, -250, 350], on: false };
+const view = new OrthographicCamera(-.01, .01, .01, -.01, .1, 900);
+function aim(x, y, z = 60) {
+  view.position.set(x, y, z);
+  view.updateMatrixWorld();
+  pack(view, true);
+}
+const trees = [[-436, -416], [-88, -440], [-401, -52], [-62, -80]];
+for (const [i, [x, z]] of trees.entries()) {
+  world.makeRotationY(i * .9).scale(new Vector3(18, 18, 18)).setPosition(x, 0, z);
+  world.toArray(patch.a, 16 * i);
+}
+attachTrees(patch);
+aim(-250, 8);
+assert.equal(far.count, 0, 'Empty strip through a sparse hillside');
+aim(-436, 8);
+assert.equal(far.count, trees.length);
+assert.equal(far.castShadow, false);
+assert.deepEqual(far.instanceMatrix.array, patch.a);
+const version = far.instanceMatrix.version;
+for (let i = 0; i < trees.length; i++) {
+  world.fromArray(patch.a, i * 16);
+  for (let j = 0; j < position.count; j++) {
+    p.fromBufferAttribute(position, j);
+    // Aim the narrow view through every vertex at both wind extremes.
+    const offset = 18 * SWAY_K * SWAY_MAX_MS ** 2 * Math.max(0, p.y - .3) ** 2;
+    p.applyMatrix4(world);
+    for (const dx of [-offset, offset]) {
+      aim(p.x + dx, p.y);
+      assert.equal(far.count, trees.length, 'Clipped a root or swaying branch');
+    }
+  }
+}
+assert.equal(far.instanceMatrix.version, version, 'Turning within one stand must not repack it');
+aim(-436, 8, -460);
+assert.equal(far.count, 0);
+aim(-436, 8);
+detachTrees(patch);
+pack(view, true);
+assert.equal(far.count, 0);
+assert.deepEqual(far.instanceMatrix.updateRanges, []);
+far.dispose();
 material.dispose();
 geometry.dispose();
 

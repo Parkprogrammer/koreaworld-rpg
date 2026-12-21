@@ -18,7 +18,7 @@ for (const path of ['src/environment.js', 'src/tree-distance.js', 'src/camera.js
 for (const path of ['src/streamer.js', 'src/facade-grid.js', 'src/zero-hitch.js', 'src/gpu-upload.js', 'src/chunk-worker.js', 'public/chunks/c_1_2.bin']) {
   assert.deepEqual(browserChecks([path]), { render: false, flight: true }, path);
 }
-for (const paths of [['src/main.js'], ['tests/perf-budget.mjs'], ['src/streamer.js', 'src/environment.js']]) {
+for (const paths of [['src/main.js'], ['src/tree-shadows.js'], ['tests/perf-budget.mjs'], ['src/streamer.js', 'src/environment.js']]) {
   assert.deepEqual(browserChecks(paths), { render: true, flight: true });
 }
 for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', 'public/i18n/en.json', 'public/korea/bs_1_2.json', 'src/ui/menu.css']) {
