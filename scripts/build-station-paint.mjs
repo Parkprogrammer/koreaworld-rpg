@@ -667,6 +667,18 @@ const square={maxWidth:20,dashZ:-682};
   entry.aprons=[busLane(0,34,36),busLane(1,61,62)];
   perimeter(surveyed(23200),surveyed(46713),surveyed(46716),surveyed([-77.7,-394.7]));
 }
+// Yeouinaru. The road is 3+1, with a double yellow off the pavement
+// axis. Keep both crossing pairs on the tile that owns the stop bars.
+{
+  const {bearing,west,east,south,bands}=
+    JSON.parse(fs.readFileSync(url('data/roads/yeouinaru-lines.json')));
+  const a=await tile(-9,8),b=await tile(-8,9);
+  for(const p of bands)a.surveyed(p,.18);
+  a.entry.through={...continuous(a.ch,a.hd,[59],west),bearing};
+  b.entry.through={...continuous(b.ch,b.hd,[2],east),bearing};
+  const {c,w,flags,pts}=a.ch.roads[56];
+  a.entry.undivided=undivided(a.ch,a.hd,56,[paintKey(c,w,flags,pts),...south]);
+}
 // Split carriageways east of Gangnam. The common station for all
 // divider dashes must survive a chunk boundary at an oblique angle.
 {
