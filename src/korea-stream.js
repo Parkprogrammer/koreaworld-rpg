@@ -7,6 +7,7 @@ import {
   RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
 import { regionPack } from './region-pack.js';
+import { crossedRoof } from './region-roofs.js';
 import { tileFiles } from './tile-files.js';
 import { crossingIndex, crossingSlot } from './crossing-data.js';
 import { nearDMZ } from './dmz-range.js';
@@ -239,6 +240,7 @@ export function decodeMVT(buf) {
   while (p < u8.length) {
     const t = vr(); if (t >>> 3 !== 3) { skip(t & 7); continue; }
     const lEnd = vr() + p, keys = [], vals = [], feats = []; let name = '', extent = 4096;
+    if (lEnd > u8.length) throw Error('Incomplete map layer');
     while (p < lEnd) {
       const lt = vr(), lf = lt >>> 3;
       if (lf === 1) name = str(vr()); else if (lf === 2) { const fe = vr() + p; feats.push([p, fe]); p = fe; }
@@ -595,9 +597,9 @@ function horizonCover({mat,x0,z0,nx,nz}) {
 export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
-  let kov = null, atlas = null, horizon = null, mvtTpl = null, tplP = null, gHex = 0, sCtx = null;
+  let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
   let hanokXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
-  const demC = new Map(), demI = new Map(), mvtC = new Map(), mvtI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), lcC = new Map(), lcI = new Map(), sgSet = new Set(), sgC = new Map(), sgI = new Map();
+  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
 
   const getCtx = () => sCtx ||= typeof OffscreenCanvas < 'u'
     ? new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })
@@ -639,9 +641,16 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
 
+  // Detail can arrive before the overview. Replay only the masks still
+  // visible when the distant terrain first appears.
+  const earlyMasks = new Set();
   function setTileMasked(tx, tz, masked) {
-    const h = horizon; if (!h) return;
-    const k = tx * 65536 + tz; if (masked === h.mT.has(k)) return;
+    const h = horizon, k = tx * 65536 + tz;
+    if (!h) {
+      if (scene) masked ? earlyMasks.add(k) : earlyMasks.delete(k);
+      return;
+    }
+    if (masked === h.mT.has(k)) return;
     masked ? h.mT.add(k) : h.mT.delete(k);
     const qi = Mf((tx * TERRAIN_TILE_SIZE + 500 - h.x0) / h.cell), qj = Mf((tz * TERRAIN_TILE_SIZE + 500 - h.z0) / h.cell);
     if (qi < 0 || qi >= h.qW || qj < 0 || qj >= h.qH) return;
@@ -717,14 +726,28 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     atlas = at;
     return at;
   });
-  const readyP = Promise.all([
-    fetch(assetUrl(KOREA_OVERVIEW_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
-    loadAtlas(),
-  ]).then(([ovBuf]) => {
-    if (ovBuf) {
-      southern = kov = decodeTerrainOverview(ovBuf);
-      horizon = buildHorizon(kov);
+  const overview = tileFiles(1, async (_, signal) => {
+    const r = await fetch(assetUrl(KOREA_OVERVIEW_URL), { signal });
+    if (!r.ok) throw Error('Missing terrain overview');
+    const buf = await r.arrayBuffer(), grid = decodeTerrainOverview(buf);
+    const { x0, z0, nx, nz, cell } = grid;
+    if (!Number.isFinite(x0 + z0) || nx < 2 || nz < 2 || cell !== 2 * TERRAIN_TILE_SIZE ||
+        buf.byteLength !== 20 + 3 * nx * nz) throw Error('Invalid terrain overview');
+    return grid;
+  });
+  function installOverview(grid) {
+    if (!grid || southern) return;
+    const base = north ? north.merge(grid) : grid;
+    const mesh = buildHorizon(base);
+    southern = grid; kov = base; horizon = mesh;
+    for (const key of earlyMasks) {
+      const tx = Mr(key / 65536);
+      setTileMasked(tx, key - tx * 65536, true);
     }
+    earlyMasks.clear();
+  }
+  const readyP = Promise.all([overview(), loadAtlas()]).then(([grid]) => {
+    installOverview(grid);
     return { kov, atlas };
   });
 
@@ -737,7 +760,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         toXZ, scene, land, lakeMat, loadHeritage:northPart,
         horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg
       }, {
-        southern, buildHorizon, onWorldChange, chC, chI, lakeC, setTileMasked,
+        get southern() { return southern; }, buildHorizon, onWorldChange, chC, chI, lakeC, setTileMasked,
         replace(provider,base,mesh) { north=provider; kov=base; horizon=mesh; }
       })).finally(() => { northPending = null; });
   }
@@ -779,36 +802,37 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     return regionPack(await new Response(stream).arrayBuffer(), buildings);
   });
   const buildingFiles = regionFiles(true), roadFiles = regionFiles(false);
+  const emptyMap = {};
   async function recovered(missing) {
     if (missing.atlas) return !!(atlas || await loadAtlas());
-    const [m, r] = await Promise.all([
-      missing.buildings && buildingFiles(missing.key),
-      missing.roads && roadFiles(missing.key),
-    ]);
-    return !!(m || r);
+    const reads = missing.vectors?.map(([files, key]) => files(key)) || [];
+    if (missing.buildings) reads.push(buildingFiles(missing.key));
+    if (missing.roads) reads.push(roadFiles(missing.key));
+    const results = await Promise.all(reads);
+    // Like an empty crossing slot, a confirmed empty map ends polling
+    // without replacing the visible roads or uploading identical geometry.
+    if (results.length && results.every(r => r === emptyMap)) return [];
+    return results.some(r => r && r !== emptyMap);
   }
-  // ESA WorldCover 2021 (CC BY 4.0) land cover baked to 16 km tiles at 40 m (scripts/build-korea-landcover.py), 255 = no data
-  const getLc = (gx, gz) => {
-    const mk = `${gx}_${gz}`;
-    return !lcSet.has(mk) ? Promise.resolve(null) : cached(lcC, lcI, mk, async () => {
-      try {
-        const r = await fetchR(assetUrl(`korea/lc_${mk}.bin`), null, 240); if (!r.ok) return r.status === 404 ? lruS(lcC, mk, null, 12) : null;
-        const u8 = new Uint8Array(await new Response(new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        return u8.length >= 8 && new DataView(u8.buffer).getUint32(0, true) === 0x434c4b53 ? lruS(lcC, mk, { gx, gz, n: u8[4] | u8[5] << 8, cell: u8[6] | u8[7] << 8, u8 }, 12) : null;
-      } catch { return null; }
-    });
-  };
-  // School and pitch ground classes read from Sentinel-2 (scripts/build-korea-school-grounds.py): 16 km tiles, 10 m points, 0 = none
-  const getSg = (gx, gz) => {
-    const mk = `${gx}_${gz}`;
-    return !sgSet.has(mk) ? Promise.resolve(null) : cached(sgC, sgI, mk, async () => {
-      try {
-        const r = await fetchR(assetUrl(`korea/sg_${mk}.bin`), null, 240); if (!r.ok) return r.status === 404 ? lruS(sgC, mk, null, 6) : null;
-        const u8 = new Uint8Array(await new Response(new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        return u8.length >= 8 && new DataView(u8.buffer).getUint32(0, true) === 0x47534b53 ? lruS(sgC, mk, { gx, gz, n: u8[4] | u8[5] << 8, u8 }, 6) : null;
-      } catch { return null; }
-    });
-  };
+  // The atlas lists every expected 16 km tile. An unlisted cell is
+  // empty, but a 404 on a listed file can be a temporarily stale mirror.
+  // ESA WorldCover 2021 (CC BY 4.0) has 40 m cells and an optional sea
+  // bitmap (build-korea-landcover.py, build-korea-sea.mjs). Sentinel-2
+  // school and pitch classes use 10 m cells (build-korea-school-grounds.py).
+  const groundFiles = school => tileFiles(school ? 6 : 12, async (mk, signal) => {
+    const file = school ? `korea/sg_${mk}.bin` : `korea/lc_${mk}.bin`;
+    const r = await fetchR(assetUrl(file), signal, 240);
+    if (!r.ok) throw Error('Missing ground map');
+    const stream = new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const u8 = new Uint8Array(await new Response(stream).arrayBuffer()), dv = new DataView(u8.buffer);
+    const n = school ? 1600 : 400, cell = school ? 10 : 40, size = 8 + n * n;
+    if ((u8.length !== size && (school || u8.length !== size + n * n / 8)) ||
+        dv.getUint32(0, true) !== (school ? 0x47534b53 : 0x434c4b53) ||
+        dv.getUint16(4, true) !== n || dv.getUint16(6, true) !== cell) throw Error('Invalid ground map');
+    const [gx, gz] = mk.split('_').map(Number);
+    return { gx, gz, n, cell, u8 };
+  });
+  const coverFiles = groundFiles(false), schoolFiles = groundFiles(true);
   // National mid-block crossings are loaded with their 16 km road macro only when a regional chunk needs them.
   const crossingPack = tileFiles(18, async (key, signal) => {
     const r = await fetchR(assetUrl(`korea/xw_${key}.bin`), signal, 240);
@@ -830,11 +854,15 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // [BLDG-B] tile roads along OSM ways closed to motor vehicles become pedestrian ways (PED_WAYS above)
   let pedF = null;
   const pedR = r => (pedF ||= pedWay(O))(r);
-  const readRoadSlot = async (tx, tz) => {
+  const readRoadSlot = async (tx, tz, missing) => {
     await readyP;
     const key = `${tx >> 5}_${tz >> 5}`;
-    const m = north?.owns(tx, tz) ? await north.macro('r', tx, tz) : rSet.has(key) && await roadFiles(key);
-    if (!m) return null;
+    const kp = north?.owns(tx, tz);
+    const m = kp ? await north.macro('r', tx, tz) : rSet.has(key) && await roadFiles(key);
+    if (!m) {
+      if (!kp && rSet.has(key)) missing?.(roadFiles, key);
+      return null;
+    }
     await kBrk(); // a macro tile resolves every slot read waiting on it in one task
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     // A loaded empty cell is still authoritative. The coarse atlas is
@@ -849,11 +877,14 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     return out.flatMap(pedR);
   };
-  const readSlot = async (tx, tz) => {
+  const readSlot = async (tx, tz, missing) => {
     await readyP;
     const kp = north?.owns(tx, tz), key = `${tx >> 5}_${tz >> 5}`;
     const m = kp ? await north.macro('m', tx, tz) : mSet.has(key) && await buildingFiles(key);
-    if (!m) return undefined;
+    if (!m) {
+      if (!kp && mSet.has(key)) missing?.(buildingFiles, key);
+      return undefined;
+    }
     await kBrk();
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
@@ -878,7 +909,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
         cx /= nv; cz /= nv;
       }
-      blds[k] = { h, k: kd, hEst: hd >> 12 & 1, flags, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
+      blds[k] = { h, k: kd, hEst: hd >> 12 & 1, flags, outline: !kp && nv >= 4, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
     }
     const ns = o < o1 ? u8[o++] : 0, signs = [];
     for (let k = 0; k < ns && o + 6 <= o1; k++) {
@@ -900,12 +931,25 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // after the retry) is not cached, but the tile built on the overview was, and it stayed flat for the whole visit. Each tile built while
   // a DEM tile it needed failed is recorded here (where DEM can be read at all: a 2D canvas, createImageBitmap and the tile URL); the
   // streamer treats it as a fast tile and builds it again after DEM_RETRY_MS (doubling per miss, up to DEM_RETRY_MAX), clean builds clear it.
-  // 404 tiles (cached null: no data there) are not misses.
+  // A DEM 404 means no elevation there. Locally listed ground files
+  // have their own retry clocks. If both fail, respect the DEM delay.
   const demMiss = new Map(), demCanRead = () => !!urls[1] && typeof createImageBitmap !== 'undefined' && !!getCtx();
-  // Baked DEM patches around named hills (src/dem-patches.js): fetched once, when a tile misses its DEM a second time in a row
-  let dpP = null;
-  const demPatches = () => dpP ||= fetch(assetUrl(DEM_PATCHES_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).then(decodeDemPatches).catch(() => []);
-  const demWait = (tx, tz) => { const m = demMiss.get(`${tx},${tz}`); return !!m && Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1)); };
+  // Share the local hill samples after a second DEM miss. A bad download
+  // can recover on a later retry even when the online DEM is still down.
+  const demPatches = tileFiles(1, async (_, signal) => {
+    const r = await fetch(assetUrl(DEM_PATCHES_URL), { signal });
+    if (!r.ok) throw Error('Missing hill samples');
+    const samples = decodeDemPatches(await r.arrayBuffer());
+    if (!samples.length) throw Error('Incomplete hill samples');
+    return samples;
+  });
+  const demWait = (tx, tz) => {
+    const m = demMiss.get(`${tx},${tz}`);
+    if (!m || (m.overview && southern) || (m.catalogue && atlas)) return false;
+    if (!m.n) return (!m.overview || overview.waiting()) && (!m.catalogue || loadAtlas.waiting()) &&
+      !m.layers?.some(([files, name]) => !files.waiting(name));
+    return Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1));
+  };
   const getH16 = (z, mx, my, sig) => cached(demC, demI, `${z}/${mx}/${my}`, async () => {
     try {
       const ctx = getCtx(); if (!ctx || typeof createImageBitmap > 'u' || !urls[1]) return null;
@@ -928,15 +972,28 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     return (g(x0, y0) * (1 - u) + g(x1, y0) * u) * (1 - v) + (g(x0, y1) * (1 - u) + g(x1, y1) * u) * v;
   };
 
-  // [BLDG-B] nameRev: count of loaded tiles that brought road names; src/traffic/index.js re-picks the regional signal plates when it
-  // changes (a plate placed before its tile loaded stayed hidden: gpu-a shots-1213-x, 0 OSM-named plates in the browser)
-  let nameRev = 0;
-  const getMvt = (mx, my, sig) => cached(mvtC, mvtI, `${mx}_${my}`, async () => {
-    try {
-      const tpl = mvtTpl || await (tplP ||= urls[0] ? fetch(urls[0]).then(r => (r.ok ? r.json() : null)).then(j => (mvtTpl = j?.tiles?.[0] || null)).catch(() => null) : null);
-      if (!tpl) return null;
-      const res = await fetchR(tpl.replace('{z}', 14).replace('{x}', mx).replace('{y}', my), sig, 250);
-      if (!res.ok) return res.status === 404 ? lruS(mvtC, `${mx}_${my}`, null, 64) : null;
+  const vectorMap = vectorSource();
+  function vectorSource() {
+    // [BLDG-B] nameRev: count of loaded tiles that brought road names; src/traffic/index.js re-picks the regional signal plates when it
+    // changes (a plate placed before its tile loaded stayed hidden: gpu-a shots-1213-x, 0 OSM-named plates in the browser)
+    let nameRev = 0;
+    // Share the catalogue and each z14 request. A missing endpoint (404)
+    // has no features here. A failed download must not settle the cache.
+    const template = tileFiles(1, async (_, signal) => {
+      const res = await fetch(urls[0], { signal });
+      if (res.status === 404) return emptyMap;
+      if (!res.ok) throw Error('Map catalogue unavailable');
+      const { tiles } = await res.json();
+      const tpl = Array.isArray(tiles) && tiles.find(t =>
+        typeof t === 'string' && t.includes('{z}') && t.includes('{x}') && t.includes('{y}'));
+      if (!tpl) throw Error('Missing map address');
+      return tpl;
+    });
+    const vectors = tileFiles(56, async (key, signal) => {
+      const [mx, my] = key.split('_').map(Number), tpl = template.peek();
+      const res = await fetchR(tpl.replace('{z}', 14).replace('{x}', mx).replace('{y}', my), signal, 250);
+      if (res.status === 404 || res.status === 204) return emptyMap;
+      if (!res.ok) throw Error('Map tile unavailable');
       const rd = decodeMVT(await res.arrayBuffer()), C = atlas?.cfg || {}, K = C.k;
       const proj = (r, ext, cl) => {
         const n = r.length - (cl && r.length >= 4 && r[0] === r.at(-2) && r[1] === r.at(-1) ? 2 : 0); if (n < (cl ? 6 : 4)) return null;
@@ -1000,34 +1057,96 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       if (n0.length) nameRev++;
       const tx0 = (t2lo(mx, 14) - O.lon) * O.kx, tx1 = (t2lo(mx + 1, 14) - O.lon) * O.kx;
       const tz0 = -(t2la(my, 14) - O.lat) * O.kz, tz1 = -(t2la(my + 1, 14) - O.lat) * O.kz;
-      return lruS(mvtC, `${mx}_${my}`, { x0: Mn(tx0, tx1), x1: Mx(tx0, tx1), z0: Mn(tz0, tz1), z1: Mx(tz0, tz1), r: r0, b: b0, w: w0, ww: ww0, z: z0, p: p0, n: n0 }, 56);
-    } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
-  });
-  const mvtBox = (x0, z0, x1, z1, sig) => Promise.all(tileLoop(x0, z0, x1, z1, 14, (mx, my) => getMvt(mx, my, sig))).then(a => a.filter(Boolean));
+      return { x0: Mn(tx0, tx1), x1: Mx(tx0, tx1), z0: Mn(tz0, tz1), z1: Mx(tz0, tz1), r: r0, b: b0, w: w0, ww: ww0, z: z0, p: p0, n: n0 };
+    });
+
+    // Remember which tiles the view needs even when the first request
+    // for the catalogue fails. Its return alone does not change the scene.
+    async function retry(key) {
+      const tpl = await template();
+      return !tpl || tpl === emptyMap ? tpl : vectors(key);
+    }
+    retry.waiting = key => template.waiting() || vectors.waiting(key);
+
+    async function box(x0, z0, x1, z1, missing, sig) {
+      if (!urls[0]) return [];
+      const tpl = await template();
+      sig?.throwIfAborted();
+      if (tpl === emptyMap) return [];
+      const tiles = await Promise.all(tileLoop(x0, z0, x1, z1, 14, async (mx, my) => {
+        const key = `${mx}_${my}`, data = tpl && await vectors(key);
+        if (!data) missing(retry, key);
+        return data;
+      }));
+      return tiles.filter(tile => tile && tile !== emptyMap);
+    }
+    return { box, peek: vectors.peek, get nameRev() { return nameRev; } };
+  }
+
+  // Cancelling one view releases its caller, not a shared download
+  // or a chunk that may also be loading signs for the next view.
+  async function waitForMap(sig, read) {
+    if (!sig) return read();
+    sig.throwIfAborted();
+    let abort;
+    const cancelled = new Promise((_, reject) => {
+      abort = () => reject(sig.reason);
+      sig.addEventListener('abort', abort, { once: true });
+    });
+    try { return await Promise.race([read(), cancelled]); }
+    finally { sig.removeEventListener('abort', abort); }
+  }
 
   async function buildTerrain(tx, tz, sig, fast = false) {
     await readyP;
+    // The catalogue supplies the elevation URL, land cover and hill pads.
+    // A first build without those inputs cannot be a final terrain tile.
+    if (!southern || !atlas) {
+      const [grid] = await Promise.all([
+        !southern && overview(),
+        !atlas && !north?.terrainAt(tx, tz) && loadAtlas(),
+      ]);
+      installOverview(grid);
+    }
+    const key = `${tx},${tz}`, noGrid = !southern;
     const n = 105, cell = 10, halo = 2, x0 = tx * TERRAIN_TILE_SIZE - 20, z0 = tz * TERRAIN_TILE_SIZE - 20, x1 = x0 + 1040, z1 = z0 + 1040, zm = fast ? 12 : 14;
     if (north?.terrainAt(tx, tz)) {
       const owner = north, { heights, cover, lake } = await owner.terrain(tx, tz);
       if (owner !== north) throw new DOMException('Region changed', 'AbortError');
-      lruS(lakeC, `${tx},${tz}`, lake, 128);
+      if (noGrid) demMiss.set(key, { overview: true, n: 0 }); else demMiss.delete(key);
+      lruS(lakeC, key, lake, 128);
       return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
     }
+    const noAtlas = !atlas;
     const land = !fast && hasLandChunk(tx * 2, tz * 2);
     // WorldCover sea fallback (no map tiles: offline, blocked, or a fast tile, which never reads them) and its no-DEM shore easing run on
     // fast tiles too: without them a fast tile drew a lagoon or harbour as paved land 1.7 m up while the full tile drew sea at 0, a grey
     // slab over teal water until the upgrade landed (Sokcho Cheongcho channel, gpu-a shots-1214-p 2)
     const seaFb = land || fast && hasLandChunk(tx * 2, tz * 2);
+    // Include the neighbouring files used by the shoreline and river
+    // passes. A gap in either pass can change the final height or cover.
+    let layers;
+    function missing(files, name) {
+      // Up to sixteen building or road slots can share one map file.
+      if (!layers?.some(([f, k]) => f === files && k === name)) (layers ??= []).push([files, name]);
+    }
+    async function layer(set, files, gx, gz) {
+      const name = `${gx}_${gz}`;
+      if (!set.has(name)) return null;
+      const data = await files(name);
+      if (!data) missing(files, name);
+      return data;
+    }
+    const getLc = (gx, gz) => layer(lcSet, coverFiles, gx, gz);
     const LM = 16e3, lcs = [];
     for (let gz = Mf((z0 - 80) / LM); gz <= Mf((z1 + 80) / LM); gz++) for (let gx = Mf((x0 - 80) / LM); gx <= Mf((x1 + 80) / LM); gx++) lcs.push(getLc(gx, gz));
-    const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(getSg(gx, gz));
+    const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(layer(sgSet, schoolFiles, gx, gz));
     const [dEnt, mvts, sks, rSlots, lcT, sgT] = await Promise.all([
       // DEM box widened by the bump filter's margin (BUMP_M), so the filter sees the same samples on every tile
       Promise.all(tileLoop(x0 - BUMP_M, z0 - BUMP_M, x1 + BUMP_M, z1 + BUMP_M, zm, (mx, my) => getH16(zm, mx, my, sig).then(v => [`${mx}_${my}`, v]))),
-      land ? mvtBox(x0, z0, x1, z1, sig) : [],
-      land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readSlot(tx * 2 + a, tz * 2 + b))) : [],
-      land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readRoadSlot(tx * 2 + a, tz * 2 + b))) : [],
+      land ? waitForMap(sig, () => vectorMap.box(x0, z0, x1, z1, missing, sig)) : [],
+      land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readSlot(tx * 2 + a, tz * 2 + b, missing))) : [],
+      land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readRoadSlot(tx * 2 + a, tz * 2 + b, missing))) : [],
       Promise.all(lcs),
       Promise.all(sgs),
     ]);
@@ -1067,9 +1186,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     };
     const hasL = new Uint8Array(n * n), lcW = new Uint8Array(n * n);
     // a tile that already missed its DEM (blocked network, not one failed request: that usually recovers on the DEM_RETRY_MS rebuild)
-    const missedBefore = demMiss.has(`${tx},${tz}`);
-    { const mk = `${tx},${tz}`, miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
-      if (miss) demMiss.set(mk, { t: Date.now(), n: (demMiss.get(mk)?.n || 0) + 1 }); else demMiss.delete(mk); }
+    const missedBefore = demMiss.get(key)?.n || 0;
+    const miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
     const dMap = new Map(dEnt.filter(([, v]) => v)), heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
     // No DEM sample on a tile that missed before: a baked hill patch where there is one (feathered into the overview at its edge), else the overview
     const pats = missedBefore && dEnt.some(([, v]) => !v) ? await demPatches() : null;
@@ -1395,7 +1513,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       ring=[];
       for (let b=-1;b<=2;b++) for (let a=-1;a<=2;a++)
         if (a<0 || a>1 || b<0 || b>1) ring.push([tx*2+a,tz*2+b]);
-      rSlots.push(...await Promise.all(ring.map(([a,b])=>readRoadSlot(a,b))));
+      rSlots.push(...await Promise.all(ring.map(([a,b])=>readRoadSlot(a,b,missing))));
     }
     if (lcRiv.includes(1) || land && heights.some((h,i)=>h<4.5 && !inlandW[i] && !seaDem[i])) await includeEdges();
     for (const rs of rSlots) if (rs) for (const r of rs) {
@@ -1428,7 +1546,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     await brk();
     // Building footprints on the far side also protect the river bank.
     if (lcRiv.includes(1)) {
-      const bb=await Promise.all(ring.map(([a,b])=>readSlot(a,b)));
+      const bb=await Promise.all(ring.map(([a,b])=>readSlot(a,b,missing)));
       const dry = q => { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; };
       for (const sk of bb) if (sk) for (const b of sk.blds) {
         if (b.x1 + 6 < x0 || b.x0 - 6 > x1 || b.z1 + 6 < z0 || b.z0 - 6 > z1) continue;
@@ -1504,6 +1622,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     await brk();
     terracePads(tx, tz, heights, cover, noDem, atlas?.cfg?.pads || []);
+    if (miss || noGrid || noAtlas || layers) demMiss.set(key, {
+      t: Date.now(), n: miss ? missedBefore + 1 : 0, overview: noGrid, catalogue: noAtlas, layers,
+    });
+    else demMiss.delete(key);
     return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
   }
 
@@ -1514,10 +1636,28 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     // Share the provisional result with neighbours and signs. The file
     // cache owns the retry clock. A neighbour can recover a file first.
     if (gap && (gap.atlas && !loadAtlas.waiting() || gap.buildings && !buildingFiles.waiting(gap.key) ||
-        gap.roads && !roadFiles.waiting(gap.key))) chC.delete(key);
-    return cached(chC, chI, key, () => assembleRegion(tx, tz, sig));
+        gap.roads && !roadFiles.waiting(gap.key) ||
+        gap.vectors?.some(([files, name]) => !files.waiting(name)))) chC.delete(key);
+    return waitForMap(sig, () => cached(chC, chI, key, () => assembleRegion(tx, tz)));
   };
-  async function assembleRegion(tx, tz, sig) {
+  // Only the final ordering matches the worker. This includes culling,
+  // the building cap and any Seoul buildings before a border addition.
+  // Keep replacement triangles tied to the same buffer across retries.
+  const roofCaps = new WeakMap(), roofRings = [];
+  function encodeRegion(tx, tz, buildings, roads) {
+    const raw = encodeChunk(tx, tz, buildings, roads);
+    let caps;
+    for (let i=0; i<buildings.length; i++) {
+      const b = buildings[i];
+      if (!b.outline) continue;
+      const roof = crossedRoof(b.pts, pip, roofRings);
+      if (roof) (caps ??= {})[i] = roof;
+    }
+    if (caps) roofCaps.set(raw, caps);
+    return raw;
+  }
+
+  async function assembleRegion(tx, tz) {
     await readyP;
     const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, cx1 = cx0 + CHUNK_SIZE, cz1 = cz0 + CHUNK_SIZE;
     const owner = north;
@@ -1529,7 +1669,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     if (!atlas) await loadAtlas();
     const needsAtlas = !atlas, key = `${tx >> 5}_${tz >> 5}`;
-    const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
+    let gaps;
+    const missing = (files, name) => (gaps ??= []).push([files, name]);
+    const [mvts, sk, rSlot] = await Promise.all([
+      vectorMap.box(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, missing),
+      readSlot(tx, tz), readRoadSlot(tx, tz),
+    ]);
     await kBrk();
     // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
     const brk = kBrk;
@@ -1589,7 +1734,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       await brk();
       if (hitsRoad(b, 2, 1)) continue;
       markB(b.cx, b.cz);
-      bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
+      bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, outline: b.outline, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
     }
     const zP = []; for (const m of mvts) for (const z of m.z) if (ovl(z, cx0, cz0, cx1, cz1) && z.zk >= 3) zP.push(z);
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
@@ -1671,10 +1816,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     // Never retain a temporary MVT or overview substitute as the final
     // source for a listed cell. A successfully decoded empty slot is final.
-    const result = { raw: encodeChunk(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
+    const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
     const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
-    if (needsAtlas || noBuildings || noRoads)
-      result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads };
+    if (needsAtlas || noBuildings || noRoads || gaps)
+      result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads, vectors: gaps };
     return lruS(chC, `${tx},${tz}`, result, 96);
   }
 
@@ -1695,7 +1840,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const blds = slot?.blds.filter(b => !detectSeoulDistrictStrict(...toLL(b.cx, b.cz)));
     if (!blds?.length) return raw.slice(0);
     const ch = decodeChunk(raw);
-    return encodeChunk(tx, tz, [...ch.buildings, ...blds], ch.roads);
+    return encodeRegion(tx, tz, [...ch.buildings, ...blds], ch.roads);
   };
 
   // [BLDG-B] roadNamesAt(x, z): the OSM road names of the loaded z14 vector tile under (x, z), in the form src/traffic/road-names.js
@@ -1703,7 +1848,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // null while that tile is not loaded (the regional chunks fetch it before they are built). Built once per tile
   const RN_CELL = 64;
   function roadNamesAt(x, z) {
-    const [la, lo] = toLL(x, z), m = mvtC.get(`${Mf(l2x(lo, 14))}_${Mf(l2y(la, 14))}`);
+    const [la, lo] = toLL(x, z), m = vectorMap.peek(`${Mf(l2x(lo, 14))}_${Mf(l2y(la, 14))}`);
     if (!m?.n) return null;
     if (m.rn) return m.rn;
     const names = [], ix = new Map(), segs = [], grid = new Map();
@@ -1734,9 +1879,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
-    buildTerrain, buildChunk, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
+    buildTerrain, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
-    roadNamesAt, get nameRev() { return nameRev; },
+    roadNamesAt, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };

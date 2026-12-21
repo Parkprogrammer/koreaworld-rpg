@@ -5,6 +5,7 @@
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -40,13 +41,25 @@ struct FLayer
     EMaterialSamplerType Sampler;
 };
 
-inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const TMap<FString, FLayer>& Layers)
+inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const TMap<FString, FLayer>& Layers,
+    const FString& Alpha)
 {
     M->PreEditChange(nullptr);
     M->SetShadingModel(MSM_DefaultLit);
     M->TwoSided = DoubleSided;
     M->bUsedWithInstancedStaticMeshes = true;
-    M->bUsedWithNanite = true;
+    const bool bBlend = Alpha == TEXT("Blend");
+    M->bUsedWithNanite = !bBlend;
+    if (bBlend)
+    {
+        M->BlendMode = BLEND_Translucent;
+        M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+    }
+    else if (Alpha.StartsWith(TEXT("Mask")))
+    {
+        M->BlendMode = BLEND_Masked;
+        M->OpacityMaskClipValue = FCString::Atoi(*Alpha.Mid(4)) / 1000000.f;
+    }
     auto* Data = M->GetEditorOnlyData();
     auto Param = [M](const TCHAR* Key, float Default, int32 Y)
     {
@@ -57,12 +70,25 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         return S;
     };
     auto* Base = Node<UMaterialExpressionVertexColor>(M, -850, -750);
+    UMaterialExpressionMultiply* Opacity = nullptr;
+    if (!Alpha.IsEmpty())
+    {
+        // Vertex alpha includes the glTF baseColorFactor. The alpha
+        // channel of the colour texture is linear even when RGB is sRGB.
+        Opacity = Node<UMaterialExpressionMultiply>(M,-350,-1220);
+        Opacity->A.Connect(4,Base);
+        Opacity->ConstB = 1.f;
+        if (bBlend) Data->Opacity.Connect(0,Opacity);
+        else Data->OpacityMask.Connect(0,Opacity);
+    }
     auto* Position = Node<UMaterialExpressionWorldPosition>(M, -850, -600);
     auto* UV = Node<UMaterialExpressionTextureCoordinate>(M, -850, -450);
     auto* Tag = Node<UMaterialExpressionTextureCoordinate>(M, -850, -300);
     Tag->CoordinateIndex = 1;
     auto* Clock = Node<UMaterialExpressionTime>(M, -850, -150);
     auto* Night = Param(TEXT("Night"), 0, 0);
+    auto* Rain = Param(TEXT("Wetness"), 0, 1730);
+    auto* Snow = Param(TEXT("SnowCover"), 0, 1890);
     auto* Roughness = Param(TEXT("SurfaceRoughness"), .83f, 230);
     auto* Metallic = Param(TEXT("SurfaceMetal"), 0, 410);
     UMaterialExpressionCustom* Glow = nullptr;
@@ -82,9 +108,16 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         Input(E, TEXT("RoadTag"), Tag);
         Input(E, TEXT("SecondsInScene"), Clock);
         Input(E, TEXT("NightAmount"), Night);
+        Input(E, TEXT("Wetness"), Rain);
+        Input(E, TEXT("SnowCover"), Snow);
         return E;
     };
-    if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
+    if (Style == TEXT("portrait1"))
+    {
+        Data->BaseColor.Connect(0, Base);
+        Data->Roughness.Connect(4, Base);
+    }
+    else if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
     {
         // World-aligned glass and inset frames on proxy buildings. Lighting
         // is illustrative. It does not create residents or simulate rooms.
@@ -124,7 +157,20 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "float z=abs(frac(abs(uv.x)/.96+.5*floor((h-.275)/.48))-.5);\n"
             "float mark=(1-smoothstep(.24-aa,.24+aa,z))*step(uv.y,3.6);\n"
             "if(RoadTag.y>=64 && (uv.x>.24||RoadTag.y>=96))mark=max(mark,1-smoothstep(.20,.27,abs(uv.y-5.285)));\n"
-            "c=lerp(c,float3(.68,.68,.65),mark*step(abs(uv.x),h-.5));} return c;"), -620));
+            "c=lerp(c,float3(.68,.68,.65),mark*step(abs(uv.x),h-.5));}\n"
+            "float xroad=uv.x*5.; float lane=floor(xroad/3.2+.5)*3.2;\n"
+            "float laneDist=abs(abs(xroad-lane)-.79);\n"
+            "float track=(1-smoothstep(.08,.33+fwidth(xroad),laneDist))*step(9.5,tag);\n"
+            "float patch=.93+.07*sin(Pcm.x*.013+sin(Pcm.y*.009));\n"
+            "float snow=saturate(SnowCover*patch*(.77-.52*track));\n"
+            "return lerp(c*(1.-.36*Wetness),float3(.76,.81,.86),snow);"), -620));
+        auto* Film = Custom(TEXT("Rain film"), TEXT(
+            "float2 p=Pcm.xy*.01; float d=length(fwidth(p));\n"
+            "float pool=smoothstep(.3,.88,sin(.73*p.x+.59*p.y)*cos(.41*p.x-1.27*p.y));\n"
+            "float cover=Wetness*(.72+.28*pool*(1.-smoothstep(.15,1.4,d)));\n"
+            "return lerp(lerp(.84,.12,cover),.92,SnowCover);"), 180);
+        Film->OutputType = CMOT_Float1;
+        Data->Roughness.Connect(0, Film);
         Data->EmissiveColor.Connect(0, Custom(TEXT("Street light pools"), TEXT(
             "float s=sin(Ribbon.y*.9)*.5+.5;return float3(1.,.59,.25)*NightAmount*"
             "(.018+.10*s*s)*smoothstep(400.,1100.,RoadTag.x);"), -310));
@@ -143,8 +189,10 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "float speckle=frac(52.982*frac(dot(floor(p*20),float2(.06711,.00583))))-.5;\n"
             "float grain=.21*speckle*gravel+.063*sin(p.x*3.6+sin(p.y*4.1))*cos(p.y*2.1)*close;\n"
             "float3 sediment=lerp(Tint,float3(.24,.203,.154),band*.57);\n"
-            "return sediment*(1+grain*band)*(1-.39*wet);"), -620));
-        auto* Sheen = Custom(TEXT("Wet gravel"), Bank + TEXT("return lerp(.89,.36,wet);"), -310);
+            "float damp=max(wet,.72*Wetness); float3 dry=sediment*(1+grain*band)*(1-.39*damp);\n"
+            "return lerp(dry,float3(.81,.85,.91),saturate(SnowCover*(1.-wet)*(.87+.13*sin(p.x+p.y))));"), -620));
+        auto* Sheen = Custom(TEXT("Wet gravel"), Bank + TEXT(
+            "return lerp(lerp(.89,.36,max(wet,.65*Wetness)),.94,SnowCover*(1.-wet));"), -310);
         Sheen->OutputType = CMOT_Float1;
         Data->Roughness.Connect(0, Sheen);
     }
@@ -221,7 +269,9 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         if (const auto* Layer = Layers.Find(TEXT("albedo")))
         {
             auto* E = Custom(TEXT("Albedo"), TEXT("return Tint * ColourMap;"), -880);
-            Input(E, TEXT("ColourMap"), Sample(*Layer, -950));
+            auto* Colour = Sample(*Layer, -950);
+            Input(E, TEXT("ColourMap"), Colour);
+            if (Opacity) Opacity->B.Connect(4,Colour);
             Data->BaseColor.Connect(0, E);
         }
         if (const auto* Layer = Layers.Find(TEXT("normal")))

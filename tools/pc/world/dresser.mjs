@@ -1,0 +1,89 @@
+// Only one bake runs at a time. If the player changes outfits quickly,
+// discard superseded jobs before publication. Simulation never waits for
+// the job. A worker cannot publish a file or choose its destination.
+import { Worker } from 'node:worker_threads';
+import { writeFile,rename } from 'node:fs/promises';
+import { join } from 'node:path';
+import { checkLook } from './wardrobe.mjs';
+import { checkSculpt } from './portrait.mjs';
+
+export function dresser(folder,session,level) {
+  const target=join(folder,'Outfit.kwo'),partial=target+'.partial';
+  let revision=0,ready=0,closed=false,worker,job,requested,key;
+  let summary,failed=false,rejected=false;
+  function kick() {
+    if (!requested || job || closed) return;
+    const task=requested;
+    requested=null;
+    job=(async()=>{
+      worker=new Worker(new URL('./dress-worker.mjs',import.meta.url),{
+        workerData:{...task,session,level},execArgv:[]});
+      const result=await new Promise((resolve,reject)=>{
+        worker.once('message',resolve);
+        worker.once('error',reject);
+        worker.once('exit',()=>reject(Error('Outfit worker stopped')));
+      });
+      if (closed || task.revision!==revision) return;
+      if (result.invalid) throw Error('Unsupported wardrobe');
+      await writeFile(partial,result.out,{mode:0o600});
+      if (closed || task.revision!==revision) return;
+      await rename(partial,target);
+      if (closed || task.revision!==revision) return;
+      ready=revision;
+      summary=result.summary;
+    })().catch(()=>{
+      if (!closed && revision===task.revision) {
+        failed=true;
+        console.warn('기본 모델 유지 / Fitted outfit unavailable, keeping the source model');
+      }
+    }).finally(async()=>{
+      await worker?.terminate().catch(()=>{});
+      worker=job=null;
+      kick();
+    });
+  }
+  return {
+    set(base,sculpt={}) {
+      if (closed) throw Error('Closed wardrobe');
+      const token=base && JSON.stringify([base,sculpt]);
+      if (token===key) return;
+      if (base) {checkLook(base);checkSculpt(sculpt);}
+      key=token;
+      ready=0;
+      revision++;
+      failed=false;
+      requested=base?structuredClone({base,sculpt,revision}):null;
+      kick();
+    },
+    // A newer wardrobe in the primary game must not stop controls or
+    // publish an earlier citizen's clothes while we learn that schema.
+    follow(base,sculpt) {
+      try {
+        this.set(base,sculpt);
+        rejected=false;
+      } catch (error) {
+        if (closed) throw error;
+        this.set(null);
+        if (!rejected) console.warn('기본 모델 사용 / Unknown profile, using the shared model');
+        rejected=true;
+      }
+    },
+    apply(frame) {
+      if (frame.player.mode==='walk' && ready) frame.player.outfit=ready;
+      else delete frame.player.outfit;
+    },
+    get ready(){return ready;},
+    get summary(){return ready?summary:null;},
+    async idle(){
+      while (job) await job;
+      if (failed) throw Error('Outfit unavailable');
+    },
+    async close() {
+      closed=true;
+      ready=0;
+      requested=null;
+      await worker?.terminate().catch(()=>{});
+      await job;
+    }
+  };
+}

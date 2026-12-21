@@ -1,14 +1,16 @@
-// Export one Seoul terrain tile and its four near chunks as a local, Y-up
+// Export one terrain tile and its four near chunks as a local, Y-up
 // metric reference. PC materials can change without changing game geometry.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
+import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, haloRoadSegs, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
-import { getWorkerBridges } from '../../src/han-geo.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
 import { setHanRiverData } from '../../src/hanriver.js';
-import { ROOF_PALETTE, TERRAIN_TILE_SIZE, decodeTerrainOverview } from '../../src/chunk-format.js';
-import { WORKER_TABLES } from '../../src/worker-tables.js';
+import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
+import { localWorker } from './world/local-worker.mjs';
 import { shoreChannels } from './surface.mjs';
+import { crossingMarks } from './world/markings.mjs';
 import { bankArt } from './banks.mjs';
 import { beonShore } from './shore.mjs';
 import { horizon } from './horizon.mjs';
@@ -18,22 +20,26 @@ const read = file => Uint8Array.from(readFileSync(new URL(file, root))).buffer;
 const json = file => JSON.parse(readFileSync(new URL(file, root)));
 const [tx = 5, tz = -8] = process.argv.slice(2, 4).map(Number);
 const ring = [], bankRoads = [];
-let central;
-const context = process.argv[4] === '--context', trees = [];
+let central, landmarks = [];
+const context = process.argv[4] === '--context', panorama = process.argv[4] === '--visit';
+const national = panorama || process.argv[4] === '--korea', trees = [];
 if (![tx, tz].every(Number.isSafeInteger)) throw Error('expected integer terrain tile x z');
+const region = national ? await (await import('./world/terrain.mjs')).openMap() : null;
+if (region) await region.prepare(tx,tz);
 const dem = (x, z) => {
   const name = 'chunks/height_' + x + '_' + z + '.bin';
   return existsSync(new URL(name, root)) ? read(name) : null;
 };
-const buf = dem(tx, tz);
+const buf = region ? await region.ground(tx, tz) : dem(tx, tz);
 if (!buf) throw Error('no Seoul terrain tile at this location');
 const manifest = json('chunks/manifest.json'), world = json('../world.json');
 const anchor = [tx * TERRAIN_TILE_SIZE, 0, tz * TERRAIN_TILE_SIZE];
 const meta = { schema: 1, world: world.id, tile: [tx, tz], anchor, origin: manifest.origin,
   axes: ['east', 'up', 'south'], units: 'm', estimated: true, referenceOnly: true,
   credits: 'KO-OP (yj-yu/koreaworld-rpg), see LICENSE-DATA.md and docs/ASSETS.md' };
+if (panorama) meta.neighbours = 1;
 setHanRiverData(json('data/han-river.json'));
-const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene('Seoul').setExtras(meta);
+const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene(national ? 'Korea' : 'Seoul').setExtras(meta);
 doc.getRoot().setDefaultScene(scene);
 const attr = (type, array) => doc.createAccessor().setType(type).setBuffer(buffer).setArray(array);
 const materials = new Map();
@@ -74,31 +80,27 @@ function add(name, group, part, shore = null) {
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
 }
 
-// Use the real geometry worker in this isolated CLI process.
-let reply;
-const worker = new URL('../../src/chunk-worker.js', import.meta.url);
-globalThis.self = { postMessage: m => { reply = m; }, location: { href: worker.href } };
-globalThis.postMessage = self.postMessage;
-await import(worker.href);
-async function send(data, expected) {
-  reply = null;
-  await self.onmessage({ data });
-  if (reply?.type !== expected) throw Error(reply?.message || 'worker did not return ' + expected);
-  return reply;
-}
-await send({ type: 'init', grid: manifest.grid, overview: decodeTerrainOverview(read(manifest.terrain.overview)),
-  hanBridges: getWorkerBridges(), roofPalette: ROOF_PALETTE, tables: WORKER_TABLES,
-  haloRoads: haloRoadSegs(manifest.mapRoads), structs: read('data/road-structures.bin'),
-  sm: new URL('structs/road-structs.js', root).href }, 'ready');
+const send = await localWorker(manifest);
+const lighting = national ? (await import('./world/lamps.mjs')).roadLighting(
+  manifest,region,tx,tz,await region.ground(tx,tz)) : null;
 // Keep the surrounding mid-LOD ring optional and in the same local coordinate frame.
 for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz++) {
-  if ((cx === tx && cz === tz) === context) continue;
-  const source = context ? dem(cx, cz) : buf;
+  const adjacent = cx !== tx || cz !== tz;
+  if (!panorama && adjacent !== context) continue;
+  const source = region ? await region.ground(cx,cz) : context ? dem(cx, cz) : buf;
   if (!source) continue;
-  const suffix = context ? '_' + cx + '_' + cz : '';
-  const terrain = await buildTerrainTileMesh(source, true, true);
+  const suffix = adjacent ? '_' + cx + '_' + cz : '';
+  const terrain = region ? await region.mesh(cx, cz) : await buildTerrainTileMesh(source, true, true);
+  if (national) {
+    const sites = (await import('./world/landmarks.mjs')).placements(cx,cz,terrain);
+    for (const site of sites) {
+      site.location[0] += (tz-cz)*TERRAIN_TILE_SIZE*100;
+      site.location[1] += (cx-tx)*TERRAIN_TILE_SIZE*100;
+      landmarks.push(site);
+    }
+  }
   if (context) ring.push(terrain);
-  else if (tx === 5 && tz === -8) {
+  else if (!national && tx === 5 && tz === -8) {
     central = terrain;
     meta.shore = beonShore(terrain, decodeSurfaceTile(source), anchor);
     scene.setExtras(meta);
@@ -108,10 +110,16 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
   add('water' + suffix, 'water', terrain.lake, stream);
   for (const x of [cx * 2, cx * 2 + 1]) for (const z of [cz * 2, cz * 2 + 1]) {
     const key = x + ',' + z, cell = manifest.chunks[key];
-    if (!cell) continue;
-    const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
-    const chunk = await send({ type: 'build', id: 1, key, lod: context ? 'mid' : 'near',
-      buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean) }, 'built');
+    if (!cell && !region) continue;
+    const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
+      const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
+      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean),
+        xw:adjacent ? undefined : crossingMarks(x,z) };
+    })();
+    const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
+      ...geometry }, 'built');
+    region?.clearTrees(chunk);
+    if (!adjacent) lighting?.include(key,chunk);
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);
     if (context) continue;
     if (central && chunk.road) bankRoads.push(chunk.road);
@@ -131,12 +139,19 @@ if (context && ring.length === 8 && manifest.hlod) {
   add('terrain_horizon', 'terrain', ground);
   add('wall_horizon', 'wall', city);
 }
-const out = new URL('../../out/pc/tiles/', import.meta.url);
-mkdirSync(out, { recursive: true });
-const name = 'seoul_' + tx + '_' + tz + (context ? '_context' : '');
-if (central) writeFileSync(new URL(name + '_banks.glb', out), await bankArt(central, anchor, bankRoads));
-if (!context) writeFileSync(new URL(name + '_trees.json', out), JSON.stringify(trees) + '\n');
+region?.restore();
 const bytes = await new NodeIO().writeBinary(doc);
-writeFileSync(new URL(name + '.glb', out), bytes);
-writeFileSync(new URL(name + '.json', out), JSON.stringify(meta, null, 2) + '\n');
-console.log(name, scene.listChildren().length, 'nodes,', bytes.length, 'bytes');
+if (national && parentPort) {
+  const { packageRegion } = await import('./world/region.mjs');
+  const packed = await packageRegion(bytes, meta);
+  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe(), lighting:lighting.finish() }, [packed.buffer]);
+} else {
+  const out = new URL('../../out/pc/tiles/', import.meta.url);
+  mkdirSync(out, { recursive: true });
+  const name = (national ? 'korea_' : 'seoul_') + tx + '_' + tz + (context ? '_context' : '');
+  if (central) writeFileSync(new URL(name + '_banks.glb', out), await bankArt(central, anchor, bankRoads));
+  if (!context) writeFileSync(new URL(name + '_trees.json', out), JSON.stringify(trees) + '\n');
+  writeFileSync(new URL(name + '.glb', out), bytes);
+  writeFileSync(new URL(name + '.json', out), JSON.stringify(meta, null, 2) + '\n');
+  console.log(name, scene.listChildren().length, 'nodes,', bytes.length, 'bytes');
+}

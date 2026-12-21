@@ -6,6 +6,7 @@ import plistlib
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -105,6 +106,27 @@ def preview(target, arc):
         arc.add(source, "licenses/Node.txt")
 
 
+def inspection_inputs(pack, arc):
+    # This is the same reader as the editor launcher's. No arbitrary files
+    # under Visits, recordings or private sessions can enter a release.
+    sys.path.insert(0, str(ROOT / "apps/unreal/BuildTools"))
+    try:
+        import visits
+        places = visits.validate(pack / "Unreal")
+    finally:
+        sys.path.pop(0)
+    path = "Unreal/Visits/Index.json"
+    arc.add(pack, path, "Inputs/" + path)
+    for row in json.loads((pack / path).read_bytes())["places"]:
+        place = places[row["key"]]
+        for asset, expected in [(place["layout"], row["layout"]), (place["geometry"], row["geometry"]),
+                                *((v, row["frames"][k]["hash"]) for k, v in place["frames"].items())]:
+            name = asset.relative_to(pack).as_posix()
+            if "Inputs/" + name not in arc.digests:
+                arc.add(pack, name, "Inputs/" + name, expected=expected)
+            check(arc.digests["Inputs/" + name] == expected, "Changed inspection input")
+
+
 def unreal(arc):
     source = ROOT / "apps/unreal"
     for name in ("KOOPWorld.uproject", "README.md"):
@@ -116,6 +138,8 @@ def unreal(arc):
     pack = OUT / "pc-ue"
     arc.add(pack, "Unreal/World.json", "Inputs/Unreal/World.json")
     world = json.loads((pack / "Unreal/World.json").read_bytes())
+    if world.get("profile") == "atlas":
+        inspection_inputs(pack,arc)
     arc.add(pack, "Unreal/Skips.kws", "Inputs/Unreal/Skips.kws", expected=world["skipTable"])
     for group in world["groups"]:
         for variant in group["variants"]:
@@ -145,6 +169,8 @@ def main():
     args = parser.parse_args()
     label = TARGETS[args.target]
     folder = "KO-OP-Unreal" if label == "Unreal" else APP + "-" + label
+    if label == "Unreal" and json.loads((OUT / "pc-ue/Unreal/World.json").read_bytes()).get("profile") == "atlas":
+        folder += "-Korea"
     directory = OUT / "pc-export"
     directory.mkdir(parents=True, exist_ok=True)
     final = directory / (folder + ".zip")

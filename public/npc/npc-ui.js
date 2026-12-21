@@ -13,7 +13,7 @@ import { slotReward, workPay, hourly, accrue, noteAdvance, paidIv, newWageDay, d
 import { spotAt, placeAt, nearLeisure, prepareLifeControls } from './life-spawn.js';
 export { nearLeisure, prepareLifeControls };
 import { createLifeGoals, SHOP_KINDS } from './life-goal.js';
-import { dailyNeeds, sleepPeriod, syncDay, dayTurn, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
+import { dailyNeeds, sleepPeriod, syncDay, dayTurn, onlineHour, hourSeconds, lifeHour, lifeTravel, storedLifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
@@ -771,8 +771,10 @@ export function create(X) {
   const saveCont = () => { try {
     const p = G()?.st?.pos;
     if (!life || life.online || !p || S.disposed || !Number.isFinite(p.x)) return;
-    const [lat, lon] = toLL(p.x, p.z);
-    svJ(CONT_KEY, { u: life.n.uuid, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: +(S.simClockH ?? effH()).toFixed(3), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
+    // Memory locations default to four decimals. Resuming needs the
+    // actual pavement, including when the player returns from a PC trip.
+    const [lat, lon] = toLL(p.x, p.z, 6);
+    svJ(CONT_KEY, { u: life.n.uuid, cell: life.cell, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: storedLifeHour(S.simClockH ?? effH()), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
   } catch {} };
   // T 키, 시계 누르기, 하늘 바꾸기 메뉴는 모두 env.cycleTod 를 부른다: 깃든 동안은 그 사람의 시계를 앞당긴다 (skipBand)
   if (env && !env.__skipT) { const c0 = env.cycleTod; env.__skipT = 1; env.cycleTod = (...a) => skipBand() ?? c0.apply(env, a); }
@@ -790,6 +792,11 @@ export function create(X) {
     }
     // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
     const body = await BP;
+    let cell;
+    if (n?.sim?.pop === 'census') {
+      const { homeCell } = await import('./population-clock.js');
+      cell = homeCell(n.anchors.home,toX,toZ);
+    }
     if (ticket !== request || S.disposed) return;
     const checkout = g?.interact?.beforeBody?.();
     if (checkout != null) {
@@ -829,7 +836,7 @@ export function create(X) {
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
-    life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null,
+    life = { n, cell, done: new Set(), k: '', dest: () => lx?.dest?.() || null,
       get waypoint() { return lx?.waypoint || null; } }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
     pinP ||= import(/* @vite-ignore */ new URL('npc/goal-pin.js', D.baseURI).href).then(m => m.install(G()), () => { pinP = null; }); // 16차: 지금 할 일 핀과 걷는 길 (미니맵, 큰 지도)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
@@ -937,8 +944,8 @@ export function create(X) {
   function dayEnd(l) {
     const me = l.n;
     BP.then(body => G()?.ensureQuests?.().then(q => {
-      if (life !== l || !body?.monthOf || !q?.addWon) return;
-      const mo = body.monthOf(me, Date.now()), hv = Math.min(round(mo.C * mo.housingShare / 30 / 100) * 100, q.state?.won ?? 0);
+      if (life !== l || !body?.dailyHousing || !q?.addWon) return;
+      const hv = body.dailyHousing(me, q.state?.won);
       if (!(hv > 0) || q.addWon(-hv) === false) return;
       const t = trTpl('🏠 주거비 (하루 몫, 모형 추정) -{0}원', [hv.toLocaleString()]);
       if (!ffNote({ house: hv })) onToast?.(t); // 23차 비평: 빨리 감는 동안 낸 주거비는 요약 한 장에 (지갑이 요약보다 10,700원 더 줄던 몫)
@@ -1065,7 +1072,7 @@ export function create(X) {
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
     if (!skipping) { const tn = Date.now(); if (tn - contT > 5e3) { contT = tn; saveCont(); } }
-    const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? (st.bike ? 'drive' : 'walk') : st.mode === 'drive' && !g0?.fleet?.isAircraft ? 'drive' : '';
+    const g0 = G(), tf = g0?.traffic, how = lifeTravel(st, (typeof tf === 'function' ? tf() : tf)?.riding, g0?.fleet?.isAircraft);
     const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const prevDay = life.done, today = syncDay(life, h);
     if (prevDay && today !== prevDay && !life.online && dayTurn(life)) dayEnd(life);
@@ -1166,7 +1173,7 @@ export function create(X) {
     // 끼니때(8시, 12시 반, 18시 반)를 지나는데 3시간 안에 먹은 끼니가 없으면 집이나 근처에서 먹은 것으로 (집밥 장보기 몫, 추정). 15시 반은 오후 간식 (2,000원, 추정)
     //   22차: 요약에 끼니 이름(아침, 점심, 저녁)을 남기고, 잠에서 깨면 3시간 안에 먹은 끼니가 없을 때 아침을 먹는다 (집밥, 같은 지갑 길)
     if (skipping) {
-      const ph = life.ph ?? h, woke = life.wasSlp && !life.sleeping, fed = () => (h - (life.ate ?? -99) + 24) % 24 < 3; life.ph = h; life.wasSlp = life.sleeping;
+      const ph = life.ph ?? h, woke = life.wasSlp && !life.sleeping && !life.wasNap /* 낮잠에서 깬 것은 아침 기상이 아니다: 끼니를 다시 차리지 않는다 */, fed = () => (h - (life.ate ?? -99) + 24) % 24 < 3; life.ph = h; life.wasSlp = life.sleeping; life.wasNap = life.sleeping && b[6] === 'nap';
       const eat = (t, sn) => { if (!sn) life.ate = h; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: sn ? 'eat' : 'offmeal', w: sn ? .6 : 1, slot: 1 } })); const v = Math.min(sn ? 2000 : HOME_MEAL, QW?.state?.won ?? 0); if (v > 0 && QW.addWon?.(-v) !== false && !sn) ffNote({ meal: 1, done: t < 10.5 ? '아침 식사' : t < 16 ? '점심 식사' : '저녁 식사' }); };
       if (woke && !fed()) eat(h < 10.5 ? 8 : h);
       // 23차 비평: 늦은 아침(10시 반)을 먹으면 12시 반 점심을 건너뛰어 17시대에 배고픔이 바닥(6)으로. 끼니때 배고픔이 35 아래면 3시간 안에 먹었어도 한 끼, 깨어 있는데 20 아래면 1시간 반 뒤 언제든 (단순화)
@@ -1479,7 +1486,8 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (journal !== social.journal || S.disposed) return;
     const topic = news?.hold ? null : news?.text;
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || topic ? { name: topic || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const answer = privateLine || turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
+    const answer = privateLine || turn?.line || recallLine(text, text === ui.gr, history, news, now, district) ||
+      (!remote && !invite && !choice && globalThis.__koopDetail?.recall?.(n.uuid,text,!!globalThis.__i18n?.on));
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const familiar = (answerNote || welcomeBack) && (note.role || note.tags[3]) === 'f';
     const res = privateLine ? {reply:privateLine,honorific:voice || (familiar ? T.reg.L0 : T.reg.L1)} :
@@ -1652,9 +1660,9 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (S.disposed || !canResume(globalThis, chosen)) return;
     try {
       const u = localStorage[lifeKey];
-      const national = u?.startsWith('national:');
-      const c = national ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
-      if (national && (!c || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
+      const remote = /^(national|kr|census):/.test(u);
+      const c = remote ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
+      if (remote && (c?.uuid !== u || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
       void liveAs(playable(c) ? c : null, 1);
     } catch {}
   }, 1500);

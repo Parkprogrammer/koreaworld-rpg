@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { attachRoutine, varyDay } from '../public/npc/work-day.js';
+import { commuteMode, modeCommute } from '../public/npc/commute-time.js';
+import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
 } from '../public/npc/core.js';
@@ -39,14 +42,29 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   for (const c of C) {
     const p = R.plansRest[c.uuid], w = R.plans[c.uuid], work = q => q.filter(r => r[2] === 'work_focus').map(r => r[0] + '-' + r[1]).join();
     assert.equal(p[0][0], 0); assert.equal(p.at(-1)[1], 24);
-    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(p[i][3] === 'hike' ? R.hikes?.[c.uuid]?.lat : c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
+    for (let i = 0; i < p.length; i++) { assert.ok(p[i][1] > p[i][0]); if (i) assert.equal(p[i][0], p[i - 1][1]); assert.ok(p[i][3] === 'hike' ? R.hikes?.[c.uuid]?.lat : p[i][3] === 'hikeR' ? R.hikesRest?.[c.uuid]?.lat : c.anchors[p[i][3]], `${c.uuid} rest anchor ${p[i][3]}`); }
     if (!work(w)) continue;
     if (shift(c.occupation)) { assert.equal(work(p), work(w), `${c.uuid} shift worker keeps hours`); kept++; }
     else { assert.ok(!p.some(r => r[2] === 'work_focus' || r[2] === 'commute_transit'), `${c.uuid} office worker off on rest day`); off++; }
   }
   assert.ok(off >= 20 && kept >= 5, `off ${off} kept ${kept}`);
   const npcSrc = fs.readFileSync('public/npc/npc.js', 'utf8');
-  assert.match(npcSrc, /c\.planR = (?:modeCommute\()?rt\.plansRest/); assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  assert.match(npcSrc, /attachRoutine\(c,\s*rt\)/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /c\.planR = modeCommute\(rt\.plansRest/);
+  assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  for (const raw of C) {
+    const c = structuredClone(raw);
+    assert.equal(attachRoutine(c, R), c);
+    const mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997);
+    assert.equal(c.commute, mode);
+    assert.deepEqual(c.planW, modeCommute(varyDay(R.plans[c.uuid], raw), mode));
+    assert.equal(c.plan, c.planW);
+    assert.deepEqual(c.planR, modeCommute(R.plansRest[c.uuid], mode));
+    if (mode === 'transit') assert.equal(c.planR, R.plansRest[c.uuid]);
+    assert.deepEqual(c.anchors.home, { ...raw.anchors.home, ...R.homes?.[c.uuid] });
+    assert.deepEqual(c.anchors.hike, R.hikes?.[c.uuid] ?? raw.anchors.hike);
+    assert.deepEqual(c.rel, R.rel?.[c.uuid]);
+  }
 }
 
 // 3. 계획이 스폰 앵커와 활동을 정한다 (비 오면 계획 대신 대피).
@@ -354,7 +372,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   for (const k of Object.keys(T.ib)) assert.ok(LF.th[k]?.length >= 3, 'thoughts for ' + k);
   const spawn = fs.readFileSync('public/npc/life-spawn.js', 'utf8');
   assert.match(spawn, /npc\/npc-life\.js/);
-  assert.match(fs.readFileSync('public/npc/npc.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
 }
 
 // 10. 추적 NPC 1명: 계획 행이 바뀌면 목적지 앵커를 갱신하고, 실내 행 앵커에 닿으면 들어가 사라지며,
@@ -392,5 +410,11 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8');
   assert.match(ui, /T\.ci/); assert.match(ui, /function vary\(/); assert.match(ui, /tierUsed === 'tier0'/, 'LLM replies are never replaced');
   assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /n\.lm\(!lmOn\)/, 'phone chat can opt in to the browser AI');
+}
+{
+  // 단시간 근로: 주 36시간 미만 취업자 23.9%(2023), 30.8%(2024). 굽기의 PART_TIME(추정)이 사라지면 모두 전일제가 된다
+  const wh = p => (p || []).filter(r => r[2] === 'work_focus').reduce((a, r) => a + r[1] - r[0], 0);
+  const wk = C.map(c => wh(R.plans[c.uuid]) * 5 + wh(R.plansRest[c.uuid]) * 2).filter(h => h > 0), sh = wk.filter(h => h < 36).length / wk.length;
+  assert.ok(sh > .15 && sh < .4, `share of workers under 36 h a week ${sh.toFixed(2)}`);
 }
 console.log('[PASS] npc routines, activity dialogue pools, browser AI tier3 wiring, CIT-4 tracked plan legs');

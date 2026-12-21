@@ -49,7 +49,7 @@ function boxes(rows,verified,emit) {
   }
 }
 
-export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
+export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands,fitted}) {
   const guides=hd.guides||[];
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
@@ -82,7 +82,7 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   for(const pad of pads)if(!remove.has(pad.i))avoid.push([pad.x+1.8*pad.dx,pad.z+1.8*pad.dz,pad.dx,pad.dz,pad.hw,1.8]);
   for(const row of hd.crossings||[])if(row)avoid.push(row);
   if(hd.station?.walks)for(const a of bands)avoid.push([a.x,a.z,a.u,a.v,a.w,a.h]);
-  for(const a of stops)avoid.push([a.x,a.z,-a.v,a.u,a.h,.25]);
+  for(const a of stops)avoid.push([a.x,a.z,-a.v,a.u,a.h,.25,'stop']);
 
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
@@ -232,6 +232,16 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
       out.idx.push(i,i+2,i+1,i+1,i+2,i+3);
     }
   }
-  if(hd.undivided)
-    return streetLines(hd,detail,col,out,limit,(x,z)=>surface(x,z,false,false,hd.undivided),avoid,bands);
+  // Every arm must be supported by its own road mesh. If one is
+  // missing, preserve its original paint without losing the others.
+  if(fitted?.length) {
+    const seen=new Set(),covered=[];
+    for(const arm of fitted) {
+      if(!streetLines(hd,arm,detail,col,out,limit,
+        (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen))continue;
+      if(arm.replace)for(const [start,end] of arm.replace)covered.push({start,end});
+      else covered.push(arm);
+    }
+    return {seen,covered};
+  }
 }
