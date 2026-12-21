@@ -942,9 +942,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         if(!band([a,b]) || u!=null && !band([u,v]))continue;
         for(const pad of pads)if(pad.len>4 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<.35)retire(pad);
       }
-      // A sub-6 m side street can have an SXWK point snapped to the
-      // main road. Replace only that point and the 6 m worker offsets
-      // on the same level, after the fitted side walk actually landed.
+      // A sub-6 m branch may also have an SXWK point snapped to the
+      // main road. Only replace an explicitly paired point and the 6 m
+      // worker offsets once the side walk has landed on the same level.
       for(const [a,b,x,z,u,v,X,Z,w] of hd.station?.sidePads||[]) {
         const q=bands.find(r=>hypot(r.x-a,r.z-b)<.05 && abs(r.u*u+r.v*v)<.5);
         if(!q)continue;
@@ -952,7 +952,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           const dot=u*pad.dx+v*pad.dz,h=pad.y+1.8*pad.dy;
           if(abs(dot)<.985 || h<q.lo-.85 || h>q.hi+.85)continue;
           const m=pad.x+1.8*pad.dx,n=pad.z+1.8*pad.dz;
-          if(pad.len<3.61 ? hypot(m-X,n-Z)<.1 && abs(pad.hw-w)<.02 :
+          if(pad.len<3.61 ? X!=null && hypot(m-X,n-Z)<.1 && abs(pad.hw-w)<.02 :
             pad.len>6 && abs((m-x)*v-(n-z)*u)<.65 &&
             abs(((m-x)*u+(n-z)*v)*dot-7.8)<.2)retire(pad);
         }
