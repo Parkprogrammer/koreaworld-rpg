@@ -168,6 +168,11 @@
           "date": "2026-12-20",
           "ko": "한강 양안의 도로와 여의도, 잠실, 남산의 야간 조명이 물결에 비치도록 개선했습니다.",
           "en": "Added night reflections from both banks of the Han River and the illuminated towers of Yeouido, Jamsil and Namsan."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "전국 시도별 PC 플레이에 웹과 같은 시민 일과와 교통 자료를 연결하고 언리얼에서 대조할 수 있는 도구를 만들어 주셔서 고맙습니다.",
+          "en": "Thank you for sharing citizen schedules and road data between the web and PC versions across Korea and building tools to check them in Unreal."
         }
       ]
     },
