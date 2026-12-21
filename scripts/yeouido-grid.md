@@ -13,12 +13,21 @@
 
 검색 좌표는 파노라마 촬영 위치와 다를 수 있다. 개별 수목 위치, 등 간격, 역사 구조물의 치수 및 일부 보도 연결부는 추정했다. 지도에 식재가 표시되지 않은 곳은 빠질 수 있다. 거리뷰 영상은 포함하지 않았다.
 
+## 국내 거리뷰와 조경
+
+[관찰 기록](yeouido-observations.csv)은 네이버 거리뷰 52장면과 카카오맵 로드뷰 6장면을 촬영월별로 정리한 것이다. 미니맵 마커와 주변 지형으로 추정한 53개 격자 주변의 표본이며 인접 칸에 걸칠 수 있다. 촬영월은 화면에 표시된 값으로 2010년 1월부터 2026년 7월까지다. 나머지 격자는 국내 거리뷰로 검증하지 않았다. 보도 시설과 벤치, 수영장 차양과 울타리, 마리나 건물과 부잔교는 표본 및 지도에서 추정한 배치다.
+
+Meta and World Resources Institute (WRI) 2026. [Version 2 High Resolution Canopy Height Maps (CHMv2)](https://registry.opendata.aws/dataforgood-fb-forestsv2/). Source imagery for CHM © 2016 Vantor. Accessed 21 December 2026. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+1m 단위로 게임 좌표에 재투영한 수관 높이의 국소 최댓값에서 식재 후보를 추정했다. 1,209개 격자 중심점의 원본 영상 촬영일은 메타데이터 기준 2019년 2월 24일이다. 현재의 개별 나무 위치와 수량은 차이가 있을 수 있다. 기존 오브젝트와 가까운 후보는 렌더링에서 제외할 수 있다.
+
 ## 다시 만들기
 
-저장소 루트에서 Python 3.10 이상, Shapely 2.1과 Node.js를 사용한다. 입력 폴더에 OSM API의 relation/7550666/full.json을 boundary.json으로 저장한다. bake-yeouido-grid.py의 bounds에 적힌 각 범위를 map.json?bbox=로 받아 해당 이름에 .json을 붙여 저장한다. 원본의 변경에 따라 셀 수와 도형이 달라질 수 있다. 먼저 기존 물빛광장 데이터와 여의도 지형, 도로 청크가 있어야 한다.
+저장소 루트에서 Python 3.10 이상, Shapely 2.1, Rasterio, NumPy, SciPy와 Node.js를 사용한다. 입력 폴더에 OSM API의 relation/7550666/full.json을 boundary.json으로 저장한다. bake-yeouido-grid.py의 bounds에 적힌 각 범위를 map.json?bbox=로 받아 해당 이름에 .json을 붙여 저장한다. 원본의 변경에 따라 셀 수와 도형이 달라질 수 있다. 먼저 기존 물빛광장 데이터와 여의도 지형, 도로 청크가 있어야 한다.
 
 ```sh
 node scripts/yeouido-grid-input.mjs input/gridraw.json
+python scripts/yeouido-canopy.py input
 python scripts/bake-yeouido-grid.py input public/hanriver/yeouido-grid-data.js
 node tests/yeouido-grid.mjs
 ```

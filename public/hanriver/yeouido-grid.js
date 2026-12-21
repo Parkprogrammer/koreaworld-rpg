@@ -8,8 +8,8 @@ export function tileHeight(h,x,z){
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+6]*v:
     h[n+7]*(u+v-1)+h[n+1]*(1-v)+h[n+6]*(1-u))/100;
 }
-const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be];
-const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113];
+const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383];
+const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091];
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
@@ -42,7 +42,7 @@ function paving(T,g,[tx,tz,h,polys]){
           for(const sign of [-1,1]){
             const poly=cut(rect,p=>sign*(p.x+p.y-x-z-10));
             if(poly.length<3||Math.abs(T.ShapeUtils.area(poly))<.00001)continue;
-            g.face(poly.map(p=>[tx*50+p.x,tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
+            g.face(poly.map(p=>[tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
           }
         }
       }
@@ -62,6 +62,10 @@ function portal(g,tools,x,y,z,a,number){
   for(let i=0;i<9;i++)box(0,.258,-4+i*.49,3.12,.034,.053,0xbebcb1);
   for(const u of [-1.68,1.68]){
     box(u,.68,0,.097,.88,9,glass);
+    if(number===3||number===2){
+      box(u,1.65,-4.29,.41,3.02,.46,0x364040);
+      box(u,2.68,-4.29,.426,.34,.48,0x899496);
+    }
     box(u,1.16,0,.14,.084,9.13,steel);
     for(const v of [-4.36,0,4.36])box(u,1.61,v,.169,3.05,.18,steel);
     for(let i=-3;i<=3;i++)box(u,.7,i,.114,.98,.052,steel);
@@ -81,6 +85,105 @@ function portal(g,tools,x,y,z,a,number){
       horizontal?.205:.035,horizontal?.035:.16,.021,0x263443);
   }
 }
+function streetscape(g,{block,tube,shapes},k,x,y,z,a){
+  const c=Math.cos(a),s=Math.sin(a),steel=0x364248;
+  const at=(u,h,v)=>[x+c*u-s*v,y+h,z+s*u+c*v];
+  const box=(u,h,v,w,b,d,col)=>block(g,u,h,v,w,b,d,col,at);
+  const pole=(u,v,h,r,col)=>tube(g,at(u,.06,v),at(u,h,v),r,r,col);
+  if(k===4){
+    pole(0,0,.89,.073,steel);
+    for(const h of [.71,.78])tube(g,at(0,h,0),at(0,h+.042,0),.075,.075,0xf1bb31);
+    shapes(g).oval(at(0,.891,0),.074,.035,.074,steel);
+  }else if(k===5){
+    pole(0,0,3.36,.082,0x647072);
+    box(0,2.79,.146,.37,.83,.22,0x232e34);
+    for(const d of [-1,1]){
+      const h=2.79+d*.195;
+      box(0,h+.164,.32,.35,.04,.19,0x252c32);
+      shapes(g).oval(at(0,h,.265),.113,.116,.115,d>0?0xc44a39:0x223a36);
+    }
+  }else if(k===6){
+    pole(0,0,3.19,.07,steel);
+    box(0,2.8,0,.74,.64,.135,0x215080);
+    box(0,2.75,.078,.57,.34,.025,0xedf4f5);
+    box(0,1.68,0,.66,1.24,.115,steel);
+    box(0,1.7,.071,.59,1.06,.025,0xf0eade);
+    for(let i=0;i<8;i++)box(0,2.12-i*.125,.095,.49,.04,.015,i%2?0x478958:0x39729b);
+  }else if(k===7){
+    const {oval}=shapes(g);
+    for(let i=0;i<6;i++){
+      const h=.32+.074*Math.sin(x+i*53);
+      oval(at(i*.35,h,0),.41,h+.035,.394,[0x4b702b,0x608541,0x749044][i%3]);
+    }
+  }else if(k===9){
+    for(const u of [-2.65,2.65])for(const v of [-2.65,2.65])pole(u,v,2.72,.052,steel);
+    const rim=[[-3,-3],[-3,3],[3,3],[3,-3]];
+    for(let j=0;j<4;j++){
+      const [u,v]=rim[j],[r,t]=rim[(j+1)%4];
+      g.face([at(u,2.72,v),at(r,2.72,t),at(0,4.05,0)],j%2?0xf6f3e9:0xf1ead3);
+    }
+  }else if(k===10){
+    // Moored day boats are illustrative, not part of the passenger ride.
+    const pt=(u,h,v)=>at(u,h-y,v);
+    const row=(w,h)=>[[-w,4.2],[w,4.2],[w,0],[w*.74,-2.9],[0,-5],[-w*.74,-2.9],[-w,0]].map(([u,v])=>pt(u,h,v));
+    const deck=row(1.53,4.55);
+    g.rings([row(1.16,3.33),row(1.43,3.89),row(1.46,4),deck],0xf6f3eb,[0,0]);
+    g.face(deck,0xba9777);
+    block(g,0,4.96,-.25,2.29,.85,3.85,0x2b5268,pt);
+    block(g,0,5.49,-.25,2.54,.22,4.07,0xf5f6ed,pt);
+    for(const u of [-1.14,1.14])for(const v of [-2.11,.64,1.61])block(g,u,4.96,v,.08,.88,.096,0xe8e8de,pt);
+    tube(g,pt(0,5.5,.33),pt(0,7.37,.33),.048,.02,steel);
+  }else if(k===17){
+    // Seoul Marina. Use the outline of OSM way 628566353 for the
+    // curved glass facade. Mullions, volumes and levels are illustrative.
+    const footprint=[[-23,.9],[-15,-9.2],[-3.7,-13.7],[2,-14.1],[11.4,-12.8],[16.5,-10.4],[23,-4.1],[23.7,-.4],[23.3,4],[16.5,10.9],[9.4,13.5],[1.8,14],[-10.5,11.2]];
+    const loop=(h,r)=>footprint.map(([u,v])=>[x+u*r,h,z+v*r]);
+    const shell=(b,t,r,s,color)=>g.rings([loop(b,r),loop(t,s)],color,[0,0]);
+    shell(3.36,4.45,1.08,1.08,0x52636c);
+    for(let i=0;i<3;i++){
+      const h=4.45+i*4.3,r=.89+.055*i;
+      shell(h,h+.52,r+.036,r+.036,0x465768);
+      shell(h+.52,h+4.3,r,r+.052,i?0x2a536b:0x335065);
+      const lo=loop(h+.52,r),hi=loop(h+4.3,r+.052);
+      for(let j=0;j<lo.length;j++){
+        const k=(j+1)%lo.length;
+        const length=Math.hypot(lo[j][0]-lo[k][0],lo[j][2]-lo[k][2]);
+        for(let m=0;m<length/1.53;m++){
+          const lerp=ring=>ring[j].map((v,d)=>v+(ring[k][d]-v)*m/Math.ceil(length/1.53));
+          tube(g,lerp(lo),lerp(hi),.078,.078,0x273845);
+        }
+      }
+    }
+    shell(17.35,17.92,1.13,1.13,0x314878);
+    g.face(loop(17.92,1.13),0xb9c2c7);
+    for(const u of [-15,-9,-3,3,9,15]){
+      const pt=(b,v)=>[x+u+b,18,z+v];
+      g.face([pt(-2,-2),pt(2,-2),pt(2,2),pt(-2,2)],0x89989c);
+    }
+    for(let i=-3;i<=3;i++)tube(g,[x+i*2.6,4.1,z-14],[x+i*2.9,17.35,z-14.9],.21,.18,0xb6c2c4);
+  }else if(k===15){
+    pole(0,0,1.75,.047,0x2c5945);
+    for(const h of [.31,1.66])box(2,h,0,4,.048,.05,0x345d4c);
+    for(let i=1;i<16;i++)box(i/4,.98,0,.023,1.37,.024,0x487760);
+  }else if(k===16){
+    for(const u of [-.73,.73]){
+      box(u,.23,0,.072,.52,.45,steel);
+      box(u,.68,.24,.061,.56,.063,steel);
+    }
+    for(let i=0;i<4;i++){
+      box(0,.51,i*.13-.2,1.86,.051,.115,0x624c39);
+      box(0,.62+i*.095,.232,1.86,.081,.04,0x594532);
+    }
+  }else{
+    // Wrap-around timber bench on the lawn, leaving the trunk clear.
+    for(let j=0;j<12;j++){
+      const t=j*Math.PI/6;
+      const frame=(u,b,v)=>at(Math.cos(t)*u-Math.sin(t)*v,b,Math.sin(t)*u+Math.cos(t)*v);
+      for(let r of [.78,.908,1.036])block(g,r,.487,0,.118,.067,.51*r,0x936545,frame);
+      if(j%2===0)block(g,.91,.232,0,.3,.5,.085,steel,frame);
+    }
+  }
+}
 export function buildGrid(T,scene,tools,grove,existing){
   const meshes=[],groups=new Map(),plants=[];
   for(const cell of cells){
@@ -88,11 +191,11 @@ export function buildGrid(T,scene,tools,grove,existing){
     const i=Math.floor(x/5),j=Math.floor(z/5),id=i+','+j;
     if(!groups.has(id))groups.set(id,{id,x:i*250+125,z:j*250+125,cells:[]});
     groups.get(id).cells.push(cell);
-    for(const [k,u,v] of marks){
+    for(const [k,u,v,height] of marks){
       if(k!==1)continue;
       const X=x*50+u/100,Z=z*50+v/100,Y=tileHeight(h,u/100,v/100);
       if(Y<4.4||existing.some(([a,,b])=>Math.hypot(a-X,b-Z)<4.8))continue;
-      plants.push([X,Y,Z]);
+      plants.push([X,Y,Z,height]);
     }
   }
   const {crown,trunk}=grove(plants.length),matrix=new T.Matrix4(),scale=new T.Vector3();
@@ -106,7 +209,8 @@ export function buildGrid(T,scene,tools,grove,existing){
         const [x,z,h,,marks,rail]=cell;
         const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
         for(const [k,u,v,a] of marks){
-          if(k>=11)portal(g,tools,...point(u,v),a,k-10);
+          if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
+          if(k>=4&&(k<=10||k>=15))streetscape(g,tools,k,...point(u,v),a);
           if(k===3){
             const [X,Y,Z]=point(u,v);
             for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])
@@ -160,10 +264,10 @@ export function buildGrid(T,scene,tools,grove,existing){
       if(group.mesh)group.mesh.visible=near;
     }
     let n=0;
-    for(const [x,y,z] of plants){
+    for(const [x,y,z,height] of plants){
       if(Math.hypot(x-p.x,z-p.z)>380)continue;
-      const k=1.15+.23*Math.sin(x*12+z*7);
-      matrix.makeRotationY(x+z).scale(scale.set(k,1.14+.19*Math.sin(z),k)).setPosition(x,y,z);
+      const k=Math.min(1.8,.66+height*.072+.13*Math.sin(x*12+z*7));
+      matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,y,z);
       crown.setMatrixAt(n,matrix);trunk.setMatrixAt(n++,matrix);
     }
     for(const m of [crown,trunk]){

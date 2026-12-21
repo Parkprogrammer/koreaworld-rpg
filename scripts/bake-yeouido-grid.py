@@ -2,7 +2,9 @@
 # OSM contributors, ODbL 1.0. Save these api.openstreetmap.org/api/0.6/
 # map.json?bbox= extracts and relation/7550666/full.json in the input directory.
 from pathlib import Path
-import sys,json,math,collections,random
+import sys,json,math,collections
+import numpy as np
+from scipy.ndimage import maximum_filter,gaussian_filter
 import shapely as s
 from shapely.geometry import Point,LineString,Polygon,box
 root=Path(sys.argv[1])
@@ -56,7 +58,7 @@ def marker(p,kind,angle=0):
     x,z=math.floor(p.x/50),math.floor(p.y/50)
     if (x,z) in cells:cells[x,z][4].append([kind,*local(x,z,p.coords[0]),round(angle,3)])
 def pos(p):return list(zip(p[::2],p[1::2]))
-obstacles=[];rows=[];forest=[];cross=[];walk=[];drive=[];roadways=[]
+obstacles=[];rows=[];cross=[];walk=[];drive=[];roadways=[]
 for c,width,p in raw['roads']:
     l=LineString(pos(p))
     if not zone.intersects(l):continue
@@ -68,7 +70,19 @@ for k,w in sorted(ways.items()):
     t=w.get('tags',{})
     if not t:continue
     l=line(w)
+    if 628566372<=k<=628566376:
+        add(Polygon(l).buffer(0) if l.is_closed else l.buffer(1.2,cap_style=2),17,k)
+        if k in (628566373,628566374,628566375):
+            p=l.interpolate(.5,normalized=True)
+            marker(Point(p.x-9.2,p.y+3.5),10,-.31 if k==628566373 else .31)
+        continue
     if not zone.intersects(l):continue
+    if k in (1103219397,1103219398):
+        basin=Polygon(l).buffer(0)
+        obstacles.append(basin.buffer(1.8))
+        add(basin.buffer(1.6).difference(basin),16,k)
+        add(basin,15,k)
+        continue
     h=t.get('highway');n=t.get('natural')
     if n=='tree_row':rows.append(l.intersection(zone));continue
     if t.get('name')=='여의동로' and h=='secondary' and k in [219690909,474507377]:roadways.append(l)
@@ -81,7 +95,6 @@ for k,w in sorted(ways.items()):
         if t.get('area')=='yes' and h in ('footway','pedestrian','path'):kind=5
         if kind:
             poly=Polygon(l).buffer(0).intersection(zone)
-            if kind==2:forest.append(poly)
             if kind>=3:obstacles.append(poly)
             add(poly,kind,k)
             continue
@@ -95,7 +108,11 @@ for k,w in sorted(ways.items()):
     l=l.intersection(zone)
     poly=l.buffer(width/2,quad_segs=3)
     obstacles.append(poly.buffer(.8));walk.append(poly)
-    add(poly,6 if h=='cycleway' else 7 if h=='steps' else 5,k)
+    # Grey asphalt and pale edge lines on the photographed east cycle track.
+    if k in {1386914384,1386914387,1386914392}:
+        add(poly,12,k)
+        for sign in (-1,1):add(l.offset_curve(sign*(width/2-.14)).buffer(.048),13,k)
+    else:add(poly,6 if h=='cycleway' else 7 if h=='steps' else 5,k)
     if h=='steps':
         for stair in parts(l,'LineString'):
             for i in range(int(stair.length/.42)):
@@ -122,23 +139,45 @@ for i in [0,1]:
     path=min(walk,key=lambda l:p.distance(l))
     from shapely.ops import nearest_points
     add(LineString(nearest_points(p,path)).buffer(2.5),5,3403232528+i)
+# North fence, shade tents and seats, spacing estimated from street-level views.
+for j in range(19):
+    p=Point(-5198+j*9,3600+j*1.46)
+    if not any(g.intersects(p.buffer(3.5)) for g in walk) and all(Polygon(line(ways[wid])).distance(p)>4 for wid in (1103219397,1103219398)):
+        marker(p,9,.161)
+        obstacles.append(p.buffer(3.1))
+for j in range(0,154,4):
+    marker(Point(-5215+j,3588+j*.16),15,.159)
+for x,z in [(-4799,3694),(-4802,3693),(-4643,3750),(-4646,3749),(-4471,3865),(-4474,3864)]:
+    if not any(g.intersects(Point(x,z).buffer(.8)) for g in walk):marker(Point(x,z),16,.39)
 blocked=s.STRtree(obstacles+doors)
+# Meta / WRI CHMv2, CC BY 4.0. Cells use the same metric raster, so
+# boundary trees are not selected twice. Heights estimate crowns, not trunks.
+canopy=np.load(root/'canopy.npy')
+assert canopy.shape==(2600,3600) and int(canopy.max())<100
+stats={}
+for (x,z),cell in cells.items():
+    u=x*50+6250;v=z*50-3250
+    tile=canopy[v:v+50,u:u+50]
+    stats[str(x)+','+str(z)]=[int((tile>=4).sum()),int(tile.max()),sum(k==1 for k,*_ in cell[4])]
 placed=set()
+def ground(p):
+    x,z=math.floor(p.x/50),math.floor(p.y/50)
+    if (x,z) not in cells:return 0
+    return cells[x,z][2][round((p.y-z*50)/10)*6+round((p.x-x*50)/10)]/100
+def crown(p):
+    i,j=int(p.x+6250),int(p.y-3250)
+    return int(canopy[j-1:j+2,i-1:i+2].max())
+
 def plant(p):
-    if not zone.contains(p) or len(blocked.query(p,predicate='intersects')):return
+    if not zone.contains(p) or ground(p)<4.5 or pool.intersects(p) or len(blocked.query(p,predicate='intersects')):return
     x,z=math.floor(p.x/4),math.floor(p.y/4)
     if any((x+i,z+j) in placed for i in [-1,0,1] for j in [-1,0,1]):return
-    placed.add((x,z));marker(p,1)
+    placed.add((x,z));marker(p,1,max(4,min(17,crown(p))))
+    if -3890<p.x<-3760 and 4400<p.y<4480 and crown(p)>=5 and not len(blocked.query(p.buffer(1.15),predicate='intersects')):
+        marker(p,8)
 for r in rows:
     for l in parts(r,'LineString'):
         for j in range(2,int(l.length),8):plant(l.interpolate(j))
-rng=random.Random(7550666)
-for g in forest:
-    for poly in parts(g,'Polygon'):
-        a,b,c,d=poly.bounds
-        for i in range(int((c-a)*(d-b)/58)):
-            p=Point(rng.uniform(a,c),rng.uniform(b,d))
-            if poly.contains(p):plant(p)
 openings=s.STRtree(walk+doors+[l.buffer(3) for l,k in cross])
 for l in roadways:
     if l.coords[-1][0]<l.coords[0][0]:l=LineString(list(l.coords)[::-1])
@@ -168,10 +207,53 @@ for distance in (-19,19):
     for j in range(-7,7):
         def point_at(u,v):return (-4014.1+.71*u-.704*v,4400.2+.704*u+.71*v)
         add(Polygon([point_at(u,v) for u,v in [(distance-2,j),(distance+2,j),(distance+2,j+.52),(distance-2,j+.52)]]),9,0)
+# Tactile paving and short steel bollards visible by the crossing.
+for distance in (-19,19):
+    for side in (-1,1):
+        def pt(u,v):return (-4014.1+.71*u-.704*v,4400.2+.704*u+.71*v)
+        add(Polygon([pt(distance+a,side*b) for a,b in [(-2,7.44),(2,7.44),(2,8.13),(-2,8.13)]]),14,0)
+        for off in [-2.1,0,2.1]:marker(Point(pt(distance+off,side*8.34)),4)
+        marker(Point(pt(distance+2.75*side,side*7.75)),5,.79 if side<0 else .79+math.pi)
+for i in [357836060,357949079]:
+    marker(Point(xy(nodes[i])),6,.79 if i==357836060 else .79+math.pi)
+# Plant only short, discontinuous hedges along the photographed verge.
+for wid in [1386914392,1386914387,1386914384]:
+    route=line(ways[wid]).offset_curve(2.95)
+    for i in range(3,int(route.length)-2,2):
+        a=route.interpolate(i);b=route.interpolate(i+1.85)
+        if i%28<6 or len(blocked.query(LineString([a,b]),predicate='intersects')):continue
+        marker(a,7,math.atan2(b.y-a.y,b.x-a.x))
+# The OSM fingers terminate in the basin. Join them to the curved deck
+# using the crossbars visible on the marina map. Their widths are estimated.
+for wid in [628566372,628566373,628566374,628566375]:
+    l=line(ways[wid])
+    start,end=sorted(l.coords,key=lambda pt:pt[1])
+    angle=math.atan2(end[1]-start[1],end[0]-start[0])
+    def offset(pt,d):return (pt[0]+math.sin(angle)*d,pt[1]-math.cos(angle)*d)
+    if wid!=628566372:
+        add(LineString([offset(start,-9),offset(start,9)]).buffer(1.22,cap_style=2),17,0)
+    if wid>=628566374:
+        mid=l.interpolate(.49,normalized=True)
+        add(LineString([offset(mid.coords[0],-6),offset(mid.coords[0],6)]).buffer(.75),17,0)
+    add(LineString([end,(-5860,3519)]).buffer(1.21),17,0)
+deck=Polygon(line(ways[628566353])).buffer(4.4)
+add(deck,17,628566353)
+add(LineString([(-5861,3533),(-5861,3548)]).buffer(2),17,0)
+marker(Point(-5861,3518),17)
 for x,z in chunks(park):
     if (x,z) in cells and cells[x,z][6]>0:
         q=box(50*x,50*z,50*x+50,50*z+50)
         add(q.intersection(park),0,7550666)
+# Local maxima over the full raster, strongest candidates first. Use a
+# consistent tie break on flat crowns. Ignore buildings, paths and platforms.
+smooth=gaussian_filter(canopy.astype(np.float32),1.1)
+peaks=(smooth>=3.7)&(smooth==maximum_filter(smooth,size=9))
+v,u=np.nonzero(peaks)
+for n in np.argsort(-smooth[v,u],kind='stable'):
+    plant(Point(int(u[n])-6249.5,int(v[n])+3250.5))
+for (x,z),cell in cells.items():
+    stats[str(x)+','+str(z)][2]=sum(k==1 for k,*_ in cell[4])
+(root/'canopy-audit.json').write_text(json.dumps(stats),encoding='utf8')
 values=list(cells.values())
 print(len(values),sum(c[6]>0 for c in values),sum(len(c[4]) for c in values),sum(len(c[5])for c in values),collections.Counter(r[0]for c in values for r in c[3]))
-out.write_text('// OpenStreetMap contributors, ODbL 1.0, relation 7550666. Generated by bake-yeouido-grid.py.\nexport default [\n'+',\n'.join(json.dumps(c,separators=(',',':'))for c in values)+'\n];\n',encoding='utf8')
+out.write_text('// OpenStreetMap contributors, ODbL 1.0, relation 7550666. Meta and WRI CHMv2 (2026), CC BY 4.0, derived tree positions. See scripts/yeouido-grid.md.\nexport default [\n'+',\n'.join(json.dumps(c,separators=(',',':'))for c in values)+'\n];\n',encoding='utf8')

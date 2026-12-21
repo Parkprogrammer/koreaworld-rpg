@@ -45,3 +45,9 @@ for(const [x,z] of [[-3488.6,4536.3],[-3420.6,4604.3],[-3429.1,4618.7],[-3454.4,
   assert(id>=0 && last.archVeto.includes(id),'duplicate terminal building '+id);
 }
 console.log('[PASS] Yeouido cruise terminals');
+
+const marina=decodeChunk(read('c_-12_7.bin'));
+await self.onmessage({data:{type:'build',id:3,key:'-12_7',lod:'near',
+  buffer:read('c_-12_7.bin'),demBuf:read('height_-6_3.bin')}});
+const marinaId=marina.buildings.findIndex(({pts:p})=>Math.hypot(p[0]+5863.3,p[1]-3529.8)<.1);
+assert(marinaId>=0 && last.archVeto.includes(marinaId),'duplicate Seoul Marina');

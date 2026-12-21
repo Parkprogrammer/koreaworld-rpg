@@ -281,6 +281,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     const [x0, z0, x1, z1] = polyBB(P);
     // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
     if (x0 === x1 && z0 === z1) continue;
+    // Replaced by the curved Seoul Marina mesh in the park layer.
+    if (ch.tx===-12 && ch.tz===7 && n===17 &&
+        abs(P[0]+5863.3)<.1 && abs(P[1]-3529.8)<.1) { veto.push(bIdx); continue; }
     // Yeouido cruise terminals use detailed pontoons in yeouido-cruise.js.
     if (ch.tx===-7 && ch.tz===9 && [
       [55,-3488.6,4536.3],[10,-3420.6,4604.3],[6,-3429.1,4618.7],

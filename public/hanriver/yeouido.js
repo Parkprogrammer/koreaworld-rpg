@@ -1038,7 +1038,7 @@ export function createYeouido(T,scene) {
   const rest=restAreas(T,scene);
   const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
   const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
-  const grid=buildGrid(T,scene,{block,batch,tube},n=>grove(T,scene,season,time,n),
+  const grid=buildGrid(T,scene,{block,batch,tube,shapes},n=>grove(T,scene,season,time,n),
     [...data.trees,...data.bank,...data.borderTrees,...data.mats]);
   const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
   const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);

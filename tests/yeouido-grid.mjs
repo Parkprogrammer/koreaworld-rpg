@@ -12,20 +12,24 @@ for(const [x,z,h,polys,marks,rail,sq] of cells){
   assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
-    assert(kind>=0&&kind<=11);
+    assert(kind>=0&&kind<=17);
     if(id)sources.add(id);
     for(const loop of rings){
       assert(loop.length>=6&&loop.length%2===0);
       assert(loop.every(n=>Number.isInteger(n)&&n>=0&&n<=5000));
     }
   }
-  for(const [kind,a,b] of marks)if(kind>=11)doors.push([kind,x*50+a/100,z*50+b/100]);
+  for(const [kind,a,b,v] of marks){if(kind>=11&&kind<=14)doors.push([kind,x*50+a/100,z*50+b/100]);if(kind===1)assert(v>=4&&v<=17);}
   for(const r of rail)assert.equal(r.length,4);
   for(const [u,v] of [[0,0],[50,50],[17.2,31.3],[49.3,39.7]]){
     maxError=Math.max(maxError,Math.abs(tileHeight(h,u,v)-heightAt(50*x+u,50*z+v)));
   }
   areas.set(Math.floor(x/5)+','+Math.floor(z/5),[x*50,z*50]);
 }
+const fixtures=cells.flatMap(c=>c[4]);
+assert.equal(fixtures.filter(([k])=>k===17).length,1);
+for(const k of [4,5,6,7,8,9,10,15,16])assert(fixtures.some(([kind])=>kind===k));
+assert(sources.has(1103219397)&&sources.has(1103219398)&&sources.has(628566353));
 assert(Math.abs(area-1424265)<5);
 assert(maxError<.011);
 assert.equal(doors.length,4);
