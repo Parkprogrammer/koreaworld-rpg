@@ -4475,7 +4475,10 @@ def run(pid, atlas_img, giwa_img, use_auto_img=False):
                 # Non-tomb multi-rect service buildings (e.g., Seonjeongneung park corridors): keep largest non-overlapping wing cleanly
                 rects = [max(rects, key=lambda r: r['w'] * r['d'])]
             for r in rects:
-                top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects), royal_tomb=is_royal, plat=plat))
+                if b.get('court'):
+                    top = max(top, building(b, r, len(rects), royal_tomb=is_royal, plat=plat))
+                else:
+                    top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects), royal_tomb=is_royal))
         except Exception as ex:  # 한 동 실패가 전체를 막지 않게
             print('skip', b['name'], ex)
     palace_bridge(pid,plat)

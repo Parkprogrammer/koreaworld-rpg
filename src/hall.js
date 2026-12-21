@@ -1,5 +1,6 @@
 import {claimKey} from './key-claims.js';
-import * as T from 'three';
+import {Group,Matrix3,Vector3,InterleavedBuffer,BufferGeometry,InterleavedBufferAttribute,Mesh,MeshStandardMaterial,BoxGeometry,CanvasTexture,SRGBColorSpace,PlaneGeometry,MeshBasicMaterial,DoubleSide,PointLight} from 'three';
+const T={Group,Matrix3,Vector3,InterleavedBuffer,BufferGeometry,InterleavedBufferAttribute,Mesh,MeshStandardMaterial,BoxGeometry,CanvasTexture,SRGBColorSpace,PlaneGeometry,MeshBasicMaterial,DoubleSide,PointLight};
 let runtime;
 export async function prepareHall(){
   const lib=await import(/* @vite-ignore */ new URL('palaces/hall.js',document.baseURI).href);
