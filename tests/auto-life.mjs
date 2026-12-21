@@ -71,8 +71,11 @@ assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'],
 assert.equal(sleepPeriod(n, [7, 18, 'home_rest'], 12), false);
 assert.equal(choose({ sleeping: true, b: home, h: 1 }, { need: { fun: 0, ene: 0 } }).k, 'stay');
 const life = { done: new Set(['breakfast']), k: 'dinner' };
+life.fxd = new Set(['9social_chat']);
 const before = syncDay(life, 23.9);
+assert.ok(life.fxd.has('9social_chat'), 'keep a completed conversation effect within the same day');
 const after = syncDay(life, .2);
+assert.equal(life.fxd.size, 0, 'allow the same conversation slot to give its effect tomorrow');
 assert.equal(after.size, 0);
 assert.notEqual(before, after);
 assert.equal(syncDay(life, 1), after);

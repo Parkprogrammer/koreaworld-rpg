@@ -90,6 +90,7 @@ export function syncDay(life, h) {
     life.done = new Set();
     life.k = life.lw = '';
     life.um?.clear();
+    life.fxd?.clear(); // 전날 같은 시각에 받은 효과가 오늘 일과의 보상을 막지 않는다.
   }
   life.online = online;
   life.dayKst = day;
