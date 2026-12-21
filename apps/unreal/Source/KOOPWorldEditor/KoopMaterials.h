@@ -513,6 +513,13 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "else if(tag>4.5 && tag<5.5) {\n"
             "    c=lerp(float3(.78,.47,.03),float3(.68,.67,.63),step(.5,frac((uv.x+uv.y)*.82)));\n"
             "}\n"
+            "else if(abs(tag-6.25)<.0625) { c=Tint; }\n"
+            "else if(abs(tag-7.25)<.0625) {\n"
+            "    float gap=min(min(uv.x,uv.y),(RoadTag.y-uv.x-uv.y)*.707107);\n"
+            "    float aa=clamp(fwidth(gap),.012,.09);\n"
+            "    float bandMask=1.-smoothstep(.145-aa,.145+aa,abs(frac((gap-.09)*.96+.5)-.5));\n"
+            "    c=lerp(float3(.041,.046,.059),float3(.74,.43,.045),bandMask);\n"
+            "}\n"
             "else if(tag>5.5 && tag<7.5) {\n"
             "    float h=RoadTag.y,t=tag<6.5?abs(uv.y-h):h*abs(uv.y-1.8)/1.8;\n"
             "    float w=clamp(ax*.2,.01,.1),z=abs(frac(abs(uv.x)+.5)-.5);\n"
@@ -640,6 +647,38 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             Tex->Coordinates.Connect(0, Layer.UV ? Tag : UV);
             return Tex;
         };
+        // The decoder keeps cast and glazed triangles in a separate,
+        // untextured range. Its original UVs may sample another sign.
+        // A flat sign bit per triangle avoids an extra mesh and draw call.
+        if (Style==TEXT("district1"))
+        {
+            auto* Albedo=Custom(TEXT("District stone"),TEXT(
+                "return Tint*(RoadTag.y<0.?float3(1.,1.,1.):Paint);"),-900);
+            Input(Albedo,TEXT("Paint"),Sample(Layers.FindChecked(TEXT("albedo")),-1000));
+            Data->BaseColor.Connect(0,Albedo);
+            auto* Lights=Custom(TEXT("District lights"),TEXT(
+                "return RoadTag.y<0.?float3(TrimR,TrimG,TrimB):Windows*Levels;"),1300);
+            Input(Lights,TEXT("Windows"),Sample(Layers.FindChecked(TEXT("glow")),420));
+            Input(Lights,TEXT("Levels"),Glow);
+            Input(Lights,TEXT("TrimR"),Param(TEXT("TrimR"),0,2030));
+            Input(Lights,TEXT("TrimG"),Param(TEXT("TrimG"),0,2180));
+            Input(Lights,TEXT("TrimB"),Param(TEXT("TrimB"),0,2330));
+            Data->EmissiveColor.Connect(0,Lights);
+            auto* Finish=Custom(TEXT("District roughness"),TEXT(
+                "float r=RoadTag.y<0.?Trim:Stone; return lerp(r,max(.13,r*.66),Wetness);"),440);
+            Finish->OutputType=CMOT_Float1;
+            Input(Finish,TEXT("Stone"),Roughness);
+            Input(Finish,TEXT("Trim"),Param(TEXT("TrimRough"),.5f,2480));
+            Data->Roughness.Connect(0,Finish);
+            auto* Cast=Custom(TEXT("District metal"),TEXT(
+                "return RoadTag.y<0.?Trim:Stone;"),710);
+            Cast->OutputType=CMOT_Float1;
+            Input(Cast,TEXT("Stone"),Metallic);
+            Input(Cast,TEXT("Trim"),Param(TEXT("TrimMetal"),.2f,2630));
+            Data->Metallic.Connect(0,Cast);
+            M->PostEditChange();
+            return;
+        }
         if (const auto* Layer = Layers.Find(TEXT("albedo")))
         {
             auto* E = Custom(TEXT("Albedo"), TEXT("return Tint * ColourMap;"), -880);
