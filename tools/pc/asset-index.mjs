@@ -9,6 +9,9 @@ import { runtimeFiles } from './runtime-index.mjs';
 const roots=['public','src','data'],entries=['world.json','index.html'];
 const part=s=>s==='.well-known'||(!s.startsWith('.')&&/^[\p{L}\p{M}\p{N} _.,+@&!()-]+$/u.test(s));
 const script=/^(public|src)\/.*\.m?js$/;
+// Keep ignored raw downloads and local population build shards out of
+// both the scan and the report. Retain published game tables and models.
+const localSource=path=>/(?:^|\/)(?:raw|hdmap-raw)(?:\/|$)|\/KO-OP-NGII-[^/]*\.zip$|^data\/ko-personas-(?:10pct|51m)\/[^/]+\.parquet$/i.test(path);
 function inputPath(path) {
   if (entries.includes(path)) return true;
   if (!path || typeof path!=='string' || path.length>1024 || script.test(path)) return false;
@@ -26,7 +29,7 @@ export function assetPath(origin,address) {
       u.username || u.password || u.searchParams.has('raw') || u.searchParams.has('url')) return;
   if (!name || name==='index.html') return 'index.html';
   const path=/^(?:src|public)\//.test(name)?name:'public/'+name;
-  if (inputPath(path)) return path;
+  if (!localSource(path) && inputPath(path)) return path;
 }
 
 function fingerprint(path,temp) {
@@ -55,6 +58,7 @@ export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFil
     if (s.isDirectory()) {
       for (const name of readdirSync(path).sort()) {
         if (['.DS_Store','.godot','__pycache__'].includes(name)) continue;
+        if (localSource(file+'/'+name)) continue;
         if (!part(name)) throw Error('Unexpected game input name under '+file);
         visit(file+'/'+name);
       }
@@ -93,7 +97,7 @@ function indexed(data) {
         ![row.phases??[],row.requestedBy??[]].every(list=>Array.isArray(list) &&
           list.every(s=>typeof s==='string' && s.length<=512 && /^[\w./-]+$/.test(s) && !s.includes('..'))))
       throw Error('Invalid game input row');
-    map.set(row.file,row);
+    if (!localSource(row.file)) map.set(row.file,row);
   }
   return map;
 }
