@@ -2,6 +2,7 @@
 // The public street footprint and its shop/road identities stay with the worker.
 // See contributions/assets/lotte-star-city.json for references and estimates.
 import { retailMesh } from './myeong-retail.mjs';
+import { streetGlazing } from './star-city-frontage.mjs';
 import { storeSkin } from './star-city-skin.mjs';
 import { storeName } from './star-city-name.mjs';
 
@@ -32,7 +33,7 @@ const box=(l,r,n,s)=>[[l,n],[r,n],[r,s],[l,s]];
 export async function lotteStarCity(){
   const {uv,png}=storeSkin();
   const {face,strip,block,roof,finish}=retailMesh(store.id,0,0,{
-    meshopt:false,roughness:.38,metallic:.16,receiveShadow:true,
+    roughness:.38,metallic:.16,receiveShadow:true,
   });
   const coll=[],far=[],walls=[];
   const sides=pts=>pts.map((p,i)=>strip(p,pts[(i+1)%pts.length]));
@@ -351,6 +352,7 @@ export async function lotteStarCity(){
   hall();
   arcade();
   gardenRoof();
+  streetGlazing(store,strip,uv,true);
   const asset=await finish(await png());
   return {asset,coll,far,walls};
 }

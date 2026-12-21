@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Raycaster, Scene, Vector3 } from 'three';
 import '../scripts/lib/world-static.mjs';
 import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
-import { decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
+import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { ChunkCollider, pointInPoly } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { clearDoors } from './helpers/clear-doors.mjs';
@@ -98,6 +98,24 @@ try {
       assert.ok(hit,'open face at '+p.toArray());
       return hit.point;
     };
+    // The worker still owns the addresses and collision polygon. At eye
+    // level the authored glazing must cover its two generic window rows,
+    // without burying shop signs or sitting outside the player's radius.
+    const index = e===A ? 57 : 56;
+    const {pts} = decodeChunk(raw('chunks/c_16_6.bin')).buildings[index];
+    const doors=e===A ? [9] : [13,14];
+    for(let i=0;i<pts.length;i+=2){
+      if(doors.includes(i/2))continue; // lobby checked below
+      const j=(i+2)%pts.length;
+      const dx=pts[j]-pts[i],dz=pts[j+1]-pts[i+1],length=Math.hypot(dx,dz);
+      const dir=new Vector3(-dz/length,0,dx/length);
+      for(const t of [.15,.5,.85]){
+        const p=new Vector3(pts[i]+dx*t,e.y+2.9,pts[i+1]+dz*t);
+        const pane=ray(p.clone().addScaledVector(dir,-.28),dir);
+        const depth=p.sub(pane).dot(dir);
+        assert.ok(depth>.033 && depth<.06,'display must sit in front of wall and behind sign '+index+' '+i/2+' '+depth);
+      }
+    }
     function roof(u,v,h) {
       close(landing(u,v),h);
       close(ray(point(u,v,200),new Vector3(0,-1,0)).y,e.y+h,.12);

@@ -1,9 +1,10 @@
 // Paired daylight and evening surfaces. No external fonts, billboards or
 // photographs. Horizontal stone courses use a shared datum on all four walls.
 import { displayAtlas } from './myeong-retail.mjs';
+import { windowDisplays } from './star-city-frontage.mjs';
 
 export function storeSkin(){
-  const {cell,uv,png}=displayAtlas(512,512);
+  const {cell,uv,png}=displayAtlas(512,608);
   const off=[0,0,0],frame=[82,103,108],light=[181,200,201],dark=[34,57,67];
   const gold=[253,206,136], warm=[156,111,74], silver=[152,195,213];
   const limestone=[[221,203,179],[225,209,184],[215,198,173],[190,176,154]];
@@ -70,5 +71,6 @@ export function storeSkin(){
     }
     return [j%4===0||i%12===0?[174,153,132]:limestone[(j>>3)%4],v>.74?[88,54,30]:[27,18,12]];
   });
+  windowDisplays(cell,512,true);
   return {uv,png};
 }

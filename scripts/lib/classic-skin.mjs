@@ -1,6 +1,7 @@
 // Paint paired day and night UVs for The Classic 500. Each room belongs
 // to one suite, so curtains vary by pane but neighbours share a light.
 import { displayAtlas } from './myeong-retail.mjs';
+import { windowDisplays } from './star-city-frontage.mjs';
 
 const off=[0,0,0], gold=[231,178,94], silver=[165,179,180], ink=[24,35,44];
 const glyphs={
@@ -10,8 +11,8 @@ const glyphs={
   5:[31,16,16,30,1,1,30], 0:[14,17,17,17,17,17,14],
 };
 export function classicSkin() {
-  const {cell,uv,png}=displayAtlas(320,668);
-  const north=[[128,166,185],[115,151,172],[97,142,161],[76,117,141],[54,102,124],[48,86,110]];
+  const {cell,uv,png}=displayAtlas(320,764);
+  const north=[[161,196,210],[145,183,204],[121,163,185],[92,136,155],[78,119,143],[60,97,119]];
   const lamp=[[232,191,126],[235,215,169],[167,191,209],[135,114,84],[184,143,95]];
   cell('suite',0,0,196,364,(u,v,i,j)=>{
     const x=i%8,y=j%8,pane=i>>3,row=j>>3,bay=Math.floor((pane+row%3)/4);
@@ -113,5 +114,6 @@ export function classicSkin() {
       ripple>.74?[67,175,199]:ripple<-.85?[35,143,176]:[44,159,187];
     return [c,[12,47,65]];
   });
+  windowDisplays(cell,668,false);
   return {uv,png};
 }

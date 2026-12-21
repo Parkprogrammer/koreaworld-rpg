@@ -2,6 +2,7 @@
 // share a five-storey street wall. Coordinates in metres, +z south.
 // See contributions/assets/the-classic-500.json for geometry sources.
 import { retailMesh } from './myeong-retail.mjs';
+import { streetGlazing } from './star-city-frontage.mjs';
 import { classicSkin } from './classic-skin.mjs';
 
 const ry=-Math.acos(.926),deck=21.45;
@@ -42,7 +43,7 @@ const towers=[{
 export async function classic500() {
   const {uv,png}=classicSkin();
   const {face,strip,block,roof,finish}=retailMesh(classicSite.id,0,0,{
-    unitsPerMetre:180,meshopt:false,roughness:.28,metallic:.19,receiveShadow:true,
+    unitsPerMetre:180,roughness:.28,metallic:.19,receiveShadow:true,
   });
   const coll=[],far=[[-29,27,-42,44,5,deck,cladding]],walls=[5];
   const sides=plan=>plan.map((p,i)=>strip(p,plan[(i+1)%plan.length]));
@@ -209,6 +210,7 @@ export async function classic500() {
   }
   podium();
   towers.forEach(tower);
+  streetGlazing(classicSite,strip,uv,false);
   const asset=await finish(await png());
   return {asset,coll,far,walls};
 }
