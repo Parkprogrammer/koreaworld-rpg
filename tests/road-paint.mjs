@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { checkSamgakji,samgakjiBox,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { checkSejong } from './helpers/sejong.mjs';
+import { busCoordinate } from '../scripts/lib/gangnam-strokes.mjs';
 import { checkGangnam } from './helpers/gangnam.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
@@ -144,6 +145,51 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw,hd=undefin
   assert.equal(msg.key,key);
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Daegu. Two unmarked 4 m ramps continue 5.4 m one-way decks.
+// Omitting them from the height pass created a 5.8 m step on both routes.
+{
+  const tx=288,tz=366,hd=await hdChunk({tx,tz});
+  const {roads}=decodeChunk(await read(tx,tz));
+  const bake=roads=>{
+    const g=paintGraph();
+    g.add({tx,tz,roads},false);
+    return g.bake().out.get(tx+','+tz);
+  };
+  const narrow=r=>r.w===4 && r.flags===51;
+  const records=bake(roads);
+  for(const [key,[phase]] of bake(roads.filter(r=>!narrow(r))))
+    assert.equal(records.get(key)?.[0],phase,'keep lane count and dash phase');
+  const ramps=roads.filter(narrow);
+  assert.equal(ramps.length,2);
+  for(const r of ramps) {
+    const key=paintKey(r.c,r.w,r.flags,r.pts);
+    assert.ok(records.has(key),'bake the unmarked ramp');
+    assert.deepEqual(hd.paint.get(key),records.get(key),'published ramp heights');
+  }
+  for(const neighbours of [false,true]) {
+    await build(tx,tz,{hd:structuredClone(hd),neighbours});
+    for(const [x,z,from,to] of [[144291.4,183225,5.4,4],[144302.9,183180.5,4,5.4]]) {
+      const edge=(w,i)=>msg.roadSegs.find(r=>r.ys && r.w===w && r.f===51 &&
+        Math.hypot(r.pts.at(i)[0]-x,r.pts.at(i)[1]-z)<.1);
+      const a=edge(from,-1),b=edge(to,0);
+      assert.ok(a && b,'missing Daegu through connection');
+      assert.ok(Math.abs(a.ys.at(-1)-b.ys[0])<.01,'common deck height at '+x);
+      assert.equal((from===4?a:b).pts.arc,undefined,'unmarked ramp');
+    }
+  }
+}
+// At these longer ramps the 5% rise from ground exceeds the narrow
+// deck's 5.8 m limit. The 5.4 m road must use the same cap.
+{
+  await build(-6,115);
+  for(const [x,z] of [[-2939.8,57658.3],[-2934.7,57664.1]]) {
+    const h=[];
+    for(const r of msg.roadSegs)if(r.ys && r.f===51)for(const i of [0,-1])
+      if(Math.hypot(r.pts.at(i)[0]-x,r.pts.at(i)[1]-z)<.1)h.push(r.ys.at(i));
+    assert.equal(h.length,2);
+    assert.ok(Math.abs(h[0]-h[1])<.01,'shared height cap at '+x);
+  }
 }
 const midblock=new Map();
 // Yongsan Station. Replay the client's actual SXWK stream and inspect only
@@ -689,8 +735,8 @@ for(const [key,fit] of Object.entries(STATIONS)) {
   if(key==='-1,-2') {
     // Short crossings between the surveyed kerbs and the refuge.
     assert.ok(!at(-56.44,-863.68) && !at(-56.67,-876.24),'retire both road-width estimates');
-    walks[6]=[-56.45,-863.81,.99315,-.116848,2.4,1.8,0];
-    walks[7]=[-56.75,-877.06,-.99572,.092416,3.11,1.8,0];
+    walks[6]=[-56.45,-863.81,.99315,-.116848,2.52,1.8,0];
+    walks[7]=[-56.75,-877.06,-.99572,.092416,3.23,1.8,0];
   }
   for(const [x,z,u,v,w,h,split] of walks)for(const t of split?[-h-.2,h+.2]:[0]) {
     const bar=at(x+t*u,z+t*v);
@@ -1390,6 +1436,8 @@ for(const [tx,tz,x,z,probes] of [
     const ray=new Raycaster(new Vector3(a,150,b),new Vector3(0,-1,0));
     const floor=ray.intersectObject(roadMesh).find(p=>detail[p.face.a]>=10);
     const actual=uv[2*i+1],estimated=5*floor.uv.y;
+    const lane=3.15*Math.round((Math.abs(across)-.4)/3.15);
+    assert.ok(Math.abs(busCoordinate(gangnam,floor)-lane)<.05,'dash offset at '+[a,b]);
     const shift=actual-(across>0?3-estimated:estimated);
     assert.ok(Math.abs(shift-8*Math.round(shift/8))<.03,'dash phase at '+[a,b]);
     seams++;
@@ -1476,6 +1524,14 @@ for(const [tx,tz,x,z,probes] of [
   const curvedBus=m=>m.detail.filter((d,i)=>d===4 && blue(m,i) && m.uv[2*i]===2).length;
   assert.ok(curvedBus(gangnam)>=18 && !cityBus(gangnam),'no duplicate A058 dashes beside B2');
   assert.ok(cityBus(local)>=60 && !cityBus(backup),'two city bus guides require the surveyed outline');
+  // A stale B2 endpoint cannot mint a parallel white line that erases
+  // part of the existing A058 guide. Keep the unrelated white turns.
+  const shifted=full.survey.paths.map(p=>p[1]===4369.68 && p[2]===7586.32 ?
+    [p[0],p[1]+.04,...p.slice(2)] : p);
+  const drift=await build(8,15,{hd:{...full,survey:{...full.survey,paths:shifted}}});
+  const white=m=>m.detail.filter((d,i)=>d===4 && !blue(m,i) && m.uv[2*i]===2).length;
+  assert.ok(cityBus(drift)>=30 && curvedBus(drift)>0 && curvedBus(drift)<curvedBus(gangnam));
+  assert.equal(white(drift),white(gangnam));
   // A stale stripe on one approach cannot turn off the other side,
   // the municipal fallback or the independently surveyed guide paths.
   const arm=(m,sign)=>m.detail.some((d,i)=>d===3 && blue(m,i) &&
@@ -1840,6 +1896,13 @@ function section({pos,uv,col},ids,x,axis) {
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
+  // A stripe can reach the kerbs on its axis but leave gaps beside it.
+  const refuge=new ChunkCollider();
+  refuge.setRoad('-1,-2',measured);
+  for(let i=0;i<=20;i++) {
+    const x=-57.5+i/10,point=z=>[x,z,refuge.sidewalkAt(x,z)];
+    assert.ok(refuge.crossingPaved(point(-882),point(-860)),'continuous Sejong crossing at '+x);
+  }
   const paths=liveWalks(measured);
   for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
     [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
