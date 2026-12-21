@@ -925,6 +925,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
   },'north-fair.js','fair-stall','exhibition',9,17.5,true);
+  // The photographed parasol stands back from the doors. Anchor its
+  // estimated position to the same junction as the curved flats.
+  const florist=streetFigure('hamhungCorner',p=>[p.x-57.226,p.z-49.072],
+    'north-fair.js','seomun-flowers','flowers',8,18,true,null,72,89);
   const coach=streetFigure('hamhungRail',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
@@ -1137,6 +1141,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       plaza?.clear();
       fair?.clear();
       clearFilm();
+      florist?.clear();
       coach?.clear();
       passengers?.clear();
       garden?.clear();
@@ -1215,6 +1220,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       shelters?.watch(pos,light);
       plaza?.watch(pos,light,collider);
       fair?.watch(pos,light,collider);
+      florist?.watch(pos,light,collider);
       coach?.watch(pos,light,collider);
       passengers?.watch(pos,light,collider);
       covers(pos,collider);
