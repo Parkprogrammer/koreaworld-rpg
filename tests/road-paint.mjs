@@ -1088,6 +1088,35 @@ for(const [tx,tz,x,z,probes] of [
     [-470.82,3591.05,62],[-467.47,3593.56,62],[-443.32,3546.68,3],[-442.64,3547.19,3],
     [-446.14,3544.56,65],[-440.11,3549.08,62],[-438.33,3550.42,62]])
     assert.deepEqual(layers(x,z)[0],[3,blue],'measured paint at '+[x,z]);
+  // B3 524 and the municipal 014 box agree. No pedestrian graph
+  // edge should terminate in the middle of either traffic stream.
+  const phantom=({x,z})=>Math.hypot(x+484.81,z-3610.31)<.2 || Math.hypot(x+473.43,z-3609.75)<.2;
+  const walks=roads.flatMap(liveWalks);
+  assert.ok(!walks.some(phantom));
+  assert.ok(walks.some(q=>Math.hypot(q.x+522.97,q.z-3580.69)<.2),'keep adjacent side-road crossing');
+  // A missing city edge must not retire the estimate. A short SXWK
+  // record inside the box is never an automatically generated pad.
+  const east=await hdChunk({tx:-1,tz});
+  const city=east.city.filter(([x,z,,,k])=>k!==14 || Math.hypot(x+465.56,z-3611.97)>3);
+  assert.equal(east.city.length-city.length,1);
+  assert.equal(liveWalks(await build(-1,tz,{hd:{...east,city}})).filter(phantom).length,2);
+  const xw=new Float32Array([-483.44,3611.48,-.763,-.64638,3.6,4]);
+  assert.equal(liveWalks(await build(-1,tz,{xw})).filter(phantom).length,1);
+  // 506 solids end at the stop, 503 dashed geometry begins farther
+  // upstream. Check the shader mask too, not only the overlay triangles.
+  for(const [x,z,code] of [[-483.92,3591.22,3],[-486.32,3589.42,3],[-477.43,3582.35,3],
+    [-479.82,3580.55,3],[-449.21,3538.51,4],[-446.78,3540.33,4]])
+    assert.deepEqual(layers(x,z)[0],[code,62],'surveyed north divider at '+[x,z]);
+  for(const s of [-11,-6.7])for(const t of [25.5,26.3,29,70]) {
+    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    const hit=ray.intersectObject(meshes[1]).find(q=>roads[1].detail[q.face.a]>=10);
+    assert.ok(hit);
+    for(const i of [hit.face.a,hit.face.b,hit.face.c]) {
+      const mask=roads[1].col[3*i+2]|0;
+      assert.ok((mask>>8&255)>=128 && (mask>>16)>=64,'suppress inferred divider at '+[x,z]);
+    }
+  }
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
 }
 // Saemunan-ro between the museum platform and the Salvation Army.
