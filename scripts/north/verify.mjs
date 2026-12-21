@@ -183,6 +183,23 @@ for (const [key,wanted] of streams) {
           if(a*y===b*x && c*x===a*z && b*z===c*y)assert.fail('Collapsed face '+entry.key);
         }
       }
+      if(entry.key==='hwasonggak'){
+        // A missing detail stream must not turn solid tables or open door
+        // leaves into invisible walls. Match a top face to each footprint.
+        const missing=new Set(entry.colliders.filter(([top,low])=>low==null && (top===2.485 || top===6.32)));
+        assert.equal(missing.size,28);
+        for(let i=offset;missing.size && i<offset+count*13;i+=39){
+          const h=source.readInt16LE(i+2);
+          if((h!==110 && h!==313) || source.readInt16LE(i+15)!==h || source.readInt16LE(i+28)!==h)continue;
+          const x=(source.readInt16LE(i)+source.readInt16LE(i+13)+source.readInt16LE(i+26))/150;
+          const z=(source.readInt16LE(i+4)+source.readInt16LE(i+17)+source.readInt16LE(i+30))/150;
+          for(const box of missing){
+            const [top,,...ring]=box;
+            if(Math.abs(top-h/50)<.31 && pointInPoly(x,z,ring))missing.delete(box);
+          }
+        }
+        assert.equal(missing.size,0,level+' invisible Hwasonggak furniture '+JSON.stringify([...missing]));
+      }
       if(key==='changjon'){
         const plan=changjon[entry.key],heights=new Set();
         assert.equal(entry.colliders.length,plan.length*2);
@@ -1855,6 +1872,9 @@ for(const p of heritage) {
       [0,2.66,1.384],[0,-7.195,1.543],[0,-19.599,1.711]]);
     for(const s of [-1,1]){
       await crossSite(p,nearby,[[0,18.49,1.384],[s*17.963,18.49,1.384],[s*17.963,30.823,1.384],[0,30.823,1.384]]);
+      await crossSite(p,nearby,[[0,23.2,1.384],[s*6.981,23.2,1.384]]);
+      const [x,z]=world(p,s*6.981,22.84);
+      assert.ok(nearby.push({x,z},.35,p.y+1.884),'Hwasonggak chair row');
     }
     for(const [u,v,h]of [[0,17.428,20.184],[0,38.086,9.363],[-42.311,39.011,9.899],[-34.679,28.479,9.733]]){
       const [x,z]=world(p,u,v);

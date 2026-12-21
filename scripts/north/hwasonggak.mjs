@@ -182,9 +182,9 @@ function portal(m,x,z,w,top=5.79){
   for(const s of pair){
     pier(m,x+s*offset,z,.773,.728,floor,top,cream);
     m.box(x+s*offset,z,.949,.961,top-.221,top+.222,pearl);
-    if(!m.near)continue;
     m.frame(x+s*(offset-.36),z,PI/2,()=>{
       m.box(-.927,0,2.053,.112,floor+.01,top-.06,oak);
+      if(!m.near)return;
       for(const side of pair){
         panel(m,-.927,side*.108,1.869,floor+.443,top-.463,white,6);
         m.box(.047,side*.162,.07,.095,floor+1.1,floor+1.987,gold);
@@ -251,6 +251,15 @@ function chair(m,x,z,s){
 
 function supper(m,x,z,served,rosebud){
   const h=floor+.813;
+  // Contacts are live before the detail stream arrives. Show the tabletop,
+  // support and both rows of seats in the base mesh as well.
+  if(!m.near){
+    const a=x-1.606,b=x+1.606,u=z-.686,v=z+.686;
+    m.face([a,h,v],[b,h,v],[b,h,u],[a,h,u],white);
+    m.face([x,floor,u],[x,floor,v],[x,h,v],[x,h,u],pearl);
+    for(const s of pair)panel(m,x,z+s*1.091,2.503,floor,floor+.999,blue);
+    return;
+  }
   m.box(x,z,3.212,1.372,h-.113,h,pearl,0,1,1,white);
   m.rect(x,z,3.264,2.602,h+.288);
   for(const s of pair){
@@ -283,6 +292,7 @@ function dining(m){
         supper(m,x*s,z,x<7&&z===21.367,(z===15.593||z===21.367)&&x<20);
       }
     }
+    if(!m.near)continue;
     m.frame(0,0,-s*PI/2,()=>{
       for(const z of [13.146,25.635]){
         const x=-s*z;
@@ -294,6 +304,7 @@ function dining(m){
       }
     });
   }
+  if(!m.near)return;
   m.box(7.484,21.367,.249,.141,2.182,2.269,ink);
   m.box(7.484,21.367,.227,.077,2.247,2.493,ink);
   panel(m,7.484,21.443,.213,2.28,2.478,white,9);
@@ -567,8 +578,8 @@ export function hwasonggak(m){
   canopy(m);
   pavilion(m);
   grounds(m);
+  dining(m);
   if(m.near){
-    dining(m);
     inlay(m);
     lining(m);
   }

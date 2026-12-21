@@ -5,7 +5,7 @@ import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
-export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes}){
+export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes,glassShadow=false}){
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
@@ -16,6 +16,7 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
     if(mat.getName().endsWith('_water')){
       coords=uv;
       mat.setBaseColorTexture(glass).setEmissiveTexture(lights).setEmissiveFactor([1,1,1]);
+      if(glassShadow)mat.setExtras({receiveShadow:true});
     }else if(mat.getName().endsWith('_glow')){
       for(let i=0;i<pos.getCount();i++)coords.push(pos.getElement(i,[])[1]>deck?.25:.75,.08);
       mat.setEmissiveTexture(lights);
