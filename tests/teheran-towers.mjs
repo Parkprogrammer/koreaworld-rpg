@@ -121,6 +121,19 @@ try {
       const p = gs ? point(-86, 13+i) : point(i, -12.3);
       assert.ok(!coll.push(p, .36, ground(p.x,p.z)+.5), 'clear approach to ' + e.id);
     }
+    // Walk into an actual leaf, clear of the vertical pull and kick plate.
+    // The player centre must stop one radius before the glass.
+    const outside = gs ? point(-87, 13.66, -.03) : point(1.2, -13, .96);
+    const dir = gs ? new Vector3(c,0,-s) : new Vector3(s,0,c);
+    const pane = ray(outside,dir).point;
+    const actor = pane.clone().addScaledVector(dir,-.06);
+    assert.ok(coll.push(actor,.35,actor.y), e.id + ' lobby');
+    close(actor.distanceTo(pane),.35,.012);
+    assert.ok(actor.clone().sub(pane).dot(dir) < 0);
+    const canopy = gs ? 3.15 : 4.166;
+    close(coll.roofAt(outside.x,outside.z,Infinity),e.y+canopy);
+    close(ray(outside.clone().setY(e.y+10),new Vector3(0,-1,0)).point.y,e.y+canopy,.08);
+    assert.ok(!coll.push(outside,.35,outside.y));
   }
 } finally {
   lm?.dispose();

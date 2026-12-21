@@ -102,6 +102,17 @@ export function officeKit(site) {
     }
     nameplate(side,R,y-.35,3.75,.91);
     rib(0,w,top-.26,top,.085,.41,edge,aluminium);
+    // A street collider can sit behind the new glass. Fit the door plane
+    // and the canopy separately so a pedestrian can walk under the latter.
+    const volume=(l,r,d,D,low,h)=>{
+      const pts=[[l,d],[r,d],[r,D],[l,D]].map(([s,t])=>{
+        const [x,,z]=side.p(s,0,t);
+        return [+x.toFixed(3),+z.toFixed(3)];
+      });
+      return {pts,low:+low.toFixed(3),h:+h.toFixed(3)};
+    };
+    return [volume(0,w,-.62,.292,ground-.38,top),
+      volume(x-.16,X+.16,.19,3.63,y-.07,y+.32)];
   }
 
   function plant(x,z,w,d,y,h) {

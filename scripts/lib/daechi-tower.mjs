@@ -158,7 +158,7 @@ export async function dbTower(site) {
     s.extrusion(0,s.length,base-.43,base,.03,.43,ink,silver);
     s.surface(0,s.length,5.52,base-.44,.05,uv('lobby',.05,.88,.4,0));
   }
-  entry([-9.6,-11.42],[10.8,-11.42],-.104,8.83);
+  coll.push(...entry([-9.6,-11.42],[10.8,-11.42],-.104,8.83));
   const far=[
     [W,blade,N,S,5,top,0x355466],
     [blade,end,fold(0),S,base,top,0x486b87],

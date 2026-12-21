@@ -131,7 +131,7 @@ export async function gsTower(site) {
     s.surface(0,s.length,5.44,16.35,0,uv('lobby',.2,.52));
     for(let i=0;i<5;i++)s.extrusion(i*1.65,i*1.65+.1,5.44,16.35,0,.14,iron);
   }
-  entry([-85.17,28.8],[-85.17,-2.65],-1.12,16.35);
+  coll.push(...entry([-85.17,28.8],[-85.17,-2.65],-1.12,16.35));
 
   const wing=rect(-16.54,14.22,-28.95,north);
   const linked=rect(right,14.22,north,29.8);
