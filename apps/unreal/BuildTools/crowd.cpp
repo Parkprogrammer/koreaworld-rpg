@@ -75,6 +75,7 @@ int main(int Argc,char** Argv)
     {
         const auto Windows=Read(Path+"/Windows"+std::to_string(Mask)+".kxl");
         KoopLayers::Frame View;
+        assert(Windows.size()>=20); // length field and four rate values
         assert(View.Open(Windows.data(),Windows.size()) && View.Count==(Mask==2 ? 0u:2u));
         assert(View.Rates[0]>.4f && View.Rates[2]<.24f && View.Rates[3]>.85f);
         for (std::size_t I=0;I<4;I++)
@@ -84,7 +85,7 @@ int main(int Argc,char** Argv)
             assert(!View.Open(Broken.data(),Broken.size()) && !View.Count);
         }
         auto Short=Windows;
-        Short[Short.size()-20]=12;
+        Short.at(Short.size()-20)=12;
         Short.resize(Short.size()-4);
         assert(!View.Open(Short.data(),Short.size()));
         assert(View.Open(Plain.data(),Plain.size()) && View.Rates[2]==.36f);
