@@ -1560,6 +1560,25 @@ export function createRoadQueries(loaded) {
   return { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround };
 }
 
+// Where each chunk and DEM job waits, for a test that finds one still in
+// flight. Chunk stages live on the job's own in-flight entry. DEM entries
+// are bare tokens, so their stages sit beside them and only for the live
+// token: drop() whenever the entry goes.
+export function jobStages(inFl, tInFl, now = () => performance.now()) {
+  const dems = new Map();
+  return {
+    chunk(k, tok, s) { const f = inFl.get(k); if (f?.tok === tok) { f.s = s; f.at = now(); } },
+    dem(k, tok, s) { if (tInFl.get(k) === tok) dems.set(k, [s, tok, now()]); },
+    drop: k => dems.delete(k),
+    get size() { return dems.size; },
+    list() {
+      const t = now(), sec = a => a == null ? null : +((t - a) / 1e3).toFixed(1);
+      return [...[...inFl].map(([k, f]) => ({ k, lod: f.lod, imm: !!f.imm, stage: f.s || 'queued', sec: sec(f.at) })),
+        ...[...tInFl].map(([k, tok]) => { const d = dems.get(k), live = d?.[1] === tok; return { k, dem: 1, stage: live ? d[0] : 'queued', sec: live ? sec(d[2]) : null }; })];
+    },
+  };
+}
+
 export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
@@ -2081,9 +2100,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const cCur = (k, lod, tok) => { const f = inFl.get(k); return !!f && f.lod === lod && f.tok === tok; };
   const cClr = (k, tok) => { if (inFl.get(k)?.tok === tok) inFl.delete(k); };
-  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) tInFl.delete(k); };
-  // Where each job waits, for a test that finds one still in flight.
-  const tStage = new Map(), stage = (k, tok, s) => { const f = inFl.get(k); if (f?.tok === tok) { f.s = s; f.at = performance.now(); } };
+  const stages = jobStages(inFl, tInFl), stage = stages.chunk;
+  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) { tInFl.delete(k); stages.drop(k); } };
   const skipC = (cur, inf, lod, cx, cz) => (cur && !staleChunk(cur) && (cur.lod === lod || (cur.lod === 'near' && lod === 'mid' && isPin(cx, cz, lodCfg.evictR)))) || (inf && (inf.lod === lod || inf.imm || (inf.lod === 'near' && lod === 'mid')));
   const disp1 = d => { d.isObject3D && !d.isInstancedMesh ? disposeObject3D(d) : d.dispose(); P[7]++; };
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
@@ -2302,13 +2320,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     finally { if (!i) { actJ = Mx(0, actJ - 1); pumpQ(); } }
   };
   const runTJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, tClr, async () => {
-    const { k, tx, tz } = it; tStage.set(k, ['dem', tk, performance.now()]);
+    const { k, tx, tz } = it; stages.dem(k, tk, 'dem');
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
-    tStage.set(k, ['mesh', tk, performance.now()]);
+    stages.dem(k, tk, 'mesh');
     const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    stages.dem(k, tk, 'commit');
     i ? cmtTerr(p) : cmtQ.push(p);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
@@ -2501,7 +2520,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
-      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key);
+      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key); stages.drop(e.key);
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
@@ -2604,12 +2623,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },
     // Chunk and DEM jobs still in flight: key, stage and seconds waited there.
-    inFlight() {
-      const now = performance.now(), sec = t => t == null ? null : +((now - t) / 1e3).toFixed(1);
-      return [...[...inFl].map(([k, f]) => ({ k, lod: f.lod, imm: !!f.imm, stage: f.s || 'queued', sec: sec(f.at) })),
-        ...[...tInFl].map(([k, tok]) => { const s = tStage.get(k); return { k, dem: 1, stage: s?.[1] === tok ? s[0] : 'queued', sec: s?.[1] === tok ? sec(s[2]) : null }; }),
-        { workerJobs: pendingJobs.size, busy: workers.map(w => w.busy) }];
-    },
+    inFlight: () => [...stages.list(), { workerJobs: pendingJobs.size, busy: workers.map(w => w.busy) }],
     hasTerrainAt: (x, z) => !!getCachedT(x, z),
     isFastFlight: isFast, get committedCount() { return totCmt; }, get terrainLoaded() { return tLoaded.size; }, get signRev() { return sgRev; }, get korea() { return krMod === krPubOf ? krPub : (krPubOf = krMod, krPub = krMod?.krPublic ? krMod.krPublic(krMod) : krMod); }, enableKorea,
     getCommunity: () => communityData,

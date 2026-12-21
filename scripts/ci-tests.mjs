@@ -81,7 +81,7 @@ function uiScope(files) {
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
-  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
+  'src/streamer.js': ['stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim', 'hd-paint', 'seoul-station'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
