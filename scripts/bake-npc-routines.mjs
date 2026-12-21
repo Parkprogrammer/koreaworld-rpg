@@ -96,10 +96,9 @@ const PART_TIME = .25, PT_H = 5;
 // 그 몫의 사람은 하루 LONG_H만큼 더 일터에 있다 (퇴근은 LONG_END를 넘기지 않음). 누가 길게 일하는지(자영업, 운수, 음식)와 시간 분포는 넣지 않은 추정이다.
 // 73회차: 저녁 8시 넘어까지 일하는 사람은 일터에서 저녁을 먹는다 (WORK_DINNER, 18시 30분부터 30분, 추정). 전에는 점심 뒤 퇴근까지 끼니 행이 없었다
 //   (하루 표에 13시부터 21시까지 일만 있음). 저녁 30분만큼 일하는 시간이 줄어 LONG_H를 3에서 3.5로 늘렸다 (주 52시간 초과 몫을 지키려고).
-// 78회차: 퇴근 상한이 21시 30분이어서 늦게 출근하는 긴 근무자는 주 52시간과 53시간 사이에서 잘렸다 (큰 표본: 52시간 초과 8.7%인데 53시간 이상은 5.6%).
-//   상한을 22시 30분으로 올리면 53시간 이상이 8.9%다 (통계 9.6%, 표본 오차 0.5%p 안팎). 22시 30분은 추정이다.
-//   LONG_STORY: 장면 시험(tests/npc-spawn-identity.mjs의 평일 휴무 하루)이 정확한 행에 기대는 시민은 전의 상한을 그대로 쓴다.
-const LONG_TIME = .096, LONG_H = 3.5, LONG_END_ALL = 22.5, LONG_END_STORY = 21.5, LONG_STORY = new Set(['009f15a42537445ab7fad126081390f1']), WORK_DINNER = [18.5, 19];
+// 늦게 출근한 긴 근무자가 주 52시간과 53시간 사이에 몰리지 않게 한다.
+// 22시 30분은 기본 표의 추정 상한이다. work-day.js에서 날짜별 교대를 다시 적용한다.
+const LONG_TIME = .096, LONG_H = 3.5, LONG_END = 22.5, WORK_DINNER = [18.5, 19];
 function workHours(n, r) {
   const o = n.occupation || '';
   // 전에는 70세 이상이면 직업이 있어도 일하지 않게 했다 (6명). 그래서 55 ~ 79세 취업 비율이 31%였는데 통계청 경제활동인구조사
@@ -107,7 +106,6 @@ function workHours(n, r) {
   if (NOJOB.test(o)) return null;
   if (/바텐더/.test(o)) return [18, 23.75];
   // 단시간 근로: 사람마다 해시로 정한다(난수 순서는 그대로). 일터에 있는 시간이 PT_H로 줄어 주 20 ~ 25시간이 된다.
-  const LONG_END = LONG_STORY.has(n.uuid) ? LONG_END_STORY : LONG_END_ALL;
   const u = hash(n.uuid + ':parttime') / 4294967296, pt = u < PART_TIME, long = u >= 1 - LONG_TIME ? LONG_H : 0; // 같은 해시의 양 끝: 단시간과 긴 근무는 겹치지 않는다
   if (shiftJob(o)) { const s = 9 + Math.floor(r() * 4) * .5, e = s + 8.5 + r() * .5; return [s, pt ? s + PT_H : Math.min(LONG_END, e + long)]; }
   const s = 8.5 + Math.floor(r() * 3) * .5; return [s, pt ? s + PT_H : Math.min(LONG_END, s + 9 + long)];
