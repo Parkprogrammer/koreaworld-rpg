@@ -6,6 +6,7 @@ import { BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,
   Color,DoubleSide,Group } from 'three';
 import { neckline } from './collar.mjs';
 import { weave,comb } from './locks.mjs';
+import { fringeDepth,hairline } from './scalp.mjs';
 import { motionTargets } from './expression.mjs';
 
 export const features=Object.freeze([
@@ -126,10 +127,10 @@ export function faceRig(bind,values={},level='full',live=false) {
   const chin=9*s('chin')+[0,0,3,-2,-5][shape]-4.8+3.1*male;
   const full=5*s('fullness')+[0,0,-1,1,3][shape];
   const cx=32+1.2*male+2.5*gap+3.0*s('gap');
-  const rx=17.1-.8*male+1.25*size+2.15*s('eye');
-  const ht=6.48-.8*male+.8*size+1.38*s('eye')+((p.face??1)%3-1)*.38;
+  const rx=16.38-.54*male+1.25*size+2.15*s('eye');
+  const ht=6.16-.56*male+.78*size+1.32*s('eye')+((p.face??1)%3-1)*.36;
   const corner=1.5+1.45*tilt+2.3*s('tilt')+(p.face===8?1:p.face===9?-1:0);
-  const irisR=6.86+.43*(p.irisSize??0)+.91*s('iris');
+  const irisR=6.36+.4*(p.irisSize??0)+.87*s('iris');
   const length=4.2*s('noseLength'),turn=2.6*s('noseAngle');
   const noseW=12.9+1.5*male+2.4*s('alar');
   const mouthY=-69.5-1.7*male-.25*length;
@@ -156,8 +157,8 @@ export function faceRig(bind,values={},level='full',live=false) {
     const yn=y+length;
     const bridge=bell(x/(11.6+male+2.75*s('bridge')+3.6*bell(y/12)))*bell((y+18+.53*length)/(31+.47*length));
     const tip=spot(x,yn,0,-39+turn,10.7+1.2*male,10.4);
-    const wing=spot(x,yn,noseW-.45,-44,6.5,7.1);
-    const groove=spot(x,yn,noseW*.69,-48+.4*turn,4.2,2.8);
+    const wing=spot(x,yn,noseW-.45,-43.4,6.84,7.2);
+    const groove=spot(x,yn,noseW*.69,-48+.4*turn,4.5,3);
     const ridge=spot(x,yn,0,-47+.67*turn,5.3,6.9);
     const philtrum=spot(x,y,4.1,-58-.63*length,3.2,7.2-.24*length);
     const lipBed=spot(x,y,0,mouthY,23,13);
@@ -168,7 +169,7 @@ export function faceRig(bind,values={},level='full',live=false) {
     return (3.8+male)*brow-4.38*socket+(5.56+full)*cheek
       +(1.01+.39*s('underEye'))*orbit-.84*hollow
       +(9.3+nose*1.74+4*s('bridge'))*bridge+(11.6+nose*1.6+4*s('tip'))*tip
-      +6.52*wing-1.69*groove+5.8*ridge+1.16*philtrum+5.18*lipBed
+      +5.42*wing-1.19*groove+5.34*ridge+1.03*philtrum+5.18*lipBed
       -2.03*spot(x,y,0,mouthY-13,15,5.4)+(2.8+4.45*s('chinDepth'))*spot(x,y,0,-99,22,15)
       -1.34*spot(x,yn,noseW+5.4-(yn+44)*.45,-52,4.6,16)
       -1.93*spot(x,y,mouthW,mouthY+smile,4.2,4.2);
@@ -204,10 +205,10 @@ export function faceRig(bind,values={},level='full',live=false) {
       +.012*sin(x*.37+y*.12)*sin(.71*y+.49*x));
   }
   // Dense cheek, nose, orbit and lip loops. Fewer samples on the skull.
-  const height=ultra?160:level==='draft'?60:112, sides=ultra?200:level==='draft'?72:144;
+  const height=ultra?210:level==='draft'?60:132, sides=ultra?248:level==='draft'?72:160;
   let lastY,d;
   skin.grid(sides,height,(u,v)=>{
-    const y=mix(-118,111,v);
+    const y=mix(-118,111,v)+18.2*sin(2*PI*v)*v*(1-v);
     if (y!==lastY) { d=dims(y); lastY=y; }
     const a=PI*(u*2-1),t=a*.47+.53*a*a*a/(PI**2),cs=cos(t),x=sin(t)*d[0];
     const z=cs>0?front(x,y,d):mix(d[2],d[3],-cs);
@@ -264,43 +265,61 @@ export function faceRig(bind,values={},level='full',live=false) {
   // The eyelid, sclera and iris use a single parametric aperture. This
   // avoids the original eye crossing the cheek in oblique close-ups.
   for (const sign of [-1,1]) {
+    // The two optical axes are nearly parallel at portrait distance. The
+    // cheeks recede towards the temples, but the irises do not follow
+    // that changing tangent. Place a shallow convex cap in each socket.
+    const pupil=cx-.67, pupilY=.76, anchor=front(pupil,pupilY);
     function edges(t) {
-      const w=pow(max(0,1-t*t),.83),base=corner*t+.66*bell((t+.79)/.17)-.22*bell((t+.56)/.18);
-      const hi=base+ht*w*(1.05-.19*t);
-      const lo=base-ht*w*(.74+.18*t);
+      const w=pow(max(0,1-t*t),.86);
+      const base=corner*t+.71*bell((t+.82)/.14)-.24*bell((t+.57)/.17);
+      const hi=base+ht*w*(1.05-.17*t)-.92*bell((t+.81)/.26)*w;
+      const lo=base-ht*w*(.73+.21*t);
       return [lo,hi];
     }
     function cornea(t,y) {
       const x=cx+rx*t;
-      const lift=(1-t*t)*max(0,1-(y/16)**2);
-      return front(x,y)+.21+.25*smooth((1-abs(t))/.19)+2.36*lift;
+      const sclera=front(x,y), lift=(1-t*t)*max(0,1-(y/16)**2);
+      const outer=sclera+.23+.25*smooth((1-abs(t))/.19)+1.88*lift;
+      const d2=(x-pupil)**2+(y-pupilY)**2;
+      const apex=anchor+3.76-.035*d2;
+      const globe=mix(outer,apex,1-smooth((d2-8)/86));
+      // Smooth contact with the inner orbital rim on extreme faces.
+      const floor=sclera+.18;
+      return .5*(floor+globe+Math.hypot(floor-globe,.29));
     }
     function iris(x,y) {
-      const dx=x-cx+.9,dy=y-.66;
+      const dx=x-pupil,dy=y-pupilY;
       const angle=Math.atan2(dy,dx),r=Math.hypot(dx,dy)/irisR;
-      const grain=.24*sin(54*angle+r*4)+.17*cos(angle*73+r*7)+.14*sin(angle*111);
+      const warp=.024*sin(8*angle+.51*sign)+.017*cos(19*angle);
+      const grain=.21*sin(34*angle+r*4)+.13*cos(angle*57+r*7)+.14*sin(angle*63-r*3);
       const t=(x-cx)/rx;
-      const w=rgb(hex('#e4e0de'),hex('#bc7576'),.83*pow(abs(t),3));
-      let c=lit(baseIris,max(.28,1.18-.83*dy/irisR+grain));
-      c=rgb(c,hex('#a86030'),.31*bell((r-.56-.031*sin(16*angle))/.12));
-      c=rgb(c,hex('#1b1313'),smooth((r-.78)/.19));
-      c=rgb(c,w,smooth((r-.97)/.10));
-      c=rgb(c,hex('#100e0f'),smooth((.52-r)/.076));
-      c=rgb(c,hex('#af5e59'),.85*smooth((-t-.77)/.2));
-      c=lit(c,1-.43*smooth((y-1.1)/4));
-      const sparkle=spot(dx,dy,-sign*2.18,2.63,1.13,1.12)+.52*spot(dx,dy,sign*2.6,-1.58,.61,.57);
-      c=rgb(c,hex('#d6e6fa'),.085*spot(dx,dy,-sign*2.64,2.85,3.6,1.47));
-      return rgb(c,[1,.976,.94],min(1,sparkle*1.64));
+      const w=rgb(hex('#d8d6d3'),hex('#b78180'),.79*pow(abs(t),2.28));
+      let c=lit(baseIris,max(.34,1.22-.73*dy/irisR+grain));
+      c=rgb(c,hex('#bf773e'),.25*bell((r-.55-warp)/.13));
+      c=rgb(c,hex('#21191c'),smooth((r-.73)/.23));
+      c=rgb(c,w,smooth((r-.964)/.116));
+      c=rgb(c,hex('#100f12'),smooth((.485-r)/.069));
+      c=rgb(c,hex('#b36360'),.93*smooth((-t-.73)/.22));
+      c=lit(c,1-.38*smooth((y-.91)/4.2)-.15*pow(abs(t),3));
+      const sparkle=spot(dx,dy,-sign*2.15,2.41,.72,.83)+.59*spot(dx,dy,sign*2.75,-1.73,.41,.49);
+      c=rgb(c,hex('#cfdfef'),.092*spot(dx,dy,-sign*2.53,2.72,3.71,1.33));
+      return rgb(c,[1,.976,.94],min(1,sparkle*1.54));
     }
-    eye.grid(ultra?112:72,ultra?40:26,(u,v,look=0)=>{
+    eye.grid(ultra?156:level==='draft'?56:96,ultra?60:level==='draft'?20:36,(u,v,pose)=>{
       const t=(2*u-1)*.999,x=cx+rx*t,[lo,hi]=edges(t),y=mix(lo,hi,v);
       let c=iris(x,y);
       c=lit(c,1-.45*pow(v,5)-.14*pow(1-v,8));
-      // Slide the pupil along the corneal surface, fixed at the canthi.
-      const tx=t+sign*look*2.72/rx*smooth((1-abs(t))/.52);
-      const [a,b]=edges(tx),gy=mix(a,b,v);
-      return [sign*(cx+rx*tx),gy,cornea(tx,gy),c];
-    },sign<0,false,{Look:1});
+      // A signed morph extrapolated from the rightward gaze alone made
+      // the leftward eye protrude. Use the tangent between both poses,
+      // keeping the canthi fixed. The globe also retracts during a blink.
+      const z=cornea(t,y);
+      if (pose!=='look') return [sign*x,y,z-(pose??0),c];
+      const dt=sign*2.56/rx*smooth((1-abs(t))/.52);
+      const [a,b]=edges(t+dt),[d,e]=edges(t-dt);
+      const forward=mix(a,b,v),backward=mix(d,e,v);
+      return [sign*(x+rx*dt),y+(forward-backward)/2,
+        z+(cornea(t+dt,forward)-cornea(t-dt,backward))/2,c];
+    },sign<0,false,{Look:'look',LidHalf:.29,Blink:1.18});
     for (const upper of [false,true]) {
       const direction=upper?1:-1;
       const k=s('fold'),line=(upper?1.15:.31)*(1+.6*s('liner'))*(1-.32*male);
@@ -316,8 +335,13 @@ export function faceRig(bind,values={},level='full',live=false) {
         // Broad transition into the cheek. Match the derivative of the
         // cheek at the rim so a raking key light cannot draw a sharp arc.
         const rim=1-smooth((v-.41)/.53);
-        const z=front(xx,y)+((cornea(t,y)-front(x,y))*factor
-          +(upper?.89:.39+.56*s('underEye'))*bell((v-.19)/.26)*taper
+        const distance=cornea(t,y)-front(x,y);
+        const over=upper ? mix(distance,2.04*taper+.86,blink*.54*smooth(v/.36)) : distance;
+        // At full closure both margins share x, y *and* depth. A gap
+        // between their z values remains visible from an oblique camera.
+        const thickness=mix(upper?.89:.39+.56*s('underEye'),.72,blink*smooth(1-v/.28));
+        const z=front(xx,y)+((over+.32*blink*taper*bell((v-.35)/.28))*factor
+          +thickness*bell((v-.19)/.26)*taper
           +.16+blink*.35*factor)*rim-.033*smooth((v-.75)/.25);
         return [xx,y,z,edge];
       };
@@ -422,6 +446,44 @@ export function faceRig(bind,values={},level='full',live=false) {
       },sign>0);
     }
   }
+  if (bind.line) {
+    const rootY=x=>{
+      const f=sat((x+66)/132)*66,i=min(65,Math.floor(f));
+      return mix(bind.line[i],bind.line[i+1],f-i);
+    };
+    const surfaceAt=(start,t,side=0,delta=0,lift=0)=>{
+      const base=rootY(start)+delta;
+      const rise=min(102-base,19+6*bell(start/38)+3*sin(start*.061));
+      const y=base+t*rise;
+      const shift=11.6*Math.tanh((start-16)/12)*sin(PI*t*.7);
+      const x=(start+shift+side)*min(1,dims(y)[0]/70);
+      const d=smooth(t/.8);
+      const z=front(x,y)-.17+.58*smooth(t/.135)+d*3.6+lift;
+      return [x,y,z];
+    };
+    // Blend the fine roots into the forehead, then let the original
+    // locks cover the crown. The scalp follows the same slider offsets.
+    fringe.grid(132,16,(u,v)=>{
+      const start=132*u-66;
+      const [x,y,z]=surfaceAt(start,v,0,.41*sin(1.4*start));
+      const shade=.65+.16*sin(start*2.31)+.17*sin(.44*start);
+      const pigment=rgb(colour(x,y),lit(bind.hair,shade),smooth(v/.28));
+      return [x,y,z,pigment];
+    });
+    const count=level==='draft'?82:ultra?455:285;
+    for (let i=0;i<count;i++) {
+      const start=132*(i+.5)/count-66,roll=sin(i*41.72),seed=cos(i*15.709);
+      const begin=1.44+1.23*seed+1.17*cos(i*73.3);
+      const length=.73+.21*roll;
+      fringe.grid(1,11,(u,v)=>{
+        const arc=sin(v*PI),w=.078+(.26+.08*seed)*arc;
+        const side=arc*(1.55*roll-.85)+(u-.5)*w;
+        const [x,y,z]=surfaceAt(start,v*length,side,begin,.08+arc*(1.46+seed)-.85*v**4);
+        const dye=lit(bind.hair,.69+.21*roll+.15*seed+.22*v);
+        return [x,y,z,rgb(colour(x,y),dye,.16+.84*smooth(v/.25))];
+      });
+    }
+  }
   // Fine temple hair grows on the fitted head and follows its contour.
   // The broad locks retain the original mesh, flow, dye and head bone.
   if (bind.temples) for (const sign of [-1,1]) {
@@ -459,7 +521,6 @@ export function fitPortrait(model,values={},level='full',live=false) {
     skin:skin.m.material.color.toArray(),hair:hair.m.material.color.toArray(),
     ear:model.fittings.refitAccessories?.(),temples:!!hair.m.material.map?.image?.data
   };
-  const mesh=faceRig(bind,values,level,live);
   for(const t of selected) {
     // The source suit includes flat brow cards in its hair colour. They
     // would pierce the new temples underneath the fitted eyebrows.
@@ -473,6 +534,12 @@ export function fitPortrait(model,values={},level='full',live=false) {
     else t.m.visible=false;
   }
   if (face) face.visible=false;
+  if (bind.temples) {
+    model.obj.updateMatrixWorld(true);
+    const line=hairline(fringeDepth(hair.m,head,bind.eye),section);
+    if (line) bind.line=line;
+  }
+  const mesh=faceRig(bind,values,level,live);
   head.add(mesh);
   model.obj.updateMatrixWorld(true);
   return {bind,mesh};
