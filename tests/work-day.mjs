@@ -2,7 +2,7 @@
 // 퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 가지 않는다 (생활시간조사 기반 단순화, 추정)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dailyNeeds, sleepPeriod } from '../public/npc/daily-life.js';
+import { dailyNeeds, homeMealSlot, plannedMeal, sleepPeriod } from '../public/npc/daily-life.js';
 import { varyDay, jobKind, offDay } from '../public/npc/work-day.js';
 import { createDirectory } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
@@ -22,6 +22,9 @@ for (const a of d.regions.filter(r => r.stops).slice(0, 4)) people.push(...d.lis
     assert.ok(sleep && sleep[0] > 6 && sleep[1] === 15);
     assert.equal(sleepPeriod(n, n.plan[0], 2), false);
     assert.equal(sleepPeriod(n, sleep, 12), true);
+    const meals = n.plan.filter(homeMealSlot);
+    assert.equal(meals.length, 2);
+    for (const row of meals) assert.ok(dailyNeeds(n, row[1]).hun > dailyNeeds(n, row[0]).hun, 'night shift meals restore fullness');
     assert.equal(sleepPeriod(n, n.plan.at(-1), 23.75), false);
     assert.ok(dailyNeeds(n, 14).ene > dailyNeeds(n, 8).ene);
   }
@@ -65,6 +68,14 @@ assert.equal(bad, 0, 'plan rows must tile 0 to 24');
   const p = varyDay(plan, { uuid: 'late-worker', age: 40, occupation: '경영 관련 사무원' }), meals = p.filter(r => /lunch_local|dinner_local/.test(r[2]));
   assert.equal(meals.filter(r => r[6] === 'work_dinner').length, 1, 'dinner at work is kept');
   assert.equal(meals.length, 2, 'lunch and one dinner, no second dinner at home');
+  assert.ok(plannedMeal(p, 18.5), 'skip an extra dinner while fast-forwarding');
+  assert.equal(plannedMeal(plan.filter(r => r[6] !== 'work_dinner'), 18.5), false, 'keep the fallback without dinner');
+  const late = { plan: [...plan.slice(0, 5), row(13, 20, 'work_focus', 'work', 'work'), row(20, 20.5, 'lunch_local', 'work', 'work_dinner')] };
+  assert.ok(dailyNeeds(late, 20).hun < dailyNeeds(late, 18.5).hun, 'wait for the scheduled dinner');
+  assert.ok(dailyNeeds(late, 20.5).hun > dailyNeeds(late, 20).hun);
+  const worker = { uuid: 'rest-dinner', planW: p, planR: p };
+  const rest = ['04','05','06','07','08'].map(d => offDay(worker, '2027-01-' + d)).find(Boolean);
+  assert.ok(rest.some(r => r[2] === 'dinner_local' && homeMealSlot(r)), 'day off dinner is cooked at home');
   const q = varyDay(plan.map(r => r[6] === 'work_dinner' ? row(18.5, 19, 'work_focus', 'work', 'work') : r), { uuid: 'late-worker', age: 40, occupation: '경영 관련 사무원' });
   assert.ok(q.some(r => r[2] === 'dinner_local' && r[3] === 'home'), 'without it a home dinner is added after the commute');
 }

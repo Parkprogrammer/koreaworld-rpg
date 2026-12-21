@@ -107,9 +107,20 @@ function start(night) {
   return night ? { ene: .71, hun: .49, soc: .6, fun: .52 } : { ene: .36, hun: .39, soc: .61, fun: .6 };
 }
 
+// 근무에 맞춰 옮긴 끼니는 실제 행에서만 먹는다. 고정 시각 집밥은 일과에 그 끼니가 없을 때만 쓴다.
+// 단시간 근무 직후 16시 전에 붙은 귀가 칸은 저녁 시간대로 세지 않는다.
+export const homeMealSlot = r => r[3] === 'home' && r[6] === 'meal_home' &&
+  (r[2] === 'breakfast_local' || r[2] === 'dinner_local' && r[0] >= 16);
+export function plannedMeal(plan, t) {
+  if (t === 8) return plan?.some(r => r[2] === 'breakfast_local' && homeMealSlot(r));
+  if (t === 12.5) return plan?.some(r => r[6] === 'work_lunch' || r[6] === 'meal_home' && r[2] === 'lunch_local' && r[0] < 16);
+  if (t === 18.5) return plan?.some(r => r[6] === 'work_dinner' || r[2] === 'dinner_local' && homeMealSlot(r));
+  return false;
+}
+
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
-function advance(v, night, a, b, row, shift, bed = 23, wake = 7) {
+function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan) {
   const act = row[2];
   const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
   // 낮잠도 같은 수면 회복률로 계산한다. 중간에 빙의하면 실제로 잔 시간만 반영한다.
@@ -117,12 +128,15 @@ function advance(v, night, a, b, row, shift, bed = 23, wake = 7) {
     : overlap(a, b, Math.max(0, bed - 24), wake) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
-  let meal = act === 'lunch_local' ? awake : 0;
+  let meal = act === 'lunch_local' || homeMealSlot(row) ? awake : 0;
   if (home || work) {
-    for (const h of night ? [1, 6.5, 15, 20] : [7, 12.5]) meal += overlap(a, b, h, h + .5);
+    for (const h of night ? [1, 6.5, 15, 20] : [7, 12.5]) {
+      const part = overlap(a, b, h, h + .5);
+      if (part && !plannedMeal(plan, h === 6.5 ? 8 : h === 20 ? 18.5 : h)) meal += part;
+    }
     // 저녁은 18시 30분에서 20시 사이에 집이나 일터에 있는 첫 30분에 먹는다. 전에는 18시 30분 정각의 30분뿐이라
     // 19시 넘어 퇴근한 사람은 저녁을 거른 것으로 계산됐다 (일과 굽기 scripts/bake-npc-routines.mjs의 HOME_MEAL 저녁 시간대와 같게 둠, 모형 가정).
-    if (!night) meal += Math.min(.5, overlap(a, b, 18.5, 20));
+    if (!night && b > 18.5 && a < 20 && !plannedMeal(plan, 18.5)) meal += Math.min(.5, overlap(a, b, 18.5, 20));
   }
   v.ene = clamp(v.ene + sleep * .105 + awake * (run ? -.17 : act === 'cafe_break' ? .12 : home ? -.018 : -.058));
   v.hun = clamp(v.hun + meal * 1.8 - awake * (run ? .2 : .135) - sleep * .035);
@@ -138,7 +152,7 @@ export function dailyNeeds(n, h) {
   for (const row of n.plan || []) {
     const [a, b] = row;
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), row, shift, bed, wake);
+    advance(v, night, a, Math.min(b, h), row, shift, bed, wake, n.plan);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);

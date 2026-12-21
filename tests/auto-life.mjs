@@ -411,6 +411,12 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
     }
   }
 
+  const supper = [20, 20.5, 'dinner_local', 'home', 1, 1, 'meal_home'];
+  const mealState = { autoOrders: { ...JSON.parse(saved).autoOrders, slots: ['[20,20.5,"lunch_local","home"]'] } };
+  const dinner = row => restore({ state: mealState, n: { ...person, plan: [row] }, h: 20.2 }).done;
+  assert.ok(dinner(supper).has('20dinner_local'), 'preserve a paid day-off dinner after the activity change');
+  assert.equal(dinner([20, 20.5, 'dinner_local', 'work', 1, 1, 'meal_home']).size, 0);
+
   // The 45 m manual arrival fallback and paid orders share one daily slot.
   const manualArrival = fresh(), cold = { manifest: g.manifest };
   assert.ok(markSlot(manualArrival, cold, ctx.b, 12.1, null, stamp));
