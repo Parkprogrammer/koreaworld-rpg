@@ -50,7 +50,7 @@ export function regionalAtlas(canvas,url,repaint) {
     frame=requestAnimationFrame(()=>{ frame=0; if(active) repaint(); });
   }
   function load() {
-    if (loading || (ground && directory && sheets)) return;
+    if (loading || typeof Image === 'undefined' || (ground && directory && sheets)) return;
     const image=new Image();
     image.src='data/regional-ground.webp';
     loading=Promise.allSettled([
@@ -116,7 +116,7 @@ export function regionalAtlas(canvas,url,repaint) {
   function stop() {
     active=false;
     clearTimeout(timer);
-    cancelAnimationFrame(frame);
+    if(frame) cancelAnimationFrame(frame);
     frame=0;
     worker?.terminate();
     worker=pending=null;
