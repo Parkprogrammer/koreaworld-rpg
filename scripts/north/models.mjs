@@ -171,6 +171,18 @@ import * as stadium from './sosan-stadium.mjs';
 import * as quarter from './hamhung-quarter.mjs';
 import * as bowling from './gold-lane.mjs';
 import * as ice from './river-ice.mjs';
+import * as general from './general-hospital.mjs';
+import * as hyesan from './hyesan-station.mjs';
+import * as ryanggang from './ryanggang-river.mjs';
+import * as hyesanSquare from './hyesan-square.mjs';
+import * as songdowonShore from './songdowon-shore.mjs';
+import * as songdowonAquarium from './songdowon-aquarium.mjs';
+import * as songdowonField from './songdowon-field.mjs';
+import * as songdowonHall from './songdowon-hall.mjs';
+import * as rungnaPark from './rungna-park.mjs';
+import * as rungnaWater from './rungna-water.mjs';
+import * as daesongStore from './daesong-store.mjs';
+import * as yokjonStore from './yokjon-store.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -188,6 +200,18 @@ const heritage = {
   ...quarter,
   ...bowling,
   ...ice,
+  ...general,
+  ...hyesan,
+  ...ryanggang,
+  ...hyesanSquare,
+  ...songdowonShore,
+  ...songdowonAquarium,
+  ...songdowonField,
+  ...songdowonHall,
+  ...rungnaPark,
+  ...rungnaWater,
+  ...daesongStore,
+  ...yokjonStore,
   ...maternity,
   ...ophthalmic,
   ...chongchun,

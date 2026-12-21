@@ -14,7 +14,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
@@ -30,7 +30,6 @@ import {
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
-import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
 import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
@@ -38,24 +37,29 @@ import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { varyDay, restWorks, dayPlan, dayKey, offDay } from './work-day.js';
-import { commuteMode, modeCommute } from './commute-time.js';
+import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
 const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
 // 병합 NPC 메시: 다른 아키타입 정점은 셰이더 첫머리에서 클립 밖 한 점으로 보내고 반환(면적 0 → 래스터 없음, 본 텍스처 조회 생략)
 const fold = (sh, dec) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${dec}attribute float aKd;`).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){\nif(abs(aKd-aAnim.z)>.5){gl_Position=vec4(0,0,2,1);return;}'); };
-const MAX_VIS = 64, CORE_VIS = 14, CROWD_MAX = 40, CS = 500, D = document;
+const CS = 500, D = document;
 const LAUGH = ['하하', '아하하', '후후']; // 듣다가 웃는 사람의 짧은 말풍선
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const show = (e, v) => { e.style.display = v ? 'block' : 'none'; }, cls = (e, c, v) => e?.classList.toggle(c, !!v);
 const d2 = (ax, az, bx, bz) => hy(ax - bx, az - bz);
-const turn = (a, dx, dz, k) => { const ty = atan2(dx, dz); a.yaw += atan2(sin(ty - a.yaw), cos(ty - a.yaw)) * k; };
+const turn = (a, dx, dz, k) => {
+  const delta = atan2(dx, dz) - a.yaw;
+  a.yaw += (abs(delta) <= Math.PI ? delta : atan2(sin(delta), cos(delta))) * k;
+};
 
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
 ) {
+  // The PC host can service more real schedules. The browser loads no PC code.
+  const budget = globalThis.__koopDetail?.budget, density = budget?.people ?? 1;
+  const MAX_VIS = 64*density, CORE_VIS = Math.round(14*density), CROWD_MAX = 40*density;
   const NC = getSh().ui.npc, NID = NC.id, NCOL = NC.c, NK = NC.k, NT = NC.t, KEY = NID[0];
   const getKey = () => { try { return sessionStorage[KEY] || ''; } catch { return ''; } };
   const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] }; let slvT = -1e9, coldS = 0, sunLow = null, skyU = null;
@@ -71,7 +75,11 @@ export function createNpcManager(
   let cMat, boneTex = null, styleTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let streetHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
-  const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
+  const homeIn = new Map();
+  const atHome = (n, h) => {
+    const start = homeIn.get(n.uuid);
+    return start != null && start === planAt(n, h)?.[0];
+  };
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
   let regCur = null, inNorth = false, northClothes = null, streetLook = null;
   let tradMk = []; // 전통시장 가운데 (data/seoul-markets.json): 장 본 봉지, 끌개 몫에 쓴다
@@ -152,10 +160,19 @@ export function createNpcManager(
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
   async function resolveCitizen(u) {
     const existing = findNpc(u);
+    if (!existing && u?.startsWith('census:')) {
+      const { restoreCensus } = await import('./census-return.js');
+      const fix = ldJ('seoulworld-rpg.cont.v1');
+      return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
+    }
+    if (!existing && u?.startsWith('kr:')) {
+      const k = streamer.korea || await streamer.enableKorea?.();
+      if (!disposed) return regCit.restore(u, citizens, k?.regions, k?.places);
+    }
     if (existing || !u?.startsWith('national:')) return existing;
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
-    if (n && !restOn && snOn) n.plan = suneungPlan(n.planW);
+    applyDay(n);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -383,7 +400,7 @@ export function createNpcManager(
     return swOk(x, z, 2) ? [x, z] : kidXY(g, a.ks);
   };
   // 전통시장 160 m 안에서 출퇴근, 일이 아닌 사람 (시장 보러 온 사람으로 본다, 추정)
-  const inTradMk = a => !/commute|work/.test(a.activity || '') && tradMk.some(([x, z]) => d2(x, z, a.x, a.z) < 160);
+  const inTradMk = a => !/commute|work/.test(a.activity || '') && tradMk.some(([x, z]) => (x - a.x) ** 2 + (z - a.z) ** 2 < 160 * 160);
   const kidXY = (g, ks = 1) => {
     const x = g.x - sin(g.yaw) * .8 + cos(g.yaw) * .52 * ks, z = g.z - cos(g.yaw) * .8 - sin(g.yaw) * .52 * ks;
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
@@ -746,16 +763,19 @@ export function createNpcManager(
     }
     function clear(x,z,dx,dz,d) {
       const n=Math.ceil(d/.3), ox=dz*.4/d, oz=-dx*.4/d;
-      let last=swA(x,z);
+      const first=swA(x,z);
+      let last=first;
       for (let i=0;i<=n;i++) {
-        const u=x+dx*i/n, w=z+dz*i/n, y=swA(u,w), h=heightAt(u,w);
+        const u=x+dx*i/n, w=z+dz*i/n, y=i?swA(u,w):first, h=heightAt(u,w);
         if (abs(y-h)>.65 || abs(y-last)>.18 || coverAt(u,w)===3 ||
             rfA(u,w)>-1e8 || coll.push({x:u,z:w},.4,y) ||
-            coll.inTrafficLane(u,w,h) || coll.inTrafficLane(u+ox,w+oz,h) ||
-            coll.inTrafficLane(u-ox,w-oz,h)) return false;
+            coll.inTrafficLane(u,w,h) || rfA(u+ox,w+oz)>-1e8 || rfA(u-ox,w-oz)>-1e8 ||
+            coll.inTrafficLane(u+ox,w+oz,heightAt(u+ox,w+oz)) ||
+            coll.inTrafficLane(u-ox,w-oz,heightAt(u-ox,w-oz))) return false;
         last=y;
       }
-      return true;
+      // A clipped corner can leave a strip of road between two samples.
+      return !coll.crossingPaved || coll.crossingPaved([x,z,first],[x+dx,z+dz,last],true);
     }
     let count=0;
     for (const b of all) {
@@ -1716,7 +1736,7 @@ export function createNpcManager(
         if (!q || q[2] !== a._g || !active.includes(a) || a.ab || a.kdT > 0) continue;
         NAVM ||= import(new URL('../nav/nav.js', import.meta.url).href);
         const m = await NAVM, G = globalThis.__game; if (!G) break;
-        const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
+        const r = await m.plan(G, a.x, a.z, q[0], q[1], { budget: budget?.navMs ?? 1.5, goalR: q[3] ? 2 : 25 }).catch(() => null);
         if (!r || r.pts.length < 2 || a._np?.via || !active.includes(a) || a.ab || a.kdT > 0 || q[2] !== a._g) continue;
         const meal = q[3];
         let points = r.pts;
@@ -2186,15 +2206,16 @@ export function createNpcManager(
   };
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
-  function drawNear(dt, all, pos, low, speaker) {
-    const list = guestOnly || guests[0]?.guestScene ? indoor : all, n = list.length;
-    for (const q of guests) {
+  function drawNear(dt, all, pos, low, speaker, passengers) {
+    const visitors = passengers ?? guests;
+    const list = guestOnly || visitors[0]?.guestScene ? indoor : all, n = list.length;
+    for (const q of visitors) {
       const a = stepGuest(q, slots, dt);
       if (a) list.push(a);
     }
-    low ||= !!guests[0]?.guestLow;
+    low ||= !!visitors[0]?.guestLow;
     if (!pos) nearAv?.hideAll();
-    else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker);
+    else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker, !!passengers);
     else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
 
     // 아직 조립 중이거나 먼 손님만 인스턴스로 보낸다. 근접 인물의 빈 삼각형을 그리지 않는다.
@@ -2221,8 +2242,50 @@ export function createNpcManager(
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
+  // Subway frames replace the street update. Borrow the existing GLBs,
+  // clothing, pose buffers and near-avatar cache only while visible. This
+  // group must be detached before the disposable station is traversed.
+  let metroGroup;
+  function metroGuests(dt, records, pos) {
+    if (!ready || disposed || !citizens.length) return;
+    if (!metroGroup) {
+      metroGroup = new THREE.Group();
+      metroGroup.name = 'metro-citizens';
+      for (const {m} of batches) metroGroup.add(m);
+    }
+    for (const q of records) {
+      q.guestScene = metroGroup;
+      if (q.lk) q.lk.guestScene = metroGroup;
+      q.npc ??= citizens[hashString(q.id) % citizens.length];
+    }
+    for (const s of slots.values()) {
+      s.n = s.c.k = 0;
+      s.b.center.copy(pos);
+    }
+    uT.value = performance.now() / 1e3 % 1e4;
+    dressForWeather();
+    const low = !!isLowSpec?.();
+    camera?.updateMatrixWorld();
+    drawNear(dt, indoor, pos, low, null, records);
+    finishDraw(low);
+    return metroGroup;
+  }
+  function endMetro() {
+    if (!metroGroup) return;
+    nearAv?.hideAll();
+    for (const {m} of batches) {
+      m.visible = false;
+      m.count = 0;
+      scene.add(m);
+    }
+    metroGroup.removeFromParent();
+    metroGroup = null;
+  }
   // 쉬는 날(토, 일, 공휴일, 대체공휴일)에는 굽힌 휴일 계획(routines.json plansRest)을 쓴다. 날이 바뀌면 다시 고른다 (__game.weekday로 고정 가능)
   let restOn = null, snOn = false, restT = 0, dayK = null;
+  function applyDay(c) {
+    if (c?.planW) c.plan = planForDay(c, restOn, dayK, snOn);
+  }
   function restSync(force) {
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
@@ -2231,8 +2294,9 @@ export function createNpcManager(
     if (!force && on === restOn && sn === snOn && dk === dayK) return;
     restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
-    const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
-    for (const c of residents) if (c.planW) { c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW; if (on && c.plan === c.planR) c.plan = dayPlan(c.plan, c, dk); if (!on) c.plan = offDay(c, dk) || c.plan; /* 주말에도 일하는 사람의 평일 휴무 (work-day.js, 추정) */ }
+    const residents = body && /^(national|kr):/.test(body.uuid) ? [...citizens, body] : citizens;
+    startDay(residents, homeIn, on, dk, sn);
+    regCit.updatePlans(applyDay);
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
@@ -2517,7 +2581,8 @@ export function createNpcManager(
       a._gy = null;
       const cr = !!a.isCrowd; if (a.ab) return;
       const slot = slots.get(a.arch); if (!slot || slot.n >= MAX_VIS || slot.c.k >= slot.cap) return;
-      const dp = hy(a.x - px, ((a.y ?? py) - (playerPos.y ?? py)) * 2.2, a.z - pz);
+      const distX = a.x - px, distZ = a.z - pz, distY = ((a.y ?? py) - (playerPos.y ?? py)) * 2.2;
+      const dp = Math.sqrt(distX * distX + distY * distY + distZ * distZ);
       for (let i = 12; i < 15; i++) if (a[NK[i]] > 0) a[NK[i]] = max(0, a[NK[i]] - dt);
       if (a.chatGap > 0) a.chatGap -= dt;
       const rw = !ride?.m && ride?.ag === a, g = !cr && (a.cmp || isKid(a.npc) && a.npc.guardianUuid) ? liveAct.get(a.cmp || a.npc.guardianUuid) : null, nV = a.pts.length >> 1;
@@ -2953,6 +3018,55 @@ export function createNpcManager(
       const point = a.plazaLook && simT - a.plazaLook.at > .75 && simT - a.plazaLook.at < 1.7 && a.plazaLook;
       const partner = tk || arriving || glance || greeting || (onBench && hl) ? playerPos : nc || gr || a.st?.peer || point;
       turnHead(a, partner, onBench, hl || nc, mv, dp, g);
+      writeAppearance(a, slot, k, phase, mv, gr, nc, hl, tk, g);
+      if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
+      if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
+      if (reserved && walking && !ride && dp < 6 && ux?.atMeeting(a.npc)) visitor = a;
+      if (welcome && !canStop(a)) welcome = null;
+      if (!cr || welcome || a.gm > simT || (a.npc?.npc_id && nc)) {
+        if (!cr && (hl || nc) && dp < talkD && sameLevel(a,playerPos)) { talkD = dp; talkA = a; }
+        const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
+        // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
+        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && nc && !a.say && a.lauW > .05 && dp < 10 ? LAUGH[a.hs0 % 3] : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
+        // A distant taxi hail must not replace the reply from right beside us.
+        const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
+        // A silent wave only needs to be in view. It never competes for the bubble.
+        const handOnly = welcome?.event?.type === 'promise' && !welcome.line && camera;
+        if ((handOnly || bt && (reply || !passReply && dp < (hl ? 15 : bubD))) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
+          if (handOnly) {
+            if (social.journal.apply({...welcome.event,id:a.npc.uuid,at:Date.now()})) {
+              a.wv = 2.2; a.gw = simT + 90;
+            }
+          } else {
+            passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+          }
+        }
+      }
+    }
+
+    // Style changes and occasional gestures take different paths from
+    // movement. Keep their type feedback out of the per-person motion loop.
+    function refreshWalkStyle(a) {
+      const n = a.npc;
+      a.wsT = simT + .8 + (a.hs0 & 7) * .05;
+      // 유모차 미는 사람 (walk-style.js pushesStroller, 추정). 가게 일 하는 사람과 앉은 사람은 빼고, 정해지면 그 사람은 계속 민다
+      a.xl = a.sit && !a.stall && a.st?.tableYaw == null ? seatCross(a.hs0, n?.age ?? 30, n?.sex !== T.ch.sx[0], simT) : 0; // 벤치에서 다리 꼬기 (추정)
+      a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타는 두 손, 군중은 빈손 하나로 든다)
+      a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity, curSido)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
+      a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
+      // 낮은 해 눈부심 (추정): 맑은 날 해가 3~18도 높이에 있고 그쪽으로 35도 안을 보고 걸으면 25%가 몇 초씩 손 차양을 한다 (사람마다 해시, 15초 주기 가운데 6초)
+      a.vis = !!sunLow && !a.wet && !a.sit && a.gaitMode === 1 && !a.carry && !a.strl && !a.trl && !a.sbg && !a.hih && !isKid(a.npc) && (Math.imul(a.hs0 ^ 0x3c6ef372, 0x85ebca6b) >>> 0) % 100 < 25 &&
+        sin(a.yaw) * sunLow[0] + cos(a.yaw) * sunLow[1] > .82 && ((simT + (a.hs0 & 15)) % 15) < 6;
+      const marketNearby = !a.stall && !a.strl && inTradMk(a);
+      a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, marketNearby)); // 장바구니 끌개 (walk-style.js, 추정)
+      a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, marketNearby, h, isR) || (a.sit ? 0 : takeoutCup(a.hs0, a.activity, h, isR, n?.age, SLEEVE.value >= 1)) : 0; // 장 본 봉지, 테이크아웃 컵 (walk-style.js, 추정)
+      // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
+      a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
+      a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
+        { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip), wait: !!(a.xg && a.wt > 0) });
+    }
+
+    function writeAppearance(a, slot, k, phase, mv, gr, nc, hl, tk, g) {
       // 자세 q(aAnim.y 소수부): 게임용 추정. 60세부터 허리가 굽고, 오늘 부정 정서가 긍정보다 크거나 스트레스가 있으면 어깨와 고개가 처지고 걸음이 느려진다.
       // 기분 좋은 젊은 사람은 가슴을 펴고 조금 빨리 걷는다. 마음 모형이 늦게 오면 그때 한 번 다시 계산한다
       if (a.pq == null || (PY && !a.pqP)) {
@@ -2970,22 +3084,7 @@ export function createNpcManager(
       const crowdPose = stepPosture(a, simT, sq, up);
       // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
       if (!(a.wsT > simT)) {
-        const n = a.npc;
-        a.wsT = simT + .8 + (a.hs0 & 7) * .05;
-        // 유모차 미는 사람 (walk-style.js pushesStroller, 추정). 가게 일 하는 사람과 앉은 사람은 빼고, 정해지면 그 사람은 계속 민다
-        a.xl = a.sit && !a.stall && a.st?.tableYaw == null ? seatCross(a.hs0, n?.age ?? 30, n?.sex !== T.ch.sx[0], simT) : 0; // 벤치에서 다리 꼬기 (추정)
-        a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타는 두 손, 군중은 빈손 하나로 든다)
-        a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity, curSido)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
-        a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
-        // 낮은 해 눈부심 (추정): 맑은 날 해가 3~18도 높이에 있고 그쪽으로 35도 안을 보고 걸으면 25%가 몇 초씩 손 차양을 한다 (사람마다 해시, 15초 주기 가운데 6초)
-        a.vis = !!sunLow && !a.wet && !a.sit && a.gaitMode === 1 && !a.carry && !a.strl && !a.trl && !a.sbg && !a.hih && !isKid(a.npc) && (Math.imul(a.hs0 ^ 0x3c6ef372, 0x85ebca6b) >>> 0) % 100 < 25 &&
-          sin(a.yaw) * sunLow[0] + cos(a.yaw) * sunLow[1] > .82 && ((simT + (a.hs0 & 15)) % 15) < 6;
-        a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, inTradMk(a))); // 장바구니 끌개 (walk-style.js, 추정)
-        a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, inTradMk(a), h, isR) || (a.sit ? 0 : takeoutCup(a.hs0, a.activity, h, isR, n?.age, SLEEVE.value >= 1)) : 0; // 장 본 봉지, 테이크아웃 컵 (walk-style.js, 추정)
-        // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
-        a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
-        a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
-          { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip), wait: !!(a.xg && a.wt > 0) });
+        refreshWalkStyle(a);
       }
       // 바꿀 스타일은 팔다리가 몸 옆을 지날 때(switchOk) 적용해 팔 폭과 보폭이 튀지 않게 한다. 서 있거나 앉았거나 뛰면 바로
       if (a.wsN !== undefined && a.wsN !== a.ws && (a.sit || a.ws === undefined || switchOk(a.arch, phase, a.gaitMode === 1))) { if (a.ws !== undefined) { a.wsP = a.ws; a.wsB = 1; } a.ws = a.wsN; a.wsPh = a.ws === STY.call || a.ws === STY.screen; }
@@ -2996,6 +3095,13 @@ export function createNpcManager(
       a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
+      writeHands(a, slot, k, phase, mv, nc, g);
+      // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
+      const ms = a.ang > simT ? -.9 : a.lauW > .05 ? .95 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
+      slot.r[k * 3 + 1] += a.sit && !(a.sph && a._av == null) ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
+    }
+
+    function writeHands(a, slot, k, phase, mv, nc, g) {
       // 말하는 쪽은 빈손을 허리 앞 25 cm로 들고 말 마디마다 까딱인다 (근거리 talkHand와 같은 자리). 군중 메쉬는 우산 손 IK 칸(aFade.w, 양수 = 빈손)을 쓴다
       // 우산 없이 비를 맞으며 걷는 군중은 빈손을 이마 위로 올려 가린다 (근거리 shieldHead와 같은 자리; 통화, 화면 보기 중에는 그 손을 쓰므로 안 함)
       if ((a.wet || a.vis) && mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && a.ws !== STY.call && a.ws !== STY.screen && a.arch !== 'kr-senior-m' && !isKid(a.npc))
@@ -3047,32 +3153,6 @@ export function createNpcManager(
       else if (nc && a.say && !mv && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
         const b = Math.max(0, Math.sin(simT * 5.3 + (a.hs0 & 63))) ** 2;
         slot.fade.setW(k, Math.round((.17 + .03 * b) * 160 + 96) * 65536 + Math.round((1.02 + .07 * b) * 128) * 256 + Math.round((.27 + .04 * b) * 160 + 96));
-      }
-      // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
-      const ms = a.ang > simT ? -.9 : a.lauW > .05 ? .95 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
-      slot.r[k * 3 + 1] += a.sit && !(a.sph && a._av == null) ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
-      if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
-      if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
-      if (reserved && walking && !ride && dp < 6 && ux?.atMeeting(a.npc)) visitor = a;
-      if (welcome && !canStop(a)) welcome = null;
-      if (!cr || welcome || a.gm > simT || (a.npc?.npc_id && nc)) {
-        if (!cr && (hl || nc) && dp < talkD && sameLevel(a,playerPos)) { talkD = dp; talkA = a; }
-        const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
-        // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
-        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && nc && !a.say && a.lauW > .05 && dp < 10 ? LAUGH[a.hs0 % 3] : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
-        // A distant taxi hail must not replace the reply from right beside us.
-        const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
-        // A silent wave only needs to be in view. It never competes for the bubble.
-        const handOnly = welcome?.event?.type === 'promise' && !welcome.line && camera;
-        if ((handOnly || bt && (reply || !passReply && dp < (hl ? 15 : bubD))) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
-          if (handOnly) {
-            if (social.journal.apply({...welcome.event,id:a.npc.uuid,at:Date.now()})) {
-              a.wv = 2.2; a.gw = simT + 90;
-            }
-          } else {
-            passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
-          }
-        }
       }
     }
 
@@ -3319,6 +3399,7 @@ export function createNpcManager(
     cancelUI?.();
     shade?.dispose();
     busSeats?.reset();
+    endMetro();
     disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
@@ -3482,8 +3563,8 @@ export function createNpcManager(
     }
     cMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .76, metalness: .02 }); cMat.userData.uT = uT; cMat.userData.grip = grip;
     let merged = null; // 병합 경로면 정점 접기 주입
-    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); };
-    citizens = data.citizens || []; for (const c of citizens) { placeStationGuide(c); c.commute = commuteMode('서울', ((hashString('cm' + c.uuid) >>> 0) % 997) / 997); /* 서울도 출퇴근 수단(commute-time.js, 2025 센서스 표 27): 차, 걷기는 정류장에 서지 않음 */ c.planW = c.plan = modeCommute(varyDay(rt.plans?.[c.uuid], c), c.commute); /* 직업별 출근 시각, 퇴근 뒤 집에서 저녁 (work-day.js, 추정 단순화) */ c.planR = modeCommute(rt.plansRest?.[c.uuid], c.commute); rt.homes?.[c.uuid] && Object.assign(c.anchors.home, rt.homes[c.uuid]); rt.hikes?.[c.uuid] && (c.anchors.hike = rt.hikes[c.uuid]); rt.hikesRest?.[c.uuid] && (c.anchors.hikeR = rt.hikesRest[c.uuid]); /* 산행 행의 목적지: 시민마다 고른 실제 산 (scripts/bake-npc-routines.mjs) */ c.rel = rt.rel?.[c.uuid]; }
+    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); streamer.lampBody?.(sh); };
+    citizens = data.citizens || []; for (const c of citizens) { placeStationGuide(c); attachRoutine(c,rt); }
     loadNamed(citizens);
     S.outingHost = social.journal.lastGuide(findNpc);
     restSync(true);
@@ -3536,8 +3617,18 @@ export function createNpcManager(
   });
 
   return {
+    metroGuests, endMetro,
     get busSeat() { return busSeats?.view(); },
+    // Read the final animated posture and mood, including social cues and
+    // weather. An instance slot can have another walker after a handoff.
+    visualPose(a) {
+      const s = slots.get(a.arch), k = a._idx, m = s?.m.instanceMatrix.array;
+      if (!m || !(k >= 0 && k < s.c.k) || m[16*k+12] !== Math.fround(a.x) || m[16*k+14] !== Math.fround(a.z) ||
+          Math.round(s.r[k*3+2]) !== s.i) return;
+      return [s.r[k*3+1], s.r[k*3+2], uT.value, +masked(a.lk) | +longSleeve(a.lk)<<1 | (PAD.value>.02?4:PAD.value>0?8:0)];
+    },
     readyPromise, social, get refreshCount() { return refreshN; }, get terminalFlow() { return regTerm; }, get shelterWait() { return regShel; },
+    get encounters() { return sim?.so?.log; },
     get open() { return open; }, get nearAv() { return nearAv; }, get citizens() { return citizens; }, get rest() { return restOn; }, hide, get active() { return active; }, get crowd() { return crowd; },
     get inNorth() { return inNorth; }, get activeGu() { return curGu; }, get quietMode() { return quietMode; }, get nearest() { return nearest; }, get ride() { return ride; },
     openDrawer, closeDrawer, interactNearest, get talkingTo() { return open && sel?.uuid; },
@@ -3552,6 +3643,7 @@ export function createNpcManager(
       if (disposed || !ux) throw Error('Citizen manager unavailable');
       const result = makeNamed(citizens, intent, point, profile, restOn), n = result.citizen;
       if (result.fresh) {
+        applyDay(n);
         guMap.get(n.districtShort)?.push(n);
         lastKey = '';
       }

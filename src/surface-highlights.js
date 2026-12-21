@@ -350,6 +350,106 @@ float handDistance(vec2 p, float turns, float radius) {
 `);
 }
 
+// Three local axes in metres. Tablet centres are taken from the exported
+// timber faces. Calibrate after changing quantization or rebuilding a GLB.
+const royalTablets = {
+  'palace-gyeongbokgung': {
+    frame: [-266.895172,-6.92,-410.598267,.0524330959],
+    rows: ['殿政勤'],
+    faces: [[19.254,14.363,166.885,4.8,1.6,.04008]],
+  },
+  'palace-deoksugung': {
+    frame: [-61.6194954,-5.06,-93.6471634,.0117739141],
+    rows: ['殿和中'],
+    faces: [[-38.249,8.409,2.722,3.8,1.6,.21354]],
+  },
+  changgyeonggung: {
+    frame: [-13.5749998,-7.4,-74.5285492,.00226029661],
+    rows: ['門化弘', '門政明', '殿政明'],
+    faces: [[.45,5,69.08,2.56,.9],[-.9,3.7,13.705,2.34,.8],[-.4,7.74,-59.41,2.96,1.04]],
+  },
+  gyeonghuigung: {
+    frame: [-57.4500008,-9.78600025,-68.1268539,.00499381823],
+    rows: ['門政崇','殿政崇','門化興'],
+    faces: [[-3.55,3.27,40.58,2.48,.86],[-2.1,6.48,-13.30,2.95,1.06],[1.9,1.12,235.87,2.72,.96]],
+  },
+};
+
+function courtFinish(m, site) {
+  const timber = m.name === 'Timber_Dancheong';
+  const roof = /^(Roof_Giwa|Palace_Giwa)/.test(m.name);
+  if (!timber && !roof && !/^(Stone_Granite|Palace_Atlas)/.test(m.name)) return;
+  const ink = (timber || m.name.startsWith('Palace_Atlas')) && site && tabletInk(m,site.rows);
+  m.userData.receiveShadow = true;
+  m.customProgramCacheKey = () => 'court-' + (ink ? site.rows.join('') : roof ? 'tile' : 'stone');
+  m.onBeforeCompile = sh => {
+    const varying = 'varying vec3 vCourt;\n';
+    const vertex = '#include <begin_vertex>';
+    const paint = '#include <color_fragment>';
+    if (ink) {
+      sh.uniforms.uCourtInk = {value:ink};
+      sh.uniforms.uCourtFrame = {value:site.frame};
+    }
+    sh.vertexShader = varying + (ink ? 'uniform vec4 uCourtFrame;\n' : '') +
+      sh.vertexShader.replace(vertex,vertex+(ink ?
+        '\nvCourt=position*uCourtFrame.w+uCourtFrame.xyz;' :
+        '\nvCourt=(modelMatrix*vec4(position,1.)).xyz;'));
+    const boards = ink ? site.faces.map(([x,y,z,w,h,a=0],i)=>`
+      {
+        vec3 d=p-vec3(${x},${y},${z});
+        d.xz=mat2(${Math.cos(a)},${-Math.sin(a)},${Math.sin(a)},${Math.cos(a)})*d.xz;
+        vec2 uv=d.xy/vec2(${w},${h})+.5;
+        if(abs(d.z)<${a ? .052 : .009} && all(lessThan(abs(uv-.5),vec2(.5)))){
+          uv.y=(uv.y+${site.rows.length-1-i}.)/${site.rows.length}.;
+          diffuseColor.rgb=mix(vec3(.014,.012,.009),vec3(.98,.88,.62),texture2D(uCourtInk,uv).a);
+        }
+      }`).join('') : '';
+    const courtFinish = roof ? `
+            float wave=.5+.5*cos(u*27.8);
+            float kiln=sin(p.x*13.+p.z*11.)*sin(21.*p.y);
+            diffuseColor.rgb*=.96+detail*(.09*kiln+.27*(wave*wave-.36));` : `
+            float warm=albedo.r-albedo.g;
+            if(warm>.062){
+              float grain=sin(87.*u+1.7*sin(p.y*2.+u*5.)+sin(u*19.));
+              diffuseColor.rgb*=.985+nearDetail*.065*grain+.022*sin(25.*u+p.y);
+            }else if(albedo.g>albedo.r+.027 && albedo.g>albedo.b*.83 && n.y<.4){
+              // Repeating six-petal centre and thin ochre edging on green beams.
+              vec2 q=fract(vec2(u/.53,p.y/.29)+.5)-.5;
+              float r=length(q),theta=atan(q.y,q.x+.0001);
+              float edge=.245+.048*cos(6.*theta);
+              float petal=1.-smoothstep(edge-.026,edge+.026,r);
+              vec3 paint=mix(vec3(.48,.073,.036),vec3(.94,.59,.15),1.-smoothstep(.08,.14,r));
+              float band=smoothstep(.383,.425,abs(q.y))*(1.-smoothstep(.427,.468,abs(q.y)));
+              diffuseColor.rgb=mix(albedo,paint,petal*detail*.88);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.64,.24),band*nearDetail*.84);
+            }else{
+              vec3 cell=floor(p*68.);
+              float fleck=fract(52.982*fract(dot(cell,vec3(.0671,.00584,.031))));
+              float stratum=sin(7.*p.y+sin(u*2.8)+sin(1.2*p.y+u));
+              diffuseColor.rgb*=.983+nearDetail*.23*(fleck-.5)+.029*stratum;
+            }`;
+    sh.fragmentShader = varying + (ink ? 'uniform sampler2D uCourtInk;\n' : '') +
+      sh.fragmentShader.replace(paint,paint+`
+      {
+        vec3 p=vCourt;
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        float detail=1.-smoothstep(.015,.095,footprint);
+        float mottling=sin(dot(p,vec3(2.4,.92,1.3)))*sin(dot(p,vec3(.61,1.9,3.5)));
+        diffuseColor.rgb*=.978+.047*mottling;
+        if(detail>0.){
+          // Keep the stone and pale hanji out of the painted timber pass.
+          vec3 albedo=diffuseColor.rgb;
+          vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));
+          float u=n.x>n.z?p.z:p.x;
+          float nearDetail=1.-smoothstep(.012,.048,footprint);
+          ${courtFinish}
+        }
+        ${boards}
+      }`);
+  };
+}
+
+
 // Local metres for the two quantized Changdeokgung exports. Use the
 // existing paper and lantern geometry as sources for the eave washes.
 function palaceLight(m,gate) {
@@ -384,7 +484,7 @@ function palaceLight(m,gate) {
       vec3 n=abs(vRoyalNormal);
       float u=n.x>n.z?p.z:p.x;
       float fine=1.-smoothstep(.035,.145,fwidth(u));
-      float grain=1.-smoothstep(.014,.062,fwidth(u));
+      float grain=1.-smoothstep(.014,.062,max(fwidth(u),fwidth(p.y)));
       bool gate=uPalaceFrame.w<.002;
       float upper=step(gate?6.8:10.2,p.y);
       float bay=gate?3.95:mix(4.75,3.87,upper);
@@ -429,6 +529,7 @@ function palaceLight(m,gate) {
             diffuseColor.rgb*=1.+grain*.1*sin(u*85.+sin(p.y*3.));
         } else if(uPalaceKind==2.){
           light+=.21+.38*wall;
+        diffuseColor.rgb*=.982+.052*sin(p.x*4.1+p.z*2.7)*sin(p.y*11.);
           float rib=.5+.5*cos(21.*u);
           diffuseColor.rgb*=1.+fine*(rib*rib-.35)*.46;
         } else light+=.65+.21*pool;
@@ -558,6 +659,7 @@ function tabletInk(m, text) {
   const rows = Array.isArray(text) ? text : [text];
   canvas.height=64*rows.length;
   const ctx=canvas.getContext('2d');
+  if(!ctx?.fillText)return null;
   ctx.font='bold 55px "Noto Serif CJK KR",serif';
   ctx.fillStyle='#fff';
   ctx.textAlign='center';
@@ -717,6 +819,16 @@ const neungsanriWash = `
   float wash = (1. - smoothstep(.35, 5.7, length(delta))) *
     smoothstep(-.65, .4, -delta.y) * max(0., slope.y);
 `;
+// Four low amber path lights, no floodlighting along the wall.
+const naseongWash = `
+  float guideX = clamp(9. * floor((vRidge.x + 21.5) / 9.) - 17., -17., 10.);
+  vec2 delta = vec2(guideX,2.) - vRidge.xz;
+  float wash = (1. - smoothstep(.3, 5., length(delta))) *
+    (.12 + .88 * max(0.,dot(slope,normalize(vec3(delta.x,1.3,delta.y)))));
+  float face = 1. - smoothstep(.3,.75,abs(slope.y));
+  float lichen = sin(vRidge.z*3.7 + sin(vRidge.y*7.)) * cos(vRidge.y*5.3 + sin(vRidge.z*6.));
+  diffuseColor.rgb *= 1. + .17 * face * lichen;
+`;
 const ridgeWash = `
         float wash = 0.;
         for (int i=0; i<4; i++) {
@@ -726,28 +838,29 @@ const ridgeWash = `
         }
 `;
 
-function lightRidge(m, lamps) {
+function lightRidge(m, lamps, wall = false) {
   const buyeo = !lamps;
   m.userData.receiveShadow = true;
   m.emissive.setRGB(.62,.44,.22);
   m.roughness = .94;
-  m.customProgramCacheKey = () => buyeo ? 'buyeoPath' : 'ridgeLamps';
+  m.customProgramCacheKey = () => wall ? 'naseong' : buyeo ? 'buyeoPath' : 'ridgeLamps';
   m.onBeforeCompile = shader => {
     if (lamps) shader.uniforms.uRidgeLamps = { value: lamps };
     const varying = 'varying vec3 vRidge;\n';
     const begin = '#include <begin_vertex>';
     shader.vertexShader = varying + shader.vertexShader.replace(begin, begin + `
-      vRidge = position * (length(modelMatrix[0].xyz) < .01 ? ${buyeo ? '.003' : '.001'} : 1.);
+      vRidge = position * (length(modelMatrix[0].xyz) < .01 ? ${wall ? '.002' : buyeo ? '.003' : '.001'} : 1.);
     `);
     const light = '#include <emissivemap_fragment>';
     shader.fragmentShader = varying + (buyeo ? '' : 'uniform vec2 uRidgeLamps[4];\n') +
       shader.fragmentShader.replace(light, light + `
         vec3 slope = inverseTransformDirection(normal, viewMatrix);
-        ${buyeo ? neungsanriWash : ridgeWash}
+        ${wall ? naseongWash : buyeo ? neungsanriWash : ridgeWash}
         vec3 grain = fract(floor(vRidge * vec3(47.,18.,47.)) * vec3(.1031,.103,.0973));
         grain += dot(grain, grain.yzx + 33.33);
         float straw = fract((grain.x+grain.y)*grain.z) - .5;
         float turf = smoothstep(.002,.028,diffuseColor.g - diffuseColor.b) * max(0.,slope.y);
+        ${wall ? "turf = max(turf, face);" : ""}
         diffuseColor.rgb *= 1. + .44 * turf * straw * (1. - smoothstep(.018,.09,length(fwidth(vRidge))));
         totalEmissiveRadiance *= diffuseColor.rgb * ${buyeo
           ? '(vec3(.06,.12,.43) * (.4 + .6 * max(0.,dot(slope,vec3(-.6,.6,.53)))) + vec3(wash))'
@@ -768,6 +881,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
   if (id === 'palace-kr-dosanseowon' && m.name === 'Palace_Atlas.004') return lightDosan(m);
   if (seowonPorches[id] && (seowonTablets[m.name] || m.name.endsWith('_glow'))) return seowonFinish(m,seowonPorches[id]);
+  if (id === 'buyeo-naseong-east-gate' && m.name.endsWith('_panel')) return lightRidge(m, null, true);
   if (id === 'buyeo-neungsanri-tombs' && m.name.endsWith('_panel')) return lightRidge(m);
   if (ridgeLamps[id] && m.name.endsWith('_panel')) return lightRidge(m, ridgeLamps[id]);
   if (id === 'andong-byeongsanseowon-mandaeru' && m.name === 'mandaeru_panel') {
@@ -870,6 +984,8 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
+  if (royalTablets[id] || /^palace-(gyeongbokgung|deoksugung|changdeokgung|changgyeonggung|huwon)$/.test(id))
+    return courtFinish(m, royalTablets[id]);
   if (id === 'changdeokgung' || id === 'changdeokgung-donhwamun') return palaceLight(m,id !== 'changdeokgung');
   if (id === 'busan-station-ktx' && m.name === 'BusanStationKtx_panel') return busanConcourse(m);
   if (id === 'daejeon-korail-towers' && m.name === 'DaejeonKorailTowers_panel') {

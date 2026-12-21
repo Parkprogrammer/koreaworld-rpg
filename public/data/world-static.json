@@ -1279,7 +1279,7 @@
       "gu": "종로구",
       "lat": 37.57128,
       "lon": 126.96821,
-      "h": 18,
+      "h": 14,
       "exclusionRadius": 50,
       "exclusionOutline": [
         [
@@ -8746,7 +8746,7 @@
       "gu": "종로구",
       "lat": 37.579973,
       "lon": 126.976768,
-      "h": 31.1,
+      "h": 31.4,
       "exclusionRadius": 483,
       "exclusionPoly": [
         [
@@ -9005,7 +9005,7 @@
       "gu": "종로구",
       "lat": 37.579638,
       "lon": 126.99149,
-      "h": 15.8,
+      "h": 15.1,
       "exclusionRadius": 282,
       "exclusionPoly": [
         [
@@ -9785,7 +9785,7 @@
       "gu": "중구",
       "lat": 37.565762,
       "lon": 126.975236,
-      "h": 18.7,
+      "h": 17.9,
       "exclusionRadius": 146,
       "exclusionPoly": [
         [
@@ -33098,10 +33098,68 @@
       "id": "haeundae-lct",
       "name": "해운대 엘시티 랜드마크타워",
       "gu": "부산 해운대구",
-      "lat": 35.1613,
-      "lon": 129.1695,
+      "lat": 35.1599114,
+      "lon": 129.1697015,
       "h": 411.6,
-      "exclusionRadius": 28,
+      "exclusionRadius": 47,
+      "exclusionPoly": [
+        [
+          35.1602242,
+          129.1694306
+        ],
+        [
+          35.1602927,
+          129.1696301
+        ],
+        [
+          35.1601954,
+          129.1697389
+        ],
+        [
+          35.1600448,
+          129.1697888
+        ],
+        [
+          35.1601224,
+          129.1700925
+        ],
+        [
+          35.1599772,
+          129.1702104
+        ],
+        [
+          35.1598132,
+          129.1698896
+        ],
+        [
+          35.1595527,
+          129.1697956
+        ],
+        [
+          35.1595437,
+          129.169638
+        ],
+        [
+          35.1596167,
+          129.1696199
+        ],
+        [
+          35.1596095,
+          129.1695111
+        ],
+        [
+          35.1596879,
+          129.1694034
+        ],
+        [
+          35.1599637,
+          129.1695485
+        ],
+        [
+          35.1600998,
+          129.1695247
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -40364,8 +40422,8 @@
       "id": "civic-incheon-songdo-convensia",
       "name": "인천 송도컨벤시아",
       "gu": "인천 연수구",
-      "lat": 37.3886,
-      "lon": 126.6485,
+      "lat": 37.3877168,
+      "lon": 126.6466212,
       "h": 19.98,
       "exclusionRadius": 28,
       "kr": 1,
@@ -41583,12 +41641,12 @@
     },
     {
       "id": "buyeo-busosanseong-nakhwaam",
-      "name": "부여 부소산성 백화정과 낙화암 공원",
+      "name": "부여 부소산성 백화정과 낙화암",
       "gu": "충남 부여군",
-      "lat": 36.29094,
-      "lon": 126.91282,
-      "h": 9.4,
-      "exclusionRadius": 28,
+      "lat": 36.29216922,
+      "lon": 126.91192823,
+      "h": 12.2,
+      "exclusionRadius": 47,
       "kr": 1,
       "est": 1
     },
@@ -41605,12 +41663,12 @@
     },
     {
       "id": "buyeo-naseong-east-gate",
-      "name": "부여 나성 동문지 성벽공원",
+      "name": "부여 나성 (능산리 동나성)",
       "gu": "충남 부여군",
-      "lat": 36.27111,
-      "lon": 126.94,
-      "h": 8.4,
-      "exclusionRadius": 28,
+      "lat": 36.27767,
+      "lon": 126.94054,
+      "h": 19.7,
+      "exclusionRadius": 59,
       "kr": 1,
       "est": 1
     },
@@ -44749,6 +44807,974 @@
       "exclusionRadius": 10,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gwangju-jihwamun",
+      "name": "남한산성 남문 지화문",
+      "gu": "경기 광주시",
+      "lat": 37.4731291,
+      "lon": 127.1817458,
+      "h": 14.82,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-jeonseungmun",
+      "name": "남한산성 북문 전승문",
+      "gu": "경기 광주시",
+      "lat": 37.4815807,
+      "lon": 127.1847922,
+      "h": 12.02,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-uigmun",
+      "name": "남한산성 서문 우익문",
+      "gu": "경기 광주시",
+      "lat": 37.4846478,
+      "lon": 127.1760397,
+      "h": 10.5,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-jwaikmun",
+      "name": "남한산성 동문 좌익문",
+      "gu": "경기 광주시",
+      "lat": 37.4742678,
+      "lon": 127.194103,
+      "h": 12.16,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-hannamru",
+      "name": "남한산성 행궁 한남루",
+      "gu": "경기 광주시",
+      "lat": 37.4785481,
+      "lon": 127.1823123,
+      "h": 10.32,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-naehaengjeon",
+      "name": "남한산성 행궁 내행전",
+      "gu": "경기 광주시",
+      "lat": 37.4789525,
+      "lon": 127.1812583,
+      "h": 8.89,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-oehaengjeon",
+      "name": "남한산성 행궁 외행전",
+      "gu": "경기 광주시",
+      "lat": 37.4788873,
+      "lon": 127.1815854,
+      "h": 8.66,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-oesammun",
+      "name": "남한산성 행궁 외삼문과 행각",
+      "gu": "경기 광주시",
+      "lat": 37.4788498,
+      "lon": 127.1819602,
+      "h": 8.22,
+      "exclusionRadius": 19,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-jwaseungdang",
+      "name": "남한산성 행궁 좌승당",
+      "gu": "경기 광주시",
+      "lat": 37.4792444,
+      "lon": 127.1812988,
+      "h": 8.4,
+      "exclusionRadius": 9,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-iljanggak",
+      "name": "남한산성 행궁 일장각",
+      "gu": "경기 광주시",
+      "lat": 37.4791449,
+      "lon": 127.1816369,
+      "h": 6.69,
+      "exclusionRadius": 6,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung",
+      "name": "고양 서오릉 익릉 정자각",
+      "gu": "경기 고양시",
+      "lat": 37.6293463,
+      "lon": 126.9001135,
+      "h": 8.95,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung-hongsalmun",
+      "name": "고양 서오릉 익릉 홍살문",
+      "gu": "경기 고양시",
+      "lat": 37.6288815,
+      "lon": 126.8997888,
+      "h": 7.61,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-ikneung-neungchim",
+      "name": "고양 서오릉 익릉 능침과 석물",
+      "gu": "경기 고양시",
+      "lat": 37.629858,
+      "lon": 126.9004484,
+      "h": 5.72,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-myeongneung-twins",
+      "name": "고양 서오릉 명릉 숙종과 인현왕후 쌍릉",
+      "gu": "경기 고양시",
+      "lat": 37.6248557,
+      "lon": 126.900752,
+      "h": 3.14,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-myeongneung-inwon",
+      "name": "고양 서오릉 명릉 인원왕후 단릉",
+      "gu": "경기 고양시",
+      "lat": 37.6254715,
+      "lon": 126.9012638,
+      "h": 2.67,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-myeongneung",
+      "name": "고양 서오릉 명릉 정자각",
+      "gu": "경기 고양시",
+      "lat": 37.6247244,
+      "lon": 126.9000832,
+      "h": 8.95,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-myeongneung-hongsalmun",
+      "name": "고양 서오릉 명릉 홍살문과 참도",
+      "gu": "경기 고양시",
+      "lat": 37.6246168,
+      "lon": 126.8994284,
+      "h": 7.61,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-gyeongneung-deokjong",
+      "name": "고양 서오릉 경릉 덕종 능침",
+      "gu": "경기 고양시",
+      "lat": 37.6297695,
+      "lon": 126.8948561,
+      "h": 4.58,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-gyeongneung-sohye",
+      "name": "고양 서오릉 경릉 소혜왕후 능침",
+      "gu": "경기 고양시",
+      "lat": 37.6300902,
+      "lon": 126.8931107,
+      "h": 3.96,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-gyeongneung",
+      "name": "고양 서오릉 경릉 정자각",
+      "gu": "경기 고양시",
+      "lat": 37.6293621,
+      "lon": 126.8936729,
+      "h": 8.56,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-gyeongneung-hongsalmun",
+      "name": "고양 서오릉 경릉 홍살문과 참도",
+      "gu": "경기 고양시",
+      "lat": 37.6286074,
+      "lon": 126.8932616,
+      "h": 7.61,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-hongneung-neungchim",
+      "name": "고양 서오릉 홍릉 정성왕후 능침",
+      "gu": "경기 고양시",
+      "lat": 37.6327334,
+      "lon": 126.8937976,
+      "h": 5.01,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-hongneung",
+      "name": "고양 서오릉 홍릉 정자각",
+      "gu": "경기 고양시",
+      "lat": 37.6329792,
+      "lon": 126.8933023,
+      "h": 8.61,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goyang-hongneung-hongsalmun",
+      "name": "고양 서오릉 홍릉 홍살문과 참도",
+      "gu": "경기 고양시",
+      "lat": 37.6332657,
+      "lon": 126.8926354,
+      "h": 7.61,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "busan-park-hyatt",
+      "name": "파크 하얏트 부산",
+      "gu": "부산 해운대구",
+      "lat": 35.1565496,
+      "lon": 129.1418108,
+      "h": 150,
+      "exclusionRadius": 26,
+      "exclusionPoly": [
+        [
+          35.1567857,
+          129.1421066
+        ],
+        [
+          35.1566406,
+          129.1419944
+        ],
+        [
+          35.1565892,
+          129.1421055
+        ],
+        [
+          35.1563279,
+          129.1418958
+        ],
+        [
+          35.1562918,
+          129.1418278
+        ],
+        [
+          35.156336,
+          129.1417984
+        ],
+        [
+          35.1564,
+          129.1417383
+        ],
+        [
+          35.1564558,
+          129.1416737
+        ],
+        [
+          35.1565243,
+          129.1414969
+        ],
+        [
+          35.1565802,
+          129.1415479
+        ],
+        [
+          35.1566794,
+          129.1416533
+        ],
+        [
+          35.1567416,
+          129.1417825
+        ],
+        [
+          35.1567785,
+          129.1419548
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haeundae-lct-a",
+      "name": "해운대 엘시티 더샵 A동",
+      "gu": "부산 해운대구",
+      "lat": 35.1612544,
+      "lon": 129.1679562,
+      "h": 339.1,
+      "exclusionRadius": 47,
+      "exclusionPoly": [
+        [
+          35.1615392,
+          129.1677307
+        ],
+        [
+          35.161614,
+          129.167878
+        ],
+        [
+          35.1614689,
+          129.1679981
+        ],
+        [
+          35.1614022,
+          129.1681534
+        ],
+        [
+          35.1614058,
+          129.1683676
+        ],
+        [
+          35.161276,
+          129.168388
+        ],
+        [
+          35.161231,
+          129.1680786
+        ],
+        [
+          35.1609921,
+          129.1679415
+        ],
+        [
+          35.1610101,
+          129.1678633
+        ],
+        [
+          35.1610282,
+          129.1678723
+        ],
+        [
+          35.1610669,
+          129.1677817
+        ],
+        [
+          35.1610498,
+          129.1677726
+        ],
+        [
+          35.1610922,
+          129.1677069
+        ],
+        [
+          35.1613328,
+          129.167878
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haeundae-lct-b",
+      "name": "해운대 엘시티 더샵 B동",
+      "gu": "부산 해운대구",
+      "lat": 35.1607587,
+      "lon": 129.1689195,
+      "h": 333,
+      "exclusionRadius": 47,
+      "exclusionPoly": [
+        [
+          35.1605442,
+          129.1686113
+        ],
+        [
+          35.1607749,
+          129.1687756
+        ],
+        [
+          35.1609912,
+          129.1686373
+        ],
+        [
+          35.1610669,
+          129.1687858
+        ],
+        [
+          35.1609326,
+          129.1688889
+        ],
+        [
+          35.1608533,
+          129.1690589
+        ],
+        [
+          35.1608677,
+          129.1692584
+        ],
+        [
+          35.160728,
+          129.1692935
+        ],
+        [
+          35.1607127,
+          129.169281
+        ],
+        [
+          35.160692,
+          129.1689955
+        ],
+        [
+          35.1604432,
+          129.1688459
+        ],
+        [
+          35.1605261,
+          129.1686192
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haeundae-lct-mall",
+      "name": "해운대 엘시티 상가와 옥상 테라스",
+      "gu": "부산 해운대구",
+      "lat": 35.1605424,
+      "lon": 129.1689309,
+      "h": 43.62,
+      "exclusionRadius": 169,
+      "exclusionPoly": [
+        [
+          35.1609633,
+          129.1679562
+        ],
+        [
+          35.1611075,
+          129.1677103
+        ],
+        [
+          35.1616492,
+          129.1677692
+        ],
+        [
+          35.1616438,
+          129.1680185
+        ],
+        [
+          35.1611841,
+          129.1686679
+        ],
+        [
+          35.1607325,
+          129.1693162
+        ],
+        [
+          35.1606415,
+          129.1691405
+        ],
+        [
+          35.1602927,
+          129.169357
+        ],
+        [
+          35.1603134,
+          129.169689
+        ],
+        [
+          35.1601827,
+          129.1700664
+        ],
+        [
+          35.1599655,
+          129.1703214
+        ],
+        [
+          35.1598889,
+          129.1703849
+        ],
+        [
+          35.1597285,
+          129.1689615
+        ],
+        [
+          35.1597654,
+          129.1684175
+        ],
+        [
+          35.1601215,
+          129.1681013
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-artwin-north",
+      "name": "송도 아트윈 푸르지오 북측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3928722,
+      "lon": 126.6316162,
+      "h": 208,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.39313,
+          126.6314031
+        ],
+        [
+          37.3929795,
+          126.631266
+        ],
+        [
+          37.392865,
+          126.6314643
+        ],
+        [
+          37.3925766,
+          126.6314099
+        ],
+        [
+          37.3925532,
+          126.6316332
+        ],
+        [
+          37.3928046,
+          126.6316785
+        ],
+        [
+          37.3928966,
+          126.6320548
+        ],
+        [
+          37.3930759,
+          126.6319845
+        ],
+        [
+          37.3929921,
+          126.6316411
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-artwin-south",
+      "name": "송도 아트윈 푸르지오 남측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3921782,
+      "lon": 126.6318882,
+      "h": 208,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3924549,
+          126.6317012
+        ],
+        [
+          37.3923134,
+          126.6315369
+        ],
+        [
+          37.3921521,
+          126.6317567
+        ],
+        [
+          37.3918709,
+          126.6316933
+        ],
+        [
+          37.3918466,
+          126.6318837
+        ],
+        [
+          37.3921287,
+          126.6319573
+        ],
+        [
+          37.3921963,
+          126.6323188
+        ],
+        [
+          37.3923495,
+          126.632269
+        ],
+        [
+          37.3922846,
+          126.6319267
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-first-world-north",
+      "name": "송도 더샵 퍼스트월드 북측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3918447,
+      "lon": 126.6482078,
+      "h": 237,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3921341,
+          126.6481761
+        ],
+        [
+          37.3918826,
+          126.6485365
+        ],
+        [
+          37.3917168,
+          126.6483529
+        ],
+        [
+          37.3916861,
+          126.6483959
+        ],
+        [
+          37.3916041,
+          126.6483053
+        ],
+        [
+          37.3918601,
+          126.6479392
+        ],
+        [
+          37.3919295,
+          126.6480151
+        ],
+        [
+          37.3919556,
+          126.6479789
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-first-world-west",
+      "name": "송도 더샵 퍼스트월드 서측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3910786,
+      "lon": 126.6464512,
+      "h": 237,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3910201,
+          126.6465328
+        ],
+        [
+          37.3909389,
+          126.646637
+        ],
+        [
+          37.3908281,
+          126.6465078
+        ],
+        [
+          37.391158,
+          126.6460556
+        ],
+        [
+          37.3913851,
+          126.6463186
+        ],
+        [
+          37.3911318,
+          126.6466631
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-first-world-south",
+      "name": "송도 더샵 퍼스트월드 남측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3902404,
+      "lon": 126.6483551,
+      "h": 237,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.390336,
+          126.6484809
+        ],
+        [
+          37.3904054,
+          126.648558
+        ],
+        [
+          37.3903351,
+          126.64866
+        ],
+        [
+          37.3900448,
+          126.6483381
+        ],
+        [
+          37.3900953,
+          126.6482656
+        ],
+        [
+          37.3900539,
+          126.6482191
+        ],
+        [
+          37.3902107,
+          126.6479947
+        ],
+        [
+          37.390473,
+          126.6482849
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-first-world-east",
+      "name": "송도 더샵 퍼스트월드 동측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3910336,
+      "lon": 126.6502138,
+      "h": 237,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3910678,
+          126.650522
+        ],
+        [
+          37.3908001,
+          126.6502342
+        ],
+        [
+          37.3910056,
+          126.6499055
+        ],
+        [
+          37.3912526,
+          126.6501741
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-1-west",
+      "name": "송도 더샵 센트럴파크 1차 서측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3973427,
+      "lon": 126.6369541,
+      "h": 163,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3973571,
+          126.6372306
+        ],
+        [
+          37.3971219,
+          126.6369756
+        ],
+        [
+          37.3973247,
+          126.6366798
+        ],
+        [
+          37.3975599,
+          126.6369348
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-1-middle",
+      "name": "송도 더샵 센트럴파크 1차 중앙 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3963242,
+      "lon": 126.637804,
+      "h": 163,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3963089,
+          126.6377734
+        ],
+        [
+          37.3964522,
+          126.6379162
+        ],
+        [
+          37.3962963,
+          126.638161
+        ],
+        [
+          37.3960701,
+          126.6379344
+        ],
+        [
+          37.396363,
+          126.637472
+        ],
+        [
+          37.3964468,
+          126.6375559
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-1-east",
+      "name": "송도 더샵 센트럴파크 1차 동측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3960268,
+      "lon": 126.6388807,
+      "h": 163,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3960457,
+          126.6391515
+        ],
+        [
+          37.3958105,
+          126.6388966
+        ],
+        [
+          37.3960133,
+          126.6386008
+        ],
+        [
+          37.3962485,
+          126.6388558
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-2-west",
+      "name": "송도 더샵 센트럴파크 2차 서측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3949723,
+      "lon": 126.6397533,
+      "h": 169,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3951985,
+          126.639708
+        ],
+        [
+          37.3949624,
+          126.6400435
+        ],
+        [
+          37.3947425,
+          126.6397987
+        ],
+        [
+          37.3949786,
+          126.6394632
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-2-middle",
+      "name": "송도 더샵 센트럴파크 2차 중앙 타워",
+      "gu": "인천 연수구",
+      "lat": 37.394765,
+      "lon": 126.6408866,
+      "h": 152,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.3949921,
+          126.6408232
+        ],
+        [
+          37.3947506,
+          126.6411745
+        ],
+        [
+          37.3945361,
+          126.640941
+        ],
+        [
+          37.3947776,
+          126.6405897
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-central-2-east",
+      "name": "송도 더샵 센트럴파크 2차 동측 타워",
+      "gu": "인천 연수구",
+      "lat": 37.3937375,
+      "lon": 126.6417933,
+      "h": 152,
+      "exclusionRadius": 49,
+      "exclusionPoly": [
+        [
+          37.393952,
+          126.6417366
+        ],
+        [
+          37.3937231,
+          126.6420721
+        ],
+        [
+          37.3935284,
+          126.6418613
+        ],
+        [
+          37.3937573,
+          126.6415258
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -45059,14 +46085,14 @@
     "seoul-forest": 18,
     "botanic-greenhouse": 7.91,
     "dream-forest-tower": 72.13,
-    "daehanmun": 37.44,
+    "daehanmun": 37.5,
     "seokjojeon": 43.56,
     "myeongdong-cathedral": 48.3,
     "hyperion": 4.53,
     "national-museum": 16.8,
     "bosingak": 40.58,
     "war-memorial": 23,
-    "changdeokgung-donhwamun": 36.83,
+    "changdeokgung-donhwamun": 36.8,
     "changdeokgung": 45.9,
     "kspo-dome": 17.4,
     "nodeul-island": 8.69,
@@ -45510,7 +46536,7 @@
     "palace-hanok-bukchon-3": 50.61,
     "palace-hanok-bukchon-4": 41.61,
     "busan-bifc": 5,
-    "haeundae-lct": 6,
+    "haeundae-lct": 12.26,
     "daejeon-hanbit-tower": 46,
     "daegu-83-tower": 104,
     "posco-tower-songdo": 5,
@@ -46140,7 +47166,7 @@
     "civic-daejeon-convention": 40.64,
     "civic-suwon-convention": 48.12,
     "civic-ulsan-ueco": 68.82,
-    "civic-incheon-songdo-convensia": 0,
+    "civic-incheon-songdo-convensia": 6.84,
     "civic-jeju-icc": 22,
     "civic-busan-district-court": 18.97,
     "civic-daegu-district-court": 55.14,
@@ -46251,9 +47277,9 @@
     "goseong-songhakdong-tumuli": 17.1,
     "namwon-yugok-durak-tumuli": 454.86,
     "changnyeong-gyodong-tumuli": 114.06,
-    "buyeo-busosanseong-nakhwaam": 104.05,
+    "buyeo-busosanseong-nakhwaam": 47.06,
     "buyeo-neungsanri-tombs": 41.39,
-    "buyeo-naseong-east-gate": 32.88,
+    "buyeo-naseong-east-gate": 25.57,
     "hwasun-dolmen-park": 77.7,
     "ulsan-bangudae-petroglyphs": 61.04,
     "gongju-magoksa-daegwangbojeon": 116.67,
@@ -46475,7 +47501,47 @@
     "suwon-seobuk-gongsimdon": 63.28,
     "suwon-bongdon": 66.7,
     "suwon-seonodae": 139.86,
-    "suwon-dongbuk-nodae": 82.15
+    "suwon-dongbuk-nodae": 82.15,
+    "gwangju-jihwamun": 370.57,
+    "gwangju-jeonseungmun": 369.65,
+    "gwangju-uigmun": 451.82,
+    "gwangju-jwaikmun": 311.8,
+    "gwangju-hannamru": 348.54,
+    "gwangju-naehaengjeon": 358.65,
+    "gwangju-oehaengjeon": 357.02,
+    "gwangju-oesammun": 352.66,
+    "gwangju-jwaseungdang": 362.46,
+    "gwangju-iljanggak": 359.26,
+    "goyang-ikneung": 55.45,
+    "goyang-ikneung-hongsalmun": 49.41,
+    "goyang-ikneung-neungchim": 70.65,
+    "goyang-myeongneung-twins": 45.98,
+    "goyang-myeongneung-inwon": 50.6,
+    "goyang-myeongneung": 35.75,
+    "goyang-myeongneung-hongsalmun": 35.43,
+    "goyang-gyeongneung-deokjong": 48.27,
+    "goyang-gyeongneung-sohye": 47.54,
+    "goyang-gyeongneung": 27.74,
+    "goyang-gyeongneung-hongsalmun": 25.99,
+    "goyang-hongneung-neungchim": 58.49,
+    "goyang-hongneung": 48.51,
+    "goyang-hongneung-hongsalmun": 45.54,
+    "busan-park-hyatt": 3.03,
+    "haeundae-lct-a": 7.17,
+    "haeundae-lct-b": 12.07,
+    "haeundae-lct-mall": 10.98,
+    "songdo-artwin-north": 3,
+    "songdo-artwin-south": 3,
+    "songdo-first-world-north": 11.42,
+    "songdo-first-world-west": 10.17,
+    "songdo-first-world-south": 9.84,
+    "songdo-first-world-east": 11.12,
+    "songdo-central-1-west": 3,
+    "songdo-central-1-middle": 3,
+    "songdo-central-1-east": 3.97,
+    "songdo-central-2-west": 4.84,
+    "songdo-central-2-middle": 6.08,
+    "songdo-central-2-east": 7.04
   },
   "jumpSpots": [
     [

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { compactStripe } from '../public/traffic-ext/street-lines.js';
+import { compactPaintEdges, compactStripe } from '../public/traffic-ext/street-lines.js';
 import { crossingKey, diagonalPads, diagonalPerimeter, raisedStrips, overlap } from '../public/traffic-ext/crossing-paint.js';
 import { cornerPlanes } from '../scripts/lib/crossing-outlines.mjs';
 import { diagonalArms } from '../scripts/lib/diagonal-arms.mjs';
@@ -12,6 +12,8 @@ import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { DIAGONALS, STATIONS } from '../public/structs/station-paint.js';
 import { forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { buildRoadGraph, sampleEdgeAt, turnOf } from '../src/traffic/road-graph.js';
+import { laneCount, laneOffset } from '../src/traffic/lanes.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { decodeChunk, encodeChunk, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
@@ -61,6 +63,64 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// A crossing over a cut in the asphalt can have a redundant vertex
+// on a straight boundary. Preserve the sloping surface and the phase,
+// including when the worker receives the right-hand triangle first.
+{
+  const base=38;
+  function mesh() {
+    return {pos:[-1,0,-1, 0,1,0, 2,2,0, 1,1,2, 4,3,0],
+      uv:[1,2, 0,3, 2,3, 1,5, 4,3],norm:Array(5).fill([0,1,0]).flat(),
+      col:Array(5).fill([.6,.6,.6]).flat(),detail:[3,2,2,2,2],
+      idx:[0,0,0, 1,3,2, 2,3,4].map(i=>i+base)};
+  }
+  for(const reverse of [false,true]) {
+    const m=mesh();
+    if(reverse)m.idx.push(...m.idx.splice(3,3));
+    compactPaintEdges(m,base,1,3);
+    assert.deepEqual(m.idx,[0,0,0,1,2,3].map(i=>base+i));
+    assert.deepEqual(m.pos,[-1,0,-1, 0,1,0, 1,1,2, 4,3,0]);
+    assert.deepEqual(m.uv,[1,2, 0,3, 1,5, 4,3]);
+    assert.deepEqual(m.detail,[3,2,2,2]);
+    assert.equal(m.norm.length,12);
+    assert.equal(m.col.length,12);
+  }
+  for(const change of [m=>m.pos[7]+=.001,m=>m.pos[8]+=.01,m=>m.uv[5]+=.001,
+    m=>m.idx.push(base+1,base+2,base+4),m=>m.idx.splice(6,3,base+3,base+2,base+4)]) {
+    const m=mesh();
+    change(m);
+    const intact=structuredClone(m);
+    compactPaintEdges(m,base,1,3);
+    assert.deepEqual(m,intact,'keep crests, turns, UV changes and unpaired faces');
+  }
+}
+// Three triangles meet at a point halfway along a sloped edge.
+// A centre fan, a broken fan or a changed texture must stay intact.
+{
+  const base=98;
+  function strip(ids=[1,0,2, 1,2,3, 1,3,4]) {
+    return {pos:[0,1,0, 2,2,0, 1,1.5,2, 3,2.5,2, 4,3,0],
+      uv:[0,3, 2,3, 1,5, 3,5, 4,3],norm:Array(5).fill([0,1,0]).flat(),
+      col:Array(15).fill(.6),detail:Array(5).fill(2),idx:ids.map(i=>i+base)};
+  }
+  for(const order of [undefined,[3,4,1, 0,2,1, 1,2,3]]) {
+    const m=strip(order);
+    compactPaintEdges(m,base,0,0);
+    assert.deepEqual(m.idx,[0,1,2, 0,2,3].map(i=>base+i));
+    assert.deepEqual(m.pos,[0,1,0, 1,1.5,2, 3,2.5,2, 4,3,0]);
+    assert.deepEqual(m.uv,[0,3, 1,5, 3,5, 4,3]);
+    assert.equal(m.detail.length,4);
+  }
+  for(const change of [m=>m.pos[4]+=.001,m=>m.pos[10]+=.001,m=>m.uv[7]+=.001,
+    m=>m.idx.push(base+1,base+4,base),m=>m.idx.splice(3,3),
+    m=>m.idx.splice(3,3,base+1,base+3,base+2)]) {
+    const m=strip();
+    change(m);
+    const original=structuredClone(m);
+    compactPaintEdges(m,base,0,0);
+    assert.deepEqual(m,original,'preserve topology, winding, height and texture');
+  }
+}
 // A long divider may spend most of the near-tile budget on internal
 // triangulation. Keep the crest, the transverse slope and the UV phase
 // even if the input triangles arrive in the opposite longitudinal order.
@@ -125,6 +185,26 @@ const zebra=[0,0,0,1,7,1.2];
     applyHdPaint(road,{undivided:{start:0,end,paths:list}});
     assert.deepEqual(road,original,'a rejected trace must leave no lane mask or partial stripe');
   }
+  // A dense tile can coalesce straight rows. Even there, rejecting
+  // an oversized arm must leave every vertex for the next street.
+  const alone=mesh({}),dense=mesh({});
+  applyHdPaint(alone,{undivided:{start:0,end,paths:[[111,2,-3,2,3]]}});
+  applyHdPaint(dense,{undivided:[
+    {start:0,end,paths:Array(800).fill(paths[0])},
+    {start:0,end,paths:[[111,2,-3,2,3]]}
+  ]});
+  assert.deepEqual(dense,alone,'preserve the next street after exhausting the paint budget');
+}
+// A stop may end against a median. Preserve the 501 across its tip,
+// but an interior stop crossing, a zebra and a white divider still cut.
+{
+  const m=mesh({}),end=m.detail.length;
+  const paths=[[111,1,-9,1,9],[211,-1,-9,-1,9]];
+  applyHdPaint(m,{undivided:{start:0,end,paths},
+    stops:[[1.03,-5,6,-5],[-6,0,6,0],[-1,5,6,5]]});
+  for(const z of [-5.23,-4.77])assert.ok(sample(m,1,z,d=>d===3).ink<.1,'continuous yellow at bar tip');
+  for(const [x,z] of [[1,.31],[-1,4.69]])
+    assert.equal(sample(m,x,z,d=>d===3),undefined,'ordinary stop margin');
 }
 // 534 is painted beside its matching pedestrian polygon. It must not
 // create a second pedestrian axis, cover a stop or bridge a missing lane.
@@ -513,6 +593,33 @@ const phase=(u,w)=>{
     }
   }
 }
+// The B2 stop at the north end of the square crosses three ribbons.
+// A nearly flat triple overlap can yield one bar, never three layers.
+{
+  const hd={stops:[[-6,0,6,0]]};
+  const arms=[{offset:-1.45},{offset:1,height:.01},{height:.002}];
+  for(const strips of [arms,arms.slice().reverse()]) {
+    const road=mesh(...strips),start=road.detail.length;
+    assert.equal(applyHdPaint(road,hd).stops,1);
+    assert.equal(road.detail.length-start,4);
+    for(const x of [-5.99,-3.7,.1,3.7,5.99]) {
+      const hits=[];
+      sample(road,x,.1,d=>d===3,hits);
+      assert.equal(hits.length,1);
+      assert.ok(Math.abs(hits[0].y-.032)<1e-6);
+      assert.equal(sample(road,x,.23,d=>d===3),undefined);
+    }
+  }
+  for(const strips of [
+    [{},{},{height:.014}], [{},{},{deck:true}],
+    [{offset:1.2},{offset:1.4},{offset:1.8}],
+    [{offset:-7.2},{offset:-7.2},{offset:7.2},{offset:7.2},{offset:7.2}]
+  ]) {
+    const road=mesh(...strips),copy=structuredClone(road);
+    assert.equal(applyHdPaint(road,hd).stops,0);
+    assert.deepEqual(road,copy,'a level change, deck, clipped edge or missing asphalt cannot support the bar');
+  }
+}
 // The survey covers 21 m of pavement, including a double-counted
 // 7 m overlap. One end is clipped by the kerb. Reversing the input
 // order must not change either the origin or the pitch of the stripes.
@@ -610,6 +717,25 @@ async function near(tx,tz,override,buffer,xw) {
   assert.ok(Math.abs(shortWalk.ux)>.98 && Math.abs(shortWalk.w-1.7)<.01);
   assert.equal(routes(block,1871,232,8).length,2,'next B3 pair preserved');
   const rawEast=await hdChunk({tx:3,tz:0});
+  assertPainted(block,STATIONS['3,0'].through.paths,'east of Jung-gu Office',0);
+  const yellow=(m,x,z)=>Math.abs(sample(m,x,z,d=>d===3)?.ink-.03)<.01;
+  // This used to break once at the 530 tip and again at the alley
+  // where road 134 becomes the 3.2 m wider road 135.
+  for(const x of [1821.45,1821.8,1844.8,1845.05,1845.3])
+    assert.ok(yellow(block,x,233.98+(1849.34-x)*.074),'Jung-gu 501 at '+x);
+  // Both surveyed yellow lines must clear the higher surface at the width change.
+  // Interpolate the two HDR1 records independently of the fitted paths.
+  const pair501=rawEast.lanes.filter(([a,b,A,B,k,t])=>k===501 && t===111 &&
+    Math.min(a,A)<=1843 && Math.max(a,A)>=1848.75 && Math.max(Math.abs(b-234),Math.abs(B-234))<3);
+  assert.equal(pair501.length,2);
+  for(const [a,b,A,B] of pair501)for(let x=1843;x<=1848.75;x+=.25) {
+    const z=b+(B-b)*(x-a)/(A-a),layers=[];
+    const road=sample(block,x,z,d=>d>=10,layers),line=sample(block,x,z,d=>d===3);
+    assert.ok(road && line && Math.abs(line.ink-.03)<.01 && line.y>road.y &&
+      layers.every(h=>h.clearance>=0),'Jung-gu 501 above both ribbons at '+x+','+z);
+  }
+  const withoutEast=await near(3,0,{...rawEast,lanes:rawEast.lanes.filter(p=>p[4]!==501)});
+  assert.ok(!yellow(withoutEast,1844.8,234.32) && sample(withoutEast,1844.8,234.32).clearance<0);
   const older=alley(await near(3,0,{...rawEast,stops:rawEast.stops.slice(1)}));
   assert.ok(older.some(p=>Math.hypot(p.x-1837.2,p.z-234.7)<.1 && Math.abs(p.uz)>.99),
     'unverified approach keeps its estimated crossing');
@@ -620,6 +746,30 @@ async function near(tx,tz,override,buffer,xw) {
   const palace=await near(-1,-3),south=await near(-1,-2);
   const sxwk=Float32Array.from([-668.4,-1068.774,-1,-.014,6.2,1]);
   const sajik=await near(-2,-3,null,null,sxwk);
+  const traces=STATIONS['-2,-3'].through.paths;
+  assertPainted(sajik,traces,'Sajik-ro',0);
+  // Probe both sides of each change in width, the stop ends and the
+  // full taper. Leave the designated U-turn window open between them.
+  for(const [i,xs] of [[0,[-754.6,-732.6,-727,-711,-680,-671,-646.2,-605,-556]],
+    [1,[-755,-727,-711,-680,-671,-646.2,-605,-556]],
+    [2,[-517,-509,-501.5,-499]],[3,[-517,-509,-501.6,-501.25,-499]]]) {
+    const p=traces[i];
+    for(const x of xs) {
+      const j=p.findIndex((u,j)=>j>=3 && j%2 && (x-p[j-2])*(x-u)<=0);
+      assert.ok(j>1);
+      const z=p[j-1]+(x-p[j-2])*(p[j+1]-p[j-1])/(p[j]-p[j-2]);
+      const layers=[];
+      sample(sajik,x,z,()=>true,layers);
+      assert.ok(layers.some(t=>t.code===3 && t.ink<.1),'Sajik-ro 501 at '+[x,z]);
+    }
+  }
+  assert.ok(sample(sajik,-501.95,-1041.6,d=>d===3)?.ink>.6,'keep the west stop bar');
+  assert.ok(sample(palace,-494,-1067,d=>d===1),'measured refuge between both walks');
+  const opening=traces[4];
+  for(let i=3;i<opening.length;i+=2) {
+    const x=(opening[i-2]+opening[i])/2,z=(opening[i-1]+opening[i+1])/2;
+    assert.ok(sample(sajik,x,z,d=>d===4)?.ink>.6 && !yellow(sajik,x,z),'white 502 at '+x);
+  }
   const seams=[palace,south,sajik].flatMap(m=>routes(m,-470,-1046,95));
   for(const [x,z,w] of [[-494.5,-1047.2,14],[-490.3,-1047.2,14.1],
     [-386.2,-1032.4,13.9],[-390.5,-1031.8,14.5],
@@ -629,6 +779,54 @@ async function near(tx,tz,override,buffer,xw) {
     assert.ok(Math.abs(hits[0].w-w)<.025);
   }
   assert.equal(seams.filter(p=>Math.hypot(p.x+471,p.z+1045)<17).length,0,'open junction');
+  // The westbound return must stay inside B2 502, before both
+  // 501s and the zebra. A snap to the adjacent 4 m cell can silently
+  // shorten this bend. Exercise the graph with its real lane bounds.
+  const m=manifest;
+  const {edges}=buildRoadGraph(m.mapRoads,m.places,m.zones,m.mapOW,m.mapW,m);
+  const [turn,...extra]=edges.filter(e=>e.ri===364);
+  assert.ok(turn && !extra.length && Math.abs(turn.L-15.43)<.1);
+  const approach=edges.find(e=>e.ri===356 && turn.u===e.v);
+  assert.ok(approach && turnOf(approach,turn)===1,'return from the inside lane');
+  assert.equal(turnOf(approach,edges.find(e=>e.ri===362 && e.u===turn.u)),0);
+  assert.equal(turn.laneRoutes?.[0][0].ri,365);
+  assert.equal(turn.laneRoutes[0][1],2);
+  assert.equal(laneCount(turn),1);
+  let crossed=false;
+  for(let s=0;s<=turn.L;s+=.1) {
+    const p=[];
+    sampleEdgeAt(turn,[s],p);
+    const d=laneOffset(turn,0,1.9,s);
+    const x=p[0]-d*p[3],z=p[1]+d*p[2];
+    if(Math.abs(z+1052.26-(x+517.18)*(.89/8.21))<.1) {
+      crossed=true;
+      assert.ok(x>-525.39 && x<-517.18,'outside the opening');
+    }
+    assert.ok(sample(sajik,x,z),'missing asphalt under the return');
+  }
+  assert.ok(crossed);
+  // Where the worker projects the actual yellow pair, the lower
+  // east tile must not expose a third, estimated line from any angle.
+  for(let x=-508;x<=-497;x+=.5) {
+    const z=-1050.37+.114754*(x+501.4),hits=[];
+    for(const r of [sajik,palace])sample(r,x,z,d=>d>=1000 && (d&1),hits);
+    assert.ok(hits.length && hits.every(h=>h.clearance>=0),'duplicate lane paint at '+x);
+  }
+  const profile=STATIONS['-1,-3'].islands[0][2];
+  assert.ok(profile.every(([x],i)=>!i || profile[i-1][0]<x),'folded A4 refuge tip');
+  // B2 530 runs to the shared 515 kerb. Check both edges of the
+  // last metre as well as the centre, before and after the tile seam.
+  for(let i=1;i<=68;i++)for(const off of [-.2,0,.2]) {
+    const t=i/68,x=-501.4-1.1*t+off,z=-1050.1+17*t+off*1.1/17;
+    const stripe=sample(sajik,x,z,d=>d===3),pave=sample(sajik,x,z,d=>d===1345);
+    assert.ok(stripe && pave && Math.abs(stripe.ink-.62)<.01 && stripe.y>pave.y);
+    assert.ok(pave.clearance>=0,'divider below the stop at '+i);
+    if(i>=64)for(const m of [sajik,palace])assert.ok(!sample(m,x,z,d=>d===1 || d===-1));
+  }
+  for(const [m,x] of [[sajik,-502.6],[palace,-501.9]]) {
+    const road=sample(m,x,-1033.1,d=>d===1345),walk=sample(m,x,-1032.6,d=>d===1);
+    assert.ok(road && walk && walk.y-road.y>.09 && walk.y-road.y<.17);
+  }
   const slip=routes(palace,-496,-1075,4);
   assert.equal(slip.length,2);
   for(const p of slip) {
@@ -719,8 +917,8 @@ async function near(tx,tz,override,buffer,xw) {
 }
 // Yellow and white stripes must both survive on the two asymmetric
 // approaches. Check the real B2 coordinates in the rendered triangles.
-function assertPainted(road,rows,name) {
-  for(const [type,...xy] of rows.slice(2)) {
+function assertPainted(road,rows,name,offset=2) {
+  for(const [type,...xy] of rows.slice(offset)) {
     let hits=0;
     for(let i=2;i<xy.length;i+=2) {
       const x=(xy[i]+xy[i-2])*.5,z=(xy[i+1]+xy[i-1])*.5;
@@ -966,11 +1164,12 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
   // The turning lane starts on a single yellow that forks into
   // a pair. Its white divider must leave room at the tip of the fork.
   const solid=(m,x,z)=>sample(m,x,z,d=>d===3)?.ink;
-  // Four approaches have separate lane groups. Invalidating one
+  // Five approaches have separate lane groups. Invalidating one
   // survey must restore that road only, leaving the others painted.
-  const entry=STATIONS['-1,-2'],arms=[entry.undivided,...entry.branches];
-  assert.equal(arms.length,4);
-  for(const row of arms)assertPainted(north,row,'Seoul police headquarters');
+  const entry=STATIONS['-1,-2'],arms=[entry.undivided,...entry.branches,entry.kerbed];
+  assert.equal(arms.length,5);
+  for(const row of arms.slice(0,4))assertPainted(north,row,'Seoul police headquarters');
+  assertPainted(north,arms[4],'Sejong-daero east arm');
   const cur=await hdChunk({tx:-1,tz:-2});
   const staleEast=await near(-1,-2,{...cur,lanes:cur.lanes.filter(([x,z])=>Math.hypot(x+368,z+842)>=25)});
   assert.ok(Math.abs(solid(north,-426.37,-842.715)-.03)<.001);
@@ -1045,6 +1244,7 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
   // Two white bands beside the red strip at the square and a pair
   // facing the same way east of the southern junction.
   for(const [road,tz,centres] of [
+    [north,-2,[[-76.7,-858.1],[-76.2,-853.8]]],
     [north,-2,[[-69.1,-677.4],[-68.6,-674.1]]],
     [south,-1,[[-59.9,-405.5],[-56.7,-406.1]]]
   ]) {
@@ -1078,13 +1278,70 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
     const h=top(z<-500?north:south,x,z);
     assert.ok(h?.code===3 && h.ink<-.39,'534 reaches the visible pavement at '+[x,z]);
   }
+  // The two 534s are placed last. Without the optional lane counts,
+  // more divider strokes compete for the same vertex allowance.
+  const waiting=await near(-1,-2,{...cur,paint:undefined});
+  for(const [x,z] of [[-67,-553.35],[-77,-850.8]]) {
+    const h=top(waiting,x,z);
+    assert.ok(h?.code===3 && h.ink<-.39,'keep 534 while loading at '+[x,z]);
+  }
+  assertPainted(waiting,arms[4],'retain the side street while loading');
+  const alley=await near(0,-2);
+  // Probe both edges of every bar and the middle of every gap.
+  // Verify shader phase and vertical clearance across the slope.
+  for(const t of [-.85,0,.85])for(let i=-3;i<=3;i++) {
+    for(const ds of [-.21,0,.21,.48]) {
+      if(ds===.48 && i===3)continue;
+      const s=i*.96+ds,x=12.2+s-.0147*t,z=-681.3+.0147*s+t;
+      const h=top(alley,x,z),base=sample(alley,x,z,d=>d===0);
+      assert.equal(h?.code,2,'unobstructed zebra at '+[x,z]);
+      assert.equal(phase(h.stripe,h.hw)<.24,ds!==.48,'bar spacing at '+[x,z]);
+      assert.ok(base && Math.abs(h.y-base.y-.022)<.001,'on the parking aisle at '+[x,z]);
+    }
+  }
   for(const z of [-645,-592,-546,-545.15,-545.05,-544,-520,-496]) {
-    const visible=x=>[north,south].map(m=>top(m,x,z)).filter(Boolean).sort((a,b)=>b.y-a.y)[0];
+    const visible=(x,accept=()=>true)=>[north,south].map(m=>sample(m,x,z,accept)).filter(Boolean).sort((a,b)=>b.y-a.y)[0];
     assert.equal(visible(-81)?.code,1,'walkable square edge at '+z);
-    const lane=visible(-76);
+    // The X=-76 pavement probe can graze the 8 cm paint edge. Check
+    // each dash on its B2 axis and bracket both edges independently.
+    const lane=visible(-76,d=>d!==4);
+    if(z===-645 || z===-496) {
+      const x=z===-645?-76.09:-75.94,hit=visible(x);
+      assert.equal(hit?.code,4);
+      const base=visible(x,d=>d!==4);
+      assert.ok(Math.abs(hit.ink-.62)<.001 && hit.y>base.y && hit.y-base.y<.03);
+      assert.equal(hit.v%8<3,z===-496);
+      for(const side of [-1,1]) {
+        assert.equal(visible(x+.05*side)?.code,4);
+        assert.ok(visible(x+.11*side)?.code>=10);
+      }
+    } else assert.equal(visible(-76)?.code,lane?.code);
     assert.ok(lane?.code>=10,'open traffic lane at '+z);
     assert.ok((lane.ink&16)!==0,'no fourth lane at the footway '+z);
+    assert.ok(lane.clearance>=0,'no inferred dividers below the B2 paths at '+z);
+    assert.ok(visible(-76.6)?.code>=10,'inside the third lane at '+z);
   }
+  // The old pavement terminated over the paint. A single B2 530 now
+  // covers the full width without a second layer at the turning lane.
+  for(const x of [-74.35,-71.42,-68.4,-65.44,-62.45]) {
+    const hits=[],z=-844.6+.1*(x+74.5)/12.1;
+    sample(north,x,z,d=>d===3,hits);
+    assert.equal(hits.length,1,'one stop bar at '+x);
+    assert.ok(hits[0].y>sample(north,x,z).y);
+    assert.ok(top(north,x,z-.3).code>=10);
+  }
+  // Both asphalt fans meet underneath the same measured A4 bend.
+  for(const [x,z] of [[-61.25,-859],[-60.8,-859.45],[-60.2,-859.55]]) {
+    assert.equal(top(north,x,z)?.code,0,'continuous asphalt up to the bend at '+[x,z]);
+    assert.equal(top(north,x+1.5,z)?.code,1,'A4 walk beyond the bend at '+[x,z]);
+  }
+  const unchanged=cur.lanes.filter(([x,z,,,k])=>k!==501 || Math.hypot(x+69,z+608.9)>.02);
+  assert.equal(unchanged.length,cur.lanes.length-1);
+  const staleSquare=await near(-1,-2,{...cur,lanes:unchanged});
+  assert.equal(solid(staleSquare,-69.53,-641),undefined);
+  assert.ok(Math.abs(solid(staleSquare,-74.66,-785)-.03)<.001,'keep the independent northern pair');
+  assert.ok(sample(staleSquare,-76,-645).clearance<0,'restore the fallback on a stale 501');
+  assert.ok(Math.abs(solid(staleSquare,-426.37,-842.715)-.03)<.001,'retain the side street');
   for(const [x,z] of [[-100,-408.5],[-95.5,-408.5],[-60,-416.3],[-56,-416.3]]) {
     const h=top(south,x,z);
     assert.equal(h?.code,1,'A4 refuge at '+[x,z]);

@@ -19,6 +19,7 @@ import zlib
 from pathlib import Path
 
 from review import VIEWS, check_capture
+import visits
 
 PROJECT = Path(__file__).resolve().parents[1]
 UPROJECT = PROJECT / "KOOPWorld.uproject"
@@ -163,6 +164,33 @@ def diagnose(root, pack, profile):
     return {**info, "notes": notes}
 
 
+def check_districts(directory, paints, textures):
+    ensure(isinstance(paints, list) and len(paints) <= 256, "Invalid district paint list")
+    surfaces, codes = set(), set()
+    for paint in paints:
+        ensure(paint["twoSided"] is True and set(paint["maps"]) == {"albedo", "glow"} and
+               all(m["uv"] == 0 for m in paint["maps"].values()) and
+               paint["surfaceKey"] not in surfaces, "Invalid district paint")
+        check_surface(directory, paint, textures)
+        surfaces.add(paint["surfaceKey"])
+        properties = paint["properties"]
+        ensure(isinstance(properties, list) and len(properties) == 4, "Missing district finishes")
+        for item in properties:
+            rgb = item["emissive"]
+            ensure(isinstance(rgb, list) and len(rgb) == 3 and
+                   all(type(v) in (int, float) and 0 <= v <= 1 for v in [*rgb, item["metal"], item["rough"]]),
+                   "Invalid district material")
+        ensure(isinstance(paint["sites"], list) and 0 < len(paint["sites"]) <= 4096,
+               "Invalid district count")
+        for site in paint["sites"]:
+            key, code, sheen = site["key"], site["code"], site["sheen"]
+            ensure(re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", key) and type(code) is int and
+                   code == int(hashlib.sha256(("district/" + key).encode()).hexdigest()[:6], 16) and
+                   code not in codes and type(sheen) is int and 1 <= sheen <= 3 and len(codes) < 4096,
+                   "Invalid district site")
+            codes.add(code)
+
+
 def check_surface(directory, part, textures):
     slots = {"albedo": 0, "glow": 0, "normal": 2, "orm": 1, "ao": 1}
     maps = part.get("maps")
@@ -208,6 +236,91 @@ def check_water(payload, nv, seams):
         ensure(seams.setdefault(point, drift) == drift, "Inconsistent flow on tile boundary")
 
 
+def check_lenses(group):
+    if "lenses" not in group:
+        return
+    lens = group["lenses"]
+    ensure(group["category"] == "actor" and group["id"].startswith(("fleet/", "traffic/"))
+           and isinstance(lens, dict) and set(lens) == {"head", "tail", "power"}, "Invalid vehicle optics")
+    ensure(type(lens["power"]) in (int, float) and 0 < lens["power"] <= 1, "Invalid lamp power")
+    for kind, direction in (("head", -1), ("tail", 1)):
+        p = lens[kind]
+        ensure(isinstance(p, list) and len(p) == 3 and
+               all(type(v) in (int, float) and abs(v) < 3000 for v in p) and math.hypot(*p) < 3000 and
+               p[0]*direction > 0 and p[1] >= 0 and p[2] > 0, "Invalid " + kind + " lamp position")
+
+
+def check_flight(group, variant):
+    anchors = {}
+    for part in variant["parts"]:
+        if "flight" not in part and "powered" not in part:
+            continue
+        ensure(group["category"] == "actor" and group["id"] == "crowd/sky_suit"
+               and variant["tier"] in ("detail", "ultra") and part["material"] == "prop"
+               and "vehicleLamp" not in part and "wheel" not in part
+               and type(part.get("powered", False)) is bool, "Unexpected suit part")
+        if "flight" not in part:
+            continue
+        joint = part["flight"]
+        ensure(isinstance(joint, dict) and set(joint) == {"kind", "pivot"}
+               and joint["kind"] in ("jet", "shoulder"), "Invalid suit joint")
+        p = joint["pivot"]
+        ensure(isinstance(p, list) and len(p) == 3 and
+               all(type(n) in (int, float) and math.isfinite(n) for n in p), "Invalid flight pivot")
+        target = [24.5, 12.2, 94] if joint["kind"] == "jet" else [0, 28.3, 143.5]
+        ensure(math.dist([p[0], abs(p[1]), p[2]], target) <= .2, "Flight pivot moved")
+        key = joint["kind"], p[1] > 0
+        ensure(anchors.setdefault(key, p) == p, "Inconsistent flight pivot")
+    ensure(not anchors or len(anchors) == 4, "Incomplete sky suit rig")
+
+
+def check_vehicle(group, variant):
+    wheels = {}
+    for part in variant["parts"]:
+        if "vehicleLamp" not in part and "wheel" not in part:
+            continue
+        key = group["id"]
+        ensure(group["category"] == "actor" and key.startswith(("fleet/", "traffic/")) and
+               variant["tier"] != "base" and part["material"] == "prop", "Misplaced vehicle part")
+        if "vehicleLamp" in part:
+            ensure(key.startswith("fleet/") and "wheel" not in part
+                   and part["vehicleLamp"] in ("head", "tail"), "Invalid vehicle lamp")
+            continue
+        joint = part["wheel"]
+        ensure(isinstance(joint, dict) and set(joint) == {"pivot", "spin", "steer"}
+               and type(joint["spin"]) is bool and type(joint["steer"]) is bool,
+               "Bad wheel definition")
+        p = joint["pivot"]
+        ensure(isinstance(p, list) and len(p) == 3 and all(
+            type(x) in (int, float) and math.isfinite(x) and abs(x) < 10000 for x in p)
+            and 0 < p[2] < 500, "Expected a local wheel pivot in cm")
+        row = wheels.setdefault(tuple(p), [joint["steer"], False])
+        ensure(row[0] == joint["steer"], "Wheel and caliper disagree on steering")
+        row[1] |= joint["spin"]
+    if wheels:
+        ensure(len(wheels) >= 2 and all(row[1] for row in wheels.values()), "Missing rolling parts")
+
+
+def light_level(x):
+    return type(x) in (float, int) and 0 <= x <= 3.4028234663852886e38
+
+
+def check_light(record, site=False):
+    if site:
+        if "light" not in record:
+            return
+        light = record["light"]
+        ensure(isinstance(light, dict), "Missing landmark lighting")
+        values, power = light.get("ramp"), light.get("power", 1)
+    else:
+        if "lampTint" not in record and "lampPower" not in record:
+            return
+        values, power = record.get("lampTint"), record.get("lampPower")
+    ensure(isinstance(values, list) and len(values) == 3 and all(light_level(v) for v in values)
+           and light_level(power) and all(light_level(v * power) for v in values),
+           "Invalid landmark lighting")
+
+
 def check_pack(directory):
     data = json.loads((directory / "World.json").read_bytes())
     skips = (directory / "Skips.kws").read_bytes()
@@ -227,14 +340,35 @@ def check_pack(directory):
     ids = set()
     paths = set()
     textures = {}
+    check_districts(directory, data.get("districtPaint", []), textures)
+    liveries = data.get("liveries", [])
+    ensure(isinstance(liveries, list) and len(liveries) <= 64, "Invalid vehicle paints")
+    seen_paint = set()
+    for paint in liveries:
+        code = paint["id"]
+        ensure(type(code) is int and 1 < code <= 0x7fffffff and code not in seen_paint and
+               paint["kind"] in (2, 3, 4) and paint["twoSided"] is False and
+               set(paint["maps"]) == {"albedo", "glow"} and all(m["uv"] == 0 for m in paint["maps"].values()),
+               "Invalid vehicle paint")
+        check_surface(directory, paint, textures)
+        seen_paint.add(code)
     seams = {}
     triangles = 0
+    transport_keys = set()
     for group in data["groups"]:
         name = group["id"]
         ensure(name not in ids, "Duplicate model")
         ids.add(name)
+        check_lenses(group)
         variants = group["variants"]
         ensure(variants and variants[-1]["tier"] == "base", "The model requires a fallback")
+        transport = group.get("transport")
+        if name.startswith("transport/") or transport is not None:
+            ensure(name.startswith("transport/") and group["category"] == "actor"
+                   and isinstance(transport, str) and re.fullmatch("[a-f0-9]{40}", transport)
+                   and transport not in transport_keys and len(variants[-1]["parts"]) == 1,
+                   "Invalid or duplicated transport key")
+            transport_keys.add(transport)
         for variant in variants:
             ensure(variant["tier"] in data["tiers"], "Unknown tier")
             if "package" in variant:
@@ -246,17 +380,30 @@ def check_pack(directory):
                            for lo, hi in zip(variant["min"], variant["max"])), "Invalid native bounds")
                 continue
             ensure(variant["parts"], "Empty variant")
+            check_vehicle(group, variant)
+            check_flight(group, variant)
             for part in variant["parts"]:
+                check_light(part)
                 digest = part["hash"]
                 material = part["material"]
                 ensure(material in ("prop", "terrain", "road", "wall", "shop", "glass", "det", "water"), "Invalid surface")
                 name = "SM_1_" + material + ("_Both_" if part["twoSided"] else "_Front_") + digest[:24]
                 name += check_surface(directory, part, textures)
+                if "alpha" in part:
+                    alpha = part["alpha"]
+                    ensure(material == "prop" and ((alpha == "Blend" and not part["nanite"]) or
+                           (re.fullmatch(r"Mask(0|[1-9][0-9]{0,6})", alpha) and int(alpha[4:]) <= 1000000)),
+                           "Invalid opacity binding")
+                    name += "_" + alpha
                 ensure(re.fullmatch(r"[a-f0-9]{64}", digest) and part["name"] == name,
                        "Invalid geometry name")
                 path = directory / "Meshes" / (part["name"] + ".kwm")
                 payload = path.read_bytes()
                 ensure(hashlib.sha256(payload).hexdigest() == digest, "Geometry changed: " + path.name)
+                if transport and variant is variants[-1]:
+                    ensure(variant["sourceHash"] == digest and material == "prop"
+                           and hashlib.sha1(payload, usedforsecurity=False).hexdigest() == transport,
+                           "Transport reference changed")
                 magic, nv, ni, stride = struct.unpack_from("<4sIII", payload)
                 ensure(magic == b"KWM1" and stride == 14 and 0 < nv == part["vertices"] and
                        0 < ni == part["indices"] and ni % 3 == 0 and len(payload) == 16 + 56*nv + 4*ni,
@@ -269,6 +416,9 @@ def check_pack(directory):
                 paths.add(path)
                 triangles += ni // 3
     ensure({"centre", "context", data["light"], data["entrance"]}.issubset(ids), "Missing views")
+    for site in data.get("landmarks", []):
+        ensure(site["asset"] in ids, "Unresolved landmark model")
+        check_light(site, site=True)
     poses = layout["instances"] + layout["trees"]
     ensure(sorted(r["row"] for r in layout["instances"]) == list(range(len(layout["instances"]))), "Missing placement")
     for row in poses:
@@ -287,8 +437,31 @@ def check_pack(directory):
             ensure(frame["schema"] == 1 and frame["world"] == data["world"] and frame["kst"]["hour"] == i / 2 and
                    frame["utcMs"] == d["samples"][0]["utcMs"] + 1800000*i, "Mismatched KST")
     print(f"River drift checked on {len(seams)} unique wet vertices")
+    if data.get("profile") == "atlas":
+        places = visits.validate(directory)
+        print(f"Atlas verified: {len(data['landmarks'])} sites and {len(places)} inspection scenes")
     print(f"Pack verified: {len(paths)} meshes, {len(textures)} PBR maps, {triangles} source faces, {len(poses)} placements, 96 time samples")
     return sorted(paths) + sorted(textures)
+
+
+def scene_materials(project):
+    """Mirror the build rule's source digest and the commandlet's material table."""
+    source = project / "Source"
+    graph = (source / "KOOPWorldEditor/KoopMaterials.h").read_bytes().decode("utf-8-sig")
+    revision = hashlib.sha256(graph.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:16].upper()
+    table = (source / "KOOPWorld/Public/KoopSurfaces.h").read_text(encoding="utf-8-sig")
+    body = re.search(r"\bSceneStyles\s*\[\s*\]\s*=\s*\{([^}]*)\}", table)
+    ensure(body, "Missing secondary scene material table")
+    names = re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', body.group(1))
+    ensure(names and len(set(names)) == len(names), "Invalid secondary scene material table")
+    root = project / "Content/KOOP/Generated/V4"
+    return [root / f"M_V4_{style}_Front_G{revision}.uasset" for style in names]
+
+
+def check_scene_materials(project):
+    for asset in scene_materials(project):
+        ensure(asset.is_file() and asset.stat().st_size > 0,
+               "Rebuild the editor and bake the current scene material " + asset.name)
 
 
 def check_reader(meshes):
@@ -315,6 +488,15 @@ def check_reader(meshes):
         # Send only verified local names. A large pack can exceed Win32's command length.
         names = "\n".join(f.relative_to(root).as_posix() for f in meshes)
         subprocess.run([str(exe)], cwd=root, input=names, text=True, check=True)
+        places = visits.validate(root)
+        if places:
+            subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools/world.cpp"),
+                            "-o", str(exe)], check=True)
+            for entry in places.values():
+                for frame in entry["frames"].values():
+                    subprocess.run([str(exe), str(frame.resolve()), str(entry["geometry"].resolve())],
+                                   check=True, stdout=subprocess.PIPE)
+            print("C++ reader checked every regional frame and mesh")
 
 
 def metrics(values):
@@ -373,8 +555,10 @@ def bundle_results(views, report, csv, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["doctor", "verify", "build", "bake", "smoke", "play", "review",
-                                           "benchmark", "package", "all", "evaluate"])
+    parser.add_argument("action", choices=["doctor", "editor", "verify", "build", "bake", "smoke", "play", "review",
+                                           "benchmark", "package", "all", "evaluate", "visit"])
+    parser.add_argument("--place", default="seoul")
+    parser.add_argument("--period", choices=["day","evening","night"], default="day")
     parser.add_argument("--engine", type=Path, help="Installed Unreal root containing Engine/")
     parser.add_argument("--scene", type=Path, default=INPUT)
     parser.add_argument("--profile", choices=["mini", "full"], default="mini" if SYSTEM == "Darwin" else "full")
@@ -386,6 +570,13 @@ def main():
     ensure([m["Type"] for m in config["Modules"]] == ["Runtime", "Editor"], "Incorrect module configuration")
     root = find_engine(args.engine) if args.action != "verify" else None
     version = engine_version(root) if root else None
+    if args.action == "editor":
+        ensure(root and TARGET and version[0] == 5 and version[1] >= 6,
+               "UE 5.6 or newer 5.x required. Set UE_ROOT to the folder containing Engine/.")
+        executable = engine_bin(root).with_name("UnrealEditor.exe" if TARGET == "Win64" else "UnrealEditor")
+        ensure(executable.is_file(), "Install the interactive editor to start a development session")
+        print(json.dumps({"exe": str(executable), "root": str(root), "version": version}))
+        return
     evaluate = args.action == "evaluate"
     if args.action == "doctor" or evaluate:
         print(json.dumps(diagnose(root, pack, args.profile), ensure_ascii=False, indent=2))
@@ -440,7 +631,9 @@ def main():
             *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
     if evaluate or args.action in ("all", "bake"):
         editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
-    if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package"):
+    if evaluate or args.action in ("all", "bake", "smoke", "play", "review", "benchmark", "package", "visit"):
+        check_scene_materials(PROJECT)
+    if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package", "visit"):
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
         ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),
                "Run bake first for this revision")
@@ -451,6 +644,11 @@ def main():
         editor("smoke", "-game", "-KoopVerify", "-unattended", *preview)
     if args.action == "play":
         editor("play", "-game", *preview)
+    if args.action == "visit":
+        with tempfile.TemporaryDirectory(prefix="KOOP-Visit-") as folder:
+            visits.install(visits.validate(pack),args.place,args.period,Path(folder))
+            env.update(KOOP_LINK=folder,KOOP_RADIUS="0")
+            editor("play","-game","-KoopLink","-KoopInspect",*preview)
     language = "en" if args.english else "ko"
     captures = {}
     for lang in (["ko", "en"] if evaluate else [language] if args.action == "review" else []):

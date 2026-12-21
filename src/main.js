@@ -18,7 +18,8 @@ import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { createWalking } from './walking.js';
-import { createAutoFly, FLY_MAX, capAt } from './autofly.js';
+import { placeVehicle, stepOut } from './fleet/boarding.js';
+import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createFlightFx } from './flight-fx.js';
 import { createSuitUp } from './suit-up.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
@@ -99,7 +100,10 @@ try {
   }
   // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 public/data/npc/spawn-pool.json에서 고른 역 출구 앞 보도). 없으면 서울대입구역
   const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
-  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * 3.2 - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * 3.2 - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  // Only station exits need a setback. Reapplying it to a saved position
+  // moved a returning citizen north on every load. Keep collision recovery.
+  const setback = bs?.cont ? 0 : 3.2;
+  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
   await step(UI.st[2], .72);
   P.set(spawn.x + 18, 0, spawn.z + 6);
   await streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
@@ -191,7 +195,7 @@ const warmFrames = firstFrames(renderer.getContext());
 const clock = { elapsedTime: 0, _t: performance.now(), getDelta() { const n = performance.now(), d = (n - this._t) * 1e-3; this._t = n; this.elapsedTime += d; return d; } };
 const autoFly = createAutoFly(coll, heightAt), flightFx = createFlightFx(THREE, scene);
 let skimY = null, skimT = 0;
-const tmp = V3(), velVec = V3(), _fD = V3(), _fR = V3(), _fW = V3(), _camFwd = V3(0, 0, -1), shelV = V3();
+const tmp = V3(), velVec = V3(), _camFwd = V3(0, 0, -1), shelV = V3();
 const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   scene, camera, renderer, sun, manifest, st, keys, coll, map, env, streamer, zeroHitch, labels, clock, skins, R,
   boot.worldStatic, O, HAN_BRIDGES, detectSeoulDistrictStrict, heightAt, sampleTerrainPair, coverAt, surfaceAt,
@@ -313,7 +317,7 @@ function startSuitCine() {
   suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { suitCine.launch(st.camDist); setMode('fly', true); st.flyVel.y = 24; });
   toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)');
 }
-const triggerActionG = () => { if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
+const triggerActionG = () => { if (st.metro) return; if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
 const closeModals = all => {
   R.community?.open && R.community.close(); R.search?.open && R.search.close(); subway.modalOpen && subway.toggleModal(false);
   map.bigOpen && map.toggleBig(st); quests?.open && quests.toggle(false); R.npc?.open && R.npc.closeDrawer(); R.interact?.open && R.interact.close();
@@ -335,6 +339,10 @@ const keyActions = Object.fromEntries(UI.kMap.map((k, i) => [k, kH[i]]));
 
 addEventListener('keydown', e => {
   if (e.repeat || border.busy) return;
+  if (st.metro && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName)) {
+    if (/^Key[EF]$/.test(e.code)) { e.preventDefault(); st.metro.action(); return; }
+    if (/^Key[GBKZ]$/.test(e.code)) return;
+  }
   // 여정 모듈이 지금 맡은 키(물가의 Shift+K 등)는 본 게임 키로 쓰지 않음(src/key-claims.js)
   if (claimed(e)) return;
   // Some browsers deliver Escape to the game instead of releasing pointer lock themselves.
@@ -380,7 +388,7 @@ addEventListener('mousemove', e => {
     dx = e.clientX - drag.clientX; dy = e.clientY - drag.clientY; drag = e;
   }
   if (!dx && !dy) return;
-  const k = .0025 * (st.sens || 1); st.camYaw -= dx * k; st.camPitch = Mn(1.45, Mx(-.6, st.camPitch + dy * k * (st.invY ? -1 : 1))); st.lastMouse = performance.now();
+  const k = .0025 * (st.sens || 1); st.camYaw -= dx * k; st.camPitch = Mn(1.45, Mx(st.hallEye?-1.53:-.6, st.camPitch + dy * k * (st.invY ? -1 : 1))); st.lastMouse = performance.now();
 });
 D.addEventListener('pointerlockchange', () => { drag = null; $(HP[7]).style.display = D.pointerLockElement ? 'block' : 'none'; });
 canvas.addEventListener('wheel', e => { st.camDist = Mn(st.mode === 'walk' ? 40 : 120, Mx(2.5, st.camDist * (e.deltaY > 0 ? 1.12 : .89))); }, { passive: true });
@@ -435,7 +443,7 @@ function setMode(m, launching = false) {
   if (st.mode === 'drive') {
     const g = surfaceAt(C.pos.x, C.pos.z, C.pos.y); C.drift = 0;
     if (fleet.isAircraft && C.pos.y > g + 6) { P.set(C.pos.x - Mc(C.yaw) * 2.5, C.pos.y - 1.5, C.pos.z + Ms(C.yaw) * 2.5); st.onGround = false; st.vy = -2; bailed = m === 'walk'; }
-    else { P.set(C.pos.x - Mc(C.yaw) * 2.2, 0, C.pos.z + Ms(C.yaw) * 2.2); coll.push(P, .4, (P.y = surfaceAt(P.x, P.z, C.pos.y)) + .5); }
+    else stepOut(st, surfaceAt, coll);
     C.speed = 0;
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
@@ -456,13 +464,12 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
+  if (st.metro) return st.metro.action();
   if (!force && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
   if (st.mode === 'drive' && !force) return setMode('walk');
   if (force || C.pos.distanceTo(P) > 9) {
-    const r = streamer.nearestRoad(P.x, P.z, 60);
-    if (r) { C.pos.set(r.x, 0, r.z); C.yaw = Mat(-r.dx, -r.dz); } else { C.pos.set(P.x + Ms(st.yaw) * 3, 0, P.z + Mc(st.yaw) * 3); C.yaw = st.yaw; }
-    coll.push(C.pos, 1.6, (C.pos.y = surfaceAt(C.pos.x, C.pos.z, P.y + 2)) + .6);
+    placeVehicle(st, streamer.nearestRoad, surfaceAt, coll);
     if (!force) toast(`${fleet.currentSpec.icon} ${fleet.currentSpec.name} 호출!`);
   }
   C.speed = 0; setMode('drive');
@@ -481,6 +488,7 @@ async function teleport(x, z, prepared = false, options) {
     if (border.needed(x,z) && !await border.travel(x,z)) return false;
   }
   const id = travelId;
+  st.metro?.cancel();
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
@@ -596,40 +604,26 @@ function flyTo(d) {
   autoFly.start(d); toast('🚀 자동 비행 시작' + (d.label ? ': ' + d.label : ''));
 }
 function nextTour() { const d = tour.shift(); map.dest = d; autoFly.start(d); toast(`🗺 명소 투어 ${tourN - tour.length}/${tourN}: ${d.label}`); }
-let flyBoost = 0, machN = 0;
+const advanceFlight = createFlightStep(st, velVec, coll, heightAt, coverAt, surfaceAt, clampW);
+let machN = 0;
 function updateFly(dt) {
-  const [fwd, side, , upd] = axes(keys), cp = Mc(st.camPitch), manual = fwd || side || upd;
-  // Shift: 140에서 1000km/h까지 3초, 높이(300m 위) 오르면 고도 한도(capAt)까지 더 가속해 1200m에서 마하 3
-  const agl = P.y - heightAt(P.x, P.z);
-  flyBoost = keys.has(UI.ax[8]) || keys.has(UI.ax[9]) ? Mn(capAt(agl), (flyBoost || 140) + dt * (flyBoost < FLY_MAX ? 46 : 160)) : 0;
-  const sp = flyBoost || 40, mn = st.flyVel.length() / 340 | 0;
+  const input = axes(keys), manual = input[0] || input[1] || input[3];
+  const agl = P.y - heightAt(P.x, P.z), mn = st.flyVel.length() / 340 | 0;
   if (mn > machN && mn > 1) toast(`🚀 마하 ${mn}! 고도 ${Mr(agl)}m`); machN = mn;
   if (autoFly.on && manual) { stopAF(); toast('🕹 수동 비행'); }
+  const x = P.x, z = P.z, frame = advanceFlight(dt, input, agl, autoFly);
+  if (frame.arrived) { if (autoFly.dest.pass) { if (tour.length) nextTour(); else { stopAF(); toast('🏁 명소 투어 끝! 그대로 떠 있어요'); } return; } const l = autoFly.dest.label; stopAF(); setMode('walk'); trip.landed(); toast('🛬 도착' + (l ? ': ' + l : '')); return; }
   if (autoFly.on) {
-    if (autoFly.step(dt, P, _fW)) { if (autoFly.dest.pass) { if (tour.length) nextTour(); else { stopAF(); toast('🏁 명소 투어 끝! 그대로 떠 있어요'); } return; } const l = autoFly.dest.label; stopAF(); setMode('walk'); trip.landed(); toast('🛬 도착' + (l ? ': ' + l : '')); return; }
-    const d = autoFly.dest; flyBadge('자동 ' + (Mh(d.x - P.x, d.z - P.z) / 1e3).toFixed(1) + 'km');
-  } else {
-    _fD.set(-Ms(st.camYaw) * cp, -Ms(st.camPitch), -Mc(st.camYaw) * cp); _fR.set(Mc(st.camYaw), 0, -Ms(st.camYaw));
-    _fW.set(0, upd, 0).addScaledVector(_fD, fwd).addScaledVector(_fR, side);
-    if (_fW.lengthSq() > 0) _fW.normalize().multiplyScalar(sp);
+    const d = autoFly.dest; flyBadge('자동 ' + (Mh(d.x - x, d.z - z) / 1e3).toFixed(1) + 'km');
   }
-  st.flyVel.lerp(_fW, Mn(1, dt * 3));
-  const pY = P.y; P.addScaledVector(st.flyVel, dt); velVec.copy(st.flyVel);
-  // 바닥: 땅, 다리, 한강 수면(3.55m), 옥상. 내려가는 키(C)로 천천히 닿으면 그 자리에 착지(옥상 포함).
-  // Roof and wall checks share a ceiling. Some towers rise well above 200 m.
-  const nearSkyline = P.y < 700;
-  const wet = coverAt(P.x, P.z) === 3, g0 = surfaceAt(P.x, P.z, pY, 1.2), rf = nearSkyline ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
-  const g = Mx(g0, wet ? 3.55 : g0, rf), hv0 = Mh(st.flyVel.x, st.flyVel.z);
-  if (P.y < g + 1) {
-    P.y = g + 1; if (st.flyVel.y < 0) st.flyVel.y = 0;
-    if (upd < 0 && hv0 < 14 && !autoFly.on && !wet) { const h = g - heightAt(P.x, P.z); setMode('walk'); if (h > 3) toast('🏙 옥상 착지! 높이 ' + Mr(h) + 'm'); return; }
+  if (frame.land !== null) {
+    setMode('walk');
+    if (frame.land > 3) toast('🏙 옥상 착지! 높이 ' + Mr(frame.land) + 'm');
+    return;
   }
-  skimY = wet && P.y - g < 7 && hv0 > 12 ? g : null;
+  skimY = frame.skim;
   if (skimY != null && (skimT -= dt) < 0) { skimT = 25; toast('🌊 수면 스치기! 물보라를 일으키며 날아요'); }
-  const cl = coll.roadCeilAt(P.x, P.z, pY - 1, P.y + .8); if (P.y + .8 > cl) { P.y = Mx(g + 1, cl - .8); if (st.flyVel.y > 0) st.flyVel.y = 0; }
-  if (nearSkyline) coll.push(P, .6, P.y);
-  P.y = Mn(P.y, Mx(2500, g + 500)); clampW(P);
-  const hv = Mh(st.flyVel.x, st.flyVel.z); if (hv > 1) st.yaw = Mat(st.flyVel.x, st.flyVel.z);
+  const hv = frame.speed;
   person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(Mn(1.3, hv / 30));
   const u = person.userData, k = Mn(1, st.flyVel.length() / 60);
   if (u.suit) { u.la.rotation.set(.25 + k * .2, 0, -.18); u.ra.rotation.set(.25 + k * .2, 0, .18); u.ll.rotation.x = .05; u.rl.rotation.x = .15; }
@@ -643,16 +637,18 @@ function endShot() { photo = null; if (Ma(camera.fov - 65) > 1e-3) { camera.fov 
 // 그림자 상자: 카메라가 보는 앞쪽으로 당기고(뒤쪽 그림자는 안 보임), 높이 오를수록 넓혀 상공에서도 건물 그림자가 땅에 떨어지게.
 // 크기는 40m 단위로만 바뀌고 위치는 텍셀 단위로 맞춰 떨림을 막는다.
 let shS = 0;
+const [palaceX, palaceZ] = toXZ(37.574,126.983);
 const upSun = (x, y, z) => {
-  const g = heightAt(x, z), alt = Mx(0, y - g), S = Mn(760, 140 + Mr(alt * 1.4 / 40) * 40), c = sun.shadow.camera;
-  if (S !== shS) { shS = S; c.left = c.bottom = -S; c.right = c.top = S; c.far = 900 + 2 * S; c.updateProjectionMatrix(); sun.shadow.normalBias = .105 * Mx(1, S / 280); }
+  const g = heightAt(x, z), alt = Mx(0, y - g), S = st.hallEye ? 26 : (st.mode==='walk' && alt<12 && Math.abs(x-palaceX)<1750 && Math.abs(z-palaceZ)<1550) ? 69 : Mn(760, 140 + Mr(alt * 1.4 / 40) * 40), c = sun.shadow.camera;
+  if (S !== shS) { shS = S; c.left = c.bottom = -S; c.right = c.top = S; c.far = 900 + 2 * S; c.updateProjectionMatrix(); sun.shadow.normalBias = st.hallEye ? .018 : S===69 ? .048 : .105 * Mx(1, S / 280);
+    sun.shadow.bias=st.hallEye ? -.000025 : S===69 ? -.000075 : -.00016; }
   const fl = Mh(_camFwd.x, _camFwd.z) || 1, off = S * .5, tx = 2 * S / sun.shadow.mapSize.width, sn = v => Mr(v / tx) * tx;
   const sx = sn(x + _camFwd.x / fl * off), sy = sn(alt > 25 ? g : y), sz = sn(z + _camFwd.z / fl * off), sd = 600 + S;
   sun.target.position.set(sx, sy, sz); sun.position.set(sx + sunDir.x * sd, sy + sunDir.y * sd, sz + sunDir.z * sd);
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
 const upFog = h => {
-  const near = streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
+  const near = st.hallEye ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6;
   const light = nightUniform.value;
@@ -679,7 +675,14 @@ const upFog = h => {
   const tf = Mx(24e3, alt * 10); if (Ma(camera.far - tf) > 25) { camera.far = tf; upCam(); }
 };
 let vistaT = 0, camSY = NaN;
+let hallPerson;
 function updateCamera(dt) {
+  if(st.mode!=='walk'||traffic.riding||st.seat||st.bike||suitCine.on)leaveHall(st);
+  if(hallPerson&&(!st.hallEye||hallPerson!==person)){
+    hallPerson.visible=st.mode!=='drive'&&!photo;hallPerson=null;
+    st.camPitch=Mx(-.6,st.camPitch);
+  }
+  if(st.hallEye&&!photo){hallPerson=person;person.visible=false;}
   if (photo) {
     const y = heightAt(photo.x, photo.z) + photo.eye, fx = Ms(photo.h) * Mc(photo.p), fy = Ms(photo.p), fz = -Mc(photo.h) * Mc(photo.p);
     camera.position.set(photo.x, y, photo.z); _camFwd.set(fx, 0, fz); camera.lookAt(photo.x + fx, y + fy, photo.z + fz);
@@ -703,6 +706,10 @@ function updateCamera(dt) {
   camera.position.y = Mx(camera.position.y, surfaceAt(camera.position.x, camera.position.z, P.y, 1.5) + .8, st.camFloor ?? -1e9);
   if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) R.walkCam?.(camera.position, tgt, dt, R.busStops?.stops);
+  if(st.hallEye){
+    camera.position.copy(P);camera.position.y+=1.6;
+    tgt.copy(camera.position);tgt.x-=Ms(st.camYaw)*cp;tgt.z-=Mc(st.camYaw)*cp;tgt.y-=Ms(pt);
+  }
   camera.lookAt(tgt); _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
@@ -753,7 +760,7 @@ function updateHud(dt) {
   const nL = ns ? `${ns.regional ? HP[3] + ns.name : ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
   const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.classList.toggle('station', !!ns && !ns.regional && !shel && !bn); nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
   $(HP[14]).textContent = `${HP[2]}${Mr(P.y)}m`;
-  zeroHitch.updateLabels(labels, camera, !!photo, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
+  zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, vistaT > 0 || st.mode === 'fly' ? 10 : 8, st.mode === 'fly');
 }
 
 {
@@ -837,15 +844,50 @@ function enterCity(pk, bs, named, loading) {
 
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
+// Defer the walking guide and entrance meshes until the player approaches central Seoul.
+import {leaveHall} from './hall.js';
+let palaceGuide, palaceLoading = false, palaceRetry = 0;
 function stepWorld(dt, fdt, live) {
   if (border.busy || changingWorld) return;
   const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
+  if (st.metro) {
+    // Keep streaming at the passenger's actual position. Only the
+    // underground layer needs drawing until they reach a street exit.
+    const metro=st.metro;
+    metro.streamIn=(metro.streamIn || 0)-dt;
+    if (metro.streamIn<=0 || !metro.ride && metro.z<metro.path.hall) {
+      streamer.update(P, velVec, false, camera);
+      zones.update(P);
+      metro.streamIn=.24;
+      if (metro.ride) subway.refreshHeights(P);
+    }
+    if (metro.transfer && !metro.ride && metro.z<4 && !metro.exitReady) {
+      subway.refreshHeights(P);
+      const y=metro.exit.secondary ? heightAt(metro.exit.x,metro.exit.z) : metro.station.y ?? heightAt(metro.exit.x,metro.exit.z);
+      // The common hall has its own storey. Refresh only the street end.
+      metro.exit.y=y;
+      const mouth=metro.path.mouth;
+      if(mouth.exit===metro.exit && Math.abs(mouth.lip.y-y)>.05) {
+        const travelled=metro.z-metro.path.lip;
+        mouth.lip.y=y;
+        metro.path.use(mouth);
+        metro.view.entrance(metro.path.route);
+        metro.z=metro.path.lip+travelled;
+      }
+      metro.exitReady=true;
+    }
+    metro.step(dt, axes(keys));
+    avatar.update(dt, st, fleet, velVec);
+    if (live) univOnline.update(dt);
+    if (!st.metro) { updateCamera(dt); subway.update(0, P, env.tod); }
+    return;
+  }
   trip.step(dt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
-  else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
+  else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') updateFly(dt);
   fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);
   if (border.needed(P.x,P.z,true)) {
     const target = P.clone();
@@ -872,6 +914,17 @@ function stepWorld(dt, fdt, live) {
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (const p of streetProps) p.update(dt, P);
+  if (palaceGuide) palaceGuide.update(dt);
+  else if (!palaceLoading && Math.abs(P.x-palaceX)<1750 && Math.abs(P.z-palaceZ)<1550 && performance.now()>palaceRetry) {
+    palaceLoading = true;
+    import('./palace-guide.js').then(async m => {
+      palaceGuide = await m.createPalaceGuide({THREE, scene, st, P, heightAt, surfaceAt, keys, blocked:()=>!!(photo || trip.goal || R.ui?.isOpen || anyOpen() || traffic.riding || suitCine.on || traffic.wanted?.held)});
+    }).catch(err => {
+      console.warn('Palace guide',err);
+      palaceLoading = false;
+      palaceRetry = performance.now()+30000;
+    });
+  }
   if (live) univOnline.update(dt); quests?.update(dt); R.npc?.update(dt, P, env.tod, weather.mode);
 }
 
@@ -888,13 +941,19 @@ canvas.addEventListener('webglcontextrestored', () => { contextLost = false; res
 // Desktop high, ultra and cinematic share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
 let streetAO, createAO, loadingAO;
+function drawScene() {
+  if (st.metro) return st.metro.draw();
+  zeroHitch.renderFrame();
+}
+// Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
+const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
 function drawWorld() {
   if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high' || env.quality === 'cinematic')) {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
-      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather });
-      if (streetAO.render(zeroHitch.renderFrame)) return;
+      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather, anchor: lightAnchor });
+      if (streetAO.render(drawScene, undefined, !!st.metro)) return;
       streetAO.dispose();
       streetAO = createAO = null;
     }
@@ -902,7 +961,7 @@ function drawWorld() {
     streetAO.dispose();
     streetAO = null;
   }
-  zeroHitch.renderFrame();
+  drawScene();
 }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -917,7 +976,7 @@ function loop(now) {
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 
-const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo, 10, st.mode === 'fly'); };
+const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, 10, st.mode === 'fly'); };
 const G = {
   get worldFrames() { return worldFrames; },
   settleScene: timeout => getLazy().then(lazy => lazy.settle(timeout)),
@@ -925,6 +984,7 @@ const G = {
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
+  get modalOpen() { return !!(R.ui?.isOpen || anyOpen()); },
   setSkinMode, makePerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;

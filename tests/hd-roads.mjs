@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { retrySources } from '../src/tile-files.js';
 import { busSurvey } from '../scripts/lib/bus-medians.mjs';
 import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
 import { surveyCrossings } from '../scripts/lib/hd-crossings.mjs';
@@ -110,6 +111,49 @@ import { olderGuides } from '../scripts/lib/guide-revisions.mjs';
     assert.deepEqual(sample(bad),[]);
 }
 
+// A short pair of ordinary links in the middle of an exclusive bus
+// corridor. On this approach both first lanes have the same ITS road ID.
+// A repeated lane number by itself is not proof of a median bus lane.
+{
+  function gap({stripe='311',year='2025',end=1800,Z=370,H=0,left='i',outer=1,
+    its='road',grade=0,offset=0,turn=0,branch=false,exit='4',opposite='4',
+    mark=true,duplicate=false,outerZ=520,backwards=false,missing=false}={}) {
+    const s=busSurvey();
+    const blue=(a,b,inner,right)=>s.boundary(['blue','504',stripe,inner,right,year],
+      [backwards?[b,Z,H,a-b,0,0]:[a,Z,H,b-a,0,0]]);
+    blue(0,end,left,'lane');
+    if(!missing)blue(1800,3100,'j','next');
+    function road(id,from,to,type,x,X,z=200,y=0,dz=0,n=1,road='road',right) {
+      s.add([id,from,to,,right,,road,'3','1',,type,n,,'2025'],[[x,z,y,X-x,dz,0]]);
+    }
+    road('before','p','a','4',-1000,0);
+    road('i','a','b','6',0,1800);
+    road('j','b','c','6',1800,3100);
+    road('after','c','q',exit,3100+offset,4100,200,grade,turn);
+    road('lane','x','y','6',0,1800,outerZ,0,0,outer,its,'two');
+    road('next','y','z','6',1800,3100,520,0,0,1,'road','three');
+    if(branch)road('branch','c','d','4',3100,4100);
+    if(duplicate)road('i','a','b','6',0,1800);
+    road('other','r','s',opposite,3100,0,-200);
+    const spans=s.medians((layer,visit)=>{
+      if(layer!=='B2')return;
+      visit([],['m','501','111',,'i','2025'],[[0,40,0,1800,0,0]]);
+      visit([],['n','501','111',,'j','2025'],[[1800,40,0,1300,0,0]]);
+      if(mark)visit([],['o','501','111',,'other','2025'],[[3100,-40,0,-3100,0,0]]);
+    });
+    return spans;
+  }
+  const runs=gap();
+  assert.equal(runs.length,2);
+  assert.deepEqual(runs.map(p=>[p[0][0],p.at(-1)[0]]),[[0,1800],[1800,3100]]);
+  assert.ok(runs.every(p=>p.every(([,z,g])=>z===0 && g===80)));
+  assert.ok(runs.every(p=>p.every(r=>r[8]===330)),'measure to the 504, even with offset A2 centres');
+  for(const bad of [{stripe:'312'},{year:'2024'},{end:1290},{Z:90},{H:42},{left:'wrong'},
+    {outer:2},{its:'ramp'},{outerZ:410},{grade:36},{offset:6},{turn:400},{branch:true},
+    {exit:'6'},{opposite:'6'},{mark:false},{duplicate:true},{backwards:true},{missing:true}])
+    assert.deepEqual(gap(bad),[],JSON.stringify(bad));
+}
+
 // A2 and B2 often place a split at slightly different stations.
 // Keep the B2 endpoint only across a real, aligned A2 continuation.
 {
@@ -148,6 +192,67 @@ import { olderGuides } from '../scripts/lib/guide-revisions.mjs';
   }
   assert.deepEqual(widths(),{reach:[665,965],refs:[]});
   for(const opt of [{h:120},{date:'2023'},{reverse:true}])assert.equal(widths(opt),undefined);
+}
+
+// A stale approach must not erase either of the verified flanks, or
+// inherit a wider pavement from its neighbours at the join.
+{
+  const run=Array.from({length:25},(_,i)=>[100*i,0,76,145,165,640,0,'2025']);
+  function divided(a,b) {
+    return busCorridors((layer,visit)=>{
+      if(layer!=='A2')return;
+      function lane(x,X,z,date='2025') {
+        visit([Math.min(x,X),z,Math.max(x,X),z],['link',,,,,,,,'1',,'6',2,date],[[x,z,0,X-x,0,0]]);
+      }
+      lane(0,2400,1000);
+      lane(a,0,-900);
+      lane(b,a,-900,'2024');
+      lane(2400,b,-750);
+    },[run]);
+  }
+  const {medians,widths}=divided(900,1400);
+  assert.deepEqual(medians,[run.slice(0,10),run.slice(9,15),run.slice(14)]);
+  assert.deepEqual(widths,[{reach:[865,965],refs:[]},undefined,{reach:[715,965],refs:[]}]);
+  const short=divided(600,1800);
+  assert.deepEqual(short.medians,[run]);
+  assert.deepEqual(short.widths,[undefined]);
+  assert.equal(divided(700,1700).widths.filter(Boolean).length,2);
+}
+
+// A short older piece of the two general traffic lanes can complete
+// the section only through an unambiguous pair of same-level nodes.
+{
+  function measured({end=1,length=2800,node=0,y=0,offset=0,reverse=false,duplicate=false,
+    broken=false,rank='3',date='20190827',route='21',space=310}={}) {
+    const run=Array.from({length:25},(_,i)=>[100*i,0,76,145,165,640,0,'20231025']);
+    return busCorridors((layer,visit)=>{
+      if(layer!=='A2')return;
+      const lane=(x,X,z,h,p)=>visit([Math.min(x,X),z,Math.max(x,X),z],p,[[x,z,h,X-x,0,0]]);
+      lane(0,2400,1000,0,['opposite',,,,,,,,'1',,'6',3,24,'20231025']);
+      // The left side flows from high X to low X.
+      const x=end?0:length,other=end?-3000:length+3000;
+      for(const no of [1,2]) {
+        const z=no===1?-620:-620-space,j='j'+no;
+        const old=['o'+no,end?'in'+no:j,end?j:'out'+no,no===2?'o1':null,no===1?'o2':null,
+          null,null,rank,'1',route,'6',no,length/100,date];
+        lane(length,0,z,0,old);
+        const key=no===node?'detour':j;
+        const live=['n'+no,end?key:'far'+no,end?'far'+no:key,no===2?'n1':null,no===1&&!broken?'n2':null,
+          null,null,'3','1','21','6',no,30,'20231025'];
+        const a=reverse?2*x-other:other,b=x+offset;
+        lane(end?b:a,end?a:b,z,y,live);
+        if(duplicate && no===2)lane(end?b:a,end?a:b,z,y,['branch',...live.slice(1)]);
+      }
+    },[run]);
+  }
+  for(const end of [0,1]) {
+    const out=measured({end});
+    assert.deepEqual(out.widths,[{reach:[895,965],refs:[]}]);
+    assert.equal(out.medians[0].length,25);
+  }
+  for(const fail of [{node:1},{node:2},{y:40},{offset:20},{reverse:true},{duplicate:true},
+    {broken:true},{rank:'2'},{route:'22'},{date:'20240415'},{length:3300},{space:235}])
+    assert.deepEqual(measured(fail).widths,[undefined],JSON.stringify(fail));
 }
 
 // A simple A4 footway is not necessarily a median platform. Check the
@@ -243,6 +348,76 @@ assert.deepEqual(south.lanes,(await hdNear(-250,-250,250)).lanes,'no extra traff
 assert.ok(south.border.some(([,z,,Z,k])=>k===501 && z< -540 && Z> -540),
   'include the end of the opposite Sejong-daero centre line for rendering');
 const square=await hdChunk({tx:-1,tz:-2});
+// A cold arrival at Gwanghwamun. The east halo can succeed when the
+// local national pack and several paint sources time out twice. Keep
+// the partial mesh for that visit, then rebuild even without travelling.
+{
+  const real=globalThis.fetch, fail=new Set([
+    'hd/-1_-1.bin','paint/-1_-1.bin','seoul-lines/-1_-1.bin','hd-guides/0_0.bin'
+  ]), counts=new Map();
+  let late=true;
+  globalThis.fetch=async(url,opts)=>{
+    const file=url.pathname.split('/').slice(-2).join('/');
+    counts.set(file,(counts.get(file)||0)+1);
+    if(late && fail.has(file))throw new DOMException('slow pack','TimeoutError');
+    return real(url,opts);
+  };
+  try {
+    const {hdChunk:visit}=await import('../public/traffic-ext/hd-roads.js?late');
+    async function arrive() {
+      const chunk={key:'-1,-2',tx:-1,tz:-2},readers=[];
+      const data=await visit(chunk,read=>readers.push(read));
+      if(readers.length)chunk.waitSources={readers,next:3000};
+      return {chunk,data};
+    }
+    const [a,b]=await Promise.all([arrive(),arrive()]);
+    assert.ok(a.data.lanes.length>0 && a.data.lanes.length<square.lanes.length);
+    assert.equal(a.data.survey,undefined);
+    assert.equal(a.data.paint,undefined);
+    assert.deepEqual(b.data,a.data);
+    for(const chunk of [a.chunk,b.chunk])assert.equal(chunk.waitSources.readers.length,fail.size);
+    assert.deepEqual(structuredClone(a.data),a.data,'only data in worker messages');
+    const visible=new Map([[a.chunk.key,a.chunk]]);
+    await retrySources(a.chunk,visible,2999);
+    for(const file of fail)assert.equal(counts.get(file),2,file);
+    late=false;
+    const previous=new Map(counts);
+    await Promise.all([a.chunk,a.chunk,b.chunk].map(chunk=>retrySources(chunk,visible,3000)));
+    assert.equal(a.chunk.staleT,true);
+    assert.equal(a.chunk.waitSources,null);
+    assert.ok(!b.chunk.staleT,'a previous visit cannot overwrite this view');
+    const fixed=await arrive();
+    assert.deepEqual(fixed.data,square);
+    assert.ok(!fixed.chunk.waitSources);
+    for(const [file,n] of counts)
+      assert.equal(n,previous.get(file)+Number(fail.has(file)),'share only failed packs '+file);
+    const empty=await visit({tx:-190,tz:-170},()=>assert.fail('empty region is not a failure'));
+    assert.equal(empty,null);
+    // An unavailable catalogue, unlike an empty one, must not suppress
+    // the matching data on later visits. Stop polling during an outage.
+    const {hdChunk:open}=await import('../public/traffic-ext/hd-roads.js?catalogues');
+    let unavailable=true,reads=0;
+    globalThis.fetch=async(url,opts)=>{
+      if(unavailable && url.pathname.endsWith('/index.json')) {
+        reads++;
+        return new Response('[]');
+      }
+      return real(url,opts);
+    };
+    const waiting=[],other=[];
+    const gangnam={tx:8,tz:15};
+    assert.equal(await open(gangnam,r=>waiting.push(r)),null);
+    assert.equal(waiting.length,4);
+    assert.equal(await open(gangnam,r=>other.push(r)),null);
+    assert.deepEqual(await Promise.all(waiting.map(r=>r())),[null,null,null,null]);
+    const n=reads;
+    await Promise.all(waiting.map(r=>r()));
+    assert.equal(reads,n,'failed catalogue checks back off');
+    unavailable=false;
+    assert.deepEqual(await Promise.all(other.map(r=>r())),[true,true,true,true]);
+    assert.deepEqual(await open(gangnam),recovered);
+  } finally {globalThis.fetch=real;}
+}
 for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   const [, ,u,v,w,h,X,Z]=square.survey.bikes.find(([x,z])=>Math.hypot(a-x,b-z)<.03);
   assert.ok(Math.abs(u)<.01 && Math.abs(v)>.999 && w>11 && h>1.1 && h<1.3);

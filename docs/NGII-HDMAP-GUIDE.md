@@ -96,7 +96,21 @@ HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 
 
 `node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
 
-광화문광장 동쪽 연석과 남단 교차로의 보행섬 두 곳은 정밀도로지도 A4 보도(세부 유형 3)의 경계를 따릅니다. 차로와 접하는 경계를 50 cm마다 확인하고 표본 오차가 10 cm 이내가 되도록 단순화했습니다. 보행섬 경사와 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 원본 세 건을 대조합니다. 새 자료를 적용할 때는 이 명령에 `--write`를 추가한 다음 역 주변 보정을 다시 생성합니다.
+광화문광장과 건너편의 보도 다섯 곳, 남북 교차로의 보행섬 세 곳은 A4 보도 경계(세부 유형 3)를 따릅니다. 차도에 닿는 경계를 50 cm 간격으로 읽고 표본에서 오차가 10 cm 이내가 되도록 단순화했습니다. 종로 쪽 모퉁이에서는 두 도로가 같은 A4 꼭짓점에서 만납니다. 모퉁이의 건물 쪽 가장자리와 보행섬 경사, 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 두 타일에 걸친 원본 여덟 건을 대조합니다. 도형의 중심을 기준으로 타일이 나뉘므로 동쪽 보도 A423BF057007은 이웃 타일 `0_-1`에서 읽습니다.
+
+광화문광장 북쪽의 유턴 입구는 B2 501의 양 끝, A2 회전 경로와 B3 화살표 두 개로 확인합니다. 이 사이의 흰 점선만 추정하며 노란 중앙선을 잇지 않습니다. 횡단보도 쪽 짧은 501은 도색 중심이 보행 구역에서 11 cm 떨어지도록 양 끝을 맞췄습니다. 같은 방향의 B2 503 두 조각은 3.77 m 떨어져 있어 이 틈을 점선의 빈 구간에 넣었습니다. B2 515는 보행섬 테두리를 돌아갑니다. 동쪽 골목의 횡단보도 두 곳은 서울시 위치와 도로 방향으로 축을 잡고 A4 보행섬과 양쪽 보도 경계에서 길이를 정합니다. 중앙 2 m 폭에 빈틈이 생기지 않도록 도색 양끝을 곡선 연석 아래로 12 cm씩 겹쳤습니다. 겹치는 길이는 추정값입니다. Esri World Imagery Wayback 공개본 32553, 64001, 12718에서 보이는 도로 형태를 비교했습니다. 공사 중인 부분은 촬영 시점과 실측 시점이 달라 최신 상태를 단정할 수 없습니다.
+
+광장 남단부터 KT 앞까지는 B2 501 두 줄 사이를 기준으로 삼고 양쪽 A2 차로의 방향, 높이, 순서로 흰 선을 검증합니다. 경계에서 같은 선이 여러 구역을 지나면 도로 메시의 실제 이음매에서 나눕니다. 점선의 시작 위치는 추정값입니다. Esri World Imagery Wayback의 2026년 2월 26일 공개본으로 차로가 하나 늘어나는 구간과 횡단보도, 모퉁이를 대조했습니다. 공개일은 촬영일과 다를 수 있습니다.
+
+KT 앞에서 동쪽 회전교차로로 들어가는 길은 A4 보도 사이와 두 정지선의 바깥 끝을 모두 덮도록 도로 폭을 잡습니다. 12.6m는 이 단면들을 잇는 추정 폭입니다. 한쪽으로 치우친 B2 501 두 줄과 그 끝을 먼저 연결하고, 506 차선이 530 정지선에 닿는지 확인합니다. 515 사이의 531은 차도 쪽 경계만 씁니다. Esri World Imagery Wayback에서 비스듬한 횡단보도와 골목 입구를 대조했습니다. B3 폭 8.2m인 입구에서 양쪽만 넓히고 흰 줄은 원래 6.5m 통로의 경사를 따릅니다. 지도 구역이 바뀌어도 보도 모퉁이가 이 입구를 덮지 않아야 합니다.
+
+원본이 바뀌면 보도 검사에 `--write`를 추가하고 `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write`와 `node scripts/build-station-paint.mjs --write`를 차례로 실행합니다. `tests/helpers/sejong.mjs`에서 웹의 삼각형과 PC 구역 파일을 같은 지점에서 확인합니다.
+
+강남역 동쪽 테헤란로에서는 보행섬 양쪽 B2 501을 먼저 잇고, 그 직각 단면에서 양방향 A2와 각 차선을 대조합니다. 502 유턴 경계 중 역순으로 중복된 두 쌍은 각각 한 번만 그립니다. 정밀도로지도에서 남쪽 접속로의 세 선이 한꺼번에 약 0.5 m씩 튀는 구간은 반대편 1차로로 검증 높이만 보간합니다. 게임은 실제 노면에 선을 붙입니다.
+
+같은 명령이 `data/roads/teheran-lines.json`에 B3 횡단보도 27개의 중심과 차선을 기록합니다. 보행섬 끝과 교차로 안쪽 흰 이중선은 B2, B3와 Esri World Imagery Wayback 공개본 32553에서 보이는 모양을 기준으로 추정했습니다. 두 차도 사이가 실제로 열린 유턴 구간은 비워 둡니다. `node scripts/fit-station-crossings.mjs --write`로 서울시 표식도 맞춘 뒤 `tests/helpers/teheran.mjs`의 같은 지점에서 웹과 PC의 최상단 면을 비교합니다.
+
+도로 폭이나 정점이 달라지면 `node scripts/build-playgrounds.mjs`로 운동장 입력 기록을 갱신하고 `node scripts/build-road-paint.mjs --write`로 차선 길이를 다시 계산합니다. `node tests/regress-playgrounds.mjs`로 운동장 배치를 확인합니다. 중앙선 보정에 쓰이는 도로가 바뀌면 `scripts/build-road-medians.mjs`로 결과를 비교한 뒤 보정 자료를 갱신합니다.
 
 ### 전국 도로와 차량 경로
 
@@ -332,7 +346,21 @@ For an arm missing from B3, `build-station-paint.mjs` looks up a single or split
 
 Run `node scripts/build-station-paint.mjs` to check the fit. If a source changes, inspect the road sections, stops and islands, then regenerate with `--write`. A changed road, stop or crossing invalidates the tile's fit. Run `node tests/road-paint.mjs` and `node tests/hd-zebra-clearance.mjs` to check the surface and paint clearances.
 
-The eastern kerb of Gwanghwamun Square and both pedestrian refuges at its south end use A4 footway boundaries (subtype 3). The edge along the road is sampled every 50 cm and simplified within 10 cm of those samples. Island heights and kerb ramps are estimates on the local game terrain. Run `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d` to check the three records. To publish reviewed changes add `--write`, then rebuild the station fit.
+Five footways and three refuges around Gwanghwamun Square use A4 footway boundaries (subtype 3). Sample the kerb every 50 cm and simplify within 10 cm of those samples. At the turn onto Jong-ro both halves share one A4 vertex. The back of the corner, ramp slopes and island heights are estimates. Run `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d` to check all eight records in two tiles. Polygon ownership places the eastern pavement A423BF057007 in the adjacent tile `0_-1`.
+
+North of the square, the ends of the B2 501s, an A2 turn and two B3 arrows establish the U-turn opening. The white dashes across that opening are estimated. Both ends of the short transverse 501 share a centreline clearance of 11 cm from the crossing. A 3.77 m interruption between two B2 503s falls inside the blank part of a dash period. The B2 515 wraps around the refuge. On the side street, use the two city crossing locations and the road directions for the axes, then fit each band to the A4 kerbs. An estimated 12 cm overlap beneath the curved kerbs keeps the middle 2 m of the crossing continuous. We compared the layout with Esri World Imagery Wayback releases 32553, 64001 and 12718. Construction and survey dates differ, so those views cannot confirm the present layout.
+
+From the south end of the square to KT, start at the pair of B2 501 lines. Verify the white dividers against the direction, height and order of adjacent A2 lanes. Split continuous lines at the actual mesh seam between cells. Dash phase is estimated. The lane opening, crossings and corner were compared with the 26 February 2026 release of Esri World Imagery Wayback. The capture date may differ from the release date.
+
+East of KT, use the A4 kerbs and the outside ends of the two offset stops at the rotary to estimate a common 12.6 m road width. Connect the off-centre pair of B2 501s and their cap first, then check the 506 divider against the 530 stop. Use the traffic side of the 531 between the two 515s. Esri World Imagery Wayback shows the skewed crossing and the alley entrance. Flare only the two edges of the 6.5 m aisle to cover the 8.2 m B3 band. The bars follow the slope of the original aisle. A corner from the adjacent tile must keep clear of the opening.
+
+To publish reviewed changes, add `--write` to the kerb check. Then run `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write` and `node scripts/build-station-paint.mjs --write` in that order. The probes in `tests/helpers/sejong.mjs` check the web triangles and the PC region at the same positions.
+
+On Teheran-ro east of Gangnam Station, join the two B2 501s on either side of each refuge first. Check the A2 travel paths and the other stripes in the same transverse sections. Two pairs of 502s trace the U-turn boundary in opposite directions. Draw each pair once. On the southern approach, three records share a step of about half a metre. Interpolate only the validation heights from the opposing first lane. The actual road mesh supplies the paint heights.
+
+The same commands write the stripes and 27 B3 area centroids to `data/roads/teheran-lines.json`. The refuge ends and the double white outline inside the junction are estimates based on B2, B3 and Esri World Imagery Wayback release 32553. Leave the U-turn opening clear. Run `node scripts/fit-station-crossings.mjs --write` to realign the municipal marks too. The probes in `tests/helpers/teheran.mjs` check the top surface at the same locations on the web and PC.
+
+When the road width or vertices change, run `node scripts/build-playgrounds.mjs` to refresh the field placement inputs and `node scripts/build-road-paint.mjs --write` to recalculate stripe distances. Check field placement with `node tests/regress-playgrounds.mjs`. For roads with surveyed medians, compare the results of `scripts/build-road-medians.mjs` before updating the fit.
 
 ## Regional road build
 
@@ -370,6 +398,12 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 구세군회관 앞의 남북 길은 2024년 A2 양쪽 바깥 차로와 B2 530 정지선을 따라 접속합니다. 도로 폭과 조사 범위 밖의 연결 곡선은 추정값입니다. 북쪽 B3 533과 남쪽 서울시 등록점 51281의 횡단보도가 모두 노면에 놓인 경우에만 교차로 안의 추정 표시를 제거합니다. Esri Wayback 항공사진은 도로와 횡단보도 배치의 시각 검토에만 사용했습니다.
 
 같은 명령으로 서울경찰청 앞 네 방향과 경복궁역 사직로도 검사합니다. 방향별로 B2 501 중앙선과 503, 506 차로 경계를 묶어 한 방향의 자료가 달라져도 나머지는 유지합니다. 도로를 양쪽으로 나눌 때는 중앙선이 벌어지는 구간과 502 유턴 허용 구간을 구분합니다. 차도 폭과 접속 곡선은 추정입니다.
+
+경복궁역 서쪽 유턴은 A2 `A221AG060300`을 따라 B2 502 `B221AG060692`의 개구부를 지납니다. 지도 경로 364는 안쪽 한 차로로 유지하고 기존 양방향 포장면을 그대로 씁니다. 유턴용 포장을 중복해서 깔면 점선이 교차로로 판정되어 사라집니다. 차로 폭 3.8 m는 추정치입니다. `node tests/hd-zebra-clearance.mjs`로 포장면과 경로를 함께 확인하세요.
+
+사직로에서는 양방향 차도의 폭이 달라지는 구간까지 실측 501 두 줄의 공통 축을 따릅니다. 정지선 `B221AG060007`의 남쪽 끝은 연석 `B221AG060688`과 `B221AG060580`이 만나는 지점입니다. 두 타일의 차도와 보도 끝판을 함께 확인합니다. 정지선 바깥 여유 약 7 cm와 접속 경사는 추정치입니다.
+
+한강대교 남단 노들로는 `node scripts/fit-approach-lanes.mjs --check`와 `node tests/han-road-approaches.mjs`로 확인합니다. A2 진행 방향에 맞춘 하부 진출로 10480과 서행 고가 10481은 평면상 가까워도 서쪽 합류점까지 서로 갈아탈 수 없습니다. 합류점 10549에서 지상 차는 오른쪽 끝으로, 고가 차는 기존 차로 순서로 들어옵니다. A2가 두 차로로 좁아지면 지상 차가 고가 바깥 차로와 합류합니다. 동행 10485를 포함해 자른 상판과 전체 차량 경로의 대응은 `routedDecks`에 있고, 높이를 이어 주는 구간은 `bridgeExits`에 있습니다. 차도 폭은 B2 경계에서 추정했습니다. 게임 상판의 높이와 경사는 연결부에 맞춘 값이며 측량 고도가 아닙니다.
 
 경복궁역 서쪽 횡단보도는 두 띠를 한 구역에서 처리합니다. 좁은 우회전 차로에서는 B3의 짧은 변이 차도를 가로지르므로 A2 진행 방향에 두 중심을 투영합니다. 사직로 서쪽 골목의 횡단 위치는 SXWK 점과 골목 폭으로 추정합니다. 폭 6m 미만의 도로를 제외하는 SXWK 변환 과정에서 점이 대로에 붙을 수 있습니다. 골목에 표시가 그려진 뒤에만 대로의 중복 표시를 지웁니다.
 
@@ -410,6 +444,12 @@ Check the Saemunan-ro bend between Seoul Museum of History and the Salvation Arm
 At Salvation Army Hall, the north and south arms follow the outer A2 lanes and B2 530 stop markings surveyed in 2024. Widths and transitions beyond the survey are estimates. Keep the inner junction pads until both the northern B3 533 crossing and the southern city crossing 51281 land on the pavement. Esri Wayback imagery served only as a visual check of the layout.
 
 The same command checks all four approaches at Seoul Police Headquarters and Sajik-ro at Gyeongbokgung Station. Group B2 501 centre lines and 503 and 506 lane boundaries by approach so one stale group leaves the others intact. Distinguish a diverging pair of centre lines from a 502 U-turn opening. Pavement widths and transitions are estimates.
+
+For the return west of Gyeongbokgung Station, A2 `A221AG060300` crosses through B2 502 opening `B221AG060692`. Route 364 uses the inside lane and the existing pavement on both sides. A separate strip of asphalt would trigger the junction mask over the dashes. The 3.8 m width is an estimate. Check the surface and route together with `node tests/hd-zebra-clearance.mjs`.
+
+On Sajik-ro both widening carriageways follow the shared axis of the two measured 501 lines. The southern end of stop bar `B221AG060007` meets kerbs `B221AG060688` and `B221AG060580`. Check the asphalt and both sidewalk ends across the tile seam. The roughly 7 cm allowance beyond the bar and the taper are estimates.
+
+South of Hangang Bridge, run `node scripts/fit-approach-lanes.mjs --check` and `node tests/han-road-approaches.mjs`. The lower exit 10480 and westbound viaduct 10481 approach each other in plan but only meet at the western merge. At 10549 the ground lane joins on the right. The upper lanes keep their order. When A2 narrows to two lanes the ground lane merges into the outer through lane. Follow the A2 direction. Use `routedDecks` to match sliced spans to complete routes, including eastbound 10485, and `bridgeExits` for grade transitions. Widths are estimates from B2 boundaries. Deck heights and slopes fit the game approaches and do not represent surveyed elevations.
 
 One tile owns both bands west of Gyeongbokgung Station. On the narrow slip lane, the short B3 side spans the road. Project the two centres onto the A2 direction. Farther west the crossing on the side street is an estimate based on an SXWK point and the side street width. SXWK skips streets narrower than 6 m, so a point can snap to the avenue. Remove the misplaced marks only once the side crossing has been painted.
 

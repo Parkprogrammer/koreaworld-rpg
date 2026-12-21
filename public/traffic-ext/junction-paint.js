@@ -53,6 +53,12 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   const guides=hd.guides||[];
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
+  // Two opposed stop bars can bound a B3 524 even without a third
+  // transverse stop. Require the fitted A2 approaches and the original
+  // municipal perimeter in both cells. Just one cell owns the marking.
+  const [owner,...zone]=hd.station?.keepClear||[];
+  const loop=zone.length===4 && zone.map((p,i)=>[...p,...zone[(i+1)%4],14]);
+  const inside=loop ? loop.map(edge) : null;
   for(const row of guides)if(row[4]===14) {
     const a=edge(row);
     if(a.h<4)continue;
@@ -70,7 +76,16 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
     // extrapolated approach pads can be contradicted by this survey.
     if(len<=4 || remove.has(i) || hw<5)continue;
     const m={x:x+1.8*dx,z:z+1.8*dz};
-    if(!boundaries.some(a=>abs(a.u*dz-a.v*dx)>.96 && near(a,m,10,hw*.6)))continue;
+    // A registered SXWK pad is always 3.6 m deep. Only compare an
+    // extrapolation with the entire B3 perimeter. On the fitted north
+    // exit, widening road 56 from 9.4 to 19.6 m extends the same pad
+    // across the eastern boundary. Test the original four corners on
+    // that keyed exit only. A changed road or city loop clears station.
+    const matched=hd.station?.approach && abs(hw-9.8)<.01 && hypot(m.x+473.43,m.z-3609.75)<.05;
+    const w=matched?4.7:hw;
+    if(!boundaries.some(a=>abs(a.u*dz-a.v*dx)>.96 && near(a,m,10,hw*.6)) &&
+       !inside?.every(a=>(m.z-a.z)*a.u-(m.x-a.x)*a.v>
+         1.8*abs(a.u*dz-a.v*dx)+w*abs(a.u*dx+a.v*dz)))continue;
     if(hd.crossings?.some(b=>b && hypot(m.x-b[0],m.z-b[1])<hw+b[4]+4))continue;
     for(let j=i;j<=end;j++)remove.add(j);
     // The kerb module appends its two wings immediately after their pad.
@@ -82,18 +97,18 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   for(const pad of pads)if(!remove.has(pad.i))avoid.push([pad.x+1.8*pad.dx,pad.z+1.8*pad.dz,pad.dx,pad.dz,pad.hw,1.8]);
   for(const row of hd.crossings||[])if(row)avoid.push(row);
   if(hd.station?.walks)for(const a of bands)avoid.push([a.x,a.z,a.u,a.v,a.w,a.h]);
-  for(const a of stops)avoid.push([a.x,a.z,-a.v,a.u,a.h,.25]);
+  for(const a of stops)avoid.push([a.x,a.z,-a.v,a.u,a.h,.25,'stop']);
 
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
-  function surface(x,z,allowHighway=false,ground=false,street,hidden=false) {
+  function surface(x,z,allowHighway=false,ground=false,street,hidden=false,along=false) {
     // Han bridges are separate meshes and their ramps can be within
     // centimetres of the land. The triangle grid cannot disambiguate them.
     if(ground && nearDeck(x,z,.25))return null;
     const tris=grid.get(cell(floor(x/16),floor(z/16)));
     if(!tris)return;
-    let y=-Infinity,deck=Infinity,visible=false;
+    let y=-Infinity,deck=Infinity,visible=false,phase;
     for(const t of tris) {
       if(!t.code || x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1)continue;
       const i=3*t.a,j=3*t.b,k=3*t.f;
@@ -115,9 +130,10 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
         if((i<street.start || i>=street.end) && !street.support?.some(([a,b])=>i>=a && i<b))continue;
       }
       if(hidden && h>y)visible=24*(col[i+1]*(1-u-v)+col[j+1]*u+col[k+1]*v)-6>4.3;
+      if(along && h>y)phase=5*(uv[2*t.a+1]*(1-u-v)+uv[2*t.b+1]*u+uv[2*t.f+1]*v);
       y=max(y,h);
     }
-    if(y>-Infinity && !visible && deck-y>4.5)return y+.022;
+    if(y>-Infinity && !visible && deck-y>4.5)return along?phase:y+.022;
   }
   const nearDeck=(x,z,r)=>bridges.some(d=>x>d.x0-r && x<d.x1b+r && z>d.z0-r && z<d.z1b+r);
   function occupied(x,z,m) {
@@ -156,8 +172,12 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   }
   // Only complete outlines supported by the road at every station. Use
   // the material for the short inward strokes, not a quad per stroke.
-  boxes(guides,verified,(ring,inner,sides,inward)=>{
+  if(owner)for(const row of loop)verified.add(row);
+  boxes(owner ? guides.concat(loop) : guides,verified,(ring,inner,sides,inward)=>{
     const verts=[],ids=[];
+    // Across a cell boundary the owning apron can be 2.7 cm lower
+    // than the neighbouring asphalt. Bring the total lift to 4 cm.
+    const lift=owner && loop.includes(ring[0]) ? .018 : 0;
     for(let i=0;i<4;i++) {
       const j=i+1&3,n=Math.ceil(sides[i].h*2/1.5),len=Math.round(2*sides[i].h);
       if(out.detail.length+verts.length/5+2*n+2>limit)return;
@@ -168,7 +188,7 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
           const x=points[i][0]*(1-t)+points[j][0]*t,z=points[i][1]*(1-t)+points[j][1]*t;
           const y=surface(x,z);
           if(y==null || nearDeck(x,z,1) || occupied(x,z,.8) || prev!=null && abs(prev-y)>.28)return;
-          verts.push(x,y,z,points===ring?0:.8,len*t);
+          verts.push(x,y+lift,z,points===ring?0:.8,len*t);
           prev=y;
         }
         if(k) {
@@ -237,8 +257,11 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   if(fitted?.length) {
     const seen=new Set(),covered=[];
     for(const arm of fitted) {
-      if(streetLines(hd,arm,detail,col,out,limit,
-        (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen))covered.push(arm);
+      const phaseAt=arm.cut && ((x,z)=>surface(x,z,false,false,arm,false,true));
+      if(!streetLines(hd,arm,detail,col,out,limit,
+        (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen,p,phaseAt))continue;
+      if(arm.replace)for(const [start,end] of arm.replace)covered.push({start,end});
+      else covered.push(arm);
     }
     return {seen,covered};
   }

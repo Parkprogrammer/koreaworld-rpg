@@ -63,6 +63,18 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-20: Improved expressway traffic, freight routes, night bus coverage and ferry access on the rebuilt road network.
 - 2026-12-20: Fixed sleeve fragments protruding from the wrists of street avatars in winter.
 - 2026-12-20: Added night reflections from both banks of the Han River and the illuminated towers of Yeouido, Jamsil and Namsan.
+- 2026-12-21: Thank you for sharing citizen schedules and road data between the web and PC versions across Korea and building tools to check them in Unreal.
+- 2026-12-21: Thank you for keeping Samseong and Gwacheon routines intact while varying wake times by age and letting a day continue between the web and PC. The Unreal client now shares the game's character motion, clothing, weather and nighttime window lighting.
+- 2026-12-21: Thank you for keeping the trip home within the day after long shifts and measuring leisure and naps across a larger population.
+- 2026-12-21: Thank you for coordinating dinner at work and at home so residents on late shifts eat once.
+- 2026-12-21: Thank you for bringing the street activities, building finishes and time-of-day lighting from the web game to PC using the same source data.
+- 2026-12-21: Thank you for adding dinner at home to worker routines and days off.
+- 2026-12-21: Thank you for helping verify the walk to the platform, fare, train ride and arrival from City Hall to Seoul Station on PC.
+- 2026-12-21: Thank you for joining the white dividers at the Samgakji fork and keeping Gwanghwamun roads available with older cached modules.
+- 2026-12-21: Thank you for testing that closed platform doors keep passengers safe even while they continue walking.
+- 2026-12-21: Thank you for tracing citizen routines, venue activities and the files they use across the PC and source builds.
+- 2026-12-21: Thank you for making the diving platforms at Rungna Water Park accessible and distinguishing the two burial mounds and their stone figures at Gyeongneung in Seooreung.
+- 2026-12-21: Thank you for using the distribution of commute times in Seoul to vary when citizens leave home for work.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `tests`, `scripts/north`, `public/data`, `scripts/blender`
@@ -79,14 +91,22 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-20: Thank you for making map travel accessible from the minimap and giving players control over mouse capture.
 - 2026-12-20: Thank you for adding Jeju Stone Park and removing duplicate places when search results include external map data.
 - 2026-12-20: Thank you for clarifying GPS permissions and making the English starting location instructions work for both touch and mouse users.
+- 2026-12-21: Thank you for keeping wheels on the road when terrain arrives late and restoring street names while the player stays in place.
+- 2026-12-21: Thank you for fitting roofs to complex building footprints and bringing roads and walking surfaces back to the right elevation when terrain arrives late.
 - 2026-12-21: Thank you for keeping cars in line at Sadang stops and forks and measuring how far surveyed bus lanes follow each street.
 - 2026-12-21: Seoul signal approach bearings and separation of surface and elevated stops
 - 2026-12-21: Thank you for using regional moving rates and Sejong taxi licence counts to vary the mix of moving vans and taxis on local roads.
 - 2026-12-21: Thank you for using Seoul commute shares to keep citizens who walk or drive to work out of bus queues.
 - 2026-12-21: Thank you for using regional bus commuting shares to estimate how many people wait at local bus stops.
+- 2026-12-21: Thank you for restoring the shoreline at Jagalchi in Busan and school grounds when map files arrive late.
 - 2026-12-21: Thank you for matching Seoul stops to the boarding side and checking how far buses stop from junctions.
 - 2026-12-21: Thank you for routing walkers along both crossing directions at the height of the painted kerbs and keeping both entrances to Gwanghwamun Square connected.
 - 2026-12-21: Thank you for using daytime population by province to reflect commuting patterns in weekday pedestrian counts.
+- 2026-12-21: Thank you for reflecting local differences in single-person households and wages, modelling how older residents cover living costs and adding observations from seven weather stations.
+- 2026-12-21: Thank you for keeping pedestrians on the pavement between alleys and crossings near Seoul National University and at Gangnam corners.
+- 2026-12-21: Thank you for releasing detached resources during sustained flight and reusing matching index buffers to reduce temporary allocations.
+- 2026-12-21: Thank you for making the road and building audits wait for station canopies before checking the surrounding streets.
+- 2026-12-21: Thank you for restoring street furniture and collision data after interrupted reads and reusing terrain tiles when placing bicycle racks and streetlights.
 
 - Main areas: `tests`, `research/nationsim`, `design-principle/changes`, `scripts`
 - Biggest pieces of work:
@@ -98,6 +118,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### [lastdefiance20](https://github.com/lastdefiance20)
 
+- 2026-12-21: Thank you for restoring seven signed zero coordinates in the landmark catalog, identifying the traffic shadow batch in the transit test and correcting the teleport map notes.
 - 2026-12-18: Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.
 
 - Main areas: `design-principle/changes`, `tests`, `public/ui`, `scripts/patches`
@@ -110,8 +131,11 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### [Parkprogrammer](https://github.com/Parkprogrammer)
 
+- 2026-12-21: Thank you for bringing the light of nearby street lamps and shelters to passing cars and people waiting for a bus.
+- 2026-12-21: Thank you for keeping window reflections steady as players walk and turn on city streets at night.
 - 2026-12-16: Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.
 - 2026-12-20: Street trees now catch the light from nearby lamps at night, with fewer lights to process on low-end devices.
+- 2026-12-21: Thank you for casting shadows from vehicles, streetlights, traffic signals and bus stops and keeping people and vehicle shadows visible on cloudy days.
 
 - Main areas: `tests`, `public/space`, `src`, `research/kit`
 - Biggest pieces of work:
@@ -206,6 +230,18 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-20: 고속도로의 차량 구성과 화물차 경로를 다듬고 새 도로망에 맞춰 심야 버스와 카페리 운항을 개선해 주셨습니다.
 - 2026-12-20: 겨울옷을 입은 거리 시민의 손목에서 소매 조각이 튀어나오던 문제를 고쳐 주셨습니다.
 - 2026-12-20: 한강 양안의 도로와 여의도, 잠실, 남산의 야간 조명이 물결에 비치도록 개선했습니다.
+- 2026-12-21: 전국 시도별 PC 플레이에 웹과 같은 시민 일과와 교통 자료를 연결하고 언리얼에서 대조할 수 있는 도구를 만들어 주셔서 고맙습니다.
+- 2026-12-21: 삼성역과 과천의 시민 일정을 지키면서 연령별 기상 시각을 다듬고, 웹과 PC에서 하루를 이어갈 수 있게 해 주셔서 고맙습니다. 언리얼에서도 게임 원본의 인물 동작과 옷, 날씨와 야간 창문 조명을 함께 쓰도록 연결했습니다.
+- 2026-12-21: 근무 시간이 긴 시민의 귀가 시간을 지키고, 큰 표본에서 여가와 낮잠을 함께 검증해 주셔서 감사합니다.
+- 2026-12-21: 늦게까지 일하는 시민도 저녁을 한 번만 먹도록 일터와 집의 식사 시간을 맞춰 주셔서 감사합니다.
+- 2026-12-21: PC에서도 웹과 같은 거리 활동, 건물 마감과 시간대별 조명을 볼 수 있도록 원본 자료를 함께 쓰게 해 주셔서 감사합니다.
+- 2026-12-21: 퇴근한 시민이 집에서 저녁을 먹고 쉬는 날에도 식사를 챙기도록 하루 일정을 다듬어 주셔서 감사합니다.
+- 2026-12-21: 시청역에서 서울역까지 직접 걸어 승차하고 요금과 도착 기록을 확인하는 PC 검사를 함께 다듬어 주셔서 감사합니다.
+- 2026-12-21: 삼각지 갈림길에서 끊긴 흰 차선을 잇고 예전 파일이 남아 있어도 광화문 도로를 불러올 수 있게 해 주셔서 감사합니다.
+- 2026-12-21: 열차가 오기 전 안전문 앞에서 계속 걸어도 승객이 선로로 넘어가지 않는지 확인해 주셔서 감사합니다.
+- 2026-12-21: PC와 게임 원본의 시민 일과, 장소별 활동과 파일 사용 내역을 함께 확인할 수 있게 해 주셔서 감사합니다.
+- 2026-12-21: 릉라도 물놀이장의 다이빙대에서 수영장으로 내려갈 수 있게 하고, 서오릉 경릉에서는 덕종과 소혜왕후의 서로 다른 능침과 석물 배치를 살려 주셔서 감사합니다.
+- 2026-12-21: 서울 시민의 통근 시간 분포를 반영해 같은 직장으로 출근하는 시민도 서로 다른 시간에 집을 나서도록 해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `tests`, `scripts/north`, `public/data`, `scripts/blender`
@@ -222,14 +258,22 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-20: 미니맵과 큰 지도에서 원하는 곳으로 바로 이동하고 마우스 잠금을 직접 선택할 수 있게 해 주셔서 고맙습니다.
 - 2026-12-20: 제주돌문화공원을 지도에 추가하고 외부 지도에서 찾은 같은 장소가 검색 결과에 한 번만 나오도록 개선해 주셔서 고맙습니다.
 - 2026-12-20: 영어 시작 화면에서 터치와 마우스 모두에 맞게 위치 선택 방법을 안내하고 GPS 권한 문구를 다듬어 주셔서 고맙습니다.
+- 2026-12-21: 차도 끝의 지형이 늦게 도착해도 바퀴와 노면 높이가 맞고, 그 자리에 머물러도 도로명이 돌아오게 해 주셔서 고맙습니다.
+- 2026-12-21: 복잡한 건물에서도 실제 외곽선을 따라 지붕을 잇고, 늦게 도착한 지형에 맞춰 걷는 높이와 도로까지 복구해 주셔서 고맙습니다.
 - 2026-12-21: 사당역 정지선과 분기에서 차례를 지키도록 하고 실측선이 도로와 나란히 이어지는 길이로 버스전용차로를 판별해 주셔서 고맙습니다.
 - 2026-12-21: 서울 실측 신호의 진입 방위와 지상, 고가 정지 위치 구분
 - 2026-12-21: 시도별 이사 비율과 세종시 택시 면허 대수를 반영해 지역마다 이삿짐 차량과 택시가 다르게 보이도록 해 주셔서 고맙습니다.
 - 2026-12-21: 서울의 통근 수단 분포를 반영해 걷거나 운전하는 시민이 버스 정류장에서 기다리던 문제를 고쳐 주셔서 고맙습니다.
 - 2026-12-21: 시도별 버스 통근 비율에 맞춰 지방 정류장에서 기다리는 시민 수를 조정해 주셔서 고맙습니다.
+- 2026-12-21: 지도가 늦게 도착해도 부산 자갈치 앞 해안선과 학교 운동장이 제자리로 돌아오도록 고쳐 주셔서 고맙습니다.
 - 2026-12-21: 서울 버스정류장을 승차문 쪽에 맞추고 정차 지점과 교차로의 거리까지 확인해 주셔서 고맙습니다.
 - 2026-12-21: 횡단보도 두 방향과 실제 연석의 높이를 따라 시민이 걷게 하고, 광화문광장 진입로를 양쪽 모두 지켜 주셔서 고맙습니다.
 - 2026-12-21: 시도별 주간인구를 적용해 평일 낮의 보행자 수에 지역 간 통근 흐름이 반영되도록 해 주셔서 고맙습니다.
+- 2026-12-21: 지역에 따라 다른 1인 가구 비율과 임금, 어르신의 생활비 출처를 반영하고 일곱 지역의 날씨 관측값을 보강해 주셔서 고맙습니다.
+- 2026-12-21: 서울대 주변 골목길과 강남 횡단보도 모서리에서 시민이 차도를 밟지 않고 보도로 이어 걸을 수 있게 해 주셔서 감사합니다.
+- 2026-12-21: 장거리 비행 중에도 화면에서 빠진 구역의 자원을 꾸준히 정리하고 같은 크기의 인덱스 버퍼를 재사용하도록 개선해 주셔서 고맙습니다.
+- 2026-12-21: 역사 지붕이 준비될 때까지 기다려 역 주변의 도로와 건물을 실제로 검사하게 해 주셔서 감사합니다.
+- 2026-12-21: 거리 시설물과 충돌 정보를 끊긴 뒤에도 복구하고, 자전거 거치대와 가로등을 배치할 때 같은 지형을 다시 읽지 않도록 개선해 주셔서 감사합니다.
 
 - 주로 한 곳: `tests`, `research/nationsim`, `design-principle/changes`, `scripts`
 - 가장 큰 작업:
@@ -241,6 +285,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### [lastdefiance20](https://github.com/lastdefiance20)
 
+- 2026-12-21: 랜드마크 목록에서 음의 영 좌표 일곱 개를 복구하고 교통 시험에 차량 그림자 묶음을 반영하고 지도 이동 문서를 고쳐 주셔서 고맙습니다.
 - 2026-12-18: 첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다.
 
 - 주로 한 곳: `design-principle/changes`, `tests`, `public/ui`, `scripts/patches`
@@ -253,8 +298,11 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### [Parkprogrammer](https://github.com/Parkprogrammer)
 
+- 2026-12-21: 밤길을 지나는 차와 정류장에서 기다리는 사람에게도 가까운 조명이 자연스럽게 비치도록 해 주셔서 감사합니다.
+- 2026-12-21: 밤길을 걷거나 시선을 돌릴 때 창문에 비친 불빛이 튀지 않고 자연스럽게 이어지도록 고쳐 주셔서 고맙습니다.
 - 2026-12-16: 첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다.
 - 2026-12-20: 밤길 가로등 아래 나무의 줄기와 잎에 빛이 닿도록 하고 저사양 기기에서도 조명 계산량을 제한했습니다.
+- 2026-12-21: 자동차, 가로등, 신호등과 정류장에 햇빛 방향을 따르는 그림자를 더하고 구름 낀 낮에도 사람과 차의 그림자가 보이도록 해 주셔서 감사합니다.
 
 - 주로 한 곳: `tests`, `public/space`, `src`, `research/kit`
 - 가장 큰 작업:

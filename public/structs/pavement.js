@@ -2,7 +2,7 @@ import patches from './bank-heights.js';
 
 // The game keeps lake-bed edits out of its simulation DEM. Only ground
 // ribbons need the higher envelope of the two meshes at a cut bank.
-function bankSurface(road,ranges,tiles,base,flip) {
+function bankSurface(road,ranges,tiles,base,flip,kerbBands) {
   let wet;
   for(const t of tiles) {
     const key=t.tx*65536+t.tz,patch=patches[key];
@@ -10,11 +10,15 @@ function bankSurface(road,ranges,tiles,base,flip) {
     const [rise,crease]=patch;
     const heights=t.heights.slice(),axis=new Int8Array(heights.length);
     // Delta indices are in terrain vertex order, including the halo.
+    // Only four cells touch a changed vertex. Cache the original diagonal
+    // for these cells too, so zero means the whole cell is unchanged.
+    const mark=i=>{ if(!axis[i])axis[i]=flip(t.heights,t.cover,i,105)?1:-1; };
     let q=0;
     for(let i=0;i<rise.length;i++) {
       const d=rise[i];
       q+=abs(d);
       heights[q]+=d>0?.25:rise[++i]*.01;
+      mark(q);mark(q-1);mark(q-105);mark(q-106);
     }
     q=0;
     for(const c of crease)axis[q+=abs(c)]=c>0?1:-1;
@@ -33,17 +37,32 @@ function bankSurface(road,ranges,tiles,base,flip) {
   };
   const {pos:p,bs}=road;
   let radius=bs[3]**2;
+  const lift=(k,y)=>{
+    p[k+1]+=y;
+    radius=max(radius,(p[k]-bs[0])**2+(p[k+1]-bs[1])**2+(p[k+2]-bs[2])**2);
+  };
   for(let i=0;i<ranges.length;i+=3)for(let k=3*ranges[i];k<3*ranges[i+1];k+=3) {
     const x=p[k],z=p[k+2];
-    if(!wet.has(floor(x/1000)*65536+floor(z/1000)))continue;
+    const b=wet.get(floor(x/1000)*65536+floor(z/1000));
+    if(!b || !b.axis[floor((z-b.t.z0)/10)*105+floor((x-b.t.x0)/10)])continue;
     const y=sample(x,z)-base(x,z);
-    if(y>0) {
-      p[k+1]+=y;
-      radius=max(radius,(x-bs[0])**2+(p[k+1]-bs[1])**2+(z-bs[2])**2);
+    if(!(y>0))continue;
+    lift(k,y);
+    // Both straight and curved walks emit their paired kerb bands
+    // directly after the paving. Move the profile with the inner edge
+    // (u=0), never the outside of the walk or a separate bridge deck.
+    const v=k/3;
+    if(ranges[i+2]<=.15 || road.detail[v]!==1 || road.uv[2*v]!==0)continue;
+    const end=ranges[i+1],n=end-ranges[i],last=end+n*kerbBands;
+    if(n%2 || last>(ranges[i+3]??road.detail.length))continue;
+    for(let row=end+((v-ranges[i])&~1);row<last;row+=n) {
+      if(road.detail[row]!==-1 || road.detail[row+1]!==-1)break;
+      lift(3*row,y);
+      lift(3*row+3,y);
     }
   }
   bs[3]=Math.sqrt(radius);
-  return {sample,direction(t,q){return wet.get(t.tx*65536+t.tz)?.axis[q];}};
+  return {sample,raw:base,direction(t,q){return wet.get(t.tx*65536+t.tz)?.axis[q];}};
 }
 
 // The terrain and the road are separate piecewise linear meshes. When a
@@ -52,10 +71,10 @@ function bankSurface(road,ranges,tiles,base,flip) {
 const {min,max,abs,floor,fround}=Math;
 const axes=[[1,0],[0,1],[1,1],[1,-1]];
 
-export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
+export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
   if (!cell || !ranges.length) return;
   const {pos,idx,detail,col,uv,bs}=road, base=detail.length;
-  const bank=bankSurface(road,ranges,tiles,ht,flip);
+  const bank=bankSurface(road,ranges,tiles,ht,flip,kerbBands);
   if(bank)ht=bank.sample;
   const shore=!!bank || tiles.some(t=>t.cover.includes(3)),planes=shore ? 4 : 3;
   const tail=[],newIdx=[],shared=new Map(),slices=[];
@@ -140,6 +159,15 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
       const u=abs(dx)>abs(dz) ? (x-pos[ax])/dx : (z-pos[ax+2])/dz;
       const orig=pos[ax+1]+(pos[bx+1]-pos[ax+1])*u;
       const v={x,z,y:elevation(x,z,orig),id:base+tail.length,a:lo,b:hi,t:u};
+      // A stream cell can add 25 cm to dry ground before the grade
+      // allowance. Cap only existing cuts on the outside of a raised
+      // walk. Keep the inner kerb, the design grade used by later cuts
+      // and shared tile borders unchanged. Preserve 12 cm of clearance.
+      if(bank && dy>=.19 && detail[lo]===1 && uv[2*lo]>0 && uv[2*hi]>0 &&
+         fround(x)%1000!==0 && fround(z)%1000!==0) {
+        const ceiling=bank.raw(x,z)+.375;
+        if(v.y>ceiling)v.bankY=min(v.y,max(ceiling,bank.sample(x,z)+dy-.07));
+      }
       list.push(v);tail.push(v);return v;
     }
     const v={x,z,y:elevation(x,z,a.y+t*(b.y-a.y)),id:base+tail.length,a:-1,b:-1,t,lo:a.id,hi:b.id};
@@ -201,7 +229,9 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
       j=idx[m+1];k=idx[m+2];
     }
     dy=ranges[first+2];
-    limit=min(.081,dy-.032);
+    // A raised strip has room for small folds. Keep a full 12 cm
+    // above the terrain at the kerb and avoid splitting flat walks.
+    limit=dy>.15 ? dy-.12 : min(.081,dy-.032);
     if (!breaks(i,j) && !breaks(j,k) && !breaks(k,i) && !corner(i,j,k)) continue;
     const start=newIdx.length;
     emit([point(i),point(j),point(k)],0);
@@ -218,8 +248,9 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
   let radius=bs[3]**2;
   for (const v of tail) {
     const {x,y,z,id:i,t}=v,l=3*i,a=v.lo??v.a,b=v.hi??v.b;
-    p[l]=x;p[l+1]=y;p[l+2]=z;n[l+1]=1;
-    radius=max(radius,(x-bs[0])**2+(y-bs[1])**2+(z-bs[2])**2);
+    const height=v.bankY??y;
+    p[l]=x;p[l+1]=height;p[l+2]=z;n[l+1]=1;
+    radius=max(radius,(x-bs[0])**2+(height-bs[1])**2+(z-bs[2])**2);
     d[i]=d[a]*(1-t)+d[b]*t;
   }
   // Keep categorical paint bits discrete. Stop and crossing masks are

@@ -529,6 +529,16 @@ function collisions(p,rects) {
   });
 }
 
+// Contact rings, steps and landable tiers belong to the original model
+// directory. They can be used without creating a scene or loading detail.
+export function landmarkContacts(p,spec,registerTread,r=p.angle*PI/180) {
+  const boxes=collisions({...p,r},spec.colliders);
+  for(const index of spec.treads || [])registerTread?.(boxes[index]);
+  for(const [index,rise] of spec.inclines || [])registerTread?.(boxes[index],rise);
+  for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+  return boxes;
+}
+
 // Distant buildings are drawn from the same measured footprints as the streamer's near meshes.
 // A 500 m block disappears from this draw as soon as its full chunk is committed.
 function distant(T,group,material,blocks) {
@@ -615,7 +625,18 @@ function buildingClock(T,group,site) {
 
 // Neighbouring heritage packs share one pair of atlases. Evicting the last
 // one releases both textures and any reflective finish.
-function finishes(T,regional,station,art,ink) {
+export function highlightedFinish(palette,key) {
+  return key==='tv'?palette.gallery():palette.cast(key==='chollima'||key==='samjiShore');
+}
+export const windowLight=hour=>Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+export const reflectedLight=hour=>.035+.31*Math.max(0,cos((hour-12)*PI/13));
+const glassLevel=light=>.046+.58*light;
+const patinaLevel=light=>.71*light;
+export function districtLight(hour) {
+  const metal=reflectedLight(hour);
+  return [windowLight(hour),metal,patinaLevel(metal),glassLevel(metal)];
+}
+export function finishes(T,regional,station,art,ink) {
   const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
     emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
   let metal,patina,glazing;
@@ -637,10 +658,10 @@ function finishes(T,regional,station,art,ink) {
     },
     reflect(hour){
       if(!metal&&!patina&&!glazing)return;
-      const light=.035+.31*Math.max(0,cos((hour-12)*PI/13));
-      if(glazing)glazing.emissiveIntensity=.046+.58*light;
+      const light=reflectedLight(hour);
+      if(glazing)glazing.emissiveIntensity=glassLevel(light);
       if(metal)metal.emissiveIntensity=light;
-      if(patina)patina.emissiveIntensity=.71*light;
+      if(patina)patina.emissiveIntensity=patinaLevel(light);
     },
     close(){
       stone.map.dispose();
@@ -764,10 +785,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    const boxes=collisions({...p,r},spec.colliders);
-    for(const index of spec.treads || [])registerTread?.(boxes[index]);
-    for(const [index,rise] of spec.inclines || [])registerTread?.(boxes[index],rise);
-    for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+    const boxes=landmarkContacts(p,spec,registerTread,r);
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
@@ -803,7 +821,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
       for(const showTime of clocks)showTime(pos,hour);
       const light=skyHour??hour;
       palette.reflect(light);
-      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(light-12)-5.65))*.95;
+      material.emissiveIntensity=windowLight(light);
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
         const fine=p.spec.detail;
@@ -834,8 +852,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(!level)continue;
         const high=level==='near' && fine;
         const shine=high?fine.shine:p.spec[level+'Shine'];
-        let finish=shine==null?material:p.key==='tv'?palette.gallery():
-          palette.cast(p.key==='chollima'||p.key==='samjiShore');
+        let finish=shine==null?material:highlightedFinish(palette,p.key);
         if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
