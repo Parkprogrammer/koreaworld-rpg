@@ -6,9 +6,11 @@ const sand=0xdec399,plaster=0xeadbc3,ivory=0xf5eedc,granite=0x9e9890,marble=0xcf
 const ink=0x303533,iron=0x495861,ocean=0x426879,stainless=0xb5babc,brass=0xbb9055;
 const gold=0xe0b768,walnut=0x6e422f,elm=0xad8054,beech=0xd0a975,wine=0x9b3f32;
 const pine=0x255445,spruce=0x48725a,leaf=0x77934f;
-function block(m,x,z,w,d,y,t,c,cap=c){
+// Walkers probe 50 cm above their feet. Use the whole fixture for contact,
+// including its mattress, cushion or panel, while keeping the drawn plinth.
+function block(m,x,z,w,d,y,t,c,cap=c,contactTop=t){
   m.box(x,z,w,d,y,t,c,0,1,1,cap);
-  m.rect(x,z,w,d,t,y);
+  m.rect(x,z,w,d,contactTop,y);
 }
 function span(m,x,z,w,d,y,t,c,cap=c){
   m.box(x,z,w,d,y,t,c,0,1,1,cap);
@@ -53,8 +55,10 @@ function glassDoors(m,x,z,y,w,h,c=brass){
   for(const s of pair){
     const u=x+s*w/2;
     m.box(u,z,.19,.34,y,top,c);
-    if(m.near)m.frame(u-s*.16,z-.594,.096*s,()=>{
+    m.frame(u-s*.16,z-.594,.096*s,()=>{
       m.box(0,0,.07,1.12,y,top-.47,0x62909a);
+      m.rect(0,0,.151,1.2,top-.38,y);
+      if(!m.near)return;
       for(const a of [-.55,.55])m.box(0,a,.139,.083,y,top-.38,c);
       for(const a of [y+.11,y+.93,top-.49])m.box(0,0,.151,1.2,a-.084,a+.084,c);
       m.box(-s*.142,-.39,.074,.091,y+.77,y+1.33,gold);
@@ -181,7 +185,9 @@ function namsanHouse(m){
   for(const s of pair){
     const x=17.375+1.32*s;
     m.beam([x,up+.947,2.21],[x,2.011,10.32],.097,walnut);
-    block(m,x,6.315,.095,8.043,up,up+.94,walnut);
+    // Guard both the sloping handrail and the upper landing at the same X.
+    m.box(x,6.315,.095,8.043,up,up+.94,walnut);
+    m.rect(x,6.315,.095,8.043,up+.94,lobby);
     if(!m.near)continue;
     m.box(x,6.31,.18,8.29,up+.921,up+1.03,beech);
     for(let i=0;i<=14;i++){
@@ -290,11 +296,16 @@ function coffee(m){
     }
     pendant(m,x,z,4.84,1.592);
   }
-  if(!m.near)return;
-  for(const x of [28.347]){
-    m.box(x,-.684,4.93,.38,1.75,3.86,walnut);
-    panel(m,x,-.467,4.61,1.911,3.672,white,3);
+  // Back bar and wall cabinet remain solid without the bottle detail.
+  m.box(28.347,-.684,4.93,.38,1.75,3.86,walnut);
+  m.rect(28.347,-.684,4.93,.38,3.86,lobby);
+  for(let j=0;j<2;j++){
+    const x=21.74+j*1.96;
+    m.rect(x,-.505,1.896,.78,3.926,lobby);
+    if(!m.near)m.box(x,-.505,1.896,.78,1.1,3.926,walnut);
   }
+  if(!m.near)return;
+  panel(m,28.347,-.467,4.61,1.911,3.672,white,3);
   for(let i=0;i<4;i++){
     m.frame(32.079,1.212+3.33*i,PI/2,()=>{
       framed(m,0,0,2.668,1.867,2.242);
@@ -328,7 +339,7 @@ function twinRoom(m){
   block(m,.618,6.01,11.182,.236,up,8.79,ivory);
   block(m,-2.71,9.472,.221,7.507,up,8.79,ivory);
   for(const x of [.434,3.482]){
-    block(m,x,7.74,1.721,2.775,up,5.465,elm);
+    block(m,x,7.74,1.721,2.775,up,5.465,elm,elm,5.68);
     m.box(x,7.77,1.67,2.737,5.449,5.68,ivory);
   }
   block(m,1.954,6.653,.982,.874,up,5.729,ivory,stainless);
@@ -536,8 +547,8 @@ function glassBooth(m){
   for(const x of [-17.39,-8.211,0,8.211,17.39]){
     service(m,x,-2.236,.15,6.609,0x37675d);
     sign(m,x,-4.18,2.739,1.482,3.112,15,iron);
+    block(m,x,-3.902,5.936,.562,.19,1.208,walnut);
     if(m.near){
-      m.box(x,-3.902,5.936,.562,.19,1.208,walnut);
       light(m,x,-2.371,2.619,.556,3.238,3.38);
       for(const dx of pair)m.box(x+dx*2.604,-4.01,.311,.436,1.122,3.125,beech);
       grill(m,x,-2.154,1.245);
@@ -545,7 +556,7 @@ function glassBooth(m){
   }
   for(const x of [-19.436,-11.471,-5.03,5.03,11.471,19.436]){
     block(m,x,2,2.257,.753,.15,.924,elm,ivory);
-    for(const s of pair)block(m,x,2+s*.955,2.183,.397,.15,.611,walnut,beech);
+    for(const s of pair)block(m,x,2+s*.955,2.183,.397,.15,.611,walnut,beech,.66);
     if(m.near)for(const s of pair)setting(m,x+.61*s,2,.925);
   }
 }
@@ -648,7 +659,7 @@ export function rajinSquare(m){
     parasol(m,-19.51,5.52);
     wheels(m,-17.828,5.497,.149);
     sign(m,-20.793,5.773,1.114,.259,1.562,15,iron);
-    block(m,-20.793,5.757,1.14,.287,.162,.297,iron);
+    block(m,-20.793,5.757,1.14,.287,.162,.297,iron,iron,1.562);
   });
 }
 const threshold=.9,bankSteel=0x405660;
@@ -746,7 +757,7 @@ function tellerHall(m){
   for(const s of pair){
     for(const z of [16.268,20.962]){
       m.frame(9.193*s,z,s*PI/2,()=>{
-        block(m,0,0,3.63,.714,y,1.396,iron,ocean);
+        block(m,0,0,3.63,.714,y,1.396,iron,ocean,1.457);
         block(m,0,-.301,3.631,.124,1.242,1.922,ocean);
         if(m.near)for(let j=-2;j<=2;j++){
           m.box(.721*j,0,.663,.621,1.358,1.457,0x799097);
