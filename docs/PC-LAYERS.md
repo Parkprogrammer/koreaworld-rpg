@@ -44,6 +44,14 @@
 - 실행 기록에는 주소 매개변수, 소스 본문, 함수 이름과 인수, 개인 저장값을 넣지 않는다. 계측은 별도 검사에서만 한다. 계측 시간은 성능 측정에 쓰지 않는다. 워커와 엔진 내부의 함수는 집계 대상 밖이다.
 - 이전과 현재 참조 양쪽을 거슬러 변경, 추가, 삭제된 JS와 MJS의 영향을 찾는다. 기록이 없거나 실행 중 경로를 정하는 모듈은 해당 동작을 별도로 재생한다. 데이터, 모델, HTML과 스타일 변경은 자체 검사와 `pc:sync -- --check`로 확인한다.
 
+### 소스에서 지역 간 이동 확인
+
+평소의 원본 검사는 짧게 유지한다. 지역, 교통, 시간에 따라 나중에 열리는 장소를 바꾸면 다음 수동 검사도 실행한다.
+
+* `npm run pc:source:check -- --profile ultra --trace --tour`는 임시 브라우저에서 경계 안내를 취소한 후 다시 열어 승인한다. 원래 지도의 평양역과 경기장, 함흥, 청진, 혜산, 백두산, 원산, 개성, 신의주 등을 거쳐 서울로 돌아온다. 원본의 위치와 PC의 타일 좌표, 지갑과 월별 명세, 인물과 착장을 비교한다. 경기장에서는 개장과 폐장을 시험한다.
+* `--tour` 대신 `--atlas`를 쓰면 위 경로에 북부 지역 재질 모듈별 대표 장소를 더한다. 방문지는 원본 지도와 재질 선택기에서 매번 구한다. 새 파일과 삭제한 파일 모두 `pc:impact`로 확인한다. 새 지역 활동을 추가하면 장소와 동작별 검증도 넣는다.
+* `shared`는 기본 시뮬레이션, `mini`는 원본 동작, `full`과 `ultra`는 근접 의상도 검사한다. 시험용 수신기는 동일한 세션에서 기본 프레임을 먼저 받고 추가 데이터를 요청한다. 단독 이동을 위한 순간이동 경로다. 에디터 실행, 실제 장거리 주행, 모든 건물 내부나 원격 저장 합치기는 별도로 검증한다.
+
 ### 시민과 차량
 
 `shared`는 기준 실행이다. `mini`, `full`, `ultra`는 시민 활동 한도, 일반 차량 수, 길 찾기 시간과 예측 거리를 단계별로 늘린다. 한도는 실제 인원과 다르다. 길과 일과가 허용해야 사람이 나타난다. 결과에 영향을 주는 변경을 검증할 때는 기본값과 확대된 표본을 구분해 기록한다. 버스와 긴급 차량, 배송 같은 서비스 공급량은 그대로다. 고속 이동이나 복층 도로에서 보행자의 좌표가 갑자기 달라지면 이전 속도를 버린다.
@@ -136,6 +144,14 @@ Before editing, run `npm run pc:source:check -- --trace`. It starts the actual l
 - `observed` identifies received scripts. `called` counts distinct executed function spans in the main page's transformed development scripts. Top-level script evaluation alone is excluded. `phases` lists intervals with activity. Background tasks can overlap an interval.
 - Reports omit URL parameters, source text, function names and arguments and personal saves. Profiling is opt-in and unsuitable for timing. Worker and engine functions are outside this count.
 - Walk both previous and current imports backwards from changed, added and deleted JS or MJS files. Replay any unsampled or computed paths directly. Check data, models, HTML and styles separately, including `pc:sync -- --check`.
+
+### Cross-region replay
+
+Keep ordinary source checks short. Run the following manually for delayed locations, transport or scheduled activities.
+
+* `npm run pc:source:check -- --profile ultra --trace --tour` declines and then accepts the in-game crossing in a disposable browser. It visits Pyongyang Station and the skating venues, Hamhung, Chongjin, Hyesan, Mount Paektu, Wonsan, Kaesong and Sinuiju, then returns to Seoul. Check the source position against the PC tile, the wallet and statement, resident and wardrobe, and venue opening and closing.
+* Replace `--tour` with `--atlas` to include a representative destination for each additional northern paint module. The current atlas and the original material selector determine the route. Use `pc:impact` for additions and removals. Add specific action assertions for new regional activities.
+* `shared` checks the original simulation, `mini` adds source poses, and `full` and `ultra` include the close outfits. The test receiver starts with a legacy frame before requesting layers in that session. The tour uses solo game travel. Check the editor, continuous driving, building interiors and remote saves separately.
 
 ### Residents, faces and transport
 

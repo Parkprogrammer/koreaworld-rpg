@@ -3,7 +3,8 @@
 // No script text, URL parameters, player values or call arguments are saved.
 import { reviewed,sampleStorageNames } from './storage-index.mjs';
 const known=new Set(['startup','appearance','walk','drive','flight','citizens','interiors','night',
-  'busan','jeju','seoul','metro','jobs','purchase','phone','places','map','search','residents']);
+  'busan','jeju','seoul','metro','jobs','purchase','phone','places','map','search','residents',
+  'border','pyongyang','venues','districts','heritage','return']);
 
 export function gamePath(origin,address) {
   if (!address) return;

@@ -59,7 +59,10 @@ export function impact(before,after) {
     for(const user of dependents.get(name)??[]) touched.add(user);
   }
   const commands=new Set();
-  if (changes.length) commands.add('pc:source:check -- --trace');
+  const northern=changes.some(c=>/^public\/app-ext\/(?:north-|pyongyang\.|crossing\.|heritage\.)/.test(c.file)
+    || c.file==='src/region-travel.js' || [...c.previous,...(now.get(c.file)?.phases??[])]
+      .some(p=>['pyongyang','venues','districts','heritage'].includes(p)));
+  if (changes.length) commands.add(northern?'pc:source:check -- --profile ultra --trace --atlas':'pc:source:check -- --trace');
   if (changes.some(c=>c.offline)) commands.add('test:clients');
   if (changes.some(c=>c.group==='mobility')) {
     for (const name of ['test:pc-motion','test:pc-vehicles','test:pc-city']) commands.add(name);

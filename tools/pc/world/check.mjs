@@ -23,12 +23,14 @@ import { traceSession } from '../source-trace.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 
-const { values: { pack, capture, source,trace,profile:quality } } = parseArgs({ options: {
+const { values: { pack, capture, source,trace,tour,atlas,profile:quality } } = parseArgs({ options: {
+  tour:{type:'boolean'}, atlas:{type:'boolean'},
   trace: { type:'boolean' },
   pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' },profile:{type:'string'}
 } });
 const budget=profile(quality??'shared');
 if (trace && !source) throw Error('Use --trace with --source');
+if ((tour || atlas) && !source) throw Error('Use --tour and --atlas with --source');
 if (source && pack) throw Error('Choose the current source or a game pack');
 const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
@@ -419,6 +421,10 @@ try {
   await probe?.end('metro');
   await checkServices(page,probe);
   if (source) await checkResidents(page,probe);
+  if (tour || atlas) {
+    const {checkTour}=await import('./check-tour.mjs');
+    await checkTour(page,probe,budget,atlas);
+  }
   await probe?.close();
   console.log({ errors, missed: [...missed].slice(0,20), external });
   assert.deepEqual(errors, []);

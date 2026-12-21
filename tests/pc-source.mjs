@@ -61,6 +61,13 @@ assert.deepEqual(out.extraPlayback,['public/fare.js','public/menu.js','src/road.
 assert.ok(['test:clients','test:pc-motion','pc:slot:check'].every(k=>out.commands.includes(k)));
 assert.deepEqual(impact(old,old).changes,[]);
 assert.deepEqual(impact(old,old).commands,[]);
+for (const changed of [row('public/app-ext/north-extra.js'),row('public/places/example.js',{phases:['venues']})]) {
+  const withPlace={...old,rows:[...old.rows,changed]};
+  for (const diff of [impact(old,withPlace),impact(withPlace,old)]) {
+    assert.ok(diff.commands.includes('pc:source:check -- --profile ultra --trace --atlas'));
+    assert.ok(!diff.commands.includes('pc:source:check -- --trace'));
+  }
+}
 const loaded=impact({...old,rows:[...old.rows,row('public/traffic-ext/a.js',
   {requestedBy:['src/road.js'],group:'mobility'})]},old);
 assert.deepEqual(loaded.adapters,['movement']);
