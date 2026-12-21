@@ -55,6 +55,18 @@ struct Paint
 {
     U32 Slot=0,Id=0;
     Position Glow{};
+    // Instances of one fitted mesh share a material. Decline a second
+    // service with different paint rather than light it with the first.
+    bool SameLight(const Paint& Other) const
+    {
+        return Id==Other.Id && Glow.X==Other.Glow.X && Glow.Y==Other.Glow.Y && Glow.Z==Other.Glow.Z;
+    }
+    Position Illuminate(Position Lens,float Night) const
+    {
+        if (Id) return {Lens.X*Glow.X,Lens.Y*Glow.Y,Lens.Z*Glow.Z};
+        const float Scale=.12f+.88f*Night;
+        return {Lens.X*Scale,Lens.Y*Scale,Lens.Z*Scale};
+    }
     bool Matches(const Item& R) const
     {
         if (Slot!=R.Slot || Id>0x7fffffffu) return false;

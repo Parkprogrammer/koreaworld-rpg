@@ -100,7 +100,7 @@ struct FView
             const auto Source=Current==R.Shape ? Asset.Ready : Current && Prior ? Prior->Ready : FReadyShape();
             const FQuat Rotation=FQuat(R.X,R.Y,R.Z,R.W).GetNormalized();
             const FTransform Pose(Rotation,FVector(R.At.X,R.At.Y,R.At.Z),FVector(R.Size.X,R.Size.Y,R.Size.Z));
-            if (Source && Replace(Source->Key,Pose)) continue;
+            if (Source && Replace(Source->Key,Pose,Items.Colour(I))) continue;
             const bool bChanged=!Body.Part.IsValid() || Body.Shape!=Current ||
                 Body.Tint.X!=R.Tint.X || Body.Tint.Y!=R.Tint.Y || Body.Tint.Z!=R.Tint.Z;
             const uint32 Cost=Source ? uint32(Source->Bytes.Num()) : 0;

@@ -83,6 +83,7 @@
    - 기본 모델에는 차량과 부품의 위치, 크기, 색, 법선과 UV가 있다. `MPT1`으로 부품별 도색 ID와 원본이 계산한 실내 조명의 선형 RGB 값을 보낸다. 차량이 바뀌면 이전 요청을 버리고 같은 부품의 새 형상이 준비되는 동안 직전 형상을 같은 자세로 옮긴다. 차량 모양이 바뀔 때만 세션 전용 모델을 다시 쓴다. 실내에 들어가거나 연결이 끝나면 장면에서 제거한다.
    - `pc:atlas`는 격리된 Chromium에서 원본 제작 함수로 노선판과 실내 조명을 그린다. 빌드 때만 캔버스의 세로축을 뒤집어 메시의 UV와 맞춘다. 원본과 동일한 색이 필요하면 Chromium을 설치하거나 `CHROME_PATH`를 설정한 뒤 다시 빌드한다. 도색 파일이나 해당 기능이 없는 경우에는 정점 색으로 표시한다. `npm run test:pc-transport -- --paint --sanitize`로 원본 화소, 비상 동작, 움직임과 전송을 확인한다.
    - `npm run pc:art -- --list`에서 `transport/`로 시작하는 ID를 찾는다. 예를 들어 `npm run pc:art -- transport/rail-express-cab`으로 원래 차체를 얻는다. 기존 차량처럼 GLB 또는 에디터 에셋을 등록한다. 원본 지문, 축과 크기를 검증한다. 새 차체가 등록되지 않았거나 현재 웹 원본과 맞지 않으면 같은 위치에 현재 원본을 계속 쓴다. PC 측 교체는 운행, 요금, 탑승 여부나 충돌 판정을 바꾸지 않는다.
+   - 교체 차량의 발광 부품에는 원본 노선의 조명과 작가가 만든 선형 발광색을 곱한다. 상시 전원 부품은 계속 켜 둔다. 도색 정보가 없으면 기존 낮과 밤 설정을 쓴다. 지역 열차 기본형은 원래 창문 마스크와 밝기를 쓴다. 같은 교체 모델에 동시에 다른 조명이 필요하면 두 번째 노선은 자신의 실시간 원본으로 그린다.
 8. 원본과의 수치 비교, 이전 버전 연결, 누락과 손상 검사를 추가한다. 메시와 재질을 구울 때 필요한 원본을 캐시 의존성에 포함한다. 아래 검사는 개발용이다. 출시판은 실제 기기에서 다시 측정한다.
 
 ### 다음 검증판의 합격 조건
@@ -150,6 +151,7 @@ Fit the hairline to the original fringe depth after changing hair. `test:pc-clos
    - Session-local meshes carry position, scale, vertex tint, normals and UVs. `MPT1` pairs each slot with a paint ID and linear emission from the current service. A pending panel can follow its current pose with the last available shape until the new one loads. Retire it on slot removal, rejected geometry or a service change. Publish immutable geometry only on changes. Remove it on entering a room or leaving the session.
    - `pc:atlas` calls the original painters in an isolated Chromium context, flips the canvas Y axis once and cooks the route and night maps with the mesh UVs. Install Chromium or set `CHROME_PATH` and rebuild for painted service maps. Unpainted or unsupported services keep vertex colour. `npm run test:pc-transport -- --paint --sanitize` checks every source pixel, moving parts, fallback and malformed frames.
    - Inspect `npm run pc:art -- --list` for `transport/` IDs and export the reference with `npm run pc:art -- transport/rail-express-cab`. Use the existing GLB or native art workflow. Verify the source checksum, pivot and bounds. Keep the live original if the local package is absent or does not match the current geometry. Service, fares, boarding and collision all remain under game control.
+   - Emissive parts in a fitted car use the original service light times the artist's linear emission colour. A powered part stays on. With no paint block, use the scene's day and night fallback. Regional rail keeps the game's own window mask and intensity. If the same fitted mesh would need two different light states at once, render the second service with its own live original.
 8. Compare against the source numerically. Test old peers, missing inputs and malformed data. Include mesh and material dependencies in bake invalidation. Repeat measurements on real hardware for a release.
 
 ### Release evidence

@@ -101,6 +101,22 @@ int main(int Argc,char** Argv)
             else if (P.Id) { ++Painted; assert(P.Glow.X>0 && P.Glow.Z<P.Glow.X); }
         }
         assert(Painted>=10 && Car==Vehicles);
+        Paint A{1,123,{.25f,.5f,.125f}},B=A;
+        ++B.Slot;
+        assert(A.SameLight(B));
+        const Position Day=A.Illuminate({2,4,8},0);
+        assert(Day.X==.5f && Day.Y==2 && Day.Z==1);
+        B.Glow.Z=0;
+        assert(!A.SameLight(B));
+        B=A;
+        ++B.Id;
+        assert(!A.SameLight(B));
+        Paint Rail{1,1,{0,0,0}};
+        assert(Rail.Illuminate({1,2,3},1).X==0);
+        Rail.Glow={1.8f,1.8f,1.8f};
+        assert(Rail.Illuminate({1,2,3},0).Y==3.6f);
+        assert(Paint{}.Illuminate({1,2,3},0).X==.12f);
+        assert(Paint{}.Illuminate({1,2,3},1).X==1);
         const std::size_t First=State.Transport.Paints-Rich.data();
         for (U32 I=0;I<5;++I)
         {
