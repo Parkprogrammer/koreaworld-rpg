@@ -82,8 +82,8 @@ const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
-  'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim', 'hd-paint', 'seoul-station'],
-  'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
+  'src/chunk-worker.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station'],
+  'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
   'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance'],
@@ -156,6 +156,7 @@ const northPacks = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
+  [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],

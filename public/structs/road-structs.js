@@ -482,6 +482,24 @@ export function mk(I, b, h) {
     return (key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
       palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
   };
+  // Leave room for the near facade's 60 cm landing strip even when the
+  // mid shell comes from an instanced archetype. Flats get no balconies
+  // on short ends. No floor geometry or collision data is transferred.
+  f.bal = (coll, P, edges, winding, slabWidth, ax, az) => {
+    const reach = winding < 0 ? -.6 : .6;
+    for (let i = 0; i < edges.length; i++) {
+      const [ux, uz, length] = edges[i];
+      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25) continue;
+      const j = (i + 1) % edges.length;
+      const x = P[2*i], z = P[2*i+1], X = P[2*j], Z = P[2*j+1];
+      const dx = reach * uz, dz = -reach * ux;
+      coll.push({
+        pts: [x, z, X, Z, X + dx, Z + dz, x + dx, z + dz],
+        x0: Math.min(x, X) + Math.min(0, dx), x1: Math.max(x, X) + Math.max(0, dx),
+        z0: Math.min(z, Z) + Math.min(0, dz), z1: Math.max(z, Z) + Math.max(0, dz),
+      });
+    }
+  };
   f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa)=>{
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
