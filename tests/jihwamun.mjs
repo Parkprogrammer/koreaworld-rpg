@@ -30,6 +30,8 @@ function overview(x,z){
   return h+(at(seoul,x,z)-h)*Math.max(0,Math.min(1,d/850));
 }
 const terrainByGate={
+  'gwangju-hannamru':{x:18020,z:9750,width:.68,
+    detail:[349.4,349.0,349.2,348.9,348.3,348.1,348.2,347.4,346.9]},
   'gwangju-jihwamun':{x:17970,z:10340,width:1.275,
     detail:[365.3,364.0,363.2,367.7,366.8,365.6,371.4,370.5,369.3,375.9,374.7,373.9]},
   'gwangju-jeonseungmun':{x:18240,z:9410,width:1.14,
@@ -55,7 +57,10 @@ const gates=[
   {id:'gwangju-uigmun',stones:5,R:.73,D:2.95,threshold:.77,height:2.1,steps:13,drop:.18,
     samples:[2.88,2.37,1.79,1.21,.79,.39,0,-.38,-.76,-1.14,-1.53,-1.91,-2.29]},
   {id:'gwangju-jwaikmun',stones:9,R:1.55,D:3.48,threshold:1.01,height:4,steps:12,drop:.17,
-    samples:[2.18,1.83,1.46,1.07,.66,.27,0,-.21,-.43,-.65,-.81,-.92,-1.04]}
+    samples:[2.18,1.83,1.46,1.07,.66,.27,0,-.21,-.43,-.65,-.81,-.92,-1.04]},
+  {id:'gwangju-hannamru',threshold:.53,steps:5,drop:.19,
+    left:[.95,.79,.62,.45,.31,.14,-.04,-.25,-.47,-.69,-.89,-1.11,-1.34],
+    right:[.9,.76,.63,.5,.36,.23,.11,-.06,-.26,-.47,-.71,-.94,-1.07]}
 ];
 const restore=localLandmarkFiles();
 const readMeta=JSON.parse(readFileSync('public/data/landmarks-meta.json'));
@@ -63,8 +68,8 @@ globalThis.fetch=async()=>Response.json({...readMeta,meta:readMeta.meta.filter(m
 const {createLandmarkManager}=await import('../src/landmarks/index.js');
 try{ for(const gate of gates)await check(gate); }finally{ restore(); }
 
-async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
-  const south=id==='gwangju-jihwamun';
+async function check({id,stones,R,D,threshold,height,steps,drop,samples,left,right}){
+  const south=id==='gwangju-jihwamun',palace=id==='gwangju-hannamru';
   const read=key=>JSON.parse(readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),hero=world.heroLandmarks.find(e=>e.id===id);
   const meta=read('data/landmarks-meta').meta.find(e=>e.id===id);
@@ -96,29 +101,38 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
   }
   // Measure stone clearances at the outer arch, then trace the open passage.
   const V=(...p)=>new Vector3(...p);
-  const sill=threshold+.81;
-  for(const side of [-1,1]){
-    assert.ok(Math.abs(cast(V(0,sill,D+.07),V(side,sill,D+.07))-R)<.01);
-    const u=side*(R-.405);
-    for(const h of [.77,1.72]){
-      const v=threshold+h;
-      assert.ok(cast(V(u,v,D+.5),V(u,v,-D-.5))>2*D+1,id+' blocked passage');
+  const lanes=palace?[-3.15,3.15]:[0];
+  if(palace){
+    for(const h of [1.26,2.37]){
+      assert.ok(cast(V(0,h,4),V(0,h,-4))<4,'closed middle bay');
+      for(const x of lanes)for(const dx of [-.8,0,.8])
+        assert.ok(cast(V(x+dx,h,4),V(x+dx,h,-4))>8,'open side bay');
     }
-  }
-  // Offset the ray from the centre joint in even-numbered arches.
-  const dx=south?0:.051,ceiling=height-R+Math.sqrt(R**2-dx**2);
-  assert.ok(Math.abs(cast(V(dx,threshold+.01,D+.06),V(dx,9,D+.06))-ceiling+.01)<.014);
-  // A face ray lands on dressed stone at every wedge centre, then
-  // reaches the recessed joint between successive voussoirs.
-  if(!south){
-    const jointDepth=t=>{
-      const angle=t*Math.PI/stones,r=R+.19;
-      const u=r*Math.cos(angle),h=threshold+height-R+r*Math.sin(angle);
-      return cast(V(u,h,D+.3),V(u,h,0));
-    };
-    for(let i=0;i<stones;i++){
-      assert.ok(jointDepth(i+.5)<.21,[id,i,'stone']);
-      if(i>0)assert.ok(jointDepth(i)>.26,[id,i,'joint']);
+  }else{
+    const sill=threshold+.81;
+    for(const side of [-1,1]){
+      assert.ok(Math.abs(cast(V(0,sill,D+.07),V(side,sill,D+.07))-R)<.01);
+      const u=side*(R-.405);
+      for(const h of [.77,1.72]){
+        const v=threshold+h;
+        assert.ok(cast(V(u,v,D+.5),V(u,v,-D-.5))>2*D+1,id+' blocked passage');
+      }
+    }
+    // Offset the ray from the centre joint in even-numbered arches.
+    const dx=south?0:.051,ceiling=height-R+Math.sqrt(R**2-dx**2);
+    assert.ok(Math.abs(cast(V(dx,threshold+.01,D+.06),V(dx,9,D+.06))-ceiling+.01)<.014);
+    // A face ray lands on dressed stone at every wedge centre, then
+    // reaches the recessed joint between successive voussoirs.
+    if(!south){
+      const jointDepth=t=>{
+        const angle=t*Math.PI/stones,r=R+.19;
+        const u=r*Math.cos(angle),h=threshold+height-R+r*Math.sin(angle);
+        return cast(V(u,h,D+.3),V(u,h,0));
+      };
+      for(let i=0;i<stones;i++){
+        assert.ok(jointDepth(i+.5)<.21,[id,i,'stone']);
+        if(i>0)assert.ok(jointDepth(i)>.26,[id,i,'joint']);
+      }
     }
   }
   const a=meta.ry,c=Math.cos(a),s=Math.sin(a);
@@ -135,26 +149,28 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
   }
   const ground=(u,v)=>{
     if(grid)return dem+terrain(u,v)-terrain(x,z);
-    const t=Math.max(0,Math.min(samples.length-1.001,6+((u-x)*s+(v-z)*c)/2)),i=Math.floor(t);
-    return dem+samples[i]+(samples[i+1]-samples[i])*(t-i);
+    const profile=palace?((u-x)*c-(v-z)*s<0?left:right):samples;
+    const t=Math.max(0,Math.min(profile.length-1.001,6+((u-x)*s+(v-z)*c)/2)),i=Math.floor(t);
+    return dem+profile[i]+(profile[i+1]-profile[i])*(t-i);
   };
   setLandmarkDemY(world.landmarkDemY);
   const coll=new ChunkCollider(),lm=createLandmarkManager({scene:new Scene(),coll,heightAt:ground,origin:read('chunks/manifest').origin});
   const {x,y,z}=lm.get(id),noop=()=>{};
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
-  const inner=north?5:east?7:south?6:0;
+  const inner=palace?2:north?5:east?7:south?6:0;
   for(let i=-inner;i<=steps;i++){
-    const v=i<0?(south?4.61-(i+.5)*.42:-D-.29+(i+.5)*.42):south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
-    const expected=threshold-Math.abs(i)*(i>=0?drop:south?.18:.179);
-    for(const u of [-R+.475,0,R-.475]){
+    const v=palace?(i<0?-3.41+(i+.5)*.45:i===0?1:3.55+(i-.5)*.45):
+      i<0?(south?4.61-(i+.5)*.42:-D-.29+(i+.5)*.42):south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
+    const expected=threshold-Math.abs(i)*(i>=0||palace?drop:south?.18:.179);
+    for(const u of palace?lanes:[-R+.475,0,R-.475]){
       const h=lm.platformAt(x+u*c+v*s,z+v*c-u*s,Infinity,.6,true)-y;
       assert.ok(Math.abs(h-expected)<.001);
       assert.ok(Math.abs(cast(V(u,h+.2,v),V(u,h-1,v))-.2)<.005);
     }
   }
   assert.equal(meta.plat.length,inner+steps+1);
-  const back=south?-11.2:inner?-D-.29-inner*.42-.48:-D-1;
-  const front=south?4.61+inner*.42+.48:D+.29+steps*.42+.48;
+  const back=palace?-4.8:south?-11.2:inner?-D-.29-inner*.42-.48:-D-1;
+  const front=palace?6.5:south?4.61+inner*.42+.48:D+.29+steps*.42+.48;
   const distance=front-back-.1;
   function walk(sign,run,hz,offset){
     const v0=sign>0?back:front,person=new Group();
@@ -184,14 +200,16 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
     grid=g;
     const failures=[];
     let probes=0;
-    for(const hz of g?[60,30,20,10]:[60])for(const offset of g?[0,-width,-width/2,width/2,width]:[0])
-      for(const sign of [-1,1])for(const run of [false,true]){
-        const [ok,v]=walk(sign,run,hz,offset);
-        if(!ok)failures.push({hz,offset,sign,run,v});
-        probes++;
-      }
+    for(const lane of lanes)for(const hz of g?[60,30,20,10]:[60])
+      for(const delta of g?[0,-width,-width/2,width/2,width]:[0])
+        for(const sign of [-1,1])for(const run of [false,true]){
+          const offset=lane+delta;
+          const [ok,v]=walk(sign,run,hz,offset);
+          if(!ok)failures.push({hz,offset,sign,run,v});
+          probes++;
+        }
     console.log(id,grid?grid===site.detail?'detail':'overview':'profile',probes-failures.length,'/',probes,failures.slice(0,2));
     assert.deepEqual(failures,[],id+' approach blocked');
   }
-  console.log('PASS',id,'arch,',steps+inner,'treads, day and night materials, walking and running both ways');
+  console.log('PASS',id,palace?'side bays,':'arch,',steps+inner,'treads, day and night materials, walking and running both ways');
 }
