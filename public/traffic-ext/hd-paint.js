@@ -1,12 +1,13 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {compactStripe} from './street-lines.js';
+import * as stripes from './street-lines.js';
 import {crossingKey,cycleStrips,diagonalPads,diagonalPerimeter,diagonalStrips,outerPair,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 export const TRIPLE_STOP_STEP=.012;
+export const TURN_BAY_FIT=!!stripes.compactPaintEdges;
 const LIMIT = 4096; // additional vertices per chunk
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
@@ -730,7 +731,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const flat=hd.station?.verge?.[3]?.west && !planes && (stop || detail===2);
     if ((mask || flat) && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4) {
       planarStripe(start,startI,x,z,ux,uz,hw,hdp,detail===2);
-      if(mask===4)compactStripe(out,d.length,start,startI,hw);
+      if(mask===4)stripes.compactStripe(out,d.length,start,startI,hw);
     }
     const fittedStop=stop && hd.station?.works?.bars.some(([a,b,c,d])=>abs(a+c-2*x)+abs(b+d-2*z)<.05);
     const measuredStop=stop && ratio>1.18 && hw<2 && busBar(hd.survey?.medians,x,z,ux,uz,hw);
@@ -750,6 +751,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
     if (detail===2 || stop) {
+      if(hd.station?.turnBay)stripes.compactPaintEdges?.(out,d.length,start,startI);
       const bar=stop ? null : {x,z,ux,uz};
       if(!stop) {
         // Float32 world positions in Jeju can be 3 cm apart. Use these

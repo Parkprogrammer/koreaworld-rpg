@@ -685,7 +685,14 @@ for(const [key,fit] of Object.entries(STATIONS)) {
     if(key==='-20,3')assert.equal(paths.filter(p=>Math.hypot(p.x+9717,p.z-1899)<52).length,4);
   }
   const at=(x,z)=>paths.find(p=>Math.hypot(p.x-x,p.z-z)<.025);
-  for(const [x,z,u,v,w,h,split] of fit.walks||[])for(const t of split?[-h-.2,h+.2]:[0]) {
+  const walks=fit.walks?.slice()||[];
+  if(key==='-1,-2') {
+    // Short crossings between the surveyed kerbs and the refuge.
+    assert.ok(!at(-56.44,-863.68) && !at(-56.67,-876.24),'retire both road-width estimates');
+    walks[6]=[-56.45,-863.81,.99315,-.116848,2.4,1.8,0];
+    walks[7]=[-56.75,-877.06,-.99572,.092416,3.11,1.8,0];
+  }
+  for(const [x,z,u,v,w,h,split] of walks)for(const t of split?[-h-.2,h+.2]:[0]) {
     const bar=at(x+t*u,z+t*v);
     assert.ok(bar && Math.abs(bar.w-w)<.01 && Math.abs(bar.ux*v-bar.uz*u)>.995,'city crossing '+[x,z,t]);
   }
@@ -1852,6 +1859,22 @@ function section({pos,uv,col},ids,x,axis) {
   assert.equal(fallback.continuation,null);
   assert.equal(fallback.verge.length,3);
   assert.equal(ready.verge[3],block.corner);
+  const worker={forecourt:true,turnBay:true};
+  const bay=forkEdges(fullHD,ch,worker).marks.station;
+  assert.equal(bay.turnBay.paths.length,21);
+  assert.equal(bay.verge[4],bay.turnBay.footway);
+  assert.equal(bay.islands.length,1);
+  assert.equal(ready.turnBay,null);
+  assert.equal(ready.islands,undefined);
+  assert.equal(fallback.turnBay,null);
+  const lanes=fullHD.lanes.filter(([x,z,X,Z,k])=>k!==501 || z>=-910 && Z>=-910 || x< -90 || x> -74);
+  assert.ok(lanes.length<fullHD.lanes.length);
+  const stale=forkEdges({...fullHD,lanes},ch,worker).marks.station;
+  assert.equal(stale.turnBay,null);
+  assert.equal(stale.continuation,block);
+  assert.equal(stale.verge.length,4);
+  assert.equal(stale.walks,ready.walks);
+  assert.equal(stale.islands,undefined);
   assert.ok(block.corner.west.length && block.corner.east.length);
   assert.equal(STATIONS['-1,-2'].verge.length,3,'do not mutate the cached tile');
   let road;
