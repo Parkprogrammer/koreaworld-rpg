@@ -1080,7 +1080,8 @@ function buildLandmarkFootprints(lm, gy) {
         : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
       // The optional lower edge, like the top, is relative to the landmark.
       if (low != null) fp.low = gy + low;
-      if (lm.roofLift) fp.roofLift = lm.roofLift;
+      // Wings of one complex can have separate entrances and roofs.
+      if (lm.roofLift) fp.roofLift = Array.isArray(lm.roofLift) ? lm.roofLift[c.lift ?? 0] : lm.roofLift;
       // A mono-pitch roof falls away from the first edge of the rotated
       // polygon. Share the worker roof profile used by push and roofAt.
       if (c.fall) fp.ridge = [...fp.pts.subarray(0, 4), ...c.fall, 0];
