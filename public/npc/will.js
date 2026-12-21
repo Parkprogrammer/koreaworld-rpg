@@ -435,7 +435,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       if (q.do.stroll && tb < .5) continue;
       if (cur && key === goalKey(cur)) q.u += .15;
       // 식사 계획과 배고픔 해소가 같은 방문이면 한 번의 결제로 둘 다 끝난다.
-      if (!c.done && ((q.do.shop && (q.k === pd.need || pd.kinds?.includes(q.do.shop.k))) || (pd.talk && q.do.talk))) q.plan = 1;
+      if (!c.done && ((q.do.shop && (q.k === (homeFood ? 'hun' : pd.need) || pd.kinds?.includes(q.do.shop.k))) || (pd.talk && q.do.talk))) q.plan = 1;
       if (!best || q.u > best.u) best = q;
     }
     return best;

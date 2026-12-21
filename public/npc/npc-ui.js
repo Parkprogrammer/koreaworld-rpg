@@ -1095,6 +1095,7 @@ export function create(X) {
     globalThis.__ffQuiet = ffOn(); // public/life/life.js 욕구 알림을 빨리 감는 동안 멈춘다
     if (life.ffs && !skipping) ffFlush(h, !ffOn());
     if (life.orderSet !== today) {
+      life.sg = null; // 어제와 같은 시각의 일과라도 오늘 열린 가게와 곁에 있는 이웃을 다시 고른다.
       const previous = life.orders;
       resumeOrders(life, g, h);
       if (previous && !life.orders) saveSlots(g);
@@ -1130,7 +1131,7 @@ export function create(X) {
       //   사 먹지 못한 끼니의 집밥은 집(80 m 안)에 있을 때만 (아니면 집에 닿을 때)
       const missed = life.k && life.mk && !life.done.has(life.k) && life.done === today, riding = how === 'bus', miss = missed && !riding ? trTpl('놓친 일과: {0}', [life.mk]) + '. ' : '';
       if (missed && riding) (life.missQ ||= []).push(life.mk);
-      if (missed && !homeFood && /^lunch_local/.test(life.k.replace(/^[\d.]+/, ''))) life.mealDue = 1;
+      if (missed && !homeFood && /(?:breakfast|lunch|dinner)_local$/.test(life.k)) life.mealDue = 1;
       life.k = k; life.qk = d <= 45 && !skipping ? k : ''; // 21차 비평: 이미 그 자리에 서 있으면 '가 볼까요?'와 곧바로 '완료, 도착 (+XP)' 두 장 대신 조용히 마친다 (장소 카드에 도착 표시)
       life.slot = orderSlot(b);
       // 18차 비평: 틀과 칸(일과 이름, 장소)을 따로 옮긴다. 빨리 감기 중에는 요약에만 센다
@@ -1144,7 +1145,7 @@ export function create(X) {
         !n.plan.some(r => r[0] > h && r[0] - h < 3 && homeMealSlot(r))) {
       life.mealDue = 0; life.ate = h; homeMeal(life);
     }
-    life.mk = SHOP_KINDS[b[2]] && !life.sleeping ? ak : '';
+    life.mk = (homeFood || SHOP_KINDS[b[2]]) && !life.sleeping ? ak : '';
     const dir = (x, z) => ui.rd.dirs[round(((atan2(x - px, pz - z) * 57.3 + 360) % 360) / 45) & 7];
     const pay = (xp, won, m, mt, la, lo) => {
       // 경험치는 신에게, 돈은 지금 몸의 지갑으로 (quests 모듈을 거쳐야 메모리 값과 저장값이 어긋나지 않는다)
@@ -1162,7 +1163,8 @@ export function create(X) {
       if (homeFood) {
         life.ate = h;
         life.mealDue = 0;
-        if (!label && !life.fxd?.has(k)) homeMeal(life, true);
+        // 대화나 음료도 fxd에 남는다. 한 끼를 실제 결제한 경우에만 집밥을 대신한다.
+        if (!label) homeMeal(life, true);
       }
       const rw = slotReward(b[2], { name: ak, place: label || an.label, price, manual: !!label });
       if (label) {
@@ -1183,7 +1185,7 @@ export function create(X) {
     // Capture the day's set and the specific slot before a delayed payment.
     if (changed) life.manual = (kind, items, label, price) => {
       if (life?.done !== today || life.k !== k || S.disposed) return;
-      const matched = !today.has(k) && meetsPlan(b[2],kind,items);
+      const matched = !today.has(k) && meetsPlan(homeFood ? 'lunch_local' : b[2],kind,items);
       lx?.manual?.(kind,matched);
       if (matched) fin(label || items?.[0] || S.curGu || ak, price);
     };
