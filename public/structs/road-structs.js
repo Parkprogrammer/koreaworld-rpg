@@ -395,7 +395,7 @@ export function mk(I, b, h) {
     const end=road.detail?.length;
     const cell=tiles?.[0]?.cell;
     I.observePavement?.(road,ranges,ht,0,end,tiles);
-    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
+    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip,TB[17][16][11].length-1);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
     if(forks?.diagonals && marks?.crossings?.length)
       marks={...marks,diagonals:forks.diagonals,cornerFace};
