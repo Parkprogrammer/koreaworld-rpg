@@ -581,7 +581,10 @@ export function cornerFace(i) {
 // fillet has pulled the kerb back would stop short of the kerb on bare asphalt. Real markings run to the kerb, so the pad gets
 // a piece as deep as the pad on that side reaching under the curved kerb. Its stripe phase matches the pad's (the shader phases stripes
 // from the half width, so the piece's half width grows by whole 0.96 m stripe pairs), and it has no stop bar or arrows.
-export function zebra(p0x, p0z, dx, dz, hw, dy, dLen) {
+export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
+  // The worker has just finished the centre strip. Register it before
+  // testing for optional wings, including corners with no flared kerb.
+  if (count) fitWalk?.(B.p.length / 3 - count, count, dy);
   if (!F.length) return;
   // a surveyed zebra here replaces this pad (traffic-ext/hd-paint.js), and the corner already stops short of it
   const cxp = p0x + dx * 1.8, czp = p0z + dz * 1.8;

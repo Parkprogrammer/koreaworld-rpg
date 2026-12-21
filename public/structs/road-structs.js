@@ -383,7 +383,7 @@ export function mk(I, b, h) {
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
-  f.mappedThrough = mappedThrough;
+  f.xw = mappedThrough;
   f.r = (i,n,y) => {
     // Ground ribbons include raised sidewalks. Bridge decks pass a height
     // profile and must keep their independent grade.
