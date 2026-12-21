@@ -19,7 +19,7 @@ import { createKoreaStreamer, decodeMVT, KOREA_WORLD_BOUNDS } from '../src/korea
 // Four corners of a bow tie have zero signed area, but both lobes
 // support a roof. A retraced path into an inner ring leaves an open court.
 {
-  const box=[0,0,12,0,12,12,0,12];
+  const box=[0,0,12,0,12,12,0,12], scratch=[];
   assert.equal(crossedRoof(box,pointInPoly),undefined);
   for (const [p,area] of [
     [[0,0,8,8,0,8,8,0],32],
@@ -29,7 +29,8 @@ import { createKoreaStreamer, decodeMVT, KOREA_WORLD_BOUNDS } from '../src/korea
     const reverse=[];
     for (let i=p.length-2; i>=0; i-=2) reverse.push(p[i],p[i+1]);
     for (const ring of [p,reverse]) {
-      const [q,t]=crossedRoof(ring,pointInPoly);
+      const [q,t]=crossedRoof(ring,pointInPoly,scratch);
+      assert.equal(crossedRoof(box,pointInPoly,scratch),undefined);
       let sum=0;
       for (let i=0; i<t.length; i+=3) {
         const a=t[i]*2,b=t[i+1]*2,c=t[i+2]*2;
@@ -412,7 +413,7 @@ const toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
       assert.ok(maxDeckY < 58 && maxDeckY > 42, `Gwanggyo bridge deck must stay near local 42m ground (<58m), got ${maxDeckY.toFixed(1)}m`);
       console.log(`[PASS] 4. Regional bridge datum at Gwanggyo Lake Park verified (ground=42.0m, maxDeckY=${maxDeckY.toFixed(1)}m)`);
 
-      // The third-index SKRB building in this cell used to draw
+      // The SKRB building at index 3 in this cell used to draw
       // 39,361 square metres over a 23,832 square metre footprint.
       // Use the assembled tile so a wrong cap index changes the result.
       const region = await kr.buildChunk(-22,518);

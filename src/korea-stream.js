@@ -1521,14 +1521,14 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // Only the final ordering matches the worker. This includes culling,
   // the building cap and any Seoul buildings before a border addition.
   // Keep replacement triangles tied to the same buffer across retries.
-  const roofCaps = new WeakMap();
+  const roofCaps = new WeakMap(), roofRings = [];
   function encodeRegion(tx, tz, buildings, roads) {
     const raw = encodeChunk(tx, tz, buildings, roads);
     let caps;
     for (let i=0; i<buildings.length; i++) {
       const b = buildings[i];
       if (!b.outline) continue;
-      const roof = crossedRoof(b.pts, pip);
+      const roof = crossedRoof(b.pts, pip, roofRings);
       if (roof) (caps ??= {})[i] = roof;
     }
     if (caps) roofCaps.set(raw, caps);

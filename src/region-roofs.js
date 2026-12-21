@@ -4,10 +4,12 @@ import earcut from './earcut.js';
 // cross itself, leaving an ordinary ear cut spanning the space between
 // wings. Only the cap needs new vertices. Keep the original walls and
 // the exact even-odd containment rule used for collisions.
-export function crossedRoof(points, inside) {
+export function crossedRoof(points, inside, rings = []) {
   // Match decodeChunk before testing for intersections. Rounding to
   // Float32 can either close or open a narrow gap on a distant tile.
-  const p = new Float32Array(points), n = p.length;
+  // Reuse one scratch ring per length. No result retains its storage.
+  const n = points.length, p = rings[n] ??= new Float32Array(n);
+  p.set(points);
   const epsilon = 1e-7;
   let nodes;
   function vertex(x, z) {
@@ -20,8 +22,11 @@ export function crossedRoof(points, inside) {
   }
   for (let a=0; a<n-4; a+=2) {
     const x=p[a], z=p[a+1], dx=p[a+2]-x, dz=p[a+3]-z;
+    const xmin=Math.min(x,p[a+2]), xmax=Math.max(x,p[a+2]);
     for (let c=a+4; c<(a ? n : n-2); c+=2) {
-      const d=(c+2)%n, ex=p[d]-p[c], ez=p[d+1]-p[c+1], det=dx*ez-dz*ex;
+      const d=(c+2)%n;
+      if ((p[c]<xmin && p[d]<xmin) || (p[c]>xmax && p[d]>xmax)) continue;
+      const ex=p[d]-p[c], ez=p[d+1]-p[c+1], det=dx*ez-dz*ex;
       if (!det) continue;
       const u=p[c]-x, v=p[c+1]-z, t=(u*ez-v*ex)/det, s=(u*dz-v*dx)/det;
       if (t<0 || t>1 || s<0 || s>1) continue;
