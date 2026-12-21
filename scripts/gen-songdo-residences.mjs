@@ -1,5 +1,6 @@
 // Songdo residences. Local x,z in metres from OpenStreetMap contributors (ODbL).
 // See audit/regional-landmarks/songdo-residences.md for elevations and photographs.
+import {centralPark,parkTower} from './lib/songdo-central-park.mjs';
 import fs from 'node:fs';
 import {ShapeUtils,Vector2} from 'three';
 import {NodeIO} from '@gltf-transform/core';
@@ -33,14 +34,14 @@ const towers=[
 
 // Eight texels per apartment bay and seven per storey. Keep the top strip
 // outside the wall UVs for blue cornices, red obstruction lamps and retail.
-function panes(seed,art){
+function panes(seed,art,park){
   const day=new PNG({width:512,height:512}),night=new PNG({width:512,height:512});
   const rand=mulberry32(seed);
   for(let row=0;row<61;row++)for(let bay=0;bay<64;bay++){
     const high=art&&row>=48,cream=art&&!high;
     const tint=Math.floor(rand()*28),shade=Math.floor(rand()*4);
-    const lit=rand()<(art?.27:.098),light=rand()<.72?[255,218,153]:[208,242,255];
-    const frame=cream?[205,187,164]:high?[68,78,90]:[147,163,172];
+    const lit=rand()<(art?.27:park?.17:.098),light=rand()<.72?[255,218,153]:[208,242,255];
+    const frame=cream?[205,187,164]:high?[68,78,90]:park?[89,118,132]:[147,163,172];
     for(let u=0;u<8;u++)for(let v=0;v<7;v++){
       const edge=!u||!v||(art&&(v===1||u===7)),blind=v>6-shade;
       const k=((511-row*7-v)*512+bay*8+u)*4;
@@ -156,13 +157,17 @@ async function residence({plan,art,x:seed},id,top){
     for(let f=1;f<=8;f++)addBox(b,cx-7.2,cx+7.2,peak+f-.32,peak+f,cz-7.2,cz+7.2,metal);
     for(const a of [-4,4])for(const c of [-4,4])addBox(b,cx+a-2,cx+a+2,peak+8,peak+9,cz+c-2,cz+c+2,metal);
   }
+  await writeTower(id,b,uv,seed,art,peak);
+}
+
+async function writeTower(id,b,uv,seed,art=false,peak=0){
   const file='public/models/heroes/'+id+'.glb';
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
   const pane=root.listMeshes().flatMap(m=>m.listPrimitives()).find(p=>p.getMaterial().getName().endsWith('_water'));
   if(pane.getAttribute('POSITION').getCount()*2!==uv.length)throw Error('Incorrect facade UV count');
   pane.setAttribute('TEXCOORD_0',doc.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(root.listBuffers()[0]));
-  const [day,night]=panes(seed,art).map(img=>doc.createTexture().setMimeType('image/png').setImage(img));
+  const [day,night]=panes(seed,art,id.startsWith('songdo-central-')).map(img=>doc.createTexture().setMimeType('image/png').setImage(img));
   pane.getMaterial().setBaseColorTexture(day).setEmissiveTexture(night).setEmissiveFactor([1,1,1]);
   const trim=root.listMeshes().flatMap(m=>m.listPrimitives()).find(p=>p.getMaterial().getName().endsWith('_glow'));
   const positions=trim.getAttribute('POSITION'),swatches=[];
@@ -180,16 +185,20 @@ function put(list,value){
   list[i<0?list.length:i]=value;
 }
 const names=read('i18n/en');
-for(const tower of towers){
-  const {art,dir,x,z,dem,plan}=tower,top=art?208:237;
-  const id='songdo-'+(art?'artwin-':'first-world-')+dir;
-  const name='송도 '+(art?'아트윈 푸르지오':'더샵 퍼스트월드')+' '+({north:'북',south:'남',east:'동',west:'서'})[dir]+'측 타워';
-  const title='Songdo '+(art?'Artwin Prugio':'The Sharp First World')+' '+dir[0].toUpperCase()+dir.slice(1)+' Tower';
+for(const tower of [...towers,...centralPark]){
+  const {art,dir,x,z,dem,plan,phase}=tower,top=tower.top??(art?208:237);
+  const side={west:'서측',middle:'중앙',east:'동측'}[dir];
+  const id=phase?'songdo-central-'+phase+'-'+dir:'songdo-'+(art?'artwin-':'first-world-')+dir;
+  const name=phase?'송도 더샵 센트럴파크 '+phase+'차 '+side+' 타워':'송도 '+(art?'아트윈 푸르지오':'더샵 퍼스트월드')+' '+({north:'북',south:'남',east:'동',west:'서'})[dir]+'측 타워';
+  const title=phase?'Songdo The Sharp Central Park '+phase+' '+dir[0].toUpperCase()+dir.slice(1)+' Tower':'Songdo '+(art?'Artwin Prugio':'The Sharp First World')+' '+dir[0].toUpperCase()+dir.slice(1)+' Tower';
   const [lat,lon]=ll(x,z),glb='models/heroes/'+id+'.glb';
-  await residence(tower,id,top);
+  if(phase){
+    const {b,uv}=parkTower(tower);
+    await writeTower(id,b,uv,x);
+  }else await residence(tower,id,top);
   put(catalog.meta,{id,r:49,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
     emissiveNight:.94,glb,ry:0,coll:[{pts:plan,h:top}],yOff:0});
-  const cap=art?11:16,r=art?32:26;
+  const cap=phase?(phase===1?2:10):art?11:16,r=art?32:26;
   catalog.farShapes[id]=[['f',0,-6,0,r,r,r,r,top-cap+6,art?9:4,0,art?0xa09385:0x57728a],
     ['f',0,top-cap,0,19,19,19,19,cap,4,0,art?0x485869:0xd7cebe]];
   catalog.skyline.walls[id]=[2,10];
@@ -204,7 +213,7 @@ for(const tower of towers){
   }
   fs.writeFileSync('contributions/assets/'+id+'.json',JSON.stringify({id,kind:'landmark',name:title+' ('+name+')',files:[glb],
     license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,
-    origin:[lon,lat],notes:'Original geometry by scripts/gen-songdo-residences.mjs. Placement by scripts/gen-songdo-residences.mjs using OpenStreetMap contributors (ODbL). Heights and floors from https://ko.wikipedia.org/wiki/송도_'+(art?'아트윈_푸르지오':'더샵_퍼스트월드')+'. Estimated facade, lighting and ornament.'},null,2)+'\n');
+    origin:[lon,lat],notes:'Original geometry by scripts/gen-songdo-residences.mjs. Placement by scripts/gen-songdo-residences.mjs using OpenStreetMap contributors (ODbL). Heights and floors from https://ko.wikipedia.org/wiki/송도_'+(phase?'더샵_센트럴파크':art?'아트윈_푸르지오':'더샵_퍼스트월드')+'. Estimated facade, lighting and ornament.'},null,2)+'\n');
 }
 for(const [key,data] of [['world-static',world],['landmark-tree-clear',trees]])fs.writeFileSync('public/data/'+key+'.json',JSON.stringify(data,null,2)+'\n');
 fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog,(_,v)=>Object.is(v,-0)?'__NEG_ZERO__':v).replaceAll('"__NEG_ZERO__"','-0'));
