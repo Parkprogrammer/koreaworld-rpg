@@ -41,6 +41,22 @@ export function dayPlan(plan, n, dayKey) {
   if (u01(String(n?.uuid ?? n?.name ?? ''), 'hikeday:' + dayKey) < HIKE_DAY) return plan;
   return tidy(plan.map(r => r[2] === 'hike' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest'] : [...r])); // 산에 가지 않는 날은 그 시간에 집에 있다
 }
+// 쉬는 날(주말, 공휴일)에도 일하는 사람의 평일 휴무. 구운 일과는 평일과 쉬는 날 두 장인데 둘 다 근무가 있는 사람(이름 있는 시민 125명 가운데 13명:
+//   운전, 경비, 청소, 판매, 음식점)은 한 주 7일을 일했다 (하루 8시간이면 주 56시간).
+//   OFF_DAYS: 그런 사람은 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무로 본 단순화, 교대 주기나 요일별 휴무 자료는 찾지 못함).
+//   쉬는 평일의 일과는 평일 일과에서 근무, 출퇴근, 일터 끼니를 집에 있는 것으로 바꾼 것이다 (그날 낮의 나들이는 넣지 않음, 단순화).
+export const OFF_DAYS = 2;
+const weekdayOf = key => new Date(key + 'T00:00:00Z').getUTCDay();
+/** 그 날짜가 이 시민의 평일 휴무이면 쉬는 일과, 아니면 null. dayKey가 없으면(요일을 고정한 점검) null */
+export function offDay(c, dayKey) {
+  if (dayKey == null || !Array.isArray(c?.planW) || !c.planR?.some(r => r[2] === 'work_focus')) return null;
+  const wd = weekdayOf(dayKey); if (wd < 1 || wd > 5) return null;
+  const id = String(c.uuid ?? c.name ?? ''), a = hash(id + ':off') % 5, off = [a]; // 월(0) ~ 금(4)
+  for (let i = 1; i < OFF_DAYS; i++) off.push((a + 1 + hash(id + ':off' + i) % 4) % 5);
+  if (!off.includes(wd - 1)) return null;
+  return tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
+    : MEAL.test(r[2]) && r[3] === 'work' ? [r[0], r[1], r[2], 'home', 1, 1, 'meal_home'] : [...r]));
+}
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');
