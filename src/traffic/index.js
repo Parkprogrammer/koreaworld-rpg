@@ -3443,7 +3443,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (!raw) return laneOffset(e, l, w, s);
       e.crA = raw; const v = laneOffset(e, l, w, s); e.crA = A; return v;
     },
-    sig: (L, ea) => signalPhaseState(L, simTime, ea, _sigOut).veh,
+    sig: (L, ea, ahead = 0) => signalPhaseState(L, simTime + ahead, ea, _sigOut).veh,
     flash: L => nightFlash && L?.fl ? 1 : 0,
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {

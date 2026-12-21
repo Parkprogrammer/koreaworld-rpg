@@ -7,7 +7,7 @@ import { sampled } from './helpers/coverage.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createAutopilot, alleyStop, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, alleyStop, followingBrake, throughClosing, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { bikePose, bikeObstacles } from '../public/traffic-ext/cyclists.js';
 import { drivingBody, touch } from '../public/traffic-ext/street-contact.js';
@@ -29,6 +29,16 @@ for (const dt of [1/60, 1/30, .1]) {
   assert.ok(distance >= v * dt + v * v / (2 * decel) - 1e-6);
   assert.equal(alleyStop(v, dt, brake, true).pedal, 1);
   assert.equal(alleyStop(-v, dt, brake, true).pedal, 0);
+}
+
+// 직진 녹색이 1초 남았을 때 4m 앞에서 제동한다. 감속 도중 저속 출발로 오인하면 신호 전환 순간 다시 급제동한다.
+{
+  const L = [0, 0, 1, 0, 0, 0, SIGNAL_FLAG.LEFT_ARROW];
+  const at = t => ({ sig: (light, axis, ahead) => signalPhaseState(light, t + ahead, axis, {}).veh });
+  assert.equal(throughClosing(at(13.5), L, 0, 4, 3.2), true);
+  assert.equal(throughClosing(at(13.933), L, 0, 2.64, 2.98, true), true, '같은 신호에서 감속 유지');
+  assert.equal(throughClosing(at(13.933), L, 0, 2.64, 2.98), false, '저속 출발 허용');
+  assert.equal(throughClosing(at(13.933), L, 0, 1, 2.98, true), false, '전환 전에 정지선을 넘으면 진행');
 }
 
 // 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.

@@ -30,6 +30,14 @@ export function chkStop(zones, rx, rz, ns, step) {
   }
   return best;
 }
+// 동시 신호에서 좌회전 전용으로 바뀔 때는 직진 황색이 없다.
+// 지금 속도로 직진 가능 시간 안에 정지선에 닿는다면 진행한다.
+// 미리 보는 시간은 좌회전 전용 구간(2.5초)보다 짧게 둔다.
+// 같은 신호에 제동 중이라면 속도가 3 m/s 아래로 내려가도 도착 시각을 계속 확인한다.
+export function throughClosing(X, light, axis, d, speed, held = false) {
+  return (speed > 3 || held) && d > 0 && d < 80 &&
+    X.sig(light, axis, Math.min(2.25, d / Math.max(.01, speed))) === .75;
+}
 export function followingBrake(a, speed, ahead, gap) {
   if (a >= -4.5 || ahead <= 0) return a;
   const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
@@ -1021,6 +1029,7 @@ export function createAutopilot(X) {
         const s = X.sig(Lt, ea), arrow = ((Lt[6] ?? 1) & 1) === 1;
         let go = s === 0 || s === 0.25;
         if (arrow && t === 1) go = s === 0.25 || s === 0.75;
+        else if (s === 0.25 && throughClosing(X, Lt, ea, d, spd, AP.hold === Lt)) go = false;
         if (go) { if (AP.hold === Lt) AP.hold = null; if (AP.goL === Lt) AP.goL = null; return; }
         // 황색: 2.8 m/s²로 못 서면(딜레마 구간) 지나간다. 이미 서기로 했으면 끝까지 선다.
         const need = spd * spd / (2 * max(0.1, d));
