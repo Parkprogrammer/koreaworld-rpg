@@ -14,6 +14,7 @@ import {samseongGuides} from './lib/samseong-guides.mjs';
 import {registeredWalks,platformWalks,accessOffset} from './lib/platform-walks.mjs';
 import {medianWalks} from './lib/median-walks.mjs';
 import {throughStreets,sideCrossing} from './lib/through-streets.mjs';
+import {stopBoxes} from './lib/bus-junctions.mjs';
 import {diagonalArms} from './lib/diagonal-arms.mjs';
 
 const {abs,hypot,min,max,round}=Math;
@@ -657,6 +658,13 @@ for(const [key,city] of registeredWalks(registry.values())) {
       const own=Math.floor(p[0]/500)===tx && Math.floor(p[1]/500)===tz;
       (entry[own?'walks':'edges']??=[]).push(p);
     }
+  }
+  for(const {axis,strip} of stopBoxes(ch.roads,hd)) {
+    if(tunnels.some(t=>inside(t,axis[0],axis[1])))continue;
+    const entry=tiles[key]??={sig:stationSignature(ch,hd)};
+    entry.corridor=streetSignature(ch,hd);
+    (entry.aprons??=[]).push(strip);
+    (entry.stopPairs??=[]).push(axis);
   }
   const arms=throughStreets(ch.roads,hd,city);
   for(const row of arms) {
