@@ -258,10 +258,12 @@ try {
         const layer=globalThis.__koopDetail,sim=globalThis.__seoulsim;
         const onBoard=[...layer.minds].filter(([id,m])=>sim?.minds?.get(id)===m);
         return {shown:layer.minds.size,shared:onBoard.length,
+          calendar:['dailyNeeds','sleepPeriod','planAt'].every(k=>typeof layer.calendar?.[k]==='function'),
           en:onBoard.every(([id,m])=>layer.recall(id,'What are you thinking?',true)===m.en),
           ko:onBoard.every(([id,m])=>layer.recall(id,'무슨 생각 해요?',false)?.includes(m.line))};
       });
       console.log('PC resident memory',budget.name,seen,minds.stats);
+      assert.ok(seen.calendar,'Expected the original resident calendar');
       assert.ok(seen.shown && seen.shared && seen.en && seen.ko);
     } finally {await minds.close();}
   }

@@ -29,6 +29,7 @@ export const farmBusy = (mon, t) => {
 export const restWorks = (n, t) => FARM_J.test(n?.occupation || '') && farmBusy(undefined,t);
 export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
+export const isMealActivity = activity => MEAL.test(activity);
 
 // Both the live roster and a resumed local resident need the same base
 // schedule and home before applying the resident's individual time shift.
