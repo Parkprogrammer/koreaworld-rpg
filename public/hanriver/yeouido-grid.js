@@ -8,8 +8,8 @@ export function tileHeight(h,x,z){
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+6]*v:
     h[n+7]*(u+v-1)+h[n+1]*(1-v)+h[n+6]*(1-u))/100;
 }
-const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557];
-const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065];
+const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344];
+const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084];
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
@@ -109,6 +109,56 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
     box(0,1.68,0,.66,1.24,.115,steel);
     box(0,1.7,.071,.59,1.06,.025,0xf0eade);
     for(let i=0;i<8;i++)box(0,2.12-i*.125,.095,.49,.04,.015,i%2?0x478958:0x39729b);
+  }else if(k===27){
+    for(let i=0;i<3;i++){
+      const h=.31*(i+1);
+      box(0,h-.65,(i-1)*.91,1.99,1.29,.908,0xa7a398);
+      box(0,h,(i-1)*.91,1.994,.066,.91,0xd0cbbf);
+      box(0,h+.032,(i-1)*.91-.39,1.98,.01,.043,0xe9dfbc);
+    }
+  }else if(k===28){
+    for(let i=0;i<3;i++){
+      const theta=i*Math.PI*2/3,c=Math.cos(theta),s=Math.sin(theta);
+      tube(g,at(.85*c,0,.85*s),at(.13*c,1.41,.13*s),.044,.036,0x906743);
+    }
+    tube(g,at(0,1.27,0),at(0,1.39,0),.183,.183,0x544638);
+  }else if(k===22){
+    for(const u of [-2.1,-.7,.7,2.1]){
+      box(u,.2,0,.68,.39,.66,0x735434);
+      for(let j=0;j<7;j++)box(u,.423,.101*(j-3),.72,.065,.094,0xbd8745);
+      box(u,.081,0,.76,.11,.73,0x514940);
+    }
+  }else if(k===23){
+    pole(0,0,3.75,.065,0x3e4141);
+    pole(0,0,.57,.12,0x373a38);
+    box(0,3.89,0,.31,.36,.31,0xfff0cc);
+    for(let d of [-.15,.15])for(let w of [-.15,.15])box(d,3.9,w,.027,.45,.027,steel);
+    box(0,4.11,0,.47,.086,.47,steel);
+    box(0,4.18,0,.32,.084,.32,steel);
+  }else if(k===24){
+    pole(0,0,2.76,.069,steel);
+    for(let i=0;i<5;i++)box(0,.19+i*.145,0,.16,.14,.16,i%2?0x1e2732:0xf0bd2f);
+    box(0,2.47,0,.84,.87,.113,0x165694);
+    for(const d of [-1,1]){
+      box(-.151*d,2.47,d*.066,.091,.57,.02,0xffffff);
+      for(let h of [2.71,2.47])box(0,h,d*.066,.32,.084,.02,0xffffff);
+      box(.14*d,2.59,d*.066,.082,.272,.02,0xffffff);
+    }
+  }else if(k===25){
+    box(0,.53,0,.086,1.14,.086,steel);
+    for(const h of [.23,.45,.67,.89,1.09])box(1.5,h,0,3.03,h>1?.075:.04,.064,0x939fa1);
+  }else if(k===20){
+    for(const u of [0,1.5]){
+      box(u,.43,0,.088,1.04,.088,0x594839);
+      box(u,.96,0,.113,.051,.113,0x3a3932);
+    }
+    for(const y of [.32,.69])box(1.5,y,0,3.02,.047,.051,0x8b8171);
+  }else if(k===21){
+    for(const u of [-.71,.71]){
+      box(u,.201,0,.13,.387,.49,0x303837);
+      box(u,.383,0,.18,.048,.58,0x4a4e46);
+    }
+    for(let j=0;j<5;j++)box(0,.438,(j-2)*.119,1.96,.065,.106,j%2?0x82593e:0x996647);
   }else if(k===19){
     const {oval}=shapes(g);
     for(let i=0;i<7;i++){
@@ -192,6 +242,11 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
 }
 export function buildGrid(T,scene,tools,grove,existing){
   const meshes=[],groups=new Map(),plants=[];
+  const samples=new Map(cells.map(([x,z,h])=>[x+','+z,h]));
+  function groundAt(x,z,fallback){
+    const i=Math.floor(x/50),j=Math.floor(z/50),h=samples.get(i+','+j);
+    return h?tileHeight(h,x-i*50,z-j*50):fallback;
+  }
   for(const cell of cells){
     const [x,z,h,,marks]=cell;
     const i=Math.floor(x/5),j=Math.floor(z/5),id=i+','+j;
@@ -214,9 +269,15 @@ export function buildGrid(T,scene,tools,grove,existing){
         paving(T,g,cell);
         const [x,z,h,,marks,rail]=cell;
         const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
-        for(const [k,u,v,a] of marks){
+        for(const [k,u,v,a,length,end] of marks){
+          if(k===26){
+            const [X,Y,Z]=point(u,v),B=X+length*Math.cos(a),D=Z+length*Math.sin(a),H=groundAt(B,D,Y);
+            tools.tube(g,[X,Y+.04,Z],[X,Y+1.04,Z],.041,.035,0x53595b);
+            if(end)tools.tube(g,[B,H+.04,D],[B,H+1.04,D],.041,.035,0x53595b);
+            for(const dy of [.65,1.04])tools.tube(g,[X,Y+dy,Z],[B,H+dy,D],.034,.034,0xb8bec0);
+          }
           if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
-          if((k>=4&&k<=10)||(k>=15&&k<=17)||k===19)streetscape(g,tools,k,...point(u,v),a);
+          if((k>=4&&k<=10)||(k>=15&&k<=17)||(k>=19&&k<=25)||k===27||k===28)streetscape(g,tools,k,...point(u,v),a);
           if(k===3){
             const [X,Y,Z]=point(u,v);
             for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])

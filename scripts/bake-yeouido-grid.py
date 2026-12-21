@@ -114,16 +114,42 @@ for k,w in sorted(ways.items()):
         add(poly,18 if k in (617983172,1413180615,1386092669) else 19,k)
         if k in (617983172,1413180615,1386092669):
             add(l.offset_curve(width/2-.07).buffer(.075),20,k)
-    elif k in {1386914384,1386914387,1386914392}:
+    elif k in {1386914384,1386914387,1386914392,636064595,828792400,538875760,
+               925101301,925101302,925101313,224899188,633535416,359930766,585895789}:
         add(poly,12,k)
         for sign in (-1,1):add(l.offset_curve(sign*(width/2-.14)).buffer(.048),13,k)
-    else:add(poly,6 if h=='cycleway' else 7 if h=='steps' else 5,k)
+    else:add(poly,6 if h=='cycleway' else (26 if t.get('surface')=='wood' else 7) if h=='steps' else 5,k)
     if h=='steps':
         for stair in parts(l,'LineString'):
-            for i in range(int(stair.length/.42)):
-                a=stair.interpolate(i*.42);b=stair.interpolate(i*.42+.07)
+            count=max(1,round(int(t['step_count'])*stair.length/line(w).length)) if t.get('step_count','').isdigit() else max(1,round(stair.length/.42))
+            for i in range(count):
+                a=stair.interpolate(i*stair.length/count);b=stair.interpolate(i*stair.length/count+.07)
                 add(LineString([a,b]).buffer(width*.48,cap_style=2),10,k)
+            if stair.length<8 or t.get('handrail')=='no':continue
+            for side in (-1,1):
+                sidepath=stair.offset_curve(side*(width/2-.12))
+                n=max(1,math.ceil(sidepath.length/1.6))
+                for i in range(n):
+                    a=sidepath.interpolate(i/n,normalized=True)
+                    b=sidepath.interpolate((i+1)/n,normalized=True)
+                    tile=(math.floor(a.x/50),math.floor(a.y/50))
+                    if tile in cells:
+                        cells[tile][4].append([26,*local(*tile,(a.x,a.y)),round(math.atan2(b.y-a.y,b.x-a.x),5),round(a.distance(b),3),int(i==n-1)])
     if h=='cycleway':add(l.buffer(.048,quad_segs=1),8,k)
+# Red safety paving on photographed stretches of Yeouiseo-ro.
+# Limit paint to the mapped carriageway close to the selected samples.
+import csv
+with open(Path(__file__).with_name('yeouido-survey.csv'),encoding='utf8') as file:
+    survey={int(row[0]):Point(int(row[1])*50+25,int(row[2])*50+25) for row in list(csv.reader(file))[1:]}
+paintZone=s.union_all([survey[i].buffer(37) for i in (46,48,51,58,59,61,101,107,108,112,120,124)])
+for c,w,p in raw['roads']:
+    if c!=2 or w<8:continue
+    for segment in parts(LineString(pos(p)).intersection(paintZone),'LineString'):
+        if segment.length<6:continue
+        add(segment.buffer(w/2-.35,cap_style=2),23,0)
+        for side in [-1,1]:
+            add(segment.offset_curve(side*.14).buffer(.071,cap_style=2),24,0)
+            add(segment.offset_curve(side*(w/2-.54)).buffer(.063,cap_style=2),25,0)
 # Parking rows follow mapped service aisles. Widths, occupancy and
 # planted strips are estimated, never use the bridge deck as lot terrain.
 lots=s.union_all([Polygon(line(ways[k])).buffer(0) for k in
@@ -211,6 +237,8 @@ def plant(p):
     x,z=math.floor(p.x/4),math.floor(p.y/4)
     if any((x+i,z+j) in placed for i in [-1,0,1] for j in [-1,0,1]):return
     placed.add((x,z));marker(p,1,max(4,min(17,crown(p))))
+    if crown(p)<=7 and min(p.distance(survey[i]) for i in (224,191,212,174,181,190,201,209,290,300))<37 and not len(blocked.query(p.buffer(1.25),predicate='intersects')):
+        marker(p,28,p.x%6.28)
     if -3890<p.x<-3760 and 4400<p.y<4480 and crown(p)>=5 and not len(blocked.query(p.buffer(1.15),predicate='intersects')):
         marker(p,8)
 for r in rows:
@@ -261,6 +289,79 @@ for wid in [1386914392,1386914387,1386914384]:
         a=route.interpolate(i);b=route.interpolate(i+1.85)
         if i%28<6 or len(blocked.query(LineString([a,b]),predicate='intersects')):continue
         marker(a,7,math.atan2(b.y-a.y,b.x-a.x))
+# Pick walkable edges near the photographed fixtures. Reject vehicle
+# lanes, doors and water. These offsets are inferred, not surveyed.
+def placeNear(i,kind,clearance,angle=0):
+    p=survey[i]
+    for r in range(0,24,2):
+        for j in range(12):
+            a=j*math.pi/6
+            q=Point(p.x+math.cos(a)*r,p.y+math.sin(a)*r)
+            if ground(q)<4.4 or not park.contains(q) or len(blocked.query(q.buffer(clearance),predicate='intersects')):continue
+            if min(g.distance(q) for g in walk)>5:continue
+            marker(q,kind,angle)
+            return
+placeNear(217,22,3.1,.69)
+for i in (248,257,269,280):placeNear(i,23,.56)
+for i in (153,160):placeNear(i,24,.75,.43)
+for i in (277,290):placeNear(i,21,1.2,.64)
+# Shallow tiered seating next to the riverside promenade. Individual
+# blocks keep their bases on the slope. Skip the dedicated fountain mesh.
+for ref in (174,181,195,206,373):
+    middle=survey[ref]
+    angle=.43 if ref!=373 else .78
+    # Look inland for the first continuous unblocked row by a path.
+    for depth in range(0,32,2):
+        run=[]
+        for offset in range(-18,19,2):
+            q=Point(middle.x+offset*math.cos(angle)-depth*math.sin(angle),middle.y+offset*math.sin(angle)+depth*math.cos(angle))
+            if (park.contains(q) and not pool.intersects(q.buffer(2.5)) and ground(q)>4.2
+                    and not len(blocked.query(q.buffer(2.1),predicate='intersects'))
+                    and len(openings.query(q.buffer(14),predicate='intersects'))):
+                run.append(q)
+            elif len(run)<4:run=[]
+            else:break
+        if len(run)>=4:
+            for q in run:
+                marker(q,27,angle)
+                obstacles.append(q.buffer(2.15))
+            break
+blocked=s.STRtree(obstacles+doors)
+# River-facing sections of the two mapped plaza boundaries. Leave
+# openings next to connecting ramps. Posts follow the local terrain.
+for wid in (1455693889,1455690891):
+    ring=line(ways[wid])
+    for j in range(0,int(ring.length)-3,3):
+        a=ring.interpolate(j);b=ring.interpolate(j+3)
+        if a.y>.54*(a.x+4535)+3759 or abs(a.x-b.x)<2:continue
+        if min(a.distance(survey[i]) for i in (195,213,221))>45:continue
+        if ground(a)<3.5 or len(openings.query(LineString([a,b]),predicate='intersects')):continue
+        marker(a,25,math.atan2(b.y-a.y,b.x-a.x))
+# Lower Han path and Saetgang access. Follow the actual mapped bends.
+# The parallel planted shoulder stops before junctions.
+for wid in (636064595,828792400,224899188,633535416,359930766):
+    path=line(ways[wid])
+    if path.coords[0][0]>path.coords[-1][0]:path=LineString(list(path.coords)[::-1])
+    side=-1 if wid in (224899188,633535416) else 1
+    verge=path.offset_curve(side*3.85)
+    for j in range(4,int(verge.length)-4,3):
+        a=verge.interpolate(j);b=verge.interpolate(j+2.85)
+        if not zone.contains(a) or ground(a)<3.8:continue
+        if len(blocked.query(LineString([a,b]).buffer(.5),predicate='intersects')):continue
+        ang=math.atan2(b.y-a.y,b.x-a.x)
+        if wid in (636064595,828792400):marker(a,20,ang)
+        elif j%21<13:marker(a,19,ang)
+# Low slatted seats by the bend near the park golf promenade.
+for wid in (1386092669,1413180617):
+    path=line(ways[wid])
+    for step in (56,123,174):
+        a=path.interpolate(step);b=path.interpolate(step+1)
+        ang=math.atan2(b.y-a.y,b.x-a.x)
+        for side in (-1,1):
+            p=Point(a.x-side*math.sin(ang)*3.3,a.y+side*math.cos(ang)*3.3)
+            if not park.contains(p) or ground(p)<4 or len(blocked.query(p.buffer(1.22),predicate='intersects')):continue
+            marker(p,21,ang)
+            break
 # Irregular low shrubs on the inside of the lower riverside path.
 for wid in (617983172,1413180615):
     l=line(ways[wid])

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {heightAt} from '../scripts/bake-props.mjs';
 import cells from '../public/hanriver/yeouido-grid-data.js';
@@ -12,7 +13,7 @@ for(const [x,z,h,polys,marks,rail,sq] of cells){
   assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
-    assert(kind>=0&&kind<=22);
+    assert(kind>=0&&kind<=26);
     if(id)sources.add(id);
     for(const loop of rings){
       assert(loop.length>=6&&loop.length%2===0);
@@ -26,9 +27,31 @@ for(const [x,z,h,polys,marks,rail,sq] of cells){
   }
   areas.set(Math.floor(x/5)+','+Math.floor(z/5),[x*50,z*50]);
 }
+const survey=readFileSync(new URL('../scripts/yeouido-survey.csv',import.meta.url),'utf8').trimEnd().split(/\r?\n/).slice(1);
+assert.equal(survey.length,477);
+const surveyed=new Set();
+let adjacent=0;
+for(const [i,line] of survey.entries()){
+  const [id,x,z,status,k,kDate,,n,nDate]=line.split(',');
+  assert.equal(Number(id),i);
+  const key=x+','+z;
+  assert(keys.has(key)&&!surveyed.has(key));
+  surveyed.add(key);
+  for(const date of [kDate,nDate])assert.match(date,/^20\d\d-(0[1-9]|1[0-2])$/);
+  assert(['칸 안 추정','인접 칸'].includes(k));
+  assert(['칸 안 추정','인접 칸','항공 제외'].includes(n));
+  assert.equal(status,[k,n].includes('칸 안 추정')?'칸 안 추정':'인접 칸만');
+  if(status==='인접 칸만')adjacent++;
+}
+assert.equal(adjacent,5);
 const fixtures=cells.flatMap(c=>c[4]);
 assert.equal(fixtures.filter(([k])=>k===17).length,1);
-for(const k of [4,5,6,7,8,9,10,15,16])assert(fixtures.some(([kind])=>kind===k));
+for(const k of [4,5,6,7,8,9,10,15,16,20,21,22,23,24,25,26,27,28])assert(fixtures.some(([kind])=>kind===k));
+for(const mark of fixtures.filter(([kind])=>kind===26)){
+  assert(mark.every(Number.isFinite));
+  assert(mark[4]>0&&mark[4]<=1.62);
+  assert([0,1].includes(mark[5]));
+}
 assert(sources.has(1103219397)&&sources.has(1103219398)&&sources.has(628566353));
 assert(Math.abs(area-1424265)<5);
 assert(maxError<.011);
