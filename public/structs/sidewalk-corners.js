@@ -54,12 +54,16 @@ const cr = (ax, az, bx, bz) => ax * bz - az * bx;
 function corner(E, S) {
   const [d1x, d1z] = E.d, [m1x, m1z] = E.m, [kx, kz] = E.k;
   let best = null;
-  for (const [ax, az, bx, bz, hw, wi, entrance] of S) {
+  for (const [ax, az, bx, bz, half, wi, entrance] of S) {
     if (wi === E.wi) continue;
     const ux0 = bx - ax, uz0 = bz - az, L = hypot(ux0, uz0);
     if (L < .5) continue;
     const ux = ux0 / L, uz = uz0 / L, X = cr(d1x, d1z, ux, uz);
     if (abs(X) < .3) continue;
+    // Some alleys flare at the zebra. Use the opening only at this
+    // junction, never as the width of the parking aisle further in.
+    const hw=Array.isArray(entrance) && abs((kx-entrance[0])*m1x+(kz-entrance[1])*m1z)<4 ?
+      entrance[2] : half;
     // the kerb of that road on this end's side
     const side = sign(cr(ux, uz, kx - ax, kz - az)), off = cr(ux, uz, kx - ax, kz - az) * side;
     if (off < hw + .2) continue;
@@ -164,6 +168,15 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     const E = { k: [p[0] + mx * hw, p[1] + mz * hw], d: e ? [ax, az] : [-ax, -az], m: [mx, mz], w, W: hw * 2, ry, col, wi };
     const near = [];
     for (const f of [0, .5, 1]) for (const g of nbHit.at(E.k[0] + E.d[0] * MAX_REACH * f, E.k[1] + E.d[1] * MAX_REACH * f)) near.push([g[0], g[1], g[2], g[3], g[4], -1]);
+    // The cut can lie metres beyond the nominal tile edge. An exact
+    // continuation already owns the next kerb. Do not reach through
+    // it to a distant junction and pave over its side streets.
+    if (reach > 250 && near.some(([x,z,u,v,h]) => {
+      if (abs(h-hw)>.01) return false;
+      const dx=u-x,dz=v-z,d=dx*E.d[0]+dz*E.d[1];
+      if (abs(d)<.5 || abs(d)<.999*hypot(dx,dz)) return false;
+      return hypot((d>0?x:u)-p[0],(d>0?z:v)-p[1])<.01;
+    })) continue;
     const local=S.get(gridKey(Math.floor(E.k[0]/64),Math.floor(E.k[1]/64)));
     const c = corner(E, local ? (near.length ? local.concat(near) : local) : near);
     // Whether and where to cut the strip uses the radius without surveyed paint (R0, Lt0), so the strips (and the props
