@@ -2,7 +2,7 @@
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { DataTexture } from 'three';
 import {
-  CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
+  CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
   RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
@@ -43,6 +43,42 @@ export const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChun
 
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
+// A national building just outside the city can already be present in
+// the Seoul cell. Preserve the local record, including its height source
+// and roof flags. Match the quantised ring in either winding and with
+// any starting corner. A taller building or different ring stays.
+export function missingBuildings(tx, tz, local, extra) {
+  if (!local.length || !extra.length) return extra;
+  const [x,z]=chunkOrigin(tx,tz);
+  // Match the same signed 16-bit coordinates the encoder writes. Global
+  // rounding differs at half units, notably in west Seoul.
+  const point=(p,i)=>chunkCoord(p[i],x)*65536+chunkCoord(p[i+1],z);
+  const first=new Map();
+  for (const b of local) {
+    const key=point(b.pts,0), rows=first.get(key);
+    if (rows) rows.push(b); else first.set(key,[b]);
+  }
+  return extra.filter(b=>{
+    const p=b.pts,n=p.length;
+    for (let i=0;i<n;i+=2) {
+      const rows=first.get(point(p,i));
+      if (!rows) continue;
+      for (const a of rows) {
+        if (a.pts.length!==n || Mr(a.h*10)!==Mr(b.h*10)) continue;
+        for (const dir of [1,-1]) {
+          let j=2;
+          for (;j<n;j+=2) {
+            const k=(i+dir*j+n)%n;
+            if (point(a.pts,j)!==point(p,k)) break;
+          }
+          if (j===n) return false;
+        }
+      }
+    }
+    return true;
+  });
+}
+
 const yieldT = () => new Promise(r => setTimeout(r, 0));
 // One 8 ms budget shared by every terrain tile and chunk build: a macro tile arriving resolves dozens of waiting builds in the same task,
 // and a budget per build let them add up (95 ms on a fast laptop). The first break of a slice sets the deadline and a timer that clears
@@ -1695,7 +1731,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const blds = slot?.blds.filter(b => !detectSeoulDistrictStrict(...toLL(b.cx, b.cz)));
     if (!blds?.length) return raw.slice(0);
     const ch = decodeChunk(raw);
-    return encodeChunk(tx, tz, [...ch.buildings, ...blds], ch.roads);
+    const extra = missingBuildings(tx, tz, ch.buildings, blds);
+    return extra.length ? encodeChunk(tx, tz, [...ch.buildings, ...extra], ch.roads) : raw.slice(0);
   };
 
   // [BLDG-B] roadNamesAt(x, z): the OSM road names of the loaded z14 vector tile under (x, z), in the form src/traffic/road-names.js
