@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { python } from '../../scripts/lib/python.mjs';
 import { runtimeFiles } from './runtime-index.mjs';
+import { transportInputs,canPaint } from './world/transport-paint.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const shared=['src','public','data','world.json','package.json','package-lock.json','scripts/lib'];
@@ -33,6 +34,7 @@ const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
 const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc/impact.mjs','tools/pc/coverage.mjs','tools/pc/storage-index.mjs',...[
   'check','check-services','work-trip','purchase','test-weather','scalp','test-closure',
   'faces','face-fit','test-faces','test-face-webgl','nearby','test-nearby',
+  'transport','test-transport',
   'scenery','trees','test-trees','landscape-worker','landscape','test-scenery','palette',
   'appearance','atelier','collar','dress-worker','dresser','expression','fabric','fitting','locks','portrait',
   'portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
@@ -71,6 +73,7 @@ function sources(folder,name,cache) {
   const separate=modules && new Set(modules.filter(path=>sessionOnly.has(path)));
   const inputs=record(folder,[...shared,...targets[name].extra],cache,
     separate?new Set([...liveTools,...separate]):null);
+  if (name==='unreal') inputs.vehiclePaint=String(canPaint());
   // A new import can point at an unchanged source file which was absent
   // in the previous pack. Refresh the roster on additions and removals.
   if (modules) inputs.modules=createHash('sha256').update(JSON.stringify(modules)).digest('hex');
@@ -93,8 +96,8 @@ function products(folder,name) {
 export function liveArt(folder=root) {
   const inputs=['world.json','package-lock.json','public/models','public/chunks/bake_5_-8.json',
     'public/data/landmarks-meta.json','public/data/world-static.json','src/fleet','src/suit.js',
-    'public/npc/gait.js','tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
-  return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,
+    'public/npc/gait.js',...transportInputs,'tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
+  return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,canPaint(),
     record(folder,inputs,new Map(),liveTools)])).digest('hex');
 }
 function receipt(folder,name) {

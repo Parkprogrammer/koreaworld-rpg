@@ -11,6 +11,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 
@@ -254,7 +255,13 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         "    }\n"
         "    puddleSlope*=rippleStrength;\n"
         "}\n");
-    if (Style == TEXT("portrait1"))
+    if (Style == TEXT("rail"))
+    {
+        Data->BaseColor.Connect(0,Base);
+        Data->EmissiveColor.Connect(0,Custom(TEXT("Rail lights"),TEXT(
+            "return Tint * RoadTag.x * NightAmount;"),-760));
+    }
+    else if (Style == TEXT("portrait1"))
     {
         Data->BaseColor.Connect(0, Base);
         Data->Roughness.Connect(4, Base);
@@ -377,32 +384,157 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
     }
     else if (Style == TEXT("road"))
     {
-        Data->BaseColor.Connect(0, Custom(TEXT("Lane and crossing paint"), Soil + TEXT(
+        // Decode at vertices before UE interpolates any amount of paint.
+        // Adjacent vertices often carry different suppression bits. Decoding
+        // an interpolated integer would draw random lines in the junction.
+        auto* LaneCode = Node<UMaterialExpressionTextureCoordinate>(M, -1660, -1310);
+        auto* MarkCode = Node<UMaterialExpressionTextureCoordinate>(M, -1660, -1140);
+        LaneCode->CoordinateIndex = 2;
+        MarkCode->CoordinateIndex = 3;
+        auto Interpolate = [&](UMaterialExpressionCustom* Source, int32 Y)
+        {
+            Source->Inputs.Reset();
+            Source->OutputType = CMOT_Float4;
+            Source->MaterialExpressionEditorX = -1380;
+            Input(Source, TEXT("LaneCode"), LaneCode);
+            Input(Source, TEXT("MarkCode"), MarkCode);
+            auto* Varying = Node<UMaterialExpressionVertexInterpolator>(M, -1030, Y);
+            Varying->Input.Connect(0, Source);
+            return Varying;
+        };
+        const FString Fields = TEXT(
+            "float valid=step(512.,LaneCode.y);\n"
+            "float code=valid*(fmod(LaneCode.x,512.)+(LaneCode.y-512.)*512.);\n"
+            "float bus=step(131072.,code);code-=bus*131072.;\n"
+            "float median=floor(code/512.),band=floor((median-1.)/9.),gap=3.+frac((median-1.)/9.)*9.;\n"
+            "gap=round(gap);gap+=max(0.,gap-7.)+max(0.,gap-8.)+step(11.,gap);\n"
+            "float bit0=fmod(MarkCode.x,2.);\n");
+        auto* Stroke = Interpolate(Custom(TEXT("Road strokes"), Fields + TEXT(
+            "float3 bits=float3(code,code*.5,code*.25);\n"
+            "float3 lines=fmod(floor(bits),2.)-fmod(floor(bits*.125),2.);\n"
+            "return float4(lines,fmod(floor(code/256.),2.)-lerp(median,11.+gap,bus));\n"), -2050), -2050);
+        auto* Control = Interpolate(Custom(TEXT("Road controls"), Fields + TEXT(
+            "float x=fmod(floor(code/64.),2.);\n"
+            "x=lerp(x,2.,bit0)-bus*max(3.,gap);\n"
+            "float offset=bus*.5*(band-13.+max(0.,band-20.));\n"
+            "return float4(x,fmod(floor(code/128.),2.),offset,valid>0?0:LaneCode.x);\n"), -1770), -1770);
+        auto* Breaks = Interpolate(Custom(TEXT("Road interruptions"), Fields + TEXT(
+            "float low=valid*MarkCode.x,high=valid*(MarkCode.y+floor(LaneCode.x/512.)*2048.);\n"
+            "float start=floor(low/256.)+8.*fmod(high,32.)-128.;\n"
+            "float end=floor(high/32.)-64.;\n"
+            "return float4(fmod(floor(low/float2(64.,128.)),2.),start,end);\n"), -1490), -1490);
+        auto* Survey = Interpolate(Custom(TEXT("Road surveys"), Fields + TEXT(
+            "float low=valid*MarkCode.x;\n"
+            "float4 fields=fmod(floor(low/float4(32.,4.,8.,16.)),2.);\n"
+            "fields.x+=.25*fmod(floor(.5*low),2.);\n"
+            "return fields;\n"), -1210), -1210);
+        auto* Markings = Custom(TEXT("Lane and crossing paint"), Soil + TEXT(
             "float2 uv=Ribbon; float tag=RoadTag.x; float3 c=Tint*.85;\n"
-            "float aa=clamp(fwidth(uv.x),.004,1.2);\n"
-            "if(tag>9.5){ float bits=floor(tag+.5); float h=max(.1,floor(bits/16)*.1);\n"
-            "float x=uv.x*5; float a=abs(x); float j=smoothstep(.22,.63,RoadTag.y);\n"
-            "bool one=fmod(bits,2)>.5 || floor(fmod(bits,8)/2)==2;\n"
-            "float side=max(2.2,h-.5); float span=one?side*2:side;\n"
-            "float k=floor((tag-bits)*32+.5); if(k<.5||k>11.5) k=max(1.,floor(span/3.15+.35));\n"
-            "float pitch=span/k; float at=one?x+side:a;\n"
-            "float d=abs(frac(at/pitch+.5)-.5)*pitch; float w=5*aa;\n"
-            "float inner=step(.5*pitch,at)*step(at,span-.5*pitch)*step(.48,frac(uv.y*.65));\n"
-            "float edge=1-smoothstep(.07-w,.07+w,abs(a-h+.32));\n"
-            "float white=max(edge,inner*(1-smoothstep(.07-w,.07+w,d)));\n"
-            "float yellow=one?0:1-smoothstep(.095-w,.095+w,a); j*=saturate(.14/w);\n"
-            "c=lerp(Tint*.75,float3(.69,.69,.65),j*white); c=lerp(c,float3(.81,.5,.05),yellow*j); }\n"
-            "else if(abs(tag-2)<.01){float h=fmod(RoadTag.y,32);\n"
-            "float z=abs(frac(abs(uv.x)/.96+.5*floor((h-.275)/.48))-.5);\n"
-            "float mark=(1-smoothstep(.24-aa,.24+aa,z))*step(uv.y,3.6);\n"
-            "if(RoadTag.y>=64 && (uv.x>.24||RoadTag.y>=96))mark=max(mark,1-smoothstep(.20,.27,abs(uv.y-5.285)));\n"
-            "c=lerp(c,float3(.68,.68,.65),mark*step(abs(uv.x),h-.5));}\n"
+            "float ax=fwidth(uv.x)*5.,az=fwidth(uv.y)*5.;\n"
+            "float aa=clamp(ax,.015,.16);\n"
+            "float coverage=1.-smoothstep(.16,1.25,ax);\n"
+            "if(tag>9.5) {\n"
+            "    float bits=floor(tag+.5),flags=fmod(bits,16.);\n"
+            "    float ow=fmod(flags,2.),bus=fmod(floor(flags*.5),2.);\n"
+            "    float ring=fmod(floor(flags*.25),2.),express=floor(flags*.125);\n"
+            "    float sharedBus=bus*ring;bus-=sharedBus;ring-=sharedBus;\n"
+            "    float one=max(ow,ring);\n"
+            "    float fullWidth=max(.1,floor(bits/16.)*.1);\n"
+            "    float taper=max(0.,64.*(tag-bits-.375));\n"
+            "    float hw=max(.1,fullWidth-.5*taper), x=uv.x*5.*hw/fullWidth;\n"
+            "    float along=uv.y*5.,jd=RoadTag.y*24.-6.;\n"
+            "    float offset=.5*Control.z;\n"
+            "    fullWidth+=offset; hw+=offset; x+=offset;\n"
+            "    float median=max(0.,-.05*(Stroke.w+1.)), origin=.5;\n"
+            "    bool sharedRoad=median>=.49 && ow>.5 && express<.5;\n"
+            "    if(sharedRoad) {\n"
+            "        origin=median;x=abs(x+hw-median)-hw+median;\n"
+            "        if(Control.x< -1.5){origin=median-.05*Control.x;bus=1.;}\n"
+            "    }\n"
+            "    float a=abs(x),island=(1.-one)*median*step(.5,Survey.x);\n"
+            "    float span=one>.5?max(2.8,fullWidth*2.-1.):max(2.2,hw-.5-island);\n"
+            "    float count=floor((tag-bits)*32.+.5);\n"
+            "    if(count<.5||count>11.5) count=max(1.,floor(span/(one>.5?3.2:3.15)+.35));\n"
+            "    float pitch=sharedRoad?3.15:span/count;\n"
+            "    float left=x+hw-origin;\n"
+            "    float lane=(one>.5?left:a-island)/pitch;\n"
+            "    if(sharedRoad) count=min(count+max(0.,floor(Control.z/pitch+.5)),floor((span+.5-origin)/pitch+.35));\n"
+            "    float edgeF=lerp(smoothstep(.6,1.3,jd),1.,ring)*(1.-step(.5,Control.y));\n"
+            "    float keep=1.-smoothstep(-.5,0.,min(Breaks.z,Breaks.w));\n"
+            "    float centreF=lerp(smoothstep(4.3,4.75,jd),1.,ring)*keep*(1.-step(.5,Stroke.w));\n"
+            "    float divF=lerp(smoothstep(5.5,5.95,jd),1.,ring)*keep;\n"
+            "    float busF=(1.-ring)*(1.-express)*smoothstep(4.6,5.05,jd);\n"
+            "    float centre=0.,white=0.,blue=0.;\n"
+            "    if(one<.5){\n"
+            "        if((count>=2. && Control.x<.5)||Survey.x>.5) centre=1.-smoothstep(.075-aa,.075+aa,abs(a-max(.145,island)));\n"
+            "        else if(hw>=3.2||Survey.x>.125) centre=1.-smoothstep(.08-aa,.08+aa,a);\n"
+            "    } else if(ring<.5 && (hw>=6.5||sharedRoad) && Control.x<.5 && (median>0.||x+hw>=0.)){\n"
+            "        centre=1.-smoothstep(.075-aa,.075+aa,abs(abs(x+hw-median)-max(max(.145,.52-median),-.05*Control.x)));\n"
+            "    }\n"
+            "    if((sharedRoad && Control.x>=.5 && Survey.x>.125)||(one<.5 && Control.x>=1.5)){\n"
+            "        centre=0.;white=centreF*(1.-smoothstep(.08-aa,.08+aa,sharedRoad?abs(left):a));\n"
+            "    }\n"
+            "    if((hw>=3.|| (hw>=2.65 && ow>.5)) && (ow<.5 || Breaks.x+2.*Breaks.y<1.25)){\n"
+            "        white=max(white,edgeF*(1.-smoothstep(.085-aa,.085+aa,abs(x-(hw-.52)))));\n"
+            "        if(one<.5 || ring>.5 || (hw<6.5 && !sharedRoad))\n"
+            "            white=max(white,edgeF*(1.-smoothstep(.085-aa,.085+aa,abs(x+(hw-.52)))));\n"
+            "    }\n"
+            "    float n=floor(lane+.5),slot=frac(((one>.5||x<0.)?n-1.:-n)/3.)*3.;\n"
+            "    float covered=slot<.5?Survey.y:slot<1.5?Survey.z:Survey.w;\n"
+            "    float style=slot<.5?Stroke.x:slot<1.5?Stroke.y:Stroke.z;\n"
+            "    float dedicated=bus*max(step(6.5,hw),step(1.5,-Control.x));\n"
+            "    float skipBus=(1.-express)*max(dedicated*step(abs(n-1.),.1),sharedBus*step(abs(n-count+1.),.1));\n"
+            "    if(Stroke.w<.5 && covered<.5 && count>=2. && a<=hw-.45 && n>=.5 && n<=count-.5-taper/pitch) {\n"
+            "        float period=ring>.5?4.4:8.,duty=ring>.5?.45:.375;\n"
+            "        float blur=clamp(.5*az/period,.002,.18);\n"
+            "        float phase=abs(frac(along/period-.5*duty+.5)-.5);\n"
+            "        float dash=lerp(1.-smoothstep(.5*duty-blur,.5*duty+blur,phase),duty,smoothstep(.32,1.,az/period));\n"
+            "        float solid=style>.5?1.:style<-.5?0.:(1.-ring)*(1.-smoothstep(11.5,13.5,jd));\n"
+            "        white=max(white,(1.-skipBus)*max(dash,solid)*divF*(1.-smoothstep(.075-aa,.075+aa,abs(lane-n)*pitch)));\n"
+            "    }\n"
+            "    if(busF>.01 && (dedicated>.5||sharedBus>.5) && count>=2.) {\n"
+            "        float gap=abs((one>.5?left:a)-(sharedBus>.5?count-1.:1.)*pitch);\n"
+            "        blue=busF*keep*(1.-smoothstep(.065-aa,.065+aa,abs(gap-.12)));\n"
+            "    }\n"
+            "    float grain=.975+.025*sin(dot(Pcm.xy,float2(.087,.041))+sin(Pcm.x*.003));\n"
+            "    c=lerp(Tint*.75*grain,float3(.69,.69,.65),saturate(white*coverage));\n"
+            "    c=lerp(c,float3(.81,.5,.05),saturate(centre*centreF*coverage));\n"
+            "    c=lerp(c,float3(.055,.28,.65),saturate(blue*coverage));\n"
+            "}\n"
+            "else if(tag>=1.99 && tag<2.5) {\n"
+            "    float h=fmod(RoadTag.y,32.),px=clamp(ax*.2,.016,.11);\n"
+            "    float across=uv.x+(tag>2.1?Control.w:0.);\n"
+            "    float z=abs(frac(abs(across)/.96+.5*floor((h-.275)/.48))-.5);\n"
+            "    float mark=(1.-smoothstep(.24-px,.24+px,z))*smoothstep(0.,.05,uv.y)*(1.-smoothstep(3.55,3.6,uv.y))*step(abs(uv.x),h-.52);\n"
+            "    if(RoadTag.y>=64. && (uv.x>.24||RoadTag.y>=96.))\n"
+            "        mark=max(mark,(1.-smoothstep(.20,.27,abs(uv.y-5.285)))*step(abs(uv.x),h-.45));\n"
+            "    c=lerp(c,float3(.68,.68,.65),mark);\n"
+            "}\n"
+            "else if(tag>4.5 && tag<5.5) {\n"
+            "    c=lerp(float3(.78,.47,.03),float3(.68,.67,.63),step(.5,frac((uv.x+uv.y)*.82)));\n"
+            "}\n"
+            "else if(tag>5.5 && tag<7.5) {\n"
+            "    float h=RoadTag.y,t=tag<6.5?abs(uv.y-h):h*abs(uv.y-1.8)/1.8;\n"
+            "    float w=clamp(ax*.2,.01,.1),z=abs(frac(abs(uv.x)+.5)-.5);\n"
+            "    float edge=smoothstep(h-.25-w,h-.25+w,t)*(1.-smoothstep(.24-w,.24+w,z));\n"
+            "    c=lerp(float3(.255,.068,.044),float3(.67,.66,.62),edge);\n"
+            "}\n"
+            "else if(abs(tag-8.)<.5) {\n"
+            "    float x=abs(uv.x),w=RoadTag.y-x;\n"
+            "    float hatch=max(1.-smoothstep(.15,.2,w),smoothstep(.28,.34,w)*(1.-smoothstep(.065,.082,abs(frac((uv.y-.8*x)*.46+.5)-.5))));\n"
+            "    c=lerp(float3(.041,.046,.059),float3(.63,.63,.59),hatch);\n"
+            "}\n"
             "float xroad=uv.x*5.; float lane=floor(xroad/3.2+.5)*3.2;\n"
             "float laneDist=abs(abs(xroad-lane)-.79);\n"
             "float track=(1-smoothstep(.08,.33+fwidth(xroad),laneDist))*step(9.5,tag);\n"
             "float patch=.93+.3*mottling;\n"
             "float snow=saturate(SnowCover*patch*(.77-.52*track));\n"
-            "return lerp(c*(1.-.36*Wetness),float3(.76,.81,.86),snow);"), -620));
+            "return lerp(c*(1.-.36*Wetness),float3(.76,.81,.86),snow);"), -620);
+        Input(Markings,TEXT("Stroke"),Stroke);
+        Input(Markings,TEXT("Control"),Control);
+        Input(Markings,TEXT("Breaks"),Breaks);
+        Input(Markings,TEXT("Survey"),Survey);
+        Data->BaseColor.Connect(0,Markings);
         auto* Film = Custom(TEXT("Rain film"), Soil + Drops + TEXT(
             "float2 p=Pcm.xy*.01; float d=length(fwidth(p));\n"
             "float pool=smoothstep(.055,.24,mottling);\n"
