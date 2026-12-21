@@ -599,6 +599,19 @@ const local = await loadNorth({ toXZ:xy, scene, land,
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
+// Landing may finish on the base model. Advance frames without priming
+// again so a missing or abandoned request still fails the near-mesh check.
+async function displayedDetail(p,spot) {
+  const end=performance.now()+8000;
+  const [far,near]=counts.get(p.key);
+  let obj=scene.getObjectByName(p.name);
+  while(far!==near && obj?.geometry.attributes.position.count===far && performance.now()<end){
+    await new Promise(resolve=>setTimeout(resolve,16));
+    local.update(spot,new Map(),collider);
+    obj=scene.getObjectByName(p.name);
+  }
+  return obj;
+}
 // A distant landing never requests the fine mesh. While that request is
 // pending, an approach must preserve the silhouette and collision boxes.
 // Turning away cancels just that detail, returning must still succeed.
@@ -642,8 +655,18 @@ const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   await load(far);
   assert(cancelled);
   await pending;
+  // Return and let the second request finish late. A stationary player
+  // must see the detailed mesh without another teleport or download.
+  let deliver;
+  globalThis.fetch=(path,opts)=>path!==detail ? originalFetch(path,opts) :
+    new Promise(resolve=>{deliver=()=>resolve(originalFetch(path,opts));});
+  const waiting=await load(p);
+  assert.equal(waiting.geometry.attributes.position.count,counts.get(p.key)[0]);
+  assert.equal(boxes.length,baseline);
   globalThis.fetch=originalFetch;
-  const high=await load(p);
+  deliver();
+  const high=await displayedDetail(p,p);
+  assert.notEqual(high,waiting);
   assert.notEqual(high,low);
   assert.equal(high.geometry.attributes.position.count,counts.get(p.key)[1]);
   assert.equal(boxes.length,baseline);
@@ -1446,7 +1469,7 @@ for(const p of heritage) {
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
-  const obj=scene.getObjectByName(p.name);
+  const obj=await displayedDetail(p,{x,z});
   assert.ok(obj?.geometry.boundingSphere.radius>1,p.key);
   assert.equal(obj.parent.name,'KP '+p.pack);
   assert.equal(obj.geometry.attributes.position.count,counts.get(p.key)[1],'Missing near detail '+p.key);
