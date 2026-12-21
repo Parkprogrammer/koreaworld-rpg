@@ -389,6 +389,25 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
     assert.equal(restore({ state, n: shopper, now: stamp + 86400000 }).done.size, 0);
   }
 
+  // A new rest schedule can move the single shopping trip as well as its anchor.
+  for (const [start, end, next, last, hour] of [[15, 16.5, 14.25, 15.75, 15.25], [12.5, 14, 10.5, 12, 12.75]]) {
+    const before = [start, end, 'errand_shop', 'home'], after = [next, last, 'errand_shop', 'shelter'];
+    const n = { ...person, planR: [[next, last, 'errand_shop', 'home']], plan: [after] };
+    for (const fx of [null, 'eat']) {
+      const prior = fresh();
+      markSlot(prior, { manifest: g.manifest }, before, hour, fx, stamp);
+      const state = { autoOrders: structuredClone(prior.orders) };
+      const back = restore({ n, state, h: hour });
+      assert.equal(back.done.has(next + 'errand_shop'), !fx, 'preserve an earlier purchase across rebakes');
+      assert.ok(!markSlot(back, {}, after, hour, 'eat', stamp), 'no repeat after the time change');
+      if (fx) assert.equal(back.orders.pending.slot, JSON.stringify(after));
+      assert.deepEqual(state.autoOrders, prior.orders, 'loading alone does not rewrite the earlier save');
+      assert.equal(restore({ n, state, now: stamp + 86400000 }).done.size, 0);
+      const two = { ...n, plan: [after, [18, 19, 'errand_shop', 'shelter']] };
+      assert.equal(restore({ n:two, state }).done.size, 0, 'do not guess between two trips');
+    }
+  }
+
   // The 45 m manual arrival fallback and paid orders share one daily slot.
   const manualArrival = fresh(), cold = { manifest: g.manifest };
   assert.ok(markSlot(manualArrival, cold, ctx.b, 12.1, null, stamp));

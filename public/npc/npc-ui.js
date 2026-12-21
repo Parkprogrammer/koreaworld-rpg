@@ -197,15 +197,28 @@ export function localStay(life, b, x, z, place) {
   if (last?.day === life.done && last.k === k && Math.hypot(last.x-x,last.z-z) <= 55) return last;
   return life.rest = {day:life.done,k,x,z,label:place || '바로 이 근처'};
 }
-function orderSlot(b, life) {
-  // 쉬는 날 장보기 자리가 집에서 역으로 옮겨져도 오늘 같은 시간에 이미 끝내거나 중단한 주문은 이어 간다.
-  const saved = life.orders;
-  if (saved && b[2] === 'errand_shop' && b[3] === 'shelter') {
-    const before = JSON.stringify([b[0], b[1], b[2], 'home']);
-    if ((saved.slots.includes(before) || saved.pending?.slot === before) &&
-        life.n.planR?.some(r => JSON.stringify(r.slice(0, 4)) === before)) return before;
-  }
-  return JSON.stringify(b.slice(0, 4));
+const orderSlot = b => JSON.stringify(b.slice(0, 4));
+// 장보기 한 번인 휴일에 시각과 장소가 함께 바뀌어도 이미 결제하거나 중단한 한 건을 이어 쓴다.
+// 저장을 불러올 때만, 대상이 분명할 때만 변환한다. 두 번 장보는 일과는 짐작해 합치지 않는다.
+function restOrder(n, saved) {
+  const shop = r => r[2] === 'errand_shop';
+  const trips = n.plan.filter(shop);
+  if (trips.length !== 1 || trips[0][3] !== 'shelter') return saved;
+  const b = trips[0], base = n.planR?.filter(shop);
+  if (base?.length !== 1 || base[0][3] !== 'home' || base[0][0] !== b[0] || base[0][1] !== b[1]) return saved;
+  const slot = orderSlot(b);
+  const previous = key => {
+    if (typeof key !== 'string') return false;
+    try {
+      const r = JSON.parse(key);
+      return Array.isArray(r) && r.length === 4 && shop(r) && r[3] === 'home' &&
+        Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[0] >= 0 && r[0] < r[1] && r[1] <= 24;
+    } catch { return false; }
+  };
+  const matches = saved.slots.filter(previous), pending = previous(saved.pending?.slot);
+  if (matches.length + Number(pending) !== 1 || saved.slots.includes(slot) || saved.pending?.slot === slot) return saved;
+  return pending ? { ...saved, pending: { ...saved.pending, slot } }
+    : { ...saved, slots: saved.slots.map(k => k === matches[0] ? slot : k) };
 }
 const orderWorld = g => g?.manifest?.worldId || 'seoulworld-rpg';
 const orderDay = now => Math.floor((now + 9 * 36e5) / 864e5);
@@ -216,13 +229,13 @@ export function resumeOrders(life, g, h, now = Date.now()) {
   if (newDay && state) delete state.autoOrders;
   if (newDay || !saved || saved.uuid !== life.n.uuid || saved.world !== orderWorld(g) || saved.day !== orderDay(now) ||
       !Number.isFinite(saved.h) || !Number.isFinite(saved.clock ?? saved.h) || (saved.clock ?? saved.h) - h > 12 || !Array.isArray(saved.slots)) return;
-  life.orders = saved;
-  for (const row of life.n.plan) if (saved.slots.includes(orderSlot(row, life))) life.done.add(row[0] + row[2]);
+  life.orders = restOrder(life.n, saved);
+  for (const row of life.n.plan) if (life.orders.slots.includes(orderSlot(row))) life.done.add(row[0] + row[2]);
 }
 // 구매와 주문 중단, 도착 완료를 같은 시민의 하루 일정에 기록한다.
 // 주문 대기 중에는 구매나 완료를 기록하지 않는다. 다른 일정의 완료가 마지막 식사 시각을 바꾸지도 않는다.
 export function markSlot(life, g, b, h, fx, now = Date.now()) {
-  const slot = orderSlot(b, life), orders = life.orders ||= {
+  const slot = orderSlot(b), orders = life.orders ||= {
     uuid: life.n.uuid, world: orderWorld(g), day: orderDay(now), h, slots: [],
   };
   if (orders.slots.includes(slot)) return false;
@@ -1106,7 +1119,7 @@ export function create(X) {
       if (missed && riding) (life.missQ ||= []).push(life.mk);
       if (missed && /^lunch_local/.test(life.k.replace(/^[\d.]+/, ''))) { if (!riding && atHomeNow(n, px, pz)) homeMeal(life); else life.mealDue = 1; } // 19차 비평: 사 먹지 못한 끼니는 집밥으로 (배고픔이 7시간 바닥에 머물지 않게)
       life.k = k; life.qk = d <= 45 && !skipping ? k : ''; // 21차 비평: 이미 그 자리에 서 있으면 '가 볼까요?'와 곧바로 '완료, 도착 (+XP)' 두 장 대신 조용히 마친다 (장소 카드에 도착 표시)
-      life.slot = orderSlot(b, life);
+      life.slot = orderSlot(b);
       // 18차 비평: 틀과 칸(일과 이름, 장소)을 따로 옮긴다. 빨리 감기 중에는 요약에만 센다
       if (ffNote({ miss: missed && !riding ? 1 : 0 }) && !skipping) ffFlush(h);
       else if (!life.done.has(k) && !life.qk) onToast?.(miss + trTpl(suggestions[b[2]] || L.now, [fmtClk(h), ak, an.label], [2]));
