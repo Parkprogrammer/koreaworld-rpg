@@ -90,6 +90,16 @@ export function concourseGuests(room,station,hall) {
   if(half>13) visitor(-6.7,7.46,.3);
   if(half>16) visitor(half-1.2,7.49,-.05);
   if(half>20) visitor(-15.25,7.41,.14);
+  if(station.hub?.style==='seoul') {
+    for(const side of [-1,1]) {
+      visitor(side*4.8,10.8,.15);
+      visitor(side*8.6,18.2,-.36);
+      visitor(side*13.3,21.6,2.9);
+      visitor(side*13.9,22,-2.4);
+      visitor(side*11.5,28.3,.07);
+      visitor(side*16.1,11,-.7);
+    }
+  }
   return visitors;
 }
 

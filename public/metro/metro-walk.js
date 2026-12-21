@@ -1,4 +1,4 @@
-import { connectHubs, hubPassage, publicDoor, railRoom } from './rail-hubs.js';
+import { connectHubs, hubPassage, publicDoor, railRoom, railDoors } from './rail-hubs.js';
 import { railNetwork, railAlignment, railLines } from './intercity.js';
 import { railEntrances } from './rail-entry.js';
 import { corridors } from './intercity-tracks.js';
@@ -36,7 +36,8 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   connectHubs(rail.stations,stations);
   const portals=railEntrances(T,scene,boxes,rail.stations,streamer,surfaceAt,stations);
   const lineInfo=id=>railLines[id] || metroLine(id);
-  const exitsOf=s=>s.regional ? s.entries.map(([,x,z,a],i)=>({s,x,z,yaw:a*PI/180,scale:1,number:i+1,secondary:i>0}))
+  const exitsOf=s=>s.hub?.style==='seoul' ? railDoors(primary(s))
+    : s.regional ? s.entries.map(([,x,z,a],i)=>({s,x,z,yaw:a*PI/180,scale:1,number:i+1,secondary:i>0}))
     : [primary(s),...(otherExits?.(s) || []).map((a,i)=>({...a,number:a.number || i+2,secondary:true}))];
   const passenger=new T.Vector3(), commuters=[];
   const seoul=createTimetable(stations,services,railGround((x,z)=>ground(x,z,railTerrain)));
@@ -151,7 +152,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       else datum=Math.max(dock.y+5.2,Math.max(...lips)+4.5)+5.1;
     }
     const direct=levelGate(exits[0]);
-    const depth=station.intercity ? (station.hub.half>12?19:14) : Math.max(13,Math.min(23,exits.length*1.55));
+    const depth=station.intercity ? station.hub.depth : Math.max(13,Math.min(23,exits.length*1.55));
     const span=direct ? 9 : 1.3+(room?.depth ?? depth);
     // Fold the stairs back on a flat landing. The hall then sits at the
     // tracks, rather than the length of two flights away from the exits.
@@ -165,7 +166,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const line=table.platforms(station,preferred).length ? preferred : table.lines(station)[0];
     const run=table.runs(table.platforms(station,line)[0])[0],deck=run.platforms[run.start];
     const path=accessPath(station,deck,exits);
-    const room=station.intercity ? railRoom(exits[0],path,surfaceAt) : concourse(exits,surfaceAt,path,deck);
+    const room=station.intercity ? railRoom(exits,path,surfaceAt) : concourse(exits,surfaceAt,path,deck);
     attachConnection(station,room,path);
     return room;
   }
@@ -506,7 +507,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       nearby.push({exit:e,d});
     }
     const railStop=portals.update(pos);
-    if(railStop) consider(primary(railStop));
+    if(railStop) for(const e of exitsOf(railStop)) consider(e);
     for (const s of main) if (abs(pos.x-s.exitX)<pad && abs(pos.z-s.exitZ)<pad) consider(primary(s));
     for (const a of extra) if (abs(pos.x-a.x)<pad && abs(pos.z-a.z)<pad)
       consider({s:a.s,number:a.e[3],pin:a.e,x:a.x,y:a.y,z:a.z,yaw:a.yw,width:exitProfile(a.s,a.e).width,scale:a.e[4]||1});
@@ -666,7 +667,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const {path,x,z,ride}=t;
     const b=path.floor(z);
     const onPlatform=z>=path.platform;
-    if(!ride && z>path.hall-10 && z<path.landing)
+    if(!ride && (t.station.hub?.style==='seoul' || z>path.hall-10) && z<path.landing)
       t.view.departures?.(timetable(t.station),now);
     const paid=t.transfer || t.barrier.ticket;
     const service=ride ? t.run : train.advertised;
@@ -763,7 +764,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const atExit=!ride && t.z-path.lip<3.15 && dz>0;
     if (atExit) d=Math.min(d,Math.max(.4,(4.38*t.exit.scale-t.z+path.lip)/dz));
     const vz=t.z+dz*d;
-    t.view.layers(path,z,!!ride);
+    t.view.layers(path,z,!!ride,0,t.x);
     if (t.view.other) {
       const other=t.view.other, across=trainAtPlatform(other.runs,now);
       const r=across.run;
@@ -794,7 +795,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     t.view.interior((ride && ride.speed>0?'다음 역  ':'이번 역  ')+focus.labelName,info,
       interact()?.metroHour?.() ?? 12,crowdAge,train.closed,t.run,t.shown);
     t.outdoor=ride ? ride.outdoor : (at.openAir && z>path.platform-4) ||
-      (t.room.up && z>path.hall-8 && z<path.landing+2);
+      (t.room.up && (t.station.hub?.style==='seoul' || z>path.hall-8) && z<path.landing+2);
     t.trainAge=train.age;
     t.trainSpeed=ride ? ride.speed : Math.min(83,Math.max(-train.age,train.age-DWELL,0)*15);
     t.closedNow=!!train.closed;

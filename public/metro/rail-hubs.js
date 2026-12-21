@@ -5,7 +5,9 @@ import { shift, passage, measure } from './metro-rail.js';
 // name match (e.g. the two Yangpyeongs). See docs/metro-platforms/intercity.md.
 // [front X, front Z, degrees, urban ID, hall rise, architectural family]
 const fronts=[
-  [49,-73,-90,'seoul-stn',5.1,'truss'], // 서울
+  // East face of seoul-station.glb, local Z 100 to 140. The detector
+  // precedes the collision plane by half a metre. The hall is over the tracks.
+  [46.73,-26.79,-90,'seoul-stn',11.86,'seoul'],
   [-17,-71,67,'osm-2847440772',0,'vault'], // 광명
   [1,84,3,'osm-1278980438',5.1,'arch'], // 천안아산 / 아산
   [-86,186,180,null,5.1,'arch'], // 오송
@@ -66,19 +68,31 @@ export function hubPlan(i,x,z) {
   const [dx,dz,angle,metroId,rise=0,style='local']=fronts[i];
   const [ax,az]=axes[i] || [0,0];
   return {front:{x:x+dx,z:z+dz,yaw:angle*Math.PI/180},metroId,rise,style,
-    x:x+ax,z:z+az,half:style==='local'?12:style==='mall'?20:17};
+    x:x+ax,z:z+az,half:style==='seoul'?40:style==='local'?12:style==='mall'?20:17,
+    depth:style==='seoul'?30:style==='local'?14:19};
 }
 
-export function railRoom(exit,path,surfaceAt) {
+// Keep the centre bay first for arrivals and map navigation.
+export const seoulBays=[0,-10,10,-20,20];
+export function railDoors(exit) {
+  return seoulBays.map((x,i)=>({...exit,...shift(exit,x,0),number:i+1,secondary:i>0}));
+}
+export const lobbyLength=rise=>rise ? 8+Math.abs(rise)*2.35 : 5;
+
+export function railRoom(exits,path,surfaceAt) {
+  const exit=exits[0];
   const lip=shift(exit,0,-2.6);
   lip.y=exit.y ?? surfaceAt(exit.x,exit.z);
   const {half,rise}=exit.s.hub;
   const up=rise>=0, depth=path.gate-path.hall-1.3;
-  const length=rise ? 8+Math.abs(rise)*2.35 : 5;
+  const length=lobbyLength(rise);
   const origin=shift(lip,0,length-path.hall);
   origin.y=path.datum;
-  const door={exit,lip,up,x:0,z:path.hall,side:0,slope:Math.sign(rise)};
-  return {origin,half,depth,up,mouths:[door],terminal:true};
+  const mouths=exits.map((e,i)=>{
+    const x=seoulBays[i];
+    return {exit:e,lip:shift(lip,x,0),up,x,z:path.hall,side:0,slope:Math.sign(rise)};
+  });
+  return {origin,half,depth,up,mouths,terminal:true};
 }
 
 // A short vestibule, then straight stair flights with level landings.

@@ -1,3 +1,4 @@
+import { buildSeoul } from './seoul-terminal.js';
 import { furnishTerminal, platformNumber } from './rail-terminal.js';
 import { createArchitecture } from './metro-architecture.js';
 import { buildScreen } from './metro-screen.js';
@@ -168,11 +169,14 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   // Keep the hall open right up to the fare line. All fixtures are
   // recessed behind the walking zone or in the piers between stairs.
   const maps=[];
+  const atrium=station.hub?.style==='seoul';
+  const eastHall=atrium ? buildSeoul(T,boxes,root,station,true,hall) : null;
   const {mouths,half,connection}=path.room;
   const back=gate-1.3, span=back-hall, mid=hall+span/2, bay=back-.19;
   const stone=0xbebaab, trim=0x46515b;
-  shell.push([half*2,.25,span,0,H-.125,mid,floor],[half*2,.18,span,0,H+3.73,mid,0x68747c]);
-  for(let z=hall+.16;z<back;z+=.32)
+  shell.push([half*2,.25,span,0,H-.125,mid,floor]);
+  if(!atrium) shell.push([half*2,.18,span,0,H+3.73,mid,0x68747c]);
+  if(!atrium) for(let z=hall+.16;z<back;z+=.32)
     shell.push([half*2,.085,.073,0,H+3.59,z,0x53606a]);
   for(const side of [-1,1]) {
     const far=half-4.55;
@@ -196,21 +200,21 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       const stops=face(root,'route',3,.63,u,H+1.56,bay-.077,Math.PI);
       maps.push(stops);
     }
-    for(const dz of [-2.1,2.1]) {
+    if(!atrium) for(const dz of [-2.1,2.1]) {
       const z=mid+dz+side*.21;
       shell.push([half*2,.09,.21,0,H+3.47,z,trim]);
       lights.push([half*2-.16,.032,.145,0,H+3.405,z,white]);
     }
   }
   // Ceiling ribs and lights point from each bay towards the fare bank.
-  for(let x=0;x<half-.1;x+=4.4) for(const u of x?[-x,x]:[0]) {
+  if(!atrium) for(let x=0;x<half-.1;x+=4.4) for(const u of x?[-x,x]:[0]) {
     shell.push([.23,.12,span,u,H+3.52,mid,ink]);
     for(let j=0;j<3;j++) lights.push([.138,.03,2.48,u,H+3.44,mid+(j-1)*2.81,white]);
   }
   // Three walls of the same public rectangle. Coordinates on the two
   // short ends run along Z, not along the fare bank.
   const exits=[];
-  for(const side of [-1,0,1]) {
+  for(const side of atrium?[-1,1]:[-1,0,1]) {
     const extent=side?span/2:half;
     const wall=new T.Group();
     wall.position.set(side*half,H,side?mid:hall);
@@ -277,7 +281,8 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   tactile(0,H,mid,half*2-.3,false);
   tactile(0,H,(mid+back)/2,back-mid,true);
-  for(let u=9;u<half-4;u+=12) for(const side of [-1,1]) {
+  if(atrium) for(const m of mouths) tactile(m.x,H,(mid+hall)/2,mid-hall,true);
+  if(!atrium) for(let u=9;u<half-4;u+=12) for(const side of [-1,1]) {
     const x=side*u;
     for(const z of [hall+1.15,back-1.23]) {
       shell.push([.61,3.6,.65,x,H+1.8,z,stone],[.65,.19,.69,x,H+.095,z,trim],
@@ -560,7 +565,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       part.material.dispose();
     }
     approach=outer=null;
-    if(!route) return;
+    if(!route || atrium) return;
     const split=splitAtLanding(route);
     approach=corridorPart(route,split,route.points.length-2);
     outer=corridorPart(route,0,split);
@@ -585,7 +590,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     pair(p) {
       if(!p.island) wall.visible=daylight.visible=false;
     },
-    hasEntrance() {return !!outer;},
+    hasEntrance() {return atrium || !!outer;},
     destination(number) {exitNumber=number;exitSign.paint(number);lastStop=null;},
     rear(text) {
       for(const marker of islandSigns) {
@@ -597,7 +602,14 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       for(const stairs of branchStairs) stairs.userData.active=portal===stairs.userData.portal;
       for (const m of previews.children) m.visible=m.userData.portal!==portal;
     },
-    layers(path,z,riding,transferDistance=0) {
+    layers(path,z,riding,transferDistance=0,x=0) {
+      if(eastHall && !riding) {
+        const {mouth,lip,hall,route}=path;
+        const distance=z<hall ? route.at(z-lip).x : path.room.origin.x;
+        // All five approaches face due west. Door movement follows the
+        // horizontal distance even when the character is climbing.
+        eastHall.slide(x+mouth.x,mouth.lip.x-distance);
+      }
       // The platform view includes partial stairs behind every doorway.
       // They end inside the active gallery on tightly folded routes.
       for(const stairs of branchStairs) stairs.visible=!stairs.userData.active && !riding &&
@@ -677,6 +689,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       train.rotation.y=pose.axis?.yaw ?? pose.yaw;
     },
     dispose() {
+      eastHall?.dispose();
       clearEnds();
       if (this.other) {
         this.other.scene.add(this.other.train,this.other.platformRoom);
@@ -689,7 +702,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       shadows.dispose();
       coach.dispose();
       tunnels.dispose();
-      scene.traverse(o=>{ if(o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); if(o.material.map)o.material.dispose(); } });
+      scene.traverse(o=>{ if(o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); if(o.material.map || atrium)o.material.dispose(); } });
       standard.dispose(); lit.dispose(); lamps.dispose(); glass.dispose();
     }
   };

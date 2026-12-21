@@ -5,7 +5,7 @@ const paper='#eef0e9', ink='#20262a', yellow='#ffc932';
 const grey='#394349';
 export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
   const canvas=document.createElement('canvas');
-  const density=['speed','cabRoute','caution','boarding'].includes(kind)?768:320;
+  const density=kind==='banner'?102:['speed','cabRoute','caution','boarding'].includes(kind)?768:320;
   canvas.width=Math.min(1536,Math.round(w*density));
   canvas.height=Math.round(canvas.width*h/w);
   const c=canvas.getContext('2d'), W=canvas.width,H=canvas.height;
@@ -75,7 +75,21 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
     previous={main,sub,line,code};
     const col=line?.color || grey;
     c.clearRect(0,0,W,H);
-    if(kind==='departures') {
+    if(kind==='banner') {
+      // A skyline cut from layered mountain silhouettes, below the title.
+      box(0,0,1,1,col);
+      text(main,.5,.183,.85,.122,paper,800);
+      text(sub,.5,.29,.88,.051,paper);
+      disc(.7,.564,.105,'#edac61');
+      for(let j=0;j<3;j++) {
+        c.fillStyle=['#92bfc1','#4e909a','#183c56'][j];
+        c.beginPath();c.moveTo(0,H);
+        for(let i=0;i<=15;i++) c.lineTo(W*i/15,H*(.66+j*.105+.042*Math.cos(.7*i+j*3)+.012*Math.sin(i*17)));
+        c.lineTo(W,H);c.closePath();c.fill();
+      }
+      box(.314,.435,.014,.24,paper);box(.29,.51,.062,.038,paper);
+      box(.307,.54,.028,.135,paper);
+    } else if(kind==='departures') {
       frame('#0c1b26');
       box(.01,.022,.98,.136,'#14517d');
       for(const [i,heading] of ['열차','행선지','타는 곳','도착'].entries())

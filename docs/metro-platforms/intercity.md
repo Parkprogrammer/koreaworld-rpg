@@ -1,6 +1,6 @@
 # 일반철도와 고속철도 / Intercity rail
 
-서울역 앞 파란 KTX 입구, 수서역 앞 보라색 SRT 입구, 영등포역 앞 붉은 무궁화호 입구에서 시작할 수 있습니다.
+서울역 동쪽 광장에 있는 유리 자동문, 수서역 앞 보라색 SRT 입구, 영등포역 앞 붉은 무궁화호 입구에서 시작할 수 있습니다.
 개찰구를 지나 방면을 확인하고 정차한 열차의 열린 문으로 걸어 들어갑니다. 노선도는 정차 순서를 확인하는 용도입니다.
 다음 역에서 내리려면 객실에서 열린 문 쪽으로 걷습니다. 계속 타고 있으면 종점에서 자동으로 내립니다.
 
@@ -17,9 +17,9 @@ The nine patterns run both ways with 10 second stops, a base interval of 24 seco
 
 ## 역사와 연결 통로 / Station halls and connections
 
-정문 자동문으로 걸어 들어가면 대합실이 나옵니다. 출발 안내판은 게임 시각에 맞춰 도착이 가까운 열차를 최대 6개까지 표시합니다. 번호는 노선과 운행 방향에 따라 부여한 게임 내 승강장 번호입니다. 매표소와 편의점은 배경이며 승차권은 개찰구에서 자동으로 결제합니다.
+서울역은 동쪽 광장의 다섯 출입구 중 어디로 들어가든 계단을 오르면 같은 맞이방에 도착합니다. 나머지 62개 역에서도 유리문 너머로 보이는 노란 점자블록을 따라 들어가면 됩니다. 출발 안내판은 게임 시각에 맞춰 도착이 가까운 열차를 최대 6개까지 표시합니다. 번호는 노선과 운행 방향에 따라 부여한 게임 내 승강장 번호입니다. 매표소와 편의점은 배경이며 승차권은 개찰구에서 자동으로 결제합니다.
 
-The automatic front doors lead to a concourse. Its board lists up to six upcoming departures using the game clock. Platform numbers are assigned by line and direction in the game. Counters and shops are scenery. Payment is automatic at the readers.
+All five doors on the east plaza of Seoul Station lead up to the same public hall. At the other 62 stations, follow the yellow tactile strip through the glass doors. Its board lists up to six upcoming departures using the game clock. Platform numbers are assigned by line and direction in the game. Counters and shops are scenery. Payment is automatic at the readers.
 
 - 수도권 15곳은 서울, 용산, 영등포, 수원, 청량리, 양평, 광명, 수서, 동탄, 평택지제, 오산, 평택, 성환, 천안, 천안아산(아산)입니다. The 15 capital network links include the walk between Cheonan Asan and Asan.
 - 지역 도시철도 7곳은 대전, 동대구, 대구, 부산, 구포, 사상, 광주송정입니다. The seven regional links serve Daejeon, Dongdaegu, Daegu, Busan, Gupo, Sasang and Gwangju Songjeong.
@@ -28,6 +28,7 @@ The automatic front doors lead to a concourse. Its board lists up to six upcomin
 ### 참고한 사진과 안내도 / Photo and layout references
 
 - [국가철도공단 고속철도역사](https://www.kr.or.kr/sub/info.do?m=05090101) 광명, 대전, 오송 등 역사 유리면과 지붕 형태. Glazing, arches and roof profiles.
+- [서울역 광장 정면](https://commons.wikimedia.org/wiki/File:Seoul_Station_Main_Entrance.jpg), [출입구와 캐노피](https://cauexchange.wordpress.com/2018/11/20/ktx-train/) 유리 입면과 기존 모델의 기둥 간격을 기준으로 구성했습니다. 계단 높이와 내부 치수는 게임용 추정치입니다. The east facade follows the existing model bays. Stair and hall dimensions are estimates.
 - [서울역 맞이방](https://commons.wikimedia.org/wiki/File:Seoul-station-concourse.jpg), [용산역](https://www.filmkorea.or.kr/location/location_view.jsp?id=10130) 철골, 매표 창구, 상가와 대기석. Exposed steel, ticket windows, shops and seating.
 - [부산역 지하연결통로](https://beplatform.or.kr/beplatform/index.php?pCode=facpassage) 광장 아래 보행 연결과 양쪽 유도 색상. Underpass layout and wall bands.
 - [수서역](https://encykorea.aks.ac.kr/Article/E0081092), [동탄역](https://www.srail.or.kr/cms/archive.do?pageId=TK0403010200) 지하 대합실과 환승층을 압축했습니다. Underground approaches with shortened flights.

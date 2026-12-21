@@ -892,6 +892,27 @@ try {
   }
   console.log('[PASS] public concourse round trips and admission',passages);
 
+  const seoul=system.rail.stations[0];
+  const beforeDoors=entries;
+  for(const offset of [-20,-10,0,10,20]) {
+    st.pos.set(seoul.exitX+2.48,0,seoul.exitZ+offset);
+    velVec.set(-2,0,0);
+    system.refreshHeights(st.pos);
+    system.update(.05,st.pos);
+    const t=st.metro;
+    assert.equal(t?.path.mouth.x,offset);
+    assert.equal(t.room.mouths.length,5);
+    assert.ok(t.view.root.getObjectByName('seoul-east-concourse'));
+    forward(Math.ceil((t.path.hall+.2-t.z)*4));
+    assert.ok(Math.abs(t.x-offset)<.5 && t.z>=t.path.hall);
+    assert.ok(Math.abs(st.pos.y-t.path.mouth.lip.y-seoul.hub.rise)<.01);
+    st.camYaw=t.yaw;
+    forward(190);
+    assert.ok(!st.metro && Math.abs(st.pos.z-seoul.exitZ-offset)<.55);
+    assert.equal(entries,beforeDoors);
+  }
+  console.log('[PASS] five glazed Seoul Station doors share one unpaid hall');
+
   let intercityTrips=0;
   assert.equal(system.rail.stations.length,63);
   for(const s of system.rail.stations) {
@@ -904,6 +925,12 @@ try {
     system.update(.05,st.pos);
     assert.equal(st.metro?.station.id,s.id,s.name);
     const t=st.metro;
+    const doors=scene.getObjectByName('rail-entrance').getObjectsByProperty('name','rail-sliding-door');
+    assert.equal(doors.length,s.name==='서울'?10:2,s.name);
+    for(const door of doors) {
+      const {material}=door.children[0];
+      assert.ok(material.transparent && !material.depthWrite && material.opacity<.4,s.name);
+    }
     assert.equal(t.path.branches.length,s.lines.length-1,s.name);
     const count=entries;
     if(s.name==='서울') {

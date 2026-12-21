@@ -1,3 +1,5 @@
+import { glassDoors, vestibule } from './rail-glass.js';
+import { openSeoulFacade, buildSeoul } from './seoul-terminal.js';
 import { railLines } from './intercity.js';
 import { makePlate } from './metro-signs.js';
 import { shift } from './metro-rail.js';
@@ -6,16 +8,18 @@ import { shift } from './metro-rail.js';
 // automatic doors of the wind lobby, 2.6 m before the building collider.
 export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
   const collider=streamer?.collider;
-  let active,root,leaves;
+  let active,root,moveDoors,facade;
   function dispose() {
     if(!root) return;
+    facade?.restore();
+    facade=null;
     root.removeFromParent();
     root.traverse(o=>{
       o.geometry?.dispose();
       o.material?.map?.dispose();
       o.material?.dispose();
     });
-    active=root=leaves=null;
+    active=root=moveDoors=null;
   }
   function clear(p,half) {
     const y=surfaceAt(p.x,p.z);
@@ -60,23 +64,25 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
     scene.add(root);
     const line=railLines[s.lines[0]],colour=parseInt(line.color.slice(1),16);
     const {style}=s.hub,local=style==='local';
+    if(style==='seoul') {
+      moveDoors=buildSeoul(T,boxes,root,s,false).slide;
+      facade=openSeoulFacade(scene);
+      return;
+    }
     const w=local?8.4:13.6,trim=style==='timber'?0x774532:0x465766;
     const rim=style==='srt'?0x6b3159:style==='bridge'?0x973f37:0xc2cbd1;
     const lights=[],panes=[];
     const body=[[w,.32,5.3,0,4.12,-1.46,trim],[w,.19,5.31,0,4.33,-1.46,rim],
       [w,.94,.19,0,3.51,-2.78,colour],[w,.055,.21,0,3.03,-2.78,0xfaca4b],
       [w,.23,4.7,0,-.115,-1.32,0x949b9d],[3.4,.028,.31,0,.021,-2.64,0xefbd33],
-      [.39,.038,4.6,0,.02,-4.94,0xe8b139],[3.25,3,.07,0,1.49,.26,0x1b2937]];
-    body.push([2.69,.13,.07,0,2.68,-.38,rim]);
+      [.39,.038,4.6,0,.02,-4.94,0xe8b139]];
+    vestibule(T,root,body,lights,w,s,line);
     for(const k of [-1,1]) {
       const side=w/2-1.52,mid=k*(1.52+side/2);
       panes.push([side,3,.064,mid,1.5,-2.62,0x6894ae]);
       lights.push([.12,.027,2.84,k*.94,2.97,-1.23,0xfff1da],
         [w/2-.88,.054,.095,k*w/4,3.94,-3.95,0xf4fcff]);
-      body.push([side,3,.13,mid,1.48,-.34,0x304051],
-        [side,.88,.19,mid,1.5,-.44,0x748795],
-        [.11,2.86,.09,k*1.37,1.43,-.38,0xa8afb4],
-        [side,.41,.19,mid,.21,-2.62,trim],
+      body.push([side,.41,.19,mid,.21,-2.62,trim],
         [side,.06,.2,mid,1.23,-2.62,0xdce6eb],[.24,4.2,3.9,k*(w/2-.12),2,-.81,rim],
         [.22,3.05,2.94,k*1.59,1.5,-1.22,trim],[.19,3.94,.19,k*(w/2-.42),1.96,-3.64,trim],
         [w/2-.81,.058,.21,k*w/4,3.93,-3.28,0xfff5dd]);
@@ -109,15 +115,8 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
     root.add(new T.Mesh(boxes(body),new T.MeshStandardMaterial({vertexColors:true,roughness:.49})),
       new T.Mesh(boxes(lights),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})),
       new T.Mesh(boxes(panes),new T.MeshStandardMaterial({vertexColors:true,roughness:.22,
-        transparent:true,opacity:.62,depthWrite:false})));
-    leaves=[-1,1].map(k=>{
-      const door=new T.Mesh(boxes([[1.5,2.98,.06,0,1.5,0,0x375970],
-        [1.51,.15,.08,0,1.18,0,0xe6eae8],[.065,3,.11,-k*.72,1.5,0,trim],
-        [1.52,.16,.09,0,.09,0,trim]]),new T.MeshStandardMaterial({vertexColors:true}));
-      door.position.set(k*.76,0,-2.75);
-      root.add(door);
-      return door;
-    });
+        transparent:true,opacity:.26,depthWrite:false})));
+    moveDoors=glassDoors(T,boxes,root,[0],-2.75);
     const names=s.lines.map(id=>railLines[id].brand).map(b=>b==='mugunghwa'?'무궁화호':b.toUpperCase());
     makePlate(T,root,'rail-entry',Math.min(w-1,7.5),.89,0,3.51,-2.89,Math.PI)
       .paint(s.name+'역',[...new Set(names)].join(' / '),line);
@@ -125,13 +124,13 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
   function prepare(s) {
     const version=scene.userData.railNear?.version || 0;
     const {x,z}=s.hub.front;
-    if(s.trackVersion!==version && (!streamer?.isChunkLoaded ||
+    if(s.hub.style!=='seoul' && s.trackVersion!==version && (!streamer?.isChunkLoaded ||
         streamer.isChunkLoaded(Math.floor(x/500),Math.floor(z/500))) &&
         (!collider?.roadReady || collider.roadReady(x,z,30))) {
       locate(s);
       s.trackVersion=version;
     }
-    s.y=surfaceAt(s.exitX,s.exitZ);
+    s.y=s.hub.style==='seoul' ? surfaceAt(s.exitX+2.6,s.exitZ)+.035 : surfaceAt(s.exitX,s.exitZ);
   }
   function update(pos) {
     const s=stations.find(s=>Math.abs(s.exitX-pos.x)<480 && Math.abs(s.exitZ-pos.z)<480);
@@ -140,11 +139,9 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
     prepare(s);
     root.position.set(s.exitX,s.y,s.exitZ);
     root.rotation.y=s.exitYaw;
-    const door=shift({x:s.exitX,z:s.exitZ,yaw:s.exitYaw},0,-2.6);
-    const d=Math.hypot(pos.x-door.x,pos.z-door.z);
-    const gap=.76+Math.min(1,Math.max(0,(4.4-d)/2.6))*1.47;
-    leaves[0].position.x=-gap;
-    leaves[1].position.x=gap;
+    const dx=pos.x-s.exitX,dz=pos.z-s.exitZ,sin=Math.sin(s.exitYaw),cos=Math.cos(s.exitYaw);
+    moveDoors(dx*cos-dz*sin,dx*sin+dz*cos+(facade?2.6:0));
+    facade?.update();
     return s;
   }
   return {update,prepare,dispose,get active(){return active;}};
