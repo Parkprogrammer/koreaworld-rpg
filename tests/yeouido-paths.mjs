@@ -51,3 +51,31 @@ await self.onmessage({data:{type:'build',id:3,key:'-12_7',lod:'near',
   buffer:read('c_-12_7.bin'),demBuf:read('height_-6_3.bin')}});
 const marinaId=marina.buildings.findIndex(({pts:p})=>Math.hypot(p[0]+5863.3,p[1]-3529.8)<.1);
 assert(marinaId>=0 && last.archVeto.includes(marinaId),'duplicate Seoul Marina');
+
+// Neighbouring chunks used to draw an automatic footway 24 cm above
+// these HD Map zebra centres. The survey layer paints at 16.2 cm.
+import {heightAt} from '../scripts/bake-props.mjs';
+const samples=[[-4015.9,4402.6],[-4018.5,4406.1],[-3992.8,4408.9],[-3995,4407.3]];
+let hits=0;
+for(const tx of [-9,-8])for(const tz of [8,9]){
+  const key=tx+'_'+tz;
+  await self.onmessage({data:{type:'build',id:4,key,lod:'near',buffer:read('c_'+key+'.bin'),
+    demBuf:read('height_'+Math.floor(tx/2)+'_4.bin')}});
+  assert.equal(last.type,'built',last.message);
+  const {pos,idx}=last.road;
+  for(let i=0;i<idx.length;i+=3){
+    const a=3*idx[i],b=3*idx[i+1],c=3*idx[i+2];
+    const u=pos[b]-pos[a],v=pos[b+2]-pos[a+2],r=pos[c]-pos[a],s=pos[c+2]-pos[a+2];
+    const det=u*s-r*v;
+    if(Math.abs(det)<1e-6)continue;
+    for(const [x,z] of samples){
+      const m=((x-pos[a])*s-(z-pos[a+2])*r)/det,n=((z-pos[a+2])*u-(x-pos[a])*v)/det;
+      if(m<0||n<0||m+n>1)continue;
+      const y=pos[a+1]*(1-m-n)+pos[b+1]*m+pos[c+1]*n;
+      assert(y-heightAt(x,z)<.16,'station crossing occluded by '+key);
+      hits++;
+    }
+  }
+}
+assert(hits>0);
+console.log('[PASS] Yeouinaru crossing clearance');

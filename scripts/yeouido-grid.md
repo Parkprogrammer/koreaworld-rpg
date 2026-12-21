@@ -2,7 +2,7 @@
 
 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 [공원 경계](https://www.openstreetmap.org/relation/7550666)와 주변 도형을 게임 좌표로 옮겼다. 변환된 지도 데이터는 ODbL 1.0을 따른다. 경계 안쪽의 시가지 구멍을 제외하고 바깥 70m까지 겹치는 격자를 포함했다. 서울시 안내도와 출구 안내는 [공원 소개](https://hangang.seoul.go.kr/www/contents/669.do?mid=473) 및 [오시는 길](https://hangang.seoul.go.kr/www/contents/671.do?mid=476)을 참고했다.
 
-셀마다 X, Z 인덱스, 10m 간격 높이 36개, 도형, 시설점, 난간, 공원 면적(㎡)을 저장한다. 높이와 셀 안쪽 위치의 단위는 cm다. 도형의 처음 두 값은 분류와 OSM 참조 번호다. 참조 0은 추정한 시설이다. 참조 번호가 있는 길도 너비나 도색은 추정이 들어간다. 좌표 기준은 게임의 manifest.json과 같다. 표시할 때만 5×5개의 셀을 묶는다. 이 레이어는 시각화용이다. 차량 경로와 지하철 진입 처리, 충돌 및 고가도로 물리는 기존 게임 데이터를 사용한다.
+셀마다 X, Z 인덱스, 10m 간격 높이 36개, 도형, 시설점, 난간, 공원 면적(㎡)을 저장한다. 높이와 셀 안쪽 위치의 단위는 cm다. 도형의 처음 두 값은 분류와 OSM 참조 번호다. 참조 0은 OSM 번호가 없는 자료이며 국토지리정보원 자료와 추정 배치를 포함한다. 참조 번호가 있는 길도 너비나 도색은 추정이 들어간다. 좌표 기준은 게임의 manifest.json과 같다. 표시할 때만 5×5개의 셀을 묶는다. 도형과 시설은 시각화용이다. 지면 높이는 게임의 HDEM과 공유한다. 차량 경로와 지하철 진입 처리, 충돌 및 고가도로 물리는 기존 게임 데이터를 사용한다.
 
 ## 거리뷰 표본
 
@@ -37,6 +37,16 @@ Meta and World Resources Institute (WRI) 2026. [Version 2 High Resolution Canopy
 
 수변 두 곳의 계단석과 마포대교 주변 쉼터, 자전거길 가장자리, 계단 손잡이, 수변 난간, 여의서로 도색을 보완했다. 지도 선형과 지형에 맞춰 주변 칸으로 이어지는 시설도 반영했다. 시설의 길이, 간격과 개수는 추정값이다.
 
+## 국토지리정보원 도엽과 정밀도로지도
+
+공원과 70m 주변 경계에 걸치는 1,209칸을 처리했다. [도엽 목록](yeouido-sheets.json)에는 1:1,000 수치지도 2.0 SHP 33개 압축 파일의 도엽번호와 SHA-256을 기록했다. EPSG 5186에서 경위도로 변환한 뒤 게임 좌표로 투영했다. 제작년도가 개별적으로 확인되지 않은 도엽도 있다. [서울시 경사도](https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do) 중 2023년 기준 1:5,000 표고점은 EPSG 5174에서 변환했다. [국토지리정보원 정밀도로지도](../docs/NGII-HDMAP-GUIDE.md)는 브이월드 WFS에서 받은 [저장소 배포본](../public/data/hd/sources.json) 6개 타일을 썼다. 원본은 국토지리정보원, 브이월드 및 서울특별시에서 제공했다.
+
+* 도엽의 표고점과 등고선을 사용해 10m 지면 격자의 공유 정점 12,497개를 보정했다. 수면은 게임 높이 3.55m를 유지하고 E003 수면 경계로 주변 경사를 조절했다. 기존 고정 시설과 탑승 동선, 경계부는 변경을 줄였고 정점별 최대 보정량은 3m다. 계단 단차와 난간은 렌더링용이며 보행은 삼각 보간한 지형을 따른다.
+* 서울 표고점 360개 중 높이와 위치가 가까운 194개를 보조 입력으로 사용했다. 나머지 166개에서 평균 절대 높이 차이는 2.96m에서 2.58m로 줄었다. 이 표본은 근접 조건에서 탈락한 자료이므로 전 구간의 측량 정확도로 해석할 수 없다.
+* A001 차도, A003 보도 및 자전거도로, A014 정류장, C022 조명, C039 계단·스탠드, C043 주차장, C046 출입구, C049 신호기, C053 도로 방호시설, D003 수목, F004 옹벽과 석축을 반영했다. 기존 CHMv2 수목과 도로, 보행 경로 등과 중복되는 일부 후보는 생략했다. 구조물 높이, 계단 단수, 펜스 간격과 색은 추정이다. 넓은 계단이 있는 셀의 여덟 번째 필드는 도형 인덱스별 단 진행 방향이다.
+* 정밀도로지도에서 격자에 시작점 또는 중심점이 들어온 차로 5,234선분, 차선 3,921선분, 횡단보도 207도형을 식별했다. 서로 붙은 횡단보도 도형도 따로 집계했다. 횡단보도 방향과 반폭으로 도색·점자블록을 만들고 차로 및 신호기와 보행 시설을 대조했다. 본편 차선 렌더링과 차량 경로는 기존 시스템을 유지한다. 단독 뷰어는 교량과 지하차도 등 일부 구간을 제외한 차선 및 정지선 3,552선분을 그린다.
+* [카카오맵 2026년 3월](https://map.kakao.com/?panoid=1208167825&pan=133.7&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW&urlX=485123.0&urlY=1118691.0)에서 역 앞 유리 지붕과 보행로를, [네이버 2024년 4월](https://map.naver.com/p/?c=15.00,0,0,0,adh&p=2qvsdjLuwLV-8aDimDgiGg,154,10,80,Float)에서 자전거길 분리봉과 파란 안내판을 대조했다. [사진 검색](https://www.google.com/search?q=여의도+한강공원&udm=2)에 표시된 강변 관람석, 잔디, 수변광장 이미지는 시각 참고용이다. 검색 결과에는 중복, 행사 및 다른 장소도 포함됐다.
+
 ## 다시 만들기
 
 저장소 루트에서 Python 3.10 이상, Shapely 2.1, Rasterio, NumPy, SciPy와 Node.js를 사용한다. 입력 폴더에 OSM API의 relation/7550666/full.json을 boundary.json으로 저장한다. bake-yeouido-grid.py의 bounds에 적힌 각 범위를 map.json?bbox=로 받아 해당 이름에 .json을 붙여 저장한다. 원본의 변경에 따라 셀 수와 도형이 달라질 수 있다. 먼저 기존 물빛광장 데이터와 여의도 지형, 도로 청크가 있어야 한다.
@@ -44,6 +54,12 @@ Meta and World Resources Institute (WRI) 2026. [Version 2 High Resolution Canopy
 ```sh
 node scripts/yeouido-grid-input.mjs input/gridraw.json
 python scripts/yeouido-canopy.py input
-python scripts/bake-yeouido-grid.py input public/hanriver/yeouido-grid-data.js
+python scripts/bake-yeouido-grid.py input input/base.js
+python scripts/extract-yeouido-ngii.py MAP input/topography.json
+python scripts/check-yeouido-seoul.py "서울시 경사도.zip" input/check.json
+python scripts/yeouido_ngii.py input/base.js input/topography.json input/check.json input
 node tests/yeouido-grid.mjs
+node tests/yeouido-paths.mjs
 ```
+
+정밀 보정 단계에는 pyproj, pyshp도 사용한다. MAP은 수치지형도 ZIP 폴더로 바꾼다. 원래 지형과 도형을 기준으로 한 번만 보정한다. 동일한 입력으로 재현할 때는 b6363656의 public/hanriver/yeouido-grid-data.js를 input/base.js로 복사하고 그 버전의 원본 높이 타일, 배치 파일과 HD 타일을 사용한다. 이 경우 위 명령 중 extract-yeouido-ngii.py부터 실행한다. 도엽 파일이 달라지면 목록을 검토한 후 갱신한다. survey15.csv의 도엽 도형 개수는 잘린 도형당 대표점 한 곳을 기준으로 하며 셀 경계의 높이 표본은 인접 칸에도 집계한다.

@@ -8,8 +8,8 @@ export function tileHeight(h,x,z){
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+6]*v:
     h[n+7]*(u+v-1)+h[n+1]*(1-v)+h[n+6]*(1-u))/100;
 }
-const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344];
-const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084];
+const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344,0xbab5aa,0x98958f,0x666969,0xeee6d9,0xbeb9ac,0xbeb6a4,0x666969,0xf9f9eb,0xe9b73e,0x66676a,0xb8b5aa];
+const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084,.074,.075,.09,.102,.105,.099,.041,.162,.176,.046,.139];
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
@@ -21,8 +21,34 @@ function cut(ring,dist){
   }
   return out;
 }
-function paving(T,g,[tx,tz,h,polys]){
-  for(const [kind,,...loops] of polys){
+// Intersect each terrain triangle with survey-aligned bands, including the riser.
+// Only the footprint is surveyed. Tread heights and nosings are illustrative.
+function terraces(T,g,poly,h,tx,tz,kind,axis){
+  const stand=kind===32;
+  const step=axis?(stand?.92:.42):(stand?.265:.145);
+  const base=p=>tileHeight(h,p.x,p.y);
+  const y=axis?p=>(tx*50+p.x)*axis[0]+(tz*50+p.y)*axis[1]:base;
+  const heights=poly.map(y);
+  const slope=stand?.232:.245;
+  const world=(p,b)=>[tx*50+p.x,axis?base(p)+.085+(b-y(p))*slope:b+.083,tz*50+p.y];
+  const last=Math.floor(Math.max(...heights)/step);
+  for(let i=Math.floor(Math.min(...heights)/step);i<=last;i++){
+    const a=i*step,b=a+step;
+    const tread=cut(cut(poly,p=>y(p)-a),p=>b-y(p));
+    if(tread.length<3||Math.abs(T.ShapeUtils.area(tread))<.00001)continue;
+    const top=b;
+    g.face(tread.map(p=>world(p,top)),i%2?colors[kind]:kind===32?0xcac4b8:0xc7c3b9);
+    for(let j=0;j<tread.length;j++){
+      const p=tread[j],q=tread[(j+1)%tread.length];
+      if(Math.abs(y(p)-a)>.00001||Math.abs(y(q)-a)>.00001)continue;
+      const wall=(u,v,col)=>g.face([world(p,u),world(q,u),world(q,v),world(p,v)],col);
+      wall(top-step,top-.024,0x767269);
+      wall(top-.024,top,0xe2ddcc);
+    }
+  }
+}
+function paving(T,g,[tx,tz,h,polys,,,,axes]){
+  for(const [index,[kind,,...loops]] of polys.entries()){
     const rings=loops.map(coords=>{
       const pts=[];
       for(let i=0;i<coords.length;i+=2)pts.push(new T.Vector2(coords[i]/100,coords[i+1]/100));
@@ -42,6 +68,7 @@ function paving(T,g,[tx,tz,h,polys]){
           for(const sign of [-1,1]){
             const poly=cut(rect,p=>sign*(p.x+p.y-x-z-10));
             if(poly.length<3||Math.abs(T.ShapeUtils.area(poly))<.00001)continue;
+            if(kind===31||kind===32){terraces(T,g,poly,h,tx,tz,kind,axes?.[index]);continue;}
             g.face(poly.map(p=>[tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
           }
         }
@@ -72,7 +99,17 @@ function portal(g,tools,x,y,z,a,number){
     tube(g,at(u*.88,.93,-4.37),at(u*.88,.42,1.5),.034,.034,steel);
   }
   box(0,3.08,0,4.16,.19,9.88,steel);
-  box(0,3.195,0,4.2,.068,9.9,0xa7bab9);
+  // Narrow green glass bays and exposed ribs above the stairwell.
+  for(let i=0;i<9;i++){
+    const v=-4.4+i*1.1;
+    box(0,3.195,v,4.2,.068,1.078,i%2?0x699d99:0x73aba6);
+    box(0,3.253,v-.535,4.24,.069,.049,steel);
+  }
+  for(const u of [-2.04,-.7,.7,2.04])box(u,3.24,0,.067,.073,9.93,steel);
+  for(const u of [-1.82,1.82]){
+    for(let i=0;i<5;i++)box(u,1.87,.07+i, .058,1.46,.95,0x75a5a1);
+    box(u,2.61,2.04,.095,.086,4.95,steel);
+  }
   box(0,2.925,-4.82,3.99,.125,.095,0x8c53a9);
   box(0,.73,4.46,3.36,1,.1,glass);
   box(2.22,2,-4.3,.41,4.1,.44,0x14515a);
@@ -90,7 +127,17 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
   const at=(u,h,v)=>[x+c*u-s*v,y+h,z+s*u+c*v];
   const box=(u,h,v,w,b,d,col)=>block(g,u,h,v,w,b,d,col,at);
   const pole=(u,v,h,r,col)=>tube(g,at(u,.06,v),at(u,h,v),r,r,col);
-  if(k===4){
+  if(k===34){
+    for(const u of [-.65,0,.65])pole(u,0,2,.047,0x315b74);
+    for(const u of [-.32,.32]){
+      box(u,1.08,0,.6,1.86,.082,0x18649c);
+      for(const sign of [-1,1]){
+        box(u,1.13,sign*.045,.49,1.26,.012,0xf0f1e9);
+        box(u,1.89,sign*.045,.41,.051,.012,0xe7f1ec);
+        for(let j=0;j<7;j++)box(u,.72+j*.135,sign*.057,.397,.034,.009,j%3?0x708d92:0x35718a);
+      }
+    }
+  }else if(k===4){
     pole(0,0,.89,.073,steel);
     for(const h of [.71,.78])tube(g,at(0,h,0),at(0,h+.042,0),.075,.075,0xf1bb31);
     shapes(g).oval(at(0,.891,0),.074,.035,.074,steel);
@@ -109,6 +156,17 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
     box(0,1.68,0,.66,1.24,.115,steel);
     box(0,1.7,.071,.59,1.06,.025,0xf0eade);
     for(let i=0;i<8;i++)box(0,2.12-i*.125,.095,.49,.04,.015,i%2?0x478958:0x39729b);
+    // Sheltered waiting area at the riverside Yeouinaru stop.
+    if(Math.hypot(x+4054,z-4338)<5){
+      for(const u of [-2.7,-.8,1.1]){
+        pole(u,-.69,2.76,.065,steel);
+        for(let j=0;j<3;j++)box(u+.31+j*.627,2.72,0,.61,.102,1.74,0x839b9e);
+      }
+      for(const d of [-.86,.86])box(.14,2.7,d,5.77,.158,.056,steel);
+      for(const d of [-.37,-.13,.11])box(-.76,.515,d,3.52,.088,.22,0xb78c65);
+      for(const u of [-2.19,.69])box(u,.27,-.13,.09,.51,.58,steel);
+      box(-.79,.92,-.53,3.6,.32,.072,0x9d795b);
+    }
   }else if(k===27){
     for(let i=0;i<3;i++){
       const h=.31*(i+1);
@@ -270,6 +328,45 @@ export function buildGrid(T,scene,tools,grove,existing){
         const [x,z,h,,marks,rail]=cell;
         const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
         for(const [k,u,v,a,length,end] of marks){
+          if(k===29){
+            const [X,Y,Z]=point(u,v),t=a?7.55:4.35;
+            const stem=(b,d,r,w,c)=>tools.tube(g,[X,Y+b,Z],[X,Y+d,Z],r,w,c,[0,0],6);
+            stem(.015,.43,.185,.142,0x555957);
+            stem(.43,t,.097,.062,0x414c50);
+            stem(t-.14,t,.105,.19,0x334348);
+            stem(t,t+.235,.18,.268,0xfff2cd);
+            stem(t+.235,t+.39,.333,.064,0x3c4a50);
+          }
+          if(k>=30&&k<=33){
+            const [X,Y,Z]=point(u,v),c=Math.cos(a),s=Math.sin(a);
+            const B=X+c*length,D=Z+s*length,H=groundAt(B,D,Y);
+            const at=(t,h,d)=>[X+c*t-s*d,Y+(H-Y)*t/length+h,Z+s*t+c*d];
+            const strip=(u,v,r,w,col)=>g.face([at(0,u,r),at(length,u,r),at(length,v,w),at(0,v,w)],col);
+            if(k===30){
+              strip(-.035,.147,-.074,-.074,0x989892);
+              strip(.147,.147,-.074,.074,0xd0cdc3);
+              strip(.147,-.035,.074,.074,0x8c8985);
+            }else if(k===33){
+              const d=end?.33:.27;
+              for(const side of [-d,d])strip(-.38,.19,side,side,end?0x928c7d:0x9c9a93);
+              strip(.19,.19,-d,d,0xcac4b8);
+              strip(.14,.19,d,d,0x767670);
+            }else{
+              const metal=k===31?0x8a9190:0x364d4d;
+              tools.block(g,0,k===31?.39:.55,0,.094,k===31?.81:1.12,.091,metal,at);
+              if(k===31){
+                strip(.46,.56,-.058,-.104,0xabb0ac);
+                strip(.56,.67,-.104,-.059,0x858d8d);
+                strip(.67,.78,-.059,-.11,0xbac0bc);
+                strip(.78,.78,-.11,.033,0xcdd2cc);
+              }else{
+                for(const y of [.32,.68,1.06]){
+                  strip(y-.028,y+.028,0,0,metal);
+                  strip(y+.028,y+.028,-.028,.028,0x657777);
+                }
+              }
+            }
+          }
           if(k===26){
             const [X,Y,Z]=point(u,v),B=X+length*Math.cos(a),D=Z+length*Math.sin(a),H=groundAt(B,D,Y);
             tools.tube(g,[X,Y+.04,Z],[X,Y+1.04,Z],.041,.035,0x53595b);
@@ -277,7 +374,7 @@ export function buildGrid(T,scene,tools,grove,existing){
             for(const dy of [.65,1.04])tools.tube(g,[X,Y+dy,Z],[B,H+dy,D],.034,.034,0xb8bec0);
           }
           if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
-          if((k>=4&&k<=10)||(k>=15&&k<=17)||(k>=19&&k<=25)||k===27||k===28)streetscape(g,tools,k,...point(u,v),a);
+          if((k>=4&&k<=10)||(k>=15&&k<=17)||(k>=19&&k<=25)||k===27||k===28||k===34)streetscape(g,tools,k,...point(u,v),a);
           if(k===3){
             const [X,Y,Z]=point(u,v);
             for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])
@@ -309,6 +406,9 @@ export function buildGrid(T,scene,tools,grove,existing){
       shader.fragmentShader='varying vec2 gridXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 uv=mat2(.707,-.707,.707,.707)*gridXZ;
+        float grain=fract(sin(dot(floor(gridXZ*33.),vec2(24.581,53.277)))*1631.27);
+        float fade=1.-smoothstep(.025,.16,length(fwidth(gridXZ)));
+        diffuseColor.rgb*=1.+(grain-.5)*.1*fade;
         if(diffuseColor.g>diffuseColor.r*1.16){
           diffuseColor.rgb*=.98+.045*sin(uv.x*1.3)+.025*sin(uv.y*2.6);
         }else if(diffuseColor.r>.48 && diffuseColor.r<.63 && diffuseColor.g>.44){

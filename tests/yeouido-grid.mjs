@@ -8,12 +8,16 @@ import {createYeouido} from '../public/hanriver/yeouido.js';
 
 const keys=new Set(),areas=new Map(),doors=[],sources=new Set();
 let area=0,maxError=0;
-for(const [x,z,h,polys,marks,rail,sq] of cells){
+for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
+  for(const [i,normal] of Object.entries(axes||{})){
+    assert([31,32].includes(polys[i][0]));
+    assert(Math.abs(Math.hypot(...normal)-1)<1e-6);
+  }
   assert(!keys.has(x+','+z));keys.add(x+','+z);
   assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
-    assert(kind>=0&&kind<=26);
+    assert(kind>=0&&kind<=37);
     if(id)sources.add(id);
     for(const loop of rings){
       assert(loop.length>=6&&loop.length%2===0);
@@ -46,7 +50,7 @@ for(const [i,line] of survey.entries()){
 assert.equal(adjacent,5);
 const fixtures=cells.flatMap(c=>c[4]);
 assert.equal(fixtures.filter(([k])=>k===17).length,1);
-for(const k of [4,5,6,7,8,9,10,15,16,20,21,22,23,24,25,26,27,28])assert(fixtures.some(([kind])=>kind===k));
+for(const k of [4,5,6,7,8,9,10,15,16,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34])assert(fixtures.some(([kind])=>kind===k));
 for(const mark of fixtures.filter(([kind])=>kind===26)){
   assert(mark.every(Number.isFinite));
   assert(mark[4]>0&&mark[4]<=1.62);
@@ -56,7 +60,27 @@ assert(sources.has(1103219397)&&sources.has(1103219398)&&sources.has(628566353))
 assert(Math.abs(area-1424265)<5);
 assert(maxError<.011);
 assert.equal(doors.length,4);
-assert(doors.some(([k,x,z])=>k===13&&Math.hypot(x+3981,z-4414)<1));
+for(const [kind,x,z] of [[11,-4030.09,4387],[12,-4014.09,4375.67],[14,-3991.6,4423.66]]){
+  assert(doors.some(([k,a,b])=>k===kind&&Math.hypot(a-x,b-z)<.1));
+}
+const coverage=new Set(cells.flatMap(c=>c[3].map(r=>r[0])));
+for(let i=27;i<=37;i++)assert(coverage.has(i));
+const shared=new Map();
+for(const [x,z,h,,marks] of cells){
+  for(let j=0;j<=5;j++)for(let i=0;i<=5;i++){
+    const id=[x*5+i,z*5+j].join(','),y=h[j*6+i];
+    if(shared.has(id))assert.equal(shared.get(id),y);
+    shared.set(id,y);
+    assert(Math.abs(y/100-heightAt(x*50+10*i,z*50+10*j))<.011);
+  }
+  for(const m of marks){
+    assert(m.every(Number.isFinite));
+    if(m[0]>=30&&m[0]<=33)assert(m[4]>0&&m[4]<=3.61);
+  }
+}
+assert(cells.some(([x,z,,,m])=>x===-76&&z===89&&m.some(([k])=>k===34)));
+
+assert(doors.some(([k,x,z])=>k===13&&Math.hypot(x+3979.64,z-4408.68)<.1));
 assert(sources.has(617983159)&&sources.has(473697340));
 const scene=new T.Scene(),park=createYeouido(T,scene);
 for(const [x,z] of areas.values())park.update(.016,{x,z});

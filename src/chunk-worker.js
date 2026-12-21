@@ -823,6 +823,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
           const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
+          // NGII sidewalks and kerbs replace estimated ribbons across the
+          // Yeouinaru junction, including the two neighbouring chunk edges.
+          if ((ch.tx===-9||ch.tx===-8)&&(ch.tz===8||ch.tz===9)&&
+              (px+4008)**2+(pz-4396)**2<115**2) { flush();continue; }
           if (!med && jc[i] >= 1 && free(pt(hw + .35),.15)) for (const sw of cands) {
             const m = pt(hw + sw * .5), o = pt(hw + sw);
             if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !hitsBldg(...o)) { wOk = sw; break; }
