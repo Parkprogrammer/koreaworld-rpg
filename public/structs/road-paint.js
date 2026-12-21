@@ -210,6 +210,7 @@ export function forkEdges(hd,ch,worker) {
           const [start,end]=spans[0];
           const paths=route?.paths||connector.slice(2);
           (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:route && spans,
+            kerbs:route?.footway && spans.slice(1),
             dashZ:route?.dashZ,cut:route?.cut,dividers:route===dividers?dividers:undefined});
         }
       }
@@ -310,6 +311,20 @@ export function forkEdges(hd,ch,worker) {
       if(route===north)marks.station=fit ?
         {...marks.station,continuation:north,verge:[...marks.station.verge,north.corner]} :
         {...marks.station,continuation:null,verge:marks.station.verge?.slice(0,3)};
+    }
+    const bay=marks.station.turnBay;
+    if(bay) {
+      // Requires the same western shoulder as the forecourt and a
+      // worker which can reclaim redundant crossing edge vertices.
+      if(worker?.turnBay && marks.station.continuation && bay.footway &&
+        stripeSignature(ch,hd,bay.paths)===bay.sig) {
+        routes.push({route:bay,spans:[]});
+        const {footway}=bay,walks=marks.station.walks.slice();
+        for(const [i,...row] of footway.walks)walks[i]=row;
+        marks.station={...marks.station,walks,islands:[footway.island],aprons:footway.aprons,
+          verge:[...marks.station.verge,footway]};
+      }
+      else marks.station={...marks.station,turnBay:null};
     }
   } else if(connector && stripeSignature(ch,hd,connector.slice(2))===connector[0])
     routes.push({spans:[]});
