@@ -872,16 +872,17 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   }
 
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
-  const pad = (p0x, p0z, dx, dz, hw, dy, dLen, col) => {
-    const rx = dz, rz = -dx, nxC = hw > 7 ? 4 : 2;
+  const pad = (p0x, p0z, dx, dz, hw, dy, dLen, lanes=0, stop=0) => {
+    const col=[hw / 30, lanes, stop];
+    const nxC = hw > 7 ? 4 : 2;
     for (let iz = 0; iz <= 3; iz++) for (let ix = 0; ix <= nxC; ix++) {
-      const wv = dLen * iz / 3, u = -hw + 2 * hw * ix / nxC, vx = p0x + dx * wv + rx * u, vz = p0z + dz * wv + rz * u;
+      const wv = dLen * iz / 3, u = -hw + 2 * hw * ix / nxC, vx = p0x + dx * wv + dz * u, vz = p0z + dz * wv - dx * u;
       const v = roadB.v(vx, ht(vx, vz) + dy, vz, 0, 1, 0, col, 2, u, wv);
       if (iz && ix) { const a = v - nxC - 2; roadB.q(a, a + 1, v, v - 1); }
     }
-    SM?.zx(p0x, p0z, dx, dz, hw, dy, dLen); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
+    SM?.zx(p0x, p0z, dx, dz, hw, dy, dLen, 4 * (nxC + 1)); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
   };
-  for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6, [hw / 30, 0, 0]); }
+  for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6); }
   for (const k in node) {
     const [[jx, jz], arms] = node[k], dirs = [];
     if(arms.length<2)continue;
@@ -894,7 +895,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     }
     // A bend alone is not a junction. Each estimated crossing must
     // face a transverse arm. Surveyed mid-block crossings are separate.
-    if(dirs.length<3)continue;
+    if (dirs.length < 3 || SM?.xw?.(jx, jz, dirs, ways, xw, hd, segDist)) continue;
     for (const [dx, dz, len, wi, hw, dir] of dirs) {
       const r = ways[wi]; if (r.w < 6) continue;
       let chW = 0;
@@ -904,7 +905,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       if (dLen < 3.6) continue;
       const p0x = jx + dx * at, p0z = jz + dz * at, pt = t => [p0x + dx * t, p0z + dz * t], m = pt(1.8);
       if (street(...m, .4, wi) || jAt(...m, wi, dx, dz) < .2) continue;
-      pad(p0x, p0z, dx, dz, hw, r.y + .022, dLen, [hw / 30, r.o + (r.lanes || 0), +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4)]);
+      pad(p0x, p0z, dx, dz, hw, r.y + .022, dLen, r.o + (r.lanes || 0), +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4));
     }
   }
 
