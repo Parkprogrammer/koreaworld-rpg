@@ -166,7 +166,7 @@ function checkJunction(bytes,x,z) {
       });
     }
     checkSamgakji(layers);
-    checkStationEdges(station,layers,(east,south)=>{
+    checkStationEdges(station,(east,south)=>{
       const hit=rayAt(east,south).find(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
       assert.ok(hit,'missing station approach at '+[east,south]);
       const {object,face,barycoord}=hit;
