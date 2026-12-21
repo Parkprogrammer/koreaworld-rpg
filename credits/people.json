@@ -256,6 +256,11 @@
           "date": "2026-12-21",
           "ko": "시도별 주간인구를 적용해 평일 낮의 보행자 수에 지역 간 통근 흐름이 반영되도록 해 주셔서 고맙습니다.",
           "en": "Thank you for using daytime population by province to reflect commuting patterns in weekday pedestrian counts."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "지역에 따라 다른 1인 가구 비율과 임금, 어르신의 생활비 출처를 반영하고 일곱 지역의 날씨 관측값을 보강해 주셔서 고맙습니다.",
+          "en": "Thank you for reflecting local differences in single-person households and wages, modelling how older residents cover living costs and adding observations from seven weather stations."
         }
       ]
     },
