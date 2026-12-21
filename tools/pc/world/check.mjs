@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { worldFrame } from './frame.mjs';
+import { windowBlock } from './windows.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
 import { checkServices } from './check-services.mjs';
@@ -284,6 +285,13 @@ try {
     g.tick(2);
   });
   const midnight = await page.evaluate(worldFrame);
+  function compareWindows(frame) {
+    if (!source && frame.sky.windowRates===undefined) return; // earlier game pack
+    const rates=windowBlock(frame);
+    assert.deepEqual(Array.from({length:4},(_,i)=>rates.readFloatLE(i*4)),
+      frame.sky.windowRates.map(Math.fround),'lost live facade lighting');
+  }
+  compareWindows(midnight);
   const dark = encodeFrame(midnight,1,2);
   console.log('Night',midnight.sky);
   assert.ok(midnight.sky.night && dark.readFloatLE(92) < 0 && Number.isFinite(midnight.sky.moonAltitude));
@@ -342,6 +350,7 @@ try {
     }
     const frame = await page.evaluate(worldFrame);
     console.log('Native projection', frame.tile, frame.player.mode, frame.actors.length);
+    compareWindows(frame);
     assert.ok(Math.abs(frame.lat-lat)<.001 && Math.abs(frame.lon-lon)<.001);
     const packet = encodeFrame(frame,1,1);
     if (capture) {

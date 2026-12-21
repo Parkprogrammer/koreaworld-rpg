@@ -2293,6 +2293,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return free;
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
+    get windowRates() { return _px.uWindowRates.value.slice(); },
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     holes: _px.uHo.value, setHeightHook: f => { hOv = f; },

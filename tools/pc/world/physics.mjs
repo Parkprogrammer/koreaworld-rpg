@@ -199,6 +199,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       st.mode='walk';
       st.onGround=true;
     }
+    let nextRegion=0,sido;
     function frame() {
       if(closed) throw Error('Session closed');
       const [lat,lon]=gps(pos.x,pos.z);
@@ -220,6 +221,11 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
         // Physics supplies a real calendar instant, not a weekday override.
         snapshot.sky.utcMs=utcMs;
         delete snapshot.sky.weekday;
+        if (game.worldFrames>=nextRegion) {
+          nextRegion=game.worldFrames+120;
+          sido=ground.streamer.korea.detectRegion(lat,lon)?.sido;
+        }
+        snapshot.sky.sido=sido;
       }
       return snapshot;
     }

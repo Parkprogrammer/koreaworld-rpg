@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { windowBlock,windowCoordinates } from './windows.mjs';
 import { windowUvOffset,windowRatesForHour } from '../../../src/night-windows.js';
+import { occK,VACANT } from '../../../src/night-windows-lit.js';
+import { places } from './visits.mjs';
+import { manifest } from './terrain.mjs';
 import { sunTimes } from '../../../public/lib/sun-times.js';
 import { worldFrame } from './frame.mjs';
 import { encodeFrame } from './protocol.mjs';
@@ -33,6 +36,7 @@ async function exerciseCity(folder) {
     writeFileSync(join(folder,'Features.kxl'),ack);
     const init=await channel.tick(0);
     assert.ok(init);
+    assert.equal(init.sky.sido,'부산');
     const packet=Buffer.alloc(24);
     packet.write('KWI2');packet.writeUInt32LE(95,4);
     for (let i=1;i<=120;i++) {
@@ -96,18 +100,32 @@ assert.equal(windowCoordinates('road',[0,512]),undefined);
 assert.equal(windowCoordinates('wall',[0,0]).tag[1],-1);
 assert.throws(()=>windowCoordinates('wall',[1,NaN]));
 assert.throws(()=>windowCoordinates('wall',[1]));
+const liveRates=[.032,.14,.681,.912];
+const fromGame=worldFrame({...game,streamer:{windowRates:liveRates}});
+const readRates=b=>Array.from({length:4},(_,i)=>b.readFloatLE(4*i));
+assert.deepEqual(readRates(windowBlock(fromGame)),liveRates.map(Math.fround));
+for(const invalid of [[],[.1,.2,.3],[0,0,0,NaN],[0,0,0,'1'],[0,0,0,2]]) {
+  assert.throws(()=>windowBlock({sky:{windowRates:invalid}}),/occupancy/);
+}
+assert.deepEqual(places.map(p=>p.province).sort(),Object.keys(VACANT).sort());
+const {origin:atlas}=manifest;
+const sites=places.map(({province:sido,site:{x,z}})=>({
+  sido,lat:atlas.lat-z/atlas.kz,lon:atlas.lon+x/atlas.kx
+}));
+let samples=0;
 for (const [day,rest] of [['2026-07-08',false],['2026-12-23',false],['2026-12-25',true],['2026-12-26',true]]) {
   const utcMs=Date.parse(day+'T12:00:00+09:00');
-  for (const [lat,lon] of [[37.566,126.978],[35.179,129.075],[33.52,126.56]]) {
+  for (const {sido,lat,lon} of sites) {
     const sun=sunTimes(lat,lon,utcMs);
     for(let hour=0;hour<24;hour+=.25) {
-      const rates=windowBlock({lat,lon,sky:{hour,utcMs}});
-      assert.deepEqual(Array.from({length:4},(_,i)=>rates.readFloatLE(i*4)),
-        windowRatesForHour(hour,rest,sun.set,sun.rise).map(Math.fround));
+      const rates=windowBlock({lat,lon,sky:{hour,utcMs,sido}});
+      assert.deepEqual(readRates(rates),
+        windowRatesForHour(hour,rest,sun.set,sun.rise,occK(sido)).map(Math.fround));
+      samples++;
     }
   }
 }
-console.log('[PASS] 192 building tags and 1152 regional window schedules including December 25');
+console.log('[PASS] Live facade rates, 192 building tags and',samples,'regional window schedules including December 25');
 assert.equal(frame.gait.length,2);
 assert.equal(frame.actors.length,3);
 assert.equal(frame.actors[1][2],'kr-office-f_3');

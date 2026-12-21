@@ -1,6 +1,6 @@
 // Keep the very same storeys, window bays and occupancy estimates used by
 // the streaming game. A material cannot infer these from world position.
-import { windowRatesForHour } from '../../../src/night-windows-lit.js';
+import { occK,windowRatesForHour } from '../../../src/night-windows-lit.js';
 import { isRestDay } from '../../../public/lib/kr-holidays.js';
 import { sunTimes } from '../../../public/lib/sun-times.js';
 
@@ -24,17 +24,25 @@ export function windowCoordinates(group,source) {
   return {uv,tag};
 }
 
-export function windowBlock({lat,lon,sky}) {
+// A renderer-free replay has no material uniforms. Use its own clock and
+// the same province lookup, calendar and rates as the source game.
+function offlineRates({lat,lon,sky}) {
   const hour=sky?.hour;
   if (!Number.isFinite(hour) || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const date=sky.utcMs??Date.now();
   if (!Number.isFinite(new Date(date).valueOf())) return;
   const rest=Number.isInteger(sky.weekday)?sky.weekday===0 || sky.weekday===6:isRestDay(date);
   const sun=sunTimes(lat,lon,date);
-  const rates=windowRatesForHour(hour,rest,sun?.set,sun?.rise);
+  return windowRatesForHour(hour,rest,sun?.set,sun?.rise,occK(sky.sido));
+}
+
+export function windowBlock(frame) {
+  const rates=frame.sky?.windowRates??offlineRates(frame);
+  if (!rates) return;
+  if (!Array.isArray(rates) || rates.length!==4) throw Error('Invalid occupancy vector');
   const block=Buffer.alloc(16);
   for(let i=0;i<4;i++) {
-    if (!(rates[i]>=0 && rates[i]<=1)) throw Error('Invalid occupancy estimate');
+    if (!Number.isFinite(rates[i]) || rates[i]<0 || rates[i]>1) throw Error('Invalid occupancy estimate');
     block.writeFloatLE(rates[i],4*i);
   }
   return block;
