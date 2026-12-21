@@ -341,6 +341,11 @@
           "date": "2026-12-21",
           "ko": "장거리 비행 중에도 화면에서 빠진 구역의 자원을 꾸준히 정리하고 같은 크기의 인덱스 버퍼를 재사용하도록 개선해 주셔서 고맙습니다.",
           "en": "Thank you for releasing detached resources during sustained flight and reusing matching index buffers to reduce temporary allocations."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "역사 지붕이 준비될 때까지 기다려 역 주변의 도로와 건물을 실제로 검사하게 해 주셔서 감사합니다.",
+          "en": "Thank you for making the road and building audits wait for station canopies before checking the surrounding streets."
         }
       ]
     },

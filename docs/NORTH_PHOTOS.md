@@ -571,3 +571,53 @@ The [June 2024 overhead image](https://www.dailynk.com/20240723-2/) helps locate
 The inner ring of the cultural hall follows OpenStreetMap. The covered passage, columns and landscape mural are interpretations. The use and name of the octagonal building remain unknown. We estimated its height at 21 m because the available views do not establish the 35 m suggested by 3D-GloBFP. The store and hall use that dataset's approximate heights of 15 and 16 m. The 10 m Sentinel-2C image from 18 September 2025 (52TDL) helps distinguish roof areas from vegetation.
 
 The library uses the provincial library footprint on OpenStreetMap. The facade photograph shows the three window bays at each end, eight in each recessed wing and an atom on the central glazing. The closer view shows the columns, three pairs of doors and the name above them. The photographs do not give a precise address. We marked the location as approximate and used a shortened facility name on the roof. Heights, reverse elevations, colours and step counts are estimates. No photographs are distributed.
+
+<a id="songdowon-shore"></a>
+### 원산의 송도원 일대 / Songdowon in Wonsan
+
+[송도원려관 외곽선](https://www.openstreetmap.org/relation/6125267)에 맞춰 건물 안쪽 두 마당을 비우고 바닷가를 향한 날개 끝을 둥글게 그렸다. [2013년 거리 쪽 모습](https://commons.wikimedia.org/?curid=95096274)과 [유리문 사진](https://commons.wikimedia.org/?curid=95096334)에서 낮은 현관동, 길게 돌출된 발코니, 짙은 현판과 둥근 문고리를 살폈다. [KTG의 객실 사진](https://www.north-korea-travel.com/songdowon-hotel.html)에서 베란다 칸막이를, [여행사 안내와 현관 사진](https://www.youngpioneertours.com/songdowon-hotel/)에서 11층과 겹지붕, 네 기둥과 관목을 확인했다. 시기와 빛에 따라 색이 달라 푸른 회색과 청록을 섞었다. 정차한 버스와 지붕 위 설비는 창작이다.
+
+[동명호텔](https://www.openstreetmap.org/way/1182648439)은 [KTG의 현관 쪽 전경과 창 색 설명](https://www.north-korea-travel.com/tongmyong-hotel.html)을 참고했다. 낮은 날개의 띠창 위로 두 녹색 벽을 올리고 그 사이에 유리창을 냈다. [송도원각](https://www.openstreetmap.org/way/641834145)은 식당이라는 점과 건물 윤곽만 확인했다. 물고기 그림과 기와지붕, 야외 식탁, 창살은 [원산 부두의 해산물 구이](https://www.youngpioneertours.com/seafood-north-korea/)에서 착안해 그렸다. 호텔 안의 식당과는 별개다.
+
+[송도원청년야외극장](https://www.openstreetmap.org/way/641834137)은 [2013년 무대와 좌석 사진](https://chosonsinbo.com/2013/05/kcna_130531-2/)과 [2017년 공연 보도](https://chosonsinbo.com/2017/09/sinbo-k_170922-2/)를 봤다. 원형 지붕 아래의 삼각 골조와 목재 무대벽, 앞줄의 붉은 의자와 뒷줄의 푸른 의자를 살렸다. 3,000석에서 5,000석으로 늘리는 내용이 기사에 나온다. 게임에서는 34줄 4,944석으로 구성했다. 실제 현 좌석 수와 통로 위치는 확인하지 못했다.
+
+2026년 5월 1일 Copernicus Sentinel-2B 52SCJ 자연색 영상은 해안선과 지붕의 큰 방향을 살피는 데 썼다. 10 m 화소로는 간판과 창이 보이지 않는다. 높이와 출입구, 사진에 없는 뒷면과 가구 배치는 추정이다. 원본 사진과 위성 영상을 게임에 넣지 않았다.
+
+The mapped perimeter of Songdowon Hotel includes two courtyards and a round bay. The 2013 views show projecting balconies and round pulls on the glass doors. The KTG view shows the balcony partitions. Young Pioneer Tours describes eleven floors and shows a two-level canopy with paired supports. We used cool grey and teal to reflect the variation between photographs. The coach and rooftop equipment are original props.
+
+For Tongmyong Hotel the KTG view shows two green walls around a strip of glass. The restaurant called Songdowon is a separate mapped building. Only its use, name and ground plan are known here. Its tiled roofs, fish panel, lattice and grill tables are interpretations inspired by Wonsan waterfront dining.
+
+The 2013 and 2017 theatre views inform the timber backdrop, white truss and two seat colours. The story mentions expanding from 3,000 to 5,000. The 4,944 seats in 34 rows are a modelling choice. We used the 10 m Sentinel-2B 52SCJ image of 1 May 2026 for the waterfront and broad orientation. Heights, unseen elevations, aisles and furniture are estimates. The photographs and satellite pixels are not included.
+
+<a id="songdowon-aquarium"></a>
+### 송도원국제소년단야영소 수족관 / Songdowon aquarium
+
+[2019년에 조사한 수족관](https://www.openstreetmap.org/way/718369129)은 [새집](https://www.openstreetmap.org/way/718369128) 남쪽에 있다. 지도상 [둥근 본관](https://www.openstreetmap.org/way/718369131)의 외곽점에 원을 맞추면 반지름이 약 20.4m다. [남쪽 날개](https://www.openstreetmap.org/way/718369130)는 한쪽이 더 길다. 2026년 5월 1일 Sentinel-2B 52SCJ의 10m 영상으로 지붕과 주변 나무를 대조했다. [갈림길](https://www.openstreetmap.org/way/718369122)이 향하는 쪽을 입구로 삼았다. 지붕 높이, 유리띠, 캐노피, 벽 색과 화분은 추정이다.
+
+[2014년의 전시실 사진](https://chosonsinbo.com/2014/05/5421sk/)에는 바위를 두른 수조와 조명이 보인다. 2019년 7월의 [통로](https://commons.wikimedia.org/?curid=141028461), [바다거북](https://commons.wikimedia.org/?curid=141028460), [안내판](https://commons.wikimedia.org/?curid=141028459), [물고기](https://commons.wikimedia.org/?curid=141028463)도 참고했다. 몸을 돌려 나올 수 있도록 통로를 넓혔다. 독립된 방의 실제 배치, 동물의 종류와 수, 지금 전시 중인 내용은 확인하지 못했다. 바다거북 한 마리와 작은 물고기 스물한 마리, 암초와 산호는 게임에서 그린 장면이다.
+
+The [surveyed building](https://www.openstreetmap.org/way/718369129) lies south of the aviary. A circle fitted to the mapped main hall has a radius of about 20.4 m. Its fan-shaped wing is asymmetric. The 10 m Sentinel pixels help locate roof and tree cover. The entrance faces the fork in the footpath. Wall finishes, roof height, porch, planting and the position of the doors are estimates.
+
+A [2014 view](https://chosonsinbo.com/2014/05/5421sk/) shows lighting and rock surrounds. The tunnel rails, animal silhouettes and labels refer to the July 2019 photographs above. The game widens the tunnel for the camera and gives visitors room to turn around. The room layout, reefs, a turtle and three shoals of 21 fish in total form an imagined exhibit. No current stock or species inventory was available.
+
+<a id="songdowon-field"></a>
+### 송도원국제소년단야영소 운동장과 실내체육관 / Songdowon camp field and gym
+
+[운동장](https://www.openstreetmap.org/way/591394395)은 지도에서 약 78 × 57m이고 [트랙](https://www.openstreetmap.org/relation/8332284)의 바깥 길이는 약 141m다. 두 관람석은 각각 약 74m다. [2014년 사진과 설명](https://chosonsinbo.com/2014/04/kcna_140421/)에서 인공잔디, 물결 모양의 푸른 차양, 붉은 좌석과 실내체육관의 둥근 끝을 확인했다. [2019년 운동장 사진](https://commons.wikimedia.org/?curid=141028443)에는 옅은색 맞은편 좌석, 투광등, 농구대와 트랙 끝의 무대가 보인다. 차양의 굽이, 지붕 높이, 골문과 기둥의 치수, 레인과 좌석 수는 추정했다. 코트의 배구 그물과 무대의 등대 그림, 나무와 야간 조명은 게임에서 꾸몄다. 체육관은 외관만 만들었다.
+
+높이나 층수가 지도에 없는 주변 건물 여섯 동은 자동 추정치가 46~116m였다. 사진에는 그 높이의 건물들이 보이지 않는다. 2026년 5월 1일 Sentinel-2B 52SCJ 영상의 태양 고도는 약 62도다. 평지라면 116m 건물이 약 61m의 그림자를 드리울 위치에도 밝은 픽셀이 이어진다. 지형과 다른 지붕의 영향을 받는 10m 자료로 층수를 읽을 수는 없다. 해당 여섯 동에 한해 높이를 4.5~11.5m로 추정했다. 지도에 높이나 층수가 있으면 그 값을 먼저 사용한다.
+
+The mapped pitch is about 78 by 57 m, the outer track spans about 141 m and each stand is roughly 74 m long. The 2014 ground and aerial photographs show the red seats, wave-shaped awnings and rounded gym ends. The 2019 panorama also shows the opposite bank of pale seats, light towers, a basketball hoop and the stage. Roof heights, the wave profile, goals, supports and the number of lanes and seats are estimates. The volleyball net, planting, night lights and painted lighthouse scene are game details. The gym has no interior.
+
+Six untagged nearby buildings had automatic height estimates of about 46 to 116 m. The photographs do not show those towers. At the 62 degree solar elevation of the 1 May 2026 Sentinel-2B 52SCJ scene, the tallest would cast a roughly 61 m shadow on level ground. Bright pixels persist in its projected shadow. Terrain and adjacent roofs complicate this check, and the 10 m imagery cannot resolve storeys. Only those six estimates now use low-rise values from 4.5 to 11.5 m. Explicit map heights and floor counts still take precedence.
+
+<a id="songdowon-hall"></a>
+### 송도원 국제친선소년회관 / Songdowon International Friendship Children’s Hall
+
+[2014년 보도](https://chosonsinbo.com/2014/05/5421sk/)의 명칭과 [그해의 전경](https://chosonsinbo.com/2014/04/kcna_140421/), 2019년의 [광장](https://commons.wikimedia.org/?curid=141028428), [지도 벽화](https://commons.wikimedia.org/?curid=141028429), [숙소 쪽 모습](https://commons.wikimedia.org/?curid=141028425)을 비교했다. 운동장과 숙소 사이의 [큰 건물](https://www.openstreetmap.org/way/506559808)을 회관으로 추정했다. 약 35m인 현관 너비는 지도 외곽선에서 얻었다. 위층이 앞으로 나온 유리벽, 기둥 일곱 개, 파란 지도, 낮은 연결동의 가로로 긴 창과 끝의 전망대는 사진을 참고했다.
+
+뒤편 진입로가 지도 외곽선과 겹쳐 무대 쪽 벽을 물렸다. 길 건너 관람석까지 걸어갈 수 있다. 건물 높이와 창 간격, 문의 수, 표지와 문양, 화단과 깃대 수, 뒷마당의 통로는 추정하거나 연출했다. 인물 군상이 있는 자리에는 게임용 청동 돛을 디자인했다. 실내는 만들지 않았다.
+
+The name comes from a [2014 account](https://chosonsinbo.com/2014/05/5421sk/). A [high view](https://chosonsinbo.com/2014/04/kcna_140421/) and photos of the [square](https://commons.wikimedia.org/?curid=141028428), [map](https://commons.wikimedia.org/?curid=141028429) and [dormitory](https://commons.wikimedia.org/?curid=141028425) suggest that the large building between the field and dormitory is the hall. The [mapped entrance](https://www.openstreetmap.org/way/506559808) is about 35 m wide. The projecting glass room, seven columns, blue map, long bands of windows and lookout follow the photos.
+
+The stage wall sits back from the mapped edge to leave a walkable service road beside the stands. Heights, glazing, door counts, signs, emblems, planting, flagpole counts and the back passage are estimates or original details. The group of figures in the square is represented by an original sculpture of bronze sails. The interiors are outside the model.
