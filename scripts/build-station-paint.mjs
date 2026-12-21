@@ -672,6 +672,17 @@ for(const [tz,i,...paths] of JSON.parse(fs.readFileSync(url('data/roads/donhwamu
   const entry=tiles[key]??={sig:stationSignature(ch,hd)};
   entry.corridor=streetSignature(ch,hd,true);
   (entry.stopPairs??=[]).push([x,z,cm(min(start,end))]);
+  // Support the outer end of B2198F020260 (530) and both B3
+  // bands 3089/3090. A short outward taper at the split also clears
+  // the outside of A2241C800422 without changing the main lane axis.
+  const road=ch.roads[8];
+  entry.curb=[8,3522913990,-385.3,0,-383.61,0.1,-381.92,0.45,-380.22,0,-362.4,0,-356.49,0.54,-354.8,1.29,-353.1,1.29,-351.69,1.16,-351.45,1.1,-350.27,0.86,-348.86,0.84,-347.44,0.62,-346.03,0.11,-344.61,0];
+  assert.equal(paintKey(road.c,road.w,road.flags,road.pts),entry.curb[1]);
+  // End the fitted sidewalk flush with the corner just north of
+  // 3090. Use B223AF023577 for support beyond the crossing and
+  // blend the kerb back to its existing tangent (estimated).
+  entry.arc=[[-341.97764,3457.52646],[-341.384,3456.296],[-340.923,3455.373],[-340.37,3454.453],
+    [-339.684,3453.581],[-338.84,3452.825],[-337.815,3452.354],[-336.718,3452.09]];
 }
 const platforms=await platformWalks(registry.values(),hdChunk);
 assert.ok(Object.keys(platforms).length>=35,'missing A4 / B3 joins');
@@ -772,10 +783,14 @@ for(const [key,city] of registeredWalks(registry.values())) {
   for(const rows of [registry.values(),hd.crossings])for(const [x,z] of rows)
     assert.ok(!inside(keepClear,x,z),'recheck Samgakji crossings');
   const axis=[1,2,-2,-1].map(i=>round(500*(paths[0].at(i)+paths[1].at(i)))/1000);
-  entry.approach={incoming,sig:stripeSignature(ch,hd,paths.concat(incoming)),other:[56,3288608920],axis,paths};
+  // The widened carriageway covers two interior footway nodes.
+  // Fit them to the estimated centre of the 4 m walk, preserving
+  // the junctions at both ends and the original 2.6 m path width.
+  const walk=[39,242512054,-404.44,3541.39,-381.62,3514.56];
+  entry.approach={walk,incoming,sig:stripeSignature(ch,hd,paths.concat(incoming)),other:[56,3288608920],axis,paths};
   const west=decodeChunk(Uint8Array.from(fs.readFileSync(url('public/chunks/c_-2_7.bin'))).buffer);
   for(const [data,[i,key]] of [[west,tiles['-2,7'].curb],[west,tiles['-2,7'].returnCurb],
-      [ch,entry.curb],[ch,entry.approach.other]]) {
+      [ch,walk],[ch,entry.curb],[ch,entry.approach.other]]) {
     const r=data.roads[i];
     assert.equal(paintKey(r.c,r.w,r.flags,r.pts),key,'Samgakji approach changed');
   }

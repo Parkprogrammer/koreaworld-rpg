@@ -301,6 +301,11 @@
           "date": "2026-12-21",
           "ko": "서울대 주변 골목길과 강남 횡단보도 모서리에서 시민이 차도를 밟지 않고 보도로 이어 걸을 수 있게 해 주셔서 감사합니다.",
           "en": "Thank you for keeping pedestrians on the pavement between alleys and crossings near Seoul National University and at Gangnam corners."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "장거리 비행 중에도 화면에서 빠진 구역의 자원을 꾸준히 정리하고 같은 크기의 인덱스 버퍼를 재사용하도록 개선해 주셔서 고맙습니다.",
+          "en": "Thank you for releasing detached resources during sustained flight and reusing matching index buffers to reduce temporary allocations."
         }
       ]
     },
