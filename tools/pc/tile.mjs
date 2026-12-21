@@ -13,6 +13,7 @@ import { loadWorkerData } from '../../src/worker-init-data.js';
 import { decodeEraTable } from '../../src/building-era.js';
 
 import { shoreChannels } from './surface.mjs';
+import { crossingMarks } from './world/markings.mjs';
 import { bankArt } from './banks.mjs';
 import { beonShore } from './shore.mjs';
 import { horizon } from './horizon.mjs';
@@ -155,7 +156,8 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     if (!cell && !region) continue;
     const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
-      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean) };
+      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean),
+        xw:adjacent ? undefined : crossingMarks(x,z) };
     })();
     const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
       ...geometry }, 'built');
