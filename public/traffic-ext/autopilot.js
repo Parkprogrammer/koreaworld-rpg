@@ -30,6 +30,14 @@ export function chkStop(zones, rx, rz, ns, step) {
   }
   return best;
 }
+// 동시 신호에서 좌회전 전용으로 바뀔 때는 직진 황색이 없다.
+// 지금 속도로 직진 가능 시간 안에 정지선에 닿는다면 진행한다.
+// 미리 보는 시간은 좌회전 전용 구간(2.5초)보다 짧게 둔다.
+// 같은 신호에 제동 중이라면 속도가 3 m/s 아래로 내려가도 도착 시각을 계속 확인한다.
+export function throughClosing(X, light, axis, d, speed, held = false) {
+  return (speed > 3 || held) && d > 0 && d < 80 &&
+    X.sig(light, axis, Math.min(2.25, d / Math.max(.01, speed))) === .75;
+}
 export function followingBrake(a, speed, ahead, gap) {
   if (a >= -4.5 || ahead <= 0) return a;
   const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
@@ -1021,6 +1029,7 @@ export function createAutopilot(X) {
         const s = X.sig(Lt, ea), arrow = ((Lt[6] ?? 1) & 1) === 1;
         let go = s === 0 || s === 0.25;
         if (arrow && t === 1) go = s === 0.25 || s === 0.75;
+        else if (s === 0.25 && throughClosing(X, Lt, ea, d, spd, AP.hold === Lt)) go = false;
         if (go) { if (AP.hold === Lt) AP.hold = null; if (AP.goL === Lt) AP.goL = null; return; }
         // 황색: 2.8 m/s²로 못 서면(딜레마 구간) 지나간다. 이미 서기로 했으면 끝까지 선다.
         const need = spd * spd / (2 * max(0.1, d));
@@ -1042,6 +1051,12 @@ export function createAutopilot(X) {
     // --- 앞차,보행자: 기준 경로 띠(내 폭 + 상대 폭) 안, 지금 위치와 1,2초 뒤 예측 위치.
     // 교차로 안(정지선을 넘었거나 곡선 구간)에 들어섰으면 비우고 나가는 게 먼저라 예측 위치로는 서지 않는다(지금 띠 안의 차,사람에는 선다).
     const inJ = AP.k > 0 && AP.s < OFF(AP.k) + cornerR(AP.k - 1) + hl + 2 || (e.el >= 0 && !X.inBox(e) ? rem < X.stopRem(e) - hl : rem < cornerR(AP.k) + hl);
+    // 차로가 하나 줄어드는 직선에서 옆 차가 먼저 같은 차로로 들어가면
+    // 횡간격이 좁아지기 전부터 예측 제동으로 차간 거리를 만든다.
+    const exit = AP.path[AP.k + 1];
+    const merge = nL > 1 && AP.lane === nL - 1 && exit && rem < H && e.v >= 0 && e.v === exit.u &&
+      !OFF(AP.k + 1) && e.dx1 * exit.dx0 + e.dz1 * exit.dz0 > .985 &&
+      X.laneCount(exit) === nL - 1 && entryLane(AP.k + 1) === nL - 2;
     let lead = null;
     X.obs(c.pos.x, c.pos.z, ns * STEP + 10, o => {
       if (o.kind > 1) return;
@@ -1155,6 +1170,10 @@ export function createAutopilot(X) {
             halfWidth = max(halfWidth, abs(forward) * halfWidth + abs(turn) * hl);
           }
         }
+        if (merge && !tau && car && ov > 1 && vl > .97 * ov && latN > halfWidth + radius + .25 &&
+            along > hl + reach && o.ref.lane === nL - 2 && (o.ref.edge === exit ||
+            o.ref.edge === e && o.ref.nx === exit && X.pickLane?.(o.ref, exit, 1) === nL - 2))
+          stops.push([along - hl - reach, vl, S0, o, 1]);
         if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
