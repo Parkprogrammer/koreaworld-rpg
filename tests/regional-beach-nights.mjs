@@ -264,7 +264,7 @@ for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
     // the far crowd (ambient-crowd.js) walks the same beach and sand lines: a longer beach spreads the near citizens thinner, the far walkers fill in
     const S = npc.ambient?.sim; if (S) for (let i = 0; i < S.N; i++) if (S.ch[i] && S.fade[i] > .5 && Math.hypot(S.x[i] - st.pos.x, S.z[i] - st.pos.z) < 80) { f80++; if (S.ch[i].sand) sd80++; }
     n++; }
-  await settleFarCrowd(ab, () => frames(30));
+  await settleFarCrowd(ab, () => frames(30), { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
   const r = npc.countInView().regional;
   if (h === 20 && wd === 3) { const c = npc.countInView(); console.log('CIV ' + JSON.stringify({ walkNets: c.walkNets, walkChains: c.walkChains, crowdWanted: c.crowdWanted, cands: c.cands, rejected: c.rejected, hidden: c.hidden, active: c.active })); }
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }

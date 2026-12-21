@@ -137,7 +137,7 @@ for (const [wd, h] of [[3, 14], [5, 19], [5, 21], [5, 23], [6, 21]]) {
   await frames(30 * 12);
   tNpc = nNpc = 0; aNpc = ambT(); const ab = farCrowdSampler(ambT);
   let s = 0, s80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; n++; }
-  await settleFarCrowd(ab, () => frames(30));
+  await settleFarCrowd(ab, () => frames(30), { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
   const r = npc.countInView().regional;
   res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: ab.ms(), ambTries: ab.windows.length, ambAvg: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, night: r?.night, down: r?.down };
 }

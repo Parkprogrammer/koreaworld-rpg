@@ -206,7 +206,7 @@ for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
   const wallBad = a => { if (a.y == null) return true; const y = wallAt(a); return a._wd <= 3 ? Math.abs(a.y - y) > 0.3 : a.y < Math.min(...a.ch.wy) - 1; };
   let sw = 0, swo = 0;
   let s = 0, s80 = 0, sp = 0, sd = 0, sd80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; sp += L.filter(a => a.ch?.pr).length; sd += L.filter(a => a.ch?.sand).length; sd80 += L.filter(a => a.ch?.sand && Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; const Wl = L.filter(a => a.ch?.wy && a.pts === a.ch.p); sw += Wl.length; swo += Wl.filter(wallBad).length; n++; }
-  await settleFarCrowd(ab, () => frames(30));
+  await settleFarCrowd(ab, () => frames(30), { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
   const r = npc.countInView().regional;
   if (h === 20 && wd === 3) { const c = npc.countInView(); console.log('CIV ' + JSON.stringify({ walkNets: c.walkNets, walkChains: c.walkChains, crowdWanted: c.crowdWanted, cands: c.cands, rejected: c.rejected, hidden: c.hidden, active: c.active })); }
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }

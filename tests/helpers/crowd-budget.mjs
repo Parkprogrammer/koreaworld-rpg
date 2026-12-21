@@ -20,7 +20,7 @@ export const median = a => { const s = [...a].sort((x, y) => x - y), m = s.lengt
 export function farCrowdSampler(spent) {
   const windows = [[]]; let t = spent();
   return {
-    windows,
+    windows, spent,
     mark(frames) { const u = spent(); windows.at(-1).push((u - t) / frames); t = u; },
     again() { windows.push([]); t = spent(); },
     ms: () => +Math.min(...windows.map(median)).toFixed(3),
@@ -28,6 +28,12 @@ export function farCrowdSampler(spent) {
 }
 
 // Measures the scene again while it reads over budget: block() runs one sample's frames (n of them), six a window.
-export async function settleFarCrowd(ab, block, n = 30, budget = AMBIENT_MS) {
+// The retries are for the far crowd only. near = { get, set } holds the test's near tier counters [time, frames,
+// far time at the start]: they are put back after the retries (the far time spent in them moved into the start
+// value), so the near cost is read from the same frames whether or not the far crowd was measured again.
+export async function settleFarCrowd(ab, block, near, n = 30, budget = AMBIENT_MS) {
+  if (!(ab.ms() >= budget)) return;
+  const keep = near.get(), a0 = ab.spent();
   for (let i = 0; i < RETRIES && ab.ms() >= budget; i++) { ab.again(); for (let k = 0; k < 6; k++) { await block(); ab.mark(n); } }
+  near.set(keep[0], keep[1], keep[2] + ab.spent() - a0);
 }

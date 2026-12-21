@@ -190,7 +190,7 @@ for (const [wd, h] of [[3, 8], [3, 14], [6, 8], [6, 14], [3, 8]]) {
   await frames(30 * 12);
   tNpc = nNpc = 0; aNpc = ambT(); const ab = farCrowdSampler(ambT);
   let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
-  await settleFarCrowd(ab, () => frames(30));
+  await settleFarCrowd(ab, () => frames(30), { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
   const r = npc.countInView().regional;
   res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: ab.ms(), ambTries: ab.windows.length, ambAvg: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
 }

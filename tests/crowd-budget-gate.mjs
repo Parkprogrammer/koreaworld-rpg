@@ -8,7 +8,7 @@ const judge = async (near, windows) => {
   let spent = 0, w = 0, k = 0; const step = () => { spent += windows[Math.min(w, windows.length - 1)][k] * 30; if (++k === 6) { k = 0; w++; } };
   const ab = farCrowdSampler(() => spent);
   for (let i = 0; i < 6; i++) { step(); ab.mark(30); }
-  await settleFarCrowd(ab, async () => step());
+  await settleFarCrowd(ab, async () => step(), { get: () => [0, 0, 0], set() {} });
   return { pass: near < CITIZEN_MS && !(ab.ms() >= AMBIENT_MS), ms: ab.ms(), tries: ab.windows.length };
 };
 const avg = a => a.reduce((x, y) => x + y) / a.length;
@@ -30,4 +30,23 @@ assert.ok((await judge(.5, [Array(6).fill(.65)])).pass && !(await judge(.5, [Arr
 // slow in four samples of six in every window: rejected
 assert.ok(!(await judge(.5, [[.65, 1.3, 1.3, .65, 1.3, 1.3]])).pass, 'a doubling in most samples is rejected');
 assert.ok(!(await judge(CITIZEN_MS, [base])).pass, 'near tier over its own budget fails');
-console.log('[PASS] far crowd gate: isolated slow sample and window handled, doubled cost rejected');
+// The near tier is read from the same frames whatever the far crowd does (review on #487): the crowd tests' own
+// bookkeeping, frames() timing npc.update (near and far) into tNpc, the far share taken out by the far crowd clock.
+const scene = async (nearWin, farWin) => {
+  let tNpc = 0, nNpc = 0, aNpc = 0, spent = 0, w = 0;
+  const frames = async n => { for (let k = 0; k < n; k++) { const i = Math.min(w, nearWin.length - 1), j = Math.min(w, farWin.length - 1); tNpc += nearWin[i] + farWin[j]; spent += farWin[j]; nNpc++; } };
+  const ambT = () => spent;
+  aNpc = ambT(); const ab = farCrowdSampler(ambT);
+  for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); }
+  w++;
+  await settleFarCrowd(ab, async () => { await frames(30); }, { get: () => [tNpc, nNpc, aNpc], set: (t, n, a) => { tNpc = t; nNpc = n; aNpc = a; } });
+  const ms = (tNpc - ambT() + aNpc) / nNpc, amb = ab.ms();
+  return { ms: +ms.toFixed(3), amb, tries: ab.windows.length, pass: ms < CITIZEN_MS && !(amb >= AMBIENT_MS) };
+};
+// near 2.40 ms in the first window and 1.20 ms after it; the far crowd at .65 or .85 ms in its first window
+const fast = await scene([2.4, 1.2], [.65, .65]), slow = await scene([2.4, 1.2], [.85, .65]);
+assert.ok(fast.tries === 1 && fast.ms === 2.4 && !fast.pass, `near over budget fails (${JSON.stringify(fast)})`);
+assert.ok(slow.tries === 2 && slow.ms === 2.4 && slow.amb < AMBIENT_MS && !slow.pass, `a far retry does not dilute the near cost (${JSON.stringify(slow)})`);
+const ok = await scene([1.2], [.85, .65]);
+assert.ok(ok.tries === 2 && ok.ms === 1.2 && ok.pass, `near unchanged by the far retry (${JSON.stringify(ok)})`);
+console.log('[PASS] far crowd gate: isolated slow sample and window handled, doubled cost rejected, near cost independent of far retries');
