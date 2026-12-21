@@ -43,6 +43,8 @@ export function installScenes() {
     observed=commuters=undefined;
   }
   function request(record,distance) {
+    // Hidden chunks expire independently. A prefetched sibling may still be live.
+    if (serial-record.last>90) { record.id=id(); record.sent=false; }
     if (!record.sent) {
       record.priority=record.last===serial?Math.min(record.priority,distance):distance;
       queued.set(record.id,record);
@@ -59,8 +61,11 @@ export function installScenes() {
         !canvas.width || !canvas.height || canvas.width>4096 || canvas.height>2048 ||
         canvas.width*canvas.height>2097152) return 0;
     let data=plates.get(map);
-    if (!data || data.version!==map.version || serial-data.last>90) {
-      data={id:id(),map,version:map.version,bytes:16+canvas.width*canvas.height*4};
+    // A station sign repaints one canvas. Reassigning Texture.image does
+    // not bump its version, so also pin the source throughout the upload.
+    if (data && data.canvas!==canvas) return 0;
+    if (!data || data.version!==map.version) {
+      data={id:id(),map,canvas,version:map.version,bytes:16+canvas.width*canvas.height*4};
       plates.set(map,data);
     }
     return request(data,dist+25);
@@ -75,10 +80,17 @@ export function installScenes() {
   }
   function shape(mesh,mat) {
     const geo=mesh.geometry, {position:p,normal:n,uv,color:c,section,daylight}=geo.attributes;
-    if (!p || p.itemSize!==3 || p.count<3 || p.count>240000) return;
+    if (!p || p.itemSize!==3 || p.count<3) return;
+    // metro-tunnel.sweep emits one indexed mesh for the whole run. Only
+    // that source uses independent consecutive quads on both tracks.
+    const span=30720,split=mesh.name==='metro-track' && p.count>span;
+    if (!split && p.count>240000) return;
+    if (split && (!section || mesh.isInstancedMesh ||
+        !geo.index || geo.drawRange.start || p.count%4)) return;
     const start=geo.drawRange.start;
     const count=Math.min(geo.drawRange.count,(geo.index?.count??p.count)-start);
     if (!Number.isInteger(start) || start<0 || count<3 || count%3 || count>1440000) return;
+    if (split && count!==p.count*1.5) return;
     const {r,g,b}=mat.color??{r:.046,g:.06,b:.074};
     // The same unit panel can be drawn by two different finish materials.
     let byMaterial=shapes.get(geo);
@@ -91,12 +103,26 @@ export function installScenes() {
       start,count,mat.side,mat.vertexColors,r,g,b,mat.map?.flipY].join('/');
     if (!data || data.signature!==signature || data.position!==p || data.normal!==n ||
         data.uv!==uv || data.colour!==c || data.index!==geo.index ||
-        data.section!==section || data.daylight!==daylight || serial-data.last>90) {
+        data.section!==section || data.daylight!==daylight) {
       const gain=Math.max(1,r,g,b);
       data={id:id(),signature,position:p,normal:n,uv,colour:c,index:geo.index,
         origin:new T.Vector3().fromBufferAttribute(p,0),gain,base:[r/gain,g/gain,b/gain],
         coat,section,daylight,tinted:mat.vertexColors,flip:mat.map?.flipY,start,count,side:mat.side,
         bytes:16+56*p.count+4*count*(mat.side===T.DoubleSide?2:1)};
+      if (split) {
+        // 30,720 vertices including both windings fit a 2 MiB upload.
+        const parts=[];
+        for (let first=0;first<p.count;first+=span) {
+          const vertices=Math.min(span,p.count-first);
+          const indices=vertices*1.5;
+          parts.push({...data,id:id(),first,vertices,start:first*1.5,count:indices,
+            // Exact centimetres at the kilometre origin avoid rounding
+            // both the pose and the local vertex at opposite ends of a run.
+            origin:new T.Vector3().fromBufferAttribute(p,first).round(),
+            bytes:16+56*vertices+4*indices*(mat.side===T.DoubleSide?2:1)});
+        }
+        data.parts=parts;
+      }
       byMaterial.set(mat,data);
     }
     return data;
@@ -115,9 +141,10 @@ export function installScenes() {
         const mat=mesh.material;
         if (mat?.visible && !mat.map && (mat.isMeshStandardMaterial || mat.isMeshBasicMaterial)) {
           const data=shape(mesh,mat);
-          if (data && !warm.has(data) && bytes+data.bytes<=32*1024*1024) {
-            warm.add(data);
-            bytes+=data.bytes;
+          if (data) for (const part of data.parts || [data]) {
+            if (warm.size>=256 || warm.has(part) || bytes+part.bytes>32*1024*1024) continue;
+            warm.add(part);
+            bytes+=part.bytes;
           }
         }
       }
@@ -143,7 +170,7 @@ export function installScenes() {
         if (data) {
           let refs=slots.get(mesh);
           if (!refs) slots.set(mesh,refs=[]);
-          const instances=mesh.isInstancedMesh?mesh.count:1;
+          const instances=mesh.isInstancedMesh?mesh.count:(data.parts?.length??1);
           if (instances+rows.length>4096) throw Error('Scene exceeds draw limit');
           for (let i=0;i<instances;i++) {
             world.copy(mesh.matrixWorld);
@@ -152,13 +179,14 @@ export function installScenes() {
             }
             world.decompose(translation,rotation,scale);
             if (!(Math.min(scale.x,scale.y,scale.z)>.00001)) continue;
-            origin.copy(data.origin).applyMatrix4(world);
+            const part=data.parts?.[i]??data;
+            origin.copy(part.origin).applyMatrix4(world);
             const d=origin.distanceToSquared(eye);
             const panel=kind===3?plate(mesh,mat.map,d):0;
             if (kind===3 && !panel) continue;
             // Three (+east, up, south) to Unreal (+north, east, up).
             // Quaternions are axial, so the reflection changes their sign.
-            rows.push([refs[i]??=id(),request(data,kind===3?d:d*.001),panel,kind,
+            rows.push([refs[i]??=id(),request(part,kind===3?d:d*.001),panel,kind,
               (oz-origin.z)*100,(origin.x-ox)*100,origin.y*100,
               rotation.z,-rotation.x,-rotation.y,rotation.w,scale.z,scale.x,scale.y,
               data.gain,mat.roughness??1]);
@@ -190,7 +218,7 @@ export function installScenes() {
     const u=new Uint32Array(out),v=new Float32Array(out);
     if (item.map) {
       const canvas=item.map.image;
-      if (item.version!==item.map.version || canvas.isConnected!==false ||
+      if (item.canvas!==canvas || item.version!==item.map.version || canvas.isConnected!==false ||
           item.bytes!==16+4*canvas.width*canvas.height) return;
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
       u.set([0x3147534b,canvas.width,canvas.height,4]); // KSG1, RGBA8
@@ -200,9 +228,10 @@ export function installScenes() {
     const {position:p,normal:n,colour:c,uv,base,origin:a,side,index,start,count}=item;
     const reverse=side===T.BackSide,sign=reverse?-1:1;
     const total=side===T.DoubleSide?2*count:count;
-    u.set([0x314d574b,p.count,total,14]); // Existing KWM1 layout.
+    const first=item.first??0,vertices=item.vertices??p.count;
+    u.set([0x314d574b,vertices,total,14]); // Existing KWM1 layout.
     let at=4;
-    for (let i=0;i<p.count;i++) {
+    for (let i=first;i<first+vertices;i++) {
       v[at++]=(a.z-p.getZ(i))*100;
       v[at++]=(p.getX(i)-a.x)*100;
       v[at++]=(p.getY(i)-a.y)*100;
@@ -241,7 +270,8 @@ export function installScenes() {
     }
     for (let j=0;j<count;j+=3) {
       const i=j+start;
-      const a=index?index.getX(i):i,b=index?index.getX(i+1):i+1,c=index?index.getX(i+2):i+2;
+      const a=index?index.getX(i)-first:i,b=index?index.getX(i+1)-first:i+1,c=index?index.getX(i+2)-first:i+2;
+      if (item.vertices && (Math.min(a,b,c)<0 || Math.max(a,b,c)>=vertices)) throw Error('Invalid track quad');
       u[at++]=a; u[at++]=reverse?c:b; u[at++]=reverse?b:c;
       if (side===T.DoubleSide) {u[at++]=a;u[at++]=c;u[at++]=b;}
     }

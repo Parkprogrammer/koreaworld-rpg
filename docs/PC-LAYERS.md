@@ -56,7 +56,7 @@
 
 ### 바뀐 장소 검사
 
-건물 모델, 위치, 지면 기준, 크기, 조명이 바뀌면 `pc:impact`의 장소 목록을 확인한다. `assets.sites`는 웹의 장소 정보와 PC 배치 값을 함께 기록한 지문이다. 여러 건물이 모형 하나를 쓰면 모형을 고친 경우에만 모두 방문한다. 이전 기록에 지문이 없으면 모델 파일 변경만 찾을 수 있다. 이때 위치를 고친 곳은 `--id`로 지정한다.
+건물 모델, 위치, 지면 기준, 크기, 조명이 바뀌면 `pc:impact`의 장소 목록을 확인한다. `assets.sites`는 웹의 장소 정보와 PC 배치 값을 함께 기록한 지문이다. 모형이나 공용 이미지를 고치면 이를 쓰는 모든 장소를 방문한다. 이전 기록에 지문이 없으면 파일 변경만 찾을 수 있다. 이때 위치를 고친 곳은 `--id`로 지정한다. 서울 지형 타일을 수정하면 그곳의 높이를 참조하는 건물을 다시 확인한다. 전국 지형은 `--id`로 고른다.
 
 1. 원본을 수정하기 전에 만든 기록을 유지한 채 `npm run pc:sync -- --target unreal`을 실행한다.
 2. `npm run pc:art:check -- --all`은 전체 배치와 기본 모델의 변환 기록, 메시 및 텍스처 파일을 검사한다.
@@ -178,7 +178,7 @@ The scan runs only in development commands. Also check editor code, optional des
 
 ### Check changed places
 
-Use the list in `pc:impact` when changing a model, position, ground reference, dimensions or lighting. Each digest in `assets.sites` covers source metadata and the placement exported for that site. A model edit reaches every site that shares it. Earlier traces support only model file changes. Specify moved sites by ID in that case.
+Use the list in `pc:impact` when changing a model, position, ground reference, dimensions or lighting. Each digest in `assets.sites` covers source metadata and the placement exported for that site. A model or shared texture edit reaches every site that uses it. Earlier traces cover only file changes. Specify moved sites by ID in that case. A Seoul terrain tile edit also revisits sites that sample it. Select regional terrain changes by ID.
 
 1. Keep the pre-edit trace and run `npm run pc:sync -- --target unreal`.
 2. Run `npm run pc:art:check -- --all` to check every placement, the base model receipts and the referenced mesh and texture bytes.
