@@ -12,8 +12,16 @@ import { connect } from './link.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
+import { collection } from '../../../public/avatar/collection.js';
+import { SCULPT } from './appearance.mjs';
+import { observe,report } from '../coverage.mjs';
+import { profile,attachDetail } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
 
-const { values: { pack, capture, source } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' } } });
+const { values: { pack, capture, source,profile:quality } } = parseArgs({ options: {
+  pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' },profile:{type:'string'}
+} });
+const budget=profile(quality??'shared');
 if (source && pack) throw Error('Choose the current source or a game pack');
 const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
@@ -24,6 +32,7 @@ try {
   await compareShifts(browser, url);
   const page = await browser.newPage({ viewport: capture ? { width: 1440, height: 900 } : { width: 960, height: 600 },
     timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
+  const loaded=source?observe(page,url):null;
   page.setDefaultTimeout(120000);
   const errors = [], external = [], missed = new Set();
   page.on('pageerror', e => { console.warn('page error', e.message); errors.push(e.message); });
@@ -34,6 +43,7 @@ try {
     if (response.status() >= 400) missed.add(new URL(response.url()).pathname);
   });
   await localOnly(page, url, external);
+  if (budget.level) await attachDetail(page,url,budget);
   await page.addInitScript(() => {
     localStorage.setItem('seoulworld.ui.v1',JSON.stringify({ guide:1 }));
   });
@@ -73,6 +83,16 @@ try {
     assert.equal(frame.player.mode, mode);
     assert.equal(frame.player.position[0]+1000*frame.tile[0], after.x);
     assert.equal(frame.player.position[2]+1000*frame.tile[1], after.z);
+    if (mode === 'drive') {
+      assert.ok(frame.player.rig && Math.abs(frame.player.rig.spin) > .0001,'sample the driven wheels');
+      const packet = encodeFrame(frame,1,2);
+      assert.equal(packet.readUInt32LE(204),1);
+      if (capture) {
+        mkdirSync(capture,{ recursive:true });
+        writeFileSync(join(capture,'Drive.kwf'),packet);
+      }
+      console.log('Driven wheels',frame.player.rig);
+    }
     console.log('Input', mode, after.x, after.z, after.h, frame.player.vehicle);
   };
   console.log('Started', await state());
@@ -80,7 +100,8 @@ try {
   // or write a real player's saves, keyboard, desktop or personal browser.
   const temp = mkdtempSync(join(tmpdir(),'KO-OP-test-'));
   const seen = [];
-  const stream = connect(page,temp,{ update: f => { seen.push(f.tile); } });
+  const stream = connect(page,temp,{ update: f => { seen.push(f.tile); } },{name:'full'},
+    {[SCULPT]:JSON.stringify({me:{jaw:.2,tilt:-.1}})});
   try {
     const prev = await stream.tick();
     assert.deepEqual(seen,[prev.tile]);
@@ -121,6 +142,28 @@ try {
     await page.evaluate(() => document.body.classList.add('ui-modal'));
     assert.ok(!(await send(5,1,40))[0], 'modal should release an already held key');
     await page.evaluate(() => document.body.classList.remove('ui-modal'));
+    let previous=0;
+    for (const {label,...look} of collection.slice(0,2)) {
+      const base=await page.evaluate(async profile=>{
+        const avatar=await window.__game.ensureAvatar();
+        if (!await avatar.apply(profile,false)) throw Error('Cannot wear outfit');
+        return window.__game.avatar?.profile;
+      },look);
+      assert.equal(base?.top,look.top);
+      assert.equal(base?.hair,look.hair);
+      await stream.tick(true);
+      await stream.outfits.idle();
+      const current=await stream.tick(true);
+      const outfit=readFileSync(join(temp,'Outfit.kwo'));
+      assert.ok(stream.outfits.summary?.face);
+      assert.equal(current.player.outfit,stream.outfits.ready);
+      assert.ok(current.player.outfit>previous);
+      previous=current.player.outfit;
+      assert.equal(outfit.readUInt32LE(4),stream.session);
+      assert.equal(outfit.readUInt32LE(8),previous);
+      assert.equal(readFileSync(join(temp,'Latest.kwf')).readUInt32LE(216),previous);
+      console.log('Fitted from live wardrobe',look.top,stream.outfits.summary);
+    }
     assert.ok((await send(6,1,40))[0]);
     await stream.release();
     assert.ok(!await page.evaluate(() => window.__game.keys.has('KeyW')));
@@ -136,6 +179,18 @@ try {
     g.toggleCar(true);
   });
   await forward('drive');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.keys.add('KeyA');
+    g.keys.add('Space');
+    try { g.tick(8,1/60); }
+    finally { g.keys.delete('KeyA'); g.keys.delete('Space'); }
+  });
+  const turn = await page.evaluate(worldFrame);
+  assert.ok(Math.abs(turn.player.rig.steer) > .02);
+  assert.equal(turn.player.rig.brake,1);
+  if (capture) writeFileSync(join(capture,'Steer.kwf'),encodeFrame(turn,1,3));
+  console.log('Turning with brake',turn.player.rig);
   await page.evaluate(() => window.__game.setMode('fly'));
   await forward('fly');
   await page.evaluate(() => window.__game.setMode('walk'));
@@ -153,6 +208,27 @@ try {
       regions: economy.B.gus.length, week: economy.now().week };
   });
   console.log('Systems', systems);
+  if (budget.level) {
+    const minds=mindChannel(budget,page);
+    try {
+      for(let i=0;i<16;i++) {
+        await page.evaluate(()=>globalThis.__game.tick(10,1/60));
+        minds.advance(2000*i);
+        await minds.settled();
+        if (minds.stats?.thoughts) break;
+        await page.waitForTimeout(100);
+      }
+      const seen=await page.evaluate(()=>{
+        const layer=globalThis.__koopDetail,sim=globalThis.__seoulsim;
+        const onBoard=[...layer.minds].filter(([id,m])=>sim?.minds?.get(id)===m);
+        return {shown:layer.minds.size,shared:onBoard.length,
+          en:onBoard.every(([id,m])=>layer.recall(id,'What are you thinking?',true)===m.en),
+          ko:onBoard.every(([id,m])=>layer.recall(id,'무슨 생각 해요?',false)?.includes(m.line))};
+      });
+      console.log('PC resident memory',budget.name,seen,minds.stats);
+      assert.ok(seen.shown && seen.shared && seen.en && seen.ko);
+    } finally {await minds.close();}
+  }
   assert.ok(systems.stations && systems.traffic && systems.rain && systems.regions === 17 && Number.isFinite(systems.week));
   for (const name of ['quests','doors','people']) assert.equal(systems[name], 'function');
   const roomDir = mkdtempSync(join(tmpdir(),'KO-OP-interior-'));
@@ -274,6 +350,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
+  if (loaded) report(process.cwd(),loaded);
 } finally {
   try { await browser?.close(); } finally { await close(); }
 }

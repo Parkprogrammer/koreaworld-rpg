@@ -243,6 +243,16 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("Expected a verified KO-OP pack. Set -KoopSource=<directory>"));
         return 1;
     }
+    // A fitted character uses vertex colour plus roughness in the alpha
+    // channel. No user data or local models enter cooked content.
+    if (World->GetArrayField(TEXT("groups")).ContainsByPredicate([](const auto& Value)
+        { return Value->AsObject()->GetStringField(TEXT("id")) == TEXT("crowd/kr-youth-m_16"); }))
+    {
+        auto Character = MakeShared<FJsonObject>();
+        Character->SetStringField(TEXT("material"),TEXT("portrait1"));
+        Character->SetBoolField(TEXT("twoSided"),true);
+        if (!BakeMaterial(Source,Character,FString())) return 2;
+    }
     int32 Count = 0;
     for (const auto& Group : World->GetArrayField(TEXT("groups")))
         for (const auto& Variant : Group->AsObject()->GetArrayField(TEXT("variants")))
