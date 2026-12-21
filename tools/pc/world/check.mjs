@@ -410,11 +410,26 @@ try {
   }
   console.log('Nearby wardrobe and expression samples',walkers);
   if (source && budget.level) assert.ok(walkers.projected>0 && walkers.posture>0 && walkers.wardrobe>0);
-  const ride = await page.evaluate(() => {
-    const { subway, st } = window.__game;
+  const ride = await page.evaluate(async () => {
+    const g=window.__game;
+    const [cities,q]=await Promise.all([g.loadCities(),g.ensureQuests()]);
+    const { subway, st } = g;
     const station = subway.stations.find(s => /서울역/.test(s.name));
     const origin = st.pos.clone();
     const stop = station && subway.rideTo(station);
+    // The city tick also stamps the railway station. Settle that real
+    // reward here, before checking the taxi, receipt and activation gift.
+    if(stop) {
+      const stamped=Boolean(cities.rail.saved['서울역']),before=q.stats().won;
+      cities.checkRail(st.pos.x,st.pos.z);
+      await g.ensureQuests();
+      const credit=stamped?0:cities.guideFacts().reward.rail[1];
+      if(!cities.rail.saved['서울역'] || q.stats().won-before!==credit)
+        throw Error('Rail stamp and wallet disagree at Seoul Station');
+      cities.checkRail(st.pos.x,st.pos.z);
+      await g.ensureQuests();
+      if(q.stats().won-before!==credit)throw Error('Repeated railway reward');
+    }
     return stop && { name: stop.name, distance: origin.distanceTo(st.pos),
       error: Math.hypot(stop.spawnX - st.pos.x, stop.spawnZ - st.pos.z) };
   });
