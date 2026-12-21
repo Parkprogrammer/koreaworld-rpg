@@ -1,8 +1,10 @@
+import { hypot } from '../lib/hyp.js';
+
 // The worker uses detail 2 for a whole approach. Only v in [0, 3.6]
 // is the zebra. Beyond it are the stop bar and arrows. Surveyed paint is
 // clipped to the asphalt and replaces some of the old pads by index only.
 // Recover the walking axis from a live triangle under (u=0, v=1.8).
-const {abs, ceil, hypot, max, min, round} = Math;
+const {abs, ceil, max, min, round} = Math;
 export function* paintedCrossings(pk) {
   const {idx, pos, uv, detail, col} = pk, out = [];
   if (!idx || !pos || !uv || !col || !detail || detail.indexOf(2) < 0) return out;
@@ -83,12 +85,15 @@ function landing(bar,dir,sidewalk,floorOk,offset) {
   // A curved corner kerb (public/structs/sidewalk-corners.js) can stand a
   // few metres past the zebra's end; the pad runs on under it, so look
   // that far too, after the usual spots.
-  const at=(t,side)=>[x+dir*t*ux-side*uz,z+dir*t*uz+side*ux];
-  // the run-on must be paved all the way (pad or pavement), never bare road
-  const paved=(t,side)=>{ for (let k=w; k<t; k+=.2) if (sidewalk(...at(k,side),2)<=-1e8) return false; return true; };
+  // The run-on must be paved all the way to the kerb.
+  function paved(t,side) {
+    for (let k=w;k<t;k+=.2)
+      if (sidewalk(x+dir*k*ux-side*uz,z+dir*k*uz+side*ux,2)<=-1e8) return false;
+    return true;
+  }
   for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of offset==null ? [0,reach,-reach] : [offset]) {
     for (const t of T) {
-      const [px,pz]=at(t,side);
+      const px=x+dir*t*ux-side*uz, pz=z+dir*t*uz+side*ux;
       if (sidewalk(px,pz)<=-1e8 || t>w+.5 && !paved(t,side)) continue;
       const ax=px+dir*.65*ux, az=pz+dir*.65*uz, y=sidewalk(ax,az);
       if (floorOk(ax,az,y) && sidewalk(ax+dir*.22*ux,az+dir*.22*uz)>-1e8)
@@ -138,17 +143,26 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
   }
   // Reuse the ordinary linker's endpoint grid. Both approaches must stay
   // on pavement all the way to a reachable kerb.
-  function nearest(a) {
+  // Each chain can be in the grid twice, once per endpoint. Keep the
+  // first visit order while doing the ground checks once per search.
+  const seen=new Uint32Array(all.length);
+  let search=0;
+  function nearest(a, corners) {
+    search++;
     let best, spare, limit=16;
     for (let x=-1;x<=1;x++) for (let z=-1;z<=1;z++) {
       const ids=grid.get(key(a[0]+19*x,a[1]+19*z));
       if (!ids) continue;
       for (const i of ids) {
+        if (seen[i]===search) continue;
+        seen[i]=search;
         const c=all[i];
         if (c.c>4) continue;
         for (let e=0;e<2;e++) {
           const k=e?c.p.length-2:0, px=c.p[k], pz=c.p[k+1], y=e?c.y1:c.y0;
           const d=hypot(px-a[0],pz-a[1]);
+          if (corners && d<=8 && edges.get(c)[e?'n1':'n0'].some(q=>q[2] && !q[3] && q[0].c<=4))
+            corners.push([c,e,d]);
           if (d>=16 || d>=limit && (d>=(spare?.[2]??7) || edges.get(c)[e?'n1':'n0'].length)) continue;
           if (d>=limit && c===best[0] || !floorOk(px,pz,y) || !clear(a,[px,pz,y],false)) continue;
           if (d<limit) {
@@ -196,12 +210,12 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     if (!coll?.crossingPaved || coll.crossingPaved(a,b)) return route(p,a,b);
     // A clipped pad can stop short at just one end. Work outwards to
     // the usable edges, keeping shoulder room within the same paint.
-    const reach=min(2.4,p.depth-.57), steps=ceil(reach/.25);
+    const reach=min(2.4,p.depth-.57), stride=.2, steps=ceil(reach/stride);
     for (const sign of [-1,1]) {
       let left=a, right=b;
       for (let i=1;i<=steps;i++) {
         yield;
-        const side=sign*i*reach/steps;
+        const side=sign*min(reach,i*stride);
         const l=landing(p,-1,sidewalk,floorOk,side), r=landing(p,1,sidewalk,floorOk,side);
         if (tryLine(l,r) || tryLine(l,right) || tryLine(left,r)) return;
         left=l; right=r;
@@ -216,11 +230,13 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     const reachW=max(...[a,b].map(q=>abs((q[0]-p.x)*p.ux+(q[1]-p.z)*p.uz)-.6));
     if (reachW>p.w) p={...p,ext:reachW};
     if (hypot(a[0]-b[0],a[1]-b[1])>34 || !clear(a,b,p)) return;
-    const l=nearest(a), r=l && nearest(b);
+    const corners=coll?.crossingPaved && [];
+    const l=nearest(a,corners), r=l && nearest(b);
     if (!r) return;
     add(l[0],r[0],a,b,p);
     if (l[1]) add(l[1],r[0],a,b,p);
     if (r[1]) add(l[0],r[1],a,b,p);
+    if (corners?.length) queue.push({corners,a,b,p});
     return true;
   }
   // If this kerb already lies on the last straight section of the
@@ -236,6 +252,11 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
   // Keep its destination, but use the same waiting points both ways.
   const links=([c,e])=>edges.get(c)[e?'n1':'n0'];
   const cut=([c,e])=>c[e?'cut1':'cut0'];
+  function guide(A,q,back,a,b,p) {
+    const skipA=onApproach(A,a), skipB=onApproach(q,b);
+    q.push([a[0],a[1],b[0],b[1]],skipA,skipB,p);
+    if (back) back.push([b[0],b[1],a[0],a[1]],skipB,skipA,p);
+  }
   function shareLanding(A,B,a,b,p) {
     const id=cut(B);
     if (!id) return;
@@ -243,9 +264,7 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
       if (!q[2] || q[3] || cut(q)!==id) continue;
       const back=links(q).find(l=>l[0]===A[0] && l[1]===A[1]);
       if (back && (!back[2] || back[3])) continue;
-      const skipA=onApproach(A,a), skipB=onApproach(q,b);
-      q.push([a[0],a[1],b[0],b[1]],skipA,skipB,p);
-      if (back) back.push([b[0],b[1],a[0],a[1]],skipB,skipA,p);
+      guide(A,q,back,a,b,p);
     }
   }
   function add(A,B,a,b,p) {
@@ -263,12 +282,40 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
       shareLanding(B,A,b,a,p);
     }
   }
+  const queue=[];
   for (const n of nets) for (const p of n.bars || []) {
     yield;
     yield* connect(p);
     const paired=index.join(p);
     if (paired) { yield; yield* connect(paired); }
   }
+  // A corner shortcut can start a few metres beyond the chain chosen
+  // above. Keep the original destination, approaching the same zebra on
+  // foot if both legs are on pavement and the shortcut leaves the paint.
+  // Both approaches must be short (8 m), and the detour at most 65%.
+  // These are routing estimates, in addition to the actual ground checks.
+  const endpoint=([c,e])=>e?[c.p.at(-2),c.p.at(-1),c.y1]:[c.p[0],c.p[1],c.y0];
+  const best=new Map();
+  for (const {corners,a,b,p} of queue) for (const A of corners) {
+    yield;
+    const from=endpoint(A);
+    for (const q of links(A)) {
+      if (!q[2] || q[3] || q[0].c>4) continue;
+      const to=endpoint(q), r=hypot(to[0]-b[0],to[1]-b[1]);
+      if (r>8) continue;
+      const d=hypot(from[0]-to[0],from[1]-to[1]), len=hypot(a[0]-b[0],a[1]-b[1]), walk=A[2]+r+len;
+      if (d<7 || walk>1.65*d || walk>=(best.get(q)?.walk??Infinity) ||
+          (from[0]-to[0])*(a[0]-b[0])+(from[1]-to[1])*(a[1]-b[1])<d*len*.65) continue;
+      const back=links(q).find(v=>v[0]===A[0] && v[1]===A[1]);
+      if (!back?.[2] || back[3] || !floorOk(...from) || !floorOk(...to) ||
+          !clear(a,from,false) || !clear(b,to,false) || coll.crossingPaved(from,to) ||
+          !coll.crossingPaved(a,from,true) || !coll.crossingPaved(b,to,true)) continue;
+      const choice={back,a,b,p,A,walk,q};
+      best.set(q,choice);
+      best.set(back,choice);
+    }
+  }
+  for (const {q,back,a,b,p,A} of best.values()) if (!q[3]) guide(A,q,back,a,b,p);
 }
 
 // Only queried at the kerb. The first two seconds of the ordinary 21 s

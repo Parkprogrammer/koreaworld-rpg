@@ -1,6 +1,6 @@
 // Synthetic overlapping pavements, roads and outlying bridge owners. No network.
 import assert from 'node:assert/strict';
-import { ChunkCollider } from '../src/streamer.js';
+import { ChunkCollider, triHitY } from '../src/streamer.js';
 
 function region(x, z, layers) {
   const pos = [], norm = [], idx = [], detail = [];
@@ -65,6 +65,36 @@ assert.equal(c.kindAt(x,z), 0);
   c.setRoad(tile,null);
 }
 
+// Compare both lane queries with an unfiltered triangle scan. Include
+// points just outside the mesh that still lie inside triHitY's tolerance.
+{
+  const col=new ChunkCollider(), mesh=region(x,z,[[0,12],[.09,1,.03],[5,11],[5.06,2],[5.07,13]]);
+  col.setRoad(tile,mesh);
+  for (const elevation of [0,4.95]) {
+    for (let i=0;i<4;i++) mesh.pos[3*i+1]=elevation;
+    for (const dx of [-4.01,-4.006,-3,0,2,4.003,4.012]) for (const dz of [-3,.1,4.002]) {
+      const px=x+dx, pz=z+dz, hits=[];
+      for (let i=0;i<mesh.idx.length;i+=3) {
+        const [a,b,c]=mesh.idx.subarray(i,i+3), y=triHitY(mesh.pos,3*a,3*b,3*c,px,pz);
+        if (Number.isFinite(y)) hits.push({y,code:mesh.detail[a]});
+      }
+      for (const h of [0,2,5,9]) {
+        const near=hits.filter(t=>Math.abs(t.y-h)<=1.4), visible=near.length?near:hits;
+        const kind=visible.some(t=>t.code===1)?2:visible.length?1:0;
+        const codes=new Set(near.filter(t=>t.code>=10).map(t=>t.code)), paint={code:0};
+        const profile=near.some(t=>t.code===1)||codes.size>1?-1:[...codes][0]??0;
+        const top=fn=>Math.max(...near.filter(fn).map(t=>t.y));
+        assert.equal(col.kindAt(px,pz,false,h,paint),kind);
+        assert.equal(paint.code,profile);
+        assert.equal(col.inTrafficLane(px,pz,h),top(t=>t.code===1)<top(t=>t.code>=10)+.05);
+      }
+    }
+  }
+  col.setRoad(tile,region(x,z,[[0,1]]));
+  assert.equal(col.inTrafficLane(x,z,0),false);
+  assert.equal(col.kindAt(x,z,false,0),2);
+}
+
 // At a kerb, two end samples and a centre sample are not enough. A
 // diagonal can touch the arrows, or cross a clipped seam a few cm wide.
 {
@@ -93,6 +123,8 @@ assert.equal(c.kindAt(x,z), 0);
   col.setRoad(tile,surface());
   check(true);
   assert.ok(col.crossingPaved([95,109,2],[121,111,2]));
+  assert.equal(col.crossingPaved([95,109,2],[121,111,2],true),false,
+    'an approach cannot borrow the zebra of another road');
   assert.ok(!col.crossingPaved([95,109,2],[121,112,2]),'paint on the far side is a stop bar');
   assert.ok(!col.crossingPaved([95,113,2],[121,113,2]));
   col.setRoad(tile,surface(.015));

@@ -355,6 +355,14 @@ assert.equal(around.length,2);
 for (const q of around) assert.ok(q[3][1]>.35 && q[3][3]>.35);
 assert.equal(routeAcross({coll:clipped,roof:(x,z)=>Math.abs(x)<1 && z>.3 ? 4 : -Infinity}).length,0);
 assert.equal(routeAcross({coll:{crossingPaved:()=>false}}).length,0);
+// Two skew kerbs may leave no parallel line. A small change in the
+// lateral offset from one end to the other still works both ways.
+const skew = routeAcross({coll:{crossingPaved:(a,b)=>
+  a[1]>-.7 && a[1]<-.55 && b[1]>-.48 && b[1]<-.25}});
+assert.equal(skew.length,2);
+const line=skew[0][3];
+assert.ok(line[1]<line[3]);
+assert.deepEqual(skew[1][3],[...line.slice(2),...line.slice(0,2)]);
 
 // Both pieces of a cut pavement already have a crossing link to the
 // other side. They share a landing, even if only one end won the search.
@@ -390,6 +398,42 @@ for (const reverse of [false,true]) {
     assert.deepEqual(back[0][3],[...line.slice(2),...line.slice(0,2)]);
     assert.equal(back[0][6],pad);
   }
+}
+
+// A direct link at the same corner can start metres beyond the closest
+// chain. Both ends need uninterrupted pavement to the alternate route.
+function cornerLink({missing=false, elevated=false, safe=false, oneWay=false}={}) {
+  const all=[[-12.8,0],[12.8,0],[-12.9,3],[12.9,4]].map(([x,z])=>
+    ({p:[x,z,x,z+32],c:2,y0:.18,y1:.18}));
+  const [,,left,right]=all;
+  if (elevated) right.y0+=4;
+  const edges=new Map(all.map(c=>[c,{n0:[],n1:[]}]));
+  const grid=new Map();
+  for (let i=0;i<all.length;i++) {
+    const k=key(...all[i].p);
+    if (!grid.has(k)) grid.set(k,[]);
+    grid.get(k).push(i);
+  }
+  const direct=[right,0,true], back=[left,0,true];
+  edges.get(left).n0.push(direct);
+  if (!oneWay) edges.get(right).n0.push(back);
+  const sw=(x,z,k=1)=>Math.abs(x)>=12 ? .18 : k===2 ? .02 : -Infinity;
+  const coll={crossingPaved(a,b,pavementOnly) {
+    if (pavementOnly) return !missing || a[0]<0;
+    return safe || Math.abs(a[1]-b[1])<.01;
+  }};
+  exhaust(zebraLinks(nets,all,grid,key,edges,sw,()=>-Infinity,()=>0,()=>0,marks,coll));
+  assert.equal(edges.get(left).n0[0],direct);
+  const returns=edges.get(right).n0.filter(q=>q[0]===left && q[1]===0);
+  assert.deepEqual(returns,oneWay?[]:[back]);
+  return [direct,back];
+}
+{
+  const [direct,back]=cornerLink();
+  assert.deepEqual(direct[3],[ax,az,bx,bz]);
+  assert.deepEqual(back[3],[bx,bz,ax,az]);
+  for (const opts of [{missing:true},{elevated:true},{safe:true},{oneWay:true}])
+    assert.equal(cornerLink(opts)[0][3],undefined);
 }
 
 // A moving car, the far end of a stopped queue and a clear flyover.
