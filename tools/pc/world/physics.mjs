@@ -128,7 +128,8 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     game.fleet=fleet;
     const walk=createWalking([coll,st,fleet,game.env,keys,vel],
       [heightAt,surfaceAt,clampWorld,()=>person,gps,toast,()=>{}],config.ui);
-    const autoFly=createAutoFly(coll,heightAt);
+    // Autopilot probes the route and destination before their detailed cells load.
+    const autoFly=createAutoFly(coll,ground.observerHeight);
     const flyStep=createFlightStep(st,vel,coll,heightAt,ground.coverAt,surfaceAt,clampWorld);
     function suit(on=st.mode!=='fly') {
       if (closed) throw Error('Session closed');
@@ -199,6 +200,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       st.mode='walk';
       st.onGround=true;
     }
+    let nextRegion=0,sido;
     function frame() {
       if(closed) throw Error('Session closed');
       const [lat,lon]=gps(pos.x,pos.z);
@@ -215,7 +217,18 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       const c=camera.position;
       if (ground.ready(c.x,c.z)) c.y=Math.max(c.y,surfaceAt(c.x,c.z,pos.y,1.5)+.8);
       camera.lookAt(target);
-      return worldFrame(game);
+      const snapshot=worldFrame(game);
+      if (snapshot) {
+        // Physics supplies a real calendar instant, not a weekday override.
+        snapshot.sky.utcMs=utcMs;
+        delete snapshot.sky.weekday;
+        if (game.worldFrames>=nextRegion) {
+          nextRegion=game.worldFrames+120;
+          sido=ground.streamer.korea.detectRegion(lat,lon)?.sido;
+        }
+        snapshot.sky.sido=sido;
+      }
+      return snapshot;
     }
     frame();
     if (city) residents=await (await import('./city.mjs')).openCity(game,ground,scene,toast);

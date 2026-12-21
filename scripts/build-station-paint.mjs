@@ -662,7 +662,8 @@ for(const [key,city] of registeredWalks(registry.values())) {
   for(const {axis,strip} of stopBoxes(ch.roads,hd)) {
     if(tunnels.some(t=>inside(t,axis[0],axis[1])))continue;
     const entry=tiles[key]??={sig:stationSignature(ch,hd)};
-    entry.corridor=streetSignature(ch,hd);
+    entry.corridor=streetSignature(ch,hd,true);
+    assert.ok(entry.corridor);
     (entry.aprons??=[]).push(strip);
     (entry.stopPairs??=[]).push(axis);
   }
@@ -675,6 +676,51 @@ for(const [key,city] of registeredWalks(registry.values())) {
     if(!tiles[key]?.walks?.some(([a,b])=>hypot(a-x,b-z)<6))row.push(band);
   }
   if(arms.length)streets[key]=[streetSignature(ch,hd),...arms];
+}
+// Samgakji. 530s B2198F020236 and 0929 terminate on 515s
+// B223AF023093/3399 and B223AF023559/3561. The shoulder offsets
+// fit these endpoints. The tapers between them are estimates.
+{
+  const ch=decodeChunk(Uint8Array.from(fs.readFileSync(url('public/chunks/c_-1_7.bin'))).buffer);
+  const hd=await hdChunk({tx:-1,tz:7});
+  const entry=tiles['-1,7']??={sig:stationSignature(ch,hd)};
+  entry.corridor=streetSignature(ch,hd,true);
+  assert.ok(entry.corridor);
+  // Interpolate metres added at each projected x on straight roads
+  // (index, paint key, then x / offset pairs). Reject a changed path.
+  tiles['-2,7'].curb=[35,1552768267,-507.45,0,-494.57,2.69,-487.21,2.97,-485.37,2.9,-483.54,2,-481.49,0];
+  entry.curb=[60,2456484432,-492.1,0,-488.68,1.25,-486.97,1.99,-485.26,1.49,-483.55,0.9,-470,0.18,-463,0];
+  // Fill to the next A2 1/2 split (A223AF023169/3170) only.
+  // B2198F020911, 1337, B223AF023549, B2198F021336 and
+  // B223AF023767/3768/3097. Resample bends to within 4 cm.
+  const paths=[
+    [111,-480.32,3597.27,-472.7,3586.77,-460.93,3570.78,-453.14,3560.19,-440.23,3542.43],
+    [111,-479.83,3597.92,-469.9,3584.31,-458.12,3568.27,-445.96,3551.73,-439.57,3542.93],
+    [311,-483.13,3595.26,-477.22,3587.26,-472.04,3580.12,-463.05,3567.93,-452.37,3553.23,-443.07,3540.3],
+    [211,-437.0,3544.85,-447.03,3558.61,-456.74,3571.85,-468.84,3588.29,-477.16,3599.91,-475.78,3600.88,-474.48,3601.9,-470.02,3596.56,-464.95,3590.57,-460.0,3580.23,-457.36,3574.64,-444.28,3558.01,-435.09,3546.28]
+  ];
+  // Keep additional strokes separate. An older worker would draw
+  // them over its own divider estimates without replacing them.
+  const incoming=[
+    // B223AF023266/3267 end on the north 530. Only continue as
+    // broken lines along the adjoining B223AF023551/3550.
+    [211,-473.76,3577.36,-485.54,3593.44],
+    [211,-478.35,3578.55,-487.94,3591.62],
+    [212,-445.46,3538.51,-455.38,3552.29,-468.99,3570.86,-473.76,3577.36],
+    [212,-447.9,3536.69,-460.6,3554.31,-474.24,3572.91,-475.11,3574.17,-478.35,3578.55]
+  ];
+  // B3198F020114 (524) encloses the road between the two stop bars.
+  // The municipal 014 loop agrees at every corner. No B3 5321 or
+  // registered pedestrian crossing inside either outline.
+  const keepClear=[[-494.28,3589.98],[-465.56,3611.97],[-478.71,3628],[-506.4,3606.86]];
+  for(const rows of [registry.values(),hd.crossings])for(const [x,z] of rows)
+    assert.ok(!inside(keepClear,x,z),'recheck Samgakji crossings');
+  entry.approach={keepClear,incoming,sig:stripeSignature(ch,hd,paths.concat(incoming)),other:[56,3487771754],strip:[-476.457,3600.733,-436.621,3544.149,16],paths};
+  const west=decodeChunk(Uint8Array.from(fs.readFileSync(url('public/chunks/c_-2_7.bin'))).buffer);
+  for(const [data,[i,key]] of [[west,tiles['-2,7'].curb],[ch,entry.curb],[ch,entry.approach.other]]) {
+    const r=data.roads[i];
+    assert.equal(paintKey(r.c,r.w,r.flags,r.pts),key,'Samgakji approach changed');
+  }
 }
 assert.ok(Object.keys(streets).length>=90,'missing bus median coverage');
 // The side-street zebra near the National Pension Service is visible

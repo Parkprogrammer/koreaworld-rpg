@@ -1046,6 +1046,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
   }
 
+  let worn = 0;
   async function wear(p) {
     const gen = ++lGen; status = 'loading';
     try {
@@ -1066,7 +1067,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (old) dispInst(old);
       }
       if (wOpen) previewFill(ins);
-      prof = p; status = 'ready'; return true;
+      prof = p; worn = gen; status = 'ready'; return true;
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
 
@@ -1995,6 +1996,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   if (D) ensureUI();
   return {
     get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get wornGeneration() { return worn === lGen ? worn : 0; },
     get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
     get presets() { return [...presets.values()].map(p => ({ id: p.id, body: p.body, label: lbl(p) })); },
