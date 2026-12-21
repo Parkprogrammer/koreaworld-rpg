@@ -1,3 +1,4 @@
+import { entryLine, entrySlope } from '../public/metro/metro-concourse.js';
 import { capitalNetwork } from '../public/metro/capital-network.js';
 import { platformFinishes } from '../public/metro/platform-finishes.js';
 import { architectureFor } from '../public/metro/metro-architecture.js';
@@ -160,14 +161,50 @@ assert.equal(stations.find(s=>s.name==='신내').codes['6'],'648');
 for (const s of stations) for (const line of s.lines) assert.ok(s.codes[line],s.name+' '+line);
 const owners=stations.concat(stations.flatMap(s=>s.exits.slice(1).filter(e=>e[4]!==0).map(()=>s)));
 assert.equal(exits.length,owners.length);
+// A distant staircase must stay visible without opening the pavement
+// under the player or stealing the walk trigger from a nearer exit.
+{
+  const s=stations.find(s=>s.name==='건대입구');
+  const exit=s._xe.find(a=>a.e[3]==='3');
+  const {x,z,yw}=exit;
+  const camera=walk.camera;
+  function look(distance,zoom) {
+    const dx=Math.sin(yw),dz=Math.cos(yw);
+    st.pos.set(x-(distance+2.6)*dx,0,z-(distance+2.6)*dz);
+    camera.position.set(st.pos.x-zoom*dx,zoom*.5+1.4,st.pos.z-zoom*dz);
+    camera.lookAt(x,0,z);
+    system.refreshHeights(st.pos);
+    system.update(.05,st.pos);
+    return scene.children.find(o=>o.visible && o.material?.uniforms?.crop &&
+      Math.hypot(o.position.x-x,o.position.z-z)<.1);
+  }
+  const distant=look(22,7);
+  assert.ok(distant,'exit 3 visible beyond the walking radius');
+  assert.equal(metroOpening[4],0);
+  assert.ok(!st.metro);
+  const near=look(.4,22);
+  assert.ok(near && !distant.visible);
+  assert.ok(near.material.uniforms.crop.value.elements[0]>2,'zoomed aperture uses a cropped view');
+  assert.ok(metroOpening[4]>0);
+  assert.ok(!st.metro);
+  st.bike=true;
+  assert.ok(look(.4,7),'street preview while riding');
+  assert.equal(metroOpening[4],0);
+  assert.ok(!st.metro);
+  st.bike=false;
+  assert.ok(!look(75,7),'distant preview released');
+}
 function enter(i) {
   const {mx,mz,yaw}=exits[i];
   st.pos.set(mx+.12*Math.sin(yaw),0,mz+.12*Math.cos(yaw));
   velVec.set(2*Math.sin(yaw),0,2*Math.cos(yaw));
   system.refreshHeights(st.pos);
   system.update(.05,st.pos);
-  assert.ok(metroOpening[4]>0 && metroOpening[5]>0,'pavement aperture '+i);
+  if(!st.metro?.room.up) assert.ok(metroOpening[4]>0 && metroOpening[5]>0,'pavement aperture '+i);
   assert.equal(st.metro?.station.name,owners[i].name,'entrance '+i+' '+owners[i].name);
+  st.metro.draw();
+  assert.ok(metroOpening.every(Number.isFinite),'street projection at entrance '+i);
+  if(!st.metro.room.up) assert.ok(Math.abs(metroOpening[6]-st.metro.path.mouth.lip.y)<.001);
 }
 function forward(n) {
   for(let i=0;i<n && st.metro;i++) st.metro.step(.05,[1,0,true]);
@@ -312,7 +349,7 @@ try {
   const gates=new Map();
   for (let i=0;i<exits.length;i++) {
     if (sample && i!==stations.length && i!==exits.length-1 &&
-        !['종각','서울대입구'].includes(owners[i].name) &&
+        !['종각','서울대입구','건대입구','당산','노원','대림','동작','신도림','강변','용산'].includes(owners[i].name) &&
         (i>=stations.length || !['시청','경의선신촌','신림','이수','구산','인천시청','판교','동탄','김포공항'].includes(owners[i].name))) continue;
     tested++;
     now=20000;
@@ -367,13 +404,23 @@ try {
       assert.ok(t.view.root.getObjectByName('metro-sign-route'));
       assert.ok(t.view.root.getObjectByName('metro-sign-office'));
     }
+    const slope=entrySlope(t.exit);
+    assert.equal(t.room.up,slope>=0,t.station.name);
+    if(slope) assert.ok((gate.y-t.path.mouth.lip.y)*slope>0,t.station.name+' signed approach');
+    else assert.ok(!t.path.route.points.some(p=>p.step),t.station.name+' level threshold');
+    if(t.station.id==='ov-028' && t.exit.number==='7') {
+      assert.ok(t.path.levelGate && !t.path.link.points.some(p=>p.step));
+      assert.ok(Math.abs(gate.y-t.path.frame(t.path.platform).y)<.01);
+      assert.equal(t.platform.next.name,'영등포');
+    }
+    const bank=t.station.id+'/'+t.line.id+(t.path.levelGate?'/level':'');
+    if(gates.has(bank)) assert.deepEqual(gate,gates.get(bank),t.station.name+' shared gate');
+    else gates.set(bank,gate);
     if (i<stations.length) {
-      gates.set(t.station,gate);
       checkWayfinding(t);
       await visit();
       rides++;
     } else {
-      if(gates.has(t.station)) assert.deepEqual(gate,gates.get(t.station),t.station.name+' shared gate');
       const before=entries;
       approachGate();
       await tick();
@@ -655,6 +702,103 @@ try {
   gate.cancel();
   console.log('[PASS] exit profiles, individual gate lanes, vertical lift round trip and stationary passage');
   console.log('[PASS] exit choice, fresh admission, paid lift, seat, island continuity and night service');
+  // Line 2 has a second-floor public hall. Line 7 is beneath the
+  // intersection. Neither route requires boarding the other line first.
+  const konkuk=stations.find(s=>s.id==='konkuk');
+  function konkukEntry(number) {
+    const pin=konkuk._xe.find(a=>a.e[3]===number);
+    enter(exits.findIndex(e=>Math.hypot(e.x-pin.x,e.z-pin.z)<.1));
+    return st.metro;
+  }
+  for(const number of ['6','3']) {
+    const before=entries,t=konkukEntry(number),q=t.path;
+    const direction=number==='6'?1:-1;
+    assert.equal(t.line.id,direction>0?'2':'7');
+    const y=q.frame(q.hall).y;
+    assert.ok((y-q.mouth.lip.y)*direction>3);
+    assert.ok((q.frame(q.platform).y-y)*direction>3);
+    assert.ok(q.route.length<55 && q.link.length<35);
+    assert.ok(q.route.points.every((p,i,a)=>!i || (p.y-a[i-1].y)*direction>=-.001));
+    if(direction>0) {
+      const sides=t.room.mouths.map(m=>[m.exit.number,m.side]);
+      assert.deepEqual(sides,[['1',-1],['2',1],['5',1],['6',-1]]);
+      assert.equal(metroOpening[4],0);
+    }
+    approachGate();
+    await tick();
+    forward(Math.round((q.branches[0].z-t.z)*4));
+    const ticket=t.barrier.ticket;
+    // At high refresh rates a walking stride is shorter than 3 cm.
+    for(let i=0;i<420 && !t.cross;i++) t.step(1/120,[0,-q.branches[0].side,false]);
+    assert.ok(t.cross && t.cross.link.length<250);
+    assert.ok((t.cross.link.points.at(-1).y-y)*direction<0);
+    forward(Math.ceil(t.cross.link.length*4)+2);
+    assert.equal(t.line.id,direction>0?'7':'2');
+    assert.equal(t.barrier.ticket,ticket);
+    assert.equal(entries,before+1);
+    t.cancel();
+  }
+  // Cross the whole public room by foot and use a different end wall.
+  {
+    const before=entries, t=konkukEntry('6');
+    forward(Math.ceil(t.path.route.length*4)+6);
+    const target=t.room.mouths.find(m=>m.exit.number==='5');
+    st.camYaw=t.yaw+Math.PI;
+    for(let i=0;i<600 && t.path.mouth!==target;i++) t.step(.05,[0,-1,true]);
+    assert.equal(t.path.mouth,target);
+    st.camYaw=t.yaw;
+    forward(Math.ceil(t.path.route.length*4)+10);
+    assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.4);
+    assert.equal(entries,before);
+  }
+  console.log('[PASS] Konkuk upper and lower halls, both paid branches and free walk from 6 to 5');
+  // Check the entire menu of physical paths, including both ranks of
+  // openings at four and five-line interchanges. Each walk starts outside.
+  let choices=0;
+  for(const station of stations) {
+    if(station.lines.length<2 || sample && !['김포공항','공덕','신도림','금정','왕십리'].includes(station.name)) continue;
+    const seen=new Set();
+    for(let i=0;i<owners.length;i++) {
+      if(owners[i]!==station) continue;
+      const pin=i<stations.length ? station.exits[0] : station._xe.find(a=>Math.hypot(a.x-exits[i].x,a.z-exits[i].z)<.1)?.e;
+      const from=entryLine(station,pin?.[3],pin);
+      const bank=station.id==='ov-028' && pin?.[3]==='7'?'level':from;
+      if(seen.has(bank)) continue;
+      seen.add(bank);
+      for(const id of station.lines) {
+        if(id===from) continue;
+        const label=station.name+' '+from+' to '+id;
+        now=20000;
+        enter(i);
+        const t=st.metro, path=t.path;
+        assert.equal(t.line.id,from,label);
+        assert.equal(path.branches.length,station.lines.length-1,label);
+        const b=path.branches.find(d=>d.id===id);
+        assert.ok(b && b.z+1.15<path.landing,label);
+        approachGate();
+        await tick();
+        const before=entries,ticket=t.barrier.ticket;
+        forward(Math.round((b.z-t.z)*4));
+        for(let j=0;j<36 && !t.cross;j++) t.step(.05,[0,-b.side,true]);
+        assert.ok(t.cross?.p===b,label);
+        const link=t.cross.link;
+        const first=link.points.find(p=>p.step);
+        assert.equal(Math.sign(first.y-b.a.y),Math.sign(b.rise),label);
+        const limit=Math.ceil(link.length*4)+1;
+        for(let j=0;j<limit && t.cross;j++) {
+          const prev=st.pos.clone();
+          forward(1);
+          assert.ok(prev.distanceTo(st.pos)<.65,label);
+        }
+        assert.equal(t.line.id,id,label);
+        assert.equal(t.barrier.ticket,ticket,label);
+        assert.equal(entries,before,label);
+        choices++;
+        t.cancel();
+      }
+    }
+  }
+  console.log('[PASS] gate to connecting platform without an intermediate stop',choices);
   let sites=0;
   for (const s of stations) {
     if (s.lines.length<2 || sample && !['공덕','시청','서울역','왕십리','수서','김포공항','대곡','부평','기흥'].includes(s.name)) continue;

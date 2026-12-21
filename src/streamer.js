@@ -126,15 +126,27 @@ export const sampleTerrainPair = p => { readH(p[0], p[1], p, 0); readH(p[2], p[3
 // The worker uses raw DEM heights. Re-seat both species on the smoothed
 // Bamseom bank and skip roots on the newly submerged edge. Compact once,
 // before splitting crowns and trunks so the instance indices stay paired.
-function settleBankTrees(built) {
+function blocksEntrance(x,z,mouths) {
+  if(!mouths) return false;
+  for(const m of mouths) {
+    const dx=x-m.x,dz=z-m.z;
+    if(Math.abs(dx)>6 || Math.abs(dz)>6) continue;
+    const c=Math.cos(m.yaw),s=Math.sin(m.yaw),along=dx*s+dz*c;
+    // Reserve the front approach, including space to turn on the sidewalk.
+    if(Math.abs(dx*c-dz*s)<2.38 && along> -5.2 && along<3.65) return true;
+  }
+  return false;
+}
+function settleBankTrees(built,mouths) {
   const b = built.treeBs;
-  if (!b || Mh(b[0]+3870, b[2]-3320) > b[3]+160) return;
+  if (!b || (!mouths?.length && Mh(b[0]+3870, b[2]-3320) > b[3]+160)) return;
   for (const key of ['trees0Mats', 'trees1Mats']) {
     const a = built[key];
     if (!a) continue;
     let out = 0;
     for (let i = 0; i < a.length; i += 16) {
       const x = a[i+12], z = a[i+14];
+      if (blocksEntrance(x,z,mouths)) continue;
       if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && getCachedT(x,z)) {
         const y = readH(x,z);
         if (y < 5.8 || coverAt(x,z) === 3) continue;
@@ -1716,8 +1728,32 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     });
     bvJob = { px, pz, g: bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })() };
   };
+  // Cache the sparse entrance grid until the metro layer shifts origin.
+  let metroPins, entranceGrid;
+  function entrancesNear(x,z,r) {
+    const all=scene.userData.mxSeoul?.();
+    if(!all?.length) return;
+    if(all!==metroPins) {
+      metroPins=all;
+      entranceGrid=new Map();
+      for(const p of metroPins) {
+        const key=Math.floor(p.x/256)*65536+Math.floor(p.z/256);
+        if(!entranceGrid.has(key)) entranceGrid.set(key,[]);
+        entranceGrid.get(key).push(p);
+      }
+    }
+    const near=[];
+    for(let i=Math.floor((x-r-6)/256);i<=Math.floor((x+r+6)/256);i++)
+      for(let j=Math.floor((z-r-6)/256);j<=Math.floor((z+r+6)/256);j++) {
+        const cell=entranceGrid.get(i*65536+j);
+        if(cell) near.push(...cell);
+      }
+    return near.length?near:undefined;
+  }
   const applyBv = (list, px, pz) => {
-    bvList = krMod?.north?.filterProps?.(list) || list; const R = 360;
+    const R = 360, mouths=entrancesNear(px,pz,R);
+    if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
+    bvList = krMod?.north?.filterProps?.(list) || list;
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
     const gArr = [], zArr = [], pArr = [];
     for (const t of bvList) {
@@ -1778,7 +1814,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
       if (built.trees0Mats || built.trees1Mats) {
         krMod?.north?.clearTrees?.(built);
-        settleBankTrees(built);
+        const b=built.treeBs;
+        settleBankTrees(built,b && entrancesNear(b[0],b[2],b[3]));
         const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; } // Mid 청크 나무는 원뿔 하나

@@ -2,12 +2,12 @@
 // drive the tread mesh, walking height, camera and fare boundary.
 // Three full-width lanes fit behind the clear zone of the train bore.
 export const PLATFORM_SPAN=9.4;
-export function stationPath(depth,extra=0) {
-  const bottom = Math.max(12, Math.min(30, Number(depth) || 15))+extra;
+export function stationPath(depth,extra=0,plan) {
+  const bottom = plan?.bottom ?? Math.max(12, Math.min(30, Number(depth) || 15))+extra;
   const flights = [];
   let z = 0, y = 0;
   function descend(rise) {
-    const count = Math.ceil(rise / .17), length = count * .30;
+    const count = Math.max(1,Math.ceil(Math.abs(rise) / .17)), length = count * .30;
     flights.push({z, y, count, step:rise/count, length});
     z += length;
     y -= rise;
@@ -15,9 +15,9 @@ export function stationPath(depth,extra=0) {
   descend(2.55);
   z += 1.65;
   descend(2.55);
-  const hall = z, gate = hall + 10;
-  z += 14;
-  const landing = z, n = Math.ceil((bottom - 5.1)/2.9);
+  const hall = z, gate = hall + (plan?.span ?? 10);
+  z = gate+4+(plan?.extraLanding || 0);
+  const landing = z, n = plan?.levelGate ? 0 : Math.max(1,Math.ceil(Math.abs(bottom - 5.1)/2.9));
   for (let i=0; i<n; ++i) {
     if (i) z += 1.6;
     descend((bottom - 5.1)/n);
@@ -31,7 +31,7 @@ export function stationPath(depth,extra=0) {
     return -bottom;
   }
   const width = at => at >= platform + .32 ? 13.2 : at >= hall + .32 && at <= landing - .32 ? 4.15 : 1.32;
-  return {bottom, flights, hall, gate, landing, platform, edge, floor, width};
+  return {datum:plan?.datum,approach:plan?.approach,levelGate:plan?.levelGate,bottom, flights, hall, gate, landing, platform, edge, floor, width};
 }
 
 export function entrancePoint(exit, pos) {

@@ -861,7 +861,16 @@ function stepWorld(dt, fdt, live) {
     if (metro.transfer && !metro.ride && metro.z<4 && !metro.exitReady) {
       subway.refreshHeights(P);
       const y=metro.exit.secondary ? heightAt(metro.exit.x,metro.exit.z) : metro.station.y ?? heightAt(metro.exit.x,metro.exit.z);
-      metro.exit.y=metro.base.y=metro.view.root.position.y=y;
+      // The common hall has its own storey. Refresh only the street end.
+      metro.exit.y=y;
+      const mouth=metro.path.mouth;
+      if(mouth.exit===metro.exit && Math.abs(mouth.lip.y-y)>.05) {
+        const travelled=metro.z-metro.path.lip;
+        mouth.lip.y=y;
+        metro.path.use(mouth);
+        metro.view.entrance(metro.path.route);
+        metro.z=metro.path.lip+travelled;
+      }
       metro.exitReady=true;
     }
     metro.step(dt, axes(keys));

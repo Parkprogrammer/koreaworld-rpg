@@ -45,3 +45,31 @@ The [interchange catalogue](transfers.tsv) distinguishes corridor views at 39 st
 [서울교통공사 환승역거리 소요시간 정보](https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do)의 2025년 3월 자료에서 노선 간 137개 항목을 대조했습니다. 게임의 거리는 승강장 끝 환승구부터 다음 환승구까지 계단을 포함해 잽니다. 통로는 게임 속 선로와 승강장의 높이에 맞춰 생성합니다. 실측 동선과 다를 수 있으며 같은 층에서 즉시 갈아타는 역도 계단을 이용할 수 있습니다.
 
 For context we checked 137 interline records in the March 2025 [Seoul Metro transfer distance dataset](https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do). Game distances include stairs between platform doorways. The game fits passages around its own tracks and floor levels. A real cross-platform interchange can still require stairs in the game.
+
+## 출구와 대합실 / Entrance and concourse levels
+
+| 역과 참고 자료 | 고가 대합실 출구 | 지하 대합실 출구 |
+| --- | --- | --- |
+| [건대입구](https://www.k-sub.com/ko/stations/konkuk-univ) | 2호선 1, 2, 5, 6 | 7호선 3, 4 |
+| [노원](https://www.k-sub.com/ko/stations/nowon) | 4호선 1, 2, 9, 10 | 7호선 3~8 |
+| [당산](https://www.k-sub.com/ko/stations/dangsan) | 2호선 1~6 | 9호선 7~13 |
+| [대림](https://www.k-sub.com/ko/stations/daerim) | 2호선 1~8 | 7호선 9~12 |
+| [동작](https://www.k-sub.com/ko/stations/dongjak) | 4호선 1~4 | 9호선 5~9 |
+
+건대입구역은 [2호선 지상 2층 대합실 평면도 39쪽](https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=20221030218&bidPbancOrd=000&fileSeq=15&fileType=&prcmBsneSeCd=01#page=39)와 [호선별 역사 위치 및 층수](https://k-raildex.com/stations/stn-konkuk-univ/?tt=line-seoul-7)를 참고했다. 1, 6번과 2, 5번이 대합실 양 끝으로 이어진다. 7호선 역사는 능동로 쪽 좌표 37.54088, 127.07110을 사용한다. 각 층의 높이, 계단 폭, 기둥 간격과 실제 걸어가는 거리는 게임 지형과 승강장 위치에서 추정했다.
+
+The table records which exits lead to the elevated and underground halls. Each hall has an unpaid rectangular floor and a paid connection to the other line. At stations without a verified split, the game estimates a shared hall from the reference platform and street pins. Stair dimensions and landings are estimates. Run `node tests/metro-stations.mjs` to walk the entrances, check the fare boundaries and exercise both paid branches at Konkuk University.
+
+### 지상역과 환승 분기 / Surface entrances and paid connections
+
+[선상역사 목록](https://namu.moe/w/선상역사)을 참고해 선로 위 대합실에 올라가서 승강장으로 내려가는 역과, 대합실에서 고가 승강장으로 올라가는 역을 구분한다. 지상 승강장의 위치만 알고 대합실 높이를 모를 때는 보도 높이에서 진입하는 것으로 추정한다. 경사와 단차는 게임 지형을 따른다.
+
+- 신도림은 [서울시 출구 안내](https://mediahub.seoul.go.kr/archives/872861)와 [코레일의 7번 출입구 공지](https://info.korail.com/info/selectBbsNttView.do?bbsNo=199&integrDeptCode=&key=911&nttNo=27514&pageIndex=4&searchCnd=all&searchCtgry=&searchKrwd=)에 따라 4~6번은 선상 대합실, 7번은 영등포 방면 승강장 높이의 개찰구를 쓴다. 1~3번은 지하 대합실로 이어진다.
+- [온수](https://www.welfarehello.com/community/hometownNews/알아두면-쓸모있는-행정서비스-잡학사전-알쓸행잡온수역--860dc8ab-b8f8-4a0f-bc70-49bf5ddd2337)는 1, 3, 7, 8번이 1호선으로, 나머지가 7호선으로 이어진다. [주안](https://life.ttpk.co.kr/subway/464) 1~4번은 1호선, [기흥](https://life.ttpk.co.kr/subway/282) 8, 9번은 에버라인으로 연결한다.
+- [상봉](https://www.k-sub.com/ko/stations/sangbong) 7, 8번과 [이촌](https://www.k-sub.com/ko/stations/ichon) 4번은 경의중앙선 쪽이다. [청량리](https://k-raildex.com/stations/stn-cheongnyangni/)는 1~3번이 중복돼 원본 좌표의 동서 위치로 두 역사를 추정한다.
+- 나머지 출구 분리는 추정이다. 서울역, 노량진, 디지털미디어시티, 왕십리, 가산디지털단지, 신길, 석계, 소사, 초지, 별내, 구리, 원인재는 역별 출구 번호와 선로 위치를 사용한다. 대방과 인천공항1터미널은 공용 지하 대합실에서 지상 노선으로 올라간다.
+- [김포공항](https://www.airportrailroad.com/train/normal/info/050/0), [홍대입구](https://k-raildex.com/stations/stn-hongik-univ/), [수서](https://k-raildex.com/stations/stn-suseo/), [복정](https://k-raildex.com/stations/stn-bokjeong/)은 노선 간 상대 높이를 참고했다. 선로 간격과 층고를 확보하기 위해 같은 층의 두 노선도 별도 높이를 쓸 수 있다. 김포공항 9호선과 공항철도의 평면환승은 이 모델에서 계단을 이용한다.
+
+The entrance model distinguishes an over-track hall, an elevated platform above the hall, a street-level threshold and an underground hall. Sindorim entrances 4 to 6 lead up to the hall. Entrance 7 has step-free admission to the platform towards Yeongdeungpo. The references above distinguish exit groups from estimated splits. At Cheongnyangni the raw longitude disambiguates duplicate numbers. The models use approximate heights, including a separate deck for lines sharing a physical platform at Gimpo Airport.
+
+Each paid landing has signed connections to the other lines. The planner compares openings on both walls and considers a shorter stair core when it clears intervening tracks. The tests in `tests/metro-stations.mjs` walk the connections and check that a change of line preserves the ticket. Distances in this simulation include stairs and landings.

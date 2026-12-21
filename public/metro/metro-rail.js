@@ -14,7 +14,19 @@ export function sharedIsland(station,line) {
   return platformFinishes[station.id+'/'+line]?.[0]==='N';
 }
 const priority=['1','2','3','4','경의중앙','경춘','수인분당','5','6','7','8','9','우이신설','신림','공항','신분당','GTX-A'];
-export const levels=s=>s.lines.slice().sort((a,b)=>structure(s,b)-structure(s,a) || priority.indexOf(a)-priority.indexOf(b));
+// Relative order in station diagrams. Keep separate game decks when
+// the real line is stacked by direction or shares a floor with another.
+const byDepth={
+  'gimpo-airport':['5','김포골드','9','공항','서해'],
+  hongik:['경의중앙','2','공항'],
+  'ov-174':['8','수인분당'],
+  'ov-191':['수인분당','3','GTX-A']
+};
+export function levels(s) {
+  const order=byDepth[s.id] || priority;
+  const rank=id=>order.includes(id)?order.indexOf(id):order.length;
+  return s.lines.slice().sort((a,b)=>structure(s,b)-structure(s,a) || rank(a)-rank(b));
+}
 // Local allowances (m) for sharp DEM steps near Mangwolsa, Byeollae,
 // Sareung, Obin, Sinwon, Unyeon and the Hoeryong to Beomgol viaduct.
 // Both directions share the same platform. Do not introduce a tunnel to clear a DEM seam.
@@ -277,6 +289,13 @@ export function createRailway(stations,services,ground) {
       // Parallel lines use platforms side by side at the same height.
       // Orient both services about one axis even on the reverse journey.
       let centre={x:s.x,y,z:s.z,yaw};
+      // Station 727 is under Neungdong-ro, east of the Line 2 pin.
+      // 37.54088,127.07110 from k-raildex.com/stations/stn-konkuk-univ/
+      // Use a relative offset so a shifted world origin moves both decks.
+      if(s.id==='konkuk' && line==='7') {
+        centre.x+=167.8;
+        centre.z-=53.3;
+      }
       if(peers.length>1) {
         const ref=services.find(r=>r.line===peers[0] && r.stops.includes(s.id)).stops;
         const j=ref.indexOf(s.id);
@@ -398,8 +417,8 @@ export function rideAt(run,cycle,now) {
 }
 
 export function platformFlight(path,height,dock) {
-  const climb=dock.openAir ? Math.max(7,dock.y-height+path.bottom) : -7;
-  const steps=Math.ceil(Math.abs(climb)/.166);
+  const climb=path.datum!=null ? dock.y-height+path.bottom : dock.openAir ? Math.max(7,dock.y-height+path.bottom) : -7;
+  const steps=Math.ceil(Math.max(0,Math.abs(climb)-1e-8)/.166);
   const top=shift(dock,0,-steps*.32-(path.edge-path.platform)-1.7);
   top.y-=climb;
   return {top,steps,climb};
@@ -415,7 +434,13 @@ export function connectStairs(path,base,yaw,dock) {
   // platform side. Keep the final approach clear of the running tunnel.
   const span=path.edge-path.platform;
   const {top,steps,climb}=platformFlight(path,base.y,dock);
-  const points=passage(start,top,2.6,true).points;
+  // At a switchback the two tangent circles coincide. Solving for
+  // their common tangent would sometimes add a whole extra revolution.
+  const centre=shift(start,-2.45,0);
+  const folded=shift({...centre,yaw:yaw-PI},2.45,0);
+  const points=hypot(folded.x-top.x,folded.z-top.z)<.01 && cos(yaw-top.yaw)<-.999
+    ? Array.from({length:17},(_,i)=>shift({...centre,yaw:yaw-i*PI/16},2.45,0))
+    : passage(start,top,2.6,true).points;
   for(let i=1;i<=steps;i++) {
     const p=shift(top,0,i*.32);
     p.y+=climb*i/steps;
@@ -430,5 +455,6 @@ export function connectStairs(path,base,yaw,dock) {
     return shift(dock,0,z-edge-1.7);
   }
   return {...path,link,stairEnd,platform,edge,frame,
+    floor:z=>z>stairEnd ? frame(z).y-base.y : path.floor(z),
     width:z=>z>stairEnd ? (z<platform+.32?1.32:13.2) : path.width(z)};
 }

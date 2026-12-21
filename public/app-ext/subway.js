@@ -274,7 +274,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   // Optional plan scale for a bounded vestibule on a narrow pavement.
   const plan = new THREE.Vector3(), sizeOf = (s,e,index) => {
     const f=e?.[4] || 1, profile=exitProfile(s,e);
-    aRoof.array[index]=profile.type;
+    aRoof.array[index]=entrances.roofCode(s,e,profile.type);
     return plan.set(f*profile.width,1,f);
   };
   const upX = (x, k) => { x.k = k; _q.setFromAxisAngle(_yA, x.yw); _m4.compose(_p.set(x.x, x.y, x.z), _q, sizeOf(x.s,x.e,XB+k)); canI.setMatrixAt(XB + k, _m4); glI.setMatrixAt(XB + k, _m4); _c.setStyle(x.s.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(XB + k, _c); aI.array[XB + k] = x.s._c ?? BL; aN.array[XB + k] = noOf(x.e); };
@@ -640,7 +640,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     return mOpen;
   };
   const underground=walk && createMetroWalk({ ...walk, T:THREE, boxes:mBoxes, scene, stations,
-    otherExits:s=>XE.filter(a=>a.s===s && a.e[4]!==0).map(a=>({s,x:a.x,z:a.z,yaw:a.yw,scale:a.e[4]||1,number:a.e[3],width:exitProfile(s,a.e).width})),
+    otherExits:s=>XE.filter(a=>a.s===s && a.e[4]!==0).map(a=>({s,x:a.x,z:a.z,yaw:a.yw,scale:a.e[4]||1,number:a.e[3],pin:a.e,width:exitProfile(s,a.e).width})),
     links:LINE_LINKS, services, lineInfo:id=>SEOUL_METRO_LINES[id] || REGIONAL_METRO_LINES[id],
     toast:onToast, onJourney, ground:streamer?.railGround || hAt, holes:streamer?.holes, pavement:streamer?.metroOpening, modal:()=>mOpen, showMap:toggleModal });
   let promptTouch, promptCompact, promptCut;

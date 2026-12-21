@@ -6,7 +6,7 @@ import { makePlate } from './metro-signs.js';
 import { buildTrain } from './metro-train.js';
 import { profiles } from './metro-profiles.js';
 import { createCrowd, footShadows } from './metro-passengers.js';
-import { vestibule } from './metro-concourse.js';
+import { entranceRoute, vestibule } from './metro-concourse.js';
 import { PLATFORM_SPAN } from './metro-path.js';
 import { createTunnels, transferMesh } from './metro-tunnel.js';
 import { approachSteps, WALL } from './metro-transfer.js';
@@ -15,7 +15,7 @@ import { shift, HALF_TRACKS } from './metro-rail.js';
 
 function tread(specs,f,i) {
   const b=f.y-(i+1)*f.step,z=f.z+i*.30;
-  specs.push([3.5,f.step+.015,.303,0,b-f.step/2,z+.15,i%2?0x9da6ac:0xa3afb8],
+  specs.push([3.5,Math.abs(f.step)+.015,.303,0,b-Math.abs(f.step)/2,z+.15,i%2?0x9da6ac:0xa3afb8],
     [3.47,.012,.046,0,b+.008,z+.266,i===0||i===f.count-1?0xffc32c:0x434e59]);
 }
 
@@ -96,17 +96,6 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       for(let i=lamp;i<lights.length;i++) lights[i][3]+=x;
     }
   }
-  const direct=path.room.mouths[0].straight;
-  if(direct) {
-    corridor(-3,0,0);
-    corridor(flights[0].length,flights[1].z,flights[1].y);
-    for(const f of flights.slice(0,2)) {
-      corridor(f.z,f.z+f.length,f.y,f.count*f.step);
-      for(let i=0;i<f.count;i++) tread(shell,f,i);
-    }
-    lights.push([3.48,3.6,.08,0,1.65,-2.96,0xe3f1ff]);
-    face(building,'exit',2.36,.52,0,2.46,-2.89).paint(path.room.mouths[0].exit.number);
-  }
   let last=landing;
   for (const f of flights.slice(2)) {
     if (f.z>last) corridor(last,f.z,f.y);
@@ -122,7 +111,26 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       shell.push([half*2,.08,.04,0,b+3.57,z,0x33414a]);
     }
     for (const s of [-1,1]) {
-      if (end!==edge) shell.push([.15,4,span,s*half,b+1.85,mid,tile],[.11,.3,span,s*(half-.06),b+1.55,mid,stripe]);
+      if (end!==edge) {
+        let cursor=start;
+        function wall(a,c) {
+          const depth=c-a;
+          shell.push([.15,4,depth,s*half,b+1.85,(a+c)/2,tile],
+            [.11,.3,depth,s*(half-.06),b+1.55,(a+c)/2,stripe]);
+        }
+        for(const branch of path.branches) {
+          if(s!==branch.side) continue;
+          const {line,z,rise}=branch;
+          wall(cursor,z-1.15);
+          cursor=z+1.15;
+          shell.push([.22,.98,2.3,s*half,b+3.21,z,trim],[.18,.62,2.32,s*(half-.05),b+3.05,z,ink]);
+          face(root,'platform',2.24,.54,s*(half-.158),b+3.05,z,-s*Math.PI/2)
+            .paint(line.name,rise>0?'Upstairs':'Downstairs',line,rise>0?0:2);
+          tactile(s*2.2,b,z,4.45,false);
+          lights.push([.32,.05,2.32,s*(half-.1),b+2.69,z,white]);
+        }
+        wall(cursor,end);
+      }
       for (const z of [start,end]) {
         if (z===edge || (z===start && end===landing) || (z===landing && s>0)) continue;
         if (end===edge) {
@@ -167,10 +175,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     shell.push([half*2,.085,.073,0,H+3.59,z,0x53606a]);
   for(const side of [-1,1]) {
     const far=half-4.55;
-    shell.push([.16,3.8,span,side*half,H+1.85,mid,tile],
-      [.19,.22,span,side*half,H+1.57,mid,stripe],
-      [.055,.17,span,side*(half-.08),H+.085,mid,trim],
-      [far,3.8,.15,side*(half+4.55)/2,H+1.85,back,stone],
+    shell.push([far,3.8,.15,side*(half+4.55)/2,H+1.85,back,stone],
       [far,.18,.19,side*(half+4.55)/2,H+.09,back,trim],
       [far,.54,.26,side*(half+4.55)/2,H+3.29,back,trim],
       [far,.098,.269,side*(half+4.55)/2,H+3.13,back,stripe]);
@@ -181,7 +186,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       [far,.014,.51,side*(half+4.55)/2,H+.008,back-.44,0x58646a],
       [far,.012,.071,side*(half+4.55)/2,H+.008,back-.83,steel]);
     // Flush service boards and a stainless ledge in each wing.
-    for(let x=6.25;x<half-(side>0 && half>11?6.45:3.65);x+=8.8) {
+    for(let x=6.25;x<half-(side>0 && half>11?6.45:3.65);x+=26.4) {
       const u=side*x;
       shell.push([3.28,1.81,.13,u,H+1.89,bay,trim],[3.16,1.67,.14,u,H+1.89,bay,0xe3e6e2],
         [3.4,.087,.52,u,H+.945,bay,steel],[3.2,.84,.21,u,H+.49,bay,0x9faaa9]);
@@ -201,50 +206,91 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     shell.push([.23,.12,span,u,H+3.52,mid,ink]);
     for(let j=0;j<3;j++) lights.push([.138,.03,2.48,u,H+3.44,mid+(j-1)*2.81,white]);
   }
-  const sorted=mouths.slice().sort((a,b)=>a.x-b.x);
-  let boundary=-half;
-  function partition(to) {
-    const w=to-boundary,x=(to+boundary)/2;
-    shell.push([w,3.8,.16,x,H+1.85,hall,tile],[w,.23,.18,x,H+1.55,hall,stripe],
-      [w,.15,.2,x,H+.08,hall,steel]);
-  }
+  // Three walls of the same public rectangle. Coordinates on the two
+  // short ends run along Z, not along the fare bank.
   const exits=[];
-  for(const {x,exit,straight} of sorted) {
-    partition(x-1.73);
-    boundary=x+1.73;
-    shell.push([3.46,.55,.19,x,H+3.48,hall,steel]);
-    for(const s of [-1,1]) {
-      const u=x+s*1.92;
-      shell.push([.38,3.58,.52,u,H+1.79,hall,stone],[.406,.19,.54,u,H+.095,hall,trim],
-        [.39,.16,.53,u,H+1.55,hall,stripe],[.392,.046,.538,u,H+2.24,hall,steel]);
+  for(const side of [-1,0,1]) {
+    const extent=side?span/2:half;
+    const wall=new T.Group();
+    wall.position.set(side*half,H,side?mid:hall);
+    wall.rotation.y=-side*Math.PI/2;
+    root.add(wall);
+    const parts=[],litParts=[],panes=[];
+    const offset=m=>side?side*(m.z-mid):m.x;
+    const bays=mouths.filter(m=>m.side===side).sort((a,b)=>offset(a)-offset(b));
+    let boundary=-extent;
+    function partition(to) {
+      const w=to-boundary,x=(to+boundary)/2;
+      if(w<=0) return;
+      if(path.room.up && !side && w>4) {
+        parts.push([w,.97,.16,x,.46,0,stone],[w,.21,.19,x,.815,0,stripe],
+          [w,.55,.19,x,3.4,0,trim],[w,.07,.26,x,.96,0,steel],
+          [w,.082,.16,x,2.71,0,steel],[w,.07,.14,x,1.22,.08,steel]);
+        panes.push([w,2.18,.04,x,2.04,0,white]);
+        for(let j=boundary;j<to;j+=1.55) parts.push([.07,2.22,.18,j,2.05,0,trim]);
+        return;
+      }
+      parts.push([w,3.8,.16,x,1.85,0,tile],[w,.23,.18,x,1.55,0,stripe],
+        [w,.15,.2,x,.08,0,steel],[w,.12,.21,x,3.43,0,trim]);
+      for(let j=boundary+1.24;j<to;j+=1.24) parts.push([.012,3.27,.17,j,1.75,0,0x979f9f]);
     }
-    suspended(building,'exit',2.36,.51,x,H+2.75,hall+.31,H+3.4).paint(exit.number);
-    tactile(x,H,hall+1.5,3,true);
-    face(building,'platform',2.36,.51,x,H+2.75,hall+.13,Math.PI)
-      .paint('타는 곳','Platforms',line,Math.abs(x)>2 ? Math.sign(x) : 0);
-    // Studs at each tactile junction and a narrow metal threshold.
-    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++)
-      shell.push([.044,.021,.044,x+i*.073,H+.041,hall+3+j*.073,0xf3b22a]);
-    shell.push([3.45,.013,.11,x,H+.007,hall,steel]);
-    if(straight) continue;
-    corridor(hall-vestibule,hall,H,0,x);
-    tactile(x,H,hall-vestibule/2,vestibule,true);
-    // Light the short return behind each portal. Only the selected
-    // stair carries a full world-space approach beyond this recess.
-    const z=hall-vestibule;
-    const end=mesh(root,[[3.55,.22,1.9,x,H-.11,z-.95,floor],
-      [3.55,.2,1.94,x,H+3.36,z-.96,0x6e7d87],[3.66,3.5,.15,x,H+1.62,z-1.92,tile],
-      [3.65,.21,.19,x,H+1.56,z-1.92,stripe],[3.64,.16,.18,x,H+.08,z-1.92,steel],
-      [3.3,.052,.21,x,H+3.21,z-.7,white],
-      [.36,.02,1.04,x,H+.01,z-.52,0xf9bc33],[3.6,.022,.36,x,H+.012,z-1.04,0xf9bc33]]);
-    exits.push({x,end});
+    for(const m of bays) {
+      const x=offset(m);
+      partition(x-1.73);
+      boundary=x+1.73;
+      parts.push([3.46,.55,.19,x,3.48,0,steel],[2.48,.61,.16,x,2.75,.02,ink],
+        [3.5,.2,vestibule,x,-.1,-vestibule/2,floor],[3.55,.14,vestibule,x,3.32,-vestibule/2,tile]);
+      for(const s of [-1,1]) {
+        const u=x+s*1.92;
+        parts.push([.38,3.58,.52,u,1.79,0,stone],[.406,.19,.54,u,.095,0,trim],
+          [.39,.16,.53,u,1.55,0,stripe],[.392,.046,.538,u,2.24,0,steel],
+          [.14,3.36,vestibule,x+s*1.8,1.65,-vestibule/2,tile]);
+      }
+      face(wall,'exit',2.36,.51,x,2.75,.109).paint(m.exit.number,null,null,m.slope>0?2:0);
+      face(wall,'platform',2.36,.51,x,2.75,-.07,Math.PI)
+        .paint('타는 곳','Platforms',line,side?0:Math.sign(x));
+      const reach=side?half:span/2;
+      parts.push([.35,.016,reach+vestibule,x,.012,(reach-vestibule)/2,0xe6ac2c]);
+      litParts.push([3.15,.046,.24,x,3.2,-1,white]);
+      // Other doors show their own stair landings from inside the room.
+      // Swap only the selected one for the full route as the player enters.
+      const route=entranceRoute(path,path.room,m);
+      const end=corridorPart(route,splitAtLanding(route),route.points.length-2);
+      exits.push({mouth:m,end});
+    }
+    partition(extent);
+    mesh(wall,parts);
+    if(litParts.length) mesh(wall,litParts,lamps);
+    if(panes.length) mesh(wall,panes,glass);
   }
-  partition(half);
-  if(sorted.length>1) tactile((sorted.at(-1).x+sorted[0].x)/2,H,hall+3,sorted.at(-1).x-sorted[0].x,false);
-  tactile(0,H,(hall+3+back)/2,back-hall-3,true);
+  tactile(0,H,mid,half*2-.3,false);
+  tactile(0,H,(mid+back)/2,back-mid,true);
+  for(let u=9;u<half-4;u+=12) for(const side of [-1,1]) {
+    const x=side*u;
+    for(const z of [hall+1.15,back-1.23]) {
+      shell.push([.61,3.6,.65,x,H+1.8,z,stone],[.65,.19,.69,x,H+.095,z,trim],
+        [.65,.3,.69,x,H+2.45,z,stripe],[.83,.2,.87,x,H+3.43,z,steel]);
+    }
+    for(const dir of [-1,1]) {
+      const sign=face(root,'platform',3,.54,x+dir*.085,H+2.8,mid,dir*Math.PI/2);
+      if(dir===side) sign.paint('타는 곳','Platforms',line);
+      else {
+        const refs=mouths.filter(m=>m.side===side).map(m=>m.exit.number);
+        sign.paint(refs.length?'나가는 곳 '+refs.join(', '):station.name+'역',
+          refs.length?'Exit':station.signEn,line);
+      }
+    }
+    shell.push([.16,.62,3.1,x,H+2.8,mid,ink]);
+  }
   room(back,landing,H,4.55);
   suspended(building,'platform',3.06,.62,0,H+2.68,gate-.59,H+3.58,false)
-    .paint('타는 곳','Platforms',line);
+    .paint('타는 곳',station.id==='konkuk'?(line.id==='2'?'3F  Platforms':'B3  Platforms'):'Platforms',
+      line,path.bottom<=5.1?0:2);
+  for(const {line:other,rise,side,z} of path.branches) {
+    const near=z<gate+4;
+    suspended(building,'platform',2.26,.54,side*2.91,H+2.72,near?gate-.59:z-1.6,H+3.58,false)
+      .paint(other.name,rise>0?'Upstairs':'Downstairs',other,-side);
+  }
   const exitSign=suspended(building,'exit',2.76,.59,0,H+2.68,gate+.59,H+3.58);
   exitSign.paint(exitNumber);
   for(const side of [-1,1]) {
@@ -294,11 +340,13 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   kiosks.rotation.y=Math.PI;
   kiosks.position.z=2*(back-.34);
   const readers=createReaders({T,root,mesh,shell,lights,station,line,H,gate});
-  const elevator=buildElevator({T,root,mesh,face,shell,lights,lamps,path});
+  const elevator=path.levelGate ? {update(){}} : buildElevator({T,root,mesh,face,shell,lights,lamps,path});
+  if(path.levelGate) shell.push([2.84,3.78,.18,3.13,H+1.85,landing,tile]);
   // Common lower landing with the return passage from the elevator on +X.
   shell.push([6.19,.23,2.64,1.31,y-.115,platform-1.32,floor],
     [6.19,.2,2.64,1.31,y+3.36,platform-1.32,0x6e7d87],
     [.15,3.39,2.64,-1.8,y+1.68,platform-1.32,tile]);
+  if(path.levelGate) shell.push([.15,3.39,2.64,1.8,y+1.68,platform-1.32,tile]);
   tactile(0,y,platform-1.32,2.64,true);
   lights.push([5.84,.04,.2,1.31,y+3.21,platform-1.32,white]);
   mesh(building,shell); mesh(building,lights,lamps);
@@ -465,6 +513,14 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     mesh(ends,walls);
     if (trim.length) mesh(ends,trim,lit);
   }
+  const branchStairs=path.branches.map(branch=>{
+    const {link}=branch;
+    const points=link.points.filter(p=>p.d<=12);
+    const stairs=transferMesh(T,{points,length:points.at(-1).d,at:link.at},branch.line.color,finishes,station);
+    stairs.userData.portal=branch;
+    scene.add(stairs);
+    return stairs;
+  });
   let lastStop,lastDeck,approach,outer;
   function entrance(route) {
     for(const part of [approach,outer]) if(part) {
@@ -474,29 +530,31 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     }
     approach=outer=null;
     if(!route) return;
-    // The vestibule is already in the hall. Separate the bend
-    // from the long approach, which can double back under the room.
-    let split=route.points.length-2;
-    while(split>1 && route.points[split].d>route.length-13) split--;
-    function corridorPart(first,last) {
-      const points=route.points.slice(first,last+1);
-      const start=points[0].d;
-      const curve={accent:stripe,points:points.map(p=>({...p,d:p.d-start})),
-        at:d=>route.at(start+d),length:points.at(-1).d-start};
-      const mesh=transferMesh(T,curve,null,finishes);
-      mesh.name='metro-stair-link';
-      scene.add(mesh);
-      return mesh;
-    }
-    approach=corridorPart(split,route.points.length-2);
-    outer=corridorPart(0,split);
+    const split=splitAtLanding(route);
+    approach=corridorPart(route,split,route.points.length-2);
+    outer=corridorPart(route,0,split);
+  }
+  function splitAtLanding(route) {
+    let i=route.points.length-3;
+    while(i>1 && route.points[i].d>route.length-13) i--;
+    return i;
+  }
+  function corridorPart(route,first,last) {
+    const points=route.points.slice(first,last+1);
+    const start=points[0].d;
+    const curve={accent:stripe,points:points.map(p=>({...p,d:p.d-start})),
+      at:d=>route.at(start+d),length:points.at(-1).d-start};
+    const part=transferMesh(T,curve,null,finishes);
+    part.name='metro-stair-link';
+    scene.add(part);
+    return part;
   }
   return {
     scene,root,train,tunnels,entrance,sideDoors,architecture,interior,platformRoom,readers,elevator,crowd,shadows,dashboard:coach.dashboard,
     pair(p) {
       if(!p.island) wall.visible=daylight.visible=false;
     },
-    hasEntrance() {return !!outer || path.mouth.straight;},
+    hasEntrance() {return !!outer;},
     destination(number) {exitNumber=number;exitSign.paint(number);lastStop=null;},
     rear(text) {
       for(const marker of islandSigns) {
@@ -505,11 +563,17 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       }
     },
     passage(portal) {
+      for(const stairs of branchStairs) stairs.userData.active=portal===stairs.userData.portal;
       for (const m of previews.children) m.visible=m.userData.portal!==portal;
     },
     layers(path,z,riding,transferDistance=0) {
       // The platform view includes partial stairs behind every doorway.
       // They end inside the active gallery on tightly folded routes.
+      for(const stairs of branchStairs) stairs.visible=!stairs.userData.active && !riding &&
+        z>path.hall-2 && z<path.landing+4 && transferDistance<=10;
+      for(const {mouth,end} of exits)
+        end.visible=!riding && transferDistance<=10 && z>path.hall-9 && z<path.landing &&
+          (!outer || path.mouth!==mouth || z>=path.gate);
       if(transferDistance>10) {
         root.visible=previews.visible=train.visible=platformRoom.visible=false;
         if(outer) outer.visible=approach.visible=false;
@@ -519,11 +583,10 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       const rail=riding || z>path.platform-16;
       const inApproach=outer && z<path.hall-9;
       if(outer) {
-        outer.visible=!!inApproach;
-        approach.visible=!riding && z<path.hall+3;
+        outer.visible=!!inApproach && !riding;
+        approach.visible=!riding && z<path.gate;
       }
-      for(const {x,end} of exits) end.visible=!approach?.visible || path.mouth.x!==x;
-      root.visible=!inApproach && !riding && z<path.stairEnd+9;
+      root.visible=(!inApproach || z>path.hall-24) && !riding && z<path.stairEnd+9;
       previews.visible=train.visible=platformRoom.visible=rail;
       tunnels.visible(riding || z>path.stairEnd-12,rail);
     },
@@ -599,7 +662,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
 
 // The pavement and terrain are streamed independently. Draw the real first
 // flights through an opening in the canopy floor with the street camera.
-// A single, nearby stairwell is enough, even in a district with many exits.
+// Share the stair geometry and lights between all visible street apertures.
 export function createOpening(T, boxes, world, renderer, camera, path, holes, pavement) {
   const stairs=new T.Scene(), specs=[], trim=[];
   stairs.background=new T.Color(0x172839);
@@ -609,7 +672,7 @@ export function createOpening(T, boxes, world, renderer, camera, path, holes, pa
     specs.push([3.55,.15,1.68,0,b-.075,end+.83,0x748795]);
     for(const s of [-1,1]) {
       const a=Math.atan2(f.step,.3), len=f.length/Math.cos(a), mid=f.z+f.length/2;
-      const h=.16-b, depth=f.length+1.65;
+      const h=.115-b, depth=f.length+1.65;
       // Cut off the wall at pavement height. A wall protruding above
       // the portal obscures the treads from oblique street views.
       specs.push([.18,h,depth,1.8*s,b+h/2,f.z+depth/2,0xd0d3cc]);
@@ -618,12 +681,12 @@ export function createOpening(T, boxes, world, renderer, camera, path, holes, pa
       for(let u=.3;u<h;u+=.3)
         specs.push([.014,.012,depth,1.709*s,b+u,f.z+depth/2,0x939994]);
       for(const height of [.19,.88]) {
-        specs.push([.062,.062,len,s*1.55,(b+f.y)/2+height,mid,0x707b82,a],
-          [.068,.062,1.65,s*1.55,b+height,end+.825,0x707b82]);
+        specs.push([.062,.062,len,s*1.47,(b+f.y)/2+height,mid,0x707b82,a],
+          [.068,.062,1.65,s*1.47,b+height,end+.825,0x707b82]);
       }
       for(let j=0;j<4;j++) {
         const u=.43+1.18*j;
-        specs.push([.19,.051,.058,s*1.633,f.y-u*f.step/.3+.86,f.z+u,0x808993]);
+        specs.push([.26,.051,.058,s*1.59,f.y-u*f.step/.3+.86,f.z+u,0x808993]);
       }
       trim.push([.038,.145,len,s*1.69,(b+f.y)/2+1.48,mid,0xffffff,a],
         [.038,.145,1.65,s*1.69,b+1.48,end+.825,0xffffff]);
@@ -637,43 +700,91 @@ export function createOpening(T, boxes, world, renderer, camera, path, holes, pa
   }
   const stripe=new T.Mesh(boxes(trim),new T.MeshStandardMaterial({roughness:.38}));
   const steps=new T.Mesh(boxes(specs),new T.MeshStandardMaterial({vertexColors:true}));
+  // Skylight falls off below the sidewalk. Keep the leading edge of
+  // each step distinct from the tiled side walls even in a small opening.
+  const {position,color}=steps.geometry.attributes;
+  if (color) for(let i=0;i<position.count;i++) {
+    const shade=.24+.76*Math.exp(Math.min(0,position.getY(i))*.87);
+    color.setXYZ(i,color.getX(i)*shade,color.getY(i)*shade,color.getZ(i)*shade);
+  }
   const sun=new T.DirectionalLight(0xfff8e9,1.48);
   sun.position.set(-3,6,-4);
   steps.add(stripe);
   stairs.add(steps,sun,new T.HemisphereLight(0xe7f3ff,0x9fadb8,2.35));
-  const target=new T.WebGLRenderTarget(768,512);
-  const surface=new T.Mesh(new T.PlaneGeometry(3.14,5.02),new T.ShaderMaterial({
-    uniforms:{ image:{value:target.texture} },
-    vertexShader:`
-      varying vec4 projected;
-      void main() {
-        projected=projectionMatrix * modelViewMatrix * vec4(position,1.);
-        gl_Position=projected;
-      }`,
-    fragmentShader:`
-      varying vec4 projected;
-      uniform sampler2D image;
-      void main() {
-        gl_FragColor=texture2D(image, .5+.5*projected.xy/projected.w);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  }));
-  surface.rotation.order='YXZ';
-  surface.rotation.x=-Math.PI/2;
-  // Reserve a terrain slot only while looking at this entrance.
+  const view=new T.PerspectiveCamera(), corner=new T.Vector3(), windows=[];
+  const plane=new T.PlaneGeometry(3.14,5.02);
+  function makeWindow(near) {
+    const target=near?new T.WebGLRenderTarget(768,512):new T.WebGLRenderTarget(160,112);
+    const crop=new T.Matrix4();
+    const surface=new T.Mesh(plane,new T.ShaderMaterial({
+      uniforms:{image:{value:target.texture},crop:{value:crop}},
+      vertexShader:`
+        uniform mat4 crop;
+        varying vec4 projected;
+        void main() {
+          gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
+          projected=crop * gl_Position;
+        }`,
+      fragmentShader:`
+        varying vec4 projected;
+        uniform sampler2D image;
+        void main() {
+          gl_FragColor=texture2D(image, .5+.5*projected.xy/projected.w);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    }));
+    surface.rotation.order='YXZ';
+    surface.rotation.x=-Math.PI/2;
+    world.add(surface);
+    return {target,surface,crop};
+  }
+  // Map only the visible part of the stair mouth onto the texture.
+  // Using the full street frustum leaves a few texels for the steps at zoom.
+  function frame(surface,crop) {
+    camera.updateMatrixWorld();
+    surface.updateMatrixWorld();
+    let l=1,r=-1,b=1,t=-1,behind=0;
+    for(let i=0;i<4;i++) {
+      corner.fromBufferAttribute(plane.attributes.position,i).applyMatrix4(surface.matrixWorld)
+        .applyMatrix4(camera.matrixWorldInverse);
+      if(corner.z>=-camera.near) { behind++; continue; }
+      corner.applyMatrix4(camera.projectionMatrix);
+      l=Math.min(l,corner.x); r=Math.max(r,corner.x);
+      b=Math.min(b,corner.y); t=Math.max(t,corner.y);
+    }
+    if(behind===4) return false;
+    if(behind) { l=b=-1; r=t=1; }
+    l=Math.max(-1,l); r=Math.min(1,r); b=Math.max(-1,b); t=Math.min(1,t);
+    if(r-l<.001 || t-b<.001) return false;
+    crop.set(2/(r-l),0,0,-(r+l)/(r-l), 0,2/(t-b),0,-(t+b)/(t-b), 0,0,1,0, 0,0,0,1);
+    camera.matrixWorld.decompose(view.position,view.quaternion,view.scale);
+    view.projectionMatrix.multiplyMatrices(crop,camera.projectionMatrix);
+    view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
+    return true;
+  }
+  // Only the active entrance needs a terrain slot.
   let slot=-1;
   function release() {
     if(pavement) pavement[4]=0;
     if (slot>=0 && holes[slot+7]===1) holes.fill(0,slot,slot+8);
     slot=-1;
   }
-  world.add(surface);
+  let previews=0;
   return {
-    hide(){surface.visible=false;release();},
-    render(exit,person,peers) {
+    hide(){
+      for(const w of windows) if(w) w.surface.visible=false;
+      previews=0;
+      release();
+    },
+    render(exit,person,peers,preview=false) {
+      // Only slot zero can cut the terrain and show people on the stairs.
+      if(preview && previews>=3) return;
+      const index=preview?previews+1:0;
+      const {surface,target,crop}=windows[index] ||= makeWindow(!preview);
       const {yaw,x,z,scale,y}=exit, width=scale*(exit.width??1);
-      if (holes) {
+      if(preview && camera.position.y<=y+.115) return;
+      if (!preview && holes) {
         release();
         for (let j=0;j+7<holes.length;j+=8) if (!holes[j+4]) {
           slot=j;
@@ -681,23 +792,32 @@ export function createOpening(T, boxes, world, renderer, camera, path, holes, pa
           break;
         }
       }
-      surface.position.set(x-Math.sin(yaw)*.04*scale,y+.186,z-Math.cos(yaw)*.04*scale);
-      if(pavement) pavement.set([surface.position.x,surface.position.z,Math.sin(yaw),Math.cos(yaw),
+      surface.position.set(x-Math.sin(yaw)*.04*scale,y+.115,z-Math.cos(yaw)*.04*scale);
+      if(!preview && pavement) pavement.set([surface.position.x,surface.position.z,Math.sin(yaw),Math.cos(yaw),
         2.51*scale,1.57*width,y,0]);
       surface.rotation.y=yaw;
       surface.scale.set(width,scale,1);
-      surface.visible=true;
-      steps.position.set(x-Math.sin(yaw)*2.6*scale,y,z-Math.cos(yaw)*2.6*scale);
+      surface.visible=frame(surface,crop);
+      if(!surface.visible) return;
+      if(preview) previews++;
+      // A shallow street sightline runs above the entire flight. Foreshorten
+      // depth in the distant cutaway, blending to true scale before entry.
+      const dx=camera.position.x-x, dz=camera.position.z-z;
+      const distance=Math.hypot(dx,dz);
+      const rise=(camera.position.y-y)/Math.max(distance,1);
+      const far=person?0:Math.min(1,Math.max(0,(distance-5)/6));
+      const depth=1-far*Math.min(.54,Math.max(0,.98-rise));
+      steps.position.set(x-Math.sin(yaw)*2.6*scale,y+.115*far,z-Math.cos(yaw)*2.6*scale);
       steps.rotation.y=yaw;
-      stripe.material.color.set(exit.s?.primaryColor || 0x256687);
-      steps.scale.set(width,1,1);
+      stripe.material.color.set(exit.accent || exit.s?.primaryColor || 0x256687);
+      steps.scale.set(width,depth,1);
       const last=renderer.getRenderTarget(), parent=person?.parent;
       const owner=peers?.parent;
       if (peers) stairs.add(peers);
       if (person) stairs.add(person);
       try {
         renderer.setRenderTarget(target);
-        renderer.render(stairs,camera);
+        renderer.render(stairs,view);
       } finally {
         renderer.setRenderTarget(last);
         if (person) parent.add(person);
@@ -706,9 +826,15 @@ export function createOpening(T, boxes, world, renderer, camera, path, holes, pa
     },
     dispose(){
       release();
-      world.remove(surface);
-      target.dispose();
-      for(const m of [steps,stripe,surface]) {m.geometry.dispose();m.material.dispose();}
+      for(const w of windows) {
+        if(!w) continue;
+        const {surface,target}=w;
+        world.remove(surface);
+        target.dispose();
+        surface.material.dispose();
+      }
+      plane.dispose();
+      for(const m of [steps,stripe]) {m.geometry.dispose();m.material.dispose();}
     }
   };
 }

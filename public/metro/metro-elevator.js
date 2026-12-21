@@ -47,8 +47,8 @@ export function buildElevator({T,root,mesh,face,shell,lights,lamps,path}) {
   }
   // Shaft backing stops at the door openings.
   const rise=top-lower;
-  shell.push([2.4,rise,.1,X,lower+rise/2,landing-.12,edge],
-    [2.4,rise,.1,X,lower+2.44+rise/2,landing+2.52,edge]);
+  shell.push([2.4,Math.abs(rise),.1,X,lower+rise/2,landing-.12,edge],
+    [2.4,Math.abs(rise),.1,X,lower+2.44+rise/2,landing+2.52,edge]);
   mesh(car,cabin);
   mesh(car,[[1.95,.04,.41,0,2.38,0,white]],lamps);
   const run=end-landing-2.4, mid=end-run/2;
@@ -66,7 +66,7 @@ export function buildElevator({T,root,mesh,face,shell,lights,lamps,path}) {
     car.visible=!!state;
     if(state) {
       car.position.set(X,state.y,landing+1.2);
-      for(const arrow of arrows) arrow.rotation.z=state.down?0:Math.PI;
+      for(const arrow of arrows) arrow.rotation.z=state.down===(lower<top)?0:Math.PI;
     }
     for(const {door,inside,s,upper} of doors) {
       const gap=state && (upper?state.y===top:state.y===lower)?state.gap:0;

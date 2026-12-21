@@ -145,7 +145,7 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
     } else if(kind==='exit') {
       frame(ink);
       box(.01,.04,.227,.91,yellow);
-      arrow(.12,ink);
+      arrow(.12,ink,code);
       text('나가는 곳',.48,.367,.412,.356,yellow);
       text('Exit',.48,.73,.36,.227,paper,500);
       box(.747,.146,.207,.703,yellow);

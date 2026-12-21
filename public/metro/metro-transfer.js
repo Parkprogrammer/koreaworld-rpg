@@ -1,3 +1,4 @@
+import { otherFace } from './metro-service.js';
 import { bends, DECK, measure, passage, shift } from './metro-rail.js';
 
 const {PI,abs,ceil,hypot}=Math;
@@ -97,7 +98,7 @@ function stairs(a,rise,turn=0) {
 }
 
 export function approachSteps(deck,portal,rise) {
-  return measure(stairs(mouth(deck,portal),rise));
+  return measure(stairs(portal.a || mouth(deck,portal),rise));
 }
 
 function reverse(points) {
@@ -204,4 +205,88 @@ export function nearestPortal(doors,side,inset) {
   let best;
   for(const p of doors) if(p.side===side && (!best || abs(inset-p.inset)<abs(inset-best.inset))) best=p;
   return best;
+}
+
+// Intervening lines in physical height order. Several services can
+// share a level, so a line's array index is not a stair direction.
+export function betweenDecks(table,station,a,b) {
+  const sign=Math.sign(b.y-a.y),decks=[];
+  for(const id of table.lines(station)) {
+    const run=table.runs(table.platforms(station,id)[0])[0];
+    const d=run.platforms[run.start];
+    if((d.y-a.y)*sign>.01 && (b.y-d.y)*sign>.01) decks.push(d);
+  }
+  return decks.sort((u,v)=>sign*(u.y-v.y));
+}
+
+// A straight stair core outside the rail envelopes may pass several
+// levels without turning into a separate passage on each floor.
+function clearTracks(link,decks) {
+  return decks.every(d=>{
+    const {x,z,y,yaw}=d.axis,c=Math.cos(yaw),s=Math.sin(yaw);
+    const clearance=(d.island?11.1:2.2)+2.95;
+    return link.points.every(p=>p.y>y+3.8 || p.y+3.26<y-1.25 ||
+      abs((p.x-x)*s+(p.z-z)*c)>clearance+p.half);
+  });
+}
+function hallLink(a,b,between) {
+  let best=transferPath(a,b,between);
+  if(!between.length) return best;
+  // Try one continuous shaft, then one landing. Always retain the
+  // original routed option when the shortcut intersects a track.
+  const options=between.length>1 ? [[],...between.map(d=>[d])] : [[]];
+  for(const via of options) {
+    const candidate=transferPath(a,b,via);
+    if(candidate && (!best || candidate.length<best.length) && clearTracks(candidate,between))
+      best=candidate;
+  }
+  return best;
+}
+
+// Test both walls before cutting any holes. At a five-line interchange
+// there are only four slots and 24 possible assignments. Keep a distinct
+// stair for each line and minimise the combined walk to the real portals.
+export function paidBranches(table,station,here,path) {
+  const ids=table.lines(station).filter(id=>id!==here);
+  if(!ids.length) return [];
+  const slots=[];
+  for(let z=path.gate+2.62;z+1.15<path.landing;z+=3.4) for(const side of [-1,1]) {
+    const a=shift(path.frame(z),side*4.55,0);
+    a.yaw+=side*PI/2;
+    slots.push({side,z,a});
+  }
+  const choices=ids.map(id=>{
+    const [platform]=table.platforms(station,id),run=table.runs(platform)[0];
+    const deck=run.platforms[run.start];
+    const opposite=deck.island && otherFace(table,run,run.start,id)?.platform;
+    const alternatives=table.platforms(station,id).filter(p=>p!==platform);
+    const doors=stationDoors(table,station,id,alternatives,opposite).filter(d=>d.id===here);
+    const between=betweenDecks(table,station,slots[0].a,deck);
+
+    return slots.map(({side,z,a})=>{
+      const out=otherDoor(a,deck,doors);
+      const link=hallLink(a,mouth(deck,out),between);
+      if(!link) return;
+      const first=link.points.find(p=>p.step);
+      return {id,platform,side,z,a,rise:first.y-a.y,link};
+    });
+  });
+  let best,limit=Infinity;
+  const picked=[];
+  function search(mask,cost) {
+    if(cost>=limit) return;
+    if(picked.length===choices.length) {
+      best=picked.slice();
+      limit=cost;
+      return;
+    }
+    choices[picked.length].forEach((p,i)=>{
+      if(!p || mask & (1<<i)) return;
+      picked.push(p);
+      search(mask | (1<<i),cost+p.link.length+p.z-path.gate);
+      picked.pop();
+    });
+  }
+  search(0,0);
+  return best?.sort((a,b)=>a.z-b.z) || [];
 }
