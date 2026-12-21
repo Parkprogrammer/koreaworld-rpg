@@ -124,6 +124,35 @@ export function overlapGo(ag, o, oe = o.edge) {
   const d = oe.u === me.u ? ag.motion[0] - o.motion[0] : oe.v === me.v ? (oe.L - o.motion[0]) - (me.L - ag.motion[0]) : 0;
   return d > .05 || d >= -.05 && tie;
 }
+// Near the end of a bridge the ground and the last deck sample can
+// both be off grade. Only allow surfaces close to the estimated ramp.
+export function bridgeExitHeight(exit, x, z, coll) {
+  const d = Mhypot(x - exit[0], z - exit[1]);
+  if (d >= exit[2]) return null;
+  const ref = exit[3] + (exit[4] - exit[3]) * d / exit[2];
+  const road = coll?.roadAt(x, z, ref + .8, ref);
+  return Mabs(road - ref) < .8 ? road : ref;
+}
+// At a mapped merge a vehicle can be outside the forward cone until the
+// last second. Only pace cars whose chosen lanes converge on the same lane.
+// Front-to-back order is along the exit. Resolve a tie the same way on both
+// approaches. Distances and the 3 m/s² comfortable deceleration are estimates.
+export function mappedMergeSpeed(ag, other, dx, dz) {
+  const e = ag.edge, f = other.edge, next = ag.nx;
+  if (e === f || !next || ag.nf !== e || other.nf !== f || other.nx !== next) return Infinity;
+  const a = e.laneRoutes?.[ag.lane], b = f?.laneRoutes?.[other.lane];
+  if (a?.[0] !== next || b?.[0] !== next) return Infinity;
+  // A2 can reduce the lane count beyond a taper. Clamp as in pickLane.
+  const last = laneCount(next) - 1;
+  if (Mmin(last, a[1]) !== Mmin(last, b[1])) return Infinity;
+  const ahead = dx * next.dx0 + dz * next.dz0, m = ag.motion;
+  if (ahead < -1 || (ahead <= 1 && ag.order <= other.order) ||
+      ahead >= (ag.len + other.len) * .5 + 1.6 + m[1] / 1.15) return Infinity;
+  const space = e.L - m[0] - ag.len * 1.5 - other.len - 3;
+  // Speed approaches the target at 12/s. Limit only this advance warning.
+  // The forward collision and emergency stop checks still run below.
+  return Mmax(m[1] - 3 / 12, Msqrt(6 * Mmax(0, space)));
+}
 export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
   if (busLines) SEOUL_BUS_LINES = busLines;
   if (onToast) wanted.setToast(onToast);
@@ -141,11 +170,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (y !== null) return y;
     // A cold start has no previous height. Keep known parallel streets
     // on the ground and let fitted decks reacquire their own surface.
+    const exit = e?.deckLanes != null && manifest?.bridgeExits?.[e.ri];
+    if (exit && (y = bridgeExitHeight(exit, x, z, coll)) !== null) return y;
     if (e?.deckLanes === 0) {
       const road = coll?.roadAt(x, z, gh + 1.5, gh);
       return road > gh - 1.5 ? road : gh + roadLift(e);
     }
-    y = streamer?.deckHeightAt?.(cx, cz, e?.deckLanes ? Infinity : r, 2.8, tx, tz, f && r > gh + 2 ? 7 : 1.5);
+    y = streamer?.deckHeightAt?.(cx, cz, e?.deckLanes ? Infinity : r, 2.8, tx, tz, f && r > gh + 2 ? 7 : 1.5, e?.deckLanes && e.fitLanes && coll);
     // A roundabout and its approaches can run directly beneath a
     // parallel viaduct. Prefer pavement on the lower road even when
     // the deck descends into the ordinary step-up range.
@@ -1915,6 +1946,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // Keep the full search radius through the 25 m merge check below.
     const mergingRight = ag.turn === 2 && ag.edge?.ow && ag.edge.el < 0 && ag.nx?.sep && ag.edge.L - m[0] < 25;
     const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 || mergingRight ? 3 : look > 14 ? 2 : 1;
+    const join = ag.edge?.laneRoutes && ag.nf === ag.edge && ag.edge.L - m[0] < 50;
     let who = -1, whoV = 0;
     for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
       const arr = obAt(gx, gz);
@@ -1926,6 +1958,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         const dx = o.x - x, dz = o.z - z;
         let along = dx * tx + dz * tz;
         const lat = Mabs(dx * tz - dz * tx);
+        if (join && !o.kind && o.ref.edge?.laneRoutes) {
+          const cap = mappedMergeSpeed(ag, o.ref, dx, dz);
+          if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
+        }
         // A bend or an unfinished lane change can hide a lead car outside
         // the forward cone. Keep the queue ordered along the shared lane.
         if (jamK && !o.kind && !ag.cv?.[7] && (ag.edge.ju && ag.edge.el < 0 && ag.nx === o.ref.edge && !ag.turn && ag.lane === o.ref.lane ||

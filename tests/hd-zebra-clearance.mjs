@@ -12,6 +12,8 @@ import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { DIAGONALS, STATIONS } from '../public/structs/station-paint.js';
 import { forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { buildRoadGraph, sampleEdgeAt, turnOf } from '../src/traffic/road-graph.js';
+import { laneCount, laneOffset } from '../src/traffic/lanes.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { decodeChunk, encodeChunk, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
@@ -627,6 +629,17 @@ async function near(tx,tz,override,buffer,xw) {
   // where road 134 becomes the 3.2 m wider road 135.
   for(const x of [1821.45,1821.8,1844.8,1845.05,1845.3])
     assert.ok(yellow(block,x,233.98+(1849.34-x)*.074),'Jung-gu 501 at '+x);
+  // Both surveyed yellow lines must clear the higher surface at the width change.
+  // Interpolate the two HDR1 records independently of the fitted paths.
+  const pair501=rawEast.lanes.filter(([a,b,A,B,k,t])=>k===501 && t===111 &&
+    Math.min(a,A)<=1843 && Math.max(a,A)>=1848.75 && Math.max(Math.abs(b-234),Math.abs(B-234))<3);
+  assert.equal(pair501.length,2);
+  for(const [a,b,A,B] of pair501)for(let x=1843;x<=1848.75;x+=.25) {
+    const z=b+(B-b)*(x-a)/(A-a),layers=[];
+    const road=sample(block,x,z,d=>d>=10,layers),line=sample(block,x,z,d=>d===3);
+    assert.ok(road && line && Math.abs(line.ink-.03)<.01 && line.y>road.y &&
+      layers.every(h=>h.clearance>=0),'Jung-gu 501 above both ribbons at '+x+','+z);
+  }
   const withoutEast=await near(3,0,{...rawEast,lanes:rawEast.lanes.filter(p=>p[4]!==501)});
   assert.ok(!yellow(withoutEast,1844.8,234.32) && sample(withoutEast,1844.8,234.32).clearance<0);
   const older=alley(await near(3,0,{...rawEast,stops:rawEast.stops.slice(1)}));
@@ -672,6 +685,54 @@ async function near(tx,tz,override,buffer,xw) {
     assert.ok(Math.abs(hits[0].w-w)<.025);
   }
   assert.equal(seams.filter(p=>Math.hypot(p.x+471,p.z+1045)<17).length,0,'open junction');
+  // The westbound return must stay inside B2 502, before both
+  // 501s and the zebra. A snap to the adjacent 4 m cell can silently
+  // shorten this bend. Exercise the graph with its real lane bounds.
+  const m=manifest;
+  const {edges}=buildRoadGraph(m.mapRoads,m.places,m.zones,m.mapOW,m.mapW,m);
+  const [turn,...extra]=edges.filter(e=>e.ri===364);
+  assert.ok(turn && !extra.length && Math.abs(turn.L-15.43)<.1);
+  const approach=edges.find(e=>e.ri===356 && turn.u===e.v);
+  assert.ok(approach && turnOf(approach,turn)===1,'return from the inside lane');
+  assert.equal(turnOf(approach,edges.find(e=>e.ri===362 && e.u===turn.u)),0);
+  assert.equal(turn.laneRoutes?.[0][0].ri,365);
+  assert.equal(turn.laneRoutes[0][1],2);
+  assert.equal(laneCount(turn),1);
+  let crossed=false;
+  for(let s=0;s<=turn.L;s+=.1) {
+    const p=[];
+    sampleEdgeAt(turn,[s],p);
+    const d=laneOffset(turn,0,1.9,s);
+    const x=p[0]-d*p[3],z=p[1]+d*p[2];
+    if(Math.abs(z+1052.26-(x+517.18)*(.89/8.21))<.1) {
+      crossed=true;
+      assert.ok(x>-525.39 && x<-517.18,'outside the opening');
+    }
+    assert.ok(sample(sajik,x,z),'missing asphalt under the return');
+  }
+  assert.ok(crossed);
+  // Where the worker projects the actual yellow pair, the lower
+  // east tile must not expose a third, estimated line from any angle.
+  for(let x=-508;x<=-497;x+=.5) {
+    const z=-1050.37+.114754*(x+501.4),hits=[];
+    for(const r of [sajik,palace])sample(r,x,z,d=>d>=1000 && (d&1),hits);
+    assert.ok(hits.length && hits.every(h=>h.clearance>=0),'duplicate lane paint at '+x);
+  }
+  const profile=STATIONS['-1,-3'].islands[0][2];
+  assert.ok(profile.every(([x],i)=>!i || profile[i-1][0]<x),'folded A4 refuge tip');
+  // B2 530 runs to the shared 515 kerb. Check both edges of the
+  // last metre as well as the centre, before and after the tile seam.
+  for(let i=1;i<=68;i++)for(const off of [-.2,0,.2]) {
+    const t=i/68,x=-501.4-1.1*t+off,z=-1050.1+17*t+off*1.1/17;
+    const stripe=sample(sajik,x,z,d=>d===3),pave=sample(sajik,x,z,d=>d===1345);
+    assert.ok(stripe && pave && Math.abs(stripe.ink-.62)<.01 && stripe.y>pave.y);
+    assert.ok(pave.clearance>=0,'divider below the stop at '+i);
+    if(i>=64)for(const m of [sajik,palace])assert.ok(!sample(m,x,z,d=>d===1 || d===-1));
+  }
+  for(const [m,x] of [[sajik,-502.6],[palace,-501.9]]) {
+    const road=sample(m,x,-1033.1,d=>d===1345),walk=sample(m,x,-1032.6,d=>d===1);
+    assert.ok(road && walk && walk.y-road.y>.09 && walk.y-road.y<.17);
+  }
   const slip=routes(palace,-496,-1075,4);
   assert.equal(slip.length,2);
   for(const p of slip) {
