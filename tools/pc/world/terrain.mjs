@@ -9,7 +9,7 @@ import { SEOUL_DISTRICT_BOUNDARIES_URL,setSeoulDistrictBoundaries } from '../../
 import { boundary } from '../../../public/app-ext/crossing.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
-import { buildTerrainTileMesh, chunkTerrainOffsets } from '../../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask } from '../../../src/streamer.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import '../../../scripts/lib/han-river.mjs';
 
@@ -132,10 +132,9 @@ export async function openMap() {
       const [demBuf, ...extraDemBufs] = await Promise.all(chunkTerrainOffsets(x, z, reach)
         .map(([i,j]) => ground(tx+i, tz+j)));
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
-      return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        ...await roadInputs(x,z,lod,!entry,neighbour),
-        xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,
-        walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
+      const {nbBufs,hd}=await roadInputs(x,z,lod,!entry,neighbour);
+      return chunkTask(manifest,kr,x,z,{key,lod,buffer:raw,demBuf,extraDemBufs,arch:undefined,
+        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd});
     }
     let districts;
     async function buildings(tx,tz,close) {

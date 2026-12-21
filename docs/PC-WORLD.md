@@ -102,7 +102,8 @@ Use the commands above from one checkout with Node 22.23.3, `npm ci` and Playwri
 
 웹과 PC 모두 `src/korea-stream.js`의 `patchChunk`가 전국 자료와 서울 자료를 합친다. 경계는 `src/districts.js`의 실제 행정구역 다각형을 쓴다. 원본 건물 목록을 그대로 두고, 높이와 모든 모서리가 같은 전국 건물만 제외한다. 좌표는 파일을 쓸 때와 같이 청크 중심을 기준으로 10cm 단위로 맞춘다. 높이 추정 여부와 지붕 속성은 원본의 값을 유지한다. 같은 위치라도 높이나 모양이 다른 건물은 남긴다.
 
-- `npm run test:pc-borders`로 경계 사례를 점검한다. `-- --all`을 붙이면 서울 모든 구역의 입력을 확인한다.
+- 웹과 PC는 `src/streamer.js`의 `chunkInit`과 `chunkTask`로 같은 워커에 데이터를 보낸다. 지붕 보정값은 원본 버퍼를 키로 찾는다. 전송용 복사본을 만들 때 원본도 전달하고, 서울에서 건물을 보충한 경우에는 보충을 마친 버퍼를 사용한다.
+- `npm run test:pc-borders`로 두 실행 경로의 입력 항목과 건물 경계, 지붕, 발코니 아래 보도를 확인한다. `-- --all`을 붙이면 서울 모든 구역의 입력을 확인한다.
 - `npm run test:pc-streets -- --region --sanitize`로 포장 색, 선의 종류, 횡단보도, 중경 자료와 C++ 정점 판독기를 확인한다. 전체 확인에는 `--all --visit`을 추가한다. 정리된 메시는 지역 파일에 들어간다. 지도 파일에 저장된 표시 자료를 경기 규칙이나 충돌 판정에 쓰지 않는다.
 - PC용 근거리 지도는 웹과 같은 `hdChunk`를 쓰며 인접한 8개 구역의 원본을 같은 순서로 도로 생성기에 전달한다. 중거리에서는 전국 교량 연결 자료만 필요하다. 파일이 없으면 기존 생성기의 표시를 유지한다. 자료를 수정하면 `pc:sync`가 그 원본을 읽었던 지도를 다시 만든다.
 - 불투명 도로 재질에서 점선의 빈 곳을 삼각형으로 채우지 않는다. 횡단보도 줄의 방향과 높은 횡단보도의 양 끝을 유지한다. 차선과 지면의 물기, 눈은 서로 다른 표현이다. 정점에서 표시 정보를 복구한 뒤 픽셀에서 적용한다. 셰이더가 바뀌면 에디터의 재질을 다시 준비하고 교차로와 중앙선, 버스 전용선, 젖은 노면을 직접 확인한다.
@@ -117,7 +118,8 @@ PC 지도는 웹 `north/atlas.bin`의 위치, 회전, 높이와 `pyongyang.js`�
 
 Both clients use `patchChunk` in `src/korea-stream.js` with the game's district polygons. Preserve the Seoul prefix, including estimated heights and roof flags. Reject a regional duplicate only when its height and entire ring match at the encoder's 10 cm resolution relative to the cell centre. A different height or outline stays.
 
-- Run `npm run test:pc-borders` for the boundary fixtures, adding `-- --all` for every Seoul chunk.
+- Both clients use `chunkInit` and `chunkTask` from `src/streamer.js` to call the same worker. Roof corrections use the original buffer as a weak key. Pass that source alongside a transfer copy. For Seoul additions, the patched buffer is the source.
+- Run `npm run test:pc-borders` for the shared inputs, boundary, roof and pavement below a balcony. Add `-- --all` for every Seoul chunk.
 - Run `npm run test:pc-streets -- --region --sanitize` for markings, surfaces, distance selection and the native reader. Add `--all --visit` for multiple sites, neighbours and input tracking. Render geometry never drives collision or traffic rules.
 - Send the original eight neighbours in streamer order, plus `hdChunk`, to the normal near worker. Mid-distance regional bridges use `paintChunk` without near survey detail. Retain normal generated surfaces in the absence of a pack. Rebuild affected regions with `pc:sync`.
 - Cut actual dash gaps into opaque road geometry. Carry diagonal phases and raised pad lengths separately. For carriageways with a tag of 10 or higher, KWM1 opaque green stores the 18-bit style as `0.125 + style / 2^22`. Alpha stores the 24-bit paint field divided by `2^24`. Old roads have alpha 1. Restore neutral asphalt and pass four exact integers of at most 11 bits in UV2 and UV3. Decode the fields at vertices before interpolating line styles, junction clearance and suppression. Rebuild editor materials after a shader change. Inspect junctions, centre lines, bus lanes and wet asphalt on the target hardware.

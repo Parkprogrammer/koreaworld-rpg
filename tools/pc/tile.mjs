@@ -4,10 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, haloRoadSegs, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkInit, chunkTask, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
 import { getWorkerBridges } from '../../src/han-geo.js';
 import { setHanRiverData } from '../../src/hanriver.js';
-import { ROOF_PALETTE, TERRAIN_TILE_SIZE, decodeTerrainOverview } from '../../src/chunk-format.js';
+import { TERRAIN_TILE_SIZE, decodeTerrainOverview } from '../../src/chunk-format.js';
 import { WORKER_TABLES } from '../../src/worker-tables.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
 import { decodeEraTable } from '../../src/building-era.js';
@@ -105,11 +105,8 @@ try {
 const era = 'data/bldg-era.bin';
 const bldgEra = existsSync(new URL(era,root)) ? decodeEraTable(read(era)) : null;
 if (!props.treeClear.length || !props.structs) throw Error('Incomplete city reference data');
-await send({ type: 'init', grid: manifest.grid, overview: decodeTerrainOverview(read(manifest.terrain.overview)),
-  hanBridges: getWorkerBridges(), roofPalette: ROOF_PALETTE, tables: props.tables ?? WORKER_TABLES,
-  haloRoads: haloRoadSegs(manifest.mapRoads), structs: props.structs, treeClear: props.treeClear,
-  bldgColors: props.bldgColors, bldgEra,
-  sm: new URL('structs/road-structs.js', root).href }, 'ready');
+await send(chunkInit(manifest,root,decodeTerrainOverview(read(manifest.terrain.overview)),
+  getWorkerBridges(),{...props,tables:props.tables??WORKER_TABLES,bldgEra}), 'ready');
 // Keep the surrounding mid-LOD ring optional and in the same local coordinate frame.
 for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz++) {
   const adjacent = cx !== tx || cz !== tz;
@@ -148,11 +145,11 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     if (!cell && !region) continue;
     const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
-      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean),
-        xw:adjacent ? undefined : crossingMarks(x,z) };
+      return chunkTask(manifest,null,x,z,{key,lod:adjacent?'mid':'near',
+        buffer:read('chunks/' + cell.file),demBuf,extraDemBufs:extra.filter(Boolean),
+        xw:adjacent ? undefined : crossingMarks(x,z)});
     })();
-    const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
-      ...geometry }, 'built');
+    const chunk = await send({id:1,...geometry},'built');
     region?.clearTrees(chunk);
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);
     if (context) continue;

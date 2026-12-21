@@ -118,7 +118,8 @@ if (process.argv.includes('--region')) {
       const inspect=process.argv.includes('--visit');
       const packet=await buildRegion(x,z,folder,inspect);
       if (inspect) for(const path of ['public/traffic-ext/hd-roads.js','public/data/hd/index.json',
-        'public/data/hd-guides/index.json','public/data/paint/index.json','tools/pc/world/road-surface.mjs'])
+        'public/data/hd-guides/index.json','public/data/paint/index.json','tools/pc/world/road-surface.mjs',
+        'src/region-roofs.js','src/streamer.js','src/chunk-worker.js'])
         assert.ok(packet.inputs.includes(path),path);
       if (inspect && x===-1 && z===-1)
         assert.ok(packet.inputs.includes('public/data/seoul-district-boundaries.json'));
