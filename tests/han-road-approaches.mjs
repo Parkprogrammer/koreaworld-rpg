@@ -289,8 +289,14 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
           const u=triHitY(transverse,3*j,3*k,3*l,x,z);
           assert.ok(Math.abs(u-offset)<.05,'Nodeul-ro transverse paint '+[s,offset,u]);
           for(const p of [j,k,l]) {
-            assert.equal(detail[p],77*16+8+2/32,'two lanes per side');
-            assert.equal(Math.floor(-4*col[3*p])&5,5,'solid white dividers');
+            assert.equal(detail[p],74*16+8+2/32,'two lanes per side');
+            const style=Math.floor(-4*col[3*p]);
+            assert.equal(style&5,5,'solid white dividers');
+            assert.ok((Math.round(col[3*p+2])&32)!==0,'B2 double centre');
+            const gap=((style>>9)-1)*.05,width=Math.floor(detail[p]/16)*.1;
+            assert.ok(Math.abs(gap-.93)<.05,'surveyed yellow pair');
+            assert.ok(Math.abs((width-.5+gap)*.5-3.9)<.05,'white divider');
+            assert.ok(Math.abs(width-.52-6.9)<.05,'edge line');
           }
           hits++;
         }

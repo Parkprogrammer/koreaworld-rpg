@@ -357,14 +357,18 @@ function nodeulPaint({pos,uv,col,detail},rows) {
     return nodeulSpan(a,b) || nodeulSpan(b,a);
   });
   if(spans.length!==2)return;
-  // The shared two-way material uses two lanes on each side and the
-  // standard double yellow centre. Keep the deck flag for the HD paint pass.
+  // B2 cross section in metres: yellow at +/-0.93, lane lines at
+  // +/-3.9, edges at +/-6.9. The median field stores 5 cm steps plus
+  // one. Set the two-way double-line bit so ordinary roads retain
+  // the standard centre spacing and one-way bus medians stay separate.
+  const median = 1 + 18, solidBothWays = 5;
   for(const [i,j] of spans)for(let k=i;k<j;k++) {
     const x=pos[3*k]+1929,z=pos[3*k+2]-5868;
     uv[2*k]=(.843*z-.538*x-.22)*.2;
     uv[2*k+1]=(.843*x+.538*z)*.2;
-    detail[k]=77*16+8+2/32;
-    col[3*k]=-col[3*k]-5/4; // SOLID for both divider slots
+    detail[k]=74*16+8+2/32;
+    col[3*k]=-col[3*k]-(median*512+solidBothWays)/4;
+    col[3*k+2]=Math.round(col[3*k+2])|32;
   }
 }
 function nodeulApproach(P,Y) {
