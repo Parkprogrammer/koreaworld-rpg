@@ -65,7 +65,9 @@ export function create(J, o = {}) {
     const cur = plan.find(r => h >= r[0] && h < r[1]);
     const v = {
       n: n.displayName, a: n.age, o: n.occupation, rl, kid, fz, ft: n.family_type,
-      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, '').replace(/\s*\d+층.*$|\s+(?:아파트|빌라|주택|오피스텔|원룸|다세대|연립)\S*$/, ''), wkd: s.work || null, k: wp?.label,
+      // 25차 비평: 'I live in Suwon-si apartment complex', 'Bupyeong-gu alley'. 집 이름 틀의 집 꼴(아파트 단지, 골목)은 떼고 동네 평가(ht)로 쓴다
+      hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, '').replace(/\s*\d+층.*$|\s+(?:아파트|빌라|주택|오피스텔|원룸|다세대|연립)\S*(?:\s*단지)?$|\s+(?:골목|주택가)$/, ''), wkd: s.work || null, k: wp?.label,
+      ht: /아파트/.test(hm?.label || '') ? 'apt' : /오피스텔|원룸/.test(hm?.label || '') ? 'studio' : /골목|주택|빌라|다세대|연립/.test(hm?.label || '') ? 'alley' : null,
       wgu: s.work ? s.work.split(' ')[0] : null, ind: s.industry || null, wage: s.wageMan || null,
       w0: w0 != null ? tK(w0) : null, w1: w1 != null ? tK(w1) : null,
       km: d != null && d >= 1.2 ? (d < 10 ? d.toFixed(1) : Math.round(d)) : null, near: d != null && d < 1.2,
@@ -150,6 +152,14 @@ export function create(J, o = {}) {
     else if (s.p.nunchi >= 64 && t.sit === 'st_work') out.push(pick(n, M.nunchi, x, 'mn'));
     return out.filter(Boolean).join(SEP);
   }
+  // 25차 비평: '이 동네 살기 어때요?'에 사는 곳과 좋아하는 곳만 말하고 동네가 어떤지는 0/6. 아는 사실에서 동네 평가 한 줄:
+  //   동네 사정(lab: 침수, 무더위쉼터, 어린이집), 집 꼴(아파트 단지, 골목, 원룸), 일터 거리, 가까운 단골 자리, 없으면 무난하다는 말
+  function area(n, v, B) {
+    const A = B.area; if (!A) return '';
+    const ks = [v.lab && A[v.lab.k] && v.lab.k, v.ht, v.near && 'near', v.km != null && +v.km > 12 && 'far', v.l && 'fav'].filter(k => k && A[k]);
+    const k = ks.length ? ks[hs(n.uuid + 'area' + day()) % ks.length] : 'any';
+    return pick(n, A[k], v, 'ar' + k) || pick(n, A.any, v, 'ar');
+  }
   // 두 문장: 같은 말로 시작하는 문장(혼자 살아요, 혼자 사니까)은 겹치니 하나만
   const two = (n, v, arr, k) => { const a = pick(n, arr, v, k + 1), w = a.split(' ')[0], b = pick(n, arr.filter(x => fill(x.replace(/^[a-zN0-9]+\|/, ''), v).split(' ')[0] !== w), v, k + 2); return [a, b].filter(Boolean).join(SEP); };
 
@@ -182,8 +192,8 @@ export function create(J, o = {}) {
     let s = '';
     if (topic === 'pol') s = pick(n, B.pol, v, 'pol');
     else if (topic === 'day') s = day1(n, v, B);
-    else if (topic === 'job') s = two(n, v, B.job, 'j');
-    else if (topic === 'home') s = two(n, v, B.home, 'h');
+    else if (topic === 'job') s = two(n, v, B.job, 'j') || pick(n, B.job, { ...v, rl: 'u' }, 'ju'); // 25차: 일 질문에 'Nothing much' 대신 일하지 않는 처지
+    else if (topic === 'home') s = [pick(n, B.home, v, 'h1'), area(n, v, B)].filter(Boolean).join(SEP);
     else if (topic === 'fam') s = two(n, v, B.fam, 'f');
     else if (topic === 'recent') s = recent(n, v, B);
     else if (topic === 'mind') s = mind(n, v, B, o.psy?.(n));

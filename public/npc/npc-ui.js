@@ -19,7 +19,7 @@ import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
 import { canResume } from './named-citizen.js';
 import { sunPhase } from '../lib/sun-times.js';
-import { PARK_ACT, parksReady, loadParks } from './leisure-places.js';
+import { PARK_ACT, parksReady, loadParks, parkFor } from './leisure-places.js';
 const bondNames = {
   friendly:'반가운 이웃', trusted:'마음을 터놓는 사이',
   close:'서로 아끼는 친구', hurt:'마음이 상한 사이', cooling:'잠시 거리를 두는 중',
@@ -630,7 +630,7 @@ export function create(X) {
           ? [...options, ...away] : [...away, ...(options || [])];
         if (rumour) starters.push(...rumour);
         if (heldStory) starters.unshift(heldStory);
-        if (stop && !onS && !way) starters.push(RD.sAsk);
+        if (stop && !onS && !way) { starters.push(RD.sAsk); loadLG(); if (!parksReady()) loadParks(); } // 25차: 대답할 때 둘레 식당, 공원 자료가 있게
         starters.push(...ui.st);
         const buttons = starters.map(s => {
           if (s === story?.label) return `<button type="button" data-walk-story="${story.ref}">${esc(s)}</button>`;
@@ -966,6 +966,15 @@ export function create(X) {
   // 13차 비평: 식사, 카페, 장보기 목표는 그 일과 자리 둘레의 연 가게(E로 들어가 사면 끝남), 수다는 가까운 시민이나 카페 (public/npc/life-goal.js)
   let LG = null, lgP = null, pinP = null;
   const loadLG = () => LG || void (lgP ||= fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(ci => { LG = createLifeGoals(G(), ci); }, () => { lgP = null; }));
+  // 25차 비평: '근처 맛집이나 산책길' 대답 재료. 지금 자리(st.pos) 1 km 안 문을 연 식당(life-goal.js shop, 점심 칸과 같은 가게 종류)과 공원(parks.json)
+  function nearHere(n, stopD) {
+    const p = G()?.st?.pos; if (!p) return null;
+    const h = effH(), [lat, lon] = toLL(p.x, p.z), d = (x, z) => round(d2(x, z, p.x, p.z));
+    let eat = null, park = null;
+    try { const s = loadLG() && LG.shop('lunch_local', p.x, p.z, h, p.x, p.z, { late: true }); if (s?.name) eat = { label: s.name, d: d(s.x ?? s.sx, s.z ?? s.sz) }; } catch {}
+    try { const k = parksReady() && parkFor({ lat, lon }, 1000, n.uuid); if (k?.label) park = { label: k.label, d: Math.max(0, d(toX(k.lon), toZ(k.lat)) - k.r) }; } catch {}
+    return { eat, park, stopD };
+  }
   function goalFor(b, an, h, px, pz) {
     const act = b[2], key = b[0] + act;
     if (!SHOP_KINDS[act] || life.done.has(key)) return null;
@@ -1413,7 +1422,8 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       story && story.friend.uuid === n.uuid && text === story.label ? askFriend(story.request,story) :
       back && text === `${back.name}부터 걸을래요` ? reverseWalk(route,history.outing,atWalkingStop(distanceTo(back))) :
       outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
-        atStop(selectedStop(route,history?.outing),route,history?.outing),st?.pos || null) ||
+        atStop(selectedStop(route,history?.outing),route,history?.outing),st?.pos || null,
+        (text === ui.rd.sAsk || /walking paths/i.test(text)) && nearHere(n,distanceTo(selectedStop(route,history?.outing)))) ||
       (text !== ui.gr && askFriend(text,friendWalk(n,journal,findNpc)));
     if (trip && trip.action !== 'notice' && trip.action !== 'share') {
       const next = trip.kind || trip.action;
@@ -1422,7 +1432,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
         trip.action === 'reverse' && !trip.here ? back :
         next === 'detour' ? selectedStop(route,{...history.outing,next}) :
         next ? route[next] : selectedStop(route,history?.outing));
-      if (Number.isFinite(d) && d > (text === ui.rd.sAsk || /walking paths/i.test(text) ? 1000 : 1600)) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
+      if (Number.isFinite(d) && !trip.near && d > (text === ui.rd.sAsk || /walking paths/i.test(text) ? 1000 : 1600)) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
     const promise = !remote && !arrival && promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
     // A fresh suggestion can wait. A promise already made still comes first.

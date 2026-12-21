@@ -204,3 +204,65 @@ console.log('npc story english ok');
   assert.equal(win.__i18n.tr('청운동에 살아요. 배우자, 편부모랑 같이 살고 있어요.'), 'I live in Cheongun-dong, with my spouse and one of my parents.');
   console.log('npc story r24 ok: ' + fam.length + ' citizens living with others, ' + careN + ' daycare talkers');
 }
+// 10. 25차 비평: '근처 맛집이나 산책길'에 1.3 ~ 3 km 명소와 'Tap Directions above'(없는 단추), '동네 살기 어때요?'에 동네 평가 0,
+//     68세 무직의 일 질문에 'Nothing much', 다음 일정 시각
+{
+  const vm = await import('node:vm');
+  const dict = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+  const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'ko', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} }, URL, fetch: () => win.__i18nDict });
+  vm.runInContext(fs.readFileSync('public/i18n/i18n.js', 'utf8'), ctx);
+  await win.__i18n.enable();
+  const tr = s => win.__i18n.tr(s);
+  const { outingTurn, nearbyAnswer, NEAR_M } = await import('../public/npc/outing.js');
+  const { setParks, parkFor } = await import('../public/npc/leisure-places.js');
+  setParks(JSON.parse(fs.readFileSync('public/data/npc/parks.json', 'utf8')).parks);
+  const named = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens.filter(c => c.anchors?.home?.lat != null);
+  const Q = '근처에 자주 가시는 맛집이나 산책길 있어요?';
+  const far = { label: '서울대학교 관악캠퍼스', key: 'u', kind: 'first', lat: 37.46, lon: 126.95 };
+  // 50명: 자기 집 앞에서 물었을 때 실제 공원 자료(parks.json)로 1 km 안 공원, 식당은 사람마다 0 ~ 1.6 km (가게 자료는 브라우저 청크라 여기서는 거리만 흉내)
+  let local = 0, n50 = 0;
+  for (const c of named.slice(0, 50)) {
+    const h = c.anchors.home, k = parkFor(h, NEAR_M, c.uuid), hs = [...c.uuid].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 7);
+    const park = k && { label: k.label, d: Math.max(0, Math.hypot((k.lat - h.lat) * 111e3, (k.lon - h.lon) * 88.4e3) - k.r) };
+    const eat = hs % 3 ? { label: '동네김밥', d: hs % 1600 } : null, stopD = 1300 + hs % 1700;
+    const ans = outingTurn(Q, false, { first: far }, null, Q, false, null, { eat, park, stopD });
+    const e = tr(ans.line);
+    n50++;
+    assert.doesNotMatch(e, /Tap Directions|길안내/, e);
+    assert.ok(!/[가-힣]/.test(e.replace(/\([^)]*\)/g, '')), 'English only: ' + e);
+    if (/I often eat at|For a walk/.test(e)) {
+      local++;
+      const m = e.match(/about (\d+)(m|\.\d km)/); assert.ok(m && m[2] === 'm' && +m[1] <= 1000, 'nearby means within 1 km: ' + e);
+    } else assert.match(e, /nowhere I go often within 1 km.*\d\.\d km away, a bit of a trip/, e);
+  }
+  assert.ok(local / n50 >= .8, `nearby restaurant or park answers ${local}/${n50}`);
+  // 1 km 넘는 좋아하는 곳만 있으면 '근처'라 하지 않고 거리와 '조금 멀다'
+  assert.match(tr(nearbyAnswer(far, { stopD: 2800 })), /nowhere I go often within 1 km of here\. I like .+, but it’s 2\.8 km away, a bit of a trip\./);
+  assert.equal(tr(nearbyAnswer(null, {})), 'There’s nowhere I go often within 1 km of here.');
+  // 근처 자료가 없을 때(예전 길)에도 없는 단추를 말하지 않는다
+  assert.doesNotMatch(tr(outingTurn(Q, false, { first: far }, null, Q).line), /Tap Directions/);
+  // '이 동네 살기 어때요?': 동네 평가 한 줄 (아파트 단지, 골목, 출퇴근, 단골, 동네 사정, 무난)
+  const ST2 = create(J, { now: () => 15, game: () => ({ news: { active: [] } }) });
+  const AREA = new Set([...Object.values(J.p.area).flat(), ...Object.values(J.c.area).flat()].map(s => s.split('{')[0]));
+  const ppl = [...named.slice(0, 40), ...people];
+  for (const c of ppl) for (const lv of ['L0', 'L1']) {
+    const s = ST2.tell(c, { todHour: 15 }, 'home', lv), e = tr(s);
+    assert.ok([...AREA].some(a => s.includes(a)), 'area judgement: ' + s);
+    assert.doesNotMatch(e, /apartment complex, with|alley, with|I live in .+ (?:apartment complex|alley)\b/, e);
+  }
+  // 68세 무직, 은퇴: 일 질문에 처지를 말한다 ('Nothing much' 아님)
+  for (const occupation of ['무직', '은퇴', '해당없음']) for (const lv of ['L0', 'L1']) {
+    const c = { uuid: 'old' + occupation, displayName: '권명희', age: 68, occupation, anchors: {} };
+    const e = tr(ST2.tell(c, {}, 'job', lv));
+    assert.doesNotMatch(e, /Nothing much/, e);
+    assert.match(e, /work|retire|job/i, e);
+  }
+  // 다음 일정 시각은 지금보다 뒤, 영어는 24시간 (저녁 9시 반 > 21:30)
+  assert.equal(tr('이따 ' + ST2.tK(21.5) + '쯤엔 집에 들어갈 거예요.'), 'Later around 21:30 I\'ll head home.');
+  for (const c of people) for (const h of [8, 11.8, 15, 20]) {
+    const v = ST2.facts(c, { todHour: h });
+    if (v.nx) assert.ok(v.nx[0] > h, 'next plan after now');
+  }
+  console.log(`npc story r25 ok: nearby ${local}/${n50}, ${ppl.length} area answers`);
+}
