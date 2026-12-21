@@ -10,9 +10,8 @@ import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js'
 import { materialize } from '../../../public/npc/named-citizen.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import * as look from '../../../public/npc/core.js';
-import { attachRoutine,restWorks } from '../../../public/npc/work-day.js';
+import { attachRoutine,selectDay,dayKey } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
-import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
 import { seoulHour } from '../../../src/session-time.js';
@@ -47,8 +46,8 @@ function streetResident(id,rest,exam,local,utcMs) {
     if (pattern?.planW?.length && pattern.planR?.length && pattern.age>=20 && pattern.anchors?.home)
       citizens.push(materialize(entry,pattern,rest));
   }
-  for (const c of citizens)
-    c.plan=rest && !restWorks(c,utcMs) ? c.planR || c.planW : exam ? suneungPlan(c.planW) : c.planW;
+  const date=dayKey(utcMs);
+  for (const c of citizens) if (c.planW) c.plan=selectDay(c,rest,exam,date,utcMs);
   const person=cast.restore(id,citizens,atlas.regions,atlas.places);
   if (!person?.plan?.length || !person.anchors?.home) throw Error('Street citizen missing. Keep the original slot.');
   return person;
@@ -76,8 +75,7 @@ export function residentBody(id,utcMs,local,fix) {
     : street ? streetResident(id,rest,!rest && isSuneung(utcMs),local,utcMs)
     : local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
-  if (person.planW) person.plan=rest && !restWorks(person,utcMs) ? person.planR || person.planW
-    : !rest && isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;
+  if (person.planW) person.plan=selectDay(person,rest,!rest && isSuneung(utcMs),dayKey(utcMs),utcMs);
   if (!heights) {
     look.setNpcTemplates(json('npc/templates'));
     const source=new URL('../../../public/models/citizens/manifest.json',import.meta.url);
@@ -91,12 +89,12 @@ const world = 'seoulworld-rpg';
 export function residents(key, utcMs) {
   const row = directory.regions.find(r => r.key === key);
   if (!row || !Number.isSafeInteger(utcMs) || !Number.isFinite(+new Date(utcMs))) throw Error('invalid area or time');
-  const rest = isRestDay(utcMs), exam = !rest && isSuneung(utcMs);
+  const rest = isRestDay(utcMs), exam = !rest && isSuneung(utcMs), date = dayKey(utcMs);
   return directory.list(row, rest).map(raw => {
     // Seoul's directory points at the original templates. Attach the two
     // schedules the same way as npc.js without mutating the shared roster.
     const n = row.stops ? raw : seoulResident(raw);
-    n.plan = rest && !restWorks(n,utcMs) ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
+    n.plan = selectDay(n,rest,exam,date,utcMs);
     return n;
   });
 }
