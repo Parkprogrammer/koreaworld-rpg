@@ -643,3 +643,12 @@ The [mapped building](https://www.openstreetmap.org/way/231343451) has a small w
 The opening report describes four slides and platforms 7 m and 10 m above the water. The linked views show white humps, blue tubes, a round inner pool, spray heads and striped shades. OpenStreetMap supplies the boundary, three footprints and three sports courts. Sentinel-2 tile 51SYD on 21 September 2025 and 14 May 2026 helps separate pool areas from paving. A 10 m pixel cannot resolve a stair or chute width.
 
 The 16 m launch deck, slide profiles and turns, lower boards, depth colours, stairs, uses and elevations of the ancillary buildings, equipment and signs are estimates. Walk up both towers. The slides are scenery and there is no swimming or diving action. Water on the nearby spray heads follows the reduced motion preference. The paths are for anonymous game visitors. There are no attendance estimates.
+
+<a id="daesong-store"></a>
+### 대성백화점 / Daesong Department Store
+
+[지도](https://www.openstreetmap.org/way/300349056)의 꺾인 윤곽과 진입로를 기준으로 했다. [정면 사진](https://chosonsinbo.com/2024/05/8-80/)에 나온 두 줄의 주황 띠, 돌출한 유리벽과 오른쪽 날개를 [2019년 야경](https://commons.wikimedia.org/?curid=95128128), [차양 조명이 보이는 야경](https://www.dailynk.com/20240715-1/)과 대조했다. 간판과 유리벽의 여섯 기둥은 밤에도 보인다. 간판의 영문 표기를 따랐다.
+
+[에스컬레이터](https://chosonsinbo.com/2019/05/17suk-15/) 양쪽 기둥에는 화분과 붉은 띠가 있다. [높은 유리 천장과 매장 난간](https://chosonsinbo.com/2019/04/kcna_190408/), [안내판과 가전제품 사진](https://www.youngpioneertours.com/daesong-department-store-pyongyang/)도 참고했다. 건물 높이와 보이지 않는 외벽, 계단 수, 층별 배치와 상품은 추정이다. 외관 너머로는 입구와 1층, 2층 일부만 걸어볼 수 있다. 에스컬레이터는 고정된 계단이다. 물건을 살 수는 없다.
+
+The street front follows the mapped footprint and approach. The linked day and night views show orange bands, six illuminated ribs around the projecting glass court and a lower wing. The English spelling follows the sign. The columns with planted collars, escalators, high windows, upper rail, directory and appliances draw on the interior views. Heights, unseen elevations, step counts, floor layouts and goods are estimates. The entrance and parts of the first two floors are walkable. The escalators are stationary. The displays are scenery.
