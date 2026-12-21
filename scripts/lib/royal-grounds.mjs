@@ -12,12 +12,13 @@ import {register} from './namhansanseong.mjs';
 
 const {sin,cos,PI}=Math,both=[-1,1],stone=0xc1b9a6,pale=0xd1c9b5,dark=0x908a7b,roof=0x484b4c;
 
-export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site,landing,burial}){
+export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site,landing,burial,extraSlabs=0,gyeong=false}){
   const twins=site==='twins',inwon=site==='inwon';
   const prince=burial==='deokjong',queen=burial==='sohye';
   const crownHeight=prince?3.42:queen?2.91:site?2.27:3.55;
   const centres=twins?[-4.04,4.04]:[0],radius=prince?5.32:queen?4.87:site?3.67:6.13;
-  const points=[],first=gate?-58:-18;
+  const extension=extraSlabs*.717;
+  const points=[],first=gate?-58-2*Math.ceil(extension/2):-18;
   for(let j=first;j<=18;j+=2)for(let i=-18;i<=18;i+=2)
     points.push([x+i*cos(angle)+j*sin(angle),z-i*sin(angle)+j*cos(angle)]);
   const heights=JSON.parse(execFileSync(process.execPath,['scripts/palaces/sample-dem.mjs'],{input:JSON.stringify(points)}));
@@ -37,6 +38,12 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
     const red=0x993d29,edge=0x6d3024;
     for(const s of both){
       const u=s*2.68,y=ground(u,0);
+      if(gyeong){
+        disc(u,0,6.78,.086,.235,.235,0x493129,24);
+        for(const k of both)for(const h of [5.64,6.37]){
+          disc(u,k*.228,h,.046,.061,.052,0x735d3c);
+        }
+      }
       block(u,0,1.15,.99,y-.34,.48,dark);
       disc(u,0,y+.13,.31,.56,.49,stone);
       disc(u,0,y+.42,6.49-y,.222,.195,red,24);
@@ -50,8 +57,9 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         for(const u of [-3.34,-2.24,2.24,3.34])block(u,s*.13,.039,.011,y+.139,.038,edge);
       }
     }
-    for(let i=-4;i<=4;i++){
-      const u=i*.473,h=7.29-.042*Math.abs(i);
+    const pairs=gyeong?5:4;
+    for(let i=-pairs;i<=pairs;i++){
+      const u=i*(gyeong?.426:.473),h=7.29-.042*Math.abs(i);
       block(u,0,.094,.108,5.7,(i===0?6.59:h)-5.7,red);
       if(i)disc(u,0,h,.106,.063,.003,edge,4);
     }
@@ -62,17 +70,19 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         +(u*cos(angle)+v*sin(angle)).toFixed(5),+(v*cos(angle)-u*sin(angle)).toFixed(5)]);
       plat.push({pts,d});
     }
-    strip(-.99,.28,-61*.717,1.418,.128);
-    strip(.28,.94,-61*.717,1.418,.065);
-    strip(.94,14.786,-43.5,-42.12,.084);
-    strip(14.1,15.46,-54.882,-43.5,.084);
-    for(let i=-61;i<2;i++){
+    strip(-.99,.28,-(61+extraSlabs)*.717,1.418,.128);
+    strip(.28,.94,-(61+extraSlabs)*.717,1.418,.065);
+    // Keep the two bends fixed at the shrine when lengthening the path.
+    const back=v=>v-extension;
+    strip(.94,14.786,back(-43.5),back(-42.12),.084);
+    strip(14.1,15.46,back(gyeong?-55.642:-54.882),back(-43.5),.084);
+    for(let i=-61-extraSlabs;i<2;i++){
       const a=i*.717,d=a+.701;
       for(const [u,w,h] of [[-.99,.27,.128],[.29,.94,.065]]){
         const top=(x,z)=>[x,ground(x,z)+h,z];
         const lower=([x,y,z])=>[x,y-.26,z];
         const pts=[top(u,a),top(u,d),top(w,d),top(w,a)];
-        quad(...pts,[0xaba291,0xaaa18b,0xbab3a6,0xacaaa5][(i+12)%4]);
+        quad(...pts,[0xaba291,0xaaa18b,0xbab3a6,0xacaaa5][extraSlabs?((i%4)+4)%4:(i+12)%4]);
         for(let j=0;j<4;j++){
           const l=pts[j],r=pts[(j+1)%4];
           quad(l,r,lower(r),lower(l),dark);
@@ -83,19 +93,37 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
     for(let i=0;i<14;i++){
       const u=.94+i*.99;
       const p=(x,z)=>[x,ground(x,z)+.084,z];
-      quad(p(u,-43.49),p(u,-42.12),p(u+.976,-42.12),p(u+.976,-43.49),i%2?stone:0xb7af9d);
+      quad(p(u,back(-43.49)),p(u,back(-42.12)),p(u+.976,back(-42.12)),p(u+.976,back(-43.49)),i%2?stone:0xb7af9d);
     }
-    for(let i=0;i<15;i++){
-      const v=-43.5-i*.76;
+    for(let i=0;i<(gyeong?16:15);i++){
+      const v=back(-43.5)-i*.76;
       const p=(x,z)=>[x,ground(x,z)+.084,z];
       quad(p(14.1,v-.742),p(14.1,v),p(15.46,v),p(15.46,v-.742),i%2?stone:0xb7af9d);
     }
     if(landing){
-      // Bridge the final gap to the shorter eastern flight at Myeongneung.
-      strip(landing,14.1,-55.67,-54.02,.084);
-      for(const v of [-55.67,-54.845]){
+      // Bridge the final gap to the shorter eastern flight at the end of the path.
+      strip(landing,14.1,back(-55.67),back(-54.02),.084);
+      for(const v of [back(-55.67),back(-54.845)]){
         const p=(u,z)=>[u,ground(u,z)+.084,z];
         quad(p(landing,v),p(landing,v+.81),p(14.1,v+.81),p(14.1,v),stone);
+      }
+    }
+    if(gyeong){
+      // Rope guides are low enough to step across. Leave an opening
+      // before the turn to the east flight and at the gate itself.
+      for(const side of both){
+        let last;
+        for(let j=0;j<37;j++){
+          const u=side*1.19,v=-2-j*2,y=ground(u,v);
+          disc(u,v,y-.16,.54,.051,.043,0x6b5036,6);
+          const next=[u,y+.33,v];
+          if(last){
+            const low=[u,(last[1]+next[1])/2-.078,v+1];
+            bar(last,low,.015,0xb39972);
+            bar(low,next,.015,0xb39972);
+          }
+          last=next;
+        }
       }
     }
     // A circular three-colour samtaegeuk with opposed, hooked spear tips.
@@ -413,5 +441,5 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
   execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
   console.log(id,x,z,dem,stats.triangles,statSync(outPath).size,stats.maxY,coll.length);
   register({id,name,gu:'경기 고양시',title:title+', Seooreung, Goyang',
-    angle,x,z,dem,L:gate?5:15,clear,stats,coll,plat,r:gate?59:21,exclusionRadius:gate?4:10,notes});
+    angle,x,z,dem,L:gate?5:15,clear,stats,coll,plat,r:gate?59+extension:21,exclusionRadius:gate?4:10,notes});
 }
