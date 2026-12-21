@@ -3,11 +3,28 @@ import fs from 'node:fs';
 import { earns } from '../public/lib/kr-occupation.js';
 import { hashString } from '../public/npc/core.js';
 import { regionalize } from '../public/npc/regional-citizen.js';
-import { FARM_J, varyDay } from '../public/npc/work-day.js';
+import { FARM_J, varyDay, dayPlan } from '../public/npc/work-day.js';
 import { createDirectory, matches } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const areas = get('citizen-areas'), tables = get('ko-personas-tables');
 const roster = get('seoul-citizens'), routines = get('routines'), pool = get('spawn-pool');
+// A resident whose only eligible activity starts at 20:00 must be
+// available on both day types, on the same activity and near the same exit.
+{
+  const late = pool.c.filter(([,blocks]) => blocks.some(([,end]) => end > 20));
+  const pick = get('who-pick');
+  assert.ok(late.length, 'no evening activity for night workers');
+  for (const [id, blocks] of late) {
+    const [[start, end, exit, dist]] = blocks;
+    assert.deepEqual([blocks.length,start,end], [1,20,20.25]);
+    assert.ok(pool.exits[exit] && dist <= pool.maxD);
+    const row = plan => plan.find(r => r[0] <= start && r[1] >= end);
+    const work = row(routines.plans[id]), rest = row(routines.plansRest[id]);
+    assert.ok(work && rest && work[2] !== 'home_rest');
+    assert.deepEqual(work.slice(2,4), rest.slice(2,4));
+    assert.equal(pick.act[pick.c.find(c => c[0] === id)[1][0]], work[2]);
+  }
+}
 const d = createDirectory(areas, tables, roster, routines, pool);
 assert.deepEqual(new Set(d.regions.map(r => r.sido)), new Set(tables.provinces));
 assert.equal(new Set(d.regions.map(r => r.key)).size, d.regions.length);
@@ -74,12 +91,15 @@ assert.equal(d.resolve('national:missing:invalid'), undefined);
   try {
     Date.now = () => Date.UTC(2027, 0, 8, 1);
     const area = d.regions.find(r => r.district === '과천시');
-    const person = d.list(area).find(n => n.planR.some(r => r[0] === 8.5 && r[2] === 'hike') &&
-      n.planR.find(r => r[2] !== 'home_rest' && r[2] !== 'hike')?.[0] === 15);
-    assert.ok(person);
+    const first = plan => plan.find(r => r[2] !== 'home_rest');
+    const person = d.list(area).find(n => first(n.planR)?.[2] === 'hike' &&
+      first(n.planR.filter(r => r[2] !== 'hike')) && !dayPlan(n.planR, n, '2027-01-09').some(r => r[2] === 'hike'));
+    assert.ok(person, 'a Saturday hike is cancelled before the first other activity');
+    const expected = first(person.planR.filter(r => r[2] !== 'hike'))[0];
+    assert.ok(expected > first(person.planR)[0]);
     Date.now = () => Date.UTC(2027, 0, 9, 1);
-    assert.equal(d.spawn(person).h, 15, 'first Saturday activity after the cancelled hike');
-    assert.equal(d.spawn(d.list(area).find(n => n.uuid === person.uuid)).h, 15);
+    assert.equal(d.spawn(person).h, expected, 'first Saturday activity after the cancelled hike');
+    assert.equal(d.spawn(d.list(area).find(n => n.uuid === person.uuid)).h, expected);
   } finally { Date.now = now; }
 }
 const busan = d.list(d.regions.find(r => r.sido === '부산'))[50];

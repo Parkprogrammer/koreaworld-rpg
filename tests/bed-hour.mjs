@@ -1,6 +1,7 @@
 // 잠드는 시각: 평균은 2024년 생활시간조사(23시 28분), 사람마다 다르고, 같은 사람은 늘 같다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { varyDay } from '../public/npc/work-day.js';
 import { bedHour, sleepPeriod, dailyNeeds, wakeHour } from '../public/npc/daily-life.js';
 
 const C = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url), 'utf8'));
@@ -29,6 +30,33 @@ assert.equal(sleepPeriod(L, dawn, 2), true);
 assert.equal(sleepPeriod(E, eve, 22.5), true);
 assert.equal(sleepPeriod(E, eve, 21), false);
 assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'], 12), true, 'night shift day sleep unchanged');
+// 실제 수면 판정으로 평일 5일과 쉬는 날 2일을 센다. 야간 근무자의 아침 기상 시각은 null이다.
+const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
+function sleepHours(c, plan) {
+  const n = { ...c, plan }, bed = bedHour(n);
+  let total = 0;
+  for (const row of plan) {
+    const cuts = [row[0], ...[bed - 24, 7, 15, bed].filter(h => row[0] < h && h < row[1]), row[1]];
+    for (let i = 1; i < cuts.length; i++) {
+      const a = cuts[i - 1], b = cuts[i];
+      if (sleepPeriod(n, row, (a + b) / 2)) total += b - a;
+    }
+  }
+  return total;
+}
+const nightWorker = {uuid:'night'};
+const nightPlan = [[0,7,'work_focus'],[7,7.75,'commute_transit'],[7.75,16,'home_rest'],[16,24,'exercise_run']];
+assert.equal(wakeHour(nightPlan), null);
+assert.equal(sleepHours(nightWorker, nightPlan), 7.25, 'sleep after a night shift counts through 15:00');
+for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
+  const sample = C.citizens.filter(c => c.age >= age && c.age < age + 10);
+  const avg = mean(sample.map(c => {
+    const weekday = varyDay(R.plans[c.uuid], c);
+    return (5 * sleepHours(c, weekday) + 2 * sleepHours(c, R.plansRest[c.uuid])) / 7;
+  }));
+  console.log('Weekly sleep', age, sample.length, avg.toFixed(3));
+  assert.ok(Math.abs(avg - target) < .2, `${age}s weekly sleep ${avg.toFixed(2)} h`);
+}
 // 낮잠 행 (53회차): 구운 일과의 이유 'nap' 행은 자는 시간이고, 그 앞뒤의 집 시간은 깨어 있다. 기상 시각은 첫 행 그대로다
 {
   const P = [[0, 6.5, 'home_rest', 'home', 1, 1, 'sleep'], [6.5, 13.25, 'home_rest', 'home', 1, 1, 'home_rest'], [13.25, 14.25, 'home_rest', 'home', 1, 1, 'nap'], [14.25, 24, 'home_rest', 'home', 1, 1, 'home_rest']], N = { uuid: 'nap-case', age: 70, plan: P };
@@ -36,7 +64,6 @@ assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'],
   assert.equal(sleepPeriod(N, P[1], 13), false, 'awake before the nap');
   assert.equal(sleepPeriod(N, P[3], 15), false, 'awake after the nap');
   assert.equal(wakeHour(P), 6.5, 'the nap does not move the wake hour');
-  const R = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
   let naps = 0, people = 0; for (const p of [...Object.values(R.plans), ...Object.values(R.plansRest)]) { people++; for (const r of p) if (r[6] === 'nap') { naps++; assert.ok(r[2] === 'home_rest' && r[3] === 'home' && r[0] >= 13 && r[1] <= 16.5 && Math.abs(r[1] - r[0] - 1) < .01, `nap row ${r}`); } }
   assert.ok(naps >= 30 && naps <= people * .5, `naps ${naps} of ${people} person-days`); // 추정 몫: 조사의 낮잠 평균(하루 30분쯤)을 넘지 않는다
 }

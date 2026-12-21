@@ -79,13 +79,12 @@ for (const c of C) {
 assert.ok(seven >= 5, `citizens working on rest days ${seven}`);
 assert.ok(errands / offN > .8, `days off with an errand ${errands} of ${offN}`);
 assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert.equal(offCount({ uuid: 'x', planR: [[0, 24, 'home_rest', 'home', 1, 1, 'sleep']] }), 0);
-// 금요일 삼성역에서 장을 본 뒤 주말 같은 시각에 다시 만나도 전날 입장 기록으로 숨지 않는다.
+// 삼성역에서 같은 시간에 다른 활동을 하던 구버전 일과를 그대로 재생한다.
 {
-  const sample = C.find(c => c.anchors.shelter?.label === '삼성역' &&
-    R.plans[c.uuid].some(r => r[0] === 10.5 && r[2] === 'errand_shop') &&
-    R.plansRest[c.uuid].some(r => r[0] === 10.5 && r[2] === 'cafe_break'));
-  assert.ok(sample);
-  const c = { ...sample, planW: varyDay(R.plans[sample.uuid], sample), planR: R.plansRest[sample.uuid] };
+  const c = { uuid:'samseong-return',
+    anchors:{home:{label:'집',lat:37.51,lon:127.06},shelter:{label:'삼성역',lat:37.5088,lon:127.0631}},
+    planW:[[10.5,12,'errand_shop','home',1,0,'errand_shop']],
+    planR:[[10.5,12,'cafe_break','shelter',1,0,'cafe_break']] };
   const inside = new Map();
   startDay([c], inside, false, '2027-01-08', false);
   assert.equal(planAt(c, 10.75)[2], 'errand_shop');
@@ -94,9 +93,32 @@ assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert
     startDay([c], inside, true, key, false);
     assert.equal(planAt(c, 10.75)[0], 10.5);
     assert.ok(!inside.has(c.uuid));
-    const { target, activity } = computeSpawnWeight(c, { todHour: 10.75, weather: 'clear' });
-    assert.deepEqual([target.label, activity], ['삼성역', 'cafe_break']);
+    const {target, activity} = computeSpawnWeight(c, {todHour:10.75,weather:'clear'});
+    assert.deepEqual([target.label,activity], ['삼성역','cafe_break']);
   }
+}
+// 금요일에 일터에 들어간 뒤 주말 같은 시각에 모임에 나가면 전날의 입장 기록으로 숨지 않는다.
+{
+  let checked = 0;
+  for (const sample of C) {
+    const c = { ...sample, planW: varyDay(R.plans[sample.uuid], sample), planR: R.plansRest[sample.uuid] };
+    const work = c.planW.find(r => r[2] === 'work_focus' && c.planR.some(t =>
+      t[0] === r[0] && t[2] === 'social_chat' && t[3] === 'leisure'));
+    if (!work || offDay(c, '2027-01-08')) continue;
+    const inside = new Map(), h = work[0] + .1;
+    startDay([c], inside, false, '2027-01-08', false);
+    assert.equal(planAt(c, h)[2], 'work_focus');
+    for (const key of ['2027-01-09', '2027-01-10']) {
+      inside.set(c.uuid, planAt(c, h)[0]);
+      startDay([c], inside, true, key, false);
+      assert.equal(planAt(c, h)[0], work[0]);
+      assert.ok(!inside.has(c.uuid));
+      const { target, activity } = computeSpawnWeight(c, { todHour: h, weather: 'clear' });
+      assert.deepEqual([target.label, activity], [c.anchors.leisure.label, 'social_chat']);
+    }
+    checked++;
+  }
+  assert.ok(checked > 0, 'a Friday shift and weekend meeting beginning at the same time');
 }
 // 금요일에 본 지방 거리 시민과 토요일에 처음 본 시민의 토요일 일과는 같다.
 {

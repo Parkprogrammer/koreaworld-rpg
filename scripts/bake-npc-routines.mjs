@@ -144,8 +144,8 @@ function mountainFor(n, long = 0) {
 }
 function bake(n, rest = false) {
   const r = rng(hash(n.uuid + (rest ? ':rest' : ':routine'))), t = text(n), age = n.age ?? 40, senior = age >= 65;
-  // 20, 30대의 기상은 30분 늦다 (YOUNG_WAKE). 2024년 생활시간조사의 나이대별 수면(20대 8시간 26분, 30대 8시간 6분)보다 모형이 0.5시간 짧았다.
-  //   일하는 사람은 아래에서 출근에 묶이므로 평일에는 일하지 않는 사람, 쉬는 날에는 모두가 늦어진다. 나이대별 기상 시각 공표값은 없어 추정이다.
+  // 20, 30대의 기상 기준을 30분 늦춘다. 2024년 생활시간조사 수면 시간에 맞춘 추정이다.
+  // 출근에 맞춰 구운 기상 시각은 아래의 up으로, 실행 중 출근 시각과 준비 시간은 varyDay에서 다시 조정한다.
   const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 ? YOUNG_WAKE : 0);
   const bed = senior ? 21.5 + r() * 1 : age < 30 ? 23.5 + r() * .5 : 22.5 + r() * 1.25;
   let wk = workHours(n, r), com = .5 + r() * .5;
