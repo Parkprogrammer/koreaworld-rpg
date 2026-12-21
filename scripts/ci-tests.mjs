@@ -122,6 +122,8 @@ const shared = new Map(Object.entries({
   'scripts/fit-crossing-arms.mjs': ['road-paint','hd-zebra-clearance','traffic-smooth'],
   'scripts/fit-median-routes.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
   'scripts/lib/teheran.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'scripts/lib/yeouinaru.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'data/roads/yeouinaru-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/teheran-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'tests/helpers/teheran.mjs': ['road-paint'],
   'scripts/fit-station-crossings.mjs': ['road-paint','parking-crossings','npc-seoul-crossing'],

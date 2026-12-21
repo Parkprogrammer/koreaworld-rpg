@@ -194,7 +194,9 @@ function workZone(ch,hd) {
 // Both arms must meet at the actual ground node, face opposite ways
 // and provide asphalt under both corners of the narrower strip.
 function sideMouth(r,ways,nearby) {
-  const path=r.pts;
+  const path=wholeStreet(r);
+  if(!path)return;
+  const slip=r.f===2;
   let found;
   for(const end of [false,true]) {
     const [x,z]=path.at(end?-1:0),[X,Z]=path.at(end?-2:1);
@@ -208,9 +210,20 @@ function sideMouth(r,ways,nearby) {
       if(!a)continue;
       const road=ways[s[7]];
       const dot=Math.abs(u*s[5]+v*s[6]),cross=u*s[6]-v*s[5];
-      if((arms&a) || sign*cross<0 || road.c!==1 || road.f!==2 ||
-         road.paintPath || road.beforeClip || road.t || s[4]<=8 ||
-         dot>.06 || Math.hypot(s[0]-s[2],s[1]-s[3])<r.w/2+1) {
+      // An outbound service lane can leave a flared two-way street.
+      // The narrow arm still governs the cut across the entire mouth.
+      const through=slip ? road.c===3 && !road.f && s[4]>=7 && dot<.08 :
+        road.c===1 && road.f===2 && s[4]>8 && dot<=.06;
+      const source=through && wholeStreet(road);
+      let run=Math.hypot(s[0]-s[2],s[1]-s[3]);
+      // The first sampled piece can end before the corner even
+      // though its intact source segment continues past both kerbs.
+      if(source && road.paintPath) {
+        const [A,B]=source.at(a===1?0:-1);
+        const [C,D]=source.at(a===1?1:-2);
+        if(A===x && B===z)run=Math.hypot(C-A,D-B);
+      }
+      if((arms&a) || sign*cross<0 || !source || road.t || run<r.w/2+1) {
         arms=0;
         break;
       }
@@ -230,8 +243,8 @@ function sideMouth(r,ways,nearby) {
 // it must not depend on HD pack availability or request order.
 export function entrances(ch,ways,nearby) {
   const {entrances:keys,opening}=STATIONS[ch.tx+','+ch.tz]||{};
-  if(nearby && ways.some(r=>r.c===1 && r.f===2 && r.w>16)) {
-    for(const r of ways)if(r.c===4 && !r.f && !r.t && !r.paintPath && !r.beforeClip &&
+  if(nearby && ways.some(r=>r.c===1 && r.f===2 && r.w>16 || r.c===3 && !r.f && r.w>=14)) {
+    for(const r of ways)if(r.c===4 && (!r.f || r.f===2) && !r.t &&
         r.w>7 && r.w<12 && r.pts.length>=2) {
       const depth=sideMouth(r,ways,nearby);
       if(depth)r.mouth=depth;
@@ -241,6 +254,19 @@ export function entrances(ch,ways,nearby) {
     const key=paintKey(r.c,r.w,r.f,r.pts);
     if(keys.includes(key))r.entrance=opening?.[0]===key ? opening.slice(1) : true;
   }
+}
+
+// The Han bridge filter inserts samples every eight metres even on a
+// street that was not cut. Match its source key only when the entire
+// original path survives, including the two ends and every bend.
+function wholeStreet(r) {
+  if(r.beforeClip)return;
+  const p=r.pts,q=r.paintPath;
+  if(!q)return p;
+  const same=(a,b)=>a[0]===b[0] && a[1]===b[1];
+  if(!same(p[0],q[0]) || !same(p.at(-1),q.at(-1)))return;
+  let j=0;
+  for(const point of p)if(same(point,q[j]) && ++j===q.length)return q;
 }
 
 // At a shallow urban fork the through lanes must keep their dashes.
@@ -266,13 +292,14 @@ export function forkEdges(hd,ch,worker) {
     }
     // The measured 501s belong to the two through arms. Both must be
     // present before replacing the slip's estimated centre and dividers.
-    if(routes && !r.beforeClip && (busArms ?
+    const path=(routes || measured) && wholeStreet(r);
+    if(routes && path && (busArms ?
       (r.f===6 || r.f===2) && r.c===1 && r.w>16 : through ?
       (r.f===2 || !r.f) && r.c<=2 && r.w>8 : r.f===2 && r.w>16)) {
-      const path=r.paintPath || r.pts,key=paintKey(r.c,r.w,r.f,path);
+      const key=paintKey(r.c,r.w,r.f,path);
       for(const {route,spans} of routes) {
         const keys=route?.keys||connector[1],k=keys.indexOf(key);
-        if(k<0 || [0,-1].some(i=>path.at(i)[0]!==r.pts.at(i)[0] || path.at(i)[1]!==r.pts.at(i)[1]))continue;
+        if(k<0)continue;
         // Select whole rows. A long road can continue past the last
         // surveyed cross-section. Preserve that tail on either bearing.
         let i=0,j=P.length;
@@ -293,8 +320,8 @@ export function forkEdges(hd,ch,worker) {
         }
       }
     }
-    if(measured && !r.f && r.c>=2 && r.c<=4 && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16) {
-      const paths=measured.get(paintKey(r.c,r.w,r.f,r.pts));
+    if(measured && path && !r.f && r.c>=2 && r.c<=4 && r.w>7 && r.w<16) {
+      const paths=measured.get(paintKey(r.c,r.w,r.f,path));
       if(paths) {
         const end=base+P.length*3;
         // Both 515s are part of this survey. Clear the two procedural
