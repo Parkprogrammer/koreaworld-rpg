@@ -152,6 +152,12 @@ Search for `Changjon Street` in Pyongyang to look up from the junction at the Ma
 
 Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from Kaeson Youth Park. At the base, look for two rows of round windows and four narrow platforms up the shaft. In flight, circle the curved observation deck to see the highlights shift across its panes. See the [reference views and estimates](NORTH_PHOTOS.md#moran-tv).
 
+### 함흥 교차로 / Hamhung junction
+
+함흥에서 `공업품상점`을 찾는다. 굽은 발코니 아래 상점 앞 계단으로 걸어간 뒤 길 건너 `연두색 복도식 살림집`과 `큰길가 사진관과 살림집`를 둘러본다. 사진관의 기둥 사이로 계단을 올라가면 길가에 세워 둔 자전거가 보인다. 상점과 자전거는 거리 풍경이다. [자료와 추정 범위](NORTH_PHOTOS.md#hamhung-quarter)에 주소를 확정하기 어려운 이유를 적었다.
+
+Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
+
 ### 서산축구경기장 / Sosan Stadium
 
 평양에서 `서산축구경기장`을 검색한다. 정면의 기울어진 기둥을 따라 양끝으로 가면 트랙으로 들어가는 문이 있다. 중앙선에 놓인 축구공에서 양쪽 골대를 둘러보고 본부석 통로나 맞은편 계단으로 올라간다. 관중석과 전광판은 [사진과 지도](NORTH_PHOTOS.md#sosan-stadium)를 참고한 게임용 외관이다.
