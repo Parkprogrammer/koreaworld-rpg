@@ -1654,7 +1654,12 @@ for(const p of heritage) {
     }
     if(p.key==='kwangjangStore'){
       roof(-7.64,-.114,15.27);roof(23.8,.4,14.013);
-      solid(-11.88,10.08);solid(-21,10.721);
+      // Walk both ways along the 3 m sidewalk generated beside the
+      // 10.5 m road, including room for passing on either side.
+      for(const side of [-1,0,1]){
+        await crossSite(p,nearby,[[-49,10.96+side,0],[49,9.29+side,0]]);
+      }
+      solid(-11.88,6.58);solid(-21,7.221);
       for(const [x,z,h] of [[28.913,76.247,.34],[34.456,74.191,.34],
         [-32.423,64.33,1.09],[-27.008,63.921,1.09],[-21.365,64.394,1.09]]){
         solid(x,z,h);
@@ -1664,7 +1669,7 @@ for(const p of heritage) {
         }
       }
       for(const x of [-13.288,-10.468,-7.648,-4.828,-2.008]){
-        await crossSite(p,nearby,[[x,12.39,0],[x,9.362,.48]]);
+        await crossSite(p,nearby,[[x,10.25,0],[x,5.862,.48]]);
       }
     }else if(p.key==='hyesanHall'){
       roof(-10,-5.388,16.14);roof(11.72,13.877,11.063);roof(11.644,-14.962,10.738);
