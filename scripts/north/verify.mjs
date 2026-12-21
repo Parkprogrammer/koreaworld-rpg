@@ -1226,6 +1226,12 @@ async function checkPromenades(p,collider,px,pz,traffic,bridge) {
   assert.ok(net,p.key);
   assert.equal(net,lookup(),'walkers must retain the same network between frames');
   assert.equal(net.chs.length,p.walks.length);
+  // Clear segments can still leave the indoor crowd cut off from the street.
+  if(['rajinNamsan','rajinSquare','triangleBank'].includes(p.key)){
+    const reached=new Set([net.chs[0]]);
+    for(const ch of reached)for(const [next] of ch.n0.concat(ch.n1))reached.add(next);
+    assert.equal(reached.size,net.chs.length,'Disconnected promenade '+p.key);
+  }
   for(const [k,ch] of net.chs.entries()) {
     // Walking towards a side path must not evict its network.
     const here=[];
@@ -2338,7 +2344,15 @@ for(const p of heritage) {
       const [x,z]=world(p,u,v);
       assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Rajin landing '+[p.key,u,v,h]);
     }
+    // Use the walker's shin height on the approach side of each fixture.
+    const solid=(u,v,h)=>{
+      const [x,z]=world(p,u,v);
+      assert.ok(nearby.push({x,z},.35,p.y+h+.5)?.b?._landmark,'Missing contact '+[p.key,u,v,h]);
+    };
     if(p.key==='rajinNamsan'){
+      solid(.434,9.39,5.1); // bed
+      solid(12.82,12.69,1.05); // left door leaf
+      for(const x of [15.84,18.93])solid(x,9.8,1.05); // lower rails
       await crossSite(p,nearby,[[14.41,32,0],[14.41,24.2,1.05],[14.41,11.68,1.05],
         [17.375,11.68,1.05],[17.375,1.19,5.1],[12.62,1.19,5.1],[12.62,4.19,5.1],[7.777,4.19,5.1],
         [7.777,10.764,5.1],[1.96,10.764,5.1]]);
@@ -2349,6 +2363,8 @@ for(const p of heritage) {
       // Enter through each gap in the glazing and cross between all three aisles.
       const a=26.33*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
       const aisle=(x,z,h=.15)=>[2+x*c-z*s,-27.82+x*s+z*c,h];
+      solid(...aisle(5.03,3.3)); // front bench
+      await crossSite(p,nearby,[aisle(-20.6,-3.13),aisle(20.6,-3.13)]);
       for(const x of [-15.378,0,15.378]){
         await crossSite(p,nearby,[aisle(x,7.81,0),aisle(x,3.41),aisle(x,-.401)]);
       }
@@ -2356,6 +2372,7 @@ for(const p of heritage) {
       await crossSite(p,nearby,[[-37,9.884,.108],[17.4,9.884,.108]]);
     }
     if(p.key==='triangleBank'){
+      solid(1.59,13.91,.9); // right door leaf
       for(const side of [-1,1]){
         const x=side*4.199;
         await crossSite(p,nearby,[[x,22.403,0],[x,16.31,.9],[0,16.31,.9],[0,6.472,.9],[side*7.17,6.472,.9]]);
