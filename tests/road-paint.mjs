@@ -1132,7 +1132,7 @@ for(const [tx,tz,x,z,probes] of [
   assert.ok(platform);
   assert.deepEqual(south.survey.platforms.find(({profile:[p]})=>
     Math.hypot(p[0]+420.78,p[1]-3522.76)<.04),{...platform,owned:false});
-  const east=await build(-1,7,{hd:south}),path=msg.roadSegs[39];
+  const east=await build(-1,7,{hd:south}),eastWays=msg.roadSegs,path=eastWays[39];
   const roads=[east,await build(-1,6,{hd:north})];
   const mesh=roads.map(road=>{
     const g=new BufferGeometry();
@@ -1170,6 +1170,18 @@ for(const [tx,tz,x,z,probes] of [
   const ground=new ChunkCollider();
   ground.setRoad('-1,6',roads[1],msg.roadSegs);
   ground.setChunk('-1,6',msg.coll,msg.bounds);
+  ground.setRoad('-1,7',east,eastWays);
+  // The east path must descend to the side street without a kerb-height drop.
+  const [[u,v],[U,V]]=path.pts.slice(-2),len=Math.hypot(U-u,V-v);
+  for(const k of [-.4,0,.4]) {
+    let prev;
+    for(let j=0;j<=36;j++) {
+      const d=j*.25;
+      const y=ground.sidewalkAt(u+((U-u)*d-(V-v)*k)/len,v+((V-v)*d+(U-u)*k)/len);
+      assert.ok(Number.isFinite(y) && (!j || Math.abs(y-prev)<.085),'footway transition '+[j,k,y,prev]);
+      prev=y;
+    }
+  }
   const kerb=[[-352.85483,3474.72709],[-341.52349,3458.21552],
     [-340.48595,3456.70366],[-338.01095,3452.90367]];
   for(let i=1;i<kerb.length;i++)for(const s of [-.46,0,.46]) {
