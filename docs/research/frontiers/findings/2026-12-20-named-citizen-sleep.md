@@ -112,8 +112,8 @@
 
 취침 시각을 20대 12분, 30대 9분 앞당긴 뒤 40세 미만의 기상 기준을 30분 늦췄다. 나이별 기상 시각은 수면 조사에 맞춰 추정했다. 평일에 30명, 휴일에 42명이 실제로 30분 늦게 일어난다. 평일 두 명은 출근 준비 때문에 각각 5분과 10분 일찍 일어난다. 23시 28분은 조사 연령 비율을 가정한 합성 표본의 평균 취침 시각이고, 서울 명부의 평균은 23시 25분이다.
 
-기상 시각이 바뀌면 오후 활동도 바뀐다. 삼성역 근처 23세 시민의 휴일 카페 방문은 10시 30분에서 17시 45분으로 옮겨졌다. 한 야간 근무자는 올림픽공원 달리기를 저녁으로 옮겨 낮 후보에서 빠졌다. 낮 후보가 없고 평일과 휴일에 같은 장소에서 같은 일을 하는 경우에만 20시부터 15분간 선택할 수 있게 해 기존 121명을 유지한다.
+기상 시각이 바뀌면 오후 활동도 바뀐다. 삼성역 근처 23세 시민의 휴일 카페 방문은 10시 30분에서 17시 45분으로 옮겨졌다. 한 야간 근무자는 올림픽공원 달리기를 저녁으로 옮기면서 시작 후보에서 빠졌다. [역 출구 추가 검사](2026-12-21-spawn-pool-margin.md) 후에는 같은 시간대 제한을 지키면서 이 근무자를 포함해 125명을 선택할 수 있다.
 
-`node tests/bed-hour.mjs`와 `node tests/national-citizens.mjs`로 수면과 저녁 활동을 확인할 수 있다. 조사와의 차이는 20대 약 3분, 30대 약 6분이다. 고정된 5일과 2일의 조합이라 휴일 근무와 공휴일이 섞인 특정 주의 결과는 달라진다.
+`node tests/bed-hour.mjs`, `node tests/day-plan.mjs`와 `node tests/national-citizens.mjs`로 수면, 재방문과 시작 지점을 확인할 수 있다. 조사와의 차이는 20대 약 3분, 30대 약 6분이다. 고정된 5일과 2일의 조합이라 휴일 근무와 공휴일이 섞인 특정 주의 결과는 달라진다.
 
 In a reference week with five workdays and two days off, mean sleep across the simulated Seoul roster reached 8.48 hours for 25 residents in their twenties and 8.00 hours for 20 residents in their thirties. The calculation includes daytime sleep after a night shift. The 30 minute adjustment is a model estimate. Actual wake times depend on the commute and individual schedule.

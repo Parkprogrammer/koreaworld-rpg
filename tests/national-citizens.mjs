@@ -8,21 +8,25 @@ import { createDirectory, matches } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const areas = get('citizen-areas'), tables = get('ko-personas-tables');
 const roster = get('seoul-citizens'), routines = get('routines'), pool = get('spawn-pool');
-// A resident whose only eligible activity starts at 20:00 must be
-// available on both day types, on the same activity and near the same exit.
+// Every offered activity, including a replacement station for a shift worker,
+// must point to a checked exit and match the corresponding citizen card.
 {
-  const late = pool.c.filter(([,blocks]) => blocks.some(([,end]) => end > 20));
-  const pick = get('who-pick');
-  assert.ok(late.length, 'no evening activity for night workers');
-  for (const [id, blocks] of late) {
-    const [[start, end, exit, dist]] = blocks;
-    assert.deepEqual([blocks.length,start,end], [1,20,20.25]);
-    assert.ok(pool.exits[exit] && dist <= pool.maxD);
-    const row = plan => plan.find(r => r[0] <= start && r[1] >= end);
-    const work = row(routines.plans[id]), rest = row(routines.plansRest[id]);
-    assert.ok(work && rest && work[2] !== 'home_rest');
-    assert.deepEqual(work.slice(2,4), rest.slice(2,4));
-    assert.equal(pick.act[pick.c.find(c => c[0] === id)[1][0]], work[2]);
+  const approved = new Set(fs.readFileSync('audit/spawn-spots.tsv','utf8').trim().split('\n')
+    .map(l => l.trim().split('\t')).filter(c => c[6] === '1').map(c => c[0]+','+c[1]));
+  const pick = get('who-pick'), cards = new Map(pick.c);
+  assert.equal(cards.size, pool.c.length);
+  const residents = new Set(roster.citizens.filter(n => n.age >= 20).map(n => n.uuid));
+  for (const [id, blocks] of pool.c) {
+    assert.ok(residents.delete(id), 'unknown, young or duplicate citizen');
+    assert.ok(blocks.length && cards.get(id)?.length === blocks.length);
+    for (const [i, [start,end,exit,dist]] of blocks.entries()) {
+      const [lat,lon] = pool.exits[exit];
+      assert.ok(approved.has(lat+','+lon) && dist <= pool.maxD);
+      assert.ok(start >= 7.5 && end <= 20 && end > start);
+      const activity = pick.act[cards.get(id)[i]];
+      assert.ok(activity !== 'home_rest' && routines.plans[id].some(r =>
+        r[0] < end && r[1] > start && r[2] === activity));
+    }
   }
 }
 const d = createDirectory(areas, tables, roster, routines, pool);

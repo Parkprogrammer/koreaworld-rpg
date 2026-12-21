@@ -2,11 +2,12 @@
 // 랜덤 시민 빙의 스폰 표 (public/data/npc/spawn-pool.json).
 // 첫 화면 기본 시작은 생활 시뮬레이션 시민 한 명의 하루 중 한 순간이다. 이상한 곳(건물 안, 차도, 옥상, 빈 들판, 물)에
 // 떨어지지 않게, 스폰 자리는 서울 지하철역 출구 앞 보도(subway-stations.json exits, 게임의 역 출구 스폰과 같은 3.2 m 앞)만 쓴다.
-// 시민 일과(routines.json)의 7:30~20:00 활동 중 출구에서 MAXD m 안인 곳만 후보가 된다.
-// 낮 후보가 없고 평일과 쉬는 날 모두 20시에 같은 외출을 하는 시민은 첫 15분도 허용한다.
+// 시민 일과(routines.json) 중 낮 시간(7:30~20:00) 활동 블록이고, 그 블록의 장소가 출구에서 MAXD m 안일 때만 후보가 된다.
 // 집에서 쉬는 블록과 20세 미만 시민은 뺀다. 결과는 부팅 때 index.html이 받아 고르므로 작게 유지한다.
 // 다시 만들기 (시민, 일과, 역 출구, 청크가 바뀌면): node scripts/build-spawn-pool.mjs --no-audit --out=/tmp/spawn-all.json,
 // npm run build 후 미리보기 서버(4173)를 띄우고 node scripts/audit-spawn-spots.cjs /tmp/spawn-all.json, 그다음 node scripts/build-spawn-pool.mjs.
+// 검사한 출구가 떨어져 빠진 시민은 다음으로 가까운 출구를 더 검사하면 들어온다: 그 출구들만 담은 json({ exits })을 만들어
+//   node scripts/audit-spawn-spots.cjs <json> --append (표에 없는 출구만 검사해 덧붙인다). 2026-12-21에 24곳을 더해 120명에서 125명.
 // --check 는 차이만 확인한다.
 import fs from 'node:fs';
 
@@ -44,9 +45,7 @@ for (const n of cit) {
   if (!plan || n.age < 20) continue;
   const an = { ...n.anchors, home: { ...n.anchors.home, ...(rt.homes?.[n.uuid] || {}) }, hike: rt.hikes?.[n.uuid] }, bl = [];
   for (const [a, b, act, k] of plan) {
-    const evening = !bl.length && a === H1 && rt.plansRest?.[n.uuid]?.some(r =>
-      r[0] <= H1 && r[1] >= H1 + .25 && r[2] === act && r[3] === k);
-    const s = Math.max(a, H0), e = Math.min(b, evening ? H1 + .25 : H1), p = an[k];
+    const s = Math.max(a, H0), e = Math.min(b, H1), p = an[k];
     if (e - s < .25 || act === 'home_rest' || !p) continue;
     const [i, d] = near(p.lat, p.lon);
     if (i < 0 || d > MAXD) continue;
