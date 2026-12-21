@@ -1,5 +1,6 @@
 import {alignDashes,sejongKerb} from './road-paint.js';
 import {roadJoins} from './road-joins.js';
+import {turnCaps,pinBays} from '../traffic-ext/turn-caps.js';
 
 // One transverse row describes all the lanes at a station on the road.
 // Observations can change the paint at that station, never the driving path.
@@ -400,6 +401,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
   const turns=new Set(),removed=new Set();
   const joins=roadJoins(ways,nearby,neighbours,dist,turns);
   const hasTurns=hd?.survey?.turns?.length;
+  const caps=hasTurns && !fitted && turnCaps(hd);
   const hasStyles=hd?.city?.length || hd?.lanes?.length || hasTurns;
   const openingEnds=hd?.station?.turn;
   const verge=hd?.station?.verge;
@@ -465,7 +467,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
       lanes[i]=null;
       lines.add(x,z,X,Z,type,false);
     }
-    return {...hd,lanes,phaseRows:hd.lanes,guides,slips,gores};
+    return {...hd,lanes,phaseRows:hd.lanes,guides,slips,gores,caps};
   }
   // A short piece between measured through lanes can lack an A2 sample.
   // Accept a count only from two unambiguous, aligned neighbours. This
@@ -711,6 +713,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
       };
       if(!row.partner || !reaches(-1) && !reaches(1))profile[i]=undefined;
     }
+    if(urban && caps)pinBays(caps,P,profile,hw,n,start,pos,r.w);
     if(urban)fairMedian(P,profile);
     return profile;
   }

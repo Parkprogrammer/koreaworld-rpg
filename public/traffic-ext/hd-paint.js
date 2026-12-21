@@ -580,10 +580,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     let planes=detail===2 && outlines && outlines.get(crossingKey([x,z,ux,uz,hw,hdp]));
     let target=4*hw*hdp;
     if(planes) {
-      // The offline ring fills >=82% of its centimetre box. Allow for
-      // HDR1 rounding and ignore a truncated or incompatible outline.
+      // Tapered arms may fill only 70 percent of their box. Ignore
+      // a truncated or incompatible outline after HDR1 rounding.
       const area=planes.length<=12 && targetArea(hw,hdp,planes);
-      if(area>=.76*target && area<=target*1.00001)target=area;
+      if(area>=.70*target && area<=target*1.00001)target=area;
       else planes=null;
     }
     const start = out.detail.length, startI=out.idx.length;

@@ -384,13 +384,19 @@ assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
   const ring=[-700,-100,0,1200,0,0,200,200,0,-1200,0,0,-200,-200,0];
   const planes=cornerPlanes(ring,row).map(([a,d])=>[Math.cos(a/1e4),Math.sin(a/1e4),d/1e3]);
   assert.equal(planes.length,2);
-  for(const [key,cuts,fit] of [[id,planes,true],[id+1,planes,false],[id,[[1,0,.12]],false]]) {
+  const taper=[-700,-100,0,1040,0,0,360,200,0,-1040,0,0,-360,-200,0];
+  const sides=cornerPlanes(taper,row,416000).map(([a,d])=>[Math.cos(a/1e4),Math.sin(a/1e4),d/1e3]);
+  // A notch with the same hull must not be mistaken for a taper.
+  const notch=[...taper.slice(0,3),520,25,0,520,-25,0,...taper.slice(6)];
+  assert.equal(cornerPlanes(notch,row,390000),undefined);
+  for(const [key,cuts,fit] of [[id,planes,true],[id,sides,true],[id+1,planes,false],[id,[[1,0,.12]],false]]) {
     const road=mesh({});
     assert.equal(applyHdPaint(road,{crossings:[row],survey:{outlines:[[key,cuts]]}}).crossings,1);
     for(const sign of [-1,1]) {
       assert.equal(!!sample(road,sign*6.3,-sign*.8,d=>d===2),!fit);
-      const hit=sample(road,sign*4.8,-sign*.8,d=>d===2);
-      assert.ok(Math.abs(hit.u-sign*4.8)<.001 && Math.abs(hit.y-.022)<.001);
+      const inside=cuts===sides?3.5:4.8;
+      const hit=sample(road,sign*inside,-sign*.8,d=>d===2);
+      assert.ok(Math.abs(hit.u-sign*inside)<.001 && Math.abs(hit.y-.022)<.001);
     }
   }
 }
@@ -549,6 +555,21 @@ async function near(tx,tz,override,buffer) {
   }
   const garak=await near(25,15);
   assert.equal(routes(garak,12588.1,7590.9,22).length,10);
+  // A 76 percent taper at Dong Seoul Hotel and two different sheet
+  // dates at Sinmyeong Elementary School. Both used to paint two
+  // grids on the same patch of asphalt. Keep the full walking axes.
+  for(const [tiles,tz,x,z,w,X,Z,counts] of [
+    [[19,20],7,10024.437,3558.696,13.7,10035.5,3548.62,[1,7]],
+    [[29],5,14926.005,2861.778,14.6,14911.5,2867.72,[10]]
+  ]) {
+    const hits=[];
+    for(const [i,tx] of tiles.entries()) {
+      const road=await near(tx,tz);
+      sample(road,x,z,d=>d===2,hits);
+      assert.equal(routes(road,X,Z,23).length,counts[i]);
+    }
+    assert.ok(hits.length && hits.every(q=>Math.abs(q.hw-w)<.02),'keep only the diagonal here');
+  }
   for(const side of [-1,1])for(const r of [11,29]) {
     const hit=sample(garak,12588.1+.55*r*side,7590.9+.835*r*side);
     assert.ok(r===11?hit.j<4.3:hit.j>4.75,'keep both external centre lines');

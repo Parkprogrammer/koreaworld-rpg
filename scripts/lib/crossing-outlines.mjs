@@ -20,7 +20,7 @@ function chain(points) {
 // Intersect a road triangle with a convex envelope in stripe coordinates.
 // Keep every surveyed vertex, except where the packed box already ends.
 // This also avoids picking one of the two handednesses of a skewed ring.
-export function cornerPlanes(ring,[x,z,u,v,w,h]) {
+export function cornerPlanes(ring,[x,z,u,v,w,h],twiceArea) {
   const points=[];
   let a=0,b=0;
   for(let i=0;i<ring.length;i+=3) {
@@ -28,8 +28,18 @@ export function cornerPlanes(ring,[x,z,u,v,w,h]) {
     points.push([a,b]);
   }
   points.sort(([a,b],[c,d])=>a-c || b-d);
-  const hull=chain(points).concat(chain(points.reverse()))
-    .map(([a,b])=>[(a/100-x)*v-(b/100-z)*u,(a/100-x)*u+(b/100-z)*v]);
+  const boundary=chain(points).concat(chain(points.reverse()));
+  if(twiceArea) {
+    // A taper must be nearly convex. Never fill the missing middle of
+    // a split or notched band simply because its bounding box matches.
+    let area=0;
+    for(let i=0;i<boundary.length;i++) {
+      const [a,b]=boundary[i],[c,d]=boundary[(i+1)%boundary.length];
+      area+=a*d-b*c;
+    }
+    if(twiceArea<.98*abs(area))return;
+  }
+  const hull=boundary.map(([a,b])=>[(a/100-x)*v-(b/100-z)*u,(a/100-x)*u+(b/100-z)*v]);
   if(hull.length<3)return;
   const planes=[];
   for(let i=0;i<hull.length;i++) {
@@ -47,7 +57,7 @@ function match(a,rows) {
     abs(u*a.u+v*a.v)>.99995 && abs(100*w-a.w)<10 && abs(100*h-a.h)<10);
   if(near.length!==1)return;
   const [row]=near,[x,z,u,v,w,h]=row;
-  return {x,z,u,v,w,h,row,ring:a.ring};
+  return {x,z,u,v,w,h,row,ring:a.ring,twiceArea:a.twiceArea};
 }
 
 export async function crossingOutlines(sites,read) {
@@ -63,10 +73,11 @@ export async function crossingOutlines(sites,read) {
       // Include both outlines when the packed boxes touch, and retain
       // strongly skewed sides even when they just miss the central X.
       const hit=pair.some(q=>overlap(q,side));
+      if(a.date!==arm.date && !hit)continue;
       for(const q of hit?[...pair,side]:[side]) {
         const key=crossingKey(q.row);
         if(result.has(key))continue;
-        const planes=cornerPlanes(q.ring,q.row);
+        const planes=cornerPlanes(q.ring,q.row,q.twiceArea);
         if(!planes || !hit && !planes.some(([k,d])=>
             abs(cos(k/10000))*q.w+abs(sin(k/10000))*q.h-d/1000>.42))continue;
         result.set(key,[q.x,q.z,key,planes]);

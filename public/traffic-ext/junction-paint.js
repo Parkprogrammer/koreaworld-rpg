@@ -4,6 +4,7 @@
 import {corners,noses} from './traffic-islands.js';
 import {streetLines} from './street-lines.js';
 import {guideCurves} from './guide-curves.js';
+import {paintCaps} from './turn-caps.js';
 const {abs, floor, hypot, max, min}=Math;
 
 function edge([x,z,X,Z]) {
@@ -86,13 +87,13 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
-  function surface(x,z,allowHighway=false,ground=false,street) {
+  function surface(x,z,allowHighway=false,ground=false,street,hidden=false) {
     // Han bridges are separate meshes and their ramps can be within
     // centimetres of the land. The triangle grid cannot disambiguate them.
     if(ground && nearDeck(x,z,.25))return null;
     const tris=grid.get(cell(floor(x/16),floor(z/16)));
     if(!tris)return;
-    let y=-Infinity,deck=Infinity;
+    let y=-Infinity,deck=Infinity,visible=false;
     for(const t of tris) {
       if(!t.code || x<t.x0 || x>t.x1 || z<t.z0 || z>t.z1)continue;
       const i=3*t.a,j=3*t.b,k=3*t.f;
@@ -113,9 +114,10 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
         const i=t.source?.a??t.a;
         if(i<street.start || i>=street.end)continue;
       }
+      if(hidden && h>y)visible=24*(col[i+1]*(1-u-v)+col[j+1]*u+col[k+1]*v)-6>4.3;
       y=max(y,h);
     }
-    if(y>-Infinity && deck-y>4.5)return y+.022;
+    if(y>-Infinity && !visible && deck-y>4.5)return y+.022;
   }
   const nearDeck=(x,z,r)=>bridges.some(d=>x>d.x0-r && x<d.x1b+r && z>d.z0-r && z<d.z1b+r);
   function occupied(x,z,m) {
@@ -185,6 +187,7 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
     out.idx.push(...ids);
     corners(hd,ring,sides,inward,{out,base:detail.length,limit,surface,nearDeck,occupied});
   });
+  if(hd.caps)paintCaps(hd.caps,{out,base:detail.length,limit,surface,occupied});
   const claimed=hd.survey?.paths?.length && guideCurves(hd,out,detail.length,limit,surface,occupied,
     boundaries.length && hd.station?.bus);
   // A missing national pack must not lose a complete city guide network.

@@ -54,7 +54,9 @@ HGP6는 B3 고원식 횡단보도(533)를 한 줄 또는 두 줄 단위로 저�
 
 게임에서는 진행 방향이 일치하는 지상 차도 한 곳에 맞춰 양 끝을 연석까지 조절합니다. 두 줄의 폭과 사이 간격은 조사값을 쓰고, 도로 중간에서 끊기거나 다른 층에 걸리는 쌍은 모두 보류합니다. 삼각형의 표시 좌표와 보행 경로는 화면에 쓰는 같은 단정밀도 정점을 기준으로 계산합니다. 높이와 경사로는 추정해 올리지 않고 기존 지형을 따릅니다.
 
-HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 5321의 윤곽을 보완합니다. 두 대각선과 조사일이 같고 높이가 가까운 도형을 HDR1에 한 건씩 대응시킵니다. 8번 레코드는 구역 중심 기준 2 cm 단위 위치, 도색 키와 모서리별 법선 각도(1만분의 1 라디안), 원점에서의 거리(mm)를 담습니다. 원본의 볼록 껍질과 기존 직사각형이 겹치는 영역 안에서 차도 삼각형을 자릅니다. 줄무늬의 방향은 유지합니다. 오목한 부분과 연석에 닿는 끝은 근사값입니다.
+HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 5321의 윤곽을 보완합니다. 두 대각선의 조사일은 같아야 합니다. 주변 횡단보도는 높이가 가깝고 HDR1에 한 건씩 대응될 때만 반영합니다. 조사일이 다르면 같은 해에 조사했고 대각선과 도색 범위가 겹치는 경우에만 각자의 모서리를 복원합니다. 직사각형을 70% 이상 82% 미만 채우는 원본은 볼록 껍질의 98% 이상을 채울 때 기존 횡단보도 모서리에만 씁니다.
+
+8번 레코드는 구역 중심 기준 2 cm 단위 위치, 도색 키와 모서리별 법선 각도(1만분의 1 라디안), 원점에서의 거리(mm)를 담습니다. 원본의 볼록 껍질과 기존 직사각형이 겹치는 영역 안에서 차도 삼각형을 자릅니다. 줄무늬의 방향은 유지합니다. 오목한 부분과 연석에 닿는 끝은 근사값입니다.
 
 한강공원입구 남동쪽 두 줄은 두 대각선과 네 윤곽이 모두 확인될 때만 비스듬한 차도에 맞춥니다. 가락대림사거리 중심은 마주 보는 정지선의 안쪽 끝을 이은 두 선의 교점으로 추정합니다. 정밀도로 파일을 만든 뒤 `node scripts/fit-crossing-arms.mjs --check`로 확인합니다. 중심을 갱신할 때는 `--write`를 사용하고 역 주변 도색, 차선 및 연결로도 다시 생성합니다.
 
@@ -63,6 +65,8 @@ HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
 
 지상 유턴 구역선(502)은 차도 방향과 맞을 때만 해당 구간의 황색 중앙선을 흰색 점선으로 바꿉니다. 분리되지 않은 차도에서는 좌우 차로 폭을 유지합니다. 서로 겹치는 두 차도에서는 중앙버스전용차로와 가로변 버스전용차로 구간도 같은 기준을 씁니다. 좁은 차도는 복선이 확인되어야 하며, 그 양 끝은 같은 두 차도가 겹치는 범위에서 최대 14 m까지 보완합니다.
+
+강남역 동서쪽처럼 정지선과 유턴 구역 사이에 짧은 황색 복선이 있으면 먼저 실측한 유턴선에 차로를 맞춥니다. 두 중앙선(501)이 서로 다른 유도선(525)과 이어지고 정지선(530)과 직교하는지 확인합니다. 양방향 차도에서 보정된 기준선이 모두 유턴선에 닿을 때 교차로 도색 처리로 가려진 두 줄을 함께 그립니다. 선 폭 15 cm와 정지선 앞의 여백은 추정치입니다.
 
 마주 보는 일방통행 차도가 겹치면 양쪽에서 같은 중앙선을 먼저 구하고 차선을 배치합니다. B2 중앙선이 양쪽에 있으면 그 사이를 기준으로 삼습니다. 자료가 끊기는 지점의 연결 기울기와 차로 폭은 추정입니다. 교차로와 유턴 허용 구간, 중앙섬을 가로질러 황색선을 잇지 않습니다.
 
@@ -284,7 +288,9 @@ HGP6 stores one or two B3 raised pedestrian bands (533) together. Pair parallel 
 
 At runtime, fit both ends to the kerbs of one compatible ground approach. Keep the measured band depths and gap. Reject the entire pair if one strip breaks or meets another level. Use the same Float32 positions for paint coordinates and pedestrian paths. The surface follows the terrain, with no added height or ramp geometry.
 
-HGP7 refines oblique B3 5321 outlines around registered diagonal crossings in Seoul. Match records on the same survey date and level as the central pair to unique HDR1 bands. Record 8 holds the position in 2 cm units from the cell centre, the marking key and up to twelve pairs of normal angle (1/10000 radian) and distance (mm). Clip the road triangles to the intersection of the original box and the convex hull of the ring, preserving stripe direction. Concavities and kerb coverage are approximate.
+HGP7 refines oblique B3 5321 outlines around registered diagonal crossings in Seoul. The two diagonals must share a survey date. Match nearby bands at the same level to unique HDR1 rows. If the sheet dates differ, recover individual corners only where the boxes overlap and the surveys fall in the same year. A ring filling at least 70% but less than 82% of its box can trim an existing arm only if it fills at least 98% of its convex hull.
+
+Record 8 holds the position in 2 cm units from the cell centre, the marking key and up to twelve pairs of normal angle (1/10000 radian) and distance (mm). Clip the road triangles to the intersection of the original box and the convex hull of the ring, preserving stripe direction. Concavities and kerb coverage are approximate.
 
 The southeast pair at the Hangang Park entrance uses an oblique fit only with two live diagonals and four matching outlines. At Garak Daelim, intersect the two lines between opposing stop bars' inner ends to estimate a common road node. After building the survey packs run `node scripts/fit-crossing-arms.mjs --check`. To update the node use `--write` and regenerate station paint, road paint and traffic links.
 
@@ -293,6 +299,8 @@ The southeast pair at the Hangang Park entrance uses an oblique fit only with tw
 When one crossing spans several B3 polygons, start at the widest span and follow adjacent bands. Check heading, elevation, width and centre spacing before sharing the stripe direction and 96 cm pitch. Keep the pedestrian coordinates and clipped ends of each polygon. Separate levels and distant bands keep independent stripe grids.
 
 Ground U-turn markings (502) replace the yellow centre with white dashes only along aligned sections. Undivided roads keep both lane widths. Opposing roads with a median or kerbside bus lane share the same centre reference. Narrow pairs require a confirmed double line. At its ends the fit can extend up to 14 m along the same overlapping pair.
+
+For short double yellow lines between a stop and a U-turn, as on the east and west sides of Gangnam Station, fit the lanes to the surveyed opening first. The two 501s must meet distinct 525 guides beside a perpendicular 530 stop line. Restore both masked strokes together only when both approaches still line up with the U-turn after smoothing. The 15 cm width and the clearance before the stop are estimates.
 
 Where opposing one-way carriageways overlap, the renderer aligns their centre before placing dividers. A pair of B2 centre lines supplies a common reference. The taper between observations and the lane width are estimates. Junctions, confirmed U-turn openings and islands interrupt the yellow line.
 

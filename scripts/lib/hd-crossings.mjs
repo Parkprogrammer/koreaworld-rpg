@@ -2,7 +2,7 @@
 // from the ring just as build-hd-roads does, keeping the height range,
 // survey date and polygon fill ratio to distinguish neighbouring facilities.
 const {min,max,abs,hypot,floor}=Math;
-function rectangle(path,date) {
+function rectangle(path,date,allowTaper=false) {
   const pts=[];
   let lo=Infinity,hi=-Infinity,area=0;
   for(let i=0,x=0,z=0,h=0;i<path.length;i+=3) {
@@ -28,7 +28,11 @@ function rectangle(path,date) {
     if(w<h)[u,v]=[-v,u];
     box={x:X,z:Z,u,v,w:max(w,h)/2,h:min(w,h)/2,y:(lo+hi)/2,date};
   }
-  if(box && abs(area)>=1.64*best && box.w>200 && box.w<3200 && hi-lo<60+.22*box.w)return box;
+  if(!box || box.w<=200 || box.w>=3200 || hi-lo>=60+.22*box.w)return;
+  if(abs(area)>=1.64*best)return box;
+  // Some oblique ends fill only 70 to 82 percent of their box. They
+  // can trim an existing arm, but cannot establish any facility.
+  if(allowTaper && abs(area)>=1.4*best)return {...box,twiceArea:abs(area)};
 }
 
 // The local reader expands the original centimetre deltas to metres.
@@ -47,7 +51,7 @@ export function crossingBox(points) {
 
 const cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
 export function surveyCrossings(scan,city=[]) {
-  const bikes=[],raised=[],walks=new Map(),corners=new Set();
+  const bikes=[],raised=[],walks=new Map(),corners=new Set(),tapers=[];
   // A raw ring is needed only near a registered diagonal facility.
   for(const [,x,z] of city)for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)
     corners.add(cell(x+1200*a,z+1200*b));
@@ -55,8 +59,12 @@ export function surveyCrossings(scan,city=[]) {
     if(type!=='5' || !(+date>20000000) || !['5321','534','533','544'].includes(kind))return;
     for(const [ring] of parts) {
       if(!ring?.length)continue;
-      const a=rectangle(ring,date);
+      const a=rectangle(ring,date,kind==='5321' && corners.size>0);
       if(!a)continue;
+      if(a.twiceArea) {
+        if(corners.has(cell(a.x,a.z)))tapers.push({...a,ring});
+        continue;
+      }
       if(kind==='534') {
         if(a.h>=44 && a.h<=190 && a.w>=2*a.h)bikes.push(a);
       } else {
@@ -71,13 +79,13 @@ export function surveyCrossings(scan,city=[]) {
   });
   const cornersBySite=[];
   return {bikes:bicycleCrossings(walks,bikes),raised:raisedCrossings(walks,raised),
-    diagonals:diagonalCrossings(walks,city,cornersBySite),cornersBySite};
+    diagonals:diagonalCrossings(walks,city,cornersBySite,tapers),cornersBySite};
 }
 
 // An intersection of two B3 rectangles alone isn't proof of an X crossing.
 // Require one city record, two conventional bands in the same survey and
 // a continuous elevation at the shared centre before dropping height.
-function diagonalCrossings(walks,city,cornersBySite) {
+function diagonalCrossings(walks,city,cornersBySite,tapers) {
   const result=[];
   const box=a=>[a.x,a.z,a.u*1e4,a.v*1e4,a.w,a.h].map(Math.round);
   for(const [id,x,z] of city) {
@@ -95,7 +103,14 @@ function diagonalCrossings(walks,city,cornersBySite) {
     if(a.date!==b.date || abs(a.y-b.y)>80 || hypot(a.x-b.x,a.z-b.z)>=500 ||
         abs(a.u*b.u+a.v*b.v)>=.68 || min(a.w,b.w)<=.47*max(a.w,b.w))continue;
     result.push([id,box(a),box(b)]);
-    cornersBySite.push([id,a,b,...arms.filter(q=>q.date===a.date && abs(q.y-a.y)<90 && abs(q.y-b.y)<90)]);
+    for(const q of tapers) {
+      const r=hypot(x-q.x,z-q.z);
+      if(r>=500 && r<4000)arms.push(q);
+    }
+    // Adjacent survey sheets may have different dates. A different
+    // sheet can only refine its own existing arm, never identify an X.
+    cornersBySite.push([id,a,b,...arms.filter(q=>floor(q.date/10000)===floor(a.date/10000) &&
+      abs(q.y-a.y)<90 && abs(q.y-b.y)<90)]);
   }
   return result.sort(([a],[b])=>a-b);
 }

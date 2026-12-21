@@ -17,6 +17,7 @@ import { medianWalks } from '../scripts/lib/median-walks.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
+import { turnCaps } from '../public/traffic-ext/turn-caps.js';
 import { paintKey, stripeFlags } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri, triHitY, initTerrainOverview } from '../src/streamer.js';
 import { placeBoulevardTrees } from '../src/props/sidewalk-props-placement.js';
@@ -732,18 +733,21 @@ for(const mesh of samseong) {
   mesh.geometry.dispose();
   mesh.material.dispose();
 }
+// Match the vertex shader. The shared part of a turning branch
+// sits below the through lanes in the depth buffer.
+function visiblePositions(road) {
+  const position=road.pos.slice();
+  for(let i=0;i<road.detail.length;i++) {
+    const bits=Math.floor(Math.max(0,-4*road.col[3*i]));
+    if((bits&256) && bits<512)position[3*i+1]-=.025;
+  }
+  return new BufferAttribute(position,3);
+}
 function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   let probes=0;
   const surfaces=roads.map(road=>{
     const g=new BufferGeometry();
-    // Match the vertex shader. The shared part of a turning branch
-    // sits below the through lanes in the depth buffer.
-    const position=road.pos.slice();
-    for(let i=0;i<road.detail.length;i++) {
-      const bits=Math.floor(Math.max(0,-4*road.col[3*i]));
-      if((bits&256) && bits<512)position[3*i+1]-=.025;
-    }
-    g.setAttribute('position',new BufferAttribute(position,3));
+    g.setAttribute('position',visiblePositions(road));
     g.setAttribute('uv',new BufferAttribute(road.uv,2));
     g.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
     const mesh=new Mesh(g);
@@ -1034,7 +1038,8 @@ for(const [tx,tz,x,z,probes] of [
     Math.hypot(x-4377,z-7605)<32);
   assert.equal(bars.length,2);
   const pavement=new BufferGeometry();
-  pavement.setAttribute('position',new BufferAttribute(pos,3));
+  pavement.setAttribute('position',visiblePositions(gangnam));
+  pavement.setAttribute('uv',new BufferAttribute(gangnam.uv,2));
   pavement.setIndex(new BufferAttribute(gangnam.idx,1));
   const roadMesh=new Mesh(pavement);
   for(const [x,z,X,Z] of bars)for(let i=0;i<25;i++) {
@@ -1043,6 +1048,35 @@ for(const [tx,tz,x,z,probes] of [
     const [top]=ray.intersectObject(roadMesh),j=top.face.a;
     assert.ok(detail[j]===3 && gangnam.col[3*j]>.6 && gangnam.col[3*j+2]>.6,
       'bus stop bar is visible '+[x,z,t]);
+  }
+  // Both 501s end at different 525s. A single yellow observation,
+  // an old stop or an absent 502 must not connect through the box.
+  const caps=turnCaps(full);
+  assert.equal(caps.length,2);
+  assert.equal(turnCaps({...full,stops:[]}),undefined);
+  assert.equal(turnCaps({...full,survey:{...full.survey,paths:[]}}),undefined);
+  const doubled=full.survey.turns.flatMap(t=>[t,t]);
+  assert.equal(turnCaps({...full,survey:{...full.survey,turns:doubled}}).length,2);
+  for(const {a,b} of caps) {
+    const lanes=full.lanes.filter(([x,z])=>x!==a.x || z!==a.z);
+    assert.equal(turnCaps({...full,lanes}).length,1);
+    for(const line of [a,b])for(const t of [.2,.5,.8]) {
+      const x=line.x+t*(line.X-line.x),z=line.z+t*(line.Z-line.z);
+      const [hit]=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(roadMesh);
+      const i=hit.face.a;
+      assert.ok(detail[i]===3 && gangnam.col[3*i+2]<.05 && Math.abs(hit.uv.x)<.01,'two short yellow ends');
+    }
+  }
+  // Measure the shared axis on the visible road, including the change
+  // of carriageway under the first dashes east of the junction.
+  const {x,z,u,v}=caps.find(q=>q.x>4377);
+  for(let s=.9;s<=8;s+=.4) {
+    const hits=new Raycaster(new Vector3(x+s*u,200,z+s*v),new Vector3(0,-1,0)).intersectObject(roadMesh);
+    const {face:f,barycoord:w,uv}=hits.find(h=>detail[h.face.a]>=10);
+    const weight=fn=>w.x*fn(f.a)+w.y*fn(f.b)+w.z*fn(f.c);
+    const median=weight(i=>.05*((Math.floor(-4*gangnam.col[3*i])>>9)-1));
+    assert.ok(Math.abs(5*uv.x+.1*Math.floor(detail[f.a]/16)-median)<.12,'U-turn follows the 502');
+    assert.ok(weight(i=>gangnam.col[3*i+2]&2)>1,'retain white U-turn dashes');
   }
   pavement.dispose();
   roadMesh.material.dispose();
