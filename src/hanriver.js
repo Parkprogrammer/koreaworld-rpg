@@ -1,6 +1,7 @@
 // 한강 본류 실시간 물결 셰이더 + 서울 한강 교량 27개 실형상 3D (주간 3, 노을/야간 5 Draw Calls)
 // 교량 야간 경관 라인 조명(1 call, 주간 숨김) + 수면 교량 조명 반사 띠,노을 윤슬 강화(셰이더, 0 call)
 // [SENTINEL-10] public/data/han-river.json 지형 접합 프로파일 스윕, [Push8] 27개 교량 고유 공학 구조(주탑,아치,트러스,복층,분수,차선)
+import {buildMapo} from './mapo-bridge.js';
 import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
 import { jamsilSide, jamsilEntryDrop, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
@@ -211,6 +212,18 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     const vp = (P, s, l, y0, y1, w0, h0, c, w1 = w0, h1 = h0) => P(pt(s, l, y0), pt(s, l, y1), w0, h0, c, 1, ax, w1, h1);
     const U = b.decks[0], L = b.decks[1], sm = (U.sa + U.sb) * 0.5, span = Math.max(60, U.sb - U.sa);
     const deckY = U.D, dBot = deckY - U.t, hw = U.w * 0.5, lenU = U.sB - U.sA, cS = bi === 23 ? 0xb0a99d : C;
+    if (bi===8) {
+      // Reuse the Han deck buffer's untextured texel and the night-light batch.
+      const colors=new Map(), tone=new THREE.Color();
+      buildMapo(pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color)=>{
+        if(!colors.has(color)){
+          tone.setHex(color);
+          colors.set(color,(Math.round(tone.r*255)<<16)|(Math.round(tone.g*255)<<8)|Math.round(tone.b*255));
+        }
+        Dq(a,b,c,d,colors.get(color));
+      },(a,b,w,color)=>Gp(a,b,w,w,color));
+      return;
+    }
     const lc = s => brCol(bi, s, lenU).getHex();
     // Include every bend in the deck, barrier and light sweeps in station order.
     const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,...(d.exits?.flat()||[]),...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
@@ -408,7 +421,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       const R = KR.map(([s, y]) => prof.map(([l, dy]) => pt(s, l, y + dy)));
       for (let i = 0; i + 1 < R.length; i++) {
         const v0 = KR[i][0] / 20, v1 = KR[i + 1][0] / 20;
-        const u0 = (8 + 128 * (bi===11 ? 1 : bi===8 ? 2 : bi===9 ? 3 : 0)) / 512, u1 = u0 + 120/512;
+        const u0 = (8 + 128 * (bi===11 ? 1 : bi===9 ? 3 : 0)) / 512, u1 = u0 + 120/512;
         for (let j = 0; j < 4; j++) {
           const k = (j + 1) & 3;
           Dq(R[i][j], R[i + 1][j], R[i + 1][k], R[i][k], cols[j], [nx * (prof[j][0] + prof[k][0]), prof[j][1] + prof[k][1] + d.t, nz * (prof[j][0] + prof[k][0])], road && !j ? [u0,v0,u0,v1,u1,v1,u1,v0] : 0);
@@ -447,11 +460,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       }
       if (bi === 11) {
         for (const s of [80,144,208,272,336,400,568,640,712,784,856,928]) pier(s,deckYAt(d,s)-d.t,d.w*.86,1,hD);
-      } else if (bi===8 || bi===9) {
+      } else if (bi===9) {
         // Estimated stations. Leave both lower expressway carriageways open.
         const place = s => pier(s,deckYAt(d,s)-d.t,d.w*.72,d.w>=26,hD);
         run(-26,1100,88,place);
-        for (const s of bi===8 ? [1110,1208,1320,1390] : [1110,1195,1324]) place(s);
+        for (const s of [1110,1195,1324]) place(s);
       } else if (!di && !L) { run(d.sa + 24, d.sb - 16, bi === 4 ? 120 : 88, s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, d.w >= 26, hD)); rPiers(d, d.w >= 26, hD); }
     });
 

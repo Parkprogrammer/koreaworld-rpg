@@ -369,6 +369,14 @@ def refine(
             )
         ]
         removed["rail"] += len(rails) - len(cell[5])
+    # The park staircase continues under both carriageways. The deck mask
+    # used for at-grade fixtures would leave just the daylit centre strip.
+    axis = [-0.5740597, 0.8188134]
+    anchor = Point(-4126, 4012)
+    for g, v in layer["N1A_C039"]:
+        if v[1] == "계단" and g.distance(anchor) < 1:
+            stamp(g.intersection(deck).simplify(0.035), 31, axis)
+
     print("removed", removed)
     for poly in crosswalks:
         rect = poly.minimum_rotated_rectangle

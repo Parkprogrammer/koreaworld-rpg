@@ -67,7 +67,8 @@ function paving(T,g,[tx,tz,h,polys,,,,axes]){
       const right=Math.max(...xs),bottom=Math.max(...zs);
       // Split at both DEM axes and the diagonal. A long thin cycleway can
       // otherwise float across a ramp even when both endpoints are correct.
-      const step=h.length===2601?(kind<3?5:kind===31||kind===32?10:kind===36||kind>=34?1:2):10;
+      const underMapo=kind===31&&tx>=-84&&tx<=-82&&tz>=79&&tz<=80;
+      const step=h.length===2601?(underMapo?1:kind<3?5:kind===31||kind===32?10:kind>=34?1:2):10;
       for(let x=Math.floor(Math.min(...xs)/step)*step;x<right;x+=step){
         const strip=cut(cut(vertices,p=>p.x-x),p=>x+step-p.x);
         for(let z=Math.floor(Math.min(...zs)/step)*step;z<bottom;z+=step){
