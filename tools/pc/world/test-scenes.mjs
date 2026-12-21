@@ -110,7 +110,7 @@ async function fixture(exe) {
     writeFileSync(join(root,'Shut.kwf'),first);
 
     st.metro.ride={seated:true};st.metro.hideSelf=true;
-    const guest={arch:'kr-office-m',phase:.37,gaitMode:1,x:st.pos.x,z:st.pos.z,_gy:8,yaw:.2};
+    const guest={arch:'kr-office-m',phase:.37,gaitMode:1,x:st.pos.x,z:st.pos.z,y:3.7,_gy:8,yaw:.2};
     const offstage={...guest,x:guest.x+.2};
     game.npc.metroGuests(.05,[{lk:guest,y:8,private:'never transmit'},
       {lk:offstage,y:-1e4},{lk:offstage,y:NaN}]);
@@ -121,6 +121,8 @@ async function fixture(exe) {
     const next=worldFrame(),queued=files.frame(next.secondary);
     assert.equal(slot(queued,4)[2],notice);
     assert.equal(next.actors.length,1);
+    assert.equal(next.actors[0][4],guest._gy);
+    assert.equal(guest.y,3.7);
     assert.ok(!JSON.stringify(next).includes('never transmit'));
     await files.pending;
     const opened=worldFrame();

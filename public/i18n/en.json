@@ -1260,6 +1260,13 @@
   "탁구경기관": "Table Tennis Gymnasium",
   "류경안과종합병원": "Ryugyong General Ophthalmic Hospital",
   "평양산원": "Pyongyang Maternity Hospital",
+  "릉라물놀이장": "Rungna Water Park",
+  "탈의실": "Changing Room",
+  "릉라인민유원지 정문": "Rungna People’s Pleasure Ground Gate",
+  "릉라곱등어관": "Rungna Dolphinarium",
+  "곱등어": "Dolphin",
+  "들어가는 곳": "Entrance",
+  "릉라인민유원지": "Rungna People’s Pleasure Ground",
   "송도원 국제친선소년회관": "Songdowon International Friendship Children’s Hall",
   "국제친선소년회관": "International Friendship Children’s Hall",
   "송도원국제소년단야영소 운동장과 실내체육관": "Songdowon International Children’s Camp Field and Gym",
@@ -15958,5 +15965,9 @@
   "고양 서오릉 익릉 홍살문": "Ikneung Red Arrow Gate, Seooreung, Goyang",
   "고양 서오릉 익릉 능침과 석물": "Ikneung Burial Mound and Stone Guardians, Seooreung, Goyang",
   "고양 서오릉 명릉 숙종과 인현왕후 쌍릉": "Myeongneung Twin Mounds of King Sukjong and Queen Inhyeon, Seooreung, Goyang",
-  "고양 서오릉 명릉 인원왕후 단릉": "Myeongneung Burial Mound of Queen Inwon, Seooreung, Goyang"
+  "고양 서오릉 명릉 인원왕후 단릉": "Myeongneung Burial Mound of Queen Inwon, Seooreung, Goyang",
+  "고양 서오릉 명릉 정자각": "Myeongneung T-shaped Shrine, Seooreung, Goyang",
+  "고양 서오릉 명릉 홍살문과 참도": "Myeongneung Red Arrow Gate and Ceremonial Path, Seooreung, Goyang",
+  "고양 서오릉 경릉 덕종 능침": "Gyeongneung Burial Mound of King Deokjong, Seooreung, Goyang",
+  "고양 서오릉 경릉 소혜왕후 능침": "Gyeongneung Burial Mound of Queen Sohye, Seooreung, Goyang"
 }

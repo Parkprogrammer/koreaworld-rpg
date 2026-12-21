@@ -68,6 +68,13 @@ try {
   const timetable='public/data/npc/routines.json',hero='public/models/문.glb';
   for(const file of ['world.json','index.html','src/main.js',timetable,hero,'data/roads.bin'])
     writeFileSync(fixture(file),'first');
+  // Development downloads are not part of the game inventory.
+  for (const folder of ['data/raw','public/data/hdmap-raw','data/ko-personas-51m','data/ko-personas-10pct'])
+    mkdirSync(fixture(folder),{recursive:true});
+  for (const file of ['data/raw/road.bin','public/data/hdmap-raw/lanes.json','data/KO-OP-NGII-test.zip',
+    'data/ko-personas-51m/local.parquet','data/ko-personas-10pct/local.parquet'])
+    writeFileSync(fixture(file),'not part of the game');
+  assert.equal(assetPath(origin,origin+'/data/hdmap-raw/lanes.json'),undefined);
   const dataUrl=origin+'/data/npc/routines.json?name=never-save#private';
   assert.equal(assetPath(origin,origin+'/'),'index.html');
   assert.equal(assetPath(origin,dataUrl),timetable);
@@ -184,6 +191,11 @@ assert.ok(loaded.commands.includes('test:pc-vehicles'));
 for (const phase of ['jobs','metro','purchase','phone','residents']) {
   const changed=impact({...old,rows:[...old.rows,row('public/reward.js',{phases:[phase]})]},old);
   assert.ok(changed.commands.includes('pc:slot:check -- --motion'));
+}
+for (const file of ['public/metro/metro-walk.js','src/subway.js']) {
+  const branch={...old,rows:[...old.rows,row(file)]};
+  for (const result of [impact(branch,old),impact(old,branch)])
+    assert.ok(result.commands.includes('test:pc-scenes -- --sanitize --ride'));
 }
 const newShop=impact(old,{...old,rows:[...old.rows,row('public/interact/order.js')]});
 assert.ok(newShop.commands.includes('pc:slot:check -- --motion'));

@@ -8,6 +8,7 @@ const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 export const TRIPLE_STOP_STEP=.012;
 export const TURN_BAY_FIT=!!stripes.compactPaintEdges;
+export const KERBED_FIT=!!stripes.KERBED_STREET;
 const LIMIT = 4096; // additional vertices per chunk
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
@@ -750,10 +751,12 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
+    // Keep the final cycle crossings even if city crossings or the
+    // lane pack have yet to arrive. Only compact individual stamps
+    // on the fitted footway, after the dash phase has been assigned.
+    if((detail===2 || stop || mask===4) && hd.station?.verge?.[4])
+      stripes.compactPaintEdges?.(out,d.length,start,startI);
     if (detail===2 || stop) {
-      // An older road-paint worker also passes through the raw turnBay
-      // record. Only the fitted footway needs the extra compaction.
-      if(hd.station?.verge?.[4])stripes.compactPaintEdges?.(out,d.length,start,startI);
       const bar=stop ? null : {x,z,ux,uz};
       if(!stop) {
         // Float32 world positions in Jeju can be 3 cm apart. Use these

@@ -69,9 +69,12 @@ export function worldFrame(g = globalThis.__game) {
     const row = (mode === 2 ? 32 : mode === 1 ? 0 : 16-mode*4) +
       Math.floor((phase - Math.floor(phase))*(mode > 0 ? 16 : 4));
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
-    const k=actor(a, 'citizen', arch + '_' + row, a.x, passenger?a._gy:a.y, a.z, a.yaw, a.spd, a.hs);
+    // Passengers and hopping spectators use the rendered height. Keep the
+    // collision foot and the original route in the simulation untouched.
+    const y=passenger || (a.buskLift>0 && Number.isFinite(a._gy)) ? a._gy : a.y;
+    const k=actor(a, 'citizen', arch + '_' + row, a.x, y, a.z, a.yaw, a.spd, a.hs);
     if (k && row>=0 && row<48 && Number.isFinite(phase)) {
-      street?.consider(a,k-1,camera.position,candidates,passenger?a._gy:a.y);
+      street?.consider(a,k-1,camera.position,candidates,y);
       const p=(phase-Math.floor(phase))*(mode>0?16:4);
       gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
       // Decode the actual instanced attributes. Use the original, smooth

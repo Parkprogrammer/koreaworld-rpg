@@ -1,4 +1,4 @@
-// See the Ikneung and Myeongneung notes in audit/regional-landmarks. Models face the
+// See the Seooreung tomb notes in audit/regional-landmarks. Models face the
 // approach in local +Z. Vertical offsets follow the sampled game terrain.
 import {execFileSync} from 'node:child_process';
 import {statSync} from 'node:fs';
@@ -12,9 +12,11 @@ import {register} from './namhansanseong.mjs';
 
 const {sin,cos,PI}=Math,both=[-1,1],stone=0xc1b9a6,pale=0xd1c9b5,dark=0x908a7b,roof=0x484b4c;
 
-export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site}){
+export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=false,site,landing,burial}){
   const twins=site==='twins',inwon=site==='inwon';
-  const centres=twins?[-4.04,4.04]:[0],radius=site?3.67:6.13;
+  const prince=burial==='deokjong',queen=burial==='sohye';
+  const crownHeight=prince?3.42:queen?2.91:site?2.27:3.55;
+  const centres=twins?[-4.04,4.04]:[0],radius=prince?5.32:queen?4.87:site?3.67:6.13;
   const points=[],first=gate?-58:-18;
   for(let j=first;j<=18;j+=2)for(let i=-18;i<=18;i+=2)
     points.push([x+i*cos(angle)+j*sin(angle),z-i*sin(angle)+j*cos(angle)]);
@@ -88,6 +90,14 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       const p=(x,z)=>[x,ground(x,z)+.084,z];
       quad(p(14.1,v-.742),p(14.1,v),p(15.46,v),p(15.46,v-.742),i%2?stone:0xb7af9d);
     }
+    if(landing){
+      // Bridge the final gap to the shorter eastern flight at Myeongneung.
+      strip(landing,14.1,-55.67,-54.02,.084);
+      for(const v of [-55.67,-54.845]){
+        const p=(u,z)=>[u,ground(u,z)+.084,z];
+        quad(p(landing,v),p(landing,v+.81),p(14.1,v+.81),p(14.1,v),stone);
+      }
+    }
     // A circular three-colour samtaegeuk with opposed, hooked spear tips.
     for(let i=0;i<48;i++){
       const point=(j,v)=>[.315*cos(j*PI/24),6.86+.315*sin(j*PI/24),v];
@@ -113,10 +123,10 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
   }else{
     // Rounded grass crown with a skirt embedded into the hillside.
     for(const centre of centres){
-      const height=site?ground(centre,0)+2.27:3.55;
+      const height=site?ground(centre,0)+crownHeight:crownHeight;
       const ring=(i,j)=>{
         const a=i*PI/32,t=j*PI/24,r=radius*cos(t),u=centre+r*cos(a),v=r*sin(a);
-        return [u,ground(u,v)*cos(t)**2+height*sin(t)-(j===0?.34:0),v];
+        return [u,ground(u,v)*cos(t)**(burial?6:2)+height*sin(t)-(j===0?.34:0),v];
       };
       for(let i=0;i<64;i++){
         for(let j=0;j<11;j++)quad(ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j),
@@ -131,11 +141,18 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         if(j%8===7){const end=j===7?4.1:-4.1;return [0,ground(0,end)+h,end];}
         return [u,ground(u,v)+h,v];
       }
-      const a=(i+.5)*PI/6,r=site?4.07:6.51,u=r*cos(a),v=r*sin(a);
+      const a=(i+.5)*PI/6,r=queen?5.26:site?4.07:6.51,u=r*cos(a),v=r*sin(a);
       return [u,ground(u,v)+h,v];
     }
     const pts=[];
     for(let i=0;i<(twins?16:12);i++){
+      // Deokjong was buried as crown prince. Only the turf needs
+      // collision here. There is no stone railing around this mound.
+      if(prince){
+        const a=i*PI/6;
+        pts.push([radius*cos(a),radius*sin(a)]);
+        continue;
+      }
       const [u,y,v]=rail(i,0);
       disc(u,v,y-.22,1.09,.174,.135,stone);
       disc(u,v,y+.85,.135,.199,.171,pale);
@@ -147,12 +164,14 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       // Extend the collision outline past the .199 m post caps. The
       // straight runs on the twin enclosure share a centre post.
       const centre=twins&&Math.abs(u)>1?Math.sign(u)*4.04:0;
-      const r=site?Math.hypot(u-centre,v):6.51,scale=(r+.21)/r;
+      const r=site||queen?Math.hypot(u-centre,v):6.51,scale=(r+.21)/r;
       pts.push([+(centre+(u-centre)*scale).toFixed(5),+(v*scale).toFixed(5)]);
     }
-    coll.push({pts,h:site?2.27:3.55});
+    coll.push({pts,h:crownHeight});
     // Angled rear wall. Sample each section so its footing never floats.
-    const corners=twins?[[-11.8,6],[-11.8,-5.4],[-7,-9.1],[7,-9.1],[11.9,-5.4],[11.9,6]]:
+    const corners=prince?[[-11.16,11.1],[-10.45,-5.6],[-7.43,-11.29],[10.94,-12.32],[13.49,-6.61],[8.54,12.07]]:
+      queen?[[-9.21,10.38],[-8.81,-6.9],[-5.55,-10.33],[5.58,-9.85],[9.25,-5.23],[9.01,10.12]]:
+      twins?[[-11.8,6],[-11.8,-5.4],[-7,-9.1],[7,-9.1],[11.9,-5.4],[11.9,6]]:
       inwon?[[-8,6],[-8,-4.5],[-4.3,-7.9],[4.3,-7.9],[8,-4.5],[8,6]]:[[-9.92,11],[-9.92,-4.8],[-7.03,-9.5],[6.85,-9.5],[9.93,-4.8],[9.93,11]];
     for(let i=1;i<corners.length;i++){
       const [a,c]=corners[i-1],[d,e]=corners[i],len=Math.hypot(d-a,e-c),n=Math.round(len/.64);
@@ -160,6 +179,13 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         const u=a+(d-a)*j/n,v=c+(e-c)*j/n;
         return [u+k*(e-c)/len,ground(u,v)+h,v-k*(d-a)/len];
       };
+      if(burial&&(i===1||i===corners.length-1)){
+        const [u,y,v]=point(i===1?0:n,0);
+        block(u,v,.66,.66,y-.4,1.61,stone);
+        block(u,v,.75,.75,y+1.18,.11,pale);
+        block(u,v,.79,.79,y+1.29,.08,roof);
+        avoid(u,v,.34,.34,y+1.37);
+      }
       for(let j=0;j<n;j++){
         for(const s of both){
           for(let k=0;k<5;k++){
@@ -177,7 +203,9 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
     }
     for(const s of both){
       // Pairs of sheep and tigers face outwards beyond the stone enclosure.
-      const guardians=twins?[[6,-6,false],[9.45,-3,true],[9.6,.25,false],[9.5,3.7,true]]:
+      const guardians=prince?[[5.7,-6.2,false],[7.54,.48,false]]:
+        queen?[[4.5,-7.01,false],[6.8,-4.1,true],[7.16,.8,false],[6.93,4.66,true]]:
+        twins?[[6,-6,false],[9.45,-3,true],[9.6,.25,false],[9.5,3.7,true]]:
         inwon?[[3.7,-5.75,false],[5.69,-3,true],[5.95,.4,false],[5.76,3.54,true]]:[[5.36,-7.8,false],[8.05,-4.4,true],[8.13,.51,false],[7.89,5.7,true]];
       for(const [u,v,tiger] of guardians){
         const x=s*u,y=ground(x,v);
@@ -191,14 +219,16 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         }
         avoid(x,v,.71,.37,y+.93);
       }
-      const u=s*(twins?8.43:inwon?4.9:5.75),v=site?5.56:7.28,y=ground(u,v);
-      block(u,v,.83,.83,y-.32,.55,dark);
-      disc(u,v,y+.2,2.34,.202,.185,stone);
-      disc(u,v,y+2.52,.22,.283,.29,pale);
-      disc(u,v,y+2.74,.32,.267,.025,stone);
-      avoid(u,v,.4,.4,y+3.06);
-      for(const warrior of [false,true]){
-        const x=s*(twins?8.2:5.03),z=site?(warrior?12.8:8.4):(warrior?14:10),h=ground(x,z);
+      if(!prince){
+        const u=s*(twins?8.43:inwon?4.9:5.75),v=site?5.56:7.28,y=ground(u,v);
+        block(u,v,.83,.83,y-.32,.55,dark);
+        disc(u,v,y+.2,2.34,.202,.185,stone);
+        disc(u,v,y+2.52,.22,.283,.29,pale);
+        disc(u,v,y+2.74,.32,.267,.025,stone);
+        avoid(u,v,.4,.4,y+3.06);
+      }
+      for(const warrior of prince?[false]:[false,true]){
+        const x=s*(twins?8.2:5.03),z=prince?10.8:site?(warrior?12.8:8.4):(warrior?14:10),h=ground(x,z);
         block(x,z,1.24,1.31,h-.53,.67,dark);
         disc(x,z,h+.135,1.6,.581,.363,stone,12);
         oval(x,z,h+1.52,.372,.522,.42,stone,1);
@@ -242,11 +272,22 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
           bar([x-s*.58,h+.17,z],[x-s*.58,h+1.62,z],.064,dark);
           block(x-s*.58,z,.133,.46,h+1.18,.087,pale);
         }else{
-          block(x+s*.076,z,.362,.538,h+2.736,.082,pale);
-          block(x+s*.076,z,.323,.489,h+2.41,.41,stone);
+          if(burial){
+            // Tall back of the official's cap, with an inset front band.
+            block(x+s*.184,z,.232,.507,h+2.52,.48,stone);
+            block(x-s*.095,z,.303,.554,h+2.393,.224,stone);
+            block(x-s*.095,z,.312,.559,h+2.578,.037,pale);
+            for(const k of both){
+              const point=t=>[x-s*(.15+.36*t),h+1.76-.31*Math.sin(t*PI*.73),z+k*(.51-.31*t)];
+              for(let i=0;i<7;i++)bar(point(i/7),point((i+1)/7),.033,pale);
+            }
+          }else{
+            block(x+s*.076,z,.362,.538,h+2.736,.082,pale);
+            block(x+s*.076,z,.323,.489,h+2.41,.41,stone);
+          }
           bar([x-s*.58,h+1.16,z],[x-s*.624,h+1.84,z],.081,pale);
         }
-        avoid(x,z,.64,.62,h+2.8);
+        avoid(x,z,.64,.62,h+(burial&&!warrior?3:2.8));
         // Stone horse behind the figure, head facing the central avenue.
         const a=s*(twins?10.05:6.88),t=ground(a,z);
         block(a,z,2.05,.89,t-.52,.61,dark);
@@ -272,16 +313,16 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       }
     }
     for(const u of centres){
-      const z=site?5.78:7.58,y=ground(u,z);
+      const z=burial?6.68:site?5.78:7.58,y=ground(u,z);
       block(u,z,2.75,1.84,y-.46,.61,dark);
       for(const s of both)for(const k of both){
-        if(site)oval(u+s*.883,z+k*.515,y+.397,.298,.298,.304,stone,1);
+        if(site||burial)oval(u+s*.883,z+k*.515,y+.397,.298,.298,.304,stone,1);
         else disc(u+s*.883,z+k*.515,y+.15,.49,.221,.256,stone);
       }
-      block(u,z,2.65,1.75,y+.64,site?.34:.195,pale);
-      avoid(u,z,1.33,.88,y+(site?.98:.835));
+      block(u,z,2.65,1.75,y+.64,site||burial?.34:.195,pale);
+      avoid(u,z,1.33,.88,y+(site||burial?.98:.835));
     }
-    const v=site?9.52:11.68,h=ground(0,v);
+    const v=burial?10.48:site?9.52:11.68,h=ground(0,v);
     if(site){
       // Square lamp. Keep the apertures open in both directions. Each
       // roof edge sweeps up at its corners below a smaller gabled crown.
@@ -319,10 +360,27 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       disc(0,v,h+2.43,.23,.45,.109,stone);
       oval(0,v,h+2.753,.167,.167,.164,pale,1);
     }else{
+      if(burial){
+        // Stone ribs radiate from the lotus finial, turning up at the eaves.
+        for(let i=0;i<8;i++){
+          const angle=i*PI/4;
+          const pt=(r,y)=>[r*cos(angle),h+y,v+r*sin(angle)];
+          bar(pt(.24,2.36),pt(.56,2.034),.063,pale);
+          bar(pt(.56,2.034),pt(.796,1.99),.069,stone);
+          bar(pt(.796,1.99),pt(.824,2.043),.067,pale);
+          const [x,y,z]=pt(.238,2.516);
+          oval(x,z,y,.081,.081,.122,stone);
+          bar(pt(.38,.34),pt(.342,.93),.026,pale);
+        }
+        disc(0,v,h+.88,.115,.403,.493,pale);
+        disc(0,v,h+1.155,.113,.491,.431,stone);
+        disc(0,v,h+1.636,.12,.437,.516,stone);
+        disc(0,v,h+2.31,.102,.355,.321,dark);
+      }
       disc(0,v,h-.34,.63,.619,.56,dark);
       disc(0,v,h+.27,.75,.41,.34,stone);
       disc(0,v,h+1,.16,.55,.55,pale);
-      for(const s of both)for(const k of both)block(s*.26,v+k*.26,.16,.16,h+1.16,.59,stone);
+      for(const s of both)for(const k of both)block(s*.26,v+k*.26,burial?.28:.16,burial?.28:.16,h+1.16,.59,stone);
       disc(0,v,h+1.75,.104,.693,.703,dark);
       disc(0,v,h+1.85,.4,.731,.29,stone);
       disc(0,v,h+2.25,.161,.339,.301,pale);
@@ -346,10 +404,10 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
   for(let i=0;i<rgb.getCount();i++){
     const [r,g,b]=rgb.getElement(i,[]),[v]=wash.getElement(i,[]);
     const band=g>r*1.22&&g>b?4:b>r*1.7?2:r>g*2?1:g>b*2?3:0;
-    wash.setElement(i,[Math.min(.99,v*(band===2?6:band===4?(site?2.05:1.54):1)),(band+.5)/8]);
+    wash.setElement(i,[Math.min(.99,v*(band===2?6:band===4?(site||burial?2.05:1.54):1)),(band+.5)/8]);
   }
   mat.getEmissiveTexture().setImage(PNG.sync.write(ramp));
-  mat.setEmissiveFactor(gate?[.49,.46,.48]:site?[.41,.415,.44]:[.32,.31,.32]);
+  mat.setEmissiveFactor(gate?[.49,.46,.48]:site||burial?[.41,.415,.44]:[.32,.31,.32]);
   await doc.transform(weld());
   await io.write(outPath,doc);
   execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
