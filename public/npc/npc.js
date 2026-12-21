@@ -14,7 +14,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
@@ -3526,6 +3526,14 @@ export function createNpcManager(
 
   return {
     get busSeat() { return busSeats?.view(); },
+    // Read the final animated posture and mood, including social cues and
+    // weather. An instance slot can have another walker after a handoff.
+    visualPose(a) {
+      const s = slots.get(a.arch), k = a._idx, m = s?.m.instanceMatrix.array;
+      if (!m || !(k >= 0 && k < s.c.k) || m[16*k+12] !== Math.fround(a.x) || m[16*k+14] !== Math.fround(a.z) ||
+          Math.round(s.r[k*3+2]) !== s.i) return;
+      return [s.r[k*3+1], s.r[k*3+2], uT.value, +masked(a.lk) | +longSleeve(a.lk)<<1 | (PAD.value>.02?4:PAD.value>0?8:0)];
+    },
     readyPromise, social, get refreshCount() { return refreshN; }, get terminalFlow() { return regTerm; }, get shelterWait() { return regShel; },
     get encounters() { return sim?.so?.log; },
     get open() { return open; }, get nearAv() { return nearAv; }, get citizens() { return citizens; }, get rest() { return restOn; }, hide, get active() { return active; }, get crowd() { return crowd; },

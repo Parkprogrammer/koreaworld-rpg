@@ -298,7 +298,7 @@ struct FKoopLiveView
     {
         if (bBaseOnly) return;
         Crowd.Attach(Folder,Session);
-        const uint32 Features=KoopLayers::Supported(Crowd.Ready);
+        const uint32 Features=KoopLayers::Supported(Crowd.Ready,Crowd.HasFaces);
         TArray<uint8> Ack;
         Ack.Append(reinterpret_cast<const uint8*>("KXA1"),4);
         Ack.Append(reinterpret_cast<const uint8*>(&Session),4);

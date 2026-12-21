@@ -12,10 +12,10 @@ using KoopLive::U32;
 
 // Advertise only features that can be consumed by this renderer. A new
 // feature does not require a protocol revision or an unrelated asset pack.
-enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u };
-inline U32 Supported(bool HasRig)
+enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u };
+inline U32 Supported(bool HasRig,bool HasFaces=false)
 {
-    return LightSchedules | WeatherData | (HasRig ? MotionData : 0u);
+    return LightSchedules | WeatherData | (HasRig ? MotionData | (HasFaces ? FaceData : 0u) : 0u);
 }
 struct Gait
 {
@@ -45,6 +45,24 @@ inline bool Split(const char* Name,U32& Length,U32& Row)
     return Row<48;
 }
 
+struct Face
+{
+    U32 Index=0;
+    float Yaw=0,Posture=0,Smile=0,Time=0,Width=1;
+    U32 Skin=0,Hair=0,Top=0,Legs=0,Flags=0;
+    bool Valid() const
+    {
+        return Yaw>=-1.201f && Yaw<=1.201f && KoopLive::Level(Posture) &&
+            Smile>=-1 && Smile<=1 && Time>=0 && Time<=10000 && Width>=.5f && Width<=1.5f &&
+            (Skin|Hair|Top|Legs)<=0xffffff && Flags<128 && (Flags&96)!=96;
+    }
+    bool SameOutfit(const Face& B) const
+    {
+        return Skin==B.Skin && Hair==B.Hair && Top==B.Top && Legs==B.Legs && Flags==B.Flags;
+    }
+};
+static_assert(sizeof(Face)==44,"Unexpected face packing");
+
 struct Air
 {
     float Density,Opacity,Film,Falling,Frost,Flash,Dust,Yellow,North,East;
@@ -69,12 +87,20 @@ struct Frame
     bool HasAir=false;
     const Byte* Motion=nullptr;
     U32 Count=0;
+    const Byte* Faces=nullptr;
+    U32 FaceCount=0;
 
     Gait At(U32 I) const
     {
         Gait G{};
         if (Motion && I<Count) std::memcpy(&G,Motion+std::size_t(I)*sizeof(G),sizeof(G));
         return G;
+    }
+    Face AtFace(U32 I) const
+    {
+        Face F{};
+        if (Faces && I<FaceCount) std::memcpy(&F,Faces+std::size_t(I)*sizeof(F),sizeof(F));
+        return F;
     }
     bool Open(const Byte* Data,std::size_t Size)
     {
@@ -114,6 +140,12 @@ struct Frame
                 if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
                 Result.HasAir=true;
             }
+            else if (!std::memcmp(Tag,"FAC1",4))
+            {
+                if (Bytes%sizeof(Face)) return false;
+                Result.Faces=Data+Cursor;
+                Result.FaceCount=Bytes/sizeof(Face);
+            }
             else if (!std::memcmp(Tag,"GAI1",4))
             {
                 if (Bytes%sizeof(Gait)) return false;
@@ -137,6 +169,17 @@ struct Frame
             Cursor+=Bytes;
         }
         if (Cursor!=Size) return false;
+        // Blocks may arrive in either order. Never pair a face by array
+        // position without checking the original actor index as well.
+        if (Result.Faces)
+        {
+            if (Result.FaceCount!=Result.Count) return false;
+            for (U32 I=0;I<Result.Count;++I)
+            {
+                const auto F=Result.AtFace(I);
+                if (!F.Valid() || F.Index!=Result.At(I).Index) return false;
+            }
+        }
         *this=Result;
         return true;
     }

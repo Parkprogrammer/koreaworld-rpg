@@ -26,6 +26,9 @@ struct Rig
 {
     char Name[32]{};
     bool Bag=false;
+    // Only populated on the optional copy with procedural facial features.
+    bool Detailed=false,ShortCuff=false,AllowTint=false;
+    float HeadX=0,HeadZ=0,Waist=0;
     Pose Rows[48];
     std::vector<Vertex> Rest;
     std::vector<U32> Triangles;
