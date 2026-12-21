@@ -112,12 +112,15 @@ export function varyDay(plan, n) {
   if (out[ci][2] === 'commute_transit') out[ci][3] = 'home'; // 퇴근길은 집으로
   // 저녁: 퇴근 뒤에 오는 행. 앞당겨졌으면 빈 시간은 집에서, 늦어졌으면 겹친 만큼 자른다
   let t = me, ate = false;
+  const A = n?.anchors, nearHome = A?.home && A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : A?.home ? 'home' : '';
   for (const r0 of ev) {
     const r = [...r0];
     if (r[1] <= t + .08) continue;
     if (r[0] > t + .01) { out.push([t, r[0], 'home_rest', 'home', 1, 1, 'home_rest']); }
     r[0] = Math.max(r[0], t);
-    if (MEAL.test(r[2]) && r[3] === 'work') { r[3] = 'home'; r[5] = 1; r[6] = 'meal_home'; } // 집에 온 뒤 저녁은 집에서
+    // 집에 온 뒤 끼니는 집에서. 굽기가 외식으로 고른 끼니(이유 lunch_local, scripts/bake-npc-routines.mjs의 MEAL_OUT)만 밖에서 먹되
+    //   일터가 아니라 집 근처에서 먹는다 (roleDay와 같은 자리: 집 1.5 km 안의 정류장 둘레, 없으면 집. 깃든 시민은 그 둘레의 연 식당으로 간다. 추정 단순화)
+    if (MEAL.test(r[2]) && r[3] === 'work') { if (r[6] === 'lunch_local' && nearHome) r[3] = nearHome; else { r[3] = 'home'; r[5] = 1; r[6] = 'meal_home'; } }
     if (MEAL.test(r[2])) ate = true;
     out.push(r); t = r[1];
   }
