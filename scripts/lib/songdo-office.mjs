@@ -1,11 +1,12 @@
-// Common GLB packing and registration for the Songdo office towers.
+// Common GLB packing and registration for tower blocks.
 // Upper trim samples the left swatch, lobby trim the right swatch.
 import fs from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
-export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes}){
+export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes,
+  gu='인천 연수구',dem=3,treeRadius=27}){
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
@@ -39,11 +40,11 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
     emissiveNight:1,glb,ry:0,coll,yOff:0});
   catalog.farShapes[id]=far;
   catalog.skyline.walls[id]=walls;
-  put(world.heroLandmarks,{id,name,gu:'인천 연수구',lat,lon,h:top,exclusionRadius:radius,
+  put(world.heroLandmarks,{id,name,gu,lat,lon,h:top,exclusionRadius:radius,
     exclusionPoly:plan.map(([a,c])=>ll(x+a,z+c)),kr:1,est:1});
-  world.landmarkDemY[id]=3;
+  world.landmarkDemY[id]=dem;
   const label='지방 랜드마크 '+name,i=trees.circles.findIndex(a=>a[3]===label);
-  trees.circles[i<0?trees.circles.length:i]=[lat,lon,27,label];
+  trees.circles[i<0?trees.circles.length:i]=[lat,lon,treeRadius,label];
   if(!names[name]){
     const path='public/i18n/en.json';
     fs.writeFileSync(path,fs.readFileSync(path,'utf8').trimEnd().slice(0,-1).trimEnd()+',\n  '+JSON.stringify(name)+': '+JSON.stringify(title)+'\n}\n');
