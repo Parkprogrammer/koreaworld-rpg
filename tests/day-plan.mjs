@@ -2,7 +2,7 @@
 //   전에는 쉬는 날 산행이 있는 시민이 쉬는 날마다 산에 갔다 (docs/research/frontiers/findings/2026-12-21-day-to-day-variation.md).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dayPlan, HIKE_DAY, dayKey, restPlan, offDay, OFF_DAYS, offCount, varyDay } from '../public/npc/work-day.js';
+import { dayPlan, HIKE_DAY, dayKey, restPlan, offDay, OFF_DAYS, offCount, OFF_ERRAND, varyDay } from '../public/npc/work-day.js';
 const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
 const hikers = Object.entries(R.plansRest).filter(([, p]) => p.some(r => r[2] === 'hike'));
 assert.ok(hikers.length >= 10, `rest day hikers ${hikers.length}`);
@@ -49,9 +49,9 @@ assert.equal(dayKey(Date.UTC(2027, 0, 1, 14, 59)), '2027-01-01'); assert.equal(d
 // 평일 휴무 (62회차): 쉬는 날에도 일하는 시민은 한 주 7일을 일했다. 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무)
 const C = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url), 'utf8')).citizens;
 const week = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2027, 0, 4 + i)).toISOString().slice(0, 10)); // 2027-01-04는 월요일
-let seven = 0, one = 0;
+let seven = 0, one = 0, errands = 0, offN = 0;
 for (const c of C) {
-  const planW = varyDay(R.plans[c.uuid], c), planR = R.plansRest[c.uuid], o = { uuid: c.uuid, planW, planR }, before = JSON.stringify(planW);
+  const planW = varyDay(R.plans[c.uuid], c), planR = R.plansRest[c.uuid], o = { uuid: c.uuid, planW, planR, anchors: c.anchors }, before = JSON.stringify(planW);
   const offs = week.map(d => offDay(o, d));
   assert.equal(offs[5], null); assert.equal(offs[6], null); // 토, 일은 쉬는 날 일과가 맡는다
   if (!planR.some(r => r[2] === 'work_focus')) { assert.ok(offs.every(x => x === null), 'no weekend work: no weekday off'); continue; }
@@ -63,11 +63,15 @@ for (const c of C) {
     assert.equal(p[0][0], 0); assert.equal(p.at(-1)[1], 24);
     for (let i = 1; i < p.length; i++) assert.equal(p[i][0], p[i - 1][1], `${c.uuid}: rows are contiguous`);
     assert.ok(p.every(r => c.anchors[r[3]] || /^hikeR?$/.test(r[3])), `${c.uuid}: every place exists`);
+    // 쉬는 평일의 장보기 (64회차): 많아야 한 번, 한 시간, 낮, 집 쪽 자리
+    const er = p.filter(r => r[2] === 'errand_shop'); assert.ok(er.length <= 1); errands += er.length; offN++;
+    if (er[0] && !planW.some(r => r[2] === 'errand_shop')) { assert.ok(Math.abs(er[0][1] - er[0][0] - OFF_ERRAND) < 1e-6 && er[0][0] >= 10 && er[0][1] <= 19); assert.ok(er[0][3] === 'home' || er[0][3] === 'shelter'); }
   }
   assert.equal(JSON.stringify(planW), before, 'the weekday plan is not changed');
   assert.deepEqual(offDay(o, week[0]), offDay(o, week[0])); assert.equal(offDay(o, null), null, 'pinned weekday: no day off');
 }
 assert.ok(seven >= 5, `citizens working on rest days ${seven}`);
+assert.ok(errands / offN > .8, `days off with an errand ${errands} of ${offN}`);
 assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert.equal(offCount({ uuid: 'x', planR: [[0, 24, 'home_rest', 'home', 1, 1, 'sleep']] }), 0);
 assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /if \(!on\) c\.plan = offDay\(c, dk\) \|\| c\.plan;/);
 console.log(`[PASS] day plan: ${hikers.length} rest day hikers, hike on ${(share * 100).toFixed(1)}% of rest days over ${days.length} days`);

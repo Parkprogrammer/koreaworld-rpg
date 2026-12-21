@@ -46,6 +46,7 @@ export function dayPlan(plan, n, dayKey) {
 //   OFF_DAYS: 그런 사람은 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무로 본 단순화, 교대 주기나 요일별 휴무 자료는 찾지 못함).
 //   쉬는 평일의 일과는 평일 일과에서 근무, 출퇴근, 일터 끼니를 집에 있는 것으로 바꾼 것이다 (그날 낮의 나들이는 넣지 않음, 단순화).
 export const OFF_DAYS = 2;
+export const OFF_ERRAND = 1; // 쉬는 평일 장보기 길이(시간, 추정)
 // OFF_ONE: 그 가운데 한 주에 하루만 쉬는 사람의 몫. 중소기업중앙회 2024년 소상공인 일과 생활의 균형 실태조사(1,000명, 보도 수치)에서
 //   월 휴무일이 7일 이하인 소상공인이 37.1%였다. 소상공인 사업주의 값을 주말 근무자 모두(직원 포함)에게 빌려 쓴 추정이다.
 export const OFF_ONE = .371;
@@ -59,8 +60,26 @@ export function offDay(c, dayKey) {
   const id = String(c.uuid ?? c.name ?? ''), a = hash(id + ':off') % 5, off = [a]; // 월(0) ~ 금(4)
   for (let i = 1, k = offCount(c); i < k; i++) off.push((a + 1 + hash(id + ':off' + i) % 4) % 5);
   if (!off.includes(wd - 1)) return null;
-  return tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
+  const out = tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
     : MEAL.test(r[2]) && r[3] === 'work' ? [r[0], r[1], r[2], 'home', 1, 1, 'meal_home'] : [...r]));
+  // 쉬는 평일의 장보기: 이 13명은 평일에도 쉬는 날에도 일해 구운 일과에 장보기가 한 번도 없었다 (한 명 빼고). 일하던 시간대 한가운데(11 ~ 15시로 당김)에
+  //   OFF_ERRAND 시간 장을 본다. 자리는 roleDay의 장보기와 같다 (집 1.5 km 안 정류장 둘레, 없으면 집 둘레). 그 시간이 통째로 깬 채 집에 있는 칸일 때만 넣는다 (추정)
+  const w = c.planW.filter(r => r[2] === 'work_focus');
+  if (w.length && !out.some(r => r[2] === 'errand_shop')) {
+    const mid = Math.round(Math.min(15, Math.max(11, (w[0][0] + w.at(-1)[1]) / 2 - OFF_ERRAND / 2)) * 4) / 4;
+    let t0 = 0, t1 = 0, i = -1;
+    // 그 시간에 끼니나 다른 일이 있으면 15분씩 앞뒤로 옮겨 가까운 빈 시간을 찾는다 (10 ~ 19시 안)
+    for (let k = 0; k <= 32 && i < 0; k++) {
+      t0 = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .25; t1 = t0 + OFF_ERRAND;
+      if (t0 >= 10 && t1 <= 19) i = out.findIndex(r => r[0] <= t0 + 1e-6 && r[1] >= t1 - 1e-6 && r[2] === 'home_rest' && r[6] === 'home_rest');
+    }
+    if (i >= 0) {
+      const r = out[i], A = c.anchors, at = A?.home && A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home';
+      out.splice(i, 1, [r[0], t0, ...r.slice(2)], [t0, t1, 'errand_shop', at, 1, 0, 'errand_shop'], [t1, r[1], ...r.slice(2)]);
+      return tidy(out);
+    }
+  }
+  return out;
 }
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
