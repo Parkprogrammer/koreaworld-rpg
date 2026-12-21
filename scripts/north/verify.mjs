@@ -626,6 +626,17 @@ const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   const pending=local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
   assert(held);
+  // A slow mesh must not trap the player on the loading screen. Keep
+  // that request alive until leaving its district.
+  let limit;
+  try {
+    const stalled=new Promise((_,reject)=>{
+      limit=setTimeout(()=>reject(Error('Landing blocked by optional detail')),8000);
+    });
+    await Promise.race([pending,stalled]);
+    assert(!cancelled);
+  } finally { clearTimeout(limit); }
+  local.update(p,new Map(),collider);
   assert.equal(scene.getObjectByName(p.name),low);
   assert.equal(boxes.length,baseline);
   await load(far);
@@ -1412,6 +1423,19 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
         assert.ok(!nearby.push({x,z},1.35,base+1),'Narrow carriageway at '+[side,i,offset]);
       }
     }
+  }
+  if(p.key==='yanggakdo'){
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=11200 && near<=168000,'Island hotel mesh budget');
+    assert.ok(p.walks.length>=67);
+    // Entrance, tea lounge, business booths, lift lobby and the upper gallery.
+    const hall=(x,z,y=.123)=>[7.28+(x-z)*Math.SQRT1_2,51.31+(x+z)*Math.SQRT1_2,y];
+    const walk=(...v)=>crossSite(p,nearby,v.map(q=>hall(...q)));
+    await walk([0,13.71],[0,2.225],[0,-6.871],[0,-16.111]);
+    await walk([0,-9.871],[-15.333,-9.871],[-15.333,-11.538]);
+    await walk([0,-6.77],[11.531,-6.77],[11.066,-14.834],[13.272,-14.834]);
+    await walk([0,-9.51],[4.84,-9.51],[4.84,-7.476],[10.841,-7.476],[10.841,-9.635],[18.853,-9.635]);
+    await walk([0,-2.647],[-24.061,-2.647],[-24.061,-14.84,5.037],[-24.061,-16,5.037],[-7.611,-16,5.037]);
   }
   if(p.walks)await checkPromenades(p,nearby,x,z,lanes);
   if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');

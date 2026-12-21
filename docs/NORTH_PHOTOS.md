@@ -717,3 +717,14 @@ The [museum footprint](https://www.openstreetmap.org/relation/2900164) gives two
 [정거장려관](https://www.openstreetmap.org/way/591160377)과 [도서관](https://www.openstreetmap.org/way/591162393)의 평면은 지도에서, 지붕색과 주변 배치는 Sentinel-2 L2A 51TXE의 2025년 9월 21일과 2026년 9월 4일 영상에서 확인했다. 10 m 화소로 판별하기 어려운 창과 간판, 층수, 가구는 게임용으로 정했다. [2023년 보도](https://chosonsinbo.com/2023/06/13-147/) 속 평안북도과학기술도서관과 같은 장소인지는 확인할 수 없다. 원본 사진과 위성영상은 게임에 넣지 않았다.
 
 The [hotel](https://www.openstreetmap.org/way/591160377) and [library](https://www.openstreetmap.org/way/591162393) follow mapped footprints. Sentinel-2 L2A tile 51TXE from 21 September 2025 and 4 September 2026 informed roof colours and nearby building groups. The 10 m pixels cannot resolve windows, signs, storeys or furnishings. These are game estimates. The location of the science and technology library in a [2023 report](https://chosonsinbo.com/2023/06/13-147/) remains unconfirmed. The game contains no source photographs or satellite images.
+
+<a id="island-atrium"></a>
+### 양각도국제호텔 로비 / Yanggakdo International Hotel lobby
+
+[로비의 두 방향 사진](https://www.youngpioneertours.com/yanggakdo-hotel/)에서 경사진 격자 천장 아래로 등과 야자수가 늘어서고, 광택이 나는 바닥에 둥근 무늬가 보인다. 계단 난간 위쪽은 접수대 앞을 가로지르는 회랑으로 이었다. [컴퓨터 자리](https://commons.wikimedia.org/?curid=31637794)와 [국제전화기](https://commons.wikimedia.org/?curid=31637801)는 예전 사진에 나온 탁자와 기기를 참고했다.
+
+다른 시기의 모습을 한 장면에 담았다. 집기의 위치와 수, 회랑 폭, 계단 높이와 사진 밖의 공간은 추정했다. 컴퓨터, 전화, 승강기는 전시용이다. 간판과 바닥 무늬는 새로 그렸다.
+
+[Two views of the lobby](https://www.youngpioneertours.com/yanggakdo-hotel/) show rows of lights under a sloping grid ceiling, palms and a circular pattern on the polished floor. A staircase leads to the gallery across reception. Earlier views of a [computer desk](https://commons.wikimedia.org/?curid=31637794) and an [international telephone](https://commons.wikimedia.org/?curid=31637801) informed the two booths.
+
+The scene combines different dates. Furniture counts and positions, gallery width, stair height and areas outside the photographs are estimates. The computer, phone and lifts are props. The lettering and floor pattern are original geometry.
