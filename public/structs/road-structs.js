@@ -139,7 +139,13 @@ export function mk(I, b, h) {
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
     if(ways && nearby && hd?.survey?.raised?.length)hd=fitRaised(hd,nearby);
     forks=hd && ways ? forkEdges(hd,ch,roadFits) : null;
-    const station=forks?.marks?.station;
+    let station=forks?.marks?.station;
+    // An older route reader can expose the three-arm bend directly
+    // to a two-arm sidewalk worker. Retire its paint with the bend.
+    if(station?.continuation && !station.forecourt && station.verge?.[3]?.west) {
+      forks.oldForecourt=station.continuation.paths;
+      station=forks.marks.station={...station,continuation:null,verge:station.verge.slice(0,3)};
+    }
     // Sajik-ro. B221AG060007 meets 515s 0688 and 0580 at
     // (-502.47,-1033.11). Join both 4 m walks just east of the
     // 45 cm bar. The 7 cm shoulder allowance and the three-row
@@ -378,6 +384,8 @@ export function mk(I, b, h) {
     I.observePavement?.(road,ranges,ht,1,end,tiles);
     if(forks?.diagonals && marks?.crossings?.length)
       marks={...marks,diagonals:forks.diagonals,cornerFace};
+    if(forks?.oldForecourt && marks?.undivided)
+      marks.undivided=marks.undivided.filter(arm=>arm.paths!==forks.oldForecourt);
     if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
