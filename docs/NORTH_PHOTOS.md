@@ -454,3 +454,29 @@ The view up the shaft by Mlohnen (2006, CC BY-SA 4.0) and the German description
 The two 2019 views by Jan Engelhardt (CC BY-SA 4.0) show the projecting west roof, thirteen window bays, fourteen sloping piers and widening ranks of lights. Their location tags fall inside the grounds, so the map supplies the geometry. OpenStreetMap separates the two stands, two gates, four masts, track and field. The 2011 report describes the new artificial turf, seats and large electronic display. The September 2025 and May 2026 Sentinel-2 scenes informed the broad colours of the roof, open stand, track and grass.
 
 The 105 m by 68 m layout, eight lanes, seating tiers, stair counts, scoreboard location, heights, grades, planting and lighting are estimates. The game depicts an empty pitch before kick-off. The ball, corner flags and tied score are scenery. All geometry and materials are original.
+
+<a id="hamhung-quarter"></a>
+### 함흥의 살림집 세 곳 / Three Hamhung street scenes
+
+- 마리오 미클리슈(Mario Micklisch)가 2015년 9월 9일 촬영한 [함흥의 교차로](https://commons.wikimedia.org/?curid=48730740)와 [정류장 건너편](https://commons.wikimedia.org/?curid=75726647)을 참고했다. 두 사진은 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)으로 공개돼 있다. 모퉁이의 여덟 줄 발코니, 세로로 드리운 두 기, 옥상 꽃 장식과 철제 틀, 옆길의 연두색 난간과 붉은 벽을 첫 사진에서 확인했다. ‘사진관’이라는 글씨와 둥근 기둥, 양옆의 연녹색 5층 집과 황토색 4층 집, 길가 자전거는 둘째 사진을 참고했다.
+- 두 사진의 위치 표시는 게임에서 고른 교차로에서 동쪽으로 약 1.5 km 떨어져 있다. [굽은 본채](https://www.openstreetmap.org/way/203416772)와 [옆 날개](https://www.openstreetmap.org/way/203416781), [길 건너 집](https://www.openstreetmap.org/way/169788269), [대로변 집](https://www.openstreetmap.org/way/169788263)의 윤곽과 도로 방향을 보고 배치했다. 사진 속 주소는 확정하지 못했다.
+- Copernicus Sentinel-2B L2A 52TCK의 2025년 8월 14일 영상에서 지붕과 앞마당의 밝기, 녹지의 큰 분포를 살폈다. 10 m 화소로 개별 창과 작은 점포의 색은 판독하기 어렵다. 건물 높이와 가려진 면, 간판 문구, 출입구, 보도와 길가 소품은 추정했다. 기하와 재질은 게임용으로 새로 만들었다.
+
+Mario Micklisch took both reference photos on 9 September 2015 (CC BY 2.0). The corner view shows eight balcony runs, two hanging flags, a rooftop flower frame and a mint gallery against pink walls. The second shows the word “사진관” (photo studio) above round columns, five floors in pale green, four in ochre, and cyclists along the street.
+
+The photographs are tagged about 1.5 km east of the game location. The four OpenStreetMap outlines and the street alignment guided placement. The exact address in the photographs remains uncertain. A 14 August 2025 Sentinel-2B scene informed broad roof tones and greenery. Heights, unseen elevations, the rest of the lettering, doors, paving and street furniture are estimates. All geometry and materials are original.
+
+<a id="hamhung-trolley"></a>
+### 함흥 무궤도전차 / Hamhung trolleybus
+
+- 마리오 미클리슈(Mario Micklisch)가 2015년 9월 9일 촬영한 [정류장 사진](https://commons.wikimedia.org/?curid=75726647)에서 상아색 차체와 파란 아랫단, 창 아래 붉은 띠, 문짝마다 들어간 가느다란 창 두 개, 앞유리 가운데 기둥과 집전봉을 참고했다. [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 사진을 바탕으로 차체를 입체로 만들었다. 사진의 128번 한 대를 본보기로 삼아 여러 대에 같은 외형과 번호를 썼다.
+- OpenStreetMap의 [덕성에서 회양](https://www.openstreetmap.org/relation/11359870), [회양에서 덕성](https://www.openstreetmap.org/relation/12247230) 기록은 방향마다 전차선이 표시된 도로 15개와 정차 지점 8곳을 잇는다. 양 끝을 한 번씩 세면 14곳이다. [서문동 정류장](https://www.openstreetmap.org/node/8395421242)은 [성천교](https://www.openstreetmap.org/way/45552273) 동쪽이다. 사진이 이 지점에서 찍혔는지, 128번이 이 구간을 달렸는지는 확인하지 못했다.
+- 도로 폭은 기존 타일과 같다. 시내 지상 구간의 보도 쪽은 차량 문이 열리는 곳까지 방호벽을 두지 않았다. [서쪽 교량](https://www.openstreetmap.org/way/170477817) 진입부까지 이어지는 물 경계와 교량 양끝의 도로 경사를 차량 바퀴에 맞춰 보정했다. 추정한 차로 중심선을 따라 한 바퀴는 약 16.46 km다. 14초 정차와 주간 8대, 심야 2대는 게임에서 정한 값이다. 행선판, 전선과 지주의 위치, 교량 접속부의 높이는 추정했다.
+
+The [2015 photograph](https://commons.wikimedia.org/?curid=75726647) informs the paint, slim windows in the doors, centre windscreen post and roof poles. Each vehicle repeats the photographed number 128. The location and the vehicle's actual assignment are unconfirmed. Both mapped directions contribute 15 wired road sections and eight platform nodes, with the two termini in common. The route follows the existing widths. Open kerbs at the urban stops, grades at the bridge approaches, lane offsets, wire supports, destinations on the sign, eight daytime and two late vehicles and 14 seconds at stops are game estimates.
+
+The northern atlas holds a coarse index of 83 cells. Near the route, the game requests the 34,300 byte route and the 30,158 byte vehicle separately. Changing cities removes the previous fleet. Pyongyang's route 8 keeps its lane, heights, doors and body. Resampling against current street geometry moves its supports clear of the carriageway, with 98 spans.
+
+하얀 파라솔과 파란 천은 [2015년 정류장 사진](https://commons.wikimedia.org/?curid=75726647)의 왼쪽 아래를 참고했다. 길가에서 무엇을 팔았는지는 확인하기 어렵다. 게임에서는 꽃 세 통과 포장지, 실타래와 작은 접시를 놓았다. 앞치마를 두른 상인과 천 가방을 든 손님, 두 사람이 꽃을 살펴보는 동작, 가판의 자리와 운영 시간은 창작이다.
+
+The white parasol and blue cloth draw on the lower left of the [2015 photograph](https://commons.wikimedia.org/?curid=75726647). The goods are unclear. The game imagines a flower stall with wrapping paper and twine. The two adults, gestures, opening hours and exact position on the Seomun pavement are fictional.
