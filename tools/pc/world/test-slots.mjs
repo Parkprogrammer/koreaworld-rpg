@@ -14,6 +14,8 @@ import { normNation } from '../../../public/gov/gov-nation.js';
 import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME,VEHICLE,NEEDS,MIND } from './player-records.mjs';
 import { calcTransitFare } from '../../../public/lib/kr-life-economy.js';
 import { SPEND } from '../../../public/lib/spend-log.js';
+import { roofKeys } from './player-records.mjs';
+import { createWalking } from '../../../src/walking.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
 const profile=(name,machine='a')=>openSlot(name,join(root,machine));
@@ -53,7 +55,9 @@ try {
     log:[{d:'12/16 10:00',t:'시행 기록'}]};
   const plan={tl:[{week:2,patch:{minWage:12000,autoRate:false,rentCapPct:null}},
     {week:4,patch:{baseRate:4.5,wfh:.24}}],newsDay:20803,work:{n:1,won:48700,rep:{shop:{d:20803,g:'good'}}}};
+  const discoveries=[{'강북구':47},6,['-23,45','-17,35'],['100,-5'],{'강북구':1},['0,0']];
   const earnedRows={...wallet(45000),
+    ...Object.fromEntries(roofKeys.map((k,i)=>[k,JSON.stringify(discoveries[i])])),
     [VEHICLE]:'{"n":3,"fares":6,"rescues":7,"fires":9,"escapes":1,"busted":0,"stunt":4.3}',
     [NEEDS]:JSON.stringify({customer:{t:when,n:{soc:45.5,ene:0,fun:100,hun:85,hyg:22}}}),
     [MIND]:'{"customer":"2026-12-16"}',
@@ -68,6 +72,17 @@ try {
   assert.ok(!readFileSync(file('earned'),'utf8').includes('private'));
   await otherClient.importFrom(file('earned'));
   const restored=otherClient.rows;
+  for (const k of roofKeys) assert.equal(restored[k],earnedRows[k]);
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  try {
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>restored[k]}});
+    const {ui}=JSON.parse(readFileSync(new URL('../../../public/data/streamer-shaders.json',import.meta.url)));
+    const progress=createWalking([{},{}],[],ui).getRoofProgress();
+    assert.deepEqual(progress,{roofs:discoveries[0],hopBest:6,tankN:2,titles:discoveries[4]});
+  } finally {
+    if (prior) Object.defineProperty(globalThis,'localStorage',prior);
+    else delete globalThis.localStorage;
+  }
   assert.deepEqual(JSON.parse(restored[PHONE]),{...phone,ct:[]});
   assert.deepEqual(JSON.parse(restored[POWERS]),{a:{possess:1},gift:1});
   const policies=JSON.parse(restored[GOVERNMENT]),economy=JSON.parse(restored[ECONOMY]);
@@ -86,6 +101,7 @@ try {
   for (const [k,v] of [[PHONE,{gift:2}],[PHONE,{lastTap:{...tap,count:-1}}],
     [VEHICLE,{rescues:-1}],[VEHICLE,{stunt:'one'}],[MIND,{customer:when}],
     [NEEDS,{customer:{t:when,n:{soc:100.01}}}],
+    [roofKeys[0],{'강북구':-1}],[roofKeys[2],['not a coordinate']],[roofKeys[5],Array(501).fill('1,1')],
     [PHONE,{ach:[1]}],[POWERS,{a:{possess:'wrong'}}],[CHECKUP,{customer:-8}],
     [ECONOMY,{tl:[{week:1,patch:{foreign:true}}]}],[GOVERNMENT,{policy:{share:{safety:[]}}}],
     [WORKDAY,{day:9,ids:['me',44]}],[TRAINING,2], [PARTTIME,-1]])
