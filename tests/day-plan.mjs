@@ -55,6 +55,33 @@ assert.equal(dayKey(Date.UTC(2027, 0, 1, 14, 59)), '2027-01-01'); assert.equal(d
 // 평일 휴무 (62회차): 쉬는 날에도 일하는 시민은 한 주 7일을 일했다. 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무)
 const C = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url), 'utf8')).citizens;
 const week = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2027, 0, 4 + i)).toISOString().slice(0, 10)); // 2027-01-04는 월요일
+// 집을 보정한 뒤 장보기만 가까운 실제 역 주변으로 옮긴다. 원본은 가족과 지방 시민도 빌려 쓴다.
+{
+  const shop = plan => plan.find(r => r[2] === 'errand_shop');
+  let moved = 0, kept = 0;
+  for (const sample of C) {
+    const c = structuredClone(sample);
+    c.planW = varyDay(R.plans[c.uuid], c);
+    c.planR = R.plansRest[c.uuid];
+    if (shop(c.planR)?.[3] !== 'home') continue;
+    const { home, shelter } = c.anchors;
+    Object.assign(home, R.homes?.[c.uuid]);
+    const d = Math.hypot((home.lat - shelter.lat) * 111e3, (home.lon - shelter.lon) * 88.4e3);
+    const near = shelter.stationId && d <= (c.age >= 65 && !c.anchors.work ? 1000 : 1500);
+    const before = structuredClone(c.planR);
+    c.plan = planForDay(c, true, week[5]);
+    const row = shop(c.plan), h = (row[0] + row[1]) / 2;
+    assert.equal(row[3], near ? 'shelter' : 'home');
+    assert.deepEqual(computeSpawnWeight(c, { todHour: h, weather: 'clear' }).target, near ? shelter : home);
+    assert.deepEqual(c.planR, before);
+    assert.deepEqual(shop(planForDay(c, true, week[6])), row);
+    if (!near) { kept++; continue; }
+    moved++;
+    delete shelter.stationId;
+    assert.deepEqual(restPlan(c, week[5]), dayPlan(c.planR, c, week[5]), 'no station on a regional stop');
+  }
+  assert.ok(moved && kept);
+}
 let seven = 0, one = 0, errands = 0, offN = 0;
 for (const c of C) {
   const planW = varyDay(R.plans[c.uuid], c), planR = R.plansRest[c.uuid], o = { uuid: c.uuid, planW, planR, anchors: c.anchors }, before = JSON.stringify(planW);

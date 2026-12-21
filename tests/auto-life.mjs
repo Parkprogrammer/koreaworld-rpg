@@ -375,6 +375,20 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
   resumeOrders(beforeLoad, { manifest: g.manifest }, 12.3, stamp);
   assert.ok(beforeLoad.done.has(key), 'late-loaded life module does not trigger a duplicate arrival reward');
 
+  // A rest-day purchase at the old home anchor still belongs to the same shopping slot.
+  const atHome = [12, 13, 'errand_shop', 'home'], atStation = [12, 13, 'errand_shop', 'shelter'];
+  const shopper = { ...person, planR: [atHome], plan: [atStation] };
+  for (const fx of [null, 'eat']) {
+    const old = fresh();
+    markSlot(old, { manifest: g.manifest }, atHome, 12.1, fx, stamp);
+    const state = { autoOrders: structuredClone(old.orders) };
+    const visit = restore({ n: shopper, state });
+    assert.equal(visit.done.has('12errand_shop'), !fx);
+    assert.ok(!markSlot(visit, {}, atStation, 12.4, 'eat', stamp));
+    assert.equal(restore({ state, n: { ...shopper, planR: [atStation] } }).done.size, 0);
+    assert.equal(restore({ state, n: shopper, now: stamp + 86400000 }).done.size, 0);
+  }
+
   // The 45 m manual arrival fallback and paid orders share one daily slot.
   const manualArrival = fresh(), cold = { manifest: g.manifest };
   assert.ok(markSlot(manualArrival, cold, ctx.b, 12.1, null, stamp));

@@ -34,8 +34,20 @@ const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .
 export const HIKE_DAY = .22;
 /** 날짜 키: 한국 날짜. 요일을 고정한 점검(__game.weekday)에서는 null이라 날짜로 가르지 않는다 */
 export const dayKey = (t = Date.now()) => Number.isInteger(globalThis.__game?.weekday) ? null : new Date(t + 9 * 36e5).toISOString().slice(0, 10);
+const mll = (a, b) => Math.hypot((a.lat - b.lat) * 111e3, (a.lon - b.lon) * 88.4e3);
+const nearStop = (A, limit = 1500) => A?.home && A.shelter && mll(A.home, A.shelter) <= limit ? 'shelter' : 'home';
+const homeShop = r => r[2] === 'errand_shop' && r[3] === 'home';
+const stationShop = r => homeShop(r) ? [r[0], r[1], r[2], 'shelter', ...r.slice(4)] : r;
 /** 쉬는 날 일과를 그날 것으로 (실행 쪽이 쉬는 날 일과를 고르는 자리들이 함께 쓴다) */
-export const restPlan = (c, key = dayKey()) => restWorks(c) ? c.planW : dayPlan(c.planR || c.planW, c, key);
+export function restPlan(c, key = dayKey()) {
+  if (restWorks(c)) return c.planW;
+  const plan = dayPlan(c.planR || c.planW, c, key);
+  // 평일처럼 집 가까운 역 주변에서 장을 본다. 실제 역이 없는 지역의 임시 정류장으로 보내지 않는다.
+  // 깃든 몸의 장보기 거리(life-spawn.js nearLeisure)도 지킨다. 연 가게는 life-goal.js에서 고른다.
+  if (!Array.isArray(c.planR) || !c.anchors?.shelter?.stationId || !plan.some(homeShop)) return plan;
+  const limit = c.age >= 65 && !c.anchors.work ? 1000 : 1500;
+  return nearStop(c.anchors, limit) === 'shelter' ? plan.map(stationShop) : plan;
+}
 /** 그날의 일과. dayKey(한국 날짜 문자열)가 없으면(요일을 고정한 점검 등) 그대로 돌려준다. 바뀌지 않는 날은 같은 배열을 돌려준다 */
 export function dayPlan(plan, n, dayKey) {
   if (!Array.isArray(plan) || dayKey == null || !plan.some(r => r[2] === 'hike')) return plan;
@@ -75,7 +87,7 @@ export function offDay(c, dayKey) {
       if (t0 >= 10 && t1 <= 19) i = out.findIndex(r => r[0] <= t0 + 1e-6 && r[1] >= t1 - 1e-6 && r[2] === 'home_rest' && r[6] === 'home_rest');
     }
     if (i >= 0) {
-      const r = out[i], A = c.anchors, at = A?.home && A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home';
+      const r = out[i], at = nearStop(c.anchors);
       out.splice(i, 1, [r[0], t0, ...r.slice(2)], [t0, t1, 'errand_shop', at, 1, 0, 'errand_shop'], [t1, r[1], ...r.slice(2)]);
       return tidy(out);
     }
@@ -122,17 +134,15 @@ function night(n, ev) {
 // 12차 비평: 일이 없는 사람(무직, 은퇴, 구직 중)에게도 직장 앵커와 '직장에서 점심'이 있었고(택시 앱이 '직장'을 꽂음),
 //   장보기 43칸이 모두 자기 집을 가리켰다. 직장 앵커를 지우고 그 칸은 집 가까운 역 둘레(1.5 km 안, 역 앞 상가, 단순화)나 집으로,
 //   장보기는 집 가까운 역 둘레 상가로 옮긴다 (실제 가게 하나를 고른 것은 아님, 추정)
-const mll = (a, b) => Math.hypot((a.lat - b.lat) * 111e3, (a.lon - b.lon) * 88.4e3);
 export function roleDay(plan, n) {
   const A = n?.anchors;
   if (!Array.isArray(plan) || !A?.home) return plan;
-  const near = A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : 'home', idle = !n.sim?.wageMan && NO_WORKPLACE.test(n.occupation || '');
+  const near = nearStop(A), idle = !n.sim?.wageMan && NO_WORKPLACE.test(n.occupation || '');
   if (idle) delete A.work;
-  if (!idle && !plan.some(r => r[2] === 'errand_shop' && r[3] === 'home')) return plan;
+  if (!idle && !plan.some(homeShop)) return plan;
   return plan.map(r => {
     if (idle && r[3] === 'work') return r[2] === 'work_focus' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest'] : [r[0], r[1], r[2], MEAL.test(r[2]) ? near : (A.leisure ? 'leisure' : 'home'), ...r.slice(4)];
-    if (r[2] === 'errand_shop' && r[3] === 'home' && near !== 'home') return [r[0], r[1], r[2], near, ...r.slice(4)];
-    return r;
+    return near === 'shelter' ? stationShop(r) : r;
   });
 }
 
@@ -167,7 +177,7 @@ export function varyDay(plan, n) {
   if (out[ci][2] === 'commute_transit') out[ci][3] = 'home'; // 퇴근길은 집으로
   // 저녁: 퇴근 뒤에 오는 행. 앞당겨졌으면 빈 시간은 집에서, 늦어졌으면 겹친 만큼 자른다
   let t = me, ate = false;
-  const A = n?.anchors, nearHome = A?.home && A.shelter && mll(A.home, A.shelter) <= 1500 ? 'shelter' : A?.home ? 'home' : '';
+  const A = n?.anchors, nearHome = A?.home ? nearStop(A) : '';
   for (const r0 of ev) {
     const r = [...r0];
     if (r[1] <= t + .08) continue;
