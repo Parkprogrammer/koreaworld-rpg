@@ -17,7 +17,7 @@ export function tileGeometry(doc,buffer,scene,anchor,national) {
     const local = pos.map((v, i) => v - offset[i % 3]);
     const prim = doc.createPrimitive().setAttribute('POSITION', attr('VEC3', local)).setIndices(attr('SCALAR', idx));
     if (col && group==='road' && detail) {
-      const {color,tags,uv}=streetChannels(part,national);
+      const {color,tags,uv}=streetChannels(part,national,local);
       prim.setAttribute('TEXCOORD_0',attr('VEC2',uv));
       prim.setAttribute('TEXCOORD_1',attr('VEC2',tags));
       prim.setAttribute('COLOR_0',attr(national?'VEC4':'VEC3',color));

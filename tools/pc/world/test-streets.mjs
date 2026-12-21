@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { cutPaint,streetChannels } from './road-surface.mjs';
 import { buildRegion } from './region.mjs';
+import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
+import { checkSamgakji } from '../../../tests/helpers/samgakji.mjs';
 
 const root=new URL('../../../public/',import.meta.url);
 const read=name=>readFileSync(new URL(name,root));
@@ -104,7 +106,62 @@ for (const [i,[code,bits]] of sample.entries()) {
 }
 road.col[0]=-65536;
 assert.throws(()=>streetChannels(road));
+// Check both sides of bit 8 with and without a median or a bus lane.
+const offsets=quad(16,0,1,0,1);
+for (const code of [0,255,256,257,511,512,768,131072,131328,262143]) {
+  offsets.col[0]=-code*.25-.125;
+  const display=offsets.pos.slice();
+  streetChannels(offsets,true,display);
+  assert.equal(display[1],Math.fround((code&256)&&code<512?-.025:0));
+  assert.equal(offsets.pos[1],0);
+  assert.deepEqual(display.slice(3),offsets.pos.slice(3));
+}
+assert.throws(()=>streetChannels(offsets,true,offsets.pos));
 console.log('[PASS] Continuous phases over negative coordinates, both stripe duties, raised pads, web lane codes');
+
+// Inspect the final KWR1 bytes. The raw worker arrays cannot detect
+// lost tags, centimetres versus metres, or paint cut in the converter.
+function checkJunction(bytes,x,z) {
+  const meshes=[];
+  assert.equal(bytes.toString('ascii',0,4),'KWR1');
+  for(let j=0,offset=16;j<bytes.readUInt32LE(12);j++) {
+    const kind=bytes.readUInt32LE(offset),size=bytes.readUInt32LE(offset+4),base=offset+8;
+    offset=base+size;
+    if (kind!==2) continue;
+    assert.equal(bytes.toString('ascii',base,base+4),'KWM1');
+    const n=bytes.readUInt32LE(base+4),m=bytes.readUInt32LE(base+8);
+    assert.equal(bytes.readUInt32LE(base+12),14);
+    assert.equal(size,16+56*n+4*m);
+    const pos=new Float32Array(n*3),idx=new Uint32Array(m);
+    for (let i=0,k=base+16;i<n;i++,k+=56) {
+      pos[i*3]=x*1000+bytes.readFloatLE(k+4)/100;
+      pos[i*3+1]=bytes.readFloatLE(k+8)/100;
+      pos[i*3+2]=z*1000-bytes.readFloatLE(k)/100;
+    }
+    for (let i=0;i<m;i++) idx[i]=bytes.readUInt32LE(base+16+n*56+4*i);
+    const geo=new BufferGeometry();
+    geo.setAttribute('position',new BufferAttribute(pos,3));
+    geo.setIndex(new BufferAttribute(idx,1));
+    const mesh=new Mesh(geo);
+    mesh.userData.base=base+16;
+    meshes.push(mesh);
+  }
+  let probes=0;
+  try {
+    checkSamgakji((east,south)=>{
+      probes++;
+      const ray=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0));
+      return ray.intersectObjects(meshes).map(({object,face:{a}})=>{
+        const at=object.userData.base+56*a;
+        return [bytes.readFloatLE(at+32),Math.round(100*bytes.readFloatLE(at+48))];
+      });
+    });
+  } finally {
+    for (const mesh of meshes) {mesh.geometry.dispose();mesh.material.dispose();}
+  }
+  console.log('[PASS] PC Samgakji arrows, supported stop bars and lane cuts',probes);
+}
+
 if (process.argv.includes('--region')) {
   const folder=mkdtempSync(join(tmpdir(),'koop-lanes-'));
   try {
@@ -113,7 +170,7 @@ if (process.argv.includes('--region')) {
     const flags=process.argv.includes('--sanitize')
       ? ['-O1','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-sanitize-recover=all']:['-O3'];
     execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',bin],{stdio:'inherit'});
-    const tiles=process.argv.includes('--all')?[[-1,-1],[12,7],[183,267],[-2,4],[4,7]]:[[-1,-1]];
+    const tiles=process.argv.includes('--all')?[[-1,-1],[-1,3],[12,7],[183,267],[-2,4],[4,7]]:[[-1,-1]];
     for(const [x,z] of tiles) {
       const inspect=process.argv.includes('--visit');
       const packet=await buildRegion(x,z,folder,inspect);
@@ -123,6 +180,12 @@ if (process.argv.includes('--region')) {
         assert.ok(packet.inputs.includes(path),path);
       if (inspect && x===-1 && z===-1)
         assert.ok(packet.inputs.includes('public/data/seoul-district-boundaries.json'));
+      if (x===-1 && z===3) {
+        if (inspect) for (const path of ['public/structs/road-structs.js','public/structs/road-paint.js',
+          'public/structs/station-paint.js','public/traffic-ext/street-lines.js'])
+          assert.ok(packet.inputs.includes(path),path);
+        checkJunction(readFileSync(join(folder,x+'_'+z+'.kwr')),x,z);
+      }
       execFileSync(bin,[join(folder,x+'_'+z+'.kwr'),String(x),String(z)],{stdio:'inherit'});
     }
   } finally { rmSync(folder,{recursive:true,force:true}); }

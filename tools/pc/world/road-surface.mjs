@@ -6,9 +6,10 @@
 const codeScale=2**22, dashScale=2**24;
 const unit=x=>Math.max(0,Math.min(1,x));
 
-export function streetChannels(part,regional=true) {
+export function streetChannels(part,regional=true,local) {
   const {detail,col}=part,n=detail.length;
   if (col.length!==3*n || part.uv.length!==2*n) throw Error('Invalid road channels');
+  if (local && (local.length!==3*n || local===part.pos)) throw Error('Expected a local road copy');
   const color=new Float32Array(n*(regional?4:3)),tags=new Float32Array(2*n);
   const uv=part.uv.slice();
   for (let i=0;i<n;i++) {
@@ -19,6 +20,10 @@ export function streetChannels(part,regional=true) {
       const code=Math.floor(Math.max(0,-4*r));
       const bits=Math.floor(b+.5);
       if (!(code<2**18 && bits>=0 && bits<dashScale)) throw Error('Unexpected web lane flags');
+      // streamer-shaders.json moves projected vertices when vRdLine.w
+      // exceeds .5. Bit 8 only does this on a road with no bus or median.
+      // Move the display copy. Collision, the DEM and the route stay put.
+      if (local && code>=256 && code<512) local[3*i+1]-=.025;
       red=r<0?-r-code*.25:r;
       blue=red+.012;
       green=red+.006;
