@@ -1,15 +1,16 @@
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
-import {roadMarkings} from './road-markings.js';
-import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {junctionMark,roadMarkings} from './road-markings.js';
+import {setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
 import { fitPavement } from './pavement.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
+import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
-import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
+import { reset as swReset, outside, strip, zebra, fitFootway, refuges, busPlatforms, supportedPlatforms, cornerFace } from './sidewalk-corners.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -101,15 +102,36 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings;
+  let forks, paint, umyeonNorth, crossings, wallPaint, platforms, below;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    below=null;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
-    swReset(B, ways, ch, TB, ht, hd);
+    if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
+    if(ways && nearby && hd?.survey?.raised?.length)hd=fitRaised(hd,nearby);
     forks=hd && ways ? forkEdges(hd,ch) : null;
+    const station=forks?.marks?.station;
+    if(station?.corridor && station.walks && neighbours) {
+      const strips=walkAprons(ways,neighbours,station.walks);
+      if(strips.length)forks.marks.station={...station,aprons:(station.aprons||[]).concat(strips)};
+    }
+    if(station?.edges) {
+      const edges=neighbours && station.edges.filter(p=>walkAprons(ways,neighbours,[p]).length);
+      forks.marks.station={...forks.marks.station,edges};
+    }
+    platforms=ways && hd?.survey?.platforms?.length ? hd : null;
+    if(ways)entrances(ch,ways);
+    swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
-    paint=ways && nearby && !forks?.fitted ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han) : null;
+    paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted,ht) : null;
     f.paint=forks || paint ? (rp,P,r)=>{
+      // Regional underpasses can overlap a complete crossing on the
+      // ground road, including when the two belong to different cells.
+      if(hd && r.f>>6===1) {
+        const start=B.p.length/3,end=start+rp.length*(r.w>16?5:r.w>7?3:2);
+        below??=new Set();
+        for(let j=start;j<end;j++)below.add(j);
+      }
       forks?.add(P,r,B.p.length/3);
       if(r.w>=5)paint?.add(B.p.length/3,rp,r);
       return setPaint(rp,P,r,hd?.paint);
@@ -136,11 +158,14 @@ export function mk(I, b, h) {
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
   f.barriers = (B,...args) => {
-    if (B.jamsu) trimJamsu(B.p,B.jamsu);
+    wallPaint=B.jamsu && trimJamsu(B.p,B.jamsu);
     if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
+    if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
+    if(platforms)busPlatforms(platforms);
+    for(const strip of forks?.marks?.station?.aprons||[])junctionSurface(B,strip,ranges);
     forks?.reserve?.(B);
-    f.paint=null;
+    platforms=f.paint=null;
     deckStart=B.p.length/3;
   };
   // Replace the transfer list entries along with the painted arrays.
@@ -155,16 +180,37 @@ export function mk(I, b, h) {
     }
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
+    if(forks?.marks?.station?.verge)fitFootway(road);
     if(crossings) fitCrossings(road,deckStart,crossings);
-    const marks=paint ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    let marks=paint && !forks?.fitted ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    // A surveyed median replaces the automatic lane fit, never the
+    // municipal junction markings for the rest of the tile.
+    if(forks?.fitted && marks?.city)marks={...marks,guides:marks.city.filter(junctionMark)};
+    if(marks?.station?.bus && marks.guides?.length)
+      marks={...marks,guides:marks.guides.concat(marks.station.bus.map(row=>[...row,52]))};
+    // Roads can extend past the ownership halo. Keep any outlying stop
+    // bars clipped to this mesh, without changing the traffic query.
+    if(marks?.border?.length) {
+      const bars=marks.border.filter(a=>a.length===4);
+      if(bars.length)marks={...marks,stops:marks.stops.concat(bars)};
+    }
     const end=road.detail?.length;
     const cell=tiles?.[0]?.cell;
     I.observePavement?.(road,ranges,ht,0,end,tiles);
     const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
-    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source);
-    paint?.clear(road,deckStart,end);
+    if(forks?.diagonals && marks?.crossings?.length)
+      marks={...marks,diagonals:forks.diagonals,cornerFace};
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below);
+    if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
+    // Fitted roads have their own lane material and clearance. Resolve
+    // untouched one-way pairs only after the fit has claimed its rows.
+    if(forks?.fitted)paint?.finish(road);
+    if(wallPaint)for(const [i,t] of wallPaint) {
+      const u=road.uv;
+      u[i]+=(u[i]-u[i-2])*t/(1-t);
+    }
     surface?.refresh();
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
@@ -173,7 +219,7 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.sw = strip; f.zx = zebra; f.deck = deckPaint;
+  f.outside = outside; f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   const profiles=I.deckProfiles??grades;
   f.h = (P,Y,r,crossing) => {
     // The offline solver must preserve existing local tie-ins and their
@@ -189,6 +235,49 @@ export function mk(I, b, h) {
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
+}
+
+// Crossing polygons can straddle a road ownership cut. A municipal pair
+// needs pavement from both tiles to pass the three height/span checks.
+// Reuse only the part of the adjacent ground segment under the crossing.
+// Require its actual junction and tangent, also when the tile is rebuilt.
+function walkAprons(ways,neighbours,walks) {
+  const out=[];
+  for(const [x,z,u,v,half,h,,median] of walks)if(median!=null)for(const r of ways) {
+    if(!r.o || r.t || r.f>10 || r.w<9 || r.c<1 || r.c>3 || r.pts.length<2)continue;
+    for(const end of [false,true]) {
+      const [a,b]=r.pts.at(end?-1:0),[c,d]=r.pts.at(end?-2:1);
+      const t=(a-x)*u+(b-z)*v,s=(b-z)*u-(a-x)*v;
+      if(abs(t)>2*h+.6 || abs(s)>half || abs(s)<r.w*.25)continue;
+      const [U,V]=dir([c,d],[a,b]);
+      if(abs(U*u+V*v)<.99)continue;
+      for(const [A,B,C,D,w,dx,dz,L] of neighbours(a,b)) {
+        if(abs(2*w-r.w)>.6 || (end?A:C)!==a || (end?B:D)!==b)continue;
+        const X=end?dx:-dx,Z=end?dz:-dz;
+        if(X*U+Z*V<.997)continue;
+        const l=2*h+.5-t*(X*u+Z*v)+w*abs(X*v-Z*u);
+        if(l<.2 || l>L)continue;
+        out.push([a-.4*X,b-.4*Z,a+l*X,b+l*Z,2*w]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+// Ground only, just under the through ribbons, like a kerb fillet.
+// Match their grade. A low junction channel suppresses synthetic paint
+// while letting the surveyed dots and crossings use the actual surface.
+function junctionSurface(B,[x,z,X,Z,w],ranges) {
+  const length=hypot(X-x,Z-z),n=Math.ceil(length/2.5),u=(X-x)/length,v=(Z-z)/length;
+  const dy=TB[5][1]-.008,shade=[TB[4][1][0]**2.2,0,0],code=Math.round(w*5)*16;
+  const start=B.p.length/3;
+  ranges.push(start,start+(n+1)*5,dy);
+  for(let i=0;i<=n;i++)for(let j=0;j<=4;j++) {
+    const s=length*i/n,t=(.5-j*.25)*w,a=x+u*s-v*t,b=z+v*s+u*t;
+    const k=B.v(a,ht(a,b)+dy,b,0,1,0,shade,code,t*.2,s*.2);
+    if(i && j)B.q(k-6,k-5,k,k-1);
+  }
 }
 
 // 한강대교(양녕로, layer 2) 아래의 노량대교 3개 고가. OSM 228476234,
@@ -618,13 +707,22 @@ function trimMojeon(p) {
 // past each end. Interpolate along the same row to keep the road grade.
 function trimJamsu(p,rows) {
   const [ux,uz,L]=dir([1864.8,6372.3],[1887.2,6430.1]);
+  const taper=[];
   for (const [start,n,stride] of rows) for (let k=1;k<=n;k++) {
     const i=start+k*stride-3, x=p[i]-1864.8, z=p[i+2]-6372.3;
     const s=ux*x+uz*z, d=3.88-(ux*z-uz*x);
-    if (s< -4 || s>L+4 || d<=0) continue;
+    if (s< -4 || s>L+16 || d<=0) continue;
     const t=d/(ux*(p[i-1]-p[i+2])-uz*(p[i-3]-p[i]));
+    // The wall ends abruptly. Ease only the paint back to the full
+    // carriageway over 12 m, keeping the entire paved shoulder.
+    if(s>L+4) {
+      const q=(s-L-4)/12;
+      if(t>0 && t<.65)taper.push([i/3*2,t*(1-q*q*(3-2*q))]);
+      continue;
+    }
     if (t>0 && t<1) for (let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
   }
+  return taper;
 }
 
 // 우면산터널. 새 북쪽 램프의 두 축은 약 8.5 m 떨어져 있다.

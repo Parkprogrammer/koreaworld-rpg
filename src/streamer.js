@@ -1003,7 +1003,7 @@ export class ChunkCollider {
       const pad = wall ? 2.8 : .05;
       for (let ix = Mf((Mn(P[a], P[b], P[c]) - pad) / RCELL), x1 = Mf((Mx(P[a], P[b], P[c]) + pad) / RCELL); ix <= x1; ix++)
         for (let iz = Mf((Mn(P[a + 2], P[b + 2], P[c + 2]) - pad) / RCELL), z1 = Mf((Mx(P[a + 2], P[b + 2], P[c + 2]) + pad) / RCELL); iz <= z1; iz++) {
-          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, s: [], w: [] }).get(ck);
+          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv:pk.uv, s: [], w: [] }).get(ck);
           if (surf) cl.s.push(a, b, c); else cl.w.push(P[e[0]], P[e[0] + 2], P[e[1]], P[e[1] + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
         }
     }
@@ -1075,6 +1075,18 @@ export class ChunkCollider {
     }
     return runs;
   }
+  // A kerb link can touch four cells at a corner. Reuse the loaded
+  // triangles and the same walkable ranges as sidewalkAt.
+  walkCells(x,z,X,Z) {
+    const result=[];
+    for(let i=Mf(Mn(x,X)/RCELL);i<=Mf(Mx(x,X)/RCELL);i++)
+      for(let j=Mf(Mn(z,Z)/RCELL);j<=Mf(Mx(z,Z)/RCELL);j++)
+        for(const cl of this._rc((i+.5)*RCELL,(j+.5)*RCELL)) {
+          cl.walk??=this._walkRuns(cl);
+          if(cl.walk.length)result.push(cl);
+        }
+    return result;
+  }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;
     if (maxD <= 2) {
@@ -1127,14 +1139,17 @@ export class ChunkCollider {
   // At the mouth of a lane both the shared alley and a wide carriageway
   // may cover the same point. Use the actual surface, including overhangs.
   // A raised pavement wins. A flat alley decal or a zebra does not.
-  inTrafficLane(x, z, level) {
+  // A raised island over asphalt is walkable but a poor place to
+  // generate a row of trees. Planting can request the underlying lane.
+  inTrafficLane(x, z, level, underWalk = false) {
     let road = -Infinity, walk = -Infinity;
     for (const { p, s, d } of this._rc(x,z)) if (d) {
       for (let i = 0; i < s.length; i += 3) {
         const a = s[i], detail = d[a/3];
-        if (detail !== 1 && detail < 10) continue;
+        if (detail < 10 && (underWalk || detail !== 1)) continue;
         const y = triHitY(p,a,s[i+1],s[i+2],x,z);
         if (!(Ma(y-level) <= 1.4)) continue;
+        if (underWalk) return true;
         if (detail === 1) walk = Mx(walk,y);
         else road = Mx(road,y);
       }
@@ -1620,6 +1635,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!roads.length) { bvJob = null; applyBv([], px, pz); return; }
     const args = ({
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
+      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median),
       treeClear: treeClearC, landmarks: lmEx, inLandmark: inHeroLandmarkExclusion,
       zones: zPolys, pointInPoly, avoid: bvAv,
       // 서울시 가로수 격자는 서울 청크에서만. 전국 청크는 자료가 없어 건물 25동 넘는(시가지) 청크의 간선 양쪽에 추정 배치(-1), 들판 국도는 비움
