@@ -122,6 +122,8 @@ const shared = new Map(Object.entries({
   'scripts/fit-crossing-arms.mjs': ['road-paint','hd-zebra-clearance','traffic-smooth'],
   'scripts/fit-median-routes.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
   'scripts/lib/teheran.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'scripts/lib/yeouinaru.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
+  'data/roads/yeouinaru-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/teheran-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'tests/helpers/teheran.mjs': ['road-paint'],
   'scripts/fit-station-crossings.mjs': ['road-paint','parking-crossings','npc-seoul-crossing'],
@@ -158,8 +160,9 @@ const owners = [
   // Inputs read indirectly by generators, or assembled from tile coordinates.
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
-  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin']],
-  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections']],
+  // Promoted props read roads, buildings and ground under each footprint via the manifest.
+  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets']],
+  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections', 'promote-local-assets']],
   [/^(?:public\/chunks\/terrain_overview\.bin|data\/osm-school-fields\.json)$/, ['regress-playgrounds']],
   [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
   [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
@@ -180,6 +183,7 @@ const owners = [
   [/^(?:tools\/pc\/world\/(?:scene-source|scenes|test-scenes|layers|frame)\.mjs|apps\/unreal\/(?:BuildTools\/scenes\.cpp|Source\/KOOPWorld\/Public\/Koop(?:Scene|Layers)\.h))$/, ['pc-scenes']],
   [/^(?:src\/(?:props\/(?:bus-stops|streetlights)|sign-glyphs)\.js|public\/(?:props-ext\/bus-boards|app-ext\/guide-signs)\.js|tools\/pc\/world\/(?:check-street|street(?:-source)?|lamps|shelter(?:-paint)?|stop-letters|test-stops|scene-source|scenes|layers|frame|link)\.mjs|apps\/unreal\/(?:BuildTools\/stops\.cpp|Source\/KOOPWorld\/(?:Public\/Koop(?:Street|Layers|Scene)\.h|KoopLive\.cpp)))$/, ['pc-stops']],
   [/^public\/app-ext\/north-skaters\.js$/, ['pc-world']],
+  [/^(?:public\/(?:avatar\/(?:avatar|collection|outfit-batch)\.js|avatar-assets\/)|tools\/pc\/world\/(?:atelier|collar|fabric|fitting|hood|portrait|wear)\.mjs$)/, ['pc-tailoring']],
   [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
