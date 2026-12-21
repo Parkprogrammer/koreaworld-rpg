@@ -42,8 +42,8 @@ const towers=[{
 
 export async function classic500() {
   const {uv,png}=classicSkin();
-  const {face,strip,block,roof,finish}=retailMesh(classicSite.id,0,0,{
-    unitsPerMetre:180,roughness:.28,metallic:.19,receiveShadow:true,
+  const {face,strip,roof,finish}=retailMesh(classicSite.id,0,0,{
+    unitsPerMetre:180,meshopt:false,roughness:.28,metallic:.19,receiveShadow:true,
   });
   const coll=[],far=[[-29,27,-42,44,5,deck,cladding]],walls=[5];
   const sides=plan=>plan.map((p,i)=>strip(p,plan[(i+1)%plan.length]));
@@ -52,23 +52,13 @@ export async function classic500() {
   }
   function helipad(x,z,y,h,lift){
     const l=x-10.56,r=x+10.56,n=z-10.56,s=z+10.56;
-    block(l+1,r-1,n+1,s-1,y,h-.5,steel);
-    block(l,r,n,s,h-.5,h,ivory,0x8b8e8a);
-    // The square slabs project past the re-entrant facade corners.
+    // Both decks share a continuous edge. The paint is flush with the slab.
+    for(const edge of sides(box(l+1,r-1,n+1,s-1)))
+      edge.surface(0,edge.length,y,h-.5,0,steel);
     face([[l,h-.5,n],[r,h-.5,n],[r,h-.5,s],[l,h-.5,s]],steel);
+    face([[l,h,n],[l,h,s],[r,h,s],[r,h,n]],uv('pad'+lift));
     solid(box(l,r,n,s),y,h,lift);
-    const paint=(a,b,c,d)=>roof(box(x+a,x+b,z+c,z+d),h+.019,white);
-    paint(-2.33,-1.46,-2.9,2.9);
-    paint(1.46,2.33,-2.9,2.9);
-    paint(-1.46,1.46,-.41,.41);
-    const radius=lift?5.24:4.56;
-    const p=(i,r)=>[x+r*Math.cos(Math.PI*i/16),h+.019,z+r*Math.sin(Math.PI*i/16)];
-    for(let i=0;i<32;i++)
-      face([p(i,radius),p(i+1,radius),p(i+1,radius+.36),p(i,radius+.36)],white);
-    for(const wall of sides(box(l,r,n,s))){
-      wall.cap(.32,wall.length-.32,h+.019,-.53,-.32,white);
-      wall.surface(0,wall.length,h-.41,h-.22,.012,ink);
-    }
+    for(const wall of sides(box(l,r,n,s)))wall.surface(0,wall.length,h-.5,h,0,uv('edge'));
   }
 
   function tower({plan,h,core,slot,fins,tips,far:boxes,plant},lift){
@@ -87,12 +77,10 @@ export async function classic500() {
       if(fins.includes(i)){
         // Each fin meets the solid podium. Leave out the buried bottom cap.
         const endY=tip(i)-.42;
-        surface(-.05,.32,deck,endY,.31,ink);
+        surface(-.05,.32,deck,endY,.31,uv('spine'));
         cap(-.05,.32,endY,-.05,.31,steel);
         end(-.05,deck,endY,-.05,.31,ink);
         end(.32,deck,endY,.31,-.05,ink);
-        surface(.29,.41,deck,top,.025,bright);
-        surface(0,w,deck+.25,deck+.56,.033,steel);
       }
       const aY=tip(i),bY=tip(i+1);
       face([p(0,top),p(0,aY),p(w,bY),p(w,top)],uv('crown'));
@@ -106,13 +94,12 @@ export async function classic500() {
     roof(plan,y,0x808686);
     solid(plan,deck-.03,y,lift);
     const [l,r,n,s]=plant;
-    block(l,r,n,s,y,y+2.78,steel,bright);
-    solid(box(l,r,n,s),y,y+2.78,lift);
-    for(const q of sides(box(l,r,n,s)))q.surface(.15,q.length-.15,y+.24,y+2.55,.03,uv('slot',0,.83,.1,0));
-    for(let j=0;j<4;j++){
-      const m=l+.84+j*(r-l-1.55)/4;
-      roof(box(m,m+1.11,n+.61,s-.57),y+2.804,ink);
-    }
+    // Stamp the vents onto the plant room to avoid a second layer of
+    // almost coplanar, opaque faces on its sides and lid.
+    const room=box(l,r,n,s);
+    solid(room,y,y+2.78,lift);
+    for(const q of sides(room))q.surface(0,q.length,y,y+2.78,0,uv('vent'));
+    face([0,3,2,1].map(i=>[room[i][0],y+2.78,room[i][1]]),uv('plant'));
     helipad(x,z,y,h,lift);
     for(const b of boxes){
       far.push([...b,deck-.03,y,0x4c657c]); walls.push(-14);
@@ -127,10 +114,6 @@ export async function classic500() {
     const wall=strip([x,z-w/2],[x,z+w/2]);
     const {surface,extrusion:rib,cap}=wall;
     surface(0,w,0,12.4,0,uv('lobby'));
-    for(const a of [0,1.62,3.03,4.45,5.87,7.28,8.9]){
-      if(lift && !a)continue;
-      surface(a-.049,a+.049,0,12.4,.038,bright);
-    }
     for(const a of [1.62,4.45]){
       surface(a+.05,a+2.78,.1,3.35,glass,uv('door'));
       surface(a+1.38,a+1.46,.1,3.35,.18,steel);
@@ -143,7 +126,6 @@ export async function classic500() {
     surface(w-1.45,w-.89,3.65,4.355,2.83,uv(lift?'B':'A',1,0));
     surface(.43,w-.45,3.56,4.36,2.806,ink);
     surface(w-1.64,w-1.6,3.65,4.32,2.835,ivory);
-    for(let j=0;j<=3;j++)surface(0,w,6.1+j*2,6.21+j*2,.057,bright);
     solid(box(x-.62,x+glass,z-w/2,z+w/2),0,12.4,lift);
     solid(box(x,x+2.8,z-w/2,z+w/2),4.04,4.36,lift);
   }
@@ -154,6 +136,7 @@ export async function classic500() {
       [22.8,9.11],[22.8,12.81],[29.52,12.81],[29.31,46.42],[-12.66,46.72],
       [-12.66,44.15],[-19.88,44.15],[-29.49,41.8],[-29.1,26.5],[-29.01,6.5],
       [-28.98,-9.25],[-28.9,-22.7]];
+    streetGlazing(classicSite,plan,{strip,face,uv});
     roof(plan,deck,0x968d7d);
     // The 25 m outdoor pool runs across the shared level between the wings.
     // Keep the deck walkable. The water is surface art only.
@@ -210,7 +193,6 @@ export async function classic500() {
   }
   podium();
   towers.forEach(tower);
-  streetGlazing(classicSite,strip,uv,false);
   const asset=await finish(await png());
   return {asset,coll,far,walls};
 }

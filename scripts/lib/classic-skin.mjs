@@ -11,7 +11,7 @@ const glyphs={
   5:[31,16,16,30,1,1,30], 0:[14,17,17,17,17,17,14],
 };
 export function classicSkin() {
-  const {cell,uv,png}=displayAtlas(320,764);
+  const {cell,uv,png}=displayAtlas(320,916);
   const north=[[161,196,210],[145,183,204],[121,163,185],[92,136,155],[78,119,143],[60,97,119]];
   const lamp=[[232,191,126],[235,215,169],[167,191,209],[135,114,84],[184,143,95]];
   cell('suite',0,0,196,364,(u,v,i,j)=>{
@@ -93,9 +93,12 @@ export function classicSkin() {
     return [seam?[195,184,161]:j%12<6?[223,209,185]:[217,199,174],
       j>76?[144,91,46]:j>46?[78,51,28]:[36,24,17]];
   });
-  // The lobby mullions already have depth. A second grid baked into the
-  // panes would cross them whenever the door spacing changes.
-  cell('lobby',148,512,76,100,(_u,v,i,j)=>{
+  // The fixed transoms sit flush against the glass. The sliding doors,
+  // canopy, handles and signs remain separate surfaces in front of them.
+  cell('lobby',148,512,76,100,(u,v,i,j)=>{
+    const x=u*8.9,y=(1-v)*12.4;
+    if([0,1.62,3.03,4.45,5.87,7.28,8.9].some(p=>Math.abs(x-p)<.067)||
+      y>6 && (y-6.04)%2<.15)return [silver,[47,43,39]];
     const reflect=i<34?j<29+i*.33:j<60-i*.4;
     return [reflect?[94,135,159]:j<72?[59,93,117]:[38,61,75],
       j<49?[86,70,54]:j<78?[210,170,95]:[114,87,52]];
@@ -115,5 +118,23 @@ export function classicSkin() {
     return [c,[12,47,65]];
   });
   windowDisplays(cell,668,false);
+  // Paint the 21.12 m pad at full size rather than stacking faces over
+  // its surface. The two circles are different sizes in the aerial views.
+  cell('spine',268,668,20,32,(u)=>[u>.79?silver:ink,off]);
+  cell('plant',256,700,64,64,(u,v,i)=>[
+    v>.06&&v<.94&&i%15>=5&&i%15<12?ink:silver,off,
+  ]);
+  cell('vent',288,668,32,32,(u,v,i)=>[
+    u<.045||u>.955||v<.085||v>.92?silver:i%3===0?[85,97,106]:ink,off,
+  ]);
+  cell('edge',256,668,12,30,(_u,v)=>[v>.44&&v<.82?ink:silver,off]);
+  for(const k of [0,1])cell('pad'+k,k*152,764,152,152,(u,v)=>{
+    const x=Math.abs(u-.5)*21.12,z=Math.abs(v-.5)*21.12;
+    const r=k?5.42:4.74;
+    const h=x<2.35 && (x>1.46 && z<2.93 || z<.41);
+    const border=Math.max(x,z);
+    const mark=h || Math.abs(r-Math.hypot(x,z))<.18 || border>10.03 && border<10.24;
+    return [mark?[240,241,233]:[139,142,138],off];
+  });
   return {uv,png};
 }

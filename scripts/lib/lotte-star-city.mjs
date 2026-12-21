@@ -1,6 +1,7 @@
 // The department store and its lower covered mall on the station side.
 // The public street footprint and its shop/road identities stay with the worker.
 // See contributions/assets/lotte-star-city.json for references and estimates.
+import { Vector3 } from 'three';
 import { retailMesh } from './myeong-retail.mjs';
 import { streetGlazing } from './star-city-frontage.mjs';
 import { storeSkin } from './star-city-skin.mjs';
@@ -33,7 +34,7 @@ const box=(l,r,n,s)=>[[l,n],[r,n],[r,s],[l,s]];
 export async function lotteStarCity(){
   const {uv,png}=storeSkin();
   const {face,strip,block,roof,finish}=retailMesh(store.id,0,0,{
-    roughness:.38,metallic:.16,receiveShadow:true,
+    meshopt:false,roughness:.38,metallic:.16,receiveShadow:true,
   });
   const coll=[],far=[],walls=[];
   const sides=pts=>pts.map((p,i)=>strip(p,pts[(i+1)%pts.length]));
@@ -255,39 +256,39 @@ export async function lotteStarCity(){
   }
 
   function tree(x,z,y,i){
-    // Two irregular rings and a pitched crown. Trees sit inside planters,
-    // set back far enough to leave a clear perimeter path and a central court.
+    // A short trunk branches into three overlapping clusters around a
+    // taller crown. The crown colours and normals are continuous across
+    // each ring. The compact shared vertices also help at walking distance.
     const r=1.79+.18*(i%4),h=4.87+.35*(i%6);
     block(x-.13,x+.13,z-.13,z+.13,y,y+h*.59,dark);
-    const crown=[x+.24*Math.cos(i),y+h,z+.22*Math.sin(i)];
-    const point=(a,b,c)=>[x+b*Math.cos(a),y+c,z+b*Math.sin(a)];
-    const ring=(j,t)=>{
-      const a=(j%7)*Math.PI*2/7+.57*i+t*.14;
-      return point(a,r*(t?.87:1)+.23*Math.cos(13*a),
-        h*(t?.76:.36)+.18*Math.sin(9*a));
-    };
-    const greens=[0x496e37,0x5e8039,0x435f2e,0x6b823d,0x527337];
-    for(let j=0;j<7;j++){
-      const p=ring(j,0),q=ring(j+1,0),u=ring(j,1),v=ring(j+1,1);
-      face([p,q,[x,y+h*.27,z]],leaf);
-      face([p,u,v,q],greens[(i+j)%5]);
-      face([u,crown,v],greens[(j*3+i*4)%5]);
-    }
-    // Offset lower branches break up the silhouette above the louvres.
-    for(let n=0;n<2;n++){
-      const a=2.11*i+n*2.55,dx=.72*r*Math.cos(a),dz=.72*r*Math.sin(a);
-      const center=[x+dx,y+h*(.53+n*.147),z+dz];
-      const tip=[center[0]-.19,center[1]+r*.83,center[2]+.12];
-      const base=[center[0],center[1]-r*.71,center[2]];
-      const edge=j=>{
-        const f=(j%6)*Math.PI/3+a;
-        return [center[0]+r*.68*Math.cos(f),center[1]+.26*Math.cos(f*2),center[2]+r*.73*Math.sin(f)];
+    const greens=[0x2d4925,0x38552d,0x416332,0x55743b,0x5c813f,0x77964a,0x88a554];
+    function cluster(cx,cy,cz,radius,rise,n,rows,seed){
+      const point=(j,k)=>{
+        const a=seed+(j%n)*Math.PI*2/n+k*.28;
+        const t=k/(rows+1);
+        const sample=Math.sin(a*13+k*7);
+        const w=radius*Math.sin(Math.PI*t)*(.97+sample*.21);
+        return [cx+w*Math.cos(a),cy+rise*(2*t-1+.14*Math.cos(9*a)),cz+w*Math.sin(a)];
       };
-      for(let j=0;j<6;j++){
-        const p=edge(j),q=edge(j+1);
-        face([p,tip,q],greens[(i*3+j+4*n)%5]);
-        face([q,base,p],leaf);
+      const shade=(u,v,w)=>{
+        const dx=u-cx,dz=w-cz,dy=(v-cy)/rise;
+        const noise=Math.sin(13*u+9*w+5*v);
+        const tone=Math.min(6,Math.max(0,Math.round(3+dy*2+noise*1.5)));
+        const normal=new Vector3(dx/radius,dy+.13,dz/radius).normalize();
+        return {color:greens[tone],normal};
+      };
+      const tip=[cx+.09,cy+rise,cz-.12],root=[cx,cy-rise,cz];
+      for(let j=0;j<n;j++){
+        face([point(j,1),point(j+1,1),root],shade);
+        for(let k=1;k<rows;k++)
+          face([point(j,k),point(j,k+1),point(j+1,k+1),point(j+1,k)],shade);
+        face([point(j,rows),tip,point(j+1,rows)],shade);
       }
+    }
+    cluster(x,y+h*.64,z,r,h*.36,8,3,.53*i);
+    for(let j=0;j<3;j++){
+      const a=2.11*i+j*2.18;
+      cluster(x+.69*r*Math.cos(a),y+h*(.5+j*.097),z+.72*r*Math.sin(a),r*.71,h*.21,6,2,a);
     }
   }
 
@@ -352,7 +353,7 @@ export async function lotteStarCity(){
   hall();
   arcade();
   gardenRoof();
-  streetGlazing(store,strip,uv,true);
+  streetGlazing(store,base,{strip,face,uv});
   const asset=await finish(await png());
   return {asset,coll,far,walls};
 }
