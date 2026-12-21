@@ -412,7 +412,8 @@ function figure(g,style,seated,sport) {
   const jeans=[0x253345,0x495c71,0x36414c,0x968573,0x25354b,0x405572][style];
   const hair=[0x2d221e,0x402a22,0x201e1c,0x221c1a,0x30251e,0x362a26][style];
   const long=style%2===1, scale=long?.89:1;
-  const hips=seated?.155:.885, lean=seated?[.075,.028,.12,-.028,.065,.03][style]:style===3?.125:.025;
+  const chair=seated==='chair';
+  const hips=chair?.627:seated?.155:.885, lean=seated?[.075,.028,.12,-.028,.065,.03][style]:style===3?.125:.025;
   const shoulder=hips+.495, head=hips+.693;
   const phase=style*1.42, tag=[1,phase],still=[0,phase];
   const forward=h=>lean*Math.max(0,Math.min(1,(h-hips)/.5));
@@ -505,9 +506,9 @@ function figure(g,style,seated,sport) {
   if(sport)return;
   for(const s of [-1,1]) {
     const hip=[s*.085,hips,.006];
-    const bent=seated && style%3===1 && s===1;
-    const knee=seated?[s*(bent?.13:.273),bent?.45:.165,.29]:[s*.113,.49,s*.068+.025];
-    const ankle=seated?[s*(bent?.135:-.048),.091,.41+s*.052]:[s*.154,.087,s*.116];
+    const bent=seated && !chair && style%3===1 && s===1;
+    const knee=chair?[s*.105,.49,.407]:seated?[s*(bent?.13:.273),bent?.45:.165,.29]:[s*.113,.49,s*.068+.025];
+    const ankle=chair?[s*.104,.084,.439]:seated?[s*(bent?.135:-.048),.091,.41+s*.052]:[s*.154,.087,s*.116];
     const mid=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
     const shorts=!seated && style!==1;
     capsule(hip,knee,.098,.077,jeans,still,10);
@@ -527,9 +528,9 @@ function figure(g,style,seated,sport) {
     profile([[u,.012,v+.04,.056,.116],[u,.018,v+.04,.064,.125],[u,.037,v+.04,.064,.125]],0xb5b3ad,still,10);
     for(let j=0;j<3;j++) capsule([u-.03,.099-j*.008,v+.034+j*.019],[u+.03,.099-j*.008,v+.034+j*.019],.004,.004,0xf8f8f2,still,4);
     const joint=p(s*.177*scale,shoulder-.045);
-    const elbow=p(s*.23*scale,hips+.218,seated?.105:.008);
+    const elbow=p(s*.23*scale,hips+.218,chair?.141:seated?.105:.008);
     const raised=(style===0||style===3)&&s===1;
-    const wrist=raised?p(s*.14,hips+.39,.265):seated?p(bent?s*.215:s*.174,hips+(bent?.35:.11),bent?.194:.273)
+    const wrist=chair?p(s*.171,hips+.303,.357):raised?p(s*.14,hips+.39,.265):seated?p(bent?s*.215:s*.174,hips+(bent?.35:.11),bent?.194:.273)
       :p(s*.208,hips-.025,.102+style*.022);
     const cuff=mid(joint,elbow,long?.57:.81);
     oval(joint,.077,.078,.083,shirt,tag,8);

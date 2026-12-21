@@ -1,4 +1,4 @@
-import {createRide} from './cruise-ride.js';
+import {createRide,rows,seats} from './cruise-ride.js';
 // Yeouido, OpenStreetMap contributors (ODbL) ways 394095873, 394095887,
 // 851459961. Terminal numbers follow https://ileadon.com/About/TerminalInfo.aspx
 // Dimensions, local sightseeing circuit and departure intervals are estimates.
@@ -231,6 +231,148 @@ function terminal(g,k,tools){
   letters('TERMINAL',x,b+1.74,v+.137,.462);
 }
 
+// Window dining and a bow performance area inspired by E Cruise coverage
+// (mk.co.kr/news/culture/11275867). Layout and finishes fit this game hull.
+function salon(g,tools){
+  const {box,rod,oval}=detail(g,tools);
+  const plum=0x6f2033,gold=0xd9a454,walnut=0x74432f;
+  // Flush timber stage and pleated acoustic curtain.
+  box(9.74,1.776,0,3.32,.212,5.6,walnut);
+  for(let j=-13;j<=13;j++)box(9.72,1.897,j*.201,3.26,.03,.196,j%3?0xad774e:0xb98254);
+  box(8.063,1.843,0,.04,.06,5.63,gold);
+  for(let j=-18;j<=18;j++){
+    const z=j*.149;
+    rod([10.91+.046*cos(j*2),1.89,z],[10.89,4.58,z],.116,j%3?plum:0x912d3e,10);
+  }
+  box(10.7,3.55,0,.107,1.286,3.55,navy);
+  for(const s of [-1,1])box(10.629,3.55+s*.596,0,.06,.039,3.48,gold);
+  // Lit waveform inset and brass trim.
+  for(let j=-19;j<=19;j++){
+    const h=.08+.77*Math.abs(sin(j*.49)*cos(j*.181));
+    box(10.619,3.56,j*.08,.033,h,.037,j%3?gold:white);
+  }
+  for(const s of [-1,1]){
+    const z=2.28*s;
+    box(8.86,2.514,z,.693,1.19,.724,black);
+    for(const h of [2.29,2.84]){
+      rod([8.49,h,z],[8.52,h,z],.208,metal,18);
+      oval([8.48,h,z],.046,.184,.184,navy,[0,0],18);
+    }
+    rod([8.33,1.91,z*.71],[8.33,4.49,z*.71],.035,brass);
+  }
+  rod([8.32,4.46,-2.72],[8.32,4.46,2.72],.061,black);
+  for(let j=-4;j<=4;j++){
+    const z=j*.54;
+    rod([8.32,4.45,z],[8.49,4.21,z],.107,black);
+    oval([8.49,4.204,z],.104,.061,.103,j%2?0xffdea3:0x75c4f5);
+  }
+  // Keyboard with X stand, stool, boom mic and music stand.
+  box(9.21,2.78,-.65,.476,.119,1.53,black);
+  for(const s of [-1,1])rod([9.2,1.92,-.65+s*.63],[9.2,2.73,-.65-s*.63],.039,black);
+  for(let j=0;j<35;j++){
+    const z=-1.35+j*.041;
+    box(9.29,2.854,z,.236,.028,.039,white);
+    if(![2,6].includes(j%7))box(9.23,2.882,z+.02,.113,.033,.021,black);
+  }
+  box(9.86,2.43,-.65,.415,.107,.65,black);
+  rod([9.86,1.91,-.65],[9.86,2.43,-.65],.056,black);
+  rod([8.62,1.92,.33],[8.62,3.34,.33],.02,black);
+  rod([8.62,3.29,.33],[8.91,3.42,.34],.025,metal);
+  oval([8.94,3.43,.34],.083,.05,.05,black);
+  box(9.28,3.09,1.02,.06,.41,.56,navy);
+  rod([9.28,1.91,1.02],[9.28,3,1.02],.032,black);
+  // Snack kiosk facing the aisle, open shelves, bottles and register.
+  box(3.2,2.83,3.21,2.61,2.31,.2,walnut);
+  for(let j=0;j<3;j++){
+    const y=2.74+j*.394;
+    box(3.2,y,3.01,2.6,.054,.42,brass);
+    for(let i=0;i<14;i++){
+      const x=2.09+i*.167,c=[0xb73d32,0x488c76,0xe4a23d,0x4f88b1][(j+Math.floor(i/4))%4];
+      rod([x,y+.03,2.91],[x,y+.242,2.91],.06,c);
+      rod([x,y+.106,2.91],[x,y+.172,2.91],.062,white);
+      rod([x,y+.242,2.91],[x,y+.285,2.91],.031,metal);
+    }
+  }
+  box(3.2,2.14,1.76,2.59,.94,.74,walnut);
+  for(let i=0;i<21;i++)box(2+i*.12,2.14,1.37,.071,.904,.052,wood);
+  box(3.2,2.65,1.76,2.73,.09,.91,white);
+  box(3.98,2.87,1.65,.5,.37,.114,navy);
+  box(3.98,2.89,1.581,.432,.253,.021,0x81aeb8);
+  box(3.2,4.051,2.11,2.83,.382,1.95,teal);
+  box(3.2,3.861,1.129,2.83,.032,.064,gold);
+  detail(g,tools).letters('CAFE',3.2,4.063,1.111,.251,white,-1);
+  for(let i=0;i<6;i++)box(2.21+i*.176,2.83,1.59,.159,.274,.163,i%2?gold:orange);
+  // Cove lighting, ceiling strips and pendant lamps above window tables.
+  for(const s of [-1,1]){
+    box(-1.23,4.42,s*3.24,22,.066,.073,0xffde99);
+    for(const u of rows){
+      if(s===1&&u===3.2)continue;
+      const z=s*2.11;
+      rod([u,4.57,z],[u,3.94,z],.016,brass);
+      tools.tube(g,[u,3.88,z],[u,4.04,z],.215,.072,gold,[0,0],16);
+      oval([u,3.857,z],.126,.123,.126,0xffeaba,[0,0],12);
+      for(const sign of [-1,1]){
+        const x=u+sign*.262;
+        for(const d of [-.214,.208])box(x,2.509,z+d,.266,.015,.022,metal);
+        oval([x,2.536,z],.123,.028,.135,sign<0?0xd19349:0x76a350);
+        box(u+sign*.887,2.61,z,.193,.098,1.334,0xa8865c);
+      }
+      rod([u,2.502,z-.234],[u,2.684,z-.234],.05,teal);
+      for(let j=-1;j<=1;j++){
+        const tip=[u+j*.084,2.82+cos(j*2)*.064,z-.234];
+        rod([u,2.666,z-.234],tip,.008,0x538045);
+        oval(tip,.044,.033,.044,j?white:orange);
+      }
+    }
+  }
+}
+
+function passengers(g,tools){
+  let style=0;
+  for(const seat of seats.filter(q=>q.occupied)){
+    const {x,z,yaw,area}=seat;
+    const transform=([u,h,v])=>[x+u*cos(yaw)+v*sin(yaw),h+(area==='deck'?4.845:1.67),z-u*sin(yaw)+v*cos(yaw)];
+    tools.figure({rings:(r,c,t)=>g.rings(r.map(row=>row.map(transform)),c,t)},style++%6,'chair');
+  }
+}
+
+// Walkers use a ship-local path. Swing each leg from the hip and counter-swing
+// the arms, leaving the head and torso rigid. No geometry rebuilt per frame.
+function strolling(T,scene,tools,ship,deck){
+  const mesh=tools.batch(T,scene,deck?'deck-walker':'cabin-walker',g=>tools.figure(g,deck?2:1,false));
+  const pos=mesh.geometry.attributes.position,base=pos.array.slice();
+  const local=new T.Matrix4();
+  mesh.matrixAutoUpdate=false;
+  mesh.frustumCulled=false;
+  function update(t,visible,player){
+    mesh.visible=visible;
+    if(!visible)return;
+    const period=deck?27:24;
+    const phase=TAU*(t/period+(deck?.31:.68));
+    const x=(deck?-4.5:1.55)+(deck?6.31:5.91)*cos(phase),speed=-sin(phase);
+    const direction=Math.atan2(speed,.068*cos(phase));
+    const step=sin(t*6.17)*Math.min(1,Math.abs(speed)*1.42);
+    const z=deck?3.182:-.56;
+    // Fade out of the first-person near plane when paths cross.
+    const y=(deck?4.845:1.67)+.022*step*step;
+    local.makeRotationY(direction).setPosition(x,y,z);
+    mesh.matrix.multiplyMatrices(ship.matrixWorld,local);
+    mesh.matrixWorldNeedsUpdate=true;
+    const e=mesh.matrix.elements;
+    if(Math.hypot(e[12]-player.x,e[13]-player.y,e[14]-player.z)<.61){mesh.visible=false;return;}
+    for(let i=0;i<base.length;i+=3){
+      const u=base[i],h=base[i+1],d=base[i+2],arm=Math.abs(u)>.186&&h>.81;
+      if(!arm&&h>.837)continue;
+      const a=step*Math.sign(u)*(arm?.248:-.321),pivot=arm?1.36:.86;
+      pos.array[i+1]=pivot+(h-pivot)*cos(a)-d*sin(a);
+      pos.array[i+2]=(h-pivot)*sin(a)+d*cos(a);
+    }
+    pos.needsUpdate=true;
+  }
+  return {mesh,update};
+}
+
+
 function vessel(g,tools,moored){
   const {box,rod,oval,letters,railing,buoy,cabin,anchor}=detail(g,tools);
   const accent=moored?teal:navy;
@@ -253,6 +395,7 @@ function vessel(g,tools,moored){
   cabin(-1.2,1.67,0,25.9,3.06,7.24,accent,!moored);
   if(moored)box(-1.2,4.74,0,26.86,.21,8.46,white);
   else{
+    salon(g,tools);
     // Open stairwell, 5 m run from the main aisle to the aft observation deck.
     for(const [x,w] of [[-12.815,3.63],[3.115,18.23]])box(x,4.74,0,w,.21,8.46,white);
     for(const side of [-1,1]){
@@ -260,7 +403,8 @@ function vessel(g,tools,moored){
       railing([-6,1.67,side*.87],[-11,4.845,side*.87]);
       railing([-11,4.845,side*.9],[-6,4.845,side*.9]);
       box(-1.2,4.45,side*3.42,22,.254,.175,wood);
-      for(const x of [-11.9,-8.8,-5.7,-2.6,3.2,6.3,9.4]){
+      for(const x of rows){
+        if(x===3.2&&side===1)continue;
         const z=side*2.11;
         box(x,2.425,z,1.04,.086,1.04,0xc79056);
         rod([x,1.67,z],[x,2.43,z],.074,metal);
@@ -410,12 +554,15 @@ export function createCruise(T,scene,tools){
     }
     pos.needsUpdate=true;
   }
-  let time=0,storage;
+  const people=batch(T,scene,'cruise-seated',g=>passengers(g,tools));
+  people.matrixAutoUpdate=false;
+  const walkers=[false,true].map(deck=>strolling(T,scene,tools,ship,deck));
+  let time=0,passengerTime=0,storage;
   try{storage=globalThis.localStorage;}catch{}
   const ride=createRide(ship,travel,storage);
   return {
     ride,
-    meshes:[...piers,moored,ship,foam],
+    meshes:[...piers,moored,ship,foam,people,...walkers.map(w=>w.mesh)],
     update(dt,P){
       time=ride.advance(dt,(time+dt)%circuitSeconds);
       const q=cruisePose(time);
@@ -427,6 +574,14 @@ export function createCruise(T,scene,tools){
       moored.visible=piers[0].visible;
       foam.visible=ship.visible&&q.v>.15&&(P.x-q.x)**2+(P.z-q.z)**2<720**2;
       if(foam.visible)wake(q,time);
+      passengerTime+=dt;
+      people.visible=ship.visible&&(P.x-q.x)**2+(P.z-q.z)**2<140**2;
+      if(people.visible){
+        ship.updateMatrixWorld();
+        people.matrix.copy(ship.matrixWorld);
+        people.matrixWorldNeedsUpdate=true;
+      }
+      for(const w of walkers)w.update(passengerTime,people.visible,P);
     }
   };
 }
