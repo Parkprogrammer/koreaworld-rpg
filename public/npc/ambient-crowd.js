@@ -1294,6 +1294,13 @@ export function createAmbientCrowd(o) {
   }
   return {
     sim, frame, hide, dispose,
+    // Some northern plazas supply their own paths without a road tile.
+    prepareNets(nets, north, x, z) {
+      north?.addPromenades?.(nets, x, z);
+      if (nets.length) return true;
+      hide();
+      return false;
+    },
     get ob() {
       obList.length = 0;
       for (let k = 0; k < sim.ob.length && k < 48; k++) {
