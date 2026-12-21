@@ -45,10 +45,10 @@ const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene
 doc.getRoot().setDefaultScene(scene);
 const attr = (type, array) => doc.createAccessor().setType(type).setBuffer(buffer).setArray(array);
 const materials = new Map();
-function add(name, group, part, shore = null) {
+function add(name, group, part, shore = null, offset = anchor) {
   if (!part?.idx.length) return;
   const { pos, idx, col, norm, detail } = part;
-  const local = pos.map((v, i) => v - anchor[i % 3]);
+  const local = pos.map((v, i) => v - offset[i % 3]);
   const prim = doc.createPrimitive().setAttribute('POSITION', attr('VEC3', local)).setIndices(attr('SCALAR', idx));
   if (col) {
     const rgb = col.map(v => Math.max(0, Math.min(1, v)));
@@ -72,6 +72,7 @@ function add(name, group, part, shore = null) {
     prim.setAttribute('COLOR_0', attr('VEC3', rgb));
   }
   if (shore) prim.setAttribute('TEXCOORD_0', attr('VEC2', shore));
+  if (group==='prop' && part.uv) prim.setAttribute('TEXCOORD_0', attr('VEC2', part.uv));
   if (norm) prim.setAttribute('NORMAL', attr('VEC3', norm));
   if (!materials.has(group)) {
     const mat = doc.createMaterial(group).setMetallicFactor(0).setRoughnessFactor(.8);
@@ -130,6 +131,14 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
       site.location[0] += (tz-cz)*TERRAIN_TILE_SIZE*100;
       site.location[1] += (cx-tx)*TERRAIN_TILE_SIZE*100;
       landmarks.push(site);
+    }
+    // One owner per landmark even if a facade spans a tile boundary.
+    // The district decoder uses tile-relative metres, including at large
+    // distances from Seoul. Keep its original vertex colour and atlas UV.
+    for (const {part,...site} of await region.buildings(cx,cz,!adjacent)) {
+      const name='KP_'+site.key;
+      add(name,'prop',part,null,[(tx-cx)*TERRAIN_TILE_SIZE,0,(tz-cz)*TERRAIN_TILE_SIZE]);
+      (meta.districts??=[]).push({...site,name,triangles:part.idx.length/3,tile:[cx,cz]});
     }
   }
   if (context) ring.push(terrain);

@@ -98,6 +98,18 @@ Use the commands above from one checkout with Node 22.23.3, `npm ci` and Playwri
 4. Use `pc:sync` separately for release candidates. Select that build explicitly with `pc:local -- --built` or `pc:link -- --built`. Reuse requires matching converter, source, mesh and texture hashes. Each of the 17 reference regions tracks its actual inputs, including missing neighbours and shared edges. Use `pc:sync -- --force` to regenerate all targets.
 5. Run `pc:source:check` for the source game and `pc:world:check` for the archived build. Check engine rendering, controls and performance separately. New high-end art and effects still require authoring.
 
+### 북부 건물의 제작 원본
+
+PC 지도는 웹 `north/atlas.bin`의 위치, 회전, 높이와 `pyongyang.js`의 원본 해독기를 사용한다. 중심 타일의 세부 파일이 있으면 먼저 사용하고, 주변 타일은 같은 건물의 원거리 형태를 한 번만 싣는다. 메시 색과 UV를 보존한다. 웹에서 그리는 외벽 그림과 야간 조명은 별도의 재질 단계가 필요하다. 위치를 추정한 표시는 원본에 따라 유지한다.
+
+`npm run test:pc-districts -- --visit --sanitize`로 함흥 중심과 주변 타일의 배치, 입력 목록, 언리얼 좌표 변환을 점검한다. `--all`은 전체 지역의 근거리와 원거리 메시를 원본과 비교한다. `landmarks`는 별도 모델 인스턴스 수다. `districts`는 지역 메시로 포함한 건물 수다.
+
+### Northern district geometry
+
+PC regions use the web atlas placement, rotation and height, and its `pyongyang.js` decoder. Use the central tile's detail when available and one silhouette per neighbouring site. Preserve estimated placements, vertex colours and UVs. Procedural facade art and night illumination need an additional material pass.
+
+Use `npm run test:pc-districts -- --visit --sanitize` to check Hamhung, adjacent tiles, dependency capture and Unreal coordinates. Add `--all` to compare both detail levels for each site. The build reports separate model instances under `landmarks`, and sites baked into regional geometry under `districts`.
+
 ## Sync
 
 ### 같은 원본을 쓰는 방법

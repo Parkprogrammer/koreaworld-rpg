@@ -111,7 +111,15 @@ export async function openMap() {
         xw:stripes?.length ? Float32Array.from(stripes) : undefined,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
-    return { mesh, ground, cell, prepare, restore, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
+    let districts;
+    async function buildings(tx,tz,close) {
+      if (!kr.north?.sites?.length) return [];
+      const {openLandmarks}=await import('./north.mjs');
+      districts??=openLandmarks(kr.north.sites);
+      return districts.buildings(tx,tz,close);
+    }
+    return { mesh, ground, cell, prepare, restore, buildings,
+      clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
   } catch (e) {
     restore();
     throw e;
