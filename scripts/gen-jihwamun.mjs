@@ -1,5 +1,5 @@
 // Namhansanseong gates. See audit/regional-landmarks/gwangju-jihwamun.md
-// and audit/regional-landmarks/namhansanseong-north-west.md.
+// plus namhansanseong-north-west.md and gwangju-jwaikmun.md in the same directory.
 // Local +Z faces out of the fortress. All distances are metres above or
 // relative to the DEM sample at the centre of the mapped gatehouse.
 import sharp from 'sharp';
@@ -19,6 +19,9 @@ const gates=[
   {key:'west',id:'gwangju-uigmun',name:'남한산성 서문 우익문',title:'Uigmun West Gate, Namhansanseong',
     angle:-1.9,x:17474.5,z:9081.5,dem:451.82,width:1.46,height:2.1,D:2.95,stones:5,threshold:.77,
     rise:4.39,L:11,X:3.12,Z:1.25,bays:1,half:4.78,depth:2.76,roof:1.8,steps:13,drop:.18,plaque:'門翼右'},
+  {key:'east',id:'gwangju-jwaikmun',name:'남한산성 동문 좌익문',title:'Jwaikmun East Gate, Namhansanseong',
+    angle:.46,x:19068.36,z:10233.16,dem:311.8,width:3.1,height:4,D:3.48,stones:9,threshold:1.01,
+    rise:5.34,L:12,X:3.62,Z:2.02,bays:2,half:5.36,depth:3.56,roof:2.01,steps:12,drop:.15,plaque:'門翼左'},
 ];
 const only=process.argv.indexOf('--only');
 const selected=only<0?gates:gates.filter(gate=>gate.key===process.argv[only+1]);
@@ -27,7 +30,7 @@ for(const gate of selected)await build(gate);
 
 async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,threshold,
   rise,L,X,Z,bays,half,depth,roof,steps,drop,plaque}){
-  const south=key==='south',west=key==='west';
+  const south=key==='south',west=key==='west',east=key==='east';
   const b=createHeritageBuilder({waterOpts:{rough:.86,metal:.01}}),uv=[],coll=[],plat=[];
   const both=[-1,1],red=0x863626,green=0x20634f,gold=0xe5bb71,teal=0x327d79,slate=0x444951;
   const box=(...args)=>addBox(b,...args);
@@ -46,9 +49,22 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
   const R=width/2,spring=threshold+height-R;
   const F=threshold+rise,outer=R+(west?.39:.55);
   const wall=0x645f57;
+  // On the east approach the rampart climbs from left to right.
+  // End each masonry course at the same setback as its parapet.
+  const course=rise/14;
+  const wings=side=>east?[[0,6,0],[6,8,side],[8,10,2*side],[10,L,4*side]]:[[0,L,0]];
   // The open span is independent of the wall cheeks. Leave the entire
   // passage free at eye height and give its vault a separate lower limit.
   for(const s of both){
+    if(east){
+      for(const [start,end,level] of wings(s)){
+        const u=start||R+.034,y=F+level*course;
+        box(s*u,s*end,-4,y,-D,D,wall);
+        coll.push([s<0?-end:start||R,s<0?-(start||R):end,-D,D,y+.9]);
+      }
+      box(s*R,s*(R+.035),spring,F,-D,D,wall);
+      continue;
+    }
     box(s*(R+.034),s*L,south?-3:-4,F,-D,D,wall);
     box(s*R,s*(R+.035),spring,F,-D,D,wall);
     coll.push([s<0?-L:R,s<0?-R:L,-D,D,F+.9]);
@@ -95,12 +111,20 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
     }
     const edge=y=>y<spring?outer+(south?.31:.06*(jamb-1))*Math.min(1,(spring-y)/(spring-threshold)):
       Math.sqrt(Math.max(0,outer**2-(y-spring)**2));
-    for(let j=south?(s>0?-2:-10):(s>0?-13:-5);j<14;j++){
+    const bottom=east?(s>0?-13:-11):south?(s>0?-2:-10):(s>0?-13:-5);
+    for(let j=bottom;j<14+(east?4:0);j++){
+      const active=wings(k).filter(([,,level])=>j<14+level);
+      if(!active.length)continue;
+      const start=active[0][0],end=active.at(-1)[1];
       const y=threshold+(F-threshold)*j/14,h=(F-threshold)/14;
       // Individual bed joints wander while neighbours share corner heights.
       const bed=(t,u)=>t+(u>2.6&&t<F-.01?.063*Math.sin(1.25*u+t*3.7)+.029*Math.cos(2*u+t):0);
-      for(let u=edge(y);u<L-.04;){
-        const w=Math.min(L-u,.39+rand()*1.42),t=s*(D+.021+rand()*.123);
+      for(let u=start||edge(y);u<end-.04;){
+        const w=Math.min(end-u,.39+rand()*(east&&s<0?1.95:1.42)),t=s*(D+.021+rand()*.123);
+        if(east&&j<Math.floor((s>0?-6:-4)+k*(k>0?u:u+w)*.71)){
+          u+=w;
+          continue;
+        }
         const bevel=Math.min(w*.19,.028+rand()*.072),col=granite();
         const a=k*(u+.008),c=k*(u+w-.008),v=s*D;
         const face=[[a,bed(y,u)+.012,v],[c,bed(y,u+w)+.012,v],[c,bed(y+h,u+w),v],[a,bed(y+h,u),v]];
@@ -116,7 +140,7 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
   }
   // Deep stone returns and the open timber gates folded against the jambs.
   for(const s of both){
-    for(let j=0;j<12;j++)for(let i=0;i<7;i++){
+    for(let j=0;j<(east?4:12);j++)for(let i=0;i<7;i++){
       const u=-D+i*(2*D/7),y=spring-(j+1)*.63;
       box(s*R,s*(R+.049),y+.013,y+.63,u+.012,u+2*D/7,granite());
     }
@@ -127,6 +151,10 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
       for(let i=0;i<8;i++){
         const v=.23+R*i/8;
         box(s*(R-inset),s*R,threshold+.035,spring-.03,v,v+R/8-.008,0x6c3326);
+      }
+      if(east)for(let j=0;j<14;j++)for(let i=0;i<5;i++){
+        const u=s*(R-inset-.009),v=.23+i*.31,y=threshold+.092+j*.16;
+        quad([u,y,v],[u,y,v+.303],[u,y+.153,v+.303],[u,y+.153,v],(i+2*j)%3?0x3c3533:0x51423a);
       }
       for(const t of [.12,.5,.87]){
         const y=threshold+t*(spring-threshold);
@@ -181,17 +209,61 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
       }
     }
   }
+  if(east){
+    // Pennants above the stepped coping. Fold the blue field and gold
+    // edging together so their silhouettes agree from behind as well.
+    for(const s of both)for(const [u,,level] of wings(s).slice(1)){
+      const x=s*(u+.45),y=F+level*course,v=D-.58;
+      bar([x,y,v],[x,y+2.96,v],.056,0x533221);
+      bar([x,y+2.93,v],[x,y+3.06,v],.086,gold);
+      const cloth=(i,h)=>{
+        const t=i/8;
+        return [x+s*t*1.19,y+2.84-h*(1.42-.49*t)-.19*t+.075*Math.sin(7*t),v+Math.min(1,4*t)*(.155*Math.sin(8*t+u)+.08*h)];
+      };
+      for(let i=0;i<8;i++){
+        const edge=Math.abs(i-4)*.085,next=Math.abs(i-3)*.085;
+        const fold=h=>h>.06&&h<.94?h+next-edge:h;
+        for(const [a,d,color] of [[0,.06,gold],[.06,.38+edge,0x243156],[.38+edge,.53+edge,red],[.53+edge,.94,0x202f54],[.94,1,gold]]){
+          quad(cloth(i,a),cloth(i+1,fold(a)),cloth(i+1,fold(d)),cloth(i,d),i===7?gold:color);
+        }
+      }
+    }
+    // Granite outcrop rising above the right bank and a two-strand
+    // hand line just outside the walking channel.
+    for(const [u,v,y,r] of [[3.72,4.8,.49,1.75],[5.6,5.22,1.03,1.61],[4.55,6.1,.52,1.44],[6.83,5.3,1.5,1.34]]){
+      addBlob(b,{x:u,y,z:v,rx:r,ry:r*1.23,rz:r,hex:0x605e54,sub:1,jit:.31,seed:Math.round(u*100)});
+      for(let j=0;j<9;j++){
+        const a=j*.48;
+        addBlob(b,{x:u+.81*r*Math.cos(a),y:y+rand()*r*.88,z:v+.84*r*Math.sin(a),
+          rx:.66,ry:.79,rz:.61,hex:j%2?0x5d584f:0x494743,sub:0,seed:j+321});
+      }
+      coll.push([u-.77*r,u+.77*r,v-.74*r,v+.74*r,y+r]);
+      for(let j=0;j<6;j++)addBlob(b,{x:u+rand()-.5,y:y+r*1.04,z:v+rand()-.5,rx:.52,ry:.23,rz:.47,hex:j%2?0x60733a:0x586532,sub:0,seed:j+87});
+    }
+    const post=(i,h)=>[R+.13,threshold-i*drop+h,D+.29+(i-.5)*.42];
+    for(const i of [2,5,8,11]){
+      bar(post(i,.09),post(i,1.04),.062,0x433b32);
+      if(i>2)for(const h of [.56,.99]){
+        const mid=post(i-1.5,h-.07);
+        bar(post(i-3,h),mid,.033,0xd9c59a);
+        bar(mid,post(i,h),.033,0xd9c59a);
+      }
+    }
+  }
   // Low brick parapet with dark coping and staggered firing slits.
   for(const s of both){
     if(!south){
       const v=s*(D-.03);
-      box(-L,L,F-.02,F+.77,s*(D-.35),v,0xcabca1);
-      for(let row=0;row<7;row++)for(let j=0;j<5*L;j++){
-        const u=-L+j*.4+(row%2)*.2,r=Math.min(L,u+.373);
-        const y=F+row*.108;
-        quad([u,y,v+s*.008],[r,y,v+s*.008],[r,y+.085,v+s*.008],[u,y+.085,v+s*.008],j%4?0x514c47:0x68615a);
+      const sections=east?both.flatMap(k=>wings(k).map(([a,d,n])=>[k<0?-d:a,k<0?-a:d,F+n*course])):[[-L,L,F]];
+      for(const [start,end,top] of sections){
+        box(start,end,top-.02,top+.77,s*(D-.35),v,0xcabca1);
+        for(let row=0;row<7;row++)for(let j=0;j<2.5*(end-start);j++){
+          const u=start+j*.4+(row%2)*.2,r=Math.min(end,u+.373);
+          const y=top+row*.108;
+          quad([u,y,v+s*.008],[r,y,v+s*.008],[r,y+.085,v+s*.008],[u,y+.085,v+s*.008],j%4?0x514c47:0x68615a);
+        }
+        box(start,end,top+.77,top+.86,s*(D-.38),s*(D+.025),slate);
       }
-      box(-L,L,F+.77,F+.86,s*(D-.38),s*(D+.025),slate);
       continue;
     }
     box(-L,L,F-.02,F+.8,s*3.89,s*4.24,0x4d4844);
@@ -240,7 +312,7 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
     }
   }
   // The last two atlas rows are shared by the rosettes and the painted
-  // crossbeams. The west gate alone needs a label above them.
+  // crossbeams. The west and east gates have labels above them.
   const flowerUV=[],labels=plaque?[plaque]:[];
   const paint=south?null:await floralAtlas();
   if(south){
@@ -254,7 +326,7 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
     const ornament=(s,u,y,d,w,h,span)=>{
       const a=s*(u-w/2),c=s*(u+w/2);
       quad([a,y,s*d],[c,y,s*d],[c,y+h,s*d],[a,y+h,s*d],0xffffff,2);
-      const l=west&&span===1?.254:.004,r=span-.004,row=west||span===1?1:0;
+      const l=plaque&&span===1?.254:.004,r=span-.004,row=plaque||span===1?1:0;
       const t=(row+.01)/2,b=(row+.99)/2;
       flowerUV.push(l,b,r,b,r,t,l,t);
     };
@@ -297,7 +369,7 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
     }
     // Tree bases and bank stones follow independent DEM samples in the
     // exterior apron, clear of the stairs and projecting eaves.
-    const bank=west?[[ -8,5,1.04],[8,6,-1.53],[-6,7,-.15],[6,7,-1.72]]:
+    const bank=east?[[-10,5,-3.31],[10,6,3.2],[-6,8,-2.6],[7,8,1.92]]:west?[[ -8,5,1.04],[8,6,-1.53],[-6,7,-.15],[6,7,-1.72]]:
       [[-9,6,-2.9],[9,6,.97],[-6,8,-2.94],[6,8,.18]];
     for(const [i,[u,v,y]] of bank.entries()){
       const scale=i===0?1.26:i===1?(west?1.18:.72):.64;
@@ -328,9 +400,9 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
       const woods=!south&&Math.abs(u)>3.6&&v>D+.2;
       const tread=!south&&(v>D || (key==='north'&&v< -D&&y<threshold))&&Math.abs(u)<R+.29&&y<=threshold;
       const portal=!south&&Math.abs(u)<outer+.11&&Math.abs(v)>=D-.02&&y>threshold;
-      const painted=y>F+.91;
+      const painted=y>F+.91&&(!east||Math.abs(u)<6);
       const band=painted?(r>g*2?1:g>r*1.5?2:y>E?3:0):0;
-      const gain=woods?.034:tread?.29+.079*Math.cos((Math.abs(v)-D-.29)*Math.PI/.42):
+      const gain=east&&v>D+.2&&u>R&&u<7.2?.19:woods?.034:tread?.29+.079*Math.cos((Math.abs(v)-D-.29)*Math.PI/.42):
         portal?.58:painted?.68:y>F?.22:Math.abs(u)<(south?1.68:R-.02)?(south?.31:.26+.18*Math.cos(v*4)**2):
         (.23+.43*lamp)*(.4+.6*Math.max(0,1-Math.abs(y-3.5)/7));
       wash.setElement(i,[Math.min(.99,Math.max(.009,gain*Math.max(r,g,b))),(band+.5)/4]);
@@ -340,11 +412,11 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
     if(!south){
       const tex=sign.getMaterial().getBaseColorTexture(),img=PNG.sync.read(tex.getImage());
       img.data.set(paint,labels.length*128*512*4);
-      if(west)for(let i=0;i<512*128*4;i+=4){
+      if(plaque)for(let i=0;i<512*128*4;i+=4){
         const value=img.data[i];
         if(value>70){img.data[i+1]=value;img.data[i+2]=Math.round(value*.91);}
       }
-      if(west){
+      if(plaque){
         // Keep the label at the top and share the bottom row between
         // the rafter rosette and three repeats of the beam decoration.
         PNG.bitblt(img,img,128,256,384,128,128,128);
@@ -359,10 +431,10 @@ async function build({key,id,name,title,angle,x,z,dem,width,height,D,stones,thre
   }
   const stats=await writeTemple({id,b,uv,F,labels,flowerUV,finishGeometry:finish});
   console.log(id,stats.triangles,stats.bytes,stats.maxY);
-  register({id,name,title,angle,x,z,dem,L,west,south,stats,coll,plat});
+  register({id,name,title,angle,x,z,dem,L,west,south,east,stats,coll,plat});
 }
 
-function register({id,name,title,angle,x,z,dem,L,west,south,stats,coll,plat}){
+function register({id,name,title,angle,x,z,dem,L,west,south,east,stats,coll,plat}){
   const read=key=>JSON.parse(fs.readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta'),trees=read('data/landmark-tree-clear');
   const o=read('chunks/manifest').origin,lat=+(o.lat-z/o.kz).toFixed(7),lon=+(o.lon+x/o.kx).toFixed(7);
@@ -383,6 +455,7 @@ function register({id,name,title,angle,x,z,dem,L,west,south,stats,coll,plat}){
   fs.writeFileSync('contributions/assets/'+id+'.json',JSON.stringify({id,kind:'landmark',name:title+' ('+name+')',files:[glb],
     license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,origin:[lon,lat],
     notes:south?'Original geometry and textures by scripts/gen-jihwamun.mjs. OSM contributors (ODbL) footprint, https://ko.wikipedia.org/wiki/남한산성 and Commons Namhansanseong_South.jpg for proportions. Arch 3.35 by 4.75 by 8.6 m. Estimated wall, roof, lights and DEM access steps.':
+      east?'Original mesh by scripts/gen-jihwamun.mjs. OSM contributors (ODbL) way 872191484. https://ko.wikipedia.org/wiki/남한산성 and Commons Namhansanseong_east.jpg and Namhansanseong_eastgate.jpg. Opening 3.1 by 4 m. Estimated gatehouse, wall, steps and lighting.':
       'Original mesh from scripts/gen-jihwamun.mjs. OSM contributors (ODbL), https://ko.wikipedia.org/wiki/남한산성 and Commons 남한산성_'+(west?'서문':'북문')+'_(2).jpg. Estimated wall, gatehouse, approach stairs, lighting and '+(west?'passage length.':'opening dimensions.')},null,2)+'\n');
 }
 

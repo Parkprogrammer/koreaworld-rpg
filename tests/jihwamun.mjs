@@ -16,10 +16,12 @@ import {localLandmarkFiles} from './helpers/landmark-meshes.mjs';
 const gates=[
   {id:'gwangju-jihwamun',R:1.675,D:4.3,threshold:1.94,height:4.75,steps:32,drop:.19,
     samples:[-4.62,-3.91,-3.19,-2.43,-1.62,-.81,0,.82,1.67,2.52]},
-  {id:'gwangju-jeonseungmun',R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.167,
+  {id:'gwangju-jeonseungmun',stones:10,R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.167,
     samples:[.83,.93,.96,.8,.58,.3,0,-.32,-.69,-1.12,-1.58,-1.95,-2.33]},
-  {id:'gwangju-uigmun',R:.73,D:2.95,threshold:.77,height:2.1,steps:13,drop:.18,
-    samples:[2.88,2.37,1.79,1.21,.79,.39,0,-.38,-.76,-1.14,-1.53,-1.91,-2.29]}
+  {id:'gwangju-uigmun',stones:5,R:.73,D:2.95,threshold:.77,height:2.1,steps:13,drop:.18,
+    samples:[2.88,2.37,1.79,1.21,.79,.39,0,-.38,-.76,-1.14,-1.53,-1.91,-2.29]},
+  {id:'gwangju-jwaikmun',stones:9,R:1.55,D:3.48,threshold:1.01,height:4,steps:12,drop:.15,
+    samples:[2.18,1.83,1.46,1.07,.66,.27,0,-.21,-.43,-.65,-.81,-.92,-1.04]}
 ];
 const restore=localLandmarkFiles();
 const readMeta=JSON.parse(readFileSync('public/data/landmarks-meta.json'));
@@ -27,7 +29,7 @@ globalThis.fetch=async()=>Response.json({...readMeta,meta:readMeta.meta.filter(m
 const {createLandmarkManager}=await import('../src/landmarks/index.js');
 try{ for(const gate of gates)await check(gate); }finally{ restore(); }
 
-async function check({id,R,D,threshold,height,steps,drop,samples}){
+async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
   const south=id==='gwangju-jihwamun';
   const read=key=>JSON.parse(readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),hero=world.heroLandmarks.find(e=>e.id===id);
@@ -75,7 +77,6 @@ async function check({id,R,D,threshold,height,steps,drop,samples}){
   // A face ray lands on dressed stone at every wedge centre, then
   // reaches the recessed joint between successive voussoirs.
   if(!south){
-    const stones=R<1?5:10;
     const jointDepth=t=>{
       const angle=t*Math.PI/stones,r=R+.19;
       const u=r*Math.cos(angle),h=threshold+height-R+r*Math.sin(angle);
