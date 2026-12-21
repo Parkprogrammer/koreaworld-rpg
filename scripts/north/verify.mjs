@@ -1877,6 +1877,94 @@ for(const p of heritage) {
       await route([[-10.53,-12.06,.6],[-7,-9.96,.6],[-4,-9.96,.6],[0,-7.44,.6]]);
     }
   }
+  if(p.key==='masikBase'){
+    const {skiCourses,createTrails,markersFor}=await import('../../public/app-ext/north-masik-course.js');
+    const routes=p.pistes, {runs,lines}=skiCourses(routes);
+    assert.equal(runs.size,26);
+    assert.ok(lines.length===11 && lines.reduce((n,q)=>n+q.count,0)===50);
+    const fixtures=markersFor(runs);
+    assert.deepEqual(['signs','posts','rim','fences','lights'].map(k=>fixtures[k].length),[19,439,250,242,12]);
+    const {x:ox,z:oz}=routes;
+    // Check both tree batches at segment midpoints, including runs that
+    // leave the lodge tile. The same slopes stay open for walking.
+    function tree(x,z){
+      const a=new Float32Array(16);
+      a[12]=x;a[14]=z;
+      const tile={tx:Math.floor(a[12]/500),tz:Math.floor(a[14]/500),trees0Mats:a,trees1Mats:a.slice()};
+      w.north.clearTrees(tile);
+      return [tile.trees0Mats,tile.trees1Mats];
+    }
+    for(const way of routes.ways)for(let i=3;i+3<way.length;i+=2){
+      const x=ox+(way[i]+way[i+2])*.5,z=oz+(way[i+1]+way[i+3])*.5;
+      assert.deepEqual(tree(x,z),[null,null]);
+    }
+    assert.ok(tree(ox+2983,oz-1270).every(Boolean));
+    for(const l of lines){
+      assert.ok(l.from>2 && l.to<l.track.length && l.span/l.count>19);
+      let prev;
+      for(let i=0;i<=50;i++){
+        const p=l.pose(l.from+i*l.span/50);
+        const height=await groundAt(ox+p.x,oz+p.z);
+        assert.ok(height>=l.floor && (prev==null||height-prev<.22),'Masik descent at '+[l.track.way,i,height,prev]);
+        assert.ok(Math.abs(p.lean)<=.44&&Math.abs(Math.hypot(p.u,p.v)-1)<.00001);
+        prev=height;
+      }
+    }
+    const stage=new THREE.Group(),play=createTrails(runtimeThree,stage,routes);
+    const mobile=stage.getObjectByName('Masik downhill');
+    const course=stage.getObjectByName('Masik course edges');
+    const point=lines[0].pose(lines[0].from+65), pos={x:ox+point.x,z:oz+point.z};
+    let available=true,drift=0,limit=0;
+    const game={streamer:{hasTerrainAt:()=>available,terrainHeightAt:(a,b)=>700+drift+(b-oz)*.072},
+      weather:{mode:'clear',snowLine:()=>limit}};
+    const bare=()=>({k:'bare'}),leaves=()=>({k:'green'});
+    play(pos,0,false,bare,11,game);
+    assert.ok(mobile.visible&&mobile.children.length===4);
+    const ski=stage.getObjectByName('Masik skis');
+    const poles=stage.getObjectByName('Masik piste poles');
+    const net=stage.getObjectByName('Masik red netting');
+    const bulbs=stage.getObjectByName('Masik floodlights');
+    const nums=stage.getObjectByName('Masik run numbers');
+    assert.ok(net.count>0&&bulbs.count>0);
+    const matches=()=>[...mobile.children,...course.children].map(o=>
+      o.isInstancedMesh?o.instanceMatrix.version:o.geometry.attributes.position.version);
+    const start=ski.instanceMatrix.array.slice(0,16);
+    play(pos,.11,false,bare,11,game);
+    assert.notDeepEqual(ski.instanceMatrix.array.slice(0,16),start);
+    play(pos,.22,true,bare,11,game);
+    const frozen=matches();
+    play(pos,4,true,bare,11,game);
+    assert.deepEqual(matches(),frozen);
+    drift=3;
+    play(pos,7,true,bare,11,game);
+    assert.notDeepEqual(matches(),frozen);
+    available=false;
+    play(pos,10,true,bare,11,game);
+    assert.ok(!mobile.visible&&!poles.count&&!net.count);
+    available=true;
+    play(pos,13,false,bare,10,game);
+    assert.ok(mobile.visible&&net.count>0);
+    for(const a of [...course.children,...mobile.children]){
+      if(!a.isInstancedMesh)continue;
+      assert.ok(a.count<=a.instanceMatrix.count&&a.instanceMatrix.array.every(Number.isFinite));
+    }
+    for(const mode of ['storm','rain']){
+      game.weather.mode=mode;
+      play(pos,14,false,bare,10,game);assert.ok(!mobile.visible);
+    }
+    game.weather.mode='clear';
+    play(pos,15,false,bare,2,game);assert.ok(!mobile.visible);
+    limit=3000;
+    play(pos,23,false,bare,10,game);assert.ok(!mobile.visible&&!net.count);
+    limit=0;
+    play(pos,29,false,leaves,10,game);assert.ok(!mobile.visible&&!net.count);
+    play(pos,35,false,bare,10,game);assert.ok(mobile.visible);
+    const sign=fixtures.signs[0];
+    play({x:ox+sign.x,z:oz+sign.z},36,false,bare,10,game);
+    assert.ok(nums.geometry.drawRange.count>0&&nums.geometry.drawRange.count%12===0);
+    play(pos,37,false,bare,10,null);assert.ok(!mobile.parent.visible);
+  }
+
   if(p.key==='masikBase'||p.key==='masikPeak'){
     const {cableways,traceCable,cablePosition}=await import('../../public/app-ext/north-masik-cable.js');
     const way=cableways.find(r=>r.key===p.key),path=traceCable(way);

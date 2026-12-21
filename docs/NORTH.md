@@ -168,9 +168,13 @@ Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconie
 
 In Wonsan, take the steps at Masikryong Hotel to the equipment racks and double height lobby. Southwest of the hotel, Masikryong Ski Resort has ticket windows and a gondola line. Search for Taehwa Peak Station to reach the summit. Follow the covered steps by the orange snow cannon into Taehwa Summit Lodge. The stairs inside lead to the upper gallery.
 
-두 노선은 경관용이다. 이동은 걸어서 하거나 지명을 검색한다. 동작 줄이기를 켜면 곤돌라와 의자가 그 자리에서 멈춘다. 건물 이름 일부는 길찾기용이다. [사진과 추정 범위](NORTH_PHOTOS.md#masikryong)를 참고한다.
+두 노선은 경관용이다. 이동은 걸어서 하거나 지명을 검색한다. 건물 이름 일부는 길찾기용이다. [사진과 추정 범위](NORTH_PHOTOS.md#masikryong)를 참고한다.
 
-The two lifts are scenery. Explore on foot or travel by place search. Reduced motion holds both lifts in place. Some names are map labels. See the [photographs and estimates](NORTH_PHOTOS.md#masikryong).
+The two lifts are scenery. Explore on foot or travel by place search. Some names are map labels. See the [photographs and estimates](NORTH_PHOTOS.md#masikryong).
+
+눈이 충분한 겨울에는 '마식령스키장' 매표창 옆에서 번호판을 찾고, 그물 너머로 활강하는 사람들을 볼 수 있다. 낮은 코스의 눈이 녹으면 높은 곳에만 스키를 타는 사람이 남는다. 게임 안에서 비가 오거나 폭풍이 치면 활강은 멈춘다. 동작 줄이기를 켜면 사람과 리프트가 그 자리에 멈춘다.
+
+When winter snow reaches the base, look for numbered signs near the ticket windows and skiers turning beyond the nets. As the snow line rises, skiers stay on the higher runs. Rain and storms close the runs. Reduced motion holds skiers and lifts in place.
 
 ### 화성각 / Hwasonggak Restaurant
 

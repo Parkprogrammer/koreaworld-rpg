@@ -1,3 +1,5 @@
+import { createTrails } from './north-masik-course.js';
+
 // OSM ways 781582731 (gondola) and 781582730 (double chair).
 // [local east, local south, terrain level, cable level] in metres.
 // Terminal alignment, platform guides, support heights, sag and speed
@@ -305,12 +307,16 @@ function lift(T,group,way,site){
 
 export function createScenery(T,group,sites){
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const pistes=sites.find(s=>s.pistes)?.pistes;
+  const skiing=pistes&&createTrails(T,group,pistes);
   const lifts=[];
   for(const way of cableways){
     const site=sites.find(p=>p.key===way.key);
     if(site)lifts.push(lift(T,group,way,site));
   }
-  return (pos,now=performance.now()*.001)=>{
-    for(const update of lifts)update(pos,now,!!reduced?.matches);
+  return (pos,now=performance.now()*.001,season,hour=12)=>{
+    const still=!!reduced?.matches;
+    for(const update of lifts)update(pos,now,still);
+    skiing?.(pos,now,still,season,hour);
   };
 }

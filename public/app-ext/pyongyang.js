@@ -880,7 +880,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         group.add(mesh);
       }
       spray?.(pos,light,objects[0]?.level,treeSeason);
-      effects?.(pos);
+      effects?.(pos,undefined,treeSeason,light);
       skyline?.(pos,loaded);
     },
   };
