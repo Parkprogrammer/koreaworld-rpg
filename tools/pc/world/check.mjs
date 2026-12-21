@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { worldFrame } from './frame.mjs';
+import { faceBlock } from './faces.mjs';
 import { windowBlock } from './windows.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
@@ -322,6 +323,7 @@ try {
   await page.evaluate(() => { window.__game.env.pinTod(''); });
   await probe?.end('night');
   if (capture) mkdirSync(capture, { recursive: true });
+  const walkers={projected:0,wardrobe:0,posture:0,turned:0};
   for (const [slug, name, lat, lon] of [['Busan','부산 서면', 35.1578, 129.0592],
     ['Jeju','제주 관덕정', 33.5134, 126.5216], ['Seoul','서울 시청', 37.5665, 126.978]]) {
     console.log('Travel to', name);
@@ -372,9 +374,32 @@ try {
       });
       await page.screenshot({ path: join(capture, slug + '.png'), timeout: 120000 });
     }
+    // Sidewalks are streamed after the road tiles. A teleport can already
+    // have moving cars while there is no pavement for a single resident.
+    if (slug==='Seoul' && source && budget.level) {
+      await page.waitForFunction(() => {
+        const g=window.__game,npc=g.npc;
+        g.tick(10,1/60);
+        return [...npc.active,...npc.crowd].some(a=>npc.visualPose(a) && a.lk?.length===3);
+      },undefined,{polling:180,timeout:60000});
+    }
     const frame = await page.evaluate(worldFrame);
     console.log('Native projection', frame.tile, frame.player.mode, frame.actors.length);
     compareWindows(frame);
+    assert.equal(frame.gait.length,frame.faces.length);
+    if (frame.faces.length) {
+      const visible=faceBlock(frame);
+      assert.equal(visible.length,44*frame.gait.length);
+      for (let i=0;i<frame.faces.length;i++) {
+        const k=visible.readUInt32LE(44*i);
+        assert.equal(frame.actors[k][1],'citizen');
+        assert.equal(k,frame.gait[i][0]);
+        walkers.projected++;
+        if (visible.readUInt32LE(44*i+24)) walkers.wardrobe++;
+        if (visible.readFloatLE(44*i+8)) walkers.posture++;
+        if (Math.abs(visible.readFloatLE(44*i+4))>.01) walkers.turned++;
+      }
+    }
     assert.ok(Math.abs(frame.lat-lat)<.001 && Math.abs(frame.lon-lon)<.001);
     const packet = encodeFrame(frame,1,1);
     if (capture) {
@@ -383,6 +408,8 @@ try {
     }
     await probe?.end(slug.toLowerCase());
   }
+  console.log('Nearby wardrobe and expression samples',walkers);
+  if (source && budget.level) assert.ok(walkers.projected>0 && walkers.posture>0 && walkers.wardrobe>0);
   const ride = await page.evaluate(() => {
     const { subway, st } = window.__game;
     const station = subway.stations.find(s => /서울역/.test(s.name));
