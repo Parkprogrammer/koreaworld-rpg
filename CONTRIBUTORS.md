@@ -67,6 +67,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-21: Thank you for keeping Samseong and Gwacheon routines intact while varying wake times by age and letting a day continue between the web and PC. The Unreal client now shares the game's character motion, clothing, weather and nighttime window lighting.
 - 2026-12-21: Thank you for keeping the trip home within the day after long shifts and measuring leisure and naps across a larger population.
 - 2026-12-21: Thank you for coordinating dinner at work and at home so residents on late shifts eat once.
+- 2026-12-21: Thank you for bringing the street activities, building finishes and time-of-day lighting from the web game to PC using the same source data.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `tests`, `scripts/north`, `public/data`, `scripts/blender`
@@ -222,6 +223,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-21: 삼성역과 과천의 시민 일정을 지키면서 연령별 기상 시각을 다듬고, 웹과 PC에서 하루를 이어갈 수 있게 해 주셔서 고맙습니다. 언리얼에서도 게임 원본의 인물 동작과 옷, 날씨와 야간 창문 조명을 함께 쓰도록 연결했습니다.
 - 2026-12-21: 근무 시간이 긴 시민의 귀가 시간을 지키고, 큰 표본에서 여가와 낮잠을 함께 검증해 주셔서 감사합니다.
 - 2026-12-21: 늦게까지 일하는 시민도 저녁을 한 번만 먹도록 일터와 집의 식사 시간을 맞춰 주셔서 감사합니다.
+- 2026-12-21: PC에서도 웹과 같은 거리 활동, 건물 마감과 시간대별 조명을 볼 수 있도록 원본 자료를 함께 쓰게 해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `tests`, `scripts/north`, `public/data`, `scripts/blender`
