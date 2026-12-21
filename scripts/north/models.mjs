@@ -183,6 +183,8 @@ import * as rungnaPark from './rungna-park.mjs';
 import * as rungnaWater from './rungna-water.mjs';
 import * as daesongStore from './daesong-store.mjs';
 import * as yokjonStore from './yokjon-store.mjs';
+import * as hwasongHomes from './hwasong-homes.mjs';
+import * as hwasonggak from './hwasonggak.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -212,6 +214,8 @@ const heritage = {
   ...rungnaWater,
   ...daesongStore,
   ...yokjonStore,
+  ...hwasongHomes,
+  ...hwasonggak,
   ...maternity,
   ...ophthalmic,
   ...chongchun,
