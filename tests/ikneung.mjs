@@ -14,11 +14,11 @@ const {origin}=read('chunks/manifest');
 const shrine=world.heroLandmarks.find(o=>o.id==='goyang-ikneung');
 const {lm,coll,heightAt}=await groundFixture();
 const {sin,cos}=Math;
-for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-twins','myeongneung-inwon']){
+for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-hongsalmun','myeongneung-twins','myeongneung-inwon']){
   const gate=key.endsWith('hongsalmun'),twins=key.endsWith('twins'),myeong=key.startsWith('myeongneung');
   const id='goyang-'+key;
   const entry=world.heroLandmarks.find(o=>o.id===id),meta=catalog.meta.find(o=>o.id===id);
-  if(myeong){
+  if(myeong&&!gate){
     const x=(entry.lon-origin.lon)*origin.kx,z=(origin.lat-entry.lat)*origin.kz;
     assert.ok(Math.hypot(x+(twins?6816.16:6771),z+(twins?6474.565:6542.89))<.02);
     assert.equal(world.landmarkDemY[id],twins?45.98:50.6);
@@ -26,7 +26,9 @@ for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-twins','
     assert.ok(entry.exclusionRadius>=10);
     assert.ok(read('data/landmark-tree-clear').circles.some(([lat,lon,r])=>lat===entry.lat&&lon===entry.lon&&r>=17));
   }else{
-    const dx=(entry.lon-shrine.lon)*origin.kx,dz=(shrine.lat-entry.lat)*origin.kz;
+    const hall=myeong?world.heroLandmarks.find(o=>o.id==='goyang-myeongneung'):shrine;
+    const dx=(entry.lon-hall.lon)*origin.kx,dz=(hall.lat-entry.lat)*origin.kz;
+    if(myeong)assert.equal(meta.ry,catalog.meta.find(o=>o.id===hall.id).ry);
     assert.ok(Math.abs(dx*cos(meta.ry)-dz*sin(meta.ry))<.03);
     assert.ok(Math.abs(dx*sin(meta.ry)+dz*cos(meta.ry)-(gate?59:-64))<.03);
   }
@@ -44,7 +46,7 @@ for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-twins','
   const {x,z}=lm.get(id),c=cos(meta.ry),s=sin(meta.ry);
   const point=(u,v)=>({x:x+c*u+s*v,z:z+c*v-s*u});
   const solid=(u,v)=>coll.hits(point(u,v),0);
-  if(myeong){
+  if(myeong&&!gate){
     for(const x of twins?[-4.04,4.04]:[0]){
       assert.ok(solid(x,0)&&top(x,0)>1.92&&top(x,0)<2.5);
       assert.ok(solid(x,5.78)&&Number.isFinite(top(x,5.78)));
@@ -69,7 +71,11 @@ for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-twins','
       const difference=top(-.12,z)-top(.41,z);
       assert.ok(difference>0&&difference<.17);
     }
-    assert.ok(top(14.84,-53.1)>4);
+    if(myeong){
+      const p=point(13.36,-54.6),h=heightAt(p.x,p.z);
+      assert.ok(Math.abs(lm.platformAt(p.x,p.z,h,1.2,true)-h-.084)<.002);
+      assert.ok(Math.abs(heightAt(x,z)+top(13.36,-54.6)-h-.084)<.03);
+    }else assert.ok(top(14.84,-53.1)>4);
     // Check both courses and both legs of the return against the actual stones.
     for(const [u,v] of [[-.36,-39.1],[.615,-42.8],[7.36,-42.8],[14.78,-43.87],[14.78,-54.51]]){
       const p=point(u,v),y=lm.platformAt(p.x,p.z,heightAt(p.x,p.z),1.2,true);
