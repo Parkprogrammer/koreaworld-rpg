@@ -490,9 +490,13 @@ The white parasol and blue cloth draw on the lower left of the [2015 photograph]
 
 [여행사 소개](https://www.uritours.com/sights/golden-lane-bowling/)와 [2010년 사진 설명](https://commons.wikimedia.org/?curid=31639095)은 각각 40개가 넘는 레인과 45개를 언급한다. 도면이나 현행 운영 자료가 없어, 약 67m 폭에 두 레인씩 21쌍을 배치한 추정이다. 파울선에서 첫 핀까지는 일반 텐핀 규격인 18.29m를 썼다. 실내 통로, 신발 대여대와 가구의 위치, 점수판 표시, 주차 위치, 후면과 야간 조명은 추정이다.
 
+2010년 실내 사진과 2012년 점수판 사진에는 좌석 앞 입력대에도 화면 두 개가 나란히 보인다. 2012년 사진에 보이는 공 회수기의 둥근 덮개와 옆면의 붉은 띠, 받침 위에 놓인 공을 모델에 반영했다. 회수기 수와 크기, 공의 색과 배치는 추정이다.
+
 The two OSM footprints and roof parts supply the broad dimensions. The low front roof, the 10 m gable and the three 13.5 m vent caps follow mapped height estimates. The central roof is reddish and the annexe much lighter in Copernicus Sentinel-2 L2A tile 51SYD on 21 September 2025 and 14 May 2026. The 10 m data do not resolve the windows. Street and interior details come from the linked photographs by Stefan Krasowski (2010, CC BY 2.0) and Laika ac (2012, CC BY-SA 2.0). The models and signage are original.
 
 The sources give different lane counts. We fitted 21 pairs across the available width and used the usual 18.29 m from foul line to head pin. The interior plan, seat and counter layout, screen images, parked shuttle, rear elevation and night lighting are reconstructions. This is a walkable setting. The pins, displays and bus are stationary.
+
+The 2010 and 2012 interior photographs show two screens on the console in front of the seats. The curved ball return hood, red stripe and balls on the rack follow the 2012 view. The number and size of the returns, the ball colours and their arrangement are estimates.
 
 <a id="river-ice"></a>
 ### 류경원, 인민야외빙상장, 평양스케이트파크 / Taedong riverside skating venues
