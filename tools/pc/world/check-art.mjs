@@ -30,7 +30,7 @@ function select(options) {
   const changed=siteChanges(previous.assets,assets(root));
   if (!changed) throw Error('Run npm run pc:source:check -- --trace before editing');
   if (!changed.placementsCompared)
-    console.log('이전 기록에서 모델 파일만 비교 가능 / Prior trace supports model files only');
+    console.log('이전 기록은 파일 변경만 비교 가능 / Prior trace supports file changes only');
   const targets=[],removed=[];
   for (const {id,change} of changed.rows) {
     if (change==='removed') removed.push(id);
