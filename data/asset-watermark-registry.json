@@ -7968,28 +7968,28 @@
     {
       "path": "models/heroes/church-kr-jeondong.glb",
       "watermarkId": "models/heroes/church-kr-jeondong.glb",
-      "sha256": "a6ddb199bf158d7df2b9cbd065420549c0acbeb46b20d34aaafa4577e07cfa9e",
-      "bytes": 10364,
+      "sha256": "b56fa962d473e85b0a3f31df4095a37fdb8c9b05277b112b77432134bd27fe2b",
+      "bytes": 731296,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 341,
-      "matchedBits": 341,
-      "matchRate": 1,
-      "zScore": 18.4662,
-      "tris": 406,
+      "geomMask": 7,
+      "geomBits": 1308,
+      "matchedBits": 946,
+      "matchRate": 0.723242,
+      "zScore": 16.1476,
+      "tris": 12066,
       "quantTransforms": [
         {
           "s": [
-            0.0006199888832859279,
-            0.0006199888832859279,
-            0.0006199888832859279
+            0.01,
+            0.01,
+            0.01
           ],
           "t": [
-            -0.5605031958299982,
-            13.594755771840001,
-            1.8112561386300001
+            0,
+            0,
+            0
           ]
         }
       ]
