@@ -1,6 +1,6 @@
 # 게임 원본과 PC 확장 / Game source and PC layers
 
-[한국어](#한국어) | [English](#english) | [실행 예 / Commands](#commands)
+[한국어](#한국어) | [English](#english) | [실행 예 / Commands](#commands) | [검증 인계 / Verification handoff](PC-HANDOFF.md)
 
 ## 한국어
 
