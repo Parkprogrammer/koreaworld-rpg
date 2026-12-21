@@ -2,6 +2,7 @@
 
 #include "KoopOutfit.h"
 #include "KoopExpression.h"
+#include "KoopCloseup.h"
 #include "KoopPalette.h"
 #include "KoopSurfaces.h"
 #include "Async/Async.h"
@@ -190,11 +191,11 @@ struct FDisplay
         Last=0;
         return true;
     }
-    void AnimateFace(uint32 Tick)
+    void AnimateFace(uint32 Tick,const KoopCrowd::Closeup* Guest)
     {
         const auto& E=Worn->Expression;
         if (!E.Vertices() || !Head.IsValid()) return;
-        const auto W=E.Frame(Tick);
+        const auto W=Guest ? Guest->Curves : E.Frame(Tick);
         if (W==Previous) return;
         Previous=W;
         const int32 N=int32(E.Vertices());
@@ -221,7 +222,8 @@ struct FDisplay
         }
         Head->UpdateMeshSection(0,Vertices,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
     }
-    bool Apply(AActor* Owner,const FString& Folder,const KoopLive::Frame& F)
+    bool Apply(AActor* Owner,const FString& Folder,const KoopLive::Frame& F,
+        const KoopCrowd::Closeup* Guest=nullptr)
     {
         if (Session!=F.Session)
         {
@@ -250,8 +252,10 @@ struct FDisplay
         }
         const auto& V=Worn->View;
         const FTransform Root(FRotator(0,F.Yaw,0),Vec(F.Player));
-        const uint32 A=KoopOutfit::Pose(F),B=(A/16)*16+(A+1)%16;
-        const float Alpha=A>=16 && A<32 ? float(F.Simulation%9)/9.f : FMath::Frac(F.Stride*16.f);
+        const uint32 A=Guest ? Guest->Current.A : KoopOutfit::Pose(F);
+        const uint32 B=Guest ? Guest->Current.B : (A/16)*16+(A+1)%16;
+        const float Alpha=Guest ? Guest->Current.Alpha :
+            (A>=16 && A<32 ? float(F.Simulation%9)/9.f : FMath::Frac(F.Stride*16.f));
         if (Last!=F.Simulation)
         {
             Last=F.Simulation;
@@ -263,20 +267,39 @@ struct FDisplay
             {
                 const auto From=V.Point(false,A,I),To=V.Point(false,B,I);
                 Vertices[I]=FMath::Lerp(Vec(From.Point),Vec(To.Point),double(Alpha));
-                Normals[I]=FMath::Lerp(Vec(From.Normal),Vec(To.Normal),double(Alpha)).GetSafeNormal();
+                Normals[I]=FMath::Lerp(Vec(From.Normal),Vec(To.Normal),double(Alpha));
+                if (Guest && Guest->Weight>0)
+                {
+                    const auto& Prev=Guest->Previous;
+                    const auto X=V.Point(false,Prev.A,I),Y=V.Point(false,Prev.B,I);
+                    Vertices[I]=FMath::Lerp(Vertices[I],FMath::Lerp(Vec(X.Point),Vec(Y.Point),double(Prev.Alpha)),double(Guest->Weight));
+                    Normals[I]=FMath::Lerp(Normals[I],FMath::Lerp(Vec(X.Normal),Vec(Y.Normal),double(Prev.Alpha)),double(Guest->Weight));
+                }
+                Normals[I]=Normals[I].GetSafeNormal();
                 if (Normals[I].IsNearlyZero()) Normals[I]=FVector::UpVector;
                 FVector T,U;
                 Normals[I].FindBestAxisVectors(T,U);
                 Tangents[I]=FProcMeshTangent(T,false);
             }
             Body->UpdateMeshSection(0,Vertices,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
-            AnimateFace(F.Simulation);
+            AnimateFace(F.Simulation,Guest);
         }
         Body->SetWorldTransform(Root);
         if (Head.IsValid())
         {
             FTransform Pose;
             Pose.Blend(Local(V.Transform(A)),Local(V.Transform(B)),Alpha);
+            if (Guest)
+            {
+                if (Guest->Weight>0)
+                {
+                    const auto& Prev=Guest->Previous;
+                    FTransform Prior;
+                    Prior.Blend(Local(V.Transform(Prev.A)),Local(V.Transform(Prev.B)),Prev.Alpha);
+                    Pose.BlendWith(Prior,Guest->Weight);
+                }
+                Pose.SetRotation(FQuat(FVector::UpVector,Guest->Yaw)*Pose.GetRotation());
+            }
             Head->SetWorldTransform(Pose*Root);
         }
         Visible(true);

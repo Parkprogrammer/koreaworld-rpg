@@ -2,6 +2,7 @@ import { withScenery } from './scenery.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 import { dresser } from './dresser.mjs';
+import { enableCloseups,closeups } from './nearby.mjs';
 import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
@@ -104,6 +105,7 @@ export function connect(page, folder, queue, budget, records,model) {
   const layers=frameWriter(folder,session);
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
+  let residents,tried=false;
   const edits=facialEdits(records);
   let inspectAt=0,inspected=-1,published=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
@@ -147,12 +149,19 @@ export function connect(page, folder, queue, budget, records,model) {
       frame = await page.evaluate(worldFrame);
       installed = true;
     }
+    if (installed && !tried && layers.canFit) {
+      tried=true;
+      const setup=closeups(folder,session,budget?.name);
+      if (setup && await page.evaluate(enableCloseups).catch(()=>false)) residents=setup;
+    }
+    const nearby=frame && residents && await residents.advance(frame,performance.now(),
+      token=>page.evaluate(t=>window.__game.residentBody.street.read(t),token),!outfits.busy);
     const entering = !!frame?.player.inside;
     // A body or wardrobe change can finish while the world clock is paused.
     const walking=outfits && frame?.player.mode==='walk';
     const changed=walking && frame.wardrobe!==inspected;
     const finished=walking && published!==outfits.ready;
-    const newSample = force || frame && (changed || finished || frame.frame !== past || entering !== !!indoor);
+    const newSample = force || frame && (changed || finished || nearby || frame.frame !== past || entering !== !!indoor);
     let ready = !!frame;
     if (newSample && entering) {
       const data = await page.evaluate(readRoom,[...frame.tile,indoor]);
@@ -195,9 +204,9 @@ export function connect(page, folder, queue, budget, records,model) {
     }
     return frame;
   }
-  return { tick, session, layers, outfits, minds, release: async () => {
+  return { tick, session, layers, outfits, minds, get residents(){return residents;}, release: async () => {
     try { await receive(null,Infinity); }
-    finally { await Promise.all([outfits?.close(),minds?.close()]); }
+    finally { await Promise.all([outfits?.close(),minds?.close(),residents?.close()]); }
   }};
 }
 

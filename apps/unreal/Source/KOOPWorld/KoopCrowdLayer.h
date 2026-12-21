@@ -1,6 +1,7 @@
 #pragma once
 
 #include "KoopFaces.h"
+#include "KoopDress.h"
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -104,11 +105,16 @@ struct FView
     Collection Data,WithFaces;
     TMap<uint32,FWalker> People;
     TSet<uint32> Shown;
+    KoopFitting::FDisplay Fittings[KoopLayers::CloseupLimit];
+    FString Paths[KoopLayers::CloseupLimit];
+    uint32 ActiveSlots=0;
     bool Ready=false,HasFaces=false;
 
     void Clear()
     {
         for (auto& Pair:People) Pair.Value.Remove();
+        for (auto& Outfit:Fittings) Outfit.Clear();
+        ActiveSlots=0;
         People.Empty();
         Data=Collection{};
         WithFaces=Collection{};
@@ -120,6 +126,8 @@ struct FView
     // base frame. A missing skeleton cannot disable time of day lighting.
     void Attach(const FString& Folder,uint32 Session)
     {
+        for (uint32 I=0;I<KoopLayers::CloseupLimit;++I)
+            Paths[I]=FPaths::Combine(Folder,FString::Printf(TEXT("Close%u"),I));
         const FString Path=FPaths::Combine(Folder,TEXT("Citizens.kgc"));
         const int64 Bytes=IFileManager::Get().FileSize(*Path);
         TArray<uint8> Table;
@@ -173,13 +181,37 @@ struct FView
             Choices.Sort([](const FCandidate& A,const FCandidate& B)
                 { return A.Range==B.Range ? A.Id<B.Id : A.Range<B.Range; });
         }
+        uint32 Used=0;
         for (const auto& C:Choices)
         {
             if (Shown.Num()>=Limit) break;
+            const auto A=Packet.At(C.Motion.Index);
+            if (const auto* Fit=Layers.Closeup(C.Motion.Index))
+            {
+                Closeup Look;
+                if (HasFaces && Look.Set(C.Row,C.Motion,C.Look,C.Id))
+                {
+                    Used|=1u<<Fit->Slot;
+                    auto Guest=F;
+                    Guest.Outfit=Fit->Revision;
+                    Guest.Player=A.At;
+                    Guest.Yaw=A.Yaw;
+                    // A verified fit already has the citizen's exact height.
+                    // Keep the lower layer until both meshes are installed.
+                    if (Fittings[Fit->Slot].Apply(Owner,Paths[Fit->Slot],Guest,&Look))
+                    {
+                        Shown.Add(C.Motion.Index);
+                        continue;
+                    }
+                }
+            }
             auto& Person=People.FindOrAdd(C.Id);
-            if (Person.Draw(Owner,*C.Model,C.Row,C.Motion,C.Look,Packet.At(C.Motion.Index),F.Serial))
+            if (Person.Draw(Owner,*C.Model,C.Row,C.Motion,C.Look,A,F.Serial))
                 Shown.Add(C.Motion.Index);
         }
+        for (uint32 I=0;I<KoopLayers::CloseupLimit;++I)
+            if ((ActiveSlots&~Used)&(1u<<I)) Fittings[I].Clear();
+        ActiveSlots=Used;
         for (auto It=People.CreateIterator();It;++It)
             if (It.Value().Serial!=F.Serial)
             {

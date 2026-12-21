@@ -8,7 +8,25 @@ import { faceBlock,faceRecord,faceTable } from './faces.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
-export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8});
+export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8,near:16});
+export const maxResidents=4;
+export function nearBlock(frame) {
+  if (!frame.near?.length) return;
+  if (frame.near.length>maxResidents || frame.player.inside || frame.player.mode!=='walk')
+    throw Error('Invalid closeup count');
+  const slots=new Set(),out=Buffer.alloc(frame.near.length*16);
+  let last=-1;
+  for (const [i,row] of frame.near.entries()) {
+    const [actor,slot,revision,id]=row;
+    if (row.length!==4 || !row.every(v=>Number.isInteger(v) && v>=0 && v<=0xffffffff) ||
+        actor<=last || slot>=maxResidents || slots.has(slot) || !revision || !id ||
+        frame.actors[actor]?.[0]!==id || frame.actors[actor][1]!=='citizen' ||
+        !frame.faces?.some(f=>f[0]===actor)) throw Error('Invalid closeup');
+    last=actor;slots.add(slot);
+    for (const [j,v] of row.entries()) out.writeUInt32LE(v,i*16+j*4);
+  }
+  return out;
+}
 const rowBytes=48*20*12*2;
 export async function rigTable(session,faces) {
   const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
@@ -123,7 +141,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
       if (faces.length===table.readUInt32LE(8)) {
         try {
           publish(join(folder,'Faces.kgf'),faceTable(session,faces));
-          enabled|=capabilities.faces;
+          enabled|=capabilities.faces|capabilities.near;
         } catch (error) {
           console.warn('기본 군중 얼굴 유지 / Keeping source crowd faces',error.message);
         }
@@ -149,9 +167,11 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
     const blocks={};
     if ((advertised&capabilities.gait) && frame.gait?.length && frame.actors.length) blocks.GAI1=gaitBlock(frame);
     if ((advertised&capabilities.faces) && blocks.GAI1 && !frame.player.inside) blocks.FAC1=faceBlock(frame);
+    if ((advertised&capabilities.near) && blocks.FAC1) blocks.NAR1=nearBlock(frame);
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame);
     if (advertised&capabilities.atmosphere) blocks.ATM1=skyBlock(frame);
     return withLayers(base,blocks);
   }
-  return {prepare,write};
+  const required=capabilities.gait|capabilities.faces|capabilities.near;
+  return {prepare,write,get canFit(){return (advertised&required)===required;}};
 }

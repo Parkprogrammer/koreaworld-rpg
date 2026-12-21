@@ -12,11 +12,17 @@ using KoopLive::U32;
 
 // Advertise only features that can be consumed by this renderer. A new
 // feature does not require a protocol revision or an unrelated asset pack.
-enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u };
+enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u };
 inline U32 Supported(bool HasRig,bool HasFaces=false)
 {
-    return LightSchedules | WeatherData | (HasRig ? MotionData | (HasFaces ? FaceData : 0u) : 0u);
+    return LightSchedules | WeatherData | (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData : 0u) : 0u);
 }
+inline constexpr U32 CloseupLimit=4;
+struct Fitting
+{
+    U32 Index,Slot,Revision,Id;
+};
+static_assert(sizeof(Fitting)==16,"Unexpected closeup packing");
 struct Gait
 {
     U32 Index;
@@ -89,6 +95,15 @@ struct Frame
     U32 Count=0;
     const Byte* Faces=nullptr;
     U32 FaceCount=0;
+    Fitting Closeups[CloseupLimit]{};
+    U32 Fitted=0;
+
+    const Fitting* Closeup(U32 Index) const
+    {
+        for (U32 I=0;I<Fitted;++I)
+            if (Closeups[I].Index==Index) return &Closeups[I];
+        return nullptr;
+    }
 
     Gait At(U32 I) const
     {
@@ -140,6 +155,12 @@ struct Frame
                 if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
                 Result.HasAir=true;
             }
+            else if (!std::memcmp(Tag,"NAR1",4))
+            {
+                if (Bytes%sizeof(Fitting) || Bytes>sizeof(Result.Closeups)) return false;
+                Result.Fitted=Bytes/sizeof(Fitting);
+                std::memcpy(Result.Closeups,Data+Cursor,Bytes);
+            }
             else if (!std::memcmp(Tag,"FAC1",4))
             {
                 if (Bytes%sizeof(Face)) return false;
@@ -178,6 +199,22 @@ struct Frame
             {
                 const auto F=Result.AtFace(I);
                 if (!F.Valid() || F.Index!=Result.At(I).Index) return false;
+            }
+        }
+        if (Result.Fitted)
+        {
+            if (!Result.FaceCount || Result.Base.State.Inside || Result.Base.State.Mode!=1) return false;
+            U32 Mask=0,J=0;
+            for (U32 I=0;I<Result.Fitted;++I)
+            {
+                const Fitting& C=Result.Closeups[I];
+                if (!C.Revision || C.Slot>=CloseupLimit || (Mask&(1u<<C.Slot)) ||
+                    (I && Result.Closeups[I-1].Index>=C.Index)) return false;
+                Mask|=1u<<C.Slot;
+                while (J<Result.Count && Result.At(J).Index<C.Index) ++J;
+                if (J>=Result.Count || Result.At(J).Index!=C.Index ||
+                    Result.Base.At(C.Index).Id!=C.Id) return false;
+                for (U32 K=0;K<I;++K) if (Result.Closeups[K].Id==C.Id) return false;
             }
         }
         *this=Result;

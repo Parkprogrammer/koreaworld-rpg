@@ -50,6 +50,9 @@ export function worldFrame(g = globalThis.__game) {
       (optional(a.wp) ?? 0)*Math.PI*2,optional(a.sa) ?? 0,signal & 31);
   }
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
+  const inside=!!(g.home?.active || g.interact?.inside);
+  body?.street?.begin();
+  const street=st.mode==='walk' && !inside ? body?.street : null,candidates=[];
   for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
     if (!a || a.ab || (person?.uuid && a.npc?.uuid===person.uuid)) continue;
     // Keep the ordinary 48-row model key as the fallback. The optional
@@ -60,6 +63,7 @@ export function worldFrame(g = globalThis.__game) {
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
     const k=actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
     if (k && row>=0 && row<48 && Number.isFinite(phase)) {
+      street?.consider(a,k-1,camera.position,candidates);
       const p=(phase-Math.floor(phase))*(mode>0?16:4);
       gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
       // Decode the actual instanced attributes. Use the original, smooth
@@ -149,7 +153,7 @@ export function worldFrame(g = globalThis.__game) {
       pitch: st.mode === 'drive' ? optional(st.car.pitch) : lean,
       thrust,
       roll: st.mode === 'drive' ? optional(st.car.roll) : 0,
-      inside: !!(g.home?.active || g.interact?.inside),
+      inside,
       vehicle: st.mode === 'drive' ? symbol(st.car.id) : null },
     camera: { position: point(eye.x,eye.y,eye.z), quaternion: [q.x,q.y,q.z,q.w],
       verticalFov: camera.fov, aspect: camera.aspect },
@@ -162,6 +166,6 @@ export function worldFrame(g = globalThis.__game) {
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
-    actors,gait,faces,...(atmosphere && {atmosphere}),
+    actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
   };
 }

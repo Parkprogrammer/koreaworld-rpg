@@ -2,10 +2,10 @@ import { workerData,parentPort } from 'node:worker_threads';
 import { atelier } from './atelier.mjs';
 import { encodeOutfit } from './wear.mjs';
 
-const {base,sculpt,revision,session,level}=workerData;
+const {base,sculpt,street,revision,session,level}=workerData;
 const studio=await atelier();
 try {
-  const model=await studio.dress(base);
+  const model=await studio.dress(base,street);
   try {
     const result=encodeOutfit(model,session,revision,{level,sculpt});
     const transfer=[result.out.buffer];
