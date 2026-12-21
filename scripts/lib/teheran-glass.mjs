@@ -15,14 +15,15 @@ function hash(x,y) {
   return ((n^(n>>>16))>>>0)/4294967296;
 }
 
-export function officeGlass(gs) {
+export function officeGlass(gs,facade) {
   const {cell,uv,png}=displayAtlas(512,512);
   const rows=gs?37:34, bays=gs?42:32, pitch=gs?10:13;
   const blue=gs?[24,64,110]:[28,55,79];
   const sky=gs?[68,138,192]:[116,169,191];
   const ink=gs?[19,39,62]:[18,36,55];
   const silver=gs?[150,167,176]:[130,154,167];
-  cell('office',0,0,bays*pitch+4,rows*11+4,(u,v,i,j)=>{
+  if(facade)facade(cell);
+  else cell('office',0,0,bays*pitch+4,rows*11+4,(u,v,i,j)=>{
     const col=floor(i/pitch), row=floor(j/11), x=i%pitch, y=j%11;
     const group=hash(floor((col+row%3)/4),row);
     const panel=hash(col,row+200);

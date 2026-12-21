@@ -1,4 +1,4 @@
-// Two existing office parcels, in metres along and across Teheran-ro.
+// Existing office parcels, in metres along and across Teheran-ro.
 // Preserve worker indices, signs, shops, doors, paths and the ground collider.
 // Only the upper storeys move to the near model and the shared far skyline.
 import assert from 'node:assert/strict';
@@ -18,14 +18,31 @@ const gs={
   porch:[5184.1,7183.3,15.8],lobby:167,
 };
 const db={
-  id:'db-financial-center',name:'DB금융센터',english:'DB Financial Center',
+  id:'db-financial-center',name:'DB금융센터',english:'DB Financial Center',oldLabel:'동부금융센터',
   tile:'13_13',index:244,previous:122.5,flags:12,
   key:'21568333571150847c43f7a323caaa06860c71987ecf88cadafc4b6cbd1a3433',
   x:6771.4,z:6731.3,ry:Math.acos(.932),h:158.3,r:44,
   floors:35,landing:[-2.1,-.6],
   porch:[6767.2,6718.9,10.3],lobby:244,
 };
-export const sites=[gs,db];
+const si={
+  id:'seoul-international-tower',name:'서울 인터내셔널 타워',english:'Seoul International Tower',
+  sign:'SI타워',oldLabel:'서울인터네셔널타워',
+  tile:'10_14',index:168,previous:108.5,flags:20,
+  key:'ed90586f9116ef5507a8d7083a87719ee88136c0324b62d7e6ba901ed50f2526',
+  x:5270.9,z:7203.9,ry:Math.acos(.931),h:108.5,r:43,
+  floors:25,landing:[0,-12.95],
+  porch:[5278.5,7223.3,8],lobby:168,
+};
+const aju={
+  id:'aju-building',name:'아주빌딩',english:'Aju Building',
+  tile:'10_14',index:169,previous:886*.1,flags:12,
+  key:'84540f8bae31e66613f56362df54159dfc2c65593dac5ac623c9b6113f0be5f6',
+  x:5222.15,z:7232.65,ry:Math.acos(.93445),h:88.6,r:28,
+  floors:20,landing:[13.6,0],
+  porch:[5224.1,7245.5,6.6],lobby:169,
+};
+export const sites=[gs,db,si,aju];
 const read=path=>readFileSync('public/'+path);
 const hash=raw=>createHash('sha256').update(raw).digest('hex');
 const podium=6.5;
@@ -56,8 +73,9 @@ function street(site,manifest,updates) {
   assert.equal(host.h,podium);
   for(const k of new Set([index,lobby])){
     const part={height:podium,fitted:true};
-    if(k===lobby)part.porch=porch;
-    if(fitted[k])assert.deepEqual(fitted[k],part);
+    if(k===lobby)Object.assign(part,{porch,glassLobby:true});
+    // Older fitted entries did not distinguish glazing from paving.
+    if(fitted[k])assert.deepEqual(k===lobby?{glassLobby:true,...fitted[k]}:fitted[k],part);
     fitted[k]=part;
   }
   const pins=manifest.namedBuildings.filter(([x,z,,name])=>
@@ -68,7 +86,7 @@ function street(site,manifest,updates) {
   pin.splice(2,4,Math.round(site.h),site.name,porch[0],porch[1]);
   updates.set('chunks/manifest.json',Buffer.from(JSON.stringify(manifest)));
 
-  // Neither site has an ARCH instance. Update only the source fingerprints.
+  // These lots have no ARCH instances. Update only the source fingerprints.
   const table='data/arch-map/index.json', data=read(table).toString();
   const inst='data/arch-inst/'+tile+'.bin', bytes=read(inst);
   const from=hash(raw),to=hash(next);
@@ -91,7 +109,8 @@ function street(site,manifest,updates) {
   const proxies=blocks.filter(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01);
   assert.equal(proxies.length,1);
   const [proxy]=proxies;
-  assert.ok(proxy.kind===3 && [previous,podium].includes(+proxy.h.toFixed(1)));
+  // Both codecs use decimetres but decode into different numeric types.
+  assert.ok(proxy.kind===3 && [previous,podium].some(h=>h.toFixed(1)===proxy.h.toFixed(1)));
   proxy.h=podium;
   updates.set(far,packed());
 
@@ -102,7 +121,7 @@ function street(site,manifest,updates) {
   const line=rows=>JSON.stringify(rows)+'\n';
   assert.equal(line(source),text);
   const names=source.filter(([x,z,,,,,,name])=>!(
-    Math.hypot(site.x-x,site.z-z)<.2 && name===(site===gs?'GS타워':'동부금융센터')));
+    Math.hypot(site.x-x,site.z-z)<.2 && name===(site.oldLabel??site.name)));
   assert.ok(source.length-names.length<=1);
   updates.set(labels,Buffer.from(line(names)));
 }
@@ -111,7 +130,7 @@ export function installTower(site,asset,coll,far) {
   const {id,name,english,x,z,h,r,ry}=site;
   const source=read('chunks/manifest.json').toString(), manifest=JSON.parse(source);
   assert.equal(JSON.stringify(manifest),source,'preserve manifest formatting');
-  const terrain=site===gs?'chunks/height_5_7.bin':'chunks/height_6_6.bin';
+  const terrain=site.tile==='10_14'?'chunks/height_5_7.bin':'chunks/height_6_6.bin';
   const bytes=site===gs?yeoksamGrade(read(terrain)):read(terrain);
   const t=decodeTerrainTile(bytes);
   const dem=sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover);
@@ -130,7 +149,8 @@ export function installTower(site,asset,coll,far) {
   });
   // Negative tags align night courses across the high and low blocks.
   // Do not light the helipad or the plant rooms.
-  const walls=site===gs?[-14,-14,0,9,9,9,...shapes.slice(6).map(()=>-14)]:[-14,-8,-8,-8,0];
+  const walls=site===gs?[-14,-14,0,9,9,9,...shapes.slice(6).map(()=>-14)]:
+    site===db?[-14,-8,-8,-8,0]:site===si?[-14,0,0,6]:[-14,0];
   installRetail({x,z,dem,fitHeight,origin:manifest.origin},{
     id,name,gu:'강남구',h,r,ry,near:1250,pre:330,ev:750,
     emissiveNight:1.05,walkableRoof:true,coll,roofLift,

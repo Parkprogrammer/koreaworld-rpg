@@ -1,4 +1,4 @@
-// Facade and roof details shared by both offices, in site-local metres.
+// Facade and roof details shared by the offices, in site-local metres.
 import { retailMesh } from './myeong-retail.mjs';
 import { officeGlass } from './teheran-glass.mjs';
 
@@ -15,6 +15,7 @@ const rect=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]];
 const outlines={
   G:'81 21 12 19 2a 8a 86 56',
   S:'81 21 12 14 25 75 86 89 7a 1a',
+  I:'21 81/51 5a/2a 8a',
   D:'11 61 83 88 6a 1a 11',
   B:'15 11 71 82 84 75 15/75 86 89 7a 1a 15',
   타:'51 11 19 59/15 55/71 7a/75 95',
@@ -23,14 +24,18 @@ const outlines={
   융:'31 71 82 73 33 22 31/15 95/35 37/75 77/37 77 88 89 7a 3a 29 28 37',
   센:'31 34 16/34 56/44 64/62 66/81 88/28 2a 8a',
   터:'41 11 19 49/15 45/81 8a/65 85',
+  아:'23 43 54 57 48 28 17 14 23/71 7a/75 95',
+  주:'21 81/51 53 25/53 85/17 97/57 5a',
+  빌:'11 15 55 51/13 53/81 85/27 87 88 28 2a 8a',
+  딩:'51 11 15 55/81 85/37 77 88 89 7a 3a 29 28 37',
 };
-export function officeKit(site) {
-  const {uv,png}=officeGlass(site.id==='gs-tower');
+export function officeKit(site,facade) {
+  const {uv,png}=officeGlass(site.id==='gs-tower'||site.id==='seoul-international-tower',facade);
   const mesh=retailMesh(site.id,0,0,{unitsPerMetre:180,roughness:.27,metallic:.18,receiveShadow:true,meshopt:false});
   const {strip,face,roof,block}=mesh;
   const sides=ring=>ring.map((p,i)=>strip(p,ring[(i+1)%ring.length]));
-  function nameplate(wall,s,y,d,height) {
-    const text=[...site.name],k=height/11, start=s-(text.length*11-1)*k/2;
+  function nameplate(wall,s,y,d,height,label=site.sign??site.name) {
+    const text=[...label],k=height/11, start=s-(text.length*11-1)*k/2;
     wall.extrusion(start-.45*k,s*2-start+.45*k,y-k,y+height+k,d-.08,d,0x233647,steel);
     wall.surface(s*2-start+.45*k,start-.45*k,y-k,y+height+k,d-.08,edge);
     for(let i=0;i<text.length;i++)for(const path of outlines[text[i]].split('/')) {
