@@ -204,6 +204,8 @@ function sideways(t,door,back=false) {
   }
   assert.ok(!t.cross && !t.ride);
   assert.equal(t.line.id,door.id);
+  assert.ok(walk.camera.getWorldDirection(new THREE.Vector3()).y>-.65,
+    t.station.name+' face the platform on leaving the stairs');
   assert.ok(Math.abs(st.pos.y-expected.y)<.01);
   if (expected.y!==before.y) assert.ok(Math.abs(st.pos.y-before.y)>=DECK-.01);
   for(let i=0;i<70 && Math.abs(t.x)>.22;i++) forward(1);
@@ -347,6 +349,8 @@ try {
   enter(jonggak._i);
   const main=st.metro,gatePosition=main.path.frame(main.path.gate);
   assert.ok(main.view.other && !main.opposite);
+  assert.ok(main.doors.some(d=>d.platform.next?.name==='시청' && d.rise>0),
+    'Jonggak keeps the stairs over the tracks to the opposite platform');
   assert.ok(main.view.other.platformRoom.getObjectByName('metro-station-rails'));
   main.cancel();
   const alt=owners.findIndex((s,i)=>s===jonggak && i>=stations.length);
@@ -536,6 +540,13 @@ try {
     while(island.z<island.path.edge-3.55) forward(1);
     const opposite=island.opposite;
     assert.ok(opposite);
+    assert.ok(!island.doors.some(d=>d.platform===opposite),name+' duplicate stairs');
+    if(name==='서울대입구') {
+      assert.equal(opposite.next.name,'봉천');
+      assert.equal(island.doors.length,0);
+      assert.ok(!island.view.scene.getObjectByName('metro-transfer'));
+    }
+    const height=st.pos.y,paidBefore=entries;
     island.x=9.6; st.camYaw=island.yaw;
     forward(25);
     assert.equal(island.z,island.path.platform+1.09,'bench blocks walking into its seat pan');
@@ -544,8 +555,13 @@ try {
       const last=st.pos.clone();
       forward(1);
       if(j) assert.ok(st.pos.distanceTo(last)<.4);
+      assert.ok(Math.abs(st.pos.y-height)<1e-6 && !island.cross,name+' level crossing');
     }
     assert.equal(island.platform,opposite);
+    const eye=walk.camera.position;
+    assert.ok(Math.hypot(eye.x-st.pos.x,eye.z-st.pos.z)>3,name+' camera stays across aisle');
+    assert.equal(entries,paidBefore);
+    assert.ok(!island.doors.some(d=>d.platform===island.opposite),name+' duplicate return stairs');
     closed='closed'; now+=1000;
     island.step(.05,[0,0,false]);
     assert.equal(island.view.train.visible,false);

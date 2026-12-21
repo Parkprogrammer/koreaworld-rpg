@@ -6,9 +6,13 @@ export const HALF=1.15;
 
 // Leave all transfers accessible even at a five-line station. The near
 // and far lanes also serve other directions and branch platforms.
-export function portals(lines,here,alternatives=[]) {
+export function portals(lines,here,alternatives=[],islandFace=null) {
   const targets=lines.filter(id=>id!==here).map(id=>({id}));
-  for (const platform of alternatives) targets.push({id:here,platform});
+  // The other face of this island is reached across the platform floor.
+  // A separate branch platform on the same line still needs stairs.
+  for (const platform of alternatives) {
+    if (platform!==islandFace) targets.push({id:here,platform});
+  }
   if (targets.length===1) targets.push({...targets[0]});
   return targets.map((target,i)=>{
     const inset=targets.length>2+i%2 ? 2.69+2.55*Math.floor(i/2) : 3.4;

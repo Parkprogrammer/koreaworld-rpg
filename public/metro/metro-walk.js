@@ -20,6 +20,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(v,b));
 const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
 const title = s => tr(s.labelName+'역');
 const primary = s => ({s,width:exitProfile(s,s.exits?.[0]).width,number:s.exits?.[0]?.[3] || 1,y:s.y,x:s.exitX,z:s.exitZ,yaw:s.exitYaw,scale:s.exits?.[0]?.[4] || 1});
+const islandAisle=x=>abs(abs(x)-4.8)<1.55;
 const tone = () => globalThis.__koopSfx?.cue?.('subway_arrive',.55);
 
 // Every street stair feeds the same unpaid room and paid concourse.
@@ -156,7 +157,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const current=i===t.dock ? t.platform : table.locate(t.run,i,here);
     const alternatives=table.platforms(station,here).filter(p=>p!==current);
     if (back?.arrival) alternatives.push(back);
-    const doors=portals(table.lines(station),here,alternatives);
+    const doors=portals(table.lines(station),here,alternatives,t.opposite);
     for (const p of doors) {
       p.platform ||= table.platforms(station,p.id)[0];
       p.line=lineInfo(p.id);
@@ -583,8 +584,10 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const a=st.camYaw-t.yaw, pitch=clamp(st.camPitch,-.34,.52);
     let d=ride || t.alighting ? .78 : Math.min(3.35,st.camDist);
     const dx=sin(a),dz=cos(a);
+    const onIsland=onPlatform && t.opposite;
     if (!ride && !t.alighting) for (let i=.15;i<d;i+=.15) {
       const v=t.z+dz*i;
+      if(onIsland && v<path.platform+.32 && islandAisle(t.x+dx*i)) continue;
       if(t.z>=path.hall && v<path.hall && path.route) { d=Math.max(.15,i-.15); break; }
       if (abs(t.x+dx*i)>path.width(v)+.16 || v>path.edge-.26 || v<path.lip-2.5) { d=Math.max(.15,i-.15); break; }
     }
@@ -646,8 +649,16 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       const y=atExit ? Math.max(path.mouth.lip.y-t.base.y+.86,b+1.83) : Math.min(path.floor(vz)+3.03,Math.max(path.floor(vz)+.84,b+1.55+Math.tan(pitch)*d));
       // Keep the camera beneath the hanging signs at the exit mouths.
       const height=vz>=path.hall-2 && vz<=path.landing ? Math.min(y-path.floor(vz),2.12) : y-path.floor(vz);
-      place(t,t.x+dx*d,vz,height,camera.position);
-      camera.lookAt(passenger.x,passenger.y+1.27,passenger.z);
+      // Across an island's centre the camera is still on level flooring.
+      // path.frame behind this threshold would follow the exit stairs.
+      if(onIsland && vz<path.platform && islandAisle(t.x+dx*d)) {
+        const eye=shift(at,t.x+dx*d,vz-path.edge-1.7);
+        camera.position.set(eye.x,eye.y+Math.min(height,2.4),eye.z);
+      } else place(t,t.x+dx*d,vz,height,camera.position);
+      // A wall at the stair landing can push the eye right up to the
+      // player. Keep looking into the platform as the camera pulls back.
+      const ahead=onPlatform ? Math.max(0,.95-d) : 0;
+      camera.lookAt(passenger.x-sin(st.camYaw)*ahead,passenger.y+1.27,passenger.z-cos(st.camYaw)*ahead);
     }
     t.hideSelf=!!t.lift || d<.95;
     if (ride) {
@@ -699,7 +710,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       }
       // The two island faces meet at the rear wall. Flip the local axes
       // without rotating the player's world heading or crossing a reader.
-      const islandLane=t.opposite && abs(abs(x)-4.8)<1.55;
+      const islandLane=t.opposite && islandAisle(x);
       if (islandLane && z<path.platform && t.z>=path.platform) {
         const overshoot=path.platform-z;
         setPlatform(t,t.opposite);

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { sampleTri } from '../src/streamer.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { PLATFORM_SPAN } from '../public/metro/metro-path.js';
-import { createTimetable, passingTrain } from '../public/metro/metro-service.js';
+import { createTimetable, otherFace, passingTrain } from '../public/metro/metro-service.js';
 import { createRailway, DECK, levels, sharedIsland, shift, rideAt } from '../public/metro/metro-rail.js';
 import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
 import { railGround } from '../public/metro/metro-surface.js';
@@ -32,10 +32,25 @@ const rail=createRailway(stations,services,ground);
 const network=createTimetable(stations,services,ground);
 // Both passenger views must meet at exactly the same walkable seam.
 // Include every through service, even when CI samples the tunnel checks.
+function layout(s,id,here=network.platforms(s,id)[0]) {
+  const run=network.runs(here)[0];
+  const other=run.platforms[run.start].island ? otherFace(network,run,run.start,id)?.platform : null;
+  const alternatives=network.platforms(s,id).filter(p=>p!==here);
+  return portals(network.lines(s),id,alternatives,other);
+}
 let islands=0;
 for(const s of stations) for(const line of s.lines) {
   if(!sharedIsland(s,line)) continue;
   const key=s.name+'/'+line;
+  for(const platform of network.platforms(s,line)) {
+    const run=network.runs(platform)[0];
+    if(!run.platforms[run.start].island) continue;
+    const opposite=otherFace(network,run,run.start,line).platform;
+    const stairs=layout(s,line,platform);
+    assert.ok(!stairs.some(p=>p.platform===opposite),key+' stairs across island');
+    assert.deepEqual(new Set(stairs.filter(p=>p.id!==line).map(p=>p.id)),
+      new Set(network.lines(s).filter(id=>id!==line)),key+' transfers');
+  }
   const decks=network.platforms(s,line).flatMap(p=>network.runs(p).map(r=>r.platforms[r.start])).filter(d=>d.island);
   assert.ok(decks.length>=2,key);
   for(const d of decks) {
@@ -75,9 +90,8 @@ for (const s of stations) {
     }
   }
   const order=levels(s);
-  const layout=(id,here=network.platforms(s,id)[0])=>portals(lines,id,network.platforms(s,id).filter(p=>p!==here));
   for(const [from,a] of decks) {
-    const entries=layout(from);
+    const entries=layout(s,from);
     for (const p of entries) {
       assert.ok(p.inset>=p.half && p.inset+p.half<=PLATFORM_SPAN,s.name);
       for (const q of entries) if (p!==q && p.side===q.side)
@@ -88,7 +102,7 @@ for (const s of stations) {
     for(const p of entries) {
       const reverse=p.platform && network.runs(p.platform)[0];
       const b=reverse ? reverse.platforms[reverse.start] : decks.get(p.id),start=mouth(a,p);
-      const out=otherDoor(start,b,layout(p.id,p.platform).filter(d=>d.id===from &&
+      const out=otherDoor(start,b,layout(s,p.id,p.platform).filter(d=>d.id===from &&
         (!reverse || d.platform===network.platforms(s,from)[0])));
       const end=mouth(b,out);
       const dir=Math.sign(end.y-start.y);
