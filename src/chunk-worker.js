@@ -281,6 +281,14 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     const [x0, z0, x1, z1] = polyBB(P);
     // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
     if (x0 === x1 && z0 === z1) continue;
+    // Yeouido cruise terminals use detailed pontoons in yeouido-cruise.js.
+    if (ch.tx===-7 && ch.tz===9 && [
+      [55,-3488.6,4536.3],[10,-3420.6,4604.3],[6,-3429.1,4618.7],
+      [4,-3454.4,4592.4],[4,-3423.9,4625.1]
+    ].some(([count,x,z])=>n===count && abs(P[0]-x)<.1 && abs(P[1]-z)<.1)) {
+      veto.push(bIdx);
+      continue;
+    }
     // Mulbit floating stage. Replace only the extruded shell, retain the chunk ID.
     if (ch.tx===-9 && ch.tz===7 && n===44 && h===12 &&
         abs(P[0]+4402.2)<.1 && abs(P[1]-3799.1)<.1) { veto.push(bIdx); continue; }

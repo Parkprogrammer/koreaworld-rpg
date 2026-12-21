@@ -11,7 +11,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
   // Only fetch the plaza and its terrain mesh when approaching Yeouido.
   let plazaPending = false;
   function approach(P) {
-    if (plazaPending || disposed || !P || Math.abs(P.x+4060)>870 || Math.abs(P.z-4200)>810) return;
+    if (plazaPending || disposed || !P || Math.abs(P.x+3940)>1260 || Math.abs(P.z-4230)>1260) return;
     plazaPending = true;
     import('./yeouido.js').then(m => {
       if (!disposed) extra.push(m.createYeouido(THREE, scene));

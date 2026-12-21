@@ -1,3 +1,4 @@
+import {createCruise} from './yeouido-cruise.js';
 import {buildSites} from './yeouido-sites.js';
 import data from './yeouido-data.js';
 
@@ -1029,6 +1030,7 @@ export function createYeouido(T,scene) {
   const time={value:0},water={value:0};
   const floor=plaza(T,scene,time,water), jets=spray(T,scene,time);
   const plants=gardens(T,scene), mats=picnics(T,scene);
+  const cruise=createCruise(T,scene,{batch,block,tube,shapes,figure});
   const sites=buildSites(T,scene,data.sites,{batch,block,tube,bicycle,wheel,shapes});
   const rest=restAreas(T,scene);
   const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
@@ -1037,6 +1039,7 @@ export function createYeouido(T,scene) {
   const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);
   return {
     update(dt,P) {
+      cruise.update(dt,P);
       const near=Math.hypot(P.x+4318,P.z-3957);
       floor.visible=near<620;
       steps.visible=near<385;
@@ -1073,7 +1076,7 @@ export function createYeouido(T,scene) {
       time.value=(time.value+dt)%3600;
     },
     dispose() {
-      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,rest,...lot,...runners.meshes,...riders.meshes]) {
+      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,...cruise.meshes,rest,...lot,...runners.meshes,...riders.meshes]) {
         scene.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();

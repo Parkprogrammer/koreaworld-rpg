@@ -34,3 +34,14 @@ for(const tz of [7,8]) {
   assert(Math.abs(ways[0].w-2.6)<.001);
   console.log('[PASS] Yeouido path',key);
 }
+
+// The terminal pontoon meshes replace five distinct building footprints.
+const harbour=decodeChunk(read('c_-7_9.bin'));
+await self.onmessage({data:{type:'build',id:2,key:'-7_9',lod:'near',
+  buffer:read('c_-7_9.bin'),demBuf:read('height_-4_4.bin')}});
+assert.equal(last.type,'built',last.message);
+for(const [x,z] of [[-3488.6,4536.3],[-3420.6,4604.3],[-3429.1,4618.7],[-3454.4,4592.4],[-3423.9,4625.1]]){
+  const id=harbour.buildings.findIndex(({pts:p})=>Math.hypot(p[0]-x,p[1]-z)<.1);
+  assert(id>=0 && last.archVeto.includes(id),'duplicate terminal building '+id);
+}
+console.log('[PASS] Yeouido cruise terminals');
