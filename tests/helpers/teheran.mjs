@@ -37,6 +37,13 @@ export function checkTeheran(layers) {
   for(const s of [-47,-39,-31,-23])for(const t of [-11.34+.0024*s,-8.08+.002*s,-5+.002*s])
     at(s,t,4,62);
   for(const s of [-43,-35,-27])for(const t of [-11.42,-8.14,-5.06])at(s,t,0);
+  // At the west access road the side strip used to project up to
+  // 6 cm above the carriageway. Test the asphalt under the dashes too.
+  for(const s of [-114,-112,-111,-110,-108])for(const t of [-15,-13.5,-10,-8.3,-7]) {
+    const road=layers(4683.91+s*u-t*v,7486+s*v+t*u).find(([k])=>k>=10);
+    assert.ok(road?.[0]>=1280,'continuous main carriageway at '+[s,t]);
+  }
+  for(const s of [-111,-110])for(const t of [-11.57,-8.29,-5.24])at(s,t,4,62);
   // The 502s alongside the U-turn have type 212 (white dashes).
   for(const s of [201,209,217,225])at(s,2.52,4,62);
   for(const s of [205,213,221])at(s,2.52,0);
