@@ -167,7 +167,13 @@ export function mk(I, b, h) {
     barriers(B,...args);
     if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
     if(platforms)busPlatforms(platforms);
-    for(const strip of forks?.marks?.station?.aprons||[])junctionSurface(B,strip,ranges);
+    for(const strip of forks?.marks?.station?.aprons||[]) {
+      const start=B.p.length/3;
+      junctionSurface(B,strip,ranges);
+      // Surveyed 501s can be inside the join between two carriageways.
+      // Accept the matching fill as support without masking other roads.
+      for(const arm of forks.marks.undivided||[])if(arm.replace)arm.support.push([start,B.p.length/3]);
+    }
     forks?.reserve?.(B);
     platforms=f.paint=null;
     deckStart=B.p.length/3;
