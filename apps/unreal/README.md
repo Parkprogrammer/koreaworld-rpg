@@ -218,8 +218,14 @@ Place authored native static meshes in `Content/KOOP/Art` and register them in t
 
 - 원점과 외곽은 원본과 축 변환 후 2 mm 이내로 맞춘다. 언리얼에서 X는 북쪽, Y는 동쪽, Z는 위이며 단위는 cm다. 일반 변환기는 정적 삼각형, 정점색, 불투명 기본 재질, UV 두 세트와 도로 표시를 다룬다. 직접 만든 에셋에는 고유한 텍스처와 재질을 쓸 수 있다. 패키지 누락, 외곽 불일치 시 같은 단계의 변환본, 이어서 낮은 단계를 선택한다. 인터랙션과 충돌은 그래픽으로 재정의하지 않는다.
 - Match the original pivot and bounds within 2 mm after transforming to X north, Y east, Z up in cm. Automatic conversion handles static triangles, vertex colour, opaque factors, two UV sets and road tags. Authored meshes can use their own textures and materials. Missing packages and bounds mismatches fall back to converted art in the same tier, then lower tiers. Keep interaction and collision independent.
-- `Content/KOOP/Generated`와 `Content/KOOP/Runtime`은 생성물 전용이다. 직접 편집하지 않는다. 재질 생성법을 바꾸면 재질과 메시 캐시 버전을 함께 올린다.
-- Reserve `Content/KOOP/Generated` and `Content/KOOP/Runtime` for generated output. Bump material and mesh cache versions together when changing a material generator.
+- `Content/KOOP/Generated`와 `Content/KOOP/Runtime`은 생성물 전용이다. 직접 편집하지 않는다. 정적 모델의 재질 생성법을 바꾸면 재질과 메시 캐시 버전을 함께 올린다.
+- Reserve `Content/KOOP/Generated` and `Content/KOOP/Runtime` for generated output. Bump material and mesh cache versions together when changing a static model's material generator.
+
+### 실시간 지형과 외벽 / Live terrain and facades
+
+저장소에서 준비한 프로젝트의 `KoopMaterials.h`를 바꾸면 편집기를 다시 빌드하고 `KoopBake`를 실행한다. 빌드 시 줄바꿈을 통일한 소스의 해시로 여섯 가지 실시간 재질의 이름을 결정한다. 편집기와 실행 파일이 같은 목록을 사용한다. 새 재질이 없으면 기존 외벽과 V4 재질을 찾는다. 이전 팩으로는 최신 표면을 검토할 수 없다. [원경과 경계 검사](../../docs/PC-WORLD.md#scenery) 후 가까운 상점, 옥상, 먼 창문을 낮과 저녁에 확인한다.
+
+After changing `KoopMaterials.h`, rebuild the editor and run `KoopBake` on the prepared project. The build hashes the source with normalised line endings to name six live materials. The editor and runtime share one list. Missing revisions fall back to prior facades and V4 materials. Use a fresh bake for visual review. After [checking the terrain seams](../../docs/PC-WORLD.md#scenery), inspect nearby shops, rooftops and distant windows in daylight and at dusk.
 
 ## 배포 전 검토 / Before distribution
 

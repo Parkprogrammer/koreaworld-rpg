@@ -29,10 +29,13 @@ const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
   'public/lib/tenure.js','public/lib/spend-log.js','tools/pc/life-state.mjs','tools/pc/life.mjs']);
 // These PC tools run from source in a live session or produce a standalone
 // portrait. They never enter a cooked region, the rule package or web ZIP.
-// Unclassified tools remain inputs. Do not add an asset producer here.
-const liveTools=new Set(['tools/pc/studio',...[
-  'appearance','atelier','dress-worker','dresser','fabric','fitting','locks','portrait',
-  'portrait-file','portrait-slot','wardrobe','wear','test-outfit','test-wardrobe'
+// Unclassified tools remain inputs. Do not add a baked asset producer here.
+const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc/impact.mjs','tools/pc/coverage.mjs','tools/pc/storage-index.mjs',...[
+  'check','check-services','work-trip','purchase','test-weather','scalp','test-closure',
+  'faces','face-fit','test-faces','test-face-webgl','nearby','test-nearby',
+  'scenery','trees','test-trees','landscape-worker','landscape','test-scenery','palette',
+  'appearance','atelier','collar','dress-worker','dresser','expression','fabric','fitting','locks','portrait',
+  'portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
 ].map(name=>'tools/pc/world/'+name+'.mjs')]);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');

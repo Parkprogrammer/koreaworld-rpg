@@ -20,7 +20,7 @@ export async function localWorker(manifest) {
   // ES modules execute just once. After a trip closes, reattach the handler
   // to this session's fresh message sink and reinitialise the worker data.
   if (!dispatch) {
-    await import(worker.href);
+    await import('../../../src/chunk-worker.js');
     dispatch=self.onmessage;
   }
   self.onmessage=dispatch;

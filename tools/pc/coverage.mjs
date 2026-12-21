@@ -4,9 +4,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { join,posix,resolve } from 'node:path';
 import { moduleRequests,runtimeFiles } from './runtime-index.mjs';
+import { gamePath } from './source-trace.mjs';
+import { storageIndex } from './storage-index.mjs';
 import { pathToFileURL } from 'node:url';
 
 const required=[
+  'src/chunk-worker.js','src/korea-stream.js','src/night-windows-lit.js','public/lib/sun-times.js','public/npc/gait.js',
   'src/walking.js','src/autofly.js','src/streamer.js','src/traffic/index.js','src/fleet/boarding.js',
   'public/app-ext/fleet.js','public/avatar/avatar.js','public/economy/econ-core.js','public/god/body.js',
   'public/npc/npc.js','public/npc/work-day.js','public/npc/life-pay.js','public/npc/daily-life.js','public/journey/city-core.js'
@@ -55,10 +58,11 @@ const entries={
   people:['tools/pc/world/atelier.mjs','tools/pc/world/dress-worker.mjs'],
   citizens:['tools/pc/world/city.mjs','tools/pc/world/nation.mjs'],
   save:['tools/pc/world/trip.mjs','tools/pc/world/checkpoint.mjs'],
-  world:['tools/pc/world/region.mjs','tools/pc/world/rooms.mjs']
+  rendering:['tools/pc/world/layers.mjs','tools/pc/tile.mjs'],
+  world:['tools/pc/world/region.mjs','tools/pc/world/rooms.mjs','tools/pc/world/landscape-worker.mjs']
 };
 
-export function inspect(root,loaded=new Set()) {
+export function inspect(root,loaded=new Set(),activity) {
   const files=[...list(root,'src'),...list(root,'public')].sort();
   const modules=new Map(files.map(file=>[file,readModule(root,file)]));
   const direct=new Map(),via=new Map();
@@ -92,12 +96,15 @@ export function inspect(root,loaded=new Set()) {
   const offline=new Set(runtimeFiles(root));
   const rows=files.map(file=>({
     ...modules.get(file),group:family(file),importedBy:[...direct.get(file)??[]].sort(),
-    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file)
+    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file),
+    ...(activity && {phases:[...(activity.get(file)?.phases??[])],called:activity.get(file)?.spans.size??0,
+      requestedBy:[...(activity.get(file)?.requestedBy??[])].filter(f=>modules.has(f)).sort()})
   }));
   const stats=set=>{
     const n=pred=>set.filter(pred).length;
     return {modules:set.length,observed:n(r=>r.observed),offline:n(r=>r.offline),
       imported:n(r=>r.importedBy.length),reachable:n(r=>r.reachableFrom.length),
+      ...(activity && {active:n(r=>r.called>0),functions:set.reduce((n,r)=>n+r.called,0)}),
       dynamicSites:set.reduce((k,v)=>k+v.dynamic,0)};
   };
   const domains=groups.map(([id,ko,en])=>({id,ko,en,...stats(rows.filter(row=>row.group===id))}));
@@ -108,26 +115,33 @@ export function observe(page,url) {
   const origin=new URL(url).origin,seen=new Set();
   page.on('response',r=>{
     if (!r.ok()) return;
-    const address=new URL(r.url());
-    if (address.origin!==origin || !script.test(address.pathname)) return;
-    const name=address.pathname.slice(1);
-    if (!name || name.includes('..')) return;
-    seen.add(name.startsWith('src/')?name:'public/'+name);
+    const name=gamePath(origin,r.url());
+    if (name) seen.add(name);
   });
   return seen;
 }
 
-export function report(root=process.cwd(),loaded) {
-  const inventory=inspect(root,loaded);
+export function report(root=process.cwd(),loaded,activity,samples) {
+  const inventory=inspect(root,loaded,activity);
+  inventory.storage=storageIndex(root,inventory.rows.map(r=>r.file),samples);
+  if (activity && !inventory.rows.some(r=>r.file==='src/main.js' && r.called))
+    throw Error('No function samples from the game entry');
   if (loaded && !inventory.rows.some(r=>r.observed && r.file==='src/main.js'))
     throw Error('The local source session did not load the web entry');
   const target=join(root,'out/pc-coverage');
   mkdirSync(target,{recursive:true});
-  const output=loaded?'played.json':'modules.json';
+  const output=activity?'trace.json':loaded?'played.json':'modules.json';
   writeFileSync(join(target,output),JSON.stringify(inventory,null,2)+'\n',{mode:0o600});
   console.table(inventory.domains.map(({id,ko,en,...metrics})=>({domain:id,...metrics})));
   console.log('원본 모듈 / Original modules',inventory.total,'out/pc-coverage/'+output);
+  console.log('저장 항목 / Storage keys',inventory.storage.total);
+  for (const row of inventory.storage.rows) if (row.owner==='review')
+    console.warn('소유자 확인 / Review ownership',row.key,row.sources);
   console.log('직접 가져오기와 도달 가능 경로는 기능 완성률이 아닙니다. / Imports and reachable paths do not measure gameplay completeness.');
   return inventory;
 }
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) report();
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  const result=report();
+  if (process.argv.includes('--check-storage') && result.storage.total.review)
+    throw Error('미분류 저장 이름을 검토하세요 / Review new storage names before transfer');
+}
