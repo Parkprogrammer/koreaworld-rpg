@@ -70,6 +70,9 @@ export function impact(before,after) {
   const northern=filesLike(/^public\/north\//) || changes.some(c=>/^public\/app-ext\/(?:north-|pyongyang\.|crossing\.|heritage\.)/.test(c.file)
     || c.file==='src/region-travel.js' || [...c.previous,...(now.get(c.file)?.phases??[])]
       .some(p=>['pyongyang','venues','districts','heritage'].includes(p)));
+  const stops=/^(?:src\/(?:props\/(?:bus-stops|streetlight[s-]|shelter)|sign-glyphs)|public\/(?:busb\/|data\/(?:traffic-meta|bus-boards)\.|props-ext\/(?:bus-boards|korea-stops)\.|app-ext\/guide-signs\.))/;
+  if (filesLike(stops) || changes.some(c=>stops.test(c.file)))
+    commands.add('test:pc-stops -- --sanitize --art --visit');
   // A new trace replaces the baseline. Finish the comparison before that.
   if (sites?.rows.length) {
     commands.add('pc:sync -- --target unreal');
