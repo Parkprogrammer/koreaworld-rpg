@@ -1,0 +1,252 @@
+// Each fitting consumes the colour and bind transform of a real draw in
+// the source course. All local distances are fractions of that draw. No
+// guessed ground, replacement locomotion, or second copy of the stride.
+import { fabric,model,rgb,tint,mix } from './activity-kit.mjs';
+import { athletePortrait } from './skate-face.mjs';
+
+const {sin,cos,max,min,PI,abs,pow,exp}=Math,tau=2*PI;
+const ramp=(t,a,b)=>t<=a?0:t>=b?1:(t-a)/(b-a);
+const bell=(t,a,s)=>exp(-(((t-a)/s)**2));
+const curve=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n));
+const charcoal=rgb(0x14191f),pearl=rgb(0xdddde0),steel=rgb(0x8797ac);
+const power=(v,n)=>Math.sign(v)*pow(abs(v),n);
+const solid=(f,anchors,params)=>({...model([f.finish()],params),anchors});
+
+function parka(p) {
+  const f=fabric(),s=p.suit0,[body,zip]=s[1];
+  const cloth=rgb(body.colour),trim=rgb(zip.colour),tape=tint(cloth,.38);
+  const quilt=!p.inline && p.id%3!==2;
+  function patch(a,t) {
+    const y=1.15*t-.542;
+    const toSeam=ramp(1-cos(a),0,.048);
+    const ridge=toSeam*(quilt?.036*(.5-.5*cos(7*tau*t)):.006*sin(15*tau*t+.42*sin(3*a)));
+    const folds=(.25+.75*toSeam)*(.035*sin(4*a+20*t)*bell(t,.19,.18)+.015*sin(a*10+17*t));
+    const end=1-.61*ramp(t,.8,1)**1.54;
+    const x=sin(a)*end*(.897+.085*cos(t*tau)+.185*bell(t,.773,.144)+ridge+folds);
+    const z=cos(a)*end*(.915+.081*cos(t*tau)-.03*t+ridge+folds)-.06*t;
+    return [x,y,z];
+  }
+  f.grid(68,34,(u,v)=>{
+    const a=tau*u,[x,y,z]=patch(a,v);
+    const fabric=mix(cloth,trim,.08*ramp(v,.55,.93));
+    const dark=1-.38*ramp(abs(x),.77,1.1)-.16*(1-ramp(v,.02,.085));
+    return [x,y,z,tint(fabric,dark*(1+.078*cos(a*14+v*17)))];
+  });
+  // Piping follows the curved yoke. A vertex colour stripe alone would
+  // dissolve into disconnected spots as it crosses the quilted panels.
+  for (const h of [.816,.846]) f.cord(curve(96,t=>{
+    const a=t*tau,[x,y,z]=patch(a,h-.115*abs(sin(a)));
+    return [x+.014*sin(a),y,z+.014*cos(a)];
+  }),h<.83?.012:.018,trim);
+  for(const h of [.034,.09,.93]) {
+    f.cord(curve(40,t=>patch(t*tau,h)),h===.034?.018:.009,h===.93?trim:tape);
+  }
+  for (const sign of [-1,1]) {
+    f.cord(curve(44,t=>{
+      const [x,y,z]=patch(sign*.064,.013+t*.943);
+      return [x,y,z+.016];
+    }),.013,tape);
+    f.cord(curve(18,t=>patch(sign*(.63-.21*t),.104+.237*t)),.026,tape);
+    f.cord(curve(18,t=>patch(sign*(.614-.21*t),.104+.237*t)),.013,tint(trim,.82));
+    f.cord(curve(28,t=>patch(sign*(1.07-.129*sin(t*PI)),.043+.766*t)),.013,tape);
+    const [x,y,z]=patch(sign*.42,.333);
+    f.oval([x,y-.016,z+.022],[.024,.035,.025],steel,10);
+  }
+  // Reflective zipper teeth, storm flap and pull tab on the original
+  // jacket axis. The cloth follows the original hips and shoulder lean.
+  // The unquilted zipper tape bridges the panel at the front. Lift
+  // every edge and tooth relative to the shell, including at the collar.
+  f.grid(6,44,(u,v)=>{
+    const [x,y,z]=patch(.132*(u-.5),.013+.943*v);
+    return [x,y,z+.022+.009*sin(u*PI),abs(u-.5)<.25?tape:tint(trim,.85)];
+  },false);
+  for(let i=0;i<25;i++) {
+    const [x,y,z]=patch(0,.045+.036*i);
+    f.oval([x,y,z+.04],[.026,.0048,.009],i%2?steel:pearl,6);
+  }
+  f.cord(curve(8,t=>{
+    const [x,y,z]=patch(0,.81+t*.089);return [x+.019*sin(PI*t),y,z+.11-.054*t];
+  }),.019,steel);
+  return solid(f,[body]);
+}
+
+function collar(p) {
+  const anchor=p.suit0[1][2],f=fabric(),skin=rgb(anchor.colour);
+  const trim=rgb(p.suit0[0][3].colour),fabricColour=rgb(p.suit0[1][0].colour);
+  f.grid(32,8,(u,t)=>{
+    const a=tau*u,r=.755-.123*t+.15*bell(t,.11,.28);
+    return [r*sin(a),t-.5,r*cos(a),tint(skin,.60+.34*t)];
+  });
+  f.grid(64,17,(u,t)=>{
+    const a=tau*u,r=1.47-.33*t+.068*sin(PI*t)+.019*cos(31*a);
+    const colour=t<.21?fabricColour:trim;
+    return [r*sin(a),-.448+.54*t+.035*cos(2*a)-.076*max(cos(a),0),
+      r*.895*cos(a),tint(colour,.78+.125*cos(31*a)+.14*sin(PI*t))];
+  });
+  f.grid(48,6,(u,t)=>{
+    const a=tau*u,w=1.159-.6*t;
+    return [w*sin(a),.092+.035*cos(2*a)-.076*max(cos(a),0)+.043*sin(t*PI),
+      w*.895*cos(a),tint(trim,.87-.48*t)];
+  });
+  return solid(f,[anchor]);
+}
+
+function sleeve(anchors,part,trim) {
+  const f=fabric(),fabricColour=rgb(anchors[0].colour);
+  const elbow=part===0||part===2,arm=part>=2;
+  f.grid(24,23,(u,t)=>{
+    const a=tau*u,joint=.022*sin(a*7+t*3)*sin(t*PI);
+    const start=arm?.94:1.05,end=elbow?.89:.82;
+    const base=(1-t)*start+t*end+.084*bell(t,.34,.28)+.04*sin(38*t+2*sin(a))*bell(t,.74,.2);
+    const shoulder=arm && elbow;
+    const cap=shoulder && t<.22?Math.sqrt(max(0,1-((t-.22)/.22)**2)):1;
+    const cuff=arm?(elbow?.18:.144):.36;
+    const radius=(base+joint)*cap*(1-cuff*pow(abs(2*t-1),13));
+    const shade=.95+.057*cos(a*8)-.17*bell(t,.76,.08)-.15*bell(t,.12,.075);
+    const c=shoulder && t>.22 && t<.325?trim:
+      arm && !elbow && t>.79?tint(fabricColour,.5):fabricColour;
+    return [radius*sin(a),shoulder?1.275*t-.701:(t-.5)*1.17,radius*cos(a),tint(c,shade)];
+  });
+  return solid(f,anchors);
+}
+
+function armPads(arms,inline) {
+  const f=fabric(),anchors=arms.map(a=>a[0][0]);
+  const shell=rgb(anchors[0].colour),cloth=rgb(arms[0][1][0].colour);
+  // Stay centred on the original flex point even when the wrists cross.
+  f.grid(28,16,(u,v)=>{
+    const a=tau*u,b=(v-.5)*PI,r=cos(b);
+    const back=inline?ramp(-cos(a),-.1,.34):0;
+    const band=1-.044*bell(abs(v-.5),.216,.05);
+    const col=mix(cloth,shell,back);
+    return [1.008*r*band*sin(a),1.069*sin(b),(1.016+back*.04)*r*band*cos(a),
+      tint(col,.82+.15*cos(a*4)+.065*cos(v*9*PI))];
+  });
+  return solid(f,anchors);
+}
+
+function glove(p,side) {
+  const arm=p['arm'+side],anchor=arm[1][1],f=fabric();
+  const leather=p.inline?rgb(arm[0][1].colour):mix(rgb(p.suit0[0][3].colour),charcoal,.36);
+  const seam=mix(leather,pearl,.18),pad=tint(leather,.52);
+  const w=arm[0][1].size[0];
+  f.grid(22,15,(u,t)=>{
+    const a=tau*u,r=w*(.751+.099*sin(t*PI)+.18*bell(t,.12,.063));
+    const c=t<.28?pad:leather;
+    return [r*sin(a),w*(1.975*t-.988),r*.777*cos(a),tint(c,.85+.16*sin(PI*t))];
+  });
+  for (let j=0;j<4;j++) {
+    const x=w*side*(j-1.5)*.381,len=w*[1.11,1.27,1.17,.889][j];
+    const mid=t=>[x*(1-.128*t),w*.69+len*(t-.179*t*t),w*(.034+.558*t*t)];
+    const r=w*(.224-j*.009);
+    f.cord(curve(9,mid),t=>r*(1-.102*t),leather,9);
+    f.oval(mid(1),[r*.89,r*.921,r*.92],tint(leather,.963),8);
+    f.oval([x,w*.889,-w*.321],[r*.83,r*1.266,r*.62],pad,8);
+  }
+  const thumb=t=>[w*side*(-.618-.358*sin(2.39*t)),w*(.03+.888*t),w*(.065+.613*t)];
+  f.cord(curve(9,thumb),t=>w*(.343-.126*t),leather,10);
+  f.oval(thumb(1),[w*.226,w*.226,w*.226],leather,8);
+  f.cord(curve(24,t=>[w*.801*sin(t*tau),-w*.411,w*.643*cos(t*tau)]),w*.047,seam);
+  return {...solid(f,[anchor]),ref:anchor.size,wrist:true};
+}
+
+function boot(p) {
+  const pair=[p['skate-1'],p.skate1],f=fabric();
+  const anchors=pair.map(a=>a[2][0]);
+  const base=rgb(anchors[0].colour),thread=rgb(pair[0][2][1].colour);
+  const band=rgb(pair[0][0][1].colour),sole=mix(base,charcoal,.61);
+  function surface(a,t){
+    const taper=ramp(t,.2,.52),w=.538+.055*bell(t,.18,.26)-.085*taper+.09*bell(t,.76,.24);
+    const z0=-.023-.124*taper;
+    const length=.502-.158*taper;
+    return [power(sin(a),.88)*w,-.5+t*1.79,z0+power(cos(a),.82)*length];
+  }
+  f.grid(34,24,(u,t)=>{
+    const a=tau*u,body=t<.108?sole:t>.87?band:base;
+    return [...surface(a,t),tint(body,.81+.18*cos(a*2.1)+.056*sin(t*25))];
+  });
+  for(const t of [.024,.12,.89,.984]) f.cord(curve(38,u=>surface(tau*u,t)),.029,t<.2?sole:band);
+  for(const s of [-1,1]) {
+    f.cord(curve(16,t=>surface(s*.71,.18+.677*t)),.025,tint(base,.52));
+    f.cord(curve(14,t=>surface(s*(.92+1.55*t),.48+.15*sin(PI*t))),.023,band);
+    for(let i=0;i<5;i++) {
+      const t=.272+.108*i;
+      const [x,y,z]=surface(s*.49,t);
+      f.oval([x,y,z],[.052,.067,.027],steel,8);
+      f.cord(curve(7,u=>{
+        const [a,b,c]=surface(s*.49*(1-2*u),t+.075*u);
+        return [a,b,c+.022+.02*sin(PI*u)];
+      }),.021,thread);
+    }
+  }
+  f.oval([0,-.357,-.03],[.557,.13,.502],sole,16);
+  return solid(f,anchors,{double:true});
+}
+
+function chassis(anchors) {
+  const f=fabric(),alloy=rgb(anchors[0].colour);
+  // The wheels are visible below the boot. Forks bracket both sides of
+  // each axle without moving the wheel centres or the contact patch.
+  for (const side of [-1,1]) {
+    f.grid(32,5,(u,t)=>{
+      const a=tau*u,x=side*.473+.066*power(sin(a),.35),z=.473*power(cos(a),.35);
+      return [x,.064+t*.369,z,t>0 && t<1?alloy:steel];
+    });
+    for(let j=0;j<4;j++){
+      const z=(j-1.5)*.251;
+      f.oval([side*.472,-.063,z],[.061,.391,.034],steel,10);
+      f.oval([side*.512,-.342,z],[.058,.107,.017],charcoal,8);
+    }
+  }
+  return solid(f,anchors);
+}
+
+function wheel(anchors) {
+  const f=fabric(),c=rgb(anchors[0].colour);
+  // One unit radius about X. Keep the original contact point at -1.
+  f.grid(22,10,(u,t)=>{
+    const a=u*tau,b=(t-.5)*PI,x=sin(b),r=.66+.34*cos(b);
+    return [x,r*cos(a),r*sin(a),tint(c,.84+.14*cos(b*4))];
+  });
+  for (const s of [-1,1]) f.grid(20,5,(u,t)=>{
+    const a=tau*u,r=.67*t,x=s*(.86+.146*t);
+    return [x,r*cos(a),r*sin(a),t<.27?steel:t<.8?charcoal:tint(c,.59)];
+  },true,s>0);
+  return solid(f,anchors);
+}
+
+function runner(anchors) {
+  const f=fabric();
+  f.grid(32,6,(u,t)=>{
+    const a=tau*u,x=.29*power(sin(a),.35),z=.5*power(cos(a),.49);
+    return [x,t-.5+.36*ramp(abs(z),.38,.5)**2,z,tint(steel,.54+.41*t)];
+  });
+  return solid(f,anchors,{double:true});
+}
+
+export function skateKit(p) {
+  const pair=name=>[p[name+'-1'],p[name+'1']];
+  const arms=pair('arm'),legs=pair('leg'),boots=pair('skate');
+  const trim=rgb(p.suit0[0][3].colour);
+  const sleeves=[legs,arms].flatMap((limbs,j)=>[0,1].map(i=>sleeve(limbs.map(row=>row[1][i]),2*j+i,trim)));
+  const models=[...athletePortrait(p),parka(p),collar(p),...sleeves,armPads(arms,p.inline),
+    glove(p,-1),glove(p,1),boot(p)];
+  const remove=[];
+  for(const slot of [p.head0,p.cap0,...pair('face')]) remove.push(...slot.flat());
+  remove.push(...p.suit0[1],...p.suit0[0].slice(1));
+  for (const piece of [...legs,...arms]) remove.push(...piece[1]);
+  for (const arm of arms) remove.push(...arm[0]);
+  for (const shoe of boots) remove.push(...shoe[0],...shoe[2].slice(0,3));
+  if (p.inline) {
+    const rail=boots.map(b=>b[2].at(-1));
+    remove.push(...rail);
+    models.push(chassis(rail));
+    const all=boots.flatMap(b=>b[0].slice(2));
+    for (const colour of new Set(all.map(a=>a.colour))) models.push(wheel(all.filter(a=>a.colour===colour)));
+  } else {
+    const steel=boots.map(b=>b[2].at(-1));
+    remove.push(...steel);
+    models.push(runner(steel));
+  }
+  return {models,remove};
+}

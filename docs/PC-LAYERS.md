@@ -87,6 +87,9 @@
 8. 개발 연결이 `ACT1`을 요청하면 웹에서 이미 보이는 야외 인물만 표시한다. 낚시, 여행객, 신호수, 기념사진, 판매대와 승객은 원본 인물 모델과 표정, 관절을 쓴다. 빙상장과 롤러스케이트장은 같은 인원, 속도와 동작을 유지하면서 둥근 부위의 정점만 늘린다. 그림자와 사용자가 찍은 사진은 가져오지 않는다.
    - 새 인물은 원본 생성 함수, 활동 조건과 허용할 메시를 먼저 확인한다. 인물이 여러 부품이면 함께 싣거나 모두 생략한다. 원본이 실행하지 않는 활동을 새로 만들어 채우지 않는다. 원본 데이터가 있는 개발 연결에서만 작동한다.
    - `KAM1`은 세션에서 한 번 전송하는 모델이다. `ACT1`에는 구역 원점을 뺀 변환, 관절과 표정 값, 개별 색만 담는다. 실내, 거리 밖, 비활성화, 지연과 구역 이동을 테스트한다. C++ 변환은 백그라운드에서 수행하며 원점이나 부품 구성이 바뀌면 이전 결과를 버린다. 게임 판정과 저장에 영향을 주지 않는다.
+   - 두 스케이트장의 성인 방문객은 웹의 `pose`가 만든 자세, 체격, 의상 색과 장비 위치를 쓴다. `skateFittings`로 부위를 한 번씩 확인한다. PC의 별도 작업자가 인물별 얼굴, 머리, 재킷, 장갑과 신발을 만들고 원본 팔 끝에 장갑을 맞춘다. 눈과 입의 표정은 커스터마이징과 같은 조절값을 쓴다. 모든 부위와 원본이 맞고 현재 장면의 제한에 들어올 때만 교체한다.
+   - `mini`는 원본을 유지한다. `full`은 최대 한 명, `ultra`는 최대 두 명을 근거리에서 교체한다. 거리가 조금 바뀔 때 의상이 바뀌지 않도록 입장 거리와 해제 거리를 다르게 둔다. 동작, 속도, 충돌, 접지와 저장에는 영향을 주지 않는다. 경기장의 가상 인물은 시민 명부와 별개다.
+   - 웹은 바닥의 선과 그림자를 분리해 그리려고 선수 전체를 조금 올린다. PC의 `full`, `ultra`는 장면의 실제 바닥과 원본 표시 높이를 `skateDeck`에서 읽고 2cm 단위 지형에 맞춘다. 가까운 모델이 준비되기 전부터 모든 선수에 같은 보정을 적용한다. 기준을 읽지 못하거나 5cm를 넘으면 높이를 바꾸지 않는다.
    - 기존 `KXL1`의 8개 선택 블록을 모두 사용한다. 새 기능은 읽기 지원을 먼저 협의한다. 기존 사용자가 알지 못하는 아홉 번째 블록을 보내지 않는다.
 9. 북부 건물 외벽과 간판은 `north-world.js`의 구역 선택과 `pyongyang.js`의 그리기 함수를 공유한다. 개발용 변환기는 팩별 작화 모듈과 그 모듈이 가져오는 로컬 파일만 격리된 브라우저에 보낸다. 파일이 바뀌면 같은 작화 함수를 다시 실행한다. 전과 같은 그림은 캔버스 내용과 저장된 텍스처의 해시를 모두 확인하고 재사용한다. 원본이 다른 한글 역명판을 같은 재질로 합치지 않는다.
    - PC 도구에서 `CHROME_PATH`를 지정하거나 Playwright의 Chromium을 설치한다. 브라우저가 없으면 기본 정점 색을 유지한다. 모바일 웹에서는 추가 이미지를 받지 않는다. `npm run test:pc-district-paint -- --all --sanitize`는 지도 전체의 작화, 색상과 상하 방향, 구형 수신기를 확인한다. `npm run test:pc-districts -- --all`은 건물과 최종 함흥 타일의 식별자를 검사한다.
@@ -162,6 +165,9 @@ Fit the hairline to the original fringe depth after changing hair. `test:pc-clos
 8. Development readers can opt into `ACT1` for visible, authored outdoor activities. Anglers, travellers, the signal officer, the park group, vendors and passengers use original meshes, facial motion and joints. Higher tiers refine rounded skater parts, preserving the roster, pace and motion. No captured photos or web contact shadows enter the feed.
    - Check the source factory, visibility and intended meshes before admitting a new activity. Admit a multipart group as a unit. Only the original running game decides whether an activity occurs. This is a live Development feature.
    - `KAM1` carries a reusable model per session. `ACT1` carries cell-relative transforms, bone matrices, morph weights and instance tints. Exercise interiors, distance, inactivity, late responses and origin changes. The background C++ builder discards outdated layouts and origins. It has no authority over gameplay or saves.
+   - Adult visitors on the two skating courses keep their actual pose, proportions, palette and equipment pivots. Read each part once with `skateFittings`. A PC worker generates a fitted face, hair, jacket, gloves and boots. Gloves attach to the live forearm endpoints. Expressions reuse the portrait controls. Swap the whole outfit only when it still matches and fits the current batch.
+   - `mini` keeps the source models. At close range `full` dresses up to one skater and `ultra` up to two. Different entry and exit distances prevent rapid switches. Movement, speed, collision, contacts and saves stay with the original game. These invented visitors are separate from the resident roster.
+   - The web course lifts the group above painted lines and shadow decals. On `full` and `ultra`, read the surface and draw heights from `skateDeck` and align the group to the 2 cm district grid before any close outfit loads. Keep the source height if the reference is missing or would require lowering the skaters by more than 5 cm.
    - All eight optional slots of the current `KXL1` envelope are now assigned. Negotiate support before extending it. An older reader cannot accept a ninth block.
 9. Use the district selector in `north-world.js` and painters in `pyongyang.js` for northern facades and lettering. The isolated cook serves the selected painters and their local imports. Changes to a re-exported helper invalidate the cook. It runs the source painters again and reuses a conversion only when both the canvas digest and the on-disk texture match. Keep different station signs distinct.
    - Set `CHROME_PATH` or install Chromium through Playwright for the offline tool. If unavailable, the preview keeps the vertex tint. No extra maps ship to the mobile web client. Run `npm run test:pc-district-paint -- --all --sanitize` for pixel data, orientation, source materials and older readers. Run `npm run test:pc-districts -- --all` to verify the buildings and the final Hamhung packet.
@@ -195,6 +201,7 @@ npm run test:pc-layers -- --city --sanitize
 npm run test:pc-nearby -- --sanitize
 npm run test:pc-transport -- --sanitize
 npm run test:pc-activities -- --sanitize
+npm run test:pc-athletes -- --all --sanitize
 npm run test:pc-faces -- --webgl --sanitize
 npm run test:pc-windows
 npm run test:pc-weather -- --sanitize
