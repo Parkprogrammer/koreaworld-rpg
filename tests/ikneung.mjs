@@ -9,13 +9,23 @@ const read=name=>JSON.parse(readFileSync('public/'+name+'.json'));
 const world=read('data/world-static'),catalog=read('data/landmarks-meta').meta;
 const {origin}=read('chunks/manifest');
 const shrine=world.heroLandmarks.find(o=>o.id==='goyang-ikneung');
-for(const gate of [true,false]){
-  const id='goyang-ikneung-'+(gate?'hongsalmun':'neungchim');
+for(const key of ['ikneung-hongsalmun','ikneung-neungchim','myeongneung-twins','myeongneung-inwon']){
+  const gate=key.endsWith('hongsalmun'),twins=key.endsWith('twins'),myeong=key.startsWith('myeongneung');
+  const id='goyang-'+key;
   const entry=world.heroLandmarks.find(o=>o.id===id),meta=catalog.find(o=>o.id===id);
-  const dx=(entry.lon-shrine.lon)*origin.kx,dz=(shrine.lat-entry.lat)*origin.kz;
-  const {sin,cos}=Math;
-  assert.ok(Math.abs(dx*cos(meta.ry)-dz*sin(meta.ry))<.03);
-  assert.ok(Math.abs(dx*sin(meta.ry)+dz*cos(meta.ry)-(gate?59:-64))<.03);
+  if(myeong){
+    const x=(entry.lon-origin.lon)*origin.kx,z=(origin.lat-entry.lat)*origin.kz;
+    assert.ok(Math.hypot(x+(twins?6816.16:6771),z+(twins?6474.565:6542.89))<.02);
+    assert.equal(world.landmarkDemY[id],twins?45.98:50.6);
+    assert.equal(meta.ry,twins?-1.344:-1.73);
+    assert.ok(entry.exclusionRadius>=10);
+    assert.ok(read('data/landmark-tree-clear').circles.some(([lat,lon,r])=>lat===entry.lat&&lon===entry.lon&&r>=17));
+  }else{
+    const dx=(entry.lon-shrine.lon)*origin.kx,dz=(shrine.lat-entry.lat)*origin.kz;
+    const {sin,cos}=Math;
+    assert.ok(Math.abs(dx*cos(meta.ry)-dz*sin(meta.ry))<.03);
+    assert.ok(Math.abs(dx*sin(meta.ry)+dz*cos(meta.ry)-(gate?59:-64))<.03);
+  }
   assert.ok(read('i18n/en')[entry.name]);
   const bytes=readFileSync('public/'+meta.glb),stats=inspectGlb(bytes);
   const {issues}=await validateBytes(bytes);
@@ -28,7 +38,21 @@ for(const gate of [true,false]){
   const ray=(p,d)=>new Raycaster(new Vector3(...p),new Vector3(...d)).intersectObjects(meshes)[0];
   const top=(x,z)=>ray([x,10,z],[0,-1,0])?.point.y;
   const solid=(x,z)=>meta.coll.some(([a,b,c,d])=>a<=x&&x<=b&&c<=z&&z<=d);
-  if(gate){
+  if(myeong){
+    for(const x of twins?[-4.04,4.04]:[0]){
+      assert.ok(solid(x,0)&&top(x,0)>1.92&&top(x,0)<2.5);
+      assert.ok(solid(x,5.78)&&Number.isFinite(top(x,5.78)));
+    }
+    if(twins)assert.ok(!solid(0,5.78)&&top(0,0)==null);
+    assert.ok(solid(0,9.52)&&top(0,9.52)>.7);
+    for(const s of [-1,1]){
+      assert.ok(!solid(s*2,10));
+      for(const z of [8.4,12.8]){
+        const x=s*(twins?8.2:5.03),horse=s*(twins?10.05:6.88);
+        assert.ok(solid(x,z)&&solid(horse,z)&&top(x,z)>top(horse,z)+.48);
+      }
+    }
+  }else if(gate){
     for(const x of [-1.8,-.5,.5,1.8]){
       assert.ok(!solid(x,0));
       for(const h of [.5,1.8,4.9])assert.ok((ray([x,h,2],[0,0,-1])?.distance??Infinity)>4);
