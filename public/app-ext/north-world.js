@@ -1201,6 +1201,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     tramGrade,
     tramTracks,
     get vehicles() { return bus||cycles||plaza?.frame||gliders?.frame||rollers?.frame?fleet:vehicles; },
+    ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
