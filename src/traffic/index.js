@@ -2503,7 +2503,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (e.hd || ag.nx?.hd) { const pk0 = ag.pk; sp = HD.speed(ag, e, sp);
       // 포켓 차로가 연석 한계에 눌려 1차로와 차 한 대 폭도 안 떨어지면(지도선과 차도가 어긋난 곳) 들어가지 않는다: 1차로 차와 나란히 겹친다(신촌 9460).
       if (ag.pk === e && pk0 !== e) for (const q of [m[0], Mmax(m[0], e.L - 8)]) if (Mmax(laneMin(e, ag.wid, q), ownOff(ag, e, q)) > laneOffset(e, 0, ag.wid, q) - ag.wid - 0.4) { ag.pk = null; break; } }
-    if (ag.bx >= 0) { const L = lights[ag.bx]; if (!L || Mhypot(m[4] - L[0], m[6] - L[1]) > Mmax(26, L[7] + 10)) ag.bx = -1, ag.bt = 1e9; }
+    if (ag.bx >= 0) {
+      const L = lights[ag.bx];
+      // On a long approach the stop line can lie outside the junction radius.
+      // Keep the first arrival time while the bumper is past that same line.
+      const committed = ag.bxE === e && e.el === ag.bx && m[0] + hl > e.L - stopRem(e);
+      if (!L || !committed && Mhypot(m[4] - L[0], m[6] - L[1]) > Mmax(26, L[7] + 10)) ag.bx = -1, ag.bt = 1e9;
+    }
     if (!ag.pursuit) {
       // 이 간선 끝의 신호, 또는 짧은 간선이라 정지선이 다음 간선(30m 안 짧은 간선 뒤면 그다음 간선)에 걸린 신호
       for (let pass = 0; pass < 3; pass++) { const x = pass ? (rem < 60 ? pass > 1 ? ag.nx && ag.n2 : ag.nx : null) : e, base = pass ? e.L + (pass > 1 && x ? ag.nx.L : 0) : 0; if (x && x.el >= 0 && !inBox(x)) {
