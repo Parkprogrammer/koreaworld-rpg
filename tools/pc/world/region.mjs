@@ -63,17 +63,19 @@ export function buildRegion(x,z,folder = directory,inspection = false) {
     worker.once('exit', code => {
       if (code || !result) return fail(Error('No geometry for tile ' + x + ',' + z));
       try {
-        const { packed, meta, trees, landmarks } = result;
+        const { packed, meta, trees, landmarks, lighting } = result;
         if (String(meta.tile) !== String([x,z])) throw Error('Wrong tile in worker response');
         const name = join(folder, x + '_' + z);
         const rows = new URL('../../../public/chunks/bake_' + x + '_' + z + '.json', import.meta.url);
         const props = toEditor(existsSync(rows) ? JSON.parse(readFileSync(rows)) : [],x,z).instances;
         mkdirSync(folder, { recursive: true });
         publish(name + '.json', JSON.stringify({ ...meta,
-          layout: { axes: ['north','east','up'], units: 'cm', instances: [...props,...trees,...landmarks] } }) + '\n');
+          layout: { axes: ['north','east','up'], units: 'cm', lights:lighting.lights,
+            instances: [...props,...trees,...landmarks,...lighting.instances] } }) + '\n');
         publish(name + '.kwr', packed);
         const inputs=result.inputs?.concat('public/chunks/bake_'+x+'_'+z+'.json');
-        ok({ tile: [x,z], props: props.length, trees: trees.length, landmarks: landmarks.length, bytes: packed.length,inputs });
+        ok({ tile: [x,z], props: props.length, trees: trees.length, landmarks: landmarks.length,
+          lights:lighting.lights.length,bytes: packed.length,inputs });
       } catch (e) { fail(e); }
     });
   });

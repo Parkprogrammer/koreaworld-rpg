@@ -102,6 +102,8 @@ export async function openSlot(name,root=defaultRoot()) {
   }
   return {
     get revision(){return head ? revision(head) : null;},
+    get stamp(){return head?.stamp??null;},
+    follows(stamp){return head?.parents.includes(stamp)??false;},
     get rows(){return head ? restoreProgress(head) : {};},
     get latest(){return previous && join(dir,previous);},
     async save(records) {
@@ -120,8 +122,9 @@ export async function openSlot(name,root=defaultRoot()) {
       publish(resolve(path),head);
       origin=head;
     },
-    async importFrom(path) {
+    async importFrom(path,expected) {
       const row=await openTransfer(path);
+      if (expected!==undefined && row.stamp!==expected) throw Error('Handoff changed during transfer');
       if (head?.stamp===row.stamp) return false;
       // Never sum wallets or merge payment histories. A return trip must
       // descend from this exact snapshot, including its own prior history.

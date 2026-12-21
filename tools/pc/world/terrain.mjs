@@ -1,10 +1,13 @@
 // Local, offline source for native map builds. Use inside a dedicated Node
 // process, since the game's regional provider fetches URL-based resources.
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { readFileSync } from './build-inputs.mjs';
 import { crossingMarks } from './markings.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
+import { hdChunk, paintChunk } from '../../../public/traffic-ext/hd-roads.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
 import { buildTerrainTileMesh, chunkTerrainOffsets } from '../../../src/streamer.js';
@@ -56,12 +59,18 @@ export function locate(lat, lon) {
   return { lat, lon, x, z, tile, chunk: [Math.floor(x/CHUNK_SIZE), Math.floor(z/CHUNK_SIZE)] };
 }
 
-async function localAsset(url) {
-  const relative = String(url);
-  if (!/^(korea|data|north)\/[a-zA-Z0-9_.-]+$/.test(relative) || relative.endsWith('/..') || relative.endsWith('/.'))
+const localRoot = pathToFileURL(realpathSync(root)).href+'/';
+export async function localAsset(url) {
+  const name=String(url);
+  const relative = name.startsWith(localRoot) ? name.slice(localRoot.length).split('?')[0] : name;
+  // Permit original game data only. Never follow a link out of the verified
+  // public directory or pass through a URL to a live account / external host.
+  if (!/^(?:korea|data|north|models)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:json|bin|glb|fmb)$/.test(relative))
     return new Response(null, { status: 404 });
   try {
-    return new Response(data(relative));
+    const path = realpathSync(new URL(relative,root));
+    if (!pathToFileURL(path).href.startsWith(localRoot)) return new Response(null,{status:404});
+    return new Response(readFileSync(path));
   } catch (e) {
     if (e.code === 'ENOENT') return new Response(null, { status: 404 });
     throw e;
@@ -107,12 +116,21 @@ export async function openMap() {
         : await kr.buildChunk(x, z);
       const [demBuf, ...extraDemBufs] = await Promise.all(chunkTerrainOffsets(x, z, reach)
         .map(([i,j]) => ground(tx+i, tz+j)));
-      const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
+      const near=lod==='near', meta=entry || {tx:x,tz:z,kr:1};
+      const hd=near ? await hdChunk(meta) : entry ? null : {paint:await paintChunk(meta)};
+      const nbBufs=[];
+      if (near) for(let a=x-1;a<=x+1;a++) for(let b=z-1;b<=z+1;b++) {
+        if (a===x && b===z) continue;
+        const other=manifest.chunks[a+','+b];
+        if (other) nbBufs.push(bytes('chunks/'+other.file));
+        else if (kr.hasLandChunk(a,b)) nbBufs.push((await kr.buildChunk(a,b)).raw);
+      }
+      const regional=near && !entry ? await kr.crossings(x,z) : null;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,
+        hd, nbBufs, xw:near ? crossingMarks(x,z,regional) : undefined,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
-    return { mesh, ground, cell, prepare, restore, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
+    return { mesh, ground, cell, prepare, restore, korea:kr, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
   } catch (e) {
     restore();
     throw e;

@@ -27,6 +27,13 @@ const version=2;
 const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
   'public/lib/kr-occupation.js','public/lib/kr-paycheck.js','public/lib/kr-life-economy.js',
   'public/lib/tenure.js','public/lib/spend-log.js','tools/pc/life-state.mjs','tools/pc/life.mjs']);
+// These PC tools run from source in a live session or produce a standalone
+// portrait. They never enter a cooked region, the rule package or web ZIP.
+// Unclassified tools remain inputs. Do not add an asset producer here.
+const liveTools=new Set(['tools/pc/studio',...[
+  'appearance','atelier','dress-worker','dresser','fabric','fitting','locks','portrait',
+  'portrait-file','portrait-slot','wardrobe','wear','test-outfit','test-wardrobe'
+].map(name=>'tools/pc/world/'+name+'.mjs')]);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');
   try {
@@ -59,7 +66,8 @@ const changed=(prev,next)=>Object.keys(next).filter(k=>next[k]!==prev?.[k]);
 function sources(folder,name,cache) {
   const modules=name==='web'?null:runtimeFiles(folder);
   const separate=modules && new Set(modules.filter(path=>sessionOnly.has(path)));
-  const inputs=record(folder,[...shared,...targets[name].extra],cache,separate);
+  const inputs=record(folder,[...shared,...targets[name].extra],cache,
+    separate?new Set([...liveTools,...separate]):null);
   // A new import can point at an unchanged source file which was absent
   // in the previous pack. Refresh the roster on additions and removals.
   if (modules) inputs.modules=createHash('sha256').update(JSON.stringify(modules)).digest('hex');
@@ -84,7 +92,7 @@ export function liveArt(folder=root) {
     'public/data/landmarks-meta.json','public/data/world-static.json','src/fleet','src/suit.js',
     'public/npc/gait.js','tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
   return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,
-    record(folder,inputs)])).digest('hex');
+    record(folder,inputs,new Map(),liveTools)])).digest('hex');
 }
 function receipt(folder,name) {
   return join(folder,'out','pc-sync',name+'.json');

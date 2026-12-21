@@ -1,11 +1,21 @@
 // Temporary, synthetic saves only. No access to a player's data directory.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
+import { openPlaySlot } from './exchange.mjs';
 import { JOURNEY,PENDING } from './progress.mjs';
+import { policyAt } from '../../../public/economy/econ-core.js';
+import { recall } from '../../../public/economy/job-shift.js';
+import { normPolicy } from '../../../public/gov/gov-model.js';
+import { normNation } from '../../../public/gov/gov-nation.js';
+import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME,VEHICLE,NEEDS,MIND } from './player-records.mjs';
+import { calcTransitFare } from '../../../public/lib/kr-life-economy.js';
+import { SPEND } from '../../../public/lib/spend-log.js';
+import { roofKeys } from './player-records.mjs';
+import { createWalking } from '../../../src/walking.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
 const profile=(name,machine='a')=>openSlot(name,join(root,machine));
@@ -14,6 +24,90 @@ const wallet=won=>({[QUEST]:JSON.stringify({won,xp:22}),[PHONE]:'{"ct":[],"wall"
 const balance=slot=>JSON.parse(slot.rows[QUEST]).won;
 
 try {
+  // A real v1 export made before the monthly ledger belonged to each body.
+  const legacy=file('before-monthly');
+  const stamp='6d8dcb362210f213b0d5ec7c588dd422cb4b957ac0be9915adb8b9aec4ca8a80';
+  writeFileSync(legacy,JSON.stringify({format:'koop-handoff',version:1,life:{
+    format:'koop-life',version:1,world:'seoulworld-rpg',
+    revision:'15be329eb5cc8829309f0b9cff44717d25c8e69d7e6245b0a0f11915ace1c2fc',
+    rows:{[PHONE]:'{"ct":[]}',[QUEST]:'{"won":13000}'}},
+    player:{quest:{xp:22}},parents:[],stamp}));
+  const old=await profile('legacy');
+  await old.importFrom(legacy);
+  assert.equal(balance(old),13000);
+  assert.equal(old.stamp,stamp);
+  assert.equal(await old.save(old.rows),false);
+  const total=JSON.stringify({m:'2026-12',n:1,by:{'☕':1200}});
+  await old.save({...old.rows,[SPEND.monthKey]:total});
+  const now=await profile('legacy');
+  assert.ok(now.follows(stamp));
+  assert.equal(now.rows[SPEND.monthKey],total);
+  await assert.rejects(now.importFrom(legacy),/Different histories/);
+  assert.equal(now.rows[SPEND.monthKey],total);
+  // Played outcomes are portable. Device preferences, photo blobs and
+  // questionnaire answers must never hitch a ride in these mixed records.
+  const earned=await profile('earned'),otherClient=await profile('earned','b');
+  const when=Date.UTC(2026,11,16,1);
+  const params={mode:'sub',region:'서울',km:5,hour:10,nowMs:when};
+  const tap=calcTransitFare(params).nextTap;
+  const phone={gift:1,cnt:{bike:3},ach:['bike1'],bike:when,lastTap:tap,paid:{customer:'2026-12-16'},ckN:{customer:2026}};
+  const voted={policy:normPolicy({wfh:.24,tax:-.01}),npolicy:normNation({balance:.55}),
+    log:[{d:'12/16 10:00',t:'시행 기록'}]};
+  const plan={tl:[{week:2,patch:{minWage:12000,autoRate:false,rentCapPct:null}},
+    {week:4,patch:{baseRate:4.5,wfh:.24}}],newsDay:20803,work:{n:1,won:48700,rep:{shop:{d:20803,g:'good'}}}};
+  const discoveries=[{'강북구':47},6,['-23,45','-17,35'],['100,-5'],{'강북구':1},['0,0']];
+  const earnedRows={...wallet(45000),
+    ...Object.fromEntries(roofKeys.map((k,i)=>[k,JSON.stringify(discoveries[i])])),
+    [VEHICLE]:'{"n":3,"fares":6,"rescues":7,"fires":9,"escapes":1,"busted":0,"stunt":4.3}',
+    [NEEDS]:JSON.stringify({customer:{t:when,n:{soc:45.5,ene:0,fun:100,hun:85,hyg:22}}}),
+    [MIND]:'{"customer":"2026-12-16"}',
+    [GOVERNMENT]:JSON.stringify({...voted,chip:'private'}),
+    [ECONOMY]:JSON.stringify({...plan,toast:'private'}),
+    [POWERS]:'{"a":{"possess":1},"gift":1,"b":"private"}',
+    [PHONE]:JSON.stringify({...phone,ct:[],wall:1,shots:['private'],voice:'private'}),
+    [TRAINING]:'1',[PARTTIME]:'20803',[WORKDAY]:'{"day":20803,"ids":["me","customer"]}',
+    [CHECKUP]:'{"customer":2026}'};
+  await earned.save(earnedRows);
+  earned.exportTo(file('earned'));
+  assert.ok(!readFileSync(file('earned'),'utf8').includes('private'));
+  await otherClient.importFrom(file('earned'));
+  const restored=otherClient.rows;
+  for (const k of roofKeys) assert.equal(restored[k],earnedRows[k]);
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  try {
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>restored[k]}});
+    const {ui}=JSON.parse(readFileSync(new URL('../../../public/data/streamer-shaders.json',import.meta.url)));
+    const progress=createWalking([{},{}],[],ui).getRoofProgress();
+    assert.deepEqual(progress,{roofs:discoveries[0],hopBest:6,tankN:2,titles:discoveries[4]});
+  } finally {
+    if (prior) Object.defineProperty(globalThis,'localStorage',prior);
+    else delete globalThis.localStorage;
+  }
+  assert.deepEqual(JSON.parse(restored[PHONE]),{...phone,ct:[]});
+  assert.deepEqual(JSON.parse(restored[POWERS]),{a:{possess:1},gift:1});
+  const policies=JSON.parse(restored[GOVERNMENT]),economy=JSON.parse(restored[ECONOMY]);
+  assert.deepEqual(policies,voted);
+  assert.deepEqual(economy,plan);
+  assert.equal(recall(economy.work.rep.shop,20804),'again');
+  for (const week of [0,2,3,4,52])
+    assert.deepEqual(policyAt({},economy.tl,week),policyAt({},plan.tl,week));
+  for(const k of [TRAINING,PARTTIME,WORKDAY,CHECKUP,VEHICLE,NEEDS,MIND])
+    assert.deepEqual(JSON.parse(restored[k]),JSON.parse(earnedRows[k]));
+  const fare=prevTap=>calcTransitFare({...params,mode:'bus',prevTap,nowMs:when+60000});
+  assert.deepEqual(fare(JSON.parse(restored[PHONE]).lastTap),fare(tap));
+  assert.ok(fare(tap).transfer);
+  assert.equal(await otherClient.save(restored),false);
+  const stampBefore=otherClient.stamp;
+  for (const [k,v] of [[PHONE,{gift:2}],[PHONE,{lastTap:{...tap,count:-1}}],
+    [VEHICLE,{rescues:-1}],[VEHICLE,{stunt:'one'}],[MIND,{customer:when}],
+    [NEEDS,{customer:{t:when,n:{soc:100.01}}}],
+    [roofKeys[0],{'강북구':-1}],[roofKeys[2],['not a coordinate']],[roofKeys[5],Array(501).fill('1,1')],
+    [PHONE,{ach:[1]}],[POWERS,{a:{possess:'wrong'}}],[CHECKUP,{customer:-8}],
+    [ECONOMY,{tl:[{week:1,patch:{foreign:true}}]}],[GOVERNMENT,{policy:{share:{safety:[]}}}],
+    [WORKDAY,{day:9,ids:['me',44]}],[TRAINING,2], [PARTTIME,-1]])
+    await assert.rejects(otherClient.save({...restored,[k]:JSON.stringify(v)}),/gameplay record/);
+  assert.equal(otherClient.stamp,stampBefore);
+  console.log('[PASS] Policies, phone credit, achievements, pay, transfer, work and checkup. No photos or settings');
   for (const bad of ['','A','a/../../b','../slot','x.y','/','a '.repeat(80)])
     await assert.rejects(profile(bad),/letters/);
   const a=await profile('서울');
@@ -89,5 +183,52 @@ try {
   }
   writeFileSync(c.latest,'{"partial":');
   await assert.rejects(profile('복구'));
+  await assert.rejects(openPlaySlot(undefined,root,root),/PRIVATE_DIRECTORY/);
+  await assert.rejects(openPlaySlot('seoul',file('bad'),root),/PRIVATE_DIRECTORY/);
+  const shared=join(root,'private'), replica=join(root,'offline');
+  mkdirSync(shared);
+  mkdirSync(replica);
+  const open=(device,folder=shared)=>openPlaySlot('부산',folder,join(root,'device-'+device));
+  const web=await open('web');
+  assert.equal(web.exchangeOnOpen,'current');
+  await web.save(wallet(15000));
+  assert.equal(await web.finishExchange(),'published');
+  const pc=await open('pc');
+  assert.equal(pc.exchangeOnOpen,'received');
+  assert.equal(balance(pc),15000);
+  for(let i=0;i<8;i++) await pc.save(wallet(15000-100*i));
+  assert.equal(await pc.finishExchange(),'published');
+  const back=await open('web');
+  assert.equal(balance(back),14300);
+  assert.equal(await back.finishExchange(),'current');
+  const history=join(shared,'KO-OP-부산'), away=join(replica,'KO-OP-부산');
+  const list=()=>readdirSync(history).sort();
+  assert.equal(list().length,2);
+  mkdirSync(away);
+  const mirror=name=>copyFileSync(join(history,name),join(away,name));
+  // Another device may receive the latest file before the older one.
+  mirror(list()[1]);
+  await assert.rejects(open('laptop',replica),/Incomplete/);
+  mirror(list()[0]);
+  const laptop=await open('laptop',replica);
+  await laptop.save(wallet(13000));
+  await laptop.finishExchange();
+  // Both players started at the same point. Do not add up their money.
+  await pc.save(wallet(14100));
+  await pc.finishExchange();
+  await back.save(wallet(14200));
+  await assert.rejects(back.finishExchange(),/Different play histories/);
+  assert.equal(balance(await profile('부산','device-web')),14200);
+  assert.equal(balance(await open('pc')),14100);
+  // A file service delivering two versions of turn three cannot overwrite
+  // either. A new device must refuse to pick a winner automatically.
+  const fork=readdirSync(away).sort().at(-1);
+  assert.notEqual(fork,list()[2]);
+  copyFileSync(join(away,fork),join(history,fork));
+  assert.equal(list().length,4);
+  await assert.rejects(open('laptop'),/conflicting/);
+  assert.equal(balance(await profile('부산','device-laptop')),13000);
+  assert.equal(balance(await profile('부산','device-pc')),14100);
+  console.log('[PASS] Private folder return trip, out-of-order copies and concurrent offline sessions');
   console.log('[PASS] Slot return trip, long session, divergent edits, same-device race, private fields and interrupted save');
 } finally { rmSync(root,{recursive:true,force:true}); }
