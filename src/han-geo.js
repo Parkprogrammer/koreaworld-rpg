@@ -182,11 +182,15 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
 }
 
 // 교량 상판 밑면(천장) 충돌: [y0, y1] 구간이 상판 슬래브 [top - d.t, top]를 아래에서 침범하면 최저 밑면 y, 아니면 Infinity
-export function bridgeCeilAt(x, z, y0, y1) {
+export function bridgeCeilAt(x, z, y0, y1, fromRoad = false) {
   let best = Infinity;
   forDecks(x, z, 0, (_, d, s, sl, lat) => {
     if (s >= (d.apron?.[0] ?? d.sA)-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
       const top = deckYAt(d, s, sl), bot = top - d.t;
+      // The apron continues the roadway over earth fill. A ground ribbon
+      // embedded in that fill has no overhead crossing at the buried soffit.
+      // Still block poles and probes crossing the underside from below.
+      if (fromRoad && d.apron && s < d.sA && y0 > bot) return;
       if (y0 < top - 0.35 && y1 > bot && bot < best) best = bot;
     }
   });
