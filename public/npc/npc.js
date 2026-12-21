@@ -2568,6 +2568,8 @@ export function createNpcManager(
       !st.bike && !st.inCar && !st.seat && !isR && weather?.mode !== 'snow' &&
       !ux?.life?.sleeping && !globalThis.__game?.traffic?.riding);
     const pvS = dt > 0 && moved < 5 ? moved / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
+    // 슈트가 낮고 빠르게 스치는 중인가: 땅에서 7 m 아래, 수평 초속 12 m 초과 (물보라가 이는 속도와 같음, flight-fx.js)
+    const skim = st?.mode === 'fly' && alt < 7 && !!st.flyVel && hy(st.flyVel.x, st.flyVel.z) > 12;
     const stillPlayer = walking && !pvS && st?.onGround!==false && playerPos;
     const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0) + coldS, wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
@@ -2847,6 +2849,12 @@ export function createNpcManager(
       }
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
       if (flyH && dh < 45 && canStop(a) && !(a.fr > simT - 40) && !a.sit && !a.st && !(a.wt > 99) && a.hs0 % 10 < 4) { a.fr = simT; a.wt = max(a.wt || 0, 3 + a.hs0 % 3); a.ph = a.hs0 % 3 < 2; }
+      // 바로 옆을 낮고 빠르게 지나가면 놀란다 (추정): 수평 9 m 안으로 스치면(skim) 반 걸음 비켜서며 돌아본다.
+      // 개인 공간 반응과 같은 비켜서기와 고개 돌리기를 쓰고, 8초 안에 또 놀라지 않는다
+      if (skim && canStop(a) && !(a.spT > simT - 8) && !a.sit && !a.st && !a.kdT && !(a.wt > 99)) {
+        const near = hy(a.x - px, a.z - pz);
+        if (near < 9) { a.spX = (a.x - px) / max(near, .05); a.spZ = (a.z - pz) / max(near, .05); a.spT = simT + .65; a.bkT = simT; a.wt = max(a.wt || 0, 1.6); }
+      }
       // 걷다 멈춰 문자 보내기 (추정): 화면 보며 걷던 사람은 평균 80초에 한 번꼴로 그 자리에 5~9초 서서 휴대폰을 두 손으로 본다. 일행, 건널목, 25초 안에 또는 하지 않는다
       // 쉬어 가기 (추정): 75세 이상은 혼자 걷다가 평균 2분에 한 번꼴로 6~12초 멈춰 숨을 고른다 (노인 보행은 짧게 걷고 쉬기를 되풀이한다는 방향만 따름)
       if (a.gaitMode === 1 && !g && canPauseAlone(a,pair.actor,simT)) {

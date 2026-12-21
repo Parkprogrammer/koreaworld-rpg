@@ -96,8 +96,36 @@ const common=`
 uniform vec3 uF,uL,uC[4],uP[NB];
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
+uniform vec4 uBoat[6];
 ${rings}
 ${riverRipples}
+// A moving hull drags a wedge of crests about 19.5 degrees to each side (Kelvin)
+// and a band of churned water behind the stern. xy is the hull, zw its heading
+// times speed over 8.5 m/s. Five boats and, in the last slot, the sky suit when
+// it skims the river. Returns the added slope and, in z, foam. Crest
+// height, spacing and reach are estimates by eye, not a wave solution.
+vec3 boatWake(vec2 p,float h,float spk){
+  vec3 o=vec3(0.);
+  for(int i=0;i<6;i++){
+    vec4 b=uBoat[i];
+    float s=dot(b.zw,b.zw);
+    vec2 d=p-b.xy;
+    if(s<.01||dot(d,d)>67600.)continue;
+    float k=sqrt(s);
+    vec2 dir=b.zw/k,side=vec2(-dir.y,dir.x);
+    float along=-dot(d,dir),across=dot(d,side);
+    if(along<-9.||along>250.)continue;
+    k=min(k,1.2);
+    float back=max(along,0.),arm=abs(across)-.354*back-1.4,width=1.5+.04*back;
+    float env=exp(-arm*arm/(width*width))*(1.-S(120.,250.,back))*S(-9.,4.,along)*k;
+    float ph=2.1*arm+1.3*h;
+    o.xy+=(sign(across)*side+.354*dir)*(-.36*env*sin(ph));
+    float crest=env*S(.45,1.,cos(ph))*(1.-S(8.,70.,back));
+    float trail=exp(-abs(across)/(1.2+.035*back))*S(1.,7.,along)*(1.-S(30.,170.,back))*k;
+    o.z=max(o.z,.75*crest+trail*(.35+.65*S(.25,.8,spk+.3*h)));
+  }
+  return o;
+}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -301,6 +329,9 @@ void main(){
     if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
   }
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
+  // The wind scales the ripples above (tree-wind.js waveHan). A wake keeps its own slope.
+  vec3 bw=boatWake(vW.xz,h,spk);
+  N=normalize(vec3(N.x/N.y+bw.x*(1.-S(.4,1.5,pixel)),1.,N.z/N.y+bw.y*(1.-S(.4,1.5,pixel))));
   vec3 V=normalize(cameraPosition-vW),H=normalize(normalize(uL)+V);
   // Air to water, n = 1.333. Keep crest backs dark at grazing angles.
   float fr=.0204+.9796*pow(1.-C(dot(N,V)),5.);
@@ -425,7 +456,7 @@ SEVIT
     float extent=S(138.,255.,length(site))*(1.-S(1550.,2400.,dm));
     shine+=shoreLight(view,slope,wave,spk,aa)*extent;
   }
-  float shade=0., wake=0., pierLight=0.;
+  float shade=0., wake=bw.z*(1.-S(.5,2.2,pixel)), pierLight=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
     vec2 o=uA[i].xy,u=uA[i].zw,n=vec2(-u.y,u.x);

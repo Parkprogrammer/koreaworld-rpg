@@ -5,7 +5,7 @@
 // 배: 한강버스는 선착장을 서쪽에서 동쪽 순서로 오가며(정박 40초), 유람선은 유람선 선착장에서 동쪽으로 갔다가 돌아온다.
 // 한강공원 야외수영장: public/data/hangang-pools.json (scripts/build-hangang-pools.mjs, OSM 수영장 면, 데크 높이는 둘레 지형), 물면과 테두리. 물 색,테두리 폭은 추정.
 // Draw call: 선착장 1, 배 선체 1, 배 창 1 (인스턴스), 수영장 물 1, 수영장 테두리 1, 지역 항구 어선 1, 여객선 1(port-boats.js, 보일 때만), 농기계 1(traffic-ext/farm-vehicles.js, 농촌에서만), 항만 야드 장비 1과 컨테이너 더미 1(traffic-ext/harbour-yards.js, 야드 2 km 안에서만), 주유소 앞마당 1(traffic-ext/fuel-stations.js, 지방 주유소 근처에서만), OSM 주유소 더,전기차 충전 칸 1(같은 파일 createOsmFuelStations, 근처에서만), 차도선 1과 차 1(traffic-ext/ferries.js, 항로 3.5 km 안에서만)
-const { hypot, sin, atan2, min, max } = Math;
+const { hypot, sin, cos, atan2, min, max } = Math;
 
 export function createHanWater({ THREE, scene, assetUrl }) {
   const api = { piers: [], boats: [], update(dt, P, tod) { hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); } };
@@ -237,6 +237,16 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       M.compose(V, Q, Sc); hullI.setMatrixAt(i, M); winI.setMatrixAt(i, M);
     };
     const night = new THREE.Color(8, 6.2, 3.6), day = new THREE.Color(0.35, 0.37, 0.4);
+    // The river shader draws a wake behind each hull under way (uBoat: x, z, heading times speed over the bus speed).
+    // A hull that stops at a pier lets its wake die away over a few seconds.
+    const pace = new Float32Array(N);
+    let wakes;
+    const wake = (i, x, z, yaw, speed, dt) => {
+      wakes ||= scene.getObjectByName('han-water')?.material.uniforms?.uBoat?.value;
+      if (!wakes) return;
+      pace[i] += (speed / SPEED - pace[i]) * min(1, dt * .6);
+      wakes[i * 4] = x; wakes[i * 4 + 1] = z; wakes[i * 4 + 2] = cos(yaw) * pace[i]; wakes[i * 4 + 3] = -sin(yaw) * pace[i];
+    };
     let t0 = 0;
     hanUpdate = (dt, P, tod) => {
       t0 += dt;
@@ -246,16 +256,26 @@ export function createHanWater({ THREE, scene, assetUrl }) {
         const l = legs[k], run = l.L / SPEED;
         const [x, z, yaw] = sample(l, t < run ? t * SPEED : l.L);
         place(i, x, z, yaw, t0, 1);
+        wake(i, x, z, yaw, t < run ? SPEED : 0, dt);
       }
       if (NC) {
         const L0 = cruiseLeg[0], L1 = cruiseLeg[1], ct = L0.L / CSPEED + 60 + L1.L / CSPEED + 300; let t = t0 % ct, x, z, yaw;
+        let under = CSPEED;
         if (t < L0.L / CSPEED) [x, z, yaw] = sample(L0, t * CSPEED);
-        else if ((t -= L0.L / CSPEED) < 60) [x, z, yaw] = sample(L0, L0.L);
+        else if ((t -= L0.L / CSPEED) < 60) [x, z, yaw] = sample(L0, L0.L), under = 0;
         else if ((t -= 60) < L1.L / CSPEED) [x, z, yaw] = sample(L1, t * CSPEED);
-        else [x, z, yaw] = sample(L1, L1.L);
+        else [x, z, yaw] = sample(L1, L1.L), under = 0;
         place(NB, x, z, yaw, t0, 1.45);
+        wake(NB, x, z, yaw, under, dt);
       }
       hullI.instanceMatrix.needsUpdate = winI.instanceMatrix.needsUpdate = true;
+      // The sky suit skimming the river drags a wake as well (last slot), under the same terms as its spray
+      // (flight-fx.js: faster than 12 m/s): within 7 m of the water, strongest at 3 m and below. Estimate.
+      if (wakes) {
+        const g = globalThis.__game, st = g?.st, v = st?.flyVel, up = P ? P.y - WY : 99, sp = v ? hypot(v.x, v.z) : 0;
+        const k = st?.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g.coverAt?.(P.x, P.z) === 3 ? min(1.2, sp / 25) * min(1, (7 - up) / 4) / sp : 0;
+        wakes[20] = P?.x || 0; wakes[21] = P?.z || 0; wakes[22] = k && v.x * k; wakes[23] = k && v.z * k;
+      }
       const lit = tod === 'night' ? 1 : tod === 'sunset' ? 0.6 : 0;
       winMat.color.copy(day).lerp(night, lit);
     };
