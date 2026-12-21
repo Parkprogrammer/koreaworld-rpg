@@ -13743,7 +13743,7 @@
   "고성 송학동 고분군 공원": "Goseong Songhak-dong Tumuli Park",
   "남원 유곡리와 두락리 고분군 공원": "Namwon Yugok-ri & Durak-ri Tumuli Park",
   "창녕 교동과 송현동 고분군 공원": "Changnyeong Gyo-dong & Songhyeon-dong Tumuli Park",
-  "부여 부소산성 백화정과 낙화암 공원": "Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park",
+  "부여 부소산성 백화정과 낙화암": "Baekhwajeong and Nakhwaam, Busosanseong Fortress",
   "부여 왕릉원 (능산리 고분군)": "Buyeo Royal Tombs (Neungsan-ri)",
   "부여 나성 (능산리 동나성)": "Buyeo Naseong (Eastern Wall at Neungsan-ri)",
   "화순 고인돌 유적 공원": "Hwasun Dolmen Site Park",
@@ -15856,5 +15856,10 @@
   "호세 레예스": "Jose Reyes",
   "마크 크루스": "Mark Cruz",
   "존 크루스": "John Cruz",
-  "호세 크루스": "Jose Cruz"
+  "호세 크루스": "Jose Cruz",
+  "남한산성 남문 지화문": "Jihwamun South Gate, Namhansanseong",
+  "남한산성 북문 전승문": "Jeonseungmun North Gate, Namhansanseong",
+  "남한산성 서문 우익문": "Uigmun West Gate, Namhansanseong",
+  "남한산성 동문 좌익문": "Jwaikmun East Gate, Namhansanseong",
+  "남한산성 행궁 한남루": "Hannamru Gate, Namhansanseong Temporary Palace"
 }
