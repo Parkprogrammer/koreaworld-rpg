@@ -91,38 +91,57 @@ function collar(p) {
   return solid(f,[anchor]);
 }
 
-function sleeve(anchors,part,trim) {
-  const f=fabric(),fabricColour=rgb(anchors[0].colour);
-  const elbow=part===0||part===2,arm=part>=2;
-  f.grid(24,23,(u,t)=>{
-    const a=tau*u,joint=.022*sin(a*7+t*3)*sin(t*PI);
-    const start=arm?.94:1.05,end=elbow?.89:.82;
-    const base=(1-t)*start+t*end+.084*bell(t,.34,.28)+.04*sin(38*t+2*sin(a))*bell(t,.74,.2);
-    const shoulder=arm && elbow;
-    const cap=shoulder && t<.22?Math.sqrt(max(0,1-((t-.22)/.22)**2)):1;
-    const cuff=arm?(elbow?.18:.144):.36;
-    const radius=(base+joint)*cap*(1-cuff*pow(abs(2*t-1),13));
-    const shade=.95+.057*cos(a*8)-.17*bell(t,.76,.08)-.15*bell(t,.12,.075);
-    const c=shoulder && t>.22 && t<.325?trim:
-      arm && !elbow && t>.79?tint(fabricColour,.5):fabricColour;
-    return [radius*sin(a),shoulder?1.275*t-.701:(t-.5)*1.17,radius*cos(a),tint(c,shade)];
+// One continuous garment per limb. The two halves meet on a third
+// frame following the bend bisector. All three share the original elbow
+// or knee pivot. Distances below are in metres in the neutral pose.
+function pairedSleeves(rows,arm,inline,trim) {
+  const limbs=rows.map(r=>({joint:r[0][0],upper:r[1][0],lower:r[1][1]}));
+  const meshes=limbs.map(({joint,upper,lower},i)=>{
+    const f=fabric(),front=arm?-1:1,outer=i?1:-1;
+    const high=upper.size[1],low=lower.size[1];
+    const scale=upper.size[0],cap=arm?.89*scale:.54*scale;
+    const base=rgb(upper.colour),end=rgb(lower.colour);
+    const middle=(upper.size[0]+lower.size[0])*.5;
+    const minY=-low-.12*scale,maxY=high+cap;
+    f.grid(32,56,(u,v)=>{
+      const a=tau*u,y=minY+v*(maxY-minY);
+      const t=max(-1,min(1,y/(y<0?low:high)));
+      const inside=max(0,-front*cos(a)),rad=sin(a)*outer;
+      const seam=bell(t,.06,.06);
+      const bend=bell(t,0,.27),nearHand=1-ramp(t,-.88,-.58);
+      const radius=middle+(t<0?lower.size[0]-middle:scale-middle)*abs(t);
+      const fold=.033*sin(38*t+1.6*sin(a))*bend+.023*sin(12*t+3*a)+.017*cos(5*a+9*t);
+      const bulk=(arm?1.02:.99)+.089*bell(t,.57,.42)+.05*bell(t,-.44,.24);
+      const edge=1-.11*nearHand+.021*nearHand*sin(a*15)-.03*seam;
+      const rounding=y>high?Math.sqrt(max(0,1-((y-high)/cap)**2)):1;
+      const r=radius*rounding*(edge*bulk+fold-.072*bend*inside);
+      const depth=arm?.96:1.01;
+      const stripe=arm && (t>.674 && t<.763 || t>.818 && t<.855);
+      const dye=mix(end,base,ramp(t,-.37,.16));
+      const panels=rad>.972 && t<.67?.21:0;
+      const c=stripe?trim:mix(dye,trim,panels);
+      const shade=1-.31*nearHand-.17*inside*bend+.82*fold-.085*seam+.063*sin(3*a);
+      return [r*sin(a),y,r*depth*cos(a),tint(c,shade)];
+    });
+    if (inline) {
+      const gear=arm?joint:rows[i][0][1],shell=rgb(gear.colour),mid=joint.size[0];
+      f.grid(24,12,(u,v)=>{
+        const a=tau*u,b=PI*(v-.5),r=cos(b),inset=arm?.57:.66;
+        const ridge=.9+.12*cos(b*3);
+        const padding=1+.1*bell(abs(v-.5),.28,.043);
+        return [.94*mid*r*padding*sin(a),1.12*mid*sin(b),front*mid*(inset+.56*r*cos(a)),
+          tint(shell,ridge*(.91+.08*sin(4*a)))];
+      },true,front<0);
+    }
+    const m=f.finish(),position=m.geometry.attributes.position;
+    m.skin=k=>{
+      const y=position.getY(k),reach=y<0?low:high;
+      const t=ramp(abs(y)/reach,0,arm?.51:.45);
+      return [i*3+1,i*3+(y<0?2:0),t*t*(3-2*t)];
+    };
+    return m;
   });
-  return solid(f,anchors);
-}
-
-function armPads(arms,inline) {
-  const f=fabric(),anchors=arms.map(a=>a[0][0]);
-  const shell=rgb(anchors[0].colour),cloth=rgb(arms[0][1][0].colour);
-  // Stay centred on the original flex point even when the wrists cross.
-  f.grid(28,16,(u,v)=>{
-    const a=tau*u,b=(v-.5)*PI,r=cos(b);
-    const back=inline?ramp(-cos(a),-.1,.34):0;
-    const band=1-.044*bell(abs(v-.5),.216,.05);
-    const col=mix(cloth,shell,back);
-    return [1.008*r*band*sin(a),1.069*sin(b),(1.016+back*.04)*r*band*cos(a),
-      tint(col,.82+.15*cos(a*4)+.065*cos(v*9*PI))];
-  });
-  return solid(f,anchors);
+  return {...model(meshes,{bones:6}),anchors:[limbs[0].joint],limbs};
 }
 
 function glove(p,side) {
@@ -228,14 +247,13 @@ export function skateKit(p) {
   const pair=name=>[p[name+'-1'],p[name+'1']];
   const arms=pair('arm'),legs=pair('leg'),boots=pair('skate');
   const trim=rgb(p.suit0[0][3].colour);
-  const sleeves=[legs,arms].flatMap((limbs,j)=>[0,1].map(i=>sleeve(limbs.map(row=>row[1][i]),2*j+i,trim)));
-  const models=[...athletePortrait(p),parka(p),collar(p),...sleeves,armPads(arms,p.inline),
+  const models=[...athletePortrait(p),parka(p),collar(p),
+    pairedSleeves(arms,true,p.inline,trim),pairedSleeves(legs,false,p.inline,trim),
     glove(p,-1),glove(p,1),boot(p)];
   const remove=[];
   for(const slot of [p.head0,p.cap0,...pair('face')]) remove.push(...slot.flat());
   remove.push(...p.suit0[1],...p.suit0[0].slice(1));
-  for (const piece of [...legs,...arms]) remove.push(...piece[1]);
-  for (const arm of arms) remove.push(...arm[0]);
+  for (const piece of [...legs,...arms]) remove.push(...piece[1],...piece[0]);
   for (const shoe of boots) remove.push(...shoe[0],...shoe[2].slice(0,3));
   if (p.inline) {
     const rail=boots.map(b=>b[2].at(-1));

@@ -29,7 +29,7 @@ function groups(block) {
     const [id,n,bones,targets]=[0,4,8,12].map(k=>block.readUInt32LE(start+k));
     const end=start+16+n*60+48*bones+4*targets;
     assert.ok(n && id && end<=block.length);
-    items.push({id,n,targets,bytes:block.subarray(start+16,end)});
+    items.push({id,n,bones,targets,bytes:block.subarray(start+16,end)});
     start=end;
   }
   return items;
@@ -38,7 +38,36 @@ function point(data,i) {
   return [0,1,2].map(k=>data.readFloatLE(i*60+36+k*4));
 }
 const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<.0002),'actor moved during fitting');
-let fitted=0,skipped=0;
+let fitted=0,skipped=0,pivots=0,maxMm=0;
+
+function checkBends(parts,records,person) {
+  const [ovals,links]=records.map(r=>r.bytes);
+  const matches=(a,b)=>{
+    const error=1000*Math.hypot(...a.map((v,i)=>v-b[i]));
+    maxMm=Math.max(maxMm,error);pivots++;
+    assert.ok(error<.2,'garment pivot drift (mm) '+error);
+  };
+  for (const name of ['arm','leg']) {
+    const origin=point(ovals,person[name+'-1'][0][0].index);
+    const mesh=parts.find(p=>p.bones===6 && p.n===1 && point(p.bytes,0).every((v,i)=>v===origin[i]));
+    assert.ok(mesh,'missing articulated pair');
+    for (const [i,side] of [-1,1].entries()) {
+      const [balls,bars]=person[name+side],centre=point(ovals,balls[0].index);
+      for (let j=0;j<3;j++) {
+        const at=60+48*(i*3+j);
+        const vec=offset=>[0,1,2].map(d=>mesh.bytes.readFloatLE(at+offset+d*4));
+        const [x,y,z,shift]=[0,12,24,36].map(vec);
+        const axis=new T.Vector3(...x).cross(new T.Vector3(...y));
+        assert.ok(axis.dot(new T.Vector3(...z))>.2,'inverted garment');
+        matches(shift.map((v,k)=>v+origin[k]),centre);
+        if (j===1) continue;
+        const link=bars[j===0?0:1],sign=j===0?1:-1;
+        const end=point(links,link.index).map((v,k)=>v-sign*.5*links.readFloatLE(link.index*60+12+4*k));
+        matches(centre.map((v,k)=>v+sign*y[k]*link.size[1]),end);
+      }
+    }
+  }
+}
 async function exercise(inline,level) {
   const key=inline?'skatePark':'outdoorRink',dir=join(root,key+level);
   mkdirSync(dir);
@@ -90,8 +119,9 @@ async function exercise(inline,level) {
       const parts=groups(block).filter(g=>g.id>=threshold);
       const heads=parts.filter(g=>g.targets);
       if (heads.some(g=>point(g.bytes,0).every((x,k)=>x===sample.focus[k]))) {
-        const people=level==='ultra'?2:1;
-        assert.ok(heads.length<=people*2);
+        const limit=level==='ultra'?2:1;
+        assert.ok(heads.length<=limit*2);
+        checkBends(parts,records,people[who]);
         const original=records.reduce((s,g)=>s+g.n,0);
         assert.ok(parts.length>10 && parts.every(g=>g.n<=8) && original>100);
         fitted++;
@@ -143,7 +173,7 @@ async function exercise(inline,level) {
       const now=face.bytes.subarray(60);
       if (weights && i===2) assert.notDeepEqual(now,weights);
       weights??=now;
-      // The only extra transform in an outfit is the pair of gloves.
+      checkBends(features,records,people[0]);
       // Each hand pivot must be exactly at the end of the proper forearm.
       for (const side of [-1,1]) {
         const arm=people[0]['arm'+side][1][1],link=records[1].bytes;
@@ -179,4 +209,6 @@ try {
     await exercise(inline,'ultra');
   }
   console.log('[PASS] Two original courses, fitted poses',fitted,'fallbacks',skipped,'moving wrists and floating origin');
+  assert.equal(pivots,(fitted+(wide?12:6))*20);
+  console.log('[PASS] Both ends of every fitted limb and bend orientation',{pivots,maxMm});
 } finally {rmSync(root,{recursive:true,force:true});}

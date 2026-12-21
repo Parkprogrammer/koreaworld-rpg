@@ -2,7 +2,7 @@
 // only supplies the already validated instanced transforms and tints. It
 // cannot request a mesh, path, profile or file name on the host.
 import { Worker } from 'node:worker_threads';
-import { Color } from 'three';
+import { Color,Vector3 } from 'three';
 import { expression } from './expression.mjs';
 import { skateBindings } from './skate-bindings.mjs';
 
@@ -27,13 +27,50 @@ function aligned(block,rows,anchors) {
   return true;
 }
 
+// Link cylinders in the source point from the shoulder or hip down.
+// Their axial spin is arbitrary. Use the same forward direction as the
+// joint sphere to keep the garment seam on the outer side through turns.
+function writeLimbs(out,offset,block,rows,limbs) {
+  const vec=(base,i)=>new Vector3(number(block,base,i),number(block,base,i+1),number(block,base,i+2));
+  const put=v=>{
+    out.writeFloatLE(v.x,offset);out.writeFloatLE(v.y,offset+4);out.writeFloatLE(v.z,offset+8);
+    offset+=12;
+  };
+  const origin=vec(at(rows,limbs[0].joint),9);
+  put(new Vector3(1,0,0));put(new Vector3(0,1,0));put(new Vector3(0,0,1));
+  put(origin);put(new Vector3(1,1,1));
+  for (const {upper,lower,joint} of limbs) {
+    const slot=at(rows,joint),centre=vec(slot,9),front=vec(slot,6).normalize();
+    const axis=(link,side)=>{
+      const base=at(rows,link),y=vec(base,3);
+      if (y.lengthSq()<1e-6 || vec(base,9).addScaledVector(y,side*.5).distanceTo(centre)>.001)
+        throw Error('Broken source joint');
+      return y.multiplyScalar(-1/link.size[1]);
+    };
+    const a=axis(upper,1),b=axis(lower,-1);
+    const middle=a.clone().normalize().add(b.clone().normalize()).normalize();
+    centre.sub(origin);
+    for (const y of [a,middle,b]) {
+      const x=new Vector3().crossVectors(y,front);
+      if (x.lengthSq()<1e-6) throw Error('Degenerate fitted axis');
+      put(x.normalize());put(y);put(new Vector3().crossVectors(x,y).normalize());put(centre);
+    }
+  }
+  return offset;
+}
+
 function writeKit(out,offset,block,rows,kit,clock) {
   const values=expression(clock);
   for (const m of kit.models) {
     out.writeUInt32LE(m.id,offset);
     out.writeUInt32LE(m.anchors.length,offset+4);
+    out.writeUInt32LE(m.bones,offset+8);
     out.writeUInt32LE(m.channels.length,offset+12);
     offset+=16;
+    if (m.limbs) {
+      offset=writeLimbs(out,offset,block,rows,m.limbs);
+      continue;
+    }
     for(const anchor of m.anchors) {
       const pose=at(rows,anchor);
       block.copy(out,offset,pose,pose+48);
@@ -108,7 +145,7 @@ export function courseDresser(level,lookup,seconds) {
       for (const model of kit.models) {
         const copies=model.anchors.length;
         n+=model.vertices*copies;m+=model.indices*copies;count+=copies;
-        bytes+=16+60*copies+4*model.channels.length;
+        bytes+=16+60*copies+48*model.bones+4*model.channels.length;
       }
       if (n>240000 || m>1440000 || count>2048 ||
           records+kit.models.length>64 || bytes>160*1024) continue;
