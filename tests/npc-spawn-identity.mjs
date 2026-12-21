@@ -377,10 +377,14 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     globalThis.requestAnimationFrame = f => frames.push(f);
     await ui.liveAs(night, 1, 18.25);
     ui.lifeStep(0, 0, 0);
+    const pinned = ui.life.sg = { key: '11lunch_local', s: { name: '어제 식당', held: 1 } };
+    ui.lifeStep(0, 0, 0);
+    assert.equal(ui.life.sg, pinned, 'keep the same destination through this day');
     await tick();
     assert.equal(ui.skipBand(), 1);
     for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
     assert.equal(frames.length, 0, 'overnight skip must finish');
+    assert.notEqual(ui.life.sg, pinned, 'the same lunch slot tomorrow must recheck weekly closures');
     const summary = warnings.at(-1), reported = state.won;
     await tick();
     assert.equal(S.simClockH, 7.5);
@@ -426,10 +430,31 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     await visit(13.25, 'work');
     await visit(18.4, 'home');
     assert.deepEqual(charges, [], 'wait for the imminent home dinner');
-    await visit(18.75, 'home');
+    await visit(18.75, 'shelter');
+    listeners.get('koop:act')({ detail: { fx: 'talk' } });
+    await visit(18.9, 'home');
     await visit(19.5, 'home');
     assert.deepEqual(charges, [3000], 'one meal covers a late return');
     assert.equal(homeMeals.at(-1).fullMeal, true, 'returning for dinner has the same hunger effect as skipping');
+
+    // 저녁을 놓치면 귀가 때 한 번만 차린다. 실제 외식 영수증이 있으면 그 끼니를 다시 사지 않는다.
+    for (const paid of [false, true]) {
+      await ui.liveAs(null);
+      delete game.life.state.autoOrders;
+      await ui.liveAs(worker, 1, 18.75);
+      charges.length = 0;
+      await visit(18.75, 'shelter');
+      ui.life.manual('cafe', ['아메리카노'], '카페', 3800);
+      assert.ok(!ui.life.done.has('18.75dinner_local'));
+      if (paid) {
+        wallet.addWon(-9000);
+        ui.life.manual('food', ['김치찌개 백반'], '식당', 9000);
+        assert.ok(ui.life.done.has('18.75dinner_local'));
+      }
+      await visit(19.5, 'home');
+      await visit(19.6, 'home');
+      assert.deepEqual(charges, paid ? [9000] : [3000]);
+    }
 
     // 강강민의 평일 휴무. 점심을 집에서 먹고 장을 보는 12:15~16:30에 식당값을 청구하지 않는다.
     Date.now = () => Date.parse('2027-01-08T12:00:00+09:00');
