@@ -155,6 +155,22 @@ async function tile(tx,tz) {
   return {entry,crossing,hd,surveyed,perimeter,ch};
 }
 
+// A sub-6 m branch is below the worker's width threshold. Reconstruct
+// the walk at the first clear cross-section on that branch. Keep the
+// worker's main-road estimates until the replacement has actual support.
+function mouth({entry,ch,crossing},id,j,left,right,point) {
+  const {w,c,flags,pts:p}=ch.roads[id],a=ch.roads[left],b=ch.roads[right];
+  const [x,z]=a.pts.slice(0,2);
+  assert.ok(c===4 && !flags && w<6 && a.c===b.c && a.w>=9 && b.w>=9);
+  assert.ok(hypot(b.pts.at(-2)-x,b.pts.at(-1)-z)<.01);
+  assert.ok(hypot(p[0]-x,p[1]-z)<.01 || hypot(p.at(-2)-x,p.at(-1)-z)<.01);
+  const [u,v]=unit(a.pts[2]-b.pts.at(-4),a.pts[3]-b.pts.at(-3));
+  const k=2*j,loc=[.25*p[k]+.75*p[k+2],.25*p[k+1]+.75*p[k+3]];
+  const [X,Z,U,V]=crossing(loc,[[id,j]],null,0,true);
+  assert.ok(abs(U*u+V*v)<.5 && hypot(X-x,Z-z)>max(a.w,b.w)/2+2);
+  (entry.sidePads??=[]).push([X,Z,cm(x),cm(z),axis(u),axis(v),...point||[]]);
+}
+
 // Samseong Station. The 2020 B3 crossings and A4 islands match the
 // municipal facilities. The 2023 shifted construction layout overlaps
 // them. Fit one perimeter to the two separated game carriageways.
@@ -388,10 +404,25 @@ function undivided(ch,hd,i,lines) {
     if(near(q))points.push([...q,sx[i+12]/10]);
   }
   assert.deepEqual(points,[[-670.2,-1068.8,6.2]]);
-  const [X,Z]=crossing([.25*p[2]+.75*p[4],.25*p[3]+.75*p[5]],[[164,1]],null,0,true);
-  const left=ch.roads[38],right=ch.roads[170];
-  const [u,v]=unit(left.pts[2]-right.pts.at(-4),left.pts[3]-right.pts.at(-3));
-  entry.sidePads=[[X,Z,cm(x),cm(z),axis(u),axis(v),...points[0]]];
+  mouth({entry,ch,crossing},164,1,38,170,points[0]);
+}
+
+// East of Jung-gu Office. The aerial view shows a short crossing at
+// the north alley. Both B2 501s continue across the worker estimate on
+// the main road. Its real 530 stop bar is farther east, by the next
+// junction. There is no surveyed width or point for the alley itself.
+{
+  const site=await tile(3,0),{ch,hd}=site;
+  const [x,z]=ch.roads[133].pts;
+  assert.ok(hypot(x-1845,z-234.1)<.1 && abs(ch.roads[133].w-3.4)<.01);
+  const near=([a,b])=>hypot(a-x,b-z)<17;
+  assert.ok(![...registry.values()].some(near) && !hd.crossings.some(near));
+  const limits=hd.stops.filter(near);
+  assert.ok(limits.length===1 && hypot(limits[0][0]-1849.2,limits[0][1]-234.3)<.1);
+  const traces=hd.lanes.filter(([a,b,A,B,k,t])=>k===501 && t===111 &&
+    min(a,A)<x-20 && max(a,A)>x+3 && max(abs(b-z),abs(B-z))<3);
+  assert.equal(traces.length,2);
+  mouth(site,133,1,135,134);
 }
 
 // Gwanghwamun. The two surveyed U-turn arrows and a reversing
