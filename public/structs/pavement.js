@@ -2,7 +2,7 @@ import patches from './bank-heights.js';
 
 // The game keeps lake-bed edits out of its simulation DEM. Only ground
 // ribbons need the higher envelope of the two meshes at a cut bank.
-function bankSurface(road,ranges,tiles,base,flip) {
+function bankSurface(road,ranges,tiles,base,flip,kerbBands) {
   let wet;
   for(const t of tiles) {
     const key=t.tx*65536+t.tz,patch=patches[key];
@@ -33,13 +33,27 @@ function bankSurface(road,ranges,tiles,base,flip) {
   };
   const {pos:p,bs}=road;
   let radius=bs[3]**2;
+  const lift=(k,y)=>{
+    p[k+1]+=y;
+    radius=max(radius,(p[k]-bs[0])**2+(p[k+1]-bs[1])**2+(p[k+2]-bs[2])**2);
+  };
   for(let i=0;i<ranges.length;i+=3)for(let k=3*ranges[i];k<3*ranges[i+1];k+=3) {
     const x=p[k],z=p[k+2];
     if(!wet.has(floor(x/1000)*65536+floor(z/1000)))continue;
     const y=sample(x,z)-base(x,z);
-    if(y>0) {
-      p[k+1]+=y;
-      radius=max(radius,(x-bs[0])**2+(p[k+1]-bs[1])**2+(z-bs[2])**2);
+    if(!(y>0))continue;
+    lift(k,y);
+    // Both straight and curved walks emit their paired kerb bands
+    // directly after the paving. Move the profile with the inner edge
+    // (u=0), never the outside of the walk or a separate bridge deck.
+    const v=k/3;
+    if(ranges[i+2]<=.15 || road.detail[v]!==1 || road.uv[2*v]!==0)continue;
+    const end=ranges[i+1],n=end-ranges[i],last=end+n*kerbBands;
+    if(n%2 || last>(ranges[i+3]??road.detail.length))continue;
+    for(let row=end+((v-ranges[i])&~1);row<last;row+=n) {
+      if(road.detail[row]!==-1 || road.detail[row+1]!==-1)break;
+      lift(3*row,y);
+      lift(3*row+3,y);
     }
   }
   bs[3]=Math.sqrt(radius);
@@ -52,10 +66,10 @@ function bankSurface(road,ranges,tiles,base,flip) {
 const {min,max,abs,floor,fround}=Math;
 const axes=[[1,0],[0,1],[1,1],[1,-1]];
 
-export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
+export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
   if (!cell || !ranges.length) return;
   const {pos,idx,detail,col,uv,bs}=road, base=detail.length;
-  const bank=bankSurface(road,ranges,tiles,ht,flip);
+  const bank=bankSurface(road,ranges,tiles,ht,flip,kerbBands);
   if(bank)ht=bank.sample;
   const shore=!!bank || tiles.some(t=>t.cover.includes(3)),planes=shore ? 4 : 3;
   const tail=[],newIdx=[],shared=new Map(),slices=[];

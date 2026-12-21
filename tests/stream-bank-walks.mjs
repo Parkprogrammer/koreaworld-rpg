@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { getWorkerBridges } from '../src/han-geo.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { triHitY, ChunkCollider } from '../src/streamer.js';
@@ -16,10 +17,10 @@ const displayed = await displayedGround(['-5,9', '-4,9', '4,1']);
 // Sillim. Measure what a foot can stand on, including both terrain meshes.
 // The corner overlaps another walk near its end. Sample the exposed part.
 const sites = [
-  [-9, 19, [[-4113.424, 9666.629], [-4098.522, 9711.34], [-4160.198, 9610.259]]],
+  [-9, 19, [[-4113.424, 9666.629], [-4098.522, 9711.34], [-4160.198, 9610.259], [-4177.48775, 9588.41595, true]]],
   [-8, 18, [[-3564.8, 9183.2], [-3565.8, 9182.6], [-3564.2, 9182], [-3567, 9182.2]]],
   // A nearby steep face used to push this whole corner up by five metres.
-  [9, 2, [[4619.868, 1483.969], [4620.3, 1483.25], [4621.27, 1484.75]]],
+  [9, 2, [[4619.895, 1483.90], [4620.3, 1483.25], [4621.27, 1484.75]]],
 ];
 
 for (const [tx, tz, points] of sites) {
@@ -36,7 +37,11 @@ for (const [tx, tz, points] of sites) {
     runs++;
   }
   assert.ok(runs > 0);
-  for (const [x, z] of points) {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(pos, 3));
+  geo.setIndex(new BufferAttribute(idx, 1));
+  const mesh = new Mesh(geo);
+  for (const [x, z, kerb] of points) {
     const ground = Math.max(displayed(x, z), terrainY(x, z));
     let top = -Infinity;
     for (let m = 0; m < idx.length; m += 3) {
@@ -50,10 +55,22 @@ for (const [tx, tz, points] of sites) {
       }
       top = y;
     }
+    // triHitY accepts a small margin outside each triangle. Require a
+    // front-facing, visible walk at this exact position as well.
+    const ray = new Raycaster(new Vector3(x, ground + 10, z), new Vector3(0, -1, 0));
+    const hits = ray.intersectObject(mesh);
+    const walk = hits.find(h => detail[h.face.a] === 1);
+    assert.ok(walk && walk === hits[0] && Math.abs(walk.point.y - top) < .002, 'Rendered walk ' + [x, z]);
+    if (kerb) {
+      const rim = hits.find(h => detail[h.face.a] === -1);
+      assert.ok(rim && Math.abs(rim.point.y - top) < .02, 'Kerb meets paving ' + [x, z]);
+    }
     const gap = top - ground;
     assert.ok(gap > .11 && gap < .38, 'Walk clearance ' + [x, z, gap]);
     const hit = world.roadAt(x, z, ground + 1, ground);
     assert.ok(Math.abs(hit - top) < .002, 'Collision ' + [x, z, hit, top]);
   }
+  geo.dispose();
+  mesh.material.dispose();
 }
 console.log('[PASS] Stream bank walks, hillside kerbs, collision and sidewalk row views');
