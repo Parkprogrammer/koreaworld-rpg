@@ -194,6 +194,9 @@ function workZone(ch,hd) {
 // Both arms must meet at the actual ground node, face opposite ways
 // and provide asphalt under both corners of the narrower strip.
 function sideMouth(r,ways,nearby) {
+  // Only extend the side-arm trim to demonstrably resampled strips.
+  // A clipped path of the same or shorter length is ambiguous here.
+  if(r.paintPath && r.pts.length<=r.paintPath.length)return;
   const path=wholeStreet(r);
   if(!path)return;
   const slip=r.f===2;

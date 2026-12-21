@@ -87,6 +87,7 @@ const compile=roads=>{
   // genuine cut or a missing bend must not inherit the full fit.
   const full=[[0,0],[0,20],[0,40]],dense=[[0,0],[0,5],[0,20],[0,30],[0,40]];
   assert.equal(side(dense,undefined,{paintPath:full}).mouth,8.82);
+  assert.equal(side(full.slice(),undefined,{paintPath:full}).mouth,undefined);
   assert.equal(side(dense.slice(0,-1),undefined,{paintPath:full}).mouth,undefined);
   assert.equal(side(path,undefined,{paintPath:full}).mouth,undefined);
 }
