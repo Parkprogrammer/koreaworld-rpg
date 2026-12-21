@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { cutPaint,streetChannels } from './road-surface.mjs';
 import { buildRegion } from './region.mjs';
+import { checkSejong } from '../../../tests/helpers/sejong.mjs';
 import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
 import { checkSamgakji,checkStationEdges,checkStationCrossings } from '../../../tests/helpers/samgakji.mjs';
 
@@ -165,28 +166,31 @@ function checkJunction(bytes,x,z) {
         return [bytes.readFloatLE(at+32),Math.round(100*bytes.readFloatLE(at+48))];
       });
     }
-    checkSamgakji(layers);
-    // Match the web test's eastern approach mesh (-1,7). The neighbouring
-    // intersection pad overlaps one probe by 5 mm in height. Identify the
-    // approach at the exposed outer kerb, then read all its shader masks.
-    // Keep every mesh in the top-layer checks above and below.
-    const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
-      .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
-    assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
-    const owner=ownerHits[0].object;
-    checkStationEdges(station,(east,south)=>{
-      const hit=rayAt(east,south).find(({object,face})=>object===owner && bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
-      assert.ok(hit,'missing station approach at '+[east,south]);
-      const {object,face,barycoord}=hit;
-      const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
-      return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
-        mask:i=>Math.round(value(i,52)*2**24),code:i=>Math.round((value(i,44)-.125)*2**22)};
-    });
-    checkStationCrossings(layers);
+    if(z===-1)checkSejong(layers);
+    else {
+      checkSamgakji(layers);
+      // Match the web test's eastern approach mesh (-1,7). The neighbouring
+      // intersection pad overlaps one probe by 5 mm in height. Identify the
+      // approach at the exposed outer kerb, then read all its shader masks.
+      // Keep every mesh in the top-layer checks above and below.
+      const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
+        .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+      assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
+      const owner=ownerHits[0].object;
+      checkStationEdges(station,(east,south)=>{
+        const hit=rayAt(east,south).find(({object,face})=>object===owner && bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+        assert.ok(hit,'missing station approach at '+[east,south]);
+        const {object,face,barycoord}=hit;
+        const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
+        return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
+          mask:i=>Math.round(value(i,52)*2**24),code:i=>Math.round((value(i,44)-.125)*2**22)};
+      });
+      checkStationCrossings(layers);
+    }
   } finally {
     for (const mesh of meshes) {mesh.geometry.dispose();mesh.material.dispose();}
   }
-  console.log('[PASS] PC Samgakji arrows, supported stop bars and lane cuts',probes);
+  console.log('[PASS] PC',z===-1?'Sejong-daero':'Samgakji','surface probes',probes);
 }
 
 if (process.argv.includes('--region')) {
@@ -207,7 +211,7 @@ if (process.argv.includes('--region')) {
         assert.ok(packet.inputs.includes(path),path);
       if (inspect && x===-1 && z===-1)
         assert.ok(packet.inputs.includes('public/data/seoul-district-boundaries.json'));
-      if (x===-1 && z===3) {
+      if (x===-1 && (z===3 || z===-1)) {
         if (inspect) for (const path of ['public/structs/road-structs.js','public/structs/road-paint.js',
           'public/structs/station-paint.js','public/traffic-ext/street-lines.js'])
           assert.ok(packet.inputs.includes(path),path);
