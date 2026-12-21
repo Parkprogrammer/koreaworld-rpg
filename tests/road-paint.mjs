@@ -1,7 +1,7 @@
 // Exercise the asset compiler and the near mesh together. The shader's
 // longitudinal distance is 5 * uv.y, including any asphalt end overhang.
 import assert from 'node:assert/strict';
-import { checkSamgakji, samgakjiBox, checkStationEdges, checkStationCrossings } from './helpers/samgakji.mjs';
+import { checkSamgakji,samgakjiBox,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';

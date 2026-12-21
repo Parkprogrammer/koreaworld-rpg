@@ -145,6 +145,12 @@ async function checkJunction(bytes,x,z) {
       });
     }
     checkSamgakji(layers);
+    // Identify the eastern approach at the exposed outer kerb as well as
+    // by raycasting the two original chunks. Both must name the same mesh.
+    const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
+      .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+    assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
+    const owner=ownerHits[0].object;
     checkStationEdges(station,(east,south)=>{
       const survey=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0)).intersectObjects(source);
       const kind=({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32);
@@ -156,6 +162,7 @@ async function checkJunction(bytes,x,z) {
       }
       const hit=hits[survey.findIndex(q=>q.object.userData.x===-1)];
       assert.ok(hit,'missing owner lane at '+[east,south]);
+      assert.equal(hit,hits.find(q=>q.object===owner),'station approach owner at '+[east,south]);
       const {object,face,barycoord}=hit;
       const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
       return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
