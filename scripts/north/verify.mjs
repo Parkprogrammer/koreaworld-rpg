@@ -596,6 +596,7 @@ assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 assert(!requests.includes('north/stop-passengers.bin'));
 assert(!requests.includes('north/fair-stall.bin'));
+assert(!requests.includes('north/seomun-flowers.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
 assert(!requests.includes('north/hamhung-pair.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
@@ -2924,6 +2925,58 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await verifyTrolley(local,scene,collider,hamhung,requests,async (i,j)=>
     decodeChunk((await w.buildChunk(i,j)).raw).roads);
   await verifyTrolleySwitch(local,scene,collider,pyongyang,hamhung);
+}
+// Seomun stop. Use the rendered sidewalk and a live vehicle route.
+{
+  const p=sites.hamhungCorner,x=p.x-57.226,z=p.z-49.072;
+  const a=149.204*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const at=(u,v)=>({x:x+u*c-v*s,z:z+u*s+v*c});
+  const apron=await streetSampler(w,manifest,[[x,z]],local);
+  const sidewalkAt=(x,z)=>apron.collider.sidewalkAt(x,z);
+  const kerb={...collider,sidewalkAt},name='KP Seomun florist';
+  const start=requests.length;
+  await local.prime(x,z,kerb);
+  function view(u,v){local.update(at(u,v),new Map(),kerb);}
+  const visible=()=>scene.getObjectByName(name)?.visible;
+  displayHour=22;
+  view(4,0);
+  assert(!visible() && !requests.slice(start).includes('north/seomun-flowers.bin'));
+  displayHour=12;
+  for(let i=0;i<90 && !visible();i++){
+    view(4,0);
+    await new Promise(done=>setTimeout(done,10));
+  }
+  assert(visible() && requests.slice(start).includes('north/seomun-flowers.bin'));
+  const mesh=scene.getObjectByName(name),h=mesh.position.y;
+  assert.equal(h,sidewalkAt(x,z));
+  const obstacles=on=>{
+    const test=new ChunkCollider();
+    test.addExtra(boxes);
+    for(const [u,v] of [[0,.28],[1.1,.22],[.03,-.27],[-.435,-.368]])
+      assert.equal(!!test.push(at(u,v),.165,h+.8),on);
+    for(const v of [-1.45,1.22,3.62])for(let i=-27;i<=27;i++)
+      assert(!test.push(at(i*.1,v),.32,h+.59),'Blocked kerb or cycleway');
+  };
+  obstacles(true);
+  for(let i=-20;i<=28;i++)for(let j=-11;j<=13;j++){
+    const pt=at(i/20,j/20);
+    assert(Math.abs(sidewalkAt(pt.x,pt.z)-h)<.045,'Seomun table off the footway');
+  }
+  displayHour=22;
+  view(4,0);
+  assert(!visible());
+  obstacles(false);
+  displayHour=12;
+  view(.1,0);
+  assert(!visible(),'Table appeared around the player');
+  view(4,0);
+  assert(visible());
+  obstacles(true);
+  view(90,0);
+  assert.equal(mesh.parent,null);
+  obstacles(false);
+  await local.prime(0,0,collider);
+  console.log('Seomun flower table, 1225 sidewalk samples and both clear paths');
 }
 // A delayed film request must not draw in a different tile. Repeat with
 // an active sheet at Chongsan-ri, then climb above the visible radius.
