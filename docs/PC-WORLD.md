@@ -116,6 +116,8 @@ Use the commands above from one checkout with Node 22.23.3, `npm ci` and Playwri
 
 PC 지도는 웹 `north/atlas.bin`의 위치, 회전, 높이와 `pyongyang.js`의 원본 해독기를 사용한다. 중심 타일의 세부 파일이 있으면 먼저 사용하고, 주변 타일은 같은 건물의 원거리 형태를 한 번만 싣는다. 메시 색과 UV를 보존한다. 웹에서 그리는 외벽 그림과 야간 조명은 별도의 재질 단계가 필요하다. 위치를 추정한 표시는 원본에 따라 유지한다.
 
+- `node tests/pc-ground-retry.mjs`로 자갈치 토지 피복과 청주 운동장의 오프라인 복구를 확인한다. 원본 로더가 재시도를 허용한 뒤 다음 지도 요청에서만 임시 지형을 다시 만든다. 누락된 파일도 해당 구역의 입력으로 기록하므로 복구한 뒤 전국 검증판을 다시 구우면 변경된 구역을 찾을 수 있다. 이미 열린 화면을 자동으로 교체하지는 않는다.
+
 `npm run test:pc-districts -- --visit --sanitize`로 함흥 중심과 주변 타일의 배치, 입력 목록, 언리얼 좌표 변환을 점검한다. `--all`은 전체 지역의 근거리와 원거리 메시를 원본과 비교한다. `landmarks`는 별도 모델 인스턴스 수다. `districts`는 지역 메시로 포함한 건물 수다.
 
 ### Roads and the Seoul boundary
@@ -131,6 +133,8 @@ Both clients use `patchChunk` in `src/korea-stream.js` with the game's district 
 ### Northern district geometry
 
 PC regions use the web atlas placement, rotation and height, and its `pyongyang.js` decoder. Use the central tile's detail when available and one silhouette per neighbouring site. Preserve estimated placements, vertex colours and UVs. Procedural facade art and night illumination need an additional material pass.
+
+- Run `node tests/pc-ground-retry.mjs` for offline recovery of land cover at Jagalchi and school grounds in Cheongju. The next map request after the source loader allows a retry replaces temporary terrain. Missing local files are atlas inputs too. Rebuild the atlas after restoring them. This does not refresh a view that is already open.
 
 Use `npm run test:pc-districts -- --visit --sanitize` to check Hamhung, adjacent tiles, dependency capture and Unreal coordinates. Add `--all` to compare both detail levels for each site. The build reports separate model instances under `landmarks`, and sites baked into regional geometry under `districts`.
 

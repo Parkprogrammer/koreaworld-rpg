@@ -155,7 +155,7 @@ const owners = [
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
-  [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs']],
+  [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   [/^tools\/pc\/(?:source-trace|storage-index|coverage|impact|runtime-index|world\/(?:check|check-services|work-trip))\.mjs$/, ['pc-source']],
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],

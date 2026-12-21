@@ -2,7 +2,7 @@
 // process, since the game's regional provider fetches URL-based resources.
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from './build-inputs.mjs';
+import { readFileSync,observe } from './build-inputs.mjs';
 import { crossingMarks } from './markings.mjs';
 import { roadInputs } from './streets.mjs';
 import { inflateRawSync } from 'node:zlib';
@@ -74,7 +74,12 @@ export async function localAsset(url) {
     if (!pathToFileURL(path).href.startsWith(localRoot)) return new Response(null,{status:404});
     return new Response(readFileSync(path));
   } catch (e) {
-    if (e.code === 'ENOENT') return new Response(null, { status: 404 });
+    if (e.code === 'ENOENT') {
+      // An offline atlas built without this file must be rebuilt when it
+      // appears. Only record a name that passed the local allowlist above.
+      observe(new URL(relative,root));
+      return new Response(null, { status: 404 });
+    }
     throw e;
   }
 }
@@ -95,14 +100,21 @@ export async function openMap() {
       }
     }
     function ground(tx, tz) {
-      const key = tx + ',' + tz;
-      if (!cache.has(key)) {
-        if (cache.size >= 32) cache.delete(cache.keys().next().value);
-        cache.set(key, local.has(key)
-          ? bytes(manifest.terrain.template.replace('{tx}', tx).replace('{tz}', tz))
-          : kr.buildTerrain(tx, tz));
-      }
-      return cache.get(key);
+      const key=tx+','+tz,prior=cache.get(key);
+      // A fallback is valid until the source provider releases its retry.
+      // Keep the same in-flight promise for concurrent neighbours. Local
+      // Seoul buffers must also stay synchronous for bank tree sampling.
+      if (prior && (prior.pending || local.has(key) ||
+          !kr.demMissed(tx,tz) || kr.demWait(tx,tz))) return prior.value;
+      if (!prior && cache.size>=32) cache.delete(cache.keys().next().value);
+      const entry={pending:!local.has(key)};
+      entry.value=entry.pending ? kr.buildTerrain(tx,tz)
+        : bytes(manifest.terrain.template.replace('{tx}',tx).replace('{tz}',tz));
+      cache.set(key,entry);
+      if (entry.pending) entry.value.then(()=>{entry.pending=false;},()=>{
+        if (cache.get(key)===entry) cache.delete(key);
+      });
+      return entry.value;
     }
     async function mesh(tx, tz) {
       await prepare(tx,tz);
