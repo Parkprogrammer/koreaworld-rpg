@@ -47,15 +47,20 @@ export function paintStroke(out,base,kept,width,code,rgb=white,guide) {
 // B2 records the junction path as white even where A058_L 017/002
 // identifies a bus guide. Take the colour from the city only on a
 // through path from a blue 504 to the other arm's short 531 cap.
+const cityOnly=-2;
 export function busGuide(path,lanes,arms=[]) {
   const [,a,b]=path,A=path.at(-2),B=path.at(-1);
-  const first=arms.find(arm=>arm.paths.some(p=>p[0]===311 && hypot(a-p.at(-2),b-p.at(-1))<.03));
-  if(!first || !arms.some(arm=>arm!==first && arm.paths.some(p=>p[0]===211 && p.length===5 &&
-    hypot(p[1]-A,p[2]-B)<.03 && hypot(p[1]-p[3],p[2]-p[4])<1)))return -1;
   const dx=A-a,dz=B-b,L=hypot(dx,dz);
   const close=(x,z)=>abs((x-a)*dz-(z-b)*dx)<2*L && hypot(x-a,z-b)<L+3 && hypot(x-A,z-B)<L+3;
+  const lane=lanes.findIndex(([x,z,X,Z])=>close(x,z) && close(X,Z));
+  if(lane<0)return -1;
   for(let i=3;i<path.length-2;i+=2)if(!close(path[i],path[i+1]))return -1;
-  return lanes.findIndex(([x,z,X,Z])=>close(x,z) && close(X,Z));
+  // The municipal line still owns this corridor if the B2 endpoints
+  // changed or cached station data predates the opposing approaches.
+  const first=arms.find(arm=>arm.paths.some(p=>p[0]===311 && hypot(a-p.at(-2),b-p.at(-1))<.03));
+  if(!first || !arms.some(arm=>arm!==first && arm.paths.some(p=>p[0]===211 && p.length===5 &&
+    hypot(p[1]-A,p[2]-B)<.03 && hypot(p[1]-p[3],p[2]-p[4])<1)))return cityOnly;
+  return lane;
 }
 
 export function guideCurves(hd,out,base,limit,surface,occupied,busLanes) {
@@ -73,7 +78,12 @@ export function guideCurves(hd,out,base,limit,surface,occupied,busLanes) {
     paintStroke(out,base,kept,.1,4,bus?blue:white,{segments,path});
   }
   for(const path of hd.survey.paths) {
-    const bus=path[0]===1 || busLanes && busGuide(path,busLanes,hd.station.busArms)>=0;
+    let bus=path[0]===1;
+    if(!bus && busLanes) {
+      const lane=busGuide(path,busLanes,hd.station.busArms);
+      if(lane===cityOnly)continue;
+      bus=lane>=0;
+    }
     let points=[],s=0;
     for(let j=3;j<path.length;j+=2) {
       const a=path[j-2],b=path[j-1],dx=path[j]-a,dz=path[j+1]-b,len=hypot(dx,dz);

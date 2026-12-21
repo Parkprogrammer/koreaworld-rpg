@@ -11,7 +11,7 @@ export async function metroTrip({quest}) {
 
   // Older packs move on selection. In the walkable system this only
   // highlights a station. Start on the street outside City Hall instead.
-  let fare;
+  let fare, paidStamp=0;
   if (subway.walkable) {
     if (stop!==station || !origin.equals(st.pos) || st.metro || q.stats().won!==balance ||
         saved!==!!cities.rail.saved['서울역'])
@@ -86,27 +86,42 @@ export async function metroTrip({quest}) {
         }
         now=due+1700;
         walk('train',()=>t.ride);
-        const platform=st.pos.clone();
+        const platform=st.pos.clone(), ticket=t.barrier.ticket, boarded=t.ride;
         const r=t.run, next=r.start+1;
         if (r.order[next]!==stop || t.ride.cycle!==cycle || t.ride.doors!==1) throw Error('Wrong train');
         const arrival=i=>(t.ride.cycle*r.headway+r.times[i])*1000;
         now=arrival(next)-r.tracks[r.start].duration*500;
         t.step(.05,[0,0,false]);
         if (!(t.ride.speed>0 && !t.ride.doors && st.pos.distanceTo(platform)>20)) throw Error('Train did not depart');
+        // Hold the same exit input in motion and at the stop. A passenger
+        // should reach the door but stay aboard until the service opens it.
+        st.camYaw=t.yaw;
+        for (let i=0;i<12 && st.metro===t;i++) t.step(.05,[1,0,true]);
+        if (st.metro!==t || t.ride!==boarded || t.z<t.path.edge+.52 || t.z>t.path.edge+.54 ||
+            t.barrier.ticket!==ticket || q.stats().won!==balance-fare)
+          throw Error('Moving carriage lost the passenger, ticket or fare');
         now=arrival(next)+1500;
         t.step(.05,[0,0,false]);
         if (t.ride.index!==next || t.ride.speed || t.ride.doors!==1) throw Error('Missed arrival');
         st.camYaw=t.yaw;
         walk('Seoul Station',()=>st.metro!==t);
         if (st.metro?.station!==stop || !st.metro.transfer || st.metro.ride) throw Error('Wrong station');
+        const distance=r.metres[next]-r.metres[r.start];
+        if (st.metro.transfer!==ticket || !(distance>0) || Math.abs(ticket.metres-distance)>.01 ||
+            !Number.isFinite(ticket.metres) || recentSpend().length!==log.length)
+          throw Error('Wrong transfer ticket, ride distance or receipt count');
         now+=1500;
         st.metro.step(.05,[0,0,false]);
       } finally { Date.now=real; }
       const dest=st.metro;
       await pass(dest.settle);
       walk('street',()=>!st.metro);
-      if (!dest.exited || q.stats().won!==balance-fare || recentSpend().length!==log.length ||
-          JSON.parse(localStorage.getItem(quest)).won!==balance-fare)
+      // Discovery polls the actual passenger position independently of
+      // g.tick. A slow frame can earn the station stamp before the exit.
+      if (!saved && cities.rail.saved['서울역']) paidStamp=cities.guideFacts().reward.rail[1];
+      const expected=balance-fare+paidStamp;
+      if (!dest.exited || q.stats().won!==expected || recentSpend().length!==log.length ||
+          JSON.parse(localStorage.getItem(quest)).won!==expected)
         throw Error('Unexpected fare at Seoul Station exit');
     } finally {
       g.hour=hour;
@@ -125,6 +140,9 @@ export async function metroTrip({quest}) {
   await g.ensureQuests();
   if (q.stats().won-before!==credit || JSON.parse(localStorage.getItem(quest)).won!==before+credit)
     throw Error('Railway reward repeated or missing from save');
-  return {name:stop.name,fare,credit,distance:origin.distanceTo(st.pos),
+  const total=paidStamp+credit;
+  if (subway.walkable && total!==(saved?0:cities.guideFacts().reward.rail[1]))
+    throw Error('Expected one railway reward for the entire journey');
+  return {name:stop.name,fare,credit:total,distance:origin.distanceTo(st.pos),
     error:Math.hypot(stop.spawnX-st.pos.x,stop.spawnZ-st.pos.z)};
 }
