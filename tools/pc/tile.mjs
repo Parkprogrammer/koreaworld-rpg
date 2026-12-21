@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
 import { setHanRiverData } from '../../src/hanriver.js';
 import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
@@ -62,6 +62,14 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
       site.location[1] += (cx-tx)*TERRAIN_TILE_SIZE*100;
       landmarks.push(site);
     }
+    // One owner per landmark even if a facade spans a tile boundary.
+    // The district decoder uses tile-relative metres, including at large
+    // distances from Seoul. Keep its original vertex colour and atlas UV.
+    for (const {part,...site} of await region.buildings(cx,cz,!adjacent)) {
+      const name='KP_'+site.key;
+      add(name,'prop',part,null,[(tx-cx)*TERRAIN_TILE_SIZE,0,(tz-cz)*TERRAIN_TILE_SIZE]);
+      (meta.districts??=[]).push({...site,name,triangles:part.idx.length/3,tile:[cx,cz]});
+    }
   }
   if (context) ring.push(terrain);
   else if (!national && tx === 5 && tz === -8) {
@@ -77,11 +85,11 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     if (!cell && !region) continue;
     const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
-      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean),
-        xw:adjacent ? undefined : crossingMarks(x,z) };
+      return chunkTask(manifest,null,x,z,{key,lod:adjacent?'mid':'near',
+        buffer:read('chunks/' + cell.file),demBuf,extraDemBufs:extra.filter(Boolean),
+        xw:adjacent ? undefined : crossingMarks(x,z)});
     })();
-    const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
-      ...geometry }, 'built');
+    const chunk = await send({id:1,...geometry},'built');
     region?.clearTrees(chunk);
     if (!adjacent) lighting?.include(key,chunk);
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);

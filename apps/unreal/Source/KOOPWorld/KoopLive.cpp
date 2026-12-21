@@ -10,6 +10,7 @@
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "KoopTrees.h"
+#include "KoopRoad.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -169,7 +170,16 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key,int32 Layer=0)
         Section.ProcIndexBuffer.SetNumUninitialized(Mesh.Indices);
         for (uint32 I = 0; I < Mesh.Vertices; ++I)
         {
-            BuildVertex(Section,I,Mesh.At(I));
+            const auto Source=Mesh.At(I);
+            BuildVertex(Section,I,Source);
+            if (Type==KoopLive::Surface::Road)
+            {
+                FProcMeshVertex& V=Section.ProcVertexBuffer[I];
+                const KoopRoad::Survey Lane(Source);
+                V.Color = FLinearColor(Lane.R,Lane.G,Lane.B,1.f).ToFColor(false);
+                V.UV2 = FVector2D(Lane.LineX,Lane.LineY);
+                V.UV3 = FVector2D(Lane.MarkX,Lane.MarkY);
+            }
         }
         for (uint32 I = 0; I < Mesh.Indices; ++I) Section.ProcIndexBuffer[I] = Mesh.Index(I);
     });
