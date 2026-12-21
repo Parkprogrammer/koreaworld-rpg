@@ -523,6 +523,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
     if(name==='north-film.js')return new Promise(resolve=>{pendingFilm=resolve;});
+    if(name==='north-skaters.js')return import('../../public/app-ext/north-skaters.js');
     if(name==='north-plaza.js')return import('../../public/app-ext/north-plaza.js');
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
@@ -1637,6 +1638,73 @@ for(const p of heritage) {
     assert.ok(details.has(p.key)&&p.estimated&&p.walks.length>=20);
     const [far,near]=counts.get(p.key);
     assert.ok(far<4500&&near<124000,'Riverside skating complex '+p.key+' '+far+' '+near);
+    if(p.key!=='ryugyongHealth'){
+      const inline=p.key==='skatePark',label=inline?'KP inline skaters':'KP ice skaters';
+      const {course,knee}=await import('../../public/app-ext/north-skaters.js');
+      for(let lane=0;lane<2;lane++){
+        const {at,lap}=course(inline,lane),step=lap/4096;
+        for(let j=0;j<4096;j++){
+          const [x,z,u,v]=at(j*step),[a,b]=at((j+1)*step);
+          assert.ok(Math.abs(Math.hypot(u,v)-1)<1e-8);
+          assert.ok(Math.abs(Math.hypot(a-x,b-z)-step)<1e-5,'Uneven course');
+          assert.ok((a-x)*u+(b-z)*v>step-.00001,'Jump at the bend');
+          // Leave room for a sidestep, the boots and a leaning shoulder.
+          assert.ok(inline?Math.abs(x-2)<78&&Math.abs(z-.86)<25:Math.abs(x+5)<27&&Math.abs(z+.12)<12);
+        }
+      }
+      for(const side of [-1,1]){
+        const hip=[.11*side,.97,0],foot=[.34*side,.22,-.13];
+        const joint=knee(hip,foot);
+        assert.ok(joint[2]>0);
+        for(const end of [hip,foot])
+          assert.ok(Math.abs(Math.hypot(...joint.map((v,i)=>v-end[i]))-.419)<1e-8);
+      }
+      const pos={x,z,y:p.y+.8},current=()=>scene.getObjectByName(label);
+      const refresh=async()=>{
+        local.update(pos,new Map(),collider);
+        for(let i=0;i<100&&!current();i++)await new Promise(done=>setTimeout(done,10));
+        assert.ok(current(),label);
+        return current();
+      };
+      const group=await refresh();
+      assert.equal(group.children.length,4);
+      assert.equal(scene.getObjectByName(inline?'KP ice skaters':'KP inline skaters'),undefined);
+      const frame=t=>local.vehicles.frame(t,pos);
+      frame(0);
+      const snapshot=()=>group.children.map(v=>v.instanceMatrix.array.slice(0,v.count*16));
+      const first=snapshot();
+      assert.ok(first.every(m=>m.length&&m.every(Number.isFinite)));
+      for(const v of group.children)assert.ok(v.isInstancedMesh&&v.count<=v.instanceMatrix.count);
+      assert.equal(group.children.at(-1).count,inline?39:27,'Body and two contact shadows per person');
+      for(let i=1;i<=45;i++)frame(i*40);
+      assert.notDeepEqual(snapshot(),first);
+      motion.matches=true;
+      frame(1850);
+      const frozen=snapshot();
+      frame(1970);
+      assert.deepEqual(snapshot(),frozen);
+      motion.matches=false;
+      frame(2010);
+      assert.notDeepEqual(snapshot(),frozen);
+      let freed=0;
+      for(const m of group.children)m.geometry.addEventListener('dispose',()=>freed++);
+      displayHour=22;
+      local.update(pos,new Map(),collider);
+      assert.equal(freed,4);
+      assert.ok(!current());
+      displayHour=12;
+      globalThis.__game.weather={mode:'rain'};
+      if(inline){
+        local.update(pos,new Map(),collider);
+        await new Promise(done=>setTimeout(done,10));
+        assert.ok(!current());
+      }else await refresh();
+      delete globalThis.__game.weather;
+      await refresh();
+      local.update({x:p.x-240,z:p.z-230},new Map(),collider);
+      assert.ok(!current());
+      local.update(pos,new Map(),collider);
+    }
     const roofChecks={
       ryugyongHealth:[[-28.58,1,23.6],[31.42,-15,15.96],[59.63,8,19.29]],
       outdoorRink:[[-54.19,8,19.29],[-52,7,19.34],[-3,-5,15.38],[43,0,21.47]],
