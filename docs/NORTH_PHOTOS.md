@@ -728,3 +728,18 @@ The [hotel](https://www.openstreetmap.org/way/591160377) and [library](https://w
 [Two views of the lobby](https://www.youngpioneertours.com/yanggakdo-hotel/) show rows of lights under a sloping grid ceiling, palms and a circular pattern on the polished floor. A staircase leads to the gallery across reception. Earlier views of a [computer desk](https://commons.wikimedia.org/?curid=31637794) and an [international telephone](https://commons.wikimedia.org/?curid=31637801) informed the two booths.
 
 The scene combines different dates. Furniture counts and positions, gallery width, stair height and areas outside the photographs are estimates. The computer, phone and lifts are props. The lettering and floor pattern are original geometry.
+
+<a id="rajin-square"></a>
+### 라진 남산호텔과 광장, 황금의삼각주은행 / Namsan Hotel, Rajin Square and Golden Triangle Bank
+
+[남산호텔 야경과 실내](https://www.youngpioneertours.com/the-namsan-hotel-in-rason/)에서 처마 불빛, 현관 양옆의 침엽수, 서점과 커피점의 방향, 나무 칸막이, 침대 사이의 시계와 전화기를 참고했다. [호텔 윤곽](https://www.openstreetmap.org/way/388512684)과 [현관 지붕](https://www.openstreetmap.org/way/389021608)을 따로 맞췄다. 객실 위치, 계단과 보이지 않는 면의 창 배열은 추정했다. 옥상 화면에는 직접 그린 바다 풍경을 넣었다.
+
+The [night and interior views](https://www.youngpioneertours.com/the-namsan-hotel-in-rason/) show the roof lights, conifers, timber screens, clock and telephone. The account places the bookshop to the left and the coffee shop to the right. The [hotel](https://www.openstreetmap.org/way/388512684) and [entrance canopy](https://www.openstreetmap.org/way/389021608) have separate outlines. The location of the room, stairs and unseen windows is estimated. The rooftop screen shows an original seascape.
+
+[광장과 은행 정면](https://www.38north.org/2014/12/rfrank121614/), [은행 창구와 광장 음식점](https://www.youngpioneertours.com/5-best-things-to-do-in-rason/)을 대조했다. 광장의 흰 원, 유리 매대와 덧지붕, [길 건너 아파트](https://www.openstreetmap.org/way/1159667014)의 외벽 색과 [은행](https://www.openstreetmap.org/way/388719122)의 청색 유리, 네 기둥과 한영 간판을 참고했다. 서로 다른 시기의 모습이다. [남쪽 녹지](https://www.openstreetmap.org/way/1159667000)와 주변 도로를 기준으로 광장을 배치했다. 건물 높이, 매대 크기와 위치, 메뉴와 창구 간격은 추정했다. 은행의 앞 계단은 옆길과 겹치지 않도록 건물 윤곽 안에 뒀다.
+
+Compare the [square and bank entrance](https://www.38north.org/2014/12/rfrank121614/) with the [bank hall and street food stop](https://www.youngpioneertours.com/5-best-things-to-do-in-rason/). The references span different years. They informed the pavement circles, the glass frontage with its awning, the colours on the [apartment block](https://www.openstreetmap.org/way/1159667014) and the [bank's](https://www.openstreetmap.org/way/388719122) blue glass, four columns and bilingual sign. The [planted strip](https://www.openstreetmap.org/way/1159667000) and surrounding roads locate the square. Heights, the size and position of the grill, menu and teller spacing are estimates. The bank steps fit within the mapped footprint to leave the service road open.
+
+2026년 9월 12일 [Copernicus Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_52TFM_20260912_0_L2A)의 10m 자연색 영상은 큰 지붕과 광장의 상대 위치를 확인하는 데만 썼다. 사진이나 위성 영상은 게임에 넣지 않았다.
+
+The 10 m true-colour image from [Copernicus Sentinel-2 L2A, 12 September 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_52TFM_20260912_0_L2A) supports only the broad positions of the square and large roofs. No photos or satellite pixels ship with these models.
