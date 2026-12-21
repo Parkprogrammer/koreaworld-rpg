@@ -43,11 +43,13 @@ async function build({id,name,title,x,z,dem,angle,half,depth,way,hip,X,Z,lip,F,s
     }
   }
   for(let i=0;i<steps;i++){
-    const a=lip+.4*i,y=F-(i+1)*drop;
+    // The downhill end of the first steps sits over 1.5 m above the slope.
+    // Carry the stone down to the plinth base without lifting the treads.
+    const a=lip+.4*i,y=F-(i+1)*drop,bottom=Math.min(base,y-1.5);
     surface(1.32,a,a+.4,y);
-    box(-1.32,1.32,y-1.5,y,a,a+.4,i%2?0xb6aa97:0xc1b7a6);
+    box(-1.32,1.32,bottom,y,a,a+.4,i%2?0xb6aa97:0xc1b7a6);
     for(const s of both){
-      box(s*1.32,s*1.53,y-1.5,y+.05,a,a+.4,0xa19a90);
+      box(s*1.32,s*1.53,bottom,y+.05,a,a+.4,0xa19a90);
       coll.push([s*1.425-.105,s*1.425+.105,a,a+.4,y+.05]);
     }
   }
