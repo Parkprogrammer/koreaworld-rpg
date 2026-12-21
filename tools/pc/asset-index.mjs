@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { closeSync,constants,fstatSync,lstatSync,openSync,readdirSync,readSync } from 'node:fs';
 import { join } from 'node:path';
 import { runtimeFiles } from './runtime-index.mjs';
+import { resolveSites } from './world/landmark-rows.mjs';
 
 const roots=['public','src','data'],entries=['world.json','index.html'];
 const part=s=>s==='.well-known'||(!s.startsWith('.')&&/^[\p{L}\p{M}\p{N} _.,+@&!()-]+$/u.test(s));
@@ -32,7 +33,8 @@ export function assetPath(origin,address) {
   if (!localSource(path) && inputPath(path)) return path;
 }
 
-function fingerprint(path,temp) {
+const geography=['public/data/landmarks-meta.json','public/data/world-static.json','public/chunks/manifest.json'];
+function fingerprint(path,temp,chunks) {
   const hash=createHash('sha256'),fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));
   try {
     const before=fstatSync(fd);
@@ -41,6 +43,10 @@ function fingerprint(path,temp) {
     while ((n=readSync(fd,temp,0,temp.length,null))) {
       hash.update(temp.subarray(0,n));
       size+=n;
+      if (chunks) {
+        if (size>64*1024*1024) throw Error('Unexpected landmark metadata size');
+        chunks.push(Buffer.from(temp.subarray(0,n)));
+      }
     }
     const after=fstatSync(fd);
     if (size!==before.size || size!==after.size || before.ctimeMs!==after.ctimeMs)
@@ -50,6 +56,7 @@ function fingerprint(path,temp) {
 }
 
 export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFiles(root))) {
+  const metadata=new Map();
   const rows=[],scripts=new Set(),temp=Buffer.allocUnsafe(512*1024);
   const total={files:0,bytes:0,observed:0,offline:0};
   function visit(file) {
@@ -66,7 +73,10 @@ export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFil
     }
     if (script.test(file)) {scripts.add(file);return;}
     if (!s.isFile() || !inputPath(file)) throw Error('Unexpected game input '+file);
-    const row={file,...fingerprint(path,temp)};
+    // Derive site records from exactly the bytes that were hashed.
+    const chunks=geography.includes(file)?[]:undefined;
+    const row={file,...fingerprint(path,temp,chunks)};
+    if (chunks) metadata.set(file,Buffer.concat(chunks));
     total.bytes+=row.size;
     total.files++;
     if (offline.has(file)) {row.offline=true;total.offline++;}
@@ -84,7 +94,48 @@ export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFil
   for (const path of [...entries,...roots]) visit(path);
   for (const row of rows) if (row.requestedBy)
     row.requestedBy=row.requestedBy.filter(caller=>scripts.has(caller));
-  return {format:1,total,rows};
+  const report={format:1,total,rows};
+  if (metadata.size===geography.length) {
+    const [meta,world,{origin}]=geography.map(f=>JSON.parse(metadata.get(f)));
+    report.sites=resolveSites(meta,world,origin).map(({site,row})=>({
+      id:row.id,asset:row.asset,tile:row.tile,
+      sha256:createHash('sha256').update(JSON.stringify([site,row])).digest('hex')
+    }));
+  }
+  return report;
+}
+
+// Prior inventories are untrusted. They supply identities and digests only.
+// Resolve every live visit and each input path against the current world.
+function sites(data) {
+  if (data?.sites===undefined) return;
+  if (!Array.isArray(data.sites)) throw Error('Invalid landmark inventory');
+  const map=new Map();
+  for (const row of data.sites) {
+    if (typeof row?.id!=='string' || !/^[\w-]{1,128}$/.test(row.id) || map.has(row.id) ||
+        typeof row.asset!=='string' || !/^models\/(?:[\w-]+\/)*[\w-]+$/.test(row.asset) || row.asset.length>512 ||
+        !Array.isArray(row.tile) || row.tile.length!==2 || !row.tile.every(n=>Number.isSafeInteger(n) && Math.abs(n)<=10000) ||
+        typeof row.sha256!=='string' || !/^[a-f0-9]{64}$/.test(row.sha256))
+      throw Error('Invalid landmark inventory row');
+    map.set(row.id,row);
+  }
+  return map;
+}
+
+export function siteChanges(before,after,files=assetChanges(before,after)) {
+  const a=sites(before),b=sites(after);
+  if (!b || !files) return;
+  const changed=new Set(files.map(c=>c.file)),rows=[];
+  for (const id of [...new Set([...(a?.keys()??[]),...b.keys()])].sort()) {
+    const old=a?.get(id),current=b.get(id),ref=current??old;
+    const model=changed.has('public/'+ref.asset+'.glb');
+    // A report predating site records can only identify new/changed GLBs.
+    if (!model && (!a || (old?.sha256===current?.sha256 && old?.asset===current?.asset &&
+        old.tile.every((n,i)=>n===current.tile[i])))) continue;
+    const change=!current?'removed':a && !old?'added':model?'model':'placement';
+    rows.push({id,asset:ref.asset,tile:ref.tile,change,model});
+  }
+  return {placementsCompared:!!a,rows};
 }
 
 function indexed(data) {
