@@ -43,6 +43,15 @@ function street(site,manifest,updates) {
   }
   const pins=manifest.namedBuildings.filter(([x,z,,name])=>
     (name===site.name || name===site.previousName) && Math.hypot(site.x-x,site.z-z)<15);
+  // Some labelled wings have a surveyed footprint but no named map pin.
+  // Only add the explicit wing, and refuse to take over a nearby entrance.
+  if(!pins.length && site.addPin){
+    assert.ok(!manifest.namedBuildings.some(([x,z,,name])=>
+      name===site.name||Math.hypot(x-site.x,z-site.z)<15));
+    const row=[site.x,site.z,Math.round(site.h),site.name];
+    manifest.namedBuildings.push(row);
+    pins.push(row);
+  }
   assert.equal(pins.length,1);
   const [pin]=pins;
   if(pin.length>4)assert.deepEqual(pin.slice(4),porch.slice(0,2));
@@ -83,8 +92,10 @@ function street(site,manifest,updates) {
   const source=JSON.parse(text);
   const line=rows=>JSON.stringify(rows)+'\n';
   assert.equal(line(source),text);
+  // Oriented label boxes are not necessarily centred on the map pin.
+  const [labelX,labelZ]=site.labelOrigin??[site.x,site.z];
   const names=source.filter(([x,z,,,,,,name])=>!(
-    Math.hypot(site.x-x,site.z-z)<.2 && name===(site.oldLabel??site.name)));
+    Math.hypot(labelX-x,labelZ-z)<.2 && name===(site.oldLabel??site.name)));
   assert.ok(source.length-names.length<=1);
   updates.set(labels,Buffer.from(line(names)));
 }
