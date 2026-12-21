@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from '../public/npc/crosswalk.js';
+import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, cutAtZebras } from '../public/npc/crosswalk.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG } from '../src/traffic/index.js';
 import { pedestrianFlow, pedestrianLink, pedestrianRoute, retracePark } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
@@ -346,6 +346,42 @@ assert.equal(routeAcross({cover:x=>Math.abs(x)<1?3:0}).length,0);
 assert.equal(routeAcross({roof:(x,z)=>z>1&&z<3?4:-Infinity}).length,0);
 assert.equal(routeAcross({hole:x=>Math.abs(x)<.2}).length,0);
 assert.equal(routeAcross({hole:x=>x>12.02 && x<12.08}).length,0);
+
+// Both pieces of a cut pavement already have a crossing link to the
+// other side. They share a landing, even if only one end won the search.
+for (const reverse of [false,true]) {
+  const points = reverse ? [12.8,18,12.8,-4] : [12.8,-4,12.8,18];
+  const left={p:[-12.8,0,-12.8,18],c:2,y0:.18,y1:.18,l:18,x:-12.8,z:9,u:[0,18]};
+  const right={p:points,c:2,y0:.18,y1:.18,l:22,x:12.8,z:7,u:[0,22]};
+  const all=[left,right];
+  cutAtZebras(all,bars);
+  assert.equal(all.length,3);
+  const edges=new Map(all.map(c=>[c,{n0:[],n1:[]}]));
+  const choices=edges.get(left).n0, candidates=new Map();
+  for (const [i,c] of all.entries()) {
+    const end=i===0 ? 0 : Number(i===1 ? reverse : !reverse);
+    const k=key(c.p[end ? c.p.length-2 : 0],0);
+    if (!candidates.has(k)) candidates.set(k,[]);
+    candidates.get(k).push(i);
+    if (i) {
+      choices.push([c,end,true]);
+      edges.get(c)[end?'n1':'n0'].push([left,0,true]);
+    }
+  }
+  const sw=(x,z,k=1)=>Math.abs(x)>=12 ? .18 : k===2 ? .02 : -Infinity;
+  exhaust(zebraLinks(nets,all,candidates,key,edges,sw,()=>-Infinity,()=>0,()=>0,marks));
+  const atCut=choices.filter(([c,e])=>c.p[e ? c.p.length-1 : 1]===0);
+  assert.equal(atCut.length,2);
+  assert.equal(new Set(atCut.map(l=>l[0])).size,2);
+  for (const [c,e,,line,,,pad] of atCut) {
+    assert.ok(line && pad,'both arms use the paint');
+    const back=edges.get(c)[e?'n1':'n0'];
+    assert.equal(back.length,1);
+    assert.equal(back[0][0],left);
+    assert.deepEqual(back[0][3],[...line.slice(2),...line.slice(0,2)]);
+    assert.equal(back[0][6],pad);
+  }
+}
 
 // A moving car, the far end of a stopped queue and a clear flyover.
 const walker = {x:-12,y:2,z:0,spd:1.2,_np:{}};

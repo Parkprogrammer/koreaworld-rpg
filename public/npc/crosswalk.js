@@ -200,9 +200,26 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     const x=point[0]-c.p[i], z=point[1]-c.p[i+1], along=dx*x+dz*z;
     return along>.7*len && along<len*len && abs(x*dz-z*dx)<.45*len;
   }
+  // cutAtZebras leaves two ways off the same kerb. A direct link to
+  // the other piece can still run diagonally across unmarked asphalt.
+  // Keep its destination, but use the same waiting points both ways.
+  const links=([c,e])=>edges.get(c)[e?'n1':'n0'];
+  const cut=([c,e])=>c[e?'cut1':'cut0'];
+  function shareLanding(A,B,a,b,p) {
+    const id=cut(B);
+    if (!id) return;
+    for (const q of links(A)) {
+      if (!q[2] || q[3] || cut(q)!==id) continue;
+      const back=links(q).find(l=>l[0]===A[0] && l[1]===A[1]);
+      if (back && (!back[2] || back[3])) continue;
+      const skipA=onApproach(A,a), skipB=onApproach(q,b);
+      q.push([a[0],a[1],b[0],b[1]],skipA,skipB,p);
+      if (back) back.push([b[0],b[1],a[0],a[1]],skipB,skipA,p);
+    }
+  }
   function add(A,B,a,b,p) {
     if (A[0]===B[0]) return;
-    const la=edges.get(A[0])[A[1]?'n1':'n0'], lb=edges.get(B[0])[B[1]?'n1':'n0'];
+    const la=links(A), lb=links(B);
     const ia=la.findIndex(q=>q[0]===B[0] && q[1]===B[1]), ib=lb.findIndex(q=>q[0]===A[0] && q[1]===A[1]);
     if (la.length>=5 || lb.length>=5 || la[ia]?.[3] || p.site && (ia>=0 || ib>=0)) return;
     if (ia>=0) la.splice(ia,1);
@@ -210,6 +227,10 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     const skipA=onApproach(A,a), skipB=onApproach(B,b);
     la.push([B[0],B[1],true,[a[0],a[1],b[0],b[1]],skipA,skipB,p]);
     lb.push([A[0],A[1],true,[b[0],b[1],a[0],a[1]],skipB,skipA,p]);
+    if (!p.site) {
+      shareLanding(A,B,a,b,p);
+      shareLanding(B,A,b,a,p);
+    }
   }
   for (const n of nets) for (const p of n.bars || []) {
     yield;
@@ -292,6 +313,8 @@ export function cutAtZebras(chs, bars) {
       const stub = { ...c, ...piece(c, e ? bs : 0, e ? c.l : bs), n0: [], n1: [] };
       if (e) stub.y0 = c.y1; else stub.y1 = c.y0;
       Object.assign(c, piece(c, e ? 0 : bs, e ? bs : c.l));
+      // Identity belongs to this cut only. Nearby decks can have identical XZ.
+      c[e?'cut1':'cut0']=stub[e?'cut0':'cut1']={};
       chs.push(stub);
     }
   }
