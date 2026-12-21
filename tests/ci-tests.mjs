@@ -59,6 +59,24 @@ assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
 assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
 
 const names = files => [...plan(files).selected.keys()];
+const derived = ['han-reflections', 'project-atlas', 'regional-night-lights', 'regress-playgrounds', 'twin'];
+for (const [file, expected] of [
+  ['public/chunks/manifest.json', ['han-reflections', 'regress-playgrounds', 'twin']],
+  ['public/chunks/c_-3_2.bin', ['regress-playgrounds', 'twin']],
+  ['public/chunks/height_4_-3.bin', ['han-reflections', 'regress-playgrounds']],
+  ['public/chunks/terrain_overview.bin', ['regress-playgrounds']],
+  ['public/data/landmarks-meta.json', ['han-reflections', 'project-atlas']],
+  ['public/project/img/landmarks-full.webp', ['project-atlas']],
+  ['public/data/traffic-meta.json', ['regional-night-lights']],
+  ['public/models/traffic-pack.fmb', ['regional-night-lights']],
+  ['scripts/lib/fleet-bake/models.js', ['regional-night-lights']],
+  ['public/models/fleet-pack.fmb', []],
+  ['docs/research/RESULTS.md', ['twin']],
+  ['docs/research/README.md', []],
+]) {
+  const picked = plan([file]).selected;
+  assert.deepEqual(derived.filter(name => picked.has(name + '.mjs')), expected, file);
+}
 assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
 for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
@@ -133,7 +151,7 @@ assert.ok(names(['tools/pc/runtime-index.mjs']).includes('pc-offline.mjs'));
 assert.ok(names(['public/share/share.js']).includes('pc-life.mjs'));
 assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
-assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs']);
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(taxi), 'world');

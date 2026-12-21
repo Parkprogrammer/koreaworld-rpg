@@ -10,6 +10,8 @@ import { pathToFileURL } from 'node:url';
 
 const standalone = new Set(['asset-audit.mjs', 'perf-budget.mjs']);
 const suite = readdirSync('tests').filter(f => f.endsWith('.mjs') && !standalone.has(f)).sort();
+// These three tables are build inputs for the digital twin.
+const twinTables = /^docs\/research\/(?:RESULTS|DEMOGRAPHY|ECONOMY)\.md$/;
 const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$))|\.md$/i;
 
 // Run each affected probe once on the shared build. The flight starts in
@@ -92,11 +94,11 @@ const shared = new Map(Object.entries({
   'src/districts.js': ['landmark-anchors', 'i18n-place-names'],
   'public/data/korea-atlas.json': ['korea-stream'],
   'public/data/korea-overview.bin': ['korea-stream'],
-  'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth'],
-  'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77'],
-  'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline'],
-  'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask'],
-  'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui'],
+  'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth', 'regional-night-lights'],
+  'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77', 'project-atlas', 'han-reflections', 'regional-night-lights'],
+  'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
+  'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections'],
+  'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas'],
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
@@ -124,6 +126,15 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  // Inputs read indirectly by generators, or assembled from tile coordinates.
+  [twinTables, ['twin']],
+  [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
+  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin']],
+  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections']],
+  [/^(?:public\/chunks\/terrain_overview\.bin|data\/osm-school-fields\.json)$/, ['regress-playgrounds']],
+  [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
+  [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
+  [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/traffic-pack\.fmb$)/, ['regional-night-lights']],
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
   [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
@@ -194,7 +205,7 @@ function helperTests(before, after, available) {
 }
 
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
-  const changes = new Set(files.filter(f => !docs.test(f)));
+  const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f)));
   const available = new Set(tests);
   const selected = new Map();
   const add = (name, reason) => {
