@@ -39,7 +39,7 @@ EXTRA = {
     "Emission": {"LensRGB": "float3", "GlowMap": "float3"},
 }
 SCALAR = {"District roughness", "District metal", "Weather opacity", "Facade finish", "Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film",
-          "Portrait polish", "Portrait reflection", "Portrait jewellery"}
+          "Portrait polish", "Portrait reflection", "Portrait jewellery", "Station roughness", "Station metal"}
 
 
 def expressions(header=HEADER):
