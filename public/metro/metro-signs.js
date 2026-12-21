@@ -102,6 +102,9 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
         text(String(row.number),.725,cy,.12,.091,paper);
         text(row.wait?row.wait+'s':'승차',.891,cy,.14,.084,row.wait?paper:'#68edbe');
       });
+    } else if(kind==='rail-name') {
+      text(main,.5,.345,.96,.61,paper,800);
+      text(sub,.5,.81,.94,.25,paper,600);
     } else if(kind==='rail-entry') {
       frame(col);
       text(main,.325,.507,.55,.624,paper,800);

@@ -17,9 +17,9 @@ The nine patterns run both ways with 10 second stops, a base interval of 24 seco
 
 ## 역사와 연결 통로 / Station halls and connections
 
-서울역은 동쪽 광장의 다섯 출입구 중 어디로 들어가든 계단을 오르면 같은 맞이방에 도착합니다. 나머지 62개 역에서도 유리문 너머로 보이는 노란 점자블록을 따라 들어가면 됩니다. 출발 안내판은 게임 시각에 맞춰 도착이 가까운 열차를 최대 6개까지 표시합니다. 번호는 노선과 운행 방향에 따라 부여한 게임 내 승강장 번호입니다. 매표소와 편의점은 배경이며 승차권은 개찰구에서 자동으로 결제합니다.
+서울역은 동쪽 광장의 다섯 출입구 중 어디로 들어가든 계단을 오르면 같은 맞이방에 도착합니다. 다른 역에서도 유리 자동문으로 들어가 점자블록을 따라 걸으세요. [역별 외관과 맞이방 자료](rail-stations.md)에 자료의 종류와 추정 범위를 정리했습니다. 출발 안내판은 게임 시각에 맞춰 도착이 가까운 열차를 최대 6개까지 표시합니다. 번호는 노선과 운행 방향에 따라 부여한 게임 내 승강장 번호입니다. 매표소와 편의점은 배경이며 승차권은 개찰구에서 자동으로 결제합니다.
 
-All five doors on the east plaza of Seoul Station lead up to the same public hall. At the other 62 stations, follow the yellow tactile strip through the glass doors. Its board lists up to six upcoming departures using the game clock. Platform numbers are assigned by line and direction in the game. Counters and shops are scenery. Payment is automatic at the readers.
+All five doors on the east plaza of Seoul Station lead up to the same public hall. At the other 62 stations, follow the yellow tactile strip through the glass doors. See [entrance and hall references](rail-stations.md) for the evidence behind each design. Its board lists up to six upcoming departures using the game clock. Platform numbers are assigned by line and direction in the game. Counters and shops are scenery. Payment is automatic at the readers.
 
 - 수도권 15곳은 서울, 용산, 영등포, 수원, 청량리, 양평, 광명, 수서, 동탄, 평택지제, 오산, 평택, 성환, 천안, 천안아산(아산)입니다. The 15 capital network links include the walk between Cheonan Asan and Asan.
 - 지역 도시철도 7곳은 대전, 동대구, 대구, 부산, 구포, 사상, 광주송정입니다. The seven regional links serve Daejeon, Dongdaegu, Daegu, Busan, Gupo, Sasang and Gwangju Songjeong.

@@ -1,3 +1,4 @@
+import { buildTerminal } from './rail-building.js';
 import { buildSeoul } from './seoul-terminal.js';
 import { furnishTerminal, platformNumber } from './rail-terminal.js';
 import { createArchitecture } from './metro-architecture.js';
@@ -169,8 +170,9 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   // Keep the hall open right up to the fare line. All fixtures are
   // recessed behind the walking zone or in the piers between stairs.
   const maps=[];
-  const atrium=station.hub?.style==='seoul';
-  const eastHall=atrium ? buildSeoul(T,boxes,root,station,true,hall) : null;
+  const atrium=!!station.intercity;
+  const slide=atrium && (station.hub.plan ? buildTerminal(T,boxes,root,station,true,hall)
+    : buildSeoul(T,boxes,root,station,true,hall).slide);
   const {mouths,half,connection}=path.room;
   const back=gate-1.3, span=back-hall, mid=hall+span/2, bay=back-.19;
   const stone=0xbebaab, trim=0x46515b;
@@ -603,12 +605,12 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       for (const m of previews.children) m.visible=m.userData.portal!==portal;
     },
     layers(path,z,riding,transferDistance=0,x=0) {
-      if(eastHall && !riding) {
+      if(slide && !riding) {
         const {mouth,lip,hall,route}=path;
-        const distance=z<hall ? route.at(z-lip).x : path.room.origin.x;
-        // All five approaches face due west. Door movement follows the
-        // horizontal distance even when the character is climbing.
-        eastHall.slide(x+mouth.x,mouth.lip.x-distance);
+        const p=z<hall ? route.at(z-lip) : null;
+        const {yaw,x:u,z:v}=mouth.lip;
+        // Project the stair route onto each station's entrance normal.
+        slide(x+mouth.x,p ? (p.x-u)*Math.sin(yaw)+(p.z-v)*Math.cos(yaw) : Infinity);
       }
       // The platform view includes partial stairs behind every doorway.
       // They end inside the active gallery on tightly folded routes.
@@ -689,7 +691,6 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       train.rotation.y=pose.axis?.yaw ?? pose.yaw;
     },
     dispose() {
-      eastHall?.dispose();
       clearEnds();
       if (this.other) {
         this.other.scene.add(this.other.train,this.other.platformRoom);

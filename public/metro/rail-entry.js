@@ -1,7 +1,5 @@
-import { glassDoors, vestibule } from './rail-glass.js';
+import { buildTerminal } from './rail-building.js';
 import { openSeoulFacade, buildSeoul } from './seoul-terminal.js';
-import { railLines } from './intercity.js';
-import { makePlate } from './metro-signs.js';
 import { shift } from './metro-rail.js';
 
 // The map pin is on the facade. The walk trigger sits at the outer
@@ -38,7 +36,8 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
       m._xe?.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<6));
   }
   function locate(s) {
-    const a=s.hub.front,half=s.hub.half===12?4.1:6.7;
+    if(!collider) return;
+    const a=s.hub.front,half=Math.min(6.7,s.hub.plan.front/3);
     let best,score=Infinity;
     // Slide along the wall before backing away. Prefer a door with a
     // solid building behind it. Never rotate it onto an unrelated street.
@@ -50,7 +49,10 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
         const p=shift(a,lateral,depth);
         if(!clear(p,half)) continue;
         const backed=collider?.hits?.(shift(p,0,1.5),.6);
-        const rank=cost+(backed?0:5);
+        let rank=cost+(backed?0:5);
+        for(const x of s.hub.plan.doors) {
+          if(x && !clear(shift(p,x,0),1.3)) rank+=9;
+        }
         if(rank<score) {best=p;score=rank;}
       }
     }
@@ -62,85 +64,35 @@ export function railEntrances(T,scene,boxes,stations,streamer,surfaceAt,metro) {
     root=new T.Group();
     root.name='rail-entrance';
     scene.add(root);
-    const line=railLines[s.lines[0]],colour=parseInt(line.color.slice(1),16);
-    const {style}=s.hub,local=style==='local';
-    if(style==='seoul') {
+    if(s.hub.plan) moveDoors=buildTerminal(T,boxes,root,s,false);
+    else {
       moveDoors=buildSeoul(T,boxes,root,s,false).slide;
       facade=openSeoulFacade(scene);
-      return;
     }
-    const w=local?8.4:13.6,trim=style==='timber'?0x774532:0x465766;
-    const rim=style==='srt'?0x6b3159:style==='bridge'?0x973f37:0xc2cbd1;
-    const lights=[],panes=[];
-    const body=[[w,.32,5.3,0,4.12,-1.46,trim],[w,.19,5.31,0,4.33,-1.46,rim],
-      [w,.94,.19,0,3.51,-2.78,colour],[w,.055,.21,0,3.03,-2.78,0xfaca4b],
-      [w,.23,4.7,0,-.115,-1.32,0x949b9d],[3.4,.028,.31,0,.021,-2.64,0xefbd33],
-      [.39,.038,4.6,0,.02,-4.94,0xe8b139]];
-    vestibule(T,root,body,lights,w,s,line);
-    for(const k of [-1,1]) {
-      const side=w/2-1.52,mid=k*(1.52+side/2);
-      panes.push([side,3,.064,mid,1.5,-2.62,0x6894ae]);
-      lights.push([.12,.027,2.84,k*.94,2.97,-1.23,0xfff1da],
-        [w/2-.88,.054,.095,k*w/4,3.94,-3.95,0xf4fcff]);
-      body.push([side,.41,.19,mid,.21,-2.62,trim],
-        [side,.06,.2,mid,1.23,-2.62,0xdce6eb],[.24,4.2,3.9,k*(w/2-.12),2,-.81,rim],
-        [.22,3.05,2.94,k*1.59,1.5,-1.22,trim],[.19,3.94,.19,k*(w/2-.42),1.96,-3.64,trim],
-        [w/2-.81,.058,.21,k*w/4,3.93,-3.28,0xfff5dd]);
-      for(let x=1.56;x<w/2;x+=1.25) body.push([.072,3.04,.23,k*x,1.5,-2.63,trim]);
-      for(let i=0;i<4;i++)body.push([.07,4.2,.07,k*(w/2-.41),2.08,-2+i*.86,trim]);
-    }
-    // The headhouse meets the station wall behind the doors. Carry the
-    // roof rhythm down to pedestrian scale, including a soffit over each
-    // underground SRT entrance and sloped ribs at the vaulted stations.
-    if(style==='srt') {
-      body.push([w+.28,.27,7.8,0,4.51,-.38,rim],[w,4.55,.22,0,2.2,3.4,trim]);
-      for(const side of [-1,1]) {
-        body.push([.23,4.4,6.12,side*(w/2-.1),2.2,.39,trim],
-          [.16,1.35,6.04,side*w/2,2.4,.39,rim]);
-        lights.push([w/2-.3,.07,.08,side*w/4,4.49,-4.31,0xe2bfff]);
-      }
-    } else if(!local) {
-      const vaulted=['arch','arc','vault'].includes(style);
-      const wood=style==='timber' || style==='mall';
-      for(let i=-6;i<6;i++) {
-        const x=(i+.5)*w/12,h=vaulted?1.92-.036*(i+.5)**2:wood?.62:1.38;
-        body.push([w/12+.01,h,.15,x,4.4+h/2,-.97,wood?0x8e6746:0x48697e],
-          [w/12+.04,.15,1.77,x,4.4+h,-1.65,rim,0,0,vaulted?-.064*(i+.5):0],
-          [.064,h,.22,x-w/24,4.4+h/2,-1.01,trim]);
-        if(style==='truss') body.push([.078,1.78,.092,x,5.09,-1.15,rim,0,0,i%2?.69:-.69]);
-        if(wood) body.push([.085,.13,3.5,x,3.92,-2.25,0xc29159]);
-      }
-    }
-    for(let i=-2;i<=2;i++) body.push([.014,.009,2.21,i*1.33,.008,-2.54,0x66737d]);
-    root.add(new T.Mesh(boxes(body),new T.MeshStandardMaterial({vertexColors:true,roughness:.49})),
-      new T.Mesh(boxes(lights),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})),
-      new T.Mesh(boxes(panes),new T.MeshStandardMaterial({vertexColors:true,roughness:.22,
-        transparent:true,opacity:.26,depthWrite:false})));
-    moveDoors=glassDoors(T,boxes,root,[0],-2.75);
-    const names=s.lines.map(id=>railLines[id].brand).map(b=>b==='mugunghwa'?'무궁화호':b.toUpperCase());
-    makePlate(T,root,'rail-entry',Math.min(w-1,7.5),.89,0,3.51,-2.89,Math.PI)
-      .paint(s.name+'역',[...new Set(names)].join(' / '),line);
   }
-  function prepare(s) {
+  function prepare(s,hold=false) {
     const version=scene.userData.railNear?.version || 0;
     const {x,z}=s.hub.front;
-    if(s.hub.style!=='seoul' && s.trackVersion!==version && (!streamer?.isChunkLoaded ||
+    if(!hold && s.hub.plan && s.trackVersion!==version && (!streamer?.isChunkLoaded ||
         streamer.isChunkLoaded(Math.floor(x/500),Math.floor(z/500))) &&
         (!collider?.roadReady || collider.roadReady(x,z,30))) {
       locate(s);
       s.trackVersion=version;
     }
-    s.y=s.hub.style==='seoul' ? surfaceAt(s.exitX+2.6,s.exitZ)+.035 : surfaceAt(s.exitX,s.exitZ);
+    s.y=surfaceAt(s.exitX-2.6*Math.sin(s.exitYaw),s.exitZ-2.6*Math.cos(s.exitYaw))+.035;
   }
   function update(pos) {
     const s=stations.find(s=>Math.abs(s.exitX-pos.x)<480 && Math.abs(s.exitZ-pos.z)<480);
     if(!s) {dispose();return;}
     if(s!==active) {show(s);s.trackVersion=null;}
-    prepare(s);
+    // Rail chunks arriving across town must not move a doorway while a
+    // pedestrian is on the steps. Re-evaluate once clear of the frontage.
+    const local=s.trackVersion!=null && Math.hypot(pos.x-s.exitX,pos.z-s.exitZ)<12;
+    prepare(s,local);
     root.position.set(s.exitX,s.y,s.exitZ);
     root.rotation.y=s.exitYaw;
     const dx=pos.x-s.exitX,dz=pos.z-s.exitZ,sin=Math.sin(s.exitYaw),cos=Math.cos(s.exitYaw);
-    moveDoors(dx*cos-dz*sin,dx*sin+dz*cos+(facade?2.6:0));
+    moveDoors(dx*cos-dz*sin,dx*sin+dz*cos+2.6);
     facade?.update();
     return s;
   }

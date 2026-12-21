@@ -192,5 +192,5 @@ export function buildSeoul(T,boxes,parent,station,indoor,hall=0) {
   batch(lights,lamps);
   batch(panes,glass);
   const slide=glassDoors(T,boxes,root,seoulBays,.56);
-  return {slide,dispose(){shell.dispose();lamps.dispose();glass.dispose();}};
+  return {slide};
 }

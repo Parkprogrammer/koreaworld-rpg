@@ -1,3 +1,4 @@
+import { terminals } from './rail-plans.js';
 import { shift, passage, measure } from './metro-rail.js';
 
 // Station keys refer to intercity.js pins. X/Z are metres to the facade,
@@ -56,7 +57,9 @@ const fronts=[
   [36,-24,-76], [9,3,-24], [15,-61,-47], [27,37,138], // 옥천 영동 추풍령 김천
   [9,46,153,null,5.1,'mall'], [51,48,-91], [31,15,-149,'daegu96',5.1,'mall'], // 구미 왜관 대구
   [-14,-22,109], [-15,56,-145], [62,-11,-59], [-25,-2,-3], // 경산 남성현 청도 삼랑진
-  [86,21,161], [-5,-37,51,'busan45'], [-16,-13,2,'busan73'] // 물금 구포 사상
+  [86,21,161], // 물금
+  // Gupo faces a raised sidewalk. Its walking plane ends 4 m before the footprint.
+  [-6.79,-38.45,51,'busan45'], [-16,-13,2,'busan73'] // 구포 사상
 ];
 
 // Correct the largest discrepancies between a passenger pin and the
@@ -64,18 +67,19 @@ const fronts=[
 const axes={1:[23,-44],2:[4,103],3:[-85,182],6:[151,-187],8:[41,31],
   9:[224,-24],12:[-65,36],14:[-83,17],24:[-66,115],34:[59,-111],
   35:[-61,44],36:[106,14],37:[-82,-124]};
-export function hubPlan(i,x,z) {
+export function hubPlan(i,x,z,name) {
   const [dx,dz,angle,metroId,rise=0,style='local']=fronts[i];
   const [ax,az]=axes[i] || [0,0];
-  return {front:{x:x+dx,z:z+dz,yaw:angle*Math.PI/180},metroId,rise,style,
-    x:x+ax,z:z+az,half:style==='seoul'?40:style==='local'?12:style==='mall'?20:17,
-    depth:style==='seoul'?30:style==='local'?14:19};
+  const plan=terminals[name];
+  return {front:{x:x+dx,z:z+dz,yaw:angle*Math.PI/180},metroId,rise,style,plan,
+    x:x+ax,z:z+az,half:plan?plan.width/2:40,depth:plan?.depth ?? 30};
 }
 
 // Keep the centre bay first for arrivals and map navigation.
 export const seoulBays=[0,-10,10,-20,20];
 export function railDoors(exit) {
-  return seoulBays.map((x,i)=>({...exit,...shift(exit,x,0),number:i+1,secondary:i>0}));
+  const bays=exit.s.hub.plan?.doors ?? seoulBays;
+  return bays.map((x,i)=>({...exit,...shift(exit,x,0),offset:x,number:i+1,secondary:i>0}));
 }
 export const lobbyLength=rise=>rise ? 8+Math.abs(rise)*2.35 : 5;
 
@@ -88,8 +92,8 @@ export function railRoom(exits,path,surfaceAt) {
   const length=lobbyLength(rise);
   const origin=shift(lip,0,length-path.hall);
   origin.y=path.datum;
-  const mouths=exits.map((e,i)=>{
-    const x=seoulBays[i];
+  const mouths=exits.map(e=>{
+    const x=e.offset ?? 0;
     return {exit:e,lip:shift(lip,x,0),up,x,z:path.hall,side:0,slope:Math.sign(rise)};
   });
   return {origin,half,depth,up,mouths,terminal:true};

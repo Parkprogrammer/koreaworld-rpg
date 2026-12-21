@@ -85,6 +85,24 @@ export function concourseGuests(room,station,hall) {
       x:origin.x+c*x+s*(hall+z),z:origin.z-s*x+c*(hall+z),
       y:origin.y-5.1,yaw:origin.yaw+turn,platform:true});
   }
+  const plan=station.hub?.plan;
+  if(plan) {
+    const z=plan.depth;
+    // Queue at the staffed end, outside the seats and transfer aisle.
+    visitor(plan.tickets*(half-3.3),z-1.62,.03);
+    visitor(-half+1.62,z*.32,.25);
+    if(half>14) visitor(-plan.tickets*(half-3.5),z-1.85,-.12);
+    if(half>16) for(const k of [-1,1]) {
+      visitor(k*4.3,z*.34,.16);
+      visitor(k*11.4,z-1.85,-.17);
+    }
+    if(half>22) for(const k of [-1,1]) {
+      visitor(k*13.6,z*.64,2.7);
+      visitor(k*14.3,z*.65,-2.81);
+      visitor(k*(half-4),z*.73,-.27);
+    }
+    return visitors;
+  }
   visitor(-half+1.41,7.48,.06);
   if(half>10) visitor(6.05,7.39,.22);
   if(half>13) visitor(-6.7,7.46,.3);

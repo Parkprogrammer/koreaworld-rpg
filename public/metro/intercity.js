@@ -86,7 +86,7 @@ export function railNetwork(origin) {
   const stations=pins.map(([name,signEn,lat,lon],i)=>{
     const x=(lon-origin.lon)*origin.kx,z=(origin.lat-lat)*origin.kz;
     const lines=codes.filter(id=>railLines[id].indices.includes(i));
-    const hub=hubPlan(i,x,z);
+    const hub=hubPlan(i,x,z,name);
     return {id:'rail-'+i,_i:2000+i,intercity:true,name,labelName:name,signEn,lat,lon,hub,x:hub.x,z:hub.z,
       lines,primaryColor:railLines[lines[0]].color,gu:signEn,exits:[],
       underground:i===1 || i===27 || i===28,exitX:hub.front.x,exitZ:hub.front.z,exitYaw:hub.front.yaw};

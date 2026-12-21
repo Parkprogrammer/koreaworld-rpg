@@ -36,7 +36,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   connectHubs(rail.stations,stations);
   const portals=railEntrances(T,scene,boxes,rail.stations,streamer,surfaceAt,stations);
   const lineInfo=id=>railLines[id] || metroLine(id);
-  const exitsOf=s=>s.hub?.style==='seoul' ? railDoors(primary(s))
+  const exitsOf=s=>s.intercity ? railDoors(primary(s))
     : s.regional ? s.entries.map(([,x,z,a],i)=>({s,x,z,yaw:a*PI/180,scale:1,number:i+1,secondary:i>0}))
     : [primary(s),...(otherExits?.(s) || []).map((a,i)=>({...a,number:a.number || i+2,secondary:true}))];
   const passenger=new T.Vector3(), commuters=[];
@@ -522,7 +522,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     if (closest) fitEntranceCamera(closest,pos,p);
     nearby.sort((a,b)=>a.d-b.d);
     for (const {exit} of nearby) {
-      exit.y=Math.max(exit.y,surfaceAt(exit.x,exit.z));
+      if(!exit.s.intercity) exit.y=Math.max(exit.y,surfaceAt(exit.x,exit.z));
       if (!exit.s.intercity && entrySlope(exit)<0) {
         exit.accent=lineInfo(entryLine(exit.s,exit.number,exit.pin))?.color;
         opening.render(exit,null,null,exit!==closest);
@@ -667,7 +667,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const {path,x,z,ride}=t;
     const b=path.floor(z);
     const onPlatform=z>=path.platform;
-    if(!ride && (t.station.hub?.style==='seoul' || z>path.hall-10) && z<path.landing)
+    if(!ride && (t.station.intercity || z>path.hall-10) && z<path.landing)
       t.view.departures?.(timetable(t.station),now);
     const paid=t.transfer || t.barrier.ticket;
     const service=ride ? t.run : train.advertised;
@@ -795,7 +795,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     t.view.interior((ride && ride.speed>0?'다음 역  ':'이번 역  ')+focus.labelName,info,
       interact()?.metroHour?.() ?? 12,crowdAge,train.closed,t.run,t.shown);
     t.outdoor=ride ? ride.outdoor : (at.openAir && z>path.platform-4) ||
-      (t.room.up && (t.station.hub?.style==='seoul' || z>path.hall-8) && z<path.landing+2);
+      (t.room.up && (t.station.intercity || z>path.hall-8) && z<path.landing+2);
     t.trainAge=train.age;
     t.trainSpeed=ride ? ride.speed : Math.min(83,Math.max(-train.age,train.age-DWELL,0)*15);
     t.closedNow=!!train.closed;
@@ -916,18 +916,22 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
         t.guide=null;
       } else if(t.z>=path.hall && t.z<path.gate-1.3) {
         if(abs(dx)>.05) t.guide=null;
+        const seats=path.gate-3.84-((t.station.hub?.plan?.rows ?? 1)-1)*1.31;
         const guide=dz<0 && t.guide;
         const steer=abs(dx)<.1*abs(dz);
         if(steer && (guide || dz>0 && t.z<path.gate-2.6)) {
           const tx=guide?guide.x:clamp(laneAt(t.x),-1,1)*lanePitch;
-          const tz=guide?guide.z:path.gate-2.6;
+          // Approach a side door or transfer from the cross aisle, clear
+          // of every row of benches. Continue to the reader after the turn.
+          const around=t.station.hub?.plan && (guide ? abs(tx)>4.82 && t.z>seats : abs(t.x)>4.56);
+          const tz=around?seats-.32:guide?guide.z:path.gate-2.6;
           const distance=Math.hypot(tx-t.x,tz-t.z);
           if(distance>.001) {
             const u=Math.min(1,abs(dz)/distance);
             x=t.x+(tx-t.x)*u;
             z=t.z+(tz-t.z)*u;
           }
-          if(guide && distance<=abs(dz)+.01) {
+          if(guide && !around && distance<=abs(dz)+.01) {
             x=tx+guide.side*.06;
             z=tz-(guide.side?0:.06);
           }
@@ -951,8 +955,8 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
             }
           } else if(!wallSide) z=t.z;
         }
-        if(t.station.intercity && abs(x)>4.82 && abs(x)<9.6 && z>path.gate-3.84) {
-          if(t.z<=path.gate-3.84) z=t.z;
+        if(t.station.intercity && abs(x)>4.82 && abs(x)<9.6 && z>seats) {
+          if(t.z<=seats) z=t.z;
           else x=t.x;
         }
         if(abs(x)>4.35 && z>path.gate-2.19) {

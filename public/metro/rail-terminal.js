@@ -8,17 +8,93 @@ export function platformNumber(station,line,run) {
   return 1+2*station.lines.indexOf(line.id)+Number(reverse);
 }
 
+// Structure above the street doors and the transfer openings. Keep the
+// central aisle, door axes and transverse transfer path free of fittings.
+function buildRoom(p,shell,lights,H,half,hall,mid,back,accent) {
+  const {height:h,ceiling:mode,depth,doors}=p;
+  const steel=0xa9b4bc,ink=0x314456,oak=0x986440,tile=0xdfdcd3;
+  const wood=mode==='timber'||mode==='slats';
+  const truss=mode==='truss',ring=mode==='ring',gallery=mode==='gallery';
+  const top=H+h;
+  shell.push([half*2,.19,depth,0,top+.09,mid,wood?0x664435:0x939da2]);
+  for(const side of [-1,1]) {
+    shell.push([.24,h-3.6,depth,side*half,H+(h+3.6)/2,mid,tile],
+      [half,h-3.6,.27,side*half/2,H+(h+3.6)/2,back,tile]);
+    for(let u=0;u<half;u+=2.5) {
+      const w=Math.min(2.5,half-u),x=side*(u+w/2);
+      const window=gallery||truss||mode==='clerestory'||ring;
+      shell.push([w-.054,h-4,.13,x,H+(h+3.79)/2,back-.16,window?0x476577:wood?oak:0xc1c1b8],
+        [.095,h-3.7,.27,side*u,H+(h+3.7)/2,back-.2,steel]);
+      if(window) shell.push([w,.085,.25,x,H+3.8+(h-4)*.61,back-.19,steel]);
+      if(gallery||ring) {
+        const deck=H+h*.61;
+        shell.push([w,.45,2.2,x,deck,back-1.23,oak],[w,.09,.09,x,deck+1.12,back-2.23,steel],
+          [.065,1,.065,x,deck+.63,back-2.23,steel]);
+        lights.push([w,.066,.13,x,deck-.25,back-2.1,0xffe0b0]);
+      }
+    }
+    const outer=Math.max(...doors.map(x=>x*side),0);
+    const pier=Math.min(half-1.5,Math.max(outer+3,half*.69));
+    for(const z of [hall+depth*.2,back-depth*.22]) {
+      const x=side*pier;
+      shell.push([.63,h,.63,x,H+h/2,z,wood?oak:tile],[.75,.71,.75,x,H+.35,z,steel],
+        [1.17,.23,1.17,x,top-.24,z,wood?ink:steel]);
+      if(mode==='pillars'||truss) {
+        for(const k of [-1,1]) shell.push([.14,2.7,.17,x+.81*k,top-1.28,z,steel,0,0,-k*.62]);
+      }
+    }
+    const lane=half-.65;
+    shell.push([.16,.014,depth,side*lane,H+.01,mid,accent]);
+  }
+  for(let z=hall+.6;z<back-.1;z+=2.7) {
+    shell.push([half*2,.22,.17,0,top-.12,z,wood?oak:steel]);
+    if(wood) {
+      for(let k=1;k<6 && z+.43*k<back;k++)
+        shell.push([half*2,.11,.096,0,top-.16,z+.43*k,0xbe946a]);
+    }
+    if(truss) {
+      shell.push([half*2,.14,.19,0,top-1,z,steel]);
+      for(let i=-half;i<half;i+=2) shell.push([2.17,.11,.09,i+1,top-.57,z,0xe3e3da,0,0,(i+half)%4<2?.38:-.38]);
+    }
+    for(let x=-half+1.5;x<half;x+=3) {
+      if(mode==='coffer'||mode==='grid') {
+        shell.push([.11,.24,2.68,x-1.5,top-.13,z,steel]);
+        if(mode==='coffer') shell.push([2.67,.13,2.33,x,top-.17,z,0xd4cbbb]);
+      }
+      if(!ring) lights.push([mode==='grid'?.84:1.74,.06,mode==='grid'?.84:.17,
+        x,top-(truss?1.11:.31),z,wood?0xffe3b2:0xfffae9]);
+    }
+  }
+  if(ring) for(const r of [depth*.21,depth*.36]) {
+    for(let i=0;i<48;i++) {
+      const a=Math.PI*i/24,x=r*Math.sin(a),z=mid+r*Math.cos(a);
+      shell.push([r*.135,.36,.61,x,top-.25,z,steel,0,a]);
+      lights.push([r*.135,.05,.26,x,top-.44,z,0xffe8be,0,a]);
+    }
+  }
+  // At a station with a rotunda the concentric lighting continues down
+  // onto the floor as a flush stone mosaic, clear of the walking surface.
+  if(ring) for(const r of [depth*.19,depth*.25]) for(let i=0;i<48;i++) {
+    const a=i*Math.PI/24;
+    shell.push([r*.134,.009,.118,r*Math.sin(a),H+.007,mid+r*Math.cos(a),oak,0,a]);
+  }
+  // Slab seams and stone inlay lead to the central fare bank.
+  for(let z=hall+.3;z<back;z+=1.65) shell.push([half*2,.009,.022,0,H+.004,z,0x797e7d]);
+  for(const x of [-3.15,3.15]) shell.push([.116,.011,depth,x,H+.006,mid,wood?oak:ink]);
+}
+
 export function furnishTerminal({root,face,station,path,shell,lights,H,mid,back,half}) {
-  const {style}=station.hub;
+  const {style,plan}=station.hub;
   const dark=0x253647,steel=0xa6b1b9,warm=0xad7649;
   const seoul=style==='seoul';
-  const timber=style==='timber' || style==='mall';
-  const accent=timber?warm:style==='srt'?0x613651:0x164d83;
+  const timber=plan?.ceiling==='timber'||plan?.ceiling==='slats';
+  const accent=timber?warm:style==='srt'?0x613651:plan?parseInt(station.primaryColor.slice(1),16):0x164d83;
   const {hall}=path;
+  if(plan) buildRoom(plan,shell,lights,H,half,hall,mid,back,accent);
   // Recess services along the rear of each wing. The straight axis,
   // central cross aisle and both paths to the transfer door stay open.
   for(const side of [-1,1]) {
-    const w=seoul?11:half-7.2,x=side*(4.7+w/2),z=back-.27;
+    const w=seoul?11:Math.min(11,half-7.2),x=side*(4.7+w/2),z=back-.27;
     if(seoul) {
       // Alternate shop fronts and glazed office bays along the gallery.
       for(let i=0;i<3;i++) {
@@ -32,7 +108,18 @@ export function furnishTerminal({root,face,station,path,shell,lights,H,mid,back,
         face(root,'office',3.42,.57,u,H+3.08,z-.19,Math.PI).paint(name,en);
       }
     }
-    const tickets=side<0;
+    const tickets=side===(plan?.tickets ?? -1);
+    const local=plan && half<=14;
+    if(local && !tickets) {
+      // Small unstaffed wings have a rack of lockers and a vending bay.
+      for(let i=0;i<5;i++) for(let j=0;j<4;j++) {
+        const u=x+(i-2)*.62,b=H+.33+j*.54;
+        shell.push([.598,.518,.61,u,b,z-.22,j%2?0xb8bab5:steel],
+          [.061,.089,.063,u-.19,b,z-.54,dark]);
+      }
+      face(root,'office',3.25,.48,x,H+2.62,z-.54,Math.PI).paint('물품보관함','Lockers');
+      continue;
+    }
     shell.push([w,3.19,.23,x,H+1.59,z,dark],[w-.25,1.62,.11,x,H+1.79,z-.15,0x496574],
       [w,.95,.74,x,H+.48,z-.21,tickets?steel:warm],
       [w,.075,.87,x,H+.98,z-.22,0xe1ddce],[w,.48,.16,x,H+2.79,z-.21,accent]);
@@ -56,33 +143,69 @@ export function furnishTerminal({root,face,station,path,shell,lights,H,mid,back,
       }
     }
     // Wall-facing banks of waiting seats with individual frames.
-    for(let i=0;i<Math.min(6,Math.floor(w/.68));i++) {
-      const u=side*(5.5+i*.68),v=back-1.93;
-      shell.push([.6,.09,.52,u,H+.46,v,accent],[.59,.62,.09,u,H+.78,v+.26,accent,-.13],
+    for(let row=0;row<(plan?.rows ?? 1);row++) for(let i=0;i<Math.min(6,Math.floor(w/.68));i++) {
+      const u=side*(5.5+i*.68),v=back-1.93-row*1.31;
+      const upholstery=plan?.roof==='hapgak'?0xc59636:accent;
+      shell.push([.6,.09,.52,u,H+.46,v,upholstery],[.59,.62,.09,u,H+.78,v+.26,upholstery,-.13],
         [.07,.45,.27,u,H+.22,v,steel],[.046,.046,.56,u+.32,H+.67,v,steel]);
     }
   }
-  // Exposed diagonals on glazed halls, timber soffits on the shopping
-  // concourses and a double ribbon of lights in the SRT halls.
-  for(let z=hall+1.7;z<back-1;z+=3.4) {
-    if(style==='truss' || style==='vault' || style==='arch' || style==='arc') {
-      for(let i=0;i<half;i++) {
-        const x=2*i+1-half,drop=style==='truss'?0:.32*(x/half)**2;
-        shell.push([2.06,.078,.1,x,H+3.32-drop,z,steel,0,0,(i%2?1:-1)*.195],
-          [2.01,.084,.11,x,H+3.11-drop,z,dark]);
+  // Hold the display off the transfer aisle. Small stations mount it
+  // over a ticket window, large stations hang it over the concourse.
+  if(plan) {
+    const {height:h,ceiling,roof,cladding}=plan;
+    const wood=ceiling==='timber',traditional=roof==='hapgak'||roof==='tiled';
+    const upper=h>=7;
+    const edging=traditional?0x436563:cladding==='brick'?0x934935:timber?warm:accent;
+    for(const k of [-1,1]) {
+      // A glazed gallery above the services or a solid lintel with
+      // timber brackets. The supporting fascia follows the same bay grid.
+      const end=half-2.45,u=k*(end+4.65)/2,w=end-4.65;
+      shell.push([w,.13,1.54,u,H+3.24,back-.79,edging]);
+      lights.push([w,.044,.088,u,H+3.16,back-1.48,0xffe7b7]);
+      if(wood||traditional) for(let i=5;i<end;i+=1.14) {
+        shell.push([.19,.26,1.69,k*i,H+3.44,back-.79,warm],
+          [.32,.29,.6,k*i,H+3.03,back-1.1,traditional?0x435d53:dark]);
       }
-    } else if(timber) {
-      for(let k=0;k<6;k++) shell.push([half*2,.093,.095,0,H+3.35,z+k*.21,warm]);
-    } else if(style==='srt') {
-      for(const x of [-3,3]) lights.push([.28,.065,3.4,x,H+3.27,z,0xb388da]);
+      if(upper && ['gallery','truss','clerestory'].includes(ceiling)) {
+        const offset=half*.62;
+        const y=H+h*.65,high=Math.min(h*.39,4.5),z=back-plan.depth*.33;
+        shell.push([2.71,high,.13,k*offset,y,z,edging]);
+        const drop=h*.35-high/2;
+        for(const dx of [-.9,.9]) shell.push([.042,drop,.042,k*offset+dx,H+h-drop/2,z,steel]);
+        face(root,'banner',2.67,high-.03,k*offset,y,z-.078,Math.PI)
+          .paint(station.name+'역',station.signEn,{color:station.primaryColor});
+      }
+      if(half>20.3) {
+        // The ends of the main retail wall are outside the ticket queues.
+        const width=half-18.3;
+        const x=k*(15.9+width/2);
+        shell.push([width,3.15,.29,x,H+1.58,back-.32,dark],
+          [width-.25,2.39,.18,x,H+1.28,back-.55,0x42636f],
+          [width,.54,.18,x,H+2.84,back-.56,k<0?edging:0x457969]);
+        for(let i=.36;i<width;i+=1.19)
+          shell.push([.061,2.53,.11,x-width/2+i,H+1.28,back-.7,steel]);
+        const info=k===plan.tickets;
+        face(root,'office',Math.min(3.8,width-.1),.51,x,H+2.84,back-.669,Math.PI)
+          .paint(info?'종합안내':'카페',info?'Information':'Coffee');
+      }
     }
   }
-  // A live departures board mounted just off the main sight line.
-  const x=seoul?0:half>12?6.3:5.4,z=mid+1.08;
-  const width=seoul?10.7:5.22,height=seoul?2.91:1.22,y=H+(seoul?5.29:2.81);
-  const drop=seoul?8.9:.28;
+  const high=seoul||plan.height>=7;
+  const centre=seoul||plan.ceiling==='truss'||plan.ceiling==='gallery'||plan.ceiling==='pillars';
+  const x=centre?0:plan.tickets*Math.min(half/2,7.61),z=centre?mid+1.08:back-2;
+  const width=seoul?10.7:centre?8.4:high?6.25:4.72,height=width*.265;
+  const y=H+(seoul?5.29:high?4.49:2.95);
+  const drop=seoul?8.9:H+plan.height-y-height/2;
   shell.push([width+.16,height+.11,.17,x,y,z,0x172a3a]);
   for(const side of [-1,1]) shell.push([.065,drop,.065,x+side*width*.46,y+(height+drop)/2,z,steel]);
+  if(!seoul) {
+    const lintel=high?1.11:.57;
+    const u=high?H+3.96:H+3.37;
+    shell.push([8.9,lintel+.09,.28,0,u,back-.21,dark]);
+    face(root,'rail-name',8.76,lintel,0,u,back-.36,Math.PI).paint(station.name+'역',station.signEn);
+    face(root,'office',width,.65,x,y,z+.098).paint('나가는 곳','Exit');
+  }
   const board=face(root,'departures',width,height,x,y,z-.095,Math.PI);
   if(seoul) {
     const sign=face(root,'office',width,1.12,x,y,z+.096);

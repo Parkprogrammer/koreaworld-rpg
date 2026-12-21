@@ -913,9 +913,38 @@ try {
   }
   console.log('[PASS] five glazed Seoul Station doors share one unpaid hall');
 
+  // Walk a side bay in each orientation, including a descending SRT hall.
+  for(const s of system.rail.stations.filter(s=>['부산','광명','수서','경주'].includes(s.name))) {
+    const {exitX:x,exitZ:z,exitYaw:a,hub:{plan}}=s;
+    const offset=plan.doors.at(-1),sin=Math.sin(a),cos=Math.cos(a);
+    st.pos.set(x-2.48*sin+offset*cos,0,z-2.48*cos-offset*sin);
+    velVec.set(2*sin,0,2*cos);
+    system.refreshHeights(st.pos);
+    system.update(.05,st.pos);
+    const t=st.metro;
+    assert.equal(t?.path.mouth.x,offset,s.name);
+    forward(Math.ceil((t.path.hall+.12-t.z)*4));
+    assert.ok(t.z>=t.path.hall && Math.abs(t.x-offset)<.55,s.name);
+    assert.ok(Math.abs(st.pos.y-t.path.mouth.lip.y-s.hub.rise)<.01,s.name);
+    st.camYaw=t.yaw;
+    forward(180);
+    assert.ok(!st.metro,s.name);
+    assert.ok(Math.abs((st.pos.x-x)*cos-(st.pos.z-z)*sin-offset)<.55,s.name);
+    assert.equal(entries,beforeDoors);
+  }
+  console.log('[PASS] raised, level and underground mainline side doors');
   let intercityTrips=0;
   assert.equal(system.rail.stations.length,63);
   for(const s of system.rail.stations) {
+    if(s.name!=='서울') {
+      const plan=s.hub.plan;
+      assert.ok(plan && plan.width>=plan.front && plan.height>=4,s.name);
+      assert.equal(plan.doors[0],0,s.name);
+      for(const x of plan.doors) {
+        assert.ok(Math.abs(x)+3.2<plan.front/2,s.name);
+        assert.equal(plan.doors.filter(u=>Math.abs(x-u)<6.2).length,1,s.name);
+      }
+    }
     if(sample && !['서울','수서','영등포','천안아산','부산'].includes(s.name)) continue;
     now=20000;
     const {exitX:x,exitZ:z,exitYaw:a}=s;
@@ -926,7 +955,13 @@ try {
     assert.equal(st.metro?.station.id,s.id,s.name);
     const t=st.metro;
     const doors=scene.getObjectByName('rail-entrance').getObjectsByProperty('name','rail-sliding-door');
-    assert.equal(doors.length,s.name==='서울'?10:2,s.name);
+    const inside=t.view.root.getObjectsByProperty('name','rail-sliding-door');
+    assert.equal(doors.length,t.room.mouths.length*2,s.name);
+    assert.equal(inside.length,doors.length,s.name);
+    if(s.hub.plan) {
+      assert.deepEqual(t.room.mouths.map(m=>m.x),s.hub.plan.doors,s.name);
+      assert.ok(t.view.root.getObjectByName('rail-hall-'+s.id),s.name);
+    }
     for(const door of doors) {
       const {material}=door.children[0];
       assert.ok(material.transparent && !material.depthWrite && material.opacity<.4,s.name);
