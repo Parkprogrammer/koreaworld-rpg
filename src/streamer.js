@@ -184,16 +184,27 @@ export function segProj(x, z, ax, az, bx, bz) {
 
 export function setOvMask(tx, tz, masked) {
   const ov = _ovRef; if (!ov) return;
-  const k = tKey(tx, tz); if (masked === ov.m.has(k)) return;
-  const { nx, nz, x0, z0, cell, iA } = ov;
+  const { nx, nz, x0, z0, cell, iA, sv, idx } = ov;
+  const k = tKey(tx, tz); if (masked === sv.has(k)) return;
   const i0 = Mx(0, Mr((tx * TERRAIN_TILE_SIZE - x0) / cell)), i1 = Mn(nx - 1, Mr(((tx + 1) * TERRAIN_TILE_SIZE - x0) / cell));
   const j0 = Mx(0, Mr((tz * TERRAIN_TILE_SIZE - z0) / cell)), j1 = Mn(nz - 1, Mr(((tz + 1) * TERRAIN_TILE_SIZE - z0) / cell));
   // Regional tiles share this path. A negative end in TypedArray.fill()
   // counts back from the end and would erase most of the Seoul overview.
   if (!(i0 < i1 && j0 < j1)) return;
-  masked ? ov.m.add(k) : ov.m.delete(k);
+  // Back up the tile in one allocation. A terrain swap used to allocate
+  // a typed array per row. Keep the exact indices (including bank flips)
+  // and the same short upload ranges, reusing one evicted tile at most.
+  const n = (i1 - i0) * 6, length = (j1 - j0) * n;
+  const saved = masked ? (ov.spare?.length === length ? ov.spare : new Uint32Array(length)) : sv.get(k);
+  if (masked) { sv.set(k, saved); ov.spare = null; }
+  else { sv.delete(k); ov.spare = saved; }
   for (let j = j0; j < j1; j++) {
-    const r = (j * (nx - 1) + i0) * 6; ovSeg(ov, r, (i1 - i0) * 6, masked);
+    const r = (j * (nx - 1) + i0) * 6, offset = (j - j0) * n;
+    if (masked) {
+      for (let i = 0; i < n; i++) saved[offset + i] = idx[r + i];
+      idx.fill(0, r, r + n);
+    } else for (let i = 0; i < n; i++) idx[r + i] = saved[offset + i];
+    iA.addUpdateRange(r, n);
   }
   iA.needsUpdate = true;
 }
@@ -277,7 +288,7 @@ export function ovSeg(o, p, n, hide) {
 export function buildTerrainOverview(scene) {
   if (!OV) return null;
   const r = buildOvMesh(scene, OV);
-  _ovRef = { ...r, m: new Set() };
+  _ovRef = r;
   return { mesh: r.mesh, mat: r.mat };
 }
 
