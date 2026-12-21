@@ -184,5 +184,7 @@ export async function stageActors(encode, save, detail) {
   await citizens(add);
   const { skySuit } = await import('./suit.mjs');
   await skySuit(add,detail);
+  const {stageTransport}=await import('./transport-art.mjs');
+  groups.push(...stageTransport(save));
   return groups;
 }
