@@ -172,7 +172,17 @@ export function forkEdges(hd,ch) {
   const windows=rows && Array.isArray(fit?.[10]) && fit[10];
   let extra;
   const arms=new Map();
+  // The last metres of both 501s are projected from the west tile.
+  // Do not repeat the estimated stripes on the east side up to B3.
+  let seam;
   function add(P,r,base) {
+    if(marks?.station?.islands && ch.tx===-1 && ch.tz===-3 && !r.beforeClip && r.f===2) {
+      const key=paintKey(r.c,r.w,r.f,r.pts);
+      if(key===4048726199 || key===1221121847) {
+        const n=r.w>16?5:3;
+        for(let i=0;i<P.length;i++)if(P[i][0]<-494)(seam??=[]).push(base+i*n,n);
+      }
+    }
     // The measured 501s belong to the two through arms. Both must be
     // present before replacing the slip's estimated centre and dividers.
     if(spans && !r.beforeClip && (through ?
@@ -215,6 +225,8 @@ export function forkEdges(hd,ch) {
   }
   function apply(road) {
     const {pos,col}=road;
+    if(seam)for(let i=0;i<seam.length;i+=2)for(let j=seam[i];j<seam[i]+seam[i+1];j++)
+      col[3*j+2]|=(128<<8)|(64<<16);
     if(rows) {
       if(fit)(fit[11]?corridor:paired)(rows,fit,road,extra);
       else sadang(rows,hd,road);
