@@ -180,8 +180,9 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     if (check && (nbHit.outside(c.K,g) || g.some(([x,z,u,v,w]) =>
         hitsBldg(x,z) || hitsBldg(x + u*w*.5, z + v*w*.5)))) continue;
     D.add(key);
-    if(arc && wi===60 && s===1 && g.length===arc.length &&
-        hypot(g[0][0]+491.97,g[0][1]-3589.85)<.04)
+    if(arc && s===1 && g.length===arc.length && (
+        wi===60 && hypot(g[0][0]+491.97,g[0][1]-3589.85)<.04 ||
+        wi===8 && hypot(g[0][0]+342.90,g[0][1]-3456.93)<.04))
       for(let i=0;i<g.length;i++)[g[i][0],g[i][1]]=arc[i];
     draw(E, c, g);
     out = q2;

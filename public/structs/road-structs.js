@@ -154,6 +154,12 @@ export function mk(I, b, h) {
     }
     const curb=station?.curb && intact(station.curb) &&
       (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.incoming?arm.paths.concat(arm.incoming):arm.paths)===arm.sig) && station.curb;
+    // Retain both footway junctions when fitting the wider east walk.
+    const walk=curb && arm?.walk;
+    if(walk && intact(walk)) {
+      const road=ways[walk[0]],p=road.pts;
+      road.pts=[p[0],walk.slice(2,4),walk.slice(4,6),p.at(-1)];
+    }
     const far=curb && station.returnCurb && intact(station.returnCurb) && station.returnCurb;
     const shoulder=i=>curb && (curb[0]===i?curb:far?.[0]===i?far:null);
     flares=null;
