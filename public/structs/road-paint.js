@@ -39,6 +39,38 @@ function motorwayTaper(P,r,packed) {
 // RPL1. Carry coordinates on the temporary ribbon only. Sidewalks, ramps and
 // the path supplied to traffic and pedestrians keep their original points.
 export function setPaint(rp,P,r,paint) {
+  const code=lanePattern(rp,P,r,paint);
+  if(r.mouth)meetKerb(rp,P,r.mouth);
+  return code;
+}
+
+// A clipped branch retains its real centreline and node coordinates.
+// Move the hidden rows of its rendered strip together, keeping their
+// order, the first visible cross-section and the original dash phase.
+function meetKerb(rp,P,trim) {
+  const i=trim<0?P.length-1:0,step=trim<0?-1:1;
+  if(!P[i+step] || rp[i].n || rp.transition)return;
+  const [x,z]=P[i],dx=P[i+step][0]-x,dz=P[i+step][1]-z,len=Math.hypot(dx,dz);
+  if(!len)return;
+  const u=dx/len,v=dz/len,cut=Math.abs(trim);
+  const along=([a,b])=>(a-x)*u+(b-z)*v;
+  const start=along(rp[i]);
+  let j=i;
+  const offAxis=([a,b])=>Math.abs((a-x)*v-(b-z)*u)>.05;
+  while(rp[j] && along(rp[j])<cut+.25) {
+    if(rp[j].n || offAxis(rp[j]))return;
+    j+=step;
+  }
+  if(!rp[j] || start>0 || offAxis(rp[j]))return;
+  const end=along(rp[j]);
+  for(let k=i;k!==j;k+=step) {
+    const p=rp[k],t=(cut-start)*(end-along(p))/(end-start);
+    rp[k]=[p[0]+u*t,p[1]+v*t];
+  }
+  if(!i)rp.arc=(rp.arc||0)+cut-start;
+}
+
+function lanePattern(rp,P,r,paint) {
   if(!paint || r.w<5)return 0;
   const original=r.paintPath || r.beforeClip || r.pts;
   const record=paint.get(paintKey(r.c,r.w,stripeFlags(r.c,r.w,r.f),original));
@@ -157,11 +189,54 @@ function workZone(ch,hd) {
   return {...hd,crossings,stops};
 }
 
+// End a side street just inside the through pavement. Otherwise its
+// overhang can surface through a sloping carriageway and hide dashes.
+// Both arms must meet at the actual ground node, face opposite ways
+// and provide asphalt under both corners of the narrower strip.
+function sideMouth(r,ways,nearby) {
+  const path=r.pts;
+  let found;
+  for(const end of [false,true]) {
+    const [x,z]=path.at(end?-1:0),[X,Z]=path.at(end?-2:1);
+    const len=Math.hypot(X-x,Z-z);
+    if(len<8)continue;
+    const u=(X-x)/len,v=(Z-z)/len;
+    let depth=Infinity,arms=0,sign=0;
+    for(const s of nearby(x,z)) {
+      if(s[9] || s[8]>4 || ways[s[7]]===r)continue;
+      const a=s[0]===x && s[1]===z?1:s[2]===x && s[3]===z?2:0;
+      if(!a)continue;
+      const road=ways[s[7]];
+      const dot=Math.abs(u*s[5]+v*s[6]),cross=u*s[6]-v*s[5];
+      if((arms&a) || sign*cross<0 || road.c!==1 || road.f!==2 ||
+         road.paintPath || road.beforeClip || road.t || s[4]<=8 ||
+         dot>.06 || Math.hypot(s[0]-s[2],s[1]-s[3])<r.w/2+1) {
+        arms=0;
+        break;
+      }
+      arms|=a;
+      sign=cross;
+      depth=Math.min(depth,(s[4]-.18-dot*r.w/2)/Math.sqrt(1-dot*dot));
+    }
+    if(arms!==3 || len<=depth+1)continue;
+    if(found || path.length===2 && len<2*depth+3)return;
+    found=end?-depth:depth;
+  }
+  return found;
+}
+
 // Separate driveways with verified zebra approaches from the many
 // parking aisles drawn under sidewalks. This is physical pavement, so
 // it must not depend on HD pack availability or request order.
-export function entrances(ch,ways) {
+export function entrances(ch,ways,nearby) {
   const {entrances:keys,opening}=STATIONS[ch.tx+','+ch.tz]||{};
+  if(nearby && ways.some(r=>r.c===1 && r.f===2 && r.w>16)) {
+    for(const r of ways)if(r.c===4 && !r.f && !r.t && !r.paintPath && !r.beforeClip &&
+        r.w>7 && r.w<12 && r.pts.length>=2) {
+      const depth=sideMouth(r,ways,nearby);
+      if(depth)r.mouth=depth;
+    }
+  }
   if(keys)for(const r of ways)if(r.c===5 && (!r.f || r.f===2) && !r.paintPath) {
     const key=paintKey(r.c,r.w,r.f,r.pts);
     if(keys.includes(key))r.entrance=opening?.[0]===key ? opening.slice(1) : true;
