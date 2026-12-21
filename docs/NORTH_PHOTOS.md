@@ -652,3 +652,14 @@ The 16 m launch deck, slide profiles and turns, lower boards, depth colours, sta
 [에스컬레이터](https://chosonsinbo.com/2019/05/17suk-15/) 양쪽 기둥에는 화분과 붉은 띠가 있다. [높은 유리 천장과 매장 난간](https://chosonsinbo.com/2019/04/kcna_190408/), [안내판과 가전제품 사진](https://www.youngpioneertours.com/daesong-department-store-pyongyang/)도 참고했다. 건물 높이와 보이지 않는 외벽, 계단 수, 층별 배치와 상품은 추정이다. 외관 너머로는 입구와 1층, 2층 일부만 걸어볼 수 있다. 에스컬레이터는 고정된 계단이다. 물건을 살 수는 없다.
 
 The street front follows the mapped footprint and approach. The linked day and night views show orange bands, six illuminated ribs around the projecting glass court and a lower wing. The English spelling follows the sign. The columns with planted collars, escalators, high windows, upper rail, directory and appliances draw on the interior views. Heights, unseen elevations, step counts, floor layouts and goods are estimates. The entrance and parts of the first two floors are walkable. The escalators are stationary. The displays are scenery.
+
+<a id="yokjon-store"></a>
+### 평양역전백화점 / Pyongyang Yokjon Department Store
+
+[지도](https://www.openstreetmap.org/way/411425695)의 꺾인 윤곽을 따라 역 광장 정면에서 창광거리로 돌아간다. 2025년 9월 21일과 2026년 5월 14일의 [Sentinel-2](https://browser.dataspace.copernicus.eu/) 51SYD 가시광 합성 영상은 10m 해상도에서 건물 방향을 대조하는 데만 썼다. 지도에는 5층으로 표시돼 있다. [광장 전경](https://commons.wikimedia.org/?curid=47776726)과 [실외기 사진](https://commons.wikimedia.org/?curid=47776725)에서 보이는 대로 진렬창 위로 창을 세 줄 냈다. [녹색 차양](https://commons.wikimedia.org/?curid=47776744), [타일과 창틀](https://commons.wikimedia.org/?curid=47776733), [식료품 포장](https://commons.wikimedia.org/?curid=47776738)도 참고했다.
+
+[2021년 화장품 매대](https://chosonsinbo.com/2021/03/18-21/)와 2022년 가을 신발 전시회의 [원산구두공장](https://chosonsinbo.com/2022/10/19-95/), [신의주신발공장](https://chosonsinbo.com/2022/12/05-88/) 간판, [2023년 봄 전시](https://chosonsinbo.com/2023/03/26-120/)의 금속 테두리 진렬대를 참고했다. 이들을 한 층에 함께 놓은 것은 게임 연출이다. 건물 높이, 창 개수, 뒤쪽 윗층과 설비, 차양의 위치와 용도, 두 입구와 실내 배치는 추정이다.
+
+The mapped outline turns from Station Square towards Changgwang Street. The 10 m Sentinel-2 views of tile 51SYD on 21 September 2025 and 14 May 2026 were used to check orientation. The map lists five levels. The square elevation follows the three rows of upper windows visible above the display windows in the photographs. The side and rear elevations, setback upper volume, plant, heights, bay counts, canopy use and door positions are estimates.
+
+The walkable hall combines a cosmetics stand photographed in 2021, the Wonsan and Sinuiju shoe stands from autumn 2022 and metal-framed counters seen in spring 2023. This combined floor plan is an interpretation. The displays do not document the current stock.
