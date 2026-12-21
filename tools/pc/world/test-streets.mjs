@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { cutPaint,streetChannels } from './road-surface.mjs';
 import { buildRegion } from './region.mjs';
+import { checkSejong } from '../../../tests/helpers/sejong.mjs';
 import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
 import { checkSamgakji } from '../../../tests/helpers/samgakji.mjs';
 
@@ -148,7 +149,8 @@ function checkJunction(bytes,x,z) {
   }
   let probes=0;
   try {
-    checkSamgakji((east,south)=>{
+    const check=z===-1?checkSejong:checkSamgakji;
+    check((east,south)=>{
       probes++;
       const ray=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0));
       return ray.intersectObjects(meshes).map(({object,face:{a}})=>{
@@ -159,7 +161,7 @@ function checkJunction(bytes,x,z) {
   } finally {
     for (const mesh of meshes) {mesh.geometry.dispose();mesh.material.dispose();}
   }
-  console.log('[PASS] PC Samgakji arrows, supported stop bars and lane cuts',probes);
+  console.log('[PASS] PC',z===-1?'Sejong-daero':'Samgakji','surface probes',probes);
 }
 
 if (process.argv.includes('--region')) {
@@ -180,7 +182,7 @@ if (process.argv.includes('--region')) {
         assert.ok(packet.inputs.includes(path),path);
       if (inspect && x===-1 && z===-1)
         assert.ok(packet.inputs.includes('public/data/seoul-district-boundaries.json'));
-      if (x===-1 && z===3) {
+      if (x===-1 && (z===3 || z===-1)) {
         if (inspect) for (const path of ['public/structs/road-structs.js','public/structs/road-paint.js',
           'public/structs/station-paint.js','public/traffic-ext/street-lines.js'])
           assert.ok(packet.inputs.includes(path),path);
