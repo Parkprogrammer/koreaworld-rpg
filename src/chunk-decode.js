@@ -142,6 +142,17 @@ export function decodeTerrainTile(buf, fixWater) {
   const tx = i16(6), tz = i16(8), cell = u16(10), n = u16(12), halo = u16(14);
   if (fixWater) for (let q = n, e = heights.length - n; q < e; q++) if (cover[q] == 3 && q % n && q % n < n - 1)
     for (const d of [1, n]) if (cover[q - d] != 3 && cover[q + d] != 3 && heights[q] > Math.max(heights[q - d], heights[q + d]) + .5) heights[q] = (heights[q - d] + heights[q + d]) * .5 - .7;
+  // Local grade estimates at two gate thresholds. Correct the same samples
+  // for terrain, roads, and the walking collider (including halo vertices).
+  if(fixWater && ((tx===-1 && tz===0)||(tx===1 && tz===-2))){
+    const [x,z,y,yaw]=tx===-1?[-128,163,37.5,1.3766]:[1053,-1260,36.82,.2469];
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    for(let iz=0;iz<n;iz++)for(let ix=0;ix<n;ix++){
+      const dx=tx*TERRAIN_TILE_SIZE+(ix-halo)*cell-x,dz=tz*TERRAIN_TILE_SIZE+(iz-halo)*cell-z;
+      const t=Math.min(1,(23-Math.abs(dx*c-dz*s))/10,(19-Math.abs(dx*s+dz*c))/10);
+      if(t>0)heights[iz*n+ix]+=(y-heights[iz*n+ix])*t;
+    }
+  }
   return { version: CHUNK_VERSION, tx, tz, cell, n, halo, x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
 }
 

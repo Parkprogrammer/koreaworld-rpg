@@ -1275,11 +1275,11 @@
     },
     {
       "id": "gyeonghuigung",
-      "name": "경희궁 흥화문, 숭정전",
+      "name": "경희궁 흥화문, 숭정문, 숭정전",
       "gu": "종로구",
       "lat": 37.57128,
       "lon": 126.96821,
-      "h": 18,
+      "h": 14,
       "exclusionRadius": 50,
       "exclusionOutline": [
         [
@@ -8746,7 +8746,7 @@
       "gu": "종로구",
       "lat": 37.579973,
       "lon": 126.976768,
-      "h": 31.1,
+      "h": 31.4,
       "exclusionRadius": 483,
       "exclusionPoly": [
         [
@@ -9005,7 +9005,7 @@
       "gu": "종로구",
       "lat": 37.579638,
       "lon": 126.99149,
-      "h": 15.8,
+      "h": 15.1,
       "exclusionRadius": 282,
       "exclusionPoly": [
         [
@@ -9785,7 +9785,7 @@
       "gu": "중구",
       "lat": 37.565762,
       "lon": 126.975236,
-      "h": 18.7,
+      "h": 17.9,
       "exclusionRadius": 146,
       "exclusionPoly": [
         [

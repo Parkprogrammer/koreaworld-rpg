@@ -274,11 +274,22 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
   if (isNear) for (const { pts: Q, h } of ch.buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
+  // Gyeonghuigung inner galleries and rear halls are in the palace GLB.
+  // Keep the original indices for address, era and facade lookups.
+  // The foreground ticket office replaces the generic two-storey brick box.
+  const palaceParts = key === '-1,-3' ? new Set(['-42.8,-1099.6,8']) : key === '-2,-1' ? new Set(['-724,-338.7,8']) : key === '-2,-2' && new Set([
+    '-889,-586,12','-892.3,-590.7,16','-836.9,-499.3,22','-904.5,-575.6,44',
+    '-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
+  ]);
   const ST = PROFILE[6], PG0 = PROFILE[7], TR0 = PROFILE[8];
   for (const b of ch.buildings) {
     bIdx++;
     const { h, k, flags, pts: P } = b, isFill = !!(flags & BFLAG_FILL), n = P.length >> 1;
     if (n < 3) continue;
+    if (palaceParts && palaceParts.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','))) {
+      veto.push(bIdx);
+      continue;
+    }
     if (hanok?.length == ch.buildings.length && hanok[bIdx] == 1 && h <= 5.5) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
@@ -319,6 +330,18 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const gA = (a1 - a0) / 2, gB = (w1 - w0) / 2, wm = w0 + gB, gw = roofIsGiwa && !palaceGate && h <= 8 && abs(s) > 6.4 * gA * gB && gA >= gB && gB <= 5 && gB >= 1.5;
     const tw = (hr(17, 19) - .5) * -.04, tv0 = jt(r2), ac0 = ov && os(9), dm = ov ? ov[13] : 0;
     const wc = ov ? os(3) : lin(palaceGate ? PALETTE[4] : gw ? PALETTE[15].map(v => v - r * .05) : pal[fl(r * pal.length)].map((v, i) => clamp(v * tv0 + (i - 1) * tw, 0, 1)));
+    // Keep actual footprints, rooflines and explicit facade overrides. Reduce
+    // saturated procedural brick in the office clusters visible over the gates.
+    if (!ov && norm && !roofIsGiwa && h>=18) {
+      const westCourt=cx>-545 && cx<45 && cz>-490 && cz<-105;
+      const gateEast=cx>60 && cx<255 && cz>-1205 && cz<-946;
+      const hospital=cx>1660 && cx<1870 && cz>-1575 && cz<-1250;
+      const shops=cx>-213 && cx<-83 && cz>186 && cz<270;
+      if(westCourt||gateEast||hospital||shops){
+        const tint=glass||gateEast?[.24,.32,.385]:hospital?[.57,.575,.565]:[.47,.455,.42];
+        for(let i=0;i<3;i++)wc[i]=wc[i]*.46+tint[i]*(.46+r*.15);
+      }
+    }
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
     let rc = ov && ov[6] >= 0 ? os(6) : lin(palaceGate ? PALETTE[5] : rp ? rp.map(v => min(1, v * jt(hr(7, 7)))) : TB[3][k == 2 && r > .35 ? 1 + fl(rnd(round(cz), 7) * 2) : r > .7 ? 3 : 0]);
     const W = glass && isNear ? glassB : wallB, b0w = PROFILE[12][k];
