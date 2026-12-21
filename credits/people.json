@@ -219,6 +219,11 @@
         },
         {
           "date": "2026-12-21",
+          "ko": "복잡한 건물에서도 실제 외곽선을 따라 지붕을 잇고, 늦게 도착한 지형에 맞춰 걷는 높이와 도로까지 복구해 주셔서 고맙습니다.",
+          "en": "Thank you for fitting roofs to complex building footprints and bringing roads and walking surfaces back to the right elevation when terrain arrives late."
+        },
+        {
+          "date": "2026-12-21",
           "ko": "사당역 정지선과 분기에서 차례를 지키도록 하고 실측선이 도로와 나란히 이어지는 길이로 버스전용차로를 판별해 주셔서 고맙습니다.",
           "en": "Thank you for keeping cars in line at Sadang stops and forks and measuring how far surveyed bus lanes follow each street."
         },
@@ -244,6 +249,11 @@
         },
         {
           "date": "2026-12-21",
+          "ko": "지도가 늦게 도착해도 부산 자갈치 앞 해안선과 학교 운동장이 제자리로 돌아오도록 고쳐 주셔서 고맙습니다.",
+          "en": "Thank you for restoring the shoreline at Jagalchi in Busan and school grounds when map files arrive late."
+        },
+        {
+          "date": "2026-12-21",
           "ko": "서울 버스정류장을 승차문 쪽에 맞추고 정차 지점과 교차로의 거리까지 확인해 주셔서 고맙습니다.",
           "en": "Thank you for matching Seoul stops to the boarding side and checking how far buses stop from junctions."
         },
@@ -256,6 +266,11 @@
           "date": "2026-12-21",
           "ko": "시도별 주간인구를 적용해 평일 낮의 보행자 수에 지역 간 통근 흐름이 반영되도록 해 주셔서 고맙습니다.",
           "en": "Thank you for using daytime population by province to reflect commuting patterns in weekday pedestrian counts."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "지역에 따라 다른 1인 가구 비율과 임금, 어르신의 생활비 출처를 반영하고 일곱 지역의 날씨 관측값을 보강해 주셔서 고맙습니다.",
+          "en": "Thank you for reflecting local differences in single-person households and wages, modelling how older residents cover living costs and adding observations from seven weather stations."
         }
       ]
     },

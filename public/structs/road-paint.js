@@ -175,14 +175,24 @@ export function forkEdges(hd,ch) {
   function add(P,r,base) {
     // The measured 501s belong to the two through arms. Both must be
     // present before replacing the slip's estimated centre and dividers.
-    if(spans && r.f===2 && r.w>16 && !r.beforeClip) {
-      const path=r.paintPath || r.pts,keys=connector[1];
+    if(spans && !r.beforeClip && (through ?
+      (r.f===2 || !r.f) && r.c<=2 && r.w>8 : r.f===2 && r.w>16)) {
+      const path=r.paintPath || r.pts,keys=through?.keys||connector[1];
       const k=keys.indexOf(paintKey(r.c,r.w,r.f,path));
       if(k>=0 && [0,-1].every(i=>path.at(i)[0]===r.pts.at(i)[0] && path.at(i)[1]===r.pts.at(i)[1])) {
-        spans[k]=[base,base+P.length*5];
+        // Select whole rows. A long road can continue past the last
+        // surveyed cross-section. Preserve that tail on either bearing.
+        let i=0,j=P.length;
+        if(through?.minX!=null) {
+          while(i<j && P[i][0]<through.minX)i++;
+          while(j>i && P[j-1][0]<through.minX)j--;
+        }
+        const columns=r.w>16?5:3;
+        spans[k]=j-i>=2 && [base+i*columns,base+j*columns];
         if(keys.every((_,j)=>spans[j])) {
           const [start,end]=spans[0];
-          (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths:connector.slice(2)});
+          const paths=through?.paths||connector.slice(2);
+          (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:through && spans});
         }
       }
     }
@@ -254,7 +264,9 @@ export function forkEdges(hd,ch) {
   if(laneSet)for(const [sig,key,...paths] of [laneSet,...marks.station.branches||[]])
     if(stripeSignature(ch,hd,paths)===sig)measured.set(key,paths);
   const connector=marks?.station?.connector;
-  const spans=connector && stripeSignature(ch,hd,connector.slice(2))===connector[0] && [];
+  const through=marks?.station?.through;
+  const spans=through ? stripeSignature(ch,hd,through.paths)===through.sig && [] :
+    connector && stripeSignature(ch,hd,connector.slice(2))===connector[0] && [];
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
