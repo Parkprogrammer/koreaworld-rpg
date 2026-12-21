@@ -1,3 +1,4 @@
+import {buildGrid} from './yeouido-grid.js';
 import {createCruise} from './yeouido-cruise.js';
 import {buildSites} from './yeouido-sites.js';
 import data from './yeouido-data.js';
@@ -323,7 +324,7 @@ function leafSpray(T) {
   return tex;
 }
 
-function grove(T,scene,season,time) {
+function grove(T,scene,season,time,instances) {
   const woodMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   woodMat.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 barkPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbarkPoint=position;');
@@ -352,7 +353,7 @@ function grove(T,scene,season,time) {
   const leaves=surface(T,scene,'yeouido-cherries',mat);
   const rand=twigRandom(7954);
   const palette=[0x90b14e,0x64923e,0xa7be59,0x76a741,0xbec964,0x70a43e];
-  [...data.trees,...data.bank,...data.borderTrees].forEach(([x,y,z,k],i)=>{
+  (instances?[[0,0,0,1]]:[...data.trees,...data.bank,...data.borderTrees]).forEach(([x,y,z,k],i)=>{
     const height=k*(.93+rand()*.46),spread=k*(.82+rand()*.48);
     const wood=[0x594939,0x655142,0x504138,0x6c5947][i%4];
     const point=(r,h,a)=>[x+spread*r*Math.sin(a),y+height*h,z+spread*r*Math.cos(a)];
@@ -392,7 +393,7 @@ function grove(T,scene,season,time) {
       }
     }
   });
-  const crown=leaves.build(),trunk=bark.build();
+  const crown=leaves.build(instances),trunk=bark.build(instances);
   // Mottled vertical bark ridges and darker root collars.
   const {position,color}=trunk.geometry.attributes;
   for(let v=0;v<position.count;v++) {
@@ -1037,12 +1038,14 @@ export function createYeouido(T,scene) {
   const rest=restAreas(T,scene);
   const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
   const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
+  const grid=buildGrid(T,scene,{block,batch,tube},n=>grove(T,scene,season,time,n),
+    [...data.trees,...data.bank,...data.borderTrees,...data.mats]);
   const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
   const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);
   return {
     ride:cruise.ride,
     update(dt,P) {
-      cruise.update(dt,P);
+      cruise.update(dt,P);grid.update(P);
       const near=Math.hypot(P.x+4318,P.z-3957);
       floor.visible=near<620;
       steps.visible=near<385;
@@ -1073,6 +1076,7 @@ export function createYeouido(T,scene) {
       const m=date.getUTCMonth()+1, d=date.getUTCDate();
       season.value=m<=2 || m===12 ? 0 : (m===3 && d>=26 || m===4 && d<=14) ? 1 : m>=10 ? 3 : 2;
       trees.visible &&= season.value!==0;
+      grid.crown.visible=season.value!==0&&grid.crown.count>0;
       water.value=mulbitOn(date,hour,wet)?1:0;
       jets.visible=near<300 && !!water.value;
       if(near<205 && water.value) for(const mesh of crowd)mesh.userData.showNear(P.x,P.z);
@@ -1080,7 +1084,7 @@ export function createYeouido(T,scene) {
     },
     dispose() {
       cruise.ride.dispose();
-      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,...cruise.meshes,rest,...lot,...runners.meshes,...riders.meshes]) {
+      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,...cruise.meshes,...grid.meshes,rest,...lot,...runners.meshes,...riders.meshes]) {
         scene.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {heightAt} from '../scripts/bake-props.mjs';
+import cells from '../public/hanriver/yeouido-grid-data.js';
+import {tileHeight} from '../public/hanriver/yeouido-grid.js';
+import {createYeouido} from '../public/hanriver/yeouido.js';
+
+const keys=new Set(),areas=new Map(),doors=[],sources=new Set();
+let area=0,maxError=0;
+for(const [x,z,h,polys,marks,rail,sq] of cells){
+  assert(!keys.has(x+','+z));keys.add(x+','+z);
+  assert.equal(h.length,36);assert(h.every(Number.isFinite));
+  assert(sq>=0&&sq<=2500);area+=sq;
+  for(const [kind,id,...rings] of polys){
+    assert(kind>=0&&kind<=11);
+    if(id)sources.add(id);
+    for(const loop of rings){
+      assert(loop.length>=6&&loop.length%2===0);
+      assert(loop.every(n=>Number.isInteger(n)&&n>=0&&n<=5000));
+    }
+  }
+  for(const [kind,a,b] of marks)if(kind>=11)doors.push([kind,x*50+a/100,z*50+b/100]);
+  for(const r of rail)assert.equal(r.length,4);
+  for(const [u,v] of [[0,0],[50,50],[17.2,31.3],[49.3,39.7]]){
+    maxError=Math.max(maxError,Math.abs(tileHeight(h,u,v)-heightAt(50*x+u,50*z+v)));
+  }
+  areas.set(Math.floor(x/5)+','+Math.floor(z/5),[x*50,z*50]);
+}
+assert(Math.abs(area-1424265)<5);
+assert(maxError<.011);
+assert.equal(doors.length,4);
+assert(doors.some(([k,x,z])=>k===13&&Math.hypot(x+3981,z-4414)<1));
+assert(sources.has(617983159)&&sources.has(473697340));
+const scene=new T.Scene(),park=createYeouido(T,scene);
+for(const [x,z] of areas.values())park.update(.016,{x,z});
+const terrain=scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh);
+assert.equal(terrain.length,areas.size);
+for(const m of terrain){
+  assert(m.geometry.attributes.position.array.every(Number.isFinite));
+  assert(m.geometry.attributes.normal.array.every(Number.isFinite));
+}
+park.update(.016,{x:0,z:0});
+assert(terrain.every(m=>!m.visible));
+park.dispose();assert.equal(scene.children.length,0);
+console.log({tiles:cells.length,parkTiles:cells.filter(c=>c[6]>0).length,area,maxError,groups:areas.size});
