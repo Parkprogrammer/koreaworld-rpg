@@ -9,7 +9,7 @@ import { restoreCensus } from '../../../public/npc/census-return.js';
 import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
 import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
 import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js';
-import { attachRoutine, dayKey, selectDay } from '../../../public/npc/work-day.js';
+import { attachRoutine, dayKey, dayPlan, offDay, planForDay } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import { swap,seedOf,monthOf,dailyHousing } from '../../../public/god/body.js';
@@ -70,14 +70,26 @@ const old=examples[0];
 assert.equal(cast.find(old.uuid),null);
 assert.deepEqual(cast.restore(old.uuid,citizens,regions,places),old);
 assert.ok(!cast.restore(old.uuid+'0',citizens,regions,places));
-for (const n of examples) for (const t of [now,sunday]) {
-  const body=residentBody(n.uuid,t);
-  assert.equal(body.person.uuid,n.uuid);
-  assert.equal(body.person.displayName,n.displayName);
-  assert.deepEqual(body.person.anchors,n.anchors);
-  assert.deepEqual(body.person.plan,selectDay(n,t===sunday,false,dayKey(t),t));
-  assert.deepEqual(body.profile,citizenAvatar(n));
+let changed=0;
+for (const t of [now,sunday]) {
+  const date=dayKey(t);
+  const live=createRegionalCitizens({hash:hashString,trait:npkTrait,T});
+  live.updatePlans(n=>{ if (n.planW) n.plan=planForDay(n,t===sunday,date,false,t); });
+  for (const n of examples) {
+    const body=residentBody(n.uuid,t);
+    assert.equal(body.person.uuid,n.uuid);
+    assert.equal(body.person.displayName,n.displayName);
+    assert.deepEqual(body.person.anchors,n.anchors);
+    assert.deepEqual(body.person.planW,n.planW);
+    assert.deepEqual(body.person.planR,n.planR);
+    const expected=t===sunday ? dayPlan(n.planR,n,date) : offDay(n,date)||n.planW;
+    if (t===sunday && expected!==n.planR) changed++;
+    assert.deepEqual(body.person.plan,expected);
+    assert.deepEqual(live.restore(n.uuid,citizens,regions,places).plan,expected);
+    assert.deepEqual(body.profile,citizenAvatar(n));
+  }
 }
+assert.ok(changed,'a Sunday when the regional walker stays home instead of hiking');
 assert.ok(safeID('sim:r-12,405:128'));
 for(const bad of ['kr:x:y:1','kr:서울:./x:1','sim:r0,1:bad','sim:r1,-1:22/www',
   'other:부산','toString','__proto__',old.uuid+'\n',old.uuid.replace('서면','../here')])

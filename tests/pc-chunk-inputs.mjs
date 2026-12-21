@@ -1,5 +1,5 @@
-// A new worker field must reach both producers. Only parse the producer
-// interfaces here. Full city visits and geographical checks stay manual.
+// A new worker field must reach both producers. Check the producers and
+// a tiny worker sample here. Full city visits and geographical checks stay manual.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseSync } from 'vite';
@@ -59,3 +59,25 @@ const init=chunkInit(manifest,'https://example.invalid/build/',null,[],{structs:
 assert.equal(init.type,'init');
 assert.equal(init.sm,'https://example.invalid/build/structs/road-structs.js');
 console.log('[PASS] Shared worker inputs, city and regional cap identity, cross-border metadata');
+
+// Reopening a private session in the same worker must drop the previous
+// district's edits, including when the incoming message omits an option.
+const {encodeChunk}=await import('../src/chunk-format.js');
+const {WORKER_TABLES}=await import('../src/worker-tables.js');
+let result;
+globalThis.self={ postMessage(message) { result=message; } };
+await import('../src/chunk-worker.js');
+const sample=async edits=>{
+  await self.onmessage({data:{type:'init',tables:WORKER_TABLES,...edits}});
+  assert.equal(result?.type,'ready');
+  const building={k:3,h:17,pts:[25,39,41,39,41,51,25,51]};
+  await self.onmessage({data:{type:'build',buffer:encodeChunk(0,0,[building],[]),lod:'near'}});
+  assert.equal(result?.type,'built',result?.message);
+  assert.ok(result.wall.col.length);
+  return result.wall.col;
+};
+const plain=await sample();
+const recoloured=await sample({bldgColors:[[33,45,100,.8,.1,.1,-1]]});
+assert.notDeepEqual(plain,recoloured);
+assert.deepEqual(await sample(),plain);
+console.log('[PASS] Reopening the renderer drops old district colour edits');
