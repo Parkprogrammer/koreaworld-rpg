@@ -17,7 +17,7 @@ import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
 import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
-import { verifyTrolley } from './verify-trolley.mjs';
+import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
@@ -607,6 +607,8 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
   if(id==='square'){
     assert(!requests.includes('north/trolley.bin'));
     assert(!requests.includes('north/trolley-cars.bin'));
+    assert(!requests.includes('north/hamhung-trolley.bin'));
+    assert(!requests.includes('north/hamhung-trolley-cars.bin'));
   }
   if(id==='kaesimTemple'){
     assert(requests.includes('north/kaesim.bin'));
@@ -2914,7 +2916,15 @@ assert.ok(before.distanceTo(parts[0].position)>10);
 for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
-await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests);
+{
+  const pyongyang=JSON.parse(inflate('trolley')),hamhung=JSON.parse(inflate('hamhung-trolley'));
+  assert.equal(pyongyang.city,'평양시');
+  assert.equal(hamhung.city,'함흥시');
+  await verifyTrolley(local,scene,collider,pyongyang,requests);
+  await verifyTrolley(local,scene,collider,hamhung,requests,async (i,j)=>
+    decodeChunk((await w.buildChunk(i,j)).raw).roads);
+  await verifyTrolleySwitch(local,scene,collider,pyongyang,hamhung);
+}
 // A delayed film request must not draw in a different tile. Repeat with
 // an active sheet at Chongsan-ri, then climb above the visible radius.
 {
