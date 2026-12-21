@@ -5,7 +5,7 @@ import { ACTIVE,QUEST,PHONE } from '../life-state.mjs';
 import { SPEND } from '../../../public/lib/spend-log.js';
 import { purchase } from './purchase.mjs';
 import { taxiTrip } from './work-trip.mjs';
-import { metroTrip } from './check-metro.mjs';
+import { transitVisit } from './transit-visit.mjs';
 
 export async function checkServices(page,probe) {
   const work=await page.evaluate(taxiTrip,{quest:QUEST});
@@ -14,7 +14,7 @@ export async function checkServices(page,probe) {
   await probe?.end('jobs');
   // A fresh character has no money. Pay for the train with the taxi
   // fare, before checking the shop receipt and the phone activation.
-  const ride=await page.evaluate(metroTrip);
+  const ride=await page.evaluate(transitVisit);
   console.log('Metro',ride);
   assert.ok(ride.distance>200 && ride.error<60);
   await probe?.end('metro');
