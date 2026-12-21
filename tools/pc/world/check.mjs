@@ -7,21 +7,27 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { worldFrame } from './frame.mjs';
+import { faceBlock } from './faces.mjs';
+import { windowBlock } from './windows.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
+import { checkServices,checkResidents } from './check-services.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
 import { collection } from '../../../public/avatar/collection.js';
 import { SCULPT } from './appearance.mjs';
 import { observe,report } from '../coverage.mjs';
+import { traceSession } from '../source-trace.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 
-const { values: { pack, capture, source,profile:quality } } = parseArgs({ options: {
+const { values: { pack, capture, source,trace,profile:quality } } = parseArgs({ options: {
+  trace: { type:'boolean' },
   pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' },profile:{type:'string'}
 } });
 const budget=profile(quality??'shared');
+if (trace && !source) throw Error('Use --trace with --source');
 if (source && pack) throw Error('Choose the current source or a game pack');
 const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
@@ -33,6 +39,7 @@ try {
   const page = await browser.newPage({ viewport: capture ? { width: 1440, height: 900 } : { width: 960, height: 600 },
     timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
   const loaded=source?observe(page,url):null;
+  const probe=trace?await traceSession(page,url):null;
   page.setDefaultTimeout(120000);
   const errors = [], external = [], missed = new Set();
   page.on('pageerror', e => { console.warn('page error', e.message); errors.push(e.message); });
@@ -59,6 +66,7 @@ try {
   // After actual rendered world frames, exercise the public fixed-step
   // simulation hook. All inputs go through the browser's keyboard handler.
   await page.evaluate(() => { window.__loopHook = () => {}; });
+  await probe?.end('startup');
   const state = () => page.evaluate(() => {
     const g = window.__game, p = g.st.mode === 'drive' ? g.st.car.pos : g.st.pos;
     return { mode: g.st.mode, x: p.x, z: p.z, h: p.y, frames: g.worldFrames };
@@ -139,10 +147,25 @@ try {
     await page.evaluate(() => document.querySelector('#local-link-focus').remove());
     await send(4,0,40);
     assert.ok((await send(5,1,40))[0]);
-    await page.evaluate(() => document.body.classList.add('ui-modal'));
+    // The menu owns the delayed body class. Open it for real and check
+    // that the link releases a held key, even with a repeated input packet.
+    await page.evaluate(async()=>{
+      const ui=await window.__game.ensureUi();
+      window.__releasedW=false;
+      window.addEventListener('keyup',function release(e) {
+        if (e.code==='KeyW') {
+          window.__releasedW=true;
+          window.removeEventListener('keyup',release,true);
+        }
+      },true);
+      ui.open();
+    });
+    assert.ok((await page.evaluate(worldFrame)).controlsBlocked);
     assert.ok(!(await send(5,1,40))[0], 'modal should release an already held key');
-    await page.evaluate(() => document.body.classList.remove('ui-modal'));
-    let previous=0;
+    assert.ok(await page.evaluate(()=>window.__releasedW),'link should emit keyup even if the menu cleared the keys');
+    await page.evaluate(()=>{delete window.__releasedW; window.__game.ui.close();});
+    await page.waitForFunction(()=>!document.body.classList.contains('ui-modal'));
+    let previous=0,stamp;
     for (const {label,...look} of collection.slice(0,2)) {
       const base=await page.evaluate(async profile=>{
         const avatar=await window.__game.ensureAvatar();
@@ -151,9 +174,18 @@ try {
       },look);
       assert.equal(base?.top,look.top);
       assert.equal(base?.hair,look.hair);
-      await stream.tick(true);
+      // Neither an in-game step nor a forced poll should be needed when a
+      // wardrobe change or its PC geometry finishes in a paused menu.
+      const changing=await stream.tick(!source);
+      assert.ok(changing && !changing.player.outfit,'previous look remained visible');
+      if (source && stamp!==undefined) {
+        assert.notEqual(changing.wardrobe,stamp);
+        assert.ok(await page.evaluate(old=>window.__game.residentBody.read(old)===null,stamp));
+      }
+      stamp=changing.wardrobe;
       await stream.outfits.idle();
-      const current=await stream.tick(true);
+      const current=await stream.tick(!source);
+      assert.equal(current.frame,changing.frame);
       const outfit=readFileSync(join(temp,'Outfit.kwo'));
       assert.ok(stream.outfits.summary?.face);
       assert.equal(current.player.outfit,stream.outfits.ready);
@@ -172,7 +204,9 @@ try {
     await stream.release().catch(() => {});
     rmSync(temp,{ recursive: true, force: true });
   }
+  await probe?.end('appearance');
   await forward('walk');
+  await probe?.end('walk');
   await page.evaluate(async () => {
     const g = window.__game;
     await g.ensureFleet();
@@ -191,9 +225,11 @@ try {
   assert.equal(turn.player.rig.brake,1);
   if (capture) writeFileSync(join(capture,'Steer.kwf'),encodeFrame(turn,1,3));
   console.log('Turning with brake',turn.player.rig);
+  await probe?.end('drive');
   await page.evaluate(() => window.__game.setMode('fly'));
   await forward('fly');
   await page.evaluate(() => window.__game.setMode('walk'));
+  await probe?.end('flight');
   console.log('Loading city systems');
   const systems = await page.evaluate(async () => {
     const g = window.__game;
@@ -231,6 +267,7 @@ try {
   }
   assert.ok(systems.stations && systems.traffic && systems.rain && systems.regions === 17 && Number.isFinite(systems.week));
   for (const name of ['quests','doors','people']) assert.equal(systems[name], 'function');
+  await probe?.end('citizens');
   const roomDir = mkdtempSync(join(tmpdir(),'KO-OP-interior-'));
   const local = connect(page,roomDir,{ update:() => {} });
   let interior, first;
@@ -264,6 +301,7 @@ try {
   }
   const indoor = interior;
   console.log('Indoor play',indoor);
+  await probe?.end('interiors');
   assert.ok(indoor.outside && indoor.finite && indoor.after > indoor.before && indoor.home.toggled &&
     indoor.home.restored && indoor.home.spots > 0 && indoor.home.meshes > 0);
   await page.evaluate(() => {
@@ -272,11 +310,20 @@ try {
     g.tick(2);
   });
   const midnight = await page.evaluate(worldFrame);
+  function compareWindows(frame) {
+    if (!source && frame.sky.windowRates===undefined) return; // earlier game pack
+    const rates=windowBlock(frame);
+    assert.deepEqual(Array.from({length:4},(_,i)=>rates.readFloatLE(i*4)),
+      frame.sky.windowRates.map(Math.fround),'lost live facade lighting');
+  }
+  compareWindows(midnight);
   const dark = encodeFrame(midnight,1,2);
   console.log('Night',midnight.sky);
   assert.ok(midnight.sky.night && dark.readFloatLE(92) < 0 && Number.isFinite(midnight.sky.moonAltitude));
   await page.evaluate(() => { window.__game.env.pinTod(''); });
+  await probe?.end('night');
   if (capture) mkdirSync(capture, { recursive: true });
+  const walkers={projected:0,wardrobe:0,posture:0,turned:0};
   for (const [slug, name, lat, lon] of [['Busan','부산 서면', 35.1578, 129.0592],
     ['Jeju','제주 관덕정', 33.5134, 126.5216], ['Seoul','서울 시청', 37.5665, 126.978]]) {
     console.log('Travel to', name);
@@ -327,15 +374,42 @@ try {
       });
       await page.screenshot({ path: join(capture, slug + '.png'), timeout: 120000 });
     }
+    // Sidewalks are streamed after the road tiles. A teleport can already
+    // have moving cars while there is no pavement for a single resident.
+    if (slug==='Seoul' && source && budget.level) {
+      await page.waitForFunction(() => {
+        const g=window.__game,npc=g.npc;
+        g.tick(10,1/60);
+        return [...npc.active,...npc.crowd].some(a=>npc.visualPose(a) && a.lk?.length===3);
+      },undefined,{polling:180,timeout:60000});
+    }
     const frame = await page.evaluate(worldFrame);
     console.log('Native projection', frame.tile, frame.player.mode, frame.actors.length);
+    compareWindows(frame);
+    assert.equal(frame.gait.length,frame.faces.length);
+    if (frame.faces.length) {
+      const visible=faceBlock(frame);
+      assert.equal(visible.length,44*frame.gait.length);
+      for (let i=0;i<frame.faces.length;i++) {
+        const k=visible.readUInt32LE(44*i);
+        assert.equal(frame.actors[k][1],'citizen');
+        assert.equal(k,frame.gait[i][0]);
+        walkers.projected++;
+        if (visible.readUInt32LE(44*i+24)) walkers.wardrobe++;
+        if (visible.readFloatLE(44*i+8)) walkers.posture++;
+        if (Math.abs(visible.readFloatLE(44*i+4))>.01) walkers.turned++;
+      }
+    }
     assert.ok(Math.abs(frame.lat-lat)<.001 && Math.abs(frame.lon-lon)<.001);
     const packet = encodeFrame(frame,1,1);
     if (capture) {
       writeFileSync(join(capture, slug + '.json'), JSON.stringify(frame) + '\n');
       writeFileSync(join(capture, slug + '.kwf'), packet);
     }
+    await probe?.end(slug.toLowerCase());
   }
+  console.log('Nearby wardrobe and expression samples',walkers);
+  if (source && budget.level) assert.ok(walkers.projected>0 && walkers.posture>0 && walkers.wardrobe>0);
   const ride = await page.evaluate(() => {
     const { subway, st } = window.__game;
     const station = subway.stations.find(s => /서울역/.test(s.name));
@@ -346,11 +420,15 @@ try {
   });
   console.log('Metro', ride);
   assert.ok(ride?.distance > 200 && ride.error < 60);
+  await probe?.end('metro');
+  await checkServices(page,probe);
+  if (source) await checkResidents(page,probe);
+  await probe?.close();
   console.log({ errors, missed: [...missed].slice(0,20), external });
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
-  if (loaded) report(process.cwd(),loaded);
+  if (loaded) report(process.cwd(),loaded,probe?.activity,probe?.samples);
 } finally {
   try { await browser?.close(); } finally { await close(); }
 }

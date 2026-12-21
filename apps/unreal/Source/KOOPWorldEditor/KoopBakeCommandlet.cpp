@@ -1,5 +1,6 @@
 #include "KoopBakeCommandlet.h"
 #include "KoopMaterials.h"
+#include "KoopSurfaces.h"
 #include "KoopSkips.h"
 #include "KoopMesh.h"
 #include "KwtReader.h"
@@ -252,6 +253,23 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         Character->SetStringField(TEXT("material"),TEXT("portrait1"));
         Character->SetBoolField(TEXT("twoSided"),true);
         if (!BakeMaterial(Source,Character,FString())) return 2;
+        // Shader edits should never return a stale generated material or
+        // invalidate thousands of unrelated mesh and texture packages.
+        const FString Revision=KoopSurfaces::Suffix();
+        Character->SetStringField(TEXT("material"),TEXT("portrait2"));
+        if (!BakeMaterial(Source,Character,Revision)) return 2;
+        auto Weather=MakeShared<FJsonObject>();
+        Weather->SetStringField(TEXT("material"),TEXT("weather"));
+        Weather->SetBoolField(TEXT("twoSided"),true);
+        Weather->SetStringField(TEXT("alpha"),TEXT("Blend"));
+        if (!BakeMaterial(Source,Weather,Revision)) return 2;
+        for (const auto* Style : KoopSurfaces::Styles)
+        {
+            auto Surface=MakeShared<FJsonObject>();
+            Surface->SetStringField(TEXT("material"),Style);
+            Surface->SetBoolField(TEXT("twoSided"),false);
+            if (!BakeMaterial(Source,Surface,Revision)) return 2;
+        }
     }
     int32 Count = 0;
     for (const auto& Group : World->GetArrayField(TEXT("groups")))

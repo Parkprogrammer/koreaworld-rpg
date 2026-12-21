@@ -38,6 +38,8 @@ const game = {
   traffic:{ agents:[car] }, env:{ sun:{h:13, alt:34, az:180} }, weather:{mode:'rain', wet: .45},
 };
 assert.equal(worldFrame(null),null);
+for (const opened of [{modalOpen:true},{ui:{isOpen:true}},{map:{bigOpen:true}}])
+  assert.ok(worldFrame({...game,...opened}).controlsBlocked);
 const frame = worldFrame(game), bytes = encodeFrame(frame,1,2);
 assert.deepEqual(frame.tile,[-1,0]);
 assert.deepEqual(frame.player.position,[999,9,12]);
