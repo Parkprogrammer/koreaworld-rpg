@@ -498,6 +498,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
+let courtPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -519,6 +520,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
+      if(name==='north-chongchun-courts.js' && cell===15 && painted)courtPanels++;
       if(name==='north-courts.js' && cell===15 && art && painted)hallPanels++;
       if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
       if(name==='north-crafts.js' && cell===8 && art && painted)portPanels++;
@@ -1497,6 +1499,30 @@ for(const p of heritage) {
     motion.matches=false;
     local.update({x,z},new Map(),collider);
     assert.ok(jets.material.uniforms.time.value>0);
+  }
+  if(p.pack==='chongchun-courts'){
+    assert.equal(p.finish,'chongchuncourts');
+    assert.ok(courtPanels>=2,'Court facade and night mask must load');
+    assert.ok(details.has(p.key) && p.estimated && p.walks.length>=8);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=300*3 && near<=12000*3,'Chongchun sports hall triangle budget');
+  }
+  if(p.key==='handballHall'){
+    for(const a of [-31.94,30.86])for(const d of [-2.94,0,2.94])
+      await crossSite(p,nearby,[[a+d,40,0],[a+d,32.31,.48],[a+d,25.89,.48]]);
+  }
+  if(p.key==='basketballHall'){
+    for(const a of [-4.49,-1.46,1.57])await crossSite(p,nearby,[[a,58,0],[a,39.2,0],[a,35.38,.648],[a,33.12,.648]]);
+    await crossSite(p,nearby,[[42,-.2,.99],[40.62,-.2,1.01]]);
+    await crossSite(p,nearby,[[-43.19,-1.73,.93],[-41.54,-1.73,.9]]);
+  }
+  if(p.key==='sportsFactory'){
+    await crossSite(p,nearby,[[19.3,59,.01],[19.3,29,.33],[20.3,6,1.05],[20.3,-20,.93]]);
+    const [u,v]=world(p,1,27);
+    assert.ok(!nearby.push({x:u,z:v},.35,p.y+1.19),'Courtyard filled');
+    const [a,b]=world(p,11.67,55.62);
+    assert.ok(nearby.push({x:a,z:b},.35,p.y+.51),'Missing equipment trolley');
+    for(const a of [-5.83,-3.31,-.79])await crossSite(p,nearby,[[a,61.19,0],[a,53,.01]]);
   }
   if(p.pack==='sports-village'){
     assert.ok(details.has(p.key)&&p.estimated);

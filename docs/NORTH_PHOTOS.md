@@ -415,3 +415,17 @@ The OpenStreetMap building parts provide the floor counts and the outline of the
 The 2008 photograph by (Stephan) on Flickr (CC BY-SA 3.0) shows the fluted piers, circular canopy trim and clipped shrubs. David Stanley's 2010 view and its Panoramio record (CC BY 2.0 and CC BY 3.0, respectively) show the roof lettering and the relative heights of the jets. The game contains original geometry and procedural textures.
 
 The warm roof palette follows two Sentinel-2 L2A 51SYD observations from 21 September 2025 and 14 May 2026. The 20 m classification and 10 m colour pixels cannot resolve the portico details. Storey heights, slopes, riser count, basin dimensions, water jets, planting, rear walls, lighting and pedestrian routes are estimates. The winter pause is a game effect.
+
+<a id="chongchun-courts"></a>
+### 청춘거리의 두 경기장과 체육기자재공장 / Two sports halls and the equipment factory on Chongchun Street
+
+- [핸드볼 경기장](https://www.openstreetmap.org/way/24150928)은 [2019년 7월](https://commons.wikimedia.org/?curid=141042385)과 [8월](https://commons.wikimedia.org/?curid=141042384) 사진을 따라 정면 가운데가 튀어나오고 양쪽 출입구는 뒤로 물러난다. [2011년 측면](https://commons.wikimedia.org/?curid=31812579)에는 흰 경사벽과 둥근 장식이 보인다. [중앙 잔디밭](https://www.openstreetmap.org/way/1097532721) 옆으로 두 갈래의 길을 열었다. 한국어 간판을 판독하지 못해 지명과 종목으로 검색 이름을 정했다.
+- [롱구경기관](https://www.openstreetmap.org/way/24150924)의 정문은 [보행로](https://www.openstreetmap.org/way/718188145)에 맞췄다. [2019년 7월 거리 사진](https://commons.wikimedia.org/?curid=141042383)에서 푸른 창 두 줄, 양끝이 들린 밝은 지붕, 삼각 지주와 노란 꽃밭을 확인했다.
+- [평양체육기자재공장](https://www.openstreetmap.org/relation/9516328)의 안뜰과 동쪽 통로를 비우고 [진입로](https://www.openstreetmap.org/way/722862274)의 끝에 정문을 두었다. [2019년 8월 사진](https://commons.wikimedia.org/?curid=141042402)에 보이는 주황 타일, 흰 차양, 돌 표지, 어린 소나무를 참고했다. 표지와 띠의 글자는 지도에 실린 공장 이름으로 읽기 쉽게 다시 썼다. 공을 실은 손수레는 작업장의 쓰임을 보여 주려고 만든 소품이다.
+- Copernicus Sentinel-2 L2A 51SYD의 2025년 9월 21일과 2026년 5월 14일 영상을 대조했다. 구름 분류는 20 m, 자연색은 10 m 간격이다. 지붕 색을 차례로 적갈색, 미색, 청록색으로 잡는 데 참고했다. 층고, 지붕 단면, 뒤쪽과 작업장 외벽, 조경의 위치와 수량, 계단 수, 조명과 이동 경로는 추정이다.
+
+OpenStreetMap supplies the outlines, court and approaches. The handball hall uses a descriptive Korean search name. Two 2019 views show the projecting centre, recessed doors and planted forecourt. The 2011 side view by Mark Fahey (CC BY 2.0) shows the fins and roundel. The basketball hall follows the mapped path. Its street view shows two blue window bands, a pale roof with turned-up ends, young trees on braces and yellow flowers.
+
+The factory keeps the yard and passage beside the long wing open. Its entrance borrows the orange tiles, white canopy, stone marker and young pines from the street view. Both signs use the mapped name in place of a transcription. The ball trolley is an invented prop. All four 2019 photos are by Jan Engelhardt (CC BY-SA 4.0). The game uses original geometry and procedural materials.
+
+Sentinel-2 L2A 51SYD scenes from 21 September 2025 and 14 May 2026 informed the terracotta, cream and teal roof colours. The 20 m scene classes and 10 m colour pixels do not resolve the facade details. Heights, roof profiles, rear walls, workshop details, planting layout, risers, lights and walking routes are estimates.
