@@ -241,6 +241,11 @@
           "date": "2026-12-21",
           "ko": "시도별 버스 통근 비율에 맞춰 지방 정류장에서 기다리는 시민 수를 조정해 주셔서 고맙습니다.",
           "en": "Thank you for using regional bus commuting shares to estimate how many people wait at local bus stops."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "서울 버스정류장을 승차문 쪽에 맞추고 정차 지점과 교차로의 거리까지 확인해 주셔서 고맙습니다.",
+          "en": "Thank you for matching Seoul stops to the boarding side and checking how far buses stop from junctions."
         }
       ]
     },
