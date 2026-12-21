@@ -157,8 +157,9 @@ const owners = [
   // Inputs read indirectly by generators, or assembled from tile coordinates.
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
-  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin']],
-  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections']],
+  // Promoted props read roads, buildings and ground under each footprint via the manifest.
+  [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets']],
+  [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections', 'promote-local-assets']],
   [/^(?:public\/chunks\/terrain_overview\.bin|data\/osm-school-fields\.json)$/, ['regress-playgrounds']],
   [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
   [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
