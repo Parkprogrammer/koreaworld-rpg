@@ -635,7 +635,11 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     if (dh) for (const p of [r.pts[0], r.pts.at(-1)]) { const e = brE[sk(p)] ||= [0, 99]; e[0]++; e[1] = min(e[1], dh); }
   }
 
-  const hitsBldg = (x, z) => giAt(x, z).some(b => inPoly(x, z, b.pts));
+  // A balcony is a landing surface above the street. Test the underside
+  // (1.2 m below lb) for 2 m of walking clearance over the raised paving.
+  // Trees and the ramp classifier still use the whole plan view.
+  const hitsBldg = (x, z, pavement) => giAt(x, z).some(b => inPoly(x, z, b.pts) &&
+    (pavement === undefined || !b.ledge || b.lb - 1.2 < ht(x, z) + pavement + 2));
   const jAt = (x, z, wi, ux, uz, edge=false) => {
     let d = 18;
     for (const [rx, rz, rr] of rbts) d = min(d, hypot(rx - x, rz - z) - rr);
@@ -798,6 +802,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
       const hw = w * .5, noSw = !c || r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       // Only ordinary ground approaches contribute estimated zebras.
       if (noSw) continue;
+      const blocksWalk = (x,z) => hitsBldg(x,z,ry + .13);
       pts.forEach((p,i)=>(node[sk(p,2)] ||= [p,[]])[1].push([wi,i]));
       const swFull = PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
       for (const s of [1, -1]) {
@@ -805,7 +810,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
         const flush = () => {
           if (q.length > 1 && qLen >= 3) {
             // 교차로 귀퉁이: 곡선 연석과 보도를 깔고 띠 끝을 곡선 시작점까지 줄인다 (public/structs/sidewalk-corners.js)
-            q = SM?.sw(q, s, qW, hw, ry, rCol, wi, street, hitsBldg, nbHit) || q;
+            q = SM?.sw(q, s, qW, hw, ry, rCol, wi, street, blocksWalk, nbHit) || q;
             const start = roadB.p.length, e = AR[11].map(([a, b]) => [s * (hw + a), b]);
             ribbon(q, qW, ry + .13, TB[6], 1, 0, s * (hw + qW * .5), s);
             extrude(q, ry, s > 0 ? e : e.reverse(), TB[7]);
@@ -822,7 +827,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
           const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
           if (!med && jc[i] >= 1 && free(pt(hw + .35),.15)) for (const sw of cands) {
             const m = pt(hw + sw * .5), o = pt(hw + sw);
-            if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !hitsBldg(...o)) { wOk = sw; break; }
+            if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !blocksWalk(...o)) { wOk = sw; break; }
           }
           if (wOk) {
             if (qW && qW !== wOk) flush();

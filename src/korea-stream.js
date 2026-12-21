@@ -52,24 +52,22 @@ export function missingBuildings(tx, tz, local, extra) {
   const [x,z]=chunkOrigin(tx,tz);
   // Match the same signed 16-bit coordinates the encoder writes. Global
   // rounding differs at half units, notably in west Seoul.
-  const point=(p,i)=>chunkCoord(p[i],x)*65536+chunkCoord(p[i+1],z);
-  const first=new Map();
-  for (const b of local) {
-    const key=point(b.pts,0), rows=first.get(key);
-    if (rows) rows.push(b); else first.set(key,[b]);
-  }
+  const point=(p,i)=>chunkCoord(p[i],x)*65536+chunkCoord(p[i+1],z)|0;
+  // Border cells usually have few local records. Keep one compact list,
+  // including all the buildings sharing a corner.
+  const first=new Int32Array(local.length);
+  for (let i=0;i<local.length;i++) first[i]=point(local[i].pts,0);
   return extra.filter(b=>{
     const p=b.pts,n=p.length;
     for (let i=0;i<n;i+=2) {
-      const rows=first.get(point(p,i));
-      if (!rows) continue;
-      for (const a of rows) {
+      const key=point(p,i);
+      for (let k=first.indexOf(key);k>=0;k=first.indexOf(key,k+1)) {
+        const a=local[k];
         if (a.pts.length!==n || Mr(a.h*10)!==Mr(b.h*10)) continue;
-        for (const dir of [1,-1]) {
+        for (let dir=1;dir>=-1;dir-=2) {
           let j=2;
           for (;j<n;j+=2) {
-            const k=(i+dir*j+n)%n;
-            if (point(a.pts,j)!==point(p,k)) break;
+            if (point(a.pts,j)!==point(p,(i+dir*j+n)%n)) break;
           }
           if (j===n) return false;
         }
