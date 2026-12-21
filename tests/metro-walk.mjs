@@ -283,15 +283,18 @@ console.log('[PASS] shared time with skewed client clocks');
     const room=trainRoom(run,500,0);
     assert.ok(!rooms.has(room) && room.startsWith('ric'));
     rooms.add(room);
+    const maxKmh=line==='M1'?600:1225;
+    assert.equal(railLines[line].maxKmh,maxKmh);
+    let fastest=0;
     for(const [i,track] of run.tracks.entries()) {
       const dep=(500*run.headway+run.times[i])*1000;
       const arr=(500*run.headway+run.times[i+1])*1000;
       const ride=rideAt(run,500,(dep+DWELL*1000+arr)/2);
-      const limit=(line.startsWith('K')?1225:line==='M1'?150:300)/3.6;
+      const limit=maxKmh/3.6;
       // The absolute clock round trip can miss a triangular profile's peak by a few picoseconds.
       const peak=Math.min(limit,Math.sqrt(ACCEL*track.length));
       assert.ok(ride.speed<=limit && Math.abs(ride.speed-peak)<1e-8);
-      if (i===0 && line==='K1') assert.equal(Math.round(ride.speed*3.6),1225);
+      fastest=Math.max(fastest,ride.speed);
       assert.equal(ride.doors,0);
       const landing=rideAt(run,500,arr+1200);
       assert.equal(landing.speed,0);
@@ -301,6 +304,7 @@ console.log('[PASS] shared time with skewed client clocks');
         (!j || p.d>ps[j-1].d && Math.cos(p.yaw-ps[j-1].yaw)>.9)),line+' '+ids[i]);
       legs++;
     }
+    assert.equal(Math.round(fastest*3.6),maxKmh,line);
   }
   console.log('[PASS]',rooms.size,'intercity runs and',legs,'station pairs in travel order');
 }

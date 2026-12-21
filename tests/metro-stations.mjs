@@ -304,7 +304,7 @@ function travel(t,n=1) {
     now=arrival(i)+10000+r.tracks[i].duration*500;
     t.step(.05,[0,0,false]);
     assert.ok(t.ride.speed>0 && t.ride.speed<=(t.line.maxKmh ?? 300)/3.6);
-    if(t.line.brand==='ktx') {
+    if(t.line.brand) {
       t.ride.cab=true;
       t.step(.05,[0,0,false]);
       const speed=t.view.train.getObjectByName('metro-sign-speed');
@@ -873,7 +873,7 @@ try {
     assert.ok(t.run.id.startsWith('ic'));
     assert.equal(t.run.platforms[t.dock].openAir,!s.underground);
     const track=t.run.tracks[t.dock];
-    const limit={ktx:1225,srt:300,mugunghwa:150}[t.line.brand]/3.6;
+    const limit={ktx:1225,srt:1225,mugunghwa:600}[t.line.brand]/3.6;
     assert.ok(Math.abs(track.sample(track.duration/2).speed-Math.min(limit,Math.sqrt(ACCEL*track.length)))<1e-8);
     travel(t);
     assert.equal(t.ride.index,t.dock+1);

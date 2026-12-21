@@ -6,14 +6,14 @@
 
 - 게임의 63개 역에서 KTX 6개 노선, SRT 2개 노선, 무궁화호 경부선이 양방향으로 운행합니다.
 - 철도 개찰구에서 2,600원을 한 번 냅니다. 유료 구역 안에서는 갈아탈 수 있습니다. 도시철도로 갈아탈 때는 밖으로 나가 별도 입구로 들어가야 합니다.
-- 정차 10초, 기본 배차 24초, 최고 속도 KTX 1,225 km/h, SRT 300 km/h, 무궁화호 150 km/h는 게임 설정입니다. 짧은 구간에서는 최고 속도에 도달하기 전에 감속합니다. 실제 시간표, 역별 승강장 번호, 운임과 다릅니다.
+- 정차 10초, 기본 배차 24초, 최고 속도 KTX 1,225 km/h, SRT 1,225 km/h, 무궁화호 600 km/h는 게임 설정입니다. 짧은 구간에서는 최고 속도에 도달하기 전에 감속합니다. 실제 시간표, 역별 승강장 번호, 운임과 다릅니다.
 - 역 건물 앞의 출입구 위치와 대합실, 열차 길이는 플레이에 맞춰 단순화했습니다. 광명, 수서, 동탄은 지하 승강장으로 설정했습니다. 지상 선로 자료의 공백을 연결하는 구간과 터널은 추정치입니다.
 
 ## Routes and play
 
 Walk through the signed entrance, pass the fare readers, then board through an open door on the correct platform. The route map is for information. Walk back out during a stop or stay aboard until the terminus. A single 2,600 won game fare covers transfers inside the paid intercity area. Leave the station to switch to urban rail. Urban transfer discounts and K-Pass credits do not apply to this fare.
 
-The nine patterns run both ways with 10 second stops, a base interval of 24 seconds and game speed limits of 1,225 km/h for KTX, 300 km/h for SRT and 150 km/h for Mugunghwa. On short runs trains start braking before reaching their limit. Stations, coach lengths, fares and schedules are simplified for play. Gwangmyeong, Suseo and Dongtan use underground platforms. Entrances are estimates adjusted for obstacles when the street loads.
+The nine patterns run both ways with 10 second stops, a base interval of 24 seconds and game speed limits of 1,225 km/h for KTX and SRT and 600 km/h for Mugunghwa. On short runs trains start braking before reaching their limit. Stations, coach lengths, fares and schedules are simplified for play. Gwangmyeong, Suseo and Dongtan use underground platforms. Entrances are estimates adjusted for obstacles when the street loads.
 
 ## 자료와 재생성 / Sources and rebuild
 

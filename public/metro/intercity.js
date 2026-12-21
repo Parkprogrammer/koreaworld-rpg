@@ -77,7 +77,7 @@ const patterns=[...RAIL_DATA.lines,['mugunghwa','무궁화호 경부선',convent
 export const railLines=Object.fromEntries(patterns.map(([key,name,indices],i)=>{
   const id=codes[i],brand=key.split('-')[0];
   // Game speed caps. Short legs still need room to brake before the platform.
-  const maxKmh={ktx:1225,srt:300,mugunghwa:150}[brand];
+  const maxKmh={ktx:1225,srt:1225,mugunghwa:600}[brand];
   return [id,{id,name,brand,maxKmh,color:colours[i],indices}];
 }));
 
