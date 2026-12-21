@@ -6,7 +6,7 @@
 //   퇴근해 집에 온 뒤의 저녁은 집에서, 60세 이상은 일하는 날 밤 카페에 들르지 않는다.
 import { NO_WORKPLACE } from '../lib/kr-occupation.js';
 import { FARM_MONTH } from '../traffic-ext/farm-vehicles.js';
-import { lunarPhase } from '../lib/kr-holidays.js';
+import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { hashString } from './core.js';
 import { commuteMode, modeCommute } from './commute-time.js';
 import { suneungPlan } from './suneung-plan.js';
@@ -55,14 +55,8 @@ export const HIKE_DAY = .22;
 /** 날짜 키: 한국 날짜. 요일을 고정한 점검(__game.weekday)에서는 null이라 날짜로 가르지 않는다 */
 export const dayKey = t => t === undefined && Number.isInteger(globalThis.__game?.weekday) ? null : new Date((t ?? Date.now()) + 9 * 36e5).toISOString().slice(0, 10);
 
-// 한 명의 일과를 고른다. 날짜와 공휴일 판정은 명단 전체에 한 번만 계산한다.
-// An explicit simulation time also supplies the farming season and lunar holiday.
-export function selectDay(c, rest, exam, key, t) {
-  if (rest) return restWorks(c, t) || !c.planR ? c.planW : dayPlan(c.planR, c, key);
-  return offDay(c, key) || (exam ? (c.planS ||= suneungPlan(c.planW)) : c.planW);
-}
 /** 쉬는 날 일과를 그날 것으로 (실행 쪽이 쉬는 날 일과를 고르는 자리들이 함께 쓴다) */
-export const restPlan = (c, key = dayKey()) => dayPlan(c.planR || c.planW, c, key);
+export const restPlan = (c, key = dayKey(), t) => restWorks(c, t) ? c.planW : dayPlan(c.planR || c.planW, c, key);
 /** 그날의 일과. dayKey(한국 날짜 문자열)가 없으면(요일을 고정한 점검 등) 그대로 돌려준다. 바뀌지 않는 날은 같은 배열을 돌려준다 */
 export function dayPlan(plan, n, dayKey) {
   if (!Array.isArray(plan) || dayKey == null || !plan.some(r => r[2] === 'hike')) return plan;
@@ -109,8 +103,21 @@ export function offDay(c, dayKey) {
   }
   return out;
 }
-/** 평일 일과를 그날 것으로: 평일 휴무이면 쉬는 일과, 아니면 평일 일과 (식구 쪽 god/family.js, home/famout.js가 쓴다) */
-export const weekPlan = (c, key = dayKey()) => offDay(c, key) || c.planW || c.plan;
+// 식구와 거리 시민이 같은 날짜의 일과를 쓴다. 평일 휴무이면 수능일에도 출근하지 않는다.
+export function weekPlan(c, key = dayKey(), exam = key == null ? globalThis.__game?.suneung === true : suneungNow(Date.parse(key))) {
+  return offDay(c, key) || (exam && c.planW ? (c.planS ||= suneungPlan(c.planW)) : c.planW || c.plan);
+}
+// Supply the simulated instant when replaying a different season or lunar holiday.
+export function planForDay(c, rest, key = dayKey(), exam, t) {
+  return rest ? restPlan(c, key, t) : weekPlan(c, key, exam);
+}
+
+// 연이틀 같은 시각에 다른 장소로 갈 수 있다. 전날의 실내 도착 기록은 넘기지 않는다.
+export function startDay(residents, arrivals, rest, key, exam) {
+  arrivals.clear();
+  for (const c of residents) if (c.planW) c.plan = planForDay(c, rest, key, exam);
+}
+
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');

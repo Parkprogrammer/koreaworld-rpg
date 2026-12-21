@@ -10,7 +10,7 @@ import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js'
 import { materialize } from '../../../public/npc/named-citizen.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import * as look from '../../../public/npc/core.js';
-import { attachRoutine,selectDay,dayKey } from '../../../public/npc/work-day.js';
+import { attachRoutine,planForDay,dayKey } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
@@ -47,7 +47,7 @@ function streetResident(id,rest,exam,local,utcMs) {
       citizens.push(materialize(entry,pattern,rest));
   }
   const date=dayKey(utcMs);
-  for (const c of citizens) if (c.planW) c.plan=selectDay(c,rest,exam,date,utcMs);
+  for (const c of citizens) if (c.planW) c.plan=planForDay(c,rest,date,exam,utcMs);
   const person=cast.restore(id,citizens,atlas.regions,atlas.places);
   if (!person?.plan?.length || !person.anchors?.home) throw Error('Street citizen missing. Keep the original slot.');
   return person;
@@ -75,7 +75,7 @@ export function residentBody(id,utcMs,local,fix) {
     : street ? streetResident(id,rest,!rest && isSuneung(utcMs),local,utcMs)
     : local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
-  if (person.planW) person.plan=selectDay(person,rest,!rest && isSuneung(utcMs),dayKey(utcMs),utcMs);
+  if (person.planW) person.plan=planForDay(person,rest,dayKey(utcMs),!rest && isSuneung(utcMs),utcMs);
   if (!heights) {
     look.setNpcTemplates(json('npc/templates'));
     const source=new URL('../../../public/models/citizens/manifest.json',import.meta.url);
@@ -94,7 +94,7 @@ export function residents(key, utcMs) {
     // Seoul's directory points at the original templates. Attach the two
     // schedules the same way as npc.js without mutating the shared roster.
     const n = row.stops ? raw : seoulResident(raw);
-    n.plan = selectDay(n,rest,exam,date,utcMs);
+    n.plan = planForDay(n,rest,date,exam,utcMs);
     return n;
   });
 }

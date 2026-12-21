@@ -9,7 +9,7 @@ import { restoreCensus } from '../../../public/npc/census-return.js';
 import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
 import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
 import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js';
-import { attachRoutine, dayKey, dayPlan, offDay, selectDay } from '../../../public/npc/work-day.js';
+import { attachRoutine, dayKey, dayPlan, offDay, planForDay } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import { swap,seedOf,monthOf,dailyHousing } from '../../../public/god/body.js';
@@ -73,8 +73,8 @@ assert.ok(!cast.restore(old.uuid+'0',citizens,regions,places));
 let changed=0;
 for (const t of [now,sunday]) {
   const date=dayKey(t);
-  const live=createRegionalCitizens({hash:hashString,trait:npkTrait,T,
-    planFor:n=>selectDay(n,t===sunday,false,date,t)});
+  const live=createRegionalCitizens({hash:hashString,trait:npkTrait,T});
+  live.updatePlans(n=>{ if (n.planW) n.plan=planForDay(n,t===sunday,date,false,t); });
   for (const n of examples) {
     const body=residentBody(n.uuid,t);
     assert.equal(body.person.uuid,n.uuid);

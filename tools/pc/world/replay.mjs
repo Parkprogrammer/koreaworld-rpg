@@ -33,7 +33,7 @@ async function calendar(page, url) {
     await page.clock.setFixedTime(t);
     const expected = await page.evaluate(async root => {
       const load = f => import(new URL(f, root).href);
-      const [{ directory }, { selectDay, dayKey, attachRoutine }, { placeStationGuide }, { isRestDay, suneungNow }] =
+      const [{ directory }, { planForDay, dayKey, attachRoutine }, { placeStationGuide }, { isRestDay, suneungNow }] =
         await Promise.all(['npc/national-citizens.js','npc/work-day.js','npc/outing.js','lib/kr-holidays.js'].map(load));
       const data = await directory(), routines = await (await fetch(new URL('data/npc/routines.json',root))).json();
       const rest = isRestDay(), exam = !rest && suneungNow(), key = dayKey();
@@ -41,7 +41,7 @@ async function calendar(page, url) {
       return rows.map(row => [row.key, data.list(row,rest).map(raw => {
         const n = structuredClone(raw);
         if (!row.stops) { placeStationGuide(n); attachRoutine(n,routines); }
-        return [n.uuid, selectDay(n,rest,exam,key)];
+        return [n.uuid, planForDay(n,rest,key,exam)];
       })]);
     }, url);
     assert.equal(expected.length,2);
