@@ -38,6 +38,8 @@
 
 교차로 유도선의 위치와 색은 조사 자료에서 가져옵니다. 선 폭 20 cm와 칠한 부분 1 m, 빈 부분 1 m는 추정값입니다. 고가 상판, 노면이 없는 부분, 횡단보도와 정지선은 피합니다. 기존 서울시 유도선은 새 자료를 적용할 수 없는 곳에 남습니다. 강남역에서 서울시 중앙버스전용차로 두 줄과 같은 위치로 확인한 유도선은 파란색으로 표시합니다.
 
+도엽에 따라 같은 흰 유도선도 갱신일과 점선 시작점이 다릅니다. 한강대교 남단에서 B223AC719002와 B223AD700920의 시작점은 약 88 cm 떨어져 있습니다. 둘 다 그리면 빈칸이 거의 사라집니다. 생성기는 A2 검사에 통과한 흰 유도선(525/212)끼리 비교해 더 최근 선을 남깁니다. 같은 진행 방향, 양 끝점 차 1.5 m 이내, 길이비 90% 이상, 공통 구간의 정점 투영 거리 15 cm 이내와 높이 차 45 cm 이내가 모두 필요합니다. 이 수치는 중복 판정 기준입니다. 같은 날짜, 다른 층, 옆 차로와 일부만 겹치는 선은 이 단계에서 지우지 않습니다.
+
 HGP2 파일은 같은 날 조사한 횡단보도(5321)와 나란한 B3 자전거횡단보도(534)를 추가로 담습니다. 두 면의 위치, 방향, 높이와 폭이 맞고 게임에서도 인접한 횡단보도와 차도가 확인될 때만 그립니다. 붉은 색과 흰 점선의 간격은 추정값입니다. 534는 보행 경로를 만들지 않습니다. 광화문 KT 앞은 서울시 이단 횡단보도와 나란한 붉은 구간을 표현하되 원본의 5321 분류를 유지합니다.
 
 HGP3 파일은 양방향 중앙버스전용차로의 공통 기준선을 담습니다. 같은 갱신일의 A2 지상 버스전용차로(차로 기능 코드 4)와 B2 중앙선(501)을 95 cm 이하 간격으로 대조합니다. 1줄(111)과 2줄(121) 표시는 방향별 기록이 있으면 한 쌍으로 묶습니다. 높이 차가 35 cm를 넘거나 A4 보도 또는 자전거도로가 기준선에서 2.7 m 이내에 있으면 제외합니다.
@@ -271,6 +273,8 @@ The four corner markings at Gangnam Station use single yellow B2 safety lines (5
 The NGII [survey-3d data on data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55/survey-3d) supplies B2 guides (525) and U-turn lines (502). Compare relative heights with ground A2 lanes at five samples. The vertical datum may differ from the game's. The [paint index](../public/data/hd-guides/index.json) records the input index hash, source and totals. With a separate checkout, run `node scripts/build-hd-guides.mjs ../data-hdmap/survey-3d` to verify, adding `--write` to rebuild.
 
 Guide paths and colours come from the survey. Stroke width (20 cm) and timing (1 m paint, 1 m gap) are estimates. The paths avoid decks, gaps in the pavement, crossings and stop bars. Existing city guides cover missing areas. Two matching Gangnam Station bus guides take their blue colour from the Seoul median bus lane survey.
+
+A resurvey can shift the start of a dashed guide. South of Hangang Bridge, B223AC719002 and B223AD700920 start about 88 cm apart. Painting both fills most of the gaps. After A2 validation, the offline builder keeps the later white guide (525/212) only when directions agree, both ends match within 1.5 m, lengths agree within 10%, and vertex projections over the shared reach differ by at most 15 cm horizontally and 45 cm vertically. These are matching tolerances. This step preserves same-date paths, other levels, adjacent lanes and partial overlaps.
 
 HGP2 packs add B3 bicycle crossings (534) beside pedestrian bands (5321) from the same survey date. Check position, heading, height and width. Draw only on a continuous street surface next to a visible pedestrian crossing. The red colour and border dash spacing are estimates. A 534 polygon creates no pedestrian route. Near KT at Gwanghwamun the red strip next to the registered double crossing retains its source classification (5321).
 

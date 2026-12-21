@@ -107,6 +107,7 @@ const shared = new Map(Object.entries({
   'scripts/grade-river-lanes.mjs': ['road-paint'],
   'scripts/fit-jongmyo-street.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth','namdaemun-links'],
   'scripts/fit-crossing-arms.mjs': ['road-paint','hd-zebra-clearance','traffic-smooth'],
+  'scripts/lib/guide-revisions.mjs': ['data-contracts','hd-roads','road-paint'],
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],

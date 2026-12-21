@@ -8,6 +8,34 @@ import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { busSurvey } from '../scripts/lib/bus-medians.mjs';
 import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
 import { surveyCrossings } from '../scripts/lib/hd-crossings.mjs';
+import { olderGuides } from '../scripts/lib/guide-revisions.mjs';
+
+// Different surveys may replace the link IDs and the first dash. Only
+// retire a dated, white B2 guide that follows the same physical lane.
+{
+  const path=(date,z=0,h=0,style=0)=>({style,date,points:[[0,z,h,0],[2000,z,h,2000]]});
+  const old=path('20231026'),next=path('20231101',8,5);
+  const keep=[path('20231101',-260),path('20231026',5,500),path('20231026',0,0,1),
+    path('20231026',0,0,2),path(undefined),path('20231101',4)];
+  const curved=path('20231026');
+  curved.points.splice(1,0,[1000,34,0,1001]);
+  curved.points[2][3]=2002;
+  const rows=[old,next,curved,...keep];
+  assert.deepEqual([...olderGuides(rows)],[old]);
+  assert.deepEqual([...olderGuides(rows.reverse())],[old]);
+  assert.equal(olderGuides([old]).size,0);
+  // A matching path may start in the next bin. Never drop it for a
+  // reverse survey, for the same date or for a track on a different deck.
+  const reversed=path('20231101');
+  reversed.points=[[2000,0,0,0],[0,0,0,2000]];
+  assert.equal(olderGuides([old,reversed,path('20231026'),path('20231101',0,46)]).size,0);
+  const across=path('20231027',-1);
+  assert.deepEqual([...olderGuides([old,across])],[old]);
+  // Two old versions can each be close to an intermediate one but not
+  // to each other. Only a retained replacement may retire another line.
+  const mid=path('20231028',12),last=path('20231029',24);
+  assert.deepEqual([...olderGuides([mid,old,last])],[mid]);
+}
 
 // Small B3 rings crossing the seam at z=0. The two 533 bands have a
 // 40 cm gap and staggered kerbs. The two outside 544 ramps are not
@@ -231,6 +259,18 @@ for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   assert.deepEqual(rows.find(g=>Math.hypot(g[0][0]+469.35,g[0][1]+550.22)<.03),pair,
     'the road in the southern tile continues to both northern bands');
   assert.ok(Math.abs(pair[0][2]+pair[1][2])<.001 && Math.abs(pair[0][3]+pair[1][3])<.001);
+}
+// South of Hangang Bridge. The 2023-11-01 survey of this white 525 guide begins 88 cm
+// later than the 2023-10-26 survey. Both phases together look solid.
+{
+  const {paths}=(await hdChunk({tx:-4,tz:11})).survey;
+  const has=(x,z,X,Z)=>paths.some(p=>p[0]===0 && Math.hypot(p[1]-x,p[2]-z)<.03 &&
+    Math.hypot(p.at(-2)-X,p.at(-1)-Z)<.03);
+  assert.ok(has(-1950.13,5893.40,-1908.96,5839.20),'B223AD700920');
+  assert.ok(!has(-1950.87,5893.87,-1909.01,5839.25),'old phase B223AC719002');
+  assert.ok(has(-1947.78,5895.77,-1906.27,5840.74),'adjacent lane B223AD700919');
+  assert.ok(has(-1920.87,5864.78,-1938.09,5869.87) &&
+            has(-1912.17,5863.41,-1936.83,5869.30),'keep partial overlaps');
 }
 const west=(await hdChunk({tx:-7,tz:11})).survey.platforms;
 const east=(await hdChunk({tx:-6,tz:11})).survey.platforms;

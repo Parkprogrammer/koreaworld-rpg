@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
+import {olderGuides} from './lib/guide-revisions.mjs';
 import {surveyCrossings} from './lib/hd-crossings.mjs';
 import {crossingOutlines} from './lib/crossing-outlines.mjs';
 import {hdNear} from '../public/traffic-ext/hd-roads.js';
@@ -80,7 +81,7 @@ scan('B2',(_,props,parts)=>{
       grid.get(k).push(s);
       samples.push(s);
     }
-    lines.push({style,points,samples});
+    lines.push({style,points,samples,date:props[5]});
   }
 });
 const dedicated=busSurvey();
@@ -142,7 +143,8 @@ function cellRows(i,j) {
   if(!pack.has(slot))pack.set(slot,[]);
   return pack.get(slot);
 }
-for(const {style,points,samples} of lines) {
+const accepted=[];
+for(const {style,points,samples,date} of lines) {
   const linked=samples.some(s=>s.linked),hits=samples.filter(s=>s.same).length;
   // On a broad, level intersection an outer lane can be missing from
   // A2. Allow a wider search at the ends only if all five elevations
@@ -155,7 +157,13 @@ for(const {style,points,samples} of lines) {
   const key=[style,...[end(path[0]),end(path.at(-1))].sort(),end([samples[2].x,samples[2].z])].join(':');
   if(seen.has(key))continue;
   seen.add(key);
-  const i=floor(samples[2].x/50000),j=floor(samples[2].z/50000);
+  accepted.push({style,date,points,path,i:floor(samples[2].x/50000),j:floor(samples[2].z/50000)});
+}
+// Never retire a usable path in favour of a rejected survey record.
+const stale=olderGuides(accepted);
+for(const guide of accepted) {
+  if(stale.has(guide))continue;
+  const {style,path,i,j}=guide;
   // HGP1. Store the original path order. Signed 2 cm offsets from
   // the 500 m cell centre keep even long curves inside Int16.
   assert.ok(path.length>=2 && path.length<=255);
