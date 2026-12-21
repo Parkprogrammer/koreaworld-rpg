@@ -167,8 +167,6 @@ for (const sx of ['f', 'm']) for (const g of GIVEN[sx]) for (const su of SUR.sli
 
 // 5. 연결: npc.js 는 군중을 다시 짤 때 지역 묶음을 정하고(서울이면 없음), poolFor(군중, 대화창 목록), 이름 있는 시민 고리, 장소 사람 모습, findNpc 가 그 묶음을 씀.
 //    npc-ui.js 는 대답을 기억에 넣기 전에 regionText, 말씨 줄(첫 인사)은 그대로
-assert.ok(rd('public/npc/npc.js').includes('regCit.updatePlans(applyDay)'));
-assert.ok(rd('public/npc/npc.js').includes('c.plan = planForDay(c, restOn, dayK, snOn)'));
 const npc = rd('public/npc/npc.js'), nui = rd('public/npc/npc-ui.js');
 assert.ok(npc.includes("import { createRegionalCitizens } from './regional-citizen.js';"));
 assert.ok(npc.includes('regCit.updatePlans(applyDay);'));
