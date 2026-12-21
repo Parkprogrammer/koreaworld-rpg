@@ -162,6 +162,18 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 평양역전백화점 / Pyongyang Yokjon Department Store
+
+평양역 광장에서 `평양역전백화점`을 찾는다. 녹색 차양 옆으로 들어가 화장품 매대에서 신발 전시장을 지나 다른 문으로 나올 수 있다. 사진에 나온 서로 다른 시기의 전시를 한 층에 모았다. 물건을 구입할 수는 없다. [외관과 매대 사진](NORTH_PHOTOS.md#yokjon-store)
+
+Search for `Pyongyang Yokjon Department Store` on Station Square. Enter beside the green canopy, walk past cosmetics and shoes, and leave by the other door. The ground floor combines displays from different years. Products are scenery. See the [photographs and estimates](NORTH_PHOTOS.md#yokjon-store).
+
+### 대성백화점 / Daesong Department Store
+
+`대성백화점`을 찾아 유리벽 왼쪽의 열린 문으로 들어간다. 꽃장식 기둥 사이 두 계단 중 한쪽을 걸어 올라가 가전제품과 옷을 보고 반대쪽으로 내려올 수 있다. 건너편 날개는 기둥 사이 길이 열려 있다. 간판과 밤의 유리벽은 [사진](NORTH_PHOTOS.md#daesong-store)을 참고했다. 상품 구입은 지원하지 않는다.
+
+Search for `Daesong Department Store`. Walk through the doors to the left of the glass court. Climb one stationary escalator between planted columns and return by the other. The shop displays are scenery. A passage runs underneath the side wing. See the [photographs and estimates](NORTH_PHOTOS.md#daesong-store).
+
 ### 릉라물놀이장 / Rungna Water Park
 
 `릉라물놀이장`을 찾아가면 둥근 풀과 흰 물미끄럼대가 먼저 보인다. 수조를 왼쪽으로 돌아 철골탑에 오르거나 오른쪽 조약대에서 다리 쪽을 보자. 강을 향해 계단을 내려가면 배구장, 롱구장과 모래배구장이 있다. [자료와 추정 범위](NORTH_PHOTOS.md#rungna-water).
