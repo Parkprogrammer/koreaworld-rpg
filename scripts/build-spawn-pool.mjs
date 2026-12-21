@@ -60,7 +60,9 @@ for (const n of cit) {
   const sleep = [live.planW, live.planR, suneungPlan(live.planW)].flatMap(p =>
     p?.filter(r => r[2] === 'home_rest' && (r[6] === 'sleep' || r[6] === 'nap')) || []);
   const an = { ...n.anchors, home: { ...n.anchors.home, ...(rt.homes?.[n.uuid] || {}) }, hike: rt.hikes?.[n.uuid] }, bl = [];
-  for (const [a, b, act, k] of plan) {
+  for (const [a, b, act, k, , , why] of plan) {
+    // 집밥도 집에서 보내는 시간이라 역 출구로 옮길 수 없다.
+    if (why === 'meal_home') continue;
     const evening = a === H1 && b >= H1 + .25 && act !== 'home_rest';
     let p = an[k];
     if (evening) {
