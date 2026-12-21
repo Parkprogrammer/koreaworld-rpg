@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 원산 송도원 일대 / Songdowon in Wonsan
+
+`송도원려관`의 버스 옆에서 두 겹 현관 지붕과 객실 발코니를 올려다보자. `동명호텔`은 높은 녹색 벽 사이에 유리가 길게 나 있다. `송도원각`에는 생선 그림과 석쇠가 있는 마당을 상상해 만들었다. `송도원청년야외극장`에서는 무대 양쪽 계단과 좌석 사이를 걸을 수 있다. [자료와 추정 범위](NORTH_PHOTOS.md#songdowon-shore)
+
+Stand by the coach at `Songdowon Hotel` for a view of the entrance canopy and the long balconies. Look for the glass between two green walls at `Tongmyong Hotel`. The courtyard at `Songdowon Restaurant` is an interpretation with a painted school of fish and tables set for grilling. Climb either staircase at `Songdowon Youth Outdoor Theatre` and explore the aisles between the seats. [Photo notes](NORTH_PHOTOS.md#songdowon-shore)
+
 ### 혜산 광장과 도서관 / Hyesan Square and the library
 
 `광장백화점`의 진열창에서 옷감과 그릇을 찾아보자. `혜산시문화회관`은 계단 오른쪽 벽화에서 옆 통로로 들어가면 안마당이 나온다. `혜산 광장의 팔각지붕 건물`은 위에서 보면 지붕의 층이 잘 보인다. 광장 동쪽 `량강도과학기술도서관 (위치 추정)`에는 문 세 쌍 위로 금빛 원자 문양이 걸려 있다. [자료와 추정 범위](NORTH_PHOTOS.md#hyesan-square)

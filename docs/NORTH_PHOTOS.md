@@ -571,3 +571,20 @@ The [June 2024 overhead image](https://www.dailynk.com/20240723-2/) helps locate
 The inner ring of the cultural hall follows OpenStreetMap. The covered passage, columns and landscape mural are interpretations. The use and name of the octagonal building remain unknown. We estimated its height at 21 m because the available views do not establish the 35 m suggested by 3D-GloBFP. The store and hall use that dataset's approximate heights of 15 and 16 m. The 10 m Sentinel-2C image from 18 September 2025 (52TDL) helps distinguish roof areas from vegetation.
 
 The library uses the provincial library footprint on OpenStreetMap. The facade photograph shows the three window bays at each end, eight in each recessed wing and an atom on the central glazing. The closer view shows the columns, three pairs of doors and the name above them. The photographs do not give a precise address. We marked the location as approximate and used a shortened facility name on the roof. Heights, reverse elevations, colours and step counts are estimates. No photographs are distributed.
+
+<a id="songdowon-shore"></a>
+### 원산의 송도원 일대 / Songdowon in Wonsan
+
+[송도원려관 외곽선](https://www.openstreetmap.org/relation/6125267)에 맞춰 건물 안쪽 두 마당을 비우고 바닷가를 향한 날개 끝을 둥글게 그렸다. [2013년 거리 쪽 모습](https://commons.wikimedia.org/?curid=95096274)과 [유리문 사진](https://commons.wikimedia.org/?curid=95096334)에서 낮은 현관동, 길게 돌출된 발코니, 짙은 현판과 둥근 문고리를 살폈다. [KTG의 객실 사진](https://www.north-korea-travel.com/songdowon-hotel.html)에서 베란다 칸막이를, [여행사 안내와 현관 사진](https://www.youngpioneertours.com/songdowon-hotel/)에서 11층과 겹지붕, 네 기둥과 관목을 확인했다. 시기와 빛에 따라 색이 달라 푸른 회색과 청록을 섞었다. 정차한 버스와 지붕 위 설비는 창작이다.
+
+[동명호텔](https://www.openstreetmap.org/way/1182648439)은 [KTG의 현관 쪽 전경과 창 색 설명](https://www.north-korea-travel.com/tongmyong-hotel.html)을 참고했다. 낮은 날개의 띠창 위로 두 녹색 벽을 올리고 그 사이에 유리창을 냈다. [송도원각](https://www.openstreetmap.org/way/641834145)은 식당이라는 점과 건물 윤곽만 확인했다. 물고기 그림과 기와지붕, 야외 식탁, 창살은 [원산 부두의 해산물 구이](https://www.youngpioneertours.com/seafood-north-korea/)에서 착안해 그렸다. 호텔 안의 식당과는 별개다.
+
+[송도원청년야외극장](https://www.openstreetmap.org/way/641834137)은 [2013년 무대와 좌석 사진](https://chosonsinbo.com/2013/05/kcna_130531-2/)과 [2017년 공연 보도](https://chosonsinbo.com/2017/09/sinbo-k_170922-2/)를 봤다. 원형 지붕 아래의 삼각 골조와 목재 무대벽, 앞줄의 붉은 의자와 뒷줄의 푸른 의자를 살렸다. 3,000석에서 5,000석으로 늘리는 내용이 기사에 나온다. 게임에서는 34줄 4,944석으로 구성했다. 실제 현 좌석 수와 통로 위치는 확인하지 못했다.
+
+2026년 5월 1일 Copernicus Sentinel-2B 52SCJ 자연색 영상은 해안선과 지붕의 큰 방향을 살피는 데 썼다. 10 m 화소로는 간판과 창이 보이지 않는다. 높이와 출입구, 사진에 없는 뒷면과 가구 배치는 추정이다. 원본 사진과 위성 영상을 게임에 넣지 않았다.
+
+The mapped perimeter of Songdowon Hotel includes two courtyards and a round bay. The 2013 views show projecting balconies and round pulls on the glass doors. The KTG view shows the balcony partitions. Young Pioneer Tours describes eleven floors and shows a two-level canopy with paired supports. We used cool grey and teal to reflect the variation between photographs. The coach and rooftop equipment are original props.
+
+For Tongmyong Hotel the KTG view shows two green walls around a strip of glass. The restaurant called Songdowon is a separate mapped building. Only its use, name and ground plan are known here. Its tiled roofs, fish panel, lattice and grill tables are interpretations inspired by Wonsan waterfront dining.
+
+The 2013 and 2017 theatre views inform the timber backdrop, white truss and two seat colours. The story mentions expanding from 3,000 to 5,000. The 4,944 seats in 34 rows are a modelling choice. We used the 10 m Sentinel-2B 52SCJ image of 1 May 2026 for the waterfront and broad orientation. Heights, unseen elevations, aisles and furniture are estimates. The photographs and satellite pixels are not included.
