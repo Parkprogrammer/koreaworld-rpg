@@ -20,6 +20,8 @@ import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
+import { installTransport } from './transport-source.mjs';
+import { transportFiles,liveryBlock } from './transport.mjs';
 import { validTile } from './terrain.mjs';
 import { frameWriter } from './layers.mjs';
 import { inputState, publish } from './protocol.mjs';
@@ -103,6 +105,7 @@ export async function installBody() {
 export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
   const layers=frameWriter(folder,session);
+  let rides,requestedTransport=false;
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
   let residents,tried=false;
@@ -141,6 +144,22 @@ export function connect(page, folder, queue, budget, records,model) {
       if (statSync(input).size === 24) bytes = readFileSync(input);
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
     let frame = await page.evaluate(worldFrame);
+    if (rides && frame && !frame.player.inside) {
+      try {
+        frame.transport=rides(frame.rides);
+        if (layers.paint) frame.paint=liveryBlock(frame.rides);
+      }
+      catch (error) {
+        console.warn('교통 모델 연결 중지 / Transport layer disabled',error.message);
+        rides=null;
+        await page.evaluate(()=>{delete globalThis.__koopTransport;}).catch(()=>{});
+      }
+      delete frame.rides;
+    }
+    if (installed && !requestedTransport && layers.transport) {
+      requestedTransport=true;
+      if (await page.evaluate(installTransport,budget?.name).catch(()=>false)) rides=transportFiles(folder);
+    }
     if (frame && !installed) {
       const { driverReferences } = await import('./models.mjs');
       await page.evaluate(refs => { window.__koopWheelRefs = refs; },await driverReferences());
