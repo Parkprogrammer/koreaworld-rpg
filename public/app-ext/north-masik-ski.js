@@ -12,11 +12,6 @@ export function paintHeritage(g,cell,lamps){
     colors.forEach((color,k)=>a.addColorStop(k/(colors.length-1),color));
     fill(x,y,w,h,a);
   }
-  function label(s,x,y,w,h,color){
-    g.font='900 '+h+'px sans-serif';
-    g.textAlign='center';g.textBaseline='middle';
-    g.fillStyle=color;g.fillText(s,x,y,w);
-  }
   function stroke(x,y,u,v,w,c){
     g.beginPath();g.moveTo(x,y);g.lineTo(u,v);
     g.lineWidth=w;g.strokeStyle=c;g.stroke();
@@ -47,7 +42,7 @@ export function paintHeritage(g,cell,lamps){
   }else if(cell===6){
     fill(0,0,256,256,lamps?'#3b1714':'#b62727');
     for(let i=-1;i<=4;i++)stroke(94*i-41,281,94*i+53,-28,42,lamps?'#7a4939':'#ffedd7');
-  }else if(cell===9||cell===10){
+  }else if(cell===8||cell===9||cell===10){
     if(lamps)return true;
     for(let i=0;i<8;i++){
       const u=i*32;
@@ -67,17 +62,21 @@ export function paintHeritage(g,cell,lamps){
   }else if(cell===11){
     grad(0,0,256,256,lamps?'#fccb78':'#fff4cf',lamps?'#fce4ab':'#fff0c5');
   }else{
-    const tickets=cell===5,lodge=cell===8,top=cell===3;
-    const text=top?'대화봉 승강장':tickets?'표파는곳':lodge?'대화봉 휴게소':'마식령스키장';
-    const color=lamps?'#ffde83':tickets?'#fff7e9':'#f9e4a2';
-    const c=lamps?'#2b180d':tickets?'#9e211e':lodge?'#5c3325':'#214b70';
-    fill(0,0,256,256,c);
-    for(const y of [12,236])fill(4,y,248,6,lamps?'#c38039':'#e0c287');
-    const size=top||cell===7?131:168,base=top||cell===7?87:125;
-    label(text,129,base+8,239,size,lamps?'#9a4914':'#272527');
-    label(text,128,base,239,size,color);
-    if(top)label('1 363 m',128,192,126,56,lamps?'#ffd082':'#f7ebcc');
-    if(cell===7)label('MASIKRYONG',128,194,189,54,lamps?'#ffba61':'#f9f1da');
+    // Summit stop and lodge names are map labels. A reported elevation
+    // does not establish lettering on a building. Continue the cladding.
+    const counter=cell===5;
+    if(lamps){
+      fill(0,0,256,256,'#0c100f');
+      fill(7,215,242,12,counter?'#f6ae63':'#937658');
+    }else{
+      grad(0,0,256,256,...(counter?['#462825','#954538','#603832']:['#142e41','#496373','#243e52']));
+      for(let y=20;y<212;y+=28){
+        fill(0,y,256,5,counter?'#b47e60':'#6f8791');
+        fill(0,y+5,256,3,counter?'#512923':'#193141');
+      }
+      for(const x of [1,250])fill(x,0,5,256,'#28343d');
+      fill(7,215,242,12,'#e0d5b9');
+    }
   }
   return true;
 }

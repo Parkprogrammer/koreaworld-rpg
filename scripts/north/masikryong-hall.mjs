@@ -147,12 +147,21 @@ function flights(m){
     const x=12.35*s,w=3.24,u=landing,v=u+stepDepth*stepCount;
     for(let j=0;j<stepCount;j++){
       const z=u+j*stepDepth,h=balcony-j*rise;
+      if(!m.near){
+        patch(m,x,z+stepDepth/2,w,stepDepth,h,0,j%2?0xcf996a:0xc6905a);
+        picture(m,x,z+stepDepth,w,h-rise,rise,0,timber);
+        continue;
+      }
       m.box(x,z+stepDepth/2,w,stepDepth,floor-.2,h,timber,0,1,1,j%2?0xcf996a:0xc6905a);
       m.tread(x,z+stepDepth/2,w,stepDepth,h);
       m.box(x,z+stepDepth-.049,w+.04,.085,h-.056,h+.019,gold);
     }
     for(const d of sides){
       const a=x+(w/2-.06)*d,y=balcony+1.09,t=floor+1.09;
+      if(!m.near){
+        m.face([a,floor,u],[a,y,u],[a,t,v],[a,floor,v],timber);
+        continue;
+      }
       m.beam([a,y,u],[a,t,v],.16,dark);
       m.beam([a,y-.16,u],[a,t-.16,v],.065,brass);
       // Each short section follows the stairs. The upper edge of a
@@ -184,10 +193,14 @@ function upperHall(m){
     m.block(ring,y,b);
     const edge=h=>ring.map(([x,z])=>[x,h,z]);
     m.face(...edge(y),i%2?0xbb7c50:0xc68658);
-    m.face(...edge(b).reverse(),0xe8c297);
+    if(m.near)m.face(...edge(b).reverse(),0xe8c297);
     const band=(h,t,c)=>m.face([u,h,a],[v,h,d],[v,t,d],[u,t,a],c);
     band(b,y,timber);
     if(Math.abs((u+v)/2)>10.72&&Math.abs((u+v)/2)<14)continue;
+    if(!m.near){
+      band(y,y+1.1,dark);
+      continue;
+    }
     const size=Math.hypot(v-u,d-a),n=Math.ceil(size/.68);
     band(b+.04,y-.12,0xf9d9a0);
     band(y-.1,y+.11,brass);
@@ -200,6 +213,7 @@ function upperHall(m){
       m.beam([u,y+offset,a],[v,y+offset,d],width,c);
     m.frame((u+v)/2,(a+d)/2,Math.atan2(d-a,v-u),()=>m.rect(0,0,size+.05,.16,y+1.14,y-.18));
   }
+  if(!m.near)return;
   m.box(0,-13.31,35.72,.38,balcony,ceiling,0x73412f);
   for(const s of sides){
     carvedColumn(m,8.91*s,-1.05);
@@ -360,7 +374,44 @@ function lightCeiling(m){
   }
   for(const z of [-2.37,13.43])m.box(0,z,13.04,.21,7.73,8.54,timber);
 }
+// The collision data loads with the first mesh. Leave the doorway clear
+// and keep the same two floors, stair runs and furniture footprints.
+function simpleLobby(m){
+  patch(m,0,2.975,36,32.91,floor,art.floor);
+  patch(m,0,1.19,36,29.34,ceiling,0,cream);
+  patch(m,0,17.55,36,3.5,4.09,0,timber);
+  picture(m,0,-13.49,36,floor,ceiling-floor,art.panels);
+  picture(m,0,15.82,36,4.09,ceiling-4.09,0,panel);
+  picture(m,0,-19.27,61.36,-5.6,9.78,0,timber);
+  m.box(0,-5.37,11.13,1.63,floor,2.03,timber,0,1,1,dark);
+  for(let i=-4;i<=4;i++)picture(m,i*1.17,-4.53,.72,1.217,.27,art.desk);
+  for(const s of sides){
+    // Keep the eaves outside the gallery and its stairwell.
+    for(const [w,d,h] of [[62.5,39.83,4.15],[60.21,37.17,7.86]]){
+      const edge=s>0?15.87:13.49;
+      patch(m,0,s*(d/2+edge)/2,w,d/2-edge,h,0,0xaf5740);
+      patch(m,s*(w+36)/4,1.19,(w-36)/2,29.36,h,0,0xaf5740);
+    }
+    picture(m,s*16.41,19.27,28.54,-5.6,9.78,0,timber);
+    picture(m,0,s*17.315,57.88,4.15,7.39,0,panel);
+    for(const [x,a,b,y,t] of [[18,-13.49,19.27,floor,ceiling],[30.68,-19.27,19.27,-5.6,4.18],
+      [28.94,-17.315,17.315,4.15,11.54]])
+      m.face([s*x,y,a],[s*x,y,b],[s*x,t,b],[s*x,t,a],timber);
+    for(const [x,t] of [[8.91,ceiling],[15.83,4.68]])
+      m.beam([s*x,floor,-1.05],[s*x,t,-1.05],.94,lightOak);
+    m.box(s*6.21,-13.02,5.23,1.02,floor,3.82,timber);
+    m.box(s*16.95,4.7,1.5,7.46,floor,3.46,dark);
+    const x=s*12.81;
+    for(const z of [12.61,15.98])m.box(x,z,5.71,1.16,floor,1.42,0x475c60);
+    m.box(x,14.31,1.39,.94,floor,1.41,lightOak);
+    m.box(x,-9.09,2.42,.96,balcony,balcony+1.11,dark);
+    for(let i=0;i<3;i++)picture(m,s*(4.01+i*5.38),-12.85,2.08,balcony,2.76,0,timber);
+  }
+  upperHall(m);
+  flights(m);
+}
 export function lobby(m){
+  if(!m.near)return simpleLobby(m);
   shell(m);
   // Walnut runners and a contrasting strip guide the turn into each stair.
   for(const s of sides){
@@ -403,6 +454,10 @@ export function gabledPorch(m){
     m.rect(x,50.97,1.13,1.69,1.5);
     const a=[x,.67,front],b=[2.12*s,8.26,front],c=[2.12*s,8.26,back],d=[x,.67,back];
     m.face(a,b,c,d,0xb5573c);
+    if(!m.near){
+      m.beam([s*5.37,.83,48.07],[s*5.37,3.87,48.07],.86,0x8b7e70);
+      continue;
+    }
     m.beam(a,b,.73,cream);
     m.beam(b,c,.49,cream);
     m.beam([x,.52,front-.39],[2.17*s,8.14,front-.39],.48,timber);
@@ -419,6 +474,13 @@ export function gabledPorch(m){
   m.box(0,(front+back)/2,4.21,front-back,7.87,8.33,0xb4573c);
   m.box(0,48.16,12.21,6.82,3.87,4.37,panel);
   m.loft(0,48.16,12.21,6.82,4.37,3.87);
+  if(!m.near){
+    for(const z of [front,back]){
+      picture(m,0,z,4.24,4.37,3.89,art.stone);
+      for(const s of sides)m.tri([2.12*s,8.26,z],[5.62*s,4.37,z],[2.12*s,4.37,z],timber);
+    }
+    return;
+  }
   m.box(0,48.43,8.03,6.11,4.37,5.52,0x5c3930);
   m.box(0,48.43,4.42,6.11,5.52,8.29,timber);
   for(const s of sides)m.tri([2.24*s,8.17,51.49],[5.21*s,4.44,51.49],[2.24*s,4.44,51.49],timber);

@@ -249,13 +249,32 @@ export function createTrails(T,group,pistes){
       if(ground(samples[j],samples[j+1])!==samples[j+2])return false;
     return true;
   }
+  let prevX=0,prevZ=0;
   function step(dt,x,z){
+    // Ignore jumps such as a camera cut or fast travel.
+    const moved=(x-prevX)**2+(z-prevZ)**2<=(dt*5)**2;
+    const vx=moved?(x-prevX)/dt:0,vz=moved?(z-prevZ)/dt:0;
     for(const a of riders){
       const l=a.line;
       const p=l.pose(a.d,a.p),dx=x-p.x,dz=z-p.z;
-      const side=dx*p.v-dz*p.u,along=dx*p.u+dz*p.v;
-      const inWay=along>-1.1&&along<11.4&&abs(side)<2.2;
-      const target=inWay?(side>0?-1:1)*clamp(2.16-abs(side),0,1.72):0;
+      const along=dx*p.u+dz*p.v;
+      let target=0,side=dx*p.v-dz*p.u;
+      // A tangent can put a walker on the wrong side of a bend. Only
+      // sample the turn ahead near the player, using the same scratch
+      // pose. Estimate where a crossing walker will be at that point.
+      if(along>-1.1&&along<11.4&&abs(side)<7){
+        if(along>0){
+          l.pose(min(l.to,a.d+along),p);
+          const remaining=along+(x-p.x)*p.u+(z-p.z)*p.v;
+          const lead=clamp(remaining/max(1,a.v-vx*p.u-vz*p.v),0,2.6);
+          side=(x-p.x+vx*lead)*p.v-(z-p.z+vz*lead)*p.u;
+        }
+        // Near the centre, favour the side already taken.
+        if(abs(side)<2.16){
+          const pass=side>a.slip*.5?-2.16:2.16;
+          target=clamp(side+pass,-1.72,1.72);
+        }
+      }
       a.drift+=(clamp((target-a.slip)*3,-2.25,2.25)-a.drift)*min(1,dt*12);
       a.slip=clamp(a.slip+a.drift*dt,-1.72,1.72);
       const ahead=riders[a.forward],gap=ahead.d>a.d?ahead.d-a.d:l.span+ahead.d-a.d;
@@ -311,6 +330,7 @@ export function createTrails(T,group,pistes){
     }
     last=now;
     if(!still&&!frozen&&dt>0)step(dt,x,z);
+    prevX=x;prevZ=z;
     frozen=still;
     let shown=0;
     batch?.begin();

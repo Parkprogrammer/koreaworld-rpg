@@ -116,6 +116,51 @@ for(const [key,group,recipes] of groups){
   assert.deepEqual(group.map(p=>p.key),streams.get(key),key);
   for(const p of group)assert.equal(typeof recipes[p.key],'function','Missing model '+p.key);
 }
+// A missing detail file must leave a usable room. Test the shipped
+// triangles at the collision surfaces, including the entrance sightline.
+function checkMasikSurfaces(entry,level,source,offset,count){
+  const vertices=[];
+  for(let i=offset;i<offset+count*13;i+=13)
+    vertices.push(new THREE.Vector3(source.readInt16LE(i)/50,source.readInt16LE(i+2)/50,source.readInt16LE(i+4)/50));
+  const ray=new THREE.Ray(),point=new THREE.Vector3(),tag=entry.key+' '+level;
+  function hits(x,y,z,length,forward=false){
+    ray.origin.set(x,y,z);
+    ray.direction.set(0,forward?0:-1,forward?1:0);
+    for(let i=0;i<count;i+=3)
+      if(ray.intersectTriangle(vertices[i],vertices[i+1],vertices[i+2],false,point)
+          &&point.distanceTo(ray.origin)<=length)return true;
+    return false;
+  }
+  const top=(x,y,z)=>assert.ok(hits(x,y+.04,z,.08),tag+' missing surface '+[x,y,z]);
+  if(entry.key==='masikryongHotel'){
+    for(const x of [-32.53,-31.53,-30.53])
+      assert.ok(!hits(x,2.36,39,9,true),tag+' blocked front door');
+    top(-31.53,4.99,18.88);
+    top(-31.53,2.03,20.11);
+  }
+  if(entry.key==='masikLodge'){
+    const tables=entry.colliders.filter(([t,b])=>b!=null&&Math.abs(t-b-1.132)<.001);
+    assert.equal(tables.length,31,tag);
+    for(const [,y,x0,z0,x1,z1,x2,z2] of tables){
+      const x=(x0+x2)/2,z=(z0+z2)/2;
+      top(x,y+.736,z);
+      // The two seats lie on the long axis of this rotated footprint.
+      for(const s of [-.873,.873])top(x+s*(x2-x1)/2.19,y+.48,z+s*(z2-z1)/2.19);
+    }
+  }
+  if(entry.key==='masikBase'){
+    top(4.11,1.658,0);
+    top(-16.581,1.773,-22.119);
+  }
+  if(entry.key==='masikPeak'){
+    top(-3.162,1.658,17.42);
+    top(18.436,.926,-6.392);
+  }
+  for(const i of entry.treads){
+    const [y,,x0,z0,,,x2,z2]=entry.colliders[i];
+    top((x0+x2)/2,y,(z0+z2)/2);
+  }
+}
 for (const [key,wanted] of streams) {
   const models = inflate(key), start=4+models.readUInt32LE(0);
   const entries = JSON.parse(models.subarray(4,start));
@@ -174,6 +219,7 @@ for (const [key,wanted] of streams) {
       const source=outside || models.subarray(start);
       if(!outside)assert.equal(offset,bytes);
       assert.ok(count>0 && count%3===0);
+      if(key==='masikryong'||key==='masik-ski')checkMasikSurfaces(entry,level,source,offset,count);
       if(central.has(entry.key) || key!=='models' && key!=='cities') {
         // Quantisation must not erase fine reliefs or leave a zero normal.
         for(let i=offset,end=i+count*13;i<end;i+=39){
@@ -1980,6 +2026,31 @@ for(const p of heritage) {
     play({x:ox+sign.x,z:oz+sign.z},36,false,bare,10,game);
     assert.ok(nums.geometry.drawRange.count>0&&nums.geometry.drawRange.count%12===0);
     play(pos,37,false,bare,10,null);assert.ok(!mobile.parent.visible);
+
+    // At 217 m the second skier reaches the walker about 1.87 s after
+    // launch. Read the midpoint of the two ski shadows after steering.
+    const bend=lines.find(l=>l.track.way===241550919).pose(217);
+    for(const speed of [0,1.36]){
+      const slope=new THREE.Group(),ride=createTrails(runtimeThree,slope,routes);
+      let closest=Infinity,approach=false,passed=false;
+      for(let i=0;i<=90;i++){
+        const t=i/30,side=.5+speed*(t-1.87);
+        const x=bend.x+side*bend.v,z=bend.z-side*bend.u;
+        ride({x:ox+x,z:oz+z},t,false,bare,11,game);
+        const shadows=slope.getObjectByName('Masik ski shadows');
+        assert.ok(shadows?.visible);
+        const m=shadows.instanceMatrix.array;
+        for(let j=0;j<shadows.count;j+=2){
+          const k=j*16;
+          const dx=(m[k+12]+m[k+28])*.5-x,dz=(m[k+14]+m[k+30])*.5-z;
+          const gap=Math.hypot(dx,dz),along=dx*bend.u+dz*bend.v;
+          closest=Math.min(closest,gap);
+          if(gap<4&&along<-1)approach=true;
+          if(gap<4&&along>1&&approach)passed=true;
+        }
+      }
+      assert.ok(passed&&closest>1.2,'Masik bend clearance '+[speed,closest]);
+    }
   }
 
   if(p.key==='masikBase'||p.key==='masikPeak'){
