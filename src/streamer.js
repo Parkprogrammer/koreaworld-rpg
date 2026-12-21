@@ -1197,16 +1197,19 @@ export class ChunkCollider {
   // At the mouth of a lane both the shared alley and a wide carriageway
   // may cover the same point. Use the actual surface, including overhangs.
   // A raised pavement wins. A flat alley decal or a zebra does not.
-  inTrafficLane(x, z, level) {
+  // A raised island over asphalt is walkable but a poor place to
+  // generate a row of trees. Planting can request the underlying lane.
+  inTrafficLane(x, z, level, underWalk = false) {
     let road = -Infinity, walk = -Infinity;
     for (const cell of this._rc(x,z)) if (cell.d) {
       const {p,s,d}=cell, B=cellBounds(cell);
       for (let i=0,q=0;i<s.length;i+=3,q+=4) {
         if (x<B[q] || x>B[q+1] || z<B[q+2] || z>B[q+3]) continue;
         const a = s[i], detail = d[a/3];
-        if (detail !== 1 && detail < 10) continue;
+        if (detail < 10 && (underWalk || detail !== 1)) continue;
         const y = triHitY(p,a,s[i+1],s[i+2],x,z);
         if (!(Ma(y-level) <= 1.4)) continue;
+        if (underWalk) return true;
         if (detail === 1) walk = Mx(walk,y);
         else road = Mx(road,y);
       }
@@ -1692,6 +1695,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!roads.length) { bvJob = null; applyBv([], px, pz); return; }
     const args = ({
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
+      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median),
       treeClear: treeClearC, landmarks: lmEx, inLandmark: inHeroLandmarkExclusion,
       zones: zPolys, pointInPoly, avoid: bvAv,
       // 서울시 가로수 격자는 서울 청크에서만. 전국 청크는 자료가 없어 건물 25동 넘는(시가지) 청크의 간선 양쪽에 추정 배치(-1), 들판 국도는 비움
