@@ -338,6 +338,20 @@ function mouth({entry,ch,crossing},id,j,left,right,point) {
 // Saemunan-ro. Use the measured dividers only together with the
 // pavement and B2 source they were checked against.
 const asymmetric=JSON.parse(fs.readFileSync(url('data/roads/saemunan-lines.json')));
+const [officeEast,palaceWest,refuge]=JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
+// A change in pavement width need not interrupt a measured stripe.
+// Keep all road keys together. A different B2, crossing, or missing
+// ribbon must leave the ordinary worker paint on every participating arm.
+function continuous(ch,hd,ids,paths,minX) {
+  const keys=ids.map(i=>{
+    const {c,w,flags,pts}=ch.roads[i];
+    assert.ok(c>0 && c<=2 && (flags===2 || !flags) && w>8 && w<18);
+    return paintKey(c,w,flags,pts);
+  });
+  const sig=stripeSignature(ch,hd,paths);
+  assert.ok(sig && new Set(keys).size===keys.length);
+  return {sig,keys,minX,paths};
+}
 function undivided(ch,hd,i,lines) {
   const {c,w,flags,pts}=ch.roads[i];
   assert.ok((c>=2 && c<=4) && !flags && w>7 && w<16);
@@ -369,6 +383,11 @@ function undivided(ch,hd,i,lines) {
   assert.ok(left>0 && right<hypot(p[10]-x,p[11]-z) && abs(right-left-a[4]-b[4])<.2);
   const centre=(left+right)/2;
   entry.rotated=[23,24];
+  // The ramp is an estimate between the two B3 pairs. Restrict it to
+  // their shared refuge and leave the A4 nose at ordinary kerb height.
+  const tips=[outer[0],inner[0],a[0],b[0]];
+  assert.ok(tips.every(x=>x>refuge[0][0] && x<refuge.at(-1)[0]));
+  entry.islands=[[min(...tips)-2,max(...tips)+2,refuge]];
   entry.walks=[[cm(x+centre*u),cm(z+centre*v),axis(u),axis(v),cm(w/2-.08),cm((right-left)/2-.2),1]];
   // Only the west and south arms here carry B3 crossings. On the
   // north the four offset 530 bars form one staggered stop line.
@@ -386,8 +405,15 @@ function undivided(ch,hd,i,lines) {
 }
 {
   const {entry,ch,hd,crossing}=await tile(-2,-3);
-  assert.ok(abs(ch.roads[166].w-13.2)<.01 && abs(ch.roads[170].w-14.6)<.01);
-  entry.aprons=[[-725,-1060.7,-664,-1060.15,11],[-665,-1060.15,-644,-1060.1,5]];
+  assert.ok(abs(ch.roads[166].w-13.2)<.01 && abs(ch.roads[170].w-14.8)<.01);
+  entry.aprons=[[-762,-1049.3,-745,-1056,6.8],[-746,-1056,-724,-1060.5,7.2],
+    [-725,-1060.7,-664,-1060.15,11],[-665,-1060.15,-644,-1060.1,5],
+    // Start past the B2 stop. Duplicating the surface under its full
+    // span would make a single bar look like two roads at one level.
+    [-500.9,-1051,-495,-1050.3,21]];
+  // Both B3 bands west of the fork belong to the next section. Only
+  // replace the paint between that pair and the Gyeongbokgung stops.
+  entry.through=continuous(ch,hd,[36,38,166,170,189,190,193,198],palaceWest,-762);
   // SXWK excludes the narrow branch and snapped its one crossing
   // onto four uninterrupted westbound lanes. Its position on the
   // branch is an estimate, just beyond the two B2 515 kerb ends.
@@ -423,6 +449,7 @@ function undivided(ch,hd,i,lines) {
     min(a,A)<x-20 && max(a,A)>x+3 && max(abs(b-z),abs(B-z))<3);
   assert.equal(traces.length,2);
   mouth(site,133,1,135,134);
+  site.entry.through=continuous(ch,hd,[134,135],officeEast);
 }
 
 // Gwanghwamun. The two surveyed U-turn arrows and a reversing
