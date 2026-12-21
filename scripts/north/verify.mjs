@@ -1887,6 +1887,23 @@ for(const p of heritage) {
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
     }
+    // The narrow part of the rack is lower than the hood. Sample both at
+    // the actual walker's height, including the clear space on each side.
+    const contact=(u,v)=>{
+      const [x,z]=world(p,u,v);
+      return !!nearby.push({x,z},.35,p.y+.78+.5)?.b?._landmark;
+    };
+    for(let i=0;i<20;i++){
+      const x=(i-9.5)*3.08;
+      for(const z of [2.87,3.39,3.64,3.89,4.22]){
+        assert.ok(contact(x,z),'Missing ball return '+[i,z]);
+        for(const d of [-.71,.71]){
+          // One scoring terminal is offset to keep the central aisle open.
+          const terminal=i===10 && d<0 && z>=3.89;
+          assert.equal(contact(x+d,z),terminal,'Beside ball return '+[i,d,z]);
+        }
+      }
+    }
   }
   if(p.key==='songdowonHall'){
     assert.ok(details.has(p.key) && p.estimated && hallSigns>=6);
