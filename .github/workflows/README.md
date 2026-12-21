@@ -33,6 +33,10 @@ GitHub Actions에서 게임 화면을 여는 검사는 최저화질과 그림자
 | 매일 02:17 KST 또는 수동 `nightly` | 모든 기능의 대표 사례, UI 전체, 온라인 지형 표본, Blender, 장면,모바일,메모리 검사와 통과 후 짧은 비행 |
 | 수동 `full` | 원래 지역과 시뮬레이션 범위, 전체 지형, Blender, UI 전체, 장면 통과 후 방향별 600틱 장거리 비행 |
 
+생성 결과가 오래됐다면 해당 명령만 실행하고 변경된 파일을 함께 커밋합니다. 운동장은 `node scripts/build-playgrounds.mjs`, 트윈은 `node scripts/build-twin-validation.mjs`, 한강 반사는 `node scripts/patches/han-water.mjs --write`, 도감은 Playwright Chromium이 설치된 환경에서 `python3 scripts/project-atlas/render.py`를 사용합니다. 차량 등화는 모델의 실제 렌즈 위치와 대조한 뒤 `node tests/regional-night-lights.mjs`로 확인합니다.
+
+야간에는 기존 두 러너를 함께 사용합니다. `verify`에서 병렬 실행을 허용한 검사와 나머지 단독 검사를 실행합니다. `browser`에서는 브라우저 검사가 끝난 뒤 지역·교통 단독 검사를 하나씩 실행합니다. 로컬에서 각각 `npm run ci:nightly -- --hosted verify`와 `npm run ci:nightly -- --hosted browser`로 재현할 수 있습니다. 공통 빌드와 전용 검사는 별도입니다.
+
 [Full regression](full.yml)의 `scenes`는 장면,모바일,메모리만, `flight-stress`는 장거리 비행만 실행합니다. `diagnostic`은 전체 Node 검사와 장면 검사를 실행하고 장면 실패 시에도 짧은 비행을 시도합니다. 로컬 Node 검사는 `npm run ci:nightly`와 `npm run ci:full`로 비교합니다. 온라인 지형을 별도로 재현하려면 `node scripts/ci-tests.mjs terrain nightly` 또는 `node scripts/ci-tests.mjs terrain full`을 실행합니다.
 
 **작업이 끝난 일반 PR만 머지합니다.** Draft는 `verify`가 통과해도 머지하지 않습니다. 최신 `main`과 현재 PR 커밋을 합친 결과에서 Quality Gate CI의 `verify`가 통과한 뒤에만 머지합니다. 새 커밋을 올리면 그 결과를 다시 확인합니다. UI/UX 변경에는 [AGENTS.md 6.1절](../../AGENTS.md#61-uiux-변경-필수-지침)의 승인도 필요합니다.
@@ -67,6 +71,10 @@ Game sessions in GitHub Actions use Low with shadows disabled. Desktop uses `tou
 | Shared engine, performance checks or changes to both areas | Both probes once each |
 | Daily at 02:17 KST or manual `nightly` | Representative cases for every feature, all UI, sampled online terrain, Blender, scenes, mobile and memory, then a short flight if scenes pass |
 | Manual `full` | Original location and simulation coverage, full terrain, Blender, all UI and a 600-tick flight per direction after scenes pass |
+
+Regenerate only stale outputs and commit them with the inputs. Use `node scripts/build-playgrounds.mjs` for playgrounds, `node scripts/build-twin-validation.mjs` for the twin, `node scripts/patches/han-water.mjs --write` for reflections and `python3 scripts/project-atlas/render.py` with Playwright Chromium for the atlas. Compare vehicle lamp anchors with the actual vehicle lenses and run `node tests/regional-night-lights.mjs`.
+
+Nightly runs reuse both runners. `verify` runs the allowlisted parallel checks and the remaining serial checks. After browser probes finish, `browser` runs the regional and transport serial checks one at a time. Reproduce the two Node groups with `npm run ci:nightly -- --hosted verify` and `npm run ci:nightly -- --hosted browser`. Common build and dedicated checks run separately.
 
 [Full regression](full.yml) also offers `scenes` for scenes, mobile and memory, `flight-stress` for long flights alone and `diagnostic` for full Node coverage and a short flight even after scene failure. Compare the local Node suites with `npm run ci:nightly` and `npm run ci:full`. Run online terrain separately with `node scripts/ci-tests.mjs terrain nightly` or `node scripts/ci-tests.mjs terrain full`.
 

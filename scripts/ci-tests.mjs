@@ -319,9 +319,17 @@ const nightlyParallel = new Set([
   ].map(name => name + '.mjs'),
 ]);
 
-export function regressionGroups(entries, nightly) {
+// Reuse the idle browser runner after its GPU probes. Partition only after
+// deduplication and keep all timing-sensitive tests in a serial queue.
+const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight)-/;
+export function regressionGroups(entries, nightly, runner = 'all') {
   const safe = nightly ? nightlyParallel : independent;
-  return [entries.filter(e => safe.has(e.name)), entries.filter(e => !safe.has(e.name))];
+  const parallel = entries.filter(e => safe.has(e.name));
+  const serial = entries.filter(e => !safe.has(e.name));
+  if (runner === 'all') return [parallel, serial];
+  if (!nightly || !['verify', 'browser'].includes(runner)) throw new Error('Invalid nightly runner: ' + runner);
+  const browser = runner === 'browser';
+  return [browser ? [] : parallel, serial.filter(e => regionalOrTransport.test(e.name) === browser)];
 }
 
 export function executionPlan(names, hosted = false) {
@@ -395,7 +403,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : nightly ? 'nightly' : 'full';
   if (mode === 'full' || mode === 'nightly') {
     const entries = executionPlan(suite, base === '--hosted');
-    const [parallel, serial] = regressionGroups(entries, nightly);
+    const [parallel, serial] = regressionGroups(entries, nightly, base === '--hosted' ? phase : undefined);
     const workers = Math.min(availableParallelism(), nightly ? 3 : 2);
     console.log(mode + ': ' + parallel.length + ' independent (' + workers + ' workers), ' + serial.length + ' isolated');
     await run(parallel, { retry: true, workers });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { splitChecks, browserChecks, executionPlan, plan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
@@ -35,6 +36,19 @@ assert.deepEqual(spread([0, 1, 2, 3, 4], 3), sampled ? [0, 2, 4] : [0, 1, 2, 3, 
 const probes = executionPlan(['autopilot-drive.mjs', 'regional-beach-nights.mjs', 'new-test.mjs']);
 assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.slice(1)]);
 assert.deepEqual(regressionGroups(probes, false), [[], probes]);
+// No omissions, duplicates or new concurrent tests across the two nightly runners.
+const entries = executionPlan(readdirSync('tests').filter(f => f.endsWith('.mjs') &&
+  !['asset-audit.mjs', 'perf-budget.mjs'].includes(f)), true);
+const [parallel, serial] = regressionGroups(entries, true);
+const [verifyParallel, verifySerial] = regressionGroups(entries, true, 'verify');
+const [browserParallel, browserSerial] = regressionGroups(entries, true, 'browser');
+assert.deepEqual(verifyParallel, parallel);
+assert.deepEqual(browserParallel, []);
+assert.deepEqual([...verifySerial, ...browserSerial].map(e => e.name).sort(), serial.map(e => e.name).sort());
+assert.ok(browserSerial.some(e => e.name === 'korea-evening-home.mjs'));
+assert.ok(verifySerial.some(e => e.name === 'citizen-drawer.mjs'));
+assert.throws(() => regressionGroups(entries, true, 'typo'), /Invalid nightly runner/);
+assert.throws(() => regressionGroups(entries, false, 'browser'), /Invalid nightly runner/);
 assert.equal(phaseFor('korea-evening-home.mjs'), 'isolated');
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
 for (const t of ['korea-crowd-time', 'regional-beach-walkers', 'regional-night-crowd', 'regional-weekday-evening']) assert.equal(phaseFor(t + '.mjs'), 'isolated', t + ' has a ms a frame budget');
