@@ -1,3 +1,6 @@
+import {WORKER_TABLES} from '../src/worker-tables.js';
+import {decodeTerrainOverview,ROOF_PALETTE} from '../src/chunk-format.js';
+import earcut from '../src/earcut.js';
 import fs from 'node:fs';
 import { heightAt } from './bake-props.mjs';
 import { decodeChunk } from '../src/chunk-format.js';
@@ -9,7 +12,8 @@ const outlines = [
   [[126.9280329,37.5304009],[126.9291031,37.5310863],[126.9295242,37.5308874],[126.928441,37.5302044]],
 ];
 const read = name => fs.readFileSync('public/chunks/' + name);
-const O = JSON.parse(read('manifest.json')).origin;
+const man=JSON.parse(read('manifest.json'));
+const O=man.origin;
 const round = x => Math.round(x*1000)/1000;
 const point = ([x,z]) => [round(x),round(heightAt(x,z)),round(z)];
 const pads = outlines.map(ring => ring.map(([lon,lat]) => [(lon-O.lon)*O.kx,(O.lat-lat)*O.kz]));
@@ -187,6 +191,135 @@ for(let i=0;i<300 && mats.length<37;i++) {
       shades.some(([u,,v])=>Math.hypot(u-x,v-z)<2.5)) continue;
   placeMat(x,z,4.6);
 }
-const data={source:'OpenStreetMap contributors (ODbL) relation 6033901, game terrain. Planting, signs, picnic props, nozzle layout and finishes estimated.',floors,jets,beds,mats,trees,signs,stones,shades,bank,waders};
+// OSM contributors (ODbL) way 487940847 and service aisles 591933965-971.
+// Projected metre coordinates. Stall spacing, occupancy and gate offsets estimated.
+const boundary=[[-4103.6,4181],[-4124.5,4143.1],[-4137.1,4118.9],[-4137.6,4115.6],[-4135.8,4111.7],[-4133.9,4109.9],[-4131.6,4108.2],[-4143.7,4090],[-4151.7,4077.7],[-4177.7,4099.5],[-4178,4122.8],[-4178,4127.1],[-4178.4,4166.3],[-4177.8,4170.6],[-4176.2,4174.3],[-4170.9,4180.8],[-4105.6,4237.9],[-4098.8,4231.7],[-4088.4,4231.1],[-4079.5,4223.6]];
+const lot=[],bays=[],aisles=[],paths=[];
+function pave(ring) {
+  const xx=ring.map(p=>p[0]),zz=ring.map(p=>p[1]);
+  for(let x=Math.floor(Math.min(...xx)/10)*10;x<Math.max(...xx);x+=10)
+    for(let z=Math.floor(Math.min(...zz)/10)*10;z<Math.max(...zz);z+=10) {
+      let c=ring;
+      for(const f of [p=>p[0]-x,p=>x+10-p[0],p=>p[1]-z,p=>z+10-p[1]]) c=clip(c,f);
+      for(const s of [-1,1]){
+        const p=clip(c,p=>s*(p[0]+p[1]-x-z-10));
+        if(p.length>=3) lot.push(p.map(point));
+      }
+    }
+}
+const ix=earcut(boundary.flat());
+for(let i=0;i<ix.length;i+=3)pave(ix.slice(i,i+3).map(k=>boundary[k]));
+function ground(x,z,a) {
+  const u=Math.cos(a),v=Math.sin(a);
+  const slope=(i,j)=>round((heightAt(x+i,z+j)-heightAt(x-i,z-j))/2);
+  return [...point([x,z]),round(a),slope(u,-v),round(slope(2*v,2*u)/2)];
+}
+const gate=ground(-4081.8,4227.6,.59);
+const apron=(u,d)=>[gate[0]+.831*u+.556*d,gate[2]-.556*u+.831*d];
+pave([apron(-4,-5),apron(4,-5),apron(4,18),apron(-4,18)]);
+function inside(x,z){
+  let hit=false;
+  boundary.forEach(([a,b],i)=>{
+    const [c,d]=boundary[(i+1)%boundary.length];
+    if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))hit=!hit;
+  });
+  return hit;
+}
+function clearsAisles([x,,z,a]){
+  for(const {pts:p,w} of roads){
+    for(let i=2;i<p.length;i+=2){
+      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1];
+      for(const d of [-1.45,0,1.45]){
+        const u=x+d*Math.sin(a)-p[i-2],v=z+d*Math.cos(a)-p[i-1],t=Math.min(1,Math.max(0,(dx*u+dz*v)/(dx*dx+dz*dz||1)));
+        if(Math.hypot(u-t*dx,v-t*dz)<w/2+1.12)return false;
+      }
+    }
+  }
+  return true
+}
+for(const [x,z] of [[-4143,4115],[-4133,4132],[-4125,4150],[-4116,4168],[-4106,4186],[-4097,4201],[-4156,4101]]){
+  const {pts:p}=x===-4156?{pts:[-4156.1,4101.3,-4176.7,4125.3]}:roads.find(r=>r.c===5&&Math.round(r.pts[0])===x&&Math.round(r.pts[1])===z&&r.pts.at(-2)<x-15);
+  const dx=p.at(-2)-p[0],dz=p.at(-1)-p[1],len=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
+  aisles.push(ground(p[0]+dx*.5,p[1]+dz*.5,a));
+  for(const s of [-1,1])for(let t=4.6;t<len-3.9;t+=2.55){
+    const at=(u,d)=>[p[0]+(dx*u+s*dz*d)/len,p[1]+(dz*u-s*dx*d)/len];
+    if(![t-1.27,t+1.27].every(u=>[3,8].every(d=>inside(...at(u,d)))))continue;
+    const [X,Z]=at(t,5.55);
+    const bay=ground(X,Z,a+s*Math.PI/2);
+    if(!clearsAisles(bay)||bays.some(([i,,j,yaw])=>{
+      const along=(X-i)*Math.sin(yaw)+(Z-j)*Math.cos(yaw);
+      const across=(X-i)*Math.cos(yaw)-(Z-j)*Math.sin(yaw);
+      return Math.abs(along)<5.04&&Math.abs(across)<2.51;
+    }))continue;
+    bays.push(bay);
+  }
+}
+const buffer=name=>Uint8Array.from(read(name)).buffer;
+let last;
+globalThis.self={location:{href:new URL('../src/chunk-worker.js',import.meta.url).href},postMessage:m=>last=m};
+await import('../src/chunk-worker.js');
+await self.onmessage({data:{type:'init',grid:man.grid,overview:decodeTerrainOverview(buffer('terrain_overview.bin')),roofPalette:ROOF_PALETTE,tables:WORKER_TABLES}});
+const grid=Array.from({length:22},(_,j)=>Array.from({length:16},(_,i)=>round(heightAt((i-420)*10,(406+j)*10))));
+async function ribbonHeight(tz) {
+  const key='-9_'+tz;
+  await self.onmessage({data:{type:'build',id:1,key,lod:'near',buffer:buffer('c_'+key+'.bin'),demBuf:buffer('height_-5_'+Math.floor(tz/2)+'.bin')}});
+  if(last.type!=='built')throw Error('Cannot sample paths in '+key);
+  const {pos,col,idx}=last.road,red=(tz===7?.75:.59)**2.2,tri=[];
+  for(let j=0;j<idx.length;j+=3){
+    if(Math.abs(col[idx[j]*3]-red)>1e-5)continue;
+    tri.push([...idx.slice(j,j+3)].map(i=>pos.subarray(i*3,i*3+3)));
+  }
+  return (x,z)=>{
+    for(const [[a,b,c],[d,e,f],[g,h,k]] of tri){
+      const det=(f-k)*(a-g)+(g-d)*(c-k);
+      if(Math.abs(det)<1e-8)continue;
+      const u=((f-k)*(x-g)+(g-d)*(z-k))/det,v=((k-c)*(x-g)+(a-g)*(z-k))/det;
+      if(u>=-.001&&v>=-.001&&u+v<=1.001)return round(b*u+e*v+h*(1-u-v));
+    }
+    return round(heightAt(x,z)+.08);
+  };
+}
+// Sample the existing pedestrian and bicycle ways by arc length.
+for(const [start,end] of [[-4562,-4250],[-4314,-4006]]){
+  const {pts:p}=roads.find(r=>r.c===7&&Math.round(r.pts[0])===start&&Math.round(r.pts.at(-2))===end);
+  const path=[];
+  let dist=0;
+  for(let i=2;i<p.length;i+=2){
+    const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz);
+    for(let j=0,n=Math.ceil(len/1.6);j<n;j++){
+      path.push([...point([p[i-2]+dx*j/n,p[i-1]+dz*j/n]),round(dist+len*j/n)]);
+    }
+    dist+=len;
+  }
+  path.push([...point(p.slice(-2)),round(dist)]);
+  const height=await ribbonHeight(paths.length?8:7);
+  for(let i=0;i<path.length;i++){
+    const a=path[Math.max(i-1,0)],b=path[Math.min(i+1,path.length-1)],yaw=Math.atan2(b[0]-a[0],b[2]-a[2]);
+    const [x,,z]=path[i];
+    for(const s of [1,-1])path[i].push(height(x-s*.568*Math.cos(yaw),z+s*.568*Math.sin(yaw)));
+    path[i][1]=round((path[i][4]+path[i][5])/2);
+  }
+  paths.push(path);
+}
+// Omit the steepest candidates to match the municipal count for P2.
+bays.sort((a,b)=>Math.hypot(...a.slice(4))-Math.hypot(...b.slice(4)));
+bays.splice(170);
+// Approximate rest points on the grass verge, away from the water plaza.
+const verge=[];
+for(const path of paths){
+  for(let i=6;i<path.length-1;i+=5){
+    const [x,,z,d]=path[i],a=Math.atan2(path[i+1][0]-x,path[i+1][2]-z);
+    if(path===paths[0]&&d>204)continue;
+    for(const side of [-1,1]){
+      const seat=i%20===6,offset=side*(seat?4.7:5.4+rand()*1.8);
+      const X=x+offset*Math.cos(a),Z=z-offset*Math.sin(a);
+      if(inside(X,Z)||!clear(X,Z,seat?1.05:.86)||[...bank,...trees,...verge].some(([u,,v])=>Math.hypot(u-X,v-Z)<4))continue;
+      if(seat)verge.push(ground(X,Z,a-side*Math.PI/2));
+      else if(rand()<.68)bank.push([...point([X,Z]),round(1+rand()*.43)]);
+    }
+  }
+}
+console.log({bays:bays.length,verge:verge.length,trees:bank.length});
+const data={verge,grid,lot,bays,gate,aisles,paths,source:'OpenStreetMap contributors (ODbL) relation 6033901, way 487940847, service aisles 591933965-971, game terrain. Parking spaces and activity estimated. Planting, signs, picnic props, nozzle layout and finishes estimated.',floors,jets,beds,mats,trees,signs,stones,shades,bank,waders};
 console.log({faces:floors.length,jets:jets.length,beds:beds.length,mats:mats.length});
 fs.writeFileSync('public/hanriver/yeouido-data.js','// Generated by scripts/bake-yeouido-plaza.mjs\nexport default '+JSON.stringify(data)+';\n');

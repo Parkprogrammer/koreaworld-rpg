@@ -49,7 +49,7 @@ try {
     assert(data.mats.every(([u,,v])=>Math.hypot(u-x,v-z)>1.4));
   }
   for(const [x,,z] of data.waders) assert(Math.hypot(x+4328,z-3962)>4.5);
-  const figures=scene.children.filter(m=>m.isInstancedMesh);
+  const figures=scene.children.filter(m=>m.isInstancedMesh && /picnickers|water-visitors/.test(m.name));
   assert.equal(figures.length,12);
   assert.equal(figures.reduce((n,m)=>n+m.instanceMatrix.count,0),
     data.waders.length+data.mats.reduce((n,_,i)=>n+(i%4?2:1),0));
@@ -81,6 +81,43 @@ try {
   assert(people.count<people.instanceMatrix.count);
   at(-4000,4140);
   assert.deepEqual(people.instanceMatrix.array,initial);
+  // Check parking independently of the static picnic and fountain crowd.
+  assert.equal(data.bays.length,170);
+  for(const [x,y,z,a] of data.bays){
+    assert(Math.abs(heightAt(x,z)-y)<.01);
+    for(const [u,,v] of data.bays){
+      if(u===x && v===z)continue;
+      assert(Math.abs((x-u)*Math.sin(a)+(z-v)*Math.cos(a))>=4.8 ||
+             Math.abs((x-u)*Math.cos(a)-(z-v)*Math.sin(a))>=2.18);
+    }
+  }
+  for(const file of ['bake','bake_-5_4']){
+    const rows=JSON.parse(fs.readFileSync('public/chunks/'+file+'.json'));
+    assert(!rows.some(([k,x,,z])=>k===149 && Math.hypot(x+4122.7,z-4189.7)<1));
+  }
+  at(-4130,4160);
+  const parked=scene.children.filter(m=>m.name.startsWith('yeouido-parked-'));
+  const occupied=parked.reduce((n,m)=>n+m.count,0);
+  assert(occupied>50&&occupied<data.bays.length);
+  assert(parked.every(m=>m.visible&&m.instanceMatrix.array.every(Number.isFinite)));
+  console.log({occupied});
+  for(const [name,x,z,bone,speed] of [['cyclist',-4106,4149,'wheel',5.32],['runner',-4452,3851,'calf',3.08]]){
+    const body=scene.getObjectByName('yeouido-'+name+'-body0');
+    const part=scene.getObjectByName('yeouido-'+name+'-'+bone);
+    const pos=()=>new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(body.instanceMatrix.array));
+    at(x,z);
+    assert(body.visible && part.visible);
+    const first=pos(),matrix=part.instanceMatrix.array.slice(0,12);
+    api.update(.25,{x,z});
+    assert(Math.abs(first.distanceTo(pos())-speed*.25)<.25);
+    assert.notDeepEqual(matrix,part.instanceMatrix.array.slice(0,12));
+    for(const mesh of scene.children.filter(m=>m.isInstancedMesh))
+      assert(mesh.instanceMatrix.array.every(Number.isFinite));
+    globalThis.__game.weather.mode='snow';
+    at(x,z);
+    assert(!body.visible && !part.visible);
+    globalThis.__game.weather.mode='clear';
+  }
   globalThis.__game.weather.mode='rain';
   at(-4000,4140);
   assert(!mats.visible && !people.visible && sails.visible);
