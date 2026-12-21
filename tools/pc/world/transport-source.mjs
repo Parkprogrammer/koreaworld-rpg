@@ -10,7 +10,7 @@ export function installTransport(level,staging) {
     const key=kind+'/'+name;
     let code=2166136261;
     for (let i=0;i<key.length;i++) code=Math.imul(code^key.charCodeAt(i),16777619);
-    return (code&0x7fffffff)||1;
+    return Math.max(2,code&0x7fffffff);
   }
   const g=globalThis.__game,T=g?.THREE;
   if (!T || !g.scene || !['mini','full','ultra'].includes(level)) return false;
@@ -154,6 +154,10 @@ export function installTransport(level,staging) {
       const count=mesh.isInstancedMesh?Math.min(mesh.count,mesh.instanceMatrix.count):1;
       const mat=mesh.material;
       let paint;
+      if (kind===1 && aE && mat.userData?.railLight) {
+        const {value,gain}=mat.userData.railLight,light=value*gain;
+        if (Number.isFinite(light)) paint=[1,light,light,light];
+      }
       if (kind>=2 && kind<=4 && mat.map?.isCanvasTexture && mat.emissiveMap?.isCanvasTexture &&
           mat.emissive && Number.isFinite(mat.emissiveIntensity)) {
         const code=service(kind,kind===2?'':kind===3?line:mesh.name);

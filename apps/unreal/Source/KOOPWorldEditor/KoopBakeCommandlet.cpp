@@ -269,6 +269,10 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         // Shader edits should never return a stale generated material or
         // invalidate thousands of unrelated mesh and texture packages.
         const FString Revision=KoopSurfaces::Suffix();
+        auto Rail=MakeShared<FJsonObject>();
+        Rail->SetStringField(TEXT("material"),TEXT("rail"));
+        Rail->SetBoolField(TEXT("twoSided"),false);
+        if (!BakeMaterial(Source,Rail,Revision)) return 2;
         Character->SetStringField(TEXT("material"),TEXT("portrait2"));
         if (!BakeMaterial(Source,Character,Revision)) return 2;
         auto Weather=MakeShared<FJsonObject>();

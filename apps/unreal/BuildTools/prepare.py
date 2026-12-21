@@ -298,7 +298,7 @@ def check_pack(directory):
     seen_paint = set()
     for paint in liveries:
         code = paint["id"]
-        ensure(type(code) is int and 0 < code <= 0x7fffffff and code not in seen_paint and
+        ensure(type(code) is int and 1 < code <= 0x7fffffff and code not in seen_paint and
                paint["kind"] in (2, 3, 4) and paint["twoSided"] is False and
                set(paint["maps"]) == {"albedo", "glow"} and all(m["uv"] == 0 for m in paint["maps"].values()),
                "Invalid vehicle paint")

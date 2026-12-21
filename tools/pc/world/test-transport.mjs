@@ -123,11 +123,28 @@ try {
   const mobility=folder(frame.rides);
   const paint=liveryBlock(frame.rides);
   assert.ok(paint && paint.length===rows.length*20);
-  const bindings=frame.rides.liveries;
+  const bindings=frame.rides.liveries.filter(p=>p[1]!==1);
   assert.ok(bindings.length>=10 && bindings.every(p=>p[1]===bindings[0][1]));
   assert.throws(()=>liveryBlock({rows,liveries:[bindings[0],bindings[0]]}));
   assert.throws(()=>liveryBlock({rows,liveries:[[bindings[0][0],1,NaN,.1,.1]]}));
-  assert.throws(()=>liveryBlock({rows,liveries:[[railcars[0].at(-1),1,.1,.1,.1]]}));
+  assert.throws(()=>liveryBlock({rows,liveries:[[railcars[0].at(-1),1,.1,.1,.2]]}));
+  assert.throws(()=>liveryBlock({rows,liveries:[[railcars[0].at(-1),2,.1,.1,.1]]}));
+  const shader={uniforms:{},vertexShader:'#include <common>',fragmentShader:'#include <emissivemap_fragment>'};
+  rail.material.onBeforeCompile(shader);
+  const light=shader.uniforms.uNight;
+  assert.equal(light,rail.material.userData.railLight);
+  assert.ok(shader.fragmentShader.includes('uNight * '+light.gain+';'));
+  for (const [tod,v] of [['day',0],['sunset',.5],['night',1],['day',0]]) {
+    game.env.tod=tod;
+    trains.tick(.016);
+    rail.count=variants.length;
+    assert.equal(light.value,v);
+    const rides=worldFrame(game).rides;
+    const values=rides.liveries.filter(p=>p[1]===1);
+    assert.equal(values.length,variants.length);
+    assert.ok(values.every(p=>p.slice(2).every(x=>x===light.gain*v)));
+    assert.equal(rides.models.length,0);
+  }
   const base=encodeFrame(frame,987,1);
   const writer=frameWriter(dir,987,()=>500);
   frame.transport=mobility;

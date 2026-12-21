@@ -60,6 +60,7 @@ struct Paint
         if (Slot!=R.Slot || Id>0x7fffffffu) return false;
         if (!Id) return !Glow.X && !Glow.Y && !Glow.Z;
         const auto Valid=[](float X) { return X>=0 && X<=8; };
+        if (Id==1) return R.Kind==1 && Valid(Glow.X) && Glow.X==Glow.Y && Glow.Y==Glow.Z;
         return R.Kind>=2 && R.Kind<=4 && Valid(Glow.X) && Valid(Glow.Y) && Valid(Glow.Z);
     }
 };

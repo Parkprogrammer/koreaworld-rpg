@@ -43,7 +43,8 @@ export function liveryBlock(rides) {
     data.writeUInt32LE(slot,i*20);
     if (liveries[index]?.[0]!==slot) continue;
     const [,id,...rgb]=liveries[index++];
-    if (row[1]<2 || row[1]>4 || !shape(id) || rgb.length!==3 || !rgb.every(n=>bounded(n,0,8)))
+    const valid=id===1 ? row[1]===1 && rgb[0]===rgb[1] && rgb[1]===rgb[2] : row[1]>=2 && row[1]<=4;
+    if (!valid || !shape(id) || rgb.length!==3 || !rgb.every(n=>bounded(n,0,8)))
       throw Error('Invalid vehicle paint');
     data.writeUInt32LE(id,i*20+4);
     rgb.forEach((v,j)=>data.writeFloatLE(v,i*20+8+j*4));

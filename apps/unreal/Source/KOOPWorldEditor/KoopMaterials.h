@@ -255,7 +255,13 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         "    }\n"
         "    puddleSlope*=rippleStrength;\n"
         "}\n");
-    if (Style == TEXT("portrait1"))
+    if (Style == TEXT("rail"))
+    {
+        Data->BaseColor.Connect(0,Base);
+        Data->EmissiveColor.Connect(0,Custom(TEXT("Rail lights"),TEXT(
+            "return Tint * RoadTag.x * NightAmount;"),-760));
+    }
+    else if (Style == TEXT("portrait1"))
     {
         Data->BaseColor.Connect(0, Base);
         Data->Roughness.Connect(4, Base);

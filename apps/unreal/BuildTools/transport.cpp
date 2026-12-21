@@ -92,14 +92,15 @@ int main(int Argc,char** Argv)
     {
         const auto Rich=Read(Dir+File);
         assert(State.Open(Rich.data(),Rich.size()) && State.Transport.Paints);
-        U32 Painted=0;
+        U32 Painted=0,Car=0;
         for (U32 I=0;I<State.Transport.Count;++I)
         {
             const auto P=State.Transport.Colour(I);
             assert(P.Slot==State.Transport.At(I).Slot);
-            if (P.Id) { ++Painted; assert(P.Glow.X>0 && P.Glow.Z<P.Glow.X); }
+            if (P.Id==1) { ++Car; assert(P.Glow.X==0 && State.Transport.At(I).Kind==1); }
+            else if (P.Id) { ++Painted; assert(P.Glow.X>0 && P.Glow.Z<P.Glow.X); }
         }
-        assert(Painted>=10);
+        assert(Painted>=10 && Car==Vehicles);
         const std::size_t First=State.Transport.Paints-Rich.data();
         for (U32 I=0;I<5;++I)
         {

@@ -291,6 +291,10 @@ struct FKoopLiveView
     TMap<uint32,FServicePaint> VehiclePaint;
     void ReadPaint(const FJsonLink& Manifest)
     {
+        auto& Rail=VehiclePaint.Add(1u);
+        Rail.Kind=1;
+        const FString Car=TEXT("M_V4_rail_Front")+KoopSurfaces::Suffix();
+        Rail.Path=FSoftObjectPath(TEXT("/Game/KOOP/Generated/V4/")+Car+TEXT(".")+Car);
         const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;
         if (!Manifest->TryGetArrayField(TEXT("liveries"),Rows) || !Rows || Rows->Num()>64) return;
         for (const auto& Value:*Rows)
@@ -323,8 +327,8 @@ struct FKoopLiveView
             if (!Parent) return nullptr;
             auto* Dynamic=UMaterialInstanceDynamic::Create(Parent,Owner);
             if (!Dynamic) return nullptr;
-            Dynamic->SetScalarParameterValue(TEXT("SurfaceRoughness"),.42f);
-            Dynamic->SetScalarParameterValue(TEXT("SurfaceMetal"),.12f);
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceRoughness"),Kind==1 ? .55f : .42f);
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceMetal"),Kind==1 ? .15f : .12f);
             // The original lamp already includes today's sun and time.
             Dynamic->SetScalarParameterValue(TEXT("Night"),1.f);
             Style->Dynamic=Dynamic;
@@ -333,9 +337,13 @@ struct FKoopLiveView
         const FVector Glow(Info.Glow.X,Info.Glow.Y,Info.Glow.Z);
         if (Glow!=Style->Last)
         {
-            Style->Dynamic->SetScalarParameterValue(TEXT("LensR"),Info.Glow.X);
-            Style->Dynamic->SetScalarParameterValue(TEXT("LensG"),Info.Glow.Y);
-            Style->Dynamic->SetScalarParameterValue(TEXT("LensB"),Info.Glow.Z);
+            if (Kind==1) Style->Dynamic->SetScalarParameterValue(TEXT("Night"),Info.Glow.X);
+            else
+            {
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensR"),Info.Glow.X);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensG"),Info.Glow.Y);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensB"),Info.Glow.Z);
+            }
             Style->Last=Glow;
         }
         return Style->Dynamic.Get();
