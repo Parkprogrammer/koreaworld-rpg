@@ -35,15 +35,29 @@ const halls={
   'seoul-stn':['경의중앙','1',[15]]
 };
 // These concourses span the tracks. The last flight goes DOWN even
-// though the first one goes up. Qualify names by the surface flag to
+// though the first one goes up. Check both ID and the surface flag to
 // avoid applying a mainline layout to an underground namesake.
-const overTrack=new Set((
-  '연천 전곡 동두천 의정부 회룡 도봉산 창동 녹천 월계 신이문 외대앞 회기 용산 노량진 신길 영등포 신도림 구로 개봉 오류동 온수 '+
-  '역곡 부천 중동 송내 부개 백운 간석 주안 도화 제물포 도원 가산디지털단지 독산 금천구청 석수 관악 안양 명학 금정 군포 당정 '+
-  '의왕 성균관대 화서 수원 병점 서동탄 오산대 오산 진위 송탄 서정리 평택지제 평택 성환 직산 두정 천안 봉명 '+
-  '문산 금릉 운정 야당 탄현 일산 풍산 백마 곡산 대곡 능곡 행신 강매 수색 디지털미디어시티 경의선신촌 서울역 서빙고 응봉 '+
-  '왕십리 청량리 망우 양원 도농 덕소 양수 아신 양평 원덕 용문 지평 한대앞 안산 신길온천 오이도'
-).split(' '));
+const overTrack=new Set([
+  'osm-368636150','osm-368637544','osm-355172801','osm-7777463060','osm-355172790', // 연천 전곡 동두천 의정부 회룡
+  'ov-235','changdong','ov-237','ov-240','ov-244', // 도봉산 창동 녹천 월계 신이문
+  'ov-242','hoegi','yongsan','noryangjin','ov-033', // 외대앞 회기 용산 노량진 신길
+  'ov-030','ov-028','ov-005','ov-007','ov-008', // 영등포 신도림 구로 개봉 오류동
+  'ov-010','osm-6271625486','osm-355172828','osm-355172816','osm-355172817', // 온수 역곡 부천 중동 송내
+  'osm-3233869354','osm-355172837','osm-3218977267','osm-355172843','osm-355172830', // 부개 백운 간석 주안 도화
+  'osm-355172832','osm-355172834','gasan','ov-003','ov-074', // 제물포 도원 가산디지털단지 독산 금천구청
+  'osm-5444366645','osm-355172696','osm-5444507509','osm-353186903','osm-355173126', // 석수 관악 안양 명학 금정
+  'osm-355172701','osm-1684912049','osm-4860929585','osm-355172707','osm-4860929592', // 군포 당정 의왕 성균관대 화서
+  'osm-4860959660','osm-4954074024','osm-5904958058','osm-355172718','osm-355172716', // 수원 병점 서동탄 오산대 오산
+  'osm-3427906855','osm-355172721','osm-5896286361','osm-3406450397','osm-354373659', // 진위 송탄 서정리 평택지제 평택
+  'osm-368636186','osm-4744538639','osm-3427906838','osm-368636171','osm-1973709782', // 성환 직산 두정 천안 봉명
+  'osm-1565727595','osm-5803833316','osm-4699450803','osm-4643555327','osm-5442183525', // 문산 금릉 운정 야당 탄현
+  'osm-368636257','osm-2240495169','osm-2090733293','osm-2090733292','osm-5937907125', // 일산 풍산 백마 곡산 대곡
+  'osm-5448527919','osm-5442185227','osm-5448526340','ov-082','dmc', // 능곡 행신 강매 수색 디지털미디어시티
+  'sinchon-rail','seoul-stn','ov-106','ov-143','wangsimni', // 경의선신촌 서울역 서빙고 응봉 왕십리
+  'cheongnyangni','ov-255','ov-257','osm-5446010327','osm-5446020616', // 청량리 망우 양원 도농 덕소
+  'osm-5890164170','osm-5889529461','osm-5889532068','osm-1169237755','osm-368636728', // 양수 아신 양평 원덕 용문
+  'osm-368637884','osm-6586939086','osm-5911861706','osm-5338792760','osm-5727672637', // 지평 한대앞 안산 신길온천 오이도
+]);
 export function hallLine(station,line) {
   const pair=halls[station.id];
   if(!pair) return station.lines?.[0];
@@ -62,7 +76,7 @@ function approach(station,line) {
   const kind=structure(station,line);
   if(!kind) return -1;
   if(kind===2) return station.id==='ov-198' ? 0 : 1;
-  return overTrack.has(station.name) ? 1 : 0;
+  return overTrack.has(station.id) ? 1 : 0;
 }
 export const levelGate=exit=>exit.s.id==='ov-028' && +exit.number===7;
 export function entrySlope(exit) {
