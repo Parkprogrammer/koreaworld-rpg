@@ -5,7 +5,7 @@ const {abs,hypot,min,max,round}=Math;
 const cm=x=>round(100*x)/100;
 
 function box(hd,X,Z,u,v) {
-  let near,far,length;
+  let near,far,length,inset;
   for(const [a,b,c,d] of hd.stops) {
     const t=(a-X)*u+(b-Z)*v,s=(b-Z)*u-(a-X)*v;
     const T=(c-X)*u+(d-Z)*v,S=(d-Z)*u-(c-X)*v;
@@ -14,6 +14,9 @@ function box(hd,X,Z,u,v) {
     if(abs(at)<2) {
       if(near)return;
       near=side;
+      // The paired road already carries the approach bar. Begin the
+      // fill beyond its 22.5 cm half-depth and allow 4.5 cm for rounding.
+      inset=min(1,max(0,max(t,T)+.27));
     }
     if(at>16 && at<34) {
       if(far)return;
@@ -48,8 +51,8 @@ function box(hd,X,Z,u,v) {
   for(const {profile} of hd.survey.platforms||[])
     if(profile.some(([a,b,c,d])=>covers(a,b,1) || covers(c,d,1)))return;
   const shift=(right-left)/2;
-  const start=[X-v*shift,Z+u*shift];
-  return {axis:[X,Z,cm(length/2)],strip:[...start,start[0]+length*u,start[1]+length*v,left+right].map(cm)};
+  const x=X-v*shift,z=Z+u*shift;
+  return {axis:[X,Z,cm(length/2)],strip:[x+inset*u,z+inset*v,x+length*u,z+length*v,left+right].map(cm)};
 }
 
 export function stopBoxes(roads,hd) {
