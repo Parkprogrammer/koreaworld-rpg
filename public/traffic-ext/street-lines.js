@@ -22,12 +22,17 @@ function sameDivider([a,b,A,B],paths) {
 // Intersect the centre of a stripe with the two expanded slabs of a
 // stop or walking strip. Clipping on sample boundaries leaves visible
 // gaps and short fragments, particularly after a shallow turn.
-function cuts(x,z,dx,dz,length,boxes) {
+function cuts(x,z,dx,dz,length,boxes,yellow) {
   const result=[];
-  for(const [X,Z,u,v,w,h] of boxes) {
+  for(const [X,Z,u,v,w,h,kind] of boxes) {
     const a=x-X,b=z-Z;
     if(abs(a)>w+h+length+.2 || abs(b)>w+h+length+.2)continue;
     const s=a*u+b*v,t=a*v-b*u,r=dx*u+dz*v,q=dx*v-dz*u;
+    // A B2 530 can end on a continuous B2 501. Test the intercept
+    // with the bar axis before adding clearance. The 8 cm tolerance
+    // is half a stripe. Keep cutting through the interior of a bar,
+    // all pedestrian bands and the ends of white lane dividers.
+    if(yellow && kind==='stop' && abs(r)>.96 && abs(t-s*q/r)>=w-.08)continue;
     let lo=0,hi=length;
     if(abs(r)<1e-7) {
       if(abs(s)>h+.1)continue;
@@ -46,7 +51,7 @@ function cuts(x,z,dx,dz,length,boxes) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths},detail,col,out,limit,surface,avoid,bands,seen) {
+export function streetLines(hd,{start,end,paths,replace},detail,col,out,limit,surface,avoid,bands,seen) {
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
   // At the tip of a new turn pocket the yellow line has priority.
@@ -75,7 +80,7 @@ export function streetLines(hd,{start,end,paths},detail,col,out,limit,surface,av
       const a=path[j-2],b=path[j-1],dx=path[j]-a,dz=path[j+1]-b,l=hypot(dx,dz);
       if(!(l>0 && l<=25))return;
       const u=dx/l,v=dz/l;
-      const intervals=cuts(a,b,u,v,l,type<200?boxes:dividers);
+      const intervals=cuts(a,b,u,v,l,type<200?boxes:dividers,type===111);
       intervals.push([l,l]);
       let from=0;
       for(const [lo,hi] of intervals) {
@@ -97,7 +102,7 @@ export function streetLines(hd,{start,end,paths},detail,col,out,limit,surface,av
   // Mark both lane clearance margins non-negative together. Suppress
   // only the estimated centre and dividers. Keep the actual junction
   // distance for lighting, wear and kerb paint.
-  for(let i=3*start+2;i<3*end;i+=3)col[i]|=(128<<8)|(64<<16);
+  for(const [a,b] of replace||[[start,end]])for(let i=3*a+2;i<3*b;i+=3)col[i]|=(128<<8)|(64<<16);
   for(const row of hd.lanes||[])if(row?.[4]===503 && sameDivider(row,paths))seen.add(row);
   for(const {type,points} of strips)
     paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:undefined);
