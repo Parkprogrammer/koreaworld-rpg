@@ -197,3 +197,5 @@ export function createPalaceGuide({THREE:T,scene,st,P,heightAt,surfaceAt,keys,bl
   }
   return {update,forward};
 }
+
+export {palaceSites} from './sites.js';
