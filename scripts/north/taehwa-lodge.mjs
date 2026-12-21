@@ -19,9 +19,13 @@ function post(m,x,z,w,d,y,t,c){
 }
 function strut(m,x,z){
   m.rect(x,z,.74,.74,wall,floor);
-  const n=m.near?14:6;
+  if(!m.near){
+    // The floor and ceiling close the column ends.
+    m.ring(x,z,.406,.406,floor,.406,.406,wall,cream,6,null);
+    return;
+  }
+  const n=14;
   m.disc(x,z,.406,floor,wall,cream,n);
-  if(!m.near)return;
   for(const y of [floor,above]){
     m.disc(x,z,.484,y,y+.266,oak,n);
     m.disc(x,z,.463,y+.267,y+.356,gold,n);
@@ -70,7 +74,10 @@ function deck(m,y){
 function fence(m,x,z,len,y,a=0){
   m.frame(x,z,a,()=>{
     m.rect(0,0,len,.114,y+1.181,y-.12);
-    if(!m.near)return;
+    if(!m.near){
+      panel(m,0,0,len,y+.15,y+1.176,beam);
+      return;
+    }
     const n=Math.ceil(len/.378);
     for(let i=0;i<=n;i++){
       m.box(-len/2+len*i/n,0,.063,.065,y,y+1.118,i%4?oak:cedar);
@@ -83,14 +90,24 @@ function stairwell(m){
   const w=3.26,pitch=10.44/23;
   for(let i=0;i<23;i++){
     const z=5.22-pitch*(i+.5),t=floor+(i+1)*.18;
+    if(!m.near){
+      // Only the step and riser face the room. Continuous sides close the stringers.
+      const a=z-pitch/2,b=z+pitch/2;
+      m.face([7.72,t,b],[10.98,t,b],[10.98,t,a],[7.72,t,a],0xd5a979);
+      panel(m,9.35,b,w,t-.18,t,oak);
+      continue;
+    }
     m.box(9.35,z,w,pitch,-.11,t,oak,0,1,1,0xd5a979);
     m.tread(9.35,z,w,pitch,t);
-    if(m.near)m.box(9.35,z+.135,w-.341,.059,t+.006,t+.027,gold);
+    m.box(9.35,z+.135,w-.341,.059,t+.006,t+.027,gold);
   }
   for(const s of pair){
     const x=9.35+s*1.613;
     m.rect(x,0,.127,10.441,above+1.196,floor);
-    if(!m.near)continue;
+    if(!m.near){
+      m.face([x,floor,5.22],[x,floor,-5.22],[x,above+1.12,-5.22],[x,floor+1.12,5.22],beam);
+      continue;
+    }
     for(const h of [.26,1.117])m.beam([x,floor+h,5.22],[x,above+h,-5.22],.117,beam);
     for(let i=0;i<=23;i++){
       const z=5.22-pitch*i,t=floor+i*.18;
@@ -122,10 +139,13 @@ function galleryWindows(m,k){
     for(const [u,b] of intervals){
       const a=(u+b)/2,len=b-u;
       const n=Math.max(1,Math.round(len/2.462)),pitch=len/n;
+      // The low sill blocks walking and keeps the mountain view open.
+      if(!m.near){
+        m.box(a,radius,len,.45,v,v+.868,oak,0,1,1,cedar);
+        continue;
+      }
       post(m,a,radius,len,.238,v,v+.736,oak);
       m.box(a,radius,len,.45,v+.711,v+.868,cedar);
-      // The low sill blocks walking and keeps the mountain view open.
-      if(!m.near)continue;
       for(let i=0;i<n;i++){
         const x=a+pitch*(i+.5-n/2);
         if(k!==3 || !passage || x>0){
@@ -149,6 +169,10 @@ function galleryWindows(m,k){
         m.box(door,radius+.27,6.824,.332,v+3.007,v+3.966,beam);
         panel(m,door,radius+.471,6.691,v+3.068,v+3.91,white,8);
       }
+    }
+    if(!m.near){
+      m.box(0,radius+.227,2*w+.468,.824,v+3.54,v+4.046,beam,0,1,1,cream);
+      continue;
     }
     m.box(0,radius,2*w,.443,v+3.54,v+3.777,cedar);
     m.box(0,radius+.423,2*w+.413,.356,v+3.651,v+3.908,beam);
@@ -217,8 +241,19 @@ function ceiling(m){
 function table(m,x,z,y,a){
   m.frame(x,z,a,()=>{
     m.rect(0,0,1.556,2.19,y+1.132,y);
-    if(!m.near)return;
     const pad=y+.736;
+    if(!m.near){
+      // These are also the walkable room's obstacles when the detail file is absent.
+      const top=(z,w,d,h,c)=>m.face([-w,h,z+d],[w,h,z+d],[w,h,z-d],[-w,h,z-d],c);
+      top(0,.665,.47,pad,oak);
+      panel(m,0,0,.29,y,pad,beam);
+      for(const s of pair){
+        top(s*.873,.28,.264,y+.48,0x96502c);
+        panel(m,0,s*1.093,.574,y,y+1.056,beam);
+        panel(m,0,s*.67,.45,y,y+.48,oak);
+      }
+      return;
+    }
     board(m,0,0,1.33,.94,pad);
     m.box(0,0,.164,.16,y,pad-.098,beam);
     m.box(0,0,.987,.51,y,y+.071,beam);
@@ -236,9 +271,13 @@ function table(m,x,z,y,a){
 function service(m){
   strut(m,0,0);
   m.rect(0,0,4.309,4.242,1.753,floor);
+  if(!m.near){
+    m.ring(0,0,1.392,1.392,floor,1.392,1.392,1.619,oak,10,null);
+    m.disc(0,0,2.136,1.516,1.678,cedar,12);
+    return;
+  }
   m.disc(0,0,1.392,floor,1.619,oak,18);
   m.disc(0,0,2.136,1.516,1.678,cedar,24);
-  if(!m.near)return;
   m.disc(0,0,1.365,1.681,2.171,cedar,18);
   m.disc(0,0,1.431,2.146,2.246,warm,18);
   for(let i=0;i<6;i++)m.frame(0,0,i*PI/3,()=>{
@@ -277,7 +316,6 @@ export function masikLodge(m){
   for(const sx of pair)for(const sz of pair)strut(m,sx*5.065,sz*5.681);
   ceiling(m);
   cap(m);
-  if(!m.near)return;
   // Paired settings face the outside rim. Keep an aisle clear from
   // the valley door to the stairs and to the door from the lift.
   for(let i=0;i<6;i++)m.frame(0,0,(i-1)*PI/3,()=>{

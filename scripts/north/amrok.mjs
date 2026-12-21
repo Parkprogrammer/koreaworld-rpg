@@ -623,6 +623,15 @@ function ceilingLights(m){
 function seats(m,x,z,y,angle){
   m.frame(x,z,angle,()=>{
     m.rect(0,0,3.196,.697,y+.897,y);
+    if(!m.near){
+      m.box(0,.011,3.17,.542,y+.382,y+.466,stool);
+      m.box(0,-.24,3.17,.096,y+.462,y+.912,stool,0,1,1,trim);
+      for(const s of sides){
+        const u=s*1.064;
+        m.face([u,y,-.25],[u,y,.25],[u,y+.382,.25],[u,y+.382,-.25],steel);
+      }
+      return;
+    }
     m.box(0,-.021,3.183,.115,y+.287,y+.414,steel);
     for(const s of sides){
       m.box(s*1.064,0,.095,.533,y,y+.095,steel);
@@ -639,6 +648,7 @@ function seats(m,x,z,y,angle){
 }
 function casedBag(m,x,z,w,y,t,c){
   m.box(x,z,w,.308,y,y+t,c);
+  if(!m.near)return;
   for(const s of sides){
     m.box(x+w*.295*s,z,.047,.319,y+.008,y+t+.014,bronze);
     m.box(x+.129*s,z,.034,.044,y+t,y+t+.092,walnut);
@@ -661,6 +671,11 @@ function ticketDesk(m){
     m.box(0,.062,7.083,3.57,4.754,5.258,trim);
     m.box(0,1.896,6.975,.381,1.917,2.023,beech);
     m.box(0,1.211,6.976,.093,2.047,4.8,walnut);
+    if(!m.near){
+      panel(m,0,1.908,2.847,4.752,5.256,ticketPatch);
+      m.wall([-3.48,2.02,1.715],[3.48,2.02,1.715],[-3.48,4.76,1.715],[3.48,4.76,1.715],0x658086,TEX.glass,3);
+      return;
+    }
     for(let j=-1;j<=1;j++){
       const x=j*2.246;
       m.box(x,1.266,1.867,.062,2.227,4.676,0x425354);
@@ -682,6 +697,7 @@ function shop(m){
     m.box(0,-.854,6.688,.689,lino+.95,4.828,walnut);
     m.box(0,0,6.712,3.516,4.526,5.178,bronze);
     for(const s of sides)m.box(s*3.272,.013,.141,3.418,lino+.92,4.586,beech);
+    if(!m.near)return panel(m,0,1.816,3.515,4.531,5.16,shopPatch);
     for(let j=0;j<3;j++){
       const y=2.04+j*.749;
       m.box(0,-.332,6.678,.613,y,y+.081,beech);
@@ -717,30 +733,33 @@ function waitingRoom(m,half){
   m.rect(0,12.098,15.142,.377,6.389,5.968);
   m.box(0,-8.43,7.384,.356,5.384,6.396,porcelain);
   m.rect(0,-8.43,7.384,.356,6.396,5.384);
-  if(!m.near)return;
+  // The default and detailed meshes share one collision map, even while
+  // the separate detail download is pending or unavailable.
   m.box(0,12.369,3.641,.144,4.641,5.979,dark);
   m.rect(0,12.369,3.641,.144,5.979,4.641);
   m.box(0,-8.678,3.874,.186,4.011,5.463,dark);
   m.rect(0,-8.678,3.874,.186,5.463,4.011);
   for(const s of sides){
-    m.box(s*1.694,12.013,.184,1.992,lino,4.651,trim,TEX.glass,1.31,3.179);
-    m.box(s*1.682,11.027,.232,.083,lino,4.667,bronze);
-    m.box(s*1.552,11.564,.135,.107,1.922,2.868,bronze);
-    m.box(s*2.671,-8.804,1.788,.197,.621,4.891,trim,TEX.glass,1.802,4.39);
-    m.rect(s*2.671,-8.804,1.788,.197,4.891,.62);
-    m.box(s*1.783,-8.909,.079,.221,.622,4.377,bronze);
-    m.box(s*2.016,-8.67,.053,.095,1.688,2.381,ivory);
+    if(m.near){
+      m.box(s*1.694,12.013,.184,1.992,lino,4.651,trim,TEX.glass,1.31,3.179);
+      m.box(s*1.682,11.027,.232,.083,lino,4.667,bronze);
+      m.box(s*1.552,11.564,.135,.107,1.922,2.868,bronze);
+      m.box(s*2.671,-8.804,1.788,.197,.621,4.891,trim,TEX.glass,1.802,4.39);
+      m.rect(s*2.671,-8.804,1.788,.197,4.891,.62);
+      m.box(s*1.783,-8.909,.079,.221,.622,4.377,bronze);
+      m.box(s*2.016,-8.67,.053,.095,1.688,2.381,ivory);
+    }
     for(const z of [-4.477,.793])seats(m,s*5.437,z,lino,z<0?0:PI);
     seats(m,s*10.235,-2.487,lino,s*PI/2);
     m.box(s*3.764,-6.122,.187,1.356,lino-.367,1.974,steel);
     m.rect(s*3.764,-6.122,.187,1.356,1.974,.615);
   }
-  ceilingLights(m);
+  if(m.near)ceilingLights(m);
   ticketDesk(m);
   shop(m);
   m.box(0,-8.184,4.379,.223,4.211,5.092,trim);
   panel(m,0,-8.026,4.147,4.28,5.031,trainPatch);
-  for(const s of sides)clockFace(m,s*5.528,-8.065,4.414,.954);
+  if(m.near)for(const s of sides)clockFace(m,s*5.528,-8.065,4.414,.954);
   casedBag(m,-3.167,.791,.841,lino,.609,0x88432e);
   m.rect(-3.167,.791,.841,.338,1.706,lino);
   casedBag(m,3.077,-4.431,.762,lino,.537,0x596350);
@@ -749,7 +768,12 @@ function waitingRoom(m,half){
 function refreshmentCart(m,x,z,y,angle){
   m.frame(x,z,angle,()=>{
     m.rect(0,0,1.827,.716,y+1.327,y);
-    if(!m.near)return;
+    if(!m.near){
+      m.box(0,0,1.648,.687,y+.16,y+.947,0x316768,0,1,1,ivory);
+      for(const s of sides)m.box(.577*s,0,.35,.594,y,y+.345,shadow);
+      m.box(0,0,1.192,.341,y+.946,y+1.263,beech);
+      return;
+    }
     const wheel=0x393330;
     for(const s of sides)for(const t of sides){
       const u=.577*s,v=.263*t;
@@ -811,7 +835,9 @@ function concourse(m) {
     m.rect(11.51*s,17.14,.772,.764,6.695);
     for(const x of [2.128,3.011,6.567,7.472,12.278]) {
       const u=x*s;
-      m.disc(u,16.99,.151,.978,6.658,0xd6d5c9,m.near?10:6);
+      // Both caps of the short-range columns meet the slab and canopy.
+      if(m.near)m.disc(u,16.99,.151,.978,6.658,0xd6d5c9,10);
+      else m.ring(u,16.99,.151,.151,.978,.151,.151,6.658,0xd6d5c9,6,null);
       m.rect(u,16.99,.294,.294,6.658);
       if(m.near) {
         m.disc(u,16.99,.218,.971,1.34,steel,8);
@@ -936,7 +962,11 @@ export function sinuiju(m) {
   for(const s of sides)m.frame(48*s,-12.42,-s*PI/2,()=>stairs(m,0,10.42,.149,.62,3,.44));
   m.frame(.815,0,0,()=>concourse(m));
   shed(m,0,-15.03,91.08,8.79,12.19,1.28,[-15.27],8);
-  if(m.near)for(const x of [-17.08,-5.72,5.72,17.08]){
+  for(const x of [-17.08,-5.72,5.72,17.08]){
+    if(!m.near){
+      m.box(x+.61,-15.26,.34,.34,.614,1.39,0x285741,0,1,1,0x1d2a26);
+      continue;
+    }
     m.disc(x+.61,-15.26,.18,.614,1.38,0x285741,10);
     m.disc(x+.61,-15.26,.148,1.383,1.409,0x1d2a26,10);
     m.rect(x+.61,-15.26,.34,.34,1.39);
