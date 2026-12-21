@@ -162,6 +162,30 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 송도원 광장과 회관 / Songdowon square and hall
+
+`송도원 국제친선소년회관`의 현관은 기둥 뒤로 물러나 있다. 세계지도 옆에서 계단을 오르면 머리 위로 유리벽이 튀어나온다. 운동장과 회관 사이의 좁은 길과 뒤편 안마당의 통로도 걸어갈 수 있다. [건물 위치와 창작한 부분](NORTH_PHOTOS.md#songdowon-hall)을 따로 적었다.
+
+At `Songdowon International Friendship Children’s Hall`, the doors sit behind the columns. Climb the steps beside the blue map and look up at the glass above you. Follow the lane by the stands or take the covered passage through the back courtyard. See the [location estimate and design notes](NORTH_PHOTOS.md#songdowon-hall).
+
+### 송도원 야영소 운동장 / Camp field at Songdowon
+
+`송도원국제소년단야영소 운동장과 실내체육관`에서 트랙을 따라 달리면 양쪽으로 파란 물결 차양이 보인다. 붉은 좌석 사이나 맞은편 관람석의 계단으로 올라간다. 골문 뒤에는 작은 코트가 있고 트랙 끝의 야외무대에는 등대와 돛단배를 그렸다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#songdowon-field)를 따로 기록했다.
+
+At `Songdowon International Children’s Camp Field and Gym`, follow the track to the two blue canopies. Take an aisle between the red seats or climb the steps on the other side. Pass the small courts behind the goals and look for the lighthouse and sails on the open stage. See [photographs and map notes](NORTH_PHOTOS.md#songdowon-field) for the limits of the reconstruction.
+
+### 송도원 수족관 / Songdowon aquarium
+
+`송도원국제소년단야영소 수족관`을 찾아 두 계단을 오르면 열린 문으로 들어갈 수 있다. 첫 아치에서 왼쪽 난간 너머로 거북을 찾고, 가운데에서 위를 보면 물고기떼가 지나간다. 끝에서 돌아 들어온 길로 나간다. 동작 줄이기를 켜면 물고기는 멈추고, 멀어지면 건물 외관만 남는다. 내부는 [사진을 바탕으로 꾸민 전시](NORTH_PHOTOS.md#songdowon-aquarium)다.
+
+Search for `Songdowon International Children’s Camp Aquarium`. Climb the two steps through the open doors. Look over the left rail for the turtle, then up at the fish crossing above the middle arch. Turn back at the far end. Reduced motion keeps all the fish in place. Distant views show the shell alone. The [exhibition](NORTH_PHOTOS.md#songdowon-aquarium) is an interpretation of the photographs.
+
+### 원산 송도원 일대 / Songdowon in Wonsan
+
+`송도원려관`의 버스 옆에서 두 겹 현관 지붕과 객실 발코니를 올려다보자. `동명호텔`은 높은 녹색 벽 사이에 유리가 길게 나 있다. `송도원각`에는 생선 그림과 석쇠가 있는 마당을 상상해 만들었다. `송도원청년야외극장`에서는 무대 양쪽 계단과 좌석 사이를 걸을 수 있다. [자료와 추정 범위](NORTH_PHOTOS.md#songdowon-shore)
+
+Stand by the coach at `Songdowon Hotel` for a view of the entrance canopy and the long balconies. Look for the glass between two green walls at `Tongmyong Hotel`. The courtyard at `Songdowon Restaurant` is an interpretation with a painted school of fish and tables set for grilling. Climb either staircase at `Songdowon Youth Outdoor Theatre` and explore the aisles between the seats. [Photo notes](NORTH_PHOTOS.md#songdowon-shore)
+
 ### 혜산 광장과 도서관 / Hyesan Square and the library
 
 `광장백화점`의 진열창에서 옷감과 그릇을 찾아보자. `혜산시문화회관`은 계단 오른쪽 벽화에서 옆 통로로 들어가면 안마당이 나온다. `혜산 광장의 팔각지붕 건물`은 위에서 보면 지붕의 층이 잘 보인다. 광장 동쪽 `량강도과학기술도서관 (위치 추정)`에는 문 세 쌍 위로 금빛 원자 문양이 걸려 있다. [자료와 추정 범위](NORTH_PHOTOS.md#hyesan-square)

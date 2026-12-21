@@ -140,7 +140,8 @@ export function outside(buffers, decode, contains, bounds, grid) {
 export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
   if (!B) return q;
   if (s<0 && wi===innerWalk) return [];
-  const bend=s===1 && verge?.[3];
+  const gate=s===1 && verge?.[4];
+  const bend=gate && (wi===gate.main || wi===gate.side)?gate:s===1 && verge?.[3];
   const full=s===1 && verge && (w===4 || bend && wi===bend.side && w===bend.width);
   const north=bend?.east && (wi===bend.main || wi===bend.lead);
   const east=full && (north?bend.east:verge[2]?.[wi]);
@@ -215,7 +216,7 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
           g[j]=[a,b,u/len,v/len,len,d];
         }
         g.length=arc.length;
-        if(bend.west) {
+        if(bend.apex) {
           // Both road fans must share the same apex too. The original
           // split roads can disagree about its position by several metres.
           g.arc=bridge?[]:g.slice();
@@ -252,7 +253,7 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
 export function registerShoulder(r,ways,start,n) {
   if(!shoulders || r.beforeClip)return;
   const bend=verge[3];
-  for(const wi of [verge[0],bend.lead,bend.main])if(ways[wi]===r)
+  for(const wi of [verge[0],bend.lead,bend.main,verge[4]?.main])if(ways[wi]===r)
     shoulders.push([start,n,r.w>16?5:3,wi]);
 }
 
@@ -260,6 +261,11 @@ export function registerShoulder(r,ways,start,n) {
 // Interpolate back to the unmodified width before the next junction.
 function flare(wi,x,z) {
   const bend=verge[3],west=wi===verge[0];
+  if(wi===verge[4]?.main) {
+    const edge=verge[4].east,target=sejongKerb(edge,z);
+    if(target==null)return 0;
+    return max(0,target-x)*min(1,(z-edge[0][0])/10);
+  }
   if(!bend?.west || !west && wi!==bend.lead && wi!==bend.main)return 0;
   const edge=west?bend.west:bend.east;
   const target=sejongKerb(edge,z);
@@ -292,7 +298,10 @@ export function fitFootway({pos,uv}) {
     const target=sejongKerb(side||east||verge[1],side?x:z);
     if(target==null && !d)continue;
     const shift=d||target-(side?z:x);
-    if(!d && (east?-shift:shift)<.001)continue;
+    // At the refuge the two side streets run in opposite directions.
+    // Widen the southern landing northward and the northern one southward.
+    const negative=east || side && verge[4] && wi===verge[3].side;
+    if(!d && (negative?-shift:shift)<.001)continue;
     // The worker emits the paving followed by each strip of its kerb
     // profile. Keep the profile, surface UVs and props on the same edge.
     const adjust=k=>move(k,side?0:shift,side?pos[3*k+2]+shift:east?pos[3*k+2]:z);
@@ -305,6 +314,28 @@ export function fitFootway({pos,uv}) {
     }
   }
   sections=shoulders=verge=null;
+}
+
+// The first and last rows of the gap come from the actual two walk
+// ribbons. Span only the measured uninterrupted pavement, with no new
+// furniture or extra crossings near the bus stop. Keep the outside of
+// the 4 m worker strip fixed, just as fitFootway does on either side.
+export function joinFootway() {
+  const {main,east}=verge[4],runs=sections.filter(s=>s[4]===main);
+  if(runs.length!==2)return;
+  const a=runs[0][0]+2*(runs[0][1].length-1),b=runs[1][0];
+  const from=B.p[3*a+5],to=B.p[3*b+5];
+  if(from-to<3 || to<east[0][0]+10 || from>east.at(-1)[0]-4)return;
+  const rows=Math.ceil((from-to)/3),rim=[];
+  for(let i=0;i<=rows;i++) {
+    const along=k=>B.p[3*a+k]+(B.p[3*b+k]-B.p[3*a+k])*i/rows;
+    const z=along(5),x=sejongKerb(east,z);
+    const top=(u,v)=>B.v(u,ht(u,v)+TB[5][1]+.13,v,0,1,0,TB[6],1,u-x,from-z);
+    const j=top(x,z),k=top(along(0),along(2));
+    if(i)B.q(rim[i-1][0],j,k,rim[i-1][1]);
+    rim.push([j,k]);
+  }
+  kerbFaces(rim);
 }
 
 // A4 pedestrian refuges. Match the local road lift. The low section
