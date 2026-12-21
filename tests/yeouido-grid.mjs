@@ -12,7 +12,7 @@ for(const [x,z,h,polys,marks,rail,sq] of cells){
   assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
-    assert(kind>=0&&kind<=17);
+    assert(kind>=0&&kind<=22);
     if(id)sources.add(id);
     for(const loop of rings){
       assert(loop.length>=6&&loop.length%2===0);
@@ -39,11 +39,15 @@ const scene=new T.Scene(),park=createYeouido(T,scene);
 for(const [x,z] of areas.values())park.update(.016,{x,z});
 const terrain=scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh);
 assert.equal(terrain.length,areas.size);
+const parked=scene.children.filter(m=>m.name.startsWith('yeouido-grid-cars-'));
+assert(parked.length>0);
+assert.equal(parked.reduce((total,m)=>total+m.count,0),fixtures.filter(([k])=>k===18).length);
+assert(parked.every(m=>m.instanceMatrix.array.every(Number.isFinite)));
 for(const m of terrain){
   assert(m.geometry.attributes.position.array.every(Number.isFinite));
   assert(m.geometry.attributes.normal.array.every(Number.isFinite));
 }
 park.update(.016,{x:0,z:0});
-assert(terrain.every(m=>!m.visible));
+assert([...terrain,...parked].every(m=>!m.visible));
 park.dispose();assert.equal(scene.children.length,0);
 console.log({tiles:cells.length,parkTiles:cells.filter(c=>c[6]>0).length,area,maxError,groups:areas.size});

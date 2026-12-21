@@ -8,8 +8,8 @@ export function tileHeight(h,x,z){
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+6]*v:
     h[n+7]*(u+v-1)+h[n+1]*(1-v)+h[n+6]*(1-u))/100;
 }
-const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383];
-const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091];
+const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557];
+const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065];
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
@@ -109,6 +109,12 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
     box(0,1.68,0,.66,1.24,.115,steel);
     box(0,1.7,.071,.59,1.06,.025,0xf0eade);
     for(let i=0;i<8;i++)box(0,2.12-i*.125,.095,.49,.04,.015,i%2?0x478958:0x39729b);
+  }else if(k===19){
+    const {oval}=shapes(g);
+    for(let i=0;i<7;i++){
+      const r=.28+.16*Math.sin(i*31+x),h=.39+.22*Math.cos(z+5*i);
+      oval(at(i*.34-1,h*.63,.36*Math.sin(x+i*5)),r+.23,h,r+.26,[0x778b3f,0x596f31,0x849444][i%3]);
+    }
   }else if(k===7){
     const {oval}=shapes(g);
     for(let i=0;i<6;i++){
@@ -210,7 +216,7 @@ export function buildGrid(T,scene,tools,grove,existing){
         const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
         for(const [k,u,v,a] of marks){
           if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
-          if(k>=4&&(k<=10||k>=15))streetscape(g,tools,k,...point(u,v),a);
+          if((k>=4&&k<=10)||(k>=15&&k<=17)||k===19)streetscape(g,tools,k,...point(u,v),a);
           if(k===3){
             const [X,Y,Z]=point(u,v);
             for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])
@@ -253,6 +259,24 @@ export function buildGrid(T,scene,tools,grove,existing){
       `);
     };
     meshes.push(m);group.mesh=m;
+    const cars=[[],[],[],[]];
+    for(const [x,z,h,,marks] of group.cells){
+      for(const [k,u,v,a] of marks){
+        if(k!==18)continue;
+        const X=x*50+u/100,Z=z*50+v/100;
+        const slope=(dx,dz)=>tileHeight(h,u/100+dx,v/100+dz)-tileHeight(h,u/100,v/100);
+        const c=Math.cos(a),s=Math.sin(a);
+        const grade=(dx,dz)=>Math.max(-.12,Math.min(.12,(slope(dx,dz)-slope(-dx,-dz))/2));
+        cars[(u+3*v)%4].push(new T.Matrix4().set(c,0,s,X,grade(c,-s),1,grade(s,c),tileHeight(h,u/100,v/100)+.06,-s,0,c,Z,0,0,0,1));
+      }
+    }
+    group.cars=[];
+    cars.forEach((rows,i)=>{
+      if(!rows.length)return;
+      const car=tools.batch(T,scene,'grid-cars-'+group.id+'-'+i,g=>tools.car(g,[0xeeeae3,0x303741,0xb4babe,0xf5f7f7][i],i%2===0),rows.length,.36);
+      rows.forEach((mat,j)=>car.setMatrixAt(j,mat));
+      meshes.push(car);group.cars.push(car);
+    });
   }
   let lastX=Infinity,lastZ=Infinity;
   return {meshes,crown,update(p){
@@ -262,6 +286,7 @@ export function buildGrid(T,scene,tools,grove,existing){
       const near=Math.hypot(group.x-p.x,group.z-p.z)<615;
       if(near&&!group.mesh)build(group);
       if(group.mesh)group.mesh.visible=near;
+      if(group.cars)for(const car of group.cars)car.visible=near;
     }
     let n=0;
     for(const [x,y,z,height] of plants){

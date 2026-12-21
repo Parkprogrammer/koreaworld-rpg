@@ -109,7 +109,12 @@ for k,w in sorted(ways.items()):
     poly=l.buffer(width/2,quad_segs=3)
     obstacles.append(poly.buffer(.8));walk.append(poly)
     # Grey asphalt and pale edge lines on the photographed east cycle track.
-    if k in {1386914384,1386914387,1386914392}:
+    if k in (617983172,1413180615,1386092669,967754371,1413180620,1413180617):
+        # Sandy promenade, drainage border and shaded inland paths.
+        add(poly,18 if k in (617983172,1413180615,1386092669) else 19,k)
+        if k in (617983172,1413180615,1386092669):
+            add(l.offset_curve(width/2-.07).buffer(.075),20,k)
+    elif k in {1386914384,1386914387,1386914392}:
         add(poly,12,k)
         for sign in (-1,1):add(l.offset_curve(sign*(width/2-.14)).buffer(.048),13,k)
     else:add(poly,6 if h=='cycleway' else 7 if h=='steps' else 5,k)
@@ -119,6 +124,39 @@ for k,w in sorted(ways.items()):
                 a=stair.interpolate(i*.42);b=stair.interpolate(i*.42+.07)
                 add(LineString([a,b]).buffer(width*.48,cap_style=2),10,k)
     if h=='cycleway':add(l.buffer(.048,quad_segs=1),8,k)
+# Parking rows follow mapped service aisles. Widths, occupancy and
+# planted strips are estimated, never use the bridge deck as lot terrain.
+lots=s.union_all([Polygon(line(ways[k])).buffer(0) for k in
+                  [394095881,402253982,445157984,522082056,591814033]])
+aisles=[line(w) for w in ways.values() if w.get('tags',{}).get('service')=='parking_aisle'
+        and lots.intersects(line(w))]
+clearance=s.STRtree([a.buffer(2.86) for a in aisles]+walk+drive)
+occupied=[];medians=[]
+for l in aisles:
+    if l.length<24 or l.length>148 or len(l.simplify(.7).coords)!=2:continue
+    (x0,z0),(x1,z1)=l.coords[0],l.coords[-1]
+    angle=math.atan2(z1-z0,x1-x0)
+    c,d=math.cos(angle),math.sin(angle)
+    for sign in [-1,1]:
+        def at(u,v):return (x0+c*u-sign*d*v,z0+d*u+sign*c*v)
+        for j in range(int((l.length-7)/2.65)):
+            u=4.8+j*2.65
+            pad=Polygon([at(u+a,v) for a,v in [(-1.29,3.17),(1.29,3.17),(1.29,8.3),(-1.29,8.3)]])
+            if not lots.contains(pad) or len(clearance.query(pad,predicate='intersects')):continue
+            if any(g.intersects(pad) for g in occupied):continue
+            occupied.append(pad)
+            add(LineString([at(u-1.3,3.2),at(u-1.3,8.24),at(u+1.3,8.24),at(u+1.3,3.2)]).buffer(.05,cap_style=2),21,0)
+            p=Point(at(u,5.72))
+            if (j+round(x0)+sign)%6 not in (0,1):marker(p,18,-angle+(math.pi if sign<0 else 0))
+            if x0>-3600 and sign==1:
+                median=LineString([at(u-1.31,8.98),at(u+1.31,8.98)]).buffer(.51,cap_style=2)
+                if lots.contains(median) and not len(clearance.query(median,predicate='intersects')):
+                    medians.append((median,j%4==2))
+stalls=s.STRtree(occupied)
+for median,tree in medians:
+    if len(stalls.query(median,predicate='intersects')):continue
+    add(median,22,0)
+    if tree:marker(median.centroid,1,6)
 # Crossing stripes follow the walking direction. Exclude areas outside paved routes.
 paved=s.union_all(drive+walk)
 for l,k in cross:
@@ -223,6 +261,18 @@ for wid in [1386914392,1386914387,1386914384]:
         a=route.interpolate(i);b=route.interpolate(i+1.85)
         if i%28<6 or len(blocked.query(LineString([a,b]),predicate='intersects')):continue
         marker(a,7,math.atan2(b.y-a.y,b.x-a.x))
+# Irregular low shrubs on the inside of the lower riverside path.
+for wid in (617983172,1413180615):
+    l=line(ways[wid])
+    for j in range(3,int(l.length)-3,3):
+        p=l.interpolate(j)
+        if p.y<4970 or math.sin(j*.092)<-.26:continue
+        for side in [-1,1]:
+            a=l.interpolate(j-1);b=l.interpolate(j+1)
+            theta=math.atan2(b.y-a.y,b.x-a.x)
+            q=Point(p.x-side*math.sin(theta)*4,p.y+side*math.cos(theta)*4)
+            if park.contains(q) and ground(q)>3.8 and crown(q)>=3 and not len(blocked.query(q.buffer(.85),predicate='intersects')):
+                marker(q,19,theta)
 # The OSM fingers terminate in the basin. Join them to the curved deck
 # using the crossbars visible on the marina map. Their widths are estimated.
 for wid in [628566372,628566373,628566374,628566375]:
