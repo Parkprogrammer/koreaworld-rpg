@@ -7,6 +7,7 @@
 #include "KoopCrowdLayer.h"
 #include "KoopWeatherLayer.h"
 #include "KoopTransportLayer.h"
+#include "KoopActivityLayer.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "KoopTrees.h"
@@ -361,6 +362,7 @@ struct FKoopLiveView
     double StreetAt = 0;
     TWeakObjectPtr<UProceduralMeshComponent> Room;
     KoopTransport::FView Transport;
+    KoopActivity::FView Activities;
     TFuture<FIncoming> Furniture;
     uint32 RoomSerial = 0;
     float Night = 0, Wet = 0, Snow = 0, RainRate = 0;
@@ -408,6 +410,7 @@ struct FKoopLiveView
         Outfit.Clear();
         Crowd.Clear();
         Transport.Clear();
+        Activities.Clear();
         VehiclePaint.Empty();
         UnavailableArt.Empty();
         Shower.Clear();
@@ -1301,6 +1304,8 @@ void AKoopController::TickLocalGame()
             const float Dust=Air.Dust*Layers.Atmosphere.Yellow;
             Sky->SetLightColor(FLinearColor(1.f,1.f-.11f*Dust,1.f-.29f*Dust));
             L.Interior(this,Packet);
+            if (L.bBaseOnly || L.bInside || !Layers.Activities.Count) L.Activities.Clear();
+            else L.Activities.Submit(L.Folder,Layers.Activities,Centre);
             if (L.bInside)
             {
                 Sky->SetIntensity(Packet.Room.Ambient);
@@ -1318,6 +1323,12 @@ void AKoopController::TickLocalGame()
     if (!L.Last) return;
     int32 ViewWidth=0,ViewHeight=0;
     GetViewportSize(ViewWidth,ViewHeight);
+    if (Now-L.Seen>.5) L.Activities.Clear();
+    if (L.Activities.Pending.IsValid() && L.Activities.Pending.IsReady())
+    {
+        L.Activities.Pump(this,L.Surface(this,KoopLive::Surface::Model));
+        L.Activities.Dispatch(L.Folder);
+    }
     L.Shower.Draw(this,Now,!L.bBaseOnly && !L.bInside && Now-L.Seen<=.5,ViewHeight);
     const UGameViewportClient* Client = GetWorld()->GetGameViewport();
     const bool bFocused = Client && Client->Viewport && Client->Viewport->HasFocus();

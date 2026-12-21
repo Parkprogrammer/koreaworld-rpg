@@ -51,6 +51,7 @@ export function worldFrame(g = globalThis.__game) {
   }
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
   const inside=!!(g.home?.active || g.interact?.inside);
+  if (inside) globalThis.__koopActivities?.clear?.();
   body?.street?.begin();
   const street=st.mode==='walk' && !inside ? body?.street : null,candidates=[];
   for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
@@ -167,6 +168,7 @@ export function worldFrame(g = globalThis.__game) {
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
+    ...(!inside && globalThis.__koopActivities && {activity:globalThis.__koopActivities(pos.x,pos.y,pos.z,ox,oz)}),
     ...(!inside && globalThis.__koopTransport && {rides:globalThis.__koopTransport(pos.x,pos.y,pos.z,ox,oz)}),
   };
 }
