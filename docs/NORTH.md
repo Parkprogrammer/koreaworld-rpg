@@ -164,9 +164,9 @@ Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconie
 
 ### 류경원과 인민야외빙상장, 평양스케이트파크 / Ryugyong Health Complex and the skating venues
 
-평양에서 `류경원`을 검색하면 옥류교를 향한 둥근 현관 앞에 도착한다. 가로등을 따라 북쪽으로 가서 물결 지붕 밑 통로를 지나면 오른쪽이 `인민야외빙상장` 입구다. 빙판 옆 계단으로 관람석까지 올라갈 수 있다. 빙상장 북문 밖에는 `평양스케이트파크`가 있다. 초록색 벽의 물결무늬를 따라 계단이나 경사대로 올라가 보자. [사진과 추정 범위](NORTH_PHOTOS.md#river-ice)
+평양에서 `류경원`을 검색하면 옥류교를 향한 둥근 현관 앞에 도착한다. 가로등을 따라 북쪽으로 가서 물결 지붕 밑 통로를 지나면 오른쪽이 `인민야외빙상장` 입구다. 빙판 옆 계단을 올라가면 두 줄로 활주하는 시민들을 내려다볼 수 있다. 낮에는 빙판에 걸어 들어가도 시민들이 옆으로 비켜 간다. 빙상장 북문 밖에는 `평양스케이트파크`가 있다. 맑은 날에는 흰 선을 따라 달리는 인라인스케이터들을 볼 수 있다. 초록색 벽의 물결무늬를 따라 계단이나 경사대로 올라가 보자. [사진과 추정 범위](NORTH_PHOTOS.md#river-ice)
 
-Search for `Ryugyong Health Complex` and follow the globe lamps north. Turn into the covered passage. The `People's Outdoor Ice Rink` is on the right. Climb the stairs beside the ice to the viewing gallery. Beyond the north entrance, look for `Pyongyang Skate Park`. Follow the yellow wave and walk up the steps or the curved bank. [Sources and estimates](NORTH_PHOTOS.md#river-ice)
+Search for `Ryugyong Health Complex` and follow the globe lamps north. Turn into the covered passage. The `People's Outdoor Ice Rink` is on the right. Climb the stairs beside the ice to watch skaters on two loops. During the day they steer around you if you walk onto the ice. Beyond the north entrance, look for `Pyongyang Skate Park`. In dry weather look for inline skaters following the white lines. Follow the yellow wave and walk up the steps or the curved bank. [Sources and estimates](NORTH_PHOTOS.md#river-ice)
 
 ### 평양보링관 / Pyongyang Gold Lane
 

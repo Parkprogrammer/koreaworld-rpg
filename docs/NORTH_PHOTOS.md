@@ -503,8 +503,12 @@ The sources give different lane counts. We fitted 21 pairs across the available 
 - Uri Tours의 [천장 철골과 채광창](https://commons.wikimedia.org/?curid=31633087), [빙판 옆 보호대](https://commons.wikimedia.org/?curid=36440196), [2014년 6월 20일 통일뉴스에 실린 빙판과 북쪽 출입구](https://www.tongilnews.com/news/articleView.html?idxno=107798)를 참고했다. 빙판은 건물 폭과 사진 속 선을 보고 60 m x 30 m로 잡았다.
 - 북쪽 [평양스케이트파크](https://www.openstreetmap.org/way/300112070)와 [서남쪽 건물](https://www.openstreetmap.org/way/1220624293)은 각각 따로 그렸다. Uri Tours의 [야간 조명](https://commons.wikimedia.org/?curid=31632794), [초록색 벽의 물결무늬](https://commons.wikimedia.org/?curid=36440193), [경사대와 난간](https://commons.wikimedia.org/?curid=36440195)을 참고했다.
 
+[빙판](https://commons.wikimedia.org/?curid=36440196)과 [스케이트파크](https://commons.wikimedia.org/?curid=36440193) 사진에서 두세 명씩 모였다가 간격이 벌어지는 모습과 복장 색을 참고했다. 빙상장은 2014년 보도의 오전 10시부터 오후 6시까지를 게임에 적용했다. 실외 인라인은 눈비가 없는 날 오전 8시부터 오후 8시까지로 가정했다. 폭풍이 오면 두 곳 모두 쉰다. 두 곳의 인원과 주행 경로는 연출이다. 시민은 가상 인물이며 인구 통계에 포함하지 않는다. 기기에서 동작 줄이기를 켜면 제자리에 선다.
+
 높이와 색, 간판, 계단과 관람석 배치, 야경, 대여소 용도와 안쪽 소품은 추정이다. 류경원은 외관만 구현했다. 두 운동 시설은 걸어서 둘러볼 수 있다. 플레이어가 신발을 빌리거나 스케이트를 타는 기능은 없다.
 
 The 2012 opening report distinguishes three facilities. The labels on OSM are ambiguous at the south end. The model follows the mapped parts, placing the health complex at the Okryu Bridge end, the ice rink across the covered passage and the roller park farther north. Colour samples from Sentinel-2 L2A tile 51SYD on 21 September 2025 and 14 May 2026 show a light roof with a darker join. The imagery is too coarse for individual windows.
 
 Laika ac (2012 and 2014, CC BY-SA 2.0), Jan Engelhardt (2019, CC BY-SA 4.0), Uri Tours (2013 and 2014, CC BY-SA 2.0) and the linked Tongil News article provided visual references. All geometry and textures are original. Heights, the six roof control points, 60 m by 30 m ice sheet, stairs and gallery, lettering, lighting and the use of the small western building for skate hire are estimates. The health complex has an exterior only. Both sports grounds are open to walkers. There is no player skating or rental interaction.
+
+The two photographs of people on the ice and on the paved track informed clothing colours and spacing. Nine adult skaters use the covered rink from 10 am to 6 pm, following the hours reported in 2014. The thirteen inline skaters appear in dry weather from 8 am to 8 pm. Neither group appears during a storm. The outdoor hours, counts and paths are estimates. The visitors are fictional and excluded from population statistics. Reduced motion holds them still.
