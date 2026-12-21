@@ -950,7 +950,8 @@ export function create(X) {
     const r = workPay(l.n, wk.hrs, wk.iv, undefined, dayPaidH()); /* 야간 가산은 일한 시각 구간으로, 연장 가산은 오늘 이미 받은 시간까지 더해 */
     if (!(r.won > 0)) return;
     noteAdvance(r.won, void 0, wk.k, wk.iv);
-    if (q?.addXp) q.addXp(r.xp, r.won); else G()?.ensureQuests?.().then(q => q?.addXp?.(r.xp, r.won), () => {});
+    if (q?.addXp) q.addXp(r.xp, r.won);
+    else trackPayment(l, G()?.ensureQuests?.().then(q => q?.addXp?.(r.xp, r.won), () => {}));
     if (ffNote({ won: r.won, wh: r.h, done: '일과,업무 중' })) return; // 25차 비평: 요약이 'Commuting. Earned +163,630'로 출퇴근이 돈을 번 것처럼 읽혔다. 번 돈은 근무와 그 시간으로
     onToast?.(trTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString(), r.nh, r.ot], [1]));
   }
@@ -963,6 +964,14 @@ export function create(X) {
   let QW = null;
   const wonNow = () => { if (!QW) G()?.ensureQuests?.()?.then?.(q => { QW = q; }, () => {}); const w = QW?.state?.won; return Number.isFinite(w) ? w : undefined; };
   const HOME_MEAL = 3000; // 집에서 차린 한 끼 장보기 몫 (원, 추정)
+  // 마지막 칸의 식비와 임금, 자정의 주거비가 실제로 처리된 뒤 지갑을 읽는다.
+  function trackPayment(l, payment) {
+    if (!skipping || !payment) return;
+    const pending = l.ffPayments ||= new Set();
+    pending.add(payment);
+    const done = () => pending.delete(payment);
+    payment.then(done, done);
+  }
   const atHomeNow = (n, px, pz) => { const h = n?.anchors?.home; return !!h && d2(toX(h.lon), toZ(h.lat), px, pz) <= 80; };
   function homeMeal(l, scheduled = false) {
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'eat', w: .8, slot: 1, fullMeal: scheduled } }));
@@ -973,18 +982,18 @@ export function create(X) {
       if (v > 0 && q.addWon(-v) !== false && !ffNote({ meal: 1 })) onToast?.(trTpl('🍚 집밥으로 한 끼 (장보기 몫, 추정) -{0}원', [v.toLocaleString()]));
     };
     if (skipping && QW?.addWon) charge(QW);
-    else G()?.ensureQuests?.()?.then?.(charge, () => {});
+    else trackPayment(l, G()?.ensureQuests?.()?.then?.(charge, () => {}));
   }
   function dayEnd(l) {
     const me = l.n;
-    BP.then(body => G()?.ensureQuests?.().then(q => {
+    trackPayment(l, BP.then(body => G()?.ensureQuests?.().then(q => {
       if (life !== l || !body?.dailyHousing || !q?.addWon) return;
       const hv = body.dailyHousing(me, q.state?.won);
       if (!(hv > 0) || q.addWon(-hv) === false) return;
       const t = trTpl('🏠 주거비 (하루 몫, 모형 추정) -{0}원', [hv.toLocaleString()]);
       if (!ffNote({ house: hv })) onToast?.(t); // 23차 비평: 빨리 감는 동안 낸 주거비는 요약 한 장에 (지갑이 요약보다 10,700원 더 줄던 몫)
       G()?.phone?.()?.then?.(p => p?.inbox?.(trTpl('🏠 자동이체', []), t), () => {});
-    }, () => {})).catch(() => {});
+    }, () => {})).catch(() => {}));
   }
   function ffNote(o) {
     if (!life || !(ffOn() || life.ffHold)) return false;
@@ -1049,7 +1058,7 @@ export function create(X) {
   function skipBand() {
     const g = G(), p = g?.st?.pos;
     if (!life || !p) return null;
-    if (skipping) return 1;
+    if (skipping || life.ffHold) return 1;
     if (S.open) closeDrawer(); // 21차: 창 뒤에서 몰래 흐르지 않게, 창을 닫고 앞당긴 결과를 바로 보여 준다 (창이 열린 동안엔 알림이 묶여 아무 반응이 없었다). 친구 창이 열려 있으면 시계를 건드리지 않는다 (대화 중에 5시간이 지나갔다)
     const tf = g?.traffic, rd = (typeof tf === 'function' ? tf() : tf)?.riding;
     if (life.online || onlineHour() != null || rd) { onToast?.(trTpl(rd ? '버스를 타는 동안은 시간을 건너뛸 수 없어요' : '함께하기에서는 한국 시간과 같은 속도로 흘러요', [])); return 0; }
@@ -1080,8 +1089,12 @@ export function create(X) {
       const t0 = '⏩ {0} 씨의 시계를 {1}까지 앞당겼어요', pre = fmtTpl(globalThis.__i18n?.on ? globalThis.__i18n.tr(t0) : t0, [pn(life.n.displayName), fmtClk(S.simClockH)]);
       // 앞당긴 시각과 그동안의 하루를 한 장으로. 주거비, 집밥 값은 quests 를 거쳐 비동기로 빠지므로 그 뒤에 지갑을 읽는다 (23차: 요약과 지갑 차이)
       const flush = () => { if (life !== l0) return; life.ffHold = 0; if (!(life.ffs && ffFlush(S.simClockH, true, pre + '. '))) onToast?.(pre); };
-      life.ffHold = 1;
-      Promise.all([BP, g.ensureQuests?.()]).catch(() => {}).then(() => setTimeout(flush, 60));
+      const payments = life.ffPayments;
+      if (payments?.size) {
+        life.ffPayments = null;
+        life.ffHold = 1;
+        Promise.allSettled(payments).then(flush);
+      } else flush();
       render();
     };
     const run = () => {
