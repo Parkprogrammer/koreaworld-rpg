@@ -97,32 +97,70 @@ uniform vec3 uF,uL,uC[4],uP[NB];
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
 uniform vec4 uBoat[6];
+uniform float uSkim;
 ${rings}
 ${riverRipples}
-// A moving hull drags a wedge of crests about 19.5 degrees to each side (Kelvin)
-// and a band of churned water behind the stern. xy is the hull, zw its heading
-// times speed over 8.5 m/s. Five boats and, in the last slot, the sky suit when
-// it skims the river. Returns the added slope and, in z, foam. Crest
-// height, spacing and reach are estimates by eye, not a wave solution.
-vec3 boatWake(vec2 p,float h,float spk){
-  vec3 o=vec3(0.);
+// Ship waves behind a moving hull (Kelvin, see Lamb, Hydrodynamics, art. 256). In the
+// frame of a hull at speed U the pattern is steady. At x behind and y aside, with
+// r = |y| / x and t the tangent of the wave direction, 2 r t^2 - t + r = 0 has two
+// roots inside the wedge r < 1 / (2 sqrt 2), 19.47 degrees: a transverse wave and a
+// divergent one. Each has phase k0 x (1 + t^2)^1.5 / (1 + 2 t^2) and wavenumber
+// k0 (1 + t^2), k0 = g / U^2. A slow hull leaves long swells across its track, a
+// fast one only a narrow fan of short crests, so the sky suit gets its own wash.
+// On top of that: churned white water behind the stern that fades in a few
+// seconds, bow shoulders, and a long band where the churn has smoothed the wind
+// ripples away. xy is the hull, zw its heading times speed over 8.5 m/s. Five
+// boats and, in the last slot, the sky suit when it skims the river (uSkim is
+// how hard it presses on the water). Returns slope in xy, foam in z, smoothing
+// in w. Wave heights, foam life and hull sizes are estimates by eye.
+vec4 boatWake(vec2 p,float h,float spk,float pixel){
+  vec4 o=vec4(0.);
   for(int i=0;i<6;i++){
     vec4 b=uBoat[i];
-    float s=dot(b.zw,b.zw);
+    float s2=dot(b.zw,b.zw);
     vec2 d=p-b.xy;
-    if(s<.01||dot(d,d)>67600.)continue;
-    float k=sqrt(s);
-    vec2 dir=b.zw/k,side=vec2(-dir.y,dir.x);
-    float along=-dot(d,dir),across=dot(d,side);
-    if(along<-9.||along>250.)continue;
-    k=min(k,1.2);
-    float back=max(along,0.),arm=abs(across)-.354*back-1.4,width=1.5+.04*back;
-    float env=exp(-arm*arm/(width*width))*(1.-S(120.,250.,back))*S(-9.,4.,along)*k;
-    float ph=2.1*arm+1.3*h;
-    o.xy+=(sign(across)*side+.354*dir)*(-.36*env*sin(ph));
-    float crest=env*S(.45,1.,cos(ph))*(1.-S(8.,70.,back));
-    float trail=exp(-abs(across)/(1.2+.035*back))*S(1.,7.,along)*(1.-S(30.,170.,back))*k;
-    o.z=max(o.z,.75*crest+trail*(.35+.65*S(.25,.8,spk+.3*h)));
+    if(s2<.0004||dot(d,d)>176400.)continue;
+    float pace=sqrt(s2),U=8.5*pace;
+    vec2 dir=b.zw/pace,side=vec2(-dir.y,dir.x);
+    float x=-dot(d,dir),y=dot(d,side),ay=abs(y),sy=y<0.?-1.:1.;
+    bool suit=i==5;
+    // half width and half length of the hull in metres
+    float beam=suit?.6:i==4?3.4:2.4,len=suit?1.:i==4?17.:12.;
+    float gain=suit?uSkim:min(1.,1.4*pace);
+    if(x<-len-4.||gain<.002)continue;
+    float reach=min(420.,U*25.),far=1.-S(.55*reach,reach,x),xb=max(x,0.);
+    float grain=.35+.65*S(.22,.78,spk+.3*h);
+    float w=beam+(suit?.01:.022)*xb,band=exp(-ay*ay/(w*w));
+    // White water lasts about 3.5 s behind a propeller, about 1 s under the suit, where it breaks into patches.
+    float churn=band*S(-len,.5*len,x)*(suit?.45*grain*exp(-xb/(U+4.)):exp(-xb/(U*3.5+6.)));
+    float front=suit?.35*exp(-(x*x+ay*ay)/3.):.8*exp(-(ay-beam)*(ay-beam)/.8)*S(-len-3.,-len,x)*(1.-S(-.2*len,.6*len,x));
+    float foam=(churn+front)*gain*grain;
+    o.w=max(o.w,exp(-ay*ay/(2.6*w*w))*S(2.,14.,x)*far*min(1.,gain*1.5));
+    if(x>1.&&suit){
+      // The suit outruns ship waves. What shows is the wash it throws aside: a point
+      // x behind was passed x / U seconds ago and the wash has run out sideways
+      // since, 7 m/s at first and slowing, a few crests behind a breaking front.
+      float tau=x/U,slow=1.+.25*tau,lag=7.*tau/slow-ay;
+      if(lag>-1.5){
+        float fade=gain*far*S(1.,6.,x)/(1.+.6*tau),phi=2.8*lag+.8*h;
+        float train=fade*exp(-max(lag,0.)/8.)*S(-1.5,.3,lag)*(1.-S(1.,2.1,2.8*pixel));
+        o.xy+=.16*train*sin(phi)*2.8*(-dir*7./(slow*slow*U)-side*sy);
+        // The front breaks white. The crests that follow carry a little foam for a few seconds.
+        foam+=(.9*fade*exp(-lag*lag/.5)*(1.-S(.8,2.6,tau))+.3*train*S(.55,1.,cos(phi))*(1.-S(1.5,4.5,tau)))*grain;
+      }
+    }else if(x>1.){
+      float k0=9.81/(U*U),X=k0*x,r=ay/x,rr=min(r,.3535),sq=sqrt(max(1.-8.*rr*rr,0.));
+      float t1=2.*rr/(1.+sq),q1=1.+t1*t1,k1=k0*q1,psi1=X*q1*sqrt(q1)/(1.+2.*t1*t1)+.6*h;
+      float t2=(1.+sq)/(4.*max(rr,.002)),q2=1.+t2*t2,k2=k0*q2,psi2=X*q2*sqrt(q2)/(1.+2.*t2*t2)+.6*h;
+      // Outside the wedge the waves die away. Toward the cusp line they pile up.
+      float a=gain*far*exp(-max(ay-.3535*x,0.)*k0*1.8)/sqrt(1.+x/(2.*len+2.))/(.3+sq);
+      float l1=1.-S(1.,2.1,k1*pixel),l2=(1.-S(1.,2.1,k2*pixel))*exp(-k2*k2*beam*beam*.1);
+      float a1=.24*a*l1*S(.5,2.5,psi1),a2=.38*a*l2*S(.5,2.5,psi2);
+      o.xy+=a1*sin(psi1+.785)*k0*sqrt(q1)*(-dir-side*sy*t1)+a2*sin(psi2-.785)*k0*sqrt(q2)*(-dir-side*sy*t2);
+      // Steep young crests break.
+      foam+=2.2*a2*k2*S(.55,1.,cos(psi2-.785))*(1.-S(.12*reach,.4*reach,x))*grain;
+    }
+    o.z=max(o.z,foam);
   }
   return o;
 }
@@ -328,10 +366,12 @@ void main(){
     g+=chop*(.29*close);
     if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
   }
+  // Churned water behind a hull carries fewer wind ripples.
+  vec4 bw=boatWake(vW.xz,h,spk,pixel);
+  g*=1.-.72*bw.w;
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
   // The wind scales the ripples above (tree-wind.js waveHan). A wake keeps its own slope.
-  vec3 bw=boatWake(vW.xz,h,spk);
-  N=normalize(vec3(N.x/N.y+bw.x*(1.-S(.4,1.5,pixel)),1.,N.z/N.y+bw.y*(1.-S(.4,1.5,pixel))));
+  N=normalize(vec3(N.x/N.y+bw.x,1.,N.z/N.y+bw.y));
   vec3 V=normalize(cameraPosition-vW),H=normalize(normalize(uL)+V);
   // Air to water, n = 1.333. Keep crest backs dark at grazing angles.
   float fr=.0204+.9796*pow(1.-C(dot(N,V)),5.);
@@ -456,7 +496,7 @@ SEVIT
     float extent=S(138.,255.,length(site))*(1.-S(1550.,2400.,dm));
     shine+=shoreLight(view,slope,wave,spk,aa)*extent;
   }
-  float shade=0., wake=bw.z*(1.-S(.5,2.2,pixel)), pierLight=0.;
+  float shade=0., wake=0., pierLight=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
     vec2 o=uA[i].xy,u=uA[i].zw,n=vec2(-u.y,u.x);
@@ -639,6 +679,8 @@ SEVIT
   col*=1.-.39*shade;
   col=mix(col,vec3(.39,.41,.42)*(1.-.82*uF.z),pierLight);
   col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.52,wake*.52));
+  // Fresh white water behind a hull is brighter than the old foam at a pier.
+  col=mix(col,vec3(.8,.86,.87)*(1.-.78*uF.z),min(.86,bw.z)*(1.-S(.6,3.,pixel)));
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
   float glint=waterGlint(nh,pixel);

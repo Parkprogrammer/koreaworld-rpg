@@ -77,26 +77,53 @@ assert.equal(new Set(phases.map(p => (p % 1).toFixed(2))).size, PUFFS, 'no two b
 // 4. Wakes on the Han: baked into the river shader, fed by the boats.
 const { hanWater } = JSON.parse(read('public/data/streamer-shaders.json')), river = hanWater.f;
 execFileSync(process.execPath, ['scripts/patches/han-water.mjs'], { stdio: 'pipe' });
-assert.ok(river.includes('uniform vec4 uBoat[6];') && river.includes('for(int i=0;i<6;i++){') && river.includes('vec3 boatWake(vec2 p,float h,float spk){'));
-const wedge = /arm=abs\(across\)-([\d.]+)\*back-/.exec(river);
-assert.ok(wedge && Math.abs(Math.atan(+wedge[1]) * 180 / Math.PI - 19.47) < .1, 'the Kelvin wedge');
-assert.ok(river.includes('if(s<.01||dot(d,d)>67600.)continue;'), 'a hull at a pier or far away costs one test');
-assert.ok(river.includes('float shade=0., wake=bw.z*(1.-S(.5,2.2,pixel)), pierLight=0.;'), 'foam joins the pier foam');
+assert.ok(river.includes('uniform vec4 uBoat[6];') && river.includes('uniform float uSkim;') && river.includes('for(int i=0;i<6;i++){'));
+assert.ok(river.includes('vec4 boatWake(vec2 p,float h,float spk,float pixel){'));
+assert.ok(river.includes('if(s2<.0004||dot(d,d)>176400.)continue;'), 'a hull at a pier or far away costs one test');
+// Kelvin ship waves, as written in the shader: both roots of 2 r t^2 - t + r = 0 and their phase and wavenumber.
+for (const part of ['float k0=9.81/(U*U),X=k0*x,r=ay/x,rr=min(r,.3535),sq=sqrt(max(1.-8.*rr*rr,0.));',
+  'float t1=2.*rr/(1.+sq),q1=1.+t1*t1,k1=k0*q1,psi1=X*q1*sqrt(q1)/(1.+2.*t1*t1)',
+  'float t2=(1.+sq)/(4.*max(rr,.002)),q2=1.+t2*t2,k2=k0*q2,psi2=X*q2*sqrt(q2)/(1.+2.*t2*t2)',
+  'k0*sqrt(q1)*(-dir-side*sy*t1)', 'k0*sqrt(q2)*(-dir-side*sy*t2)']) assert.ok(river.includes(part), 'review the ship waves: ' + part);
+const cusp = 1 / (2 * Math.SQRT2);
+assert.ok(Math.abs(cusp - .3535) < 1e-4 && Math.abs(Math.atan(cusp) * 180 / Math.PI - 19.47) < .01, 'the Kelvin wedge');
+const phase = t => (1 + t * t) ** 1.5 / (1 + 2 * t * t);
+for (const r of [.01, .1, .2, .3, .35]) {
+  const sq = Math.sqrt(1 - 8 * r * r), t1 = 2 * r / (1 + sq), t2 = (1 + sq) / (4 * r);
+  for (const t of [t1, t2]) {
+    assert.ok(Math.abs(2 * r * t * t - t + r) < 1e-12, 'a root of the direction equation');
+    // The phase is stationary in the wave direction, and its gradient is the wavenumber (1 + t^2) along (1, -t) / sqrt(1 + t^2).
+    const e = 1e-6, at = (x, y, u) => (x * Math.cos(Math.atan(u)) - y * Math.sin(Math.atan(u))) / Math.cos(Math.atan(u)) ** 2;
+    assert.ok(Math.abs(at(1, r, t + e) - at(1, r, t - e)) / (2 * e) < 1e-5);
+    assert.ok(Math.abs(at(1, r, t) - phase(t)) < 1e-9, 'phase at x = 1 for k0 = 1');
+    const root = (x, y) => { const q = y / x, s = Math.sqrt(1 - 8 * q * q); return t === t1 ? 2 * q / (1 + s) : (1 + s) / (4 * q); };
+    const psi = (x, y) => x * phase(root(x, y));
+    const gx = (psi(1 + e, r) - psi(1 - e, r)) / (2 * e), gy = (psi(1, r + e) - psi(1, r - e)) / (2 * e);
+    assert.ok(Math.abs(gx - Math.sqrt(1 + t * t)) < 1e-4 && Math.abs(gy + t * Math.sqrt(1 + t * t)) < 1e-4, 'slope direction used by the shader');
+  }
+  assert.ok(t1 <= Math.SQRT1_2 + 1e-9 && t2 >= Math.SQRT1_2 - 1e-9, 'transverse below 35.26 degrees, divergent above');
+}
+// The suit outruns ship waves: its wash runs out sideways from where it passed.
+assert.ok(river.includes('float tau=x/U,slow=1.+.25*tau,lag=7.*tau/slow-ay;') && river.includes('}else if(x>1.){'));
+// White water is drawn after the pier foam, the smooth trail before the normal.
+assert.ok(river.includes('float shade=0., wake=0., pierLight=0.;') && river.includes('min(.86,bw.z)*(1.-S(.6,3.,pixel))'));
+assert.ok(river.indexOf('g*=1.-.72*bw.w;') > 0 && river.indexOf('g*=1.-.72*bw.w;') < river.indexOf('vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));'));
 // The wind factor still finds the ripple normal, and the wake is added after it.
 assert.equal(river.split('vec3(g.x*.16,1.,g.y*.16)').length, 2);
 const windy = waveHan(river);
 assert.ok(windy.indexOf('vec3(g.x*.16*uWave,1.,g.y*.16*uWave)') < windy.indexOf('N=normalize(vec3(N.x/N.y+bw.x'));
-assert.match(read('src/hanriver.js'), /uBoat: \{ value: new Float32Array\(24\) \},/);
+assert.match(read('src/hanriver.js'), /uBoat: \{ value: new Float32Array\(24\) \}, uSkim: \{ value: 0 \},/);
 const boats = read('public/hanriver/han-water.js');
 assert.match(boats, /wakes\[i \* 4\] = x; wakes\[i \* 4 \+ 1\] = z; wakes\[i \* 4 \+ 2\] = cos\(yaw\) \* pace\[i\]; wakes\[i \* 4 \+ 3\] = -sin\(yaw\) \* pace\[i\];/);
 assert.match(boats, /wake\(i, x, z, yaw, t < run \? SPEED : 0, dt\);/);
 assert.match(boats, /NB = legs\.length \? 4 : 0, NC = cruiseLeg \? 1 : 0/, 'five hulls fill the first five slots');
-// The sixth slot is the sky suit when it skims the river: the terms of its spray (flight-fx.js), strongest low down.
+assert.match(boats, /const SPEED = 8\.5,/, 'the shader reads speed as a multiple of 8.5 m/s');
+assert.ok(river.includes('float pace=sqrt(s2),U=8.5*pace;'));
+// The sixth slot is the sky suit when it skims the river: the terms of its spray (flight-fx.js), pressing hardest low down.
 assert.match(read('src/flight-fx.js'), /if \(on && skimY != null && Number\.isFinite\(skimY\) && sp > 12\) \{/);
-assert.match(boats, /st\?\.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g\.coverAt\?\.\(P\.x, P\.z\) === 3 \? min\(1\.2, sp \/ 25\) \* min\(1, \(7 - up\) \/ 4\) \/ sp : 0;/);
-assert.match(boats, /wakes\[20\] = P\?\.x \|\| 0; wakes\[21\] = P\?\.z \|\| 0; wakes\[22\] = k && v\.x \* k; wakes\[23\] = k && v\.z \* k;/);
-const strength = (sp, up) => sp > 12 && up > -1 && up < 7 ? Math.min(1.2, sp / 25) * Math.min(1, (7 - up) / 4) : 0;
-assert.ok(strength(11, 1) === 0 && strength(40, 8) === 0 && strength(40, 2) === 1.2 && strength(20, 5) < strength(20, 2));
+assert.match(boats, /const on = st\?\.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g\.coverAt\?\.\(P\.x, P\.z\) === 3;/);
+assert.match(boats, /wakes\[22\] = on \? v\.x \/ SPEED : 0; wakes\[23\] = on \? v\.z \/ SPEED : 0;/);
+assert.match(boats, /skim\.value = on \? min\(1\.2, sp \/ 25\) \* min\(1, \(7 - up\) \/ 4\) : 0;/);
 
 // 5. A low, fast pass startles the walkers beside it: the half step and the look of the personal space rule.
 const npc = read('public/npc/npc.js');
@@ -105,4 +132,4 @@ assert.match(npc, /if \(skim && canStop\(a\) && !\(a\.spT > simT - 8\) && !a\.si
 // The step and the look it borrows are still there.
 assert.ok(npc.includes('else if (a.spT > simT && !a.sit) {') && npc.includes('} else if (a.fr > simT - 5 || a.bkT > simT - 2) {'));
 
-console.log(`[PASS] street motion: banners up to ${deepest.toFixed(2)} m, ${PUFFS} steam balls a stall, wake wedge ${(Math.atan(+wedge[1]) * 180 / Math.PI).toFixed(1)} degrees, six wake sources, startle step`);
+console.log(`[PASS] street motion: banners up to ${deepest.toFixed(2)} m, ${PUFFS} steam balls a stall, wake wedge ${(Math.atan(cusp) * 180 / Math.PI).toFixed(2)} degrees, six wake sources, startle step`);

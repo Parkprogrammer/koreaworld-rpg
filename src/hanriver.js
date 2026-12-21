@@ -230,7 +230,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       uRiverSky: { value: null }, uRiverLight: { value: new THREE.Vector3() },
       // Moving hulls for their wakes: x, z, heading times speed (public/hanriver/han-water.js fills it).
       // Five boats and the sky suit when it skims the water.
-      uBoat: { value: new Float32Array(24) },
+      uBoat: { value: new Float32Array(24) }, uSkim: { value: 0 },
       uA: { value: new Float32Array(brA) }, uB: { value: new Float32Array(brB) }, uP: { value: new Float32Array(brC) },
     },
     defines: { NB: litN },

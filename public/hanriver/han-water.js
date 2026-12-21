@@ -240,9 +240,9 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     // The river shader draws a wake behind each hull under way (uBoat: x, z, heading times speed over the bus speed).
     // A hull that stops at a pier lets its wake die away over a few seconds.
     const pace = new Float32Array(N);
-    let wakes;
+    let wakes, skim;
     const wake = (i, x, z, yaw, speed, dt) => {
-      wakes ||= scene.getObjectByName('han-water')?.material.uniforms?.uBoat?.value;
+      if (!wakes) { const u = scene.getObjectByName('han-water')?.material.uniforms; wakes = u?.uBoat?.value; skim = u?.uSkim; }
       if (!wakes) return;
       pace[i] += (speed / SPEED - pace[i]) * min(1, dt * .6);
       wakes[i * 4] = x; wakes[i * 4 + 1] = z; wakes[i * 4 + 2] = cos(yaw) * pace[i]; wakes[i * 4 + 3] = -sin(yaw) * pace[i];
@@ -270,11 +270,12 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       }
       hullI.instanceMatrix.needsUpdate = winI.instanceMatrix.needsUpdate = true;
       // The sky suit skimming the river drags a wake as well (last slot), under the same terms as its spray
-      // (flight-fx.js: faster than 12 m/s): within 7 m of the water, strongest at 3 m and below. Estimate.
+      // (flight-fx.js: faster than 12 m/s): within 7 m of the water, pressing hardest at 3 m and below (uSkim). Estimate.
       if (wakes) {
         const g = globalThis.__game, st = g?.st, v = st?.flyVel, up = P ? P.y - WY : 99, sp = v ? hypot(v.x, v.z) : 0;
-        const k = st?.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g.coverAt?.(P.x, P.z) === 3 ? min(1.2, sp / 25) * min(1, (7 - up) / 4) / sp : 0;
-        wakes[20] = P?.x || 0; wakes[21] = P?.z || 0; wakes[22] = k && v.x * k; wakes[23] = k && v.z * k;
+        const on = st?.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g.coverAt?.(P.x, P.z) === 3;
+        wakes[20] = P?.x || 0; wakes[21] = P?.z || 0; wakes[22] = on ? v.x / SPEED : 0; wakes[23] = on ? v.z / SPEED : 0;
+        if (skim) skim.value = on ? min(1.2, sp / 25) * min(1, (7 - up) / 4) : 0;
       }
       const lit = tod === 'night' ? 1 : tod === 'sunset' ? 0.6 : 0;
       winMat.color.copy(day).lerp(night, lit);
