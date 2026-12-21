@@ -2,7 +2,7 @@
 import * as THREE from '../three-ns.js';
 import { prepareLandmarkMaterial, wetFrontage, streetIrradiance } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
-import { hasFixedGround } from './ground-reference.js';
+import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, glowAmount, skylineGain } from './glow.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
@@ -1823,11 +1823,8 @@ export function createLandmarkManager({
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
       if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
-        // An approach can be at the foot of stairs or on an upper bridge.
-        // groundOffset stores world dx, dz and the approach height in the model.
-        const sx = e.x + (e.groundOffset?.[0] ?? 0), sz = e.z + (e.groundOffset?.[1] ?? 0);
-        if (!hasTerrainAt || hasTerrainAt(sx, sz)) {
-          const liveY = heightAt(sx, sz) - (e.groundOffset?.[2] ?? 0);
+        const liveY = approachHeight(e, heightAt, hasTerrainAt);
+        if (liveY != null) {
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
           if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
