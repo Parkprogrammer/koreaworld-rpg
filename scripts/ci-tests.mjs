@@ -109,7 +109,7 @@ const shared = new Map(Object.entries({
   // These commands are passed by basename to a child Node process.
   'scripts/lib/near-builder.mjs': ['station-geometry-audits','road-terrain','road-ramps'],
   'scripts/lib/road-tiles.mjs': ['station-geometry-audits','road-terrain','road-ramps'],
-  'scripts/grade-road-terrain.mjs': ['road-terrain'],
+  'scripts/grade-road-terrain.mjs': ['road-terrain', 'grade-surface'],
   'scripts/audit-road-terrain.mjs': ['road-terrain'],
   'scripts/audit-ramp-grades.mjs': ['road-ramps'],
   'scripts/audit-expressways.mjs': ['road-ramps'],
