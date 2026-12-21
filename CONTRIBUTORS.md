@@ -71,6 +71,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-21: Thank you for adding dinner at home to worker routines and days off.
 - 2026-12-21: Thank you for helping verify the walk to the platform, fare, train ride and arrival from City Hall to Seoul Station on PC.
 - 2026-12-21: Thank you for joining the white dividers at the Samgakji fork and keeping Gwanghwamun roads available with older cached modules.
+- 2026-12-21: Thank you for testing that closed platform doors keep passengers safe even while they continue walking.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `tests`, `scripts/north`, `public/data`, `scripts/blender`
@@ -232,6 +233,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-21: 퇴근한 시민이 집에서 저녁을 먹고 쉬는 날에도 식사를 챙기도록 하루 일정을 다듬어 주셔서 감사합니다.
 - 2026-12-21: 시청역에서 서울역까지 직접 걸어 승차하고 요금과 도착 기록을 확인하는 PC 검사를 함께 다듬어 주셔서 감사합니다.
 - 2026-12-21: 삼각지 갈림길에서 끊긴 흰 차선을 잇고 예전 파일이 남아 있어도 광화문 도로를 불러올 수 있게 해 주셔서 감사합니다.
+- 2026-12-21: 열차가 오기 전 안전문 앞에서 계속 걸어도 승객이 선로로 넘어가지 않는지 확인해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `tests`, `scripts/north`, `public/data`, `scripts/blender`
