@@ -1117,6 +1117,17 @@ for(const [tx,tz,x,z,probes] of [
       assert.ok((mask>>8&255)>=128 && (mask>>16)>=64,'suppress inferred divider at '+[x,z]);
     }
   }
+  // Former inside shoulders end in the B3 524 box. Sample both
+  // interpolated shader masks at the 52 cm inset and keep both kerbs.
+  for(const [t,s] of [[20.5,-3.56],[24,-3.67],[20.5,8.4],[25.5,8.39],[22,-13.77],[22,16.75]]) {
+    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s,road=roads[1];
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    const {face,barycoord:w}=ray.intersectObject(meshes[1]).find(q=>road.detail[q.face.a]>=10);
+    const blend=fn=>w.x*fn(face.a)+w.y*fn(face.b)+w.z*fn(face.c);
+    const inner=Math.abs(s)<10,hw=Math.floor(road.detail[face.a]/16)*.1;
+    assert.ok(Math.abs(blend(i=>road.uv[2*i]*5)-(inner?-1:1)*(hw-.52))<.06);
+    assert.equal(blend(i=>Math.floor(Math.max(0,-4*road.col[3*i]))>>7&1)>=.5,inner,'shoulder mask at '+[x,z]);
+  }
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
 }
 // Saemunan-ro between the museum platform and the Salvation Army.

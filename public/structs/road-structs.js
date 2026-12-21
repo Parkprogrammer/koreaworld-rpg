@@ -230,7 +230,9 @@ export function mk(I, b, h) {
           if(arm) {
             const [a,b,A,B]=arm.strip;
             const f=((x-a)*(A-a)+(rp[i][1]-b)*(B-b))/((A-a)**2+(B-b)**2);
-            if(f>=0 && f<=1)flares.open.push(j+2);
+            // Both keyed roads end inside the 524 box. Keep their inside
+            // edges open back to those ends, including the gap to the 530.
+            if(f<=1 && (f>=0 || arm.keepClear))flares.open.push(j+2);
             // Replace both divider estimates on the incoming half only.
             // Include one extra row inside the box to stop interpolation
             // carrying a white stroke past the 530.
