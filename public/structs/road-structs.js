@@ -153,7 +153,7 @@ export function mk(I, b, h) {
       return r && !r.beforeClip && paintKey(r.c,r.w,r.f,r.pts)===key;
     }
     const curb=station?.curb && intact(station.curb) &&
-      (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.paths)===arm.sig) && station.curb;
+      (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.incoming?arm.paths.concat(arm.incoming):arm.paths)===arm.sig) && station.curb;
     flares=null;
     function extra(x) {
       for(let i=4;i<curb.length;i+=2)if(x<=curb[i])
@@ -230,7 +230,16 @@ export function mk(I, b, h) {
           if(arm) {
             const [a,b,A,B]=arm.strip;
             const f=((x-a)*(A-a)+(rp[i][1]-b)*(B-b))/((A-a)**2+(B-b)**2);
-            if(f>=0 && f<=1)flares.open.push(j+2);
+            // Both keyed roads end inside the 524 box. Keep their inside
+            // edges open back to those ends, including the gap to the 530.
+            if(f<=1 && (f>=0 || arm.keepClear))flares.open.push(j+2);
+            // Replace both divider estimates on the incoming half only.
+            // Include one extra row inside the box to stop interpolation
+            // carrying a white stroke past the 530.
+            if(arm.incoming && r===ways[curb[0]] && f>=-.05 && f<=1) {
+              flares.incoming??=[j];
+              flares.incoming[1]=j+3;
+            }
           }
         }
       }
@@ -279,7 +288,9 @@ export function mk(I, b, h) {
     if(arm && flares?.support.length===2) {
       const start=B.p.length/3;
       junctionSurface(B,arm.strip,ranges);
-      (forks.marks.undivided??=[]).push({start,end:B.p.length/3,paths:arm.paths,
+      const end=B.p.length/3,replace=flares.incoming && [[start,end],flares.incoming];
+      const paths=replace?arm.paths.concat(arm.incoming):arm.paths;
+      (forks.marks.undivided??=[]).push({start,end,paths,replace,keepClear:replace && arm.keepClear,
         support:flares.support,open:flares.open});
     }
     forks?.reserve?.(B);
