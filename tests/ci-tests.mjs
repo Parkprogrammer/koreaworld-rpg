@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
-import { splitChecks, browserChecks, executionPlan, plan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { splitChecks, browserChecks, executionPlan, plan as buildPlan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
+
+// The suite on disk stays the same across all these change sets. Read it
+// once per test process. Synthetic fixtures still pass their own reader.
+const suiteText = new Map();
+function readTest(name) {
+  if (!suiteText.has(name)) suiteText.set(name, readFileSync('tests/' + name, 'utf8'));
+  return suiteText.get(name);
+}
+const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
 
 for (const path of ['src/environment.js', 'src/camera.js', 'src/renderer.js', 'scripts/vite-glsl-minify.mjs', 'src/shaders/fog.frag', 'public/app-ext/street-ao.js', 'public/app-ext/skyline-light.js']) {
   assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
@@ -17,7 +26,9 @@ for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', '
 }
 assert.deepEqual(splitChecks(plan(['README.md'])), []);
 assert.deepEqual(splitChecks(plan(['public/app-ext/skyline-light.js'])), []);
-assert.deepEqual(splitChecks(plan(['src/main.js'])), ['render','flight','ui','remaining']);
+const main = plan(['src/main.js']);
+assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
+assert.deepEqual(splitChecks(main), ['render','flight','ui','remaining']);
 assert.deepEqual(splitChecks({ render:true, flight:true, selected:new Map([['autopilot-drive.mjs',1]]) }), ['render','flight']);
 assert.deepEqual(splitChecks({ ui:true, selected:new Map(Array.from({length:100},(_,i)=>[i+'.mjs',1])) }), ['ui','remaining']);
 for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
