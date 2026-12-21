@@ -198,6 +198,8 @@ export function varyDay(plan, n) {
     // 빈 시간 뒤가 집에서 쉬는 행이면 그 행을 앞으로 늘인다. 전에는 짧은 빈 행을 따로 넣어, 출근이 앞당겨진 사람은 아래의 "저녁을 거른 하루" 검사가 그 짧은 행을 보고 저녁을 넣지 않았다
     if (r[0] > t + .01) { if (r[2] === 'home_rest' && r[3] === 'home' && r[6] === 'home_rest') r[0] = t; else out.push([t, r[0], 'home_rest', 'home', 1, 1, 'home_rest']); }
     r[0] = Math.max(r[0], t);
+    // 76회차: 구운 집 저녁 행(굽기의 homeDinner)이 늦어진 퇴근길에 잘리면 5분, 10분짜리 저녁이 됐다. 집에 온 때부터 30분으로 옮긴다
+    if (r[2] === 'dinner_local' && r[6] === 'meal_home' && r[1] - r[0] < .49 && t + .5 <= DINNER[1] + .5) r[1] = t + .5;
     // 집에 온 뒤 끼니는 집에서. 굽기가 외식으로 고른 끼니(이유 lunch_local, scripts/bake-npc-routines.mjs의 MEAL_OUT)만 밖에서 먹되
     //   일터가 아니라 집 근처에서 먹는다 (roleDay와 같은 자리: 집 1.5 km 안의 정류장 둘레, 없으면 집. 깃든 시민은 그 둘레의 연 식당으로 간다. 추정 단순화)
     if (MEAL.test(r[2]) && r[3] === 'work') { if (r[6] === 'lunch_local' && nearHome) r[3] = nearHome; else { r[3] = 'home'; r[5] = 1; r[6] = 'meal_home'; } }

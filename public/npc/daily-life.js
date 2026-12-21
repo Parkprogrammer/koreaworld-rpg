@@ -100,17 +100,19 @@ function start(night) {
 
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
-function advance(v, night, a, b, act, bed = 23, wake = 7) {
-  const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
+function advance(v, night, a, b, act, bed = 23, wake = 7, fed = false) {
+  // 집 저녁 행(dinner_local, 일과 굽기와 varyDay가 넣는다)은 식사이면서 집에 있는 시간이다. 76차 전에는 외출도 식사도 아닌 것으로 계산돼 저녁 행이 생긴 사람이 오히려 굶었다.
+  const eat = act === 'dinner_local', home = act === 'home_rest' || eat, work = act === 'work_focus', run = act === 'exercise_run';
   const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, Math.max(0, bed - 24), wake) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
-  let meal = act === 'lunch_local' ? awake : 0;
-  if (home || work) {
+  let meal = act === 'lunch_local' || eat ? awake : 0;
+  if ((home && !eat) || work) {
     for (const h of night ? [1, 6.5, 15, 20] : [7, 12.5]) meal += overlap(a, b, h, h + .5);
     // 저녁은 18시 30분에서 20시 사이에 집이나 일터에 있는 첫 30분에 먹는다. 전에는 18시 30분 정각의 30분뿐이라
     // 19시 넘어 퇴근한 사람은 저녁을 거른 것으로 계산됐다 (일과 굽기 scripts/bake-npc-routines.mjs의 HOME_MEAL 저녁 시간대와 같게 둠, 모형 가정).
-    if (!night) meal += Math.min(.5, overlap(a, b, 18.5, 20));
+    // 일과에 저녁 행이 따로 있으면(fed) 이 암묵적 저녁은 세지 않는다. 두 번 먹은 것으로 계산되지 않게 한다.
+    if (!night && !fed) meal += Math.min(.5, overlap(a, b, 18.5, 20));
   }
   v.ene = clamp(v.ene + sleep * .105 + awake * (run ? -.17 : act === 'cafe_break' ? .12 : home ? -.018 : -.058));
   v.hun = clamp(v.hun + meal * 1.8 - awake * (run ? .2 : .135) - sleep * .035);
@@ -122,9 +124,10 @@ function advance(v, night, a, b, act, bed = 23, wake = 7) {
 // 활동을 정할 때와 상황판, 빙의 시작 때 같은 시계와 욕구를 쓴다.
 export function dailyNeeds(n, h) {
   const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night), bed = night ? 23 : bedHour(n), wake = wakeHour(n.plan) ?? 7;
+  const fed = (n.plan || []).some(r => r[2] === 'dinner_local');
   for (const [a, b, act] of n.plan || []) {
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), act, bed, wake);
+    advance(v, night, a, Math.min(b, h), act, bed, wake, fed);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);

@@ -40,6 +40,18 @@ assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'],
   let naps = 0, people = 0; for (const p of [...Object.values(R.plans), ...Object.values(R.plansRest)]) { people++; for (const r of p) if (r[6] === 'nap') { naps++; assert.ok(r[2] === 'home_rest' && r[3] === 'home' && r[0] >= 13 && r[1] <= 16.5 && Math.abs(r[1] - r[0] - 1) < .01, `nap row ${r}`); } }
   assert.ok(naps >= 30 && naps <= people * .5, `naps ${naps} of ${people} person-days`); // 추정 몫: 조사의 낮잠 평균(하루 30분쯤)을 넘지 않는다
 }
+// 76회차: 집 저녁 행(dinner_local)은 끼니이자 집에 있는 시간이다. 행이 있다고 배고픔이 더 커지지 않고, 두 번 먹은 것으로 세지도 않는다.
+{
+  const who = { uuid: 'dinner-row', age: 45 }, hr = (a, b, why = 'home_rest') => [a, b, 'home_rest', 'home', 1, 1, why];
+  const base = [hr(0, 7, 'sleep'), hr(7, 8), [8, 17, 'work_focus', 'work', 1, 1, 'work'], hr(17, 24)];
+  const withRow = [...base.slice(0, 3), hr(17, 18.5), [18.5, 19, 'dinner_local', 'home', 1, 1, 'meal_home'], hr(19, 24)];
+  const none = [...base.slice(0, 3), [17, 24, 'social_chat', 'shelter', 1, 0, 'social_chat']];
+  const at = (plan, h) => dailyNeeds({ ...who, plan }, h);
+  assert.ok(at(withRow, 19).hun > at(withRow, 18.5).hun + .5, 'the dinner row feeds');
+  assert.ok(at(withRow, 19).hun > at(none, 19).hun + .5, 'and beats a day with no dinner');
+  assert.ok(Math.abs(at(withRow, 19).fun - at(base, 19).fun) < .02 && Math.abs(at(withRow, 19).ene - at(base, 19).ene) < .02, 'a dinner row counts as time at home for the other needs');
+  assert.ok(at(withRow, 23).hun <= at(base, 23).hun + .01, 'no second dinner on top of the row');
+}
 // 욕구(기운)도 같은 취침 시각을 쓴다: 늦게 자는 사람은 23시부터 자정까지 깨어 있어 기운이 덜 찬다.
 {
   const plan = [[0, 7, 'home_rest'], [7, 18, 'work_focus'], [18, 24, 'home_rest']];
