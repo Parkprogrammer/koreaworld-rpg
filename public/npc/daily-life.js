@@ -1,4 +1,6 @@
 export const SECONDS_PER_HOUR = 90;
+// 자정 직전 1.8초를 24시로 올림하면 이어하기에서 아직 내지 않은 하루 몫을 건너뛴다.
+export const storedLifeHour = h => h >= 23.9995 && h < 24 ? h : +h.toFixed(3);
 
 // 접속 중에는 현실 시각을 읽고, 혼자 하던 시계와 배속은 멈춰 둔다.
 // 접속 상태가 바뀌어도 이미 걷고 있는 시민이 새 시간 단위를 쓴다.
@@ -12,6 +14,11 @@ export const hourSeconds = (local = SECONDS_PER_HOUR) => onlineHour() == null ? 
 export const WALK_M_PER_MIN = 80, BUS_KMH = 16, BUS_WAIT_MIN = 3;
 export const DRIVE_MAX_MS = 90; // 이보다 빠른 자리 바뀜(시속 324 km)은 순간이동으로 본다
 export const walkHours = m => m / WALK_M_PER_MIN / 60;
+export function lifeTravel(st, riding, aircraft) {
+  if (riding) return 'bus';
+  if (st.mode === 'walk' && !st.seat && !st.inCar) return st.bike ? 'drive' : 'walk';
+  return st.mode === 'drive' && !aircraft ? 'drive' : '';
+}
 // 걸어서 가면 일과 칸이 끝나기 전에 닿는지 (접속 중에는 현실 시각이라 1.4 m/s)
 export const walkLate = (m, hoursLeft) => onlineHour() == null ? walkHours(m) > hoursLeft : m / 1.4 > hoursLeft * 3600;
 export function lifeHour(S, dt, effH, px, pz, how) {

@@ -205,22 +205,27 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     product.landmarks = placed;
     console.log('Landmark placements',placed.length,'of',national.landmarks.length);
     const { stageActors } = await import('./world/models.mjs');
+    const { bindVehicle } = await import('./world/garage.mjs');
+    const { suitId,bindFlight } = await import('./world/suit.mjs');
+    const factory = new Map();
     const characters = await stageActors(encodeMesh,(part,bytes) => {
       saveMesh(part,bytes);
       count++;
       triangles += part.indices / 3;
-    });
+    },factory);
     const { actorFile, checkArt, decodeActor } = await import('./world/art.mjs');
     const actorRules = JSON.parse(readFileSync(new URL('variants.json', import.meta.url)));
     for (const group of characters) {
       const { id,variants } = group;
+      const bindMotion = id===suitId ? bindFlight : bindVehicle;
       const base = variants[0], [{ name,hash }] = base.parts;
       const rules = art[id] ?? {};
       if (Object.keys(rules).some(k => !['detail','ultra'].includes(k))) throw Error('Unknown actor tier ' + id);
       const extra = [];
       for (const tier of ['ultra','detail']) {
         const glb = actorFile(join(root,'out/pc/actors'),id,tier);
-        if (!glb && !rules[tier]) continue;
+        const generated = tier === 'detail' && !glb && factory.get(id);
+        if (!glb && !rules[tier] && !generated) continue;
         const mesh = readFileSync(join(geom,name+'.kwm'));
         if (sha(mesh) !== hash) throw Error('Changed actor base ' + id);
         if (rules[tier]) {
@@ -232,13 +237,27 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
             sourceHash:base.sourceHash, min,max, parts:[] });
         }
         if (glb) {
-          const entry = await checkArt(actorRules[id]?.[tier],mesh,glb);
-          extra.push(await parts(id,tier,entry,'actor',glb));
+          const rule = actorRules[id]?.[tier];
+          const entry = await checkArt(rule,mesh,glb);
+          const custom = await parts(id,tier,entry,'actor',glb);
+          if (rule.motion !== undefined) {
+            if (rule.motion !== 'factory') throw Error('Unknown model motion on '+id);
+            bindMotion(id,custom.parts,factory.get(id));
+          }
+          extra.push(custom);
+        } else if (generated) {
+          const entry = await checkArt({ baseSha256:hash,license:base.license,
+            credit:base.credit+', KO-OP tools/pc/world/'+(id===suitId?'suit':'garage')+'.mjs' },mesh,generated.glb);
+          const detail = await parts(id,tier,entry,'actor',generated.glb);
+          bindMotion(id,detail.parts,generated);
+          extra.push(detail);
         }
       }
       variants.unshift(...extra);
     }
     product.groups.push(...characters);
+    const { lampGroups } = await import('./world/lamps.mjs');
+    product.groups.push(...await lampGroups(parts));
     if (profile === 'atlas') {
       const known = new Set(product.groups.map(g => g.id));
       for (const id of Object.keys(art)) if (!known.has(id)) throw Error('Unknown native override '+id);

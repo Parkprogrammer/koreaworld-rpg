@@ -9,6 +9,7 @@ var assets := {}
 var paints := {}
 var tex := {}
 var lamps: Array[StandardMaterial3D] = []
+var street_heads: Array = []
 var count := 0
 
 func _initialize() -> void:
@@ -111,7 +112,7 @@ func colour(part: Dictionary = {}) -> StandardMaterial3D:
 			if textures.has("glow"):
 				mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 				mat.emission_texture = texture(textures.glow)
-			lamps.append(mat)
+			if not part.get("powered",false): lamps.append(mat)
 	var alpha: String = part.get("alpha","")
 	if alpha == "Blend":
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -134,9 +135,12 @@ func add_region(stage: Node3D, bytes: PackedByteArray) -> void:
 		offset += length
 	assert(offset == bytes.size())
 
-func batch(stage: Node3D, placements: Dictionary) -> void:
+func batch(stage: Node3D, placements: Dictionary, wheels: Dictionary = {}, thrust := 0.0, elapsed := 0.0) -> void:
 	for id in placements:
-		assert(assets.has(id), "Missing model "+id)
+		if not assets.has(id):
+			printerr("Missing model ",id)
+			quit(1)
+			return
 		var variant: Dictionary = assets[id]
 		for part in variant.parts:
 			var bytes := FileAccess.get_file_as_bytes(base_path+"/Meshes/"+part.name+".kwm")
@@ -150,13 +154,33 @@ func batch(stage: Node3D, placements: Dictionary) -> void:
 				multi.mesh = tool.commit()
 			var transforms: Array = placements[id]
 			multi.instance_count = transforms.size()
-			for i in transforms.size(): multi.set_instance_transform(i,transforms[i])
+			for i in transforms.size():
+				var pose: Transform3D = transforms[i]
+				if part.has("wheel") and wheels.has(id):
+					var joint: Dictionary = part.wheel
+					var pivot := point(joint.pivot,0)*.01
+					var angles: Vector2 = wheels[id][i]
+					var a := Basis(Vector3.UP,angles.x if joint.steer else 0.0)
+					var b := Basis(Vector3.RIGHT,angles.y if joint.spin else 0.0)
+					pose = pose * Transform3D(a*b,pivot-a*b*pivot)
+				if part.has("flight"):
+					var joint: Dictionary = part.flight
+					var pivot := point(joint.pivot,0)*.01
+					var motion := Basis(Vector3.RIGHT,thrust*.2)
+					if joint.kind == "jet":
+						var k := .3+.7*thrust
+						var size := .71+.29*k
+						var length := (.25+1.3*k)*(.9+.1*sin(elapsed*40+pivot.x*50))
+						motion = Basis.from_scale(Vector3(size,length/.64,size))
+					pose = pose * Transform3D(motion,pivot-motion*pivot)
+				multi.set_instance_transform(i,pose)
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = multi
 			node.material_override = colour(part)
 			stage.add_child(node)
 
 func dress(stage: Node3D, layout: Dictionary) -> void:
+	street_heads = layout.get("lights",[])
 	var placements := {}
 	for item in layout.instances:
 		if not placements.has(item.asset): placements[item.asset] = []
@@ -173,6 +197,7 @@ func vector(bytes: PackedByteArray, offset: int) -> Vector3:
 
 func bodies(stage: Node3D, bytes: PackedByteArray) -> void:
 	var placements := {}
+	var wheels := {}
 	var driver := bytes.decode_u32(20) == 2
 	var who := bytes.slice(128,160).get_string_from_ascii()
 	if who != "":
@@ -180,15 +205,21 @@ func bodies(stage: Node3D, bytes: PackedByteArray) -> void:
 		var angle := deg_to_rad(-bytes.decode_float(44))
 		var rotation := Basis.from_euler(Vector3(deg_to_rad(bytes.decode_float(160)),angle,deg_to_rad(bytes.decode_float(164))))
 		if driver: rotation = rotation * Basis(Vector3.UP,PI)
-		placements[id] = [Transform3D(rotation,vector(bytes,32)*.01)]
+		placements[id] = [Transform3D(rotation.scaled(Vector3.ONE*bytes.decode_float(212)),vector(bytes,32)*.01)]
+		if driver and bytes.decode_u32(204):
+			wheels[id] = [Vector2(bytes.decode_float(192),bytes.decode_float(196))]
 	for i in bytes.decode_u32(24):
-		var at := 192+i*64
+		var at := 224+i*84
 		var prefix := "crowd/" if bytes.decode_u32(at+4) == 1 else "traffic/"
 		var key := prefix + bytes.slice(at+32,at+64).get_string_from_ascii()
 		if not placements.has(key): placements[key] = []
-		var facing := Basis(Vector3.UP,deg_to_rad(-bytes.decode_float(at+20)))
+		var facing := Basis.from_euler(Vector3(deg_to_rad(bytes.decode_float(at+64)),
+			deg_to_rad(-bytes.decode_float(at+20)),deg_to_rad(bytes.decode_float(at+68))))
+		if prefix == "traffic/":
+			if not wheels.has(key): wheels[key] = []
+			wheels[key].append(Vector2(bytes.decode_float(at+76),bytes.decode_float(at+72)))
 		placements[key].append(Transform3D(facing.scaled(Vector3.ONE*bytes.decode_float(at+28)),vector(bytes,at+8)*.01))
-	batch(stage,placements)
+	batch(stage,placements,wheels,bytes.decode_float(208),float(bytes.decode_u32(28))/60.0)
 
 func light_scene(stage: Node3D, frame: PackedByteArray) -> void:
 	var sky := ProceduralSkyMaterial.new()
@@ -223,16 +254,36 @@ func light_scene(stage: Node3D, frame: PackedByteArray) -> void:
 	sky.sky_horizon_color = Color("#2b435a").lerp(Color("#d8e5e6"),light).lerp(Color("#ffce9f"),low)
 	sky.ground_horizon_color = sky.sky_horizon_color
 	sky.ground_bottom_color = sky.sky_horizon_color
-	env.ambient_light_color = Color("#7396c2").lerp(Color("#deedff"),light)
-	env.ambient_light_energy = lerpf(0.20, 0.37, light)
+	env.ambient_light_color = Color("#a1bada").lerp(Color("#deedff"),light)
+	env.ambient_light_energy = lerpf(0.55, 0.44, light)
 	env.fog_light_color = sky.sky_horizon_color
 	env.fog_density = lerpf(0.00098, 0.00043, light)
 	env.fog_sky_affect = 0.3
 	for shader in ["facade","road","water"]:
 		paints[shader].set_shader_parameter("night",1.0-light)
 	for lamp in lamps: lamp.emission_energy_multiplier = lerpf(1.0,.12,light)
+	if frame.decode_u32(124) == 0 and light < 1.0:
+		var eye := vector(frame,48)*.01
+		var nearby := street_heads.duplicate()
+		nearby.sort_custom(func(a,b): return (point(a,0)*.01).distance_squared_to(eye)<(point(b,0)*.01).distance_squared_to(eye))
+		# Compatibility only supports eight spot lights per draw call. Check
+		# the nearest real anchors. The UE view has its own distance control.
+		for source in nearby.slice(0,8):
+			var pos := point(source,0)*.01
+			if eye.distance_to(pos) > 120: break
+			var alley: bool = source[3] == 1
+			var street := SpotLight3D.new()
+			street.position = pos
+			street.rotation.x = -PI/2
+			street.spot_angle = 64
+			street.spot_angle_attenuation = .65
+			street.spot_range = 15 if alley else 26
+			street.light_color = Color("#ffcc98" if alley else "#ffe3bb")
+			street.light_energy = (20 if alley else 49)*(1.0-light)
+			street.shadow_enabled = eye.distance_to(pos)<32
+			stage.add_child(street)
 	if frame.decode_u32(124) != 0:
-		var room := 192+frame.decode_u32(24)*64
+		var room := 224+frame.decode_u32(24)*84
 		var ambient := frame.decode_float(room+8)
 		key.light_energy = ambient*.5
 		key.shadow_enabled = false
@@ -248,6 +299,104 @@ func light_scene(stage: Node3D, frame: PackedByteArray) -> void:
 			bulb.light_energy = frame.decode_float(at+24)*.095
 			stage.add_child(bulb)
 
+# Controlled inspection of actor geometry. Both tiers share the same lens,
+# bounds, sunlight and exposure. Only render an existing packet or a rest pose.
+func studio(document: Dictionary, dest: String, ids: Array, close_up: bool, reverse: bool) -> void:
+	var studio_root := Node3D.new()
+	root.add_child(studio_root)
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(300,300)
+	var ground := MeshInstance3D.new()
+	ground.mesh = floor_mesh
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#424a54")
+	paint.metallic = 0.04
+	paint.roughness = 0.68
+	ground.material_override = paint
+	studio_root.add_child(ground)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var background := ProceduralSkyMaterial.new()
+	background.sky_top_color = Color("#547296")
+	background.sky_horizon_color = Color("#98a5b4")
+	background.ground_horizon_color = background.sky_horizon_color
+	background.ground_bottom_color = Color("#656c72")
+	environment.sky = Sky.new()
+	environment.sky.sky_material = background
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = .45
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	studio_root.add_child(world)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-47,42,0)
+	key.light_energy = .68
+	key.light_color = Color("#ffefde")
+	key.shadow_enabled = true
+	key.shadow_bias = 0.006
+	key.shadow_normal_bias = 0.7
+	key.directional_shadow_max_distance = 26
+	studio_root.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color("#b2d7ff")
+	fill.light_energy = .25
+	fill.rotation_degrees = Vector3(-35,-125,0)
+	studio_root.add_child(fill)
+	var lens := Camera3D.new()
+	lens.near = .01
+	lens.fov = 29 if not close_up else 34
+	studio_root.add_child(lens)
+	lens.make_current()
+	var shots := 0
+	for entry in document.groups:
+		if entry.id not in ids and not ("all" in ids and (entry.id.begins_with("fleet/") or entry.id.begins_with("traffic/"))):
+			continue
+		var fallback: Dictionary = entry.variants[-1]
+		var ref: Dictionary = fallback.parts[0]
+		var bytes := FileAccess.get_file_as_bytes(base_path+"/Meshes/"+ref.name+".kwm")
+		var bounds := load_mesh(bytes,0,bytes.size()).get_aabb()
+		var focus := bounds.get_center()
+		var range_m := maxf(bounds.size.length()*1.41,bounds.size.y*2.55)
+		var aim := Vector3(.85,.33,1.0).normalized()
+		if reverse:
+			aim = Vector3(-.33,.23,-1.0).normalized()
+			key.rotation_degrees = Vector3(-42,-128,0)
+		if close_up:
+			var hit := false
+			for part in entry.variants[0].parts:
+				if part.has("wheel") and part.wheel.steer and part.wheel.pivot[1] > 0:
+					focus = point(part.wheel.pivot,0)*.01
+					range_m = maxf(1.3,focus.y*4.25)
+					aim = Vector3(1,.17,.34).normalized()
+					hit = true
+					break
+			if not hit: continue
+		lens.position = focus+aim*range_m
+		lens.look_at(focus,Vector3.UP)
+		for variant in entry.variants:
+			if variant.parts.is_empty(): continue
+			assets[entry.id] = variant
+			var stage := Node3D.new()
+			studio_root.add_child(stage)
+			count = 0
+			var pose := {}
+			pose[entry.id] = [Transform3D.IDENTITY]
+			batch(stage,pose)
+			for light in lamps: light.emission_energy_multiplier = .31
+			for i in 4: await RenderingServer.frame_post_draw
+			var angle := "-rear" if reverse else ("-wheel" if close_up else "")
+			var file: String = entry.id.replace("/","-")+angle+"-"+variant.tier+".png"
+			if root.get_texture().get_image().save_png(dest+"/"+file) != OK:
+				quit(1)
+				return
+			print(file, " ",count," source faces")
+			shots += 1
+			stage.queue_free()
+			lamps.clear()
+			await process_frame
+	quit(0 if shots>0 else 1)
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 4:
@@ -259,19 +408,23 @@ func run() -> void:
 	var period := args[2]
 	DirAccess.make_dir_recursive_absolute(dest)
 	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base_path+"/World.json"))
+	if period in ["studio","rear","wheel"]:
+		await studio(document,dest,Array(args.slice(3)),period == "wheel",period == "rear")
+		return
 	for entry in document.groups:
 		for variant in entry.variants:
 			if not variant.parts.is_empty():
 				assets[entry.id] = variant
 				break
 	var visits := base_path+"/Visits/"
-	samples = JSON.parse_string(FileAccess.get_file_as_string(visits+"Index.json"))
+	if period != "record":
+		samples = JSON.parse_string(FileAccess.get_file_as_string(visits+"Index.json"))
 	paints[""] = colour()
 	for shader in ["soil","water","road","facade"]:
 		paints[shader] = ShaderMaterial.new()
 		paints[shader].shader = load("res://"+shader+".gdshader")
 	var places: Array = Array(args.slice(3))
-	if places == ["all"]:
+	if places == ["all"] and period != "record":
 		places = samples.places.map(func(row): return row.key)
 	for place in places:
 		var stage := Node3D.new()
@@ -282,14 +435,30 @@ func run() -> void:
 			var path: String = visits+place+"-"+time+".kwf"
 			if period == "record": path = dest+"/"+place+".kwf"
 			var bytes := FileAccess.get_file_as_bytes(path)
-			var start := 192+64*bytes.decode_u32(24)
+			if bytes.size() < 224 or bytes.slice(0,4).get_string_from_ascii() != "KWF4":
+				printerr("No current frame at ",path)
+				quit(1)
+				return
+			var start := 224+84*bytes.decode_u32(24)
 			var inside := bytes.decode_u32(124) != 0
+			if bytes.size() < start+(16 if inside else 0):
+				quit(1)
+				return
 			var extra := 16+32*bytes.decode_u32(start+4) if inside else 0
-			assert(bytes.slice(0,4).get_string_from_ascii() == "KWF2" and bytes.size() == start+extra)
+			if bytes.size() != start+extra:
+				quit(1)
+				return
 			if inside:
 				add_region(stage,FileAccess.get_file_as_bytes(dest+"/"+place+".kwr"))
 			elif time == periods[0]:
-				var name := visits+"Regions/%d_%d" % [bytes.decode_s32(12),bytes.decode_s32(16)]
+				var tile_path := "Regions/%d_%d" % [bytes.decode_s32(12),bytes.decode_s32(16)]
+				var name := visits+tile_path
+				if period == "record" and FileAccess.file_exists(dest+"/"+tile_path+".kwr"):
+					name = dest+"/"+tile_path
+				if not FileAccess.file_exists(name+".kwr") or not FileAccess.file_exists(name+".json"):
+					printerr("Missing region ",name)
+					quit(1)
+					return
 				add_region(stage,FileAccess.get_file_as_bytes(name+".kwr"))
 				dress(stage,JSON.parse_string(FileAccess.get_file_as_string(name+".json")).layout)
 			var shot := Node3D.new()
@@ -317,4 +486,5 @@ func run() -> void:
 		await process_frame
 		tex.clear()
 		lamps.clear()
+		street_heads.clear()
 	quit(0)

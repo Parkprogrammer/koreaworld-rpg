@@ -117,3 +117,19 @@
 `node tests/bed-hour.mjs`, `node tests/day-plan.mjs`와 `node tests/national-citizens.mjs`로 수면, 재방문과 시작 지점을 확인할 수 있다. 서울 시민 125명의 선택 시간에서 평일, 휴일과 수능일의 수면을 제외했다. 조사와의 차이는 20대 약 3분, 30대 약 6분이다. 고정된 5일과 2일의 조합이라 휴일 근무와 공휴일이 섞인 특정 주의 결과는 달라진다.
 
 In a reference week with five workdays and two days off, mean sleep across the simulated Seoul roster reached 8.48 hours for 25 residents in their twenties and 8.00 hours for 20 residents in their thirties. The calculation includes daytime sleep after a night shift. The 30 minute adjustment is a model estimate. Actual wake times depend on the commute and individual schedule.
+
+## 나이별 수면 시간의 편차
+
+앞서 기상 시각이 없는 야간 근무자의 평일 수면을 0으로 셌다. 같은 125명의 일과에서 각자 주 평균 수면 시간을 다시 계산했다. 표준편차는 사람 사이의 차이를 나타낸다. 표준편차를 인원수의 제곱근으로 나눈 값도 비교용으로 남긴다. 단위는 시간이다.
+
+| 나이 | 인원 | 평균 | 표본 표준편차 | 표준편차 / √인원 | 조사 평균과의 차 |
+|---|---:|---:|---:|---:|---:|
+| 20대 | 25 | 8.48 | 0.65 | 0.13 | +0.05 |
+| 30대 | 20 | 8.00 | 0.54 | 0.12 | -0.10 |
+| 40대 | 14 | 7.68 | 0.68 | 0.18 | -0.18 |
+| 50대 | 17 | 7.95 | 0.56 | 0.14 | +0.28 |
+| 60세 이상 | 49 | 7.91 | 0.68 | 0.10 | -0.06 |
+
+20대의 표준편차는 1.37시간에서 0.65시간으로 정정했다. 50대에서 조사와 차이가 가장 크다. 이 명단에는 일하는 50대가 17명 중 16명이다. 정해진 가상 인물들의 분포만으로 한국 전체의 표본 오차나 고용의 영향을 판단할 수 없다. 이 비교를 위해 수면 규칙을 더 바꾸지 않았다.
+
+The corrected standard deviation for residents in their twenties is 0.65 hours. These are descriptive statistics for a fixed cast. The largest gap from the survey is 0.28 hours for 17 residents in their fifties. A population estimate would require an independently sampled roster.
