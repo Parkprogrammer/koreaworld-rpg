@@ -516,7 +516,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -540,6 +540,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-general-hospital.js' && cell>=8 && cell<=11 && painted)wardSigns++;
       if(name==='north-river-ice.js' && cell>=9 && cell<=11 && painted)iceSigns++;
       if(name==='north-gold-lane.js' && cell===11 && painted)bowlingPanels++;
       if(name==='north-hamhung-quarter.js' && cell===8 && painted)hamPanels++;
@@ -1630,6 +1631,25 @@ for(const p of heritage) {
     for(const [a,b,h] of [[23.39,43.87,.51],[3.04,4.6,1.32],[-16.36,22.7,1.32]]){
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
+    }
+  }
+  if(p.pack==='general-hospital'){
+    assert.equal(p.finish,'generalHospital');
+    assert.ok(wardSigns>=8);
+    assert.ok(details.has(p.key)&&p.estimated&&p.walks.length>=20);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<6800&&near<119000,'General hospital '+far+' '+near);
+    for(const [a,b,h] of [[-57.11,8.63,20.94],[67,8,30.35],[137.67,12,60.42],[108,-18,79.72],[156,36,79.72],[205,43.86,6.28]]){
+      const [u,v]=world(p,a,b);
+      const top=nearby.roofAt(u,v,Infinity)-p.y;
+      assert.ok(Math.abs(top-h)<.12,'Ward roof '+[a,b,h,top]);
+    }
+    const [vx,vz]=world(p,223.64,-11.45);
+    assert.ok(nearby.push({x:vx,z:vz},.35,p.y+.68),'Missing parked van');
+    for(const a of [-1.43,0,1.43]){
+      await crossSite(p,nearby,[[219,12.7+a,0],[184,12.7+a,0],[174,12.7+a,.513]]);
+      await crossSite(p,nearby,[[216.36,34.46+a,0],[202.74,34.46+a,.054],[200.86,34.46+a,.28]]);
+      await crossSite(p,nearby,[[-106.4,17.83+a,0],[-102,17.83+a,0],[-97,17.83+a,.684]]);
     }
   }
   if(p.pack==='river-ice'){
