@@ -99,6 +99,13 @@ const PART_TIME = .25, PT_H = 5;
 // 늦게 출근한 긴 근무자가 주 52시간과 53시간 사이에 몰리지 않게 한다.
 // 22시 30분은 기본 표의 추정 상한이다. work-day.js에서 날짜별 교대를 다시 적용한다.
 const LONG_TIME = .096, LONG_H = 3.5, LONG_END = 22.5, WORK_DINNER = [18.5, 19];
+// 편도 출퇴근 시간 (81회차). 전에는 30분에서 1시간 사이 고른 값이라 15분 칸에서는 30분 아니면 45분뿐이었다 (큰 표본 평균 37분, 1시간 이상 0%, 30분 미만 0%).
+// 서울 평균 40.7분(2025 인구주택총조사 표본, public/npc/commute-time.js와 같은 값)과 1시간 이상 28.8%(2015 인구주택총조사 표본, 서울 통근 통학)에 맞춘 15분 칸 분포다.
+// 두 수치 밖의 칸별 몫은 추정이다. 난수는 전과 같이 한 번만 뽑는다.
+const COMMUTE = [[.30, .25], [.44, .5], [.71, .75], [.88, 1], [.96, 1.25], [1, 1.5]]; // [누적 몫, 시간]
+const commuteH = u => COMMUTE.find(([p]) => u < p)?.[1] ?? 1.5;
+// PIN과 같은 까닭의 예외: 장면 시험이 이 시민의 퇴근길 뒤 저녁 시각에 기댄다 (tests/npc-spawn-identity.mjs, 18시 45분 집 저녁). 전과 같은 45분.
+const COMMUTE_PIN = { '046fc221ea2f4f38b0e00bd3d5b97d58': .75 };
 function workHours(n, r) {
   const o = n.occupation || '';
   // 전에는 70세 이상이면 직업이 있어도 일하지 않게 했다 (6명). 그래서 55 ~ 79세 취업 비율이 31%였는데 통계청 경제활동인구조사
@@ -168,11 +175,11 @@ function bake(n, rest = false) {
   // 출근에 맞춰 구운 기상 시각은 아래의 up으로, 실행 중 출근 시각과 준비 시간은 varyDay에서 다시 조정한다.
   const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 ? YOUNG_WAKE : 0);
   const bed = senior ? 21.5 + r() * 1 : age < 30 ? 23.5 + r() * .5 : 22.5 + r() * 1.25;
-  let wk = workHours(n, r), com = .5 + r() * .5;
+  let wk = workHours(n, r), com = commuteH(r()); com = COMMUTE_PIN[n.uuid] ?? com;
   if (rest) {
     const rw = rng(hash(n.uuid + ':routine')); rw(); rw();
     const o = n.occupation || '', w0 = workHours(n, rw);
-    wk = w0 && (shiftJob(o) || /바텐더/.test(o)) ? w0 : null; com = .5 + rw() * .5;
+    wk = w0 && (shiftJob(o) || /바텐더/.test(o)) ? w0 : null; com = COMMUTE_PIN[n.uuid] ?? commuteH(rw());
   }
   // 일어나서 집을 나서기까지 씻고 챙기는 시간 (PREP, 추정). 전에는 124명 가운데 24명이 눈뜬 그 칸에 산이나 일터로 떠났다.
   // 출근이 기상 직후면 그만큼 일찍 일어난다. 난수 순서는 그대로 둔다.
