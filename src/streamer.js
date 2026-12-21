@@ -1432,7 +1432,7 @@ export function buildHLODMesh(scene, buf) {
 export function createDeckSampler(loaded, committedCount) {
   const ysW = new WeakMap();
   const lnum = new Map(); let lnumK = -1;
-  return function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, dirX = 0, dirZ = 0, pad = 0) {
+  return function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, dirX = 0, dirZ = 0, pad = 0, upper) {
     let best = -Infinity, bestD2 = Infinity, bestEnd = false;
     const lim = curY + maxS, x0 = Mf((x - 250) / CHUNK_SIZE), z0 = Mf((z - 250) / CHUNK_SIZE), x1 = Mf((x + 250) / CHUNK_SIZE), z1 = Mf((z + 250) / CHUNK_SIZE);
     // 고가(ys) 길만 청크별로 한 번 골라 두고, 길 전체 상자 밖이면 건너뛴다(차마다 매 프레임 부르므로)
@@ -1462,6 +1462,10 @@ export function createDeckSampler(loaded, committedCount) {
         if (ax < left && bx < left || ax > right && bx > right || az < top && bz < top || az > bottom && bz > bottom) continue;
         const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, ex = x - (ax + t * dx), ez = z - (az + t * dz), d2 = ex * ex + ez * ez;
         if (d2 <= r2 && (!(dirX || dirZ) || (dirX * dx + dirZ * dz) ** 2 >= .49 * L)) {
+          // The wider search can reach a taller oncoming viaduct. Keep
+          // both decks under the probe, but never extend a one-way road
+          // against the direction of traffic into the extra search band.
+          if (pad && s.o && d2 > (r-pad)**2 && dirX*dx+dirZ*dz < 0) continue;
           const y = Y[i] + (Y[i + 1] - Y[i]) * t;
           if (y <= lim && (y > wy + 2.5 || wy <= y + 2.5 && d2 < bd)) { bd = d2; wy = y; end = t === 0 || t === 1; }
         }
@@ -1478,6 +1482,12 @@ export function createDeckSampler(loaded, committedCount) {
       } else if (pickY(best, wy, curY) !== wy) continue;
       best = wy; bestD2 = bd; bestEnd = end;
     } }
+    // A mid tile has the road mesh but no height samples. A nearby
+    // segment's end cannot supply the changing grade beyond the seam.
+    if (upper && (bestEnd || best === -Infinity)) {
+      const road = upper.roadAt?.(x, z, lim);
+      if (road <= lim && (best === -Infinity ? road > -1e8 : Ma(road - best) <= 1.4)) return road;
+    }
     return best;
   };
 }

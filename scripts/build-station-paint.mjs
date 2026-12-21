@@ -413,7 +413,7 @@ function undivided(ch,hd,i,lines) {
     [-500.9,-1051,-495,-1050.3,21]];
   // Both B3 bands west of the fork belong to the next section. Only
   // replace the paint between that pair and the Gyeongbokgung stops.
-  entry.through=continuous(ch,hd,[36,38,166,170,189,190,193,198],palaceWest,-762);
+  entry.through=continuous(ch,hd,[36,38,166,170,189,190,191,196],palaceWest,-762);
   // SXWK excludes the narrow branch and snapped its one crossing
   // onto four uninterrupted westbound lanes. Its position on the
   // branch is an estimate, just beyond the two B2 515 kerb ends.

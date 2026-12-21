@@ -69,9 +69,12 @@ export function throughLines(root) {
   const [ring]=points;
   assert.deepEqual(ring[0],ring.at(-1));
   const xs=[...new Set(ring.map(q=>q[0]))].sort((a,b)=>a-b);
-  // Inset both tips by two centimetres to avoid a zero-area triangle.
-  xs[0]+=.02;
-  xs[xs.length-1]-=.02;
+  // Avoid a zero-area tip without stepping past the next corner.
+  // At the west nose the second measured row is only 1 cm in.
+  if(xs[0]+.02>=xs[1])xs.shift();
+  else xs[0]+=.02;
+  if(xs.at(-1)-.02<=xs.at(-2))xs.pop();
+  else xs[xs.length-1]-=.02;
   const profile=xs.map(x=>{
     const z=[];
     for(let j=1;j<ring.length;j++) {
@@ -84,5 +87,6 @@ export function throughLines(root) {
     assert.ok(high-low>.01);
     return [+x.toFixed(2),+low.toFixed(2),+high.toFixed(2)];
   });
+  assert.ok(profile.every(([x],i)=>!i || x>profile[i-1][0]));
   return [east,sajik,profile];
 }
