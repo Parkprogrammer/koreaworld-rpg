@@ -72,6 +72,9 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
     const m={x:x+1.8*dx,z:z+1.8*dz};
     if(!boundaries.some(a=>abs(a.u*dz-a.v*dx)>.96 && near(a,m,10,hw*.6)))continue;
     if(hd.crossings?.some(b=>b && hypot(m.x-b[0],m.z-b[1])<hw+b[4]+4))continue;
+    retire(i,end);
+  }
+  function retire(i,end) {
     for(let j=i;j<=end;j++)remove.add(j);
     // The kerb module appends its two wings immediately after their pad.
     // A fresh pad always begins at V=0, the wings start at V=.001.
@@ -239,6 +242,21 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
     for(const arm of fitted) {
       if(!streetLines(hd,arm,detail,col,out,limit,
         (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen))continue;
+      // Samgakji. Require a successful station fit and four matching
+      // city edges. A 3.6 m SXWK crossing stays even inside the box.
+      const ring=arm.keepClear;
+      if(ring?.length===4 && ring.every(([x,z],i)=>{
+        const [X,Z]=ring[i+1&3];
+        return guides.some(([a,b,c,d,k])=>k===14 && hypot(x-a,z-b)<2.2 && hypot(X-c,Z-d)<2.2);
+      }))for(const {i,end,x,z,dx,dz,hw,len} of pads) {
+        if(len<=4 || remove.has(i))continue;
+        const X=x+1.8*dx,Z=z+1.8*dz;
+        // Test all four corners, including the long side facing a kerb.
+        if(ring.every(([a,b],j)=>{
+          const [A,B]=ring[j+1&3],u=A-a,v=B-b;
+          return u*(Z-b)-v*(X-a)>1.8*abs(u*dz-v*dx)+hw*abs(u*dx+v*dz);
+        }))retire(i,end);
+      }
       if(arm.replace)for(const [start,end] of arm.replace)covered.push({start,end});
       else covered.push(arm);
     }
