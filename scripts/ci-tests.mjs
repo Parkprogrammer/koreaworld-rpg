@@ -157,6 +157,7 @@ const northPacks = new Map(Object.entries({
 const owners = [
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
+  [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
   [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],
   // Inputs read indirectly by generators, or assembled from tile coordinates.
