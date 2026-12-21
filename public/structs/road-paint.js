@@ -173,6 +173,19 @@ export function forkEdges(hd,ch) {
   let extra;
   const arms=new Map();
   function add(P,r,base) {
+    // The measured 501s belong to the two through arms. Both must be
+    // present before replacing the slip's estimated centre and dividers.
+    if(spans && r.f===2 && r.w>16 && !r.beforeClip) {
+      const path=r.paintPath || r.pts,keys=connector[1];
+      const k=keys.indexOf(paintKey(r.c,r.w,r.f,path));
+      if(k>=0 && [0,-1].every(i=>path.at(i)[0]===r.pts.at(i)[0] && path.at(i)[1]===r.pts.at(i)[1])) {
+        spans[k]=[base,base+P.length*5];
+        if(keys.every((_,j)=>spans[j])) {
+          const [start,end]=spans[0];
+          marks.undivided={start,end,support:spans.slice(1),paths:connector.slice(2)};
+        }
+      }
+    }
     if(measured && !r.f && (r.c===4 || r.c===2) && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16 &&
         measured[1]===paintKey(r.c,r.w,r.f,r.pts))
       marks.undivided={start:base,end:base+P.length*3,paths:measured.slice(2)};
@@ -234,6 +247,8 @@ export function forkEdges(hd,ch) {
   }
   const laneSet=marks?.station?.undivided;
   const measured=laneSet && stripeSignature(ch,hd,laneSet.slice(2))===laneSet[0] && laneSet;
+  const connector=marks?.station?.connector;
+  const spans=connector && stripeSignature(ch,hd,connector.slice(2))===connector[0] && [];
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
