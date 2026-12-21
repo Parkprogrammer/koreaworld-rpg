@@ -182,7 +182,9 @@ export const CIVIL = /^공공행정 |공무원|경찰|소방/;
 //   농림어업 취업자 약 1,420천 명 중 임금근로자 90천 명(6 %). 6 % 임금 근로자는 넣지 않음(단순화)
 export const FARM = /농림어업/;
 export const SELF = /사장|자영업|개인사업|농림어업/;
-const wageJob = n => earns(n) && !SELF.test(n?.occupation || '');
+// 급여 계산 대상: 어르신 일자리(공익활동) 수당은 근로소득이 아니라 활동 수당이다. 노후 소득과 수당 모두 보험료, 세금, 연말정산, 명절 상여, 근로장려금을 거치지 않는다 (단순화)
+const payroll = n => earns(n) && n?.occupation !== SENIOR_JOB;
+const wageJob = n => payroll(n) && !SELF.test(n?.occupation || '');
 /** 20일에 돈이 들어오는 시민(생계급여 또는 공무원) */
 export const pays20 = (n, t = Date.now()) => onLivelihood(n, t) || (earns(n) && CIVIL.test(n?.occupation || ''));
 export const onLivelihood = (n, t = Date.now()) => { const age = +n.age || 35; return !n.sim?.wageMan && UNEMPLOYED.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age, t); };
@@ -259,7 +261,7 @@ export function shareOf(n, fam = familyOf(n), net, t = Date.now(), sp = spouseOf
   if (!ks.length) return 1;
   if ((ks.includes('mo') || ks.includes('fa')) && age < 40) return 0.25;
   if (ks.includes('sp')) {
-    const m = net ?? (earns(n) ? takeHome(payOf(n, t) * 1e4, t, n.age, SELF.test(n.occupation || '')).net : payOf(n, t) * 1e4);
+    const m = net ?? (payroll(n) ? takeHome(payOf(n, t) * 1e4, t, n.age, SELF.test(n.occupation || '')).net : payOf(n, t) * 1e4);
     return Math.min(0.95, Math.max(0.1, m / (m + (sp?.net || 0))));
   }
   return 0.85;
@@ -274,7 +276,7 @@ export function dailyHousing(n, won, now = Date.now()) {
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
   const t = now ?? Date.now();
-  const job = earns(n), gross = payOf(n, t) * 1e4, pc = job ? takeHome(gross, t, n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
+  const job = payroll(n), gross = payOf(n, t) * 1e4, pc = job ? takeHome(gross, t, n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
   const fam = familyOf(n), sp = spouseOf(n, fam, t);
   const reg = detectRegion(placeOf(n));
   const month = now != null ? kd(now).m + 1 : 0;
