@@ -1,9 +1,7 @@
-import entries from './palace-entrances.json';
-import {routes} from './palace-sites.js';
 
 // OSM-derived entrance traces and counters, in metres relative to each start.
 // Dimensions and stone courses are estimates. The free site has an information board.
-export function createFrontages(T,scene,ground){
+export function createFrontages(T,scene,ground,routes,entries){
   const cache=new Map(),unit=new T.BoxGeometry(),material=new T.MeshStandardMaterial({roughness:.85});
   const c=new T.Color();
   function build(id){

@@ -404,21 +404,7 @@ function courtFinish(m, site) {
           diffuseColor.rgb=mix(vec3(.014,.012,.009),vec3(.98,.88,.62),texture2D(uCourtInk,uv).a);
         }
       }`).join('') : '';
-    sh.fragmentShader = varying + (ink ? 'uniform sampler2D uCourtInk;\n' : '') +
-      sh.fragmentShader.replace(paint,paint+`
-      {
-        vec3 p=vCourt;
-        float footprint=max(length(dFdx(p)),length(dFdy(p)));
-        float detail=1.-smoothstep(.015,.095,footprint);
-        float mottling=sin(dot(p,vec3(2.4,.92,1.3)))*sin(dot(p,vec3(.61,1.9,3.5)));
-        diffuseColor.rgb*=.978+.047*mottling;
-        if(detail>0.){
-          // Keep the stone and pale hanji out of the painted timber pass.
-          vec3 albedo=diffuseColor.rgb;
-          vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));
-          float u=n.x>n.z?p.z:p.x;
-          float nearDetail=1.-smoothstep(.012,.048,footprint);
-          ${roof ? `
+    const courtFinish = roof ? `
             float wave=.5+.5*cos(u*27.8);
             float kiln=sin(p.x*13.+p.z*11.)*sin(21.*p.y);
             diffuseColor.rgb*=.96+detail*(.09*kiln+.27*(wave*wave-.36));` : `
@@ -441,7 +427,22 @@ function courtFinish(m, site) {
               float fleck=fract(52.982*fract(dot(cell,vec3(.0671,.00584,.031))));
               float stratum=sin(7.*p.y+sin(u*2.8)+sin(1.2*p.y+u));
               diffuseColor.rgb*=.983+nearDetail*.23*(fleck-.5)+.029*stratum;
-            }`}
+            }`;
+    sh.fragmentShader = varying + (ink ? 'uniform sampler2D uCourtInk;\n' : '') +
+      sh.fragmentShader.replace(paint,paint+`
+      {
+        vec3 p=vCourt;
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        float detail=1.-smoothstep(.015,.095,footprint);
+        float mottling=sin(dot(p,vec3(2.4,.92,1.3)))*sin(dot(p,vec3(.61,1.9,3.5)));
+        diffuseColor.rgb*=.978+.047*mottling;
+        if(detail>0.){
+          // Keep the stone and pale hanji out of the painted timber pass.
+          vec3 albedo=diffuseColor.rgb;
+          vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));
+          float u=n.x>n.z?p.z:p.x;
+          float nearDetail=1.-smoothstep(.012,.048,footprint);
+          ${courtFinish}
         }
         ${boards}
       }`);
@@ -658,6 +659,7 @@ function tabletInk(m, text) {
   const rows = Array.isArray(text) ? text : [text];
   canvas.height=64*rows.length;
   const ctx=canvas.getContext('2d');
+  if(!ctx?.fillText)return null;
   ctx.font='bold 55px "Noto Serif CJK KR",serif';
   ctx.fillStyle='#fff';
   ctx.textAlign='center';

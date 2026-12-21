@@ -915,8 +915,8 @@ function stepWorld(dt, fdt, live) {
   if (palaceGuide) palaceGuide.update(dt);
   else if (!palaceLoading && Math.abs(P.x-palaceX)<1750 && Math.abs(P.z-palaceZ)<1550 && performance.now()>palaceRetry) {
     palaceLoading = true;
-    import('./palace-guide.js').then(m => {
-      palaceGuide = m.createPalaceGuide({THREE, scene, st, P, heightAt, surfaceAt, keys, blocked:()=>!!(photo || trip.goal || R.ui?.isOpen || anyOpen() || traffic.riding || suitCine.on || traffic.wanted?.held)});
+    import('./palace-guide.js').then(async m => {
+      palaceGuide = await m.createPalaceGuide({THREE, scene, st, P, heightAt, surfaceAt, keys, blocked:()=>!!(photo || trip.goal || R.ui?.isOpen || anyOpen() || traffic.riding || suitCine.on || traffic.wanted?.held)});
     }).catch(err => {
       console.warn('Palace guide',err);
       palaceLoading = false;

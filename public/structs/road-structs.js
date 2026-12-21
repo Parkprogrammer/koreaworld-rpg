@@ -433,6 +433,26 @@ export function mk(I, b, h) {
     }
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  const palaceFootprints=new Set([
+    '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
+    '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
+  ]);
+  f.replaced=(key,P)=>(key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+    palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
+  f.facade=(wc,cx,cz,glass,r)=>{
+    // Keep actual footprints, rooflines and explicit facade overrides. Reduce
+    // saturated procedural brick in the office clusters visible over the gates.
+    {
+      const westCourt=cx>-545 && cx<45 && cz>-490 && cz<-105;
+      const gateEast=cx>60 && cx<255 && cz>-1205 && cz<-946;
+      const hospital=cx>1660 && cx<1870 && cz>-1575 && cz<-1250;
+      const shops=cx>-213 && cx<-83 && cz>186 && cz<270;
+      if(westCourt||gateEast||hospital||shops){
+        const tint=glass||gateEast?[.24,.32,.385]:hospital?[.57,.575,.565]:[.47,.455,.42];
+        for(let i=0;i<3;i++)wc[i]=wc[i]*.46+tint[i]*(.46+r*.15);
+      }
+    }
+  };
   return f;
 }
 

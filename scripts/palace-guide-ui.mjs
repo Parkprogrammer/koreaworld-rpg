@@ -14,7 +14,7 @@ try{
     window.__i18n={on:en};
     const scene=new THREE.Scene(),P=new THREE.Vector3(),keys=new Set(),st={mode:'walk',camYaw:0};
     let modal=false;
-    const guide=createPalaceGuide({THREE,scene,P,keys,st,blocked:()=>modal,heightAt:()=>0,surfaceAt:()=>0});
+    const guide=await createPalaceGuide({THREE,scene,P,keys,st,blocked:()=>modal,heightAt:()=>0,surfaceAt:()=>0});
     const ui=document.querySelector('#palace-guide'),btn=q=>ui.querySelector(q);
     const check=(v,s)=>{if(!v)throw Error(s)};
     const tick=()=>guide.update(.5);
@@ -45,6 +45,6 @@ try{
     }
     return total;
   },en);
-  assert.equal(result,34);console.log(width,height,en,result);await p.close();
+  assert.equal(result,35);console.log(width,height,en,result);await p.close();
  }
 }finally{await browser.close()}

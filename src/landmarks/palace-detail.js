@@ -1,5 +1,5 @@
-import {surround,pavingHeight} from './palace-grounds.js';
-import {installHall,releaseHall} from '../hall.js';
+import {prepareGrounds,surround,pavingHeight} from './palace-grounds.js';
+import {prepareHall,installHall,releaseHall} from '../hall.js';
 // Placement estimates in each existing landmark frame (metres, Y up).
 // [asset, x, z, elevation, yaw, footprint half extents, model pivot, scale]
 const sites={
@@ -216,7 +216,7 @@ export function heritageStream(T,loader,free,ground,source,surface,garden){
       }
       if(r>138||s.obj||s.busy||performance.now()<s.retry)continue;
       s.busy=true;
-      loadHeritage(loader,name).then(model=>{
+      Promise.all([prepareGrounds(),prepareHall()]).then(()=>loadHeritage(loader,name)).then(model=>{
         if(e.khs!==slots){free(model);return;}
         const obj=new T.Group();obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(...scale);
         // Match the existing sloping walkway in its survey frame.

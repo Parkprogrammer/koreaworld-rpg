@@ -1,5 +1,5 @@
 import * as T from '../src/three-ns.js';
-import {surround,pavingHeight,avoidPalaceProps} from '../src/landmarks/palace-grounds.js';
+import {surround,pavingHeight,avoidPalaceProps} from '../public/palaces/grounds.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {routes,tours,sideTours} from '../src/palace-sites.js';
