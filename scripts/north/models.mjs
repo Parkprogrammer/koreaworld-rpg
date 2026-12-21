@@ -186,6 +186,7 @@ import * as daesongStore from './daesong-store.mjs';
 import * as yokjonStore from './yokjon-store.mjs';
 import * as hwasongHomes from './hwasong-homes.mjs';
 import * as hwasonggak from './hwasonggak.mjs';
+import * as sinuijuSquare from './sinuiju-square.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -217,6 +218,7 @@ const heritage = {
   ...yokjonStore,
   ...hwasongHomes,
   ...hwasonggak,
+  ...sinuijuSquare,
   ...maternity,
   ...ophthalmic,
   ...chongchun,
