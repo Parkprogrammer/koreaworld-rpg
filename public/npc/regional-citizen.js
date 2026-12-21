@@ -245,6 +245,8 @@ export function createRegionalCitizens({ hash, trait, T, MAX = 6 }) {
     if (!Number.isFinite(r.lat) || !Number.isFinite(r.lon)) return null;
     const reg = { sido: krR.sido, sigungu: krR.sigungu, lat: r.lat, lon: r.lon };
     e = { key, gu: krR.sigungu, pool: regionPool(citizens, reg, regionPlaces(atlasPlaces), TT, hash, trait) };
+    // Decide the day only after the resident has a local ID, workplace
+    // and commute. Reuse the selection until the day or region changes.
     if (applyDay) e.pool.forEach(applyDay);
     pools.set(key, e);
     while (pools.size > MAX) pools.delete(pools.keys().next().value);

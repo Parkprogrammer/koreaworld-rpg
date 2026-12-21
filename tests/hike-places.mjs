@@ -38,8 +38,9 @@ assert.match(picker, /local\(routines\.plansRest\[base.uuid\]\)/);
 assert.match(picker, /local\(routines\.plans\[base.uuid\]\)/);
 for (const u of hikers) for (const rows of [R.plans[u], R.plansRest[u]]) {
   const local = localDay(rows);
-  assert.deepEqual(local, rows.map(r => /^hikeR?$/.test(r[3]) ? [r[0],r[1],r[2],'leisure',...r.slice(4)] : r));
-  assert.ok(rows.every(r => (r[2] === 'hike') === (/^hikeR?$/.test(r[3]))));
+  const mountain = r => r[3] === 'hike' || r[3] === 'hikeR';
+  assert.deepEqual(local, rows.map(r => mountain(r) ? [r[0],r[1],r[2],'leisure',...r.slice(4)] : r));
+  assert.ok(rows.every(r => (r[2] === 'hike') === mountain(r)));
 }
 // 런타임이 산을 anchors.hike 로 넣는다
 assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /attachRoutine\(c,\s*rt\)/);
