@@ -513,6 +513,7 @@ export function districtPaint(){
     goldLane:{file:'north-gold-lane.js',plain:{},panel:{}},
     riverIce:{file:'north-river-ice.js',plain:{},panel:{}},
     generalHospital:{file:'north-general-hospital.js',plain:{},panel:{}},
+    hyesanStation:{file:'north-hyesan-station.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
