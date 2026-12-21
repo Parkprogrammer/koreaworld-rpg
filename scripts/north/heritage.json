@@ -2921,5 +2921,79 @@
     "lat": 39.01366706, "lon": 125.68322913, "h": 22.3, "y": 13.84, "angle": -113.67, "city": "평양시", "pack": "sports-village",
     "finish": "sportvillage", "near": 198, "view": [39.0139407,125.68435283,257.844,-0.144], "horizon": 2400,
     "clear": [[-1,10,65,54],[1,-41.5,43,43],[-1,47.5,46,24,13.84,14],[34.5,10.2,16.7,21.7,14.5,14]]
+  },
+  {
+    "key": "athleticsHall", "id": "w24150926", "name": "경경기관", "en": "Athletics Gymnasium",
+    "lat": 39.01291315, "lon": 125.68667635, "h": 29.7, "y": 13.05, "angle": 66.33, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01195288,125.68697052,2.304,-0.287], "horizon": 2400,
+    "clear": [[0,0,144,85],[0,43.3,135,31,13.05,16],[76,0,32,72,13.05,17]]
+  },
+  {
+    "key": "athletesDorm", "id": "w1050227661", "name": "체육인숙소", "en": "Athletes' Dormitory",
+    "lat": 39.01166345, "lon": 125.68745623, "h": 48.6, "y": 10.71, "angle": 67.15, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01118385,125.68662344,53.535,-0.252], "horizon": 2400,
+    "clear": [[0,12,24,20],[18,-2,16,49,null,0,34],[-18,-2,16,49,null,0,-34],[0,34.81,63,59,10.71,15]]
+  },
+  {
+    "key": "tableTennisHall", "id": "w24150927", "name": "탁구경기관", "en": "Table Tennis Gymnasium",
+    "lat": 39.01042831, "lon": 125.68796478, "h": 26.9, "y": 9.18, "angle": 66.6, "city": "평양시", "pack": "chongchun-east",
+    "finish": "chongchuneast", "near": 198, "view": [39.01016817,125.68703199,73.669,-0.18], "horizon": 2400,
+    "clear": [[0,0,115,79],[0,46.7,119,33,9.18,16]]
+  },
+  {
+    "key": "eyeHospital", "id": "w1110815636", "name": "류경안과종합병원", "en": "Ryugyong General Ophthalmic Hospital",
+    "lat": 39.02969904, "lon": 125.78106802, "h": 34.26, "y": 16.55, "angle": -78.02, "city": "평양시", "pack": "eye-hospital",
+    "finish": "ophthalmic", "near": 192, "view": [39.02970762,125.78176195,256.781,-0.266], "horizon": 2100,
+    "clear": [[-9,0,60,35],[-9.5,24.44,72.5,33.1,16.55,14],[-10.4,52,32,81,16.92,11,90,0.023]], "exclude": ["w1110815637","w1110815635","w1110815617"]
+  },
+  {
+    "key": "pyongyangMaternity", "id": "w1110815649", "name": "평양산원", "en": "Pyongyang Maternity Hospital",
+    "lat": 39.02489474, "lon": 125.78060853, "h": 51.83, "y": 14.09, "angle": -78.61, "city": "평양시", "pack": "maternity",
+    "finish": "maternity", "near": 242, "view": [39.02458716,125.78141328,285.002,-0.373], "horizon": 2800,
+    "clear": [[-15,-1,222,82],[-14,35.68,98,83,14.09,17]]
+  },
+  {
+    "key": "handballHall", "id": "w24150928", "name": "청춘거리 핸드볼 경기장", "en": "Handball Gymnasium on Chongchun Street",
+    "lat": 39.00899209, "lon": 125.68902966, "h": 27.34, "y": 10.15, "angle": 66.86, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.00875123,125.68818285,71.699,-0.247], "horizon": 2400,
+    "clear": [[0,0,81,77],[0,44.95,81,42,10.15,18],[0,77,59,23]]
+  },
+  {
+    "key": "basketballHall", "id": "w24150924", "name": "롱구경기관", "en": "Basketball Gymnasium",
+    "lat": 39.01154216, "lon": 125.68436334, "h": 19.62, "y": 12.63, "angle": -113.74, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.01182111,125.68521971,247.151,-0.172], "horizon": 2400,
+    "clear": [[0,0,90,75],[0,44.23,92,35,12.63,16],[0,75,40,29]]
+  },
+  {
+    "key": "sportsFactory", "id": "r9516328", "name": "평양체육기자재공장", "en": "Pyongyang Sports Equipment and Materials Factory",
+    "lat": 39.02115661, "lon": 125.68338348, "h": 14.14, "y": 29.29, "angle": 60.8, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.02079911,125.68259401,53.969,-0.149], "horizon": 2400,
+    "clear": [[2,-5,73,119],[1,53.71,77,31,29.29,18],[1,83,19,45]]
+  },
+  {
+    "key": "sosanStadium", "id": "w1112393997", "name": "서산축구경기장", "en": "Sosan Stadium",
+    "lat": 39.00536496, "lon": 125.69188364, "h": 53.42, "y": 10.4, "angle": 89.72, "city": "평양시", "pack": "sosan-stadium",
+    "finish": "sosanstadium", "near": 282, "view": [39.00539319,125.68959132,95.827,-0.112], "horizon": 2770,
+    "clear": [[0,36.2,227,174],[0,54,217,152,10.4,30],[0,125,206,50,10.4,15],[0,145,94,34,10.4,10],[0,49,179,87,10.08,10],[0,168,91,35],[0,195.5,72,35,8.5,9],[0,229,32,44]],
+    "exclude": ["w1112393998","w1112393995","w1112393996"]
+  },
+  {
+    "key": "hamhungCorner", "id": "w203416772", "name": "함흥 모퉁이 살림집과 공업품상점", "en": "Hamhung Corner Flats and Household Goods Shop",
+    "lat": 39.91053528, "lon": 127.52227675, "h": 33.72, "y": 13, "angle": 151, "city": "함흥시", "pack": "hamhung-quarter",
+    "finish": "hamhungquarter", "near": 205, "view": [39.91096014,127.52242676,170.069,-0.368], "horizon": 2280,
+    "clear": [[0,1,96,43],[-28,-29,46,25],[0,31.29,95,30],[0,21,81,39,13,9]],
+    "exclude": ["w203416781"]
+  },
+  {
+    "key": "hamhungGallery", "id": "w169788269", "name": "함흥 연두색 복도식 살림집", "en": "Hamhung Mint Gallery Flats",
+    "lat": 39.91006453, "lon": 127.52319772, "h": 17.36, "y": 13, "angle": -126.88, "city": "함흥시", "pack": "hamhung-quarter",
+    "finish": "hamhungquarter", "near": 205, "view": [39.91036446,127.52315407,160.818,-0.216], "horizon": 2280,
+    "clear": [[0,1,81,19],[0,13,78,14,13,7]]
+  },
+  {
+    "key": "hamhungShops", "id": "w169788263", "name": "함흥 큰길가 사진관과 살림집", "en": "Hamhung Photo Studio and Street Flats",
+    "lat": 39.91081755, "lon": 127.5235057, "h": 18.52, "y": 13, "angle": 58.5, "city": "함흥시", "pack": "hamhung-quarter",
+    "finish": "hamhungquarter", "near": 205, "view": [39.91057934,127.52349692,344.198,0.04], "horizon": 2280,
+    "clear": [[0,1,86,17],[0,16,84,27,13,7]]
   }
 ]
