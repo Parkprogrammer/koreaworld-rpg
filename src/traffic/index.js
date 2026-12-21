@@ -37,6 +37,7 @@ import {
 } from './signals.js';
 import { buildRoadSignAtlas } from './road-signs.js';
 import { laneCount, laneMin, laneOffset, laneRight, ownOff } from './lanes.js';
+import { hullFit, shadowHulls } from './shadow-hulls.js';
 
 export { buildRoadGraph, markCirculating, turnOf, viaductEdges };
 export { SIGNAL_FLAG, SIGNAL_VEH, signalFooting, signalPhaseState };
@@ -338,6 +339,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     im.geometry.setAttribute('aHid', new InstancedBufferAttribute(im.hidA = new Float32Array(tot), 1));
     const cap = isBus || !lowSpec ? cnt : Mmax(1, Mceil(cnt * 0.5)), pal = pal0 === 'body' ? CAR_PALETTE : pal0;
     im.riderSlots = model === 'scooter_125' ? cap : 0;
+    im.fit = hullFit(im.geometry); if (im.riderSlots) im.fitR = hullFit(im.geometry, true);
     riderCap += im.riderSlots;
     im.count = rsv ? tot : cap < cnt || pk < 0 ? cap : tot;
     if (pk >= 0) { im.vehicleModel = model; pkIM[pk] = im; im.pk0 = cnt; for (let i = cnt; i < tot; i++) setM(im, i, 0, -9999, 0, 0, 0, _zeroScale); }
@@ -409,13 +411,15 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 이전 교통 팩은 지방 오토바이에 운전자가 붙어 있고 별도 운전자 모델이 없다.
   const riderGeo = riderCap && parkedGeometry('scooter_125', 'rider', true);
   const riders = riderGeo && makeIM(riderGeo.clone(), trafficMat.clone(), riderCap, 'scooter-riders', 1);
+  const hulls = shadowHulls(meshList.reduce((n, im) => n + im.instanceMatrix.count, 0)), sun = scene.children.find(o => o.isDirectionalLight);
+  root.add(hulls.mesh);
   if (riders) riders.count = 0;
   // [BLDG-B] city bus agents (bi 0 .. busN - 1): the regional day service preserves nearby trips when thinning
   const cityBuses = agents.filter(a => a.isBus && !a.c0), busN = cityBuses.length;
 
   // 신호등 기둥(약 1,300 삼각형)도 차처럼 poleMesh는 자료(충돌용 행렬), 그리는 것은 시야 안 기둥만 채우는 poleR('-lo', 같은 정점 버퍼).
   const MAX_HEADS = 120, poleMesh = makeIM(buildTrafficPoleGeometry(), signalPoleMat, MAX_HEADS, 'traffic-light-poles'), lampMesh = makeIM(new THREE.BoxGeometry(0.28, 0.26, 0.3), lampMat, MAX_HEADS * 3, 'traffic-light-lamps');
-  const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleMesh.visible = false;
+  const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleR.castShadow = true; poleMesh.visible = false;
   const roadSigns = TM.roadSigns || [], signTex = buildRoadSignAtlas(roadSigns);
   const signGeo = new THREE.BoxGeometry(1.96, 0.57, 0.096).translate(1.62, 5.26, 0);
   const extraSigns = new Int16Array(MAX_HEADS);
@@ -607,6 +611,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     syX = cx; syZ = cz;
     if (cam) viewTime = simTime, _fr.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const vx = cam ? cam.matrixWorld.elements[12] : cx, vz = cam ? cam.matrixWorld.elements[14] : cz;
+    // Nothing outside twice the half width of the sun's box can reach it.
+    const cast = hulls.begin(sun, cam), reach = cast ? (2 * sun.shadow.camera.right) ** 2 : 0;
     // 저사양은 주차 슬롯과 카메라 뒤 차량을 제외한 실제 운행 버스 중 가까운 두 대만 고른다.
     // 노선별로 나누지 않아 한 종류의 버스만 보일 때도 두 칸을 쓸 수 있다.
     let first, second;
@@ -633,6 +639,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         const o = i * 16, dx = M[o + 12] - cx, dz = M[o + 14] - cz, live = M[o] * M[o] + M[o + 2] * M[o + 2] > 1e-6;
         // 카메라 뒤 차량이 앞쪽 차량의 고정밀 슬롯까지 차지하지 않게 두 단계에 같은 시야 검사를 쓴다.
         if (!live || cam && !_fr.intersectsSphere(_sp.set(_pos.set(M[o + 12], M[o + 13], M[o + 14]), 12 + 0.25 * Mhypot(M[o + 12] - vx, M[o + 14] - vz)))) continue;
+        if (cast && (M[o + 12] - vx) ** 2 + (M[o + 14] - vz) ** 2 < reach) hulls.add(M, o, i < slots && !im.unseated?.has(i) ? im.fitR : im.fit);
         // 상세 모델이 비동기 셰이더 준비로 숨겨진 동안은 기존 모델을 계속 그린다.
         const near = !im.unseated?.has(i) && h?.visible && !farLod && j < HI_N && (lowSpec
           ? first?.im === im && first.slot === i || second?.im === im && second.slot === i
@@ -657,6 +664,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (h && (j || h.count)) publishCars(h, j);
     }
     if (riders) uploadPrefix(riders.instanceMatrix, riders.count);
+    uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < poleMesh.count; i++) {
@@ -3562,6 +3570,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       disposed = true; beams?.dispose(); PU?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables?.dispose(); impacts?.dispose(); cyc?.dispose(); cycS?.dispose(); xh?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
       if (riders) { riders.dispose(); riders.geometry.dispose(); riders.material.dispose(); }
+      hulls.dispose();
       for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();
       displays.tex.dispose();
       glbVehMat?.dispose();
