@@ -3436,7 +3436,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     st, get edges() { return edges; }, get nodes() { return nodes; }, get lights() { return lights; },
     spec: id => FleetSpecs[id], tb: () => graph.tb, toast: (k, o) => onToast?.(lifeText(k, o)),
     edgesNear: (x, z, f, r) => eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), f, r),
-    next: e => (AG.motion[5] = st?.car?.pos?.y || 0, chooseNextEdge(AG, e)), turnOf, laneCount, sample: sampleEdgeAt, inBox, stopRem,
+    next: e => (AG.motion[5] = st?.car?.pos?.y || 0, chooseNextEdge(AG, e)), turnOf, laneCount, pickLane, sample: sampleEdgeAt, inBox, stopRem,
     laneOff: (e, l, w, s) => {
       e.cr || e.ys || curbOf(e);
       const A = e.crA, raw = e.crRaw;

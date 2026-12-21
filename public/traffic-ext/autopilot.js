@@ -1051,6 +1051,12 @@ export function createAutopilot(X) {
     // --- 앞차,보행자: 기준 경로 띠(내 폭 + 상대 폭) 안, 지금 위치와 1,2초 뒤 예측 위치.
     // 교차로 안(정지선을 넘었거나 곡선 구간)에 들어섰으면 비우고 나가는 게 먼저라 예측 위치로는 서지 않는다(지금 띠 안의 차,사람에는 선다).
     const inJ = AP.k > 0 && AP.s < OFF(AP.k) + cornerR(AP.k - 1) + hl + 2 || (e.el >= 0 && !X.inBox(e) ? rem < X.stopRem(e) - hl : rem < cornerR(AP.k) + hl);
+    // 차로가 하나 줄어드는 직선에서 옆 차가 먼저 같은 차로로 들어가면
+    // 횡간격이 좁아지기 전부터 예측 제동으로 차간 거리를 만든다.
+    const exit = AP.path[AP.k + 1];
+    const merge = nL > 1 && AP.lane === nL - 1 && exit && rem < H && e.v >= 0 && e.v === exit.u &&
+      !OFF(AP.k + 1) && e.dx1 * exit.dx0 + e.dz1 * exit.dz0 > .985 &&
+      X.laneCount(exit) === nL - 1 && entryLane(AP.k + 1) === nL - 2;
     let lead = null;
     X.obs(c.pos.x, c.pos.z, ns * STEP + 10, o => {
       if (o.kind > 1) return;
@@ -1164,6 +1170,10 @@ export function createAutopilot(X) {
             halfWidth = max(halfWidth, abs(forward) * halfWidth + abs(turn) * hl);
           }
         }
+        if (merge && !tau && car && ov > 1 && vl > .97 * ov && latN > halfWidth + radius + .25 &&
+            along > hl + reach && o.ref.lane === nL - 2 && (o.ref.edge === exit ||
+            o.ref.edge === e && o.ref.nx === exit && X.pickLane?.(o.ref, exit, 1) === nL - 2))
+          stops.push([along - hl - reach, vl, S0, o, 1]);
         if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
