@@ -3,7 +3,7 @@
 // start on the centre line and then taper to a full lane at a stop.
 import {simplifyStroke,paintStroke} from './guide-curves.js';
 const {abs,ceil,hypot,min,max}=Math;
-const yellow=[.70,.44,.03];
+const yellow=[.70,.44,.03],blue=[.055,.28,.65];
 
 function sameDivider([a,b,A,B],paths) {
   const x=(a+A)/2,z=(b+B)/2,dx=A-a,dz=B-b;
@@ -51,7 +51,7 @@ function cuts(x,z,dx,dz,length,boxes,yellow) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths,replace},detail,col,out,limit,surface,avoid,bands,seen) {
+export function streetLines(hd,{start,end,paths,replace,open},detail,col,out,limit,surface,avoid,bands,seen) {
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
   // At the tip of a new turn pocket the yellow line has priority.
@@ -103,9 +103,17 @@ export function streetLines(hd,{start,end,paths,replace},detail,col,out,limit,su
   // only the estimated centre and dividers. Keep the actual junction
   // distance for lighting, wear and kerb paint.
   for(const [a,b] of replace||[[start,end]])for(let i=3*a+2;i<3*b;i+=3)col[i]|=(128<<8)|(64<<16);
+  // Drop only the former inside edge where the fitted strip now
+  // carries surveyed 504 and 505 lines. Keep both kerbs intact.
+  if(open) {
+    for(const k of open) {
+      const red=col[3*k];
+      col[3*k]=red<0?red-.25*(128&~Math.floor(-4*red)):-red-32;
+    }
+  }
   for(const row of hd.lanes||[])if(row?.[4]===503 && sameDivider(row,paths))seen.add(row);
   for(const {type,points} of strips)
-    paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:undefined);
+    paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:type===311?blue:undefined);
   return true;
 }
 
