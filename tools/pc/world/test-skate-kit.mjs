@@ -11,6 +11,7 @@ import * as T from 'three';
 import { skaters } from '../../../public/app-ext/north-skaters.js';
 import { encodeFrame } from './protocol.mjs';
 import { withLayers } from './layers.mjs';
+import { writeActivityOrders } from './activity-fixtures.mjs';
 import { courseSettings,skateBindings } from './skate-bindings.mjs';
 import { installActivities } from './activity-source.mjs';
 import { activityFiles } from './activities.mjs';
@@ -184,6 +185,7 @@ async function exercise(inline,level) {
         near(wrist,end);
       }
       const tag='take'+i,base=encodeFrame({...world,tile},31,i+1);
+      if (i===0) writeActivityOrders({...world,tile},block,(name,data)=>writeFileSync(join(dir,name),data));
       writeFileSync(join(dir,tag+'.kwf'),withLayers(base,{ACT1:block}));
       files.push(tag);
     }
