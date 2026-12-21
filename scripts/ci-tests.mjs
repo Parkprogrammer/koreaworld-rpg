@@ -82,11 +82,11 @@ const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
-  'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim'],
+  'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim', 'hd-paint'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
-  'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash'],
+  'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance'],
   'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
@@ -113,6 +113,7 @@ const shared = new Map(Object.entries({
   'scripts/lib/street-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'scripts/lib/sajik-sections.mjs': ['road-paint','hd-traffic','hd-zebra-clearance','traffic-smooth'],
   'scripts/lib/guide-revisions.mjs': ['data-contracts','hd-roads','road-paint'],
+  'scripts/lib/samgakji-platform.mjs': ['hd-roads','road-paint'],
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
@@ -135,6 +136,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],
   // Inputs read indirectly by generators, or assembled from tile coordinates.
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
@@ -155,6 +157,11 @@ const owners = [
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
+  [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
+  [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
+  [/^tools\/pc\/(?:source-trace|storage-index|coverage|impact|runtime-index|world\/(?:check|check-services|work-trip))\.mjs$/, ['pc-source']],
+  [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
+  [/^(?:tools\/pc\/world\/|apps\/unreal\/(?:BuildTools\/world\.cpp|Source\/KOOPWorld\/(?:Public\/Koop(?:Mesh|Frame)\.h|KoopLive\.cpp)))/, ['pc-world']],
   [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
