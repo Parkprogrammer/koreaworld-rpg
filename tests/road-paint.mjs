@@ -98,7 +98,12 @@ for(const pair of [
 assert.throws(()=>createLaneMatcher(manifest,{sig:'other'}));
 const shader=json('data/streamer-shaders.json').road.flat().join('\n');
 assert.ok(shader.includes('rdCount(rdDet,') && !shader.includes('texture2D(uLn'));
-assert.ok(shader.includes('nr-1.:-nr,3.') && shader.includes('dCStud=abs(absA-.145)') && shader.includes('dCStud=absA;') && !shader.includes('vRdGuide'));
+assert.ok(shader.includes('nr-1.:-nr,3.') && shader.includes('dCStud=abs(absA-max(.145,island))') && shader.includes('dCStud=absA;') && !shader.includes('vRdGuide'));
+
+// Use the measured island only on double-centre, two-way ribbons.
+// The median on a shared one-way bus lane uses another coordinate system.
+assert.ok(shader.includes('island=(1.-isOne)*med*step(.5,vHdPaint.x)'));
+assert.ok(shader.includes('sideW=max(2.2,hw-.5-island)') && shader.includes('(absA-island)/lw'));
 
 let msg;
 globalThis.self={postMessage:m=>msg=m};
@@ -639,6 +644,26 @@ for(const [key,fit] of Object.entries(STATIONS)) {
   const [tx,tz]=key.split(',').map(Number);
   const road=key==='8,15'?gangnam:await build(tx,tz);
   const paths=liveWalks(road);
+  if(key==='-9,10') {
+    // Saetgang. The one-lane connector used to carry a synthetic yellow
+    // edge across 525 B223BG018726 and a divider over B223BG018727.
+    const {detail,col,pos,uv}=road;
+    const at=(x,z,test)=>detail.some((d,i)=>test(d,i) && Math.hypot(pos[3*i]-x,pos[3*i+2]-z)<.16);
+    const yellow=(d,i)=>d===3 && col[3*i]>.6 && col[3*i+2]<.1;
+    assert.ok(at(-4378.95,5445.39,yellow) && at(-4387.7,5439.86,yellow),'both 501 arms');
+    assert.ok(at(-4369.43,5442.56,(d,i)=>d===3 && col[3*i+2]>.5),'505 white nose');
+    assert.ok(at(-4373.98,5442.02,(d,i)=>d===4 && uv[2*i]<1),'503 divider end');
+    for(const [x,z] of [[-4376.62,5443.62],[-4373.68,5442.32]])
+      assert.ok(at(x,z,(d,i)=>d===4 && uv[2*i]>=2),'retain the 525 guide');
+    let hits=0;
+    for(let i=0;i<detail.length;i++)if(Math.floor(detail[i])===1761 &&
+        Math.hypot(pos[3*i]+4374.36,pos[3*i+2]-5446.29)<4) {
+      const b=col[3*i+2];
+      assert.ok((b>>8&255)>=128 && b>>16>=64,'suppress only the estimated stripes');
+      hits++;
+    }
+    assert.ok(hits,'22 m slip ribbon at the guide crossing');
+  }
   if(fit.corridor) {
     medianPairs+=fit.walks?.length||0;
     const hd=await hdChunk({tx,tz}),ch=decodeChunk(await read(tx,tz));

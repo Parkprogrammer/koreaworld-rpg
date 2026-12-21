@@ -1,4 +1,5 @@
-import { crossingFiles, decodeSeoulCrossings, retryCrossings } from './crossing-data.js';
+import { tileFiles, retrySources } from './tile-files.js';
+import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish } from './sign-glyphs.js';
 import { installPbrTextures } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
@@ -1158,7 +1159,7 @@ export class ChunkCollider {
   }
   surfaceAt(x, z, refY = Infinity, step = 1.6) { return pickY(heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY); }
   roadCeilAt(x, z, y0, y1) {
-    let best = bridgeCeilAt(x, z, y0, y1), gh = NaN;
+    let best = bridgeCeilAt(x, z, y0, y1, true), gh = NaN;
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
   addExtra(list) { this.extra.push(...list); }
@@ -1581,7 +1582,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // 어린이보호구역 근사 사각형(public/data/school-zones.json, scripts/build-school-zones.mjs): 플레이어 가까운 12곳만 도로 셰이더 uSZ로
   let szA = [], szX = 1e9, szZ = 0; fetch(assetUrl('data/school-zones.json')).then(r => r.json()).then(a => { szA = a; }, () => {});
   const noXw = [];
-  const seoulPack = crossingFiles(1, async (_, signal) => {
+  const seoulPack = tileFiles(1, async (_, signal) => {
     const response = await fetch(assetUrl('data/seoul-crossings.bin'), { signal });
     if (!response.ok) throw Error('Crossings unavailable');
     return decodeSeoulCrossings(await response.arrayBuffer());
@@ -1770,7 +1771,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   // 첫 화면과 순간이동에서만 인접 구역의 원본 요청을 공유한다.
   // 주행 중에는 거리 기준 취소가 가능해야 하므로 별도로 읽는다.
-  const initialReads = new Map();
+  const initialReads = new Map(), partial = new WeakMap();
   function fetchRaw(k, meta, ab = true) {
     if (ab) return readRaw(k, meta, true);
     let pending = initialReads.get(k);
@@ -1784,7 +1785,19 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   async function readRaw(k, meta, ab) {
     const hit = lruG(rawC, k); if (hit) return hit;
     let buf;
-    if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; meta.reach = o.reach; signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []); lruCap(signC, lodCfg.cap); }
+    if (meta.kr) {
+      const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s));
+      buf = o.raw; meta.reach = o.reach;
+      if (o.missing) {
+        // Keep the first view usable, but never pin its fallback data in
+        // rawC. Track the exact bytes, including a near worker's neighbours.
+        partial.set(buf, o.missing);
+        totBF += buf.byteLength;
+        return buf;
+      }
+      signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []);
+      lruCap(signC, lodCfg.cap);
+    }
     else buf = await fetchBuf(NM[4] + meta.file, cMid(meta.tx), cMid(meta.tz), ab);
     totBF += buf.byteLength; rawC.set(k, buf); lruCap(rawC, lodCfg.cap); return buf;
   }
@@ -1796,10 +1809,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!meta.sFile) { signC.set(k, cs); return cs; }
     try {
       // 지방 청크 간판: 서울 밖 '서울' 든 상호 뺌(korea-stream.js krSigns, BLDG-D 87)
-      const raw = meta.kr ? (s0 => krMod.krSigns ? krMod.krSigns(s0) : s0 || [])((await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)))?.signs)
+      const region = meta.kr && await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s));
+      const raw = meta.kr ? (krMod.krSigns ? krMod.krSigns(region?.signs) : region?.signs || [])
         : await trFetch(assetUrl(NM[4] + meta.sFile), cMid(meta.tx), cMid(meta.tz), ab).then(r => (r.ok ? r.json() : null));
       const d = raw ? (cs ? [...cs, ...raw] : raw) : (cs || null);
-      if (d) { signC.set(k, d); lruCap(signC, lodCfg.cap); }
+      if (d && !region?.missing) { signC.set(k, d); lruCap(signC, lodCfg.cap); }
       return d;
     } catch { return cs || null; }
   }
@@ -1886,7 +1900,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // and unpooled shells, both of which can sample the local panorama.
     const facades = [];
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
-    loaded.set(k, { waitXw: e.waitXw, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
+    loaded.set(k, { waitSources: e.waitSources, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
     if (ARCH_ON) archSet(k, b.arch);
@@ -2051,18 +2065,32 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const extra=chunkTerrainOffsets(m.tx,m.tz,m.reach).slice(4);
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
-    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
-    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [];
+    const neighbours = nbP ? (await nbP).filter(Boolean) : [];
+    const nb = neighbours.map(x => x.slice(0));
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
-    let waitXw = null;
-    if (!xa || !regionalXw) {
-      const readers = [];
-      if (!xa) readers.push(seoulAt);
-      if (!regionalXw) readers.push(krMod.crossings);
-      waitXw = { readers, next: performance.now() + 3000 };
+    let readers;
+    if (!xa) readers = [seoulAt];
+    if (!regionalXw) (readers ||= []).push(krMod.crossings);
+    if (krMod) {
+      const missing = partial.get(m.kr ? raw : cp);
+      if (missing) (readers ||= []).push(krMod.recovered.bind(null, missing));
+      // Neighbour roads clip the pavement at the border. The worker
+      // needs another pass when a missing road at that edge returns.
+      let seen;
+      for (const other of neighbours) {
+        const gap = partial.get(other);
+        if (!gap || missing?.atlas || !(gap.atlas || gap.roads)) continue;
+        if (!gap.atlas && missing?.roads && gap.key === missing.key) continue;
+        const id = gap.atlas ? 'atlas' : gap.key;
+        if (seen?.has(id)) continue;
+        (seen ||= new Set()).add(id);
+        (readers ||= []).push(krMod.recovered.bind(null, { key: gap.key, atlas: gap.atlas, roads: true }));
+      }
     }
+    const waitSources = readers && { readers, next: performance.now() + 3000 };
     const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
@@ -2072,7 +2100,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       walls: krMod?.north?.walls(m.tx, m.tz), crossing: krMod?.north?.crossing?.(m.tx,m.tz) }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
-    const p = { t: 0, k, m, lod, b, sg, i, tk, waitXw, s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    const p = { t: 0, k, m, lod, b, sg, i, tk, waitSources, s: it.s ?? it.d ?? 0, y: upBytes(b) };
     i ? cmtChunk(p) : cmtQ.push(p);
   });
 
@@ -2157,7 +2185,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
     if (lSpd <= 28 && lAlt <= 160) for (const e of loaded.values()) {
-      if (e.waitXw && now >= e.waitXw.next && !inFl.has(e.key)) void retryCrossings(e, loaded, now);
+      if (e.waitSources && now >= e.waitSources.next && !inFl.has(e.key)) void retrySources(e, loaded, now);
       if (e.lod !== 'near' || e.signMesh || e.ps === null || signQ.has(e.key) || distL(cMid(e.tx), cMid(e.tz)) > 620) continue;
       e.ps ? enqSign(e.key, e.tx, e.tz, e.ps) : (e.m?.sFile || commSignsMap.has(e.key)) && !e.sf && reqDefSigns(e.key, e);
     }

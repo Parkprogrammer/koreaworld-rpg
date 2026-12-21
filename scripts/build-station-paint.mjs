@@ -494,6 +494,28 @@ for(const [tz,i,...paths] of JSON.parse(fs.readFileSync(url('data/roads/donhwamu
   const {ch,hd,entry}=await tile(2,tz);
   entry.undivided=undivided(ch,hd,i,paths);
 }
+// Saetgang. One measured lane turns into lane 4. Its 22 m map ribbon
+// overlaps the two through arms carrying the actual 501 pair.
+{
+  const {ch,hd,entry}=await tile(-9,10);
+  const source=JSON.parse(fs.readFileSync(url('data/roads/saetgang-lines.json')));
+  const keys=source.arms.map(([i,key])=>{
+    const {c,w,flags,pts}=ch.roads[i];
+    assert.ok((c===1 || c===2) && flags===2 && w>16);
+    assert.equal(key,paintKey(c,w,flags,pts));
+    return key;
+  });
+  const paths=Object.values(source.lines);
+  assert.ok(paths.every(([type,...p])=>[111,211,212].includes(type) && p.length>=4 && !(p.length%2)));
+  // Reject a changed B2 median or either end moving off the survey.
+  for(const id of ['B223BG018733','B223BG018767']) {
+    const [type,x,z,...p]=source.lines[id];
+    assert.equal(type,111);
+    assert.ok(hd.lanes.some(([a,b,A,B,k,t])=>k===501 && t===111 &&
+      hypot(x-a,z-b)<.08 && hypot(p.at(-2)-A,p.at(-1)-B)<.08));
+  }
+  entry.connector=[stripeSignature(ch,hd,paths),keys,...paths];
+}
 const platforms=await platformWalks(registry.values(),hdChunk);
 assert.ok(Object.keys(platforms).length>=35,'missing A4 / B3 joins');
 const streets={};
