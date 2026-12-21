@@ -873,6 +873,12 @@ export function triBounds(P, S) {
   return B;
 }
 
+// The grid is populated incrementally. Reuse only the bounds of the
+// current set of triangles. Heights and surface codes remain live.
+function cellBounds(cell) {
+  return cell.bb?.length * 3 === cell.s.length * 4 ? cell.bb : cell.bb = triBounds(cell.p, cell.s);
+}
+
 export const pickY = (b, y, c = Infinity) => {
   if (!(y > -1e8)) return b;
   if (!(b > -1e8) || c >= 1e8) return Mx(b, y);
@@ -1015,7 +1021,7 @@ export class ChunkCollider {
       const pad = wall ? 2.8 : .05;
       for (let ix = Mf((Mn(P[a], P[b], P[c]) - pad) / RCELL), x1 = Mf((Mx(P[a], P[b], P[c]) + pad) / RCELL); ix <= x1; ix++)
         for (let iz = Mf((Mn(P[a + 2], P[b + 2], P[c + 2]) - pad) / RCELL), z1 = Mf((Mx(P[a + 2], P[b + 2], P[c + 2]) + pad) / RCELL); iz <= z1; iz++) {
-          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv:pk.uv, s: [], w: [] }).get(ck);
+          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv: pk.uv, s: [], w: [] }).get(ck);
           if (surf) cl.s.push(a, b, c); else cl.w.push(P[e[0]], P[e[0] + 2], P[e[1]], P[e[1] + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
         }
     }
@@ -1064,7 +1070,7 @@ export class ChunkCollider {
   roadAt(x, z, maxY = Infinity, refY = Infinity) {
     let best = bridgeSurfaceAt(x, z, 1.5, maxY) ?? -Infinity;
     for (const cl of this._rc(x, z)) {
-      const { p, s } = cl, B = cl.bb?.length * 3 === s.length * 4 ? cl.bb : cl.bb = triBounds(p, s);
+      const { p, s } = cl, B = cellBounds(cl);
       for (let i = 0, j = 0; i < s.length; i += 3, j += 4) {
         if (x < B[j] || x > B[j + 1] || z < B[j + 2] || z > B[j + 3]) continue;
         const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
@@ -1087,23 +1093,71 @@ export class ChunkCollider {
     }
     return runs;
   }
-  // A kerb link can touch four cells at a corner. Reuse the loaded
-  // triangles and the same walkable ranges as sidewalkAt.
-  walkCells(x,z,X,Z) {
-    const result=[];
-    for(let i=Mf(Mn(x,X)/RCELL);i<=Mf(Mx(x,X)/RCELL);i++)
-      for(let j=Mf(Mn(z,Z)/RCELL);j<=Mf(Mx(z,Z)/RCELL);j++)
-        for(const cl of this._rc((i+.5)*RCELL,(j+.5)*RCELL)) {
-          cl.walk??=this._walkRuns(cl);
-          if(cl.walk.length)result.push(cl);
+  // A segment must stay on pavement or the zebra part of a pad. The rest
+  // of detail 2 carries stop lines and arrows. Check continuous intervals:
+  // even a short gap can fall between two adjacent footsteps.
+  crossingPaved(a, b, pavementOnly=false) {
+    const [ax,az,ay] = a, [bx,bz,by] = b, dx=bx-ax, dz=bz-az;
+    const x0=Mn(ax,bx), z0=Mn(az,bz), x1=Mx(ax,bx), z1=Mx(az,bz);
+    const spans=[];
+    let lo, hi;
+    // Clip t in [0,1] to base + t*slope >= 0.
+    const clip=(base,slope)=>{
+      if (slope>0) lo=Mx(lo,-base/slope);
+      else if (slope<0) hi=Mn(hi,-base/slope);
+      else if (!(base>=0)) return false;
+      return lo<=hi;
+    };
+    for (let ix=Mf(x0/RCELL); ix<=Mf(x1/RCELL); ix++)
+      for (let iz=Mf(z0/RCELL); iz<=Mf(z1/RCELL); iz++)
+        for (const cell of this._rc(Mx(x0,ix*RCELL),Mx(z0,iz*RCELL))) {
+          const {p,s,uv}=cell, runs=cell.walk ??= this._walkRuns(cell);
+          const B=cellBounds(cell);
+          for (let j=0;j<runs.length;j+=3) {
+            const pad=runs[j+2]===2;
+            if (pad && (pavementOnly || !uv)) continue;
+            for (let i=runs[j],k=i/3*4;i<runs[j+1];i+=3,k+=4) {
+              if (x1<B[k] || x0>B[k+1] || z1<B[k+2] || z0>B[k+3]) continue;
+              const u=s[i],v=s[i+1],w=s[i+2];
+              const ex=p[v]-p[u],ez=p[v+2]-p[u+2],fx=p[w]-p[u],fz=p[w+2]-p[u+2];
+              const det=ex*fz-ez*fx;
+              if (Ma(det)<1e-8) continue;
+              const x=ax-p[u],z=az-p[u+2];
+              const q=(x*fz-z*fx)/det, dq=(dx*fz-dz*fx)/det;
+              const r=(z*ex-x*ez)/det, dr=(dz*ex-dx*ez)/det;
+              // Barycentric weights with a small tolerance at shared edges.
+              lo=0; hi=1;
+              if (!clip(q+1e-4,dq) || !clip(r+1e-4,dr) || !clip(1.0001-q-r,-dq-dr)) continue;
+              const ey=p[v+1]-p[u+1],fy=p[w+1]-p[u+1];
+              const h=p[u+1]+ey*q+fy*r-ay, dh=ey*dq+fy*dr-(by-ay);
+              if (!clip(1.4+h,dh) || !clip(1.4-h,-dh)) continue;
+              if (pad) {
+                const base=uv[u/3*2+1], e=uv[v/3*2+1]-base, f=uv[w/3*2+1]-base;
+                const t=base+q*e+r*f, dt=dq*e+dr*f;
+                if (!clip(t,dt) || !clip(3.6-t,-dt)) continue;
+              }
+              spans.push([lo,hi]);
+            }
+          }
         }
-    return result;
+    spans.sort((a,b)=>a[0]-b[0]);
+    // Adjacent chunks round positions to Float32 independently. Allow
+    // their coordinate precision at a join, capped at one millimetre.
+    const scale=Mx(Ma(ax),Ma(az),Ma(bx),Ma(bz));
+    const seam=Mn(.001,scale*2**-23)/Mx(1,Mh(dx,dz));
+    let end=0;
+    for (const [start,to] of spans) {
+      if (start>end+seam) return false;
+      end=Mx(end,to);
+      if (end>=1) return true;
+    }
+    return false;
   }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;
     if (maxD <= 2) {
       for (const cell of this._rc(x, z)) {
-        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell), B = cell.bb?.length * 3 === s.length * 4 ? cell.bb : cell.bb = triBounds(p, s);
+        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell), B = cellBounds(cell);
         for (let j = 0; j < runs.length; j += 3) {
           if (runs[j + 2] > maxD) continue;
           for (let i = runs[j], q = i / 3 * 4; i < runs[j + 1]; i += 3, q += 4) {
@@ -1129,21 +1183,25 @@ export class ChunkCollider {
   // where no surface agrees, including uncertain shoulder elevations.
   kindAt(x,z,br,level,paint) {
     let k=0, other=0;
-    for(const {p,s,d} of this._rc(x,z))for(let i=0;i<s.length;i+=3) {
-      const y=triHitY(p,s[i],s[i+1],s[i+2],x,z);
-      if(y!==y)continue;
-      const sw=d?.[s[i]/3]===1;
-      if(level!=null && Ma(y-level)>1.4) {
-        if(sw||!other)other=sw?2:1;
-      } else {
-        if (sw) { if (paint) paint.code = -1; return 2; }
-        // Keep a single asphalt profile. Different overlapping roads
-        // make the painted divider ambiguous at this sample.
-        if (paint && d?.[s[i]/3] >= 10) {
-          const code = d[s[i]/3];
-          paint.code = !paint.code || paint.code === code ? code : -1;
+    for (const cell of this._rc(x,z)) {
+      const {p,s,d}=cell, B=cellBounds(cell);
+      for (let i=0,q=0;i<s.length;i+=3,q+=4) {
+        if (x<B[q] || x>B[q+1] || z<B[q+2] || z>B[q+3]) continue;
+        const y=triHitY(p,s[i],s[i+1],s[i+2],x,z);
+        if(y!==y)continue;
+        const sw=d?.[s[i]/3]===1;
+        if(level!=null && Ma(y-level)>1.4) {
+          if(sw||!other)other=sw?2:1;
+        } else {
+          if (sw) { if (paint) paint.code = -1; return 2; }
+          // Keep a single asphalt profile. Different overlapping roads
+          // make the painted divider ambiguous at this sample.
+          if (paint && d?.[s[i]/3] >= 10) {
+            const code = d[s[i]/3];
+            paint.code = !paint.code || paint.code === code ? code : -1;
+          }
+          k=1;
         }
-        k=1;
       }
     }
     return k || other || (br && bridgeSurfaceAt(x,z,1.5)!==null ? 1:0);
@@ -1155,8 +1213,10 @@ export class ChunkCollider {
   // generate a row of trees. Planting can request the underlying lane.
   inTrafficLane(x, z, level, underWalk = false) {
     let road = -Infinity, walk = -Infinity;
-    for (const { p, s, d } of this._rc(x,z)) if (d) {
-      for (let i = 0; i < s.length; i += 3) {
+    for (const cell of this._rc(x,z)) if (cell.d) {
+      const {p,s,d}=cell, B=cellBounds(cell);
+      for (let i=0,q=0;i<s.length;i+=3,q+=4) {
+        if (x<B[q] || x>B[q+1] || z<B[q+2] || z>B[q+3]) continue;
         const a = s[i], detail = d[a/3];
         if (detail < 10 && (underWalk || detail !== 1)) continue;
         const y = triHitY(p,a,s[i+1],s[i+2],x,z);
