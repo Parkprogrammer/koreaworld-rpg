@@ -251,7 +251,7 @@
   "창성향교": ["옛 삼문 주춧돌과 명륜당 앞뜰", "Former gate footings and the court of Myongnyundang Hall"],
   "강계아사 동헌": ["정면의 나무계단과 모서리의 용머리", "Timber steps and dragon heads on the corner brackets"],
   "원산 강원도립극장": ["광장에서 보는 유리벽과 들린 처마", "Glazed entrance and raised eaves facing the square"],
-  "마식령호텔": ["물러서는 발코니와 붉은 박공", "Recessed balconies and red gables"],
+  "마식령호텔": ["붉은 박공 아래로 들어가면 로비 양쪽에 스키 보관대와 방한복이 있다. 계단 두 곳이 위층 회랑으로 이어진다. 실내 배치를 추정했다.", "Under the red gable, look for ski racks and winter coats on opposite sides of the lobby. Both stairs lead to the upper gallery. The interior layout is estimated."],
   "라진려관": ["꺾인 양 날개와 다각형 전망실", "Angled wings and polygonal observation room"],
   "송도원 연못과 산책길": ["물가 산책길과 정자, 물놀이장, 새집", "Shore walks, pavilion, water park and aviary"],
   "명간 쌍계사와 애월루": ["애월루 겹처마와 쌍계사 안뜰, 전각 배치 추정", "Layered eaves at Aewol and temple court, estimated hall layout"],
@@ -446,5 +446,8 @@
   "평양역전백화점": ["회색 타일 아래 진렬창을 따라가자. 두 문 사이로 돌아보는 신발과 화장품은 서로 다른 시기의 전시 사진을 참고한 연출이다. 높이와 실내 배치는 추정했다.", "Follow the grey storefront between two entrances. The shoe stands and cosmetics come from displays photographed in different years. Heights and the interior layout are estimates."],
   "화성거리 붉은 아치 쌍탑살림집": ["낮은 상가를 따라가며 푸른 유리벽 위의 아치 네 개를 올려다보자. 길 건너 팔각살림집과 지붕 모양이 다르다. 이름은 길찾기용이며 높이와 상점 배치는 추정했다.", "Follow the low shops and look up at the four red arches above each glazed tower. Across the road the octagonal towers have round caps. The name is descriptive. Heights and shop locations are estimates."],
   "화성거리 원형지붕 팔각살림집": ["푸른 원무늬가 있는 광장에서 둥근 지붕 두 개가 보인다. 위에서 내려다보면 상가 안쪽에 육각지붕과 짧은 연결통로가 있다. 이름은 길찾기용이며 안뜰과 높이는 추정했다.", "Look up from the blue pavement medallion for two round roofs. From above, look for a green hexagonal roof and two short links inside the shops. The name is descriptive. The court and heights are estimates."],
-  "화성각": ["청록색 합각지붕 아래에서 계단을 올라 22번 식탁의 랭면 그릇을 찾아보자. 가운데 통로가 안뜰로 이어진다. 입구 위치와 실내 배치는 추정했다.", "Climb the steps under the green tiled roof and look for cold noodles on table 22. Follow the central aisle to the courtyard. The entrance and dining room layout are estimates."]
+  "화성각": ["청록색 합각지붕 아래에서 계단을 올라 22번 식탁의 랭면 그릇을 찾아보자. 가운데 통로가 안뜰로 이어진다. 입구 위치와 실내 배치는 추정했다.", "Climb the steps under the green tiled roof and look for cold noodles on table 22. Follow the central aisle to the courtyard. The entrance and dining room layout are estimates."],
+  "마식령스키장": ["표파는곳 앞에서 스키 거치대를 돌아 붉은 바퀴 아래로 들어오는 곤돌라를 보자. 탑승은 할 수 없다.", "Walk past the ski rack at the ticket windows to see the gondolas round the red wheel. The cabins are scenery only."],
+  "대화봉 승강장": ["붉은 난간 옆에 제설기가 있다. 지붕을 씌운 통로를 따라 계단을 내려가면 휴게소 옆문이 나온다. 승강장 이름은 길찾기용이다.", "Look for the snow cannon beside the red rail. Follow the covered steps down to the side door of the lodge. The station name is a map label."],
+  "대화봉 휴게소": ["육각지붕 아래 둥근 매대를 돌아 창가 식탁과 위층 전망 자리를 찾아보자. 건물 이름은 길찾기용이며 실내 배치를 추정했다.", "Walk around the round counter under the hexagonal roof to find the window tables and upper gallery. The name is a map label and the interior is estimated."]
 }

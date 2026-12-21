@@ -162,6 +162,16 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 마식령호텔과 대화봉 / Masikryong and Taehwa Peak
+
+원산시의 '마식령호텔'에서 현관 계단을 오르면 장비 보관대와 두 층 높이의 로비가 보인다. 호텔 남서쪽 '마식령스키장'에는 매표창과 곤돌라가 있다. '대화봉 승강장'을 검색하면 산 위로 이동한다. 주황색 제설기 옆에서 지붕 통로를 따라 내려가면 '대화봉 휴게소' 옆문으로 들어갈 수 있다. 식당 안쪽의 계단은 2층 전망 자리로 이어진다.
+
+In Wonsan, take the steps at Masikryong Hotel to the equipment racks and double height lobby. Southwest of the hotel, Masikryong Ski Resort has ticket windows and a gondola line. Search for Taehwa Peak Station to reach the summit. Follow the covered steps by the orange snow cannon into Taehwa Summit Lodge. The stairs inside lead to the upper gallery.
+
+두 노선은 경관용이다. 이동은 걸어서 하거나 지명을 검색한다. 동작 줄이기를 켜면 곤돌라와 의자가 그 자리에서 멈춘다. 건물 이름 일부는 길찾기용이다. [사진과 추정 범위](NORTH_PHOTOS.md#masikryong)를 참고한다.
+
+The two lifts are scenery. Explore on foot or travel by place search. Reduced motion holds both lifts in place. Some names are map labels. See the [photographs and estimates](NORTH_PHOTOS.md#masikryong).
+
 ### 화성각 / Hwasonggak Restaurant
 
 `화성각` 앞 돌계단 여덟 단을 오르면 현판 너머로 식탁 사이로 곧게 뻗은 통로가 보인다. 통로 오른편과 왼편에 랭면이 놓인 상이 하나씩 있다. 푸른 의자 옆에 22번 팻말과 금속 그릇, 꽃병을 찾아보자. 뒤쪽 문을 나가면 안뜰이다. 하늘에서는 팔각 지붕과 큰 합각지붕의 옆면이 잘 보인다.

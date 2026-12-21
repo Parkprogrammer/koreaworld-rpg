@@ -536,6 +536,8 @@ export function districtPaint(){
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
+    masikryong:{file:'north-masikryong.js',plain:{},panel:{}},
+    masikSki:{file:'north-masik-ski.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
     eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},
@@ -1112,7 +1114,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:(b,rise)=>registerTread(b,d,rise), station,
           shared, ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
-          postWind:paint?.postWind,
+          postWind:paint?.postWind, scenery:paint?.createScenery,
         });
       }).catch(e=>{
         if(d.task===task) {

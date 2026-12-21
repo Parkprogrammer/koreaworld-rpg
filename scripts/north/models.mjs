@@ -87,6 +87,7 @@ import * as fortSites from './forts-relics.mjs';
 import * as showSites from './show-places.mjs';
 import * as hwangSites from './hwang-relics.mjs';
 import * as templeSites from './temple-relics.mjs';
+import * as ski from './masik-lifts.mjs';
 import * as coastSites from './coast-places.mjs';
 import * as haedongSites from './haedong-relics.mjs';
 import * as kwansoSites from './kwanso-relics.mjs';
@@ -253,6 +254,7 @@ const heritage = {
   ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,
   ...museumSites, ...shipSites, ...riverHalls, ...easternStone,
   ...crossingSites,
+  ...ski,
   ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...haedongSites, ...kwansoSites, ...songakSites, ...sanSites, ...kogoSites, ...citySites,
   ...leisure, ...southwest, ...inland, ...easttown,
