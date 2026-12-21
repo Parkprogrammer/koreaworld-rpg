@@ -166,6 +166,7 @@ import * as chongsan from './chongsan.mjs';
 import * as villageHall from './village-hall.mjs';
 import * as sportVillage from './sport-village.mjs';
 import * as chongchunEast from './chongchun-east.mjs';
+import * as courts from './chongchun-courts.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -178,6 +179,7 @@ const heritage = {
   ...villageHall,
   ...sportVillage,
   ...chongchunEast,
+  ...courts,
   ...maternity,
   ...ophthalmic,
   ...chongchun,
