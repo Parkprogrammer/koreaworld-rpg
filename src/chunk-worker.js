@@ -265,21 +265,21 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   const onRoad = (x, z, pad = 0, mc = 7, skp = -2) =>
     gAt(x, z).some(s => (s[8] <= mc || mc===4 && ways[s[7]].entrance) &&
        (skp < -1 || !s[9] && s[7] !== skp) && segDist(x, z, s[0], s[1], s[2], s[3]) < s[4] + pad);
-  const coll = [], veto = [], aroof = [], DQ = [], atCh = a => ch.tx == a[0] && ch.tz == a[1];
-  const key=ch.tx + ',' + ch.tz, aligned = rows => rows?.length == ch.buildings.length ? rows : [];
+  const {buildings} = ch, coll = [], veto = [], aroof = [], DQ = [], atCh = a => ch.tx == a[0] && ch.tz == a[1];
+  const key=ch.tx + ',' + ch.tz, aligned = rows => rows?.length == buildings.length ? rows : [];
   let bIdx = -1;
   // 준공연도 연대,구조(public/data/bldg-era.bin을 메인이 푼 Map, 건물 순서대로 1바이트). 청크 건물 수가 다르면 쓰지 않음(src/building-era.js eraRows와 같은 규칙)
   const ERA = aligned(I.bldgEra?.get(key)), hanok = aligned(TB[19]?.[key]);
   const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
-  if (isNear) for (const { pts: Q, h } of ch.buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
+  if (isNear) for (const { pts: Q, h } of buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
   const ST = PROFILE[6], PG0 = PROFILE[7], TR0 = PROFILE[8];
-  for (const b of ch.buildings) {
+  for (const b of buildings) {
     bIdx++;
     const { h, k, flags, pts: P } = b, isFill = !!(flags & BFLAG_FILL), n = P.length >> 1;
     if (n < 3) continue;
-    if (SM?.pr(key,P) || hanok[bIdx] == 1 && h <= 5.5) { veto.push(bIdx); continue; }
+    if (SM?.pr(key,P,wallB,roadB,isNear && coll) || hanok[bIdx] == 1 && h <= 5.5) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
     // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
