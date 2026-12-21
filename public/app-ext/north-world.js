@@ -571,6 +571,7 @@ export function districtPaint(){
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
     masikryong:{file:'north-masikryong.js',plain:{},panel:{}},
     masikSki:{file:'north-masik-ski.js',plain:{},panel:{}},
+    sinuijuSquare:{file:'north-sinuiju-square.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
     eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},
@@ -812,7 +813,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     for(const job of d.detail.values())job.controller?.abort();
     d.detail.clear();
   }
-  function approach(d,x,z,work) {
+  function approach(d,x,z,details) {
     for(const p of d.sites) {
       // Older atlases have interleaved vertices. A new index name also
       // lets an older tab keep drawing the district silhouette safely.
@@ -837,7 +838,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(!signal.aborted)console.warn(e);
         });
       }
-      if(!job.data)work.push(job.task);
+      if(!job.data)details?.push(job.task);
     }
   }
   let river, panel;
@@ -1113,10 +1114,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
-  function primeCity(x, z, collider) {
+  function primeCity(x, z, collider, landing=false) {
     if (!scene || signal.aborted) return;
     lastX=x;lastZ=z;
-    const work=[];
+    const work=[],details=landing?[]:null;
     const waiting=roadside(x,z,collider);
     if(waiting)work.push(waiting);
     cycleways(x,z,collider);
@@ -1136,7 +1137,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         d.task=null;
         continue;
       }
-      approach(d,x,z,work);
+      approach(d,x,z,details);
       if (d.task){work.push(d.task);continue;}
       const {panel,station,finish,shared}=paintFor(d);
       const task=Promise.all([loadScenery(), capital && file('skyline'),
@@ -1158,6 +1159,14 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         }
       });
       work.push(d.task=task);
+    }
+    if(details?.length){
+      // Wait briefly for the near meshes while the district is loading.
+      // Its base includes collision and stairs. Late art swaps in on update
+      // and leaving the area still cancels the original requests.
+      let timer;
+      const grace=new Promise(done=>{timer=setTimeout(done,800);});
+      work.push(Promise.race([Promise.all(details),grace]).finally(()=>clearTimeout(timer)));
     }
     return Promise.all(work);
   }
@@ -1257,7 +1266,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       await Promise.all([terrainField(k),vectors('m_'+k),vectors('r_'+k)]);
     },
     prime(x,z,collider) {
-      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider,true)]);
     },
     skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
     // A single deck datum for both the mapped road and the railway truss.
