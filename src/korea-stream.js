@@ -640,9 +640,16 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
 
+  // Detail can arrive before the overview. Replay only the masks still
+  // visible when the distant terrain first appears.
+  const earlyMasks = new Set();
   function setTileMasked(tx, tz, masked) {
-    const h = horizon; if (!h) return;
-    const k = tx * 65536 + tz; if (masked === h.mT.has(k)) return;
+    const h = horizon, k = tx * 65536 + tz;
+    if (!h) {
+      if (scene) masked ? earlyMasks.add(k) : earlyMasks.delete(k);
+      return;
+    }
+    if (masked === h.mT.has(k)) return;
     masked ? h.mT.add(k) : h.mT.delete(k);
     const qi = Mf((tx * TERRAIN_TILE_SIZE + 500 - h.x0) / h.cell), qj = Mf((tz * TERRAIN_TILE_SIZE + 500 - h.z0) / h.cell);
     if (qi < 0 || qi >= h.qW || qj < 0 || qj >= h.qH) return;
@@ -718,14 +725,28 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     atlas = at;
     return at;
   });
-  const readyP = Promise.all([
-    fetch(assetUrl(KOREA_OVERVIEW_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
-    loadAtlas(),
-  ]).then(([ovBuf]) => {
-    if (ovBuf) {
-      southern = kov = decodeTerrainOverview(ovBuf);
-      horizon = buildHorizon(kov);
+  const overview = tileFiles(1, async (_, signal) => {
+    const r = await fetch(assetUrl(KOREA_OVERVIEW_URL), { signal });
+    if (!r.ok) throw Error('Missing terrain overview');
+    const buf = await r.arrayBuffer(), grid = decodeTerrainOverview(buf);
+    const { x0, z0, nx, nz, cell } = grid;
+    if (!Number.isFinite(x0 + z0) || nx < 2 || nz < 2 || cell !== 2 * TERRAIN_TILE_SIZE ||
+        buf.byteLength !== 20 + 3 * nx * nz) throw Error('Invalid terrain overview');
+    return grid;
+  });
+  function installOverview(grid) {
+    if (!grid || southern) return;
+    const base = north ? north.merge(grid) : grid;
+    const mesh = buildHorizon(base);
+    southern = grid; kov = base; horizon = mesh;
+    for (const key of earlyMasks) {
+      const tx = Mr(key / 65536);
+      setTileMasked(tx, key - tx * 65536, true);
     }
+    earlyMasks.clear();
+  }
+  const readyP = Promise.all([overview(), loadAtlas()]).then(([grid]) => {
+    installOverview(grid);
     return { kov, atlas };
   });
 
@@ -738,7 +759,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         toXZ, scene, land, lakeMat, loadHeritage:northPart,
         horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg
       }, {
-        southern, buildHorizon, onWorldChange, chC, chI, lakeC, setTileMasked,
+        get southern() { return southern; }, buildHorizon, onWorldChange, chC, chI, lakeC, setTileMasked,
         replace(provider,base,mesh) { north=provider; kov=base; horizon=mesh; }
       })).finally(() => { northPending = null; });
   }
@@ -903,10 +924,21 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   // streamer treats it as a fast tile and builds it again after DEM_RETRY_MS (doubling per miss, up to DEM_RETRY_MAX), clean builds clear it.
   // 404 tiles (cached null: no data there) are not misses.
   const demMiss = new Map(), demCanRead = () => !!urls[1] && typeof createImageBitmap !== 'undefined' && !!getCtx();
-  // Baked DEM patches around named hills (src/dem-patches.js): fetched once, when a tile misses its DEM a second time in a row
-  let dpP = null;
-  const demPatches = () => dpP ||= fetch(assetUrl(DEM_PATCHES_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).then(decodeDemPatches).catch(() => []);
-  const demWait = (tx, tz) => { const m = demMiss.get(`${tx},${tz}`); return !!m && Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1)); };
+  // Share the local hill samples after a second DEM miss. A bad download
+  // can recover on a later retry even when the online DEM is still down.
+  const demPatches = tileFiles(1, async (_, signal) => {
+    const r = await fetch(assetUrl(DEM_PATCHES_URL), { signal });
+    if (!r.ok) throw Error('Missing hill samples');
+    const samples = decodeDemPatches(await r.arrayBuffer());
+    if (!samples.length) throw Error('Incomplete hill samples');
+    return samples;
+  });
+  const demWait = (tx, tz) => {
+    const m = demMiss.get(`${tx},${tz}`);
+    if (!m || (m.overview && southern) || (m.catalogue && atlas)) return false;
+    if (!m.n) return (!m.overview || overview.waiting()) && (!m.catalogue || loadAtlas.waiting());
+    return Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1));
+  };
   const getH16 = (z, mx, my, sig) => cached(demC, demI, `${z}/${mx}/${my}`, async () => {
     try {
       const ctx = getCtx(); if (!ctx || typeof createImageBitmap > 'u' || !urls[1]) return null;
@@ -1008,13 +1040,25 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
 
   async function buildTerrain(tx, tz, sig, fast = false) {
     await readyP;
+    // The catalogue supplies the elevation URL, land cover and hill pads.
+    // A first build without those inputs cannot be a final terrain tile.
+    if (!southern || !atlas) {
+      const [grid] = await Promise.all([
+        !southern && overview(),
+        !atlas && !north?.terrainAt(tx, tz) && loadAtlas(),
+      ]);
+      installOverview(grid);
+    }
+    const key = `${tx},${tz}`, noGrid = !southern;
     const n = 105, cell = 10, halo = 2, x0 = tx * TERRAIN_TILE_SIZE - 20, z0 = tz * TERRAIN_TILE_SIZE - 20, x1 = x0 + 1040, z1 = z0 + 1040, zm = fast ? 12 : 14;
     if (north?.terrainAt(tx, tz)) {
       const owner = north, { heights, cover, lake } = await owner.terrain(tx, tz);
       if (owner !== north) throw new DOMException('Region changed', 'AbortError');
-      lruS(lakeC, `${tx},${tz}`, lake, 128);
+      if (noGrid) demMiss.set(key, { overview: true, n: 0 }); else demMiss.delete(key);
+      lruS(lakeC, key, lake, 128);
       return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
     }
+    const noAtlas = !atlas;
     const land = !fast && hasLandChunk(tx * 2, tz * 2);
     // WorldCover sea fallback (no map tiles: offline, blocked, or a fast tile, which never reads them) and its no-DEM shore easing run on
     // fast tiles too: without them a fast tile drew a lagoon or harbour as paved land 1.7 m up while the full tile drew sea at 0, a grey
@@ -1068,9 +1112,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     };
     const hasL = new Uint8Array(n * n), lcW = new Uint8Array(n * n);
     // a tile that already missed its DEM (blocked network, not one failed request: that usually recovers on the DEM_RETRY_MS rebuild)
-    const missedBefore = demMiss.has(`${tx},${tz}`);
-    { const mk = `${tx},${tz}`, miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
-      if (miss) demMiss.set(mk, { t: Date.now(), n: (demMiss.get(mk)?.n || 0) + 1 }); else demMiss.delete(mk); }
+    const missedBefore = demMiss.get(key)?.n || 0;
+    const miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
+    if (miss || noGrid || noAtlas) demMiss.set(key, {
+      t: Date.now(), n: miss ? missedBefore + 1 : 0, overview: noGrid, catalogue: noAtlas,
+    });
+    else demMiss.delete(key);
     const dMap = new Map(dEnt.filter(([, v]) => v)), heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
     // No DEM sample on a tile that missed before: a baked hill patch where there is one (feathered into the overview at its edge), else the overview
     const pats = missedBefore && dEnt.some(([, v]) => !v) ? await demPatches() : null;
