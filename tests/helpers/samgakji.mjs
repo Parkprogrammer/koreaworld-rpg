@@ -23,3 +23,39 @@ export function checkSamgakji(layers) {
     [-446.14,3544.56,65],[-440.11,3549.08,62],[-438.33,3550.42,62]])
     assert.deepEqual(layers(x,z)[0],[3,blue],'measured paint at '+[x,z]);
 }
+
+export function checkStationEdges(p,layers,roadAt) {
+  // 506 solids end at the stop, 503 dashed geometry begins farther
+  // upstream. Check the shader mask too, not only the overlay triangles.
+  for(const [x,z,code] of [[-483.92,3591.22,3],[-486.32,3589.42,3],[-477.43,3582.35,3],
+    [-479.82,3580.55,3],[-449.21,3538.51,4],[-446.78,3540.33,4]])
+    assert.deepEqual(layers(x,z)[0],[code,62],'surveyed north divider at '+[x,z]);
+  for(const s of [-11,-6.7])for(const t of [25.5,26.3,29,70]) {
+    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
+    const hit=roadAt(x,z);
+    for(const i of [hit.face.a,hit.face.b,hit.face.c]) {
+      const mask=hit.mask(i);
+      assert.ok((mask>>8&255)>=128 && (mask>>16)>=64,'suppress inferred divider at '+[x,z]);
+    }
+  }
+  // Former inside shoulders end in the B3 524 box. Sample both
+  // interpolated shader masks at the 52 cm inset and keep both kerbs.
+  for(const [t,s] of [[20.5,-3.56],[24,-3.67],[20.5,8.4],[25.5,8.39],[22,-13.77],[22,16.75]]) {
+    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
+    const {face,barycoord:w,style,width,code}=roadAt(x,z);
+    const blend=fn=>w.x*fn(face.a)+w.y*fn(face.b)+w.z*fn(face.c);
+    const inner=Math.abs(s)<10,hw=Math.floor(style/16)*.1;
+    assert.ok(Math.abs(blend(i=>width(i)*5)-(inner?-1:1)*(hw-.52))<.06);
+    assert.equal(blend(i=>code(i)>>7&1)>=.5,inner,'shoulder mask at '+[x,z]);
+  }
+}
+
+// Probe the final mesh as well as the pedestrian graph. A retired walk
+// must not be left painted on the road and its neighbour must survive.
+export function checkStationCrossings(layers) {
+  for (const pair of [[-484.81,3610.31],[-473.43,3609.75]]) {
+    const stack=layers(...pair);
+    assert.ok(stack[0]?.[0]>=10 && stack.every(([code])=>code!==2),'clear junction centre at '+pair);
+  }
+  assert.equal(layers(-522.97,3580.69)[0]?.[0],2,'keep the nearby side road crossing');
+}

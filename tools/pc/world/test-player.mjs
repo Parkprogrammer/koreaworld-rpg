@@ -80,6 +80,12 @@ async function visit({place,vehicle,weather,index,capture}) {
     assert.equal(play.st.mode,'walk');
     assert.equal(play.frame().player.thrust,0);
     await game.release();
+    if (place==='campus') {
+      assert.equal(play.ground.ready(0,0),false);
+      play.flyTo(0,0);
+      await play.step(1);
+      assert.ok(play.autoFly.on && play.st.mode==='fly');
+    }
     assert.ok(play.ground.chunks.size<=9 && play.ground.tiles.size<=4);
     assert.ok(!globalThis.document && !globalThis.window);
     return {place,vehicle,weather,tile:first.tile,walk,distance};

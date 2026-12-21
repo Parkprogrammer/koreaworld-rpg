@@ -1,7 +1,7 @@
 // Exercise the asset compiler and the near mesh together. The shader's
 // longitudinal distance is 5 * uv.y, including any asphalt end overhang.
 import assert from 'node:assert/strict';
-import { checkSamgakji } from './helpers/samgakji.mjs';
+import { checkSamgakji,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
@@ -1071,6 +1071,29 @@ for(const [tx,tz,x,z,probes] of [
       [r.detail[a],Math.round(100*r.col[3*a+2])]);
   }
   checkSamgakji(layers);
+  checkStationCrossings(layers);
+  // B3 524 and the municipal 014 box agree. No pedestrian graph
+  // edge should terminate in the middle of either traffic stream.
+  const phantom=({x,z})=>Math.hypot(x+484.81,z-3610.31)<.2 || Math.hypot(x+473.43,z-3609.75)<.2;
+  const walks=roads.flatMap(liveWalks);
+  assert.ok(!walks.some(phantom));
+  assert.ok(walks.some(q=>Math.hypot(q.x+522.97,q.z-3580.69)<.2),'keep adjacent side-road crossing');
+  // A missing city edge must not retire the estimate. A short SXWK
+  // record inside the box is never an automatically generated pad.
+  const east=await hdChunk({tx:-1,tz});
+  const city=east.city.filter(([x,z,,,k])=>k!==14 || Math.hypot(x+465.56,z-3611.97)>3);
+  assert.equal(east.city.length-city.length,1);
+  assert.equal(liveWalks(await build(-1,tz,{hd:{...east,city}})).filter(phantom).length,2);
+  const xw=new Float32Array([-483.44,3611.48,-.763,-.64638,3.6,4]);
+  assert.equal(liveWalks(await build(-1,tz,{xw})).filter(phantom).length,1);
+  checkStationEdges(p,layers,(x,z)=>{
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    const road=roads[1],hit=ray.intersectObject(meshes[1]).find(q=>road.detail[q.face.a]>=10);
+    assert.ok(hit);
+    const {face,barycoord}=hit;
+    return {face,barycoord,style:road.detail[face.a],width:i=>road.uv[2*i],
+      mask:i=>road.col[3*i+2]|0,code:i=>Math.floor(Math.max(0,-4*road.col[3*i]))};
+  });
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
 }
 // Saemunan-ro between the museum platform and the Salvation Army.
