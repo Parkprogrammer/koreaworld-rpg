@@ -129,7 +129,8 @@ const toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
     const partial = await read();
     assert.ok(!partial.missing.buildings && partial.missing.roads);
     assert.equal(await read(), partial);
-    assert.ok(decodeChunk(partial.raw).buildings.length > 0);
+    const early = decodeChunk(partial.raw).buildings;
+    assert.ok(early.some(b => b.hEst) && early.some(b => !b.hEst), 'the source contains both height flags');
     now += 5999;
     assert.equal(await read(), partial, 'the second backoff also covers repeated chunk reads');
     assert.equal(await kr.recovered(partial.missing), false);
@@ -142,6 +143,7 @@ const toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
     assert.deepEqual([catalogues, sites, streets], [2, 2, 3]);
     const fresh = await create().buildChunk(7, 384);
     assert.deepEqual(final.raw, fresh.raw);
+    assert.ok(decodeChunk(final.raw).buildings.some(b => b.hEst), 'road recovery preserves height estimates');
     assert.deepEqual(final.signs, fresh.signs);
     assert.deepEqual(final.reach, fresh.reach);
 
