@@ -835,5 +835,45 @@ try {
     t.cancel();
   }
   console.log('[PASS] walk between platforms and return with one ticket',sites);
+  let intercityTrips=0;
+  assert.equal(system.rail.stations.length,63);
+  for(const s of system.rail.stations) {
+    if(sample && !['서울','수서','영등포','천안아산','부산'].includes(s.name)) continue;
+    now=20000;
+    const {exitX:x,exitZ:z,exitYaw:a}=s;
+    st.pos.set(x-2.48*Math.sin(a),0,z-2.48*Math.cos(a));
+    velVec.set(2*Math.sin(a),0,2*Math.cos(a));
+    system.refreshHeights(st.pos);
+    system.update(.05,st.pos);
+    assert.equal(st.metro?.station.id,s.id,s.name);
+    const t=st.metro;
+    assert.equal(t.path.branches.length,s.lines.length-1,s.name);
+    const count=entries;
+    if(s.name==='서울') {
+      const branch=t.path.branches.find(p=>p.id==='M1');
+      approachGate();
+      await tick();
+      forward(Math.round((branch.z-t.z)*4));
+      for(let j=0;j<36 && !t.cross;j++) t.step(.05,[0,-branch.side,true]);
+      assert.equal(t.cross?.p,branch);
+      forward(Math.ceil(t.cross.link.length*4)+1);
+      assert.equal(t.line.id,'M1');
+      // Walk from the side entrance onto the centre door axis.
+      st.camYaw=t.yaw+Math.PI;
+      for(let j=0;j<70 && Math.abs(t.x)>.13;j++) t.step(.05,[0,Math.sign(t.x),true]);
+    }
+    await board();
+    assert.ok(t.run.id.startsWith('ic'));
+    assert.equal(t.run.platforms[t.dock].openAir,!s.underground);
+    const track=t.run.tracks[t.dock];
+    assert.equal(track.sample(track.duration/2).speed,(t.line.id==='M1'?150:300)/3.6);
+    travel(t);
+    assert.equal(t.ride.index,t.dock+1);
+    walkOff(t);
+    await exitStation();
+    assert.equal(entries,count+1);
+    intercityTrips++;
+  }
+  console.log('[PASS] intercity entrance, platform, boarding, ride and exit',intercityTrips);
   console.log('[PASS]',tested,'stairs,',rides,'station trips, walk-off, exit fare, transfer, terminal and 30 laps');
 } finally { Date.now=clock; system.dispose(); }

@@ -456,7 +456,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   const crowd=createCrowd(train,platformRoom,edge,y);
   function interior(destination,detail,hour,age,closed,run,index) {
     coach.update(destination,detail,run,index);
-    screen.route(run,index);
+    screen?.route(run,index);
     crowd.update(hour,age,closed,run,index);
   }
   // End walls are generated for the actual interchange. Leave a clear
@@ -599,11 +599,11 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       lastDeck=p;
       // Gangbyeon has waist-high gates. Keep the full screen elsewhere.
       const low=p.openAir && p.name==='강변';
-      if(!screen || screen.low!==low) {
+      if(!line.brand && (!screen || screen.low!==low)) {
         screen?.dispose();
         screen=buildScreen(T,platformRoom,mesh,glass,line,y,edge,low);
       }
-      screen.route(run,index);
+      screen?.route(run,index);
       furniture.position.x=p.island?4.8:0;
       hydrant.visible=!p.island;
       architecture.dock(run.order[index],p);
@@ -619,9 +619,9 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       platformRoom.rotation.y=v.yaw;
     },
     update(open, pose, message, canBoard, stop) {
-      screen.move(open,canBoard);
+      screen?.move(open,canBoard);
       const current=stop.labelName;
-      board.paint(current+'역',message);
+      board.paint(line.brand?line.name:current+'역',message);
       if (lastStop!==stop) {
         const number=stop===station ? exitNumber : stop.exits?.[0]?.[3] || 1;
         exitBox.paint(number);

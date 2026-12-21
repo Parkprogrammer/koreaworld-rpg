@@ -75,7 +75,12 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
     previous={main,sub,line,code};
     const col=line?.color || grey;
     c.clearRect(0,0,W,H);
-    if(kind==='neighbours') {
+    if(kind==='rail-entry') {
+      frame(col);
+      text(main,.325,.507,.55,.624,paper,800);
+      box(.615,.184,.005,.632,paper);
+      text(sub,.797,.501,.33,.35,paper);
+    } else if(kind==='neighbours') {
       // Looking from the platform, positive track X runs to the left.
       box(0,0,1,1,'#e2e7e6');
       function neighbour(stop,x) {
