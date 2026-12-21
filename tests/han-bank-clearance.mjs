@@ -221,6 +221,41 @@ for (const side of [-1,1]) {
   console.log('Hangang main deck',side,n,'samples, peak step',step.toFixed(2),'m');
 }
 
+// Hangang south. Station and signed offset from the bent deck axis, metres.
+// NGII A2 via V-World WFS (KOGL Type 1), both outer lanes, the inner
+// northbound approach and the turning lane across the mouth of the bridge.
+for (const [lane,path] of [
+  ['A223AC719055/064', [[6,-17.08],[-4,-17.49],[-12,-18.14],[-20,-18.89]]],
+  ['A223AC719057', [[-20,16.2],[-12,17.43],[0,18.85],[6,19.25]]],
+  ['A223AC719059', [[-20,5.3],[-4,7.84],[0,8.5],[6,9.31]]],
+  ['A223AC719060', [[-20,-18.39],[-8,-5.5],[-3,-.1],[0,3.24],[6,7.92]]]
+]) {
+  let last, underpass=false;
+  for (let i=1;i<path.length;i++) {
+    const [a,u]=path[i-1], [b,v]=path[i], n=Math.ceil(Math.hypot(b-a,v-u)*4);
+    for (let j=1;j<=n;j++) {
+      const s=a+(b-a)*j/n, p=at(s,nodeulOffset(s)+u+(v-u)*j/n);
+      const ground=heightAt(p.x,p.z), base=last ?? bridgeSurfaceAt(p.x,p.z,0) ?? ground;
+      const y=pickY(ground,coll.roadAt(p.x,p.z,base+2.8,base),base);
+      const msg=lane+' at '+s+' m, '+base+' to '+y;
+      if (last!=null) assert.ok(Math.abs(y-last)<.06,msg);
+      assert.ok(!coll.push({...p},1.7,y+.6),msg);
+      if (Math.abs(s+11)<.25) {
+        const ceil=coll.roadCeilAt(p.x,p.z,y+.15,y+10);
+        const over=coll.roadAt(p.x,p.z,28,25);
+        assert.ok(Number.isFinite(ceil) && ceil-y>4.5 && over>ceil && over<26,msg);
+        underpass=true;
+      }
+      last=y;
+    }
+  }
+  assert.ok(underpass,lane);
+}
+{
+  const p=at(6,nodeulOffset(6));
+  assert.ok(coll.push({...p},1.7,bridgeSurfaceAt(p.x,p.z,0)+.6),'median beyond junction');
+}
+
 // The owner of the road can lie beyond the usual 40 m collision reach.
 // Load the same neighbouring DEM pages as the renderer. Exercise the two
 // through directions and remove the owner while the adjacent road remains.

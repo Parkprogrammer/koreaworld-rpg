@@ -102,9 +102,10 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings, wallPaint, platforms, below;
+  let forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    nodeul=ch.tx===-4 && ch.tz===11 ? [] : null;
     below=null;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
@@ -172,8 +173,10 @@ export function mk(I, b, h) {
   // Sidewalk views are taken by the worker after this step.
   f.r = (i,n,y) => {
     if (typeof y==='number' && y<.15 && n>1) ranges.push(i,i+n,y);
+    else if (nodeul && typeof y!=='number') nodeul.push([i,i+n]);
   };
   f.hd = (road, hd, transfers,tiles,flip) => {
+    if(nodeul && road)nodeulPaint(road,nodeul);
     if (!road || !hd && !paint && !umyeonNorth && !crossings && !ranges.length) {
       paint=forks=null;
       return;
@@ -341,6 +344,29 @@ function nodeulStation([x,z]) {
   return s+(west-s)*min(1,max(0,(-s-32)/40));
 }
 const nodeulJoint = ([x,z]) => abs(x+1985)<4 && abs(z-5832)<4;
+const nodeulSpan = (a,b) => nodeulJoint(a) && abs(b[0]+1712)<=12 && abs(b[1]-6003)<=2;
+
+// NGII B2 via V-World WFS (KOGL Type 1), B223AD681047/051 and
+// B223AD681447/449. Overlapping 11 m decks need the same paint at
+// each world point. Keep the two one-way road surfaces and traffic.
+function nodeulPaint({pos,uv,col,detail},rows) {
+  const centre=i=>[(pos[3*i]+pos[3*i+3])*.5,(pos[3*i+2]+pos[3*i+5])*.5];
+  const spans=rows.filter(([i,j])=>{
+    if(detail[i]!==889 || detail[j-1]!==889)return false;
+    const a=centre(i),b=centre(j-2);
+    return nodeulSpan(a,b) || nodeulSpan(b,a);
+  });
+  if(spans.length!==2)return;
+  // The shared two-way material uses two lanes on each side and the
+  // standard double yellow centre. Keep the deck flag for the HD paint pass.
+  for(const [i,j] of spans)for(let k=i;k<j;k++) {
+    const x=pos[3*k]+1929,z=pos[3*k+2]-5868;
+    uv[2*k]=(.843*z-.538*x-.22)*.2;
+    uv[2*k+1]=(.843*x+.538*z)*.2;
+    detail[k]=77*16+8+2/32;
+    col[3*k]=-col[3*k]-5/4; // SOLID for both divider slots
+  }
+}
 function nodeulApproach(P,Y) {
   // Rejoin the western end over the full remaining run. A 24 m blend to a
   // newly raised span makes a dip just before the two directions overlap.
@@ -588,7 +614,7 @@ function localOverpass(P, Y, r, crossing) {
   // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
   // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
   // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
-  if (!nodeulJoint(P[a]) || abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
+  if (!nodeulSpan(P[a],P[b])) return;
   const [x,z] = P[a], [ux,uz,len] = dir(P[a], P[b]);
   for (let i = 0; i < Y.length; i++) {
     if (i===b) continue;

@@ -105,7 +105,11 @@ function unpackProfile(a, bi) {
   // the two terrain joins and the Nodeul turns and footbridge at d.D.
   if (bi===11) {
     const d=decks[0];
-    d.grade = [[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
+    // Carry the southbound outer lane down the existing 8 m apron at 7%.
+    // Keep the crossing open until the left turn clears the divider.
+    d.apron = [d.sA-8,d.yA-.56];
+    d.junctionEnd = 5;
+    d.grade = [d.apron,[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
       [200,19.45],[300,19.35],[330,19.08],[393,17.81],[416,d.D],[550,d.D],
       [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],
       [1025,19.05],[1040,18.2],[d.sB,d.yB]];
@@ -167,7 +171,7 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
   forDecks(x, z, 0, (_, d, s, sl, lat) => {
     // 잠실 측도는 북단 램프만 자동 경로에 들어오면 남쪽으로 연결되지 않는다.
     if (routing && d.manual) return;
-    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
+    if (s >= (d.apron?.[0] ?? d.sA)-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
       const y = deckYAt(d, s, sl);
       if (y <= maxY && (best === null || y > best)) best = y;
     }
@@ -179,7 +183,7 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
 export function bridgeCeilAt(x, z, y0, y1) {
   let best = Infinity;
   forDecks(x, z, 0, (_, d, s, sl, lat) => {
-    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
+    if (s >= (d.apron?.[0] ?? d.sA)-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
       const top = deckYAt(d, s, sl), bot = top - d.t;
       if (y0 < top - 0.35 && y1 > bot && bot < best) best = bot;
     }
@@ -200,7 +204,7 @@ export function pushBridgeWalls(p, r, y, hitOut) {
       const dl = (out ? hw + r + 0.01 : hw - r - 0.01) - lat, dir = sg * (out ? 1 : -1);
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * dir; hit.nz = b.nz * dir; hit.b = d;
-    } else if (d.med && !inTurnGap(b,s) && y >= top - 0.15 && y <= top + 0.95 && lat < 0.28 + r) {
+    } else if (d.med && s >= (d.junctionEnd ?? d.sA) && !inTurnGap(b,s) && y >= top - 0.15 && y <= top + 0.95 && lat < 0.28 + r) {
       const dl = 0.29 + r - lat;
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * sg; hit.nz = b.nz * sg; hit.b = d;
