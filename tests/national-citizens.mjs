@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { earns } from '../public/lib/kr-occupation.js';
 import { hashString } from '../public/npc/core.js';
 import { regionalize } from '../public/npc/regional-citizen.js';
-import { FARM_J } from '../public/npc/work-day.js';
+import { FARM_J, varyDay } from '../public/npc/work-day.js';
 import { createDirectory, matches } from '../public/npc/national-citizens.js';
 const get = f => JSON.parse(fs.readFileSync('public/data/npc/' + f + '.json'));
 const areas = get('citizen-areas'), tables = get('ko-personas-tables');
@@ -38,7 +38,8 @@ for (const area of d.regions) {
     assert.ok(n.persona.includes(n.occupation));
     if (n.nationality && employed) {
       const base = roster.citizens.find(c => c.uuid === n.base);
-      const street = regionalize(base, { sido: area.sido, sigungu: area.district, ...n.anchors.home }, [], {}, hashString, []);
+      const planW = varyDay(routines.plans[base.uuid], { ...base, anchors: { ...base.anchors } });
+      const street = regionalize({ ...base, planW }, { sido: area.sido, sigungu: area.district, ...n.anchors.home }, [], {}, hashString, []);
       assert.equal(n.occupation, street.occupation, 'the directory keeps the occupation of a working foreign resident');
       foreignWorkers++;
     }

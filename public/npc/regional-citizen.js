@@ -7,7 +7,7 @@ import { TERMINALS } from '../traffic-ext/terminals.js';
 import { OLD_SIDO, KID_SIDO } from './region-ages.js';
 import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
 import { earns } from '../lib/kr-occupation.js';
-import { varyDay, restWorks, FARM_J } from './work-day.js';
+import { varyDay, restWorks, FARM_J, startOf } from './work-day.js';
 import { shortCommute, commuteK, commuteMode, modeCommute } from './commute-time.js';
 export const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍', '전', '고', '문', '양', '배'];
 // 이름은 사람 이름이라 영어 화면에서 i18n.js 가 로마자로 읽음(서울 시민 이름처럼 사전에 넣지 않음): 그래서 사전 뽑기(i18n-extract)가 건너뛰는 객체 키로 둠
@@ -89,12 +89,14 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const shelter = sp ? { lat: sp.lat, lon: sp.lon, label: placeName(sp.name) } : { ...around(reg, h >>> 8, 0.2, 0.8), label: `${gu} 버스 정류장` };
   const out = { ...n };
   let farmW = null;
-  if (n.family_type) out.family_type = regionAlone(n.family_type, reg.sido, n.age, ((h >>> 23) % 997) / 997); /* 1인 가구 비율(시도) */
+  if (n.family_type) out.family_type = regionAlone(n.family_type, reg.sido, n.age, h / 2 ** 32); /* 1인 가구 비율(시도) */
   regionMarital(n, out, reg.sido, ((hash(`ms|${reg.sido}|${n.uuid}`) >>> 0) % 997) / 997); /* 혼인 상태(시도 미혼율) */
   if (n.housing_type) out.housing_type = regionHouse(n.housing_type, reg.sido, ((h >>> 3) % 997) / 997, ((h >>> 17) % 991) / 991);
   // 농부가 된 시민은 평일 일과도 농부 출근 시각(work-day farm 6~7시)으로 다시 옮긴다(이미 옮긴 일과를 새 시작 시각으로 밀기). 쉬는 날 일과는 그대로.
   //   밤, 저녁 근무 일과(첫 행부터 일하거나 14시 넘어 시작)인 시민은 농부로 바꾸지 않는다
-  const wk = Array.isArray(n.planW) ? n.planW.findIndex(r => r[2] === 'work_focus') : -1, dayJob = !Array.isArray(n.planW) || wk > 0 && n.planW[wk][0] < 14;
+  const wk = Array.isArray(n.planW) ? n.planW.findIndex(r => r[2] === 'work_focus') : -1;
+  // 명부는 아직 일과가 없어서 원래 직업의 야간 근무 여부를 먼저 본다.
+  const dayJob = Array.isArray(n.planW) ? wk > 0 && n.planW[wk][0] < 14 : startOf(n) >= 0;
   // 전국 명부는 이미 시도별 직업을 뽑았다. 일하는 외국인 주민은 거리와 같은 직업을 쓴다.
   if (directoryJob && !(nat && earns(n))) out.occupation = directoryJob;
   else if (earns(n) && dayJob && ((h >>> 11) % 1000) / 1000 < farmShare(reg.sido, n.age)) out.occupation = FARM_OCC;
@@ -182,7 +184,9 @@ export function unwedYoung(sido) {
 export function regionMarital(n, out, sido, u) {
   const ms = n.marital_status; if (!ms) return out;
   if (out.family_type !== n.family_type) {
-    if (/^배우자/.test(out.family_type) && ms !== '배우자있음') out.marital_status = '배우자있음';
+    // 1인 가구 비율을 맞추려고 사별, 이혼한 사람에게 새 배우자를 만들지 않는다.
+    if (/^배우자/.test(out.family_type) && /^(사별|이혼)$/.test(ms)) out.family_type = n.family_type;
+    else if (/^배우자/.test(out.family_type) && ms !== '배우자있음') out.marital_status = '배우자있음';
     else if (/^혼자/.test(out.family_type) && /^배우자/.test(n.family_type)) out.marital_status = '사별';
     return out;
   }
