@@ -126,6 +126,17 @@ const zebra=[0,0,0,1,7,1.2];
     assert.deepEqual(road,original,'a rejected trace must leave no lane mask or partial stripe');
   }
 }
+// A stop may end against a median. Preserve the 501 across its tip,
+// but an interior stop crossing, a zebra and a white divider still cut.
+{
+  const m=mesh({}),end=m.detail.length;
+  const paths=[[111,1,-9,1,9],[211,-1,-9,-1,9]];
+  applyHdPaint(m,{undivided:{start:0,end,paths},
+    stops:[[1.03,-5,6,-5],[-6,0,6,0],[-1,5,6,5]]});
+  for(const z of [-5.23,-4.77])assert.ok(sample(m,1,z,d=>d===3).ink<.1,'continuous yellow at bar tip');
+  for(const [x,z] of [[1,.31],[-1,4.69]])
+    assert.equal(sample(m,x,z,d=>d===3),undefined,'ordinary stop margin');
+}
 // 534 is painted beside its matching pedestrian polygon. It must not
 // create a second pedestrian axis, cover a stop or bridge a missing lane.
 {
@@ -610,6 +621,14 @@ async function near(tx,tz,override,buffer,xw) {
   assert.ok(Math.abs(shortWalk.ux)>.98 && Math.abs(shortWalk.w-1.7)<.01);
   assert.equal(routes(block,1871,232,8).length,2,'next B3 pair preserved');
   const rawEast=await hdChunk({tx:3,tz:0});
+  assertPainted(block,STATIONS['3,0'].through.paths,'east of Jung-gu Office',0);
+  const yellow=(m,x,z)=>Math.abs(sample(m,x,z,d=>d===3)?.ink-.03)<.01;
+  // This used to break once at the 530 tip and again at the alley
+  // where road 134 becomes the 3.2 m wider road 135.
+  for(const x of [1821.45,1821.8,1844.8,1845.05,1845.3])
+    assert.ok(yellow(block,x,233.98+(1849.34-x)*.074),'Jung-gu 501 at '+x);
+  const withoutEast=await near(3,0,{...rawEast,lanes:rawEast.lanes.filter(p=>p[4]!==501)});
+  assert.ok(!yellow(withoutEast,1844.8,234.32) && sample(withoutEast,1844.8,234.32).clearance<0);
   const older=alley(await near(3,0,{...rawEast,stops:rawEast.stops.slice(1)}));
   assert.ok(older.some(p=>Math.hypot(p.x-1837.2,p.z-234.7)<.1 && Math.abs(p.uz)>.99),
     'unverified approach keeps its estimated crossing');
@@ -620,6 +639,30 @@ async function near(tx,tz,override,buffer,xw) {
   const palace=await near(-1,-3),south=await near(-1,-2);
   const sxwk=Float32Array.from([-668.4,-1068.774,-1,-.014,6.2,1]);
   const sajik=await near(-2,-3,null,null,sxwk);
+  const traces=STATIONS['-2,-3'].through.paths;
+  assertPainted(sajik,traces,'Sajik-ro',0);
+  // Probe both sides of each change in width, the stop ends and the
+  // full taper. Leave the designated U-turn window open between them.
+  for(const [i,xs] of [[0,[-754.6,-732.6,-727,-711,-680,-671,-646.2,-605,-556]],
+    [1,[-755,-727,-711,-680,-671,-646.2,-605,-556]],
+    [2,[-517,-509,-501.5,-499]],[3,[-517,-509,-501.6,-501.25,-499]]]) {
+    const p=traces[i];
+    for(const x of xs) {
+      const j=p.findIndex((u,j)=>j>=3 && j%2 && (x-p[j-2])*(x-u)<=0);
+      assert.ok(j>1);
+      const z=p[j-1]+(x-p[j-2])*(p[j+1]-p[j-1])/(p[j]-p[j-2]);
+      const layers=[];
+      sample(sajik,x,z,()=>true,layers);
+      assert.ok(layers.some(t=>t.code===3 && t.ink<.1),'Sajik-ro 501 at '+[x,z]);
+    }
+  }
+  assert.ok(sample(sajik,-501.95,-1041.6,d=>d===3)?.ink>.6,'keep the west stop bar');
+  assert.ok(sample(palace,-494,-1067,d=>d===1),'measured refuge between both walks');
+  const opening=traces[4];
+  for(let i=3;i<opening.length;i+=2) {
+    const x=(opening[i-2]+opening[i])/2,z=(opening[i-1]+opening[i+1])/2;
+    assert.ok(sample(sajik,x,z,d=>d===4)?.ink>.6 && !yellow(sajik,x,z),'white 502 at '+x);
+  }
   const seams=[palace,south,sajik].flatMap(m=>routes(m,-470,-1046,95));
   for(const [x,z,w] of [[-494.5,-1047.2,14],[-490.3,-1047.2,14.1],
     [-386.2,-1032.4,13.9],[-390.5,-1031.8,14.5],
@@ -719,8 +762,8 @@ async function near(tx,tz,override,buffer,xw) {
 }
 // Yellow and white stripes must both survive on the two asymmetric
 // approaches. Check the real B2 coordinates in the rendered triangles.
-function assertPainted(road,rows,name) {
-  for(const [type,...xy] of rows.slice(2)) {
+function assertPainted(road,rows,name,offset=2) {
+  for(const [type,...xy] of rows.slice(offset)) {
     let hits=0;
     for(let i=2;i<xy.length;i+=2) {
       const x=(xy[i]+xy[i-2])*.5,z=(xy[i+1]+xy[i-1])*.5;
