@@ -6,6 +6,7 @@ import { closeSync,constants,fstatSync,lstatSync,openSync,readdirSync,readSync }
 import { join } from 'node:path';
 import { runtimeFiles } from './runtime-index.mjs';
 import { resolveSites } from './world/landmark-rows.mjs';
+import { heroImages,headerEnd } from './hero-images.mjs';
 
 const roots=['public','src','data'],entries=['world.json','index.html'];
 const part=s=>s==='.well-known'||(!s.startsWith('.')&&/^[\p{L}\p{M}\p{N} _.,+@&!()-]+$/u.test(s));
@@ -34,19 +35,22 @@ export function assetPath(origin,address) {
 }
 
 const geography=['public/data/landmarks-meta.json','public/data/world-static.json','public/chunks/manifest.json'];
-function fingerprint(path,temp,chunks) {
+function fingerprint(path,temp,chunks,hero) {
   const hash=createHash('sha256'),fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));
   try {
     const before=fstatSync(fd);
     if (!before.isFile()) throw Error('Expected a regular input');
-    let size=0,n;
+    let size=0,n,end=Infinity;
     while ((n=readSync(fd,temp,0,temp.length,null))) {
       hash.update(temp.subarray(0,n));
-      size+=n;
-      if (chunks) {
-        if (size>64*1024*1024) throw Error('Unexpected landmark metadata size');
-        chunks.push(Buffer.from(temp.subarray(0,n)));
+      // Capture only the JSON header, even when it spans several reads.
+      if (hero && !size) end=headerEnd(temp.subarray(0,n),before.size);
+      if (chunks && size<end) {
+        const take=Math.min(end-size,n);
+        if (size+take>64*1024*1024) throw Error('Unexpected landmark metadata size');
+        chunks.push(Buffer.from(temp.subarray(0,take)));
       }
+      size+=n;
     }
     const after=fstatSync(fd);
     if (size!==before.size || size!==after.size || before.ctimeMs!==after.ctimeMs)
@@ -56,7 +60,7 @@ function fingerprint(path,temp,chunks) {
 }
 
 export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFiles(root))) {
-  const metadata=new Map();
+  const metadata=new Map(),images=new Map();
   const rows=[],scripts=new Set(),temp=Buffer.allocUnsafe(512*1024);
   const total={files:0,bytes:0,observed:0,offline:0};
   function visit(file) {
@@ -74,9 +78,14 @@ export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFil
     if (script.test(file)) {scripts.add(file);return;}
     if (!s.isFile() || !inputPath(file)) throw Error('Unexpected game input '+file);
     // Derive site records from exactly the bytes that were hashed.
-    const chunks=geography.includes(file)?[]:undefined;
-    const row={file,...fingerprint(path,temp,chunks)};
-    if (chunks) metadata.set(file,Buffer.concat(chunks));
+    const hero=file.startsWith('public/models/heroes/') && file.endsWith('.glb');
+    const chunks=hero || geography.includes(file)?[]:undefined;
+    const row={file,...fingerprint(path,temp,chunks,hero)};
+    if (hero) {
+      const json=JSON.parse(Buffer.concat(chunks).subarray(20));
+      const refs=heroImages.filter(uri=>json.images?.some(image=>image.uri===uri));
+      if (refs.length) images.set(file.slice(7,-4),refs);
+    } else if (chunks) metadata.set(file,Buffer.concat(chunks));
     total.bytes+=row.size;
     total.files++;
     if (offline.has(file)) {row.offline=true;total.offline++;}
@@ -96,9 +105,19 @@ export function assets(root,loaded=new Set(),activity,offline=new Set(runtimeFil
     row.requestedBy=row.requestedBy.filter(caller=>scripts.has(caller));
   const report={format:1,total,rows};
   if (metadata.size===geography.length) {
-    const [meta,world,{origin}]=geography.map(f=>JSON.parse(metadata.get(f)));
+    const [meta,world,{origin,terrain}]=geography.map(f=>JSON.parse(metadata.get(f)));
+    // Live ground can change with no edit to the model or source datum.
+    // Fixed walls and floating objects never use a terrain sample.
+    const local=new Set(terrain?.tiles);
+    const ground=row=>{
+      if (row.fixed || !terrain) return;
+      const [dx=0,dz=0]=row.groundOffset??[];
+      const x=Math.floor((row.x+dx)/terrain.tileSize),z=Math.floor((row.z+dz)/terrain.tileSize);
+      if (local.has(x+','+z)) return 'public/'+terrain.template.replace('{tx}',x).replace('{tz}',z);
+    };
     report.sites=resolveSites(meta,world,origin).map(({site,row})=>({
-      id:row.id,asset:row.asset,tile:row.tile,
+      id:row.id,asset:row.asset,tile:row.tile,ground:ground(row),
+      ...(images.has(row.asset)?{images:images.get(row.asset)}:{}),
       sha256:createHash('sha256').update(JSON.stringify([site,row])).digest('hex')
     }));
   }
@@ -114,6 +133,8 @@ function sites(data) {
   for (const row of data.sites) {
     if (typeof row?.id!=='string' || !/^[\w-]{1,128}$/.test(row.id) || map.has(row.id) ||
         typeof row.asset!=='string' || !/^models\/(?:[\w-]+\/)*[\w-]+$/.test(row.asset) || row.asset.length>512 ||
+        (row.images!==undefined && (!Array.isArray(row.images) || !row.images.every(uri=>heroImages.includes(uri)))) ||
+        (row.ground!==undefined && (!inputPath(row.ground) || !row.ground.startsWith('public/chunks/'))) ||
         !Array.isArray(row.tile) || row.tile.length!==2 || !row.tile.every(n=>Number.isSafeInteger(n) && Math.abs(n)<=10000) ||
         typeof row.sha256!=='string' || !/^[a-f0-9]{64}$/.test(row.sha256))
       throw Error('Invalid landmark inventory row');
@@ -126,13 +147,18 @@ export function siteChanges(before,after,files=assetChanges(before,after)) {
   const a=sites(before),b=sites(after);
   if (!b || !files) return;
   const changed=new Set(files.map(c=>c.file)),rows=[];
+  const manifest=changed.has('public/chunks/manifest.json');
   for (const id of [...new Set([...(a?.keys()??[]),...b.keys()])].sort()) {
     const old=a?.get(id),current=b.get(id),ref=current??old;
-    const model=changed.has('public/'+ref.asset+'.glb');
-    // A report predating site records can only identify new/changed GLBs.
-    if (!model && (!a || (old?.sha256===current?.sha256 && old?.asset===current?.asset &&
+    const model=changed.has('public/'+ref.asset+'.glb') ||
+      !!current?.images?.some(uri=>changed.has('public/models/heroes/'+uri));
+    // Earlier reports still identify changed models, images and local ground files.
+    // A manifest can switch to regional terrain while both files remain.
+    const terrain=changed.has(current?.ground) || changed.has(old?.ground) ||
+      !!(manifest && current && old && current.ground!==old.ground);
+    if (!model && !terrain && (!a || (old?.sha256===current?.sha256 && old?.asset===current?.asset &&
         old.tile.every((n,i)=>n===current.tile[i])))) continue;
-    const change=!current?'removed':a && !old?'added':model?'model':'placement';
+    const change=!current?'removed':a && !old?'added':model?'model':terrain?'ground':'placement';
     rows.push({id,asset:ref.asset,tile:ref.tile,change,model});
   }
   return {placementsCompared:!!a,rows};

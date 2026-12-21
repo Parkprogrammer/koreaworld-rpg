@@ -56,7 +56,7 @@
 
 ### 바뀐 장소 검사
 
-건물 모델, 위치, 지면 기준, 크기, 조명이 바뀌면 `pc:impact`의 장소 목록을 확인한다. `assets.sites`는 웹의 장소 정보와 PC 배치 값을 함께 기록한 지문이다. 여러 건물이 모형 하나를 쓰면 모형을 고친 경우에만 모두 방문한다. 이전 기록에 지문이 없으면 모델 파일 변경만 찾을 수 있다. 이때 위치를 고친 곳은 `--id`로 지정한다.
+건물 모델, 위치, 지면 기준, 크기, 조명이 바뀌면 `pc:impact`의 장소 목록을 확인한다. `assets.sites`는 웹의 장소 정보와 PC 배치 값을 함께 기록한 지문이다. 모형이나 공용 이미지를 고치면 이를 쓰는 모든 장소를 방문한다. 이전 기록에 지문이 없으면 파일 변경만 찾을 수 있다. 이때 위치를 고친 곳은 `--id`로 지정한다. 서울 지형 타일을 수정하면 그곳의 높이를 참조하는 건물을 다시 확인한다. 전국 지형은 `--id`로 고른다.
 
 1. 원본을 수정하기 전에 만든 기록을 유지한 채 `npm run pc:sync -- --target unreal`을 실행한다.
 2. `npm run pc:art:check -- --all`은 전체 배치와 기본 모델의 변환 기록, 메시 및 텍스처 파일을 검사한다.
@@ -91,6 +91,9 @@
 
 - `pc:appearance`는 각 저장 칸에서 현재 조종하는 사람의 얼굴 값만 읽고 쓴다. 인물 교체, 외부 변경, 미래 형식이 감지되면 쓰기 전에 멈춘다. 다른 인물의 값은 유지한다. 설정 파일은 얼굴 값만 담는다. 닉네임, 외형 원본, 게임 저장은 넣지 않는다.
 - `pc:fit`은 같은 원본에서 GLB를 내보낸다. `--look`은 코디 번호다. 웹의 골격과 피부색, 액세서리 정보를 읽고 가까이서 보이는 표면과 모발을 생성한다. 게임 중 `KWO1`은 몸의 자세와 머리 부착물을 나눠 보낸다. 머리 형상을 48회 반복 전송하지 않는다.
+- `full`과 `ultra`에서는 목과 옷이 같은 경계와 뼈 가중치를 공유할 때만 말아 박은 옷깃을 만든다. 서로 다른 라펠과 지퍼는 원래 모양을 유지한다. 긴 머리는 기존 모발 방향과 색으로 안쪽 가닥과 끝을 만든다.
+- 캐주얼 후드의 끈과 고리는 원본 상의 삼각형에 고정한다. 걷거나 뛸 때 가슴 쪽은 옷과 함께 움직이고 끝은 원래 동작의 위상에 맞춰 흔들린다. 다른 옷이거나 고정점을 찾을 수 없으면 장식을 추가하지 않는다. `node tests/pc-tailoring.mjs`로 확인한다.
+- `npm run test:pc-expression`은 미리보기와 게임에서 머리를 돌릴 때 정점과 표면 법선이 일치하는지 확인한다. 옷깃이 자세에 따라 벌어지지 않는지도 검사한다. 게임에서 쓰는 뼈와 자세를 기준으로 검사하며 에디터에서의 조명과 재질은 별도로 확인한다.
 - `pc:fit -- --animate`는 시선, 눈꺼풀, 볼, 입과 눈썹이 움직이는 GLB를 내보낸다. `KWE1`은 같은 변형의 변화량을 추가로 전달한다. 지원하지 않는 얼굴에는 원본 자세를 적용한다. 과거의 얼굴 파일은 명시된 조절값만 읽고 새 조절값은 중립을 유지한다.
 - `mini`부터 지원하는 얼굴에는 선택 파일 `Palette.kwp`가 있다. `KWP1`은 같은 옷의 정점 순서대로 sRGB 세 채널과 재질 번호를 한 번 보낸다. 피부, 입술, 눈, 물기, 머리카락, 눈썹, 금속과 옷감을 구분한다. 기본 자세에 고정한 미세 무늬는 멀어지면 사라진다. 저장 파일과 프레임마다 보내는 항목은 늘지 않는다.
 - 파일 누락, 세션 또는 코디 세대 불일치, 한 삼각형에 섞인 재질 번호, 구형 재질이면 원래 `KWO1` 색을 사용한다. `npm run test:pc-outfit -- --all --sanitize`로 옷장과 잘못된 파일을 검사한다. 실제 기기에서는 편집기 재빌드와 베이크 후 표정, 옷의 움직임, 먼 거리에서의 깜박임을 확인한다.
@@ -178,7 +181,7 @@ The scan runs only in development commands. Also check editor code, optional des
 
 ### Check changed places
 
-Use the list in `pc:impact` when changing a model, position, ground reference, dimensions or lighting. Each digest in `assets.sites` covers source metadata and the placement exported for that site. A model edit reaches every site that shares it. Earlier traces support only model file changes. Specify moved sites by ID in that case.
+Use the list in `pc:impact` when changing a model, position, ground reference, dimensions or lighting. Each digest in `assets.sites` covers source metadata and the placement exported for that site. A model or shared texture edit reaches every site that uses it. Earlier traces cover only file changes. Specify moved sites by ID in that case. A Seoul terrain tile edit also revisits sites that sample it. Select regional terrain changes by ID.
 
 1. Keep the pre-edit trace and run `npm run pc:sync -- --target unreal`.
 2. Run `npm run pc:art:check -- --all` to check every placement, the base model receipts and the referenced mesh and texture bytes.
@@ -202,6 +205,9 @@ Keep ordinary source checks short. Run the following manually for delayed locati
 - A local observer reads `planAt`, `storyRole`, `sleepPeriod` and `dailyNeeds` from the original game. Skip people asleep at home. Look ahead 15 minutes within the same day. When the activity stays the same consider only the lowest need below 0.32. Waiting and recent meetings take priority. Only a cue crosses to the worker. Keep the plan and biography in the game. Supported faces can react for up to 3.6 seconds without changing a greeting, conversation, strong expression, simulation or save.
 - No model is required. Only use `--model MODEL_NAME` with a local OpenAI-compatible server you started at `http://127.0.0.1:8000/v1/chat/completions`. Model input excludes names, IDs, coordinates, wallet and conversations. Redirects are disabled. Invalid or missing responses fall back to rules. The model never writes a transaction, relationship or save.
 - `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 32 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
+- In `full` and `ultra`, add a rolled collar only for a closed seam with the same boundary and skin weights on the neck and shirt. Keep open lapels and zippers intact. Fit the undersides and tips of longer hair to the original guide shape and dye.
+- Bind the casual hoodie's eyelets to the original shirt triangles. The cords follow the chest and their free ends lag behind the walk and run cycles. Keep other tops and any garment without a complete set of anchors unchanged. Check with `node tests/pc-tailoring.mjs`.
+- `npm run test:pc-expression` checks the position and normal of the rotating head in the preview and game meshes. It checks that the collar stays closed through the source poses. Test materials and lighting separately in the engine.
 - `pc:fit -- --animate` exports a GLB with eye movement, blinks, cheeks, lips and brow motion. `KWE1` transmits the sparse changes for that same rig. Unsupported heads retain their original pose. Old presets leave new controls neutral.
 - Supported heads from `mini` upwards can supply `Palette.kwp`. The optional `KWP1` file carries three sRGB channels and a surface ID per vertex in outfit order. Skin, lips, eyes, wet margins, hair, brows, metal and fabric have distinct responses. Fine patterns follow the rest pose and fade with distance. There is no extra save or per-frame payload.
 - Fall back to the original `KWO1` colour for absent data, mismatched sessions or outfit revisions, mixed surface IDs on a triangle or older materials. Run `npm run test:pc-outfit -- --all --sanitize` for wardrobe and corrupt file tests. Rebuild and bake in the editor before inspecting facial motion, moving garments and distant shimmer on the device.
