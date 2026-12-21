@@ -7,15 +7,15 @@
 // Draw call: 선착장 1, 배 선체 1, 배 창 1 (인스턴스), 수영장 물 1, 수영장 테두리 1, 지역 항구 어선 1, 여객선 1(port-boats.js, 보일 때만), 농기계 1(traffic-ext/farm-vehicles.js, 농촌에서만), 항만 야드 장비 1과 컨테이너 더미 1(traffic-ext/harbour-yards.js, 야드 2 km 안에서만), 주유소 앞마당 1(traffic-ext/fuel-stations.js, 지방 주유소 근처에서만), OSM 주유소 더,전기차 충전 칸 1(같은 파일 createOsmFuelStations, 근처에서만), 차도선 1과 차 1(traffic-ext/ferries.js, 항로 3.5 km 안에서만)
 const { hypot, sin, atan2, min, max } = Math;
 
-export function createHanWater({ THREE, scene, assetUrl }) {
+export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
   // Only fetch the plaza and its terrain mesh when approaching Yeouido.
   let plazaPending = false;
   function approach(P) {
-    if (plazaPending || disposed || !P || Math.abs(P.x+3940)>1260 || Math.abs(P.z-4230)>1260) return;
+    if (plazaPending || disposed || !P || Math.abs(P.x+4450)>2200 || Math.abs(P.z-4450)>1750) return;
     plazaPending = true;
     import('./yeouido.js').then(m => {
       if (!disposed) {
-        const park=m.createYeouido(THREE, scene);
+        const park=m.createYeouido(THREE, scene, getMeter);
         api.ride=park.ride;
         extra.push(park);
       }

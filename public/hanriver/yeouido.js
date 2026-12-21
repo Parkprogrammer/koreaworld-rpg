@@ -1029,7 +1029,7 @@ function athletes(T,scene,ride){
   return {meshes,update};
 }
 
-export function createYeouido(T,scene) {
+export function createYeouido(T,scene,getMeter) {
   const time={value:0},water={value:0};
   const floor=plaza(T,scene,time,water), jets=spray(T,scene,time);
   const plants=gardens(T,scene), mats=picnics(T,scene);
@@ -1039,7 +1039,7 @@ export function createYeouido(T,scene) {
   const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
   const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
   const grid=buildGrid(T,scene,{block,batch,tube,shapes,car},n=>grove(T,scene,season,time,n),
-    [...data.trees,...data.bank,...data.borderTrees,...data.mats]);
+    [...data.trees,...data.bank,...data.borderTrees,...data.mats],getMeter);
   const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
   const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);
   return {

@@ -6,6 +6,13 @@ import cells from '../public/hanriver/yeouido-grid-data.js';
 import {tileHeight} from '../public/hanriver/yeouido-grid.js';
 import {createYeouido} from '../public/hanriver/yeouido.js';
 
+import {decodeTerrainTile} from '../src/chunk-format.js';
+const tiles=new Map();
+function getMeter(i,j){
+  const key=Math.floor(i/20)+'_'+Math.floor(j/20);
+  if(!tiles.has(key))tiles.set(key,decodeTerrainTile(Uint8Array.from(readFileSync(new URL('../public/chunks/height_'+key+'.bin',import.meta.url))).buffer));
+  return tiles.get(key).fine.get(i*2048+j);
+}
 const keys=new Set(),areas=new Map(),doors=[],sources=new Set();
 let area=0,maxError=0;
 for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
@@ -14,10 +21,10 @@ for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
     assert(Math.abs(Math.hypot(...normal)-1)<1e-6);
   }
   assert(!keys.has(x+','+z));keys.add(x+','+z);
-  assert.equal(h.length,36);assert(h.every(Number.isFinite));
+  assert.equal(getMeter(x,z).length,2601);assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
-    assert(kind>=0&&kind<=37);
+    assert(kind>=0&&kind<=40);
     if(id)sources.add(id);
     for(const loop of rings){
       assert(loop.length>=6&&loop.length%2===0);
@@ -27,7 +34,7 @@ for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
   for(const [kind,a,b,v] of marks){if(kind>=11&&kind<=14)doors.push([kind,x*50+a/100,z*50+b/100]);if(kind===1)assert(v>=4&&v<=17);}
   for(const r of rail)assert.equal(r.length,4);
   for(const [u,v] of [[0,0],[50,50],[17.2,31.3],[49.3,39.7]]){
-    maxError=Math.max(maxError,Math.abs(tileHeight(h,u,v)-heightAt(50*x+u,50*z+v)));
+    maxError=Math.max(maxError,Math.abs(tileHeight(getMeter(x,z),u,v)-heightAt(50*x+u,50*z+v)));
   }
   areas.set(Math.floor(x/5)+','+Math.floor(z/5),[x*50,z*50]);
 }
@@ -64,14 +71,15 @@ for(const [kind,x,z] of [[11,-4030.09,4387],[12,-4014.09,4375.67],[14,-3991.6,44
   assert(doors.some(([k,a,b])=>k===kind&&Math.hypot(a-x,b-z)<.1));
 }
 const coverage=new Set(cells.flatMap(c=>c[3].map(r=>r[0])));
-for(let i=27;i<=37;i++)assert(coverage.has(i));
+for(let i=27;i<=40;i++)assert(coverage.has(i));
 const shared=new Map();
 for(const [x,z,h,,marks] of cells){
-  for(let j=0;j<=5;j++)for(let i=0;i<=5;i++){
-    const id=[x*5+i,z*5+j].join(','),y=h[j*6+i];
+  for(let j=0;j<=50;j++)for(let i=0;i<=50;i++){
+    if(j%10 && i%10)continue;
+    const id=[x*50+i,z*50+j].join(','),y=getMeter(x,z)[j*51+i];
     if(shared.has(id))assert.equal(shared.get(id),y);
     shared.set(id,y);
-    assert(Math.abs(y/100-heightAt(x*50+10*i,z*50+10*j))<.011);
+    assert(Math.abs(y/100-heightAt(x*50+i,z*50+j))<.011);
   }
   for(const m of marks){
     assert(m.every(Number.isFinite));
@@ -82,7 +90,7 @@ assert(cells.some(([x,z,,,m])=>x===-76&&z===89&&m.some(([k])=>k===34)));
 
 assert(doors.some(([k,x,z])=>k===13&&Math.hypot(x+3979.64,z-4408.68)<.1));
 assert(sources.has(617983159)&&sources.has(473697340));
-const scene=new T.Scene(),park=createYeouido(T,scene);
+const scene=new T.Scene(),park=createYeouido(T,scene,getMeter);
 for(const [x,z] of areas.values())park.update(.016,{x,z});
 const terrain=scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh);
 assert.equal(terrain.length,areas.size);

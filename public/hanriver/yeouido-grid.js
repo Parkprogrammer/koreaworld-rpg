@@ -1,15 +1,21 @@
 import cells from './yeouido-grid-data.js';
 
 // Coordinates inside a 50 m tile are stored in centimetres. Heights are the
-// same 6 x 6 samples, including the shared edge, used by the terrain streamer.
+// 51 x 51 (legacy 6 x 6) samples, including the shared edge, used by the terrain streamer.
 export function tileHeight(h,x,z){
+  if(h.length===2601){
+    const i=Math.max(0,Math.min(49,Math.floor(x))),j=Math.max(0,Math.min(49,Math.floor(z)));
+    const u=x-i,v=z-j,n=i+j*51;
+    return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+51]*v:
+      h[n+52]*(u+v-1)+h[n+1]*(1-v)+h[n+51]*(1-u))/100;
+  }
   const i=Math.max(0,Math.min(4,Math.floor(x/10))),j=Math.max(0,Math.min(4,Math.floor(z/10)));
   const u=x/10-i,v=z/10-j,n=i+6*j;
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+6]*v:
     h[n+7]*(u+v-1)+h[n+1]*(1-v)+h[n+6]*(1-u))/100;
 }
-const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344,0xbab5aa,0x98958f,0x666969,0xeee6d9,0xbeb9ac,0xbeb6a4,0x666969,0xf9f9eb,0xe9b73e,0x66676a,0xb8b5aa];
-const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084,.074,.075,.09,.102,.105,.099,.041,.162,.176,.046,.139];
+const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344,0xbab5aa,0x98958f,0x666969,0xeee6d9,0xbeb9ac,0xbeb6a4,0x666969,0xf9f9eb,0xe9b73e,0x66676a,0xb8b5aa,0xf3ba26,0xf4f3eb,0xfaf9ed];
+const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084,.074,.075,.09,.102,.105,.099,.041,.162,.176,.135,.139,.155,.154,.159];
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
@@ -61,12 +67,13 @@ function paving(T,g,[tx,tz,h,polys,,,,axes]){
       const right=Math.max(...xs),bottom=Math.max(...zs);
       // Split at both DEM axes and the diagonal. A long thin cycleway can
       // otherwise float across a ramp even when both endpoints are correct.
-      for(let x=Math.floor(Math.min(...xs)/10)*10;x<right;x+=10){
-        const strip=cut(cut(vertices,p=>p.x-x),p=>x+10-p.x);
-        for(let z=Math.floor(Math.min(...zs)/10)*10;z<bottom;z+=10){
-          const rect=cut(cut(strip,p=>p.y-z),p=>z+10-p.y);
+      const step=h.length===2601?(kind<3?5:kind===31||kind===32?10:kind===36||kind>=34?1:2):10;
+      for(let x=Math.floor(Math.min(...xs)/step)*step;x<right;x+=step){
+        const strip=cut(cut(vertices,p=>p.x-x),p=>x+step-p.x);
+        for(let z=Math.floor(Math.min(...zs)/step)*step;z<bottom;z+=step){
+          const rect=cut(cut(strip,p=>p.y-z),p=>z+step-p.y);
           for(const sign of [-1,1]){
-            const poly=cut(rect,p=>sign*(p.x+p.y-x-z-10));
+            const poly=cut(rect,p=>sign*(p.x+p.y-x-z-step));
             if(poly.length<3||Math.abs(T.ShapeUtils.area(poly))<.00001)continue;
             if(kind===31||kind===32){terraces(T,g,poly,h,tx,tz,kind,axes?.[index]);continue;}
             g.face(poly.map(p=>[tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
@@ -298,7 +305,7 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
     }
   }
 }
-export function buildGrid(T,scene,tools,grove,existing){
+export function buildGrid(T,scene,tools,grove,existing,getMeter){
   const meshes=[],groups=new Map(),plants=[];
   const samples=new Map(cells.map(([x,z,h])=>[x+','+z,h]));
   function groundAt(x,z,fallback){
@@ -309,7 +316,7 @@ export function buildGrid(T,scene,tools,grove,existing){
     const [x,z,h,,marks]=cell;
     const i=Math.floor(x/5),j=Math.floor(z/5),id=i+','+j;
     if(!groups.has(id))groups.set(id,{id,x:i*250+125,z:j*250+125,cells:[]});
-    groups.get(id).cells.push(cell);
+    groups.get(id).cells.push(cell.slice());
     for(const [k,u,v,height] of marks){
       if(k!==1)continue;
       const X=x*50+u/100,Z=z*50+v/100,Y=tileHeight(h,u/100,v/100);
@@ -445,7 +452,16 @@ export function buildGrid(T,scene,tools,grove,existing){
     lastX=p.x;lastZ=p.z;
     for(const group of groups.values()){
       const near=Math.hypot(group.x-p.x,group.z-p.z)<615;
-      if(near&&!group.mesh)build(group);
+      if(near&&!group.mesh){
+        if(getMeter){
+          for(const cell of group.cells){
+            const [i,j]=cell,h=getMeter(i,j);
+            if(h){cell[2]=h;samples.set(i+','+j,h);}
+          }
+          if(group.cells.some(c=>c[2].length!==2601)){lastX=Infinity;continue;}
+        }
+        build(group);
+      }
       if(group.mesh)group.mesh.visible=near;
       if(group.cars)for(const car of group.cars)car.visible=near;
     }
@@ -453,7 +469,7 @@ export function buildGrid(T,scene,tools,grove,existing){
     for(const [x,y,z,height] of plants){
       if(Math.hypot(x-p.x,z-p.z)>380)continue;
       const k=Math.min(1.8,.66+height*.072+.13*Math.sin(x*12+z*7));
-      matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,y,z);
+      matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,groundAt(x,z,y),z);
       crown.setMatrixAt(n,matrix);trunk.setMatrixAt(n++,matrix);
     }
     for(const m of [crown,trunk]){

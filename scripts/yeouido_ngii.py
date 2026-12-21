@@ -44,9 +44,9 @@ def read_js(path):
     return json.loads(path.read_text(encoding="utf8").split("export default ")[1].strip(" ;\n"))
 
 
-base, source, control, dest = map(Path, sys.argv[1:])
+base, source, control, dest = map(Path, sys.argv[1:5])
 dest.mkdir(parents=True, exist_ok=True)
-if "NGII 1:1000" in base.read_text(encoding="utf8")[:450]:
+if len(sys.argv) == 5 and "NGII 1:1000" in base.read_text(encoding="utf8")[:450]:
     raise ValueError("Supply the unrefined OSM/CHMv2 grid as the baseline.")
 cells = {(r[0], r[1]): r for r in read_js(base)}
 meta, rows = json.loads(source.read_bytes())
@@ -104,7 +104,8 @@ def shape_at(x, z, u, v, w, h):
     ).buffer(h)
 
 
-# HD crossing boxes store half-extents. Keep their orientation and exclude stacked roads.
+# This legacy pass is retained for reproducing the prior 10 m grid.
+# The 1 m pass below replaces its crossing boxes with A004 outlines.
 deck = merged("N1A_A007", "N1A_A006", "N1A_A009")
 buildings = merged("N1A_B001")
 streets = merged("N1A_A001")
@@ -123,6 +124,7 @@ for name in ["trees", "borderTrees", "mats", "bank", "verge"]:
     fixed.extend(Point(p[0], p[2]) for p in plaza[name])
 fixed.extend(LineString([(p[0], p[2]) for p in path]) for path in plaza["paths"])
 fixed.extend([box(-3610, 4485, -3380, 4660), box(-4510, 3860, -4230, 4030)])
+foundation_count = len(fixed)
 # Preserve author-placed objects in the standard prop tiles.
 for x in range(-7, -2):
     for z in range(3, 6):
@@ -157,6 +159,26 @@ checks = [
 a = np.array(samples)
 nearest, ii = cKDTree(a[:, :2]).query(np.array(checks)[:, :2])
 backups = [q for q, d, i in zip(checks, nearest, ii) if d < 32 and abs(q[2] - a[i, 2]) < 1.6]
+if len(sys.argv) == 7:
+    from yeouido_meter import refine
+
+    refine(
+        cells,
+        layer,
+        fixed[:foundation_count] + [Point(p[0], p[2]) for k in ["shades", "bays"] for p in plaza[k]],
+        zone,
+        links,
+        merged("N1A_E003"),
+        deck,
+        hd,
+        np.array(samples + backups),
+        np.array([q for q in checks if q not in backups]),
+        Path(sys.argv[5]),
+        Path(sys.argv[6]),
+        public,
+        dest,
+    )
+    raise SystemExit
 samples.extend(backups)
 print("sheets", len(sheets), "terrain", len(samples), "checks", len(checks), len(backups))
 baseH = {

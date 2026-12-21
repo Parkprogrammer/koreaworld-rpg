@@ -142,7 +142,43 @@ export function decodeTerrainTile(buf, fixWater) {
   const tx = i16(6), tz = i16(8), cell = u16(10), n = u16(12), halo = u16(14);
   if (fixWater) for (let q = n, e = heights.length - n; q < e; q++) if (cover[q] == 3 && q % n && q % n < n - 1)
     for (const d of [1, n]) if (cover[q - d] != 3 && cover[q + d] != 3 && heights[q] > Math.max(heights[q - d], heights[q + d]) + .5) heights[q] = (heights[q - d] + heights[q + d]) * .5 - .7;
-  return { version: CHUNK_VERSION, tx, tz, cell, n, halo, x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
+  return { version: CHUNK_VERSION, tx, tz, cell, n, halo, fine: decodeMeter(buf,16+n*n*3), x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
 }
 
 // decodeTerrainOverview lives in chunk-format.js (main thread and Node only; the worker gets the decoded overview in init)
+
+
+// YDM1 stores signed centimetre deltas split into low and high byte planes.
+export function decodeMeter(buf, offset) {
+  if(buf.byteLength<offset+4) return;
+  const v=new DataView(buf.buffer||buf,buf.byteOffset||0,buf.byteLength);
+  if(v.getUint32(offset)!==0x59444d31) return;
+  const count=v.getUint16(offset+4,true), fine=new Map();
+  if(offset+6+count*5206!==v.byteLength) throw Error("Invalid YDM1 size");
+  let p=offset+6;
+  for(let i=0;i<count;i++){
+    const x=v.getInt16(p,true),z=v.getInt16(p+2,true),h=new Int16Array(2601);
+    p+=4;
+    for(let j=0;j<2601;j++){
+      const delta=v.getUint8(p+j)|(v.getUint8(p+j+2601)<<8);
+      h[j]=delta+(j?h[j%51?j-1:j-51]:0);
+    }
+    fine.set(x*2048+z,h);
+    p+=5202;
+  }
+  return fine;
+}
+
+export function fineHeight(t,x,z) {
+  if(!t.fine) return;
+  const i=Math.floor(x/50),j=Math.floor(z/50),key=i*2048+j;
+  let h=t.fine.get(key),u=x-i*50,v=z-j*50;
+  if(!h && !u && (h=t.fine.get(key-2048))) u=50;
+  if(!h && !v && (h=t.fine.get(key-1))) v=50;
+  if(!h && !u && !v && (h=t.fine.get(key-2049))) u=v=50;
+  if(!h) return;
+  const a=Math.min(49,Math.floor(u)),b=Math.min(49,Math.floor(v)),n=b*51+a;
+  u-=a;v-=b;
+  return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+51]*v:
+    h[n+52]*(u+v-1)+h[n+1]*(1-v)+h[n+51]*(1-u))/100;
+}

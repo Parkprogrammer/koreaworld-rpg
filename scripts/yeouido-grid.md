@@ -63,3 +63,22 @@ node tests/yeouido-paths.mjs
 ```
 
 정밀 보정 단계에는 pyproj, pyshp도 사용한다. MAP은 수치지형도 ZIP 폴더로 바꾼다. 원래 지형과 도형을 기준으로 한 번만 보정한다. 동일한 입력으로 재현할 때는 b6363656의 public/hanriver/yeouido-grid-data.js를 input/base.js로 복사하고 그 버전의 원본 높이 타일, 배치 파일과 HD 타일을 사용한다. 이 경우 위 명령 중 extract-yeouido-ngii.py부터 실행한다. 도엽 파일이 달라지면 목록을 검토한 후 갱신한다. survey15.csv의 도엽 도형 개수는 잘린 도형당 대표점 한 곳을 기준으로 하며 셀 경계의 높이 표본은 인접 칸에도 집계한다.
+
+## 1m 지형과 도로 도색
+
+f8bc980a에서 생성한 10m 격자를 input/10m.js로, 해당 버전의 public/chunks/bake*.json을 input/chunks로 복사한다. 위 절차의 topography.json과 check.json을 그대로 사용한다. Python 3.10 이상과 NumPy, SciPy, Shapely 2, pyproj, pyshp, rasterio, affine이 필요하다.
+
+```sh
+python scripts/check-yeouido-seoul.py "서울시 등고선.zip" input/check2.json
+python scripts/yeouido_ngii.py input/10m.js input/topography.json input/check.json input input/check2.json "서울시 경사도.zip"
+node scripts/yeouido-props.mjs input/chunks
+node tests/yeouido-grid.mjs
+node tests/yeouido-paths.mjs
+node tests/terrain-mesh-reuse.mjs
+```
+
+기존 HDEM 뒤에 YDM1, uint16 칸 수, 칸별 int16 X·Z 번호와 51×51개의 cm 단위 높이 차분을 기록한다. 정수는 리틀엔디언이며 각 칸의 차분은 하위 바이트 2,601개와 상위 바이트 2,601개 순서다. 각 행 첫 값은 윗행 첫 값 기준이고 첫 표본은 절대 높이다. 나머지는 왼쪽 표본이 기준이다. 1,209칸의 경계를 공유하고 외곽은 기존 지형에 연결한다. 게임의 지형 메시, 높이 조회, 도로 생성과 공원 포장에 같은 표본을 쓴다. 기존 6×6 배열은 이전 버전과 배치 기준 높이 계산용으로 유지한다.
+
+수치지형도 표고점과 등고선을 삼각망으로 보간하고 서울시 자료로 희소 구간을 보완한다. 정밀도로지도는 차도와 횡단부의 평활화 범위를 정하는 데 사용한다. 물가, 고정 시설물, 항로와 접합부에는 게임용 제약이 있다. 1m는 표본 간격이다. 보정에 직접 쓰지 않은 서울시 표고점 166곳에서 평균 절대차 2.575m → 1.504m, 중앙값 2.266m → 1.387m, 최대 11.973m → 5.374m였다. 동일 자료 계열의 등고선이 포함돼 독립 현장 측량 검증과는 차이가 있다. 좌표별 결과는 input/Yeouido-1m.csv에 쓴다.
+
+횡단보도는 N1A_A004 외곽선 안에서 한 방향으로 도색한다. 인접 외곽선이 없는 경우 HD 상자의 단축 각도를 90도 회전해 장축으로 사용한다. 차로선·정지선은 차도에서 횡단보도를 뺀 면으로 자른다. 38은 황색, 39는 백색, 40은 정지선이다. 차로와 횡단보도에 걸치는 수목과 난간, 경계석은 배치 후보에서 제외한다. 입체교차부는 별도 교량 모델과 겹치지 않게 제외하며 도색 폭과 간격은 근사치다.

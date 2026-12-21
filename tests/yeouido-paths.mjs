@@ -60,6 +60,7 @@ let hits=0;
 for(const tx of [-9,-8])for(const tz of [8,9]){
   const key=tx+'_'+tz;
   await self.onmessage({data:{type:'build',id:4,key,lod:'near',buffer:read('c_'+key+'.bin'),
+    extraDemBufs:[read('height_'+(tx===-9?-4:-5)+'_4.bin')],
     demBuf:read('height_'+Math.floor(tx/2)+'_4.bin')}});
   assert.equal(last.type,'built',last.message);
   const {pos,idx}=last.road;

@@ -17,7 +17,7 @@ import { createStreetlights } from './props/streetlights.js';
 import { createBusStops } from './props/bus-stops.js';
 import * as THREE from './three-ns.js';
 import './community.css';
-import { fmt, segProj, getSh, mkEl, ldJ, svJ, makeGeo, colGeo, assetUrl, n3, lruG, heightAt as sHeightAt, sampleTri, bounds, nightUniform, axes } from './streamer.js';
+import { fmt, segProj, getSh, mkEl, ldJ, svJ, makeGeo, colGeo, assetUrl, n3, lruG, getCachedT, heightAt as sHeightAt, sampleTri, bounds, nightUniform, axes } from './streamer.js';
 import { disposeObject3D, warmObj, dropCpu } from './zero-hitch.js';
 import earcut from './earcut.js';
 import { loadGlbGeometries } from './glb-lite.js';
@@ -116,7 +116,7 @@ export function createLazy(A) {
       // 터널,지하차도 통과와 이름판, 진입로 땅 파기: 번들 밖 모듈(public/structs)
       import(/* @vite-ignore */ new URL('structs/tunnels.js', document.baseURI).href).then(m => (R.tunnels = m.createTunnels({ assetUrl, st, streamer, surfaceAt, traffic: R.traffic, teleport, velVec, toast, THREE, scene }))).catch(() => {});
       // 한강 선착장 부잔교와 한강버스,유람선 운항: 번들 밖 모듈(public/hanriver)
-      import(/* @vite-ignore */ new URL('hanriver/han-water.js', document.baseURI).href).then(m => (R.hw = m.createHanWater({ THREE, scene, assetUrl }))).catch(() => {});
+      import(/* @vite-ignore */ new URL('hanriver/han-water.js', document.baseURI).href).then(m => (R.hw = m.createHanWater({ THREE, scene, assetUrl, getMeter:(i,j)=>getCachedT(i*50+25,j*50+25)?.fine?.get(i*2048+j) }))).catch(() => {});
       // 서울 실측 노면 방향표시(T-GIS A055_P): 번들 밖 모듈(public/app-ext/road-arrows.js)
       appExt('road-arrows').then(m => { R.roadArrows = m.createRoadArrows({ scene, heightAt, assetUrl, streamer, isLowSpec: isLow }); getStreetProps().push(R.roadArrows); }).catch(() => {});
       return R.traffic;

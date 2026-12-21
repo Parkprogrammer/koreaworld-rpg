@@ -1,7 +1,7 @@
 // Web Worker: 500m 바이너리 청크 오프스레드 지오메트리 빌더 (Zero-copy Transferable, 무의존 경량 코어)
 import earcut from './earcut.js';
 import {
-  decodeChunk, decodeTerrainTile, TERRAIN_TILE_SIZE,
+  decodeChunk, decodeTerrainTile, fineHeight, TERRAIN_TILE_SIZE,
   BFLAG_FILL, RFLAG_BRIDGE, RFLAG_BUSLANE,
   RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_LAYER_MASK, RFLAG_EXPLICIT, REGIONAL_ROUTED,
   FACADE_PILOTI, FACADE_GABLE, FACADE_HIP,
@@ -43,9 +43,11 @@ function hanHit(x, z, ux, uz, m) {
   }
   return null;
 }
+const surveyed = (x,z) => activeTiles?.some(t=>t.fine && fineHeight(t,x,z)!=null);
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
+  if(t.fine){const y=fineHeight(t,x,z);if(y!=null)return y;}
   const e = KC[2];
   if (cl) fx = clamp(fx, 0, nx - e), fz = clamp(fz, 0, nz - e);
   else if (fx < 0 || fz < 0 || fx > nx - e || fz > nz - e) return null;
@@ -170,7 +172,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
-    const hw = w * .5, cols = dy[0] != null ? 1 : w > 16 ? 4 : w > 7 ? 2 : 1;
+    const hw = w * .5, cols = dy[0] != null ? 1 : P.some(([x,z])=>surveyed(x,z)) ? max(2,ceil(w)) : w > 16 ? 4 : w > 7 ? 2 : 1;
     SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
@@ -744,6 +746,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
+  // The survey overlay clips ground paint to mapped carriageways and
+  // crosswalk outlines. Preserve elevated/deck paint and unrelated HD layers.
+  if(hd && activeTiles.some(t=>t.fine)){
+    hd={...hd};
+    for(const k of ['crossings','lanes','stops']) if(hd[k])
+      hd[k]=hd[k].filter(([x,z,a,b])=>k==='crossings' ? !surveyed(x,z) : !surveyed((x+a)/2,(z+b)/2));
+  }
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -757,7 +766,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     if (!isNear && r.c > 3 && r.c != 8) continue;
     const {c, w, pts} = r, P = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : roadStep)));
+      const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : !r.b && surveyed(...a) ? 1 : roadStep)));
       if (r.t && m > 1) {
         const [rcx, rcz] = r.t, A = p => Math.atan2(p[1] - rcz, p[0] - rcx), a0 = A(a), r0 = dst(a, r.t), r1 = dst(b, r.t);
         let da = A(b) - a0;
@@ -768,7 +777,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     if (P.length < 2) continue;
     const rCol = lin(TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => x >= TR0[2] && x <= TR0[3] && z >= TR0[4] && z <= TR0[5]) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
     const bz = r.u ? 2 : r.v ? 6 : 0, rFlg = r.o | bz | (r.t ? 4 : 0) | (c == 0 && !bz || r.b) * 8; // 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음)
-    const rCode = c <= 4 && w >= 5 ? clamp(round(w * 5), 10, 200) * 16 + rFlg : 0;
+    const rCode = c <= 4 && w >= 5 && (r.b || r.t || !P.every(([x,z])=>surveyed(x,z))) ? clamp(round(w * 5), 10, 200) * 16 + rFlg : 0;
     const ry = r.y;
 
     if (isLandBr(r)) {
@@ -825,8 +834,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
           const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
           // NGII sidewalks and kerbs replace estimated ribbons across the
           // Yeouinaru junction, including the two neighbouring chunk edges.
-          if ((ch.tx===-9||ch.tx===-8)&&(ch.tz===8||ch.tz===9)&&
-              (px+4008)**2+(pz-4396)**2<115**2) { flush();continue; }
+          if (surveyed(px,pz)) { flush();continue; }
           if (!med && jc[i] >= 1 && free(pt(hw + .35),.15)) for (const sw of cands) {
             const m = pt(hw + sw * .5), o = pt(hw + sw);
             if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !hitsBldg(...o)) { wOk = sw; break; }
@@ -876,6 +884,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
 
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
   const pad = (p0x, p0z, dx, dz, hw, dy, dLen, col) => {
+    if(surveyed(p0x,p0z)) return;
     const rx = dz, rz = -dx, nxC = hw > 7 ? 4 : 2;
     for (let iz = 0; iz <= 3; iz++) for (let ix = 0; ix <= nxC; ix++) {
       const wv = dLen * iz / 3, u = -hw + 2 * hw * ix / nxC, vx = p0x + dx * wv + rx * u, vz = p0z + dz * wv + rz * u;
@@ -924,7 +933,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
       const f1 = cv == 1, pine = f1 && rnd(i + 1, j) < .55, th = (f1 ? 10 : 6.5) + rnd(i, j + 1) * (f1 ? 8 : 5), cr = max(2, th * (pine ? .28 : .38));
       if (x < hcx0 || x >= hcx0 + 500 || z < hcz0 || z >= hcz0 + 500 || hitC(I.treeClear, x, z) || onRoad(x, z, cr) || haloHit(x, z, cr) || hitsBldg(x, z)) continue;
-      if (ht(x, z, 1) == 3 || [-4, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3)) continue;
+      if (surveyed(x,z) || ht(x, z, 1) == 3 || [-4, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3)) continue;
       const y = ht(x, z);
       if (y > 560 && rnd(i, j + 3) < .6) continue;
       const rot = rnd(i + 2, j) * 6.28, c = Mcos(rot) * th, sn = Msin(rot) * th, pad = th * .65 + 2;
