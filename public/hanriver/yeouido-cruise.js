@@ -1,3 +1,4 @@
+import {createRide} from './cruise-ride.js';
 // Yeouido, OpenStreetMap contributors (ODbL) ways 394095873, 394095887,
 // 851459961. Terminal numbers follow https://ileadon.com/About/TerminalInfo.aspx
 // Dimensions, local sightseeing circuit and departure intervals are estimates.
@@ -86,7 +87,7 @@ function detail(g,{block,tube,shapes}){
     const p=i=>[x+r*cos(i*TAU/24),y+r*sin(i*TAU/24),z];
     for(let i=0;i<24;i++)rod(p(i),p(i+1),r*.213,i%6<2?white:orange);
   }
-  function cabin(x,y,z,w,h,d,trim){
+  function cabin(x,y,z,w,h,d,trim,open=false){
     // Rounded curtain wall with individual panes, sill strips and window mullions.
     const rx=w/2,rz=d/2,R=Math.min(2,rz*.49),pts=[];
     for(let i=0;i<4;i++){
@@ -104,12 +105,12 @@ function detail(g,{block,tube,shapes}){
       for(const [a,b,c] of [[0,.54,white],[.54,.66,trim],[h-.56,h-.4,navy],[h-.4,h,white]])
         g.face([at(i,a),at(j,a),at(j,b),at(i,b)],c);
       for(let k=0;k<n;k++){
-        g.face([p(k,.66),p(k+1,.66),p(k+1,h-.56),p(k,h-.56)],k%3===1?0x274258:0x31536a);
+        if(!open)g.face([p(k,.66),p(k+1,.66),p(k+1,h-.56),p(k,h-.56)],k%3===1?0x274258:0x31536a);
         rod(p(k,.6),p(k,h-.47),.054,white);
         rod(p(k,h-.93),p(k+1,h-.93),.027,metal);
       }
     }
-    g.face(pts.map((_,i)=>at(i,h)),white);
+    if(!open)g.face(pts.map((_,i)=>at(i,h)),white);
   }
   function anchor(x,y,z,r){
     rod([x,y+r*.51,z],[x,y-r*.7,z],r*.063,brass);
@@ -249,8 +250,56 @@ function vessel(g,tools,moored){
       railing([Math.sign(X)*2.4,1.67,Z],[X,1.67,Z]);
     }else railing([x,1.67,z],[X,1.67,Z]);
   });
-  cabin(-1.2,1.67,0,25.9,3.06,7.24,accent);
-  box(-1.2,4.74,0,26.86,.21,8.46,white);
+  cabin(-1.2,1.67,0,25.9,3.06,7.24,accent,!moored);
+  if(moored)box(-1.2,4.74,0,26.86,.21,8.46,white);
+  else{
+    // Open stairwell, 5 m run from the main aisle to the aft observation deck.
+    for(const [x,w] of [[-12.815,3.63],[3.115,18.23]])box(x,4.74,0,w,.21,8.46,white);
+    for(const side of [-1,1]){
+      box(-8.5,4.74,side*2.565,5,.21,3.33,white);
+      railing([-6,1.67,side*.87],[-11,4.845,side*.87]);
+      railing([-11,4.845,side*.9],[-6,4.845,side*.9]);
+      box(-1.2,4.45,side*3.42,22,.254,.175,wood);
+      for(const x of [-11.9,-8.8,-5.7,-2.6,3.2,6.3,9.4]){
+        const z=side*2.11;
+        box(x,2.425,z,1.04,.086,1.04,0xc79056);
+        rod([x,1.67,z],[x,2.43,z],.074,metal);
+        for(const s of [-1,1]){
+          box(x+.794*s,1.93,z,.413,.51,1.325,accent);
+          box(x+.968*s,2.357,z,.136,.77,1.325,teal);
+          box(x+.79*s,2.184,z,.435,.088,1.317,0x51899a);
+        }
+        box(x,4.583,z,1.33,.073,.393,0xffdc97);
+        box(x,2.49,z,.96,.015,.68,0xf2d499);
+        for(const s of [-1,1]){
+          oval([x+.26*s,2.512,z],.17,.018,.17,white,[0,0],12);
+          rod([x+.24*s,2.51,z+.24],[x+.24*s,2.68,z+.24],.057,white);
+        }
+      }
+    }
+    railing([-6,4.845,-.9],[-6,4.845,.9]);
+    for(let j=0;j<18;j++){
+      const x=-6-(j+.5)*5/18,y=1.67+3.175*(j+1)/18;
+      box(x,y-.097,0,5/18,.194,1.8,wood);
+      box(x+.114,y+.008,0,.046,.016,1.8,brass);
+    }
+    // Glazed return doors and a green exit sign on the shore-facing side.
+    for(const side of [-1,1]){
+      box(side*1.12,3.11,3.5,.1,2.84,.114,navy);
+      box(side*.058,2.93,3.5,.067,2.47,.114,metal);
+      box(side*.206,2.86,3.413,.045,.58,.052,brass);
+      for(let j=0;j<8;j++){
+        const x=-11.6+j*2.97;
+        box(x,4.54,side*3.19,2.92,.059,.073,brass);
+        box(x,2.29,side*3.44,2.96,.092,.218,wood);
+      }
+    }
+    box(0,4.219,3.4,1.86,.489,.09,0x147a51);
+    letters('RETURN',0,4.21,3.322,.227,white,-1);
+    for(let i=0;i<13;i++)box(-5.63+i*1.34,4.602,0,.068,.049,6.76,wood);
+    box(.65,1.665,0,13.12,.009,1.73,0x35536b);
+    for(const z of [-.8,.8])box(.65,1.674,z,13.12,.009,.039,brass);
+  }
   cabin(8.04,4.82,0,6.47,2.51,5.92,accent);
   box(7.92,7.39,0,7.3,.144,6.57,white);
   for(const s of [-1,1]){
@@ -262,7 +311,7 @@ function vessel(g,tools,moored){
     railing([12.14,4.86,4.13*s],[12.14,4.86,0]);
     railing([-14.53,4.86,4.13*s],[-14.53,4.86,1.04*s]);
     for(const x of [-12.1,1.51,10.41])buoy(x,5.49,4.22*s,.352);
-    for(let i=0;i<6;i++){
+    for(let i=moored?0:3;i<6;i++){
       const x=-12+i*2.44;
       for(const z of [1.3,2.43]){
         box(x,5.28,z*s,1.59,.128,.47,wood);
@@ -361,11 +410,14 @@ export function createCruise(T,scene,tools){
     }
     pos.needsUpdate=true;
   }
-  let time=0;
+  let time=0,storage;
+  try{storage=globalThis.localStorage;}catch{}
+  const ride=createRide(ship,travel,storage);
   return {
+    ride,
     meshes:[...piers,moored,ship,foam],
     update(dt,P){
-      time=(time+dt)%circuitSeconds;
+      time=ride.advance(dt,(time+dt)%circuitSeconds);
       const q=cruisePose(time);
       ship.position.set(q.x,water+.038*sin(time*1.42),q.z);
       ship.rotation.set(.005*sin(time*.92),q.yaw,.004*sin(time*1.28),'YXZ');

@@ -1038,6 +1038,7 @@ export function createYeouido(T,scene) {
   const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
   const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);
   return {
+    ride:cruise.ride,
     update(dt,P) {
       cruise.update(dt,P);
       const near=Math.hypot(P.x+4318,P.z-3957);
@@ -1076,6 +1077,7 @@ export function createYeouido(T,scene) {
       time.value=(time.value+dt)%3600;
     },
     dispose() {
+      cruise.ride.dispose();
       for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,...cruise.meshes,rest,...lot,...runners.meshes,...riders.meshes]) {
         scene.remove(mesh);
         mesh.dispose?.();

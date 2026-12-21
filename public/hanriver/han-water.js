@@ -14,7 +14,11 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     if (plazaPending || disposed || !P || Math.abs(P.x+3940)>1260 || Math.abs(P.z-4230)>1260) return;
     plazaPending = true;
     import('./yeouido.js').then(m => {
-      if (!disposed) extra.push(m.createYeouido(THREE, scene));
+      if (!disposed) {
+        const park=m.createYeouido(THREE, scene);
+        api.ride=park.ride;
+        extra.push(park);
+      }
     }).catch(e => console.warn('[han-water] Yeouido', e));
   }
   const api = { piers: [], boats: [], update(dt, P, tod) { approach(P); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); } };

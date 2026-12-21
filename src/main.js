@@ -309,8 +309,14 @@ const closeModals = all => {
   if (all) { R.racing?.handleKey('Escape'); fleet.garageOpen && fleet.toggleGarage(false); avatar.wardrobeOpen && avatar.toggleWardrobe(false); }
   else if (R.racing?.modalOpen) R.racing.toggleModal(false);
 };
+function cruiseAction() {
+  if (st.mode !== 'walk' || st.bike || traffic.riding || st.seat || anyOpen() || D.body.classList.contains('ui-modal')) return false;
+  const used=R.hw?.ride?.use(st, ensureQuests, toast);
+  if (used && trip.goal) trip.stop();
+  return used;
+}
 const kH = [
-  () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
+  () => (R.npc?.open ? R.npc.closeDrawer() : cruiseAction() || R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
   () => { if (!(R.cj?.nearCar && R.cj.f()) && !exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
@@ -417,6 +423,7 @@ function syncDock() {
 }
 function setMode(m, launching = false) {
   if (m === st.mode) return;
+  R.hw?.ride?.release(st);
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
   if (autoFly.on) stopAF();
   if (m !== 'walk') { fleet.stowParachute(true); traffic.toggleBusRide(true); }
@@ -470,6 +477,7 @@ async function teleport(x, z, prepared = false) {
     if (border.needed(x,z) && !await border.travel(x,z)) return false;
   }
   const id = travelId;
+  R.hw?.ride?.release(st);
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
@@ -670,6 +678,7 @@ function updateCamera(dt) {
   camera.position.y = Mx(camera.position.y, surfaceAt(camera.position.x, camera.position.z, P.y, 1.5) + .8, st.camFloor ?? -1e9);
   if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) R.walkCam?.(camera.position, tgt, dt, R.busStops?.stops);
+  if (R.hw?.ride?.area) R.hw.ride.view(st,camera,tgt);
   camera.lookAt(tgt); _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
@@ -811,7 +820,20 @@ function stepWorld(dt, fdt, live) {
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
   trip.step(dt);
+  // Sync the vessel before walking, avatar transforms and the first-person camera.
+  R.hw?.update(dt,P,env.tod);
+  const ride=R.hw?.ride;
+  if (ride) {
+    if (ride.area && (st.mode!=='walk'||traffic.riding||st.bike)) ride.release(st);
+    ride.hud(st.mode==='walk' && !traffic.riding && !st.bike && !anyOpen() ? ride.status(P) : '', cruiseAction);
+  }
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
+  else if (ride?.area) {
+    const [fwd,side,run]=axes(keys);
+    ride.walk(st,dt,fwd,side,run,velVec);
+    person.position.copy(P);
+    person.rotation.set(0,st.yaw,0);
+  }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
   fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);
   if (border.needed(P.x,P.z,true)) {
@@ -835,7 +857,7 @@ function stepWorld(dt, fdt, live) {
   if (flightFx.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
   updateCamera(dt); flightFx.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);
   if (live) hanRiver?.update(clock.elapsedTime, su.sunPosition.value, env.tod, isLow());
-  for (const s of [R.streetlights, R.busStops, R.rooftops, R.mountainDecks, R.tunnels, R.hw, subway, weather, R.interact, R.cj]) s?.update(dt, P, env.tod);
+  for (const s of [R.streetlights, R.busStops, R.rooftops, R.mountainDecks, R.tunnels, subway, weather, R.interact, R.cj]) s?.update(dt, P, env.tod);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (const p of streetProps) p.update(dt, P);
@@ -859,7 +881,10 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame();
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera);
+  const hidePassenger=R.hw?.ride?.area && person.visible && !photo;
+  if(hidePassenger) person.visible=false;
+  try { zeroHitch.renderFrame(); } finally { if(hidePassenger) person.visible=true; }
   G.phonePreview?.(renderer.domElement);
   exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
