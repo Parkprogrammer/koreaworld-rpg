@@ -34,7 +34,10 @@ try {
   globalThis.__game={hour:12,weather:{mode:'clear'}};
   const at=(x,z)=>api.update(.016,{x,z});
   at(-4318,3957);
-  const [floor,jets,plants,mats,trees,people,signs]=scene.children;
+  const [floor,jets,plants,mats]=scene.children;
+  const trees=scene.getObjectByName('yeouido-cherries');
+  const people=scene.getObjectByName('yeouido-picnickers');
+  const signs=scene.getObjectByName('yeouido-signs');
   const sails=scene.getObjectByName('yeouido-cloud-shades');
   const steps=scene.getObjectByName('yeouido-terraces');
   const crowd=scene.getObjectByName('yeouido-water-visitors');
@@ -46,6 +49,13 @@ try {
     assert(data.mats.every(([u,,v])=>Math.hypot(u-x,v-z)>1.4));
   }
   for(const [x,,z] of data.waders) assert(Math.hypot(x+4328,z-3962)>4.5);
+  const figures=scene.children.filter(m=>m.isInstancedMesh);
+  assert.equal(figures.length,12);
+  assert.equal(figures.reduce((n,m)=>n+m.instanceMatrix.count,0),
+    data.waders.length+data.mats.reduce((n,_,i)=>n+(i%4?2:1),0));
+  assert(figures.every(m=>m.instanceMatrix.array.every(Number.isFinite)));
+  const alpha=trees.material.map.image.data.filter((_,i)=>i%4===3);
+  assert(alpha.some(x=>x===0) && alpha.some(x=>x===255));
   assert(data.trees.length>=25);
   assert.deepEqual(data.signs.map(s=>s[0]).sort(),[0,0,1,2,3]);
   assert(trees.visible && signs.visible && !people.visible);
@@ -59,12 +69,18 @@ try {
   Date.now=()=>Date.UTC(2026,0,6);
   at(-4000,4140);
   assert.equal(shader.uniforms.parkSeason.value,0);
+  assert(!trees.visible && scene.getObjectByName('yeouido-trunks').visible);
   assert(!people.visible && !mats.visible);
   Date.now=()=>+july;
   at(-4318,3957);
   assert(floor.visible && jets.visible && plants.visible && !mats.visible);
   at(-4000,4140);
   assert(mats.visible && !jets.visible);
+  const initial=people.instanceMatrix.array.slice();
+  at(-3900,4180);
+  assert(people.count<people.instanceMatrix.count);
+  at(-4000,4140);
+  assert.deepEqual(people.instanceMatrix.array,initial);
   globalThis.__game.weather.mode='rain';
   at(-4000,4140);
   assert(!mats.visible && !people.visible && sails.visible);

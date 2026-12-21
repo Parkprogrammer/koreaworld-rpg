@@ -24,8 +24,8 @@ function surface(T, scene, name, material) {
         uv.push(tag[0],tag[1]);
         if(!j) continue;
         const a=base+i,b=base+(i+1)%n;
-        if(j!==1 || rows.length===2) indices.push(a-n,b,b-n);
-        if(j!==rows.length-1 || rows.length===2) indices.push(a-n,a,b);
+        if(j!==1 || rows[0][0].some((v,k)=>v!==rows[0][1][k])) indices.push(a-n,b,b-n);
+        if(j!==rows.length-1 || row[0].some((v,k)=>v!==row[1][k])) indices.push(a-n,a,b);
       }
     }
   }
@@ -38,14 +38,14 @@ function surface(T, scene, name, material) {
       if (i>=2) indices.push(base,base+i,base+i-1);
     });
   }
-  function build() {
+  function build(count) {
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     if (uv.length===positions.length/3*2) g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     g.setIndex(indices);
     g.computeVertexNormals();
-    const mesh=new T.Mesh(g,material);
+    const mesh=count===undefined?new T.Mesh(g,material):new T.InstancedMesh(g,material,count);
     mesh.name=name;
     mesh.visible=false;
     scene.add(mesh);
@@ -267,134 +267,344 @@ function shapes(g) {
   return {limb,oval};
 }
 
-function grove(T,scene,season) {
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  mat.onBeforeCompile=s=>{
-    s.uniforms.parkSeason=season;
-    s.vertexShader='uniform float parkSeason;\n'+s.vertexShader.replace('#include <color_vertex>',`
-      #include <color_vertex>
-      if(uv.x>.5) {
-        if(parkSeason==1.) vColor.rgb=vec3(.99,.63,.71)*uv.y;
-        if(parkSeason==3.) vColor.rgb=vec3(.85,.25,.055)*uv.y;
+// Local geometry helpers. Cross sections follow the actual bone or branch.
+const TAU=Math.PI*2;
+function twigRandom(seed) {
+  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+}
+function tube(g,a,b,ra,rb,col,tag=[0,0],n=7) {
+  const [x,y,z]=b.map((v,i)=>v-a[i]), len=Math.hypot(x,y,z);
+  if(len<1e-6) return;
+  const h=Math.hypot(x,z),u=h>1e-6?[z/h,0,-x/h]:[1,0,0];
+  const v=[-y*u[2]/len,(x*u[2]-z*u[0])/len,y*u[0]/len];
+  const loop=(p,r)=>Array.from({length:n},(_,j)=>{
+    const t=j*TAU/n;
+    return p.map((q,i)=>q+r*(Math.cos(t)*u[i]+Math.sin(t)*v[i]));
+  });
+  g.rings([loop(a,ra),loop(b,rb)],col,tag);
+}
+
+// Generate one cutout of a terminal branch. Mips filter the tiny gaps in the distance.
+function leafSpray(T) {
+  const N=256, pixels=new Uint8Array(N*N*4),rand=twigRandom(1183);
+  function stroke(x,y,a,b,r,tone,leaf) {
+    const dx=a-x,dy=b-y,L=Math.hypot(dx,dy)||1;
+    const x0=Math.max(0,Math.floor(Math.min(x,a)-r)),x1=Math.min(N-1,Math.ceil(Math.max(x,a)+r));
+    const y0=Math.max(0,Math.floor(Math.min(y,b)-r)),y1=Math.min(N-1,Math.ceil(Math.max(y,b)+r));
+    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+      const t=((i-x)*dx+(j-y)*dy)/(L*L),d=((i-x)*dy-(j-y)*dx)/L;
+      if(t<0||t>1||Math.abs(d)>r*(leaf?Math.sin(Math.PI*t)**.78:1))continue;
+      const m=4*(j*N+i),c=leaf?tone*(d<0?.83:1)*(Math.abs(d)<.45?1.19:1):tone;
+      pixels[m]=Math.min(255,c); pixels[m+1]=Math.min(255,c*(leaf?1.03:.68));
+      pixels[m+2]=Math.min(255,c*.86);pixels[m+3]=255;
+    }
+  }
+  function branch(x,y,dir,len,depth) {
+    const endX=x+Math.sin(dir)*len,endY=y+Math.cos(dir)*len;
+    stroke(x,y,endX,endY,depth*.54+.6,95,false);
+    for(let i=0;i<8;i++) {
+      const t=.19+i*.102,angle=dir+(i%2?1:-1)*(.55+rand()*.7);
+      const px=x+(endX-x)*t,py=y+(endY-y)*t;
+      if(depth>0) branch(px,py,angle,len*(.31+rand()*.14),depth-1);
+      else {
+        const r=8+rand()*11;
+        stroke(px,py,px+r*Math.sin(angle),py+r*Math.cos(angle),2.1+rand()*2.2,147+rand()*103,true);
       }
+    }
+  }
+  branch(128,3,0,193,2);
+  const tex=new T.DataTexture(pixels,N,N);
+  tex.magFilter=T.LinearFilter;
+  tex.minFilter=T.LinearMipmapLinearFilter;
+  tex.generateMipmaps=true;
+  tex.needsUpdate=true;
+  return tex;
+}
+
+function grove(T,scene,season,time) {
+  const woodMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  woodMat.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 barkPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbarkPoint=position;');
+    s.fragmentShader='varying vec3 barkPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 grain=barkPoint.xz*135.+sin(barkPoint.y*4.+barkPoint.xz*3.);
+      float fade=1.-smoothstep(8.,34.,length(vViewPosition));
+      diffuseColor.rgb*=1.+fade*(.24*sin(grain.x)*cos(grain.y)+.11*sin(grain.y*2.32));
+    `);
+  };
+  const bark=surface(T,scene,'yeouido-trunks',woodMat);
+  const mat=new T.MeshLambertMaterial({map:leafSpray(T),vertexColors:true,side:T.DoubleSide,alphaTest:.38});
+  mat.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{parkSeason:season,parkTime:time});
+    s.vertexShader='uniform float parkSeason,parkTime;\n'+s.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      float lightness=vColor.g;
+      if(parkSeason==1.) vColor.rgb=vec3(1.,.69,.76)*(.74+lightness);
+      if(parkSeason==3.) vColor.rgb=vec3(.92,.25,.035)*(.48+lightness);
     `).replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      if(uv.x>.5 && parkSeason==0.) transformed=vec3(0.);
+      transformed.x+=uv.y*.055*sin(parkTime*1.6+position.x*.7+position.z*.37);
+      transformed.y+=uv.y*.023*sin(parkTime*2.1+position.z);
     `);
   };
-  const g=surface(T,scene,'yeouido-cherries',mat),{limb,oval}=shapes(g);
+  const leaves=surface(T,scene,'yeouido-cherries',mat);
+  const rand=twigRandom(7954);
+  const palette=[0x90b14e,0x64923e,0xa7be59,0x76a741,0xbec964,0x70a43e];
   [...data.trees,...data.bank].forEach(([x,y,z,k],i)=>{
-    const base=[x,y-.28,z],fork=[x+.16,y+1.55*k,z];
-    limb(base,fork,.21*k,.15*k,0x584136);
-    for(let j=0;j<5;j++) {
-      const a=i*1.87+j*1.257, dx=Math.sin(a)*k,dz=Math.cos(a)*k;
-      const elbow=[x+dx*.84,y+2.45*k,z+dz*.84];
-      const tip=[x+dx*1.76,y+(3.3+.32*Math.sin(i+j))*k,z+dz*1.76];
-      limb(fork,elbow,.11*k,.08*k,0x584136);
-      limb(elbow,tip,.08*k,.023*k,0x60493a);
-      limb(elbow,[x+dx*.62,y+4*k,z+dz*.62],.065*k,.02*k,0x60493a);
-      oval(tip,1.39*k,1.1*k,1.41*k,[0x709342,0x577d39,0x89a54f][j%3],[1,.72+.06*j],8);
+    const height=k*(.93+rand()*.46),spread=k*(.82+rand()*.48);
+    const wood=[0x594939,0x655142,0x504138,0x6c5947][i%4];
+    const point=(r,h,a)=>[x+spread*r*Math.sin(a),y+height*h,z+spread*r*Math.cos(a)];
+    const lean=rand()*TAU;
+    const root=point(0,-.31,lean),ankle=point(.05,.36,lean),fork=point(.16,1.63+rand()*.56,lean);
+    // Fluted root flare, a slight bend and secondary forks at different heights.
+    for(let b=0;b<5;b++){
+      const a=b*1.257+lean;
+      tube(bark,point(.42,-.055,a),ankle,.093*k,.063*k,wood,[0,0],5);
     }
-    oval([x,y+4.27*k,z],1.95*k,1.32*k,1.95*k,0x789645,[1,1],8);
-    // Broken edges catch the side light without adding a texture atlas.
-    for(let j=0;j<95;j++){
-      const a=j*2.39996+i,dx=Math.cos(a),dz=Math.sin(a),t=j/95;
-      const r=(2.46+Math.sin(j*53+i)*.36)*Math.sqrt(1-t*t);
-      const h=2.83+t*2.7+.37*Math.cos(j*27+i);
-      const f=(u,v,w)=>[x+k*(dx*(r+u)-dz*v),y+k*(h+w),z+k*(dz*(r+u)+dx*v)];
-      const top=f(.29,0,.42),left=f(.1,-.50,-.03),right=f(.1,.50,-.03),end=f(.61,0,-.20);
-      const col=[0x708e43,0x567536,0x88a549,0x648342,0x93a448][j%5];
-      const tag=Array(3).fill([1,.78+t*.27]);
-      g.face([top,left,end],col,tag);
-      g.face([top,end,right],col,tag);
-      g.face([left,f(0,0,-.5),end],0x45652f,tag);
-    }
-  });
-  return g.build();
-}
-
-// Seated background figures stay with the mats. They are scenery, with no
-// citizen ID, collision, dialogue or changes to simulation state.
-function guests(T,scene,time) {
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  mat.onBeforeCompile=s=>{
-    s.uniforms.parkTime=time;
-    s.vertexShader='uniform float parkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      transformed.x += uv.x*.016*sin(parkTime*1.4+uv.y);
-      transformed.y += uv.x*.009*cos(parkTime*2.2+uv.y);
-    `);
-  };
-  const g=surface(T,scene,'yeouido-picnickers',mat),{limb,oval}=shapes(g);
-  const clothes=[0x426490,0xeac690,0x9d5048,0x416e63,0xe4dcd0,0x886d98];
-  data.mats.forEach(([x,y,z,dx,dz],i)=>{
-    const a=.46+.46*Math.sin(i*13), c=Math.cos(a),s=Math.sin(a);
-    for (const side of i%4===0?[-1]:[-1,1]) {
-      const p=(f,h,l=0)=>{
-        const u=side*(.65-f),v=l-.17,X=u*c-v*s,Z=u*s+v*c;
-        return [x+X,y+.04+dx*X+dz*Z+h,z+Z];
-      };
-      const tag=[1,i*2+side], shirt=clothes[(i*5+side+1)%6],skin=i%3?0xe6b18b:0xc38b67;
-      const hair=i%2?0x29201f:0x49332b,jeans=i%3?0x38465e:0x524b42;
-      oval(p(0,.17),.16,.14,.18,jeans);
-      limb(p(0,.2),p(.065,.62),.145,.175,shirt,tag);
-      oval(p(.065,.59),.179,.108,.175,shirt,tag);
-      limb(p(.06,.6),p(.08,.76),.066,.063,skin,tag);
-      oval(p(.085,.815),.114,.148,.116,skin,tag,8);
-      oval(p(.054,.894),.129,.1,.129,hair,tag,8);
-      oval(p(-.005,.811),.073,.125,.105,hair,tag);
-      for (const t of [-1,1]) {
-        const knee=p(.32,.23,.24*t), ankle=p(.47,.075,-.06*t);
-        limb(p(0,.16,.085*t),knee,.10,.08,jeans);
-        oval(knee,.082,.087,.085,jeans);
-        limb(knee,ankle,.08,.049,jeans);
-        oval(ankle,.102,.05,.061,0xf0ebe4);
-        const elbow=p(.16,.37,.206*t),hand=p(.33,.32,.13*t);
-        limb(p(.055,.61,.12*t),elbow,.08,.057,shirt,tag);
-        limb(elbow,hand,.056,.038,skin,tag);
-        oval(hand,.045,.055,.044,skin,tag);
-        oval(p(.19,.825,.044*t),.012,.013,.012,0x322625,tag);
+    tube(bark,root,ankle,.26*k,.17*k,wood,[0,0],10);
+    tube(bark,ankle,fork,.17*k,.129*k,wood,[0,0],10);
+    const leader=point(.36,3.22,lean+.3);
+    tube(bark,fork,leader,.135*k,.061*k,wood,[0,0],9);
+    for(let j=0;j<7;j++) {
+      const a=lean+j*2.4+rand()*.44, r=j===6?.36:.97+rand()*.87;
+      const origin=fork.map((q,c)=>q+(leader[c]-q)*j*.144);
+      const bend=point(r*.51,2.1+j*.21+rand()*.48,a+.26);
+      const end=point(r,j===6?4.64:2.85+j*.196+rand()*.56,a);
+      tube(bark,origin,bend,(.107-j*.006)*k,.058*k,wood);
+      tube(bark,bend,end,.072*k,.036*k,wood);
+      for(let m=0;m<5;m++){
+        const dir=a+(m-2)*.72, ext=spread*(.58+rand()*.64);
+        const tip=[end[0]+ext*Math.sin(dir),end[1]+height*(rand()*1.26-.20),end[2]+ext*Math.cos(dir)];
+        tube(bark,end,tip,.038*k,.006*k,wood,[0,0],4);
+        for(let b=0;b<7;b++){
+          const angle=dir+(b-3)*1.22+rand()*.57;
+          const t=.21+.78*rand(), pitch=(rand()-.46)*2.72;
+          const len=k*(1.02+.72*rand()),width=len*(.56+.24*rand());
+          const branch=end.map((v,index)=>v+(tip[index]-v)*t);
+          const side=[Math.cos(angle)*width,.3*width*(rand()-.5),-Math.sin(angle)*width];
+          const axis=[Math.cos(pitch)*Math.sin(angle)*len,Math.sin(pitch)*len,Math.cos(pitch)*Math.cos(angle)*len];
+          const p=(u,v)=>branch.map((q,index)=>q+u*side[index]+v*axis[index]);
+          const col=palette[(i+Math.floor(rand()*3)+(pitch>.55?2:0))%palette.length];
+          leaves.face([p(-1,0),p(1,0),p(1,1),p(-1,1)],col,[[0,0],[1,0],[1,1],[0,1]]);
+        }
       }
     }
   });
-  return g.build();
+  const crown=leaves.build(),trunk=bark.build();
+  // Mottled vertical bark ridges and darker root collars.
+  const {position,color}=trunk.geometry.attributes;
+  for(let v=0;v<position.count;v++) {
+    const x=position.getX(v),y=position.getY(v),z=position.getZ(v);
+    const tone=1+.23*Math.sin(91*x+5*y)+.17*Math.sin(74*z-2*y);
+    for(let j=0;j<3;j++)color.array[3*v+j]*=tone;
+  }
+  return {crown,trunk};
 }
 
-function visitors(T,scene,time) {
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  mat.onBeforeCompile=s=>{
-    s.uniforms.parkTime=time;
-    s.vertexShader='uniform float parkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      transformed.x+=uv.x*.027*sin(parkTime*1.7+uv.y);
-      transformed.z+=uv.x*.018*cos(parkTime*1.1+uv.y);
-    `);
-  };
-  const g=surface(T,scene,'yeouido-water-visitors',mat),{limb,oval}=shapes(g);
-  data.waders.forEach(([x,y,z,a,k],i)=>{
-    const p=(f,h,l=0)=>[x+k*(f*Math.sin(a)+l*Math.cos(a)),y+.048+k*h,z+k*(f*Math.cos(a)-l*Math.sin(a))];
-    const shirt=[0xe7ded1,0x254c65,0x46877b,0xe39b36,0xb64232,0xe8d9bb,0x323842,0xe5857a][i%8];
-    const pants=[0x273748,0x425669,0xb89872][i%3],skin=i%2?0xe0a67e:0xc79269,tag=[1,i*2.43];
-    const lean=i%5===0?.24:.035;
-    for(const t of [-1,1]) {
-      const foot=p(t*.095,.045,t*.146),knee=p(.06,.46,t*.119);
-      limb(foot,knee,.045,.075,skin);
-      limb(knee,p(0,.94,t*.095),.094,.116,pants);
-      oval(foot,.083,.054,.109,0x474447);
-      const elbow=p(lean+.065,.99,t*.23),hand=p(lean+.10+(i%3)*.095,.79+.09*(i%4),t*.18);
-      limb(p(lean,1.32,t*.145),elbow,.088,.066,shirt,tag);
-      limb(elbow,hand,.058,.035,skin,tag);
-      oval(hand,.052,.07,.05,skin,tag);
+
+// One smooth, posed mesh per outfit, shared by all its instances.
+// Local +Z faces the person across the mat. Heights are in metres.
+function figure(g,style,seated) {
+  const skin=[0xd89d77,0xf2c29d,0xe8ad89,0xc48c69,0xe4b192,0xeab994][style];
+  const shirt=[0x285568,0xe3d3b9,0x924f45,0x3e6654,0xd8ac52,0x9eafc8][style];
+  const jeans=[0x253345,0x495c71,0x36414c,0x968573,0x25354b,0x405572][style];
+  const hair=[0x2d221e,0x402a22,0x201e1c,0x221c1a,0x30251e,0x362a26][style];
+  const long=style%2===1, scale=long?.89:1;
+  const hips=seated?.155:.885, lean=seated?[.075,.028,.12,-.028,.065,.03][style]:style===3?.125:.025;
+  const shoulder=hips+.495, head=hips+.693;
+  const phase=style*1.42, tag=[1,phase],still=[0,phase];
+  const forward=h=>lean*Math.max(0,Math.min(1,(h-hips)/.5));
+  const p=(x,h,z=0)=>[x,h,forward(h)+z];
+  const {oval}=shapes(g);
+  const capsule=(a,b,r,s,col,t=tag,n=8)=>tube(g,a,b,r,s,col,t,n);
+  function profile(rows,col,t=tag,n=14,fold=0) {
+    const rings=rows.map(([x,h,z,w,d],i)=>Array.from({length:n},(_,j)=>{
+      const a=TAU*j/n, r=1+fold*Math.sin(a*5+i*.34);
+      return [x+w*r*Math.cos(a),h,z+d*r*Math.sin(a)];
+    }));
+    g.rings(rings,col,t);
+  }
+  const body=(rows,col,fold=0)=>profile(rows.map(([h,w,d,z=0])=>
+    [0,h+hips,forward(h+hips)+z,w*scale,d]),col,tag,18,fold);
+  // Loose fabric at the waist, shoulder slope, neckline and stitched hems.
+  body([[-.055,.04,.04],[-.043,.191,.126],[.002,.193,.127],[.028,.183,.119],
+    [.055,.19,.126],[.11,.175,.117],[.19,.159,.103],[.31,.18,.115,.008],
+    [.395,.197,.12,.005],[.46,.197,.105],[.498,.177,.089],
+    [.526,.116,.076],[.536,.078,.066],[.507,.041,.045]],shirt,.032);
+  body([[-.042,.194,.129],[-.024,.194,.129]],style===1?0xc4ac94:shirt,.022);
+  if(style===0||style===5) for(const h of [.283,.31,.337])
+    body([[h,.187,.124,.008],[h+.011,.19,.125,.008]],0xe8e4db);
+  capsule(p(0,shoulder),p(0,head-.045),.063,.052,skin);
+  body([[.522,.091,.075],[.544,.083,.068],[.544,.061,.052]],style===2?0xe8d6bd:shirt);
+  const yaw=[-.10,.16,-.21,.18,.055,-.13][style];
+  const face=(x,h,z)=>[Math.cos(yaw)*x+Math.sin(yaw)*z,head+h,lean+.024+Math.cos(yaw)*z-Math.sin(yaw)*x];
+  const headRows=(rows,col)=>g.rings(rows.map(([h,w,d,z])=>Array.from({length:18},(_,i)=>{
+    const a=TAU*i/18;
+    return face(w*Math.cos(a),h,z+d*Math.sin(a));
+  })),col,tag);
+  headRows([[-.124,0,0,.052],[-.118,.036,.046,.041],[-.098,.061,.072,.023],
+    [-.056,.078,.091,.008],[-.022,.088,.095,.006],[.016,.088,.093,.002],
+    [.045,.088,.1,0],[.087,.079,.084,-.006],[.116,.047,.059,-.013],[.13,0,0,0]],skin);
+  // Nasal bridge, eyelids, brows and ears sit on the head, including when turned.
+  headRows([[-.054,0,0,.094],[-.044,.014,.013,.103],[-.033,.011,.015,.105],
+    [.013,.006,.006,.093],[.022,0,0,.092]],skin);
+  capsule(face(-.019,-.076,.095),face(0,-.079,.097),.002,.003,0x945646);
+  capsule(face(0,-.079,.097),face(.019,-.076,.095),.003,.002,0x945646);
+  for(const s of [-1,1]) {
+    oval(face(s*.087,-.023,-.008),.013,.026,.016,skin,tag);
+    oval(face(s*.034,-.007,.092),.0135,.0042,.0038,0x372725,tag);
+    capsule(face(s*.018,.014,.096),face(s*.043,.019,.084),.0033,.004,hair);
+    capsule(face(s*.043,.019,.084),face(s*.056,.014,.074),.004,.001,hair);
+  }
+  // Swept fringe and a layered cap with a lower hairline behind each ear.
+  const hairRows=[];
+  for(let j=0;j<=7;j++) hairRows.push(Array.from({length:24},(_,i)=>{
+    const a=TAU*i/24,front=Math.sin(a), fringe=.015*Math.sin(a*6+phase)+.006*Math.sin(a*11);
+    const base=front>.60?.05+fringe:front>.08?-.007+fringe:long?-.118:-.061;
+    const t=j/7,h=base+((style>=4?.135:.155)-base)*t;
+    const r=Math.sqrt(Math.max(0,1-(Math.max(0,h-.024)/.131)**2));
+    const radius=style>=4?.097:.104;
+    return face(radius*r*Math.cos(a)-t*.006,h,.119*r*front-.012);
+  }));
+  g.rings(hairRows,hair,tag);
+  // Anchor a continuous crown beneath the layered strands.
+  oval(face(0,.059,-.015),.098,.085,.111,hair,tag,14);
+  if(style<4)for(let j=0;j<10;j++){
+    const u=(j-4.5)*.016,v=.106*Math.sqrt(1-(u/.106)**2);
+    const end=face(u,.029+.019*Math.sin(j*.45+phase),v-.004);
+    const mid=face(u*.85-.017,.101,v*.8);
+    capsule(face(-.012,.137,-.013),mid,.015,.017,hair,tag,6);
+    capsule(mid,end,.017,.002,j%3?hair:0x392b27,tag,6);
+  }
+  if(long) {
+    oval(face(0,-.105,-.078),.099,.166,.061,hair,tag,10);
+    if(style===1) {
+      oval(face(0,.094,-.111),.061,.059,.06,hair,tag,8);
+      capsule(face(0,.071,-.124),face(.044,-.224,-.17),.042,.022,hair);
+    } else for(const s of [-1,1])
+      capsule(face(.076*s,-.023,-.053),face(.094*s,-.25,.018),.032,.019,hair);
+  }
+  if(style===4 || style===5) {
+    headRows([[.022,.111,.134,-.008],[.075,.11,.131,-.01],[.123,.093,.119,-.01],[.157,.058,.071,-.01],[.169,0,0,-.01]],style===4?0x314264:0xe3ceab);
+    oval(face(0,.031,.083),style===4?.093:.164,.01,style===4?.102:.159,style===4?0x314264:0xe3ceab,tag,12);
+  }
+  for(const s of [-1,1]) {
+    const hip=[s*.085,hips,.006];
+    const bent=seated && style%3===1 && s===1;
+    const knee=seated?[s*(bent?.13:.273),bent?.45:.165,.29]:[s*.113,.49,s*.068+.025];
+    const ankle=seated?[s*(bent?.135:-.048),.091,.41+s*.052]:[s*.154,.087,s*.116];
+    const mid=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+    const shorts=!seated && style!==1;
+    capsule(hip,knee,.098,.077,jeans,still,10);
+    oval(knee,.079,.079,.079,jeans,still,10);
+    if(!seated && style!==1) {
+      const hem=[knee[0],knee[1]-.035,knee[2]];
+      capsule(mid(hip,knee,.8),hem,.086,.083,jeans,still,12);
+      capsule(hem,[hem[0],hem[1]-.012,hem[2]],.084,.060,jeans,still,12);
     }
-    limb(p(0,.84),p(lean,1.31),.187,.204,shirt,tag);
-    oval(p(lean,1.3),.206,.112,.19,shirt,tag);
-    limb(p(lean,1.37),p(lean,1.49),.07,.06,skin,tag);
-    oval(p(lean,1.55),.128,.157,.127,skin,tag);
-    oval(p(lean-.03,1.625),.147,.116,.139,0x352b27,tag);
-    if(i%3===0) oval(p(lean+.035,1.627),.194,.037,.207,0xe9cd96,tag);
-  });
-  return g.build();
+    const calf=mid(knee,ankle,.34);
+    capsule(knee,calf,shorts?.059:.077,shorts?.062:.068,shorts?skin:jeans,still);
+    capsule(calf,ankle,shorts?.062:.068,shorts?.037:.053,shorts?skin:jeans,still);
+    capsule(mid(knee,ankle,.86),ankle,.051,.051,0xe1e0d8,still);
+    const [u,,v]=ankle;
+    profile([[u,.018,v+.04,.058,.119],[u,.039,v+.04,.063,.122],[u,.08,v+.026,.059,.105],
+      [u,.113,v-.01,.055,.066],[u,.118,v-.01,0,0]],style===3?0x393935:0xece6d9,still,10);
+    profile([[u,.012,v+.04,.056,.116],[u,.018,v+.04,.064,.125],[u,.037,v+.04,.064,.125]],0xb5b3ad,still,10);
+    for(let j=0;j<3;j++) capsule([u-.03,.099-j*.008,v+.034+j*.019],[u+.03,.099-j*.008,v+.034+j*.019],.004,.004,0xf8f8f2,still,4);
+    const joint=p(s*.177*scale,shoulder-.045);
+    const elbow=p(s*.23*scale,hips+.218,seated?.105:.008);
+    const raised=(style===0||style===3)&&s===1;
+    const wrist=raised?p(s*.14,hips+.39,.265):seated?p(bent?s*.215:s*.174,hips+(bent?.35:.11),bent?.194:.273)
+      :p(s*.208,hips-.025,.102+style*.022);
+    const cuff=mid(joint,elbow,long?.57:.81);
+    oval(joint,.077,.078,.083,shirt,tag,8);
+    capsule(joint,cuff,.078,.069,shirt,tag,10);
+    capsule(mid(joint,cuff,.90),cuff,.072,.071,shirt,tag,10);
+    capsule(cuff,mid(joint,elbow,long?.60:.84),.068,.047,shirt,tag,10);
+    capsule(cuff,elbow,.052,.045,skin);
+    oval(elbow,.046,.046,.046,skin,tag);
+    capsule(elbow,wrist,.048,.028,skin);
+    const hand=mid(elbow,wrist,1.17);
+    capsule(wrist,hand,.029,.032,skin);
+    oval(hand,.033,.038,.039,skin,tag,8);
+    for(let finger=0;finger<4;finger++){
+      const offset=(finger-1.5)*.014;
+      const joint=[hand[0]-.012*s,hand[1]+offset,hand[2]+.023];
+      const tip=[hand[0]-(raised?.055:.028)*s,hand[1]+offset-(raised?0:.019),hand[2]+.055-Math.abs(offset)*.32];
+      capsule(joint,tip,.009,.006,skin,tag,5);
+    }
+    oval([hand[0]-s*.026,hand[1]+.01,hand[2]+.014],.015,.025,.016,skin,tag);
+    if(raised) {
+      const [a,b,c]=hand;
+      profile([[a-.034,b-.063,c,.031,.031],[a-.034,b+.056,c,.043,.043]],0xe6cfad,tag,10);
+      oval([a-.034,b+.058,c],.046,.009,.046,0x372d26,tag,10);
+    }
+  }
 }
+
+function parkPeople(T,scene,time,seated) {
+  const batches=Array.from({length:6},()=>[]);
+  if(seated) data.mats.forEach(([x,y,z,dx,dz],i)=>{
+    const a=.46+.46*Math.sin(i*13),c=Math.cos(a),s=Math.sin(a);
+    for(const side of i%4===0?[-1]:[-1,1]) {
+      const X=side*.65*c+.17*s,Z=side*.65*s-.17*c;
+      batches[(i*5+(side===1?3:0))%6].push([x+X,y+.035+dx*X+dz*Z,z+Z,-side*Math.PI/2-a,.96+.045*Math.sin(i)]);
+    }
+  });
+  else data.waders.forEach((p,i)=>batches[(i*5)%6].push(p));
+  const name=seated?'yeouido-picnickers':'yeouido-water-visitors';
+  return batches.map((rows,i)=>{
+    const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84});
+    mat.onBeforeCompile=s=>{
+      s.uniforms.parkTime=time;
+      s.vertexShader='uniform float parkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float phase=parkTime*1.38+uv.y+instanceMatrix[3].x;
+        transformed.z+=uv.x*.009*sin(phase);
+        transformed.y+=uv.x*.004*cos(phase*1.3);
+      `);
+    };
+    const g=surface(T,scene,i?name+'-'+i:name,mat);
+    figure(g,i,seated);
+    const mesh=g.build(rows.length);
+    // Local contact shading under the chin, inside the sleeves and at the hem.
+    const {position,color}=mesh.geometry.attributes;
+    const hip=seated?.155:.885;
+    for(let v=0;v<position.count;v++) {
+      const x=Math.abs(position.getX(v)), y=position.getY(v), h=y-hip;
+      const shade=(.73+.27*Math.min(1,y/.18))*
+        (1-.26*Math.exp(-((h-.552)**2/.0012+x*x/.008)))*
+        (1-.18*Math.exp(-((h+.051)**2/.0016+x*x/.036)))*
+        (1-.20*Math.exp(-((x-.148)**2/.0014+(h-.31)**2/.014)));
+      for(let j=0;j<3;j++)color.array[3*v+j]*=shade;
+    }
+    rows.forEach(([x,y,z,a,k],j)=>{
+      const m=new T.Matrix4().makeRotationY(a);
+      m.scale(new T.Vector3(k,k,k)).setPosition(x,y,z);
+      mesh.setMatrixAt(j,m);
+    });
+    mesh.computeBoundingSphere();
+    // Keep the original full bounds and compact just the visible matrices.
+    // No matrix allocations or uploads while the player stays in place.
+    const original=mesh.instanceMatrix.array.slice();
+    let lastX=Infinity,lastZ=Infinity;
+    mesh.userData.showNear=(x,z)=>{
+      if((lastX-x)**2+(lastZ-z)**2>16) {
+        lastX=x; lastZ=z;
+        let count=0;
+        for(let j=0;j<rows.length;j++) {
+          if((rows[j][0]-x)**2+(rows[j][2]-z)**2>125**2) continue;
+          mesh.instanceMatrix.array.set(original.subarray(16*j,16*j+16),16*count++);
+        }
+        mesh.count=count;
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+      mesh.visible=mesh.count>0;
+    };
+    return mesh;
+  });
+}
+
 
 function markers(T,scene) {
   // Single atlas for physical Korean signs. The simulation also runs without a DOM.
@@ -438,8 +648,9 @@ export function createYeouido(T,scene) {
   const time={value:0},water={value:0};
   const floor=plaza(T,scene,time,water), jets=spray(T,scene,time);
   const plants=gardens(T,scene), mats=picnics(T,scene);
-  const season={value:2},trees=grove(T,scene,season),people=guests(T,scene,time),signs=markers(T,scene);
-  const sails=furniture(T,scene),steps=masonry(T,scene),crowd=visitors(T,scene,time);
+  const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
+  const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
+  const sails=furniture(T,scene),steps=masonry(T,scene),crowd=parkPeople(T,scene,time,false);
   return {
     update(dt,P) {
       const near=Math.hypot(P.x+4318,P.z-3957);
@@ -449,24 +660,28 @@ export function createYeouido(T,scene) {
       plants.visible=near<460;
       mats.visible=Math.hypot(P.x+4000,P.z-4140)<230;
       signs.visible=Math.hypot(P.x+4160,P.z-4210)<425;
-      trees.visible=Math.hypot(P.x+4180,P.z-4080)<455;
-      jets.visible=people.visible=crowd.visible=false;
+      trees.visible=trunk.visible=Math.hypot(P.x+4180,P.z-4080)<455;
+      jets.visible=false;
+      for(const m of people)m.visible=false;
+      for(const m of crowd)m.visible=false;
       if (!floor.visible && !mats.visible && !trees.visible) return;
       const game=globalThis.__game, hour=game?.hour ?? game?.clockH?.();
       const wet=/rain|snow/.test(game?.weather?.mode);
       const date=new Date(Date.now()+324e5);
       mats.visible &&= !wet && hour>=9 && hour<22 && date.getUTCMonth()>=2 && date.getUTCMonth()<11;
-      people.visible=mats.visible && Math.hypot(P.x+4000,P.z-4140)<178;
+      if(mats.visible && Math.hypot(P.x+4000,P.z-4140)<178) for(const mesh of people)mesh.userData.showNear(P.x,P.z);
       const m=date.getUTCMonth()+1, d=date.getUTCDate();
       season.value=m<=2 || m===12 ? 0 : (m===3 && d>=26 || m===4 && d<=14) ? 1 : m>=10 ? 3 : 2;
+      trees.visible &&= season.value!==0;
       water.value=mulbitOn(date,hour,wet)?1:0;
       jets.visible=near<300 && !!water.value;
-      crowd.visible=near<205 && !!water.value;
+      if(near<205 && water.value) for(const mesh of crowd)mesh.userData.showNear(P.x,P.z);
       time.value=(time.value+dt)%3600;
     },
     dispose() {
-      for (const mesh of [floor,jets,plants,mats,trees,people,signs,sails,steps,crowd]) {
+      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd]) {
         scene.remove(mesh);
+        mesh.dispose?.();
         mesh.geometry.dispose();
         mesh.material.map?.dispose();
         mesh.material.dispose();
