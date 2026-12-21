@@ -11,6 +11,9 @@
 
 ### 웹과 PC 공통 원칙
 
+- 여러 시스템을 고칠 때는 수정 전 `npm run pc:source:check -- --trace`, 수정 후 `npm run pc:impact`로 관련 경로를 찾습니다. 실제 행동과 결과는 양쪽에서 별도로 확인합니다.
+- For changes across systems, run `npm run pc:source:check -- --trace` before editing and `npm run pc:impact` afterwards. Verify the actions and outcomes in both clients.
+
 - [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 읽고 `npm run pc:coverage`로 공유 경로를 확인합니다. `pc:dev`에서 현재 소스를 사용하고 `pc:source:check`로 실제 행동을 재생합니다. 고해상도 외형, 시민 추론과 편집기는 웹에 포함하지 않습니다.
 - Read [PC layers](docs/PC-LAYERS.md#english). Trace shared code with `npm run pc:coverage`. Work from current sources with `pc:dev` and replay real actions with `pc:source:check`. Keep detailed portraits, resident inference and editors outside web delivery.
 

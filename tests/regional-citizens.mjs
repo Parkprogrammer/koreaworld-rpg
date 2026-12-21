@@ -170,6 +170,7 @@ for (const sx of ['f', 'm']) for (const g of GIVEN[sx]) for (const su of SUR.sli
 const npc = rd('public/npc/npc.js'), nui = rd('public/npc/npc-ui.js');
 assert.ok(npc.includes("import { createRegionalCitizens } from './regional-citizen.js';"));
 assert.ok(npc.includes('regCit.updatePlans(applyDay);'));
+assert.ok(npc.includes('c.plan = planForDay(c, restOn, dayK, snOn)'));
 assert.ok(npc.includes('const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });'));
 assert.ok(/curDia = krR \? dialectFor\(krR\.sido\) : null;\n\s*regCur = krR \? regCit\.poolAt\(krR, citizens, streamer\.korea\?\.regions, streamer\.korea\?\.places\) : null;/.test(npc));
 // (the North Korea map, which has no citizen pool, is checked first)

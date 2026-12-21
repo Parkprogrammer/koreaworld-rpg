@@ -48,9 +48,21 @@ export async function atelier() {
   mod.setAvatarUi(WORLD_STATIC.avatarUi);
   const manager=mod.createAvatarManager({skins:{casual:new THREE.Group()},st:{mode:'walk'}});
   avatar={
-    async dress(raw) {
+    async dress(raw,street) {
+      // Only the live game's seasonal colours can accompany a street look.
+      // Never forward arbitrary makeDouble options from the transport.
+      const weather={};
+      if (street) {
+        for (const k of ['mask','hat','scarf','tights']) {
+          const value=street[k];
+          if (value==null) continue;
+          if (typeof value!=='string' || !/^#[0-9a-f]{6}$/i.test(value)) throw Error('Invalid seasonal dye');
+          weather[k]=value;
+        }
+        weather.sleeve=street.sleeve===true;
+      }
       let fittings,rig;
-      const model=await manager.makeDouble(checkLook(raw),{deferFace:true,
+      const model=await manager.makeDouble(checkLook(raw),{...weather,deferFace:true,
         *batchOutfit(_,ins) {
           rig=ins;
           fittings={pieces:ins.pc,head:ins.hb,eyes:ins.sp,face:ins.fm,skull:ins.hx};
