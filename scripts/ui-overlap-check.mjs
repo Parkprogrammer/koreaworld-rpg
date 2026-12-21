@@ -759,9 +759,9 @@ async function checkClockAndNews(p) {
 async function checkDesktopBars(p, sample) {
   await p.evaluate(() => document.exitPointerLock());
   const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
-  // Seven shared tools and the desktop More button. Secondary shortcuts stay collapsed.
-  if (await p.locator('#topbar > .explore-tool:visible').count() !== 8 ||
-      !await p.locator('#topbar > #net-btn').isVisible() ||
+  // Seven shared tools, the desktop car button (25차) and the More button. Secondary shortcuts stay collapsed.
+  if (await p.locator('#topbar > .explore-tool:visible').count() !== 9 ||
+      !await p.locator('#topbar > #net-btn').isVisible() || !await p.locator('#topbar > #car-btn').isVisible() ||
       await p.locator('#top-extra').isVisible() ||
       await p.locator('#keys .k-hint:visible').count() !== 1 ||
       await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
@@ -938,10 +938,22 @@ async function runVp(pw, vp, lang) {
     // 차 타고 내리기
     await setTag('car');
     // F can now select a different nearby action. Use the explicit vehicle command.
-    await p.locator(touch ? '#mb-menu' : '#menu-btn').click();
-    await p.locator('#ui-menu [data-t=quick]').click();
-    if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
-    await p.locator('#ui-travel [data-a=vehicle]').click();
+    // 25차 비평: 데스크톱은 위 막대의 차 단추 한 번 (가려지지 않았는지, 몇 ms에 운전이 되는지도 본다)
+    if (touch) {
+      await p.locator('#mb-menu').click();
+      await p.locator('#ui-menu [data-t=quick]').click();
+      if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
+      await p.locator('#ui-travel [data-a=vehicle]').click();
+    } else {
+      res.carMs = await p.evaluate(() => new Promise((ok, no) => {
+        const el = document.getElementById('car-btn'), r = el?.getBoundingClientRect();
+        if (!r?.width || !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) return no(Error('desktop car button hidden or covered'));
+        const t0 = performance.now(); el.click();
+        const tick = () => window.__game.st.mode === 'drive' ? ok(Math.round(performance.now() - t0)) : performance.now() - t0 > 15000 ? no(Error('car button did not start driving')) : setTimeout(tick, 100);
+        tick();
+      }));
+      console.log(`[${vp}] desktop car button: driving in ${res.carMs} ms`);
+    }
     await p.waitForFunction(() => window.__game.st.mode === 'drive');
     await p.waitForTimeout(3000); await sample('car');
     if (quality) {
