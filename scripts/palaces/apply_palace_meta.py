@@ -164,7 +164,7 @@ def main():
         if pid.startswith('kr-') and not pid.startswith('kr-hanok-'): circles += tree_circles(pid, d, name)  # 한옥마을은 원이 너무 많아 뺌
         metas.append({'id': hid, 'r': round(r), **({'fitTilt': 1} if hid in FIT_TILT else {}), 'far': True, 'near': round(700 + r), 'approxDims': True,
                       'glb': f'models/heroes/{hid}.glb', 'ry': 0, 'emissiveNight': 1.5, 'coll': m['coll']})
-        if pid == 'gyeongbokgung' and m.get('plat'):
+        if pid in ('gyeongbokgung', 'deoksugung', 'changdeokgung') and m.get('plat'):
             metas[-1].update(plat=m['plat'], walkSlope=1)
         shapes = []
         for f in m['far']:
