@@ -68,10 +68,10 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ}
     let points=[],s=0;
     function flush() {
       if(points.length>=2 && points.at(-1).s-points[0].s>.3) {
-        // Test support every 65 cm, then join at most four 3 m rows
-        // within 9 mm in height and 23 mm in plan. Keep room for the
-        // neighbouring dividers and B3 bicycle crossings.
-        points=simplifyStroke(points,12);
+        // When multiple streets share a tile, join up to four 3 m
+        // rows to leave room for B3 bicycle crossings. Still test
+        // support every 65 cm, with 9 mm height and 23 mm plan limits.
+        points=simplifyStroke(points,hd.undivided?.length>1?12:6);
         strips.push({type,points});
         count+=points.length*2;
       }
