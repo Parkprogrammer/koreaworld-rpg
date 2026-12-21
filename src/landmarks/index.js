@@ -1078,6 +1078,9 @@ function buildLandmarkFootprints(lm, gy) {
         : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
       // The optional lower edge, like the top, is relative to the landmark.
       if (low != null) fp.low = gy + low;
+      // A mono-pitch roof falls away from the first edge of the rotated
+      // polygon. Share the worker roof profile used by push and roofAt.
+      if (c.fall) fp.ridge = [...fp.pts.subarray(0, 4), ...c.fall, 0];
       return fp;
     });
     if (lm.walkableRoof) for (const fp of surfaces) fp.walkableRoof = true;
