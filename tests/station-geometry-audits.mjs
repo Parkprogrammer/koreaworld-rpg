@@ -25,13 +25,21 @@ try {
   }
   // A missing packaged DEM used to discard every terrain comparison.
   const manifest = JSON.parse(readFileSync(join(root, 'public/chunks/manifest.json'), 'utf8'));
-  const missing = await roadTiles(manifest, null, [], { terrain: () => null });
-  await assert.rejects(async () => missing(x, z), /Missing terrain tile/);
-  assert.equal(missing(90000, 90000), null);
-  const neighbour = await roadTiles(manifest, null, [], {
-    chunk: (a, b) => a === x && b === z ? new ArrayBuffer(1) : null,
+  // The offline worker owns one global message handler per thread.
+  // Simulate the two failures through the same reader, before decoding.
+  let dropNeighbour = false;
+  const missing = await roadTiles(manifest, null, [], {
+    chunk(a, b) {
+      const key = a + ',' + b;
+      if (!manifest.chunks[key] || (dropNeighbour && (a !== x || b !== z))) return null;
+      return new ArrayBuffer(1);
+    },
+    terrain: () => null,
   });
-  assert.throws(() => neighbour(x, z), /Missing road chunk/);
+  assert.throws(() => missing(x, z), /Missing terrain tile/);
+  assert.equal(missing(90000, 90000), null);
+  dropNeighbour = true;
+  assert.throws(() => missing(x, z), /Missing road chunk/);
   // A real outer chunk currently lies beyond the authored DEM.
   if (manifest.chunks['43,5'] && !manifest.terrain.tiles.includes('21,2')) {
     const edge = run('scripts/audit-road-terrain.mjs', '--chunks=43,5', '--top=0');
