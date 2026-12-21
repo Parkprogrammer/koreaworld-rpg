@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORKER_TABLES } from '../src/worker-tables.js';
+import { roadTiles } from '../scripts/lib/road-tiles.mjs';
 
 const [x, z] = WORKER_TABLES[17][6][0];
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -22,6 +23,28 @@ try {
     assert.equal(sum.chunks, 1, name);
     if (name === 'road-terrain') assert.ok(sum.roadTris > 0, 'station road mesh was not examined');
   }
+  // A missing packaged DEM used to discard every terrain comparison.
+  const manifest = JSON.parse(readFileSync(join(root, 'public/chunks/manifest.json'), 'utf8'));
+  const missing = await roadTiles(manifest, null, [], { terrain: () => null });
+  await assert.rejects(async () => missing(x, z), /Missing terrain tile/);
+  assert.equal(missing(90000, 90000), null);
+  const neighbour = await roadTiles(manifest, null, [], {
+    chunk: (a, b) => a === x && b === z ? new ArrayBuffer(1) : null,
+  });
+  assert.throws(() => neighbour(x, z), /Missing road chunk/);
+  // A real outer chunk currently lies beyond the authored DEM.
+  if (manifest.chunks['43,5'] && !manifest.terrain.tiles.includes('21,2')) {
+    const edge = run('scripts/audit-road-terrain.mjs', '--chunks=43,5', '--top=0');
+    const { roadTris, skippedTris } = JSON.parse(edge);
+    assert.equal(roadTris, 0);
+    assert.ok(skippedTris > 0);
+    assert.throws(() => run('scripts/audit-road-terrain.mjs', '--chunks=43,5', '--check=0'),
+      e => e.status === 1 && /compared no terrain samples/.test(e.stderr));
+  }
+  assert.throws(() => run('scripts/audit-road-terrain.mjs', '--chunks=90000,90000', '--check=0'),
+    e => e.status === 1 && /Requested road chunk not found/.test(e.stderr));
+  assert.throws(() => run('scripts/audit-road-barriers.mjs', '--chunks=' + x + ',' + z, '--lod=mid', '--check=0'),
+    e => e.status === 1 && /checked no chunks/.test(e.stderr));
   const station = 'c_' + x + '_' + z;
   const buildings = 'scripts/audit-building-defects.mjs';
   run(buildings, '--threads', '1', '--chunks', 'c_' + (x - 1) + '_' + z + ',' + station);

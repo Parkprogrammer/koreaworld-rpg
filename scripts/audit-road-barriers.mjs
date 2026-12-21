@@ -50,6 +50,7 @@ const sd = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx 
 const RC = WORKER_TABLES[7], RG = RC[0] / RC[1], GB = RC[1] / RC[2];
 async function auditChunk(tx, tz, cells) {
   const res = await build(tx, tz);
+  if (!res && arg('chunks')) throw Error('Requested road chunk not found: ' + [tx, tz]);
   if (!res?.roadSegs || !res.road) return null;
   const ground = res.roadSegs.filter(s => !s.ys && !s.bridge && s.c <= 4), { pos, col } = res.road;
   let n = 0;
@@ -83,6 +84,7 @@ const places = [];
 for (const s of spots) { const p = places.find(p => Math.hypot(p.x - s.x, p.z - s.z) < 30); if (p) p.n += s.n; else places.push({ ...s }); }
 const sum = { chunks: done, railSamples: n, spots5m: spots.length, places: places.length, sec: Math.round((Date.now() - t0) / 1000) };
 console.log(JSON.stringify(sum));
+if (arg('check') != null && !done) throw Error('Road audit checked no chunks');
 for (const s of places.slice(0, +(arg('top') ?? 15))) console.log(JSON.stringify(s));
 if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify({ sum, places }));
 if (arg('check') != null && places.length > +arg('check')) { console.error(`rails blocking carriageways: ${places.length} > ${arg('check')}`); process.exit(1); }

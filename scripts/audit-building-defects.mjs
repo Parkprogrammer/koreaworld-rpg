@@ -105,6 +105,21 @@ async function createChecker() {
     }
     return OV ? sampleGrid(OV, x, z) : 0;
   };
+  // Use the overview only beyond the packaged coverage. An absent file
+  // inside it is an incomplete audit, including at a neighbour's edge.
+  const expectedTiles = new Set(manifest.terrain?.tiles);
+  function tileAt(x, z) {
+    const tx = Math.floor(x / 1000), tz = Math.floor(z / 1000), k = tx + ',' + tz;
+    if (tileCache.has(k)) return tileCache.get(k);
+    const f = path.join(ROOT, 'public', tileTpl.replace('{tx}', tx).replace('{tz}', tz));
+    const raw = fs.existsSync(f) ? ab(f) : null;
+    if (!raw && expectedTiles.has(k)) throw Error('Missing terrain tile ' + k);
+    const t = raw ? decodeTerrainTile(raw.slice(0), 1) : null;
+    const tile = { raw, t, heightAt: makeHeightAt(t) };
+    tileCache.set(k, tile);
+    if (tileCache.size > 24) tileCache.delete(tileCache.keys().next().value);
+    return tile;
+  }
   const GS = 25;
   const gridIndex = (items, bbox) => {
     const g = new Map();
@@ -127,16 +142,8 @@ async function createChecker() {
     const file = path.join(CHUNK_DIR, name + '.bin');
     const buf = ab(file);
     const ch = decodeChunk(buf.slice(0));
-    const ttx = Math.floor(ch.tx / 2), ttz = Math.floor(ch.tz / 2), tKey = ttx + ',' + ttz;
-    let tc = tileCache.get(tKey);
-    if (!tc) {
-      const tFile = path.join(ROOT, 'public', tileTpl.replace('{tx}', ttx).replace('{tz}', ttz));
-      const raw = fs.existsSync(tFile) ? ab(tFile) : null;
-      tc = { raw, t: raw ? decodeTerrainTile(raw.slice(0), 1) : null }; tc.heightAt = makeHeightAt(tc.t); // fixWater = 1 like the worker and streamer
-      tileCache.set(tKey, tc); if (tileCache.size > 16) tileCache.delete(tileCache.keys().next().value);
-    }
-    // truth = terrain as rendered: the 1 km tile that holds each point (falls back to the overview past the edge); defined before the neighbour list below, fixWater = 1 like streamer
-    const tileAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let c = tileCache.get(k); if (!c) { const f = path.join(ROOT, 'public', tileTpl.replace('{tx}', Math.floor(x / 1000)).replace('{tz}', Math.floor(z / 1000))); const raw = fs.existsSync(f) ? ab(f) : null; c = { raw, t: raw ? decodeTerrainTile(raw.slice(0), 1) : null }; c.heightAt = makeHeightAt(c.t); tileCache.set(k, c); if (tileCache.size > 24) tileCache.delete(tileCache.keys().next().value); } return c; };
+    const ttx = Math.floor(ch.tx / 2), ttz = Math.floor(ch.tz / 2);
+    const tc = tileAt(1000 * ttx, 1000 * ttz);
     // Use the renderer's offsets, including long spans across the tile boundary.
     const reach = manifest.chunks[ch.tx + ',' + ch.tz]?.reach;
     const nb = chunkTerrainOffsets(ch.tx, ch.tz, reach).slice(1)

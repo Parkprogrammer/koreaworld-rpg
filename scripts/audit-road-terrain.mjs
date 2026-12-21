@@ -48,9 +48,10 @@ const KIND = d => d >= 10 ? 'carriageway' : d == 1 ? 'sidewalk' : d == 2 ? 'mark
 const BARY = [[1 / 3, 1 / 3], [.5, .5], [0, .5], [.5, 0], [.8, .1], [.1, .8], [.1, .1]];
 async function auditChunk(tx, tz, cells) {
   const res = await build(tx, tz);
+  if (!res && arg('chunks')) throw Error('Requested road chunk not found: ' + [tx, tz]);
   if (!res?.road) return null;
   const { pos, norm, detail, idx } = res.road;
-  let tris = 0, bad = 0;
+  let tris = 0, bad = 0, skipped = 0;
   // 고가 상판(ys 있는 길) 위 점은 'deck'으로 따로 센다
   const decks = (res.roadSegs || []).filter(s => s.ys);
   const onDeck = (x, z) => decks.some(s => { for (let i = 1; i < s.pts.length; i++) { const [ax, az] = s.pts[i - 1], [bx, bz] = s.pts[i], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s.w / 2 + .6) return true; } return false; });
@@ -61,8 +62,7 @@ async function auditChunk(tx, tz, cells) {
     if (ny < .8) continue;
     const det = detail ? detail[a] : 0;
     if (det < 0) continue; // 연석 옆면, 교량 측벽 같은 세로 면
-    tris++;
-    let worst = 0, wx = 0, wz = 0;
+    let worst = -Infinity, wx = 0, wz = 0;
     for (const [u, v] of BARY) {
       const w = 1 - u - v, x = pos[a * 3] * w + pos[b * 3] * u + pos[c * 3] * v, y = pos[a * 3 + 1] * w + pos[b * 3 + 1] * u + pos[c * 3 + 1] * v, z = pos[a * 3 + 2] * w + pos[b * 3 + 2] * u + pos[c * 3 + 2] * v;
       const g = terrainY(x, z);
@@ -70,6 +70,9 @@ async function auditChunk(tx, tz, cells) {
       const d = g - y;
       if (d > worst) worst = d, wx = x, wz = z;
     }
+    // Do not dilute the per-triangle rate with roads outside DEM coverage.
+    if (worst === -Infinity) { skipped++; continue; }
+    tris++;
     if (worst > EPS) {
       bad++;
       const k = Math.round(wx / 5) + ',' + Math.round(wz / 5), e = cells.get(k) || { x: wx, z: wz, n: 0, max: 0, kinds: {} };
@@ -79,7 +82,7 @@ async function auditChunk(tx, tz, cells) {
       cells.set(k, e);
     }
   }
-  return { tris, bad };
+  return { tris, bad, skipped };
 }
 
 let list = [];
@@ -92,17 +95,21 @@ if (arg('limit')) list = list.slice(0, +arg('limit'));
 if (!list.length) { console.log('usage: --near=lat,lon,r | --chunks=tx,tz;... | --all'); process.exit(2); }
 
 const cells = new Map(), t0 = Date.now();
-let tris = 0, bad = 0, done = 0;
+let tris = 0, bad = 0, done = 0, skippedTris = 0;
 for (const [tx, tz] of list) {
   const r = await auditChunk(tx, tz, cells);
-  if (r) tris += r.tris, bad += r.bad, done++;
+  if (r) {
+    skippedTris += r.skipped;
+    if (r.tris) { tris += r.tris; bad += r.bad; done++; }
+  }
   if (done % 100 == 0 && done) process.stderr.write(`\r${done}/${list.length} chunks, ${cells.size} spots`);
 }
 const spots = [...cells.values()].sort((a, b) => b.max * b.n - a.max * a.n).map(e => ({ ll: toLL(e.x, e.z), x: Math.round(e.x), z: Math.round(e.z), maxM: +e.max.toFixed(2), tris: e.n, kinds: e.kinds }));
 const byKind = {};
 for (const s of spots) if (s.maxM > .1) { const k = Object.entries(s.kinds).sort((a, b) => b[1] - a[1])[0][0]; byKind[k] = (byKind[k] || 0) + 1; }
-const sum = { byKind, lod: LOD, eps: EPS, chunks: done, roadTris: tris, pokeTris: bad, spots5m: spots.length, over10cm: spots.filter(s => s.maxM > .1).length, over30cm: spots.filter(s => s.maxM > .3).length, sec: Math.round((Date.now() - t0) / 1000) };
+const sum = { byKind, lod: LOD, eps: EPS, chunks: done, roadTris: tris, skippedTris, pokeTris: bad, spots5m: spots.length, over10cm: spots.filter(s => s.maxM > .1).length, over30cm: spots.filter(s => s.maxM > .3).length, sec: Math.round((Date.now() - t0) / 1000) };
 console.log(JSON.stringify(sum));
+if (arg('check') != null && !tris) throw Error('Road audit compared no terrain samples');
 for (const s of spots.slice(0, +(arg('top') ?? 15))) console.log(JSON.stringify(s));
 if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify({ sum, spots }));
 if (arg('check') != null && sum.over10cm > +arg('check')) { console.error(`road terrain poke spots over 10 cm: ${sum.over10cm} > ${arg('check')}`); process.exit(1); }

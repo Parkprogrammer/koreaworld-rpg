@@ -23,20 +23,30 @@ export async function roadTiles(manifest, overview, hanBridges, {
   const build = await nearBuilder(manifest.grid, overview, {
     hanBridges, structs, sm: new URL('structs/road-structs.js', base).href,
   });
+  // Boundary tiles can legitimately fall outside the packaged coverage.
+  // A missing listed tile, however, must not turn defects into a clean scan.
+  const tiles = new Set(manifest.terrain?.tiles);
+  const readChunk = (x, z) => {
+    const bytes = chunk(x, z), key = x + ',' + z;
+    if (!bytes && manifest.chunks[key]) throw Error('Missing road chunk ' + key);
+    return bytes;
+  };
+  const readTerrain = (x, z) => {
+    const bytes = terrain(x, z), key = x + ',' + z;
+    if (!bytes && tiles.has(key)) throw Error('Missing terrain tile ' + key);
+    return bytes;
+  };
   return (tx, tz) => {
-    const key = tx + ',' + tz, buffer = chunk(tx, tz);
-    if (!buffer) {
-      if (manifest.chunks[key]) throw Error('Missing road chunk ' + key);
-      return null;
-    }
+    const key = tx + ',' + tz, buffer = readChunk(tx, tz);
+    if (!buffer) return null;
     const nbBufs = [];
     if (lod === 'near') for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       if (!a && !b) continue;
-      const neighbour = chunk(tx + a, tz + b);
+      const neighbour = readChunk(tx + a, tz + b);
       if (neighbour) nbBufs.push(neighbour);
     }
     const [dem, ...extra] = chunkTerrainOffsets(tx, tz, manifest.chunks[key]?.reach)
-      .map(([a, b]) => terrain((tx >> 1) + a, (tz >> 1) + b));
+      .map(([a, b]) => readTerrain((tx >> 1) + a, (tz >> 1) + b));
     return build(key, buffer, dem, { lod, extraDemBufs: extra.filter(Boolean), nbBufs });
   };
 }

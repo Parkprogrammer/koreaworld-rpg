@@ -120,6 +120,7 @@ const per = v => +(v / (st.km || 1)).toFixed(2);
 const sum = { chunks: done, km: +st.km.toFixed(1), deckKm: +st.deckKm.toFixed(1), wavePerKm: per(st.wave), steepPerKm: per(st.steep), kinkPerKm: per(st.kink), steps: st.step, sec: Math.round((Date.now() - t0) / 1000) };
 process.stderr.write('\r');
 console.log(JSON.stringify(sum));
+if (arg('check') != null && !done) throw Error('Road audit checked no chunks');
 const order = { step: 0, wave: 1, kink: 2, steep: 3 };
 bad.sort((a, b) => order[a[0]] - order[b[0]] || Math.abs(b[1]) - Math.abs(a[1]));
 const shown = []; for (const w of bad) { if (shown.length >= +(arg('top') ?? 15)) break; if (!shown.some(s => s[0] == w[0] && Math.abs(s[2][0] - w[2][0]) + Math.abs(s[2][1] - w[2][1]) < .001)) shown.push(w); }

@@ -196,6 +196,7 @@ if (arg('near')) {
   const [la, lo, r = 600] = arg('near').split(',').map(Number), x = (lo - O.lon) * O.kx, z = -(la - O.lat) * O.kz;
   list = list.filter(([tx, tz]) => Math.abs((tx + .5) * 500 - x) < r + 250 && Math.abs((tz + .5) * 500 - z) < r + 250);
 }
+if (CHECK && !list.length) throw Error('Terrain check selected no chunks');
 const t0 = Date.now(), allChanged = new Set();
 let todo = list, kept = 0, cliff = 0, decked = 0;
 const deckTry = new Map(), deckBlock = new Set(), under = new Set();

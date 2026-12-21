@@ -71,6 +71,7 @@ for (const [tx, tz] of list) {
 worst.sort((a, b) => b[0] - a[0]);
 const km = metres / 1000, sum = { chunks: done, deckKm: +km.toFixed(1), steepOver10pct: steep, perKm: +(steep / (km || 1)).toFixed(1), kinksOver6pct: kinks, sec: Math.round((Date.now() - t0) / 1000) };
 console.log(JSON.stringify(sum));
+if (arg('check') != null && !done) throw Error('Road audit checked no chunks');
 const seen = []; for (const w of worst) { if (seen.length >= +(arg('top') ?? 10)) break; if (!seen.some(s => Math.abs(s[1][0] - w[1][0]) + Math.abs(s[1][1] - w[1][1]) < .0005)) seen.push(w); }
 for (const w of seen) console.log(JSON.stringify(w));
 if (arg('check') != null && sum.perKm > +arg('check')) { console.error(`steep deck samples ${sum.perKm} per km > ${arg('check')}`); process.exit(1); }
