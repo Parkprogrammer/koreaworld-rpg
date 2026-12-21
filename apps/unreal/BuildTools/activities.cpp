@@ -84,7 +84,9 @@ int main(int Argc,char** Argv)
             if (G.Targets)
             {
                 auto Blend=Raw;
-                std::memset(Blend.data()+32+36+(G.Bones?20:0),0xff,4);
+                const std::size_t Target=32+36+(G.Bones?20:0);
+                assert(Blend.size()>=Target+4);
+                std::memset(Blend.data()+Target,0xff,4);
                 assert(!Broken.Open(Blend.data(),Blend.size()));
                 ++Malformed;
             }
