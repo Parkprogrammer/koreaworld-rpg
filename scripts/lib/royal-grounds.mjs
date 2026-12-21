@@ -25,7 +25,7 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
     const mix=n=>heights[n]*(1-a+i)+heights[n+1]*(a-i);
     return mix(k)*(1-d+j)+mix(k+19)*(d-j)-dem;
   }
-  const b=createHeritageBuilder({matteOpts:{rough:.91,metal:0}}),coll=[];
+  const b=createHeritageBuilder({matteOpts:{rough:.91,metal:0}}),coll=[],plat=[];
   const box=(...a)=>addBox(b,...a),quad=(...a)=>addQuad(b,...a),bar=(...a)=>addStrut(b,...a);
   const block=(u,v,w,d,y,h,color)=>box(u-w/2,u+w/2,y,y+h,v-d/2,v+d/2,color);
   const disc=(u,v,y,h,r,t,color,n=8)=>addPolyFrustum(b,{cx:u,cz:v,y0:y,y1:y+h,r0:r,r1:t,sides:n,hex:color});
@@ -53,7 +53,17 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       block(u,0,.094,.108,5.7,(i===0?6.59:h)-5.7,red);
       if(i)disc(u,0,h,.106,.063,.003,edge,4);
     }
-    // Two raised courses of the ceremonial path, interrupted at the posts.
+    // A single walking surface per run bridges the narrow joints between stones.
+    // Platform points use world axes relative to the gate, d follows the terrain.
+    function strip(l,r,b,t,d){
+      const pts=[[l,b],[r,b],[r,t],[l,t]].map(([u,v])=>[
+        +(u*cos(angle)+v*sin(angle)).toFixed(5),+(v*cos(angle)-u*sin(angle)).toFixed(5)]);
+      plat.push({pts,d});
+    }
+    strip(-.99,.28,-61*.717,1.418,.128);
+    strip(.28,.94,-61*.717,1.418,.065);
+    strip(.94,14.786,-43.5,-42.12,.084);
+    strip(14.1,15.46,-54.882,-43.5,.084);
     for(let i=-61;i<2;i++){
       const a=i*.717,d=a+.701;
       for(const [u,w,h] of [[-.99,.27,.128],[.29,.94,.065]]){
@@ -113,7 +123,6 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
           [0x628035,0x668437,0x648337,0x668338][(j*17+i*7+i*j)%4]);
         addTri(b,ring(i,11),[centre,height,0],ring(i+1,11),0x668637);
       }
-      if(site)avoid(centre,0,3.35,3.35,height);
     }
     // Twelve facets with stone rails, capped uprights and short mid supports.
     function rail(i,h){
@@ -125,6 +134,7 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       const a=(i+.5)*PI/6,r=site?4.07:6.51,u=r*cos(a),v=r*sin(a);
       return [u,ground(u,v)+h,v];
     }
+    const pts=[];
     for(let i=0;i<(twins?16:12);i++){
       const [u,y,v]=rail(i,0);
       disc(u,v,y-.22,1.09,.174,.135,stone);
@@ -133,13 +143,14 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       for(const h of [.1,.72])bar(rail(i,h),rail(i+1,h),h===.1?.119:.078,pale);
       const [a,d,e]=rail(i+1,0);
       disc((u+a)/2,(v+e)/2,(y+d)/2,.72,.068,.059,dark);
-      if(site){
-        avoid((u+a)/2,(v+e)/2,Math.abs(u-a)/2+.14,Math.abs(v-e)/2+.14,Math.max(y,d)+.99);
-        disc(u,v,y+.75,.1,.194,.188,dark);
-      }
-      else avoid(u*.65,v*.65,1.87,1.87,y+.99);
+      if(site)disc(u,v,y+.75,.1,.194,.188,dark);
+      // Extend the collision outline past the .199 m post caps. The
+      // straight runs on the twin enclosure share a centre post.
+      const centre=twins&&Math.abs(u)>1?Math.sign(u)*4.04:0;
+      const r=site?Math.hypot(u-centre,v):6.51,scale=(r+.21)/r;
+      pts.push([+(centre+(u-centre)*scale).toFixed(5),+(v*scale).toFixed(5)]);
     }
-    if(!site)avoid(0,0,3.4,3.4,3.55);
+    coll.push({pts,h:site?2.27:3.55});
     // Angled rear wall. Sample each section so its footing never floats.
     const corners=twins?[[-11.8,6],[-11.8,-5.4],[-7,-9.1],[7,-9.1],[11.9,-5.4],[11.9,6]]:
       inwon?[[-8,6],[-8,-4.5],[-4.3,-7.9],[4.3,-7.9],[8,-4.5],[8,6]]:[[-9.92,11],[-9.92,-4.8],[-7.03,-9.5],[6.85,-9.5],[9.93,-4.8],[9.93,11]];
@@ -344,5 +355,5 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
   execFileSync('node_modules/.bin/gltfpack',['-i',outPath,'-o',outPath,'-kn','-km','-ke','-vp','16','-vt','16','-vn','8']);
   console.log(id,x,z,dem,stats.triangles,statSync(outPath).size,stats.maxY,coll.length);
   register({id,name,gu:'경기 고양시',title:title+', Seooreung, Goyang',
-    angle,x,z,dem,L:gate?5:15,clear,stats,coll,plat:[],r:gate?59:21,exclusionRadius:gate?4:10,notes});
+    angle,x,z,dem,L:gate?5:15,clear,stats,coll,plat,r:gate?59:21,exclusionRadius:gate?4:10,notes});
 }
