@@ -7,6 +7,7 @@ import {
   RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
 import { regionPack } from './region-pack.js';
+import { crossedRoof } from './region-roofs.js';
 import { tileFiles } from './tile-files.js';
 import { crossingIndex, crossingSlot } from './crossing-data.js';
 import { nearDMZ } from './dmz-range.js';
@@ -878,7 +879,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
         cx /= nv; cz /= nv;
       }
-      blds[k] = { h, k: kd, hEst: hd >> 12 & 1, flags, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
+      blds[k] = { h, k: kd, hEst: hd >> 12 & 1, flags, outline: !kp && nv >= 4, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
     }
     const ns = o < o1 ? u8[o++] : 0, signs = [];
     for (let k = 0; k < ns && o + 6 <= o1; k++) {
@@ -1517,6 +1518,23 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         gap.roads && !roadFiles.waiting(gap.key))) chC.delete(key);
     return cached(chC, chI, key, () => assembleRegion(tx, tz, sig));
   };
+  // Only the final ordering matches the worker. This includes culling,
+  // the building cap and any Seoul buildings before a border addition.
+  // Keep replacement triangles tied to the same buffer across retries.
+  const roofCaps = new WeakMap();
+  function encodeRegion(tx, tz, buildings, roads) {
+    const raw = encodeChunk(tx, tz, buildings, roads);
+    let caps;
+    for (let i=0; i<buildings.length; i++) {
+      const b = buildings[i];
+      if (!b.outline) continue;
+      const roof = crossedRoof(b.pts, pip);
+      if (roof) (caps ??= {})[i] = roof;
+    }
+    if (caps) roofCaps.set(raw, caps);
+    return raw;
+  }
+
   async function assembleRegion(tx, tz, sig) {
     await readyP;
     const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, cx1 = cx0 + CHUNK_SIZE, cz1 = cz0 + CHUNK_SIZE;
@@ -1589,7 +1607,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       await brk();
       if (hitsRoad(b, 2, 1)) continue;
       markB(b.cx, b.cz);
-      bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
+      bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, outline: b.outline, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
     }
     const zP = []; for (const m of mvts) for (const z of m.z) if (ovl(z, cx0, cz0, cx1, cz1) && z.zk >= 3) zP.push(z);
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
@@ -1671,7 +1689,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     // Never retain a temporary MVT or overview substitute as the final
     // source for a listed cell. A successfully decoded empty slot is final.
-    const result = { raw: encodeChunk(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
+    const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
     const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
     if (needsAtlas || noBuildings || noRoads)
       result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads };
@@ -1695,7 +1713,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const blds = slot?.blds.filter(b => !detectSeoulDistrictStrict(...toLL(b.cx, b.cz)));
     if (!blds?.length) return raw.slice(0);
     const ch = decodeChunk(raw);
-    return encodeChunk(tx, tz, [...ch.buildings, ...blds], ch.roads);
+    return encodeRegion(tx, tz, [...ch.buildings, ...blds], ch.roads);
   };
 
   // [BLDG-B] roadNamesAt(x, z): the OSM road names of the loaded z14 vector tile under (x, z), in the form src/traffic/road-names.js
@@ -1734,7 +1752,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
-    buildTerrain, buildChunk, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
+    buildTerrain, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, get nameRev() { return nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),

@@ -166,7 +166,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, hd, walls, crossing}) {
+function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -495,7 +495,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
       for (const f of AR[7]) dbox(cx + ax * w * f, top, cz + az * w * f, .3, .7, .3, ac0);
     }
     if (sh >= n * .4) DQ.length = q0;
-    if (!gw) cap(P, top, 1, rc, roofIsGiwa ? -noWallDetail : noWallDetail);
+    if (!gw) {
+      const roof = caps?.[bIdx];
+      cap(roof?.[0] || P, top, 1, rc, roofIsGiwa ? -noWallDetail : noWallDetail, roof?.[1]);
+    }
 
     if (crown) structures.spans(fitted, x0, z0, datum, wallB, rc, isNear && coll, cap, sdir, wq, mkC, polyBB);
 
