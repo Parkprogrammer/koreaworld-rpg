@@ -267,7 +267,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     }
     product.groups.push(...characters);
     const { lampGroups } = await import('./world/lamps.mjs');
-    product.groups.push(...await lampGroups(parts));
+    product.groups.push(...await lampGroups(parts,{native:art,models:actorRules,dir:join(root,'out/pc/actors')}));
     if (profile === 'atlas') {
       const known = new Set(product.groups.map(g => g.id));
       for (const id of Object.keys(art)) if (!known.has(id)) throw Error('Unknown native override '+id);
