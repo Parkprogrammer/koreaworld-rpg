@@ -68,6 +68,25 @@ const mkO = (ks, vs) => Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
 
 let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
+// The browser workers and offline PC renderer take their initial data
+// and derived chunk fields here. Both consumers use the very same worker.
+export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
+  return { type: 'init', grid: manifest.grid, overview, hanBridges, roofPalette: ROOF_PALETTE,
+    bldgColors, treeClear, tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
+    sm: structs && new URL('structs/road-structs.js', root).href };
+}
+
+// Complete the caller's new message in place. Seoul additions belong to
+// the patched buffer. A regional transfer copies its source before posting.
+export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
+  job.type = 'build';
+  job.roofParts = manifest.roofParts?.[job.key];
+  job.caps = region?.roofCaps?.get(source);
+  job.walls = region?.north?.walls(tx,tz);
+  job.crossing = region?.north?.crossing?.(tx,tz);
+  return job;
+}
+
 // 노량진 올림픽대로는 한 청크에 담긴 1.1 km 구간 끝이 동쪽 지형 타일까지 간다.
 // 이 청크는 남서쪽 대각선 타일에 닿지 않으므로 같은 네 장으로 덮는다.
 export function chunkTerrainOffsets(tx, tz, reach) {
@@ -1637,12 +1656,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const O = SEOUL_ORIGIN, toX = lo => (lo - O.lon) * O.kx, toZ = la => (O.lat - la) * O.kz;
   const lmEx = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
   const zPolys = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
-  initDataP.then(({ bldgColors, signFaces: faces, treeClear, tables, community, commSigns, structs, bldgEra }) => {
+  initDataP.then(data => {
+    const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
-    const haloRoads = haloRoadSegs(manifest.mapRoads);
-    workers.forEach(sl => sl.w.postMessage({ type: 'init', grid: manifest.grid, overview: overviewBuf ? OV : null, hanBridges: hanB, roofPalette: ROOF_PALETTE, bldgColors, treeClear, tables, haloRoads, structs, bldgEra, sm: structs && new URL('structs/road-structs.js', document.baseURI).href }));
+    const init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
+    workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(readyPromises);
 
@@ -2260,9 +2280,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, roofParts: manifest.roofParts?.[k], buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint,
-      caps: krMod?.roofCaps?.get(m.kr ? raw : cp),
-      walls: krMod?.north?.walls(m.tx, m.tz), crossing: krMod?.north?.crossing?.(m.tx,m.tz) }, xf);
+    const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
+      extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const ground = groundInputs(dr, tiles);
