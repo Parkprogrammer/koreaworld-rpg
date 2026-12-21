@@ -112,6 +112,7 @@ const shared = new Map(Object.entries({
   'scripts/lib/guide-revisions.mjs': ['data-contracts','hd-roads','road-paint'],
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
+  'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));
