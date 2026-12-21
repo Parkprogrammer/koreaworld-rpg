@@ -231,7 +231,7 @@ export function mk(I, b, h) {
       forks.marks.station={...forks.marks.station,edges};
     }
     platforms=ways && hd?.survey?.platforms?.length ? hd : null;
-    if(ways)entrances(ch,ways);
+    if(ways)entrances(ch,ways,nearby);
     swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted,ht) : null;
