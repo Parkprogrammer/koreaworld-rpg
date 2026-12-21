@@ -78,12 +78,15 @@ export function setPaint(rp,P,r,paint) {
 // On bridge records the two bearing fields store distances from a known
 // abutment. Never override explicit layers or guess across missing tiles.
 export function deckPaint(r,P,paint) {
-  if(!paint || r.w<5 || r.c>4 || r.beforeClip)return;
+  // Narrow routed ramps use the deck profile but never acquire painted lanes.
+  if(!paint || r.c>4 || r.beforeClip || (r.w<5 && (r.f&176)!==48))return;
   const record=paint.get(paintKey(r.c,r.w,r.f,r.pts));
   if(!record)return;
   const [phase,a,b]=record;
-  P.arc=(phase&4095)/512;
-  motorwayTaper(P,r,phase);
+  if(r.w>=5) {
+    P.arc=(phase&4095)/512;
+    motorwayTaper(P,r,phase);
+  }
   if(!r.x && (a || b)) {
     P.approach=true;
     return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
