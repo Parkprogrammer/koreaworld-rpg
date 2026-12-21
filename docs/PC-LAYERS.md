@@ -67,6 +67,8 @@
 
 ### 화면 확장을 추가할 때
 
+머리 모양이 바뀌면 원래 머리카락의 깊이로 이마 경계를 다시 맞춘다. `test:pc-closure`는 양쪽 시선과 눈 크기, 각도를 바꾸고 5개 시점에서 변형된 눈꺼풀과 안구의 앞뒤를 0.25 mm 간격으로 비교한다. 전체와 최고 단계에서 감는 동안 보이는 면적이 줄고 완전히 감으면 가려지는지 확인한다. 실제 엔진에서 그림자와 반사도 확인한다.
+
 1. 먼저 웹에서 쓰는 입력과 판정 함수를 찾는다. 같은 JS를 가져오고, 재질이나 관절에 필요한 최소한의 값만 로컬 링크에 보낸다. 그래픽 변환 실패는 저장, 결제와 근무 시각을 바꾸지 않는다.
 2. 구형 연결로 먼저 시작한다. 현재 세션의 `KXA1` 응답이 명시한 기능만 `KXL1`에 붙인다. 첫 항목은 항상 원본 `KWF4`다. 모르는 블록은 건너뛰고 길이가 잘못되거나 중복된 블록은 거절한다. 추가 정보가 없으면 원래 프레임만 보낸다. 웹 배포와 계정 저장에는 이 파일이 없다.
 3. 시민은 원래 9종 모델의 관절과 자세를 사용한다. `GAI1`은 발의 진행도와 자세 전환만 추가한다. 가까운 인원은 `r.KOOP.CrowdRigCount`로 조절한다. 전용 모델이 있으면 우선하며 관절 자료가 손상됐더라도 창 조명과 기본 자세는 유지한다.
@@ -124,6 +126,8 @@ Before editing, run `npm run pc:source:check -- --trace`. It starts the actual l
 
 ### Adding a rendering feature
 
+Fit the hairline to the original fringe depth after changing hair. `test:pc-closure` projects the deformed eyelids and eyes from five views at 0.25 mm intervals while varying gaze, aperture and tilt. Check that the opening shrinks through a blink and covers the eyes at full closure on both full and ultra. Also inspect shadows and reflections in the target engine.
+
 1. Find and import the original JS rule first. Send only what the material or animation needs. Appearance failures must leave saves, charges and civic time untouched.
 2. Start in legacy mode. Attach only features acknowledged by the current session's `KXA1` response. `KXL1` keeps an exact `KWF4` as its first payload. Skip unknown blocks. Reject duplicate blocks and malformed lengths. With no payload, send only the original frame. The link is private to local development and never enters web delivery or account storage.
 3. Nearby citizens use the original nine models, joints and pose library. `GAI1` adds stride phase and blends. Adjust the local budget with `r.KOOP.CrowdRigCount`. Custom art takes precedence. If the skeleton table fails, base models and windows still work.
@@ -152,6 +156,8 @@ npm run test:pc-minds
 npm run test:pc-city -- --all --profile ultra
 npm run test:pc-wardrobe
 npm run test:pc-expression
+npm run test:pc-closure
+npm run test:pc-closure -- --ultra
 npm run test:pc-outfit -- --all
 npm run test:pc-layers -- --city --sanitize
 npm run test:pc-windows

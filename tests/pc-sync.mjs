@@ -39,6 +39,8 @@ try {
   assert.deepEqual(results({run(){assert.fail('Unchanged layers must be skipped');}}),['current','current']);
   put('tools/pc/studio/editor.mjs','preview');
   put('tools/pc/world/portrait.mjs','dynamic portrait');
+  put('tools/pc/world/scalp.mjs','dynamic hairline');
+  put('tools/pc/world/test-closure.mjs','eye geometry checks');
   put('tools/pc/world/palette.mjs','live pigment and finish');
   for(const name of ['scenery','landscape-worker','landscape','test-scenery'])
     put('tools/pc/world/'+name+'.mjs','live scenery');

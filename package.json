@@ -60,6 +60,7 @@
     "test:pc-scenery": "node tools/pc/world/test-scenery.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
     "test:pc-expression": "node tools/pc/world/test-expression.mjs",
+    "test:pc-closure": "node tools/pc/world/test-closure.mjs",
     "pc:fit": "node tools/pc/world/fitting.mjs",
     "pc:appearance": "node tools/pc/world/portrait-slot.mjs",
     "test:unreal": "node tools/pc/python.mjs apps/unreal/BuildTools/tests.py && node tools/pc/python.mjs apps/unreal/BuildTools/shaders.py && node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py verify",
