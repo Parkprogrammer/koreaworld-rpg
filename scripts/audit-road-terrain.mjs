@@ -6,10 +6,10 @@
 //   node scripts/audit-road-terrain.mjs --all [--limit=N] [--check=MAX]
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
+import { fileURLToPath } from 'node:url';
+import { decodeTerrainTile, decodeTerrainOverview } from '../src/chunk-format.js';
 import { quadFlip, quadH } from '../src/chunk-decode.js';
-import { WORKER_TABLES } from '../src/worker-tables.js';
+import { roadTiles } from './lib/road-tiles.mjs';
 import { setHanBridgePacked, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,31 +41,13 @@ function terrainY(x, z) {
   return quadH(whOf(C, H, o), whOf(C, H, o + 1), whOf(C, H, o + n), whOf(C, H, o + n + 1), fx - i, fz - j, quadFlip(H, C, o, n));
 }
 
-let lastMsg = null;
-globalThis.self = { postMessage: m => { lastMsg = m; }, location: { href: pathToFileURL(path.join(ROOT, 'src/chunk-worker.js')).href } };
-await import(pathToFileURL(path.join(ROOT, 'src/chunk-worker.js')).href);
-const send = m => { lastMsg = null; self.onmessage({ data: m }); return lastMsg; };
-// 런타임처럼 입체 구조물 모듈(public/structs)을 붙인다: 지하차도 진입로 안의 평면 띠는 모듈이 빼고 따로 그린다
-const sbuf = ab(path.join(ROOT, 'public/data/road-structures.bin'));
-send({ type: 'init', grid: manifest.grid, overview: OV, hanBridges, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES, structs: sbuf, sm: pathToFileURL(path.join(ROOT, 'public/structs/road-structs.js')).href });
-for (let i = 0; i < 100 && lastMsg?.type !== 'ready'; i++) await new Promise(r => setTimeout(r, 20));
-
-function build(tx, tz) {
-  const f = path.join(CH, `c_${tx}_${tz}.bin`);
-  if (!fs.existsSync(f)) return null;
-  const ttx = Math.floor(tx / 2), ttz = Math.floor(tz / 2), ndx = tx & 1 ? 1 : -1, ndz = tz & 1 ? 1 : -1;
-  const lt = (a, b) => { const p = path.join(CH, `height_${ttx + a}_${ttz + b}.bin`); return fs.existsSync(p) ? ab(p) : null; };
-  const nbBufs = [];
-  if (LOD == 'near') for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) { const p = path.join(CH, `c_${tx + a}_${tz + b}.bin`); if (fs.existsSync(p)) nbBufs.push(ab(p)); }
-  const res = send({ type: 'build', id: 1, key: `${tx},${tz}`, lod: LOD, buffer: ab(f), demBuf: lt(0, 0), extraDemBufs: [[ndx, 0], [0, ndz], [ndx, ndz]].map(([a, b]) => lt(a, b)).filter(Boolean), nbBufs });
-  return res?.type == 'built' ? res : null;
-}
+const build = await roadTiles(manifest, OV, hanBridges, { lod: LOD });
 
 // 도로 윗면 삼각형 안의 점들(꼭짓점 근처, 변 중점, 무게중심)에서 지형이 도로보다 EPS 이상 높으면 뚫림
 const KIND = d => d >= 10 ? 'carriageway' : d == 1 ? 'sidewalk' : d == 2 ? 'marking' : d == 0 ? 'minor' : 'other';
 const BARY = [[1 / 3, 1 / 3], [.5, .5], [0, .5], [.5, 0], [.8, .1], [.1, .8], [.1, .1]];
-function auditChunk(tx, tz, cells) {
-  const res = build(tx, tz);
+async function auditChunk(tx, tz, cells) {
+  const res = await build(tx, tz);
   if (!res?.road) return null;
   const { pos, norm, detail, idx } = res.road;
   let tris = 0, bad = 0;
@@ -112,7 +94,7 @@ if (!list.length) { console.log('usage: --near=lat,lon,r | --chunks=tx,tz;... | 
 const cells = new Map(), t0 = Date.now();
 let tris = 0, bad = 0, done = 0;
 for (const [tx, tz] of list) {
-  const r = auditChunk(tx, tz, cells);
+  const r = await auditChunk(tx, tz, cells);
   if (r) tris += r.tris, bad += r.bad, done++;
   if (done % 100 == 0 && done) process.stderr.write(`\r${done}/${list.length} chunks, ${cells.size} spots`);
 }
