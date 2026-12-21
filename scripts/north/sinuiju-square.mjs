@@ -22,8 +22,16 @@ function floor(m,x,z,w,d,h,c=step){
 function steps(m,x,z,w,n,d){
   for(let i=0;i<n-1;i++){
     const h=(n-i-1)*.15,q=z+d*(i+.5);
+    if(!m.near){
+      // The next higher step covers the entire back.
+      const a=x-w/2,b=x+w/2,c=q-d/2,e=q+d/2;
+      m.face([a,h,e],[b,h,e],[b,h,c],[a,h,c],limestone);
+      panel(m,x,e,w,-2.18,h,granite);
+      for(const u of [a,b])m.face([u,-2.18,c],[u,-2.18,e],[u,h,e],[u,h,c],granite);
+      continue;
+    }
     floor(m,x,q,w,d,h,limestone);
-    if(m.near)m.box(x,q+d*.37,w-.12,.024,h,h+.006,cream);
+    m.box(x,q+d*.37,w-.12,.024,h,h+.006,cream);
   }
 }
 function lintel(m,x,z,w,y,t,c,index){
@@ -88,9 +96,22 @@ function shade(m,x,z,w,d,y){
   m.box(x,z,w,d,y-.05,y,shadow);
   lightBox(m,x,z,w-.165,d-.165,y-.185,y-.049);
 }
+// The base mesh shares the detailed obstacle map. Keep the seating surfaces,
+// backs and two supports even while the optional furniture is in flight.
+function bench(m,w,d,y,h,t,c){
+  const a=w/2,b=d/2;
+  m.face([-a,h,b],[a,h,b],[a,h,-b],[-a,h,-b],c);
+  panel(m,0,b,w,h-.077,h,c);
+  panel(m,0,-b,w,h,t,walnut);
+  for(const s of pair){
+    const u=.78*a*s;
+    m.face([u,y,-b],[u,y,b],[u,h,b],[u,h,-b],iron);
+  }
+}
 function slatBench(m,x,z,y,angle=0){
   m.frame(x,z,angle,()=>{
     m.rect(0,0,2.36,.57,y+.744,y);
+    if(!m.near)return bench(m,2.36,.57,y,y+.466,y+.887,oak);
     for(const side of pair){
       m.box(.912*side,0,.112,.48,y,y+.409,granite);
       m.box(.912*side,-.241,.093,.093,y+.373,y+.909,iron);
@@ -120,8 +141,12 @@ function portico(m){
   for(let j=0;j<28;j++){
     const x=axis+(j-13.5)*pitch;
     const c=j<2||j>=26?1.048:.856;
+    if(!m.near){
+      // Both ends meet stone, so omit the buried caps.
+      m.beam([x,hall,39.12],[x,13.73,39.12],c,cream);
+      continue;
+    }
     solid(m,x,39.12,c,c,hall,13.73,cream);
-    if(!m.near)continue;
     m.box(x,39.12,c+.359,c+.359,hall,hall+.204,stone);
     m.box(x,39.12,c+.207,c+.207,hall+.204,hall+.424,limestone);
     m.box(x,39.12,c+.136,c+.136,13.071,13.48,limestone);
@@ -145,6 +170,7 @@ function mapTable(m,x,z){
     // The river model has two separate truss faces, cross bracing,
     // tapered piers, a strip of waterfront and a short rake of coaches.
     solid(m,0,0,6.34,2.81,hall,hall+.704,walnut,oak);
+    if(!m.near)return;
     m.box(0,0,6.463,2.939,hall+.694,hall+.766,bronze);
     m.box(0,0,6.25,2.76,hall+.765,hall+.778,0x658c94);
     for(const s of pair){
@@ -183,6 +209,7 @@ function mapTable(m,x,z){
 function display(m,x,z,turn){
   m.frame(x,z,turn,()=>{
     solid(m,0,0,2.165,.92,hall,hall+.916,walnut,cream);
+    if(!m.near)return;
     m.box(0,.455,1.927,.026,hall+.13,hall+.818,oak);
     for(const s of pair)for(const d of pair)m.box(s*1.038,d*.432,.045,.046,hall+.915,hall+1.873,bronze);
     m.box(0,0,2.157,.958,hall+1.855,hall+1.945,bronze,0,1,1,walnut);
@@ -201,6 +228,7 @@ function display(m,x,z,turn){
 function shipTable(m,x,z){
   m.frame(x,z,0,()=>{
     solid(m,0,0,5.383,2.771,hall,hall+.713,walnut,oak);
+    if(!m.near)return;
     m.box(0,0,5.476,2.901,hall+.714,hall+.798,bronze);
     m.box(0,0,5.35,2.78,hall+.799,hall+.82,0x65939a);
     const keel=hall+.819;
@@ -243,8 +271,10 @@ function halls(m){
           lintel(m,0,0,2.056,hall+.921,hall+3.218,walnut,6+j%3);
         });
       }
-      for(const j of [5.805,10.071])display(m,axis+j*side,29.941,PI);
-      for(const j of [5,14])slatBench(m,axis+j*side,19.33,hall);
+    }
+    for(const j of [5.805,10.071])display(m,axis+j*side,29.941,PI);
+    for(const j of [5,14])slatBench(m,axis+j*side,19.33,hall);
+    if(m.near){
       for(const j of [2.42,10.88,16.53])fan(m,axis+j*side,32.342,hall,side);
       for(const j of [2.5,15])fan(m,axis+j*side,18.31,hall,side);
       for(let j=0;j<8;j++)m.box(axis+side*(j+.5)*2.195,25.13,.018,15.3,hall,hall+.009,stone);
@@ -261,9 +291,9 @@ function halls(m){
   m.box(axis,33.994,35.082,1.44,6.111,6.438,cream);
   m.box(axis,33.798,94.33,.533,6.438,6.692,limestone);
   lintel(m,axis,34.547,14.88,4.691,6.104,bronze,2);
+  mapTable(m,axis-7.294,25.206);
+  shipTable(m,axis+7.294,25.206);
   if(m.near){
-    mapTable(m,axis-7.294,25.206);
-    shipTable(m,axis+7.294,25.206);
     for(let j=-4;j<=4;j++)m.box(axis,25.315+j*1.882,36,.034,hall,hall+.007,granite);
     for(let j=-2;j<=2;j++)shade(m,axis,25.371+j*3.18,2.26,1.26,6.417);
     for(const s of pair){
@@ -318,20 +348,20 @@ function courts(m){
       }
     }
   }
-  if(!m.near)return;
   for(const side of pair){
     const x=9.63+side*8.85;
     solid(m,x,-18.968,5.827,12.627,hall,hall+.378,limestone,0x798550);
-    for(const j of [-1,0,1])juniper(m,x,-18.94+4.019*j,hall+.398,j?.84:1.24);
+    if(m.near)for(const j of [-1,0,1])juniper(m,x,-18.94+4.019*j,hall+.398,j?.84:1.24);
     slatBench(m,x-side*3.878,-19.403,hall,-side*PI*.5);
+    if(!m.near)continue;
     for(let j=0;j<6;j++)opening(m,axis+side*(j+1)*4.02,9.086,1.707,3.15,hall+6.42);
     fan(m,10.817+side*2.484,-8.919,hall,side);
     if(side===1)for(const j of [-1,1])lintel(m,10.817+j*3.923,8.943,3.054,hall+.77,hall+3.544,bronze,j<0?6:8);
   }
-  for(let j=0;j<4;j++)shade(m,10.868,-6.36+j*4.17,1.381,1.31,6.154);
+  if(m.near)for(let j=0;j<4;j++)shade(m,10.868,-6.36+j*4.17,1.381,1.31,6.154);
   for(const u of [-25.591,-14.56,18.491]){
     solid(m,u,13.352,5.416,2.18,hall,hall+.4,stone,0x728252);
-    for(const j of [-1,1])juniper(m,u+j*1.45,13.352,hall+.421,.83);
+    if(m.near)for(const j of [-1,1])juniper(m,u+j*1.45,13.352,hall+.421,.83);
   }
 }
 export function sinuijuMuseum(m){
@@ -422,6 +452,10 @@ function luggage(m,x,z,y,turn,c){
 function desk(m){
   solid(m,innAxis,3.981,7.43,1.031,.6,1.584,walnut);
   m.box(innAxis,3.976,7.643,1.227,1.584,1.718,cream);
+  if(!m.near){
+    for(let i=0;i<5;i++)m.box(1.626+i*.65,3.634+i%2*.41,.604,.492,.6,1.32,i%2?iron:cedar);
+    return;
+  }
   for(let j=-9;j<=9;j++)m.box(innAxis+.369*j,4.511,.31,.072,.677,1.474,j%2?oak:0x925f38);
   for(const s of pair){
     m.frame(innAxis+s*2.65,4.056,s*.185,()=>{
@@ -459,6 +493,14 @@ function desk(m){
 function breakfast(m,x,z){
   m.frame(x,z,0,()=>{
     solid(m,0,0,1.522,.944,1.342,1.434,oak,wall);
+    if(!m.near){
+      for(const s of pair){
+        m.frame(0,.89*s,s<0?0:PI,()=>bench(m,.641,.56,.6,1.132,1.583,0x566c52));
+        const u=s*.62;
+        m.face([u,.6,-.36],[u,.6,.36],[u,1.342,.36],[u,1.342,-.36],walnut);
+      }
+      return;
+    }
     for(const s of pair){
       for(const d of pair){
         m.box(s*.62,d*.349,.088,.08,.6,1.341,walnut);
@@ -497,8 +539,8 @@ function innHall(m){
   m.box(innAxis,18.299,15.5,.18,4.251,4.39,base);
   for(const s of pair)solid(m,innAxis+6.314*s,16.622,.418,.448,.6,4.14,cream);
   lintel(m,innAxis,18.333,11.727,4.572,6.144,iron,3);
-  if(!m.near)return;
   desk(m);
+  if(!m.near)return innTables(m);
   m.frame(13.048,8.692,PI/2,()=>lintel(m,0,.026,2.756,3.678,4.59,cedar,13));
   for(const s of pair){
     fan(m,innAxis+2.797*s,12.08,.6,s);
@@ -516,6 +558,9 @@ function innHall(m){
     for(const j of [-1,1])lintel(m,j*3.156,.049,4.979,1.683,4.119,walnut,j<0?7:8);
   });
   for(let j=1;j<6;j++)m.box(innAxis,j*2.231,33.982,.024,.6,.619,stone);
+  innTables(m);
+}
+function innTables(m){
   for(const x of [15.538,19.557,23.542])for(const z of [2.311,5.596])breakfast(m,x,z);
   slatBench(m,-5.263,2.12,.6);
   slatBench(m,-5.263,5.736,.6,PI);
@@ -555,9 +600,27 @@ function libraryRoof(m){
     }
   }
 }
+// Upright faces for wall bands, partitions and the two sides of each shelf.
+// The neighbouring floor/ceiling or the bookcase cap closes the ends.
+function sides(m,x,z,w,d,y,t,c,books=false){
+  for(const s of pair){
+    const a=x-s*w/2,b=x+s*w/2,u=z+s*d/2,v=z-s*d/2;
+    m.face([a,y,u],[b,y,u],[b,t,u],[a,t,u],books?white:c,books?11:0,
+      books?[[0,.118],[1,.118],[1,1],[0,1]]:undefined);
+    m.face([b,y,u],[b,y,v],[b,t,v],[b,t,u],c);
+  }
+}
+function top(m,x,z,w,d,y,c){
+  const a=x-w/2,b=x+w/2,u=z+d/2,v=z-d/2;
+  m.face([a,y,u],[b,y,u],[b,y,v],[a,y,v],c);
+}
 function bookcase(m,x,z,y,turn,n=2){
   m.frame(x,z,turn,()=>{
     const w=n*2.14;
+    if(!m.near){
+      sides(m,0,0,w,.679,y,y+2.058,walnut,true);
+      return top(m,0,0,w,.679,y+2.058,oak);
+    }
     solid(m,0,0,w,.679,y,y+2.058,walnut,oak);
     for(const s of pair)m.frame(0,0,s===1?0:PI,()=>{
       for(let j=0;j<n;j++){
@@ -586,6 +649,17 @@ function spread(m,x,z,y,turn,c){
 }
 function studyTable(m,x,z){
   m.frame(x,z,0,()=>{
+    if(!m.near){
+      top(m,0,0,3.771,1.271,1.368,0xb48253);
+      for(const s of pair){
+        const a=s*1.715;
+        m.face([a,.6,-1.297],[a,.6,1.297],[a,1.07,1.297],[a,1.07,-1.297],walnut);
+        m.face([a,1.07,-.62],[a,1.07,.62],[a,1.368,.62],[a,1.368,-.62],walnut);
+        top(m,0,s*1.075,3.45,.569,1.07,oak);
+        panel(m,0,s*1.274,3.45,1.07,1.502,walnut);
+      }
+      return;
+    }
     solid(m,0,0,3.771,1.271,1.273,1.368,walnut,0xb48253);
     m.rect(0,0,3.771,2.71,1.38,.6);
     for(const i of [-1,0,1]){
@@ -607,6 +681,12 @@ function studyTable(m,x,z){
   });
 }
 function globe(m,x,z){
+  if(!m.near){
+    m.beam([x,.6,z],[x,1.45,z],.34,oak);
+    m.ring(x,z,.01,.01,1.424,.584,.584,2.02,0x46798b,6,null);
+    m.ring(x,z,.584,.584,2.02,.01,.01,2.584,0x46798b,6,null);
+    return;
+  }
   m.disc(x,z,.538,.6,.728,walnut);
   m.disc(x,z,.18,.724,1.273,oak);
   m.disc(x,z,.535,1.267,1.356,bronze);
@@ -636,8 +716,10 @@ function libraryShell(m){
   for(const s of pair){
     solid(m,24.69*s,0,.673,16.73,.6,4.612,pale);
     solid(m,13.555*s,8.078,22.915,.574,.6,4.612,pale);
-    for(const [y,h]of [[4.471,.264],[7.902,.183],[11.24,.181]])
-      m.box(s*12.578,0,25.156,17.041,y,y+h,cream);
+    for(const [y,h]of [[4.471,.264],[7.902,.183],[11.24,.181]]){
+      if(m.near)m.box(s*12.578,0,25.156,17.041,y,y+h,cream);
+      else if(s===1)sides(m,0,0,50.312,17.041,y,y+h,cream);
+    }
     m.frame(0,0,s<0?PI:0,()=>{
       for(let i=-6;i<=6;i++){
         const x=i*3.815;
@@ -654,31 +736,59 @@ function libraryShell(m){
     });
   }
   overhead(m,0,8.061,4.53,.626,4.076,4.623,pale);
-  entry(m,0,8.309,3.891,3.547,.6,teal);
+  if(m.near)entry(m,0,8.309,3.891,3.547,.6,teal);
+  else{
+    for(const s of pair){
+      const u=1.847*s;
+      panel(m,s*1.946,8.489,.197,.6,4.147,teal);
+      m.face([u,.6,8.489],[u,.6,8.129],[u,4.147,8.129],[u,4.147,8.489],teal);
+    }
+    panel(m,0,8.489,4.091,3.787,4.147,teal);
+    panel(m,0,8.53,4.321,4.147,4.305,cream);
+  }
   floor(m,0,10.363,17.527,4.006,.6);
   steps(m,0,12.366,16.2,4,.414);
   overhead(m,0,10.866,18.076,5.338,4.339,4.834,cream,slate);
   for(const s of pair){
     for(const x of [5.649,7.851]){
+      if(!m.near){
+        sides(m,x*s,12.003,.493,.494,.6,4.339,cream);
+        continue;
+      }
       solid(m,x*s,12.003,.493,.494,.6,4.339,cream);
       m.box(x*s,12.003,.682,.683,.6,1.059,stone);
       m.box(x*s,12.003,.641,.649,4.127,4.343,bronze);
     }
-    m.box(3.891*s,8.412,1.955,.15,.727,4.316,limestone);
+    if(m.near)m.box(3.891*s,8.412,1.955,.15,.727,4.316,limestone);
+    else panel(m,3.891*s,8.487,1.955,.727,4.316,limestone);
     opening(m,s*3.892,8.503,1.723,2.54,1.33,teal);
   }
   m.box(0,13.487,18.267,.185,4.413,4.528,blue);
-  lintel(m,0,13.563,12.388,4.735,6.366,teal,4);
+  if(m.near)lintel(m,0,13.563,12.388,4.735,6.366,teal,4);
+  else panel(m,0,13.689,12.3,4.778,6.323,white,4);
   libraryRoof(m);
 }
 function readingRoom(m){
   // Two cross aisles lead to the catalogue and the reading tables.
   for(const s of pair){
-    for(const z of [-6.452,6.292])solid(m,6.637*s,z,.421,3.19,.6,4.606,wall);
-    solid(m,6.637*s,-.272,.421,2.622,.6,4.606,wall);
+    const partition=m.near?solid:sides;
+    for(const z of [-6.452,6.292])partition(m,6.637*s,z,.421,3.19,.6,4.606,wall);
+    partition(m,6.637*s,-.272,.421,2.622,.6,4.606,wall);
     for(const z of [-3.259,2.864]){
+      if(!m.near){
+        for(const side of pair){
+          const u=6.637*s+.212*side;
+          m.face([u,3.628,z-1.945],[u,3.628,z+1.945],[u,4.609,z+1.945],[u,4.609,z-1.945],wall);
+        }
+        top(m,6.637*s,z,.424,3.891,3.628,wall);
+        continue;
+      }
       overhead(m,6.637*s,z,.424,3.891,3.628,4.609,wall);
       m.frame(6.333*s,z,PI*s/2,()=>lintel(m,0,0,2.465,3.722,4.441,teal,s===1?15:14));
+    }
+    if(!m.near){
+      slatBench(m,s*4.236,10.985,.6,PI/2*s);
+      continue;
     }
     for(const x of [3.862,10.345,17.018,22.115])
       for(const z of [-4.964,0,4.961])shade(m,s*x,z,1.652,.792,4.603);
@@ -699,8 +809,15 @@ function readingRoom(m){
   }
   for(const z of [-7.183,7.177])for(const x of [11.162,19.526])bookcase(m,x,z,.6,0,3);
   for(const x of [11.182,19.566])for(const z of [-3.056,3.067])studyTable(m,x,z);
-  for(let j=-3;j<=3;j++)m.box(0,j*2.23,48.57,.029,.6,.619,stone);
+  if(m.near)for(let j=-3;j<=3;j++)m.box(0,j*2.23,48.57,.029,.6,.619,stone);
   solid(m,0,-2.19,5.549,1.111,.6,1.56,teal,oak);
+  if(m.near)catalogue(m);
+  bookcase(m,-3.843,-7.236,.6,0);
+  bookcase(m,3.843,-7.236,.6,0);
+  globe(m,0,-6.041);
+  if(m.near)lintel(m,0,-7.773,3.359,2.751,4.09,teal,7);
+}
+function catalogue(m){
   m.box(0,-1.596,5.413,.118,.942,1.215,oak);
   m.box(0,-2.19,5.871,1.184,1.544,1.665,walnut,0,1,1,cream);
   spread(m,0,-1.978,1.667,.12,teal);
@@ -713,14 +830,10 @@ function readingRoom(m){
       });
     }
   }
-  bookcase(m,-3.843,-7.236,.6,0);
-  bookcase(m,3.843,-7.236,.6,0);
-  globe(m,0,-6.041);
-  lintel(m,0,-7.773,3.359,2.751,4.09,teal,7);
 }
 export function sinuijuReading(m){
   libraryShell(m);
-  if(m.near)readingRoom(m);
+  readingRoom(m);
 }
 
 // The two still bronzes use different silhouettes. They share the original
@@ -788,6 +901,11 @@ function coatStudy(m,long){
 function wreath(m,x,z,r){
   const center=.895+r;
   m.rect(x,z,2*r+.1,.772,center+r,.899);
+  if(!m.near){
+    const p=(i,k)=>[x+k*r*sin(i*PI/4),center+k*r*cos(i*PI/4),z];
+    for(let i=0;i<8;i++)m.face(p(i,1),p(i,.57),p(i+1,.57),p(i+1,1),i%2?0x417042:0xb4332a);
+    return;
+  }
   for(let j=0;j<18;j++){
     const a=j*PI/9,dx=sin(a)*r*.851,dy=cos(a)*r*.851;
     oval(m,j%2?0x417042:0x2c5944,x+dx,center+dy,z,r*.244,r*.26,.18,6,3);
@@ -825,19 +943,26 @@ function garden(m){
         m.box(x,-3.802,1.872,.37,6.474,6.739,limestone);
         m.box(x,-3.802,1.336,.37,6.264,6.474,edge);
       }
-      slatBench(m,19.116*s,13.594,0);
-      slatBench(m,24.171*s,13.594,0);
-      for(const j of [-1,1])slatBench(m,11.174*s+j*3.143,-21.045,.028,PI);
     }else{
-      for(const x of [4.237,14.719,19.487])
-        m.ring(s*x,-14.293,2.217,2.631,.296,.074,.086,5.291,0x335644,5);
+      // A single apex avoids almost invisible caps on five-sided crowns.
+      for(const x of [4.237,14.719,19.487]){
+        const p=i=>[s*x+2.217*cos(i*PI*.4),.296,-14.293+2.631*sin(i*PI*.4)];
+        for(let i=0;i<5;i++)m.tri(p(i+1),p(i),[s*x,5.291,-14.293],0x335644);
+      }
     }
+    slatBench(m,19.116*s,13.594,0);
+    slatBench(m,24.171*s,13.594,0);
+    for(const j of [-1,1])slatBench(m,11.174*s+j*3.143,-21.045,.028,PI);
   }
-  if(!m.near)return;
-  for(const y of [.663,3.521,6.314])m.box(0,-3.928,33.125,.095,y,y+.059,stone);
-  m.box(0,-3.868,33.005,.253,.034,.651,step);
+  if(m.near)for(const y of [.663,3.521,6.314])m.box(0,-3.928,33.125,.095,y,y+.059,stone);
+  if(m.near)m.box(0,-3.868,33.005,.253,.034,.651,step);
   for(const s of pair)for(const z of [-18.214,1.784,22.68]){
     const x=26.511*s;
+    if(!m.near){
+      m.beam([x,0,z],[x,5.14,z],.22,iron);
+      m.box(x,z,1.398,.374,5.061,5.439,cream);
+      continue;
+    }
     solid(m,x,z,.412,.416,0,.481,stone);
     m.disc(x,z,.11,.479,4.968,iron,8);
     for(const i of pair){
@@ -862,9 +987,8 @@ export function sinuijuSquare(m){
     solid(m,x,8.452,4.825,4.806,3.821,4.097,cream);
     solid(m,x,8.452,3.011,3.024,4.078,4.537,fold);
     m.rect(x,8.452,3.024,3.034,s<0?13.822:13.366,4.532);
-    if(!m.near)continue;
-    m.box(x,10.891,4.753,.058,1.271,1.349,wall);
-    for(const j of [-1,0,1])m.box(x+1.377*j,10.709,.047,.049,1.433,3.811,limestone);
+    if(m.near)m.box(x,10.891,4.753,.058,1.271,1.349,wall);
+    if(m.near)for(const j of [-1,0,1])m.box(x+1.377*j,10.709,.047,.049,1.433,3.811,limestone);
     for(const i of [0,1])wreath(m,s*(2.478+3.811*i),12.022,i?.696:.852);
   }
   if(m.near){
