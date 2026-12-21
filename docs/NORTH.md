@@ -110,6 +110,16 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 평양역 승강장과 전기기관차 / Platforms and electric trains
+
+**평양역**을 검색해 시계탑 건물을 옆으로 돌아가면 철골 지붕이 보인다. 마당에서 넓은 다섯 계단을 오르면 [평의선 옆 승강장](NORTH_PHOTOS.md#rail-fleet)에 닿는다. 가까운 정차 지점에서 시작하면 하늘색과 짙은 녹색의 전기기관차 뒤에 객차 네 량이 서 있다. 32초 뒤 출발하고 빈 화차와 짐을 실은 화차 여섯 량을 단 열차가 반대편에서 온다. 이 열차는 거리 풍경용이다. 승차 기능은 없다. 객차 수와 순서, 정차 시간, 운행 방향은 연출이다.
+
+Search for **Pyongyang Station** and walk around the clock tower building to the steel roof. Five broad steps lead up to the [platform by the Pyongui Line](NORTH_PHOTOS.md#rail-fleet). Start near a usable stop to see the blue and green electric with four passenger coaches. After a 32 second pause it departs. Six empty and loaded wagons later pass in the opposite direction. The trains are scenery. There is no boarding. The consist, sequence, dwell and direction are illustrative.
+
+북한 일반선이 화면에 들어올 때만 별도 차량과 운행 자료를 요청한다. OSM에서 표준궤와 전철화가 모두 확인되는 일반선 5,565구간을 선별하고 지상역 528곳의 가까운 선로에 정차 후보를 두었다. 역과 선로 사이가 72m를 넘거나 측선, 차량기지, 지하철, 경전철인 곳은 제외했다. 이 중 근처에 600m 이상 이어진 선로와 열차가 설 공간이 있어야 실제로 정차한다. 지형이 바뀌면 대차별 바퀴 위치를 다시 맞춘다. 지역별로 다른 운행 경로를 사용하고 기존 건널목 경보에 열차 위치를 전달한다.
+
+Only a visible northern conventional railway requests the fleet and service files. The index identifies 5,565 sections mapped with both standard gauge and electrification, with 528 candidate stop positions along nearby surface tracks. It excludes sidings, yards, subway and light rail stations and those over 72 m from a qualifying line. A train stops only where the nearby loaded track continues for at least 600 m and the whole train fits. Each bogie follows the track as terrain updates. The two regions have independent routes and pass positions to the existing level crossing warnings.
+
 ### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
 
 `옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
@@ -135,6 +145,42 @@ The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scen
 평양에서 `창전거리`를 검색하면 네거리에서 만수대살림집을 올려다본다. 양 끝이 둥근 45층 두 동은 밤이 되면 옥탑 아래에 불이 들어온다. 서쪽에는 지붕 높이가 달라지는 일곱 동이 있다. 세 번째 도착 지점은 인민극장 맞은편의 푸른 계단실이 보이는 길목이다. 5동은 도로 쪽으로 휜 1층 외벽을 따라 식당의 진열창 세 칸과 간판이 보인다. 지도에서 확인한 것은 업종과 건물이다. 층과 간판, 문 위치는 추정했다. 17개 동은 외관만 구현했다. [사진과 추정 범위](NORTH_PHOTOS.md#changjon)
 
 Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. A restaurant sign and three bays follow the street curve at block 5. The map identifies the use and building. The floor, lettering and door position are estimates. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
+
+### 청춘거리의 두 경기장과 체육기자재공장 / Two sports halls and an equipment factory
+
+평양에서 `청춘거리 핸드볼 경기장`을 찾아 양쪽 계단에 올라가 보자. 옆벽의 둥근 장식은 길 가장자리에서 잘 보인다. `롱구경기관`은 꽃밭 사이로 정문에 닿는다. `평양체육기자재공장`에서는 정문 오른쪽 손수레에서 축구공과 농구공을 찾고 두 건물 사이를 걸어 들어갈 수 있다. [거리 사진과 지도](NORTH_PHOTOS.md#chongchun-courts)에 근거한 외관이며 손수레는 게임용 소품이다.
+
+In Pyongyang, climb either stair at the Handball Gymnasium on Chongchun Street. Look along the side wall for the roundel. Walk through the flower beds to the Basketball Gymnasium. At the Pyongyang Sports Equipment and Materials Factory, look for the ball trolley beside the entrance and follow the passage between the workshops. The [exterior references](NORTH_PHOTOS.md#chongchun-courts) distinguish the site details from the invented props.
+
+### 평양산원 / Pyongyang Maternity Hospital
+
+평양에서 `평양산원`을 검색하고 두 분수 사이의 계단을 올라가 보자. 현관 앞에서 옆을 보면 양쪽으로 굽은 진입로가 보인다. 병동을 따라 양옆으로 돌아가면 연결동 아래로도 지나갈 수 있다. 실내는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#maternity)
+
+Search for `Pyongyang Maternity Hospital` and climb the steps between the two fountains. Turn under the portico to follow either curved ramp back down. At each end of the main building, a lane leads under a connecting wing. The interior is closed. [References and estimates](NORTH_PHOTOS.md#maternity)
+
+### 류경안과종합병원 / Ryugyong General Ophthalmic Hospital
+
+평양에서 `류경안과종합병원`을 검색하면 병동과 눈 모양 유리창이 함께 보인다. 차도를 건너면 정문 앞의 검은 표석에서 작은 눈 무늬를 볼 수 있다. 차양 밑으로 지나가거나 건물 바깥을 둘러볼 수 있다. 실내는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#ophthalmic)
+
+Search for `Ryugyong General Ophthalmic Hospital` in Pyongyang. Look for a second, smaller eye on the black stone marker across the drive. Walk under the blue canopy and around the wards. The building is an exterior. [Photographs and estimates](NORTH_PHOTOS.md#ophthalmic)
+
+### 청춘거리 동쪽의 두 경기관과 체육인숙소 / Two gyms and a residence on eastern Chongchun Street
+
+평양에서 `경경기관`을 검색하면 아치형 입구가 보인다. 건물 옆으로 돌아 길을 따라 남쪽으로 가면 계단식으로 지은 `체육인숙소`와 푸른 유리벽의 `탁구경기관`이 차례로 나온다. 세 곳의 현관과 경경기관의 옆 계단, 정원 산책로를 걸을 수 있다. 건물 안은 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#chongchun-east)
+
+In Pyongyang, search for `Athletics Gymnasium` to face its arched entrance. Walk around the corner and head south to the stepped wings of the `Athletes' Dormitory`, then the blue glass of the `Table Tennis Gymnasium`. Visitors can walk up to the doors, climb the side steps of the athletics hall and follow the garden paths. All three interiors are closed. [Photographs and estimates](NORTH_PHOTOS.md#chongchun-east)
+
+### 청춘거리 경기관 / Chongchun Street sports halls
+
+평양에서 `수영경기관`을 검색해 청록색 유리벽을 찾는다. 길을 따라 남쪽으로 가면 `바드민톤관`의 파란 차양과 `중경기관`의 둥근 표지판을 볼 수 있다. 길 건너 `력기경기관`의 넓은 계단 앞에서는 둥근 벽 위쪽의 바벨 장식이 보인다. 네 경기관 모두 현관까지 걸어갈 수 있다. 내부는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#chongchun-gyms)
+
+Search for `Indoor Swimming Pool Complex` in Pyongyang and find its green glass facade. Head south along the street past the blue canopies of the `Badminton Gymnasium` to the circular sign at the `Combat Sports Gymnasium`. Across the road, look up from the steps of the `Weightlifting Gymnasium` for a barbell above the curved wall. You can walk up to the entrances of all four halls. The interiors are closed. [Photographs and estimates](NORTH_PHOTOS.md#chongchun-gyms)
+
+### 청년호텔과 서산호텔 / Chongnyon and Sosan Hotels
+
+평양에서 `청년호텔`을 검색해 광복거리의 녹색 건물을 찾아보자. 넓은 돌계단에서 흰 현관 차양과 원통형 계단실이 보인다. `서산호텔`에서는 세 면의 발코니와 꼭대기의 둥근 창을 살펴볼 수 있다. 차양 아래로 차가 다니는 길을 지나 맞은편 공원으로 가면 흰 아치 사이로 산책로가 이어진다. 해가 지면 아치 안쪽에 세 가지 색의 불이 켜진다. 두 곳 모두 [사진과 지도를 참고한 외관](NORTH_PHOTOS.md#chongchun-hotels)이다. 객실과 로비는 닫혀 있다.
+
+Search for `Chongnyon Hotel` in Pyongyang. Climb the stone steps of the green building on Kwangbok Street to see its white canopy and cylindrical stair towers. At `Sosan Hotel`, look for balconies on three faces and curved windows near the roof. Beyond the covered driveway, the path in the park runs through a series of white arches. Lights in three colours trace their curves after sunset. Both [exteriors follow photographs and maps](NORTH_PHOTOS.md#chongchun-hotels). The lobbies and guest rooms are closed.
 
 ### 청산리 / Chongsan-ri
 
@@ -398,6 +444,7 @@ export OPENBLAS_NUM_THREADS=1
 python "$tools/sources.py"
 python "$tools/heights.py"
 python "$tools/streets.py"
+python "$tools/rail_service.py"
 python "$tools/trolley.py"
 python "$tools/terrain.py" --jobs 2
 python "$tools/regional_roofs.py"
@@ -418,6 +465,7 @@ python "$tools/transit.py"
 # 새 전차는 tram-cars.bin을 사용한다. cars.bin은 이전 탭용이다.
 # New game sessions use tram-cars.bin. Keep cars.bin for older open tabs.
 node "$tools/transit-models.mjs"
+node "$tools/rail-cars.mjs"
 node "$tools/trolley-model.mjs"
 node "$tools/trolley-profile.mjs"
 node "$tools/navigation.mjs"
