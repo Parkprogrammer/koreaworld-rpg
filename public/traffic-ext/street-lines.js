@@ -58,7 +58,7 @@ function cuts(x,z,dx,dz,length,boxes,yellow,bus) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,cut,dividers:fit},detail,col,out,limit,surface,avoid,bands,seen,pos,phaseAt) {
+export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,dashZ,cut,dividers:fit},detail,col,out,limit,surface,avoid,bands,seen,pos,phaseAt) {
   if(cut && !phaseAt)return;
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
@@ -146,6 +146,12 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,
       col[i+2]=(c&255)|(max(c>>8&255,128)<<8)|(s<<16);
     }
   }
+  // The measured 515 follows the outer row of the two northbound
+  // ribbons and wraps the refuge. Suppress only that drawn edge.
+  if(kerbs)for(const [a,b] of kerbs)for(let i=3*a;i<3*b;i+=9) {
+    const c=col[i];
+    col[i]=c<0?c-.25*(128&~Math.floor(-4*c)):-c-32;
+  }
   // Where a measured 505 reaches the outside of the through arm,
   // retire the estimated kerb stripe on that side only.
   if(fit?.edge)for(let i=start;i<end;i+=5) {
@@ -230,13 +236,65 @@ export function compactStripe(out,base,start,first,w) {
   }
   flush();
   if(tris.length>=idx.length-first)return;
+  repack(out,base,start,first,tris);
+}
+
+// A clipped crossing often contains pairs (i,a,b), (i,b,c). If i lies
+// exactly on edge ac, one triangle (a,b,c) covers the same paint. Use
+// each face once to bound the height change across its entire area.
+// Called for one stamp. Its colour, normal and material are constant.
+export function compactPaintEdges(out,base,start,first) {
+  const {pos,idx,detail,uv}=out,n=detail.length-start;
+  if(n<4)return;
+  const uses=Array.from({length:n},()=>[]),faces=[],used=[];
+  for(let j=first;j<idx.length;j+=3) {
+    const tri=[idx[j]-base,idx[j+1]-base,idx[j+2]-base];
+    for(const i of tri)uses[i-start].push(faces.length);
+    faces.push(tri);
+  }
+  let changed=false;
+  for(let i=start;i<detail.length;i++) {
+    const row=uses[i-start];
+    if(row.length!==2)continue;
+    const [f,g]=row;
+    if(f===g || used[f] || used[g])continue;
+    const p=faces[f],q=faces[g],j=p.indexOf(i),k=q.indexOf(i);
+    let a=p[(j+1)%3],b=p[(j+2)%3];
+    let c=q[(k+1)%3],end=q[(k+2)%3];
+    // The triangles can arrive in either order. The shared edge
+    // must run in opposite directions around the two faces.
+    if(b!==c) {
+      if(a!==end)continue;
+      [a,b,end]=[c,end,b];
+    }
+    const x=pos[3*a],z=pos[3*a+2],dx=pos[3*end]-x,dz=pos[3*end+2]-z;
+    const t=((pos[3*i]-x)*dx+(pos[3*i+2]-z)*dz)/(dx*dx+dz*dz);
+    if(!(t>0 && t<1))continue;
+    if(abs(x+t*dx-pos[3*i])>=1e-6 || abs(z+t*dz-pos[3*i+2])>=1e-6 ||
+       abs(pos[3*a+1]*(1-t)+pos[3*end+1]*t-pos[3*i+1])>=.0005 ||
+       abs(uv[2*a]*(1-t)+uv[2*end]*t-uv[2*i])>=1e-6 ||
+       abs(uv[2*a+1]*(1-t)+uv[2*end+1]*t-uv[2*i+1])>=1e-6)continue;
+    faces[f]=[a,b,end];
+    faces[g]=[];
+    used[f]=used[g]=changed=true;
+  }
+  if(changed)repack(out,base,start,first,faces.flat());
+}
+
+function repack(out,base,start,first,tris) {
+  const {pos,idx,detail,uv}=out,n=detail.length-start;
   // Keep each retained vertex exactly, including its dash phase.
   const keep=new Uint32Array(n);
   for(const i of tris)keep[i-start]=1;
   let k=start;
   for(let i=start;i<detail.length;i++)if(keep[i-start]) {
     keep[i-start]=base+k;
-    for(let j=0;j<3;j++)pos[3*k+j]=pos[3*i+j];
+    for(let j=0;j<3;j++) {
+      pos[3*k+j]=pos[3*i+j];
+      out.norm[3*k+j]=out.norm[3*i+j];
+      out.col[3*k+j]=out.col[3*i+j];
+    }
+    detail[k]=detail[i];
     uv[2*k]=uv[2*i];uv[2*k+1]=uv[2*i+1];k++;
   }
   detail.length=k;pos.length=out.norm.length=out.col.length=3*k;
