@@ -65,6 +65,14 @@
 
 입구 높이는 `src/landmarks/ground-reference.js`에서 계산한다. 모델 중심에서 세계 좌표 X와 Z로 이동한 지점의 지면을 읽고, 모델 안 입구의 높이를 뺀 다음 원래 높이 보정을 적용한다. 지면이 준비되지 않으면 원본 고도를 유지한다. 경사에 맞춘 성벽과 떠 있는 물체의 기존 규칙도 유지한다. 낮, 노을, 밤에 카메라로 전송된 메시와 발광 강도를 확인한다. 이 검사는 가림, 그림자, 고해상도 교체 모델의 품질이나 언리얼 프레임 시간을 판정하지 않는다.
 
+### 지역 표본을 재사용하는 조건
+
+전국 검사에서 쓰는 17개 카메라는 각 위치의 3×3 지형 타일을 읽는다. `pc:sync`는 전체 장소와 모델을 확인한 뒤, 표본마다 실제로 읽은 파일과 누락된 이웃 파일, 배치와 지형 결과를 대조한다. 모델의 원본과 배치 정보를 갱신해도 멀리 있는 표본을 매번 다시 만들 필요는 없다.
+
+- 지역 건물의 모델 중심과 배치 제외 영역을 따로 확인한다. 두 위치가 주변 한 타일을 더한 범위 밖에 있고 배치 제외 영역이 단순한 원일 때만 먼 장소의 편집을 무시한다. 나무를 비울 원도 반경을 포함해 판정한다. 이동은 이전 위치와 새 위치의 표본 모두에 영향을 줄 수 있다.
+- 서울의 기준점, 다각형 경계와 전역 설정은 모든 표본의 입력이다. 일부 자료만 기록됐거나 좌표 원점이 다르면 파일 전체를 대조한다. 변환기, 게임 로더, 입력 파일의 기록이나 결과가 달라지면 다시 계산한다.
+- 이 범위는 오프라인 검사에만 쓰인다. 실시간 이동과 원본 기하 생성은 전체 자료를 읽는다. 다른 지역을 참조하는 새 계산을 추가하면 `region-reach.mjs`와 `tests/pc-reuse.mjs`도 검토한다. 전체 재계산은 팩을 준비한 뒤 `KOOP_REBUILD=1 node tools/pc/world/visits.mjs`로 실행한다.
+
 ### 소스에서 지역 간 이동 확인
 
 평소의 원본 검사는 짧게 유지한다. 지역, 교통, 시간에 따라 나중에 열리는 장소를 바꾸면 다음 수동 검사도 실행한다.
@@ -186,6 +194,14 @@ Use the list in `pc:impact` when changing a model, position, ground reference, d
 4. To repeat specific visits, use `npm run pc:art:check -- --id busan-nurimaru --id goyang-ikneung --visit`. The browser session is temporary.
 
 The shared function in `src/landmarks/ground-reference.js` samples the entrance at its world X and Z offset and subtracts its height in the model before applying the site's vertical adjustment. Unavailable ground retains the source datum. Keep existing rules for slope-fitted walls and floating objects. Visits check camera submissions and emission at noon, sunset and night. Review occlusion, shadows, higher art tiers and Unreal frame time separately.
+
+### Reusing inspection scenes
+
+Each of the 17 inspection cameras reads a 3×3 tile area. After indexing all models and placements, `pc:sync` checks the files actually read by each sample, absent neighbours and both the geometry and layout outputs. A new model or placement can update the atlas without rebuilding distant inspection scenes.
+
+- Check the model centre and the placement exclusion separately. Ignore changes to a regional landmark only when both are outside an additional tile of margin and its exclusion is a simple circle. Include the radius of each tree clearing. A move can affect samples near both the old and new locations.
+- Seoul reference locations, polygon boundaries and global settings remain dependencies of all samples. Use whole files for partial records or different origins. Changes to the converter, game loader, dependency records or output invalidate reuse.
+- Scope only the offline check. Live travel and geometry generation still use the complete source. Review `region-reach.mjs` and `tests/pc-reuse.mjs` when a calculation starts reading across regions. After staging the pack, force all samples with `KOOP_REBUILD=1 node tools/pc/world/visits.mjs`.
 
 ### Cross-region replay
 
