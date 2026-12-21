@@ -29,6 +29,7 @@ export const farmBusy = (mon, t) => {
 export const restWorks = (n, t) => FARM_J.test(n?.occupation || '') && farmBusy(undefined,t);
 export const jobKind = o => (FARM_J.test(o || '') ? 'farm' : PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
+export const isMealActivity = activity => MEAL.test(activity);
 const DINNER = [18, 22]; // 집 저녁 행을 넣는 시간대: 18시부터, 22시 뒤에 집에 오는 사람에게는 넣지 않는다 (추정)
 
 // Both the live roster and a resumed local resident need the same base
