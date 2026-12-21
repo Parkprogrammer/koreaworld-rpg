@@ -667,6 +667,59 @@ const square={maxWidth:20,dashZ:-682};
   entry.aprons=[busLane(0,34,36),busLane(1,61,62)];
   perimeter(surveyed(23200),surveyed(46713),surveyed(46716),surveyed([-77.7,-394.7]));
 }
+// Split carriageways east of Gangnam. The common station for all
+// divider dashes must survive a chunk boundary at an oblique angle.
+{
+  const {bands,core,westArm,southArm,continuation,bearing,islands,aprons}=
+    JSON.parse(fs.readFileSync(url('data/roads/teheran-lines.json')));
+  const [x,z,u,v]=bearing;
+  for(const tz of [14,15]) {
+    const {entry,ch,hd,surveyed}=await tile(9,tz);
+    const focus=tz===14;
+    const lines=focus?core:westArm;
+    const road=continuous(ch,hd,focus?[69,70,75,83,13,16]:[45,61,57,59],lines);
+    // Both chunks have the twelve bands. Only the tile which owns
+    // the end curves needs to emit the kerbs or the seam support.
+    for(const id of [35,36,292,293,297,298,299,300,301,302,303,304])surveyed(bands[id],.25);
+    entry.through={...road,bearing};
+    const point=(s,t)=>[x+s*u-t*v,z+s*v+t*u].map(cm);
+    // Every correction is anchored to an existing B3 band, including
+    // in the neighbouring tile. Do not let aspect ratio decide the
+    // direction at the two driveways, which are under 4 m wide.
+    function fit(id,s,t,w,h,main=false) {
+      const at=bands[id];
+      const [a,b]=surveyed(at,.25);
+      const index=hd.crossings.findIndex(p=>hypot(p[0]-a,p[1]-b)<.02);
+      assert.ok(index>=0 && hypot(...point(s,t).map((q,j)=>q-at[j]))<1.2 && w>=h);
+      (entry.bands??=[]).push([index,...point(s,t),axis(main?u:-v),axis(main?v:u),w,h]);
+    }
+    fit(299,-2.45,-19.1,4.62,1.4);
+    fit(300,-2.45,-22.32,4.3,1.4);
+    fit(379,-111.25,-19.42,3.6,1.4);
+    fit(380,-111.45,-22.64,3.2,1.4);
+    fit(378,-81.4,21.94,1.67,1.49);
+    fit(377,83.9,20.1,1.76,1.49);
+    const {c,w,flags,pts}=ch.roads[focus?74:42];
+    assert.equal(c,5);
+    entry.entrances=[paintKey(c,w,flags,pts)];
+    entry.sides=[[...point(...(focus?[83.9,20.1]:[-81.4,21.94])),cm(w)]];
+    if(focus) {
+      // The rounded extent of the second band covers the entire
+      // 505 cap. Leave its measured 16 cm stripe clear of the bars.
+      fit(282,193,-.24,15.5,1.76,true);
+      fit(375,163.2,-19.8,4.68,1.4);
+      fit(376,163.1,-23.05,3.8,1.4);
+      fit(374,161.4,21.3,4.2,2.77);
+      fit(371,273.16,-22.07,4.18,1.4);
+      fit(373,270.9,24,3.62,1.4);
+      entry.islands=islands;
+      entry.aprons=aprons;
+    } else {
+      entry.undivided=approach(ch,hd,44,southArm);
+      entry.branches=[approach(ch,hd,39,continuation)];
+    }
+  }
+}
 // Gangnam Station. Only the dashed median bus lines joining the two
 // approaches within the verified junction. No red fill across the box.
 {
