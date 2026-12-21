@@ -1724,12 +1724,12 @@ function section({pos,uv,col},ids,x,axis) {
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.concat([[-75,-780,-81,-778,91,0]])}),undefined);
   // A changed merge beyond the through section invalidates the cuts too.
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
-  const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
+  const measured=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
   const meshes=[];
   for(const tz of [-1,-2]) {
     const marks=midblock.get('-1,'+tz);
     const part=marks?await build(-1,tz,{xw:Float32Array.from(marks)}):
-      tz===-2?road:await build(-1,tz);
+      tz===-2?measured:await build(-1,tz);
     const g=new BufferGeometry();
     g.setAttribute('position',visiblePositions(part));
     g.setAttribute('uv',new BufferAttribute(part.uv,2));
@@ -1751,12 +1751,23 @@ function section({pos,uv,col},ids,x,axis) {
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
-  const paths=liveWalks(road);
+  const paths=liveWalks(measured);
   for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
     [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
     assert.ok(paths.some(p=>p.w>=10 && Math.hypot(p.x-x,p.z-z)<.02),'surveyed crossing at '+[x,z]);
-  assert.ok(road.detail.some((k,i)=>k===3 && Math.hypot(road.pos[3*i]+321,road.pos[3*i+2]+942)<5),
+  assert.ok(measured.detail.some((k,i)=>k===3 && Math.hypot(measured.pos[3*i]+321,measured.pos[3*i+2]+942)<5),
     'a fitted corridor does not remove guidance from the rest of the tile');
+  // Keep testing the procedural fit, including all its phase and slot
+  // checks, when just the new northern 3D supplement is unavailable.
+  const block=STATIONS['-1,-2'].continuation;
+  let road;
+  const sig=block.sig;
+  try {
+    block.sig=0;
+    road=await build(-1,-2);
+  } finally { block.sig=sig; }
+  assert.ok(road.detail.includes(1552.125));
+  assert.ok(!measured.detail.includes(1552.125),'no estimated median beneath the B2 pair');
   const bare=await build(-1,-2,{paint:false});
   assert.equal(bare.detail.includes(1552.125),false,'RPL1 material mismatch must skip the fit');
   const {pos,idx,detail,col,uv}=road,ids=[];
