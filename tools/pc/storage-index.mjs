@@ -39,52 +39,137 @@ const literal=node=>node?.type==='Literal' && typeof node.value==='string' ? nod
   node?.type==='TemplateLiteral' && !node.expressions.length ? node.quasis[0].value.cooked : null;
 const field=node=>node?.computed?literal(node.property):node?.property?.name;
 
-// A literal, or a variable with one distinct string initializer in this file.
-// Report unresolved storage operations separately. This is evidence for
-// review, never authority to add a new key to a save.
+// Follow only local, static names. Respect function parameters and lexical
+// shadowing. Never import gameplay modules to evaluate an expression, or
+// resolve a property by reading an object supplied by a player.
 export function discover(file,code,npcKey) {
-  const names=new Set(),bindings=new Map(),calls=[],expressions=[];
+  const names=new Set(),calls=[],expressions=[],writes=[];
   if (!/localStorage|[gs]etItem|removeItem|[ls][dv]J\(|seoulworld|seoulsim|koreaCityStamps/.test(code))
     return {names,unresolved:0};
   const {program,errors}=parseSync(file,code);
   if (errors.length) throw Error('Storage scan failed in '+file);
-  const queue=[program];
+  const base={names:new Map()};
+  const put=(env,id,expr,keys=false)=>{
+    if (!id) return;
+    if (id.type==='Identifier') {
+      env.names.set(id.name,env.names.has(id.name)?null:{expr,env,keys});
+    } else if (id.type==='ObjectPattern') {
+      for (const p of id.properties) {
+        put(env,p.value??p.argument);
+        // Only the original NPC UI factory receives the manifest name in X.
+        if (p.shorthand && p.key?.name==='KEY' && expr?.name==='X') {
+          const parameter=binding(env,'X'),key=binding(env,'KEY');
+          if (file==='public/npc/npc-ui.js' && parameter?.npcUI && key) key.npcUI=true;
+        }
+      }
+    } else if (id.type==='ArrayPattern') {
+      for(const p of id.elements) put(env,p);
+    } else put(env,id.left??id.argument);
+  };
+  function binding(env,key) {
+    for (let s=env;s;s=s.parent) if (s.names.has(key)) return s.names.get(key);
+  }
+  const queue=[[program,base,null]];
   while (queue.length) {
-    const node=queue.pop();
+    let [node,env,parent]=queue.pop();
     const value=literal(node);
     if (value && prefix.test(value) && serial.test(value)) names.add(value);
-    if (node.type==='VariableDeclarator' && node.id.type==='Identifier') {
-      const name=node.id.name,init=literal(node.init);
-      bindings.set(name,!bindings.has(name)||bindings.get(name)===init ? init : null);
+    if (node.type==='FunctionDeclaration' || node.type==='ClassDeclaration') put(env,node.id);
+    if (node.params || ['BlockStatement','ForInStatement','ForOfStatement','ForStatement',
+        'SwitchStatement','CatchClause'].includes(node.type)) {
+      env={parent:env,names:new Map()};
+      if (node.params) for (const param of node.params) {
+        put(env,param);
+        if (node.type==='FunctionDeclaration' && node.id?.name==='create' &&
+            param===node.params[0] && param.name==='X') binding(env,'X').npcUI=true;
+      }
+      if (node.type==='CatchClause') put(env,node.param);
+      if (node.type==='FunctionExpression') put(env,node.id);
     }
-    if (node.type==='BinaryExpression' && node.operator==='+' && node.left.type==='Identifier' &&
-        literal(node.right)) expressions.push(node);
-    if (node.type==='MemberExpression' && node.computed && node.object.name==='localStorage')
-      calls.push(node.property);
+    if (node.type==='ImportDeclaration') for (const s of node.specifiers) put(env,s.local);
+    if (node.type==='VariableDeclaration') {
+      const loop=parent?.type==='ForInStatement' && parent.left===node;
+      for (const d of node.declarations) put(env,d.id,loop?parent.right:d.init,loop);
+    }
+    if (node.type==='AssignmentExpression' || node.type==='UpdateExpression' ||
+        node.type==='UnaryExpression' && node.operator==='delete') writes.push([node.left??node.argument,env]);
+    if (node.type==='BinaryExpression' && node.operator==='+' && literal(node.right))
+      expressions.push([node,env]);
+    if (node.type==='MemberExpression' && node.computed &&
+        (node.object.name==='localStorage' || field(node.object)==='localStorage') &&
+        parent?.callee!==node) calls.push([node.property,env]);
     if (node.type==='CallExpression') {
       const method=field(node.callee);
       if (['getItem','setItem','removeItem'].includes(method) &&
           node.callee.object?.name!=='sessionStorage' && field(node.callee.object)!=='sessionStorage')
-        calls.push(node.arguments[0]);
+        calls.push([node.arguments[0],env]);
     }
     for (const child of Object.values(node)) {
       if (Array.isArray(child)) {
-        for (const item of child) if (item?.type) queue.push(item);
-      } else if (child?.type) queue.push(child);
+        for (const item of child) if (item?.type) queue.push([item,env,node]);
+      } else if (child?.type) queue.push([child,env,node]);
     }
   }
-  // Two common patterns are a suffix on a local base key and an NPC
-  // suffix on the shared manifest's prefix. Keep the source of each use.
-  for (const node of expressions) {
-    const base=node.left.name==='KEY' && file.startsWith('public/npc/')?npcKey:bindings.get(node.left.name);
-    const name=base+literal(node.right);
-    if (base && prefix.test(name) && serial.test(name)) names.add(name);
+  for (let [target,env] of writes) {
+    while (target?.type==='MemberExpression') target=target.object;
+    const b=target?.type==='Identifier' && binding(env,target.name);
+    if (b) b.mutable=true;
+  }
+  function properties(node,env) {
+    if (node?.type!=='Identifier') return;
+    const record=binding(env,node.name);
+    if (!record || record.mutable || record.expr?.type!=='ObjectExpression') return;
+    const fields=new Map();
+    for (const prop of record.expr.properties) {
+      if (prop.type!=='Property' || prop.kind!=='init' || prop.computed || prop.method) return;
+      const k=literal(prop.key)??prop.key.name;
+      if (!k || k==='__proto__' || fields.has(k)) return;
+      fields.set(k,prop.value);
+    }
+    return fields;
+  }
+  function resolve(node,env,depth=0) {
+    if (!node || depth>8) return null;
+    const str=literal(node);
+    if (str!==null) return str;
+    if (node.type==='Identifier') {
+      const record=binding(env,node.name);
+      if (record && !record.mutable && !record.keys) return resolve(record.expr,record.env,depth+1);
+    }
+    if (node.type==='BinaryExpression' && node.operator==='+') {
+      const right=literal(node.right);
+      if (right===null) return null;
+      // In npc.js KEY comes from the shared NPC manifest. The UI receives
+      // it through create(X). Resolve only the prefixed game storage keys.
+      const base=node.left.name==='KEY' && binding(env,'KEY');
+      if (node.left.name==='KEY' && !base?.mutable && file.startsWith('public/npc/') &&
+          (base===undefined || base?.npcUI ||
+           (file==='public/npc/npc.js' && base?.expr?.object?.name==='NID' && base.expr.property?.value===0)))
+        return npcKey ? npcKey+right : null;
+      const left=resolve(node.left,env,depth+1);
+      if (left) return left+right;
+    }
+    if (node.type==='MemberExpression') {
+      const fields=properties(node.object,env);
+      if (fields) return literal(fields.get(field(node)));
+    }
+    return null;
+  }
+  for (const [node,env] of expressions) {
+    const key=resolve(node,env);
+    if (key && prefix.test(key) && serial.test(key)) names.add(key);
   }
   let unresolved=0;
-  for (const arg of calls) {
-    const value=literal(arg)??(arg?.type==='Identifier'?bindings.get(arg.name):null);
-    if (value && serial.test(value)) names.add(value);
-    else unresolved++;
+  for (const [arg,env] of calls) {
+    const key=resolve(arg,env);
+    if (key && serial.test(key)) { names.add(key);continue; }
+    // A for-in over the literal body schema touches the complete finite
+    // set. Parameterised wrappers or rollback journals stay unresolved.
+    const loop=arg?.type==='Identifier' && binding(env,arg.name);
+    const fields=loop?.keys && !loop.mutable && properties(loop.expr,loop.env);
+    if (fields?.size && [...fields.keys()].every(k=>serial.test(k))) {
+      for (const name of fields.keys()) names.add(name);
+    } else unresolved++;
   }
   return {names,unresolved};
 }

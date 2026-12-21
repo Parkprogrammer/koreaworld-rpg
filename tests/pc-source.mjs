@@ -46,6 +46,14 @@ const after={format:1,rows:[
   row('public/fare.js',{reachableFrom:['save']}),
   {...old.rows[3],sha256:'c'.repeat(64)}]};
 const out=impact(old,after);
+const usage={rows:[],computed:[{file:'public/menu.js',unresolved:1}]};
+const sample={...old,storage:usage};
+assert.deepEqual(impact(sample,sample).computedStorage,[]);
+const sameCount=impact(sample,{...after,storage:usage});
+assert.deepEqual(sameCount.computedStorage,[{file:'public/menu.js',from:1,to:1}]);
+assert.ok(sameCount.commands.includes('pc:coverage -- --check-storage'));
+assert.deepEqual(impact(sample,old).computedStorage,[{file:'public/menu.js',from:1,to:0}]);
+assert.throws(()=>impact(old,{...after,storage:{rows:[],computed:[{file:'../bad',unresolved:3}]}}));
 assert.equal(out.affected,5);
 assert.deepEqual(out.changes.map(v=>v.change),['added','modified','removed','modified']);
 assert.deepEqual(out.phases,['citizens','drive','places']);
@@ -78,6 +86,32 @@ const source=discover('public/npc/future.js',[
 assert.deepEqual([...source.names].sort(),['device.mode','koreaCityStamps','koreaCityStamps:held',
   'new.fare','new.game.setting','seoulsim.nim.key.life']);
 assert.equal(source.unresolved,1);
+const scopes=discover('public/check.js',[
+  'const fuel={byCar:"car.gas", key:"car.km"}, BASE="work", next=BASE+".month";',
+  'const body={"save.wallet":"*", "save.cash":"*"};',
+  'for(const name in body) store.getItem(name);',
+  'const code="outside";',
+  'function one(code){localStorage.getItem(code)}',
+  'function two(){const code="inside";localStorage.getItem(code)}',
+  'localStorage["getItem"](next); localStorage.setItem(fuel.byCar,"");',
+  'localStorage.getItem(fuel["key"]);',
+  'let change="stale";change=get();localStorage[change]=1;',
+  'const moved={k:"old"};moved.k=get();localStorage.getItem(moved.k);',
+  'const untrusted={k:"mixed",...value};localStorage.getItem(untrusted.k);',
+  'const dynamic=getOther();localStorage.removeItem(dynamic);',
+  'localStorage.setItem(code,"");'
+].join('\n'));
+assert.deepEqual([...scopes.names].sort(),['car.gas','car.km','inside','outside','save.cash','save.wallet','work.month']);
+assert.equal(scopes.unresolved,5);
+const npc=discover('public/npc/npc-ui.js',[
+  'function create(X){const {KEY}=X;const k=KEY+".llm";',
+  '  window.localStorage["ui.saved"]=true;',
+  '  function temp(KEY){localStorage.getItem(KEY+".other")}',
+  '  function another(X){const {KEY}=X;localStorage.getItem(KEY+".hidden")}',
+  '  localStorage.getItem(k); }'
+].join('\n'),'seoulsim.nim.key');
+assert.deepEqual([...npc.names].sort(),['seoulsim.nim.key.llm','ui.saved']);
+assert.equal(npc.unresolved,2);
 assert.equal(new Set(slotKeys).size,slotKeys.length);
 for (const key of ['nationsim','univ.passport.v1','seoulworld-rpg.ai-oracle.sec.v1','seoulworld-rpg.online.v1'])
   assert.ok(reviewed.includes(key) && !slotKeys.includes(key));

@@ -72,11 +72,28 @@ export function impact(before,after) {
   }
   for(const name of clients) if (Object.hasOwn(handles,name)) for(const command of handles[name]) commands.add(command);
   const storage=storageChanges(before.storage,after.storage);
-  if (storage.length) {
+  // A computed key can change without changing the number of storage
+  // calls. Retest edits, including deleted helpers in the old graph.
+  const computedIndex=data=>{
+    const index=new Map();
+    for (const {file,unresolved} of data?.computed??[]) {
+      if ((file!=='index.html' && !old.has(file) && !now.has(file)) || index.has(file) ||
+          !Number.isSafeInteger(unresolved) || unresolved<1) throw Error('Invalid computed storage row');
+      index.set(file,unresolved);
+    }
+    return index;
+  };
+  const a=computedIndex(before.storage),b=computedIndex(after.storage);
+  const computedStorage=[];
+  for (const file of new Set([...a.keys(),...b.keys()])) {
+    const from=a.get(file)??0,to=b.get(file)??0;
+    if (from!==to || touched.has(file)) computedStorage.push({file,from,to});
+  }
+  if (storage.length || computedStorage.length) {
     commands.add('pc:coverage -- --check-storage');
     commands.add('pc:slot:check -- --motion');
   }
-  return {changes,storage,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
+  return {changes,storage,computedStorage,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
     extraPlayback:changes.filter(row=>!row.previous.length || row.computed).map(row=>row.file),
     commands:[...commands]};
 }
@@ -92,6 +109,10 @@ export function compare(root,argv) {
   if (values.json) return console.log(JSON.stringify(result));
   console.table(result.changes);
   if (result.storage.length) console.table(result.storage);
+  if (result.computedStorage.length) {
+    console.log('계산되는 저장 이름을 다시 확인 / Recheck computed storage keys');
+    console.table(result.computedStorage);
+  }
   console.log('변경과 참조 파일 / Changed and dependent modules',result.affected);
   console.log('PC 경로 / Adapter paths',result.adapters);
   console.log('지난 실행에서 관측한 단계 / Previously active in',result.phases);
