@@ -2,11 +2,19 @@ import assert from 'node:assert/strict';
 import { mkdtempSync,mkdirSync,rmSync,symlinkSync,writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assets,assetPath,assetChanges } from '../tools/pc/asset-index.mjs';
+import { assets,assetPath,assetChanges,siteChanges } from '../tools/pc/asset-index.mjs';
 import { addPhase,gamePath,recordLoader } from '../tools/pc/source-trace.mjs';
 import { impact } from '../tools/pc/impact.mjs';
 import { discover,reviewed,sampleStorageNames,storageChanges } from '../tools/pc/storage-index.mjs';
 import { slotKeys } from '../tools/pc/world/progress.mjs';
+import { approachHeight } from '../src/landmarks/ground-reference.js';
+
+const bridge={x:10,z:30,groundOffset:[2,-5,11]};
+assert.equal(approachHeight(bridge,(x,z)=>x+z),26);
+assert.equal(approachHeight(bridge,()=>null),null);
+assert.equal(approachHeight(bridge,()=>assert.fail(),(x,z)=>x!==12 || z!==25),null);
+assert.equal(approachHeight({...bridge,groundOffset:[2,-5]},(x,z)=>x+z),37);
+assert.equal(approachHeight({x:10,z:30},(x,z)=>x+z),40);
 
 const origin='http://127.0.0.1:9321';
 const url=origin+'/src/main.js?token=never-save#record';
@@ -106,6 +114,75 @@ try {
   assert.throws(()=>assetChanges({...baseline,rows:[...baseline.rows,baseline.rows[0]]},updated));
   assert.throws(()=>assetChanges({...baseline,rows:[{...baseline.rows[0],file:'public/../../../home'}]},updated));
   assert.throws(()=>assetChanges({...baseline,rows:[{...baseline.rows[0],phases:['private?name']} ]},updated));
+  // One GLB can light two different places. A change to the ground
+  // should revisit just the affected site. A GLB edit must reach both.
+  const write=(file,value)=>writeFileSync(fixture('public/'+file),JSON.stringify(value));
+  mkdirSync(fixture('public/chunks'));
+  write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000}});
+  const meta=[{id:'north',glb:'models/arch.glb'},{id:'south',glb:'models/arch.glb'}];
+  const place={heroLandmarks:meta.map(({id},i)=>({id,lat:36+i/20,lon:127})),landmarkDemY:{north:27,south:14}};
+  write('data/landmarks-meta.json',{meta});
+  write('data/world-static.json',place);
+  write('models/arch.glb',1);
+  const a=scan(),legacy={...a,sites:undefined};
+  assert.deepEqual(siteChanges(a,scan()),{placementsCompared:true,rows:[]});
+  place.landmarkDemY.south++;
+  write('data/world-static.json',place);
+  const b=scan(),edit=impact({...old,assets:a},{...old,assets:b});
+  assert.ok(edit.commands.includes('pc:art:check -- --visit'));
+  assert.ok(edit.commands.indexOf('pc:art:check -- --visit')<edit.commands.indexOf('pc:source:check -- --trace'));
+  assert.deepEqual(edit.sites.rows.map(r=>[r.id,r.change]),[['south','placement']]);
+  write('data/landmarks-meta.json',{meta,skyline:{gain:{north:1.1}}});
+  const c=scan();
+  assert.deepEqual(siteChanges(b,c).rows.map(r=>r.id),['north']);
+  write('models/arch.glb',2);
+  const d=scan();
+  assert.deepEqual(siteChanges(c,d).rows.map(r=>[r.id,r.change]),[['north','model'],['south','model']]);
+  assert.deepEqual(siteChanges(legacy,d),{...siteChanges(c,d),placementsCompared:false});
+  write('data/landmarks-meta.json',{meta:meta.slice(0,1),skyline:{gain:{north:1.1}}});
+  const e=scan();
+  assert.equal(siteChanges(d,e).rows[0].change,'removed');
+  assert.equal(siteChanges(e,d).rows[0].change,'added');
+  for (const values of [[a.sites[0],a.sites[0]],...[{asset:'models/../x'},{id:'../x'},{tile:[0,null]},
+    {sha256:'123'}].map(change=>[{...a.sites[0],...change}])]) {
+    assert.throws(()=>siteChanges({...a,sites:values},d),/Invalid landmark/);
+  }
+  // Same GLB bytes, changed stone. Only the two users of this image need replay.
+  mkdirSync(fixture('public/models/heroes/tex'),{recursive:true});
+  const name='models/heroes/wall.glb',stone='models/heroes/tex/hanyang-wall-stone.jpg';
+  const body=Buffer.from(JSON.stringify({pad:' '.repeat(512*1024),images:[{uri:'tex/hanyang-wall-stone.jpg'}]}));
+  const head=Buffer.alloc(20);
+  head.write('glTF');head.writeUInt32LE(2,4);head.writeUInt32LE(20+body.length,8);
+  head.writeUInt32LE(body.length,12);head.write('JSON',16);
+  writeFileSync(fixture('public/'+name),Buffer.concat([head,body]));
+  write('data/landmarks-meta.json',{meta:[...meta.map(m=>({...m,glb:name})),
+    {inline:true,id:'other',lat:36,lon:127,glb:'models/arch.glb'}]});
+  place.landmarkDemY.other=7;
+  write('data/world-static.json',place);
+  write(stone,1);
+  const original=scan();
+  write(stone,2);
+  const revised=scan();
+  for (const before of [original,{...original,sites:undefined}])
+    assert.deepEqual(siteChanges(before,revised).rows.map(r=>[r.id,r.change]),[['north','model'],['south','model']]);
+  assert.throws(()=>siteChanges({...original,sites:[{...original.sites[0],images:['../x']}]},revised),/Invalid landmark/);
+  // A local entrance changed elevation, but the fixed wall next to it did not.
+  const terrain={template:'chunks/height_{tx}_{tz}.bin',tileSize:1000,tiles:['0,0','1,0']};
+  write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000},terrain});
+  place.landmarkDemY['hanyang-wall-1']=8;
+  write('data/world-static.json',place);
+  write('data/landmarks-meta.json',{meta:[...meta,
+    {id:'hanyang-wall-1',inline:true,glb:name,lat:36,lon:127},
+    {id:'other',inline:true,glb:name,lat:36,lon:127.012}]});
+  write('chunks/height_0_0.bin',1);
+  const slope=scan();
+  write('chunks/height_0_0.bin',2);
+  const shifted=scan();
+  assert.deepEqual(siteChanges(slope,shifted).rows.map(r=>[r.id,r.change]),[['north','ground']]);
+  assert.deepEqual(siteChanges({...slope,sites:undefined},shifted).rows.map(r=>r.id),['north']);
+  terrain.tiles.shift();
+  write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000},terrain});
+  assert.deepEqual(siteChanges(shifted,scan()).rows.map(r=>[r.id,r.change]),[['north','ground']]);
   if (process.platform!=='win32') {
     symlinkSync(fixture('index.html'),fixture(hero));
     assert.throws(scan,/linked/);
@@ -141,6 +218,11 @@ assert.ok(loaded.commands.includes('test:pc-vehicles'));
 for (const phase of ['jobs','metro','purchase','phone','residents']) {
   const changed=impact({...old,rows:[...old.rows,row('public/reward.js',{phases:[phase]})]},old);
   assert.ok(changed.commands.includes('pc:slot:check -- --motion'));
+}
+for (const file of ['public/metro/metro-walk.js','src/subway.js']) {
+  const branch={...old,rows:[...old.rows,row(file)]};
+  for (const result of [impact(branch,old),impact(old,branch)])
+    assert.ok(result.commands.includes('test:pc-scenes -- --sanitize --ride'));
 }
 const newShop=impact(old,{...old,rows:[...old.rows,row('public/interact/order.js')]});
 assert.ok(newShop.commands.includes('pc:slot:check -- --motion'));

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { checkSamgakji,samgakjiBox,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
-import { checkSejong } from './helpers/sejong.mjs';
+import { checkSejong,checkSejongEast } from './helpers/sejong.mjs';
 import { busCoordinate } from '../scripts/lib/gangnam-strokes.mjs';
 import { checkGangnam } from './helpers/gangnam.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
@@ -1880,10 +1880,10 @@ function section({pos,uv,col},ids,x,axis) {
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
   const measured=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
   const meshes=[];
-  for(const tz of [-1,-2]) {
-    const marks=midblock.get('-1,'+tz);
-    const part=marks?await build(-1,tz,{xw:Float32Array.from(marks)}):
-      tz===-2?measured:await build(-1,tz);
+  for(const [tx,tz] of [[-1,-1],[-1,-2],[0,-2]]) {
+    const marks=midblock.get(tx+','+tz);
+    const part=marks?await build(tx,tz,{xw:Float32Array.from(marks)}):
+      tx===-1 && tz===-2?measured:await build(tx,tz);
     const g=new BufferGeometry();
     g.setAttribute('position',visiblePositions(part));
     g.setAttribute('uv',new BufferAttribute(part.uv,2));
@@ -1892,7 +1892,8 @@ function section({pos,uv,col},ids,x,axis) {
     mesh.userData=part;
     meshes.push(mesh);
   }
-  checkSejong(paintedLayers(meshes));
+  checkSejong(paintedLayers(meshes.slice(0,2)));
+  checkSejongEast(paintedLayers(meshes.slice(2)));
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
@@ -1922,8 +1923,25 @@ function section({pos,uv,col},ids,x,axis) {
   assert.equal(fallback.continuation,null);
   assert.equal(fallback.verge.length,3);
   assert.equal(ready.verge[3],block.corner);
-  const worker={forecourt:true,turnBay:true};
+  const worker={forecourt:true,turnBay:true,kerbed:true};
   const bay=forkEdges(fullHD,ch,worker).marks.station;
+  // The eastern side road crosses a surveyed stop. Both edge strips
+  // must survive on old workers and when a lane in this arm changes.
+  function sideArm(data,capabilities) {
+    const fit=forkEdges(data,ch,capabilities);
+    const {c,w,flags,pts}=ch.roads[53],points=[];
+    for(let i=0;i<pts.length;i+=2)points.push([pts[i],pts[i+1]]);
+    fit.add(points,{c,w,f:flags,pts:points},16);
+    return fit.marks.undivided?.find(row=>row.start===16);
+  }
+  const arm=sideArm(fullHD,worker);
+  assert.equal(arm.paths.length,7);
+  assert.deepEqual(arm.kerbs,[[16,arm.end],[18,arm.end]]);
+  assert.equal(sideArm(fullHD,{forecourt:true}),undefined);
+  assert.equal(sideArm(fullHD,{forecourt:true,turnBay:true}),undefined);
+  const nearStop=fullHD.lanes.filter(([x,z])=>Math.hypot(x+46.5,z+690)>6);
+  assert.ok(nearStop.length<fullHD.lanes.length);
+  assert.equal(sideArm({...fullHD,lanes:nearStop},worker),undefined);
   assert.equal(bay.turnBay.paths.length,21);
   assert.equal(bay.verge[4],bay.turnBay.footway);
   assert.equal(bay.islands.length,1);

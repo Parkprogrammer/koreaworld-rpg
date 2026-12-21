@@ -33,7 +33,7 @@ const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
 // portrait. They never enter a cooked region, the rule package or web ZIP.
 // Unclassified tools remain inputs. Do not add a baked asset producer here.
 const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc/impact.mjs','tools/pc/coverage.mjs','tools/pc/storage-index.mjs','tools/pc/asset-index.mjs',...[
-  'check','check-services','check-tour','metro-trip','work-trip','purchase','test-weather','scalp','test-closure',
+  'check','check-art','visit-art','check-services','check-tour','metro-trip','work-trip','purchase','test-weather','scalp','test-closure',
   'faces','face-fit','test-faces','test-face-webgl','nearby','test-nearby',
   'transport','test-transport',
   'activities','activity-source','activity-kit','test-activities','test-district-paint',

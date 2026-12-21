@@ -3,6 +3,7 @@
 #include "KoopFrame.h"
 #include "KoopTransport.h"
 #include "KoopActivity.h"
+#include "KoopScene.h"
 
 // Local development only. A KXL1 envelope keeps an exact KWF4 as its first
 // payload. Each following block is optional, tagged and bounded. No paths,
@@ -15,10 +16,10 @@ using KoopLive::U32;
 // Advertise only features that can be consumed by this renderer. A new
 // feature does not require a protocol revision or an unrelated asset pack.
 enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
-    TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u };
+    TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u };
 inline U32 Supported(bool HasRig,bool HasFaces=false)
 {
-    return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData |
+    return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData |
         (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
@@ -93,6 +94,7 @@ struct Frame
     KoopLive::Packet Base;
     KoopTransport::Batch Transport;
     KoopActivity::Batch Activities;
+    KoopScene::Scene Secondary;
     // Default matches the original constant evening estimate on KWF4.
     float Districts[4]={.0855f,.345f,.24495f,.2461f};
     float Rates[4]={.36f,0.f,.36f,.36f};
@@ -178,6 +180,11 @@ struct Frame
                 if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
                 Result.HasAir=true;
             }
+            else if (!std::memcmp(Tag,"SCN1",4))
+            {
+                if (Result.Base.State.Mode!=1 || Result.Base.State.Inside ||
+                    !Result.Secondary.Open(Data+Cursor,Bytes)) return false;
+            }
             else if (!std::memcmp(Tag,"ACT1",4))
             {
                 if (Result.Base.State.Inside || !Result.Activities.Open(Data+Cursor,Bytes)) return false;
@@ -226,6 +233,7 @@ struct Frame
             Cursor+=Bytes;
         }
         if (Cursor!=Size) return false;
+        if (Result.Secondary.Items && (Result.Transport.Count || Result.Activities.Count)) return false;
         if (PaintBytes && !Result.Transport.Bind(PaintBytes,PaintLength)) return false;
         // Blocks may arrive in either order. Never pair a face by array
         // position without checking the original actor index as well.

@@ -20,6 +20,8 @@ import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
+import { installScenes } from './scene-source.mjs';
+import { sceneFiles } from './scenes.mjs';
 import { installActivities } from './activity-source.mjs';
 import { activityFiles } from './activities.mjs';
 import { installTransport } from './transport-source.mjs';
@@ -108,6 +110,7 @@ export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
   const layers=frameWriter(folder,session);
   let rides,requestedTransport=false,activity,requestedActivities=false,wardrobe;
+  let scenes,requestedScenes=false;
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
   let residents,tried=false;
@@ -145,7 +148,20 @@ export function connect(page, folder, queue, budget, records,model) {
     try {
       if (statSync(input).size === 24) bytes = readFileSync(input);
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
+    if (installed && layers.scene && !requestedScenes) {
+      requestedScenes=true;
+      if (await page.evaluate(installScenes).catch(()=>false)) scenes=sceneFiles(folder,page);
+    }
     let frame = await page.evaluate(worldFrame);
+    if (scenes && frame) {
+      try { frame.scene=scenes.frame(frame.secondary); }
+      catch (error) {
+        console.warn('장면 연결 중지 / Secondary scene disabled',error.message);
+        await scenes.close();
+        scenes=null;
+      }
+      delete frame.secondary;
+    }
     if (activity && frame) {
       try { frame.activities=activity(frame.player.inside?undefined:frame.activity); }
       catch (error) {
@@ -170,7 +186,7 @@ export function connect(page, folder, queue, budget, records,model) {
         activity=activityFiles(folder,wardrobe);
       }
     }
-    if (rides && frame && !frame.player.inside) {
+    if (rides && frame && !frame.player.inside && !frame.scene) {
       try {
         frame.transport=rides(frame.rides);
         if (layers.paint) frame.paint=liveryBlock(frame.rides);
@@ -251,7 +267,7 @@ export function connect(page, folder, queue, budget, records,model) {
   }
   return { tick, session, layers, outfits, minds, get residents(){return residents;}, release: async () => {
     try { await receive(null,Infinity); }
-    finally { await Promise.all([outfits?.close(),minds?.close(),residents?.close(),wardrobe?.close()]); }
+    finally { await Promise.all([outfits?.close(),minds?.close(),residents?.close(),wardrobe?.close(),scenes?.close()]); }
   }};
 }
 

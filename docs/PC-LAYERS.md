@@ -54,6 +54,17 @@
 
 이 검사는 개발용 명령을 실행할 때만 파일을 읽는다. 에디터 코드, 선택형 PC 아트, 빌드 스크립트와 패키지 상태는 `pc:sync -- --check`와 해당 검사에서도 확인한다.
 
+### 바뀐 장소 검사
+
+건물 모델, 위치, 지면 기준, 크기, 조명이 바뀌면 `pc:impact`의 장소 목록을 확인한다. `assets.sites`는 웹의 장소 정보와 PC 배치 값을 함께 기록한 지문이다. 모형이나 공용 이미지를 고치면 이를 쓰는 모든 장소를 방문한다. 이전 기록에 지문이 없으면 파일 변경만 찾을 수 있다. 이때 위치를 고친 곳은 `--id`로 지정한다. 서울 지형 타일을 수정하면 그곳의 높이를 참조하는 건물을 다시 확인한다. 전국 지형은 `--id`로 고른다.
+
+1. 원본을 수정하기 전에 만든 기록을 유지한 채 `npm run pc:sync -- --target unreal`을 실행한다.
+2. `npm run pc:art:check -- --all`은 전체 배치와 기본 모델의 변환 기록, 메시 및 텍스처 파일을 검사한다.
+3. `npm run pc:art:check -- --visit`으로 변경된 장소를 실제 게임에서 방문한다. 다른 기준을 쓴다면 같은 명령에 `--from 경로`를 추가한다. 삭제한 장소는 배치 파일에서 사라졌는지 확인한다.
+4. 특정 장소를 다시 볼 때는 `npm run pc:art:check -- --id busan-nurimaru --id goyang-ikneung --visit`처럼 ID를 나열한다. 방문은 임시 브라우저에서만 진행한다.
+
+입구 높이는 `src/landmarks/ground-reference.js`에서 계산한다. 모델 중심에서 세계 좌표 X와 Z로 이동한 지점의 지면을 읽고, 모델 안 입구의 높이를 뺀 다음 원래 높이 보정을 적용한다. 지면이 준비되지 않으면 원본 고도를 유지한다. 경사에 맞춘 성벽과 떠 있는 물체의 기존 규칙도 유지한다. 낮, 노을, 밤에 카메라로 전송된 메시와 발광 강도를 확인한다. 이 검사는 가림, 그림자, 고해상도 교체 모델의 품질이나 언리얼 프레임 시간을 판정하지 않는다.
+
 ### 소스에서 지역 간 이동 확인
 
 평소의 원본 검사는 짧게 유지한다. 지역, 교통, 시간에 따라 나중에 열리는 장소를 바꾸면 다음 수동 검사도 실행한다.
@@ -167,6 +178,17 @@ Before editing, run `npm run pc:source:check -- --trace`. It starts the actual l
 3. `observed` records a successful local response. For assets, `phases` and `requestedBy` describe observed delivery times and callers. Cache hits, workers and overlapping phases can leave gaps. Check the result in both clients. For a schedule change, compare activity at the same clock time. For a higher model tier, verify registration and collision boundaries.
 
 The scan runs only in development commands. Also check editor code, optional desktop art, build scripts and package state with `pc:sync -- --check` and the applicable tests.
+
+### Check changed places
+
+Use the list in `pc:impact` when changing a model, position, ground reference, dimensions or lighting. Each digest in `assets.sites` covers source metadata and the placement exported for that site. A model or shared texture edit reaches every site that uses it. Earlier traces cover only file changes. Specify moved sites by ID in that case. A Seoul terrain tile edit also revisits sites that sample it. Select regional terrain changes by ID.
+
+1. Keep the pre-edit trace and run `npm run pc:sync -- --target unreal`.
+2. Run `npm run pc:art:check -- --all` to check every placement, the base model receipts and the referenced mesh and texture bytes.
+3. Run `npm run pc:art:check -- --visit` to enter changed locations in the game. Append `--from path` when using another baseline. Removed sites must be absent from the placement file.
+4. To repeat specific visits, use `npm run pc:art:check -- --id busan-nurimaru --id goyang-ikneung --visit`. The browser session is temporary.
+
+The shared function in `src/landmarks/ground-reference.js` samples the entrance at its world X and Z offset and subtracts its height in the model before applying the site's vertical adjustment. Unavailable ground retains the source datum. Keep existing rules for slope-fitted walls and floating objects. Visits check camera submissions and emission at noon, sunset and night. Review occlusion, shadows, higher art tiers and Unreal frame time separately.
 
 ### Cross-region replay
 
