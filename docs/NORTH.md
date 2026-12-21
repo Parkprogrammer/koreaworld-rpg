@@ -162,6 +162,18 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 릉라물놀이장 / Rungna Water Park
+
+`릉라물놀이장`을 찾아가면 둥근 풀과 흰 물미끄럼대가 먼저 보인다. 수조를 왼쪽으로 돌아 철골탑에 오르거나 오른쪽 조약대에서 다리 쪽을 보자. 강을 향해 계단을 내려가면 배구장, 롱구장과 모래배구장이 있다. [자료와 추정 범위](NORTH_PHOTOS.md#rungna-water).
+
+Search for `Rungna Water Park`. Pass the round pool on the left to climb the slide tower, or take the stairs on the right for a view towards the bridge. The volleyball, basketball and beach volleyball courts occupy the lower terrace. [Sources and estimates](NORTH_PHOTOS.md#rungna-water).
+
+### 릉라도의 무지개 정문과 곱등어관 / The rainbow gate and dolphinarium on Rungna Island
+
+`릉라인민유원지 정문`의 강 쪽 보도를 따라가면 돌고래 윤곽 사이로 섬 안쪽이 보인다. `릉라곱등어관`에서는 잔디 사이로 난 계단을 올라 유리벽 한가운데로 들어가자. 중앙 통로는 수조 앞에 닿고, 양옆 계단은 꼭대기 줄 뒤에서 이어진다. [사진으로 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#rungna-park)을 구분해 적었다.
+
+At `Rungna People’s Pleasure Ground Gate`, follow the riverside pavement and look up between the two dolphin outlines. At `Rungna Dolphinarium`, take the steps between the grassy banks and enter through the centre of the glass wall. The blue passage leads to the pool. Stairs on both sides meet behind the last row. See [photos and reconstruction notes](NORTH_PHOTOS.md#rungna-park).
+
 ### 송도원 광장과 회관 / Songdowon square and hall
 
 `송도원 국제친선소년회관`의 현관은 기둥 뒤로 물러나 있다. 세계지도 옆에서 계단을 오르면 머리 위로 유리벽이 튀어나온다. 운동장과 회관 사이의 좁은 길과 뒤편 안마당의 통로도 걸어갈 수 있다. [건물 위치와 창작한 부분](NORTH_PHOTOS.md#songdowon-hall)을 따로 적었다.

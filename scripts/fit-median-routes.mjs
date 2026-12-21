@@ -3,6 +3,7 @@ import {paintKey} from '../public/traffic-ext/paint-key.js';
 import {sideEntrances} from './lib/side-entrances.mjs';
 import {sideStreet,lanePaths} from './lib/street-sections.mjs';
 import {sajik} from './lib/sajik-sections.mjs';
+import {sejongEast} from './lib/sejong-east.mjs';
 import {throughLines} from './lib/through-lines.mjs';
 import {keepClear} from './lib/bus-junctions.mjs';
 import fs from 'node:fs';
@@ -201,7 +202,8 @@ const file=new URL('../data/roads/saemunan-lines.json',import.meta.url);
 const packed='[\n'+details.map(([k,...lines])=>'  ['+k+',\n    '+lines.map(p=>JSON.stringify(p)).join(',\n    ')+']').join(',\n')+'\n]\n';
 if(!write)assert.equal(fs.readFileSync(file,'utf8'),packed,'rebuild asymmetric lane paths');
 const multi=new URL('../data/roads/through-lines.json',import.meta.url);
-const ribbons='[\n'+throughLines(root,tile).map(lines=>'  [\n    '+
+const groups=[...throughLines(root,tile),...sejongEast(root,tile,set)];
+const ribbons='[\n'+groups.map(lines=>'  [\n    '+
   lines.map(p=>JSON.stringify(p)).join(',\n    ')+'\n  ]').join(',\n')+'\n]\n';
 if(!write)assert.equal(fs.readFileSync(multi,'utf8'),ribbons,'rebuild continuous lane paths');
 // Only the two old return nodes can relocate farther than 8 m.
