@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 라선의 라진광장 일대 / Rajin Square in Rason
+
+'라진 남산호텔'을 찾아 정면 계단을 오른다. 서점과 커피점 사이에서 안쪽 계단을 찾아 2층 객실로 간다. 밤에는 간판과 지붕을 두른 불빛이 잘 보인다. '라진광장'에서는 자전거와 양산 옆 유리벽을 따라 걷다 세 출입구 중 하나로 들어간다. '황금의삼각주은행'에서는 현관 기둥 사이를 지나 창구까지 갈 수 있다. 은행과 가게는 둘러보는 공간이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-square)
+
+Search for 'Namsan Hotel, Rajin' and take the front steps. The stairs between the bookshop and the coffee shop lead to an upstairs room. The sign and roof trim light up at night. At 'Rajin Square', walk past the bicycle and parasol and try any of the three entrances in the glass frontage. At 'Golden Triangle Bank', walk between the columns to the tellers. You can explore the shops and bank without making transactions. [Photos and estimates](NORTH_PHOTOS.md#rajin-square)
+
 ### 신의주청년역과 역전 / Sinuiju Station and the square
 
 '신의주청년역'에서 시계 아래 계단을 오른다. 대합실의 남색 의자를 지나 '타는 곳'으로 나가면 간식 손수레와 아치형 지붕이 보인다. '신의주역 광장'을 검색하면 꽃이 놓인 단상 앞에 도착한다. 단상 너머 '신의주 평안북도혁명사적관'에는 철교와 배의 모형이 있다.
