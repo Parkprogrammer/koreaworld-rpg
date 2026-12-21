@@ -454,6 +454,16 @@ struct FKoopLiveView
             UE_LOG(LogTemp,Warning,TEXT("KOOP_LINK no layer acknowledgement, keeping base view"));
     }
 
+    void PumpLayers(AKoopController* Owner)
+    {
+        if (Activities.Pending.IsValid() && Activities.Pending.IsReady())
+        {
+            Activities.Pump(Owner,Surface(Owner,KoopLive::Surface::Model));
+            Activities.Dispatch(Folder);
+        }
+        Districts.Pump(Owner,Wet);
+    }
+
     void ClearRoom()
     {
         if (Room.IsValid()) Room->DestroyComponent();
@@ -469,8 +479,15 @@ struct FKoopLiveView
         Crowd.Clear();
         Transport.Clear();
         Activities.Clear();
-        VehiclePaint.Empty();
-        Districts.Reset();
+        // ReadPaint and Districts.Read run once per pack, before the
+        // first session. Release the bindings and keep both catalogues.
+        for (auto& Pair:VehiclePaint)
+        {
+            Pair.Value.Dynamic.Reset();
+            Pair.Value.Load.Reset();
+            Pair.Value.Last=FVector(-1,-1,-1);
+        }
+        Districts.ClearSession();
         UnavailableArt.Empty();
         Shower.Clear();
         ClearRoom();
@@ -806,7 +823,7 @@ struct FKoopLiveView
                 auto& Pair=Upload->Data[Section];
                 Staging->SetMaterial(Section,Surface(Owner,Pair.Key));
                 Staging->SetProcMeshSection(Section,Pair.Value);
-                if (Pair.Key==KoopLive::Surface::Model) Districts.Track(Staging.Get(),Section,Pair.Value);
+                if (!bBaseOnly && Pair.Key==KoopLive::Surface::Model) Districts.Track(Staging.Get(),Section,Pair.Value);
                 ++Section;
             } while (Section<Upload->Data.Num() && FPlatformTime::Seconds()<Until);
             if (Section<Upload->Data.Num()) return;
@@ -1323,6 +1340,7 @@ void AKoopController::TickLocalGame()
     if (L.bInspect && L.Last)
     {
         L.Stream(this,Now);
+        L.PumpLayers(this);
         return;
     }
     const FString File = FPaths::Combine(L.Folder,TEXT("Latest.kwf"));
@@ -1417,12 +1435,7 @@ void AKoopController::TickLocalGame()
     int32 ViewWidth=0,ViewHeight=0;
     GetViewportSize(ViewWidth,ViewHeight);
     if (Now-L.Seen>.5) L.Activities.Clear();
-    if (L.Activities.Pending.IsValid() && L.Activities.Pending.IsReady())
-    {
-        L.Activities.Pump(this,L.Surface(this,KoopLive::Surface::Model));
-        L.Activities.Dispatch(L.Folder);
-    }
-    L.Districts.Pump(this,L.Wet);
+    L.PumpLayers(this);
     L.Shower.Draw(this,Now,!L.bBaseOnly && !L.bInside && Now-L.Seen<=.5,ViewHeight);
     const UGameViewportClient* Client = GetWorld()->GetGameViewport();
     const bool bFocused = Client && Client->Viewport && Client->Viewport->HasFocus();
