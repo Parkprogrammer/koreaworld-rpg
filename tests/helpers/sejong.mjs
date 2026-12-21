@@ -14,6 +14,12 @@ export function checkSejong(layers) {
   // The western third divider ends in the taper by KT. The median
   // grows from two adjacent lines to a 3 m opening by the north stop.
   for(const [z,l,r,solid,dashed] of [
+    [-903,-78.79,-78.27,[],[-87.88,-84.77,-81.75,-75.30,-72.26,-69.33,-66.13]],
+    [-895,-78.60,-78.09,[],[-87.65,-84.59,-81.58,-75.13,-72.09,-69.14,-65.95]],
+    [-887,-78.41,-77.91,[-84.41,-81.40],[-87.44,-74.94,-71.89,-68.96,-65.80]],
+    [-879,-78.23,-77.71,[-87.23,-84.23,-81.21],[-74.76,-71.70,-68.74,-65.65]],
+    [-871,-78.04,-77.49,[-87.01,-84.06,-81.01],[-74.56,-71.54,-68.56,-65.51]],
+    [-863,-77.85,-75.27,[],[-74.40,-71.36,-68.42,-65.35]],
     [-689,-71.66,-71.16,[-77.68,-74.68],[-68.13,-65.15,-62.17]],
     [-697,-72.35,-71.87,[-78.37,-75.35],[-68.84,-65.88,-62.88]],
     [-705,-72.86,-72.34,[-78.86,-75.85],[-69.49,-66.48,-63.54]],
@@ -38,6 +44,31 @@ export function checkSejong(layers) {
     at(l,z,3,3);at(r,z,3,3);at((l+r)/2,z,0);
     for(const x of solid)at(x,z,3,62);
     for(const x of dashed)at(x,z,4,62);
+  }
+  // The 501 runs up to a yellow cap. Leave the U-turn open, with
+  // just the broken white line between its two yellow ends.
+  for(const x of [-79.3,-78.6,-77.6,-76.6,-76])at(x,-930.18,3,3);
+  for(const x of [-79.36,-75.86])at(x,-929,3,3);
+  for(const x of [-78.4,-77.3,-76.4])at(x,-929,0);
+  for(const x of [-78.88,-78.35])at(x,-905.98,3,3);
+  for(const x of [-74.8,-72.6,-70.7,-67.8,-64.2])at(x,-927.3,3,62);
+  for(const [z,xs] of [
+    [-919,[-88.34,-85.14,-82.09,-79.16,-75.65,-69.69,-66.49]],
+    [-911,[-88.10,-84.95,-81.92,-78.99,-75.48,-72.49,-69.51,-66.31]]
+  ])for(const x of xs)at(x,z,4,62);
+  // A single phase across the 3.77 m gap between B2 176 and 195.
+  for(const z of [-917,-916,-915,-914,-913])for(const x of [-79.1,-75.55,-69.6,-66.4])at(x,z,0);
+  for(const [z,x] of [[-929,-63.39],[-919,-63.2],[-911,-63.03],[-903,-62.84],
+      [-895,-62.66],[-887,-62.51],[-871,-62.11],[-869,-62.08]]) {
+    at(x,z,3,3);
+    at(x-.35,z,0);at(x+.35,z,0);
+    at(x+.95,z,1);
+  }
+  // Short city crossings on either side of the A4 refuge. Both
+  // original road-width estimates used to paint inside its edge.
+  for(const x of [-57.5,-56.5,-55.5]) {
+    for(const z of [-879.55,-877,-874.45,-865.7,-863.8,-861.9])at(x,z,2);
+    for(const z of [-880.7,-873.4,-871,-868,-866.7,-860.55])at(x,z,1);
   }
   // One painted interval should cross the oblique road seam without
   // resetting, leaving short paint stubs or losing a whole approach.
