@@ -101,6 +101,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-21: Thank you for reflecting local differences in single-person households and wages, modelling how older residents cover living costs and adding observations from seven weather stations.
 - 2026-12-21: Thank you for keeping pedestrians on the pavement between alleys and crossings near Seoul National University and at Gangnam corners.
 - 2026-12-21: Thank you for releasing detached resources during sustained flight and reusing matching index buffers to reduce temporary allocations.
+- 2026-12-21: Thank you for making the road and building audits wait for station canopies before checking the surrounding streets.
 
 - Main areas: `tests`, `research/nationsim`, `design-principle/changes`, `scripts`
 - Biggest pieces of work:
@@ -260,6 +261,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-21: 지역에 따라 다른 1인 가구 비율과 임금, 어르신의 생활비 출처를 반영하고 일곱 지역의 날씨 관측값을 보강해 주셔서 고맙습니다.
 - 2026-12-21: 서울대 주변 골목길과 강남 횡단보도 모서리에서 시민이 차도를 밟지 않고 보도로 이어 걸을 수 있게 해 주셔서 감사합니다.
 - 2026-12-21: 장거리 비행 중에도 화면에서 빠진 구역의 자원을 꾸준히 정리하고 같은 크기의 인덱스 버퍼를 재사용하도록 개선해 주셔서 고맙습니다.
+- 2026-12-21: 역사 지붕이 준비될 때까지 기다려 역 주변의 도로와 건물을 실제로 검사하게 해 주셔서 감사합니다.
 
 - 주로 한 곳: `tests`, `research/nationsim`, `design-principle/changes`, `scripts`
 - 가장 큰 작업:
