@@ -30,7 +30,6 @@ import {
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
-import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
 import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
@@ -38,7 +37,7 @@ import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { attachRoutine, restWorks } from './work-day.js';
+import { attachRoutine, selectDay, dayKey } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
@@ -154,7 +153,7 @@ export function createNpcManager(
     if (existing || !u?.startsWith('national:')) return existing;
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
-    if (n && !restOn && snOn) n.plan = suneungPlan(n.planW);
+    if (n?.planW) n.plan = selectDay(n, restOn, snOn, dayK);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -2221,15 +2220,17 @@ export function createNpcManager(
     }
   }
   // 쉬는 날(토, 일, 공휴일, 대체공휴일)에는 굽힌 휴일 계획(routines.json plansRest)을 쓴다. 날이 바뀌면 다시 고른다 (__game.weekday로 고정 가능)
-  let restOn = null, snOn = false, restT = 0;
+  let restOn = null, snOn = false, restT = 0, dayK = null;
   function restSync(force) {
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
-    if (!force && on === restOn && sn === snOn) return;
-    restOn = on; snOn = sn;
+    // 그날의 일과(work-day.js dayPlan): 한국 날짜가 바뀌면 다시 고른다. 요일을 고정한 점검(__game.weekday)에서는 날짜로 가르지 않는다
+    const dk = dayKey();
+    if (!force && on === restOn && sn === snOn && dk === dayK) return;
+    restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
     const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
-    for (const c of residents) if (c.planW) c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
+    for (const c of residents) if (c.planW) c.plan = selectDay(c, on, sn, dk);
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;

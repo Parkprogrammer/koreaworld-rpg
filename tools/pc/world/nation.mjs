@@ -5,9 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
 import { planAt } from '../../../public/npc/core.js';
-import { attachRoutine,restWorks } from '../../../public/npc/work-day.js';
+import { attachRoutine,selectDay,dayKey } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
-import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
 import { seoulHour } from '../../../src/session-time.js';
@@ -24,7 +23,7 @@ const world = 'seoulworld-rpg';
 export function residents(key, utcMs) {
   const row = directory.regions.find(r => r.key === key);
   if (!row || !Number.isSafeInteger(utcMs) || !Number.isFinite(+new Date(utcMs))) throw Error('invalid area or time');
-  const rest = isRestDay(utcMs), exam = !rest && isSuneung(utcMs);
+  const rest = isRestDay(utcMs), exam = !rest && isSuneung(utcMs), date = dayKey(utcMs);
   return directory.list(row, rest).map(raw => {
     // Seoul's directory points at the original templates. Attach the two
     // schedules the same way as npc.js without mutating the shared roster.
@@ -33,7 +32,7 @@ export function residents(key, utcMs) {
       placeStationGuide(n);
       attachRoutine(n,routines);
     }
-    n.plan = rest && !restWorks(n,utcMs) ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
+    n.plan = selectDay(n,rest,exam,date,utcMs);
     return n;
   });
 }
