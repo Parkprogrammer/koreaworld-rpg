@@ -154,7 +154,7 @@ export function compare(root,argv) {
   }
   if (result.sites) {
     if (!result.sites.placementsCompared)
-      console.log('이전 기록에서 모델 파일만 비교 가능 / Prior trace supports model files only');
+      console.log('이전 기록은 파일 변경만 비교 가능 / Prior trace supports file changes only');
     console.log('변경된 장소 수 / Changed landmarks',result.sites.rows.length);
     if (result.sites.rows.length) console.table(result.sites.rows.slice(0,40));
   }
