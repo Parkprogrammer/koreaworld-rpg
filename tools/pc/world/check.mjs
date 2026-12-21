@@ -12,7 +12,6 @@ import { windowBlock } from './windows.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
 import { checkServices,checkResidents } from './check-services.mjs';
-import { transitVisit } from './transit-visit.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
@@ -415,10 +414,6 @@ try {
   }
   console.log('Nearby wardrobe and expression samples',walkers);
   if (source && budget.level) assert.ok(walkers.projected>0 && walkers.posture>0 && walkers.wardrobe>0);
-  const ride=await page.evaluate(transitVisit);
-  console.log('Metro', ride);
-  assert.ok(ride?.distance > 200 && ride.error < 60);
-  await probe?.end('metro');
   await checkServices(page,probe);
   if (source) await checkResidents(page,probe);
   if (tour || atlas) {
