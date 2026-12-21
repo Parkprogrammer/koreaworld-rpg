@@ -75,8 +75,8 @@ export function aewoljeong(P,wall,road,coll,box) {
   }
   for(let i=0;i<4;i++) {
     const z=1.7+.4*i,y=-.14*(i+1);
-    if(near)timber(-.7,y-.47,z+.2,3.5,.462,.4,stone);
-    tread(-2.45,1.05,z,z+.4,y,0xbdb3a2);
+    if(near)timber(-.9,y-.47,z+.2,3.9,.462,.4,stone);
+    tread(-2.85,1.05,z,z+.4,y,0xbdb3a2);
   }
   if(near)timber(0,-.4,-1.9,2.2,.272,.4,stone);
   tread(-1.1,1.1,-2.1,-1.7,-.12,0xbdb3a2);
@@ -236,5 +236,7 @@ export function aewoljeong(P,wall,road,coll,box) {
     [[3.85,.25],[4.02,.26,edge],[4.07,.12,shadow],[4.17,.18,iron],[4.28,.09,edge],
      [4.36,.13,shadow],[4.44,.06,edge],[4.51,.088,iron],[4.66,0,edge]]:
     [[3.85,.2],[4.22,.14,iron],[4.66,0,edge]]);
-  return true;
+  // Lower landing at the foot of the stairs, in the same local frame.
+  const step=[point(-2.85,-.64,3.3),point(.15,-.64,3.3)];
+  return {wall,road,coll,step};
 }

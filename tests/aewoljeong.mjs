@@ -7,6 +7,7 @@ import {manifest,openMap} from '../tools/pc/world/terrain.mjs';
 import {ChunkCollider} from '../src/streamer.js';
 import {decodeChunk} from '../src/chunk-format.js';
 import {aewoljeong} from '../public/structs/aewoljeong.js';
+import {wolyeongji} from '../public/structs/wolyeongji.js';
 
 const key='11,-13';
 const file=new URL('../public/chunks/'+manifest.chunks[key].file,import.meta.url);
@@ -48,6 +49,11 @@ try {
       const x=path[i-2]+dx*j/n,z=path[i-1]+dz*j/n;
       const y=world.roadAt(x,z,40,39);
       assert.ok(Number.isFinite(y),'Missing floor '+x+','+z);
+      if(path===walk[0])for(const k of [-.45,.45]) {
+        const len=hypot(dx,dz);
+        const edge=world.roadAt(x+dz*k/len,z-dx*k/len,40,39);
+        assert.ok(abs(edge-y)<.16,'Gap beside pavilion steps');
+      }
       // The walking player uses .35 m and the pedestrian path test .4 m.
       for(const radius of [.35,.4])assert.ok(!world.push({x,z},radius,y+.5),'Passage blocked at '+x+','+z);
       if(prev!=null)assert.ok(abs(y-prev)<.17,'Step height '+abs(y-prev));
@@ -117,6 +123,56 @@ try {
     assert.ok(painted>0,'Missing painted timber');
     return count;
   }
+  // Follow both mapped bridge ways around the pond. The old ribbon
+  // disappeared at mid distance and hovered 6.5 cm above the water.
+  const ring=roads.find(r=>r.c===7 && r.flags===1 && abs(r.pts[0]-5684.3)<.05 && abs(r.pts[1]+6138.8)<.05);
+  const link=roads.find(r=>r.c===7 && r.flags===1 && abs(r.pts[0]-5679.5)<.05 && abs(r.pts[1]+6141.9)<.05);
+  assert.equal(ring?.pts.length,12);
+  assert.deepEqual(link?.pts.slice(0,2),ring.pts.slice(-2));
+  assert.deepEqual(link.pts.slice(-2),ring.pts.slice(0,2));
+  const original=()=>[];
+  for(const target of [ring,link]) {
+    const pts=target.pts.slice();
+    pts[0]+=.2;
+    const changed=roads.map(r=>r===target?{...r,pts}:r);
+    assert.equal(wolyeongji({roads:changed},false,{},null,null,original),original,'Changed bridge way');
+  }
+  const path=[...ring.pts,...link.pts.slice(2)];
+  const distant=new ChunkCollider();
+  distant.setRoad(key,mid.road);
+  let spans=0;
+  for(let i=2;i<path.length;i+=2) {
+    const a=path[i-2],b=path[i-1],dx=path[i]-a,dz=path[i+1]-b;
+    const len=hypot(dx,dz),n=ceil(4*len);
+    let last;
+    for(let j=0;j<=n;j++) {
+      const x=a+dx*j/n,z=b+dz*j/n;
+      const y=world.roadAt(x,z,40,38);
+      assert.ok(y>=38 && y<38.32,'Low or missing bridge '+x+','+z+': '+y);
+      assert.ok(abs(distant.roadAt(x,z,40,38)-y)<.06,'Missing distant bridge');
+      if(last!=null)assert.ok(abs(y-last)<.05,'Steps along bridge');
+      last=y;
+      // Include the last ten centimetres at the bends. The former
+      // ribbon lost the outside of the path here.
+      for(const k of [-1.2,1.2]) {
+        const q=x+dz*k/len,r=z-dx*k/len;
+        assert.ok(abs(world.roadAt(q,r,40,38)-y)<.15,'Bridge width');
+        assert.ok(abs(distant.roadAt(q,r,40,38)-y)<.15,'Distant bridge width');
+      }
+      for(const k of [-.46,0,.46]) {
+        const p={x:x+dz*k/len,z:z-dx*k/len};
+        assert.ok(!world.push(p,.4,y+.5),'Obstructed walk '+x+','+z);
+      }
+      spans++;
+    }
+    if(i<=8) {
+      const edge=k=>({x:a+dx/2+dz*k/len,z:b+dz/2-dx*k/len});
+      assert.ok(world.push(edge(1.2),.11,38.6),'Missing outer rail');
+      assert.ok(!world.push(edge(-1.2),.11,38.6),'Unexpected inner rail');
+    }
+  }
+  console.log('Wolyeongji bridge',spans,'cross sections');
+
   const detail=checkFinish(near),simple=checkFinish(mid);
   assert.ok(simple>0 && simple<500 && simple<detail/3 && detail<8500,[simple,detail]);
   console.log('Wolyeongji pavilion',samples,'walk samples, wall triangles',detail,simple);
