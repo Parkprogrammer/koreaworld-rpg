@@ -1,6 +1,7 @@
 // Local, offline source for native map builds. Use inside a dedicated Node
 // process, since the game's regional provider fetches URL-based resources.
 import { readFileSync } from './build-inputs.mjs';
+import { crossingMarks } from './markings.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
@@ -108,7 +109,7 @@ export async function openMap() {
         .map(([i,j]) => ground(tx+i, tz+j)));
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        xw:stripes?.length ? Float32Array.from(stripes) : undefined,
+        xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
     return { mesh, ground, cell, prepare, restore, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
