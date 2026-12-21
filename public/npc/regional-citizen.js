@@ -212,6 +212,12 @@ export const regionText = (n, s) => (n?.region && n.province && typeof s === 'st
 // 지역별 시민 묶음 모음(최근 MAX 곳). krR: korea.detectRegion 결과 { sido, sigungu }, regions: streamer.korea.regions({ sido, sigungu, lat, lon })
 export function createRegionalCitizens({ hash, trait, T, MAX = 6 }) {
   const pools = new Map();
+  // 날짜가 바뀌면 기존 시민의 일과만 고친다. 새 지역도 그 지역의 식별자와 집을 정한 뒤 같은 규칙을 쓴다.
+  let applyDay;
+  function updatePlans(update) {
+    applyDay = update;
+    for (const { pool } of pools.values()) pool.forEach(applyDay);
+  }
   // T: templates.json 또는 그것을 돌려주는 함수(npc.js 는 템플릿을 나중에 받음)
   function poolAt(krR, citizens, regions, atlasPlaces) {
     const TT = typeof T === 'function' ? T() : T;
@@ -223,10 +229,11 @@ export function createRegionalCitizens({ hash, trait, T, MAX = 6 }) {
     if (!Number.isFinite(r.lat) || !Number.isFinite(r.lon)) return null;
     const reg = { sido: krR.sido, sigungu: krR.sigungu, lat: r.lat, lon: r.lon };
     e = { key, gu: krR.sigungu, pool: regionPool(citizens, reg, regionPlaces(atlasPlaces), TT, hash, trait) };
+    if (applyDay) e.pool.forEach(applyDay);
     pools.set(key, e);
     while (pools.size > MAX) pools.delete(pools.keys().next().value);
     return e;
   }
   const find = u => { if (!String(u).startsWith('kr:')) return null; for (const e of pools.values()) { const n = e.pool.find(c => c.uuid === u); if (n) return n; } return null; };
-  return { poolAt, find, get size() { return pools.size; } };
+  return { poolAt, find, updatePlans, get size() { return pools.size; } };
 }

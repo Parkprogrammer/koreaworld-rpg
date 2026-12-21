@@ -2,7 +2,8 @@
 //   전에는 쉬는 날 산행이 있는 시민이 쉬는 날마다 산에 갔다 (docs/research/frontiers/findings/2026-12-21-day-to-day-variation.md).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { planAt, computeSpawnWeight } from '../public/npc/core.js';
+import { createRegionalCitizens } from '../public/npc/regional-citizen.js';
+import { hashString, planAt, computeSpawnWeight } from '../public/npc/core.js';
 import { startDay, planForDay, dayPlan, HIKE_DAY, dayKey, restPlan, offDay, OFF_DAYS, offCount, OFF_ERRAND, weekPlan, varyDay } from '../public/npc/work-day.js';
 const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
 const hikers = Object.entries(R.plansRest).filter(([, p]) => p.some(r => r[2] === 'hike'));
@@ -96,6 +97,22 @@ assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert
     const { target, activity } = computeSpawnWeight(c, { todHour: 10.75, weather: 'clear' });
     assert.deepEqual([target.label, activity], ['삼성역', 'cafe_break']);
   }
+}
+// 금요일에 본 지방 거리 시민과 토요일에 처음 본 시민의 토요일 일과는 같다.
+{
+  assert.match(manager, /regCit\.updatePlans\(applyDay\)/);
+  const region = { sido: '경기', sigungu: '과천시', lat: 37.43, lon: 126.99 };
+  const create = () => createRegionalCitizens({ hash: hashString, T: { npk: [] } });
+  const pool = C.map(c => ({ ...c, planW: R.plans[c.uuid], planR: R.plansRest[c.uuid] }));
+  const friday = create(), saturday = create();
+  const apply = (rest, key) => n => { n.plan = planForDay(n, rest, key, false); };
+  friday.updatePlans(apply(false, '2027-01-08'));
+  const original = friday.poolAt(region, pool).pool;
+  const before = original.map(n => n.plan);
+  for (const regions of [friday, saturday]) regions.updatePlans(apply(true, '2027-01-09'));
+  assert.equal(friday.poolAt(region, pool).pool, original);
+  assert.ok(original.some((n, i) => n.plan !== before[i]));
+  assert.deepEqual(original.map(n => n.plan), saturday.poolAt(region, pool).pool.map(n => n.plan));
 }
 // 식구도 평일 휴무를 거친다 (66회차): 날짜가 바뀌면 다시 고른다
 {

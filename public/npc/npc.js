@@ -2239,6 +2239,7 @@ export function createNpcManager(
     const body = ux?.life?.n;
     const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
     startDay(residents, homeIn, on, dk, sn);
+    regCit.updatePlans(applyDay);
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
