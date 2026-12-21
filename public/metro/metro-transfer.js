@@ -56,19 +56,22 @@ function reverse(points) {
 // pair of bores. Both ends land exactly on a real platform threshold.
 export function transferPath(a,b,intermediate=[]) {
   const rise=b.y-a.y;
-  const half=rise && !intermediate.length ? rise/2 : (Math.sign(rise)||1)*DECK/2;
-  const points=stairs(a,half);
-  const end=reverse(stairs(b,rise===0?half:-half));
+  const dir=Math.sign(rise);
+  intermediate=intermediate.filter((d,i,all)=>(d.y-a.y)*dir>0 && (b.y-d.y)*dir>0 &&
+    !all.slice(0,i).some(prev=>prev.y===d.y));
+  const decks=[a,...intermediate,b];
+  const points=stairs(a,rise?(decks[1].y-a.y)/2:DECK/2);
+  const end=reverse(stairs(b,rise?(decks.at(-2).y-b.y)/2:DECK/2));
   function join(part) {
     const turn=passage(points.at(-1),part[0]).points;
     points.push(...turn.slice(1,-1),...part);
   }
-  for(const deck of intermediate) {
+  for(const [i,deck] of intermediate.entries()) {
     let best,score=Infinity;
     for (const side of [-1,1]) {
       const landing=mouth(deck,{side,inset:4.5});
-      landing.y-=half;
-      const flight=stairs(landing,half*2);
+      landing.y=(deck.y+decks[i].y)/2;
+      const flight=stairs(landing,(decks[i+2].y-decks[i].y)/2);
       const prev=points.at(-1),next=end[0],last=flight.at(-1);
       const d=hypot(prev.x-landing.x,prev.z-landing.z)+hypot(last.x-next.x,last.z-next.z);
       if (d<score) { score=d; best=flight; }

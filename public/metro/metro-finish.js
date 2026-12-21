@@ -326,15 +326,19 @@ export function lineBore(material,finishes,walk) {
     Object.assign(shader.uniforms,finishes.uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       attribute vec3 section;
+      attribute float daylight;
       varying vec3 vSection;
+      varying float vDay;
       varying vec2 grainUV;
       varying float vRange;`).replace('#include <project_vertex>',`#include <project_vertex>
+      vDay=daylight;
       vSection=section;
       grainUV=vec2(section.x,section.y+section.z);
       vRange=-mvPosition.z;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       ${common}
       varying vec3 vSection;
+      varying float vDay;
       varying float vRange;`).replace('#include <color_fragment>',`#include <color_fragment>
       vec4 grain=texture2D(metroGrain,grainUV/.84);
       float d=vSection.x, u=abs(vSection.y), h=vSection.z;
@@ -356,6 +360,14 @@ const passage=/* glsl */`
   if(h<.03 && u<.18) diffuseColor.rgb*=1.-.23*step(.6,fract(u*28.));
 `;
 const tunnel=/* glsl */`
+  if(vDay>.5) {
+    float ballast=step(h,-1.18)*step(u,2.7);
+    float dirt=texture2D(metroGrain,grainUV/4.6).g-.5;
+    float joint=joints(grainUV,vec2(3.6,1.2),.012);
+    float shade=.95+.35*dirt+noise*(.8+ballast*2.)-.19*joint;
+    diffuseColor.rgb*=shade*(1.-.24*smoothstep(1.8,2.97,u));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.55,.62),smoothstep(75.,590.,vRange));
+  } else {
   float lampDistance=abs(mod(d-16.4+2.7,5.4)-2.7);
   float pool=1./(1.+.95*lampDistance*lampDistance+.28*(h-2.)*(h-2.));
   float joint=joints(grainUV,vec2(1.35,1.1),.021);
@@ -370,4 +382,5 @@ const tunnel=/* glsl */`
     diffuseColor.rgb+=vec3(.020,.025,.032)*pool*pool;
   }
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.003,.005,.008),smoothstep(26.,155.,vRange));
+  }
 `;

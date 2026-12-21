@@ -19,7 +19,7 @@ The second pass covers 193 station and line pairs at 148 stations. Follow `sourc
 
 - 순서대로 벽, 기둥, 천장, 조명, 선택적인 천장색입니다. `-`는 판독 불가, `x`는 사진 속 벽 앞에 기둥이 없는 구간입니다. `O`는 옥외 또는 개방면으로, 벽 재질을 뜻하지 않습니다. `scope`에는 같은 역 다른 선로를 참고했거나 역명판 등 일부만 보이는 사례를 표시했습니다.
 - Each profile records wall, column, ceiling, light and an optional ceiling tint. A dash leaves the component to a line or outdoor default. An open run of wall is distinct from an unseen column. O describes exposure, not a measured wall finish. Scope notes flag limited views and shared or inferred tracks.
-- 색상과 치수, 줄눈 간격, 반복 횟수는 근사치입니다. 역의 폭과 출입구, 선로 높이, 환승구는 기존 보행 모델에 맞췄습니다. 실제 지상역이 게임에서 지하 구간인 경우 차양과 창 형태를 실내에 적용합니다. 통로 양쪽과 승강장 끝벽의 마감은 보이는 면에서 확장했습니다.
+- 색상과 치수, 줄눈 간격, 반복 횟수는 근사치입니다. 역의 폭과 출입구, 선로 높이, 환승구는 기존 보행 모델에 맞췄습니다. 수도권의 [지상선과 고가선](capital.md)은 승강장과 역 사이 선로를 구분해 모델링합니다. 통로 양쪽과 승강장 끝벽의 마감은 보이는 면에서 확장했습니다.
 - Dimensions, colours, tile pitch, repetitions and unseen returns are estimates. The existing route determines platform width, access, track level and transfer openings. Real outdoor stations that still run in a simulated tunnel use an enclosed canopy treatment. This is a visual reference set, not an engineering survey.
 
 | 구분 / Field | 코드 / Key |

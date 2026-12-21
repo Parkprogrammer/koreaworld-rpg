@@ -1,3 +1,6 @@
+import { railGround } from './metro-surface.js';
+import { railTerrain } from './metro-surface-data.js';
+import { streetTraffic } from './metro-street.js';
 import { benches } from './metro-passengers.js';
 import { exitProfile } from './metro-entrance.js';
 import { laneAt, pitch as lanePitch } from './metro-readers.js';
@@ -26,8 +29,8 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   const exitsOf=s=>s.regional ? s.entries.map(([,x,z,a],i)=>({s,x,z,yaw:a*PI/180,scale:1,number:i+1,secondary:i>0}))
     : [primary(s),...(otherExits?.(s) || []).map((a,i)=>({...a,number:a.number || i+2,secondary:true}))];
   const passenger=new T.Vector3(), commuters=[];
-  const seoul=createTimetable(stations,services,ground);
-  let finishes, opening, trip, panel, status, choose, exitButton, regional, local, loading;
+  const seoul=createTimetable(stations,services,railGround((x,z)=>ground(x,z,railTerrain)));
+  let street, finishes, opening, trip, panel, status, choose, exitButton, regional, local, loading;
   const timetable=s=>s.regional ? local : seoul;
   function ui() {
     if (panel) return;
@@ -283,6 +286,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     t.view.root.rotation.y=t.exit.yaw;
   }
   function enter(exit,point,ticket,incoming) {
+    street?.hide();
     clock.sync();
     const station=exit.s,table=timetable(station);
     const line=incoming?.line || station.lines.find(id=>table.platforms(station,id).length);
@@ -349,6 +353,10 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   }
   function approach(pos, main, extra, disabled) {
     opening?.hide();
+    if(!trip && scene.userData.railNear && services?.length) {
+      street ||= streetTraffic(T,scene,boxes,stations,seoul,lineInfo,clock,s=>interact()?.metroQuote?.(s)?.closed);
+      street.update(pos);
+    }
     if (trip || disabled || st.mode!=='walk' || st.seat || st.bike || riding()) return;
     const exits=scene.userData.mx;
     if (exits?.length && !regional) {
@@ -595,7 +603,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const crowdAge=ride ? train.age+t.run.times[ride.index]-t.run.times[t.shown] : train.age;
     t.view.interior((ride && ride.speed>0?'다음 역  ':'이번 역  ')+focus.labelName,info,
       interact()?.metroHour?.() ?? 12,crowdAge,train.closed,t.run,t.shown);
-    t.outdoor=ride ? ride.outdoor : at.elevated && z>path.platform-4;
+    t.outdoor=ride ? ride.outdoor : at.openAir && z>path.platform-4;
     t.trainAge=train.age;
     t.trainSpeed=ride ? ride.speed : Math.min(83,Math.max(-train.age,train.age-DWELL,0)*15);
     t.closedNow=!!train.closed;
@@ -783,7 +791,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     if (t.hideSelf) p.visible=false;
     const standing=!t.cross && !t.ride && t.z>t.path.platform && p.visible;
     view.shadows.update(group?commuters:null,standing?st.pos:null,st.yaw);
-    const outside=t.outdoor && !t.cross, clear=renderer.autoClear, background=view.scene.background;
+    const outside=(t.outdoor || t.ride?.daylight) && !t.cross, clear=renderer.autoClear, background=view.scene.background;
     try {
       if (outside) {
         renderer.render(scene,camera);
@@ -810,5 +818,5 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     });
   }
   return { approach,cancel,departures,get active(){return trip;},get catalog(){return trip?.station.regional ? regional.filter(s=>s.city===trip.station.city) : stations;},
-    dispose(){cancel();opening?.dispose();finishes?.dispose();panel?.remove();} };
+    dispose(){street?.dispose();cancel();opening?.dispose();finishes?.dispose();panel?.remove();} };
 }

@@ -1,3 +1,4 @@
+import { alignment, conductorRail, fitSurface, structure } from './metro-surface.js';
 import { platformFinishes } from './platform-finishes.js';
 
 // World-space railway. Y is the carriage floor, yaw rotates local +X
@@ -7,17 +8,19 @@ const {sin,cos,atan2,hypot,min,max,PI}=Math;
 // A track occupies -1.25 to +3.8 m about the carriage floor. The
 // intermediate transfer level carries a 3.26 m tall pedestrian tunnel.
 export const DECK=12;
-// Seoul City, https://mediahub.seoul.go.kr/archives/2014269
-// Stops follow the published surface sections. Viaduct levels, transition
-// grades and bridge spans are estimates fitted to the in-game height field.
-const viaduct=new Set(['한양대', '뚝섬', '성수', '건대입구', '구의', '강변', '잠실나루', '신대방', '구로디지털단지', '대림', '당산', '용답', '신답']);
 // Only pair through services. At a terminal or on a one-way loop there
 // may be no reverse train to put on the other side of this floor.
 export function sharedIsland(station,line) {
   return platformFinishes[station.id+'/'+line]?.[0]==='N';
 }
 const priority=['1','2','3','4','경의중앙','경춘','수인분당','5','6','7','8','9','우이신설','신림','공항','신분당','GTX-A'];
-export const levels=s=>s.lines.slice().sort((a,b)=>priority.indexOf(a)-priority.indexOf(b));
+export const levels=s=>s.lines.slice().sort((a,b)=>structure(s,b)-structure(s,a) || priority.indexOf(a)-priority.indexOf(b));
+// Local allowances (m) for sharp DEM steps near Mangwolsa, Byeollae,
+// Sareung, Obin, Sinwon, Unyeon and the Hoeryong to Beomgol viaduct.
+// Both directions share the same platform. Do not introduce a tunnel to clear a DEM seam.
+const allowance={"osm-355172791":7.8,"osm-5884250514":6.4,"osm-2859438901":4.5,
+      "osm-355172790":5.4,"osm-1793029885":5.4,"osm-5889529469":.6,
+      "osm-5889529434":.85,"osm-5426080900":2.8};
 const wrap=a=>atan2(sin(a),cos(a));
 export const shift=(p,x,z)=>({x:p.x+cos(p.yaw)*x+sin(p.yaw)*z,
   y:p.y,z:p.z-sin(p.yaw)*x+cos(p.yaw)*z,yaw:p.yaw});
@@ -39,7 +42,7 @@ export function measure(points) {
       else hi=mid;
     }
     const a=points[lo],b=points[hi],u=(d-a.d)/(b.d-a.d);
-    return {x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
+    return {kind:u<.5?a.kind:b.kind,x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
       yaw:a.yaw+u*wrap(b.yaw-a.yaw)};
   }
   return {points,length,at};
@@ -85,7 +88,7 @@ export function speedProfile(length) {
 
 // Straight platforms, cubic centreline between them. Use the same sampled
 // profile for rail meshes and odometry, including under rivers and valleys.
-export function trackBetween(a,b,ground) {
+export function trackBetween(a,b,ground,survey) {
   const distance=hypot(a.x-b.x,a.z-b.z);
   const throat=min(30,distance*.12), handle=min(245,distance*.29);
   const start=shift(a,throat,0),end=shift(b,-throat,0);
@@ -96,9 +99,21 @@ export function trackBetween(a,b,ground) {
     const value=k=>u*u*u*start[k]+3*t*u*u*c[k]+3*t*t*u*e[k]+t*t*t*end[k];
     const slope=k=>u*u*(c[k]-start[k])+2*t*u*(e[k]-c[k])+t*t*(end[k]-e[k]);
     const x=value('x'),z=value('z');
-    points.push({x,z,y:ground(x,z)-8,yaw:atan2(-slope('z'),slope('x'))});
+    points.push(survey ? survey.sample(t,x,z) :
+      {x,z,y:ground(x,z)-8,yaw:atan2(-slope('z'),slope('x'))});
   }
   points.push(end,{...b});
+  // Round off chord joins from the simplified survey before measuring
+  // chainage. This also keeps the cab from snapping between headings.
+  if (survey) for(let pass=0;pass<8;pass++) {
+    let px=start.x,pz=start.z;
+    for(let i=2;i<points.length-2;i++) {
+      const p=points[i],q=points[i+1];
+      const x=p.x,z=p.z;
+      p.x=(px+x*2+q.x)*.25; p.z=(pz+z*2+q.z)*.25;
+      px=x; pz=z;
+    }
+  }
   // Ease into level platforms over at most 15% of the horizontal run.
   // On short links between different decks, shorten that easing distance
   // so the middle of the grade stays within 8% in both directions.
@@ -109,8 +124,18 @@ export function trackBetween(a,b,ground) {
     length+=hypot(p.x-prev.x,p.z-prev.z);
     p.d=length;
   }
-  const exposed=a.elevated || b.elevated;
-  const bridge=exposed && [['강변','잠실나루'],['당산','합정']].some(pair=>pair.includes(a.name) && pair.includes(b.name));
+  if (survey) {
+    for(let i=2;i<points.length-2;i++) points[i].yaw=tangent(points[i-1],points[i+1]);
+    fitSurface(points,ground,grade,survey);
+    const track=measure(points);
+    const structureAt=d=>{
+      const p=track.at(d);
+      return p.kind && p.y>ground(p.x,p.z)+.7?p.kind:0;
+    };
+    const thirdRail=conductorRail(survey.line);
+    return {...track,...speedProfile(track.length),exposed:true,structureAt,thirdRail,ground,truss:survey.truss,
+      outdoor:d=>structureAt(d)>0};
+  }
   const height=end.y-start.y;
   const ease=max(0,min(.15*length,length-Math.abs(height)/grade));
   const slope=height/(length-ease);
@@ -118,13 +143,7 @@ export function trackBetween(a,b,ground) {
     const p=points[i],left=length-p.d;
     const y=p.d<ease ? start.y+slope*p.d*p.d/(2*ease)
       : left<ease ? end.y-slope*left*left/(2*ease) : start.y+slope*(p.d-ease/2);
-    if (exposed) {
-      // Open a portal on the approach to the lower station. Retain a
-      // level span over water instead of following the river bed.
-      const up=a.elevated ? start : end,low=a.elevated ? end : start;
-      const f=a.elevated ? left : p.d;
-      p.y=a.elevated && b.elevated ? y : min(up.y,low.y+f*grade);
-    } else p.y=min(p.y,y);
+    p.y=min(p.y,y);
   }
   // Where the running lines fan around an island, lower the inbound
   // bore through the crossover before applying the same grade limit.
@@ -138,10 +157,7 @@ export function trackBetween(a,b,ground) {
     p.y=min(p.y,prev.y+grade*hypot(p.x-prev.x,p.z-prev.z));
   }
   const track=measure(points);
-  const open=exposed ? points.filter(p=>p.y-ground(p.x,p.z)>2) : [];
-  const begin=open[0]?.d ?? Infinity, finish=open.at(-1)?.d ?? -Infinity;
-  return {...track,...speedProfile(track.length),bridge,exposed,
-    outdoor:d=>d>=begin && d<=finish};
+  return {...track,...speedProfile(track.length),exposed:false,outdoor:()=>false,structureAt:()=>0};
 }
 
 function tangent(a,b) {return atan2(a.z-b.z,b.x-a.x);}
@@ -160,7 +176,7 @@ export function createRailway(stations,services,ground) {
     const overlap=services.filter(s=>s.line===service.line &&
       s.stops.filter(id=>service.stops.includes(id)).length>1);
     if (overlap.length>1) {
-      const common=overlap[0].stops.filter(id=>overlap.every(s=>s.stops.includes(id)));
+      const common=overlap[0].stops.filter(id=>id!=='ov-090' && overlap.every(s=>s.stops.includes(id)));
       slots.set(service.stops,{anchor:byId.get(common[0]),slot:overlap.indexOf(service),size:overlap.length});
       for(const id of service.stops) {
         const previous=new Set(),next=new Set();
@@ -183,12 +199,23 @@ export function createRailway(stations,services,ground) {
     let y=ground(s.x,s.z)-max(12,min(30,s.depth || 15))-7;
     for (let x=-36;x<=36;x+=6) for(let z=-36;z<=36;z+=6)
       if (x*x+z*z<=36*36) y=min(y,ground(s.x+x,s.z+z)-12);
-    const value={x:s.x,z:s.z,y,lines:levels(s)};
+    const lines=levels(s), outside=lines.filter(l=>structure(s,l));
+    let surface=ground(s.x,s.z)+1.95;
+    // Include straight approaches and side-by-side platforms. Limit the
+    // influence of unrelated hills on the far side of the station.
+    if(outside.length || s.id==='ov-090') {
+      const ceiling=surface+3;
+      for(let x=-96;x<=96;x+=8) for(let z=-96;z<=96;z+=8)
+        if(x*x+z*z<=96*96) surface=max(surface,min(ceiling,ground(s.x+x,s.z+z)+1.65));
+    }
+    surface+=allowance[s.id] || 0;
+    const value={x:s.x,z:s.z,y,lines,outside,surface};
     foundations.set(s,value);
     return value;
   }
   function compile(order,line,id,shared) {
     const loop=line==='2' && order[0]===order.at(-1);
+    const local=line==='경의중앙' && order.some(s=>s.id==='sinchon-rail');
     const platforms=order.map((s,i)=>{
       const prev=order[i-1] || (loop && order.at(-2)),next=order[i+1] || (loop && order[1]);
       let yaw=prev && next ? tangent(prev,s)+wrap(tangent(s,next)-tangent(prev,s))*.5
@@ -205,15 +232,30 @@ export function createRailway(stations,services,ground) {
       const branch=(line==='2' && !loop && ring.has(s.id)) ||
         (line==='경의중앙' && s.name==='문산' && !shared);
       const level=branch ? base.lines.length : max(0,base.lines.indexOf(line));
-      const elevated=line==='2' && viaduct.has(s.name);
-      const y=elevated ? ground(s.x,s.z)+(s.name==='성수' && !branch ? 23 : 11) : base.y-DECK*level;
+      const kind=local && s.id==='ov-090' ? 1 : structure(s,line);
+      const peers=base.outside.filter(l=>structure(s,l)===kind);
+      const stacked=kind===2 && base.outside.some(l=>structure(s,l)===1);
+      const height=kind===2 ? (stacked?DECK:9) : 0;
+      const y=kind ? base.surface+height+(!branch && (s.name==='성수' || s.name==='문산')?DECK:0)
+        : base.y-DECK*(level-base.outside.length);
+      // Parallel lines use platforms side by side at the same height.
+      // Orient both services about one axis even on the reverse journey.
+      let centre={x:s.x,y,z:s.z,yaw};
+      if(peers.length>1) {
+        const ref=services.find(r=>r.line===peers[0] && r.stops.includes(s.id)).stops;
+        const j=ref.indexOf(s.id);
+        const axis=tangent(byId.get(ref[j-1]) || s,byId.get(ref[j+1]) || s);
+        centre=shift({...centre,yaw:axis},0,42*(peers.indexOf(line)-(peers.length-1)/2));
+        centre.yaw=cos(axis-yaw)<0?axis+PI:axis;
+      }
       // Opposite directions run on separate tracks.
       const island=!!(prev && next && !branch && sharedIsland(s,line));
-      return {...shift({x:s.x,y,z:s.z,yaw},0,island ? 11.1 : -4),level,elevated,island,name:s.name};
+      return {...shift(centre,0,island ? 11.1 : -4),id:s.id,level,kind,openAir:!!kind,
+        covered:s.id==='sinchon-rail' || s.id==='osm-5426080900',elevated:kind===2,island,name:s.name};
     });
     const times=[0],tracks=[],metres=[0];
     for(let i=1;i<order.length;i++) {
-      const track=trackBetween(platforms[i-1],platforms[i],ground);
+      const track=trackBetween(platforms[i-1],platforms[i],ground,alignment(platforms[i-1],platforms[i],line,local));
       tracks.push(track);
       metres.push(metres.at(-1)+track.length);
       times.push(times.at(-1)+DWELL+track.duration);
@@ -225,7 +267,7 @@ export function createRailway(stations,services,ground) {
       for (let i=0;i<times.length;i++) times[i]+=offset;
     }
     const lapTrains=loop ? Math.round(lap/headway) : 0;
-    return {order,id,platforms,tracks,metres,times,headway,lapTrains,lap};
+    return {order,id,local,platforms,tracks,metres,times,headway,lapTrains,lap};
   }
   function plan(leg) {
     const service=services?.findIndex(s=>s.stops===leg.service) ?? -1;
@@ -299,10 +341,14 @@ export function rideAt(run,cycle,now) {
   const age=time-run.times[i];
   if (age<=DWELL || i===terminal) {
     const doors=max(0,min(1,age/.8,(DWELL-age)/.8));
-    return {activeCycle,index:i,stop:i,age,doors,pose:run.platforms[i],speed:0,outdoor:run.platforms[i].elevated};
+    return {activeCycle,index:i,stop:i,age,doors,pose:run.platforms[i],speed:0,bridge:run.platforms[i].elevated,daylight:run.platforms[i].openAir,outdoor:run.platforms[i].openAir};
   }
   const track=run.tracks[i], {distance,speed}=track.sample(age-DWELL);
-  return {activeCycle,index:i,stop:distance<track.length/2?i:i+1,age,doors:0,pose:track.at(distance),speed,outdoor:track.outdoor(distance),bridge:track.bridge};
+  const kind=track.structureAt(distance);
+  // Let the cab see the sky through a portal before the car centre exits.
+  const daylight=!!kind || track.outdoor(distance+55) || track.outdoor(distance-22);
+  return {activeCycle,index:i,stop:distance<track.length/2?i:i+1,age,doors:0,
+    pose:track.at(distance),speed,outdoor:!!kind,daylight,bridge:kind===2};
 }
 
 // Walk distance is continuous from the street lip to the screen door.
@@ -314,7 +360,7 @@ export function connectStairs(path,base,yaw,dock) {
   // Cross over the rails first, then descend on a separate ramp on the
   // platform side. Keep the final approach clear of the running tunnel.
   const span=path.edge-path.platform;
-  const climb=dock.elevated ? Math.max(7,dock.y-start.y) : -7;
+  const climb=dock.openAir ? Math.max(7,dock.y-start.y) : -7;
   const steps=Math.ceil(Math.abs(climb)/.166);
   const run=steps*.32;
   const top=shift(dock,0,-run-span-1.7);

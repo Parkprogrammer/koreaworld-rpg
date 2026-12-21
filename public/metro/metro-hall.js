@@ -354,7 +354,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     },
     dock(p,run,index) {
       // Gangbyeon has waist-high gates. Keep the full screen elsewhere.
-      const low=p.elevated && p.name==='강변';
+      const low=p.openAir && p.name==='강변';
       if(!screen || screen.low!==low) {
         screen?.dispose();
         screen=buildScreen(T,platformRoom,mesh,glass,line,y,edge,low);
@@ -363,10 +363,13 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       furniture.position.x=p.island?4.8:0;
       hydrant.visible=!p.island;
       architecture.dock(run.order[index],p);
-      clerestory.visible=frames.visible=!!p.elevated;
-      overhead.color.setHex(p.elevated?0xe0efff:0xfff7e8);
-      key.intensity=p.elevated?1.72:1.17;
-      wall.visible=!p.elevated; daylight.visible=!!p.elevated;
+      clerestory.visible=frames.visible=!!p.openAir;
+      // Sinchon and Unyeon have daylight at the ends but run under
+      // station buildings. Keep the solid wall opposite the platform.
+      const exposed=p.openAir && !p.covered;
+      overhead.color.setHex(exposed?0xe0efff:0xfff7e8);
+      key.intensity=exposed?1.72:p.covered?1.36:1.17;
+      wall.visible=!exposed; daylight.visible=!!exposed;
       const v=shift(p,0,-edge-1.7);
       platformRoom.position.set(v.x,v.y+bottom,v.z);
       platformRoom.rotation.y=v.yaw;

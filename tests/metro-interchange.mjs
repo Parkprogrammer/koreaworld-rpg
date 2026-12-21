@@ -5,8 +5,11 @@ import { sampleTri } from '../src/streamer.js';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { PLATFORM_SPAN } from '../public/metro/metro-path.js';
 import { createTimetable } from '../public/metro/metro-service.js';
-import { createRailway, DECK, levels, sharedIsland, shift } from '../public/metro/metro-rail.js';
+import { createRailway, DECK, levels, sharedIsland, shift, rideAt } from '../public/metro/metro-rail.js';
 import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
+import { openTracks, openPlatforms, railTerrain } from '../public/metro/metro-surface-data.js';
+
+import { railGround } from '../public/metro/metro-surface.js';
 
 const data=capitalNetwork(JSON.parse(readFileSync('public/data/subway-stations.json')));
 const {stations,services}=data;
@@ -16,10 +19,16 @@ const bytes=readFileSync('public/chunks/terrain_overview.bin');
 const dem=decodeTerrainOverview(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
 const macro=readFileSync('public/data/korea-overview.bin');
 const korea=decodeTerrainOverview(macro.buffer.slice(macro.byteOffset,macro.byteOffset+macro.byteLength));
-const ground=(x,z)=>{
+// The cropped grid must produce the exact national height before
+// enableKorea() has loaded the rest of the map.
+for (const {x,z,name} of stations) {
+  const sample=t=>sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z);
+  assert.ok(Math.abs(sample(korea)-sample(railTerrain))<1e-6,name);
+}
+const ground=railGround((x,z)=>{
   const t=x>=dem.x0 && z>=dem.z0 && x<=dem.x0+(dem.nx-1)*dem.cell && z<=dem.z0+(dem.nz-1)*dem.cell ? dem : korea;
   return sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t===dem?t.cover:undefined);
-};
+});
 const rail=createRailway(stations,services,ground);
 const network=createTimetable(stations,services,ground);
 // Both passenger views must meet at exactly the same walkable seam.
@@ -52,8 +61,11 @@ for (const s of stations) {
     const run=network.runs(network.platforms(s,line)[0])[0];
     const deck=run.platforms[run.start];
     if (deck.elevated) assert.ok(deck.y>=ground(s.x,s.z)+8);
+    else if (deck.openAir) assert.ok(deck.y>=ground(s.x,s.z)+1);
     else assert.ok(deck.y<=ground(s.x,s.z)-12);
-    for (const prev of decks.values()) assert.ok(Math.abs(prev.y-deck.y)>=DECK-1e-6);
+    for (const prev of decks.values()) assert.ok(Math.abs(prev.y-deck.y)>=DECK-1e-6 ||
+      (prev.openAir && deck.openAir && prev.y===deck.y && Math.abs(Math.sin(prev.yaw-deck.yaw))<1e-6 &&
+       Math.hypot(prev.x-deck.x,prev.z-deck.z)>19),s.name);
     decks.set(line,deck);
     // Include the curve beyond the level platform in each direction.
     for (const k of [run.start-1,run.start]) {
@@ -109,21 +121,71 @@ console.log('[PASS]',count,'interchanges,',links,'interline and',same,'same-line
 // Sample both tracks, including the approaches where neighbouring stations
 // use very different depths (Haengdang to Wangsimni on line 5).
 const byId=new Map(stations.map(s=>[s.id,s]));
+const covered=new Set(),platforms=new Set();
 let checked=0;
 for (const {line,stops} of services) {
-  if (sample && line!=='5') continue;
+  if (sample && !['1','2','5','공항','경의중앙','경춘','용인','인천2'].includes(line)) continue;
   const directions=line==='6' ? [stops] : [stops,stops.slice().reverse()];
   for (const ids of directions) {
     const run=rail.plan({line,service:stops,stops:ids.map(id=>byId.get(id))});
     for (const [k,track] of run.tracks.entries()) {
       const label=line+' '+run.order[k].name+' → '+run.order[k+1].name;
+      const a=run.order[k],b=run.order[k+1];
+      const key=(x,y)=>line+'/'+x.id+'/'+y.id+(run.local && y.id==='ov-090'?'/local':'');
+      const id=openTracks[key(a,b)]?key(a,b):key(b,a);
+      const survey=openTracks[id];
+      assert.equal(track.exposed,!!survey,label);
+      for(const i of [k,k+1]) {
+        const p=run.platforms[i],name=p.id+'/'+line;
+        const local=run.local && p.id==='ov-090';
+        assert.equal(p.kind,local?1:openPlatforms[name] || 0,label);
+        if(p.openAir && !local) platforms.add(name);
+      }
+      let expected='',observed='';
+      if(survey) {
+        // Compare transitions in travel order, including short open cuts
+        // between tunnels, with the classification used by the cab.
+        for(const [,kind] of survey[0]) {
+          const state=kind?'G':'T';
+          if(!expected.endsWith(state)) expected+=state;
+        }
+        if(id!==key(a,b)) expected=expected.split('').reverse().join('');
+        if(a.name==='팔당' && b.name==='운길산') {
+          assert.equal(expected,'GTGTG');
+          assert.ok(track.points.every(p=>p.y<90),label+' climbs ridge');
+        }
+        if(a.name==='신원' && b.name==='국수') assert.equal(expected,'GTGTG');
+        if(a.name==='평내호평' && b.name==='천마산') assert.equal(expected,'GTG');
+        if(a.name==='인천대공원' && b.name==='운연') assert.equal(expected,'GTG');
+        for(const p of [run.platforms[k],run.platforms[k+1]]) {
+          if(['경의선신촌','운연'].includes(p.name)) assert.ok(p.covered && p.kind===1,label);
+        }
+        covered.add(id);
+        assert.equal(track.outdoor(0),run.platforms[k].openAir,label);
+        assert.equal(track.outdoor(track.length),run.platforms[k+1].openAir,label);
+        assert.ok(track.points.some(p=>p.kind),label);
+        if(survey[0].every(([,kind])=>kind)) assert.ok(track.points.every(p=>p.kind),label+' false portal');
+        if(id==='공항/dmc/magongnaru') {
+          assert.ok(!track.outdoor(0) && !track.outdoor(track.length),label);
+          assert.ok(track.points.some(p=>p.kind===2),label+' river crossing');
+        }
+        if(id==='1/yongsan/noryangjin' || id==='2/ov-198/ov-197') {
+          const ride=rideAt({...run,start:k},0,(run.times[k]+10+track.duration/2)*1000);
+          assert.ok(ride.bridge && ride.outdoor && ride.pose.y>20,label);
+          assert.equal(track.truss,line==='1');
+        }
+        if(line==='용인') assert.ok(track.thirdRail && track.points.every(p=>p.kind),label);
+      }
       for (let i=1;i<track.points.length;i++) {
         const a=track.points[i-1],b=track.points[i];
         assert.ok(Math.abs(a.y-b.y)<=.08*Math.hypot(a.x-b.x,a.z-b.z)+1e-6,label+' grade');
       }
       for (let d=0;d<track.length;d+=2) {
         const q=track.at(d);
-        if (track.outdoor(d)) {
+        const outside=track.outdoor(d);
+        const state=outside?'G':'T';
+        if(survey && !observed.endsWith(state)) observed+=state;
+        if (outside) {
           assert.ok(q.y>ground(q.x,q.z)+.5,label+' elevated clearance');
           continue;
         }
@@ -131,8 +193,14 @@ for (const {line,stops} of services) {
         assert.ok(ground(q.x,q.z)-q.y-3.8>=3-1e-6,label+' tunnel cover');
         checked++;
       }
+      if(survey) assert.equal(observed,expected,label+' portals');
     }
   }
 }
+if(!sample) {
+  assert.deepEqual(covered,new Set(Object.keys(openTracks)));
+  assert.deepEqual(platforms,new Set(Object.keys(openPlatforms)));
+}
+console.log('[PASS]',covered.size,'surface alignments and',platforms.size,'open-air station and line pairs');
 assert.ok(checked>0);
 console.log('[PASS]',checked,'tunnel roof samples, at least 3 m cover and at most 8% grade');

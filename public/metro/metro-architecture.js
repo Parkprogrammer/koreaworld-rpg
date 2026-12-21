@@ -138,7 +138,6 @@ function cladding(parts,from,to,y,z,profile,band) {
   if(profile.observed[0]==='U' && w>5) {
     farScreens(parts,from,to,y,z,band);
   } else if(kind==='O') {
-    // The simulation keeps enclosed bores on some real outdoor sections.
     // Use a lit translucent-looking clerestory above a masonry parapet.
     parts.push([w,2.08,.036,x,y+2.068,z+.086,0xaebec7],
       [w,.084,.18,x,y+1.042,z+.053,steel]);
@@ -352,14 +351,14 @@ export function createArchitecture({T,parent,standard,mesh,lamps,y,platform,line
       return [w,h,d,x,b,z,walls[kind],0,0,0,wallFinish(kind)];
     },
     dock(station,p) {
-      const profile=architectureFor(station,line,p.elevated);
-      const signature=profile.key+'/'+!!p.island+'/'+!!p.elevated;
+      const profile=architectureFor(station,line,p.openAir);
+      const signature=profile.key+'/'+!!p.island+'/'+!!p.openAir;
       if(group.userData.signature===signature) return;
       group.traverse(o=>{if(o.isMesh) o.geometry.dispose();});
       group.clear();
       group.userData={profile,signature};
       const parts=[],lights=[],{column}=profile;
-      if(!p.elevated) for(const s of [-1,1]) {
+      if(!p.openAir) for(const s of [-1,1]) {
         const bays=p.island ? [[1.72,2.94],[6.66,WALL]] : [[1.72,3.5],[3.5,6.1],[6.1,WALL]];
         for(const [a,b] of bays) {
           cladding(parts,s>0?a:-b,s>0?b:-a,y,platform+(p.island?.068:0),profile,stripe);

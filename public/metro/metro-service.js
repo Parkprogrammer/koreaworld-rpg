@@ -14,7 +14,8 @@ export function createTimetable(stations,services,ground) {
       const map=groups.get(station);
       if(!map.has(line)) map.set(line,[]);
       const platforms=map.get(line);
-      let platform=platforms.find(p=>p.next===next ||
+      const split=station.id==='ov-090' && line==='경의중앙';
+      let platform=!split && platforms.find(p=>p.next===next ||
         (p.previous && p.previous===path[i-step] && p.service!==stops));
       if (!platform) {
         platform={line,next,previous:path[i-step],service:stops,trains:[]};
@@ -33,9 +34,10 @@ export function createTimetable(stations,services,ground) {
     return platform.trains.map(leg=>railway.plan(leg));
   }
   function locate(run,i,line) {
-    return platforms(run.order[i],line).find(p=>p.trains.some(l=>l.to===run.order[i+1]));
+    return platforms(run.order[i],line).find(p=>p.trains.some(l=>l.to===run.order[i+1] &&
+      (run.order[i].id!=='ov-090' || l.service.includes('sinchon-rail')===run.local)));
   }
-  return {lines,platforms,runs,locate};
+  return {lines,platforms,runs,locate,plan:railway.plan};
 }
 
 export function trainAtPlatform(runs,now) {
