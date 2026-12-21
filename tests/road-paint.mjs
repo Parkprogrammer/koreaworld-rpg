@@ -1803,12 +1803,14 @@ function section({pos,uv,col},ids,x,axis) {
     'a fitted corridor does not remove guidance from the rest of the tile');
   // Keep testing the procedural fit, including all its phase and slot
   // checks, when just the new northern 3D supplement is unavailable.
-  const block=STATIONS['-1,-2'].continuation;
+  const block=STATIONS['-1,-2'].forecourt;
+  assert.equal(STATIONS['-1,-2'].continuation,undefined,'cached readers must not paint the north on the old kerb');
   // Older workers know only the two-arm corner in verge[3]. Keep
   // the new geometry separate until the whole fit can be applied.
   const fullHD=await hdChunk({tx:-1,tz:-2});
   const fallback=forkEdges(fullHD,ch).marks.station;
-  const ready=forkEdges(fullHD,ch,true).marks.station;
+  const ready=forkEdges(fullHD,ch,{forecourt:true}).marks.station;
+  assert.equal(ready.continuation,block);
   assert.equal(fallback.continuation,null);
   assert.equal(fallback.verge.length,3);
   assert.equal(ready.verge[3],block.corner);
