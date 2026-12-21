@@ -109,6 +109,8 @@ function unpackProfile(a, bi) {
     // Keep the crossing open until the left turn clears the divider.
     d.apron = [d.sA-8,d.yA-.56];
     d.junctionEnd = 5;
+    // A2 A223AD681002 and A2242C970013 leave and join through the side rails.
+    d.exits = [[d.sA,5],[d.sA,9]];
     d.grade = [d.apron,[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
       [200,19.45],[300,19.35],[330,19.08],[393,17.81],[416,d.D],[550,d.D],
       [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],

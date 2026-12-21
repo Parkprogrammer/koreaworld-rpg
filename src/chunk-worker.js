@@ -842,6 +842,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
   // 진입로가 차체 높이 안에서 만나는 부분만 연다. 도로 충돌도 같은 메시를 쓴다.
+  SM?.bank?.(roadB);
   if (isNear) SM?.barriers(roadB, ways, nbHit, ramps, profileFor, grid25, eAt);
   for (const [P, ys, w, lowBr, wi, rCol, rCode] of elevList) {
     ribbon(P, w, ys, rCol, rCode);
