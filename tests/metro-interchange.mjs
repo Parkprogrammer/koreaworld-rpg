@@ -1,3 +1,4 @@
+import { capitalNetwork } from '../public/metro/capital-network.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sampleTri } from '../src/streamer.js';
@@ -7,13 +8,18 @@ import { createTimetable } from '../public/metro/metro-service.js';
 import { createRailway, DECK, levels, sharedIsland, shift } from '../public/metro/metro-rail.js';
 import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
 
-const data=JSON.parse(readFileSync('public/data/subway-stations.json'));
+const data=capitalNetwork(JSON.parse(readFileSync('public/data/subway-stations.json')));
 const {stations,services}=data;
 const origin=JSON.parse(readFileSync('public/chunks/manifest.json')).origin;
 for (const [i,s] of stations.entries()) Object.assign(s,{_i:i,x:(s.lon-origin.lon)*origin.kx,z:(origin.lat-s.lat)*origin.kz});
 const bytes=readFileSync('public/chunks/terrain_overview.bin');
 const dem=decodeTerrainOverview(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
-const ground=(x,z)=>sampleTri(dem.heights,dem.nx,dem.nz,dem.x0,dem.z0,dem.cell,x,z,dem.cover);
+const macro=readFileSync('public/data/korea-overview.bin');
+const korea=decodeTerrainOverview(macro.buffer.slice(macro.byteOffset,macro.byteOffset+macro.byteLength));
+const ground=(x,z)=>{
+  const t=x>=dem.x0 && z>=dem.z0 && x<=dem.x0+(dem.nx-1)*dem.cell && z<=dem.z0+(dem.nz-1)*dem.cell ? dem : korea;
+  return sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t===dem?t.cover:undefined);
+};
 const rail=createRailway(stations,services,ground);
 const network=createTimetable(stations,services,ground);
 // Both passenger views must meet at exactly the same walkable seam.
@@ -38,7 +44,7 @@ console.log('[PASS] coincident island crossings',islands);
 let count=0, links=0, same=0;
 const sample=['pr','nightly'].includes(process.env.KOOP_TEST_SCOPE);
 for (const s of stations) {
-  if (sample && !['시청','서울역','왕십리','종로3가','수서','구로','성수','강동','종각'].includes(s.name)) continue;
+  if (sample && !['시청','서울역','왕십리','종로3가','수서','구로','성수','강동','종각','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
   const lines=network.lines(s);
   if (lines.length>1) count++;
   const decks=new Map(), approaches=[];

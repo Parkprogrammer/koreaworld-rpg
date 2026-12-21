@@ -1,3 +1,6 @@
+import { compileCapital } from '../scripts/lib/capital-network.mjs';
+import * as baked from '../public/metro/capital-stops.js';
+import { capitalNetwork } from '../public/metro/capital-network.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as tick } from 'node:timers/promises';
@@ -11,7 +14,27 @@ const catalog=json('data/subway-stations.json');
 const rebuilt=structuredClone(catalog);
 applySeoulRoutes(rebuilt);
 assert.deepEqual(rebuilt,catalog);
-const { stations, links, services }=catalog;
+// Recompile the timetable against the current city order. A new station
+// must never silently change any of the compact stop indices.
+const registry=readFileSync(new URL('../data/transit/capital-stations.tsv',import.meta.url),'utf8').trim().split('\n');
+const input=registry.map((r,i)=>{
+  const [key,gu,id]=r.split('\t');
+  const [title,node,city,lat,lon,exits,,estimated]=baked.extra[i];
+  assert.equal(key.split('/')[0]+'역',title);
+  assert.equal(gu,city);
+  assert.equal(+id,node);
+  return [key,node,gu,lat,lon,exits,estimated];
+});
+assert.deepEqual(compileCapital(catalog,input),{...baked});
+const { stations, links, services, lines }=capitalNetwork(catalog);
+assert.equal(new Set(stations.map(s=>s.id)).size,661);
+assert.equal(stations.length,661);
+assert.equal(stations.filter(s=>s.lines.length>1).length,120);
+assert.equal(Object.keys(lines).length,25);
+assert.equal(services.length,35);
+assert.equal(stations.filter(s=>s.exitEst).length,9);
+assert.deepEqual(stations.slice(0,catalog.stations.length).map(s=>s.id),catalog.stations.map(s=>s.id));
+for(const s of stations) assert.ok(s.exits.length && s.lines.length && s.lines.every(l=>lines[l] && s.codes[l]),s.name);
 const regions = regionalStations(METRO_DATA,json('props-ext/regional-metro.json'));
 assert.equal(regions.length,METRO_DATA.stations.length);
 for (const [i,s] of stations.entries()) {
@@ -20,6 +43,10 @@ for (const [i,s] of stations.entries()) {
 const network=createRailNetwork(stations,services);
 const find=name=>stations.find(s=>s.name===name);
 const hub=find('서울역');
+for(const s of stations) assert.deepEqual(new Set(network.lines(s)),new Set(s.lines),s.name);
+assert.equal(stations.filter(s=>s.name==='양평').length,2);
+assert.deepEqual(new Set(find('김포공항').lines),new Set(['5','9','공항','서해','김포골드']));
+assert.deepEqual(new Set(find('대곡').lines),new Set(['3','경의중앙','서해','GTX-A']));
 for (const s of stations) {
   assert.ok(network.nearby(s),s.name);
   if (s===hub) continue;
@@ -30,11 +57,29 @@ for (const s of stations) {
     for (const leg of legs) assert.ok(leg.from.lines.includes(leg.line) && leg.to.lines.includes(leg.line));
   }
 }
-const path=(a,b)=>network.route(find(a),find(b)).map(l=>[l.line,l.to.name]);
+const path=(a,b,line)=>network.route(find(a),find(b),line).map(l=>[l.line,l.to.name]);
 assert.deepEqual(path('용두','건대입구'),[['2','성수'],['2','건대입구']]);
 assert.deepEqual(path('마천','강일'),[['5','강동'],['5','강일']]);
 assert.deepEqual(path('신림','샛강'),[['신림','샛강']]);
 assert.deepEqual(path('서울역','김포공항'),[['공항','김포공항']]);
+for(const [from,to,line] of [
+  ['연천','인천','1'],['서울역','신창','1'],['영등포','광명','1'],['광운대','서동탄','1'],
+  ['대화','오금','3'],['진접','오이도','4'],['장암','석남','7'],['별내','모란','8'],
+  ['문산','지평','경의중앙'],['문산','임진강','경의중앙'],['청량리','춘천','경춘'],
+  ['운정중앙','서울역','GTX-A'],['수서','동탄','GTX-A'],['서울역','인천공항2터미널','공항'],
+  ['인천공항1터미널','용유','자기부상'],['양촌','김포공항','김포골드'],
+  ['검단호수공원','송도달빛축제공원','인천1'],['검단오류','운연','인천2'],
+  ['판교','여주','경강'],['일산','원시','서해'],['기흥','전대에버랜드','용인'],
+  ['발곡','차량기지임시승강장','의정부'],['청량리','인천','수인분당']
+]) {
+  assert.deepEqual(path(from,to,line),[[line,to]]);
+  assert.deepEqual(path(to,from,line),[[line,from]]);
+}
+assert.deepEqual(network.route(find('가산디지털단지'),find('천왕'))[0].stops.map(s=>s.name),
+  ['가산디지털단지','철산','광명사거리','천왕']);
+assert.ok(path('운정중앙','동탄').length>1);
+assert.deepEqual(path('산곡','갈산'),[['7','부평구청'],['인천1','갈산']]);
+assert.deepEqual(path('동탄','여주'),[['GTX-A','성남'],['경강','여주']]);
 for (const list of [stations,regions]) for (const s of list) {
   const dest=nearestStop(s,list,links);
   assert.ok(dest && s!==dest && s.lines.some(id=>dest.lines.includes(id)),s.name);
@@ -152,7 +197,7 @@ for (const [list,patterns] of [[stations,services],[regions,cities]]) {
   const table=createTimetable(list,patterns,()=>0);
   for (const station of list) {
     assert.ok(table.lines(station).length,station.name);
-    if (scope && !['강동','구로','성수','응암','서울역','경의선신촌','서면','반월당','구산','가좌','상봉'].includes(station.name)) continue;
+    if (scope && !['강동','구로','성수','응암','서울역','경의선신촌','서면','반월당','구산','가좌','상봉','병점','광운대','김포공항','대곡','부평'].includes(station.name)) continue;
     for (const line of table.lines(station)) for(const platform of table.platforms(station,line)) {
       const runs=table.runs(platform);
       for (const run of runs) {
@@ -170,11 +215,13 @@ for (const [list,patterns] of [[stations,services],[regions,cities]]) {
         assert.equal(reached.index,next);
         assert.equal(reached.doors,1);
         if (runs.length>1) {
-          assert.equal(runs.length,2);
-          const other=runs.find(r=>r!==run);
+          // Beyond a junction a subset of the trunk slots is served.
+          const slots=runs.filter(r=>r!==run).map(r=>[(platformTrain(r,now).arrival-now+run.headway*1000)%(run.headway*1000),r]).sort((a,b)=>a[0]-b[0]);
+          const [interval,other]=slots[0];
+          assert.ok(interval>=23999 && interval<=run.headway*1000-23999,station.name+' '+line);
           assert.equal(at(11000).advertised,other);
           assert.equal(at(11000).run,run);
-          assert.equal(at(26000).run,other);
+          assert.equal(at(interval+2000).run,other);
           const a=run.platforms[run.start],b=other.platforms[other.start];
           assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001,station.name+' platform moved');
         }

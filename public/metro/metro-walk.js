@@ -162,7 +162,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       p.line=lineInfo(p.id);
       p.hint=p.id!==here ? '' : p.platform.next ? title(p.platform.next)+' 방면' : '하차 전용';
       let level=order.indexOf(p.id);
-      if (p.id==='2' && table.platforms(station,p.id).length>2) {
+      if ((p.id==='2' && table.platforms(station,p.id).length>2) || (p.id==='경의중앙' && station.name==='문산')) {
         const run=p.platform.arrival || table.runs(p.platform)[0];
         level=run.platforms[run.start].level;
       }
@@ -540,8 +540,6 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     if (!ride && !onPlatform && z>path.stairEnd && !train.closed)
       message+='   '+Math.ceil(t.transfer?z-path.stairEnd:path.platform-z)+' m';
     if (t.lift) message=tr('승강기');
-    if(!ride && t.station.name==='수서' && !onPlatform && !train.closed)
-      message+='   '+tr('GTX-A 수서 구간 미수록');
     const text=(ride ? t.line.name : title(t.station))+'   /   '+message;
     if (status.textContent!==text) status.textContent=text;
     exitButton.hidden=!!ride || !!t.alighting || !onPlatform || t.exits.length<2;

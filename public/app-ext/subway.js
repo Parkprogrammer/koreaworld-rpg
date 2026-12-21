@@ -1,5 +1,5 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
-// 서울 도시철도 1~9호선 + 신분당선 50개 주요역 네트워크 & S-Map 지하 승강장 Cutaway 투시
+// Walking mode includes the entire capital commuter network.
 // Show the number at the same point as its entrance canopy. Extra exits
 // can belong to a station outside the visible circle. Never move a badge
 // to avoid another marker, keep the nearer one readable.
@@ -31,7 +31,7 @@ export function drawExitNumbers(g, pt, radius, boxes, compact, stations, exits) 
 }
 
 export default function make(__lib) {
-const { entrances, createMetroWalk, THREE, mergeGeometries, SEOUL_ORIGIN, pip, quadsOf, fmt, segProj, getSh, colGeo, mkCv, mkEl, n3, matchKorean, J } = __lib;
+const { capitalNetwork, entrances, createMetroWalk, THREE, mergeGeometries, SEOUL_ORIGIN, pip, quadsOf, fmt, segProj, getSh, colGeo, mkCv, mkEl, n3, matchKorean, J } = __lib;
 
 let META, metaP, LINE_ROUTES = {}, LINE_LINKS = {};
 let SEOUL_METRO_LINES = {};
@@ -90,6 +90,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
+  if (walk && stationsRaw.services) stationsRaw=capitalNetwork(stationsRaw);
   const services=stationsRaw.services;
   if (!Array.isArray(stationsRaw)) { SEOUL_METRO_LINES = stationsRaw.lines || {}; LINE_ROUTES = stationsRaw.routes || {}; LINE_LINKS = stationsRaw.links || {}; stationsRaw = stationsRaw.stations || []; }
   // Templates add 역. Keep the official name and ID for route lookup.
@@ -521,7 +522,8 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   }
   mEl.onclick = e => { if (e.target === mEl) toggleModal(false); };
   const sInp = mkEl('input', { className: SI[7], placeholder: M.searchPh, oninput: () => { sQ = sInp.value; renderM(); } });
-  const stByN = n => stations.find(s => s.name === n || s.id === n);
+  const stationIndex=new Map(stations.map(s=>[s.id,s]));
+  const stByN = n => stationIndex.get(n) || stations.find(s => s.name === n);
   // The map is informational. Only crossing a train door can start a ride.
   function rideTo(tg) {
     const st = typeof tg === 'string' ? stByN(tg) : tg;
@@ -539,16 +541,24 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const mapWrap = svgE.parentElement;
   const focusStation = mkEl('div', {className:'sm-focus'}, mapWrap);
   const mapTools = mkEl('div', {className:'sm-controls'}, mapWrap);
+  // Keep the local scale around the selected station. Full view includes
+  // both extremes of each through route, even beyond the capital boundary.
+  const mp = M.map, sx = lo => mp[0] + (lo - mp[1]) / mp[2] * mp[3], sy = la => mp[4] - (la - mp[5]) / mp[6] * mp[7];
+  const xs=stations.map(s=>sx(s.lon)),ys=stations.map(s=>sy(s.lat));
+  const left=Math.min(0,...xs)-20,right=Math.max(560,...xs)+20;
+  const top=Math.min(0,...ys)-20,bottom=Math.max(440,...ys)+20;
+  const fit=Math.min(560/(right-left),440/(bottom-top));
+  const centre=(v,min,max,size)=>size>=max-min ? (max+min-size)/2 : Math.max(min,Math.min(max-size,v-size/2));
   let zoom = 1, chosen = null;
   function frameStation() {
     const dot = svgE.querySelector('[data-stn].chosen');
     const w = 560 / zoom, h = 440 / zoom;
     const x = dot ? +dot.getAttribute('cx') : 280, y = dot ? +dot.getAttribute('cy') : 220;
-    svgE.setAttribute('viewBox', [Math.max(0,Math.min(560-w,x-w/2)),Math.max(0,Math.min(440-h,y-h/2)),w,h].join(' '));
+    svgE.setAttribute('viewBox', [centre(x,left,right,w),centre(y,top,bottom,h),w,h].join(' '));
   }
   for (const [label, scale] of [['확대',2],['축소',.5],['전체',0]]) {
     mkEl('button',{type:'button',textContent:label,onclick:()=>{
-      zoom = scale ? Math.min(8, Math.max(1,zoom*scale)) : 1;
+      zoom = scale ? Math.min(8, Math.max(fit,zoom*scale)) : fit;
       frameStation();
     }},mapTools);
   }
@@ -567,7 +577,6 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     frameStation();
   }
   function renderM() {
-    const mp = M.map, sx = lo => mp[0] + (lo - mp[1]) / mp[2] * mp[3], sy = la => mp[4] - (la - mp[5]) / mp[6] * mp[7];
     let svg = fmt(M.svgRiver, { y0: sy(mp[8]), y1: sy(mp[9]), y2: sy(mp[10]), y3: sy(mp[11]) });
     // 인접역 연결(links, Wikidata)이 있는 노선은 역 사이 선분, 없는 노선만 큐레이션 routes 폴리라인
     const segs = Object.entries(LINE_LINKS).flatMap(([l, a]) => a.map(p => [l, p]));
@@ -593,7 +602,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     });
     lstE.innerHTML = '';
     for (const s of flt) {
-      const r = mkEl('div', { className: SI[9], innerHTML: fmt(M.rowTpl, { n: s.name.replace(/역$/, ''), gu: s.gu, b: s.lines.map(l => fmt(M.badgeTpl, { c: lCol(l), l: lineLbl(l) })).join(''), dl: M.depthLabel, d: s.depth, id: s.id, cb: M.cutBtn, rb: M.rideBtn }) }, lstE);
+      const r = mkEl('div', { className: SI[9], innerHTML: fmt(M.rowTpl, { n: s.name.replace(/역$/, ''), gu: s.gu, b: s.lines.map(l => fmt(M.badgeTpl, { c: lCol(l), l: lineLbl(l) })).join(''), dl: M.depthLabel, d: s.depthEst ? "≈"+s.depth : s.depth, id: s.id, cb: M.cutBtn, rb: M.rideBtn }) }, lstE);
       r.dataset.station = s.id;
       const name = r.querySelector('.sm-nm');
       name.tabIndex = 0;
@@ -680,7 +689,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
 
   return {
     drawExits: (g,pt,r,boxes,touch) => drawExitNumbers(g,pt,r,boxes,touch,SL,mapExits),
-    root, walkable: !!underground, lines: SEOUL_METRO_LINES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
+    root, walkable: !!underground, lines: SEOUL_METRO_LINES, links:LINE_LINKS, routes:LINE_ROUTES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
     get modalOpen() { return mOpen; }, get cutawayOpen() { return cutOn; }, get activeStation() { return actSt; }, get nearestStation() { return nearSt; }, get nearestDist() { return nearD; },
     setOrigin: projectAll, refreshHeights, getNearestStation,
     interactAtEntrance: pos => { const n = getNearestStation(pos.x, pos.z, 45); return n ? (toggleCutawayPlatform(cutOn ? false : n.station), true) : false; },

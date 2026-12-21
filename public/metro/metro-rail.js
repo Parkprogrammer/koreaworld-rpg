@@ -152,13 +152,27 @@ export function createRailway(stations,services,ground) {
   // Services sharing a trunk alternate slots, including on the return
   // journey where the two trains have different distances to the merge.
   const slots=new Map();
+  // At a junction use the shared side as tangent, even where only a
+  // subset of the trains continues. Otherwise switching the next train
+  // rotates the waiting platform and changes the shared running time.
+  const axes=new Map();
   for (const service of services || []) {
     const overlap=services.filter(s=>s.line===service.line &&
       s.stops.filter(id=>service.stops.includes(id)).length>1);
     if (overlap.length>1) {
       const common=overlap[0].stops.filter(id=>overlap.every(s=>s.stops.includes(id)));
-      slots.set(service.stops,{anchor:byId.get(common[0]),slot:overlap.indexOf(service),
-        size:overlap.length,common:common.map(id=>byId.get(id))});
+      slots.set(service.stops,{anchor:byId.get(common[0]),slot:overlap.indexOf(service),size:overlap.length});
+      for(const id of service.stops) {
+        const previous=new Set(),next=new Set();
+        for(const other of overlap) {
+          const i=other.stops.indexOf(id);
+          if(i<0) continue;
+          previous.add(other.stops[i-1]);
+          next.add(other.stops[i+1]);
+        }
+        const side=previous.size>1 && next.size===1 ? next : next.size>1 && previous.size===1 ? previous : null;
+        if(side) axes.set(service.line+'/'+id,byId.get(side.values().next().value));
+      }
     }
   }
   function foundation(s) {
@@ -181,15 +195,15 @@ export function createRailway(stations,services,ground) {
         : prev ? tangent(prev,s) : tangent(s,next);
       // The throat at a junction is shared by both branches.
       if (shared) {
-        const trunk=shared.common;
-        const adjacent=s===trunk[0] ? trunk[1] : s===trunk.at(-1) ? trunk.at(-2) : null;
-        if (adjacent===prev) yaw=tangent(prev,s);
-        if (adjacent===next) yaw=tangent(s,next);
+        const adjacent=axes.get(line+'/'+s.id);
+        if (adjacent && adjacent===prev) yaw=tangent(prev,s);
+        if (adjacent && adjacent===next) yaw=tangent(s,next);
       }
       const base=foundation(s);
       // Seongsu and Sindorim have a branch platform in addition to the
-      // two ring directions. Keep its angled throat below the loop.
-      const branch=line==='2' && !loop && ring.has(s.id);
+      // two ring directions. Munsan has a separate Imjingang shuttle.
+      const branch=(line==='2' && !loop && ring.has(s.id)) ||
+        (line==='경의중앙' && s.name==='문산' && !shared);
       const level=branch ? base.lines.length : max(0,base.lines.indexOf(line));
       const elevated=line==='2' && viaduct.has(s.name);
       const y=elevated ? ground(s.x,s.z)+(s.name==='성수' && !branch ? 23 : 11) : base.y-DECK*level;

@@ -2337,7 +2337,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.
-    railGround: (x,z) => inOv(x,z) ? sampleTri(OV.heights,OV.nx,OV.nz,OV.x0,OV.z0,OV.cell,x,z,OV.cover) : heightAt(x,z),
+    railGround: (x,z) => inOv(x,z) ? sampleTri(OV.heights,OV.nx,OV.nz,OV.x0,OV.z0,OV.cell,x,z,OV.cover) : _kr?.macroHeightAt(x,z) ?? 0,
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },

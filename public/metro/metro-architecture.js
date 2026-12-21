@@ -8,7 +8,9 @@ const defaults={
   '1':'Ae3s','2':'Ad0s','3':'Ab7p','4':'Aa1s','5':'Bb1p',
   '6':'Ab1p','7':'Bd1s','8':'Bd1s','9':'Pa9p',
   '우이신설':'Qd0p','신림':'Qd0p','신분당':'Pa0p','경의중앙':'Pi9p',
-  '수인분당':'Pa0p','경춘':'Oi8s','공항':'Pa9p','GTX-A':'Qa0s'
+  '수인분당':'Pa0p','경춘':'Oi8s','공항':'Pa9p','GTX-A':'Qa0s',
+  '인천1':'Be1p','인천2':'Pb7s','서해':'Aa0s','경강':'Qi8s',
+  '용인':'Oi8p','의정부':'Oi8s','김포골드':'Pf0s','자기부상':'Oi8p'
 };
 
 export function architectureFor(station,line,elevated) {

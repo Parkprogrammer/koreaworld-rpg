@@ -146,8 +146,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     return out.sort((a, b) => a[0] - b[0]).slice(0, n);
   };
   const subway = () => need('sub', async () => {
-    const [s, j] = await Promise.all([G.ensureSubway(), fetch(U('data/subway-stations.json')).then(r => r.json())]);
-    return { list: s.stations.map(t => ({ s: t, name: t.name, x: t.exitX ?? t.x, z: t.exitZ ?? t.z })), lines: j.lines || {}, routes: j.routes || {}, links: j.links || {}, raw: (j.stations || []).map(t => { const [x, z] = toXZ(t.lat, t.lon); return { ...t, x, z }; }), departures:s.departures };
+    const s = await G.ensureSubway();
+    const list = s.stations.map(t => ({ s: t, name: t.name, x: t.exitX ?? t.x, z: t.exitZ ?? t.z }));
+    return { list, lines:s.lines, routes:s.routes, links:s.links, raw:s.stations, departures:s.departures };
   });
   const tp = () => need('tp', async () => {
     const t = parseSTPT(await fetch(assetUrl('data/seoul-transit-points.bin')).then(r => r.arrayBuffer())); if (!t) return null;

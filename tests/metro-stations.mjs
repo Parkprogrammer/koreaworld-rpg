@@ -1,3 +1,4 @@
+import { capitalNetwork } from '../public/metro/capital-network.js';
 import { platformFinishes } from '../public/metro/platform-finishes.js';
 import { architectureFor } from '../public/metro/metro-architecture.js';
 import * as entrances from '../public/metro/metro-entrance.js';
@@ -41,7 +42,7 @@ globalThis.document={body:mkEl(),createElement:name=>{
   return el;
 }};
 let realBoxes=true;
-const metro=make({entrances,THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,segProj,getSh,colGeo,mkCv,mkEl,n3,
+const metro=make({capitalNetwork,entrances,THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,segProj,getSh,colGeo,mkCv,mkEl,n3,
   createMetroWalk:deps=>createMetroWalk({...deps,boxes:specs=>{
     if (realBoxes) return deps.boxes(specs);
     const stub=new THREE.BufferGeometry();
@@ -286,7 +287,7 @@ try {
   let tested=0,rides=0;
   for (let i=0;i<exits.length;i++) {
     if (sample && i!==stations.length && i!==exits.length-1 &&
-        (i>=stations.length || !['시청','경의선신촌','신림','이수','구산'].includes(owners[i].name))) continue;
+        (i>=stations.length || !['시청','경의선신촌','신림','이수','구산','인천시청','판교','동탄','김포공항'].includes(owners[i].name))) continue;
     tested++;
     now=20000;
     enter(i);
@@ -556,7 +557,7 @@ try {
   console.log('[PASS] exit choice, fresh admission, paid lift, seat, island continuity and night service');
   let sites=0;
   for (const s of stations) {
-    if (s.lines.length<2 || sample && !['시청','서울역','왕십리','수서'].includes(s.name)) continue;
+    if (s.lines.length<2 || sample && !['시청','서울역','왕십리','수서','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
     now=20000;
     enter(s._i);
     const t=st.metro;
