@@ -56,6 +56,7 @@
     "test:pc-layers": "node tools/pc/world/test-layers.mjs",
     "test:pc-faces": "node tools/pc/world/test-faces.mjs",
     "test:pc-nearby": "node tools/pc/world/test-nearby.mjs",
+    "test:pc-transport": "node tools/pc/world/test-transport.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
     "test:pc-weather": "node tools/pc/world/test-weather.mjs",
     "test:pc-trees": "node tools/pc/world/test-trees.mjs",

@@ -244,6 +244,19 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("Expected a verified KO-OP pack. Set -KoopSource=<directory>"));
         return 1;
     }
+    const TArray<TSharedPtr<FJsonValue>>* Paints=nullptr;
+    if (World->TryGetArrayField(TEXT("liveries"),Paints) && Paints)
+    {
+        if (Paints->Num()>64) return 2;
+        for (const auto& Row:*Paints)
+        {
+            const auto Part=Row->AsObject();
+            if (!Part || Part->GetStringField(TEXT("material"))!=TEXT("prop") ||
+                !Part->HasTypedField<EJson::Object>(TEXT("maps")) || Part->GetBoolField(TEXT("twoSided"))) return 2;
+            const FString Key=Part->GetStringField(TEXT("surfaceKey"));
+            if (!IsDigest(Key,24) || !BakeMaterial(Source,Part,TEXT("_P")+Key)) return 2;
+        }
+    }
     // A fitted character uses vertex colour plus roughness in the alpha
     // channel. No user data or local models enter cooked content.
     if (World->GetArrayField(TEXT("groups")).ContainsByPredicate([](const auto& Value)

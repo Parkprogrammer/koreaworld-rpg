@@ -40,6 +40,8 @@ For paired local builds use `npm run pc:sync`. Check existing inputs without wri
 
 For storage changes run `npm run pc:coverage -- --check-storage` and inspect `storage` in the report. Classify any new keys, verify a handoff with the original reader and compare rewards on a second open. Keep credentials, device preferences and private research data local. A computed name may need separate inspection.
 
+For train, trolley, cycle or crossing changes, check `npm run test:pc-transport -- --paint --sanitize`. Keep route logic in the game, list new art inputs in `transport-paint.mjs` and verify missing paint, day and night lighting, the reference pivot and a moving part. Use `pc:art` for optional high detail.
+
 For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, save and asset changes. The [Unreal project](apps/unreal/README.md) is the high-end development target. The [Godot preview](tools/pc/README.md) checks the same inputs in an independent client. Both are prototypes.
@@ -163,6 +165,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 게임은 하나이고 렌더러만 다릅니다. 기능, 상호작용과 메뉴의 의미, AI, 물리, 경제, 저장과 에셋 원본을 한 곳에서 관리합니다. 엔진별 구현은 입력 장치와 화면, 그래픽과 음향으로 한정합니다. 웹 변경은 [같은 원본으로 실행](docs/PC-WORLD.md#development)해 확인합니다. `npm run pc:dev -- --web`과 `npm run pc:dev`는 같은 게임을 엽니다. 고급 에셋을 추가할 때는 원본 ID와 게임 판정을 유지합니다. 포팅되지 않은 표시는 원래 화면에 남겨 두고 미완료 항목으로 기록합니다. 배포 웹은 PC 모듈을 호출하거나 PC용 파일을 받지 않습니다.
 
 웹과 PC의 로컬 빌드를 함께 갱신할 때는 `npm run pc:sync`를 사용합니다. `npm run pc:sync -- --check`는 읽기만 합니다. 원본 규칙이나 모델을 고친 뒤 다시 실행하고 내보낸 사본을 따로 고치지 않습니다. 확인 기록은 로컬 파일만 다룹니다. 엔진 렌더링과 기기 간 저장 동기화는 별도로 검증합니다.
+
+열차, 전차, 자전거와 건널목의 표현을 바꾸면 `npm run test:pc-transport -- --paint --sanitize`를 확인합니다. 운행 규칙은 원본 게임에 두고 미술 입력은 `transport-paint.mjs`에 추가합니다. 도색이 없을 때의 표시, 밤낮 조명, 기준축과 움직이는 부품을 검증합니다. 고해상도 교체 모델은 `pc:art`를 사용합니다.
 
 로컬 이어하기는 `pc:local`, `pc:link`, `pc:drive`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check -- --motion`으로 가상 인물만 검사합니다. 임시 비공개 폴더에서 오프라인 충돌을 검사하고 이력이 갈라지면 두 기록을 모두 보존합니다.
 

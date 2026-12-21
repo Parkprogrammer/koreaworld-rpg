@@ -30,7 +30,7 @@ static void Match(Position A,Position B)
 int main(int Argc,char** Argv)
 {
     assert(Argc==2);
-    assert(KoopLayers::Supported(false)==6u && KoopLayers::Supported(true)==7u);
+    assert(KoopLayers::Supported(false)==102u && KoopLayers::Supported(true)==103u);
     const std::string Home=Argv[1];
     KoopLayers::Frame Layers;
     auto Parse=[&](const Bytes& Data){return Layers.Open(Data.data(),Data.size());};
