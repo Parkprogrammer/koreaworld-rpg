@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { cutPaint,streetChannels } from './road-surface.mjs';
 import { buildRegion } from './region.mjs';
 import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
-import { checkSamgakji } from '../../../tests/helpers/samgakji.mjs';
+import { checkSamgakji,checkStationEdges,checkStationCrossings } from '../../../tests/helpers/samgakji.mjs';
 
 const root=new URL('../../../public/',import.meta.url);
 const read=name=>readFileSync(new URL(name,root));
@@ -26,11 +26,17 @@ for (const path of outside) assert.equal(roadAsset(new URL(path,root)).status,40
 assert.equal(roadAsset('data/hd/index.json').status,404);
 const source=await import('../../../public/traffic-ext/hd-roads.js?reference');
 const original=globalThis.fetch,expected=[];
+let station;
 try {
   globalThis.fetch=async path=>{
     assert.ok(path.href.startsWith(new URL('data/',root).href));
     return new Response(readFileSync(path));
   };
+  if (process.argv.includes('--all')) {
+    const west=await source.hdChunk({tx:-2,tz:7});
+    station=west.survey.medians.find(q=>Math.hypot(q[2]+495.78,q[3]-3618.58)<.03);
+    assert.ok(station);
+  }
   for (const [tx,tz] of cells) {
     const meta={tx,tz};
     expected.push({near:await source.hdChunk(meta),mid:await source.paintChunk(meta)});
@@ -148,14 +154,27 @@ function checkJunction(bytes,x,z) {
   }
   let probes=0;
   try {
-    checkSamgakji((east,south)=>{
+    function rayAt(east,south) {
       probes++;
       const ray=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0));
-      return ray.intersectObjects(meshes).map(({object,face:{a}})=>{
+      return ray.intersectObjects(meshes);
+    }
+    function layers(east,south) {
+      return rayAt(east,south).map(({object,face:{a}})=>{
         const at=object.userData.base+56*a;
         return [bytes.readFloatLE(at+32),Math.round(100*bytes.readFloatLE(at+48))];
       });
+    }
+    checkSamgakji(layers);
+    checkStationEdges(station,(east,south)=>{
+      const hit=rayAt(east,south).find(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+      assert.ok(hit,'missing station approach at '+[east,south]);
+      const {object,face,barycoord}=hit;
+      const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
+      return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
+        mask:i=>Math.round(value(i,52)*2**24),code:i=>Math.round((value(i,44)-.125)*2**22)};
     });
+    checkStationCrossings(layers);
   } finally {
     for (const mesh of meshes) {mesh.geometry.dispose();mesh.material.dispose();}
   }
