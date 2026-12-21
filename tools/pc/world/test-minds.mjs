@@ -6,6 +6,7 @@ import { sense,showMinds } from './mind-scene.mjs';
 import { dailyNeeds,sleepPeriod } from '../../../public/npc/daily-life.js';
 import { planAt } from '../../../public/npc/core.js';
 import { storyRole } from '../../../public/npc/npc-story.js';
+import { isMealActivity } from '../../../public/npc/work-day.js';
 import { worldFrame } from './frame.mjs';
 import { faceBlock } from './faces.mjs';
 
@@ -78,7 +79,7 @@ try {
   const plan=[[0,7,'home_rest','private',0,0,'sleep'],[7,10.2,'commute_transit'],[10.2,16,'work_focus']];
   const person=actor.npc;
   person.plan=plan;
-  const cal={planAt,dailyNeeds,sleepPeriod,storyRole};
+  const cal={planAt,dailyNeeds,sleepPeriod,storyRole,isMealActivity};
   const view=sense(5,cal);
   assert.deepEqual(view.people,[{...scene.people[0],cue:'shift'}]);
   const brain=neighbours(config);
@@ -103,8 +104,14 @@ try {
   actor.activity='commute_transit';
   delete person.sim;
   person.age=32;
-  plan[2][2]='lunch_local';
-  assert.equal(sense(5,cal).people[0].cue,'meal');
+  for (const meal of ['breakfast_local','dinner_local','lunch_local']) {
+    plan[2][2]=meal;
+    assert.equal(sense(5,cal).people[0].cue,'meal');
+    globalThis.__game.hour=11;
+    const empty={...cal,dailyNeeds:()=>({ene:.8,soc:.9,fun:1,hun:.01})};
+    assert.equal(sense(5,empty).people[0].cue,undefined);
+    globalThis.__game.hour=10;
+  }
   assert.equal((await brain.sample({...alone,people:[{...alone.people[0],waiting:true}]}))[0].cue,'wait');
   const restored=await brain.sample({...view,time:59});
   assert.equal(restored[0].cue,'fam');

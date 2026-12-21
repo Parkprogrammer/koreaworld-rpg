@@ -28,7 +28,7 @@ async function calendar(page, url) {
   const start = Date.parse('2027-01-04T00:00:00+09:00');
   const dates = [start - 1, ...Array.from({ length: 7 }, (_, i) => start + i * 86400000),
     Date.parse('2026-11-19T09:00:00+09:00')];
-  let off=0,hikes=0,checked=0,asleep=0,awake=0;
+  let off=0,hikes=0,checked=0,asleep=0,awake=0,dinners=0;
   for (const t of dates) {
     await page.clock.setFixedTime(t);
     const expected = await page.evaluate(async root => {
@@ -43,7 +43,8 @@ async function calendar(page, url) {
         const n = structuredClone(raw);
         if (!row.stops) { placeStationGuide(n); attachRoutine(n,routines); }
         n.plan=planForDay(n,rest,key,exam);
-        return [n.uuid,n.plan,[.15,7,13.25,23.95].map(h=>{
+        const meals=n.plan.filter(row=>row[6]==='work_dinner').map(([a,b])=>(a+b)/2);
+        return [n.uuid,n.plan,[.15,7,13.25,23.95,...meals].map(h=>{
           const row=planAt(n,h);
           return [h,!!row && sleepPeriod(n,row,h),dailyNeeds(n,h)];
         })];
@@ -62,6 +63,13 @@ async function calendar(page, url) {
           else awake++;
         }
         checked++;
+        for (const row of n.plan) if (row[6]==='work_dinner') {
+          const view=lifeAt(n,(row[0]+row[1])/2,t);
+          assert.equal(view.activity,row[2]);
+          assert.equal(view.firstHourEstimate,null);
+          assert.deepEqual(view.planTarget,[n.anchors.work.lat,n.anchors.work.lon]);
+          dinners++;
+        }
         if (n.planW.some(r => r[2]==='work_focus') && n.planR?.some(r => r[2]==='work_focus')
             && !n.plan.some(r => r[2]==='work_focus')) {
           off++;
@@ -76,9 +84,9 @@ async function calendar(page, url) {
       }
     }
   }
-  assert.ok(off && hikes && asleep && awake);
+  assert.ok(off && hikes && asleep && awake && dinners);
   console.log('[PASS] Calendar, sleep and needs in two timezones, including KST midnight and exam day',
-    {checked,off,hikes,asleep,awake});
+    {checked,off,hikes,asleep,awake,dinners});
 }
 
 export async function compareShifts(browser, url) {

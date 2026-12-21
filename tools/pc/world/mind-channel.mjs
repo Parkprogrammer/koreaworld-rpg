@@ -4,18 +4,20 @@ import { sense,showMinds } from './mind-scene.mjs';
 import { dailyNeeds,sleepPeriod } from '../../../public/npc/daily-life.js';
 import { planAt } from '../../../public/npc/core.js';
 import { storyRole } from '../../../public/npc/npc-story.js';
+import { isMealActivity } from '../../../public/npc/work-day.js';
 
 // The local browser uses its own copy of the game's modules, including
 // in a packaged web build. Never send a plan or biography to the worker.
 async function attachCalendar() {
   const local=globalThis.__koopDetail?.calendar;
   if (!local || location.protocol!=='http:' || location.hostname!=='127.0.0.1' || window!==window.top) return;
-  const [daily,core,story]=await Promise.all([
-    import('/npc/daily-life.js'),import('/npc/core.js'),import('/npc/npc-story.js')
+  const [daily,core,story,day]=await Promise.all([
+    import('/npc/daily-life.js'),import('/npc/core.js'),import('/npc/npc-story.js'),import('/npc/work-day.js')
   ]);
-  Object.assign(local,{dailyNeeds:daily.dailyNeeds,sleepPeriod:daily.sleepPeriod,planAt:core.planAt,storyRole:story.storyRole});
+  Object.assign(local,{dailyNeeds:daily.dailyNeeds,sleepPeriod:daily.sleepPeriod,
+    planAt:core.planAt,storyRole:story.storyRole,isMealActivity:day.isMealActivity});
 }
-const calendar={dailyNeeds,sleepPeriod,planAt,storyRole};
+const calendar={dailyNeeds,sleepPeriod,planAt,storyRole,isMealActivity};
 
 export function mindChannel(budget,page,model,warning=console.warn) {
   if (!budget?.level) {
