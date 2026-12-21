@@ -95,6 +95,17 @@ export function mk(I, b, h) {
     for (let i = 0; i < m; i++, o += 10) { P.push([dv.getInt32(o, true) / 10, dv.getInt32(o + 4, true) / 10]); Y.push(dv.getInt16(o + 8, true) / 10); }
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
     for (const [x,z] of P) { x0=min(x0,x); z0=min(z0,z); x1=max(x1,x); z1=max(z1,z); }
+    // The nested terrace outlines at the three throne halls are not
+    // road retaining walls. The hall GLB owns the stone steps and base.
+    // Match the surveyed ends too, so nearby garden walls are untouched.
+    if (t===10 && w===2.5 && (
+      // Geunjeongjeon, Junghwajeon. Only whole outlines inside the
+      // matching dais footprint qualify, never the walls of the grounds.
+      x0>=-119 && x1<=-62 && z0>=-1357 && z1<=-1298 ||
+      x0>=-307 && x1<=-259 && z0>=62 && z1<=111 ||
+      m===6 && near(P[0],1123.4,-1420.8) && near(P[5],1189.2,-1426.3) ||
+      m===4 && near(P[0],1140.8,-1421) && near(P[3],1171.7,-1424.5)
+    )) continue;
     items.push({ t,w,P,Y,x0,z0,x1,z1 });
   }
   // 평지 입구의 산악 터널: 입구에서 덮개가 땅에 묻히는 곳까지는 열린 진입로(type 3)가 그린다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리
@@ -424,6 +435,27 @@ export function mk(I, b, h) {
     }
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  const palaceFootprints=new Set([
+    '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
+    '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
+  ]);
+  f.pr=(key,P)=>(key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+    palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa)=>{
+    if(h<18||!norm||ov||giwa)return;
+    // Keep actual footprints, rooflines and explicit facade overrides. Reduce
+    // saturated procedural brick in the office clusters visible over the gates.
+    {
+      const westCourt=cx>-545 && cx<45 && cz>-490 && cz<-105;
+      const gateEast=cx>60 && cx<255 && cz>-1205 && cz<-946;
+      const hospital=cx>1660 && cx<1870 && cz>-1575 && cz<-1250;
+      const shops=cx>-213 && cx<-83 && cz>186 && cz<270;
+      if(westCourt||gateEast||hospital||shops){
+        const tint=glass||gateEast?[.24,.32,.385]:hospital?[.57,.575,.565]:[.47,.455,.42];
+        for(let i=0;i<3;i++)wc[i]=wc[i]*.46+tint[i]*(.46+r*.15);
+      }
+    }
+  };
   return f;
 }
 
