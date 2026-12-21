@@ -102,6 +102,44 @@ Use the commands above from one checkout with Node 22.23.3, `npm ci` and Playwri
 4. Use `pc:sync` separately for release candidates. Select that build explicitly with `pc:local -- --built` or `pc:link -- --built`. Reuse requires matching converter, source, mesh and texture hashes. Each of the 17 reference regions tracks its actual inputs, including missing neighbours and shared edges. Use `pc:sync -- --force` to regenerate all targets.
 5. Run `pc:source:check` for the source game and `pc:world:check` for the archived build. Check engine rendering, controls and performance separately. New high-end art and effects still require authoring.
 
+### 도로와 서울 외곽의 건물
+
+웹과 PC 모두 `src/korea-stream.js`의 `patchChunk`가 전국 자료와 서울 자료를 합친다. 경계는 `src/districts.js`의 실제 행정구역 다각형을 쓴다. 원본 건물 목록을 그대로 두고, 높이와 모든 모서리가 같은 전국 건물만 제외한다. 좌표는 파일을 쓸 때와 같이 청크 중심을 기준으로 10cm 단위로 맞춘다. 높이 추정 여부와 지붕 속성은 원본의 값을 유지한다. 같은 위치라도 높이나 모양이 다른 건물은 남긴다.
+
+- 웹과 PC는 `src/streamer.js`의 `chunkInit`과 `chunkTask`로 같은 워커에 데이터를 보낸다. 지붕 보정값은 원본 버퍼를 키로 찾는다. 전송용 복사본을 만들 때 원본도 전달하고, 서울에서 건물을 보충한 경우에는 보충을 마친 버퍼를 사용한다.
+- `npm run test:pc-borders`로 두 실행 경로의 입력 항목과 건물 경계, 지붕, 발코니 아래 보도를 확인한다. `-- --all`을 붙이면 서울 모든 구역의 입력을 확인한다.
+- `npm run test:pc-streets -- --region --sanitize`로 포장 색, 선의 종류, 횡단보도, 중경 자료와 C++ 정점 판독기를 확인한다. 전체 확인에는 `--all --visit`을 추가한다. 정리된 메시는 지역 파일에 들어간다. 지도 파일에 저장된 표시 자료를 경기 규칙이나 충돌 판정에 쓰지 않는다.
+- PC용 근거리 지도는 웹과 같은 `hdChunk`를 쓰며 인접한 8개 구역의 원본을 같은 순서로 도로 생성기에 전달한다. 중거리에서는 전국 교량 연결 자료만 필요하다. 파일이 없으면 기존 생성기의 표시를 유지한다. 자료를 수정하면 `pc:sync`가 그 원본을 읽었던 지도를 다시 만든다.
+- 불투명 도로 재질에서 점선의 빈 곳을 삼각형으로 채우지 않는다. 횡단보도 줄의 방향과 높은 횡단보도의 양 끝을 유지한다. 차선과 지면의 물기, 눈은 서로 다른 표현이다. 정점에서 표시 정보를 복구한 뒤 픽셀에서 적용한다. 셰이더가 바뀌면 에디터의 재질을 다시 준비하고 교차로와 중앙선, 버스 전용선, 젖은 노면을 직접 확인한다.
+- 교차로 비우기 표시와 삼각형 안전지대는 웹의 원본 6, 7을 PC의 6.25, 7.25로 구별한다. PC의 기존 6, 7은 과속방지턱이다. 원본 셰이더가 거르는 곳은 깊이를 가리지 않도록 실제로 자른다. 삼각지의 차선 폭은 해당 차도를 만든 조각에서 재고, 겹친 면의 순서와 높이는 두 조각을 함께 놓고 확인한다.
+
+### 북부 건물의 제작 원본
+
+PC 지도는 웹 `north/atlas.bin`의 위치, 회전, 높이와 `pyongyang.js`의 원본 해독기를 사용한다. 중심 타일의 세부 파일이 있으면 먼저 사용하고, 주변 타일은 같은 건물의 원거리 형태를 한 번만 싣는다. 메시 색과 UV를 보존한다. 웹에서 그리는 외벽 그림과 야간 조명은 별도의 재질 단계가 필요하다. 위치를 추정한 표시는 원본에 따라 유지한다.
+
+- `node tests/pc-ground-retry.mjs`로 자갈치 토지 피복과 청주 운동장의 오프라인 복구를 확인한다. 원본 로더가 재시도를 허용한 뒤 다음 지도 요청에서만 임시 지형을 다시 만든다. 누락된 파일도 해당 구역의 입력으로 기록하므로 복구한 뒤 전국 검증판을 다시 구우면 변경된 구역을 찾을 수 있다. 이미 열린 화면을 자동으로 교체하지는 않는다.
+
+`npm run test:pc-districts -- --visit --sanitize`로 함흥 중심과 주변 타일의 배치, 입력 목록, 언리얼 좌표 변환을 점검한다. `--all`은 전체 지역의 근거리와 원거리 메시를 원본과 비교한다. `landmarks`는 별도 모델 인스턴스 수다. `districts`는 지역 메시로 포함한 건물 수다.
+
+### Roads and the Seoul boundary
+
+Both clients use `patchChunk` in `src/korea-stream.js` with the game's district polygons. Preserve the Seoul prefix, including estimated heights and roof flags. Reject a regional duplicate only when its height and entire ring match at the encoder's 10 cm resolution relative to the cell centre. A different height or outline stays.
+
+- Both clients use `chunkInit` and `chunkTask` from `src/streamer.js` to call the same worker. Roof corrections use the original buffer as a weak key. Pass that source alongside a transfer copy. For Seoul additions, the patched buffer is the source.
+- Run `npm run test:pc-borders` for the shared inputs, boundary, roof and pavement below a balcony. Add `-- --all` for every Seoul chunk.
+- Run `npm run test:pc-streets -- --region --sanitize` for markings, surfaces, distance selection and the native reader. Add `--all --visit` for multiple sites, neighbours and input tracking. Render geometry never drives collision or traffic rules.
+- Send the original eight neighbours in streamer order, plus `hdChunk`, to the normal near worker. Mid-distance regional bridges use `paintChunk` without near survey detail. Retain normal generated surfaces in the absence of a pack. Rebuild affected regions with `pc:sync`.
+- Cut actual dash gaps into opaque road geometry. Carry diagonal phases and raised pad lengths separately. For carriageways with a tag of 10 or higher, KWM1 opaque green stores the 18-bit style as `0.125 + style / 2^22`. Alpha stores the 24-bit paint field divided by `2^24`. Old roads have alpha 1. Restore neutral asphalt and pass four exact integers of at most 11 bits in UV2 and UV3. Decode the fields at vertices before interpolating line styles, junction clearance and suppression. Rebuild editor materials after a shader change. Inspect junctions, centre lines, bus lanes and wet asphalt on the target hardware.
+- Native 6 and 7 already identify raised crossings. Web 6 and 7 use 6.25 and 7.25 for keep-clear outlines and yellow traffic islands. Cut away discarded strips before writing depth. At Samgakji check widths in the owning road chunk and verify the final height and order with both chunks present.
+
+### Northern district geometry
+
+PC regions use the web atlas placement, rotation and height, and its `pyongyang.js` decoder. Use the central tile's detail when available and one silhouette per neighbouring site. Preserve estimated placements, vertex colours and UVs. Procedural facade art and night illumination need an additional material pass.
+
+- Run `node tests/pc-ground-retry.mjs` for offline recovery of land cover at Jagalchi and school grounds in Cheongju. The next map request after the source loader allows a retry replaces temporary terrain. Missing local files are atlas inputs too. Rebuild the atlas after restoring them. This does not refresh a view that is already open.
+
+Use `npm run test:pc-districts -- --visit --sanitize` to check Hamhung, adjacent tiles, dependency capture and Unreal coordinates. Add `--all` to compare both detail levels for each site. The build reports separate model instances under `landmarks`, and sites baked into regional geometry under `districts`.
+
 ## Sync
 
 ### 같은 원본을 쓰는 방법
@@ -264,6 +302,37 @@ npm run test:pc-detail
 node tools/pc/world/test-city.mjs --profile ultra --place busan
 node tools/pc/world/test-city.mjs --profile full --all
 ```
+
+## Scenery
+
+### 멀리 보이는 지형과 도시
+
+언리얼 개발판의 `pc:link`와 `pc:drive`는 실행 중인 게임의 위치와 시선 방향으로 다음 구역의 우선순위를 정한다. `pc:dev`도 이 경로를 사용한다. `--radius`는 가장 가까운 단계의 반경이다. 기본값은 1 km이다. 한 구역은 1 km 정사각형이며 아래 반경은 동서와 남북에 각각 적용한다. 중심 구역은 항상 포함한다.
+
+| 설정 / Profile | 지형 개요 / Relief | 건물과 도로 / District | 상세 거리 / Streets |
+|---|---:|---:|---:|
+| shared | 꺼짐 / off | 꺼짐 / off | --radius |
+| mini | 4 km | 2 km | --radius |
+| full | 8 km | 3 km | --radius |
+| ultra | 12 km | 5 km | --radius |
+
+- 먼 산은 서울 100 m 지형과 전국 개요를 읽는다. 서울의 원경 건물은 웹과 같은 위치, 방향, 크기, 색을 쓴다. 큰 랜드마크는 설치된 팩에서 찾는다. 서울 밖의 일반 건물은 중간 단계를 불러올 때 나타난다. 원경 지형과 창문 배치는 추정이다.
+- 중간 단계는 웹의 `chunk-worker.js`에 같은 지형, 도로, 건물 데이터를 건넨다. 지형 경계와 수변 삼각형을 보호하고 수면과 수심 채널을 보존한다. 전체 지형과 개요의 해상도가 다르므로 단계 변경 시 산의 윤곽이 달라질 수 있다.
+- 이웃이 고해상도로 바뀌면 `KoopEdges.h`가 맞닿은 개요 지형에만 세밀한 경계점을 추가한다. 모서리를 공유하는 최대 네 구역은 같은 꼭짓점을 쓴다. 이웃을 비우면 보관한 원본에서 다시 만든다. 물, 도로와 건물에는 이 보정을 적용하지 않는다.
+- `npm run test:pc-scenery -- --sweep --sanitize`는 산지, 해안과 도심 30곳에서 이웃 여덟 방향의 256가지 조합을 확인한다. 접합 후 높이, 삼각형의 방향과 면적, 해제 후 원본 복원을 검사한다. 측정 범위는 실제로 검사한 경계에 한한다.
+- `Vista`, `District`, `Regions`는 매 실행의 임시 폴더다. 완성된 상위 단계가 하위 단계를 대체한다. 새 세션에 이전 파일을 복사하지 않는다. 이 자료는 렌더링 전용이다. 게임의 이동 가능 영역이나 충돌, NPC와 생활 기록은 원래 게임이 결정한다.
+- `npm run test:pc-scenery -- --country`로 여섯 지점과 서울에서 제주로의 전환을 검사한다. C++ 판독기와 원본을 확인하는 검사다. 언리얼 편집기에서 실내 출입, 비행, 실제 화면과 프레임 시간도 따로 검토한다.
+
+### Distant terrain and districts
+
+In Unreal Development sessions, `pc:link` and `pc:drive` prioritise streaming by the player's location and view direction. `pc:dev` uses these paths too. The table above gives square radii on each axis in 1 km tiles. The centre is always included. `--radius` sets the street radius and defaults to 1 km.
+
+- Start with the 100 m Seoul relief and national overview. Use the web skyline's transforms and colours in Seoul. Large landmarks come from installed models. Outside Seoul, ordinary buildings arrive with the district pass. Distant terrain and window layouts are estimates.
+- The middle pass uses the original `chunk-worker.js`, buildings, roads and ground. Keep boundary and shoreline vertices, the water surface and depth channels. Silhouettes may shift when switching from coarse relief to the measured grid.
+- When a neighbour streams in at higher resolution, `KoopEdges.h` adds the matching edge samples to the adjacent relief only. Up to four tiles agree on each corner. Rebuild from the original grid on eviction. Water, roads and buildings keep their own meshes.
+- Run `npm run test:pc-scenery -- --sweep --sanitize` to check 256 neighbourhoods at each of 30 coastal, mountain and city sites. Check the shared heights, winding, nonzero area and restoration after eviction. Results cover only the sampled boundaries.
+- Each session owns temporary `Vista`, `District` and `Regions` folders. A complete higher tier replaces the earlier mesh. Never copy these caches across sessions. The game owns travel limits, collision, residents and life records. These meshes are visual only.
+- Run `npm run test:pc-scenery -- --country` for six sites and a transfer from Seoul to Jeju. This checks the data and C++ reader. Review interiors, flight, image quality and frame time separately in Unreal.
 
 ## Commands
 

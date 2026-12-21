@@ -2,9 +2,9 @@
 // headless clients must provide the same exclusions, data tables, bridges,
 // road segments and palette. Call only in an isolated Node worker/process.
 import { existsSync, readFileSync } from './build-inputs.mjs';
-import { haloRoadSegs } from '../../../src/streamer.js';
+import { chunkInit } from '../../../src/streamer.js';
 import { getWorkerBridges } from '../../../src/han-geo.js';
-import { ROOF_PALETTE, decodeTerrainOverview } from '../../../src/chunk-format.js';
+import { decodeTerrainOverview } from '../../../src/chunk-format.js';
 import { WORKER_TABLES } from '../../../src/worker-tables.js';
 import { loadWorkerData } from '../../../src/worker-init-data.js';
 import { decodeEraTable } from '../../../src/building-era.js';
@@ -20,7 +20,7 @@ export async function localWorker(manifest) {
   // ES modules execute just once. After a trip closes, reattach the handler
   // to this session's fresh message sink and reinitialise the worker data.
   if (!dispatch) {
-    await import(worker.href);
+    await import('../../../src/chunk-worker.js');
     dispatch=self.onmessage;
   }
   self.onmessage=dispatch;
@@ -47,10 +47,7 @@ export async function localWorker(manifest) {
   const era = 'data/bldg-era.bin';
   const bldgEra = existsSync(new URL(era,root)) ? decodeEraTable(read(era)) : null;
   if (!props.treeClear.length || !props.structs) throw Error('Incomplete city reference data');
-  await send({ type: 'init', grid: manifest.grid, overview: decodeTerrainOverview(read(manifest.terrain.overview)),
-    hanBridges: getWorkerBridges(), roofPalette: ROOF_PALETTE, tables: props.tables ?? WORKER_TABLES,
-    haloRoads: haloRoadSegs(manifest.mapRoads), structs: props.structs, treeClear: props.treeClear,
-    bldgColors: props.bldgColors, bldgEra,
-    sm: new URL('structs/road-structs.js', root).href }, 'ready');
+  await send(chunkInit(manifest,root,decodeTerrainOverview(read(manifest.terrain.overview)),
+    getWorkerBridges(),{...props,tables:props.tables??WORKER_TABLES,bldgEra}), 'ready');
   return send;
 }

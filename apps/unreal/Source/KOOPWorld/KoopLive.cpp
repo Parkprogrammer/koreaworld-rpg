@@ -1,6 +1,18 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
+#include "KoopScenery.h"
+#include "KoopEdges.h"
+#include "KoopSurfaces.h"
 #include "KoopDress.h"
+#include "KoopCrowdLayer.h"
+#include "KoopWeatherLayer.h"
+#include "KoopTransportLayer.h"
+#include "KoopActivityLayer.h"
+#include "KoopDistrictView.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "KoopTrees.h"
+#include "KoopRoad.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -56,7 +68,8 @@ struct FPartMotion
     bool bTail = false;
     bool bShoulder = false;
     bool bJet = false;
-    TWeakObjectPtr<UMaterialInstanceDynamic> Light;
+    TWeakObjectPtr<UMaterialInstanceDynamic> Light,ServiceLight;
+    KoopLive::Position Lens{};
     FTransform Local(float Steer, float Spin) const
     {
         const auto R = KoopLive::Wheel(bSteer ? Steer : 0.,bSpin ? Spin : 0.);
@@ -79,29 +92,45 @@ struct FPartMotion
     }
 };
 using FTileData = TPair<KoopLive::Surface, FProcMeshSection>;
-const TCHAR* const LiveSurfaces[] = { TEXT("terrain"), TEXT("water"), TEXT("road"), TEXT("wall"),
-    TEXT("glass"), TEXT("shop"), TEXT("det"), TEXT("prop") };
-static_assert(UE_ARRAY_COUNT(LiveSurfaces) == int32(KoopLive::Surface::Count));
 
 FVector LivePoint(const KoopLive::Position& P) { return FVector(P.X, P.Y, P.Z); }
 FVector FrameOffset(FIntPoint Key, FIntPoint Centre)
 {
     return FVector((double(Centre.Y)-Key.Y)*100000., (double(Key.X)-Centre.X)*100000., 0);
 }
-FString RegionName(const FString& Root, FIntPoint Key)
+const TCHAR* RegionFolder(int32 Level)
 {
-    return FPaths::Combine(Root, TEXT("Regions"), FString::Printf(TEXT("%d_%d"), Key.X, Key.Y));
+    return Level==KoopScenery::Streets ? TEXT("Regions") :
+        Level==KoopScenery::District ? TEXT("District") : TEXT("Vista");
+}
+using FGround = TSharedPtr<KoopEdges::Grid,ESPMode::ThreadSafe>;
+void BuildVertex(FProcMeshSection& Section,int32 I,const KoopGeometry::Vertex& Source)
+{
+    FProcMeshVertex& V = Section.ProcVertexBuffer[I];
+    V.Position = FVector(Source.P[0], Source.P[1], Source.P[2]);
+    V.Normal = FVector(Source.N[0], Source.N[1], Source.N[2]).GetSafeNormal();
+    if (V.Normal.IsNearlyZero()) V.Normal = FVector::UpVector;
+    FVector Tangent, Bitangent;
+    V.Normal.FindBestAxisVectors(Tangent, Bitangent);
+    V.Tangent = FProcMeshTangent(Tangent, false);
+    V.UV0 = FVector2D(Source.UV[0], Source.UV[1]);
+    V.UV1 = FVector2D(Source.Tags[0], Source.Tags[1]);
+    V.Color = FLinearColor(Source.Colour[0],Source.Colour[1],Source.Colour[2],Source.Colour[3]).ToFColor(false);
+    Section.SectionLocalBox += V.Position;
 }
 struct FPendingRegion
 {
+    FGround Ground;
+    int32 Level = KoopScenery::Streets;
     FIntPoint Key;
     TArray<FTileData> Data;
     FString Decorations;
+    TArray<FTransform> Trees;
 };
 using FIncoming = TSharedPtr<FPendingRegion, ESPMode::ThreadSafe>;
 
 // Only POD geometry here. Create and register UObjects on the game thread.
-FIncoming ReadRegion(const FString& Base, FIntPoint Key)
+FIncoming ReadRegion(const FString& Base, FIntPoint Key,int32 Layer=0)
 {
     TArray<uint8> Data;
     KoopLive::Tile Record;
@@ -111,8 +140,31 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
     Result->Key = Key;
     if (FPaths::FileExists(Base + TEXT(".json")))
         FFileHelper::LoadFileToString(Result->Decorations, *(Base + TEXT(".json")));
+    if (Layer==KoopScenery::District)
+    {
+        const FString File=Base+TEXT(".ktf");
+        const int64 Size=IFileManager::Get().FileSize(*File);
+        TArray<uint8> Bytes;
+        KoopTrees::View Forest;
+        if (Size>=16 && Size<=KoopTrees::View::Budget && FFileHelper::LoadFileToArray(Bytes,*File) &&
+            Forest.Open(Bytes.GetData(),Bytes.Num(),Key.X,Key.Y))
+        {
+            Result->Trees.Reserve(Forest.Count);
+            for (uint32 I=0;I<Forest.Count;++I)
+            {
+                const auto Tree=Forest.At(I);
+                Result->Trees.Emplace(FRotator(0,Tree.Yaw,0),FVector(Tree.Root.X,Tree.Root.Y,Tree.Root.Z),
+                    FVector(Tree.Scale));
+            }
+        }
+    }
     Record.Each([&](KoopLive::Surface Type, const KoopGeometry::View& Mesh)
     {
+        if (Layer && Result->Data.IsEmpty() && Type==KoopLive::Surface::Terrain)
+        {
+            auto Grid=MakeShared<KoopEdges::Grid,ESPMode::ThreadSafe>();
+            if (Grid->Read(Mesh,Layer!=KoopScenery::Vista)) Result->Ground=Grid;
+        }
         auto& Pair = Result->Data.Emplace_GetRef(Type, FProcMeshSection{});
         FProcMeshSection& Section = Pair.Value;
         Section.bEnableCollision = false;
@@ -121,26 +173,78 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
         Section.ProcIndexBuffer.SetNumUninitialized(Mesh.Indices);
         for (uint32 I = 0; I < Mesh.Vertices; ++I)
         {
-            const auto Source = Mesh.At(I);
-            FProcMeshVertex& V = Section.ProcVertexBuffer[I];
-            V.Position = FVector(Source.P[0], Source.P[1], Source.P[2]);
-            V.Normal = FVector(Source.N[0], Source.N[1], Source.N[2]).GetSafeNormal();
-            if (V.Normal.IsNearlyZero()) V.Normal = FVector::UpVector;
-            FVector Tangent, Bitangent;
-            V.Normal.FindBestAxisVectors(Tangent, Bitangent);
-            V.Tangent = FProcMeshTangent(Tangent, false);
-            V.UV0 = FVector2D(Source.UV[0], Source.UV[1]);
-            V.UV1 = FVector2D(Source.Tags[0], Source.Tags[1]);
-            V.Color = FLinearColor(Source.Colour[0],Source.Colour[1],Source.Colour[2],Source.Colour[3]).ToFColor(false);
-            Section.SectionLocalBox += V.Position;
+            const auto Source=Mesh.At(I);
+            BuildVertex(Section,I,Source);
+            if (Type==KoopLive::Surface::Road)
+            {
+                FProcMeshVertex& V=Section.ProcVertexBuffer[I];
+                const KoopRoad::Survey Lane(Source);
+                V.Color = FLinearColor(Lane.R,Lane.G,Lane.B,1.f).ToFColor(false);
+                V.UV2 = FVector2D(Lane.LineX,Lane.LineY);
+                V.UV3 = FVector2D(Lane.MarkX,Lane.MarkY);
+            }
         }
         for (uint32 I = 0; I < Mesh.Indices; ++I) Section.ProcIndexBuffer[I] = Mesh.Index(I);
     });
     return Result;
 }
 
+using FSceneryBatch = TArray<FIncoming>;
+struct FCandidate
+{
+    FIntPoint Key;
+    int32 Level;
+    int64 Score;
+};
+
+FSceneryBatch FindRegions(const FString& Root,FIntPoint Centre,KoopScenery::Range Range,
+                          const TMap<FIntPoint,int32>& Resident)
+{
+    // Snapshot only. File discovery, validation and vertex conversion
+    // happen off the game thread. No UObject access on this path.
+    TArray<FCandidate> Requests;
+    TSet<FIntPoint> Picked;
+    for (int32 Level=KoopScenery::Streets; Level>=KoopScenery::Vista; --Level)
+    {
+        if (!Range.Wants(Centre.X,Centre.Y,Centre.X,Centre.Y,Level)) continue;
+        TArray<FString> Files;
+        IFileManager::Get().FindFiles(Files,*FPaths::Combine(Root,RegionFolder(Level),TEXT("*.kwr")),true,false);
+        for (const auto& File : Files)
+        {
+            FString East,South;
+            FIntPoint Key;
+            if (!FPaths::GetBaseFilename(File).Split(TEXT("_"),&East,&South) ||
+                !LexTryParseString(Key.X,*East) || !LexTryParseString(Key.Y,*South) ||
+                Picked.Contains(Key) ||
+                !Range.Offer(Centre.X,Centre.Y,Key.X,Key.Y,Level,Resident.FindRef(Key))) continue;
+            Picked.Add(Key);
+            Requests.Add(FCandidate{Key,Level,KoopScenery::Range::Rank(Centre.X,Centre.Y,Key.X,Key.Y,Level)});
+        }
+    }
+    Requests.Sort([](const FCandidate& A,const FCandidate& B){ return A.Score<B.Score; });
+    FSceneryBatch Result;
+    int64 Decoded=0;
+    for (const FCandidate& Job : Requests)
+    {
+        const FString Path=FPaths::Combine(Root,RegionFolder(Job.Level),
+            FString::Printf(TEXT("%d_%d"),Job.Key.X,Job.Key.Y));
+        auto Payload=ReadRegion(Path,Job.Key,Range.Horizon ? Job.Level : 0);
+        if (!Payload.IsValid()) continue;
+        Payload->Level=Job.Level;
+        Decoded+=Payload->Trees.GetAllocatedSize();
+        for (const auto& Pair : Payload->Data)
+            Decoded+=Pair.Value.ProcVertexBuffer.GetAllocatedSize()+Pair.Value.ProcIndexBuffer.GetAllocatedSize();
+        Result.Add(MoveTemp(Payload));
+        if (Job.Level==KoopScenery::Streets || Result.Num()>=16 || Decoded>=12*1024*1024) break;
+    }
+    return Result;
+}
+
 struct FLoadedRegion
 {
+    FGround Ground;
+    bool bRefined=false;
+    int32 Level = KoopScenery::Empty;
     TArray<FStreetHead> Streets;
     TWeakObjectPtr<UProceduralMeshComponent> Mesh;
     TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Props;
@@ -173,10 +277,81 @@ using namespace KoopLiveInternal;
 struct FKoopLiveView
 {
     KoopFitting::FDisplay Outfit;
+    KoopCrowd::FView Crowd;
     FString Folder;
     FIntPoint Centre = FIntPoint::ZeroValue;
     TMap<FIntPoint,FLoadedRegion> Loaded;
     TMap<FString,FJsonLink> Catalog;
+    TMap<FString,FString> TransportArt;
+    struct FServicePaint
+    {
+        uint32 Kind=0;
+        FSoftObjectPath Path;
+        TSharedPtr<FStreamableHandle> Load;
+        TWeakObjectPtr<UMaterialInstanceDynamic> Dynamic;
+        FVector Last=FVector(-1,-1,-1);
+    };
+    TMap<uint32,FServicePaint> VehiclePaint;
+    void ReadPaint(const FJsonLink& Manifest)
+    {
+        auto& Rail=VehiclePaint.Add(1u);
+        Rail.Kind=1;
+        const FString Car=TEXT("M_V4_rail_Front")+KoopSurfaces::Suffix();
+        Rail.Path=FSoftObjectPath(TEXT("/Game/KOOP/Generated/V4/")+Car+TEXT(".")+Car);
+        const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;
+        if (!Manifest->TryGetArrayField(TEXT("liveries"),Rows) || !Rows || Rows->Num()>64) return;
+        for (const auto& Value:*Rows)
+        {
+            const auto Part=Value->AsObject();
+            if (!Part) continue;
+            const int32 Id=Part->GetIntegerField(TEXT("id"));
+            const int32 Kind=Part->GetIntegerField(TEXT("kind"));
+            const FString Key=Part->GetStringField(TEXT("surfaceKey"));
+            if (Id<1 || Kind<2 || Kind>4 || Key.Len()!=24 || VehiclePaint.Contains(Id)) continue;
+            bool bValid=true;
+            for (const TCHAR C:Key) if (!FChar::IsHexDigit(C)) bValid=false;
+            if (!bValid) continue;
+            const FString Name=TEXT("M_V4_prop_Front_P")+Key;
+            auto& Item=VehiclePaint.Add(Id);
+            Item.Kind=Kind;
+            Item.Path=FSoftObjectPath(TEXT("/Game/KOOP/Generated/V4/")+Name+TEXT(".")+Name);
+        }
+    }
+    UMaterialInterface* PaintVehicle(AKoopController* Owner,const KoopTransport::Paint& Info,uint32 Kind)
+    {
+        auto* Style=VehiclePaint.Find(Info.Id);
+        if (!Style || Style->Kind!=Kind) return nullptr;
+        if (!Style->Load)
+            Style->Load=UAssetManager::GetStreamableManager().RequestAsyncLoad(Style->Path);
+        if (!Style->Load || !Style->Load->HasLoadCompleted()) return nullptr;
+        if (!Style->Dynamic.IsValid())
+        {
+            auto* Parent=Cast<UMaterialInterface>(Style->Load->GetLoadedAsset());
+            if (!Parent) return nullptr;
+            auto* Dynamic=UMaterialInstanceDynamic::Create(Parent,Owner);
+            if (!Dynamic) return nullptr;
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceRoughness"),Kind==1 ? .55f : .42f);
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceMetal"),Kind==1 ? .15f : .12f);
+            // The original lamp already includes today's sun and time.
+            Dynamic->SetScalarParameterValue(TEXT("Night"),1.f);
+            Style->Dynamic=Dynamic;
+            Style->Last=FVector(-1,-1,-1);
+        }
+        const FVector Glow(Info.Glow.X,Info.Glow.Y,Info.Glow.Z);
+        if (Glow!=Style->Last)
+        {
+            if (Kind==1) Style->Dynamic->SetScalarParameterValue(TEXT("Night"),Info.Glow.X);
+            else
+            {
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensR"),Info.Glow.X);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensG"),Info.Glow.Y);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensB"),Info.Glow.Z);
+            }
+            Style->Last=Glow;
+        }
+        return Style->Dynamic.Get();
+    }
+    TSet<FString> UnavailableArt;
     TMap<FString,TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>> Actors;
     TMap<FString,TArray<FPartMotion>> Motions;
     TMap<int32,TWeakObjectPtr<UMaterialInstanceDynamic>> Materials;
@@ -187,17 +362,41 @@ struct FKoopLiveView
     TArray<TWeakObjectPtr<USpotLightComponent>> CarPool;
     double StreetAt = 0;
     TWeakObjectPtr<UProceduralMeshComponent> Room;
+    KoopTransport::FView Transport;
+    KoopActivity::FView Activities;
+    KoopDistrict::FView Districts;
     TFuture<FIncoming> Furniture;
     uint32 RoomSerial = 0;
-    float Night = 0, Wet = 0, Snow = 0;
+    float Night = 0, Wet = 0, Snow = 0, RainRate = 0;
+    float WindowRates[4]={.36f,0.f,.36f,.36f};
+    KoopWeather::FShower Shower;
     bool bInspect = false, bInside = false, bBaseOnly = false;
-    TFuture<FIncoming> Reading;
+    TFuture<FSceneryBatch> Reading;
+    FSceneryBatch BatchReady;
+    int32 NextRegion = 0;
+    KoopScenery::Range Range;
+    TWeakObjectPtr<UProceduralMeshComponent> Staging;
     FIncoming Upload;
-    int32 Section = 0, Radius = 1;
+    int32 Section = 0;
     uint32 LookX = 0, LookY = 0;
     float FractionX = 0, FractionY = 0;
     uint32 Session = 0, Sequence = 0, Last = 0, Mask = 0;
     double ScanAt = 0, KeyAt = 0, Seen = 0;
+
+    void InviteLayers()
+    {
+        if (bBaseOnly) return;
+        Crowd.Attach(Folder,Session);
+        const uint32 Features=KoopLayers::Supported(Crowd.Ready,Crowd.HasFaces);
+        TArray<uint8> Ack;
+        Ack.Append(reinterpret_cast<const uint8*>("KXA1"),4);
+        Ack.Append(reinterpret_cast<const uint8*>(&Session),4);
+        Ack.Append(reinterpret_cast<const uint8*>(&Features),4);
+        const FString Out=FPaths::Combine(Folder,TEXT("Features.kxl"));
+        const FString Temp=Out+TEXT(".partial");
+        if (!FFileHelper::SaveArrayToFile(Ack,*Temp) || !IFileManager::Get().Move(*Out,*Temp,true))
+            UE_LOG(LogTemp,Warning,TEXT("KOOP_LINK no layer acknowledgement, keeping base view"));
+    }
 
     void ClearRoom()
     {
@@ -211,6 +410,13 @@ struct FKoopLiveView
     void Remove()
     {
         Outfit.Clear();
+        Crowd.Clear();
+        Transport.Clear();
+        Activities.Clear();
+        VehiclePaint.Empty();
+        Districts.Reset();
+        UnavailableArt.Empty();
+        Shower.Clear();
         ClearRoom();
         for (auto& Spot : StreetPool) if (Spot.IsValid()) Spot->DestroyComponent();
         StreetPool.Empty();
@@ -225,8 +431,10 @@ struct FKoopLiveView
         Motions.Empty();
         Materials.Empty();
         Lamps.Empty();
-        Reading = TFuture<FIncoming>();
-        Upload.Reset();
+        Reading = TFuture<FSceneryBatch>();
+        CancelUpload();
+        BatchReady.Reset();
+        NextRegion = 0;
         ScanAt = 0;
         bInside = false;
     }
@@ -262,42 +470,113 @@ struct FKoopLiveView
         auto& Weak = Materials.FindOrAdd(Id);
         if (!Weak.IsValid())
         {
-            const FString Name = FString::Printf(TEXT("M_V4_%s_Front"), LiveSurfaces[Id]);
-            const FString Path = TEXT("/Game/KOOP/Generated/V4/") + Name + TEXT(".") + Name;
-            auto* Base = LoadObject<UMaterialInterface>(nullptr,*Path);
+            const bool bFacade=Kind==KoopLive::Surface::Wall || Kind==KoopLive::Surface::Glass ||
+                Kind==KoopLive::Surface::Shop;
+            const FString Legacy=FString::Printf(TEXT("M_V4_%s_Front"),KoopSurfaces::Name(Kind));
+            auto Load=[](const FString& Name)
+            {
+                const FString Path=TEXT("/Game/KOOP/Generated/V4/")+Name+TEXT(".")+Name;
+                return LoadObject<UMaterialInterface>(nullptr,*Path,nullptr,LOAD_NoWarn);
+            };
+            auto* Base=Id < int32(UE_ARRAY_COUNT(KoopSurfaces::Styles)) ?
+                Load(Legacy+KoopSurfaces::Suffix()) : nullptr;
+            // Older development bakes are still useful for inspection.
+            if (!Base && bFacade) Base=Load(Legacy+TEXT("_F1"));
+            if (!Base) Base=Load(Legacy);
             if (Base)
             {
                 Weak = UMaterialInstanceDynamic::Create(Base,Owner);
-                if (Weak.IsValid()) ApplyWeather(Weak.Get());
+                if (Weak.IsValid())
+                {
+                    ApplyWeather(Weak.Get());
+                    if (bFacade) ApplyWindows(Weak.Get());
+                }
             }
         }
         return Weak.Get();
+    }
+    void ApplyWindows(UMaterialInstanceDynamic* Mat) const
+    {
+        Mat->SetScalarParameterValue(TEXT("HomeBase"),WindowRates[0]);
+        Mat->SetScalarParameterValue(TEXT("HomeSpread"),WindowRates[1]);
+        Mat->SetScalarParameterValue(TEXT("OfficeRate"),WindowRates[2]);
+        Mat->SetScalarParameterValue(TEXT("RetailRate"),WindowRates[3]);
+    }
+    void Windows(const KoopLayers::Frame& Layers)
+    {
+        FMemory::Memcpy(Districts.Levels,Layers.Districts,sizeof(Districts.Levels));
+        if (!FMemory::Memcmp(WindowRates,Layers.Rates,sizeof(WindowRates))) return;
+        FMemory::Memcpy(WindowRates,Layers.Rates,sizeof(WindowRates));
+        for (const auto Kind : {KoopLive::Surface::Wall,KoopLive::Surface::Glass,KoopLive::Surface::Shop})
+            if (auto* Material=Materials.Find(int32(Kind)))
+                if (auto* Mat=Material->Get()) ApplyWindows(Mat);
     }
     void ApplyWeather(UMaterialInstanceDynamic* Mat) const
     {
         Mat->SetScalarParameterValue(TEXT("Night"),Night);
         Mat->SetScalarParameterValue(TEXT("Wetness"),Wet);
         Mat->SetScalarParameterValue(TEXT("SnowCover"),Snow);
+        Mat->SetScalarParameterValue(TEXT("RainRate"),RainRate);
     }
-    void Weather(float InNight, float InWet, float InSnow)
+    void Weather(float InNight, float InWet, float InSnow, float InRate)
     {
         if (FMath::IsNearlyEqual(Night,InNight) && FMath::IsNearlyEqual(Wet,InWet) &&
-            FMath::IsNearlyEqual(Snow,InSnow)) return;
+            FMath::IsNearlyEqual(Snow,InSnow) && FMath::IsNearlyEqual(RainRate,InRate)) return;
         const bool bNightChanged = !FMath::IsNearlyEqual(Night,InNight);
         Night = InNight;
         Wet = InWet;
         Snow = InSnow;
+        RainRate = InRate;
         for (auto& Pair : Materials) if (Pair.Value.IsValid()) ApplyWeather(Pair.Value.Get());
         for (int32 I = Lamps.Num()-1; I >= 0; --I)
             if (!Lamps[I].IsValid()) Lamps.RemoveAtSwap(I);
             else if (bNightChanged) Lamps[I]->SetScalarParameterValue(TEXT("Night"),Night);
     }
-    bool Near(FIntPoint P) const
+    void Relief(FIntPoint Key)
     {
-        return FMath::Abs(int64(P.X)-Centre.X) <= Radius && FMath::Abs(int64(P.Y)-Centre.Y) <= Radius;
+        auto* Tile=Loaded.Find(Key);
+        if (!Tile || !Tile->Ground.IsValid() || Tile->Ground->Fine || !Tile->Mesh.IsValid()) return;
+        KoopEdges::Around Ring{};
+        bool bAdjacent=false;
+        for (int32 J=-1;J<=1;++J) for (int32 I=-1;I<=1;++I)
+        {
+            const auto* Next=Loaded.Find(FIntPoint(Key.X+I,Key.Y+J));
+            if (Next && Next->Ground.IsValid() && Next->Ground->Fine)
+            {
+                Ring[(J+1)*3+I+1]=Next->Ground.Get();
+                bAdjacent=true;
+            }
+        }
+        // Always start at the original elevations. Unloading the last
+        // detailed neighbour must also undo the previous join, exactly.
+        if (!bAdjacent && !Tile->bRefined) return;
+        KoopEdges::Surface Rebuilt;
+        if (!Rebuilt.Build(*Tile->Ground,Ring)) return;
+        FProcMeshSection SectionData;
+        SectionData.bEnableCollision=false;
+        SectionData.bSectionVisible=true;
+        SectionData.ProcVertexBuffer.SetNum(int32(Rebuilt.Points.size()));
+        for (int32 I=0;I<SectionData.ProcVertexBuffer.Num();++I)
+            BuildVertex(SectionData,I,Rebuilt.Points[I]);
+        SectionData.ProcIndexBuffer.Append(Rebuilt.Indices.data(),int32(Rebuilt.Indices.size()));
+        Tile->Mesh->SetProcMeshSection(0,SectionData);
+        Tile->bRefined=bAdjacent;
     }
+    void JoinNeighbours(FIntPoint Key)
+    {
+        if (!Range.Horizon) return;
+        for (int32 J=-1;J<=1;++J) for (int32 I=-1;I<=1;++I)
+            if (I || J) Relief(FIntPoint(Key.X+I,Key.Y+J));
+    }
+    void CancelUpload()
+    {
+        if (Staging.IsValid()) Staging->DestroyComponent();
+        Staging.Reset();
+        Upload.Reset();
+    }
+    void AttachTrees(AKoopController* Owner,FLoadedRegion& Destination,const TArray<FTransform>& Transforms,FVector Offset);
     void AttachProps(AKoopController* Owner, FLoadedRegion& Destination, const FString& Text, FVector Offset);
-    void Animate(AKoopController* Owner, const KoopLive::Packet& Packet);
+    void Animate(AKoopController* Owner, const KoopLayers::Frame& Layers);
     void Interior(AKoopController* Owner, const KoopLive::Packet& Packet)
     {
         const auto& State = Packet.Room;
@@ -419,65 +698,82 @@ struct FKoopLiveView
         }
         if (Reading.IsValid() && Reading.IsReady())
         {
-            Upload = Reading.Get();
-            Reading = TFuture<FIncoming>();
-            Section = 0;
+            BatchReady = Reading.Get();
+            Reading = TFuture<FSceneryBatch>();
+            NextRegion = 0;
+            if (BatchReady.IsEmpty()) ScanAt = Now + .12;
         }
-        if (Upload && !Near(Upload->Key)) Upload.Reset();
-        if (Upload)
+        const double Until = FPlatformTime::Seconds() + .002;
+        while (Upload.IsValid() || NextRegion<BatchReady.Num())
         {
-            const auto Key = Upload->Key;
-            const FVector Offset = FrameOffset(Key,Centre);
-            auto& Entry = Loaded.FindOrAdd(Key);
-            if (!Entry.Mesh.IsValid())
+            if (!Upload.IsValid())
             {
-                auto* Mesh = NewObject<UProceduralMeshComponent>(Owner);
+                Upload=MoveTemp(BatchReady[NextRegion++]);
+                Section=0;
+            }
+            const auto Key=Upload->Key;
+            const auto* Previous=Loaded.Find(Key);
+            if (!Range.Offer(Centre.X,Centre.Y,Key.X,Key.Y,Upload->Level,
+                             Previous ? Previous->Level : KoopScenery::Empty))
+            {
+                CancelUpload();
+                continue;
+            }
+            // Keep the old tile visible while the replacement is being
+            // assembled. An unregistered component cannot render half of
+            // the new mesh over a previous layer, including on a room exit.
+            if (!Staging.IsValid())
+            {
+                auto* Mesh=NewObject<UProceduralMeshComponent>(Owner);
                 Owner->AddInstanceComponent(Mesh);
                 Mesh->SetMobility(EComponentMobility::Movable);
                 Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Mesh->SetCanEverAffectNavigation(false);
-                Mesh->SetWorldLocation(Offset);
-                Mesh->RegisterComponent();
-                Entry.Mesh = Mesh;
+                if (Upload->Level==KoopScenery::Vista) Mesh->SetCastShadow(false);
+                Staging=Mesh;
+                Section=0;
             }
-            // Bound game-thread work. Neighbouring tiles are ready before
-            // most crossings. The original game is the sole collision owner.
-            const double Until = FPlatformTime::Seconds() + .002;
             do
             {
-                auto& Pair = Upload->Data[Section];
-                Entry.Mesh->SetMaterial(Section,Surface(Owner,Pair.Key));
-                Entry.Mesh->SetProcMeshSection(Section,Pair.Value);
+                auto& Pair=Upload->Data[Section];
+                Staging->SetMaterial(Section,Surface(Owner,Pair.Key));
+                Staging->SetProcMeshSection(Section,Pair.Value);
+                if (Pair.Key==KoopLive::Surface::Model) Districts.Track(Staging.Get(),Section,Pair.Value);
                 ++Section;
-            } while (Section < Upload->Data.Num() && FPlatformTime::Seconds() < Until);
-            if (Section < Upload->Data.Num()) return;
-            AttachProps(Owner,Entry,Upload->Decorations,Offset);
+            } while (Section<Upload->Data.Num() && FPlatformTime::Seconds()<Until);
+            if (Section<Upload->Data.Num()) return;
+            const FVector Offset=FrameOffset(Key,Centre);
+            bool bRemovedEdge=false;
+            if (auto* PreviousEntry=Loaded.Find(Key))
+            {
+                bRemovedEdge=PreviousEntry->Ground.IsValid() && PreviousEntry->Ground->Fine;
+                PreviousEntry->Dispose();
+            }
+            FLoadedRegion& Entry=Loaded.Add(Key,FLoadedRegion{});
+            Entry.Level=Upload->Level;
+            Entry.Mesh=Staging;
+            Entry.Ground=Upload->Ground;
+            if (Entry.Ground.IsValid() && !Entry.Ground->Fine) Relief(Key);
+            Staging->SetWorldLocation(Offset);
+            Staging->RegisterComponent();
+            Staging.Reset();
+            if (bRemovedEdge || (Entry.Ground.IsValid() && Entry.Ground->Fine)) JoinNeighbours(Key);
+            if (!Upload->Trees.IsEmpty()) AttachTrees(Owner,Entry,Upload->Trees,Offset);
+            if (!Upload->Decorations.IsEmpty()) AttachProps(Owner,Entry,Upload->Decorations,Offset);
             Upload.Reset();
+            if (FPlatformTime::Seconds()>=Until) return;
         }
-        if (Reading.IsValid() || Now < ScanAt) return;
-        ScanAt = Now + .12;
-        // Scan only complete tiles, nearest first. No disk probes for cells
-        // that have not been built yet, even at long view distances.
-        TArray<FString> Files;
-        IFileManager::Get().FindFiles(Files,*FPaths::Combine(Folder,TEXT("Regions"),TEXT("*.kwr")),true,false);
-        int64 Closest = MAX_int64;
-        FIntPoint P = Centre;
-        for (const auto& File : Files)
-        {
-            FString East, South;
-            if (!FPaths::GetBaseFilename(File).Split(TEXT("_"),&East,&South)) continue;
-            FIntPoint Candidate;
-            if (!LexTryParseString(Candidate.X,*East) || !LexTryParseString(Candidate.Y,*South) ||
-                !Near(Candidate) || Loaded.Contains(Candidate)) continue;
-            const FIntPoint D = Candidate - Centre;
-            const int64 Distance = int64(D.X)*D.X + int64(D.Y)*D.Y;
-            if (Distance < Closest) { Closest = Distance; P = Candidate; }
-        }
-        if (Closest != MAX_int64)
-        {
-            const auto Path = RegionName(Folder,P);
-            Reading = Async(EAsyncExecution::ThreadPool,[Path,P]() { return ReadRegion(Path,P); });
-        }
+        if (Reading.IsValid() || Now<ScanAt) return;
+        BatchReady.Reset();
+        NextRegion=0;
+        TMap<FIntPoint,int32> Resident;
+        Resident.Reserve(Loaded.Num());
+        for (const auto& Pair : Loaded) Resident.Add(Pair.Key,Pair.Value.Level);
+        Reading=Async(EAsyncExecution::ThreadPool,
+            [Root=Folder,Origin=Centre,Limits=Range,Current=MoveTemp(Resident)]()
+            {
+                return FindRegions(Root,Origin,Limits,Current);
+            });
     }
 };
 
@@ -487,7 +783,7 @@ using FInstanceList = TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>;
 // Resolve model IDs through the local editor bake only. No path originates
 // in a frame or placement. Reject an incomplete tier as a single unit.
 FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJsonLink& Group,
-                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr)
+                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr, bool bOnlyArt=false)
 {
     FInstanceList Result;
     if (!Group) return Result;
@@ -495,6 +791,7 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
     {
         const auto Variant = Value->AsObject();
         if (View.bBaseOnly && Variant->GetStringField(TEXT("tier")) != TEXT("base")) continue;
+        if (bOnlyArt && Variant->GetStringField(TEXT("tier"))==TEXT("base")) continue;
         TArray<UStaticMesh*> Meshes;
         if (Variant->HasField(TEXT("package")))
         {
@@ -574,7 +871,13 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
                     Mat->SetScalarParameterValue(TEXT("LensB"),Glow.Z);
                     const bool bSelfLit = Part->HasField(TEXT("powered")) && Part->GetBoolField(TEXT("powered"));
                     Mat->SetScalarParameterValue(TEXT("Night"),bSelfLit ? 1.f : View.Night);
-                    if (!bSelfLit) View.Lamps.Emplace(Mat);
+                    if (!bSelfLit && bOnlyArt)
+                    {
+                        Motion.ServiceLight=Mat;
+                        Motion.Lens={float(Glow.X),float(Glow.Y),float(Glow.Z)};
+                        Mat->SetScalarParameterValue(TEXT("Night"),1.f);
+                    }
+                    else if (!bSelfLit) View.Lamps.Emplace(Mat);
                 }
                 Batch->SetMaterial(0,Mat);
             }
@@ -587,6 +890,20 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
     }
     return Result;
 }
+}
+
+void FKoopLiveView::AttachTrees(AKoopController* Owner,FLoadedRegion& Destination,
+                               const TArray<FTransform>& Transforms,FVector Offset)
+{
+    // The original mid worker combines the species into a single canopy.
+    // Share the street model and its replacements without any new bake.
+    auto Batches=LiveBatches(Owner,*this,Catalog.FindRef(TEXT("models/tree-pine")),Offset);
+    for (auto& B : Batches) if (B.IsValid())
+    {
+        B->SetCastShadow(false);
+        B->AddInstances(Transforms,false,false,false);
+    }
+    Destination.Props.Append(Batches);
 }
 
 void FKoopLiveView::AttachProps(AKoopController* Owner, FLoadedRegion& Destination, const FString& Text, FVector Offset)
@@ -635,8 +952,9 @@ void FKoopLiveView::AttachProps(AKoopController* Owner, FLoadedRegion& Destinati
     }
 }
 
-void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Packet)
+void FKoopLiveView::Animate(AKoopController* Owner, const KoopLayers::Frame& Layers)
 {
+    const auto& Packet=Layers.Base;
     TMap<FString,TArray<FTransform>> Poses;
     TMap<FString,TArray<FVector2D>> Wheels;
     const auto& F = Packet.State;
@@ -707,8 +1025,18 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
     }
     else if (!bFitted)
         Add(FString(TEXT("crowd/")) + UTF8_TO_TCHAR(F.Model),F.Player,F.Yaw,F.PlayerScale,F.Pitch,F.Roll);
+    Crowd.Update(Owner,Layers,[this](const char* Name)
+    {
+        const FJsonLink* Entry=Catalog.Find(FString(TEXT("crowd/"))+UTF8_TO_TCHAR(Name));
+        if (!Entry || !Entry->IsValid()) return false;
+        const auto& Tiers=(*Entry)->GetArrayField(TEXT("variants"));
+        // A hand-made higher tier has first refusal. Never paint both
+        // it and the interpolated base person at the same location.
+        return Tiers.Num()==1 && Tiers[0]->AsObject()->GetStringField(TEXT("tier"))==TEXT("base");
+    });
     for (uint32 I = 0; I < F.Count; ++I)
     {
+        if (Crowd.Shown.Contains(I)) continue;
         const auto A = Packet.At(I);
         const FString Key = FString(A.Type == 1 ? TEXT("crowd/") : TEXT("traffic/")) + UTF8_TO_TCHAR(A.Model);
         Add(Key,A.At,A.Yaw,A.Scale,A.Pitch,A.Roll,A.Signal);
@@ -716,6 +1044,33 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
     }
     for (; Active < CarPool.Num(); ++Active)
         if (CarPool[Active].IsValid()) CarPool[Active]->SetVisibility(false);
+    TMap<FString,KoopTransport::Paint> ServicePaint;
+    if (!bBaseOnly && !bInside && Layers.Transport.Count)
+    {
+        Transport.Update(Owner,Folder,Layers.Transport,Surface(Owner,KoopLive::Surface::Model),
+            [&](const KoopTransport::Paint& Info,uint32 Kind) { return PaintVehicle(Owner,Info,Kind); },
+            KoopLiveInternal::BuildVertex,[&](const FString& Key,const FTransform& Pose,const KoopTransport::Paint& Paint)
+            {
+                const FString* ID=TransportArt.Find(Key);
+                if (!ID || UnavailableArt.Contains(*ID)) return false;
+                auto& Batches=Actors.FindOrAdd(*ID);
+                if (Batches.IsEmpty())
+                {
+                    auto& Parts=Motions.FindOrAdd(*ID);
+                    Parts.Reset();
+                    Batches=LiveBatches(Owner,*this,Catalog.FindRef(*ID),FVector::ZeroVector,&Parts,true);
+                    if (Batches.IsEmpty()) { UnavailableArt.Add(*ID); return false; }
+                }
+                if (const auto* Found=ServicePaint.Find(*ID))
+                {
+                    if (!Found->SameLight(Paint)) return false;
+                }
+                else ServicePaint.Add(*ID,Paint);
+                Poses.FindOrAdd(*ID).Add(Pose);
+                return true;
+            });
+    }
+    else Transport.Clear();
     for (auto& Pair : Actors) if (!Poses.Contains(Pair.Key))
         for (auto& B : Pair.Value) if (B.IsValid() && B->GetInstanceCount()) B->ClearInstances();
     for (auto& Pair : Poses)
@@ -727,6 +1082,7 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
             Parts.Reset();
             Batches = LiveBatches(Owner,*this,Catalog.FindRef(Pair.Key),FVector::ZeroVector,&Parts);
         }
+        const auto* Paint = ServicePaint.Find(Pair.Key);
         const auto* Angles = Wheels.Find(Pair.Key);
         TArray<FTransform> Posed;
         for (int32 I=0; I<Batches.Num(); ++I)
@@ -751,6 +1107,13 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
                     Posed.Add(M.Local(A.X,A.Y)*Pair.Value[J]);
                 }
                 Draw = &Posed;
+            }
+            if (Paint && M.ServiceLight.IsValid())
+            {
+                const auto Light=Paint->Illuminate(M.Lens,Night);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensR"),Light.X);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensG"),Light.Y);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensB"),Light.Z);
             }
             if (auto* Mat = M.Light.Get())
             {
@@ -797,13 +1160,31 @@ bool AKoopController::LinkLocalGame()
     Live->bInspect = FParse::Param(FCommandLine::Get(),TEXT("KoopInspect"));
     Live->bBaseOnly = FParse::Param(FCommandLine::Get(),TEXT("KoopBase"));
     const FString RadiusText = FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_RADIUS"));
-    if (!RadiusText.IsEmpty() && (!LexTryParseString(Live->Radius,*RadiusText) ||
-        Live->Radius < 0 || Live->Radius > 1000)) Live->Radius = 1;
+    if (!RadiusText.IsEmpty() && (!LexTryParseString(Live->Range.Radius,*RadiusText) ||
+        Live->Range.Radius < 0 || Live->Range.Radius > 1000)) Live->Range.Radius = 1;
+    // Inspection captures have a fixed baked neighbourhood.
+    if (!Live->bInspect)
+    {
+        const FString Horizon=FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_VISTA"));
+        const FString Detail=FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_DISTRICT"));
+        if (!LexTryParseString(Live->Range.Horizon,*Horizon) ||
+            Live->Range.Horizon<0 || Live->Range.Horizon>12) Live->Range.Horizon=0;
+        if (!LexTryParseString(Live->Range.Detail,*Detail) ||
+            Live->Range.Detail<0 || Live->Range.Detail>5 ||
+            Live->Range.Detail>Live->Range.Horizon) Live->Range.Detail=0;
+    }
+    Live->ReadPaint(Document);
+    if (!Live->Districts.Read(Document)) Live->Districts.Reset();
     for (const auto& V : Document->GetArrayField(TEXT("groups")))
     {
         const auto G = V->AsObject();
         if (G->GetStringField(TEXT("category")) != TEXT("map"))
             Live->Catalog.Add(G->GetStringField(TEXT("id")),G);
+        FString TransportKey;
+        if (G->TryGetStringField(TEXT("transport"),TransportKey) && TransportKey.Len()==40 &&
+            G->GetStringField(TEXT("id")).StartsWith(TEXT("transport/")) &&
+            G->GetArrayField(TEXT("variants")).Num()>1)
+            Live->TransportArt.Add(TransportKey,G->GetStringField(TEXT("id")));
         const FJsonLink* Rig = nullptr;
         FVector H,T;
         double Power;
@@ -859,14 +1240,18 @@ void AKoopController::TickLocalGame()
     }
     const FString File = FPaths::Combine(L.Folder,TEXT("Latest.kwf"));
     TArray<uint8> Bytes;
-    KoopLive::Packet Packet;
-    if (FPaths::FileExists(File) && FFileHelper::LoadFileToArray(Bytes,*File) && Packet.Open(Bytes.GetData(),Bytes.Num()))
+    KoopLayers::Frame Layers;
+    const auto& Packet=Layers.Base;
+    const int64 FrameBytes=IFileManager::Get().FileSize(*File);
+    if (FrameBytes>=int64(sizeof(KoopLive::Frame)) && FrameBytes<=8*1024*1024 &&
+        FFileHelper::LoadFileToArray(Bytes,*File) && Layers.Open(Bytes.GetData(),Bytes.Num()))
     {
         const auto& F = Packet.State;
         if (F.Session != L.Session)
         {
             L.Remove();
             L.Session = F.Session;
+            L.InviteLayers();
             L.Sequence = L.Last = 0;
             L.LookX = L.LookY = L.Mask = 0;
             L.FractionX = L.FractionY = 0;
@@ -881,9 +1266,21 @@ void AKoopController::TickLocalGame()
                 L.Centre = Centre;
                 L.StreetAt = 0;
                 L.ScanAt = 0;
+                L.CancelUpload();
+                L.BatchReady.Reset();
+                L.NextRegion=0;
+                TArray<FIntPoint> Removed;
                 for (auto It=L.Loaded.CreateIterator(); It; ++It)
-                    if (L.Near(It.Key())) It.Value().Move(FrameOffset(It.Key(),Centre));
-                    else { It.Value().Dispose(); It.RemoveCurrent(); }
+                    if (L.Range.Wants(Centre.X,Centre.Y,It.Key().X,It.Key().Y,It.Value().Level,
+                                      L.Range.Horizon>0 ? 1 : 0))
+                        It.Value().Move(FrameOffset(It.Key(),Centre));
+                    else
+                    {
+                        if (It.Value().Ground.IsValid() && It.Value().Ground->Fine) Removed.Add(It.Key());
+                        It.Value().Dispose();
+                        It.RemoveCurrent();
+                    }
+                for (const auto& Cell : Removed) L.JoinNeighbours(Cell);
             }
             APawn* Pawn = GetPawn();
             if (Pawn)
@@ -899,16 +1296,22 @@ void AKoopController::TickLocalGame()
                 FOV(FMath::RadiansToDegrees(2.f*FMath::Atan(Aspect*FMath::Tan(FMath::DegreesToRadians(.5f*V.VerticalFov)))));
             }
             const float Daylight = FMath::SmoothStep(-6.f,7.f,F.Altitude);
+            const auto Air=KoopWeather::World(Layers);
             Sun->SetWorldRotation(FRotator(-F.Altitude,F.Azimuth+180.,0));
-            Sun->SetIntensity(8.f * FMath::SmoothStep(-2.f,12.f,F.Altitude) * (1.f-.65f*F.Cloud));
+            Sun->SetIntensity(8.f * FMath::SmoothStep(-2.f,12.f,F.Altitude) * (1.f-.65f*Air.Cloud));
             Sun->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(1.f,.42f,.18f),
                 FLinearColor(1.f,.93f,.78f),FMath::SmoothStep(0.f,15.f,F.Altitude)));
             Moon->SetWorldRotation(FRotator(-F.MoonAltitude,F.MoonAzimuth+180.,0));
             Moon->SetIntensity(.45f * F.MoonFraction * (1.f-Daylight) *
-                FMath::SmoothStep(0.f,12.f,F.MoonAltitude) * (1.f-.8f*F.Cloud));
-            Sky->SetIntensity(FMath::Lerp(.14f,.95f,Daylight));
-            Haze->SetFogDensity(.014f+.028f*F.Cloud+.025f*F.Wet+(F.Weather == 1 ? .055f : 0.f));
+                FMath::SmoothStep(0.f,12.f,F.MoonAltitude) * (1.f-.8f*Air.Cloud));
+            Sky->SetIntensity(FMath::Lerp(.14f,.95f,Daylight)*(1.f+3.f*Air.Flash));
+            Haze->SetFogDensity(.014f+.028f*Air.Cloud+.025f*F.Wet+
+                FMath::Max(.055f*Air.Dust,F.Weather == 1 ? .055f : 0.f));
+            const float Dust=Air.Dust*Layers.Atmosphere.Yellow;
+            Sky->SetLightColor(FLinearColor(1.f,1.f-.11f*Dust,1.f-.29f*Dust));
             L.Interior(this,Packet);
+            if (L.bBaseOnly || L.bInside || !Layers.Activities.Count) L.Activities.Clear();
+            else L.Activities.Submit(L.Folder,Layers.Activities,Centre);
             if (L.bInside)
             {
                 Sky->SetIntensity(Packet.Room.Ambient);
@@ -916,11 +1319,24 @@ void AKoopController::TickLocalGame()
                 Moon->SetIntensity(0);
                 Haze->SetFogDensity(0);
             }
-            L.Weather(1.f-Daylight,L.bInside ? 0.f : F.Wet,L.bInside ? 0.f : F.Snow);
-            L.Animate(this,Packet);
+            L.Windows(Layers);
+            L.Weather(1.f-Daylight,L.bInside ? 0.f : Air.Wet,L.bInside ? 0.f : Air.Snow,
+                !L.bInside && F.Weather==2 ? Layers.Atmosphere.Density : 0.f);
+            L.Shower.Set(Layers,Daylight);
+            L.Animate(this,Layers);
         }
     }
     if (!L.Last) return;
+    int32 ViewWidth=0,ViewHeight=0;
+    GetViewportSize(ViewWidth,ViewHeight);
+    if (Now-L.Seen>.5) L.Activities.Clear();
+    if (L.Activities.Pending.IsValid() && L.Activities.Pending.IsReady())
+    {
+        L.Activities.Pump(this,L.Surface(this,KoopLive::Surface::Model));
+        L.Activities.Dispatch(L.Folder);
+    }
+    L.Districts.Pump(this,L.Wet);
+    L.Shower.Draw(this,Now,!L.bBaseOnly && !L.bInside && Now-L.Seen<=.5,ViewHeight);
     const UGameViewportClient* Client = GetWorld()->GetGameViewport();
     const bool bFocused = Client && Client->Viewport && Client->Viewport->HasFocus();
     L.Controls(this,Now,(L.bInside && !L.Room.IsValid()) || !bFocused || Now-L.Seen > .5);

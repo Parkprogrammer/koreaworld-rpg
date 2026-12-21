@@ -1,10 +1,11 @@
 // No engine, game download, player saves or network. The production
 // orchestration runs against small independent inputs and a mock builder.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { dirname,join } from 'node:path';
-import { synchronize } from '../tools/pc/sync.mjs';
+import { synchronize,liveArt } from '../tools/pc/sync.mjs';
 
 const folder=mkdtempSync(join(tmpdir(),'KOOP refresh '));
 const path=name=>join(folder,name);
@@ -39,6 +40,17 @@ try {
   assert.deepEqual(results({run(){assert.fail('Unchanged layers must be skipped');}}),['current','current']);
   put('tools/pc/studio/editor.mjs','preview');
   put('tools/pc/world/portrait.mjs','dynamic portrait');
+  put('tools/pc/world/scalp.mjs','dynamic hairline');
+  put('tools/pc/world/test-closure.mjs','eye geometry checks');
+  for(const t of ['faces','face-fit','test-faces','test-face-webgl'])
+    put('tools/pc/world/'+t+'.mjs','live facial data');
+  put('tools/pc/world/palette.mjs','live pigment and finish');
+  for(const name of ['scenery','landscape-worker','landscape','test-scenery'])
+    put('tools/pc/world/'+name+'.mjs','live scenery');
+  assert.deepEqual(results({check:true}),['current','current']);
+  put('tools/pc/world/tile-geometry.mjs','common coordinate conversion');
+  assert.deepEqual(results({check:true}),['current','stale']);
+  assert.deepEqual(results(),['current','refreshed']);
   assert.deepEqual(results({check:true}),['current','current']);
   put('tools/pc/world/new-asset-layer.mjs','not classified');
   assert.deepEqual(results({check:true}),['current','stale']);
@@ -88,6 +100,45 @@ try {
   process.env.VITE_TEST='local';
   assert.deepEqual(results({check:true}),['stale','current']);
   assert.throws(()=>results({requested:['invalid']}));
+  const prior=liveArt(folder);
+  put('public/app-ext/north-transit.js','new route panel');
+  const repainted=liveArt(folder);
+  assert.notEqual(repainted,prior);
+  put('public/north/hamhung-trolley-cars.bin','new vehicle');
+  assert.notEqual(liveArt(folder),repainted);
+  const local=liveArt(folder);
+  put('public/props-ext/trains.js','new engine');
+  assert.notEqual(liveArt(folder),local);
+  // A provider can re-export a helper outside app-ext. Only code in its
+  // import graph is a cook input. Check replacement, removal and escape.
+  const atlas='public/north/atlas.bin',provider='public/app-ext/north-frontier.js';
+  const data=deflateRawSync(JSON.stringify({sites:[{key:'sample',pack:'winter',finish:'frontier'}]}));
+  put(atlas,data);
+  put('public/app-ext/pyongyang.js','export const stone=1;');
+  put(provider,"export {paint} from '../dmz/wind.js';");
+  put('public/dmz/wind.js',"export {paint} from './ink.mjs';");
+  const ink='public/dmz/ink.mjs';
+  put(ink,'export const paint=1;');
+  const live=liveArt(folder);
+  put('public/dmz/unused.js','export const paint=2;');
+  assert.equal(liveArt(folder),live);
+  put(ink,'export const paint=2;');
+  assert.notEqual(liveArt(folder),live);
+  rmSync(path(ink));
+  assert.throws(()=>liveArt(folder),/ENOENT/);
+  put(ink,"import outside from '../../world.json';");
+  assert.throws(()=>liveArt(folder),/Unexpected district source/);
+  put(ink,"export const paint=file=>import(file);");
+  assert.throws(()=>liveArt(folder),/Unresolved district source/);
+  if (process.platform!=='win32') {
+    for (const file of [ink,atlas,'public/north/station-art.webp']) {
+      rmSync(path(file),{force:true});
+      symlinkSync(path('world.json'),path(file));
+      assert.throws(()=>liveArt(folder),/Linked district/);
+      rmSync(path(file));
+      put(file,file===atlas?data:'export const paint=1;');
+    }
+  }
   console.log('[PASS] Local web and PC refresh, changed art, changed pay, stale outputs and interrupted builds');
 } finally {
   delete process.env.VITE_TEST;

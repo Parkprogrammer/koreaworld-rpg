@@ -315,7 +315,7 @@ function startSuitCine() {
   suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { suitCine.launch(st.camDist); setMode('fly', true); st.flyVel.y = 24; });
   toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)');
 }
-const triggerActionG = () => { if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
+const triggerActionG = () => { if (st.metro) return; if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
 const closeModals = all => {
   R.community?.open && R.community.close(); R.search?.open && R.search.close(); subway.modalOpen && subway.toggleModal(false);
   map.bigOpen && map.toggleBig(st); quests?.open && quests.toggle(false); R.npc?.open && R.npc.closeDrawer(); R.interact?.open && R.interact.close();
@@ -337,6 +337,10 @@ const keyActions = Object.fromEntries(UI.kMap.map((k, i) => [k, kH[i]]));
 
 addEventListener('keydown', e => {
   if (e.repeat || border.busy) return;
+  if (st.metro && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName)) {
+    if (/^Key[EF]$/.test(e.code)) { e.preventDefault(); st.metro.action(); return; }
+    if (/^Key[GBKZ]$/.test(e.code)) return;
+  }
   // 여정 모듈이 지금 맡은 키(물가의 Shift+K 등)는 본 게임 키로 쓰지 않음(src/key-claims.js)
   if (claimed(e)) return;
   // Some browsers deliver Escape to the game instead of releasing pointer lock themselves.
@@ -459,6 +463,7 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
+  if (st.metro) return st.metro.action();
   if (!force && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
   if (st.mode === 'drive' && !force) return setMode('walk');
@@ -482,6 +487,7 @@ async function teleport(x, z, prepared = false, options) {
     if (border.needed(x,z) && !await border.travel(x,z)) return false;
   }
   const id = travelId;
+  st.metro?.cancel();
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
@@ -830,6 +836,38 @@ function stepWorld(dt, fdt, live) {
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
+  if (st.metro) {
+    // Keep streaming at the passenger's actual position. Only the
+    // underground layer needs drawing until they reach a street exit.
+    const metro=st.metro;
+    metro.streamIn=(metro.streamIn || 0)-dt;
+    if (metro.streamIn<=0 || !metro.ride && metro.z<metro.path.hall) {
+      streamer.update(P, velVec, false, camera);
+      zones.update(P);
+      metro.streamIn=.24;
+      if (metro.ride) subway.refreshHeights(P);
+    }
+    if (metro.transfer && !metro.ride && metro.z<4 && !metro.exitReady) {
+      subway.refreshHeights(P);
+      const y=metro.exit.secondary ? heightAt(metro.exit.x,metro.exit.z) : metro.station.y ?? heightAt(metro.exit.x,metro.exit.z);
+      // The common hall has its own storey. Refresh only the street end.
+      metro.exit.y=y;
+      const mouth=metro.path.mouth;
+      if(mouth.exit===metro.exit && Math.abs(mouth.lip.y-y)>.05) {
+        const travelled=metro.z-metro.path.lip;
+        mouth.lip.y=y;
+        metro.path.use(mouth);
+        metro.view.entrance(metro.path.route);
+        metro.z=metro.path.lip+travelled;
+      }
+      metro.exitReady=true;
+    }
+    metro.step(dt, axes(keys));
+    avatar.update(dt, st, fleet, velVec);
+    if (live) univOnline.update(dt);
+    if (!st.metro) { updateCamera(dt); subway.update(0, P, env.tod); }
+    return;
+  }
   trip.step(dt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
@@ -875,6 +913,10 @@ canvas.addEventListener('webglcontextrestored', () => { contextLost = false; res
 // Desktop high, ultra and cinematic share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
 let streetAO, createAO, loadingAO;
+function drawScene() {
+  if (st.metro) return st.metro.draw();
+  zeroHitch.renderFrame();
+}
 // Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
 const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
 function drawWorld() {
@@ -883,7 +925,7 @@ function drawWorld() {
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
       streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather, anchor: lightAnchor });
-      if (streetAO.render(zeroHitch.renderFrame)) return;
+      if (streetAO.render(drawScene, undefined, !!st.metro)) return;
       streetAO.dispose();
       streetAO = createAO = null;
     }
@@ -891,7 +933,7 @@ function drawWorld() {
     streetAO.dispose();
     streetAO = null;
   }
-  zeroHitch.renderFrame();
+  drawScene();
 }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -914,6 +956,7 @@ const G = {
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
+  get modalOpen() { return !!(R.ui?.isOpen || anyOpen()); },
   setSkinMode, makePerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;

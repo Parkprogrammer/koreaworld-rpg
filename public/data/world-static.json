@@ -44760,6 +44760,83 @@
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gwangju-jeonseungmun",
+      "name": "남한산성 북문 전승문",
+      "gu": "경기 광주시",
+      "lat": 37.4815807,
+      "lon": 127.1847922,
+      "h": 12.02,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-uigmun",
+      "name": "남한산성 서문 우익문",
+      "gu": "경기 광주시",
+      "lat": 37.4846478,
+      "lon": 127.1760397,
+      "h": 10.5,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-jwaikmun",
+      "name": "남한산성 동문 좌익문",
+      "gu": "경기 광주시",
+      "lat": 37.4742678,
+      "lon": 127.194103,
+      "h": 12.16,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-hannamru",
+      "name": "남한산성 행궁 한남루",
+      "gu": "경기 광주시",
+      "lat": 37.4785481,
+      "lon": 127.1823123,
+      "h": 10.32,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-naehaengjeon",
+      "name": "남한산성 행궁 내행전",
+      "gu": "경기 광주시",
+      "lat": 37.4789525,
+      "lon": 127.1812583,
+      "h": 8.89,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-oehaengjeon",
+      "name": "남한산성 행궁 외행전",
+      "gu": "경기 광주시",
+      "lat": 37.4788873,
+      "lon": 127.1815854,
+      "h": 8.66,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-oesammun",
+      "name": "남한산성 행궁 외삼문과 행각",
+      "gu": "경기 광주시",
+      "lat": 37.4788498,
+      "lon": 127.1819602,
+      "h": 8.22,
+      "exclusionRadius": 19,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -46487,7 +46564,14 @@
     "suwon-bongdon": 66.7,
     "suwon-seonodae": 139.86,
     "suwon-dongbuk-nodae": 82.15,
-    "gwangju-jihwamun": 370.57
+    "gwangju-jihwamun": 370.57,
+    "gwangju-jeonseungmun": 369.65,
+    "gwangju-uigmun": 451.82,
+    "gwangju-jwaikmun": 311.8,
+    "gwangju-hannamru": 348.54,
+    "gwangju-naehaengjeon": 358.65,
+    "gwangju-oehaengjeon": 357.02,
+    "gwangju-oesammun": 352.66
   },
   "jumpSpots": [
     [

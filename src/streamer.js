@@ -68,6 +68,25 @@ const mkO = (ks, vs) => Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
 
 let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
+// The browser workers and offline PC renderer take their initial data
+// and derived chunk fields here. Both consumers use the very same worker.
+export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
+  return { type: 'init', grid: manifest.grid, overview, hanBridges, roofPalette: ROOF_PALETTE,
+    bldgColors, treeClear, tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
+    sm: structs && new URL('structs/road-structs.js', root).href };
+}
+
+// Complete the caller's new message in place. Seoul additions belong to
+// the patched buffer. A regional transfer copies its source before posting.
+export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
+  job.type = 'build';
+  job.roofParts = manifest.roofParts?.[job.key];
+  job.caps = region?.roofCaps?.get(source);
+  job.walls = region?.north?.walls(tx,tz);
+  job.crossing = region?.north?.crossing?.(tx,tz);
+  return job;
+}
+
 // 노량진 올림픽대로는 한 청크에 담긴 1.1 km 구간 끝이 동쪽 지형 타일까지 간다.
 // 이 청크는 남서쪽 대각선 타일에 닿지 않으므로 같은 네 장으로 덮는다.
 export function chunkTerrainOffsets(tx, tz, reach) {
@@ -126,18 +145,30 @@ export const sampleTerrainPair = p => { readH(p[0], p[1], p, 0); readH(p[2], p[3
 // The worker uses raw DEM heights. Re-seat both species on the smoothed
 // Bamseom bank and skip roots on the newly submerged edge. Compact once,
 // before splitting crowns and trunks so the instance indices stay paired.
-function settleBankTrees(built) {
+function blocksEntrance(x,z,mouths) {
+  if(!mouths) return false;
+  for(const m of mouths) {
+    const dx=x-m.x,dz=z-m.z;
+    if(Math.abs(dx)>6 || Math.abs(dz)>6) continue;
+    const c=Math.cos(m.yaw),s=Math.sin(m.yaw),along=dx*s+dz*c;
+    // Reserve the front approach, including space to turn on the sidewalk.
+    if(Math.abs(dx*c-dz*s)<2.38 && along> -5.2 && along<3.65) return true;
+  }
+  return false;
+}
+export function settleBankTrees(built, hasTile=getCachedT, elevation=readH, cover=coverAt, mouths) {
   const b = built.treeBs;
-  if (!b || Mh(b[0]+3870, b[2]-3320) > b[3]+160) return;
+  if (!b || (!mouths?.length && Mh(b[0]+3870, b[2]-3320) > b[3]+160)) return;
   for (const key of ['trees0Mats', 'trees1Mats']) {
     const a = built[key];
     if (!a) continue;
     let out = 0;
     for (let i = 0; i < a.length; i += 16) {
       const x = a[i+12], z = a[i+14];
-      if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && getCachedT(x,z)) {
-        const y = readH(x,z);
-        if (y < 5.8 || coverAt(x,z) === 3) continue;
+      if (blocksEntrance(x,z,mouths)) continue;
+      if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && hasTile(x,z)) {
+        const y = elevation(x,z);
+        if (y < 5.8 || cover(x,z) === 3) continue;
         a[i+13] = y;
       }
       if (out !== i) a.copyWithin(out, i, i+16);
@@ -1554,6 +1585,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const wallLight = { ...facade, tR01BrickA: {
     get value() { return cityLight.uCladding.value ? cityLight.uBlock.value : r01W.tR01BrickA.value; }
   } };
+  // Pavement is a separate mesh from terrain. Share the near stair
+  // aperture with it, without cutting through a road on another level.
+  const metroOpening=new Float32Array(8);
   const uS = [{ uRS: { value: new THREE.Vector2(.5, 1) }, uRD: { value: .72 } }, r01W, null, r01R];
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
     Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'road' ? null : glazing);
@@ -1563,6 +1597,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (mk === 'wall') s.vertexShader = pFrag(s.vertexShader, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
+    if (mk === 'road') {
+      s.uniforms.uMetroOpening={value:metroOpening};
+      s.fragmentShader=pFrag(s.fragmentShader,[['common','uniform vec4 uMetroOpening[2];'],
+        ['color_fragment', `if(uMetroOpening[1].x>0.) {
+          vec4 a=uMetroOpening[0], b=uMetroOpening[1];
+          vec2 d=vR01W.xz-a.xy;
+          if(abs(vR01W.y-b.z)<.8 && abs(dot(d,a.zw))<b.x && abs(dot(d,vec2(-a.w,a.z)))<b.y) discard;
+        }`]]);
+    }
     softenHighlights(s, fk);
     streetLight(s);
   });
@@ -1637,12 +1680,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const O = SEOUL_ORIGIN, toX = lo => (lo - O.lon) * O.kx, toZ = la => (O.lat - la) * O.kz;
   const lmEx = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
   const zPolys = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
-  initDataP.then(({ bldgColors, signFaces: faces, treeClear, tables, community, commSigns, structs, bldgEra }) => {
+  initDataP.then(data => {
+    const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
-    const haloRoads = haloRoadSegs(manifest.mapRoads);
-    workers.forEach(sl => sl.w.postMessage({ type: 'init', grid: manifest.grid, overview: overviewBuf ? OV : null, hanBridges: hanB, roofPalette: ROOF_PALETTE, bldgColors, treeClear, tables, haloRoads, structs, bldgEra, sm: structs && new URL('structs/road-structs.js', document.baseURI).href }));
+    const init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
+    workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(readyPromises);
 
@@ -1763,8 +1807,32 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     });
     bvJob = { px, pz, g: bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })() };
   };
+  // Cache the sparse entrance grid until the metro layer shifts origin.
+  let metroPins, entranceGrid;
+  function entrancesNear(x,z,r) {
+    const all=scene.userData.mxSeoul?.();
+    if(!all?.length) return;
+    if(all!==metroPins) {
+      metroPins=all;
+      entranceGrid=new Map();
+      for(const p of metroPins) {
+        const key=Math.floor(p.x/256)*65536+Math.floor(p.z/256);
+        if(!entranceGrid.has(key)) entranceGrid.set(key,[]);
+        entranceGrid.get(key).push(p);
+      }
+    }
+    const near=[];
+    for(let i=Math.floor((x-r-6)/256);i<=Math.floor((x+r+6)/256);i++)
+      for(let j=Math.floor((z-r-6)/256);j<=Math.floor((z+r+6)/256);j++) {
+        const cell=entranceGrid.get(i*65536+j);
+        if(cell) near.push(...cell);
+      }
+    return near.length?near:undefined;
+  }
   const applyBv = (list, px, pz) => {
-    bvList = krMod?.north?.filterProps?.(list) || list; const R = 360;
+    const R = 360, mouths=entrancesNear(px,pz,R);
+    if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
+    bvList = krMod?.north?.filterProps?.(list) || list;
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
     const gArr = [], zArr = [], pArr = [];
     for (const t of bvList) {
@@ -1825,7 +1893,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
       if (built.trees0Mats || built.trees1Mats) {
         krMod?.north?.clearTrees?.(built);
-        settleBankTrees(built);
+        const b=built.treeBs;
+        settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; } // Mid 청크 나무는 원뿔 하나
@@ -2146,7 +2215,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (budget > 0 && performance.now() - t0 >= budget) break;
     }
     if (budget <= 0) drainDisposals();
-    else if (pDisp.length && !cmt && !preparing) { if (fast) disp1(pDisp.pop()); else do disp1(pDisp.pop()); while (pDisp.length && performance.now() - t0 < budget * .35); }
+    else if (pDisp.length && !cmt) {
+      // A flight can spend hundreds of frames alternating preparation slices
+      // and commits. Retire one detached resource after a short slice too.
+      if (fast) {
+        if (!preparing || performance.now() - t0 < budget * .35) disp1(pDisp.pop());
+      } else if (!preparing) {
+        do disp1(pDisp.pop()); while (pDisp.length && performance.now() - t0 < budget * .35);
+      }
+    }
     const idleOk = budget <= 0 || (!cmt && !cmtQ.length && performance.now() - t0 < budget * .4);
     if (canD && idleOk) {
       for (const r of loaded.values()) if (r.pd) {
@@ -2205,9 +2282,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const { k, m, lod } = it; await workersReady;
     // Regional bridge ends must agree at both LODs. Reuse the same packed
     // distances without requesting any survey geometry in the mid distance.
+    // Keep recovery callbacks on the main thread. They can arrive while
+    // the terrain, neighbouring roads or pedestrian crossings are loading.
+    let readers;
+    const missingRoad = read => (readers ||= []).push(read);
     const hd = (lod === 'near' || m.kr) && typeof document !== 'undefined' &&
       import(/* @vite-ignore */ new URL('traffic-ext/hd-roads.js', document.baseURI).href)
-        .then(h => lod === 'near' ? h.hdChunk(m) : h.paintChunk(m).then(paint=>paint && {paint})).catch(() => null);
+        .then(h => lod === 'near' ? h.hdChunk(m,missingRoad) :
+          h.paintChunk(m,missingRoad).then(paint=>paint && {paint})).catch(() => null);
     const ttx = Mf(m.tx / 2), ttz = Mf(m.tz / 2), tKey2 = terrainTileKey(ttx, ttz);
     // 근경 청크는 이웃 8칸 원본도 넘겨 청크 경계 교차로에서 보도 띠가 옆 청크 차로 위에 깔리지 않게 한다 (이웃은 어차피 중경 반경 안이라 곧 받는 파일)
     // 전국(kr) 청크도 같은 규칙: 이웃은 buildChunk 캐시(같은 매크로타일,벡터 타일)라 추가 내려받기가 거의 없다
@@ -2235,8 +2317,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const nb = neighbours.map(x => x.slice(0));
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
-    let readers;
-    if (!xa) readers = [seoulAt];
+    if (!xa) (readers ||= []).push(seoulAt);
     if (!regionalXw) (readers ||= []).push(krMod.crossings);
     if (krMod) {
       const missing = partial.get(m.kr ? raw : cp);
@@ -2254,15 +2335,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         (readers ||= []).push(krMod.recovered.bind(null, { key: gap.key, atlas: gap.atlas, roads: true }));
       }
     }
-    const waitSources = readers && { readers, next: performance.now() + 3000 };
     const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, roofParts: manifest.roofParts?.[k], buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint,
-      caps: krMod?.roofCaps?.get(m.kr ? raw : cp),
-      walls: krMod?.north?.walls(m.tx, m.tz), crossing: krMod?.north?.crossing?.(m.tx,m.tz) }, xf);
+    const waitSources = readers && { readers, next: performance.now() + 3000 };
+    const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
+      extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const ground = groundInputs(dr, tiles);
@@ -2506,9 +2586,18 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return free;
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
+    get windowRates() { return _px.uWindowRates.value.slice(); },
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
-    holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    // A service clock must not depend on which detailed tiles are in
+    // one player's cache. Rail profiles use the common overview DEM.
+    railGround: (x,z,grid) => {
+      // Whole runs are compiled before the first regional tile is visible.
+      // Never cache a sea-level station while the national DEM is loading.
+      const t=inOv(x,z)?OV:grid;
+      return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
+    },
+    metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.

@@ -9,17 +9,18 @@ import { inspect } from '../catalog.mjs';
 
 const root = fileURLToPath(new URL('../../../out',import.meta.url));
 const sha = data => createHash('sha256').update(data).digest('hex');
-const idPattern = /^(?:fleet|traffic|crowd)\/[a-zA-Z0-9_-]+$/;
+const idPattern = /^(?:fleet|traffic|crowd|transport)\/[a-zA-Z0-9_-]+$/;
 
 export function decodeActor(bytes) {
   const n = bytes.readUInt32LE(4), m = bytes.readUInt32LE(8);
   if (bytes.toString('latin1',0,4) !== 'KWM1' || bytes.readUInt32LE(12) !== 14 ||
       !n || !m || m%3 || bytes.length !== 16+56*n+4*m) throw Error('Expected an actor mesh');
   const positions = new Float32Array(n*3), normals = new Float32Array(n*3);
-  const rgba = new Float32Array(n*4), indices = new Uint32Array(m);
+  const rgba = new Float32Array(n*4), indices = new Uint32Array(m),uv=new Float32Array(n*2);
   const min = Array(3).fill(Infinity), max = Array(3).fill(-Infinity);
   for (let i = 0; i < n; i++) {
     const f = j => bytes.readFloatLE(16+i*56+j*4);
+    uv.set([f(6),f(7)],2*i);
     positions.set([f(1)*.01,f(2)*.01,-f(0)*.01],3*i);
     const length = Math.hypot(f(3),f(4),f(5));
     normals.set(length > 0 ? [f(4)/length,f(5)/length,-f(3)/length] : [0,1,0],3*i);
@@ -30,20 +31,21 @@ export function decodeActor(bytes) {
     }
   }
   for (let i = 0; i < m; ++i) indices[i] = bytes.readUInt32LE(16+n*56+i*4);
-  if (indices.some(k => k >= n) || ![positions,normals,rgba].every(field => field.every(Number.isFinite)))
+  if (indices.some(k => k >= n) || ![positions,normals,rgba,uv].every(field => field.every(Number.isFinite)))
     throw Error('Invalid mesh data');
-  return { min,max,positions,normals,rgba,indices };
+  return { min,max,positions,normals,rgba,indices,uv };
 }
 
 export async function actorReference(id, bytes) {
-  if (!idPattern.test(id)) throw Error('Expected a fleet, traffic or crowd model ID');
-  const { positions,normals,rgba,indices } = decodeActor(bytes);
+  if (!idPattern.test(id)) throw Error('Expected a fleet, traffic, transport or crowd model ID');
+  const { positions,normals,rgba,indices,uv } = decodeActor(bytes);
   const doc = new Document(), buffer = doc.createBuffer();
   const array = (type,a) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(a);
   const prim = doc.createPrimitive().setAttribute('POSITION',array('VEC3',positions))
     .setAttribute('NORMAL',array('VEC3',normals)).setAttribute('COLOR_0',array('VEC4',rgba))
     .setIndices(array('SCALAR',indices)).setMaterial(doc.createMaterial().setDoubleSided(true)
       .setMetallicFactor(0).setRoughnessFactor(id.startsWith('crowd/') ? .72 : .36));
+  if (id.startsWith('transport/')) prim.setAttribute('TEXCOORD_0',array('VEC2',uv));
   const node = doc.createNode(id).setMesh(doc.createMesh(id).addPrimitive(prim));
   const scene = doc.createScene(id).setExtras({ id, units:'m', axes:['east','up','south'],
     world:'seoulworld-rpg', source:sha(bytes), collision:false }).addChild(node);

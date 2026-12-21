@@ -197,12 +197,17 @@ export function forkEdges(hd,ch) {
           while(i<j && P[i][0]<through.minX)i++;
           while(j>i && P[j-1][0]<through.minX)j--;
         }
+        if(through?.minZ!=null) {
+          while(i<j && P[i][1]<through.minZ)i++;
+          while(j>i && P[j-1][1]<through.minZ)j--;
+        }
         const columns=r.w>16?5:3;
         spans[k]=j-i>=2 && [base+i*columns,base+j*columns];
         if(keys.every((_,j)=>spans[j])) {
           const [start,end]=spans[0];
           const paths=through?.paths||connector.slice(2);
-          (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:through && spans});
+          (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:through && spans,
+            dashZ:through?.dashZ});
         }
       }
     }
@@ -264,7 +269,7 @@ export function forkEdges(hd,ch) {
   // or stop has moved, the extra station fit automatically falls away.
   let marks=workZone(ch,hd);
   if(station && hd && stationSignature(ch,hd)===station.sig &&
-      (!station.corridor || station.corridor===streetSignature(ch,hd))) {
+      (!station.corridor || station.corridor===streetSignature(ch,hd,!!(station.stopPairs || station.approach)))) {
     marks={...(marks||hd),station};
     if(station.works)samseong(marks,station.works);
     // A narrow slip can have bands deeper than the road is wide.
@@ -398,9 +403,20 @@ export function stripeSignature(ch,hd,paths) {
 export function stationSignature(ch,hd) {
   return geometrySignature(ch,[hd.stops,hd.crossings],true);
 }
-export function streetSignature(ch,hd) {
-  return geometrySignature(ch,[hd.stops,hd.crossings,hd.survey?.medians,
-    hd.border?.filter(p=>p.length===4)||[]],true);
+export function streetSignature(ch,hd,junction=false) {
+  const survey=hd.survey;
+  const layers=[hd.stops,hd.crossings,survey?.medians,hd.border?.filter(p=>p.length===4)||[]];
+  // A stop-to-stop fit depends on opposing A2 lanes, bus flags and clear
+  // space between the platforms. Older tiles can have the same median
+  // vertices but different side widths or no reference points at all.
+  if(junction) {
+    if(!hd.movements || !survey?.medians || !survey.platforms)return;
+    layers.push(hd.movements,hd.city?.filter(p=>p[4]===14)||[]);
+    for(const m of survey.medians)
+      layers.push([[m.length,m.refs?.length??-1,...(m.sides||[])]],m.refs||[]);
+    for(const p of survey.platforms)layers.push([[p.profile.length]],p.profile);
+  }
+  return geometrySignature(ch,layers,!junction);
 }
 function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
   if(windows && extra==null)return;

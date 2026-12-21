@@ -127,6 +127,17 @@ def inspection_inputs(pack, arc):
             check(arc.digests["Inputs/" + name] == expected, "Changed inspection input")
 
 
+def surface_inputs(pack, arc, part):
+    for item in part.get("maps", {}).values():
+        tex = item["name"]
+        check(re.fullmatch("T_1_[a-f0-9]{24}", tex), "Invalid texture name")
+        file = "Unreal/Textures/" + tex + ".kwt"
+        dest = "Inputs/" + file
+        if dest not in arc.digests:
+            arc.add(pack, file, dest, expected=item["hash"])
+        check(arc.digests[dest] == item["hash"], "Texture content mismatch")
+
+
 def unreal(arc):
     source = ROOT / "apps/unreal"
     for name in ("KOOPWorld.uproject", "README.md"):
@@ -141,17 +152,12 @@ def unreal(arc):
     if world.get("profile") == "atlas":
         inspection_inputs(pack,arc)
     arc.add(pack, "Unreal/Skips.kws", "Inputs/Unreal/Skips.kws", expected=world["skipTable"])
+    for service in world.get("liveries", []) + world.get("districtPaint", []):
+        surface_inputs(pack, arc, service)
     for group in world["groups"]:
         for variant in group["variants"]:
             for part in variant["parts"]:
-                for item in part.get("maps", {}).values():
-                    tex = item["name"]
-                    check(re.fullmatch("T_1_[a-f0-9]{24}", tex), "Invalid texture name")
-                    file = "Unreal/Textures/" + tex + ".kwt"
-                    dest = "Inputs/" + file
-                    if dest not in arc.digests:
-                        arc.add(pack, file, dest, expected=item["hash"])
-                    check(arc.digests[dest] == item["hash"], "Texture content mismatch")
+                surface_inputs(pack, arc, part)
                 name = part["name"]
                 check(re.fullmatch(r"SM_[A-Za-z0-9_]+", name), "Invalid mesh name")
                 file = "Unreal/Meshes/" + name + ".kwm"

@@ -84,6 +84,11 @@ assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
 assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
 
 const names = files => [...plan(files).selected.keys()];
+assert.ok(names(['src/chunk-worker.js']).includes('seoul-station.mjs'));
+assert.ok(names(['public/npc/ambient-crowd.js']).includes('korea-crowd-time.mjs'));
+assert.ok(names(['src/traffic/index.js']).includes('traffic-snu.mjs'));
+assert.ok(names(['src/traffic/index.js']).includes('traffic-fork-clearance.mjs'));
+assert.ok(names(['public/data/parking/p_-1_-1.bin']).includes('parking-crossings.mjs'));
 const derived = ['han-reflections', 'project-atlas', 'regional-night-lights', 'regress-playgrounds', 'twin'];
 for (const [file, expected] of [
   ['public/chunks/manifest.json', ['han-reflections', 'regress-playgrounds', 'twin']],
