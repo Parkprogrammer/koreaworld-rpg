@@ -11,7 +11,7 @@ import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
-import { reset as swReset, outside, strip, zebra, fitFootway, refuges, busPlatforms, supportedPlatforms, cornerFace } from './sidewalk-corners.js';
+import { reset as swReset, outside, strip, zebra, registerShoulder, fitFootway, refuges, busPlatforms, supportedPlatforms, cornerFace } from './sidewalk-corners.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -263,6 +263,7 @@ export function mk(I, b, h) {
           }
         }
       }
+      if(station?.verge)registerShoulder(r,ways,B.p.length/3,rp.length);
       forks?.add(P,r,B.p.length/3);
       if(r.w>=5)paint?.add(B.p.length/3,rp,r);
       // The default below 5 m is an unmarked path. Keep the surveyed
