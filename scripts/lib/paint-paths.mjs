@@ -296,7 +296,14 @@ function connectPaint(edges,decks,nodes,out) {
       // lands here. Preserve its existing endpoint unless a surface arm
       // has been identified. Through joints still share the same cap.
       if(!routed(a) && tips.get(k).length===1)continue;
-      const d=height.get(k)??116;
+      // At 5% grade the 5.8 m cap of lower road classes is reached at
+      // 116 m. A through road with a higher cap must meet its ramp there.
+      let d=height.get(k)??116;
+      if(d>116) {
+        const group=tips.get(k);
+        if(group.some(h=>edges[h>>1].c>=3 && spans.has(edges[h>>1])) &&
+           group.some(h=>edges[h>>1].c<3 && spans.has(edges[h>>1])))d=116;
+      }
       a.normal[e]=d===0 ? 1 : 2+Math.round(10*d);
     }
   }

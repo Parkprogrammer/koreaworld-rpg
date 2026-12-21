@@ -179,6 +179,18 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw,hd=undefin
     }
   }
 }
+// At these longer ramps the 5% rise from ground exceeds the narrow
+// deck's 5.8 m limit. The 5.4 m road must use the same cap.
+{
+  await build(-6,115);
+  for(const [x,z] of [[-2939.8,57658.3],[-2934.7,57664.1]]) {
+    const h=[];
+    for(const r of msg.roadSegs)if(r.ys && r.f===51)for(const i of [0,-1])
+      if(Math.hypot(r.pts.at(i)[0]-x,r.pts.at(i)[1]-z)<.1)h.push(r.ys.at(i));
+    assert.equal(h.length,2);
+    assert.ok(Math.abs(h[0]-h[1])<.01,'shared height cap at '+x);
+  }
+}
 const midblock=new Map();
 // Yongsan Station. Replay the client's actual SXWK stream and inspect only
 // the indexed faces, including where the bus lane slopes across the DEM.
