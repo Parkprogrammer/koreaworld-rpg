@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 송도원 수족관 / Songdowon aquarium
+
+`송도원국제소년단야영소 수족관`을 찾아 두 계단을 오르면 열린 문으로 들어갈 수 있다. 첫 아치에서 왼쪽 난간 너머로 거북을 찾고, 가운데에서 위를 보면 물고기떼가 지나간다. 끝에서 돌아 들어온 길로 나간다. 동작 줄이기를 켜면 물고기는 멈추고, 멀어지면 건물 외관만 남는다. 내부는 [사진을 바탕으로 꾸민 전시](NORTH_PHOTOS.md#songdowon-aquarium)다.
+
+Search for `Songdowon International Children’s Camp Aquarium`. Climb the two steps through the open doors. Look over the left rail for the turtle, then up at the fish crossing above the middle arch. Turn back at the far end. Reduced motion keeps all the fish in place. Distant views show the shell alone. The [exhibition](NORTH_PHOTOS.md#songdowon-aquarium) is an interpretation of the photographs.
+
 ### 원산 송도원 일대 / Songdowon in Wonsan
 
 `송도원려관`의 버스 옆에서 두 겹 현관 지붕과 객실 발코니를 올려다보자. `동명호텔`은 높은 녹색 벽 사이에 유리가 길게 나 있다. `송도원각`에는 생선 그림과 석쇠가 있는 마당을 상상해 만들었다. `송도원청년야외극장`에서는 무대 양쪽 계단과 좌석 사이를 걸을 수 있다. [자료와 추정 범위](NORTH_PHOTOS.md#songdowon-shore)

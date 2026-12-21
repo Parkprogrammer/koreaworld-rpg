@@ -176,6 +176,7 @@ import * as hyesan from './hyesan-station.mjs';
 import * as ryanggang from './ryanggang-river.mjs';
 import * as hyesanSquare from './hyesan-square.mjs';
 import * as songdowonShore from './songdowon-shore.mjs';
+import * as songdowonAquarium from './songdowon-aquarium.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -198,6 +199,7 @@ const heritage = {
   ...ryanggang,
   ...hyesanSquare,
   ...songdowonShore,
+  ...songdowonAquarium,
   ...maternity,
   ...ophthalmic,
   ...chongchun,

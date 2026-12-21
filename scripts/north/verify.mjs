@@ -140,8 +140,9 @@ for (const [key,wanted] of streams) {
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
     if(entry.motion){
-      assert.equal(entry.key,'kaesonPark');
-      assert.equal(entry.motion.length,4);
+      const expected=entry.key==='songdowonAquarium'?3:entry.key==='kaesonPark'?4:0;
+      assert.ok(expected>0,entry.key);
+      assert.equal(entry.motion.length,expected);
       let end=0;
       for(const {start,pivot,axis,period} of entry.motion){
         assert.ok(start%3===0 && start>end && start<entry.near[1]);
@@ -517,7 +518,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -541,6 +542,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
       if(name==='north-ryanggang-river.js' && cell>=8 && cell<=11 && painted)riverSigns++;
@@ -1636,6 +1638,71 @@ for(const p of heritage) {
     for(const [a,b,h] of [[23.39,43.87,.51],[3.04,4.6,1.32],[-16.36,22.7,1.32]]){
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
+    }
+  }
+  if(p.key==='songdowonAquarium'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.finish,'songdowonAquarium');
+    assert.ok(reefSigns>=4);
+    assert.ok(nearby.roofAt(x,z,Infinity)<y+.5,'Aquarium entrance');
+    const parts=movingParts.get(p.key);
+    assert.deepEqual(parts.map(k=>k.period),[27,-34,42]);
+    assert.equal(obj.children.length,3);
+    let tail=obj.geometry.drawRange.count;
+    for(const part of obj.children){
+      assert.equal(part.name,'Songdowon shoal');
+      assert.equal(part.geometry.attributes.position,obj.geometry.attributes.position);
+      assert.equal(part.geometry.drawRange.start,tail);
+      tail+=part.geometry.drawRange.count;
+      assert.ok(part.geometry.boundingSphere.radius>1);
+    }
+    assert.equal(tail,obj.geometry.attributes.position.count);
+    assert.ok(tail<44000);
+    // Rotating a close range may never sweep into the player's tube.
+    // Bound the entire orbit from the radius of each packed vertex.
+    const {position}=obj.geometry.attributes;
+    for(const [i,{geometry}] of obj.children.entries()){
+      const {pivot:[a,,b]}=parts[i],{start,count}=geometry.drawRange;
+      for(let j=start;j<start+count;j++){
+        const radius=Math.hypot(position.getX(j)-a,position.getZ(j)-b);
+        const h=position.getY(j);
+        if(i===2)assert.ok(h>4.53 && h<6.91 && radius<8.95);
+        else assert.ok(Math.abs(a-.318)-radius>3.16 && Math.abs(a-.318)+radius<9.24 &&
+          Math.abs(b+9.999)+radius<10.07 && h>.39);
+      }
+    }
+    const {animateRides}=await import('../../public/app-ext/north-songdowon-aquarium.js');
+    const show=new THREE.Mesh(obj.geometry,obj.material),tick=animateRides(THREE,show,parts);
+    for(const [i,child] of show.children.entries()){
+      tick(0);
+      const begin=child.quaternion.clone();
+      tick(Math.abs(parts[i].period)/2);
+      assert.ok(begin.angleTo(child.quaternion)>3.14);
+      tick(Math.abs(parts[i].period));
+      assert.ok(begin.angleTo(child.quaternion)<.0001);
+      child.geometry.dispose();
+    }
+    let released=0;
+    for(const child of obj.children)child.geometry.addEventListener('dispose',()=>released++);
+    motion.matches=true;
+    local.update({x,z},new Map(),collider);
+    const still=scene.getObjectByName(p.name);
+    assert.equal(released,3);
+    assert.equal(still.children.length,0);
+    assert.equal(still.geometry.drawRange.count,Infinity);
+    motion.matches=false;
+    local.update({x,z},new Map(),collider);
+    assert.equal(scene.getObjectByName(p.name).children.length,3);
+    for(const x of [-1.212,.318,1.848]){
+      await crossSite(p,nearby,[[x,-36.756,0],[x,-33.379,.324],[x,-27,.324],[x,-20.351,.324],[x,-.134,.324],[x,5.437,.324]]);
+    }
+    for(const s of [-1,1]){
+      const [u,v]=world(p,.318+s*3.179,-9.999);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+.79),'Aquarium tank wall');
+    }
+    for(const [a,b,h] of [[.318,-9.999,12.614],[.318,-32.158,5.222],[.31,23.81,6.104]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-h)<.11,'Aquarium roof '+[a,b,h,nearby.roofAt(u,v,Infinity)-p.y]);
     }
   }
   if(p.pack==='songdowon-shore'){

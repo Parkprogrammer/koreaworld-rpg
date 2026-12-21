@@ -588,3 +588,14 @@ The mapped perimeter of Songdowon Hotel includes two courtyards and a round bay.
 For Tongmyong Hotel the KTG view shows two green walls around a strip of glass. The restaurant called Songdowon is a separate mapped building. Only its use, name and ground plan are known here. Its tiled roofs, fish panel, lattice and grill tables are interpretations inspired by Wonsan waterfront dining.
 
 The 2013 and 2017 theatre views inform the timber backdrop, white truss and two seat colours. The story mentions expanding from 3,000 to 5,000. The 4,944 seats in 34 rows are a modelling choice. We used the 10 m Sentinel-2B 52SCJ image of 1 May 2026 for the waterfront and broad orientation. Heights, unseen elevations, aisles and furniture are estimates. The photographs and satellite pixels are not included.
+
+<a id="songdowon-aquarium"></a>
+### 송도원국제소년단야영소 수족관 / Songdowon aquarium
+
+[2019년에 조사한 수족관](https://www.openstreetmap.org/way/718369129)은 [새집](https://www.openstreetmap.org/way/718369128) 남쪽에 있다. 지도상 [둥근 본관](https://www.openstreetmap.org/way/718369131)의 외곽점에 원을 맞추면 반지름이 약 20.4m다. [남쪽 날개](https://www.openstreetmap.org/way/718369130)는 한쪽이 더 길다. 2026년 5월 1일 Sentinel-2B 52SCJ의 10m 영상으로 지붕과 주변 나무를 대조했다. [갈림길](https://www.openstreetmap.org/way/718369122)이 향하는 쪽을 입구로 삼았다. 지붕 높이, 유리띠, 캐노피, 벽 색과 화분은 추정이다.
+
+[2014년의 전시실 사진](https://chosonsinbo.com/2014/05/5421sk/)에는 바위를 두른 수조와 조명이 보인다. 2019년 7월의 [통로](https://commons.wikimedia.org/?curid=141028461), [바다거북](https://commons.wikimedia.org/?curid=141028460), [안내판](https://commons.wikimedia.org/?curid=141028459), [물고기](https://commons.wikimedia.org/?curid=141028463)도 참고했다. 몸을 돌려 나올 수 있도록 통로를 넓혔다. 독립된 방의 실제 배치, 동물의 종류와 수, 지금 전시 중인 내용은 확인하지 못했다. 바다거북 한 마리와 작은 물고기 스물한 마리, 암초와 산호는 게임에서 그린 장면이다.
+
+The [surveyed building](https://www.openstreetmap.org/way/718369129) lies south of the aviary. A circle fitted to the mapped main hall has a radius of about 20.4 m. Its fan-shaped wing is asymmetric. The 10 m Sentinel pixels help locate roof and tree cover. The entrance faces the fork in the footpath. Wall finishes, roof height, porch, planting and the position of the doors are estimates.
+
+A [2014 view](https://chosonsinbo.com/2014/05/5421sk/) shows lighting and rock surrounds. The tunnel rails, animal silhouettes and labels refer to the July 2019 photographs above. The game widens the tunnel for the camera and gives visitors room to turn around. The room layout, reefs, a turtle and three shoals of 21 fish in total form an imagined exhibit. No current stock or species inventory was available.
