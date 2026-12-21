@@ -436,7 +436,14 @@ export function createNpcManager(
     const ways = Array.from(streamer.roadWaysAround?.(mid(tx), mid(tz), 10) || []);
     // Open pedestrian squares lack street centrelines. Screened walks
     // use the existing trail checks, passing room and resident pool.
-    if (!reg) for (const pts of T.sp.plazas?.[k] || []) ways.push({ c:7, w:2.6, pts, plaza:pts[0] });
+    const squares = !reg && T.sp.plazas?.[k], entrances = squares && [];
+    if (squares) for (const pts of squares) {
+      ways.push({ c:7, w:2.6, pts, plaza:pts[0] });
+      // A new kerb can shift the usual 125 m cuts, leaving an entire
+      // street without an endpoint at the square. Use paved entries only.
+      for (const [x,z] of [pts[0],pts.at(-1)])
+        if (swA(x,z) > -1e8 && !entrances.some(p=>p[0]===x && p[1]===z)) entrances.push([x,z]);
+    }
     // An alley-class (5) piece that runs mostly within 6 m of a class 0 to 2 carriageway edge is a frontage or median service lane of
     // that arterial (Yeouido-daero's one-way side lanes): cars use it and the arterial's own pavement carries the walkers.
     const arts = ways.filter(a => a.c >= 0 && a.c <= 2 && !a.bridge && a.pts?.length > 1);
@@ -531,7 +538,9 @@ export function createNpcManager(
             if (!raw.length || ds >= 1.1) {
               if (raw.length) rLen += d2(vx, vz, raw.at(-1)[0], raw.at(-1)[1]);
               raw.push([vx, vz, sy, lw]);
-              if (rLen >= 125) { const tail = raw.at(-1); flush(); raw.push(tail); }
+              // Within about half a sampling step plus room for the kerb.
+              const entry = entrances && !pw && rLen >= 11 && entrances.some(([x,z])=>d2(vx,vz,x,z)<3);
+              if (entry || rLen >= 125) { const tail = raw.at(-1); flush(); raw.push(tail); }
             }
           }
         }
@@ -762,7 +771,7 @@ export function createNpcManager(
           if (!list) continue;
           for (const id of list) {
             const a=all[id];
-            if (a.c<=4) continue;
+            if (a.c<=4 || a.trail?.plaza) continue;
             for (let e=0;e<2;e++) {
               const k=e?a.p.length-2:0, dx=a.p[k]-x,dz=a.p[k+1]-z,d=hy(dx,dz);
               if (d>5 || !d || regCh(a)) continue;
@@ -813,6 +822,9 @@ export function createNpcManager(
             const ax = ea ? pa.at(-2) : pa[0], az = ea ? pa.at(-1) : pa[1], bx = eb ? pb.at(-2) : pb[0], bz = eb ? pb.at(-1) : pb[1];
             if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5) continue;
             const d = d2(ax, az, bx, bz);
+            // Surveyed square paths meet the street at a nearby entrance.
+            // A distant pavement is not a new way across the square.
+            if (d >= 4.8 && (A.trail?.plaza || B.trail?.plaza)) continue;
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
             if (link) lk.push(ea, eb, link === 2);
