@@ -359,8 +359,8 @@
         },
         {
           "date": "2026-12-21",
-          "ko": "거리 시설물과 충돌 정보를 일시적으로 읽지 못한 뒤에도 이동 중에 다시 가져오도록 고쳐 주셔서 감사합니다.",
-          "en": "Thank you for restoring street furniture and collision data after an interrupted read while players travel."
+          "ko": "거리 시설물과 충돌 정보를 끊긴 뒤에도 복구하고, 자전거 거치대와 가로등을 배치할 때 같은 지형을 다시 읽지 않도록 개선해 주셔서 감사합니다.",
+          "en": "Thank you for restoring street furniture and collision data after interrupted reads and reusing terrain tiles when placing bicycle racks and streetlights."
         }
       ]
     },

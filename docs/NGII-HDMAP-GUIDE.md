@@ -106,6 +106,8 @@ KT 앞에서 동쪽 회전교차로로 들어가는 길은 A4 보도 사이와 �
 
 원본이 바뀌면 보도 검사에 `--write`를 추가하고 `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write`와 `node scripts/build-station-paint.mjs --write`를 차례로 실행합니다. `tests/helpers/sejong.mjs`에서 웹의 삼각형과 PC 구역 파일을 같은 지점에서 확인합니다.
 
+도로 폭이나 정점이 달라지면 `node scripts/build-playgrounds.mjs`로 운동장 입력 기록을 갱신하고 `node scripts/build-road-paint.mjs --write`로 차선 길이를 다시 계산합니다. `node tests/regress-playgrounds.mjs`로 운동장 배치를 확인합니다. 중앙선 보정에 쓰이는 도로가 바뀌면 `scripts/build-road-medians.mjs`로 결과를 비교한 뒤 보정 자료를 갱신합니다.
+
 ### 전국 도로와 차량 경로
 
 [도로명주소 전자지도](https://business.juso.go.kr/jst/jstAddressCuration)의 도로구간(TL_SPRD_MANAGE)과 도로면(TL_SPRD_RW)을 구분합니다. 도로면은 곡선을 놓을 수 있는 범위를 확인하는 데 씁니다. 차로 수나 위아래 도로를 도로면 하나로 판단할 수 없습니다. 국토지리정보원의 교량 경계(N3A_A0070000) 중 도로교만 사용합니다. 교량을 통과하는 길의 높이, 접속부 기울기와 지하도로 위치 보정은 모형 추정입니다. 모든 터널을 입체로 굴착한 것은 아닙니다.
@@ -349,6 +351,8 @@ From the south end of the square to KT, start at the pair of B2 501 lines. Verif
 East of KT, use the A4 kerbs and the outside ends of the two offset stops at the rotary to estimate a common 12.6 m road width. Connect the off-centre pair of B2 501s and their cap first, then check the 506 divider against the 530 stop. Use the traffic side of the 531 between the two 515s. Esri World Imagery Wayback shows the skewed crossing and the alley entrance. Flare only the two edges of the 6.5 m aisle to cover the 8.2 m B3 band. The bars follow the slope of the original aisle. A corner from the adjacent tile must keep clear of the opening.
 
 To publish reviewed changes, add `--write` to the kerb check. Then run `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write` and `node scripts/build-station-paint.mjs --write` in that order. The probes in `tests/helpers/sejong.mjs` check the web triangles and the PC region at the same positions.
+
+When the road width or vertices change, run `node scripts/build-playgrounds.mjs` to refresh the field placement inputs and `node scripts/build-road-paint.mjs --write` to recalculate stripe distances. Check field placement with `node tests/regress-playgrounds.mjs`. For roads with surveyed medians, compare the results of `scripts/build-road-medians.mjs` before updating the fit.
 
 ## Regional road build
 
