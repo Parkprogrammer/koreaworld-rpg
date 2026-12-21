@@ -6,7 +6,7 @@ import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {Matrix4,Ray,Vector3} from 'three';
 import {Group,Scene} from 'three';
-import {ChunkCollider} from '../src/streamer.js';
+import {ChunkCollider,sampleTri} from '../src/streamer.js';
 import {createWalking} from '../src/walking.js';
 import {setLandmarkDemY} from '../src/districts.js';
 import '../scripts/lib/world-static.mjs';
@@ -16,7 +16,7 @@ import {localLandmarkFiles} from './helpers/landmark-meshes.mjs';
 const gates=[
   {id:'gwangju-jihwamun',R:1.675,D:4.3,threshold:1.94,height:4.75,steps:32,drop:.19,
     samples:[-4.62,-3.91,-3.19,-2.43,-1.62,-.81,0,.82,1.67,2.52]},
-  {id:'gwangju-jeonseungmun',R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.179,
+  {id:'gwangju-jeonseungmun',R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.167,
     samples:[.83,.93,.96,.8,.58,.3,0,-.32,-.69,-1.12,-1.58,-1.95,-2.33]},
   {id:'gwangju-uigmun',R:.73,D:2.95,threshold:.77,height:2.1,steps:13,drop:.18,
     samples:[2.88,2.37,1.79,1.21,.79,.39,0,-.38,-.76,-1.14,-1.53,-1.91,-2.29]}
@@ -88,7 +88,18 @@ async function check({id,R,D,threshold,height,steps,drop,samples}){
   }
   const a=meta.ry,c=Math.cos(a),s=Math.sin(a);
   const dem=world.landmarkDemY[id];
+  // Reproduce the engine's two triangles per 10 m cell after decimetre
+  // rounding, including loss of the detailed tile on the way back inside.
+  // The live model and its collision tops follow the centre elevation.
+  const north=id==='gwangju-jeonseungmun';
+  const grids=north?[
+    [371.9,369.2,365.6,371.3,368.8,365.8,370.5,369.1,367.1],
+    [361.8,359.1,356.4,359.7,357,354.4,357.5,354.9,352.3],
+  ]:[];
+  let grid;
+  const terrain=(u,v)=>sampleTri(grid,3,3,18240,9410,10,u,v);
   const ground=(u,v)=>{
+    if(grid)return dem+terrain(u,v)-terrain(x,z);
     const t=Math.max(0,Math.min(samples.length-1.001,6+((u-x)*s+(v-z)*c)/2)),i=Math.floor(t);
     return dem+samples[i]+(samples[i+1]-samples[i])*(t-i);
   };
@@ -96,20 +107,22 @@ async function check({id,R,D,threshold,height,steps,drop,samples}){
   const coll=new ChunkCollider(),lm=createLandmarkManager({scene:new Scene(),coll,heightAt:ground,origin:read('chunks/manifest').origin});
   const {x,y,z}=lm.get(id),noop=()=>{};
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
-  for(let i=0;i<=steps;i++){
-    const v=south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
+  const inner=north?5:0;
+  for(let i=-inner;i<=steps;i++){
+    const v=i<0?-D-.29+(i+.5)*.42:south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
+    const expected=threshold-Math.abs(i)*(i<0?.179:drop);
     for(const u of [-R+.475,0,R-.475]){
       const h=lm.platformAt(x+u*c+v*s,z+v*c-u*s,Infinity,.6,true)-y;
-      assert.ok(Math.abs(h-(threshold-drop*i))<.001);
+      assert.ok(Math.abs(h-expected)<.001);
       assert.ok(Math.abs(cast(V(u,h+.2,v),V(u,h-1,v))-.2)<.005);
     }
   }
-  assert.equal(meta.plat.length,steps+1);
-  const back=south?-11.2:-D-1,front=south?5.2:D+.29+steps*.42+.48;
+  assert.equal(meta.plat.length,inner+steps+1);
+  const back=south?-11.2:north?-6.72:-D-1,front=south?5.2:D+.29+steps*.42+.48;
   const distance=front-back-.1;
-  for(const sign of [-1,1])for(const run of [false,true]){
+  function walk(sign,run,hz,offset){
     const v0=sign>0?back:front,person=new Group();
-    const pos=V(x+v0*s,0,z+v0*c);
+    const pos=V(x+v0*s+offset*c,0,z+v0*c-offset*s);
     pos.y=ground(pos.x,pos.z);
     for(const part of ['la','ra','ll','rl'])person.userData[part]=new Group();
     const yaw=a+(sign>0?Math.PI:0);
@@ -118,12 +131,26 @@ async function check({id,R,D,threshold,height,steps,drop,samples}){
     const {updateWalk}=createWalking([coll,st,{},{},keys,new Vector3()],
       [ground,floor,noop,()=>person,noop,noop,noop],{t:[],lsK:[]});
     const progress=()=>sign*((pos.x-x)*s+(pos.z-z)*c-v0);
-    for(let j=0;j<800&&progress()<distance;j++){
-      updateWalk(1/60);
-      assert.ok(Math.abs((pos.x-x)*c-(pos.z-z)*s)<.2,pos.toArray());
+    const ticks=Math.ceil((distance+1)*hz/(run?5:1.4));
+    for(let j=0;j<ticks&&progress()<distance;j++){
+      updateWalk(1/hz);
+      assert.ok(Math.abs((pos.x-x)*c-(pos.z-z)*s-offset)<.2,pos.toArray());
       assert.ok(pos.y-y<3,pos.toArray());
     }
-    assert.ok(progress()>=distance,pos.toArray());
+    return [progress()>=distance,+((pos.x-x)*s+(pos.z-z)*c).toFixed(3)];
   }
-  console.log('PASS',id,'arch,',steps,'treads, day and night materials, walking and running both ways');
+  for(const g of [null,...grids]){
+    grid=g;
+    const failures=[];
+    let probes=0;
+    for(const hz of g?[60,30,20,10]:[60])for(const offset of g?[0,-1.14,-.57,.57,1.14]:[0])
+      for(const sign of [-1,1])for(const run of [false,true]){
+        const [ok,v]=walk(sign,run,hz,offset);
+        if(!ok)failures.push({hz,offset,sign,run,v});
+        probes++;
+      }
+    console.log(id,grid?grid===grids[0]?'z14':'overview':'profile',probes-failures.length,'/',probes,failures.slice(0,2));
+    assert.deepEqual(failures,[],id+' approach blocked');
+  }
+  console.log('PASS',id,'arch,',steps+inner,'treads, day and night materials, walking and running both ways');
 }
