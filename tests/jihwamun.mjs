@@ -199,6 +199,17 @@ async function check({id,bays,lip,stones,R,D,threshold,height,steps,drop,samples
   setLandmarkDemY(world.landmarkDemY);
   const coll=new ChunkCollider(),lm=createLandmarkManager({scene:new Scene(),coll,heightAt:ground,origin:read('chunks/manifest').origin});
   const {x,y,z}=lm.get(id),noop=()=>{};
+  if(outer){
+    // North edge of the separate 3.5 m building in m_1_0.bin, cell (35,19),
+    // after the same 10 cm rounding as the worker. Keep the building and
+    // leave 10 cm between it and both the eaves and the collision boxes.
+    const u=(east,south)=>(east-x)*c-(south-z)*s;
+    const edge=Math.max(u(18000.4,9745.7),u(17992.6,9744.2));
+    assert.ok(Math.min(stats.min[0],...meta.coll.map(box=>box[0]))>edge+.1,'south gallery overlap');
+    const o=read('chunks/manifest').origin;
+    const ex=heroLandmarkExclusion(hero,lon=>(lon-o.lon)*o.kx,lat=>(o.lat-lat)*o.kz);
+    assert.ok(!inHeroLandmarkExclusion(ex,17995.6,9749.6),'keep the building south of the gallery');
+  }
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
   const inner=outer?4:palace?2:north?5:east?7:south?6:0;
   for(let i=-inner;i<=steps;i++){
