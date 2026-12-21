@@ -44782,6 +44782,17 @@
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gwangju-jwaikmun",
+      "name": "남한산성 동문 좌익문",
+      "gu": "경기 광주시",
+      "lat": 37.4742678,
+      "lon": 127.194103,
+      "h": 12.16,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -46511,7 +46522,8 @@
     "suwon-dongbuk-nodae": 82.15,
     "gwangju-jihwamun": 370.57,
     "gwangju-jeonseungmun": 369.65,
-    "gwangju-uigmun": 451.82
+    "gwangju-uigmun": 451.82,
+    "gwangju-jwaikmun": 311.8
   },
   "jumpSpots": [
     [
