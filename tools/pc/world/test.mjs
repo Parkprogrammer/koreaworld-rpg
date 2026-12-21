@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { worldFrame } from './frame.mjs';
+import { control } from './control.mjs';
 import { encodeFrame, frameSize, actorSize, inputState, keys, publish } from './protocol.mjs';
 import { locate, manifest, targets, validTile } from './terrain.mjs';
 import { regionQueue } from './link.mjs';
@@ -159,6 +160,38 @@ assert.equal(await receive(msg(6,1),701,false),0);
 assert.equal(await receive(msg(7,1,100,0),702,false),0);
 assert.equal(await receive(msg(8,0,100,0),703),0);
 assert.deepEqual(turns,[[-5,10],[10,10]]);
+
+// A focused UE reader cannot send input after 500 ms without a new serial.
+// Keep the paused player's frame fresh without advancing time or trips.
+const idleDir = mkdtempSync(join(tmpdir(),'KOOP Idle '));
+try {
+  let steps=0, seen=0, serial=0;
+  const held=new Set();
+  const local=control({keys:held,frame:()=>frame,step:n=>{ steps+=n; return frame; }},idleDir,'sedan_c',77);
+  for (let now=0;now<=1200;now+=50) {
+    const result=await local.tick(now);
+    if (now) assert.equal(result,null);
+    const next=readFileSync(join(idleDir,'Latest.kwf')).readUInt32LE(8);
+    if (next>serial) { seen=now; serial=next; }
+    assert.ok(now-seen<500,'UE would stop sending input');
+  }
+  assert.equal(serial,5,'renew idle data at 4 Hz, never at the full tick rate');
+  assert.equal(steps,0);
+  assert.equal(local.connected,false);
+  publish(join(idleDir,'Keys.kwi'),msg(1,1));
+  await local.tick(1220);
+  assert.ok(held.has('KeyW') && steps===1 && local.connected);
+  // A packet left unread during a system sleep must not restart the clock.
+  publish(join(idleDir,'Keys.kwi'),msg(2,1));
+  await local.tick(1820);
+  await local.tick(1840);
+  assert.ok(!local.connected && !held.size && steps===1);
+  publish(join(idleDir,'Keys.kwi'),msg(3,2));
+  await local.tick(1860);
+  assert.ok(local.connected && held.has('KeyA') && steps===2);
+  await local.release();
+  assert.ok(!local.connected && !held.size);
+} finally { rmSync(idleDir,{recursive:true,force:true}); }
 
 const folder = mkdtempSync(join(tmpdir(),'KOOP World '));
 try {

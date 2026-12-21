@@ -128,7 +128,8 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     game.fleet=fleet;
     const walk=createWalking([coll,st,fleet,game.env,keys,vel],
       [heightAt,surfaceAt,clampWorld,()=>person,gps,toast,()=>{}],config.ui);
-    const autoFly=createAutoFly(coll,heightAt);
+    // Autopilot probes the route and destination before their detailed cells load.
+    const autoFly=createAutoFly(coll,ground.observerHeight);
     const flyStep=createFlightStep(st,vel,coll,heightAt,ground.coverAt,surfaceAt,clampWorld);
     function suit(on=st.mode!=='fly') {
       if (closed) throw Error('Session closed');
