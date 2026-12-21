@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildRegion } from './region.mjs';
+import { checkSejong } from '../../../tests/helpers/sejong.mjs';
 import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
 import { checkSamgakji,checkStationEdges,checkStationCrossings } from '../../../tests/helpers/samgakji.mjs';
 
@@ -105,7 +106,7 @@ async function sourceApproaches() {
 // Inspect the final KWR1 bytes. The raw worker arrays cannot detect
 // lost tags, centimetres versus metres, or paint cut in the converter.
 async function checkJunction(bytes,x,z) {
-  const source=await sourceApproaches();
+  const source=z===3?await sourceApproaches():[];
   const meshes=[];
   assert.equal(bytes.toString('ascii',0,4),'KWR1');
   for(let j=0,offset=16;j<bytes.readUInt32LE(12);j++) {
@@ -144,35 +145,38 @@ async function checkJunction(bytes,x,z) {
         return [kind===6.25?6:kind,Math.round(100*bytes.readFloatLE(at+48))];
       });
     }
-    checkSamgakji(layers);
-    // Identify the eastern approach at the exposed outer kerb as well as
-    // by raycasting the two original chunks. Both must name the same mesh.
-    const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
-      .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
-    assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
-    const owner=ownerHits[0].object;
-    checkStationEdges(station,(east,south)=>{
-      const survey=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0)).intersectObjects(source);
-      const kind=({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32);
-      const hits=rayAt(east,south).filter(h=>kind(h)>=10);
-      assert.equal(hits.length,survey.length,'missing pavement at '+[east,south]);
-      for (const [i,q] of survey.entries()) {
-        assert.equal(kind(hits[i]),q.object.userData.detail[q.face.a],'draw order at '+[east,south]);
-        assert.ok(Math.abs(hits[i].point.y-q.point.y)<.0005,'height at '+[east,south]);
-      }
-      const hit=hits[survey.findIndex(q=>q.object.userData.x===-1)];
-      assert.ok(hit,'missing owner lane at '+[east,south]);
-      assert.equal(hit,hits.find(q=>q.object===owner),'station approach owner at '+[east,south]);
-      const {object,face,barycoord}=hit;
-      const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
-      return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
-        mask:i=>Math.round(value(i,52)*2**24),code:i=>Math.round((value(i,44)-.125)*2**22)};
-    });
-    checkStationCrossings(layers);
+    if(z===-1)checkSejong(layers);
+    else {
+      checkSamgakji(layers);
+      // Identify the eastern approach at the exposed outer kerb as well as
+      // by raycasting the two original chunks. Both must name the same mesh.
+      const ownerHits=rayAt(station[2]+.6*22+.8*21.85,station[3]-.8*22+.6*21.85)
+        .filter(({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32)>=10);
+      assert.equal(new Set(ownerHits.map(h=>h.object)).size,1,'unique eastern approach');
+      const owner=ownerHits[0].object;
+      checkStationEdges(station,(east,south)=>{
+        const survey=new Raycaster(new Vector3(east,150,south),new Vector3(0,-1,0)).intersectObjects(source);
+        const kind=({object,face})=>bytes.readFloatLE(object.userData.base+56*face.a+32);
+        const hits=rayAt(east,south).filter(h=>kind(h)>=10);
+        assert.equal(hits.length,survey.length,'missing pavement at '+[east,south]);
+        for (const [i,q] of survey.entries()) {
+          assert.equal(kind(hits[i]),q.object.userData.detail[q.face.a],'draw order at '+[east,south]);
+          assert.ok(Math.abs(hits[i].point.y-q.point.y)<.0005,'height at '+[east,south]);
+        }
+        const hit=hits[survey.findIndex(q=>q.object.userData.x===-1)];
+        assert.ok(hit,'missing owner lane at '+[east,south]);
+        assert.equal(hit,hits.find(q=>q.object===owner),'station approach owner at '+[east,south]);
+        const {object,face,barycoord}=hit;
+        const value=(i,channel)=>bytes.readFloatLE(object.userData.base+56*i+channel);
+        return {face,barycoord,style:value(face.a,32),width:i=>value(i,24),
+          mask:i=>Math.round(value(i,52)*2**24),code:i=>Math.round((value(i,44)-.125)*2**22)};
+      });
+      checkStationCrossings(layers);
+    }
   } finally {
     for (const mesh of [...meshes,...source]) {mesh.geometry.dispose();mesh.material.dispose();}
   }
-  console.log('[PASS] PC Samgakji arrows, supported stop bars and lane cuts',probes);
+  console.log('[PASS] PC',z===-1?'Sejong-daero':'Samgakji','surface probes',probes);
 }
 
 if (process.argv.includes('--region')) {
@@ -193,7 +197,7 @@ if (process.argv.includes('--region')) {
         assert.ok(packet.inputs.includes(path),path);
       if (inspect && x===-1 && z===-1)
         assert.ok(packet.inputs.includes('public/data/seoul-district-boundaries.json'));
-      if (x===-1 && z===3) {
+      if (x===-1 && (z===3 || z===-1)) {
         if (inspect) for (const path of ['public/structs/road-structs.js','public/structs/road-paint.js',
           'public/structs/station-paint.js','public/traffic-ext/street-lines.js'])
           assert.ok(packet.inputs.includes(path),path);
