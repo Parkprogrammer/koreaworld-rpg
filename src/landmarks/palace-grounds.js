@@ -29,3 +29,40 @@ export function addBridgePlatforms(entries){
     cg.walkSlope=true;
   }
 }
+
+// A single hall references dozens of WebPs. A rejected normal map is
+// otherwise cached by GLTFParser as a missing texture for the whole visit.
+export function schedulePalaceTextures(parser) {
+  if (!/(^|\/)models\/khs\/$/.test(parser.options.path)) return;
+  const loader = parser.textureLoader;
+  const load = loader.load.bind(loader);
+  const queue = [];
+  let active = 0;
+  function pump() {
+    while (active < 8 && queue.length) {
+      active++;
+      queue.shift()();
+    }
+  }
+  loader.load = (url, done, progress, fail) => {
+    let retries = 0;
+    function run() {
+      load(url, image => {
+        active--;
+        done(image);
+        pump();
+      }, progress, error => {
+        active--;
+        if (retries < 2 && error?.name !== 'AbortError') {
+          const delay = retries++ ? 900 : 250;
+          setTimeout(() => { queue.push(run); pump(); }, delay);
+        } else {
+          fail(error);
+        }
+        pump();
+      });
+    }
+    queue.push(run);
+    pump();
+  };
+}
