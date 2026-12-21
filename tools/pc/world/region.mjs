@@ -75,7 +75,7 @@ export function buildRegion(x,z,folder = directory,inspection = false) {
         publish(name + '.kwr', packed);
         const inputs=result.inputs?.concat('public/chunks/bake_'+x+'_'+z+'.json');
         ok({ tile: [x,z], props: props.length, trees: trees.length, landmarks: landmarks.length,
-          lights:lighting.lights.length,bytes: packed.length,inputs });
+          lights:lighting.lights.length,districts:meta.districts?.length??0,bytes: packed.length,inputs });
       } catch (e) { fail(e); }
     });
   });

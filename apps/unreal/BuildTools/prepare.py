@@ -293,8 +293,20 @@ def check_pack(directory):
     ids = set()
     paths = set()
     textures = {}
+    liveries = data.get("liveries", [])
+    ensure(isinstance(liveries, list) and len(liveries) <= 64, "Invalid vehicle paints")
+    seen_paint = set()
+    for paint in liveries:
+        code = paint["id"]
+        ensure(type(code) is int and 1 < code <= 0x7fffffff and code not in seen_paint and
+               paint["kind"] in (2, 3, 4) and paint["twoSided"] is False and
+               set(paint["maps"]) == {"albedo", "glow"} and all(m["uv"] == 0 for m in paint["maps"].values()),
+               "Invalid vehicle paint")
+        check_surface(directory, paint, textures)
+        seen_paint.add(code)
     seams = {}
     triangles = 0
+    transport_keys = set()
     for group in data["groups"]:
         name = group["id"]
         ensure(name not in ids, "Duplicate model")
@@ -302,6 +314,13 @@ def check_pack(directory):
         check_lenses(group)
         variants = group["variants"]
         ensure(variants and variants[-1]["tier"] == "base", "The model requires a fallback")
+        transport = group.get("transport")
+        if name.startswith("transport/") or transport is not None:
+            ensure(name.startswith("transport/") and group["category"] == "actor"
+                   and isinstance(transport, str) and re.fullmatch("[a-f0-9]{40}", transport)
+                   and transport not in transport_keys and len(variants[-1]["parts"]) == 1,
+                   "Invalid or duplicated transport key")
+            transport_keys.add(transport)
         for variant in variants:
             ensure(variant["tier"] in data["tiers"], "Unknown tier")
             if "package" in variant:
@@ -332,6 +351,10 @@ def check_pack(directory):
                 path = directory / "Meshes" / (part["name"] + ".kwm")
                 payload = path.read_bytes()
                 ensure(hashlib.sha256(payload).hexdigest() == digest, "Geometry changed: " + path.name)
+                if transport and variant is variants[-1]:
+                    ensure(variant["sourceHash"] == digest and material == "prop"
+                           and hashlib.sha1(payload, usedforsecurity=False).hexdigest() == transport,
+                           "Transport reference changed")
                 magic, nv, ni, stride = struct.unpack_from("<4sIII", payload)
                 ensure(magic == b"KWM1" and stride == 14 and 0 < nv == part["vertices"] and
                        0 < ni == part["indices"] and ni % 3 == 0 and len(payload) == 16 + 56*nv + 4*ni,
