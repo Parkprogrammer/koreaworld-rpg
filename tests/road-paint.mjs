@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { checkSamgakji, samgakjiBox } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
+import { checkSejong } from './helpers/sejong.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
@@ -1686,6 +1687,30 @@ function section({pos,uv,col},ids,x,axis) {
   // A changed merge beyond the through section invalidates the cuts too.
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
   const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
+  const meshes=[];
+  for(const tz of [-1,-2]) {
+    const marks=midblock.get('-1,'+tz);
+    const part=marks?await build(-1,tz,{xw:Float32Array.from(marks)}):
+      tz===-2?road:await build(-1,tz);
+    const g=new BufferGeometry();
+    g.setAttribute('position',visiblePositions(part));
+    g.setAttribute('uv',new BufferAttribute(part.uv,2));
+    g.setIndex(new BufferAttribute(part.idx,1));
+    const mesh=new Mesh(g);
+    mesh.userData=part;
+    meshes.push(mesh);
+  }
+  checkSejong((x,z)=>{
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    return ray.intersectObjects(meshes).flatMap(({object:{userData:r},face:{a},uv})=>{
+      const k=r.detail[a],blue=r.col[3*a+2];
+      if(k===4 && uv.y-8*Math.floor(uv.y/8)>(uv.x<1?3:4))return [];
+      // Use the PC surface tags for a red strip or skewed zebra.
+      const tag=(k===2 || k===3) && blue<-.39?k+4:k===2 && r.col[3*a+1]<-.5?2.25:k;
+      return [[tag,Math.round(100*blue)]];
+    });
+  });
+  for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
   const paths=liveWalks(road);
