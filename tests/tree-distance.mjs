@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { Matrix4, MeshBasicMaterial, Raycaster, ShaderLib, Vector3 } from 'three';
+import { THREE, S, manifest, overviewBuf, createZeroHitch } from '../scripts/stream-test-world.mjs';
 import { treeInstances } from '../src/tree-shadows.js';
 import { midTreeGeometry } from '../src/tree-distance.js';
 
@@ -68,4 +69,22 @@ for (const height of [6.5, 18]) {
 pool.dispose();
 material.dispose();
 geometry.dispose();
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+const stream = S.createChunkStreamer(scene, manifest, overviewBuf, null, createZeroHitch({ scene, camera }));
+// onBeforeCompile receives a renderer as its second argument. Only the
+// broadleaf branch has a boolean opt-in for spring and autumn colours.
+for (const key of ['tree0', 'tree1', 'far']) {
+  const m = stream.mats[key];
+  const base = m.isMeshLambertMaterial ? ShaderLib.lambert : ShaderLib.standard;
+  const shader = { ...base, uniforms: {} };
+  m.onBeforeCompile(shader, { isWebGLRenderer: true });
+  assert.match(shader.vertexShader, /uWind/);
+  assert.match(shader.fragmentShader, /uSnowL/);
+  assert.equal(shader.fragmentShader.includes('uBloom'), key === 'tree1');
+  assert.equal(shader.fragmentShader.includes('uAut'), key === 'tree1');
+  assert.equal(shader.vertexShader.includes('vCh'), key === 'tree1');
+}
+assert.equal(stream.mats.far.map, stream.mats.tree0.map);
+assert.ok(stream.mats.far.map && stream.mats.far.alphaTest > 0);
 console.log('Mid-distance trees', { bytes, samples });
