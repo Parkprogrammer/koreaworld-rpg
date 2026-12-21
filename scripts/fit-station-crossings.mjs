@@ -131,11 +131,18 @@ export function fitStationCrossings(bytes,ch=tile()) {
   return Buffer.concat([head,...rows]);
 }
 
-// Keep existing ALPK placements unless a marked crossing invalidates one.
-// This also runs after a full SXWK rebuild, without regenerating the kerbside
-// population or changing the list of available tiles.
-export function syncCrossingParking(bytes,write) {
-  const dir=publicFile('data/parking/'), zone=parkingClearZones([],bytes);
+// A realigned approach moves corner and stop exclusions even when
+// the nearby SXWK record is unchanged. Include the narrow arms that
+// affect the junction width before filtering simulated parking.
+function* roadLists() {
+  for(const f of fs.readdirSync(publicFile('chunks/')))if(/^c_-?\d+_-?\d+\.bin$/.test(f)) {
+    const src=fs.readFileSync(publicFile('chunks/'+f));
+    yield decodeChunk(Uint8Array.from(src).buffer).roads;
+  }
+}
+
+export function syncCrossingParking(bytes,write,roads=roadLists()) {
+  const dir=publicFile('data/parking/'), zone=parkingClearZones(roads,bytes);
   let removed=0;
   for(const f of fs.readdirSync(dir)) {
     const m=f.match(/^p_(-?\d+)_(-?\d+)\.bin$/);
@@ -143,7 +150,7 @@ export function syncCrossingParking(bytes,write) {
     const file=new URL(f,dir), src=fs.readFileSync(file);
     const result=clearParkedTile(src,+m[1],+m[2],zone);
     if(src.equals(result)) continue;
-    assert.ok(write,'parking near a marked crossing in '+f+'. Run fit-station-crossings.mjs --write');
+    assert.ok(write,'parking near a crossing or corner in '+f+'. Run fit-station-crossings.mjs --write');
     replaceFile(file,result);
     removed+=(src.length-result.length)/6;
   }
