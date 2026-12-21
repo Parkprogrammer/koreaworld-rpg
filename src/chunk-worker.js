@@ -254,14 +254,17 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     // Retain the source for the paint key, including both outside cuts.
     for (const p of parts) ways.push({ paintPath: p !== pts && pts, c: r.c, w: r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f & RFLAG_BUSLANE, v: f < 128 && f & 8, pts: p });
   }
-  if (isNear) ways.forEach((r, wi) => {
-    if (r.c > 7) return;
+  // Trees use both street and footprint indices at either density. Only
+  // near tiles transfer road segments and collision data to the renderer.
+  for (let wi = 0; wi < ways.length; wi++) {
+    const r = ways[wi];
+    if (r.c > 7) continue;
     const P = r.pts, hw = r.w * .5, pad = hw + (r.c <= 4 && !r.b ? 14 : 7);
     for (let i = 0; i + 1 < P.length; i++) {
       const [ax, az] = P[i], [bx, bz] = P[i + 1], [ux, uz] = sdir(ax, az, bx, bz);
       gAdd(ax, az, bx, bz, [ax, az, bx, bz, hw, ux, uz, wi, r.c, r.b || r.f>>6===1], pad);
     }
-  });
+  }
   const onRoad = (x, z, pad = 0, mc = 7, skp = -2) =>
     gAt(x, z).some(s => (s[8] <= mc || mc===4 && ways[s[7]].entrance) &&
        (skp < -1 || !s[9] && s[7] !== skp) && segDist(x, z, s[0], s[1], s[2], s[3]) < s[4] + pad);
@@ -331,8 +334,11 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const facadeTop = detailFacade ? top - .9 : top, facadeH = facadeTop - gc;
     const rows = (dm >> 4 & 255) || max(1, round(facadeH / floor));
     const floorA = k == 2 && h < 6 && facadeH < 3.96 && facadeH > 2.4 ? floor : facadeH > floor * .6 ? facadeH / rows : floor;
-    const slabW = k == 1 && h >= 15 && !glass && n >= 4 && gB > 2 && gA / gB >= 1.8 ? gB * 2 : 0;
-    const balc = dfN && k == 1 && h >= 15;
+    const tower = k == 1 && h >= 15 && !glass;
+    const slabW = tower && n >= 4 && gB > 2 && gA / gB >= 1.8 ? gB * 2 : 0;
+    const balc = tower && detailFacade;
+    // Resolve the plan before an instanced facade can skip the wall loop.
+    if (!isNear && tower && !isFill) SM?.bal?.(coll, P, EL, s, slabW, ax, az);
     let hipRise = 0;
     const q4 = !glass && !isFill && n == 4, gable = q4 && k == 6 && isNear && h > 3 && h < 12;
     if ((gable || q4 && k == 2 && !roofIsGiwa && top - base > 6 && h9 && hr(5, 5) < .3) &&
@@ -341,7 +347,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     if (k == 2 && h < 15 && !hipRise && !roofIsGiwa && (r * 9 % 1 < .28 || roofIdx < 3)) rc = lin(TB[3][roofIdx % 2 + 1]);
     const piloti = dfN && k == 2 && r2 < .5 && h9;
     if (skip?.[bIdx >> 3] >> (bIdx & 7) & 1) {
-      if (!ov && !glass && norm && !gw && !hipRise && !balc && !piloti) { if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
+      if (!ov && !glass && norm && !gw && !hipRise && !balc && !piloti) { coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
       veto.push(bIdx);
     }
     const lr = !hipRise && (k == 2 || k == 1 && h < 15) && h < 20, para = dfN && !crown && !hipRise && h >= 9; // 옥상 난간: 평지붕 9 m 이상 상자 건물 모두 (사무실, 상가도, 2026-12-12)
@@ -422,11 +428,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const uLo = nw ? sideWall && c0[0] - c0[2] > (c0[0] + c0[1] + c0[2]) / 8 ? -.06 : .06 : u0, uHi = nw ? .06 : u1;
       const gi = W == wallB ? ht(xi, zi) : 0, gj = W == wallB ? ht(xj, zj) : 0, gL = min(gi, gj) || gc;
       const aoY = gc + 3.2, ao = detailFacade && lo == base && aoY < facadeTop - .5;
-      const lb = ao && glass && h >= 20, fA = ao && !lb ? .62 : 1, pil = ao && piloti;
+      const pil = ao && piloti, lb = ao && glass && h >= 20;
+      // geo.v copies RGB immediately. Reuse the two shades across the wall.
+      const foot = ao && !lb ? mul(c0, .62) : c0;
       // The lobby shade boundary is not a storey. Keep the vertical
       // texture scale continuous even through the buried skirt.
-      const wv = (j, y, f = 1) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, mul(c0, f), ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
-      const A = pil ? -1 : wv(0, lo, fA), Bv = pil ? -1 : wv(1, lo, fA);
+      const wv = (j, y, color = c0) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, color, ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
+      const A = pil ? -1 : wv(0, lo, foot), Bv = pil ? -1 : wv(1, lo, foot);
       let A2 = A, B2 = Bv;
       if (ao) {
         const y = min(pil ? gL + max(2.6, floorA * .77) : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
@@ -526,7 +534,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         }
       }
       if (k == 2 && h >= 9 && hv >= .7) {
-        const v = fl(hv * 7) % n, [ux, uz] = sdir(P[0], P[1], P[2], P[3]), w = 3 + (hv - .7) * 3.3;
+        const v = fl(hv * 7) % n, [ux, uz] = EL[0], w = 3 + (hv - .7) * 3.3;
         for (const f of AR[9]) {
           const [qx, qz] = tv(v, f), R = rect4(qx, qz, w / 2, 1.5, ux, uz);
           if ([w / 2, 0].every(a => [1.5, 0].every(b => eachPt(rect4(qx, qz, a, b, ux, uz), (x, z) => inP(x, z, .3) && !inB(x, z, P)))) && (!core || fr(qx, qz, 1.6))) {
@@ -578,7 +586,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       }
     }
 
-    if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
+    coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
     if (isNear && fitted) structures.mark(coll.at(-1), fitted);
   }
 
