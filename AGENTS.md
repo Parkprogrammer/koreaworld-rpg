@@ -46,6 +46,8 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 - For PC scene changes, stage both clients from source. Run `npm run pc:unreal` and `npm run test:unreal` for the pack and reader. Test the actual editor separately. For the preview use `npm run pc:native` and `npm run test:pc-native`. Exercise base-only, missing optional art, mixed detail and full art. Report which engines and platforms actually ran. Never auto-publish assets or copy output into the live web client.
 - Treat the [whole game](docs/PC-WORLD.md#english) as the compatibility target. Beon is one regression scene. For a new game command, test a replay, reload, cancellation and the active character, including a non-Seoul case when geography matters. Add a fallback to the model pipeline before optional art. For the PC link run `npm run test:pc-world`, then `npm run pc:world` and `npm run pc:world:check` when gameplay changes. Only one session may apply a command. Keep private sessions and developer inputs out of Shipping.
 
+- Keep [PC region inputs](docs/PC-WORLD.md#roads-and-the-seoul-boundary) aligned with the game's actual loaders. When a loader, web road attribute or building pack changes, check original neighbours and source tracking. Use the relevant `test:pc-streets`, `test:pc-borders` or `test:pc-districts` fixture. Compare both sides of a boundary. Reserve exhaustive sweeps for manual verification.
+
 ## 2. Honest claims
 
 - Measured and estimated values never mix. Unverified heights, facades, shop names and statistics carry an estimated flag.
@@ -163,6 +165,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 생활과 저장 작업은 [인물별 소유 범위](docs/GOD-BODY.md)와 [오프라인 변환 검사](docs/CLIENTS.md#life)를 따릅니다. 가상 자료로 인물 전환, 새로고침과 동시 변경을 확인합니다. 개인 저장 기록은 빌드와 커밋에 넣지 않습니다.
 - PC 장면을 바꾸면 원본에서 양쪽을 다시 준비합니다. `npm run pc:unreal`, `npm run test:unreal`로 팩과 판독기를 확인하고 실제 언리얼 에디터는 따로 검증합니다. 검증판은 `npm run pc:native`, `npm run test:pc-native`로 확인합니다. 기본만 설치, 선택 파일 누락, 일부 교체, 전체 교체를 시험합니다. 실행한 엔진과 운영체제를 구분해 기록합니다. 생성물을 운영 웹판에 자동 반영하지 않습니다.
 - 호환 범위는 [게임 전체](docs/PC-WORLD.md#한국어)입니다. 번동은 고정 검증 구역입니다. 새 명령을 만들면 재생, 재시작, 취소, 현재 몸을 검사하고 지역 차이가 있으면 서울 밖도 확인합니다. 모델 변환은 기본형부터 연결합니다. PC 연결은 `npm run test:pc-world`로, 플레이 변경은 `npm run pc:world`와 `npm run pc:world:check`로 확인합니다. 명령을 적용하는 세션은 하나만 둡니다. 임시 세션과 개발 입력은 Shipping에서 제외합니다.
+
+- [PC 지역 입력](docs/PC-WORLD.md#도로와-서울-외곽의-건물)은 실제 게임 로더에 맞춘다. 웹의 지도 로더, 도로 속성, 건물 자료가 달라지면 이웃 원본과 입력 추적도 확인한다. 관련된 `test:pc-streets`, `test:pc-borders`, `test:pc-districts` 사례를 고르고 경계 양쪽을 비교한다. 전수 검사는 수동으로 진행한다.
 
 ## 2. 정직한 주장
 

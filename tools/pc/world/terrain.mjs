@@ -2,8 +2,10 @@
 // process, since the game's regional provider fetches URL-based resources.
 import { readFileSync } from './build-inputs.mjs';
 import { crossingMarks } from './markings.mjs';
+import { roadAsset,roadInputs } from './streets.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
+import { SEOUL_DISTRICT_BOUNDARIES_URL,setSeoulDistrictBoundaries } from '../../../src/districts.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
@@ -57,6 +59,7 @@ export function locate(lat, lon) {
 }
 
 async function localAsset(url) {
+  if (url instanceof URL) return roadAsset(url);
   const relative = String(url);
   if (!/^(korea|data|north)\/[a-zA-Z0-9_.-]+$/.test(relative) || relative.endsWith('/..') || relative.endsWith('/.'))
     return new Response(null, { status: 404 });
@@ -99,16 +102,38 @@ export async function openMap() {
       if (!seoul && !tile.lake) tile.lake = kr.getLakeData(tx,tz);
       return tile;
     }
+    const originals=new Map();
+    let districtsLoaded=false;
+    function seoulCell(entry) {
+      // The web boot loader supplies exact administrative polygons to
+      // patchChunk. Its emergency rectangle cuts neighbouring cities off
+      // at empty corners. Track the file only if a Seoul chunk needs it.
+      if (!districtsLoaded) {
+        setSeoulDistrictBoundaries(JSON.parse(data(SEOUL_DISTRICT_BOUNDARIES_URL)));
+        districtsLoaded=true;
+      }
+      if (!originals.has(entry.file)) {
+        if (originals.size>=40) originals.delete(originals.keys().next().value);
+        originals.set(entry.file,bytes('chunks/'+entry.file));
+      }
+      return originals.get(entry.file);
+    }
+    async function neighbour(x,z) {
+      const entry=manifest.chunks[x+','+z];
+      if (entry) return seoulCell(entry);
+      if (kr.hasLandChunk(x,z)) return (await kr.buildChunk(x,z)).raw;
+    }
     async function cell(x, z, lod='near') {
       const key = x + ',' + z, entry = manifest.chunks[key];
       const tx = Math.floor(x/2), tz = Math.floor(z/2);
       await prepare(tx,tz);
-      const { raw, reach } = entry ? { raw: await kr.patchChunk(x,z,bytes('chunks/' + entry.file)) }
+      const { raw, reach } = entry ? { raw: await kr.patchChunk(x,z,seoulCell(entry)),reach:entry.reach }
         : await kr.buildChunk(x, z);
       const [demBuf, ...extraDemBufs] = await Promise.all(chunkTerrainOffsets(x, z, reach)
         .map(([i,j]) => ground(tx+i, tz+j)));
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
+        ...await roadInputs(x,z,lod,!entry,neighbour),
         xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }

@@ -1,5 +1,6 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
+#include "KoopRoad.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -82,6 +83,13 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
             V.UV0 = FVector2D(Source.UV[0], Source.UV[1]);
             V.UV1 = FVector2D(Source.Tags[0], Source.Tags[1]);
             V.Color = FLinearColor(Source.Colour[0],Source.Colour[1],Source.Colour[2],Source.Colour[3]).ToFColor(false);
+            if (Type==KoopLive::Surface::Road)
+            {
+                const KoopRoad::Survey Lane(Source);
+                V.Color = FLinearColor(Lane.R,Lane.G,Lane.B,1.f).ToFColor(false);
+                V.UV2 = FVector2D(Lane.LineX,Lane.LineY);
+                V.UV3 = FVector2D(Lane.MarkX,Lane.MarkY);
+            }
             Section.SectionLocalBox += V.Position;
         }
         for (uint32 I = 0; I < Mesh.Indices; ++I) Section.ProcIndexBuffer[I] = Mesh.Index(I);

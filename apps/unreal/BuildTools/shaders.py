@@ -17,7 +17,9 @@ SHARED = {
     "SecondsInScene": "float", "NightAmount": "float",
     "Wetness": "float", "SnowCover": "float",
 }
+VERTEX = {"Road strokes", "Road controls", "Road interruptions", "Road surveys"}
 EXTRA = {
+    "Lane and crossing paint": {name: "float4" for name in ("Stroke", "Control", "Breaks", "Survey")},
     "Moving ripple normal": {f"Hit{i}": "float3" for i in range(6)},
     "Lens": {"LensR": "float", "LensG": "float", "LensB": "float"},
     "Albedo": {"ColourMap": "float3"},
@@ -38,13 +40,14 @@ def expressions(header=HEADER):
     blocks = {k: decode(s) for k, s in re.findall(r'const FString (\w+) = TEXT\(' + strings + r'\);', text)}
     calls = r'Custom\(TEXT\("([^"]+)"\),\s*(?:(\w+)\s*\+\s*)?TEXT\(' + strings + r'\),'
     shaders = {k: (blocks[prefix] if prefix else "") + decode(s) for k, prefix, s in re.findall(calls, text)}
-    if not shaders or len(shaders) != text.count("Custom(TEXT(") or not set(EXTRA) <= shaders.keys():
+    if not shaders or len(shaders) != text.count("Custom(TEXT(") or not (set(EXTRA) | VERTEX) <= shaders.keys():
         raise ValueError("Unrecognized or duplicate custom expression")
     for name, body in shaders.items():
-        args = SHARED | EXTRA.get(name, {})
+        args = ({"LaneCode": "float2", "MarkCode": "float2"} if name in VERTEX
+                else SHARED | EXTRA.get(name, {}))
         params = ", ".join(ty + " " + key for key, ty in args.items())
         inputs = ", ".join(ty + " " + key + f": TEXCOORD{i}" for i, (key, ty) in enumerate(args.items()))
-        ret = "float" if name in SCALAR else "float3"
+        ret = "float4" if name in VERTEX else "float" if name in SCALAR else "float3"
         yield name, f"""
 {ret} Expression({params})
 {{
@@ -52,8 +55,8 @@ def expressions(header=HEADER):
 }}
 float4 main({inputs}) : SV_Target
 {{
-    float3 result = Expression({', '.join(args)});
-    return float4(result, 1);
+    {ret} result = Expression({', '.join(args)});
+    return {"result" if name in VERTEX else "float4(result.xxx, 1)" if name in SCALAR else "float4(result, 1)"};
 }}
 """
 
@@ -68,10 +71,11 @@ def main():
         root = Path(directory)
         for i, (name, source) in enumerate(shaders):
             path = root / f"node{i}.hlsl"
-            path.write_text(source)
+            profile = 'vs_6_0' if name in VERTEX else 'ps_6_0'
+            path.write_text(source.replace(': SV_Target', ': SV_Position') if name in VERTEX else source)
             for suffix, options in [("dxil", []), ("spv", ["-spirv", "-fspv-target-env=vulkan1.2"])]:
                 output = path.with_suffix("." + suffix)
-                result = subprocess.run([compiler, "-HV", "2021", "-Ges", "-WX", "-T", "ps_6_0", "-E", "main",
+                result = subprocess.run([compiler, "-HV", "2021", "-Ges", "-WX", "-T", profile, "-E", "main",
                                          *options, "-Fo", str(output), str(path)], capture_output=True, text=True)
                 if result.returncode or not output.is_file() or not output.stat().st_size:
                     raise ValueError(name + " " + suffix + " failed: " + result.stderr)
