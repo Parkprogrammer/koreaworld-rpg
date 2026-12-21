@@ -161,9 +161,11 @@ function workZone(ch,hd) {
 // parking aisles drawn under sidewalks. This is physical pavement, so
 // it must not depend on HD pack availability or request order.
 export function entrances(ch,ways) {
-  const keys=STATIONS[ch.tx+','+ch.tz]?.entrances;
-  if(keys)for(const r of ways)if(r.c===5 && !r.f && !r.paintPath &&
-    keys.includes(paintKey(r.c,r.w,r.f,r.pts)))r.entrance=true;
+  const {entrances:keys,opening}=STATIONS[ch.tx+','+ch.tz]||{};
+  if(keys)for(const r of ways)if(r.c===5 && !r.f && !r.paintPath) {
+    const key=paintKey(r.c,r.w,r.f,r.pts);
+    if(keys.includes(key))r.entrance=opening?.[0]===key ? opening.slice(1) : true;
+  }
 }
 
 // At a shallow urban fork the through lanes must keep their dashes.
@@ -217,7 +219,13 @@ export function forkEdges(hd,ch,worker) {
     }
     if(measured && !r.f && r.c>=2 && r.c<=4 && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16) {
       const paths=measured.get(paintKey(r.c,r.w,r.f,r.pts));
-      if(paths)(marks.undivided??=[]).push({start:base,end:base+P.length*3,paths});
+      if(paths) {
+        const end=base+P.length*3;
+        // Both 515s are part of this survey. Clear the two procedural
+        // edges only after the complete measured arm has landed.
+        const kerbs=paths===kerbed ? [[base,end],[base+2,end]] : undefined;
+        (marks.undivided??=[]).push({start:base,end,paths,kerbs});
+      }
     }
     if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
       rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
@@ -282,6 +290,7 @@ export function forkEdges(hd,ch,worker) {
   }
   const laneSet=marks?.station?.undivided;
   const measured=laneSet && new Map();
+  let kerbed;
   if(laneSet)for(const [sig,key,...paths] of [laneSet,...marks.station.branches||[]])
     if(stripeSignature(ch,hd,paths)===sig)measured.set(key,paths);
   const connector=marks?.station?.connector;
@@ -328,6 +337,12 @@ export function forkEdges(hd,ch,worker) {
     }
   } else if(connector && stripeSignature(ch,hd,connector.slice(2))===connector[0])
     routes.push({spans:[]});
+  // Only a worker that can compact the Gwanghwamun crossing meshes
+  // has room for the extra arm without dropping a cycle crossing.
+  if(measured && worker?.kerbed && marks.station.verge?.[4] && marks.station.kerbed) {
+    const [sig,key,...paths]=marks.station.kerbed;
+    if(sig===stripeSignature(ch,hd,paths))measured.set(key,kerbed=paths);
+  }
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
@@ -394,7 +409,7 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
 export const MEDIANS={
   14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
     [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
-  "-1":{"-2":[3927405464,[24620080,2295332707,2451313982,4119216388],
+  "-1":{"-2":[2227462288,[24620080,2295332707,2451313982,4119216388],
     -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
     [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
       [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],

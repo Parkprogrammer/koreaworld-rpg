@@ -213,6 +213,11 @@
           "date": "2026-12-21",
           "ko": "열차가 오기 전 안전문 앞에서 계속 걸어도 승객이 선로로 넘어가지 않는지 확인해 주셔서 감사합니다.",
           "en": "Thank you for testing that closed platform doors keep passengers safe even while they continue walking."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "PC와 게임 원본의 시민 일과, 장소별 활동과 파일 사용 내역을 함께 확인할 수 있게 해 주셔서 감사합니다.",
+          "en": "Thank you for tracing citizen routines, venue activities and the files they use across the PC and source builds."
         }
       ]
     },
@@ -351,6 +356,11 @@
           "date": "2026-12-21",
           "ko": "역사 지붕이 준비될 때까지 기다려 역 주변의 도로와 건물을 실제로 검사하게 해 주셔서 감사합니다.",
           "en": "Thank you for making the road and building audits wait for station canopies before checking the surrounding streets."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "거리 시설물과 충돌 정보를 끊긴 뒤에도 복구하고, 자전거 거치대와 가로등을 배치할 때 같은 지형을 다시 읽지 않도록 개선해 주셔서 감사합니다.",
+          "en": "Thank you for restoring street furniture and collision data after interrupted reads and reusing terrain tiles when placing bicycle racks and streetlights."
         }
       ]
     },

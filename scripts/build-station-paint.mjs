@@ -341,8 +341,14 @@ function mouth({entry,ch,crossing},id,j,left,right,point) {
 // Saemunan-ro. Use the measured dividers only together with the
 // pavement and B2 source they were checked against.
 const asymmetric=JSON.parse(fs.readFileSync(url('data/roads/saemunan-lines.json')));
-const [officeEast,palaceWest,refuge,squareSouth,squareNorth,plaza,turnBay,...gangnam]=
+const [officeEast,palaceWest,refuge,squareSouth,squareNorth,plaza,turnBay,
+  gangnamWest,gangnamEast,eastOfSquare,roundabout]=
   JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
+const gangnam=[gangnamWest,gangnamEast];
+function approach(ch,hd,i,lines) {
+  const {c,w,flags,pts}=ch.roads[i];
+  return undivided(ch,hd,i,[paintKey(c,w,flags,pts),...lines]);
+}
 // A change in pavement width need not interrupt a measured stripe.
 // Keep all road keys together. A different B2, crossing, or missing
 // ribbon must leave the ordinary worker paint on every participating arm.
@@ -466,6 +472,7 @@ const square={maxWidth:20,dashZ:-682};
   const {entry,ch,hd,crossing,surveyed,perimeter}=await tile(-1,-2);
   entry.undivided=undivided(ch,hd,5,asymmetric[1]);
   entry.branches=[1,4,22].map((r,i)=>undivided(ch,hd,r,asymmetric[i+2]));
+  entry.kerbed=approach(ch,hd,53,eastOfSquare);
   // One full cross-section per entrance. The two raised bands have a
   // different source width, so the ordinary width-match test skips them.
   const entrances=JSON.parse(fs.readFileSync(url('data/roads/saemunan-entrances.json')));
@@ -508,7 +515,12 @@ const square={maxWidth:20,dashZ:-682};
   const upper=crossing(1986,[[67,1]]);
   crossing(30621,[[48,1]]);
   perimeter(surveyed(36383),surveyed(31200),surveyed(45498));
-  entry.duplicates=[[-64.3,-698.1,...surveyed(36387).slice(0,2),...surveyed(2014).slice(0,2)]];
+  // The worker estimates an extra zebra on the north arm. Its setback
+  // follows the widest transverse road. Only retire it when the real
+  // south and side road crossings both landed.
+  const [jx,jz,jX,jZ]=ch.roads[58].pts;
+  const [dx,dz]=unit(jX-jx,jZ-jz),offset=ch.roads[53].w/2+2+1.8;
+  entry.duplicates=[[cm(jx+dx*offset),cm(jz+dz*offset),...surveyed(36387).slice(0,2),...surveyed(2014).slice(0,2)]];
   // KT, at the east kerb of the square. B3 labels all three bands
   // 5321. The city lists two zebra bands. The southern strip is red
   // in the aerial view. Change its appearance only, never its use.
@@ -950,6 +962,26 @@ assert.ok(Object.keys(streets).length>=90,'missing bus median coverage');
   assert.ok(hypot(p[0]-p[2],p[1]-p[3])<12 && hypot(p[2]+1322,p[3]-629)<2);
   assert.ok(![...registry.values()].some(([x,z])=>hypot(x-p[2],z-p[3])<8));
   crossing([p[2],p[3]],[[103,0]],null,0,true);
+}
+{
+  const {ch,hd,entry,surveyed}=await tile(0,-2);
+  entry.undivided=approach(ch,hd,4,roundabout);
+  const {c,w,flags,pts}=ch.roads[3];
+  const [x,z,u,v,half,depth]=surveyed([12.2,-681.3],.1);
+  assert.ok(c===5 && !flags && cm(w)===6.5 && half===4.1 && depth===1 && v>.99);
+  const [a,b,A,B]=pts;
+  assert.ok(hypot(x-A,z-B)<.02 && abs(a-A)<.01 && B-b>8);
+  entry.entrances=[paintKey(c,w,flags,pts)];
+  entry.opening=[entry.entrances[0],x,z,cm(half+.05)];
+  // Paint on the actual aisle. A second surface spanning its whole
+  // width can cut through the bars on a cross slope. Fill just the
+  // two flared ends, overlapping the aisle by a few centimetres.
+  entry.sides=[[x,z,cm(w)]];
+  const shoulder=half-w/2+.05;
+  entry.aprons=[-1,1].map(side=>{
+    const p=x+side*(w+shoulder)/2;
+    return [p,z-3,p,z+depth+.2,shoulder+.06].map(cm);
+  });
 }
 // The full B3 ring and the runtime rectangle can round to different
 // decimetres. Check all four dimensions and both axes before binding.
