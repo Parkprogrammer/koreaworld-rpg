@@ -249,6 +249,11 @@
         },
         {
           "date": "2026-12-21",
+          "ko": "지도가 늦게 도착해도 부산 자갈치 앞 해안선과 학교 운동장이 제자리로 돌아오도록 고쳐 주셔서 고맙습니다.",
+          "en": "Thank you for restoring the shoreline at Jagalchi in Busan and school grounds when map files arrive late."
+        },
+        {
+          "date": "2026-12-21",
           "ko": "서울 버스정류장을 승차문 쪽에 맞추고 정차 지점과 교차로의 거리까지 확인해 주셔서 고맙습니다.",
           "en": "Thank you for matching Seoul stops to the boarding side and checking how far buses stop from junctions."
         },
