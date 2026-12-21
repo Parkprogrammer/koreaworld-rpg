@@ -30,6 +30,8 @@ function overview(x,z){
   return h+(at(seoul,x,z)-h)*Math.max(0,Math.min(1,d/850));
 }
 const terrainByGate={
+  'gwangju-jwaseungdang':{x:17930,z:9680,width:.96},
+  'gwangju-iljanggak':{x:17960,z:9690,width:.96},
   'gwangju-oesammun':{x:17990,z:9710,width:.72,
     // 10 m terrain grid sampled in the game on both sides of the 17/18 tile seam.
     detail:[354.8,353.9,353,353.8,353,352.4,352.5,351.9,351.5,352,351.5,351]},
@@ -59,6 +61,10 @@ for(const site of Object.values(terrainByGate)){
 
 // Measured centreline elevations from sample-dem.mjs at 2 m spacing.
 const gates=[
+  {id:'gwangju-jwaseungdang',bays:5,lip:4.05,threshold:1.42,steps:12,drop:.19,
+    samples:[2.08,1.53,1.2,.88,.58,.27,0,-.22,-.42,-.62,-.83,-1.12,-1.56]},
+  {id:'gwangju-iljanggak',bays:4,lip:2.74,threshold:.86,steps:15,drop:.195,
+    samples:[1.71,1.47,1.24,.98,.71,.43,0,-.5,-1,-1.49,-1.99,-2.05,-2.08]},
   {id:'gwangju-jihwamun',R:1.675,D:4.3,threshold:1.94,height:4.75,steps:32,drop:.19,
     samples:[-4.62,-3.91,-3.19,-2.43,-1.62,-.81,0,.82,1.67,2.52]},
   {id:'gwangju-jeonseungmun',stones:10,R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.167,
@@ -84,7 +90,7 @@ globalThis.fetch=async()=>Response.json({...readMeta,meta:readMeta.meta.filter(m
 const {createLandmarkManager}=await import('../src/landmarks/index.js');
 try{ for(const gate of gates)await check(gate); }finally{ restore(); }
 
-async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,left,right}){
+async function check({id,bays,lip,stones,R,D,threshold,height,steps,drop,samples,left,right}){
   const south=id==='gwangju-jihwamun',outer=id==='gwangju-oesammun',palace=outer||id==='gwangju-hannamru';
   const read=key=>JSON.parse(readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),hero=world.heroLandmarks.find(e=>e.id===id);
@@ -126,7 +132,12 @@ async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,lef
   // Measure stone clearances at the outer arch, then trace the open passage.
   const V=(...p)=>new Vector3(...p);
   const lanes=outer?[-3,3]:palace?[-3.15,3.15]:[0];
-  if(bays){
+  if(lip){
+    for(const u of [-3,-1,1,3]){
+      const h=threshold+1.6;
+      assert.ok(cast(V(u,h,lip),V(u,h,-lip))<lip,id+' closed front shutters');
+    }
+  }else if(bays){
     for(const h of [threshold+.74,threshold+1.68]){
       const opening=u=>cast(V(u,h,6.38),V(u,h,-6));
       for(const u of [-2.85,0,2.85])assert.ok(opening(u)>10,id+' open central bays');
@@ -191,19 +202,26 @@ async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,lef
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
   const inner=outer?4:palace?2:north?5:east?7:south?6:0;
   for(let i=-inner;i<=steps;i++){
-    const v=outer?(i<0?-3.45+(i+.5)*.42:i===0?1:3.55+(i-.5)*.42):
+    const v=lip?lip+(i-.5)*.4:outer?(i<0?-3.45+(i+.5)*.42:i===0?1:3.55+(i-.5)*.42):
       bays?(i===0?6:6.65+(i-.5)*.4):palace?(i<0?-3.41+(i+.5)*.45:i===0?1:3.55+(i-.5)*.45):
       i<0?(south?4.61-(i+.5)*.42:-D-.29+(i+.5)*.42):south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
     const expected=threshold-Math.abs(i)*(i>=0||palace?drop:south?.18:.179);
-    for(const u of bays?[-1.6,0,1.6]:palace?lanes:[-R+.475,0,R-.475]){
+    // A centred vertical ray cannot see through a hollow stair abutment.
+    // Check both flanks 3 cm above the packaged terrain at the upper steps.
+    if(lip&&i>0&&i<=3)for(const side of [-1,1]){
+      const u=side*1.53,h=at(west,x+u*c+v*s,z+v*c-u*s)-at(west,x,z)+.03;
+      const hit=cast(V(side*1.8,h,v),V(0,h,v));
+      assert.ok(Math.abs(hit-.26)<.02,[id,'open stair base',i,side,hit]);
+    }
+    for(const u of lip?[-1,0,1]:bays?[-1.6,0,1.6]:palace?lanes:[-R+.475,0,R-.475]){
       const h=lm.platformAt(x+u*c+v*s,z+v*c-u*s,Infinity,.6,true)-y;
       assert.ok(Math.abs(h-expected)<.001);
       assert.ok(Math.abs(cast(V(u,h+.2,v),V(u,h-1,v))-.2)<.005);
     }
   }
   assert.equal(meta.plat.length,inner+steps+1);
-  const back=outer?-6:bays?-2:palace?-4.8:south?-11.2:inner?-D-.29-inner*.42-.48:-D-1;
-  const front=outer?8.3:bays?6.65+steps*.4+.57:palace?6.5:south?4.61+inner*.42+.48:D+.29+steps*.42+.48;
+  const back=lip?lip-.52:outer?-6:bays?-2:palace?-4.8:south?-11.2:inner?-D-.29-inner*.42-.48:-D-1;
+  const front=lip?lip+steps*.4+.57:outer?8.3:bays?6.65+steps*.4+.57:palace?6.5:south?4.61+inner*.42+.48:D+.29+steps*.42+.48;
   function walk(sign,run,hz,offset,from=back,to=front){
     const distance=to-from-.1;
     const v0=sign>0?from:to,person=new Group();
@@ -243,7 +261,7 @@ async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,lef
         }
     // The gate leaves narrow the central route. Check both edges of the
     // wider stair separately, then walk through the two other open bays.
-    if(bays&&g)for(const hz of [60,30,20,10])for(const sign of [-1,1])for(const run of [false,true]){
+    if(bays&&!lip&&g)for(const hz of [60,30,20,10])for(const sign of [-1,1])for(const run of [false,true]){
       for(const offset of [-1.6,-1.2,1.2,1.6,-2.85,2.85]){
         const stair=Math.abs(offset)<2;
         const [ok,v]=stair?walk(sign,run,hz,offset,6.25):walk(sign,run,hz,offset,back,6.18);
