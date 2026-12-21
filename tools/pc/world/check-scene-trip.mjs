@@ -40,9 +40,15 @@ function measureScene() {
         mesh.getMatrixAt(i,transform);
         transform.premultiply(mesh.matrixWorld);
       } else transform.copy(mesh.matrixWorld);
-      const at=[0,Math.floor(p.count/2),p.count-1].map(j=>
-        new T.Vector3().fromBufferAttribute(p,j).applyMatrix4(transform).toArray());
-      points.push([p.count,at]);
+      // One source track may need multiple uploads. Check each boundary
+      // against the original, unsplit geometry in station coordinates.
+      const span=mesh.name==='metro-track'?30720:p.count;
+      for (let first=0;first<p.count;first+=span) {
+        const count=Math.min(p.count-first,span);
+        const at=[0,Math.floor(count/2),count-1].map(j=>
+          new T.Vector3().fromBufferAttribute(p,first+j).applyMatrix4(transform).toArray());
+        points.push([count,at]);
+      }
     }
   });
   return {points,inside:!!t.ride,doors:t.ride?.doors,kmh:t.ride?.speed,street:!!t.streetView,
