@@ -281,6 +281,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     const [x0, z0, x1, z1] = polyBB(P);
     // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
     if (x0 === x1 && z0 === z1) continue;
+    // Mulbit floating stage. Replace only the extruded shell, retain the chunk ID.
+    if (ch.tx===-9 && ch.tz===7 && n===44 && h===12 &&
+        abs(P[0]+4402.2)<.1 && abs(P[1]-3799.1)<.1) { veto.push(bIdx); continue; }
     for (let i = 0; i < n; i++) {
       const x = P[i * 2], z = P[i * 2 + 1], g = ht(x, z);
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;

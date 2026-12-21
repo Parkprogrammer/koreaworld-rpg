@@ -81,6 +81,26 @@ try {
   assert(people.count<people.instanceMatrix.count);
   at(-4000,4140);
   assert.deepEqual(people.instanceMatrix.array,initial);
+  // Coordinate and visibility regression checks from the mapped site entrances.
+  for(const [id,osm,x,z] of [
+    ['stage',2669689424,-4414.7,3797.9],['roll',339498775,-4273.5,4129.2],
+    ['play',487936939,-3629,4571],['plaza',4856081121,-3973.4,4301.5],
+    ['ticket',10198784618,-3517.7,4630.1],['mapo',5841467531,-4372.9,4049.4],
+    ['naru',5841467530,-3848.5,4285.9],['wonhyo',5841467529,-3613.9,4640]
+  ]){
+    at(x,z);
+    const m=scene.getObjectByName('yeouido-site-'+id);
+    assert(m.visible && m.userData.osm===osm);
+    m.geometry.computeBoundingBox();
+    const b=m.geometry.boundingBox;
+    assert(x>=b.min.x && x<=b.max.x && z>=b.min.z && z<=b.max.z,id);
+    if(id==='stage')assert(b.max.y>15&&b.min.y<3.55);
+    if(['mapo','naru','wonhyo'].includes(id)){
+      const bikes=scene.getObjectByName('yeouido-'+id+'-rentals');
+      const tires=scene.getObjectByName('yeouido-'+id+'-tires');
+      assert(bikes.visible && tires.count===bikes.count*2);
+    }
+  }
   // Check parking independently of the static picnic and fountain crowd.
   assert.equal(data.bays.length,170);
   for(const [x,y,z,a] of data.bays){

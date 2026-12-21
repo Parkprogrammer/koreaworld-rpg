@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import {decodeTerrainOverview,ROOF_PALETTE} from '../src/chunk-format.js';
+import {decodeChunk,decodeTerrainOverview,ROOF_PALETTE} from '../src/chunk-format.js';
 import {WORKER_TABLES} from '../src/worker-tables.js';
 const read=name=>Uint8Array.from(fs.readFileSync('public/chunks/'+name)).buffer;
 const man=JSON.parse(fs.readFileSync('public/chunks/manifest.json'));
@@ -12,6 +12,11 @@ for(const tz of [7,8]) {
   const key='-9_'+tz;
   await self.onmessage({data:{type:'build',id:1,key,lod:'near',buffer:read('c_'+key+'.bin'),demBuf:read('height_-5_'+Math.floor(tz/2)+'.bin')}});
   assert.equal(last.type,'built',last.message);
+  if(tz===7){
+    const chunk=decodeChunk(read('c_'+key+'.bin'));
+    const stage=chunk.buildings.findIndex(({pts:p})=>p.length===88 && Math.abs(p[0]+4402.2)<.1 && Math.abs(p[1]-3799.1)<.1);
+    assert(stage>=0 && last.archVeto.includes(stage),'duplicate building at water stage');
+  }
   const {pos,col,idx}=last.road;
   const expected=tz===7?[[.75,.69,.58]]:[[.59,.29,.24],[.92,.89,.77],[.96,.73,.32]];
   for(const rgb of expected) {

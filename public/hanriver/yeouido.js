@@ -1,3 +1,4 @@
+import {buildSites} from './yeouido-sites.js';
 import data from './yeouido-data.js';
 
 // Seoul Hangang HQ, https://hangang.seoul.go.kr/www/contents/861.do?mid=854
@@ -350,7 +351,7 @@ function grove(T,scene,season,time) {
   const leaves=surface(T,scene,'yeouido-cherries',mat);
   const rand=twigRandom(7954);
   const palette=[0x90b14e,0x64923e,0xa7be59,0x76a741,0xbec964,0x70a43e];
-  [...data.trees,...data.bank].forEach(([x,y,z,k],i)=>{
+  [...data.trees,...data.bank,...data.borderTrees].forEach(([x,y,z,k],i)=>{
     const height=k*(.93+rand()*.46),spread=k*(.82+rand()*.48);
     const wood=[0x594939,0x655142,0x504138,0x6c5947][i%4];
     const point=(r,h,a)=>[x+spread*r*Math.sin(a),y+height*h,z+spread*r*Math.cos(a)];
@@ -1028,6 +1029,7 @@ export function createYeouido(T,scene) {
   const time={value:0},water={value:0};
   const floor=plaza(T,scene,time,water), jets=spray(T,scene,time);
   const plants=gardens(T,scene), mats=picnics(T,scene);
+  const sites=buildSites(T,scene,data.sites,{batch,block,tube,bicycle,wheel,shapes});
   const rest=restAreas(T,scene);
   const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
   const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
@@ -1042,12 +1044,16 @@ export function createYeouido(T,scene) {
       plants.visible=near<460;
       mats.visible=Math.hypot(P.x+4000,P.z-4140)<230;
       signs.visible=Math.hypot(P.x+4160,P.z-4210)<425;
-      trees.visible=trunk.visible=Math.hypot(P.x+4180,P.z-4080)<455;
+      trees.visible=trunk.visible=Math.hypot(P.x+4180,P.z-4080)<455 || Math.hypot(P.x+3650,P.z-4510)<318;
       jets.visible=false;
       for(const m of people)m.visible=false;
       for(const m of crowd)m.visible=false;
       const game=globalThis.__game, hour=game?.hour ?? game?.clockH?.();
       const wet=/rain|snow/.test(game?.weather?.mode);
+      for(const mesh of sites){
+        const {x,z,radius}=mesh.userData;
+        mesh.visible=(P.x-x)**2+(P.z-z)**2<radius**2;
+      }
       rest.visible=near<430 || trees.visible;
       const distance=Math.hypot(P.x+4130,P.z-4160);
       for(const m of lot)m.visible=distance<(m.isInstancedMesh?235:390);
@@ -1067,7 +1073,7 @@ export function createYeouido(T,scene) {
       time.value=(time.value+dt)%3600;
     },
     dispose() {
-      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,rest,...lot,...runners.meshes,...riders.meshes]) {
+      for (const mesh of [floor,jets,plants,mats,trees,trunk,...people,signs,sails,steps,...crowd,...sites,rest,...lot,...runners.meshes,...riders.meshes]) {
         scene.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();
