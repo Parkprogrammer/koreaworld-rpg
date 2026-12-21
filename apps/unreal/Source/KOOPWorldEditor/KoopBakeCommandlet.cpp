@@ -1,7 +1,7 @@
 #include "KoopBakeCommandlet.h"
 #include "KoopMaterials.h"
 #include "KoopSkips.h"
-#include "KwmReader.h"
+#include "KoopMesh.h"
 #include "KwtReader.h"
 #include "Engine/Texture2D.h"
 #include "AssetCompilingManager.h"
@@ -20,7 +20,7 @@
 
 namespace
 {
-const FString ContentRoot = TEXT("/Game/KOOP/Generated/V3/");
+const FString ContentRoot = TEXT("/Game/KOOP/Generated/V4/");
 const FName SlotName(TEXT("Surface"));
 
 bool SaveGenerated(UObject* Asset)
@@ -76,12 +76,12 @@ UMaterial* BakeMaterial(const FString& Directory, const TSharedPtr<FJsonObject>&
 {
     const FString Kind = Part->GetStringField(TEXT("material"));
     const bool DoubleSided = Part->GetBoolField(TEXT("twoSided"));
-    const FString Name = TEXT("M_V3_") + Kind + (DoubleSided ? TEXT("_Both") : TEXT("_Front")) + Suffix;
+    const FString Name = TEXT("M_V4_") + Kind + (DoubleSided ? TEXT("_Both") : TEXT("_Front")) + Suffix;
     const FString Path = ContentRoot + Name;
     if (FPackageName::DoesPackageExist(Path))
         return LoadObject<UMaterial>(nullptr, *(Path + TEXT(".") + Name));
     TMap<FString, KoopMaterials::FLayer> Layers;
-    if (!Suffix.IsEmpty())
+    if (Part->HasField(TEXT("maps")))
     {
         const auto Maps = Part->GetObjectField(TEXT("maps"));
         for (const auto& Pair : Maps->Values)
@@ -101,7 +101,9 @@ UMaterial* BakeMaterial(const FString& Directory, const TSharedPtr<FJsonObject>&
     }
     UPackage* Pkg = CreatePackage(*Path);
     UMaterial* Material = NewObject<UMaterial>(Pkg, *Name, RF_Public | RF_Standalone);
-    KoopMaterials::Create(Material, Kind, DoubleSided, Layers);
+    FString Alpha;
+    Part->TryGetStringField(TEXT("alpha"),Alpha);
+    KoopMaterials::Create(Material, Kind, DoubleSided, Layers, Alpha);
     return SaveGenerated(Material) ? Material : nullptr;
 }
 
@@ -116,6 +118,22 @@ bool BakePart(const FString& Directory, const TSharedPtr<FJsonObject>& Part)
         const auto Key = Part->GetStringField(TEXT("surfaceKey"));
         if (!IsDigest(Key, 24) || Kind != TEXT("prop") || !Part->HasTypedField<EJson::Object>(TEXT("maps"))) return false;
         Suffix = TEXT("_P") + Key;
+    }
+    if (Part->HasField(TEXT("alpha")))
+    {
+        const FString Alpha = Part->GetStringField(TEXT("alpha"));
+        if (Kind != TEXT("prop")) return false;
+        if (Alpha == TEXT("Blend"))
+        {
+            if (Part->GetBoolField(TEXT("nanite"))) return false;
+        }
+        else
+        {
+            int32 Cutoff = -1;
+            if (!Alpha.StartsWith(TEXT("Mask")) || !LexTryParseString(Cutoff,*Alpha.Mid(4)) ||
+                Cutoff < 0 || Cutoff > 1000000 || Alpha != FString::Printf(TEXT("Mask%d"),Cutoff)) return false;
+        }
+        Suffix += TEXT("_") + Alpha;
     }
     const FString Expected = TEXT("SM_1_") + Kind + (Part->GetBoolField(TEXT("twoSided")) ?
         TEXT("_Both_") : TEXT("_Front_")) + Hash.Left(24) + Suffix;
