@@ -231,7 +231,8 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
     dy=ranges[first+2];
     // A raised strip has room for small folds. Keep a full 12 cm
     // above the terrain at the kerb and avoid splitting flat walks.
-    limit=dy>.15 ? dy-.12 : min(.081,dy-.032);
+    // Leave 12 mm of the nominal 22 mm paint gap over the base grade.
+    limit=detail[i]===2 ? .01 : dy>.15 ? dy-.12 : min(.081,dy-.032);
     if (!breaks(i,j) && !breaks(j,k) && !breaks(k,i) && !corner(i,j,k)) continue;
     const start=newIdx.length;
     emit([point(i),point(j),point(k)],0);

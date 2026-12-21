@@ -873,6 +873,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
   const pad = (p0x, p0z, dx, dz, hw, dy, dLen, col) => {
     const rx = dz, rz = -dx, nxC = hw > 7 ? 4 : 2;
+    SM?.r(roadB.p.length / 3, 4 * (nxC + 1), dy);
     for (let iz = 0; iz <= 3; iz++) for (let ix = 0; ix <= nxC; ix++) {
       const wv = dLen * iz / 3, u = -hw + 2 * hw * ix / nxC, vx = p0x + dx * wv + rx * u, vz = p0z + dz * wv + rz * u;
       const v = roadB.v(vx, ht(vx, vz) + dy, vz, 0, 1, 0, col, 2, u, wv);
@@ -893,7 +894,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     }
     // A bend alone is not a junction. Each estimated crossing must
     // face a transverse arm. Surveyed mid-block crossings are separate.
-    if(dirs.length<3)continue;
+    if (dirs.length < 3 || SM?.mappedThrough?.(jx, jz, dirs, ways, xw, hd, segDist)) continue;
     for (const [dx, dz, len, wi, hw, dir] of dirs) {
       const r = ways[wi]; if (r.w < 6) continue;
       let chW = 0;
