@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { checkSejong,checkSejongEast } from './helpers/sejong.mjs';
 import { busCoordinate } from '../scripts/lib/gangnam-strokes.mjs';
 import { checkGangnam } from './helpers/gangnam.mjs';
+import { checkTeheran } from './helpers/teheran.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
@@ -838,6 +839,31 @@ function paintedLayers(meshes) {
       return [[tag,Math.round(100*blue)]];
     });
   };
+}
+// Both halves of the Teheran-ro seam must be loaded to catch a
+// stripe hidden underneath the adjacent tile's asphalt.
+{
+  const meshes=[];
+  for(const tz of [14,15]) {
+    const hd=await hdChunk({tx:9,tz}),ch=decodeChunk(await read(9,tz));
+    const original=structuredClone(hd);
+    const marks=forkEdges(hd,ch).marks;
+    assert.equal(marks.station.bands.length,tz===14?12:6);
+    assert.notEqual(marks.crossings,hd.crossings);
+    assert.deepEqual(hd,original);
+    assert.ok(!forkEdges({...hd,stops:hd.stops.slice(1)},ch).marks?.station);
+    assert.ok(!forkEdges({...hd,crossings:hd.crossings.slice(1)},ch).marks?.station);
+    assert.ok(!forkEdges(hd,{...ch,roads:ch.roads.slice(1)}).marks?.station);
+    const road=await build(9,tz,{hd,xw:Float32Array.from(midblock.get('9,'+tz))});
+    const geo=new BufferGeometry();
+    geo.setAttribute('position',visiblePositions(road));
+    geo.setAttribute('uv',new BufferAttribute(road.uv,2));
+    geo.setIndex(new BufferAttribute(road.idx,1));
+    const mesh=new Mesh(geo);
+    mesh.userData=road;
+    meshes.push(mesh);
+  }
+  checkTeheran(paintedLayers(meshes));
 }
 function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   let probes=0;
