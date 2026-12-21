@@ -599,3 +599,14 @@ The 2013 and 2017 theatre views inform the timber backdrop, white truss and two 
 The [surveyed building](https://www.openstreetmap.org/way/718369129) lies south of the aviary. A circle fitted to the mapped main hall has a radius of about 20.4 m. Its fan-shaped wing is asymmetric. The 10 m Sentinel pixels help locate roof and tree cover. The entrance faces the fork in the footpath. Wall finishes, roof height, porch, planting and the position of the doors are estimates.
 
 A [2014 view](https://chosonsinbo.com/2014/05/5421sk/) shows lighting and rock surrounds. The tunnel rails, animal silhouettes and labels refer to the July 2019 photographs above. The game widens the tunnel for the camera and gives visitors room to turn around. The room layout, reefs, a turtle and three shoals of 21 fish in total form an imagined exhibit. No current stock or species inventory was available.
+
+<a id="songdowon-field"></a>
+### 송도원국제소년단야영소 운동장과 실내체육관 / Songdowon camp field and gym
+
+[운동장](https://www.openstreetmap.org/way/591394395)은 지도에서 약 78 × 57m이고 [트랙](https://www.openstreetmap.org/relation/8332284)의 바깥 길이는 약 141m다. 두 관람석은 각각 약 74m다. [2014년 사진과 설명](https://chosonsinbo.com/2014/04/kcna_140421/)에서 인공잔디, 물결 모양의 푸른 차양, 붉은 좌석과 실내체육관의 둥근 끝을 확인했다. [2019년 운동장 사진](https://commons.wikimedia.org/?curid=141028443)에는 옅은색 맞은편 좌석, 투광등, 농구대와 트랙 끝의 무대가 보인다. 차양의 굽이, 지붕 높이, 골문과 기둥의 치수, 레인과 좌석 수는 추정했다. 코트의 배구 그물과 무대의 등대 그림, 나무와 야간 조명은 게임에서 꾸몄다. 체육관은 외관만 만들었다.
+
+높이나 층수가 지도에 없는 주변 건물 여섯 동은 자동 추정치가 46~116m였다. 사진에는 그 높이의 건물들이 보이지 않는다. 2026년 5월 1일 Sentinel-2B 52SCJ 영상의 태양 고도는 약 62도다. 평지라면 116m 건물이 약 61m의 그림자를 드리울 위치에도 밝은 픽셀이 이어진다. 지형과 다른 지붕의 영향을 받는 10m 자료로 층수를 읽을 수는 없다. 해당 여섯 동에 한해 높이를 4.5~11.5m로 추정했다. 지도에 높이나 층수가 있으면 그 값을 먼저 사용한다.
+
+The mapped pitch is about 78 by 57 m, the outer track spans about 141 m and each stand is roughly 74 m long. The 2014 ground and aerial photographs show the red seats, wave-shaped awnings and rounded gym ends. The 2019 panorama also shows the opposite bank of pale seats, light towers, a basketball hoop and the stage. Roof heights, the wave profile, goals, supports and the number of lanes and seats are estimates. The volleyball net, planting, night lights and painted lighthouse scene are game details. The gym has no interior.
+
+Six untagged nearby buildings had automatic height estimates of about 46 to 116 m. The photographs do not show those towers. At the 62 degree solar elevation of the 1 May 2026 Sentinel-2B 52SCJ scene, the tallest would cast a roughly 61 m shadow on level ground. Bright pixels persist in its projected shadow. Terrain and adjacent roofs complicate this check, and the 10 m imagery cannot resolve storeys. Only those six estimates now use low-rise values from 4.5 to 11.5 m. Explicit map heights and floor counts still take precedence.

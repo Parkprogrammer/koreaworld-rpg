@@ -518,7 +518,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -542,6 +542,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
@@ -1639,6 +1640,29 @@ for(const p of heritage) {
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
     }
+  }
+  if(p.key==='songdowonField'){
+    assert.ok(details.has(p.key) && p.estimated && yardSigns>=8);
+    assert.equal(p.finish,'songdowonField');
+    assert.equal(p.walks.length,62);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<6500 && near<=96000);
+    for(const s of [-1,1]){
+      const first=s>0?46:-38.7;
+      for(const a of [-25.62,-10.98,0,10.98,25.62])
+        await crossSite(p,nearby,[[a,-52,.11],[a,-52+first-s*.19,.11],[a,-52+first+s*7.04,2.814]]);
+    }
+    // Check the six steps at the back and the shorter flights at the
+    // service lane. The ground rises towards the last eastern joint.
+    for(const a of [-59,-48,43,56,63])
+      await crossSite(p,nearby,[[a,-94.51,-.9],[a,-89.03,.11]]);
+    for(const [a,start] of [[-60,-.426],[-48,-.429],[44,-.361],[61,-.179],[68,-.041]])
+      await crossSite(p,nearby,[[a,-3.71,start],[a,-7.214,.11]]);
+    for(const [a,b,height] of [[10.91,-96.21,8.291],[-76.337,-41.353,8.907],[-13.56,32.731,11.82]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-height)<.021,p.key+' roof '+[a,b,nearby.roofAt(u,v,Infinity),p.y+height]);
+    }
+    await crossSite(p,nearby,[[-61,-41.353,.11],[-70.42,-41.353,.11],[-76,-41.353,1.374]]);
   }
   if(p.key==='songdowonAquarium'){
     assert.ok(p.estimated && details.has(p.key));

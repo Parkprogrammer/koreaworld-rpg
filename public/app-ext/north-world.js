@@ -518,6 +518,7 @@ export function districtPaint(){
     hyesanSquare:{file:'north-hyesan-square.js',plain:{},panel:{}},
     songdowonShore:{file:'north-songdowon-shore.js',plain:{},panel:{}},
     songdowonAquarium:{file:'north-songdowon-aquarium.js',plain:{},panel:{}},
+    songdowonField:{file:'north-songdowon-field.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
