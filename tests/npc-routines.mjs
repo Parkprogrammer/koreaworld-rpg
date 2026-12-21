@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { attachRoutine, varyDay } from '../public/npc/work-day.js';
+import { commuteMode, modeCommute } from '../public/npc/commute-time.js';
+import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
 } from '../public/npc/core.js';
@@ -46,7 +49,22 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   }
   assert.ok(off >= 20 && kept >= 5, `off ${off} kept ${kept}`);
   const npcSrc = fs.readFileSync('public/npc/npc.js', 'utf8');
-  assert.match(npcSrc, /c\.planR = (?:modeCommute\()?rt\.plansRest/); assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  assert.match(npcSrc, /attachRoutine\(c,\s*rt\)/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /c\.planR = modeCommute\(rt\.plansRest/);
+  assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
+  for (const raw of C) {
+    const c = structuredClone(raw);
+    assert.equal(attachRoutine(c, R), c);
+    const mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997);
+    assert.equal(c.commute, mode);
+    assert.deepEqual(c.planW, modeCommute(varyDay(R.plans[c.uuid], raw), mode));
+    assert.equal(c.plan, c.planW);
+    assert.deepEqual(c.planR, modeCommute(R.plansRest[c.uuid], mode));
+    if (mode === 'transit') assert.equal(c.planR, R.plansRest[c.uuid]);
+    assert.deepEqual(c.anchors.home, { ...raw.anchors.home, ...R.homes?.[c.uuid] });
+    assert.deepEqual(c.anchors.hike, R.hikes?.[c.uuid] ?? raw.anchors.hike);
+    assert.deepEqual(c.rel, R.rel?.[c.uuid]);
+  }
 }
 
 // 3. 계획이 스폰 앵커와 활동을 정한다 (비 오면 계획 대신 대피).
@@ -354,7 +372,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   for (const k of Object.keys(T.ib)) assert.ok(LF.th[k]?.length >= 3, 'thoughts for ' + k);
   const spawn = fs.readFileSync('public/npc/life-spawn.js', 'utf8');
   assert.match(spawn, /npc\/npc-life\.js/);
-  assert.match(fs.readFileSync('public/npc/npc.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
 }
 
 // 10. 추적 NPC 1명: 계획 행이 바뀌면 목적지 앵커를 갱신하고, 실내 행 앵커에 닿으면 들어가 사라지며,
