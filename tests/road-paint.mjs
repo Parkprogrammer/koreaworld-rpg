@@ -146,6 +146,39 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw,hd=undefin
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
 }
+// Daegu. Two unmarked 4 m ramps continue 5.4 m one-way decks.
+// Omitting them from the height pass created a 5.8 m step on both routes.
+{
+  const tx=288,tz=366,hd=await hdChunk({tx,tz});
+  const {roads}=decodeChunk(await read(tx,tz));
+  const bake=roads=>{
+    const g=paintGraph();
+    g.add({tx,tz,roads},false);
+    return g.bake().out.get(tx+','+tz);
+  };
+  const narrow=r=>r.w===4 && r.flags===51;
+  const records=bake(roads);
+  for(const [key,[phase]] of bake(roads.filter(r=>!narrow(r))))
+    assert.equal(records.get(key)?.[0],phase,'keep lane count and dash phase');
+  const ramps=roads.filter(narrow);
+  assert.equal(ramps.length,2);
+  for(const r of ramps) {
+    const key=paintKey(r.c,r.w,r.flags,r.pts);
+    assert.ok(records.has(key),'bake the unmarked ramp');
+    assert.deepEqual(hd.paint.get(key),records.get(key),'published ramp heights');
+  }
+  for(const neighbours of [false,true]) {
+    await build(tx,tz,{hd:structuredClone(hd),neighbours});
+    for(const [x,z,from,to] of [[144291.4,183225,5.4,4],[144302.9,183180.5,4,5.4]]) {
+      const edge=(w,i)=>msg.roadSegs.find(r=>r.ys && r.w===w && r.f===51 &&
+        Math.hypot(r.pts.at(i)[0]-x,r.pts.at(i)[1]-z)<.1);
+      const a=edge(from,-1),b=edge(to,0);
+      assert.ok(a && b,'missing Daegu through connection');
+      assert.ok(Math.abs(a.ys.at(-1)-b.ys[0])<.01,'common deck height at '+x);
+      assert.equal((from===4?a:b).pts.arc,undefined,'unmarked ramp');
+    }
+  }
+}
 const midblock=new Map();
 // Yongsan Station. Replay the client's actual SXWK stream and inspect only
 // the indexed faces, including where the bus lane slopes across the DEM.
