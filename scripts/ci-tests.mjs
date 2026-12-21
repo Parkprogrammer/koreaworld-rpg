@@ -47,7 +47,7 @@ const uiPaths = [
   /^(?:index\.html|package(?:-lock)?\.json|(?:src|public)\/.*\.css)$/,
   /^src\/(?:main|startup|seoul-boot|lazy-entry|map|minimap|search|mobile|ui\/|subway|metro|traffic\/wanted-hud)/,
   /^public\/app-ext\/search\.js$/,
-  /^public\/(?:ui|mobile|phone|life|home|interact|racing|news|quests|god|npc|journey|social|i18n)\//,
+  /^public\/(?:ui|mobile|phone|economy|life|home|interact|racing|news|quests|god|npc|journey|social|i18n)\//,
   /^public\/data\/(?:phone|npc\/spawn-pool|ui|racing|quests)/,
   /^(?:scripts\/(?:ui-|ci-tests\.mjs)|design-principle\/indoor-entry\.mjs|\.github\/(?:actions\/verify\/|workflows\/ci\.yml))/,
 ];
@@ -55,7 +55,7 @@ const uiPaths = [
 // Shared HUD, locale and runner changes need the entire route. For a
 // feature-only change still boot both languages/devices and exercise the HUD.
 const uiFeatures = [
-  [/^public\/(?:phone\/|data\/phone)/, ['phone']],
+  [/^public\/(?:(?:phone|economy)\/|data\/phone)/, ['phone']],
   [/^public\/(?:home|interact)\//, ['home']],
   [/^public\/(?:racing\/|data\/racing)|^src\/(?:subway|metro|traffic\/wanted-hud)/, ['drive']],
   [/^src\/(?:map|minimap)/, ['map']],
@@ -135,6 +135,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^public\/(?:economy\/(?:econ-core|economy|recovery)\.js|data\/economy\/national\.json)$/, ['economy-recovery']],
   // Inputs read indirectly by generators, or assembled from tile coordinates.
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
