@@ -9,7 +9,7 @@ import { restoreCensus } from '../../../public/npc/census-return.js';
 import { decodeTile,tileKey } from '../../../public/npc/population-clock.js';
 import { createRegionalCitizens } from '../../../public/npc/regional-citizen.js';
 import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js';
-import { attachRoutine } from '../../../public/npc/work-day.js';
+import { attachRoutine, dayKey, selectDay } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import { swap,seedOf,monthOf,dailyHousing } from '../../../public/god/body.js';
@@ -75,7 +75,7 @@ for (const n of examples) for (const t of [now,sunday]) {
   assert.equal(body.person.uuid,n.uuid);
   assert.equal(body.person.displayName,n.displayName);
   assert.deepEqual(body.person.anchors,n.anchors);
-  assert.deepEqual(body.person.plan,t===sunday ? n.planR : n.planW);
+  assert.deepEqual(body.person.plan,selectDay(n,t===sunday,false,dayKey(t),t));
   assert.deepEqual(body.profile,citizenAvatar(n));
 }
 assert.ok(safeID('sim:r-12,405:128'));

@@ -3,6 +3,7 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from './build-inputs.mjs';
+import { crossingMarks } from './markings.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
@@ -77,24 +78,6 @@ export async function localAsset(url) {
   }
 }
 
-// Same packed crossing centres and direction convention as the game.
-let crossingData;
-function crossings(key) {
-  if (!crossingData) {
-    const view=new DataView(bytes('data/seoul-crossings.bin')), count=view.getUint32(6,true);
-    if (view.byteLength!==10+14*count) throw Error('Bad crossing table');
-    crossingData=new Map();
-    for(let offset=10;offset<view.byteLength;offset+=14) {
-      const x=view.getInt32(offset,true)/10, z=view.getInt32(offset+4,true)/10;
-      const dx=view.getInt16(offset+8,true)/10000, dz=view.getInt16(offset+10,true)/10000;
-      const cell=Math.floor(x/CHUNK_SIZE)+','+Math.floor(z/CHUNK_SIZE);
-      if (!crossingData.has(cell)) crossingData.set(cell,[]);
-      crossingData.get(cell).push(x-1.8*dx,z-1.8*dz,dx,dz,view.getUint8(offset+12)/10,view.getUint8(offset+13));
-    }
-  }
-  return crossingData.has(key) ? Float32Array.from(crossingData.get(key)) : undefined;
-}
-
 export async function openMap() {
   setHanRiverData(JSON.parse(data('data/han-river.json')));
   const previous = globalThis.fetch;
@@ -144,11 +127,9 @@ export async function openMap() {
         if (other) nbBufs.push(bytes('chunks/'+other.file));
         else if (kr.hasLandChunk(a,b)) nbBufs.push((await kr.buildChunk(a,b)).raw);
       }
-      const seoul=near && crossings(key);
       const regional=near && !entry ? await kr.crossings(x,z) : null;
-      const xw=regional?.length ? Float32Array.from([...(seoul||[]),...regional]) : seoul||undefined;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        hd, nbBufs, xw,
+        hd, nbBufs, xw:near ? crossingMarks(x,z,regional) : undefined, caps:kr.roofCaps?.get(raw),
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
     // The worker starts from the raw DEM. Replay the source bank pass on

@@ -3477,17 +3477,31 @@
     {
       "path": "models/heroes/buyeo-neungsanri-tombs.glb",
       "watermarkId": "models/heroes/buyeo-neungsanri-tombs.glb",
-      "sha256": "88861c738e71f2a7f4852ae0ff537cf4684404d7e39c9f614eade547dd9ea07b",
-      "bytes": 85672,
+      "sha256": "c99665b9e4477912b2e986a8a90cc04016e00136d91d04d4548aa135b3ad62d1",
+      "bytes": 93432,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
-      "geomMask": 0,
-      "geomBits": 1673,
-      "matchedBits": 1673,
-      "matchRate": 1,
-      "zScore": 40.9023,
-      "tris": 2249
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 371,
+      "matchedBits": 360,
+      "matchRate": 0.97035,
+      "zScore": 18.1192,
+      "tris": 4486,
+      "quantTransforms": [
+        {
+          "s": [
+            0.003,
+            0.003,
+            0.003
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/campus-city-baewha.glb",
@@ -16965,8 +16979,8 @@
     {
       "path": "models/heroes/kr-hwaseong-wall-1.glb",
       "watermarkId": "models/heroes/kr-hwaseong-wall-1.glb",
-      "sha256": "b972ea67b1601baf88be4fd6445d177f9a9f0bab00b145f4848d7e159099c8b2",
-      "bytes": 60064,
+      "sha256": "33d696632b2984d2029862a4ba4af0f542f1ddcd86ddb98cad25b76d7e8b76ba",
+      "bytes": 73108,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -16975,7 +16989,7 @@
       "matchedBits": 371,
       "matchRate": 1,
       "zScore": 19.2614,
-      "tris": 3252,
+      "tris": 3092,
       "quantTransforms": [
         {
           "s": [
@@ -17574,8 +17588,8 @@
     {
       "path": "models/heroes/kr-hwaseong-wall-29.glb",
       "watermarkId": "models/heroes/kr-hwaseong-wall-29.glb",
-      "sha256": "86b475e9d4ccb69e0d2b3848b774fdff6465a2f2ed527ceaa156b5b083ff8792",
-      "bytes": 60080,
+      "sha256": "b89a4437fc07780e155604ce1e6708a5f53e118f674b0b572a35152760634471",
+      "bytes": 77864,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -17584,7 +17598,7 @@
       "matchedBits": 357,
       "matchRate": 1,
       "zScore": 18.8944,
-      "tris": 3312,
+      "tris": 3164,
       "quantTransforms": [
         {
           "s": [
@@ -28928,17 +28942,31 @@
     {
       "path": "models/heroes/suwon-hwahongmun.glb",
       "watermarkId": "models/heroes/suwon-hwahongmun.glb",
-      "sha256": "3442e7c24eba80e209ca7e9799eda73729be8edcd7a91dcb2e3622cd652e6607",
-      "bytes": 1299964,
+      "sha256": "40b400bdfc7fa3578bc19912af599ad47c4f1df25e0f0cefbc406a649c080718",
+      "bytes": 1223368,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1722,
-      "matchedBits": 1722,
-      "matchRate": 1,
-      "zScore": 41.497,
-      "tris": 23288
+      "geomBits": 2439,
+      "matchedBits": 2436,
+      "matchRate": 0.99877,
+      "zScore": 49.2647,
+      "tris": 29318,
+      "quantTransforms": [
+        {
+          "s": [
+            0.000582375855,
+            0.000582375855,
+            0.000582375855
+          ],
+          "t": [
+            -20.4780006,
+            -1.35000002,
+            -17.2000008
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/suwon-station.glb",

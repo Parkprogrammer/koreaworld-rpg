@@ -442,3 +442,54 @@ The original map locates the tower in Moranbong Park. OpenStreetMap parts place 
 The photographs by Nicor (2012) and Bjørn Christian Tørrissen (2014), all CC BY-SA 3.0, show the earlier stepped observation drum. The public KCTV still from 17 January 2025 reproduced in the linked NK News report shows the rounded glass envelope after renovation. The widest section is an estimate relative to the platform below it. The game uses original geometry and generated materials.
 
 The view up the shaft by Mlohnen (2006, CC BY-SA 4.0) and the German description of the older tower inform the lower levels. The present foot after renovations could not be verified. Porthole count and spacing, entry orientation, steps, paving, glazing profile and colour, railings, lighting and pedestrian routes are estimates. The roof landing and lit panes are game details and imply no public access.
+
+<a id="sosan-stadium"></a>
+### 서산축구경기장 / Sosan Stadium
+
+- [정면](https://commons.wikimedia.org/?curid=141042405)과 [측면](https://commons.wikimedia.org/?curid=141042410)은 Jan Engelhardt가 2019년 8월 1일 촬영했다(CC BY-SA 4.0). 황토색 본부석 위층의 창 13칸과 비스듬한 받침 14개, 입구의 푸른 유리, 운동장 쪽으로 뻗은 얇은 지붕과 위가 넓은 조명판을 참고했다. 사진의 위치 태그는 경기장 안에 떨어져서 카메라 위치와 치수를 구하는 데 쓰지 않았다.
+- [경기장](https://www.openstreetmap.org/way/1112393994) 안의 [본부석](https://www.openstreetmap.org/way/1112393998), [동쪽 관중석](https://www.openstreetmap.org/way/1112393997), [북문](https://www.openstreetmap.org/way/1112393995), [남문](https://www.openstreetmap.org/way/1112393996), [트랙](https://www.openstreetmap.org/relation/5160830)과 [축구장](https://www.openstreetmap.org/way/1112393993) 윤곽을 구분했다. 네 조명탑은 OSM의 [북서](https://www.openstreetmap.org/node/11030012119), [남서](https://www.openstreetmap.org/node/11030012120), [남동](https://www.openstreetmap.org/node/11030012117), [북동](https://www.openstreetmap.org/node/11261385071) 지점에 세웠다.
+- [2011년 11월 11일 보도 보관본](https://web.archive.org/web/20180227034201/https://nkaggregator.com/2011/11/11/sosan-football-stadium-facelifted/)에서 인조잔디와 대형 전광판 설치, 좌석 교체를 확인했다. 2025년 9월 21일과 2026년 5월 14일 Sentinel-2 L2A 51SYD 자연색 영상에서 본부석 지붕의 적갈색, 동쪽 관중석의 밝은 붉은색, 트랙과 잔디의 경계를 참고했다. 10 m 화소로 좌석 수나 레인을 셀 수 없다.
+- 105 m × 68 m 피치, 8개 레인, 좌석 열과 계단 수, 구조물 높이와 잔디밭 경사, 전광판 위치, 조명 각도와 조경은 게임용 추정이다. 경기 전 장면으로 전광판은 0 대 0이고 축구공과 코너 깃발은 소품이다. 실제 경기나 관중 수를 모의하지 않는다.
+
+The two 2019 views by Jan Engelhardt (CC BY-SA 4.0) show the projecting west roof, thirteen window bays, fourteen sloping piers and widening ranks of lights. Their location tags fall inside the grounds, so the map supplies the geometry. OpenStreetMap separates the two stands, two gates, four masts, track and field. The 2011 report describes the new artificial turf, seats and large electronic display. The September 2025 and May 2026 Sentinel-2 scenes informed the broad colours of the roof, open stand, track and grass.
+
+The 105 m by 68 m layout, eight lanes, seating tiers, stair counts, scoreboard location, heights, grades, planting and lighting are estimates. The game depicts an empty pitch before kick-off. The ball, corner flags and tied score are scenery. All geometry and materials are original.
+
+<a id="hamhung-quarter"></a>
+### 함흥의 살림집 세 곳 / Three Hamhung street scenes
+
+- 마리오 미클리슈(Mario Micklisch)가 2015년 9월 9일 촬영한 [함흥의 교차로](https://commons.wikimedia.org/?curid=48730740)와 [정류장 건너편](https://commons.wikimedia.org/?curid=75726647)을 참고했다. 두 사진은 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)으로 공개돼 있다. 모퉁이의 여덟 줄 발코니, 세로로 드리운 두 기, 옥상 꽃 장식과 철제 틀, 옆길의 연두색 난간과 붉은 벽을 첫 사진에서 확인했다. ‘사진관’이라는 글씨와 둥근 기둥, 양옆의 연녹색 5층 집과 황토색 4층 집, 길가 자전거는 둘째 사진을 참고했다.
+- 두 사진의 위치 표시는 게임에서 고른 교차로에서 동쪽으로 약 1.5 km 떨어져 있다. [굽은 본채](https://www.openstreetmap.org/way/203416772)와 [옆 날개](https://www.openstreetmap.org/way/203416781), [길 건너 집](https://www.openstreetmap.org/way/169788269), [대로변 집](https://www.openstreetmap.org/way/169788263)의 윤곽과 도로 방향을 보고 배치했다. 사진 속 주소는 확정하지 못했다.
+- Copernicus Sentinel-2B L2A 52TCK의 2025년 8월 14일 영상에서 지붕과 앞마당의 밝기, 녹지의 큰 분포를 살폈다. 10 m 화소로 개별 창과 작은 점포의 색은 판독하기 어렵다. 건물 높이와 가려진 면, 간판 문구, 출입구, 보도와 길가 소품은 추정했다. 기하와 재질은 게임용으로 새로 만들었다.
+
+Mario Micklisch took both reference photos on 9 September 2015 (CC BY 2.0). The corner view shows eight balcony runs, two hanging flags, a rooftop flower frame and a mint gallery against pink walls. The second shows the word “사진관” (photo studio) above round columns, five floors in pale green, four in ochre, and cyclists along the street.
+
+The photographs are tagged about 1.5 km east of the game location. The four OpenStreetMap outlines and the street alignment guided placement. The exact address in the photographs remains uncertain. A 14 August 2025 Sentinel-2B scene informed broad roof tones and greenery. Heights, unseen elevations, the rest of the lettering, doors, paving and street furniture are estimates. All geometry and materials are original.
+
+<a id="hamhung-trolley"></a>
+### 함흥 무궤도전차 / Hamhung trolleybus
+
+- 마리오 미클리슈(Mario Micklisch)가 2015년 9월 9일 촬영한 [정류장 사진](https://commons.wikimedia.org/?curid=75726647)에서 상아색 차체와 파란 아랫단, 창 아래 붉은 띠, 문짝마다 들어간 가느다란 창 두 개, 앞유리 가운데 기둥과 집전봉을 참고했다. [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 사진을 바탕으로 차체를 입체로 만들었다. 사진의 128번 한 대를 본보기로 삼아 여러 대에 같은 외형과 번호를 썼다.
+- OpenStreetMap의 [덕성에서 회양](https://www.openstreetmap.org/relation/11359870), [회양에서 덕성](https://www.openstreetmap.org/relation/12247230) 기록은 방향마다 전차선이 표시된 도로 15개와 정차 지점 8곳을 잇는다. 양 끝을 한 번씩 세면 14곳이다. [서문동 정류장](https://www.openstreetmap.org/node/8395421242)은 [성천교](https://www.openstreetmap.org/way/45552273) 동쪽이다. 사진이 이 지점에서 찍혔는지, 128번이 이 구간을 달렸는지는 확인하지 못했다.
+- 도로 폭은 기존 타일과 같다. 시내 지상 구간의 보도 쪽은 차량 문이 열리는 곳까지 방호벽을 두지 않았다. [서쪽 교량](https://www.openstreetmap.org/way/170477817) 진입부까지 이어지는 물 경계와 교량 양끝의 도로 경사를 차량 바퀴에 맞춰 보정했다. 추정한 차로 중심선을 따라 한 바퀴는 약 16.46 km다. 14초 정차와 주간 8대, 심야 2대는 게임에서 정한 값이다. 행선판, 전선과 지주의 위치, 교량 접속부의 높이는 추정했다.
+
+The [2015 photograph](https://commons.wikimedia.org/?curid=75726647) informs the paint, slim windows in the doors, centre windscreen post and roof poles. Each vehicle repeats the photographed number 128. The location and the vehicle's actual assignment are unconfirmed. Both mapped directions contribute 15 wired road sections and eight platform nodes, with the two termini in common. The route follows the existing widths. Open kerbs at the urban stops, grades at the bridge approaches, lane offsets, wire supports, destinations on the sign, eight daytime and two late vehicles and 14 seconds at stops are game estimates.
+
+The northern atlas holds a coarse index of 83 cells. Near the route, the game requests the 34,300 byte route and the 30,158 byte vehicle separately. Changing cities removes the previous fleet. Pyongyang's route 8 keeps its lane, heights, doors and body. Resampling against current street geometry moves its supports clear of the carriageway, with 98 spans.
+
+하얀 파라솔과 파란 천은 [2015년 정류장 사진](https://commons.wikimedia.org/?curid=75726647)의 왼쪽 아래를 참고했다. 길가에서 무엇을 팔았는지는 확인하기 어렵다. 게임에서는 꽃 세 통과 포장지, 실타래와 작은 접시를 놓았다. 앞치마를 두른 상인과 천 가방을 든 손님, 두 사람이 꽃을 살펴보는 동작, 가판의 자리와 운영 시간은 창작이다.
+
+The white parasol and blue cloth draw on the lower left of the [2015 photograph](https://commons.wikimedia.org/?curid=75726647). The goods are unclear. The game imagines a flower stall with wrapping paper and twine. The two adults, gestures, opening hours and exact position on the Seomun pavement are fictional.
+
+<a id="gold-lane"></a>
+### 평양보링관 / Pyongyang Gold Lane
+
+[본관](https://www.openstreetmap.org/way/1278841756)과 [둥근 현관이 있는 별관](https://www.openstreetmap.org/way/31962836)의 외곽선, [앞쪽 채광창](https://www.openstreetmap.org/way/1278841746) 등 지붕에 관한 OpenStreetMap 높이 태그를 썼다. 본관 앞쪽 지붕은 약 6m, 뒤쪽 박공지붕은 10m, 세 채광창의 환기탑은 13.5m로 잡았다. 측량값은 아니다. 2025년 9월 21일과 2026년 5월 14일의 Copernicus Sentinel-2 L2A 51SYD 두 장 모두에서 본관 중앙은 붉고 별관은 밝았다. 10m 화소로 간판이나 개별 창을 구별할 수는 없다.
+
+스테판 크라소프스키가 2010년 찍은 [차양과 버스](https://commons.wikimedia.org/?curid=57298716), [실내](https://commons.wikimedia.org/?curid=34207804), Laika ac가 2012년 찍은 [전경](https://commons.wikimedia.org/?curid=31722989), [천장과 점수판](https://commons.wikimedia.org/?curid=31722986), [관중석](https://commons.wikimedia.org/?curid=31722988)을 대조했다. 녹색 글씨 사이의 고리, 커다란 흰 핀의 붉은 띠 두 줄, 주황색으로 휜 벽과 나란히 매단 두 화면을 새로 그렸다. 사진을 게임에 넣지 않았다.
+
+[여행사 소개](https://www.uritours.com/sights/golden-lane-bowling/)와 [2010년 사진 설명](https://commons.wikimedia.org/?curid=31639095)은 각각 40개가 넘는 레인과 45개를 언급한다. 도면이나 현행 운영 자료가 없어, 약 67m 폭에 두 레인씩 21쌍을 배치한 추정이다. 파울선에서 첫 핀까지는 일반 텐핀 규격인 18.29m를 썼다. 실내 통로, 신발 대여대와 가구의 위치, 점수판 표시, 주차 위치, 후면과 야간 조명은 추정이다.
+
+The two OSM footprints and roof parts supply the broad dimensions. The low front roof, the 10 m gable and the three 13.5 m vent caps follow mapped height estimates. The central roof is reddish and the annexe much lighter in Copernicus Sentinel-2 L2A tile 51SYD on 21 September 2025 and 14 May 2026. The 10 m data do not resolve the windows. Street and interior details come from the linked photographs by Stefan Krasowski (2010, CC BY 2.0) and Laika ac (2012, CC BY-SA 2.0). The models and signage are original.
+
+The sources give different lane counts. We fitted 21 pairs across the available width and used the usual 18.29 m from foul line to head pin. The interior plan, seat and counter layout, screen images, parked shuttle, rear elevation and night lighting are reconstructions. This is a walkable setting. The pins, displays and bus are stationary.
