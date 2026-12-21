@@ -81,6 +81,8 @@ export function offDay(c, dayKey) {
   }
   return out;
 }
+/** 평일 일과를 그날 것으로: 평일 휴무이면 쉬는 일과, 아니면 평일 일과 (식구 쪽 god/family.js, home/famout.js가 쓴다) */
+export const weekPlan = (c, key = dayKey()) => offDay(c, key) || c.planW || c.plan;
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');

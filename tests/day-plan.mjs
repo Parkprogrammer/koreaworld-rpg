@@ -2,7 +2,7 @@
 //   전에는 쉬는 날 산행이 있는 시민이 쉬는 날마다 산에 갔다 (docs/research/frontiers/findings/2026-12-21-day-to-day-variation.md).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dayPlan, HIKE_DAY, dayKey, restPlan, offDay, OFF_DAYS, offCount, OFF_ERRAND, varyDay } from '../public/npc/work-day.js';
+import { dayPlan, HIKE_DAY, dayKey, restPlan, offDay, OFF_DAYS, offCount, OFF_ERRAND, weekPlan, varyDay } from '../public/npc/work-day.js';
 const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url), 'utf8'));
 const hikers = Object.entries(R.plansRest).filter(([, p]) => p.some(r => r[2] === 'hike'));
 assert.ok(hikers.length >= 10, `rest day hikers ${hikers.length}`);
@@ -74,4 +74,13 @@ assert.ok(seven >= 5, `citizens working on rest days ${seven}`);
 assert.ok(errands / offN > .8, `days off with an errand ${errands} of ${offN}`);
 assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert.equal(offCount({ uuid: 'x', planR: [[0, 24, 'home_rest', 'home', 1, 1, 'sleep']] }), 0);
 assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /if \(!on\) c\.plan = offDay\(c, dk\) \|\| c\.plan;/);
+// 식구도 평일 휴무를 거친다 (66회차): 날짜가 바뀌면 다시 고른다
+{
+  const fam = fs.readFileSync(new URL('../public/god/family.js', import.meta.url), 'utf8'), out = fs.readFileSync(new URL('../public/home/famout.js', import.meta.url), 'utf8');
+  assert.match(fam, /c\.plan = o\.rest \? restPlan\(c\) : weekPlan\(c\);/); assert.match(out, /dk !== body\.dk/); assert.match(out, /F\.restPlan\(p\.c\) : F\.weekPlan\(p\.c\)/);
+  const c = C.find(c => R.plansRest[c.uuid].some(r => r[2] === 'work_focus')), o = { uuid: c.uuid, planW: varyDay(R.plans[c.uuid], c), planR: R.plansRest[c.uuid], anchors: c.anchors };
+  const off = week.find(d => offDay(o, d)), on = week.slice(0, 5).find(d => !offDay(o, d));
+  assert.deepEqual(weekPlan(o, off), offDay(o, off)); assert.equal(weekPlan(o, on), o.planW); assert.equal(weekPlan(o, null), o.planW);
+  assert.equal(weekPlan({ plan: o.planW }, on), o.planW, 'no weekday plan: the current plan');
+}
 console.log(`[PASS] day plan: ${hikers.length} rest day hikers, hike on ${(share * 100).toFixed(1)}% of rest days over ${days.length} days`);
