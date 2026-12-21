@@ -99,6 +99,7 @@ export function lanePaths(hd,groups,profile) {
       assert.equal(p.layer,'B2');
       assert.ok(p.kind==='501' ? p.type==='111' : p.kind==='502' ?
         profile?.opening && p.type==='212' :
+        profile?.kerb && p.kind==='515' ? p.type==='111' && p.l_linkid && !p.r_linkid :
         profile?.divided && p.kind==='504' ? p.type==='311' || p.type==='312' :
         profile?.divided && p.kind==='531' ? p.type==='211' :
         p.kind==='505' ? p.type==='211' && p.l_linkid && p.r_linkid :

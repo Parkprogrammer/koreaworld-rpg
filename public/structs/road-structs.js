@@ -13,7 +13,8 @@ import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import * as corners from './sidewalk-corners.js';
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
-const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP)};
+const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
+  turnBay:!!(corners.joinFootway && hdPaint.TURN_BAY_FIT)};
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -323,6 +324,7 @@ export function mk(I, b, h) {
     }
     barriers(B,...args);
     if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
+    if(forks?.marks?.station?.verge?.[4])corners.joinFootway();
     if(platforms)busPlatforms(platforms);
     for(const strip of forks?.marks?.station?.aprons||[]) {
       const start=B.p.length/3;
