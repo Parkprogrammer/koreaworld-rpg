@@ -158,7 +158,7 @@ export function worldFrame(g = globalThis.__game) {
       vehicle: st.mode === 'drive' ? symbol(st.car.id) : null },
     camera: { position: point(eye.x,eye.y,eye.z), quaternion: [q.x,q.y,q.z,q.w],
       verticalFov: camera.fov, aspect: camera.aspect },
-    sky: { hour: clockHour, weekday: Number.isInteger(g.weekday)?g.weekday:undefined, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
+    sky: { hour: clockHour, pinned: g.env?.pinnedTod, weekday: Number.isInteger(g.weekday)?g.weekday:undefined, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
       // Capture the actual facade uniform, including presets and partial
       // loads. Its update cadence can differ from the game clock.
       windowRates: g.streamer?.windowRates,
