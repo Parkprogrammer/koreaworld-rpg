@@ -15,7 +15,7 @@ import {samseongGuides} from './lib/samseong-guides.mjs';
 import {registeredWalks,platformWalks,accessOffset} from './lib/platform-walks.mjs';
 import {medianWalks} from './lib/median-walks.mjs';
 import {throughStreets,sideCrossing} from './lib/through-streets.mjs';
-import {joinApproach} from './lib/gangnam-strokes.mjs';
+import {joinApproach,busProjection} from './lib/gangnam-strokes.mjs';
 import {stopBoxes,keepClear} from './lib/bus-junctions.mjs';
 import {diagonalArms} from './lib/diagonal-arms.mjs';
 
@@ -637,9 +637,10 @@ const square={maxWidth:20,dashZ:-682};
   // side of the junction. The east-west U-turn openings stay intact.
   assert.equal(gangnam.length,2);
   const full=await hdChunk({tx:8,tz:15});
+  const project=await busProjection(full);
   const approaches=[[0,19,113,103],[2,3,118,121,126]];
   entry.busArms=gangnam.map((rows,i)=>{
-    const {paths,cut}=joinApproach(rows,full.survey.medians);
+    const {paths,cut}=joinApproach(rows,full.survey.medians,project);
     return continuous(ch,full,approaches[i],paths,{maxWidth:23,cut});
   });
   entry.busSig=streetSignature(ch,full,true);

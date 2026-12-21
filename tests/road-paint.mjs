@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { checkSamgakji,samgakjiBox,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { checkSejong } from './helpers/sejong.mjs';
+import { busCoordinate } from '../scripts/lib/gangnam-strokes.mjs';
 import { checkGangnam } from './helpers/gangnam.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
@@ -1383,6 +1384,8 @@ for(const [tx,tz,x,z,probes] of [
     const ray=new Raycaster(new Vector3(a,150,b),new Vector3(0,-1,0));
     const floor=ray.intersectObject(roadMesh).find(p=>detail[p.face.a]>=10);
     const actual=uv[2*i+1],estimated=5*floor.uv.y;
+    const lane=3.15*Math.round((Math.abs(across)-.4)/3.15);
+    assert.ok(Math.abs(busCoordinate(gangnam,floor)-lane)<.05,'dash offset at '+[a,b]);
     const shift=actual-(across>0?3-estimated:estimated);
     assert.ok(Math.abs(shift-8*Math.round(shift/8))<.03,'dash phase at '+[a,b]);
     seams++;
@@ -1469,6 +1472,14 @@ for(const [tx,tz,x,z,probes] of [
   const curvedBus=m=>m.detail.filter((d,i)=>d===4 && blue(m,i) && m.uv[2*i]===2).length;
   assert.ok(curvedBus(gangnam)>=18 && !cityBus(gangnam),'no duplicate A058 dashes beside B2');
   assert.ok(cityBus(local)>=60 && !cityBus(backup),'two city bus guides require the surveyed outline');
+  // A stale B2 endpoint cannot mint a parallel white line that erases
+  // part of the existing A058 guide. Keep the unrelated white turns.
+  const shifted=full.survey.paths.map(p=>p[1]===4369.68 && p[2]===7586.32 ?
+    [p[0],p[1]+.04,...p.slice(2)] : p);
+  const drift=await build(8,15,{hd:{...full,survey:{...full.survey,paths:shifted}}});
+  const white=m=>m.detail.filter((d,i)=>d===4 && !blue(m,i) && m.uv[2*i]===2).length;
+  assert.ok(cityBus(drift)>=30 && curvedBus(drift)>0 && curvedBus(drift)<curvedBus(gangnam));
+  assert.equal(white(drift),white(gangnam));
   // A stale stripe on one approach cannot turn off the other side,
   // the municipal fallback or the independently surveyed guide paths.
   const arm=(m,sign)=>m.detail.some((d,i)=>d===3 && blue(m,i) &&
