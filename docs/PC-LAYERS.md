@@ -44,6 +44,16 @@
 - 실행 기록에는 주소 매개변수, 소스 본문, 함수 이름과 인수, 개인 저장값을 넣지 않는다. 계측은 별도 검사에서만 한다. 계측 시간은 성능 측정에 쓰지 않는다. 워커와 엔진 내부의 함수는 집계 대상 밖이다.
 - 이전과 현재 참조 양쪽을 거슬러 변경, 추가, 삭제된 JS와 MJS의 영향을 찾는다. 기록이 없거나 실행 중 경로를 정하는 모듈은 해당 동작을 별도로 재생한다. 데이터, 모델, HTML과 스타일 변경은 자체 검사와 `pc:sync -- --check`로 확인한다.
 
+### 코드가 그대로여도 달라지는 입력
+
+`pc:coverage`와 `pc:source:check`는 `index.html`, `world.json`, `public`, `src`, `data`를 확인한다. JS와 MJS 원본 목록에 포함된 파일은 에셋에서 제외한다. `assets.rows`는 상대 경로와 바이트 수, 내용 지문을 보관한다. `offline`은 오프라인 규칙 묶음에 들어가는 입력을 뜻한다. 변환한 모든 모델이 여기에 해당하지는 않는다.
+
+1. 편집 전 `npm run pc:source:check -- --trace`를 실행한다. 비교 결과가 필요하면 `out/pc-coverage/trace.json`을 로컬의 다른 경로에 보관한다.
+2. 편집 후 기준을 갱신하기 전에 `npm run pc:impact`를 실행한다. 이전 기록은 `-- --from 경로`로 지정한다. 터미널은 변경된 입력 40개까지 보여 준다. `--json`의 `assetChanges`는 전체 목록이며 구형 기록과 비교할 때는 `null`이다.
+3. `observed`는 로컬에서 응답을 받은 기록이다. 에셋의 `phases`와 `requestedBy`는 응답 시점과 관측 가능한 호출자를 가리킨다. 캐시, 워커, 여러 단계에 걸친 다운로드 때문에 빈칸이 생길 수 있다. 표시 품질은 두 클라이언트에서 확인한다. 예를 들어 시민 일과표는 같은 시각의 활동을 비교하고 상위 모델은 교체 전후의 기준점과 충돌을 확인한다.
+
+이 검사는 개발용 명령을 실행할 때만 파일을 읽는다. 에디터 코드, 선택형 PC 아트, 빌드 스크립트와 패키지 상태는 `pc:sync -- --check`와 해당 검사에서도 확인한다.
+
 ### 소스에서 지역 간 이동 확인
 
 평소의 원본 검사는 짧게 유지한다. 지역, 교통, 시간에 따라 나중에 열리는 장소를 바꾸면 다음 수동 검사도 실행한다.
@@ -144,6 +154,16 @@ Before editing, run `npm run pc:source:check -- --trace`. It starts the actual l
 - `observed` identifies received scripts. `called` counts distinct executed function spans in the main page's transformed development scripts. Top-level script evaluation alone is excluded. `phases` lists intervals with activity. Background tasks can overlap an interval.
 - Reports omit URL parameters, source text, function names and arguments and personal saves. Profiling is opt-in and unsuitable for timing. Worker and engine functions are outside this count.
 - Walk both previous and current imports backwards from changed, added and deleted JS or MJS files. Replay any unsampled or computed paths directly. Check data, models, HTML and styles separately, including `pc:sync -- --check`.
+
+### Changes outside scripts
+
+`pc:coverage` and `pc:source:check` inspect `index.html`, `world.json`, `public`, `src` and `data`. JS and MJS modules already in the source inventory are excluded from the asset count. Each entry in `assets.rows` carries a relative path, byte size and content digest. `offline` means an input to the offline rules bundle. Cooked meshes have a separate build inventory.
+
+1. Run `npm run pc:source:check -- --trace` before editing. Keep a local copy of `out/pc-coverage/trace.json` if a later comparison needs this baseline.
+2. Run `npm run pc:impact` before replacing the reference. Use `-- --from path` for another baseline. The terminal shows up to 40 changed inputs. In `--json` the full list is under `assetChanges`. Comparing to a legacy report yields `null` for this field.
+3. `observed` records a successful local response. For assets, `phases` and `requestedBy` describe observed delivery times and callers. Cache hits, workers and overlapping phases can leave gaps. Check the result in both clients. For a schedule change, compare activity at the same clock time. For a higher model tier, verify registration and collision boundaries.
+
+The scan runs only in development commands. Also check editor code, optional desktop art, build scripts and package state with `pc:sync -- --check` and the applicable tests.
 
 ### Cross-region replay
 
