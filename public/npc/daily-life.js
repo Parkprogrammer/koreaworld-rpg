@@ -125,17 +125,18 @@ export function plannedMeal(plan, t) {
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
 function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan) {
   const act = row[2];
-  const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
+  const eat = homeMealSlot(row), home = act === 'home_rest' || eat;
+  const work = act === 'work_focus', run = act === 'exercise_run';
   // 낮잠도 같은 수면 회복률로 계산한다. 중간에 빙의하면 실제로 잔 시간만 반영한다.
-  const sleep = !home ? 0 : row[6] === 'nap' ? b - a : night ? overlap(a, b, shift?.[0] ?? 7, shift?.[1] ?? 15)
+  const sleep = !home || eat ? 0 : row[6] === 'nap' ? b - a : night ? overlap(a, b, shift?.[0] ?? 7, shift?.[1] ?? 15)
     : overlap(a, b, Math.max(0, bed - 24), wake) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
-  let meal = act === 'lunch_local' || homeMealSlot(row) ? awake : 0;
-  if (home || work) {
+  let meal = act === 'lunch_local' || eat ? awake : 0;
+  if (home && !eat || work) {
     for (const h of night ? [1, 6.5, 15, 20] : [7, 12.5]) {
       const part = overlap(a, b, h, h + .5);
-      if (part && !plannedMeal(plan, h === 6.5 ? 8 : h === 20 ? 18.5 : h)) meal += part;
+      if (part && !plannedMeal(plan, h === 6.5 || h === 7 ? 8 : h === 20 ? 18.5 : h)) meal += part;
     }
     // 저녁은 18시 30분에서 20시 사이에 집이나 일터에 있는 첫 30분에 먹는다. 전에는 18시 30분 정각의 30분뿐이라
     // 19시 넘어 퇴근한 사람은 저녁을 거른 것으로 계산됐다 (일과 굽기 scripts/bake-npc-routines.mjs의 HOME_MEAL 저녁 시간대와 같게 둠, 모형 가정).

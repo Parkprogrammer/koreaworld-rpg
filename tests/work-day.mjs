@@ -45,6 +45,8 @@ for (const n of emp) {
   const home = p.findIndex((r, i) => r[2] === 'commute_transit' && i > 0 && p.slice(0, i).some(q => q[2] === 'work_focus') && r[3] === 'home');
   if (home >= 0) for (const r of p.slice(home + 1)) if (/lunch_local|dinner_local/.test(r[2]) && r[3] === 'work') badMeal++;
   if (n.age >= 60) for (const r of p) if (r[2] === 'cafe_break' && r[0] >= 19) lateCafe++;
+  // 집 저녁 행은 퇴근길에 잘려도 30분이다 (전에는 5분짜리가 나왔다)
+  for (const r of p) if (r[2] === 'dinner_local' && r[6] === 'meal_home') assert.ok(r[1] - r[0] > .49, `home dinner of ${Math.round((r[1] - r[0]) * 60)} min: ${n.uuid}`);
 }
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 {
