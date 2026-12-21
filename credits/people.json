@@ -219,6 +219,11 @@
         },
         {
           "date": "2026-12-21",
+          "ko": "차도 끝의 지형이 늦게 도착해도 바퀴와 노면 높이가 맞고, 그 자리에 머물러도 도로명이 돌아오게 해 주셔서 고맙습니다.",
+          "en": "Thank you for keeping wheels on the road when terrain arrives late and restoring street names while the player stays in place."
+        },
+        {
+          "date": "2026-12-21",
           "ko": "복잡한 건물에서도 실제 외곽선을 따라 지붕을 잇고, 늦게 도착한 지형에 맞춰 걷는 높이와 도로까지 복구해 주셔서 고맙습니다.",
           "en": "Thank you for fitting roofs to complex building footprints and bringing roads and walking surfaces back to the right elevation when terrain arrives late."
         },
