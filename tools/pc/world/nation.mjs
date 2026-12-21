@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
 import { planAt } from '../../../public/npc/core.js';
-import { attachRoutine,selectDay,dayKey } from '../../../public/npc/work-day.js';
+import { attachRoutine,planForDay,dayKey } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
@@ -32,7 +32,7 @@ export function residents(key, utcMs) {
       placeStationGuide(n);
       attachRoutine(n,routines);
     }
-    n.plan = selectDay(n,rest,exam,date,utcMs);
+    n.plan = planForDay(n,rest,date,exam,utcMs);
     return n;
   });
 }
