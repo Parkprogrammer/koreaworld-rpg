@@ -1858,6 +1858,12 @@ for(const p of heritage) {
     await crossSite(p,nearby,[[-30.3,20.54,.61],[20.12,20.54,.61]]);
     await crossSite(p,nearby,[[14,15.62,.61],[14,26.81,.61],[-30.3,26.81,.61],[-30.3,20.54,.61]]);
     await crossSite(p,nearby,[[-30.3,37.25,-.18],[32,37.25,.576]]);
+    // The mapped footway west of the doors is separate from the plaza paths.
+    await crossSite(p,nearby,[[-32.84,32.13,-.203],[-23.63,32.61,-.093]]);
+    for(const x of [-21.54,-13.12,15.72,23.8]){
+      const [u,v]=world(p,x,43.5);
+      assert.ok(nearby.push({x:u,z:v},.35,local.deck(u,v)+.5),'Yokjon bench '+x);
+    }
   }
   if(p.key==='daesongStore'){
     assert.equal(p.finish,'daesongStore');
@@ -1865,6 +1871,11 @@ for(const p of heritage) {
     const [far,near]=counts.get(p.key);
     assert.ok(far<=4200&&near<=125000,'Daesong mesh budget');
     assert.ok(p.walks.length>=103);
+    await crossSite(p,nearby,[[-8.14,33.2,.57],[14.72,33.2,.57]]);
+    for(const [x,z,h] of [[-4.3,34.04,.57],[.76,34.04,.57],[-21.8,4.41,5.73]]){
+      const [u,v]=world(p,x,z);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+h+.5),'Daesong display or brace '+[x,z]);
+    }
     for(const [u,v,h] of [[-14.89,29.91,4.88],[6.1,29.97,24.32],[-9,10.9,21.89],
       [34.54,33.22,12.15],[-24.4,-36,15.87],[-24.82,23.78,22.99]]){
       const [x,z]=world(p,u,v);
@@ -1878,6 +1889,14 @@ for(const p of heritage) {
     await crossSite(p,nearby,[[-15.18,38,.039],[-15.18,25,.57],[14.4,25,.57]]);
     await crossSite(p,nearby,[[-24.52,38,.039],[24.23,38,.039],[33,38,.03],[33,25.5,0]]);
     await crossSite(p,nearby,[[-16.46,6.58,5.73],[14.46,6.58,5.73],[14.46,19.21,5.73],[-8.76,19.21,5.73]]);
+    // Keep both sides of the upper stairwell guarded even at its
+    // lower end. The same span must stay open on the food floor.
+    for(const [x,dir] of [[-17.94,1],[-12.42,-1]])for(const z of [12,16,20,21.3]){
+      const [a,b]=world(p,x-dir*.18,z),pos={x:a,z:b};
+      assert.ok(nearby.push(pos,.35,p.y+6.23),'Unguarded escalator edge '+[x,z]);
+      assert.ok(Math.abs(nearby.roofAt(pos.x,pos.z,p.y+5.73)-p.y-5.73)<.01);
+    }
+    await crossSite(p,nearby,[[-19,21.82,.57],[-11.24,21.82,.57]]);
   }
   if(p.key==='rungnaWater'){
     assert.equal(p.finish,'rungnaWater');

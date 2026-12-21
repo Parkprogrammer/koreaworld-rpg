@@ -409,7 +409,8 @@ function forecourt(m){
   for(const [x,z,h] of [[-21.54,43.5,-.08],[-13.12,43.5,.027],[15.72,43.5,.489],[23.8,43.5,.585]]){
     m.box(x,z,2.52,.71,h+.336,h+.435,grout,0,1,1,0xd9d6ce);
     for(const s of pair)m.box(x+s*.883,z,.281,.59,h-.28,h+.36,ash);
-    m.rect(x,z,2.52,.71,h+.435);
+    // The walking probe is half a metre above the sloping pavement.
+    m.rect(x,z,2.52,.71,h+.6);
   }
   for(const [x,y] of [[-24.2,-.107],[-10.37,.059],[13.1,.475],[26.4,.637]]){
     const z=43.5;
@@ -420,7 +421,8 @@ function forecourt(m){
 }
 // Small display under a green canvas roof at the west end of the square.
 function awning(m){
-  m.frame(-29.29,33.54,0,()=>{
+  // Leave the mapped footway between the stall and the shopfront clear.
+  m.frame(-29.29,35.04,0,()=>{
     const teal=0x168564;
     for(const x of [-2.39,2.39])for(const z of [-1.11,1.11]){
       m.box(x,z,.083,.083,-.364,2.119,steel);

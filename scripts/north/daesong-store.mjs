@@ -153,7 +153,8 @@ function court(m){
       m.box(x+s*.106,35.348,.04,.047,1.84,end,ash);
     }
     m.face([x-.061,end,35.345],[x+.061,end,35.345],[x+.061,ridge+.011,32.61],[x-.061,ridge+.011,32.61],white,7);
-    m.rect(x,35.121,.56,.524,1.82);
+    // One contact covers the outer fin and both inward-facing braces.
+    m.rect(x,34.67,.78,1.47,end);
   }
   for(const s of pair){
     const x=s<0?left:right;
@@ -439,7 +440,11 @@ function landing(m){
   between(-25.67,16.233,21.84,27.1);
   // The rail facing the atrium stops between the two structural ends.
   rail(m,3.607,27.021,25.1,gallery);
-  rail(m,-15.18,21.96,5.049,gallery);
+  // The inclined handrail drops with the steps. Protect both level
+  // gallery edges while leaving the aisle beneath them open.
+  rail(m,-15.18,21.96,5.52,gallery);
+  for(const x of [-17.94,-12.42])
+    m.frame(x,15.5,PI/2,()=>rail(m,0,0,12.78,gallery));
   for(let i=-2;i<=2;i++){
     const x=3.6+pitch*i;
     panel(m,x,27.134,pitch-.104,gallery-.28,gallery-.109,white,7);
@@ -653,7 +658,7 @@ function department(m){
   }
   for(const x of [-22.85,-19.52,-9.652,-6.32,-2.988,.344,3.676,7.008,10.34,13.672]){
     m.box(x,3.738,3.25,.39,gallery,gallery+3.88,dark);
-    m.rect(x,3.74,3.26,.42,gallery+3.88,gallery-.091);
+    m.rect(x,3.98,3.26,.9,gallery+3.88,gallery-.091);
     for(let i=0;i<2;i++){
       const h=gallery+.311+i*1.768;
       m.box(x,3.998,3.142,.236,h,h+1.741,iron);
