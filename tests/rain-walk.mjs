@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { reunionWalk, tableCompanion, mealRoute, sharedOrder, orderStop, atMealDoor } from '../public/npc/bond-greeting.js';
 import { turnStride } from '../public/npc/gait.js';
-import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, canPauseAlone, isWalkOffer } from '../public/npc/walking.js';
 
 // A shared table is scoped to the receipt's world, owner, friend and
 // branch, even when the next sign on the pavement has the same name.
@@ -321,6 +321,39 @@ for (const hz of [15,30,60,120]) for (const sign of [-1,1]) {
     action=pair.step(a,p,dx,dz,t,dt);
   }
   assert.equal(action,'stroll',hz+' Hz');
+}
+
+// A shared walk has no NPC leader. The invitation and the walk can
+// straddle a roster change, and neither is a solo phone break.
+{
+  const a={afterMeet:{offered:true}};
+  assert.equal(canPauseAlone(a,null,2),false);
+  delete a.afterMeet;
+  a.strollUntil=4;
+  assert.equal(canPauseAlone(a,null,3),false);
+  assert.equal(canPauseAlone(a,a,5),false);
+  assert.equal(canPauseAlone(a,null,5),true);
+  for (const key of ['cmp','sit','st','strl','wt','xg','_crossWalk','ab','kdT'])
+    assert.equal(canPauseAlone({...a,[key]:1},null,5),false,key);
+}
+
+// A moving neighbour on the player's side suggests a turn too small to
+// steer. Keep making room in that direction, only if the pavement is clear.
+for (const hz of [15,30,60,120]) for (const sign of [-1,1]) {
+  const dt=1/hz;
+  const step=(side,open)=>{
+    const flow=pedestrianFlow(()=>open);
+    const a={x:0,z:0,_pairNow:true,afterMeet:{room:sign}};
+    const other={x:side*(1.28+.38*dt),z:.06-.93*dt};
+    flow.frame([a],dt,null,0,0,[other]);
+    other.x=side*1.28; other.z=.06;
+    flow.frame([a],dt,null,0,0,[other]);
+    return flow.steer(a,0,1,1.04,dt,sign*1.8);
+  };
+  const clear=step(sign,true);
+  assert.ok(clear.fx*sign<-.8 && clear.fz>0);
+  assert.equal(Math.abs(step(sign,false).fx),0,'blocked shoulder');
+  assert.equal(Math.abs(step(-sign,true).fx),0,'avoid a walker on the other side');
 }
 
 // A visible reminder leaves the original invitation open if interrupted.
