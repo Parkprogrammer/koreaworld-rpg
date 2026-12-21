@@ -314,6 +314,22 @@ console.log('[ambient] ok');
     THREE, scene, G, mat, max: 240, tail, archs: [{ id: 'kr-office-m' }],
     animName: 'aAnim', look: () => ({ c: 0x112233 }), phase: (p, d) => p + d,
   });
+  // A plaza can have its own paths before any ordinary pavement loads.
+  const plaza = make(), path = { ...chain([0,-16,0,-116], 4), kp: true, plaza: true };
+  const north = { addPromenades(nets, x, z) {
+    if (x === 0 && z === 0) nets.push({ chs: [path] });
+  } };
+  const visit = x => {
+    const nets = [];
+    if (plaza.prepareNets(nets, north, x, 0))
+      plaza.frame(1/30, { ...E, nets, px: x, ok: c => c.kp, netsChanged: true }, camera);
+  };
+  visit(0);
+  assert.ok(plaza.stats().visible > 0 && plaza.sim.ch.includes(path), 'walk on the plaza alone');
+  visit(600);
+  assert.equal(plaza.stats().visible, 0, 'hide only after leaving the last path');
+  plaza.dispose();
+
   const crowd = make();
   const env = { ...E, walk: () => true, red: () => false };
   let prior = new Map(), moved = false;

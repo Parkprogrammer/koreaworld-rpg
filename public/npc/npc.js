@@ -1986,10 +1986,9 @@ export function createNpcManager(
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS));
-    if (!nets.length) { amb.hide(); ambGh.length = 0; ambKey = ''; return; }
+    const north = inNorth ? streamer.korea?.north : null;
+    if (!amb.prepareNets(nets, north, px, pz)) { ambGh.length = 0; ambKey = ''; return; }
     if (inNorth) {
-      const north = streamer.korea?.north;
-      north?.addPromenades?.(nets, px, pz);
       ambE.arrival = h >= 6 && h < 21 ? north?.firstPasser : null;
       // Pick once at spawn. Walkers carried between detail tiers keep their
       // clothes even if the weather changes while in view.
