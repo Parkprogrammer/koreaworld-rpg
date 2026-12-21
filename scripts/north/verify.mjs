@@ -1693,8 +1693,15 @@ for(const p of heritage) {
         await crossSite(p,nearby,[[a,-52,.11],[a,-52+first-s*.19,.11],[a,-52+first+s*7.04,2.814]]);
         guard(a,-52+first+s*10.51,0,s*.22);
       }
-      for(const x of [-1,1])for(const d of [3.4,7.04])
-        guard(x*36.48,-52+first+s*d,x*.24,0);
+      for(const x of [-1,1]){
+        for(const d of [3.4,7.04])guard(x*36.48,-52+first+s*d,x*.24,0);
+        // Side rails need a return post above the landing as well.
+        const z=-52+first+s*9.411;
+        const [a,b]=world(p,x*36.48,z),[u,v]=world(p,x*36.72,z);
+        const dir=new THREE.Vector3(u-a,0,v-b).normalize();
+        const probe=new THREE.Raycaster(new THREE.Vector3(a,p.y+2.814+.63,b),dir,0,.32);
+        assert.ok(probe.intersectObject(obj,false).length,'Unsupported side rail '+[x,s]);
+      }
     }
     // Check the six steps at the back and the shorter flights at the
     // service lane. The ground rises towards the last eastern joint.

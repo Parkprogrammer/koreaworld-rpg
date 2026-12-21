@@ -264,8 +264,8 @@ function gallery(m,home){
       }
     }
     // The back rail spans the full landing behind the seats and stairs.
-    const edge=36.72;
-    rail(m,0,-10.73,edge*2,top);
+    const edge=36.72,rear=-10.73;
+    rail(m,0,rear,edge*2,top);
     // Place the first six shallow blocks in front of the wall.
     for(let j=0;j<16;j++){
       const z=j<6?-(j+.5)*.325:-2.546-(j-5.5)*.407;
@@ -277,9 +277,17 @@ function gallery(m,home){
     m.box(0,-8.746,73.6,4.267,y,top,trim);
     m.tread(0,-8.746,73.6,4.267,top);
     for(const s of pair){
-      const x=s*edge,start=-2.398,crest=-6.772,end=-10.87,run=(start-crest)/5;
+      const x=s*edge,start=-2.398,crest=-6.772,end=rear,run=(start-crest)/5;
       m.beam([x,y+1.062,start],[x,top+1.062,crest],.081,red);
       m.beam([x,top+1.062,crest],[x,top+1.062,end],.081,red);
+      // Return the side rail into the shorter rear post. Keep the
+      // intermediate bar level with the one across the landing.
+      m.beam([x,top+.414,crest],[x,top+.414,end],.053,red);
+      for(const j of [1,2]){
+        const z=crest+(end-crest)*j/3;
+        m.beam([x,top,z],[x,top+1.062,z],.075,red);
+      }
+      m.box(x,end,.077,.081,top+.89,top+1.101,red);
       m.rect(x,(crest+end)/2,.081,crest-end,top+1.062,top-.03);
       for(let j=0;j<=5;j++){
         const z=start-run*j,b=at(6+j*2);
