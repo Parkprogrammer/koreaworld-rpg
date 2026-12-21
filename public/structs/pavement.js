@@ -1,51 +1,58 @@
 import patches from './bank-heights.js';
 
-// The game keeps lake-bed edits out of its simulation DEM. Only ground
-// ribbons need the higher envelope of the two meshes at a cut bank.
+// Store the signed difference between the rendered and collision
+// surfaces. Interpolate before taking the higher of the two. A lift on
+// the low bank should stop where the simulation terrain rises above it.
 function bankSurface(road,ranges,tiles,base,flip,kerbBands) {
   let wet;
   for(const t of tiles) {
     const key=t.tx*65536+t.tz,patch=patches[key];
     if(!patch || t.n!==105 || t.cell!==10)continue;
-    const [rise,crease]=patch;
-    const heights=t.heights.slice(),axis=new Int8Array(heights.length);
+    const [rise,centres]=patch;
+    const offset=new Float32Array(t.heights.length),middle=new Map();
+    const axis=new Int8Array(offset.length);
     // Delta indices are in terrain vertex order, including the halo.
     // Only four cells touch a changed vertex. Cache the original diagonal
     // for these cells too, so zero means the whole cell is unchanged.
     const mark=i=>{ if(!axis[i])axis[i]=flip(t.heights,t.cover,i,105)?1:-1; };
     let q=0;
-    for(let i=0;i<rise.length;i++) {
-      const d=rise[i];
+    for(let j=0;j<rise.length;j++) {
+      const d=rise[j];
       q+=abs(d);
-      heights[q]+=d>0?.25:rise[++i]*.01;
+      offset[q]=d>0?.25:rise[++j]*.01;
       mark(q);mark(q-1);mark(q-105);mark(q-106);
     }
     q=0;
-    for(const c of crease)axis[q+=abs(c)]=c>0?1:-1;
-    (wet ||= new Map()).set(key,{t,axis,heights});
+    for(let j=0;j<centres.length;j+=2) {
+      q+=centres[j];
+      middle.set(q,centres[j+1]*.01);
+      mark(q);
+    }
+    (wet ||= new Map()).set(key,{t,offset,middle,axis});
   }
   if(!wet)return;
-  const sample=(x,z)=>{
+  function gap(x,z) {
     const b=wet.get(floor(x/1000)*65536+floor(z/1000));
-    if(!b)return base(x,z);
-    const {t,axis,heights:h}=b;
+    if(!b)return 0;
+    const {t,offset:h,middle,axis}=b;
     const X=(x-t.x0)/10,Z=(z-t.z0)/10,i=floor(X),j=floor(Z),q=j*105+i,u=X-i,v=Z-j;
-    const ad=axis[q]?axis[q]>0:flip(t.heights,t.cover,q,105);
-    const a=h[q],c=h[q+105],d=h[q+106],e=h[q+1];
-    if(ad)return u>v?a+(e-a)*u+(d-e)*v:a+(d-c)*u+(c-a)*v;
-    return u+v<=1?a+(e-a)*u+(c-a)*v:d+(c-d)*(1-u)+(e-d)*(1-v);
-  };
-  const {pos:p,bs}=road;
+    if(!axis[q])return 0;
+    const a=h[q],c=h[q+105],d=h[q+106],e=h[q+1],peak=middle.get(q);
+    const y=axis[q]>0
+      ? (u>v?a+(e-a)*u+(d-e)*v:a+(d-c)*u+(c-a)*v)
+      : (u+v<=1?a+(e-a)*u+(c-a)*v:d+(c-d)*(1-u)+(e-d)*(1-v));
+    // The centre weight tapers to zero on all four edges.
+    return peak ? y+peak*2*min(u,v,1-u,1-v) : y;
+  }
+  const {pos:p,bs}=road,side=new Int8Array(road.detail.length);
   let radius=bs[3]**2;
   const lift=(k,y)=>{
     p[k+1]+=y;
     radius=max(radius,(p[k]-bs[0])**2+(p[k+1]-bs[1])**2+(p[k+2]-bs[2])**2);
   };
   for(let i=0;i<ranges.length;i+=3)for(let k=3*ranges[i];k<3*ranges[i+1];k+=3) {
-    const x=p[k],z=p[k+2];
-    const b=wet.get(floor(x/1000)*65536+floor(z/1000));
-    if(!b || !b.axis[floor((z-b.t.z0)/10)*105+floor((x-b.t.x0)/10)])continue;
-    const y=sample(x,z)-base(x,z);
+    const y=gap(p[k],p[k+2]);
+    side[k/3]=y>.02?1:y<-.02?-1:0;
     if(!(y>0))continue;
     lift(k,y);
     // Both straight and curved walks emit their paired kerb bands
@@ -62,7 +69,8 @@ function bankSurface(road,ranges,tiles,base,flip,kerbBands) {
     }
   }
   bs[3]=Math.sqrt(radius);
-  return {sample,raw:base,direction(t,q){return wet.get(t.tx*65536+t.tz)?.axis[q];}};
+  return {raw:base,side,gap,sample:(x,z)=>base(x,z)+max(0,gap(x,z)),
+    split:(t,q)=>wet.get(t.tx*65536+t.tz)?.middle.has(q)};
 }
 
 // The terrain and the road are separate piecewise linear meshes. When a
@@ -88,8 +96,11 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
     x/=poly.length;z/=poly.length;
     for(const t of tiles){
       const i=floor((x-t.x0)/cell),j=floor((z-t.z0)/cell);
-      if(i>=t.halo && j>=t.halo && i<t.n-1-t.halo && j<t.n-1-t.halo)
-        return (bank?.direction(t,j*t.n+i) || (flip(t.heights,t.cover,j*t.n+i,t.n)?1:-1))>0 ? 3 : 2;
+      if(i>=t.halo && j>=t.halo && i<t.n-1-t.halo && j<t.n-1-t.halo) {
+        const q=j*t.n+i;
+        if(bank?.split(t,q))return -1;
+        return flip(t.heights,t.cover,q,t.n) ? 3 : 2;
+      }
     }
     return -1;
   }
@@ -100,6 +111,7 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
   function breaks(i,j) {
     const key=min(i,j)-offset, stride=abs(i-j),bit=stride<8 ? 1<<stride : 0;
     if (clear[key]&bit) return false;
+    if (bank && bank.side[i]*bank.side[j]<0) return true;
     const a=i*3,b=j*3,x=pos[a],z=pos[a+2],y=pos[a+1],dx=pos[b]-x,dz=pos[b+2]-z,d=pos[b+1]-y;
     for (let k=0;k<planes;k++) {
       const p=k===0 ? x : k===1 ? z : k===2 ? x+z : x-z;
@@ -174,7 +186,7 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
     tail.push(v);return v;
   }
   // Convex pieces, each clipped to one DEM triangle.
-  function emit(poly,axis) {
+  function emit(poly,axis,split=false) {
     let diag=-1;
     for (let k=axis;k<planes;k++) {
       if (k===2) diag=diagonal(poly);
@@ -201,6 +213,30 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip,kerbBands=0) {
       }
       emit(less,k>=2 && diag>=0?planes:k+1);emit(more,k>=2 && diag>=0?planes:k);
       return;
+    }
+    // Within a clipped face both surfaces are affine. Clip at the
+    // line where the visible bank and simulation terrain exchange sides.
+    if (bank && !split) {
+      let lo=Infinity,hi=-Infinity;
+      for(const v of poly) {
+        v.gap=bank.gap(v.x,v.z);
+        lo=min(lo,v.gap);hi=max(hi,v.gap);
+      }
+      if (lo<-.02 && hi>.02) {
+        const lower=[],upper=[];
+        let a=poly[poly.length-1];
+        for(const b of poly) {
+          if (a.gap*b.gap<0) {
+            const q=cut(a,b,a.gap/(a.gap-b.gap));
+            lower.push(q);upper.push(q);
+          }
+          if(b.gap<=0)lower.push(b);
+          if(b.gap>=0)upper.push(b);
+          a=b;
+        }
+        emit(lower,planes,true);emit(upper,planes,true);
+        return;
+      }
     }
     const a=poly[0];
     for (let i=2;i<poly.length;i++) {
