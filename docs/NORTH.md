@@ -162,6 +162,16 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 화성각 / Hwasonggak Restaurant
+
+`화성각` 앞 돌계단 여덟 단을 오르면 현판 너머로 식탁 사이로 곧게 뻗은 통로가 보인다. 통로 오른편과 왼편에 랭면이 놓인 상이 하나씩 있다. 푸른 의자 옆에 22번 팻말과 금속 그릇, 꽃병을 찾아보자. 뒤쪽 문을 나가면 안뜰이다. 하늘에서는 팔각 지붕과 큰 합각지붕의 옆면이 잘 보인다.
+
+조선신보는 여러 식사실을 합쳐 약 1,000석으로 소개한다. 여기서는 한 식사실을 상상해 식탁 24개를 놓았다. 건물의 대응 위치와 높이, 실내 동선과 뜰은 추정했다. 식사나 결제 기능은 없다.
+
+Climb eight steps to the plaque at `Hwasonggak Restaurant`. Look for two tables set with chilled noodles, a black number 22 sign, blue chairs and vases. Walk straight through the dining room to reach the inner garden. From the air, compare the octagonal bay with the steep gables on the main hall.
+
+Choson Sinbo describes about 1,000 seats across several rooms. The game imagines one dining room with 24 tables. The site identification, heights, interior routes and garden are estimates. The food and table settings are scenery.
+
 ### 화성거리 살림집 / Homes on Hwasong Street
 
 평양에서 `화성거리`를 검색한다. 붉은 아치 쌍탑살림집은 3층 상가 앞에서, 원형지붕 팔각살림집은 건너편 원무늬 광장에서 둘러볼 수 있다. 비행 중에는 붉은 아치 사이로 보이는 유리 지붕과 팔각살림집 안뜰의 녹색 육각지붕을 찾아보자. 두 이름은 외관을 따서 붙였다. 상가와 살림집은 [사진](NORTH_PHOTOS.md#hwasong-homes)을 참고한 외관이다.

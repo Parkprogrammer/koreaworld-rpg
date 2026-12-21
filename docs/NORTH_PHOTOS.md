@@ -676,3 +676,14 @@ The walkable hall combines a cosmetics stand photographed in 2021, the Wonsan an
 The avenue and street photographs show four red arches meeting above a blue glass roof on each of the staggered towers. The mapped floor counts are 37 on this side and 30 on the two octagonal towers across the road. The view of the latter pair shows broad round caps, a long strip of shop windows and a circular pavement design. Mapped outlines locate the shops and hexagonal pavilion. Sentinel-2 views from 21 September 2025 and 14 May 2026 confirm the blocks and road alignment. They cannot resolve individual windows or lettering.
 
 Both search names describe the silhouettes. The heights and roof details, hidden court and links, shop signs and merchandise, planting, lighting and paving pattern are interpretations. The lettering in the photographs has been omitted. Only the exteriors are modelled.
+
+<a id="hwasonggak"></a>
+### 화성각 / Hwasonggak Restaurant
+
+[다리에서 본 강변](https://chosonsinbo.com/2023/06/10-175/)과 [정면 사진](https://chosonsinbo.com/2024/09/30sk-33/)을 참고했다. 합장강과 고층 살림집 사이에서 안뜰과 팔각 돌출부가 있는 [이름 없는 건물](https://www.openstreetmap.org/relation/16216923)을 골랐다. 센티널 2호의 2025년 9월 21일과 2026년 5월 14일 영상은 강줄기와 큰 건물의 배치를 비교하는 데 썼다. 영상으로 간판이나 지붕 장식을 판단하지 않았다.
+
+[식사실과 건물 소개](https://chosonsinbo.com/2024/03/23-171/)에서 푸른 의자, 산수화와 흰 식탁을 살폈다. 팔각 돌출부의 지붕과 기둥, 보이지 않는 뒷면과 정원, 안쪽 출입구는 추정했다. 산수화와 기와, 단청은 게임에서 직접 그린다. 사진은 배포하지 않는다.
+
+Compare the [riverside view](https://chosonsinbo.com/2023/06/10-175/) and [front elevation](https://chosonsinbo.com/2024/09/30sk-33/) with the [unnamed footprint](https://www.openstreetmap.org/relation/16216923) near the Hapjang River. The courtyard, octagonal projection and adjacent high rises support a tentative identification. Sentinel-2 views from 21 September 2025 and 14 May 2026 provide context at the scale of the river and blocks.
+
+The [dining room photographs](https://chosonsinbo.com/2024/03/23-171/) informed the blue chairs, white tables and mountain screens. The roof of the octagonal bay, rear elevations, garden and connecting doors are interpretations. Original geometry and paint depict the roof tiles, panels and landscape. No photographs are included.
