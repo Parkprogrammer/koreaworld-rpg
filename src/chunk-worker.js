@@ -428,11 +428,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const uLo = nw ? sideWall && c0[0] - c0[2] > (c0[0] + c0[1] + c0[2]) / 8 ? -.06 : .06 : u0, uHi = nw ? .06 : u1;
       const gi = W == wallB ? ht(xi, zi) : 0, gj = W == wallB ? ht(xj, zj) : 0, gL = min(gi, gj) || gc;
       const aoY = gc + 3.2, ao = detailFacade && lo == base && aoY < facadeTop - .5;
-      const lb = ao && glass && h >= 20, fA = ao && !lb ? .62 : 1, pil = ao && piloti;
+      const pil = ao && piloti, lb = ao && glass && h >= 20;
+      // geo.v copies RGB immediately. Reuse the two shades across the wall.
+      const foot = ao && !lb ? mul(c0, .62) : c0;
       // The lobby shade boundary is not a storey. Keep the vertical
       // texture scale continuous even through the buried skirt.
-      const wv = (j, y, f = 1) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, mul(c0, f), ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
-      const A = pil ? -1 : wv(0, lo, fA), Bv = pil ? -1 : wv(1, lo, fA);
+      const wv = (j, y, color = c0) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, color, ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
+      const A = pil ? -1 : wv(0, lo, foot), Bv = pil ? -1 : wv(1, lo, foot);
       let A2 = A, B2 = Bv;
       if (ao) {
         const y = min(pil ? gL + max(2.6, floorA * .77) : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
