@@ -21,7 +21,7 @@ globalThis.document = {
 };
 const { run } = await import('../public/npc/npc-spawn.js');
 const data = k => JSON.parse(readFileSync(new URL('../public/data/npc/' + k + '.json', import.meta.url)));
-const { citizens } = data('seoul-citizens'), { plans, plansRest } = data('routines');
+const { citizens } = data('seoul-citizens'), routines = data('routines'), { plans, plansRest } = routines;
 const pool = data('spawn-pool').c;
 for (const [u] of pool) {
   assert.ok(citizens.some(n => n.uuid === u));
@@ -215,12 +215,19 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   const applied = [], warnings = [];
   globalThis.__game = { avatar: { apply: p => applied.push(p) } };
   const { create } = await import('../public/npc/npc-ui.js');
-  const S = { open: false };
+  const core = await import('../public/npc/core.js');
+  const { attachRoutine } = await import('../public/npc/work-day.js');
+  const night = attachRoutine(structuredClone(citizens.find(c => c.uuid === '054a0825e8e14fa5bd87c36117058d51')), routines);
+  const { lat, lon } = night.anchors.home;
+  const S = { open: false, active: [], speedMult: 1 };
+  const st = { mode: 'walk', onGround: true, pos: { x: 0, y: 0, z: 0 } };
   const remembered = { soc: 43, ene: 72, fun: 56, hun: 87, hyg: 65 };
   const ui = create({
-    S, KEY: 'test', T: { soc: { tp: [] } }, ui: { ir: [], st: [], lv: {} },
-    drawerEl: {}, NID: [], getKey() {}, el: () => ({}), esc: s => s, fmtTpl: s => s,
-    toX: x => x, toZ: z => z, onToast: s => warnings.push(s),
+    ...core, S, st, KEY: 'test', T: { soc: { tp: [] } }, ui: { ir: [], st: [], lv: {}, ak: {} },
+    drawerEl: {}, NID: [], NK: [], getKey() {}, el: () => ({}), esc: String,
+    toX: x => (x - lon) * core.SEOUL_ORIGIN.kx, toZ: z => (lat - z) * core.SEOUL_ORIGIN.kz, toLL: () => [lat, lon],
+    d2: (x, z, a, b) => Math.hypot(x - a, z - b), onToast: s => warnings.push(s),
+    findAg() {}, getMem() {}, saveMem() {}, svJ() {}, effW() {},
     isKid: n => n.age < 18, effH: () => 12, cls() {},
     ldJ: key => key === 'seoulworld-rpg.needs.v1' ? { [selected.uuid]: { t: Date.now(), n: remembered } } : null,
   });
@@ -288,7 +295,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   // The city has already opened on its normal fallback while clothing is
   // delayed. Exercise the actual saved body, not a substitute chosen by a test.
   const npc = { who: () => me, liveAs: ui.liveAs, get life() { return ui.life; } };
-  const game = Object.assign(__game, setup(me).game, { npc, ensureNpc: () => npc });
+  const game = Object.assign(__game, setup(me).game, { st, npc, ensureNpc: () => npc });
   const tick = () => new Promise(setImmediate);
   let release, ready = 0;
   game.avatar = { apply(p, save) {
@@ -351,6 +358,44 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     await tick();
     assert.equal(body.current(), 'me');
     assert.deepEqual([...intervals], [family], 'the family clock alone should remain');
+  }
+
+  // Amsa-dong, 18:15 to sunrise. The 06:30 wage and 07:15 breakfast
+  // both fall in the last frame. Deferring them used to show 142,100 won
+  // spent instead of 16,400, even though the wallet eventually balanced.
+  const charges = [], wages = [], frames = [], state = { won: 300000 };
+  const wallet = {
+    state,
+    addWon(v) { state.won += v; charges.push(-v); return true; },
+    addXp(_xp, v) { if (v) { state.won += v; wages.push(v); } return true; },
+  };
+  Object.assign(game, { life: { state: {} }, ensureQuests: async () => wallet });
+  const now = Date.now, raf = globalThis.requestAnimationFrame;
+  try {
+    Date.now = () => Date.parse('2027-01-04T12:00:00+09:00');
+    globalThis.requestAnimationFrame = f => frames.push(f);
+    await ui.liveAs(night, 1, 18.25);
+    ui.lifeStep(0, 0, 0);
+    await tick();
+    assert.equal(ui.skipBand(), 1);
+    for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
+    assert.equal(frames.length, 0, 'overnight skip must finish');
+    const summary = warnings.at(-1), reported = state.won;
+    await tick();
+    assert.equal(S.simClockH, 7.5);
+    assert.deepEqual(charges, [3000, 10400, 3000]);
+    assert.equal(wages.length, 2);
+    const earned = wages[0] + wages[1], spent = 16400;
+    assert.equal(state.won, 300000 + earned - spent);
+    assert.ok(summary.includes('번 돈 +' + earned.toLocaleString() + '원'), summary);
+    assert.ok(summary.includes('쓴 돈 ' + spent.toLocaleString() + '원'), summary);
+    assert.ok(summary.includes('집밥 2끼'), summary);
+    assert.equal(reported, state.won, 'nothing may post after the summary');
+  } finally {
+    Date.now = now;
+    if (raf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = raf;
+    await ui.liveAs(null);
   }
 }
 console.log('[PASS] Slow clothing, interrupted introductions and the phone preserve the committed life');
