@@ -102,6 +102,8 @@ HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 
 
 광장 남단부터 KT 앞까지는 B2 501 두 줄 사이를 기준으로 삼고 양쪽 A2 차로의 방향, 높이, 순서로 흰 선을 검증합니다. 경계에서 같은 선이 여러 구역을 지나면 도로 메시의 실제 이음매에서 나눕니다. 점선의 시작 위치는 추정값입니다. Esri World Imagery Wayback의 2026년 2월 26일 공개본으로 차로가 하나 늘어나는 구간과 횡단보도, 모퉁이를 대조했습니다. 공개일은 촬영일과 다를 수 있습니다.
 
+KT 앞에서 동쪽 회전교차로로 들어가는 길은 A4 보도 사이와 두 정지선의 바깥 끝을 모두 덮도록 도로 폭을 잡습니다. 12.6m는 이 단면들을 잇는 추정 폭입니다. 한쪽으로 치우친 B2 501 두 줄과 그 끝을 먼저 연결하고, 506 차선이 530 정지선에 닿는지 확인합니다. 515 사이의 531은 차도 쪽 경계만 씁니다. Esri World Imagery Wayback에서 비스듬한 횡단보도와 골목 입구를 대조했습니다. B3 폭 8.2m인 입구에서 양쪽만 넓히고 흰 줄은 원래 6.5m 통로의 경사를 따릅니다. 지도 구역이 바뀌어도 보도 모퉁이가 이 입구를 덮지 않아야 합니다.
+
 원본이 바뀌면 보도 검사에 `--write`를 추가하고 `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write`와 `node scripts/build-station-paint.mjs --write`를 차례로 실행합니다. `tests/helpers/sejong.mjs`에서 웹의 삼각형과 PC 구역 파일을 같은 지점에서 확인합니다.
 
 ### 전국 도로와 차량 경로
@@ -343,6 +345,8 @@ Five footways and three refuges around Gwanghwamun Square use A4 footway boundar
 North of the square, the ends of the B2 501s, an A2 turn and two B3 arrows establish the U-turn opening. The white dashes across that opening are estimated. Both ends of the short transverse 501 share a centreline clearance of 11 cm from the crossing. A 3.77 m interruption between two B2 503s falls inside the blank part of a dash period. The B2 515 wraps around the refuge. On the side street, use the two city crossing locations and the road directions for the axes, then fit each band to the A4 kerbs. An estimated 12 cm overlap beneath the curved kerbs keeps the middle 2 m of the crossing continuous. We compared the layout with Esri World Imagery Wayback releases 32553, 64001 and 12718. Construction and survey dates differ, so those views cannot confirm the present layout.
 
 From the south end of the square to KT, start at the pair of B2 501 lines. Verify the white dividers against the direction, height and order of adjacent A2 lanes. Split continuous lines at the actual mesh seam between cells. Dash phase is estimated. The lane opening, crossings and corner were compared with the 26 February 2026 release of Esri World Imagery Wayback. The capture date may differ from the release date.
+
+East of KT, use the A4 kerbs and the outside ends of the two offset stops at the rotary to estimate a common 12.6 m road width. Connect the off-centre pair of B2 501s and their cap first, then check the 506 divider against the 530 stop. Use the traffic side of the 531 between the two 515s. Esri World Imagery Wayback shows the skewed crossing and the alley entrance. Flare only the two edges of the 6.5 m aisle to cover the 8.2 m B3 band. The bars follow the slope of the original aisle. A corner from the adjacent tile must keep clear of the opening.
 
 To publish reviewed changes, add `--write` to the kerb check. Then run `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write` and `node scripts/build-station-paint.mjs --write` in that order. The probes in `tests/helpers/sejong.mjs` check the web triangles and the PC region at the same positions.
 
