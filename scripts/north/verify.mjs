@@ -210,7 +210,7 @@ function checkStationSurfaces(entry,level,source,offset,count){
     for(const s of [-1,1])hall(12.148+s*1.092,-17.966-.093,.988);
   }
 }
-function checkMasikSurfaces(entry,level,source,offset,count){
+function checkInteriorSurfaces(entry,level,source,offset,count){
   const vertices=[];
   for(let i=offset;i<offset+count*13;i+=13)
     vertices.push(new THREE.Vector3(source.readInt16LE(i)/50,source.readInt16LE(i+2)/50,source.readInt16LE(i+4)/50));
@@ -224,6 +224,15 @@ function checkMasikSurfaces(entry,level,source,offset,count){
     return false;
   }
   const top=(x,y,z)=>assert.ok(hits(x,y+.04,z,.08),tag+' missing surface '+[x,y,z]);
+  if(entry.key==='kaestamp'){
+    // The camera arm crosses the threshold. Check both meshes directly so
+    // a quick detail download cannot hide a solid wall in the base model.
+    for(const x of [-1.48,-.5,.48])assert.ok(!hits(x,1.9,2.72,7,true),tag+' camera blocked');
+    top(-.5,.301,2.72);
+    top(-.5,.302,6.97);
+    top(-.5,1.073,-4.687);
+    for(const d of [-3.446,3.446])top(-.5+d,1.154,.591);
+  }
   if(entry.key==='masikryongHotel'){
     for(const x of [-32.53,-31.53,-30.53])
       assert.ok(!hits(x,2.36,39,9,true),tag+' blocked front door');
@@ -311,7 +320,7 @@ for (const [key,wanted] of streams) {
       const source=outside || models.subarray(start);
       if(!outside)assert.equal(offset,bytes);
       assert.ok(count>0 && count%3===0);
-      if(key==='masikryong'||key==='masik-ski')checkMasikSurfaces(entry,level,source,offset,count);
+      if(key==='masikryong'||key==='masik-ski'||entry.key==='kaestamp')checkInteriorSurfaces(entry,level,source,offset,count);
       if(central.has(entry.key) || key!=='models' && key!=='cities') {
         // Quantisation must not erase fine reliefs or leave a zero normal.
         for(let i=offset,end=i+count*13;i<end;i+=39){
