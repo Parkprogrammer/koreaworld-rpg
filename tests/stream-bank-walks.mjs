@@ -17,7 +17,11 @@ const displayed = await displayedGround(['-5,9', '-4,9', '4,1']);
 // Sillim. Measure what a foot can stand on, including both terrain meshes.
 // The corner overlaps another walk near its end. Sample the exposed part.
 const sites = [
-  [-9, 19, [[-4113.424, 9666.629], [-4098.522, 9711.34], [-4160.198, 9610.259], [-4177.48775, 9588.41595, true]]],
+  [-9, 19, [
+    [-4113.424, 9666.629], [-4098.522, 9711.34], [-4160.198, 9610.259], [-4177.48775, 9588.41595, true],
+    // The outer edge near a stream cell used to sit 49 cm above dry ground.
+    [-4140.81478, 9660.35970],
+  ]],
   [-8, 18, [[-3564.8, 9183.2], [-3565.8, 9182.6], [-3564.2, 9182], [-3567, 9182.2]]],
   // A nearby steep face used to push this whole corner up by five metres.
   [9, 2, [[4619.895, 1483.90], [4620.3, 1483.25], [4621.27, 1484.75]]],
