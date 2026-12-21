@@ -23,6 +23,17 @@
 
 게임의 [Terrarium 지형](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/13980/6349.png)과 오프라인 높이 지도를 같은 10 m 격자로 바꾸고 두 삼각형의 높이를 적용했다. 중앙과 양옆 다섯 경로를 양방향으로 걷고 달리며 초당 10, 20, 30, 60회씩 갱신했다. 북문에서 상세 지형 56/80, 오프라인 40/80이던 통과가 각각 80/80으로 늘었다.
 
+### 지형별 통과 횟수
+
+[남문과 동문 지형](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/13980/6350.png)도 같은 방식으로 확인했다. 서문은 게임이 배포하는 서울 지형 타일 `height_17_9.bin`에 속한다. 오프라인 표본은 서울과 전국 개요 지도를 게임과 같은 850 m 경계에서 섞어 생성한다.
+
+| 문 | 상세 지형 | 오프라인 개요 |
+|---|---|---|
+| [남문](gwangju-jihwamun.md) | 80 → 80 | 40 → 80 |
+| 북문 | 56 → 80 | 40 → 80 |
+| 서문 | 80 → 80 | 같은 서울 타일 사용 |
+| [동문](gwangju-jwaikmun.md) | 49 → 80 | 40 → 80 |
+
 ## Reproduction
 
-Run `node scripts/gen-jihwamun.mjs --only north` to rebuild just Jeonseungmun. Install Noto Serif CJK KR to rebuild the full set with `node scripts/gen-jihwamun.mjs`. Run `node tests/jihwamun.mjs` to check the packed arches, tread contact and two-way travel. The north gate test uses a 10 m mesh from the linked elevation tile and another from the bundled overview. The five inner steps, outer stair rise, opening dimensions and lighting are estimates. The comparison counts simulated crossings, not field measurements.
+Run `node scripts/gen-jihwamun.mjs --only north` to rebuild just Jeonseungmun. Install Noto Serif CJK KR to rebuild the full set with `node scripts/gen-jihwamun.mjs`. Run `node tests/jihwamun.mjs` to check the packed arches, tread contact and two-way travel. Tests read the local Seoul tile and both overview files. For the other three gates, sample the linked Terrarium tiles at 10 m spacing using the manifest origin. Quantize pixels to decimetres, interpolate at pixel centres and round the terrain vertices to decimetres. These fixtures let the checks run offline. The five inner steps, outer stair rise, opening dimensions and lighting are estimates. The comparison counts simulated crossings, not field measurements.

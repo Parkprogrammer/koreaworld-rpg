@@ -7,10 +7,44 @@ import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {Matrix4,Ray,Vector3} from 'three';
 import {Group,Scene} from 'three';
 import {ChunkCollider,sampleTri} from '../src/streamer.js';
+import {decodeTerrainOverview} from '../src/chunk-format.js';
+import {decodeTerrainTile} from '../src/chunk-decode.js';
 import {createWalking} from '../src/walking.js';
 import {setLandmarkDemY} from '../src/districts.js';
 import '../scripts/lib/world-static.mjs';
 import {localLandmarkFiles} from './helpers/landmark-meshes.mjs';
+
+// Rebuild fallback heights from the same two overviews as korea-stream.
+// The west gate lies on Seoul's packaged (17,9) tile. Other detailed
+// samples are 10 m grids from Terrarium z14, in metres, x increasing first.
+const korea=decodeTerrainOverview(readFileSync('public/data/korea-overview.bin'));
+const seoul=decodeTerrainOverview(readFileSync('public/chunks/terrain_overview.bin'));
+const west=decodeTerrainTile(readFileSync('public/chunks/height_17_9.bin'));
+function at(g,x,z){
+  return sampleTri(g.heights,g.nx??g.n,g.nz??g.n,g.x0,g.z0,g.cell,x,z);
+}
+function overview(x,z){
+  const {x0,z0,nx,nz,cell}=seoul;
+  const d=Math.min(x-x0,z-z0,x0+(nx-1)*cell-x,z0+(nz-1)*cell-z);
+  const h=at(korea,x,z);
+  return h+(at(seoul,x,z)-h)*Math.max(0,Math.min(1,d/850));
+}
+const terrainByGate={
+  'gwangju-jihwamun':{x:17970,z:10340,width:1.275,
+    detail:[365.3,364.0,363.2,367.7,366.8,365.6,371.4,370.5,369.3,375.9,374.7,373.9]},
+  'gwangju-jeonseungmun':{x:18240,z:9410,width:1.14,
+    detail:[371.9,369.2,365.6,371.3,368.8,365.8,370.5,369.1,367.1]},
+  'gwangju-uigmun':{x:17460,z:9070,width:.33},
+  'gwangju-jwaikmun':{x:19060,z:10220,width:1.15,
+    detail:[313.9,316.4,318.2,310.9,313.2,316.0,308.6,310.6,313.7,307.3,308.7,311.1]},
+};
+function patch(site,n,read){
+  return Array.from({length:n},(_,i)=>Math.round(10*read(site.x+(i%3)*10,site.z+Math.floor(i/3)*10))/10);
+}
+for(const site of Object.values(terrainByGate)){
+  if(site.detail)site.fallback=patch(site,site.detail.length,overview);
+  else site.detail=patch(site,9,(x,z)=>at(west,x,z));
+}
 
 // Measured centreline elevations from sample-dem.mjs at 2 m spacing.
 const gates=[
@@ -20,7 +54,7 @@ const gates=[
     samples:[.83,.93,.96,.8,.58,.3,0,-.32,-.69,-1.12,-1.58,-1.95,-2.33]},
   {id:'gwangju-uigmun',stones:5,R:.73,D:2.95,threshold:.77,height:2.1,steps:13,drop:.18,
     samples:[2.88,2.37,1.79,1.21,.79,.39,0,-.38,-.76,-1.14,-1.53,-1.91,-2.29]},
-  {id:'gwangju-jwaikmun',stones:9,R:1.55,D:3.48,threshold:1.01,height:4,steps:12,drop:.15,
+  {id:'gwangju-jwaikmun',stones:9,R:1.55,D:3.48,threshold:1.01,height:4,steps:12,drop:.17,
     samples:[2.18,1.83,1.46,1.07,.66,.27,0,-.21,-.43,-.65,-.81,-.92,-1.04]}
 ];
 const restore=localLandmarkFiles();
@@ -92,13 +126,13 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
   // Reproduce the engine's two triangles per 10 m cell after decimetre
   // rounding, including loss of the detailed tile on the way back inside.
   // The live model and its collision tops follow the centre elevation.
-  const north=id==='gwangju-jeonseungmun';
-  const grids=north?[
-    [371.9,369.2,365.6,371.3,368.8,365.8,370.5,369.1,367.1],
-    [361.8,359.1,356.4,359.7,357,354.4,357.5,354.9,352.3],
-  ]:[];
+  const north=id==='gwangju-jeonseungmun',east=id==='gwangju-jwaikmun';
+  const site=terrainByGate[id],width=site.width;
   let grid;
-  const terrain=(u,v)=>sampleTri(grid,3,3,18240,9410,10,u,v);
+  function terrain(u,v){
+    assert.ok(u>=site.x&&u<=site.x+20&&v>=site.z&&v<=site.z+(grid.length/3-1)*10, id+' outside sampled tile');
+    return sampleTri(grid,3,grid.length/3,site.x,site.z,10,u,v);
+  }
   const ground=(u,v)=>{
     if(grid)return dem+terrain(u,v)-terrain(x,z);
     const t=Math.max(0,Math.min(samples.length-1.001,6+((u-x)*s+(v-z)*c)/2)),i=Math.floor(t);
@@ -108,10 +142,10 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
   const coll=new ChunkCollider(),lm=createLandmarkManager({scene:new Scene(),coll,heightAt:ground,origin:read('chunks/manifest').origin});
   const {x,y,z}=lm.get(id),noop=()=>{};
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
-  const inner=north?5:0;
+  const inner=north?5:east?7:south?6:0;
   for(let i=-inner;i<=steps;i++){
-    const v=i<0?-D-.29+(i+.5)*.42:south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
-    const expected=threshold-Math.abs(i)*(i<0?.179:drop);
+    const v=i<0?(south?4.61-(i+.5)*.42:-D-.29+(i+.5)*.42):south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
+    const expected=threshold-Math.abs(i)*(i>=0?drop:south?.18:.179);
     for(const u of [-R+.475,0,R-.475]){
       const h=lm.platformAt(x+u*c+v*s,z+v*c-u*s,Infinity,.6,true)-y;
       assert.ok(Math.abs(h-expected)<.001);
@@ -119,7 +153,8 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
     }
   }
   assert.equal(meta.plat.length,inner+steps+1);
-  const back=south?-11.2:north?-6.72:-D-1,front=south?5.2:D+.29+steps*.42+.48;
+  const back=south?-11.2:inner?-D-.29-inner*.42-.48:-D-1;
+  const front=south?4.61+inner*.42+.48:D+.29+steps*.42+.48;
   const distance=front-back-.1;
   function walk(sign,run,hz,offset){
     const v0=sign>0?back:front,person=new Group();
@@ -136,21 +171,26 @@ async function check({id,stones,R,D,threshold,height,steps,drop,samples}){
     for(let j=0;j<ticks&&progress()<distance;j++){
       updateWalk(1/hz);
       assert.ok(Math.abs((pos.x-x)*c-(pos.z-z)*s-offset)<.2,pos.toArray());
-      assert.ok(pos.y-y<3,pos.toArray());
+      // Outside the original south approach the detailed hillside rises
+      // above the tunnel. The avatar must be on the hill, not the roof.
+      if(south&&grid===site.detail&&(pos.x-x)*s+(pos.z-z)*c>5.2)
+        assert.ok(Math.abs(pos.y-ground(pos.x,pos.z))<.4,pos.toArray());
+      else assert.ok(pos.y-y<3,pos.toArray());
     }
     return [progress()>=distance,+((pos.x-x)*s+(pos.z-z)*c).toFixed(3)];
   }
-  for(const g of [null,...grids]){
+  for(const g of [null,site.detail,site.fallback]){
+    if(g===undefined)continue;
     grid=g;
     const failures=[];
     let probes=0;
-    for(const hz of g?[60,30,20,10]:[60])for(const offset of g?[0,-1.14,-.57,.57,1.14]:[0])
+    for(const hz of g?[60,30,20,10]:[60])for(const offset of g?[0,-width,-width/2,width/2,width]:[0])
       for(const sign of [-1,1])for(const run of [false,true]){
         const [ok,v]=walk(sign,run,hz,offset);
         if(!ok)failures.push({hz,offset,sign,run,v});
         probes++;
       }
-    console.log(id,grid?grid===grids[0]?'z14':'overview':'profile',probes-failures.length,'/',probes,failures.slice(0,2));
+    console.log(id,grid?grid===site.detail?'detail':'overview':'profile',probes-failures.length,'/',probes,failures.slice(0,2));
     assert.deepEqual(failures,[],id+' approach blocked');
   }
   console.log('PASS',id,'arch,',steps+inner,'treads, day and night materials, walking and running both ways');
