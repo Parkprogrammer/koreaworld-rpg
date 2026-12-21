@@ -2,13 +2,14 @@
 // Baekje Historic Areas, Hwasun Dolmen, Sansa (Magoksa), and Bangucheon UNESCO Parks (6 sites):
 // 1. buyeo-busosanseong-nakhwaam  (Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park)
 // 2. buyeo-neungsanri-tombs       (Buyeo Royal Tombs in Neungsan-ri Park)
-// 3. buyeo-naseong-east-gate      (Buyeo Naseong Fortress East Gate Wall Park)
+// 3. buyeo-naseong-east-gate      (Buyeo Naseong Eastern Wall at Neungsan-ri)
 // 4. hwasun-dolmen-park           (Hwasun Dolmen Site Park)
 // 5. ulsan-bangudae-petroglyphs   (Ulsan Bangucheon Bangudae Petroglyphs Observatory Park)
 // 6. gongju-magoksa-daegwangbojeon (Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest)
 //
 // Zero runtime JS impact: offline build-time procedural generator using heritage-park-kit.mjs
 // Four compact sites, Bangudae rock art and the two main halls at Magoksa.
+import {naseong,buildNaseongEastGate} from './lib/naseong.mjs';
 import {neungsanri,buildNeungsanriTombs} from './lib/neungsanri.mjs';
 import { markHeritageGlb } from './lib/heritage-watermark.mjs';
 import {magoksaSite,buildMagoksaDaegwangbojeon as buildMagoksa} from './lib/magoksa.mjs';
@@ -1131,139 +1132,6 @@ async function buildBusosanseongNakhwaam() {
 }
 
 /**
- * 3) buyeo-naseong-east-gate:
- *    Buyeo Naseong Fortress East Gate Wall Park
- *    Deep -9.20 m rampart slope skirt, sweeping rammed-earth & stone Baekje fortress rampart,
- *    wide 7.6 m excavated East Gate (Dongmunji) road portal with foundation stones,
- *    flanking Baekje watchtower with closed paljak roof, stairs, stele, and native trees.
- */
-async function buildNaseongEastGate() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.74, metal: 0.05 },
-    emissive: [0.96, 0.80, 0.46],
-    seed: 7303,
-  });
-
-  // 1) Deep Rampart Slope Plinth Skirt (40.4 x 32.4 m, minY = -9.20 m!)
-  addTerrainPlinthSkirt(b, {
-    x0: -19.5, x1: 19.5, z0: -15.5, z1: 15.5,
-    topY: 0.0, skirtDepth: 9.20,
-    topHex: PAL.turfMid, sideHex: '#6c655b', copingHex: PAL.graniteDark,
-    batter: 0.70, courses: 4, topSurface: true,
-  });
-
-  // 2) Excavated East Gate Road Passage & Disjoint Approach Plaza (solid 3D slabs flush at y = 0.0)
-  addBox(b, -3.7, 3.7, 0.0, 0.04, -14.8, 14.8, PAL.gravelLight, BUCKET.MATTE);
-  addBox(b, -15.6, -3.72, 0.0, 0.04, 6.2, 9.6, PAL.gravelMid, BUCKET.MATTE);
-  addBox(b, 3.72, 15.6, 0.0, 0.04, 6.2, 9.6, PAL.gravelMid, BUCKET.MATTE);
-  for (const sx of [-1, 1]) {
-    for (const pz of [-3.4, -1.6, 0.2]) {
-      addBox(b, sx * 2.85 - 0.42, sx * 2.85 + 0.42, 0.0, 0.22, pz - 0.42, pz + 0.42, PAL.graniteBright, BUCKET.MATTE);
-    }
-  }
-
-  // 3) Sweeping Sabi Baekje Rammed-Earth (Pan-chuk) & Stone Fortress Ramparts (exact contiguous courses, zero overlap!)
-  for (const sx of [-1, 1]) {
-    const wx0 = sx < 0 ? -19.0 : 3.8;
-    const wx1 = sx < 0 ? -3.8 : 19.0;
-    addTaperedBox(b, wx0, wx1, -5.4, 1.8, wx0, wx1, -4.8, 1.2, 0.0, 1.75, PAL.graniteMid, true, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.12, wx1 - 0.12, -4.75, 1.15, wx0 + 0.18, wx1 - 0.18, -4.35, 0.75, 1.75, 2.35, PAL.rammedEarthA, false, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.18, wx1 - 0.18, -4.35, 0.75, wx0 + 0.24, wx1 - 0.24, -3.95, 0.35, 2.35, 2.95, PAL.rammedEarthB, false, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.24, wx1 - 0.24, -3.95, 0.35, wx0 + 0.28, wx1 - 0.28, -3.65, 0.05, 2.95, 3.50, PAL.rammedEarthC, true, BUCKET.MATTE);
-    addBox(b, wx0 + 0.22, wx1 - 0.22, 3.46, 3.64, -3.72, 0.14, PAL.graniteLight, BUCKET.MATTE, { bottom: true });
-    if (sx < 0) {
-      for (let m = 0; m < 5; m++) {
-        const mx0 = wx0 + 0.60 + m * 2.84;
-        addBox(b, mx0, mx0 + 2.28, 3.62, 4.30, -0.32, 0.10, PAL.graniteBright, BUCKET.MATTE);
-        addBox(b, mx0 - 0.04, mx0 + 2.32, 4.28, 4.42, -0.36, 0.14, PAL.giwaDark, BUCKET.MATTE, { bottom: true });
-      }
-    } else {
-      for (const mx0 of [4.3, 16.0]) {
-        addBox(b, mx0, mx0 + 2.3, 3.62, 4.30, -0.32, 0.10, PAL.graniteBright, BUCKET.MATTE);
-        addBox(b, mx0 - 0.04, mx0 + 2.34, 4.28, 4.42, -0.36, 0.14, PAL.giwaDark, BUCKET.MATTE, { bottom: true });
-      }
-    }
-  }
-
-  for (const sx of [-1, 1]) {
-    const jx0 = sx < 0 ? -4.7 : 3.7;
-    const jx1 = sx < 0 ? -3.7 : 4.7;
-    addBox(b, jx0, jx1, 0.0, 3.68, -4.6, 1.0, PAL.graniteDark, BUCKET.MATTE);
-    addBox(b, jx0 - 0.06, jx1 + 0.06, 3.64, 3.84, -4.68, 1.08, PAL.graniteBright, BUCKET.MATTE, { bottom: true });
-  }
-
-  addFlushStairs(b, {
-    x0: -13.2, x1: -10.8, z0: -8.6, z1: -5.2, yBot: 0.0, yTop: 3.50, steps: 9,
-    dir: '-z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-  addFlushStairs(b, {
-    x0: 10.6, x1: 13.0, z0: -8.6, z1: -5.2, yBot: 0.0, yTop: 3.50, steps: 9,
-    dir: '-z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  // 4) Flanking Baekje Watchtower / Guard Pavilion atop East Rampart (cx = 11.4, cz = -1.8, baseY = 3.64)
-  const wtCx = 11.4, wtCz = -1.8, wtY = 3.64;
-  addBox(b, 7.6, 15.2, wtY - 0.04, wtY + 0.24, -3.65, 0.05, PAL.graniteLight, BUCKET.MATTE);
-  const wtDeck = wtY + 0.24;
-
-  const wtRoof = addClosedPaljakRoof(b, {
-    cx: wtCx, cz: wtCz,
-    eaveX: 4.9, eaveZ: 3.2, ridgeX: 2.7,
-    eaveH: 6.18, ridgeH: 8.10, topH: 8.40,
-    eaveLift: 0.28, ridgeLift: 0.14, roofThick: 0.34,
-    xSegs: 2, zSegs: 2, gableSplit: 0.46,
-  });
-
-  const wtColXs = [8.0, 10.25, 12.55, 14.8];
-  const wtColZs = [-3.35, -0.25];
-  let wtMinTop = Infinity;
-  for (const px of wtColXs) {
-    for (const pz of wtColZs) {
-      let maxSoff = -Infinity, minTop = Infinity;
-      for (const [ox, oz] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) {
-        maxSoff = Math.max(maxSoff, wtRoof.meshBotY(px + ox, pz + oz));
-        minTop = Math.min(minTop, wtRoof.meshTopY(px + ox, pz + oz));
-      }
-      const cTop = (maxSoff + minTop) * 0.5;
-      wtMinTop = Math.min(wtMinTop, cTop);
-      addBox(b, px - 0.19, px + 0.19, wtDeck, wtDeck + 0.22, pz - 0.19, pz + 0.19, PAL.graniteDark, BUCKET.MATTE);
-      addPillar(b, px - 0.13, px + 0.13, wtDeck + 0.20, cTop, pz - 0.13, pz + 0.13, PAL.crimson, BUCKET.MATTE);
-    }
-  }
-  const wtBeamTop = Math.min(wtMinTop - 0.04, wtRoof.meshTopY(wtCx, -0.25) - 0.10);
-  // Inset tie beams 35 mm inside column faces (±0.095 vs ±0.13)
-  addBox(b, 8.0, 14.8, wtBeamTop - 0.28, wtBeamTop, -0.345, -0.155, PAL.celadon, BUCKET.MATTE, { bottom: true });
-  addBox(b, 8.0, 14.8, wtBeamTop - 0.28, wtBeamTop, -3.445, -3.255, PAL.celadon, BUCKET.MATTE, { bottom: true });
-
-  addBox(b, 9.6, 13.2, wtDeck, wtBeamTop - 0.26, -2.85, -0.75, PAL.plasterWarm, BUCKET.MATTE);
-  addSolidHanjiDoors(b, {
-    u0: 10.0, u1: 12.8, y0: wtDeck + 0.24, y1: wtBeamTop - 0.42, wallCoord: -0.75,
-    face: '+z', bays: 2, glowHex: PAL.glowWarm,
-  });
-  addSolidHanjiDoors(b, {
-    u0: 10.0, u1: 12.8, y0: wtDeck + 0.24, y1: wtBeamTop - 0.42, wallCoord: -2.85,
-    face: '-z', bays: 2, glowHex: PAL.glowWarm,
-  });
-
-  // 5) Heritage Stele, Lanterns, Benches & Native Pines / Zelkova
-  addCleanStele(b, { x: -12.6, z: 9.8, y: 0.0, scale: 1.0, facing: '+z' });
-  addCleanStoneLantern(b, { x: -5.4, z: 11.4, y: 0.0, scale: 0.90 });
-  addCleanStoneLantern(b, { x: 5.4, z: 11.4, y: 0.0, scale: 0.90 });
-  addCleanBench(b, { x: 9.2, z: 10.6, y: 0.0, axis: 'x', style: 'timber' });
-  addCleanBench(b, { x: -8.6, z: 10.6, y: 0.0, axis: 'x', style: 'granite' });
-
-  addCleanPine(b, { x: -15.6, z: -11.4, y: 0.0, scale: 1.15, leanX: 0.40, leanZ: 0.22, seed: 301 });
-  addCleanPine(b, { x: 15.8, z: -11.6, y: 0.0, scale: 1.12, leanX: -0.38, leanZ: 0.24, seed: 302 });
-  addCleanBroadleafTree(b, { x: -15.0, z: 11.8, y: 0.0, scale: 0.96, seed: 303, tint: 'zelkova' });
-  addCleanBroadleafTree(b, { x: 15.2, z: 11.4, y: 0.0, scale: 1.02, seed: 304, tint: 'zelkova' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/buyeo-naseong-east-gate.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'buyeo_naseong_east_gate', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
-
-/**
  * 4) hwasun-dolmen-park:
  *    Hwasun Dolmen Site Park
  *    Giant Pingmaebawi megalith capstone dolmen, 5 varied table & capstone dolmens,
@@ -1559,26 +1427,9 @@ async function main() {
       build: buildNeungsanriTombs,
     },
     {
-      id: 'buyeo-naseong-east-gate',
-      name: '부여 나성 동문지 성벽공원',
-      enName: 'Buyeo Naseong Fortress East Gate Wall Park',
+      ...naseong,
       gu: '충남 부여군',
       enGu: 'Buyeo, Chungnam',
-      lat: 36.27111,
-      lon: 126.94000,
-      hx: 19.5,
-      hz: 15.5,
-      exR: 28,
-      metaR: 27,
-      tcR: 29,
-      yOff: -0.35,
-      maxSkirtY: -9.0,
-      coll: [
-        [-19.2, -3.8, -5.8, 1.8, 4.4],
-        [3.8, 19.2, -5.8, 1.8, 8.4],
-        [-15.2, -10.8, 7.6, 11.6, 5.2],
-      ],
-      notes: 'Original procedural GLB exterior of Buyeo Naseong Fortress East Gate Wall Park (UNESCO World Heritage Baekje Historic Areas, Historic Site No. 58) in Buyeo, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Outer Sabi Baekje capital defense wall built in layered rammed-earth pan-chuk courses atop battered dressed-granite revetment with deep rampart slope skirt, wide excavated East Gate Dongmunji road portal with exposed granite pillar foundation stones, rear granite rampart stairways, flanking watchtower guard pavilion with closed paljak giwa roof and warm glowing windows, interpretive stele, stone lanterns, benches, and native pines and zelkova trees are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildNaseongEastGate,
     },
     {
@@ -1668,8 +1519,9 @@ async function main() {
     },
   ];
 
-  const single = process.argv.includes('--neungsanri-only');
-  const sites = single ? siteSpecs.filter(s => s.id === neungsanri.id) : siteSpecs;
+  const single = process.argv.includes('--naseong-only') ? naseong :
+    process.argv.includes('--neungsanri-only') ? neungsanri : null;
+  const sites = single ? siteSpecs.filter(s => s.id === single.id) : siteSpecs;
   // Check Seoul 25-gu bbox & bakedChunks exclusion before generating
   const manifestDoc = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/chunks/manifest.json'), 'utf8'));
   const bakedChunks = manifestDoc.chunks || {};
@@ -1796,7 +1648,7 @@ async function main() {
   const batchPath = path.join(REPO_ROOT, 'scripts/regional-landmarks/batches/baekje-dolmen-sansa-bangucheon-unesco.json');
   if (single) {
     const current = JSON.parse(fs.readFileSync(batchPath));
-    const index = current.landmarks.findIndex(row => row.hero.id === neungsanri.id);
+    const index = current.landmarks.findIndex(row => row.hero.id === single.id);
     if (index < 0) throw new Error('Missing Buyeo entry');
     current.landmarks[index] = batchLandmarks[0];
     batchDoc.landmarks = current.landmarks;
