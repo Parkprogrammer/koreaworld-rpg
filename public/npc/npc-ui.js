@@ -917,7 +917,7 @@ export function create(X) {
     if (!(r.won > 0)) return;
     noteAdvance(r.won, void 0, wk.k, wk.iv);
     if (q?.addXp) q.addXp(r.xp, r.won); else G()?.ensureQuests?.().then(q => q?.addXp?.(r.xp, r.won), () => {});
-    if (ffNote({ won: r.won })) return;
+    if (ffNote({ won: r.won, wh: r.h, done: '일과,업무 중' })) return; // 25차 비평: 요약이 'Commuting. Earned +163,630'로 출퇴근이 돈을 번 것처럼 읽혔다. 번 돈은 근무와 그 시간으로
     onToast?.(trTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString(), r.nh, r.ot], [1]));
   }
   // 18차 비평: 빨리 감기(배속)와 일정 따라가기가 함께 켜지면 일과마다 뜨던 알림(제안, 놓침, 완료, 임금, 지하철)을 모아 게임 2시간에 한 장으로 ('하루 요약')
@@ -949,7 +949,7 @@ export function create(X) {
     if (!life || !(ffOn() || life.ffHold)) return false;
     const m = life.ffs ||= { h0: S.simClockH ?? effH(), done: [], miss: 0, won: 0, spent: 0, xp: 0, w0: life.wLast };
     if (o.done && !m.done.includes(o.done)) m.done.push(o.done);
-    m.miss += o.miss || 0; m.meal = (m.meal || 0) + (o.meal || 0); m.house = (m.house || 0) + (o.house || 0); m.won += o.won || 0; m.spent += o.spent || 0; m.xp += o.xp || 0;
+    m.miss += o.miss || 0; m.meal = (m.meal || 0) + (o.meal || 0); m.house = (m.house || 0) + (o.house || 0); m.won += o.won || 0; m.wh = (m.wh || 0) + (o.wh || 0); m.spent += o.spent || 0; m.xp += o.xp || 0;
     return true;
   }
   function ffFlush(h, force, pre = '') {
@@ -960,7 +960,7 @@ export function create(X) {
     if (!m.done.length && !m.miss && !m.won && !m.spent) return;
     const tw = x => globalThis.__i18n?.on ? globalThis.__i18n.tr(x) : x;
     const names = m.done.length ? m.done.map(tw).join(', ') : tw('쉬는 시간');
-    onToast?.(pre + (m.won ? trTpl('📋 {0}까지 하루: {1}. 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)', [fmtClk(h), names, m.won.toLocaleString(), m.spent.toLocaleString()]) : trTpl('📋 {0}까지 하루: {1}. 쓴 돈 {2}원 (모형 추정)', [fmtClk(h), names, m.spent.toLocaleString()])) /* 21차: 일하지 않은 날의 '번 돈 +0원'은 빼고 */ + (m.miss ? ' ' + trTpl('놓친 일과 {0}개', [m.miss]) : '') + (m.meal ? ' ' + trTpl('집밥 {0}끼', [m.meal]) : '') + (m.house ? ' ' + trTpl('(주거비 {0}원 포함)', [m.house.toLocaleString()]) : ''));
+    onToast?.(pre + (m.won ? trTpl('📋 {0}까지 하루: {1}. 근무 {4}시간에 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)', [fmtClk(h), names, m.won.toLocaleString(), m.spent.toLocaleString(), Math.round(m.wh * 4) / 4]) : trTpl('📋 {0}까지 하루: {1}. 쓴 돈 {2}원 (모형 추정)', [fmtClk(h), names, m.spent.toLocaleString()])) /* 21차: 일하지 않은 날의 '번 돈 +0원'은 빼고 */ + (m.miss ? ' ' + trTpl('놓친 일과 {0}개', [m.miss]) : '') + (m.meal ? ' ' + trTpl('집밥 {0}끼', [m.meal]) : '') + (m.house ? ' ' + trTpl('(주거비 {0}원 포함)', [m.house.toLocaleString()]) : ''));
     return 1;
   }
   // 13차 비평: 식사, 카페, 장보기 목표는 그 일과 자리 둘레의 연 가게(E로 들어가 사면 끝남), 수다는 가까운 시민이나 카페 (public/npc/life-goal.js)
@@ -1059,7 +1059,7 @@ export function create(X) {
     const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? (st.bike ? 'drive' : 'walk') : st.mode === 'drive' && !g0?.fleet?.isAircraft ? 'drive' : '';
     const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const prevDay = life.done, today = syncDay(life, h);
-    if (prevDay && today !== prevDay && !life.online && dayTurn(life, performance.now())) dayEnd(life);
+    if (prevDay && today !== prevDay && !life.online && dayTurn(life)) dayEnd(life);
     if (!life.ffs) life.wLast = wonNow(); // 요약의 '쓴 돈'은 지갑이 줄어든 만큼 (19차)
     globalThis.__ffQuiet = ffOn(); // public/life/life.js 욕구 알림을 빨리 감는 동안 멈춘다
     if (life.ffs && !skipping && !life.ffHold) ffFlush(h, !ffOn());

@@ -14841,7 +14841,7 @@
   "{a}. {s}에서 이야기할 사람을 찾아 보자.": "{a}. Let's find someone to talk to at {s}.",
   "온실": "Greenhouse",
   "매물": "listings",
-  "📋 {0}까지 하루: {1}. 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)": "📋 Day so far, to {0}: {1}. Earned +{2} won, spent {3} won (model estimate)",
+  "📋 {0}까지 하루: {1}. 근무 {4}시간에 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)": "📋 Day so far, to {0}: {1}. Earned +{2} won for {4} h of work, spent {3} won (model estimate)",
   "놓친 일과 {0}개": "{0} missed",
   "쉬는 시간": "Free time",
   "쉬는 중": "Resting",
