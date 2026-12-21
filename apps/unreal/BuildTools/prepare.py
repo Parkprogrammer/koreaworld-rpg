@@ -301,6 +301,26 @@ def check_vehicle(group, variant):
         ensure(len(wheels) >= 2 and all(row[1] for row in wheels.values()), "Missing rolling parts")
 
 
+def light_level(x):
+    return type(x) in (float, int) and 0 <= x <= 3.4028234663852886e38
+
+
+def check_light(record, site=False):
+    if site:
+        if "light" not in record:
+            return
+        light = record["light"]
+        ensure(isinstance(light, dict), "Missing landmark lighting")
+        values, power = light.get("ramp"), light.get("power", 1)
+    else:
+        if "lampTint" not in record and "lampPower" not in record:
+            return
+        values, power = record.get("lampTint"), record.get("lampPower")
+    ensure(isinstance(values, list) and len(values) == 3 and all(light_level(v) for v in values)
+           and light_level(power) and all(light_level(v * power) for v in values),
+           "Invalid landmark lighting")
+
+
 def check_pack(directory):
     data = json.loads((directory / "World.json").read_bytes())
     skips = (directory / "Skips.kws").read_bytes()
@@ -363,6 +383,7 @@ def check_pack(directory):
             check_vehicle(group, variant)
             check_flight(group, variant)
             for part in variant["parts"]:
+                check_light(part)
                 digest = part["hash"]
                 material = part["material"]
                 ensure(material in ("prop", "terrain", "road", "wall", "shop", "glass", "det", "water"), "Invalid surface")
@@ -395,6 +416,9 @@ def check_pack(directory):
                 paths.add(path)
                 triangles += ni // 3
     ensure({"centre", "context", data["light"], data["entrance"]}.issubset(ids), "Missing views")
+    for site in data.get("landmarks", []):
+        ensure(site["asset"] in ids, "Unresolved landmark model")
+        check_light(site, site=True)
     poses = layout["instances"] + layout["trees"]
     ensure(sorted(r["row"] for r in layout["instances"]) == list(range(len(layout["instances"]))), "Missing placement")
     for row in poses:
@@ -418,6 +442,26 @@ def check_pack(directory):
         print(f"Atlas verified: {len(data['landmarks'])} sites and {len(places)} inspection scenes")
     print(f"Pack verified: {len(paths)} meshes, {len(textures)} PBR maps, {triangles} source faces, {len(poses)} placements, 96 time samples")
     return sorted(paths) + sorted(textures)
+
+
+def scene_materials(project):
+    """Mirror the build rule's source digest and the commandlet's material table."""
+    source = project / "Source"
+    graph = (source / "KOOPWorldEditor/KoopMaterials.h").read_bytes().decode("utf-8-sig")
+    revision = hashlib.sha256(graph.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:16].upper()
+    table = (source / "KOOPWorld/Public/KoopSurfaces.h").read_text(encoding="utf-8-sig")
+    body = re.search(r"\bSceneStyles\s*\[\s*\]\s*=\s*\{([^}]*)\}", table)
+    ensure(body, "Missing secondary scene material table")
+    names = re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', body.group(1))
+    ensure(names and len(set(names)) == len(names), "Invalid secondary scene material table")
+    root = project / "Content/KOOP/Generated/V4"
+    return [root / f"M_V4_{style}_Front_G{revision}.uasset" for style in names]
+
+
+def check_scene_materials(project):
+    for asset in scene_materials(project):
+        ensure(asset.is_file() and asset.stat().st_size > 0,
+               "Rebuild the editor and bake the current scene material " + asset.name)
 
 
 def check_reader(meshes):
@@ -587,6 +631,8 @@ def main():
             *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
     if evaluate or args.action in ("all", "bake"):
         editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
+    if evaluate or args.action in ("all", "bake", "smoke", "play", "review", "benchmark", "package", "visit"):
+        check_scene_materials(PROJECT)
     if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package", "visit"):
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
         ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),

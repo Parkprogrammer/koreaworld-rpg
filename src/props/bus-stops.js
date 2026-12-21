@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_DV, SIDEWALK_LIFT, stopAnchors, placeBusStops, placeBusStopsSteps, fitFixedStops } from './bus-stop-placement.js';
 import { placeBoulevardTrees } from './sidewalk-props-placement.js';
 import { loadStreetTrees } from '../street-trees.js';
-import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader } from './streetlights.js';
+import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader, SHELTER_LAMP } from './streetlights.js';
 import { warmHidden } from '../zero-hitch.js';
 import { SNOW_U } from '../tree-wind.js';
 
@@ -26,6 +26,11 @@ function buildShelterGeometry() {
       k === 6 ? new THREE.CylinderGeometry(w / 2, w / 2, d, 24).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
   ].flat();
   const merged = mergeGeometries(parts, false);
+  // The glass panes close the list. Sunlight passes through them.
+  const kind = merged.attributes.aKind, index = merged.index;
+  let solid = 0;
+  while (solid < index.count && kind.getX(index.getX(solid)) !== 1) solid++;
+  merged.userData.solid = solid;
   parts.forEach(g => g.dispose());
   return merged;
 }
@@ -55,7 +60,11 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   const uGlow = { value: 0 };
   const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow);
   const shelters = new THREE.InstancedMesh(geo, mat, maxCount);
-  shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = true;
+  shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = shelters.castShadow = true;
+  if (geo.userData.solid) {
+    shelters.onBeforeShadow = () => geo.setDrawRange(0, geo.userData.solid);
+    shelters.onAfterShadow = () => geo.setDrawRange(0, Infinity);
+  }
   shelters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const TM = getTrafficMeta();
   const poolMat = makePoolMat(uGlow, TM.canopyLed || [1, 0.9, 0.78], TM.busPoolFrag);
@@ -111,6 +120,8 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
     shelters.computeBoundingSphere(); pools.computeBoundingSphere();
     streamer.setTreeAvoid?.(placed);
+    // The canopy lights the people waiting under it: two points along the roof join the lamp list.
+    streetlights?.shelterLamps?.(lowSpec ? [] : placed.flatMap(p => [-2, 2].map(o => ({ hx: p.x + o * Math.cos(p.yaw), hz: p.z - o * Math.sin(p.yaw), y: p.y, h: SHELTER_LAMP[0], dim: SHELTER_LAMP[1] }))));
     // Low-spec skips the rooftop batch that normally refreshes bus-boards.js.
     // Keep the last placement for a late module load, never poll it per frame.
     scene.userData.busLabelView = lowSpec ? { x, z } : null;

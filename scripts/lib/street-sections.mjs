@@ -99,6 +99,9 @@ export function lanePaths(hd,groups,profile) {
       assert.equal(p.layer,'B2');
       assert.ok(p.kind==='501' ? p.type==='111' : p.kind==='502' ?
         profile?.opening && p.type==='212' :
+        profile?.kerb && (p.kind==='515' || p.kind==='531') ? p.type==='111' && p.l_linkid && !p.r_linkid :
+        profile?.divided && p.kind==='504' ? p.type==='311' || p.type==='312' :
+        profile?.divided && p.kind==='531' ? p.type==='211' :
         p.kind==='505' ? p.type==='211' && p.l_linkid && p.r_linkid :
         (p.kind==='503' || p.kind==='506') && (p.type==='211' || p.type==='212'));
       if(profile)assert.equal(p.updatedate,profile.date);
@@ -108,7 +111,11 @@ export function lanePaths(hd,groups,profile) {
       // Take sections inside each link. A new turn lane can share a
       // node with its neighbour before the two traces separate.
       const east=abs(points[0][0]-points.at(-1)[0])>abs(points[0][1]-points.at(-1)[1]);
-      const stroke=east?rotate(points):points;
+      // Use one cross-section for the entire approach. On a short
+      // diagonal taper the dominant axis of the stripe can flip,
+      // although the road and its direction have not changed.
+      const frame=profile?.section || (east?rotate:q=>q);
+      const stroke=frame(points);
       const start=stroke[0][1],span=stroke.at(-1)[1]-start;
       assert.ok(abs(span)>.5 && (p.r_linkid || p.l_linkid));
       for(const [id,side] of [[p.r_linkid,1],[p.l_linkid,-1]])if(id) {
@@ -118,8 +125,8 @@ export function lanePaths(hd,groups,profile) {
         // turn in the next survey sheet, two days later.
         const seam=p.id==='B2241I028083' && id==='A2239I032037';
         assert.equal(link.p.updatedate,seam?'20240105':profile?.dateFor(id)??p.updatedate);
-        const route=east?rotate(link.points):link.points;
-        for(const t of [.25,.5,.75]) {
+        const route=frame(link.points);
+        for(const t of profile?.stations?.(p) || [.25,.5,.75]) {
           const z=start+t*span,[x,h,dir]=across(stroke,z);
           const [X,H,d]=across(route,z);
           const offset=side*dir*(x-X);
