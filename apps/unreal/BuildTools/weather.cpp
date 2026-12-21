@@ -73,16 +73,17 @@ int main(int Argc,char** Argv)
         }
         // All ten fields are bounded on the wire. Corrupt data must not
         // leak a previous layer, even when the first frame was valid.
+        assert(Plus.size()>=44); // length field and ten weather values
         for (unsigned Offset=0;Offset<40;Offset+=4)
         {
             auto Bad=Plus;
             const U32 Nan=0x7fc00000;
-            std::memcpy(Bad.data()+Bad.size()-40+Offset,&Nan,4);
+            std::memcpy(&Bad.at(Bad.size()-40+Offset),&Nan,4);
             assert(!Parse(Bad) && !Layers.HasAir);
         }
         for (std::size_t N=0;N<Plus.size();++N) assert(!Layers.Open(Plus.data(),N));
         auto Invalid=Plus;
-        Invalid[Invalid.size()-44]=39;
+        Invalid.at(Invalid.size()-44)=39;
         assert(!Parse(Invalid));
     }
     std::cout<<"PASS 8 weather states, km rebasing, field drift, legacy input and malformed layers\n";

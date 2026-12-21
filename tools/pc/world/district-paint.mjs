@@ -55,9 +55,12 @@ export function atlasSheets(file=atlas) {
 
 // Runs in the sealed Chromium document. No game session, account or network.
 async function render({source,stationArt}) {
-  const T=await import('./three.module.js');
-  const {finishes}=await import('./app-ext/pyongyang.js');
-  const ink=source.finish?(await import('./app-ext/'+source.finish)).paintHeritage:undefined;
+  // Resolve the injected vendor module against the isolated document.
+  // Public scripts keep game URLs so source inspection follows the same
+  // imports here and in an ordinary play session.
+  const T=await import(new URL('three.module.js',location.href).href);
+  const {finishes}=await import('/app-ext/pyongyang.js');
+  const ink=source.finish?(await import('/app-ext/'+source.finish)).paintHeritage:undefined;
   const image=source.panel && stationArt ?
     await createImageBitmap(await (await fetch('./station-art.webp')).blob()) : undefined;
   const materials=finishes(T,source.regional,source.station,image,ink);

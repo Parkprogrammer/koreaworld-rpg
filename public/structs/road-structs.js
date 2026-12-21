@@ -1,6 +1,7 @@
+import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {junctionMark,roadMarkings} from './road-markings.js';
-import {setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
@@ -102,7 +103,7 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
+  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
     bank=null;
@@ -144,6 +145,35 @@ export function mk(I, b, h) {
     const edge=ch.tz===-3 && station &&
       (ch.tx===-2 && station.through ? 189 : ch.tx===-1 && station.islands ? 25 : 0);
     let base,path;
+    // Samgakji. Pair each shoulder with its own sidewalk and leave
+    // the travel path and bus paint frame untouched.
+    const arm=station?.approach;
+    function intact([i,key]) {
+      const r=ways[i];
+      return r && !r.beforeClip && paintKey(r.c,r.w,r.f,r.pts)===key;
+    }
+    const curb=station?.curb && intact(station.curb) &&
+      (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.incoming?arm.paths.concat(arm.incoming):arm.paths)===arm.sig) && station.curb;
+    const far=curb && station.returnCurb && intact(station.returnCurb) && station.returnCurb;
+    const shoulder=i=>curb && (curb[0]===i?curb:far?.[0]===i?far:null);
+    flares=null;
+    function extra(x,curb) {
+      for(let i=4;i<curb.length;i+=2)if(x<=curb[i])
+        return x<curb[i-2]?0:curb[i-1]+(curb[i+1]-curb[i-1])*(x-curb[i-2])/(curb[i]-curb[i-2]);
+      return 0;
+    }
+    if(curb)f.sw=(...args)=>{
+      const q=strip(...args);
+      const fit=shoulder(args[6]);
+      if(args[1]!==1 || !fit)return q;
+      return q.map((p,i)=>{
+        const d=extra(p[0],fit);
+        if(!d)return p;
+        const [u,v]=segN(q,i),a=[p[0]+u*d,p[1]+v*d];
+        a.n=[u,v];
+        return a;
+      });
+    };
     if(edge)f.sw=(...args)=>{
       const q=strip(...args),[,s,w,hw,,,wi]=args;
       if(!path || s!==1 || w!==4 || abs(hw-8.4)>.01 || wi!==edge)return q;
@@ -189,6 +219,34 @@ export function mk(I, b, h) {
         for(let j=start;j<end;j++)below.add(j);
       }
       if(edge && r===ways[edge]) {base=B.p.length;path=P;}
+      if(curb && r.w>7 && (r===ways[curb[0]] || far && r===ways[far[0]] || arm && r===ways[arm.other[0]])) {
+        const fit=r===ways[curb[0]]?curb:far;
+        flares??={shift:[],open:[],support:[]};
+        const start=B.p.length/3,n=r.w>16?5:3;
+        flares.support.push([start,start+n*rp.length]);
+        for(let i=0;i<rp.length;i++) {
+          const [x]=rp[i],j=start+n*i;
+          const d=fit && extra(x,fit);
+          if(d) {
+            const [u,v]=segN(rp,i);
+            flares.shift.push([3*j,u*d,v*d]);
+          }
+          if(arm) {
+            const [a,b,A,B]=arm.axis;
+            const f=((x-a)*(A-a)+(rp[i][1]-b)*(B-b))/((A-a)**2+(B-b)**2);
+            // Both keyed roads end inside the 524 box. Keep their inside
+            // edges open back to those ends, including the gap to the 530.
+            if(f<=1 && (f>=0 || station.keepClear))flares.open.push(j+n-1);
+            // Replace both divider estimates on the incoming half only.
+            // Include one extra row inside the box to stop interpolation
+            // carrying a white stroke past the 530.
+            if(arm.incoming && r===ways[curb[0]] && f>=-.05 && f<=1) {
+              flares.incoming??=[j];
+              flares.incoming[1]=j+n;
+            }
+          }
+        }
+      }
       forks?.add(P,r,B.p.length/3);
       if(r.w>=5)paint?.add(B.p.length/3,rp,r);
       // The default below 5 m is an unmarked path. Keep the surveyed
@@ -230,6 +288,15 @@ export function mk(I, b, h) {
       // Accept the matching fill as support without masking other roads.
       for(const arm of forks.marks.undivided||[])if(arm.replace)arm.support.push([start,B.p.length/3]);
     }
+    const arm=forks?.marks?.station?.approach;
+    if(arm && flares?.support.length===2) {
+      // Both roads now reach the same 501 axis. A second strip here
+      // would double the stop bar and cover part of the blue paint.
+      const replace=flares.incoming && [flares.incoming];
+      const paths=replace?arm.paths.concat(arm.incoming):arm.paths;
+      (forks.marks.undivided??=[]).push({start:0,end:0,paths,replace,
+        axis:arm.axis,support:flares.support,open:flares.open});
+    }
     forks?.reserve?.(B);
     platforms=f.paint=null;
     deckStart=B.p.length/3;
@@ -251,6 +318,11 @@ export function mk(I, b, h) {
     if(forks?.marks?.station?.verge)fitFootway(road);
     if(crossings) fitCrossings(road,deckStart,crossings);
     let marks=paint && !forks?.fitted ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    if(flares)for(const [j,u,v] of flares.shift) {
+      const p=road.pos,x=p[j],z=p[j+2];
+      p[j+1]+=ht(x+u,z+v)-ht(x,z);
+      p[j]+=u;p[j+2]+=v;
+    }
     // A surveyed median replaces the automatic lane fit, never the
     // municipal junction markings for the rest of the tile.
     if(forks?.fitted && marks?.city)marks={...marks,guides:marks.city.filter(junctionMark)};
