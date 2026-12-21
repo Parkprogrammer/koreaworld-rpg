@@ -9,7 +9,7 @@ export function installScenes() {
   let slots=new WeakMap(),shapes=new WeakMap(),plates=new WeakMap();
   let serial=0,next=0,active=false,observed,commuters,draw,installed;
   const queued=new Map();
-  let prepared;
+  let prepared,signs;
   const warm=new Set();
   const published=new Map();
   const id=()=>{
@@ -21,7 +21,7 @@ export function installScenes() {
     active=false;
     queued.clear();
     warm.clear();
-    prepared=undefined;
+    prepared=signs=undefined;
     slots=new WeakMap(); shapes=new WeakMap(); plates=new WeakMap();
     commuters=undefined;
   }
@@ -203,12 +203,41 @@ export function installScenes() {
     if (!(serial%30) && warm.size) sample.keep=Array.from(warm,r=>r.id);
     return sample;
   }
+  function lettering(groups,ox,oz) {
+    ++serial;
+    if (!signs || signs.source!==groups) {
+      clear();
+      active=true;
+      if (groups.length>48) throw Error('Too many stop sheets');
+      signs={source:groups,items:groups.map(item=>{
+        const {position,normal,uv,index,raster,bytes}=item;
+        if (position.count>80000 || bytes>16+4*2097152) throw Error('Stop sheet exceeds size');
+        const origin=new T.Vector3().fromBufferAttribute(position,0);
+        const mesh={id:id(),origin,position,normal,uv,index,side:T.FrontSide,base:[1,1,1],
+          start:0,count:index.count,bytes:16+56*position.count+4*index.count};
+        const panel={id:id(),raster,bytes};
+        return {slot:id(),mesh,panel};
+      })};
+    }
+    const rows=signs.items.map(({slot,mesh,panel})=>{
+      const p=mesh.origin;
+      return [slot,request(mesh,0),request(panel,1),3,(oz-p.z)*100,(p.x-ox)*100,p.y*100,
+        0,0,0,1,1,1,1,1,.5];
+    });
+    return {labels:true,flags:1,sky:0,key:0,rows,pending:queued.size>0};
+  }
   function sample(ox,oz) {
     const t=g.st.metro,view=t?.cross?.view || t?.view;
     if (!view?.scene?.isScene || g.st.mode!=='walk') {
+      if (!t && globalThis.__koopStopLetters) {
+        if (active && !signs) { clear();release(); }
+        const groups=globalThis.__koopStopLetters();
+        if (groups?.length) return lettering(groups,ox,oz);
+      }
       if (active) {clear();release();}
       return;
     }
+    if (signs) clear();
     follow(g.npc);
     const exterior=(t.streetView || t.outdoor || t.ride?.daylight) && !t.cross;
     return collect(view.scene,ox,oz,(exterior?1:0)|(t.hideSelf?2:0)|(t.ride?.seated?4:0));
@@ -216,6 +245,7 @@ export function installScenes() {
   function build(item) {
     const out=new ArrayBuffer(item.bytes);
     const u=new Uint32Array(out),v=new Float32Array(out);
+    if (item.raster) {item.raster(out);return out;}
     if (item.map) {
       const canvas=item.map.image;
       if (item.canvas!==canvas || item.version!==item.map.version || canvas.isConnected!==false ||
