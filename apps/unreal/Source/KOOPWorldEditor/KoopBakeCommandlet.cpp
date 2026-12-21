@@ -244,6 +244,19 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("Expected a verified KO-OP pack. Set -KoopSource=<directory>"));
         return 1;
     }
+    const TArray<TSharedPtr<FJsonValue>>* Paints=nullptr;
+    if (World->TryGetArrayField(TEXT("liveries"),Paints) && Paints)
+    {
+        if (Paints->Num()>64) return 2;
+        for (const auto& Row:*Paints)
+        {
+            const auto Part=Row->AsObject();
+            if (!Part || Part->GetStringField(TEXT("material"))!=TEXT("prop") ||
+                !Part->HasTypedField<EJson::Object>(TEXT("maps")) || Part->GetBoolField(TEXT("twoSided"))) return 2;
+            const FString Key=Part->GetStringField(TEXT("surfaceKey"));
+            if (!IsDigest(Key,24) || !BakeMaterial(Source,Part,TEXT("_P")+Key)) return 2;
+        }
+    }
     // A fitted character uses vertex colour plus roughness in the alpha
     // channel. No user data or local models enter cooked content.
     if (World->GetArrayField(TEXT("groups")).ContainsByPredicate([](const auto& Value)
@@ -256,6 +269,10 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         // Shader edits should never return a stale generated material or
         // invalidate thousands of unrelated mesh and texture packages.
         const FString Revision=KoopSurfaces::Suffix();
+        auto Rail=MakeShared<FJsonObject>();
+        Rail->SetStringField(TEXT("material"),TEXT("rail"));
+        Rail->SetBoolField(TEXT("twoSided"),false);
+        if (!BakeMaterial(Source,Rail,Revision)) return 2;
         Character->SetStringField(TEXT("material"),TEXT("portrait2"));
         if (!BakeMaterial(Source,Character,Revision)) return 2;
         auto Weather=MakeShared<FJsonObject>();

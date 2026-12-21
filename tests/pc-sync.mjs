@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname,join } from 'node:path';
-import { synchronize } from '../tools/pc/sync.mjs';
+import { synchronize,liveArt } from '../tools/pc/sync.mjs';
 
 const folder=mkdtempSync(join(tmpdir(),'KOOP refresh '));
 const path=name=>join(folder,name);
@@ -99,6 +99,15 @@ try {
   process.env.VITE_TEST='local';
   assert.deepEqual(results({check:true}),['stale','current']);
   assert.throws(()=>results({requested:['invalid']}));
+  const prior=liveArt(folder);
+  put('public/app-ext/north-transit.js','new route panel');
+  const repainted=liveArt(folder);
+  assert.notEqual(repainted,prior);
+  put('public/north/hamhung-trolley-cars.bin','new vehicle');
+  assert.notEqual(liveArt(folder),repainted);
+  const local=liveArt(folder);
+  put('public/props-ext/trains.js','new engine');
+  assert.notEqual(liveArt(folder),local);
   console.log('[PASS] Local web and PC refresh, changed art, changed pay, stale outputs and interrupted builds');
 } finally {
   delete process.env.VITE_TEST;

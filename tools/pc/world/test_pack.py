@@ -1,4 +1,6 @@
 """Run against a temporary micro pack only. No external network calls."""
+import hashlib
+import importlib.util
 import json
 import tempfile
 import threading
@@ -106,6 +108,41 @@ class PackTests(unittest.TestCase):
             finally:
                 host.shutdown()
                 thread.join()
+
+
+class MaterialTests(unittest.TestCase):
+    def test_shared_vehicle_paint(self):
+        # A livery has no static mesh and may reuse both its textures.
+        path = Path(__file__).resolve().parents[1] / "archive.py"
+        spec = importlib.util.spec_from_file_location("pc_export", path)
+        exporter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(exporter)
+        with tempfile.TemporaryDirectory() as folder:
+            exporter.OUT = Path(folder)
+            pack = exporter.OUT / "pc-ue/Unreal"
+            (pack / "Textures").mkdir(parents=True)
+            maps = {}
+            for key in ("albedo", "glow"):
+                raw = key.encode()
+                digest = hashlib.sha256(raw).hexdigest()
+                name = "T_1_" + digest[:24]
+                (pack / "Textures" / (name+".kwt")).write_bytes(raw)
+                maps[key] = {"name": name, "hash": digest}
+            (pack / "Skips.kws").write_bytes(b"")
+            world = {"groups": [], "skipTable": hashlib.sha256(b"").hexdigest(),
+                     "liveries": [{"maps": maps}, {"maps": maps}]}
+            (pack / "World.json").write_text(json.dumps(world))
+            exporter.rules = lambda *args: None
+            def export():
+                with ZipFile(exporter.OUT / "out.zip", "w") as z:
+                    arc = exporter.Archive(z, "KOOP")
+                    exporter.unreal(arc)
+                    return {k:v for k,v in arc.digests.items() if k.endswith(".kwt")}
+            self.assertEqual(export(), {"Inputs/Unreal/Textures/"+t["name"]+".kwt": t["hash"]
+                                         for t in maps.values()})
+            (pack / "Textures" / (maps["glow"]["name"]+".kwt")).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Changed input"):
+                export()
 
 
 if __name__ == "__main__":
