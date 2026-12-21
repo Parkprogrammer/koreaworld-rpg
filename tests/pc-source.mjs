@@ -94,6 +94,15 @@ try {
   assert.deepEqual(baseline.total,{files:5,bytes:25,observed:1,offline:1});
   assert.ok(!/never-save|no-such-file|private/.test(JSON.stringify(baseline)));
   assert.deepEqual(assetChanges(baseline,scan()),[]);
+  const stop='public/busb/b_0_0.json';
+  mkdirSync(fixture('public/busb'),{recursive:true});
+  writeFileSync(fixture(stop),'{}');
+  const signage=scan();
+  const visit='test:pc-stops -- --sanitize --art --visit';
+  assert.ok(impact({...old,assets:baseline},{...old,assets:signage}).commands.includes(visit));
+  assert.ok(impact({...old,assets:signage},{...old,assets:baseline}).commands.includes(visit));
+  assert.ok(impact(old,{...old,rows:[...old.rows,row('src/props/bus-stops.js')]}).commands.includes(visit));
+  rmSync(fixture(stop));
   writeFileSync(fixture(timetable),'other'); // same size, different day
   rmSync(fixture(hero));
   writeFileSync(fixture('public/north/atlas.bin'),'next');
@@ -147,6 +156,42 @@ try {
     {sha256:'123'}].map(change=>[{...a.sites[0],...change}])]) {
     assert.throws(()=>siteChanges({...a,sites:values},d),/Invalid landmark/);
   }
+  // Same GLB bytes, changed stone. Only the two users of this image need replay.
+  mkdirSync(fixture('public/models/heroes/tex'),{recursive:true});
+  const name='models/heroes/wall.glb',stone='models/heroes/tex/hanyang-wall-stone.jpg';
+  const body=Buffer.from(JSON.stringify({pad:' '.repeat(512*1024),images:[{uri:'tex/hanyang-wall-stone.jpg'}]}));
+  const head=Buffer.alloc(20);
+  head.write('glTF');head.writeUInt32LE(2,4);head.writeUInt32LE(20+body.length,8);
+  head.writeUInt32LE(body.length,12);head.write('JSON',16);
+  writeFileSync(fixture('public/'+name),Buffer.concat([head,body]));
+  write('data/landmarks-meta.json',{meta:[...meta.map(m=>({...m,glb:name})),
+    {inline:true,id:'other',lat:36,lon:127,glb:'models/arch.glb'}]});
+  place.landmarkDemY.other=7;
+  write('data/world-static.json',place);
+  write(stone,1);
+  const original=scan();
+  write(stone,2);
+  const revised=scan();
+  for (const before of [original,{...original,sites:undefined}])
+    assert.deepEqual(siteChanges(before,revised).rows.map(r=>[r.id,r.change]),[['north','model'],['south','model']]);
+  assert.throws(()=>siteChanges({...original,sites:[{...original.sites[0],images:['../x']}]},revised),/Invalid landmark/);
+  // A local entrance changed elevation, but the fixed wall next to it did not.
+  const terrain={template:'chunks/height_{tx}_{tz}.bin',tileSize:1000,tiles:['0,0','1,0']};
+  write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000},terrain});
+  place.landmarkDemY['hanyang-wall-1']=8;
+  write('data/world-static.json',place);
+  write('data/landmarks-meta.json',{meta:[...meta,
+    {id:'hanyang-wall-1',inline:true,glb:name,lat:36,lon:127},
+    {id:'other',inline:true,glb:name,lat:36,lon:127.012}]});
+  write('chunks/height_0_0.bin',1);
+  const slope=scan();
+  write('chunks/height_0_0.bin',2);
+  const shifted=scan();
+  assert.deepEqual(siteChanges(slope,shifted).rows.map(r=>[r.id,r.change]),[['north','ground']]);
+  assert.deepEqual(siteChanges({...slope,sites:undefined},shifted).rows.map(r=>r.id),['north']);
+  terrain.tiles.shift();
+  write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000},terrain});
+  assert.deepEqual(siteChanges(shifted,scan()).rows.map(r=>[r.id,r.change]),[['north','ground']]);
   if (process.platform!=='win32') {
     symlinkSync(fixture('index.html'),fixture(hero));
     assert.throws(scan,/linked/);

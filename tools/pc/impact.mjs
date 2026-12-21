@@ -70,6 +70,9 @@ export function impact(before,after) {
   const northern=filesLike(/^public\/north\//) || changes.some(c=>/^public\/app-ext\/(?:north-|pyongyang\.|crossing\.|heritage\.)/.test(c.file)
     || c.file==='src/region-travel.js' || [...c.previous,...(now.get(c.file)?.phases??[])]
       .some(p=>['pyongyang','venues','districts','heritage'].includes(p)));
+  const stops=/^(?:src\/(?:props\/(?:bus-stops|streetlight[s-]|shelter)|sign-glyphs)|public\/(?:busb\/|data\/(?:traffic-meta|bus-boards)\.|props-ext\/(?:bus-boards|korea-stops)\.|app-ext\/guide-signs\.))/;
+  if (filesLike(stops) || changes.some(c=>stops.test(c.file)))
+    commands.add('test:pc-stops -- --sanitize --art --visit');
   // A new trace replaces the baseline. Finish the comparison before that.
   if (sites?.rows.length) {
     commands.add('pc:sync -- --target unreal');
@@ -154,7 +157,7 @@ export function compare(root,argv) {
   }
   if (result.sites) {
     if (!result.sites.placementsCompared)
-      console.log('이전 기록에서 모델 파일만 비교 가능 / Prior trace supports model files only');
+      console.log('이전 기록은 파일 변경만 비교 가능 / Prior trace supports file changes only');
     console.log('변경된 장소 수 / Changed landmarks',result.sites.rows.length);
     if (result.sites.rows.length) console.table(result.sites.rows.slice(0,40));
   }
