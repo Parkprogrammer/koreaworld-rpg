@@ -3,11 +3,12 @@
 // has no eyes, expressions or colour groups.
 import { BufferGeometry,BufferAttribute } from 'three';
 import { create } from '../../../public/npc/npc-geo.js';
+import { fitFeatures } from './face-fit.mjs';
 import { packLin } from '../../../public/avatar/look.js';
 
 const source=create({BufferGeometry,BufferAttribute});
 
-export function augment(prim) {
+export function augment(prim,fitted=true) {
   const g=new BufferGeometry();
   for(const [key,semantic,n] of [['position','POSITION',3],['normal','NORMAL',3],['uv','TEXCOORD_0',2],['color','COLOR_0',3]]) {
     const a=prim.getAttribute(semantic),data=new Float32Array(a.getCount()*n),tmp=[];
@@ -18,7 +19,10 @@ export function augment(prim) {
     g.setAttribute(key,new BufferAttribute(data,n));
   }
   g.setIndex(new BufferAttribute(prim.getIndices().getArray(),1));
-  return source.eyes(g);
+  const out=source.eyes(g);
+  out.userData.headPivot=source.pivot(out);
+  if (fitted) fitFeatures(out,prim.getAttribute('POSITION').getCount());
+  return out;
 }
 
 // The rig and its pose table remain byte-for-byte KGC1. Send the small
@@ -50,7 +54,7 @@ export function faceRecord(body,prim) {
       if (!Number.isFinite(v)) throw Error('Invalid facial data');
       out.writeFloatLE(v,at);
     };
-    source.pivot(g).forEach((v,i)=>write(v,44+4*i));
+    g.userData.headPivot.forEach((v,i)=>write(v,44+4*i));
     let at=56;
     for (const i of head.keys()) {
       for (const value of [p.getX(i),p.getY(i),p.getZ(i),color.getX(i),color.getY(i),color.getZ(i),uv.getY(i)]) {

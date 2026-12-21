@@ -109,7 +109,7 @@ export async function compareFaces(game,frame,extra,data) {
     const rgb=[16,8,0].map(s=>((packed>>s)&255)/255);
     const base=prim.getAttribute('POSITION').getCount();
     const arrays=Object.fromEntries(Object.entries(g.attributes).map(([name,attr])=>[name,Array.from(attr.array)]));
-    pivots.splice(i*3,3,...create({}).pivot(g));
+    pivots.splice(i*3,3,...g.userData.headPivot);
     models.push({arrays,anim,lk:a.lk,rgb,time,id:frame.actors[i][0],base});
     g.dispose();
   }
