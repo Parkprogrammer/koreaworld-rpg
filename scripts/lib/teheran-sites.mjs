@@ -14,12 +14,14 @@ const gs={
   tile:'10_14', index:166, previous:166.9, flags:48,
   key:'5dc67caeae65efae2a9050f772b74217fad3f0aac7a98fc6339a4e28a7dd572c',
   x:5260.9,z:7140.6,ry:Math.acos(.9365),h:177.1,r:96,
+  porch:[5184.1,7183.3,15.8],lobby:167,
 };
 const db={
   id:'db-financial-center',name:'DB금융센터',english:'DB Financial Center',
   tile:'13_13',index:244,previous:122.5,flags:12,
   key:'21568333571150847c43f7a323caaa06860c71987ecf88cadafc4b6cbd1a3433',
   x:6771.4,z:6731.3,ry:Math.acos(.932),h:158.3,r:44,
+  porch:[6767.2,6718.9,10.3],lobby:244,
 };
 export const sites=[gs,db];
 const read=path=>readFileSync('public/'+path);
@@ -43,6 +45,25 @@ function street(site,manifest,updates) {
   assert.deepEqual(decodeChunk(next).roads,roads);
   updates.set(path,next);
   info.maxH=Math.round(Math.max(...buildings.map(t=>t.h)));
+  // Use the worker's existing fitted-roof and porch convention. The GS
+  // lobby belongs to the west wing, while the office label is on the east.
+  // Only the glazed frontage replaces automatic displays and awnings.
+  const {lobby,porch}=site;
+  const fitted=manifest.roofParts[tile.replace('_',',')]??={};
+  const host=buildings[lobby];
+  assert.equal(host.h,podium);
+  for(const k of new Set([index,lobby])){
+    const part={height:podium,fitted:true};
+    if(k===lobby)part.porch=porch;
+    if(fitted[k])assert.deepEqual(fitted[k],part);
+    fitted[k]=part;
+  }
+  const pins=manifest.namedBuildings.filter(([x,z,,name])=>
+    name===site.name && Math.hypot(site.x-x,site.z-z)<15);
+  assert.equal(pins.length,1);
+  const [pin]=pins;
+  if(pin.length>4)assert.deepEqual(pin.slice(4),porch.slice(0,2));
+  pin.splice(2,4,Math.round(site.h),site.name,porch[0],porch[1]);
   updates.set('chunks/manifest.json',Buffer.from(JSON.stringify(manifest)));
 
   // Neither site has an ARCH instance. Update only the source fingerprints.

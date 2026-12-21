@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs';
 import { Raycaster, Scene, Vector3 } from 'three';
 import '../scripts/lib/world-static.mjs';
 import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
-import { decodeChunk, decodeTerrainTile } from '../src/chunk-format.js';
-import { ChunkCollider, sampleTri } from '../src/streamer.js';
+import { decodeChunk, decodeTerrainOverview, decodeTerrainTile, ROOF_PALETTE } from '../src/chunk-format.js';
+import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
+import { loadWorkerData } from '../src/worker-init-data.js';
+import { clearDoors } from './helpers/clear-doors.mjs';
 
 const read = path => readFileSync('public/' + path);
-const { origin } = JSON.parse(read('chunks/manifest.json'));
+const { origin, namedBuildings, roofParts } = JSON.parse(read('chunks/manifest.json'));
 const catalog = JSON.parse(read('data/landmarks-meta.json'));
 const sites = new Map([
   ['gs-tower', ['10_14', 166, '5_7', 177.1]],
@@ -124,4 +126,52 @@ try {
   lm?.dispose();
   restore();
 }
-console.log('[PASS] Teheran-ro office towers', sites.size, 'buildings,', posts, 'ground posts,', samples, 'landings');
+
+// The western lobby once had a produce stand in front of a glass door
+// and a shutter housing hanging from the canopy. Build the actual street,
+// including the shop fixtures, and check the approach points in the phone.
+const raw = file => Uint8Array.from(read('chunks/' + file + '.bin')).buffer;
+const savedFetch = globalThis.fetch, savedSelf = globalThis.self;
+try {
+  globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
+    new Response(null, { status: 404 });
+  const { tables, bldgColors } = await loadWorkerData(p => p);
+  let tile;
+  globalThis.self = { postMessage(msg) { tile = msg; } };
+  await import('../src/chunk-worker.js');
+  self.onmessage({ data: { type:'init', tables, bldgColors, roofPalette:ROOF_PALETTE,
+    overview:decodeTerrainOverview(raw('terrain_overview')) } });
+  for (const { id, name } of meta) {
+    const [cell,,terrain, height] = sites.get(id);
+    const key = cell.replace('_', ','), buffer = raw('c_' + cell);
+    await self.onmessage({ data: { type:'build', lod:'near', key, buffer,
+      demBuf:raw('height_' + terrain), roofParts:roofParts[key] } });
+    assert.equal(tile.type, 'built', tile.message);
+    const doors = tile.coll.filter(b => b.fittedRoof && b.porch);
+    const pins = namedBuildings.filter(row => row[3] === name);
+    assert.equal(pins.length, 1);
+    assert.equal(doors.length, 1);
+    clearDoors(key, tile, doors, pins, true);
+    const [,,h,,x,z] = pins[0];
+    assert.equal(h, Math.round(height));
+    const { pts } = doors[0];
+    assert.ok(!pointInPoly(x,z,pts));
+    // Stay on the pavement close enough to interact with the lobby.
+    const distance = (p,i,j) => {
+      const dx = p[j]-p[i], dz = p[j+1]-p[i+1];
+      const t = ((x-p[i])*dx + (z-p[i+1])*dz) / (dx*dx + dz*dz || 1);
+      const u = Math.min(1, Math.max(0,t));
+      return Math.hypot(x-p[i]-u*dx, z-p[i+1]-u*dz);
+    };
+    let nearest = Infinity;
+    for (let i=0; i<pts.length; i+=2) nearest = Math.min(nearest, distance(pts,i,(i+2)%pts.length));
+    assert.ok(nearest>1.5 && nearest<2);
+    for (const { pts:p, w, c } of decodeChunk(buffer).roads)
+      if (c<=4) for (let i=0; i+2<p.length; i+=2) assert.ok(distance(p,i,i+2)>w/2+.6);
+  }
+} finally {
+  globalThis.fetch = savedFetch;
+  if (savedSelf === undefined) delete globalThis.self;
+  else globalThis.self = savedSelf;
+}
+console.log('[PASS] Teheran-ro office towers', sites.size, 'lobbies,', posts, 'ground posts,', samples, 'landings');
