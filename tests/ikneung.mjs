@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBytes} from 'gltf-validator';
-import {Raycaster,Vector3} from 'three';
+import {Raycaster,Scene,Vector3} from 'three';
+import {decodeTerrainTile} from '../src/chunk-decode.js';
+import {ChunkCollider,sampleTri} from '../src/streamer.js';
+import '../scripts/lib/world-static.mjs';
 import {inspectGlb} from '../public/contribute/asset-checks.mjs';
-import {landmarkMeshes} from './helpers/landmark-meshes.mjs';
+import {landmarkMeshes,localLandmarkFiles} from './helpers/landmark-meshes.mjs';
 
 const read=name=>JSON.parse(readFileSync('public/'+name+'.json'));
-const world=read('data/world-static'),catalog=read('data/landmarks-meta').meta;
+const world=read('data/world-static'),catalog=read('data/landmarks-meta');
 const {origin}=read('chunks/manifest');
 const shrine=world.heroLandmarks.find(o=>o.id==='goyang-ikneung');
+const {lm,coll,heightAt}=await groundFixture();
 for(const gate of [true,false]){
   const id='goyang-ikneung-'+(gate?'hongsalmun':'neungchim');
-  const entry=world.heroLandmarks.find(o=>o.id===id),meta=catalog.find(o=>o.id===id);
+  const entry=world.heroLandmarks.find(o=>o.id===id),meta=catalog.meta.find(o=>o.id===id);
   const dx=(entry.lon-shrine.lon)*origin.kx,dz=(shrine.lat-entry.lat)*origin.kz;
   const {sin,cos}=Math;
   assert.ok(Math.abs(dx*cos(meta.ry)-dz*sin(meta.ry))<.03);
@@ -27,7 +31,9 @@ for(const gate of [true,false]){
   assert.ok(mat.emissiveMap&&mat.map&&meta.emissiveNight>0);
   const ray=(p,d)=>new Raycaster(new Vector3(...p),new Vector3(...d)).intersectObjects(meshes)[0];
   const top=(x,z)=>ray([x,10,z],[0,-1,0])?.point.y;
-  const solid=(x,z)=>meta.coll.some(([a,b,c,d])=>a<=x&&x<=b&&c<=z&&z<=d);
+  const {x,z}=lm.get(id),c=cos(meta.ry),s=sin(meta.ry);
+  const point=(u,v)=>({x:x+c*u+s*v,z:z+c*v-s*u});
+  const solid=(u,v)=>coll.hits(point(u,v),0);
   if(gate){
     for(const x of [-1.8,-.5,.5,1.8]){
       assert.ok(!solid(x,0));
@@ -40,8 +46,22 @@ for(const gate of [true,false]){
       assert.ok(difference>0&&difference<.17);
     }
     assert.ok(top(14.84,-53.1)>4);
+    // Check both courses and both legs of the return against the actual stones.
+    for(const [u,v] of [[-.36,-39.1],[.615,-42.8],[7.36,-42.8],[14.78,-43.87],[14.78,-54.51]]){
+      const p=point(u,v),y=lm.platformAt(p.x,p.z,heightAt(p.x,p.z),1.2,true);
+      assert.ok(Math.abs(y-heightAt(x,z)-top(u,v))<.03,'path height '+[u,v]);
+    }
+    assert.equal(lm.platformAt(x+1.5*c,z-1.5*s),-Infinity,'outside the path');
   }else{
     assert.ok(Math.abs(top(0,0)-3.55)<.02&&solid(0,0));
+    // The walker radius is .35 m. Keep the centre clear of every .199 m cap.
+    for(let i=0;i<12;i++){
+      const a=(i+.5)*Math.PI/6,radial=r=>point(r*cos(a),r*sin(a));
+      const post=radial(6.51),p=radial(6.8);
+      coll.push(p,.35,heightAt(p.x,p.z)+.5);
+      const d=Math.hypot(p.x-post.x,p.z-post.z);
+      assert.ok(d>.54&&d<.63,'post clearance '+[i,d]);
+    }
     for(const s of [-1,1]){
       for(const v of [10,14]){
         assert.ok(solid(s*5.03,v)&&solid(s*6.88,v));
@@ -53,4 +73,21 @@ for(const gate of [true,false]){
     assert.ok(top(0,11.68)>.13&&solid(0,11.68));
   }
   console.log('PASS',id,stats.tris,'triangles, registration, daylight, night and collision');
+}
+lm.dispose();
+
+async function groundFixture(){
+  const tiles=[7,8].map(i=>decodeTerrainTile(readFileSync('public/chunks/height_-7_-'+i+'.bin'),1));
+  const heightAt=(x,z)=>{
+    const t=tiles[z< -7000?1:0];
+    return sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover);
+  };
+  const restore=localLandmarkFiles();
+  try{
+    globalThis.fetch=async()=>Response.json({...catalog,meta:catalog.meta.filter(m=>m.id.startsWith(shrine.id+'-'))});
+    const {createLandmarkManager}=await import('../src/landmarks/index.js');
+    const coll=new ChunkCollider();
+    const lm=createLandmarkManager({scene:new Scene(),origin,heightAt,coll});
+    return {lm,coll,heightAt};
+  }finally{restore();}
 }
