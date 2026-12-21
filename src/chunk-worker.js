@@ -557,14 +557,18 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const R = gable ? [[(ax + dx2) * .5, ry, (az + dz2) * .5], [(bx + qx) * .5, ry, (bz + qz) * .5]] : [[mx - ux * hl, ry, mz - uz * hl], [mx + ux * hl, ry, mz + uz * hl]];
       ridge = [R[0][0], R[0][2], R[1][0], R[1][2], hipRise, run, ins];
       const hc = gable ? TB[13][r * 2 | 0] : rc;
-      const face = (pts, wall, f = 1) => {
-        const [x0e, , z0e] = pts[0], [x1e, , z1e] = pts[1];
-        let [uz0, ux0] = sdir(x0e, z0e, x1e, z1e), ex = ux0, ez = -uz0;
-        if (((x0e + x1e) * .5 - mx) * ex + ((z0e + z1e) * .5 - mz) * ez < 0) ex = -ex, ez = -ez;
-        const nl = hypot(ex * hipRise, run, ez * hipRise) * f, fy = run / nl;
-        const [fnx, fny, fnz, c, sh] = wall ? [ex, 0, ez, wc, 1] : [ex * hipRise / nl, fy, ez * hipRise / nl, f < 0 ? PALETTE[6] : hc, .82 + .18 * fy];
-        quad(wallB, pts, fnx, fny, fnz, mul(c, sh), gw && f > 0 ? -noWallDetail : undefined);
-        gw && f > 0 && face(pts, 0, -1);
+      const face = (pts, wall) => {
+        const [[x0,,z0],[x1,,z1]] = pts;
+        let [ez, ex] = sdir(x0, z0, x1, z1);
+        ez = -ez;
+        if (((x0 + x1) * .5 - mx) * ex + ((z0 + z1) * .5 - mz) * ez < 0) ex = -ex, ez = -ez;
+        if (wall) return quad(wallB, pts, ex, 0, ez, wc);
+        // The giwa underside shares the same vertices. Reverse the
+        // unit normal and shade it from below without fitting it twice.
+        const len = hypot(ex * hipRise, run, ez * hipRise);
+        const nx = ex * hipRise / len, ny = run / len, nz = ez * hipRise / len;
+        quad(wallB, pts, nx, ny, nz, mul(hc, .82 + .18 * ny), gw ? -noWallDetail : undefined);
+        if (gw) quad(wallB, pts, -nx, -ny, -nz, mul(PALETTE[6], .82 - .18 * ny));
       };
       const y = yb + gw * .3, K = [[ax, y, az], [bx, y, bz], [qx, y, qz], [dx2, y, dz2]];
       if (gw) {
