@@ -60,9 +60,9 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         for(const u of [-3.34,-2.24,2.24,3.34])block(u,s*.13,.039,.011,y+.139,.038,edge);
       }
     }
-    const pairs=gyeong?5:4;
+    const pairs=hong||gyeong?5:4;
     for(let i=-pairs;i<=pairs;i++){
-      const u=i*(gyeong?.426:.473),h=7.29-.042*Math.abs(i);
+      const u=i*(hong||gyeong?.426:.473),h=7.29-.042*Math.abs(i);
       block(u,0,.094,.108,5.7,(i===0?6.59:h)-5.7,red);
       if(i)disc(u,0,h,.106,.063,.003,edge,4);
     }
@@ -73,12 +73,22 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
         +(u*cos(angle)+v*sin(angle)).toFixed(5),+(v*cos(angle)-u*sin(angle)).toFixed(5)]);
       plat.push({pts,d});
     }
+    // Stone border of the bowing space beside the Hongneung gate.
+    if(hong){
+      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+        if(i*j&&i<4&&j<4)continue;
+        const u=4.05+i*.59,v=-3.6+j*.59;
+        strip(u,u+.59,v,v+.59,.087);
+        const p=(x,z)=>[x,ground(x,z)+.087,z];
+        quad(p(u,v),p(u,v+.58),p(u+.58,v+.58),p(u+.58,v),(i+j)%2?stone:pale);
+      }
+    }
     strip(-.99,.28,-(61+extraSlabs)*.717,1.418,.128);
     strip(.28,.94,-(61+extraSlabs)*.717,1.418,.065);
     // Keep the two bends fixed at the shrine when lengthening the path.
     const back=v=>v-extension;
     strip(.94,14.786,back(-43.5),back(-42.12),.084);
-    strip(14.1,15.46,back(gyeong?-55.642:-54.882),back(-43.5),.084);
+    strip(14.1,15.46,back(gyeong||hong?-55.642:-54.882),back(-43.5),.084);
     for(let i=-61-extraSlabs;i<2;i++){
       const a=i*.717,d=a+.701;
       for(const [u,w,h] of [[-.99,.27,.128],[.29,.94,.065]]){
@@ -98,7 +108,7 @@ export async function buildGrounds({id,name,title,angle,x,z,clear,notes,gate=fal
       const p=(x,z)=>[x,ground(x,z)+.084,z];
       quad(p(u,back(-43.49)),p(u,back(-42.12)),p(u+.976,back(-42.12)),p(u+.976,back(-43.49)),i%2?stone:0xb7af9d);
     }
-    for(let i=0;i<(gyeong?16:15);i++){
+    for(let i=0;i<(gyeong||hong?16:15);i++){
       const v=back(-43.5)-i*.76;
       const p=(x,z)=>[x,ground(x,z)+.084,z];
       quad(p(14.1,v-.742),p(14.1,v),p(15.46,v),p(15.46,v-.742),i%2?stone:0xb7af9d);
