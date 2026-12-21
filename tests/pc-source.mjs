@@ -60,6 +60,13 @@ try {
   const timetable='public/data/npc/routines.json',hero='public/models/문.glb';
   for(const file of ['world.json','index.html','src/main.js',timetable,hero,'data/roads.bin'])
     writeFileSync(fixture(file),'first');
+  // Development downloads are not part of the game inventory.
+  for (const folder of ['data/raw','public/data/hdmap-raw','data/ko-personas-51m','data/ko-personas-10pct'])
+    mkdirSync(fixture(folder),{recursive:true});
+  for (const file of ['data/raw/road.bin','public/data/hdmap-raw/lanes.json','data/KO-OP-NGII-test.zip',
+    'data/ko-personas-51m/local.parquet','data/ko-personas-10pct/local.parquet'])
+    writeFileSync(fixture(file),'not part of the game');
+  assert.equal(assetPath(origin,origin+'/data/hdmap-raw/lanes.json'),undefined);
   const dataUrl=origin+'/data/npc/routines.json?name=never-save#private';
   assert.equal(assetPath(origin,origin+'/'),'index.html');
   assert.equal(assetPath(origin,dataUrl),timetable);
