@@ -15,6 +15,10 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'jayang-star-a':[-.67,.34,-1],
+ 'jayang-star-b':[.69,.4,-1],
+ 'jayang-star-c':[-.85,.34,1],
+ 'jayang-star-d':[1,.38,.83],
  'brighten-103':[-1,.25,-.59],
  'brighten-101':[.75,.3,1],
  'brighten-102':[-.8,.27,1],
@@ -79,6 +83,10 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'jayang-star-a':{chunk:'16_6',x:8320.1,z:3148,parts:[[54,8305.7,3169,6.5,6.5,-1.98]]},
+ 'jayang-star-b':{chunk:'16_6',x:8422.28,z:3191.1,parts:[[55,8407.7,3206.7,6.5,6.5,-1.94]]},
+ 'jayang-star-c':{chunk:'16_6',x:8379.4,z:3271,parts:[[154,8404.9,3267.1,6.5,6.5,-2.58]]},
+ 'jayang-star-d':{chunk:'16_6',x:8273.03,z:3228.8,parts:[[155,8287.1,3257.1,6.5,6.5,-.26]]},
  'brighten-103':{chunk:'-9_9',x:-4258.5,z:4665,parts:[[49,-4266.6,4697.1,6.5,5.58,-4.242]]},
  'brighten-101':{chunk:'-9_9',x:-4205.2,z:4712,parts:[[50,-4206.1,4691.6,6.5,6.5,-1.2]]},
  'brighten-102':{chunk:'-9_9',x:-4255.6,z:4749.5,parts:[[51,-4277,4743.8,6.5,6.5,-1.3]]},
