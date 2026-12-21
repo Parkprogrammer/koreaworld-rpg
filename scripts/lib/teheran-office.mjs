@@ -42,7 +42,7 @@ const outlines={
 };
 export function officeKit(site,facade) {
   const {uv,png}=officeGlass(site.id==='gs-tower'||site.id==='seoul-international-tower',facade);
-  const mesh=retailMesh(site.id,0,0,{unitsPerMetre:180,roughness:.27,metallic:.18,receiveShadow:true,meshopt:false});
+  const mesh=retailMesh(site.id,0,0,{unitsPerMetre:site.unitsPerMetre??180,roughness:.27,metallic:.18,receiveShadow:true,meshopt:false});
   const {strip,face,roof,block}=mesh;
   const sides=ring=>ring.map((p,i)=>strip(p,ring[(i+1)%ring.length]));
   function nameplate(wall,s,y,d,height,label=site.sign??site.name) {
