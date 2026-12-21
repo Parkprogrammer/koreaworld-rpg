@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { compactStripe } from '../public/traffic-ext/street-lines.js';
+import { compactPaintEdges, compactStripe } from '../public/traffic-ext/street-lines.js';
 import { crossingKey, diagonalPads, diagonalPerimeter, raisedStrips, overlap } from '../public/traffic-ext/crossing-paint.js';
 import { cornerPlanes } from '../scripts/lib/crossing-outlines.mjs';
 import { diagonalArms } from '../scripts/lib/diagonal-arms.mjs';
@@ -63,6 +63,37 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// A crossing over a cut in the asphalt can have a redundant vertex
+// on a straight boundary. Preserve the sloping surface and the phase,
+// including when the worker receives the right-hand triangle first.
+{
+  const base=38;
+  function mesh() {
+    return {pos:[-1,0,-1, 0,1,0, 2,2,0, 1,1,2, 4,3,0],
+      uv:[1,2, 0,3, 2,3, 1,5, 4,3],norm:Array(5).fill([0,1,0]).flat(),
+      col:Array(5).fill([.6,.6,.6]).flat(),detail:[3,2,2,2,2],
+      idx:[0,0,0, 1,3,2, 2,3,4].map(i=>i+base)};
+  }
+  for(const reverse of [false,true]) {
+    const m=mesh();
+    if(reverse)m.idx.push(...m.idx.splice(3,3));
+    compactPaintEdges(m,base,1,3);
+    assert.deepEqual(m.idx,[0,0,0,1,2,3].map(i=>base+i));
+    assert.deepEqual(m.pos,[-1,0,-1, 0,1,0, 1,1,2, 4,3,0]);
+    assert.deepEqual(m.uv,[1,2, 0,3, 1,5, 4,3]);
+    assert.deepEqual(m.detail,[3,2,2,2]);
+    assert.equal(m.norm.length,12);
+    assert.equal(m.col.length,12);
+  }
+  for(const change of [m=>m.pos[7]+=.001,m=>m.pos[8]+=.01,m=>m.uv[5]+=.001,
+    m=>m.idx.push(base+1,base+2,base+4),m=>m.idx.splice(6,3,base+3,base+2,base+4)]) {
+    const m=mesh();
+    change(m);
+    const intact=structuredClone(m);
+    compactPaintEdges(m,base,1,3);
+    assert.deepEqual(m,intact,'keep crests, turns, UV changes and unpaired faces');
+  }
+}
 // A long divider may spend most of the near-tile budget on internal
 // triangulation. Keep the crest, the transverse slope and the UV phase
 // even if the input triangles arrive in the opposite longitudinal order.
