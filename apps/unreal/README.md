@@ -108,6 +108,8 @@ Drag the timeline or use P and the arrow keys. H changes the day sample, V toggl
 
 ## Korea
 
+[같은 원본에서 플레이와 에셋 연결하기 / Working with shared sources and layered assets](../../docs/PC-LAYERS.md)
+
 ### 전국 개발 입력
 
 저장소에서 `npm run pc:atlas`로 지도와 모델, 17개 검증 장소를 준비한다. ZIP의 `Inputs/Unreal/World.json`에서 `profile`이 `atlas`인 경우 이미 준비돼 있다. 차량과 군중을 포함한 작은 실험에는 `npm run pc:unreal:world`를 쓴다. 이 단계의 랜드마크는 기본으로 서울시청, 부산 서면, 제주 관덕정이 속한 타일이다. 동서, 남북 타일 번호를 `-- --tile=0,0 --tile=-1,0`처럼 지정할 수 있다. 기본 명령 `pc:unreal`은 작은 고정 회귀 장면을 다시 만든다. 각 명령은 같은 출력 위치의 프로필을 바꾸므로 다시 구워야 한다.
@@ -152,26 +154,40 @@ npm run pc:link -- --radius 1 --editor "$UE_ROOT/Engine/Binaries/Linux/UnrealEdi
 
 - 임시 로컬 창에서 혼자 하기를 시작한다. 이 창이 게임을 진행한다. UE 개발 실행은 카메라, 보행과 차량, 시민 자세, 날씨, 건물, 가구와 광원을 받는다. 마우스와 이동 키, F, G, E, Shift, Space, Ctrl만 이 창에 전달한다. 폼, 메뉴, 구매와 저장은 원본 창을 사용한다. 포커스를 잃거나 입력 갱신이 끊기면 키를 놓는다. 기본은 임시 세션이다. 로컬 웹과 같은 인물로 이어가려면 두 명령에 [같은 저장 칸](../../docs/PC-WORLD.md#slots)을 지정한다.
 - Start solo play in the temporary local window. It owns the game session. The UE development build reads the camera, pedestrians, vehicles, poses, sky, buildings, furniture and lights. Only mouse look, movement keys, F, G, E, Shift, Space and Ctrl are sent to that game. Use the primary window for forms, menus, purchases and saves. Losing focus or the input heartbeat releases movement. Temporary sessions are the default. To continue a local citizen, specify [the same slot](../../docs/PC-WORLD.md#slots) in both launchers.
-- 실내는 입장 시 정적인 형상과 색을 읽고 등 위치와 밝기를 갱신한다. 화면 속 화면, 글자, 가족과 점원의 애니메이션, 동적 실내 재배치는 포함하지 않는다. 차량의 바퀴와 문은 기본 자세, 플레이어는 임시 인물 모델이다. 군중의 기본 동작은 원본 관절 자세 표본이다. 고급 리그와 추가 동작, 네이티브 메뉴 전체는 개발 대상이다.
-- Interiors sample static geometry and colour on entry and update lights. Screens, text, animated family and shop staff and live rearrangement of furniture are excluded. Vehicle wheels and doors use their default pose. Player appearance is a stand-in. Crowd models use the game's sampled bone poses. Advanced rigs, extra animation and the full native menus remain work for later stages.
-- 개발용 연결은 Shipping 빌드에서 비활성화한다. KWF2에는 카메라와 표현용 상태, 실내 조명, KWR1에는 지형이나 실내 형상, KWI2에는 세션 번호, 키와 시점 변화만 둔다. 수신 경로를 파일에서 읽지 않는다. `+X` 북쪽, `+Y` 동쪽, `+Z` 위쪽, 단위 cm다.
-- The development link is disabled in Shipping. KWF2 carries camera, render state and room lighting. KWR1 holds regional or indoor geometry. KWI2 contains session and sequence numbers, key mask and camera motion. Packets cannot supply a path. Coordinates are cm with +X north, +Y east and +Z up.
+- 실내는 입장 시 정적인 형상과 색을 읽고 등 위치와 밝기를 갱신한다. 화면 속 화면, 글자, 가족과 점원의 애니메이션, 동적 실내 재배치는 포함하지 않는다. 차 문은 닫혀 있다. 차량 부품이 구분된 모델은 바퀴와 조향을 갱신한다. 시민으로 걸을 때는 원본의 직업, 나이와 키 계산으로 모델을 정한다. 인물이 없는 자유 이동에는 기본 모델을 쓴다. 군중의 기본 동작은 원본 관절 자세 표본이다. 고급 리그와 추가 동작, 네이티브 메뉴 전체는 개발 대상이다.
+- Interiors sample static geometry and colour on entry and update lights. Screens, text, animated family and shop staff and live rearrangement of furniture are excluded. Vehicle doors stay closed. Models with separate parts support wheel spin and steering. Walking residents use the original game’s job, age and height rules. Free movement without a resident uses a default model. Crowd models use the game's sampled bone poses. Advanced rigs, extra animation and the full native menus remain work for later stages.
+- 개발용 연결은 Shipping 빌드에서 비활성화한다. KWF4에는 카메라, 인물의 모델과 키 배율, 걸음 진행도, 옷의 세대, 바퀴와 차체 자세, 제동과 실내 조명을 담는다. KWO1은 머리와 의상 자세를 전달한다. KWR1은 지형과 실내 형상, KWI2는 세션, 입력 순서, 키와 시점 변화만 담는다. 수신 경로를 파일에서 읽지 않는다. `+X` 북쪽, `+Y` 동쪽, `+Z` 위쪽, 단위 cm다.
+- The development link is disabled in Shipping. KWF4 carries camera, resident model and scale, stride, outfit generation, wheel and vehicle transforms, braking and room lighting. KWO1 carries a fitted head and outfit poses. KWR1 holds regional or indoor geometry. KWI2 contains session and sequence numbers, key mask and camera motion. Packets cannot supply a path. Coordinates are cm with +X north, +Y east and +Z up.
 
 ### Vehicle and crowd art / 차량과 군중 모델
 
 ```sh
 npm run pc:art -- --list
 npm run pc:art -- fleet/sedan_c
+npm run pc:art -- fleet/sedan_c --detail
+npm run test:pc-vehicles
+npm run pc:art -- crowd/sky_suit --detail
 npm run pc:art -- traffic/blueBus
 npm run pc:art -- crowd/kr-office-f_16
 ```
 
 - `pc:atlas` 또는 `pc:unreal:world` 후에 실행한다. `out/pc-art/<id>/<hash>/Reference.glb`가 Blender 편집 기준이다. 원점을 바꾸지 않는다. glTF 표준 미터 단위에 동쪽, 위쪽, 남쪽 순서다. 원본은 보관하고 다른 이름으로 편집한다.
 - After staging `pc:atlas` or `pc:unreal:world`, use `out/pc-art/<id>/<hash>/Reference.glb` as the Blender reference. Preserve the pivot, in metres with east, up, south axes. Keep the reference and edit a separate copy.
+- `--detail`은 운전 및 교통 차량의 기본 팩에서 상세 모델을 생성해 `detail-<hash>` 하위 폴더에 둔다. 원본 메시에 없는 세부 형상과 재질은 추정이다. 운전 차량은 바퀴 회전과 조향, 제동 상태를 실제 게임에서 읽는다. 스쿠터와 교통 차량은 원래의 바퀴 형상을 유지한다. 굴착기의 궤도는 정지 상태다. 차량마다 원본 바퀴를 분리할 수 있어야 하며 제동 캘리퍼는 조향만 따라간다.
+- `--detail` generates an editable vehicle from the fleet or traffic pack under `detail-<hash>`. Added geometry and finishes are approximations. Player vehicles sample rolling, steering and braking from the active game. The scooter and road traffic keep their tyre geometry. The excavator's tracks are stationary. Calipers follow steering without rolling.
+- 교체용 GLB에서 `motion: "factory"`를 유지하면 원본의 축을 적용한다. 이동 부품 이름과 `Head`, `Tail`은 그대로 둔다. 각 노드의 `extras.koopWheel.pivotMeters`는 glTF 모델 좌표 기준의 참고값이다. 이름을 바꾼 경우 내보내기가 중단된다. 고정형 또는 자체 언리얼 정적 모델에는 `motion`을 쓰지 않는다.
+- For replacement GLBs keep `motion: "factory"` in the registration and preserve moving node names, `Head` and `Tail`. Node `extras.koopWheel.pivotMeters` is an editing aid in glTF model coordinates. The exporter uses the original vehicle pivots and rejects missing moving nodes. Omit `motion` for a rigid model or a native static asset.
 - `Template.json`의 등록 항목에 실제 저작자와 이용 조건을 채운다. GLB는 `out/pc/actors/ultra/<id>.glb`에, 등록은 `tools/pc/variants.json`에 넣는다. `detail`도 같은 방식이다. 언리얼 자체 정적 모델은 `tools/pc/unreal-variants.json`에 등록하고 아래의 `package` 필드를 추가한다. 팩을 재생성하고 에디터에서 굽는다. 바닥, 문, 바퀴 축과 좌석은 따로 대조한다.
 - Fill the actual credit and licence in the entry from `Template.json`. Place a GLB at `out/pc/actors/ultra/<id>.glb` and register it in `tools/pc/variants.json`. Repeat with `detail` as needed. For authored Unreal static meshes add the `package` field described below to the entry in `tools/pc/unreal-variants.json`. Rebuild and bake. Separately check ground contact, doors, axle and seat alignment.
 - 액터의 `baseSha256`은 해당 기본형 KWM의 해시다. 일반 소품은 웹 GLB의 해시다. 여섯 경계값은 각 2 mm 안에 있어야 한다. 이 검사는 원점과 외곽 확인용이며 뼈대나 문 위치까지 보증하지 않는다. 기본형은 항상 유지한다.
 - For actors `baseSha256` is the individual fallback KWM hash. For ordinary props it is the web GLB hash. Each of the six bounds must be within 2 mm. This checks registration and outer bounds. Rig and door alignment still need inspection. Always retain a base variant.
+
+### PC movement / PC 이동
+
+- [독립 조작과 게임 이어하기](../../docs/PC-WORLD.md#motion)를 따른다. `pc:drive`는 웹을 띄우지 않고 같은 보행, 주행, 비행 함수를 호출한다. 에디터와 Development 패키지 중 하나를 지정한다. 개발 연결은 KWF3를 사용한다. 이전 장면과 프레임을 섞지 말고 원본 코드와 변환 데이터를 함께 갱신한다.
+- See [direct controls and continuation](../../docs/PC-WORLD.md#motion). `pc:drive` runs shared walk, vehicle and suit functions without a web window. Supply either the editor or a Development game. Rebuild both the project and staged data together. The development link requires KWF3 frames.
+- 슈트의 기본 모델과 상세 모델은 어깨와 손목, 추진기 등 움직이는 노드 이름과 회전 중심을 공유한다. 상세형은 마디, 노즐과 장갑을 보강한다. 장갑과 분사 길이를 바꾼 뒤에는 속도별 좌우 자세와 외곽을 다시 검사한다.
+- Base and detailed suits share animated node names and pivots for shoulders, wrists and thrusters. The detailed model adds joints, nozzles and armour. Recheck bounds and both sides at each tested speed when changing armour or exhaust travel.
 
 ## Art
 

@@ -20,6 +20,24 @@ def checked(path, digest):
     return raw
 
 
+def check_lights(layout):
+    """A lamp may light its own fixture only. Check the metre to cm transform."""
+    offsets = {"fixtures/street-led": (220.,991.,0), "fixtures/alley-led": (-160.,625.,1)}
+    fixtures = [row for row in layout["instances"] if row["asset"] in offsets]
+    lights = layout.get("lights", [])
+    require(len(fixtures) == len(lights), "Streetlight count")
+    for item,led in zip(fixtures,lights):
+        require(isinstance(led,list) and len(led) == 4 and all(math.isfinite(v) for v in led)
+                and -100000 <= led[0] <= 0 and 0 <= led[1] <= 100000 and abs(led[2]) < 400000,
+                "Streetlight outside its tile")
+        x,y,z = item["location"]
+        angle = math.radians(item["yaw"])
+        arm,height,kind = offsets[item["asset"]]
+        require(item["scale"] == [1,1,1] and led[3] == kind and
+                math.dist(led[:3],[x-arm*math.sin(angle),y+arm*math.cos(angle),z+height]) < .2,
+                "Streetlight moved away from the lens")
+
+
 def validate(pack):
     raw = (pack / "World.json").read_bytes()
     world = json.loads(raw)
@@ -46,6 +64,7 @@ def validate(pack):
         require(meta["tile"] == tile and meta["world"] == world["world"] and meta.get("neighbours") == 1 and
                 meta["layout"]["axes"] == world["coordinates"] and meta["layout"]["units"] == "cm" and
                 len(rows) == row["instances"], "Mismatched layout")
+        check_lights(meta["layout"])
         found = set()
         for item in rows:
             require(item["asset"] in models and len(item["location"]) == 3 and len(item["scale"]) == 3 and
@@ -75,7 +94,9 @@ def validate(pack):
         for period, frame in row["frames"].items():
             path = folder / (name + "-" + period + ".kwf")
             values = checked(path, frame["hash"])
-            require(len(values) == 192 and values[:4] == b"KWF2" and
+            require(len(values) == 224 and values[:4] == b"KWF4" and
+                    struct.unpack_from("<f",values,212)[0] == 1.0 and
+                    struct.unpack_from("<If",values,216) == (0,0.) and
                     struct.unpack_from("<iiII",values,12) == (*tile,3,0), "Invalid inspection frame")
             frames[period] = path
         places[name] = {"geometry": geometry, "layout": layout, "frames": frames}

@@ -72,8 +72,23 @@ export async function checkArt(rule, mesh, glb) {
   return { sha256:sha(glb),credit:rule.credit,license:rule.license };
 }
 
+async function motionSource(id,mesh) {
+  const { suitId,skySuit } = await import('./suit.mjs');
+  if (id!==suitId && !/^(?:fleet|traffic)\//.test(id)) throw Error('Select the sky suit or a vehicle for --detail');
+  const stage = id===suitId ? skySuit : (await import('./models.mjs')).cars;
+  const { encodeMesh } = await import('../unreal.mjs');
+  const drafts = new Map();
+  let source;
+  await stage((key,hash,license,node,prim) => {
+    if (id === key) source = encodeMesh(node,prim);
+  },drafts);
+  if (!drafts.has(id) || !source?.equals(mesh)) throw Error('Rebuild actor pack for '+id);
+  return drafts.get(id).glb;
+}
+
 async function main() {
-  const [, , id] = process.argv;
+  const [, , id, option, ...rest] = process.argv;
+  if (rest.length || (option && option !== '--detail')) throw Error('Expected an actor ID and optionally --detail');
   const pack = join(root,'pc-ue/Unreal');
   const actors = JSON.parse(readFileSync(join(pack,'World.json'))).groups.filter(g => g.category === 'actor');
   if (!actors.length) throw Error('Stage pc:atlas or pc:unreal:world first');
@@ -85,12 +100,16 @@ async function main() {
   if (base.parts.length !== 1 || !/^SM_[A-Za-z0-9_]+$/.test(part.name)) throw Error('Bad actor model');
   const mesh = readFileSync(join(pack,'Meshes',part.name+'.kwm'));
   if (part.hash !== sha(mesh)) throw Error('Rebuild damaged pack');
-  const glb = await actorReference(id,mesh);
+  const detailed = option === '--detail';
+  const glb = detailed ? await motionSource(id,mesh) : await actorReference(id,mesh);
   const setup = { baseSha256:part.hash, credit:base.credit, license:base.license };
+  if (detailed) setup.motion = 'factory';
   await checkArt(setup,mesh,glb);
-  const dir = join(root,'pc-art',id,part.hash.slice(0,16));
+  const folder = join(root,'pc-art',id,part.hash.slice(0,16));
+  const dir = detailed ? join(folder,'detail-'+sha(glb).slice(0,16)) : folder;
   mkdirSync(dir,{ recursive:true });
   // Never overwrite an artist's source files.
+  if (existsSync(join(dir,'Template.json'))) throw Error('Artist kit already exists in '+dir);
   writeFileSync(join(dir,'Reference.glb'),glb,{ flag:'wx' });
   writeFileSync(join(dir,'Template.json'),JSON.stringify({ [id]:{ ultra:{ ...setup,credit:'',license:'' } } },null,2)+'\n',{ flag:'wx' });
   console.log(dir);

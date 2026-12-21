@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Color, Euler, Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { loadFleetPack, loadTrafficPack, parkedGeometry } from '../../../src/fleet/models.js';
+import { buildCar, finishOptions, measureWheels, spinReference, trafficOptions } from './garage.mjs';
 
 const read = path => readFileSync(new URL('../../../public/' + path, import.meta.url));
 const json = path => JSON.parse(read(path));
@@ -14,7 +15,7 @@ const io = new NodeIO();
 // A single merged mesh for the default visible parts of each vehicle.
 // Keep transformed normals and vertex colours. Wheels, panels and lamps are
 // fixed in their default poses in this fallback. Native tiers can rig them.
-function vehicle(root, meshFor) {
+function vehicle(root, meshFor, options) {
   const xyz = [], normals = [], colours = [], indices = [];
   const materials = json('data/streamer-shaders.json').ui.fltM;
   function visit(part,parent) {
@@ -28,6 +29,7 @@ function vehicle(root, meshFor) {
       const colour = new Color(mat.c ?? 0xffffff), v = new Vector3();
       const normalMatrix = new Matrix3().getNormalMatrix(m);
       const offset = xyz.length/3;
+      options?.sample(part,geo,offset);
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos,i).applyMatrix4(m);
         xyz.push(v.x,v.y,v.z);
@@ -54,7 +56,7 @@ function vehicle(root, meshFor) {
   return [doc.createNode('vehicle'),prim];
 }
 
-async function cars(add) {
+async function packs(traffic) {
   const previous = globalThis.fetch;
   globalThis.fetch = async path => {
     if (!['models/traffic-pack.fmb','models/fleet-pack.fmb','data/fleet-meta.json'].includes(path))
@@ -63,17 +65,41 @@ async function cars(add) {
   };
   try {
     const fleet = await loadFleetPack('models/fleet-pack.fmb');
-    await loadTrafficPack('models/traffic-pack.fmb');
-    const license = { credit: 'gwanak-rpg and KO-OP, scripts/bake-fleet-models.mjs', license: 'Review LICENSE-DATA.md and NOTICE' };
-    const source = digest(read('models/fleet-pack.fmb')), traffic = digest(read('models/traffic-pack.fmb'));
-    for (const [name,model] of Object.entries(fleet.models))
-      add('fleet/' + name, source, license, ...vehicle(model, fleet.getGeo));
-    for (const [name,id,finish] of json('data/traffic-meta.json').agentSpec) {
-      const g = parkedGeometry(id,finish);
-      add('traffic/' + name, traffic, license, ...vehicle({g:0}, () => g));
-    }
+    if (traffic) await loadTrafficPack('models/traffic-pack.fmb');
+    return fleet;
   } finally {
     globalThis.fetch = previous;
+  }
+}
+
+export async function driverReferences() {
+  const fleet = await packs(false), result = {};
+  for (const [id,model] of Object.entries(fleet.models)) {
+    const body = model.c.find(part => part.n === 'body');
+    if (!body) continue;
+    const geometry = fleet.getGeo(body.g), wheels = measureWheels(model,geometry);
+    if (wheels) result[id] = [geometry.getAttribute('position').count,...spinReference(wheels)];
+  }
+  return result;
+}
+
+export async function cars(add, detail) {
+  const fleet = await packs(true);
+  const license = { credit: 'gwanak-rpg and KO-OP, scripts/bake-fleet-models.mjs', license: 'Review LICENSE-DATA.md and NOTICE' };
+  const source = digest(read('models/fleet-pack.fmb')), traffic = digest(read('models/traffic-pack.fmb'));
+  for (const [name,model] of Object.entries(fleet.models)) {
+    const body = model.c.find(part => part.n === 'body');
+    const options = detail && body ? finishOptions(model,fleet.getGeo(body.g)) : null;
+    const [node,prim] = vehicle(model, fleet.getGeo, options);
+    add('fleet/' + name,source,license,node,prim);
+    if (options) detail.set('fleet/'+name,await buildCar(name,prim,options));
+  }
+  for (const [name,id,finish] of json('data/traffic-meta.json').agentSpec) {
+    const g = parkedGeometry(id,finish);
+    const [node,prim] = vehicle({g:0},() => g);
+    add('traffic/'+name,traffic,license,node,prim);
+    const options = detail && trafficOptions(g,name);
+    if (options) detail.set('traffic/'+name,await buildCar(name,prim,options));
   }
 }
 
@@ -115,7 +141,7 @@ async function citizens(add) {
   }
 }
 
-export async function stageActors(encode, save) {
+export async function stageActors(encode, save, detail) {
   const groups = [];
   function add(id, sourceHash, info, node,prim) {
     const bytes = encode(node,prim);
@@ -125,7 +151,32 @@ export async function stageActors(encode, save) {
     save(part,bytes);
     groups.push({ id, category:'actor', variants:[{ tier:'base', ...info, sourceHash, parts:[part] }] });
   }
-  await cars(add);
+  await cars(add,detail);
+  if (detail) {
+    // Traffic uses the exact local offsets already consumed by the game's
+    // headlamps.js. Some equipment has no registered lens. Leave it dark.
+    const road=json('data/traffic-meta.json').roadLens;
+    for (const group of groups) {
+      const [family,id]=group.id.split('/');
+      let lenses;
+      if (family==='traffic') {
+        const v=road['traffic-'+id];
+        if (!v || !(v[3]>0)) continue;
+        lenses={head:[-100*v[2],100*v[0],100*v[1]],tail:[-100*v[6],100*v[4],100*v[5]],power:v[7]};
+      } else {
+        const rig=detail.get(group.id)?.lenses;
+        if (!rig?.head || !rig?.tail) continue;
+        lenses={...rig,power:rig.head[1]===0?.45:1};
+      }
+      const {head,tail,power}=lenses;
+      if (![...head,...tail,power].every(Number.isFinite) || !(head[0]<0 && tail[0]>0 &&
+          head[1]>=0 && tail[1]>=0 && head[2]>0 && tail[2]>0 && power>0 && power<=1))
+        throw Error('Invalid vehicle optics '+group.id);
+      group.lenses=lenses;
+    }
+  }
   await citizens(add);
+  const { skySuit } = await import('./suit.mjs');
+  await skySuit(add,detail);
   return groups;
 }
