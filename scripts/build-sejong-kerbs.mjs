@@ -20,7 +20,7 @@ const surfaces=new Map();
 for(const row of gunzipSync(file).toString().split('\n')) {
   if(!row.startsWith('["A4",'))continue;
   const [,,bounds,flags,[id,type,name,,,,,,date],parts]=JSON.parse(row);
-  if(!['A423BF057003','A423BF057002','A424AH100002','A423BF057010','A423BF057011'].includes(id))continue;
+  if(!['A423BF057003','A423BF057002','A424AH100002','A423BF057009','A423BF057010','A423BF057011'].includes(id))continue;
   assert.ok(!flags && type==='3' && name==='보도' && parts.length===1 && parts[0].length===1);
   const p=parts[0][0],ring=[];
   for(let i=0,x=0,z=0,h=0;i<p.length;i+=3) {
@@ -66,6 +66,18 @@ const pavement=verge('A423BF057003',1,-735,-436);
 // Keep the two eastern walks separate across the side road. The
 // fourth lane emerges from a recess between -494 and -520 m.
 const east=[verge('A423BF057010',0,-559,-438),verge('A423BF057011',0,-679,-578)];
+// Both kerbs flare before the paired crossings opposite the square.
+// The eastern edge turns into the side road. Stop at the last measured
+// corner vertex, before the building-facing side of the polygon.
+const north={west:verge(pavement.id,1,-925,-717),east:verge('A423BF057009',0,-861,-785)};
+const rim=surfaces.get(north.east.id).ring;
+const first=rim.findIndex(([x,z])=>x===-61.44 && z===-852.3);
+const last=rim.findIndex(([x,z])=>x===-53.13 && z===-861.59);
+assert.ok(first>0 && last>first);
+north.east.corner=rim.slice(first,last+1);
+assert.equal(north.east.corner.length,17);
+assert.ok(north.east.corner.every(([x,z],i)=>!i ||
+  x>rim[first+i-1][0] && z<rim[first+i-1][1]));
 // The turn onto Jong-ro has two independently trimmed ends in the
 // game. Keep the complete set of A4 kerb vertices between the trims.
 const turn=surfaces.get(east[0].id).ring;
@@ -93,8 +105,8 @@ function refuge(key,walk) {
 const islands=[refuge('A423BF057002',[-103,-102,-93.5,-92.5]),
   refuge('A424AH100002',[-62.5,-61.8,-54,-53])];
 const target='data/ngii/sejong-kerbs.json';
-const data=JSON.stringify({source,licence,sha256,pavement,east,islands},null,2)
+const data=JSON.stringify({source,licence,sha256,pavement,east,islands,north},null,2)
   .replace(/\[\s*[-.0-9]+(?:,\s*[-.0-9]+)*\s*\]/g,s=>s.replace(/\s+/g,''))+'\n';
 if(process.argv.includes('--write'))fs.writeFileSync(target,data);
 else assert.equal(fs.readFileSync(target,'utf8'),data);
-console.log('Checked plaza boundary, both east footways and two A4 pedestrian refuges');
+console.log('Checked plaza boundary, three east footways and two A4 pedestrian refuges');

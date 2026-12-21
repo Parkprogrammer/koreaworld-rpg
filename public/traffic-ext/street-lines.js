@@ -62,16 +62,17 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ}
     dividers.push([x+dx/2,z+dz/2,dx/l,dz/l,.12,l/2]);
   }
   const strips=[];
+  // Consecutive survey sections can share a long level stretch. Check
+  // every 65 cm with the same 9 mm height and 23 mm plan limits, but
+  // keep up to eight 3 m rows together on those dense blocks.
+  const span=hd.undivided?.length>1 ? (hd.station?.continuation?24:12) : 6;
   let count=0;
   for(const path of paths) {
     const type=path[0],stripsAt=strips.length;
     let points=[],s=0;
     function flush() {
       if(points.length>=2 && points.at(-1).s-points[0].s>.3) {
-        // When multiple streets share a tile, join up to four 3 m
-        // rows to leave room for B3 bicycle crossings. Still test
-        // support every 65 cm, with 9 mm height and 23 mm plan limits.
-        points=simplifyStroke(points,hd.undivided?.length>1?12:6);
+        points=simplifyStroke(points,span);
         strips.push({type,points});
         count+=points.length*2;
       }
