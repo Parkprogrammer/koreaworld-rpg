@@ -47803,7 +47803,11 @@
     "songdo-ibs": 3,
     "songdo-centroad-north": 3,
     "songdo-centroad-middle": 3,
-    "songdo-centroad-south": 3
+    "songdo-centroad-south": 3,
+    "gs-tower": 56.252,
+    "db-financial-center": 29.701,
+    "seoul-international-tower": 55.991,
+    "aju-building": 55.742
   },
   "jumpSpots": [
     [
