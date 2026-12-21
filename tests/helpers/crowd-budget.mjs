@@ -4,6 +4,30 @@
 // 0.6 to 1.12 ms on the Full regression runner. A 1 ms gate failed on machine speed, not on code, so the gate is
 // 2 ms: it still catches a doubled cost.
 export const CITIZEN_MS = 2;
-// The far crowd (public/npc/ambient-crowd.js) has its own budget for the same reason: Seomyeon on a Saturday at
-// 14:00 measured .70 to .96 ms on the runner and in the container from run to run. It was .7 ms, now 1.4 ms.
-export const AMBIENT_MS = 1.4;
+// The far crowd (public/npc/ambient-crowd.js) keeps its .7 ms budget. It holds itself near .5 ms by real time
+// (capN), so on a shared runner one window of a scene can read .6 to .9 ms while the next reads .6 (Seomyeon, Saturday
+// 14:00, December 2026: slow stretches last a few seconds). A scene is therefore judged on repeated windows on the
+// same runner: each window is the median of its short samples, and a window over budget is measured again up to
+// RETRIES times, keeping the lowest. An isolated slow sample or window passes; a cost that is slower for good is slow
+// in every window and still fails. tests/crowd-budget-gate.mjs checks both with synthetic timings.
+export const AMBIENT_MS = 0.7;
+export const RETRIES = 2;
+
+export const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
+
+// spent: running total of far crowd ms. mark(frames) closes one sample of the current window; again() opens a new
+// window of the same scene; ms() is the lowest window median, in ms a frame.
+export function farCrowdSampler(spent) {
+  const windows = [[]]; let t = spent();
+  return {
+    windows,
+    mark(frames) { const u = spent(); windows.at(-1).push((u - t) / frames); t = u; },
+    again() { windows.push([]); t = spent(); },
+    ms: () => +Math.min(...windows.map(median)).toFixed(3),
+  };
+}
+
+// Measures the scene again while it reads over budget: block() runs one sample's frames (n of them), six a window.
+export async function settleFarCrowd(ab, block, n = 30, budget = AMBIENT_MS) {
+  for (let i = 0; i < RETRIES && ab.ms() >= budget; i++) { ab.again(); for (let k = 0; k < 6; k++) { await block(); ab.mark(n); } }
+}

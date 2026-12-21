@@ -8,7 +8,7 @@
 //     travel), plain streets; the night lift and the existing values untouched
 //  3. the real citizen manager (worker-built chunks, real collider) at the scene: people placed at Wednesday and Saturday 08:00 and 14:00
 //     (Saturday morning quieter; downtown Saturday afternoon busier, university quarter quieter), citizens under 2 ms a frame
-import { CITIZEN_MS, AMBIENT_MS } from './helpers/crowd-budget.mjs';
+import { CITIZEN_MS, AMBIENT_MS, farCrowdSampler, settleFarCrowd } from './helpers/crowd-budget.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -188,10 +188,11 @@ const res = {};
 for (const [wd, h] of [[3, 8], [3, 14], [6, 8], [6, 14], [3, 8]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h;
   await frames(30 * 12);
-  tNpc = nNpc = 0; aNpc = ambT();
-  let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
+  tNpc = nNpc = 0; aNpc = ambT(); const ab = farCrowdSampler(ambT);
+  let s = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); s += npc.crowd.filter(a => !a.ab).length; n++; }
+  await settleFarCrowd(ab, () => frames(30));
   const r = npc.countInView().regional;
-  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
+  res[`${wd === 6 ? 'Sat' : 'Wed'} ${h}`] = { people: Math.round(s / n), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: ab.ms(), ambTries: ab.windows.length, ambAvg: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), cap: r?.cap, down: r?.down, uni: r?.uni };
 }
 console.log('[info] people placed: ' + JSON.stringify(res));
 const N = k => res[k].people;

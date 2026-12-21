@@ -10,7 +10,7 @@
 //  2. Wednesday 23:00 and 14:00 as before (the evening lift is gone by 23:00; the late fares are taxi-demand.js); citizens under 2 ms
 //     a frame. Taxis within 300 m are logged only (a few agents, noisy).
 // Run: node tests/regional-weekday-evening.mjs (both places, as child processes); node tests/regional-weekday-evening.mjs lat lon
-import { CITIZEN_MS, AMBIENT_MS } from './helpers/crowd-budget.mjs';
+import { CITIZEN_MS, AMBIENT_MS, farCrowdSampler, settleFarCrowd } from './helpers/crowd-budget.mjs';
 import { spawnSync } from 'node:child_process';
 if (!process.argv[2]) {
   const assert = (await import('node:assert/strict')).default;
@@ -156,12 +156,13 @@ const res = {};
 for (const [wd, h] of process.env.WE_CASES ? JSON.parse(process.env.WE_CASES) : [[3, 14], [3, 19], [3, 21], [3, 23], [5, 21]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h; env.tod = h >= 19 || h < 6 ? 'night' : 'noon';
   await frames(30 * 12);
-  tNpc = nNpc = 0; aNpc = ambT();
-  let s = 0, s80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; n++; }
+  tNpc = nNpc = 0; aNpc = ambT(); const ab = farCrowdSampler(ambT);
+  let s = 0, s80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); ab.mark(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; n++; }
+  await settleFarCrowd(ab, () => frames(30));
   const r = npc.countInView().regional;
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }
   const f0 = +RC.at(st.pos.x, st.pos.z, h, 11, undefined).f.toFixed(4);
-  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), taxi300: +(tx / 10).toFixed(1), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
+  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), taxi300: +(tx / 10).toFixed(1), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: ab.ms(), ambTries: ab.windows.length, ambAvg: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
 }
 console.log('RES ' + JSON.stringify(res));
 process.exit(0);
