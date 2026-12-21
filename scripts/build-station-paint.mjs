@@ -339,11 +339,11 @@ function mouth({entry,ch,crossing},id,j,left,right,point) {
 // Saemunan-ro. Use the measured dividers only together with the
 // pavement and B2 source they were checked against.
 const asymmetric=JSON.parse(fs.readFileSync(url('data/roads/saemunan-lines.json')));
-const [officeEast,palaceWest,refuge,squareSouth,squareNorth]=JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
+const [officeEast,palaceWest,refuge,squareSouth,squareNorth,plaza]=JSON.parse(fs.readFileSync(url('data/roads/through-lines.json')));
 // A change in pavement width need not interrupt a measured stripe.
 // Keep all road keys together. A different B2, crossing, or missing
 // ribbon must leave the ordinary worker paint on every participating arm.
-function continuous(ch,hd,ids,paths,{minX,minZ,dashZ,maxWidth=18}={}) {
+function continuous(ch,hd,ids,paths,{minX,minZ,maxZ,dashZ,maxWidth=18}={}) {
   const keys=ids.map(i=>{
     const {c,w,flags,pts}=ch.roads[i];
     assert.ok(c>0 && c<=2 && (flags===2 || !flags) && w>8 && w<maxWidth);
@@ -351,7 +351,7 @@ function continuous(ch,hd,ids,paths,{minX,minZ,dashZ,maxWidth=18}={}) {
   });
   const sig=stripeSignature(ch,hd,paths);
   assert.ok(sig && new Set(keys).size===keys.length);
-  return {sig,keys,minX,minZ,dashZ,paths};
+  return {sig,keys,minX,minZ,maxZ,dashZ,paths};
 }
 function undivided(ch,hd,i,lines) {
   const {c,w,flags,pts}=ch.roads[i];
@@ -455,7 +455,7 @@ function undivided(ch,hd,i,lines) {
 
 // Gwanghwamun. The two surveyed U-turn arrows and a reversing
 // lane 1 movement confirm the opening between the B2 yellow endpoints.
-const {pavement,east,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.json')));
+const {pavement,east,islands,north:forecourt}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.json')));
 // The reverse lanes on the right of the square use the same dash rows
 // as the approach opposite. The survey records dash style, not phase.
 const square={maxWidth:20,dashZ:-682};
@@ -482,7 +482,22 @@ const square={maxWidth:20,dashZ:-682};
   assert.ok(abs(ch.roads[41].w-19.4)<.01);
   entry.verge=[41,pavement.profile.filter(([z])=>z<=-523),
     {49:east[0].profile.filter(([z])=>z<=-517),52:east[1].profile}];
+  const {corner}=forecourt.east;
+  const [x0,z0,x1,z1]=ch.roads[61].pts;
+  const [u,v]=unit(x1-x0,z1-z0);
+  const [a,b]=ch.roads[58].pts.slice(-2);
+  assert.ok(hypot(x0-a,z0-b)<.01 && cm(ch.roads[61].w)===12.6 && ch.roads[58].w===11);
+  assert.ok(hypot(ch.roads[66].pts[0]-x0,ch.roads[66].pts[1]-z0)<.02 && ch.roads[66].w===6);
+  // Only 61 turns. Terminate the overlapping 58 paving at the first
+  // row of 61. The back of the paving and last 7 m of blend into the
+  // side road are estimates. Both halves share one A4 corner point.
+  entry.verge.push({side:66,width:3,main:61,lead:58,west:forecourt.west.profile,east:forecourt.east.profile,
+    seam:[x0-10.3*v,z0+10.3*u,z0+6.3*u].map(cm),back:[-58.2,-857.1],apex:[-63.1,-860],
+    edge:[...corner.slice(-3),[-46,-861.5]],mainPath:corner.slice(0,10),sidePath:corner.slice(9,-2).reverse()});
   entry.through=continuous(ch,hd,[41,49,52],squareNorth,{...square,minZ:-675});
+  // Bound both ends at the crossings. The long western road continues
+  // beyond this section on both sides, including a marked U-turn north.
+  entry.continuation=continuous(ch,hd,[41,52,58,61],plaza,{...square,minZ:-853,maxZ:-675});
   crossing(30532,[[66,4]]);
   crossing(1986,[[67,1]]);
   crossing(30621,[[48,1]]);
