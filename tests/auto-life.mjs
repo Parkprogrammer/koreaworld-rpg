@@ -48,6 +48,15 @@ const will = await createWill({ n, g, ci, secondsPerHour: SECONDS_PER_HOUR });
 const choose = (c, s) => will.choose({ ...context, ...c }, { ...state, ...s });
 assert.ok(!choose()?.do.shop, 'cannot walk 100 m and eat before work on accelerated clock');
 signInfo.unshift(sign(20, 'B'));
+{
+  const store = { ...ci, re: [['conv', /./]], meal: { conv: ['삼각김밥', 1500] }, open: { conv: [0, 24] } };
+  const shopper = await createWill({ n, g, ci: store, secondsPerHour: SECONDS_PER_HOUR });
+  const b = [18, 18.5, 'dinner_local', 'home', 1, 1, 'meal_home'];
+  const supper = (d, done = false) => shopper.choose({ ...context, b, h: 18, d, tx: d, done }, state);
+  assert.ok(supper(90)?.do.shop, 'far from home a hungry resident can still buy a meal');
+  assert.ok(!supper(0)?.do.shop, 'no extra order before a home dinner is served');
+  assert.ok(!supper(0, true)?.do.shop, 'no extra order after a home dinner');
+}
 assert.ok(!choose({}, { won: null })?.do.shop, 'cannot spend an unknown balance');
 const first = choose();
 assert.equal(first.do.shop.name, 'B');

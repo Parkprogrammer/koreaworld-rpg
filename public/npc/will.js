@@ -1,4 +1,4 @@
-import { hourSeconds } from './daily-life.js';
+import { homeMealSlot, hourSeconds } from './daily-life.js';
 // 시민의 의지 (번들 밖 모듈, npc-life.js가 자동 생활에서 쓴다)
 //   무엇을 할지: 효용 기반 욕구 AI(needs-based utility AI, Mark 2009)에 하루 계획(routines.json, Generative Agents식 계획)과
 //   성격 5요인(psyche.js b5 z점수)을 얹는다. 몇 초마다 할 일 후보에 점수를 매겨 가장 높은 것을 고르고,
@@ -397,6 +397,8 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
     // 2) 욕구: 모자랄수록 급해진다 (제곱). 의무 시간에는 아주 급할 때만
     for (const k of NEEDS) {
       const v = s.need?.[k]; if (v == null) continue;
+      // 집밥은 이 판단 직후 도착 처리로 먹는다. 같은 칸에 허기를 이유로 가게 주문까지 시작하지 않는다.
+      if (k === 'hun' && homeMealSlot(b) && (c.done || c.d <= (c.an?.r || 45))) continue;
       if (c.done && pd.need === k && v >= 15 || gs && pd.need === k) continue; // HUD 목표 가게가 같은 욕구를 채운다
       const x = (100 - v) / 100, w = k === 'hun' ? 1 : k === 'ene' ? .8 : k === 'soc' ? .6 * (1 + .3 * E - .1 * N) : k === 'fun' ? .55 * (1 + .25 * O) : .5;
       let u = w * x * x * 1.6 + (k === 'hun' && !c.done && act === 'lunch_local' ? .3 : 0);

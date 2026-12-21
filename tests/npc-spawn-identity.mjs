@@ -391,6 +391,26 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     assert.ok(summary.includes('쓴 돈 ' + spent.toLocaleString() + '원'), summary);
     assert.ok(summary.includes('집밥 2끼'), summary);
     assert.equal(reported, state.won, 'nothing may post after the summary');
+
+    // 김승익은 18:20에 귀가하고 18:45에 저녁을 먹는다. 점심을 거른 날에도 귀가하자마자 한 끼 더 청구하지 않는다.
+    const worker = attachRoutine(structuredClone(citizens.find(c => c.uuid === '046fc221ea2f4f38b0e00bd3d5b97d58')), routines);
+    await ui.liveAs(worker, 1, 12.5);
+    charges.length = 0;
+    const visit = async (h, place) => {
+      const a = worker.anchors[place];
+      st.pos.x = (a.lon - lon) * core.SEOUL_ORIGIN.kx;
+      st.pos.z = (lat - a.lat) * core.SEOUL_ORIGIN.kz;
+      S.simClockH = h;
+      ui.lifeStep(0, st.pos.x, st.pos.z);
+      await tick();
+    };
+    await visit(12.5, 'work');
+    await visit(13.25, 'work');
+    await visit(18.4, 'home');
+    assert.deepEqual(charges, [], 'wait for the imminent home dinner');
+    await visit(18.75, 'home');
+    await visit(19.5, 'home');
+    assert.deepEqual(charges, [3000], 'one meal covers a late return');
   } finally {
     Date.now = now;
     if (raf === undefined) delete globalThis.requestAnimationFrame;
