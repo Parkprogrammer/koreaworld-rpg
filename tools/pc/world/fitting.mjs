@@ -9,6 +9,7 @@ import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
 import { fitPortrait,checkSculpt } from './portrait.mjs';
 import { neckline,finishCollar } from './collar.mjs';
+import { fitHood } from './hood.mjs';
 import { fabric } from './fabric.mjs';
 import { channels,expression } from './expression.mjs';
 
@@ -55,6 +56,7 @@ export function sections(root,level='shared') {
     }
   });
   finishCollar(layers,anchor,level);
+  for (const layer of layers) fitHood(layer,anchor,level);
   return layers;
 }
 

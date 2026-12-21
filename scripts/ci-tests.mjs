@@ -172,6 +172,7 @@ const owners = [
   [/^(?:public\/(?:data\/streamer-shaders\.json|traffic-ext\/(?:junction-paint|traffic-islands)\.js)|tools\/pc\/(?:world\/road-surface\.mjs|native\/road\.gdshader)|apps\/unreal\/Source\/KOOPWorldEditor\/KoopMaterials\.h)$/, ['pc-road-paint']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^public\/app-ext\/north-skaters\.js$/, ['pc-world']],
+  [/^(?:public\/(?:avatar\/(?:avatar|collection|outfit-batch)\.js|avatar-assets\/)|tools\/pc\/world\/(?:atelier|collar|fabric|fitting|hood|portrait|wear)\.mjs$)/, ['pc-tailoring']],
   [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   [/^tools\/pc\/(?:source-trace|storage-index|asset-index|coverage|impact|runtime-index|world\/(?:check|check-services|check-tour|work-trip|metro-trip))\.mjs$/, ['pc-source']],

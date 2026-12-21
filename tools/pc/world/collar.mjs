@@ -31,6 +31,17 @@ export function neckline(geometry,anchor) {
   }
 }
 
+// A slot can supply separate skinned meshes. The same numeric indices
+// only refer to the same joints when the bind spaces also agree.
+function sameRig(a,b) {
+  if (a===b) return true;
+  const ar=a.skeleton,br=b.skeleton;
+  return ar && br && a.matrixWorld.equals(b.matrixWorld) &&
+    a.bindMatrix.equals(b.bindMatrix) && a.bindMatrixInverse.equals(b.bindMatrixInverse) &&
+    ar.bones.length===br.bones.length && ar.bones.every((bone,i)=>
+      bone===br.bones[i] && ar.boneInverses[i].equals(br.boneInverses[i]));
+}
+
 // A rounded fabric edge follows the shirt, including shoulder motion.
 // Only refine a complete skin/cloth loop with matching rig weights. Seams
 // on zippers, scarves, bags and open lapels stay in the source mesh.
@@ -76,6 +87,7 @@ export function finishCollar(layers,anchor,level) {
       const step=angle(next.point)-angle(r.point)+(i===n-1?Math.PI*2:0);
       return r.cloth.size===2 && r.cloth.has(next.key) && step>0 && step<1.35;
     })) continue;
+    if (!sameRig(ring[0].layer.mesh,cloth.mesh)) continue;
     const loop=key=>ring.flatMap((row,i)=>{
       const next=ring[(i+1)%n].key;
       return key==='skin'?[row.skin,row.near.get(next)]:[row.i,row.cloth.get(next)];
