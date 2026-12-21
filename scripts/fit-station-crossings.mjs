@@ -1,6 +1,6 @@
 // Hangang-daero 23-gil and 29-gil, Yongsan Station. OSM contributors,
 // https://www.openstreetmap.org/way/849367528 and /way/849367526 (ODbL).
-// Use only the processed tile and the existing SXWK v1 file. No raw import.
+// Also fit the approaches on Teheran-ro from processed B3 records.
 // Run with --check or --write. The main crossing compiler calls this too.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -75,12 +75,13 @@ export function fitStationCrossings(bytes,ch=tile()) {
     b[12]=Math.round(width*5); b[13]=cls;
     const matches=near(p,6);
     if(matches.length) {
-      assert.ok(matches.length===1 && matches[0].equals(b),'new crossing nearby. Recheck Yongsan');
+      assert.ok(matches.length===1 && matches[0].equals(b),'new crossing near '+p);
       return measured(b);
     }
+    const a=Math.floor(p[0]/500),k=Math.floor(p[1]/500);
     const before=rows.findIndex(r=>{
       const [x,z]=center(r),tx=Math.floor(x/500),tz=Math.floor(z/500);
-      return tx>ch.tx || tx===ch.tx && (tz>ch.tz || tz===ch.tz && x>p[0]);
+      return tx>a || tx===a && (tz>k || tz===k && x>p[0]);
     });
     rows.splice(before<0?rows.length:before,0,b);
     return measured(b);
@@ -102,6 +103,30 @@ export function fitStationCrossings(bytes,ch=tile()) {
     lift:[[bus,[42,37,0]],[small,[0,10,10]]]
   };
   assert.deepEqual(CROSSING_FITS[ch.tx]?.[ch.tz],fit,'recheck baked crossing keys');
+  // OSM crossings on small branches of Teheran-ro were projected
+  // onto the nearest eligible road, in these cases just one 22 m
+  // carriageway. Use the same B3 centres as the near mesh even before
+  // the HD pack arrives. A two-band crossing gets one SXWK fallback.
+  const {bearing:[x,z,U,V]}=JSON.parse(fs.readFileSync(
+    new URL('../data/roads/teheran-lines.json',import.meta.url)));
+  for(const [X,Z,s,t,width,cls] of [
+    [4573.7,7520.4,-111.35,-21.03,7,4], // B3234B612379,380
+    [4610.9,7523.7,-81.4,21.94,3.4,5], // 378
+    [4765.4,7465.7,83.9,20.1,3.6,5], // 377
+    [4857.4,7409.1,190.94,.15,31,1], // 282,283 on both carriageways
+    [4933,7380.4,272.9,-20.44,7.6,4], // 370,371
+    [4941.6,7398.3,270.74,22.4,7.4,4] // 372,373
+  ]) {
+    const old=near([X,Z],2.5);
+    assert.ok(old.length<=1,'ambiguous Teheran-ro projection');
+    if(old.length) {
+      const [r]=old,dx=r.readInt16LE(8)/1e4,dz=r.readInt16LE(10)/1e4;
+      assert.ok(r[13]===1 && r[12]>=84 && r[12]<=110 && Math.abs(dx*U+dz*V)>.99,
+        'changed main road crossing');
+      rows.splice(rows.indexOf(r),1);
+    }
+    insert([x+s*U-t*V,z+s*V+t*U],cls===1?[U,V]:[-V,U],width,cls);
+  }
   const head=Buffer.from(bytes.subarray(0,10));head.writeUInt32LE(rows.length,6);
   return Buffer.concat([head,...rows]);
 }
@@ -138,5 +163,5 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   if(!write) assert.ok(result.equals(src),'run fit-station-crossings.mjs --write');
   else if(!result.equals(src)) replaceFile(out,result);
   syncCrossingParking(result,write);
-  console.log('Yongsan checked two marked footways, SXWK rows',result.readUInt32LE(6));
+  console.log('Yongsan and Teheran-ro checked, SXWK rows',result.readUInt32LE(6));
 }

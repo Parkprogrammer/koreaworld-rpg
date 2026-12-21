@@ -162,7 +162,7 @@ function workZone(ch,hd) {
 // it must not depend on HD pack availability or request order.
 export function entrances(ch,ways) {
   const {entrances:keys,opening}=STATIONS[ch.tx+','+ch.tz]||{};
-  if(keys)for(const r of ways)if(r.c===5 && !r.f && !r.paintPath) {
+  if(keys)for(const r of ways)if(r.c===5 && (!r.f || r.f===2) && !r.paintPath) {
     const key=paintKey(r.c,r.w,r.f,r.pts);
     if(keys.includes(key))r.entrance=opening?.[0]===key ? opening.slice(1) : true;
   }
@@ -213,7 +213,8 @@ export function forkEdges(hd,ch,worker) {
           const paths=route?.paths||connector.slice(2);
           (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:route && spans,
             kerbs:route?.footway && spans.slice(1),
-            dashZ:route?.dashZ,cut:route?.cut,dividers:route===dividers?dividers:undefined});
+            dashZ:route?.dashZ,bearing:route?.bearing,cut:route?.cut,
+            dividers:route===dividers?dividers:undefined});
         }
       }
     }
@@ -287,6 +288,13 @@ export function forkEdges(hd,ch,worker) {
     // A narrow slip can have bands deeper than the road is wide.
     // Keep HDR1 indices and traffic's original records intact.
     if(station.rotated)marks.crossings=hd.crossings.map((p,i)=>station.rotated.includes(i)?null:p);
+    // Preserve the survey and its indices for traffic. A side
+    // crossing can be deeper than the narrow road is wide. The
+    // longer axis of its bounding rectangle then follows traffic.
+    if(station.bands) {
+      marks.crossings=marks.crossings.slice();
+      for(const [i,...row] of station.bands)marks.crossings[i]=row;
+    }
   }
   const laneSet=marks?.station?.undivided;
   const measured=laneSet && new Map();
