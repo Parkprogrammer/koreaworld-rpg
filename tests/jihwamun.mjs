@@ -14,6 +14,10 @@ import {localLandmarkFiles} from './helpers/landmark-meshes.mjs';
 
 // Measured centreline elevations from sample-dem.mjs at 2 m spacing.
 const gates=[
+  {id:'gwangju-jwaseungdang',bays:5,lip:4.05,threshold:1.42,steps:12,drop:.19,
+    samples:[2.08,1.53,1.2,.88,.58,.27,0,-.22,-.42,-.62,-.83,-1.12,-1.56]},
+  {id:'gwangju-iljanggak',bays:4,lip:2.74,threshold:.86,steps:15,drop:.195,
+    samples:[1.71,1.47,1.24,.98,.71,.43,0,-.5,-1,-1.49,-1.99,-2.05,-2.08]},
   {id:'gwangju-jihwamun',R:1.675,D:4.3,threshold:1.94,height:4.75,steps:32,drop:.19,
     samples:[-4.62,-3.91,-3.19,-2.43,-1.62,-.81,0,.82,1.67,2.52]},
   {id:'gwangju-jeonseungmun',stones:10,R:1.53,D:3.85,threshold:1.01,height:3.64,steps:18,drop:.179,
@@ -39,7 +43,7 @@ globalThis.fetch=async()=>Response.json({...readMeta,meta:readMeta.meta.filter(m
 const {createLandmarkManager}=await import('../src/landmarks/index.js');
 try{ for(const gate of gates)await check(gate); }finally{ restore(); }
 
-async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,left,right}){
+async function check({id,bays,lip,stones,R,D,threshold,height,steps,drop,samples,left,right}){
   const south=id==='gwangju-jihwamun',outer=id==='gwangju-oesammun',palace=outer||id==='gwangju-hannamru';
   const read=key=>JSON.parse(readFileSync('public/'+key+'.json'));
   const world=read('data/world-static'),hero=world.heroLandmarks.find(e=>e.id===id);
@@ -73,7 +77,12 @@ async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,lef
   // Measure stone clearances at the outer arch, then trace the open passage.
   const V=(...p)=>new Vector3(...p);
   const lanes=outer?[-3,3]:palace?[-3.15,3.15]:[0];
-  if(bays){
+  if(lip){
+    for(const u of [-3,-1,1,3]){
+      const h=threshold+1.6;
+      assert.ok(cast(V(u,h,lip),V(u,h,-lip))<lip,id+' closed front shutters');
+    }
+  }else if(bays){
     for(const h of [threshold+.74,threshold+1.68]){
       const opening=u=>cast(V(u,h,6.38),V(u,h,-6));
       for(const u of [-2.85,0,2.85])assert.ok(opening(u)>10,id+' open central bays');
@@ -126,16 +135,16 @@ async function check({id,bays,stones,R,D,threshold,height,steps,drop,samples,lef
   const {x,y,z}=lm.get(id),noop=()=>{};
   const floor=(u,v,h,step)=>Math.max(ground(u,v),lm.platformAt(u,v,h,step,true));
   for(let i=outer?-4:0;i<=steps;i++){
-    const v=outer?(i<0?-3.45+(i+.5)*.42:i===0?1:3.55+(i-.5)*.42):
+    const v=lip?lip+(i-.5)*.4:outer?(i<0?-3.45+(i+.5)*.42:i===0?1:3.55+(i-.5)*.42):
       bays?(i===0?6:6.65+(i-.5)*.4):palace?(i===0?1:3.55+(i-.5)*.45):south?(i===0?3.5:2.8-(i-.5)*.42):i===0?0:D+.29+(i-.5)*.42;
-    for(const u of bays?[-1.6,0,1.6]:palace?lanes:[-R+.475,0,R-.475]){
+    for(const u of lip?[-1,0,1]:bays?[-1.6,0,1.6]:palace?lanes:[-R+.475,0,R-.475]){
       const h=lm.platformAt(x+u*c+v*s,z+v*c-u*s,Infinity,.6,true)-y;
       assert.ok(Math.abs(h-(threshold-drop*Math.abs(i)))<.001);
       assert.ok(Math.abs(cast(V(u,h+.2,v),V(u,h-1,v))-.2)<.005);
     }
   }
   assert.equal(meta.plat.length,steps+(outer?5:1));
-  const back=outer?-6:bays?-2:palace?-4.5:south?-11.2:-D-1,front=outer?8.3:bays?6.65+steps*.4+.57:palace?6.5:south?5.2:D+.29+steps*.42+.48;
+  const back=lip?lip-.52:outer?-6:bays?-2:palace?-4.5:south?-11.2:-D-1,front=lip?lip+steps*.4+.57:outer?8.3:bays?6.65+steps*.4+.57:palace?6.5:south?5.2:D+.29+steps*.42+.48;
   const distance=front-back-.1;
   for(const lane of lanes)for(const sign of [-1,1])for(const run of [false,true]){
     const v0=sign>0?back:front,person=new Group();
