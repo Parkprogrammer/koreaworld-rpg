@@ -17,6 +17,7 @@ import { medianWalks } from '../scripts/lib/median-walks.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
+import { stopBoxes } from '../scripts/lib/bus-junctions.mjs';
 import { turnCaps } from '../public/traffic-ext/turn-caps.js';
 import { paintKey, stripeFlags } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri, triHitY, initTerrainOverview } from '../src/streamer.js';
@@ -876,11 +877,14 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
 // cannot direct pedestrians across the bus median.
 {
   let measured=0,added=0;
-  for(const [key,[,...arms]] of Object.entries(SIDE_STREETS)) {
+  for(const [key,[signature,...arms]] of Object.entries(SIDE_STREETS)) {
+    const [tx,tz]=key.split(',').map(Number);
+    const hd=await hdChunk({tx,tz});
+    assert.equal(streetSignature(decodeChunk(await read(tx,tz)),hd),signature,
+      'Rebuild station paint after median changes at '+key);
     const fitted=arms.filter(row=>row[9]);
     if(!fitted.length)continue;
-    const [tx,tz]=key.split(',').map(Number);
-    const paths=liveWalks(await build(tx,tz,{xw:Float32Array.from(midblock.get(key)||[])}));
+    const paths=liveWalks(await build(tx,tz,{hd,xw:Float32Array.from(midblock.get(key)||[])}));
     for(const [,,,x,z,u,v,,,[X,Z,,,w]] of fitted) {
       const near=paths.filter(p=>Math.hypot(p.x-X,p.z-Z)<.05);
       assert.equal(near.length,1,'one crossing at '+[X,Z]);
@@ -991,6 +995,7 @@ for(const [tx,tz,x,z,probes] of [
   [27,6,13474.08,3337.32,95],
   [-5,-3,-2059.94,-1253.94,25],
   [-5,5,-2467.86,2649.30,120],
+  [-3,1,-1354.66,736.46,120],
 ]) {
   const hd=await hdChunk({tx,tz});
   const p=hd.survey.medians.find(p=>Math.hypot(p[2]-x,p[3]-z)<.03);
@@ -998,6 +1003,37 @@ for(const [tx,tz,x,z,probes] of [
   if(tx===-10)assert.equal(p.refs.length,1);
   const section=tx===-15?[...p.slice(0,2),...p.slice(10,16)]:p;
   checkBus(section,[await build(tx,tz,{hd})],-Infinity,Infinity,probes);
+}
+// South of Samgakji. The same two A2 lanes cross a survey-year seam.
+// Both stops are east of the tile edge, both approaching ribbons west.
+{
+  const tx=-2,tz=7,hd=await hdChunk({tx,tz}),ch=decodeChunk(await read(tx,tz));
+  const p=hd.survey.medians.find(q=>Math.hypot(q[2]+495.78,q[3]-3618.58)<.03);
+  assert.deepEqual(p.sides,[9.1,10.5]);
+  const pairs=stopBoxes(ch.roads,hd),station=STATIONS['-2,7'];
+  assert.equal(pairs.length,1);
+  assert.deepEqual(station.stopPairs,[pairs[0].axis]);
+  assert.deepEqual(station.aprons,[pairs[0].strip]);
+  assert.equal(station.corridor,streetSignature(ch,hd));
+  for(const missing of [{movements:hd.movements.filter(r=>r[4]!==2)},{stops:[]},
+    {crossings:[[-490,3611,.6,-.8,6,2]]},{survey:{...hd.survey,
+      platforms:[{profile:[[-490,3611,-489,3612]]}]}}])
+    assert.deepEqual(stopBoxes(ch.roads,{...hd,...missing}),[]);
+  const roads=[await build(tx,tz,{hd}),await build(-1,7)];
+  checkBus(p,roads,-547,-497,410);
+  // A gap between two stop bars is a break in paint, never in asphalt.
+  const meshes=roads.map(road=>{
+    const g=new BufferGeometry();
+    g.setAttribute('position',visiblePositions(road));
+    g.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
+    return new Mesh(g);
+  });
+  for(let d=0;d<=26;d++)for(const s of [-5,-1.9,0,1.8,7.7]) {
+    const x=p[2]+.6*d+.8*s,z=p[3]-.8*d+.6*s;
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    assert.ok(ray.intersectObjects(meshes).length,'pavement between stop bars at '+[x,z]);
+  }
+  for(const m of meshes){m.geometry.dispose();m.material.dispose();}
 }
 // Saemunan-ro between the museum platform and the Salvation Army.
 // The original routes left part of the bend without any pavement.
