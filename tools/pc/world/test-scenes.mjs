@@ -20,6 +20,57 @@ const linked=async (fn,values)=>fn(values);
 const slot=(doc,i)=>Array.from({length:16},(_,j)=>doc[j<4?'readUInt32LE':'readFloatLE'](16+64*i+4*j));
 const original=()=>true;
 
+// metro-tunnel.sweep uses consecutive quads for both tracks between two
+// stations. Long runs (e.g. Seongnam to Guseong) exceed one KWM1 draw.
+async function longTrack(game,count) {
+  const position=new T.BufferAttribute(new Float32Array(count*3),3);
+  const index=new Uint32Array(count*1.5);
+  for (let i=0;i<count;i+=4) {
+    for (let j=0;j<4;++j) position.setXYZ(i+j,.3287+(i+(j>1?4:0))/32,0,j===1||j===2?1:0);
+    index.set([i,i+1,i+2,i+2,i+3,i],i*1.5);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',position);
+  geo.setAttribute('section',position);
+  geo.setIndex(new T.BufferAttribute(index,1));
+  const rail=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide}));
+  rail.name='metro-track';
+  const scene=new T.Scene();
+  scene.add(rail);
+  game.st.metro={view:{scene}};
+  game.camera.position.set(count/32,0,0);
+  const sender=globalThis.__koopScenes;
+  const {rows}=sender.sample(0,0);
+  assert.equal(rows.length,Math.ceil(count/30720),'Missing track segment');
+  const meshes=new Map();
+  // The camera starts at the far end. Every batch must respect the limit,
+  // including the first one, and a completed transfer must stay cached.
+  for (let round=0;round<rows.length && meshes.size<rows.length;round++) {
+    const parts=await unpackScenes(await sender.drain([]));
+    if (!round) assert.equal(parts[0].id,rows.at(-1)[1]);
+    assert.ok(parts.reduce((sum,p)=>sum+p.bytes.length,0)<=2097152);
+    for (const part of parts) meshes.set(part.id,part.bytes);
+  }
+  assert.equal(meshes.size,rows.length);
+  assert.equal(sender.sample(0,0).pending,false);
+  let first=0;
+  for (const row of rows) {
+    const bytes=meshes.get(row[1]),n=bytes.readUInt32LE(4),start=16+n*56;
+    assert.equal(row[3],4);
+    assert.equal(n,Math.min(count-first,30720));
+    assert.equal(bytes.readUInt32LE(8),n*3);
+    assert.deepEqual(Array.from({length:6},(_,i)=>bytes.readUInt32LE(start+4*i)),[0,1,2,0,2,1]);
+    assert.equal(bytes.readUInt32LE(bytes.length-8),n-4);
+    // Reconstruct the shared edge from the local KWM1 and the float32 pose.
+    for (const j of [0,n-1]) {
+      const cm=Math.fround(row[5])+bytes.readFloatLE(16+j*56+4);
+      assert.ok(Math.abs(cm-100*position.getX(first+j))<.1,'Track seam drifted by 1 mm');
+    }
+    first+=n;
+  }
+  assert.equal(first,count);
+}
+
 async function fixture(exe) {
   const station=new T.Scene(),body=new T.Group();
   station.add(body,new T.HemisphereLight(0xffffff,0xaaaaaa,2.85),new T.DirectionalLight(0xffffff,1.17));
@@ -194,6 +245,16 @@ async function fixture(exe) {
     assert.equal(files.frame(edited).readUInt32LE(4),5);
     await files.pending;
     assert.equal(files.frame(worldFrame().secondary).readUInt32LE(4),6);
+    // Swapping in another detached canvas need not invalidate a texture
+    // version. The pending upload must never try reading the replacement.
+    tex.needsUpdate=true;
+    assert.ok(worldFrame().secondary.pending);
+    tex.image={...canvas,getContext(){assert.fail('read a replaced sign');}};
+    assert.equal(await globalThis.__koopScenes.drain([]),undefined);
+    assert.equal(worldFrame().secondary.rows.length,5);
+    tex.image=canvas;
+    await longTrack(game,30724);
+    await longTrack(game,240004);
   } finally {
     await files.close();
     assert.equal(files.bytes,0);
