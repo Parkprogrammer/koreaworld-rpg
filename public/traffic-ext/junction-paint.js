@@ -257,8 +257,9 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
   if(fitted?.length) {
     const seen=new Set(),covered=[];
     for(const arm of fitted) {
+      const phaseAt=arm.cut && ((x,z)=>surface(x,z,false,false,arm,false,true));
       if(!streetLines(hd,arm,detail,col,out,limit,
-        (x,z,along)=>surface(x,z,false,false,arm,false,along),avoid,bands,seen,p))continue;
+        (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen,p,phaseAt))continue;
       if(arm.replace)for(const [start,end] of arm.replace)covered.push({start,end});
       else covered.push(arm);
     }

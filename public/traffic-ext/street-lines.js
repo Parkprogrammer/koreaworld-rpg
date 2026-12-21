@@ -4,6 +4,9 @@
 import {simplifyStroke,paintStroke} from './guide-curves.js';
 const {abs,ceil,hypot,min,max}=Math;
 const yellow=[.70,.44,.03],blue=[.055,.28,.65];
+export const DIVIDER_MASK=4|8|16;
+export const FORECOURT_SPAN=24;
+export const BUS_DASH=3;
 
 function sameDivider([a,b,A,B],paths) {
   const x=(a+A)/2,z=(b+B)/2,dx=A-a,dz=B-b;
@@ -55,7 +58,8 @@ function cuts(x,z,dx,dz,length,boxes,yellow,bus) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,cut},detail,col,out,limit,surface,avoid,bands,seen,pos) {
+export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,cut,dividers:fit},detail,col,out,limit,surface,avoid,bands,seen,pos,phaseAt) {
+  if(cut && !phaseAt)return;
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
   // At the tip of a new turn pocket the yellow line has priority.
@@ -69,7 +73,7 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,
   // Consecutive survey sections can share a long level stretch. Check
   // every 65 cm with the same 9 mm height and 23 mm plan limits, but
   // keep up to eight 3 m rows together on those dense blocks.
-  const span=hd.undivided?.length>1 ? (hd.station?.continuation?24:12) : 6;
+  const span=hd.undivided?.length>1 ? (hd.station?.verge?.[3]?.west?FORECOURT_SPAN:12) : 6;
   let count=0;
   for(const path of paths) {
     const type=path[0],stripsAt=strips.length;
@@ -112,18 +116,26 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,
       const distance=(a,b)=>(a-x)*u+(b-z)*v;
       const [a,b]=abs(distance(path[1],path[2]))<.02?path.slice(1,3):path.slice(-2);
       if(abs(distance(a,b))>=.02)return;
-      const phase=surface(a,b,true);
+      const phase=phaseAt(a,b);
       if(!Number.isFinite(phase))return;
-      const shift=(a-x)*v>(b-z)*u?3-phase:phase;
+      const shift=(a-x)*v>(b-z)*u?BUS_DASH-phase:phase;
       for(let k=stripsAt;k<strips.length;k++)for(const q of strips[k].points)
         q.s=distance(q.x,q.z)+shift;
     }
+    // The next tile starts at dash phase zero. Fit a whole number of
+    // periods up to the seam, preserving the measured lateral path.
+    if(fit?.join && type===212 && s>8) {
+      const scale=8*Math.round(s/8)/s;
+      if(abs(scale-1)>.12)return;
+      for(let i=stripsAt;i<strips.length;i++)for(const p of strips[i].points)p.s*=scale;
+    }
   }
-  // Mark both lane clearance margins non-negative together. Suppress
-  // only the estimated centre and dividers. Keep the actual junction
-  // distance for lighting, wear and kerb paint.
+  // A fitted bus approach owns just the three repeating white divider
+  // slots. Keep its red surfacing, blue bus lines and yellow centreline.
+  // Other fits still replace the centre and dividers together.
+  const mask=fit?DIVIDER_MASK:(128<<8)|(64<<16);
   for(const [a,b] of replace||[[start,end]])for(let i=3*a;i<3*b;i+=3) {
-    if(!cut)col[i+2]|=(128<<8)|(64<<16);
+    if(!cut)col[i+2]|=mask;
     else {
       // A sloping cut across two bus carriageways has no common row.
       // Interpolate the signed clearance to the same transverse slice
@@ -132,6 +144,15 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,dashZ,
       if(d< -6)continue;
       const c=col[i+2]|0,s=max(c>>16,min(127,64+Math.round(d*8)));
       col[i+2]=(c&255)|(max(c>>8&255,128)<<8)|(s<<16);
+    }
+  }
+  // Where a measured 505 reaches the outside of the through arm,
+  // retire the estimated kerb stripe on that side only.
+  if(fit?.edge)for(let i=start;i<end;i+=5) {
+    const x=pos[3*(i+2)];
+    if(x>=fit.edge[0] && x<=fit.edge[1]) {
+      const c=col[3*i];
+      col[3*i]=c<0?c-.25*(128&~Math.floor(-4*c)):-c-32;
     }
   }
   // Drop only the former inside edge where the fitted strip now
