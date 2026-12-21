@@ -6,16 +6,18 @@ import { createHash } from 'node:crypto';
 import { readFileSync,lstatSync,realpathSync,mkdirSync } from 'node:fs';
 import { dirname,join,relative,sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectMaps,maps } from './region-reach.mjs';
 import { publish } from './protocol.mjs';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const hash=data=>createHash('sha256').update(data).digest('hex');
-const format=1;
+const format=2;
 const valid=file=>typeof file==='string' && !file.split('/').some(x=>!x || x==='.' || x==='..') &&
   /^(?:(?:tools\/pc|src|scripts\/lib|public)\/[A-Za-z0-9_./-]+|package(?:-lock)?\.json|world\.json)$/.test(file);
 const required=['package-lock.json','tools/pc/world/compile-region.mjs','tools/pc/world/region.mjs',
   'tools/pc/world/build-inputs.mjs','tools/pc/world/region-cache.mjs','tools/pc/layout.mjs',
-  'tools/pc/tile.mjs','world.json','public/chunks/manifest.json'];
+  'tools/pc/tile.mjs','world.json','public/chunks/manifest.json','tools/pc/world/region-reach.mjs',
+  'tools/pc/world/landmark-rows.mjs','src/districts.js','src/chunk-format.js'];
 
 export function regionCache(out,folder=root) {
   const cache=join(out,'..','pc-sync','regions.json');
@@ -28,7 +30,8 @@ export function regionCache(out,folder=root) {
     if (e.code!=='ENOENT' && !(e instanceof SyntaxError)) throw e;
   }
   const rows={},seen=new Map();
-  function fingerprint(inputs) {
+  let project;
+  function fingerprint(stem,inputs) {
     if (!Array.isArray(inputs) || !inputs.length || !inputs.every(valid)) return null;
     const paths=Array.from(new Set([...required,...inputs])).sort();
     const key=[format,process.versions.node,process.arch,process.platform];
@@ -40,7 +43,21 @@ export function regionCache(out,folder=root) {
           throw Error('Unexpected linked region input '+name);
         seen.set(name,stat?hash(readFileSync(file)):null);
       }
-      key.push([name,seen.get(name)]);
+    }
+    // Check every path before opening the shared indices. A partial
+    // recipe, alternate origin or unsupported map retains whole-file hashes.
+    let local;
+    if (maps.every(name=>paths.includes(name) && seen.get(name)) && seen.get('public/chunks/manifest.json')) {
+      if (project===undefined) {
+        const data=[...maps,'public/chunks/manifest.json'].map(name=>JSON.parse(readFileSync(join(base,name),'utf8')));
+        project=projectMaps(...data) ?? null;
+      }
+      local=project?.(stem);
+    }
+    key.push(stem);
+    for(const name of paths) {
+      const i=maps.indexOf(name);
+      key.push([name,i!==-1 && local?hash(JSON.stringify(local[i])):seen.get(name)]);
     }
     return hash(JSON.stringify(key));
   }
@@ -51,13 +68,13 @@ export function regionCache(out,folder=root) {
   return {
     current(stem,region) {
       const prev=previous[stem];
-      if (!prev?.key || fingerprint(prev.inputs)!==prev.key ||
+      if (!prev?.key || fingerprint(stem,prev.inputs)!==prev.key ||
           !check(region+'.kwr',prev.geometry)||!check(region+'.json',prev.layout)) return false;
       rows[stem]=prev;
       return true;
     },
     store(stem,inputs,{layout,geometry}) {
-      const key=fingerprint(inputs);
+      const key=fingerprint(stem,inputs);
       if (key) rows[stem]={key,inputs,layout,geometry};
     },
     finish() {
