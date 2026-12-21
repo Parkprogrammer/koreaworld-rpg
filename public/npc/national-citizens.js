@@ -5,7 +5,7 @@ import { sampleKoPersona } from './ko-personas.js';
 import { regionalize } from './regional-citizen.js';
 import { hashString } from './core.js';
 import { isRestDay } from '../lib/kr-holidays.js';
-import { varyDay, restWorks } from './work-day.js';
+import { varyDay, restWorks, planForDay } from './work-day.js';
 import { shortCommute, commuteK, modeCommute } from './commute-time.js';
 
 export function createDirectory({ areas, origin }, tables, { citizens }, routines, pool) {
@@ -50,8 +50,9 @@ export function createDirectory({ areas, origin }, tables, { citizens }, routine
   function spawn(n) {
     const u = n.uuid, nm = n.displayName;
     if (u.startsWith('national:')) {
-      const { lat, lon } = n.anchors.home;
-      return { u, nm, lat, lon, hd: 0, stn: n.region, h: n.plan.find(b => b[2] !== 'home_rest')?.[0] ?? 9, bi: 0, d: 0 };
+      // 고르는 사이 날짜가 바뀌어도 지금 일과의 첫 활동에서 시작한다.
+      const { lat, lon } = n.anchors.home, plan = planForDay(n, isRestDay());
+      return { u, nm, lat, lon, hd: 0, stn: n.region, h: plan.find(b => b[2] !== 'home_rest')?.[0] ?? 9, bi: 0, d: 0 };
     }
     const [a,b,i,d] = exits.get(u)[0], [lat,lon,hd,stn] = pool.exits[i];
     return { u, nm, lat, lon, hd, stn, h: (a+b)/2, d, bi: 0 };

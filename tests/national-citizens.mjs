@@ -68,6 +68,20 @@ assert.ok(ids.size >= 15000);
 assert.ok(homemakers > 0 && retired > 0);
 assert.equal(JSON.stringify(routines), templates, 'a local day must not change the shared templates');
 assert.equal(d.resolve('national:missing:invalid'), undefined);
+// 금요일에 열어 둔 명부에서 토요일에 고르면 취소된 산행 시간에 시작하지 않는다.
+{
+  const now = Date.now;
+  try {
+    Date.now = () => Date.UTC(2027, 0, 8, 1);
+    const area = d.regions.find(r => r.district === '과천시');
+    const person = d.list(area).find(n => n.planR.some(r => r[0] === 8.5 && r[2] === 'hike') &&
+      n.planR.find(r => r[2] !== 'home_rest' && r[2] !== 'hike')?.[0] === 15);
+    assert.ok(person);
+    Date.now = () => Date.UTC(2027, 0, 9, 1);
+    assert.equal(d.spawn(person).h, 15, 'first Saturday activity after the cancelled hike');
+    assert.equal(d.spawn(d.list(area).find(n => n.uuid === person.uuid)).h, 15);
+  } finally { Date.now = now; }
+}
 const busan = d.list(d.regions.find(r => r.sido === '부산'))[50];
 for (const q of [busan.displayName, String(busan.age), Math.floor(busan.age / 10) + '0대', busan.occupation, '부산', busan.hobbies_and_interests.split(',')[0]]) assert.ok(matches(busan,q));
 assert.ok(!matches(busan,'zzzzz'));
