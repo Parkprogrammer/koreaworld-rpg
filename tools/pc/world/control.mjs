@@ -18,9 +18,11 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
     } else if (key==='KeyG') play.suit();
     else play.keys.add(key);
   },play.look,time=>{heartbeat=time;});
+  let sent=-Infinity;
   const write=frame=>{
     play.outfits?.apply(frame);
     publish(output,layers.write(frame,++serial));
+    sent=last;
     return frame;
   };
   async function tick(now) {
@@ -36,14 +38,17 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
     if (elapsed>=500) {
       fraction=0;
       await receive(inputBytes,now,false);
-      return write(play.frame());
-    }
-    await receive(inputBytes,now);
+      heartbeat=-Infinity;
+    } else await receive(inputBytes,now);
     // The UE process can spend minutes loading its first map or waiting
     // in the background. Keep a still startup frame until receiving input.
     if (now-heartbeat>=500) {
       fraction=0;
-      return serial ? null : write(play.frame());
+      // UE suppresses input if its last frame is older than 500 ms.
+      // Renew the serial without ticking the world, trips or rewards.
+      if (now-sent<250) return null;
+      const initial=!serial, still=write(play.frame());
+      return initial ? still : null;
     }
     fraction+=elapsed*.06;
     const count=Math.floor(fraction+1e-9);
@@ -51,5 +56,10 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
     fraction-=count;
     return write(await play.step(count));
   }
-  return {session,tick,layers,get connected(){return last-heartbeat<500;},release:()=>receive(null,Infinity,false)};
+  function release() {
+    fraction=0;
+    heartbeat=-Infinity;
+    return receive(null,Infinity,false);
+  }
+  return {session,tick,layers,get connected(){return last-heartbeat<500;},release};
 }
