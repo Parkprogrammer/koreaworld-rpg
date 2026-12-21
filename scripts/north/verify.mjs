@@ -590,6 +590,7 @@ globalThis.createImageBitmap=async blob=>{
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
 let skiSigns=0,hotelSigns=0;
+let sinuijuSigns=0;
 let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0,hwasongSigns=0,gakSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
@@ -620,6 +621,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
       if(name==='north-masik-ski.js' && cell>0 && cell<=11 && painted)skiSigns++;
       if(name==='north-masikryong.js' && cell>=7 && cell<=15 && cell!==13 && painted)hotelSigns++;
+      if(name==='north-sinuiju-square.js' && cell>0 && cell<=15 && painted)sinuijuSigns++;
       if(name==='north-hwasonggak.js' && cell>0 && cell<=15 && painted)gakSigns++;
       if(name==='north-hwasong-homes.js' && cell>0 && cell<=15 && painted)hwasongSigns++;
       if(name==='north-yokjon-store.js' && cell>0 && cell<=15 && painted)yokjonSigns++;
@@ -643,6 +645,19 @@ const local = await loadNorth({ toXZ:xy, scene, land,
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
+// Landing may finish on the base model. Advance frames without priming
+// again so a missing or abandoned request still fails the near-mesh check.
+async function displayedDetail(p,spot) {
+  const end=performance.now()+8000;
+  const [far,near]=counts.get(p.key);
+  let obj=scene.getObjectByName(p.name);
+  while(far!==near && obj?.geometry.attributes.position.count===far && performance.now()<end){
+    await new Promise(resolve=>setTimeout(resolve,16));
+    local.update(spot,new Map(),collider);
+    obj=scene.getObjectByName(p.name);
+  }
+  return obj;
+}
 // A distant landing never requests the fine mesh. While that request is
 // pending, an approach must preserve the silhouette and collision boxes.
 // Turning away cancels just that detail, returning must still succeed.
@@ -670,13 +685,34 @@ const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   const pending=local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
   assert(held);
+  // A slow mesh must not trap the player on the loading screen. Keep
+  // that request alive until leaving its district.
+  let limit;
+  try {
+    const stalled=new Promise((_,reject)=>{
+      limit=setTimeout(()=>reject(Error('Landing blocked by optional detail')),8000);
+    });
+    await Promise.race([pending,stalled]);
+    assert(!cancelled);
+  } finally { clearTimeout(limit); }
+  local.update(p,new Map(),collider);
   assert.equal(scene.getObjectByName(p.name),low);
   assert.equal(boxes.length,baseline);
   await load(far);
   assert(cancelled);
   await pending;
+  // Return and let the second request finish late. A stationary player
+  // must see the detailed mesh without another teleport or download.
+  let deliver;
+  globalThis.fetch=(path,opts)=>path!==detail ? originalFetch(path,opts) :
+    new Promise(resolve=>{deliver=()=>resolve(originalFetch(path,opts));});
+  const waiting=await load(p);
+  assert.equal(waiting.geometry.attributes.position.count,counts.get(p.key)[0]);
+  assert.equal(boxes.length,baseline);
   globalThis.fetch=originalFetch;
-  const high=await load(p);
+  deliver();
+  const high=await displayedDetail(p,p);
+  assert.notEqual(high,waiting);
   assert.notEqual(high,low);
   assert.equal(high.geometry.attributes.position.count,counts.get(p.key)[1]);
   assert.equal(boxes.length,baseline);
@@ -1457,6 +1493,19 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
       }
     }
   }
+  if(p.key==='yanggakdo'){
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=11200 && near<=168000,'Island hotel mesh budget');
+    assert.ok(p.walks.length>=67);
+    // Entrance, tea lounge, business booths, lift lobby and the upper gallery.
+    const hall=(x,z,y=.123)=>[7.28+(x-z)*Math.SQRT1_2,51.31+(x+z)*Math.SQRT1_2,y];
+    const walk=(...v)=>crossSite(p,nearby,v.map(q=>hall(...q)));
+    await walk([0,13.71],[0,2.225],[0,-6.871],[0,-16.111]);
+    await walk([0,-9.871],[-15.333,-9.871],[-15.333,-11.538]);
+    await walk([0,-6.77],[11.531,-6.77],[11.066,-14.834],[13.272,-14.834]);
+    await walk([0,-9.51],[4.84,-9.51],[4.84,-7.476],[10.841,-7.476],[10.841,-9.635],[18.853,-9.635]);
+    await walk([0,-2.647],[-24.061,-2.647],[-24.061,-14.84,5.037],[-24.061,-16,5.037],[-7.611,-16,5.037]);
+  }
   if(p.walks)await checkPromenades(p,nearby,x,z,lanes);
   if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');
   await checkApproach(p,x,z,y,yaw,pitch);
@@ -1466,7 +1515,7 @@ for(const p of heritage) {
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
-  const obj=scene.getObjectByName(p.name);
+  const obj=await displayedDetail(p,{x,z});
   assert.ok(obj?.geometry.boundingSphere.radius>1,p.key);
   assert.equal(obj.parent.name,'KP '+p.pack);
   assert.equal(obj.geometry.attributes.position.count,counts.get(p.key)[1],'Missing near detail '+p.key);
@@ -2109,6 +2158,60 @@ for(const p of heritage) {
     }
   }
 
+  if(p.pack==='sinuiju-square'){
+    assert.equal(p.finish,'sinuijuSquare');
+    assert.ok(sinuijuSigns>=30);
+    const [far,near]=counts.get(p.key);
+    const [farLimit,nearLimit,walks,roofs]={
+      sinuijuMuseum:[5000,82500,108,[[-3.55,37.3,15.94],[10.817,.15,14.43],[10.817,-40,14.43]]],
+      sinuijuInn:[5200,86000,45,[[7.62,6.513,18.56],[-18.06,-15.628,18.56],[7.62,16.03,4.715]]],
+      sinuijuReading:[2400,68500,71,[[0,.14,13.685],[0,11.319,4.834]]],
+      sinuijuSquare:[5000,52500,86,[]]
+    }[p.key];
+    assert.ok(far<=farLimit&&near<=nearLimit,'Sinuiju mesh budget '+p.key);
+    assert.ok(p.estimated&&p.walks.length>=walks);
+    for(const [u,v,h]of roofs){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Sinuiju landing '+[p.key,u,v,h]);
+    }
+    if(p.key==='sinuijuMuseum'){
+      await crossSite(p,nearby,[[-3.55,47,0],[-3.55,36.436,1.05],[-3.55,11.732,1.05],
+        [10.817,11.732,1.05],[10.817,-27.232,1.05]]);
+      // Both open courtyards are accessible at grade, not capped by a single roof.
+      for(const x of [-3.782,23.09]){
+        await crossSite(p,nearby,[[10.817,-10.976,1.05],[x,-10.976,1.05],[x,-27.232,1.05]]);
+        const [u,v]=world(p,x,-17.4);
+        assert.ok(!(nearby.roofAt(u,v,Infinity)>p.y+2),'Covered courtyard '+x);
+      }
+    }else if(p.key==='sinuijuInn'){
+      await crossSite(p,nearby,[[7.62,20.471,0],[7.62,6.071,.6]]);
+      for(const x of [-1.139,17.687]){
+        await crossSite(p,nearby,[[7.62,8.601,.6],[x,8.601,.6],[x,1.741,.6]]);
+      }
+    }else if(p.key==='sinuijuReading'){
+      await crossSite(p,nearby,[[0,16,0],[0,.198,.6]]);
+      await crossSite(p,nearby,[[0,2.834,.6],[-8.522,2.834,.6],[-8.522,.032,.6],[-12.825,.032,.6],[-12.825,-4.919,.6]]);
+      await crossSite(p,nearby,[[0,2.834,.6],[8.182,2.834,.6],[8.182,.083,.6],[22.831,.083,.6]]);
+    }else{
+      for(const s of [-1,1]){
+        await crossSite(p,nearby,[[0,20.75,0],[0,13.574,.9],[9.102*s,13.574,.9],[9.102*s,-2.421,0]]);
+        await crossSite(p,nearby,[[16.56*s,8.912,0],[9.102*s,8.912,.9]]);
+      }
+    }
+  }
+  if(p.key==='sinuiju'){
+    assert.equal(p.finish,'culture');
+    assert.ok(p.walks.length>=99);
+    assert.ok(counts.get(p.key)[1]<=120000);
+    for(const [a,b,h] of [[.815,2.706,24.159],[-2.135,16.212,7.94],[8,-14.696,13.452],[17,-47.441,12.04],[4,-69.61,10.05]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-h)<.1,'Station roof '+[a,b,h,nearby.roofAt(u,v,Infinity)-p.y]);
+    }
+    await crossSite(p,nearby,[[.815,25,.122],[.815,14.875,.982],[.815,3.493,.982],[.815,-4.8,.982],[.815,-12.683,.62]]);
+    await crossSite(p,nearby,[[-5.82,5.859,.982],[.815,5.859,.982],[6.782,5.859,.982]]);
+    await crossSite(p,nearby,[[-17.571,-38.333,.721],[-4.112,-38.333,.721],[-4.112,-40.827,.721],[-1.182,-40.827,.721],[-1.182,-38.333,.721],[10.565,-38.333,.721]]);
+    await crossSite(p,nearby,[[-23.811,-12.683,.62],[.815,-12.683,.62],[23.811,-12.683,.62]]);
+  }
   if(p.key==='hwasonggak'){
     assert.equal(p.finish,'hwasonggak');
     assert.ok(gakSigns>=30);
