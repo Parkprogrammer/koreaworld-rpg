@@ -75,7 +75,7 @@ export const onCrossing=(p,x,z)=>(p.p ? onBar(p.p,x,z) || onBar(p.q,x,z) : onBar
 
 // Find room to wait well behind each kerb, then sample the whole route.
 // Keep the two ends on the ground. Never join a deck to the road below.
-function landing(bar,dir,sidewalk,floorOk) {
+function landing(bar,dir,sidewalk,floorOk,offset) {
   const {x,z,ux,uz,w}=bar;
   // The crossing axis can meet a corner cut out of a sidewalk. Move
   // inside the marked width, never onto the stop line beside it.
@@ -86,7 +86,7 @@ function landing(bar,dir,sidewalk,floorOk) {
   const at=(t,side)=>[x+dir*t*ux-side*uz,z+dir*t*uz+side*ux];
   // the run-on must be paved all the way (pad or pavement), never bare road
   const paved=(t,side)=>{ for (let k=w; k<t; k+=.2) if (sidewalk(...at(k,side),2)<=-1e8) return false; return true; };
-  for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of [0,reach,-reach]) {
+  for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of offset==null ? [0,reach,-reach] : [offset]) {
     for (const t of T) {
       const [px,pz]=at(t,side);
       if (sidewalk(px,pz)<=-1e8 || t>w+.5 && !paved(t,side)) continue;
@@ -174,15 +174,33 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     const l=nearest(a)?.[0], r=nearest(b)?.[0];
     if (l?.[2]<=1.5 && r?.[2]<=1.5) add(l,r,a,b,{...p,site});
   }
-  function connect(p) {
+  function* connect(p) {
     if (p.w<2.5 || p.w>16.5 || p.depth<.85) return;
     const a=landing(p,-1,sidewalk,floorOk), b=a && landing(p,1,sidewalk,floorOk);
     if (!b) {
       for(const site of approaches) if(abs(site.x-p.x)<.02 && abs(site.z-p.z)<.02) kerbLip(p,site);
       return;
     }
-    // a landing past the paint's end (curved corner kerb) walks on over the
-    // pad's run-on, so the crossing reaches that far
+    if (!coll?.crossingPaved || coll.crossingPaved(a,b)) return route(p,a,b);
+    // A clipped pad can stop short at just one end. Work outwards to
+    // the usable edges, keeping shoulder room within the same paint.
+    const reach=min(2.4,p.depth-.57), steps=ceil(reach/.25);
+    for (const sign of [-1,1]) {
+      let left=a, right=b;
+      for (let i=1;i<=steps;i++) {
+        yield;
+        const side=sign*i*reach/steps;
+        const l=landing(p,-1,sidewalk,floorOk,side), r=landing(p,1,sidewalk,floorOk,side);
+        if (tryLine(l,r) || tryLine(l,right) || tryLine(left,r)) return;
+        left=l; right=r;
+      }
+    }
+    function tryLine(l,r) {
+      return l && r && coll.crossingPaved(l,r) && route(p,l,r);
+    }
+  }
+  function route(p,a,b) {
+    // A curved corner can put the kerb beyond the end of the first pad.
     const reachW=max(...[a,b].map(q=>abs((q[0]-p.x)*p.ux+(q[1]-p.z)*p.uz)-.6));
     if (reachW>p.w) p={...p,ext:reachW};
     if (hypot(a[0]-b[0],a[1]-b[1])>34 || !clear(a,b,p)) return;
@@ -191,6 +209,7 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     add(l[0],r[0],a,b,p);
     if (l[1]) add(l[1],r[0],a,b,p);
     if (r[1]) add(l[0],r[1],a,b,p);
+    return true;
   }
   // If this kerb already lies on the last straight section of the
   // pavement, don't walk past it and turn around to reach it again.
@@ -234,9 +253,9 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
   }
   for (const n of nets) for (const p of n.bars || []) {
     yield;
-    connect(p);
+    yield* connect(p);
     const paired=index.join(p);
-    if (paired) { yield; connect(paired); }
+    if (paired) { yield; yield* connect(paired); }
   }
 }
 

@@ -65,6 +65,50 @@ assert.equal(c.kindAt(x,z), 0);
   c.setRoad(tile,null);
 }
 
+// At a kerb, two end samples and a centre sample are not enough. A
+// diagonal can touch the arrows, or cross a clipped seam a few cm wide.
+{
+  const col = new ChunkCollider(), a = [95,110,2], b = [121,110,2];
+  const surface = (gap = 0, bridge = 0) => {
+    const pos = [], norm = [], idx = [], detail = [], uv = [];
+    function strip(lo,hi,kind,y) {
+      const i = detail.length;
+      for (const [x,z] of [[lo,108],[hi,108],[hi,116],[lo,116]]) {
+        pos.push(x,y,z); norm.push(0,1,0);
+        detail.push(kind); uv.push(x-108,z-108);
+      }
+      idx.push(i,i+1,i+2,i,i+2,i+3);
+    }
+    strip(94,98,1,2);
+    strip(98,113.125,2,1.9);
+    strip(113.125+gap,120,2,1.9);
+    strip(120,123,1,2);
+    if (bridge) strip(112,115,1,bridge);
+    return {pos,norm,idx,detail,uv};
+  };
+  const check = expected => {
+    assert.equal(col.crossingPaved(a,b),expected);
+    assert.equal(col.crossingPaved(b,a),expected);
+  };
+  col.setRoad(tile,surface());
+  check(true);
+  assert.ok(col.crossingPaved([95,109,2],[121,111,2]));
+  assert.ok(!col.crossingPaved([95,109,2],[121,112,2]),'paint on the far side is a stop bar');
+  assert.ok(!col.crossingPaved([95,113,2],[121,113,2]));
+  col.setRoad(tile,surface(.015));
+  check(false);
+  col.setRoad(tile,surface(.015,8));
+  check(false);
+  col.setRoad(tile,surface(.015,2));
+  check(true);
+  const unmarked = surface();
+  delete unmarked.uv;
+  col.setRoad(tile,unmarked);
+  check(false);
+  col.setRoad(tile,null);
+  check(false);
+}
+
 // A remote ramp comes and goes while the observer is stationary.
 c.setRoad(tile,region(x,z,[[2,1]]));
 assert.equal(c.sidewalkAt(x,z),2);

@@ -321,12 +321,12 @@ const diagonal = {
 assert.equal(pedestrianLink(diagonal,()=>-Infinity,()=>0,0,0,14,0,14,true,x=>x<12),0);
 assert.equal(pedestrianLink(diagonal,x=>x===2?5:-Infinity,()=>0,0,0,14,0,14,true,()=>true),0);
 assert.equal(pedestrianLink(diagonal,()=>-Infinity,x=>x===2?3:0,0,0,14,0,14,true,()=>true),0);
-function routeAcross({roof=()=>-Infinity,cover=()=>0,raise=()=>0,hole=()=>false}={}) {
+function routeAcross({roof=()=>-Infinity,cover=()=>0,raise=()=>0,hole=()=>false,coll}={}) {
   const all = [-12.8,12.8].map(x=>({p:[x,4,x,22],y0:.18,y1:.18,c:2}));
   const edges = new Map(all.map(c=>[c,{n0:[],n1:[]}]));
   const candidates = new Map(all.map((c,i)=>[key(c.p[0],4),[i]]));
   const sw = (x,z,k=1) => hole(x,z) ? -Infinity : Math.abs(x)>=12 ? .18+raise(x) : k===2 ? .02 : -Infinity;
-  exhaust(zebraLinks(nets,all,candidates,key,edges,sw,roof,()=>0,cover,marks));
+  exhaust(zebraLinks(nets,all,candidates,key,edges,sw,roof,()=>0,cover,marks,coll));
   return [...edges.values()].flatMap(e=>e.n0);
 }
 const linked = routeAcross();
@@ -346,6 +346,15 @@ assert.equal(routeAcross({cover:x=>Math.abs(x)<1?3:0}).length,0);
 assert.equal(routeAcross({roof:(x,z)=>z>1&&z<3?4:-Infinity}).length,0);
 assert.equal(routeAcross({hole:x=>Math.abs(x)<.2}).length,0);
 assert.equal(routeAcross({hole:x=>x>12.02 && x<12.08}).length,0);
+
+// Clipping can leave a sound route just to one side. The replacement
+// must still pass the ordinary roof, height and kerb checks.
+const clipped={crossingPaved:(a,b)=>a[1]>.35 && b[1]>.35};
+const around=routeAcross({coll:clipped});
+assert.equal(around.length,2);
+for (const q of around) assert.ok(q[3][1]>.35 && q[3][3]>.35);
+assert.equal(routeAcross({coll:clipped,roof:(x,z)=>Math.abs(x)<1 && z>.3 ? 4 : -Infinity}).length,0);
+assert.equal(routeAcross({coll:{crossingPaved:()=>false}}).length,0);
 
 // Both pieces of a cut pavement already have a crossing link to the
 // other side. They share a landing, even if only one end won the search.
