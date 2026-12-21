@@ -59,10 +59,44 @@ export function gangnamStrokes(root,compact) {
   return [approach(north,326,325,324,-91),approach(south,531,532,546,94)];
 }
 
+// On a paired bus ribbon fitBus scales UVs to the A2 lane, then
+// interpolates towards the fixed kerb. The shader pitch is in those
+// coordinates. Read it from the same road triangles when baking the
+// transition, before the mesh is discarded. Only flat bands are valid.
+export function busCoordinate({detail,col},{face:{a,b,c},uv}) {
+  const code=i=>Math.floor(-4*col[3*i])>>9;
+  const median=code(a)-256;
+  assert.ok(median>0 && code(a)===code(b) && code(b)===code(c));
+  const band=Math.floor((median-1)/9),gap=3+(median-1)%9;
+  assert.ok(gap<=8 && detail[a]===detail[b] && detail[b]===detail[c]);
+  const half=.05*(gap===8?9:gap);
+  const extra=.5*(band-13+Math.max(0,band-20));
+  const hw=.1*Math.floor(detail[a]/16);
+  return abs(5*uv.x+hw+extra-.5-half)-half;
+}
+
+export async function busProjection(hd) {
+  const {roadWorker}=await import('./seoul-road-worker.mjs');
+  const {BufferGeometry,BufferAttribute,Mesh,Raycaster,Vector3}=await import('three');
+  const build=await roadWorker({observePavement(){}});
+  const {road}=await build(8,15,true,structuredClone(hd));
+  const geometry=new BufferGeometry();
+  geometry.setAttribute('position',new BufferAttribute(road.pos,3));
+  geometry.setAttribute('uv',new BufferAttribute(road.uv,2));
+  geometry.setIndex(new BufferAttribute(road.idx,1));
+  const mesh=new Mesh(geometry);
+  return (x,z)=>{
+    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
+    const floor=ray.intersectObject(mesh).find(h=>road.detail[h.face.a]>=10);
+    assert.ok(floor,'No pavement at the Gangnam handoff');
+    return busCoordinate(road,floor);
+  };
+}
+
 // Match the ordinary bus median and its 3.15 m shader pitch once,
 // at an oblique cut outside the island. The last 18 m of the dashed
 // lanes are an estimated transition. Never move a solid stop approach.
-export function joinApproach([[x,z,u,v,reach],...rows],axes) {
+export function joinApproach([[x,z,u,v,reach],...rows],axes,project) {
   const along=([a,b])=>(a-x)*u+(b-z)*v;
   const side=([a,b])=>(a-x)*v-(b-z)*u;
   const sample=(a,b,s)=>{
@@ -88,8 +122,17 @@ export function joinApproach([[x,z,u,v,reach],...rows],axes) {
     const i=line.findIndex(p=>direction*(along(p)-begin)>=0);
     assert.ok(i>0 && direction*(along(line.at(-1))-reach)>0,'B2 must straddle the join');
     const start=sample(line[i-1],line[i],begin);
-    const offset=sign(slot)*(half+3.15*(abs(slot)-1));
+    const lane=3.15*(abs(slot)-1);
+    let offset=sign(slot)*(half+lane);
+    if(lane) {
+      // Only the estimated outer join can move. The 501 pair stays
+      // on the surveyed median and the stop ends stay at their B2 nodes.
+      const delta=lane-project(A+offset*v,B-offset*u);
+      assert.ok(abs(delta)<.4,'Gangnam bus projection changed');
+      offset+=sign(slot)*delta;
+    }
     const end=[cm(A+offset*v),cm(B-offset*u)];
+    assert.ok(abs(lane-project(...end))<.035,'Lane misses the shader boundary');
     assert.ok(abs(side(start)-side(end))<1.7,'Lane order changed at the join');
     const kept=line.slice(0,i);
     if(abs(along(kept.at(-1))-begin)<.1)kept.pop();

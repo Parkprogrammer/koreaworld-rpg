@@ -751,7 +751,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
     if (detail===2 || stop) {
-      if(hd.station?.turnBay)stripes.compactPaintEdges?.(out,d.length,start,startI);
+      // An older road-paint worker also passes through the raw turnBay
+      // record. Only the fitted footway needs the extra compaction.
+      if(hd.station?.verge?.[4])stripes.compactPaintEdges?.(out,d.length,start,startI);
       const bar=stop ? null : {x,z,ux,uz};
       if(!stop) {
         // Float32 world positions in Jeju can be 3 cm apart. Use these
