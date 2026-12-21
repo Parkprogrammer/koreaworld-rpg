@@ -96,7 +96,7 @@ function products(folder,name) {
 // Explicit release sync still checks every source and archive in full.
 export function liveArt(folder=root) {
   const inputs=['world.json','package-lock.json','public/models','public/chunks/bake_5_-8.json',
-    'public/data/landmarks-meta.json','public/data/world-static.json','src/fleet','src/suit.js',
+    'public/data/landmarks-meta.json','public/data/world-static.json','src/landmarks/glow.js','src/fleet','src/suit.js',
     'public/npc/gait.js',...districtInputs(folder),...transportInputs,'tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
   return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,canPaint(),
     record(folder,inputs,new Map(),liveTools)])).digest('hex');

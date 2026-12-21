@@ -56,6 +56,7 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 
 - For live scenery, opt in through the private [PC layer protocol](docs/PC-LAYERS.md#english). Read the original activity, materials, and motion together. Limit collection to the intended geometry. Verify distance, complete groups, retirement, and old clients with `npm run test:pc-activities`. Keep gameplay decisions in the shared game.
 - For northern buildings, use the original district selector, artwork and clock. Keep new art dependencies visible to `liveArt`. Check the sign and reflective ranges with `npm run test:pc-districts` and `npm run test:pc-district-paint`. Never copy a paint script into the engine.
+- For landmark GLBs, keep material decisions in `src/landmarks/glow.js` and each place's lighting in the existing landmark data. Exercise `npm run test:pc-district-paint -- --protocol` and `node tests/pc-reuse.mjs`. An art change during the cook must invalidate the result before launch.
 - Keep [PC region inputs](docs/PC-WORLD.md#roads-and-the-seoul-boundary) aligned with the game's actual loaders. Add worker fields to the shared `chunkInit` or `chunkTask` in `src/streamer.js` and run `node tests/pc-chunk-inputs.mjs`. When a loader, web road attribute or building pack changes, check original neighbours and source tracking. Use the relevant `test:pc-streets`, `test:pc-borders` or `test:pc-districts` fixture. Compare both sides of a boundary. Reserve exhaustive sweeps for manual verification.
 
 ## 2. Honest claims
@@ -186,6 +187,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 - 거리 장면은 [PC 레이어](docs/PC-LAYERS.md)에서 요청한 기능만 켠다. 원본의 활동, 재질과 동작을 함께 읽고 필요한 모델만 가져온다. `npm run test:pc-activities`로 거리, 부품 누락, 해제와 구형 연결을 확인한다. 게임 판정은 공통 시스템에서 한다.
 - 북부 건물은 게임의 구역 선택, 작화와 시계를 사용한다. 새 미술 자료의 의존성을 `liveArt`에서 추적한다. 간판과 반사면 범위를 `npm run test:pc-districts`와 `npm run test:pc-district-paint`로 검사한다. 엔진 안에 작화 스크립트를 복사하지 않는다.
+- 랜드마크 GLB의 발광 재질은 `src/landmarks/glow.js`에서 판단하고, 장소별 밝기는 기존 랜드마크 자료에서 관리한다. `npm run test:pc-district-paint -- --protocol`과 `node tests/pc-reuse.mjs`로 검사한다. 굽는 도중 원본이 바뀌면 해당 결과로 게임을 열지 않는다.
 - [PC 지역 입력](docs/PC-WORLD.md#도로와-서울-외곽의-건물)은 실제 게임 로더에 맞춘다. 워커 입력을 늘릴 때는 `src/streamer.js`의 공용 `chunkInit` 또는 `chunkTask`에 추가하고 `node tests/pc-chunk-inputs.mjs`를 돌린다. 웹의 지도 로더, 도로 속성, 건물 자료가 달라지면 이웃 원본과 입력 추적도 확인한다. 관련된 `test:pc-streets`, `test:pc-borders`, `test:pc-districts` 사례를 고르고 경계 양쪽을 비교한다. 전수 검사는 수동으로 진행한다.
 
 ## 2. 정직한 주장

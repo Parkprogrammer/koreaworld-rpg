@@ -109,6 +109,12 @@ try {
   const local=liveArt(folder);
   put('public/props-ext/trains.js','new engine');
   assert.notEqual(liveArt(folder),local);
+  const glazing=liveArt(folder);
+  put('src/landmarks/glow.js','export const warmGlow=0xffd28a;');
+  assert.notEqual(liveArt(folder),glazing);
+  const lights=liveArt(folder);
+  put('src/landmarks/glow.js','export const warmGlow=0xffde87;');
+  assert.notEqual(liveArt(folder),lights);
   // A provider can re-export a helper outside app-ext. Only code in its
   // import graph is a cook input. Check replacement, removal and escape.
   const atlas='public/north/atlas.bin',provider='public/app-ext/north-frontier.js';
