@@ -222,6 +222,8 @@ const owners = [
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^(?:scripts\/(?:gen-(?:yeouido-towers|brighten-yeouido)|lib\/(?:anchor-one|brighten-(?:panels|square|tower)|yeouido-(?:grade|facades|post)|teheran-office|highrise-site))\.mjs|public\/models\/heroes\/(?:yeouido-post-tower|anchor-one|brighten-10[123])\.glb)$/, ['yeouido-towers']],
+  [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-(?:9|10)_9|height_-5_4)\.bin)$/, ['yeouido-towers']],
   [/^(?:scripts\/(?:gen-(?:konkuk-station|classic-500|lotte-star-city)|lib\/(?:classic-(?:500|skin)|lotte-star-city|star-city-(?:name|skin|frontage)))\.mjs|public\/models\/heroes\/(?:the-classic-500|starcity-youngzone|lotte-star-city)\.glb)$/, ['konkuk-station', 'konkuk-complex']],
   [/^scripts\/lib\/highrise-site\.mjs$/, ['konkuk-station', 'konkuk-complex', 'teheran-towers']],
   [/^(?:src\/landmarks\/index\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['konkuk-complex']],

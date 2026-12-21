@@ -1081,7 +1081,8 @@ function buildLandmarkFootprints(lm, gy) {
       // The optional lower edge, like the top, is relative to the landmark.
       if (low != null) fp.low = gy + low;
       // Wings of one complex can have separate entrances and roofs.
-      if (lm.roofLift) fp.roofLift = Array.isArray(lm.roofLift) ? lm.roofLift[c.lift ?? 0] : lm.roofLift;
+      // Ground furniture can belong to the model without calling its lift.
+      if (lm.roofLift && c.lift !== false) fp.roofLift = Array.isArray(lm.roofLift) ? lm.roofLift[c.lift ?? 0] : lm.roofLift;
       // A mono-pitch roof falls away from the first edge of the rotated
       // polygon. Share the worker roof profile used by push and roofAt.
       if (c.fall) fp.ridge = [...fp.pts.subarray(0, 4), ...c.fall, 0];
