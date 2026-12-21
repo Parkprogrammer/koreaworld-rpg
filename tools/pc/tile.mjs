@@ -4,14 +4,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, haloRoadSegs, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
-import { getWorkerBridges } from '../../src/han-geo.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
 import { setHanRiverData } from '../../src/hanriver.js';
-import { ROOF_PALETTE, TERRAIN_TILE_SIZE, decodeTerrainOverview } from '../../src/chunk-format.js';
-import { WORKER_TABLES } from '../../src/worker-tables.js';
-import { loadWorkerData } from '../../src/worker-init-data.js';
-import { decodeEraTable } from '../../src/building-era.js';
+import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
+import { localWorker } from './world/local-worker.mjs';
 import { shoreChannels } from './surface.mjs';
 import { crossingMarks } from './world/markings.mjs';
 import { bankArt } from './banks.mjs';
@@ -83,40 +80,9 @@ function add(name, group, part, shore = null) {
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
 }
 
-// Use the real geometry worker in this isolated CLI process.
-let reply;
-const worker = new URL('../../src/chunk-worker.js', import.meta.url);
-globalThis.self = { postMessage: m => { reply = m; }, location: { href: worker.href } };
-globalThis.postMessage = self.postMessage;
-await import(worker.href);
-async function send(data, expected) {
-  reply = null;
-  await self.onmessage({ data });
-  if (reply?.type !== expected) throw Error(reply?.message || 'worker did not return ' + expected);
-  return reply;
-}
-// Preserve the exclusions for landmark courtyards, the local facade palette,
-// community buildings and decoded bridge/stair data from the game's loader.
-const prev = globalThis.fetch;
-let props;
-try {
-  globalThis.fetch = async name => {
-    if (!/^data\/[a-zA-Z0-9_-]+\.(json|bin)$/.test(name) || !existsSync(new URL(name,root)))
-      return new Response(null,{ status:404 });
-    return new Response(read(name));
-  };
-  props = await loadWorkerData(name => name);
-} finally {
-  globalThis.fetch = prev;
-}
-const era = 'data/bldg-era.bin';
-const bldgEra = existsSync(new URL(era,root)) ? decodeEraTable(read(era)) : null;
-if (!props.treeClear.length || !props.structs) throw Error('Incomplete city reference data');
-await send({ type: 'init', grid: manifest.grid, overview: decodeTerrainOverview(read(manifest.terrain.overview)),
-  hanBridges: getWorkerBridges(), roofPalette: ROOF_PALETTE, tables: props.tables ?? WORKER_TABLES,
-  haloRoads: haloRoadSegs(manifest.mapRoads), structs: props.structs, treeClear: props.treeClear,
-  bldgColors: props.bldgColors, bldgEra,
-  sm: new URL('structs/road-structs.js', root).href }, 'ready');
+const send = await localWorker(manifest);
+const lighting = national ? (await import('./world/lamps.mjs')).roadLighting(
+  manifest,region,tx,tz,await region.ground(tx,tz)) : null;
 // Keep the surrounding mid-LOD ring optional and in the same local coordinate frame.
 for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz++) {
   const adjacent = cx !== tx || cz !== tz;
@@ -153,6 +119,7 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
       ...geometry }, 'built');
     region?.clearTrees(chunk);
+    if (!adjacent) lighting?.include(key,chunk);
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);
     if (context) continue;
     if (central && chunk.road) bankRoads.push(chunk.road);
@@ -177,7 +144,7 @@ const bytes = await new NodeIO().writeBinary(doc);
 if (national && parentPort) {
   const { packageRegion } = await import('./world/region.mjs');
   const packed = await packageRegion(bytes, meta);
-  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe() }, [packed.buffer]);
+  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe(), lighting:lighting.finish() }, [packed.buffer]);
 } else {
   const out = new URL('../../out/pc/tiles/', import.meta.url);
   mkdirSync(out, { recursive: true });

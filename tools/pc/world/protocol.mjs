@@ -6,7 +6,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 
 const modes = ['walk', 'drive', 'fly'];
 const skies = ['clear', 'haze', 'rain', 'snow', 'wind'];
-export const frameSize = 192;
+export const frameSize = 224, actorSize = 84;
 const vehicle = name => typeof name === 'string' && /^[a-z0-9_-]{1,31}$/i.test(name) ? name : '';
 const unit = a => Math.min(1, Math.max(0, a ?? 0));
 const dir = ({ x,y,z }) => [-z,x,y];
@@ -35,8 +35,8 @@ export function encodeFrame(frame, session, serial) {
   const room = frame.room;
   if (!!room !== !!player.inside || room && (!room.serial || !Array.isArray(room.lights) ||
       !(room.ambient >= 0 && room.ambient <= 1))) throw Error('Invalid room state');
-  const out = Buffer.alloc(frameSize + actors.length*64 + (room ? 16 + 32*room.lights.length : 0));
-  out.write('KWF2');
+  const out = Buffer.alloc(frameSize + actors.length*actorSize + (room ? 16 + 32*room.lights.length : 0));
+  out.write('KWF4');
   const u = (at,v) => {
     if (!Number.isSafeInteger(v)) throw Error('Invalid integer');
     out.writeUInt32LE(v, at);
@@ -71,17 +71,42 @@ export function encodeFrame(frame, session, serial) {
   const [x,y,z] = sky.wind ?? [0,0,0];
   f(160,(player.pitch ?? 0)*-toDegrees,(player.roll ?? 0)*toDegrees,
     sky.moonAltitude ?? -90,sky.moonAzimuth ?? 0,unit(sky.moonFraction),-z,x,y);
+  const rig = player.rig;
+  if (rig) {
+    if (player.mode !== 'drive' || !(Math.abs(rig.steer) <= 1.6 && Math.abs(rig.spin) <= 3.142 &&
+        rig.brake >= 0 && rig.brake <= 1)) throw Error('Invalid driver wheel pose');
+    f(192,rig.steer,rig.spin,rig.brake);
+    u(204,1);
+  }
+  const thrust = player.thrust ?? 0;
+  if (!(Number.isFinite(thrust) && thrust >= 0 && thrust <= 1) ||
+      (thrust !== 0 && player.mode !== 'fly')) throw Error('Invalid flight thrust');
+  f(208,thrust);
+  const scale=player.scale??1;
+  if (!(scale>=.7 && scale<=1.45) || (scale!==1 && player.mode!=='walk'))
+    throw Error('Invalid resident height');
+  f(212,scale);
+  const outfit=player.outfit??0, stride=player.stride??0;
+  if (!Number.isInteger(outfit) || outfit<0 || outfit>0xffffffff || (outfit && player.mode!=='walk') ||
+      !Number.isFinite(stride) || stride<0 || stride>1 || (stride && player.mode!=='walk'))
+    throw Error('Invalid outfit or stride');
+  u(216,outfit);
+  f(220,stride);
   const ids = new Set();
   let at = frameSize;
-  for (const [id,type,model,x,y,z,yaw,speed,scale] of actors) {
+  for (const [id,type,model,x,y,z,yaw,speed,scale,pitch=0,roll=0,spin=0,steer=0,signal=0] of actors) {
     if (!id || ids.has(id) || !['citizen','traffic'].includes(type) ||
-        ![x,y,z,yaw].every(Number.isFinite) || !((scale ?? 1) > 0)) throw Error('Invalid actor');
+        ![x,y,z,yaw].every(Number.isFinite) || !((scale ?? 1) > 0) ||
+        !(Math.abs(spin) <= 6.284 && Math.abs(steer) <= 1.6 && signal >= 0 && signal <= 31))
+      throw Error('Invalid actor '+JSON.stringify({type,id,duplicate:ids.has(id),scale,spin,steer,signal}));
     ids.add(id);
     u(at,id);
     u(at+4,type === 'citizen' ? 1 : 2);
     f(at+8,...toUE(x,y,z),yaw*toDegrees,speed ?? 0,scale ?? 1);
     out.write(vehicle(model),at+32,'ascii');
-    at += 64;
+    f(at+64,pitch*-toDegrees,roll*toDegrees,spin,steer);
+    u(at+80,signal);
+    at += actorSize;
   }
   if (room) {
     u(at,room.serial);
@@ -99,7 +124,7 @@ export function encodeFrame(frame, session, serial) {
 
 // Input is a mask of movement keys for the isolated game window. Only a
 // currently active session can drive it. A frozen or closed view releases keys.
-export function inputState(session, emit, look = () => {}) {
+export function inputState(session, emit, look = () => {}, heartbeat = () => {}) {
   let last = 0, held = 0, time = -Infinity;
   let prevX = 0, prevY = 0;
   async function set(mask) {
@@ -114,6 +139,7 @@ export function inputState(session, emit, look = () => {}) {
         bytes.readUInt32LE(12) < (1 << keys.length)) {
       last = bytes.readUInt32LE(8);
       time = now;
+      heartbeat(now);
       await set(allowed ? bytes.readUInt32LE(12) : 0);
       // Cumulative pixel counts tolerate overwritten files. Signed subtraction
       // also handles rollover when looking around continuously.

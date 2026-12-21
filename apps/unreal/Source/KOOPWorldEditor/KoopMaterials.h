@@ -112,7 +112,12 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         Input(E, TEXT("SnowCover"), Snow);
         return E;
     };
-    if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
+    if (Style == TEXT("portrait1"))
+    {
+        Data->BaseColor.Connect(0, Base);
+        Data->Roughness.Connect(4, Base);
+    }
+    else if (Style == TEXT("wall") || Style == TEXT("shop") || Style == TEXT("glass"))
     {
         // World-aligned glass and inset frames on proxy buildings. Lighting
         // is illustrative. It does not create residents or simulate rooms.
