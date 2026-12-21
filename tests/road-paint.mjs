@@ -1,7 +1,7 @@
 // Exercise the asset compiler and the near mesh together. The shader's
 // longitudinal distance is 5 * uv.y, including any asphalt end overhang.
 import assert from 'node:assert/strict';
-import { checkSamgakji, samgakjiBox } from './helpers/samgakji.mjs';
+import { checkSamgakji,samgakjiBox,checkStationEdges,checkStationCrossings } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { checkSejong } from './helpers/sejong.mjs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
@@ -1080,6 +1080,7 @@ for(const [tx,tz,x,z,probes] of [
   assert.ok(!fallback.zone && fallback.strip[4]<pairs[0].strip[4]);
   assert.deepEqual(ring,samgakjiBox);
   checkSamgakji(layers);
+  checkStationCrossings(layers);
   // B3 524 and the municipal 014 box agree. No pedestrian graph
   // edge should terminate in the middle of either traffic stream.
   const phantom=({x,z})=>Math.hypot(x+484.81,z-3610.31)<.2 || Math.hypot(x+473.43,z-3609.75)<.2;
@@ -1100,28 +1101,14 @@ for(const [tx,tz,x,z,probes] of [
   const explicit=liveWalks(await build(-1,tz,{xw})).filter(phantom);
   assert.equal(explicit.length,1);
   assert.ok(Math.hypot(explicit[0].x+484.81,explicit[0].z-3610.31)<.02);
-  // The incoming half also replaces both procedural divider estimates.
-  for(const s of [-11,-6.7])for(const t of [25.5,26.3,29,70]) {
-    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
+  checkStationEdges(p,(x,z)=>{
     const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
-    const hit=ray.intersectObject(meshes[1]).find(q=>roads[1].detail[q.face.a]>=10);
+    const road=roads[1],hit=ray.intersectObject(meshes[1]).find(q=>road.detail[q.face.a]>=10);
     assert.ok(hit);
-    for(const i of [hit.face.a,hit.face.b,hit.face.c]) {
-      const mask=roads[1].col[3*i+2]|0;
-      assert.ok((mask>>8&255)>=128 && (mask>>16)>=64,'suppress inferred divider at '+[x,z]);
-    }
-  }
-  // Former inside shoulders end in the B3 524 box. Sample both
-  // interpolated shader masks at the 52 cm inset and keep both kerbs.
-  for(const [t,s] of [[20.5,-2.31],[24,-2.35],[20.5,2.4],[25.5,2.34],[22,-13.89],[22,21.85]]) {
-    const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s,road=roads[1];
-    const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));
-    const {face,barycoord:w}=ray.intersectObject(meshes[1]).find(q=>road.detail[q.face.a]>=10);
-    const blend=fn=>w.x*fn(face.a)+w.y*fn(face.b)+w.z*fn(face.c);
-    const inner=Math.abs(s)<10,hw=Math.floor(road.detail[face.a]/16)*.1;
-    assert.ok(Math.abs(blend(i=>road.uv[2*i]*5)-(inner?-1:1)*(hw-.52))<.06);
-    assert.equal(blend(i=>Math.floor(Math.max(0,-4*road.col[3*i]))>>7&1)>=.5,inner,'shoulder mask at '+[x,z]);
-  }
+    const {face,barycoord}=hit;
+    return {face,barycoord,style:road.detail[face.a],width:i=>road.uv[2*i],
+      mask:i=>road.col[3*i+2]|0,code:i=>Math.floor(Math.max(0,-4*road.col[3*i]))};
+  });
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
 }
 // The island continues across the cell edge at Samgakji. Check the
