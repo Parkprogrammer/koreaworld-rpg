@@ -1676,10 +1676,25 @@ for(const p of heritage) {
     assert.equal(p.walks.length,62);
     const [far,near]=counts.get(p.key);
     assert.ok(far<6500 && near<=96000);
+    // Check the packed handrail and the player's collision radius together.
+    obj.updateWorldMatrix(true,false);
+    function guard(a,b,da,db){
+      const [x,z]=world(p,a,b),feet=local.deck(x,z);
+      assert.ok(nearby.push({x,z},.35,feet+.5),'Open edge of stand '+[a,b]);
+      const [u,v]=world(p,a+da,b+db);
+      const ray=new THREE.Raycaster(new THREE.Vector3(u,feet+1.3,v),new THREE.Vector3(0,-1,0),0,.6);
+      assert.ok(ray.intersectObject(obj,false).length,'Missing rail mesh '+[a,b]);
+    }
     for(const s of [-1,1]){
       const first=s>0?46:-38.7;
-      for(const a of [-25.62,-10.98,0,10.98,25.62])
+      const rear=-52+first+s*9.417;
+      await crossSite(p,nearby,[[-35.72,rear,2.814],[35.72,rear,2.814]]);
+      for(const a of [-35.72,-25.62,-10.98,0,10.98,25.62,35.72]){
         await crossSite(p,nearby,[[a,-52,.11],[a,-52+first-s*.19,.11],[a,-52+first+s*7.04,2.814]]);
+        guard(a,-52+first+s*10.51,0,s*.22);
+      }
+      for(const x of [-1,1])for(const d of [3.4,7.04])
+        guard(x*36.48,-52+first+s*d,x*.24,0);
     }
     // Check the six steps at the back and the shorter flights at the
     // service lane. The ground rises towards the last eastern joint.
@@ -1837,6 +1852,17 @@ for(const p of heritage) {
       const [x,z]=world(p,...h);
       assert.ok(!nearby.push({x,z},.35,p.y-1.4),'Court barrier at '+h);
     }
+    // A standing player meets the mesh even where no post supports it.
+    for(const [u,v,d] of [[-32.3,39.75,4.5],[40.3,39.76,4]]){
+      for(const offset of [-3,0,3]){
+        const [x,z]=world(p,u,v+offset);
+        assert.ok(nearby.push({x,z},.35,p.y-1.4),'Walk through net at '+[u,v+offset]);
+      }
+      for(const side of [-1,1]){
+        const z=v+side*(d+1.5);
+        await crossSite(p,nearby,[[u-1,z,-1.9],[u+1,z,-1.9]]);
+      }
+    }
     // The upper cantilever must not hide the lower lookout in third person.
     // Sweep past both sides of the avatar and over the rails at eye height.
     scene.updateMatrixWorld(true);
@@ -1845,6 +1871,12 @@ for(const p of heritage) {
       const [x,z]=world(p,u,v);
       return new THREE.Vector3(x,p.y+h,z);
     };
+    // The posts are in the collider, the diagonal braces are mesh only.
+    for(const v of [-29.39,-20.28])for(const u of [-30.36,-29.74,-29.12]){
+      ray.set(probe(u,v,.3),new THREE.Vector3(0,1,0));
+      ray.far=1.8;
+      assert.equal(ray.intersectObject(obj).length,0,'Headroom under launch tower '+[u,v]);
+    }
     const eye=probe(50.21,6.12,9.5);
     for(const h of [1.31,1.6,1.9])for(let i=-10;i<=10;i++){
       const d=probe(43.29,6.12+i*.32,7.1+h).sub(eye);
@@ -3167,7 +3199,7 @@ for(const p of heritage) {
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls','chonsinFalls','kumgangFalls','myoYuson','myoPison','mansuFountainPark'].includes(p.key)){
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls','chonsinFalls','kumgangFalls','myoYuson','myoPison','mansuFountainPark','rungnaWater'].includes(p.key)){
     // Seasonal foliage can replace the mesh. Observe the live water material
     // as motion is toggled, including the waterfall in the Pibong woods.
     const water=scene.getObjectByName(p.name);
