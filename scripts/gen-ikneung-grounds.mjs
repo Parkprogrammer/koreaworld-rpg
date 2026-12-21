@@ -26,7 +26,7 @@ async function build(gate){
     const mix=n=>heights[n]*(1-a+i)+heights[n+1]*(a-i);
     return mix(k)*(1-d+j)+mix(k+19)*(d-j)-dem;
   }
-  const b=createHeritageBuilder({matteOpts:{rough:.91,metal:0}}),coll=[];
+  const b=createHeritageBuilder({matteOpts:{rough:.91,metal:0}}),coll=[],plat=[];
   const box=(...a)=>addBox(b,...a),quad=(...a)=>addQuad(b,...a),bar=(...a)=>addStrut(b,...a);
   const block=(u,v,w,d,y,h,color)=>box(u-w/2,u+w/2,y,y+h,v-d/2,v+d/2,color);
   const disc=(u,v,y,h,r,t,color,n=8)=>addPolyFrustum(b,{cx:u,cz:v,y0:y,y1:y+h,r0:r,r1:t,sides:n,hex:color});
@@ -54,7 +54,18 @@ async function build(gate){
       block(u,0,.094,.108,5.7,(i===0?6.59:h)-5.7,red);
       if(i)disc(u,0,h,.106,.063,.003,edge,4);
     }
-    // Two raised courses of the ceremonial path, interrupted at the posts.
+
+    // A single walking surface per run bridges the narrow joints between stones.
+    // Platform points use world axes relative to the gate, d follows the terrain.
+    function strip(l,r,b,t,d){
+      const pts=[[l,b],[r,b],[r,t],[l,t]].map(([u,v])=>[
+        +(u*cos(angle)+v*sin(angle)).toFixed(5),+(v*cos(angle)-u*sin(angle)).toFixed(5)]);
+      plat.push({pts,d});
+    }
+    strip(-.99,.28,-61*.717,1.418,.128);
+    strip(.28,.94,-61*.717,1.418,.065);
+    strip(.94,14.786,-43.5,-42.12,.084);
+    strip(14.1,15.46,-54.882,-43.5,.084);
     for(let i=-61;i<2;i++){
       const a=i*.717,d=a+.701;
       for(const [u,w,h] of [[-.99,.27,.128],[.29,.94,.065]]){
@@ -125,9 +136,15 @@ async function build(gate){
       for(const h of [.1,.72])bar(rail(i,h),rail(i+1,h),h===.1?.119:.078,pale);
       const [a,d,e]=rail(i+1,0);
       disc((u+a)/2,(v+e)/2,(y+d)/2,.72,.068,.059,dark);
-      avoid(u*.65,v*.65,1.87,1.87,y+.99);
     }
-    avoid(0,0,3.4,3.4,3.55);
+
+    // One continuous outline covers the 12 posts, their caps and the mound.
+    // The cap radius is .199 m. Leave the paths and stone offerings outside.
+    const pts=Array.from({length:12},(_,i)=>{
+      const a=(i+.5)*PI/6;
+      return [+(6.72*cos(a)).toFixed(5),+(6.72*sin(a)).toFixed(5)];
+    });
+    coll.push({pts,h:3.55});
     // Angled rear wall. Sample each section so its footing never floats.
     const corners=[[-9.92,11],[-9.92,-4.8],[-7.03,-9.5],[6.85,-9.5],[9.93,-4.8],[9.93,11]];
     for(let i=1;i<corners.length;i++){
@@ -288,6 +305,6 @@ async function build(gate){
   console.log(id,x,z,dem,stats.triangles,statSync(outPath).size,stats.maxY,coll.length);
   register({id,name:'고양 서오릉 익릉 '+(gate?'홍살문':'능침과 석물'),gu:'경기 고양시',
     title:(gate?'Ikneung Red Arrow Gate':'Ikneung Burial Mound and Stone Guardians')+', Seooreung, Goyang',
-    angle,x,z,dem,L:gate?5:15,clear:gate?[-8,-16,-24,-32,-40]:[19,27,35,43],stats,coll,plat:[],r:gate?59:21,exclusionRadius:gate?4:10,
+    angle,x,z,dem,L:gate?5:15,clear:gate?[-8,-16,-24,-32,-40]:[19,27,35,43],stats,coll,plat,r:gate?59:21,exclusionRadius:gate?4:10,
     notes:'Original geometry by scripts/gen-ikneung-grounds.mjs. OpenStreetMap contributors (ODbL) ways 461481317 and 480318770. Wikimedia Commons aerial and ground photographs of Ikneung as reference. Placement, dimensions, lighting and carving details estimated.'});
 }
