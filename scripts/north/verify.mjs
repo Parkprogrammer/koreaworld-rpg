@@ -17,7 +17,7 @@ import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
 import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
-import { verifyTrolley } from './verify-trolley.mjs';
+import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
@@ -516,7 +516,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -538,6 +538,8 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
+      if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-hamhung-quarter.js' && cell===8 && painted)hamPanels++;
       if(name==='north-chongchun-courts.js' && cell===15 && painted)courtPanels++;
       if(name==='north-courts.js' && cell===15 && art && painted)hallPanels++;
       if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
@@ -594,6 +596,7 @@ assert.equal(requests.includes('north/station-art.webp'),false);
 assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 assert(!requests.includes('north/stop-passengers.bin'));
 assert(!requests.includes('north/fair-stall.bin'));
+assert(!requests.includes('north/seomun-flowers.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
 assert(!requests.includes('north/hamhung-pair.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
@@ -605,6 +608,8 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
   if(id==='square'){
     assert(!requests.includes('north/trolley.bin'));
     assert(!requests.includes('north/trolley-cars.bin'));
+    assert(!requests.includes('north/hamhung-trolley.bin'));
+    assert(!requests.includes('north/hamhung-trolley-cars.bin'));
   }
   if(id==='kaesimTemple'){
     assert(requests.includes('north/kaesim.bin'));
@@ -1554,6 +1559,53 @@ for(const p of heritage) {
     const [a,b]=world(p,11.67,55.62);
     assert.ok(nearby.push({x:a,z:b},.35,p.y+.51),'Missing equipment trolley');
     for(const a of [-5.83,-3.31,-.79])await crossSite(p,nearby,[[a,61.19,0],[a,53,.01]]);
+  }
+  if(p.key==='sosanStadium'){
+    assert.equal(p.finish,'sosanstadium');
+    assert.ok(details.has(p.key) && p.estimated && p.walks.length>=9);
+    assert.ok(stadiumPanels>=2,'Scoreboard surface and night mask');
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=6000 && near<=114000,'Stadium vertex budget');
+    for(const x of [-52,-26,0,26,52])
+      await crossSite(p,nearby,[[x,101.8,.12],[x,108.3,.12],[x,131.78,10.64]]);
+    await crossSite(p,nearby,[[0,102,.12],[0,53,.12],[0,-6.98,.12],[0,-49.21,15.84]]);
+    for(const u of [-85.94,86.68])
+      await crossSite(p,nearby,[[u,142,.12],[u,104,.12],[u,51,.12],[Math.sign(u)*56,51,.12]]);
+  }
+  if(p.pack==='hamhung-quarter'){
+    assert.equal(p.finish,'hamhungquarter');
+    assert.ok(details.has(p.key) && p.estimated && p.walks.length>=6);
+    assert.ok(hamPanels>=2,'Hamhung shop front and night mask');
+    const [far,near]=counts.get(p.key);
+    const limits={
+      hamhungCorner:[2400,90000],hamhungGallery:[1300,11000],hamhungShops:[920,26800]
+    }[p.key];
+    assert.ok(limits && far<=limits[0] && near<=limits[1],'Hamhung vertex budget at '+p.key);
+    const landings={
+      hamhungCorner:[[-20.8,4,28],[-38,-17,25.1],[-26,-34,25.05],[39,0,24.98],[27,-1,23.54]],
+      hamhungGallery:[[-4,1,16.79]],
+      hamhungShops:[[-23,0,16.26],[-5.51,1,6.59],[18,0,14.57]]
+    }[p.key];
+    for(const [a,b,h] of landings){
+      const [u,v]=world(p,a,b);
+      const chunk=decodeChunk((await w.buildChunk(Math.floor(u/500),Math.floor(v/500))).raw);
+      assert.ok(!chunk.buildings.some(o=>pointInPoly(u,v,o.pts)),'Overlapping block at '+p.key);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+.68));
+      const roof=nearby.roofAt(u,v,p.y+h+1);
+      assert.ok(Math.abs(roof-p.y-h)<.025,'Roof landing '+[p.key,a,b,roof,h]);
+      assert.ok(!nearby.push({x:u,z:v},.35,roof+.5),'Blocked roof at '+p.key);
+    }
+    if(p.key==='hamhungCorner'){
+      await crossSite(p,nearby,[[-21.1,4,28],[-13.6,2.33,28],[-1.76,2.33,28]]);
+      await crossSite(p,nearby,[[-20.32,20.65,0],[-18.68,11.66,.316]]);
+      await crossSite(p,nearby,[[-6.55,19.7,0],[-6.57,14.45,.122]]);
+    }else if(p.key==='hamhungGallery'){
+      for(const x of [-19.71,-1.435,16.846])await crossSite(p,nearby,[[x,15,0],[x,6.26,.196]]);
+      await crossSite(p,nearby,[[34.63,15,0],[34.63,8.06,.186]]);
+    }else{
+      await crossSite(p,nearby,[[-5.51,13.3,0],[-5.51,4.75,.495]]);
+      for(const x of [-35.635,-14.335,7.453,34.907])await crossSite(p,nearby,[[x,10,0],[x,6,.286]]);
+    }
   }
   if(p.pack==='sports-village'){
     assert.ok(details.has(p.key)&&p.estimated);
@@ -2865,7 +2917,67 @@ assert.ok(before.distanceTo(parts[0].position)>10);
 for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
-await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests);
+{
+  const pyongyang=JSON.parse(inflate('trolley')),hamhung=JSON.parse(inflate('hamhung-trolley'));
+  assert.equal(pyongyang.city,'평양시');
+  assert.equal(hamhung.city,'함흥시');
+  await verifyTrolley(local,scene,collider,pyongyang,requests);
+  await verifyTrolley(local,scene,collider,hamhung,requests,async (i,j)=>
+    decodeChunk((await w.buildChunk(i,j)).raw).roads);
+  await verifyTrolleySwitch(local,scene,collider,pyongyang,hamhung);
+}
+// Seomun stop. Use the rendered sidewalk and a live vehicle route.
+{
+  const p=sites.hamhungCorner,x=p.x-57.226,z=p.z-49.072;
+  const a=149.204*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const at=(u,v)=>({x:x+u*c-v*s,z:z+u*s+v*c});
+  const apron=await streetSampler(w,manifest,[[x,z]],local);
+  const sidewalkAt=(x,z)=>apron.collider.sidewalkAt(x,z);
+  const kerb={...collider,sidewalkAt},name='KP Seomun florist';
+  const start=requests.length;
+  await local.prime(x,z,kerb);
+  function view(u,v){local.update(at(u,v),new Map(),kerb);}
+  const visible=()=>scene.getObjectByName(name)?.visible;
+  displayHour=22;
+  view(4,0);
+  assert(!visible() && !requests.slice(start).includes('north/seomun-flowers.bin'));
+  displayHour=12;
+  for(let i=0;i<90 && !visible();i++){
+    view(4,0);
+    await new Promise(done=>setTimeout(done,10));
+  }
+  assert(visible() && requests.slice(start).includes('north/seomun-flowers.bin'));
+  const mesh=scene.getObjectByName(name),h=mesh.position.y;
+  assert.equal(h,sidewalkAt(x,z));
+  const obstacles=on=>{
+    const test=new ChunkCollider();
+    test.addExtra(boxes);
+    for(const [u,v] of [[0,.28],[1.1,.22],[.03,-.27],[-.435,-.368]])
+      assert.equal(!!test.push(at(u,v),.165,h+.8),on);
+    for(const v of [-1.45,1.22,3.62])for(let i=-27;i<=27;i++)
+      assert(!test.push(at(i*.1,v),.32,h+.59),'Blocked kerb or cycleway');
+  };
+  obstacles(true);
+  for(let i=-20;i<=28;i++)for(let j=-11;j<=13;j++){
+    const pt=at(i/20,j/20);
+    assert(Math.abs(sidewalkAt(pt.x,pt.z)-h)<.045,'Seomun table off the footway');
+  }
+  displayHour=22;
+  view(4,0);
+  assert(!visible());
+  obstacles(false);
+  displayHour=12;
+  view(.1,0);
+  assert(!visible(),'Table appeared around the player');
+  view(4,0);
+  assert(visible());
+  obstacles(true);
+  view(90,0);
+  assert.equal(mesh.parent,null);
+  obstacles(false);
+  await local.prime(0,0,collider);
+  console.log('Seomun flower table, 1225 sidewalk samples and both clear paths');
+}
 // A delayed film request must not draw in a different tile. Repeat with
 // an active sheet at Chongsan-ri, then climb above the visible radius.
 {
