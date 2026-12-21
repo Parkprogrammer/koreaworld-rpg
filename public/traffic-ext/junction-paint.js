@@ -112,7 +112,7 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
       }
       if(street) {
         const i=t.source?.a??t.a;
-        if(i<street.start || i>=street.end)continue;
+        if((i<street.start || i>=street.end) && !street.support?.some(([a,b])=>i>=a && i<b))continue;
       }
       if(hidden && h>y)visible=24*(col[i+1]*(1-u-v)+col[j+1]*u+col[k+1]*v)-6>4.3;
       y=max(y,h);
