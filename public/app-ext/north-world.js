@@ -305,9 +305,41 @@ function plazaNet(site) {
 // The DEM cannot resolve individual terraces or temple courts. Apply the
 // documented absolute levels in order, on the same 10 m grid on both sides
 // of every seam. An optional slope follows the long approach to a bridge.
+// The positions are relative to the local metre grid named on the map.
+// Remove trees in the OSM runs without grading the soil or removing
+// lights, roadside props or trees elsewhere on the mountain.
+function runEdges(pistes){
+  const sections=new Map();
+  if(!pistes)return sections;
+  const {x,z,ways}=pistes;
+  for(const w of ways){
+    const r=w[2]+2;
+    for(let k=3;k+3<w.length;k+=2){
+      const a=w[k]+x,b=w[k+1]+z,u=w[k+2]+x,v=w[k+3]+z;
+      const dx=u-a,dz=v-b,den=dx*dx+dz*dz;
+      if(!den)continue;
+      const line={a,b,dx,dz,den,r2:r*r};
+      for(let i=floor((Math.min(a,u)-r)/T);i<=floor((Math.max(a,u)+r)/T);i++)
+        for(let j=floor((Math.min(b,v)-r)/T);j<=floor((Math.max(b,v)+r)/T);j++){
+          const key=keyOf(i,j);
+          if(!sections.has(key))sections.set(key,[]);
+          sections.get(key).push(line);
+        }
+    }
+  }
+  return sections;
+}
+function onRun(near,x,z){
+  for(const {a,b,dx,dz,den,r2} of near){
+    const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/den));
+    if((a+t*dx-x)**2+(b+t*dz-z)**2<=r2)return true;
+  }
+  return false;
+}
+
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
-  const cells=new Map();
+  const cells=new Map(),runs=runEdges(sites.find(p=>p.pistes)?.pistes);
   for(const p of sites)for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
     const [x,z,w,d,y,f=0,a=0,slope=0]=area;
     const ground=p.grassEstimated?.includes(index)?2:0;
@@ -355,13 +387,14 @@ function siteGrades(sites) {
   // A hedge or a lamp inferred for a through road must not stand inside
   // a pavilion, a flight of steps or a photo-documented open court.
   function clearTrees(built) {
-    if(!cells.has(keyOf(built.tx>>1,built.tz>>1)))return;
+    const id=keyOf(built.tx>>1,built.tz>>1),near=runs.get(id);
+    if(!cells.has(id)&&!near)return;
     for(const key of ['trees0Mats','trees1Mats']){
       const a=built[key];
       if(!a)continue;
       let end=0;
       for(let i=0;i<a.length;i+=16){
-        if(blocked(a[i+12],a[i+14],3.1))continue;
+        if(blocked(a[i+12],a[i+14],3.1)||near&&onRun(near,a[i+12],a[i+14]))continue;
         if(end!==i)a.copyWithin(end,i,i+16);
         end+=16;
       }
@@ -536,6 +569,8 @@ export function districtPaint(){
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
+    masikryong:{file:'north-masikryong.js',plain:{},panel:{}},
+    masikSki:{file:'north-masik-ski.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
     eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},
@@ -1112,7 +1147,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:(b,rise)=>registerTread(b,d,rise), station,
           shared, ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
-          postWind:paint?.postWind,
+          postWind:paint?.postWind, scenery:paint?.createScenery,
         });
       }).catch(e=>{
         if(d.task===task) {

@@ -1,6 +1,7 @@
 // Four civic and visitor buildings. Mapped footprints and dated public
 // photographs constrain the frontage. Hidden elevations, roof sections,
 // courtyard grades and landscape details are estimates.
+import { lobby, gabledPorch } from './masikryong-hall.mjs';
 import { aviary } from './aviary.mjs';
 import { waterCrossings } from './songdowon-bridges.mjs';
 import { shoreGarden } from './songdowon-park.mjs';
@@ -293,6 +294,7 @@ function guestWing(m) {
       const h=4.34+3.34*j,w=65.4-j*1.41,x=-2.1-j*.705;
       m.box(x,0,w,21.14,h, h+3.32,j%2?0x955b47:0x9c614e);
       m.box(x,0,w+3.06,24.32,h-.1,h+.27,copper);
+      if(m.near)m.box(x,0,w+3.15,24.41,h+.17,h+.36,0xe1bd91);
       for(const s of both){
         at(m,x,s*10.63,s>0?0:180,()=>{
           const n=round(w/5.2);
@@ -357,15 +359,21 @@ function guestWing(m) {
 }
 function lodge(m) {
   at(m,-31.53,25.48,0,()=>{
-    m.box(0,0,61.36,38.54,-5.6,4.18,wood);
-    m.rect(0,0,61.62,39.18,12.61);
-    m.box(0,0,62.5,39.83,4.09,4.53,copper);
-    m.box(0,0,57.88,34.63,4.49,11.54,0x9a5637);
-    m.box(0,0,60.21,37.17,7.77,8.12,copper);
+    if(m.near)lobby(m);
+    else {
+      m.box(0,0,61.36,38.54,-5.6,4.18,wood);
+      m.box(0,0,62.5,39.83,4.09,4.53,copper);
+      m.box(0,0,57.88,34.63,4.49,11.54,0x9a5637);
+      m.box(0,0,60.21,37.17,7.77,8.12,copper);
+    }
     at(m,0,0,90,()=>pitched(m,0,0,37.82,60.77,11.41,2.21));
     for(const a of [0,180])at(m,0,0,a,()=>{
       for(const s of both)glazing(m,18.46*s,19.32,21.77,1.14,2.68,5,bronze);
-      glazing(m,0,19.33,12.29,.92,2.94,6,door);
+      if(a||!m.near)glazing(m,0,19.33,12.29,.92,2.94,6,door);
+      else {
+        for(const s of both)glazing(m,4.15*s,19.33,3.97,.92,2.94,2,door);
+        m.box(0,19.41,4.36,.29,3.64,4.17,wood);
+      }
       for(let j=0;j<2;j++){
         const y=4.46+j*3.51;
         for(const s of both){
@@ -376,6 +384,9 @@ function lodge(m) {
           m.box(x,18.49,24.06,.22,y+.91,y+1.08,0xe4b488);
           for(let i=-2;i<=2;i++)m.box(x+i*4.72,18.34,.19,.18,y+.02,y+3.46,0xf2dfc2);
         }
+      }
+      if(m.near){
+        for(const y of [4.39,8.03,11.48])m.box(0,18.46,60.21,.29,y,y+.21,0xd9b990);
       }
       m.box(0,18.38,8.7,3.68,4.18,12.1,0xb97758);
       glazing(m,0,20.25,6.67,4.64,6.46,3,bronze);
@@ -430,14 +441,7 @@ export function masikryongHotel(m) {
   logSign(m,-55.38,49.54);
   bed(m,-44.15,50.86,6.27);
   bed(m,-18.96,50.86,6.12);
-  // Timber portico with stone base shoes and a continuous covered passage.
-  for(const s of both){
-    const x=-31.53+s*5.43;
-    m.box(x,47.67,.77,.81,.77,1.64,stone,TEX.stone);
-    m.disc(x,47.67,.252,1.59,3.96,wood,8);
-    m.rect(x,47.67,.79,.85,4.01);
-  }
-  m.box(-31.53,46.37,12.88,4.86,3.94,4.36,copper);
+  at(m,-31.53,0,0,()=>gabledPorch(m));
 }
 
 // The white hotel in Rajin has a fan-shaped upper block, shallow faceted
