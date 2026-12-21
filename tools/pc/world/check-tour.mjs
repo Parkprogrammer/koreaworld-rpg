@@ -17,6 +17,24 @@ const scenes=['station','outdoorRink','skatePark','electronicsHall','mansuFounta
   'hamhungCorner','hamhungRail','pohangPlaza','hyesanStation','janggunPeak','walkway','songgyungwan','sinuiju'];
 const home={key:'seoul',name:'서울 시청',lat:37.5665,lon:126.978};
 
+const figures=new Map([
+  ['electronicsHall','KP exhibition kiosk'],
+  ['mansuFountainPark','KP park photograph'],
+  ['hamhungRail','KP Hamhung travellers'],
+  ['pohangPlaza','KP plaza cyclists']
+]);
+
+// The provider streams these props after the first terrain frame. Check
+// their visible roots, never assume that download equals appearance.
+async function figure(page,name,visible=true) {
+  await page.waitForFunction(({name,visible})=>{
+    const g=window.__game;
+    g.streamer.update(g.st.pos,null,true,g.camera);
+    g.tick(2,1/60);
+    return g.scene.children.some(o=>o.name===name && o.visible)===visible;
+  },{name,visible},{polling:180,timeout:20000});
+}
+
 function route(all) {
   const raw=readFileSync(new URL('../../../public/north/atlas.bin',import.meta.url));
   const {sites}=JSON.parse(inflateRawSync(raw,{maxOutputLength:16*1048576}));
@@ -155,6 +173,8 @@ export async function checkTour(page,probe,budget,all) {
       assert.equal(pos.north,key!=='seoul',key);
       assert.equal(pos.delta,0,key+' travel fare');
       const skating=key==='outdoorRink'||key==='skatePark';
+      const figureName=figures.get(key);
+      if (figureName) await figure(page,figureName);
       const fit=skating && ['full','ultra'].includes(budget.name);
       let until=performance.now()+45000;
       let frame,people,near;
@@ -179,14 +199,20 @@ export async function checkTour(page,probe,budget,all) {
       const at=near||pos;
       assert.ok(Math.hypot(frame.player.position[0]+1000*frame.tile[0]-at.x,
         frame.player.position[2]+1000*frame.tile[1]-at.z)<2,key+' position');
+      if (budget.level && figureName) {
+        if (key==='pohangPlaza') assert.ok(frame.transport,key+' transport');
+        else assert.ok(people.count,key+' figure');
+      }
       if (skating && budget.name!=='shared') assert.ok(fit?people.close:people.count,key+' motion');
       if (people.close) close++;
       if (people.count) activity++;
       if (frame.transport) transport++;
       visits++;
-      if (skating) {
+      if (skating || figureName) {
         // Follow the original venue hours, including disposal at closing.
         await page.evaluate(()=>{const g=window.__game;g.env.pinTod('night');g.streamer.update(g.st.pos,null,true,g.camera);g.tick(8,1/60);});
+        const root=figureName || (key==='outdoorRink'?'KP ice skaters':'KP inline skaters');
+        await figure(page,root,false);
         const night=await sample();
         assert.equal(actors(night.activities).close,0);
         await page.evaluate(()=>{const g=window.__game;g.env.pinTod('noon');g.tick(8,1/60);});
