@@ -94,6 +94,9 @@ export function impact(before,after) {
   }
   if (filesLike(/^public\/(rail\/|metro\/|models\/(fleet|traffic)-|data\/(subway|fleet|traffic))|^data\/(ngii|roads)\//))
     commands.add('test:pc-vehicles');
+  const station=/^(?:public\/(?:metro\/|data\/subway)|src\/subway(?:\/|[.-]))/;
+  if (filesLike(station) || changes.some(c=>station.test(c.file)))
+    commands.add('test:pc-scenes -- --sanitize --ride');
   if (changes.some(c=>c.group==='mobility')) {
     for (const name of ['test:pc-motion','test:pc-vehicles','test:pc-city']) commands.add(name);
   }

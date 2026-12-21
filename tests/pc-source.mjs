@@ -183,6 +183,11 @@ for (const phase of ['jobs','metro','purchase','phone','residents']) {
   const changed=impact({...old,rows:[...old.rows,row('public/reward.js',{phases:[phase]})]},old);
   assert.ok(changed.commands.includes('pc:slot:check -- --motion'));
 }
+for (const file of ['public/metro/metro-walk.js','src/subway.js']) {
+  const branch={...old,rows:[...old.rows,row(file)]};
+  for (const result of [impact(branch,old),impact(old,branch)])
+    assert.ok(result.commands.includes('test:pc-scenes -- --sanitize --ride'));
+}
 const newShop=impact(old,{...old,rows:[...old.rows,row('public/interact/order.js')]});
 assert.ok(newShop.commands.includes('pc:slot:check -- --motion'));
 assert.throws(()=>impact({...old,format:8},after));
