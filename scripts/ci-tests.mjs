@@ -147,6 +147,7 @@ const owners = [
   [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
   [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/traffic-pack\.fmb$)/, ['regional-night-lights']],
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
+  [/^public\/data\/npc\/(?:citizen-areas|ko-personas-tables|routines|seoul-citizens|spawn-pool)\.json$/, ['pc-offline']],
   [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
