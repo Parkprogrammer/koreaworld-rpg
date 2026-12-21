@@ -61,6 +61,7 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 - Improve a moving character at the original pivots. Treat the entire outfit as an optional unit. For skating, check the two source batches, new and missing art, and active body motion with `npm run test:pc-athletes`. Keep geometry generation off the game thread and out of web imports.
 - For northern buildings, use the original district selector, artwork and clock. Keep new art dependencies visible to `liveArt`. Check the sign and reflective ranges with `npm run test:pc-districts` and `npm run test:pc-district-paint`. Never copy a paint script into the engine.
 - For landmark GLBs, keep material decisions in `src/landmarks/glow.js` and each place's lighting in the existing landmark data. Exercise `npm run test:pc-district-paint -- --protocol` and `node tests/pc-reuse.mjs`. An art change during the cook must invalidate the result before launch.
+- Place models with the shared ground reference. Keep the previous trace until `npm run pc:impact` and the [changed site checks](docs/PC-LAYERS.md#check-changed-places) have run. Verify a shared model at each affected location, especially a stair, bridge, slope or tile edge. Keep these checks out of web play.
 - Keep [PC region inputs](docs/PC-WORLD.md#roads-and-the-seoul-boundary) aligned with the game's actual loaders. Add worker fields to the shared `chunkInit` or `chunkTask` in `src/streamer.js` and run `node tests/pc-chunk-inputs.mjs`. When a loader, web road attribute or building pack changes, check original neighbours and source tracking. Use the relevant `test:pc-streets`, `test:pc-borders` or `test:pc-districts` fixture. Compare both sides of a boundary. Reserve exhaustive sweeps for manual verification.
 
 ## 2. Honest claims
@@ -196,6 +197,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 움직이는 인물의 정밀 모델은 원본 관절을 기준으로 삼고 모든 의상을 한 번에 교체한다. 스케이트는 `npm run test:pc-athletes`로 두 원본 장면, 의상 유무와 동작을 검사한다. 모델 생성은 게임 스레드와 웹에서 분리한다.
 - 북부 건물은 게임의 구역 선택, 작화와 시계를 사용한다. 새 미술 자료의 의존성을 `liveArt`에서 추적한다. 간판과 반사면 범위를 `npm run test:pc-districts`와 `npm run test:pc-district-paint`로 검사한다. 엔진 안에 작화 스크립트를 복사하지 않는다.
 - 랜드마크 GLB의 발광 재질은 `src/landmarks/glow.js`에서 판단하고, 장소별 밝기는 기존 랜드마크 자료에서 관리한다. `npm run test:pc-district-paint -- --protocol`과 `node tests/pc-reuse.mjs`로 검사한다. 굽는 도중 원본이 바뀌면 해당 결과로 게임을 열지 않는다.
+- 건물은 양쪽이 공유하는 지면 기준으로 배치한다. `npm run pc:impact`와 [바뀐 장소 검사](docs/PC-LAYERS.md#바뀐-장소-검사)를 마칠 때까지 이전 기록을 보관한다. 같은 모형을 쓰는 곳도 계단, 다리, 경사면, 타일 경계를 포함해 장소별로 확인한다. 이 검사는 웹 플레이에서 실행하지 않는다.
 - [PC 지역 입력](docs/PC-WORLD.md#도로와-서울-외곽의-건물)은 실제 게임 로더에 맞춘다. 워커 입력을 늘릴 때는 `src/streamer.js`의 공용 `chunkInit` 또는 `chunkTask`에 추가하고 `node tests/pc-chunk-inputs.mjs`를 돌린다. 웹의 지도 로더, 도로 속성, 건물 자료가 달라지면 이웃 원본과 입력 추적도 확인한다. 관련된 `test:pc-streets`, `test:pc-borders`, `test:pc-districts` 사례를 고르고 경계 양쪽을 비교한다. 전수 검사는 수동으로 진행한다.
 
 ## 2. 정직한 주장
