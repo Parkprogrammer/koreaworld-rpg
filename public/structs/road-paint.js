@@ -78,12 +78,15 @@ export function setPaint(rp,P,r,paint) {
 // On bridge records the two bearing fields store distances from a known
 // abutment. Never override explicit layers or guess across missing tiles.
 export function deckPaint(r,P,paint) {
-  if(!paint || r.w<5 || r.c>4 || r.beforeClip)return;
+  // Narrow routed ramps use the deck profile but never acquire painted lanes.
+  if(!paint || r.c>4 || r.beforeClip || (r.w<5 && (r.f&176)!==48))return;
   const record=paint.get(paintKey(r.c,r.w,r.f,r.pts));
   if(!record)return;
   const [phase,a,b]=record;
-  P.arc=(phase&4095)/512;
-  motorwayTaper(P,r,phase);
+  if(r.w>=5) {
+    P.arc=(phase&4095)/512;
+    motorwayTaper(P,r,phase);
+  }
   if(!r.x && (a || b)) {
     P.approach=true;
     return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
@@ -207,6 +210,7 @@ export function forkEdges(hd,ch,worker) {
           const [start,end]=spans[0];
           const paths=route?.paths||connector.slice(2);
           (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths,replace:route && spans,
+            kerbs:route?.footway && spans.slice(1),
             dashZ:route?.dashZ,cut:route?.cut,dividers:route===dividers?dividers:undefined});
         }
       }
@@ -307,6 +311,20 @@ export function forkEdges(hd,ch,worker) {
       if(route===north)marks.station=fit ?
         {...marks.station,continuation:north,verge:[...marks.station.verge,north.corner]} :
         {...marks.station,continuation:null,verge:marks.station.verge?.slice(0,3)};
+    }
+    const bay=marks.station.turnBay;
+    if(bay) {
+      // Requires the same western shoulder as the forecourt and a
+      // worker which can reclaim redundant crossing edge vertices.
+      if(worker?.turnBay && marks.station.continuation && bay.footway &&
+        stripeSignature(ch,hd,bay.paths)===bay.sig) {
+        routes.push({route:bay,spans:[]});
+        const {footway}=bay,walks=marks.station.walks.slice();
+        for(const [i,...row] of footway.walks)walks[i]=row;
+        marks.station={...marks.station,walks,islands:[footway.island],aprons:footway.aprons,
+          verge:[...marks.station.verge,footway]};
+      }
+      else marks.station={...marks.station,turnBay:null};
     }
   } else if(connector && stripeSignature(ch,hd,connector.slice(2))===connector[0])
     routes.push({spans:[]});

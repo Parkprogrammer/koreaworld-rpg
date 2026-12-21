@@ -140,8 +140,9 @@ for (const [key,wanted] of streams) {
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
     if(entry.motion){
-      assert.equal(entry.key,'kaesonPark');
-      assert.equal(entry.motion.length,4);
+      const expected=entry.key==='songdowonAquarium'?3:entry.key==='kaesonPark'?4:0;
+      assert.ok(expected>0,entry.key);
+      assert.equal(entry.motion.length,expected);
       let end=0;
       for(const {start,pivot,axis,period} of entry.motion){
         assert.ok(start%3===0 && start>end && start<entry.near[1]);
@@ -517,7 +518,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -541,6 +542,10 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-songdowon-hall.js' && [2,6,7,9].includes(cell) && painted)hallSigns++;
+      if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
+      if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
+      if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
       if(name==='north-ryanggang-river.js' && cell>=8 && cell<=11 && painted)riverSigns++;
       if(name==='north-hyesan-station.js' && cell>=8 && cell<=11 && painted)hyesanSigns++;
@@ -1635,6 +1640,173 @@ for(const p of heritage) {
     for(const [a,b,h] of [[23.39,43.87,.51],[3.04,4.6,1.32],[-16.36,22.7,1.32]]){
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
+    }
+  }
+  if(p.key==='songdowonHall'){
+    assert.ok(details.has(p.key) && p.estimated && hallSigns>=6);
+    assert.equal(p.finish,'songdowonHall');
+    assert.equal(p.walks.length,60);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<6900 && near<49000);
+    for(let i=0;i<6;i++){
+      const a=6.45+(i-2.5)*5.37;
+      await crossSite(p,nearby,[[a,48.2,.068],[a,41.47,.48]]);
+    }
+    await crossSite(p,nearby,[[70.9,144,0],[70.9,111,-.073],[70.9,26.64,0],[81.73,26.64,.27]]);
+    await crossSite(p,nearby,[[38.7,102,.068],[38.7,113.47,.34]]);
+    await crossSite(p,nearby,[[-21.62,14.53,0],[-28.74,14.53,.22]]);
+    for(const [a,b,h] of [[6.3,42.2,16.56],[8,-21,23.39],[70.9,126.7,5.24],[54.72,107.41,19.49]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-h)<.021,p.key+' roof '+[a,b]);
+    }
+  }
+  if(p.key==='songdowonField'){
+    assert.ok(details.has(p.key) && p.estimated && yardSigns>=8);
+    assert.equal(p.finish,'songdowonField');
+    assert.equal(p.walks.length,62);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<6500 && near<=96000);
+    for(const s of [-1,1]){
+      const first=s>0?46:-38.7;
+      for(const a of [-25.62,-10.98,0,10.98,25.62])
+        await crossSite(p,nearby,[[a,-52,.11],[a,-52+first-s*.19,.11],[a,-52+first+s*7.04,2.814]]);
+    }
+    // Check the six steps at the back and the shorter flights at the
+    // service lane. The ground rises towards the last eastern joint.
+    for(const a of [-59,-48,43,56,63])
+      await crossSite(p,nearby,[[a,-94.51,-.9],[a,-89.03,.11]]);
+    for(const [a,start] of [[-60,-.426],[-48,-.429],[44,-.361],[61,-.179],[68,-.041]])
+      await crossSite(p,nearby,[[a,-3.71,start],[a,-7.214,.11]]);
+    for(const [a,b,height] of [[10.91,-96.21,8.291],[-76.337,-41.353,8.907],[-13.56,32.731,11.82]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-height)<.021,p.key+' roof '+[a,b,nearby.roofAt(u,v,Infinity),p.y+height]);
+    }
+    await crossSite(p,nearby,[[-61,-41.353,.11],[-70.42,-41.353,.11],[-76,-41.353,1.374]]);
+  }
+  if(p.key==='songdowonAquarium'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.finish,'songdowonAquarium');
+    assert.ok(reefSigns>=4);
+    assert.ok(nearby.roofAt(x,z,Infinity)<y+.5,'Aquarium entrance');
+    const parts=movingParts.get(p.key);
+    assert.deepEqual(parts.map(k=>k.period),[27,-34,42]);
+    assert.equal(obj.children.length,3);
+    let tail=obj.geometry.drawRange.count;
+    for(const part of obj.children){
+      assert.equal(part.name,'Songdowon shoal');
+      assert.equal(part.geometry.attributes.position,obj.geometry.attributes.position);
+      assert.equal(part.geometry.drawRange.start,tail);
+      tail+=part.geometry.drawRange.count;
+      assert.ok(part.geometry.boundingSphere.radius>1);
+    }
+    assert.equal(tail,obj.geometry.attributes.position.count);
+    assert.ok(tail<44000);
+    // Rotating a close range may never sweep into the player's tube.
+    // Bound the entire orbit from the radius of each packed vertex.
+    const {position}=obj.geometry.attributes;
+    for(const [i,{geometry}] of obj.children.entries()){
+      const {pivot:[a,,b]}=parts[i],{start,count}=geometry.drawRange;
+      for(let j=start;j<start+count;j++){
+        const radius=Math.hypot(position.getX(j)-a,position.getZ(j)-b);
+        const h=position.getY(j);
+        if(i===2)assert.ok(h>4.53 && h<6.91 && radius<8.95);
+        else assert.ok(Math.abs(a-.318)-radius>3.16 && Math.abs(a-.318)+radius<9.24 &&
+          Math.abs(b+9.999)+radius<10.07 && h>.39);
+      }
+    }
+    const {animateRides}=await import('../../public/app-ext/north-songdowon-aquarium.js');
+    const show=new THREE.Mesh(obj.geometry,obj.material),tick=animateRides(THREE,show,parts);
+    for(const [i,child] of show.children.entries()){
+      tick(0);
+      const begin=child.quaternion.clone();
+      tick(Math.abs(parts[i].period)/2);
+      assert.ok(begin.angleTo(child.quaternion)>3.14);
+      tick(Math.abs(parts[i].period));
+      assert.ok(begin.angleTo(child.quaternion)<.0001);
+      child.geometry.dispose();
+    }
+    let released=0;
+    for(const child of obj.children)child.geometry.addEventListener('dispose',()=>released++);
+    motion.matches=true;
+    local.update({x,z},new Map(),collider);
+    const still=scene.getObjectByName(p.name);
+    assert.equal(released,3);
+    assert.equal(still.children.length,0);
+    assert.equal(still.geometry.drawRange.count,Infinity);
+    motion.matches=false;
+    local.update({x,z},new Map(),collider);
+    assert.equal(scene.getObjectByName(p.name).children.length,3);
+    for(const x of [-1.212,.318,1.848]){
+      await crossSite(p,nearby,[[x,-36.756,0],[x,-33.379,.324],[x,-27,.324],[x,-20.351,.324],[x,-.134,.324],[x,5.437,.324]]);
+    }
+    for(const s of [-1,1]){
+      const [u,v]=world(p,.318+s*3.179,-9.999);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+.79),'Aquarium tank wall');
+    }
+    for(const [a,b,h] of [[.318,-9.999,12.614],[.318,-32.158,5.222],[.31,23.81,6.104]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-h)<.11,'Aquarium roof '+[a,b,h,nearby.roofAt(u,v,Infinity)-p.y]);
+    }
+  }
+  if(p.pack==='songdowon-shore'){
+    assert.equal(p.finish,'songdowonShore');
+    assert.ok(shoreSigns>=4);
+    assert.ok(p.estimated && details.has(p.key));
+    const paths={songdowonHotel:53,tongmyongHotel:69,songdowonPavilion:43,songdowonStage:120};
+    assert.equal(p.walks.length,paths[p.key]);
+    // The search landing must not invoke safeTeleport's nearest-road
+    // fallback under the rim of the stage or a projecting entrance roof.
+    assert.ok(nearby.roofAt(x,z,Infinity)<y+.5,'Shore arrival under roof '+p.key);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<4200&&near<105000,'Wonsan shore '+p.key+' '+far+' '+near);
+    function roof(x,z,h){
+      const [u,v]=world(p,x,z),top=nearby.roofAt(u,v,Infinity)-p.y;
+      assert.ok(Math.abs(top-h)<.109,'Shore roof '+[p.key,x,z,h,top]);
+    }
+    function solid(x,z,h=0){
+      const [u,v]=world(p,x,z);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+h+.53),'Shore obstacle '+[p.key,x,z]);
+    }
+    if(p.key==='songdowonHotel'){
+      roof(11.558,49.131,38.142);roof(-29.775,74.046,6.38);
+      roof(-84.467,9.47,7.483);roof(55.41,-82.704,9.534);
+      solid(-1.623,80.123,.46);solid(-29.775,66.095);solid(-34.71,72.642);
+      for(const [x,z] of [[-34.15,36.4],[-6.36,27.531]]){
+        const [u,v]=world(p,x,z);
+        assert.ok(nearby.roofAt(u,v,Infinity)<p.y+.213,'Songdowon courtyard');
+      }
+      for(const x of [-31.741,-27.809]){
+        await crossSite(p,nearby,[[x,78.642,0],[x,67.736,.358]]);
+      }
+      for(const dx of [-3.356,3.711])for(const dz of [-1.146,1.146]){
+        const [u,v]=world(p,-1.623+dx,80.123+dz);
+        assert.ok(Math.abs((await groundAt(u,v))-p.y)<.077,'Coach wheels');
+      }
+    }
+    if(p.key==='tongmyongHotel'){
+      roof(-13,-10,34.994);roof(2.15,18,4.913);roof(39,-3,7.926);
+      solid(2.064,14.619);solid(-3.461,17.486);solid(-11.94,-14);
+      for(const x of [-1.217,2.064,5.38]){
+        await crossSite(p,nearby,[[x,20.986,0],[x,15.84,.501]]);
+      }
+    }
+    if(p.key==='songdowonPavilion'){
+      roof(-4.948,7.719,10.939);roof(9.982,1.549,8.97);roof(-14.664,-3.675,8.291);
+      solid(-4.948,14.866);solid(3.866,14.654);solid(9.917,14.141);solid(10.032,19.734);
+      for(const x of [-6.106,-3.79]){
+        await crossSite(p,nearby,[[x,19.49,0],[x,15.947,.692]]);
+      }
+    }
+    if(p.key==='songdowonStage'){
+      roof(0,3.025,15.724);roof(-17.434,1.41,14.191);roof(27.74,-4.455,9.232);
+      solid(0,13.65,1.77);solid(19.447,6.567);solid(12.866,15.621,-.18);
+      for(const s of [-1,1]){
+        await crossSite(p,nearby,[[s*27.7,12.78,0],[s*27.7,3.271,1.77],[s*2.37,3.271,1.77],[s*2.37,16.4,1.77]]);
+      }
+      for(let i=-3;i<=3;i++){
+        const a=i*.256;
+        await crossSite(p,nearby,[[41.56,0],[54.232,1.98],[67.276,4.14],[79.381,6.12]].map(([r,h])=>[r*Math.sin(a),r*Math.cos(a)-16,h]));
+      }
     }
   }
   if(p.pack==='hyesan-square'){

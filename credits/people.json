@@ -208,6 +208,11 @@
           "date": "2026-12-21",
           "ko": "삼각지 갈림길에서 끊긴 흰 차선을 잇고 예전 파일이 남아 있어도 광화문 도로를 불러올 수 있게 해 주셔서 감사합니다.",
           "en": "Thank you for joining the white dividers at the Samgakji fork and keeping Gwanghwamun roads available with older cached modules."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "열차가 오기 전 안전문 앞에서 계속 걸어도 승객이 선로로 넘어가지 않는지 확인해 주셔서 감사합니다.",
+          "en": "Thank you for testing that closed platform doors keep passengers safe even while they continue walking."
         }
       ]
     },
@@ -217,6 +222,11 @@
       "kind": "human",
       "match": ["d0da6928501d0578"],
       "notes": [
+        {
+          "date": "2026-12-21",
+          "ko": "밤길을 지나는 차와 정류장에서 기다리는 사람에게도 가까운 조명이 자연스럽게 비치도록 해 주셔서 감사합니다.",
+          "en": "Thank you for bringing the light of nearby street lamps and shelters to passing cars and people waiting for a bus."
+        },
         {
           "date": "2026-12-21",
           "ko": "밤길을 걷거나 시선을 돌릴 때 창문에 비친 불빛이 튀지 않고 자연스럽게 이어지도록 고쳐 주셔서 고맙습니다.",
