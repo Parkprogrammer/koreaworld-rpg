@@ -9,6 +9,8 @@ import { checkSculpt } from './portrait.mjs';
 
 export function dresser(folder,session,level) {
   const target=join(folder,'Outfit.kwo'),partial=target+'.partial';
+  const movement=join(folder,'Expression.kwe');
+  const tint=join(folder,'Palette.kwp');
   let revision=0,ready=0,closed=false,worker,job,requested,key;
   let summary,failed=false,rejected=false;
   function kick() {
@@ -25,6 +27,18 @@ export function dresser(folder,session,level) {
       });
       if (closed || task.revision!==revision) return;
       if (result.invalid) throw Error('Unsupported wardrobe');
+      // Publish optional files first. A busy file only affects its layer.
+      for (const [file,data,warning] of [
+        [movement,result.expression,'기본 표정 유지 / Keeping the neutral expression'],
+        [tint,result.finish,'기본 재질 유지 / Keeping the original colours']
+      ]) {
+        if (!data) continue;
+        try {
+          await writeFile(file+'.partial',data,{mode:0o600});
+          if (closed || task.revision!==revision) return;
+          await rename(file+'.partial',file);
+        } catch { console.warn(warning); }
+      }
       await writeFile(partial,result.out,{mode:0o600});
       if (closed || task.revision!==revision) return;
       await rename(partial,target);
@@ -43,23 +57,23 @@ export function dresser(folder,session,level) {
     });
   }
   return {
-    set(base,sculpt={}) {
+    set(base,sculpt={},street=null) {
       if (closed) throw Error('Closed wardrobe');
-      const token=base && JSON.stringify([base,sculpt]);
+      const token=base && JSON.stringify([base,sculpt,street]);
       if (token===key) return;
       if (base) {checkLook(base);checkSculpt(sculpt);}
       key=token;
       ready=0;
       revision++;
       failed=false;
-      requested=base?structuredClone({base,sculpt,revision}):null;
+      requested=base?structuredClone({base,sculpt,street,revision}):null;
       kick();
     },
     // A newer wardrobe in the primary game must not stop controls or
     // publish an earlier citizen's clothes while we learn that schema.
-    follow(base,sculpt) {
+    follow(base,sculpt,street) {
       try {
-        this.set(base,sculpt);
+        this.set(base,sculpt,street);
         rejected=false;
       } catch (error) {
         if (closed) throw error;
@@ -72,6 +86,7 @@ export function dresser(folder,session,level) {
       if (frame.player.mode==='walk' && ready) frame.player.outfit=ready;
       else delete frame.player.outfit;
     },
+    get busy(){return !!job;},
     get ready(){return ready;},
     get summary(){return ready?summary:null;},
     async idle(){
