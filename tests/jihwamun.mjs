@@ -288,15 +288,12 @@ async function check({id,bays,lip,stones,R,D,threshold,height,steps,drop,samples
   console.log('PASS',id,bays?bays+' bays,':palace?'side bays,':'arch,',steps+inner,'treads, day and night materials, walking and running both ways');
 }
 
-// West to east across the shrine, from the terrain samples at local z=4.4.
+// The terrain cuts across the foot of each staircase. Sample the same
+// triangles as the game so both edges use their own approach grades.
 function checkShrine({meta,world,cast,V,id}){
-  const samples=[1.33,1.05,.76,.48,.14,-.2,-.53,-.8,-1.05,-1.06,-1.08,-1.15,-1.17,-1.04,-.91,-.83,-.76,-.68,-.58];
+  const tile=decodeTerrainTile(readFileSync('public/chunks/height_-7_-7.bin'));
+  const ground=(u,v)=>sampleTri(tile.heights,tile.n,tile.n,tile.x0,tile.z0,tile.cell,u,v,tile.cover);
   const a=meta.ry,c=Math.cos(a),s=Math.sin(a),F=1.65;
-  const dem=world.landmarkDemY[id];
-  const ground=(u,v)=>{
-    const t=Math.max(0,Math.min(17.999,9+((u-x)*c-(v-z)*s)/2)),i=Math.floor(t);
-    return dem+samples[i]+(t-i)*(samples[i+1]-samples[i]);
-  };
   setLandmarkDemY(world.landmarkDemY);
   const coll=new ChunkCollider(),origin=JSON.parse(readFileSync('public/chunks/manifest.json')).origin;
   const lm=createLandmarkManager({scene:new Scene(),coll,heightAt:ground,origin});
@@ -322,8 +319,8 @@ function checkShrine({meta,world,cast,V,id}){
       assert.ok(cast(V(side*1.1,h,14),V(side*1.1,h,-4))>18);
       assert.ok(cast(V(side*3.5,h,14),V(side*3.5,h,-4))<12);
     }
-    for(const run of [false,true]){
-      const person=new Group(),pos=worldPoint(side<0?-12.6:15,4.4);
+    for(const run of [false,true])for(const [lane,fps] of [[4.4,60],[3.65,30],[5.15,30]]){
+      const person=new Group(),pos=worldPoint(side<0?-12.6:15,lane);
       pos.y=ground(pos.x,pos.z);
       for(const part of ['la','ra','ll','rl'])person.userData[part]=new Group();
       const yaw=a+side*Math.PI/2;
@@ -332,12 +329,12 @@ function checkShrine({meta,world,cast,V,id}){
       const {updateWalk}=createWalking([coll,st,{},{},keys,new Vector3()],
         [ground,floor,noop,()=>person,noop,noop,noop],{t:[],lsK:[]});
       const past=()=>-side*((pos.x-x)*c-(pos.z-z)*s)>(side<0?14.7:12.4);
-      for(let frame=0;frame<1500&&!past();frame++){
-        updateWalk(1/60);
-        assert.ok(Math.abs((pos.x-x)*s+(pos.z-z)*c-4.4)<.2);
+      for(let frame=0;frame<25*fps&&!past();frame++){
+        updateWalk(1/fps);
+        assert.ok(Math.abs((pos.x-x)*s+(pos.z-z)*c-lane)<.2);
         assert.ok(pos.y-y<F+.2);
       }
-      assert.ok(past(),pos.toArray());
+      assert.ok(past(),[side,lane,fps,run,...pos.toArray()].join(','));
     }
   }
   console.log('PASS',id,'7 west and 13 east treads, open central bay, night materials and both directions');
