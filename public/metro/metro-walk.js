@@ -10,8 +10,8 @@ import { serviceClock } from './metro-clock.js';
 import { doorCenter as door, platformStep, regionalStations, roomFor, entrancePoint, fareBarrier, stationPath } from './metro-path.js';
 import { DECK, levels, connectStairs, rideAt, trainRoom, shift, DWELL } from './metro-rail.js';
 import { createTimetable, trainAtPlatform, regionalServices, otherFace, passingTrain } from './metro-service.js';
-import { WALL, portals, nearestPortal, mouth, otherDoor, transferPath } from './metro-transfer.js';
-import { transferMesh } from './metro-tunnel.js';
+import { WALL, stationDoors, nearestPortal, mouth, otherDoor, transferPath } from './metro-transfer.js';
+import { removeTransfer, transferMesh, wayfinding } from './metro-tunnel.js';
 import { createFinishes } from './metro-finish.js';
 import { createHall, createOpening } from './metro-hall.js';
 
@@ -167,7 +167,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const current=i===t.dock ? t.platform : table.locate(t.run,i,here);
     const alternatives=table.platforms(station,here).filter(p=>p!==current);
     if (back?.arrival) alternatives.push(back);
-    const doors=portals(table.lines(station),here,alternatives,t.opposite);
+    const doors=stationDoors(table,station,here,alternatives,t.opposite);
     for (const p of doors) {
       p.platform ||= table.platforms(station,p.id)[0];
       p.line=lineInfo(p.id);
@@ -201,7 +201,9 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       intermediate.push(run.platforms[run.start]);
     }
     const link=transferPath(a,b,intermediate);
-    const mesh=transferMesh(T,link,p.line.color,finishes);
+    if (!link) { to.view.dispose(); return; }
+    const mesh=transferMesh(T,link,p.line.color,finishes,t.station);
+    if (p.id!==t.line.id) wayfinding(T,mesh,link,t.line,p.line);
     t.view.passage(p);
     to.view.passage(out);
     t.cross={p,out,to,link,mesh,d:0,side:Math.sign(input),lateral:0};
@@ -212,9 +214,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   }
   function releasePassage(t,complete) {
     const {p,out,to,mesh}=t.cross;
-    mesh.removeFromParent();
-    mesh.geometry.dispose();
-    mesh.material.dispose();
+    removeTransfer(mesh);
     t.cross=null;
     if (complete) {
       t.view.dispose();
@@ -254,7 +254,10 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     if (!modal() && (fwd || side)) {
       const a=st.camYaw+PI-Math.atan2(side,fwd);
       c.d+=cos(a-t.yaw)*speed*dt;
-      c.lateral=clamp(c.lateral+sin(a-t.yaw)*speed*dt,-.77,.77);
+      // Taper the walkable width before the stairs so a camera looking
+      // back along the outer rail also stays inside the narrower doorway.
+      const half=Math.min(link.at(c.d-2.6).half,link.at(c.d).half,link.at(c.d+2.6).half);
+      c.lateral=clamp(c.lateral+sin(a-t.yaw)*speed*dt,.38-half,half-.38);
       if (c.d<0 || c.d>=link.length) return releasePassage(t,c.d>=link.length);
       st.yaw=a;
       st.walkPhase+=dt*speed*1.7;
@@ -268,17 +271,19 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     Object.assign(t.net,{room:roomFor(t.station),x:pos.x,y:pos.y,z:pos.z,yaw:st.yaw});
     const a=st.camYaw-t.yaw;
     let d=Math.min(2.6,st.camDist);
-    if (abs(sin(a))>.01) d=Math.min(d,(1.02-Math.sign(sin(a))*c.lateral)/abs(sin(a)));
+    if (abs(sin(a))>.01) d=Math.min(d,(frame.half-.13-Math.sign(sin(a))*c.lateral)/abs(sin(a)));
     const behind=c.d+cos(a)*d;
     const at=link.at(behind);
     const eye=shift(at,c.lateral+sin(a)*d,behind-clamp(behind,0,link.length));
-    camera.position.set(eye.x,eye.y+1.86,eye.z);
-    camera.lookAt(pos.x,pos.y+1.27,pos.z);
+    camera.position.set(eye.x,eye.y+1.69,eye.z);
+    camera.lookAt(pos.x,pos.y+1.55,pos.z);
     t.hideSelf=d<.9;
     const active=c.d<link.length/2 ? t : to;
     c.view=active.view;
     const train=nextTrain(active,clock.now());
-    c.view.layers(active.path,active.path.edge,false);
+    const distance=Math.min(c.d,link.length-c.d);
+    c.view.layers(active.path,active.path.edge,false,distance);
+    if(c.view.other) c.view.other.platformRoom.visible=c.view.other.train.visible=distance<=10;
     c.view.update(train.doors,train.pose,active.line.name,train.canBoard,t.station);
     c.view.crowd.update(interact()?.metroHour?.() ?? 12,train.age,train.closed,active.run,active.dock);
     if (c.mesh.parent!==c.view.scene) c.view.scene.add(c.mesh);
@@ -341,9 +346,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     opening?.hide();
     if (trip.cross) {
       const {mesh,to}=trip.cross;
-      mesh.removeFromParent();
-      mesh.geometry.dispose();
-      mesh.material.dispose();
+      removeTransfer(mesh);
       to.view.dispose();
     }
     citizens?.()?.endMetro();

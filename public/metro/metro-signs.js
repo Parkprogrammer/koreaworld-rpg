@@ -182,6 +182,15 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
       text(main,.5,.331,.9,.41,'#f8d980');
       text(sub,.5,.735,.92,.243,'#b6dcc7',500);
       for(let i=2;i<H-2;i+=3) box(.01,i/H,.98,.65/H,'#111b1750');
+    } else if(kind==='change') {
+      frame('#22252b');
+      arrow(.071,paper);
+      badge(line.id,.208,col,.322);
+      text(main,.493,sub?.35:.51,.38,.339,paper);
+      text(sub,.493,.719,.38,.197,'#ccd1d1',500);
+      box(.713,.176,.003,.648,'#818888');
+      text('갈아타는 곳',.852,.369,.24,.218,paper);
+      text('Transfer',.852,.689,.24,.164,'#ccd1d1',500);
     } else if(kind==='platform' || kind==='passage') {
       frame(paper);
       box(.01,.04,.233,.91,col);

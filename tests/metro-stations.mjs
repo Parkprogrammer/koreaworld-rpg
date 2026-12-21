@@ -188,7 +188,14 @@ function sideways(t,door,back=false) {
   }
   for(let n=0;n<130 && !t.cross;n++) t.step(.05,[0,door.side,true]);
   assert.equal(t.cross?.p.platform,door.platform,t.station.name+' '+door.id+' '+t.z+' '+t.x);
-  const {link}=t.cross;
+  const {link,mesh}=t.cross;
+  if(t.station.name==='공덕' && t.line.id==='공항' && door.id==='경의중앙') {
+    assert.ok(mesh.children.length>=2,'repeat signs on long transfers');
+    for(const box of mesh.children) {
+      const labels=box.children.filter(m=>m.name==='metro-sign-change');
+      assert.deepEqual(labels.map(m=>m.material.map.image.words[1]),['경의중앙선','공항철도']);
+    }
+  }
   assert.ok(link.length>10 && link.points.some(p=>p.step));
   if (back) {
     forward(1);
@@ -207,6 +214,10 @@ function sideways(t,door,back=false) {
     const last=st.pos.clone();
     forward(1);
     assert.ok(last.distanceTo(st.pos)<.6,'discontinuity '+t.station.name);
+    if(t.cross && Math.min(t.cross.d,link.length-t.cross.d)>10) {
+      assert.equal(t.cross.view.platformRoom.visible,false,'platform intruding into transfer');
+      assert.equal(mesh.parent,t.cross.view.scene);
+    }
   }
   assert.ok(!t.cross && !t.ride);
   assert.equal(t.line.id,door.id);
@@ -646,7 +657,7 @@ try {
   console.log('[PASS] exit choice, fresh admission, paid lift, seat, island continuity and night service');
   let sites=0;
   for (const s of stations) {
-    if (s.lines.length<2 || sample && !['시청','서울역','왕십리','수서','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
+    if (s.lines.length<2 || sample && !['공덕','시청','서울역','왕십리','수서','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
     now=20000;
     enter(s._i);
     const t=st.metro;

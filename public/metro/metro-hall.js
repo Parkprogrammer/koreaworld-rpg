@@ -456,7 +456,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
         const english=p.hint && next?.signEn ? next.signEn : p.hint ? '' : 'Transfer';
         face(ends,'passage',2*half-.08,.546,x-side*.17,y+3.025,z,-side*Math.PI/2)
           .paint(main,english,p.line);
-        const stub=transferMesh(T,approachSteps(deck,p,p.rise),p.line.color,finishes);
+        const stub=transferMesh(T,approachSteps(deck,p,p.rise),p.line.color,finishes,station);
         stub.userData.portal=p;
         previews.add(stub);
       }
@@ -507,7 +507,15 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     passage(portal) {
       for (const m of previews.children) m.visible=m.userData.portal!==portal;
     },
-    layers(path,z,riding) {
+    layers(path,z,riding,transferDistance=0) {
+      // The platform view includes partial stairs behind every doorway.
+      // They end inside the active gallery on tightly folded routes.
+      if(transferDistance>10) {
+        root.visible=previews.visible=train.visible=platformRoom.visible=false;
+        if(outer) outer.visible=approach.visible=false;
+        tunnels.visible(false,false);
+        return;
+      }
       const rail=riding || z>path.platform-16;
       const inApproach=outer && z<path.hall-9;
       if(outer) {

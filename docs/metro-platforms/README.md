@@ -35,3 +35,13 @@ The second pass covers 193 station and line pairs at 148 stations. Follow `sourc
 사진을 바꾸면 출처와 관찰값을 함께 고치고 [게임 데이터](../../public/metro/platform-finishes.js)에 같은 코드를 반영하세요. [렌더러](../../public/metro/metro-architecture.js)는 현재 정차역만 구성합니다. 새로 관찰한 특징은 사진에서 보이지 않는 요소와 구분하세요.
 
 Update the source row and the matching compact profile together. Keep new geometry within the existing walking clearances. Run `node tests/metro-stations.mjs` to compare catalogue keys with the game, exercise station changes and check clearances in play. Use `node tests/metro-interchange.mjs` for transfer and tunnel envelopes.
+
+## 환승 통로 / Interchange walks
+
+[환승역별 사진 목록](transfers.tsv)은 역마다 마감을 정할 때 참고한 구간을 구분합니다. 환승 통로 39곳, 계단참이나 대합실 등 연결부 28곳, 승강장 주변 53곳입니다. 한 역에서 본 마감을 그 역의 다른 구간에도 사용합니다. `inferred`는 위 승강장 자료 또는 공통 마감으로 보완한 경우입니다. 개별 사진의 촬영일과 이용 조건은 원본 링크에서 확인할 수 있습니다.
+
+The [interchange catalogue](transfers.tsv) distinguishes corridor views at 39 stations, landings or halls at 28, and adjoining platforms at 53. One sample can inform several connections. The last group includes 35 stations marked `inferred` where the platform catalogue or a common finish supplies the palette. Follow the source links for dates and licensing.
+
+[서울교통공사 환승역거리 소요시간 정보](https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do)의 2025년 3월 자료에서 노선 간 137개 항목을 대조했습니다. 게임의 거리는 승강장 끝 환승구부터 다음 환승구까지 계단을 포함해 잽니다. 통로는 게임 속 선로와 승강장의 높이에 맞춰 생성합니다. 실측 동선과 다를 수 있으며 같은 층에서 즉시 갈아타는 역도 계단을 이용할 수 있습니다.
+
+For context we checked 137 interline records in the March 2025 [Seoul Metro transfer distance dataset](https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do). Game distances include stairs between platform doorways. The game fits passages around its own tracks and floor levels. A real cross-platform interchange can still require stairs in the game.

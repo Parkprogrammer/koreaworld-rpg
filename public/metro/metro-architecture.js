@@ -42,6 +42,17 @@ const walls={
   H:0xe0c684,I:steel,J:0xcca29a,K:0x9488a3,L:0xa15550,M:0xd6c8b6,
   O:0x9faeb1,P:0xb6baba,Q:0xe4eaec,R:0x6eacaf,S:0xbebaab,T:0xad805e
 };
+// For transfers without a corridor photograph, continue the cladding
+// seen at the platform. An exposed platform has no wall to sample.
+export function landingFinish(station) {
+  for(const id of station.lines) {
+    const profile=architectureFor(station,{id});
+    if(profile.observed[0]==='-' || profile.wall==='O') continue;
+    const tiled='ABGHL'.includes(profile.wall);
+    return [walls[profile.wall] || walls.A,0xdddeda,tiled?'tile':'panel'];
+  }
+}
+
 const posts={
   a:0xe4eaec,b:0xc8d4cf,c:steel,d:0xd9dedd,e:0xbebaab,f:0x45484c,
   g:0x679b92,h:0x9c3949,i:0x586877,j:0xd9ad45,k:0xcd8654,l:0x98563b,

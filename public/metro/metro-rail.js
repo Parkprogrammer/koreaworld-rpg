@@ -43,7 +43,7 @@ export function measure(points) {
     }
     const a=points[lo],b=points[hi],u=(d-a.d)/(b.d-a.d);
     const lerp=k=>a[k]+u*(b[k]-a[k]);
-    return {kind:u<.5?a.kind:b.kind,gap:a.gap && lerp('gap'),
+    return {half:a.half && lerp('half'),kind:u<.5?a.kind:b.kind,gap:a.gap && lerp('gap'),
       farX:a.gap && lerp('farX'),farZ:a.gap && lerp('farZ'),x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
       yaw:a.yaw+u*wrap(b.yaw-a.yaw)};
   }

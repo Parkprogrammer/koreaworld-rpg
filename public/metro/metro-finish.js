@@ -320,8 +320,8 @@ export function createFinishes(T,tracePass={value:0},quality=()=>'low') {
 
 // Unwrap the sweep with arc length rather than projecting on a world axis.
 // Merge both walls, the roof and the floor into one draw per section.
-export function lineBore(material,finishes,walk) {
-  material.customProgramCacheKey=()=>walk?'metro-passage':'metro-bore';
+export function lineBore(material,finishes,walk,detail) {
+  material.customProgramCacheKey=()=>detail?'metro-change-'+detail:walk?'metro-passage':'metro-bore';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,finishes.uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
@@ -343,12 +343,44 @@ export function lineBore(material,finishes,walk) {
       vec4 grain=texture2D(metroGrain,grainUV/.84);
       float d=vSection.x, u=abs(vSection.y), h=vSection.z;
       float noise=(grain.r-.5)*.22+(grain.b-.5)*.62;
-      ${walk ? passage : tunnel}
+      ${detail ? gallery(detail) : walk ? passage : tunnel}
       `);
   };
   return material;
 }
 
+// The passage follows the walking curve. Use its arc length for panel
+// joints and tile courses to keep them horizontal around every turn.
+function gallery(detail) {
+  const pitch={tile:'.16,.16',panel:'1.2,.60',ashlar:'.88,.32',fin:'.12,3.4',arch:'1.5,.54'}[detail];
+  return /* glsl */`
+    bool side=h>.04 && h<3.09;
+    vec2 coord=side ? vec2(d,h) : vec2(d,vSection.y);
+    vec2 pitch=side ? vec2(${pitch}) : h>3.09 ? vec2(.6,.30) : vec2(.6);
+    float cuts=joints(coord,pitch,.0045);
+    float pool=1.-smoothstep(.18,1.5,abs(mod(d,2.4)-1.2));
+    float trim=1.-smoothstep(.69,1.2,u);
+    float ao=smoothstep(0.,.54,h)*smoothstep(0.,.59,3.29-h);
+    float light=.76+.26*pool+.08*trim+noise*.55;
+    if(side) {
+      light*=.72+.33*ao;
+      ${detail==='fin'?'light*=.67+.34*smoothstep(.0,.04,mod(d,.12));':''}
+      ${detail==='arch'?'light*=.65+.35*smoothstep(.03,.08,abs(mod(d,1.5)-.75));':''}
+    }
+    if(h>3.18 && diffuseColor.g>.94) {
+      float panel=1.-smoothstep(.68,.71,abs(mod(d,2.4)-1.2));
+      diffuseColor.rgb=vec3(.19,.21,.22)+vec3(1.92,2.04,2.09)*panel;
+    } else {
+      if(h>3.09) light*=.78;
+      if(h<.03) {
+        light*=.70+.33*trim;
+        if(u<.18 && h>.012) light*=1.-.27*step(.65,fract(u*26.));
+        else diffuseColor.rgb+=vec3(.11,.105,.094)*pool*(1.-smoothstep(.0,.31,abs(u-.72)));
+      }
+      diffuseColor.rgb*=light*(1.-.41*cuts);
+    }
+  `;
+}
 const passage=/* glsl */`
   float wall=smoothstep(.25,.7,h)*(1.-smoothstep(3.1,3.25,h));
   float seam=joints(grainUV,vec2(.60,mix(.6,.3,wall)),.004);

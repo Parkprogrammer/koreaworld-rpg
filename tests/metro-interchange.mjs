@@ -6,7 +6,7 @@ import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { PLATFORM_SPAN } from '../public/metro/metro-path.js';
 import { createTimetable, otherFace, passingTrain } from '../public/metro/metro-service.js';
 import { createRailway, DECK, levels, sharedIsland, shift, rideAt } from '../public/metro/metro-rail.js';
-import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
+import { HALF, mouth, otherDoor, stationDoors, transferPath } from '../public/metro/metro-transfer.js';
 import { railGround } from '../public/metro/metro-surface.js';
 import { openTracks, openPlatforms, railTerrain } from '../public/metro/metro-surface-data.js';
 
@@ -36,7 +36,7 @@ function layout(s,id,here=network.platforms(s,id)[0]) {
   const run=network.runs(here)[0];
   const other=run.platforms[run.start].island ? otherFace(network,run,run.start,id)?.platform : null;
   const alternatives=network.platforms(s,id).filter(p=>p!==here);
-  return portals(network.lines(s),id,alternatives,other);
+  return stationDoors(network,s,id,alternatives,other);
 }
 let islands=0;
 for(const s of stations) for(const line of s.lines) {
@@ -64,10 +64,16 @@ for(const s of stations) for(const line of s.lines) {
   islands++;
 }
 console.log('[PASS] coincident island crossings',islands);
+// Upper bounds on playable walks between doors, including vertical travel.
+// Short connections and deep interchanges previously made full loops.
+const limits={
+  '충무로 3 → 4':56, '복정 8 → 수인분당':55, '마곡나루 9 → 공항':50,
+  '왕십리 2 → 5':70, '공덕 공항 → 경의중앙':175, '서울역 GTX-A → 경의중앙':300
+};
 let count=0, links=0, same=0;
 const sample=['pr','nightly'].includes(process.env.KOOP_TEST_SCOPE);
 for (const s of stations) {
-  if (sample && !['시청','서울역','왕십리','종로3가','수서','구로','성수','강동','종각','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
+  if (sample && !['마곡나루','충무로','복정','시청','서울역','왕십리','종로3가','수서','구로','성수','강동','종각','김포공항','대곡','부평','기흥'].includes(s.name)) continue;
   const lines=network.lines(s);
   if (lines.length>1) count++;
   const decks=new Map(), approaches=[];
@@ -90,8 +96,9 @@ for (const s of stations) {
     }
   }
   const order=levels(s);
-  for(const [from,a] of decks) {
-    const entries=layout(s,from);
+  for(const from of decks.keys()) for(const here of network.platforms(s,from)) {
+    const r=network.runs(here)[0],a=r.platforms[r.start];
+    const entries=layout(s,from,here);
     for (const p of entries) {
       assert.ok(p.inset>=p.half && p.inset+p.half<=PLATFORM_SPAN,s.name);
       for (const q of entries) if (p!==q && p.side===q.side)
@@ -103,13 +110,18 @@ for (const s of stations) {
       const reverse=p.platform && network.runs(p.platform)[0];
       const b=reverse ? reverse.platforms[reverse.start] : decks.get(p.id),start=mouth(a,p);
       const out=otherDoor(start,b,layout(s,p.id,p.platform).filter(d=>d.id===from &&
-        (!reverse || d.platform===network.platforms(s,from)[0])));
+        (!reverse || d.platform===here)));
       const end=mouth(b,out);
       const dir=Math.sign(end.y-start.y);
       const between=order.map(id=>decks.get(id)).filter(d=>d && (d.y-start.y)*dir>0 && (end.y-d.y)*dir>0)
         .sort((u,v)=>(u.y-v.y)*dir);
       const link=transferPath(start,end,between);
       const label=s.name+' '+from+' → '+p.id;
+      assert.ok(link,label+' blocked');
+      if(!reverse && here===network.platforms(s,from)[0]) {
+        const limit=limits[label];
+        if(limit) assert.ok(link.length<limit,label+' detour '+link.length);
+      }
       assert.ok(link.length>25 && Number.isFinite(link.length),label);
       for (const [d,v] of [[0,start],[link.length,end]]) {
         const q=link.at(d);
@@ -118,10 +130,17 @@ for (const s of stations) {
       for (let i=1;i<link.points.length;i++) {
         const q=link.points[i];
         assert.ok(Math.abs(q.y-link.points[i-1].y)<=.17,label);
+        assert.ok(q.half>=HALF && q.half<=1.62,label+' opening');
+        // Different flights may stack but their headroom must not overlap.
+        for(let j=0;j<i;j++) {
+          const p=link.points[j];
+          if(q.d-p.d<4.3 || Math.abs(q.y-p.y)>=3.26) continue;
+          assert.ok((q.x-p.x)**2+(q.z-p.z)**2>(q.half+p.half)**2,label+' folded stair');
+        }
         // Pedestrian tunnel floor and ceiling vs. the 5.9 m wide bore.
         for (const u of approaches) {
           if (q.y>u.y+3.8 || q.y+3.26<u.y-1.25) continue;
-          assert.ok((q.x-u.x)**2+(q.z-u.z)**2>(2.95+HALF)**2,label);
+          assert.ok((q.x-u.x)**2+(q.z-u.z)**2>(2.95+q.half)**2,label);
         }
       }
       if (reverse) same++; else links++;
