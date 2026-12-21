@@ -1,13 +1,14 @@
 // Seooreung. The transverse shrine faces local +Z. A second roof runs along
-// the ceremonial axis. See the Ikneung and Myeongneung shrine audits.
+// the ceremonial axis. See the shrine audits under audit/regional-landmarks.
 import sharp from 'sharp';
 import {createHeritageBuilder,addBox,addQuad,addStrut,addEntasisPillar} from './heritage-park-kit.mjs';
 import {writeTemple} from './sansa-halls.mjs';
 import {palaceLight} from './palace-light.mjs';
 import {register} from './namhansanseong.mjs';
 
-export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=false}){
-  const F=1.65,H=F+3.68,E=H+.72,lip=15.3,L=9.1;
+export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=false,gyeong=false}){
+  const compact=myeong||gyeong;
+  const F=gyeong?1.88:1.65,H=F+3.68,E=H+.72,lip=15.3,L=gyeong?7.5:9.1;
   const b=createHeritageBuilder({waterOpts:{rough:.89,metal:.01}}),coll=[],plat=[],uv=[],flowerUV=[];
   const box=(...a)=>addBox(b,...a),bar=(...a)=>addStrut(b,...a),quad=(...a)=>addQuad(b,...a);
   const stone=0xc8baa1,red=0x783228,green=0x234b43,slate=0x464953,oak=0x4a2921,both=[-1,1];
@@ -35,8 +36,8 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       const y=F-j*.46;
       for(let i=0;i<=12;i++){
         const a=-L+(i-.5*(j%2))*2*L/12,d=Math.min(L,a+2*L/12);
-        if(s===1&&a<L)box(Math.max(-L,a)+.008,d-.008,y-.451,y,lip-.28,lip+.028+.007*((i+j*3)%5),j===0?stone:[0xaca287,0x978d7c,0xa19985,0xb2a78f,0x9a927f][Math.floor(2.49+2.48*Math.sin(i*52.17+j*29.53+i*j*.79))]);
-        if(myeong&&s===-1&&a<L&&j<5){
+        if(s===1&&a<L)box(Math.max(-L,a)+.008,d-.008,y-.451,y,lip-.28,lip+.028+.007*((i+j*3)%5),gyeong&&j>=4?((i+j)%2?0x88816f:0x928a76):j===0?stone:[0xaca287,0x978d7c,0xa19985,0xb2a78f,0x9a927f][Math.floor(2.49+2.48*Math.sin(i*52.17+j*29.53+i*j*.79))]);
+        if(compact&&s===-1&&a<L&&j<5){
           const left=Math.max(-L,a)+.01,right=d-.01;
           quad([left,y,-4.29],[right,y,-4.29],[right,y-.44,-4.29],[left,y-.44,-4.29],
             j===0?stone:[0xaaa08a,0xbab098,0xaea597][(i+2*j)%3]);
@@ -46,7 +47,20 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
           Math.min(lip,v+(lip+4.25)/12)-.009,(i+j)%3?stone:0xa69d8a);
       }
     }
-    const count=myeong?(s<0?5:11):(s<0?7:13);
+    if(gyeong){
+      // The low side of the slope exposes an extra retaining course.
+      for(let i=0;i<8;i++){
+        const a=i*L/8,d=(i+1)*L/8;
+        box(s*(a+.009),s*(d-.009),F-1.97,F-1.8,lip-.04,lip+.132,stone);
+        box(s*(a+.009),s*(d-.009),F-.19,F+.016,lip-.12,lip+.123,0xddd4bc);
+      }
+      const u=s*(L+.118);
+      for(const [v,t] of [[-4.25,3.1],[5.65,lip]]){
+        box(s*L,u,F-.19,F+.016,v,t,stone);
+        box(s*L,u,F-1.97,F-1.8,v,t,stone);
+      }
+    }
+    const count=gyeong?(s<0?7:16):myeong?(s<0?5:11):(s<0?7:13);
     for(let i=0;i<count;i++){
       const u=s*(L+.38*i),w=u+s*.38,y=F-.19*(i+1),bottom=Math.min(y-1.6,-2.42);
       surface(Math.min(u,w),Math.max(u,w),3.25,5.55,y);
@@ -63,6 +77,10 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
     box(u-.33,u+.33,F,F+.18,v-.33,v+.33,stone);
     box(u-.253,u+.253,F+.18,F+.35,v-.253,v+.253,0xb4a996);
     addEntasisPillar(b,u,v,F+.35,H,.192,.211,.171,red,12);
+    if(gyeong){
+      addEntasisPillar(b,u,v,F+.35,F+.82,.198,.205,.206,0xe0d8be,12);
+      addEntasisPillar(b,u,v,F+.82,F+.90,.209,.21,.21,0x354d5b,12);
+    }
     coll.push([u-.28,u+.28,v-.28,v+.28,H]);
     for(let j=0;j<3;j++){
       const y=H-.19+j*.21,r=.32+.12*j;
@@ -71,9 +89,9 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
     }
   }
   for(const s of both){
-    for(const u of myeong?[2.02,5.43]:[2.02,5.43,7.34])for(const z of [-3,3])post(s*u,z);
+    for(const u of compact?[2.02,5.43]:[2.02,5.43,7.34])for(const z of [-3,3])post(s*u,z);
     for(const z of [7.1,11.28])post(s*2.02,z);
-    const beam=myeong?5.57:7.47;
+    const beam=compact?5.57:7.47;
     for(const v of [-3,3]){
       const t=v>0?1:-1;
       box(s*2.02,s*5.43,F,H,v-.09,v+.09,oak);
@@ -122,12 +140,14 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
   for(let i=-3;i<=3;i++)box(i*2-.11,i*2+.11,H-.12,H+.32,-3,3,oak,0,{bottom:true});
   // Cut the front roof at the two valleys. The intersecting surfaces share a
   // pitch profile and the same points along both diagonal seams.
+  const crest=gyeong?0xe7e1d4:stone;
+  const halfPorch=gyeong?3.53:4.42;
   function roof(branch){
-    const A=branch?12.99:myeong?7.03:8.91,D=branch?4.42:4.94,N=branch?28:24;
+    const A=branch?12.99:compact?7.03:8.91,D=branch?halfPorch:4.94,N=gyeong?(branch?23:19):branch?28:24;
     const map=(u,h,v)=>branch?[v,h,u]:[u,h,v];
     function p(u,t,h=0){
-      const lift=branch?Math.max(0,(u-5)/7.99):Math.max(0,(Math.abs(u)-4.42)/(myeong?2.61:4.49));
-      return map(u,E+2.06*(1-Math.abs(t))**1.48+.28*lift**3+h,t*D);
+      const lift=branch?Math.max(0,(u-5)/7.99):Math.max(0,(Math.abs(u)-halfPorch)/(gyeong?3.5:compact?2.61:4.49));
+      return map(u,E+(gyeong?1.44:2.06)*(1-Math.abs(t))**1.48+.28*lift**3+h,t*D);
     }
     function tile(...pts){
       if(quad(...pts,0xffffff,1))for(const [x,,z] of pts)uv.push(...(branch?[z/2.2,x/2.2]:[x/2.2,z/2.2]));
@@ -137,7 +157,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       const low=branch?4.94:-A;
       for(let i=0;i<32;i++){
         const u=low+(A-low)*i/32,w=u+(A-low)/32;
-        if(!branch&&s>0&&Math.abs((u+w)/2)<4.42)continue;
+        if(!branch&&s>0&&Math.abs((u+w)/2)<halfPorch)continue;
         quad(p(u,s,-.08),p(w,s,-.08),map(w*.82,E-.24,s*(branch?2:3)),map(u*.82,E-.24,s*(branch?2:3)),oak);
       }
     }
@@ -146,7 +166,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       const spans=branch?[1]:s>0?both:[0];
       for(const part of spans){
         function point(f,t){
-          const a=branch?4.94*t:part===1?4.42*t:start,d=!branch&&part===-1?-4.42*t:A;
+          const a=branch?4.94*t:part===1?halfPorch*t:start,d=!branch&&part===-1?-halfPorch*t:A;
           return p(a+(d-a)*f,s*t);
         }
         for(let i=0;i<16;i++)for(let j=0;j<8;j++){
@@ -156,7 +176,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       }
       for(let i=0;i<=2*N;i++){
         const u=start+(A-start)*i/(2*N);
-        const limit=branch?Math.min(1,u/4.94):s>0?Math.min(1,Math.abs(u)/4.42):1;
+        const limit=branch?Math.min(1,u/4.94):s>0?Math.min(1,Math.abs(u)/halfPorch):1;
         if(limit>=1){
           const top=p(u,s,-.18),inner=map(u*.82,E-.26,s*(branch?2:3));
           bar(inner,top,.082,green);
@@ -176,16 +196,16 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       const u=s*A;
       for(let i=-22;i<22;i++){
         const a=i/22,d=(i+1)/22;
-        const low=t=>map(u,H-(myeong&&branch?.98:.42)+(myeong&&branch?1.05:.52)*Math.abs(t)**2,t*D);
+        const low=t=>map(u,H-(gyeong&&branch?.61:compact&&branch?.98:.42)+(gyeong&&branch?.7:compact&&branch?1.05:.52)*Math.abs(t)**2,t*D);
         quad(low(a),low(d),p(u,d),p(u,a),[red,0x96594a,0x845043,0x7d3933][(i+22)%4]);
-        bar(low(a),p(u,a),myeong?.013:.027,myeong?0x68342a:oak);
-        if(myeong&&branch){
+        bar(low(a),p(u,a),compact?.013:.027,compact?0x68342a:oak);
+        if(compact&&branch){
           const [x,y,z]=p(u,a,.015);
           bar([x,y,z+.04],[x,y-.026,z+.235],.083,slate);
         }
-        bar(p(u,a,.054),p(u,d,.054),.19,stone);
+        bar(p(u,a,.054),p(u,d,.054),.19,crest);
       }
-      for(const k of both)bar(map(u,H+.02,k*D),map(u,E+1.94,0),.118,oak);
+      for(const k of both)bar(map(u,H+.02,k*D),map(u,E+(gyeong?1.32:1.94),0),.118,oak);
     }
     for(const s of branch?[1]:both){
       for(const k of both){
@@ -198,14 +218,14 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
       const [x,y,z]=p(s*A,0,.1);
       bar([x,y,z],map(s*(A+.14),y+.41,0),.149,slate);
     }
-    for(let i=0;i<24;i++)bar(p(start+(A-start)*i/24,0,.13),p(start+(A-start)*(i+1)/24,0,.13),.162,stone);
+    for(let i=0;i<24;i++)bar(p(start+(A-start)*i/24,0,.13),p(start+(A-start)*(i+1)/24,0,.13),.162,crest);
   }
   roof(false);
   roof(true);
-  const flowers=myeong?Array.from({length:3},(_,i)=>
+  const flowers=compact?Array.from({length:3},(_,i)=>
     '<g transform="translate('+(29+34*i)+' 191)"><path d="M0 -14L14 0L0 14L-14 0Z" fill="#204737" stroke="#997246" stroke-width="2"/><circle r="5" fill="#799d85"/></g>').join(''):'';
   const texture=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">'+
-    '<defs><pattern id="slats" width="18" height="8" patternUnits="userSpaceOnUse"><rect width="18" height="8" fill="'+(myeong?'#9da797':'#172621')+'"/><path d="M0 8V0H18" fill="none" stroke="#477261" stroke-width="5"/></pattern></defs>'+
+    '<defs><pattern id="slats" width="18" height="8" patternUnits="userSpaceOnUse"><rect width="18" height="8" fill="'+(compact?'#9da797':'#172621')+'"/><path d="M0 8V0H18" fill="none" stroke="#477261" stroke-width="5"/></pattern></defs>'+
     '<rect width="256" height="256" fill="#355b50"/><rect x="8" y="41" width="110" height="124" fill="url(#slats)"/>'+
     [20,193,235].map(y=>'<path d="M8 '+y+'h110" stroke="#789381" stroke-width="18"/>').join('')+flowers+'</svg>')).png().toBuffer();
   const stats=await writeTemple({id,b,uv,flowerUV,F,labels:[],finishGeometry:palaceLight({F,H,E,lip,texture})});
