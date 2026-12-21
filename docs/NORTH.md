@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 화성거리 살림집 / Homes on Hwasong Street
+
+평양에서 `화성거리`를 검색한다. 붉은 아치 쌍탑살림집은 3층 상가 앞에서, 원형지붕 팔각살림집은 건너편 원무늬 광장에서 둘러볼 수 있다. 비행 중에는 붉은 아치 사이로 보이는 유리 지붕과 팔각살림집 안뜰의 녹색 육각지붕을 찾아보자. 두 이름은 외관을 따서 붙였다. 상가와 살림집은 [사진](NORTH_PHOTOS.md#hwasong-homes)을 참고한 외관이다.
+
+Search for `Hwasong Street` in Pyongyang. Walk along the shops at the Red Arch Towers or look up from the blue pavement medallion near the Octagonal Towers. Fly over the street to see the glass between the arches and the green hexagonal roof inside the opposite court. The names describe the two pairs. Both sites are exteriors.
+
 ### 평양역전백화점 / Pyongyang Yokjon Department Store
 
 평양역 광장에서 `평양역전백화점`을 찾는다. 녹색 차양 옆으로 들어가 화장품 매대에서 신발 전시장을 지나 다른 문으로 나올 수 있다. 사진에 나온 서로 다른 시기의 전시를 한 층에 모았다. 물건을 구입할 수는 없다. [외관과 매대 사진](NORTH_PHOTOS.md#yokjon-store)

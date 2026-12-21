@@ -663,3 +663,16 @@ The street front follows the mapped footprint and approach. The linked day and n
 The mapped outline turns from Station Square towards Changgwang Street. The 10 m Sentinel-2 views of tile 51SYD on 21 September 2025 and 14 May 2026 were used to check orientation. The map lists five levels. The square elevation follows the three rows of upper windows visible above the display windows in the photographs. The side and rear elevations, setback upper volume, plant, heights, bay counts, canopy use and door positions are estimates.
 
 The walkable hall combines a cosmetics stand photographed in 2021, the Wonsan and Sinuiju shoe stands from autumn 2022 and metal-framed counters seen in spring 2023. This combined floor plan is an interpretation. The displays do not document the current stock.
+
+<a id="hwasong-homes"></a>
+### 화성거리 살림집 / Homes on Hwasong Street
+
+[대로 전경](https://chosonsinbo.com/2023/11/16-143/)과 [보행자 높이에서 본 붉은 아치](https://chosonsinbo.com/2023/04/24-131/)를 대조했다. [3층 상가](https://www.openstreetmap.org/way/1199472039)는 가운데가 꺾이고, 그 위에 37층으로 표시된 [북쪽](https://www.openstreetmap.org/way/1199472037)과 [남쪽](https://www.openstreetmap.org/way/1199472038) 탑이 어긋나게 선다. 탑마다 푸른 유리벽과 발코니를 두고 네 모서리의 붉은 아치를 꼭대기에서 모았다.
+
+[건너편 정면](https://chosonsinbo.com/2023/06/10-175/)에는 둥근 지붕, 상가의 긴 유리띠와 원무늬 광장이 보인다. 지도에 30층으로 표시된 [서쪽](https://www.openstreetmap.org/way/1199472031) 및 [동쪽](https://www.openstreetmap.org/way/1199472032) 탑의 팔각형 평면과 [상가](https://www.openstreetmap.org/relation/19426235) 및 [육각형 동](https://www.openstreetmap.org/relation/19426236)의 윤곽을 따랐다. 2025년 9월 21일과 2026년 5월 14일 Sentinel-2 영상에서 도로와 건물군의 위치를 확인했다. 개별 창과 글자는 이 영상에서 식별할 수 없다.
+
+검색 이름은 외관을 구별하기 위한 설명이다. 옥상 구조의 세부와 높이, 보이지 않는 안뜰과 연결통로, 상점 이름과 품목, 화단, 조명과 바닥 무늬는 추정했다. 사진의 글귀는 옮기지 않았다. 건물 안으로는 들어갈 수 없다.
+
+The avenue and street photographs show four red arches meeting above a blue glass roof on each of the staggered towers. The mapped floor counts are 37 on this side and 30 on the two octagonal towers across the road. The view of the latter pair shows broad round caps, a long strip of shop windows and a circular pavement design. Mapped outlines locate the shops and hexagonal pavilion. Sentinel-2 views from 21 September 2025 and 14 May 2026 confirm the blocks and road alignment. They cannot resolve individual windows or lettering.
+
+Both search names describe the silhouettes. The heights and roof details, hidden court and links, shop signs and merchandise, planting, lighting and paving pattern are interpretations. The lettering in the photographs has been omitted. Only the exteriors are modelled.

@@ -526,7 +526,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0,hwasongSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -554,6 +554,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
+      if(name==='north-hwasong-homes.js' && cell>0 && cell<=15 && painted)hwasongSigns++;
       if(name==='north-yokjon-store.js' && cell>0 && cell<=15 && painted)yokjonSigns++;
       if(name==='north-daesong-store.js' && cell>0 && cell<=15 && painted)daesongSigns++;
       if(name==='north-rungna-water.js' && cell>0 && cell<=13 && painted)splashSigns++;
@@ -1841,6 +1842,27 @@ for(const p of heritage) {
         const a=i*.256;
         await crossSite(p,nearby,[[41.56,0],[54.232,1.98],[67.276,4.14],[79.381,6.12]].map(([r,h])=>[r*Math.sin(a),r*Math.cos(a)-16,h]));
       }
+    }
+  }
+  if(p.key==='hwasongRed'||p.key==='hwasongRound'){
+    assert.equal(p.finish,'hwasongHomes');
+    assert.ok(hwasongSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=3600&&near<=132000,'Hwasong mesh budget');
+    assert.ok(p.estimated && p.walks.length>=(p.key==='hwasongRed'?52:40));
+    const red=p.key==='hwasongRed';
+    if(red){
+      await crossSite(p,nearby,[[-49.49,8.22,.833],[-49.49,11.89,.563],[-24.23,11.89,.451],[-24.23,7.37,.819]]);
+      await crossSite(p,nearby,[[.91,22.17,.826],[.91,26.48,.127],[25.94,26.48,.127],[25.94,21.74,.826]]);
+    }else{
+      await crossSite(p,nearby,[[-11.68,36.37,.824],[-11.68,41.46,.153],[13.06,41.46,.203],[13.06,36.37,.824]]);
+      await crossSite(p,nearby,[[-2.38,61.06,.385],[-2.38,66.42,.449],[-2.38,82.83,.58]]);
+    }
+    for(const [u,v,h] of red?
+      [[-35.83,-20.86,140.05],[17.7,-6.65,140.05],[-50,2,12.48],[32,11,12.48]]:
+      [[-20.71,-18.42,105.242],[25.44,-18.41,105.242],[1.01,1.02,14.211],[5,28,8.76],[1.04,14.68,12.334],[-16,14,8.76]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Hwasong landing '+[p.key,u,v,h,nearby.roofAt(x,z,Infinity)]);
     }
   }
   if(p.key==='yokjonStore'){
