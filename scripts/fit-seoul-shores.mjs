@@ -36,6 +36,36 @@ function walkGrade(x,z) {
   return 38.9-.9*(z+6160)/70+.18*max(0,distance-6);
 }
 
+// The wet samples between these pairs rise several metres above both
+// banks. Use the neighbouring channel on either side for the grade.
+// Only the listed cells were checked against paths, decks and buildings.
+const reaches=[
+  // Near Peace Park
+  [-7580,320,-7540,350, [[-7570,320],[-7570,330],[-7560,330],[-7550,330],[-7560,340],[-7550,340]]],
+  // Near Dongjak-daero and Banpo Park
+  [450,4970,470,4990, [[460,4970],[470,4970],[460,4980],[470,4980],[480,4980]]],
+  [1100,7460,1120,7450, [[1110,7450],[1110,7460]]],
+  // Three short reaches near Mabang-ro
+  [5740,9760,5750,9740, [[5740,9750],[5750,9750]]],
+  [5620,9930,5630,9910, [[5620,9920],[5630,9920]]],
+  [5760,9730,5780,9700, [[5770,9710],[5780,9710],[5760,9720],[5770,9720]]],
+];
+const levels=new Map();
+for(const [x,z,X,Z,points] of reaches) {
+  const name='height_'+floor(x/1000)+'_'+floor(z/1000)+'.bin';
+  const {heights:H,cover:C,n,x0,z0,cell}=decodeTerrainTile(fs.readFileSync(new URL(name,root)),1);
+  const at=(u,v)=>(u-x0)/cell+n*(v-z0)/cell;
+  const a=at(x,z),b=at(X,Z),dx=X-x,dz=Z-z;
+  assert.ok(C[a]===3 && C[b]===3 && abs(H[b]-H[a])<=1.25,'Check stream ends '+name);
+  for(const [u,v] of points) {
+    const q=at(u,v);
+    assert.equal(C[q],3,'Check water mask at '+u+','+v);
+    const t=max(0,min(1,((u-x)*dx+(v-z)*dz)/(dx*dx+dz*dz)));
+    levels.set(u+','+v,H[a]+(H[b]-H[a])*t);
+    areas.push([u,v,u,v]);
+  }
+}
+
 const samples=new Map(),changes=[];
 const {terrain}=JSON.parse(fs.readFileSync(new URL('manifest.json',root)));
 for(const id of terrain.tiles) {
@@ -166,6 +196,11 @@ for(const id of terrain.tiles) {
       assert.notEqual(c,3,'Check Wolyeongji shoreline');
       const grade=walkGrade(x,z);
       if(h>grade+4)h=grade;
+    }
+    const level=levels.get(x+','+z);
+    if(level!==undefined && h>level+4) {
+      assert.equal(c,3,'Check shared water mask at '+x+','+z);
+      h=level;
     }
     const key=x+','+z,y=round(h*10)/10;
     if(samples.has(key))assert.deepEqual([c,y],samples.get(key),'Seam '+key);
