@@ -11,7 +11,7 @@ export async function metroTrip({quest}) {
 
   // Older packs move on selection. In the walkable system this only
   // highlights a station. Start on the street outside City Hall instead.
-  let fare;
+  let fare, paidStamp=0;
   if (subway.walkable) {
     if (stop!==station || !origin.equals(st.pos) || st.metro || q.stats().won!==balance ||
         saved!==!!cities.rail.saved['서울역'])
@@ -110,8 +110,12 @@ export async function metroTrip({quest}) {
       const dest=st.metro;
       await pass(dest.settle);
       walk('street',()=>!st.metro);
-      if (!dest.exited || q.stats().won!==balance-fare || recentSpend().length!==log.length ||
-          JSON.parse(localStorage.getItem(quest)).won!==balance-fare)
+      // Discovery polls the actual passenger position independently of
+      // g.tick. A slow frame can earn the station stamp before the exit.
+      if (!saved && cities.rail.saved['서울역']) paidStamp=cities.guideFacts().reward.rail[1];
+      const expected=balance-fare+paidStamp;
+      if (!dest.exited || q.stats().won!==expected || recentSpend().length!==log.length ||
+          JSON.parse(localStorage.getItem(quest)).won!==expected)
         throw Error('Unexpected fare at Seoul Station exit');
     } finally {
       g.hour=hour;
@@ -130,6 +134,9 @@ export async function metroTrip({quest}) {
   await g.ensureQuests();
   if (q.stats().won-before!==credit || JSON.parse(localStorage.getItem(quest)).won!==before+credit)
     throw Error('Railway reward repeated or missing from save');
-  return {name:stop.name,fare,credit,distance:origin.distanceTo(st.pos),
+  const total=paidStamp+credit;
+  if (subway.walkable && total!==(saved?0:cities.guideFacts().reward.rail[1]))
+    throw Error('Expected one railway reward for the entire journey');
+  return {name:stop.name,fare,credit:total,distance:origin.distanceTo(st.pos),
     error:Math.hypot(stop.spawnX-st.pos.x,stop.spawnZ-st.pos.z)};
 }
