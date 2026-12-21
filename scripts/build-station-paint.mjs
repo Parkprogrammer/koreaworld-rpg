@@ -15,7 +15,7 @@ import {samseongGuides} from './lib/samseong-guides.mjs';
 import {registeredWalks,platformWalks,accessOffset} from './lib/platform-walks.mjs';
 import {medianWalks} from './lib/median-walks.mjs';
 import {throughStreets,sideCrossing} from './lib/through-streets.mjs';
-import {joinApproach} from './lib/gangnam-strokes.mjs';
+import {joinApproach,busProjection} from './lib/gangnam-strokes.mjs';
 import {stopBoxes,keepClear} from './lib/bus-junctions.mjs';
 import {diagonalArms} from './lib/diagonal-arms.mjs';
 
@@ -567,7 +567,9 @@ const square={maxWidth:20,dashZ:-682};
     };
     const l=hit(outer),r=hit(inner),m=(l+r)/2;
     assert.ok(l<0 && r>0 && abs(m)<1.2 && r-l>4 && r-l<7);
-    return [entry.walks.indexOf(walk),cm(x+m*v),cm(z-m*u),u,v,cm((r-l)/2),h,0];
+    // The axis hits both kerbs, but they curve away on either side.
+    // Overlap 12 cm underneath to keep the middle 2 m continuous.
+    return [entry.walks.indexOf(walk),cm(x+m*v),cm(z-m*u),u,v,cm((r-l)/2+.12),h,0];
   }
   const bend=gate.east.corner;
   assert.ok(cm(ch.roads[63].w)===13.8 && cm(ch.roads[67].w)===13.2);
@@ -696,9 +698,10 @@ const square={maxWidth:20,dashZ:-682};
   // side of the junction. The east-west U-turn openings stay intact.
   assert.equal(gangnam.length,2);
   const full=await hdChunk({tx:8,tz:15});
+  const project=await busProjection(full);
   const approaches=[[0,19,113,103],[2,3,118,121,126]];
   entry.busArms=gangnam.map((rows,i)=>{
-    const {paths,cut}=joinApproach(rows,full.survey.medians);
+    const {paths,cut}=joinApproach(rows,full.survey.medians,project);
     return continuous(ch,full,approaches[i],paths,{maxWidth:23,cut});
   });
   entry.busSig=streetSignature(ch,full,true);
