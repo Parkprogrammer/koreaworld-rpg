@@ -86,6 +86,29 @@ function besideRoad(P, at, dist, dy) {
   return out;
 }
 
+// The map builder considers only roads at least 6 m wide when
+// excluding junctions. A smaller side street can still make the worker
+// put two estimated zebras on either side of a mapped crossing.
+function mappedThrough(jx, jz, dirs, ways, xw, hd, segDist) {
+  if (!xw?.length || dirs.length !== 3) return false;
+  const main = dirs.filter(d => d[4] >= 3);
+  if (main.length !== 2) return false;
+  const [a, b] = main, c = ways[a[3]].c;
+  if (c !== ways[b[3]].c || a[0] * b[0] + a[1] * b[1] > -.96) return false;
+  for (let i = 0; i < xw.length; i += 6) {
+    if (xw[i + 5] !== c) continue;
+    const dx = xw[i + 2], dz = xw[i + 3], hw = xw[i + 4];
+    const x = xw[i] + dx * 1.8, z = xw[i + 1] + dz * 1.8;
+    if (hypot(x - jx, z - jz) > 2 || !main.every(([vx, vz, , , w]) =>
+      abs(dx * vx + dz * vz) > .96 && abs(hw - w) <= .2 * w)) continue;
+    // Leave the whole approach available for survey fitting.
+    if (hd?.crossings?.some(p => hypot(p[0] - x, p[1] - z) < 16) ||
+        hd?.stops?.some(p => segDist(x, z, p[0], p[1], p[2], p[3]) < 16)) return false;
+    return true;
+  }
+  return false;
+}
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   const dv = new DataView(I.structs), items = [];
@@ -120,6 +143,7 @@ export function mk(I, b, h) {
   let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    deckStart=undefined;
     bank=null;
     f.bank=(ch.tx===-4 || ch.tx===-5) && ch.tz===11 && han[11]?.junctionEnd ?
       B=>{bank=bankRamps(B,ranges,han[11]);} : null;
@@ -359,6 +383,7 @@ export function mk(I, b, h) {
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
+  f.xw = mappedThrough;
   f.r = (i,n,y) => {
     // Ground ribbons include raised sidewalks. Bridge decks pass a height
     // profile and must keep their independent grade.
@@ -401,7 +426,8 @@ export function mk(I, b, h) {
       marks={...marks,diagonals:forks.diagonals,cornerFace};
     if(forks?.oldForecourt && marks?.undivided)
       marks.undivided=marks.undivided.filter(arm=>arm.paths!==forks.oldForecourt);
-    if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below);
+    const cutEnd=road.detail?.length;
+    if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
     // Fitted roads have their own lane material and clearance. Resolve
@@ -413,6 +439,9 @@ export function mk(I, b, h) {
     }
     if(bank) {bank(road);bank=null;}
     surface?.refresh();
+    // Pads are the last ground ranges, emitted after the decks. Skip
+    // both index walks when this chunk has no fallback crossings.
+    if(ranges.at(-3)>=deckStart)hdPaint.clearPadFaces(road,deckStart,end,cutEnd);
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
     for (let i=0; i<keys.length; i++) {
