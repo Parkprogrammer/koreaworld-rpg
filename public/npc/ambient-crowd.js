@@ -573,8 +573,13 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     const prev = nOrd, el = ordOk; nOrd = 0; inO.fill(0);
     for (let k = 0; k < prev; k++) { const i = order[k]; if (el(i)) { order[nOrd++] = i; inO[i] = 1; } }
     for (let i = 0; i < N; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
-    for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
-    for (let k = 1; k < nOrd; k++) { const i = order[k]; let q = k - 1; while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; } order[q + 1] = i; }
+    for (let k = 0; k < nOrd; k++) {
+      const i = order[k];
+      okey[i] = ch[i]._ai * 1e5 + s[i];
+      let q = k - 1;
+      while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; }
+      order[q + 1] = i;
+    }
     const oth = E.oth, no = E.nOth | 0;
     if (no) {
       heads.fill(-1); occupied.fill(0);
@@ -644,6 +649,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       v[i] += max(-3 * dI, min(dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
     }
+    separateWalkers(E);
+  }
+  function separateWalkers(E) {
     // bodies apart across chains (junctions, a square path beside the pavement, the two ends of a crossing) and oncoming people on
     // one chain: the chain pass above only sees people on the same chain. Under .55 m centre to centre (about a shoulder width and
     // a little), a walker steers off along its chain normal. 1 m cells, people standing or crossing
@@ -659,7 +667,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
         for (let j = SH[shk(gx + ax, gz + az)]; j >= 0; j = SN[j]) {
           if (j === i || mate[i] === j && mate[j] === i || g3[i] === j || g3[j] === i || g3[i] >= 0 && g3[i] === mate[j] || g3[j] >= 0 && g3[j] === mate[i]) continue;
-          const ox = x[i] - x[j], oz = z[i] - z[j], dd = hypot(ox, oz); if (dd >= sR || dd < 1e-4) continue;
+          const ox = x[i] - x[j], oz = z[i] - z[j], r2 = ox * ox + oz * oz;
+          if (r2 >= sR * sR || r2 < 1e-8) continue;
+          const dd = hypot(ox, oz);
           pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
         }
       }
@@ -809,9 +819,13 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   }
   function tailFrame(dt, E, fresh, first) {
     if (!TN) return;
+    if (tOn && tcands.length && tLive < tTarget) fillTail(dt, E, fresh, first);
+    stepTail(dt, E);
+  }
+  function fillTail(dt, E, fresh, first) {
     // fill toward the tail target out past AMB.tIn (out of the seen range, so no fade is needed, but they fade in all the same)
     let budget = first ? TN : fresh ? max(12, ceil(TN * dt / 2.5)) : 6;
-    while (tOn && tcands.length && tLive < tTarget && budget-- > 0) {
+    while (tLive < tTarget && budget-- > 0) {
       const c = tPick();
       let t = -1; for (let k = 0; k < 6; k++) { const u = rand() * c.l; at(c, u, 0); const dd = hypot(P.x - E.px, P.z - E.pz); if (dd >= AMB.tIn && dd <= AMB.rOut) { t = u; break; } }
       if (t < 0) continue;
@@ -819,6 +833,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       // a child is never out alone here (no school gate check this far out): always with an adult
       if (b >= 0 && (E.tkid?.(b) || rand() < (E.pairs ?? AMB.pairs) && tLive < tTarget)) tSpawn(c, t, dir, E, !first, b);
     }
+  }
+  function stepTail(dt, E) {
     let over = tOn ? tLive - tTarget - max(4, tTarget * .1) | 0 : tLive;
     // per frame only the piece ends and the fades; the place (tPos) is worked out where needed: by the renderer for the
     // bodies in view, here for the distance checks every 8th frame
@@ -866,22 +882,12 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     x[i] += dx * k; z[i] += dz * k;
     return gain ? dt || 1 : dl;
   }
-  function frame(dt, E) {
-    frameN++; EE = E; clk += dt;
-    if (!E.nets?.length) { ob.length = 0; stats.n = live; return; }
-    // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
-    const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
-    if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
-    if ((sinceCand += dt) > 2 || E.netsChanged) { sinceCand = 0; candidates(E); }
-    const first = !stats.spawned; if (first) freshT = 5;
-    // On a jump between disjoint views, populate the destination plaza immediately.
-    newView = jump > 2 * AMB.rOut;
-    const fresh = first || (freshT -= dt) > 0;
+  function fillWalkers(dt, E, first, fresh) {
     // spawn toward the target: everyone at the first fill, the whole cap within about 2.5 s while the place is fresh (so a slow
     // frame rate fills it just as fast), else a few per frame out of sight
     let budget = first ? N : fresh ? max(12, ceil(N * dt / 2.5)) : 4;
     const arrival = (first || newView) && !live && target >= 3 && E.arrival?.(cands, E, rand);
-    if (cands.length) for (let i = 0; i < N && live < target && budget > 0; i++) {
+    for (let i = 0; i < N && live < target && budget > 0; i++) {
       if (ch[i] || st[i] !== FREE) continue;
       const lead = !live && arrival;
       const c = lead ? lead.ch : pickChain(), t = lead ? lead.t : spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
@@ -901,8 +907,26 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         break;
       }
     }
-    let over = live - target - max(4, target * .1) | 0;
+  }
+  function frame(dt, E) {
+    frameN++; EE = E; clk += dt;
+    if (!E.nets?.length) { ob.length = 0; stats.n = live; return; }
+    // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
+    const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
+    if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
+    if ((sinceCand += dt) > 2 || E.netsChanged) { sinceCand = 0; candidates(E); }
+    const first = !stats.spawned; if (first) freshT = 5;
+    // On a jump between disjoint views, populate the destination plaza immediately.
+    newView = jump > 2 * AMB.rOut;
+    const fresh = first || (freshT -= dt) > 0;
+    if (live < target && cands.length) fillWalkers(dt, E, first, fresh);
     interact(dt, E);
+    advanceWalkers(dt, E);
+    stats.n = live;
+    tailFrame(dt, E, fresh, first);
+  }
+  function advanceWalkers(dt, E) {
+    let over = live - target - max(4, target * .1) | 0;
     stats.walk = stats.wait = stats.cross = stats.stop = 0;
     ob.length = 0;
     const out2 = (AMB.rOut + 25) ** 2, handoff2 = AMB.cOut ** 2;
@@ -911,7 +935,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       if (!ch[i]) continue;
       const dx = x[i] - E.px, dz = z[i] - E.pz, dist2 = dx * dx + dz * dz;
       // Near the car use the same impulse as the individually simulated citizens.
-      let fall = falls.get(i);
+      let fall = falls.size && falls.get(i);
       if (!fall && E.car && dist2 < 15 * 15 && fade[i] > .5) {
         const kick = E.pedestrianHit?.({ x:x[i], y:y[i], z:z[i] },dt);
         if (kick) {
@@ -1055,8 +1079,6 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       }
       y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
     }
-    stats.n = live;
-    tailFrame(dt, E, fresh, first);
   }
 
   return {
@@ -1269,7 +1291,7 @@ export function createAmbientCrowd(o) {
       const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
       e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
       e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
-      const fall = sim.falls.get(i);
+      const fall = sim.falls.size && sim.falls.get(i);
       if (fall) {
         const u = sin(fall.angle), v = cos(fall.angle);
         e[q+4] = hs*u*s/w; e[q+5] = hs*v; e[q+6] = hs*u*c/w;
