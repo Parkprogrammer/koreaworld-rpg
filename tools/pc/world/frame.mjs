@@ -29,7 +29,8 @@ export function worldFrame(g = globalThis.__game) {
     return actors.length;
   }
   const inside=!!(g.home?.active || g.interact?.inside);
-  const secondary=!inside && globalThis.__koopScenes?.sample(ox,oz);
+  const sceneSample=!inside && globalThis.__koopScenes?.sample(ox,oz);
+  const secondary=sceneSample?.labels?null:sceneSample;
   const isolated=secondary && !(secondary.flags&1);
   for (const a of isolated?[]:g.traffic?.agents ?? []) {
     if (!a?.active || !a.motion) continue;
@@ -179,6 +180,8 @@ export function worldFrame(g = globalThis.__game) {
       cloud: optional(weather?.cloudO) },
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
     ...(secondary && {secondary}),
+    ...(sceneSample?.labels && {boards:sceneSample}),
+    ...(!inside && !secondary && globalThis.__koopStreet && {fixtures:globalThis.__koopStreet(ox,oz)}),
     ...(!inside && !secondary && globalThis.__koopActivities && {activity:globalThis.__koopActivities(pos.x,pos.y,pos.z,ox,oz)}),
     ...(!inside && !secondary && globalThis.__koopTransport && {rides:globalThis.__koopTransport(pos.x,pos.y,pos.z,ox,oz)}),
   };

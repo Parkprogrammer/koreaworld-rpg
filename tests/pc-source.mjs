@@ -87,6 +87,15 @@ try {
   assert.deepEqual(baseline.total,{files:5,bytes:25,observed:1,offline:1});
   assert.ok(!/never-save|no-such-file|private/.test(JSON.stringify(baseline)));
   assert.deepEqual(assetChanges(baseline,scan()),[]);
+  const stop='public/busb/b_0_0.json';
+  mkdirSync(fixture('public/busb'),{recursive:true});
+  writeFileSync(fixture(stop),'{}');
+  const signage=scan();
+  const visit='test:pc-stops -- --sanitize --art --visit';
+  assert.ok(impact({...old,assets:baseline},{...old,assets:signage}).commands.includes(visit));
+  assert.ok(impact({...old,assets:signage},{...old,assets:baseline}).commands.includes(visit));
+  assert.ok(impact(old,{...old,rows:[...old.rows,row('src/props/bus-stops.js')]}).commands.includes(visit));
+  rmSync(fixture(stop));
   writeFileSync(fixture(timetable),'other'); // same size, different day
   rmSync(fixture(hero));
   writeFileSync(fixture('public/north/atlas.bin'),'next');
