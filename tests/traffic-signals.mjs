@@ -244,7 +244,12 @@ try {
   // 차종마다 자료용 IM(그리지 않음, visible false)과 그리는 IM(-lo)이 짝이라, 그려지는 것만 센다
   traffic.root.traverse(o => { if (o.isInstancedMesh && o.visible !== false) ims[o.name] = o; });
   assert.ok(ims['scooter-riders'], 'shared scooter rider batch');
-  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 1 + 3, 'one IM per vehicle kind, riders, and 3 signal draw calls');
+  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 1 + 3 + 1, 'one IM per vehicle kind, riders, 3 signal draw calls and the shadow batch');
+  // Every vehicle casts from one batch that only the sun's camera draws.
+  const hulls = ims['traffic-shadow-hulls'];
+  assert.ok(hulls.castShadow && (hulls.layers.mask & 1) === 0, 'the shadow batch stays out of the colour pass');
+  assert.ok(hulls.instanceMatrix.count >= 2 * trafficMeta.agentSpec.reduce((n, a) => n + a[3], 0), 'two boxes for every vehicle slot');
+  assert.ok(ims['traffic-light-poles-lo'].castShadow && Object.keys(ims).every(k => !/^traffic-.+-lo$/.test(k) || k === 'traffic-light-poles-lo' || !ims[k].castShadow), 'signal posts cast, vehicle models do not');
   assert.equal(ims['traffic-light-poles-lo'].instanceMatrix.count, 120, 'MAX_HEADS must be 120');
   assert.equal(ims['traffic-road-signs'].instanceMatrix.count, 168, 'Road signs: 120 heads + 48 intersection-name plates in the same mesh');
 
