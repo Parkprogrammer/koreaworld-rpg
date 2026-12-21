@@ -964,8 +964,8 @@ export function create(X) {
   const wonNow = () => { if (!QW) G()?.ensureQuests?.()?.then?.(q => { QW = q; }, () => {}); const w = QW?.state?.won; return Number.isFinite(w) ? w : undefined; };
   const HOME_MEAL = 3000; // 집에서 차린 한 끼 장보기 몫 (원, 추정)
   const atHomeNow = (n, px, pz) => { const h = n?.anchors?.home; return !!h && d2(toX(h.lon), toZ(h.lat), px, pz) <= 80; };
-  function homeMeal(l) {
-    dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'eat', w: .8, slot: 1 } }));
+  function homeMeal(l, scheduled = false) {
+    dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'eat', w: .8, slot: 1, fullMeal: scheduled } }));
     // 시간 넘기기의 마지막 칸도 직장 임금과 식비가 지갑에 반영된 뒤 하루 요약을 낸다.
     const charge = q => {
       if (life !== l || !q?.addWon) return;
@@ -1162,7 +1162,7 @@ export function create(X) {
       if (homeFood) {
         life.ate = h;
         life.mealDue = 0;
-        if (!label && !life.fxd?.has(k)) homeMeal(life);
+        if (!label && !life.fxd?.has(k)) homeMeal(life, true);
       }
       const rw = slotReward(b[2], { name: ak, place: label || an.label, price, manual: !!label });
       if (label) {

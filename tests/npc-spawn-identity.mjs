@@ -203,9 +203,10 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     if (ms === 1000) household.resolve(fn);
     return track(fn);
   };
-  const changed = [], possessed = Promise.withResolvers();
+  const changed = [], homeMeals = [], possessed = Promise.withResolvers();
   globalThis.dispatchEvent = e => {
     if (e.type === 'koop:body') changed.push(e.detail.id);
+    if (e.type === 'koop:act' && e.detail.fx === 'eat') homeMeals.push(e.detail);
     if (e.type === 'koop:act' && e.detail.fx === 'possess') possessed.resolve(e.detail);
   };
   document.getElementById = id => id === 'start' ? { addEventListener() {} } : null;
@@ -384,6 +385,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     await tick();
     assert.equal(S.simClockH, 7.5);
     assert.deepEqual(charges, [3000, 10400, 3000]);
+    assert.equal(homeMeals.filter(e => e.fullMeal).length, 2, 'both skipped home meals fill hunger without a second effect');
     assert.equal(wages.length, 2);
     const earned = wages[0] + wages[1], spent = 16400;
     assert.equal(state.won, 300000 + earned - spent);
@@ -427,6 +429,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     await visit(18.75, 'home');
     await visit(19.5, 'home');
     assert.deepEqual(charges, [3000], 'one meal covers a late return');
+    assert.equal(homeMeals.at(-1).fullMeal, true, 'returning for dinner has the same hunger effect as skipping');
 
     // 강강민의 평일 휴무. 점심을 집에서 먹고 장을 보는 12:15~16:30에 식당값을 청구하지 않는다.
     Date.now = () => Date.parse('2027-01-08T12:00:00+09:00');
