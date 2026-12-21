@@ -75,7 +75,20 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
     previous={main,sub,line,code};
     const col=line?.color || grey;
     c.clearRect(0,0,W,H);
-    if(kind==='rail-entry') {
+    if(kind==='departures') {
+      frame('#0c1b26');
+      box(.01,.022,.98,.136,'#14517d');
+      for(const [i,heading] of ['열차','행선지','타는 곳','도착'].entries())
+        text(heading,[.213,.514,.725,.891][i],.091,.17,.084,paper);
+      main.forEach((row,i)=>{
+        const cy=.231+i*.132;
+        if(i%2) box(.01,cy-.06,.98,.119,'#192e40');
+        text(row.name,.213,cy,.36,.088,paper);
+        text(row.dest,.514,cy,.21,.093,'#ffdd76');
+        text(String(row.number),.725,cy,.12,.091,paper);
+        text(row.wait?row.wait+'s':'승차',.891,cy,.14,.084,row.wait?paper:'#68edbe');
+      });
+    } else if(kind==='rail-entry') {
       frame(col);
       text(main,.325,.507,.55,.624,paper,800);
       box(.615,.184,.005,.632,paper);

@@ -842,6 +842,56 @@ try {
     t.cancel();
   }
   console.log('[PASS] walk between platforms and return with one ticket',sites);
+  // Load outside-capital entrances through the same lazy path as the game.
+  scene.userData.metroData=json('props-ext/regional-metro.json');
+  velVec.set(0,0,0);
+  system.update(.05,st.pos);
+  for(let i=0;i<100 && !system.rail.stations[9].connection;i++) await tick();
+  const hubs=system.rail.stations.filter(s=>s.hub.metroId);
+  function walkToConnection(t) {
+    const p=t.room.connection;
+    assert.ok(p,t.station.name+' has a transfer door');
+    st.camYaw=t.yaw+Math.PI;
+    const goal=p.side?p.z:t.path.hall+1;
+    for(let n=0;n<150 && Math.abs(goal-t.z)>.13;n++) t.step(.05,[Math.sign(goal-t.z),0,true]);
+    for(let n=0;n<200 && !t.cross && Math.abs(p.x-t.x)>.13;n++) t.step(.05,[0,Math.sign(t.x-p.x),true]);
+    if(!p.side) for(let n=0;n<20 && !t.cross;n++) t.step(.05,[-1,0,true]);
+    assert.ok(t.cross?.public,t.station.name+' transfer at '+t.x+','+t.z+' to '+p.x+','+p.z);
+    return t.cross.link;
+  }
+  let passages=0;
+  for(const s of hubs) {
+    assert.equal(s.connection?.id,s.hub.metroId,s.name);
+    assert.equal(s.connection.connection.id,s.id);
+    if(sample && !['서울','수서','부산'].includes(s.name)) continue;
+    const {exitX:x,exitZ:z,exitYaw:a}=s;
+    st.pos.set(x-2.48*Math.sin(a),0,z-2.48*Math.cos(a));
+    velVec.set(2*Math.sin(a),0,2*Math.cos(a));
+    system.refreshHeights(st.pos);
+    system.update(.05,st.pos);
+    const start=st.metro,count=entries;
+    forward(Math.ceil((start.path.hall+.7-start.z)*4));
+    walkToConnection(start);
+    forward(5);
+    for(let i=0;i<8 && start.cross;i++) start.step(.05,[-1,0,true]);
+    assert.ok(!start.cross && st.metro===start);
+    for(const target of [s.connection,s]) {
+      const link=walkToConnection(st.metro);
+      forward(Math.ceil(link.length*4));
+      assert.equal(st.metro?.station.id,target.id,s.name);
+      assert.equal(entries,count);
+      assert.ok(!st.metro.barrier.ticket);
+      forward(7);
+    }
+    st.camYaw=st.metro.yaw+Math.PI;
+    approachGate();
+    await tick();
+    assert.equal(entries,count+1);
+    st.metro.cancel();
+    passages++;
+  }
+  console.log('[PASS] public concourse round trips and admission',passages);
+
   let intercityTrips=0;
   assert.equal(system.rail.stations.length,63);
   for(const s of system.rail.stations) {
@@ -878,8 +928,29 @@ try {
     travel(t);
     assert.equal(t.ride.index,t.dock+1);
     walkOff(t);
-    await exitStation();
-    assert.equal(entries,count+1);
+    if(s.name==='서울') {
+      const arrival=st.metro, before=settled.length;
+      assert.equal(arrival.station.name,'영등포');
+      forward(Math.ceil(arrival.path.edge*4));
+      assert.ok(arrival.settle.pending);
+      await tick();
+      forward(10);
+      assert.equal(settled.length,before+1);
+      assert.ok(!arrival.transfer);
+      forward(10);
+      const link=walkToConnection(arrival);
+      forward(Math.ceil(link.length*4)+7);
+      assert.equal(st.metro.station.id,'ov-030');
+      assert.equal(entries,count+1);
+      st.camYaw=st.metro.yaw+Math.PI;
+      const metroRide=await board();
+      assert.equal(entries,count+2);
+      assert.ok(!metroRide.station.intercity);
+      metroRide.cancel();
+    } else {
+      await exitStation();
+      assert.equal(entries,count+1);
+    }
     intercityTrips++;
   }
   console.log('[PASS] intercity entrance, platform, boarding, ride and exit',intercityTrips);
