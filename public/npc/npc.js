@@ -30,15 +30,14 @@ import {
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
-import { suneungPlan } from './suneung-plan.js';
-import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, cutAtZebras } from './crosswalk.js';
+import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
 import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { attachRoutine, restWorks } from './work-day.js';
+import { attachRoutine, selectDay, dayKey } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
@@ -95,7 +94,8 @@ export function createNpcManager(
     if (ride) setNav(0);
     if (open) closeDrawer();
   }
-  const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });
+  const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T,
+    planFor: c => selectDay(c, restOn, snOn, dayK) });
   let dens = null, sim = null, T, ui, rainShock = false, speedMult = 1, simClockH = null, socClk = 0, socAcc = 0, evAcc = 0, modeLbl = '', bubCd = 0, bubU = '', quietMode = true;
 
   let lastLow = false;
@@ -166,7 +166,7 @@ export function createNpcManager(
     if (existing || !u?.startsWith('national:')) return existing;
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
-    if (n && !restOn && snOn) n.plan = suneungPlan(n.planW);
+    if (n?.planW) n.plan = selectDay(n, restOn, snOn, dayK);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -203,6 +203,7 @@ export function createNpcManager(
     if (a.ch?.sky) return pl.skyStep(a,x,z,segProj);
     // A sidestep to pass an oncoming walker must also stay off the stop bar.
     const pad = a._np?.via?.[6], sy = swA(x, z, pad && !onCrossing(pad,x,z) ? 1 : 2);
+    if (!fitsKerb(pad,x,z)) return false;
     if (a.marketWalk && a.ch?.c === 6 && !a._np && canStop(a) && coll.hits?.({x,z},.36)) return false;
     if (a.afterMeet?.room && (!paved(x,z) || coll.hits?.({x,z},.4) || coll.inTrafficLane?.(x,z,sy))) return false;
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
@@ -446,7 +447,14 @@ export function createNpcManager(
     const ways = Array.from(streamer.roadWaysAround?.(mid(tx), mid(tz), 10) || []);
     // Open pedestrian squares lack street centrelines. Screened walks
     // use the existing trail checks, passing room and resident pool.
-    if (!reg) for (const pts of T.sp.plazas?.[k] || []) ways.push({ c:7, w:2.6, pts, plaza:pts[0] });
+    const squares = !reg && T.sp.plazas?.[k], entrances = squares && [];
+    if (squares) for (const pts of squares) {
+      ways.push({ c:7, w:2.6, pts, plaza:pts[0] });
+      // A new kerb can shift the usual 125 m cuts, leaving an entire
+      // street without an endpoint at the square. Use paved entries only.
+      for (const [x,z] of [pts[0],pts.at(-1)])
+        if (swA(x,z) > -1e8 && !entrances.some(p=>p[0]===x && p[1]===z)) entrances.push([x,z]);
+    }
     // An alley-class (5) piece that runs mostly within 6 m of a class 0 to 2 carriageway edge is a frontage or median service lane of
     // that arterial (Yeouido-daero's one-way side lanes): cars use it and the arterial's own pavement carries the walkers.
     const arts = ways.filter(a => a.c >= 0 && a.c <= 2 && !a.bridge && a.pts?.length > 1);
@@ -541,7 +549,9 @@ export function createNpcManager(
             if (!raw.length || ds >= 1.1) {
               if (raw.length) rLen += d2(vx, vz, raw.at(-1)[0], raw.at(-1)[1]);
               raw.push([vx, vz, sy, lw]);
-              if (rLen >= 125) { const tail = raw.at(-1); flush(); raw.push(tail); }
+              // Within about half a sampling step plus room for the kerb.
+              const entry = entrances && !pw && rLen >= 11 && entrances.some(([x,z])=>d2(vx,vz,x,z)<3);
+              if (entry || rLen >= 125) { const tail = raw.at(-1); flush(); raw.push(tail); }
             }
           }
         }
@@ -772,7 +782,7 @@ export function createNpcManager(
           if (!list) continue;
           for (const id of list) {
             const a=all[id];
-            if (a.c<=4) continue;
+            if (a.c<=4 || a.trail?.plaza) continue;
             for (let e=0;e<2;e++) {
               const k=e?a.p.length-2:0, dx=a.p[k]-x,dz=a.p[k+1]-z,d=hy(dx,dz);
               if (d>5 || !d || regCh(a)) continue;
@@ -823,6 +833,9 @@ export function createNpcManager(
             const ax = ea ? pa.at(-2) : pa[0], az = ea ? pa.at(-1) : pa[1], bx = eb ? pb.at(-2) : pb[0], bz = eb ? pb.at(-1) : pb[1];
             if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5) continue;
             const d = d2(ax, az, bx, bz);
+            // Surveyed square paths meet the street at a nearby entrance.
+            // A distant pavement is not a new way across the square.
+            if (d >= 4.8 && (A.trail?.plaza || B.trail?.plaza)) continue;
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
             if (link) lk.push(ea, eb, link === 2);
@@ -1856,7 +1869,7 @@ export function createNpcManager(
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
       // 담배 한 대 (추정): 흡연자가 일하다, 쉬다, 먹고 나서 멈추면 반쯤은 그 자리에서 40~70초 피운다. 공원, 아이 곁, 비 오는 날은 안 피운다
-      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0]) && Math.random() < .45) {
+      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0], curSido) && Math.random() < .45) {
         a.smk = simT - (a.hs0 & 7); a.wt = max(a.wt, 40 + (a.hs0 % 31)); a.ph = 0; }
       else if (a.marketWalk && a.ch?.c === 6 && !a._rd && !a._np && canStop(a) && pl.marketAisle(market,a.x,a.z)) {
         // 구경하려 서는 곳만 통행로에서 양옆으로 한정한다.
@@ -2167,10 +2180,18 @@ export function createNpcManager(
     pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
     groundLow: lowY, // walkways below street level (stream-walks.js): not a pavement that overhangs the channel
-    walk: (mx, mz, dx, dz, x, z, y) => {
+    walk: (mx, mz, dx, dz, x, z, y, via, speed) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
-      ambCross.x = x; ambCross.z = z; ambCross.y = y; ambCross._np = {};
-      return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz);
+      const site = via?.[6]?.site;
+      // A single-file landing cannot take a second wave through the
+      // foreground walkers. Give those at the same crossing priority.
+      if (site?.gateSlope) {
+        for (const a of active) if (!a.ab && a._np?.via?.[6]?.site === site) return false;
+        for (const a of crowd) if (!a.ab && a._np?.via?.[6]?.site === site) return false;
+      }
+      ambCross.x = x; ambCross.z = z; ambCross.y = y;
+      ambCross.spd = site ? speed : 1.35;
+      return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz, via);
     },
     red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
   };
@@ -2212,16 +2233,18 @@ export function createNpcManager(
     }
   }
   // 쉬는 날(토, 일, 공휴일, 대체공휴일)에는 굽힌 휴일 계획(routines.json plansRest)을 쓴다. 날이 바뀌면 다시 고른다 (__game.weekday로 고정 가능)
-  let restOn = null, snOn = false, restT = 0;
+  let restOn = null, snOn = false, restT = 0, dayK = null;
   function restSync(force) {
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
-    if (!force && on === restOn && sn === snOn) return;
-    restOn = on; snOn = sn;
+    // 그날의 일과(work-day.js dayPlan): 한국 날짜가 바뀌면 다시 고른다. 요일을 고정한 점검(__game.weekday)에서는 날짜로 가르지 않는다
+    const dk = dayKey();
+    if (!force && on === restOn && sn === snOn && dk === dayK) return;
+    restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
     regCit.clear();
     const residents = body && /^(national|kr):/.test(body.uuid) ? [...citizens, body] : citizens;
-    for (const c of residents) if (c.planW) c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
+    for (const c of residents) if (c.planW) c.plan = selectDay(c, on, sn, dk);
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
@@ -2964,7 +2987,7 @@ export function createNpcManager(
         // 유모차 미는 사람 (walk-style.js pushesStroller, 추정). 가게 일 하는 사람과 앉은 사람은 빼고, 정해지면 그 사람은 계속 민다
         a.xl = a.sit && !a.stall && a.st?.tableYaw == null ? seatCross(a.hs0, n?.age ?? 30, n?.sex !== T.ch.sx[0], simT) : 0; // 벤치에서 다리 꼬기 (추정)
         a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타는 두 손, 군중은 빈손 하나로 든다)
-        a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
+        a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity, curSido)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
         // 낮은 해 눈부심 (추정): 맑은 날 해가 3~18도 높이에 있고 그쪽으로 35도 안을 보고 걸으면 25%가 몇 초씩 손 차양을 한다 (사람마다 해시, 15초 주기 가운데 6초)
         a.vis = !!sunLow && !a.wet && !a.sit && a.gaitMode === 1 && !a.carry && !a.strl && !a.trl && !a.sbg && !a.hih && !isKid(a.npc) && (Math.imul(a.hs0 ^ 0x3c6ef372, 0x85ebca6b) >>> 0) % 100 < 25 &&
