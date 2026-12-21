@@ -118,6 +118,98 @@ for(const [key,group,recipes] of groups){
 }
 // A missing detail file must leave a usable room. Test the shipped
 // triangles at the collision surfaces, including the entrance sightline.
+// The district already blocks solid furniture while optional detail is still loading.
+// Cast in the shipped 2 cm vertex stream, inside each room, in both levels.
+function checkStationSurfaces(entry,level,source,offset,count){
+  const tag=entry.key+' '+level,vertices=[];
+  for(let i=offset;i<offset+13*count;i+=13)
+    vertices.push(new THREE.Vector3(source.readInt16LE(i)/50,source.readInt16LE(i+2)/50,source.readInt16LE(i+4)/50));
+  const ray=new THREE.Ray(),hit=new THREE.Vector3();
+  function surface(x,z,y,dx=0,dz=0){
+    const r=Math.hypot(dx,dz)||.04;
+    ray.origin.set(x+dx,y+(dx||dz?0:r),z+dz);
+    ray.direction.set(-dx,dx||dz?0:-r,-dz).normalize();
+    for(let i=0;i<vertices.length;i+=3){
+      if(ray.intersectTriangle(vertices[i],vertices[i+1],vertices[i+2],false,hit)
+        &&hit.distanceTo(ray.origin)<=2*r)return true;
+    }
+    return false;
+  }
+  function test(x,z,y,dx,dz){
+    const solid=entry.colliders.some(([t,b,...ring])=>y<=t+.1 && (b==null||y>=b-.1) && pointInPoly(x,z,ring));
+    assert.ok(solid,tag+' missing obstacle at '+[x,z,y]);
+    assert.ok(surface(x,z,y,dx,dz),tag+' missing mesh at '+[x,z,y]);
+  }
+  if(entry.key==='sinuiju'){
+    test(.815-10.21,5.395,1.908);
+    test(.815+10.156,6.43,1.943);
+    for(const s of [-1,1]){
+      for(const z of [-4.477,.793])test(.815+s*5.437,z,1.448);
+      test(.815+s*10.235,-2.487,1.448);
+      test(.815+s*2.671,-8.804,2,0,.15);
+      test(.815+s*3.764,-6.122,1.974);
+    }
+    test(.815-3.167,.791,1.591);
+    test(.815+3.077,-4.431,1.519);
+    for(const x of [-17.08,-5.72,5.72,17.08])test(x+.61,-15.26,1.39);
+    test(11.812,-15.517,1.567);
+    test(1.2,-40.865,1.668);
+    assert.ok(!surface(.815,-8.8,2,0,.5),tag+' blocked platform exit');
+  }
+  if(entry.key==='sinuijuMuseum'){
+    for(const s of [-1,1]){
+      for(const j of [5.805,10.071])test(-3.55+s*j,29.941,1.966);
+      for(const j of [5,14])test(-3.55+s*j,19.41,1.516);
+      test(9.63+s*8.85,-18.968,1.428);
+      test(9.63+s*(8.85-3.878+.08),-19.403,1.516);
+    }
+    test(-3.55-7.294,25.206,1.754);
+    test(-3.55+7.294,25.206,1.763);
+    for(const x of [-25.591,-14.56,18.491])test(x,13.352,1.45);
+  }
+  if(entry.key==='sinuijuInn'){
+    test(7.62,3.981,1.584);
+    for(let i=0;i<5;i++)test(1.626+i*.65,3.634+i%2*.41,1.31);
+    for(const z of [2.12,5.736])test(-5.263,z-.08,1.066);
+    test(-5.263,3.836,1.085);
+    for(const x of [15.538,19.557,23.542])for(const z of [2.311,5.596]){
+      test(x,z,1.434);
+      for(const s of [-1,1])test(x,z+s*.89,1.132);
+    }
+  }
+  if(entry.key==='sinuijuReading'){
+    for(const s of [-1,1]){
+      test(s*4.156,10.985,1.066);
+      for(const z of [-6.452,-.272,6.292])test(s*6.637,z,2,.3,0);
+      for(const z of [-3.259,2.864])assert.ok(!surface(s*6.637,z,2,.3,0),tag+' blocked cross aisle');
+      test(s*3.843,-7.236,2.658);
+    }
+    for(const x of [-10.634,-15.016,-19.398,-22.631])for(const z of [-4.269,4.27])test(x,z,2.658);
+    for(const x of [11.162,19.526])for(const z of [-7.183,7.177])test(x,z,2.658);
+    for(const x of [11.182,19.566])for(const z of [-3.056,3.067]){
+      test(x,z,1.368);
+      for(const s of [-1,1])test(x,z+1.075*s,1.07);
+    }
+    test(0,-2.19,1.56);
+    test(0,-6.041,2.02,.65,0);
+  }
+  if(entry.key==='sinuijuSquare')for(const s of [-1,1]){
+    for(const j of [19.116,24.171])test(s*j,13.674,.466);
+    for(const j of [-1,1])test(11.174*s+j*3.143,-21.125,.494);
+    for(const z of [-18.214,1.784,22.68])test(s*26.511,z,.4,.3,0);
+    for(const i of [0,1])test(s*(2.478+3.811*i),12.022,.895+(i?.696:.852)*1.85,0,.35);
+  }
+  if(entry.key==='yanggakdo'){
+    const hall=(x,z,y)=>test(7.28+(x-z)*Math.SQRT1_2,51.31+(x+z)*Math.SQRT1_2,y);
+    for(let i=0;i<30;i++)hall(-24.061,-3.355-(i+.5)*.353,.123+(i+1)*(5.037-.123)/30);
+    for(let i=0;i<4;i++)hall(-18.007+i*3.221,-13.357,level==='near'?1.315:1.28);
+    for(const z of [-13.513,-6.142]){
+      hall(18.853,z,.532);
+      for(const s of [-1,1])hall(18.853,z+s*1.596,.528);
+    }
+    for(const s of [-1,1])hall(12.148+s*1.092,-17.966-.093,.988);
+  }
+}
 function checkMasikSurfaces(entry,level,source,offset,count){
   const vertices=[];
   for(let i=offset;i<offset+count*13;i+=13)
@@ -229,6 +321,8 @@ for (const [key,wanted] of streams) {
           if(a*y===b*x && c*x===a*z && b*z===c*y)assert.fail('Collapsed face '+entry.key);
         }
       }
+      if(key==='sinuiju'||key==='sinuiju-square'||entry.key==='yanggakdo')
+        checkStationSurfaces(entry,level,source,offset,count);
       if(entry.key==='hwasonggak'){
         // A missing detail stream must not turn solid tables or open door
         // leaves into invisible walls. Match a top face to each footprint.
