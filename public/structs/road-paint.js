@@ -284,8 +284,14 @@ export function forkEdges(hd,ch) {
   // missing trace or a stale signature must only revoke its own rows.
   const routes=through || connector ? [] : null;
   if(through) {
-    for(const route of [through,marks.station.continuation])
-      if(route && stripeSignature(ch,hd,route.paths)===route.sig)routes.push({route,spans:[]});
+    for(const route of [through,marks.station.continuation])if(route) {
+      if(stripeSignature(ch,hd,route.paths)===route.sig)routes.push({route,spans:[]});
+      else if(route===marks.station.continuation) {
+        // A procedural fallback centres itself on the original road
+        // edges. Never widen that ribbon for an unavailable lane fit.
+        marks.station={...marks.station,continuation:null,verge:marks.station.verge?.slice(0,3)};
+      }
+    }
   } else if(connector && stripeSignature(ch,hd,connector.slice(2))===connector[0])
     routes.push({spans:[]});
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];

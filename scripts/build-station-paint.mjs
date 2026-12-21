@@ -481,7 +481,7 @@ const square={maxWidth:20,dashZ:-682};
   }
   assert.ok(abs(ch.roads[41].w-19.4)<.01);
   entry.verge=[41,pavement.profile.filter(([z])=>z<=-523),
-    {49:east[0].profile.filter(([z])=>z<=-517),52:east[1].profile,61:forecourt.east.profile}];
+    {49:east[0].profile.filter(([z])=>z<=-517),52:east[1].profile}];
   const {corner}=forecourt.east;
   const [x0,z0,x1,z1]=ch.roads[61].pts;
   const [u,v]=unit(x1-x0,z1-z0);
@@ -491,7 +491,7 @@ const square={maxWidth:20,dashZ:-682};
   // Only 61 turns. Terminate the overlapping 58 paving at the first
   // row of 61. The back of the paving and last 7 m of blend into the
   // side road are estimates. Both halves share one A4 corner point.
-  entry.verge.push({side:66,width:3,main:61,lead:58,west:forecourt.west.profile,
+  entry.verge.push({side:66,width:3,main:61,lead:58,west:forecourt.west.profile,east:forecourt.east.profile,
     seam:[x0-10.3*v,z0+10.3*u,z0+6.3*u].map(cm),back:[-58.2,-857.1],apex:[-63.1,-860],
     edge:[...corner.slice(-3),[-46,-861.5]],mainPath:corner.slice(0,10),sidePath:corner.slice(9,-2).reverse()});
   entry.through=continuous(ch,hd,[41,49,52],squareNorth,{...square,minZ:-675});

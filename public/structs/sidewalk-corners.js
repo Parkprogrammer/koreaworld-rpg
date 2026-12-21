@@ -141,8 +141,9 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
   if (!B) return q;
   if (s<0 && wi===innerWalk) return [];
   const bend=s===1 && verge?.[3];
-  const full=s===1 && verge && (w===4 || wi===bend?.side && w===bend.width);
-  const east=full && verge[2]?.[wi===bend?.lead?bend.main:wi];
+  const full=s===1 && verge && (w===4 || bend && wi===bend.side && w===bend.width);
+  const north=bend?.east && (wi===bend.main || wi===bend.lead);
+  const east=full && (north?bend.east:verge[2]?.[wi]);
   const side=bend && wi===bend.side && bend.edge;
   let out = q;
   for (let e = 0; e < 2; e++) {
@@ -260,7 +261,7 @@ export function registerShoulder(r,ways,start,n) {
 function flare(wi,x,z) {
   const bend=verge[3],west=wi===verge[0];
   if(!bend?.west || !west && wi!==bend.lead && wi!==bend.main)return 0;
-  const edge=west?bend.west:verge[2][bend.main];
+  const edge=west?bend.west:bend.east;
   const target=sejongKerb(edge,z);
   if(target==null)return 0;
   if(west)return min(0,target-x)*min(1,(z-edge[0][0])/18);
