@@ -1,6 +1,7 @@
 // Only gameplay fields of the player's phone and powers cross a local
 // handoff. Contacts and housing are body-owned and already travel in life.
 // Keep the original key names to avoid a second implementation of a rule.
+import { readFileSync } from 'node:fs';
 import { PHONE,parseGameRecord } from '../life-state.mjs';
 import { DEFAULT_POLICY as rates } from '../../../public/economy/econ-core.js';
 import { DEFAULT_POLICY as metro } from '../../../public/gov/gov-model.js';
@@ -11,6 +12,13 @@ export const POWERS='seoulworld-rpg.god.v1';
 export const CHECKUP='seoulworld-rpg.checkup.v1', WORKDAY='seoulworld-rpg.workday.v1';
 export const TRAINING='seoulworld-rpg.safety-edu.v1', PARTTIME='seoulworld-rpg.parttime.v1';
 export const VEHICLE='seoulworld-rpg.carjack.v1', NEEDS='seoulworld-rpg.needs.v1', MIND='seoulworld-rpg.mind.v1';
+// src/walking.js uses the first six slots from the boot manifest. Read
+// exactly these slots. A new config entry must not widen the handoff.
+const boot=JSON.parse(readFileSync(new URL('../../../public/data/streamer-shaders.json',import.meta.url)));
+export const roofKeys=Object.freeze(boot.ui.lsK.slice(0,6));
+if (new Set(roofKeys).size!==6 || !roofKeys.every(s=>/^seoulworld\.(?:roof[a-z.]*|tanks|nightspot|giwa)\.v\d+$/.test(s)))
+  throw Error('Check the discovery slots used by src/walking.js');
+const [ROOFS,BEST,TANKS,NIGHT,TITLES,TILES]=roofKeys;
 
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const key=id=>typeof id==='string' && id.length>0 && id.length<=256;
@@ -36,6 +44,7 @@ const employment=v=>fields(v,{n:count,won:count,rep:o=>all(o,shift)}) && count(v
 const level=v=>Number.isFinite(v) && v>=0 && v<=100;
 const need=v=>fields(v,{t:count,n:r=>fields(r,{soc:level,ene:level,fun:level,hun:level,hyg:level})}) &&
   count(v.t) && table(v.n);
+const locations=a=>list(a,x=>typeof x==='string' && /^-?\d{1,9},-?\d{1,9}$/.test(x));
 const parts={
   [VEHICLE]:{n:count,fares:count,rescues:count,fires:count,escapes:count,busted:count,
     stunt:s=>Number.isFinite(s)&&s>=0},
@@ -46,6 +55,12 @@ const parts={
   [POWERS]:{gift:flag,a:r=>all(r,count)}
 };
 const whole={
+  [ROOFS]:o=>all(o,count),
+  [BEST]:count,
+  [TANKS]:a=>locations(a) && a.length<=500,
+  [NIGHT]:locations,
+  [TITLES]:o=>all(o,x=>x===1),
+  [TILES]:a=>locations(a) && a.length<=500,
   // When a body slot ages out, the web UI can still remember this
   // character's needs for a day. Leave expiration to that same code.
   [NEEDS]:o=>all(o,need),
