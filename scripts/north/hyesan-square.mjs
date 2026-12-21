@@ -493,13 +493,14 @@ function display(m,x,n){
   }
 }
 
-export function kwangjangStore(m){
-  const roof=0xa7493e;
-  volume(m,-.146,-.984,97.193,18.793,14.013,0xe1d2bb,roof);
-  volume(m,38.718,-.562,19.536,20.356,11.939,0xb2d5d5,slate);
-  volume(m,-7.648,-.176,15.711,20.86,15.27,ivory,roof,3.917);
-  wall(m,-.148,-10.431,PI,96.82,.472,12.871,chalk,1,30,4);
-  for(const s of pair)wall(m,-.145+s*48.662,-.96,-s*PI/2,18.415,.567,12.924,milk,1,6,4);
+function storeBuilding(m, setback){
+  const roof=0xa7493e, half=setback/2;
+  // Keep the rear wall fixed beside the neighbouring houses.
+  volume(m,-.146,-.984+half,97.193,18.793-setback,14.013,0xe1d2bb,roof);
+  volume(m,38.718,-.562+half,19.536,20.356-setback,11.939,0xb2d5d5,slate);
+  volume(m,-7.648,-.176+half,15.711,20.86-setback,15.27,ivory,roof,3.917);
+  wall(m,-.148,-10.431+setback,PI,96.82,.472,12.871,chalk,1,30,4);
+  for(const s of pair)wall(m,-.145+s*48.662,-.96+half,-s*PI/2,18.415-setback,.567,12.924,milk,1,6,4);
   for(const [x,w,h,n] of [[-32.109,33.218,13.222,7],[14.573,28.776,13.179,6],[38.647,19.366,11.03,4]]){
     const annex=x>30,b=annex?3.738:4.139;
     m.box(x,9.004,w,2.424,-1.419,h,annex?0xc2dbdc:0xe2d6bd,3);
@@ -544,6 +545,13 @@ export function kwangjangStore(m){
   m.loft(u,9.966,16.184,3.884,4.271,3.792);
   m.box(u,10.193,15.281,.714,12.461,14.864,copper);
   panel(m,u,10.618,15.005,12.561,14.762,white,8);
+}
+
+export function kwangjangStore(m){
+  // Clear the full 3 m pavement on the square side, including the steps
+  // and display cases. The parked cars stay on their original pads.
+  const setback=3.5;
+  m.frame(0,-setback,0,()=>storeBuilding(m,setback));
   if(!m.near)return;
   lorry(m,28.913,76.247,.022,.34,0x637974,true);
   lorry(m,34.456,74.191,-.038,.34,0xb65945,false);
