@@ -15,6 +15,7 @@ HEADER = Path(__file__).resolve().parents[1] / "Source/KOOPWorldEditor/KoopMater
 SHARED = {
     "Tint": "float3", "Pcm": "float3", "Ribbon": "float2", "RoadTag": "float2",
     "SecondsInScene": "float", "NightAmount": "float",
+    "Wetness": "float", "SnowCover": "float",
 }
 EXTRA = {
     "Moving ripple normal": {f"Hit{i}": "float3" for i in range(6)},
@@ -26,7 +27,7 @@ EXTRA = {
     "Occlusion": {"OcclusionMap": "float3", "Amount": "float"},
     "Emission": {"LensRGB": "float3", "GlowMap": "float3"},
 }
-SCALAR = {"Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness"}
+SCALAR = {"Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film"}
 
 
 def expressions(header=HEADER):

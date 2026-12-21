@@ -13,6 +13,43 @@ const wrap = [10497, 33071, 33648]; // repeat, clamp, mirror
 const digest = data => createHash('sha256').update(data).digest('hex');
 const limit = 8192;
 
+// Apply KHR_texture_transform in the same order as the game. The decoder
+// reads normalized accessors in their original range, then moves tangent
+// space to UV0. Do not modify a shared accessor, sampler or material.
+export function surfaceCoordinates(primitive) {
+  const mat = primitive.getMaterial(), channels = [], bindings = {};
+  if (!mat) return null;
+  for (const [slot,field] of [...roles].sort(([a],[b]) => +(b === 'normal') - +(a === 'normal'))) {
+    const info = mat['get' + field + 'TextureInfo']();
+    if (!info) continue;
+    if (info.listExtensions().some(x => x.extensionName !== 'KHR_texture_transform'))
+      throw Error('Unsupported texture transform');
+    const tx = info.getExtension('KHR_texture_transform');
+    const src = tx?.getTexCoord() ?? info.getTexCoord();
+    const attr = primitive.getAttribute('TEXCOORD_' + src);
+    if (!attr || attr.getType() !== 'VEC2') throw Error('Missing TEXCOORD_' + src);
+    const [u,v] = tx?.getOffset() ?? [0,0], [a,b] = tx?.getScale() ?? [1,1];
+    const rotation = tx?.getRotation() ?? 0;
+    if (![u,v,a,b,rotation].every(Number.isFinite)) throw Error('Invalid UV transform');
+    const key = [src,u,v,a,b,rotation].join('/');
+    let channel = channels.findIndex(t => t.key === key);
+    if (channel < 0) {
+      if (channels.length === 2) throw Error('More than two independent UV sets');
+      const c = Math.cos(rotation), s = Math.sin(rotation);
+      channel = channels.length;
+      channels.push({ key, getElement(i,tmp) {
+        attr.getElement(i,tmp);
+        const x = a*tmp[0], y = b*tmp[1];
+        tmp[0] = u + c*x - s*y;
+        tmp[1] = v + s*x + c*y;
+        return tmp;
+      } });
+    }
+    bindings[slot] = channel;
+  }
+  return channels.length ? { channels, bindings } : null;
+}
+
 export async function encodeTexture(image, mode, wrapS, wrapT) {
   if (![0, 1, 2].includes(mode) || !wrap.includes(wrapS) || !wrap.includes(wrapT))
     throw Error('invalid texture encoding');
@@ -54,15 +91,15 @@ export function texturePack(root) {
     }
     return cache.get(key);
   }
-  return async primitive => {
+  return async (primitive, coords) => {
     const mat = primitive.getMaterial(), maps = {};
     if (!mat) return {};
     for (const [slot, field, mode] of roles) {
       const texture = mat['get' + field + 'Texture']();
       if (!texture) continue;
       const info = mat['get' + field + 'TextureInfo']();
-      const uv = info.getTexCoord();
-      if (![0, 1].includes(uv) || !primitive.getAttribute('TEXCOORD_' + uv) || info.listExtensions().length)
+      const uv = coords ? coords.bindings[slot] : info.getTexCoord();
+      if (![0, 1].includes(uv) || (!coords && (!primitive.getAttribute('TEXCOORD_' + uv) || info.listExtensions().length)))
         throw Error('bake texture transforms into TEXCOORD_0 or TEXCOORD_1 first');
       if (slot === 'normal' && uv !== 0) throw Error('tangent normal maps need TEXCOORD_0');
       maps[slot] = { ...await store(texture, mode, info), uv };

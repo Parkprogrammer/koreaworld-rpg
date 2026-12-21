@@ -13,6 +13,7 @@ const FORMAT = 'koop-life';
 // record can also be tucked into an inactive body after a switch.
 const scopes = { 1: Object.entries(SCOPE).filter(([k]) => k !== SPEND.monthKey), 2: Object.entries(SCOPE) };
 const KEYS = Object.freeze([STORE, ACTIVE, RESUME, ...Object.keys(SCOPE)].sort());
+export { KEYS as lifeKeys, parse as parseGameRecord };
 const safeID = id => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,160}$/.test(id) && !(id in Object.prototype);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 

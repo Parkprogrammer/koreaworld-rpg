@@ -3,6 +3,7 @@
 //   (docs/research/frontiers/findings/2026-12-20-hike-places.md). 봉우리 자료: Overture Maps base land class peak (OpenStreetMap, ODbL).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { attachRoutine } from '../public/npc/work-day.js';
 const J = f => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const R = J('public/data/npc/routines.json'), C = J('public/data/npc/seoul-citizens.json').citizens, peaks = J('data/places/overture-peaks.json').rows;
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 88.4);
@@ -33,7 +34,12 @@ for (const c of C.filter(c => hikers.has(c.uuid))) {
 // 지역 시민은 서울의 산을 가리키지 않는다 (public/npc/national-citizens.js 가 그 지역의 여가 자리로 돌린다)
 assert.match(fs.readFileSync(new URL('../public/npc/national-citizens.js', import.meta.url), 'utf8'), /HK = \/\^hikeR\?\$\/, local = .*HK\.test\(r\[3\]\) \? \[r\[0\], r\[1\], r\[2\], 'leisure'/);
 // 런타임이 산을 anchors.hike 로 넣는다
-assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /rt\.hikes\?\.\[c\.uuid\] && \(c\.anchors\.hike = rt\.hikes\[c\.uuid\]\)/);
+assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /attachRoutine\(c,\s*rt\)/);
+for (const source of C) {
+  const n = attachRoutine(structuredClone(source), R);
+  assert.deepEqual(n.anchors.hike, R.hikes[n.uuid] ?? source.anchors.hike);
+  if (hikers.has(source.uuid)) assert.equal(n.anchors.hike, R.hikes[source.uuid]);
+}
 // 쉬는 날의 긴 산행 (48, 49회차): 3시간을 넘는 산행은 대중교통으로 가는 산(hikesRest, 장소 표시 hikeR)을 가리키고, 길이가 한 가지가 아니다
 const lens = [], longU = new Set();
 for (const [u, p] of Object.entries(R.plansRest)) for (const r of p) if (r[2] === 'hike') {
@@ -51,5 +57,5 @@ for (const [u, p] of Object.entries(R.plansRest)) for (const r of p) if (r[2] ==
 }
 assert.deepEqual(Object.keys(R.hikesRest || {}).sort(), [...longU].sort(), 'a long hike mountain for every long hiker and for nobody else');
 assert.ok(lens.some(l => l <= 3) && lens.some(l => l > 3 && l <= 4.25) && lens.some(l => l >= 5), `rest day hikes come in short, half day and long lengths (${lens.join(', ')})`);
-assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /rt\.hikesRest\?\.\[c\.uuid\] && \(c\.anchors\.hikeR = rt\.hikesRest\[c\.uuid\]\)/);
+for (const c of C) assert.deepEqual(attachRoutine(structuredClone(c), R).anchors.hikeR, R.hikesRest[c.uuid] ?? c.anchors.hikeR);
 console.log(`[PASS] hike places: ${hikers.size} hikers, ${rows} hike rows, ${new Set(Object.values(R.hikes).map(m => m.label)).size} mountains, mean ${(far.reduce((a, b) => a + b, 0) / far.length).toFixed(1)} km from home (max ${Math.max(...far).toFixed(1)})`);

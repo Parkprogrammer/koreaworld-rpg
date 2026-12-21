@@ -186,16 +186,27 @@ export function segProj(x, z, ax, az, bx, bz) {
 
 export function setOvMask(tx, tz, masked) {
   const ov = _ovRef; if (!ov) return;
-  const k = tKey(tx, tz); if (masked === ov.m.has(k)) return;
-  const { nx, nz, x0, z0, cell, iA } = ov;
+  const { nx, nz, x0, z0, cell, iA, sv, idx } = ov;
+  const k = tKey(tx, tz); if (masked === sv.has(k)) return;
   const i0 = Mx(0, Mr((tx * TERRAIN_TILE_SIZE - x0) / cell)), i1 = Mn(nx - 1, Mr(((tx + 1) * TERRAIN_TILE_SIZE - x0) / cell));
   const j0 = Mx(0, Mr((tz * TERRAIN_TILE_SIZE - z0) / cell)), j1 = Mn(nz - 1, Mr(((tz + 1) * TERRAIN_TILE_SIZE - z0) / cell));
   // Regional tiles share this path. A negative end in TypedArray.fill()
   // counts back from the end and would erase most of the Seoul overview.
   if (!(i0 < i1 && j0 < j1)) return;
-  masked ? ov.m.add(k) : ov.m.delete(k);
+  // Back up the tile in one allocation. A terrain swap used to allocate
+  // a typed array per row. Keep the exact indices (including bank flips)
+  // and the same short upload ranges, reusing one evicted tile at most.
+  const n = (i1 - i0) * 6, length = (j1 - j0) * n;
+  const saved = masked ? (ov.spare?.length === length ? ov.spare : new Uint32Array(length)) : sv.get(k);
+  if (masked) { sv.set(k, saved); ov.spare = null; }
+  else { sv.delete(k); ov.spare = saved; }
   for (let j = j0; j < j1; j++) {
-    const r = (j * (nx - 1) + i0) * 6; ovSeg(ov, r, (i1 - i0) * 6, masked);
+    const r = (j * (nx - 1) + i0) * 6, offset = (j - j0) * n;
+    if (masked) {
+      for (let i = 0; i < n; i++) saved[offset + i] = idx[r + i];
+      idx.fill(0, r, r + n);
+    } else for (let i = 0; i < n; i++) idx[r + i] = saved[offset + i];
+    iA.addUpdateRange(r, n);
   }
   iA.needsUpdate = true;
 }
@@ -279,7 +290,7 @@ export function ovSeg(o, p, n, hide) {
 export function buildTerrainOverview(scene) {
   if (!OV) return null;
   const r = buildOvMesh(scene, OV);
-  _ovRef = { ...r, m: new Set() };
+  _ovRef = r;
   return { mesh: r.mesh, mat: r.mat };
 }
 
@@ -1421,7 +1432,7 @@ export function buildHLODMesh(scene, buf) {
 export function createDeckSampler(loaded, committedCount) {
   const ysW = new WeakMap();
   const lnum = new Map(); let lnumK = -1;
-  return function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, dirX = 0, dirZ = 0, pad = 0) {
+  return function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, dirX = 0, dirZ = 0, pad = 0, upper) {
     let best = -Infinity, bestD2 = Infinity, bestEnd = false;
     const lim = curY + maxS, x0 = Mf((x - 250) / CHUNK_SIZE), z0 = Mf((z - 250) / CHUNK_SIZE), x1 = Mf((x + 250) / CHUNK_SIZE), z1 = Mf((z + 250) / CHUNK_SIZE);
     // 고가(ys) 길만 청크별로 한 번 골라 두고, 길 전체 상자 밖이면 건너뛴다(차마다 매 프레임 부르므로)
@@ -1451,6 +1462,10 @@ export function createDeckSampler(loaded, committedCount) {
         if (ax < left && bx < left || ax > right && bx > right || az < top && bz < top || az > bottom && bz > bottom) continue;
         const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, ex = x - (ax + t * dx), ez = z - (az + t * dz), d2 = ex * ex + ez * ez;
         if (d2 <= r2 && (!(dirX || dirZ) || (dirX * dx + dirZ * dz) ** 2 >= .49 * L)) {
+          // The wider search can reach a taller oncoming viaduct. Keep
+          // both decks under the probe, but never extend a one-way road
+          // against the direction of traffic into the extra search band.
+          if (pad && s.o && d2 > (r-pad)**2 && dirX*dx+dirZ*dz < 0) continue;
           const y = Y[i] + (Y[i + 1] - Y[i]) * t;
           if (y <= lim && (y > wy + 2.5 || wy <= y + 2.5 && d2 < bd)) { bd = d2; wy = y; end = t === 0 || t === 1; }
         }
@@ -1467,6 +1482,12 @@ export function createDeckSampler(loaded, committedCount) {
       } else if (pickY(best, wy, curY) !== wy) continue;
       best = wy; bestD2 = bd; bestEnd = end;
     } }
+    // A mid tile has the road mesh but no height samples. A nearby
+    // segment's end cannot supply the changing grade beyond the seam.
+    if (upper && (bestEnd || best === -Infinity)) {
+      const road = upper.roadAt?.(x, z, lim);
+      if (road <= lim && (best === -Infinity ? road > -1e8 : Ma(road - best) <= 1.4)) return road;
+    }
     return best;
   };
 }
