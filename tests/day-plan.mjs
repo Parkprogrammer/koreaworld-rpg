@@ -90,17 +90,22 @@ assert.ok(one >= 1 && one < seven, `six day workers ${one} of ${seven}`); assert
     R.plans[c.uuid].some(r => r[0] === 10.5 && r[2] === 'errand_shop') &&
     R.plansRest[c.uuid].some(r => r[0] === 10.5 && r[2] === 'cafe_break'));
   assert.ok(sample);
-  const c = { ...sample, planW: varyDay(R.plans[sample.uuid], sample), planR: R.plansRest[sample.uuid] };
-  const inside = new Map();
-  startDay([c], inside, false, '2027-01-08', false);
-  assert.equal(planAt(c, 10.75)[2], 'errand_shop');
-  for (const key of ['2027-01-09', '2027-01-10']) {
-    inside.set(c.uuid, planAt(c, 10.75)[0]);
-    startDay([c], inside, true, key, false);
-    assert.equal(planAt(c, 10.75)[0], 10.5);
-    assert.ok(!inside.has(c.uuid));
-    const { target, activity } = computeSpawnWeight(c, { todHour: 10.75, weather: 'clear' });
-    assert.deepEqual([target.label, activity], ['삼성역', 'cafe_break']);
+  // 구운 시각이 같은 경우(10:30)와 사람별로 금요일만 30분 늦어진 경우를 모두 검사한다.
+  const plan = R.plans[sample.uuid];
+  for (const [planW, start] of [[plan, 10.5], [varyDay(plan, sample), 11]]) {
+    const c = { ...sample, planW, planR: R.plansRest[sample.uuid] };
+    const inside = new Map(), todHour = start + .25;
+    startDay([c], inside, false, '2027-01-08', false);
+    assert.equal(planAt(c, todHour)[0], start);
+    assert.equal(planAt(c, todHour)[2], 'errand_shop');
+    for (const key of ['2027-01-09', '2027-01-10']) {
+      inside.set(c.uuid, planAt(c, todHour)[0]);
+      startDay([c], inside, true, key, false);
+      assert.equal(planAt(c, todHour)[0], 10.5);
+      assert.ok(!inside.has(c.uuid));
+      const { target, activity } = computeSpawnWeight(c, { todHour, weather: 'clear' });
+      assert.deepEqual([target.label, activity], ['삼성역', 'cafe_break']);
+    }
   }
 }
 // 금요일에 본 지방 거리 시민과 토요일에 처음 본 시민의 토요일 일과는 같다.
