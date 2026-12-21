@@ -236,6 +236,11 @@
           "date": "2026-12-21",
           "ko": "서울의 통근 수단 분포를 반영해 걷거나 운전하는 시민이 버스 정류장에서 기다리던 문제를 고쳐 주셔서 고맙습니다.",
           "en": "Thank you for using Seoul commute shares to keep citizens who walk or drive to work out of bus queues."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "시도별 버스 통근 비율에 맞춰 지방 정류장에서 기다리는 시민 수를 조정해 주셔서 고맙습니다.",
+          "en": "Thank you for using regional bus commuting shares to estimate how many people wait at local bus stops."
         }
       ]
     },
