@@ -138,7 +138,8 @@ function spray(m,x,z,h,surface=.1){
   // Use the shared near-water shader. Each complete ribbon (including
   // the little contact fan) has a private UV cell. The static material
   // shows the identical geometry when the player requests reduced motion.
-  m.jet=[11,0,0,256,256];
+  // Stay inside the two-pixel UV gutter at the atlas edge.
+  m.jet=[11,2,2,252,252];
   for(let j=0;j<18;j++){
     const a=TAU*j/18,u=cos(a),v=sin(a),k=1.6+.12*sin(8*a);
     const l=[x+1.24*u,h-.06,z+1.24*v],b=[x+k*u,h-.41,z+k*v];
@@ -356,7 +357,9 @@ function launch(m){
   if(!m.near)return;
   for(const z of [-29.39,-20.28])for(let j=0;j<4;j++){
     const y=4*j;
-    for(const s of pair)m.beam([-29.66+s*2.44,y,z],[-29.66-s*2.44,y+4,z],.093,ceramic);
+    // Leave a head-height opening under the lowest pair of braces.
+    const foot=j===0?2.2:y;
+    for(const s of pair)m.beam([-29.66+s*2.44,foot,z],[-29.66-s*2.44,y+4,z],.093,ceramic);
     m.box(-29.66,z,5.11,.12,y+3.79,y+4,ceramic);
   }
   for(let i=0;i<4;i++){
@@ -615,7 +618,8 @@ function net(m,sand){
     const u=z*i/30;
     m.face([0,play+1.41,u],[0,play+1.41,u+.021],[0,play+2.42,u+.021],[0,play+2.42,u],shadow);
   }
-  m.rect(0,0,.053,2*z,play+2.43,play+1.41);
+  // The walking probe is 50 cm above the feet, below the bottom tape.
+  m.rect(0,0,.053,2*z,play+2.43,play);
 }
 function hoop(m){
   // The keyed lane and arc point out of the left baseline towards +X.
