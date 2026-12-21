@@ -806,7 +806,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       for (const s of [1, -1]) {
         let q = [], qLen = 0, qW = 0;
         const flush = () => {
-          if (q.length > 1 && qLen >= 3) {
+          if (q.length > 1 && qLen >= 3 || SM && q.prev && q.next) {
             // 교차로 귀퉁이: 곡선 연석과 보도를 깔고 띠 끝을 곡선 시작점까지 줄인다 (public/structs/sidewalk-corners.js)
             q = SM?.sw(q, s, qW, hw, ry, rCol, wi, street, hitsBldg, nbHit) || q;
             const start = roadB.p.length, e = AR[11].map(([a, b]) => [s * (hw + a), b]);
@@ -828,7 +828,14 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
             if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !hitsBldg(...o)) { wOk = sw; break; }
           }
           if (wOk) {
-            if (qW && qW !== wOk) flush();
+            // The narrower strip can meet its neighbours once their
+            // kerb corners have been trimmed. A blocked row ends it.
+            if (qW && qW !== wOk) {
+              const narrow=qW>wOk;
+              if(!narrow)q.next=P[i];
+              flush();
+              if(narrow)q.prev=P[i-1];
+            }
             qW = wOk;
             if (q.length) qLen += dst(P[i], q.at(-1));
             q.push(P[i]);
