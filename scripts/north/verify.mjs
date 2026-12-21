@@ -700,6 +700,7 @@ let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
 let skiSigns=0,hotelSigns=0;
 let sinuijuSigns=0;
+let rajinSigns=0;
 let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0,hwasongSigns=0,gakSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
@@ -731,6 +732,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-masik-ski.js' && cell>0 && cell<=11 && painted)skiSigns++;
       if(name==='north-masikryong.js' && cell>=7 && cell<=15 && cell!==13 && painted)hotelSigns++;
       if(name==='north-sinuiju-square.js' && cell>0 && cell<=15 && painted)sinuijuSigns++;
+      if(name==='north-rajin-square.js' && cell>0 && cell<=15 && painted)rajinSigns++;
       if(name==='north-hwasonggak.js' && cell>0 && cell<=15 && painted)gakSigns++;
       if(name==='north-hwasong-homes.js' && cell>0 && cell<=15 && painted)hwasongSigns++;
       if(name==='north-yokjon-store.js' && cell>0 && cell<=15 && painted)yokjonSigns++;
@@ -2320,6 +2322,45 @@ for(const p of heritage) {
     await crossSite(p,nearby,[[-5.82,5.859,.982],[.815,5.859,.982],[6.782,5.859,.982]]);
     await crossSite(p,nearby,[[-17.571,-38.333,.721],[-4.112,-38.333,.721],[-4.112,-40.827,.721],[-1.182,-40.827,.721],[-1.182,-38.333,.721],[10.565,-38.333,.721]]);
     await crossSite(p,nearby,[[-23.811,-12.683,.62],[.815,-12.683,.62],[23.811,-12.683,.62]]);
+  }
+  if(p.pack==='rajin-square'){
+    assert.equal(p.finish,'rajinSquare');
+    assert.ok(rajinSigns>=30);
+    const [far,near]=counts.get(p.key);
+    const [farLimit,nearLimit,walks,roofs]={
+      rajinNamsan:[12000,87500,27,[[12.54,6.12,9.36],[14.41,19.49,6.33]]],
+      rajinSquare:[7800,40500,54,[[8.75,-58.73,21.65],[2,-27.82,3.716]]],
+      triangleBank:[3600,22500,28,[[0,-4.4,21.84],[0,16.84,6.316]]]
+    }[p.key];
+    assert.ok(far<=farLimit&&near<=nearLimit,'Rajin mesh budget '+p.key);
+    assert.ok(p.estimated&&p.walks.length>=walks);
+    for(const [u,v,h]of roofs){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Rajin landing '+[p.key,u,v,h]);
+    }
+    if(p.key==='rajinNamsan'){
+      await crossSite(p,nearby,[[14.41,32,0],[14.41,24.2,1.05],[14.41,11.68,1.05],
+        [17.375,11.68,1.05],[17.375,1.19,5.1],[12.62,1.19,5.1],[12.62,4.19,5.1],[7.777,4.19,5.1],
+        [7.777,10.764,5.1],[1.96,10.764,5.1]]);
+      await crossSite(p,nearby,[[-4.76,7.85,1.05],[12.044,7.85,1.05],[12.044,11.694,1.05],
+        [19.41,11.694,1.05],[19.41,7.85,1.05],[29.518,7.85,1.05]]);
+    }
+    if(p.key==='rajinSquare'){
+      // Enter through each gap in the glazing and cross between all three aisles.
+      const a=26.33*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+      const aisle=(x,z,h=.15)=>[2+x*c-z*s,-27.82+x*s+z*c,h];
+      for(const x of [-15.378,0,15.378]){
+        await crossSite(p,nearby,[aisle(x,7.81,0),aisle(x,3.41),aisle(x,-.401)]);
+      }
+      await crossSite(p,nearby,[aisle(-15.378,-.401),aisle(15.378,-.401)]);
+      await crossSite(p,nearby,[[-37,9.884,.108],[17.4,9.884,.108]]);
+    }
+    if(p.key==='triangleBank'){
+      for(const side of [-1,1]){
+        const x=side*4.199;
+        await crossSite(p,nearby,[[x,22.403,0],[x,16.31,.9],[0,16.31,.9],[0,6.472,.9],[side*7.17,6.472,.9]]);
+      }
+    }
   }
   if(p.key==='hwasonggak'){
     assert.equal(p.finish,'hwasonggak');
