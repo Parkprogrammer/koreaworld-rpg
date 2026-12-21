@@ -173,9 +173,23 @@ export function forkEdges(hd,ch) {
   let extra;
   const arms=new Map();
   function add(P,r,base) {
-    if(measured && !r.f && (r.c===4 || r.c===2) && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16 &&
-        measured[1]===paintKey(r.c,r.w,r.f,r.pts))
-      marks.undivided={start:base,end:base+P.length*3,paths:measured.slice(2)};
+    // The measured 501s belong to the two through arms. Both must be
+    // present before replacing the slip's estimated centre and dividers.
+    if(spans && r.f===2 && r.w>16 && !r.beforeClip) {
+      const path=r.paintPath || r.pts,keys=connector[1];
+      const k=keys.indexOf(paintKey(r.c,r.w,r.f,path));
+      if(k>=0 && [0,-1].every(i=>path.at(i)[0]===r.pts.at(i)[0] && path.at(i)[1]===r.pts.at(i)[1])) {
+        spans[k]=[base,base+P.length*5];
+        if(keys.every((_,j)=>spans[j])) {
+          const [start,end]=spans[0];
+          (marks.undivided??=[]).push({start,end,support:spans.slice(1),paths:connector.slice(2)});
+        }
+      }
+    }
+    if(measured && !r.f && r.c>=2 && r.c<=4 && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16) {
+      const paths=measured.get(paintKey(r.c,r.w,r.f,r.pts));
+      if(paths)(marks.undivided??=[]).push({start:base,end:base+P.length*3,paths});
+    }
     if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
       rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
     if (!r.o || !r.c || r.c>2 || r.u || r.v || r.b || r.t || r.beforeClip || r.w<=7 || r.w>=12.9) return;
@@ -231,9 +245,16 @@ export function forkEdges(hd,ch) {
       (!station.corridor || station.corridor===streetSignature(ch,hd))) {
     marks={...(marks||hd),station};
     if(station.works)samseong(marks,station.works);
+    // A narrow slip can have bands deeper than the road is wide.
+    // Keep HDR1 indices and traffic's original records intact.
+    if(station.rotated)marks.crossings=hd.crossings.map((p,i)=>station.rotated.includes(i)?null:p);
   }
   const laneSet=marks?.station?.undivided;
-  const measured=laneSet && stripeSignature(ch,hd,laneSet.slice(2))===laneSet[0] && laneSet;
+  const measured=laneSet && new Map();
+  if(laneSet)for(const [sig,key,...paths] of [laneSet,...marks.station.branches||[]])
+    if(stripeSignature(ch,hd,paths)===sig)measured.set(key,paths);
+  const connector=marks?.station?.connector;
+  const spans=connector && stripeSignature(ch,hd,connector.slice(2))===connector[0] && [];
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
@@ -300,7 +321,7 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
 export const MEDIANS={
   14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
     [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
-  "-1":{"-2":[998915544,[24620080,2295332707,2451313982,4119216388],
+  "-1":{"-2":[3927405464,[24620080,2295332707,2451313982,4119216388],
     -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
     [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
       [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],

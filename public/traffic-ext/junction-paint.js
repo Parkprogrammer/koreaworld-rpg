@@ -49,7 +49,7 @@ function boxes(rows,verified,emit) {
   }
 }
 
-export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
+export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands,fitted}) {
   const guides=hd.guides||[];
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
@@ -112,7 +112,7 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
       }
       if(street) {
         const i=t.source?.a??t.a;
-        if(i<street.start || i>=street.end)continue;
+        if((i<street.start || i>=street.end) && !street.support?.some(([a,b])=>i>=a && i<b))continue;
       }
       if(hidden && h>y)visible=24*(col[i+1]*(1-u-v)+col[j+1]*u+col[k+1]*v)-6>4.3;
       y=max(y,h);
@@ -232,6 +232,14 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
       out.idx.push(i,i+2,i+1,i+1,i+2,i+3);
     }
   }
-  if(hd.undivided)
-    return streetLines(hd,detail,col,out,limit,(x,z)=>surface(x,z,false,false,hd.undivided),avoid,bands);
+  // Every arm must be supported by its own road mesh. If one is
+  // missing, preserve its original paint without losing the others.
+  if(fitted?.length) {
+    const seen=new Set(),covered=[];
+    for(const arm of fitted) {
+      if(streetLines(hd,arm,detail,col,out,limit,
+        (x,z)=>surface(x,z,false,false,arm),avoid,bands,seen))covered.push(arm);
+    }
+    return {seen,covered};
+  }
 }
