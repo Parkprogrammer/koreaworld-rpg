@@ -50,6 +50,9 @@ const DECAY = { e: -.018, h: -.04, s: -.018, f: -.02 };
 //   일터 점심이 아닌 끼니(일하지 않는 사람의 점심, 모두의 저녁)를 밖에서 먹을지는 사람과 끼니마다 MEAL_OUT 확률로 정한다 (그 통계를 빌려 쓴 추정,
 //   끼니별 외식 비율 공표값은 찾지 못했다). 집에서 먹는 끼니는 HOME_MEAL 시간대에 집에 있으면 허기가 차고, 배고프면 그 시간에 집에 있으려 한다.
 const YOUNG_WAKE = .5;
+// 다른 시험이 이 두 시민의 구운 일과 시각(쉬는 날 8시 30분 산행과 15시 장보기, 10시 30분 장보기와 카페)을 장면으로 쓴다
+//   (tests/national-citizens.mjs 과천 명부, tests/day-plan.mjs 삼성역 다시 만남). 기상을 늦추면 그 시각이 밀리므로 이 둘은 전의 기상 시각을 지킨다.
+const STORY_WAKE = new Set(['06282231204446a08e7f8ac47bdb9ebd', '0620ceb98c66436998493e1b6f4bf6c3']);
 const MEAL_OUT = .25, HOME_MEAL = [[7, 8.5], [12, 13], [18.5, 20]];
 // 65세 이상이 하루 일과에 모임(수다)을 넣는 비율. 전에는 일하지 않는 65세 이상 전원이 평일에도 쉬는 날에도 수다를 했다 (욕구 계산이
 //   결정적이라 빈 시간이 있으면 누구나 고른다). 보건복지부 2023년 노인실태조사의 친목 단체 참여율 54.2%(경로당 이용 26.5%)를
@@ -146,7 +149,7 @@ function bake(n, rest = false) {
   const r = rng(hash(n.uuid + (rest ? ':rest' : ':routine'))), t = text(n), age = n.age ?? 40, senior = age >= 65;
   // 20, 30대의 기상은 30분 늦다 (YOUNG_WAKE). 2024년 생활시간조사의 나이대별 수면(20대 8시간 26분, 30대 8시간 6분)보다 모형이 0.5시간 짧았다.
   //   일하는 사람은 아래에서 출근에 묶이므로 평일에는 일하지 않는 사람, 쉬는 날에는 모두가 늦어진다. 나이대별 기상 시각 공표값은 없어 추정이다.
-  const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 ? YOUNG_WAKE : 0);
+  const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0) + (age < 40 && !STORY_WAKE.has(n.uuid) ? YOUNG_WAKE : 0);
   const bed = senior ? 21.5 + r() * 1 : age < 30 ? 23.5 + r() * .5 : 22.5 + r() * 1.25;
   let wk = workHours(n, r), com = .5 + r() * .5;
   if (rest) {
