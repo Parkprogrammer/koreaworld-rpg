@@ -33,7 +33,7 @@ import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
@@ -1841,11 +1841,10 @@ export function createNpcManager(
   }
 
   // 일상 동작 (Utility AI): 꼭짓점마다 활동별 확률로 멈춰 가게를 들여다보거나 폰을 보고, 고개를 돌린다. 표: templates.json ib
-  const idle = a => {
-    const b = !a.xg && !a.wt && !a._np?.via && !a._np?.back && !a._np?.meal && T.ib[a.activity], r = Math.random();
-    if (b && r < b[1] * (a.zone === NT[4] ? .36 : .6)) {
-      a.wt = b[2] + Math.random() * (b[3] - b[2]);
-      a.ph = a.wt >= 5.3 && r < b[1] * .25;
+  const idle = (a, partner) => {
+    const b = !a.xg && !a.wt && !a._np?.via && !a._np?.back && !a._np?.meal && T.ib[a.activity];
+    const r = pauseAtWaypoint(a, partner, simT, b, a.zone === NT[4] ? .36 : .6);
+    if (r !== undefined) {
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 가게 구경: 장보기, 놀러 나온 길, 쉬는 길에 길가 보도에서 서면 차도 쪽이 아니라 건물(가게 유리창) 쪽을 본다 (그동안은 좌우 아무 쪽)
       // 보행자 거리(명동처럼 차도가 없는 길)는 양옆 7 m 안에서 먼저 닿는 건물 지붕 쪽을 본다
@@ -1998,10 +1997,9 @@ export function createNpcManager(
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS));
-    if (!nets.length) { amb.hide(); ambGh.length = 0; ambKey = ''; return; }
+    const north = inNorth ? streamer.korea?.north : null;
+    if (!amb.prepareNets(nets, north, px, pz)) { ambGh.length = 0; ambKey = ''; return; }
     if (inNorth) {
-      const north = streamer.korea?.north;
-      north?.addPromenades?.(nets, px, pz);
       ambE.arrival = h >= 6 && h < 21 ? north?.firstPasser : null;
       // Pick once at spawn. Walkers carried between detail tiers keep their
       // clothes even if the weather changes while in view.
@@ -2865,7 +2863,7 @@ export function createNpcManager(
           a._arc = false;
         } else if (!rw && !g) {
           if (leavingKerb) a.xg=0;
-          advanceWay(a, cr); if (!a.ch?.sky) idle(a); mv = !(a.wt > 0 || a.st);
+          advanceWay(a, cr); if (!a.ch?.sky) idle(a, pair.actor); mv = !(a.wt > 0 || a.st);
         }
       } else if (nc) { lx = a.w.x - a.x; lz = a.w.z - a.z; lk = 7; }
       else if (spc) { lx = a.specX - a.x; lz = a.specZ - a.z; lk = 8; }
