@@ -1,12 +1,14 @@
 # 한국 전역 PC 전환 / Bringing the whole game to PC
 
+[작업별 원본과 검증 / Source ownership and release checks](PC-LAYERS.md)
+
 [한국어](#한국어) | [English](#english) | [실행 명령 / Commands](#commands)
 
 ## 한국어
 
 제주에서 식사를 마친 시민이 일을 하고 서울로 이동해 지하철을 타고 귀가한다. 어느 화면으로 접속해도 같은 사람에게 같은 영수증과 남은 임금, 집, 소지품, 약속이 남아야 한다. 이 과정을 반복해서 확인할 수 있어야 PC판을 정식으로 연다. 여행과 날짜, 신의 권능, 사람을 바꾸는 규칙, 행정과 경제, 지도 전체가 범위에 든다. 번동은 변화를 재현하는 고정 검사 장소다.
 
-### 지금 실행하는 네 가지 경로
+### 지금 실행하는 경로
 
 | 경로 | 지금 할 수 있는 일 | 확인해야 할 경계 |
 |---|---|---|
@@ -14,6 +16,7 @@
 | [전국 로컬 검증판](../tools/pc/world/README.md) | 검증한 웹 빌드 전체를 PC에 두고 같은 동작을 오프라인으로 반복 | 웹 UI와 WebGL을 쓴다. 온라인 전용 자료와 계정은 포함하지 않는다. 로컬 저장은 주소별로 분리된다. |
 | [Godot](../tools/pc/README.md) | 번동 독립 조작, 시민과 경제 실험, 변환한 모델 비교 | 전국 장면 검사 도구는 변환 좌표, 카메라와 재질 입력을 검토한다. 실제 언리얼의 화질이나 성능과는 다르다. |
 | [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ 프로젝트에서 기본 장면, 17개 지역의 개발용 자유 시점과 로컬 게임에 연결하는 실험을 준비 | 엔진을 설치한 기기에서 컴파일, 입력, 화면, 프레임, 패키지를 확인해야 한다. 브라우저 없이 모든 규칙과 UI를 독립 실행하는 Steam판은 후속 단계다. |
+| [직접 조작](#motion) | PC에서 원본 이동과 차량, 시가지 활동, 비행, 도시 발견을 실행하고 같은 인물의 기록을 이어 간다. | Node와 개발용 UE가 필요하다. 실내 활동, 결제와 생활 메뉴는 로컬 웹에서 처리한다. |
 
 ### 같은 결과, 독립된 표현
 
@@ -48,6 +51,7 @@ A citizen eats in Jeju, works, travels to Seoul, rides the metro and goes home. 
 | [Local Korea playtest](../tools/pc/world/README.md) | Replay the entire web release from verified local files | Uses the web UI and WebGL. Online-only data and accounts are excluded. Each local origin has separate storage. |
 | [Godot](../tools/pc/README.md) | Independent Beon controls, citizen and economic experiments, asset comparison | The regional inspection tool checks converted coordinates, cameras and material inputs. Its images and performance do not represent Unreal. |
 | [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ project for the default scene, free inspection of 17 examples and a second viewport linked to local play | Verify compilation, controls, images, timing and packaging with the installed engine. A self-contained Steam client with native controls for every system is a later milestone. |
+| [Direct controls](#motion) | Run shared movement, street life, vehicles, flight and discovery on PC. Continue with the same character. | Requires Node and a Development UE build. Use the local game for interiors, purchases and life menus. |
 
 ### Shared outcomes, independent presentation
 
@@ -128,6 +132,10 @@ npm run pc:sync -- --force --target web
 
 ### 같은 인물로 이어서 플레이하기
 
+인물 기록과 플레이어 기록을 나누어 옮긴다. 영수증, 월 지출, K-패스 적립과 미확인 복권은 해당 시민의 지갑을 따른다. 휴대전화 개통 지원금, 업적과 횟수, 급여 지급일, 검진 알림, 자전거 대여, 환승 정보와 해금한 권능은 원본의 플레이어 기록에서 필요한 항목만 고른다. 일한 날짜, 안전 교육, 시민별 검진 연도도 이어진다. 현재 입은 옷과 별도로 옷장의 빈칸을 포함해 코디 네 칸을 보존한다. 택시, 구급, 소방 등 차량 활동의 누적 기록과 스턴트 최고 시간도 옮긴다. 옥상 높이와 칭호, 연속 점프, 물탱크, 야경, 기와 수집은 웹의 걷기 코드가 쓰는 `ui.lsK` 여섯 칸을 읽는다. 최근 욕구와 하루에 한 번 보여 주는 인물 안내의 기록은 시민별로 보존하고, 유효 기간은 원래 웹 규칙이 적용한다. 서울시와 중앙정부에서 시행한 정책과 시행 기록, 경제 정책의 적용 주차, 가게별 근무 평가를 보존한다. 통계 계산과 정책 효과는 기존 모형이 담당한다. 사진, 음성 설정, 성향 검사 답변, 계정과 통신 설정은 이 목록에서 제외한다. 이미 지급 표시가 사라진 이전 PC 파일에서 과거 지급 여부를 재구성할 수 없다.
+
+새 저장 항목은 먼저 웹의 소유자와 쓰는 시점을 확인한다. 몸에 속하면 `public/god/body.js`의 범위와 기존 저장 이력을 함께 검사한다. 플레이어에게 속하면 `tools/pc/world/player-records.mjs`에서 쓰는 필드와 허용 형식을 지정한다. 새 저장 칸, 기존 파일, 서로 다른 두 로컬 주소와 시민 전환을 재생한다. 개인 기기의 저장소 전체를 복사하지 않는다.
+
 `pc:sync`는 로컬 빌드를 갱신한다. 인물을 남기려면 `--slot`으로 저장 칸을 지정한다. 실행 중에는 로컬 게임 한 곳에서만 시간과 결제, 이동을 처리한다. 같은 컴퓨터에서는 두 실행 명령에 같은 이름을 쓴다. 아래에서 한 창을 닫고 저장이 끝난 후 다음 창을 연다. 언리얼은 엔진과 빌드한 프로젝트, 저장소가 필요하다.
 
 ```sh
@@ -149,12 +157,113 @@ npm run pc:slot:check
 
 ### Continue with the same citizen
 
+Receipts, monthly totals, K-Pass rides and unclaimed tickets follow the paying citizen. The player carries activation credit, achievements and counts, pay and checkup markers, bike rental, transfer state and unlocked powers. The slot also keeps work dates, safety training and checkup years. The four saved outfits retain their order and empty slots, independent of the worn profile. Vehicle counters include fares, rescues, fires and the longest stunt. The same six `ui.lsK` entries used by walking preserve roof heights, titles, jump streaks, tanks, night views and tile roofs. Per-citizen needs and daily introduction markers keep their original game expiration rules. Enacted Seoul and national policies, their public log, scheduled economic changes and shop references follow the player. The existing models compute their effects. Photos, voice settings, questionnaire answers, accounts and connection settings stay out of this selection. If an older PC file already lost a payment flag, its past award cannot be inferred.
+
+Before adding a record, check who owns it and when the web game writes it. Test body fields in `public/god/body.js` against prior histories. Define allowed player fields and types in `tools/pc/world/player-records.mjs`. Replay a new slot, an older file, two independent local origins and an actor switch. Never import the device's entire storage.
+
 `pc:sync` refreshes the local builds. To retain a citizen, specify `--slot`. Use the same name for local web play and the Unreal link on one computer. Close one session normally and wait for the launcher to exit before opening the other. The local game owns time, movement and transactions. The UE link requires a built project, the engine and a checkout.
 
 - Slots are opt-in and work with the default local build. Custom packs run without access to slots. After the web game's normal `pagehide`, the launcher saves the registered [body records](GOD-BODY.md). A crash or forced exit can lose the current session.
 - The original game offers continuation for a valid record younger than 12 hours. The actor, wallet, paid intervals, receipts, contacts and memories follow the body. Player XP, quest progress, discovery stamps, souvenir history and pending rewards travel separately from the body. On a return to Busan the city stamp and Haeundae Beach stamp keep the two first visits from paying twice. Account state, credentials, local preferences, picture files, server progress, journey codes, UI and exact vehicle physics remain separate.
 - For a second device, export to a new private file and transfer it yourself. Import there. Use a fresh file and reverse the process on the way back. Only a matching history advances an existing slot. When both devices have changed, use another empty slot. Never add two wallet balances or paid intervals together. Files have integrity checks and carry up to 128 prior session identifiers. Only use your own trusted files.
 - A concurrent local writer keeps a separate conflict file that can be imported to an empty slot. Each slot retains four previous generations. Use `status` to find the current file. The files can contain private locations and conversations in plain text. Keep them out of builds, logs, repositories and public folders. There is no account or cloud service. The deployed website never accesses these files.
+
+## Motion
+
+### PC에서 직접 조작하기
+
+개발할 때 `npm run pc:dev -- --direct --slot busan`으로 시작하면 현재 에디터 입력을 준비한 뒤 같은 소스의 이동 모듈을 직접 실행한다. `--web`과 `--direct`를 함께 지정할 수 없다. 전체 메뉴와 아직 직접 연결하지 않은 시스템은 `npm run pc:dev -- --slot busan`을 사용한다.
+
+도로 검색, 차를 부르는 위치와 하차 지점은 웹에서도 쓰는 함수를 호출한다. 저장 칸에 차량별 연료(L)와 전력(kWh)을 원래 정밀도로 보관한다. 옛 공통 계기 값은 차량 모듈에서 읽고 이후 차종별로 구분한다. 현재 운전 중인 차량의 좌석이나 속도까지 저장하지는 않는다. `npm run test:pc-energy`와 `npm run test:pc-motion`으로 원본 차량 모듈과 이동, 기온별 소모량을 대조한다.
+
+로컬 게임과 언리얼 개발판은 아래처럼 역할을 나눈다. 선택한 세션 하나만 진행한다.
+
+| 명령 | 시뮬레이션 | 화면과 입력 |
+|---|---|---|
+| `pc:local` | 로컬 웹에서 전체 게임 실행 | 기존 웹 창에서 조작 |
+| `pc:link` | 로컬 웹이 생활, 경제, 이동을 계산 | 언리얼 카메라와 이동 입력을 연결한다. 집, 상점과 메뉴 결정은 원본 창에서 처리한다. |
+| `pc:drive` | Node가 기존 이동, 충돌, 비행, 차량, 도시 발견 규칙을 60 Hz로 실행 | Chromium 없이 언리얼을 조작한다. 생활 메뉴, 실내 활동, 결제와 온라인 계정은 이 경로에서 지원하지 않는다. |
+
+- `pc:drive`는 한국 표준시, 위치와 지형을 사용한다. 서울 캠퍼스와 17개 시도 출발점을 검사하며 `--lat`과 `--lon`으로 다른 좌표를 고를 수 있다. 도시마다 원본 지도와 인구, 교통의 자료 밀도가 다르다.
+- F로 승하차, G로 슈트 전환, WASD로 이동한다. 비행 중 Space로 상승하고 Ctrl로 하강한다. 카메라 입력이 끊기면 키를 놓고 시뮬레이션을 멈춘다. 새 모델은 [PC 모델 절차](../apps/unreal/README.md#art)를 따른다.
+- `--slot`을 쓰려면 먼저 `pc:local`로 시민 한 명을 저장한다. 위치나 시각을 직접 지정하는 검사와 분리한다. 발견 즉시, 그리고 움직임이 진행되는 동안 약 5초 간격과 정상 종료 때 로컬에 기록한다. 조작과 시뮬레이션이 멈추면 지급도 멈춘다. 비행은 저장한 고도와 방향에서 정지 상태로 재개한다. 지면과 장애물에 맞춰 보정될 수 있다.
+- 아래 명령은 저장소 루트에서 실행한다. [개발 입력](../apps/unreal/README.md#korea)을 먼저 준비해 언리얼에서 빌드하고 변환한다. `--client`는 그 결과로 만든 Development 실행 파일 경로다. 외부 세션 연결은 Shipping에서 꺼진다.
+
+### Direct PC controls
+
+For development, `npm run pc:dev -- --direct --slot busan` prepares the current editor inputs and runs the motion modules from the working tree. Choose either `--web` or `--direct`. For the full menus and systems awaiting direct support, use `npm run pc:dev -- --slot busan`.
+
+Both clients call the same road lookup, vehicle placement and dismount functions. The slot keeps per-vehicle litres and kWh at their original precision. The fleet module reads legacy global gauges and subsequently tracks each model separately. Seats and speed do not persist. Use `npm run test:pc-energy` and `npm run test:pc-motion` to compare travel and temperature-dependent consumption with the original fleet.
+
+Choose a single game session. Each mode owns its own clock and writes its own local session.
+
+| Command | Simulation | Display and input |
+|---|---|---|
+| `pc:local` | Entire local web game | Original web window |
+| `pc:link` | Local web life, economy and movement | UE camera and movement input. Use the source window for home, shop and menu decisions. |
+| `pc:drive` | Node runs the shared movement, collision, suit, vehicle and discovery rules at 60 Hz | Unreal input without Chromium. Life menus, interiors, payments and online accounts are outside this mode. |
+
+- `pc:drive` uses Korean time, real world coordinates and local terrain. The campus and 17 regional starting points are samples. Use `--lat` and `--lon` elsewhere. The original map, population and traffic coverage vary.
+- Use F to enter or leave a vehicle, G for the suit and WASD to move. Space ascends and Ctrl descends in flight. Loss of the control heartbeat releases the keys and pauses simulation. Follow [PC art](../apps/unreal/README.md#art) for replacements.
+- Start a resident in `pc:local` before using `--slot` in a drive. Omit explicit start positions and times in that case. The slot saves immediately on discovery, about every five simulation seconds and on a clean exit. Paused sessions do not earn rewards. Flight resumes hovering at the recorded altitude and orientation, subject to terrain and collision recovery.
+- Use the repository root. Prepare [national data](../apps/unreal/README.md#korea), build and bake with UE first. The `--client` option uses a packaged Development executable from this bake. Shipping disables the external session link.
+
+```sh
+npm run pc:drive -- --list
+npm run pc:drive -- --editor "$UE_EDITOR" --place busan --vehicle sedan_c --weather rain
+npm run pc:drive -- --client "$KOOP_CLIENT" --slot busan
+npm run test:pc-player -- --all
+npm run test:pc-vehicles
+npm run test:pc-city -- --all
+npm run test:pc-city -- --place seoul --crossings
+npm run test:pc-flight
+npm run test:pc-trip -- --all
+npm run pc:slot:check -- --motion
+npm run test:pc-motion
+```
+
+### 선택 사항인 공유 폴더 / Optional private folder
+
+- **같은 컴퓨터**에서는 `--slot` 이름만 맞춘다. 다른 기기에서는 각자 설정한 비공개 동기화 폴더를 `--exchange`로 지정할 수 있다. 게임이 직접 서버에 접속하지 않는다. 양쪽에서 같은 칸 이름으로 실행한다. 먼저 한 기기에서 정상 종료하고 폴더가 완전히 동기화된 뒤 다음 기기에서 시작한다. 공개 웹의 브라우저 기록은 읽거나 바꾸지 않는다.
+- 세션을 열 때 이어지는 이전 기록을 받고, 닫을 때 새 기록이 있으면 추가한다. 두 기기에서 따로 진행하거나 파일이 일부만 도착하면 중단한다. 폴더의 순번이 중복되면 기록을 지우지 말고 원하는 JSON을 `pc:slot -- import`로 비어 있는 새 칸에 각각 복원한다. 폴더의 기록은 자동 삭제하지 않는다. 백업 후 새 비공개 폴더로 옮길 수 있다.
+- **On one computer** use the same `--slot`. For another device, point `--exchange` to an existing private directory you already sync. The game does not contact a sync service. Use the same slot name on both devices. Close one session and let all files arrive before starting the other. Public web profiles remain untouched.
+- Opening imports a descendant and closing adds a changed snapshot. Missing turns or divergent histories stop the handoff. For duplicate turn numbers keep both files. Recover each chosen JSON with `pc:slot -- import` into an empty slot. The folder retains its history. After backing up, you can use a fresh private directory.
+
+```sh
+npm run pc:local -- --slot busan --exchange "$PRIVATE_FOLDER"
+npm run pc:drive -- --slot busan --exchange "$PRIVATE_FOLDER" --client "$KOOP_CLIENT"
+```
+
+## PC detail
+
+### PC에서 더 멀리 내다보기
+
+`npm run pc:dev -- --slot busan --profile ultra`처럼 실행한다. 이동 전용 실행은 `--direct`를 더한다. 개발용 웹 화면만 여는 `--web`에는 이 옵션이 없다. 일반 웹에는 아래 예측기나 고사양 에셋을 보내지 않는다. `shared`는 양쪽 결과를 대조할 때 쓰는 원래 설정이다.
+
+`auto`는 메모리 48 GiB 이상과 CPU 스레드 16개 이상에서 `ultra`, 24 GiB 이상과 스레드 8개 이상에서 `full`, 그 아래에서 `mini`로 시작한다. 하드웨어 성능 보장이 아니다. 언리얼 해상도, 그림자와 반사 품질은 따로 조절한다. 가로등과 차량 광원 범위는 미터 단위이며 언리얼에서 `r.KOOP.StreetLightDistance`, `r.KOOP.VehicleLightDistance`로 다시 조절할 수 있다.
+
+시민 슬롯은 일과와 통행 수요를 처리하는 상한이다. 일반 교통량은 승용차와 오토바이의 후보 수에만 적용한다. 버스 운행, 긴급 출동, 배달 업무, 퀘스트, 임금과 소지금 규칙은 같다. 보행자의 최근 이동으로 차선을 가로지를 시점을 추정한다. 운전자는 같은 높이와 도로 구간에서만 추가 감속한다. 실제 이동, 제동, 신호는 공통 코드가 담당한다. 따라서 근처의 차와 사람이 완전히 같은 궤적을 따르지는 않는다. 저장 칸을 바꾸거나 새 인물 명부를 만들 필요가 없다.
+
+| 설정 / Profile | 주요 시민 / Residents | 보행자 기본 한도 / Walkers | 일반 차량 / Traffic | 경로 탐색 시간 / Search slice | 예측 / Look ahead | 가로등, 차량 / Lights |
+|---|---:|---:|---:|---:|---:|---:|
+| shared | 14 | 40 | 1x | 1.5 ms | 0 s | 120, 52 m |
+| mini | 18 | 50 | 1.25x | 2 ms | 2 s | 120, 52 m |
+| full | 28 | 80 | 2x | 3 ms | 3 s | 200, 92 m |
+| ultra | 56 | 160 | 3x | 5 ms | 4 s | 320, 150 m |
+
+### PC simulation detail
+
+Run `npm run pc:dev -- --slot busan --profile ultra`. Add `--direct` for movement without the local browser. The standalone `--web` client always uses its original settings. The public site never imports the predictor or PC artwork. Use `shared` for a reference replay.
+
+`auto` starts at `ultra` with at least 48 GiB and 16 available CPU threads, `full` with 24 GiB and eight threads and `mini` otherwise. These starting points imply no frame-rate guarantee. Adjust UE resolution, shadows and reflections separately. To override the local light radii in metres, change `r.KOOP.StreetLightDistance` and `r.KOOP.VehicleLightDistance`.
+
+Extra slots accommodate actual commuter and foot traffic demand. Only ordinary car and motorbike pools grow. Bus service, emergency vehicles, delivery jobs, quests, wages and wallets retain their shared rules. A driver can slow earlier for a pedestrian likely to cross the lane on this road and deck. The common code remains responsible for motion, braking and signals. Local trajectories can diverge without forking the roster or changing the save format.
+
+```sh
+npm run test:pc-detail
+node tools/pc/world/test-city.mjs --profile ultra --place busan
+node tools/pc/world/test-city.mjs --profile full --all
+```
 
 ## Commands
 

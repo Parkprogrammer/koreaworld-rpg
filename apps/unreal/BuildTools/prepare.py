@@ -209,6 +209,71 @@ def check_water(payload, nv, seams):
         ensure(seams.setdefault(point, drift) == drift, "Inconsistent flow on tile boundary")
 
 
+def check_lenses(group):
+    if "lenses" not in group:
+        return
+    lens = group["lenses"]
+    ensure(group["category"] == "actor" and group["id"].startswith(("fleet/", "traffic/"))
+           and isinstance(lens, dict) and set(lens) == {"head", "tail", "power"}, "Invalid vehicle optics")
+    ensure(type(lens["power"]) in (int, float) and 0 < lens["power"] <= 1, "Invalid lamp power")
+    for kind, direction in (("head", -1), ("tail", 1)):
+        p = lens[kind]
+        ensure(isinstance(p, list) and len(p) == 3 and
+               all(type(v) in (int, float) and abs(v) < 3000 for v in p) and math.hypot(*p) < 3000 and
+               p[0]*direction > 0 and p[1] >= 0 and p[2] > 0, "Invalid " + kind + " lamp position")
+
+
+def check_flight(group, variant):
+    anchors = {}
+    for part in variant["parts"]:
+        if "flight" not in part and "powered" not in part:
+            continue
+        ensure(group["category"] == "actor" and group["id"] == "crowd/sky_suit"
+               and variant["tier"] in ("detail", "ultra") and part["material"] == "prop"
+               and "vehicleLamp" not in part and "wheel" not in part
+               and type(part.get("powered", False)) is bool, "Unexpected suit part")
+        if "flight" not in part:
+            continue
+        joint = part["flight"]
+        ensure(isinstance(joint, dict) and set(joint) == {"kind", "pivot"}
+               and joint["kind"] in ("jet", "shoulder"), "Invalid suit joint")
+        p = joint["pivot"]
+        ensure(isinstance(p, list) and len(p) == 3 and
+               all(type(n) in (int, float) and math.isfinite(n) for n in p), "Invalid flight pivot")
+        target = [24.5, 12.2, 94] if joint["kind"] == "jet" else [0, 28.3, 143.5]
+        ensure(math.dist([p[0], abs(p[1]), p[2]], target) <= .2, "Flight pivot moved")
+        key = joint["kind"], p[1] > 0
+        ensure(anchors.setdefault(key, p) == p, "Inconsistent flight pivot")
+    ensure(not anchors or len(anchors) == 4, "Incomplete sky suit rig")
+
+
+def check_vehicle(group, variant):
+    wheels = {}
+    for part in variant["parts"]:
+        if "vehicleLamp" not in part and "wheel" not in part:
+            continue
+        key = group["id"]
+        ensure(group["category"] == "actor" and key.startswith(("fleet/", "traffic/")) and
+               variant["tier"] != "base" and part["material"] == "prop", "Misplaced vehicle part")
+        if "vehicleLamp" in part:
+            ensure(key.startswith("fleet/") and "wheel" not in part
+                   and part["vehicleLamp"] in ("head", "tail"), "Invalid vehicle lamp")
+            continue
+        joint = part["wheel"]
+        ensure(isinstance(joint, dict) and set(joint) == {"pivot", "spin", "steer"}
+               and type(joint["spin"]) is bool and type(joint["steer"]) is bool,
+               "Bad wheel definition")
+        p = joint["pivot"]
+        ensure(isinstance(p, list) and len(p) == 3 and all(
+            type(x) in (int, float) and math.isfinite(x) and abs(x) < 10000 for x in p)
+            and 0 < p[2] < 500, "Expected a local wheel pivot in cm")
+        row = wheels.setdefault(tuple(p), [joint["steer"], False])
+        ensure(row[0] == joint["steer"], "Wheel and caliper disagree on steering")
+        row[1] |= joint["spin"]
+    if wheels:
+        ensure(len(wheels) >= 2 and all(row[1] for row in wheels.values()), "Missing rolling parts")
+
+
 def check_pack(directory):
     data = json.loads((directory / "World.json").read_bytes())
     skips = (directory / "Skips.kws").read_bytes()
@@ -234,6 +299,7 @@ def check_pack(directory):
         name = group["id"]
         ensure(name not in ids, "Duplicate model")
         ids.add(name)
+        check_lenses(group)
         variants = group["variants"]
         ensure(variants and variants[-1]["tier"] == "base", "The model requires a fallback")
         for variant in variants:
@@ -247,6 +313,8 @@ def check_pack(directory):
                            for lo, hi in zip(variant["min"], variant["max"])), "Invalid native bounds")
                 continue
             ensure(variant["parts"], "Empty variant")
+            check_vehicle(group, variant)
+            check_flight(group, variant)
             for part in variant["parts"]:
                 digest = part["hash"]
                 material = part["material"]

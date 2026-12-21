@@ -1,16 +1,20 @@
+import { profile,attachDetail } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
+import { dresser } from './dresser.mjs';
+import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
 import { randomInt } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { launchUnreal,unrealClient } from './unreal-client.mjs';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { playGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
-import { openSlot } from './slots.mjs';
+import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
@@ -66,8 +70,24 @@ export function regionQueue(folder, build = buildRegion, radius = 1) {
   return { update, ready, async stop() { stopped = true; await running; } };
 }
 
-export function connect(page, folder, queue) {
+// Look up the current resident inside the game window. Only the render
+// archetype and height ratio leave this process, even after a switch.
+export async function installBody() {
+  const base=document.baseURI;
+  const [look,pack]=await Promise.all([
+    import(new URL('npc/core.js',base).href),
+    fetch(new URL('models/citizens/manifest.json',base)).then(r=>r.json())
+  ]);
+  const heights=Object.fromEntries(pack.archetypes.map(a=>[a.id,a.heightM]));
+  window.__game.residentBody={look,heights};
+}
+
+export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
+  const minds=mindChannel(budget,page,model);
+  const outfits=budget && dresser(folder,session,budget.name);
+  const edits=facialEdits(records);
+  let inspectAt=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
   const receive = inputState(session, async (code,down) => {
     // Dispatch only to the game's event target. Never control the OS or
@@ -99,9 +119,13 @@ export function connect(page, folder, queue) {
     try {
       if (statSync(input).size === 24) bytes = readFileSync(input);
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
-    const frame = await page.evaluate(worldFrame);
+    let frame = await page.evaluate(worldFrame);
     if (frame && !installed) {
+      const { driverReferences } = await import('./models.mjs');
+      await page.evaluate(refs => { window.__koopWheelRefs = refs; },await driverReferences());
       await page.evaluate(installRooms);
+      await page.evaluate(installBody);
+      frame = await page.evaluate(worldFrame);
       installed = true;
     }
     const entering = !!frame?.player.inside;
@@ -127,7 +151,19 @@ export function connect(page, folder, queue) {
     // primary client owns home and shop interactions and modal decisions.
     await receive(bytes, performance.now(), ready && !frame.controlsBlocked && (!entering || !!indoor));
     if (!ready || !newSample) return null;
+    minds?.advance();
     past = frame.frame;
+    if (outfits && frame.player.mode==='walk') {
+      if (force || performance.now()>=inspectAt) {
+        inspectAt=performance.now()+250;
+        const fitted=await page.evaluate(()=>{
+          const g=globalThis.__game;
+          return {base:g.avatar?.profile,owner:g.npc?.life?.n?.uuid??'me'};
+        });
+        outfits.follow(fitted.base,edits[fitted.owner]);
+      }
+      outfits.apply(frame);
+    } else inspectAt=0;
     publish(output, encodeFrame(frame,session,++serial));
     const work = !frame.player.inside && queue.update(frame);
     if (work && work !== pending) {
@@ -136,19 +172,25 @@ export function connect(page, folder, queue) {
     }
     return frame;
   }
-  return { tick, session, release: () => receive(null, Infinity) };
+  return { tick, session, outfits, minds, release: async () => {
+    try { await receive(null,Infinity); }
+    finally { await Promise.all([outfits?.close(),minds?.close()]); }
+  }};
 }
 
 export async function run(args=process.argv.slice(2)) {
-  const { values: { pack, built, editor, radius, web, slot } } = parseArgs({ args, options: { pack: { type:'string' }, built:{type:'boolean'},
-    web:{type:'boolean'},slot:{type:'string'},
+  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality, model } } = parseArgs({ args,options: { pack: { type:'string' },
+    model:{type:'string'},
+    profile:{ type:'string' },web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
+    client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
-  if (web && editor) throw Error('Choose web or the Unreal link');
+  if (web && (quality!==undefined || model!==undefined)) throw Error('The browser uses its original settings');
+  const budget=profile(web?'shared':quality);
+  const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
-  if (editor && (!/^UnrealEditor(\.exe)?$/.test(basename(editor)) || !statSync(editor).isFile()))
-    throw Error('Pass the path to UnrealEditor');
-  const save=slot===undefined ? undefined : await openSlot(slot);
+  const save=await openPlaySlot(slot,exchange);
+  if (save?.exchangeOnOpen) console.log('교환 폴더 / Exchange',save.exchangeOnOpen);
   const { url,close } = await playGame({pack,built});
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
@@ -164,18 +206,23 @@ export async function run(args=process.argv.slice(2)) {
       args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'] });
     session=await launchLocal(browser,url,save);
     const {page}=session;
+    if (!web) {
+      await attachDetail(page,url,budget);
+      console.log('PC 정밀도 / Simulation',budget.name);
+    }
     page.once('close',stop);
     await page.goto(session.start, { waitUntil:'domcontentloaded' });
     if (save) console.log('로컬 인물 저장 / Local life slot',slot);
     if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
-    if (!web) stream = connect(page,folder,queue);
-    if (editor) {
-      const project = fileURLToPath(new URL('../../../apps/unreal/KOOPWorld.uproject', import.meta.url));
-      native = spawn(resolve(editor), [project,'-game','-KoopLink','-windowed'], {
-        env: { ...process.env, KOOP_LINK: folder, KOOP_RADIUS: String(Number(radius)) }, stdio: 'inherit' });
+    if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
+    if (target) {
+      native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });
-      native.once('exit',code => { if (code) fault = Error('Unreal exited ' + code); stop(); });
+      native.once('exit',(code,signal) => {
+        if (!done && (signal || code!==0)) fault = Error('Unreal exited ' + (signal||code));
+        stop();
+      });
     }
     while (!done) {
       const start = performance.now();
@@ -190,7 +237,11 @@ export async function run(args=process.argv.slice(2)) {
     if (native?.exitCode === null) native.kill();
     await stream?.release().catch(() => {});
     let saveError;
-    try { await session?.finish(); }
+    try {
+      await session?.finish();
+      if (session && !fault && save?.finishExchange)
+        console.log('교환 폴더 / Exchange',await save.finishExchange());
+    }
     catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
     await close();

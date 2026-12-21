@@ -84,10 +84,14 @@ try {
     assert.deepEqual(steps,expected);
   }
   put(join(root,'public/models/home.glb'));
+  put(join(root,'tools/pc/world/region.mjs'),'baked tile');
+  put(join(root,'tools/pc/world/locks.mjs'),'base hair');
   check('models','build','bake');
   put(join(root,'public/npc/life-pay.js'),'new rate');
   put(join(root,'public/phone/phone.js'),'new phone');
   put(join(root,'public/chunks/height_0_0.bin'),'live tile');
+  put(join(root,'tools/pc/world/locks.mjs'),'fit hair live');
+  put(join(root,'tools/pc/studio/view.mjs'),'lighting');
   check();
   put(join(root,'public/models/home.glb'),'new facade');
   check('models','bake');
