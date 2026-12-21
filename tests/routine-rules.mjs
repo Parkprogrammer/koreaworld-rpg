@@ -134,6 +134,9 @@ try {
       for (const k of ['gross', 'ins', 'tax', 'ye', 'hi', 'hb', 'ei']) assert.equal(a[k], b[k], `${raw.uuid.slice(0, 6)} month ${m + 1} ${k} ${a[k]}`);
       assert.equal(a.gross, 0); assert.equal(a.hb, 0); assert.equal(a.np, b.np);
       assert.equal(a.net, b.net + SENIOR_JOB_PAY * 1e4, 'net is the old income plus the allowance, nothing deducted'); }
+    /* a possessed participant's shift pays the allowance rate (monthly allowance over monthly hours), not a wage: no minimum wage floor on the old age income, no holiday, night or overtime premium */
+    { const { hourly, workPay } = await import('../public/npc/life-pay.js'), { SENIOR_JOB_H } = await import('../public/lib/kr-occupation.js'), rate = Math.round(SENIOR_JOB_PAY * 1e4 / SENIOR_JOB_H / 10) * 10;
+      assert.equal(hourly(c), rate); for (const hol of [false, true]) assert.equal(workPay(c, 3, [[21, 24]], hol, 8).won, 3 * rate, 'flat allowance'); assert.ok(2 * 3 * 4.35 * rate <= SENIOR_JOB_PAY * 1e4, 'a month of shifts stays within the allowance'); }
     assert.deepEqual(monthOf(c, Date.UTC(2027, 0, 1)).gross, 0); }
   assert.ok(work / old > .25 && work / old < .45, `share of 65+ working ${work}/${old}`); }
 console.log('[PASS] routine-rules: replica bake leaves the game file and the 125 plans as they are');
