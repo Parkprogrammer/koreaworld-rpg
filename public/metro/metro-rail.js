@@ -1,0 +1,324 @@
+import { platformFinishes } from './platform-finishes.js';
+
+// World-space railway. Y is the carriage floor, yaw rotates local +X
+// into the direction of travel. Times are seconds, lengths are metres.
+export const DWELL=10, LIMIT=300/3.6, ACCEL=15;
+const {sin,cos,atan2,hypot,min,max,PI}=Math;
+// A track occupies -1.25 to +3.8 m about the carriage floor. The
+// intermediate transfer level carries a 3.26 m tall pedestrian tunnel.
+export const DECK=12;
+// Seoul City, https://mediahub.seoul.go.kr/archives/2014269
+// Stops follow the published surface sections. Viaduct levels, transition
+// grades and bridge spans are estimates fitted to the in-game height field.
+const viaduct=new Set(['한양대', '뚝섬', '성수', '건대입구', '구의', '강변', '잠실나루', '신대방', '구로디지털단지', '대림', '당산', '용답', '신답']);
+// Only pair through services. At a terminal or on a one-way loop there
+// may be no reverse train to put on the other side of this floor.
+export function sharedIsland(station,line) {
+  return platformFinishes[station.id+'/'+line]?.[0]==='N';
+}
+const priority=['1','2','3','4','경의중앙','경춘','수인분당','5','6','7','8','9','우이신설','신림','공항','신분당','GTX-A'];
+export const levels=s=>s.lines.slice().sort((a,b)=>priority.indexOf(a)-priority.indexOf(b));
+const wrap=a=>atan2(sin(a),cos(a));
+export const shift=(p,x,z)=>({x:p.x+cos(p.yaw)*x+sin(p.yaw)*z,
+  y:p.y,z:p.z-sin(p.yaw)*x+cos(p.yaw)*z,yaw:p.yaw});
+
+export function measure(points) {
+  let length=0, prev;
+  for (const p of points) {
+    if (prev) length+=hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z);
+    p.d=length;
+    prev=p;
+  }
+  function at(d) {
+    if (d<=0) return points[0];
+    if (d>=length) return points.at(-1);
+    let lo=0,hi=points.length-1;
+    while (hi-lo>1) {
+      const mid=(lo+hi)>>1;
+      if (points[mid].d<=d) lo=mid;
+      else hi=mid;
+    }
+    const a=points[lo],b=points[hi],u=(d-a.d)/(b.d-a.d);
+    return {x:a.x+u*(b.x-a.x),y:a.y+u*(b.y-a.y),z:a.z+u*(b.z-a.z),
+      yaw:a.yaw+u*wrap(b.yaw-a.yaw)};
+  }
+  return {points,length,at};
+}
+
+// Circular bends and a common tangent connect any street stair bearing
+// to the platform, including entrances facing away from the tracks.
+export function passage(a,b) {
+  const radius=4.6, tau=2*PI;
+  function bend(sign) {
+    const r=sign*radius, c=shift(a,r,0), e=shift(b,r,0);
+    const angle=atan2(e.x-c.x,e.z-c.z);
+    const arc=x=>((x*sign%tau)+tau)%tau*radius;
+    const first=arc(angle-a.yaw),last=arc(b.yaw-angle);
+    const straight=hypot(e.x-c.x,e.z-c.z);
+    return {c,e,r,angle,first,last,straight,total:first+last+straight};
+  }
+  const l=bend(-1),r=bend(1);
+  const p=l.total<r.total?l:r;
+  const points=[{...a}];
+  function part(length,sample) {
+    const count=Math.ceil(length/.65);
+    for(let i=1;i<=count;i++) points.push(sample(length*i/count));
+  }
+  part(p.first,d=>shift({...p.c,yaw:a.yaw+d/p.r},-p.r,0));
+  part(p.straight,d=>shift({...p.c,yaw:p.angle},-p.r,d));
+  part(p.last,d=>shift({...p.e,yaw:p.angle+d/p.r},-p.r,0));
+  for (let i=1;i<points.length;i++) points[i].y=a.y+(b.y-a.y)*i/(points.length-1);
+  return measure(points);
+}
+
+export function speedProfile(length) {
+  const top=min(LIMIT,Math.sqrt(ACCEL*length)), ramp=top/ACCEL;
+  const duration=length/top+ramp;
+  function sample(time) {
+    const t=max(0,min(duration,time)),left=duration-t;
+    if (t<ramp) return {distance:.5*ACCEL*t*t,speed:ACCEL*t};
+    if (left<ramp) return {distance:length-.5*ACCEL*left*left,speed:ACCEL*left};
+    return {distance:(t-.5*ramp)*top,speed:top};
+  }
+  return {duration,sample};
+}
+
+// Straight platforms, cubic centreline between them. Use the same sampled
+// profile for rail meshes and odometry, including under rivers and valleys.
+export function trackBetween(a,b,ground) {
+  const distance=hypot(a.x-b.x,a.z-b.z);
+  const throat=min(30,distance*.12), handle=min(245,distance*.29);
+  const start=shift(a,throat,0),end=shift(b,-throat,0);
+  const c=shift(start,handle,0),e=shift(end,-handle,0);
+  const points=[{...a},start], n=Math.ceil(distance/5);
+  for(let i=1;i<n;i++) {
+    const t=i/n,u=1-t;
+    const value=k=>u*u*u*start[k]+3*t*u*u*c[k]+3*t*t*u*e[k]+t*t*t*end[k];
+    const slope=k=>u*u*(c[k]-start[k])+2*t*u*(e[k]-c[k])+t*t*(end[k]-e[k]);
+    const x=value('x'),z=value('z');
+    points.push({x,z,y:ground(x,z)-8,yaw:atan2(-slope('z'),slope('x'))});
+  }
+  points.push(end,{...b});
+  // Ease into level platforms over at most 15% of the horizontal run.
+  // On short links between different decks, shorten that easing distance
+  // so the middle of the grade stays within 8% in both directions.
+  const grade=.08;
+  let length=0;
+  for(let i=2;i<points.length-1;i++) {
+    const p=points[i],prev=points[i-1];
+    length+=hypot(p.x-prev.x,p.z-prev.z);
+    p.d=length;
+  }
+  const exposed=a.elevated || b.elevated;
+  const bridge=exposed && [['강변','잠실나루'],['당산','합정']].some(pair=>pair.includes(a.name) && pair.includes(b.name));
+  const height=end.y-start.y;
+  const ease=max(0,min(.15*length,length-Math.abs(height)/grade));
+  const slope=height/(length-ease);
+  for(let i=2;i<points.length-2;i++) {
+    const p=points[i],left=length-p.d;
+    const y=p.d<ease ? start.y+slope*p.d*p.d/(2*ease)
+      : left<ease ? end.y-slope*left*left/(2*ease) : start.y+slope*(p.d-ease/2);
+    if (exposed) {
+      // Open a portal on the approach to the lower station. Retain a
+      // level span over water instead of following the river bed.
+      const up=a.elevated ? start : end,low=a.elevated ? end : start;
+      const f=a.elevated ? left : p.d;
+      p.y=a.elevated && b.elevated ? y : min(up.y,low.y+f*grade);
+    } else p.y=min(p.y,y);
+  }
+  // Where the running lines fan around an island, lower the inbound
+  // bore through the crossover before applying the same grade limit.
+  if (b.island && !a.island) for(const p of points.slice(2,-2)) {
+    const f=p.d/length;
+    p.y-=8*Math.sin(Math.PI*f)**2;
+  }
+  // Spread abrupt DEM drops over the neighbouring tunnel sections.
+  for(const dir of [1,-1]) for(let i=2;i<points.length-2;i++) {
+    const k=dir>0?i:points.length-1-i, p=points[k],prev=points[k-dir];
+    p.y=min(p.y,prev.y+grade*hypot(p.x-prev.x,p.z-prev.z));
+  }
+  const track=measure(points);
+  const open=exposed ? points.filter(p=>p.y-ground(p.x,p.z)>2) : [];
+  const begin=open[0]?.d ?? Infinity, finish=open.at(-1)?.d ?? -Infinity;
+  return {...track,...speedProfile(track.length),bridge,exposed,
+    outdoor:d=>d>=begin && d<=finish};
+}
+
+function tangent(a,b) {return atan2(a.z-b.z,b.x-a.x);}
+export function createRailway(stations,services,ground) {
+  const byId=new Map(stations.map(s=>[s.id,s]));
+  const cache=new Map(), foundations=new Map();
+  const ring=new Set(services?.find(s=>s.line==='2' && s.stops[0]===s.stops.at(-1))?.stops);
+  // Services sharing a trunk alternate slots, including on the return
+  // journey where the two trains have different distances to the merge.
+  const slots=new Map();
+  for (const service of services || []) {
+    const overlap=services.filter(s=>s.line===service.line &&
+      s.stops.filter(id=>service.stops.includes(id)).length>1);
+    if (overlap.length>1) {
+      const common=overlap[0].stops.filter(id=>overlap.every(s=>s.stops.includes(id)));
+      slots.set(service.stops,{anchor:byId.get(common[0]),slot:overlap.indexOf(service),
+        size:overlap.length,common:common.map(id=>byId.get(id))});
+    }
+  }
+  function foundation(s) {
+    const old=foundations.get(s);
+    if (old && old.x===s.x && old.z===s.z) return old;
+    // Cover the whole station box and both running tunnels, including
+    // the straight approaches beyond the platform on a hillside.
+    let y=ground(s.x,s.z)-max(12,min(30,s.depth || 15))-7;
+    for (let x=-36;x<=36;x+=6) for(let z=-36;z<=36;z+=6)
+      if (x*x+z*z<=36*36) y=min(y,ground(s.x+x,s.z+z)-12);
+    const value={x:s.x,z:s.z,y,lines:levels(s)};
+    foundations.set(s,value);
+    return value;
+  }
+  function compile(order,line,id,shared) {
+    const loop=line==='2' && order[0]===order.at(-1);
+    const platforms=order.map((s,i)=>{
+      const prev=order[i-1] || (loop && order.at(-2)),next=order[i+1] || (loop && order[1]);
+      let yaw=prev && next ? tangent(prev,s)+wrap(tangent(s,next)-tangent(prev,s))*.5
+        : prev ? tangent(prev,s) : tangent(s,next);
+      // The throat at a junction is shared by both branches.
+      if (shared) {
+        const trunk=shared.common;
+        const adjacent=s===trunk[0] ? trunk[1] : s===trunk.at(-1) ? trunk.at(-2) : null;
+        if (adjacent===prev) yaw=tangent(prev,s);
+        if (adjacent===next) yaw=tangent(s,next);
+      }
+      const base=foundation(s);
+      // Seongsu and Sindorim have a branch platform in addition to the
+      // two ring directions. Keep its angled throat below the loop.
+      const branch=line==='2' && !loop && ring.has(s.id);
+      const level=branch ? base.lines.length : max(0,base.lines.indexOf(line));
+      const elevated=line==='2' && viaduct.has(s.name);
+      const y=elevated ? ground(s.x,s.z)+(s.name==='성수' && !branch ? 23 : 11) : base.y-DECK*level;
+      // Opposite directions run on separate tracks.
+      const island=!!(prev && next && !branch && sharedIsland(s,line));
+      return {...shift({x:s.x,y,z:s.z,yaw},0,island ? 11.1 : -4),level,elevated,island,name:s.name};
+    });
+    const times=[0],tracks=[],metres=[0];
+    for(let i=1;i<order.length;i++) {
+      const track=trackBetween(platforms[i-1],platforms[i],ground);
+      tracks.push(track);
+      metres.push(metres.at(-1)+track.length);
+      times.push(times.at(-1)+DWELL+track.duration);
+    }
+    const lap=loop && times[(order.length-1)/2];
+    const headway=loop && lap ? lap/Math.round(lap/24) : 24*(shared?.size || 1);
+    if (shared) {
+      const offset=(shared.slot*24-times[order.indexOf(shared.anchor)]%headway+headway)%headway;
+      for (let i=0;i<times.length;i++) times[i]+=offset;
+    }
+    const lapTrains=loop ? Math.round(lap/headway) : 0;
+    return {order,id,platforms,tracks,metres,times,headway,lapTrains,lap};
+  }
+  function plan(leg) {
+    const service=services?.findIndex(s=>s.stops===leg.service) ?? -1;
+    const pattern=services?.[service];
+    const stops=leg.stops || [leg.from,leg.to];
+    let order=pattern ? pattern.stops.map(id=>byId.get(id)) : stops;
+    // Eungam is a one-way loop followed by the same trunk going out.
+    const loopEnd=leg.line==='6' ? order.lastIndexOf(order[0]) : 0;
+    if (loopEnd>0) order=order.slice(loopEnd+1).reverse().concat(order);
+    let start=-1,reverse=0;
+    for (;reverse<2;reverse++) {
+      if (reverse) order=order.slice().reverse();
+      const loop=leg.line==='2' && order[0]===order.at(-1);
+      if (loop && order.length===pattern.stops.length) order=order.concat(order.slice(1));
+      start=order.findIndex((s,i)=>s===stops[0] && stops.every((v,k)=>v===order[i+k]));
+      if (start>=0) break;
+    }
+    if (start<0) throw Error('Invalid stop sequence: '+leg.from.name+' → '+leg.to.name);
+    const id=service<0 ? 'z'+leg.from._i.toString(36)+'x'+leg.to._i.toString(36) : (order[0].regional ? "k" : "")+(service*2+reverse).toString(36);
+    let run=cache.get(id);
+    if (!run || run.order[0].x!==run.originX || run.order[0].z!==run.originZ) {
+      run=compile(order,leg.line,id,slots.get(leg.service));
+      run.originX=order[0].x; run.originZ=order[0].z;
+      if (cache.size>=12) cache.delete(cache.keys().next().value);
+      cache.set(id,run);
+    }
+    return {...run,start,end:start+stops.length-1};
+  }
+  return {plan};
+}
+
+// All clients share one service clock. Later stops include the full
+// running and dwell times since the service started.
+export function platformTrain(run,now,index=run.start) {
+  const phase=run.times[index], headway=run.headway;
+  const cycle=Math.floor((now/1000-phase+5)/headway);
+  const arrival=(cycle*headway+phase)*1000;
+  const age=(now-arrival)/1000;
+  const doors=max(0,min(1,age/.8,(DWELL-age)/.8));
+  const canBoard=doors===1 && age<DWELL-1;
+  const d=age<0 ? age : max(0,age-DWELL);
+  const offset=.5*ACCEL*d*Math.abs(d);
+  let pose=shift(run.platforms[index],offset,0);
+  if (age<0 && (index>0 || run.lap)) {
+    const inbound=run.tracks.at(index-1);
+    pose=inbound.at(inbound.sample(inbound.duration+age).distance);
+  } else if (age>DWELL && run.tracks[index]) {
+    const outbound=run.tracks[index];
+    pose=outbound.at(outbound.sample(age-DWELL).distance);
+  }
+  return {cycle,arrival,age,doors,canBoard,offset,pose,depart:arrival+DWELL*1000,
+    wait:Math.ceil((age>=DWELL-1 ? headway : 0)+.8-age)};
+}
+
+export function trainRoom(run,cycle,index) {
+  // A passenger boarding across the Line 2 seam still meets the same train.
+  const lap=index>=(run.order.length-1)/2 ? run.lapTrains : 0;
+  return 'r'+run.id+'x'+((cycle+lap)%1679616).toString(36);
+}
+
+export function rideAt(run,cycle,now) {
+  // The timetable contains two copies of the ring. Fold long absences
+  // into the second copy, retaining the same train as new riders see.
+  let time=now/1000-cycle*run.headway;
+  const laps=run.lap ? max(0,Math.floor(time/run.lap)-1) : 0;
+  if (laps) time-=laps*run.lap;
+  const activeCycle=cycle+laps*run.lapTrains;
+  let i=run.start;
+  const terminal=run.order.length-1;
+  while (i<terminal && time>=run.times[i+1]) i++;
+  const age=time-run.times[i];
+  if (age<=DWELL || i===terminal) {
+    const doors=max(0,min(1,age/.8,(DWELL-age)/.8));
+    return {activeCycle,index:i,stop:i,age,doors,pose:run.platforms[i],speed:0,outdoor:run.platforms[i].elevated};
+  }
+  const track=run.tracks[i], {distance,speed}=track.sample(age-DWELL);
+  return {activeCycle,index:i,stop:distance<track.length/2?i:i+1,age,doors:0,pose:track.at(distance),speed,outdoor:track.outdoor(distance),bridge:track.bridge};
+}
+
+// Walk distance is continuous from the street lip to the screen door.
+// A new access tunnel starts after the last tread and ends at the rear
+// of the station's actual platform, independent of the chosen exit.
+export function connectStairs(path,base,yaw,dock) {
+  const stairEnd=path.platform;
+  const start=shift({x:base.x,y:base.y-path.bottom,z:base.z,yaw},0,stairEnd);
+  // Cross over the rails first, then descend on a separate ramp on the
+  // platform side. Keep the final approach clear of the running tunnel.
+  const span=path.edge-path.platform;
+  const climb=dock.elevated ? Math.max(7,dock.y-start.y) : -7;
+  const steps=Math.ceil(Math.abs(climb)/.166);
+  const run=steps*.32;
+  const top=shift(dock,0,-run-span-1.7);
+  top.y-=climb;
+  const points=passage(start,top).points;
+  for(let i=1;i<=steps;i++) {
+    const p=shift(top,0,i*.32);
+    p.y+=climb*i/steps;
+    p.step=true;
+    points.push(p);
+  }
+  const link=measure(points);
+  const platform=stairEnd+link.length, edge=platform+span;
+  function frame(z) {
+    if (z<=stairEnd) return shift({x:base.x,y:base.y+path.floor(z),z:base.z,yaw},0,z);
+    if (z<platform) return link.at(z-stairEnd);
+    return shift(dock,0,z-edge-1.7);
+  }
+  return {...path,link,stairEnd,platform,edge,frame,
+    width:z=>z>stairEnd ? (z<platform+.32?1.32:13.2) : path.width(z)};
+}

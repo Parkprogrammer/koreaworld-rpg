@@ -1,0 +1,816 @@
+import { benches } from './metro-passengers.js';
+import { exitProfile } from './metro-entrance.js';
+import { laneAt, pitch as lanePitch } from './metro-readers.js';
+import { liftRide } from './metro-elevator.js';
+import { serviceClock } from './metro-clock.js';
+import { doorCenter as door, platformStep, regionalStations, roomFor, entrancePoint, fareBarrier, stationPath } from './metro-path.js';
+import { DECK, levels, connectStairs, rideAt, trainRoom, shift, DWELL } from './metro-rail.js';
+import { createTimetable, trainAtPlatform, regionalServices } from './metro-service.js';
+import { WALL, portals, nearestPortal, mouth, otherDoor, transferPath } from './metro-transfer.js';
+import { transferMesh } from './metro-tunnel.js';
+import { createFinishes } from './metro-finish.js';
+import { createHall, createOpening } from './metro-hall.js';
+
+const {sin,cos,abs,PI} = Math;
+const clamp = (v,a,b) => Math.max(a,Math.min(v,b));
+const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
+const title = s => tr(s.labelName+'역');
+const primary = s => ({s,width:exitProfile(s,s.exits?.[0]).width,number:s.exits?.[0]?.[3] || 1,y:s.y,x:s.exitX,z:s.exitZ,yaw:s.exitYaw,scale:s.exits?.[0]?.[4] || 1});
+const tone = () => globalThis.__koopSfx?.cue?.('subway_arrive',.55);
+
+// One local coordinate system per entrance. Passengers share platform
+// coordinates over the wire regardless of which staircase they used.
+export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, renderer, getPerson, surfaceAt,
+  citizens, interact, riding, stations, otherExits, services, lineInfo, ground, holes, pavement, tracePass, quality, onJourney, toast, modal, showMap }) {
+  const clock=serviceClock();
+  const exitsOf=s=>s.regional ? s.entries.map(([,x,z,a],i)=>({s,x,z,yaw:a*PI/180,scale:1,number:i+1,secondary:i>0}))
+    : [primary(s),...(otherExits?.(s) || []).map((a,i)=>({...a,number:a.number || i+2,secondary:true}))];
+  const passenger=new T.Vector3(), commuters=[];
+  const seoul=createTimetable(stations,services,ground);
+  let finishes, opening, trip, panel, status, choose, exitButton, regional, local, loading;
+  const timetable=s=>s.regional ? local : seoul;
+  function ui() {
+    if (panel) return;
+    panel = document.createElement('div');
+    panel.id = 'metro-walk';
+    status = document.createElement('span');
+    const button = fn => {
+      const b = document.createElement('button');
+      b.type='button';
+      b.onclick=()=>{ b.blur(); fn(); };
+      return b;
+    };
+    choose=button(action);
+    choose.textContent=tr('노선도');
+    exitButton=button(()=>{
+      const t=trip;
+      if (t?.canLift && !t.ride && !t.cross) {
+        const down=t.z<t.path.landing;
+        t.lift=liftRide(t,down);
+        st.camYaw=t.yaw+(down?PI:0);
+        st.camPitch=.05;
+        t.canLift=false;
+        return;
+      }
+      if (t?.ride) {
+        const r=t.ride;
+        if (r.seated) { r.seated=false; t.z=t.path.edge+1.8; }
+        else if (!r.cab && r.inside && abs(abs(t.x)-7.2)>1.15) {
+          t.x=benches.reduce((a,b)=>abs(a-t.x)<abs(b-t.x)?a:b);
+          t.z=t.path.edge+2.763;
+          r.seated=true;
+          st.yaw=t.yaw+PI;
+          st.camYaw=t.yaw;
+          st.camPitch=.04;
+        }
+        return;
+      }
+      if (!t || t.ride || t.cross || t.alighting || t.z<t.path.platform) return;
+      const i=t.exits.findIndex(e=>Math.hypot(e.x-t.exit.x,e.z-t.exit.z)<.1);
+      const e=t.exits[(i+1)%t.exits.length], back=t.path.edge-t.z;
+      t.exit=e;
+      t.exitReady=false;
+      t.base=new T.Vector3(e.x-sin(e.yaw)*2.6*e.scale,e.y ?? surfaceAt(e.x,e.z),e.z-cos(e.yaw)*2.6*e.scale);
+      const deck=t.run.platforms[t.dock];
+      t.path=connectStairs(accessPath(t.station,deck.level),t.base,e.yaw,deck);
+      t.z=t.path.edge-back;
+      rebuild(t);
+      dockAt(t,t.dock);
+      step(0,[0,0,false]);
+    });
+    panel.append(status,exitButton,choose);
+    document.body.append(panel);
+  }
+  function setPlatform(t,platform,incoming) {
+    const table=timetable(t.station);
+    t.platform=platform;
+    t.line=lineInfo(platform.line);
+    t.runs=platform.arrival ? [platform.arrival] : table.runs(platform);
+    const run=incoming ? {...incoming.run,start:incoming.index} : trainAtPlatform(t.runs,clock.now()).run;
+    t.run=run;
+    t.dock=incoming?.index ?? run.start;
+    const dock=run.platforms[t.dock];
+    t.path=connectStairs(accessPath(t.station,dock.level),t.base,t.exit.yaw,dock);
+    rebuild(t);
+    dockAt(t,t.dock);
+  }
+  function serviceClosed(t,s,now) {
+    if (!t.checked || Math.abs(now-t.checked)>500) {
+      t.closed=interact()?.metroQuote?.(s)?.closed;
+      t.checked=now;
+    }
+    return t.closed;
+  }
+  function nextTrain(t,now) {
+    const train=trainAtPlatform(t.runs,now);
+    train.closed=serviceClosed(t,t.station,now);
+    if (train.closed) train.canBoard=false;
+    if (train.run.id!==t.run.id || train.run.start!==t.dock) {
+      t.run=train.run;
+      t.dock=t.run.start;
+      dockAt(t,t.dock);
+    }
+    if (t.platform.arrival) train.canBoard=false;
+    return train;
+  }
+  function accessPath(station,level) {
+    // Each additional deck gets real stair flights with intermediate
+    // landings. Keep the last approach ramp at the same rise on every line.
+    return stationPath(station.depth,DECK*level);
+  }
+  function dockAt(t,i) {
+    const deck=t.run.platforms[i];
+    t.view.dock(deck,t.run,i);
+    const host=t.view;
+    if (host.other) {
+      host.other.scene.add(host.other.platformRoom,host.other.train);
+      host.other.dispose(); host.other=null;
+    }
+    t.opposite=null;
+    if (deck.island) {
+      const station=t.run.order[i], table=timetable(station);
+      t.opposite=table.platforms(station,t.line.id).find(p=>p.next===t.run.order[i-1] ||
+        (!i && p.next===t.run.order.at(-2)));
+      const other=host.other=createHall(T,boxes,t.path,station,t.line,finishes,t.exit.number);
+      other.runs=table.runs(t.opposite);
+      const opposite=other.runs[0];
+      other.dock(opposite.platforms[opposite.start],opposite,opposite.start);
+      other.rear(title(t.run.order[i+1] || t.run.order[1]));
+      other.sideDoors(opposite.platforms[opposite.start],[]);
+      host.scene.add(other.platformRoom,other.train);
+    }
+    host.rear(t.opposite ? title(t.opposite.next) : '');
+    let link=t.path.link;
+    if (i!==t.dock) {
+      const s=t.run.order[i], exit=primary(s);
+      const origin=shift({...exit,y:exit.y ?? ground(exit.x,exit.z)},0,-2.6*exit.scale);
+      link=connectStairs(accessPath(s,t.run.platforms[i].level),origin,exit.yaw,t.run.platforms[i]).link;
+    }
+    t.view.tunnels.update(link,t.run.tracks[i-1],t.run.tracks[i]);
+    t.shown=i;
+    sideDoors(t,i);
+  }
+  function sideDoors(t,i,back) {
+    const station=t.run.order[i],here=t.line.id,deck=t.run.platforms[i];
+    const table=timetable(station),order=levels(station);
+    const current=i===t.dock ? t.platform : table.locate(t.run,i,here);
+    const alternatives=table.platforms(station,here).filter(p=>p!==current);
+    if (back?.arrival) alternatives.push(back);
+    const doors=portals(table.lines(station),here,alternatives);
+    for (const p of doors) {
+      p.platform ||= table.platforms(station,p.id)[0];
+      p.line=lineInfo(p.id);
+      p.hint=p.id!==here ? '' : p.platform.next ? title(p.platform.next)+' 방면' : '하차 전용';
+      let level=order.indexOf(p.id);
+      if (p.id==='2' && table.platforms(station,p.id).length>2) {
+        const run=p.platform.arrival || table.runs(p.platform)[0];
+        level=run.platforms[run.start].level;
+      }
+      p.rise=deck.level<level ? -DECK/2 : DECK/2;
+    }
+    t.doors=doors;
+    t.view.sideDoors(deck,doors);
+  }
+  function beginPassage(t,p,input) {
+    const to={station:t.station,base:t.base,exit:t.exit,gateOpen:0};
+    setPlatform(to,p.platform);
+    if (p.id===t.line.id && t.platform.arrival) sideDoors(to,to.dock,t.platform);
+    const a=mouth(t.run.platforms[t.dock],p);
+    const deck=to.run.platforms[to.dock];
+    const out=otherDoor(a,deck,to.doors.filter(d=>d.id===t.line.id && (p.id!==t.line.id || d.platform===t.platform)));
+    if (!out) { to.view.dispose(); return; }
+    const b=mouth(deck,out), intermediate=[];
+    const order=levels(t.station),from=t.run.platforms[t.dock].level,end=deck.level;
+    for(let j=from;abs(end-j)>1;) {
+      j+=Math.sign(end-j);
+      const table=timetable(t.station);
+      const platform=table.platforms(t.station,order[j])[0];
+      if (!platform) continue;
+      const run=table.runs(platform)[0];
+      intermediate.push(run.platforms[run.start]);
+    }
+    const link=transferPath(a,b,intermediate);
+    const mesh=transferMesh(T,link,p.line.color,finishes);
+    t.view.passage(p);
+    to.view.passage(out);
+    t.cross={p,out,to,link,mesh,d:0,side:Math.sign(input),lateral:0};
+    st.camYaw=a.yaw+PI;
+    st.yaw=a.yaw;
+    t.yaw=a.yaw;
+    crossStep(t,0,0,input,false);
+  }
+  function releasePassage(t,complete) {
+    const {p,out,to,mesh}=t.cross;
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    t.cross=null;
+    if (complete) {
+      t.view.dispose();
+      Object.assign(t,to);
+      t.blocked=false;
+      t.wasOpen=false;
+    } else to.view.dispose();
+    const port=complete ? out : p;
+    t.view.passage(null);
+    t.x=port.side*(WALL-.18);
+    t.z=t.path.edge-port.inset;
+    t.yaw=t.run.platforms[t.dock].yaw;
+    st.camYaw=t.yaw+port.side*PI/2;
+    t.aisle=complete ? st.camYaw : null;
+    st.yaw=st.camYaw+PI;
+    step(0,[0,0,false]);
+  }
+  function posePerson(pos) {
+    const person=getPerson();
+    person.position.copy(pos);
+    person.rotation.set(0,st.yaw,0);
+    const rig=person.userData;
+    if (rig.ll && rig.rl && rig.la && rig.ra) {
+      const swing=sin(st.walkPhase)*Math.min(.9,velVec.length()*.25);
+      rig.la.rotation.x=swing; rig.ra.rotation.x=-swing;
+      rig.ll.rotation.x=-swing*.9; rig.rl.rotation.x=swing*.9;
+    }
+  }
+  function crossStep(t,dt,fwd,side,run) {
+    t.adjacent=null;
+    const c=t.cross,{link,to}=c;
+    // Holding the same sidestep key through the doorway keeps walking.
+    // Once released the usual controls work relative to the corridor.
+    if (!side) c.side=0;
+    if (c.side && side) { fwd=Math.sign(side)*c.side; side=0; }
+    const speed=run?5:2.1;
+    if (!modal() && (fwd || side)) {
+      const a=st.camYaw+PI-Math.atan2(side,fwd);
+      c.d+=cos(a-t.yaw)*speed*dt;
+      c.lateral=clamp(c.lateral+sin(a-t.yaw)*speed*dt,-.77,.77);
+      if (c.d<0 || c.d>=link.length) return releasePassage(t,c.d>=link.length);
+      st.yaw=a;
+      st.walkPhase+=dt*speed*1.7;
+      velVec.set(sin(a)*speed,0,cos(a)*speed);
+    }
+    const frame=link.at(c.d);
+    follow(t,frame.yaw);
+    const pos=shift(frame,c.lateral,0);
+    st.pos.set(pos.x,pos.y,pos.z);
+    posePerson(st.pos);
+    Object.assign(t.net,{room:roomFor(t.station),x:pos.x,y:pos.y,z:pos.z,yaw:st.yaw});
+    const a=st.camYaw-t.yaw;
+    let d=Math.min(2.6,st.camDist);
+    if (abs(sin(a))>.01) d=Math.min(d,(1.02-Math.sign(sin(a))*c.lateral)/abs(sin(a)));
+    const behind=c.d+cos(a)*d;
+    const at=link.at(behind);
+    const eye=shift(at,c.lateral+sin(a)*d,behind-clamp(behind,0,link.length));
+    camera.position.set(eye.x,eye.y+1.86,eye.z);
+    camera.lookAt(pos.x,pos.y+1.27,pos.z);
+    t.hideSelf=d<.9;
+    const active=c.d<link.length/2 ? t : to;
+    c.view=active.view;
+    const train=nextTrain(active,clock.now());
+    c.view.layers(active.path,active.path.edge,false);
+    c.view.update(train.doors,train.pose,active.line.name,train.canBoard,t.station);
+    c.view.crowd.update(interact()?.metroHour?.() ?? 12,train.age,train.closed,active.run,active.dock);
+    if (c.mesh.parent!==c.view.scene) c.view.scene.add(c.mesh);
+    panel.hidden=modal();
+    choose.hidden=exitButton.hidden=true;
+    status.textContent=title(t.station)+'   /   '+tr('환승')+'   '+to.line.name+'   '+(to.platform.next ? title(to.platform.next) : tr('하차 전용'))+'   '+Math.ceil(link.length-c.d)+' m';
+  }
+  function rebuild(t) {
+    t.view?.dispose();
+    finishes ||= createFinishes(T,tracePass,quality);
+    t.view=createHall(T,boxes,t.path,t.station,t.line,finishes,t.exit.number);
+    t.view.root.position.copy(t.base);
+    t.view.root.rotation.y=t.exit.yaw;
+  }
+  function enter(exit,point,ticket,incoming) {
+    clock.sync();
+    const station=exit.s,table=timetable(station);
+    const line=incoming?.line || station.lines.find(id=>table.platforms(station,id).length);
+    if (!line) return;
+    const platform=incoming ? table.locate(incoming.run,incoming.index,line) ||
+      {line,arrival:{...incoming.run,start:incoming.index}} : table.platforms(station,line)[0];
+    const yaw=exit.yaw, mx=exit.x-sin(yaw)*2.6*exit.scale, mz=exit.z-cos(yaw)*2.6*exit.scale;
+    const base=new T.Vector3(mx,exit.y ?? surfaceAt(mx,mz),mz);
+    const t={ station,exit,base,yaw, gateOpen:0, x:point?.x ?? incoming.x, z:point?.z,
+      barrier:fareBarrier(active=>interact().metroEnter(station,active)), transfer:ticket,
+      action, cancel, step, draw, net:{} };
+    t.exits=exitsOf(station);
+    exit.number ??= t.exits.find(e=>Math.hypot(e.x-exit.x,e.z-exit.z)<.1)?.number || 1;
+    setPlatform(t,platform,incoming);
+    if (incoming) {
+      t.z=t.path.edge+incoming.z;
+      t.yaw=t.run.platforms[t.dock].yaw;
+    }
+    ui();
+    trip=st.metro=t;
+    document.body.classList.add('metro-inside');
+    st.vy=0; st.onGround=true; st.camYaw=t.yaw+(ticket?0:PI); st.camPitch=ticket ? .13 : .32;
+    st.yaw=st.camYaw+PI;
+    velVec.set(0,0,0);
+    if (ticket) {
+      // Charge any extra only at the real exit. A transfer never passes
+      // this reader and a declined card can be retried after stepping back.
+      t.settle=fareBarrier(active=>interact().metroExit(ticket,station,active));
+      t.alighting={time:clock.now(),x:t.x,z:t.z};
+
+      t.wasOpen=true;
+      keys.clear();
+      tone();
+    }
+    step(0,[0,0,false]);
+  }
+  function cancel() {
+    if (!trip) return;
+    opening?.hide();
+    if (trip.cross) {
+      const {mesh,to}=trip.cross;
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      to.view.dispose();
+    }
+    citizens?.()?.endMetro();
+    commuters.length=0;
+    trip.barrier.cancel();
+    trip.settle?.cancel();
+    trip.view.dispose();
+    trip=st.metro=null;
+    document.body.classList.remove('metro-inside');
+    panel.hidden=true;
+    velVec.set(0,0,0);
+    st.vy=0; st.onGround=true;
+  }
+  function leave(t) {
+    const {x,z}=t.base;
+    const px=x+t.x*cos(t.yaw)-.65*sin(t.yaw), pz=z-t.x*sin(t.yaw)-.65*cos(t.yaw);
+    st.pos.set(px,surfaceAt(px,pz),pz);
+    getPerson().position.copy(st.pos);
+    cancel();
+  }
+  function approach(pos, main, extra, disabled) {
+    opening?.hide();
+    if (trip || disabled || st.mode!=='walk' || st.seat || st.bike || riding()) return;
+    const exits=scene.userData.mx;
+    if (exits?.length && !regional) {
+      loading ||= import('../journey/metro-data.js').then(({METRO_DATA:d})=>{
+        regional=regionalStations(d,scene.userData.metroData);
+        if (regional.length) local=createTimetable(regional,regionalServices(d,regional),ground);
+        if (!regional.length) { regional=null; loading=null; }
+      }).catch(()=>{ loading=null; });
+    }
+    let closest, min=16*16;
+    function consider(e) {
+      // The stair mouth can be closer than another exit's centre.
+      const {x,z}=entrancePoint(e,pos);
+      const d=x*x+z*z;
+      if (d<min) { min=d; closest=e; }
+    }
+    for (const s of main) if (abs(pos.x-s.exitX)<19 && abs(pos.z-s.exitZ)<19) consider(primary(s));
+    for (const a of extra) if (abs(pos.x-a.x)<16 && abs(pos.z-a.z)<16)
+      consider({s:a.s,x:a.x,y:a.y,z:a.z,yaw:a.yw,width:exitProfile(a.s,a.e).width,scale:a.e[4]||1});
+    if (regional) for (const a of exits || []) if (abs(pos.x-a.x)<16 && abs(pos.z-a.z)<16 && a.name) {
+      const s=regional.find(r=>r.entries.some(e=>e[1]===a.x && e[2]===a.z));
+      if (s) consider({...a,s,scale:1});
+    }
+    if (!closest || abs(pos.y-closest.y)>3) return;
+    opening ||= createOpening(T,boxes,scene,renderer,camera,stationPath(),holes,pavement);
+    // While looking out of an exit, keep the camera in front of the
+    // canopy's back wall. Recover the user's zoom as they walk away.
+    const p=entrancePoint(closest,pos);
+    const eye=entrancePoint(closest,camera.position);
+    if (p.z<=0 && abs(p.x)<2.1 && eye.z>2.6*closest.scale && abs(eye.x)<3) {
+      const ratio=(2.6*closest.scale-p.z)/(eye.z-p.z);
+      const c=camera.position;
+      c.set(pos.x+(c.x-pos.x)*ratio,Math.min(pos.y+2.12,pos.y+1.44+(c.y-pos.y-1.44)*ratio),pos.z+(c.z-pos.z)*ratio);
+      camera.lookAt(pos.x,pos.y+1.35,pos.z);
+    }
+    // The sidewalk and the streamed terrain under it can differ in height.
+    closest.y=Math.max(closest.y,surfaceAt(closest.x,closest.z));
+    opening.render(closest);
+    if (!st.onGround || modal() || !interact() || interact().inside || interact().open ||
+        st.home?.active || document.body.classList.contains('ui-modal') || velVec.lengthSq()<.01) return;
+    // Crossing the front lip is sufficient. No action key, click or menu.
+    if (abs(p.x)>1.33*closest.scale*(closest.width??1) || p.z<0 || p.z>.95 || abs(pos.y-surfaceAt(pos.x,pos.z))>1) return;
+    if (velVec.x*sin(closest.yaw)+velVec.z*cos(closest.yaw)<.35*velVec.length()) return;
+    enter(closest,p);
+  }
+  function action() {
+    if (trip?.lift) return true;
+    if (trip?.ride) {
+      if (trip.ride.seated) { trip.ride.seated=false; trip.z=trip.path.edge+1.8; }
+      trip.ride.cab=!trip.ride.cab;
+    }
+    else if (trip && !trip.cross && !trip.alighting && !modal()) showMap(true);
+    return true;
+  }
+  function boardTrain(t,train) {
+    const ticket=t.transfer || t.barrier.ticket;
+    if (!ticket) return;
+    t.ride={...rideAt(t.run,train.cycle,clock.now()),cycle:train.cycle,start:clock.now(),from:t.z,
+      look:st.lastMouse,room:trainRoom(t.run,train.cycle,t.dock)};
+    st.camPitch=.12;
+  }
+  function arrive(t,i) {
+    const dest=t.run.order[i], ticket=t.transfer || t.barrier.ticket;
+    const incoming={run:t.run,index:i,line:t.line.id,x:t.x,z:t.z-t.path.edge};
+    const r=t.run, laps=r.lapTrains ? (t.ride.activeCycle-t.ride.cycle)/r.lapTrains : 0;
+    ticket.metres=(ticket.metres || 0)+r.metres[i]-r.metres[t.dock]+(laps ? laps*r.metres[(r.order.length-1)/2] : 0);
+    if (t.station!==dest) onJourney?.(t.station,dest);
+    cancel();
+    enter(primary(dest),null,ticket,incoming);
+  }
+  function place(t,x,z,height,out) {
+    const frame=t.ride ? shift(t.ride.pose,0,z-t.path.edge-1.7) : t.path.frame(z);
+    const p=shift(frame,x,0);
+    return out.set(p.x,p.y+height,p.z);
+  }
+  function follow(t,yaw) {
+    const delta=Math.atan2(sin(yaw-t.yaw),cos(yaw-t.yaw));
+    st.camYaw+=delta;
+    st.yaw+=delta;
+    t.yaw=yaw;
+  }
+  function carriage(t,now,dt,fwd,side,run) {
+    const r=t.ride, {edge}=t.path;
+    const train=rideAt(t.run,r.cycle,now);
+    const {pose,index,stop,age,doors}=train;
+    if (r.index!==index) tone();
+    const next=t.run.order[index+1];
+    if (next && age>DWELL && r.announced!==index && t.run.times[index+1]-t.run.times[index]-age<5) {
+      r.announced=index;
+      const transfers=timetable(next).lines(next).filter(id=>id!==t.line.id).map(id=>lineInfo(id).name);
+      globalThis.__koopSfx?.announce?.('이번 역은 '+next.labelName+'역입니다. 내리실 문은 왼쪽입니다.'+
+        (transfers.length ? ' '+transfers.join(', ')+' 환승역입니다.' : ''));
+    }
+    Object.assign(r,train);
+    r.room=trainRoom(t.run,train.activeCycle,index);
+    if (doors<1 && r.inside) t.z=Math.max(t.z,edge+.53);
+    follow(t,pose.yaw);
+    if (t.shown!==stop) dockAt(t,stop);
+    if (r.look!==st.lastMouse) r.manual=true;
+    if (!r.manual && !r.seated && !fwd && !side && now-r.start>520) {
+      const atStop=index>t.run.start && age<=DWELL;
+      const goal=atStop ? 0 : 1.29;
+      const delta=goal+t.yaw-st.camYaw;
+      st.camYaw+=Math.atan2(sin(delta),cos(delta))*Math.min(1,dt*4.2);
+    }
+    const terminal=!t.run.lap && index===t.run.order.length-1;
+    const lastStop=age<=DWELL && serviceClosed(t,t.run.order[index],now);
+    if ((terminal || lastStop) && age>=DWELL-3) {
+      arrive(t,index);
+      return;
+    }
+    // Once through the threshold the passenger can walk the full aisle.
+    // Walking back out of a fully open doorway ends the journey early.
+    const u=clamp((now-r.start)/480,0,1);
+    if (u<1) t.z=r.from+(edge+1.55-r.from)*u;
+    else {
+      if (!r.inside) { t.z=edge+1.55; r.inside=true; }
+      if (fwd || side) {
+        if(r.seated) { r.seated=false; t.z=edge+1.8; }
+        r.cab=false;
+        const angle=st.camYaw+PI-Math.atan2(side,fwd),speed=run?4:1.95;
+        const dx=sin(angle-t.yaw)*speed*dt,dz=cos(angle-t.yaw)*speed*dt;
+        let x=clamp(t.x+dx,-12.7,12.7);
+        const open=doors===1 && age<DWELL-1 && abs(x-door(x))<.68;
+        let z=clamp(t.z+dz,edge+(open ? .18 : .53),edge+2.25);
+        // Walk around the end dividers instead of clipping through seats.
+        if (benches.some(b=>abs(x-b)<1.47)) {
+          if (t.z<edge+1.17) x=t.x;
+          else z=Math.max(z,edge+1.17);
+        }
+        if (abs(abs(x)-7.2)<.58) {
+          if (abs(t.z-edge-1.7)>.45) x=t.x;
+          else z=clamp(z,edge+1.25,edge+2.15);
+        }
+        t.x=x; t.z=z;
+        st.yaw=angle;
+        st.walkPhase+=dt*speed*1.7;
+        velVec.set(sin(angle)*speed,0,cos(angle)*speed);
+        if (open && z<=edge+.19 && dz<0) { arrive(t,index); return; }
+      }
+    }
+    updateView(t,dt,now,train);
+  }
+  function updateView(t, dt, now, train) {
+    const {path,x,z,ride}=t;
+    const b=path.floor(z);
+    const onPlatform=z>=path.platform;
+    const paid=t.transfer || t.barrier.ticket;
+    const service=ride ? t.run : train.advertised;
+    const following=service.order[(ride ? t.shown : service.start)+1];
+    let message;
+    if (ride) {
+      const next=t.run.order[ride.index+1];
+      const here=title(t.run.order[ride.index]);
+      if (ride.speed>0) message=tr('다음 역')+' '+title(next)+'   '+Math.round(ride.speed*3.6)+' km/h';
+      else {
+        const status=!next ? tr('종착역') : tr('출발 대기')+' '+Math.ceil(DWELL-ride.age)+'s';
+        message=here+'   '+status+(ride.doors===1 && ride.age<DWELL-1 ? '   '+tr('열린 문으로 하차') : '');
+      }
+    } else if (train.closed) message=train.closed;
+    else if (onPlatform) {
+      if (train.canBoard && !t.wasOpen) tone();
+      t.wasOpen=train.canBoard;
+      const next=following;
+      const direction=next ? title(next)+(service.lap ? ' '+tr('순환') : next===service.order.at(-1) ? '' : ' → '+title(service.order.at(-1))) : tr('하차 전용');
+      const state=!next ? tr('반대편 승강장으로 이동하세요') : !train.canBoard ? tr('다음 열차')+' '+train.wait+'s'
+        : abs(x-door(x))>.78 ? tr('노란 선 앞의 열차 문으로 이동하세요') : tr('열린 문으로 걸어 타세요');
+      message=direction+'   '+state;
+      if (t.doors.length) {
+        const facing=cos(st.camYaw-t.yaw)>0 ? 1 : -1;
+        const names=side=>t.doors.filter(p=>p.side===side).map(p=>p.id!==t.line.id ? p.line.name :
+          p.platform.next ? title(p.platform.next) : tr('하차 전용')).join(', ');
+        const left=names(-facing),right=names(facing);
+        if(left!==right) message+=(left?'   ← '+left:'')+(right?'   '+right+' →':'');
+        else if(left && !t.opposite) message+='   ↔ '+left;
+      }
+    } else if (!paid && !(t.exited && z<path.gate-1.15)) {
+      if (!t.quote || now-t.quoteTime>1000) { t.quote=interact().metroQuote(t.station); t.quoteTime=now; }
+      const q=t.quote;
+      message=q.closed || (t.barrier.declined ? tr('한 걸음 물러난 뒤 다시 시도하세요') : tr('개찰구 자동 결제')+'   ₩'+q.sf.toLocaleString());
+    } else if (t.settle?.declined) message=tr('한 걸음 물러난 뒤 다시 시도하세요');
+    else if (t.transfer || z<path.gate) message=tr('나가는 곳')+' '+t.exit.number;
+    else message=tr('승강장')+'   '+t.line.name+'   '+title(t.platform.next);
+    const offset=z-path.gate;
+    const open=(paid && (!t.settle || t.settle.ticket) || t.exited && offset<0 && t.gateDirection<0) && abs(offset)<1.25;
+    t.gateOpen=clamp(t.gateOpen+(open?1:-1)*dt*7,0,1);
+    t.view.readers.update(t.gateLane??0,t.gateOpen,offset,t.gateDirection??1);
+    panel.hidden=modal();
+    if (!ride && !onPlatform && z>path.stairEnd && !train.closed)
+      message+='   '+Math.ceil(t.transfer?z-path.stairEnd:path.platform-z)+' m';
+    if (t.lift) message=tr('승강기');
+    if(!ride && t.station.name==='수서' && !onPlatform && !train.closed)
+      message+='   '+tr('GTX-A 수서 구간 미수록');
+    const text=(ride ? t.line.name : title(t.station))+'   /   '+message;
+    if (status.textContent!==text) status.textContent=text;
+    exitButton.hidden=!!ride || !!t.alighting || !onPlatform || t.exits.length<2;
+    t.canLift=!ride && !t.alighting && !t.lift && paid &&
+      (z>=path.gate+1.28 && z<path.landing || (z>=path.stairEnd-2.3 && z<=path.stairEnd));
+    if (t.canLift) {
+      exitButton.hidden=false;
+      exitButton.textContent=tr('승강기');
+    } else if (ride) {
+      exitButton.hidden=ride.cab || !ride.inside || abs(abs(t.x)-7.2)<1.16;
+      exitButton.textContent=tr(ride.seated ? '일어서기' : '앉기');
+    } else if (!exitButton.hidden) exitButton.textContent=tr('출구')+' '+t.exit.number+' ↻';
+    choose.hidden=!!t.alighting || !!t.lift;
+    const caption=tr(ride ? ride.cab ? '객실 보기' : '전방 보기' : '노선도');
+    if (choose.textContent!==caption) choose.textContent=caption;
+    place(t,t.x,t.z,0,passenger);
+    t.view.elevator.update(t.lift);
+    if(t.lift) passenger.y=t.base.y+t.lift.y;
+    st.pos.copy(passenger);
+    posePerson(passenger);
+    // Pull the camera inside the wall on turns and shorten it inside the car.
+    const a=st.camYaw-t.yaw, pitch=clamp(st.camPitch,-.34,.52);
+    let d=ride || t.alighting ? .78 : Math.min(3.35,st.camDist);
+    const dx=sin(a),dz=cos(a);
+    if (!ride && !t.alighting) for (let i=.15;i<d;i+=.15) {
+      const v=t.z+dz*i;
+      if (abs(t.x+dx*i)>path.width(v)+.16 || v>path.edge-.26 || v< -2.5) { d=Math.max(.15,i-.15); break; }
+    }
+    const atExit=!ride && t.z<3.15 && dz>0;
+    if (atExit) d=Math.min(d,Math.max(.4,(4.38*t.exit.scale-t.z)/dz));
+    const vz=t.z+dz*d;
+    t.view.layers(path,z,!!ride);
+    if (t.view.other) {
+      const other=t.view.other, across=trainAtPlatform(other.runs,now);
+      const r=across.run;
+      other.update(across.doors,across.pose,title(t.opposite.next)+' 방면',across.canBoard,t.run.order[t.shown]);
+      other.platformRoom.visible=t.view.platformRoom.visible;
+      other.train.visible=other.platformRoom.visible && !train.closed;
+      other.interior(title(t.run.order[t.shown]),title(t.opposite.next),interact()?.metroHour?.() ?? 12,
+        across.age,train.closed,r,r.start);
+    }
+    const sign=following ? following.labelName+'역 방면   '+(service.lap?'순환':service.order.at(-1).labelName+'행') : '종착역';
+    // Advertise exactly the train which is physically alongside this platform.
+    const at=t.run.platforms[t.shown];
+    const focus=ride && ride.speed>0 ? t.run.order[ride.index+1] : t.run.order[t.shown];
+    if(t.boardStop!==focus) {
+      t.boardStop=focus;
+      t.connections=timetable(focus).lines(focus).filter(id=>id!==t.line.id).map(id=>lineInfo(id).name).join('   ');
+    }
+    const info=t.connections ? '환승  '+t.connections+'    내리는 문 왼쪽' : '내리는 문 왼쪽';
+    // The view moves to the next platform at track midpoint. Its clock
+    // must still be in approach so the riders stay aboard until arrival.
+    const crowdAge=ride ? train.age+t.run.times[ride.index]-t.run.times[t.shown] : train.age;
+    t.view.interior((ride && ride.speed>0?'다음 역  ':'이번 역  ')+focus.labelName,info,
+      interact()?.metroHour?.() ?? 12,crowdAge,train.closed,t.run,t.shown);
+    t.outdoor=ride ? ride.outdoor : at.elevated && z>path.platform-4;
+    t.trainAge=train.age;
+    t.trainSpeed=ride ? ride.speed : Math.min(83,Math.max(-train.age,train.age-DWELL,0)*15);
+    t.closedNow=!!train.closed;
+    const near=!train.closed && Math.hypot(train.pose.x-at.x,train.pose.z-at.z)<34;
+    t.adjacent=near ? {room:ride ? roomFor(t.run.order[t.shown]) : trainRoom(t.run,train.cycle,t.dock),
+      pose:train.pose,inside:!!ride} : null;
+    t.view.update(train.closed ? 0 : train.doors,train.pose,train.closed || sign,
+      train.canBoard && !ride,t.run.order[t.shown]);
+    if (train.closed) t.view.train.visible=false;
+    if (ride?.cab) {
+      t.view.dashboard(ride.speed,focus.labelName,train.doors>0);
+      const eye=shift(ride.pose,16.45,.338), target=shift(ride.pose,28,.338);
+      camera.position.set(eye.x,eye.y+1.58,eye.z);
+      camera.lookAt(target.x,target.y-.88,target.z);
+    } else if (ride || t.alighting || t.lift) {
+      // Eye position stays inside the saloon even when standing at a window.
+      camera.position.copy(passenger);
+      camera.position.y+=ride?.seated?1.17:1.61;
+      camera.lookAt(passenger.x-sin(st.camYaw),camera.position.y-Math.tan(pitch),passenger.z-cos(st.camYaw));
+    } else {
+      const y=atExit ? Math.max(.86,b+1.83) : Math.min(path.floor(vz)+3.03,Math.max(path.floor(vz)+.84,b+1.55+Math.tan(pitch)*d));
+      place(t,t.x+dx*d,vz,y-path.floor(vz),camera.position);
+      camera.lookAt(passenger.x,passenger.y+1.27,passenger.z);
+    }
+    t.hideSelf=!!t.lift || d<.95;
+    if (ride) Object.assign(t.net,{room:ride.room,x:t.x,y:ride.seated?-.4:0,z:t.z-path.edge-1.7,yaw:st.yaw-t.yaw});
+    else Object.assign(t.net,{room:roomFor(t.station),x:passenger.x,y:passenger.y,z:passenger.z,yaw:st.yaw});
+  }
+  function step(dt,[fwd,side,run]) {
+    const t=trip, {path}=t, now=clock.now();
+    t.frameDt=dt;
+    velVec.set(0,0,0);
+    if (st.mode!=='walk') { leave(t); return; }
+    if (t.cross) return crossStep(t,dt,fwd,side,run);
+    if (t.ride) return carriage(t,now,dt,fwd,side,run);
+    const train=nextTrain(t,now);
+    if (t.lift) {
+      if(t.lift.step(dt)) t.lift=null;
+      return updateView(t,dt,now,train);
+    }
+    if (t.alighting) {
+      const {time,x,z}=t.alighting;
+      const u=clamp((now-time)/1300,0,1);
+      t.x=x+(clamp(door(x),-9.6,9.6)-x)*Math.min(1,u*3);
+      t.z=z+(path.edge-1.68-z)*Math.max(0,(u-.3)/.7);
+      if (u===1) t.alighting=null;
+    } else if (!modal() && !document.body.classList.contains('ui-modal') && (fwd||side)) {
+      const a=st.camYaw+PI-Math.atan2(side,fwd), speed=run?5:2.1;
+      const dx=sin(a-t.yaw)*speed*dt,dz=cos(a-t.yaw)*speed*dt;
+      const toward=Math.sign(dx);
+      const sideDoor=t.z>path.platform+.32 && nearestPortal(t.doors,toward,path.edge-t.z);
+      const w=sideDoor?WALL:t.opposite && t.z>=path.platform ? 13.2 : path.width(t.z);
+      let x=clamp(t.x+dx,-w,w), z=t.z+dz;
+      // A side lane rejoins the stairway on the other side of the gates.
+      if (abs(dx)<.1*abs(dz) && abs(x)<2 && (
+          dz>0 && z>path.gate+1.12 && z<path.landing ||
+          dz<0 && z<path.gate-1.12 && z>path.hall))
+        x+=clamp(-x,-abs(dz)*.67,abs(dz)*.67);
+      if (dz<0 && z<path.platform+5 && z>path.platform && abs(x)<1.86 && abs(dx)<.1*abs(dz))
+        x+=clamp(-x,-abs(dz)*.6,abs(dz)*.6);
+      if (sideDoor && abs(x)>3 && abs(dx)>abs(dz)*2) {
+        const centre=path.edge-sideDoor.inset;
+        z+=clamp(centre-z,-abs(dx)*.58,abs(dx)*.58);
+        if (abs(x)>=WALL-.03 && abs(z-centre)<sideDoor.half-.32) {
+          beginPassage(t,sideDoor,side);
+          return;
+        }
+      }
+      // The two island faces meet at the rear wall. Flip the local axes
+      // without rotating the player's world heading or crossing a reader.
+      const islandLane=t.opposite && abs(abs(x)-4.8)<1.55;
+      if (islandLane && z<path.platform && t.z>=path.platform) {
+        const overshoot=path.platform-z;
+        setPlatform(t,t.opposite);
+        t.x=-x;
+        t.z=t.path.platform+overshoot;
+        t.yaw=t.run.platforms[t.dock].yaw;
+        t.aisle=null;
+        return step(0,[0,0,false]);
+      }
+      if (!islandLane && abs(x)>path.width(z)) z=t.z;
+      // Match the two wall benches, cabinet and column bases. Leave
+      // both rear passages clear when crossing an island platform.
+      if(z>=path.platform && z<path.platform+1.09) {
+        const seat=abs(x+9.6)<1.8 || abs(x-(t.opposite?9.6:4.8))<1.8;
+        const pier=abs(abs(x)%4.8-2.4)<t.view.architecture.pierWidth;
+        const cabinet=!t.opposite && abs(x+4.8)<.68;
+        const limit=path.platform+(seat ? 1.09 : pier ? .98 : cabinet ? .62 : 0);
+        if(z<limit) {
+          if(t.z>=limit) z=limit;
+          else x=t.x;
+        }
+      }
+      if (z>path.platform && dz>0 && abs(dx)<.1*dz && abs(x-door(x))<1.64)
+        x+=clamp(door(x)-x,-dz*.48,dz*.48);
+      // Guide a straight approach into a lane instead of snagging on a reader.
+      if (abs(z-path.gate)<2.65 && abs(dx)<.1*abs(dz)) {
+        const lane=laneAt(t.x)*lanePitch;
+        x+=clamp(lane-x,-abs(dz)*.62,abs(dz)*.62);
+      }
+      // Keep the same lane through the cabinets, even on a diagonal.
+      // A blocked approach must never charge the fare or tunnel sideways.
+      const inBank=abs(t.z-path.gate)<1.14;
+      if (abs(z-path.gate)<1.14 || inBank) {
+        const index=inBank && t.gateLane!=null ? t.gateLane : laneAt(x);
+        const centre=index*lanePitch;
+        if (!inBank && abs(x-centre)>.365) z=t.z;
+        else {
+          if (!inBank || t.gateLane==null) {
+            t.gateDirection=t.z<path.gate?1:-1;
+            t.gateLane=index;
+            t.gateOpen=0;
+          }
+          const margin=t.view.readers.types[index+2]==='wide'?.29:.218;
+          x=clamp(x,centre-margin,centre+margin);
+        }
+      }
+      if (!t.transfer) z=t.barrier.step(t.z,z,path.gate);
+      else z=-t.settle.step(-t.z,-z,-path.gate);
+      if (abs(z-path.gate)<.46 && t.gateOpen<.65 && abs(t.z-path.gate)>=.46)
+        z=path.gate+Math.sign(t.z-path.gate)*.46;
+      // Retire the ticket on the unpaid side. A U-turn now meets an entry reader.
+      if ((t.settle?.ticket && z<path.gate-.5) || (!t.transfer && t.barrier.ticket && dz<0 && z<path.gate-1.15)) {
+        t.settle?.cancel(); t.settle=null; t.transfer=null;
+        t.barrier.cancel();
+        t.barrier=fareBarrier(active=>interact().metroEnter(t.station,active));
+        t.exited=true;
+      }
+      if (t.blocked) z=Math.min(z,path.edge-.49);
+      if (z>=path.edge-.5) {
+        const crossing=platformStep(train,path.edge,x,t.z,z-t.z);
+        z=crossing.z;
+        if (crossing.board && !t.blocked) {
+          t.blocked=true;
+          t.x=x; t.z=z;
+          boardTrain(t,train);
+        }
+      }
+      if (z<path.edge-.95 || !train.canBoard) t.blocked=false;
+      if (z<-.42) { leave(t); return; }
+      const moving=abs(t.x-x)+abs(t.z-z)>.001;
+      t.x=x; t.z=z;
+      if (moving) {
+        velVec.set(sin(a)*speed,0,cos(a)*speed);
+        st.walkPhase += dt*speed*1.7;
+        st.yaw+=Math.atan2(sin(a-st.yaw),cos(a-st.yaw))*Math.min(1,dt*12);
+      }
+    }
+    // Follow the coloured aisle to the centre, then face the new train.
+    // Manual steering cancels this assistance immediately.
+    if (t.aisle!=null) {
+      if (side || fwd<0 || abs(st.camYaw-t.aisle)>.03) t.aisle=null;
+      else if (abs(t.x)<.25 && fwd>0) {
+        st.camYaw=t.yaw+PI;
+        t.aisle=null;
+      }
+    }
+    follow(t,path.frame(t.z).yaw);
+    updateView(t,dt,now,train);
+  }
+  function draw() {
+    finishes.update();
+    const t=trip, p=getPerson(), parent=p.parent, visible=p.visible;
+    const view=t.cross?.view || t.view;
+    const npc=citizens?.();
+    const peers=scene.children.find(c=>c.name==='mp-peers');
+    commuters.length=0;
+    view.crowd.collect(commuters,camera.position);
+    view.other?.crowd.collect(commuters,camera.position);
+    if (!commuters.length) npc?.endMetro();
+    if (opening && t.z<3.15 && camera.position.y>t.base.y+.38 && !t.ride) {
+      // Station poses remain local even while the camera is above street level.
+      if (peers) view.scene.add(peers);
+      try {
+        opening.render(t.exit,p,peers);
+        renderer.render(scene,camera);
+      } finally { if (peers) scene.add(peers); }
+      return;
+    }
+    opening?.hide();
+    const group=commuters.length && npc?.metroGuests(t.frameDt,commuters,st.pos);
+    if(group) view.scene.add(group);
+    view.scene.add(p);
+    if (peers) (t.ride?t.view.train:view.scene).add(peers);
+    if (t.hideSelf) p.visible=false;
+    const standing=!t.cross && !t.ride && t.z>t.path.platform && p.visible;
+    view.shadows.update(group?commuters:null,standing?st.pos:null,st.yaw);
+    const outside=t.outdoor && !t.cross, clear=renderer.autoClear, background=view.scene.background;
+    try {
+      if (outside) {
+        renderer.render(scene,camera);
+        renderer.autoClear=false;
+        renderer.clearDepth();
+        view.scene.background=null;
+      }
+      renderer.render(view.scene,camera);
+    } finally {
+      if (outside) { renderer.autoClear=clear; view.scene.background=background; }
+      if(group) group.removeFromParent();
+      p.visible=visible;
+      parent.add(p);
+      if (peers) scene.add(peers);
+    }
+  }
+  function departures(station,line,now=clock.now()) {
+    if (interact()?.metroQuote?.(station)?.closed) return [];
+    const table=timetable(station);
+    return table.platforms(station,line).map(platform=>{
+      const train=trainAtPlatform(table.runs(platform),now), run=train.advertised;
+      return {next:run.order[run.start+1],end:run.lap ? null : run.order.at(-1),
+        seconds:train.canBoard?0:train.wait};
+    });
+  }
+  return { approach,cancel,departures,get active(){return trip;},get catalog(){return trip?.station.regional ? regional.filter(s=>s.city===trip.station.city) : stations;},
+    dispose(){cancel();opening?.dispose();finishes?.dispose();panel?.remove();} };
+}

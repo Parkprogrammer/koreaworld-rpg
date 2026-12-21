@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { sampleTri } from '../src/streamer.js';
+import { decodeTerrainOverview } from '../src/chunk-format.js';
+import { PLATFORM_SPAN } from '../public/metro/metro-path.js';
+import { createTimetable } from '../public/metro/metro-service.js';
+import { createRailway, DECK, levels, sharedIsland, shift } from '../public/metro/metro-rail.js';
+import { HALF, mouth, otherDoor, portals, transferPath } from '../public/metro/metro-transfer.js';
+
+const data=JSON.parse(readFileSync('public/data/subway-stations.json'));
+const {stations,services}=data;
+const origin=JSON.parse(readFileSync('public/chunks/manifest.json')).origin;
+for (const [i,s] of stations.entries()) Object.assign(s,{_i:i,x:(s.lon-origin.lon)*origin.kx,z:(origin.lat-s.lat)*origin.kz});
+const bytes=readFileSync('public/chunks/terrain_overview.bin');
+const dem=decodeTerrainOverview(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+const ground=(x,z)=>sampleTri(dem.heights,dem.nx,dem.nz,dem.x0,dem.z0,dem.cell,x,z,dem.cover);
+const rail=createRailway(stations,services,ground);
+const network=createTimetable(stations,services,ground);
+// Both passenger views must meet at exactly the same walkable seam.
+// Include every through service, even when CI samples the tunnel checks.
+let islands=0;
+for(const s of stations) for(const line of s.lines) {
+  if(!sharedIsland(s,line)) continue;
+  const key=s.name+'/'+line;
+  const decks=network.platforms(s,line).flatMap(p=>network.runs(p).map(r=>r.platforms[r.start])).filter(d=>d.island);
+  assert.ok(decks.length>=2,key);
+  for(const d of decks) {
+    const at=shift(d,4.8,-PLATFORM_SPAN-1.7);
+    assert.ok(decks.some(other=>{
+      const across=shift(other,-4.8,-PLATFORM_SPAN-1.7);
+      return Math.cos(other.yaw-d.yaw)<-.99999 &&
+        Math.hypot(across.x-at.x,across.y-at.y,across.z-at.z)<1e-5;
+    }),key);
+  }
+  islands++;
+}
+console.log('[PASS] coincident island crossings',islands);
+let count=0, links=0, same=0;
+const sample=['pr','nightly'].includes(process.env.KOOP_TEST_SCOPE);
+for (const s of stations) {
+  if (sample && !['시청','서울역','왕십리','종로3가','수서','구로','성수','강동','종각'].includes(s.name)) continue;
+  const lines=network.lines(s);
+  if (lines.length>1) count++;
+  const decks=new Map(), approaches=[];
+  for (const line of lines) {
+    const run=network.runs(network.platforms(s,line)[0])[0];
+    const deck=run.platforms[run.start];
+    if (deck.elevated) assert.ok(deck.y>=ground(s.x,s.z)+8);
+    else assert.ok(deck.y<=ground(s.x,s.z)-12);
+    for (const prev of decks.values()) assert.ok(Math.abs(prev.y-deck.y)>=DECK-1e-6);
+    decks.set(line,deck);
+    // Include the curve beyond the level platform in each direction.
+    for (const k of [run.start-1,run.start]) {
+      const track=run.tracks[k];
+      if (!track) continue;
+      for (let m=0;m<=100;m+=.5)
+        approaches.push(track.at(k<run.start ? track.length-m : m));
+    }
+  }
+  const order=levels(s);
+  const layout=(id,here=network.platforms(s,id)[0])=>portals(lines,id,network.platforms(s,id).filter(p=>p!==here));
+  for(const [from,a] of decks) {
+    const entries=layout(from);
+    for (const p of entries) {
+      assert.ok(p.inset>=p.half && p.inset+p.half<=PLATFORM_SPAN,s.name);
+      for (const q of entries) if (p!==q && p.side===q.side)
+        assert.ok(Math.abs(p.inset-q.inset)>p.half+q.half,s.name);
+    }
+    const doors=entries.filter(d=>d.id!==from);
+    assert.deepEqual(new Set(doors.map(d=>d.id)),new Set(lines.filter(id=>id!==from)));
+    for(const p of entries) {
+      const reverse=p.platform && network.runs(p.platform)[0];
+      const b=reverse ? reverse.platforms[reverse.start] : decks.get(p.id),start=mouth(a,p);
+      const out=otherDoor(start,b,layout(p.id,p.platform).filter(d=>d.id===from &&
+        (!reverse || d.platform===network.platforms(s,from)[0])));
+      const end=mouth(b,out);
+      const dir=Math.sign(end.y-start.y);
+      const between=order.map(id=>decks.get(id)).filter(d=>d && (d.y-start.y)*dir>0 && (end.y-d.y)*dir>0)
+        .sort((u,v)=>(u.y-v.y)*dir);
+      const link=transferPath(start,end,between);
+      const label=s.name+' '+from+' → '+p.id;
+      assert.ok(link.length>25 && Number.isFinite(link.length),label);
+      for (const [d,v] of [[0,start],[link.length,end]]) {
+        const q=link.at(d);
+        assert.ok(Math.hypot(q.x-v.x,q.y-v.y,q.z-v.z)<1e-6,label);
+      }
+      for (let i=1;i<link.points.length;i++) {
+        const q=link.points[i];
+        assert.ok(Math.abs(q.y-link.points[i-1].y)<=.17,label);
+        // Pedestrian tunnel floor and ceiling vs. the 5.9 m wide bore.
+        for (const u of approaches) {
+          if (q.y>u.y+3.8 || q.y+3.26<u.y-1.25) continue;
+          assert.ok((q.x-u.x)**2+(q.z-u.z)**2>(2.95+HALF)**2,label);
+        }
+      }
+      if (reverse) same++; else links++;
+    }
+  }
+}
+assert.ok(count>0 && links>0);
+console.log('[PASS]',count,'interchanges,',links,'interline and',same,'same-line approaches clear track and ceiling envelopes');
+
+// Sample both tracks, including the approaches where neighbouring stations
+// use very different depths (Haengdang to Wangsimni on line 5).
+const byId=new Map(stations.map(s=>[s.id,s]));
+let checked=0;
+for (const {line,stops} of services) {
+  if (sample && line!=='5') continue;
+  const directions=line==='6' ? [stops] : [stops,stops.slice().reverse()];
+  for (const ids of directions) {
+    const run=rail.plan({line,service:stops,stops:ids.map(id=>byId.get(id))});
+    for (const [k,track] of run.tracks.entries()) {
+      const label=line+' '+run.order[k].name+' → '+run.order[k+1].name;
+      for (let i=1;i<track.points.length;i++) {
+        const a=track.points[i-1],b=track.points[i];
+        assert.ok(Math.abs(a.y-b.y)<=.08*Math.hypot(a.x-b.x,a.z-b.z)+1e-6,label+' grade');
+      }
+      for (let d=0;d<track.length;d+=2) {
+        const q=track.at(d);
+        if (track.outdoor(d)) {
+          assert.ok(q.y>ground(q.x,q.z)+.5,label+' elevated clearance');
+          continue;
+        }
+        if (track.exposed && ground(q.x,q.z)-q.y<6.8) continue; // transition at the portal
+        assert.ok(ground(q.x,q.z)-q.y-3.8>=3-1e-6,label+' tunnel cover');
+        checked++;
+      }
+    }
+  }
+}
+assert.ok(checked>0);
+console.log('[PASS]',checked,'tunnel roof samples, at least 3 m cover and at most 8% grade');

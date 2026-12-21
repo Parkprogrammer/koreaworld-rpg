@@ -1435,6 +1435,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const wallLight = { ...facade, tR01BrickA: {
     get value() { return cityLight.uCladding.value ? cityLight.uBlock.value : r01W.tR01BrickA.value; }
   } };
+  // Pavement is a separate mesh from terrain. Share the near stair
+  // aperture with it, without cutting through a road on another level.
+  const metroOpening=new Float32Array(8);
   const uS = [{ uRS: { value: new THREE.Vector2(.5, 1) }, uRD: { value: .72 } }, r01W, null, r01R];
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
     Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'road' ? null : glazing);
@@ -1444,6 +1447,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (mk === 'wall') s.vertexShader = pFrag(s.vertexShader, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
+    if (mk === 'road') {
+      s.uniforms.uMetroOpening={value:metroOpening};
+      s.fragmentShader=pFrag(s.fragmentShader,[['common','uniform vec4 uMetroOpening[2];'],
+        ['color_fragment', `if(uMetroOpening[1].x>0.) {
+          vec4 a=uMetroOpening[0], b=uMetroOpening[1];
+          vec2 d=vR01W.xz-a.xy;
+          if(abs(vR01W.y-b.z)<.8 && abs(dot(d,a.zw))<b.x && abs(dot(d,vec2(-a.w,a.z)))<b.y) discard;
+        }`]]);
+    }
     softenHighlights(s, fk);
     streetLight(s);
   });
@@ -2323,7 +2335,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
-    holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    // A service clock must not depend on which detailed tiles are in
+    // one player's cache. Rail profiles use the common overview DEM.
+    railGround: (x,z) => inOv(x,z) ? sampleTri(OV.heights,OV.nx,OV.nz,OV.x0,OV.z0,OV.cell,x,z,OV.cover) : heightAt(x,z),
+    metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
