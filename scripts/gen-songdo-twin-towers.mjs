@@ -1,4 +1,4 @@
-// Songdo POSCO E&C Tower. KR -61,38 #14, OpenStreetMap contributors (ODbL).
+// Songdo POSCO E&C Tower. KR -61,38 #14, map tiles (V-World and Overture Maps, including OpenStreetMap contributors, ODbL).
 // See audit/regional-landmarks/songdo-twin-towers.md for references and estimates.
 import fs from 'node:fs';
 import {ShapeUtils,Vector2} from 'three';
@@ -71,7 +71,11 @@ for(const [index,center] of [-28,43].entries()){
   const sense=index?1:-1;
   const at=(u,h,v)=>point(center+u,h,v+4);
   const floor=outline.map(([u,v])=>at(u,deck,v));
-  coll.push({pts:floor.map(([a,,c])=>[a,c]),h:top});
+  // Both slabs project beyond the surveyed podium. Close the underside
+  // and keep the streets below them walkable, even before the GLB arrives.
+  const low=deck-.06;
+  addQuad(b,...floor.map(([a,,c])=>[a,low,c]),slate);
+  coll.push({pts:floor.map(([a,,c])=>[a,c]),low,h:top});
   const [cx,,cz]=at(0,0,0);
   far.push(['f',cx,-5,cz,26,24,26,24,peak+5,4,.29,0x365475],
     ['f',cx,peak,cz,26,24,24,22,top-peak,4,.29,0x56768c]);
@@ -152,7 +156,7 @@ for(const mesh of root.listMeshes())for(const prim of mesh.listPrimitives()){
   let coords=[];
   if(mat.getName().endsWith('_water')){
     coords=uv;
-    mat.setBaseColorTexture(glass).setEmissiveTexture(lights).setEmissiveFactor([1,1,1]);
+    mat.setBaseColorTexture(glass).setEmissiveTexture(lights).setEmissiveFactor([1,1,1]).setExtras({receiveShadow:true});
   }else if(mat.getName().endsWith('_glow')){
     for(let i=0;i<pos.getCount();i++)coords.push(pos.getElement(i,[])[1]>deck?.25:.75,.08);
     mat.setEmissiveTexture(lights);
@@ -187,6 +191,6 @@ if(!names[name]){
 }
 fs.writeFileSync('contributions/assets/'+id+'.json',JSON.stringify({id,kind:'landmark',name:title+' ('+name+')',files:[glb],
   license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,
-  origin:[lon,lat],notes:'Original geometry by scripts/gen-songdo-twin-towers.mjs. Outline from OpenStreetMap contributors (ODbL). Height and floor count from https://ko.wikipedia.org/wiki/포스코E%26C타워. Tower spacing, elevations and lighting estimated.'},null,2)+'\n');
+  origin:[lon,lat],notes:'Original geometry by scripts/gen-songdo-twin-towers.mjs. Outline from KR map tiles (V-World and Overture Maps, including OpenStreetMap contributors, ODbL). Height and floor count from https://ko.wikipedia.org/wiki/포스코E%26C타워. Tower spacing, elevations and lighting estimated.'},null,2)+'\n');
 for(const [key,data] of [['world-static',world],['landmark-tree-clear',trees]])fs.writeFileSync('public/data/'+key+'.json',JSON.stringify(data,null,2)+'\n');
 fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog,(_,v)=>Object.is(v,-0)?'__NEG_ZERO__':v).replaceAll('"__NEG_ZERO__"','-0'));

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
+import {Raycaster,Scene,Vector3} from 'three';
+import {ChunkCollider} from '../src/streamer.js';
+import {localLandmarkFiles} from './helpers/landmark-meshes.mjs';
 import {validateBytes} from 'gltf-validator';
 import {PNG} from 'pngjs';
 import {inspectGlb} from '../public/contribute/asset-checks.mjs';
@@ -46,6 +49,7 @@ const {issues}=await validateBytes(file);
 assert.equal(issues.numErrors+issues.numWarnings,0);
 const doc=await new NodeIO().readBinary(file),root=doc.getRoot();
 const glass=root.listMaterials().find(m=>m.getBaseColorTexture());
+assert.equal(glass.getExtras().receiveShadow,true);
 const night=glass.getEmissiveTexture();
 assert.equal(root.listMaterials().filter(m=>m.getEmissiveTexture()===night).length,2);
 const {data,width}=PNG.sync.read(Buffer.from(night.getImage()));
@@ -54,4 +58,30 @@ assert.ok(rgb(128,41)[2]>220&&rgb(384,41)[0]>200);
 const count=(side,row)=>Array.from({length:64},(_,k)=>rgb(side*256+k*4+2,505-row*12)[2]).filter(v=>v>50).length;
 assert.ok(count(0,23)>40&&count(1,23)<20);
 assert.ok(count(1,16)>40&&count(0,16)<20);
+// The north overhang extends into a paved recess. A test at the centre
+// of the building alone misses the invisible wall below the office floors.
+const restore=localLandmarkFiles(),local=globalThis.fetch;
+globalThis.fetch=async f=>(f.url??f)==='data/landmarks-meta.json'
+  ? Response.json({...catalog,meta:[meta]}) : local(f);
+let manager;
+try{
+  const {createLandmarkManager}=await import('../src/landmarks/index.js');
+  const coll=new ChunkCollider(),ground=world.landmarkDemY[id];
+  manager=createLandmarkManager({scene:new Scene(),coll,origin,heightAt:()=>ground,hasTerrainAt:()=>true});
+  const [building]=manager.entries;
+  const walk=()=>({x:x-32,z:z-37});
+  assert.ok(!coll.push(walk(),.35,ground+.5));
+  assert.ok(coll.push(walk(),.35,ground+27));
+  assert.ok(coll.push({x:x-10,z:z-15},.35,ground+.5));
+  await manager.ensureNear(building);
+  manager.update(building);
+  building.nearGroup.updateMatrixWorld(true);
+  const ray=new Raycaster(new Vector3(x-32,ground+1,z-37),new Vector3(0,1,0));
+  const [soffit]=ray.intersectObject(building.nearGroup,true);
+  assert.ok(soffit&&Math.abs(soffit.point.y-ground-25.94)<.01);
+  assert.ok(!coll.push(walk(),.35,ground+.5));
+}finally{
+  manager?.dispose();
+  restore();
+}
 console.log('[PASS] Songdo office pair, podium, two distant crowns and independent floor lights');
