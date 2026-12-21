@@ -17,13 +17,16 @@ function parka(p) {
   const cloth=rgb(body.colour),trim=rgb(zip.colour),tape=tint(cloth,.38);
   const quilt=!p.inline && p.id%3!==2;
   function patch(a,t) {
-    const y=1.15*t-.542;
+    // The hem rests over both trouser tops. Shorten it at the front so
+    // a leg coming forward does not cut through the jacket at the pocket.
+    const hem=1-ramp(t,.02,.27),front=max(0,cos(a));
+    const y=1.15*t-.542+hem*(.035+.051*front);
     const toSeam=ramp(1-cos(a),0,.048);
     const ridge=toSeam*(quilt?.036*(.5-.5*cos(7*tau*t)):.006*sin(15*tau*t+.42*sin(3*a)));
     const folds=(.25+.75*toSeam)*(.035*sin(4*a+20*t)*bell(t,.19,.18)+.015*sin(a*10+17*t));
-    const end=1-.61*ramp(t,.8,1)**1.54;
-    const x=sin(a)*end*(.897+.085*cos(t*tau)+.185*bell(t,.773,.144)+ridge+folds);
-    const z=cos(a)*end*(.915+.081*cos(t*tau)-.03*t+ridge+folds)-.06*t;
+    const end=1-.61*ramp(t,.868,1)**1.77;
+    const x=sin(a)*end*(.897+.085*cos(t*tau)+.185*bell(t,.773,.144)+ridge+folds+.113*hem);
+    const z=cos(a)*end*(.915+.081*cos(t*tau)-.03*t+ridge+folds+.121*hem)-.06*t+.04*hem;
     return [x,y,z];
   }
   f.grid(68,34,(u,v)=>{
@@ -38,8 +41,8 @@ function parka(p) {
     const a=t*tau,[x,y,z]=patch(a,h-.115*abs(sin(a)));
     return [x+.014*sin(a),y,z+.014*cos(a)];
   }),h<.83?.012:.018,trim);
-  for(const h of [.034,.09,.93]) {
-    f.cord(curve(40,t=>patch(t*tau,h)),h===.034?.018:.009,h===.93?trim:tape);
+  for(const h of [.034,.09]) {
+    f.cord(curve(40,t=>patch(t*tau,h)),h===.034?.018:.009,tape);
   }
   for (const sign of [-1,1]) {
     f.cord(curve(44,t=>{
@@ -99,10 +102,10 @@ function pairedSleeves(rows,arm,inline,trim) {
   const meshes=limbs.map(({joint,upper,lower},i)=>{
     const f=fabric(),front=arm?-1:1,outer=i?1:-1;
     const high=upper.size[1],low=lower.size[1];
-    const scale=upper.size[0],cap=arm?.89*scale:.54*scale;
+    const scale=upper.size[0],cap=arm?.65*scale:.39*scale;
     const base=rgb(upper.colour),end=rgb(lower.colour);
     const middle=(upper.size[0]+lower.size[0])*.5;
-    const minY=-low-.12*scale,maxY=high+cap;
+    const minY=-low+(arm?.24:-.12)*scale,maxY=high+cap;
     f.grid(32,56,(u,v)=>{
       const a=tau*u,y=minY+v*(maxY-minY);
       const t=max(-1,min(1,y/(y<0?low:high)));
@@ -111,8 +114,8 @@ function pairedSleeves(rows,arm,inline,trim) {
       const bend=bell(t,0,.27),nearHand=1-ramp(t,-.88,-.58);
       const radius=middle+(t<0?lower.size[0]-middle:scale-middle)*abs(t);
       const fold=.033*sin(38*t+1.6*sin(a))*bend+.023*sin(12*t+3*a)+.017*cos(5*a+9*t);
-      const bulk=(arm?1.02:.99)+.089*bell(t,.57,.42)+.05*bell(t,-.44,.24);
-      const edge=1-.11*nearHand+.021*nearHand*sin(a*15)-.03*seam;
+      const bulk=(arm?.965:.99)+.081*bell(t,.57,.42)+.05*bell(t,-.44,.24);
+      const edge=1-(arm?.026:.11)*nearHand+.018*nearHand*sin(a*15)-.03*seam;
       const rounding=y>high?Math.sqrt(max(0,1-((y-high)/cap)**2)):1;
       const r=radius*rounding*(edge*bulk+fold-.072*bend*inside);
       const depth=arm?.96:1.01;
@@ -123,6 +126,15 @@ function pairedSleeves(rows,arm,inline,trim) {
       const shade=1-.31*nearHand-.17*inside*bend+.82*fold-.085*seam+.063*sin(3*a);
       return [r*sin(a),y,r*depth*cos(a),tint(c,shade)];
     });
+    if (arm) {
+      // A folded, ribbed cuff hides the wrist seam through the full swing.
+      f.grid(48,15,(u,v)=>{
+        const a=tau*u, h=.31-.39*v+.086*ramp(v,.78,1);
+        const r=scale*(.797+.028*sin(a*23)+.069*bell(v,.52,.32)-.292*ramp(v,.79,1));
+        const dye=v>.43 && v<.64?trim:tint(end,.65);
+        return [r*sin(a),-low+h*scale,r*.969*cos(a),tint(dye,.82+.13*sin(a*23))];
+      },true,true);
+    }
     if (inline) {
       const gear=arm?joint:rows[i][0][1],shell=rgb(gear.colour),mid=joint.size[0];
       f.grid(24,12,(u,v)=>{
