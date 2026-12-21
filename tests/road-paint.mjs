@@ -1147,12 +1147,56 @@ for(const [tx,tz,x,z,probes] of [
   // the east ends of both B3 bands, B323AF023089 / B323AF023090.
   const at=(t,s)=>hits(-495.78+.6*t+.8*s,3618.58-.8*t+.6*s);
   for(const [t,s] of [[165.9,27.48],[166.1,27.5]])assert.ok(code(at(t,s)[0])>=10);
+  // Independent sections across the B2 503 seam. The old south
+  // shoulder supported only 43.5% of B2198F021134. Its left stripe
+  // is solid, its right stripe broken. Do not double them in the overlap.
+  function stripe(t,s,kind) {
+    const q=at(t,s);
+    assert.equal(code(q[0]),kind,'Samgakji marking '+[t,s]);
+    assert.equal(q.filter(h=>code(h)===kind).length,1);
+    const {object:{userData:{uv}},face:{a,b,c},barycoord:w}=q[0];
+    return (w.x*uv[2*a+1]+w.y*uv[2*b+1]+w.z*uv[2*c+1])%8;
+  }
+  for(const [t,s] of [[149,25.17],[156.9,25.26],[157.6,25.27],[165,25.38]]) {
+    stripe(t,s-.145,3);
+    stripe(t,s+.145,4);
+  }
+  for(const s of [9.44,12.63,15.74,18.87,21.96]) {
+    const before=stripe(156.9,s,4),after=stripe(157.6,s,4);
+    assert.ok(Math.abs(after+8-before-.7)<.08,'dash phase at '+s);
+  }
+  // A 12 m unpainted gap once crossed the lanes at the slip. Check
+  // both shader phases in that opening, then the five solid 506s.
+  for(const [s,end] of [[9.36,9.31],[12.59,12.57],[15.74,15.71],[18.89,18.82],[21.96,21.92]]) {
+    assert.ok(stripe(170.75,s,4)>3 && stripe(173.5,s,4)<3,'slip dash at '+s);
+    stripe(178.75,end,3);
+  }
+  // B2 505 flanks and five 506s before the north stop. Only the
+  // procedural white dividers should be suppressed on the bus road.
+  for(const s of [6.18,9.19,12.46,15.58,18.66,21.79,25.8])stripe(194,s,3);
+  for(const t of [149,156.9,157.6,165,194]) {
+    const [a,b]=masks(-495.78+.6*t+.8*2,3618.58-.8*t+.6*2);
+    assert.ok(a<0 || b<0,'keep the bus-lane material at '+t);
+    for(const h of at(t,16).filter(h=>[1569,1633].includes(code(h)))) {
+      const {object:{userData:{col}},face:{a,b,c}}=h;
+      for(const i of [a,b,c])assert.equal(col[3*i+2]&28,28,'no duplicate divider');
+    }
+  }
+
   assert.equal(code(at(212.72,25.76)[0]),3,'north stop reaches kerb');
   for(const [t,s] of [[217.5,26.1],[220.7,25.7],[221.55,25.54]])assert.equal(code(at(t,s)[0]),2,'east zebra');
   // Beyond 3090 the pavement must meet the asphalt corner fan under
   // the last B2 505 (B223AF023577), not leave a strip of bare terrain.
   for(const [t,s] of [[223.6,25.9],[225.8,25.4],[227.4,25.1],[229.5,24.8]])
     assert.ok(at(t,s).some(h=>code(h)>=10),'kerb fan gap '+[t,s]);
+  // At the split, keep the outside line on asphalt and close the
+  // wedge down to footway 39. Paint by itself cannot support a foot.
+  for(const [t,s] of [[155,26.63],[156.3,26.91],[157,27.07],[158,27.1],[160,27.04],
+    [162,27.01],[164,27.01],[165.9,27.14]]) {
+    assert.ok(code(at(t,s)[0])>=10,'east shoulder '+t);
+    for(const d of [.43,.57,.76,.93])
+      assert.ok(at(t,s+d).some(h=>code(h)<=1 && code(h)>=0 || code(h)>=10),'pavement gap '+[t,s+d]);
+  }
   // Northbound class-1 chains after cutAtZebras. A centre-only
   // probe misses the inside shoulder entering the fitted carriageway.
   const ground=new ChunkCollider();
@@ -1724,12 +1768,12 @@ function section({pos,uv,col},ids,x,axis) {
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.concat([[-75,-780,-81,-778,91,0]])}),undefined);
   // A changed merge beyond the through section invalidates the cuts too.
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
-  const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
+  const measured=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
   const meshes=[];
   for(const tz of [-1,-2]) {
     const marks=midblock.get('-1,'+tz);
     const part=marks?await build(-1,tz,{xw:Float32Array.from(marks)}):
-      tz===-2?road:await build(-1,tz);
+      tz===-2?measured:await build(-1,tz);
     const g=new BufferGeometry();
     g.setAttribute('position',visiblePositions(part));
     g.setAttribute('uv',new BufferAttribute(part.uv,2));
@@ -1751,12 +1795,35 @@ function section({pos,uv,col},ids,x,axis) {
   for(const m of meshes){m.geometry.dispose();m.material.dispose();}
   // Exercise the same indexed triangles used for walking, including
   // the overlapping portions of the two Sejong-daero carriageways.
-  const paths=liveWalks(road);
+  const paths=liveWalks(measured);
   for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
     [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
     assert.ok(paths.some(p=>p.w>=10 && Math.hypot(p.x-x,p.z-z)<.02),'surveyed crossing at '+[x,z]);
-  assert.ok(road.detail.some((k,i)=>k===3 && Math.hypot(road.pos[3*i]+321,road.pos[3*i+2]+942)<5),
+  assert.ok(measured.detail.some((k,i)=>k===3 && Math.hypot(measured.pos[3*i]+321,measured.pos[3*i+2]+942)<5),
     'a fitted corridor does not remove guidance from the rest of the tile');
+  // Keep testing the procedural fit, including all its phase and slot
+  // checks, when just the new northern 3D supplement is unavailable.
+  const block=STATIONS['-1,-2'].forecourt;
+  assert.equal(STATIONS['-1,-2'].continuation,undefined,'cached readers must not paint the north on the old kerb');
+  // Older workers know only the two-arm corner in verge[3]. Keep
+  // the new geometry separate until the whole fit can be applied.
+  const fullHD=await hdChunk({tx:-1,tz:-2});
+  const fallback=forkEdges(fullHD,ch).marks.station;
+  const ready=forkEdges(fullHD,ch,{forecourt:true}).marks.station;
+  assert.equal(ready.continuation,block);
+  assert.equal(fallback.continuation,null);
+  assert.equal(fallback.verge.length,3);
+  assert.equal(ready.verge[3],block.corner);
+  assert.ok(block.corner.west.length && block.corner.east.length);
+  assert.equal(STATIONS['-1,-2'].verge.length,3,'do not mutate the cached tile');
+  let road;
+  const sig=block.sig;
+  try {
+    block.sig=0;
+    road=await build(-1,-2);
+  } finally { block.sig=sig; }
+  assert.ok(road.detail.includes(1552.125));
+  assert.ok(!measured.detail.includes(1552.125),'no estimated median beneath the B2 pair');
   const bare=await build(-1,-2,{paint:false});
   assert.equal(bare.detail.includes(1552.125),false,'RPL1 material mismatch must skip the fit');
   const {pos,idx,detail,col,uv}=road,ids=[];

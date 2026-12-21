@@ -10,6 +10,7 @@
 #include "KoopActivityLayer.h"
 #include "KoopSceneLayer.h"
 #include "KoopDistrictView.h"
+#include "KoopLandmark.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "KoopTrees.h"
@@ -241,12 +242,32 @@ FSceneryBatch FindRegions(const FString& Root,FIntPoint Centre,KoopScenery::Rang
     return Result;
 }
 
+// Lifetime belongs to the tile that owns the instances. Panning across
+// the country must not leave a trail of weak lamps in a global array.
+struct FSiteLight
+{
+    TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+    KoopLandmark::Light Light;
+    void Apply(uint32 Phase,float Night) const
+    {
+        if (auto* Mat=Material.Get())
+        {
+            const auto Tint=Light.At(Phase);
+            Mat->SetScalarParameterValue(TEXT("LensR"),Tint.R);
+            Mat->SetScalarParameterValue(TEXT("LensG"),Tint.G);
+            Mat->SetScalarParameterValue(TEXT("LensB"),Tint.B);
+            Mat->SetScalarParameterValue(TEXT("Night"),Phase<3u?1.f:Night);
+        }
+    }
+};
+
 struct FLoadedRegion
 {
     FGround Ground;
     bool bRefined=false;
     int32 Level = KoopScenery::Empty;
     TArray<FStreetHead> Streets;
+    TArray<FSiteLight> SiteLights;
     TWeakObjectPtr<UProceduralMeshComponent> Mesh;
     TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Props;
     void Move(const FVector& By)
@@ -256,6 +277,7 @@ struct FLoadedRegion
     }
     void Dispose()
     {
+        SiteLights.Reset();
         if (Mesh.IsValid()) Mesh->DestroyComponent();
         for (auto& Batch : Props) if (Batch.IsValid()) Batch->DestroyComponent();
     }
@@ -270,6 +292,39 @@ bool JsonVector(const FJsonLink& Obj, const TCHAR* Name, FVector& Output)
         if (!(*Values)[I]->TryGetNumber(A[I]) || !FMath::IsFinite(A[I])) return false;
     Output = FVector(A[0],A[1],A[2]);
     return true;
+}
+
+struct FSiteInstances
+{
+    KoopLandmark::Schedule Clock;
+    TArray<FTransform> Transforms;
+};
+
+KoopLandmark::Schedule SiteClock(const FJsonLink& Row)
+{
+    KoopLandmark::Schedule Clock;
+    const FJsonLink* Light=nullptr;
+    FVector Ramp;
+    if (Row->TryGetObjectField(TEXT("light"),Light) && Light && JsonVector(*Light,TEXT("ramp"),Ramp))
+    {
+        double Power=0.;
+        const bool bOverride=(*Light)->HasField(TEXT("power"));
+        if (!bOverride || (*Light)->TryGetNumberField(TEXT("power"),Power))
+            Clock.Set(Ramp.X,Ramp.Y,Ramp.Z,bOverride,Power);
+    }
+    return Clock;
+}
+
+bool BindSiteLight(const FJsonLink& Part,const KoopLandmark::Schedule& Clock,const FVector& Glow,
+                   KoopLandmark::Light& Light)
+{
+    FVector Color;
+    double Strength;
+    if (!JsonVector(Part,TEXT("lampTint"),Color) || !Part->TryGetNumberField(TEXT("lampPower"),Strength))
+        return false;
+    const double Tint[3]={Color.X,Color.Y,Color.Z};
+    const double Original[3]={Glow.X,Glow.Y,Glow.Z};
+    return Light.Bind(Clock,Tint,Strength,Original);
 }
 }
 
@@ -357,6 +412,7 @@ struct FKoopLiveView
     TMap<FString,TArray<FPartMotion>> Motions;
     TMap<int32,TWeakObjectPtr<UMaterialInstanceDynamic>> Materials;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Lamps;
+    uint32 SitePhase=3u;
     TArray<TWeakObjectPtr<UPointLightComponent>> Bulbs;
     TArray<TWeakObjectPtr<USpotLightComponent>> StreetPool;
     TMap<FString,FVehicleLenses> Optics;
@@ -435,6 +491,7 @@ struct FKoopLiveView
         Motions.Empty();
         Materials.Empty();
         Lamps.Empty();
+        SitePhase=3u;
         Reading = TFuture<FSceneryBatch>();
         CancelUpload();
         BatchReady.Reset();
@@ -507,8 +564,18 @@ struct FKoopLiveView
         Mat->SetScalarParameterValue(TEXT("OfficeRate"),WindowRates[2]);
         Mat->SetScalarParameterValue(TEXT("RetailRate"),WindowRates[3]);
     }
+    void ApplySiteLights() const
+    {
+        for (const auto& Pair:Loaded)
+            for (const auto& Light:Pair.Value.SiteLights) Light.Apply(SitePhase,Night);
+    }
     void Windows(const KoopLayers::Frame& Layers)
     {
+        if (SitePhase!=Layers.LandmarkPhase)
+        {
+            SitePhase=Layers.LandmarkPhase;
+            ApplySiteLights();
+        }
         FMemory::Memcpy(Districts.Levels,Layers.Districts,sizeof(Districts.Levels));
         if (!FMemory::Memcmp(WindowRates,Layers.Rates,sizeof(WindowRates))) return;
         FMemory::Memcpy(WindowRates,Layers.Rates,sizeof(WindowRates));
@@ -532,6 +599,7 @@ struct FKoopLiveView
         Wet = InWet;
         Snow = InSnow;
         RainRate = InRate;
+        if (bNightChanged && SitePhase==3u) ApplySiteLights();
         for (auto& Pair : Materials) if (Pair.Value.IsValid()) ApplyWeather(Pair.Value.Get());
         for (int32 I = Lamps.Num()-1; I >= 0; --I)
             if (!Lamps[I].IsValid()) Lamps.RemoveAtSwap(I);
@@ -790,7 +858,8 @@ using FInstanceList = TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>;
 // Resolve model IDs through the local editor bake only. No path originates
 // in a frame or placement. Reject an incomplete tier as a single unit.
 FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJsonLink& Group,
-                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr, bool bOnlyArt=false)
+                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr, bool bOnlyArt=false,
+                          const KoopLandmark::Schedule* Clock=nullptr,TArray<FSiteLight>* SiteLights=nullptr)
 {
     FInstanceList Result;
     if (!Group) return Result;
@@ -871,7 +940,15 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
                     Mat->SetScalarParameterValue(TEXT("Occlusion"),Part->GetNumberField(TEXT("occlusion")));
                 }
                 FVector Glow;
-                if (JsonVector(Part,TEXT("emission"),Glow) && !Glow.IsNearlyZero())
+                const bool bEmission=JsonVector(Part,TEXT("emission"),Glow);
+                FSiteLight Site;
+                if (bEmission && Clock && Clock->Enabled && SiteLights && BindSiteLight(Part,*Clock,Glow,Site.Light))
+                {
+                    Site.Material=Mat;
+                    Site.Apply(View.SitePhase,View.Night);
+                    SiteLights->Add(Site);
+                }
+                else if (bEmission && !Glow.IsNearlyZero())
                 {
                     Mat->SetScalarParameterValue(TEXT("LensR"),Glow.X);
                     Mat->SetScalarParameterValue(TEXT("LensG"),Glow.Y);
@@ -937,7 +1014,7 @@ void FKoopLiveView::AttachProps(AKoopController* Owner, FLoadedRegion& Destinati
                 Destination.Streets.Add(FStreetHead{FVector(V[0],V[1],V[2]),V[3] == 1.});
         }
     }
-    TMap<FString,TArray<FTransform>> ByAsset;
+    TMap<FString,TArray<FSiteInstances,TInlineAllocator<1>>> ByAsset;
     for (const auto& Item : *Items)
     {
         if (Item->Type != EJson::Object) continue;
@@ -949,12 +1026,22 @@ void FKoopLiveView::AttachProps(AKoopController* Owner, FLoadedRegion& Destinati
             !Row->TryGetNumberField(TEXT("yaw"),Angle) || !FMath::IsFinite(Angle) ||
             !JsonVector(Row,TEXT("location"),Location) || !JsonVector(Row,TEXT("scale"),Scale) ||
             Scale.GetMin() <= 0) continue;
-        ByAsset.FindOrAdd(ID).Emplace(FRotator(0,Angle,0),Location,Scale);
+        auto& Sets=ByAsset.FindOrAdd(ID);
+        const auto Clock=SiteClock(Row);
+        auto* Set=Sets.FindByPredicate([&](const FSiteInstances& S){return S.Clock==Clock;});
+        if (!Set)
+        {
+            Set=&Sets.AddDefaulted_GetRef();
+            Set->Clock=Clock;
+        }
+        Set->Transforms.Emplace(FRotator(0,Angle,0),Location,Scale);
     }
     for (const auto& Pair : ByAsset)
+    for (const auto& Set : Pair.Value)
     {
-        auto Batches = LiveBatches(Owner,*this,Catalog.FindRef(Pair.Key),Offset);
-        for (auto& B : Batches) if (B.IsValid()) B->AddInstances(Pair.Value,false,false,false);
+        auto Batches = LiveBatches(Owner,*this,Catalog.FindRef(Pair.Key),Offset,nullptr,false,
+                                   &Set.Clock,&Destination.SiteLights);
+        for (auto& B : Batches) if (B.IsValid()) B->AddInstances(Set.Transforms,false,false,false);
         Destination.Props.Append(Batches);
     }
 }
