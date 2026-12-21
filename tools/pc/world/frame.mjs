@@ -17,7 +17,7 @@ export function worldFrame(g = globalThis.__game) {
   // IDs persist only during this session. Keep vehicles and pedestrians
   // stable when arrays reorder without serialising a name or account ID.
   const state = globalThis.__koopLocalActors ??= { ids: new WeakMap(), next: 1 };
-  const actors = [], gait = [], seen = new Set();
+  const actors = [], gait = [], faces = [], seen = new Set();
   function actor(ref, type, model, x, y, z, yaw, speed, scale = 1, pitch=0,roll=0,spin=0,steer=0,signal=0) {
     // A citizen can belong to both live collections during a handoff.
     // Identity, never appearance or coordinates, determines this overlap.
@@ -62,6 +62,18 @@ export function worldFrame(g = globalThis.__game) {
     if (k && row>=0 && row<48 && Number.isFinite(phase)) {
       const p=(phase-Math.floor(phase))*(mode>0?16:4);
       gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
+      // Decode the actual instanced attributes. Use the original, smooth
+      // head angle before quantisation. The pose is local to this frame.
+      const [stance,mood,time,weather]=g.npc.visualPose?.(a)??[];
+      const q=Number.isFinite(stance)?(stance-Math.round(stance))/.38:0;
+      const f=Number.isFinite(mood)?mood-Math.round(mood):0;
+      const smile=f<.19?f/.19:-(f-.19)/.19;
+      const bounded=(v,min,max)=>Math.max(min,Math.min(max,optional(v)??0));
+      const [skin,hair,legs]=Array.isArray(a.lk)||ArrayBuffer.isView(a.lk)?a.lk:[];
+      const dressed=[skin,hair,legs,a.c].every(c=>Number.isInteger(c)&&Math.abs(c)<=0xffffff) && a.c>=0;
+      faces.push([k-1,bounded(a.hdY,-1.2,1.2),bounded(q,0,1),bounded(smile,-1,1),
+        bounded(time??g.worldFrames/60%10000,0,10000),bounded(a.wf??1,.5,1.5),
+        dressed?skin:0,dressed?hair:0,dressed?a.c:0,dressed?legs:0,weather??0]);
     }
   }
   const sun = g.env?.sun, moon = sun?.moon, weather = g.weather;
@@ -148,6 +160,6 @@ export function worldFrame(g = globalThis.__game) {
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
-    actors,gait,...(atmosphere && {atmosphere}),
+    actors,gait,faces,...(atmosphere && {atmosphere}),
   };
 }

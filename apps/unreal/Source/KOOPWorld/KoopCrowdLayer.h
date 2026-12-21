@@ -1,6 +1,6 @@
 #pragma once
 
-#include "KoopCrowd.h"
+#include "KoopFaces.h"
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -20,6 +20,7 @@ struct FWalker
     TWeakObjectPtr<UProceduralMeshComponent> Mesh;
     uint32 Serial=0;
     const Rig* Body=nullptr;
+    Face Outfit;
     TArray<FVector> Points,Normals;
     TArray<FProcMeshTangent> Tangents;
 
@@ -30,7 +31,7 @@ struct FWalker
         Body=nullptr;
     }
 
-    bool Draw(AActor* Owner,const Rig& R,uint32 Row,const Gait& G,const KoopLive::Actor& A,uint32 Tick)
+    bool Draw(AActor* Owner,const Rig& R,uint32 Row,const Gait& G,const Face& F,const KoopLive::Actor& A,uint32 Tick)
     {
         if (!Mesh.IsValid())
         {
@@ -50,12 +51,13 @@ struct FWalker
         }
         const int32 N=int32(R.Rest.size());
         const Pose P=R.Sample(Row,G);
+        const Expression E(F,A.Id);
         Points.SetNumUninitialized(N);
         Normals.SetNumUninitialized(N);
         Tangents.SetNum(N);
         for (int32 I=0;I<N;++I)
         {
-            const auto V=R.Skin(R.Rest[I],P,Row,G);
+            const auto V=R.Detailed ? E.Skin(R,R.Rest[I],P,Row,G,F) : R.Skin(R.Rest[I],P,Row,G);
             Points[I]=FVector(V.P[0],V.P[1],V.P[2]);
             Normals[I]=FVector(V.N[0],V.N[1],V.N[2]);
             if (Normals[I].IsNearlyZero()) Normals[I]=FVector::UpVector;
@@ -63,26 +65,35 @@ struct FWalker
             Normals[I].FindBestAxisVectors(X,Y);
             Tangents[I]=FProcMeshTangent(X,false);
         }
-        if (Body!=&R)
+        if (Body!=&R || !F.SameOutfit(Outfit))
         {
             TArray<int32> Indices;
             TArray<FColor> Colours;
             Indices.Reserve(int32(R.Triangles.size()));
             Colours.Reserve(N);
-            for (const auto I:R.Triangles) Indices.Add(int32(I));
+            for (std::size_t I=0;I<R.Triangles.size();I+=3)
+            {
+                const auto* Tri=R.Triangles.data()+I;
+                if (R.Detailed && (Hidden(R.Rest[Tri[0]],F) || Hidden(R.Rest[Tri[1]],F) ||
+                    Hidden(R.Rest[Tri[2]],F))) continue;
+                for (int J=0;J<3;++J) Indices.Add(int32(Tri[J]));
+            }
             for (const auto& V:R.Rest)
             {
-                const auto* C=V.Colour;
+                float Dye[3];
+                if (R.Detailed) Tint(R,V,F,Dye);
+                const float* C=R.Detailed ? Dye : V.Colour;
                 FColor Tint=FLinearColor(C[0],C[1],C[2],1.f).ToFColor(false);
                 Tint.A=184; // same .72 roughness as the ordinary crowd
                 Colours.Add(Tint);
             }
             Mesh->CreateMeshSection(0,Points,Indices,Normals,TArray<FVector2D>(),Colours,Tangents,false);
             Body=&R;
+            Outfit=F;
         }
         else Mesh->UpdateMeshSection(0,Points,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
         Mesh->SetWorldTransform(FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),
-            FVector(A.At.X,A.At.Y,A.At.Z),FVector(A.Scale)));
+            FVector(A.At.X,A.At.Y,A.At.Z),FVector(A.Scale*F.Width,A.Scale*F.Width,A.Scale)));
         Mesh->SetVisibility(true);
         Serial=Tick;
         return true;
@@ -90,21 +101,22 @@ struct FWalker
 };
 struct FView
 {
-    Collection Data;
+    Collection Data,WithFaces;
     TMap<uint32,FWalker> People;
     TSet<uint32> Shown;
-    bool Ready=false;
+    bool Ready=false,HasFaces=false;
 
     void Clear()
     {
         for (auto& Pair:People) Pair.Value.Remove();
         People.Empty();
         Data=Collection{};
-        Ready=false;
+        WithFaces=Collection{};
+        Ready=HasFaces=false;
         Shown.Empty();
     }
 
-    // Negotiate the two independent features after the first verified
+    // Negotiate the available features after the first verified
     // base frame. A missing skeleton cannot disable time of day lighting.
     void Attach(const FString& Folder,uint32 Session)
     {
@@ -113,6 +125,12 @@ struct FView
         TArray<uint8> Table;
         Ready=Bytes>=16 && Bytes<=Collection::Budget &&
             FFileHelper::LoadFileToArray(Table,*Path) && Data.Open(Table.GetData(),Table.Num(),Session);
+        HasFaces=false;
+        if (!Ready) return;
+        const FString Extra=FPaths::Combine(Folder,TEXT("Faces.kgf"));
+        const int64 Length=IFileManager::Get().FileSize(*Extra);
+        HasFaces=Length>=16 && Length<=FaceBudget && FFileHelper::LoadFileToArray(Table,*Extra) &&
+            AddFaces(Data,Table.GetData(),Table.Num(),WithFaces);
     }
 
     template<typename Accept>
@@ -128,18 +146,21 @@ struct FView
             float Range;
             uint32 Id,Row;
             Gait Motion;
+            Face Look;
             const Rig* Model;
         };
         TArray<FCandidate> Choices;
         if (Limit && F.Session==Data.Session && !F.Inside)
         {
+            const bool Detailed=HasFaces && Layers.Faces;
+            const auto& Table=Detailed ? WithFaces : Data;
             Choices.Reserve(int32(Layers.Count));
             for (uint32 I=0;I<Layers.Count;++I)
             {
                 const Gait G=Layers.At(I);
                 const auto A=Packet.At(G.Index);
                 uint32 Row;
-                const Rig* R=Data.Find(A.Model,Row);
+                const Rig* R=Table.Find(A.Model,Row);
                 if (!R || A.Scale<.4f || A.Scale>2.f) continue;
                 const auto V=F.View.Eye;
                 const float X=V.X-A.At.X,Y=V.Y-A.At.Y,Z=V.Z-A.At.Z;
@@ -147,7 +168,7 @@ struct FView
                 if (D>8000.f*8000.f || !Eligible(A.Model)) continue;
                 // A small distance hysteresis keeps two crossing people
                 // from swapping their high-detail slots every frame.
-                Choices.Add(FCandidate{People.Contains(A.Id) ? D*.86f : D,A.Id,Row,G,R});
+                Choices.Add(FCandidate{People.Contains(A.Id) ? D*.86f : D,A.Id,Row,G,Detailed ? Layers.AtFace(I) : Face{},R});
             }
             Choices.Sort([](const FCandidate& A,const FCandidate& B)
                 { return A.Range==B.Range ? A.Id<B.Id : A.Range<B.Range; });
@@ -156,7 +177,7 @@ struct FView
         {
             if (Shown.Num()>=Limit) break;
             auto& Person=People.FindOrAdd(C.Id);
-            if (Person.Draw(Owner,*C.Model,C.Row,C.Motion,Packet.At(C.Motion.Index),F.Serial))
+            if (Person.Draw(Owner,*C.Model,C.Row,C.Motion,C.Look,Packet.At(C.Motion.Index),F.Serial))
                 Shown.Add(C.Motion.Index);
         }
         for (auto It=People.CreateIterator();It;++It)

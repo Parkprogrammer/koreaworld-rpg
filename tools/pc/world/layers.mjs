@@ -4,12 +4,13 @@
 import { statSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { windowBlock } from './windows.mjs';
+import { faceBlock,faceRecord,faceTable } from './faces.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
-export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4});
+export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8});
 const rowBytes=48*20*12*2;
-export async function rigTable(session) {
+export async function rigTable(session,faces) {
   const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
   const head=Buffer.alloc(16),records=[head],names=new Set();
   head.write('KGC1');
@@ -26,6 +27,14 @@ export async function rigTable(session) {
     // The wrist on these models carries the bag in the original gait shader.
     key.writeUInt32LE(Number([1,3,8].includes(index)),36);
     records.push(key,mesh,poses.subarray(index*rowBytes,(index+1)*rowBytes));
+    if (faces && faces.length===index) {
+      try {
+        if (bones.boneNames?.[5]!=='Head') throw Error('Unexpected head joint');
+        faces.push(faceRecord(body,prim));
+      } catch (error) {
+        console.warn('기본 군중 얼굴 유지 / Keeping source crowd faces',error.message);
+      }
+    }
   }
   if (!names.size) throw Error('Missing crowd');
   head.writeUInt32LE(names.size,8);
@@ -107,9 +116,18 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
   async function prepare() {
     enabled|=capabilities.windows|capabilities.atmosphere;
     try {
-      const table=await rigTable(session);
+      const faces=[];
+      const table=await rigTable(session,faces);
       publish(join(folder,'Citizens.kgc'),table);
       enabled|=capabilities.gait;
+      if (faces.length===table.readUInt32LE(8)) {
+        try {
+          publish(join(folder,'Faces.kgf'),faceTable(session,faces));
+          enabled|=capabilities.faces;
+        } catch (error) {
+          console.warn('기본 군중 얼굴 유지 / Keeping source crowd faces',error.message);
+        }
+      }
     } catch (error) {
       console.warn('기본 보행 자세 유지 / Keeping the original poses',error.message);
     }
@@ -130,6 +148,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
     if (!advertised) return base;
     const blocks={};
     if ((advertised&capabilities.gait) && frame.gait?.length && frame.actors.length) blocks.GAI1=gaitBlock(frame);
+    if ((advertised&capabilities.faces) && blocks.GAI1 && !frame.player.inside) blocks.FAC1=faceBlock(frame);
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame);
     if (advertised&capabilities.atmosphere) blocks.ATM1=skyBlock(frame);
     return withLayers(base,blocks);
