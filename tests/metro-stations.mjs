@@ -172,6 +172,12 @@ function enter(i) {
 function forward(n) {
   for(let i=0;i<n && st.metro;i++) st.metro.step(.05,[1,0,true]);
 }
+function approachGate() {
+  const t=st.metro;
+  const limit=Math.ceil((t.path.gate-t.path.lip+t.room.half+2)*4);
+  for(let i=0;i<limit && !t.barrier.pending;i++) forward(1);
+  assert.ok(t.barrier.pending,t.station.name+' reaches a reader from '+t.exit.number+' at '+t.x+'/'+t.z);
+}
 function sideways(t,door,back=false) {
   const from=st.pos.clone();
   st.camYaw=t.yaw;
@@ -217,7 +223,7 @@ async function board() {
   const first=t.runs[0],start=first.start;
   const arrival=(500*first.headway+first.times[start])*1000;
   now=arrival-3000;
-  if (!t.transfer) forward(120);
+  if (!t.transfer && !t.barrier.ticket) approachGate();
   await tick();
   forward(Math.ceil(t.path.edge*4)+10);
   assert.ok(Math.abs(t.z-t.path.edge+.49)<.001,t.station.name+' '+t.z+'/'+t.path.edge);
@@ -276,7 +282,7 @@ async function exitStation() {
   forward(steps);
   assert.ok(t.settle.pending);
   await tick();
-  forward(steps);
+  forward(steps+Math.ceil((t.room.half-t.path.lip)*4));
   assert.ok(!st.metro);
   assert.equal(settled.length,before+1);
   assert.equal(settled.at(-1),t.station.name);
@@ -291,9 +297,11 @@ const clock=Date.now;
 try {
   Date.now=()=>now;
   const sample=['pr','nightly'].includes(process.env.KOOP_TEST_SCOPE);
-  let tested=0,rides=0;
+  let tested=0,rides=0,secondary=0;
+  const gates=new Map();
   for (let i=0;i<exits.length;i++) {
     if (sample && i!==stations.length && i!==exits.length-1 &&
+        !['종각','서울대입구'].includes(owners[i].name) &&
         (i>=stations.length || !['시청','경의선신촌','신림','이수','구산','인천시청','판교','동탄','김포공항'].includes(owners[i].name))) continue;
     tested++;
     now=20000;
@@ -339,8 +347,32 @@ try {
         assert.ok(leaf.getObjectByName('metro-door-seals'));
       }
     }
-    if (i<stations.length) { checkWayfinding(st.metro); await visit(); rides++; }
-    else st.metro.cancel();
+    const t=st.metro, gate=t.path.frame(t.path.gate);
+    if(['종각','서울대입구'].includes(t.station.name)) {
+      // The old first-exit alignment added 75 m and 106 m after the
+      // lower landing. Allow room for one turn and the final flight.
+      assert.ok(t.path.link.length<35,t.station.name+' short platform approach');
+      assert.ok(t.path.edge-t.path.gate<85,t.station.name+' paid walking distance');
+      assert.ok(t.view.root.getObjectByName('metro-sign-route'));
+      assert.ok(t.view.root.getObjectByName('metro-sign-office'));
+    }
+    if (i<stations.length) {
+      gates.set(t.station,gate);
+      checkWayfinding(t);
+      await visit();
+      rides++;
+    } else {
+      if(gates.has(t.station)) assert.deepEqual(gate,gates.get(t.station),t.station.name+' shared gate');
+      const before=entries;
+      approachGate();
+      await tick();
+      assert.ok(t.barrier.ticket);
+      forward(Math.ceil((t.path.platform-t.z)*4)+7);
+      assert.ok(t.z>=t.path.platform,t.station.name+' exit '+t.exit.number+' reaches platform');
+      assert.equal(entries,before+1);
+      secondary++;
+      t.cancel();
+    }
     assert.equal(metroOpening[4],0,'closed pavement aperture');
   }
   // Walk from a secondary street entrance into the public hall, then
@@ -379,8 +411,8 @@ try {
   assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
   assert.equal(entries,beforeFares);
   console.log('[PASS] two street stairs, one public concourse, no charge');
-  assert.equal(entries,rides);
-  assert.equal(settled.length,entries);
+  assert.equal(entries,rides+secondary);
+  assert.equal(settled.length,rides);
   enter(stations.findIndex(s=>s.name==='종각'));
   const trip=await board();
   travel(trip,3);
@@ -393,8 +425,8 @@ try {
   travel(second);
   walkOff(second);
   await exitStation();
-  assert.equal(entries,rides+1);
-  assert.equal(settled.length,entries);
+  assert.equal(entries,rides+secondary+1);
+  assert.equal(settled.length,rides+1);
   enter(stations.findIndex(s=>s.name==='을지로입구'));
   const ring=await board();
   assert.ok(ring.run.lap);
@@ -441,7 +473,7 @@ try {
     now=20000;
     enter(stations.findIndex(s=>s.name===junction));
     const t=st.metro;
-    forward(120);
+    approachGate();
     await tick();
     while(t.z<t.path.edge-3.55) forward(1);
     if(t.line.id!=='2') sideways(t,t.doors.find(p=>p.id==='2'));
@@ -535,7 +567,7 @@ try {
   // The island centre connects the two running directions without a new ticket.
   for(const [name,lane] of [['서울대입구',4.8],['독립문',-4.8],['창신',5.93]]) {
     enter(stations.findIndex(s=>s.name===name));
-    forward(120); await tick();
+    approachGate(); await tick();
     const island=st.metro;
     while(island.z<island.path.edge-3.55) forward(1);
     const opposite=island.opposite;
@@ -572,6 +604,8 @@ try {
   // a cabinet, no extra fare and no propulsion on a stationary passage.
   enter(stations.findIndex(s=>s.name==='서울대입구'));
   const gate=st.metro, n=entries;
+  st.camYaw=gate.path.frame(gate.path.gate).yaw+Math.PI;
+  gate.yaw=gate.path.frame(gate.path.gate).yaw;
   gate.z=gate.path.gate-1.53; gate.x=-pitch;
   forward(10); await tick();
   assert.equal(entries,n+1);
@@ -616,7 +650,7 @@ try {
     now=20000;
     enter(s._i);
     const t=st.metro;
-    forward(120);
+    approachGate();
     await tick();
     const before=entries;
     assert.ok(t.barrier.ticket);

@@ -52,26 +52,36 @@ export function measure(points) {
 
 // Circular bends and a common tangent connect any street stair bearing
 // to the platform, including entrances facing away from the tracks.
-export function passage(a,b) {
-  const radius=4.6, tau=2*PI;
-  function bend(sign) {
-    const r=sign*radius, c=shift(a,r,0), e=shift(b,r,0);
-    const angle=atan2(e.x-c.x,e.z-c.z);
-    const arc=x=>((x*sign%tau)+tau)%tau*radius;
-    const first=arc(angle-a.yaw),last=arc(b.yaw-angle);
-    const straight=hypot(e.x-c.x,e.z-c.z);
-    return {c,e,r,angle,first,last,straight,total:first+last+straight};
+export function bends(a,b,radius,inner=true) {
+  const tau=2*PI;
+  let best;
+  // Also try the two internal tangents. Offset parallel entrances can
+  // then use a shallow S instead of making an almost complete circle.
+  for(const r of [-radius,radius]) for(const q of inner ? [r,-r] : [r]) {
+    const c=shift(a,r,0),e=shift(b,q,0);
+    const distance=hypot(e.x-c.x,e.z-c.z);
+    if(distance<Math.abs(q-r)) continue;
+    const angle=atan2(e.x-c.x,e.z-c.z)-Math.asin((q-r)/(distance || 1));
+    const arc=(x,k)=>Math.abs(wrap(x))<1e-8 ? 0 : ((x*Math.sign(k)%tau)+tau)%tau*radius;
+    const first=arc(angle-a.yaw,r),last=arc(b.yaw-angle,q);
+    const straight=Math.sqrt(max(0,distance*distance-(q-r)**2));
+    const total=first+last+straight;
+    if(!best || total<best.total) best={c,e,r,q,angle,first,last,straight,total};
   }
-  const l=bend(-1),r=bend(1);
-  const p=l.total<r.total?l:r;
+  return best;
+}
+
+export function passage(a,b,radius=4.6,inner=false) {
+  const {c,e,r,q,angle,first,last,straight}=bends(a,b,radius,inner);
   const points=[{...a}];
   function part(length,sample) {
     const count=Math.ceil(length/.65);
     for(let i=1;i<=count;i++) points.push(sample(length*i/count));
   }
-  part(p.first,d=>shift({...p.c,yaw:a.yaw+d/p.r},-p.r,0));
-  part(p.straight,d=>shift({...p.c,yaw:p.angle},-p.r,d));
-  part(p.last,d=>shift({...p.e,yaw:p.angle+d/p.r},-p.r,0));
+  part(first,d=>shift({...c,yaw:a.yaw+d/r},-r,0));
+  part(straight,d=>shift({...c,yaw:angle},-r,d));
+  part(last,d=>shift({...e,yaw:angle+d/q},-q,0));
+  if(points.length===1) points.push({...b});
   for (let i=1;i<points.length;i++) points[i].y=a.y+(b.y-a.y)*i/(points.length-1);
   return measure(points);
 }
@@ -387,6 +397,14 @@ export function rideAt(run,cycle,now) {
     pose:track.at(distance),speed,outdoor:!!kind,daylight,bridge:kind===2};
 }
 
+export function platformFlight(path,height,dock) {
+  const climb=dock.openAir ? Math.max(7,dock.y-height+path.bottom) : -7;
+  const steps=Math.ceil(Math.abs(climb)/.166);
+  const top=shift(dock,0,-steps*.32-(path.edge-path.platform)-1.7);
+  top.y-=climb;
+  return {top,steps,climb};
+}
+
 // Walk distance is continuous from the street lip to the screen door.
 // A new access tunnel starts after the last tread and ends at the rear
 // of the station's actual platform, independent of the chosen exit.
@@ -396,12 +414,8 @@ export function connectStairs(path,base,yaw,dock) {
   // Cross over the rails first, then descend on a separate ramp on the
   // platform side. Keep the final approach clear of the running tunnel.
   const span=path.edge-path.platform;
-  const climb=dock.openAir ? Math.max(7,dock.y-start.y) : -7;
-  const steps=Math.ceil(Math.abs(climb)/.166);
-  const run=steps*.32;
-  const top=shift(dock,0,-run-span-1.7);
-  top.y-=climb;
-  const points=passage(start,top).points;
+  const {top,steps,climb}=platformFlight(path,base.y,dock);
+  const points=passage(start,top,2.6,true).points;
   for(let i=1;i<=steps;i++) {
     const p=shift(top,0,i*.32);
     p.y+=climb*i/steps;

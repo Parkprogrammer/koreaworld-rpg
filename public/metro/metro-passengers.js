@@ -70,6 +70,25 @@ export function createCrowd(train,platform,edge,y) {
   return {update,collect};
 }
 
+// Reuse the city people and their poses at the ticket machines and
+// station guides. Keep the walking lane and the readers free.
+export function concourseGuests(room,station,hall) {
+  const {half,origin}=room;
+  const visitors=[];
+  function visitor(x,z,turn) {
+    const c=Math.cos(origin.yaw),s=Math.sin(origin.yaw);
+    visitors.push({id:'metro/'+station.id+'/hall/'+visitors.length,mode:'stand',
+      x:origin.x+c*x+s*(hall+z),z:origin.z-s*x+c*(hall+z),
+      y:origin.y-5.1,yaw:origin.yaw+turn,platform:true});
+  }
+  visitor(-half+1.41,7.48,.06);
+  if(half>10) visitor(6.05,7.39,.22);
+  if(half>13) visitor(-6.7,7.46,.3);
+  if(half>16) visitor(half-1.2,7.49,-.05);
+  if(half>20) visitor(-15.25,7.41,.14);
+  return visitors;
+}
+
 // One transparent batch under the feet. The platform markings are raised
 // slightly, so keep the shadow on top of the ribs, clear of the door sill.
 export function footShadows(T,scene) {

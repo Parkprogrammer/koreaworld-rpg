@@ -53,7 +53,7 @@ function sweep(T,curve,walk,stripe) {
       strip(-w-.01,3.26,w+.01,3.26,0x566776);
       for (const s of [-1,1]) {
         strip(s*w,-.21,s*w,3.29,0xc5d1d8);
-        strip(s*(w-.015),1.44,s*(w-.015),1.65,stripe || 0x35647b);
+        strip(s*(w-.015),1.44,s*(w-.015),1.65,stripe || curve.accent || 0x35647b);
         strip(s*(w-.03),.02,s*(w-.03),.14,0x4e5c65);
         // Fixed handrails along the pedestrian passage and stair nosings.
         if (stripe || step) {

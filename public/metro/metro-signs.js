@@ -46,10 +46,11 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
     box(.5*H/W,pad,1-H/W,2*r,colour);
     for (const cx of [.5*H/W,1-.5*H/W]) disc(cx,.5,r,colour);
   }
-  function arrow(x,colour) {
+  function arrow(x,colour,side=0) {
     c.save();
     c.translate(W*x,H*.5);
     c.scale(H,H);
+    if(side) c.rotate(side*Math.PI/2);
     c.strokeStyle=colour;
     c.lineWidth=.065;
     c.beginPath();
@@ -188,7 +189,7 @@ export function makePlate(T,parent,kind,w,h,x,y,z,angle=0) {
       text(line.id,.126,.515,.162,.433,ink,800);
       text(main,.548,.37,.545,.334,ink);
       text(sub,.548,.726,.55,.195,grey,500);
-      arrow(.91,ink);
+      arrow(.91,ink,kind==='platform'?code:0);
     } else {
       frame(ink);
       text(main,.5,.357,.89,.366,paper);
