@@ -598,10 +598,23 @@ async function near(tx,tz,override,buffer,xw) {
   assert.equal(routes(garak,12588.1,7590.9,22).length,10);
   // Two B3 diagonals and four B3 pairs. A second, slightly shifted
   // pair from the city register must not survive on the eastern arm.
-  const office=routes(await near(3,0),1794,238,25);
+  const block=await near(3,0),office=routes(block,1794,238,25);
   assert.equal(office.length,10);
   assert.equal(office.filter(q=>q.x>1810).length,2);
   assert.equal(office.filter(q=>q.w>10).length,2);
+  const alley=m=>routes(m,1845,234,15);
+  const eastWalk=alley(block);
+  assert.equal(eastWalk.length,1);
+  const [shortWalk]=eastWalk;
+  assert.ok(Math.hypot(shortWalk.x-1843.75,shortWalk.z-225.08)<.1);
+  assert.ok(Math.abs(shortWalk.ux)>.98 && Math.abs(shortWalk.w-1.7)<.01);
+  assert.equal(routes(block,1871,232,8).length,2,'next B3 pair preserved');
+  const rawEast=await hdChunk({tx:3,tz:0});
+  const older=alley(await near(3,0,{...rawEast,stops:rawEast.stops.slice(1)}));
+  assert.ok(older.some(p=>Math.hypot(p.x-1837.2,p.z-234.7)<.1 && Math.abs(p.uz)>.99),
+    'unverified approach keeps its estimated crossing');
+  const point=Float32Array.from([1839,234.6,-.997,.08,5.4,2]);
+  assert.equal(alley(await near(3,0,null,null,point)).length,2,'an unpaired city point survives');
   // Gyeongbokgung Station. There is one crossing at each of these
   // locations even where the road changes tile inside a long stripe.
   const palace=await near(-1,-3),south=await near(-1,-2);
