@@ -228,6 +228,12 @@ function checkInteriorSurfaces(entry,level,source,offset,count){
     // The camera arm crosses the threshold. Check both meshes directly so
     // a quick detail download cannot hide a solid wall in the base model.
     for(const x of [-1.48,-.5,.48])assert.ok(!hits(x,1.9,2.72,7,true),tag+' camera blocked');
+    // Sample both halves of the forecourt quads. At the diagonal a
+    // reversed winding would leave a triangular gap undetected.
+    for(const i of entry.treads){
+      const [y,,x0,z0,,,x2,z2]=entry.colliders[i];
+      if(y===.065)for(const t of [.25,.75])top(x0+(x2-x0)*t,y,(z0+z2)/2);
+    }
     top(-.5,.301,2.72);
     top(-.5,.302,6.97);
     top(-.5,1.073,-4.687);

@@ -375,7 +375,7 @@ function displayHall(m){
 function paving(m,l,r,a,b,h,c,joint=1.13){
   const x=(l+r)*.5,z=(a+b)*.5,w=r-l,d=b-a;
   const [p,q,s,t]=rect(x,z,w,d,h);
-  if(!joint)m.face(p,q,t,s,c);
+  if(!joint)m.face(p,q,s,t,c);
   else m.wall(p,q,t,s,c,TEX.paving,w/joint,d/joint);
   m.tread(x,z,w,d,h);
 }
