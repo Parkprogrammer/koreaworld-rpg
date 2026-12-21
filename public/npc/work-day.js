@@ -46,13 +46,18 @@ export function dayPlan(plan, n, dayKey) {
 //   OFF_DAYS: 그런 사람은 평일 가운데 시민마다 정해진 이틀을 쉰다 (추정: 주 5일 근무로 본 단순화, 교대 주기나 요일별 휴무 자료는 찾지 못함).
 //   쉬는 평일의 일과는 평일 일과에서 근무, 출퇴근, 일터 끼니를 집에 있는 것으로 바꾼 것이다 (그날 낮의 나들이는 넣지 않음, 단순화).
 export const OFF_DAYS = 2;
+// OFF_ONE: 그 가운데 한 주에 하루만 쉬는 사람의 몫. 중소기업중앙회 2024년 소상공인 일과 생활의 균형 실태조사(1,000명, 보도 수치)에서
+//   월 휴무일이 7일 이하인 소상공인이 37.1%였다. 소상공인 사업주의 값을 주말 근무자 모두(직원 포함)에게 빌려 쓴 추정이다.
+export const OFF_ONE = .371;
+/** 이 시민이 한 주에 쉬는 평일 수 (주말에 일하지 않으면 0) */
+export const offCount = c => !c?.planR?.some(r => r[2] === 'work_focus') ? 0 : u01(String(c.uuid ?? c.name ?? ''), 'off1') < OFF_ONE ? 1 : OFF_DAYS;
 const weekdayOf = key => new Date(key + 'T00:00:00Z').getUTCDay();
 /** 그 날짜가 이 시민의 평일 휴무이면 쉬는 일과, 아니면 null. dayKey가 없으면(요일을 고정한 점검) null */
 export function offDay(c, dayKey) {
   if (dayKey == null || !Array.isArray(c?.planW) || !c.planR?.some(r => r[2] === 'work_focus')) return null;
   const wd = weekdayOf(dayKey); if (wd < 1 || wd > 5) return null;
   const id = String(c.uuid ?? c.name ?? ''), a = hash(id + ':off') % 5, off = [a]; // 월(0) ~ 금(4)
-  for (let i = 1; i < OFF_DAYS; i++) off.push((a + 1 + hash(id + ':off' + i) % 4) % 5);
+  for (let i = 1, k = offCount(c); i < k; i++) off.push((a + 1 + hash(id + ':off' + i) % 4) % 5);
   if (!off.includes(wd - 1)) return null;
   return tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
     : MEAL.test(r[2]) && r[3] === 'work' ? [r[0], r[1], r[2], 'home', 1, 1, 'meal_home'] : [...r]));
