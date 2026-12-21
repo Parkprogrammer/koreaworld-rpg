@@ -124,10 +124,17 @@ for (let i = 0; i < batch.landmarks.length; i++) {
     assert.ok(dExt >= 250, `${id} vs ${existing.id}: external clearance ${dExt.toFixed(1)} m < 250 m`);
   }
 
-  // Pairwise clearance within batch >= 500 m
+  // The two neighbouring Neungsan-ri sites have mapped centres 325 m apart.
   for (let j = i + 1; j < batch.landmarks.length; j++) {
     const other = batch.landmarks[j];
     const dSib = distM(hero.lat, hero.lon, other.hero.lat, other.hero.lon);
+    const ids=[id,other.hero.id];
+    if(ids.includes('buyeo-neungsanri-tombs') && ids.includes('buyeo-naseong-east-gate')){
+      const [wall,tombs]=id==='buyeo-naseong-east-gate'?[entry,other]:[other,entry];
+      assert.ok(wall.hero.lon<tombs.hero.lon && wall.hero.lat<tombs.hero.lat);
+      assert.ok(Math.abs(dSib-325)<3 && dSib-wall.meta.r-tombs.meta.r>170);
+      continue;
+    }
     assert.ok(dSib >= 500, `${id} vs ${other.hero.id}: distance ${dSib.toFixed(1)} m < 500 m`);
   }
 
