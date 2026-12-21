@@ -5,17 +5,37 @@
 // Geometry references are OpenStreetMap ways, ODbL. See data credits.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {decodeTerrainTile,encodeTerrainTile} from '../src/chunk-format.js';
+import {decodeTerrainTile,encodeTerrainTile,decodeTerrainOverview,encodeTerrainOverview} from '../src/chunk-format.js';
 const {min,max,abs,hypot,round,floor}=Math;
 const write=process.argv.includes('--write');
 assert.ok(write!==process.argv.includes('--check'),'Use --write or --check');
 const root=new URL('../public/chunks/',import.meta.url);
 const areas=[
+  [5680,-6150,5710,-6100],
   [-14170,-2270,-14070,-2190], [-5050,2540,-4980,2600],
   [8520,2680,8850,3020], [12180,4810,12480,5490],
   [8510,6870,9210,7190], [11320,-5520,11490,-5360],
   [4940,-1010,4980,-830], [4700,2440,4990,2660], [-11160,-190,-10930,-10],
 ];
+// Dream Forest, Wolyeongji. The pavilion approach climbed 13 m in
+// under 5 m. Interpolate from the dry landings (38.9 m at z=-6160,
+// 38 m at z=-6090). Leave relief outside the footpath and pavilion.
+// The line is an estimate from the packaged paths in chunk 11,-13.
+const lakeWalk=[[5670,-6160],[5685,-6149],[5692,-6127],[5697,-6110],[5710,-6090]];
+const rim=new Set([
+  '5680,-6150','5690,-6150','5690,-6140','5700,-6140','5690,-6130',
+  '5700,-6120','5700,-6110','5710,-6110','5700,-6100'
+]);
+function walkGrade(x,z) {
+  let distance=Infinity;
+  for(let i=1;i<lakeWalk.length;i++) {
+    const [a,b]=lakeWalk[i-1],dx=lakeWalk[i][0]-a,dz=lakeWalk[i][1]-b;
+    const t=max(0,min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+    distance=min(distance,hypot(x-a-t*dx,z-b-t*dz));
+  }
+  return 38.9-.9*(z+6160)/70+.18*max(0,distance-6);
+}
+
 const samples=new Map(),changes=[];
 const {terrain}=JSON.parse(fs.readFileSync(new URL('manifest.json',root)));
 for(const id of terrain.tiles) {
@@ -142,6 +162,11 @@ for(const id of terrain.tiles) {
       if(d<24)h=max(y-.16*d,min(y+.22*d,h));
     }
 
+    if(rim.has(x+','+z)) {
+      assert.notEqual(c,3,'Check Wolyeongji shoreline');
+      const grade=walkGrade(x,z);
+      if(h>grade+4)h=grade;
+    }
     const key=x+','+z,y=round(h*10)/10;
     if(samples.has(key))assert.deepEqual([c,y],samples.get(key),'Seam '+key);
     samples.set(key,[c,y]);
@@ -149,6 +174,17 @@ for(const id of terrain.tiles) {
   }
   const data=Buffer.from(encodeTerrainTile(tile));
   if(!old.equals(data))changes.push([file,data]);
+}
+// The last dry corner is also a vertex of the 100 m overview.
+// Synchronise only the copy that carries the original false peak.
+const viewFile=new URL('terrain_overview.bin',root),viewBytes=fs.readFileSync(viewFile);
+const view=decodeTerrainOverview(viewBytes);
+const q=(5700-view.x0)/view.cell+(-6100-view.z0)/view.cell*view.nx;
+const [,height]=samples.get('5700,-6100');
+if(abs(view.heights[q]-height)>.01) {
+  assert.ok(abs(view.heights[q]-49.1)<.01,'Recheck Wolyeongji overview');
+  view.heights[q]=height;
+  changes.push([viewFile,Buffer.from(encodeTerrainOverview(view))]);
 }
 if(write)for(const [file,data] of changes)fs.writeFileSync(file,data);
 else assert.ok(!changes.length,'Rebuild the road approaches along the shoreline');
