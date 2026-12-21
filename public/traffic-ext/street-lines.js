@@ -6,6 +6,7 @@ const {abs,ceil,hypot,min,max}=Math;
 const yellow=[.70,.44,.03],blue=[.055,.28,.65];
 export const DIVIDER_MASK=4|8|16;
 export const FORECOURT_SPAN=24;
+export const KERBED_STREET=true;
 export const BUS_DASH=3;
 
 function sameDivider([a,b,A,B],paths) {
@@ -239,9 +240,9 @@ export function compactStripe(out,base,start,first,w) {
   repack(out,base,start,first,tris);
 }
 
-// A clipped crossing often contains pairs (i,a,b), (i,b,c). If i lies
-// exactly on edge ac, one triangle (a,b,c) covers the same paint. Use
-// each face once to bound the height change across its entire area.
+// A clipped marking may have redundant points along a straight edge.
+// Remove one point from an open fan of coplanar triangles. Use each
+// face once to bound the height change across its entire area.
 // Called for one stamp. Its colour, normal and material are constant.
 export function compactPaintEdges(out,base,start,first) {
   const {pos,idx,detail,uv}=out,n=detail.length-start;
@@ -253,30 +254,51 @@ export function compactPaintEdges(out,base,start,first) {
     faces.push(tri);
   }
   let changed=false;
+  // A point on a straight edge may split two or more faces. Only
+  // collapse a single open fan, once per face. A closed fan is an
+  // interior vertex and a disconnected one can span separate roads.
+  const area=(a,b,c)=>(pos[3*b]-pos[3*a])*(pos[3*c+2]-pos[3*a+2])-
+    (pos[3*b+2]-pos[3*a+2])*(pos[3*c]-pos[3*a]);
   for(let i=start;i<detail.length;i++) {
     const row=uses[i-start];
-    if(row.length!==2)continue;
-    const [f,g]=row;
-    if(f===g || used[f] || used[g])continue;
-    const p=faces[f],q=faces[g],j=p.indexOf(i),k=q.indexOf(i);
-    let a=p[(j+1)%3],b=p[(j+2)%3];
-    let c=q[(k+1)%3],end=q[(k+2)%3];
-    // The triangles can arrive in either order. The shared edge
-    // must run in opposite directions around the two faces.
-    if(b!==c) {
-      if(a!==end)continue;
-      [a,b,end]=[c,end,b];
+    if(row.length<2 || row.length>6 || row.some(f=>used[f]))continue;
+    const next=new Map();
+    for(const f of row) {
+      const face=faces[f],j=face.indexOf(i);
+      next.set(face[(j+1)%3],face[(j+2)%3]);
     }
+    if(next.size!==row.length)continue;
+    const ends=new Set(next.values());
+    const rim=[];
+    for(const j of next.keys())if(!ends.has(j))rim.push(j);
+    if(rim.length!==1 || ends.size!==row.length)continue;
+    for(let k=0;k<row.length && next.has(rim.at(-1));k++)rim.push(next.get(rim.at(-1)));
+    if(rim.length!==row.length+1)continue;
+    const a=rim[0],end=rim.at(-1);
     const x=pos[3*a],z=pos[3*a+2],dx=pos[3*end]-x,dz=pos[3*end+2]-z;
     const t=((pos[3*i]-x)*dx+(pos[3*i+2]-z)*dz)/(dx*dx+dz*dz);
-    if(!(t>0 && t<1))continue;
-    if(abs(x+t*dx-pos[3*i])>=1e-6 || abs(z+t*dz-pos[3*i+2])>=1e-6 ||
-       abs(pos[3*a+1]*(1-t)+pos[3*end+1]*t-pos[3*i+1])>=.0005 ||
-       abs(uv[2*a]*(1-t)+uv[2*end]*t-uv[2*i])>=1e-6 ||
-       abs(uv[2*a+1]*(1-t)+uv[2*end+1]*t-uv[2*i+1])>=1e-6)continue;
-    faces[f]=[a,b,end];
-    faces[g]=[];
-    used[f]=used[g]=changed=true;
+    if(!(t>0 && t<1) || abs(x+t*dx-pos[3*i])>=1e-6 || abs(z+t*dz-pos[3*i+2])>=1e-6)continue;
+    // The old and replacement triangles have the same boundary.
+    // Require identical winding and UVs, and limit height error to
+    // 0.5 mm across both triangulations, including sloping pavement.
+    const m=rim[1],d=area(a,m,end);
+    if(abs(d)<1e-7 || row.some(f=>area(...faces[f])*d<=0))continue;
+    const tris=[];
+    for(let k=2;k<rim.length;k++)tris.push([a,rim[k-1],rim[k]]);
+    if(tris.some(face=>area(...face)*d<=0))continue;
+    const tol=row.length===2 ? .0005 : .00025;
+    function samePlane(j) {
+      const s=area(a,j,end)/d,t=area(a,m,j)/d,u=1-s-t;
+      return abs(pos[3*j+1]-u*pos[3*a+1]-s*pos[3*m+1]-t*pos[3*end+1])<tol &&
+        abs(uv[2*j]-u*uv[2*a]-s*uv[2*m]-t*uv[2*end])<5e-7 &&
+        abs(uv[2*j+1]-u*uv[2*a+1]-s*uv[2*m+1]-t*uv[2*end+1])<5e-7;
+    }
+    if(!samePlane(i) || !rim.every(samePlane))continue;
+    for(let j=0;j<row.length;j++) {
+      faces[row[j]]=tris[j]||[];
+      used[row[j]]=true;
+    }
+    changed=true;
   }
   if(changed)repack(out,base,start,first,faces.flat());
 }
