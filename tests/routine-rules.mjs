@@ -63,6 +63,11 @@ try {
   } finally { fs.closeSync(fd); }
   const txt = fs.readFileSync(log, 'utf8');
   assert.equal(txt.split('\n').filter(l => /^(\d0대|60세 이상) \|/.test(l)).length, 5);
+  // 퇴근 상한이 긴 근무자를 주 52시간과 53시간 사이에서 자르지 않는다 (전에는 그 사이에 3%p가 몰렸다)
+  const weeks = /큰 표본, \d+명\).*52시간 초과 ([\d.]+)%, 53시간 이상 ([\d.]+)%/.exec(txt);
+  assert.ok(weeks, 'weekly hours for the replicated workforce');
+  const [, over52, atLeast53] = weeks.map(Number);
+  assert.ok(over52 >= atLeast53 && over52 - atLeast53 < 1.5 && atLeast53 > 5 && atLeast53 < 14, weeks[0]);
   // 야간 근무자가 있는 20대의 결과를 실행 중 수면 판정과 직접 대조한다.
   const young = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json')).citizens.filter(n => n.age >= 20 && n.age < 30);
   let minutes = 0;
