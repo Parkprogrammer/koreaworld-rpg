@@ -13,7 +13,13 @@ import fs from 'node:fs';
 import { NOJOB } from '../public/lib/kr-occupation.js';
 
 const data = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8'));
-const OUT = 'public/data/npc/routines.json';
+// 재는 용도 (scripts/measure-routine-rules.mjs): BAKE_REPLICAS=K면 시민마다 uuid만 다른 사본 K명을 더 굽는다 (나이, 직업, 성향, 집은 같고 난수 씨앗만 다름).
+//   125명으로는 나이대 평균의 표준오차가 커서 규칙의 값을 가릴 수 없기 때문이다. 이야기 고정(PIN, STORY_WAKE)은 사본에 걸리지 않는다.
+//   이때는 반드시 BAKE_OUT으로 다른 파일에 쓴다. 게임이 읽는 파일은 두 값이 없을 때만 쓰며 결과는 전과 같다.
+const REPLICAS = +process.env.BAKE_REPLICAS || 0;
+const OUT = process.env.BAKE_OUT || 'public/data/npc/routines.json';
+if (REPLICAS && !process.env.BAKE_OUT) throw Error('BAKE_REPLICAS needs BAKE_OUT (never overwrite the game file with replicas)');
+const CITIZENS = REPLICAS ? data.citizens.flatMap(c => [c, ...Array.from({ length: REPLICAS }, (_, k) => ({ ...c, uuid: c.uuid + '#' + (k + 1), src: c.uuid }))]) : data.citizens;
 const STEP = 0.25;
 
 function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h >>> 0; }
@@ -125,7 +131,7 @@ const PEAKS = (() => {
 const HOMES = fs.existsSync('data/places/npc-homes.json') ? JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes : {};
 const hikes = {}, hikesRest = {};
 function mountainFor(n, long = 0) {
-  const h = HOMES[n.uuid] || n.anchors?.home; if (!h) return null;
+  const h = HOMES[n.src || n.uuid] || n.anchors?.home; if (!h) return null;
   let best = null, bs = 0;
   for (const m of PEAKS) {
     const km = Math.hypot((m[1] - h.lat) * 111, (m[2] - h.lon) * 88.4);
@@ -242,7 +248,7 @@ function bake(n, rest = false) {
       // 돌아오는 구간: 긴 산행이 끝난 뒤 집까지 대중교통으로 오는 시간(거리 / 시속 20 km + 15분, 추정)만큼은 다른 곳의 일정을 두지 않고 귀가로 둔다.
       //   전에는 산행이 끝나는 시각에 6 ~ 8 km 떨어진 동네 수다나 장보기가 바로 시작했다. 그 때문에 최소 길이보다 짧게 남는 활동은 나가지 않은 것으로 한다.
       if (m) {
-        const hm = HOMES[n.uuid] || n.anchors.home, back = Math.ceil((Math.hypot((m.lat - hm.lat) * 111, (m.lon - hm.lon) * 88.4) / 20 + .25) / STEP - 1e-9);
+        const hm = HOMES[n.src || n.uuid] || n.anchors.home, back = Math.ceil((Math.hypot((m.lat - hm.lat) * 111, (m.lon - hm.lon) * 88.4) / 20 + .25) / STEP - 1e-9);
         backEnd = slots[j][0] + STEP + back * STEP;
         for (let k = j + 1; k <= j + back && slots[k] && slots[k][2] === 'free' && !pinned(slots[k][0]); k++) slots[k][1] = 'home_rest';
         let e = j + back + 1; const a2 = slots[e]?.[1], A2 = ACT[a2];
@@ -299,11 +305,11 @@ function relations(cs) {
   }
   return out;
 }
-const rel = relations(data.citizens);
+const rel = REPLICAS ? {} : relations(data.citizens); // 사본끼리의 관계는 재지 않는다
 
 let stats = {};
 const plans = {}, plansRest = {}, statsR = {};
-for (const c of data.citizens) {
+for (const c of CITIZENS) {
   const plan = plans[c.uuid] = bake(c);
   for (const row of plan) stats[row[2]] = (stats[row[2]] || 0) + (row[1] - row[0]);
   for (const row of plansRest[c.uuid] = bake(c, true)) statsR[row[2]] = (statsR[row[2]] || 0) + (row[1] - row[0]);
@@ -324,7 +330,7 @@ fs.writeFileSync(OUT, JSON.stringify({
   homes: fs.existsSync('data/places/npc-homes.json') ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])) : undefined,
 }) + '\n');
 console.log('relations:', Object.values(rel).flat().reduce((m, r) => (m[r[1]] = (m[r[1]] || 0) + 1, m), {}), 'citizens with none:', Object.values(rel).filter(r => !r.length).length);
-console.log('baked plans for', data.citizens.length, 'citizens ->', OUT, '; total hours by activity:');
+console.log('baked plans for', CITIZENS.length, 'citizens ->', OUT, '; total hours by activity:');
 for (const [k, v] of Object.entries(stats).sort((a, b) => b[1] - a[1])) console.log(' ', k, v.toFixed(1));
 console.log('rest-day plans, total hours by activity:');
 for (const [k, v] of Object.entries(statsR).sort((a, b) => b[1] - a[1])) console.log(' ', k, v.toFixed(1));
