@@ -41,6 +41,7 @@ for (const [tx, tz, points] of sites) {
     runs++;
   }
   assert.ok(runs > 0);
+  if (tx === -9 && tz === 19) checkCrossings(road,world);
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(pos, 3));
   geo.setIndex(new BufferAttribute(idx, 1));
@@ -77,4 +78,30 @@ for (const [tx, tz, points] of sites) {
   geo.dispose();
   mesh.material.dispose();
 }
-console.log('[PASS] Stream bank walks, hillside kerbs, collision and sidewalk row views');
+
+// At the stream crossing a chord between the original four rows can
+// disappear under the asphalt or carry the collision surface into the air.
+function checkCrossings({pos,idx,detail,col},world) {
+  for (const [x,z,stop] of [
+    [-4090,9690,0], [-4090.253,9689.627,0], [-4071.234,9706.488,1],
+    [-4069.6,9709.6,1], [-4080,9687.8,0], [-4080,9684,0],
+  ]) {
+    const ground = Math.max(displayed(x,z), terrainY(x,z));
+    let top = -Infinity, road = -Infinity, walk = -Infinity;
+    for (let m=0; m<idx.length; m+=3) {
+      const a=idx[m], b=idx[m+1], c=idx[m+2], code=detail[a];
+      const y=triHitY(pos,3*a,3*b,3*c,x,z);
+      if (!Number.isFinite(y)) continue;
+      if (code === 2 && y > top) {
+        for (const v of [a,b,c]) assert.equal(col[3*v+2], stop);
+        top=y;
+      }
+      if (code === 0 || code >= 10) road=Math.max(road,y);
+      if (code === 1) walk=Math.max(walk,y);
+    }
+    assert.ok(Number.isFinite(road) && top > road + .011, 'Hidden crossing ' + [x,z,top-road]);
+    assert.ok(top > ground && top < ground + .34, 'Crossing grade ' + [x,z,top-ground]);
+    assert.ok(Math.abs(world.roadAt(x,z,ground+1,ground) - Math.max(walk,top)) < .002);
+  }
+}
+console.log('[PASS] Stream bank walks, zebra clearance, hillside kerbs, collision and sidewalk row views');
