@@ -70,15 +70,21 @@ export async function metroTrip({quest}) {
       if (!run) throw Error('No direct service to Seoul Station');
       const real=Date.now;
       const cycle=1+Math.ceil((real()/1000-run.times[run.start])/run.headway);
-      let now=(cycle*run.headway+run.times[run.start]-3)*1000;
+      const due=(cycle*run.headway+run.times[run.start])*1000;
+      let now=due-3000;
       // Advance only the synchronous ride, using the train's own timetable.
       // All wallet and storage operations use the original clock.
       try {
         Date.now=()=>now;
-        walk('closed platform doors',()=>t.z>=t.path.edge-.5);
-        for (let i=0;i<12 && !t.ride;i++) t.step(.05,[1,0,true]);
-        if (t.ride || Math.abs(t.z-t.path.edge+.49)>.01) throw Error('Passenger crossed a closed door');
-        now+=4700;
+        walk('closed platform doors',()=>t.ride || t.z>=t.path.edge-.5);
+        // Hold forward for 600 ms. Check the stop on every step, then
+        // admit the passenger only after the timetable opens the doors.
+        for (let i=0;i<12;i++) {
+          now+=50;
+          t.step(.05,[1,0,true]);
+          if (t.ride || Math.abs(t.z-t.path.edge+.49)>.01) throw Error('Passenger crossed a closed door');
+        }
+        now=due+1700;
         walk('train',()=>t.ride);
         const platform=st.pos.clone(), ticket=t.barrier.ticket, boarded=t.ride;
         const r=t.run, next=r.start+1;
