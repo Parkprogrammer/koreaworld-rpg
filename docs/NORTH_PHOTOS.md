@@ -610,3 +610,14 @@ A [2014 view](https://chosonsinbo.com/2014/05/5421sk/) shows lighting and rock s
 The mapped pitch is about 78 by 57 m, the outer track spans about 141 m and each stand is roughly 74 m long. The 2014 ground and aerial photographs show the red seats, wave-shaped awnings and rounded gym ends. The 2019 panorama also shows the opposite bank of pale seats, light towers, a basketball hoop and the stage. Roof heights, the wave profile, goals, supports and the number of lanes and seats are estimates. The volleyball net, planting, night lights and painted lighthouse scene are game details. The gym has no interior.
 
 Six untagged nearby buildings had automatic height estimates of about 46 to 116 m. The photographs do not show those towers. At the 62 degree solar elevation of the 1 May 2026 Sentinel-2B 52SCJ scene, the tallest would cast a roughly 61 m shadow on level ground. Bright pixels persist in its projected shadow. Terrain and adjacent roofs complicate this check, and the 10 m imagery cannot resolve storeys. Only those six estimates now use low-rise values from 4.5 to 11.5 m. Explicit map heights and floor counts still take precedence.
+
+<a id="songdowon-hall"></a>
+### 송도원 국제친선소년회관 / Songdowon International Friendship Children’s Hall
+
+[2014년 보도](https://chosonsinbo.com/2014/05/5421sk/)의 명칭과 [그해의 전경](https://chosonsinbo.com/2014/04/kcna_140421/), 2019년의 [광장](https://commons.wikimedia.org/?curid=141028428), [지도 벽화](https://commons.wikimedia.org/?curid=141028429), [숙소 쪽 모습](https://commons.wikimedia.org/?curid=141028425)을 비교했다. 운동장과 숙소 사이의 [큰 건물](https://www.openstreetmap.org/way/506559808)을 회관으로 추정했다. 약 35m인 현관 너비는 지도 외곽선에서 얻었다. 위층이 앞으로 나온 유리벽, 기둥 일곱 개, 파란 지도, 낮은 연결동의 가로로 긴 창과 끝의 전망대는 사진을 참고했다.
+
+뒤편 진입로가 지도 외곽선과 겹쳐 무대 쪽 벽을 물렸다. 길 건너 관람석까지 걸어갈 수 있다. 건물 높이와 창 간격, 문의 수, 표지와 문양, 화단과 깃대 수, 뒷마당의 통로는 추정하거나 연출했다. 인물 군상이 있는 자리에는 게임용 청동 돛을 디자인했다. 실내는 만들지 않았다.
+
+The name comes from a [2014 account](https://chosonsinbo.com/2014/05/5421sk/). A [high view](https://chosonsinbo.com/2014/04/kcna_140421/) and photos of the [square](https://commons.wikimedia.org/?curid=141028428), [map](https://commons.wikimedia.org/?curid=141028429) and [dormitory](https://commons.wikimedia.org/?curid=141028425) suggest that the large building between the field and dormitory is the hall. The [mapped entrance](https://www.openstreetmap.org/way/506559808) is about 35 m wide. The projecting glass room, seven columns, blue map, long bands of windows and lookout follow the photos.
+
+The stage wall sits back from the mapped edge to leave a walkable service road beside the stands. Heights, glazing, door counts, signs, emblems, planting, flagpole counts and the back passage are estimates or original details. The group of figures in the square is represented by an original sculpture of bronze sails. The interiors are outside the model.

@@ -162,6 +162,12 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 송도원 광장과 회관 / Songdowon square and hall
+
+`송도원 국제친선소년회관`의 현관은 기둥 뒤로 물러나 있다. 세계지도 옆에서 계단을 오르면 머리 위로 유리벽이 튀어나온다. 운동장과 회관 사이의 좁은 길과 뒤편 안마당의 통로도 걸어갈 수 있다. [건물 위치와 창작한 부분](NORTH_PHOTOS.md#songdowon-hall)을 따로 적었다.
+
+At `Songdowon International Friendship Children’s Hall`, the doors sit behind the columns. Climb the steps beside the blue map and look up at the glass above you. Follow the lane by the stands or take the covered passage through the back courtyard. See the [location estimate and design notes](NORTH_PHOTOS.md#songdowon-hall).
+
 ### 송도원 야영소 운동장 / Camp field at Songdowon
 
 `송도원국제소년단야영소 운동장과 실내체육관`에서 트랙을 따라 달리면 양쪽으로 파란 물결 차양이 보인다. 붉은 좌석 사이나 맞은편 관람석의 계단으로 올라간다. 골문 뒤에는 작은 코트가 있고 트랙 끝의 야외무대에는 등대와 돛단배를 그렸다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#songdowon-field)를 따로 기록했다.

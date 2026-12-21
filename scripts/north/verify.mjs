@@ -518,7 +518,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -542,6 +542,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-sosan-stadium.js' && cell===8 && painted)stadiumPanels++;
+      if(name==='north-songdowon-hall.js' && [2,6,7,9].includes(cell) && painted)hallSigns++;
       if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
@@ -1639,6 +1640,24 @@ for(const p of heritage) {
     for(const [a,b,h] of [[23.39,43.87,.51],[3.04,4.6,1.32],[-16.36,22.7,1.32]]){
       const [u,v]=world(p,a,b);
       assert.ok(nearby.push({x:u,z:v},.35,p.y+h),'Missing shuttle, console or service desk');
+    }
+  }
+  if(p.key==='songdowonHall'){
+    assert.ok(details.has(p.key) && p.estimated && hallSigns>=6);
+    assert.equal(p.finish,'songdowonHall');
+    assert.equal(p.walks.length,60);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<6900 && near<49000);
+    for(let i=0;i<6;i++){
+      const a=6.45+(i-2.5)*5.37;
+      await crossSite(p,nearby,[[a,48.2,.068],[a,41.47,.48]]);
+    }
+    await crossSite(p,nearby,[[70.9,144,0],[70.9,111,-.073],[70.9,26.64,0],[81.73,26.64,.27]]);
+    await crossSite(p,nearby,[[38.7,102,.068],[38.7,113.47,.34]]);
+    await crossSite(p,nearby,[[-21.62,14.53,0],[-28.74,14.53,.22]]);
+    for(const [a,b,h] of [[6.3,42.2,16.56],[8,-21,23.39],[70.9,126.7,5.24],[54.72,107.41,19.49]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(Math.abs(nearby.roofAt(u,v,Infinity)-p.y-h)<.021,p.key+' roof '+[a,b]);
     }
   }
   if(p.key==='songdowonField'){

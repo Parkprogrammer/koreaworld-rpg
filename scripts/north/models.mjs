@@ -178,6 +178,7 @@ import * as hyesanSquare from './hyesan-square.mjs';
 import * as songdowonShore from './songdowon-shore.mjs';
 import * as songdowonAquarium from './songdowon-aquarium.mjs';
 import * as songdowonField from './songdowon-field.mjs';
+import * as songdowonHall from './songdowon-hall.mjs';
 import * as maternity from './maternity.mjs';
 import * as ophthalmic from './eye-hospital.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
@@ -202,6 +203,7 @@ const heritage = {
   ...songdowonShore,
   ...songdowonAquarium,
   ...songdowonField,
+  ...songdowonHall,
   ...maternity,
   ...ophthalmic,
   ...chongchun,
