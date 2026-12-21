@@ -571,6 +571,7 @@ export function districtPaint(){
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
     masikryong:{file:'north-masikryong.js',plain:{},panel:{}},
     masikSki:{file:'north-masik-ski.js',plain:{},panel:{}},
+    sinuijuSquare:{file:'north-sinuiju-square.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
     eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},

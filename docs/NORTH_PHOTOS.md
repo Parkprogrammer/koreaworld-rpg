@@ -702,3 +702,18 @@ The [gondola](https://www.openstreetmap.org/way/781582731), [double chair](https
 [골짜기 사진](https://commons.wikimedia.org/?curid=31632690)과 [활강로](https://www.openstreetmap.org/way/241550919)를 대조해 OSM에 기록된 길 26개를 따라 나무를 비웠다. [경계 그물](https://commons.wikimedia.org/?curid=31632724), [투광등](https://commons.wikimedia.org/?curid=31632686)과 [스키 복장](https://commons.wikimedia.org/?curid=31632722)은 사진을 보며 단순화했다. 폭과 표지판 위치, 야간 조명, 활강 동선과 시간은 게임 지형에 맞춘 추정이다. 11개 구간의 스키어는 경관용이다.
 
 The [valley view](https://commons.wikimedia.org/?curid=31632690) and [mapped piste](https://www.openstreetmap.org/way/241550919) informed the tree clearings along 26 OpenStreetMap ways. The [nets](https://commons.wikimedia.org/?curid=31632724), [floodlights](https://commons.wikimedia.org/?curid=31632686) and [ski outfits](https://commons.wikimedia.org/?curid=31632722) follow photographs. Widths, marker placement, night lighting, hours and skier paths are estimates for the game terrain. Skiers on the eleven sections are scenery.
+
+<a id="sinuiju-square"></a>
+### 신의주청년역과 역전 / Sinuiju Station and the square
+
+[승강장 쪽 역사](https://commons.wikimedia.org/?curid=99575949)과 [승강장 사진 및 방문기](https://www.youngpioneertours.com/sinuiju-railway-station/)를 참고했다. 기존 시계탑 아래에 통로를 내고 사진 속 기둥과 지붕 아래 휜 철골을 본떴다. 방문기에 나오는 매점과 음료 손수레를 넣었다. 매표창, 좌석, 조명과 실내 통로의 위치는 추정이다.
+
+The [trackside elevation](https://commons.wikimedia.org/?curid=99575949) and [platform photographs and travel account](https://www.youngpioneertours.com/sinuiju-railway-station/) guided the columns and curved steelwork. A passage runs under the existing clock tower. A shop and drinks cart follow the account. Locations of the ticket windows, seats, lighting and indoor passages are estimates.
+
+[사적관](https://www.openstreetmap.org/relation/2900164)의 두 안뜰과 [광장](https://www.openstreetmap.org/way/613757126)은 OpenStreetMap을 참고했다. [2014년 8월 보도](https://www.dailynk.com/?p=220850)에는 [사적관을 바라본 옛 사진](https://commons.wikimedia.org/?curid=25793405)과 달리 광장에 두 동상이 보인다. 게임에는 얼굴을 단순화한 정지 조형물을 놓았다. 단상의 위치와 높이, 기둥 수, 전시물과 동선은 추정이다.
+
+The [museum footprint](https://www.openstreetmap.org/relation/2900164) gives two inner courts. The [square](https://www.openstreetmap.org/way/613757126) follows OpenStreetMap. The [earlier view](https://commons.wikimedia.org/?curid=25793405) shows the colonnade in the distance. An [August 2014 report](https://www.dailynk.com/?p=220850) shows two figures in the square. The game uses two static sculptures with simplified faces. The pedestal position and height, column count, exhibits and walking routes are estimates.
+
+[정거장려관](https://www.openstreetmap.org/way/591160377)과 [도서관](https://www.openstreetmap.org/way/591162393)의 평면은 지도에서, 지붕색과 주변 배치는 Sentinel-2 L2A 51TXE의 2025년 9월 21일과 2026년 9월 4일 영상에서 확인했다. 10 m 화소로 판별하기 어려운 창과 간판, 층수, 가구는 게임용으로 정했다. [2023년 보도](https://chosonsinbo.com/2023/06/13-147/) 속 평안북도과학기술도서관과 같은 장소인지는 확인할 수 없다. 원본 사진과 위성영상은 게임에 넣지 않았다.
+
+The [hotel](https://www.openstreetmap.org/way/591160377) and [library](https://www.openstreetmap.org/way/591162393) follow mapped footprints. Sentinel-2 L2A tile 51TXE from 21 September 2025 and 4 September 2026 informed roof colours and nearby building groups. The 10 m pixels cannot resolve windows, signs, storeys or furnishings. These are game estimates. The location of the science and technology library in a [2023 report](https://chosonsinbo.com/2023/06/13-147/) remains unconfirmed. The game contains no source photographs or satellite images.
