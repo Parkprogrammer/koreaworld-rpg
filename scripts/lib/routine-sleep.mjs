@@ -1,4 +1,4 @@
-import { bedHour, sleepPeriod } from '../../public/npc/daily-life.js';
+import { bedHour, sleepPeriod, wakeHour } from '../../public/npc/daily-life.js';
 
 // Wake times can be absent and bedtime can fall outside a home slot.
 // Split a home slot at every boundary used by sleepPeriod, including after midnight.
@@ -14,4 +14,9 @@ export function sleepHours(c, plan) {
     }
   }
   return total;
+}
+
+// Night workers sleep after work. A nap or an unobserved wake is not a midnight wake.
+export function mainWake(plan) {
+  return wakeHour(plan) ?? plan.find(r => r[2] === 'home_rest' && r[6] === 'sleep' && r[1] < 24)?.[1] ?? null;
 }

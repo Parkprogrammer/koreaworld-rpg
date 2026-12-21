@@ -1,11 +1,17 @@
 // 굽기의 사본 모드 (BAKE_REPLICAS): 큰 표본으로 규칙을 재는 용도. 게임이 읽는 파일은 건드리지 않고, 원래 시민의 일과는 같아야 한다.
 import assert from 'node:assert/strict';
 import { attachRoutine, planForDay } from '../public/npc/work-day.js';
+import { mainWake } from '../scripts/lib/routine-sleep.mjs';
 import { sleepPeriod } from '../public/npc/daily-life.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+
+const rest = (a, b, why) => [a, b, 'home_rest', 'home', 1, 1, why];
+assert.equal(mainWake([rest(0, 7, 'sleep'), rest(14, 15, 'nap')]), 7);
+assert.equal(mainWake([[0, 5, 'work_focus'], rest(6, 14, 'sleep')]), 14);
+assert.equal(mainWake([rest(13, 14, 'nap'), rest(22, 24, 'sleep')]), null);
 
 const GAME = 'public/data/npc/routines.json', before = fs.readFileSync(GAME, 'utf8');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'routine-rules-test-')), out = path.join(dir, 'r.json');
@@ -39,6 +45,18 @@ try {
     assert.equal(fs.readFileSync(fake, 'utf8'), '{}');
   }
   assert.equal(fs.readFileSync(GAME, 'utf8'), before);
+  // A partial checkout once generated a plausible roster with zero hikes.
+  for (const file of ['overture-peaks.json', 'npc-homes.json']) {
+    const result = spawnSync(process.execPath, [path.resolve('scripts/bake-npc-routines.mjs')], {
+      cwd: dir, env: { ...process.env, BAKE_REPLICAS: '0', BAKE_OUT: fake }, encoding: 'utf8'
+    });
+    assert.ifError(result.error);
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(file), result.stderr);
+    assert.equal(fs.readFileSync(fake, 'utf8'), '{}');
+    fs.mkdirSync(path.join(dir, 'data/places'), { recursive: true });
+    fs.copyFileSync('data/places/' + file, path.join(dir, 'data/places', file));
+  }
   const fd = fs.openSync(log, 'w');
   try {
     execFileSync(process.execPath, ['scripts/measure-routine-rules.mjs', '3'], { stdio: ['ignore', fd, 'inherit'] });

@@ -91,6 +91,10 @@ const shiftJob = o => /음식|서비스|바텐더|경비|청소|운전|판매원
 // 통계청 경제활동인구조사에서 주 36시간 미만 취업자는 2023년 23.9%, 2024년 30.8%(881만 명, 세계일보 2025-02-03, 뉴시스 2025-01-15 보도)다.
 // 두 해 사이 값으로 잡았다. 누가 단시간으로 일하는지(나이, 직업)와 그들의 시간 분포는 넣지 않은 추정이다.
 const PART_TIME = .25, PT_H = 5;
+// 긴 근무 (72회차). 큰 표본(scripts/measure-routine-rules.mjs, 일하는 2,788명)으로 재니 주 52시간을 넘는 사람이 0%였다 (가장 긴 사람 48시간).
+// 통계청 경제활동인구조사의 주 53시간 이상 취업자 비율은 9.6%다 (58회차에 보도에서 옮긴 값, 연도는 다시 확인하지 못함).
+// 그 몫의 사람은 하루 LONG_H만큼 더 일터에 있다 (퇴근은 LONG_END를 넘기지 않음). 누가 길게 일하는지(자영업, 운수, 음식)와 시간 분포는 넣지 않은 추정이다.
+const LONG_TIME = .096, LONG_H = 3, LONG_END = 21.5;
 function workHours(n, r) {
   const o = n.occupation || '';
   // 전에는 70세 이상이면 직업이 있어도 일하지 않게 했다 (6명). 그래서 55 ~ 79세 취업 비율이 31%였는데 통계청 경제활동인구조사
@@ -98,9 +102,9 @@ function workHours(n, r) {
   if (NOJOB.test(o)) return null;
   if (/바텐더/.test(o)) return [18, 23.75];
   // 단시간 근로: 사람마다 해시로 정한다(난수 순서는 그대로). 일터에 있는 시간이 PT_H로 줄어 주 20 ~ 25시간이 된다.
-  const pt = hash(n.uuid + ':parttime') / 4294967296 < PART_TIME;
-  if (shiftJob(o)) { const s = 9 + Math.floor(r() * 4) * .5, e = s + 8.5 + r() * .5; return [s, pt ? s + PT_H : e]; }
-  const s = 8.5 + Math.floor(r() * 3) * .5; return [s, s + (pt ? PT_H : 9)];
+  const u = hash(n.uuid + ':parttime') / 4294967296, pt = u < PART_TIME, long = u >= 1 - LONG_TIME ? LONG_H : 0; // 같은 해시의 양 끝: 단시간과 긴 근무는 겹치지 않는다
+  if (shiftJob(o)) { const s = 9 + Math.floor(r() * 4) * .5, e = s + 8.5 + r() * .5; return [s, pt ? s + PT_H : Math.min(LONG_END, e + long)]; }
+  const s = 8.5 + Math.floor(r() * 3) * .5; return [s, pt ? s + PT_H : Math.min(LONG_END, s + 9 + long)];
 }
 
 // rest=true: 쉬는 날(토, 일, 공휴일, 대체공휴일) 계획. 교대 근무(음식, 서비스, 판매, 운전 등)는 쉬는 날에도 같은 시각에 일하고,
@@ -126,7 +130,7 @@ const WEEKDAY_HIKE = .25;
 const NAP = [.35, .7], NAP_H = 1;
 const HIKE_LEN = [[.38, 0], [.79, 3.5], [1, 5.5]], HIKE_KM_LONG = 15, HIKE_END = 15;
 const PEAKS = (() => {
-  const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
+  const f = 'data/places/overture-peaks.json';
   const keep = [];
   for (const r of JSON.parse(fs.readFileSync(f, 'utf8')).rows.filter(r => r[3] != null && r[3] >= 100).sort((a, b) => b[3] - a[3])) {
     if (keep.some(k => Math.hypot((k[1] - r[1]) * 111e3, (k[2] - r[2]) * 88.4e3) < 1200)) continue;
@@ -134,7 +138,7 @@ const PEAKS = (() => {
   }
   return keep;
 })();
-const HOMES = fs.existsSync('data/places/npc-homes.json') ? JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes : {};
+const HOMES = JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes;
 const hikes = {}, hikesRest = {};
 function mountainFor(n, long = 0) {
   const h = HOMES[n.src || n.uuid] || n.anchors?.home; if (!h) return null;
@@ -333,7 +337,7 @@ fs.writeFileSync(OUT, JSON.stringify({
   // 쉬는 날 긴 산행(장소 표시 'hikeR')의 목적지: 대중교통으로 가는 더 높은 산. 런타임이 anchors.hikeR로 넣는다
   hikesRest,
   // 실제 주거 건물에 배정한 집 (scripts/bake-npc-homes.mjs, 추정 배정): 런타임에 anchors.home을 바꾼다
-  homes: fs.existsSync('data/places/npc-homes.json') ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])) : undefined,
+  homes: Object.fromEntries(Object.entries(HOMES).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])),
 }) + '\n');
 console.log('relations:', Object.values(rel).flat().reduce((m, r) => (m[r[1]] = (m[r[1]] || 0) + 1, m), {}), 'citizens with none:', Object.values(rel).filter(r => !r.length).length);
 console.log('baked plans for', CITIZENS.length, 'citizens ->', OUT, '; total hours by activity:');
