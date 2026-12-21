@@ -10,7 +10,8 @@ import { boundary } from '../../../public/app-ext/crossing.js';
 import { hdChunk, paintChunk } from '../../../public/traffic-ext/hd-roads.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
-import { buildTerrainTileMesh, chunkTerrainOffsets } from '../../../src/streamer.js';
+import { setHanRiverData } from '../../../src/hanriver.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, decodeSurfaceTile, sampleTri, settleBankTrees } from '../../../src/streamer.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import '../../../scripts/lib/han-river.mjs';
 
@@ -78,6 +79,7 @@ export async function localAsset(url) {
 }
 
 export async function openMap() {
+  setHanRiverData(JSON.parse(data('data/han-river.json')));
   const previous = globalThis.fetch;
   globalThis.fetch = localAsset;
   const restore = () => { globalThis.fetch = previous; };
@@ -127,10 +129,30 @@ export async function openMap() {
       }
       const regional=near && !entry ? await kr.crossings(x,z) : null;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        hd, nbBufs, xw:near ? crossingMarks(x,z,regional) : undefined,
+        hd, nbBufs, xw:near ? crossingMarks(x,z,regional) : undefined, caps:kr.roofCaps?.get(raw),
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
-    return { mesh, ground, cell, prepare, restore, korea:kr, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
+    // The worker starts from the raw DEM. Replay the source bank pass on
+    // its corrected tile before publishing either street or district trees.
+    let bank;
+    function hasTile(x,z) {
+      const tx=Math.floor(x/TERRAIN_TILE_SIZE),tz=Math.floor(z/TERRAIN_TILE_SIZE);
+      if (!local.has(tx+','+tz)) return false;
+      if (!bank || bank.tx!==tx || bank.tz!==tz) bank=decodeSurfaceTile(ground(tx,tz));
+      return true;
+    }
+    function height(x,z) {
+      return sampleTri(bank.heights,bank.n,bank.n,bank.x0,bank.z0,bank.cell,x,z,bank.cover);
+    }
+    function cover(x,z) {
+      const i=Math.round((x-bank.x0)/bank.cell),j=Math.round((z-bank.z0)/bank.cell);
+      return bank.cover[j*bank.n+i];
+    }
+    function clearTrees(chunk) {
+      kr.north?.clearTrees?.(chunk);
+      settleBankTrees(chunk,hasTile,height,cover);
+    }
+    return { mesh, ground, cell, prepare, restore, korea:kr, clearTrees };
   } catch (e) {
     restore();
     throw e;

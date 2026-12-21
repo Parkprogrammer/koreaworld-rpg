@@ -30,11 +30,15 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ### One simulation, independent clients
 
+For a change spanning several systems, record a local baseline with `npm run pc:source:check -- --trace` before editing. After editing, `npm run pc:impact` follows new and removed imports back to affected adapters and suggests playbacks. Replay the changed action, including computed loads. These reports never replace CI, native testing or visual review. Apply higher fidelity to the original game objects and retain a working base when optional data is missing.
+
 Start in the existing web source and read [PC layers](docs/PC-LAYERS.md#english). Use `npm run pc:dev -- --web` and `npm run pc:dev` from one checkout. Trace the feature with `npm run pc:coverage` and exercise it in `npm run pc:source:check`. When extending the game, include the real action in a replay. A module response alone does not prove native feature parity. Keep model inference, close-up rigs, editor code and desktop budgets out of production web imports. Verify base and optional tiers, actor changes and old slots. Record which hardware and engine actually ran.
 
 One game, interchangeable renderers. Own each feature, interaction, menu action, AI decision, physics and economy rule, save and source asset once. Device input, visual and audio presentation can be engine-specific. [Run the same source](docs/PC-WORLD.md#development) with `npm run pc:dev -- --web` and `npm run pc:dev`. Higher tiers preserve asset identity and gameplay. Keep unported actions accessible in the original window and document gaps. Never add PC modules or payloads to the deployed browser client.
 
 For paired local builds use `npm run pc:sync`. Check existing inputs without writing with `npm run pc:sync -- --check`. Fix changes in the original rule or asset and run the command again. Never patch an exported copy. A build receipt covers local files only. It cannot certify engine rendering or synchronize player saves.
+
+For storage changes run `npm run pc:coverage -- --check-storage` and inspect `storage` in the report. Classify any new keys, verify a handoff with the original reader and compare rewards on a second open. Keep credentials, device preferences and private research data local. A computed name may need separate inspection.
 
 For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
@@ -149,6 +153,10 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 예외는 플레이어의 힘에만 해당하고, 그 힘이 닿는 세상에는 해당하지 않습니다. 그 아래의 시민, 교통, 경제, 인구, 공공 서비스는 실제 데이터를 따르고, 권능이 보여 주는 것(예: 만약에 결과)도 실제 입력에 기반한 모형 추정입니다.
 
 ### 하나의 시뮬레이션, 독립적인 클라이언트
+
+저장 변경에는 `npm run pc:coverage -- --check-storage`와 보고서의 `storage` 항목을 확인합니다. 새 항목의 소유자와 형식을 정하고, 원본 코드로 다시 읽어 재접속 보상도 대조합니다. 인증 정보와 기기 설정, 연구용 개인 기록은 옮기지 않습니다. 계산해서 만드는 이름은 따로 확인할 수 있습니다.
+
+여러 기능에 걸친 변경은 수정 전 `npm run pc:source:check -- --trace`로 로컬 기준을 남깁니다. 수정 후 `npm run pc:impact`로 새로 생기거나 사라진 참조를 따라 영향을 받는 PC 경로와 추천 재생 항목을 확인합니다. 동적으로 읽는 경로를 포함해 바뀐 행동을 재생합니다. CI, 기기 검사와 화면 검토도 별도로 진행합니다. 정밀 묘사는 원본 개체에 추가하고 선택 파일이 없어도 기본형으로 플레이할 수 있게 합니다.
 
 먼저 기존 웹 원본과 [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 확인합니다. 같은 작업 폴더에서 `npm run pc:dev -- --web`과 `npm run pc:dev`를 사용합니다. `npm run pc:coverage`로 경로를 찾고 `npm run pc:source:check`로 실행합니다. 기능을 늘리면 해당 행동을 실제로 재생합니다. 모듈 로드 수만으로 네이티브 구현 범위를 판단하지 않습니다. 추론, 근접 리그, 편집기와 PC용 처리량 설정은 웹 배포에서 제외합니다. 기본과 상세 단계, 시민 전환과 예전 저장을 검증하고 실제로 구동한 기기와 엔진을 기록합니다.
 

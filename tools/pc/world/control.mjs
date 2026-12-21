@@ -3,10 +3,12 @@
 import { randomInt } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { encodeFrame, inputState, publish } from './protocol.mjs';
+import { frameWriter } from './layers.mjs';
+import { inputState, publish } from './protocol.mjs';
 
 export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) {
   let serial=0, last, fraction=0, heartbeat=-Infinity;
+  const layers=frameWriter(folder,session);
   const output=join(folder,'Latest.kwf'), input=join(folder,'Keys.kwi');
   const receive=inputState(session,(key,down)=>{
     if (!down) { play.keys.delete(key); return; }
@@ -19,7 +21,7 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
   let sent=-Infinity;
   const write=frame=>{
     play.outfits?.apply(frame);
-    publish(output,encodeFrame(frame,session,++serial));
+    publish(output,layers.write(frame,++serial));
     sent=last;
     return frame;
   };
@@ -59,5 +61,5 @@ export function control(play, folder, vehicle, session=randomInt(1,0xffffffff)) 
     heartbeat=-Infinity;
     return receive(null,Infinity,false);
   }
-  return {session,tick,get connected(){return last-heartbeat<500;},release};
+  return {session,tick,layers,get connected(){return last-heartbeat<500;},release};
 }

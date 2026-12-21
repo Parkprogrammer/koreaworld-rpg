@@ -17,7 +17,7 @@ export function worldFrame(g = globalThis.__game) {
   // IDs persist only during this session. Keep vehicles and pedestrians
   // stable when arrays reorder without serialising a name or account ID.
   const state = globalThis.__koopLocalActors ??= { ids: new WeakMap(), next: 1 };
-  const actors = [], seen = new Set();
+  const actors = [], gait = [], faces = [], seen = new Set();
   function actor(ref, type, model, x, y, z, yaw, speed, scale = 1, pitch=0,roll=0,spin=0,steer=0,signal=0) {
     // A citizen can belong to both live collections during a handoff.
     // Identity, never appearance or coordinates, determines this overlap.
@@ -26,6 +26,7 @@ export function worldFrame(g = globalThis.__game) {
     if (!state.ids.has(ref)) state.ids.set(ref, state.next++);
     actors.push([state.ids.get(ref),type,symbol(model),...point(x,y,z),yaw,optional(speed),optional(scale),
       pitch,roll,spin,steer,signal]);
+    return actors.length;
   }
   for (const a of g.traffic?.agents ?? []) {
     if (!a?.active || !a.motion) continue;
@@ -49,21 +50,57 @@ export function worldFrame(g = globalThis.__game) {
       (optional(a.wp) ?? 0)*Math.PI*2,optional(a.sa) ?? 0,signal & 31);
   }
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
+  const inside=!!(g.home?.active || g.interact?.inside);
+  body?.street?.begin();
+  const street=st.mode==='walk' && !inside ? body?.street : null,candidates=[];
   for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
     if (!a || a.ab || (person?.uuid && a.npc?.uuid===person.uuid)) continue;
-    // Same 48-row bone layout as npc/gait.js. Only a render model and a
-    // pose index leave this page. The simulation owns speed and gait.
+    // Keep the ordinary 48-row model key as the fallback. The optional
+    // layer reads the same phase and transition, never a citizen record.
     const mode = a.gaitMode ?? 0, phase = (mode > 0 ? a.p : a.idlePhase) || 0;
     const row = (mode === 2 ? 32 : mode === 1 ? 0 : 16-mode*4) +
       Math.floor((phase - Math.floor(phase))*(mode > 0 ? 16 : 4));
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
-    actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
+    const k=actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
+    if (k && row>=0 && row<48 && Number.isFinite(phase)) {
+      street?.consider(a,k-1,camera.position,candidates);
+      const p=(phase-Math.floor(phase))*(mode>0?16:4);
+      gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
+      // Decode the actual instanced attributes. Use the original, smooth
+      // head angle before quantisation. The pose is local to this frame.
+      const [stance,mood,time,weather]=g.npc.visualPose?.(a)??[];
+      const q=Number.isFinite(stance)?(stance-Math.round(stance))/.38:0;
+      const f=Number.isFinite(mood)?mood-Math.round(mood):0;
+      const smile=f<.19?f/.19:-(f-.19)/.19;
+      const bounded=(v,min,max)=>Math.max(min,Math.min(max,optional(v)??0));
+      const [skin,hair,legs]=Array.isArray(a.lk)||ArrayBuffer.isView(a.lk)?a.lk:[];
+      const dressed=[skin,hair,legs,a.c].every(c=>Number.isInteger(c)&&Math.abs(c)<=0xffffff) && a.c>=0;
+      faces.push([k-1,bounded(a.hdY,-1.2,1.2),bounded(q,0,1),bounded(smile,-1,1),
+        bounded(time??g.worldFrames/60%10000,0,10000),bounded(a.wf??1,.5,1.5),
+        dressed?skin:0,dressed?hair:0,dressed?a.c:0,dressed?legs:0,weather??0]);
+    }
   }
   const sun = g.env?.sun, moon = sun?.moon, weather = g.weather;
   // A night preset keeps the astronomical sun under the moon record.
   // The clock can advance even when the sky direction is below its redraw threshold.
   const clockHour = optional(g.clockH?.()) ?? optional(sun?.h);
   const wind = weather?.getWindVector?.(pos.x,pos.y,pos.z,{});
+  // The live weather group already applies precipitation rates, local
+  // visibility and night exposure. Read the rate, never the particle arrays.
+  let atmosphere;
+  if (weather?.root) {
+    const snow=weather.mode==='snow', rain=weather.mode==='rain';
+    const emitter=(snow || rain) && weather.root.visible!==false &&
+      weather.root.children?.find(m=>m.visible && (snow ? m.isPoints : m.isLineSegments));
+    const draw=emitter?.geometry?.drawRange, capacity=emitter?.geometry?.attributes?.position?.count;
+    const field=emitter ? weather.getWindVector?.(pos.x,pos.y+(snow?15:20),pos.z,{}) : null;
+    atmosphere={
+      density:capacity>0 && draw?.start===0 && Number.isFinite(draw.count) ? draw.count/capacity : 0,
+      opacity:emitter?.material?.opacity??0, north:-field?.z||0, east:field?.x||0,
+      film:weather.wetCover, falling:weather.snow, frost:weather.frost, flash:weather.flash,
+      dust:weather.dust, yellow:weather.dustY ? 1 : 0
+    };
+  }
   const eye = camera.position, q = camera.quaternion;
   const yaw = st.mode === 'drive' ? st.car.yaw : st.yaw;
   // Sample one unsteered tread point in the dynamic mesh. Avoid integrating
@@ -101,8 +138,10 @@ export function worldFrame(g = globalThis.__game) {
   if (!finite(eye.x,eye.y,eye.z,q.x,q.y,q.z,q.w,yaw,camera.fov)) return null;
   return {
     schema: 1, world: 'seoulworld-rpg', frame: g.worldFrames,
+    wardrobe: body?.version?.(),
     // Boolean only. No form contents or DOM metadata ever leave the game.
-    controlsBlocked: !!(globalThis.document?.activeElement?.matches('input,textarea,select,[contenteditable]') ||
+    controlsBlocked: !!(g.modalOpen || g.ui?.isOpen || g.map?.bigOpen ||
+      globalThis.document?.activeElement?.matches('input,textarea,select,[contenteditable]') ||
       globalThis.document?.body?.classList.contains('ui-modal')),
     axes: ['east','up','south'], units: 'm', tile,
     lat: origin.lat - pos.z/origin.kz, lon: origin.lon + pos.x/origin.kx,
@@ -114,16 +153,19 @@ export function worldFrame(g = globalThis.__game) {
       pitch: st.mode === 'drive' ? optional(st.car.pitch) : lean,
       thrust,
       roll: st.mode === 'drive' ? optional(st.car.roll) : 0,
-      inside: !!(g.home?.active || g.interact?.inside),
+      inside,
       vehicle: st.mode === 'drive' ? symbol(st.car.id) : null },
     camera: { position: point(eye.x,eye.y,eye.z), quaternion: [q.x,q.y,q.z,q.w],
       verticalFov: camera.fov, aspect: camera.aspect },
-    sky: { hour: clockHour, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
+    sky: { hour: clockHour, weekday: Number.isInteger(g.weekday)?g.weekday:undefined, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
+      // Capture the actual facade uniform, including presets and partial
+      // loads. Its update cadence can differ from the game clock.
+      windowRates: g.streamer?.windowRates,
       night: g.env?.tod === 'night', moonAltitude: optional(moon?.alt),
       moonAzimuth: optional(moon?.az), moonFraction: optional(moon?.frac),
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
-    actors,
+    actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
   };
 }

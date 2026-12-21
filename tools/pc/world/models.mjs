@@ -103,7 +103,7 @@ export async function cars(add, detail) {
   }
 }
 
-async function citizens(add) {
+export async function* citizenRigs() {
   const manifest = json('models/citizens/manifest.json'), bones = manifest.boneAnimation;
   const poses = read(bones.file);
   if (digest(poses) !== bones.sha256 || bones.framesPerArchetype !== 48 ||
@@ -115,6 +115,12 @@ async function citizens(add) {
     if (digest(glb) !== body.sha256) throw Error('Citizen mesh changed ' + body.id);
     const root = (await io.readBinary(glb)).getRoot();
     const node = root.listNodes()[0], prim = node.getMesh().listPrimitives()[0];
+    yield {manifest,body,bones,poses,index,node,prim};
+  }
+}
+
+export async function citizens(add) {
+  for await (const {manifest,body,bones,poses,index,node,prim} of citizenRigs()) {
     const xyz = prim.getAttribute('POSITION').getArray(), normals = prim.getAttribute('NORMAL').getArray();
     const rest = xyz.slice(), normal = normals.slice(), uv = prim.getAttribute('TEXCOORD_0').getArray();
     // UV0 is a pair of joint numbers and a weight. Do not let a prop

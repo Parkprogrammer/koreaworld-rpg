@@ -1,6 +1,8 @@
+import { withScenery } from './scenery.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 import { dresser } from './dresser.mjs';
+import { enableCloseups,closeups } from './nearby.mjs';
 import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
@@ -19,7 +21,8 @@ import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
 import { validTile } from './terrain.mjs';
-import { encodeFrame, inputState, publish } from './protocol.mjs';
+import { frameWriter } from './layers.mjs';
+import { inputState, publish } from './protocol.mjs';
 
 // Nearest first. A jump discards any queued work for the old destination.
 // Cache completed map tiles only for the lifetime of this private session.
@@ -79,22 +82,40 @@ export async function installBody() {
     fetch(new URL('models/citizens/manifest.json',base)).then(r=>r.json())
   ]);
   const heights=Object.fromEntries(pack.archetypes.map(a=>[a.id,a.heightM]));
-  window.__game.residentBody={look,heights};
+  const g=window.__game;
+  // The frame carries only a local sequence. A separate read can fetch the
+  // look and its owner if both still belong to the same game frame.
+  let current,owner,generation,revision=0;
+  function version() {
+    const who=g.npc?.life?.n?.uuid??'me',avatar=g.avatar;
+    const worn=avatar && avatar.ready!==false ? avatar.wornGeneration??-1 : 0;
+    if (who!==owner || current!==avatar || generation!==worn) {
+      current=avatar;owner=who;generation=worn;revision++;
+    }
+    return revision;
+  }
+  g.residentBody={look,heights,version,read(stamp) {
+    if (stamp!==version()) return null;
+    return {owner,base:generation?current.profile:null,legacy:generation===-1};
+  }};
 }
 
 export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
+  const layers=frameWriter(folder,session);
   const minds=mindChannel(budget,page,model);
   const outfits=budget && dresser(folder,session,budget.name);
+  let residents,tried=false;
   const edits=facialEdits(records);
-  let inspectAt=0;
+  let inspectAt=0,inspected=-1,published=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
   const receive = inputState(session, async (code,down) => {
     // Dispatch only to the game's event target. Never control the OS or
     // browser shortcuts, type into forms, or inject commands into other sites.
     await page.evaluate(([code,down]) => {
       const g = window.__game;
-      if (!g || down && (document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
+      if (!g || down && (g.modalOpen || g.ui?.isOpen || g.map?.bigOpen ||
+          document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal'))) return;
       window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code,
         key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace('Left',''),
@@ -102,8 +123,8 @@ export function connect(page, folder, queue, budget, records,model) {
     }, [code,down]);
   }, async (dx,dy) => {
     await page.evaluate(([x,y]) => {
-      const canvas = window.__game?.renderer.domElement;
-      if (!canvas || document.pointerLockElement ||
+      const g=window.__game,canvas=g?.renderer.domElement;
+      if (!canvas || g.modalOpen || g.ui?.isOpen || g.map?.bigOpen || document.pointerLockElement ||
           document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal')) return;
       // Exercise the same camera drag, sensitivity and invert-Y settings.
@@ -128,8 +149,19 @@ export function connect(page, folder, queue, budget, records,model) {
       frame = await page.evaluate(worldFrame);
       installed = true;
     }
+    if (installed && !tried && layers.canFit) {
+      tried=true;
+      const setup=closeups(folder,session,budget?.name);
+      if (setup && await page.evaluate(enableCloseups).catch(()=>false)) residents=setup;
+    }
+    const nearby=frame && residents && await residents.advance(frame,performance.now(),
+      token=>page.evaluate(t=>window.__game.residentBody.street.read(t),token),!outfits.busy);
     const entering = !!frame?.player.inside;
-    const newSample = force || frame && (frame.frame !== past || entering !== !!indoor);
+    // A body or wardrobe change can finish while the world clock is paused.
+    const walking=outfits && frame?.player.mode==='walk';
+    const changed=walking && frame.wardrobe!==inspected;
+    const finished=walking && published!==outfits.ready;
+    const newSample = force || frame && (changed || finished || nearby || frame.frame !== past || entering !== !!indoor);
     let ready = !!frame;
     if (newSample && entering) {
       const data = await page.evaluate(readRoom,[...frame.tile,indoor]);
@@ -154,17 +186,17 @@ export function connect(page, folder, queue, budget, records,model) {
     minds?.advance();
     past = frame.frame;
     if (outfits && frame.player.mode==='walk') {
-      if (force || performance.now()>=inspectAt) {
-        inspectAt=performance.now()+250;
-        const fitted=await page.evaluate(()=>{
-          const g=globalThis.__game;
-          return {base:g.avatar?.profile,owner:g.npc?.life?.n?.uuid??'me'};
-        });
-        outfits.follow(fitted.base,edits[fitted.owner]);
+      if (changed || force || performance.now()>=inspectAt) {
+        const fitted=await page.evaluate(stamp=>window.__game.residentBody.read(stamp),frame.wardrobe);
+        inspected=fitted?frame.wardrobe:-1;
+        // Earlier packs cannot notify us when the same person gets dressed.
+        inspectAt=fitted?.legacy?performance.now()+250:Infinity;
+        outfits.follow(fitted?.base??null,fitted?.base?edits[fitted.owner]:undefined);
       }
       outfits.apply(frame);
+      published=frame.player.outfit??0;
     } else inspectAt=0;
-    publish(output, encodeFrame(frame,session,++serial));
+    publish(output, layers.write(frame,++serial));
     const work = !frame.player.inside && queue.update(frame);
     if (work && work !== pending) {
       pending = work;
@@ -172,9 +204,9 @@ export function connect(page, folder, queue, budget, records,model) {
     }
     return frame;
   }
-  return { tick, session, outfits, minds, release: async () => {
+  return { tick, session, layers, outfits, minds, get residents(){return residents;}, release: async () => {
     try { await receive(null,Infinity); }
-    finally { await Promise.all([outfits?.close(),minds?.close()]); }
+    finally { await Promise.all([outfits?.close(),minds?.close(),residents?.close()]); }
   }};
 }
 
@@ -196,7 +228,7 @@ export async function run(args=process.argv.slice(2)) {
   const regions = join(folder,'Regions');
   mkdirSync(regions);
   let browser, native, stream, done = false, fault,session;
-  const queue = regionQueue(regions,buildRegion,Number(radius));
+  const queue = withScenery(regionQueue(regions,buildRegion,Number(radius)),folder,target && budget);
   function stop() { done = true; }
   process.once('SIGINT',stop);
   process.once('SIGTERM',stop);
@@ -217,6 +249,7 @@ export async function run(args=process.argv.slice(2)) {
     console.log('게임을 시작하세요. / Start the game in the local window.');
     if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
     if (target) {
+      if (budget.level>0) await stream.layers.prepare();
       native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });
       native.once('exit',(code,signal) => {
