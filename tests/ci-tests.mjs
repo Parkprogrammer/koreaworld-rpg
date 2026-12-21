@@ -108,6 +108,9 @@ for (const [file, expected] of [
   assert.deepEqual(derived.filter(name => picked.has(name + '.mjs')), expected, file);
 }
 assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
+for (const file of ['scripts/build-bank-heights.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js']) {
+  assert.ok(names([file]).includes('road-banks.mjs'), file);
+}
 for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
 }
