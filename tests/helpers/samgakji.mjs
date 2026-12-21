@@ -46,6 +46,7 @@ export function checkSamgakji(layers) {
 }
 
 export function checkStationEdges(p,roadAt) {
+  // The incoming half also replaces both procedural divider estimates.
   for(const s of [-11,-6.7])for(const t of [25.5,26.3,29,70]) {
     const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
     const hit=roadAt(x,z);
