@@ -14,6 +14,7 @@ const gs={
   tile:'10_14', index:166, previous:166.9, flags:48,
   key:'5dc67caeae65efae2a9050f772b74217fad3f0aac7a98fc6339a4e28a7dd572c',
   x:5260.9,z:7140.6,ry:Math.acos(.9365),h:177.1,r:96,
+  floors:38,landing:[-24.7,10.35],
   porch:[5184.1,7183.3,15.8],lobby:167,
 };
 const db={
@@ -21,6 +22,7 @@ const db={
   tile:'13_13',index:244,previous:122.5,flags:12,
   key:'21568333571150847c43f7a323caaa06860c71987ecf88cadafc4b6cbd1a3433',
   x:6771.4,z:6731.3,ry:Math.acos(.932),h:158.3,r:44,
+  floors:35,landing:[-2.1,-.6],
   porch:[6767.2,6718.9,10.3],lobby:244,
 };
 export const sites=[gs,db];
@@ -120,6 +122,8 @@ export function installTower(site,asset,coll,far) {
   // The near group rotates around its anchor. Far shapes are assembled in
   // world axes so each centre needs the same rotation as the cladding.
   const c=Math.cos(ry),s=Math.sin(ry);
+  const [u,v]=site.landing;
+  const roofLift={floors:site.floors,x:fixed(x+c*u+s*v),z:fixed(z+c*v-s*u)};
   const shapes=far.map(([l,r,a,b,y,Y,color])=>{
     const u=(l+r)/2,v=(a+b)/2;
     return ['b',fixed(c*u+s*v),y,fixed(c*v-s*u),fixed(r-l),fixed(Y-y),fixed(b-a),ry,color];
@@ -129,6 +133,6 @@ export function installTower(site,asset,coll,far) {
   const walls=site===gs?[-14,-14,0,9,9,9,...shapes.slice(6).map(()=>-14)]:[-14,-8,-8,-8,0];
   installRetail({x,z,dem,fitHeight,origin:manifest.origin},{
     id,name,gu:'강남구',h,r,ry,near:1250,pre:330,ev:750,
-    emissiveNight:1.05,walkableRoof:true,coll,
+    emissiveNight:1.05,walkableRoof:true,coll,roofLift,
   },asset,shapes,english,walls);
 }

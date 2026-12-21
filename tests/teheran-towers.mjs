@@ -9,6 +9,10 @@ import { decodeChunk, decodeTerrainOverview, decodeTerrainTile, ROOF_PALETTE } f
 import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { clearDoors } from './helpers/clear-doors.mjs';
+import { roofStop } from '../public/interact/city-interact.js';
+
+assert.deepEqual(roofStop({roofAt:()=>41}, 0, 0, 10), {top:41,n:10});
+assert.equal(roofStop({roofAt:()=>25}, 0, 0, 10), undefined);
 
 const read = path => readFileSync('public/' + path);
 const { origin, namedBuildings, roofParts } = JSON.parse(read('chunks/manifest.json'));
@@ -132,6 +136,12 @@ try {
     assert.ok(actor.clone().sub(pane).dot(dir) < 0);
     const canopy = gs ? 3.15 : 4.166;
     close(coll.roofAt(outside.x,outside.z,Infinity),e.y+canopy);
+    const stop = roofStop(coll,outside.x,outside.z,outside.y);
+    assert.equal(stop.n, gs ? 38 : 35);
+    close(stop.top, e.y+height);
+    close(stop.x, p.x);
+    close(stop.z, p.z);
+    assert.ok(Math.hypot(stop.x-actor.x,stop.z-actor.z)<70, 'return lift in range');
     close(ray(outside.clone().setY(e.y+10),new Vector3(0,-1,0)).point.y,e.y+canopy,.08);
     assert.ok(!coll.push(outside,.35,outside.y));
   }
