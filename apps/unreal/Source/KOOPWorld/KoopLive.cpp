@@ -6,7 +6,11 @@
 #include "KoopDress.h"
 #include "KoopCrowdLayer.h"
 #include "KoopWeatherLayer.h"
+#include "KoopTransportLayer.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "KoopTrees.h"
+#include "KoopRoad.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -62,7 +66,8 @@ struct FPartMotion
     bool bTail = false;
     bool bShoulder = false;
     bool bJet = false;
-    TWeakObjectPtr<UMaterialInstanceDynamic> Light;
+    TWeakObjectPtr<UMaterialInstanceDynamic> Light,ServiceLight;
+    KoopLive::Position Lens{};
     FTransform Local(float Steer, float Spin) const
     {
         const auto R = KoopLive::Wheel(bSteer ? Steer : 0.,bSpin ? Spin : 0.);
@@ -166,7 +171,16 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key,int32 Layer=0)
         Section.ProcIndexBuffer.SetNumUninitialized(Mesh.Indices);
         for (uint32 I = 0; I < Mesh.Vertices; ++I)
         {
-            BuildVertex(Section,I,Mesh.At(I));
+            const auto Source=Mesh.At(I);
+            BuildVertex(Section,I,Source);
+            if (Type==KoopLive::Surface::Road)
+            {
+                FProcMeshVertex& V=Section.ProcVertexBuffer[I];
+                const KoopRoad::Survey Lane(Source);
+                V.Color = FLinearColor(Lane.R,Lane.G,Lane.B,1.f).ToFColor(false);
+                V.UV2 = FVector2D(Lane.LineX,Lane.LineY);
+                V.UV3 = FVector2D(Lane.MarkX,Lane.MarkY);
+            }
         }
         for (uint32 I = 0; I < Mesh.Indices; ++I) Section.ProcIndexBuffer[I] = Mesh.Index(I);
     });
@@ -266,6 +280,76 @@ struct FKoopLiveView
     FIntPoint Centre = FIntPoint::ZeroValue;
     TMap<FIntPoint,FLoadedRegion> Loaded;
     TMap<FString,FJsonLink> Catalog;
+    TMap<FString,FString> TransportArt;
+    struct FServicePaint
+    {
+        uint32 Kind=0;
+        FSoftObjectPath Path;
+        TSharedPtr<FStreamableHandle> Load;
+        TWeakObjectPtr<UMaterialInstanceDynamic> Dynamic;
+        FVector Last=FVector(-1,-1,-1);
+    };
+    TMap<uint32,FServicePaint> VehiclePaint;
+    void ReadPaint(const FJsonLink& Manifest)
+    {
+        auto& Rail=VehiclePaint.Add(1u);
+        Rail.Kind=1;
+        const FString Car=TEXT("M_V4_rail_Front")+KoopSurfaces::Suffix();
+        Rail.Path=FSoftObjectPath(TEXT("/Game/KOOP/Generated/V4/")+Car+TEXT(".")+Car);
+        const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;
+        if (!Manifest->TryGetArrayField(TEXT("liveries"),Rows) || !Rows || Rows->Num()>64) return;
+        for (const auto& Value:*Rows)
+        {
+            const auto Part=Value->AsObject();
+            if (!Part) continue;
+            const int32 Id=Part->GetIntegerField(TEXT("id"));
+            const int32 Kind=Part->GetIntegerField(TEXT("kind"));
+            const FString Key=Part->GetStringField(TEXT("surfaceKey"));
+            if (Id<1 || Kind<2 || Kind>4 || Key.Len()!=24 || VehiclePaint.Contains(Id)) continue;
+            bool bValid=true;
+            for (const TCHAR C:Key) if (!FChar::IsHexDigit(C)) bValid=false;
+            if (!bValid) continue;
+            const FString Name=TEXT("M_V4_prop_Front_P")+Key;
+            auto& Item=VehiclePaint.Add(Id);
+            Item.Kind=Kind;
+            Item.Path=FSoftObjectPath(TEXT("/Game/KOOP/Generated/V4/")+Name+TEXT(".")+Name);
+        }
+    }
+    UMaterialInterface* PaintVehicle(AKoopController* Owner,const KoopTransport::Paint& Info,uint32 Kind)
+    {
+        auto* Style=VehiclePaint.Find(Info.Id);
+        if (!Style || Style->Kind!=Kind) return nullptr;
+        if (!Style->Load)
+            Style->Load=UAssetManager::GetStreamableManager().RequestAsyncLoad(Style->Path);
+        if (!Style->Load || !Style->Load->HasLoadCompleted()) return nullptr;
+        if (!Style->Dynamic.IsValid())
+        {
+            auto* Parent=Cast<UMaterialInterface>(Style->Load->GetLoadedAsset());
+            if (!Parent) return nullptr;
+            auto* Dynamic=UMaterialInstanceDynamic::Create(Parent,Owner);
+            if (!Dynamic) return nullptr;
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceRoughness"),Kind==1 ? .55f : .42f);
+            Dynamic->SetScalarParameterValue(TEXT("SurfaceMetal"),Kind==1 ? .15f : .12f);
+            // The original lamp already includes today's sun and time.
+            Dynamic->SetScalarParameterValue(TEXT("Night"),1.f);
+            Style->Dynamic=Dynamic;
+            Style->Last=FVector(-1,-1,-1);
+        }
+        const FVector Glow(Info.Glow.X,Info.Glow.Y,Info.Glow.Z);
+        if (Glow!=Style->Last)
+        {
+            if (Kind==1) Style->Dynamic->SetScalarParameterValue(TEXT("Night"),Info.Glow.X);
+            else
+            {
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensR"),Info.Glow.X);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensG"),Info.Glow.Y);
+                Style->Dynamic->SetScalarParameterValue(TEXT("LensB"),Info.Glow.Z);
+            }
+            Style->Last=Glow;
+        }
+        return Style->Dynamic.Get();
+    }
+    TSet<FString> UnavailableArt;
     TMap<FString,TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>> Actors;
     TMap<FString,TArray<FPartMotion>> Motions;
     TMap<int32,TWeakObjectPtr<UMaterialInstanceDynamic>> Materials;
@@ -276,6 +360,7 @@ struct FKoopLiveView
     TArray<TWeakObjectPtr<USpotLightComponent>> CarPool;
     double StreetAt = 0;
     TWeakObjectPtr<UProceduralMeshComponent> Room;
+    KoopTransport::FView Transport;
     TFuture<FIncoming> Furniture;
     uint32 RoomSerial = 0;
     float Night = 0, Wet = 0, Snow = 0, RainRate = 0;
@@ -322,6 +407,9 @@ struct FKoopLiveView
     {
         Outfit.Clear();
         Crowd.Clear();
+        Transport.Clear();
+        VehiclePaint.Empty();
+        UnavailableArt.Empty();
         Shower.Clear();
         ClearRoom();
         for (auto& Spot : StreetPool) if (Spot.IsValid()) Spot->DestroyComponent();
@@ -687,7 +775,7 @@ using FInstanceList = TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>>;
 // Resolve model IDs through the local editor bake only. No path originates
 // in a frame or placement. Reject an incomplete tier as a single unit.
 FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJsonLink& Group,
-                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr)
+                          const FVector& Offset, TArray<FPartMotion>* Moving = nullptr, bool bOnlyArt=false)
 {
     FInstanceList Result;
     if (!Group) return Result;
@@ -695,6 +783,7 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
     {
         const auto Variant = Value->AsObject();
         if (View.bBaseOnly && Variant->GetStringField(TEXT("tier")) != TEXT("base")) continue;
+        if (bOnlyArt && Variant->GetStringField(TEXT("tier"))==TEXT("base")) continue;
         TArray<UStaticMesh*> Meshes;
         if (Variant->HasField(TEXT("package")))
         {
@@ -774,7 +863,13 @@ FInstanceList LiveBatches(AKoopController* Owner, FKoopLiveView& View, const FJs
                     Mat->SetScalarParameterValue(TEXT("LensB"),Glow.Z);
                     const bool bSelfLit = Part->HasField(TEXT("powered")) && Part->GetBoolField(TEXT("powered"));
                     Mat->SetScalarParameterValue(TEXT("Night"),bSelfLit ? 1.f : View.Night);
-                    if (!bSelfLit) View.Lamps.Emplace(Mat);
+                    if (!bSelfLit && bOnlyArt)
+                    {
+                        Motion.ServiceLight=Mat;
+                        Motion.Lens={float(Glow.X),float(Glow.Y),float(Glow.Z)};
+                        Mat->SetScalarParameterValue(TEXT("Night"),1.f);
+                    }
+                    else if (!bSelfLit) View.Lamps.Emplace(Mat);
                 }
                 Batch->SetMaterial(0,Mat);
             }
@@ -941,6 +1036,33 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLayers::Frame& Lay
     }
     for (; Active < CarPool.Num(); ++Active)
         if (CarPool[Active].IsValid()) CarPool[Active]->SetVisibility(false);
+    TMap<FString,KoopTransport::Paint> ServicePaint;
+    if (!bBaseOnly && !bInside && Layers.Transport.Count)
+    {
+        Transport.Update(Owner,Folder,Layers.Transport,Surface(Owner,KoopLive::Surface::Model),
+            [&](const KoopTransport::Paint& Info,uint32 Kind) { return PaintVehicle(Owner,Info,Kind); },
+            KoopLiveInternal::BuildVertex,[&](const FString& Key,const FTransform& Pose,const KoopTransport::Paint& Paint)
+            {
+                const FString* ID=TransportArt.Find(Key);
+                if (!ID || UnavailableArt.Contains(*ID)) return false;
+                auto& Batches=Actors.FindOrAdd(*ID);
+                if (Batches.IsEmpty())
+                {
+                    auto& Parts=Motions.FindOrAdd(*ID);
+                    Parts.Reset();
+                    Batches=LiveBatches(Owner,*this,Catalog.FindRef(*ID),FVector::ZeroVector,&Parts,true);
+                    if (Batches.IsEmpty()) { UnavailableArt.Add(*ID); return false; }
+                }
+                if (const auto* Found=ServicePaint.Find(*ID))
+                {
+                    if (!Found->SameLight(Paint)) return false;
+                }
+                else ServicePaint.Add(*ID,Paint);
+                Poses.FindOrAdd(*ID).Add(Pose);
+                return true;
+            });
+    }
+    else Transport.Clear();
     for (auto& Pair : Actors) if (!Poses.Contains(Pair.Key))
         for (auto& B : Pair.Value) if (B.IsValid() && B->GetInstanceCount()) B->ClearInstances();
     for (auto& Pair : Poses)
@@ -952,6 +1074,7 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLayers::Frame& Lay
             Parts.Reset();
             Batches = LiveBatches(Owner,*this,Catalog.FindRef(Pair.Key),FVector::ZeroVector,&Parts);
         }
+        const auto* Paint = ServicePaint.Find(Pair.Key);
         const auto* Angles = Wheels.Find(Pair.Key);
         TArray<FTransform> Posed;
         for (int32 I=0; I<Batches.Num(); ++I)
@@ -976,6 +1099,13 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLayers::Frame& Lay
                     Posed.Add(M.Local(A.X,A.Y)*Pair.Value[J]);
                 }
                 Draw = &Posed;
+            }
+            if (Paint && M.ServiceLight.IsValid())
+            {
+                const auto Light=Paint->Illuminate(M.Lens,Night);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensR"),Light.X);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensG"),Light.Y);
+                M.ServiceLight->SetScalarParameterValue(TEXT("LensB"),Light.Z);
             }
             if (auto* Mat = M.Light.Get())
             {
@@ -1035,11 +1165,17 @@ bool AKoopController::LinkLocalGame()
             Live->Range.Detail<0 || Live->Range.Detail>5 ||
             Live->Range.Detail>Live->Range.Horizon) Live->Range.Detail=0;
     }
+    Live->ReadPaint(Document);
     for (const auto& V : Document->GetArrayField(TEXT("groups")))
     {
         const auto G = V->AsObject();
         if (G->GetStringField(TEXT("category")) != TEXT("map"))
             Live->Catalog.Add(G->GetStringField(TEXT("id")),G);
+        FString TransportKey;
+        if (G->TryGetStringField(TEXT("transport"),TransportKey) && TransportKey.Len()==40 &&
+            G->GetStringField(TEXT("id")).StartsWith(TEXT("transport/")) &&
+            G->GetArrayField(TEXT("variants")).Num()>1)
+            Live->TransportArt.Add(TransportKey,G->GetStringField(TEXT("id")));
         const FJsonLink* Rig = nullptr;
         FVector H,T;
         double Power;

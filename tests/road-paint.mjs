@@ -1,6 +1,7 @@
 // Exercise the asset compiler and the near mesh together. The shader's
 // longitudinal distance is 5 * uv.y, including any asphalt end overhang.
 import assert from 'node:assert/strict';
+import { checkSamgakji, samgakjiBox } from './helpers/samgakji.mjs';
 import fs from 'node:fs';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
@@ -1076,37 +1077,8 @@ for(const [tx,tz,x,z,probes] of [
   assert.deepEqual(STATIONS['-1,7'].keepClear.slice(1),ring);
   const [fallback]=stopBoxes(ch.roads,{...hd,city:[]});
   assert.ok(!fallback.zone && fallback.strip[4]<pairs[0].strip[4]);
-  for(const [i,[x,z]] of ring.entries()) {
-    const [a,b]=ring[(i+1)%4],d=Math.hypot(a-x,b-z);
-    for(const t of [.02,.15,.36,.65,.88,.98]) {
-      const p=layers(x+t*(a-x)-.1*(b-z)/d,z+t*(b-z)+.1*(a-x)/d);
-      assert.equal(p[0][0],6,'keep-clear edge '+[x,z,t]);
-      assert.equal(p.filter(([k])=>k===6).length,1);
-    }
-  }
-  for(let t=8;t<23;t+=2)for(let s=-12;s<=19;s+=2) {
-    const hit=layers(p[2]+.6*t+.8*s,p[3]-.8*t+.6*s);
-    assert.ok(!hit.some(([k])=>k===2),'no estimated crossing inside 524 '+[t,s]);
-  }
-  // Four B3 arrows on either side, including the outer lane
-  // south of the junction and the centre lane to its north.
-  for(const [x,z] of [[-492.53,3626.41],[-490.03,3628.22],[-487.31,3630.34],[-483.92,3632.69],
-    [-481.82,3590.8],[-484.21,3588.97],[-486.92,3586.99],[-479.1,3592.78]])
-    assert.ok(layers(x,z)[0]?.[0]>=10,'arrow belongs on asphalt at '+[x,z]);
-  for(const [x,z,a,b] of [[-495.1,3618.3,-479.4,3630.5],[-480.3,3597.3,-492.1,3588.5]]) {
-    const length=Math.hypot(a-x,b-z);
-    for(let d=.13;d<length;d+=.5) {
-      const hit=layers(x+(a-x)*d/length,z+(b-z)*d/length);
-      assert.deepEqual(hit[0],[3,62],'visible white stop bar at '+[x,d]);
-      assert.equal(hit.filter(([code])=>code===3).length,1,'one stop bar at '+[x,d]);
-      assert.ok(hit.some(([code])=>code>=10),'supported bar at '+[x,d]);
-    }
-  }
-  // Independent B2 cuts through 501, 504 and both boundaries of 505.
-  for(const [x,z,blue] of [[-474.04,3588.63,3],[-473.39,3589.12,3],[-476.74,3586.61,65],
-    [-470.82,3591.05,62],[-467.47,3593.56,62],[-443.32,3546.68,3],[-442.64,3547.19,3],
-    [-446.14,3544.56,65],[-440.11,3549.08,62],[-438.33,3550.42,62]])
-    assert.deepEqual(layers(x,z)[0],[3,blue],'measured paint at '+[x,z]);
+  assert.deepEqual(ring,samgakjiBox);
+  checkSamgakji(layers);
   // B3 524 and the municipal 014 box agree. No pedestrian graph
   // edge should terminate in the middle of either traffic stream.
   const phantom=({x,z})=>Math.hypot(x+484.81,z-3610.31)<.2 || Math.hypot(x+473.43,z-3609.75)<.2;
@@ -1127,11 +1099,7 @@ for(const [tx,tz,x,z,probes] of [
   const explicit=liveWalks(await build(-1,tz,{xw})).filter(phantom);
   assert.equal(explicit.length,1);
   assert.ok(Math.hypot(explicit[0].x+484.81,explicit[0].z-3610.31)<.02);
-  // 506 solids end at the stop, 503 dashed geometry begins farther
-  // upstream. Check the shader mask too, not only the overlay triangles.
-  for(const [x,z,code] of [[-483.92,3591.22,3],[-486.32,3589.42,3],[-477.43,3582.35,3],
-    [-479.82,3580.55,3],[-449.21,3538.51,4],[-446.78,3540.33,4]])
-    assert.deepEqual(layers(x,z)[0],[code,62],'surveyed north divider at '+[x,z]);
+  // The incoming half also replaces both procedural divider estimates.
   for(const s of [-11,-6.7])for(const t of [25.5,26.3,29,70]) {
     const x=p[2]+.6*t+.8*s,z=p[3]-.8*t+.6*s;
     const ray=new Raycaster(new Vector3(x,150,z),new Vector3(0,-1,0));

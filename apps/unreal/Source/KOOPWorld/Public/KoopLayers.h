@@ -1,6 +1,7 @@
 #pragma once
 
 #include "KoopFrame.h"
+#include "KoopTransport.h"
 
 // Local development only. A KXL1 envelope keeps an exact KWF4 as its first
 // payload. Each following block is optional, tagged and bounded. No paths,
@@ -12,10 +13,12 @@ using KoopLive::U32;
 
 // Advertise only features that can be consumed by this renderer. A new
 // feature does not require a protocol revision or an unrelated asset pack.
-enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u };
+enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
+    TransportData=32u, PaintData=64u };
 inline U32 Supported(bool HasRig,bool HasFaces=false)
 {
-    return LightSchedules | WeatherData | (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData : 0u) : 0u);
+    return LightSchedules | WeatherData | TransportData | PaintData |
+        (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
 struct Fitting
@@ -87,6 +90,7 @@ static_assert(sizeof(Air)==40,"Unexpected weather packing");
 struct Frame
 {
     KoopLive::Packet Base;
+    KoopTransport::Batch Transport;
     // Default matches the original constant evening estimate on KWF4.
     float Rates[4]={.36f,0.f,.36f,.36f};
     Air Atmosphere{};
@@ -130,6 +134,8 @@ struct Frame
         if (Length>Size-16 || !N || N>8 || Words[3] || !Result.Base.Open(Data+16,Length)) return false;
         std::size_t Cursor=16+Length;
         U32 Seen[8]{};
+        const Byte* PaintBytes=nullptr;
+        U32 PaintLength=0;
         for (U32 K=0;K<N;++K)
         {
             if (Size-Cursor<8) return false;
@@ -154,6 +160,15 @@ struct Frame
                 std::memcpy(&Result.Atmosphere,Data+Cursor,Bytes);
                 if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
                 Result.HasAir=true;
+            }
+            else if (!std::memcmp(Tag,"MOV1",4))
+            {
+                if (Result.Base.State.Inside || !Result.Transport.Open(Data+Cursor,Bytes)) return false;
+            }
+            else if (!std::memcmp(Tag,"MPT1",4))
+            {
+                PaintBytes=Data+Cursor;
+                PaintLength=Bytes;
             }
             else if (!std::memcmp(Tag,"NAR1",4))
             {
@@ -190,6 +205,7 @@ struct Frame
             Cursor+=Bytes;
         }
         if (Cursor!=Size) return false;
+        if (PaintBytes && !Result.Transport.Bind(PaintBytes,PaintLength)) return false;
         // Blocks may arrive in either order. Never pair a face by array
         // position without checking the original actor index as well.
         if (Result.Faces)
