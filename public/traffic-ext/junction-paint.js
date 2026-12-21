@@ -76,8 +76,16 @@ export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,
     // extrapolated approach pads can be contradicted by this survey.
     if(len<=4 || remove.has(i) || hw<5)continue;
     const m={x:x+1.8*dx,z:z+1.8*dz};
+    // A registered SXWK pad is always 3.6 m deep. Only compare an
+    // extrapolation with the entire B3 perimeter. On the fitted north
+    // exit, widening road 56 from 9.4 to 19.6 m extends the same pad
+    // across the eastern boundary. Test the original four corners on
+    // that keyed exit only. A changed road or city loop clears station.
+    const matched=hd.station?.approach && abs(hw-9.8)<.01 && hypot(m.x+473.43,m.z-3609.75)<.05;
+    const w=matched?4.7:hw;
     if(!boundaries.some(a=>abs(a.u*dz-a.v*dx)>.96 && near(a,m,10,hw*.6)) &&
-       !inside?.every(a=>(m.z-a.z)*a.u-(m.x-a.x)*a.v>0))continue;
+       !inside?.every(a=>(m.z-a.z)*a.u-(m.x-a.x)*a.v>
+         1.8*abs(a.u*dz-a.v*dx)+w*abs(a.u*dx+a.v*dz)))continue;
     if(hd.crossings?.some(b=>b && hypot(m.x-b[0],m.z-b[1])<hw+b[4]+4))continue;
     for(let j=i;j<=end;j++)remove.add(j);
     // The kerb module appends its two wings immediately after their pad.

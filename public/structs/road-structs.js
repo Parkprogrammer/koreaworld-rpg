@@ -153,7 +153,7 @@ export function mk(I, b, h) {
       return r && !r.beforeClip && paintKey(r.c,r.w,r.f,r.pts)===key;
     }
     const curb=station?.curb && intact(station.curb) &&
-      (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.paths)===arm.sig) && station.curb;
+      (!arm || intact(arm.other) && stripeSignature(ch,hd,arm.incoming?arm.paths.concat(arm.incoming):arm.paths)===arm.sig) && station.curb;
     const far=curb && station.returnCurb && intact(station.returnCurb) && station.returnCurb;
     const shoulder=i=>curb && (curb[0]===i?curb:far?.[0]===i?far:null);
     flares=null;
@@ -234,7 +234,16 @@ export function mk(I, b, h) {
           if(arm) {
             const [a,b,A,B]=arm.axis;
             const f=((x-a)*(A-a)+(rp[i][1]-b)*(B-b))/((A-a)**2+(B-b)**2);
-            if(f>=0 && f<=1)flares.open.push(j+n-1);
+            // Both keyed roads end inside the 524 box. Keep their inside
+            // edges open back to those ends, including the gap to the 530.
+            if(f<=1 && (f>=0 || station.keepClear))flares.open.push(j+n-1);
+            // Replace both divider estimates on the incoming half only.
+            // Include one extra row inside the box to stop interpolation
+            // carrying a white stroke past the 530.
+            if(arm.incoming && r===ways[curb[0]] && f>=-.05 && f<=1) {
+              flares.incoming??=[j];
+              flares.incoming[1]=j+n;
+            }
           }
         }
       }
@@ -283,7 +292,9 @@ export function mk(I, b, h) {
     if(arm && flares?.support.length===2) {
       // Both roads now reach the same 501 axis. A second strip here
       // would double the stop bar and cover part of the blue paint.
-      (forks.marks.undivided??=[]).push({start:0,end:0,paths:arm.paths,
+      const replace=flares.incoming && [flares.incoming];
+      const paths=replace?arm.paths.concat(arm.incoming):arm.paths;
+      (forks.marks.undivided??=[]).push({start:0,end:0,paths,replace,
         axis:arm.axis,support:flares.support,open:flares.open});
     }
     forks?.reserve?.(B);

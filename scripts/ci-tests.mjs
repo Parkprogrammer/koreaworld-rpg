@@ -86,7 +86,7 @@ const shared = new Map(Object.entries({
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
-  'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash'],
+  'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu'],
   'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
@@ -136,6 +136,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],
   // Inputs read indirectly by generators, or assembled from tile coordinates.
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],

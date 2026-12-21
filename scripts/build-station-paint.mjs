@@ -759,8 +759,20 @@ for(const [key,city] of registeredWalks(registry.values())) {
     [311,-483.13,3595.26,-477.22,3587.26,-472.04,3580.12,-463.05,3567.93,-452.37,3553.23,-443.07,3540.3],
     [211,-437.0,3544.85,-447.03,3558.61,-456.74,3571.85,-468.84,3588.29,-477.16,3599.91,-475.78,3600.88,-474.48,3601.9,-470.02,3596.56,-464.95,3590.57,-460.0,3580.23,-457.36,3574.64,-444.28,3558.01,-435.09,3546.28]
   ];
+  // Keep additional strokes separate. An older worker would draw
+  // them over its own divider estimates without replacing them.
+  const incoming=[
+    // B223AF023266/3267 end on the north 530. Only continue as
+    // broken lines along the adjoining B223AF023551/3550.
+    [211,-473.76,3577.36,-485.54,3593.44],
+    [211,-478.35,3578.55,-487.94,3591.62],
+    [212,-445.46,3538.51,-455.38,3552.29,-468.99,3570.86,-473.76,3577.36],
+    [212,-447.9,3536.69,-460.6,3554.31,-474.24,3572.91,-475.11,3574.17,-478.35,3578.55]
+  ];
+  for(const rows of [registry.values(),hd.crossings])for(const [x,z] of rows)
+    assert.ok(!inside(keepClear,x,z),'recheck Samgakji crossings');
   const axis=[1,2,-2,-1].map(i=>round(500*(paths[0].at(i)+paths[1].at(i)))/1000);
-  entry.approach={sig:stripeSignature(ch,hd,paths),other:[56,3288608920],axis,paths};
+  entry.approach={incoming,sig:stripeSignature(ch,hd,paths.concat(incoming)),other:[56,3288608920],axis,paths};
   const west=decodeChunk(Uint8Array.from(fs.readFileSync(url('public/chunks/c_-2_7.bin'))).buffer);
   for(const [data,[i,key]] of [[west,tiles['-2,7'].curb],[west,tiles['-2,7'].returnCurb],
       [ch,entry.curb],[ch,entry.approach.other]]) {
