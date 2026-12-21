@@ -375,7 +375,8 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       return lastPick = pickShop(market, F, meal);
     };
     // 1) 계획: 성실할수록 지키고, 시간이 지날수록 급하다. 의무(일, 출근)는 더 무겁다
-    const pd = PLAN_DO[act] || { stay: 1 };
+    const homeFood = homeMealSlot(b);
+    const pd = homeFood ? PLAN_DO.home_rest : PLAN_DO[act] || { stay: 1 };
     if (!c.done) {
       const u = (ob ? .78 : .5) * (1 + .15 * C) + .25 * late;
       // 점심, 커피, 장보기는 앵커 자체가 아니라 그 근처에서 문 연 가게를 골라 간다
@@ -398,7 +399,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
     for (const k of NEEDS) {
       const v = s.need?.[k]; if (v == null) continue;
       // 집밥은 이 판단 직후 도착 처리로 먹는다. 같은 칸에 허기를 이유로 가게 주문까지 시작하지 않는다.
-      if (k === 'hun' && homeMealSlot(b) && (c.done || c.d <= (c.an?.r || 45))) continue;
+      if (k === 'hun' && homeFood && (c.done || c.d <= (c.an?.r || 45))) continue;
       if (c.done && pd.need === k && v >= 15 || gs && pd.need === k) continue; // HUD 목표 가게가 같은 욕구를 채운다
       const x = (100 - v) / 100, w = k === 'hun' ? 1 : k === 'ene' ? .8 : k === 'soc' ? .6 * (1 + .3 * E - .1 * N) : k === 'fun' ? .55 * (1 + .25 * O) : .5;
       let u = w * x * x * 1.6 + (k === 'hun' && !c.done && act === 'lunch_local' ? .3 : 0);

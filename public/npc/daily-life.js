@@ -110,11 +110,14 @@ function start(night) {
 // 근무에 맞춰 옮긴 끼니는 실제 행에서만 먹는다. 고정 시각 집밥은 일과에 그 끼니가 없을 때만 쓴다.
 // 단시간 근무 직후 16시 전에 붙은 귀가 칸은 저녁 시간대로 세지 않는다.
 export const homeMealSlot = r => r[3] === 'home' && r[6] === 'meal_home' &&
-  (r[2] === 'breakfast_local' || r[2] === 'dinner_local' && r[0] >= 16);
+  (r[2] === 'breakfast_local' || r[2] === 'lunch_local' || r[2] === 'dinner_local' && r[0] >= 16);
 export function plannedMeal(plan, t) {
   if (t === 8) return plan?.some(r => r[2] === 'breakfast_local' && homeMealSlot(r));
-  if (t === 12.5) return plan?.some(r => r[6] === 'work_lunch' || r[6] === 'meal_home' && r[2] === 'lunch_local' && r[0] < 16);
-  if (t === 18.5) return plan?.some(r => r[6] === 'work_dinner' || r[2] === 'dinner_local' && homeMealSlot(r));
+  // 외식은 저녁에도 lunch_local이다. 직접 결제한 뒤 시간을 넘겨도 같은 끼니를 집밥으로 또 사지 않는다.
+  if (t === 12.5) return plan?.some(r => r[6] === 'work_lunch' ||
+    r[2] === 'lunch_local' && r[0] < 16 && (r[6] === 'meal_home' || r[6] === 'lunch_local'));
+  if (t === 18.5) return plan?.some(r => r[6] === 'work_dinner' || r[2] === 'dinner_local' && homeMealSlot(r) ||
+    r[2] === 'lunch_local' && r[0] >= 16 && r[6] === 'lunch_local');
   return false;
 }
 
