@@ -63,11 +63,28 @@ export function officeGlass(gs) {
     const wall=k%3===2 && x<7;
     const shadow=exp(-v*4.5);
     const beam=(y<5 || y>43) && v<.98;
-    let day=mix([22,48,68],[77,116,135],.22+.53*peak(u,.55,.2)+.24*shadow);
+    let day=mix(gs?[23,53,61]:[22,48,68],gs?[98,155,155]:[77,116,135],
+      .22+.53*peak(u,.55,.2)+.24*shadow);
     let night=mix([83,56,37],[234,197,135],.41+.45*peak(y,10,10));
     if(v>.6 && (x<6||x>22) && k%2===1)night=tint(night,.36);
     if(wall){day=[46,58,64];night=[106,70,41];}
     if(beam){day=[31,45,58];night=tint(night,.35);}
+    if(j>=48 && !frame) {
+      // Backlit hall behind the outer glass, with a light stone floor,
+      // reflected piers and a recessed row of lights under the balcony.
+      const s=(i+(k%3)*2)%62, u0=s/62;
+      const high=peak(y,10,1.35)+.49*peak(y,15,1.05);
+      const wash=high*(.11+peak(s,31,15)), side=s<4 || s>=57;
+      const floor=y>=36+Math.round(3*Math.abs(u0-.5));
+      let hall=side?[54,70,76]:floor?[144,143,129]:y>14?[94,92,80]:[54,55,52];
+      if(y>19 && y<36 && !side) {
+        hall=(s<21 || s>=43)?[63,74,76]:[158,132,95];
+        if(y>=25 && s>14 && s<48)hall=y===25?[205,172,133]:[72,58,46];
+      }
+      const lit=tint(hall,.87+.15*peak(x,18,6)+1.95*wash);
+      day=mix(day,lit,side?.21:.51);
+      night=mix(lit,night,.18+.29*peak(y,10,4));
+    }
     if(frame)return [[43,59,74],[6,8,9]];
     const reflections=.13*peak(x,8,4)+.04*sin(i*.17);
     return [tint(day,1+reflections+.6*lamp),tint(night,.87+lamp)];
