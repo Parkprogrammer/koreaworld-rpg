@@ -523,7 +523,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'),sites.find(p=>p.key==='juche'));
-  const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
+  // The coarse water mask reaches onto the west approach of Hamhung
+  // bridge w170477817. Support the four mapped lanes up to the abutment.
+  // The estimated bank grade follows the dry road at either end.
+  const hamhungBank={x:46929.45,z:-259534.61,angle:-35.55,
+    pads:[[-32.7,0,47,31,9.96,12,0,0.009]]};
+  // Keep the other abutment and the sharp change of crossfall on the
+  // Seomun approach on the same interpolated surface for both axles.
+  const seomunBank={x:47861.4,z:-260048,angle:-28.58,pads:[[0,0,48,32,10.37,15,0,.044]]};
+  const eastBend={x:48800,z:-260620,angle:-48,pads:[[0,0,10,16,11.56,15]]};
+  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend]);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
@@ -745,6 +754,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     ophthalmic:{file:'north-ophthalmic.js',plain:{},panel:{}},
     maternity:{file:'north-maternity.js',plain:{},panel:{}},
     chongchuncourts:{file:'north-chongchun-courts.js',plain:{},panel:{}},
+    sosanstadium:{file:'north-sosan-stadium.js',plain:{},panel:{}},
+    hamhungquarter:{file:'north-hamhung-quarter.js',plain:{},panel:{}},
+    goldLane:{file:'north-gold-lane.js',plain:{},panel:{}},
+    riverIce:{file:'north-river-ice.js',plain:{},panel:{}},
+    generalHospital:{file:'north-general-hospital.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
@@ -910,10 +924,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   const plaza=streetFigure('pohangPlaza',p=>[p.x,p.z],
     'north-plaza.js',null,'plazaCyclists',6.5,19,true);
+  // Ice under cover, open pavement in the next block. Load each set of
+  // visitors only while its own course is near and open.
+  const skating=districts.get('KP river-ice');
+  const gliders=streetFigure('outdoorRink',p=>[p.x,p.z],
+    'north-skaters.js',null,'skaters',10,18,false,null,75,93);
+  const rollers=streetFigure('skatePark',p=>[p.x,p.z],
+    'north-skaters.js',null,'skaters',8,20,true,null,106,125);
   const fair=streetFigure('electronicsHall',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x+15*c-43.5*s,p.z+15*s+43.5*c];
   },'north-fair.js','fair-stall','exhibition',9,17.5,true);
+  // The photographed parasol stands back from the doors. Anchor its
+  // estimated position to the same junction as the curved flats.
+  const florist=streetFigure('hamhungCorner',p=>[p.x-57.226,p.z-49.072],
+    'north-fair.js','seomun-flowers','flowers',8,18,true,null,72,89);
   const coach=streetFigure('hamhungRail',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
@@ -961,23 +986,36 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   // The bridge and its overhead road service can be visited before the
   // railway renderer has seen a tram. Keep the two loaders independent.
-  let bus,rideJob;
-  const corridor=meta.trolleyCells||[];
+  // One visible road fleet at a time. Keep the 125 m index cheap when
+  // neither route is close, including on a direct trip between cities.
+  let bus,rideJob,currentRoute;
+  function corridor(file,cells=[]){
+    const xs=cells.map(([i])=>(i+.5)*125),zs=cells.map(([,j])=>(j+.5)*125);
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    return {file,near(x,z,r){
+      if(x<x0-r||x>x1+r||z<z0-r||z>z1+r)return false;
+      for(let i=0;i<xs.length;i++)if((xs[i]-x)**2+(zs[i]-z)**2<r*r)return true;
+      return false;
+    }};
+  }
+  const routes=[corridor('trolley',meta.trolleyCells),
+    corridor('hamhung-trolley',meta.hamhungTrolleyCells)];
   function electric(x,z){
-    if(!loadHeritage || !corridor.length)return;
-    const reach=bus?925:702;
-    if(!corridor.some(([i,j])=>((i+.5)*125-x)**2+((j+.5)*125-z)**2<reach**2)){
+    if(!loadHeritage)return;
+    const next=routes.find(r=>r.near(x,z,bus&&r===currentRoute?925:702));
+    if(next!==currentRoute){
       rideJob?.controller.abort();
       rideJob=null;
       bus?.dispose();bus=null;
-      return;
+      currentRoute=next;
     }
+    if(!next)return;
     if(bus)return bus.rebuild(x,z);
     if(rideJob)return rideJob.task;
     const job=rideJob={controller:new AbortController()};
     const fetchRide=name=>file(name,job.controller.signal);
     job.task=Promise.all([loadScenery(),loadHeritage('north-trolley.js'),
-      fetchRide('trolley'),fetchRide('trolley-cars')]).then(([models,rides,data,cars])=>{
+      fetchRide(next.file),fetchRide(next.file+'-cars')]).then(([models,rides,data,cars])=>{
       if(signal.aborted || rideJob!==job)return;
       bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:models.decoder,
         data:JSON.parse(td.decode(data)),cars});
@@ -1003,6 +1041,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
+    gliders?.frame?.(now,pos);
+    rollers?.frame?.(now,pos);
   }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -1111,8 +1151,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       vehicles?.dispose();
       regional?.dispose();
       plaza?.clear();
+      gliders?.clear();
+      rollers?.clear();
       fair?.clear();
       clearFilm();
+      florist?.clear();
       coach?.clear();
       passengers?.clear();
       garden?.clear();
@@ -1144,7 +1187,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||plaza?.frame?fleet:vehicles; },
+    get vehicles() { return bus||cycles||plaza?.frame||gliders?.frame||rollers?.frame?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
@@ -1190,7 +1233,14 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const light=lightHour();
       shelters?.watch(pos,light);
       plaza?.watch(pos,light,collider);
+      if(skating?.city&&skating.detail.get(meta.detailPlanes?.outdoorRink)?.data)
+        gliders?.watch(pos,light,collider);
+      else gliders?.clear();
+      if(skating?.city&&skating.detail.get(meta.detailPlanes?.skatePark)?.data)
+        rollers?.watch(pos,light,collider);
+      else rollers?.clear();
       fair?.watch(pos,light,collider);
+      florist?.watch(pos,light,collider);
       coach?.watch(pos,light,collider);
       passengers?.watch(pos,light,collider);
       covers(pos,collider);

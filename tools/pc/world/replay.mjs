@@ -8,7 +8,7 @@ import { regions, nation, residents, lifeAt } from './nation.mjs';
 import { shift } from './shift.mjs';
 import { accrue, paidIv, noteAdvance, workPay, minWageAt } from '../../../public/npc/life-pay.js';
 import { earns } from '../../../public/lib/kr-occupation.js';
-import { FARM_J } from '../../../public/npc/work-day.js';
+import { FARM_J, dayPlan } from '../../../public/npc/work-day.js';
 import { SELF } from '../../../public/god/body.js';
 
 const root = new URL('../../../public/', import.meta.url);
@@ -20,6 +20,52 @@ function memory() {
   const rows = new Map();
   return { get length() { return rows.size; }, getItem: k => rows.get(k) ?? null,
     setItem: (k, v) => rows.set(k, String(v)), removeItem: k => rows.delete(k) };
+}
+
+// Exercise the running web calendar at a controlled instant in a different
+// host timezone. No roster, schedule or time key crosses from Node to the page.
+async function calendar(page, url) {
+  const start = Date.parse('2027-01-04T00:00:00+09:00');
+  const dates = [start - 1, ...Array.from({ length: 7 }, (_, i) => start + i * 86400000),
+    Date.parse('2026-11-19T09:00:00+09:00')];
+  let off = 0, hikes = 0, checked = 0;
+  for (const t of dates) {
+    await page.clock.setFixedTime(t);
+    const expected = await page.evaluate(async root => {
+      const load = f => import(new URL(f, root).href);
+      const [{ directory }, { planForDay, dayKey, attachRoutine }, { placeStationGuide }, { isRestDay, suneungNow }] =
+        await Promise.all(['npc/national-citizens.js','npc/work-day.js','npc/outing.js','lib/kr-holidays.js'].map(load));
+      const data = await directory(), routines = await (await fetch(new URL('data/npc/routines.json',root))).json();
+      const rest = isRestDay(), exam = !rest && suneungNow(), key = dayKey();
+      const rows = data.regions.filter(r => r.key === 'seoul' || r === data.regions.find(a => a.sido === '부산'));
+      return rows.map(row => [row.key, data.list(row,rest).map(raw => {
+        const n = structuredClone(raw);
+        if (!row.stops) { placeStationGuide(n); attachRoutine(n,routines); }
+        return [n.uuid, planForDay(n,rest,key,exam)];
+      })]);
+    }, url);
+    assert.equal(expected.length,2);
+    for (const [area,plans] of expected) {
+      const cohort = residents(area,t);
+      assert.deepEqual(cohort.map(n => [n.uuid,n.plan]),plans,area+' calendar '+new Date(t).toISOString());
+      for (const n of cohort) {
+        checked++;
+        if (n.planW.some(r => r[2]==='work_focus') && n.planR?.some(r => r[2]==='work_focus')
+            && !n.plan.some(r => r[2]==='work_focus')) {
+          off++;
+          for (const [a,b,activity] of n.planW) if (activity==='work_focus')
+            assert.equal(lifeAt(n,(a+b)/2,t).firstHourEstimate,null);
+        }
+        for (const [a,b,activity,where] of n.plan) if (activity==='hike') {
+          hikes++;
+          const dest = lifeAt(n,(a+b)/2,t).planTarget;
+          assert.ok(dest && dest.every(Number.isFinite) && n.anchors[where]);
+        }
+      }
+    }
+  }
+  assert.ok(off && hikes);
+  console.log('[PASS] Calendar in two timezones, including KST midnight and exam day', {checked,off,hikes});
 }
 
 export async function compareShifts(browser, url) {
@@ -34,6 +80,8 @@ export async function compareShifts(browser, url) {
         return route.continue();
       });
       await page.goto(url + 'test');
+      await calendar(page,url);
+      await page.clock.setFixedTime(now);
     }
     let tested = 0;
     for (const province of provinces) {
@@ -81,7 +129,11 @@ export function replayAll() {
     const ids=sample.map(n=>n.uuid);
     farmers??=ids;
     assert.deepEqual(ids,farmers);
-    for (const n of sample) assert.equal(n.plan,work?n.planW:n.planR,day+' farm schedule');
+    for (const n of sample) {
+      const expected = work ? n.planW : dayPlan(n.planR,n,day);
+      if (expected === n.planR || work) assert.equal(n.plan,expected,day+' farm schedule');
+      else assert.deepEqual(n.plan,expected,day+' winter or holiday hike');
+    }
   }
   console.log('[PASS] Farm calendar, spring, winter and Chuseok',farmers.length);
   const seen = new Set();

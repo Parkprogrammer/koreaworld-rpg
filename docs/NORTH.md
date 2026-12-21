@@ -40,6 +40,10 @@ In Pyongyang, watch the right-hand doors at a stop. The sloping cab with wide wi
 
 Near **Mansu Bridge over the Pothong River**, look for route 8 between Hwanggumbol and Kaeson. It follows wired roads and 16 stops in the two mapped directions. Each trolley pole tracks a separate conductor. The two front wheels steer through different angles at the terminals. Cars and wires load only near the route. The exterior draws on a 2019 photograph. The vehicle type in service, frequency, dwell time, wire alignment and support heights are inferred. The vehicles are scenery and cannot be boarded.
 
+함흥의 **모퉁이 살림집과 공업품상점**에서 큰길을 따라 성천교 쪽으로 가면 무궤도전차가 선다. 덕성과 회양을 잇는 두 방향에서 정차 지점 14곳을 확인했다. 상아색 차체 아래쪽은 파랗고, 창 아래에는 가는 붉은 띠가 있다. 정차하면 세 곳의 문이 열리고, 출발할 때 두 집전봉이 전선을 따라 움직인다. 맑은 날 8시부터 18시 사이에는 서문동 정류장 옆 흰 파라솔 아래서 꽃다발을 고르는 손님을 만날 수 있다. [사진과 지도 기록](NORTH_PHOTOS.md#hamhung-trolley)을 참고했다. 차량, 시간표와 길가 설비는 추정해 만든 풍경이다. 탑승 기능은 없다.
+
+In Hamhung, follow the main road from **Hamhung Corner Flats and Household Goods Shop** towards Seongcheon Bridge. Look for the blue and ivory trolleybus with a thin red stripe below the windows. It stops at 14 positions on the Toksong to Huiyang loop. Watch all three doors open and the two roof poles follow the wires. On dry days from 08:00 to 18:00, look under the white parasol at Seomun for a customer choosing flowers. The [photo and map notes](NORTH_PHOTOS.md#hamhung-trolley) explain which details are inferred. The vehicles are scenery and cannot be boarded.
+
 OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
 
 Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
@@ -151,6 +155,36 @@ Search for `Changjon Street` in Pyongyang to look up from the junction at the Ma
 평양에서 `평양텔레비죤탑`을 검색하면 개선청년공원 쪽에서 모란봉의 탑이 보인다. 탑 바로 아래에서는 두 줄의 둥근 창과 탑신을 감싼 네 발판을 찾아보자. 비행 모드에서 전망대 옆을 돌면 휘어진 유리 위로 빛이 움직인다. [개수 전후 사진과 추정 범위](NORTH_PHOTOS.md#moran-tv)를 따로 기록했다.
 
 Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from Kaeson Youth Park. At the base, look for two rows of round windows and four narrow platforms up the shaft. In flight, circle the curved observation deck to see the highlights shift across its panes. See the [reference views and estimates](NORTH_PHOTOS.md#moran-tv).
+
+### 함흥 교차로 / Hamhung junction
+
+함흥에서 `공업품상점`을 찾는다. 굽은 발코니 아래 상점 앞 계단으로 걸어간 뒤 길 건너 `연두색 복도식 살림집`과 `큰길가 사진관과 살림집`을 둘러본다. 사진관의 기둥 사이로 계단을 올라가면 길가에 세워 둔 자전거가 보인다. 상점과 자전거는 거리 풍경이다. [자료와 추정 범위](NORTH_PHOTOS.md#hamhung-quarter)에 주소를 확정하기 어려운 이유를 적었다.
+
+Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
+
+### 평양종합병원 / Pyongyang General Hospital
+
+평양에서 `평양종합병원`을 검색하면 문수거리 쪽으로 간다. 1동과 2동 사이를 올려다보면 두 건물을 잇는 유리 통로가 보인다. 둥근 지붕 사이를 지나 화분이 놓인 현관으로 걸어가자. 서쪽에는 긴 차양 아래에 계단이 있다. 비행 모드에서는 두 병동 사이의 옥상 정원과 서쪽 헬기장 표식을 볼 수 있다. [사진과 추정 범위](NORTH_PHOTOS.md#general-hospital)
+
+Search for `Pyongyang General Hospital` to approach from Munsu Street. Look up between the two numbered wards to see the high glass link. Walk between the rounded covers toward the planters at the doors. On the west side, steps lead to a second entrance under a long canopy. Fly overhead for the roof garden and the helicopter marking farther west. [Sources and estimates](NORTH_PHOTOS.md#general-hospital)
+
+### 류경원과 인민야외빙상장, 평양스케이트파크 / Ryugyong Health Complex and the skating venues
+
+평양에서 `류경원`을 검색하면 옥류교를 향한 둥근 현관 앞에 도착한다. 가로등을 따라 북쪽으로 가서 물결 지붕 밑 통로를 지나면 오른쪽이 `인민야외빙상장` 입구다. 빙판 옆 계단을 올라가면 두 줄로 활주하는 시민들을 내려다볼 수 있다. 낮에는 빙판에 걸어 들어가도 시민들이 옆으로 비켜 간다. 빙상장 북문 밖에는 `평양스케이트파크`가 있다. 맑은 날에는 흰 선을 따라 달리는 인라인스케이터들을 볼 수 있다. 초록색 벽의 물결무늬를 따라 계단이나 경사대로 올라가 보자. [사진과 추정 범위](NORTH_PHOTOS.md#river-ice)
+
+Search for `Ryugyong Health Complex` and follow the globe lamps north. Turn into the covered passage. The `People's Outdoor Ice Rink` is on the right. Climb the stairs beside the ice to watch skaters on two loops. During the day they steer around you if you walk onto the ice. Beyond the north entrance, look for `Pyongyang Skate Park`. In dry weather look for inline skaters following the white lines. Follow the yellow wave and walk up the steps or the curved bank. [Sources and estimates](NORTH_PHOTOS.md#river-ice)
+
+### 평양보링관 / Pyongyang Gold Lane
+
+평양에서 `평양보링관`을 검색한다. 지붕 위 흰 볼링핀 왼쪽으로 유리 지붕 세 개가 보인다. 은빛 차양 밑 계단을 올라 중앙의 열린 문으로 들어가면 왼쪽에 신발 대여대가 있다. 중앙 통로는 천장 점수판과 레인 앞까지 이어진다. 정문 밖 초록색 버스를 지나면 아치형 창과 둥근 차양을 단 별관이다. [사진과 추정 범위](NORTH_PHOTOS.md#gold-lane)
+
+Search for `Pyongyang Gold Lane` in Pyongyang. Look for the rooftop bowling pin and three glazed lanterns. Climb the front steps and walk through the open doors. The shoe counter is on the left. Continue past the seats to see the paired monitors and the pins. Outside, walk past the green coach to the round canopy of the annexe. [Sources and estimates](NORTH_PHOTOS.md#gold-lane)
+
+### 서산축구경기장 / Sosan Stadium
+
+평양에서 `서산축구경기장`을 검색한다. 정면의 기울어진 기둥을 따라 양끝으로 가면 트랙으로 들어가는 문이 있다. 중앙선에 놓인 축구공에서 양쪽 골대를 둘러보고 본부석 통로나 맞은편 계단으로 올라간다. 관중석과 전광판은 [사진과 지도](NORTH_PHOTOS.md#sosan-stadium)를 참고한 게임용 외관이다.
+
+Search for `Sosan Stadium` in Pyongyang. Follow the sloping piers to either end gate. Look for the football at midfield, then climb a grandstand aisle or take the central steps opposite the roof. The [photos and map notes](NORTH_PHOTOS.md#sosan-stadium) describe the exterior and the estimates.
 
 ### 청춘거리의 두 경기장과 체육기자재공장 / Two sports halls and an equipment factory
 
@@ -467,6 +501,7 @@ node "$tools/stop-passengers.mjs"
 node "$tools/okryu-signal.mjs"
 node "$tools/shore-fishing.mjs"
 node "$tools/fair-stall.mjs"
+node "$tools/seomun-flowers.mjs"
 python "$tools/transit.py"
 # 새 전차는 tram-cars.bin을 사용한다. cars.bin은 이전 탭용이다.
 # New game sessions use tram-cars.bin. Keep cars.bin for older open tabs.
@@ -474,6 +509,8 @@ node "$tools/transit-models.mjs"
 node "$tools/rail-cars.mjs"
 node "$tools/trolley-model.mjs"
 node "$tools/trolley-profile.mjs"
+node "$tools/trolley-model.mjs" --hamhung
+node "$tools/trolley-profile.mjs" --hamhung
 node "$tools/navigation.mjs"
 node "$tools/verify.mjs" --compare-tiles
 ```
