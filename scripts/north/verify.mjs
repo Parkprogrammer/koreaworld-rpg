@@ -183,6 +183,23 @@ for (const [key,wanted] of streams) {
           if(a*y===b*x && c*x===a*z && b*z===c*y)assert.fail('Collapsed face '+entry.key);
         }
       }
+      if(entry.key==='hwasonggak'){
+        // A missing detail stream must not turn solid tables or open door
+        // leaves into invisible walls. Match a top face to each footprint.
+        const missing=new Set(entry.colliders.filter(([top,low])=>low==null && (top===2.485 || top===6.32)));
+        assert.equal(missing.size,28);
+        for(let i=offset;missing.size && i<offset+count*13;i+=39){
+          const h=source.readInt16LE(i+2);
+          if((h!==110 && h!==313) || source.readInt16LE(i+15)!==h || source.readInt16LE(i+28)!==h)continue;
+          const x=(source.readInt16LE(i)+source.readInt16LE(i+13)+source.readInt16LE(i+26))/150;
+          const z=(source.readInt16LE(i+4)+source.readInt16LE(i+17)+source.readInt16LE(i+30))/150;
+          for(const box of missing){
+            const [top,,...ring]=box;
+            if(Math.abs(top-h/50)<.31 && pointInPoly(x,z,ring))missing.delete(box);
+          }
+        }
+        assert.equal(missing.size,0,level+' invisible Hwasonggak furniture '+JSON.stringify([...missing]));
+      }
       if(key==='changjon'){
         const plan=changjon[entry.key],heights=new Set();
         assert.equal(entry.colliders.length,plan.length*2);
@@ -526,7 +543,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0,hwasongSigns=0,gakSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -554,6 +571,10 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
+      if(name==='north-hwasonggak.js' && cell>0 && cell<=15 && painted)gakSigns++;
+      if(name==='north-hwasong-homes.js' && cell>0 && cell<=15 && painted)hwasongSigns++;
+      if(name==='north-yokjon-store.js' && cell>0 && cell<=15 && painted)yokjonSigns++;
+      if(name==='north-daesong-store.js' && cell>0 && cell<=15 && painted)daesongSigns++;
       if(name==='north-rungna-water.js' && cell>0 && cell<=13 && painted)splashSigns++;
       if(name==='north-rungna-park.js' && cell>0 && cell<=15 && painted)rungnaSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
@@ -1840,6 +1861,101 @@ for(const p of heritage) {
         await crossSite(p,nearby,[[41.56,0],[54.232,1.98],[67.276,4.14],[79.381,6.12]].map(([r,h])=>[r*Math.sin(a),r*Math.cos(a)-16,h]));
       }
     }
+  }
+  if(p.key==='hwasonggak'){
+    assert.equal(p.finish,'hwasonggak');
+    assert.ok(gakSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=6750&&near<=126000,'Hwasonggak mesh budget');
+    assert.ok(p.estimated&&p.walks.length>=92);
+    await crossSite(p,nearby,[[0,47.77,0],[0,41.57,1.384],[0,30.823,1.384],[0,18.49,1.384],
+      [0,2.66,1.384],[0,-7.195,1.543],[0,-19.599,1.711]]);
+    for(const s of [-1,1]){
+      await crossSite(p,nearby,[[0,18.49,1.384],[s*17.963,18.49,1.384],[s*17.963,30.823,1.384],[0,30.823,1.384]]);
+      await crossSite(p,nearby,[[0,23.2,1.384],[s*6.981,23.2,1.384]]);
+      const [x,z]=world(p,s*6.981,22.84);
+      assert.ok(nearby.push({x,z},.35,p.y+1.884),'Hwasonggak chair row');
+    }
+    for(const [u,v,h]of [[0,17.428,20.184],[0,38.086,9.363],[-42.311,39.011,9.899],[-34.679,28.479,9.733]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Hwasonggak landing '+[u,v,h,nearby.roofAt(x,z,Infinity)]);
+    }
+  }
+  if(p.key==='hwasongRed'||p.key==='hwasongRound'){
+    assert.equal(p.finish,'hwasongHomes');
+    assert.ok(hwasongSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=3600&&near<=132000,'Hwasong mesh budget');
+    assert.ok(p.estimated && p.walks.length>=(p.key==='hwasongRed'?52:40));
+    const red=p.key==='hwasongRed';
+    if(red){
+      await crossSite(p,nearby,[[-49.49,8.22,.833],[-49.49,11.89,.563],[-24.23,11.89,.451],[-24.23,7.37,.819]]);
+      await crossSite(p,nearby,[[.91,22.17,.826],[.91,26.48,.127],[25.94,26.48,.127],[25.94,21.74,.826]]);
+    }else{
+      await crossSite(p,nearby,[[-11.68,36.37,.824],[-11.68,41.46,.153],[13.06,41.46,.203],[13.06,36.37,.824]]);
+      await crossSite(p,nearby,[[-2.38,61.06,.385],[-2.38,66.42,.449],[-2.38,82.83,.58]]);
+    }
+    for(const [u,v,h] of red?
+      [[-35.83,-20.86,140.05],[17.7,-6.65,140.05],[-50,2,12.48],[32,11,12.48]]:
+      [[-20.71,-18.42,105.242],[25.44,-18.41,105.242],[1.01,1.02,14.211],[5,28,8.76],[1.04,14.68,12.334],[-16,14,8.76]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Hwasong landing '+[p.key,u,v,h,nearby.roofAt(x,z,Infinity)]);
+    }
+  }
+  if(p.key==='yokjonStore'){
+    assert.equal(p.finish,'yokjonStore');
+    assert.ok(yokjonSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=5700&&near<=136000,'Yokjon mesh budget');
+    assert.ok(p.walks.length>=109);
+    for(const [u,v,h] of [[-20.43,30.58,3.876],[3.9,30.58,3.876],[-21.1,-21.1,20.55],
+      [-21.11,10.92,19.41],[41.53,4,19.54],[7.13,24,16.49],[33,23.64,16.49],[50,2,16.49]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Yokjon landing '+[u,v,h]);
+    }
+    await crossSite(p,nearby,[[-20.43,37.25,-.066],[-20.43,26.81,.61],[-20.43,15.62,.61],[3.9,15.62,.61],[3.9,26.81,.61],[3.9,37.25,.3]]);
+    await crossSite(p,nearby,[[-30.3,20.54,.61],[20.12,20.54,.61]]);
+    await crossSite(p,nearby,[[14,15.62,.61],[14,26.81,.61],[-30.3,26.81,.61],[-30.3,20.54,.61]]);
+    await crossSite(p,nearby,[[-30.3,37.25,-.18],[32,37.25,.576]]);
+    // The mapped footway west of the doors is separate from the plaza paths.
+    await crossSite(p,nearby,[[-32.84,32.13,-.203],[-23.63,32.61,-.093]]);
+    for(const x of [-21.54,-13.12,15.72,23.8]){
+      const [u,v]=world(p,x,43.5);
+      assert.ok(nearby.push({x:u,z:v},.35,local.deck(u,v)+.5),'Yokjon bench '+x);
+    }
+  }
+  if(p.key==='daesongStore'){
+    assert.equal(p.finish,'daesongStore');
+    assert.ok(daesongSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=4200&&near<=125000,'Daesong mesh budget');
+    assert.ok(p.walks.length>=103);
+    await crossSite(p,nearby,[[-8.14,33.2,.57],[14.72,33.2,.57]]);
+    for(const [x,z,h] of [[-4.3,34.04,.57],[.76,34.04,.57],[-21.8,4.41,5.73]]){
+      const [u,v]=world(p,x,z);
+      assert.ok(nearby.push({x:u,z:v},.35,p.y+h+.5),'Daesong display or brace '+[x,z]);
+    }
+    for(const [u,v,h] of [[-14.89,29.91,4.88],[6.1,29.97,24.32],[-9,10.9,21.89],
+      [34.54,33.22,12.15],[-24.4,-36,15.87],[-24.82,23.78,22.99]]){
+      const [x,z]=world(p,u,v);
+      assert.ok(Math.abs(nearby.roofAt(x,z,Infinity)-p.y-h)<.1,'Daesong landing '+[u,v,h]);
+    }
+    // The landing above the food hall must be accessible in both
+    // directions. The same X and Z still carry the lower floor.
+    for(const x of [-16.46,-13.9]){
+      await crossSite(p,nearby,[[x,38,.039],[x,28.42,.57],[x,20.93,.57],[x,9.02,5.73],[x,6.58,5.73]]);
+    }
+    await crossSite(p,nearby,[[-15.18,38,.039],[-15.18,25,.57],[14.4,25,.57]]);
+    await crossSite(p,nearby,[[-24.52,38,.039],[24.23,38,.039],[33,38,.03],[33,25.5,0]]);
+    await crossSite(p,nearby,[[-16.46,6.58,5.73],[14.46,6.58,5.73],[14.46,19.21,5.73],[-8.76,19.21,5.73]]);
+    // Keep both sides of the upper stairwell guarded even at its
+    // lower end. The same span must stay open on the food floor.
+    for(const [x,dir] of [[-17.94,1],[-12.42,-1]])for(const z of [12,16,20,21.3]){
+      const [a,b]=world(p,x-dir*.18,z),pos={x:a,z:b};
+      assert.ok(nearby.push(pos,.35,p.y+6.23),'Unguarded escalator edge '+[x,z]);
+      assert.ok(Math.abs(nearby.roofAt(pos.x,pos.z,p.y+5.73)-p.y-5.73)<.01);
+    }
+    await crossSite(p,nearby,[[-19,21.82,.57],[-11.24,21.82,.57]]);
   }
   if(p.key==='rungnaWater'){
     assert.equal(p.finish,'rungnaWater');

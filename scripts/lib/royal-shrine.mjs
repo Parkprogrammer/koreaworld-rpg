@@ -6,9 +6,9 @@ import {writeTemple} from './sansa-halls.mjs';
 import {palaceLight} from './palace-light.mjs';
 import {register} from './namhansanseong.mjs';
 
-export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=false,gyeong=false}){
-  const compact=myeong||gyeong;
-  const F=gyeong?1.88:1.65,H=F+3.68,E=H+.72,lip=15.3,L=gyeong?7.5:9.1;
+export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=false,gyeong=false,hong=false}){
+  const compact=myeong||gyeong||hong;
+  const F=gyeong?1.88:1.65,H=F+3.68,E=H+.72,lip=15.3,L=gyeong||hong?7.5:9.1;
   const b=createHeritageBuilder({waterOpts:{rough:.89,metal:.01}}),coll=[],plat=[],uv=[],flowerUV=[];
   const box=(...a)=>addBox(b,...a),bar=(...a)=>addStrut(b,...a),quad=(...a)=>addQuad(b,...a);
   const stone=0xc8baa1,red=0x783228,green=0x234b43,slate=0x464953,oak=0x4a2921,both=[-1,1];
@@ -47,7 +47,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
           Math.min(lip,v+(lip+4.25)/12)-.009,(i+j)%3?stone:0xa69d8a);
       }
     }
-    if(gyeong){
+    if(gyeong||hong){
       // The low side of the slope exposes an extra retaining course.
       for(let i=0;i<8;i++){
         const a=i*L/8,d=(i+1)*L/8;
@@ -60,7 +60,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
         box(s*L,u,F-1.97,F-1.8,v,t,stone);
       }
     }
-    const count=gyeong?(s<0?7:16):myeong?(s<0?5:11):(s<0?7:13);
+    const count=hong?(s<0?7:10):gyeong?(s<0?7:16):myeong?(s<0?5:11):(s<0?7:13);
     for(let i=0;i<count;i++){
       const u=s*(L+.38*i),w=u+s*.38,y=F-.19*(i+1),bottom=Math.min(y-1.6,-2.42);
       surface(Math.min(u,w),Math.max(u,w),3.25,5.55,y);
@@ -77,7 +77,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
     box(u-.33,u+.33,F,F+.18,v-.33,v+.33,stone);
     box(u-.253,u+.253,F+.18,F+.35,v-.253,v+.253,0xb4a996);
     addEntasisPillar(b,u,v,F+.35,H,.192,.211,.171,red,12);
-    if(gyeong){
+    if(gyeong||hong){
       addEntasisPillar(b,u,v,F+.35,F+.82,.198,.205,.206,0xe0d8be,12);
       addEntasisPillar(b,u,v,F+.82,F+.90,.209,.21,.21,0x354d5b,12);
     }
@@ -126,6 +126,19 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
     box(s*1.89,s*2.15,H-.21,H+.29,2.9,11.52,green);
     box(s*1.85,s*2.19,H+.29,H+.47,2.9,11.52,red);
   }
+  // The offering porch remains accessible in front of the closed hall.
+  if(hong)for(const v of [-3,3]){
+    box(-1.92,1.92,F,H,v-.09,v+.09,oak);
+    coll.push([-1.92,1.92,v-.11,v+.11,H]);
+    for(const s of both)for(let i=-2;i<2;i++){
+      const a=i*.91+.016,d=a+.878,z=v+s*.108;
+      panel([a,F+.19,z],[d,F+.19,z],[d,H-.26,z],[a,H-.26,z],0,0,.49,.994);
+      for(const x of [a,d])bar([x,F+.14,z],[x,H-.22,z],.038,green);
+      for(const y of [.21,.97,1.21,2.87])bar([a,F+y,z],[d,F+y,z],.044,green);
+      const u=i<0?d-.11:a+.11;
+      box(u-.034,u+.034,F+1.04,F+1.16,z-.045,z+.045,0xb09256);
+    }
+  }
   for(let j=0;j<=7;j++){
     const v=2.55+1.22*j;
     box(-2.21,2.21,H-.1,H+.22,v-.108,v+.108,oak,0,{bottom:true});
@@ -140,14 +153,14 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
   for(let i=-3;i<=3;i++)box(i*2-.11,i*2+.11,H-.12,H+.32,-3,3,oak,0,{bottom:true});
   // Cut the front roof at the two valleys. The intersecting surfaces share a
   // pitch profile and the same points along both diagonal seams.
-  const crest=gyeong?0xe7e1d4:stone;
-  const halfPorch=gyeong?3.53:4.42;
+  const crest=gyeong||hong?0xe7e1d4:stone;
+  const halfPorch=hong?3.84:gyeong?3.53:4.42;
   function roof(branch){
-    const A=branch?12.99:compact?7.03:8.91,D=branch?halfPorch:4.94,N=gyeong?(branch?23:19):branch?28:24;
+    const A=branch?12.99:compact?7.03:8.91,D=branch?halfPorch:4.94,N=hong||gyeong?(branch?23:19):branch?28:24;
     const map=(u,h,v)=>branch?[v,h,u]:[u,h,v];
     function p(u,t,h=0){
-      const lift=branch?Math.max(0,(u-5)/7.99):Math.max(0,(Math.abs(u)-halfPorch)/(gyeong?3.5:compact?2.61:4.49));
-      return map(u,E+(gyeong?1.44:2.06)*(1-Math.abs(t))**1.48+.28*lift**3+h,t*D);
+      const lift=branch?Math.max(0,(u-5)/7.99):Math.max(0,(Math.abs(u)-halfPorch)/(hong?3.19:gyeong?3.5:compact?2.61:4.49));
+      return map(u,E+(hong?1.72:gyeong?1.44:2.06)*(1-Math.abs(t))**1.48+.28*lift**3+h,t*D);
     }
     function tile(...pts){
       if(quad(...pts,0xffffff,1))for(const [x,,z] of pts)uv.push(...(branch?[z/2.2,x/2.2]:[x/2.2,z/2.2]));
@@ -205,7 +218,7 @@ export async function buildShrine({id,angle,x,z,dem,name,title,notes,myeong=fals
         }
         bar(p(u,a,.054),p(u,d,.054),.19,crest);
       }
-      for(const k of both)bar(map(u,H+.02,k*D),map(u,E+(gyeong?1.32:1.94),0),.118,oak);
+      for(const k of both)bar(map(u,H+.02,k*D),map(u,E+(hong?1.6:gyeong?1.32:1.94),0),.118,oak);
     }
     for(const s of branch?[1]:both){
       for(const k of both){

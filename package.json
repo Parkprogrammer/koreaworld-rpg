@@ -63,6 +63,7 @@
     "test:pc-transport": "node tools/pc/world/test-transport.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
     "test:pc-weather": "node tools/pc/world/test-weather.mjs",
+    "test:pc-stops": "node tools/pc/world/test-stops.mjs",
     "test:pc-scenes": "node tools/pc/world/test-scenes.mjs",
     "test:pc-trees": "node tools/pc/world/test-trees.mjs",
     "test:pc-scenery": "node tools/pc/world/test-scenery.mjs",
