@@ -520,6 +520,7 @@ export function districtPaint(){
     songdowonAquarium:{file:'north-songdowon-aquarium.js',plain:{},panel:{}},
     songdowonField:{file:'north-songdowon-field.js',plain:{},panel:{}},
     songdowonHall:{file:'north-songdowon-hall.js',plain:{},panel:{}},
+    rungnaPark:{file:'north-rungna-park.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},

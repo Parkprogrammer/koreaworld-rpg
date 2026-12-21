@@ -208,6 +208,14 @@ for (const [key,wanted] of streams) {
           }
         }
       }
+      if(entry.key==='rungnaDolphin'&&level==='near'){
+        let seats=0;
+        for(let i=offset+6;i<offset+count*13;i+=13){
+          const c=source.readUIntBE(i,3);
+          if(c===0xc63b2c||c===0xca432e)seats++;
+        }
+        assert.equal(seats,1460*6,'Each red seat must retain its two pan triangles');
+      }
       if(entry.key==='unha'){
         // The two storeys behind the entrance glazing share a cornice.
         // Every residential band above them must survive in both meshes.
@@ -518,7 +526,7 @@ globalThis.createImageBitmap=async blob=>{
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingFilm;
-let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0;
+let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -546,6 +554,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-songdowon-field.js' && [3,6,11,15].includes(cell) && painted)yardSigns++;
       if(name==='north-songdowon-aquarium.js' && (cell===5 || cell>=9&&cell<=11) && painted)reefSigns++;
       if(name==='north-songdowon-shore.js' && cell>=8 && cell<=11 && painted)shoreSigns++;
+      if(name==='north-rungna-park.js' && cell>0 && cell<=15 && painted)rungnaSigns++;
       if(name==='north-hyesan-square.js' && cell>=8 && cell<=12 && painted)squareSigns++;
       if(name==='north-ryanggang-river.js' && cell>=8 && cell<=11 && painted)riverSigns++;
       if(name==='north-hyesan-station.js' && cell>=8 && cell<=11 && painted)hyesanSigns++;
@@ -1808,6 +1817,77 @@ for(const p of heritage) {
         await crossSite(p,nearby,[[41.56,0],[54.232,1.98],[67.276,4.14],[79.381,6.12]].map(([r,h])=>[r*Math.sin(a),r*Math.cos(a)-16,h]));
       }
     }
+  }
+  if(p.key==='rungnaGate'){
+    assert.equal(p.finish,'rungnaPark');
+    assert.ok(rungnaSigns>=30);
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=6000&&near<=51000,'Rungna gate mesh budget');
+    assert.ok(p.walks.length>=38);
+    scene.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster();
+    // Read all three centrelines from the road chunks. The two links
+    // have not yet diverged at the ribs. Sample the signs and soffits.
+    const angle=p.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const tracks=traffic.flatMap(r=>{
+      const a=-(r.u-p.x)*s+(r.v-p.z)*c,b=r.dz*c-r.dx*s;
+      if(Math.abs(b)<.5 || -a/b<0 || -a/b>=1)return [];
+      const centre=(r.u-p.x-r.dx*a/b)*c+(r.v-p.z-r.dz*a/b)*s;
+      if(Math.abs(centre)>14)return [];
+      return [{centre,width:2*(Math.sqrt(r.r2)-1.1)}];
+    }).sort((a,b)=>a.centre-b.centre);
+    assert.equal(tracks.length,3,'Rungna entrance roads');
+    let clearance=Infinity,steps=0;
+    for(const {centre,width}of tracks){
+      for(const part of [-.47,-.28,0,.28,.47]){
+        const a=centre+width*part;
+        for(const b of [-2.39,0,2.39]){
+          const [u,v]=world(p,a,b),floor=await groundAt(u,v);
+          ray.set(new THREE.Vector3(u,floor+.28,v),new THREE.Vector3(0,1,0));
+          const hit=ray.intersectObject(obj,false)[0];
+          assert.ok(hit && hit.distance>4.35,'Road headroom '+[a,b,hit?.distance]);
+          clearance=Math.min(clearance,hit.distance);
+        }
+      }
+      for(let i=-52;i<=52;i++){
+        const [u,v]=world(p,centre,i*.085),y0=await groundAt(u,v);
+        assert.ok(!nearby.push({x:u,z:v},width*.47,y0+.76),'Pier in roadway '+[centre,i]);
+        assert.ok((local.deck(u,v)??y0)<=y0+.3,'Arch blocks a walk below');
+        steps++;
+      }
+    }
+    console.log('Rungna road passages',steps,'minimum clearance',clearance.toFixed(2));
+  }
+
+  if(p.key==='rungnaDolphin'){
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=3100&&near<=105000,'Dolphinarium mesh budget');
+    assert.equal(p.finish,'rungnaPark');
+    assert.ok(p.walks.length>=47&&rungnaSigns>=30);
+    for(const [a,b,h] of [[0,14,24.45],[-17,0,23.78],[0,40,22.12],[-37,-22,7.53]]){
+      const [u,v]=world(p,a,b),roof=nearby.roofAt(u,v,Infinity)-p.y;
+      assert.ok(Math.abs(roof-h)<.2,'Lost dolphinarium roof '+[a,b,h,roof]);
+    }
+    // The front steps, the foyer and the blue entrance under the
+    // back row must all stay at floor level under the canopy.
+    for(const a of [-1.04,0,1.04]){
+      await crossSite(p,nearby,[[a,59,-.53],[a,51.4,1.35],[a,33,1.35],[a,8.14,1.35]]);
+    }
+    function polar(angle,r,h){
+      return [r*Math.sin(angle),r*Math.cos(angle)-11.7,h];
+    }
+    for(const s of [-1,1]){
+      for(const angle of [.477,.863]){
+        const a=angle*s;
+        await crossSite(p,nearby,[polar(a,20.84,1.35),polar(a,38.11,7.35)]);
+      }
+      // Check the spectator barrier from the aisle, not just the mesh.
+      const [x,z]=world(p,s*6,4.85);
+      assert.ok(nearby.push({x,z},.35,p.y+1.91),'Lost the pool railing');
+    }
+    const way=[];
+    for(let i=-19;i<=19;i++)way.push(polar(.045*i,38.23,7.35));
+    await crossSite(p,nearby,way);
   }
   if(p.pack==='hyesan-square'){
     assert.equal(p.finish,'hyesanSquare');
