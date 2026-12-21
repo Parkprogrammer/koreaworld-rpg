@@ -7,7 +7,7 @@ import { sampled } from './helpers/coverage.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createAutopilot, alleyStop, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, alleyStop, followingBrake, throughClosing, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { bikePose, bikeObstacles } from '../public/traffic-ext/cyclists.js';
 import { drivingBody, touch } from '../public/traffic-ext/street-contact.js';
@@ -29,6 +29,16 @@ for (const dt of [1/60, 1/30, .1]) {
   assert.ok(distance >= v * dt + v * v / (2 * decel) - 1e-6);
   assert.equal(alleyStop(v, dt, brake, true).pedal, 1);
   assert.equal(alleyStop(-v, dt, brake, true).pedal, 0);
+}
+
+// 직진 녹색이 1초 남았을 때 4m 앞에서 제동한다. 감속 도중 저속 출발로 오인하면 신호 전환 순간 다시 급제동한다.
+{
+  const L = [0, 0, 1, 0, 0, 0, SIGNAL_FLAG.LEFT_ARROW];
+  const at = t => ({ sig: (light, axis, ahead) => signalPhaseState(light, t + ahead, axis, {}).veh });
+  assert.equal(throughClosing(at(13.5), L, 0, 4, 3.2), true);
+  assert.equal(throughClosing(at(13.933), L, 0, 2.64, 2.98, true), true, '같은 신호에서 감속 유지');
+  assert.equal(throughClosing(at(13.933), L, 0, 2.64, 2.98), false, '저속 출발 허용');
+  assert.equal(throughClosing(at(13.933), L, 0, 1, 2.98, true), false, '전환 전에 정지선을 넘으면 진행');
 }
 
 // 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.
@@ -418,6 +428,35 @@ try {
       assert.equal(state.ov?.l, 2, '정차 구급차 옆 일반차로로 우회');
     }
     console.log('[autopilot-drive]', JSON.stringify(r));
+  }
+  // 골목 출발 때 4→3차로 합류에서 SUV 뒤 모서리를 보고 제동하기엔 이미 늦었다.
+  if (!only || only.includes('직진합류')) {
+    await traffic.prepareAutopilot();
+    const X = traffic.apm.X, suv = FleetSpecs.suv_mid;
+    piers.length = 0;
+    for (const hz of [30, 60]) for (const merge of [true, false]) {
+      const edges = [0, 1, 2].map(id => Object.assign(X.mkEdge(1, merge && id ? 10.5 : 14, [140 * id, 0, 140 * (id + 1), 0]),
+        { id, u: id, v: id + 1, ow: 1 }));
+      const car = { id: 'sedan_c', pos: new THREE.Vector3(105, 0, 5.25), yaw: -Math.PI / 2, speed: 13, steer: 0 };
+      const motion = new Float64Array(14), ref = { kind: 'suv_mid', lane: 2, len: suv.length, wid: suv.width, motion, nx: edges[1] };
+      const other = { kind: 0, y: 0, ref };
+      const pilot = createAutopilot({ ...X, st: { mode: 'drive', car }, edges, nodes: [], tb: () => null,
+        edgesNear: (x, z, add) => edges.forEach(e => add(e.id)), laneOff: (e, l) => 3.5 * (l - (X.laneCount(e) - 1) / 2),
+        road: () => true, hit: () => false, obs(x, z, r, add) { add(other); } });
+      assert.ok(pilot.set(true, 390, 0) && pilot.AP.lane === 3);
+      for (let i = 0; i < hz * 5; i++) {
+        const x = 133 + 6 * i / hz, z = 1.75 + (merge ? Math.max(0, Math.min(1.75, (x - 140) / 4)) : 0);
+        ref.edge = edges[+(x >= 140)]; ref.lo = z; other.x = x; other.z = z;
+        motion.set([x % 140, 6, 0, 0, x, 0, z, 1, 0]);
+        pilot.update(1 / hz);
+        if (!i) assert.equal(pilot.AP.why?.[3]?.ref === ref, merge, '출구 차로가 같은 SUV에만 미리 양보');
+        assert.ok(pilot.AP.aD >= -6, '차로 합류 급제동');
+        stepCar(car, spec, 1 / hz);
+        assert.ok(!obbHit(x - car.pos.x, z - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
+          spec.length, spec.width, 1, 0, suv.length, suv.width), '합류 중 SUV 접촉');
+      }
+      assert.ok(car.pos.x > 140, '합류 후 직진');
+    }
   }
   // 빈 직선에서는 차로를 지키되 신호 대기와 무관하게 멈춘 앞차는 조향할 거리가 남았을 때 피한다.
   if (!only || only.includes('직진정차')) {
