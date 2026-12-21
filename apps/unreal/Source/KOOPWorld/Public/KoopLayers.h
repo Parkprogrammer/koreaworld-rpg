@@ -159,7 +159,7 @@ struct Frame
                     std::memcpy(Result.Districts,Data+Cursor+sizeof(Result.Rates),sizeof(Result.Districts));
                     for (const float V:Result.Districts) if (!KoopLive::Level(V)) return false;
                 }
-                std::memcpy(Result.Rates,Data+Cursor,Bytes);
+                std::memcpy(Result.Rates,Data+Cursor,sizeof(Result.Rates));
                 for (const float Rate:Result.Rates) if (!KoopLive::Level(Rate)) return false;
             }
             else if (!std::memcmp(Tag,"ATM1",4))

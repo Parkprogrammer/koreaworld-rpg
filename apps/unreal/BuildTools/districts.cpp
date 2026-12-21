@@ -41,6 +41,8 @@ int main(int Argc,char** Argv)
         auto Packet=Load(Dir+std::to_string(I)+".kxl");
         assert(Frame.Open(Packet.data(),Packet.size()));
         assert(Frame.Base.State.Hour==12.f);
+        assert(!Frame.HasAir && !Frame.Atmosphere.Density && !Frame.Atmosphere.Opacity &&
+            !Frame.Atmosphere.Film && !Frame.Atmosphere.Falling);
         assert(std::abs(Frame.Districts[0]-(I==2?.57f:I==1?.95f:.0855f))<.00001f);
         assert(Frame.Districts[1]>0 && Frame.Districts[2]>0 && Frame.Districts[3]>0);
         for (int J=0;J<4;J++)
