@@ -446,13 +446,15 @@ export class Program {
       return;
     }
     if (s.init) this.run([s.init], top);
+    // In GLSL the step also runs after a continue, so it stands at the start of every round but the first.
     let jumps = false;
     walk(s.body, x => { jumps ||= x.k === 'continue'; });
-    if (jumps && step) throw new Error('GLSL: continue in this loop');
+    const later = jumps && step && bool(false).toVar();
     Loop(() => {
+      if (later) { If(later, () => { this.value(step, top); }); later.assign(true); }
       if (c) If(N(this.value(c, top)).not(), () => Break());
       this.run(s.body, this.scope(top), ret);
-      if (step) this.value(step, top);
+      if (step && !later) this.value(step, top);
     });
   }
 }
