@@ -165,6 +165,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // yellow gas risers and meters on villa walls, convex mirrors at alley mouths (alley-life.js)
   let al = null;
   import('./alley-life.js').then(m => { if (!dead) al = m.createAlleyLife(deps, scene); }, () => {});
+  // recessed windows, frames and sills on the walls near the camera (facade-relief.js)
+  let fr = null;
+  import('./facade-relief.js').then(m => { if (!dead) fr = m.createFacadeRelief(deps, scene); }, () => {});
   // school zone fences, signs and road markings (school-zone.js)
   let sz = null;
   import('./school-zone.js').then(m => { if (!dead) sz = m.createSchoolZone(deps, scene); }, () => {});
@@ -220,7 +223,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

@@ -46,8 +46,8 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
         for (let f = 2; f < rows; f++) {
           const y = gc + f * fh;
           if ((facing || shop) && y < gc + 4.5 + fh * 1.5) continue; // 도로 쪽,상가 띠 면: 띠 위 두 층(projecting-signs 창 간판 시트 j = 0, 1) 피함
-          // wall-units 실외기 자리(그 격자 round(L/3.3), 같은 해시,확률, 뒤 생략 판정 전): 층 바닥 0.05~0.65m, 폭 ±0.45m → 방범창,화분대,발코니는 그 폭과 겹치면 생략
-          const bu = Mmax(1, Mround(L / 3.3)), ac = [...Array(bu)].map((_, j) => (j + 0.5) / bu * L).filter(u => hash((xi + ux * u) * 1.7 + f, (zi + uz * u) * 1.3 - f) < (facing ? 0.55 : 0.2));
+          // wall-units 실외기 자리(같은 창 격자, 같은 해시,확률, 뒤 생략 판정 전): 층 바닥 0.05~0.65m, 폭 ±0.45m → 방범창,화분대,발코니는 그 폭과 겹치면 생략
+          const bu = bays, ac = [...Array(bu)].map((_, j) => (j + 0.5) / bu * L).filter(u => hash((xi + ux * u) * 1.7 + f, (zi + uz * u) * 1.3 - f) < (facing ? 0.55 : 0.2));
           for (let k = 0; k < bays; k++) {
             const t = (k + 0.5) * bw;
             if (t < 1.2 || t > L - 1.2) continue;
