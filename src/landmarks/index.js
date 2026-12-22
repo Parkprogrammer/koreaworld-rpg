@@ -892,6 +892,9 @@ const HERO_REGIONS = {
   'seoul-forest': loadNortheast,
 };
 
+// The atlas and the game must use the same set of procedural models.
+export function heroRegionFor(id) { return HERO_REGIONS[id]; }
+
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
 const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
 function buildFarSilhouette(id, mat) {
@@ -1382,7 +1385,7 @@ export function createLandmarkManager({
   const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
-    const loadRegion = HERO_REGIONS[meta.id];
+    const loadRegion = heroRegionFor(meta.id);
     if (!loadRegion && !meta.glb) continue;
     const x = toX(meta.lon);
     const z = toZ(meta.lat);
