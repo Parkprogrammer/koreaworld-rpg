@@ -15,7 +15,7 @@ import { bench } from './park-furniture.js';
 export const OPEN_LAWN = new Set(['서울광장']);
 const R = 380, MAXB = 9000;
 const lin = c => c.map(v => v ** 2.2);
-const TIMBER = lin([.5, .32, .2]), DIRT = lin([.56, .47, .36]);
+const TIMBER = lin([.44, .34, .25]), DIRT = lin([.56, .47, .36]);
 const YEL = lin([.92, .76, .2]), GRN = lin([.25, .6, .35]), BLU = lin([.2, .42, .78]), STEEL = lin([.6, .6, .62]);
 export const area = P => { let a = 0; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) a += P[j * 2] * P[i * 2 + 1] - P[i * 2] * P[j * 2 + 1]; return Math.abs(a) / 2; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(ax + dx * t - x, az + dz * t - z); };

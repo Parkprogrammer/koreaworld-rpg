@@ -11,7 +11,7 @@
 //   Drawing: every plant is one InstancedMesh with one procedural atlas (one draw call and one shadow draw, only the nearest plants cast);
 //   a type attribute picks hedge, dome or tuft from three positions per vertex, and near plants are drawn as up to four turned copies, so
 //   leaves are dense up close and cheap far away. Lamps are one more draw call. Benches, fences, kerbs and boards use the shared box pool.
-//   Planning runs 3 ms a frame. Simplification: lamps glow at night but throw no pool of light. Out of the main bundle (sign-extras.js).
+//   Planning runs 3 ms a frame. Lamps draw their pool of light on the path in the same call (added light, no real light source). Out of the main bundle (sign-extras.js).
 import { hash, pip } from './alley-life.js';
 import { boxPool } from './box-pool.js';
 import { edgeD, edgeWalk, area, OPEN_LAWN } from './small-parks-seoul.js';
@@ -29,7 +29,7 @@ const TONE = {
   summer: [[.35, .47, .19], [.21, .34, .17], [.32, .46, .19], [.33, .46, .18], [.46, .58, .28], [.44, .54, .28], [.31, .44, .22]],
   spring: [[.42, .53, .20], [.24, .37, .17], [.40, .52, .21], [.40, .52, .20], [.50, .57, .30], [.50, .54, .30], [.33, .45, .23]],
   autumn: [[.36, .45, .19], [.21, .33, .17], [.44, .31, .16], [.35, .44, .18], [.72, .62, .38], [.84, .52, .62], [.32, .43, .22]],
-  bare: [[.40, .45, .26], [.26, .35, .22], [.43, .33, .24], [.40, .44, .24], [.68, .59, .44], [.65, .56, .44], [.36, .44, .26]],
+  bare: [[.40, .45, .26], [.26, .35, .22], [.43, .33, .24], [.40, .44, .24], [.60, .51, .37], [.60, .51, .40], [.36, .44, .26]],
 };
 const LT = Object.fromEntries(Object.entries(TONE).map(([k, v]) => [k, v.map(lin)]));
 const ramp = (d, a, b, c, e) => d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d <= c ? 1 : (e - d) / (e - c);
@@ -280,7 +280,7 @@ int i=int(t+.5);vec3 c=uTone[i];float y=s<.5?position.y:s<1.5?aP1.y:aP2.y;
 float fl=fract(sin(floor(instanceMatrix[3].x*.11)*12.9898+floor(instanceMatrix[3].z*.11)*78.233)*43758.5453);
 vec3 pet=fl<.45?vec3(.80,.09,.32):fl<.72?vec3(.86,.26,.47):fl<.88?vec3(.84,.13,.10):vec3(.92,.84,.84);
 if(k==2.)c=pet;else if(aCard.y<.5&&t>1.5&&t<2.5)c=mix(c,pet*.7,uBloom*.7);
-if(k==5.&&q.y>.7)c=mix(c,vec3(.60,.53,.43),.7);if(t>4.5&&t<5.5&&q.y<.4)c=mix(c,uTone[4],.6);
+if(k==5.&&q.y>.7)c=mix(c,vec3(.47,.41,.32),.75);if(t>4.5&&t<5.5&&q.y<.4)c=mix(c,uTone[4],.6);
 vTint=c*(s>1.5?mix(.34,1.12,smoothstep(0.,.75,y)):mix(.36,1.08,smoothstep(0.,.95,y)))*(aCard.y<.5?.72:.8+.42*aCard.x);
 #endif
 }
@@ -298,7 +298,7 @@ const patch = (mat, u, depth) => {
 };
 function lampGeometry(THREE) {
   const parts = [[new THREE.CylinderGeometry(.11, .13, .32, 8), .16, [.16, .17, .17], 0], [new THREE.CylinderGeometry(.045, .07, 3.5, 8), 1.95, [.16, .17, .17], 0], [new THREE.CylinderGeometry(.13, .06, .1, 12), 3.72, [.16, .17, .17], 0],
-    [new THREE.CylinderGeometry(.2, .15, .26, 12), 3.9, [.86, .85, .8], 1], [new THREE.CylinderGeometry(.06, .3, .1, 14), 4.08, [.16, .17, .17], 0]];
+    [new THREE.CylinderGeometry(.2, .15, .26, 12), 3.9, [.86, .85, .8], 1], [new THREE.CylinderGeometry(.06, .3, .1, 14), 4.08, [.16, .17, .17], 0], [new THREE.CylinderGeometry(6.5, 6.5, .001, 20, 1), .28, [0, 0, 0], 2]]; // the last one is the pool of light on the ground
   const P = [], N = [], C = [], K = [], I = [];
   for (const [g, y, c, k] of parts) { const b = P.length / 3; g.translate(0, y, 0); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { C.push(...lin(c)); K.push(k); } for (const i of g.index.array) I.push(i + b); g.dispose(); }
   const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['aLit', K, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); g.setIndex(I); return g;
@@ -335,8 +335,9 @@ export function createParkPlanting({ THREE }, scene) {
     // only the nearest plants cast. The depth material is a patched copy of the renderer's own, made at the first shadow draw (skipped)
     let all = 0; mesh.onBeforeShadow = (r, o, c, l, g, depth) => { all = mesh.count; mesh.count = mesh.customDepthMaterial ? near : 0; if (!mesh.customDepthMaterial && depth?.isMeshDepthMaterial) { const m = depth.clone(); m.map = tex; m.alphaTest = .42; m.side = THREE.DoubleSide; mesh.customDepthMaterial = patch(m, U, true); } }; mesh.onAfterShadow = () => { mesh.count = all; };
     mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000 % 1000; };
-    const lm = new THREE.MeshLambertMaterial({ vertexColors: true }); lm.onBeforeCompile = s => { s.uniforms.uGlow = uGlow; s.vertexShader = 'attribute float aLit;varying float vLit;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;'); s.fragmentShader = 'uniform float uGlow;varying float vLit;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vLit*uGlow*vec3(2.2,1.75,1.2);'); };
-    lm.customProgramCacheKey = () => 'park-lamp-1';
+    // post and light pool in one draw: colour is added as it is, alpha 1 covers (post), alpha 0 only adds (pool, thrown away by day)
+    const lm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor }); lm.onBeforeCompile = s => { s.uniforms.uGlow = uGlow; s.vertexShader = 'attribute float aLit;varying float vLit;varying vec2 vPool;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vPool=position.xz/6.5;'); s.fragmentShader = 'uniform float uGlow;varying float vLit;varying vec2 vPool;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if(vLit>1.5){float r2=dot(vPool,vPool);if(uGlow<.02||r2>=1.)discard;outgoingLight=vec3(1.,.82,.6)*uGlow*1.1*pow(1.-r2,2.)*(.3+.7/(1.+5.*r2));diffuseColor.a=0.;}\n#include <opaque_fragment>').replace('#include <fog_fragment>', 'if(vLit<1.5){\n#include <fog_fragment>\n}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=step(.5,vLit)*uGlow*vec3(2.2,1.75,1.2);'); };
+    lm.customProgramCacheKey = () => 'park-lamp-2';
     lamps = new THREE.InstancedMesh(lampGeometry(THREE), lm, MAXL); lamps.name = 'park-path-lamps'; lamps.count = 0; lamps.frustumCulled = false;
     pool = boxPool(THREE, scene);
     return true;
