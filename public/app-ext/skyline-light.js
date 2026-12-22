@@ -99,7 +99,8 @@ function panoramaCoverage(tiles, {x,y,z}, frustum, box) {
 // into the displayed one over the next cycle instead of replacing it at once:
 // the pane shader assumes a 38 m ball, and a hard swap between two centres
 // makes every nearer reflection jump.
-export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor}) {
+// ticks: ms per face at 512 px, Ultra and High. restMs: per face once the view is still.
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, ticks=[48,66,100], restMs=2000}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3(), centre = new T.Vector3(), next = new T.Vector3();
   const frustum = new T.Frustum(), clip = new T.Matrix4(), box = new T.Box3();
@@ -211,7 +212,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       coverage=panoramaCoverage(facadeTiles,pos,frustum,box);
     }
     // One face per 100 ms (four per 0.4 s) on High; the strip lags at most 6 m at 14 m/s.
-    const tick=size===512 ? 48 : env.quality==='ultra' ? 66 : 100;
+    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2];
     due=now+tick;
     const sparse=!(coverage&(JUNCTION|CAPTURE));
     if (!(coverage&(DISTANT|CAPTURE))) {
@@ -256,7 +257,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       const sun=preset+':'+(env.sunDir?.toArray?.().map(v=>v.toFixed(2)).join() ?? '');
       still=origin.distanceToSquared(stillAt)<.09 && sun===stillSun ? still+1 : 0;
       stillAt.copy(origin); stillSun=sun;
-      if (still>1 && !globalThis.__koopReflectAll) due=now+2000;
+      if (still>1 && restMs && !globalThis.__koopReflectAll) due=now+restMs;
       [done,write]=[write,done];
       next.copy(origin);
       if (u.uBlockMix.value<1) {
