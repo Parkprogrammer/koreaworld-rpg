@@ -4,9 +4,9 @@
 
 `main` 1cee771a against the work branch with the same camera, light and 1100 x 620 frame. Drawn in a standalone viewer, not in the game. Orange marks changed pixels. Dimensions and small parts are estimates.
 
-수정 후 그림은 디테일한 버전이다. 화질이 보통 이상이면 45 m 안에서 디테일한 버전, 160 m까지 일반 버전, 900 m까지 멀리 있는 버전을 쓰고, 저화질과 저사양 모드는 일반 버전부터 쓴다. 역 안 열차와 북한 차량은 화질에 따라 디테일과 일반 가운데 하나를 쓴다. 한 량 삼각형은 디테일 10,300~26,000개, 일반 4,800~12,300개, 멀리 800~2,500개다(남한 차량).
+수정 후 그림은 디테일한 버전이다. 화질이 보통 이상이면 45 m 안에서 디테일한 버전, 160 m까지 일반 버전, 900 m까지 멀리 있는 버전을 쓰고, 저화질과 저사양 모드는 일반 버전부터 쓴다. 역 안 열차와 북한 차량은 화질에 따라 디테일과 일반 가운데 하나를 쓴다. 한 량 삼각형은 디테일 10,300~26,000개, 일반 4,800~12,800개, 멀리 800~2,500개다(남한 차량).
 
-The After pictures show the detailed version. On medium graphics and above, cars use it within 45 m, the normal version up to 160 m and the far version up to 900 m. Low graphics starts from the normal version. Station trains and North Korean vehicles pick detailed or normal by the graphics setting. Triangles per South Korean car: detailed 10,300 to 26,000, normal 4,800 to 12,300, far 800 to 2,500.
+The After pictures show the detailed version. On medium graphics and above, cars use it within 45 m, the normal version up to 160 m and the far version up to 900 m. Low graphics starts from the normal version. Station trains and North Korean vehicles pick detailed or normal by the graphics setting. Triangles per South Korean car: detailed 10,300 to 26,000, normal 4,800 to 12,800, far 800 to 2,500.
 
 ![Detailed, normal and far versions side by side](three-versions.png)
 

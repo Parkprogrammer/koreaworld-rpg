@@ -127,20 +127,21 @@ const lampUnit = (k, x, y, z, r, m, d = [0, 0, 1]) => { k.lathe([x, y, z], d, [[
 
 // KTX 동력차: 몸통 뒤에서 코끝까지 한 곡면. 코는 단면을 줄이며 둥글게 닫고, 앞 유리와 전조등은 같은 곡면 위에 얹는다.
 function ktxPower(k, tail) {
-  const L = 22, nose = 5.8, zb = L / 2 - nose, B = [[.95, 1.2, WHITE], [1.2, 1.38, NAVY], [1.38, 2.0, WHITE], [2.0, 2.6, NAVY], [2.6, 3.45, WHITE]];
+  const L = 22, nose = 4.8, zb = L / 2 - nose, B = [[.95, 1.2, WHITE], [1.2, 1.38, NAVY], [1.38, 2.0, WHITE], [2.0, 2.6, NAVY], [2.6, 3.45, WHITE]];
   const S = section(1.405, .95, 3.45, 4.05, { cuts: [1.2, 1.38, 2.0, 2.6], tuck: .2, n: k.lite ? 5 : 10 }), sn = k.lite ? 8 : k.fine ? 30 : 20, sm = k.lite ? 2 : k.fine ? 8 : 6;
-  const top = curve([[0, 4.05], [.12, 4.04], [.24, 3.92], [.36, 3.58], [.5, 3.06], [.6, 2.82], [.74, 2.6], [.86, 2.34], [.95, 2.06], [1, 1.86]]), wid = curve([[0, 1], [.25, .99], [.45, .95], [.65, .875], [.82, .78], [.94, .68], [1, .6]]), low = curve([[0, .95], [.4, .86], [.75, .74], [1, .74]]), rnd = curve([[0, 0], [.25, .12], [.6, .5], [1, .7]]);
+  // 실물처럼 뭉툭한 코: 앞 유리는 45도쯤 서고, 짧은 덮개 아래에서 앞면이 거의 곧게 떨어진다. 폭은 끝까지 넓다
+  const top = curve([[0, 4.05], [.1, 4.03], [.2, 3.93], [.27, 3.74], [.37, 3.27], [.46, 2.88], [.56, 2.73], [.7, 2.52], [.82, 2.29], [.92, 2.07], [1, 1.9]]), wid = curve([[0, 1], [.3, .99], [.5, .95], [.7, .88], [.86, .8], [1, .7]]), low = curve([[0, .95], [.45, .9], [.75, .8], [1, .78]]), rnd = curve([[0, 0], [.25, .06], [.5, .26], [.75, .52], [1, .7]]);
   const half = S.pts, len = [0]; for (let i = 1; i < half.length; i++) len.push(len[i - 1] + Math.hypot(half[i][0] - half[i - 1][0], half[i][1] - half[i - 1][1]));
   const T1 = len.map(l => { const a = (-62 + 152 * l / len.at(-1)) * PI / 180; return [max(0, cos(a)) ** .6, ((sin(a) + sin(62 * PI / 180)) / (1 + sin(62 * PI / 180))) ** .8]; });
   // u: 0 오른쪽 아래 .. n 꼭대기 .. 2n 왼쪽 아래(고리 번호), s: 0 몸통 .. 1 코끝
   const n = half.length - 1, ringPt = (i, s) => {
     const j = i <= n ? i : 2 * n - i, sg = i <= n ? 1 : -1, r = rnd(s), hw = S.hw * wid(s), yb = low(s), yt = top(s), x = hw * ((1 - r) * half[j][0] / S.hw + r * T1[j][0]), y = yb + (yt - yb) * ((1 - r) * (half[j][1] - S.y0) / (S.h - S.y0) + r * T1[j][1]);
-    const q = s > .93 ? sqrt(max(0, 1 - ((s - .93) / .07) ** 2)) : 1, yc = 1.3; return [sg * x * q, yc + (y - yc) * q, zb + nose * s];
+    const q = s > .88 ? max(0, 1 - ((s - .88) / .12) ** 2.3) ** (1 / 2.3) : 1, yc = 1; return [sg * x * q, yc + (y - yc) * q, zb + nose * s];
   };
   // 유리와 등은 곡선이 아니라 실제로 그린 면 위에 앉힌다
   const lerp3 = (a, b, f) => a.map((v, c) => v + (b[c] - v) * f);
   const surf = (u, s) => { const i = max(0, min(2 * n - 1, Math.floor(u))), f = u - i; let j = 0; while (j < st.length - 2 && s > st[j + 1]) j++; const at = q => lerp3(ringPt(i, q), ringPt(i + 1, q), f); return lerp3(at(st[j]), at(st[j + 1]), (s - st[j]) / (st[j + 1] - st[j])); };
-  const st = []; for (let i = 0; i <= sn; i++) st.push(.93 * i / sn); for (let i = 1; i <= sm; i++) st.push(.93 + .07 * sin(i / sm * PI / 2));
+  const st = []; for (let i = 0; i <= sn; i++) st.push(.88 * i / sn); for (let i = 1; i <= sm; i++) st.push(.88 + .12 * sin(i / sm * PI / 2));
   const bandOf = j => { const q = j < n ? j : 2 * n - 1 - j, y = (half[q][1] + half[q + 1][1]) / 2; return y > 3.45 ? null : B.find(b => y < b[1])[2]; };
   // 행을 고리 방향으로 두어(오른쪽 아래에서 위로) 겉면이 바깥을 본다
   const R = []; for (let j = 2 * n; j >= 0; j--) R.push(st.map(s => ringPt(j, s)).reverse());
@@ -153,16 +154,19 @@ function ktxPower(k, tail) {
     const g = []; for (let i = 0; i <= nu; i++) g.push(row(1 - 2 * i / nu).reverse()); k.grid(g, (i, j) => { const a = max(abs(1 - 2 * (i + .5) / nu), abs(1 - 2 * (j + .5) / ns)); return rim && a > 1 - rimW * 1.3 ? rim : m; }, { crease: 60 });
   };
   const iu = y => { let i = 0; while (half[i + 1][1] < y) i++; return i + (y - half[i][1]) / (half[i + 1][1] - half[i][1]); };
-  patch(n, n - iu(2.9), .335, .115, GLASS, { rim: RUBBER, round: .3, nu: 24, ns: 12, rise: .018 }); // 앞 유리
+  const wide = n - iu(3.2); for (const s of [1, -1]) patch(n + s * wide * .5, wide * .535, .362, .083, GLASS, { rim: RUBBER, round: .035, nu: 12, ns: 12, rise: .018, rimW: .09 }); // 두 장짜리 앞 유리
+  patch(n, wide * 1.02, .464, .012, DARK, { round: .1, nu: 24, ns: 4, rise: .022 }); // 유리 밑 검은 띠
   for (const s of [1, -1]) {
-    const U = u => s > 0 ? u : 2 * n - u; patch(U(iu(3.02)), .95, .17, .055, GLASS, { rim: RUBBER, round: .35, rise: .014 }); // 옆 창
-    patch(U(iu(2.42)), 1.35, .775, .07, DARK, { rim: CHROME, round: .5, rise: .016, rimW: .1 }); // 전조등 덮개
-    for (const [d, r] of [[-.026, .095], [.026, .075]]) { const p = surf(U(iu(2.42)), .775 + d), q = [p[0] * 1.0, p[1], p[2]], nx = s * .5; k.lathe([q[0] - nx * .02, q[1] + .0, q[2] - .02], [nx, .35, .79], [[0, r + .012], [.045, r + .012], [.05, r], [.052, r * .6], [.056, 0]], i => i < 2 ? CHROME : tail ? REDLAMP : LAMP, 18, 60); }
+    const U = u => s > 0 ? u : 2 * n - u; patch(U(iu(2.98)), .8, .25, .06, GLASS, { rim: RUBBER, round: .2, rise: .014, slant: -.03 }); // 옆 창
+    const g = (n - iu(3.45)) / 10, ul = n - 6.1 * g; patch(U(ul), 3.1 * g, .84, .054, DARK, { rim: CHROME, round: .7, rise: .016, rimW: .08, slant: s * .04, nu: 20 }); // 전조등 덮개
+    for (const [d, r] of [[-.75, .1], [.95, .085]]) { const q = surf(U(ul + d * g), .84 + d * .014), nx = s * .3; const o = k.lite ? .04 : 0; k.lathe([q[0] + nx * (o - .02), q[1] + o * .7, q[2] - .02 + o], [nx, .55, .78], [[0, r + .012], [.045, r + .012], [.05, r], [.052, r * .6], [.056, 0]], i => i < 2 ? CHROME : tail ? REDLAMP : LAMP, 18, 60); }
   }
-  // 코끝 연결기 덮개 줄, 앞 유리 닦개, 배장기
-  for (const s of [.9]) k.tube(Array.from({ length: 25 }, (_, i) => surf(2 * n * i / 24, s).map((v, c) => c === 2 ? v + .004 : v * 1.002)), .008, DARK, 5);
-  k.sides(() => { const a = surf(n - 1.2, .452), b = surf(n - 3.2, .36); k.tube([[a[0], a[1] + .03, a[2] + .02], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .055, (a[2] + b[2]) / 2 + .03], [b[0], b[1] + .04, b[2] + .02]], .014, RUBBER, 6); });
-  const ap = Array.from({ length: 17 }, (_, i) => { const x = -1.12 + .14 * i, q = (x / 1.12) ** 2; return [x, L / 2 - .42 - 1.5 * q * (.55 + .45 * q)]; }); k.grid(ap.map(([x, z]) => [[x * .94, .2, z - .1], [x * .98, .3, z], [x, .62, z - .02], [x * .97, .86, z - .22]]), DARK, { crease: 50 }); k.grid(ap.map(([x, z]) => [[x * .94, .2, z - .1], [x * .8, .2, z - .5], [x * .8, .8, z - .5]]).reverse(), IRON);
+  if (!k.lite) for (let i = -3; i <= 3; i++) { const a = surf(n + i * .32, .81), b = surf(n + i * .32, .87); k.tube([[a[0], a[1] + .006, a[2]], [b[0], b[1] + .006, b[2]]], .018, DARK, 4); } // 전조등 사이 통풍 줄
+  // 코끝 연결기 덮개 줄, 앞 유리 닦개, 코 아래로 이어지는 치마
+  k.tube(Array.from({ length: 25 }, (_, i) => surf(2 * n * i / 24, .905).map((v, c) => c === 2 ? v + .004 : v * 1.002)), .008, DARK, 5);
+  k.sides(() => { const a = surf(n - .5, .44), b = surf(n - 2.6, .37); k.tube([[a[0], a[1] + .03, a[2] + .02], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .055, (a[2] + b[2]) / 2 + .03], [b[0], b[1] + .04, b[2] + .02]], .014, RUBBER, 6); });
+  const js = iu(1.2), ss = st.filter(s => s > .56), edge = [...ss.map(s => surf(2 * n - js, s)), ...ss.slice(0, -1).reverse().map(s => surf(js, s))];
+  k.grid(edge.map(([x, y, z]) => [[x * .5, .36, z - .5], [x * .9, .36, z - .16], [x * .97, .46, z - .05], [x, .74, z + .004], [x * 1.003, y, z + .006]]), (i, j) => j < 2 ? DARK : ROOF2, { crease: 50 });
   // 몸통: 기계실 통풍창, 승무원 문, 벽
   const z0 = -L / 2, vents = [[-9.2, -7.6], [-4.4, -2.9], [-2.7, -1.2], [-1.0, .5]].map(([a, b]) => louver(a, b, 2.68, 3.32, 8, WHITE, ROOF2));
   const cols = wallsBetween([...vents, leafDoor(-6.95, -6.15, 1.12, 3.05, WHITE, { win: [2.0, 2.6], fill: NAVY, rail: true }), leafDoor(2.9, 3.62, 1.12, 3.05, WHITE, { win: [2.0, 2.6], fill: NAVY, rail: true })], z0, zb);
