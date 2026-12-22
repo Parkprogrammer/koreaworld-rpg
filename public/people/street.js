@@ -1,12 +1,10 @@
-// Everybody npc.js puts in the street, a shop, a station or a home, drawn with the realistic people. Same handle as
-// npc-avatars.js, which it replaces when the game is opened with ?people=1.
+// Everybody npc.js puts in the street, a shop, a station or a home, drawn with the realistic people. Same handle as npc-avatars.js, which it
+// replaces when the game is opened with ?people=1.
 import { citizenAvatar } from '../npc/citizen-avatar.js';
-import { createDriver, seedOf } from './actor.js';
+import { createDriver, inSkirt, seedOf } from './actor.js';
+import { createHabits } from './habits.js';
 import { lookFrom } from './wardrobe.js';
 import { getStage, season } from './stage.js';
-import { createHeld } from './held.js';
-import { createDoing, doing } from './doing.js';
-import { gesture } from './gestures.js';
 
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
@@ -21,34 +19,31 @@ export function dressFor(a) {
 const work = av => ({ ...av, trim: null, outer: null, top: av.body === 'f' ? 'f-adventurer-top' : 'm-adventurer-top', legs: av.body === 'f' ? 'f-suit-legs' : 'm-suit-legs', feet: av.body === 'f' ? 'f-casual-feet' : 'm-casual2-feet' });
 
 export function createNearAvatars({ scene, THREE, slots }) {
-  const cast = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0), grip = new THREE.Vector3(), axis = new THREE.Vector3(); let stage = null, levels = null, held = null, off = false, clock = 0, shown = 0;
-  const ready = getStage().then(s => { stage = s; levels = s.levels; if (!off) held = createHeld({ THREE: s.THREE, props: s.props, group: levels.group }); }).catch(e => console.warn('[people]', e));
+  const cast = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0), grip = new THREE.Vector3(), axis = new THREE.Vector3(); let stage = null, levels = null, off = false, clock = 0, shown = 0;
+  const ready = getStage().then(s => { stage = s; levels = s.levels; }).catch(e => console.warn('[people]', e));
 
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(a.duty ? work(raw) : raw, { id, age: +a.npc.age || undefined, ...dressFor(a) });
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
-    const e = { id, body, raw, duty: a.duty, inside: !!a.inside, size: look.scale || 1, skirt: look.wear.some(w => /skirt|dress/.test(w.name)), driver: createDriver(stage.bank, look, seedOf(id)), hands: null, a: null, at: clock, dt: 0, line: '' };
-    e.follow = createDoing(e.driver.acts, gesture);
-    body.onPose = bones => pose(e, bones, look); cast.set(id, e); return e;
+    const e = { id, body, raw, duty: a.duty, inside: !!a.inside, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, hands: null, posed: false };
+    e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) }); const list = () => body.info.bones;
+    body.onPose = bones => {
+      e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked;
+      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt); if (e.a) table(e); e.dt = 0; e.posed = true;
+    };
+    cast.set(id, e); return e;
+  }
+  // The spoon and the cup of the table go where the hand has them.
+  const world = (e, p, v) => { const a = e.a, s = e.size, c = Math.cos(a.yaw), n = Math.sin(a.yaw); return v.set(a.x + (c * p[0] + n * p[2]) * s, a._gy + p[1] * s, a.z + (c * p[2] - n * p[0]) * s); };
+  function table(e) {
+    const { a } = e, s = e.habits.get('spoon')?.arg, d = e.habits.get('drink')?.arg;
+    if (s?.grip && a.spoon?.place && s.weight > .98) { const c = Math.cos(a.yaw), n = Math.sin(a.yaw), x = s.axis; a.spoon.place(world(e, s.grip, grip), axis.set(c * x[0] + n * x[2], x[1], c * x[2] - n * x[0])); }
+    if (d?.at && a.cup) a.cup.place(world(e, d.at, grip), d.tilt);
   }
   // The person furthest in the past makes room.
   function forget() { let old = null; for (const e of cast.values()) if (!e.listed && (!old || e.at < old.at)) old = e; if (old) leave(old.id, old); return !!old; }
-  function leave(id, e) { rest(e); e.hands?.drop(); levels.remove(id); cast.delete(id); }
-  function rest(e) { if (e.a) { e.a._av = 0; e.a = null; } e.body.visible = false; }
-
-  // a point of the world in the space of the person's joints, and back
-  const into = (a, s) => p => { const x = p.x - a.x, z = p.z - a.z, c = Math.cos(a.yaw), n = Math.sin(a.yaw); return [(c * x - n * z) / s, (p.y - a._gy) / s, (n * x + c * z) / s]; };
-  const world = (a, s, p, v) => { const c = Math.cos(a.yaw), n = Math.sin(a.yaw); return v.set(a.x + (c * p[0] + n * p[2]) * s, a._gy + p[1] * s, a.z + (c * p[2] - n * p[0]) * s); };
-
-  function pose(e, bones, look) {
-    const { a, driver, body } = e; if (!a) return; const s = body.info.scale, list = doing(a, { spot: into(a, s), line: e.line, clip: driver.mind.clip, skirt: e.skirt });
-    e.follow(list); e.mood = driver.pose({ bones, list: body.info.bones, leg: body.leg, bodyY: body.bodyY, look }, e.dt, true);
-    for (const g of list) { // the spoon and the cup go where the hand has them
-      if (g.name === 'spoon' && g.arg.grip && a.spoon?.place && a.spoon.weight > .98) { const c = Math.cos(a.yaw), n = Math.sin(a.yaw), d = g.arg.axis; a.spoon.place(world(a, s, g.arg.grip, grip), axis.set(c * d[0] + n * d[2], d[1], c * d[2] - n * d[0])); }
-      if (g.name === 'drink' && g.arg.at) a.cup.place(world(a, s, g.arg.at, grip), g.arg.tilt);
-    }
-    e.hands ||= held.hands(bones, body.info.bones, look); e.hands.hold(list.filter(g => g.prop).map(g => ({ ...g.prop, side: g.side }))); e.hands.place(body, e.dt); e.dt = 0;
-  }
+  function leave(id, e) { rest(e); e.hands?.dispose(); levels.remove(id); cast.delete(id); }
+  function rest(e) { if (e.a) { e.a._av = e.a._held = 0; e.a = null; } e.body.visible = false; }
 
   // One frame of the listed citizens. finish() has to follow before the scene is drawn.
   function step(dt, all, px, pz, selected, lowNow, speaker) {
@@ -60,15 +55,16 @@ export function createNearAvatars({ scene, THREE, slots }) {
       if (e && a.avatar && e.raw !== a.avatar) { if (JSON.stringify(e.raw) !== JSON.stringify(a.avatar)) { leave(id, e); e = null; } else e.raw = a.avatar; }
       if (e && (e.duty !== a.duty || e.inside !== !!a.inside)) { leave(id, e); e = null; }          // changed clothes: work, indoors
       e ||= enter(id, a); if (!e) continue;
-      if (e.a !== a) { if (e.a) e.a._av = 0; e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
-      const { body, driver } = e; body.visible = true; e.line = a === speaker ? a._bt || '' : ''; driver.think(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a, e.line, body.leg * e.size);
+      if (e.a !== a) { if (e.a) e.a._av = e.a._held = 0; e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
+      const { body, driver } = e; body.visible = true; const line = a === speaker ? a._bt || '' : ''; driver.think(dt, a.gaitSpeed || 0, undefined, a, line, body.leg * e.size); a._size = e.size; e.habits.step(a, dt, driver.mind.clip, line);
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw;
       if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
-      a._av = 1; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);          // never two figures for one person, not even while the shape is on its way
+      // Never two figures for one person, and no umbrella without anybody while the shape is on its way.
+      a._av = 1; a._held = !body.ready ? 15 : e.posed ? e.habits.drawn : 0; e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
     }
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }
-  function dispose() { off = true; if (levels) for (const [id, e] of cast) leave(id, e); held?.dispose(); }
-  return { step, finish: () => { if (stage && !off) { held.begin(); stage.finish(); held.end(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get held() { return held; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
+  function dispose() { off = true; if (levels) for (const [id, e] of cast) leave(id, e); }
+  return { step, finish: () => { if (stage && !off) stage.finish(); }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }

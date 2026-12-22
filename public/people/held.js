@@ -1,37 +1,57 @@
-// Things in the hands of the people of the street: phones, bags, canes, skewers, trays. One draw for each kind of thing,
-// however many people hold one. Only people with joints of their own (the closest few dozen) hold anything.
-import { measure } from './poser.js';
+// Everything the people of the street hold or have put down beside them, in two draws: one for solid things and one for clear
+// ones (iced cups). Shapes and grips come from props.js; here they are only collected and placed.
+import { propMaterial } from './props.js';
+import { jointsOf, measure } from './poser.js';
+import { Store, dataTexture } from './batch.js';
 
-export function createHeld({ THREE, props, group }) {
-  const kinds = new Map(), root = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), size = new THREE.Vector3(), at = new THREE.Vector3(), out = new THREE.Matrix4();
-  function kind(key, object) {
-    let k = kinds.get(key); if (!k) kinds.set(key, k = { mesh: null, n: 0, room: 0 });
-    if (k.n >= k.room) {
-      const old = k.mesh, m = k.mesh = new THREE.InstancedMesh(object.geometry, object.material, k.room = Math.max(8, k.room * 2)); m.name = 'held-' + key; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.layers.mask = group.children[0]?.layers.mask ?? 1; m.raycast = () => {};
-      if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); } group.add(m);
-    }
-    k.mesh.geometry = object.geometry; return k;
+const KEEP = 20; // seconds a shape nobody holds stays in the store
+
+export function createHeld({ THREE, props, group, people = 128, vertices = 40e3 }) {
+  const owners = new Set(), rel = new THREE.Matrix4(), body = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), box = new THREE.Box3();
+  // one draw: the shapes in one store, and a matrix for every thing that is out
+  function sheet(material, first, name) {
+    let store = null, room = first, used = 0; const shapes = new Map(), out = [], wide = 16, matrices = dataTexture(THREE, new Float32Array(Math.ceil(people / wide) * wide * 16), wide * 4, Math.ceil(people / wide));
+    const arrays = g => { const a = { index: g.index.array, solid: g.index.count }; for (const k in g.attributes) a[k] = g.attributes[k].array; return a; };
+    // a bigger store, or a fresh one, with what is still in use
+    const renew = like => {
+      const old = store; if (old) { old.mesh.removeFromParent(); old.mesh._matricesTexture = dataTexture(THREE, new Float32Array(4), 1, 1); old.dispose(); }
+      store = new Store(THREE, Object.fromEntries(Object.entries(like.attributes).map(([k, x]) => [k, [x.array.constructor, x.itemSize, x.normalized ? 1 : 0]])), room, room * 4, people, material); const m = store.mesh; m._matricesTexture.dispose(); m._matricesTexture = matrices;
+      m.name = name; m.castShadow = name === 'held'; if (name !== 'held') m.renderOrder = 4; for (const o of group.children) m.layers.mask |= o.layers.mask; group.add(m); for (const [k, s] of shapes) if (clock - s.seen > KEEP) shapes.delete(k); else s.range = store.put(arrays(s.g));
+    };
+    const shape = g => {
+      let s = shapes.get(g.uuid); if (s) { s.seen = clock; return s; } if (!store) renew(g); s = { g, seen: clock, range: store.put(arrays(g)) }; shapes.set(g.uuid, s);
+      while (!s.range) { let live = 0; for (const x of shapes.values()) if (clock - x.seen <= KEEP) live += x.g.attributes.position.count; if (live > room * .8) room = Math.ceil(live * 1.4); renew(g); if (!s.range) room = Math.ceil(room * 1.4); }
+      return s;
+    };
+    return {
+      get mesh() { return store?.mesh || null; }, get used() { return used; }, begin() { used = 0; },
+      put(g, m) { if (used >= people) return; out[used * 2] = shape(g); out[used * 2 + 1] = used; m.toArray(matrices.image.data, used++ * 16); },
+      end() { if (!store) return; for (let i = 0; i < used; i++) out[i * 2] = out[i * 2].range; store.show(out, used * 2); if (used) matrices.needsUpdate = true; store.mesh.visible = used > 0; },
+      dispose() { store?.mesh.removeFromParent(); store?.dispose(); matrices.dispose(); material.dispose(); },
+    };
   }
+  let clock = 0; const solid = sheet(propMaterial(THREE), vertices, 'held'), clear = sheet(Object.assign(propMaterial(THREE, true), { opacity: .2 }), vertices / 8, 'held-clear');
+  const draw = (object, m) => { solid.put(object.geometry, m); for (const o of object.children) clear.put(o.geometry, m); };
+
   return {
-    // the hands of one person. list: [{ name, side, colour }]; call hold() when it changes and place() after the pose was written
-    hands(bones, list, look) {
-      const bind = Object.fromEntries(list.map(b => [b.name, { p: [...b.bindP], q: [...b.bindQ], parent: b.parent || null }])), person = { bones, bind, look, marks: measure(bind) }, now = new Map(); let key = '';
-      return {
-        hold(want) {
-          const k = want.map(x => `${x.name}.${x.side}.${x.colour || ''}`).join(); if (k === key) return; key = k; const names = new Set(k.split(','));
-          for (const [n, h] of now) if (!names.has(n)) { h.dispose(); now.delete(n); }
-          for (const x of want) { const n = `${x.name}.${x.side}.${x.colour || ''}`; if (!now.has(n)) now.set(n, props.hold(person, x.name, { side: x.side, colour: x.colour, parent: null })); }
+    // once a frame around the poses
+    begin(dt = 0) { clock += dt; solid.begin(); clear.begin(); }, end() { solid.end(); clear.end(); }, get count() { return solid.used; }, get meshes() { return [solid.mesh, clear.mesh].filter(Boolean); },
+    // One person. body: { bones, list, marks } as poser.js takes them, in the units of the modelled person.
+    owner(b) {
+      const bind = jointsOf(b), who = { bones: b.bones, bind, marks: b.marks || measure(bind) }, hands = new Map(), down = new Map(); let gone = false;
+      const sync = (map, want) => { for (const [k, h] of map) if (!want.has(k)) { h.dispose(); map.delete(k); } for (const [k, x] of want) { let h = map.get(k); if (!h) map.set(k, h = props.hold(who, x.name, { ...x, parent: null })); h.to = x; if (x.to) h.aim(x.to); } };
+      const o = {
+        // needs: of createActor(). parked: of habits.js. position and yaw as the body has them, scale: from the modelled person to metres.
+        show(needs, parked, position, yaw, scale, dt = 0) {
+          if (gone) return; sync(hands, new Map(needs.map(x => [`${x.name}.${x.side}.${x.colour || ''}`, x]))); sync(down, new Map(parked.map(x => [`${x[0]}.${x[1]}`, { name: x[0], colour: x[1], side: 'R', at: x }])));
+          at.copy(position).sub(group.position); body.compose(at, turn.setFromAxisAngle(up, yaw), size.setScalar(scale));
+          for (const h of hands.values()) { h.update(dt); const p = h.object, f = h.to.fold || 0; if (f >= .995) continue; if (f) { const k = 1 - .86 * f; p.scale.x *= k; p.scale.z *= k; } p.updateMatrix(); draw(p, rel.multiplyMatrices(body, p.matrix)); }
+          for (const h of down.values()) { const p = h.object, [, , x, z, a, y] = h.to.at, low = h.low ??= box.copy(p.geometry.boundingBox || (p.geometry.computeBoundingBox(), p.geometry.boundingBox)).min.y; at.set(position.x + Math.cos(yaw) * x + Math.sin(yaw) * z, position.y + y - low, position.z - Math.sin(yaw) * x + Math.cos(yaw) * z).sub(group.position); draw(p, rel.compose(at, turn.setFromAxisAngle(up, yaw + a), size.setScalar(1))); }
         },
-        place(p, dt) {
-          if (!now.size) return; const s = p.info.scale; root.compose(at.copy(p.position).sub(group.position), turn.setFromAxisAngle(up, p.yaw), size.set(s, s, s));
-          for (const [n, h] of now) { h.update(dt); h.object.updateMatrix(); const k = kind(n, h.object); k.mesh.setMatrixAt(k.n++, out.multiplyMatrices(root, h.object.matrix)); }
-        },
-        drop() { for (const h of now.values()) h.dispose(); now.clear(); key = ''; },
+        dispose() { if (gone) return; gone = true; for (const m of [hands, down]) { for (const h of m.values()) h.dispose(); m.clear(); } owners.delete(o); }, get names() { return [...hands.values()].map(h => h.name); },
       };
+      owners.add(o); return o;
     },
-    begin() { for (const k of kinds.values()) k.n = 0; },
-    end() { for (const k of kinds.values()) { const m = k.mesh; m.visible = k.n > 0; if (k.n || m.count) { m.count = k.n; m.instanceMatrix.needsUpdate = true; } } },
-    get count() { let n = 0; for (const k of kinds.values()) n += k.n; return n; }, get draws() { let n = 0; for (const k of kinds.values()) n += k.n ? 1 : 0; return n; },
-    dispose() { for (const k of kinds.values()) { k.mesh.removeFromParent(); k.mesh.dispose(); } kinds.clear(); },
+    dispose() { for (const o of [...owners]) o.dispose(); solid.dispose(); clear.dispose(); },
   };
 }

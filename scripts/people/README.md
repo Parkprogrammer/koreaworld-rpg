@@ -11,13 +11,17 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | File | What it does |
 |---|---|
 | `cast.py` | the list of bodies, face features, expressions, clothes and hair |
+| `costumes.py`, `costumes_paint.py` | costumes: king, spacesuit, sci-fi, medieval, witch, tactical and work vests |
 | `figure.py`, `mh.py`, `rig.py` | body points, joints and weights from the MakeHuman base (CC0) |
 | `cut.py`, `pattern.mjs`, `measure.py` | patterns drafted to the body with FreeSewing (MIT), split into panels |
 | `sew.py`, `wear.py` | panels sewn and dropped onto the body, then tied to the skeleton |
 | `fabric.py`, `weave.py` | cloth, seams, stitches and buttons painted on the flat pattern |
 | `tops.py`, `tops_paint.py` | shirts, knits, vest, blazer, fleece and long coats |
-| `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts and the knit dress |
-| `shoes.py`, `shoes_paint.py`, `shoe.py` | eight kinds of shoes on one last |
+| `tops_more.py`, `more_paint.py` | short sleeves, tank top, scrubs, work and leather jackets, safety vest, dungaree bib and straps, apron |
+| `hanbok.py`, `hanbok_paint.py` | jeogori, chima, baji and durumagi with their ribbons, own cuts |
+| `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
+| `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
+| `shoes.py`, `shoes_paint.py`, `shoe.py` | eleven kinds of shoes on one last |
 | `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
@@ -32,6 +36,13 @@ Rules that keep the parts interchangeable:
 - `layer` orders clothes: 1 trousers and skirts, 1.5 shirts and blouses, 2 knits, 3 blazers and cardigans, 4 coats and jackets. Shirts go under the V-neck sweater, cardigan and blazer, not under the plain sweater. No hood under a high collar.
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
+- Clothes that hang around the legs also carry the shapes `sit`, `crossL` and `crossR`: how far each point lies from where the joints alone would put it when somebody sits. `skirts()` fades them in as the thighs rise, and keeps the knees of somebody in a skirt together. `levels.js` fetches a seated shape of its own for the three near levels; people beyond them keep the standing one.
+- Never give somebody in a skirt or dress the clip `sitChin`: its raised ankle comes through the cloth.
+- Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
+- A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
+- `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
+- `over` in `WARDROBE` is what a piece is draped on, not what it has to be worn with. A dungaree or apron goes over a tee or shirt, a jeogori over a chima (women) or baji (men).
+- Badges are made up. Police, medical and work clothes show no real emblem.
 - Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
 - Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
 - Judge faces in the running game, in building shade as well as in sun: shade shows flat or yellow skin that sunlight and a studio light hide.
