@@ -140,6 +140,6 @@ async function night(T) {
   put('parc1', 'InsulatedGlass', g, 9);
   daylight(T, scene);
   const evening = () => { windowRates.value = [.5, .16, .76, .9]; }, late = () => { windowRates.value = [.1, .1, .3, .3]; };
-  return { scene, views: [['evening', camera(T, [0, 8, 40], [0, 8, 0], 55), evening], ['late', camera(T, [14, 9, 18], [14, 9, 0], 60), late], ['hotel', camera(T, [60, 9, 74], [60, 9, 53], 55), evening]] };
+  return { scene, views: [['evening', camera(T, [.7, 9.3, 40], [.2, 8.1, 0], 55), evening], ['late', camera(T, [14, 9, 18], [14, 9, 0], 60), late], ['hotel', camera(T, [60, 9, 74], [60, 9, 53], 55), evening]] };
 }
 export default { hlod, letters, projecting, landmarks, merged, night };
