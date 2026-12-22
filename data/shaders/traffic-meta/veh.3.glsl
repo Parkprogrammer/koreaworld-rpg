@@ -28,6 +28,21 @@ if(k<2.5){
   bool tall=abs(p.z)>3.;
   float phase=tall?y*12.:(x-y*.22)*15.;
   float cell=1.-smoothstep(.28,.45,abs(fract(phase)-.5));
+#ifdef TGLB
+  // city bus (cityLamps in buses.js): round lenses, a daytime strip above the head lamps
+  if(k<1.5){
+    float q=min(length(vec2(x-.8,y-.84)),length(vec2(x-1.,y-.86)));
+    float strip=step(.96,y),core=(1.-smoothstep(.006,.045,q))*(1.-strip);
+    diffuseColor.rgb*=mix(.22,.8,strip)+.4*smoothstep(.034,.044,q)*(1.-strip);
+    totalEmissiveRadiance+=vec3(.94,.97,1.)*pkd*(strip*(.55+1.1*n)+n*(core*4.2+.22*(1.-strip)));
+  }else{
+    float q=min(abs(y-1.225),abs(y-1.045));q=length(vec2(abs(x)-1.03,q));
+    float ring=1.-smoothstep(.006,.02,abs(q-.052)),brake=mod(floor(vS*.25),2.),cells=.75+.25*sin(p.x*190.)*sin(y*190.);
+    float lamp=y>1.4?1.:step(1.13,y);
+    diffuseColor.rgb*=(.45+.5*cells)*(y>1.4?.6:1.);
+    totalEmissiveRadiance+=vec3(1.,.012,.008)*cells*(n*pkd*(.16+.9*ring+(y>1.4?.6:0.))+brake*(.5+2.2*lamp));
+  }
+#else
   if(k<1.5){
     float rail=tall?.90:y>.74?.852:.645;
     float edge=1.-smoothstep(.009,.025,abs(y-rail));
@@ -45,8 +60,10 @@ if(k<2.5){
     diffuseColor.rgb*=.22+.33*guide;
     totalEmissiveRadiance+=vec3(1.,.005+.016*brake,.008)*power;
   }
+#endif
 }
 else if(k>2.5&&k<3.5){bool s=abs(p.x)>1.2,w=abs(p.y-2.04)<.38&&(s?abs(p.z)<4.55&&fract(p.z*.58)>.15:abs(p.x)<1.08);
+w=w||route;
 diffuseColor.rgb=w?diffuseColor.rgb*.35:vec3(p.y>2.44?.9:.07);
 
 #ifdef TGLB
@@ -57,22 +74,9 @@ if(route){
   roughnessFactor=.16;
 }
 #endif
-if(w&&mod(vB.a,32.)<15.5)totalEmissiveRadiance+=a*max(n-.15,0.)*(s?.8:p.z>4.5?.14:.42);}
+if(w&&mod(vB.a,32.)<15.5)totalEmissiveRadiance+=a*max(n-.15,0.)*(s?.8:p.z>4.5?.14:.42)*(route?mix(.25,1.,smoothstep(.7,2.4,p.y)):1.);}
 else totalEmissiveRadiance+=k>4.5?float(vB.a<31.5)*mix(a,vC.rgb*2.5+.15,step(p.x,-.28))*float(length(fract(g)-.5)<.4&&(abs(p.x)<.84||abs(p.x)>1.2)&&abs(p.y-2.66)<.105&&mod(c.x,4.)<3.&&fract(sin(q.x*12.+q.y*78.+vP.w)*4e4)>.3)*(.85+1.55*n):(abs(p.x)>.14?(mod(vP.w,2.)<.5?r:r.grb)*(.2+l*.8):a*l*(.35+.65*step(.018,abs(p.y-1.51))));\
 }
-#ifdef TGLB
-if((k==6.||k==1.)&&p.z>2.05&&p.y>.61&&p.y<.76){
-  float x=abs(p.x);
-  bool coach=route&&p.z>5.28&&x>.74&&x<1.055;
-  bool car=p.z<2.57&&x>.49&&x<.72&&p.y>.632&&p.y<.693;
-  if(coach||car){
-    float tile=1.-smoothstep(.31,.46,abs(fract(x*(coach?15.:19.))-.5));
-    float row=1.-smoothstep(.011,.019,abs(p.y-(coach?.676:.66)));
-    totalEmissiveRadiance=vec3(.54,.77,1.)*(.035+n*(.04+1.28*tile*row));
-    diffuseColor.rgb*=.24;
-  }
-}
-#endif
 #ifndef TGLB
 float px=min(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
 float distanceToEye=length(vViewPosition);
@@ -119,15 +123,16 @@ vec3 t=s?vB.rgb:vC.rgb;\
 if(P>4.5&&P<5.5&&abs(y-1.15)<.05)t=vec3(.55);\
 diffuseColor.rgb*=t;\
 }
-if(route&&k<.5&&abs(p.x)>1.2&&abs(p.z-1.5)<.56&&abs(p.y-1.14)<.25){
-  vec2 uv=vec2(.1875-sign(p.x)*(p.z-1.5)*.335,.5+(p.y-1.14)*2.);
-  diffuseColor.rgb=mix(vec3(.92),vec3(.015,.025,.04),busInk(uv,slot));
+// number plate on the flank: rounded, thin dark edge, only on a bus that shows a number (corner pixel of its strip, bus-display.js)
+if(route&&k<.5&&abs(p.x)>1.2&&abs(p.z-1.5)<.42&&abs(p.y-1.02)<.15&&busInk(vec2(.0026,.982),slot)>.5){
+  vec2 uv=vec2(.1875-sign(p.x)*(p.z-1.5)*.43,.5+(p.y-1.02)*3.1),q=abs(vec2(p.z-1.5,p.y-1.02))-vec2(.375,.105);
+  float edge=length(max(q,0.))-.045,aa=length(fwidth(p.zy));
+  vec3 plate=mix(mix(vec3(.8),vec3(.02,.025,.035),busInk(uv,slot)),vec3(.1),smoothstep(-.009-aa,-.009,edge));
+  diffuseColor.rgb=mix(plate,diffuseColor.rgb,smoothstep(-aa*.5,aa*.5,edge));
 }
 #ifdef TGLB
-if(uBusRows.y>0.&&p.y>3.015&&abs(p.x)<.9&&p.z<2.5){
-  bool vent=p.y>3.2&&abs(abs(p.x)-.39)<.28&&abs(p.z-.6)<.94;
-  diffuseColor.rgb=vent?vec3(.05+.13*step(.62,fract(p.z*14.))):vec3(.58,.60,.61);
-}
+// condenser grilles on the roof unit
+if(p.y>3.29&&k>5.5&&abs(abs(p.x)-.42)<.29&&abs(abs(p.z+.1)-.95)<.62&&length(vec2(abs(p.x)-.42,abs(p.z+.2)-.75))>.27)diffuseColor.rgb=vec3(.05+.13*step(.62,fract(p.z*14.)));
 #endif
 /* cabin and street */
 #ifdef CAR_CABIN
@@ -141,9 +146,57 @@ bool w=abs(p.y-2.04)<.38&&(abs(p.x)>1.2?abs(p.z)<4.55&&fract(p.z*.58)>.15:abs(p.
 #ifdef TGLB
 w=w||route;
 #endif
+if(uCab[3]<2.5)w=true;
 pane=w?2.:0.;
 }
 if(uCab[3]<.5)pane=0.;
+if(uCab[3]>1.5&&uCab[3]<2.5&&(k==5.||k==6.)&&max(diffuseColor.r,diffuseColor.b)<.013&&p.y>1.24&&(abs(p.x)>1.215&&abs(p.z)<5.25?abs(p.x)<1.27&&p.y<2.58:abs(p.z)>5.2&&p.y<2.9)||uCab[3]==2.&&k==6.&&max(diffuseColor.r,diffuseColor.b)<.013&&abs(p.z)>5.2&&abs(p.x)>.5&&p.y>.57&&p.y<1.34)pane=9.;
+if(pane>1.5&&uCab[3]<2.5){
+vec3 Vv=normalize(vViewPosition),Vo=cabO(Vv),amb=vec3(0.),sunO=vec3(0.,1.,0.),sunC=vec3(0.),world=vec3(0.),m,c;
+float day=1.-n,far=length(vViewPosition),lod=1.-smoothstep(55.,95.,far),lit=n*pkd*float(mod(vB.a,32.)<15.5),g;
+bool side=abs(p.x)>1.2;
+float cell=floor(side?p.z/.65:p.x*.5+9.),a1=cabH(vec2(cell,slot+p.x)),a2=cabH(vec2(cell,slot+40.));
+vec3 bend=(side?vec3(0.,.018*(a1-.5)+.005*sin(p.y*5.+a2*6.),.016*(a2-.5)+.005*sin(p.z*4.6+a1*6.)):vec3(.006*sin(p.x*3.+1.),0.,0.));
+vec3 Nv=normalize(normal+bend+2.*cross(vCabQ.xyz,cross(vCabQ.xyz,bend)+vCabQ.w*bend)),No=cabO(Nv);
+#ifdef USE_ENVMAP
+amb=getIBLRadiance(viewMatrix[1].xyz,viewMatrix[1].xyz,1.);
+world=getIBLRadiance(Vv,Nv,.02);
+#endif
+#if NUM_DIR_LIGHTS>0
+sunO=cabO(directionalLights[0].direction);sunC=directionalLights[0].color*RECIPROCAL_PI;
+#endif
+vec3 inside=vec3(.05)*amb+lit*vec3(.42,.38,.31);
+if(pane>8.)inside=vec3(.004)*amb+totalEmissiveRadiance*1.4;
+else if(lod>0.){
+float t=busRay(p,-Vo,slot,pkd,max(.017,far*.0006),m,c,g);
+vec3 h=p-t*Vo,see;
+if(g<-.5){
+vec3 sky=vec3(0.);
+#ifdef USE_ENVMAP
+sky=getIBLRadiance(Vv,normalize(cross(Vv,vec3(.3,.9,.3))),.1);
+#endif
+vec4 fs=cabStreet(-Vo,.05);
+see=mix(sky,(fs.rgb*1.5+.06)*(1.5*vec3(dot(amb,vec3(.3,.5,.2)))+sunC*max(sign(Vo.x)*sunO.x,0.)),fs.a*day)*(.95-.6*n);
+}else{
+vec3 grey=vec3(dot(amb,vec3(.3,.5,.2)));
+float open=(.4+.75*abs(m.x)+.3*max(m.y,0.)+1.2*max(m.z,0.)*smoothstep(1.5,4.5,h.z))*mix(.35,1.,smoothstep(.5,1.5,h.y))*mix(1.,1.35,smoothstep(.5,1.1,abs(h.x)));
+float s=(sign(sunO.x)*1.2-h.x)/(abs(sunO.x)<.02?.02:sunO.x);
+vec3 w=h+s*sunO;w.x=sunO.x;
+see=c*(mix(amb,grey,.75)*open+sunC*.6*max(dot(m,sunO),0.)*busOpen(w)*step(0.,s));
+see+=lit*vec3(1.,.93,.8)*(c*(.5+.55*max(m.y,0.)+.22*abs(m.x)+.1*max(m.z,0.))*mix(.55,1.,smoothstep(.4,1.8,h.y))*(1.-.78*smoothstep(3.,3.9,h.z)*(side?.6:1.))+max(g,0.)*2.2);
+see+=max(g,0.)*.12*day*step(g,.5);
+}
+inside=mix(inside,see,lod);
+}
+vec3 Ro=reflect(-Vo,No);vec4 st=cabStreet(Ro,.03);
+world=mix(world,st.rgb*(1.1*amb+sunC*max(-sign(Ro.x)*sunO.x,0.)),st.a*day);
+float nv=clamp(dot(Nv,Vv),0.,1.),F=.055+.945*pow(1.-nv,5.);
+vec3 H=normalize(Vo+sunO);
+world+=sunC*min(pow(max(dot(No,H),0.),5000.)*300.,60.)*step(0.,dot(No,sunO));
+diffuseColor.rgb=vec3(0.);roughnessFactor=.9;metalnessFactor=0.;
+totalEmissiveRadiance=inside*(side?vec3(.6,.68,.65):vec3(.76,.82,.8))*(1.-F)+world*F*1.25;
+pane=0.;busK=1.;
+}
 if(pane>0.){
 vec3 Vv=normalize(vViewPosition),Vo=cabO(Vv),No=cabO(normal);
 float rough=.105,day=1.-n;
