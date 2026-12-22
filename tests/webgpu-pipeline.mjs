@@ -1,6 +1,6 @@
 // The picture pipeline of the WebGPU build on a small street, with both backends and every tier.
 // Software adapters: this checks looks, not speed. node tests/webgpu-pipeline.mjs [folder for pictures]
-// MODE=webgl2 or MODE=webgpu checks one backend.
+// --webgl2 or --webgpu checks one backend, as CI does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
 import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
 
-const root = process.cwd(), save = process.argv[2], types = { '.js': 'text/javascript', '.html': 'text/html' }, W = 480, H = 270;
+const root = process.cwd(), only = process.argv.find(a => /^--webg/.test(a))?.slice(2) || process.env.MODE, save = process.argv.slice(2).find(a => !a.startsWith('--')), types = { '.js': 'text/javascript', '.html': 'text/html' }, W = 480, H = 270;
 const plugin = webgpuPlugin(), self = { error(m) { throw Error(m); } };
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/three\//, '/node_modules/three/build/'), file = path.join(root, rel);
@@ -24,7 +24,7 @@ const at = (a, x, y) => [...a.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
 const luma = (a, x, y, r = 3) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const p = at(a, x + i, y + j); s += .21 * p[0] + .72 * p[1] + .07 * p[2]; n++; } return s / n; };
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); return s / (a.length / 4); };
 try {
-  for (const mode of ['webgl2', 'webgpu'].filter(m => !process.env.MODE || m === process.env.MODE)) {
+  for (const mode of ['webgl2', 'webgpu'].filter(m => !only || m === only)) {
     const page = await browser.newPage();
     page.on('pageerror', e => console.log('PE', e.message));
     page.on('console', m => m.type() === 'error' && console.log('   ', m.text().slice(0, 1200)));
@@ -51,6 +51,9 @@ try {
       await page.evaluate(() => api.draw(5));
       const still = diff(a, await shot(tier + '-still'));
       assert.ok(still < 1.2, `${mode} ${tier}: a still view moves by ${still}`);
+      // The shadow boxes fill their picture, two in a row, also after a change of tier.
+      const sun = await page.evaluate(() => { const c = api.picture.cascades, { width, height, depthTexture: { image } } = c.shadowMap; return { width, height, w: image.width, h: image.height, m: c.tier.shadowMap, n: c.tier.cascades.length }; });
+      assert.deepEqual([sun.width, sun.height, sun.w, sun.h], [2, Math.ceil(sun.n / 2), 2, Math.ceil(sun.n / 2)].map(k => k * sun.m), `${mode} ${tier}: shadow picture`);
       const green = at(a, 376, 154);
       assert.ok(green[1] > 1.5 * green[0] && green[1] > 1.5 * green[2], `${mode} ${tier}: a material with its own fragment is missing, ${green}`);
       // Shade behind the wall, and the open ground beside it, both under the same sky.

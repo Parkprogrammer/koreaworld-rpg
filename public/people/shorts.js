@@ -2,7 +2,7 @@
 // fall or on a low seat nothing else is to be seen. They are the upper part of the leggings, so there is nothing more to load.
 const LENGTH = .22, ABOVE_HEM = .035, SEAM = .012, RISE = .05; // metres: leg of the shorts, how far they stay above the hem of the skirt, how far skin goes on under them, their waist above the hip joint: low, so that no top or skirt lets it show
 export const INK = 0x17171b;
-const isSkirt = p => p.skirt && p.layer <= 2;                 // coats and aprons hang over other clothes
+export const isSkirt = p => p.skirt && p.layer <= 2;                 // coats and aprons hang over other clothes
 export const needsShorts = pieces => pieces.some(isSkirt) && !pieces.some(p => p.name === 'leggings');
 const lowest = a => { let m = 9; for (let i = 1; i < a.length; i += 3) if (a[i] < m) m = a[i]; return m; };
 const joint = (body, name) => body.a.joint[[...body.bones, ...(body.tips || [])].indexOf(name) * 3 + 1];

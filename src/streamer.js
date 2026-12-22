@@ -36,6 +36,7 @@ import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
 import { createShellPool, planes } from './shell-pool.js';
+import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
@@ -1823,7 +1824,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       fields = m.airfields(THREE,scene,collider);
       pavementLevel = fields.pavementLevel;
     }).catch(console.warn);
-  const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene, presentTiles, () => isFast());
+  // Buildings whose tile is waiting for its upload, or hidden, hide nothing yet.
+  const horizon = createHorizon(() => {
+    const out = [collider.extra];
+    if (root.visible) for (const [k, list] of collider.byChunk) { const e = loaded.get(k); if (e && !e.waiting && e.group?.visible) out.push(list); }
+    return out;
+  }, heightAt);
+  const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene, presentTiles, () => isFast(), horizon);
   // Match the shops in the published generation, after a staged upload.
   const spill = createShopSpill(loaded), before = scene.onBeforeRender;
   _px.uShopEdge = { value: spill.value };
