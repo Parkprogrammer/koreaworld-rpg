@@ -13,6 +13,7 @@ import { createContact } from './light/contact.js';
 import { createReflections, surfaceOutput } from './light/reflections.js';
 import { Temporal } from './light/temporal.js';
 import { createExposure } from './light/exposure.js';
+import { createSunHaze } from './light/sun-haze.js';
 import { createFinish } from './light/grade.js';
 import { mirrors } from './ports/mirror.js';
 import { pointScale } from './ports/sky-points.js';
@@ -53,7 +54,8 @@ function createChain(renderer, scene, camera, tier) {
   const glow = tier.bloom ? bloom(image, strength, .55, threshold) : null;
   if (glow) { glow.setResolutionScale(tier.bloom); glow.smoothWidth.value = 1.2; }
   const exposure = createExposure(renderer, texture(upscale.history.texture));
-  const finish = createFinish(renderer, image, glow?.getTextureNode(), exposure.gain);
+  const haze = createSunHaze(renderer, world, camera);
+  const finish = createFinish(renderer, image, glow?.getTextureNode(), exposure.gain, haze.light);
   finish.sharpen.value = tier.sharpen;
   // The upscale node has to be built, not only its texture, because it owns the camera jitter.
   const pipeline = new RenderPipeline(renderer, finish.node);
@@ -63,7 +65,7 @@ function createChain(renderer, scene, camera, tier) {
   scene.userData.mirror = mirror;
 
   return {
-    world, occlusion, contact, reflections, upscale, glow, motion, exposure,
+    world, occlusion, contact, reflections, upscale, glow, motion, exposure, haze,
     retune(next) {
       if (shapeOf(next) !== shapeOf(tier)) return false;
       tier = next;
@@ -80,6 +82,7 @@ function createChain(renderer, scene, camera, tier) {
       renderer._nodes.nodeFrame.update();
       motion.begin(camera);
       reflections?.next();
+      haze.aim(scene);
       pipeline.render();
       mirror.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); mirror.ready = true;
       exposure.measure();
@@ -96,7 +99,7 @@ function createChain(renderer, scene, camera, tier) {
     },
     dispose() {
       if (scene.userData.mirror === mirror) delete scene.userData.mirror;
-      occlusion?.dispose(); exposure.dispose(); reflections?.dispose(); glow?.dispose(); upscale.dispose(); pipeline.dispose(); world.dispose();
+      occlusion?.dispose(); exposure.dispose(); haze.dispose(); reflections?.dispose(); glow?.dispose(); upscale.dispose(); pipeline.dispose(); world.dispose();
     },
   };
 }
