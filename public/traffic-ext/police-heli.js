@@ -1,5 +1,5 @@
 // 경찰 헬기 추적 (수배 ★ traffic-meta wanted.heli 이상, src/traffic/index.js가 불러 매 프레임 update를 부른다).
-// 기체는 운전할 수 있는 헬기와 같은 모형(public/app-ext/aircraft-models.js helicopter, 8인승 쌍발 경량 헬기 급)의 경찰 도색이다.
+// 기체는 운전할 수 있는 헬기와 같은 모형(scripts/lib/craft/aircraft-models.mjs helicopter, 8인승 쌍발 경량 헬기 급)의 경찰 도색이다.
 //   도색(흰 동체, 파란 지붕과 띠, 경찰 글자)은 경찰청 항공대 헬기를 본뜬 추정이다.
 // 플레이어가 보는 쪽(카메라 앞, 움직이면 가는 쪽) wanted.heliAhead m 앞, 땅이나 건물 지붕 위 wanted.heliAlt m에서 좌우로 wanted.heliOrbit m씩
 //   오가며 최고 wanted.heliSpeed m/s(약 220 km/h)로 따라온다. 실제 경찰 헬기는 보통 150 ~ 300 m 높이에서 추적하지만 추격 화면 안에 보이도록
@@ -19,7 +19,7 @@ export function createPoliceHeli({ THREE, scene, heightAt, coll = null, spec = {
   const navs = [];
   let on = false, x = 0, y = 0, z = 0, vx = 0, vz = 0, vy = 0, yaw = 0, pitch = 0, roll = 0, orb = random() * PI * 2, lpx = NaN, lpz = NaN, pvx = 0, pvz = 0;
 
-  // 경찰 도색 모형. 형상은 다른 스레드에서 만들어지는 대로 묶음 안에 채워진다
+  // 경찰 도색 모형. 형상은 받는 대로 묶음 안에 채워진다
   function load() {
     asked = true;
     const g = globalThis.__game;

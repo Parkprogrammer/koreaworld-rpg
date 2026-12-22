@@ -66,7 +66,8 @@ export function skin(M, S, us, vs, base, regions = []) {
   for (let i = 0; i < nu; i++) { const c = P[i].reduce((a, q) => add(a, q, 1 / nv), [0, 0, 0]); for (let j = 0; j < nv; j++) out += dot(N[i][j], sub(P[i][j], c)); }
   if (out < 0) for (const r of N) r.forEach((n, j) => { r[j] = [-n[0], -n[1], -n[2]]; });
   const R = regions.map(r => {
-    const q = area(r.poly) < 0 ? [...r.poly].reverse() : r.poly, x = q.map(k => k[0]), y = q.map(k => k[1]);
+    // 같은 점이 이어지면(띠의 뾰족한 끝) 자르는 선이 서지 않아 면이 두 번 생긴다
+    const o = r.poly.filter((a, i, l) => { const b = l[(i + 1) % l.length]; return abs(a[0] - b[0]) > 1e-9 || abs(a[1] - b[1]) > 1e-9; }), q = area(o) < 0 ? o.reverse() : o, x = q.map(k => k[0]), y = q.map(k => k[1]);
     return { ...r, poly: q, b: [min(...x), max(...x), min(...y), max(...y)] };
   }).filter(r => abs(area(r.poly)) > 1e-10);
   const emit = (T, hex, poly, i, j) => {

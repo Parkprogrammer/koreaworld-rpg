@@ -484,7 +484,7 @@ assert.ok(rows(racingMeta.tods, text) && rows(racingMeta.podCols, Number.isFinit
 const fleetMeta = json('fleet-meta.json');
 assert.equal(fleetMeta.version, 1);
 assert.ok(object(fleetMeta.markings) && rows(fleetMeta.markings.shield, p => Array.isArray(p) && (p.length === 2 || p.length === 6) && p.every(Number.isFinite)) && rows(fleetMeta.markings.texts, t => Array.isArray(t) && t.length >= 5 && text(t[0]) && text(t[1]) && text(t[2])));
-// 낙하산 칸 색. 기체 형상은 public/app-ext/aircraft-models.js (tests/aircraft-models.mjs)
+// 낙하산 칸 색. 기체 형상은 scripts/lib/craft/aircraft-models.mjs (tests/aircraft-models.mjs)
 assert.ok(rows(fleetMeta.para, Number.isFinite));
 
 const landmarksMeta = json('landmarks-meta.json');

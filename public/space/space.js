@@ -6,8 +6,7 @@
 // 지구 둘레에는 국제우주정거장과 아리랑, 천리안 위성이 공개 제원의 궤도를 돈다 (궤도 위 위치는 추정).
 // V 키로 시점을 바꾼다: 따라가기(우주선 뒤), 고정: 태양계(카메라는 그대로 있고 로켓만 움직인다), 고정: 천체(로켓이 있는 천체 둘레).
 // 지구 자전은 그리니치 항성시로 돌려 낮과 밤이 실제 시각과 맞는다. 지구 해안선은 Natural Earth(퍼블릭 도메인).
-import { stage1, stage2 } from './rocket.js';
-import { weld } from '../app-ext/smooth-mesh.js';
+import { loadCraft } from '../app-ext/craft-pack.js';
 import { planetElements, orbitPointEcl, planetEcl, moonEcl, SATS, satDir, satDirAt, satNodeRad, altU } from './orbits.js';
 const D = globalThis.document, M = Math, PI = M.PI, RAD = PI / 180, J2000 = 946728e6;
 const NARO = [34.4319, 127.5347]; // 나로우주센터 (전남 고흥 외나로도), 발사대 위치는 근사
@@ -103,12 +102,15 @@ function merge(parts) {
   b.setIndex(idx); b.computeBoundingSphere(); return b;
 }
 const box = (w, h, d, x, y, z, c) => [new T.BoxGeometry(w, h, d), x, y, z, c];
-// 발사체 단(rocket.js)을 지오메트리로. 발사대와 우주선이 2단을 같이 쓰므로 만든 배열은 두고 쓴다
+// 발사체 단(public/craft/stage1.bin, stage2.bin). 발사대와 우주선이 2단을 같이 쓰므로 받은 배열은 두고 쓴다. 받는 대로 빈 지오메트리에 채운다
 const stages = {};
-function stageGeo(k) {
-  const d = stages[k] ||= weld(k === 1 ? stage1() : stage2()), b = new T.BufferGeometry();
-  for (const [n, a] of [['position', d.pos], ['normal', d.norm], ['color', d.col]]) b.setAttribute(n, new T.BufferAttribute(a.slice(), 3));
-  b.setIndex(new T.BufferAttribute(d.idx, 1)); b.computeBoundingSphere(); return b;
+function stageGeo(k, dy = 0) {
+  const b = new T.BufferGeometry();
+  (stages[k] ||= loadCraft('stage' + k)).then(({ body: d }) => {
+    for (const [n, a] of [['position', d.pos], ['normal', d.norm], ['color', d.col]]) b.setAttribute(n, new T.BufferAttribute(a.slice(), 3));
+    b.setIndex(new T.BufferAttribute(d.idx, 1)); b.translate(0, dy, 0); b.computeBoundingSphere();
+  }).catch(e => { delete stages[k]; console.warn('rocket', e); });
+  return b;
 }
 function hangulPlate() {
   const c = D.createElement('canvas'); c.width = 64; c.height = 400; const g = c.getContext('2d');
@@ -485,8 +487,8 @@ function buildSpace() {
     stars.frustumCulled = false; scene.add(stars);
     scene.add(new T.PointLight(0xfff4e6, 9, 0, 0), new T.HemisphereLight(0x9aa8c0, 0x202028, 1.1));
     // 내 우주선: 나로호 2단과 같은 모양을 작게
-    const shipM = new T.Mesh(stageGeo(2), new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15, side: T.DoubleSide }));
-    shipM.geometry.translate(0, -31, 0); shipM.rotation.x = -PI / 2; shipM.scale.setScalar(.022);
+    const shipM = new T.Mesh(stageGeo(2, -31), new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15, side: T.DoubleSide }));
+    shipM.rotation.x = -PI / 2; shipM.scale.setScalar(.022);
     const ship = new T.Group(), jet = new T.Sprite(new T.SpriteMaterial({ map: glowTex([[0, '#fff2d0ff'], [.3, '#ff9a3aaa'], [1, '#ff500000']]), blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
     jet.position.z = .16; jet.raycast = () => {}; ship.add(shipM, jet); scene.add(ship);
     S = { scene, cam, bodies, by, stars, ship, jet, dn, land, d: 0, ri: 1, yaw: 0, pitch: 0, vel: new T.Vector3(), q: new T.Quaternion(), auto: null, follow: null, rel: new T.Vector3(), ready: true, kp: new T.Vector3(), camP: new T.Vector3(), t: 0 };

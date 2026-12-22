@@ -1,6 +1,6 @@
 // 독자 디자인의 2단 발사체 형상 (나로우주센터 발사대, 발사, 태양계 비행이 같이 씀). 실제 기체를 그대로 본뜨지 않고,
 // 1단은 지름 2.9 m 액체 추진제 통, 2단은 지름 2.0 m 로 둔 단순화다. 1단 0 ~ 26.8 m, 2단 25.7(노즐) ~ 37.8 m, 가운데 x z 0, 위 +y.
-import { mesh, skin, span, round, outline, lathe, tube, rbox, blob } from '../app-ext/smooth-mesh.js';
+import { mesh, skin, span, round, outline, lathe, tube, rbox, blob } from './smooth-mesh.mjs';
 
 const { sin, cos, PI, sqrt } = Math;
 const W = 0xeef0f2, DK = 0x2b2f36, RD = 0xc8323c, BL = 0x1f4fa8, SEAM = 0xb4bac1, METAL = 0x9aa3ab, HOT = 0x6b625a, SOOT = 0x15120f;
@@ -26,8 +26,8 @@ export function stage1() {
     belt(1.6, 4, DK), belt(15, 15.5, RD), belt(15.6, 16.1, BL), belt(9.2, 9.22, SEAM), belt(12.98, 13, SEAM), belt(18.4, 18.42, SEAM), belt(21.7, 21.72, SEAM), belt(24.3, 24.32, SEAM), belt(4.4, 4.42, SEAM),
     ...[.05, .62].flatMap(v => [...outline(plate(5.4, v, .9, .7, R), .025, METAL, K), { poly: plate(5.4, v, .1, .12, R), hex: METAL }]), ...[.4, .9].flatMap(v => outline(plate(22.8, v, .7, .55, R), .025, METAL, K)), { poly: plate(20.4, .5, .34, .34, R), hex: DK }, { poly: plate(3.2, .5, .5, .42, R), hex: METAL }]);
   // 통 사이 세로 골(보강재), 치마 볼트 고리
-  for (let i = 0; i < 56; i++) { const a = i / 56 * 2 * PI; tube(M, [[cos(a) * R, 13.1, sin(a) * R], [cos(a) * R, 14.9, sin(a) * R]], .028, 0xdfe3e7, { seg: 6 }); }
-  for (const y of [2.05, 3.95]) for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI; blob(M, [cos(a) * (R + .005), y, sin(a) * (R + .005)], [.03, .03, .03], METAL, 6); }
+  for (let i = 0; i < 56; i++) { const a = i / 56 * 2 * PI; tube(M, [[cos(a) * R, 13.1, sin(a) * R], [cos(a) * R, 14.9, sin(a) * R]], .028, 0xdfe3e7, { seg: 6, cap: false }); }
+  for (const y of [2.05, 3.95]) for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI; lathe(M, [[.034, 0], [.026, .026], [0, .03]], METAL, { at: [cos(a) * R, y, sin(a) * R], dir: [cos(a), 0, sin(a)], seg: 6, crease: 0 }); }
   for (const y of [13.05, 14.95, 24.98]) lathe(M, [[R, y - .05], [R + .03, y - .03], [R + .03, y + .03], [R, y + .05]], y > 20 ? DK : W, { seg: 64 });
   // 배선 덮개 두 줄, 연료 주입관, 꼬리날개 4장(작은 안정판)
   for (const a of [PI, 0]) { const x = cos(a) * (R + .05), z = sin(a); tube(M, [[x, 2.2, z], [x, 24.8, z]], .1, W, { seg: 12, flat: [.7, 1.2], up: [1, 0, 0] }); for (const y of span(4, 24, 10)) rbox(M, METAL, [x, y, z], [.18, .05, .3], .02); }

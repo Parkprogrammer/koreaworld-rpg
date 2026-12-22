@@ -1,29 +1,12 @@
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 경비행기(4인승 단발기), 헬리콥터(중형 기동헬기), A321neo급 여객기, 낙하산: 3D 모델 붙이기와 공력 물리
-// 형상은 aircraft-models.js 가 만든다. 기체 하나에 삼각형 3만 ~ 9만 개라 워커에서 만들어 첫 선택 때 화면이 멈추지 않게 한다.
-import { craft } from './aircraft-models.js';
-import { weld } from './smooth-mesh.js';
+// 형상은 public/craft/*.bin (원본 scripts/lib/craft/aircraft-models.mjs, 굽기 scripts/bake-aircraft-models.mjs). 고른 기체의 파일만 받는다.
+import { loadCraft } from './craft-pack.js';
 
 export const JET_ID = 'airliner';
-/** 형상 계산 결과: { body, glass, parts } 의 메시를 GPU 배열로 */
-export const shape = (id, livery) => { const d = craft(id, livery); return { body: weld(d.body), glass: d.glass && weld(d.glass), parts: d.parts.map(p => ({ name: p.name, at: p.at, mesh: weld(p.mesh) })) }; };
-let worker, seq = 0;
-const wait = new Map();
-function ask(id, livery) {
-  if (worker === undefined) {
-    try { worker = typeof Worker === 'undefined' || typeof document === 'undefined' ? null : new Worker(new URL('./aircraft-worker.js', import.meta.url), { type: 'module' }); } catch { worker = null; }
-    if (worker) {
-      worker.onmessage = ({ data }) => { const w = wait.get(data.n); wait.delete(data.n); w?.ok(data.shape); };
-      // 워커를 못 쓰는 브라우저에서는 이 화면에서 바로 만든다
-      worker.onerror = () => { worker = null; for (const w of wait.values()) w.ok(shape(w.id, w.livery)); wait.clear(); };
-    }
-  }
-  if (!worker) return null;
-  return new Promise(ok => { const n = ++seq; wait.set(n, { ok, id, livery }); worker.postMessage({ n, id, livery }); });
-}
 
 export default function make(__lib) {
-const { THREE, getFleetMeta, axes, makeGeo, getSh } = __lib;
+const { THREE, axes, makeGeo, getSh } = __lib;
 
 const { sin, cos, abs, min, max, pow, tan } = Math, { clamp, lerp } = THREE.MathUtils;
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .18, roughness: .36, side: THREE.DoubleSide });
@@ -43,11 +26,7 @@ const built = new Map(), pending = new Map();
 function loadAircraft(id, livery) {
   const key = id + ':' + (livery || '');
   if (built.has(key)) return Promise.resolve();
-  if (!pending.has(key)) {
-    const job = ask(kindOf(id), livery);
-    if (!job) { built.set(key, assemble(shape(kindOf(id), livery))); return Promise.resolve(); }
-    pending.set(key, job.then(d => { built.set(key, assemble(d)); pending.delete(key); }));
-  }
+  if (!pending.has(key)) pending.set(key, loadCraft(kindOf(id) + (livery ? '-' + livery : '')).then(d => { built.set(key, assemble(d)); }).finally(() => pending.delete(key)));
   return pending.get(key);
 }
 /** 기체 묶음을 바로 돌려준다. 형상이 아직이면 준비되는 대로 그 안에 채운다 */
@@ -56,7 +35,7 @@ function createAircraft(id, livery) {
   const root = Object.assign(new THREE.Group(), { name: id }), key = id + ':' + (livery || ''), fill = () => root.add(...built.get(key).map(o => o.clone()));
   root.userData.fleetId = id;
   const ready = loadAircraft(id, livery);
-  if (built.has(key)) fill(); else ready.then(fill);
+  if (built.has(key)) fill(); else ready.then(fill).catch(e => console.warn('aircraft', id, e));
   return root;
 }
 
@@ -64,10 +43,7 @@ let cPara;
 function createParachute() {
   const nm = getSh().ui.fltC[14], m = Object.assign(new THREE.Mesh(cPara || new THREE.BufferGeometry(), cloth), { name: nm, visible: false, castShadow: true });
   m.userData.sharedGeo = true;
-  if (!cPara) {
-    const put = d => { m.geometry = cPara ||= makeGeo(d.body); }, cols = getFleetMeta()?.para || [0xf97316, 0xf8fafc, 0x38bdf8, 0xf8fafc, 0xf97316], job = ask('para', cols);
-    if (job) job.then(put); else put(shape('para', cols));
-  }
+  if (!cPara) loadCraft('para').then(d => { m.geometry = cPara ||= makeGeo(d.body); }).catch(e => console.warn('parachute', e));
   return m;
 }
 

@@ -76,10 +76,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
-  } else if (/\/(aircraft-models|aircraft-worker|fleet-aircraft)\.js$/.test(f)) {
-    // The aircraft shapes are built in a worker from public siblings only.
-    assert.deepEqual(imps, { 'aircraft-models': [], 'aircraft-worker': ['./fleet-aircraft.js'], 'fleet-aircraft': ['./aircraft-models.js', './smooth-mesh.js'] }[f.split('/').pop().slice(0, -3)].concat(f.includes('models') ? ['./smooth-mesh.js'] : []));
-    for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
+  } else if (f === 'public/app-ext/fleet-aircraft.js') {
+    // The baked aircraft shapes are read by a public sibling.
+    assert.deepEqual(imps, ['./craft-pack.js']);
+    assert.equal(typeof (await import('../public/app-ext/craft-pack.js')).loadCraft, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.

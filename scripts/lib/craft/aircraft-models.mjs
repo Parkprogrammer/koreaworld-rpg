@@ -1,7 +1,7 @@
 // 하늘을 나는 기체 형상 (경비행기, 헬리콥터, A321neo급 여객기, 낙하산). 앞 +z, 위 +y, 왼쪽 +x, 단위 m, 땅 y 0.
 // 크기는 공개 제원의 같은 급에 맞추고(각 함수 머리), 도색과 세부 배치는 독자 디자인(추정)이다. 실제 항공사, 제조사 도안은 쓰지 않는다.
 // 돌거나 접히는 부분은 따로 돌려준다: { body, glass, parts: [{ name, at, mesh }] }
-import { mesh, append, tri, quad, skin, span, round, outline, hull, hullSkin, rings, band, letters, textWidth, wing, patch, flapGap, lathe, tube, blob, rbox, curve } from './smooth-mesh.js';
+import { mesh, append, tri, quad, skin, span, round, outline, hull, hullSkin, rings, band, letters, textWidth, wing, patch, flapGap, lathe, tube, blob, rbox, curve } from './smooth-mesh.mjs';
 
 const { sin, cos, PI, min, max, abs, hypot } = Math;
 const WHITE = 0xf2f4f6, DARK = 0x1b1f25, RUBBER = 0x16181b, STEEL = 0x9aa3ab, CHROME = 0xc9ced3, SEAM = 0x9ea6ae, GLASS = 0x24384a, SEAT = 0x4a4f58, PANEL = 0x23272d;
@@ -331,5 +331,5 @@ export function parachute(cols) {
   return M;
 }
 
-/** 이름으로 만들기: worker 와 node 가 같이 부른다 */
+/** 이름으로 만들기 (scripts/bake-aircraft-models.mjs) */
 export const craft = (id, livery) => id === 'plane' ? lightPlane() : id === 'heli' ? helicopter(livery) : id === 'airliner' ? airliner() : { body: parachute(livery), glass: null, parts: [] };
