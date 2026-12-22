@@ -156,6 +156,7 @@ class Library:
         slack = None
         if g.get('kind') in wear.ROUND: W, slack = bottoms.hang(q, F, .034 if g.get('over') else .014)
         else: W = self.skirt(q, F) if g.get('kind') in wear.SKIRTED else q['W']
+        if g.get('kind') == 'work-vest': W = self.off_arms(q, F, W)
         i4, w4 = F.rig.top4(W); ti, tw = tie(q.get('near', q['v']), F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
         sat, seen = {}, {}
         short = bool(next(iter((g.get('sew') or {'': {}}).values()), {}).get('crop')) and g.get('kind') == 'trousers'
@@ -181,13 +182,14 @@ class Library:
         under &= ~shown
         if not trousers and g['paint'] != 'leather' and 'sleeveL' not in q['panels'] and not q.get('sleeves'): k = garment.along(F.bv, P, F.bw, names) >= .02; hide &= ~k; under &= ~k          # arms of a sleeveless piece
         if g.get('kind') == 'apron': k = (F.bv[:, 2] > P['Chest'][2] - .02) & (F.bn[:, 2] > .1) & ~shown; hide = hide & False; under = garment.covered(F.bv, F.bn, [one], edge=.035)[0] & k          # open behind: only what lies right under it
+        if g.get('kind') == 'work-vest': r = rim[(abs(rim[:, 0]) > .13) & (rim[:, 1] > P['Abdomen'][1])]; k = (F.bv[:, 1] < r[:, 1].min() - .05) | (abs(F.bv[:, 0]) < .10); under &= k; hide &= k; near &= k          # one looks into its armholes: the shirt goes on in there
         lods = [q['t']] + levels(q['v'], q['t'], (.35, .1))
         A = {'position': (q['v'], 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([q['uv'][:, 0], q['uv'][:, 1]], 1), 'u2', 1 / 65535), 'weld': q['weld'].astype('u2' if len(q['v']) < 65536 else 'u4'),
              'fold': (q['c'].clip(0, 1.27), 'u1', .005), 'hides': (hide + 2 * out + 4 * under + 8 * near).astype('u1'), 'shade': (shade, 'u1', 1 / 255)}
         A |= {k: (d, 'i2', 5e-4) for k, d in sat.items()} | {k + '.n': oct16(seen[k]['turn']) for k in sat}
         if under.any() and g['paint'] != 'leather' and g.get('kind') != 'skin': A['tuck'] = (hair.smooth(-cKDTree(F.bv[under]).query(F.bv)[0], -.055, -.012), 'u1', 1 / 255)          # how much looser cloth below is pressed to the body here
         if g.get('kind') == 'apron': band = np.concatenate([q['v'][q['at'][f'band{i}']:][:len(q['panels'][f'band{i}'].p)] for i in range(4)]); A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(band).query(F.bv)[0], -.09, -.04)), 'u1', 1 / 255)          # the tie draws a shirt in all around
-        if g.get('kind') == 'work-vest': A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(q['v']).query(F.bv)[0], -.095, -.060) * (garment.along(F.bv, P, F.bw, names) < .03)), 'u1', 1 / 255)          # it lies on a padded jacket and presses it down, over the shoulders too
+        if g.get('kind') == 'work-vest': A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(q['v']).query(F.bv)[0], -.095, -.060) * (garment.along(F.bv, P, F.bw, names) < .03) * (1 - hair.smooth(F.bv[:, 1], P['Neck'][1] - .05, P['Neck'][1]))), 'u1', 1 / 255)          # it lies on a padded jacket and presses it down, over the shoulders too, but not the collar
         if g.get('kind') == 'coat': y = np.quantile(q['v'][:, 1], .02); k = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; A['tuck'] = (np.maximum(A['tuck'][0], .8 * k * hair.smooth(F.bv[:, 1], y + .02, y + .14)), 'u1', 1 / 255)          # and so do close-cut ones, or they come through its lap
         if g.get('kind') == 'robe': y = P['LowerLeg.L'][1]; k = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; A['tuck'] = (np.maximum(A['tuck'][0], k) * hair.smooth(F.bv[:, 1], y - .34, y - .08), 'u1', 1 / 255)          # wide trousers lie close to the leg over the knee and get their width back below it
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
@@ -215,6 +217,22 @@ class Library:
         return (F.bv[:, 2] > P['Chest'][2]) & (F.bv[:, 1] > y[0]) & (abs(F.bv[:, 0]) < np.interp(F.bv[:, 1], y, wide) + room)
 
     @staticmethod
+    def off_arms(q, F, W, hang=.21):
+        """A sleeveless vest stays on the trunk when an arm goes up: the sleeve moves out through its armhole. It was draped around
+        arms held out, so its sides are first laid in to where they are beside a hanging arm (hang: its angle to the side)."""
+        names, P = F.rig.names, F.rig.P; W = W.copy(); v = q['v'].copy()
+        for s, g in (('L', 1), ('R', -1)):
+            arm = [i for i, n in enumerate(names) if n.endswith(f'.{s}') and not n.startswith(('Shoulder', 'UpperLeg', 'LowerLeg', 'Foot', 'Toe'))]; arm.sort(key=lambda i: names[i] != f'UpperArm.{s}'); c = P[f'UpperArm.{s}']; k = W[:, arm].sum(1); up = hair.smooth(v[:, 1], c[1] - .05, c[1] + .02); low = k * (1 - up)
+            d = P[f'LowerArm.{s}'] - c; a = -g * (np.arctan2(g * d[0], -d[1]) - hang); x, y = (v[:, :2] - c[:2]).T
+            v[:, 0] += low * (x * np.cos(a) - y * np.sin(a) - x); v[:, 1] += low * (x * np.sin(a) + y * np.cos(a) - y)
+            trunk = F.bv[(garment.along(F.bv, P, F.bw, names) < .02) & (F.bv[:, 1] > P['Hips'][1])]; y = np.arange(P['Hips'][1], c[1] + .06, .02); wide = np.array([np.quantile(g * trunk[abs(trunk[:, 1] - h) < .02][:, 0], .99) for h in y])
+            over = g * v[:, 0] - np.interp(v[:, 1], y, wide) - .035; v[:, 0] -= g * np.maximum(over, 0) * .85 * hair.smooth(v[:, 1], c[1] - .30, c[1] - .18) * (1 - up)          # no loose corner stands out at the armpit
+            W[:, arm] = 0; W[:, arm[0]] = k * up * .2; W[:, names.index(f'Shoulder.{s}')] += k * .8; W[:, names.index('Chest')] += low * .2 + W[:, names.index(f'Shoulder.{s}')] * (1 - up); W[:, names.index(f'Shoulder.{s}')] *= up
+        c = P['UpperArm.L'][1]; k = np.bincount(q['weld'], hair.smooth(v[:, 1], c - .30, c - .20) * (1 - hair.smooth(v[:, 1], c - .04, c + .02)) * hair.smooth(abs(v[:, 0]), .09, .13)) / np.bincount(q['weld']); e = q['weld'][np.vstack([q['t'][:, [0, 1]], q['t'][:, [1, 2]], q['t'][:, [2, 0]]])]; n = len(k); x = np.zeros((n, 3)); x[q['weld']] = v; e = np.vstack([e, e[:, ::-1]]); near = np.bincount(e[:, 0], minlength=n).clip(1)
+        for _ in range(24): x += k[:, None] * .6 * (np.stack([np.bincount(e[:, 0], x[e[:, 1], i], n) for i in range(3)], 1) / near[:, None] - x)          # the crumpled cloth under the arm falls smooth
+        v = v + (x[q['weld']] - v) * k[q['weld']].clip(0, 1)[:, None]; q['v'] = v; q['n'] = garment.normals(v, q['t']); return W
+
+    @staticmethod
     def skirt(q, F):
         """Cloth around both legs hangs on four helper bones after the real ones (front and back, left and right). The game
         turns the front ones with whichever leg is ahead and the back ones with the leg behind."""
@@ -239,6 +257,8 @@ class Library:
         W = np.zeros((len(v), len(F.rig.names))); up = hair.smooth(v[:, 1], top - .20, top - .06); ix = F.rig.names.index; W[:, ix('Head')] = up; W[:, ix('Chest')] = 1 - up
         d, i = cKDTree(gv).query(v, 6); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); on = hair.smooth(-d[:, 0], -.05, -.015) * (1 - up) * .85        # where hair lies on the shoulder it moves with the shoulder
         W = W * (1 - on)[:, None] + np.einsum('nk,nkj->nj', w, q['W'][i]) * on[:, None]; bind = wear.unpose(b, v, W); turn = lambda d_: self.turned(b, v, d_, W, bind)
+        if g.get('kind') == 'work-vest':                                 # its shoulders stay on the trunk when an arm goes up: the sleeve moves out from under them
+            for side in 'LR': arm, top = (F.rig.names.index(f'{n}.{side}') for n in ('UpperArm', 'Shoulder')); k = W[:, arm] * .75; W = W.copy(); W[:, arm] -= k; W[:, top] += k
         i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = st.get('hairline') or (hair.LINE_M if st.get('line') == 'm' else hair.LINE_F)
         flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 8 if st.get('tight') else 6, 4 if st.get('tight') else 1 if st.get('line') == 'm' else 4), 0); scalp = scalp * hair.Head.fade(*flat.angles(F.bv), line) if st.get('fade') else scalp; scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
         ids = np.where(F.head)[0]; shade = np.ones(len(F.bv)); shade[ids] = (self.light(F, ids, bind, t[::3]) / np.maximum(self.light(F, ids), .05)).clip(0, 1); shade[ids] = face.even(shade[ids], self.local(F.bt, ids), 1)

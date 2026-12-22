@@ -69,23 +69,27 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     add('brows', moves.tag(geometry(br, flat(br), []), br.from), mats.lash({ map: lineMap, colour: ink, opacity: bs.density ?? .9, powder: (bs.powder ?? .5), cell: browCell(bs.style, bs.up), near: .004, face: live }), { cast: false, order: 1 });
 
     // clothes, each cut where something above it covers it
-    const worn = [];
+    const worn = [], lapped = pieces.find(p => p.skirt && p.layer < 2 && Object.keys(p.poses || {}).length)?.poses;
     for (const [i, p] of pieces.entries()) {
       await rest(); const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); await rest(); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer))));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
+      if (!poses.length && p.layer >= 1 && lapped) { // a loose top over a skirt: its front edge stays on the lap instead of hanging down between the knees
+        const up = tail(q, q.joints || p.a.joints, list), shape = q.map((x, j) => x + up[j]), n = normals(shape, p.a.lod0, p.a.weld), n0 = g.attributes.normal.array, seat = Object.keys(lapped); await rest();
+        g.morphTargetsRelative = true; g.morphAttributes.position = seat.map(() => attr(up, 3)); g.morphAttributes.normal = seat.map(() => attr(n.map((x, j) => x - n0[j]), 3)); g.poses = seat;
+      }
       if (poses.length) {
         const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr((p.a[k + '.n'] ? unpack(p.a[k + '.n']) : normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld)).map((x, j) => x - n0[j]), 3)); }
         g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3)); g.morphAttributes.normal = turned;
       }
       if (wear[i].pattern) g.panels = p.panels ||= panelsOf(p.a.uv.length / 2, p.a.lod0, p.a.lod1, p.a.lod2); // the pieces of cloth it was cut in
-      const m = add('cloth-' + p.name, g, cloths[i]); worn.push({ p, g, position: q, index: g.index.array || g.index, weld: p.a.weld, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
+      const m = add('cloth-' + p.name, g, cloths[i]); worn.push({ p, g, position: q, index: g.index.array || g.index, weld: p.a.weld, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }); if (poses.length) g.poses = poses; if (g.poses) seats.push({ mesh: m, at: Object.values(poses.length ? p.poses : lapped) });
     }
     // A jacket, coat or skirt of a seated person, lifted out of the trousers or the knees. The crowd asks for the one shape it is about to draw.
     const drape = pose => {
       for (const { p, g, ...upper } of worn) {
-        const k = g.poses ? g.poses.indexOf(pose) : -1; if (k < 0 || (g.draped ||= new Set()).has(pose)) continue; g.draped.add(pose);
+        const k = p.poses && g.poses ? g.poses.indexOf(pose) : -1; if (k < 0 || (g.draped ||= new Set()).has(pose)) continue; g.draped.add(pose);
         const change = g.morphAttributes.position[k].array, n0 = g.attributes.normal.array, under = worn.filter(o => o.p.layer < p.layer && !o.p.skirt);
         if (p.layer < 3 && !under.some(o => o.p.layer > 0 && !o.p.sole)) under.push({ position: gs.attributes.position.array, index: gs.index.array || gs.index, joints: gs.attributes.skinIndex.array, weights: gs.attributes.skinWeight.array });
         lift(upper, change, under, list, p.poses[pose], /^(blazer|coat)$/.test(p.name));
@@ -121,6 +125,12 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
 }
 
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
+// What sitting adds to a top that hangs over a skirt: in front, all that reaches below the lap is gathered just above it.
+function tail(v, joints, list) {
+  const at = n => list.find(b => b.name === n).bindP, arm = list.map(b => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger/.test(b.name)), lap = at('UpperLeg.L')[1] + .17, z = at('Hips')[2], out = new Float32Array(v.length);
+  for (let i = 0; i < v.length; i += 3) { const k = Math.min(1, Math.max(0, (v[i + 2] - z - .01) / .08)); if (v[i + 1] < lap && !arm[joints[i / 3 * 4]]) out[i + 1] = (lap - v[i + 1]) * .9 * k * k * (3 - 2 * k); }
+  return out;
+}
 // Where another garment is worn over a loose top or loose trousers, they lie close to the body, so their edge goes in behind that garment.
 // Loose trousers pressed to the leg also bend with it, joint for joint.
 function tucked(q, p, over, v, n, skin) {
