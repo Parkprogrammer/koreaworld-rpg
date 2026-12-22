@@ -144,6 +144,10 @@ Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.w
 
 잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
 
+Within 60 m of the viewer, ginkgo and zelkova street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova.
+
+보는 사람에게서 60 m 안의 은행나무와 느티나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
+
 ### Exterior finishes / 건물 외벽
 
 The four by four linear atlas uses 256 px cells with a four pixel wrap border. Cells 0 to 9 store luminance detail in red and blue and roughness in green. The last six store decal masks. Facade assignments and weathering are illustrative. Rebuild from the original [CC0](https://3d.freegameui.net/license) PNGs with `node scripts/textures/build-exterior-finishes.mjs <directory>`.
@@ -195,9 +199,13 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## Sound effects / 효과음
 
-The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+The files directly in `public/sfx/` come from ElevenLabs and have their own terms, described below. The files in `public/sfx/own/` (jet engine, touchdown, landing gear, trains, train horn, crossing bell, boats, tractor, air brake, wings) are KO-OP's own work: [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs) computes them from formulas without recordings or outside samples. They are CC-BY-SA-4.0. Engine speeds and pitches are estimates for each type of machine. Run `node scripts/sfx-synth.mjs` to rebuild them (needs FFmpeg).
 
-`public/sfx/`의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
+`public/sfx/` 바로 아래 파일은 ElevenLabs로 만든 것이고 아래의 별도 조건을 따릅니다. `public/sfx/own/`의 파일(제트 엔진, 바퀴 닿는 소리, 착륙 장치, 열차, 기적, 건널목 종, 배, 트랙터, 공기 브레이크, 날갯짓)은 녹음이나 외부 표본 없이 [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs)가 수식으로 만든 자체 에셋이며 CC-BY-SA-4.0입니다. 회전수와 음높이는 같은 급 기계의 추정값입니다. `node scripts/sfx-synth.mjs`로 다시 만듭니다(FFmpeg 필요).
+
+The MP3 files directly in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+
+`public/sfx/` 바로 아래의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
 
 | Files / 파일 | Prompt / 생성 문장 |
 | --- | --- |
@@ -466,12 +474,12 @@ The sky and reflections use the same shader. The photograph is a visual referenc
 7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
 정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
 
-The three Samseong views in project figure 4 are in-game renders. The east lobby
+The three Samseong views in project figure 7 are in-game renders. The east lobby
 uses a street-level camera at 37.511523, 127.061191. Parnas and the skyline share
 a viewpoint at 37.508266, 127.063947 with horizontal bearings of 305.62 and
 338.9 degrees. Evening lighting and traffic represent a simulation.
 
-프로젝트 소개 그림 4의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
+프로젝트 소개 그림 7의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
 동경 127.061191도의 보행자 시점입니다. 파르나스와 영동대로 원경은 북위 37.508266도,
 동경 127.063947도에서 각각 방위각 305.62도와 338.9도로 바라봤습니다.
 야간 조명과 교통은 게임 시뮬레이션입니다.
