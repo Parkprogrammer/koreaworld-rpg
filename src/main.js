@@ -207,6 +207,7 @@ const autoFly = createAutoFly(coll, heightAt);
 // 번들 밖 모듈(public/app-ext): 비행 효과. 시작할 때 바로 받고, 받기 전에는 효과만 없다
 let flightFx;
 modelModule('app-ext/flight-fx.js')().then(m => { flightFx = m.createFlightFx(THREE, scene); flightFx.parts.forEach(warmHidden); }).catch(e => console.warn('Flight effects', e));
+modelModule('app-ext/block-draw.js')().then(m => m.createBlockDraw({ THREE, scene, renderer })).catch(e => console.warn('Gangnam blocks', e));
 let skimY = null, skimT = 0;
 const tmp = V3(), velVec = V3(), _camFwd = V3(0, 0, -1), shelV = V3();
 const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
