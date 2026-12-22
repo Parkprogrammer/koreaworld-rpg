@@ -11,6 +11,7 @@ import { keepEnvironment } from './environment.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
+import { lackingOf, packingOf, writeLayer } from './people/pictures.js';
 import { useCityLights } from './light/city-lights.js';
 import { softCoverage } from './light/coverage.js';
 
@@ -35,6 +36,7 @@ export class GameRenderer extends WebGPURenderer {
     const library = this.library, convert = library.fromMaterial.bind(library);
     library.fromMaterial = material => {
       const node = convert(material);
+      this.read.add(material);
       if (node && node !== material) {
         portPatch(node, material, this);
         if (this.main && material.alphaToCoverage) softCoverage(node);
@@ -63,6 +65,7 @@ export class GameRenderer extends WebGPURenderer {
     });
   }
   empty = new WeakSet();
+  read = new WeakSet();
   async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes); } return this; }
   setSun(light) { this.sun = light; this.picture?.setSun(light); }
   // The tier owns the resolution. Requests from the game are answered with the current value.
@@ -83,6 +86,12 @@ export class GameRenderer extends WebGPURenderer {
     if (keepEnvironment(scene)) this.picture?.refresh();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
+  }
+  // Shadows are drawn first. A patch that moves its points itself (people, trees in the wind) says so only once it has
+  // been read, and what stands outside the picture would never be read at all.
+  _getShadowNodes(material) {
+    if (!material.isNodeMaterial && !material.castShadowPositionNode && Object.hasOwn(material, 'onBeforeCompile') && !this.read.has(material)) this.library.fromMaterial(material);
+    return super._getShadowNodes(material);
   }
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
@@ -130,6 +139,10 @@ export class GameRenderer extends WebGPURenderer {
     if (from.version === 0 && from.image) { from.generateMipmaps = false; from.colorSpace = to.colorSpace; from.needsUpdate = true; }
     super.copyTextureToTexture(from, to, ...where);
   }
+  // Asked by the realistic people, whose pictures lie in stacks that change layer by layer.
+  get packing() { return packingOf(this.backend); }
+  lacking() { return lackingOf(this.backend); }
+  writeLayer(texture, layer, levels) { writeLayer(this, texture, layer, levels); }
   initTexture(texture) { if (this.initialized) super.initTexture(texture); }
 }
 
