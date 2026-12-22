@@ -477,7 +477,7 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
-  if(st.airRide)return;
+  if(st.airRide)return st.airRide.leave();
   if (st.metro) return st.metro.action();
   if (!force && !coll.airport?.inside && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
