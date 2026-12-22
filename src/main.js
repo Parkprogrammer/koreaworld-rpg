@@ -315,9 +315,10 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(hudBottom).observe
 map.onSearch = (q, pick) => ensureSearch().then(s => s.openModal(q, pick), () => pick?.(null));
 $('menu-btn').onclick = $('mb-menu').onclick = e => { ensureUi().then(u => u.open()); e.currentTarget.blur(); };
 $('mb-search').onclick = () => openSearch(); $('mb-phone').onclick = () => $('phone-btn')?.click();
+const nearMap = modelModule('ui/near-map.js');
 $('mini').onclick = e => {
   if (e.detail) e.currentTarget.blur();
-  if (st.home?.active) $('hud').click();
+  if (D.body.matches('.hm-in,.ci-inside,.metro-inside')) nearMap().then(m => m.openNearMap(st)).catch(e => console.warn('Near map', e));
   else map.toggleBig(st);
 };
 [openSearch, () => fleet.toggleGarage(), () => ensureRacing().then(r => r.toggleModal()), () => quests.toggle(), openNpc, () => openCommunity(), phoneT].forEach((fn, i) => { const b = $(UI.mBtn[i]); if (b) b.onclick = () => { fn(); b.blur(); }; });
@@ -476,7 +477,7 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
-  if(st.airRide)return;
+  if(st.airRide)return st.airRide.leave();
   if (st.metro) return st.metro.action();
   if (!force && !coll.airport?.inside && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
