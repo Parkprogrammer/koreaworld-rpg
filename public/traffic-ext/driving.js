@@ -13,7 +13,7 @@ export const EASE = {
   jerkDown: 60,   // m/s^3, ordinary braking. A softer foot fell behind the target and then had to brake harder
   calm: 3.4,      // m/s^2, the most an unhurried brake asks for. Above it the brake is an emergency and acts at once
   brake: 12,      // 1/s, brake gain on the speed error (the previous rule)
-  roll: 1.8, last: 6, // the final roll to a stop: under 1.8 m/s the car stops at 6 m/s^2 within .27 m, inside every standing gap
+  roll: 1.8, last: 4.5, // the final roll to a stop: under 1.8 m/s the car stops at 4.5 m/s^2 within .36 m, inside every standing gap
 };
 
 const hash = (n, k) => {
