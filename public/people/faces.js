@@ -71,7 +71,7 @@ const pick = (r, list) => { let q = r() * list.reduce((a, x) => a + x[1], 0); fo
 // CIELAB to a tint of the skin texture, whose mean colour is MEAN (scripts/people/face.py)
 const MEAN = [.475, .300, .205];
 export function skinTone(L, a, b) {
-  a += .9; b -= 1.4;          // the game's daylight and film curve wash skin out: set beside the two 3D heads in the same light
+  L += 4.6; a -= .8; b -= 3.6;          // the game's daylight and film curve wash skin out: set beside the two 3D heads in the same light
   const y = (L + 16) / 116, f = t => (t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787), X = .95047 * f(y + a / 500), Y = f(y), Z = 1.08883 * f(y - b / 200);
   return [3.2406 * X - 1.5372 * Y - .4986 * Z, -.9689 * X + 1.8758 * Y + .0415 * Z, .0557 * X - .204 * Y + 1.057 * Z].map((c, i) => Math.round(Math.max(.02, c) / MEAN[i] * 1000) / 1000);
 }
