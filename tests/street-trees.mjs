@@ -5,7 +5,8 @@ import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import sharp from 'sharp';
 import { growTree, readTrees, LEVELS } from '../public/props-ext/tree-grow.js';
-import { createStreetTrees, leafTone, paintLeaves, sprayCell } from '../public/props-ext/street-trees.js';
+import { createStreetTrees, sprayCell } from '../public/props-ext/street-trees.js';
+import { leafTone, paintLeaves } from '../public/props-ext/street-tree-work.js';
 import { parseStreetTrees } from '../src/street-trees.js';
 import { markCherry } from '../src/tree-wind.js';
 import { CHERRY_SHARE } from '../src/season.js';
@@ -15,7 +16,7 @@ const file = 'public/models/street-trees.bin', trees = readTrees(new Uint8Array(
 assert.deepEqual(trees.heads.map(h => h.name), ['gink', 'zelk', 'plan', 'chry', 'pine']);
 
 // 1. Every level is a sound tree of the same height, and each is much lighter than the last.
-const budget = { close: 12500, street: 4600, block: 1000 }, size = { plan: 1.15 }; // the plane is the largest crown
+const budget = { close: 12500, street: 4600, avenue: 3700, block: 1000 }, size = { plan: 1.15 }; // the plane is the largest crown
 for (const head of trees.heads) {
   let reach;
   for (const [name, level] of Object.entries(LEVELS)) {
@@ -128,4 +129,4 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 // 7. Loaded after the start, so it stays small.
 const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
 assert.ok(bytes < 820e3, bytes);
-console.log('[PASS] street trees: 5 species, 3 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
+console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
