@@ -13,7 +13,7 @@ const both = (o, f) => { f('L', 1); f('R', -1); };
 const LIST = {
   // ---- little things people do while they stand
   phone: [5.2, (o, t) => { const s = o.side, flick = pulse(t % 1.6, .3, .5); o.hand(s, { off: [-.26, -.27, .56], palm: [-.12, .62, -.78], fingers: [-.30, .74, .60], pole: [.35, -1, -.2], hand: 'phone' }); o.hand(o.other, { off: [-.30, -.36 + flick * .02, .50], palm: [-.3, .2, -.9], fingers: [-.55, .75, .35], pole: [.45, -1, -.2], hand: 'loose', k: .0 }); o.head(.36, s === 'R' ? -.06 : .06); }, { need: 'phone' }],
-  text: [0, (o, t) => { both(o, (s, k) => o.hand(s, { off: [-.335, -.30 + .006 * sin(t * 9 + k), .53], palm: [-.55, .45, -.70], fingers: [-.18, .80, .55], pole: [.5, -1, -.25], hand: 'phone' })); o.head(.38); }, { need: 'phone' }],
+  text: [0, (o, t) => { both(o, (s, k) => (!o.arg?.one || s === o.side) && o.hand(s, { off: [-.335, -.30 + .006 * sin(t * 9 + k), .53], palm: [-.55, .45, -.70], fingers: [-.18, .80, .55], pole: [.5, -1, -.25], hand: 'phone' })); o.head(.38); }, { need: 'phone' }],
   call: [0, (o, t) => { o.hand(o.side, { at: 'ear', off: [.012, -.058, .014], palm: [-1, .05, .05], fingers: [-.12, .86, -.12], pole: [.55, -1, .25], hand: 'phone', via: 'palm' }); o.head(.04 + .02 * sin(t * .7), 0, o.side === 'R' ? .05 : -.05); o.mood({ talk: .8 }); }, { need: 'phone' }],
   photo: [4.5, (o, t) => { both(o, (s, k) => o.hand(s, { off: [-.24, -.02, .70], palm: [-.75, .1, -.55], fingers: [.05, .9, .35], pole: [.5, -1, -.1], hand: 'phone' })); o.head(.02); }, { need: 'phone' }],
   selfie: [4.5, (o, t) => { o.hand(o.side, { off: [.02, .22, .88], palm: [-.35, .1, -.9], fingers: [-.35, .85, .2], pole: [.5, -1, 0], hand: 'phone' }); o.hand(o.other, { at: 'cheek', off: [.10, .02, .06], palm: AHEAD, fingers: [.1, 1, 0], pole: [.6, -1, 0], hand: 'v', via: 'palm' }); o.head(-.05, o.side === 'R' ? -.18 : .18, .08); o.mood({ smile: .55 }); }, { need: 'phone' }],
@@ -80,7 +80,7 @@ const LIST = {
   rain_shield: [0, (o) => { o.spine(.10); o.head(.12); o.hand(o.side, { at: 'crown', off: [.02, .035, .10], palm: [-.1, -1, .12], fingers: [-.75, .12, .75], pole: [1, -.2, .2], hand: 'flat' }); }],
   bag_shield: [0, (o) => { o.spine(.10); o.head(.10); both(o, s => o.hand(s, { at: 'crown', off: [.15, .06, .03], palm: [-1, .3, 0], fingers: [-.1, .55, .8], pole: [1, -.4, .2], hand: 'cup' })); }, { need: 'bag-roof' }],
   visor: [0, (o) => { o.hand(o.side, { at: 'brow', off: [.020, .040, .055], palm: [-.05, -1, -.2], fingers: [-1, .12, .30], pole: [.9, -.45, .15], hand: 'flat', via: 'middle' }); o.mood({ blink: .22 }); }],
-  cane: [0, (o) => { o.hand(o.side, { off: [.16, -.70, .34], palm: [-.35, -.9, 0], fingers: [0, -.45, .9], pole: [.4, -.4, -1], hand: 'shaft', via: 'grip', level: true }); }, { need: 'cane' }],
+  cane: [0, (o) => { if (o.arg?.led) return o.fingers(o.side, 'shaft'); o.hand(o.side, { off: [.16, -.70, .34], palm: [-.35, -.9, 0], fingers: [0, -.45, .9], pole: [.4, -.4, -1], hand: 'shaft', via: 'grip', level: true }); }, { need: 'cane' }],
   stroller: [0, (o) => { both(o, s => o.hand(s, { off: [-.12, -.66, .56], palm: [0, -1, .15], fingers: [-.08, -.25, 1], pole: [.6, -1, -.6], hand: 'shaft', via: 'grip', level: true })); o.spine(.05); }, { need: 'stroller' }],
   trolley: [0, (o) => { o.hand(o.side, { off: [.16, -1.00, -.42], palm: [-.7, .1, -.6], fingers: [-.1, -.9, -.45], pole: [.4, -.2, -1], hand: 'shaft', via: 'grip', level: true }); }, { need: 'trolley' }],
   cup: [0, (o, t) => { o.hand(o.side, { off: [-.06, -.48, .50], palm: [-1, .05, 0], fingers: [-.18, .10, 1], pole: [.45, -1, -.35], hand: 'cup', via: 'grip', level: true }); }, { need: 'cup' }],
@@ -148,11 +148,11 @@ export const FROM = {
 export function createActor() {
   const on = [];
   return {
-    // needs(): the props to hold, for createProps().attach(person).hold(). options: { side: 'L' | 'R', arg, weight, seconds }. Starting the same gesture again keeps it going.
-    start(name, options = {}) { const g = GESTURES[name]; if (!g) return null; let a = on.find(x => x.g === g && !x.ending); if (a) Object.assign(a, options); else on.push(a = { g, t: 0, k: 0, side: 'R', weight: 1, ...options }); return a; },
+    // needs(): the props to hold, for createProps().attach(person).hold(). options: { side: 'L' | 'R', arg, weight, seconds }. Starting the same gesture again keeps it going; with a `key` of its own it can run twice, one in each hand. need, colour, fold, to: what is held instead of the usual thing, and how.
+    start(name, options = {}) { const g = GESTURES[name]; if (!g) return null; let a = on.find(x => x.g === g && !x.ending && x.key === options.key); if (a) Object.assign(a, options); else on.push(a = { g, t: 0, k: 0, side: 'R', weight: 1, ...options }); return a; },
     stop(name) { for (const a of on) if (!name || a.g.name === name) a.ending = true; },
     playing: name => on.some(a => a.g.name === name && !a.ending),
-    needs: () => on.filter(a => a.g.need).map(a => ({ name: a.g.need, side: a.side })),
+    needs: () => on.filter(a => a.g.need).map(a => ({ name: a.need || a.g.need, side: a.side, colour: a.colour, fold: a.fold, to: a.to })),
     step(dt) {
       for (let i = on.length - 1; i >= 0; i--) { const a = on[i], len = a.seconds ?? a.g.seconds; a.t += dt; if (len && a.t > len - a.g.ease) a.ending = true; a.k = Math.max(0, Math.min(1, a.k + dt / a.g.ease * (a.ending ? -1 : 1))); if (a.ending && !a.k) on.splice(i, 1); }
       return on.map(a => ({ name: a.g.name, run: a.g.run, t: a.t, u: a.g.seconds ? Math.min(1, a.t / a.g.seconds) : 0, w: smooth(a.k) * a.weight, side: a.side, arg: a.arg }));
