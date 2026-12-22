@@ -1,0 +1,47 @@
+// After sunset the light follows the real sun: no jump when the sunset preset
+// hands over to night, windows and lamps come up while the sky goes down.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLight } from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { SkyProbe } from '../src/sky-probe.js';
+import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
+import { sunTimes } from '../public/lib/sun-times.js';
+
+const presets = JSON.parse(readFileSync('public/data/world-static.json')).todPresets;
+setTodPresets(presets);
+setSkyFrag(JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag);
+SkyProbe.prototype.fromScene = () => ({ texture: {}, dispose() {} });
+const doc = globalThis.document, now = Date.now;
+Date.now = () => Date.parse('2026-12-22T12:00:00+09:00');
+globalThis.document = { getElementById: () => null };
+try {
+  const { set } = sunTimes(37.4985, 127.0274, Date.now()), at = id => presets.findIndex(p => p.id === id);
+  let hour = set;
+  globalThis.__game = { clockH: () => hour };
+  const sky = new Sky(), scene = new Scene(), sunDir = new Vector3(), hemi = new HemisphereLight(), sun = new DirectionalLight(), renderer = {};
+  scene.fog = new Fog();
+  let tod;
+  const env = createEnvironment({ scene, sky, camera: new PerspectiveCamera(), renderer, sunDir, hemi, sun, here: () => [37.4985, 127.0274], streamer: { setTod: p => { tod = p; } } });
+  const u = sky.material.uniforms;
+  const read = (id, h) => {
+    hour = h; env.applyTod(at(id));
+    assert.ok(id === 'night' || sunDir.y > .03, 'light comes from above the horizon');
+    return { sun: sun.intensity, hemi: hemi.intensity, env: scene.environmentIntensity, exp: renderer.toneMappingExposure, y: u.sunPosition.value.y, glow: u.uCitySkyglow.value, windows: tod.nightFactor };
+  };
+  const day = read('sunset', set - .8), steps = [];
+  assert.ok(day.sun > 3 && day.windows === .48 && day.glow === 0, 'golden hour as before');
+  for (let h = set - .1; h < set + .5; h += .05) steps.push(read('sunset', h));
+  for (let i = 1; i < steps.length; i++) {
+    const a = steps[i - 1], b = steps[i];
+    for (const k of ['sun', 'hemi', 'env', 'y']) assert.ok(b[k] <= a[k] + 1e-6, k + ' falls');
+    for (const k of ['glow', 'windows']) assert.ok(b[k] >= a[k] - 1e-6, k + ' rises');
+  }
+  const last = read('sunset', set + .499), night = read('night', set + .501);
+  assert.ok(last.sun < .02, 'no sunlight half an hour after sunset');
+  for (const k of ['hemi', 'env', 'exp', 'glow', 'windows', 'y']) assert.ok(Math.abs(last[k] - night[k]) < .06 + .05 * Math.abs(night[k]), `${k} ${last[k]} -> ${night[k]}`);
+  assert.ok(read('night', set + 2).y < read('night', set + .6).y, 'the sky keeps getting darker');
+  // Picked by hand at another hour, sunset still shows a sun.
+  assert.ok(read('sunset', 22).y > 0 && read('sunset', 12).y > 0);
+  console.log('[PASS] dusk follows the sun and meets the night');
+} finally { Date.now = now; globalThis.document = doc; delete globalThis.__game; }

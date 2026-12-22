@@ -127,7 +127,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function starLoad() {
     if (starsP || typeof document === 'undefined') return;
     starsP = Promise.all([import(/* @vite-ignore */ new URL('lib/star-sky.js', document.baseURI).href), fetch(new URL('data/stars-bsc5.json', document.baseURI)).then(r => r.json())])
-      .then(([m, d]) => { if (disposed) return; starMod = m; if (skyglow.value) skyglow.value = glowAt(); stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
+      .then(([m, d]) => { if (disposed) return; starMod = m; if (skyglow.value === 1) skyglow.value = glowAt(); stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
   }
   const probeSize = () => QUALITY[quality][3];
   let daylight;
@@ -140,6 +140,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   const _fg = new THREE.Color();
   let lab;
+  // After sunset the light runs on into the night preset. Zero until the
+  // sun is down, one nearly 6 degrees below the horizon, when night begins.
+  let late = 0;
+  const lateAt = alt => THREE.MathUtils.smoothstep(-alt, 0, 5.8);
   const balanced = p => p.id === 'noon' && !(import.meta.env?.DEV && lab?.before);
   const d2r = THREE.MathUtils.degToRad;
   function applyTod(idx) {
@@ -149,11 +153,16 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 오늘 날짜와 플레이어 위치의 실제 해 방향 (src/sun-pos.js). 위치를 모르면 프리셋 값
     let ll = null; try { ll = here?.(); } catch { /* 아직 위치 없음 */ }
     // 밤에는 오늘 20:12의 달(src/sun-pos.js nightMoon): 떠 있으면 달빛이 그 방향에서, 밝기는 달의 밝은 비율 따라(그믐 0.4, 보름 1)
-    const gh0 = globalThis.__game?.clockH?.(), dr0 = driftRange(p0), rs = ll && (dr0 && gh0 >= 0 ? daySun(ll[0], ll[1], Date.now(), gh0, dr0[0], dr0[1]) : presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi)), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
-    const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta } : mn ? { ...p0, lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
+    const gh0 = globalThis.__game?.clockH?.(), dr0 = driftRange(p0), rs = ll && (dr0 && gh0 >= 0 && !(p0.id === 'sunset' && gh0 > 12 && daySun(ll[0], ll[1], Date.now(), gh0, -90).alt < -9) ? daySun(ll[0], ll[1], Date.now(), gh0, dr0[0], dr0[1]) : presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi)), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
+    const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta, alt: rs.alt } : mn ? { ...p0, ...skySun(mn), lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
     sunAt = { lat: ll?.[0], lon: ll?.[1], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
+    late = p.id === 'sunset' && rs ? lateAt(rs.alt) : 0;
+    const dark = late && TOD_PRESETS.find(q => q.nightFactor === 1), toDark = k => p[k] = (p[k] || 0) + (dark[k] - (p[k] || 0)) * late;
+    if (dark) ['nightFactor', 'wallGlow', 'glassGlow', 'shopGlow', 'fogNear', 'fogFar'].forEach(toDark);
+    const eve = dark ? late : +(p.nightFactor === 1);
     sunDir.setFromSphericalCoords(1, d2r(p.phi), d2r(p.theta));
     su.sunPosition.value.copy(sunDir);
+    if (p.id === 'sunset') sunDir.setFromSphericalCoords(1, d2r(Math.min(88, p.phi)), d2r(p.theta));
     if (p.lightPhi !== undefined) sunDir.setFromSphericalCoords(1, d2r(p.lightPhi), d2r(p.lightTheta ?? p.theta));
     esu.sunPosition.value.copy(su.sunPosition.value);
     // The 0.5 degree solar disc jumps between texels in the 128 px probe.
@@ -162,11 +171,11 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (esu.showSunDisc) esu.showSunDisc.value = +(p.id === 'night' || (p.id === 'noon' && !balanced(p0)));
     if (su.cloudCoverage) esu.cloudCoverage.value = su.cloudCoverage.value = ({ noon: .32, sunset: .42, night: .25, morning: .3 })[p.id] ?? .4;
     for (const [k, v] of [['turbidity', p.turbidity], ['rayleigh', p.rayleigh], ['mieCoefficient', g[8] || p.mie], ['mieDirectionalG', p.mieG ?? defMieG]]) esu[k].value = su[k].value = v;
-    skyglow.value = +(p.nightFactor === 1) && glowAt();
+    skyglow.value = eve && eve * glowAt();
     hAmt.value = g[9] || 0;
     envGroundMat.color.setHex(p.envGround);
-    envNightDome.visible = p.nightFactor > .5;
-    envNightOp.value = envNightDome.visible ? .88 * p.nightFactor : 0;
+    envNightDome.visible = eve > 0;
+    envNightOp.value = eve * .88;
 
     scene.environmentIntensity = g[5] || p.envInt;
     renderer.toneMappingExposure = g[7] || p.exposure;
@@ -184,7 +193,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 해가 높을 때(고도 15~40도 이상)만 주변광을 줄이고 햇빛,노출을 올려 맑은 날 서울처럼 그늘이 또렷하게(약 0.35).
     // 아침,노을은 해가 낮아 길 전체가 그늘이라 그대로 둔다(줄이면 거리가 검게 가라앉음).
     const dk = dkOf(p); dkNow = dk;
-    const nf = p.nightFactor || 0, lk = nf < .3 ? 1 + .6 * (1 - dk) : nf < .6 ? 1.35 : 1;
+    const nf = p0.nightFactor || 0, lk = nf < .3 ? 1 + .6 * (1 - dk) : nf < .6 ? 1.35 : 1;
     hemi.intensity *= (1 - .45 * dk) * lk; scene.environmentIntensity *= (1 - .45 * dk) * lk;
     // Estimated diffuse sky fill for streets shaded by tall buildings. Fade
     // the morning lift as the sun rises, without amplifying glossy surfaces.
@@ -193,6 +202,16 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       hemi.intensity *= 1 + .85 * (1 - dk);
     } else if (p.id === 'sunset') hemi.intensity *= 1.38;
     sun.intensity *= 1 + .1 * dk; renderer.toneMappingExposure *= 1 + .15 * dk;
+    // The sun itself is gone at the horizon, what follows is sky light.
+    if (p.id === 'sunset' && rs) sun.intensity *= THREE.MathUtils.smoothstep(rs.alt, -.8, 2);
+    if (dark) {
+      const n = G.night, mix = (a, b) => a + (b - a) * late, tint = (c, hex) => c.lerp(_fg.setHex(hex), late);
+      hemi.intensity = mix(hemi.intensity, n[4]); scene.environmentIntensity = mix(scene.environmentIntensity, n[5]);
+      renderer.toneMappingExposure = mix(renderer.toneMappingExposure, dark.exposure);
+      tint(hemi.color, dark.hemiSky); tint(hemi.groundColor, dark.hemiGround); tint(scene.fog.color, dark.fogColor);
+      for (const k of ['groundFill', 'vegetationFill']) p[k] = _fg.setHex(dark[k]).multiplyScalar(late).getHex();
+      p.facadeFill = dark.facadeFill * late;
+    }
     const gf = p.groundFill ?? 0;
     streamer?.setGroundFill?.(gf);
     overviewMaterial?.emissive.setHex(gf);
@@ -224,7 +243,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
   let driftT = 0, dkNow = 0;
   // 게임 시각 따라 해를 옮기는 프리셋과 고도 묶음: 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지
-  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
+  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [-9, 90 - (p?.phi ?? 82)] })[p?.id];
+  // The sky keeps the real sun below the horizon, so dusk fades and dawn grows.
+  const skySun = m => ({ phi: 90 - Math.min(-4, Math.max(-18, m.sunAlt)), theta: 180 - m.sunAz });
+  const skyAt = q => { sky.material.uniforms.sunPosition.value.setFromSphericalCoords(1, d2r(q.phi), d2r(q.theta)); envSky.material.uniforms.sunPosition.value.copy(sky.material.uniforms.sunPosition.value); };
   // 그림자 대비(해 고도 15~40도에서 0~1, 밤 0)
   const dkOf = p => (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
   function sunDrift(dt) {
@@ -232,7 +254,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
     if (!disposed && curP?.id === 'night' && sunAt?.moon && Number.isFinite(sunAt.lat)) {
       const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
-      const m = nightMoon(sunAt.lat, sunAt.lon, Date.now(), gh); if (!m) return; starSet(m); // 별은 3초마다 게임 시각으로 돎
+      const m = nightMoon(sunAt.lat, sunAt.lon, Date.now(), gh); if (!m) return; starSet(m); skyAt(skySun(m)); // 별은 3초마다 게임 시각으로 돎
       if (m.up !== sunAt.moon.up) { applyTod(todIndex); return; }
       if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); moon.set(m, 1 - ocv); }
       return;
@@ -243,9 +265,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh, DR[0], DR[1]); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
-    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1) { applyTod(todIndex); return; }
-    sunDir.setFromSphericalCoords(1, d2r(s.phi), d2r(s.theta));
-    sky.material.uniforms.sunPosition.value.copy(sunDir); envSky.material.uniforms.sunPosition.value.copy(sunDir);
+    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (curP.id === 'sunset' && (Math.abs(lateAt(s.alt) - late) > .08 || Math.abs(s.alt - .6) < 1.6 && Math.abs(s.alt - (curP.alt ?? 9)) > .5))) { applyTod(todIndex); return; }
+    sunDir.setFromSphericalCoords(1, d2r(Math.min(88, s.phi)), d2r(s.theta)); skyAt(s);
   }
   let B = null, ocv = 0, envO = 0, dsv = 0, dsy = false, envD = 0;
   // The sky probe already contributes blue light. Use a slightly warm fill for
@@ -256,7 +277,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // Interpolate the estimated light gain before applying weather. The visible sky
     // and the exposure used by interiors stay on their original scale.
     const noon = balanced(curP);
-    const gain = noon ? DAY_GAIN + (CLOUD_GAIN - DAY_GAIN) * o : LOW_GAIN[curP.id] || 1;
+    const gain = noon ? DAY_GAIN + (CLOUD_GAIN - DAY_GAIN) * o : 1 + ((LOW_GAIN[curP.id] || 1) - 1) * (1 - late);
     const clear = noon ? 1 - o : 0;
     sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d) * gain * (1 + (CLEAR_SUN - 1) * clear);
     hemi.intensity = B.hemi * (1 + .5 * o) * gain * (1 + (CLEAR_FILL - 1) * clear);
