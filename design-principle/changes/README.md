@@ -20,4 +20,6 @@ Start screen Continue, the collapsed place card after possessing, and the Busan 
 
 **[기차와 궤도 차량 20장면 / Trains and guided vehicles, 20 views](trains/README.md)**
 
+**[가게 앞, 벽, 골목 소품 22장면 / Shop front, wall and alley props, 22 views](shop-alley-props/README.md)**
+
 [디자인 원칙](../ui-ux/README.md)　[Design principles](../ui-ux/README.en.md)
