@@ -195,6 +195,7 @@ const owners = [
   [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
   [/^(?:public\/avatar-assets\/|scripts\/bake-avatar-lite\.mjs)/, ['people-animal-tiers']],
+  [/^(?:public\/avatar\/face\.js|scripts\/render-wardrobe\.mjs)$/, ['avatar-face']],
   [/^(?:public\/(?:app-ext\/north-(?:tiers|skaters|masik-course)\.js|north\/people-far\.bin|lib\/tier-set\.js)|scripts\/north\/people-far\.mjs)/, ['north-tiers']],
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
