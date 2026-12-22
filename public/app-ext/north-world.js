@@ -497,6 +497,14 @@ function terrainReader(tile, bank, grade) {
     if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
       bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
     grade(tx,tz,x0,z0,n,heights,cover,wet);
+    // The 10 m grass mask leaves four square corners beyond the kerb
+    // of way 411125629. The station model supplies the exact lawn edge.
+    if(tx===-110 && tz===-160){
+      for(const x of [-109480,-109470])for(const z of [-159640,-159630]){
+        const i=(z-z0)/10*n+(x-x0)/10;
+        if(cover[i]===2)cover[i]=0;
+      }
+    }
     return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
   };
 }
