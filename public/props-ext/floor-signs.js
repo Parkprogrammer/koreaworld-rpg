@@ -3,6 +3,8 @@
 //   Which floor, colour and shape: estimates. The source lists no floor, so tenants fill the floors from the second one up.
 //   Where: the wall that already carries the building's street signs. A stack of boxes stands out from one end of the wall,
 //   wide names lie on the bands between floors. Same material and glyphs as the shop signs, one draw call for all of them.
+import { shopWords } from './shop-words.js';
+
 const RANGE = 300, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
 // Endings that Korean signs put on a line of their own.
@@ -92,7 +94,7 @@ export function layout(wall, height, tenants, taken, open = () => true) {
 export function createFloorSigns({ atlas, THREE }, scene) {
   const game = () => globalThis.__game;
   // budget: milliseconds of work per frame. longest and total: what the last build took.
-  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, budget: 2, longest: 0, total: 0, busy: false };
+  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, budget: 2, longest: 0, total: 0, busy: false };
   let mesh = null, key = '', job = null, raf = 0, dead = false;
   const color = new THREE.Color(), rgb = (hex, k = 1) => { color.set(hex); return [color.r * k, color.g * k, color.b * k]; };
   const white = [0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster();
@@ -216,10 +218,12 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     return [B, count];
   }
 
+  const LIGHT = rgb('#f3ead6'), DARK = rgb('#26211d');
   function* build(px, pz, tiles, models, blocks) {
     const B = empty(), kept = new Map();
-    let count = 0, houses = 0;
+    let count = 0, houses = 0, words = 0;
     atlas.solidUv(white);
+    for (const { front, data } of tiles) words += yield* shopWords(front, data.rects || [], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => text(B, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK));
     const all = tiles.flatMap(t => t.blds);
     for (const { shops, blds, data, id } of tiles) {
       const of = new Map();
@@ -245,7 +249,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       }
     }
     made = kept;
-    stats.signs = count; stats.buildings = houses;
+    stats.signs = count; stats.buildings = houses; stats.words = words;
     return B;
   }
 
@@ -276,7 +280,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
     try {
       const tiles = [];
-      for (const [tx, tz, e] of near) tiles.push({ id: e.signMesh?.id, shops: await st.shopsAt(tx, tz) || [], blds: st.collider.byChunk.get(tx + ',' + tz) || [], data: e.signMesh?.userData || {} });
+      for (const [tx, tz, e] of near) tiles.push({ id: e.signMesh?.id, shops: await st.shopsAt(tx, tz) || [], blds: st.collider.byChunk.get(tx + ',' + tz) || [], data: e.signMesh?.userData || {}, front: (e.waiting ? e.back : e)?.group?.userData.shopGeo });
       if (dead) return;
       const box = new THREE.Box3(), models = [];
       for (const o of heroes) {
