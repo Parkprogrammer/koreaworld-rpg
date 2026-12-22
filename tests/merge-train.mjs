@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { admit, assemble, blame, failedTests, missing, nextTrials, publishing, split, within } from '../scripts/merge-train.mjs';
+import { admit, assemble, blame, failedTests, missing, nextTrials, publishing, split, tooCostly, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -118,6 +118,16 @@ assert.equal(publishing([site(9, 'b', 'cancelled'), site(0, 'a', 'success')], 'b
 for (const done of ['success', null]) assert.equal(publishing([site(0, 'b', done)], 'b', 60 * 60e3, true), 'done');
 assert.equal(publishing([site(0, 'b', 'failure')], 'b', 20 * 60e3), 'now', 'a failed deploy is tried again');
 assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  push:/m, 'only the train publishes');
+// A change to what players run states its cost, and a large one waits.
+const page = ['src/main.js'];
+assert.equal(tooCostly('', ['tests/a.mjs', 'docs/a.md', 'public/i18n/en.json']), null);
+assert.match(tooCostly(null, page), /no `Cost:` line/);
+for (const ok of ['Cost: none', 'Text\r\n\r\n**Cost:** none, shader constants only\r\n', '- Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB', 'Cost: -3 draws, -0.4 ms', 'Cost: +5 draws, -6 draws (PR 749)', '비용: 없음']) assert.equal(tooCostly(ok, page), null, ok);
+assert.match(tooCostly('Cost: +12 draws, +0.1 ms', page), /adds 12 draws\./);
+assert.match(tooCostly('Cost: +9 draws, -4 draws', page), /adds 5 draws\./);
+assert.match(tooCostly('Cost: +1.2M triangles', page), /1200000 triangles/);
+assert.match(tooCostly(readFileSync('.github/PULL_REQUEST_TEMPLATE.md', 'utf8'), page), /no `Cost:` line/, 'an unfilled template states nothing');
+assert.match(tooCostly('Cost: not measured', page), /neither/);
 // The job that can write must take its code from main only.
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);

@@ -45,6 +45,23 @@ export function admit(pr, run, labelled) {
   return { go: true };
 }
 
+// Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
+const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+export function tooCostly(body, files) {
+  if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
+  const line = /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
+  if (!line) return 'Its description has no `Cost:` line. Write `Cost: none`, or what you measured, such as `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`.';
+  const found = [...line.matchAll(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*([kM]?)\s*(draws?|triangles?|tris?|ms|MB)\b/gi)].map(([, sign, n, scale, unit]) => ({
+    unit: /^d/i.test(unit) ? 'draws' : /^t/i.test(unit) ? 'triangles' : /^ms$/i.test(unit) ? 'ms' : 'MB',
+    n: (sign === '-' ? -1 : 1) * +n.replace(/,/g, '') * (scale === 'k' ? 1e3 : scale === 'M' ? 1e6 : 1) }));
+  if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
+  // What is saved here, or in a merged PR that the line names, counts against what is added.
+  const sum = {};
+  for (const { unit, n } of found) sum[unit] = (sum[unit] || 0) + n;
+  const over = Object.entries(sum).filter(([unit, n]) => n > most[unit] + 1e-9);
+  return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
+}
+
 // Suspects are groups known to fail together. Everyone else rides in one group.
 export function nextTrials(ready, suspects, max = lanes) {
   const groups = suspects.map(g => g.filter(n => ready.includes(n))).filter(g => g.length);
@@ -111,7 +128,7 @@ const unlabel = n => { try { api(`issues/${n}/labels/${encodeURIComponent(label)
 function sendBack(pr, why, ko) {
   say(`#${pr.number} out: ${why}`);
   unlabel(pr.number);
-  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it, push, and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고쳐서 푸시한 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
+  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고친 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
 }
 
 function waiting() {
@@ -286,6 +303,8 @@ async function run() {
     for (const [n, pr] of ready) {
       // The workflow token may not change workflows, and a change to the checks deserves a person.
       const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
+      const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
+      if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
       if (!files.some(f => f.startsWith('.github/'))) continue;
       ready.delete(n);
       sendBack(pr, 'It changes `.github/`, so it is merged by hand with `npm run ci:fresh`.', '`.github/`를 바꾸는 PR은 `npm run ci:fresh`로 직접 병합합니다.');
