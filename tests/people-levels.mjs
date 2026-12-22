@@ -4,7 +4,7 @@ import { keepsColour } from '../public/people/wardrobe.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { Store, createBatches, layoutOf } from '../public/people/batch.js';
+import { Store, chipBuffer, createBatches, layoutOf } from '../public/people/batch.js';
 import { SHARE } from '../public/people/parts.js';
 import { QUALITY } from '../public/people/levels.js';
 import { patternPoints } from '../public/people/props.js';
@@ -41,7 +41,7 @@ import { castLooks } from '../public/people/walkers.js';
 // The same store on the graphics chip alone: same points and indices as with a copy, nothing left in script memory, empty after a lost context
 {
   const mem = new Map(); let bound = null, made = 0, array = 'theirs'; const gl = { createBuffer: () => ({ n: ++made }), getParameter: () => 'theirs', bindVertexArray: a => { array = a; }, bindBuffer: (t, b) => { if (b && !b.kind) b.kind = t; if (t === 0x8893) { assert.equal(array, null, 'the index of no other mesh is touched'); return; } assert.equal(t, 0x8F37, 'only the binding that disturbs nobody'); bound = b; }, bufferData: (t, bytes) => mem.set(bound, new Uint8Array(bytes)), bufferSubData: (t, at, a) => { const m = mem.get(bound); assert(at + a.byteLength <= m.length, 'written past the end'); m.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at); }, deleteBuffer: b => mem.delete(b) };
-  const format = { position: [Float32Array, 3], normal: [Int8Array, 4, 1], uv: [Uint16Array, 2, 1], skinIndex: [Uint8Array, 4] }, make = o => new Store(THREE, format, 500, 1500, 8, new THREE.MeshBasicMaterial(), o), plain = make(), chip = make({ gl }), held = []; let seed = 11; const R = n => (seed = seed * 16807 % 2147483647) % n;
+  const format = { position: [Float32Array, 3], normal: [Int8Array, 4, 1], uv: [Uint16Array, 2, 1], skinIndex: [Uint8Array, 4] }, make = o => new Store(THREE, format, 500, 1500, 8, new THREE.MeshBasicMaterial(), o), plain = make(), chip = make({ make: (...a) => chipBuffer(gl, ...a), warm: true }), held = []; let seed = 11; const R = n => (seed = seed * 16807 % 2147483647) % n;
   for (let k = 0; k < 600; k++) {
     if (held.length && R(5) < 2) { const r = held.splice(R(held.length), 1)[0]; plain.drop(r); chip.drop(r); continue; }
     const n = 3 + R(60), of = (T, w) => T.from({ length: n * w }, () => R(120)), a = { position: of(Float32Array, 3), normal: of(Int8Array, 4), uv: of(Uint16Array, 2), joints: of(k % 2 ? Uint8Array : Uint16Array, 4), index: Uint32Array.from({ length: 3 * (1 + R(50)) }, () => R(n)) }, r = plain.put(a); assert.deepEqual(chip.put(a), r); if (r) held.push(r); else held.splice(0).forEach(h => { plain.drop(h); chip.drop(h); });
