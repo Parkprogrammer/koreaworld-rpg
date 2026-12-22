@@ -40,8 +40,8 @@ function definesFor(material, builder) {
   if (material.flatShading) d.FLAT_SHADED = true;
   if (!material.transparent && material.blending === NormalBlending && !material.alphaToCoverage) d.OPAQUE = true;
   // Stills drawn aside (portraits, garage) go to a target of their own, where WebGL applies no tone mapping.
-  const world = renderer.builds?.scene;
-  if (renderer.toneMapping !== NoToneMapping && (!world || world === scene)) d.TONE_MAPPING = true;
+  // The world pass maps tones at its very end. It is the only one with several outputs.
+  if (renderer.getMRT() || renderer.toneMapping !== NoToneMapping && (!renderer.builds?.scenes || renderer.builds.scenes.includes(scene))) d.TONE_MAPPING = true;
   if (builder.environmentNode || material.envMap) d.USE_ENVMAP = true;
   const lights = lightsOf(builder);
   d.NUM_DIR_LIGHTS = lights.dir.length;
@@ -183,6 +183,8 @@ export function portPatched(node, shader, material, each = false) {
       if (n === 'getIndirectIndex()') return { t: 'int', lit: 0 };
       // Read here and not from Three's batch node, which runs after the first lines of a patch.
       if (n === 'getBatchingColor()') return { t: 'vec4', n: object._colorsTexture ? tintOf(object._colorsTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))) : vec4(vec3(batchColor), 1) };
+      if (n === 'skinIndex' && object.isSkinnedMesh) return { t: 'vec4', n: vec4(attribute('skinIndex', 'uvec4')) };
+      if (n === 'skinWeight' && object.isSkinnedMesh) return { t: 'vec4', n: attribute('skinWeight', 'vec4') };
       if (n === 'skinMatrix') return skin ||= { t: 'mat4', n: skinMatrix(object).toVar() };
       if (n === 'gl_DrawID') return { t: 'int', lit: 0 };
       if (n === 'vViewPosition' || n === 'vNormal' || n === 'vFogDepth') return { t: n === 'vFogDepth' ? 'float' : 'vec3', drop: true, n: vec3(0) };

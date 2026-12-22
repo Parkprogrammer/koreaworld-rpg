@@ -17,11 +17,11 @@ export function paceBuilds(renderer) {
   timed(nodes, 'getForRender'); timed(backend, 'createRenderPipeline');
   return {
     on: false, skipped: 0,
-    next(scene) { spent = 0; this.skipped = 0; this.scene = scene; },
+    next(scenes) { spent = 0; this.skipped = 0; this.scenes = scenes; },
     // Asked before an object is drawn, with the arguments of _renderObjectDirect.
     waits(object, material, scene, camera, lights, group, clipping, pass) {
       // Stills drawn aside, such as portraits, are taken once and must be complete.
-      if (!this.on || spent < BUDGET || scene !== this.scene) return false;
+      if (!this.on || spent < BUDGET || !this.scenes.includes(scene)) return false;
       const o = objects.get(object, material, scene, camera, lights, renderer._currentRenderContext, clipping, pass);
       if (o._nodeBuilderState || nodes.get(o).nodeBuilderState || nodes.nodeBuilderCache.has(o.initialCacheKey)) return false;
       this.skipped++;

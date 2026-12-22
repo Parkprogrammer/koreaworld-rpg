@@ -148,8 +148,7 @@ async function props(T) {
     return converted(T, coverMaterial(m, weather));
   };
   const scene = new T.Scene(); light(T, scene);
-  // Only the painted parts reflect the sky: a Lambert material takes light from scene.environment in WebGL but not in WebGPU.
-  const envMap = scene.environment; scene.environment = null;
+  const envMap = scene.environment;
   const painted = worn(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4, envMap, envMapIntensity: .6 }));
   [[.02, .16, .08], [.42, .44, .46], [.5, .46, .4], [.7, .1, .05]].forEach((c, i) => {
     const g = new T.CylinderGeometry(.3, .35, 1.6, 12).translate(0, .8, 0), count = g.attributes.position.count;

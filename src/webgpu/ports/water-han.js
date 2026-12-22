@@ -33,6 +33,7 @@ export function portHan(material) {
   material.fragmentShader = material.fragmentShader.replace('#ifdef RIVER_MIRROR', () => FILM + '#ifdef RIVER_MIRROR');
   // There is no cached noise lattice here: the same values are computed in place.
   portText(material, {
+    light: true,
     // The kind of a texture is fixed when the shader is built, before there is a picture.
     prepare({ renderer }) {
       const u = material.uniforms;

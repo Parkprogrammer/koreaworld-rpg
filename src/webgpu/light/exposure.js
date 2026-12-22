@@ -6,7 +6,7 @@ import { Fn, clamp, dot, exp, exp2, float, log2, mix, texture, uniform, vec2, ve
 export function createExposure(renderer, image) {
   const pixel = name => { const t = new RenderTarget(1, 1, { type: HalfFloatType, format: RedFormat, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }); t.texture.name = name; return t; };
   const now = pixel('light.exposure'), before = pixel('light.exposure.last');
-  const curve = uniform(1), seconds = uniform(0), last = texture(before.texture);
+  const curve = uniform(1), seconds = uniform(0), last = texture(before.texture), on = uniform(1);
   const meter = Fn(() => {
     let sum = float(0), all = 0;
     for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) {
@@ -26,9 +26,12 @@ export function createExposure(renderer, image) {
   return {
     target: now,
     // What the light of the picture is multiplied by.
-    gain: exp2(texture(now.texture).sample(vec2(.5)).r),
+    gain: exp2(texture(now.texture).sample(vec2(.5)).r.mul(on)),
+    // Only the street is metered in WebGL High. Homes, stations and space keep the light they were made with.
+    use(yes) { on.value = yes ? 1 : 0; },
     // Call after a picture. The next one uses the result.
     measure() {
+      if (!on.value) return;
       const t = performance.now(), gone = (t - at) / 1000;
       at = t;
       // After a pause or a cut there is nothing to get used to.

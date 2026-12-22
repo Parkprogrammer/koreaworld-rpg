@@ -124,6 +124,20 @@ try {
       // x scale of the camera times metres over distance to the front face
       assert.ok(Math.abs(move.box / (.974 * .1 / 8.5) - 1) < .1, `${mode} ${tier}: a moving box, ${move.box}`);
       assert.ok(Math.abs(move.copies / (.974 * .15 / 13.7) - 1) < .1, `${mode} ${tier}: moving copies, ${move.copies}`);
+      // A room in front of the city: both show, and both go on moving. One tier is enough.
+      if (tier === 'medium') {
+        await page.evaluate(() => api.inside(8));
+        const blue = (a, x) => { let n = 0; for (let y = 120; y < 240; y++) for (let i = x - 60; i < x + 60; i++) { const [r, , b] = at(a, i, y); if (b > r * 1.6 && b > 40) n++; } return n; };
+        const reds = a => { let n = 0; for (let y = 90; y < 170; y++) for (let x = 0; x < W; x++) { const [r, , b] = at(a, x, y); if (r > b * 1.5 && r > 40) n++; } return n; };
+        const inside = await shot(tier + '-inside');
+        await page.evaluate(() => { api.stool.position.x = 1; api.mover.visible = false; api.inside(8); });
+        const sign = at(inside, 240, 70);
+        assert.ok([0x3c, 0x6e, 0xa0].every((v, k) => Math.abs(sign[k] - v) < 18), `${mode}: a sign in screen colours shows as ${sign}`);
+        const later = await shot(tier + '-inside-later');
+        assert.ok(blue(inside, 175) > 300 && blue(later, 305) > 300, `${mode} ${tier}: the room in front is missing or stands still, ${blue(inside, 175)} ${blue(later, 305)}`);
+        assert.ok(reds(inside) > reds(later) + 100, `${mode} ${tier}: the city behind a room stands still, ${reds(inside)} ${reds(later)}`);
+        assert.deepEqual(await page.evaluate(() => { api.stool.position.x = -1; api.mover.visible = true; api.scene.remove(api.porch); api.room = null; api.draw(8); return api.errors; }), [], `${mode} ${tier}: a room in front`);
+      }
       const full = await page.evaluate(() => api.vehicles());
       // Cars in the game carry three more places than this one (cabin, lamps of its own), and 15 fit.
       assert.ok(full > 8 && full <= 12, `${mode} ${tier}: a car passes too many values to its pixels, ${full}`);
