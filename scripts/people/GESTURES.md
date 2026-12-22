@@ -1,0 +1,76 @@
+# Gestures and props of the realistic people
+
+What today's characters do and carry, and what does it on the new people. `tests/people-gestures.mjs` runs every line on a woman, a man, a heavy man in a puffer and a child, and fails when a movement of `public/avatar/avatar-motion.js` has no counterpart.
+
+## Use
+
+```js
+import { createPoser } from './people/poser.js';
+import { createActor } from './people/gestures.js';
+import { createProps } from './people/props.js';
+
+const props = createProps({ THREE });                   // one for the whole game
+const poser = createPoser(bank, person), actor = createActor(), kit = props.attach(person);
+kit.wear(look.props); props.patterns(person, look.wear); // once, after people.make(look)
+actor.start('umbrella', { side: 'L' }); actor.stop('umbrella');
+
+// every frame
+const r = poser.apply({ clip, phase, seat, look }, actor.step(dt));
+person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt);
+```
+
+- `poser.apply({}, gestures)` without a clip keeps the pose that is on the bones. That is the way inside the crowd: `p.onPose = bones => poser.apply({}, actor.step(dt))` with `createPoser(bank, { bones, list, leg, bodyY })`, where `list` is the joint list of `shape.js`. `marks` (from `measurePerson`) makes hands meet thick clothes exactly; without it the spots are estimated from the joints.
+- `seat: { height, table }` puts the hips on a seat and the feet on the floor. `look: [yaw, pitch]` turns head, neck and chest.
+- Everything worn is one mesh, plus one for clear lenses and one for a beard. A thing in the hand is one mesh, two for the clear umbrella and the iced cup. People with the same thing share its geometry.
+- `fit(source, list)` in `props.js` does the fitting on plain arrays without THREE, so a worker can add the result to a crowd shape. `finish` is roughness, metal, grain and depth lift; points with `edge` below 0 are cut away.
+
+## Movements
+
+| Today | On the new people |
+|---|---|
+| Idle, walk, run, all walk styles, sitting | recorded clips chosen by `public/npc/motion-pick.js` |
+| Idle cues: phone, shade, sleeve, breathe, watch, scratch, stretch, look, neck, rub, warm, yawn, cough, hips, bounce, shrug | gestures of the same names |
+| Interact | `reach`, `press`, `open_door`, `knock`, `pick_up`, `give`, `take`, `touch` |
+| Wave, small wave, greeting | `wave`, `wave_small`, `beckon`, `nod`, `bow`, `bow_deep`, `polite` |
+| Talking, listening, laughing | `talk_hand`, `talk_both`, `listen`, `laugh`, `think`, `shake_head` |
+| Audience and photo poses | `clap`, `cheer`, `v_sign`, `selfie`, `photo`, `smile_hair`, `point` |
+| Two people | `high_five`, `hug`, `umbrella_share`, `high_hand` (child) with `low_hand` (adult) for hand in hand |
+| Crossed arms, hands behind, in pockets, call and screen walkers | clips `standFolded`, `standBehind`, `standPocket`, `standCall`, `standScreen` and their walks; `call`, `text` and `phone` over any other clip |
+| Sun and rain | `visor`, `shade`, `rain_shield`, `bag_shield`, `umbrella`, `umbrella_fold` |
+| Standing at a counter, desk or table | `counter`, `table`, `type`, `hands_lap`, `lean_knees`, `cross_leg` |
+| Eating, drinking, smoking, reading | `eat`, `snack`, `cup`, `sip`, `smoke`, `book` |
+| Work and music | `baton`, `baton_stop`, `broom`, `guitar`, `rod`, `leash` |
+| Driving and riding | `steer`, `cycle`, `scooter` |
+| Punch left and right, kick, hit, jump, fall, land, death, knocked, dragged | `punch` with `side`, `kick`, `hit`, `jump`, `fall`, `land`, `knocked_down`, `dragged` |
+| Swimming | `tread`, `breaststroke`, `crawl` |
+| Sky suit and parachute | `fly`, `hover`, `parachute` |
+| Tying a shoe | `tie_shoe` |
+
+## Props
+
+| Today | On the new people |
+|---|---|
+| Glasses: round, square, sun | `glasses-round`, `glasses-square`, `sunglasses` |
+| Mask | `mask` |
+| Ears: studs, hoops, headphones | `ear-studs`, `ear-hoops`, `headphones` |
+| Hats: beanie, cap, bucket, beret, bow, duty, helmet, straw | `beanie`, `cap`, `bucket-hat`, `beret`, `hair-bow`, `duty-cap`, `helmet`, `straw` |
+| Heads with a hat of their own | `crown`, `pointed`, `hood`, `helmet`, `straw` |
+| Beards | skin shadow (`stubble`), `beard-moustache`, `beard-chin`, `beard-full` |
+| Backpack, crossbody bag, scarf | `backpack`, `crossbody`, `scarf` |
+| Role wear: vest, bib, apron, tie, belt, badge, name tag, radio, police letters, guitar strap | `work-vest`, `bib`, `apron`, `tie`, `belt`, `duty-belt`, `badge`, `name-tag`, `radio`, `police-mark`, `guitar-strap` |
+| Bags in the hand | `handbag`, `briefcase`, `shopping-bag`, `grocery-bag`, `tote`, `paper-bag`, `bag-roof` (over the head in rain) |
+| Umbrella, clear umbrella, folded | `umbrella`, `umbrella-clear`, `umbrella-closed` |
+| Hot and iced takeout cup | `cup`, `cup-iced` |
+| Phone, book, cigarette, spoon, street food | `phone`, `book`, `cigarette`, `spoon`, `skewer` |
+| Cane, stroller, shopping trolley, suitcase | `cane`, `stroller`, `trolley`, `suitcase` |
+| Light baton, broom, guitar, fishing rod, leash | `baton`, `broom`, `guitar`, `fishing-rod`, `leash` |
+| Jacket trims: varsity, stripe, track, argyle, pin, check | `wear[i].pattern` with the same names |
+
+## Not the same yet
+
+- King, spacesuit, armour, witch and medieval clothes are the nearest ordinary pieces; `look.costume` names them. There is no sleeveless top.
+- A wink and a tongue out are not kept as a lasting face.
+- Clapping, laughing and swimming are computed, not recorded.
+- In a thick coat the lower arm can sink a little into the chest in `think`.
+- The stroller is empty. Things in the hand do not bend and do not collide with other people.
+- Worn things are not in the shared crowd shapes yet, so they need the person of `people.make()` until `fit()` is used in the worker.
