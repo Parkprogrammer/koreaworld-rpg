@@ -88,7 +88,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     if (slots.length + (extra.beard ? 1 : 0) > SLOTS) throw new Error('people parts: too many pieces');
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = joints(p, names);
-    const out = { light, slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, kinds: {} };
+    const out = { light, slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, lap: p.lap, kinds: {} };
     for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) { out.kinds.hair.soft = fine.geometry.index.array; Object.assign(out.kinds.hair, kinds.hair[0].g.ready); } // tips and single hairs
     if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
     return out;
@@ -333,7 +333,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   const recent = new Map(); // a person is often asked for twice in a row, one shape after the other
   async function build(look, level, pose = '') {
     const light = level > 1 && !!pack.small, key = light + pose + JSON.stringify(look); let h = recent.get(key); recent.delete(key); h ||= await harvest(look, pose, light); recent.set(key, h); if (recent.size > 3) recent.delete(recent.keys().next().value);
-    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, lap } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, lap, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
     const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
   }
   // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height
