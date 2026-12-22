@@ -105,7 +105,8 @@ class Library:
         A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4),
               'lid': (lid, 'u1', 1 / 255)}
         for n, (t, tu, uv) in F.tris.items(): _, q, tt, vi, _ = mh.weld(F.v, uv, t, tu); A |= {f'{n}.t': tt.astype('u2'), f'{n}.from': vi.astype('u2'), f'{n}.uv': (np.stack([q[:, 0], 1 - q[:, 1]], 1).clip(0, 1), 'u2', 1 / 65535)}
-        for k, f in cast.SHAPES.items(): d, j = F.change(f(F.ref)); shapes.append(k); A |= {f'shape.{k}': (d, 'i2', 1e-4), f'shape.{k}.joint': (j, 'i2', 1e-4)}
+        heads = cast.HEADS[s]; own = F.feature(cast.FORMS['fair-' + s]); looks = [own] + [own + F.feature(cast.FORMS[k]) for k in heads[1:]]
+        for k, f in cast.SHAPES.items(): d, j = F.change(f(F.ref)); d = F.cover(d, looks) if k in ('old', 'mid', 'child', 'teen') else d; shapes.append(k); A |= {f'shape.{k}': (d, 'i2', 1e-4), f'shape.{k}.joint': (j, 'i2', 1e-4)}
         head = dict(kind='body', sex=s, bones=r.names, parents=[r.par[n] or '' for n in r.names], rest=[[round(float(x), 6) for x in rig.m2q(r.R0[n])] for n in r.names], tips=F.tips(), aim=rig.AIM, body=figure.BODY, **{n: len(p.vi) for n, p in F.proxies if n != 'eyes'}, eyes=eye.round(4).tolist(), shapes=shapes,
                     tile=tile(F.v, F.tris['skin'][2][self.first(F)], F.bt[F.head[F.bt].all(1)], 'pores'))
         self.save(f'body-{s}', head, A)
