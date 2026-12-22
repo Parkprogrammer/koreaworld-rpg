@@ -270,6 +270,23 @@ const whOf = (CV, H, q) => CV[q] == 3 && H[q] < 5.8 ? Mn(H[q], 3.2) : H[q];
 
 const mkTerrMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, metalness: .02, envMapIntensity: .22 });
 const mkBs = a => new THREE.Sphere(new THREE.Vector3(a[0], a[1], a[2]), a[3]);
+// The same numbers as computeVertexNormals of three, on the plain arrays: about a third of the time for the wide overview grids.
+export function gridNormals(pos, idx) {
+  const out = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const bx = pos[b], by = pos[b + 1], bz = pos[b + 2], ux = pos[c] - bx, uy = pos[c + 1] - by, uz = pos[c + 2] - bz, vx = pos[a] - bx, vy = pos[a + 1] - by, vz = pos[a + 2] - bz;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    out[a] += x; out[a + 1] += y; out[a + 2] += z;
+    out[b] += x; out[b + 1] += y; out[b + 2] += z;
+    out[c] += x; out[c + 1] += y; out[c + 2] += z;
+  }
+  for (let i = 0; i < out.length; i += 3) {
+    const x = out[i], y = out[i + 1], z = out[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    out[i] = x * k; out[i + 1] = y * k; out[i + 2] = z * k;
+  }
+  return out;
+}
 export function buildOvMesh(scene, ov, o = {}) {
   const mat = mkTerrMat();
   if (o.em) mat.emissive.setHex(o.em);
@@ -288,7 +305,7 @@ export function buildOvMesh(scene, ov, o = {}) {
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); fillGridIdx(idx, nx - 1, nz - 1, o.kr ? null : (i, j) => quadFlip(H, CV, j * nx + i, nx));
   if (o.mask) o.mask(idx);
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
-  geo.setIndex(iA); geo.computeVertexNormals(); restGeometry(geo, false); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 페이지 밖에 둔다, 가림은 인덱스로만
+  geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3)); restGeometry(geo, false); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 페이지 밖에 둔다, 가림은 인덱스로만
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
   // One row-major draw for the overview. Bound the *whole* field across
   // X and height, then reject only complete rows outside a camera plane.

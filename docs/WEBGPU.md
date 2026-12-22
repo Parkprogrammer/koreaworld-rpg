@@ -120,6 +120,6 @@ The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal a
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
 | Shop, home, metro hall, platform and train, flight by day and night, swimming, space / 가게, 집, 지하철 대합실과 승강장과 열차, 낮과 밤의 비행, 수영, 우주 | same picture as WebGL High, no freeze / WebGL High와 같은 화면, 멈춤 없음 | done / 끝남 |
 | Palaces, plazas, rain and snow, driving and taking over a bus, phone camera, exhibits, together mode, Pyongyang, Gyeongju and Busan / 궁궐, 광장, 비와 눈, 운전과 버스 뺏기, 휴대폰 카메라, 입체 전시, 함께하기, 평양과 경주와 부산 | same picture as WebGL High / WebGL 높음과 같은 그림 | done / 끝남: 2026-12-23, side by side on a software GPU, not on a real one / 실제 GPU 확인 전 |
-| Known gaps / 알려진 빈틈 | none / 없음 | dark line in the sky while flying / 비행 중 하늘의 검은 선 |
+| Known gaps / 알려진 빈틈 | none / 없음 | none. The dark line at the horizon while flying was far power wires drawn one pixel wide in both renderers; `public/lib/thin-line.js` now fades them by their real thickness / 없음. 비행 중 지평선의 검은 선은 두 화면 모두 한 화소로 그리던 먼 전선이었고, 이제 실제 굵기만큼만 보임 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |
