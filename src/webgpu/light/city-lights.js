@@ -14,7 +14,10 @@ export class CityLightNode extends DirectionalLightNode {
   }
   setupDirect(builder) {
     const { light } = this;
-    if (!(light.decay < 0)) return super.setupDirect(builder);
+    if (!(light.decay < 0)) {
+      const sun = super.setupDirect(builder), contact = light.castShadow ? builder.context.getSunContact?.(builder) : null;
+      return contact ? { ...sun, lightColor: sun.lightColor.mul(contact) } : sun;
+    }
     this.toMap ??= uniform(light.shadow.matrix).setGroup(renderGroup);
     this.level ??= uniform(0).setGroup(renderGroup).onRenderUpdate(() => light.position.y);
     const at = this.toMap.mul(vec4(positionWorld, 1)).xy.toVar();
