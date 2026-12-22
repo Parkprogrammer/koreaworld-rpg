@@ -47,6 +47,7 @@ Rules that keep the parts interchangeable:
 - Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
+- Whoever wears a skirt, dress or tunic gets dark safety shorts under it (`public/people/shorts.js`): the upper part of the leggings, ending above the hem. Look from below, on stairs, seated and fallen, after every new skirt. Only legwear named `leggings` stands in for them.
 - A top worn over a skirt has no seated drape of its own: `tail()` in `people.js` gathers its front hem above the lap, or it hangs down between the knees.
 - Safety vests stay on the trunk when an arm goes up (`off_arms()` in `library.py`), so the sleeve moves out through the armhole.
 - `over` in `WARDROBE` is what a piece is draped on, not what it has to be worn with. A dungaree or apron goes over a tee or shirt, a jeogori over a chima (women) or baji (men).
