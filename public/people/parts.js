@@ -10,7 +10,7 @@ class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } toArray() { r
 class Quat extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }
 class Mat { compose(p, q) { this.p = p.toArray(); this.q = q.toArray(); return this; } invert() { return this; } }
 class Node { constructor() { this.children = []; this.position = new Vec(); this.quaternion = new Quat(); } add(o) { o.parent = this; this.children.push(o); return this; } removeFromParent() {} }
-class Geometry { constructor() { this.attributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } getAttribute(n) { return this.attributes[n]; } setIndex(i) { this.index = i.array || Uint32Array.from(i); return this; } dispose() {} }
+class Geometry { constructor() { this.attributes = {}; this.morphAttributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } getAttribute(n) { return this.attributes[n]; } setIndex(i) { this.index = i.array || Uint32Array.from(i); return this; } dispose() {} }
 const STAND_IN = {
   Vector2: Vec2, Vector3: Vec, Vector4: class extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }, Quaternion: Quat, Matrix4: Mat, Group: Node, Bone: Node, BufferGeometry: Geometry,
   BufferAttribute: class { constructor(array, itemSize, normalized) { Object.assign(this, { array, itemSize, normalized, count: array.length / itemSize }); } },
@@ -37,23 +37,27 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   const S = simplifier, rigs = [];
 
   // ---- what people.make() built, merged per kind; every point knows which settings row it uses
-  async function harvest(look) {
+  // pose: the clothes as they were draped on somebody sitting that way ('' while standing and walking).
+  async function harvest(look, pose = '') {
     const p = await people.make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones);
     for (const m of p.group.children) {
       const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
       const u = {}; for (const [k, { value: x }] of Object.entries(m.material.userData.u)) u[k] = x?.name ?? x?.toArray?.() ?? x;
       for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind;
+      if (pose && m.geometry.poses) sitDown(m.geometry, pose);
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
     }
     if (slots.length > SLOTS) throw new Error('people parts: too many pieces');
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = names.map(n => { const b = p.bones[n]; return { name: n, parent: b.parent?.name || null, offset: b.position.toArray(), rest: b.quaternion.toArray() }; });
     p.skeleton.inverses.forEach((m, i) => { bones[i].bindP = m.p; bones[i].bindQ = m.q; });
-    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted ? p.slack : -1, kinds: {} };
+    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, kinds: {} };
     for (const k in kinds) out.kinds[k] = merge(k, kinds[k]);
     return out;
   }
+
+  function sitDown(g, pose) { const i = Math.max(0, g.poses.indexOf(pose)); for (const k of ['position', 'normal']) { const a = g.attributes[k].array, d = g.morphAttributes[k][i].array; for (let j = 0; j < a.length; j++) a[j] += d[j]; } }
 
   function merge(kind, list) {
     let n = 0, t = 0; for (const { g } of list) { n += g.attributes.position.count; t += g.index.length; }
@@ -227,9 +231,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
 
   let last = null;
-  async function build(look, level) {
-    if (last?.look !== look) last = { look, h: await harvest(look) }; const h = last.h;
-    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt } = h; return { slots, bones, leg, bodyY, seed, age, skirt, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+  async function build(look, level, pose = '') {
+    if (last?.look !== look || last.pose !== pose) last = { look, pose, h: await harvest(look, pose) }; const h = last.h;
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
     const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
   }
   // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height

@@ -9,11 +9,11 @@ import { archAvatar, ARCH, archLook } from '../public/avatar/look.js';
 const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const manifest = json('../public/avatar-assets/manifest.json'), meta = json('../public/data/avatar-meta.json'), S = meta.style, U = meta.ui;
 const cast = readFileSync(new URL('../scripts/people/cast.py', import.meta.url), 'utf8'), block = s => cast.slice(cast.indexOf(s)).split('\n}')[0];
-const WOMEN = new Set(['skirt-long', 'skirt-pleats', 'skirt-knee', 'dress-knit', 'flats', 'pumps']);
+const WOMEN = new Set(['skirt-long', 'skirt-pleats', 'skirt-knee', 'dress-knit', 'skirt-school', 'skirt-short', 'dress-long', 'dress-summer', 'chima', 'flats', 'pumps']);
 const clothes = new Set([...block('WARDROBE = {').matchAll(/^ {4}'([\w-]+)':/gm)].map(m => m[1])), shoes = new Set(cast.match(/^SHOES = .* in \((.+?)\)/m)[1].match(/[\w-]+/g)), hairs = Object.fromEntries([...cast.match(/^HAIR = (.+)$/m)[1].matchAll(/'([fm])': \[(.+?)\]/g)].map(m => [m[1], new Set(m[2].match(/[\w-]+/g))]));
 const deep = o => { if (o && typeof o === 'object') { Object.values(o).forEach(deep); Object.freeze(o); } return o; };
 const parts = Array.isArray(manifest.parts) ? manifest.parts : Object.entries(manifest.parts).map(([id, p]) => ({ id, ...p })), partOf = new Map(parts.map(p => [p.id, p]));
-assert.ok(parts.length > 80 && clothes.size > 20 && shoes.size === 8 && hairs.f.size > 8 && hairs.m.size > 6);
+assert.ok(parts.length > 80 && clothes.size > 20 && shoes.size >= 11 && hairs.f.size > 8 && hairs.m.size > 6);
 
 let looks = 0;
 function check(raw, opts) {

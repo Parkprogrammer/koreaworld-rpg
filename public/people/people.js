@@ -23,7 +23,7 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 
   // look: { sex, shape, face, form, skin, hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } }
   // Nobody is ever drawn undressed: a missing top or bottom is filled in.
-  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori/;
+  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic/;
   const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: w.some(x => /cardigan|blazer/.test(x.name)) ? 'shirt' : 'sweater' }]), ...w];
 
   async function make(look) {
@@ -57,7 +57,7 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 
     // clothes, each cut where something above it covers it
     pieces.forEach((p, i) => {
-      const q = follow(p, moved), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
+      const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(p.a.joints), 4)); g.setAttribute('skinWeight', attr(p.a.weights, 4, true));
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer))));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
@@ -65,7 +65,7 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
         const n0 = g.attributes.normal.array, same = p.a.weld; g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3));
         g.morphAttributes.normal = poses.map(k => attr(normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, same).map((x, j) => x - n0[j]), 3));
       }
-      const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) seats.push({ mesh: m, at: Object.values(p.poses) });
+      const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
     });
     if (hair) {
       const g = new THREE.BufferGeometry(), d = hair.a.depth;
@@ -75,7 +75,7 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
-    const person = { group, bones, skeleton, skirted: pieces.some(p => p.skirt), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
+    const person = { group, bones, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
     const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0)), seats, Math.min(9, ...pieces.map(p => p.knees ?? 9))); const under = ground?.make(person); if (under) disposables.push(under); person.settle = () => { if (seats.length || pieces.some(p => p.skirt)) hang(); under?.settle(); };
     return person;
   }
@@ -83,6 +83,18 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 }
 
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
+// Where another garment is worn over a loose top, the top lies close to the body, so its edge goes in behind that garment.
+function tucked(q, p, over, v, n) {
+  if (!over.length || p.skirt || p.layer < 1.5) return q;
+  const { tie, tieWeight } = p.a;
+  for (let i = 0; i < q.length / 3; i++) {
+    let k = 0; const to = [0, 0, 0];
+    for (let j = i * 4; j < i * 4 + 4; j++) { const b = tie[j], w = tieWeight[j] / 255; let t = 0; for (const o of over) t = Math.max(t, o.a.tuck[b]); k += t * w; for (let c = 0; c < 3; c++) to[c] += (v[b * 3 + c] + n[b * 3 + c] * .003) * w; }
+    if (k > .01) for (let c = 0; c < 3; c++) q[i * 3 + c] += (to[c] - q[i * 3 + c]) * Math.min(1, k);
+  }
+  return q;
+}
+
 function unpack(o) { // two bytes to a unit vector
   const n = o.length / 2, out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { let x = o[i * 2] / 127, y = o[i * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = x; x = (1 - Math.abs(y)) * (a < 0 ? -1 : 1); y = (1 - Math.abs(a)) * (y < 0 ? -1 : 1); } const l = 1 / (Math.hypot(x, y, z) || 1); out[i * 3] = x * l; out[i * 3 + 1] = y * l; out[i * 3 + 2] = z * l; }
@@ -116,13 +128,14 @@ export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9) {
     for (const s of 'LR') for (const f of 'FB') {
       // While walking the cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up. A wide
       // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
-      const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .55) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
+      const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .75) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
       m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m);
       const bulge = .11 * (1 / Math.cos(a) - 1) * (f === 'F' ? 1 : -1), push = turn(conj(at.Hips.bindQ), [0, 0, bulge]); // a turned thigh is thicker, seen level
       bone.matrix.setPosition(bone.position.x + push[0], bone.position.y + push[1], bone.position.z + push[2]);
       if (sit) { const L = at[`UpperLeg.${s}`], thigh = bones[L.name], q = conj(bones.Hips.quaternion.toArray()); lap.makeRotationFromQuaternion(q0.fromArray(mulQ(q, mulQ(thigh.quaternion.toArray(), conj(L.bindQ))))).setPosition(...turn(q, thigh.position.toArray().map((x, i) => x - bones.Hips.position.getComponent(i)))); for (let i = 0; i < 16; i++) bone.matrix.elements[i] += (lap.elements[i] - bone.matrix.elements[i]) * sit; } bone.matrixWorldNeedsUpdate = true;
     }
-    if (!seats.length) return; const dirs = []; for (const s of 'LR') { const d = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), rest[s]), l = Math.hypot(...d); dirs.push(...d.map(x => x / l)); }
+    if (!seats.length || !sit) { for (const { mesh } of seats) mesh.morphTargetInfluences?.fill(0); return ''; } const dirs = []; for (const s of 'LR') { const d = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), rest[s]), l = Math.hypot(...d); dirs.push(...d.map(x => x / l)); }
+    if (!seats[0].mesh) { let best = '', near = 9; for (const { name, at: p } of seats) { const d = p.reduce((o, x, i) => o + (x - dirs[i]) ** 2, 0); if (d < near) { near = d; best = name; } } return sit > .5 ? best : ''; } // shared crowd: which shape fits
     for (const { mesh, at: poses } of seats) { // the nearest sitting pose counts most
       const w = poses.map(p => (.004 + p.reduce((o, x, i) => o + (x - dirs[i]) ** 2, 0)) ** -2), all = w.reduce((a, b) => a + b); w.forEach((x, i) => { mesh.morphTargetInfluences[i] = sit * x / all; });
     }

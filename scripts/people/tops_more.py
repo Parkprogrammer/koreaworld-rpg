@@ -89,14 +89,15 @@ def on_band(P, S, X, high, low_w, top_w, left, right, name, z, at_y, step):
     return (name, 'topL>topR', .30)
 
 
-def ribbon(q, field, name, points, wide, gap=.004, end=None, rounds=60, step=.012):
-    """A strap through `points`, pulled taut over whatever lies below it. Added as a panel of three rows of cloth."""
+def ribbon(q, field, name, points, wide, gap=.004, side=None, rounds=60, step=.012):
+    """A strap through `points`, pulled taut over whatever lies below it. Added as a panel of cloth.
+    side: the direction of its width, for a ribbon that stands free and folds back over itself."""
     p = np.asarray(points, float); n = max(6, int(tops.along(p)[-1] / step)); x = tops.spline(p, n); keep = np.zeros(n, bool); keep[[0, -1]] = True
     for _ in range(rounds):
-        y = x.copy(); y[1:-1] = (x[:-2] + x[2:]) / 2; x = np.where(keep[:, None], x, y); x = np.where(keep[:, None], x, tops.lift(x.copy(), field, gap))
-    d = field.d.astype(float); up = np.array([sew.sample(d, field.lo, field.h, *k)[1:] for k in x]); t = sew.unit(np.gradient(x, axis=0))
-    for _ in range(4): up[1:-1] = up[1:-1] * .5 + (up[:-2] + up[2:]) * .25
-    up = sew.unit(up - t * (up * t).sum(1, keepdims=True)); side = np.cross(t, up); u = np.array([-1, -.5, 0, .5, 1]) * wide / 2; X = x[:, None] + side[:, None] * u[None, :, None]; X = tops.lift(X, field, gap); X = np.concatenate([X[:, :1] - up[:, None] * .0022, X, X[:, -1:] - up[:, None] * .0022], 1)
+        y = x.copy(); y[1:-1] = (x[:-2] + x[2:]) / 2; x = np.where(keep[:, None], x, y); x = np.where(keep[:, None], x, tops.lift(x.copy(), field, gap)) if side is None else x
+    d = field.d.astype(float); t = sew.unit(np.gradient(x, axis=0)); up = np.array([sew.sample(d, field.lo, field.h, *k)[1:] for k in x]) if side is None else np.cross(np.broadcast_to(side, t.shape), t); up *= 1 if side is None or up[0, 2] > 0 else -1
+    for _ in range(14): up[1:-1] = up[1:-1] * .5 + (up[:-2] + up[2:]) * .25
+    up = sew.unit(up - t * (up * t).sum(1, keepdims=True)); across = np.cross(t, up); u = np.array([-1, -.5, 0, .5, 1]) * wide / 2; X = x[:, None] + across[:, None] * u[None, :, None]; X = tops.lift(X, field, gap) if side is None else X; X = np.concatenate([X[:, :1] - up[:, None] * .0022, X, X[:, -1:] - up[:, None] * .0022], 1)
     s = tops.along(x); f = np.r_[u[0] - .002, u, u[-1] + .002]; G = tops.Grid(name, np.stack([np.repeat(f[None], n, 0), np.repeat(s[:, None], 7, 1)], -1)); y = X.reshape(-1, 3)[G.order]; g = np.cross(y[G.t[:, 1]] - y[G.t[:, 0]], y[G.t[:, 2]] - y[G.t[:, 0]]); o = np.zeros((n * 7, 3)); o[G.j] = up[:, None]
     if (g * o[G.t[:, 0]]).sum() < 0: G.t = G.t[:, ::-1]
     return tops.join(q, G, X)
@@ -125,15 +126,23 @@ def straps(q, field, centre, wide=.034, gap=.004, **k):
     d = field.d.astype(float); far = lambda p, way: next(np.asarray(p) + np.asarray(way) * k for k in np.arange(0, .6, .004) if sew.sample(d, field.lo, field.h, *(np.asarray(p) + np.asarray(way) * k))[0] > gap)          # out of the body
     for n in ('bib', 'bibB'): n in q['panels'] and lay_bib(q, n, field, centre)
     if 'bibB' in q['panels']:                                  # room for a shirt from the seat upwards
-        y = q['v'][q['at']['band0']:][:len(q['panels']['band0'].p), 1].min(); g = q['weld']; c = np.bincount(g); room = .022 * ease(q['v'][:, 1], y - .11, y); gap = .022; x = tops.lift(q['v'].copy(), field, room); m = np.stack([np.bincount(g, (x - q['v'])[:, i]) / c for i in range(3)], 1)[g]
+        y = q['v'][q['at']['band0']:][:len(q['panels']['band0'].p), 1].min(); g = q['weld']; c = np.bincount(g); room = .022 * ease(q['v'][:, 1], y - .11, y); gap = .022; x = tops.lift(q['v'].copy(), field, room); m = np.stack([np.bincount(g, (x - q['v'])[:, i]) / c for i in range(3)], 1); e = g[np.vstack([q['t'][:, [0, 1]], q['t'][:, [1, 2]], q['t'][:, [2, 0]]])]; e = np.vstack([e, e[:, ::-1]]); near = np.maximum(np.bincount(e[:, 0], minlength=len(c)), 1)
+        for _ in range(12): m = m * .3 + .7 * np.stack([np.bincount(e[:, 0], m[e[:, 1], i], len(c)) / near for i in range(3)], 1)          # an even swell, no dents
+        m = m[g]
         q['v'] = q['v'] + m
+        for n in ('bib', 'bibB'):                              # stiff cloth: flat between its edges
+            P = q['panels'][n].p; i = q['at'][n]; k = np.arange(i, i + len(P)); near = cKDTree(P).query(P, 30)[1]; hull = np.minimum(P[:, 1], P[:, 1].max() - P[:, 1]); hold = ease(np.minimum(hull, .5 * np.interp(P[:, 1], [0, P[:, 1].max()], [np.ptp(P[P[:, 1] < .02, 0]), np.ptp(P[P[:, 1] > P[:, 1].max() - .02, 0])]) - abs(P[:, 0])), -.002, .022)[:, None]; x = q['v'][k]; y = x.copy()
+            for _ in range(10): y = y * (1 - hold) + y[near].mean(1) * hold
+            q['v'][k] = y
     a, b = corner(q, 'bib', 'topL'), corner(q, 'bib', 'topR')
     if 'bibB' not in q['panels']:                              # one loop around the neck
         top = far([.066, a[1] + .02, centre], [0, 1., 0])[1]; back = far([0, top - .012, centre], [0, 0, -1.])
         way = [a + [-.012, -.014, .007], far([.070, (a[1] + top) / 2, centre], [0, .3, 1.]), [.066, top + .004, centre], [.040, top + .004, back[2] + .012], back, [-.040, top + .004, back[2] + .012], [-.066, top + .004, centre], far([-.070, (a[1] + top) / 2, centre], [0, .3, 1.]), b + [.012, -.014, .007]]
         ribbon(q, field, 'strapL', way, .022); return q
     for s, g, a in (('L', 1, a), ('R', -1, b)):
-        e = corner(q, 'bibB', 'top' + s); top = far([g * .080, a[1] + .02, centre], [0, 1., 0]); ribbon(q, field, 'strap' + s, [a + [-g * .016, -.034, .009], far([g * .084, a[1] + (top[1] - a[1]) * .6, centre], [0, .2, 1.]), top, far([g * .070, a[1] + (top[1] - a[1]) * .4, centre], [0, .2, -1.]), e + [-g * .012, -.024, -.006]], wide)
+        e = corner(q, 'bibB', 'top' + s); room = .017; top = far([g * .080, a[1] + .02, centre], [0, 1., 0]) + [0, room, 0]
+        front = far([g * .084, a[1] + (top[1] - a[1]) * .6, centre], [0, .2, 1.]) + [0, 0, room]; back = far([g * .070, a[1] + (top[1] - a[1]) * .4, centre], [0, .2, -1.]) - [0, 0, room]; front[2] = min(front[2], a[2] + .004)
+        ribbon(q, field, 'strap' + s, [a + [-g * .017, -.034, .010], a + [-g * .017, -.004, .010], front, top, back, e + [-g * .012, -.004, -.008], e + [-g * .012, -.030, -.008]], wide, gap=room, rounds=12)
     return q
 
 
