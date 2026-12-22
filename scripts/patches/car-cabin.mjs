@@ -59,6 +59,11 @@ vec4 cabStreet(vec3 r,float blur){
   vec3 c=mix(vec3(tone)*vec3(1.,.96,.9),vec3(.05,.07,.09),rows*cols*sharp*(.35+.5*cabH(vec2(side,b))));
   return vec4(c,m);
 }
+// Clothes: half black, charcoal and navy, the rest beige, white and a few colours (estimated)
+vec3 cabWear(vec2 v){
+  float h=cabH(v),g=cabH(v+3.7);
+  return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.06+.36*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(2.));
+}
 // A seat and its sitter from the side: q = (metres ahead of the seat back, metres above the belt line).
 // 0 nothing, 1 seat, 2 clothes, 3 skin, 4 hair; up to .3 more or less says how much light the rounded shape catches there
 float cabBar(vec2 q,vec2 a,vec2 b,float r){vec2 d=b-a;return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.))-r;}
@@ -68,7 +73,7 @@ float cabSide(vec2 q,float occ){
   if(occ>.5){
     float c=cabBar(q,vec2(.08,-.1),vec2(-.01,.12),.115);
     if(c<0.)r=2.-.3*smoothstep(-.09,0.,c);
-    if(cabBar(q,vec2(.02,.13),vec2(.02,.24),.05)<0.)r=2.75;
+    else if(cabBar(q,vec2(.02,.13),vec2(.02,.24),.05)<0.)r=2.75;
     vec2 h=(q-vec2(.035,.335))/vec2(.095,.118);float g=dot(h,h);
     if(g<1.)r=(h.x>.05&&h.y<.35?3.:4.)+.25*h.y-.25*g;
   }
@@ -81,7 +86,7 @@ float cabFront(vec2 q,float occ){
   if(occ>.5){
     float c=cabBar(q,vec2(0.,-.02),vec2(.12,.06),.1);
     if(c<0.)r=2.-.3*smoothstep(-.08,0.,c);
-    if(cabBar(q,vec2(0.,.1),vec2(0.,.24),.052)<0.)r=2.7;
+    else if(cabBar(q,vec2(0.,.1),vec2(0.,.24),.052)<0.)r=2.7;
     vec2 h=(q-vec2(0.,.335))/vec2(.08,.118);float g=dot(h,h);
     if(g<1.){
       r=h.y<.42-.35*h.x*h.x?3.+.2*h.y-.25*g:4.+.2*h.y-.2*g;
@@ -418,7 +423,7 @@ if(pane>0.){
       inside=a*(.75+.55*(kind-5.))*(mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.5)*2.+.6*sunC*max(dot(No,sunO),0.)+pkd*n*vec3(.1,.08,.05));glow=.3;
     }else if(kind>7.5){inside=vec3(.02)*amb;glow=.2;}
     else if(kind>.5){
-      vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
+      vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?cabWear(vec2(seed,who)):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
       // daylight falls in through the windscreen and the side windows: faces and shoulders catch it, the seats behind stay dim
       float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
       vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7); // the cloth and trim around them take the blue out of the sky light

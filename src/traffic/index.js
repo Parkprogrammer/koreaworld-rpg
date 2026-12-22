@@ -341,7 +341,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 일반 형상("~std"): 25 ~ 60 m, 화질이 낮음이면 가까이에서도 쓴다.
     for (const q of ['far', 'std']) {
       const fg = parkedGeometry(model, (fin ?? 'default') + '~' + q, true)?.clone();
-      if (fg) fg.busRows = rg.busRows, im.rIM[q] = lo(fg, '-' + q);
+      if (fg) fg.busRows = rg.busRows, fg.cabOf = rg, // 거리 단계가 바뀌어도 같은 차에는 같은 사람이 탄다(sign-wheel.js uCab)
+        im.rIM[q] = lo(fg, '-' + q);
     }
     meshList.push(im);
     // 색 없는 차종도 흰색 instanceColor를 둔다: 같은 재질을 쓰는 메시끼리 셰이더 조건이 달라 매 그리기마다 프로그램을 다시 고르던 것(프레임당 할당)을 막음. 흰색이라 화면은 같다.
@@ -2663,7 +2664,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       }
     }
     if (bayCap < sp) sp = bayCap;
-    ag.brk = sp < m[1] - 0.4 || m[1] < 0.3;
+    // 제동등: 속도는 목표를 초당 12배로 따라가므로 감속도는 12 x 차이다. 1.3 m/s²부터 켜고(UN R13-H가 회생제동에 점등을 요구하는 값)
+    // 0.7 아래로 0.25초 이어지면 끈다. 멈추기 직전(1 m/s 미만)에는 천천히 줄어도 켠 채 둔다. 예전 문턱(0.4 m/s 차이)은 4.8 m/s²라서 보통 제동에는 등이 켜지지 않았다.
+    const slow = 12 * (m[1] - sp);
+    ag.bkT = slow > 1.3 ? .25 : ag.bkT > 0 ? slow > (m[1] < 1 ? 0 : .7) ? ag.bkT : ag.bkT - dt : 0;
+    ag.brk = ag.bkT > 0 || m[1] < 0.3;
     const dv = (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     // 가속은 차종의 발진 가속도(launchAcc, 추정)까지만. 제동은 겹침을 막는 안전 장치라 그대로 둔다.
     // 예전에는 목표 속도를 0.18초 시정수로 따라가 신호가 바뀌면 정지 상태에서 0.5초 만에 시속 47 km가 됐다.
@@ -3416,8 +3421,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         }
       }
       const sv = (ag.sig && simTime * 1.5 % 1 < 0.5 ? ag.sig : 0) + (ag.brk || m[2] > 0 && ag.sig !== 3 ? 4 : 0) + (ag.sr || ag.pursuit ? (simTime * 3 % 1 < 0.5 ? 8 : 16) : 0);
-      // 소수부 = 바퀴 위상(간 거리 / 바퀴 둘레)
-      if (m[1] > 0) ag.wp = ((ag.wp || 0) + m[1] * dt / (6.283 * (ag.im.hi?.[1].wR || ag.im.wR))) % 1;
+      // 소수부 = 바퀴 위상(간 거리 / 바퀴 둘레). 굽은 길에서는 차로를 따라 잰 속도와 차체가 실제로 간 거리가 달라(회전에서 30%까지) 자리 변화로 잰다.
+      let gone = Mhypot(m[4] - ag.wx, m[6] - ag.wz); if (!(gone < m[1] * dt * 2 + .02)) gone = m[1] * dt; // 처음이거나 다시 배치된 차
+      ag.wx = m[4]; ag.wz = m[6];
+      if (m[1] > 0) ag.wp = ((ag.wp || 0) + gone / (6.283 * (ag.im.hi?.[1].wR || ag.im.wR))) % 1;
       // 소수부: 바퀴 회전(64단계) + 앞바퀴 조향(32단계, 0.5rad까지).
       const sw = sv + (Mfloor((ag.wp || 0) * 64) + (Mround(ag.sa * 30) + 16) / 32) / 64;
       if (ag.im.sigA[ag.slot] !== sw) ag.im.sigA[ag.slot] = sw, ag.im.sigU = 1;

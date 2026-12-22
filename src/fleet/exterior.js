@@ -9,7 +9,7 @@ export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = {
 let plate;
 export const setPlateFinish = data => { plate = data; };
 const fleetMaterials = new WeakMap();
-// 램프마다 깊이를 그릴 자리를 준다. x 종류, yz 램프 알 하나 안의 자리(-100..100), w 알의 반너비(mm, 0이면 띠, 음수는 금속 장식).
+// 램프마다 깊이를 그릴 자리를 준다. x 종류, yz 램프 알 하나 안의 자리(-100..100), w 알의 반너비(mm, 0이면 띠, -1은 금속 장식, -2는 문틈).
 // 램프 알을 둘러싼 검은 판은 9(앞), 10(뒤)으로 두어 투명 덮개로 그린다(w 1: 안쪽에 단이 있다, 0: 차폭 전체를 잇는 매끈한 띠).
 function lampParts(g, kind, dy, dz, car, low = .3) { // low: 뒤쪽 검은 판을 찾는 가장 낮은 높이
   const P = g.attributes.position, C = g.attributes.color, n = P.count, ix = g.index?.array, m = ix ? ix.length : n;
@@ -23,6 +23,8 @@ function lampParts(g, kind, dy, dz, car, low = .3) { // low: 뒤쪽 검은 판�
     else if (car && !k) {
       const r = C.getX(i), v = C.getY(i), b = C.getZ(i);
       if (r < .03 && v < .03 && b >= 0 && b < .035 && y + dy > (z + dz < 0 ? low : .3)) mask[i] = 2;
+      // 문틈의 검은 홈(fleet-bake C.gap). 빛이 들지 않아 다른 검은 부품보다 어둡게 그린다.
+      if (r < .0043 && v < .0051 && b >= 0 && b < .006) out[i * 4 + 3] = -2;
       // 그릴 살, 창틀, 엠블럼 없는 장식띠의 은회색. 구르는 바퀴(음수 B)는 셰이더가 따로 안다.
       else if (r > .085 && r < .66 && v > r && v < b && b > r * 1.06 && b < r * 1.4) out[i * 4 + 3] = -1;
     }

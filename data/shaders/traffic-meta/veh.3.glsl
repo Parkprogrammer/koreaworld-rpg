@@ -387,7 +387,7 @@ inside=a*(.75+.55*(kind-5.))*(mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.5)*2.+.6*su
 glow=.3;
 }else if(kind>7.5){inside=vec3(.02)*amb;glow=.2;}
 else if(kind>.5){
-vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
+vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?cabWear(vec2(seed,who)):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
 float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
 vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7);
 if(coach){
