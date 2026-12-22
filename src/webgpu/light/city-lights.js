@@ -1,4 +1,5 @@
 // The game adds two lights that are not what their class says, see public/app-ext/street-glow.js and far-shadow.js.
+// Keep the formula equal to patchGlow there: tests/webgpu-parity.mjs compares the two.
 // street-glow: a map of all lamp light around the viewer, laid flat over the ground and marked by a negative decay.
 // far-shadow: a black sun that only carries a second, wide shadow map. SunCascades already reaches further.
 import { DirectionalLight, DirectionalLightNode } from 'three/webgpu';
@@ -26,7 +27,7 @@ export class CityLightNode extends DirectionalLightNode {
       const sum = max(spot.r, 1e-5).toVar();
       const over = float(UP).sub(this.level.sub(positionWorld.y)).sub(spot.a.div(sum)).toVar();
       const lit = smoothstep(6, 13, over).oneMinus().mul(smoothstep(-6, -2.5, over));
-      seen.assign(spot.rgb.mul(lit).div(sum.mul(.5).add(1)).mul(mix(float(.3), 1, smoothstep(-.5, 1, normalWorld.y))));
+      seen.assign(spot.rgb.mul(lit).div(sum.mul(.3).add(1)).mul(mix(float(.3), 1, smoothstep(-.5, 1, normalWorld.y))));
     });
     const up = cameraViewMatrix.transformDirection(vec3(0, 1, 0));
     return { lightDirection: normalize(up.mul(1.2).add(normalView)), lightColor: this.colorNode.mul(seen) };
