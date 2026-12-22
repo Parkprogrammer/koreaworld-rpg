@@ -55,7 +55,7 @@ Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. 
 
 ## Many people at once
 
-`public/people/levels.js` draws the same looks as a crowd. Everybody shares nine draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
+`public/people/levels.js` draws the same looks as a crowd. Everybody shares ten draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
 
 ```js
 const crowd = await createLevels({ THREE, renderer, camera, base, motion, bank, people, quality: 'high' }); // or 'phone'
