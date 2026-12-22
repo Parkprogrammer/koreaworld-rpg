@@ -1,4 +1,4 @@
-// Myeongdong street details (public/props-ext/myeongdong-street.js, myeongdong-signs.js, public/data/myeongdong-street.json): the layout
+// Sign streets of Myeongdong and Hongdae (public/props-ext/myeongdong-street.js, myeongdong-signs.js, public/data/{myeongdong,hongdae}-street.json): the layout
 // file matches its sources and keeps clear of stalls, trees and lamps, signs stay on their wall without overlaps and over head height,
 // names are cleaned the right way, and the geometry stays inside the budget.
 // Run: node tests/myeongdong-details.mjs
@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as THREE from 'three';
-import { label, kindOf, tenants, halves, shape, wallPlan, signWriter, buffers, FIELDS, TRADE } from '../public/props-ext/myeongdong-signs.js';
-import { facingWalls, streetDistance, hasShopfront, poleParts, followParts, tableParts, SLAB } from '../public/props-ext/myeongdong-street.js';
+import { label, kindOf, tenants, halves, shape, wallPlan, signWriter, buffers, FIELDS, TRADE, STYLES } from '../public/props-ext/myeongdong-signs.js';
+import { facingWalls, streetDistance, hasShopfront, poleParts, followParts, tableParts, SLAB, AREAS } from '../public/props-ext/myeongdong-street.js';
 
 const root = new URL('../', import.meta.url), read = p => readFileSync(new URL(p, root), 'utf8');
 const D = JSON.parse(read('public/data/myeongdong-street.json')), plan = JSON.parse(read('scripts/blender/myeongdong-layout.json'));
-execFileSync(process.execPath, ['scripts/build-myeongdong-street.mjs', '--check'], { cwd: root });
+execFileSync(process.execPath, ['scripts/build-area-streets.mjs', '--check'], { cwd: root });
 
 // 12 poles on Jungang-gil, 10 on 8na-gil, two four-sided displays, as in the district notice
 assert.equal(D.poles.length, 22); assert.equal(D.follow.length, 2);
@@ -56,21 +56,39 @@ assert.ok(signs > 600, 'dense walls ' + signs);
 assert.equal(wallPlan(12, 15, list, [], { open: () => false, seed: 3, front: true, glass: true }).length, 0, 'nothing where a neighbour stands');
 for (const [n, k] of [...list, ...TRADE]) { const [w, h] = shape(n, k); assert.ok(w <= 1.4 && h < 5); }
 
+// Hongdae: its own names, words and looks, fewer signs than Myeongdong on the same wall, Myeongdong has no neon or painted boards
+const H = STYLES.hongdae, area = AREAS.find(a => a.id === 'hongdae'), HD = JSON.parse(read('public/data/hongdae-street.json'));
+assert.equal(label('소림커피홍대점', H), '소림커피'); assert.equal(label('디자인마을커뮤니티', H), ''); assert.equal(kindOf('포토이즘컬러드', 4, H), 'photo'); assert.equal(kindOf('레몬 라이브 하우스', 0, H), 'club'); assert.equal(kindOf('더쿠포차', 0, H), 'pub');
+assert.ok(!H.trade.some(([w]) => /両替|환전/.test(w)));
+const hl = tenants(['소림커피로그', '더쿠포차', '하루헤어', '오렌지', '이주막', '코르테스'].map(n => [0, 0, 0, 0, n]), H), looks = new Set(); let mine = 0, theirs = 0;
+for (let seed = 1; seed < 120; seed++) {
+  const len = 5 + seed % 18, args = { seed, front: true, trade: true };
+  const a = wallPlan(len, 14, hl, [], { ...args, style: H }), b = wallPlan(len, 14, hl, [], args);
+  mine += a.length; theirs += b.length; for (const s of a) looks.add(s.look); assert.ok(b.every(s => !s.look)); assert.ok(a.every(s => s.form !== 'film' || H.films.includes(s.cell)));
+}
+assert.ok(mine > 300 && mine < theirs * .85, `${mine} of ${theirs}`); assert.ok(looks.has('neon') && looks.has('paint') && looks.has(undefined));
+// its lines lie in the box, and the box in the listed chunks
+for (const a of AREAS) for (const [x, z] of [[a.box[0], a.box[2]], [a.box[1], a.box[3]]]) assert.ok(a.tiles.some(([tx, tz]) => Math.floor(x / 500) === tx && Math.floor(z / 500) === tz), a.id);
+for (const n of ['어울마당로', '홍익로2길', '홍익로3길', '홍익로5길', '홍익로5안길', '홍익로6길']) assert.ok(HD.lines.some(l => l[0] === n), n);
+assert.ok(HD.lines.every(l => l.length % 2 === 1 && l.length >= 5)); assert.ok(streetDistance(HD.lines, ...area.at) < 120);
+
 // walls onto a street, and the shop front rule
 const square = [0, 0, 10, 0, 10, 8, 0, 8], street = [['s', -20, 12, 30, 12]];
 const walls = facingWalls(square, street);
 assert.equal(walls.length, 1); assert.ok(walls[0].nz > .99 && walls[0].len === 10);
 assert.equal(facingWalls(square, street, true).filter(w => w.side).length, 2, 'side walls round the corner');
+const side = [['near', 10.5, -20, 10.5, 30], ['wide', -20, 20, 30, 20]];
+assert.equal(facingWalls(square, side).length, 1); assert.equal(facingWalls(square, side, false, 18, 1.3, true).length, 2, 'a wall can face a street that is not its nearest');
 assert.ok(hasShopfront(walls[0], [{ ax: -20, az: 12, bx: 30, bz: 12, w: 6 }])); assert.ok(!hasShopfront(walls[0], []));
 
 // geometry: finite, all attributes in step, every sign form drawn, facing outward and inside a small triangle budget
 const atlas = { glyph: c => c === ' ' ? 0 : c.codePointAt(0) % 97 + 1, adv: () => .95, uv: (s, o) => { o[0] = o[1] = .1; o[2] = o[3] = .2; }, solidUv: o => { o[0] = o[1] = .01; } };
 const W = signWriter(THREE, atlas), size = { pos: 3, nor: 3, uv: 2, col: 3, em: 1, art: 3 };
-for (const form of ['box', 'tall', 'wide', 'disc', 'small', 'flat', 'film', 'window']) {
+for (const look of [undefined, 'neon', 'paint']) for (const form of ['box', 'tall', 'wide', 'disc', 'small', 'flat', 'film', 'window']) {
   const B = buffers();
-  W.sign(B, { ax: 0, az: 0, rx: 1, rz: 0, nx: 0, nz: 1 }, 10, 0, { t: 5, y: 4, w: 1.2, h: 1.2, form, name: '스킨가게', kind: 'beauty' });
+  W.sign(B, { ax: 0, az: 0, rx: 1, rz: 0, nx: 0, nz: 1 }, 10, 0, { t: 5, y: 4, w: 1.2, h: 1.2, form, look, name: '스킨가게', kind: 'beauty' });
   const n = B.em.length;
-  assert.ok(n > 8 && B.idx.length / 3 < 200, form + ' triangles ' + B.idx.length / 3);
+  assert.ok(n > 8 && B.idx.length / 3 < 240, form + ' triangles ' + B.idx.length / 3);
   for (const f of FIELDS) { assert.equal(B[f].length, n * size[f], form + ' ' + f); assert.ok(B[f].every(Number.isFinite)); }
   assert.ok(Math.max(...B.idx) < n);
   for (let i = 0; i < B.idx.length; i += 3) { // winding agrees with the normals
@@ -83,7 +101,7 @@ for (const form of ['box', 'tall', 'wide', 'disc', 'small', 'flat', 'film', 'win
 for (const parts of [poleParts(), followParts(), tableParts(0), tableParts(1)]) for (const [, y, , sx, sy, sz] of parts) assert.ok(sx > 0 && sy > 0 && sz > 0 && y - sy / 2 > -.02);
 assert.ok(SLAB.w >= .6 && SLAB.w <= .8 && SLAB.h >= 2.5 && SLAB.h <= 3);
 
-for (const f of ['public/props-ext/myeongdong-street.js', 'public/props-ext/myeongdong-signs.js', 'scripts/build-myeongdong-street.mjs', 'public/data/myeongdong-street.json', 'tests/myeongdong-details.mjs']) {
+for (const f of ['public/props-ext/myeongdong-street.js', 'public/props-ext/myeongdong-signs.js', 'scripts/build-area-streets.mjs', 'public/data/myeongdong-street.json', 'public/data/hongdae-street.json', 'tests/myeongdong-details.mjs']) {
   const s = read(f);
   assert.ok(![0x2014, 0x2013, 0xb7].some(c => s.includes(String.fromCharCode(c))), f + ' punctuation');
   assert.ok(!/\b0\d{1,2}-\d{3,4}-\d{4}\b/.test(s), f + ' phone number');

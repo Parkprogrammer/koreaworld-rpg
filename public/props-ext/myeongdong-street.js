@@ -1,4 +1,7 @@
-// Myeongdong shopping streets (Seoul Jung-gu): the layer over the modelled stalls, paving and shop fronts that makes the place readable.
+// Shopping streets with walls full of signs, one entry of AREAS each: Myeongdong (Seoul Jung-gu) and Hongdae (Seoul Mapo-gu).
+//   Hongdae: signs only, along the Red Road north of Jandari-ro and Hongik-ro 2, 3, 5, 5an and 6-gil. Tenants come from the data, the
+//   look of the signs is an estimate (STYLES in myeongdong-signs.js), film posters are made up. Never near Myeongdong, so one mesh at a time.
+// Myeongdong: the layer over the modelled stalls, paving and shop fronts that makes the place readable.
 //   Dense projecting signs and posters on the walls (myeongdong-signs.js), the media poles, the two four-sided displays,
 //   tables and chairs in front of the theater, planters and the tourist map boards.
 //   Sources: Seoul Jung-gu notice of 2026-03-11 (junggu.seoul.kr cid=1432688149, also m.seoul.co.kr 2026-03-11): 22 media poles, 12 on
@@ -13,10 +16,19 @@
 //   boxes in the shared box pool. Built once within RANGE of the area, 4 ms per frame, hidden beyond it.
 import { boxPool } from './box-pool.js';
 import { hash, inside, streetWall } from './floor-signs.js';
-import { buffers, FIELDS, signWriter, tenants, wallPlan, drawArt, ART } from './myeongdong-signs.js';
+import { buffers, FIELDS, signWriter, tenants, wallPlan, drawArt, ART, STYLES } from './myeongdong-signs.js';
+import { drawPoster } from './red-road.js';
 
-const CX = 545, CZ = 450, RANGE = 480, FAR = 620, KEY = 'myeongdong', REACH = 18, STEP = 4;
-const X0 = 445, X1 = 690, Z0 = 262, Z1 = 632;
+const RANGE = 480, FAR = 620, STEP = 4;
+// reach: how far from a street line a wall may stand (18 m).
+// turn: how squarely a far wall must face the street, walls: how many walls of a building carry signs, longest first (all).
+// at: middle of the area, box: x0, x1, z0, z1 of the buildings, tiles: 500 m chunks it needs, art: own drawings over some poster cells.
+export const AREAS = [
+  { id: 'myeongdong', load: () => fetch(new URL('data/myeongdong-street.json', document.baseURI)), at: [545, 450], box: [445, 690, 262, 632], tiles: [[0, 0], [1, 0], [0, 1], [1, 1]], style: STYLES.myeongdong },
+  { id: 'hongdae', load: () => fetch(new URL('data/hongdae-street.json', document.baseURI)), turn: .9, each: true, walls: 3, at: [-4870, 1390], box: [-5110, -4590, 1080, 1745], tiles: [[-11, 2], [-10, 2], [-11, 3], [-10, 3]], reach: 22, style: STYLES.hongdae,
+    // Gig posters pasted side by side, two by three.
+    art: (g, cell) => { for (const [n, c] of [3, 6, 7].entries()) cell(c, '#3a3632', () => { for (let i = 0; i < 6; i++) drawPoster(g, (i * 3 + n * 5) % 8, (i & 1) * 128 + 1, (i >> 1) * 170 + 1, 126, 168); }); } },
+];
 
 // Distance from a point to the nearest street line: lines are [name, x, z, x, z, ...].
 export function streetDistance(lines, x, z) {
@@ -29,7 +41,7 @@ export function streetDistance(lines, x, z) {
 }
 // Every wall of an outline that looks onto one of the streets, in the form streetWall() returns.
 //   side: also walls round the corner that start near a street, marked side.
-export function facingWalls(p, lines, side = false) {
+export function facingWalls(p, lines, side = false, reach = 18, turn = 1.3, each = false) {
   const out = [], n = p.length;
   for (let i = 0; i < n; i += 2) {
     const j = (i + 2) % n;
@@ -41,7 +53,9 @@ export function facingWalls(p, lines, side = false) {
     if (inside(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; }
     const d = streetDistance(lines, mx, mz);
     // The mapped line can run right along a generalised outline: both sides count then.
-    const away = d > REACH || (d > 4 && streetDistance(lines, mx + nx * 2, mz + nz * 2) > d - 1.3);
+    let away = d > reach || (d > 4 && streetDistance(lines, mx + nx * 2, mz + nz * 2) > d - turn);
+    // each: a wall may also face a street that is not its nearest one.
+    if (away && each && d <= reach) away = !lines.some(l => { const e = streetDistance([l], mx, mz); return e <= reach && streetDistance([l], mx + nx * 2, mz + nz * 2) < e - turn; });
     if (away && !(side && Math.min(streetDistance(lines, ax, az), streetDistance(lines, bx, bz)) < 10)) continue;
     if ((bx - ax) * nz - (bz - az) * nx < 0) [ax, az, bx, bz] = [bx, bz, ax, az];
     out.push({ ax, az, rx: (bx - ax) / len, rz: (bz - az) / len, nx, nz, len, side: away });
@@ -116,16 +130,17 @@ export function tableParts(seed = 0) {
   return out;
 }
 
-export function createMyeongdongStreet({ atlas, THREE }, scene) {
+export function createSignStreet({ atlas, THREE }, scene, area) {
+  const { id: KEY, at: [CX, CZ], box: [X0, X1, Z0, Z1], style } = area;
   const G = () => globalThis.__game, houses = new Map();
-  const stats = globalThis.__myeongdong = { signs: 0, triangles: 0, poles: 0, longest: 0, busy: false, budget: STEP };
-  let data = null, asked = false, mesh = null, material = null, base = null, artMap = null, pool = null, W = null, key = '', job = false, dead = false, raf = 0, solids = [], waited = 0;
+  const stats = globalThis['__' + KEY] = { signs: 0, triangles: 0, poles: 0, longest: 0, busy: false, budget: STEP };
+  let data = null, asked = false, mesh = null, material = null, base = null, artMap = null, pool = null, W = null, key = '', job = false, dead = false, raf = 0, solids = [], waited = 0, fronts = [];
   const ray = new THREE.Raycaster(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), EU = new THREE.Euler();
 
   function makeMaterial(shop) {
     base = shop; material = shop.clone();
     const cv = document.createElement('canvas');
-    drawArt(cv, data.lines);
+    drawArt(cv, data.lines, area.art);
     artMap = new THREE.CanvasTexture(cv); artMap.colorSpace = THREE.SRGBColorSpace; artMap.anisotropy = 4;
     const uT = { value: 0 };
     material.onBeforeCompile = (s, r) => {
@@ -164,9 +179,11 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
   }
 
   function* house(b, shops, info, all, models, panels, air, roads) {
-    const st = G().streamer, B = buffers(), main = streetWall(b, info.signInfo || []), list = tenants(shops), r = info.rects || [], v = info.blades || [];
+    const st = G().streamer, B = buffers(), main = streetWall(b, info.signInfo || []), list = tenants(shops, style), r = info.rects || [], v = info.blades || [];
+    const glow = [];
     let count = 0, turn = 0;
-    for (const wall of facingWalls(b.pts, data.lines, b.fl === false)) {
+    const walls = facingWalls(b.pts, data.lines, b.fl === false, area.reach, area.turn, area.each), signed = walls.filter(w => !w.side).sort((p, q) => q.len - p.len).slice(0, area.walls);
+    for (const wall of walls) {
       const ground = st.terrainHeightAt(wall.ax + wall.rx * wall.len / 2, wall.az + wall.rz * wall.len / 2), height = b.top - (b.ridge ? b.ridge[4] : 0) - ground;
       if (!(height > 4)) continue;
       const along = (x, z) => Math.abs((x - wall.ax) * wall.nx + (z - wall.az) * wall.nz) < 2 ? (x - wall.ax) * wall.rx + (z - wall.az) * wall.rz : NaN;
@@ -187,13 +204,14 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
         return (wall.side && streetDistance(data.lines, wall.ax + wall.rx * t, wall.az + wall.rz * t) > 16) || near.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && inside(x, z, o.pts));
       });
       const hero = models.filter(m => Math.hypot(m.x - wall.ax, m.z - wall.az) < m.r).flatMap(m => m.walls);
-      const own = main && Math.abs(main.ax - wall.ax) + Math.abs(main.az - wall.az) < .1, names = wall.side ? [] : own ? list.filter(q => !q[2]) : list;
+      const own = main && Math.abs(main.ax - wall.ax) + Math.abs(main.az - wall.az) < .1, more = signed.includes(wall), names = wall.side || !more ? [] : own ? list.filter(q => !q[2]) : list;
       const rot = names.length ? turn++ % names.length : 0, seed = hash(wall.ax.toFixed(1) + wall.az.toFixed(1));
       // A modelled front has its own windows and boards.
       const mid = hero.length ? yield* wallOffset(hero, wall, wall.len / 2, ground + 2) : 0, plain = Math.abs(mid) < .03;
       const front = hasShopfront(wall, roads);
-      const plan = wallPlan(wall.len, height, [...names.slice(rot), ...names.slice(0, rot)], taken, { open, glass: plain && !front && b.fl === false, seed, low, front: plain && front, trade: !wall.side });
+      const plan = wallPlan(wall.len, height, [...names.slice(rot), ...names.slice(0, rot)], taken, { open, glass: plain && !front && b.fl === false, seed, low, front: plain && front, trade: !wall.side && more, style });
       const probed = new Map();
+      let lamps = 0;
       for (const s of plan) {
         const wide = s.form === 'flat' || s.form === 'film' || s.form === 'window', at = wide ? s : s.t.toFixed(1) + '|' + Math.floor(s.y / 7.2);
         if (!probed.has(at)) probed.set(at, yield* wallOffset(hero, wall, s.t, ground + s.y + s.h / 2));
@@ -201,15 +219,17 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
         // No wall in reach, or a modelled front.
         if (Math.abs(off) > 1.4 || (hero.length && Math.abs(off) > .02 && (s.form === 'window' || s.form === 'film'))) continue;
         W.sign(B, wall, ground, off + .03, s); count++;
+        // The lowest lit boxes of a wall also light the pavement a little (street-glow.js row, share of a shop front's light).
+        if (!wide && s.look !== 'paint' && s.y < 6 && lamps < 2) { lamps++; glow.push([wall.ax + wall.rx * s.t, wall.az + wall.rz * s.t, ground + 2.9, '', 0, wall.nx, wall.nz, 1, .45]); }
         yield;
       }
     }
-    return { B, count };
+    return { B, count, glow };
   }
 
   const groundAt = (x, z) => { const st = G().streamer, w = st.collider.sidewalkAt?.(x, z), t = st.terrainHeightAt(x, z); return w > t - .4 && w < t + 1 ? w : t; };
   function* furniture() {
-    const B = buffers(), boxes = [], solid = [];
+    const B = buffers(), boxes = [], solid = [], glow = [];
     const place = (parts, x, y, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (const p of parts) boxes.push([x + p[0] * c + p[2] * s, y + p[1], z - p[0] * s + p[2] * c, p[3], p[4], p[5], yaw, p[6]]); };
     const block = (x, y, z, yaw, hw, hd, h) => {
       const c = Math.cos(yaw), s = Math.sin(yaw), pts = new Float32Array(8);
@@ -218,10 +238,12 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
       solid.push({ pts, x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs), top: y + h, myeongdong: 1 });
     };
     const ink = W.rgb('#f4f6f8');
+    if (!data.poles) return { B, boxes, solid, glow };
     for (const [i, [x, z, yaw]] of data.poles.entries()) {
       const y = groundAt(x, z), nx = Math.sin(yaw), nz = Math.cos(yaw);
       place(poleParts(), x, y, z, yaw); block(x, y, z, yaw, .45, .16, 2.9);
       for (const e of [-1, 1]) {
+        glow.push([x, z, y + 2.9, '', 0, nx * e, nz * e, 1, .5]);
         W.art(B, x, z, nx * e, nz * e, SLAB.d / 2 + .012, SLAB.screenW, y + SLAB.screenY, SLAB.screenH, ART.screen + (i * 3 + (e > 0 ? 5 : 0)) % 23);
         W.text(B, x + nz * e * -.02, z - nx * e * -.02, nx * e, nz * e, SLAB.d / 2 + .014, '명동', .3, y + .84, .1, ink, .9);
         W.text(B, x, z, nx * e, nz * e, SLAB.d / 2 + .014, '비상벨  공공 와이파이', .6, y + .32, .062, ink, .9);
@@ -231,7 +253,10 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
     for (const [i, [x, z, yaw]] of data.follow.entries()) {
       const y = groundAt(x, z);
       place(followParts(), x, y, z, yaw); block(x, y, z, yaw, .4, .4, 2.6);
-      for (let k = 0; k < 4; k++) W.art(B, x, z, Math.sin(yaw + k * Math.PI / 2), Math.cos(yaw + k * Math.PI / 2), .545, .98, y + 2.7, 1.98, ART.screen + 24 + i);
+      for (let k = 0; k < 4; k++) {
+        const nx = Math.sin(yaw + k * Math.PI / 2), nz = Math.cos(yaw + k * Math.PI / 2);
+        W.art(B, x, z, nx, nz, .545, .98, y + 2.7, 1.98, ART.screen + 24 + i); glow.push([x, z, y + 2.9, '', 0, nx, nz, 1, .4]);
+      }
       yield;
     }
     for (const [i, [x, z, yaw]] of data.tables.entries()) { const y = groundAt(x, z); place(tableParts(i), x, y, z, yaw); block(x, y, z, yaw, .36, .36, .75); }
@@ -251,7 +276,7 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
       place([[-.52, 1.1, 0, .07, 2.2, .09, STEEL], [.52, 1.1, 0, .07, 2.2, .09, STEEL], [0, 1.3, 0, .98, 1.72, .07, DARK], [0, 2.2, 0, 1.16, .16, .12, [.02, .09, .3]]], x, y, z, yaw); block(x, y, z, yaw, .58, .08, 2.2);
       for (const e of [-1, 1]) { W.art(B, x, z, nx * e, nz * e, .042, .86, y + .5, 1.6, ART.poster + 1); W.text(B, x, z, nx * e, nz * e, .066, '관광안내 INFORMATION', 1.05, y + 2.2, .1, ink, .9); }
     }
-    return { B, boxes, solid };
+    return { B, boxes, solid, glow };
   }
   function fillPool(boxes) {
     const m = new Float32Array(boxes.length * 16), c = new Float32Array(boxes.length * 3);
@@ -264,7 +289,7 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
   const drop = () => { const ex = G()?.streamer?.collider; if (ex && solids.length) ex.removeExtra(solids); solids = []; };
   function hide() {
     if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh = null; }
-    pool?.clear(KEY); drop(); houses.clear(); key = '';
+    pool?.clear(KEY); drop(); houses.clear(); key = ''; fronts = []; G()?.streetlights?.areaFronts?.delete(KEY);
   }
 
   function* build(tiles, all, models, floor, air, tag) {
@@ -313,7 +338,8 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
       v += p.em.length;
       yield;
     }
-    stats.signs = count; stats.triangles = idx.length / 3; stats.poles = data.poles.length;
+    fronts = [...F.glow, ...[...houses.values()].flatMap(h => h.glow)];
+    stats.signs = count; stats.triangles = idx.length / 3; stats.poles = data.poles?.length || 0;
     return { out, idx, F, size };
   }
   function show(R) {
@@ -322,9 +348,11 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
     const g = new THREE.BufferGeometry(), names = { pos: 'position', nor: 'normal', uv: 'uv', col: 'color', em: 'aSgEm', art: 'aArt' };
     for (const f of FIELDS) g.setAttribute(names[f], new THREE.BufferAttribute(R.out[f], R.size[f]));
     g.setIndex(new THREE.BufferAttribute(R.idx, 1)); g.computeBoundingSphere();
-    mesh = new THREE.Mesh(g, material); mesh.name = 'myeongdong-street';
+    mesh = new THREE.Mesh(g, material); mesh.name = KEY + '-street';
     scene.add(mesh);
-    fillPool(R.F.boxes);
+    if (R.F.boxes.length) fillPool(R.F.boxes);
+    const lights = G().streetlights;
+    if (lights) (lights.areaFronts ||= new Map()).set(KEY, fronts);
     drop(); solids = R.F.solid; G().streamer.collider.addExtra(solids);
   }
 
@@ -335,11 +363,11 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
     if (d > FAR && mesh) hide();
     if (d > RANGE) { waited = 0; return; }
     if (!data) {
-      if (!asked) { asked = true; fetch(new URL('data/myeongdong-street.json', document.baseURI)).then(r => r.json()).then(j => { data = j; }, () => { asked = false; }); }
+      if (!asked) { asked = true; area.load().then(r => r.json()).then(j => { data = j; }, () => { asked = false; }); }
       return;
     }
     const near = [];
-    for (const [tx, tz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    for (const [tx, tz] of area.tiles) {
       const e = st.relief?.tiles.get(tx + ',' + tz);
       if (e?.signMesh) near.push([tx, tz, e]);
     }
@@ -381,7 +409,7 @@ export function createMyeongdongStreet({ atlas, THREE }, scene) {
       });
     } finally { job = stats.busy = false; }
   }
-  const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn('myeongdong street', e); }), 1200);
+  const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn(KEY + ' street', e); }), 1200);
   return {
     get mesh() { return mesh; },
     dispose() { dead = true; clearInterval(timer); cancelAnimationFrame(raf); hide(); pool?.release(); pool = null; material?.dispose(); artMap?.dispose(); },

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { LINE, SECTIONS, STAGE, SEATS, LIM, POSTERS, rows, cutS, sectionAt, smooth, driveD, solid, drawAtlas, createRedRoad } from '../public/props-ext/red-road.js';
+import { LINE, SECTIONS, STAGE, SEATS, LIM, POSTERS, rows, cutS, sectionAt, smooth, driveD, solid, drawAtlas, drawPoster, THEMES, themeOf, pickTheme, mouths, createRedRoad } from '../public/props-ext/red-road.js';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 // every point of the line is a point of an 어울마당로 segment in the source data, and nothing is skipped by more than a crossing
@@ -48,14 +48,23 @@ const near = R.reduce((a, r) => Math.hypot(r[0] - (STAGE.lon - 126.978) * 88237.
 const way = Math.atan2(near[2], near[3]) * 180 / Math.PI;
 for (const [a, b] of SEATS) for (const t of [a, b]) assert.ok(Math.abs(t - way) > 22, `seat at ${t} blocks the street (${way.toFixed(0)})`);
 
+// side alleys: a lane that leaves the street is found on its side, one that runs along it is not, the trade follows the shops
+const q0 = R[600], away = (d, k = 0) => [q0[0] - q0[3] * d + q0[2] * k, q0[1] + q0[2] * d + q0[3] * k];
+const one = mouths(R, 575, 625, [away(1), away(40)]), both = mouths(R, 575, 625, [away(-40), away(40)]);
+assert.deepEqual(one.map(m => [m.side, m.path.length]), [[1, 60]]); assert.ok(Math.abs(one[0].i - 600) < 3);
+assert.deepEqual(both.map(m => m.side).sort(), [-1, 1]);
+assert.equal(mouths(R, 575, 625, [away(3, -18), away(3, 18)]).length, 0, 'a lane along the street'); assert.equal(mouths(R, 575, 625, [away(20), away(60)]).length, 0, 'does not touch');
+assert.deepEqual(['골목커피', '라온헤어', '빈티지창고', '코인노래방', '백제국밥'].map(n => THEMES[themeOf(n, n === '백제국밥' ? 0 : 1)][0]), ['커피', '뷰티', '패션', '댄스', '음식']);
+assert.equal(pickTheme([10, 0, 0, 0, 0], [400, 20, 90, 30, 40]), 0); assert.equal(pickTheme([8, 0, 0, 3, 0], [400, 20, 90, 30, 40]), 3); assert.equal(pickTheme([1, 0, 0, 0, 0], [400, 20, 90, 30, 40]), -1); assert.equal(pickTheme([0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), -1);
+
 const box = solid([[0, 0], [2, 0], [2, 1], [0, 1]], 3);
 assert.deepEqual([box.x0, box.x1, box.z0, box.z1, box.top, box.pts.length], [0, 2, 0, 1, 3, 8]);
 
 // atlas: all words drawn, no phone number or address
 const words = [], ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: s.length * 50 }) : k === 'fillText' ? s => words.push(s) : () => {}, set: (o, k, v) => (o[k] = v, true) });
 const it = drawAtlas({ getContext: () => ctx }); let q; do q = it.next(); while (!q.done); assert.equal(q.value, true);
-for (const w of ['RED', 'ROAD', 'R1', 'R7', '버', '라이브']) assert.ok(words.includes(w), 'missing ' + w);
-assert.equal(POSTERS.length, 8);
+for (const w of ['RED', 'ROAD', 'R1', 'R7', '버', '라이브', '댄스', '패션']) assert.ok(words.includes(w), 'missing ' + w);
+assert.equal(POSTERS.length, 8); words.length = 0; drawPoster(ctx, 1, 0, 0, 126, 168); assert.deepEqual(words, POSTERS[1]);
 const code = read('public/props-ext/red-road.js');
 assert.ok(!/\b0\d{1,2}-\d{3,4}-\d{4}\b|https?:\/\//.test(code)); assert.ok(!/[\u2013\u2014\u00b7]/.test(code));
 
@@ -69,15 +78,20 @@ assert.equal(asked, 0); assert.equal(m.mesh, null); assert.equal(scene.children.
 // on a flat empty test street the whole mesh is built, stays in budget, and its paving faces up
 Object.assign(globalThis.__game.st.pos, { x: -4912, z: 1392 });
 globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+// one lane with a few shops leaves the street here
+const lane2 = { c: 5, w: 5, pts: [away(0), away(70)] }, tile = Math.floor(q0[0] / 500) + ',' + Math.floor(q0[1] / 500), lights = globalThis.__game.streetlights = { lamps: [] };
+globalThis.__game.streamer.roadsOfChunk = (x, z) => x + ',' + z === tile ? [lane2] : [];
+globalThis.__game.streamer.shopsAt = async (x, z) => x + ',' + z === tile ? [20, 24, 28].map(d => [...away(d), 0, 0, '골목커피']) : null;
 globalThis.__game.streamer.collider.hasRoad = () => ({}); globalThis.__game.streamer.collider.byChunk = new Map();
 for (let i = 0; i < 80 && !(scene.userData.redRoad?.pieces === scene.userData.redRoad?.of && scene.userData.redRoad); i++) await new Promise(r => setTimeout(r, 250));
 await new Promise(r => setTimeout(r, 1100)); // the next tick puts it on show
 const st = scene.userData.redRoad; assert.ok(st && st.pieces >= 25, 'pieces ' + st?.pieces); assert.ok(st.tris < 120000, 'triangles ' + st.tris);
+assert.equal(st.alleys.length, 1); assert.equal(THEMES[st.alleys[0][2]][0], '커피'); assert.equal(lights.areaFronts.get('red-road').length, 3);
 const g = m.mesh.geometry, P = g.attributes.position.array, K = g.attributes.aG.array, I = g.index.array; let up = 0, down = 0;
-for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; if (K[a * 4] !== 0) continue; const y = (P[b * 3 + 2] - P[a * 3 + 2]) * (P[c * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[c * 3 + 2] - P[a * 3 + 2]); y > 0 ? up++ : down++; }
+for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; if (K[a * 4] !== 0 && K[a * 4] !== 4) continue; const y = (P[b * 3 + 2] - P[a * 3 + 2]) * (P[c * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[c * 3 + 2] - P[a * 3 + 2]); y > 0 ? up++ : down++; }
 assert.ok(up > 10000 && down < up * .01, `paving faces up ${up}, down ${down}`);
 for (const k in g.attributes) assert.ok(g.attributes[k].array.every(Number.isFinite), k);
 assert.ok(extra.length > 40 && extra.every(e => e.redRoad), "solids " + extra.length); assert.equal(scene.children.filter(o => o.name === 'red-road').length, 1);
-m.dispose(); assert.equal(extra.length, 0); assert.equal(scene.userData.boxPool, undefined); assert.ok(!scene.children.some(o => o.name === 'red-road'));
+m.dispose(); assert.equal(lights.areaFronts.size, 0); assert.equal(extra.length, 0); assert.equal(scene.userData.boxPool, undefined); assert.ok(!scene.children.some(o => o.name === 'red-road'));
 console.log('PASS red-road', { length: Math.round(R.at(-1)[4]), ...st, maxMs: undefined });
 process.exit(0);

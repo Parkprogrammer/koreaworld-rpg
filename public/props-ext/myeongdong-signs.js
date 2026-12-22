@@ -1,5 +1,6 @@
-// Signs of the Myeongdong shopping streets: stacks of box signs standing out from the walls, wide names on the bands between floors,
+// Wall signs of dense shopping streets, Myeongdong and Hongdae (STYLES holds what differs): stacks of box signs standing out from the walls, wide names on the bands between floors,
 //   film posters on upper walls and lit display posters behind blank street level glass. Used by myeongdong-street.js.
+//   Hongdae style: fewer and smaller boxes, more little hanging boards, neon letters and painted boards, live clubs, pubs, vintage wear.
 //   Who: real tenants inside the building's own outline (streamer.shopsAt). Names are data, branch endings are left off.
 //   Clinics, salons and offices already have boxes from floor-signs.js on their main wall and are only repeated on other walls.
 //   Shop fronts without a known tenant get a plain trade word (money exchange, souvenirs, cosmetics): made up, no shop name.
@@ -16,7 +17,7 @@ const KINDS = [
   ['beauty', /스킨|코스메|뷰티|화장|이니스|에뛰드|홀리카|토니모리|네이처|리퍼블릭|아리따움|올리브영|에스쁘아|더샘|클리오|러쉬|메이크|코스마일|AHC|머드/],
   ['wear', /가방|구두|슈즈|스포츠|웨어|패션|스타일|양말|모자|빈티지|금강|휠라|스파오|무신사|스탠다드|스케쳐스|아디다스|컬럼비아|마트GS/],
 ];
-const WORD = { cafe: '카페', pub: '호프', hair: '헤어 네일', optic: '안경 렌즈', money: '환전', song: '', care: '', stay: '', beauty: '화장품', wear: '', food: '', shop: '' };
+const WORD = { cafe: '카페', pub: '호프', hair: '헤어 네일', optic: '안경 렌즈', money: '환전', song: '', care: '', stay: '', beauty: '화장품', wear: '', food: '', shop: '', photo: '즉석사진', club: '라이브' };
 // Board, letters.
 const PAL = {
   food: [['#c8201c', '#fff6e0'], ['#f6c51d', '#7a1510'], ['#fbf7ec', '#c8201c'], ['#e4631a', '#fff8ea'], ['#1d1a18', '#f2c45a'], ['#8d1b17', '#ffe9b8'], ['#fbf7ec', '#2a2320']],
@@ -30,31 +31,47 @@ const PAL = {
   stay: [['#23303f', '#f6e7bd'], ['#f7f5ef', '#23303f']],
   beauty: [['#fbfbf8', '#1e1e20'], ['#f39cb8', '#fffafc'], ['#fbfbf8', '#d8386f'], ['#2f7a4a', '#fbfdf6'], ['#7fcab8', '#ffffff'], ['#fbfbf8', '#2f7a4a'], ['#e0457b', '#fffafc'], ['#c9b2e4', '#2f2150']],
   wear: [['#141416', '#fafaf8'], ['#fafaf8', '#141416'], ['#fafaf8', '#17346e'], ['#b51f24', '#fdfaf6']],
+  photo: [['#fafaf8', '#1b1b1d'], ['#f6d6e2', '#8c2a55'], ['#20242c', '#fafaf8']], club: [['#101014', '#ff5a7a'], ['#101014', '#f2f2ee'], ['#5a1410', '#ffd9a0']],
   shop: [['#fafaf8', '#1b1b1d'], ['#1b1b1d', '#fafaf8'], ['#d92f35', '#fffaf4'], ['#fafaf8', '#c8245c'], ['#1a5fb0', '#fafaf8'], ['#f2c230', '#2a2320'], ['#1f8a5a', '#fafaf4']],
 };
 
 // Trade words seen all over the area, for fronts whose tenant is not in the data.
 export const TRADE = [['환전 両替', 'money'], ['화장품 할인', 'beauty'], ['기념품', 'shop'], ['양말 잡화', 'wear'], ['마스크팩', 'beauty'], ['커피 전문', 'cafe'], ['가방 모자', 'wear'], ['선물 김', 'food'], ['안경 렌즈', 'optic']];
 
+// What makes the areas differ. cut: area names dropped from branch names, skip: more names without a wall sign, kinds: tried first,
+//   fill: trade words also on upper floors, pair: wall length for a column at both ends, most: boxes in a column, size: of the boxes, small: spots of little boards along the wall and the wall length each needs,
+//   band: share of a floor band with names, film: one wall in so many has a printed film, neon and paint: shares of 10 names.
+export const STYLES = {
+  myeongdong: { cut: ['명동'], skip: null, kinds: [], trade: TRADE, fill: true, pair: 5, most: 6, size: 1, small: [[.24, 5], [.72, 10]], band: .45, film: 3, films: null, neon: 0, paint: 0 },
+  hongdae: {
+    cut: ['홍대', '서교', '합정', '상수', '연남'],
+    skip: /컴퍼니|커뮤니티|디자인|기획|빌딩|부동산|코퍼레이션|파트너|솔루션|플랜|에듀|연습실|하우징|스테이|건설|엔터|프로덕션|미디어|크리에이|푸드$|테크|시스템|네트웍|글로벌|파크플러스|고시|원룸|이엔티|씨앤|앤씨|커머스/,
+    kinds: [['photo', /포토|네컷|사진|인생샷/], ['club', /라이브|클럽|공연|소극장|재즈|댄스|롤러코스터|엘피|LP/], ['pub', /펍|호프|맥주|포차|주점|이자카야|칵테일|와인|비어|막걸리|야키토리|사케|술/], ['song', /노래|코인|게임|오락|PC방|피씨방|만화|방탈출|보드/], ['wear', /빈티지|구제|옷|의류|웨어|스토어|클로젯|스니커/]],
+    trade: [['커피', 'cafe'], ['빈티지 의류', 'wear'], ['코인노래방', 'song'], ['생맥주', 'pub'], ['즉석사진', 'photo'], ['헤어', 'hair'], ['소품샵', 'shop'], ['피어싱', 'hair'], ['라이브 펍', 'club'], ['타코야끼', 'food']],
+    fill: false, pair: 9, most: 2, size: .88, small: [[.22, 4], [.74, 9]], band: .34, film: 7, films: [4, 5], neon: 4, paint: 3,
+  },
+};
+const NEON = ['#ff4f6d', '#ffd9a0', '#58e6ff', '#ff8a3c', '#f6f3ea', '#b88cff', '#7dffb0', '#ffe45e'];
+const PAINT = [['#23352f', '#efe6d0'], ['#e9dfc8', '#3a2b20'], ['#7c2f22', '#f3e6cf'], ['#26364a', '#efe9dc'], ['#d3a13a', '#2a2118'], ['#6b4a2e', '#f4e8d2'], ['#efece4', '#1f2a44'], ['#5d6b4e', '#f3efe2']];
+
 // What a wall sign would show for a place name, or '' when the place would not hang one.
-export function label(name) {
+export function label(name, style = STYLES.myeongdong) {
   let n = String(name || '').replace(/\(.*?\)|㈜/g, '').replace(/\s+/g, ' ').trim();
-  if (SKIP.test(n)) return '';
+  if (SKIP.test(n) || style.skip?.test(n)) return '';
   n = n.replace(/\s*코리아$/, '');
-  const cut = n.indexOf('명동');
-  if (cut >= 2) n = n.slice(0, cut).trim();
+  for (const word of style.cut) { const cut = n.indexOf(word); if (cut >= 2) n = n.slice(0, cut).trim(); }
   n = n.replace(/(직영|점|주|\d+가)$/, m => (n.length - m.length >= 2 && m !== '점' ? '' : m)).replace(/[０-９]/g, '').trim();
   return n.length >= 2 && [...n].length <= 9 ? n : '';
 }
-export const kindOf = (name, cat) => KINDS.find(([, re]) => re.test(name))?.[0] || (cat === 0 ? 'food' : 'shop');
+export const kindOf = (name, cat, style = STYLES.myeongdong) => style.kinds.find(([, re]) => re.test(name))?.[0] || KINDS.find(([, re]) => re.test(name))?.[0] || (cat === 0 ? 'food' : 'shop');
 
 // One row per sign name of a building: [label, kind, already on the main wall]
-export function tenants(shops) {
+export function tenants(shops, style = STYLES.myeongdong) {
   const out = [], had = new Set();
   for (const s of shops) {
-    const t = label(s[4]);
+    const t = label(s[4], style);
     if (!t || [...had].some(q => q.startsWith(t) || t.startsWith(q))) continue;
-    had.add(t); out.push([t, kindOf(s[4], s[3]), isTenant(s)]);
+    had.add(t); out.push([t, kindOf(s[4], s[3], style), isTenant(s)]);
   }
   return out.sort((a, b) => hash(a[0]) - hash(b[0]));
 }
@@ -83,13 +100,15 @@ export function shape(name, kind, salt = 0) {
 //   glass: true when the street level is a plain glass wall. front: true when it has a shop front with an empty name band,
 //   low: names that already have a sign there, trade: fill gaps with trade words. open(t): false where a neighbour stands in front.
 //   Returns { t, y, w, h, form, name, kind } with y the bottom edge above base; form box, tall, wide, disc, small, flat, film, window.
-export function wallPlan(len, height, list, taken, { open = () => true, glass = false, front = false, low = [], trade = false, seed = 0 } = {}) {
-  const out = [], top = Math.min(TOP_Y, height - .9);
+export function wallPlan(len, height, list, taken, { open = () => true, glass = false, front = false, low = [], trade = false, seed = 0, style = STYLES.myeongdong } = {}) {
+  const out = [], top = Math.min(TOP_Y, height - .9), TRADE = style.trade;
+  const look = name => { const r = hash(name + 'look') % 10; return r < style.neon ? 'neon' : r < style.neon + style.paint ? 'paint' : ''; };
   const free = (t0, t1, y0, y1, g = GAP) => !taken.some(o => t0 < o[1] + g && t1 > o[0] - g && y0 < o[3] + g && y1 > o[2] - g);
   const add = (t, y, w, h, form, name = '', kind = 'shop', half = .16) => {
     if (t - half < .12 || t + half > len - .12 || y + h > top || !free(t - half, t + half, y, y + h)) return false;
     taken.push([t - half, t + half, y, y + h]);
-    out.push({ t, y, w, h, form, name, kind });
+    const how = name && look(name);
+    out.push(how ? { t, y, w, h, form, name, kind, look: how } : { t, y, w, h, form, name, kind });
     return true;
   };
   // Name boards on the empty bands over the shop windows, one per 4.5 m bay.
@@ -101,16 +120,16 @@ export function wallPlan(len, height, list, taken, { open = () => true, glass = 
       if (w > 1.2 && open(t) && add(t, 3.24, w, .74, 'flat', name, kind, w / 2)) left.shift();
     }
   }
-  if (!list.length && trade && front && height > 6.5) list = [0, 5].slice(0, 1 + seed % 2).map(k => TRADE[(seed + k) % TRADE.length]);
+  if (!list.length && trade && front && height > 6.5 && style.fill) list = [0, 5].slice(0, 1 + seed % 2).map(k => TRADE[(seed + k) % TRADE.length]);
   if (list.length && height > 6.5) {
     // Columns at the corners, a third one in the middle of long walls.
-    const ends = hash('c' + seed) & 1 ? [.42, len - .42] : [len - .42, .42], cols = len > 5 ? ends : ends.slice(0, 1);
+    const ends = hash('c' + seed) & 1 ? [.42, len - .42] : [len - .42, .42], cols = len > style.pair ? ends : ends.slice(0, 1);
     if (len > 17) cols.push(len * (.42 + (seed % 5) * .04));
     cols.forEach((t0, c) => {
-      const names = c ? [...list].reverse() : list, most = Math.min(6, names.length === 1 ? 1 : names.length);
+      const names = c ? [...list].reverse() : list, most = Math.min(style.most, names.length === 1 ? 1 : names.length);
       let y = GROUND + .35 + (hash(seed + 'y' + c) % 4) * .12;
       for (let i = 0; i < most; i++) {
-        const [name, kind] = names[i], [w, h, form] = shape(name, kind, c);
+        const [name, kind] = names[i], [w0, h0, form] = shape(name, kind, c), w = w0 * style.size, h = h0 * style.size;
         // Step up past signs, vents and pipes that are already there.
         let done = false;
         for (let k = 0; k < 14 && !done; k++) {
@@ -123,9 +142,9 @@ export function wallPlan(len, height, list, taken, { open = () => true, glass = 
       }
     });
     // Small boards just over head height, one or two per wall.
-    for (const [k, f] of [.24, .72].entries()) {
+    for (const [k, [f, need]] of style.small.entries()) {
       const n = list[(k + seed) % list.length];
-      if (len > 5 + k * 5 && open(len * f)) add(len * f, 2.75, .62, .56, 'small', n[0], n[1]);
+      if (len > need && open(len * f)) add(len * f, 2.75, .62, .56, 'small', n[0], n[1]);
     }
     // Wide names on the bands between floors: two thirds of the names, up to 45 % of each band.
     const wide = list.filter(([n], i) => list.length < 3 || (hash(n) + i) % 3);
@@ -134,15 +153,15 @@ export function wallPlan(len, height, list, taken, { open = () => true, glass = 
       for (const at of [.32, .68, .5]) {
         if (i >= wide.length) break;
         const [name, kind] = wide[i], w = Math.min(6, len * .5, [...name].length * .66 + .6);
-        if (used + w > len * .45 + 1.2 || w < 1.5 || !open(len * at)) continue;
+        if (used + w > len * style.band + 1.2 || w < 1.5 || !open(len * at)) continue;
         if (add(len * at, GROUND + (f - 1) * FLOOR - .5, w, .82, 'flat', name, kind, w / 2)) { used += w; i++; }
       }
     }
   }
   // A printed film over a few window bays, on about one wall in three.
-  if (list.length && len > 7 && height > 12 && hash('f' + seed) % 3 === 0) {
+  if (list.length && len > 7 && height > 12 && hash('f' + seed) % style.film === 0) {
     const w = Math.min(3.6, len * .34);
-    for (const at of [.5, .3, .7]) if (open(len * at) && add(len * at, GROUND + FLOOR * .35, w, Math.min(6.4, w * 1.9), 'film', '', list[0][1], w / 2)) break;
+    for (const at of [.5, .3, .7]) if (open(len * at) && add(len * at, GROUND + FLOOR * .35, w, Math.min(6.4, w * 1.9), 'film', '', list[0][1], w / 2)) { if (style.films) out.at(-1).cell = style.films[seed % style.films.length]; break; }
   }
   // Posters behind plain street level glass, leaving some panes clear.
   if (glass && len > 3) {
@@ -220,6 +239,12 @@ export function signWriter(THREE, atlas) {
       if (k) B.idx.push(o, o + k, o + (k % N) + 1);
     }
   }
+  // Thin lit frame, as a bent glass tube.
+  function tube(B, x, z, nx, nz, d, hw, y0, y1, col) {
+    const w = .022;
+    for (const y of [y0, y1]) quad(B, x, z, nx, nz, d, -hw - w / 2, hw + w / 2, y - w / 2, y + w / 2, white, col, 1.7);
+    for (const e of [-1, 1]) quad(B, x, z, nx, nz, d, hw * e - w / 2, hw * e + w / 2, y0, y1, white, col, 1.7);
+  }
   function hoop(B, x, z, nx, nz, T, r, y, col) {
     const N = 20, at = k => [Math.cos(k / N * 6.2832), Math.sin(k / N * 6.2832)];
     for (let k = 0; k < N; k++) {
@@ -234,7 +259,9 @@ export function signWriter(THREE, atlas) {
 
   // wall: { ax, az, rx, rz, nx, nz }. base: ground height. off: metres from the outline to the drawn wall.
   function sign(B, wall, base, off, s) {
-    const pal = PAL[s.kind] || PAL.shop, h1 = hash(s.name + s.kind), [bg, ink] = pal[h1 % pal.length], board = rgb(bg), face = rgb(ink);
+    const h1 = hash(s.name + s.kind), neon = s.look === 'neon', matt = s.look === 'paint', pal = neon ? [['#131216', NEON[h1 % NEON.length]]] : matt ? PAINT : PAL[s.kind] || PAL.shop;
+    // Neon: a dark board with lit letters and a lit tube round the edge. Painted: a board that gives no light, letters only as bright as paint.
+    const [bg, ink] = pal[h1 % pal.length], board = rgb(bg), face = rgb(ink), lit = neon ? .1 : matt ? .06 : .95, pen = neon ? 1.7 : matt ? .1 : 0;
     const edge = h1 & 16 ? rgb('#c9ccce') : rgb('#3b3f44'), word = WORD[s.kind] || '', y0 = base + s.y, y1 = y0 + s.h, ym = (y0 + y1) / 2;
     const x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off, { nx, nz } = wall;
     if (s.form === 'film' || s.form === 'window') {
@@ -246,13 +273,14 @@ export function signWriter(THREE, atlas) {
     }
     if (s.form === 'flat') {
       const hw = s.w / 2;
-      if (h1 & 32) { // single letters on two rails
+      if (h1 & 32 && !matt) { // single letters on two rails
         for (const f of [.24, .76]) quad(B, x, z, nx, nz, .07, -hw, hw, y0 + s.h * f - .02, y0 + s.h * f + .02, white, rgb('#4a4e53'), 0);
-        return text(B, x, z, nx, nz, .16, s.name, s.w * .96, ym, s.h * .74, rgb(h1 & 64 ? '#fbfaf5' : bg === '#fbfbf8' || bg === '#fafaf8' ? '#fbfaf5' : bg), 1.3);
+        return text(B, x, z, nx, nz, .16, s.name, s.w * .96, ym, s.h * .74, neon ? face : rgb(h1 & 64 ? '#fbfaf5' : bg === '#fbfbf8' || bg === '#fafaf8' ? '#fbfaf5' : bg), 1.3);
       }
-      quad(B, x, z, nx, nz, .2, -hw, hw, y0, y1, white, board, .95);
+      quad(B, x, z, nx, nz, .2, -hw, hw, y0, y1, white, board, lit);
+      if (neon) tube(B, x, z, nx, nz, .225, hw - .07, y0 + .07, y1 - .07, face);
       rim(B, x, z, nx, nz, hw, -.04, .2, y0, y1, edge);
-      return text(B, x, z, nx, nz, .235, s.name, s.w * .9, ym, s.h * .6, face);
+      return text(B, x, z, nx, nz, .235, s.name, s.w * .9, ym, s.h * .6, face, pen);
     }
     // Box standing out from the wall on two arms, written on both sides.
     const reach = s.form === 'small' ? .16 : .24, cx = x + nx * (reach + s.w / 2), cz = z + nz * (reach + s.w / 2), T = s.form === 'small' ? .06 : .1;
@@ -261,24 +289,26 @@ export function signWriter(THREE, atlas) {
       const fx = wall.rx * e, fz = wall.rz * e;
       for (const y of s.h > .8 ? [y0 + .16, y1 - .2] : [ym - .02]) quad(B, x + nx * reach / 2, z + nz * reach / 2, fx, fz, .025, -reach / 2 - .02, reach / 2 + .02, y, y + .045, white, rgb('#5b5f63'), 0);
       if (s.form === 'disc') {
-        disc(B, cx, cz, fx, fz, T, s.w / 2, ym, board, .95);
-        if (own.length > 2) { const m = Math.ceil(own.length / 2); text(B, cx, cz, fx, fz, T + .02, own.slice(0, m).join(''), s.w * .66, ym + .19, .32, face); text(B, cx, cz, fx, fz, T + .02, own.slice(m).join(''), s.w * .66, ym - .19, .32, face); }
-        else text(B, cx, cz, fx, fz, T + .02, s.name, s.w * .7, ym, .4, face);
+        disc(B, cx, cz, fx, fz, T, s.w / 2, ym, board, lit);
+        if (neon) { disc(B, cx, cz, fx, fz, T + .006, s.w * .46, ym, face, 1.5); disc(B, cx, cz, fx, fz, T + .012, s.w * .43, ym, board, lit); }
+        if (own.length > 2) { const m = Math.ceil(own.length / 2); text(B, cx, cz, fx, fz, T + .02, own.slice(0, m).join(''), s.w * .66, ym + .19, .32, face, pen); text(B, cx, cz, fx, fz, T + .02, own.slice(m).join(''), s.w * .66, ym - .19, .32, face, pen); }
+        else text(B, cx, cz, fx, fz, T + .02, s.name, s.w * .7, ym, .4, face, pen);
         continue;
       }
-      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, white, board, .95);
+      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, white, board, lit);
+      if (neon) tube(B, cx, cz, fx, fz, T + .01, s.w / 2 - .045, y0 + .045, y1 - .045, face);
       const W = s.w * .88, d = T + .02;
       if (s.form === 'tall') {
         const room = s.h - (word ? .52 : .24), step = Math.min(W * .84, room / own.length), y = y1 - .12 - (room - step * own.length) / 2;
-        own.forEach((ch, i) => text(B, cx, cz, fx, fz, d, ch, W, y - step * (i + .5), step * .92, face));
-        if (word) { quad(B, cx, cz, fx, fz, d, -s.w / 2, s.w / 2, y0, y0 + .3, white, face, .8); text(B, cx, cz, fx, fz, d + .012, word, W, y0 + .15, .2, board); }
+        own.forEach((ch, i) => text(B, cx, cz, fx, fz, d, ch, W, y - step * (i + .5), step * .92, face, pen));
+        if (word) { quad(B, cx, cz, fx, fz, d, -s.w / 2, s.w / 2, y0, y0 + .3, white, face, matt ? .06 : .8); text(B, cx, cz, fx, fz, d + .012, word, W, y0 + .15, .2, board); }
       } else if (two.length > 1) {
-        text(B, cx, cz, fx, fz, d, two[0], W, y0 + s.h * .7, s.h * .36, face);
-        text(B, cx, cz, fx, fz, d, two[1], W, y0 + s.h * .3, s.h * .36, face);
+        text(B, cx, cz, fx, fz, d, two[0], W, y0 + s.h * .7, s.h * .36, face, pen);
+        text(B, cx, cz, fx, fz, d, two[1], W, y0 + s.h * .3, s.h * .36, face, pen);
       } else if (word && s.form === 'box') {
-        text(B, cx, cz, fx, fz, d, s.name, W, y0 + s.h * .64, s.h * .42, face);
-        quad(B, cx, cz, fx, fz, d, -s.w / 2, s.w / 2, y0, y0 + s.h * .28, white, face, .8); text(B, cx, cz, fx, fz, d + .012, word, W, y0 + s.h * .14, s.h * .19, board);
-      } else text(B, cx, cz, fx, fz, d, s.name, W, ym, s.h * .56, face);
+        text(B, cx, cz, fx, fz, d, s.name, W, y0 + s.h * .64, s.h * .42, face, pen);
+        quad(B, cx, cz, fx, fz, d, -s.w / 2, s.w / 2, y0, y0 + s.h * .28, white, face, matt ? .06 : .8); text(B, cx, cz, fx, fz, d + .012, word, W, y0 + s.h * .14, s.h * .19, board);
+      } else text(B, cx, cz, fx, fz, d, s.name, W, ym, s.h * .56, face, pen);
     }
     if (s.form === 'disc') return hoop(B, cx, cz, wall.rx, wall.rz, T, s.w / 2, ym, edge);
     quad(B, cx, cz, nx, nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
@@ -290,7 +320,8 @@ export function signWriter(THREE, atlas) {
 
 // ---- art atlas: 8 cells (4 x 2) of 256 x 512 px, original drawings. 0 weather, 1 street map, 2 festival, 3 serum, 4 sale, 5 coat,
 //   6 lip colours, 7 cream. The middle three quarters of each cell hold the text, since tall screens crop the sides. ----
-export function drawArt(cv, lines = []) {
+//   extra(g, cell): draws over some cells for another area.
+export function drawArt(cv, lines = [], extra) {
   cv.width = cv.height = 1024;
   const g = cv.getContext('2d');
   if (!g) return false;
@@ -355,5 +386,6 @@ export function drawArt(cv, lines = []) {
     E(128, 410, 96, 20, 'rgba(12,70,50,.25)'); R(58, 300, 140, 104, 24, lin(58, 0, 198, 0, '#cfe8de', '#ffffff', '#f4fbf8', '#a9cfc0')); R(50, 262, 156, 46, 10, lin(50, 0, 206, 0, '#2d7d5d', '#6cc7a2', '#2d7d5d', '#1c5a42')); T('CICA', 32, '#2d7d5d', 128, 344, 110); T('CREAM', 17, '#2d7d5d', 128, 374, 110);
     T('수분 크림', 44, '#0f4a36', 128, 80); T('CALMING CREAM', 18, '#1d6b50', 128, 120); E(196, 190, 38, 38, '#ffdf3f'); T('1+1', 32, '#c22b2b', 196, 191, 64, 900); T('진정 보습', 30, '#ffffff', 128, 468);
   });
+  extra?.(g, cell);
   return true;
 }

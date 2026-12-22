@@ -1,8 +1,9 @@
-// Street furniture layout of Myeongdong for public/props-ext/myeongdong-street.js.
+// Street lines and furniture layouts of the sign streets (Myeongdong, Hongdae) for public/props-ext/myeongdong-street.js.
+//   Hongdae: lines only, the Red Road furniture is placed by red-road.js. Myeongdong: lines and furniture, as follows.
 //   Sources: street lines and point objects from data/gwanghwamun/overture-myeongdong.json (Overture Maps, OpenStreetMap contributors, ODbL),
 //   counts and streets of the media poles from the district notice (see the module header). Exact spots are not published: estimates,
 //   spread evenly along each street, on alternate sides, clear of walls, stalls, trees and lamps.
-//   Run: node scripts/build-myeongdong-street.mjs   (--check compares with the file on disk)
+//   Run: node scripts/build-area-streets.mjs   (--check compares with the files on disk)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk } from '../src/chunk-format.js';
 
@@ -91,7 +92,14 @@ const out = {
   source: 'Overture Maps, OpenStreetMap contributors, ODbL (street lines, information points). Counts and streets of poles: Seoul Jung-gu notice 2026-03-11. Pole, table and planter spots are estimates.',
   lines: lines.map(l => [l.n, ...l.p.flat().map(r1)]), poles, follow, tables, planters, boards,
 };
-const text = JSON.stringify(out).replace(/\],\[/g, '],\n[') + '\n', path = new URL('../public/data/myeongdong-street.json', import.meta.url);
-if (process.argv.includes('--check')) { if (readFileSync(path, 'utf8') !== text) throw Error('run node scripts/build-myeongdong-street.mjs'); }
-else writeFileSync(path, text);
-console.log('myeongdong street', { lines: lines.length, poles: poles.length, follow: follow.length, tables: tables.length, planters: planters.length, boards: boards.length, bytes: text.length });
+function save(name, data) {
+  const text = JSON.stringify(data).replace(/\],\[/g, '],\n[') + '\n', path = new URL('../public/data/' + name, import.meta.url);
+  if (process.argv.includes('--check')) { if (readFileSync(path, 'utf8') !== text) throw Error('run node scripts/build-area-streets.mjs'); }
+  else writeFileSync(path, text);
+  return text.length;
+}
+// Hongdae: the Red Road north of Jandari-ro and the shopping alleys beside it. Pieces under 12 m are driveways.
+const HONG = JSON.parse(read('data/gwanghwamun/overture-hongdae.json')).segments.filter(s => /^(어울마당로|홍익로(2|3|5|6)길|홍익로5안길)$/.test(s.name || '') && s.g.t === 'line')
+  .map(s => [s.name, ...s.g.c.map(xz).flat().map(r1)]).filter(l => { let d = 0; for (let i = 3; i < l.length; i += 2) d += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); return d > 12; });
+const hongdae = save('hongdae-street.json', { source: 'Overture Maps, OpenStreetMap contributors, ODbL (street lines).', lines: HONG });
+console.log('myeongdong street', { lines: lines.length, poles: poles.length, follow: follow.length, tables: tables.length, planters: planters.length, boards: boards.length, bytes: save('myeongdong-street.json', out) }, 'hongdae street', { lines: HONG.length, bytes: hongdae });

@@ -5,6 +5,9 @@
 //   R5 and R6 exhibitions, R7 a walking path. R2 has a small round stage with stepped curved stone seats (citygramseoul.kr).
 //   Street line: the 어울마당로 segments of data/gwanghwamun/overture-hongdae.json (Overture Maps, OpenStreetMap contributors, ODbL), joined
 //   here as one line of 1.17 km from 37.55646 to 37.54796. The last 100 m toward the forest park and the southern end are not built.
+//   Side alleys: the same city plan paints them by trade, food orange, dance red, beauty green, fashion purple, coffee brown (sijung.co.kr
+//   296275). Here a worn painted patch with the word and two thin bands at each alley mouth. Which alley has which trade is an estimate:
+//   the trade that its first 60 m has most of compared with the whole neighbourhood (streamer.shopsAt).
 //   Estimates: section borders, paved width (as far as LIM metres each side, 1 m off the walls), colours, wear, joints, lettering, every
 //   furniture spot, size and colour, the poster designs and all their words. The stage stands where the game's busking show already is
 //   (public/data/npc/places.json bk), so its seats keep the audience arc and a way through the street clear.
@@ -15,6 +18,7 @@
 //   Out of the main bundle (public/props-ext, loaded by area-streets.js). No work beyond SHOW metres.
 import { hash, isBldg, pip } from './alley-life.js';
 import { boxPool } from './box-pool.js';
+import { kindOf, STYLES } from './myeongdong-signs.js';
 
 // [lat, lon] north to south
 export const LINE = [[37.5564557,126.9261837],[37.5564038,126.9261155],[37.5563495,126.9260145],[37.5562989,126.9258399],[37.5562793,126.925655],[37.5562548,126.9253795],[37.556251,126.9252803],[37.5562513,126.9251578],[37.5562304,126.9250275],[37.5562117,126.9248447],[37.5561694,126.9247263],[37.5561107,126.9246072],[37.556039,126.9244904],[37.5559666,126.9244062],[37.555836,126.9242859],[37.5554275,126.9235972],[37.555237,126.9233833],[37.5551687,126.9233066],[37.555091,126.9232194],[37.5549117,126.9230555],[37.5548166,126.9229847],[37.5545069,126.9227517],[37.5543799,126.9224761],[37.5542944,126.922569],[37.5542481,126.9225173],[37.5541526,126.9224617],[37.5540548,126.9223969],[37.5539137,126.9222932],[37.5537349,126.9221734],[37.5537151,126.9221601],[37.553562,126.9220615],[37.5534084,126.9219911],[37.5532744,126.9219317],[37.5529548,126.9218227],[37.5524034,126.9216439],[37.5521762,126.9215836],[37.5519687,126.9215188],[37.5519092,126.9214867],[37.5515124,126.9213957],[37.550833,126.9212544],[37.5507681,126.9212429],[37.550702,126.9212318],[37.5502354,126.921142],[37.5502018,126.9211305],[37.5501574,126.9211114],[37.5493137,126.9207892],[37.5492852,126.9207715],[37.5492547,126.9207602],[37.5486604,126.9204712],[37.548401,126.9203105],[37.5483654,126.9202924],[37.5483237,126.9202779],[37.547961,126.9200955]];
@@ -59,20 +63,60 @@ export function driveD(x, z, w) {
   return over < 0 ? d : Math.max(over, Math.abs((x - w[0]) * dz - (z - w[1]) * dx) / L - w[4]);
 }
 
+// ---- side alleys: [word, colour, sign kinds of its shops]
+export const THEMES = [['음식', 0xd9661c, ['food', 'pub']], ['댄스', 0xb3201f, ['club', 'song']], ['뷰티', 0x2f8052, ['beauty', 'hair', 'care']], ['패션', 0x6b3f96, ['wear', 'optic']], ['커피', 0x6a4227, ['cafe']]];
+export const themeOf = (name, cat) => { const k = kindOf(name, cat, STYLES.hongdae); return THEMES.findIndex(t => t[2].includes(k)); };
+// theme with the largest share against the neighbourhood's share, counts of both per theme. Food needs two shops, the rarer trades one.
+export function pickTheme(own, all) {
+  const n = own.reduce((a, b) => a + b, 0), m = all.reduce((a, b) => a + b, 0) || 1; let best = -1, top = 0;
+  own.forEach((c, i) => { const v = c < (i ? 1 : 2) ? 0 : c / (n + 3) / ((all[i] + 2) / (m + 10)); if (v > top) { top = v; best = i; } });
+  return best;
+}
+// where a lane [[x, z], ...] leaves the street rows a..b: [{ i, side, path }], path in 1 m steps from the street's middle outward, up to 60 m
+export function mouths(R, a, b, pts) {
+  const P = []; for (let i = 1; i < pts.length; i++) { const [x, z] = pts[i - 1], dx = pts[i][0] - x, dz = pts[i][1] - z, L = Math.hypot(dx, dz), n = Math.max(1, Math.round(L)); for (let k = i > 1 ? 1 : 0; k <= n; k++) P.push([x + dx * k / n, z + dz * k / n]); }
+  const at = p => { let d = 1e9, r = -1; for (let i = a; i <= b; i++) { const q = (R[i][0] - p[0]) ** 2 + (R[i][1] - p[1]) ** 2; if (q < d) { d = q; r = i; } } return [Math.sqrt(d), r]; };
+  let k0 = -1, near = 7, row = 0; P.forEach((p, k) => { const [d, r] = at(p); if (d < near) { near = d; k0 = k; row = r; } });
+  if (k0 < 0 || row === a && a > 0 || row === b) return [];
+  const out = [], [x, z, ux, uz] = R[row], lat = p => (p[0] - x) * -uz + (p[1] - z) * ux;
+  for (const dir of [1, -1]) {
+    const path = []; for (let k = k0; k >= 0 && k < P.length && path.length < 60; k += dir) path.push(P[k]);
+    const far = path[14], back = path.at(-9); if (!far) continue;
+    const e = path.at(-1); for (let k = 1; path.length < 60; k++) path.push([e[0] + (e[0] - back[0]) / 8 * k, e[1] + (e[1] - back[1]) / 8 * k]); // the map data cuts a lane into several pieces
+
+    const l = lat(far), along = Math.abs((far[0] - x) * ux + (far[1] - z) * uz);
+    if (Math.abs(l) > 9 && Math.abs(l) > along * .7) out.push({ i: row, side: Math.sign(l), path });
+  }
+  return out;
+}
+
 // ---- atlas 1024 x 1024: ground stencils, signpost boards, posters ----
 const GROUND = [[0, 0, 512, 512], [512, 0, 256, 256], [768, 0, 256, 256], [512, 256, 256, 256], [768, 256, 256, 256], [0, 512, 256, 256], [256, 512, 256, 256], [512, 512, 256, 256]];
 const BOARD = i => [i * 80 + 2, 772, 76, 248], POSTER = i => [i < 6 ? 768 + (i % 2) * 128 : 576 + (i - 6) * 96, i < 6 ? 512 + (i >> 1) * 170 : 780, i < 6 ? 126 : 94, i < 6 ? 168 : 126];
 export const POSTERS = [['인디 밴드', '라이브', '토요일 저녁 7시'], ['거리 공연', '버스킹', '누구나 참여'], ['어쿠스틱', '나잇', '지하 1층 소극장'], ['댄스 배틀', '예선', '참가자 모집'], ['그림책', '전시', '입장 무료'], ['주말', '벼룩시장', '낮 12시부터'], ['재즈', '트리오', '밤 9시'], ['단편', '영화제', '골목 상영']];
+const PAL = [['#f2c230', '#1c1c1c', '#c5311f'], ['#1f2a44', '#f6efe0', '#e8562a'], ['#e9dfc8', '#3a2b20', '#6e8f6a'], ['#111111', '#ff4f79', '#30d5c8'], ['#f7f4ee', '#22406b', '#e7a43a'], ['#d9482b', '#fff4d6', '#26324f'], ['#0f3d3e', '#f3e9d2', '#d08c60'], ['#ece9f4', '#40326b', '#e05a6d']];
+const word = (g, s, px, col, x, y, w) => { g.fillStyle = col; g.font = `900 ${px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
+export function drawPoster(g, i, x, y, w, h) {
+  const [a, b, c] = POSTERS[i], [bg, fg, ac] = PAL[i];
+  g.save(); g.translate(x, y); g.scale(w / 126, h / 168); g.beginPath(); g.rect(0, 0, 126, 168); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, 126, 168); g.fillStyle = ac;
+  if (i % 4 === 0) { g.beginPath(); g.arc(63, 104, 34, 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(63, 104, 12, 0, 7); g.fill(); }
+  else if (i % 4 === 1) for (let k = 0; k < 9; k++) g.fillRect(8 + k * 13, 140 - (20 + 46 * hash(i, k)), 8, 20 + 46 * hash(i, k));
+  else if (i % 4 === 2) { g.beginPath(); g.ellipse(52, 112, 22, 27, .5, 0, 7); g.fill(); g.save(); g.translate(66, 92); g.rotate(.62); g.fillRect(-4, -44, 8, 50); g.restore(); }
+  else for (let k = 0; k < 5; k++) { g.save(); g.translate(63, 104); g.rotate(k * .7); g.fillRect(-46, -5, 92, 10); g.restore(); }
+  word(g, a, 21, fg, 63, 22, 116); word(g, b, 32, fg, 63, 52, 118); word(g, c, 13, fg, 63, 155, 116); g.restore();
+}
 // drawn in small steps (a generator), so no frame waits for the whole sheet
 export function* drawAtlas(cv) {
   cv.width = cv.height = 1024; const g = cv.getContext('2d'); if (!g) return false;
-  const F = 'sans-serif', T = (s, px, col, x, y, w) => { g.fillStyle = col; g.font = `900 ${px}px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
+  const F = 'sans-serif', T = (...a) => word(g, ...a);
   g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024);
   // stencils: letters stretched along the street as road lettering is
-  const big = (s, x, y, w, h) => { g.save(); g.font = `900 100px ${F}`; const m = g.measureText(s).width || 100; g.translate(x + w / 2, y + h / 2); g.scale(w / m, h / 74); T(s, 100, '#fff', 0, 4); g.restore(); };
+  const big = (s, x, y, w, h, col = '#fff') => { g.save(); g.font = `900 100px ${F}`; const m = g.measureText(s).width || 100; g.translate(x + w / 2, y + h / 2); g.scale(w / m, h / 74); T(s, 100, col, 0, 4); g.restore(); };
   big('RED', 24, 24, 464, 214); big('ROAD', 24, 274, 464, 214);
   yield;
-  for (let i = 0; i < 7; i++) { const [x, y, w, h] = GROUND[i + 1]; big('R' + (i + 1), x + 18, y + 18, w - 36, h - 36); }
+  for (let i = 0; i < 7; i++) { const [x, y, w, h] = GROUND[i + 1]; big('R' + (i + 1), x + 18, y + 18, w - 36, h - 36, '#f00'); }
+  // alley words share the cells of R1 to R5: numbers in the red channel, words in the green one
+  g.globalCompositeOperation = 'lighter'; THEMES.forEach(([s], i) => { const [x, y, w, h] = GROUND[i + 1]; big(s, x + 14, y + 40, w - 28, h - 80, '#0f0'); }); g.globalCompositeOperation = 'source-over';
   for (let i = 0; i < 7; i++) {
     yield;
     const [x, y, w, h] = BOARD(i); g.fillStyle = '#a8231c'; g.fillRect(x - 2, y - 2, w + 4, h + 4);
@@ -80,22 +124,12 @@ export function* drawAtlas(cv) {
     [...SECTIONS[i][2]].forEach((c, k, a) => T(c, 24, '#fff', x + w / 2, y + 84 + k * (a.length > 5 ? 25 : 28), 40));
     T('RED ROAD', 13, '#ffd9d2', x + w / 2, y + h - 12, w - 8);
   }
-  const PAL = [['#f2c230', '#1c1c1c', '#c5311f'], ['#1f2a44', '#f6efe0', '#e8562a'], ['#e9dfc8', '#3a2b20', '#6e8f6a'], ['#111111', '#ff4f79', '#30d5c8'], ['#f7f4ee', '#22406b', '#e7a43a'], ['#d9482b', '#fff4d6', '#26324f'], ['#0f3d3e', '#f3e9d2', '#d08c60'], ['#ece9f4', '#40326b', '#e05a6d']];
-  for (const [i, [a, b, c]] of POSTERS.entries()) {
-    yield;
-    const [x, y, w, h] = POSTER(i), [bg, fg, ac] = PAL[i], u = w / 126, v = h / 168;
-    g.save(); g.translate(x, y); g.scale(u, v); g.beginPath(); g.rect(0, 0, 126, 168); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, 126, 168); g.fillStyle = ac;
-    if (i % 4 === 0) { g.beginPath(); g.arc(63, 104, 34, 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(63, 104, 12, 0, 7); g.fill(); }
-    else if (i % 4 === 1) for (let k = 0; k < 9; k++) g.fillRect(8 + k * 13, 140 - (20 + 46 * hash(i, k)), 8, 20 + 46 * hash(i, k));
-    else if (i % 4 === 2) { g.beginPath(); g.ellipse(52, 112, 22, 27, .5, 0, 7); g.fill(); g.save(); g.translate(66, 92); g.rotate(.62); g.fillRect(-4, -44, 8, 50); g.restore(); }
-    else for (let k = 0; k < 5; k++) { g.save(); g.translate(63, 104); g.rotate(k * .7); g.fillRect(-46, -5, 92, 10); g.restore(); }
-    T(a, 21, fg, 63, 22, 116); T(b, 32, fg, 63, 52, 118); T(c, 13, fg, 63, 155, 116); g.restore();
-  }
+  for (let i = 0; i < POSTERS.length; i++) { yield; drawPoster(g, i, ...POSTER(i)); }
   return true;
 }
 
 // ---- mesh parts: arrays of position, normal, colour, uv and aG = (kind, left edge, right edge, distance to the nearest driveway), aL = (letter start, cell, half width, facing)
-//   kind 0 paving, 1 plain colour, 2 atlas face, 3 plain colour hidden when the shops are shut
+//   kind 0 paving, 1 plain colour, 2 atlas face, 3 plain colour hidden when the shops are shut, 4 painted alley ground
 const newPart = () => ({ P: [], N: [], C: [], U: [], G: [], L: [], I: [] });
 const vert = (o, x, y, z, nx, ny, nz, c, u, v, g, l) => { o.P.push(x, y, z); o.N.push(nx, ny, nz); o.C.push(c[0], c[1], c[2]); o.U.push(u, v); o.G.push(...g); o.L.push(...l); return o.P.length / 3 - 1; };
 const NOL = [0, -1, 1, 1];
@@ -124,7 +158,7 @@ function shaper(o, px, py, pz, yaw) {
   };
   // a leafy clump: a bumpy low ball
   const bush = (x, y, z, rx, ry, rz, col, seed) => {
-    const nu = 9, nv = 5, ix = [];
+    const nu = 8, nv = 4, ix = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const t = j / nv * 2.5, a = (i % nu) / nu * 6.28318, k = j ? .84 + .32 * hash(seed + j * 31, i % nu) : 1, nx = Math.sin(t) * Math.sin(a), ny = Math.cos(t), nz = Math.sin(t) * Math.cos(a), [wx, wz] = W(x + nx * rx * k, z + nz * rz * k), sh = .5 + .5 * ny + .3 * (hash(seed + i % nu, j) - .5);
       ix.push(vert(o, wx, py + y + ny * ry * k, wz, c * nx + s * nz, ny, -s * nx + c * nz, col.map(v => v * (.55 + .7 * sh)), 0, 0, [1, 1, 0, 9], NOL)); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = ix[j * (nu + 1) + i], b = ix[(j + 1) * (nu + 1) + i], d = ix[j * (nu + 1) + i + 1], e = ix[(j + 1) * (nu + 1) + i + 1]; o.I.push(a, b, e, a, e, d); }
@@ -196,6 +230,23 @@ vec3 redRoad(){
   if(fw<.02){vec2 g=vR*1.6,gi=floor(g);float r=length(fract(g)-.2-.6*vec2(rH(gi+5.),rH(gi+13.)))/1.6;c*=1.-.4*step(.6,rH(gi+29.))*(1.-smoothstep(.012,.02+fw,r));}
   return c*(.90+.20*big);
 }
+// painted patch at an alley mouth over asphalt: a field with the word, then two thin bands. vR = along, across, vG.y = half width
+vec3 alley(vec3 col){
+  float s=vR.x,d=vR.y,fw=max(length(fwidth(vR)),.0005),mid=1.-smoothstep(.05,.3,fw),aa=clamp(fw*.6,.004,.12);
+  float big=rN(vRW.xz*.5),fine=rN(vRW.xz*3.1),grit=rN(vRW.xz*38.),e=.05*(fine-.5);
+  float m=max(rAA(1.9,s-2.1,aa),max(rAA(.28,s-4.72,aa),rAA(.13,s-5.5,aa)))*rAA(vG.y-.06+e,d,aa);
+  if(m<.5||vG.w<0.)discard;
+  vec3 base=vec3(.105,.103,.10)*(.8+.4*grit);
+  float walk=exp(-pow(d/1.1,2.)),wear=smoothstep(.45,.70,.34*fine+.26*big+.30*grit+.16*walk);
+  vec3 c=mix(col,vec3(dot(col,vec3(.35,.45,.2))),.18)*(.40+.16*big+.12*fine);
+  vec2 q=vec2(d,s-2.1)/vec2(min(2.6,vG.y*1.7),2.6)+.5;
+  if(all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
+    float k=vL.y;vec4 r=k<1.5?vec4(512.,0.,256.,256.):k<2.5?vec4(768.,0.,256.,256.):k<3.5?vec4(512.,256.,256.,256.):k<4.5?vec4(768.,256.,256.,256.):vec4(0.,512.,256.,256.);
+    c=mix(c,vec3(.62,.60,.56)*(.88+.2*fine),smoothstep(.3,.62,textureGrad(uAtlas,vec2(r.x+q.x*r.z,1024.-(r.y+(1.-q.y)*r.w))/1024.,dFdx(vR.yx)*.1,dFdy(vR.yx)*.1).g)*.9);
+  }
+  c=mix(c,base,mix(.34,wear,mix(.5,1.,mid))*.9);
+  return c*(1.-.35*(1.-smoothstep(0.,.5,vG.y-abs(d)+.3*(fine-.5))));
+}
 `;
 
 export function createRedRoad({ THREE }, scene) {
@@ -205,25 +256,38 @@ export function createRedRoad({ THREE }, scene) {
   const uFill = { value: new THREE.Color(0) }, uGlow = { value: 0 }, uOpen = { value: 1 }, uAtlas = { value: null }, uStage = { value: new THREE.Vector3(X(STAGE.lon), Z(STAGE.lat), STAGE.r - .06) };
   const sx = X(STAGE.lon), sz = Z(STAGE.lat);
 
+  // shops of a chunk as [x, z, theme] with the counts per theme, null until they are here
+  const shops = new Map();
+  function shopsOf(tx, tz) {
+    const k = tx + ',' + tz, sr = G().streamer;
+    if (!shops.has(k)) {
+      shops.set(k, null);
+      const put = l => { const rows = [], count = THEMES.map(() => 0); for (const s of l || []) { const t = themeOf(s[4], s[3]); if (t >= 0) { rows.push([s[0], s[1], t]); count[t]++; } } shops.set(k, { rows, count }); };
+      Promise.resolve(sr.shopsAt?.(tx, tz)).then(put, () => put());
+    }
+    return shops.get(k);
+  }
   // what the piece at rows a..b needs to know about the streets and houses round it, once their chunks are in
   function around(a, b) {
     const g = G(), st = g.streamer, coll = st.collider;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = a; i <= b; i++) { x0 = Math.min(x0, R[i][0]); x1 = Math.max(x1, R[i][0]); z0 = Math.min(z0, R[i][1]); z1 = Math.max(z1, R[i][1]); }
     x0 -= 16; z0 -= 16; x1 += 16; z1 += 16;
-    const B = [], W = [];
+    const B = [], W = [], lanes = [];
     for (let tx = Math.floor(x0 / 500); tx <= Math.floor(x1 / 500); tx++) for (let tz = Math.floor(z0 / 500); tz <= Math.floor(z1 / 500); tz++) {
       if (!st.isChunkLoaded?.(tx, tz) || !coll.hasRoad?.(tx, tz)) return null;
       for (const o of coll.byChunk?.get(tx + ',' + tz) || []) if (isBldg(o) && o.x1 > x0 && o.x0 < x1 && o.z1 > z0 && o.z0 < z1) B.push(o);
     }
     for (let tx = Math.floor(x0 / 500) - 1; tx <= Math.floor(x1 / 500) + 1; tx++) for (let tz = Math.floor(z0 / 500) - 1; tz <= Math.floor(z1 / 500) + 1; tz++) for (const w of st.roadsOfChunk(tx, tz, true) || []) {
+      if (w.c > 4 && w.c < 7 && w.pts?.some(p => p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1)) lanes.push(w);
       if (w.c > 4 || !w.pts) continue;
       for (let k = 1; k < w.pts.length; k++) { const p = w.pts[k - 1], q = w.pts[k]; if (Math.max(p[0], q[0]) > x0 && Math.min(p[0], q[0]) < x1 && Math.max(p[1], q[1]) > z0 && Math.min(p[1], q[1]) < z1) W.push([p[0], p[1], q[0], q[1], w.w / 2 + [4, 4, 3, 3, 1.8][w.c], w.c === 4 ? (k === 1 ? 1 : 0) + (k === w.pts.length - 1 ? 2 : 0) : 0]); }
     }
+    const S = []; for (let tx = Math.floor(x0 / 500); tx <= Math.floor(x1 / 500); tx++) for (let tz = Math.floor(z0 / 500); tz <= Math.floor(z1 / 500); tz++) { const l = shopsOf(tx, tz); if (!l) return null; S.push(l); }
     if (coll.warmAt) for (const i of [a, (a + b) >> 1, b]) if (coll.warmAt(R[i][0], R[i][1], 1) === false) return null;
     const inB = (x, z) => B.some(o => x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && pip(x, z, o.pts));
     const drive = (x, z) => { let m = 9; for (const w of W) m = Math.min(m, driveD(x, z, w)); return m; };
-    return { coll, inB, drive, H: g.heightAt };
+    return { coll, inB, drive, H: g.heightAt, S, lanes };
   }
   function* buildPiece(p) {
     const a0 = Math.max(0, p.a - 12), b0 = Math.min(R.length - 1, p.b + 12), A = around(a0, b0);
@@ -236,7 +300,7 @@ export function createRedRoad({ THREE }, scene) {
     }
     const L = smooth(EL), Rr = smooth(ER), at = i => [L[i - a0], Rr[i - a0]];
     let wide = 0; for (let i = p.a; i <= p.b; i++) wide = Math.max(wide, at(i)[0] + at(i)[1]);
-    const nc = Math.max(4, Math.ceil(wide / .5)), nr = p.b - p.a + 1, off = new Float32Array((nr + 2) * (nc + 1)), hy = new Float32Array(off.length), px = new Float32Array(off.length), pz = new Float32Array(off.length);
+    const nc = Math.max(4, Math.ceil(wide / .7)), nr = p.b - p.a + 1, off = new Float32Array((nr + 2) * (nc + 1)), hy = new Float32Array(off.length), px = new Float32Array(off.length), pz = new Float32Array(off.length);
     for (let r = 0; r < nr + 2; r++) {
       const i = Math.max(0, Math.min(R.length - 1, p.a + r - 1)), [x, z, ux, uz] = R[i], [l, q] = at(Math.max(a0, Math.min(b0, i)));
       for (let k = 0; k <= nc; k++) { const d = -l + (l + q) * k / nc, j = r * (nc + 1) + k, wx = x - uz * d, wz = z + ux * d; px[j] = wx; pz[j] = wz; hy[j] = H(wx, wz); const t = coll.roadAt(wx, wz, hy[j] + .6); off[j] = t > hy[j] - .2 ? Math.max(0, t - hy[j]) : 0; }
@@ -265,10 +329,38 @@ export function createRedRoad({ THREE }, scene) {
     }
     yield;
     yield* furnish(p, A, at, sec);
+    yield* paintAlleys(p, A, at);
     yield;
     for (const q of [o, p.f]) for (const k of 'PNCUGLI') { q[k] = k === 'I' ? new Uint32Array(q[k]) : new Float32Array(q[k]); yield; }
     p.o = o;
     return true;
+  }
+  // painted patches where lanes leave this piece, added to its furniture part
+  function* paintAlleys(p, A, at) {
+    p.alleys = [];
+    const { inB, drive, H, coll } = A, o = p.f, done = [],  all = THEMES.map((_, i) => A.S.reduce((n, l) => n + l.count[i], 0));
+    for (const w of A.lanes) {
+      yield;
+      for (const { i, side, path } of mouths(R, p.a, p.b, w.pts)) {
+        if (R[i][5] < 37.5507 || done.some(q => q[1] === side && Math.abs(q[0] - i) < 9)) continue;
+        const own = THEMES.map(() => 0);
+        for (const l of A.S) for (const q of l.rows) if (path.some(([x, z], k) => k > 6 && (q[0] - x) ** 2 + (q[1] - z) ** 2 < 200)) own[q[2]]++;
+        yield;
+        const t = pickTheme(own, all); if (t < 0) continue;
+        const edge = at(i)[side < 0 ? 0 : 1], [rx, rz, ux, uz] = R[i], off = q => Math.abs((q[0] - rx) * -uz + (q[1] - rz) * ux);
+        const k0 = path.findIndex(q => off(q) > edge + .5), end = path[Math.min(path.length - 1, k0 + 6)]; if (k0 < 0 || k0 + 5 >= path.length) continue;
+        const [x0, z0] = path[k0], L = Math.hypot(end[0] - x0, end[1] - z0) || 1, vx = (end[0] - x0) / L, vz = (end[1] - z0) / L, pos = (s, d) => [x0 + vx * s - vz * d, z0 + vz * s + vx * d];
+        // as wide as the lane, clear of walls and driveways over the whole length
+        let half = Math.min(2.4, w.w / 2 - .15); for (; half > .8; half -= .15) if ([0, 1.5, 3, 4.5, 5.8].every(s => [-half - .25, half + .25].every(d => { const [x, z] = pos(s, d); return !inB(x, z) && drive(x, z) > .2; }))) break;
+        if (half <= .8) continue;
+        const nx = 8, ns = 12, top = (x, z) => { const h = H(x, z), r = coll.roadAt(x, z, h + .6); return Math.max(h, r > h - .2 ? r : h); }, hs = [];
+        for (let a = -1; a <= ns + 1; a++) { for (let b = -1; b <= nx + 1; b++) hs.push(top(...pos(a * .5, (b / nx * 2 - 1) * half))); yield; }
+        const hAt = (a, b) => { let m = -1e9; for (const da of [0, 1, 2]) for (const db of [0, 1, 2]) m = Math.max(m, hs[(a + da) * (nx + 3) + b + db]); return m; }, col = lin(THEMES[t][1]), id = [];
+        for (let a = 0; a <= ns; a++) for (let b = 0; b <= nx; b++) { const d = (b / nx * 2 - 1) * half, [x, z] = pos(a * .5, d); id.push(vert(o, x, hAt(a, b) + LIFT, z, 0, 1, 0, col, a * .5, d, [4, half, 0, 9], [0, t + 1, half, 1])); }
+        for (let a = 0; a < ns; a++) for (let b = 0; b < nx; b++) { const q = a * (nx + 1) + b; o.I.push(id[q], id[q + 1], id[q + nx + 2], id[q], id[q + nx + 2], id[q + nx + 1]); }
+        done.push([i, side]); p.alleys.push([x0, z0, t, half]);
+      }
+    }
   }
   // furniture of one piece: { o: mesh part, B: shadow boxes, C: solids, K: rack solids }
   function* furnish(p, A, at, sec) {
@@ -376,16 +468,17 @@ export function createRedRoad({ THREE }, scene) {
       s.fragmentShader = HEAD_F + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 float rKind=floor(vG.x+.5);
 if(rKind<.5)diffuseColor.rgb=redRoad();
+else if(rKind>3.5)diffuseColor.rgb=alley(diffuseColor.rgb);
 else if(rKind>1.5&&rKind<2.5)diffuseColor.rgb=texture2D(uAtlas,vR).rgb*(.86+.1*rN(vRW.xy*3.));
 else diffuseColor.rgb*=(.88+.2*rN(vRW.xz*9.+vRW.y*13.))*(.72+.28*smoothstep(0.,.25,vG.y));`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-if(rKind<.5){
+if(rKind<.5||rKind>3.5){
   // the same night floor light as the road around it, shop light falling in from both sides
-  float side=exp(-(vR.y+vG.y)*.45)+exp(-(vG.z-vR.y)*.45);
+  float side=rKind>3.5?.5:exp(-(vR.y+vG.y)*.45)+exp(-(vG.z-vR.y)*.45);
   vec3 dim=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2))),.42);
   totalEmissiveRadiance+=uFill*min(dim/.17,vec3(1.3))+uGlow*dim*(vec3(.15,.125,.10)+vec3(.55,.42,.27)*side*(.45+.8*rN(vR*vec2(.16,.1)+3.)));
 }else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(rKind>1.5&&rKind<2.5?.42:.16);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(rKind<.5)roughnessFactor=.82+.12*rN(vR*2.);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(rKind<.5||rKind>3.5)roughnessFactor=.82+.12*rN(vR*2.);');
     };
     m.customProgramCacheKey = () => 'red-road-v1';
     return m;
@@ -406,7 +499,7 @@ if(rKind<.5){
       mesh = new THREE.Mesh(geo, material()); mesh.name = 'red-road'; mesh.receiveShadow = true;
     } else { mesh.geometry.dispose(); mesh.geometry = geo; }
     yield;
-    scene.userData.redRoad = { maxMs, tris: ni / 3, verts: nv, pieces: pieces.filter(p => p.done).length, of: pieces.length };
+    scene.userData.redRoad = { maxMs, tris: ni / 3, verts: nv, alleys: pieces.flatMap(p => p.done ? p.alleys : []), pieces: pieces.filter(p => p.done).length, of: pieces.length };
     const boxes = pieces.flatMap(p => p.done ? p.B : []), M = new Float32Array(boxes.length * 16), C = new Float32Array(boxes.length * 3);
     boxes.forEach(([x, y, z, yaw, w, h, d, c], i) => { M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, yaw), S3.set(w, h, d)); M4.toArray(M, i * 16); C.set(c, i * 3); });
     furn = [M, C, boxes.length]; colls = pieces.flatMap(p => p.done ? p.C : []); rackColls = pieces.flatMap(p => p.done ? p.K : []);
@@ -417,8 +510,13 @@ if(rKind<.5){
   function show(on) {
     if (on === shown || on && !(mesh && furn)) return;
     shown = on; unlist();
-    if (on) { scene.add(mesh); if (furn[2]) pool.set('red-road', ...furn); listed = open ? [...colls, ...rackColls] : colls.slice(); G().streamer.collider.extra.push(...listed); }
-    else { mesh.removeFromParent(); pool.clear('red-road'); }
+    if (on) { scene.add(mesh); if (furn[2]) pool.set('red-road', ...furn); listed = open ? [...colls, ...rackColls] : colls.slice(); G().streamer.collider.extra.push(...listed); glow(); }
+    else { mesh.removeFromParent(); pool.clear('red-road'); glow(); }
+  }
+  // The spots of the busking stage light the ground round it a little (rows of street-glow.js).
+  function glow() {
+    const l = G()?.streetlights; if (!l) return;
+    if (shown) (l.areaFronts ||= new Map()).set('red-road', [0, 1, 2].map(k => [sx, sz, G().heightAt(sx, sz) + 2.9, '', 0, Math.sin(k * 2.094) * 1.3, Math.cos(k * 2.094) * 1.3, 1, .6])); else l.areaFronts?.delete('red-road');
   }
   function pump() {
     const t0 = performance.now();
@@ -456,6 +554,6 @@ if(rKind<.5){
   }, 1000);
   return {
     get mesh() { return mesh; },
-    dispose() { dead = 1; clearInterval(tick); unlist(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh?.material.dispose(); tex?.dispose(); pool.clear('red-road'); pool.release(); },
+    dispose() { dead = 1; clearInterval(tick); shown = false; glow(); unlist(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh?.material.dispose(); tex?.dispose(); pool.clear('red-road'); pool.release(); },
   };
 }
