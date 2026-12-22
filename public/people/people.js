@@ -2,6 +2,7 @@
 // Nothing loads this module yet. It replaces today's characters once it can do everything they do.
 import { createSwing } from './swing.js';
 import { createStore } from './pack.js';
+import { get } from './fetch.js';
 import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
@@ -16,7 +17,7 @@ const breathe = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Pro
 
 export function createPeople({ THREE, base, image, pictures = null, pack = createStore(base), shade = true }) {
   const mats = createMaterials(THREE), ground = shade ? createGround(THREE) : null, textures = new Map(); let moves = null;
-  const load = image || (async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
+  const load = image || (async u => { return createImageBitmap(await get(u, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (pictures) return pictures.get(name, { colour, repeat }).ready;
     if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {

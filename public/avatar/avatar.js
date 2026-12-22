@@ -7,6 +7,7 @@ import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepC
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
 import { readTarget } from '../ui/read-target.js';
+import { wanted as newPeople, onGiveUp, givenUp, giveUp, trouble } from '../people/switch.js';
 const { WIDTH } = LK;
 
 let AM, amP, SKEY, PKEY, ADIR, MPATH, PARTS, COLORS, COP, PRULES, FGEO, AVC, AVRE;
@@ -1124,7 +1125,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (old) dispInst(old);
       }
       if (wOpen) previewFill(ins);
-      prof = p; worn = gen; status = 'ready'; if (real) void wearReal(p); return true;
+      prof = p; worn = gen; status = 'ready'; if (newPeople()) void wearReal(p); return true;
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
 
@@ -1890,15 +1891,28 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // raw를 안 주면 저장된 내 꾸미기(빙의 중이어도 내 원래 모습)
   // 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값): 남 걷기 1.34, 달리기 3.02, 여 걷기 .97, 달리기 2.23 m/s.
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
-  // ?people=1: 만들고 있는 실사풍 인물을 미리 본다 (public/people). 플레이어의 움직임 판단은 그대로 두고 몸만 바꾼다
-  const real = /[?&]people=1/.test(globalThis.location?.search || ''); let player = null, playerP = null;
-  const wearReal = p => { playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual)).catch(e => { playerP = null; console.warn('[people]', e); }); return playerP.then(x => { player = x || null; return x?.wear(p); }); };
+  // 실사풍 인물(public/people)을 쓸지는 people/switch.js 한 줄이 정한다. 플레이어의 움직임 판단은 그대로 두고 몸만 바꾼다
+  let player = null, playerP = null;
+  const wearReal = p => { playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual)); return playerP.then(x => { if (!newPeople()) return x.dispose(); player = x; return x.wear(p); }).catch(e => giveUp('player', e)); };
+  const keepPeople = onGiveUp(() => { player?.dispose(); player = playerP = null; if (act) act.w.visible = true; });
+  // 실사풍 몸 하나. 못 만들면 null이고, 나중에 문제가 생기면 같은 손잡이 안에서 지금 몸으로 바뀐다
+  async function realDouble(p, opts) {
+    const made = import('../people/stage.js').then(m => m.getStage()).then(s => s.double(p, opts)).catch(e => { trouble('double', e); return null; });
+    const d = await Promise.race([made, givenUp.then(() => null)]);
+    if (!d || !newPeople()) { void made.then(x => x?.dispose()); return null; }
+    let here = true; const drop = d.dispose;
+    const off = onGiveUp(async () => {
+      const [old, { standIn }] = await Promise.all([makeDouble(p, { ...opts, stillNeeded: () => here }), import('../people/stand-in.js')]);
+      if (!old) return; if (here) standIn(THREE, d, old); else old.dispose();
+    });
+    d.dispose = () => { here = false; off(); drop.call(d); }; return d;
+  }
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
   async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null, tights = null, hat = null, scarf = null, gear = null, lite = plainView() } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
-    if (real) { const s = await import('../people/stage.js').then(m => m.getStage()).catch(() => null); if (s) return s.double(normalize(raw ?? ldJ(SKEY) ?? prof), arguments[1]); }
+    if (newPeople()) { const d = await realDouble(normalize(raw ?? ldJ(SKEY) ?? prof), arguments[1]); if (d || (stillNeeded && !stillNeeded())) return d; }
     const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; if (hat && !p.acc?.hat?.[0]) p.acc = { ...p.acc, hat: ['beanie', hat] }; if (scarf) p.acc = { ...p.acc, scarf: ['wrap', scarf] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
     // 근무복, 작업복 (npc/citizen-double.js가 정한다; 꾸미기 화면과 저장 값에는 없다): 재질별 색 dye, 모자 hat, 윗옷에 다는 것 chest
     if (gear) { p.gear = gear; p.acc = { ...p.acc, ...(gear.hat && { hat: gear.hat }), ...(gear.chest && { chest: gear.chest }) }; if (gear.sleeve) sleeve = true; }
@@ -1994,7 +2008,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const spd = velVec ? Mh(vx, vz) : 0; let cl = AVC[25], rt = 1;
     if (waveT > 0) waveT = Mx(0, waveT - sdt);
     const ms = motion.step(sdt, state, fleet, spd, waveT > 0 || state.mode === 'fly' || state.lifeChat);
-    if (player?.body) { act.w.visible = false; player.update(sdt, motion.mo, state, { speed: spd, gait: motion.mo.running ? 2 : motion.mo.moving ? 1 : 0, wave: waveT > 0, air: ms.fly }); return; }
+    if (player?.body) try { act.w.visible = false; player.update(sdt, motion.mo, state, { speed: spd, gait: motion.mo.running ? 2 : motion.mo.moving ? 1 : 0, wave: waveT > 0, air: ms.fly }); return; } catch (e) { giveUp('player', e); }
     if (waveT > 0) cl = AVC[28];
     else if (motion.mo.hitT > 0) cl = 'hit';
     else if (state.mode === 'fly' || ms.fly) { cl = AVC[27]; rt = .72; }
@@ -2072,7 +2086,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
-      player?.dispose(); dispInst(act); act = null;
+      keepPeople(); player?.dispose(); dispInst(act); act = null;
       for (const ins of live) dispInst(ins); live.clear();
       for (const l of hairC.values()) for (const it of l) it.geo.dispose(); hairC.clear();
       for (const m of paintC.values()) m.dispose(); paintC.clear();

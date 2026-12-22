@@ -2,14 +2,14 @@
 // Cloth and skin are kept packed on the graphics chip. Masks whose channels have nothing to do with each other stay plain.
 import { kindOf, FORMAT } from './squeeze.js';
 
-const PLAIN = /^(strand|eye|close|marks|hairline|weave-.+)$/, SPARE = 16, HANDS = 2; // // cloth pictures kept after nobody wears them
+const PLAIN = /^(strand|eye|close|marks|hairline|weave-.+)$/, SPARE = 16, HANDS = 2; // cloth pictures kept after nobody wears them, workers
 export const useOf = name => (PLAIN.test(name) ? 'mask' : /-n$/.test(name) ? 'slope' : 'colour');
 
 // later: resolves when the first rush of loading is over. Until then single bodies wear the small pictures.
 export function createPictures({ THREE, renderer, base, shelf, later = Promise.resolve(), worker = () => new Worker(new URL('./pictures-worker.js', import.meta.url), { type: 'module' }) }) {
   const kind = kindOf(renderer.getContext()), asked = new Map(), kept = new Map(), root = new URL(base, globalThis.document?.baseURI).href; const helpers = []; let count = 0, turn = 0, bytes = 0;
   const ask = m => new Promise((ok, no) => {
-    if (helpers.length < HANDS && helpers.length <= asked.size) { const w = worker(); w.onmessage = ({ data }) => { const a = asked.get(data.id); asked.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); }; helpers.push(w); }
+    if (helpers.length < HANDS && helpers.length <= asked.size) { const w = worker(); w.onmessage = ({ data }) => { const a = asked.get(data.id); asked.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); }; w.onerror = e => { const x = new Error('PackError worker ' + (e.message || '')); for (const a of asked.values()) a.no(x); asked.clear(); }; helpers.push(w); }
     const id = ++count; asked.set(id, { ok, no }); helpers[id % helpers.length].postMessage({ ...m, id }, m.pack ? [m.pack] : []);
   });
   // all steps of one picture, ready for the chip. small: the version for people further away, where there is one

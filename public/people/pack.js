@@ -1,4 +1,6 @@
 // Reads the packs written by scripts/people/pack.py and ship.mjs: a JSON header, then byte planes, deflated.
+import { get } from './fetch.js';
+
 const KIND = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array, f4: Float32Array }, WHOLE = { 1: Uint8Array, 2: Uint16Array, 4: Uint32Array };
 
 export async function openPack(buf) {
@@ -23,10 +25,10 @@ export async function openPack(buf) {
 }
 
 // What the published set holds (list.json of ship.mjs). A folder straight from library.py has no list: then only full files are used.
-export function createShelf(base, fetcher = u => fetch(u)) {
+export function createShelf(base, fetcher = get) {
   const shelf = {
     small: () => false, path: (name, type) => `${name}.${type}`,
-    ready: fetcher(`${base}list.json`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(l => {
+    ready: fetcher(`${base}list.json`, 'json').catch(() => null).then(l => {
       if (l?.small) { const has = { kpl: new Set(l.small.kpl), webp: new Set(l.small.webp) }; shelf.small = (name, type = 'webp') => has[type].has(name); shelf.path = (name, type, small = false) => `${small && has[type].has(name) ? 'small/' : ''}${name}.${type}?v=${l.v}`; }
       return shelf;
     }),
@@ -36,14 +38,13 @@ export function createShelf(base, fetcher = u => fetch(u)) {
 
 // Loads packs once, whoever asks, and forgets the ones unused for longest. room: bytes that may stay unpacked.
 // open: where unpacking happens, for example a worker. store(name) is the full pack, store.small(name) the light one where there is one.
-export function createStore(base, fetcher = u => fetch(u), { shelf = null, room = 64e6, open = openPack } = {}) {
+export function createStore(base, fetcher = get, { shelf = null, room = 64e6, open = openPack } = {}) {
   const kept = new Map(), sizeOf = p => Object.values(p.a).reduce((s, x) => s + x.byteLength, 0); let held = 0;
   const load = (name, small) => {
     const key = (small ? 'small/' : '') + name; let e = kept.get(key); if (e) { kept.delete(key); kept.set(key, e); return e.pack; } // now the latest
     e = { size: 0 }; kept.set(key, e); const mine = e;
     e.pack = (async () => {
-      const list = await shelf?.ready, r = await fetcher(base + (list?.path(name, 'kpl', small) ?? `${name}.kpl`)); if (!r.ok) throw new Error(`${name} ${r.status}`);
-      const p = await open(await r.arrayBuffer()); if (p.with) p.a = { ...(await load(p.with)).a, ...p.a };
+      const list = await shelf?.ready, p = await open(await fetcher(base + (list?.path(name, 'kpl', small) ?? `${name}.kpl`))); if (p.with) p.a = { ...(await load(p.with)).a, ...p.a };
       if (kept.get(key) === mine) { held += mine.size = sizeOf(p); for (const [k, x] of kept) { if (held <= room) break; if (x === mine || !x.size || /^(body|faces|swap)/.test(k)) continue; held -= x.size; kept.delete(k); } } return p;
     })().catch(x => { if (kept.get(key) === mine) kept.delete(key); throw x; });
     return e.pack;
