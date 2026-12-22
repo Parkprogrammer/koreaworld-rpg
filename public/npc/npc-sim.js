@@ -37,7 +37,10 @@ export const femaleShare = (ro, age) => {
   const f = FEMALE_AGE[Math.min(8, Math.max(0, age / 10 | 0))], h = HOME_SHARE[Math.min(99, Math.max(0, age | 0))];
   return ro === ROLE.HOMEMAKER ? HOME_FEMALE : Math.min(1, Math.max(0, (f - h * HOME_FEMALE) / (1 - h)));
 };
-const HH = [[1, 40.5], [2, 26.5], [3, 18.5], [4, 11.8], [5, 2.7]]; // 2025 센서스 서울 가구원수 비율(%)
+// 가구원수별로 '사는 사람'의 비율(%). 2025 센서스 서울 가구원수별 가구 수(KOSIS DT_1JC1502)에 가구원수를 곱해 사람 기준으로 바꾸고
+// (1인 19.3, 2인 25.2, 3인 26.3, 4인 22.4, 5인 이상 6.8), 3, 4인 가구에 반씩 넣는 20세 미만(13.8%)을 뺀 성인 몫. 137회차.
+// 가구 기준 비율(1인 40.5%)을 사람에게 그대로 쓰면 혼자 사는 사람이 두 배로 나온다. 20세 미만 배분은 추정.
+export const HH = [[1, 22.4], [2, 29.2], [3, 22.5], [4, 18.0], [5, 7.9]];
 const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'];
 // 일과 활동 → 게임 활동 키(templates.json ib, ui.ak)
 export const today = t => {

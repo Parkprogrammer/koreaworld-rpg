@@ -91,3 +91,15 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   assert.ok(femaleShare(ROLE.WORKER, 45) < FEMALE_AGE[4] && femaleShare(ROLE.WORKER, 20) === FEMALE_AGE[2], 'other roles give way only at ages with homemakers');
   console.log('women by decade (%):', f.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '), '| homemakers', (100 * hf / hn).toFixed(1));
 }
+
+// 가구 크기는 사람 기준이다: 2025 센서스 서울에서 혼자 사는 사람은 일반가구원의 19.3% (가구로는 40.5%).
+{
+  const T = JSON.parse(fs.readFileSync('research/seoulsim/data/targets.json', 'utf8')).households;
+  const real = T.counts.slice(0, 4).map((c, j) => 100 * c * T.sizes[j] / T.generalHouseholdMembers); real.push(100 - real.reduce((a, b) => a + b, 0));
+  const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'], got = new Array(5).fill(0);
+  let n = 0;
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) { got[FT.indexOf(S.person(i, k, 12, false, []).npc.family_type)]++; n++; }
+  const pct = got.map(v => 100 * v / n);
+  for (let j = 0; j < 5; j++) assert.ok(Math.abs(pct[j] - real[j]) < 2.5, FT[j] + ' ' + pct[j].toFixed(1) + '% of people against ' + real[j].toFixed(1));
+  console.log('people by household size (%):', pct.map(v => v.toFixed(1)).join(' '), '| census', real.map(v => v.toFixed(1)).join(' '));
+}
