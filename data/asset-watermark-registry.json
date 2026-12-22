@@ -2741,17 +2741,17 @@
     {
       "path": "models/heroes/63-building.glb",
       "watermarkId": "models/heroes/63-building.glb",
-      "sha256": "5c2bbdcb48f3aca505e60cd404a62db3e63c5544984f808409544985e565fe5f",
-      "bytes": 107460,
+      "sha256": "02760e5ec7cf15063edcf4cb8ad1d766a7d102bd2e5c1b489f48ebc680d8aa69",
+      "bytes": 122952,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.001,
       "geomMask": 7,
-      "geomBits": 321,
-      "matchedBits": 320,
-      "matchRate": 0.996885,
-      "zScore": 17.8048,
-      "tris": 2278
+      "geomBits": 356,
+      "matchedBits": 355,
+      "matchRate": 0.997191,
+      "zScore": 18.762,
+      "tris": 2450
     },
     {
       "path": "models/heroes/ak-hongdae.glb",
@@ -18960,16 +18960,16 @@
     {
       "path": "models/heroes/lotte-tower.glb",
       "watermarkId": "models/heroes/lotte-tower.glb",
-      "sha256": "23b39c47e97b8f1eaf100a2038671a7abef3e2d821002bc3350a2f6a40a4c329",
-      "bytes": 439484,
+      "sha256": "1f4f517c65ca446dd09b909a9895413eb0d38746a5c4fafd92c193e79a9d3210",
+      "bytes": 439712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3277,
-      "matchedBits": 2991,
-      "matchRate": 0.912725,
-      "zScore": 47.253,
+      "geomBits": 3280,
+      "matchedBits": 2996,
+      "matchRate": 0.913415,
+      "zScore": 47.3536,
       "tris": 34620,
       "quantTransforms": [
         {

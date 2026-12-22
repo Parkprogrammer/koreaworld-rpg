@@ -476,7 +476,7 @@ def shaft(shell, metal, lights):
             y = LOBBY + (DECK-LOBBY)*level/240
             slab = level%2 == 0
             for i in range(BAYS//2):
-                a,b = [surface(k*2/BAYS,y,w,.075) for k in (i,i+1)]
+                a,b = [surface(k*2/BAYS,y,w,.14) for k in (i,i+1)]
                 up = Vector((0,.36 if slab else .1,0))
                 metal.quad([b,a,a+up,b+up],SILVER if slab and level < 14 else STEEL)
                 if slab:

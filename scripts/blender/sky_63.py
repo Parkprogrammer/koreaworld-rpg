@@ -18,7 +18,9 @@ from station_coex import Layer, frame, direction, UV, UP
 
 OUT = Path('public/models/heroes/63-building.glb')
 TURN = .669
-GLASS = Layer('Gold reflective glass',.69,.15,1.48)
+# A gold film mirrors the sky. The engine flattens every material called glass
+# to a 4% dielectric, so the name says what the pane does instead.
+GLASS = Layer('Gold mirror panes',.04,.84,1.22)
 METAL = Layer('Champagne anodized fins',.32,.42)
 STONE = Layer('Stone, louvres and machinery',.67,.09)
 ENTRY = Layer('Vestibules and lighting',.28,.04,1.45)
@@ -31,16 +33,12 @@ def dye(rgb,k=1):
 
 def curtain_tiles(d):
     UV.update(glass=(0,0,432,840),office=(432,0,432,840))
-    # The spandrel has two bright beads with a dark joint. The broad glass
-    # tint follows the curved base. Broken, cool city shapes get reflected
-    # below the horizon while live sky reflections move with the player.
-    skyline = [rng.randint(40,166) for _ in range(24)]
-    lamps = [(255,210,150),(164,212,255),(228,238,249),(255,192,110)]
+    # The day tint is only the colour of the film. Sky, sun and horizon come
+    # from the live reflection, broken by the tilt of each sheet.
+    lamps = [(255,214,158),(222,233,250),(255,238,214),(255,192,110)]
     for row in range(60):
         y = row*14
         v = 1-row/59
-        horizon = math.exp(-((v-.23)/.13)**2)
-        sky = (255,182+13*v-36*horizon,67+21*v-29*horizon)
         # Stretches of the same room share light, separated by unoccupied
         # bays. Keep long dark floors between busier ones. The top dining
         # band has its own amber downlights. Nothing runs per frame.
@@ -50,33 +48,25 @@ def curtain_tiles(d):
         ribbon = row in (16,40)
         for col in range(36):
             x,a = col*12,col*12+432
-            # The broad sheen breaks slightly across the individual sheets.
-            sheen = math.exp(-((col-22+8*v)/6)**2)
-            spread = .99+.07*math.sin(col*.22-1+1.3*v)+rng.randrange(-2,3)*.015
-            h = skyline[x//18] - (840-y)
-            tint = dye((sky[0],sky[1]+15*sheen,sky[2]+33*sheen),spread)
-            if h>0:
-                tint = dye((184,112,59),.97+.115*((x//18)%3))
+            spread = rng.choice((.965,.985,1,1,1.01,1.025))
+            tint = dye((255,190,100),spread)
             d.rectangle((x,y,x+11,y+13),fill=tint)
-            if h>0:
-                for j in (5,9,13):
-                    for i in (3,7,10):
-                        d.line((x+i,y+j,x+i+1,y+j),fill='#e2b373')
-            d.line((x+1,y,x+1,y+13),fill=(252,216,145))
-            d.line((x,y+1,x+11,y+1),fill=dye((255,225,164),spread))
-            d.line((x,y+2,x+11,y+2),fill=dye(tint,.79))
-            d.line((x,y,x,y+13),fill=dye(tint,.37 if col%9 else .19))
-            d.line((x,y,x+11,y),fill=dye(tint,.69))
-            # Clear sky blue on the tinted glazing at night. The sill and the
+            # Opaque spandrel, a sill bead and dark gaskets between sheets.
+            d.rectangle((x,y+10,x+11,y+13),fill=dye(tint,.955))
+            d.line((x,y+9,x+11,y+9),fill=dye(tint,.80))
+            d.line((x+1,y,x+1,y+13),fill=dye(tint,1.05))
+            d.line((x,y,x,y+13),fill=dye(tint,.66 if col%9 else .42))
+            d.line((x,y,x+11,y),fill=dye(tint,.72))
+            # Unlit gold film is close to black at night. The sill and the
             # ceiling cove span each run, without a checkerboard of lamps.
-            d.rectangle((a,y,a+11,y+13),fill='#070e1c')
-            d.rectangle((a+1,y+2,a+11,y+12),fill=dye((19,32,58),.68+.35*v))
+            d.rectangle((a,y,a+11,y+13),fill='#040406')
+            d.rectangle((a+1,y+2,a+11,y+12),fill=dye((17,15,16),.7+.4*v))
             if run==0:
                 occupied = not occupied
                 length = busy if occupied else 21-busy
                 run = rng.randint(1+length//2,3+length)
                 tone = rng.choice(lamps[:3]) if row>2 else lamps[3]
-                k = rng.choice([.52,.83,1])
+                k = rng.choice([.42,.64,.86,1])
             run -= 1
             if ribbon:
                 tone,k = lamps[2],1
@@ -90,8 +80,8 @@ def curtain_tiles(d):
                 d.line((a+3,y+5,a+9,y+5),fill=dye(tone,1.4*lit))
                 d.line((a+2,y+10,a+11,y+10),fill=dye(tone,.37*lit))
                 if rng.randrange(3)==0:
-                    d.rectangle((a+4,y+7,a+8,y+9),fill='#202941')
-                    d.line((a+6,y+9,a+6,y+10),fill='#202941')
+                    d.rectangle((a+4,y+7,a+8,y+9),fill='#2b2623')
+                    d.line((a+6,y+9,a+6,y+10),fill='#2b2623')
                 if col%3==1:
                     d.line((a+1,y+6,a+1,y+10),fill=dye(tone,.55*lit))
                 if run%4==0:
@@ -404,6 +394,26 @@ def main_glazing():
             STONE.panel(span(y)+span(h)[::-1],(0,0,-s),'black')
 
 
+def street_gaskets():
+    """Real joints on the first four floors, where the map's 12 cm texels
+    would blur for someone standing at the door. They stand 14 cm proud so
+    the depth buffer still separates them from the river side."""
+    for s in (-1,1):
+        for y,h in ((8,24),):
+            def at(x,k,out=.14):
+                f = (k-y)/(h-y)
+                return (x,k,s*(depth(y)*(1-f)+depth(h)*f+out))
+            for col in range(1,36):
+                x = col*52/36-26
+                w = .03 if col%9 else .06
+                METAL.panel([at(x-w,y),at(x+w,y),at(x+w,h),at(x-w,h)],(0,0,s),'copper')
+            for j in range(4):
+                k = y+4*j
+                METAL.panel([at(-25.9,k),at(25.9,k),at(25.9,k+.11),at(-25.9,k+.11)],(0,0,s),'copper')
+                METAL.panel([at(-25.9,k+1.12),at(25.9,k+1.12),at(25.9,k+1.2),at(-25.9,k+1.2)],
+                            (0,0,s),'copper')
+
+
 def steps(s,count,first):
     """Two landings fitted to the local game terrain. Keep the original
     collision footprint, the forecourt on the east and the west passage."""
@@ -568,6 +578,32 @@ def roof():
     ENTRY.box(21,273.6,0,.4,.4,.4,'lamp')
 
 
+def tilt(mat,folder):
+    """A half-size normal map over the curtain tiles, one tilt per sheet.
+
+    Sheets sit about half a degree off plumb and bow slightly, which breaks
+    clouds and the horizon from pane to pane. The amounts are estimates.
+    """
+    noise = random.Random(63)
+    im = Image.new('RGB',(512,512),(128,128,255))
+    p = im.load()
+    for row in range(60):
+        for col in range(36):
+            a,b = noise.gauss(0,.007),noise.gauss(0,.007)
+            for j in range(7):
+                for i in range(6):
+                    x,y = a+(i-2.5)*.002,b-(j-3)*.0013
+                    p[col*6+i,row*7+j] = tuple(round(127.5+127.5*q) for q in (x,y,math.sqrt(1-x*x-y*y)))
+    path = folder/'pane-tilt.png'
+    im.save(path,optimize=True)
+    nodes,links = mat.node_tree.nodes,mat.node_tree.links
+    tex,bump = nodes.new('ShaderNodeTexImage'),nodes.new('ShaderNodeNormalMap')
+    tex.image = bpy.data.images.load(str(path))
+    tex.image.colorspace_settings.name = 'Non-Color'
+    links.new(tex.outputs['Color'],bump.inputs['Color'])
+    links.new(bump.outputs['Normal'],nodes['Principled BSDF'].inputs['Normal'])
+
+
 def export(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -576,30 +612,12 @@ def export(out):
         image = bpy.data.images.load(str(tex))
         lobby()
         main_glazing()
+        street_gaskets()
         roof()
         for layer in (METAL,STONE,GLASS,ENTRY):
             print(layer.name,len(layer.faces)*2,'triangles')
             layer.build(image)
-        # A broad reflected sky on the coated pane. Bend shading normals
-        # skywards as a lighting approximation. Keep the vertical ribs,
-        # collisions, sill positions and the physical profile untouched.
-        mesh = bpy.data.objects[GLASS.name].data
-        normals = []
-        for poly in mesh.polygons:
-            n = poly.normal.copy()
-            for i in poly.vertices:
-                point = mesh.vertices[i].co
-                normal = n.copy()
-                if n.y > .9:
-                    # The cool river elevation needs broad returned sky
-                    # light when the sun is low behind the building.
-                    normal.z += 2.22 + .48*point.z/250
-                    normal.x += .004*point.x
-                else:
-                    normal.z += .14 + .16*point.z/250
-                normal.normalize()
-                normals.append(normal)
-        mesh.normals_split_custom_set(normals)
+        tilt(bpy.data.materials[GLASS.name],Path(tmp))
         # The collision and the far model already carry this bearing. Bake it
         # once here. The engine receives a world-aligned GLB with no meta.ry.
         for obj in bpy.context.scene.objects:
