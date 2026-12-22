@@ -142,7 +142,7 @@ try {
     assert.deepEqual(monthOf(c, Date.UTC(2027, 0, 1)).gross, 0); }
   assert.ok(work / old > .25 && work / old < .45, `share of 65+ working ${work}/${old}`); }
 // 100회차: 구운 일과의 외출은 앞 장소에서 걸어서(2.5 km까지) 또는 대중교통으로 닿을 수 있는 길이다 (끼니와 산에서 오는 길, 고정한 이야기 칸은 빼고)
-{ const { NEARA, nearLim } = await import('../public/npc/life-spawn.js'); assert.equal(nearLim({ age: 70 }), 1000); assert.equal(nearLim({ age: 40 }), 2000); assert.ok(NEARA.test('cafe_break') && !NEARA.test('lunch_local'));
+{ const { NEARA, nearLim, nearAct } = await import('../public/npc/life-spawn.js'); assert.ok(nearAct({ age: 70, anchors: {} }, 'errand_shop') && nearAct({ age: 30 }, 'cafe_break') && !nearAct({ age: 70, anchors: { work: {} } }, 'lunch_local') && !nearAct({ age: 40, anchors: {} }, 'errand_shop')); assert.equal(nearLim({ age: 70 }), 1000); assert.equal(nearLim({ age: 40 }), 2000); assert.ok(NEARA.test('cafe_break') && !NEARA.test('lunch_local'));
   const G = JSON.parse(fs.readFileSync('public/data/npc/routines.json', 'utf8')), cs = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens;
   const km = (a, b) => (a && b ? Math.hypot((a.lon - b.lon) * 88.4, (a.lat - b.lat) * 111) : 0), leg = d => (d <= .05 ? 0 : d <= 2.5 ? d * 1.3 / 4.5 : .25 + d / 17), STORY = /^(00817c|042ad2|062822|16f95a|06f517|046fc2)/;
   let short = 0, seen = 0;

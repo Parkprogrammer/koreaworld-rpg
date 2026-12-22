@@ -6,7 +6,7 @@
 // 125명만 잰 값과 나란히 보여 준다: 사본을 더하면 난수 탓의 흔들림이 줄지만 고정된 이야기 장면은 원본에만 있다. 인물 구성(나이대별 취업자 수 등)의 치우침은 사본으로도 줄지 않는다.
 // 조사값: 통계청 2024년 생활시간조사의 나이대별 수면(낮잠 포함, 2025-07-28 발표 보도). 결과는 모형 추정이며 예측이 아니다.
 import fs from 'node:fs';
-import { NEARA, nearLim } from '../public/npc/life-spawn.js';
+import { nearAct, nearLim } from '../public/npc/life-spawn.js';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -52,11 +52,11 @@ function person(c, uuid) {
     let at = 'home', miss = 0;
     for (const r of p) {
       if (/^commute/.test(r[2])) { comH += r[1] - r[0]; at = r[3]; continue; }
-      if (r[3] !== at) { let km = KM(n.anchors[at], n.anchors[r[3]]); if (NEARA.test(r[2])) km = Math.min(km, nearLim(c) / 1000 * .9); const t = LEG(km); legH += t; if (r[3] !== 'home' && t > r[1] - r[0]) miss = 1; at = r[3]; }
+      if (r[3] !== at) { let km = KM(n.anchors[at], n.anchors[r[3]]); if (nearAct(n, r[2])) km = Math.min(km, nearLim(c) / 1000 * .9); const t = LEG(km); legH += t; if (r[3] !== 'home' && t > r[1] - r[0]) miss = 1; at = r[3]; }
     }
     late += miss;
     // 집에 들르기에는 짧은 틈 (105회차): 두 외출 사이의 집 쉬는 행이 집까지 갔다가 다시 나가는 시간 어림보다 짧은 날
-    const OUTR = r => r[3] !== 'home' && !/^(commute|work_)/.test(r[2]), HL = r => { const km = KM(n.anchors.home, n.anchors[r[3]]); return LEG(NEARA.test(r[2]) ? Math.min(km, nearLim(c) / 1000 * .9) : km); };
+    const OUTR = r => r[3] !== 'home' && !/^(commute|work_)/.test(r[2]), HL = r => { const km = KM(n.anchors.home, n.anchors[r[3]]); return LEG(nearAct(n, r[2]) ? Math.min(km, nearLim(c) / 1000 * .9) : km); };
     stop += p.some((r, k) => k > 0 && k < p.length - 1 && r[2] === 'home_rest' && r[3] === 'home' && OUTR(p[k - 1]) && OUTR(p[k + 1]) && HL(p[k - 1]) + HL(p[k + 1]) > r[1] - r[0] + 1e-6);
   }
   // 편도 출근길 (평일 하루, 분): 첫 근무 행 바로 앞의 출퇴근 행

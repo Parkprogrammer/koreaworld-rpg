@@ -10,7 +10,7 @@
 // 결과 행 형식은 templates.json sc 행과 같다: [시작시각, 끝시각, 활동, 앵커, 속도, 실내(0/1), 이유]
 // 결정적: 같은 입력이면 같은 결과 (uuid 해시 시드).
 import fs from 'node:fs';
-import { NEARA, nearLim } from '../public/npc/life-spawn.js'; // 가까운 여가를 당겨 오는 거리 한계 (실행 단계와 같은 값)
+import { nearAct, nearLim } from '../public/npc/life-spawn.js'; // 가까운 여가를 당겨 오는 거리 한계 (실행 단계와 같은 값)
 import { resolve } from 'node:path';
 import { NOJOB, SENIOR_JOB } from '../public/lib/kr-occupation.js';
 
@@ -320,7 +320,7 @@ function bake(n, rest = false) {
   {
     const hm = HOMES[n.src || n.uuid] || n.anchors.home, spot = k => (k === 'home' ? hm : n.anchors[k]);
     const placeOf = a => (a === 'home_rest' ? 'home' : a === 'work_focus' ? 'work' : ACT[a] ? (rest && !wk && ACT[a].an === 'work' ? 'leisure' : ACT[a].an) : null);
-    const tripH = (a, b, act) => { const A = spot(a), B = spot(b); if (!A || !B) return 0; let d = Math.hypot((A.lat - B.lat) * 111, (A.lon - B.lon) * 88.4); if (NEARA.test(act)) d = Math.min(d, nearLim(n) / 1000 * .9); return d <= .05 ? 0 : d <= REACH_WALK_KM ? d * 1.3 / 4.5 : .25 + d / 17; };
+    const tripH = (a, b, act) => { const A = spot(a), B = spot(b); if (!A || !B) return 0; let d = Math.hypot((A.lat - B.lat) * 111, (A.lon - B.lon) * 88.4); if (nearAct(n, act)) d = Math.min(d, nearLim(n) / 1000 * .9); return d <= .05 ? 0 : d <= REACH_WALK_KM ? d * 1.3 / 4.5 : .25 + d / 17; };
     for (let i = 0; i < slots.length;) {
       let j = i; while (j < slots.length && slots[j][1] === slots[i][1] && slots[j][2] === slots[i][2]) j++;
       const act = slots[i][1], A = ACT[act], to = placeOf(act), from = !i ? 'home' : slots[i - 1][1] === 'commute_transit' ? (slots.slice(0, i).some(x => x[1] === 'work_focus') ? 'home' : null) : placeOf(slots[i - 1][1]); // 퇴근길 뒤에는 집에서 떠난다

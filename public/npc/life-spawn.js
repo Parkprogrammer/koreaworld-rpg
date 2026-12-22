@@ -68,11 +68,13 @@ export function prepareLifeControls() {
 // NEARA와 nearLim은 굽기(scripts/bake-npc-routines.mjs의 닿을 수 있는 외출)와 측정(scripts/measure-routine-rules.mjs)도 가져다 쓴다: 한 곳에서만 고친다
 export const NEARA = /^(?:park_leisure|cafe_break|social_chat|dog_walk|night_fountain|exercise_run)$/;
 export const nearLim = n => (n.age >= 65 ? 1000 : 2000);
+// 가까운 자리로 당겨 오는 일과인가: 가까운 여가, 그리고 65세 이상 일 없는 사람의 끼니와 장보기 (19차 비평)
+export const nearAct = (n, act) => NEARA.test(act) || n.age >= 65 && !n.anchors?.work && /^(?:lunch_local|errand_shop)$/.test(act);
 const mll = (a, b) => Math.hypot((a.lat - b.lat) * 111e3, (a.lon - b.lon) * 88.4e3);
 export function nearLeisure(n, act, a, here, memo) {
   const h = n?.anchors?.home;
   // 19차 비평: 일 없는 69세가 점심, 저녁마다 9.4 km 떨어진 여의도를 오갔다. 65세 이상 일 없는 사람의 끼니와 장보기도 집 둘레 1 km (추정 단순화)
-  if (!a || !h || a === h || !(NEARA.test(act) || n.age >= 65 && !n.anchors?.work && /^(?:lunch_local|errand_shop)$/.test(act))) return a;
+  if (!a || !h || a === h || !nearAct(n, act)) return a;
   // 75세 이상은 늘 집 둘레 (11차 비평: 집에서 먼 곳에 있으면 지금 자리를 기준으로 해 더 멀리 걷게 됨)
   const lim = nearLim(n), base = here && n.age < 75 && mll(here, h) > lim ? here : h, d = mll(base, a);
   if (d <= lim) return a;
