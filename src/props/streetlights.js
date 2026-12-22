@@ -8,8 +8,14 @@ import { createStreetlightPlacementScratch, placeStreetlights, placeStreetlights
 import { typeAttribute } from './prop-kit.js';
 import { streetLight } from '../surface-highlights.js';
 import { warmHidden } from '../zero-hitch.js';
+import { modelModule } from '../model-module.js';
 
 export { placeStreetlights };
+
+// The shapes players see are in public/app-ext/road-models.js, in three versions. Until that file is in, and in Node, a mesh keeps
+// the plain shape it was built with.
+const roadModels = modelModule('app-ext/road-models.js');
+export const dressRoad = (scene, mesh, name, split) => { globalThis.document?.baseURI && roadModels().then(m => m.dress(THREE, scene, mesh, name, split), () => {}); };
 
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, cos: Mcos, sin: Msin, exp: Mexp, floor: Mfloor, PI } = Math;
 const TOD_GLOW = { sunset: 0.6, night: 1 }, TEE_ARM = 0.5; // T 자형 한쪽 팔 길이 = 도로용 팔 길이 × TEE_ARM
@@ -172,8 +178,10 @@ export function treeLampList(lamps, x, z, k, out, limit = 16, more) {
   return n;
 }
 
+// app-ext/street-glow.js replaces this so lamps come on with the real sunset.
+let lampNow = tod => TOD_GLOW[tod] || 0;
 export function stepTodGlow(uGlow, tod, dt) {
-  const t = TOD_GLOW[tod] || 0;
+  const t = lampNow(tod);
   uGlow.value += (t - uGlow.value) * (1 - Mexp(-1.5 * dt));
   if (Mabs(t - uGlow.value) < 1e-3) uGlow.value = t;
 }
@@ -215,7 +223,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   // T 자형(lamp.tee)은 쓰는 곳이 생길 때만 만든다. 재질은 공유, Draw Call +1.
   const TEE_MAX = 64; let tees = null, teeGeo = null;
-  const teeMesh = () => { if (!tees) { tees = new THREE.InstancedMesh(teeGeo = buildPoleGeometry(true), mat, TEE_MAX); tees.name = 'streetlights-tee'; tees.count = 0; tees.receiveShadow = tees.castShadow = true; scene.add(tees); } return tees; };
+  const teeMesh = () => { if (!tees) { tees = new THREE.InstancedMesh(teeGeo = buildPoleGeometry(true), mat, TEE_MAX); tees.name = 'streetlights-tee'; tees.count = 0; tees.receiveShadow = tees.castShadow = true; scene.add(tees); dressRoad(scene, tees, 'lampTee'); } return tees; };
   const poolMat = makePoolMat(uGlow, TM.led || [1, 0.82, 0.64], TM.lightPoolFrag);
   // lampVert sends the raised quad in camera coordinates (vP.x > 2).
   // vW.x then carries a fade under the LED from 68 to 240 m. The
@@ -223,9 +231,13 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // 등마다 바닥 빛 세기를 달리한다(lamp.dim): 평평한 웅덩이라 쓰이지 않는 인스턴스 행렬의 y 축 길이에 세기를 싣는다. 기본 1.
   poolMat.vertexShader = (TM.lampVert || poolMat.vertexShader).replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
   poolMat.uniforms.uTrace = tracePass;
-  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace;varying float vK;void main(){')
+  poolMat.uniforms.uPool = { value: 1 };
+  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace,uPool;varying float vK;void main(){')
     .replace('#include <tonemapping_fragment>', `
       gl_FragColor.rgb*=vK;
+      // The city light map (app-ext/street-glow.js) lights the ground
+      // and draws the lamp heads.
+      gl_FragColor.rgb*=uPool;
       if(uTrace>1.5 && vP.x<=2.){
         // This pool sits above the road and cannot read the opaque surface.
         // Limit the additive veil and filter its estimated aggregate by footprint.
@@ -245,7 +257,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   //   서울 이면도로는 전봇대에 보안등을 다는 경우가 많다(위치는 추정, 실측 아님). 전봇대 목록이 바뀔 때만 다시 쓴다.
   const AL_MAX = 900, { poolGeo: alGeo, pools: alPools } = makePoolMesh(AL_MAX, poolMat, 'alley-light-pools');
   alPools.frustumCulled = true; scene.add(alPools); warmHidden(pools); warmHidden(alPools);
-  let alItems = null;
+  let alItems = null, mapped = false;
   const near = [[], []];
   const alleyRebuild = items => {
     alItems = items; let n = 0;
@@ -261,7 +273,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     }
     alPools.count = n; alPools.instanceMatrix.needsUpdate = true; alPools.computeBoundingSphere();
   };
-  scene.add(poles, pools);
+  scene.add(poles, pools); dressRoad(scene, poles, 'lamp');
 
   // 작업 공간 둘을 번갈아 쓴다: 계산이 여러 프레임에 걸치는 동안 지금 세운 등(placedLamps, 같은 등 객체)을 건드리지 않게
   const matrix = new THREE.Matrix4(), scratches = [createStreetlightPlacementScratch(), createStreetlightPlacementScratch()];
@@ -329,7 +341,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
       lastCommit = commit; lastLit = zones?.litVersion; sinceRebuild = 0; radius = nextRadius; rebuild(p.x, p.z, typeof requestAnimationFrame === 'undefined' || bx === undefined);
     }
     stepTodGlow(uGlow, tod, dt);
-    { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16, near); } }
+    { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, mapped ? 0 : g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16, near); } }
     poles.visible = poles.count > 0;
     pools.visible = pools.count > 0 && uGlow.value > 0.01;
     const it = getPoles?.();
@@ -341,6 +353,9 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     poles, pools, update,
     get glow() { return uGlow.value; },
     get lamps() { return placedLamps; },
+    // Alley lights and shelter canopies: [{ hx, hz, y, h, dim }].
+    get lowLamps() { return near; }, set level(f) { lampNow = f; },
+    set mapped(on) { if (on !== mapped) { mapped = on; poolMat.uniforms.uPool.value = +!on; tlV = NaN; } },
     get version() { return version; },
     // Not a placement change: the version stays, only the lamp list is built again.
     shelterLamps(list) { near[1] = list; tlV = NaN; },

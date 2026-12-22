@@ -73,7 +73,7 @@ function drawRoadSignCell(ctx, i, ko, en, nums) {
   ctx.fillText(en, cx, oy + 96, w);
 }
 
-  return { stripSignBlade, pickRoadSignIdx, drawRoadSignCell, wheelAxes, cabin: cabinBox, street: streetSides };
+  return { stripSignBlade, pickRoadSignIdx, drawRoadSignCell, wheelAxes, wheelMat, cabin: cabinBox, street: streetSides };
 }
 
 // 차 메시의 바퀴 축 찾기(접지면 타이어 색, 축 위치 최대 5개, 반지름, 휠 정점 표시). 예전 src/traffic/index.js wheelMat 앞부분 그대로
@@ -125,12 +125,15 @@ function wheelAxes(g) {
       let b = bb.get(r); if (!b) bb.set(r, b = [9, -9, 99, -99]);
       b[0] = Mmin(b[0], y); b[1] = Mmax(b[1], y); b[2] = Mmin(b[2], z); b[3] = Mmax(b[3], z);
       if (Mabs(x - xO) > .04) b[4] = 1;
+      const d = Msqrt(Mmin(...A.map(a => (z - a) * (z - a))) + (y - uB[0]) * (y - uB[0]));
+      b[5] = Mmin(b[5] ?? 9, d); b[6] = Mmax(b[6] ?? 0, d);
     }
     const ok = new Set();
     for (const [r, b] of bb) if (!no.has(r)) {
       const center = Mabs((b[0] + b[1]) / 2 - uB[0]) < Rr * .2;
       const face = !b[4] && Mmax(uB[0] - b[0], b[1] - uB[0]) < Rr * .72;
-      if (A.some(z => center && Mabs((b[2] + b[3]) / 2 - z) < Rr * .2 || face && Mmax(z - b[2], b[3] - z) < Rr * .72)) ok.add(r);
+      // 입체 살은 허브에서 림까지 뻗고 안쪽으로 깊다. 캘리퍼는 허브에 닿지 않아 빠진다.
+      if (b[5] < Rr * .3 && b[6] < Rr * .8 || A.some(z => center && Mabs((b[2] + b[3]) / 2 - z) < Rr * .2 || face && Mmax(z - b[2], b[3] - z) < Rr * .72)) ok.add(r);
     }
     for (let v = 0; v < N; v++) if (par[v] >= 0 && ok.has(f(v))) C.setZ(v, -C.getZ(v) - 0.001);
     C.needsUpdate = true;
@@ -143,4 +146,23 @@ function wheelAxes(g) {
   // fixed 2 m cut left their head and tail lamps dark at night; 0 = the old 2 m (scripts/patches/small-lamps.mjs)
   let zM = 0; for (let i = 0; i < P.count; i++) zM = Mmax(zM, Mabs(P.getZ(i)));
   return { A, uB, wb, zM };
+}
+// 바퀴 굴림: 차종 정점에서 바퀴(바닥 근처 어두운 정점, 축마다 z로 묶음)를 찾아 축 z(최대 5개), 중심 높이, 반지름, 앞바퀴 중심 x를
+// 재질 uniform으로 두고, 셰이더가 aSig 소수부(바퀴 위상)만큼 바퀴 정점을 돌리고 휠에 바큇살 무늬를 그린다. 새 버퍼,텍스처 없음.
+function wheelMat(base, g, name, TM, lowSpec) {
+  const { A, uB, wb, zM } = wheelAxes(g), m = base.clone(), f = base.onBeforeCompile;
+  // 등을 가르는 앞뒤 거리: 이륜차(반길이 1 m 미만)는 전조등이 핸들에 있어 더 안쪽이다.
+  const uZ = zM < 2.3 ? zM - (zM < 1 ? 0.42 : 0.3) : 0;
+  // MeshStandardMaterial.copy resets defines. Preserve the GLB paint mask on detailed vehicle trim.
+  if (base.defines.TGLB) m.defines.TGLB = base.defines.TGLB;
+  m.onBeforeCompile = s => {
+    f(s);
+    const U = s.uniforms, none = () => [0, 0, 0, 0, 0, 0, 0, 0];
+    U.uA = { value: A }; U.uW = { value: uB }; U.uZ = { value: uZ }; U.uLens = { value: TM.roadLens?.[name] || none() };
+    if (g.busRows) U.uBusRows.value = g.busRows;
+    U.uCab = { value: cabinBox(g, name) || none().slice(2) };
+  };
+  // glazing shows the cabin, glazing and paint mirror the building fronts (traffic-ext/car-cabin.js, veh shader CAR_CABIN)
+  if (!lowSpec) m.defines.CAR_CABIN = 1;
+  return Object.assign(m, { uZ, wR: uB[1] || 0.33, wA: A, wB: wb });
 }

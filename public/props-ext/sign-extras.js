@@ -156,6 +156,18 @@ export function createTowerNames(deps, scene, heightAt) {
   // rubbish bags, cardboard and food bins at shop fronts between evening and the overnight collection (night-trash.js)
   let nt = null;
   import('./night-trash.js').then(m => { if (!dead) nt = m.createNightTrash(deps, scene); }, () => {});
+  // fallen leaves in tree pits and kerb gutters by the date (fallen-leaves.js)
+  let flv = null;
+  import('./fallen-leaves.js').then(m => { if (!dead) flv = m.createFallenLeaves(deps, scene); }, () => {});
+  // stuck-on bills, scraped paper and notices on streetlight posts (pole-stickers.js)
+  let pst = null;
+  import('./pole-stickers.js').then(m => { if (!dead) pst = m.createPoleStickers(deps, scene); }, () => {});
+  // no-smoking floor marks in front of subway exits (exit-nosmoke.js)
+  let ens = null;
+  import('./exit-nosmoke.js').then(m => { if (!dead) ens = m.createExitNoSmoke(deps, scene); }, () => {});
+  // standing menu boards, parcel boxes, drink crates and shared e-scooters in front of real shops (street-clutter.js)
+  let scl = null;
+  import('./street-clutter.js').then(m => { if (!dead) scl = m.createStreetClutter(deps, scene); }, () => {});
   // pad-mounted transformer and switch cabinets on pavements where lines run underground (ground-boxes.js)
   let gb = null;
   import('./ground-boxes.js').then(m => { if (!dead) gb = m.createGroundBoxes(deps, scene); }, () => {});
@@ -165,6 +177,15 @@ export function createTowerNames(deps, scene, heightAt) {
   // yellow gas risers and meters on villa walls, convex mirrors at alley mouths (alley-life.js)
   let al = null;
   import('./alley-life.js').then(m => { if (!dead) al = m.createAlleyLife(deps, scene); }, () => {});
+  // sharp building names with raised letters on the modelled Gangnam blocks (hero-signs.js)
+  let hs = null;
+  import('./hero-signs.js').then(m => { if (!dead) hs = m.createHeroSigns(scene, deps.THREE); }, () => {});
+  // lit tenant signs on upper floors (floor-signs.js)
+  let fls = null;
+  import('./floor-signs.js').then(m => { if (!dead) fls = m.createFloorSigns(deps, scene); }, () => {});
+  // recessed windows, shop window bars and tower mullions near the camera (wall-parts.js)
+  let fr = null;
+  import('./wall-parts.js').then(m => { if (!dead) fr = m.createWallParts(deps, scene); }, () => {});
   // school zone fences, signs and road markings (school-zone.js)
   let sz = null;
   import('./school-zone.js').then(m => { if (!dead) sz = m.createSchoolZone(deps, scene); }, () => {});
@@ -201,6 +222,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // winter LED strings on shopping street trees in the evening (tree-lights.js)
   let tlt = null;
   import('./tree-lights.js').then(m => { if (!dead) tlt = m.createTreeLights(deps, scene); }, () => {});
+  // detailed street trees near the viewer (street-trees.js)
+  let stt = null;
+  import('./street-trees.js').then(m => { if (!dead) stt = m.createStreetTrees(deps, scene); }, () => {});
   // Seoul Plaza winter skating rink on the lawn, in its season and opening hours (plaza-rink.js)
   let prk = null;
   import('./plaza-rink.js').then(m => { if (!dead) prk = m.createPlazaRink(deps, scene, heightAt); }, () => {});
@@ -220,7 +244,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

@@ -121,7 +121,7 @@ assert.match(boats, /NB = legs\.length \? 4 : 0, NC = cruiseLeg \? 1 : 0/, 'five
 assert.match(boats, /const SPEED = 8\.5,/, 'the shader reads speed as a multiple of 8.5 m/s');
 assert.ok(river.includes('float pace=sqrt(s2),U=8.5*pace;'));
 // The sixth slot is the sky suit when it skims the river: the terms of its spray (flight-fx.js), pressing hardest low down.
-assert.match(read('src/flight-fx.js'), /if \(on && skimY != null && Number\.isFinite\(skimY\) && sp > 12\) \{/);
+assert.match(read('public/app-ext/flight-fx.js'), /if \(on && skimY != null && Number\.isFinite\(skimY\) && sp > 12\) \{/);
 assert.match(boats, /const on = st\?\.mode === 'fly' && sp > 12 && up > -1 && up < 7 && g\.coverAt\?\.\(P\.x, P\.z\) === 3;/);
 assert.match(boats, /wakes\[22\] = on \? v\.x \/ SPEED : 0; wakes\[23\] = on \? v\.z \/ SPEED : 0;/);
 assert.match(boats, /skim\.value = on \? min\(1\.2, sp \/ 25\) \* min\(1, \(7 - up\) \/ 4\) : 0;/);

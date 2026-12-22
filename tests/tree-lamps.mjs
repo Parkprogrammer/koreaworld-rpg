@@ -27,7 +27,7 @@ for (const [src, key] of [[ShaderLib.standard.vertexShader, 'common'], [ShaderLi
 
 // 2. Crown cards and trunks take the patch; bare twig cards (drawn dark) get the bark estimate.
 assert.match(streamer, /export const treeLamps = \{ value: new Float32Array\(64\) \};/);
-assert.match(streamer, /const lampV = s => \{ s\.uniforms\.uLamp = treeLamps; s\.vertexShader = pFrag\(s\.vertexShader, SH\?\.misc\?\.lamp\?\.\[0\]\); s\.fragmentShader = pFrag\(s\.fragmentShader, SH\?\.misc\?\.lamp\?\.\[1\]\); \};/);
+assert.match(streamer, /const lampV = s => \{ s\.uniforms\.uLamp = treeLamps; s\.uniforms\.uTreeNear = treeNear; s\.vertexShader = pFrag\(s\.vertexShader, SH\?\.misc\?\.lamp\?\.\[0\]\); s\.fragmentShader = pFrag\(s\.fragmentShader, SH\?\.misc\?\.lamp\?\.\[1\]\); \};/);
 assert.match(streamer, /swayV\(s, i === 1\); lampV\(s\); \}\)\);/);
 assert.match(streamer, /hookM\(mats\.trunk, 'bark-grain', s => \{ [^\n]*SH\.misc\.barkV\); [^\n]*SH\.misc\.bark\); lampV\(s\); \}\); if \(szn\.k === 'bare'\) mats\.tree1\.defines\.LAMP_K = '2\.5';/);
 assert.ok(fHead.includes('#ifndef LAMP_K\n#define LAMP_K 1.\n#endif') && fBody.startsWith('reflectedLight.indirectDiffuse+=min(diffuseColor.rgb*LAMP_K,vec3(.9))*') && fBody.endsWith('*vLamp;'));
@@ -53,7 +53,7 @@ assert.ok(Math.sqrt(+reach[1]) >= 2 * TREE_LAMP_R + 30, 'radius ' + Math.sqrt(+r
 
 // 4. The list: nearest first, empty by day, fades before a slot is reused.
 assert.equal(LED_Y, +(traffic.poleParts.find(p => p[8] === 2)[6] - traffic.poleParts.find(p => p[8] === 2)[2] * .5).toFixed(2));
-assert.match(lights, /treeLampList\(placedLamps, p\.x, p\.z, g \* TREE_LAMP_K, treeLamps\.value, isLowSpec\(\) \? 8 : 16, near\);/);
+assert.match(lights, /treeLampList\(placedLamps, p\.x, p\.z, mapped \? 0 : g \* TREE_LAMP_K, treeLamps\.value, isLowSpec\(\) \? 8 : 16, near\);/);
 assert.match(lights, /placedLamps = \[\]; version\+\+; treeLamps\.value\.fill\(0\);/);
 // A dense road (more than 16 lamps within reach, the list decides the cutoff) and a sparse one (the radius decides).
 const row = (gap, sides) => { const r = []; for (let i = -30; i <= 30; i++) for (const side of sides) r.push({ x: i * gap + (side > 0 ? gap / 2 : 0), z: side * 9, hx: i * gap + (side > 0 ? gap / 2 : 0), hz: side * 6, y: 30 }); return r; };

@@ -49,7 +49,25 @@ for (const [id,{bytes,license}] of base) {
   if (id==='traffic/excav') {
     assert.ok(names.has('TrackFrame') && names.has('TrackPads'));
     assert.equal(Object.keys(joints).length,0);
-    assert.equal(removed,96);
+    assert.equal(removed,0);
+    // Both belts must be found whole, on the ground and mirrored, with the
+    // sprockets and rollers inside them. No rubber may remain on the body.
+    const bounds = name => {
+      const xyz = nodes.find(n => n.getName()===name).getMesh().listPrimitives()[0].getAttribute('POSITION').getArray();
+      return [-1,1].map(side => [0,1,2].flatMap(k => {
+        const values = xyz.filter((_,i) => i%3===k && Math.sign(xyz[i-k])===side);
+        return [Math.min(...values),Math.max(...values)];
+      }));
+    };
+    const pads = bounds('TrackPads'), frame = bounds('TrackFrame');
+    for (const [x0,x1,y0,y1,z0,z1] of pads) {
+      assert.ok(Math.min(Math.abs(x0),Math.abs(x1))>.5 && x1-x0>.3 && x1-x0<.4,'belt width');
+      assert.ok(Math.abs(y0)<.03 && y1>.5 && y1<.62,'belt on the ground');
+      assert.ok(z1-z0>2.1 && z1-z0<2.4 && Math.abs(z0+z1)<.02,'belt length');
+    }
+    assert.ok(Math.abs(pads[0][0]+pads[1][1])<.002 && Math.abs(pads[0][1]+pads[1][0])<.002,'mirrored belts');
+    for (const [i,f] of frame.entries()) for (const k of [0,2,4])
+      assert.ok(f[k]>=pads[i][k] && f[k+1]<=pads[i][k+1],'running gear inside the belt');
   } else assert.ok(Object.keys(joints).length>=2);
   let modelFaces = 0;
   for (const node of nodes) {
@@ -73,8 +91,7 @@ for (const [id,{bytes,license}] of base) {
   }
   if (id.startsWith('traffic/')) {
     trafficCount++;
-    if (id==='traffic/excav') assert.ok(modelFaces>retained+removed);
-    else assert.equal(modelFaces,retained);
+    assert.equal(modelFaces,retained);
     continue;
   }
   driverCount++;
@@ -89,11 +106,10 @@ for (const [id,{bytes,license}] of base) {
   assert.equal(count,g.attributes.position.count);
   const before = sha(g.attributes.position.array);
   const root = { children:[{material:{uniforms:{brake:{value:1}}}}],getObjectByName:() => mesh };
+  let distance = 0;
   const st = { mode:'drive', car:{ id:name,pos:{ x:0,y:0,z:0 },yaw:0 } };
   const game = { worldFrames:1,manifest:{origin:{lat:37,lon:127,kx:88000,kz:111000}},
-    fleet:{root},st,camera:{position:{x:0,y:1,z:0},quaternion:{x:0,y:0,z:0,w:1},fov:58,aspect:1.6} };
-  let distance = 0;
-  globalThis.__koopWheelRefs = references;
+    fleet:{root,get wheelSpin(){ return Math.atan2(Math.sin(distance/rig.radius),Math.cos(distance/rig.radius)); }},st,camera:{position:{x:0,y:1,z:0},quaternion:{x:0,y:0,z:0,w:1},fov:58,aspect:1.6} };
   try {
     for (const [travel,steer] of [[0,0],[.25,.3],[.4,-.23],[-1.6,.01],[0,0]]) {
       rig(travel,steer);
@@ -104,12 +120,12 @@ for (const [id,{bytes,license}] of base) {
       assert.equal(sample.steer,steer);
       const p = mesh.geometry.attributes.position;
       assert.ok(Math.abs(Math.hypot(p.getY(vertex)-y,p.getZ(vertex)-z)-(bike ? y : .96*y))<.002);
-      assert.ok(Math.cos(sample.spin-distance/y)>.99999,'sampled rotation '+id);
+      // The reported angle and an actual tread point in the mesh must agree.
+      assert.ok(Math.cos(sample.spin-Math.atan2(y-p.getY(vertex),p.getZ(vertex)-z))>.99999,'reported rotation '+id);
       motions++;
     }
     assert.equal(sha(g.attributes.position.array),before,'mutated cached vehicle');
   } finally {
-    delete globalThis.__koopWheelRefs;
     mesh.geometry.dispose();
   }
 }

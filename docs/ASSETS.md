@@ -86,6 +86,22 @@ Run `node scripts/textures/build-surface-scans.mjs` to download and verify the t
 
 네 종류의 재질을 두 장에 묶어 사용합니다. 원본의 색상 편차와 미세한 음영, 표면 기울기와 거칠기를 함께 보존합니다. 낙엽 분포와 재질 배치는 추정한 모습입니다. 반사 프로브가 닿지 않는 곳에서는 종로 건물 자료로 만든 반사 이미지를 사용합니다.
 
+### Worn roads and pavements / 낡은 도로와 보도
+
+`road_age.webp` is one linear 1024 px map that ages asphalt, lane paint, kerbs and pavements near the viewer. It also marks the granite of forecourts and squares. Every device uses it (112 KB download). The desktop High, Ultra and Cinematic lighting pass reads it a few more times for detail close to the camera. Add `?roadage=0` to the address to turn it off. All three photographs are [Poly Haven CC0](https://polyhaven.com/license). Run `node scripts/textures/build-road-age.mjs` to verify the source hashes and rebuild the map, and `node scripts/patches/road-age.mjs --write` to install the shader. Where repairs, cracks, stains and each kind of paving fall is an estimate, not a survey.
+
+| Source | Contributors | Channel |
+| --- | --- | --- |
+| [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) | Rob Tuytel | Red, a road seen from above |
+| [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | Green, open cracks |
+| [Road Damaged](https://polyhaven.com/a/road_damaged) | Dimitrios Savva | Blue, ravelled and filled spots |
+
+The words 버스전용 on Seoul's central bus lanes are drawn in the road shader and placed by `public/structs/bus-words.js`. The city does not publish their layout, so the letter shapes, order and spacing of about 60 m are estimates.
+
+가까운 아스팔트, 차선, 경계석, 보도블록의 낡은 모습에 쓰는 선형 텍스처입니다. 건물 앞 마당과 광장의 화강석 판석에도 함께 씁니다. 모든 기기에서 쓰며 크기는 112 KB입니다. 데스크톱의 높음 이상 화질은 가까운 곳의 잔무늬를 위해 몇 번 더 읽습니다. 주소에 `?roadage=0`을 붙이면 꺼집니다. 보수 자국, 균열, 얼룩의 자리와 동네별 보도블록 종류는 실측이 아니라 추정입니다.
+
+서울 중앙버스차로의 "버스전용" 글자는 도로 셰이더가 그리고 `public/structs/bus-words.js`가 자리를 정합니다. 실제 배치는 공개 자료가 없어 글자 모양, 순서, 약 60 m 간격은 추정입니다.
+
 ### Measured daylight and local glazing / 도시 환경광과 창문 반사
 
 Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.com/license) maps with the street lighting pass. Run `node scripts/textures/build-city-light.mjs` to verify the source hashes and rebuild them. No external requests are made by the game for these sources.
@@ -104,6 +120,18 @@ Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.
 
 환경광은 런던에서 촬영된 HDRI를 사용합니다. 가까운 일반 건물의 창에는 게임 내 거리의 네 방향을 번갈아 렌더링해 반영합니다. 외벽 재료와 색은 건물 분류와 색상에 따라 추정했습니다. 각 건물의 실측 자료는 아닙니다.
 
+### Shade across the city / 먼 거리 그림자
+
+The detailed sun shadow covers about 210 m ahead at street level. A second 2048 px map, 1.5 km wide, continues the shade of buildings and landmarks beyond it (`public/app-ext/far-shadow.js`). It is drawn again only after the viewer, the sun or the loaded tiles move. Trees, people and vehicles are left out. `?far=0` turns it off for comparison. Clear noon light uses a warm sun and a nearly neutral fill in shade. These values were matched by eye and are not measurements.
+
+가까운 그림자는 걸을 때 앞쪽 약 210 m까지 그립니다. 그 너머 건물과 랜드마크의 그늘은 폭 1.5 km의 두 번째 그림자가 이어 줍니다. 위치, 해, 불러온 구역이 바뀔 때만 다시 그리며 나무, 사람, 차는 넣지 않습니다. 맑은 낮의 햇빛 색과 그늘 밝기는 눈으로 맞춘 추정값입니다.
+
+### Lamp light / 가로등과 가게 불빛
+
+Where shadows are on, street lamps, alley lights, bus shelters and ground floor shops add their light to one 1024 px map, 880 m wide, around the viewer (`public/app-ext/street-glow.js`). Roads, walls, people, cars and trees read it once, so the cost does not grow with the number of lamps. Lamps reach full output about 15 minutes after the real sunset. Strength, spread, colour and shop closing hours are estimates. Phones and low quality keep the flat light decals.
+
+그림자를 쓰는 화질에서는 가로등, 골목 보안등, 정류장, 1층 가게 불빛을 폭 880 m의 빛 지도 한 장에 모아 도로, 벽, 사람, 차, 나무를 함께 비춥니다. 가로등은 실제 해가 지고 약 15분 뒤에 완전히 켜집니다. 밝기, 퍼짐, 색, 가게가 닫는 시각은 추정입니다. 휴대폰과 저화질은 바닥에 그린 빛을 그대로 씁니다.
+
 ### Cinematic lighting / 시네마틱 조명
 
 Desktop High and Ultra gather indirect light at 50% and 55% of each output dimension. Cinematic with temporal filtering uses 56.25% and rotates the lighting samples between frames. The scene and final image keep the selected output size. The two RGBA16F history buffers use about 32 MiB at 1920 × 1080. Above 4,194,304 pixels or if either buffer is incomplete, the renderer skips temporal filtering and uses a denser single-frame gather. Camera cuts and projection changes discard history. Moving objects rely on depth and colour rejection, so fast motion can still leave trails.
@@ -115,6 +143,10 @@ Desktop High and Ultra gather indirect light at 50% and 55% of each output dimen
 Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.webp`. This original procedural 512 px tile covers 2 m. Green stores blade brightness and red and blue encode surface slopes. Run `node scripts/patches/vegetation.mjs --write` to apply the terrain and canopy shader changes. Leaf and twig patterns are generated in `folTex` at runtime.
 
 잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
+
+Within 60 m of the viewer, ginkgo and zelkova street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova.
+
+보는 사람에게서 60 m 안의 은행나무와 느티나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
 
 ### Exterior finishes / 건물 외벽
 
@@ -167,9 +199,13 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## Sound effects / 효과음
 
-The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+The files directly in `public/sfx/` come from ElevenLabs and have their own terms, described below. The files in `public/sfx/own/` (jet engine, touchdown, landing gear, trains, train horn, crossing bell, boats, tractor, air brake, wings) are KO-OP's own work: [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs) computes them from formulas without recordings or outside samples. They are CC-BY-SA-4.0. Engine speeds and pitches are estimates for each type of machine. Run `node scripts/sfx-synth.mjs` to rebuild them (needs FFmpeg). `public/sfx/street/` holds free-licence field recordings, see [Street sounds](#street-sounds--거리-소리).
 
-`public/sfx/`의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
+`public/sfx/` 바로 아래 파일은 ElevenLabs로 만든 것이고 아래의 별도 조건을 따릅니다. `public/sfx/own/`의 파일(제트 엔진, 바퀴 닿는 소리, 착륙 장치, 열차, 기적, 건널목 종, 배, 트랙터, 공기 브레이크, 날갯짓)은 녹음이나 외부 표본 없이 [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs)가 수식으로 만든 자체 에셋이며 CC-BY-SA-4.0입니다. 회전수와 음높이는 같은 급 기계의 추정값입니다. `node scripts/sfx-synth.mjs`로 다시 만듭니다(FFmpeg 필요). `public/sfx/street/`는 공개 라이선스 현장 녹음입니다([거리 소리](#street-sounds--거리-소리)).
+
+The MP3 files directly in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+
+`public/sfx/` 바로 아래의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
 
 | Files / 파일 | Prompt / 생성 문장 |
 | --- | --- |
@@ -251,20 +287,51 @@ The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs 
 | `switch.mp3` | a wall light switch being flipped, single plastic click, indoors, quiet room, no voice |
 | `note.mp3` | a single soft kalimba note at middle C, clean pluck with a short ring, no other notes, no reverb |
 
-Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 2 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Sounds that other parts of the game used to synthesize (horn, shop and kiosk tones, the elevator, home, suit, flight boom, god powers, racing, the phone alarm, fireworks, puddles, the temple bell, the echo shout, laughter and the busker and karaoke notes, the last pitched from one kalimba note at 262 Hz) now play these recordings and fall back to their synthesis when sound effects are off or a file is missing. Sirens play for the nearest ambulance or fire engine on a call and police car in pursuit within 500 m. Passing traffic reuses `engine_car.mp3` (listed as `traffic_near` in the manifest) for the nearest moving car within 40 m.
+Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 2 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Sounds that other parts of the game used to synthesize (horn, shop and kiosk tones, the elevator, home, suit, flight boom, god powers, racing, the phone alarm, fireworks, puddles, the temple bell, the echo shout, laughter and the busker and karaoke notes, the last pitched from one kalimba note at 262 Hz) now play these recordings and fall back to their synthesis when sound effects are off or a file is missing. Sirens play for the nearest ambulance or fire engine on a call and police car in pursuit within 500 m. Passing traffic uses these engine loops together with the street sounds below.
 
-고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 2 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌은 500 m 안에서 출동 중인 구급차, 소방차와 쫓는 순찰차 가운데 가장 가까운 것 하나로 냅니다. 지나가는 차 소리는 40 m 안에서 가장 가까운 움직이는 차 하나에 `engine_car.mp3`를 다시 씁니다(manifest의 `traffic_near`).
+고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 2 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌은 500 m 안에서 출동 중인 구급차, 소방차와 쫓는 순찰차 가운데 가장 가까운 것 하나로 냅니다. 지나가는 차 소리는 이 엔진 고리와 아래 거리 소리를 함께 씁니다.
+
+## Street sounds / 거리 소리
+
+`public/sfx/street/` holds field recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/street/LICENSE.txt`). They were mixed to mono, cut, filtered, levelled and folded into loops with `scripts/sfx/build_street_sounds.py`, 692 KB in all, and each is requested only when it is first needed with the Sound effects setting on.
+
+`public/sfx/street/`는 Freesound에 CC0 또는 CC BY로 공개되고 [FSD50K 데이터셋](https://zenodo.org/records/4060432)이 다시 배포하는 현장 녹음입니다. 파일마다 원본의 라이선스를 그대로 따릅니다(`public/sfx/street/LICENSE.txt`에도 적음). `scripts/sfx/build_street_sounds.py`로 모노로 섞고 자르고 거르고 크기를 고르게 한 뒤 고리로 이었습니다. 모두 692 KB이고 효과음 설정이 켜져 있을 때 처음 필요한 순간에만 받습니다.
+
+| File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
+| --- | --- | --- | --- | --- |
+| `tyres.mp3` | [BMW 530D E60 Exterior Passby Medium Speed 2](https://freesound.org/s/425504/) | Soundholder | CC BY 3.0 | dry road tyres / 마른 길 타이어 |
+| `tyres_wet.mp3` | [BMW F12 640D Gran Coupe exterior wet asphalt passby 120kmph](https://freesound.org/s/425505/) | Soundholder | CC BY 3.0 | wet road tyres / 젖은 길 타이어 |
+| `avenue.mp3` | [0101 Footsteps_with_traffic](https://freesound.org/s/147924/) | bmoreno | CC BY 3.0 | busy Seoul pavement / 서울 큰길 보도 |
+| `roar.mp3` | [Highway_in_the_distance](https://freesound.org/s/337635/) | ivolipa | CC0 | distant roads / 먼 도로 |
+| `crowd.mp3` | [Paris Pedestrians](https://freesound.org/s/263523/) | Alcappuccino | CC0 | murmur of people / 사람들 웅성임 |
+| `sparrows.mp3` | [birds_early_morning_5](https://freesound.org/s/194515/) | Zabuhailo | CC BY 3.0 | small birds / 작은 새들 |
+| `birds_1..3.mp3` | [0067 Birds](https://freesound.org/s/146704/) | bmoreno | CC BY 3.0 | bird calls, recorded in Seoul / 새 지저귐, 서울 녹음 |
+| `magpie_1..2.mp3` | [CommonMagpie](https://freesound.org/s/231907/) | insdali | CC BY 3.0 | magpie / 까치 |
+| `cicada.mp3` | [Cicada solo close](https://freesound.org/s/58498/) | Satoration | CC BY 3.0 | summer cicadas / 매미 |
+| `crickets.mp3` | [Animals - Crickets (Loop)](https://freesound.org/s/195617/) | xDimebagx | CC BY 3.0 | autumn crickets / 귀뚜라미 |
+| `shore.mp3` | [Water Waves](https://freesound.org/s/364694/) | alegemaate | CC0 | river and sea shore / 강과 바다 물가 |
+| `stream.mp3` | [Bubble, murmur of small stream in Sweden, Spring (01)](https://freesound.org/s/394304/) | dankri2 | CC0 | small streams / 개울 |
+| `horn.mp3` | [0029 Horn](https://freesound.org/s/145577/) | bmoreno | CC BY 3.0 | second car horn, recorded in Seoul / 두 번째 경적, 서울 녹음 |
+
+Crossing signals sound at the official positions of Seoul's acoustic pedestrian signals (`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), Seoul Metropolitan Government, file of 2026-05-28; 16,847 of its 21,451 rows have a position, the rest are left out, and points are rounded to 4 m). The tone is synthesized in `public/sfx/street-core.js` from the published description of the Korean signal: a cricket-like tone on an 800 to 900 Hz base, 1 s on and 0.5 s off through the green and flashing green, after a three-note start chime ([study of a standard sound](https://koreascience.kr/article/JAKO201121641925129.page)). The trill rate, timbre and chime pitches are estimates and the spoken guidance is left out. All Seoul units are push-button, and no count of presses was found, so the share of greens that sound (35% by day, 15% in the early morning and evening, none from 22:00 to 07:00) is an estimate. Other cities have no signal sound yet.
+
+Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover, so a waterfall has no sound of its own.
+
+횡단보도 소리는 서울시 음향신호기의 공식 위치에서 납니다(`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), 서울특별시, 2026-05-28 파일. 21,451행 가운데 위치가 있는 16,847행만 쓰고 4 m 단위로 반올림). 소리는 국내 신호기 설명대로 `public/sfx/street-core.js`에서 합성합니다. 시작음 세 음 뒤에 800 ~ 900 Hz 바탕의 귀뚜라미 같은 소리가 녹색과 녹색 점멸 동안 1초 울리고 0.5초 쉽니다([표준음 연구](https://koreascience.kr/article/JAKO201121641925129.page)). 떨림 빠르기, 음색, 시작음 높이는 추정이고 음성 안내는 넣지 않았습니다. 서울 신호기는 모두 버튼식인데 누르는 횟수 자료를 찾지 못해, 울리는 비율(낮 35%, 이른 아침과 저녁 15%, 22시 ~ 7시 없음)은 추정입니다. 다른 도시에는 아직 신호음이 없습니다.
+
+차는 한 번에 여섯 대(터치 기기는 네 대)까지 들립니다. 타이어와 엔진 크기, 시각별 먼 도로 소음, 새와 곤충의 철, 가게 문이 열리는 빈도는 추정입니다. 강과 개울 소리는 지표 피복의 물에서 얻으므로 폭포는 따로 소리가 없습니다.
 
 ## Characters
 
 - Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.
+- Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
 ## Third-party CC0 models
 
 | File | Source | License | Changes |
 |---|---|---|---|
-| `public/models/wall-ac-unit-polyhaven.glb` (outdoor AC units on villa walls, `src/wall-units.js`) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
+| `public/models/wall-ac-unit-polyhaven.glb` (earlier outdoor AC unit, kept with its record, no longer loaded by the game) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
 
 ## 3D models made for this project (CC-BY-SA-4.0)
 
@@ -280,6 +347,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Satellite model and rocket map marker in the space scene | `public/space/space.js` (built in code) | | One generic box and solar panel shape for every satellite, not modeled on a specific spacecraft; sizes are enlarged for viewing |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
+| Playgrounds, school yards and clock towers, parking, public toilets, sports courts, fountains, gas stations | `public/models/{apt-playground,school-*,parking-lot,public-toilet,gas-canopy-*,pitch-*,plaza-fountain-*}.glb` with `-hi` and `-far` versions | Original, `scripts/gen-facility-props.mjs` | Generic shapes, sizes and colours are estimates |
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
@@ -436,12 +504,12 @@ The sky and reflections use the same shader. The photograph is a visual referenc
 7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
 정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
 
-The three Samseong views in project figure 4 are in-game renders. The east lobby
+The three Samseong views in project figure 7 are in-game renders. The east lobby
 uses a street-level camera at 37.511523, 127.061191. Parnas and the skyline share
 a viewpoint at 37.508266, 127.063947 with horizontal bearings of 305.62 and
 338.9 degrees. Evening lighting and traffic represent a simulation.
 
-프로젝트 소개 그림 4의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
+프로젝트 소개 그림 7의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
 동경 127.061191도의 보행자 시점입니다. 파르나스와 영동대로 원경은 북위 37.508266도,
 동경 127.063947도에서 각각 방위각 305.62도와 338.9도로 바라봤습니다.
 야간 조명과 교통은 게임 시뮬레이션입니다.
@@ -462,7 +530,8 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 |---|---|
 | gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
 | gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
-| gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| [gen-shop-alley-props.mjs](../scripts/gen-shop-alley-props.mjs) | `wall-ac-unit`, `seoul-convenience-front`, `building-glass-canopy`, `commercial-awning`, `villa-stair-entry`, `hanok-gate`, `apt-gate`, `alley-bags-2`, `-3`, `-2m`, `-3m`, `clothes-bin` and `recycling-bins`, each as `.glb`, `-hi.glb` and `-far.glb`. Generic Korean street fittings drawn from public photos, sizes estimated. 일반, 디테일, 멀리 세 버전이며 치수는 추정입니다. |
+| [gen-parked-scooter.mjs](../scripts/gen-parked-scooter.mjs) | `parked-scooter.glb`, `-hi.glb`, `-far.glb`, taken from the delivery scooter drawing in `scripts/lib/fleet-bake/scooter.js`. 거리를 달리는 배달 스쿠터와 같은 그림입니다. |
 | [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, [`seoul-square.glb`](seoul-square.md) |
 | [station_severance.py](../scripts/blender/station_severance.py) | `yonsei-severance.glb`. [Curtain wall / 유리 정면](https://commons.wikimedia.org/?curid=39965498) and [entrance / 입구](https://commons.wikimedia.org/?curid=39965492), Wei-Te Wong (2015). [Side view / 측면](https://commons.wikimedia.org/?curid=163397577), Sean Young (2024). [Footprint / 외곽선](https://www.openstreetmap.org/way/443520736). The curve, canopy dimensions, rear and window lights are estimates. 모서리 곡률, 차양 치수, 뒷면과 창빛은 추정입니다. |
 | [Seoullo 7017 and the west roof garden / 서울로와 서쪽 옥상정원](seoullo.md) | `seoullo-7017.glb`, `mallidong-plaza.glb`. [Blender source / 제작 파일](../scripts/blender/gen_hero_seoullo7017.py). Two halves of the same elevated walk. 고가 산책로의 동쪽과 서쪽을 나눠 그립니다. |
