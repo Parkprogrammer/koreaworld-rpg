@@ -22,6 +22,7 @@
 // The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
 
 import { crossingPace } from './crosswalk.js';
+import { uploadInstances, uploadTransforms } from './instance-uploads.js';
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
 const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
 // Most steps change heading by only a few degrees. Wrap only turns across ±π.
@@ -1162,7 +1163,6 @@ export function createAmbientCrowd(o) {
     U = { m, n: 0, cl: [] };
   }
   const byte = v => min(255, max(0, round(v)));
-  const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0, spentT = 0, capN = N, tcap = TN >> 1, wv = 16, lastW = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
@@ -1333,13 +1333,15 @@ export function createAmbientCrowd(o) {
       const m = M.m; m.count = M.k; m.visible = M.k > 0;
       if (!m.visible) continue;
       // upload only the drawn instances (bufferSubData of k items, not the whole capacity of every archetype each frame)
-      up(m.instanceMatrix, M.k); up(M.an, M.k); up(M.am, M.k);
-      if (M.la) up(M.la, M.k); if (m.instanceColor) up(m.instanceColor, M.k);
+      uploadTransforms(m, M.k);
+      uploadInstances(M.an, M.k);
+      uploadInstances(M.am, M.k);
+      if (M.la) uploadInstances(M.la, M.k);
       // the grip column only while someone holds one (and one more frame to clear it)
-      if (M.gw > 0) { up(M.fa, max(M.k, M.gk || 0)); M.gw--; }
+      if (M.gw > 0) { uploadInstances(M.fa, max(M.k, M.gk || 0)); M.gw--; }
       M.gk = M.k;
     }
-    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
+    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) uploadTransforms(m, U.n); }
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
     // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
     capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, AMB.lowN) : capN;
