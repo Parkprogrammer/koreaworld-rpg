@@ -156,6 +156,8 @@ export function portPatched(node, shader, material, each = false) {
     const defines = definesFor(material, builder), { geometry, object } = builder;
     // One node for the patch and for the transform. A second one would bind the same buffer again.
     const instance = object.isInstancedMesh && !object.isSkinnedMesh && !object.morphTexture ? TSL.referenceAttribute('instanceMatrix', 'mat4') : null;
+    // Three places an instance that has its own shape or bones itself, but the patch may still read where it stands.
+    let own = null;
     // Three's WebGL2 fallback declares small integers as int but feeds them as float, and then draws nothing.
     if (builder.renderer.backend.isWebGLBackend) {
       const typeOf = builder.getTypeFromAttribute;
@@ -170,7 +172,7 @@ export function portPatched(node, shader, material, each = false) {
       if (VERTEX_ONLY[n]) return { t: VERTEX_ONLY[n], n: n.startsWith('uv') ? uv(+n[2] || 0) : attribute(n, VERTEX_ONLY[n]) };
       if (n === 'color') return { t: color, n: geometry.attributes.color && material.vertexColors ? attribute('color', color) : TSL[color](1) };
       if (n === 'instanceColor') return { t: 'vec3', n: vec3(TSL.referenceAttribute('instanceColor', 'vec3')) };
-      if (n === 'instanceMatrix') return { t: 'mat4', n: instance };
+      if (n === 'instanceMatrix') return { t: 'mat4', n: instance || (own ||= object.isInstancedMesh ? TSL.referenceAttribute('instanceMatrix', 'mat4') : TSL.mat4(1)) };
       if (n === 'batchingMatrix' && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
       if (loose && n === 'gl_DrawID') return { t: 'int', n: TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex) };
       if (loose && n === 'getIndirectIndex()') return { t: 'float', n: entry(object._indirectTexture, args[0].n) };

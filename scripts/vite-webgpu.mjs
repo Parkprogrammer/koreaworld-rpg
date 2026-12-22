@@ -33,7 +33,7 @@ const EDITS = {
     ["if (!shell || !bvFn ||", "if (!bvFn ||"]],
 };
 
-const THREE_EDITS = [
+export const THREE_EDITS = [
   // WebGLRenderer ignores morph targets on a mesh without influences. The node renderer throws.
   ['if ( morphTargetsCount === 0 ) return;', 'if ( morphTargetsCount === 0 || ! mesh.morphTargetInfluences && ! mesh.morphTexture ) return;'],
   ['1 - object.morphTargetInfluences.reduce(', '1 - ( object.morphTargetInfluences || [] ).reduce('],
