@@ -8,12 +8,12 @@ Write down three things before modelling: the **features that identify the subje
 
 The budget depends on **how common** and **how large** the subject is.
 
-| Class | Examples | Standard version | Detailed version |
-| --- | --- | ---: | ---: |
-| Common and small | People, animals, cars, motorcycles, bicycles | about 5,000 | up to 10,000 |
-| Common and large | Trucks, buses | about 10,000 | up to 20,000 |
-| Rare and small | Tractors, parachutes | about 10,000 | up to 20,000 |
-| Rare and large | Planes, helicopters, trains, boats | about 20,000 | up to 40,000 |
+| Class | Examples | Standard version | Detailed version | Far version |
+| --- | --- | ---: | ---: | ---: |
+| Common and small | People, animals, cars, motorcycles, bicycles | about 5,000 | up to 10,000 | up to 1,500 |
+| Common and large | Trucks, buses | about 10,000 | up to 20,000 | up to 3,000 |
+| Rare and small | Tractors, parachutes | about 10,000 | up to 20,000 | up to 3,000 |
+| Rare and large | Planes, helicopters, trains, boats | about 20,000 | up to 40,000 | up to 6,000 |
 
 A subject is common if several often share one street view. It is small if it is no larger than a car. When in doubt, choose the class with the smaller budget.
 
@@ -63,19 +63,20 @@ A subject is common if several often share one street view. It is small if it is
 - Capture neighboring versions side by side at the switch distance. If the difference shows, fix the lighter one or move the switch further away.
 - **If a lighter version looks the same up close, the heavier one is wasting triangles.** Reduce it, or spend them on visible detail.
 
-**Proposal**　Keep the far version at or below 30% of the standard one. The boats already meet this ratio. Download the detailed version only when it is needed, so low-quality devices transfer no more data.
+**Proposal**　Download the detailed version only when it is needed, so low-quality devices transfer no more data.
 
 ## 4. Build within the budget
 
 **Baseline**
 
 - Follow the budget table at the top. Count one car of a train, and one whole vehicle, person or animal for everything else. Include moving parts and glass, and a person's clothes, hair and belongings. Leave riders out of the vehicle and count them under their own budget.
+- The far budget is 30% of the standard budget.
 - The budget is not a target to fill. Reduce further when no difference is visible. If a model is clearly over, say in the PR what the triangles are for.
 - Build to the budget from the start. Making tens of thousands of triangles and then cutting them means refining the same shape twice.
 - Remove **hidden undersides and interiors, small triangles on flat surfaces, then roundness on small parts**, in that order. Features such as doors, windows and paint go last.
 - For models that appear in groups, such as people and cars, also measure the total and the draw calls in a busy scene.
 
-These are the triangle counts of models on `main`. They have two versions today, and **none has a detailed version yet**. People and animals, cars, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
+These are the triangle counts of models on `main`. They have two versions today, and **none has a detailed version yet**. The airliner's far version is over budget and needs further reduction. People and animals, cars, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
 
 | Model | Standard | Far | Switch |
 | --- | ---: | ---: | ---: |
