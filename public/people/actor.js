@@ -88,7 +88,7 @@ export function createActors({ THREE, people, bank, lookFrom }) {
         head(person.bones, c?.hdY || 0); opts.pose?.(person, { dt, move, citizen: c, clip, phase });
         talk = ease(talk, line ? 1 : 0, dt * 8); person.face.set({ talk, ...(move === 'wave' ? { smile: .6 } : null) });
         gazeX = ease(gazeX, Math.max(-.35, Math.min(.35, c?.eyeYaw || 0)), dt * 8); gazeY = ease(gazeY, c?.chatGaze?.eye || 0, dt * 8); person.face.look(gazeX, gazeY);
-        person.settle();
+        person.settle(dt);
       },
       dispose() { if (gone) return; gone = true; person.dispose(); obj.removeFromParent(); },
     };

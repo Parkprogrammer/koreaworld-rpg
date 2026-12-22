@@ -1,5 +1,6 @@
 // Builds realistic people from the shared packs (scripts/people): citizens and the player's own avatar alike.
 // Nothing loads this module yet. It replaces today's characters once it can do everything they do.
+import { createSwing } from './swing.js';
 import { createStore } from './pack.js';
 import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
@@ -62,24 +63,32 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(p.a.joints), 4)); g.setAttribute('skinWeight', attr(p.a.weights, 4, true));
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer)))); add('cloth-' + p.name, g, cloths[i]);
     });
+    const sway = { value: [0, 0, 0, 0] }, swing = hair?.a.sway ? createSwing((look.seed || 0) % 97) : null;
     if (hair) {
       const g = new THREE.BufferGeometry(), d = hair.a.depth; let to = moved;
       if (hair.sex !== s) { to = moved.slice(); hair.a.swapAt.forEach((b, i) => { for (let c = 0; c < 3; c++) to[b * 3 + c] += hair.a.swap[i * 3 + c]; }); } // grown on the other body
-      g.setAttribute('position', attr(follow(hair, to), 3)); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); g.setAttribute('strand', attr(unpack(hair.a.tangent), 3)); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
+      g.setAttribute('position', attr(follow(hair, to), 3)); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); g.setAttribute('strand', attr(withSway(unpack(hair.a.tangent), hair.a.sway), 4)); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
       g.setAttribute('skinIndex', attr(new Uint16Array(hair.a.joints), 4)); g.setAttribute('skinWeight', attr(hair.a.weights, 4, true)); g.setIndex(attr(hair.a.lod0, 1));
-      add('hair', g, mats.hair({ map: strand, colour })); const fine = new THREE.BufferGeometry(); for (const k in g.attributes) fine.setAttribute(k, g.attributes[k]); fine.setIndex(attr(hair.a.soft || hair.a.lod0, 1)); // tips and single hairs only
-      add('hair-soft', fine, mats.hair({ map: strand, colour, soft: true }), { cast: false, order: 3 });
+      add('hair', g, mats.hair({ map: strand, colour, swing: sway })); const fine = new THREE.BufferGeometry(); for (const k in g.attributes) fine.setAttribute(k, g.attributes[k]); fine.setIndex(attr(hair.a.soft || hair.a.lod0, 1)); // tips and single hairs only
+      add('hair-soft', fine, mats.hair({ map: strand, colour, soft: true, swing: sway }), { cast: false, order: 3 });
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
     const person = { group, bones, skeleton, skirted: pieces.some(p => p.skirt), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
-    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); const under = ground?.make(person); if (under) disposables.push(under); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); under?.settle(); };
+    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); const under = ground?.make(person); if (under) disposables.push(under); 
+    // call after every change of the pose, with the seconds since the last one if hair should move
+    person.settle = dt => {
+      if (pieces.some(p => p.skirt)) hang(); under?.settle(); if (!swing || !dt) return;
+      bones.Head.updateWorldMatrix(true, false); const e = bones.Head.matrixWorld.elements, o = swing.step(dt, e[12], e[14], Math.atan2(e[8], e[10])), g = group.matrixWorld.elements, k = 1 / (g[0] * g[0] + g[2] * g[2] || 1); // back into the person's own axes
+      sway.value = [(o[0] * g[0] + o[2] * g[2]) * k, 0, (o[0] * g[8] + o[2] * g[10]) * k, o[3]];
+    };
     return person;
   }
   return { make, pack, texture, clock: mats.clock };
 }
 
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
+const withSway = (t, s) => { const n = t.length / 3, o = new Float32Array(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = t[i * 3]; o[i * 4 + 1] = t[i * 3 + 1]; o[i * 4 + 2] = t[i * 3 + 2]; o[i * 4 + 3] = s ? s[i] / 255 : 0; } return o; };
 function unpack(o) { // two bytes to a unit vector
   const n = o.length / 2, out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { let x = o[i * 2] / 127, y = o[i * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = x; x = (1 - Math.abs(y)) * (a < 0 ? -1 : 1); y = (1 - Math.abs(a)) * (y < 0 ? -1 : 1); } const l = 1 / (Math.hypot(x, y, z) || 1); out[i * 3] = x * l; out[i * 3 + 1] = y * l; out[i * 3 + 2] = z * l; }
