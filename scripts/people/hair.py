@@ -273,7 +273,7 @@ def grow(head, st, seed=1):
         v = np.where(f * L < L - tip, .5 * f * L / np.maximum(L - tip, 1e-6), 1 - .5 * (L - f * L) / np.maximum(tip, 1e-6))
         col = R.integers(*lay.get('cols', (0, 4)), N); flip = R.choice([-1, 1], N); deep = lay.get('depth', 1.) * (1 - R.random(N) ** 2 * lay.get('patchy', .3)); root = np.clip(np.maximum(f, f * L / lay.get('shade', .11)), 0, 1)
         arm = ((abs(pts[..., 0]) > .125) & (pts[..., 1] < head.eye - .13)).any(0)                      # nor over the arms
-        face = ((abs(pts[..., 0]) < lay.get('cheek', .058)) & (abs(pts[..., 1] - head.eye + .055) < .04) & (pts[..., 2] > head.c[2] + .03)).any(0) | ((abs(pts[..., 0]) < .049) & (abs(pts[..., 1] - head.eye) < .009) & (pts[..., 2] > head.c[2] + .03)).any(0)     # nor across the eyes
+        face = ((abs(pts[..., 0]) < lay.get('cheek', .058)) & (abs(pts[..., 1] - head.eye + .055) < .04) & (pts[..., 2] > head.c[2] + .03)).any(0) | ((abs(pts[..., 0]) < lay.get('cheek', .058) - .009) & (abs(pts[..., 1] - head.eye + .012) < .013) & (pts[..., 2] > head.c[2] + .03)).any(0)     # nor across the eyes
         throat = arm | face | ((pts[..., 1] < head.eye - .095) & (abs(pts[..., 0]) < .045 + .017 * smooth(head.eye - pts[..., 1], .11, .15)) & (pts[..., 2] > .02)).any(0)     # nothing hangs down the middle of the throat
         if lay['grow'] in ('rope', 'coil'): throat = np.zeros(N, bool)          # a tail is placed as a whole
         ends = np.array([-1, 1.])[None, None, :]
@@ -545,13 +545,13 @@ def styles():
         'long': long_hair(chest, part=.004, fill=.22, layers=((70, -.10), (90, -.18)), split=62, wave=(.013, .24, .4), waveFrom=(.10, .26), lock=20, gather=.4, turn=.03, swell=.2, turnFrom=.14, ragged=.05, taper=.5, tip=.12),
         'wave': long_hair(layered, part=-.018, fill=.22, layers=((70, -.10), (90, -.17)), split=62, front=.20, off=.015, n=1060, thin=.72, wave=(.018, .165, .42), waveFrom=(.07, .22), loose=.6, ragged=.04, gather=.4, lock=26, seg=14, turn=.03, turnFrom=.10, taper=.45),
         'bangs': long_hair(chest, part=.0, notch=.85, n=860, fill=.22, split=62, layers=((60, -.11), (80, -.19)), wave=(.010, .26, .4), waveFrom=(.12, .28), lock=20, gather=.35, turn=.03, swell=.2, turnFrom=.14, ragged=.045, taper=.5, tip=.12, more=[fringe(190, w=.0045, cols=(4, 8)), fringe(90, w=.004, cols=(6, 8), off=.0085), temple(170, -.10)]),
-        's-wave': long_hair(lambda az, el: collar(az, el) - .012, part=-.032, front=.12, n=1100, off=.019, wave=(.020, .170, .5), waveFrom=(.06, .17), loose=.3, lock=40, gather=.22, turn=-.028, swell=.22, turnFrom=.07, tip=.05, taper=.4, seg=15, reach=.42, part_ways=0, clear=.006, ragged=.007, face=0, frame=0, layers=((100, -.085),)),
+        's-wave': long_hair(lambda az, el: collar(az, el) - .012, part=-.032, front=.12, n=1100, off=.019, wave=(.020, .170, .5), waveFrom=(.06, .17), loose=.3, lock=40, gather=.22, turn=-.028, swell=.22, turnFrom=.07, tip=.05, taper=.4, seg=15, reach=.42, part_ways=0, clear=.006, ragged=.007, face=0, frame=0, cheek=.076, layers=((100, -.085),)),
         'mid': long_hair(shoulder, part=-.012, off=.014, turn=.018, turnFrom=.07, swell=.25, tip=.06, seg=12, reach=.40, part_ways=0, clear=.008, off_arm=1, ragged=.009, gather=.16, n=1000, layers=((60, -.10),)),
         'bob': long_hair(chin, part=.012, notch=.85, n=820, off=.013, more=[fringe(420), fringe(180, w=.004, cols=(5, 8), off=.0085), temple()], **curl_in),
         'bob-open': long_hair(jaw, part=-.022, front=.05, n=950, off=.014, **curl_in),
         'layered': lent('elvs_ashley_may_hair', long_hair(collar, part=-.004, n=900, off=.012, frame=0, notch=.7), n=1100, open=.044, more=[curtain(110, low=-.06, part=-.004)]),
         'layered-bob': lent('elvs_short_daisy_hair', long_hair(collar, part=.0, n=600, off=.010, frame=0), n=1300),
-        'layered-bangs': lent('elvs_katherine_hair', long_hair(shoulder, part=.0, n=1100, off=.013, frame=0, notch=.85, turn=.02, swell=.25, gather=.16, ragged=.010), more=[fringe(150, w=.004, cols=(5, 8), low=.024)]),
+        'layered-bangs': lent('elvs_katherine_hair', long_hair(shoulder, part=.0, n=1100, off=.013, frame=0, notch=.85, turn=.02, swell=.25, gather=.16, ragged=.010), more=[fringe(230, w=.0045, cols=(5, 8), low=.026)]),
         'pony': tied(high, tail(high, .30, up=(0, .5, 0))),
         'pony-bangs': tied(high, tail(high, .28, up=(0, .5, 0)) + [fringe(230, w=.0045, cols=(4, 8), back=62), fringe(90, w=.004, cols=(6, 8), off=.0085, back=62)], locks_=70),
         'pony-low': tied(low, tail(low, .27, r=.026, up=(0, -.3, 0))),

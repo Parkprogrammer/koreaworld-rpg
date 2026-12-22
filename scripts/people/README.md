@@ -23,7 +23,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | eleven kinds of shoes on one last |
-| `hair.py` | 39 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `hair.py` | 40 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
