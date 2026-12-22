@@ -59,8 +59,10 @@ export const openShare = hour => {
 
 // The sunset preset starts over an hour before the sun is down. Lamps glow dimly
 // until then and reach full output about 15 minutes after sunset. A sunset
-// chosen by hand at another hour keeps a fixed level.
-export function lampLevel(tod, hour, set) {
+// chosen by hand at another hour keeps a fixed level. In the morning they burn
+// until 20 minutes before sunrise and are off when the sun comes up.
+export function lampLevel(tod, hour, set, rise) {
+  if (tod === 'morning') return rise - hour < 1.3 ? Math.min(1, Math.max(0, (rise - hour) * 3)) : 0;
   if (tod !== 'sunset') return tod === 'night' ? 1 : 0;
   const late = hour - set;
   return Math.abs(late) < 1.3 ? .25 + .75 * Math.min(1, Math.max(0, late * 4 + .5) / 1.5) : .6;
@@ -68,8 +70,8 @@ export function lampLevel(tod, hour, set) {
 
 let times = null;
 const levelNow = tod => {
-  const game = globalThis.__game, at = tod === 'sunset' && game?.env?.sunAt;
-  return lampLevel(tod, game?.clockH?.(), at && times?.(at.lat, at.lon)?.set);
+  const game = globalThis.__game, at = (tod === 'sunset' || tod === 'morning') && game?.env?.sunAt, sun = at && times?.(at.lat, at.lon);
+  return lampLevel(tod, game?.clockH?.(), sun?.set, sun?.rise);
 };
 
 // Height of the light, reach in metres, strength, white (0 lamp, 1 shop).

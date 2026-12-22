@@ -225,7 +225,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
 
   // 비,눈이 오면 낮에도 전조등,미등을 켠다.
   // 낮에도 비, 눈, 안개(실황 날씨 코드 45, 48)면 전조등 켬 (도로교통법 제37조 1항 2호: 안개가 끼거나 비 또는 눈이 올 때)
-  const todN = (g = globalThis.__game) => Mmax(TOD_N[g?.env?.tod] ?? +(scene?.fog?.color?.r < 0.15), /rain|snow/.test(g?.weather?.mode) || g?.weather?.foggy ? 0.3 : 0), uNight = { value: todN() };
+  const todN = (g = globalThis.__game) => Mmax(TOD_N[g?.env?.tod] ?? +(scene?.fog?.color?.r < 0.15), g?.env?.dark || 0, /rain|snow/.test(g?.weather?.mode) || g?.weather?.foggy ? 0.3 : 0), uNight = { value: todN() };
   // 차 위 눈: 눈이 오거나 쌓여 있으면(weather.snow, 실황 snowCover 중 큰 값) 지붕, 보닛처럼 위를 보는 면을 하얗게(최대 75%, 추정: 달리는 차는
   // 덜 남지만 단순화). 세계 위쪽을 뷰 공간으로 돌려 법선과 비교, 셰이더 몇 줄이라 그리기 호출은 늘지 않음
   const vSnowOf = (W = globalThis.__game?.weather) => Mmin(1, Mmax(+W?.snow || 0, +W?.snowCover || 0)) * .75, uVSnow = { value: 0 };

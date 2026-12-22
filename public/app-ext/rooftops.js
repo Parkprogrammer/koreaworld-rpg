@@ -750,7 +750,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }
-      uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
+      uN.value = Math.max(tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0, globalThis.__game?.env?.dark || 0);
       // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');

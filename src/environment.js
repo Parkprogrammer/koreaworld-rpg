@@ -143,8 +143,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   const _fg = new THREE.Color();
   let lab;
-  // After sunset the light runs on into the night preset. Zero until the
-  // sun is down, one nearly 6 degrees below the horizon, when night begins.
+  // After sunset the light runs on into the night preset, before sunrise out of
+  // it. Zero while the sun is up, one nearly 6 degrees below the horizon.
   let late = 0;
   const lateAt = alt => THREE.MathUtils.smoothstep(-alt, 0, 5.8);
   const balanced = p => p.id === 'noon' && !(import.meta.env?.DEV && lab?.before);
@@ -156,16 +156,17 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 오늘 날짜와 플레이어 위치의 실제 해 방향 (src/sun-pos.js). 위치를 모르면 프리셋 값
     let ll = null; try { ll = here?.(); } catch { /* 아직 위치 없음 */ }
     // 밤에는 오늘 20:12의 달(src/sun-pos.js nightMoon): 떠 있으면 달빛이 그 방향에서, 밝기는 달의 밝은 비율 따라(그믐 0.4, 보름 1)
-    const gh0 = globalThis.__game?.clockH?.(), dr0 = driftRange(p0), rs = ll && (dr0 && gh0 >= 0 && !(p0.id === 'sunset' && gh0 > 12 && daySun(ll[0], ll[1], Date.now(), gh0, -90).alt < -9) ? daySun(ll[0], ll[1], Date.now(), gh0, dr0[0], dr0[1]) : presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi)), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
+    const gh0 = globalThis.__game?.clockH?.(), rs = ll && (realSun(p0, ll[0], ll[1], gh0) || presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi)), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
     const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta, alt: rs.alt } : mn ? { ...p0, ...skySun(mn), lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
     sunAt = { lat: ll?.[0], lon: ll?.[1], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
-    late = p.id === 'sunset' && rs ? lateAt(rs.alt) : 0;
+    late = lowSun(p) && rs ? lateAt(rs.alt) : 0;
     const dark = late && TOD_PRESETS.find(q => q.nightFactor === 1), toDark = k => p[k] = (p[k] || 0) + (dark[k] - (p[k] || 0)) * late;
     if (dark) ['nightFactor', 'wallGlow', 'glassGlow', 'shopGlow', 'fogNear', 'fogFar'].forEach(toDark);
+    p.dark = late;
     const eve = dark ? late : +(p.nightFactor === 1);
     sunDir.setFromSphericalCoords(1, d2r(p.phi), d2r(p.theta));
     su.sunPosition.value.copy(sunDir);
-    if (p.id === 'sunset') sunDir.setFromSphericalCoords(1, d2r(Math.min(88, p.phi)), d2r(p.theta));
+    if (lowSun(p)) sunDir.setFromSphericalCoords(1, d2r(Math.min(88, p.phi)), d2r(p.theta));
     if (p.lightPhi !== undefined) sunDir.setFromSphericalCoords(1, d2r(p.lightPhi), d2r(p.lightTheta ?? p.theta));
     esu.sunPosition.value.copy(su.sunPosition.value);
     // The 0.5 degree solar disc jumps between texels in the 128 px probe.
@@ -175,7 +176,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (su.cloudCoverage) esu.cloudCoverage.value = su.cloudCoverage.value = ({ noon: .32, sunset: .42, night: .25, morning: .3 })[p.id] ?? .4;
     for (const [k, v] of [['turbidity', p.turbidity], ['rayleigh', p.rayleigh], ['mieCoefficient', g[8] || p.mie], ['mieDirectionalG', p.mieG ?? defMieG]]) esu[k].value = su[k].value = v;
     skyglow.value = eve && eve * glowAt();
-    hAmt.value = g[9] || 0;
+    // Sunrise shares the warm horizon and blue vault of the evening.
+    hAmt.value = g[9] || (p.id === 'morning' ? G.sunset[9] : 0);
     envGroundMat.color.setHex(p.envGround);
     envNightDome.visible = eve > 0;
     envNightOp.value = eve * .88;
@@ -206,7 +208,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     } else if (p.id === 'sunset') hemi.intensity *= 1.38;
     sun.intensity *= 1 + .1 * dk; renderer.toneMappingExposure *= 1 + .15 * dk;
     // The sun itself is gone at the horizon, what follows is sky light.
-    if (p.id === 'sunset' && rs) sun.intensity *= THREE.MathUtils.smoothstep(rs.alt, -.8, 2);
+    if (p.id === 'morning' && rs) sun.color.lerp(_fg.setHex(G.sunset[0]), 1 - THREE.MathUtils.smoothstep(rs.alt, 1, 8));
+    if (lowSun(p) && rs) sun.intensity *= THREE.MathUtils.smoothstep(rs.alt, -.8, 2);
     if (dark) {
       const n = G.night, mix = (a, b) => a + (b - a) * late, tint = (c, hex) => c.lerp(_fg.setHex(hex), late);
       hemi.intensity = mix(hemi.intensity, n[4]); scene.environmentIntensity = mix(scene.environmentIntensity, n[5]);
@@ -246,7 +249,15 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
   let driftT = 0, dkNow = 0;
   // 게임 시각 따라 해를 옮기는 프리셋과 고도 묶음: 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지
-  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [-9, 90 - (p?.phi ?? 82)] })[p?.id];
+  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
+  const lowSun = p => p?.id === 'sunset' || p?.id === 'morning';
+  // Around its own sunrise or sunset the sun goes below the horizon too, down to
+  // where night takes over. The same preset picked at another hour keeps a sun.
+  function realSun(p, lat, lon, h) {
+    const R = driftRange(p); if (!R || !(h >= 0)) return null;
+    const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], R[1]);
+    return s && s.alt < -9 ? null : s;
+  }
   // The sky keeps the real sun below the horizon, so dusk fades and dawn grows.
   const skySun = m => ({ phi: 90 - Math.min(-4, Math.max(-18, m.sunAlt)), theta: 180 - m.sunAz });
   const skyAt = q => { sky.material.uniforms.sunPosition.value.setFromSphericalCoords(1, d2r(q.phi), d2r(q.theta)); envSky.material.uniforms.sunPosition.value.copy(sky.material.uniforms.sunPosition.value); };
@@ -262,13 +273,13 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); moon.set(m, 1 - ocv); }
       return;
     }
-    const DR = driftRange(TOD_PRESETS[todIndex]?.id === curP?.id ? TOD_PRESETS[todIndex] : null);
-    if (disposed || !DR || !sunAt?.real || curP.lightPhi !== undefined) return;
+    const dp = TOD_PRESETS[todIndex]?.id === curP?.id ? TOD_PRESETS[todIndex] : null;
+    if (disposed || !driftRange(dp) || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
-    const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh, DR[0], DR[1]); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    const s = realSun(dp, sunAt.lat, sunAt.lon, gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
-    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (curP.id === 'sunset' && (Math.abs(lateAt(s.alt) - late) > .08 || Math.abs(s.alt - .6) < 1.6 && Math.abs(s.alt - (curP.alt ?? 9)) > .5))) { applyTod(todIndex); return; }
+    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5)))) { applyTod(todIndex); return; }
     sunDir.setFromSphericalCoords(1, d2r(Math.min(88, s.phi)), d2r(s.theta)); skyAt(s);
   }
   let B = null, ocv = 0, envO = 0, dsv = 0, dsy = false, envD = 0;
@@ -446,6 +457,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       onToast?.('함께하기에서는 한국 시간과 같은 속도로 흘러요');
       return TOD_PRESETS[todIndex];
     },
+    get dark() { return late; },
     setOvercast, setAltitude, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
     get sunShade() { return shade; }, get sunAt() { return sunAt; },
     setDaylight(dome) {

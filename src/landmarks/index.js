@@ -1575,11 +1575,11 @@ export function createLandmarkManager({
   // (빌더 JS 모듈은 브라우저 모듈 캐시에 남으므로 재접근 시 네트워크 없이 즉시 재조립, 머티리얼은 공유라 해제하지 않음)
   // 해제 여유(e.ev, 기본 1500)
   let cutaway = false;
-  let lastTodId = 'noon';
+  let lastTodId = 'noon', dark = 0;
 
   function syncGlb(e) {
     if (!e.glbMats) return;
-    const k = glowAmount(e, lastTodId);
+    const k = glowAmount(e, lastTodId, dark);
     const gain = skylineGain(e.id, LM.skyline, farMat.emissive.r);
     for (const m of e.glbMats) {
       if (m._em) m.emissiveIntensity = m._em * k * gain;
@@ -1771,17 +1771,22 @@ export function createLandmarkManager({
 
   function setTod(preset) {
     if (!preset) return;
-    lastTodId = preset.id || 'noon';
-    nightGlowTint.value = lastTodId === 'night' ? 1 : 0;
-    if (LM.skyline) farMat.emissive.setScalar(lastTodId === 'sunset' ? .35 : nightGlowTint.value);
+    // Dusk and dawn run into the night: dark goes from 0 to 1 below the horizon.
+    lastTodId = preset.id || 'noon'; dark = preset.dark || 0;
+    const lit = (night, sunset, day = 0) => {
+      const v = lastTodId === 'night' ? night : lastTodId === 'sunset' ? sunset : day;
+      return v + (night - v) * dark;
+    };
+    nightGlowTint.value = lit(1, 0);
+    if (LM.skyline) farMat.emissive.setScalar(lit(1, .35));
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
-    mats.stone.emissiveIntensity = lastTodId === 'night' ? 0.14 : lastTodId === 'sunset' ? 0.04 : 0.0;
-    mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
-    mats.heritage.emissiveIntensity = lastTodId === 'night' ? 0.24 : lastTodId === 'sunset' ? 0.12 : 0.0;
-    assemblyWash.emissiveIntensity = lastTodId === 'night' ? .84 : lastTodId === 'sunset' ? .32 : 0;
-    bellPaint.emissiveIntensity = lastTodId === 'night' ? .66 : lastTodId === 'sunset' ? .38 : .18;
-    blueRoofMaterial.emissiveIntensity = lastTodId === 'night' ? 0.32 : lastTodId === 'sunset' ? 0.14 : 0;
-    mats.glow.emissiveIntensity = lastTodId === 'night' ? 1.85 : lastTodId === 'sunset' ? 1.15 : lastTodId === 'morning' ? 0.35 : 0.18;
+    mats.stone.emissiveIntensity = lit(.14, .04);
+    mats.metal.emissiveIntensity = lit(.09, .03);
+    mats.heritage.emissiveIntensity = lit(.24, .12);
+    assemblyWash.emissiveIntensity = lit(.84, .32);
+    bellPaint.emissiveIntensity = lit(.66, .38, .18);
+    blueRoofMaterial.emissiveIntensity = lit(.32, .14);
+    mats.glow.emissiveIntensity = lit(1.85, 1.15, lastTodId === 'morning' ? .35 : .18);
     for (const e of entries) syncGlb(e);
     showTrim();
   }

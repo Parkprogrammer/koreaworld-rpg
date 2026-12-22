@@ -25,7 +25,7 @@ if(uHa>.15 && vSunDirection.y<.12 && uOvc<1.) {
 // where that model and its cloud layer switch branch. Colours and the rate of
 // darkening are estimates from photographs, already adapted for the eye.
 export const twilight = minifyGLSL(`
-if(vSunDirection.y<.045 && (uHa>.15 || vSunDirection.y<0.)) {
+if(vSunDirection.y<.045) {
   float sy=vSunDirection.y, last=smoothstep(-.10,0.,sy);
   float dim=smoothstep(-.225,.01,sy);
   dim*=sqrt(dim);

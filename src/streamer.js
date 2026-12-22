@@ -789,8 +789,10 @@ let snT = 0;
 export const SKY_OVC = { noon: 1, morning: .8, sunset: .31, night: .21 };
 const _skyG = new THREE.Color();
 export const skyTint = (tod, o, out) => { out.setHex(SH.ui.tod[tod] ?? 0x7bb2e2); return o > 0 ? out.lerp(_skyG.setScalar(SKY_OVC[tod] ?? SKY_OVC.noon), cl01(o)) : out; };
-let skyTod, skyO = 0;
-const skySync = () => skyTint(skyTod, skyO, _px.uSkyTint.value);
+let skyTod, skyO = 0, skyDark = 0;
+const _skyN = new THREE.Color();
+// Around dusk and dawn the glass mirrors a sky on its way to the night.
+const skySync = () => { skyTint(skyTod, skyO, _px.uSkyTint.value); if (skyDark) _px.uSkyTint.value.lerp(skyTint('night', skyO, _skyN), skyDark); };
 export const setWeatherPbr = (w, s, rain = 0) => {
   _px.uRain.value = cl01(rain);
   _px.uWet.value = cl01(w);
@@ -2769,7 +2771,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (p?.nightFactor > .3) nightMap ??= loadPbr('textures/seoul-night.webp', false, 1).then(t => {
         if (t) { t.anisotropy = 1; _px.tSeoulNight.value = t; pbrTexs.push(t); zeroHitch?.initTexture?.(t); }
       });
-      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; skyTod = p?.id; skySync();
+      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; skyTod = p?.id; skyDark = p?.dark || 0; skySync();
       const u = lakeMat.uniforms;
       if (p?.phi != null && p?.theta != null) { const ph = p.phi * MPI / 180, th = p.theta * MPI / 180, sp = Ms(ph); u.uSunDir.value.set(sp * Ms(th), Mco(ph), sp * Mco(th)).normalize(); }
       if (p?.sunColor != null) u.uSunCol.value.setHex(p.sunColor);
