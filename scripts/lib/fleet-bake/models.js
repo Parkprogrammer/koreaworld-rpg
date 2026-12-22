@@ -8,6 +8,7 @@ import * as FleetRoadster from './roadster.js';
 import { passenger, intake, valance } from './passenger.js';
 import * as FleetDetails from './details.js';
 import * as FleetPoliceModel from './police-model.js';
+import { Car, build as buildCar, isCar } from './cars.js';
 const T = THREE;
 const zShuttle = u => 10 * ((u - 1) / 1022 - 0.5);
 const FleetShuttle = { gates: [[zShuttle(910), zShuttle(989)], [zShuttle(442), zShuttle(551)]], sill: 2.98 - (251 - 1) / 254 * (2.98 - 0.35), lintel: 2.98 - (39 - 1) / 254 * (2.98 - 0.35), share: () => {} };
@@ -34,6 +35,7 @@ const colorCache=new Map();
 function rgb(n){if(!colorCache.has(n))colorCache.set(n,new T.Color(n));return colorCache.get(n);}
 const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x7896a7,shininess:76,transparent:true,opacity:.73,depthWrite:false,side:T.DoubleSide});
 const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide});
+Car.surface=surface;Car.glass=laminatedGlass;
 const cache=new Map(),parkedCache=new Map(), localRigs=new WeakMap();
 // Positions can be rounded on emission. Keep colors in double precision until
 // each builder finishes tinting its panels and glass.
@@ -446,7 +448,6 @@ function shell(id,g,finish,spec){
   if(id==="sedan_mid"){box(s,0xf6df92,0,H+.072,-.04,.42,.135,.18);box(s,trim,0,H+.02,-.04,.46,.04,.21);}
   part(g,"body",s);return slots;
 }
-const koreanCars=new Set(["sedan_c","suv_c","sedan_l","suv_mid","kcar_box","sedan_mid","truck_1t"]);
 // Each fascia is drawn in its own orthographic front elevation, then formed around the
 // convex bumper. Thin lenses, radiator openings, intake vanes and the plated rims all
 // have separate depths. This preserves the identity at oblique angles with a single material.
@@ -973,22 +974,6 @@ function craneTruck(g){
   for(const z of [3.5,-1.8,-3.15])for(const side of [-1,1])wheel(s,side*.98,.52,z,.52,z>0?.36:.6,side,"truck");
   part(g,"body",s);return [];
 }
-function ambulance(g,spec){
-  const slots=shell("truck_1t",g,0xf4f5f6,specs.truck_1t);
-  const L=specs.truck_1t.length/2,W=specs.truck_1t.width/2,s=shape(),r=shape(),b=shape();
-  const front=.19*L,rear=-.985*L,z=(front+rear)/2,d=front-rear;
-  for(const side of [-1,1]){
-    box(s,0xd7262e,side*(W+.016),1.42,z,.02,.20,d*.98);                 // 빨간 띠
-    box(s,0x1f9d55,side*(W+.016),1.17,z,.02,.08,d*.98);                 // 초록 가는 띠
-    box(s,0xd7262e,side*(W+.02),1.95,z-.2,.02,.44,.13);box(s,0xd7262e,side*(W+.02),1.95,z-.2,.02,.13,.44); // 십자
-  }
-  box(s,0xd7262e,0,1.95,rear-.03,.44,.13,.02);box(s,0xd7262e,0,1.95,rear-.03,.13,.44,.02);
-  box(s,0x22262b,0,2.06,.62*L,1.25,.08,.32);                             // 지붕 경광등 받침
-  box(r,emRed,-.34,2.15,.62*L,.52,.12,.26);box(b,emBlue,.34,2.15,.62*L,.52,.12,.26);
-  for(const side of [-1,1]){box(side<0?r:b,side<0?emRed:emBlue,side*W*.9,2.6,front-.05,.16,.10,.10);box(side<0?b:r,side<0?emBlue:emRed,side*W*.9,2.6,rear+.05,.16,.10,.10);}
-  part(g,"ambulance-kit",s);part(g,"em-red",r);part(g,"em-blue",b);
-  return slots;
-}
 // finish "tr"(교통 전용): 경광등을 교통 셰이더 경광등 판별 색(0xcb1919, 칠하지 않는 부품)으로, 차체 빨강은 파랑 성분을 낮춰(0xc42008) 뒤쪽 차체가 미등으로 판별되지 않게
 function firetruck(g,spec,finish){
   const tr=finish==="tr",em=tr?0xcb1919:emRed;
@@ -1044,7 +1029,9 @@ function template(id,finish){
   const key=id+":"+(id===policeID?"default":finish??"default");let root=cache.get(key);if(root)return root;
   root=new T.Group();root.name=id;root.userData.fleetId=id;
   let slots;
-  if(id==="shuttle"&&finish==="coach")slots=coach(root);
+  const car=isCar(id,finish); // 승용차와 긴급차(cars.js)는 법선과 음영을 스스로 갖는다
+  if(car)slots=buildCar(id,root,spec,finish,{shape,tri,quad,beam,box,part,seatList,specs});
+  else if(id==="shuttle"&&finish==="coach")slots=coach(root);
   else if(id==="shuttle")slots=shuttle(root,spec,finish);
   else if(id==="scooter_125")slots=scooter(root,finish,{shape,part,tri,quad});
   else if(finish==="dump")slots=siteDump(root);
@@ -1053,13 +1040,10 @@ function template(id,finish){
   else if(finish==="mixer")slots=mixerTruck(root);
   else if(finish==="tow")slots=towTruck(root);
   else if(finish==="crane")slots=craneTruck(root);
-  else if(id==="ambulance")slots=ambulance(root,spec);
   else if(id==="firetruck")slots=firetruck(root,spec,finish);
-  else if(id===policeID)slots=FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
-  else if(koreanCars.has(id))slots=shell(id,root,finish,spec);
-  else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
+  else slots=shell(id,root,finish,spec);
   root.userData.seats=slots;
-  if(id!=="shuttle"&&id!=="pickup_ev")paintNormals(root);
+  if(!car&&id!=="shuttle"&&id!=="pickup_ev")paintNormals(root);
   if(root.userData.thin)thin(root);
   root.traverse(o=>{if(o.isMesh)o.userData.sharedGeo=true;});
   cache.set(key,root);return root;

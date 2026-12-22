@@ -76,10 +76,11 @@ A subject is common if several often share one street view. It is small if it is
 - Remove **hidden undersides and interiors, small triangles on flat surfaces, then roundness on small parts**, in that order. Features such as doors, windows and paint go last.
 - For models that appear in groups, such as people and cars, also measure the total and the draw calls in a busy scene.
 
-These are the triangle counts of models on `main`. They have two versions today, and **none has a detailed version yet**. The airliner's far version is over budget and needs further reduction. People and animals, cars, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
+These are the triangle counts of models on `main`. The 10 street cars and emergency vehicles have all three versions, and their detailed versions use 9,877 to 11,490 triangles. Cars the player drives still use only the detailed version. The others have two versions and **no detailed version yet**. The airliner's far version is over budget and needs further reduction. People and animals, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
 
 | Model | Standard | Far | Switch |
 | --- | ---: | ---: | ---: |
+| Street cars and emergency vehicles | 4,741 to 4,998 | 1,472 to 1,499 | 60 m |
 | Light plane | 7,170 | 3,497 | 60 m |
 | Helicopter | 10,359 | 5,102 | 60 m |
 | A321neo class airliner | 17,116 | 7,925 | 160 m |

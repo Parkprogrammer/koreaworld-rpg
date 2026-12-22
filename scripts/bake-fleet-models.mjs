@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { setFleetSpecs, FLEET_ORDER } from '../src/fleet/specs.js';
 import { setFleetDetails } from './lib/fleet-bake/details.js';
+import { farGeometry, stdGeometry } from './lib/fleet-bake/lighten.js';
 
 const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const fleetDetails = JSON.parse(fs.readFileSync('scripts/lib/fleet-bake/fleet-details.json', 'utf8'));
@@ -176,7 +177,7 @@ function packNode(o, packer) {
 const fleetPacker = createPacker();
 const fleetModels = {};
 for (const id of FLEET_ORDER) {
-  if (id === 'plane_4s' || id === 'heli') continue;
+  if (id === 'plane_4s' || id === 'heli' || id === 'airliner') continue; // 하늘 기체는 scripts/bake-aircraft-models.mjs가 굽는다
   const root = FM.create(id);
   fleetModels[id] = packNode(root, fleetPacker);
 }
@@ -233,6 +234,22 @@ for (const [id, finish] of trafficSpecs) {
 }
 // 이륜차의 일반(~std)과 멀리(~far) 버전은 줄여서 만들지 않고 같은 도면을 거칠게 다시 그린다(scooter.js level).
 for (const finish of ['dlv~std', 'dlv~far', 'cub~std', 'cub~far', 'rider~far']) trafficModels['scooter_125:' + finish] = trafficPacker.addGeo(FM.parkedGeometry('scooter_125', finish));
+// 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
+// 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게, 먼 형상은 그 30%로 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
+const LARGE = /^(truck_1t|shuttle|firetruck)$/;
+for (const [id, finish] of trafficSpecs) {
+  const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
+  const most = LARGE.test(id) ? 10000 : 5000;
+  if (!(key + '~std' in trafficModels) && n(near) > most) {
+    const std = stdGeometry(near, most);
+    trafficModels[key + '~std'] = trafficPacker.addGeo(std);
+    console.log(`  ${key}: ${n(near)} -> ${n(std)} triangles as standard`);
+  }
+  if (key + '~far' in trafficModels || n(near) < 4000) continue; // 이미 가벼운 차는 한 형상만 쓴다
+  const far = farGeometry(near, most * .3);
+  trafficModels[key + '~far'] = trafficPacker.addGeo(far);
+  console.log(`  ${key}: ${n(near)} -> ${n(far)} triangles when far`);
+}
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';
 fs.writeFileSync(trafficOut, trafficBin);
