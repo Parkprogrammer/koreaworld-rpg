@@ -36,7 +36,53 @@ export function labelAt(u, v, count) {
 }
 
 // Every name plate of one block: centre, right and outward directions, width and height in metres.
-export function plates(mesh, labels, THREE) {
+export const plates = (mesh, labels, THREE) => quads(mesh, (u, v) => labels[labelAt(u, v, labels.length)], THREE);
+
+// Painted rooms behind upper windows sit in the lower left half of the atlas.
+const rooms = (mesh, THREE) => quads(mesh, (u, v) => u < .5 && v > .625 && 'room', THREE).filter(q => q.w > 2.4 && q.w < 18 && q.h > 1.2 && q.h < 5);
+
+// Rooms that the model left as one bare sheet of glass, without a bar across it.
+export function bareWindows(mesh, frames, THREE) {
+  const list = rooms(mesh, THREE);
+  if (!frames || !list.length) return list;
+  const p = frames.geometry.attributes.position, v = new THREE.Vector3(), cells = new Map(), key = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
+  for (const q of list) {
+    for (const a of [-.5, 0, .5]) {
+      const x = q.c.x + q.right.x * q.w * a, z = q.c.z + q.right.z * q.w * a;
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
+        const k = key(x + i * 4, z + j * 4);
+        if (!cells.has(k)) cells.set(k, new Set());
+        cells.get(k).add(q);
+      }
+    }
+  }
+  // An upright covers most of the height of the glass. Awnings and sills only touch an edge.
+  const m = frames.matrixWorld, ix = frames.geometry.index, n = ix ? ix.count : p.count;
+  for (let i = 0; i < n; i += 3) {
+    let x = 0, z = 0, low = Infinity, high = -Infinity;
+    for (let k = i; k < i + 3; k++) {
+      v.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m);
+      x += v.x / 3; z += v.z / 3; low = Math.min(low, v.y); high = Math.max(high, v.y);
+    }
+    for (const q of cells.get(key(x, z)) || []) {
+      if (Math.min(high, q.c.y + q.h / 2) - Math.max(low, q.c.y - q.h / 2) < q.h * .6) continue;
+      const a = x - q.c.x, b = z - q.c.z;
+      if (Math.abs(a * q.right.x + b * q.right.z) < q.w / 2 - .2 && Math.abs(a * q.out.x + b * q.out.z) < .4) q.barred = true;
+    }
+  }
+  return list.filter(q => !q.barred);
+}
+
+// Upright and level bars of one bare window: offsets from its centre, half sizes, in metres.
+export function bars(q) {
+  const out = [], B = .035, n = Math.max(2, Math.round(q.w / 1.7));
+  for (let i = 0; i <= n; i++) out.push([(i / n - .5) * (q.w - B * 2), 0, B, q.h / 2]);
+  for (const y of [-1, 1]) out.push([0, y * (q.h / 2 - B), q.w / 2, B]);
+  if (q.h > 1.9) out.push([0, q.h / 2 - .55, q.w / 2, .025]);
+  return out;
+}
+
+function quads(mesh, pick, THREE) {
   const g = mesh.geometry, p = g.attributes.position, t = g.attributes.uv, ix = g.index, map = mesh.material.map, out = [];
   if (!ix || !t || !map) return out;
   map.updateMatrix?.();
@@ -46,8 +92,8 @@ export function plates(mesh, labels, THREE) {
     if (v.length !== 4) continue;
     i += 3;
     const uv = v.map(uvOf), mean = a => uv.reduce((s, q) => s + q[a], 0) / 4;
-    const id = labelAt(mean(0), mean(1), labels.length);
-    if (id < 0) continue;
+    const text = pick(mean(0), mean(1));
+    if (!text) continue;
     const P = v.map(k => new THREE.Vector3().fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld));
     const c = P.reduce((s, q) => s.add(q), new THREE.Vector3()).multiplyScalar(.25);
     // Reading direction from the texture: from the two smaller u to the two larger ones.
@@ -57,7 +103,10 @@ export function plates(mesh, labels, THREE) {
     const w = right.length(), ys = P.map(q => q.y), h = Math.max(...ys) - Math.min(...ys);
     if (w < .5 || h < .2) continue;
     right.divideScalar(w);
-    out.push({ c, right, out: new THREE.Vector3(-right.z, 0, right.x), w, h, text: labels[id] });
+    // Some rooms are painted mirrored, so the side they face comes from the triangle itself.
+    const [A, B, C] = [0, 1, 2].map(k => P[v.indexOf(ix.getX(i - 3 + k))]), n = B.clone().sub(A).cross(C.clone().sub(A));
+    if (n.x * -right.z + n.z * right.x < 0) right.negate();
+    out.push({ c, right, out: new THREE.Vector3(-right.z, 0, right.x), w, h, text });
   }
   return out;
 }
@@ -118,7 +167,10 @@ export function createHeroSigns(scene, THREE) {
     const out = [];
     for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) {
       const labels = LABELS[near.name.replace('lm-near-', '')];
-      if (labels && near.visible) near.traverse(o => { if (o.isMesh && o.material?.name === 'Recessed lights') out.push([o, labels]); });
+      if (!labels || !near.visible) continue;
+      const parts = {};
+      near.traverse(o => { if (o.isMesh && o.material?.name) parts[o.material.name] ||= o; });
+      if (parts['Recessed lights']) out.push([parts['Recessed lights'], labels, parts['Sky glazing'], parts['Window frames']]);
     }
     return out;
   };
@@ -145,16 +197,13 @@ export function createHeroSigns(scene, THREE) {
     });
   }
 
-  function draw(list) {
+  function draw(list, open) {
     const texts = [...new Set(list.map(s => s.text))].slice(0, COLS * ROWS), widths = write(texts);
-    const pos = [], nor = [], cell = [], spot = [], rt = [], index = [], origin = list[0].c;
-    for (const s of list) {
-      const i = texts.indexOf(s.text);
-      if (i < 0) continue;
-      // Show a part of the cell with the shape of the plate, so letters keep their proportions.
-      const full = CELL_H * s.w / s.h, across = Math.min(CELL_W, Math.max(widths[i], full)), high = CELL_H * Math.min(1, across / full);
-      const u = ((i % COLS + .5) * CELL_W - across / 2) / W, v = ((Math.floor(i / COLS) + .5) * CELL_H - high / 2) / H;
-      const left = s.right.clone().negate(), up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0), B = BOX;
+    const pos = [], nor = [], cell = [], spot = [], rt = [], index = [], origin = (list[0] || open[0]).c;
+    // Flat sided box on the wall: centre, half width and height, depth. Only signs carry a face with letters.
+    const up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
+    const box = (s, x, y, hw, hh, B, face) => {
+      const left = s.right.clone().negate();
       for (const [n, corners] of [
         [s.out, [[-1, -1, B], [1, -1, B], [1, 1, B], [-1, 1, B]]],
         [s.right, [[1, -1, B], [1, -1, 0], [1, 1, 0], [1, 1, B]]],
@@ -162,14 +211,23 @@ export function createHeroSigns(scene, THREE) {
         [up, [[-1, 1, B], [1, 1, B], [1, 1, 0], [-1, 1, 0]]],
         [down, [[-1, -1, 0], [1, -1, 0], [1, -1, B], [-1, -1, B]]],
       ]) {
-        const o = pos.length / 3;
+        const o = pos.length / 3, [u, v, across, high] = n === s.out && face || [0, 0, 0, 0];
         for (const [a, b, d] of corners) {
-          const q = s.c.clone().sub(origin).addScaledVector(s.right, a * s.w / 2).addScaledVector(up, b * s.h / 2).addScaledVector(s.out, d);
+          const q = s.c.clone().sub(origin).addScaledVector(s.right, x + a * hw).addScaledVector(up, y + b * hh).addScaledVector(s.out, d);
           pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); rt.push(s.right.x, 0, s.right.z);
-          cell.push(u, v, n === s.out ? across / W : 0, high / H); spot.push(a * s.w / 2, b * s.h / 2, s.w, s.h);
+          cell.push(u, v, across, high); spot.push(a * hw, b * hh, hw * 2, hh * 2);
         }
         index.push(o, o + 1, o + 2, o, o + 2, o + 3);
       }
+    };
+    for (const q of open) for (const [x, y, hw, hh] of bars(q)) box(q, x, y, hw, hh, .08);
+    for (const s of list) {
+      const i = texts.indexOf(s.text);
+      if (i < 0) continue;
+      // Show a part of the cell with the shape of the plate, so letters keep their proportions.
+      const full = CELL_H * s.w / s.h, across = Math.min(CELL_W, Math.max(widths[i], full)), high = CELL_H * Math.min(1, across / full);
+      const u = ((i % COLS + .5) * CELL_W - across / 2) / W, v = ((Math.floor(i / COLS) + .5) * CELL_H - high / 2) / H;
+      box(s, 0, 0, s.w / 2, s.h / 2, BOX, [u, v, across / W, high / H]);
     }
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3));
@@ -195,7 +253,9 @@ export function createHeroSigns(scene, THREE) {
     key = next;
     clear();
     const list = near.flatMap(([o, labels]) => plates(o, labels, THREE));
-    if (list.length) draw(list);
+    const open = near.flatMap(([, , glass, frames]) => glass ? bareWindows(glass, frames, THREE) : []);
+    globalThis.__heroSigns = { signs: list.length, windows: open.length };
+    if (list.length || open.length) draw(list, open);
   };
   const timer = setInterval(tick, 1000);
   return { tick, dispose() { dead = true; clearInterval(timer); clear(); texture?.dispose(); material.dispose(); } };

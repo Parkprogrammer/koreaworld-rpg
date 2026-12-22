@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { LABELS, labelAt, plates } from '../public/props-ext/hero-signs.js';
+import { LABELS, bareWindows, bars, labelAt, plates } from '../public/props-ext/hero-signs.js';
 import { measurePanes, prepareLandmarkMaterial } from '../src/surface-highlights.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -48,6 +48,28 @@ strip.updateMatrixWorld(true);
 measurePanes(strip);
 assert.ok(strip.geometry.attributes.aPane.array.every(v => v === 0), 'shared corners stay unmeasured');
 
+// Wide upper windows: bare rooms get bars on the street side, also when the room is painted mirrored.
+const roomAt = (x, mirrored) => {
+  const u = mirrored ? [.374, .126] : [.126, .374];
+  const m = new THREE.Mesh(quad([[x, 4, 0], [x + 4.5, 4, 0], [x + 4.5, 5.6, 0], [x, 5.6, 0]], [u[0], .874, u[1], .874, u[1], .751, u[0], .751]));
+  m.material.map = new THREE.Texture();
+  m.updateMatrixWorld(true);
+  return m;
+};
+const upright = (x, y0, y1) => {
+  const m = new THREE.Mesh(quad([[x, y0, .1], [x + .07, y0, .1], [x + .07, y1, .1], [x, y1, .1]], U));
+  m.updateMatrixWorld(true);
+  return m;
+};
+for (const mirrored of [false, true]) {
+  const [q] = bareWindows(roomAt(0, mirrored), null, THREE);
+  assert.ok(q.out.z > .999, 'bars stand on the street side');
+  assert.ok(bars(q).every(([x, y, w, h]) => Math.abs(x) + w <= q.w / 2 + 1e-6 && Math.abs(y) + h <= q.h / 2 + 1e-6), 'bars stay on the glass');
+}
+assert.equal(bareWindows(roomAt(0), upright(2, 0, 12), THREE).length, 0, 'an upright past several floors counts');
+assert.equal(bareWindows(roomAt(0), upright(2, 3.6, 4.05), THREE).length, 1, 'an awning at the lower edge does not');
+assert.equal(bareWindows(roomAt(0), upright(6, 0, 12), THREE).length, 1, 'nor does the next window');
+
 const compiled = name => {
   const m = new THREE.MeshStandardMaterial({ name, map: new THREE.Texture() });
   prepareLandmarkMaterial(m, undefined, undefined, name === 'Sky glazing' ? m.map : null, 'gangnam-pagoda');
@@ -59,4 +81,4 @@ const glass = compiled('Sky glazing');
 assert.match(glass.vertexShader, /vPane = aPane;/);
 assert.ok(glass.fragmentShader.indexOf('float solid = 0.') < glass.fragmentShader.indexOf('(1.-solid)'));
 assert.match(compiled('Masonry').fragmentShader, /vec2 ease=/);
-console.log(`[PASS] ${Object.values(LABELS).flat().length} building names, sign directions, pane measurements and shader joins`);
+console.log(`[PASS] ${Object.values(LABELS).flat().length} building names, sign directions, pane measurements, window bars and shader joins`);
