@@ -24,10 +24,10 @@ export function createCarjack(g) {
   // ---- 문구 ----
   const T = {
     take: '빼앗기', takeCop: '순찰차 빼앗기', takeParked: '세워 둔 차 훔치기', alarm: '🚨 도난 경보가 울립니다', parkedTheft: '주차 차량 도난', jacked: '🚗 차량 탈취! ({n}대째)', bail: '🤸 달리는 차에서 뛰어내렸습니다',
-    fpOn: '👁 1인칭 시점 (C 키로 되돌리기)', fpAir: '👁 1인칭 시점 (V 키로 되돌리기)', fpOff: '🎥 3인칭 시점', hit: '😵 차에 치였습니다!', cash: '💰 글러브박스에서 {w}원을 찾았습니다',
+    fpOn: '👁 1인칭 시점 (C 키로 되돌리기)', fpOff: '🎥 3인칭 시점', hit: '😵 차에 치였습니다!', cash: '💰 글러브박스에서 {w}원을 찾았습니다',
     radioOff: '📻 라디오 끔', theft: '차량 탈취', copTheft: '순찰차 탈취', witness: '목격자 신고', punch: '👊 퍽! 운전자가 반격했습니다', bang: '✊ 쾅쾅! 운전자가 창문을 두드립니다',
     helpT: '차량 탈취, 시점',
-    help: [['가까운 차 빼앗기 (세워 둔 차 포함), 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['항공기 시점 바꾸기 (차고는 Shift+V)', 'V'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
+    help: [['가까운 차 빼앗기 (세워 둔 차 포함), 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
   };
   const FLEE = ['으악! 내 차!', '경찰 불러요!!', '할부도 안 끝났는데!', '보험 처리 되나...', '거기 서!', '오늘 세차했단 말이야!', '블랙박스 다 찍혔어!'];
   const ANGRY = ['너 거기 안 서?!', '내 차 내놔!', '내려! 당장 내려!', '번호판 외웠어!'];
@@ -1040,7 +1040,7 @@ export function createCarjack(g) {
   function setFp(on) {
     if(st.airView)return st.airView.next();
     if (st.mode === 'fly' || jack) return;
-    fp = on; toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : st.mode === 'drive' && fl()?.isAircraft ? T.fpAir : T.fpOn);
+    fp = on; toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : T.fpOn);
     if (!fp) restoreFp();
   }
   function restoreFp() {
@@ -1552,7 +1552,7 @@ export function createCarjack(g) {
   // ---- 키 ----
   addEventListener('keydown', e => {
     if (e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
-    if (e.code === 'KeyC' && !st.airView && st.mode !== 'fly' && !(st.mode === 'drive' && fl()?.isAircraft)) setFp(!fp);
+    if (e.code === 'KeyC' && !st.airView && st.mode !== 'fly') setFp(!fp);
     else if (e.code === 'KeyR' && st.mode === 'drive' && !C.raceMode) radioOn(station + 1);
     else if (e.code === 'KeyP' && st.mode === 'drive') { if (e.shiftKey) cycleNeon(); else repaint(); }
   });
