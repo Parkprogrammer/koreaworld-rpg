@@ -1623,6 +1623,31 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
     await walk([0,-9.51],[4.84,-9.51],[4.84,-7.476],[10.841,-7.476],[10.841,-9.635],[18.853,-9.635]);
     await walk([0,-2.647],[-24.061,-2.647],[-24.061,-14.84,5.037],[-24.061,-16,5.037],[-7.611,-16,5.037]);
   }
+  if(p.key==='ship'){
+    const [far,near]=counts.get(p.key),deck=land.cruise.deck;
+    assert.ok(far<=1800 && near<=96000 && details.has(p.key),'Mujigae mesh budget');
+    const obj=await displayedDetail(p,{x,z});
+    assert.equal(obj.geometry.attributes.position.count,near);
+    const h=deck-p.y;
+    await crossSite(p,nearby,[[-33,12.79,h],[-33,11.12,h],[29,11.12,h],[29,12.79,h]]);
+    // A decorative strip can block a gangway even when the collider is clear.
+    obj.updateWorldMatrix(true,false);
+    const faceAt=(u,s,above)=>{
+      const [a,b]=world(p,u,s*12),[c,d]=world(p,u,0);
+      const ray=new THREE.Raycaster(new THREE.Vector3(a,deck+above,b),
+        new THREE.Vector3(c-a,0,d-b).normalize(),0,5);
+      return 12-ray.intersectObject(obj,false)[0]?.distance;
+    };
+    for(const u of [-33,29]){
+      const [a,b]=world(p,u,9.25);
+      assert.ok(nearby.push({x:a,z:b},.35,deck+.5),'Cabin wall');
+      for(const dx of [-.7,.7])assert.ok(Math.abs(faceAt(u+dx,1,1.36)-9.73)<.05,'Obstructed door');
+    }
+    for(const s of [-1,1]){
+      assert.ok(Math.abs(faceAt(5.75,s,2.84)-9.68)<.05,'Lower arcade');
+      assert.ok(Math.abs(faceAt(5.75,s,6.44)-9.24)<.05,'Upper arcade');
+    }
+  }
   if(p.walks)await checkPromenades(p,nearby,x,z,lanes);
   if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');
   await checkApproach(p,x,z,y,yaw,pitch);
