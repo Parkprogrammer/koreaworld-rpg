@@ -10,7 +10,7 @@ import { createWorldSounds } from './world-sounds.js';
 const TAU = .12, MASTER = .55, PASS = ['traffic_near', 'traffic_diesel', 'traffic_moto', 'traffic_ev'];
 // 다른 모듈이 자기 합성음 대신 부르는 짧은 표본: 켤 때 미리 받아 둔다(첫 소리부터 녹음으로)
 export const CUES = ['horn', 'kiosk_tap', 'card_pay', 'shop_chime', 'lift_ding', 'shop_door', 'home_door', 'shower', 'sizzle', 'suit_clink', 'sonic_boom', 'descend', 'ripple_chime',
-  'race_beep', 'race_go', 'race_cp', 'race_fanfare', 'phone_ring', 'firework', 'pond_splash', 'temple_bell', 'yaho', 'laugh_m', 'laugh_f', 'note', 'shutter', 'reward', 'subway_arrive', 'door_open', 'door_close', 'puddle', 'switch'];
+  'race_beep', 'race_go', 'race_cp', 'race_fanfare', 'phone_ring', 'firework', 'pond_splash', 'temple_bell', 'yaho', 'laugh_m', 'laugh_f', 'note', 'shutter', 'reward', 'subway_arrive', 'door_open', 'door_close', 'puddle', 'switch', 'wings'];
 
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
@@ -125,7 +125,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     beat.connect(m.gain); a.connect(m); b.connect(m); m.connect(out); a.start(); b.start(); beat.start();
     return { stop() { try { a.stop(); b.stop(); beat.stop(); } catch {} }, disconnect() { m.disconnect(); } };
   }
-  const world = createWorldSounds({ loop, quiet, ramp, setRate, shot, engine: synthEngine, hiss: synthRain, bell: synthBell, thud: (o, t) => synthCrash(o, t, false) }, G);
+  const world = createWorldSounds({ loop, quiet, ramp, setRate, shot, ready: n => { if (ensure()) sample(n); }, engine: synthEngine, hiss: synthRain, bell: synthBell, thud: (o, t) => synthCrash(o, t, false) }, G);
 
   let voice, warned=false;
   function announce(message) {
@@ -312,6 +312,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
         if ((a.sr || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
         // 버스와 대형 트럭이 막 섰을 때 공기 브레이크. 35 m 안
         const was = lastV.get(a) || 0, v1 = Math.abs(m[1]); lastV.set(a, v1);
+        if (d < 60 && v1 > .5 && passBy(a).air) sample('air_brake');
         if (d < 35 && was > .5 && v1 < .2 && passBy(a).air) shot('air_brake', distGain(d, 6, 35) * .35 * (indoor ? .2 : driving ? .5 : 1), (o, t) => synthStep(o, t, false));
         if (v1 < 1) continue;
         if (d < best && (d > 3 || !ride)) { best = d; near = { d, v: Math.abs(m[1]), pass: passBy(a) }; }

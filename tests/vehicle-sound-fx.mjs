@@ -35,8 +35,8 @@ assert.ok(jetMix(1).roar > jetMix(1).idle && jetMix(0).idle > jetMix(0).roar);
 
 // 2) 둘레 소리: 가까운 디젤 열차, 울리는 건널목, 떠나는 배
 {
-  const { g, scene, trains, crossings } = world(), M = createMovers(() => g), gains = {}, shots = [];
-  const h = { loop: n => ({ g: { gain: n } }), quiet: n => { gains[n] = 0; }, ramp: (p, v) => { gains[p] = v; }, setRate() {}, shot: (n, k) => { if (k > .002) shots.push(n); }, engine: () => () => {}, hiss() {}, bell() {}, thud() {} };
+  const { g, scene, trains, crossings } = world(), M = createMovers(() => g), gains = {}, shots = [], ready = new Set();
+  const h = { loop: n => ({ g: { gain: n } }), quiet: n => { gains[n] = 0; }, ramp: (p, v) => { gains[p] = v; }, setRate() {}, shot: (n, k) => { if (k > .002) shots.push(n); }, ready: n => ready.add(n), engine: () => () => {}, hiss() {}, bell() {}, thud() {} };
   const W = createWorldSounds(h, () => g, M), put = instanced(scene, 'hangang-boats', 1), P = g.st.pos;
   const r = { L: 4000, D: [0, 4000], pts: [[-2000, 10, 0], [2000, 10, 0]] }, t = { r, dir: 1, u: 1700, v: 28, vmax: 28, len: 137, dwell: 0, kind: 'mugunghwa', cars: [] };
   let now = 0, x = 20; put(0, x, 0, -10);
@@ -45,6 +45,7 @@ assert.ok(jetMix(1).roar > jetMix(1).idle && jetMix(0).idle > jetMix(0).roar);
   assert.equal(gains.jet_roar, 0);
   trains.push(t); crossings.list = [{ x: 0, z: 10, on: true }]; t.u = 1850;
   step(3); assert.ok(gains.train_electric > 0 && gains.train_diesel > 0 && gains.crossing_bell > .4); assert.equal(shots.filter(s => s === 'train_horn').length, 1); step(20); assert.equal(shots.filter(s => s === 'train_horn').length, 1, 'one horn per train');
+  assert.ok(ready.has('train_horn') && ready.has('boat_horn'), 'one-shot samples load before their first use');
   crossings.list[0].on = false; step(1); assert.equal(gains.crossing_bell, 0);
   for (let i = 0; i < 60; i++) { x += .25; step(1); } assert.ok(gains.boat_wash > .1); assert.equal(shots.filter(s => s === 'boat_horn').length, 1);
   const near = gains.train_electric; P.z = 200; step(1); assert.ok(gains.train_electric < near); P.z = 5000; step(1); for (const n of ['train_electric', 'train_diesel', 'boat_engine', 'boat_wash']) assert.equal(gains[n], 0, n + ' out of earshot');

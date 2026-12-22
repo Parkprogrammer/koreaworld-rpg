@@ -32,6 +32,10 @@ export function createWorldSounds(h, G, src = movers()) {
         // 탑승구에 선 비행기: 꼬리 보조 동력 장치의 낮은 울림
         const [g] = loudest(m.jets.map(([x, z]) => ({ x, z })), HEAR.jets, P, () => .16); play('jet_idle', g * env, h.engine(210), .62, .8);
       }
+      // 한 번 나는 소리는 울리기 전에 받아 둔다(처음부터 표본으로)
+      if (c && c.kind !== 'heli') { h.ready('touchdown'); if (c.kind === 'jet') h.ready('gear'); }
+      if (m.boats.length) h.ready('boat_horn');
+      if (m.trains.some(o => o.diesel)) h.ready('train_horn');
       if (c && c.kind !== 'heli') {
         if (c.landed && touch !== c.touch) h.shot('touchdown', c.kind === 'jet' ? min(.9, .45 + abs(c.speed) / 200) : .32, h.thud, c.kind === 'jet' ? 1 : 1.3);
         if (c.gearMove && c.kind === 'jet') h.shot('gear', .4, h.thud);
