@@ -529,6 +529,16 @@ function collisions(p,rects) {
   });
 }
 
+// Contact rings, steps and landable tiers belong to the original model
+// directory. They can be used without creating a scene or loading detail.
+export function landmarkContacts(p,spec,registerTread,r=p.angle*PI/180) {
+  const boxes=collisions({...p,r},spec.colliders);
+  for(const index of spec.treads || [])registerTread?.(boxes[index]);
+  for(const [index,rise] of spec.inclines || [])registerTread?.(boxes[index],rise);
+  for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+  return boxes;
+}
+
 // Distant buildings are drawn from the same measured footprints as the streamer's near meshes.
 // A 500 m block disappears from this draw as soon as its full chunk is committed.
 function distant(T,group,material,blocks) {
@@ -762,7 +772,7 @@ function turfWeather(geometry,start,end,altitude,season,lat,lon,reeds) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains, postWind }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains, postWind, scenery }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -775,10 +785,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    const boxes=collisions({...p,r},spec.colliders);
-    for(const index of spec.treads || [])registerTread?.(boxes[index]);
-    for(const [index,rise] of spec.inclines || [])registerTread?.(boxes[index],rise);
-    for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
+    const boxes=landmarkContacts(p,spec,registerTread,r);
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
@@ -788,6 +795,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
     .map(p=>buildingClock(T,group,p));
   const spray=fountains?.(T,group,sites[0]);
+  const effects=scenery?.(T,group,sites);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
@@ -872,6 +880,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         group.add(mesh);
       }
       spray?.(pos,light,objects[0]?.level,treeSeason);
+      effects?.(pos,undefined,treeSeason,light);
       skyline?.(pos,loaded);
     },
   };

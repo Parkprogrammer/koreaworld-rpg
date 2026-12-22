@@ -1,4 +1,4 @@
-import { tileFiles, retrySources } from './tile-files.js';
+import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish } from './sign-glyphs.js';
 import { installPbrTextures } from './pbr-textures.js';
@@ -37,9 +37,10 @@ import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
 import { createShellPool, planes } from './shell-pool.js';
 import { skylineView } from './skyline-view.js';
-import { loadWorkerData } from './worker-init-data.js';
+import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
+import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
@@ -1378,11 +1379,13 @@ export class ChunkCollider {
         for (const q of quadsOf(b)) if (pointInPoly(x, z, q.pts)) { best = top; this.lastRoof = q; break; }
       }
     }
-    // Only authored flat tiers are landable. Decorative landmark hitboxes
-    // can enclose spires, open courtyards or sloping roofs.
+    // Only authored roof surfaces are landable. Decorative landmark
+    // hitboxes can enclose spires or open courtyards.
     for (const b of this._bc(this.extra, q0, 0)) {
-      if (b.walkableRoof && b.top > best && b.top <= y + step && pointInPoly(x, z, b.pts)) {
-        best = b.top; this.lastRoof = b;
+      if (!b.walkableRoof || b.top <= best) continue;
+      const top = slopeTop(b, x, z);
+      if (top > best && top <= y + step && pointInPoly(x, z, b.pts)) {
+        best = top; this.lastRoof = b;
       }
     }
     return best;
@@ -1560,6 +1563,25 @@ export function createRoadQueries(loaded) {
   return { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround };
 }
 
+// Where each chunk and DEM job waits, for a test that finds one still in
+// flight. Chunk stages live on the job's own in-flight entry. DEM entries
+// are bare tokens, so their stages sit beside them and only for the live
+// token: drop() whenever the entry goes.
+export function jobStages(inFl, tInFl, now = () => performance.now()) {
+  const dems = new Map();
+  return {
+    chunk(k, tok, s) { const f = inFl.get(k); if (f?.tok === tok) { f.s = s; f.at = now(); } },
+    dem(k, tok, s) { if (tInFl.get(k) === tok) dems.set(k, [s, tok, now()]); },
+    drop: k => dems.delete(k),
+    get size() { return dems.size; },
+    list() {
+      const t = now(), sec = a => a == null ? null : +((t - a) / 1e3).toFixed(1);
+      return [...[...inFl].map(([k, f]) => ({ k, lod: f.lod, imm: !!f.imm, stage: f.s || 'queued', sec: sec(f.at) })),
+        ...[...tInFl].map(([k, tok]) => { const d = dems.get(k), live = d?.[1] === tok; return { k, dem: 1, stage: live ? d[0] : 'queued', sec: live ? sec(d[2]) : null }; })];
+    },
+  };
+}
+
 export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
@@ -1610,9 +1632,22 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     streetLight(s);
   });
   // 잎 덩어리는 바람에 휘고 흔들린다 (tree-wind.js, uWind는 2초마다 실황 바람에서)
-  const swayV = (s, bl) => { Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow }); s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]); s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]); s.uniforms.uSnowL = SG_U.uSnowL; snowLineTrees(s); }; // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
+  // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
+  // Three passes the renderer as the second argument to a direct material hook.
+  const swayV = (s, broadleaf) => {
+    const bl = broadleaf === true;
+    Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow });
+    s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]);
+    s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]);
+    s.uniforms.uSnowL = SG_U.uSnowL;
+    snowLineTrees(s);
+  };
   SWAY_U.uChShare.value = CHERRY_SHARE;
   const lampV = s => { s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, SH?.misc?.lamp?.[0]); s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.lamp?.[1]); };
+  // Walkers and vehicles take the same lamps, weighed by the surface normal.
+  // A shader table cached from before this patch leaves them as they were. An avatar is also drawn
+  // in the studio, away from any street: there (street) the light only counts in the tone-mapped view.
+  const lampBody = (s, street) => { const v = SH?.misc?.lampBody; if (!v) return; s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, v[0]); s.fragmentShader = pFrag(s.fragmentShader, street ? v[1].map(([k, c], i) => [k, i ? `#ifdef TONE_MAPPING\n${c}\n#endif` : c]) : v[1]); };
   [mats.tree0, mats.tree1].forEach((m, i) => hookM(m, UI.hk2[0] + (i ? '-sway-bl' : '-sway'), s => { s.uniforms.uNight = _px.uNight; s.uniforms.uWet = _px.uWet; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s, i === 1); lampV(s); }));
   hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.fragmentShader = pFrag(s.fragmentShader, SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
   // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
@@ -1630,10 +1665,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const tGeos = Object.fromEntries(UI.tGeo.map(([k, sp, a, b, c, d, e, ty, r, gv, bv]) => [k, colGeo((sp ? new THREE.SphereGeometry(a, b, c) : new THREE.CylinderGeometry(a, b, c, d, e)).translate(0, ty, 0), r, gv, bv, 0, 1)]));
   tGeos.ginkC = tGeos.zelkC; tGeos.ginkT = tGeos.zelkT;
-  // Mid 청크 숲용 가벼운 원뿔 나무(삼각형 10개, 줄기 없음)
-  { const cn = (r, h, y) => new THREE.CylinderGeometry(0, r, h, 5, 1, true).translate(0, y, 0).toNonIndexed(), A = cn(.27, .55, .45), B = cn(.19, .45, .74).rotateY(.63), G = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal']) G.setAttribute(k, new THREE.BufferAttribute(Float32Array.from([...A.attributes[k].array, ...B.attributes[k].array]), 3));
-    tGeos.farC = colGeo(G, .03, .062, .026, 1, 1); A.dispose(); B.dispose(); } mats.far = hookM(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .25, flatShading: true }), 'far-tree-sway', swayV);
+  tGeos.farC = midTreeGeometry();
+  mats.far = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: pTex, alphaTest: .17 }), 'far-tree-sway', swayV);
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
     // Taper, fluted roots and species-specific UVs are baked together.
@@ -1897,7 +1930,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
-          if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; } // Mid 청크 나무는 원뿔 하나
+          if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; }
           if (!arr?.length) continue;
           if (shell) {
             const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false };
@@ -2037,25 +2070,48 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     totBF += buf.byteLength; rawC.set(k, buf); lruCap(rawC, lodCfg.cap); return buf;
   }
 
+  // Share a file between shop lookups, arrivals and the sign queue. A
+  // failed read stays pending for the next visit, never an empty street.
+  const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
+    const {sFile, s} = manifest.chunks[k];
+    const r = await fetch(assetUrl(NM[4] + sFile), { signal });
+    if (!r.ok) throw Error(sFile);
+    const rows = await r.json();
+    if (!Array.isArray(rows) || (s != null && rows.length !== s) ||
+        !rows.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) &&
+          Number.isFinite(q[2]) && Number.isFinite(q[3]) && typeof q[4] === 'string' && q[4].trim())) throw Error(sFile);
+    return rows;
+  });
   async function fetchSigns(k, meta, ab = true) {
     const cs = commSignsMap.get(k);
-    if (!meta.sFile && !cs) return null;
-    if (signC.has(k)) return signC.get(k);
-    if (!meta.sFile) { signC.set(k, cs); return cs; }
+    if (!meta.sFile) return cs || null;
+    if (signC.has(k)) return shopRows(cs, signC.get(k));
     try {
+      if (!meta.kr) {
+        const rows = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => waitForMap(s, () => seoulShops(k)));
+        return rows && shopRows(cs, rows);
+      }
       // 지방 청크 간판: 서울 밖 '서울' 든 상호 뺌(korea-stream.js krSigns, BLDG-D 87)
-      const region = meta.kr && await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s));
-      const raw = meta.kr ? (krMod.krSigns ? krMod.krSigns(region?.signs) : region?.signs || [])
-        : await trFetch(assetUrl(NM[4] + meta.sFile), cMid(meta.tx), cMid(meta.tz), ab).then(r => (r.ok ? r.json() : null));
-      const d = raw ? (cs ? [...cs, ...raw] : raw) : (cs || null);
-      if (d && !region?.missing) { signC.set(k, d); lruCap(signC, lodCfg.cap); }
-      return d;
-    } catch { return cs || null; }
+      const region = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s));
+      const raw = krMod.krSigns ? krMod.krSigns(region?.signs) : region?.signs || [];
+      // readRaw also fills this cache. Keep only source rows in both paths.
+      if (region && !region.missing && krMetas.get(k) === meta) { signC.set(k, raw); lruCap(signC, lodCfg.cap); }
+      return shopRows(cs, raw);
+    } catch { return null; }
+  }
+
+  async function shopsAt(tx, tz) {
+    await initDataP;
+    const pair = getMeta(tx, tz);
+    if (!pair) return null;
+    const [k, meta] = pair;
+    return await fetchSigns(k, meta, false) ?? commSignsMap.get(k) ?? null;
   }
 
   const cCur = (k, lod, tok) => { const f = inFl.get(k); return !!f && f.lod === lod && f.tok === tok; };
   const cClr = (k, tok) => { if (inFl.get(k)?.tok === tok) inFl.delete(k); };
-  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) tInFl.delete(k); };
+  const stages = jobStages(inFl, tInFl), stage = stages.chunk;
+  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) { tInFl.delete(k); stages.drop(k); } };
   const skipC = (cur, inf, lod, cx, cz) => (cur && !staleChunk(cur) && (cur.lod === lod || (cur.lod === 'near' && lod === 'mid' && isPin(cx, cz, lodCfg.evictR)))) || (inf && (inf.lod === lod || inf.imm || (inf.lod === 'near' && lod === 'mid')));
   const disp1 = d => { d.isObject3D && !d.isInstancedMesh ? disposeObject3D(d) : d.dispose(); P[7]++; };
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
@@ -2091,10 +2147,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let initialAtlas;
   const attSign = (e, sm, batch = false) => { sgRev++; if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
   const reqDefSigns = (k, e) => {
-    if (e.sf || !(e.m?.sFile || commSignsMap.has(k))) return; e.sf = true;
+    if (e.sf || !(e.m?.sFile || commSignsMap.has(k)) || (!e.m.kr && seoulShops.waiting(k))) return;
+    e.sf = true;
     fetchSigns(k, e.m, true).then(sg => {
       e.sf = false; const cur = loaded.get(k); if (!cur || cur !== e || cur.lod !== 'near' || cur.signMesh || cur.ps === null) return;
-      cur.ps = sg || []; if (lSpd <= 28 && lAlt <= 160 && (!hasP || distL(cMid(cur.tx), cMid(cur.tz)) <= 640)) enqSign(k, cur.tx, cur.tz, cur.ps);
+      if (!sg) return;
+      cur.ps = sg; if (lSpd <= 28 && lAlt <= 160 && (!hasP || distL(cMid(cur.tx), cMid(cur.tz)) <= 640)) enqSign(k, cur.tx, cur.tz, cur.ps);
     }).catch(() => { e.sf = false; });
   };
 
@@ -2242,6 +2300,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         if (bj.pm) { const m = bj.pm; bj.pm = null; attSign(e, m); sa = true; cancelSign(bk); if (budget <= 0) continue; break; }
         if (budget <= 0) {
           while (!bj.task.done) { const m = bj.task.step(Infinity, 32, () => sgI); if (m) { attSign(e, m); sa = true; break; } }
+          e.ps = null;
           cancelSign(bk);
         } else { const m = bj.task.step(dl, 3, () => sgI); if (m) bj.pm = m; else if (bj.task.done) { e.ps = null; cancelSign(bk); } break; }
       }
@@ -2271,20 +2330,28 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     finally { if (!i) { actJ = Mx(0, actJ - 1); pumpQ(); } }
   };
   const runTJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, tClr, async () => {
-    const { k, tx, tz } = it, dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
+    const { k, tx, tz } = it; stages.dem(k, tk, 'dem');
+    const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
+    stages.dem(k, tk, 'mesh');
     const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    stages.dem(k, tk, 'commit');
     i ? cmtTerr(p) : cmtQ.push(p);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
-    const { k, m, lod } = it; await workersReady;
+    const { k, m, lod } = it, at = s => stage(k, tk, s); at('workers'); await workersReady;
     // Regional bridge ends must agree at both LODs. Reuse the same packed
     // distances without requesting any survey geometry in the mid distance.
+    // Keep recovery callbacks on the main thread. They can arrive while
+    // the terrain, neighbouring roads or pedestrian crossings are loading.
+    let readers;
+    const missingRoad = read => (readers ||= []).push(read);
     const hd = (lod === 'near' || m.kr) && typeof document !== 'undefined' &&
       import(/* @vite-ignore */ new URL('traffic-ext/hd-roads.js', document.baseURI).href)
-        .then(h => lod === 'near' ? h.hdChunk(m) : h.paintChunk(m).then(paint=>paint && {paint})).catch(() => null);
+        .then(h => lod === 'near' ? h.hdChunk(m,missingRoad) :
+          h.paintChunk(m,missingRoad).then(paint=>paint && {paint})).catch(() => null);
     const ttx = Mf(m.tx / 2), ttz = Mf(m.tz / 2), tKey2 = terrainTileKey(ttx, ttz);
     // 근경 청크는 이웃 8칸 원본도 넘겨 청크 경계 교차로에서 보도 띠가 옆 청크 차로 위에 깔리지 않게 한다 (이웃은 어차피 중경 반경 안이라 곧 받는 파일)
     // 전국(kr) 청크도 같은 규칙: 이웃은 buildChunk 캐시(같은 매크로타일,벡터 타일)라 추가 내려받기가 거의 없다
@@ -2293,12 +2360,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return g ? fetchRaw(g[0], g[1], !i).catch(() => null) : null;
     }))) : null;
     const dem=([a,b])=>fetchTRaw(ttx+a,ttz+b,!i);
+    at('fetch');
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
       fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
       lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
+    at('arch');
     const am = ARCH_ON && await archP.then(x => x?.prep(m, raw)).catch(() => null);
     if (!i && !cCur(k, lod, tk)) return;
     const tiles=[dX,dZ,dXZ];
@@ -2306,14 +2375,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const extra=chunkTerrainOffsets(m.tx,m.tz,m.reach).slice(4);
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
+    at('patch');
     const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
+    at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];
     const nb = neighbours.map(x => x.slice(0));
+    at('crossings');
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
-    let readers;
-    if (!xa) readers = [seoulAt];
+    if (!xa) (readers ||= []).push(seoulAt);
     if (!regionalXw) (readers ||= []).push(krMod.crossings);
     if (krMod) {
       const missing = partial.get(m.kr ? raw : cp);
@@ -2331,12 +2402,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         (readers ||= []).push(krMod.recovered.bind(null, { key: gap.key, atlas: gap.atlas, roads: true }));
       }
     }
-    const waitSources = readers && { readers, next: performance.now() + 3000 };
     const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
+    at('hd');
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
+    const waitSources = readers && { readers, next: performance.now() + 3000 };
+    at('worker');
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
@@ -2346,6 +2419,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // replacement once here. Further changes go through the normal queue.
     if (retry && ground?.some(expired) && cCur(k, lod, tk)) return build(false);
     const p = { t: 0, k, m, lod, b, sg, i, tk, waitSources, ground, s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    at('commit');
     i ? cmtChunk(p) : cmtQ.push(p);
   });
 
@@ -2456,7 +2530,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
-      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key);
+      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key); stages.drop(e.key);
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
@@ -2504,7 +2578,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (inFl.get(k)?.lod === 'mid') inFl.delete(k);
           if (!cur.signMesh && cur.ps !== null) sH.push((async () => {
             const sg = cur.ps ?? await fetchSigns(k, m, false);
-            if (loaded.get(k) === cur && !cur.signMesh && cur.ps !== null) {
+            if (sg && loaded.get(k) === cur && !cur.signMesh && cur.ps !== null) {
               cancelSign(k); const sm = buildSignChunkMesh(sg, heightAt, sgI, sCtx(cur.group, collider.byChunk.get(k), k));
               sm ? attSign(cur, sm, true) : (cur.ps = null);
             }
@@ -2546,7 +2620,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
-    shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
+    shopsAt, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),
     // Traffic and collision use CPU data. Decorative meshes need a drawn host.
@@ -2558,6 +2632,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     prime: shell?.prime,
     advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },
+    // Chunk and DEM jobs still in flight: key, stage and seconds waited there.
+    inFlight: () => [...stages.list(), { workerJobs: pendingJobs.size, busy: workers.map(w => w.busy) }],
     hasTerrainAt: (x, z) => !!getCachedT(x, z),
     isFastFlight: isFast, get committedCount() { return totCmt; }, get terrainLoaded() { return tLoaded.size; }, get signRev() { return sgRev; }, get korea() { return krMod === krPubOf ? krPub : (krPubOf = krMod, krPub = krMod?.krPublic ? krMod.krPublic(krMod) : krMod); }, enableKorea,
     getCommunity: () => communityData,
@@ -2594,6 +2670,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
+    lampBody,
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.

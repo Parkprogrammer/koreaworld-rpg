@@ -12,6 +12,7 @@ import { meshCache,writeChanged } from './mesh-cache.mjs';
 import { texturePack, surfaceCoordinates } from './ue-textures.mjs';
 import { writeCurrents } from './current.mjs';
 import { cookSkips } from './skip-table.mjs';
+import { lightsFor } from './world/landmark-light.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -125,10 +126,13 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     groups: [], layout: JSON.parse(read(manifest.props)), days: JSON.parse(read(manifest.replay)) };
   let triangles = 0, count = 0;
   async function parts(id, tier, entry, category, input) {
-    const doc = await readModel(input ?? read(entry),id), source = doc.getRoot();
+    const images = {};
+    const doc = await readModel(input ?? read(entry),id,(uri,bytes)=>{ images[uri]=sha(bytes); });
+    const source = doc.getRoot();
     if (source.listScenes().length !== 1 || source.listAnimations().length) throw Error('expected a static scene');
     const parts = [], nodes = [];
     source.listScenes()[0].traverse(node => { nodes.push(node); });
+    const lamps=category==='prop'?lightsFor(nodes):null;
     for (const node of nodes) {
       for (const prim of node.getMesh()?.listPrimitives() ?? []) {
         const mat = prim.getMaterial();
@@ -159,13 +163,15 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
           roughness: mat?.getRoughnessFactor() ?? 0.8, metal: mat?.getMetallicFactor() ?? 0,
           specular, emission: (mat?.getEmissiveFactor() ?? [0, 0, 0]).map(v => v * strength), twoSided: mat?.getDoubleSided() ?? false,
           nanite: material !== 'water' && alpha !== 'BLEND' && indexCount >= 1536 };
+        if (lamps?.has(mat)) Object.assign(part,lamps.get(mat));
         parts.push(part);
         if (material === 'water') rivers.push({ part, bytes });
         else saveMesh(part, bytes);
       }
     }
     if (!parts.length) throw Error('empty mesh ' + id);
-    return { tier, sourceHash: entry.sha256, credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
+    return { tier, sourceHash: entry.sha256, ...(Object.keys(images).length ? { images } : {}),
+      credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
   }
   function saveMesh(part, bytes) {
     // Hash the final UV channels. Different build settings must not alias a cached mesh.
@@ -261,7 +267,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     }
     product.groups.push(...characters);
     const { lampGroups } = await import('./world/lamps.mjs');
-    product.groups.push(...await lampGroups(parts));
+    product.groups.push(...await lampGroups(parts,{native:art,models:actorRules,dir:join(root,'out/pc/actors')}));
     if (profile === 'atlas') {
       const known = new Set(product.groups.map(g => g.id));
       for (const id of Object.keys(art)) if (!known.has(id)) throw Error('Unknown native override '+id);

@@ -85,6 +85,11 @@ for (const f of walk('public/app-ext')) {
     // Both the optional map and its road worker share the bridge grades.
     assert.deepEqual(imps, ['./north-spans.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/north-places.js' || f === 'public/app-ext/north-songdowon-aquarium.js') {
+    // The aquarium and Kaeson share moving ranges, with separate paint.
+    assert.deepEqual(imps, ['./north-orbit.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-orbit.js')).orbitParts, 'function');
+    assert.equal(typeof (await import('../' + f)).animateRides, 'function');
   } else if (f === 'public/app-ext/north-plaza.js') {
     // Chongjin borrows the rider pool. Keep its paths local to the square.
     assert.deepEqual(imps, ['./north-cycles.js']);
@@ -133,6 +138,37 @@ for (const f of walk('public/app-ext')) {
         assert.notDeepEqual(trace(paintSite, 1, lamps), trace(paintSite, 2, lamps));
       }
     }
+  } else if (f === 'public/app-ext/north-masikryong.js') {
+    // Keep the original glazing and hotel name when entering the new lobby.
+    assert.deepEqual(imps, ['./north-monuments.js']);
+    const coast = await import('../public/app-ext/north-monuments.js');
+    const hotel = await import('../public/app-ext/north-masikryong.js');
+    const facade = (module, lamps) => {
+      const ops = [];
+      const g = {
+        beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+        fillRect(...p) { ops.push([this.fillStyle, ...p]); },
+        fillText(...p) { ops.push([this.fillStyle, this.font, ...p]); }
+      };
+      assert.equal(module.paintHeritage(g, 13, lamps), true);
+      assert.ok(ops.length);
+      return ops;
+    };
+    for (const lamps of [false, true]) assert.deepEqual(facade(hotel, lamps), facade(coast, lamps));
+  } else if (f === 'public/app-ext/north-masik-cable.js') {
+    // The lift and ski runs share a clock. Only this local module may
+    // supply the skiers and the markers along the pistes.
+    assert.deepEqual(imps, ['./north-masik-course.js']);
+    const trails = await import('../public/app-ext/north-masik-course.js');
+    assert.equal(typeof trails.createTrails, 'function');
+    const cable = await import('../public/app-ext/north-masik-cable.js');
+    const station = await import('../public/app-ext/north-masik-ski.js');
+    assert.equal(typeof cable.createScenery, 'function');
+    assert.equal(station.createScenery, cable.createScenery);
+  } else if (f === 'public/app-ext/north-masik-ski.js' || f === 'public/app-ext/north-masik-course.js') {
+    assert.deepEqual(imps, []);
+    const links = [...rd(f).matchAll(/^export .* from '([^']+)';$/gm)].map(m => m[1]);
+    assert.deepEqual(links, f.endsWith('-ski.js') ? ['./north-masik-cable.js'] : []);
   } else if (f === 'public/app-ext/north-trolley.js') {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);

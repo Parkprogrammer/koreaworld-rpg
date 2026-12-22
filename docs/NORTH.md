@@ -64,13 +64,17 @@ The paired panels are original, static illustrations at the six stations, the In
 
 [Dimensions and photos of four Pyongyang landmarks](NORTH_PHOTOS.md#pyongyang) document the clocks, roofs, bronze groups and stairs. The dials on the east front of the Study House and on the station tower show game time. Walk up the side stairs at the Arch of Triumph or follow the roads under its main arch. At the Juche Tower, the plaza extends to the rear stone arch.
 
-대동강 선착장과 유람선은 중앙광장 남쪽의 강변과 승선 계단으로 이어진다. 선체의 위치와 방향은 [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 지도 윤곽을 따랐다. [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)은 흰 난간과 접안 방식의 참고 자료다. 선실 외관, 계단과 부잔교는 추정했다. 두 배는 정박해 있다.
+중앙광장 남쪽 강변의 두 배는 정박해 있다. [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 위치와 방향은 지도 윤곽을 따랐다. 작은 배의 흰 난간과 접안 방식은 [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)을 참고했다.
 
-Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
+게임에서 `대동강 유람선`을 찾으면 무지개호로 갈 수 있다. [2018년 현장 기사](https://www.tongilnews.com/news/articleView.html?idxno=125998)와 2019년 [강둑에서 본 정면](https://commons.wikimedia.org/?curid=141042658), [옆에서 본 야경](https://commons.wikimedia.org/?curid=141042654)을 참고해 두 층의 아치 창, 푸른 띠, 무지개 간판과 둥근 전망실을 만들었다. 사진을 게임에 넣지 않고 창틀과 간판 글자도 직접 모델링했다. 두 승선로 사이의 갑판을 걸을 수 있다. 선실 문은 닫혀 있다. 강을 향한 면, 층고, 창의 수와 간격, 조명 색, 계단과 부잔교의 형태는 추정했다.
 
-지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 189곳에 진열창과 입체 간판을 달았다. 별도로 제작한 덕천국수집은 둥근 유리창과 사진에 보이는 글씨를 한 건물에 넣었다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+Both vessels are moored on the bank south of the square. Their bearings and positions follow the mapped outlines linked above. A 2012 photograph of another boat on the Taedong informed the smaller vessel’s white rails and mooring arrangement.
 
-Street signs and display windows appear on 189 buildings where a mapped use could be matched to a single footprint with an open frontage. The separate Tokchon Noodle House model incorporates its curved glazing and photographed lettering. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
+Find `Taedong River cruise ship` to visit the Mujigae. A 2018 report and the two 2019 night views above informed the two rows of arches, blue bands, rainbow sign and round lounge. The frames and the Korean lettering are modeled by hand. No photos are embedded. Walk the deck between the two gangways. The cabin doors stay closed. The river-facing side, floor heights, window count and spacing, lighting colors, stairways and pontoon are estimates.
+
+지도에서 한 건물의 업종과 길을 향한 면을 확인할 수 있을 때 진열창과 입체 간판을 붙인다. 광장백화점처럼 따로 만든 건물은 자체 진열창을 쓴다. 별도로 제작한 덕천국수집은 둥근 유리창과 사진에 보이는 글씨를 한 건물에 넣었다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 다른 상점은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+
+Street signs and display windows appear where a mapped use matches a single building facing the road. Landmarks such as Kwangjang Department Store have their own displays. The separate Tokchon Noodle House model incorporates its curved glazing and photographed lettering. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. Other shops use signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
@@ -161,6 +165,112 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 함흥에서 `공업품상점`을 찾는다. 굽은 발코니 아래 상점 앞 계단으로 걸어간 뒤 길 건너 `연두색 복도식 살림집`과 `큰길가 사진관과 살림집`을 둘러본다. 사진관의 기둥 사이로 계단을 올라가면 길가에 세워 둔 자전거가 보인다. 상점과 자전거는 거리 풍경이다. [자료와 추정 범위](NORTH_PHOTOS.md#hamhung-quarter)에 주소를 확정하기 어려운 이유를 적었다.
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
+
+### 라선의 라진광장 일대 / Rajin Square in Rason
+
+'라진 남산호텔'을 찾아 정면 계단을 오른다. 서점과 커피점 사이에서 안쪽 계단을 찾아 2층 객실로 간다. 밤에는 간판과 지붕을 두른 불빛이 잘 보인다. '라진광장'에서는 자전거와 양산 옆 유리벽을 따라 걷다 세 출입구 중 하나로 들어간다. '황금의삼각주은행'에서는 현관 기둥 사이를 지나 창구까지 갈 수 있다. 은행과 가게는 둘러보는 공간이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-square)
+
+Search for 'Namsan Hotel, Rajin' and take the front steps. The stairs between the bookshop and the coffee shop lead to an upstairs room. The sign and roof trim light up at night. At 'Rajin Square', walk past the bicycle and parasol and try any of the three entrances in the glass frontage. At 'Golden Triangle Bank', walk between the columns to the tellers. You can explore the shops and bank without making transactions. [Photos and estimates](NORTH_PHOTOS.md#rajin-square)
+
+### 신의주청년역과 역전 / Sinuiju Station and the square
+
+'신의주청년역'에서 시계 아래 계단을 오른다. 대합실의 남색 의자를 지나 '타는 곳'으로 나가면 간식 손수레와 아치형 지붕이 보인다. '신의주역 광장'을 검색하면 꽃이 놓인 단상 앞에 도착한다. 단상 너머 '신의주 평안북도혁명사적관'에는 철교와 배의 모형이 있다.
+
+Take the steps below the clock at Sinuiju Chongnyon Station. Walk past the blue seats to the snack cart and curved platform roof. Search for Sinuiju Station Square to reach the flower display. Inside the North Phyongan Provincial Revolutionary Museum beyond it, look for models of a bridge and a ship.
+
+'신의주정거장려관'의 열쇠판과 '평안북도도서관'의 지구의도 찾아볼 수 있다. 승차와 물건 구입은 지원하지 않는다. [사진과 추정 범위](NORTH_PHOTOS.md#sinuiju-square)에 실제 자료와 게임용 구성을 구분했다.
+
+Find the key rack at Sinuiju Station Hotel and the globe in North Phyongan Provincial Library. Boarding and purchases are unavailable. See [photographs and estimates](NORTH_PHOTOS.md#sinuiju-square) for the sources and limits of the reconstruction.
+
+### 마식령호텔과 대화봉 / Masikryong and Taehwa Peak
+
+원산시의 '마식령호텔'에서 현관 계단을 오르면 장비 보관대와 두 층 높이의 로비가 보인다. 호텔 남서쪽 '마식령스키장'에는 매표창과 곤돌라가 있다. '대화봉 승강장'을 검색하면 산 위로 이동한다. 주황색 제설기 옆에서 지붕 통로를 따라 내려가면 '대화봉 휴게소' 옆문으로 들어갈 수 있다. 식당 안쪽의 계단은 2층 전망 자리로 이어진다.
+
+In Wonsan, take the steps at Masikryong Hotel to the equipment racks and double height lobby. Southwest of the hotel, Masikryong Ski Resort has ticket windows and a gondola line. Search for Taehwa Peak Station to reach the summit. Follow the covered steps by the orange snow cannon into Taehwa Summit Lodge. The stairs inside lead to the upper gallery.
+
+두 노선은 경관용이다. 이동은 걸어서 하거나 지명을 검색한다. 건물 이름 일부는 길찾기용이다. [사진과 추정 범위](NORTH_PHOTOS.md#masikryong)를 참고한다.
+
+The two lifts are scenery. Explore on foot or travel by place search. Some names are map labels. See the [photographs and estimates](NORTH_PHOTOS.md#masikryong).
+
+눈이 충분한 겨울에는 '마식령스키장' 매표창 옆에서 번호판을 찾고, 그물 너머로 활강하는 사람들을 볼 수 있다. 낮은 코스의 눈이 녹으면 높은 곳에만 스키를 타는 사람이 남는다. 게임 안에서 비가 오거나 폭풍이 치면 활강은 멈춘다. 동작 줄이기를 켜면 사람과 리프트가 그 자리에 멈춘다.
+
+When winter snow reaches the base, look for numbered signs near the ticket windows and skiers turning beyond the nets. As the snow line rises, skiers stay on the higher runs. Rain and storms close the runs. Reduced motion holds skiers and lifts in place.
+
+### 화성각 / Hwasonggak Restaurant
+
+`화성각` 앞 돌계단 여덟 단을 오르면 현판 너머로 식탁 사이로 곧게 뻗은 통로가 보인다. 통로 오른편과 왼편에 랭면이 놓인 상이 하나씩 있다. 푸른 의자 옆에 22번 팻말과 금속 그릇, 꽃병을 찾아보자. 뒤쪽 문을 나가면 안뜰이다. 하늘에서는 팔각 지붕과 큰 합각지붕의 옆면이 잘 보인다.
+
+조선신보는 여러 식사실을 합쳐 약 1,000석으로 소개한다. 여기서는 한 식사실을 상상해 식탁 24개를 놓았다. 건물의 대응 위치와 높이, 실내 동선과 뜰은 추정했다. 식사나 결제 기능은 없다.
+
+Climb eight steps to the plaque at `Hwasonggak Restaurant`. Look for two tables set with chilled noodles, a black number 22 sign, blue chairs and vases. Walk straight through the dining room to reach the inner garden. From the air, compare the octagonal bay with the steep gables on the main hall.
+
+Choson Sinbo describes about 1,000 seats across several rooms. The game imagines one dining room with 24 tables. The site identification, heights, interior routes and garden are estimates. The food and table settings are scenery.
+
+### 화성거리 살림집 / Homes on Hwasong Street
+
+평양에서 `화성거리`를 검색한다. 붉은 아치 쌍탑살림집은 3층 상가 앞에서, 원형지붕 팔각살림집은 건너편 원무늬 광장에서 둘러볼 수 있다. 비행 중에는 붉은 아치 사이로 보이는 유리 지붕과 팔각살림집 안뜰의 녹색 육각지붕을 찾아보자. 두 이름은 외관을 따서 붙였다. 상가와 살림집은 [사진](NORTH_PHOTOS.md#hwasong-homes)을 참고한 외관이다.
+
+Search for `Hwasong Street` in Pyongyang. Walk along the shops at the Red Arch Towers or look up from the blue pavement medallion near the Octagonal Towers. Fly over the street to see the glass between the arches and the green hexagonal roof inside the opposite court. The names describe the two pairs. Both sites are exteriors.
+
+### 평양역전백화점 / Pyongyang Yokjon Department Store
+
+평양역 광장에서 `평양역전백화점`을 찾는다. 녹색 차양 옆으로 들어가 화장품 매대에서 신발 전시장을 지나 다른 문으로 나올 수 있다. 사진에 나온 서로 다른 시기의 전시를 한 층에 모았다. 물건을 구입할 수는 없다. [외관과 매대 사진](NORTH_PHOTOS.md#yokjon-store)
+
+Search for `Pyongyang Yokjon Department Store` on Station Square. Enter beside the green canopy, walk past cosmetics and shoes, and leave by the other door. The ground floor combines displays from different years. Products are scenery. See the [photographs and estimates](NORTH_PHOTOS.md#yokjon-store).
+
+### 대성백화점 / Daesong Department Store
+
+`대성백화점`을 찾아 유리벽 왼쪽의 열린 문으로 들어간다. 꽃장식 기둥 사이 두 계단 중 한쪽을 걸어 올라가 가전제품과 옷을 보고 반대쪽으로 내려올 수 있다. 건너편 날개는 기둥 사이 길이 열려 있다. 간판과 밤의 유리벽은 [사진](NORTH_PHOTOS.md#daesong-store)을 참고했다. 상품 구입은 지원하지 않는다.
+
+Search for `Daesong Department Store`. Walk through the doors to the left of the glass court. Climb one stationary escalator between planted columns and return by the other. The shop displays are scenery. A passage runs underneath the side wing. See the [photographs and estimates](NORTH_PHOTOS.md#daesong-store).
+
+### 릉라물놀이장 / Rungna Water Park
+
+`릉라물놀이장`을 찾아가면 둥근 풀과 흰 물미끄럼대가 먼저 보인다. 수조를 왼쪽으로 돌아 철골탑에 오르거나 오른쪽 조약대에서 다리 쪽을 보자. 강을 향해 계단을 내려가면 배구장, 롱구장과 모래배구장이 있다. [자료와 추정 범위](NORTH_PHOTOS.md#rungna-water).
+
+Search for `Rungna Water Park`. Pass the round pool on the left to climb the slide tower, or take the stairs on the right for a view towards the bridge. The volleyball, basketball and beach volleyball courts occupy the lower terrace. [Sources and estimates](NORTH_PHOTOS.md#rungna-water).
+
+### 릉라도의 무지개 정문과 곱등어관 / The rainbow gate and dolphinarium on Rungna Island
+
+`릉라인민유원지 정문`의 강 쪽 보도를 따라가면 돌고래 윤곽 사이로 섬 안쪽이 보인다. `릉라곱등어관`에서는 잔디 사이로 난 계단을 올라 유리벽 한가운데로 들어가자. 중앙 통로는 수조 앞에 닿고, 양옆 계단은 꼭대기 줄 뒤에서 이어진다. [사진으로 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#rungna-park)을 구분해 적었다.
+
+At `Rungna People’s Pleasure Ground Gate`, follow the riverside pavement and look up between the two dolphin outlines. At `Rungna Dolphinarium`, take the steps between the grassy banks and enter through the centre of the glass wall. The blue passage leads to the pool. Stairs on both sides meet behind the last row. See [photos and reconstruction notes](NORTH_PHOTOS.md#rungna-park).
+
+### 송도원 광장과 회관 / Songdowon square and hall
+
+`송도원 국제친선소년회관`의 현관은 기둥 뒤로 물러나 있다. 세계지도 옆에서 계단을 오르면 머리 위로 유리벽이 튀어나온다. 운동장과 회관 사이의 좁은 길과 뒤편 안마당의 통로도 걸어갈 수 있다. [건물 위치와 창작한 부분](NORTH_PHOTOS.md#songdowon-hall)을 따로 적었다.
+
+At `Songdowon International Friendship Children’s Hall`, the doors sit behind the columns. Climb the steps beside the blue map and look up at the glass above you. Follow the lane by the stands or take the covered passage through the back courtyard. See the [location estimate and design notes](NORTH_PHOTOS.md#songdowon-hall).
+
+### 송도원 야영소 운동장 / Camp field at Songdowon
+
+`송도원국제소년단야영소 운동장과 실내체육관`에서 트랙을 따라 달리면 양쪽으로 파란 물결 차양이 보인다. 붉은 좌석 사이나 맞은편 관람석의 계단으로 올라간다. 골문 뒤에는 작은 코트가 있고 트랙 끝의 야외무대에는 등대와 돛단배를 그렸다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#songdowon-field)를 따로 기록했다.
+
+At `Songdowon International Children’s Camp Field and Gym`, follow the track to the two blue canopies. Take an aisle between the red seats or climb the steps on the other side. Pass the small courts behind the goals and look for the lighthouse and sails on the open stage. See [photographs and map notes](NORTH_PHOTOS.md#songdowon-field) for the limits of the reconstruction.
+
+### 송도원 수족관 / Songdowon aquarium
+
+`송도원국제소년단야영소 수족관`을 찾아 두 계단을 오르면 열린 문으로 들어갈 수 있다. 첫 아치에서 왼쪽 난간 너머로 거북을 찾고, 가운데에서 위를 보면 물고기떼가 지나간다. 끝에서 돌아 들어온 길로 나간다. 동작 줄이기를 켜면 물고기는 멈추고, 멀어지면 건물 외관만 남는다. 내부는 [사진을 바탕으로 꾸민 전시](NORTH_PHOTOS.md#songdowon-aquarium)다.
+
+Search for `Songdowon International Children’s Camp Aquarium`. Climb the two steps through the open doors. Look over the left rail for the turtle, then up at the fish crossing above the middle arch. Turn back at the far end. Reduced motion keeps all the fish in place. Distant views show the shell alone. The [exhibition](NORTH_PHOTOS.md#songdowon-aquarium) is an interpretation of the photographs.
+
+### 원산 송도원 일대 / Songdowon in Wonsan
+
+`송도원려관`의 버스 옆에서 두 겹 현관 지붕과 객실 발코니를 올려다보자. `동명호텔`은 높은 녹색 벽 사이에 유리가 길게 나 있다. `송도원각`에는 생선 그림과 석쇠가 있는 마당을 상상해 만들었다. `송도원청년야외극장`에서는 무대 양쪽 계단과 좌석 사이를 걸을 수 있다. [자료와 추정 범위](NORTH_PHOTOS.md#songdowon-shore)
+
+Stand by the coach at `Songdowon Hotel` for a view of the entrance canopy and the long balconies. Look for the glass between two green walls at `Tongmyong Hotel`. The courtyard at `Songdowon Restaurant` is an interpretation with a painted school of fish and tables set for grilling. Climb either staircase at `Songdowon Youth Outdoor Theatre` and explore the aisles between the seats. [Photo notes](NORTH_PHOTOS.md#songdowon-shore)
+
+### 혜산 광장과 도서관 / Hyesan Square and the library
+
+`광장백화점`의 진열창에서 옷감과 그릇을 찾아보자. `혜산시문화회관`은 계단 오른쪽 벽화에서 옆 통로로 들어가면 안마당이 나온다. `혜산 광장의 팔각지붕 건물`은 위에서 보면 지붕의 층이 잘 보인다. 광장 동쪽 `량강도과학기술도서관 (위치 추정)`에는 문 세 쌍 위로 금빛 원자 문양이 걸려 있다. [자료와 추정 범위](NORTH_PHOTOS.md#hyesan-square)
+
+Look for fabric and bowls in the windows at `Kwangjang Department Store`. At `Hyesan City Cultural Hall`, follow the passage beside the mural to the open courtyard. Fly over `Octagonal Roof by Hyesan Square` for a view of the tiers. East of the square, look for a gold atom at `Ryanggang Provincial Sci-Tech Library (approximate location)`. [Photo notes](NORTH_PHOTOS.md#hyesan-square)
+
+### 혜산의 극장과 강변 / Theatre and flats in Hyesan
+
+`량강도예술극장`의 계단을 올라 기둥 사이를 걸어 보자. 긴 의자 곁에 부채와 건반을 그린 공연 안내판이 서 있다. `혜산 극장 옆 안마당`에서 현관을 찾아보고 `혜산 압록강변 살림집`의 강 쪽 베란다와 뒤편 출입구를 돌아볼 수 있다. [사진에서 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#ryanggang-river)을 구분했다.
+
+At the `Ryanggang Provincial Art Theatre`, climb the steps and walk between the columns. Look for a fan and piano keys on the posters. Try the entrance at `Courtyard by the Hyesan Theatre` and the balconies at `Hyesan Flats on the Amnok River`. [Photo notes](NORTH_PHOTOS.md#ryanggang-river) describe the estimates.
 
 ### 혜산청년역 / Hyesan Chongnyon Station
 

@@ -188,6 +188,46 @@
           "date": "2026-12-21",
           "ko": "늦게까지 일하는 시민도 저녁을 한 번만 먹도록 일터와 집의 식사 시간을 맞춰 주셔서 감사합니다.",
           "en": "Thank you for coordinating dinner at work and at home so residents on late shifts eat once."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "PC에서도 웹과 같은 거리 활동, 건물 마감과 시간대별 조명을 볼 수 있도록 원본 자료를 함께 쓰게 해 주셔서 감사합니다.",
+          "en": "Thank you for bringing the street activities, building finishes and time-of-day lighting from the web game to PC using the same source data."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "퇴근한 시민이 집에서 저녁을 먹고 쉬는 날에도 식사를 챙기도록 하루 일정을 다듬어 주셔서 감사합니다.",
+          "en": "Thank you for adding dinner at home to worker routines and days off."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "시청역에서 서울역까지 직접 걸어 승차하고 요금과 도착 기록을 확인하는 PC 검사를 함께 다듬어 주셔서 감사합니다.",
+          "en": "Thank you for helping verify the walk to the platform, fare, train ride and arrival from City Hall to Seoul Station on PC."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "삼각지 갈림길에서 끊긴 흰 차선을 잇고 예전 파일이 남아 있어도 광화문 도로를 불러올 수 있게 해 주셔서 감사합니다.",
+          "en": "Thank you for joining the white dividers at the Samgakji fork and keeping Gwanghwamun roads available with older cached modules."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "열차가 오기 전 안전문 앞에서 계속 걸어도 승객이 선로로 넘어가지 않는지 확인해 주셔서 감사합니다.",
+          "en": "Thank you for testing that closed platform doors keep passengers safe even while they continue walking."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "PC와 게임 원본의 시민 일과, 장소별 활동과 파일 사용 내역을 함께 확인할 수 있게 해 주셔서 감사합니다.",
+          "en": "Thank you for tracing citizen routines, venue activities and the files they use across the PC and source builds."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "릉라도 물놀이장의 다이빙대에서 수영장으로 내려갈 수 있게 하고, 서오릉 경릉에서는 덕종과 소혜왕후의 서로 다른 능침과 석물 배치를 살려 주셔서 감사합니다.",
+          "en": "Thank you for making the diving platforms at Rungna Water Park accessible and distinguishing the two burial mounds and their stone figures at Gyeongneung in Seooreung."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "서울 시민의 통근 시간 분포를 반영해 같은 직장으로 출근하는 시민도 서로 다른 시간에 집을 나서도록 해 주셔서 감사합니다.",
+          "en": "Thank you for using the distribution of commute times in Seoul to vary when citizens leave home for work."
         }
       ]
     },
@@ -197,6 +237,11 @@
       "kind": "human",
       "match": ["d0da6928501d0578"],
       "notes": [
+        {
+          "date": "2026-12-21",
+          "ko": "밤길을 지나는 차와 정류장에서 기다리는 사람에게도 가까운 조명이 자연스럽게 비치도록 해 주셔서 감사합니다.",
+          "en": "Thank you for bringing the light of nearby street lamps and shelters to passing cars and people waiting for a bus."
+        },
         {
           "date": "2026-12-21",
           "ko": "밤길을 걷거나 시선을 돌릴 때 창문에 비친 불빛이 튀지 않고 자연스럽게 이어지도록 고쳐 주셔서 고맙습니다.",
@@ -211,6 +256,11 @@
           "date": "2026-12-20",
           "ko": "밤길 가로등 아래 나무의 줄기와 잎에 빛이 닿도록 하고 저사양 기기에서도 조명 계산량을 제한했습니다.",
           "en": "Street trees now catch the light from nearby lamps at night, with fewer lights to process on low-end devices."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "자동차, 가로등, 신호등과 정류장에 햇빛 방향을 따르는 그림자를 더하고 구름 낀 낮에도 사람과 차의 그림자가 보이도록 해 주셔서 감사합니다.",
+          "en": "Thank you for casting shadows from vehicles, streetlights, traffic signals and bus stops and keeping people and vehicle shadows visible on cloudy days."
         }
       ],
       "github": "Parkprogrammer"
@@ -311,6 +361,36 @@
           "date": "2026-12-21",
           "ko": "장거리 비행 중에도 화면에서 빠진 구역의 자원을 꾸준히 정리하고 같은 크기의 인덱스 버퍼를 재사용하도록 개선해 주셔서 고맙습니다.",
           "en": "Thank you for releasing detached resources during sustained flight and reusing matching index buffers to reduce temporary allocations."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "역사 지붕이 준비될 때까지 기다려 역 주변의 도로와 건물을 실제로 검사하게 해 주셔서 감사합니다.",
+          "en": "Thank you for making the road and building audits wait for station canopies before checking the surrounding streets."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "거리 시설물과 충돌 정보를 끊긴 뒤에도 복구하고, 자전거 거치대와 가로등을 배치할 때 같은 지형을 다시 읽지 않도록 개선해 주셔서 감사합니다.",
+          "en": "Thank you for restoring street furniture and collision data after interrupted reads and reusing terrain tiles when placing bicycle racks and streetlights."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "하천 둑과 지면이 교차하는 곳에서도 산책로가 걸을 수 있는 높이에 맞게 이어지도록 고쳐 주셔서 고맙습니다.",
+          "en": "Thank you for keeping riverside paths aligned with the walking surface where the bank crosses the terrain."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "북서울꿈의숲 월영지 물가와 정자 주변의 솟은 지형을 바로잡고 서울 하천 여섯 구간의 수면 높이를 점검해 주셔서 고맙습니다.",
+          "en": "Thank you for correcting raised ground by Wolyeongji Pond and its pavilion in Dream Forest and checking the water level along six stream reaches in Seoul."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "애월정의 나무 마루와 양쪽 계단을 열고 월영지 보행교를 공원 길에 이어 주셨습니다. 이제 연못을 한 바퀴 돌고 정자에 오를 수 있습니다. 고맙습니다.",
+          "en": "Thank you for opening the timber floor and steps on both sides of Aewoljeong and connecting the footbridge to the park path. Visitors can now walk around Wolyeongji Pond and step into the pavilion."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "중거리에서도 나무가 도로와 지붕, 발코니를 침범하지 않도록 고쳐 주셨습니다. 이제 가까이 다가가도 가로수가 갑자기 사라지지 않습니다. 고맙습니다.",
+          "en": "Thank you for keeping trees clear of roads, roofs and balconies at a distance. Street trees now stay in place as we walk toward them."
         }
       ]
     },
@@ -341,6 +421,11 @@
       "match": ["d73375c57e449d5b", "b1a4f5748e0bfae0"],
       "notes": [
         {
+          "date": "2026-12-21",
+          "en": "Thank you for restoring seven signed zero coordinates in the landmark catalog, identifying the traffic shadow batch in the transit test and correcting the teleport map notes.",
+          "ko": "랜드마크 목록에서 음의 영 좌표 일곱 개를 복구하고 교통 시험에 차량 그림자 묶음을 반영하고 지도 이동 문서를 고쳐 주셔서 고맙습니다."
+        },
+        {
           "date": "2026-12-18",
           "en": "Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.",
           "ko": "첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다."
@@ -364,6 +449,11 @@
           "date": "2026-12-16",
           "en": "Thank you for proposing a comparison of expressway decks with bridge extents. The review tool now distinguishes partial source coverage from confirmed bridge tags.",
           "ko": "서울 자동차전용도로의 고가 구간과 지도에 표시된 교량 범위를 대조할 아이디어를 주셔서 감사합니다. 검사 도구에서 자료가 부족한 구간과 교량 표시가 확인된 구간을 구분하게 되었습니다."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "퇴근길이 길어져도 시민이 집에서 저녁을 먹고 쉴 시간을 지켜 주셔서 감사합니다.",
+          "en": "Thank you for keeping a full dinner break after a long commute and counting supper as time spent eating at home."
         }
       ]
     },

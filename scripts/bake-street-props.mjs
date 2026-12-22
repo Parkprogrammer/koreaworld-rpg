@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { placementCells, propTerrain, roadSurface } from './lib/prop-surface.mjs';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
@@ -48,26 +49,14 @@ if (isMainThread) {
   const { tz0, tz1 } = workerData;
   const man = JSON.parse(fs.readFileSync(path.join(CD, 'manifest.json'), 'utf8'));
   const ab = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-  const { decodeTerrainOverview, decodeTerrainTile, ROOF_PALETTE, TERRAIN_TILE_SIZE } = await import(P('src/chunk-format.js'));
-  const { WORKER_TABLES } = await import(P('src/worker-tables.js'));
+  const { decodeTerrainOverview } = await import(P('src/chunk-format.js'));
   await import(P('scripts/lib/world-static.mjs'));
   const { heightAt, FILES } = await import(P('scripts/bake-props.mjs')); // 슬롯 이름 = public/data/rooftop-props-meta.json files(bake-props가 읽음) , bake-props가 node-shim(CSS,상대 fetch)도 이 스레드에 올림
   const OV = decodeTerrainOverview(ab(path.join(ROOT, 'public', man.terrain.overview)));
-  let last; globalThis.self = { location: { href: P('src/chunk-worker.js') }, postMessage: m => { last = m; } };
-  await import(P('src/chunk-worker.js'));
-  self.onmessage({ data: { type: 'init', grid: man.grid, overview: OV, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES } });
+  const { nearBuilder } = await import(P('scripts/lib/near-builder.mjs'));
+  const buildNear = await nearBuilder(man.grid, OV);
   const demF = (tx, tz) => { const t = path.join(ROOT, 'public', man.terrain.template.replace('{tx}', tx).replace('{tz}', tz)); return fs.existsSync(t) ? ab(t) : null; };
-  // 런타임 streamer.coverAt과 같은 식(1km 타일 cover, 없으면 개요)
-  const tiles = new Map();
-  const coverAt = (x, z) => {
-    const tx = Math.floor(x / TERRAIN_TILE_SIZE), tz = Math.floor(z / TERRAIN_TILE_SIZE), k = tx + ',' + tz;
-    if (!tiles.has(k)) { const b = demF(tx, tz); tiles.set(k, b ? decodeTerrainTile(b) : null); }
-    const t = tiles.get(k);
-    if (t) { const i = Math.round((x - t.x0) / t.cell), j = Math.round((z - t.z0) / t.cell); if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.cover[j * t.n + i]; }
-    const i = Math.round((x - OV.x0) / OV.cell), j = Math.round((z - OV.z0) / OV.cell);
-    return i < 0 || j < 0 || i >= OV.nx || j >= OV.nz ? 0 : OV.cover[j * OV.nx + i];
-  };
-  const hasTerrainAt = (x, z) => !!demF(Math.floor(x / TERRAIN_TILE_SIZE), Math.floor(z / TERRAIN_TILE_SIZE)) || (x >= OV.x0 && z >= OV.z0 && x <= OV.x0 + (OV.nx - 1) * OV.cell && z <= OV.z0 + (OV.nz - 1) * OV.cell);
+  const { hasTerrainAt, coverAt } = propTerrain(OV, demF);
   const THREE = await import(P('src/three-ns.js'));
   const { ChunkCollider } = await import(P('src/streamer.js'));
   const { createRooftopProps } = await import(P('scripts/lib/street-props-place.mjs'));
@@ -78,60 +67,52 @@ if (isMainThread) {
 
   // 청크 창(칸 둘레 3×3 청크), 워커 Near 결과 캐시, 지나간 줄은 버림
   // 렌더된 지면: 워커 road 버퍼(차도,보도 리본,연석) 윗면 삼각형(|ny| > 0.7) 최고 y, 4m 격자, 없으면 DEM heightAt(지형 메시)
-  const surfIndex = r => {
-    const G = new Map();
-    if (!r?.pos) return G;
-    const { pos, idx } = r;
-    for (let t = 0; t < idx.length; t += 3) {
-      const T = [idx[t], idx[t + 1], idx[t + 2]].flatMap(o => [pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]]);
-      const ux = T[3] - T[0], uy = T[4] - T[1], uz = T[5] - T[2], vx = T[6] - T[0], vy = T[7] - T[1], vz = T[8] - T[2], ny = uz * vx - ux * vz;
-      if (!(Math.abs(ny) > .7 * Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx))) continue;
-      for (let i = Math.floor(Math.min(T[0], T[3], T[6]) / 4); i <= Math.floor(Math.max(T[0], T[3], T[6]) / 4); i++)
-        for (let j = Math.floor(Math.min(T[2], T[5], T[8]) / 4); j <= Math.floor(Math.max(T[2], T[5], T[8]) / 4); j++) (G.get(i + ',' + j) || G.set(i + ',' + j, []).get(i + ',' + j)).push(T);
-    }
-    return G;
-  };
-  const surfAt = (x, z) => {
-    let y = null;
-    for (const t of built.get(Math.floor(x / 500) + ',' + Math.floor(z / 500))?.surf.get(Math.floor(x / 4) + ',' + Math.floor(z / 4)) || []) {
-      const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]);
-      if (!d) continue;
-      const l1 = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d, l2 = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / d, l3 = 1 - l1 - l2;
-      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
-      const v = l1 * t[1] + l2 * t[4] + l3 * t[7];
-      if (y == null || v > y) y = v;
-    }
-    return y ?? heightAt(x, z);
-  };
+  const surfAt = (x, z) => built.get(Math.floor(x / 500) + ',' + Math.floor(z / 500))?.surf.at(x, z) ?? heightAt(x, z);
   // 보도 소품 높이: 옛 런타임은 지면 + SW_Y[등급](0.46~0.5), 옛 도로 높이(world.js ROAD_Y 0.34 + 보도 0.16)에 맞춘 값이라 지금 워커 도로(ROAD_Y 0.1 + 보도 0.13)보다 약 0.26m 높고
   //   보도 메시 없는 자리는 0.5m 그대로 뜸(전 슬롯 96~100%가 0.15m 넘게, BLDG-C107 측정). 중심 + 0.4m 네 점 렌더 지면 최고로(묻힘 없게). x,z,개수 그대로
   const LIFTED = new Set([10, 11, 12, 16, 20, 21, 22, 23, 24, 25, 26, 27]);
   const groundOf = (x, z) => Math.max(...[[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => surfAt(x + a, z + b)));
   const built = new Map();
-  const build = k => {
+  const build = async (k, station) => {
     if (built.has(k)) return built.get(k);
     const [tx, tz] = k.split(',').map(Number), f = path.join(CD, `c_${tx}_${tz}.bin`);
     let v = null;
     if (fs.existsSync(f)) {
-      self.onmessage({ data: { type: 'build', id: 1, key: k, lod: 'near', buffer: ab(f), demBuf: demF(Math.floor(tx / 2), Math.floor(tz / 2)) } });
-      if (last.type != 'built') throw new Error(`[bake-street-props] 청크 ${k}: ${last.message}`);
-      v = { k, coll: last.coll || [], ways: last.roadSegs || [], shop: last.shop?.pos || null, shopN: last.shop?.norm || null, surf: surfIndex(last.road) };
+      const last = await buildNear(k, ab(f), demF(Math.floor(tx / 2), Math.floor(tz / 2)));
+      v = { k, coll: last.coll || [], ways: last.roadSegs || [] };
+      if (!station) {
+        v.shop = last.shop?.pos;
+        v.shopN = last.shop?.norm;
+        v.surf = roadSurface();
+        v.surf.add(last.road);
+      }
     }
-    built.set(k, v); return v;
+    if (!station) built.set(k, v);
+    return v;
   };
   const coll = new ChunkCollider(), SHOP = {};
-  let win = [], segs = [], ways = [], commit = 0;
-  const setWindow = keys => {
-    coll.byChunk.clear(); segs = []; ways = []; win = [];
+  let win = [], segs = [], ways = [], exits, commit = 0;
+  const setWindow = async (keys, station = false) => {
+    for (const k of coll.byChunk.keys()) coll.setChunk(k, null);
+    segs = []; ways = []; win = [];
+    exits = station ? placementCells(145) : null;
     for (const k of keys) {
-      const v = build(k); if (!v) continue;
-      coll.setChunk(k, v.coll); win.push(v); ways.push(...v.ways);
-      for (const w of v.ways) if (w.c <= 5 && w.pts) for (let i = 0; i + 1 < w.pts.length; i++) segs.push({ c: w.c, w: w.w, ax: w.pts[i][0], az: w.pts[i][1], bx: w.pts[i + 1][0], bz: w.pts[i + 1][1] });
+      const v = await build(k, station); if (!v) continue;
+      coll.setChunk(k, v.coll);
+      // Do not pin the worker's road buffers through sidewalkSurfaces
+      // for every station in the city. Exits query only these segments.
+      if (!station) { win.push(v); ways.push(...v.ways); }
+      for (const w of v.ways) if (w.c <= 5 && w.pts) for (let i = 0; i + 1 < w.pts.length; i++) {
+        const [ax, az] = w.pts[i], [bx, bz] = w.pts[i + 1];
+        const s = { c: w.c, w: w.w, ax, az, bx, bz };
+        if (station) exits.add(s, ax, az, bx, bz);
+        else segs.push(s);
+      }
     }
   };
   const streamer = {
     get committedCount() { return commit; },
-    roadSegsAround: (x, z, r, mc = 9) => segs.filter(s => s.c <= mc && Math.min(Math.hypot(s.ax - x, s.az - z), Math.hypot(s.bx - x, s.bz - z)) < r + 60),
+    roadSegsAround: (x, z, r, mc = 9) => (exits?.at(x, z, r + 60) || segs).filter(s => s.c <= mc && Math.min(Math.hypot(s.ax - x, s.az - z), Math.hypot(s.bx - x, s.bz - z)) < r + 60),
     roadWaysAround: () => ways,
     root: {
       traverse: cb => { for (const v of win) if (v.shop) cb({ material: SHOP, geometry: { attributes: { position: { array: v.shop } } } }); },
@@ -147,13 +128,13 @@ if (isMainThread) {
   const { lat: LAT, lon: LON, kx, kz } = man.origin, toX = v => (v - LON) * kx, toZ = v => (LAT - v) * kz;
   const sk = new Set();
   for (const s of stations) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sk.add(Math.floor((toX(s.lon) + a * 200) / 500) + ',' + Math.floor((toZ(s.lat) + b * 200) / 500));
-  setWindow([...sk]);
+  await setWindow(sk, true);
   const { createSubwaySystem } = await import(P('src/subway.js'));
   const scene = new THREE.Scene();
   const sub = createSubwaySystem({ scene: new THREE.Scene(), origin: man.origin, heightAt, mapRoads: man.mapRoads, streamer, stationsRaw: st });
   sub.refreshHeights();
   scene.add(sub.root);
-  built.clear();
+  await setWindow([]);
   // 버스 정류장(bus-stops): 칸마다 칸 중심 420m(런타임과 같은 입력, 앵커,가로등 회피,막힘 판정)
   const busAnch = stopAnchors(buildRoadGraph(man.mapRoads, man.places, man.zones));
   const isBlocked = createPropBlocker({ manifest: man, streamer, coll }), lampScratch = createStreetlightPlacementScratch();
@@ -170,14 +151,14 @@ if (isMainThread) {
   };
   // 간판 자리: 런타임 streamer fetchSigns(공동체 간판 + s_{tx}_{tz}.json) → signs.js createSignChunkTask(planChunkSigns, 1~2층 항목 → [x, z, 반폭])와 같은 입력,같은 식
   const { planChunkSigns } = await import(P('src/signs.js'));
-  const { loadWorkerData } = await import(P('src/worker-init-data.js'));
+  const { loadWorkerData, shopRows } = await import(P('src/worker-init-data.js'));
   const { pointInPoly } = await import(P('src/streamer.js'));
   const { commSigns } = await loadWorkerData(p => p);
   const spotsOf = v => {
     if (v.spots) return v.spots;
-    const [tx, tz] = v.k.split(',').map(Number), meta = man.chunks[v.k], cs = commSigns.get(`${tx}_${tz}`);
+    const meta = man.chunks[v.k];
     const raw = meta?.sFile && fs.existsSync(path.join(CD, meta.sFile)) ? JSON.parse(fs.readFileSync(path.join(CD, meta.sFile), 'utf8')) : null;
-    const shops = raw ? (cs ? [...cs, ...raw] : raw) : cs || [];
+    const shops = shopRows(commSigns.get(v.k), raw) || [];
     const items = v.coll.length ? planChunkSigns(shops, { shop: v.shop && v.shopN ? { pos: v.shop, norm: v.shopN } : undefined, blds: v.coll, pip: pointInPoly, heightAt }) : [];
     return (v.spots = items.filter(it => it[6] <= 2).flatMap(([f, t, hw]) => [f[0] + f[8] * t, f[1] + f[9] * t, hw]));
   };
@@ -188,7 +169,7 @@ if (isMainThread) {
     for (const k of [...built.keys()]) if (+k.split(',')[1] < tz - 1) built.delete(k);
     const keys = [];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) keys.push((tx + a) + ',' + (tz + b));
-    setWindow(keys);
+    await setWindow(keys);
     for (let cx = 0; cx < 2; cx++) for (let cz = 0; cz < 2; cz++) {
       const x0 = tx * 500 + cx * 250, z0 = tz * 500 + cz * 250, px = x0 + 125, pz = z0 + 125;
       const lamps = placeStreetlights({ roads: ways, cx: px, cz: pz, R: 420, maxCount: 600, heightAt, coverAt, isBlocked, requireSidewalk: true }, lampScratch);

@@ -121,6 +121,13 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
   const kinds = Array.from(geometry.index.array, i => geometry.attributes.aKind.getX(i));
   const firstPane = kinds.indexOf(1);
   assert.ok(firstPane > 0 && kinds.slice(firstPane).every(k => k === 1), 'nothing opaque is drawn after the glazing');
+  // The roof and frame cast. The panes stay out of the shadow pass.
+  assert.ok(stops.shelters.castShadow);
+  assert.equal(geometry.userData.solid, firstPane);
+  stops.shelters.onBeforeShadow();
+  assert.equal(geometry.drawRange.count, firstPane);
+  stops.shelters.onAfterShadow();
+  assert.equal(geometry.drawRange.count, Infinity);
 
   // Cast through the actual merged model. A metal pipe used to protrude through
   // both faces of the sign. The glass must still sit behind the bench.
@@ -164,6 +171,12 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
   assert.equal(stops.shelters.count, 1);
   assert.equal(stops.pools.count, 0);
   assert.equal(stops.pools.visible, false);
+  const commits = [];
+  scene.userData.refreshBusLabels = (x, z) => commits.push([x, z]);
+  lowSpec = false;
+  stops.update(1, { x: 1, z: 1 }, 'night');
+  stops.update(1, { x: 2, z: 2 }, 'night');
+  assert.deepEqual(commits, [[1, 1]], 'desktop refreshes once per placement, even at rest');
   let released = 0;
   for (const mesh of [stops.shelters, stops.pools]) for (const r of [mesh, mesh.geometry, mesh.material]) r.addEventListener('dispose', () => released++);
   stops.dispose();

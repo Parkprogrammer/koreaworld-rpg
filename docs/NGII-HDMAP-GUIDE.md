@@ -96,11 +96,21 @@ HGP7은 서울시 대각선 횡단보도 주변에서 비스듬히 만나는 B3 
 
 `node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
 
-광화문광장 동쪽과 세종대로 건너편의 보도 세 곳, 남단 교차로의 보행섬 두 곳은 A4 보도 경계(세부 유형 3)를 따릅니다. 차도에 닿는 경계를 50 cm 간격으로 읽고 표본에서 오차가 10 cm 이내가 되도록 단순화했습니다. 종로 쪽 모퉁이에서는 두 도로가 같은 A4 꼭짓점에서 만납니다. 모퉁이의 건물 쪽 가장자리와 보행섬 경사, 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 원본 다섯 건을 대조합니다.
+광화문광장과 건너편의 보도 다섯 곳, 남북 교차로의 보행섬 세 곳은 A4 보도 경계(세부 유형 3)를 따릅니다. 차도에 닿는 경계를 50 cm 간격으로 읽고 표본에서 오차가 10 cm 이내가 되도록 단순화했습니다. 종로 쪽 모퉁이에서는 두 도로가 같은 A4 꼭짓점에서 만납니다. 모퉁이의 건물 쪽 가장자리와 보행섬 경사, 높이는 게임 지형에 맞춘 추정값입니다. `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d`로 두 타일에 걸친 원본 여덟 건을 대조합니다. 도형의 중심을 기준으로 타일이 나뉘므로 동쪽 보도 A423BF057007은 이웃 타일 `0_-1`에서 읽습니다.
+
+광화문광장 북쪽의 유턴 입구는 B2 501의 양 끝, A2 회전 경로와 B3 화살표 두 개로 확인합니다. 이 사이의 흰 점선만 추정하며 노란 중앙선을 잇지 않습니다. 횡단보도 쪽 짧은 501은 도색 중심이 보행 구역에서 11 cm 떨어지도록 양 끝을 맞췄습니다. 같은 방향의 B2 503 두 조각은 3.77 m 떨어져 있어 이 틈을 점선의 빈 구간에 넣었습니다. B2 515는 보행섬 테두리를 돌아갑니다. 동쪽 골목의 횡단보도 두 곳은 서울시 위치와 도로 방향으로 축을 잡고 A4 보행섬과 양쪽 보도 경계에서 길이를 정합니다. 중앙 2 m 폭에 빈틈이 생기지 않도록 도색 양끝을 곡선 연석 아래로 12 cm씩 겹쳤습니다. 겹치는 길이는 추정값입니다. Esri World Imagery Wayback 공개본 32553, 64001, 12718에서 보이는 도로 형태를 비교했습니다. 공사 중인 부분은 촬영 시점과 실측 시점이 달라 최신 상태를 단정할 수 없습니다.
 
 광장 남단부터 KT 앞까지는 B2 501 두 줄 사이를 기준으로 삼고 양쪽 A2 차로의 방향, 높이, 순서로 흰 선을 검증합니다. 경계에서 같은 선이 여러 구역을 지나면 도로 메시의 실제 이음매에서 나눕니다. 점선의 시작 위치는 추정값입니다. Esri World Imagery Wayback의 2026년 2월 26일 공개본으로 차로가 하나 늘어나는 구간과 횡단보도, 모퉁이를 대조했습니다. 공개일은 촬영일과 다를 수 있습니다.
 
+KT 앞에서 동쪽 회전교차로로 들어가는 길은 A4 보도 사이와 두 정지선의 바깥 끝을 모두 덮도록 도로 폭을 잡습니다. 12.6m는 이 단면들을 잇는 추정 폭입니다. 한쪽으로 치우친 B2 501 두 줄과 그 끝을 먼저 연결하고, 506 차선이 530 정지선에 닿는지 확인합니다. 515 사이의 531은 차도 쪽 경계만 씁니다. Esri World Imagery Wayback에서 비스듬한 횡단보도와 골목 입구를 대조했습니다. B3 폭 8.2m인 입구에서 양쪽만 넓히고 흰 줄은 원래 6.5m 통로의 경사를 따릅니다. 지도 구역이 바뀌어도 보도 모퉁이가 이 입구를 덮지 않아야 합니다.
+
 원본이 바뀌면 보도 검사에 `--write`를 추가하고 `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write`와 `node scripts/build-station-paint.mjs --write`를 차례로 실행합니다. `tests/helpers/sejong.mjs`에서 웹의 삼각형과 PC 구역 파일을 같은 지점에서 확인합니다.
+
+강남역 동쪽 테헤란로에서는 보행섬 양쪽 B2 501을 먼저 잇고, 그 직각 단면에서 양방향 A2와 각 차선을 대조합니다. 502 유턴 경계 중 역순으로 중복된 두 쌍은 각각 한 번만 그립니다. 정밀도로지도에서 남쪽 접속로의 세 선이 한꺼번에 약 0.5 m씩 튀는 구간은 반대편 1차로로 검증 높이만 보간합니다. 게임은 실제 노면에 선을 붙입니다.
+
+같은 명령이 `data/roads/teheran-lines.json`에 B3 횡단보도 27개의 중심과 차선을 기록합니다. 보행섬 끝과 교차로 안쪽 흰 이중선은 B2, B3와 Esri World Imagery Wayback 공개본 32553에서 보이는 모양을 기준으로 추정했습니다. 두 차도 사이가 실제로 열린 유턴 구간은 비워 둡니다. `node scripts/fit-station-crossings.mjs --write`로 서울시 표식도 맞춘 뒤 `tests/helpers/teheran.mjs`의 같은 지점에서 웹과 PC의 최상단 면을 비교합니다.
+
+도로 폭이나 정점이 달라지면 `node scripts/build-playgrounds.mjs`로 운동장 입력 기록을 갱신하고 `node scripts/build-road-paint.mjs --write`로 차선 길이를 다시 계산합니다. `node tests/regress-playgrounds.mjs`로 운동장 배치를 확인합니다. 중앙선 보정에 쓰이는 도로가 바뀌면 `scripts/build-road-medians.mjs`로 결과를 비교한 뒤 보정 자료를 갱신합니다.
 
 ### 전국 도로와 차량 경로
 
@@ -336,11 +346,21 @@ For an arm missing from B3, `build-station-paint.mjs` looks up a single or split
 
 Run `node scripts/build-station-paint.mjs` to check the fit. If a source changes, inspect the road sections, stops and islands, then regenerate with `--write`. A changed road, stop or crossing invalidates the tile's fit. Run `node tests/road-paint.mjs` and `node tests/hd-zebra-clearance.mjs` to check the surface and paint clearances.
 
-Three footways on either side of Sejong-daero and both refuges at the south end of Gwanghwamun Square use A4 footway boundaries (subtype 3). Sample the kerb every 50 cm and simplify within 10 cm of those samples. At the turn onto Jong-ro both halves share one A4 vertex. The back of the corner, ramp slopes and island heights are estimates. Run `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d` to check all five records.
+Five footways and three refuges around Gwanghwamun Square use A4 footway boundaries (subtype 3). Sample the kerb every 50 cm and simplify within 10 cm of those samples. At the turn onto Jong-ro both halves share one A4 vertex. The back of the corner, ramp slopes and island heights are estimates. Run `node scripts/build-sejong-kerbs.mjs ../data-hdmap/survey-3d` to check all eight records in two tiles. Polygon ownership places the eastern pavement A423BF057007 in the adjacent tile `0_-1`.
+
+North of the square, the ends of the B2 501s, an A2 turn and two B3 arrows establish the U-turn opening. The white dashes across that opening are estimated. Both ends of the short transverse 501 share a centreline clearance of 11 cm from the crossing. A 3.77 m interruption between two B2 503s falls inside the blank part of a dash period. The B2 515 wraps around the refuge. On the side street, use the two city crossing locations and the road directions for the axes, then fit each band to the A4 kerbs. An estimated 12 cm overlap beneath the curved kerbs keeps the middle 2 m of the crossing continuous. We compared the layout with Esri World Imagery Wayback releases 32553, 64001 and 12718. Construction and survey dates differ, so those views cannot confirm the present layout.
 
 From the south end of the square to KT, start at the pair of B2 501 lines. Verify the white dividers against the direction, height and order of adjacent A2 lanes. Split continuous lines at the actual mesh seam between cells. Dash phase is estimated. The lane opening, crossings and corner were compared with the 26 February 2026 release of Esri World Imagery Wayback. The capture date may differ from the release date.
 
+East of KT, use the A4 kerbs and the outside ends of the two offset stops at the rotary to estimate a common 12.6 m road width. Connect the off-centre pair of B2 501s and their cap first, then check the 506 divider against the 530 stop. Use the traffic side of the 531 between the two 515s. Esri World Imagery Wayback shows the skewed crossing and the alley entrance. Flare only the two edges of the 6.5 m aisle to cover the 8.2 m B3 band. The bars follow the slope of the original aisle. A corner from the adjacent tile must keep clear of the opening.
+
 To publish reviewed changes, add `--write` to the kerb check. Then run `node scripts/fit-median-routes.mjs --root=../data-hdmap/survey-3d --write` and `node scripts/build-station-paint.mjs --write` in that order. The probes in `tests/helpers/sejong.mjs` check the web triangles and the PC region at the same positions.
+
+On Teheran-ro east of Gangnam Station, join the two B2 501s on either side of each refuge first. Check the A2 travel paths and the other stripes in the same transverse sections. Two pairs of 502s trace the U-turn boundary in opposite directions. Draw each pair once. On the southern approach, three records share a step of about half a metre. Interpolate only the validation heights from the opposing first lane. The actual road mesh supplies the paint heights.
+
+The same commands write the stripes and 27 B3 area centroids to `data/roads/teheran-lines.json`. The refuge ends and the double white outline inside the junction are estimates based on B2, B3 and Esri World Imagery Wayback release 32553. Leave the U-turn opening clear. Run `node scripts/fit-station-crossings.mjs --write` to realign the municipal marks too. The probes in `tests/helpers/teheran.mjs` check the top surface at the same locations on the web and PC.
+
+When the road width or vertices change, run `node scripts/build-playgrounds.mjs` to refresh the field placement inputs and `node scripts/build-road-paint.mjs --write` to recalculate stripe distances. Check field placement with `node tests/regress-playgrounds.mjs`. For roads with surveyed medians, compare the results of `scripts/build-road-medians.mjs` before updating the fit.
 
 ## Regional road build
 

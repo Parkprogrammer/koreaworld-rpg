@@ -27,6 +27,47 @@ def image(seed, flat=False):
 
 
 class LocalTools(unittest.TestCase):
+    def test_scene_materials(self):
+        # A stale shader can leave valid World.json and mesh files behind.
+        table = self.path / "Source/KOOPWorld/Public/KoopSurfaces.h"
+        graph = self.path / "Source/KOOPWorldEditor/KoopMaterials.h"
+        for target in (table, graph):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((prepare.PROJECT / target.relative_to(self.path)).read_bytes())
+        paths = prepare.scene_materials(self.path)
+        self.assertEqual(len(paths), 6)
+        self.assertTrue(any("footshade" in p.name for p in paths))
+        with self.assertRaisesRegex(ValueError, "bake"):
+            prepare.check_scene_materials(self.path)
+        paths[0].parent.mkdir(parents=True)
+        for asset in paths:
+            asset.write_bytes(b"fixture")
+        text = graph.read_text(encoding="utf-8-sig")
+        graph.write_bytes(text.replace("\n", "\r\n").encode("utf-8-sig"))
+        self.assertEqual(paths, prepare.scene_materials(self.path))
+        prepare.check_scene_materials(self.path)
+        paths[-1].write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "bake"):
+            prepare.check_scene_materials(self.path)
+        paths[-1].write_bytes(b"fixture")
+        graph.write_bytes((text + "// different coating\n").encode("utf-8"))
+        with self.assertRaisesRegex(ValueError, "bake"):
+            prepare.check_scene_materials(self.path)
+
+    def test_landmark_lighting(self):
+        prepare.check_light({})
+        prepare.check_light({}, site=True)
+        prepare.check_light({"light": {"ramp": [0, .55, 1]}}, site=True)
+        prepare.check_light({"light": {"ramp": [.11, .55, 1], "power": 1.23}}, site=True)
+        prepare.check_light({"lampTint": [.76, .72, .68], "lampPower": 1})
+        for record in ({"lampTint": [0, 1, 1]}, {"lampPower": 1},
+                       {"lampPower": 1, "lampTint": [1, 1, -1]}):
+            with self.assertRaises(ValueError):
+                prepare.check_light(record)
+        for power in (False, -1, 1e39, float("nan"), float("inf"), "1", 3e38):
+            with self.assertRaises(ValueError):
+                prepare.check_light({"light": {"ramp": [0, .55, 2], "power": power}}, site=True)
+
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)

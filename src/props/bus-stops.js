@@ -5,18 +5,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_DV, SIDEWALK_LIFT, stopAnchors, placeBusStops, placeBusStopsSteps, fitFixedStops } from './bus-stop-placement.js';
 import { placeBoulevardTrees } from './sidewalk-props-placement.js';
 import { loadStreetTrees } from '../street-trees.js';
-import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader } from './streetlights.js';
+import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader, SHELTER_LAMP } from './streetlights.js';
 import { warmHidden } from '../zero-hitch.js';
 import { SNOW_U } from '../tree-wind.js';
 
 export { stopAnchors, placeBusStops };
 
+export const CANOPY_DX = 2;
 const MAX_SHELTERS = 160; // 반경 420 m 안 간선 정류장 상한 (도심 최대 약 60곳)
 const POOL_SCALE = [SHELTER_LEN * 0.45, SHELTER_DEPTH * 0.4];
 const POOL_PTS = [-1, 0, 1].flatMap(u => [-1, 0, 1].map(v => [u, v]));
 
-function buildShelterGeometry() {
-  const TM = getTrafficMeta();
+export function buildShelterGeometry(TM = getTrafficMeta()) {
   if (!TM.shelterSpecs) return new THREE.BoxGeometry(1, 1, 1);
   const PAL = TM.shelterPal, H = 2.62, sz = -SHELTER_DEPTH / 2 + SIGN_DV;
   const parts = [
@@ -26,6 +26,11 @@ function buildShelterGeometry() {
       k === 6 ? new THREE.CylinderGeometry(w / 2, w / 2, d, 24).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
   ].flat();
   const merged = mergeGeometries(parts, false);
+  // The glass panes close the list. Sunlight passes through them.
+  const kind = merged.attributes.aKind, index = merged.index;
+  let solid = 0;
+  while (solid < index.count && kind.getX(index.getX(solid)) !== 1) solid++;
+  merged.userData.solid = solid;
   parts.forEach(g => g.dispose());
   return merged;
 }
@@ -55,7 +60,11 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   const uGlow = { value: 0 };
   const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow);
   const shelters = new THREE.InstancedMesh(geo, mat, maxCount);
-  shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = true;
+  shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = shelters.castShadow = true;
+  if (geo.userData.solid) {
+    shelters.onBeforeShadow = () => geo.setDrawRange(0, geo.userData.solid);
+    shelters.onAfterShadow = () => geo.setDrawRange(0, Infinity);
+  }
   shelters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const TM = getTrafficMeta();
   const poolMat = makePoolMat(uGlow, TM.canopyLed || [1, 0.9, 0.78], TM.busPoolFrag);
@@ -111,10 +120,13 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
     shelters.computeBoundingSphere(); pools.computeBoundingSphere();
     streamer.setTreeAvoid?.(placed);
-    // Low-spec skips the rooftop batch that normally refreshes bus-boards.js.
-    // Keep the last placement for a late module load, never poll it per frame.
+    // The canopy lights the people waiting under it: two points along the roof join the lamp list.
+    streetlights?.shelterLamps?.(lowSpec ? [] : placed.flatMap(p => [-CANOPY_DX, CANOPY_DX].map(o => ({ hx: p.x + o * Math.cos(p.yaw), hz: p.z - o * Math.sin(p.yaw), y: p.y, h: SHELTER_LAMP[0], dim: SHELTER_LAMP[1] }))));
+    // A late road or pavement can move a shelter while the player stands
+    // still. Refresh at commit. Low-spec also needs the last position for
+    // a late module load because it skips the rooftop batch.
     scene.userData.busLabelView = lowSpec ? { x, z } : null;
-    if (lowSpec) scene.userData.refreshBusLabels?.();
+    scene.userData.refreshBusLabels?.(x, z);
     bx = x; bz = z;
   }
 

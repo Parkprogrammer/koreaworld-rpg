@@ -301,6 +301,7 @@ const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   let filePath = path.join(DIST, urlPath === '/' ? 'index.html' : urlPath);
   if (!filePath.startsWith(DIST) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    console.warn('[perf] HTTP 404', urlPath);
     res.writeHead(404); res.end('Not found'); return;
   }
   const ext = path.extname(filePath);
@@ -398,7 +399,7 @@ flight_scenario = """async () => {
           const stats = g.streamer.stats();
           return streamingIdle(stats) && stats;
         });
-        if (!start) throw new Error('Flight setup did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (!start) throw new Error('Flight setup did not settle: ' + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
         // The nightly sample ends on streaming activity. The manual stress
         // run retains the full 600 ticks and the original four-tick cadence.
         const stress = ${stress};
@@ -470,7 +471,7 @@ flight_scenario = """async () => {
           g.streamer.flushCommits(0);
           return streamingIdle(g.streamer.stats());
         });
-        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
         if (g.streamer.pendingUploads) await renderReady();
         g.streamer.drainDisposals();
         const stats = g.streamer.stats();
@@ -905,7 +906,7 @@ with sync_playwright() as p:
           });
           if (!settled) {
             throw new Error('Streaming did not settle at (' + tx + ', ' + tz + '): '
-              + JSON.stringify(g.streamer.stats()));
+              + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
           }
           g.zones.update(g.st.pos);
           if (tx !== 0 || tz !== 0) {
@@ -928,7 +929,15 @@ with sync_playwright() as p:
         const hlodCityCheck = checkHlodMasking();
 
         const crossShotInfo = await g.shot(37.4793, 126.9527, 189);
-        const crossShotStats = g.streamer.stats();
+        // shot() settles for at most 8 s. On the hosted low-spec runner the
+        // last near chunk can still be committing then (near 3 of 4 once in
+        // Full regression). Count after the queues drain, as at City Hall:
+        // a chunk that shot() never requested stays missing.
+        const crossShotStats = await waitFor(() => {
+          g.streamer.flushCommits(0);
+          const cur = g.streamer.stats();
+          return streamingIdle(cur) && cur;
+        }) || g.streamer.stats();
         g.endShot();
 
         await drainChunkCycle(sx, sz);
@@ -1368,7 +1377,7 @@ function checkScenes(report) {
   assert.equal(report.postPreemptSnuActive, false, 'Expected SNU zone deactivated when settled at City Hall (0,0)');
   assert.ok(report.hlodSnuCheck.ok && report.hlodSnuCheck.maskedVerified > 0, `SENTINEL-03 HLOD active-chunk masking failed at SNU: ${JSON.stringify(report.hlodSnuCheck)}`);
   assert.ok(report.hlodCityCheck.ok && report.hlodCityCheck.maskedVerified > 0, `SENTINEL-03 HLOD active-chunk masking failed at City Hall: ${JSON.stringify(report.hlodCityCheck)}`);
-  assert.ok(report.crossShotStats.near >= 4, `Cross-district shot() dropped near chunks: got ${report.crossShotStats.near}`);
+  assert.ok(report.crossShotStats.near >= 4, `Cross-district shot() dropped near chunks: got ${report.crossShotStats.near} (shot settled: ${report.crossShotInfo?.settled}, ${JSON.stringify({ inFlight: report.crossShotStats.inFlight, queued: report.crossShotStats.queued, commitQueueLen: report.crossShotStats.commitQueueLen })})`);
   assert.ok(report.crossShotStats.terrainLoaded >= 1, `Cross-district shot() dropped terrain DEM tiles: got ${report.crossShotStats.terrainLoaded}`);
   assert.ok(typeof report.crossShotInfo?.ground === 'number', `Cross-district shot() invalid ground height: ${report.crossShotInfo?.ground}`);
 

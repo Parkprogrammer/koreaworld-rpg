@@ -28,7 +28,11 @@ export function worldFrame(g = globalThis.__game) {
       pitch,roll,spin,steer,signal]);
     return actors.length;
   }
-  for (const a of g.traffic?.agents ?? []) {
+  const inside=!!(g.home?.active || g.interact?.inside);
+  const sceneSample=!inside && globalThis.__koopScenes?.sample(ox,oz);
+  const secondary=sceneSample?.labels?null:sceneSample;
+  const isolated=secondary && !(secondary.flags&1);
+  for (const a of isolated?[]:g.traffic?.agents ?? []) {
     if (!a?.active || !a.motion) continue;
     const m = a.motion;
     // Read the actual instance transform. Vehicle placement includes the
@@ -50,21 +54,27 @@ export function worldFrame(g = globalThis.__game) {
       (optional(a.wp) ?? 0)*Math.PI*2,optional(a.sa) ?? 0,signal & 31);
   }
   const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
-  const inside=!!(g.home?.active || g.interact?.inside);
-  if (inside) globalThis.__koopActivities?.clear?.();
+  if (inside || secondary) globalThis.__koopActivities?.clear?.();
   body?.street?.begin();
   const street=st.mode==='walk' && !inside ? body?.street : null,candidates=[];
-  for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
+  const people=isolated?[]:[g.npc?.active,g.npc?.crowd];
+  const guests=secondary && globalThis.__koopScenes.guests;
+  if (guests) people.push(guests);
+  for (const group of people) for (const a of group?.[Symbol.iterator] ? group : []) {
     if (!a || a.ab || (person?.uuid && a.npc?.uuid===person.uuid)) continue;
     // Keep the ordinary 48-row model key as the fallback. The optional
     // layer reads the same phase and transition, never a citizen record.
-    const mode = a.gaitMode ?? 0, phase = (mode > 0 ? a.p : a.idlePhase) || 0;
+    const passenger=group===guests;
+    const mode = a.gaitMode ?? 0, phase = (passenger?a.phase:mode>0?a.p:a.idlePhase) || 0;
     const row = (mode === 2 ? 32 : mode === 1 ? 0 : 16-mode*4) +
       Math.floor((phase - Math.floor(phase))*(mode > 0 ? 16 : 4));
     const arch = /^kr-[a-z-]+$/.test(a.arch) ? a.arch : 'kr-office-m';
-    const k=actor(a, 'citizen', arch + '_' + row, a.x, a.y, a.z, a.yaw, a.spd, a.hs);
+    // Passengers and hopping spectators use the rendered height. Keep the
+    // collision foot and the original route in the simulation untouched.
+    const y=passenger || (a.buskLift>0 && Number.isFinite(a._gy)) ? a._gy : a.y;
+    const k=actor(a, 'citizen', arch + '_' + row, a.x, y, a.z, a.yaw, a.spd, a.hs);
     if (k && row>=0 && row<48 && Number.isFinite(phase)) {
-      street?.consider(a,k-1,camera.position,candidates);
+      street?.consider(a,k-1,camera.position,candidates,y);
       const p=(phase-Math.floor(phase))*(mode>0?16:4);
       gait.push([k-1,p-Math.floor(p),optional(a.fadeMode),optional(a.fadePhase),optional(a.fadeWeight)]);
       // Decode the actual instanced attributes. Use the original, smooth
@@ -76,8 +86,11 @@ export function worldFrame(g = globalThis.__game) {
       const bounded=(v,min,max)=>Math.max(min,Math.min(max,optional(v)??0));
       const [skin,hair,legs]=Array.isArray(a.lk)||ArrayBuffer.isView(a.lk)?a.lk:[];
       const dressed=[skin,hair,legs,a.c].every(c=>Number.isInteger(c)&&Math.abs(c)<=0xffffff) && a.c>=0;
-      faces.push([k-1,bounded(a.hdY,-1.2,1.2),bounded(q,0,1),bounded(smile,-1,1),
-        bounded(time??g.worldFrames/60%10000,0,10000),bounded(a.wf??1,.5,1.5),
+      const seconds=bounded(time??g.worldFrames/60%10000,0,10000);
+      const head=bounded(a.hdY,-1.2,1.2),pose=bounded(q,0,1),mouth=bounded(smile,-1,1);
+      const reaction=globalThis.__koopDetail?.react?.(a,seconds,head,pose,mouth);
+      faces.push([k-1,reaction?.[0]??head,reaction?.[1]??pose,reaction?.[2]??mouth,
+        seconds,bounded(a.wf??1,.5,1.5),
         dressed?skin:0,dressed?hair:0,dressed?a.c:0,dressed?legs:0,weather??0]);
     }
   }
@@ -120,7 +133,7 @@ export function worldFrame(g = globalThis.__game) {
   const phase = (st.walkPhase || 0) / (2 * Math.PI);
   const moving = st.mode === 'walk' && ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
     .some(key => g.keys?.has(key));
-  const row = moving ? (g.keys.has('ShiftLeft') || g.keys.has('ShiftRight') ? 32 : 0)
+  const row = secondary?.flags&4 ? 24 : moving ? (g.keys.has('ShiftLeft') || g.keys.has('ShiftRight') ? 32 : 0)
     + Math.floor(16 * (phase - Math.floor(phase))) : 16;
   const flight = st.mode === 'fly' && st.flyVel;
   let arch='kr-youth-m',scale=1;
@@ -158,7 +171,8 @@ export function worldFrame(g = globalThis.__game) {
       vehicle: st.mode === 'drive' ? symbol(st.car.id) : null },
     camera: { position: point(eye.x,eye.y,eye.z), quaternion: [q.x,q.y,q.z,q.w],
       verticalFov: camera.fov, aspect: camera.aspect },
-    sky: { hour: clockHour, pinned: g.env?.pinnedTod, weekday: Number.isInteger(g.weekday)?g.weekday:undefined, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
+    sky: { hour: clockHour, pinned: g.env?.pinnedTod, tod:g.env?.tod,
+      weekday: Number.isInteger(g.weekday)?g.weekday:undefined, altitude: optional(sun?.alt ?? moon?.sunAlt), azimuth: optional(sun?.az ?? moon?.sunAz),
       // Capture the actual facade uniform, including presets and partial
       // loads. Its update cadence can differ from the game clock.
       windowRates: g.streamer?.windowRates,
@@ -168,7 +182,10 @@ export function worldFrame(g = globalThis.__game) {
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.snowCover),
       cloud: optional(weather?.cloudO) },
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
-    ...(!inside && globalThis.__koopActivities && {activity:globalThis.__koopActivities(pos.x,pos.y,pos.z,ox,oz)}),
-    ...(!inside && globalThis.__koopTransport && {rides:globalThis.__koopTransport(pos.x,pos.y,pos.z,ox,oz)}),
+    ...(secondary && {secondary}),
+    ...(sceneSample?.labels && {boards:sceneSample}),
+    ...(!inside && !secondary && globalThis.__koopStreet && {fixtures:globalThis.__koopStreet(ox,oz)}),
+    ...(!inside && !secondary && globalThis.__koopActivities && {activity:globalThis.__koopActivities(pos.x,pos.y,pos.z,ox,oz)}),
+    ...(!inside && !secondary && globalThis.__koopTransport && {rides:globalThis.__koopTransport(pos.x,pos.y,pos.z,ox,oz)}),
   };
 }
