@@ -9,8 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+// SMOKE_URL checks a page that is already published (scripts/live-check.mjs) in place of dist/.
+const live = process.env.SMOKE_URL;
 const DIST = path.resolve('dist');
-if (!fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
+if (!live && !fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -19,8 +21,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
-await new Promise(r => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+if (!live) await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = live || `http://127.0.0.1:${server.address().port}/`;
 
 const py = `
 import json, os, sys, time
