@@ -235,6 +235,21 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 
 <a id="exhibition-stall"></a>
 
+### 평양의 길가 매점 / Pyongyang street kiosks
+
+[청량음료 매점](https://commons.wikimedia.org/?curid=31721107)의 흰 골판 벽, 짙은 녹색 처마, 콘크리트 기단과 미닫이창을 살폈다. [여러 판매창이 이어진 사진](https://commons.wikimedia.org/?curid=31720983)에서는 창 위의 작은 간판과 창가의 안내 종이, 꽃병을 참고했다. 39.02721, 125.72786 근처에서는 나란히 선 두 매점의 창과 옆문, 뒷벽을 돌아볼 수 있다.
+
+The [drinks kiosk](https://commons.wikimedia.org/?curid=31721107) shows white ribbed siding, a dark green fascia, a concrete plinth and sliding windows. The [row of service windows](https://commons.wikimedia.org/?curid=31720983) shows small signs, paper notices and a vase. Walk around the pair near 39.02721, 125.72786 to see the windows, service doors and rear walls.
+
+| 지도에 표시된 매점 / Mapped kiosks | 게임에서의 추정 용도 / Illustrative use |
+| --- | --- |
+| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료 / Drinks |
+| [4816593630](https://www.openstreetmap.org/node/4816593630), [9044420273](https://www.openstreetmap.org/node/9044420273), [9044465357](https://www.openstreetmap.org/node/9044465357) | 잡화 / Dry goods |
+
+OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나 도로를 향해 판매창을 돌리고, 보행로와 겹치거나 지면 높이 차가 큰 후보는 제외했다. 사진 속 매점과 개별 지점의 일치 여부는 확인하지 못했다. 외벽 치수, 간판 문구, 진열 상품과 가려진 면은 추정했다. 판매와 인구 통계에는 연결하지 않는다.
+
+Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
+
 ### 평양 전람회장의 간식 매대 / Pyongyang trade fair stalls
 
 | 관찰한 부분 / Features | 2014년 9월 사진 / September 2014 photographs |
