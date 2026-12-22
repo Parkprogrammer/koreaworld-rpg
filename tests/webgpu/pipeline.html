@@ -8,6 +8,7 @@ import { Discard, Fn, If, color, modelViewProjection, output, positionLocal, vec
 import { createPicture } from '/src/webgpu/pipeline.js';
 import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
+import { keepEnvironment } from '/src/webgpu/environment.js';
 import { cellPicture, paintCells } from '/src/webgpu/cells.js';
 const W = 480, H = 270;
 const box = (x, y, z, w, h, d, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
@@ -49,6 +50,17 @@ window.start = async mode => {
   camera.position.set(0, 1.7, 2); camera.lookAt(0, 1, -8);
   let picture;
   const api = window.api = {
+    // A new reflection of the sky, as environment.js of the game makes them. Counts the shaders that were built.
+    built: 0,
+    sky(red, green, blue) {
+      const make = api.pmrem ||= new T.PMREMGenerator(r), room = new T.Scene(); room.background = new T.Color(red, green, blue);
+      const next = make.fromScene(room, 0, .1, 100, { size: 256 }); api.probe?.dispose(); api.probe = next; scene.environment = next.texture;
+      if (keepEnvironment(scene)) picture.refresh();
+    },
+    count() {
+      const { _nodes } = r, make = api.make ||= _nodes._createNodeBuilder; api.built = 0;
+      _nodes._createNodeBuilder = function (o, ...a) { if (o.scene === scene) api.built++; return make.call(this, o, ...a); };
+    },
     // A picture of 2 by 4 cells made as the street name signs are: row by row, then one cell again.
     async cells() {
       const t = Object.assign(new T.DataTexture(null, 64, 64, T.RGBAFormat), { colorSpace: T.SRGBColorSpace, magFilter: T.NearestFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true });

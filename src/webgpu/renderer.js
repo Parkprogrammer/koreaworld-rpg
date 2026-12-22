@@ -6,6 +6,7 @@ import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
 import { mayStart, watch } from './guard.js';
 import { paintCells } from './cells.js';
+import { keepEnvironment } from './environment.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
@@ -77,6 +78,7 @@ export class GameRenderer extends WebGPURenderer {
     if (!this.initialized) return;
     this.release();
     if (this.main) paintCells(this);
+    if (keepEnvironment(scene)) this.picture?.refresh();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
   }
@@ -100,6 +102,7 @@ export class GameRenderer extends WebGPURenderer {
     const run = () => super.compileAsync(object, camera, scene);
     const turn = (this.compiling || Promise.resolve()).then(() => ready).then(() => {
       this.outside = this.targetState;
+      keepEnvironment(scene || object);
       try { return this.picture ? this.picture.compile(object, camera, scene, run) : run(); }
       finally { this.outside = null; }
     });

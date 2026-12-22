@@ -61,6 +61,16 @@ try {
       for (let y = 120; y < 162; y++) for (let x = 206; x < 222; x++) { const [r, g] = at(walked, x, y); if (r > g * 1.35 + 6) trail++; }
       assert.ok(trail < 8, `${mode} ${tier}: ${trail} pixels of trail`);
       await page.evaluate(() => { api.mover.position.x = -2; api.place(3); api.draw(12); });
+      if (tier === 'high') {
+        await page.evaluate(() => { api.sky(.2, .4, 1); api.draw(12); api.count(); });
+        const cool = await shot(tier + '-sky-cool');
+        await page.evaluate(() => { api.sky(1, .5, .2); api.draw(12); });
+        const warm = await shot(tier + '-sky-warm'), now = at(warm, 440, 152), old = at(cool, 440, 152);
+        assert.equal(await page.evaluate(() => api.built), 0, mode + ': a new sky must not build shaders again');
+        assert.ok(now[0] > old[0] + 4 && now[2] < old[2] - 4, `${mode}: ground under a blue sky ${old}, under a red one ${now}`);
+        await page.evaluate(() => { api.sky(.6, .6, .6); api.draw(12); });
+        assert.equal(await page.evaluate(() => api.picture.failed), false);
+      }
       // Values that change while everything stands still have to arrive all the same. One tier is enough.
       if (tier === 'high') for (const [what, change] of [['a colour asked from the material', 'api.paint[0].userData.tint.setRGB(.7, .1, .1)'], ['a shared value', 'api.level.value = .5'], ['a plain colour', 'api.grey.color.set(0x5a7a5a)'],
         ['the sun', 'api.sun.intensity = 2; api.sun.color.set(0xffc080)'], ['a swapped shape', 'api.boards[1].geometry = new api.T.BoxGeometry(.5, 1.4, .2)'], ['a moved board', 'api.boards[2].position.y = 3.2']]) {

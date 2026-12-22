@@ -116,6 +116,8 @@ export function createPicture(renderer) {
   return {
     get tier() { return name; }, still, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
+    // Every object writes its values again in the next pictures.
+    refresh() { renew = 4; },
     // For tests: the chain that draws a scene.
     chain: scene => chains.get(scene),
     get shadows() { return tier.cascades.length > 0; },
