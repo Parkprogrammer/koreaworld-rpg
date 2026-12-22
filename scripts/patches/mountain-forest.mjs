@@ -40,8 +40,6 @@ vec3 crowns(vec2 p,out vec2 pick){
 `);
 
 let main = strip(T[1]);
-// One metre of wobble broke paved edges into puddle shapes. Lawns end at a kerb there.
-main = main.replace('+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.18-.5,', '+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.05-.5,');
 main = before(main, 'vec3 tL=mix(tB,', `
 float woodBare=step(2.,uSgT.x),woodFall=(1.-woodBare)*clamp(uSgA*2.857,0.,1.);
 if(tFm>.001){

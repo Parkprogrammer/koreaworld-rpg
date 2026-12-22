@@ -104,6 +104,18 @@ The words 버스전용 on Seoul's central bus lanes are drawn in the road shader
 
 서울 중앙버스차로의 "버스전용" 글자는 도로 셰이더가 그리고 `public/structs/bus-words.js`가 자리를 정합니다. 실제 배치는 공개 자료가 없어 글자 모양, 순서, 약 60 m 간격은 추정입니다.
 
+### Worn street furniture / 낡은 거리 시설물
+
+`prop_wear.webp` is one linear 512 px map (60 KB) shared by lamp posts, signals, utility poles, fences, bollards, cabinets, benches, bins and other street props. `public/app-ext/prop-wear.js` adds it to the materials these props already have: rubbed paint, rust, rain streaks, dust on ledges and dirt round the foot. It adds no triangles and no draw calls. All three photographs are [Poly Haven CC0](https://polyhaven.com/license). Run `node scripts/textures/build-prop-wear.mjs` to verify the source hashes and rebuild the map. How worn each prop is comes from its position. It is an estimate, not a survey.
+
+가로등, 신호등, 전봇대, 울타리, 볼라드, 제어함, 벤치, 수거함 등이 60 KB 지도 한 장을 함께 씁니다. 삼각형과 그리기 횟수는 늘지 않습니다. 시설물마다 낡은 정도는 위치로 정한 추정이며 실측이 아닙니다.
+
+| Source | Channel |
+| --- | --- |
+| [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | Red, where paint gives way first |
+| [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | Green, streaks left by rain |
+| [Painted Concrete](https://polyhaven.com/a/painted_concrete) | Blue, uneven grime and scratches |
+
 ### Measured daylight and local glazing / 도시 환경광과 창문 반사
 
 Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.com/license) maps with the street lighting pass. Run `node scripts/textures/build-city-light.mjs` to verify the source hashes and rebuild them. No external requests are made by the game for these sources.
