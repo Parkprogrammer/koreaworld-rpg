@@ -104,6 +104,12 @@ Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.
 
 환경광은 런던에서 촬영된 HDRI를 사용합니다. 가까운 일반 건물의 창에는 게임 내 거리의 네 방향을 번갈아 렌더링해 반영합니다. 외벽 재료와 색은 건물 분류와 색상에 따라 추정했습니다. 각 건물의 실측 자료는 아닙니다.
 
+### Shade across the city / 먼 거리 그림자
+
+The detailed sun shadow covers about 210 m ahead at street level. A second 2048 px map, 1.5 km wide, continues the shade of buildings and landmarks beyond it (`public/app-ext/far-shadow.js`). It is drawn again only after the viewer, the sun or the loaded tiles move. Trees, people and vehicles are left out. `?far=0` turns it off for comparison. Clear noon light uses a warm sun and a nearly neutral fill in shade. These values were matched by eye and are not measurements.
+
+가까운 그림자는 걸을 때 앞쪽 약 210 m까지 그립니다. 그 너머 건물과 랜드마크의 그늘은 폭 1.5 km의 두 번째 그림자가 이어 줍니다. 위치, 해, 불러온 구역이 바뀔 때만 다시 그리며 나무, 사람, 차는 넣지 않습니다. 맑은 낮의 햇빛 색과 그늘 밝기는 눈으로 맞춘 추정값입니다.
+
 ### Cinematic lighting / 시네마틱 조명
 
 Desktop High and Ultra gather indirect light at 50% and 55% of each output dimension. Cinematic with temporal filtering uses 56.25% and rotates the lighting samples between frames. The scene and final image keep the selected output size. The two RGBA16F history buffers use about 32 MiB at 1920 × 1080. Above 4,194,304 pixels or if either buffer is incomplete, the renderer skips temporal filtering and uses a denser single-frame gather. Camera cuts and projection changes discard history. Moving objects rely on depth and colour rejection, so fast motion can still leave trails.
@@ -258,6 +264,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 ## Characters
 
 - Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.
+- Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
 ## Third-party CC0 models
