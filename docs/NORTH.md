@@ -162,6 +162,36 @@ Search for `Pyongyang TV Tower` in Pyongyang to look up towards Moran Hill from 
 
 Search for `Hamhung Corner Flats`. Walk up to the shop below the curved balconies and look across the junction for `Hamhung Mint Gallery Flats` and `Hamhung Photo Studio and Street Flats`. The storefronts and parked bicycles are scenery. See the [location and source notes](NORTH_PHOTOS.md#hamhung-quarter) for the limits of the reconstruction.
 
+### 라선의 라진광장 일대 / Rajin Square in Rason
+
+'라진 남산호텔'을 찾아 정면 계단을 오른다. 서점과 커피점 사이에서 안쪽 계단을 찾아 2층 객실로 간다. 밤에는 간판과 지붕을 두른 불빛이 잘 보인다. '라진광장'에서는 자전거와 양산 옆 유리벽을 따라 걷다 세 출입구 중 하나로 들어간다. '황금의삼각주은행'에서는 현관 기둥 사이를 지나 창구까지 갈 수 있다. 은행과 가게는 둘러보는 공간이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-square)
+
+Search for 'Namsan Hotel, Rajin' and take the front steps. The stairs between the bookshop and the coffee shop lead to an upstairs room. The sign and roof trim light up at night. At 'Rajin Square', walk past the bicycle and parasol and try any of the three entrances in the glass frontage. At 'Golden Triangle Bank', walk between the columns to the tellers. You can explore the shops and bank without making transactions. [Photos and estimates](NORTH_PHOTOS.md#rajin-square)
+
+### 신의주청년역과 역전 / Sinuiju Station and the square
+
+'신의주청년역'에서 시계 아래 계단을 오른다. 대합실의 남색 의자를 지나 '타는 곳'으로 나가면 간식 손수레와 아치형 지붕이 보인다. '신의주역 광장'을 검색하면 꽃이 놓인 단상 앞에 도착한다. 단상 너머 '신의주 평안북도혁명사적관'에는 철교와 배의 모형이 있다.
+
+Take the steps below the clock at Sinuiju Chongnyon Station. Walk past the blue seats to the snack cart and curved platform roof. Search for Sinuiju Station Square to reach the flower display. Inside the North Phyongan Provincial Revolutionary Museum beyond it, look for models of a bridge and a ship.
+
+'신의주정거장려관'의 열쇠판과 '평안북도도서관'의 지구의도 찾아볼 수 있다. 승차와 물건 구입은 지원하지 않는다. [사진과 추정 범위](NORTH_PHOTOS.md#sinuiju-square)에 실제 자료와 게임용 구성을 구분했다.
+
+Find the key rack at Sinuiju Station Hotel and the globe in North Phyongan Provincial Library. Boarding and purchases are unavailable. See [photographs and estimates](NORTH_PHOTOS.md#sinuiju-square) for the sources and limits of the reconstruction.
+
+### 마식령호텔과 대화봉 / Masikryong and Taehwa Peak
+
+원산시의 '마식령호텔'에서 현관 계단을 오르면 장비 보관대와 두 층 높이의 로비가 보인다. 호텔 남서쪽 '마식령스키장'에는 매표창과 곤돌라가 있다. '대화봉 승강장'을 검색하면 산 위로 이동한다. 주황색 제설기 옆에서 지붕 통로를 따라 내려가면 '대화봉 휴게소' 옆문으로 들어갈 수 있다. 식당 안쪽의 계단은 2층 전망 자리로 이어진다.
+
+In Wonsan, take the steps at Masikryong Hotel to the equipment racks and double height lobby. Southwest of the hotel, Masikryong Ski Resort has ticket windows and a gondola line. Search for Taehwa Peak Station to reach the summit. Follow the covered steps by the orange snow cannon into Taehwa Summit Lodge. The stairs inside lead to the upper gallery.
+
+두 노선은 경관용이다. 이동은 걸어서 하거나 지명을 검색한다. 건물 이름 일부는 길찾기용이다. [사진과 추정 범위](NORTH_PHOTOS.md#masikryong)를 참고한다.
+
+The two lifts are scenery. Explore on foot or travel by place search. Some names are map labels. See the [photographs and estimates](NORTH_PHOTOS.md#masikryong).
+
+눈이 충분한 겨울에는 '마식령스키장' 매표창 옆에서 번호판을 찾고, 그물 너머로 활강하는 사람들을 볼 수 있다. 낮은 코스의 눈이 녹으면 높은 곳에만 스키를 타는 사람이 남는다. 게임 안에서 비가 오거나 폭풍이 치면 활강은 멈춘다. 동작 줄이기를 켜면 사람과 리프트가 그 자리에 멈춘다.
+
+When winter snow reaches the base, look for numbered signs near the ticket windows and skiers turning beyond the nets. As the snow line rises, skiers stay on the higher runs. Rain and storms close the runs. Reduced motion holds skiers and lifts in place.
+
 ### 화성각 / Hwasonggak Restaurant
 
 `화성각` 앞 돌계단 여덟 단을 오르면 현판 너머로 식탁 사이로 곧게 뻗은 통로가 보인다. 통로 오른편과 왼편에 랭면이 놓인 상이 하나씩 있다. 푸른 의자 옆에 22번 팻말과 금속 그릇, 꽃병을 찾아보자. 뒤쪽 문을 나가면 안뜰이다. 하늘에서는 팔각 지붕과 큰 합각지붕의 옆면이 잘 보인다.

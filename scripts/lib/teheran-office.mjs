@@ -13,6 +13,17 @@ const rect=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]];
 // Raised neutral lettering. The centre names are place identifiers.
 // There are no corporate badges or proprietary sign images.
 const outlines={
+  0:'31 71 82 89 7a 3a 29 22 31', 2:'23 32 41 71 82 84 28 2a 8a',
+  3:'21 71 82 84 75 45/75 86 89 7a 2a',
+  A:'1a 14 31 71 94 9a/18 98', N:'1a 11 9a 91', C:'91 31 13 18 3a 9a',
+  H:'11 1a/91 9a/15 95', O:'31 71 93 98 7a 3a 18 13 31',
+  R:'1a 11 71 93 94 76 16/56 9a', 1:'23 51 5a/2a 8a',
+  여:'23 43 54 57 48 28 17 14 23/81 8a/63 83/67 87',
+  의:'32 62 73 75 66 36 25 23 32/18 78/91 9a',
+  도:'81 21 25 85/57 5a/1a 9a',
+  우:'31 71 82 84 75 35 24 22 31/17 97/57 5a',
+  체:'21 41/13 53/33 35 18/35 58/46 66/61 69/81 8a',
+  국:'21 81 84/15 95/55 57/27 87 8a',
   G:'81 21 12 19 2a 8a 86 56',
   S:'81 21 12 14 25 75 86 89 7a 1a',
   I:'21 81/51 5a/2a 8a',
@@ -31,7 +42,7 @@ const outlines={
 };
 export function officeKit(site,facade) {
   const {uv,png}=officeGlass(site.id==='gs-tower'||site.id==='seoul-international-tower',facade);
-  const mesh=retailMesh(site.id,0,0,{unitsPerMetre:180,roughness:.27,metallic:.18,receiveShadow:true,meshopt:false});
+  const mesh=retailMesh(site.id,0,0,{unitsPerMetre:site.unitsPerMetre??180,roughness:.27,metallic:.18,receiveShadow:true,meshopt:false});
   const {strip,face,roof,block}=mesh;
   const sides=ring=>ring.map((p,i)=>strip(p,ring[(i+1)%ring.length]));
   function nameplate(wall,s,y,d,height,label=site.sign??site.name) {
