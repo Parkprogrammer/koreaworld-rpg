@@ -74,10 +74,10 @@ const macrosOf = (material, builder) => {
   return m;
 };
 
-// options.vertex replaces the vertex text by a function (builder) => clip position.
+// options.vertex replaces the vertex text by a function (builder) => clip position. options.prepare runs before a build.
 // onError(e) is told about text this cannot run. Such a material draws nothing, never something wrong.
-export function portText(material, { vertex, onError = e => { throw e; } } = {}) {
-  const guard = (body, nothing) => Fn((_, builder) => { try { return body(builder); } catch (e) { onError(e); return nothing(); } })();
+export function portText(material, { vertex, prepare, onError = e => { throw e; } } = {}) {
+  const guard = (body, nothing) => Fn((_, builder) => { try { prepare?.(builder); return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);
     const point = builder.hasGeometryAttribute('pointAt'), position = vec4(2, 2, 2, 1).toVar(), size = float(1).toVar();

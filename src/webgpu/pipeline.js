@@ -2,7 +2,7 @@
 //   sun shadow boxes, world (colour, motion, surface), reflections, temporal upscale, glow, camera curve, sharpen, grade,
 //   then ambient occlusion and contact shade from this frame's depth for the next one.
 // Light stays linear until the last step. light/tiers.js holds every number that differs between devices.
-import { BlendMode, MaterialBlending, RenderPipeline, UnsignedByteType, HalfFloatType, RGFormat, RGBAFormat, NearestFilter, Color, RenderObjectRefreshType } from 'three/webgpu';
+import { BlendMode, MaterialBlending, RenderPipeline, UnsignedByteType, HalfFloatType, Matrix4, RGFormat, RGBAFormat, NearestFilter, Color, RenderObjectRefreshType } from 'three/webgpu';
 import { mrt, output, pass, texture, uniform } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { TIERS, createPacer, isHandheld, pickTier, pinnedTier } from './light/tiers.js';
@@ -50,6 +50,9 @@ function createChain(renderer, scene, camera, tier) {
   // The upscale node has to be built, not only its texture, because it owns the camera jitter.
   const pipeline = new RenderPipeline(renderer, finish.node);
   pipeline.outputColorTransform = false;
+  // The river mirrors this picture in the next one. src/hanriver.js asks for it here, as it does with street-ao.js.
+  const mirror = { ready: false, camera, target: world.renderTarget, texture: upscale.history.texture, depth: upscale.lastDepth.depthTexture, linear: true, vp: new Matrix4() };
+  scene.userData.mirror = mirror;
 
   return {
     world, occlusion, contact, reflections, upscale, glow, motion,
@@ -64,6 +67,7 @@ function createChain(renderer, scene, camera, tier) {
       motion.begin(camera);
       reflections?.next();
       pipeline.render();
+      mirror.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); mirror.ready = true;
       contact?.aim(sun);
       occlusion?.render(tier, scale);
     },
@@ -76,6 +80,7 @@ function createChain(renderer, scene, camera, tier) {
       try { return fn(); } finally { renderer.setRenderTarget(was[0]); renderer.setMRT(was[1]); renderer.contextNode = was[2]; }
     },
     dispose() {
+      if (scene.userData.mirror === mirror) delete scene.userData.mirror;
       occlusion?.dispose(); reflections?.dispose(); glow?.dispose(); upscale.dispose(); pipeline.dispose(); world.dispose();
     },
   };

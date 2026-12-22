@@ -75,6 +75,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 36. Reading a picture back is only possible later. `readTarget` (`public/ui/read-target.js`) then returns a promise, so put what uses the pixels into `whenRead(shots, done)`. It runs at once with WebGL.
 37. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
 38. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
+39. The Han River and the lakes work in screen colours. `ports/water-han.js` (`FILM`) takes them back through the film curve of `light/grade.js`, fitted to within .01, and mirrors the last picture from `scene.userData.mirror`. Two empty texture slots must not share one stand-in: Three merges them into one uniform and keeps it so after the real pictures arrive.
 
 ### Devices that cannot run it
 
@@ -95,6 +96,6 @@ The switch happens once for every device that has WebGPU, when every line below 
 | Android / 안드로이드 | same / 같음 | not measured / 재기 전 |
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
 | Places not looked at yet / 아직 안 본 곳 | platform, train, shop and home interiors, flight, swimming, rocket / 승강장, 열차, 가게와 집 안, 비행, 수영, 로켓 | open / 남음 |
-| Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, night sky darker than WebGL, dark line in the sky while flying / 한강 거울 반사 꺼짐, 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
+| Known gaps / 알려진 빈틈 | none / 없음 | night sky darker than WebGL, dark line in the sky while flying / 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |
