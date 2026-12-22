@@ -28,6 +28,29 @@ Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freese
 
 새 옷은 FreeSewing(MIT)의 Titan, Sandy, Penelope, Sven, Simon, Jaeger 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다. 한복(저고리, 치마, 바지, 두루마기)과 멜빵, 앞치마, 배지, 신발은 직접 재단하고 만든 것으로, 치수는 추정이며 실제 휘장이나 상표를 쓰지 않습니다.
 
+Ready-made garments refitted by `scripts/people/ready.py`. Changed by KO-OP: moved onto KO-OP bodies, made finer, loosened, some lengthened or turned grey so that the game can dye them, textures reduced to 1024 px. The licence is the one written in each garment's own file, read 2026-12-22. Packs: `https://files.makehumancommunity.org/asset_packs/`.
+
+이미 만들어진 옷 가운데 변경과 배포를 허락한 것만 우리 몸에 맞춰 고쳤습니다. 라이선스는 각 옷 파일에 적힌 그대로입니다.
+
+| Piece | Original | Author | Licence | Source |
+|---|---|---|---|---|
+| `jacket-denim` | Denim Jacket | punkduck | CC BY 3.0 | [GitHub copy](https://github.com/k3yg4n/glamcam-makehuman-clothing-assets) |
+| `skirt-plaid` | Pleated Plaid Miniskirt | Elvaerwyn | CC BY | [GitHub copy](https://github.com/k3yg4n/glamcam-makehuman-clothing-assets) |
+| `skirt-tiered` | Tier Skirt Mini | MRT | CC0 | pack skirts01 |
+| `sweater-cable` | Knitted Sweater 01 | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `sweater-aran` | Knitted Sweater 02 | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `cardigan-nordic` | F Lusekofta | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `top-shoulder` | Off-shoulder long-sleeve top | punkduck | CC BY 3.0 | pack shirts02 |
+| `top-crop` | High neck crop top | punkduck | CC BY 4.0 | pack shirts03 |
+| `top-strap` | V-neck top | punkduck | CC BY 3.0 | pack shirts03 |
+| `blouse-tied` | Sleeveless shirt | punkduck | CC BY 3.0 | pack shirts03 |
+| `polo` | Male polo shirt | Namuhekam | CC0 | pack shirts01 |
+| `shorts-denim` | Female short jeans | punkduck | CC BY 4.0 | pack pants03 |
+| `jeans-skinny` | Female tight jeans | punkduck | CC BY 3.0 | pack pants02 |
+| `biker-boots` | Shoes Biker Boots | Mindfront (Sweden) | CC BY 4.0 | pack shoes03 |
+| `slip-ons` | Comfortable sneakers | punkduck | CC BY 3.0 | pack shoes02 |
+| `mary-janes` | MJ-Shoes | MRT | CC0 | pack shoes01 |
+
 | Garment / 옷 | Author / 제작자 |
 | --- | --- |
 | [Brown outwear](https://sketchfab.com/3d-models/574561446eff4fb0a6746fe931662dd3) | Style3D CG |

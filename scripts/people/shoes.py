@@ -20,11 +20,13 @@ STYLES = {
     'runners': dict(BASE, sole=.034, spring=.020, lip=.0055, flare=.008, point=2.1, box=.033, back=.080, side=.050, sock=.060, laces=6, roll=.006),
     'derby': dict(BASE, sole=.015, lift=.013, block=.27, edge=.0065, lip=.0042, spring=.007, toe=.012, point=2.0, box=.031, back=.064, side=.048, front=.076, throat=.45, laces=4, sock=.14, roll=.0022, room=.0026, wide=.96),
     'ankle-boots': dict(BASE, sole=.016, lift=.016, block=.28, edge=.007, lip=.0034, spring=.007, toe=.012, point=1.95, box=.032, back=.080, side=.076, front=.100, throat=.41, laces=0, tongue=False, shaft=.165, roll=.002, room=.0038),
+    'long-boots': dict(BASE, sole=.018, lift=.020, block=.27, edge=.006, lip=.0030, spring=.007, toe=.012, point=2.0, box=.032, back=.080, side=.076, front=.100, throat=.41, laces=0, tongue=False, shaft=.335, roll=.002, room=.0055),
     'winter-boots': dict(BASE, sole=.030, lift=.004, lip=.0060, spring=.013, toe=.010, point=2.4, box=.044, back=.090, side=.088, front=.108, throat=.42, laces=5, tongue=False, shaft=.185, roll=.008, room=.0085),
     'flats': dict(BASE, sole=.008, lift=.005, block=.24, edge=.0035, lip=.0012, spring=.004, toe=.010, point=1.75, box=.024, back=.050, side=.038, front=.037, throat=.735, laces=0, tongue=False, open_=True, roll=.0016, room=.0022),
     'pumps': dict(BASE, sole=.020, lift=.013, block=.25, edge=.0035, lip=.0012, spring=.004, toe=.014, point=1.62, box=.024, back=.052, side=.037, front=.037, throat=.725, laces=0, tongue=False, open_=True, roll=.0016, room=.0020),
     'loafers': dict(BASE, sole=.013, lift=.012, block=.27, edge=.006, lip=.0036, spring=.006, toe=.010, point=2.05, box=.030, back=.058, side=.044, front=.062, throat=.52, laces=0, tongue=False, open_=True, roll=.0020, room=.0030, wide=.97, cover=.03),
     'work-boots': dict(BASE, sole=.030, lift=.006, lip=.0052, spring=.010, toe=.010, point=2.45, box=.043, back=.085, side=.082, front=.104, throat=.42, laces=5, tongue=False, shaft=.160, roll=.006, room=.0055),
+    'fur-boots': dict(BASE, sole=.020, lift=.002, lip=.0045, spring=.009, toe=.010, point=2.5, box=.046, back=.090, side=.088, front=.108, throat=.42, laces=0, tongue=False, shaft=.150, roll=.009, room=.0085, puff=.004),
     'gomusin': dict(BASE, sole=.007, lift=.002, edge=.003, lip=.0008, spring=.006, toe=.014, point=1.70, box=.026, back=.046, side=.034, front=.036, throat=.70, laces=0, tongue=False, open_=True, roll=.0018, room=.0024, tip=.016),
     'slides': dict(BASE, sole=.024, spring=.006, lip=.0045, toe=.006, point=2.4, throat=.40, front=.080, box=.034, room=.0045, laces=0, tongue=False, slide=(.44, .73)),
 }

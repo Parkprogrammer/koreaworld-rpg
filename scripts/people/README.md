@@ -20,7 +20,8 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `hanbok.py`, `hanbok_paint.py` | jeogori, chima, baji and durumagi with their ribbons, own cuts |
 | `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
-| `shoes.py`, `shoes_paint.py`, `shoe.py` | eleven kinds of shoes on one last |
+| `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
+| `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
 | `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
@@ -41,6 +42,10 @@ Rules that keep the parts interchangeable:
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
 - `over` in `WARDROBE` is what a piece is draped on, not what it has to be worn with. A dungaree or apron goes over a tee or shirt, a jeogori over a chima (women) or baji (men).
+- Seated shapes come with their own normals (`sit.n`), measured on the seated cloth. Between two thighs the mixed joints shear, and normals worked out in the bind pose showed as dark blots on the lap.
+- Varsity jackets, `jacket-denim`, `cardigan-nordic`, `sweater-cable`, `shorts-denim` and `jeans-skinny` carry their own colours: give them a white tint.
+- `skirt-tiered` and `skirt-plaid` go with a short or tucked top (`top-crop`, `top-strap`, `cardigan-crop`, a jacket over it); long knits cut into their folds.
+- A ready-made skirt has no sewing pattern, so it lies on a lap like the sewn skirt named in `cage`.
 - Badges are made up. Police, medical and work clothes show no real emblem.
 - Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
 - Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
