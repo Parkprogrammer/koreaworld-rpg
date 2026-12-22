@@ -1,20 +1,22 @@
 // 효과음: 발소리(걷기, 달리기, 착지, 바닥별), 빗소리, 바람, 천둥, 차 엔진(전기차는 저속 경고음), 타고 내리는 문과 시동, 타이어 미끄러짐, 충돌,
-// 폭발과 불, 헬기,경비행기, 따릉이, 물에 뛰어들기와 헤엄, 버스 문과 버스 안, 지하철 도착, 낙하산, 경찰 헬기, 지나가는 차,
+// 폭발과 불, 헬기,경비행기, 따릉이, 물에 뛰어들기와 헤엄, 버스 문과 버스 안, 지하철 도착, 낙하산, 경찰 헬기,
 // 휴대폰 카메라 셔터, 할 일 완료. 다른 모듈은 __koopSfx.cue(이름) 로 한 번 나는 소리를 부른다.
+// 지나가는 차, 번화가, 횡단보도, 물가, 새처럼 둘레에서 나는 소리는 street.js 가 맡는다.
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
+import { createStreet } from './street.js';
 import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, thunderAt, distGain, impactSound } from './sfx-core.js';
 
 const TAU = .12, MASTER = .55;
 // 다른 모듈이 자기 합성음 대신 부르는 짧은 표본: 켤 때 미리 받아 둔다(첫 소리부터 녹음으로)
-export const CUES = ['horn', 'kiosk_tap', 'card_pay', 'shop_chime', 'lift_ding', 'shop_door', 'home_door', 'shower', 'sizzle', 'suit_clink', 'sonic_boom', 'descend', 'ripple_chime',
+export const CUES = ['horn', 'horn_street', 'kiosk_tap', 'card_pay', 'shop_chime', 'lift_ding', 'shop_door', 'home_door', 'shower', 'sizzle', 'suit_clink', 'sonic_boom', 'descend', 'ripple_chime',
   'race_beep', 'race_go', 'race_cp', 'race_fanfare', 'phone_ring', 'firework', 'pond_splash', 'temple_bell', 'yaho', 'laugh_m', 'laugh_f', 'note', 'shutter', 'reward', 'subway_arrive', 'door_open', 'door_close', 'puddle', 'switch'];
 
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, near = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN;
 
   const ensure = () => {
     if (!AC) return null;
@@ -35,6 +37,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       .then(b => bufs.set(name, b), () => bufs.set(name, [])));
     return null;
   }
+  const load = f => fetchFn(new URL('sfx/' + f, base).href).then(r => (r.ok ? r.arrayBuffer() : null));
   const white = () => {
     if (noise) return noise;
     const n = ctx.sampleRate * 2 | 0, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
@@ -290,22 +293,18 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       lastSpeed = 0;
     }
 
-    // 지나가는 차: 0.25초마다 가까운(40 m) 움직이는 차 하나를 골라 그 엔진을 거리와 속도만큼. 내 차, 내가 탄 버스 바로 곁은 뺌
+    // 사이렌: 0.25초마다 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 하나, 500 m 안
     if (now >= nearT) {
-      nearT = now + 250; near = null; siren = null; let best = 40, sb = 500;
+      nearT = now + 250; siren = null; let sb = 500;
       const A = g.traffic?.agents, L = driving ? car.pos : P;
       if (A?.length) for (const a of A) {
-        const m = a.motion; if (!m || !a.active) continue;
+        const m = a.motion; if (!m || !a.active || !(a.sr || a.pursuit)) continue;
         const d = Math.hypot(m[4] - L.x, m[6] - L.z);
-        // 사이렌: 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
-        if ((a.sr || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
-        if (Math.abs(m[1]) < 1) continue;
-        if (d < best && (d > 3 || !ride)) { best = d; near = { d, v: Math.abs(m[1]) }; }
+        if (d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
       }
     }
-    if (near && !flying && mode !== 'fly') {
-      const Ln = loop('traffic_near', synthEngine(45)); ramp(Ln.g.gain, distGain(near.d, 6, 40) * Math.min(1, .3 + near.v / 12) * .22 * (indoor ? .2 : driving ? .5 : 1), .25); setRate(Ln, .8 + Math.min(1, near.v / 20) * .7);
-    } else quiet('traffic_near');
+    // 지나가는 차, 번화가, 횡단보도, 물가, 새
+    if (ctx.state === 'running') (street ||= createStreet({ ctx, out: master, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch') })).update(g, now, { indoor, driving, riding, flying: flying || mode === 'fly' });
 
     for (const k of ['siren_ambulance', 'siren_fire', 'siren_police']) {
       if (siren?.name === k) ramp(loop(k, synthAvas).g.gain, distGain(siren.d, 25, 500) * .45 * (indoor ? .3 : driving ? .7 : 1), .3); else quiet(k);
@@ -338,6 +337,9 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const st = G()?.st, L = st?.mode === 'drive' && st.car?.pos ? st.car.pos : st?.pos;
     const k = L && Number.isFinite(x) ? distGain(Math.hypot(x - L.x, z - L.z), 10, 160) : 1;
     if (name.startsWith('door_')) lastDoor = performance.now();
+    // 거리의 경적: 울린 차의 자리(__koopHonk)를 방금 남겼으면 그쪽에서 들리게 하고, 둘 중 한 가지 경적을 고른다. 크기는 부른 쪽이 이미 줄였다
+    const hk = name === 'horn' && !Number.isFinite(x) ? globalThis.__koopHonk : null;
+    if (hk && street && performance.now() - hk.t < 60) { o = { ...street.where(hk.x, hk.z), rate: .94 + Math.random() * .12, ...o }; if (Math.random() < .5 && sample('horn_street')) name = 'horn_street'; }
     const b = sample(name, stepI += 1 + (Math.random() * 3 | 0));
     if (!b) { if (o.own) return false; shot(name, gain * k, (out, t) => synthStep(out, t, true), o.rate || 1, o.delay || 0); return true; }
     if (!(gain * k > .002)) return true;
@@ -374,9 +376,10 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       if (voice) { globalThis.speechSynthesis?.cancel(); voice=null; }
       if (master && ctx) ramp(master.gain, 0, .1);
       // 다 줄인 뒤 고리를 멈춘다
+      street?.dispose(); street = null;
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, impact, cue, tick, announce, get on() { return on; }, get loops() { return loops; } };
+  const api = { set, hit, impact, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; } };
   return api;
 }
