@@ -328,9 +328,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
           api.mesh.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .68);
           tuft.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .32);
         }
-        const n = [0, 0, 0, 0, 0];
+        const n = [0, 0, 0, 0, 0], dense = !o.isLowSpec(), reach = dense ? 1e9 : 120;
         const fill = it => {
           if (n[it.t] >= MAX[it.t]) return;
+          // Phones spend their triangles on the trees instead.
+          if ((it.x - px) ** 2 + (it.z - pz) ** 2 > reach * reach && it.s[1] < 1.6) return;
           // Knee-high stones and scrub are lost among the trunks from afar.
           if (it.s[1] < (it.t === 1 ? .7 : it.t ? 0 : .95) && (it.x - px) ** 2 + (it.z - pz) ** 2 > 130 ** 2) return;
           const m = all[it.t], i = n[it.t]++;
@@ -344,7 +346,6 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
             shade.setMatrixAt(patches++, M4.set(w,0,0,x, dx,1,dz,H(x,z)+.029, 0,0,d,z, 0,0,0,1));
           }
         };
-        const dense = !o.isLowSpec();
         for (const it of placed) {
           fill(it);
           if (!dense || !it.grass || (it.x - px) ** 2 + (it.z - pz) ** 2 > 74 ** 2) continue;

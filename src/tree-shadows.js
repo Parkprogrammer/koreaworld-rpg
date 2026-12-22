@@ -17,7 +17,7 @@ export function treeInstances(geometry, material, capacity) {
 // the camera its trees are drawn with the mid-distance mesh, and beyond THIN
 // only a quarter of them, as in the tiles further out. Scattered park and
 // lawn trees keep their full model up to OPEN. CROWD tells the two apart.
-const FULL = 62, OPEN = 300, THIN = 750, CROWD = 8, FINE = 500 / 16;
+const FULL = 62, FULL_LOW = 24, OPEN = 300, THIN = 750, CROWD = 8, FINE = 500 / 16;
 // Forest trees compete for light: a stem two thirds as thick as an open
 // grown one of the same height. The crossed cards of the distant mesh cover
 // less ground than the round crown they stand for, so widen them to match.
@@ -65,7 +65,7 @@ function sortStand(c, eye, scale) {
   const b = c.bounds;
   let d = 0;
   for (let i = 0; i < 3; i++) d += Math.max(b[i] - eye[i], 0, eye[i] - b[i + 3]) ** 2;
-  c.full = d < ((c.dense ? FULL : OPEN) * scale) ** 2;
+  c.full = d < (c.dense ? scale < 1 ? FULL_LOW : FULL : OPEN * scale) ** 2;
   c.off = c.thin && d > (THIN * scale) ** 2;
 }
 
