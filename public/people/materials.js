@@ -93,15 +93,16 @@ export function createMaterials(THREE) {
         // the eye: dark line where the lashes grow, fold of the lid, pink wet rim
         { // Korean make-up: colour strongest where the lips meet and blurred towards the rim
           float seam = (vMapUv.x * 2048. - 1860.) / 13.; diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * vec3(1.02, 1.16, 1.20), diffuseColor.rgb * vec3(.88, .70, .76), exp(-seam * seam)), lip * uMake * .8); }
+        { vec2 end = vec2(vMapUv.x * 2048. - 1861., abs(vMapUv.y * 2048. - 1058.) - 53.) / vec2(6., 9.); diffuseColor.rgb *= 1. - vec3(.20, .34, .34) * exp(-dot(end, end)) * (1. - inHand); }          // the corners of the mouth lie in shade
         float inEye = smoothstep(0., .12, vLid.w) * smoothstep(1.02, .85, vLid.w), up = vLid.x, wet = smoothstep(.3, .8, vLid.z), cave = wet * step(.99, up); wet -= cave; // cave: inside of the mouth
-        inEye *= 1. - inHand; float line = smoothstep(.13, .02, up) * .6 * inEye + smoothstep(.09, .02, vLid.y) * .22 * inEye, at = .20 + .30 * uCrease + .05 * sin(vLid.w * 3.1), fold = smoothstep(.0, .25, uCrease) * smoothstep(.0, .3, vLid.w) * smoothstep(1.1, .9, vLid.w) * (1. - inHand) * (1. - .8 * vShut);          // a closed lid is drawn smooth
-        float d = (up - at) / .035; diffuseColor.rgb *= 1. - fold * (.42 * exp(-d * d) + .10 * smoothstep(at + .02, at - .02, up));
+        inEye *= 1. - inHand; float line = smoothstep(.13, .02, up) * .6 * inEye + smoothstep(.09, .02, vLid.y) * .22 * inEye, at = .15 + .22 * uCrease + .04 * sin(vLid.w * 3.1), fold = smoothstep(.0, .25, uCrease) * smoothstep(.0, .3, vLid.w) * smoothstep(1.1, .9, vLid.w) * (1. - inHand) * (1. - .8 * vShut);          // a closed lid is drawn smooth
+        float d = (up - at) / .024; diffuseColor.rgb *= vec3(1.) - fold * vec3(.30, .40, .42) * exp(-d * d);
         { float wave = cos(6.283 * (up * 9. + .10 * sin(vLid.w * 9.) + .05 * sin(vLid.w * 31. + up * 11.))); diffuseColor.rgb *= 1. - vec3(.09, .13, .14) * inEye * vShut * smoothstep(.10, .25, up) * smoothstep(.95, .7, up) * pow(max(0., wave), 4.); }          // hair-thin folds of a closed lid
         diffuseColor.rgb *= mix(vec3(1.), vec3(.30, .22, .20), line * (1. - wet * .7)); diffuseColor.rgb = mix(diffuseColor.rgb, uTone * vec3(.42, .19, .15), wet * .65);
         { // the soft roll under the eye catches light above a faint shadow, warm shade on the lid, a thin line at the lashes
           float roll = smoothstep(.10, .32, vLid.w) * smoothstep(1.0, .80, vLid.w) * (1. - inHand) * (1. - wet), y = vLid.y, a = (y - .24) / .11, b = (y - .50) / .09, deep = (.35 + .65 * uMake) * (1. - .8 * uAge);
           diffuseColor.rgb *= 1. + roll * deep * (.10 * exp(-a * a) - vec3(.13, .19, .20) * exp(-b * b)); diffuseColor.rgb *= 1. - uMake * inEye * vec3(.16, .27, .28) * smoothstep(.55, .08, up);
-          diffuseColor.rgb *= 1. - uMake * inEye * .55 * smoothstep(.115, .05, up) * (1. - wet) * smoothstep(.15, .55, vLid.w); }
+          diffuseColor.rgb *= 1. - uMake * inEye * vec3(.52, .60, .62) * smoothstep(.10, .03, up) * (1. - wet) * smoothstep(.10, .45, vLid.w) * smoothstep(1., .86, vLid.w); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .018, .015), cave);
         diffuseColor.rgb = mix(diffuseColor.rgb, uHair * (1.1 + .5 * fine.z), scalp * .97);`],
       ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .10 * fine.z * fineK - .10 * oil + .10 * aged - .07 * made; roughnessFactor = mix(roughnessFactor, .36 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
@@ -180,7 +181,7 @@ export function createMaterials(THREE) {
 
   // One texture of an eye seen from the front. The iris lies behind a clear dome: it shifts with the view, is lit from
   // the far side, and the dome catches the light. uLife.xy turns the gaze.
-  const eyes = ({ map, colour = [.10, .055, .032], size = 0, face }) => std('eyes', { map, roughness: .16, vertexColors: true, envMapIntensity: .4 }, { uIris: vec(colour), uIrisR: { value: .44 * (1 + size * .12) } }, sh => {
+  const eyes = ({ map, colour = [.10, .055, .032], size = 0, face }) => std('eyes', { map, roughness: .16, vertexColors: true, envMapIntensity: .4 }, { uIris: vec(colour), uIrisR: { value: .43 * (1 + size * .12) } }, sh => {
     alive(sh, face); sh.vertexShader = 'varying vec2 vGaze;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGaze = gaze();');
     sh.fragmentShader = 'uniform vec3 uIris; uniform float uIrisR; varying vec2 vGaze; vec2 iris; vec3 tu, tv; float dome;\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `{ vec3 N = normalize(vNormal), V = normalize(vViewPosition), dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 p1 = cross(dy, N), p2 = cross(N, dx);
@@ -188,28 +189,28 @@ export function createMaterials(THREE) {
           iris = ((vMapUv - .5) * 2. - vGaze) / uIrisR; float r = length(iris); dome = smoothstep(1.06, .86, r);
           vec2 q = iris - vec2(dot(V, tu), dot(V, tv)) / max(dot(V, N), .4) * .30 * sqrt(max(0., 1. - r * r));
           vec4 t = texture2D(map, q * .22 + .5); float l = t.g, in_ = smoothstep(.94, .86, length(q)), far = clamp(q.y, -1., 1.);
-          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.93, .89, .87), ir = uIris * (l * l * 2.6 + .12) * (.75 + .75 * smoothstep(-.7, .9, far)) * mix(.25, 1., in_);
-          diffuseColor.rgb = mix(white * mix(vec3(.86, .74, .70), vec3(1.), smoothstep(1.9, 1.35, r)), ir, smoothstep(1.03, .93, r)); }`],
-      ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .05, dome);'],
+          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.96, .90, .865), ir = uIris * (l * l * 3.4 + .16) * (.80 + .80 * smoothstep(-.7, .9, far)) * mix(.45, 1., in_);
+          diffuseColor.rgb = mix(white * mix(vec3(.90, .72, .67), vec3(1.), smoothstep(2.25, 1.35, r)), ir, smoothstep(1.06, .86, r)); }`],
+      ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .12, dome);'],
       ['#include <normal_fragment_maps>', 'normal = normalize(normal + (tu * iris.x + tv * iris.y) * .34 * dome);'],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 R = reflect(-normalize(vViewPosition), normal), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float sky = smoothstep(.55, .80, dot(R, normalize(up * .9 + vec3(-.35, 0., .75)))) ; // a soft window of sky in every eye
-          reflectedLight.indirectSpecular += sky * dome * vColor.r * irradiance * .045; reflectedLight.indirectSpecular *= vColor.r; reflectedLight.directSpecular *= smoothstep(.2, .7, vColor.r); }`]]);
+        { vec3 R = reflect(-normalize(vViewPosition), normal), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float sky = .75 * smoothstep(.50, .95, dot(R, normalize(up * .9 + vec3(-.35, 0., .75)))) ; // a soft window of sky in every eye
+          reflectedLight.indirectSpecular *= mix(1., .15, dome); vec2 spot = (iris - vec2(-.26, .44) + vec2(dot(normalize(vViewPosition), tu), dot(normalize(vViewPosition), tv)) * .4) / vec2(.17, .14); reflectedLight.indirectSpecular += (sky * .5 * dome + 5. * smoothstep(1.3, .5, length(spot))) * vColor.r * irradiance * .045; reflectedLight.indirectSpecular *= vColor.r; reflectedLight.directSpecular *= smoothstep(.2, .7, vColor.r); }`]]);
   });
 
   // Teeth and tongue: uv.x runs from the middle to the back (lower row from .5), uv.y from the gum to the edge, the tongue lies above .8.
-  const teeth = ({ age = 0, face }) => std('teeth', { roughness: .22, envMapIntensity: .5, side: THREE.DoubleSide }, { uAge: { value: age } }, sh => {
+  const teeth = ({ age = 0, face }) => std('teeth', { roughness: .26, envMapIntensity: .25, side: THREE.DoubleSide }, { uAge: { value: age } }, sh => {
     alive(sh, face); sh.vertexShader = 'varying vec2 vAt; varying float vJaw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv; vJaw = smoothstep(.03, .16, max(jaw, uMood.z * .3)); transformed.z -= .008 * (1. - vJaw);');          // well behind closed lips
     sh.fragmentShader = 'uniform float uAge; varying vec2 vAt; varying float vJaw; float inside = 1.;\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `{ float row = vAt.y / .8, side = fract(vAt.x * 2.), t = fract(side * 6.), gap = smoothstep(.0, .07, min(t, 1. - t)), tongue = step(.81, vAt.y); float gum = smoothstep(.27, .17, row - .06 * (1. - pow(abs(t * 2. - 1.), 2.)));
-          vec3 white = mix(vec3(.52, .47, .385), vec3(.42, .34, .23), uAge * .7) * mix(vec3(1.), vec3(.94, .88, .78), smoothstep(.55, .2, row)) * mix(.68, 1., gap); diffuseColor.rgb = mix(mix(white, vec3(.42, .15, .13), gum), vec3(.44, .17, .15), tongue);
+          vec3 white = mix(vec3(.54, .465, .355), vec3(.42, .33, .21), uAge * .7) * mix(1., .45, smoothstep(.12, .62, side)) * mix(vec3(1.), vec3(.94, .88, .78), smoothstep(.55, .2, row)) * mix(.82, 1., gap); diffuseColor.rgb = mix(mix(white, vec3(.42, .15, .13), gum), vec3(.44, .17, .15), tongue);
           inside = mix(1., .30, smoothstep(.25, .95, side)) * mix(1., .68, step(.5, vAt.x)) * mix(1., .7, tongue) * mix(.8, 1., smoothstep(.1, .6, row)) * vJaw; }`],
       ['#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= inside * .75; reflectedLight.directDiffuse *= inside; reflectedLight.indirectSpecular *= inside * .5;']]);
   });
 
   // Brows and lashes: one sheet of drawn hairs. Green: hairs, red: the powder between them.
   const lash = ({ map, colour, opacity = 1, powder = .6, cell = [0, 0, 1, 1], near = 0, face }) => std('lash', { map, roughness: .8, envMapIntensity: .15, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide }, { uInk: vec(colour), uAmount: { value: new THREE.Vector2(opacity, powder) }, uCell: { value: [...cell] }, uNear: { value: near } }, sh => {
-    alive(sh, face); sh.vertexShader = 'uniform float uNear;\n' + sh.vertexShader.replace('#include <project_vertex>', NEARER('uNear')); sh.fragmentShader = 'uniform vec3 uInk; uniform vec2 uAmount; uniform vec4 uCell;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 st = texture2D(map, uCell.xy + clamp(vMapUv, .002, .998) * uCell.zw); diffuseColor = vec4(uInk, 1. - (1. - clamp(st.g * 2. * uAmount.x, 0., 1.)) * (1. - st.r * uAmount.y));');
+    alive(sh, face); sh.vertexShader = 'uniform float uNear;\n' + sh.vertexShader.replace('#include <project_vertex>', NEARER('uNear')); sh.fragmentShader = 'uniform vec3 uInk; uniform vec2 uAmount; uniform vec4 uCell;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 st = texture2D(map, uCell.xy + clamp(vMapUv, .002, .998) * uCell.zw); diffuseColor = vec4(uInk, 1. - (1. - clamp(st.g * 2. * uAmount.x, 0., 1.)) * (1. - st.r * uAmount.y)); if (uCell.z > .9 && vMapUv.y > .9605) diffuseColor.a *= .38;');          // the lower lashes, last rows of the sheet, are fine and pale
   });
   return { skin, cloth, hair, eyes, lash, teeth, clock };
 }
