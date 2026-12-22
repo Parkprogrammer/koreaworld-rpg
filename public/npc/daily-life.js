@@ -125,9 +125,16 @@ export function plannedMeal(plan, t) {
   return false;
 }
 
+// 아침을 거르는 사람 (111회차). 2024년 국민건강영양조사의 아침식사 결식률(보도로 읽음): 10대 35.5%, 20대 62.1%, 30대 46.8%,
+//   40대 39.1%, 50대 25.3%, 70세 이상 4.9%. 60대는 보도에 없어 사이 값 15%로 둔 추정이고, 10세 미만은 값이 없어 거르지 않는 것으로 둔다.
+//   조사는 하루 단위지만 여기서는 사람의 습관으로 단순화한다: 같은 사람은 날마다 같다 (나이대의 비율은 조사와 같아진다).
+//   거르는 사람은 고정 시각 집밥의 아침을 먹지 않는다. 일과에 아침 행이 따로 있으면(이른 근무 앞) 그 행은 그대로 먹는다.
+const BF_SKIP = [0, .355, .621, .468, .391, .253, .15, .049, .049];
+export const skipsBreakfast = n => n?.age != null && (bedHash(String(n.uuid ?? n.name ?? '') + ':breakfast') >>> 0) / 4294967296 < BF_SKIP[Math.min(8, Math.floor(n.age / 10))];
+
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
-function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan) {
+function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan, noBf) {
   const act = row[2];
   const eat = homeMealSlot(row), home = act === 'home_rest' || eat;
   const work = act === 'work_focus', run = act === 'exercise_run';
@@ -139,6 +146,7 @@ function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan) {
   let meal = act === 'lunch_local' || eat ? awake : 0;
   if (home && !eat || work) {
     for (const h of night ? [1, 6.5, 15, 20] : [7, 12.5]) {
+      if (noBf && h === 7) continue;
       const part = overlap(a, b, h, h + .5);
       if (part && !plannedMeal(plan, h === 6.5 || h === 7 ? 8 : h === 20 ? 18.5 : h)) meal += part;
     }
@@ -157,10 +165,11 @@ function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan) {
 export function dailyNeeds(n, h) {
   const shift = daySleep(n.plan), night = !!shift || n.plan?.[0]?.[2] === 'work_focus';
   const v = start(night), bed = night ? 23 : bedHour(n), wake = wakeHour(n.plan) ?? 7;
+  const noBf = !night && skipsBreakfast(n);
   for (const row of n.plan || []) {
     const [a, b] = row;
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), row, shift, bed, wake, n.plan);
+    advance(v, night, a, Math.min(b, h), row, shift, bed, wake, n.plan, noBf);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);

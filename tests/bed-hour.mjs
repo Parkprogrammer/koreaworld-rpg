@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { sleepHours } from '../scripts/lib/routine-sleep.mjs';
 import { varyDay } from '../public/npc/work-day.js';
-import { bedHour, sleepPeriod, dailyNeeds, wakeHour } from '../public/npc/daily-life.js';
+import { bedHour, sleepPeriod, dailyNeeds, wakeHour, skipsBreakfast } from '../public/npc/daily-life.js';
 
 const C = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url), 'utf8'));
 const ai = C.npkSchemaColumns.indexOf('age');
@@ -73,7 +73,9 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
 }
 // 집 저녁 행(dinner_local)은 끼니이자 집에 있는 시간이다. 행이 있다고 배고픔이 더 커지지 않고, 두 번 먹은 것으로 세지도 않는다.
 {
-  const who = { uuid: 'dinner-row', age: 45 }, hr = (a, b, why = 'home_rest') => [a, b, 'home_rest', 'home', 1, 1, why];
+  /* 이 비교는 아침을 먹는 사람을 전제로 한다 (111회차: 아침을 거르는 습관이 생겨 그런 사람으로 고정) */
+  const who = { uuid: 'dinner-row-a', age: 45 }; assert.equal(skipsBreakfast(who), false);
+  const hr = (a, b, why = 'home_rest') => [a, b, 'home_rest', 'home', 1, 1, why];
   const base = [hr(0, 7, 'sleep'), hr(7, 8), [8, 17, 'work_focus', 'work', 1, 1, 'work'], hr(17, 24)];
   const withRow = [...base.slice(0, 3), hr(17, 18.5), [18.5, 19, 'dinner_local', 'home', 1, 1, 'meal_home'], hr(19, 24)];
   const none = [...base.slice(0, 3), [17, 24, 'social_chat', 'shelter', 1, 0, 'social_chat']];
@@ -105,4 +107,15 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   const late = { uuid: 'riser', age: 62, plan: [[0, 8.5, 'home_rest', 'home', 1, 1, 'sleep'], [8.5, 24, 'home_rest', 'home', 1, 1, 'home_rest']] };
   assert.ok(dailyNeeds(late, 8.5).ene >= dailyNeeds(riser, 8.5).ene, 'sleeping in does not cost energy');
 }
+// 111회차: 아침을 거르는 습관은 나이대별 결식률(2024 국민건강영양조사)을 따르고, 거르는 사람은 점심 앞에 더 배고프다
+{
+  const share = (lo, n = 20000) => { let k = 0; for (let i = 0; i < n; i++) k += skipsBreakfast({ uuid: 'bf' + lo + ':' + i, age: lo + i % 10 }); return k / n; };
+  for (const [lo, want] of [[10, .355], [20, .621], [30, .468], [40, .391], [50, .253], [70, .049]]) assert.ok(Math.abs(share(lo) - want) < .012, `breakfast skipping at ${lo}: ${share(lo)}`);
+  assert.equal(skipsBreakfast({ uuid: 'child', age: 6 }), false); assert.equal(skipsBreakfast({ uuid: 'a', age: 25 }), skipsBreakfast({ uuid: 'a', age: 25 }));
+  const plan = [[0, 7, 'home_rest', 'home', 1, 1, 'sleep'], [7, 9, 'home_rest', 'home', 1, 1, 'home_rest'], [9, 13, 'work_focus', 'work', 1.2, 1, 'work']];
+  let a, b; for (let i = 0; !(a && b); i++) { const n = { uuid: 'bfp' + i, age: 25, plan }; if (skipsBreakfast(n)) a ||= n; else b ||= n; }
+  assert.ok(dailyNeeds(a, 11.5).hun < dailyNeeds(b, 11.5).hun - .1, 'a breakfast skipper is hungrier before lunch');
+  const early = [[0, 5, 'home_rest', 'home', 1, 1, 'sleep'], [5, 5.5, 'breakfast_local', 'home', 1, 1, 'meal_home'], [5.5, 12, 'work_focus', 'work', 1.2, 1, 'work']];
+  const bare = [early[0], [5, 5.5, 'home_rest', 'home', 1, 1, 'home_rest'], early[2]];
+  assert.ok(dailyNeeds({ ...a, plan: early }, 9).hun > dailyNeeds({ ...a, plan: bare }, 9).hun + .3, 'a planned breakfast row is eaten even by a skipper'); }
 console.log(`[PASS] bed-hour: named citizens mean ${mean(beds).toFixed(2)}, survey mix mean ${wm.toFixed(2)}, twenties ${m(2).toFixed(2)}, sixties ${m(6).toFixed(2)}`);
