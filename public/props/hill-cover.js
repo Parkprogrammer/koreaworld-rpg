@@ -152,7 +152,7 @@ export function make(L) {
     function shoot(x, y, angle, length, depth) {
       c.save();
       c.translate(x, y); c.rotate(angle);
-      c.strokeStyle = bare ? '#c2b3a6' : '#b69b86'; c.lineWidth = 1.4 + depth * depth * 1.4;
+      c.strokeStyle = bare ? '#c2b3a6' : '#b69b86'; c.lineWidth = bare ? 2 + depth * depth * 2.6 : 1.4 + depth * depth * 1.4;
       c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -length); c.stroke();
       for (let i = 0; i < 9; i++) {
         const f = .24 + .09 * i, dir = i % 2 ? -1 : 1;
@@ -299,7 +299,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     const pos = patch.attributes.position, rgba = [];
     for (let i = 0; i < pos.count; i++) {
       const d = pos.getX(i) ** 2 + pos.getY(i) ** 2;
-      rgba.push(0, 0, 0, .62 * Mmax(0, 1 - d) ** 2);
+      rgba.push(0, 0, 0, .5 * Mmax(0, 1 - d) ** 2);
     }
     patch.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rgba), 4));
     patch.rotateX(-PI / 2);
@@ -309,8 +309,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     const api = createStreetProps({
       ...o, geometry: fan(9, false),
       material: leaves,
-      maxCount: MAX[0] + MAX[1] + MAX[2], radius: [R_HI, R_LO], move: 18, target: 'coll', col: true, shadow: false,
-      compute: function* (ctx) { return yield* placeGen({ ...ctx, cover: o.coverAt, seoul: inSeoul(o, ctx.tx, ctx.tz) }); }, write: () => {},
+      maxCount: MAX[0] + MAX[1] + MAX[2], radius: [R_HI, R_LO], move: 18, target: 'land', col: true, shadow: false,
+      // Not 'coll': deep forest tiles hold no building, and need their floor most.
+      compute: function* (ctx) {
+        if (!ctx.ter((ctx.tx + .5) * C0, (ctx.tz + .5) * C0)) return null;
+        return yield* placeGen({ ...ctx, cover: o.coverAt, seoul: inSeoul(o, ctx.tx, ctx.tz) });
+      }, write: () => {},
       onRebuild: (placed, px, pz) => {
         let patches = 0;
         const H = o.heightAt;
