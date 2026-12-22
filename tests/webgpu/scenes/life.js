@@ -4,6 +4,7 @@ import { W, H, json } from '../kit.js';
 import { converted } from './facade-kit.js';
 import { SNOW_F, SNOW_V, SWAY_GLSL, SWAY_HEAD, SWAY_U, snowLineTrees } from '/src/tree-wind.js';
 import { soften, wearProp } from '/public/app-ext/prop-wear.js';
+import { coverMaterial } from '/public/app-ext/snow-cover.js';
 
 const after = (s, k, v) => s.replace(`#include <${k}>`, `#include <${k}>\n${v}`);
 const n = value => ({ value });
@@ -78,10 +79,11 @@ function snowTree(T) {
 async function props(T) {
   const wear = n(await new T.TextureLoader().loadAsync('/public/textures/prop_wear.webp')), on = n(1);
   wear.value.wrapS = wear.value.wrapT = T.RepeatWrapping;
+  const weather = { uSnCov: n(0), uSnWet: n(0), uSnFoot: n(0), uSnEye: n(new T.Vector3()) };
   const worn = (m, options) => {
     const wrapped = wearProp(m, options).onBeforeCompile;
     m.onBeforeCompile = s => { wrapped.call(m, s); s.uniforms.tWear = wear; s.uniforms.uWear = on; };
-    return converted(T, m);
+    return converted(T, coverMaterial(m, weather));
   };
   const scene = new T.Scene(); light(T, scene);
   // Only the painted parts reflect the sky: a Lambert material takes light from scene.environment in WebGL but not in WebGPU.
@@ -96,6 +98,6 @@ async function props(T) {
   const boxes = new T.InstancedMesh(new T.BoxGeometry(.6, .5, .4), worn(new T.MeshLambertMaterial(), { plain: true, foot: false, amount: .8 }), 2);
   for (let i = 0; i < 2; i++) { boxes.setMatrixAt(i, new T.Matrix4().setPosition(i * 1.4 - .7, .3, 1)); boxes.setColorAt(i, new T.Color(i ? 0x8a8f94 : 0x2f6f4a)); }
   scene.add(boxes);
-  return { scene, views: [['near', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 1; }], ['far', look(T, [4, 3, 18], [0, .7, 0])], ['map not loaded', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 0; }]] };
+  return { scene, views: [['near', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 1; weather.uSnWet.value = 0; }], ['rain', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { weather.uSnWet.value = 1; }], ['far', look(T, [4, 3, 18], [0, .7, 0])], ['map not loaded', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 0; weather.uSnWet.value = 0; }]] };
 }
 export default { car, tree, snowTree, props };
