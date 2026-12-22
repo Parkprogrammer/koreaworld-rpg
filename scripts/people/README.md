@@ -33,7 +33,7 @@ Rules that keep the parts interchangeable:
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
 - Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
 - Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
-- Judge faces in soft light as well as in sun: open shade shows flat or yellow skin that sunlight hides.
+- Judge faces in the running game, in building shade as well as in sun: shade shows flat or yellow skin that sunlight and a studio light hide.
 - Faces are invented. Heights, builds and shares are estimates. No brand, chain or real person is imitated.
 
 In the browser:
