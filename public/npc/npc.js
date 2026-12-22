@@ -1,4 +1,5 @@
 import { ageMix } from './region-ages.js';
+import { uploadInstances, uploadTransforms } from './instance-uploads.js';
 import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { streamWalks, walkwayY } from './stream-walks.js';
@@ -2270,8 +2271,10 @@ export function createNpcManager(
     for (const { m, c, a, la, fade } of batches) {
       m.castShadow = !low; m.count = c.k; m.visible = c.k > 0;
       if (!m.visible) continue;
-      m.instanceMatrix.needsUpdate = a.needsUpdate = fade.needsUpdate = true; if (la) la.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      uploadTransforms(m, m.count);
+      uploadInstances(a, m.count);
+      uploadInstances(fade, m.count);
+      if (la) uploadInstances(la, m.count);
     }
   }
   // Subway frames replace the street update. Borrow the existing GLBs,
