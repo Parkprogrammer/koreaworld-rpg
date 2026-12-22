@@ -234,7 +234,7 @@ if(uCab[3]<.5)pane=0.;
 if(uCab[3]>1.5&&uCab[3]<2.5&&(k==5.||k==6.)&&max(diffuseColor.r,diffuseColor.b)<.013&&p.y>1.24&&(abs(p.x)>1.215&&abs(p.z)<5.25?abs(p.x)<1.27&&p.y<2.58:abs(p.z)>5.2&&p.y<2.9)||uCab[3]==2.&&k==6.&&max(diffuseColor.r,diffuseColor.b)<.013&&abs(p.z)>5.2&&abs(p.x)>.5&&p.y>.57&&p.y<1.34)pane=9.;
 if(pane>1.5&&uCab[3]<2.5){
 vec3 Vv=normalize(vViewPosition),Vo=cabO(Vv),amb=vec3(0.),sunO=vec3(0.,1.,0.),sunC=vec3(0.),world=vec3(0.),m,c;
-float day=1.-n,far=length(vViewPosition),lod=1.-smoothstep(55.,95.,far),lit=n*pkd*float(mod(vB.a,32.)<15.5),g;
+float day=1.-n,far=length(vViewPosition),lod=1.-smoothstep(35.,60.,far),lit=n*pkd*float(mod(vB.a,32.)<15.5),g;
 bool side=abs(p.x)>1.2;
 float cell=floor(side?p.z/.65:p.x*.5+9.),a1=cabH(vec2(cell,slot+p.x)),a2=cabH(vec2(cell,slot+40.));
 vec3 bend=(side?vec3(0.,.018*(a1-.5)+.005*sin(p.y*5.+a2*6.),.016*(a2-.5)+.005*sin(p.z*4.6+a1*6.)):vec3(.006*sin(p.x*3.+1.),0.,0.));
