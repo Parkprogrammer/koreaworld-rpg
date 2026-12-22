@@ -30,8 +30,8 @@ export class GameRenderer extends WebGPURenderer {
     // ?gpu=gl forces the WebGL 2 backend. ?gpu=target draws into a texture for tests:
     // headless Chromium loses its software WebGPU device when it presents a canvas.
     const pick = globalThis.location && new URLSearchParams(location.search).get('gpu');
-    // The temporal pass in pipeline.js smooths edges, so the canvas needs no samples of its own.
-    super({ ...options, antialias: false, trackTimestamp: timed, forceWebGL: pick === 'gl' });
+    // The temporal pass in pipeline.js smooths edges, so the main canvas needs no samples of its own. Small extra ones do.
+    super({ ...options, antialias: !!globalThis.__koopRenderer && options.antialias === true, trackTimestamp: timed, forceWebGL: pick === 'gl' });
     useCityLights();
     const library = this.library, convert = library.fromMaterial.bind(library);
     library.fromMaterial = material => {
@@ -51,7 +51,7 @@ export class GameRenderer extends WebGPURenderer {
     this.info.programs ??= [];
     if (pick === 'target') this.setOutputRenderTarget(new RenderTarget(960, 540));
     // Small extra renderers, such as portrait previews, draw directly.
-    if (globalThis.__koopRenderer) { this.init(); return; }
+    if (globalThis.__koopRenderer) { this.init().then(() => this.missed && this.render(...this.missed)); return; }
     globalThis.__koopRenderer = this;
     this.main = this.ownsPace = true; this.picture = null; this.sun = null;
     // Shadows stay on for every tier. Phone code and the low setting turn them off for the old renderer.
@@ -86,7 +86,9 @@ export class GameRenderer extends WebGPURenderer {
   // The temporal pass covers thin alpha the way samples do, see light/coverage.js.
   getContextAttributes() { return { antialias: this.main === true || this.samples > 0 }; }
   render(scene, camera) {
-    if (!this.initialized) return;
+    // An exhibit on a canvas of its own draws only when something moves, so its first picture must not be lost.
+    if (!this.initialized) { if (!this.main) this.missed = [scene, camera]; return; }
+    this.missed = null;
     this.release();
     if (this.main) paintCells(this);
     if (keepEnvironment(scene)) this.picture?.refresh();
