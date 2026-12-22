@@ -104,7 +104,7 @@ fogFactor+=.14*haze;
 #endif`;
 // Clear winter noon: Bukhansan stands about 15 km from Gangnam and is still a
 // blue ridge, not a hole in the haze. Weather (negative fogNear, shorter fogFar) or a dim
-// sun removes this. The 27% is matched to photos by eye, not measured.
+// sun removes this. The 27% is an estimate picked by eye, not measured.
 const clearDay = `#if (defined(KR_RIDGE)||defined(KR_SKYLINE))&&!defined(FOG_EXP2)&&NUM_DIR_LIGHTS>0
 float clear=(1.-smoothstep(.02,.16,uNight))*smoothstep(1.,1.6,directionalLights[0].color.r)*step(0.,fogNear)*smoothstep(7600.,9200.,fogFar)*smoothstep(900.,7000.,vFogDepth);
 fogFactor*=1.-.27*clear;
