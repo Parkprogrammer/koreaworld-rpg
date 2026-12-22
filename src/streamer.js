@@ -746,19 +746,24 @@ function folTex(pine, sz = treeSeason()) {
   return Object.assign(restCanvas(new THREE.CanvasTexture(c)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
 }
 
-export const loadPbr = (rel, srgb, ry) => new Promise(res => {
+// apart: unpack and turn the picture over away from the main thread (an ImageBitmap). A plain Image is unpacked when it is first sent to the
+// GPU: 0.4 s in one frame for a 3072 px sheet on a slow machine.
+export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   if (typeof Image > 'u') return res(null);
-  const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const t = new THREE.Texture(img);
+  const done = img => {
+    const t = new THREE.Texture(img); t.flipY = !apart;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1, ry); t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     res(t);
   };
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => done(img);
   img.onerror = () => res(null);
-  img.src = assetUrl(rel);
+  const plain = () => { apart = 0; img.src = assetUrl(rel); };
+  if (!apart || !globalThis.createImageBitmap) return plain();
+  fetch(assetUrl(rel)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
