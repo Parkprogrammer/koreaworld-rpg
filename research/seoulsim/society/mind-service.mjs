@@ -24,6 +24,7 @@ import path from 'node:path';
 import { MemoryStream } from './memory.mjs';
 import { RuleBrain, brainFrom } from './llm.mjs';
 import {
+  TOPIC_IDS,
   computeMindPsyche,
   initMindOpinions,
   plainOpinions,
@@ -33,9 +34,17 @@ import {
   runSocialRound,
   aggregateSentiment,
 } from './social-loop.mjs';
+import {
+  buildCitizenGrounding,
+  runCitizenPanel,
+  applyCalibrationNudge,
+  defaultCalibrationState,
+} from './simile-grounding.mjs';
 
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = (arr, h) => arr[h % arr.length];
+const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const round4 = v => Math.round(v * 10000) / 10000;
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']', 'g');
 
@@ -91,6 +100,35 @@ function briefSummary(wb) {
   return parts.join(', ');
 }
 
+function groundingBrief(g) {
+  const ex = g?.expertReflections;
+  if (!ex) return '';
+  const parts = [];
+  if (ex.psychologist) parts.push(String(ex.psychologist).slice(0, 55));
+  if (ex.economist) parts.push(String(ex.economist).slice(0, 55));
+  if (ex.sociologist) parts.push(String(ex.sociologist).slice(0, 55));
+  return parts.join(' ').replace(AI_P, ',');
+}
+
+function groundingChatExcerpt(g, text) {
+  const tr = g?.transcript;
+  if (!Array.isArray(tr) || !tr.length) return '';
+  const s = String(text || '');
+  let targetQ = null;
+  if (/동네|집|주거|월세|전세|살기|바뀌/.test(s)) targetQ = /바뀌|원하|바라/.test(s) ? 'wish' : 'housing';
+  else if (/출근|퇴근|통근|하루|일과/.test(s)) targetQ = 'commute';
+  else if (/일|직장|회사|공부|직업/.test(s)) targetQ = 'work';
+  else if (/돈|물가|경제|소득|생활비|형편|전망/.test(s)) targetQ = 'outlook';
+  else if (/가족|식구|돌봄|집안일/.test(s)) targetQ = 'household';
+  else if (/외로|친구|사람|이웃|믿|신뢰/.test(s)) targetQ = /믿|신뢰/.test(s) ? 'trust' : 'social';
+  else if (/삶|살아|가치|중요/.test(s)) targetQ = /가치|중요/.test(s) ? 'values' : 'life';
+  if (!targetQ) return '';
+  const hit = tr.find(x => x.q === targetQ) || tr[0];
+  if (!hit?.a) return '';
+  const firstSentence = String(hit.a).split(/(?<=[.!?])\s+/)[0] || String(hit.a);
+  return firstSentence.slice(0, 95).replace(AI_P, ',');
+}
+
 export class MindService {
   constructor(o = {}) {
     this.brain = o.brain instanceof PooledBrain ? o.brain : new PooledBrain(o.brain || new RuleBrain(), o.pool || {});
@@ -102,11 +140,32 @@ export class MindService {
     this.encounters = 0;
     this.checkpointCount = 0;
     this.stateFile = o.stateFile || null;
+    this.transcripts = o.transcripts || null;
+    this.calibration = defaultCalibrationState();
+    this.latestPanel = null;
+  }
+  _applyPsycheCalibration(ps) {
+    if (!ps) return ps;
+    const base = Number.isFinite(+ps.lsBase) ? +ps.lsBase : (Number.isFinite(+ps.ls) ? +ps.ls : 6.4);
+    ps.lsBase = base;
+    ps.ls = Math.round(cl(base + (this.calibration?.lifeSatBias || 0), 0, 10) * 10) / 10;
+    return ps;
+  }
+  _buildGrounding(id, profile, psyche, providedTranscript = null) {
+    const opts = {};
+    if (providedTranscript) {
+      opts.transcripts = { [String(id)]: providedTranscript };
+    } else if (this.transcripts && this.transcripts[String(id)]) {
+      opts.transcripts = this.transcripts;
+    }
+    return buildCitizenGrounding(id, profile, psyche, opts);
   }
   _refreshPsyche(m) {
     const day = this.worldBrief?.gameDay ?? 0;
     const relief = m.socialReliefDay != null && m.socialReliefDay === day;
-    m.psyche = computeMindPsyche(m.id, { ...m.p, ties: m.ties }, this.worldBrief || {}, { relief });
+    m.psyche = this._applyPsycheCalibration(
+      computeMindPsyche(m.id, { ...m.p, ties: m.ties }, this.worldBrief || {}, { relief }),
+    );
   }
   _serializeMind(m) {
     const keep = m.mem.items
@@ -114,14 +173,19 @@ export class MindService {
       .sort((a, b) => b.importance - a.importance || b.t - a.t)
       .slice(0, 12)
       .map(x => [x.t, x.text, x.kind, x.who, x.importance]);
-    return {
+    const out = {
       mood: m.mood,
       mem: keep,
       opinions: plainOpinions(m.opinions),
       ties: normalizeTies(m.ties),
       knownNews: Array.isArray(m.knownNews) ? m.knownNews.slice(-8) : [],
       socialReliefDay: m.socialReliefDay ?? null,
+      bioSeeded: Boolean(m.bioSeeded),
     };
+    if (m.grounding?.source === 'provided' && Array.isArray(m.grounding.transcript)) {
+      out.gTr = m.grounding.transcript;
+    }
+    return out;
   }
   // promote (or touch) a mind; profile from the caller, the cold summary, or derived from the id
   mind(id, profile) {
@@ -130,11 +194,18 @@ export class MindService {
       this.hot.delete(id); this.hot.set(id, m);
       if (profile) {
         const prevAge = m.p.age, prevJob = m.p.job, prevRegion = m.p.region, prevSex = m.p.sex;
+        const prevFz = m.p.fz, prevComm = m.p.commH, prevWork = m.p.workH, prevInc = m.p.inc;
         m.p = { ...m.p, ...profile };
-        if (m.p.age !== prevAge || m.p.job !== prevJob || m.p.region !== prevRegion || m.p.sex !== prevSex) {
+        if (
+          m.p.age !== prevAge || m.p.job !== prevJob || m.p.region !== prevRegion || m.p.sex !== prevSex ||
+          m.p.fz !== prevFz || m.p.commH !== prevComm || m.p.workH !== prevWork || m.p.inc !== prevInc
+        ) {
           this._refreshPsyche(m);
+          const prevProvided = m.grounding?.source === 'provided' ? m.grounding.transcript : null;
+          m.grounding = this._buildGrounding(id, m.p, m.psyche, prevProvided);
         }
       }
+      if (!m.grounding) m.grounding = this._buildGrounding(id, m.p, m.psyche);
       return m;
     }
     const p = { ...this.profileOf(id), ...(profile || {}) };
@@ -143,16 +214,19 @@ export class MindService {
     const knownNews = c && Array.isArray(c.knownNews) ? c.knownNews.slice(-8) : [];
     const socialReliefDay = c && c.socialReliefDay != null ? c.socialReliefDay : null;
     const relief = socialReliefDay != null && this.worldBrief != null && socialReliefDay === this.worldBrief.gameDay;
-    const psyche = computeMindPsyche(id, { ...p, ties }, this.worldBrief || {}, { relief });
+    const psyche = this._applyPsycheCalibration(
+      computeMindPsyche(id, { ...p, ties }, this.worldBrief || {}, { relief }),
+    );
     const opinions = initMindOpinions(id, p.age, psyche.traits);
     if (c && c.opinions && typeof c.opinions === 'object') {
       for (const [k, v] of Object.entries(c.opinions)) {
         if (Number.isFinite(+v) && k in opinions) opinions[k] = Math.max(-1, Math.min(1, +v));
       }
     }
+    const grounding = this._buildGrounding(id, p, psyche, c?.gTr || null);
     m = {
       id, p, mem: new MemoryStream(id, { reflectThreshold: 40 }), thought: '', mood: 0, last: -1,
-      psyche, opinions, ties, knownNews, socialReliefDay,
+      psyche, opinions, ties, knownNews, socialReliefDay, grounding, bioSeeded: Boolean(c?.bioSeeded),
     };
     if (c) {
       this.cold.delete(id);
@@ -161,6 +235,17 @@ export class MindService {
         for (const x of c.mem) m.mem.add(x[0], x[1], x[2], x[3] || [], x[4]);
         m.mem.acc = 0;
       }
+    } else if (this.calibration?.moodBias) {
+      m.mood = round4(cl(this.calibration.moodBias, -1, 1));
+    }
+    if (m.mem.items.length === 0 && !m.bioSeeded && Array.isArray(grounding?.anchorMemories)) {
+      for (const am of grounding.anchorMemories) {
+        m.mem.add(0, am.text, am.kind || 'bio', am.who || [], am.importance ?? 6);
+      }
+      m.mem.acc = 0;
+      m.bioSeeded = true;
+    } else if (m.mem.items.length > 0) {
+      m.bioSeeded = true;
     }
     this.hot.set(id, m); this.promotions++;
     while (this.hot.size > this.hotMax) this.demote(this.hot.keys().next().value);
@@ -190,16 +275,119 @@ export class MindService {
       seed: opts.seed ?? (this.socialRounds + 1),
       worldBrief: this.worldBrief,
     });
+    for (const m of this.hot.values()) {
+      if (m.psyche) this._applyPsycheCalibration(m.psyche);
+    }
     this.socialRounds++;
     this.encounters += res.pairs;
     return { round: this.socialRounds, ...res };
   }
+  getGrounding(id, profile) {
+    const m = this.mind(String(id), profile);
+    return m.grounding;
+  }
+  runPanelSurvey(opts = {}) {
+    const res = runCitizenPanel(this.hot, { ...opts, calibration: this.calibration });
+    this.latestPanel = res;
+    return res;
+  }
+  applyCalibration(payload = {}) {
+    const p = payload && typeof payload === 'object' ? { ...payload } : {};
+    const hasTargets = Boolean(
+      p.targets || p.targetLifeSat != null || p.targetStressRate != null || p.targetLonelyRate != null || p.targetMood != null,
+    );
+    if (hasTargets && !p.observed) {
+      const cur = this.sentiment();
+      p.observed = {
+        meanMood: cur.meanMood,
+        meanLifeSat: cur.meanLifeSat,
+        lonelyRate: cur.lonelyRate,
+        stressRate: cur.stressRate,
+      };
+    }
+    const nudge = applyCalibrationNudge(this.calibration, p);
+    this.calibration = nudge.calibration;
+
+    const minds = [...this.hot.values()];
+    for (const m of minds) {
+      if (m.psyche) this._applyPsycheCalibration(m.psyche);
+      if (nudge.applied.moodBias !== 0) {
+        m.mood = round4(cl((m.mood || 0) + nudge.applied.moodBias, -1, 1));
+      }
+    }
+
+    const floor = this.calibration.varianceFloor;
+    const antiCollapseApplied = { triggered: false, varianceFloor: floor, topics: [] };
+    if (minds.length >= 2) {
+      for (const k of TOPIC_IDS) {
+        const xs = minds.map(m => (Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0));
+        const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+        const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length);
+        if (sd < floor) {
+          antiCollapseApplied.triggered = true;
+          let scale = 1;
+          if (sd > 1e-6) {
+            scale = Math.min(1.15, floor / sd);
+            for (const m of minds) {
+              const cur = Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0;
+              m.opinions[k] = round4(cl(mean + scale * (cur - mean), -1, 1));
+            }
+          } else {
+            // Re-inject a gentle zero-mean dispersion along deterministic initial priors if totally collapsed.
+            const seeds = minds.map(m => initMindOpinions(m.id, m.p.age, m.psyche.traits)[k]);
+            const sMean = seeds.reduce((a, b) => a + b, 0) / seeds.length;
+            const sSd = Math.sqrt(seeds.reduce((a, b) => a + (b - sMean) ** 2, 0) / seeds.length);
+            const step = Math.min(0.08, floor * 0.25);
+            scale = 1.15;
+            for (let i = 0; i < minds.length; i++) {
+              const dir = sSd > 1e-6 ? (seeds[i] - sMean) / sSd : (i % 2 === 0 ? 1 : -1);
+              minds[i].opinions[k] = round4(cl(mean + step * dir, -1, 1));
+            }
+          }
+          const xsAfter = minds.map(m => (Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0));
+          const mAfter = xsAfter.reduce((a, b) => a + b, 0) / xsAfter.length;
+          const sdAfter = Math.sqrt(xsAfter.reduce((a, b) => a + (b - mAfter) ** 2, 0) / xsAfter.length);
+          antiCollapseApplied.topics.push({
+            topic: k,
+            sdBefore: round4(sd),
+            sdAfter: round4(sdAfter),
+            scale: round4(scale),
+          });
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      calibration: { ...this.calibration },
+      applied: nudge.applied,
+      effectiveGain: nudge.effectiveGain,
+      shockDampened: nudge.shockDampened,
+      antiCollapseApplied,
+      sentiment: this.sentiment(),
+      estimated: true,
+    };
+  }
   sentiment() {
     const agg = aggregateSentiment(this.hot);
-    return {
+    const cal = this.calibration || defaultCalibrationState();
+    const adjusted = agg.sampleCount > 0 ? {
       ...agg,
+      lonelyRate: round4(cl(agg.lonelyRate + cal.lonelyBias, 0, 1)),
+      stressRate: round4(cl(agg.stressRate + cal.stressBias, 0, 1)),
+    } : agg;
+    return {
+      ...adjusted,
       socialRounds: this.socialRounds,
       encounters: this.encounters,
+      calibration: {
+        moodBias: cal.moodBias,
+        stressBias: cal.stressBias,
+        lonelyBias: cal.lonelyBias,
+        lifeSatBias: cal.lifeSatBias,
+        varianceFloor: cal.varianceFloor,
+        cycles: cal.cycles,
+      },
       worldBrief: this.worldBrief ? {
         gameDay: this.worldBrief.gameDay,
         week: this.worldBrief.week,
@@ -241,9 +429,10 @@ export class MindService {
         };
       };
       const psCtx = psycheSummary(ps);
-      const extraCtx = [psCtx ? `마음: ${psCtx}` : '', wbCtx ? `세상: ${wbCtx}` : ''].filter(Boolean).join('. ');
+      const gCtx = groundingBrief(m.grounding);
+      const extraCtx = [psCtx ? `마음: ${psCtx}` : '', gCtx ? `성찰: ${gCtx}` : '', wbCtx ? `세상: ${wbCtx}` : ''].filter(Boolean).join('. ');
       const out = await this.brain.ask('thought', `${m.id}:${Math.floor(t)}${briefKey}`, [
-        { role: 'system', content: 'You are a Korean city resident. Given your profile, what you are doing, psyche, world news and memories, write one short inner thought in casual Korean (max 30 characters). Use commas, never dashes. JSON {"thought":""}' },
+        { role: 'system', content: 'You are a Korean city resident. Given your profile, what you are doing, psyche, expert grounding, world news and memories, write one short inner thought in casual Korean (max 30 characters). Use commas, never dashes. JSON {"thought":""}' },
         { role: 'user', content: `${m.p.name || ''}, ${m.p.age || ''}세 ${m.p.job || ''}. 지금 ${act} ${m.p.place || ''}.${extraCtx ? ' ' + extraCtx + '.' : ''} 기억: ${top.map(x => x.text).join(' / ')}` },
       ], fb, j => typeof j.thought === 'string' && j.thought.length > 0 && j.thought.length <= 60);
       m.thought = String(out.thought).replace(AI_P, ','); m.last = t; this.thoughts++;
@@ -259,6 +448,7 @@ export class MindService {
     const ps = m.psyche;
     const wbCtx = briefSummary(wb);
     const psCtx = psycheSummary(ps);
+    const gCtx = groundingBrief(m.grounding);
     const briefKey = wb ? `|wb:${wb.gameDay}:${h32((wb.weather?.label || '') + ':' + (wb.topNewsKo || ''))}` : '';
     const fb = () => {
       const base = knows
@@ -271,11 +461,17 @@ export class MindService {
       else if (wb?.topNewsKo) extra = ` 요즘 ${wb.topNewsKo.slice(0, 26)} 이야기가 많더라고요.`;
       else if (ps?.lonely && !knows) extra = ' 혼자 지내다 보니 이렇게 말 걸어 주셔서 반갑네요.';
       else if (ps?.stress) extra = ' 요즘 신경 쓸 일이 좀 많네요.';
+      const gLine = groundingChatExcerpt(m.grounding, text);
+      if (gLine) {
+        extra = (wb?.weather?.rain || wb?.weather?.heat || wb?.weather?.dust)
+          ? `${extra} ${gLine}`
+          : ` ${gLine}`;
+      }
       return { reply: base + extra };
     };
     const out = await this.brain.ask('chat', `${id}:${t}:${h32(text)}${briefKey}`, [
-      { role: 'system', content: `You are ${m.p.name || 'a resident'}, ${m.p.age || ''} year old ${m.p.job || ''} in Korea. Reply in natural polite Korean in one or two sentences, consistent with your memories, psyche and current city context. Use commas, never dashes. JSON {"reply":""}` },
-      { role: 'user', content: `${psCtx ? `마음: ${psCtx}\n` : ''}${wbCtx ? `세상: ${wbCtx}\n` : ''}기억: ${top.map(x => x.text).join(' / ') || '없음'}\n플레이어: ${text}` },
+      { role: 'system', content: `You are ${m.p.name || 'a resident'}, ${m.p.age || ''} year old ${m.p.job || ''} in Korea. Reply in natural polite Korean in one or two sentences, consistent with your memories, life story grounding, psyche and current city context. Use commas, never dashes. JSON {"reply":""}` },
+      { role: 'user', content: `${psCtx ? `마음: ${psCtx}\n` : ''}${gCtx ? `성찰: ${gCtx}\n` : ''}${wbCtx ? `세상: ${wbCtx}\n` : ''}기억: ${top.map(x => x.text).join(' / ') || '없음'}\n플레이어: ${text}` },
     ], fb, j => typeof j.reply === 'string' && j.reply.length > 0);
     const reply = String(out.reply).replace(AI_P, ',');
     m.mem.add(t, `플레이어에게 "${reply.slice(0, 80)}"라고 답했다`, 'chat', ['player'], 4);
@@ -303,6 +499,10 @@ export class MindService {
     return o;
   }
   stats() {
+    let groundedCount = 0;
+    for (const m of this.hot.values()) {
+      if (m.grounding) groundedCount++;
+    }
     return {
       hot: this.hot.size,
       cold: this.cold.size,
@@ -320,6 +520,9 @@ export class MindService {
       encounters: this.encounters,
       hasWorldBrief: Boolean(this.worldBrief),
       checkpointCount: this.checkpointCount,
+      calibrationCycles: this.calibration.cycles,
+      hasLatestPanel: Boolean(this.latestPanel),
+      groundedCount,
     };
   }
   save(file) {
@@ -376,6 +579,18 @@ export function serve(ms, port = 8787, opts = {}) {
       if (req.method === 'GET' && u.pathname === '/stats') return send(200, ms.stats());
       if (req.method === 'GET' && u.pathname === '/sentiment') return send(200, ms.sentiment());
       if (req.method === 'GET' && u.pathname === '/snapshot') return send(200, ms.snapshot((u.searchParams.get('ids') || '').split(',').filter(Boolean).slice(0, 500)));
+      if (req.method === 'GET' && u.pathname === '/grounding') {
+        const id = (u.searchParams.get('id') || '').trim();
+        if (!id) return send(400, { error: 'id required' });
+        return send(200, ms.getGrounding(id));
+      }
+      if (req.method === 'GET' && u.pathname === '/panel-survey/latest') {
+        if (ms.latestPanel) return send(200, ms.latestPanel);
+        return send(200, ms.runPanelSurvey({}));
+      }
+      if (req.method === 'GET' && u.pathname === '/calibration') {
+        return send(200, { ok: true, ...ms.calibration, estimated: true });
+      }
       if (req.method === 'POST') {
         const b = await body(req);
         if (u.pathname === '/observe' && b.id) { ms.observe(String(b.id), +b.t || 0, b.text || '', b.kind, b.who || [], b.importance ?? 3, b.profile); return send(200, { ok: true }); }
@@ -383,6 +598,8 @@ export function serve(ms, port = 8787, opts = {}) {
         if (u.pathname === '/chat' && b.id) return send(200, await ms.chat(String(b.id), +b.t || 0, String(b.text || '').slice(0, 300), b.profile));
         if (u.pathname === '/world-brief') return send(200, ms.applyWorldBrief(b));
         if (u.pathname === '/social-tick') return send(200, ms.socialTick(+b.t || 0, b));
+        if (u.pathname === '/panel-survey') return send(200, ms.runPanelSurvey(b));
+        if (u.pathname === '/calibrate') return send(200, ms.applyCalibration(b));
         if (u.pathname === '/checkpoint') {
           if (!stateFile) return send(200, { ok: true, saved: false, reason: 'no stateFile configured', checkpointCount: ms.checkpointCount });
           const r = ms.save(stateFile);
