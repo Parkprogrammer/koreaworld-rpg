@@ -792,7 +792,7 @@ export const skyTint = (tod, o, out) => { out.setHex(SH.ui.tod[tod] ?? 0x7bb2e2)
 let skyTod, skyO = 0, skyDark = 0;
 const _skyN = new THREE.Color();
 // Around dusk and dawn the glass mirrors a sky on its way to the night.
-const skySync = () => { skyTint(skyTod, skyO, _px.uSkyTint.value); if (skyDark) _px.uSkyTint.value.lerp(skyTint('night', skyO, _skyN), skyDark); };
+const skySync = () => { const c = skyTint(skyTod, skyO, _px.uSkyTint.value); if (skyDark) c.lerp(skyTint('night', skyO, _skyN), skyDark); };
 export const setWeatherPbr = (w, s, rain = 0) => {
   _px.uRain.value = cl01(rain);
   _px.uWet.value = cl01(w);

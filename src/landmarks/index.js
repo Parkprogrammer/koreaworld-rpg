@@ -1782,13 +1782,8 @@ export function createLandmarkManager({
     nightGlowTint.value = lit(1, 0);
     if (LM.skyline) farMat.emissive.setScalar(lit(1, .35));
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
-    mats.stone.emissiveIntensity = lit(.14, .04);
-    mats.metal.emissiveIntensity = lit(.09, .03);
-    mats.heritage.emissiveIntensity = lit(.24, .12);
-    assemblyWash.emissiveIntensity = lit(.84, .32);
-    bellPaint.emissiveIntensity = lit(.66, .38, .18);
-    blueRoofMaterial.emissiveIntensity = lit(.32, .14);
-    mats.glow.emissiveIntensity = lit(1.85, 1.15, lastTodId === 'morning' ? .35 : .18);
+    for (const [m, ...k] of [[mats.stone, .14, .04], [mats.metal, .09, .03], [mats.heritage, .24, .12], [assemblyWash, .84, .32], [bellPaint, .66, .38, .18],
+      [blueRoofMaterial, .32, .14], [mats.glow, 1.85, 1.15, lastTodId === 'morning' ? .35 : .18]]) m.emissiveIntensity = lit(...k);
     for (const e of entries) syncGlb(e);
     showTrim();
   }
