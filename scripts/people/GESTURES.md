@@ -22,7 +22,7 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 - `poser.apply({}, gestures)` without a clip keeps the pose that is on the bones. That is the way inside the crowd: `p.onPose = bones => poser.apply({}, actor.step(dt))` with `createPoser(bank, { bones, list, leg, bodyY })`, where `list` is the joint list of `shape.js`. `marks` (from `measurePerson`) makes hands meet thick clothes exactly; without it the spots are estimated from the joints.
 - `seat: { height, table }` puts the hips on a seat and the feet on the floor. `look: [yaw, pitch]` turns head, neck and chest.
 - Everything worn is one mesh, plus one for clear lenses and one for a beard. A thing in the hand is one mesh, two for the clear umbrella and the iced cup. People with the same thing share its geometry.
-- `fit(source, list)` in `props.js` does the fitting on plain arrays without THREE, so a worker can add the result to a crowd shape. `finish` is roughness, metal, grain and depth lift; points with `edge` below 0 are cut away.
+- `fit(source, list)` in `props.js` does the fitting on plain arrays without THREE, so the crowd's worker adds `look.props` to every shape of a person: about 4,000 triangles close up, 700 from 8 m and 240 far away, one draw for everybody. `finish` is roughness, metal, grain and depth lift; points with `edge` below 0 are cut away.
 
 ## Movements
 
@@ -73,4 +73,4 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 - Clapping, laughing and swimming are computed, not recorded.
 - In a thick coat the lower arm can sink a little into the chest in `think`.
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
-- Worn things are not in the shared crowd shapes yet, so they need the person of `people.make()` until `fit()` is used in the worker.
+- In the shared crowd clear lenses of glasses are left out (only the frame is drawn), and jacket patterns need the person of `people.make()`.
