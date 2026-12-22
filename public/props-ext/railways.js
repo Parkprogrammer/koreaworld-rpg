@@ -296,10 +296,11 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     if (p && !dead) api.update(p.x, p.z);
   };
   const timer = setInterval(follow, 500);
+  let pending=1;
   fetch(new URL('data/railways.json', document.baseURI)).then(r => r.json()).then(j => {
     if (dead) return;
     D = j; key = ''; follow(); kick();
-  }, () => {});
+  }, () => {}).finally(()=>pending--);
   // 서울 밖 전국: public/korea/rw_{gx}_{gz}.json (16 km 타일, scripts/build-korea-railways.mjs), 목록은 D.k. 높이 없이 상태와 고가 여유 높이 c만 있다
   // 서울: public/rail/s_{gx}_{gz}.json (4 km 타일, 안은 1 km 칸 t,m,p), 목록은 D.s. 받은 칸은 SD에 모은다
   const KT = new Map(), ST = new Set(), SD = { t: {}, m: {}, p: {}, h: {} };
@@ -766,6 +767,12 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
   }
   return api = {
     get trains() { return TR; },
+    get busy() { return !dead && !!(pending || gen || dirty); },
+    // A large jump can finish streaming the street before the scenery
+    // queue reaches the rail layer. Start its tile requests immediately.
+    prepare(x,z) {
+      if(!lp || Math.abs(x-lp[0])>100 || Math.abs(z-lp[1])>100) api.update(x,z);
+    },
     // [BLDG-A] 역 구간에 이은 추정 선로 조각 수와 점들([[x, z, c, 0], ...])
     get bridged() { return { n: nBridged, pieces: bridgedPts }; },
     // [BLDG-A] V72 the sleeper mesh (null when no regional track is near)
@@ -829,14 +836,14 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
         for (const t of KT.keys()) if (t.startsWith('kp:')) KT.delete(t);
         dirty = 1; gen = null; key = '';
       }
-      if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       const kt = ktiles(px, pz);
       for (const t of kt) if (!KT.has(t)) {
         KT.set(t, null);
+        pending++;
         const source = t.startsWith('kp:') && activeRail;
         const data = source ? source.rail(t.slice(3))
           : fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null);
-        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
+        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {}).finally(()=>pending--);
       }
       // 멀어진 전국 타일은 버린다(메모리)
       if (KT.size > kt.length + 2) for (const t of KT.keys()) if (!kt.includes(t)) KT.delete(t);
@@ -846,15 +853,17 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       if (nearYongsan(px, pz)) for (const t of ['-1_0', '-1_1']) if (!tiles.includes(t)) tiles.push(t);
       for (const t of tiles) if (!ST.has(t)) {
         ST.add(t);
+        pending++;
         fetch(new URL(`rail/s_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j) {
           if (t === '1_0') wangsimni = wangsimniGaps(j);
           for (const f of ['t', 'm', 'p', 'h']) Object.assign(SD[f], j[f]);
           if (t === '-1_0' || t === '-1_1') yongsan = yongsanGaps(SD.t);
           dirty = 1; kick();
-        } }, () => ST.delete(t));
+        } }, () => ST.delete(t)).finally(()=>pending--);
       }
       const k = Math.round(px / 250) + ',' + Math.round(pz / 250) + ',' + (window.__game?.streamer?.rail?.version || 0), now = performance.now();
       if (k != key) { key = k; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
+      if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       // 타일이 도착하면 만들던 것을 끝낸 뒤 다시 만든다(도착할 때마다 처음부터 다시 하면 끝나지 않는다)
       if (!gen && dirty) { dirty = 0; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
       if (!gen && now - lastProbe > 4000) {
