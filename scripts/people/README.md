@@ -21,10 +21,11 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | eleven kinds of shoes on one last |
-| `hair.py` | hairstyles as narrow strips; the front of the triangle list is the lighter version |
+| `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
 | `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |
+| `marks.py`, `close()` | `close.webp`, what every face shows from less than a metre: pores by part of the face, lip and eyelid creases, uneven colour. One 1536 px sheet for everybody, required by `people.js` and `levels.js` |
 | `pack.py`, `library.py` | compact files and the build itself |
 
 Rules that keep the parts interchangeable:
@@ -41,7 +42,7 @@ Rules that keep the parts interchangeable:
 - Badges are made up. Police, medical and work clothes show no real emblem.
 - Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
 - Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
-- Judge faces in soft light as well as in sun: open shade shows flat or yellow skin that sunlight hides.
+- Judge faces in the running game, in building shade as well as in sun: shade shows flat or yellow skin that sunlight and a studio light hide.
 - Faces are invented. Heights, builds and shares are estimates. No brand, chain or real person is imitated.
 
 In the browser:
@@ -57,6 +58,8 @@ p.hands.set('point', 'R'); // or rest, loose, flat, palm, fist, shaft (umbrella,
 ```
 
 `faceFor(seed)` mixes two of the tuned `PRESETS` and adds its own random part. Besides shape it fills `cheek: { blush, freckles, mole }` (0 to 1), `moles`, `stubble` (0 to 1), `irisSize` (-1 to 1) and `lips`; `nails` is an optional colour. `cheek.mole` overrides the person's own moles.
+
+Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. Gestures, seats, things in the hand and things worn: [GESTURES.md](GESTURES.md).
 
 ## Many people at once
 

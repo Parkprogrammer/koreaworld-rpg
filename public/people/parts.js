@@ -53,7 +53,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const bones = names.map(n => { const b = p.bones[n]; return { name: n, parent: b.parent?.name || null, offset: b.position.toArray(), rest: b.quaternion.toArray() }; });
     p.skeleton.inverses.forEach((m, i) => { bones[i].bindP = m.p; bones[i].bindQ = m.q; });
     const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, kinds: {} };
-    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]);
+    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) out.kinds.hair.soft = fine.geometry.index.array; // tips and single hairs
     return out;
   }
 
@@ -62,11 +62,11 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   function merge(kind, list) {
     let n = 0, t = 0; for (const { g } of list) { n += g.attributes.position.count; t += g.index.length; }
     const o = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 3).fill(1), joints: new Uint8Array(n * 4), weights: new Uint8Array(n * 4), slot: new Uint16Array(n), point: new Uint16Array(n).fill(65535), index: new Uint32Array(t) };
-    if (kind === 'skin') o.lid = new Uint8Array(n * 4); if (kind === 'hair') o.strand = new Float32Array(n * 3);
+    if (kind === 'skin') o.lid = new Uint8Array(n * 4); if (kind === 'hair') o.strand = new Float32Array(n * 4);
     let v = 0, i = 0;
     for (const { g, slot } of list) {
       const a = g.attributes, c = a.position.count, put = (to, from, w) => { if (from) to.set(from.array, v * w); };
-      put(o.position, a.position, 3); put(o.normal, a.normal, 3); put(o.color, a.color, 3); put(o.joints, a.skinIndex, 4); put(o.weights, a.skinWeight, 4); put(o.point, a.point, 1); if (o.lid) put(o.lid, a.lid, 4); if (o.strand) put(o.strand, a.strand, 3);
+      put(o.position, a.position, 3); put(o.normal, a.normal, 3); put(o.color, a.color, 3); put(o.joints, a.skinIndex, 4); put(o.weights, a.skinWeight, 4); put(o.point, a.point, 1); if (o.lid) put(o.lid, a.lid, 4); if (o.strand) put(o.strand, a.strand, 4);
       const norm = a.uv.normalized ? 1 / (2 ** (a.uv.array.BYTES_PER_ELEMENT * 8) - 1) : 1; for (let k = 0; k < c * 2; k++) o.uv[v * 2 + k] = a.uv.array[k] * norm;
       o.slot.fill(slot, v, v + c); for (const x of g.index) o.index[i++] = x + v; v += c;
     }
@@ -128,7 +128,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     }
     const o = take(m, pick), index = []; o.position.set(pos);
     for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
-    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0], v * 3); });
+    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0, 0], v * 4); });
     o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
   }
   function smooth(v, t) {
@@ -136,13 +136,13 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.hypot(n[i], n[i + 1], n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; } return n;
   }
 
-  const WIDTH = { position: 3, normal: 3, uv: 2, color: 3, joints: 4, weights: 4, slot: 1, point: 1, lid: 4, strand: 3 };
+  const WIDTH = { position: 3, normal: 3, uv: 2, color: 3, joints: 4, weights: 4, slot: 1, point: 1, lid: 4, strand: 4 };
   function take(m, pick) { const o = {}; for (const k in WIDTH) if (m[k]) { const w = WIDTH[k], a = o[k] = new m[k].constructor(pick.length * w); for (let i = 0; i < pick.length; i++) for (let c = 0; c < w; c++) a[i * w + c] = m[k][pick[i] * w + c]; } return o; }
   function compact(m, index) { const map = new Int32Array(m.position.length / 3).fill(-1), pick = [], t = new Uint32Array(index.length); for (let i = 0; i < index.length; i++) { const v = index[i]; if (map[v] < 0) { map[v] = pick.length; pick.push(v); } t[i] = map[v]; } const o = take(m, pick); o.index = t; return o; }
   function join(a, b) { const o = {}, n = a.position.length / 3; for (const k in WIDTH) if (a[k]) { o[k] = new a[k].constructor(a[k].length + b[k].length); o[k].set(a[k]); o[k].set(b[k], a[k].length); } o.index = new Uint32Array(a.index.length + b.index.length); o.index.set(a.index); o.index.set(b.index.map(x => x + n), a.index.length); return o; }
 
   function reduce(h, level) {
-    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) o[k] = compact(K[k], K[k].index); return o; }
+    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) if (!K[k].soft) o[k] = compact(K[k], K[k].index); else { const { index, soft } = K[k], all = new Uint32Array(index.length + soft.length); all.set(index); all.set(soft, index.length); o[k] = compact(K[k], all); o[k].solid = index.length; } return o; }
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth, level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
@@ -226,7 +226,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   // ---- compact arrays for the batches
   function store(m) {
     const n = m.position.length / 3, o = { position: m.position, normal: new Int8Array(n * 4), uv: new Uint16Array(n * 2), color: new Uint8Array(n * 4), joints: m.joints, weights: m.weights, tag: new Uint16Array(n * 2), index: m.index }; if (m.lid) o.lid = m.lid; if (m.strand) o.strand = new Int8Array(n * 4);
-    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { o.normal[i * 4 + c] = Math.round(m.normal[i * 3 + c] * 127); o.color[i * 4 + c] = Math.round(c01(m.color[i * 3 + c] / BRIGHT) * 255); if (m.strand) o.strand[i * 4 + c] = Math.round(m.strand[i * 3 + c] * 127); } for (let c = 0; c < 2; c++) o.uv[i * 2 + c] = Math.round(c01(m.uv[i * 2 + c]) * 65535); o.tag[i * 2] = m.slot[i]; o.tag[i * 2 + 1] = m.point[i]; }
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { o.normal[i * 4 + c] = Math.round(m.normal[i * 3 + c] * 127); o.color[i * 4 + c] = Math.round(c01(m.color[i * 3 + c] / BRIGHT) * 255); } if (m.strand) for (let c = 0; c < 4; c++) o.strand[i * 4 + c] = Math.round(m.strand[i * 4 + c] * 127); for (let c = 0; c < 2; c++) o.uv[i * 2 + c] = Math.round(c01(m.uv[i * 2 + c]) * 65535); o.tag[i * 2] = m.slot[i]; o.tag[i * 2 + 1] = m.point[i]; }
     return o;
   }
 

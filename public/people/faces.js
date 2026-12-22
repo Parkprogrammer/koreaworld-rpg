@@ -109,7 +109,7 @@ export const PRESETS = {
 };
 
 // Where a mole may sit, in the skin texture (2048 a side): under an eye, beside the nose, on a cheek, near the lips, on the chin.
-const MOLES = [[1752, 1104], [1746, 996], [1790, 1082], [1812, 980], [1822, 1128], [1836, 1092], [1840, 1008], [1880, 1080], [1896, 1026], [1690, 1160], [1650, 1010]];
+const MOLES = [[1752, 1104], [1746, 996], [1790, 1082], [1812, 980], [1822, 1128], [1836, 1092], [1840, 1008], [1880, 1080], [1896, 1026], [1690, 1160], [1826, 1006]];
 
 // Moles of a look. `cheek.mole` (0 to 1) is the plain choice of the avatar maker: how strong, 0 for none, left out for the person's own.
 export const molesOf = ({ moles = [], cheek = {} }) => cheek.mole === undefined ? moles : cheek.mole > 0 ? (moles.length ? moles : [[MOLES[2][0] / 2048, MOLES[2][1] / 2048, 2.2 / 2048, 1]]).map(([x, y, r]) => [x, y, r, .9 * Math.min(1, cheek.mole)]) : [];
@@ -137,10 +137,10 @@ export function faceFor(seed, { sex = 'f', age = 30, weight = 0 } = {}) {
   const shape = {}, grown = curve(age, [[28, 0], [40, .12], [50, .30], [60, .52], [70, .74], [80, .92], [86, 1.02]]), young = curve(age, [[5, 1.22], [9, 1.06], [12, .80], [15, .42], [18, .12], [21, 0]]); if (grown > .01) shape.old = grown; if (young > .01) shape.child = young; if (age < 9) shape.short = (9 - age) * .22;
   if (weight) shape[weight > 0 ? 'heavy' : 'light'] = Math.min(1, Math.abs(weight));
   const made = !m && age > 18 ? r() * (age > 65 ? .4 : .9) : 0, pale = old * .5, warm = r(), deep = r();          // make-up on many women: an even, slightly lighter skin and some lip colour (estimate)
-  const tan = Math.max(0, (age - 40) / 40), L = Math.max(55, Math.min(72, 63.7 - (m ? 2 : 0) - tan * 1.5 + kid * 1.2 + made * 1.4 + g(2.9))), skin = skinTone(L, Math.max(7, Math.min(15.5, 11.1 - tan * 1.2 + (m ? 1 : 0) - made + g(1.6))), Math.max(13.5, Math.min(21, 17.8 + tan * .9 - made + g(1.3))));
+  const tan = Math.max(0, (age - 40) / 40), L = Math.max(55, Math.min(72, 63.7 - (m ? 2 : 0) - tan * 2 + kid * 1.2 + made * 1.4 + g(2.9))), skin = skinTone(L, Math.max(7, Math.min(15.5, 11.3 + tan * .3 + (m ? 1 : 0) - made + g(1.6))), Math.max(13.5, Math.min(21, 17.6 - tan * .6 - made + g(1.3))));
   const style = pick(r, age > 62 ? [['sparse', m ? 25 : 45], ['natural', 30], ['bushy', m ? 35 : 0], ['thin', m ? 0 : 25]] : age < 13 ? [['sparse', 40], ['natural', 35], ['soft', 25]] : m ? [['natural', 22], ['full', 24], ['bold', 12], ['low', 18], ['straight', 18], ['bushy', 6]] : [['straight', 30], ['soft', 30], ['natural', 20], ['arched', 10], ['thin', age > 45 ? 14 : 2], ['low', 8]]);
   const moles = [], spot = () => { const [x, y] = MOLES[Math.floor(r() * MOLES.length)]; return [(x + g(5)) / 2048, (y + g(5)) / 2048, (1.5 + r() * 1.6) / 2048, .5 + r() * .4]; }; if (age > 9) { if (r() < .42) moles.push(spot()); if (r() < .16) moles.push(spot()); }
-  const cheek = { blush: Math.round((made * r() * .8 + kid * .35) * 100) / 100, freckles: r() < .14 ? Math.round((.25 + r() * .5) * 100) / 100 : 0 }, beard = m ? curve(age, [[16, 0], [19, .25], [25, .5], [70, .55]]) * r() ** 1.3 : 0;          // most men here shave and show little of it (estimate)
+  const cheek = { blush: Math.round((made * r() * .5 + kid * .25) * 100) / 100, freckles: r() < .14 ? Math.round((.25 + r() * .5) * 100) / 100 : 0 }, beard = m ? curve(age, [[16, 0], [19, .25], [25, .5], [70, .55]]) * r() ** 1.3 : 0;          // most men here shave and show little of it (estimate)
   const rouge = lerp(.45, 1, deep) * made;
   return { shape, face, form, skin, skinSmooth: age < 15, skinAge: curve(age, [[32, 0], [40, .16], [50, .42], [60, .70], [70, .90], [80, 1]]), crease: old > .3 && lid !== 'single' ? crease * .7 : crease, iris: irisOf(r() ** 2 * .8), irisSize: Math.round((kid * .5 + (m ? 0 : .25 + made * r() * .5)) * 100) / 100, seed: r(), mood: { smile: Math.round((.04 + r() * (m ? .16 : .24)) * 100) / 100 },          // hardly anyone rests with a blank face
     lips: [lerp(1, 1.04, rouge) * (1 + pale * .15), lerp(1.02, lerp(.50, .74, warm), rouge) * (1 + pale * .5), lerp(1.02, lerp(.58, .54, warm), rouge) * (1 + pale * .5)], cheek, moles, stubble: Math.round(beard * 100) / 100,

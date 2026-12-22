@@ -8,7 +8,7 @@ import { BRIGHT, SLOTS } from './parts-layout.js';
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
 const RIGS = 8;
-export const LIVE_BONES = 66 + 27; // a person's own joints, then the shared ones of the far shape
+export const LIVE_BONES = 66 + 27 + 1; // a person's own joints, then the shared ones of the far shape, then how the hair swings
 
 const FORMAT = {
   near: { position: [Float32Array, 3], normal: [Int8Array, 4, 1], uv: [Uint16Array, 2, 1], color: [Uint8Array, 4, 1], skinIndex: [Uint8Array, 4], skinWeight: [Uint8Array, 4, 1], tag: [Uint16Array, 2] },
@@ -37,12 +37,12 @@ export class Store {
     const nv = a.position.length / 3, ni = a.index.length, v = Store.grab(this.free.v, nv); if (v < 0) return null; const i = Store.grab(this.free.i, ni); if (i < 0) { Store.give(this.free.v, v, nv); return null; }
     for (const k of this.names) { const t = this.geometry.attributes[k], from = a[RENAME[k] || k], w = t.itemSize; t.array.set(from, v * w); t.addUpdateRange(v * w, nv * w); t.needsUpdate = true; }
     const x = this.geometry.index; for (let k = 0; k < ni; k++) x.array[i + k] = a.index[k] + v; x.addUpdateRange(i, ni); x.needsUpdate = true;
-    return { v, nv, i, ni };
+    return a.solid < ni ? { v, nv, i, ni, solid: a.solid, soft: { i: i + a.solid, ni: ni - a.solid } } : { v, nv, i, ni }; // hair up close: solid strips first, then what the blended pass draws
   }
   drop(r) { Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
   // list: [range, number, range, number, ...]; the number reaches the shader as `who`
   show(list, n = list.length) {
-    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
+    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.solid || r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
     m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
   }
   dispose() { this.geometry.dispose(); this.mesh._matricesTexture.dispose(); this.mesh._indirectTexture.dispose(); }
@@ -91,7 +91,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
       vs = vs.replace('attribute float point;', '#define point tag.y\n');
       vs = swap(vs, '#include <skinning_pars_vertex>', `#define USE_SKINNING\nattribute vec4 skinIndex, skinWeight; attribute vec2 tag;\n${JOINTS}`);
       if (material.vertexColors) vs = swap(vs, '#include <color_vertex>', `vColor = color; vColor.rgb *= ${BRIGHT};`);
-      vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);');
+      vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);'); vs = vs.replace('uniform vec4 uSwing;', `\n#define uSwing texelFetch(uJoints, ivec2(${(LIVE_BONES - 1) * 3}, who), 0)\n`);
       vs = swap(vs, '#include <skinbase_vertex>', 'mat4 skinMatrix = skinWeight.x * jointAt(uJoints, int(skinIndex.x), who) + skinWeight.y * jointAt(uJoints, int(skinIndex.y), who) + skinWeight.z * jointAt(uJoints, int(skinIndex.z), who) + skinWeight.w * jointAt(uJoints, int(skinIndex.w), who);');
       vs = swap(vs, '#include <skinnormal_vertex>', 'objectNormal = mat3(skinMatrix) * objectNormal;'); vs = swap(vs, '#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;');
       // expression() and friends use the attribute before three declares it
@@ -112,9 +112,9 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     return material;
   }
 
-  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), pores = art.plain('weave-pores', { repeat: true });
+  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), close = art.plain('close'), pores = art.plain('weave-pores', { repeat: true });
   const u3 = [1, 1, 1], M = {
-    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
+    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, close, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
     teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
     lash: near('lash', mats.lash({ map: line, colour: u3, face: faceWithMoves }), {}),

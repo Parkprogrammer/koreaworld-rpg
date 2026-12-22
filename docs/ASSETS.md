@@ -16,9 +16,13 @@ The garments below are CC BY 4.0. They were read from the people pack of [bikeny
 
 몸과 피부, 눈, 눈썹은 MakeHuman 자료에서 시작했고 머리카락은 직접 만들었습니다. 아래 옷은 CC BY 4.0이며 위 공개 게임의 인물 묶음에서 옷만 읽어 우리 몸에 다시 맞추고 색과 질감을 새로 구웠습니다. 실존 인물의 스캔이나 얼굴은 쓰지 않습니다.
 
-Teeth, tongue and the sheet with beard shadow, freckles, sun spots, veins and nails are modelled and painted by KO-OP (`scripts/people/teeth.py`, `marks.py`), with no photograph behind them.
+Teeth, tongue, the sheet with beard shadow, freckles, sun spots, veins and nails, and the sheet with pores, creases and uneven colour are modelled and painted by KO-OP (`scripts/people/teeth.py`, `marks.py`), with no photograph behind them.
 
 치아와 혀, 수염 자국, 주근깨, 잡티, 핏줄과 손톱은 사진 없이 직접 만들고 그렸습니다.
+
+Glasses, hats, beards, bags, umbrellas and other things people wear or hold are built by KO-OP from numbers in `public/people/props.js`, with no model files, brands or logos.
+
+안경, 모자, 수염, 가방, 우산처럼 인물이 쓰거나 드는 물건은 모델 파일이나 상표 없이 `public/people/props.js`에서 직접 만듭니다.
 
 Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan, Sandy, Penelope, Sven, Simon and Jaeger), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`. The hanbok (jeogori, chima, baji, durumagi), the bibs, straps, aprons, badges and all shoes are KO-OP's own cuts and models, with estimated measurements and no real emblem or brand.
 
