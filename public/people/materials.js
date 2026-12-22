@@ -31,10 +31,13 @@ void expression(out vec3 p, out vec3 n) {
 }
 `;
 
+// Street lamps near the viewer, where the game draws no light map of the ground (streamer.js lampBody; street-glow.js has the map).
+export const lamps = sh => { globalThis.__game?.streamer?.lampBody?.(sh, true); };
+
 export function createMaterials(THREE) {
   const std = (name, o, uniforms, build) => {
-    const m = new THREE.MeshStandardMaterial(o); m.name = name; m.userData.u = uniforms; m.customProgramCacheKey = () => 'people-' + name;
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, uniforms); build(sh); };
+    const m = new THREE.MeshStandardMaterial(o); m.name = name; m.defines = { ...m.defines, GLOW_BODY: '' }; m.userData.u = uniforms; m.customProgramCacheKey = () => 'people-' + name;
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, uniforms); build(sh); lamps(sh); };
     return m;
   };
   const vec = c => ({ value: new THREE.Vector3(c[0], c[1], c[2]) });
