@@ -32,8 +32,8 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
   }
   // Each stretch was resurfaced in a different year.
   float part=floor(p.y/137.+.21),year=trH(vec2(mod(part,512.),floor(x1*7.)));
-  r.tone=(1.+.58*a+.30*b)*mix(.86,1.17,year);
-  r.tone*=1.-.27*damp;
+  r.tone=(1.+.50*a+.26*b)*mix(.86,1.17,year);
+  r.tone*=1.-.17*damp;
   r.loss=b*1.5-a*1.1+year*.24;
   if(dig<.5||coarse>2.5)return r;
   float sy=(fract(p.y/137.+.21)-.5)*137.;
@@ -149,7 +149,7 @@ if(uRoadAge>.5){
   age=roadAge(vec2(ac,al),uvDx,uvDy,-hw+.6,hw-.6,jl,floor(laneF+.5),1.-isExp);
   // Oil drips between the wheels, tyres scrub the stone pale either side.
   float oil=(1.-S(.05,.52,abs(laneU-.5)*lw))*inRoad*S(-1.,2.,jDist);
-  col*=1.46*age.tone*(1.-.17*oil*(1.-.7*age.fresh))*(1.+.17*wt);
+  col*=1.32*age.tone*(1.-.17*oil*(1.-.7*age.fresh))*(1.+.17*wt);
   col=mix(col,vec3(.021,.021,.022),.82*age.seam);
   col*=1.-.8*age.crack;
 }
@@ -175,7 +175,7 @@ if(uRoadAge>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintL
 }
 else if(abs(rdDet-8.)`);
   // Bus lanes: the red coat goes where the wheels run.
-  c = once(c, 'inBus*.44*busF);', 'inBus*.44*busF*(1.-clamp(.42*wt+.9*S(.02,.4,age.loss),0.,.7)*uRoadAge)*(1.-age.fresh));');
+  c = once(c, 'inBus*.44*busF);', 'inBus*.44*busF*(1.-clamp(.36*wt+.5*S(.05,.5,age.loss),0.,.55)*uRoadAge)*(1.-age.fresh));');
   // Alleys and paths.
   c = once(c, 'diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);rdRough=.88', `if(uRoadAge>.5&&rdDet>=-.005){
   vec2 rp=vRdUv*5.;

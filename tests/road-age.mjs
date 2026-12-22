@@ -9,7 +9,7 @@ assert.equal(shader.ui.pbr.filter(name => name === 'road_age').length, 1);
 assert.deepEqual(install(structuredClone(shader.road)), shader.road, 'run node scripts/patches/road-age.mjs --write');
 const part = Object.fromEntries(shader.road);
 for (const name of ['roadAge', 'paving', 'paintLoss']) assert.ok(part.color_fragment.includes(name + '('), name + ' is used');
-// Low quality never binds the map, so every read outside the helpers waits for uRoadAge.
+// The map can be missing after a failed download, so reads outside the helpers wait for uRoadAge.
 assert.match(part.color_fragment, /if\(uRoadAge>\.5\)\{[^}]*jl=/);
 
 const { data, info } = await sharp(readFileSync(new URL('../public/textures/road_age.webp', import.meta.url))).raw().toBuffer({ resolveWithObject: true });
