@@ -46,6 +46,23 @@ export const kioskSites=[
   {x:-110956.43,z:-160503.62,y:12.36,angle:4.11,dry:true},
   {x:-108183.57,z:-165474.21,y:17.63,angle:341.70},
 ];
+// OSM advertising=poster_box, facing the adjacent walk. One Hwasong
+// location (11128504099) is inside the generated carriageway, so omit it.
+// The first four illustrations are for Pyongyang, the other four for Rajin.
+export const posterSites=[
+  {x:-105597.31,z:-168922.72,y:15.081,angle:166.62,art:0},
+  {x:-106613.32,z:-170387.26,y:20.800,angle:227.00,art:1},
+  {x:-106137.29,z:-169891.71,y:18.223,angle:226.09,art:2},
+  {x:-105585.29,z:-169308.67,y:16.413,angle:257.74,art:3},
+  {x:-105482.52,z:-168857.75,y:15.303,angle:77.66,art:1},
+  {x:-106414.40,z:-170187.17,y:19.800,angle:227.07,art:0},
+  {x:-105359.26,z:-168722.73,y:15.507,angle:165.89,art:2},
+  {x:293457.37,z:-519600.70,y:4.593,angle:354.71,art:5},
+  {x:293445.21,z:-519600.17,y:4.898,angle:354.71,art:7},
+  {x:293521.99,z:-519606.48,y:3.804,angle:354.81,art:4},
+  {x:293526.05,z:-519606.75,y:3.777,angle:354.81,art:6},
+  {x:293529.89,z:-519606.92,y:3.807,angle:354.81,art:5},
+];
 // Generated from the final packed seats by scripts/north/park-seats.mjs.
 export const seatCells=new Set([
   -15532357,-14549304,-14483786,-14352704,-14352703,-14287168,-14221644,
@@ -1035,26 +1052,38 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
 
   // No work in the frame loop. Reuse the normal 90 m scenery refresh,
   // including after a teleport that overtakes the first module request.
-  let booths,kioskJob,kioskArt,displayed=[];
-  function shopLane(x,z,collider) {
-    if(!loadHeritage || signal.aborted)return;
-    const next=kiosks.filter(p=>(p.x-x)**2+(p.z-z)**2<(displayed.includes(p)?348:270)**2);
-    if(next.length===displayed.length && next.every((p,i)=>p===displayed[i]))return;
-    booths?.dispose();
-    booths=null;
-    displayed=[];
-    if(!next.length)return;
-    if(!kioskArt){
-      return kioskJob ||= loadHeritage('north-kiosks.js').then(m=>{
-        kioskArt=m;
-        shopLane(lastX,lastZ,collider);
-      }).catch(error=>{
-        if(!signal.aborted)console.warn('KP kiosks',error);
-      }).finally(()=>{kioskJob=null;});
+  function streetDisplays(points,name) {
+    let view,job,art,displayed=[];
+    function release(){
+      view?.dispose();
+      view=null;
+      displayed=[];
     }
-    booths=kioskArt.createScenery({T:globalThis.__game.THREE,scene,collider,sites:next});
-    displayed=next;
+    function refresh(x,z,collider){
+      if(!loadHeritage || signal.aborted)return;
+      const next=points.filter(p=>(p.x-x)**2+(p.z-z)**2<(displayed.includes(p)?348:270)**2);
+      if(next.length===displayed.length && next.every((p,i)=>p===displayed[i]))return;
+      release();
+      if(!next.length)return;
+      if(!art){
+        return job ||= loadHeritage(name).then(m=>{
+          art=m;
+          return refresh(lastX,lastZ,collider);
+        }).catch(error=>{
+          if(!signal.aborted)console.warn(name,error);
+        }).finally(()=>{job=null;});
+      }
+      view=art.createScenery({T:globalThis.__game.THREE,scene,collider,sites:next});
+      displayed=next;
+      if(view.ready)return view.ready.catch(error=>{
+        if(displayed===next)release();
+        if(!signal.aborted)console.warn(name,error);
+      });
+    }
+    return {refresh,release};
   }
+  const stalls=streetDisplays(kiosks,'north-kiosks.js');
+  const posters=streetDisplays(posterSites,'north-posters.js');
 
   let seating,seatJob;
   function releaseSeats(){
@@ -1273,8 +1302,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[],details=landing?[]:null;
     const gardens=stationGardens(x,z,collider);
     if(gardens)work.push(gardens);
-    const lane=shopLane(x,z,collider);
+    const lane=stalls.refresh(x,z,collider);
     if(lane)work.push(lane);
+    const prints=posters.refresh(x,z,collider);
+    if(prints)work.push(prints);
     const rest=parkSeats(x,z,collider);
     if(rest)work.push(rest);
     const waiting=roadside(x,z,collider);
@@ -1397,7 +1428,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       stopJob?.controller.abort();
       releaseSquare();
       shelters?.dispose();
-      booths?.dispose();booths=null;displayed=[];
+      stalls.release();posters.release();
       releaseSeats();
       for (const d of districts.values()) {
         d.city?.dispose();
