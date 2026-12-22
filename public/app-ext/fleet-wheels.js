@@ -26,6 +26,8 @@ export function wheelRig(model) {
     if (r < .2 || r > .55 || r !== p.getY(i + 3)) continue;
     const z = p.getZ(i + 3) - r, a = p.getX(i), b = p.getX(i + 3);
     if (Math.abs(p.getZ(i) - z - .96 * r) > .001 || Math.abs(b - a) < .05) continue;
+    // 승용차(cars.js)는 반지름 r을 함께 적는다. 축 높이에 놓인 바큇살이 우연히 표식과 같은 모양일 때 바퀴를 둘로 나누지 않는다.
+    if (axle.r && Math.min(Math.abs(z - axle.front), Math.abs(z - axle.rear)) > .01) continue;
     const x = (a + b + Math.sign(b - a) * .023) / 2;
     if (Math.abs(Math.abs(x) - axle.track / 2) > .05) continue;
     let j = i;
