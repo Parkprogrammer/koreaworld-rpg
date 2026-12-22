@@ -112,7 +112,7 @@ The [triangle reducer](../../scripts/lib/craft/mesh-reduce.mjs) takes its tolera
 
 - Never imitate the names, logos or distinctive liveries of real makers, airlines or operators. Create a generic scheme that still makes the vehicle type clear.
 - Vehicles that must announce a role, such as police and 119, use the color layout and lettering seen in Korea. Korean lettering on the body stays Korean in the English game.
-- Reserve glass, headlamp, tail lamp and tire colors for those parts. Street vehicles [identify parts by color](../../public/data/traffic-meta.json) to light lamps at night and find wheels.
+- Reserve glass, headlamp, tail lamp and tire colors for those parts. Street vehicles [identify parts by color](../../data/shaders/traffic-meta/veh.3.glsl) to light lamps at night and find wheels.
 - Check day and night. Windows and lamps should glow only where intended, and dark paint should keep a readable outline.
 - Subway trains carry the color of the line they serve on a body stripe, so players can recognize a train without reading its line name.
 - When a headlamp or wheel moves, move the anchor for its light or pivot too.
