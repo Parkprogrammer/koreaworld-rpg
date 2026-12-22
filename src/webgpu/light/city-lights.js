@@ -1,17 +1,20 @@
 // The game adds two lights that are not what their class says, see public/app-ext/street-glow.js and far-shadow.js.
+// Keep the formula equal to patchGlow there: tests/webgpu-parity.mjs compares the two.
 // street-glow: a map of all lamp light around the viewer, laid flat over the ground and marked by a negative decay.
 // far-shadow: a black sun that only carries a second, wide shadow map. SunCascades already reaches further.
 //
 // On WebGPU the street near the viewer is lit by the lamps themselves instead (clusters.js, lamp-sources.js), each from its
 // own place, with its own colour and highlight. There the map only stands for the light that the street gives back.
+// Keep SPREAD, EVEN and STRENGTH equal to the map, so that nothing shows where one hands over to the other.
 // The WebGL 2 backend has no storage buffers and keeps the map alone.
 import { DirectionalLight, DirectionalLightNode, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
 import { Break, Fn, If, Loop, cameraPosition, cameraViewMatrix, cross, exp, float, int, max, mix, normalView, normalWorld, normalize, positionWorld, renderGroup, smoothstep, storage, texture, uniform, uint, vec2, vec3, vec4 } from 'three/tsl';
 import { BEAM, CELL, HALF, LAMP, MOST, MOVING, PANEL, ROW, SIDE, STILL, createClusters } from './clusters.js';
-import { drivingCars, movingLamps, stillLamps } from './lamp-sources.js';
+import { SPREAD, drivingCars, movingLamps, stillLamps } from './lamp-sources.js';
 
 const UP = 1000; // metres from the glow light to the ground under the viewer, as in street-glow.js
 const WALK = 16, SIGHT = 165, FADE = 35; // metres: walk before still lamps are sorted again, reach of single lamps, hand-over to the map
+const STRENGTH = 18; // as in street-glow.js: the light of one street lamp on the pavement below it
 const STORAGE = 3; // AttributeType.STORAGE of Three, which it does not export
 
 const grid = createClusters();
@@ -32,7 +35,7 @@ function arriving(id, p) {
     If(b.w.equal(LAMP), () => {
       // Street optics throw light sideways to even out the road. On flat ground this gives the falloff of the map.
       const down = way.y;
-      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(.6).add(.4).pow(-1.5)).mul(down.smoothstep(.1, .3)));
+      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(1 - SPREAD).add(SPREAD).pow(-1.5)).mul(down.smoothstep(.1, .3)));
       // Not on a road that passes underneath.
       light.mulAssign(smoothstep(2.5, 6, to.y.sub(c.w)).oneMinus());
     }).ElseIf(b.w.equal(PANEL), () => {
@@ -111,7 +114,7 @@ export class CityLightNode extends DirectionalLightNode {
       // Lit pavement and walls shine back on each other. Walls and undersides get most of it (estimate).
       const back = mix(float(.24), .07, smoothstep(-.2, 1, normalWorld.y));
       const share = builder.renderer.backend.isWebGPUBackend ? mix(all, back, this.nearShare()) : all;
-      seen.assign(spot.rgb.mul(lit).div(sum.mul(.5).add(1)).mul(share));
+      seen.assign(spot.rgb.mul(lit).div(sum.mul(.3).add(1)).mul(share));
     });
     const up = cameraViewMatrix.transformDirection(vec3(0, 1, 0));
     return { lightDirection: normalize(up.mul(1.2).add(normalView)), lightColor: this.colorNode.mul(seen) };
@@ -156,7 +159,7 @@ export const cityLamps = {
     grid.begin(1);
     movingLamps(grid, drivingCars(game, night * night, cars), eye.x, eye.z);
     // Flying fast leaves the sorted lamps behind. The map takes over until they are sorted again.
-    reach.value.set(Math.max(0, Math.min(SIGHT, HALF - 11 - away())), glow * glow, 1, 0);
+    reach.value.set(Math.max(0, Math.min(SIGHT, HALF - 11 - away())), STRENGTH * glow * glow, STRENGTH, 0);
     // Cars and road decals of the game imitate lamps where no real ones reach, see public/traffic-ext/headlamps.js.
     if (lights) lights.own = { x: eye.x, z: eye.z, r: reach.value.x - FADE / 2 };
     for (const [data, still, moving] of [[lampData, STILL * ROW, MOVING * ROW], [cellData, SIDE * SIDE * MOST / 2, SIDE * SIDE * MOST / 2]]) {

@@ -1,14 +1,15 @@
 // Everything on a night street that gives light, read from the running game: street lamps, alley and shelter lamps, shop
-// windows, signs, cars. Strengths are estimates on one scale, on which 12 is the pavement below a street lamp, about 30 lux.
+// windows, signs, cars. Strengths are estimates on one scale: 1 is the pavement below a street lamp, about 30 lux.
 import { BEAM, HALF, LAMP, PANEL } from './clusters.js';
 
-export const LUX = .4;
+export const LUX = 1 / 30;
+export const SPREAD = .75, EVEN = .3; // falloff and levelling of the ground map in street-glow.js
 const WARM = [1, .80, .58], SHOP = [1, .91, .78]; // the colours of public/app-ext/street-glow.js
 const LAMP_REACH = 34, CANDELA = 260; // a lit sign, per square metre and at white (estimate for a Korean shopping street)
 const { min, max, hypot, sqrt } = Math;
 
 // How far a face of this strength still matters. Below this share of the lamp light it drowns.
-const reachOf = power => min(16, sqrt(power / .22));
+const reachOf = power => min(16, sqrt(power / .018));
 
 // What a shop sign gives off, noted while it is built (scripts/vite-webgpu.mjs puts the call into src/signs.js).
 const linear = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
@@ -33,13 +34,13 @@ export function level(lamps, falloff) {
       const d = hypot(q.x - p.x, q.z - p.z);
       if (d < q.r) sum += q.k * falloff(d, q.h) * (1 - (d / q.r) ** 2) ** 2;
     }
-    p.k /= 1 + .5 * sum;
+    p.k /= 1 + EVEN * sum;
   }
   return lamps;
 }
 
-const falloff = (r, h) => (1 + .4 * (r / h) ** 2) ** -1.5;
-export function stillLamps(grid, { lamps = [], low = [[], []], signs = [], open = 1, strength = 12 }) {
+const falloff = (r, h) => (1 + SPREAD * (r / h) ** 2) ** -1.5;
+export function stillLamps(grid, { lamps = [], low = [[], []], signs = [], open = 1 }) {
   const [cx, , cz] = grid.middle, list = [], R = HALF + 50;
   const near = (x, z) => Math.abs(x - cx) < R && Math.abs(z - cz) < R;
   // A mast with two arms gets a lamp at each end, so a car between them shows two highlights.
@@ -51,19 +52,18 @@ export function stillLamps(grid, { lamps = [], low = [[], []], signs = [], open 
   }
   for (const some of low) for (const p of some || []) if (near(p.hx, p.hz)) list.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * 1.3 });
   for (const p of level(list, falloff)) {
-    const k = p.k * strength;
+    const { k } = p;
     grid.add(LAMP, p.x, p.y + p.h, p.z, min(LAMP_REACH, p.h * 3.4), k * WARM[0], k * WARM[1], k * WARM[2], 0, -1, 0, p.h);
   }
-  const share = strength / 12 * open;
   for (const { info = [], lit = [] } of signs) {
     // Light falling out of the shop window under the sign
     for (const s of info) if (s[7] === 1 && near(s[0], s[1])) {
-      const k = 21 * share;
+      const k = 1.75 * open;
       grid.add(PANEL, s[0] + s[5] * .25, s[2] - 1.1, s[1] + s[6] * .25, 8, k * SHOP[0], k * SHOP[1], k * SHOP[2], s[5], -.25, s[6], 0);
     }
     for (const s of lit) if (near(s[0], s[2])) {
-      const k = CANDELA * LUX * share, power = k * max(s[6], s[7], s[8]);
-      if (power > 2) grid.add(PANEL, s[0], s[1], s[2], reachOf(power), k * s[6], k * s[7], k * s[8], s[3], 0, s[4], s[5]);
+      const k = CANDELA * LUX * open, power = k * max(s[6], s[7], s[8]);
+      if (power > .15) grid.add(PANEL, s[0], s[1], s[2], reachOf(power), k * s[6], k * s[7], k * s[8], s[3], 0, s[4], s[5]);
     }
   }
 }
@@ -77,9 +77,9 @@ export function movingLamps(grid, cars, x, z) {
     const k = c.night * min(1, (CAR - d) / (CAR - FULL)), fx = Math.sin(c.yaw) * Math.cos(c.pitch), fz = Math.cos(c.yaw) * Math.cos(c.pitch), fy = -Math.sin(c.pitch);
     const l = c.len / 2 - .12, up = c.big ? .95 : .66, side = c.wid * .37;
     // Both lenses in one. The pair is told apart in the shader only where it shows, close to the car.
-    const q = 5200 * k;
+    const q = 430 * k;
     grid.add(BEAM, c.x + fx * l, c.y + up + fy * l, c.z + fz * l, 42, q * .97, q * .98, q, fx, fy, fz, side);
-    const t = (c.brake ? 34 : 9) * k;
+    const t = (c.brake ? 2.8 : .75) * k;
     grid.add(PANEL, c.x - fx * (l + .3), c.y + up + .18 - fy * l, c.z - fz * (l + .3), c.brake ? 9 : 5.5, t, t * .035, t * .012, -fx, -.12, -fz, 0);
   }
 }
