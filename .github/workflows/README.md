@@ -19,14 +19,14 @@
 
 ### 병합 열차
 
-`npm run ready -- PR번호`(또는 `ready to merge` 라벨)로 탑니다. 검사가 도는 중에 타도 되고, 통과하면 저절로 병합됩니다.
+`node scripts/merge-train.mjs add PR번호`(또는 `ready to merge` 라벨)로 탑니다. 검사가 도는 중에 타도 되고, 통과하면 저절로 병합됩니다.
 
-1. [병합 열차](merge-train.yml)는 자기 검사를 통과한 PR을 모두 최신 `main` 위에 합치고, 합친 결과 하나에 [PR 검사](ci.yml)를 돌립니다. PR이 열 개여도 검사는 한 번입니다. 빠지는 검사는 없습니다.
+1. [병합 열차](merge-train.yml)는 자기 검사를 통과한 PR을 모두 최신 `main` 위에 합치고, 합친 결과 하나에 [PR과 같은 검사](checks.yml)를 돌립니다. PR이 열 개여도 검사는 한 번입니다. 빠지는 검사는 없습니다.
 2. 통과하면 PR마다 병합 커밋을 남기며 한꺼번에 `main`에 들어가고 Pages가 배포합니다.
 3. 실패하면 반으로 나눠 다시 검사하며 원인 PR을 찾습니다. 원인 PR만 라벨이 떨어지고 이유가 댓글로 달립니다. 나머지는 계속 갑니다.
 4. 검사하는 동안 다른 병합이 `main`에 들어왔으면, 통과한 묶음은 그대로 두고 새 변경과 겹치는 검사만 새 `main`에서 다시 돌립니다. 겹치지 않으면 바로 들어갑니다.
 
-한 번에 두 묶음까지만 검사해 러너를 남겨 둡니다. 먼저 탄 PR과 같은 줄을 고친 PR은 다음 열차를 기다립니다. 포크에서 온 PR은 라벨을 붙인 뒤 새 커밋이 올라오면 내립니다. `.github/`를 바꾸는 PR은 태우지 않습니다. `npm run ready:list`는 기다리는 PR을, `npm run ready:off -- PR번호`는 내리기입니다. 쓰기 권한이 있는 작업은 `main`의 스크립트만 실행하고 PR 코드는 읽기 권한만 있는 검사에서 실행합니다.
+한 번에 두 묶음까지만 검사해 러너를 남겨 둡니다. 먼저 탄 PR과 같은 줄을 고친 PR은 다음 열차를 기다립니다. 포크에서 온 PR은 라벨을 붙인 뒤 새 커밋이 올라오면 내립니다. `.github/`를 바꾸는 PR은 태우지 않습니다. `node scripts/merge-train.mjs list`는 기다리는 PR을, `node scripts/merge-train.mjs remove PR번호`는 내리기입니다. 쓰기 권한이 있는 작업은 `main`의 스크립트만 실행하고 PR 코드는 읽기 권한만 있는 검사에서 실행합니다.
 
 ### main이 움직였을 때
 
@@ -86,14 +86,14 @@ In the [PR workflow](ci.yml), `plan` reads only the list of changed files and se
 
 ### Merge train
 
-Join with `npm run ready -- PR_NUMBER` (or the label `ready to merge`). You can join while the checks are still running. The PR lands by itself once they pass.
+Join with `node scripts/merge-train.mjs add PR_NUMBER` (or the label `ready to merge`). You can join while the checks are still running. The PR lands by itself once they pass.
 
-1. The [merge train](merge-train.yml) joins every PR that passed its own checks onto the latest `main` and runs the [PR checks](ci.yml) once on the combined result. Ten PRs need one run, and no check is left out.
+1. The [merge train](merge-train.yml) joins every PR that passed its own checks onto the latest `main` and runs the [same checks as a PR](checks.yml) once on the combined result. Ten PRs need one run, and no check is left out.
 2. If it passes, all of them reach `main` together, each with its own merge commit, and Pages deploys.
 3. If it fails, the group is halved and checked again until the PR that breaks it is found. Only that PR loses its label and gets a comment with the reason. The rest go on.
 4. If something else was merged into `main` meanwhile, the group that passed stays together and repeats only the checks that see both sides, on the new `main`. If none do, it lands at once.
 
-At most two groups are checked at once to leave runners free. A PR that edits the same lines as an earlier one waits for the next train. A PR from a fork leaves when new commits arrive after the label. PRs that change `.github/` do not board. `npm run ready:list` shows who is waiting and `npm run ready:off -- PR_NUMBER` leaves. The job that can write runs scripts from `main` only. Code from PRs runs in the checks, which can only read.
+At most two groups are checked at once to leave runners free. A PR that edits the same lines as an earlier one waits for the next train. A PR from a fork leaves when new commits arrive after the label. PRs that change `.github/` do not board. `node scripts/merge-train.mjs list` shows who is waiting and `node scripts/merge-train.mjs remove PR_NUMBER` leaves. The job that can write runs scripts from `main` only. Code from PRs runs in the checks, which can only read.
 
 ### When main moves
 

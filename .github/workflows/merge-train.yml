@@ -1,6 +1,6 @@
 name: Merge train
 # Lands every PR labelled "ready to merge" as one combined, checked result. See README.md in this folder.
-# This job never runs code from a PR. It joins branches as git objects and starts ci.yml on the result.
+# This job never runs code from a PR. It joins branches as git objects and starts checks.yml on the result.
 on:
   pull_request_target:
     types: [labeled, ready_for_review]

@@ -98,5 +98,10 @@ try {
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);
 assert.doesNotMatch(yml, /head\.(ref|sha)|npm (ci|install|run)/);
-assert.match(readFileSync('.github/workflows/ci.yml', 'utf8'), /workflow_dispatch:[\s\S]*permissions:\n  contents: read\n/);
+const checks = readFileSync('.github/workflows/checks.yml', 'utf8');
+assert.match(checks, /workflow_dispatch:[\s\S]*permissions:\n  contents: read\n/);
+assert.doesNotMatch(checks, /secrets\./);
+// A PR and a train must pass the same jobs, or a check could be lost on the way to main.
+const jobs = text => text.slice(text.indexOf('\njobs:')).replace(/^ *#.*\n/gm, '').replace(/if: (?:always\(\)|\$\{\{ !cancelled\(\) \}\})/, 'if: gate');
+assert.equal(jobs(checks), jobs(readFileSync('.github/workflows/ci.yml', 'utf8')), 'checks.yml must match ci.yml');
 console.log('[PASS] Merge train boarding, splitting, joined commits and trust boundary');

@@ -1,10 +1,10 @@
 // Merge train: every ready PR is joined onto main, checked once as one result, and lands together.
 // If the combined result fails, the group is split until the PR that breaks it is found and sent back.
-//   node scripts/merge-train.mjs add 123 [124 ...]   join (also `npm run ready -- 123`)
+//   node scripts/merge-train.mjs add 123 [124 ...]   join (the same as adding the label)
 //   node scripts/merge-train.mjs remove 123          leave
 //   node scripts/merge-train.mjs list                who is waiting and why
 //   node scripts/merge-train.mjs run                 drive it (only the Merge train workflow does this)
-// `run` reads PR branches as git objects only. Their code runs in ci.yml, with a read-only token.
+// `run` reads PR branches as git objects only. Their code runs in checks.yml, with a read-only token.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -104,7 +104,7 @@ const unlabel = n => { try { api(`issues/${n}/labels/${encodeURIComponent(label)
 function sendBack(pr, why, ko) {
   say(`#${pr.number} out: ${why}`);
   unlabel(pr.number);
-  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it, push, and join again with \`npm run ready -- ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고쳐서 푸시한 뒤 \`npm run ready -- ${pr.number}\`로 다시 탑니다.`);
+  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it, push, and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고쳐서 푸시한 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
 }
 
 function waiting() {
@@ -130,11 +130,11 @@ async function check(lane, base, tip, only) {
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
   const branch = 'merge-train/' + lane;
   git('push', '--quiet', '--force', 'origin', commit + ':refs/heads/' + branch);
-  api('actions/workflows/ci.yml/dispatches', '-X', 'POST', '-f', 'ref=' + branch);
+  api('actions/workflows/checks.yml/dispatches', '-X', 'POST', '-f', 'ref=' + branch);
   const end = Date.now() + 40 * 60e3;
   while (Date.now() < end) {
     await wait(15e3);
-    const run = api(`actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
+    const run = api(`actions/workflows/checks.yml/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
     if (run?.status === 'completed') return { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', url: run.html_url };
   }
   throw new Error('The checks did not finish in 40 minutes: ' + branch);
@@ -232,7 +232,7 @@ async function main([mode, ...rest]) {
     for (const w of waiting()) console.log('#' + w.pr.number, w.go ? 'ready' : w.wait || w.out, '|', w.pr.title);
     return;
   }
-  if (!['add', 'remove'].includes(mode) || !numbers.length || numbers.some(n => !(n > 0))) throw new Error('Usage: npm run ready -- PR_NUMBER...');
+  if (!['add', 'remove'].includes(mode) || !numbers.length || numbers.some(n => !(n > 0))) throw new Error('Usage: node scripts/merge-train.mjs add PR_NUMBER...');
   for (const n of numbers) {
     if (mode === 'remove') { unlabel(n); console.log(`#${n} left the merge train`); continue; }
     const pr = api('pulls/' + n);
