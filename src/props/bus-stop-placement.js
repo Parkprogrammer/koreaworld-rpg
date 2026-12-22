@@ -52,19 +52,24 @@ const runBox = run => {
 export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, coverAt, isBlocked, avoid = [], stats = null }) {
   const localAnchors = anchors.filter(a => (a.x - cx) ** 2 + (a.z - cz) ** 2 <= R * R);
   if (!localAnchors.length) return [];
-  const grid = new Map(), reach = R + 60, near = Array.from(roads).filter(r => r.c <= 7);
+  // Only cells a shelter can reach are filled: within 56 m of a stop, plus half a shelter.
+  const cells = (size, reach) => { const S = new Set(); for (const a of localAnchors) for (let gi = Mfloor((a.x - reach) / size); gi <= Mfloor((a.x + reach) / size); gi++) for (let gj = Mfloor((a.z - reach) / size); gj <= Mfloor((a.z + reach) / size); gj++) S.add(key(gi, gj)); return S; };
+  const need = cells(CELL, 64), grid = new Map(), reach = R + 60, near = Array.from(roads).filter(r => r.c <= 7);
   let nY = 0;
   for (const r of near) {
     if (!(++nY & 31)) yield; // 차도 격자도 나눠 만든다(넓은 반경의 도로 수백 개를 한 프레임에 칸에 넣으면 10 ms 넘게 멈췄다)
     if (r.c > 5) continue;
     const m = r.w / 2 + 1;
     for (let i = 1; i < r.pts.length; i++) {
-      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+      const p = r.pts[i - 1], q = r.pts[i], ax = p[0], az = p[1], bx = q[0], bz = q[1];
       const x0 = Mmin(ax, bx) - m, x1 = Mmax(ax, bx) + m, z0 = Mmin(az, bz) - m, z1 = Mmax(az, bz) + m;
       if (x0 > cx + reach || x1 < cx - reach || z0 > cz + reach || z1 < cz - reach) continue;
-      const s = { w: r.w, ax, az, bx, bz };
+      let s = null;
       for (let gi = Mfloor(x0 / CELL); gi <= Mfloor(x1 / CELL); gi++) for (let gj = Mfloor(z0 / CELL); gj <= Mfloor(z1 / CELL); gj++) {
-        const k = key(gi, gj), b = grid.get(k);
+        const k = key(gi, gj);
+        if (!need.has(k)) continue;
+        s ||= { w: r.w, ax, az, bx, bz };
+        const b = grid.get(k);
         if (b) b.push(s); else grid.set(k, [s]);
       }
     }
@@ -88,8 +93,8 @@ export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, cover
 
   const placed = [], arterials = near.filter(r => (r.c === 1 || r.c === 2) && !r.bridge && r.sidewalkRuns?.length);
   // 간선 선분 64m 칸 격자: 정류장마다 48m 안 칸의 선분만 본다(전체 간선 x 정류장 수를 매번 훑지 않게). 순서는 간선, 선분 순 그대로.
-  const AG = new Map(), AC = 64;
-  for (let ri = 0; ri < arterials.length; ri++) { const r = arterials[ri]; if (!(ri & 31)) yield; for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i]; for (let gi = Mfloor(Mmin(ax, bx) / AC); gi <= Mfloor(Mmax(ax, bx) / AC); gi++) for (let gj = Mfloor(Mmin(az, bz) / AC); gj <= Mfloor(Mmax(az, bz) / AC); gj++) { const k = key(gi, gj), b = AG.get(k), v = ri * 65536 + i; if (b) b.push(v); else AG.set(k, [v]); } } }
+  const AG = new Map(), AC = 64, needA = cells(AC, 48);
+  for (let ri = 0; ri < arterials.length; ri++) { const r = arterials[ri]; if (!(ri & 31)) yield; for (let i = 1; i < r.pts.length; i++) { const p = r.pts[i - 1], q = r.pts[i], ax = p[0], az = p[1], bx = q[0], bz = q[1]; for (let gi = Mfloor(Mmin(ax, bx) / AC); gi <= Mfloor(Mmax(ax, bx) / AC); gi++) for (let gj = Mfloor(Mmin(az, bz) / AC); gj <= Mfloor(Mmax(az, bz) / AC); gj++) { const k = key(gi, gj); if (!needA.has(k)) continue; const b = AG.get(k), v = ri * 65536 + i; if (b) b.push(v); else AG.set(k, [v]); } } }
   for (const a of localAnchors) {
     yield;
     const matches = [];
