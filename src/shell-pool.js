@@ -272,6 +272,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
     const nv = pack.pos.length / 3, ni = pack.idx.length;
     let src = pack.idx, cut = null;
     if (ni > RUN * 6) {
+      if (sliced) yield;
       // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
       if (name === 'terrain' || name === 'plaza') src = yield* regroup(pack.pos, src, sliced);
       cut = (yield* split(pack.pos, src, null, sliced, RUN, FEW, SPAN)).data;
