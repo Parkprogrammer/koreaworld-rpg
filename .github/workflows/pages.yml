@@ -20,10 +20,31 @@ jobs:
       group: pages-build
       cancel-in-progress: true
     steps:
+      # The first deployment of each day saves a fresh copy of the objects that
+      # later deployments and every PR job start from.
+      - id: today
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - id: objects
+        uses: actions/cache/restore@v4
+        with:
+          path: .git
+          key: repo-v1-${{ steps.today.outputs.date }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
+          clean: false
+          sparse-checkout: |
+            /*
+            !/design-principle/changes/
+            !/data/npc-4m/
+            !/audit/regional-landmarks/
+          sparse-checkout-cone-mode: false
+      - if: steps.objects.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .git
+          key: repo-v1-${{ steps.today.outputs.date }}
       # Gate this exact build before restoring any previously deployed chunks.
       - uses: ./.github/actions/verify
         with:
