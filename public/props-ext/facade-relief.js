@@ -259,7 +259,7 @@ export function createFacadeRelief({ THREE }, scene) {
   if (Q.get('relief') === '0') return { dispose() {} };
   const T3 = globalThis.__koopLib?.T3, Inst = new THREE.InstancedMesh(new THREE.BufferGeometry(), undefined, 1).instanceMatrix.constructor;
   const tiles = new Map(), cells = new Map(), queue = [];
-  const stats = globalThis.__reliefStats = { faces: 0, cells: 0, near: 0, far: 0, ms: 0 };
+  const stats = globalThis.__reliefStats = { faces: 0, cells: 0, near: 0, far: 0, on: 0, ms: 0 };
   let sets = null, mat = null, job = null, lastX = NaN, lastZ = NaN, dirty = true, plan = true, seen = false, dead = false, ox = 0, oz = 0, raf = 0;
 
   function geometry(count, max) {
