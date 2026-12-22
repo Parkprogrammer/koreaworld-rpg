@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { overlap, plan } from './ci-tests.mjs';
 
 export const label = 'ready to merge';
+const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
 const options = { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] };
@@ -42,6 +43,23 @@ export function admit(pr, run, labelled) {
   if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(run.created_at)))
     return { out: 'New commits arrived after the label. Read them and add the label again.' };
   return { go: true };
+}
+
+// Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
+const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+export function tooCostly(body, files) {
+  if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
+  const line = /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
+  if (!line) return 'Its description has no `Cost:` line. Write `Cost: none`, or what you measured, such as `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`.';
+  const found = [...line.matchAll(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*([kM]?)\s*(draws?|triangles?|tris?|ms|MB)\b/gi)].map(([, sign, n, scale, unit]) => ({
+    unit: /^d/i.test(unit) ? 'draws' : /^t/i.test(unit) ? 'triangles' : /^ms$/i.test(unit) ? 'ms' : 'MB',
+    n: (sign === '-' ? -1 : 1) * +n.replace(/,/g, '') * (scale === 'k' ? 1e3 : scale === 'M' ? 1e6 : 1) }));
+  if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
+  // What is saved here, or in a merged PR that the line names, counts against what is added.
+  const sum = {};
+  for (const { unit, n } of found) sum[unit] = (sum[unit] || 0) + n;
+  const over = Object.entries(sum).filter(([unit, n]) => n > most[unit] + 1e-9);
+  return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
 }
 
 // Suspects are groups known to fail together. Everyone else rides in one group.
@@ -110,7 +128,7 @@ const unlabel = n => { try { api(`issues/${n}/labels/${encodeURIComponent(label)
 function sendBack(pr, why, ko) {
   say(`#${pr.number} out: ${why}`);
   unlabel(pr.number);
-  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it, push, and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고쳐서 푸시한 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
+  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고친 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
 }
 
 function waiting() {
@@ -153,7 +171,11 @@ export function blame(numbers, tests, failing) {
   return { main, bad };
 }
 
-const jobLog = id => execFileSync('gh', ['api', repo + 'actions/jobs/' + id + '/logs'], options);
+// Test output has colour codes. Newer versions of gh refuse to print them without the flag, older ones do not know it.
+function jobLog(id) {
+  const args = ['api', repo + 'actions/jobs/' + id + '/logs'];
+  try { return execFileSync('gh', [...args, '--allow-escape-sequences'], options); } catch { return execFileSync('gh', args, options); }
+}
 
 async function findBad(lane, base, aboard, runId) {
   const jobs = api(`actions/runs/${runId}/jobs?per_page=100`).jobs, tests = failedTests(jobs, jobLog);
@@ -193,6 +215,7 @@ async function dispatch(workflow, branch, commit) {
   const end = Date.now() + 40 * 60e3;
   while (Date.now() < end) {
     await wait(15e3);
+    publish(false);
     const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
     if (run?.status === 'completed') return run;
   }
@@ -206,11 +229,36 @@ async function check(lane, base, { tip, aboard, only }) {
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
   const run = await dispatch('checks.yml', 'merge-train/' + lane, commit);
   const result = { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', url: run.html_url };
-  if (!result.ok && !result.cancelled) Object.assign(result, await findBad(lane, base, aboard, run.id));
+  if (!result.ok && !result.cancelled) {
+    // Without names the group is halved instead.
+    try { Object.assign(result, await findBad(lane, base, aboard, run.id)); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); }
+  }
   return result;
 }
 
 const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('rev-parse', 'FETCH_HEAD'); };
+
+// Every deploy can meet players who are loading or playing, so the site changes at most every 20 minutes. An urgent fix does not wait.
+// 'done': main is out or on its way, 'now': start it, 'later': wait.
+export function publishing(runs, main, now, hurry) {
+  const last = runs.find(r => r.conclusion !== 'cancelled');
+  if (last?.head_sha === main && (last.status !== 'completed' || last.conclusion === 'success')) return 'done';
+  return !last || hurry || now - Date.parse(last.created_at) >= 20 * 60e3 ? 'now' : 'later';
+}
+
+let looked = 0, state;
+function publish(hurry) {
+  if (!hurry && Date.now() - looked < 60e3) return state;
+  looked = Date.now();
+  try {
+    const main = api('git/ref/heads/main').object.sha;
+    state = publishing(api('actions/workflows/pages.yml/runs?branch=main&per_page=10').workflow_runs, main, Date.now(), hurry);
+    if (state !== 'now') return state;
+    api('actions/workflows/pages.yml/dispatches', '-X', 'POST', '-f', 'ref=main');
+    say('Publishing ' + main.slice(0, 10));
+  } catch (e) { say('Not published, tried again later: ' + String(e.stderr || e).slice(-300)); state = 'later'; }
+  return state;
+}
 
 // Land a passed result. Returns false when main moved in a way that needs more checks.
 function land(base, tip, aboard) {
@@ -227,14 +275,14 @@ function land(base, tip, aboard) {
     try { git('push', '--quiet', 'origin', out + ':refs/heads/main'); } catch (e) { say('Push refused: ' + String(e.stderr).slice(-300)); continue; }
     say('Landed ' + aboard.map(p => '#' + p.number).join(', ') + ' at ' + out.slice(0, 10));
     aboard.forEach(p => unlabel(p.number));
-    // A push made with the workflow token starts no other workflow.
-    api('actions/workflows/pages.yml/dispatches', '-X', 'POST', '-f', 'ref=main');
+    publish(aboard.some(p => p.labels?.some(l => l.name === urgent)));
     return true;
   }
   return false;
 }
 
 async function run() {
+  const told = new Map();
   let suspects = [], lost = 0;
   let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
   for (;;) {
@@ -242,14 +290,21 @@ async function run() {
     for (const w of list) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
       else if (w.go) ready.set(w.pr.number, w.pr);
-      else say(`#${w.pr.number} waits: ${w.wait}`);
+      else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
     }
-    if (!ready.size) return say('Nobody else is ready.');
+    if (!ready.size) {
+      if (publish(false) !== 'later') return say('Nobody else is ready.');
+      // Stay until what landed is published. Whoever becomes ready meanwhile rides.
+      await wait(60e3);
+      continue;
+    }
     const base = mainNow();
     git('fetch', '--quiet', 'origin', ...[...ready.keys()].map(n => `pull/${n}/head`));
     for (const [n, pr] of ready) {
       // The workflow token may not change workflows, and a change to the checks deserves a person.
       const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
+      const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
+      if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
       if (!files.some(f => f.startsWith('.github/'))) continue;
       ready.delete(n);
       sendBack(pr, 'It changes `.github/`, so it is merged by hand with `npm run ci:fresh`.', '`.github/`를 바꾸는 PR은 `npm run ci:fresh`로 직접 병합합니다.');
