@@ -133,3 +133,11 @@ In a reference week with five workdays and two days off, mean sleep across the s
 20대의 표준편차는 1.37시간에서 0.65시간으로 정정했다. 50대에서 조사와 차이가 가장 크다. 이 명단에는 일하는 50대가 17명 중 16명이다. 정해진 가상 인물들의 분포만으로 한국 전체의 표본 오차나 고용의 영향을 판단할 수 없다. 이 비교를 위해 수면 규칙을 더 바꾸지 않았다.
 
 The corrected standard deviation for residents in their twenties is 0.65 hours. These are descriptive statistics for a fixed cast. The largest gap from the survey is 0.28 hours for 17 residents in their fifties. A population estimate would require an independently sampled roster.
+
+### 덧붙임 (97차): 60세 이상 취침 시각
+
+- 어르신 일자리(90차)로 참여자가 일찍 일어나면서 큰 표본(5,125명)의 60세 이상 수면이 조사보다 0.17시간 적어졌다(7.79 대 7.97, 가장 큰 차이).
+- `BED_AGE`의 60세 이상을 -.75에서 -.9로 9분 앞당겼다. 조사 평균 취침 23시 28분을 지키려고 20대를 .3에서 .42, 50대를 -.1에서 0으로 늦췄다. `BED_BASE`만 올리는 안은 125명의 30대가 조사와 0.20시간 벌어져 `tests/bed-hour.mjs`가 실패해 버렸다.
+- 큰 표본과 조사의 차이: 20대 +0.08에서 -0.03, 30대 -0.07 그대로, 40대 -0.08 그대로, 50대 +0.04에서 -0.06, 60세 이상 -0.17에서 -0.03. 절대값 합 0.44에서 0.27시간.
+- 나이대별 취침 시각은 공표값이 없어 모두 추정이다(수면 시간을 맞추는 값). 이 수치는 모형 추정이며 예측이 아니다.
+
