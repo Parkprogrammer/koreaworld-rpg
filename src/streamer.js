@@ -25,7 +25,7 @@ import { softenHighlights, roadDepth, wetFrontage, streetLight, tracePass } from
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -68,6 +68,7 @@ export const colGeo = (raw, r, g, b, dropUv, keepIdx) => {
 };
 const mkO = (ks, vs) => Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
 
+let pavementLevel;
 let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
 // The browser workers and offline PC renderer take their initial data
@@ -135,8 +136,8 @@ function readH(x, z, out, idx) {
   const t = getCachedT(x, z), cf = cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
     ? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
-    : inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
-      : _kr ? _kr.macroHeightAt(x, z) : 0;
+    : pavementLevel?.(x,z) ?? (inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
+      : _kr ? _kr.macroHeightAt(x, z) : 0);
   if (out) { out[idx] = h; return; }
   return h;
 }
@@ -760,12 +761,10 @@ export const loadPbr = (rel, srgb, ry) => new Promise(res => {
 export { tracePass };
 const street = {
   uTrace: tracePass, uFrontage: wetFrontage, uRain: { value: 0 },
-  tScanTint: { value: null }, tScanRelief: { value: null }, uScans: { value: 0 },
-  tTurf: { value: null }, uTurf: { value: 0 },
-  tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
-  uExterior: { value: 0 },
-  tStreetWear: { value: null }, uStreetWear: { value: 0 }
+  uScans: { value: 0 }, uExterior: { value: 0 }
 };
+for (const key of ['ScanTint', 'ScanRelief']) street['t' + key] = { value: null };
+for (const key of ['Turf', 'StreetGrain', 'StreetWear', 'RoadAge']) { street['t' + key] = { value: null }; street['u' + key] = { value: 0 }; }
 // Only the wall switches to cladding. Ground and asphalt retain the original scans.
 export const cityLight = {
   uBlock: { value: null }, uBlockEye: { value: new THREE.Vector3() }, uBlockMix: { value: 0 },
@@ -1659,7 +1658,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   })]));
   { const tt = seasonTint(treeSeason()); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } // 활엽 가로수 철 색 (치는 비용 없음: 재질 색 하나)
   const [r01W, r01R] = UI.r01.map(s => Object.fromEntries(s.split(',').map(k => [k, { value: k[0] === 'u' ? 0 : null }])));
-  const wallLight = { ...facade, tR01BrickA: {
+  // Bits of the 32 m cells whose window openings public/props-ext/facade-relief.js fills with real parts.
+  const uRelief = { value: new Uint32Array(8) }, uReliefAt = { value: new THREE.Vector2() };
+  const wallLight = { ...facade, uRelief, uReliefAt, tR01BrickA: {
     get value() { return cityLight.uCladding.value ? cityLight.uBlock.value : r01W.tR01BrickA.value; }
   } };
   // Pavement is a separate mesh from terrain. Share the near stair
@@ -1802,6 +1803,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let sgRev = 0, flTok = 1, ctrlId = 1, abF = 0, spLbl = null, lCmt = 0, totCmt = 0, lPX = 0, lPZ = 0, hasP = false, lSpd = 0, lAlt = 0, lCam = null, totBF = 0, shEn = true, sgI = .08, actJ = 0, pDets = 0, lUpT = -1, cmtNx = false, upSer = 0;
   // P: 0:lCMs, 1:mCMs, 2:ovBF, 3:skFS, 4:mUpB, 5:cmtF, 6:defB, 7:dispI, 8:ovCM, 9:cMsN
   const P = new Float64Array(10), MAX_UP = 1572864, cMsRing = new Float32Array(1024), _cDir = new THREE.Vector3(), collider = new ChunkCollider(), MAX_J = poolSize * 2, pins = new Set(), pDisp = [];
+  let fields;
+  const airData = import(/* @vite-ignore */ new URL('airports/runtime.js',document.baseURI).href)
+    .then(m => {
+      fields = m.airfields(THREE,scene,collider);
+      pavementLevel = fields.pavementLevel;
+    }).catch(console.warn);
   const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene, presentTiles, () => isFast());
   // Match the shops in the published generation, after a staged upload.
   const spill = createShopSpill(loaded), before = scene.onBeforeRender;
@@ -1827,7 +1834,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!meta && krMod?.hasLandChunk(tx, tz)) { k = chunkKey(tx, tz); meta = krMetas.get(k) || krMetas.set(k, { tx, tz, kr: 1, sFile: 1 }).get(k); }
     return meta ? [k, meta] : null;
   };
-  const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ createKoreaStreamer }) => {
+  const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ loadKoreaStream }) => {
+    const { createKoreaStreamer } = await loadKoreaStream();
     const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTile:(x,z)=>{
       const key=terrainTileKey(x,z);
       return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
@@ -2087,8 +2095,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const cx = tMid(tx), cz = tMid(tz);
     const pr = (async () => {
       try {
-        const buf = isS ? await fetchBuf(tTpl.replace('{tx}', tx).replace('{tz}', tz), cx, cz, ab) : await withCtrl(cx, cz, ab, s => krMod.buildTerrain(tx, tz, s, fast));
+        let buf = isS ? await fetchBuf(tTpl.replace('{tx}', tx).replace('{tz}', tz), cx, cz, ab) : await withCtrl(cx, cz, ab, s => krMod.buildTerrain(tx, tz, s, fast));
         if (!buf) return null;
+        await airData;
+        if (fields) buf = fields.grade(buf,tx,tz,decodeTerrainTile,encodeTerrainTile);
         // [BLDG-C] a regional tile built while its DEM failed (korea-stream demMissed) stays 'fast', so the upgrade below builds it again
         const miss = !isS && !!krMod?.demMissed?.(tx, tz), upgraded = tFast.has(k) && !fast && !miss;
         if (fast || miss) tFast.add(k); else tFast.delete(k);
@@ -2270,7 +2280,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // and unpooled shells, both of which can sample the local panorama.
     const facades = [];
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
-    loaded.set(k, { waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
+    loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
     if (ARCH_ON) archSet(k, b.arch);
@@ -2560,6 +2570,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (typeof force === 'object' && force !== null) { fwdCam = force; force = false; }
     if (archM) try { if (archD) { archD = false; archM.flush(archC); } archM.sync(); } catch (e) { archM = null; console.warn(e); }
     let fwd = fwdCam; if (fwdCam?.isCamera) lCam = fwdCam;
+    fields?.update(pos);
     collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
@@ -2748,6 +2759,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const t=inOv(x,z)?OV:grid;
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
+    relief: { mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wall: mats.wall },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },

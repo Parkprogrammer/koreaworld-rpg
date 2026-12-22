@@ -86,6 +86,18 @@ Run `node scripts/textures/build-surface-scans.mjs` to download and verify the t
 
 네 종류의 재질을 두 장에 묶어 사용합니다. 원본의 색상 편차와 미세한 음영, 표면 기울기와 거칠기를 함께 보존합니다. 낙엽 분포와 재질 배치는 추정한 모습입니다. 반사 프로브가 닿지 않는 곳에서는 종로 건물 자료로 만든 반사 이미지를 사용합니다.
 
+### Worn roads and pavements / 낡은 도로와 보도
+
+`road_age.webp` is one linear 1024 px map that ages asphalt, lane paint, kerbs and pavements near the viewer. Only the desktop High, Ultra and Cinematic lighting pass uses it (112 KB download). Add `?roadage=0` to the address to turn it off. All three photographs are [Poly Haven CC0](https://polyhaven.com/license). Run `node scripts/textures/build-road-age.mjs` to verify the source hashes and rebuild the map, and `node scripts/patches/road-age.mjs --write` to install the shader. Where repairs, cracks, stains and each kind of paving fall is an estimate, not a survey.
+
+| Source | Contributors | Channel |
+| --- | --- | --- |
+| [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) | Rob Tuytel | Red, a road seen from above |
+| [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | Green, open cracks |
+| [Road Damaged](https://polyhaven.com/a/road_damaged) | Dimitrios Savva | Blue, ravelled and filled spots |
+
+가까운 아스팔트, 차선, 경계석, 보도블록의 낡은 모습에 쓰는 선형 텍스처입니다. 데스크톱의 높음 이상 화질에서만 쓰며 크기는 112 KB입니다. 주소에 `?roadage=0`을 붙이면 꺼집니다. 보수 자국, 균열, 얼룩의 자리와 동네별 보도블록 종류는 실측이 아니라 추정입니다.
+
 ### Measured daylight and local glazing / 도시 환경광과 창문 반사
 
 Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.com/license) maps with the street lighting pass. Run `node scripts/textures/build-city-light.mjs` to verify the source hashes and rebuild them. No external requests are made by the game for these sources.
@@ -103,6 +115,18 @@ Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.
 `cladding_tint.webp` and `cladding_relief.webp` are shared 3072 × 3072 atlases. Each 2K scan occupies a 1440 px tile with a 48 px wrapping guard. The first stores relative diffuse colour and cavity shading. The second stores OpenGL normal slopes and roughness variation. At full resolution the two GPU textures with mipmaps use about 96 MiB combined. Material selection follows the generated building tag and palette. Floors, shop signs, and glazing keep separate masks.
 
 환경광은 런던에서 촬영된 HDRI를 사용합니다. 가까운 일반 건물의 창에는 게임 내 거리의 네 방향을 번갈아 렌더링해 반영합니다. 외벽 재료와 색은 건물 분류와 색상에 따라 추정했습니다. 각 건물의 실측 자료는 아닙니다.
+
+### Shade across the city / 먼 거리 그림자
+
+The detailed sun shadow covers about 210 m ahead at street level. A second 2048 px map, 1.5 km wide, continues the shade of buildings and landmarks beyond it (`public/app-ext/far-shadow.js`). It is drawn again only after the viewer, the sun or the loaded tiles move. Trees, people and vehicles are left out. `?far=0` turns it off for comparison. Clear noon light uses a warm sun and a nearly neutral fill in shade. These values were matched by eye and are not measurements.
+
+가까운 그림자는 걸을 때 앞쪽 약 210 m까지 그립니다. 그 너머 건물과 랜드마크의 그늘은 폭 1.5 km의 두 번째 그림자가 이어 줍니다. 위치, 해, 불러온 구역이 바뀔 때만 다시 그리며 나무, 사람, 차는 넣지 않습니다. 맑은 낮의 햇빛 색과 그늘 밝기는 눈으로 맞춘 추정값입니다.
+
+### Lamp light / 가로등과 가게 불빛
+
+Where shadows are on, street lamps, alley lights, bus shelters and ground floor shops add their light to one 1024 px map, 880 m wide, around the viewer (`public/app-ext/street-glow.js`). Roads, walls, people, cars and trees read it once, so the cost does not grow with the number of lamps. Lamps reach full output about 15 minutes after the real sunset. Strength, spread, colour and shop closing hours are estimates. Phones and low quality keep the flat light decals.
+
+그림자를 쓰는 화질에서는 가로등, 골목 보안등, 정류장, 1층 가게 불빛을 폭 880 m의 빛 지도 한 장에 모아 도로, 벽, 사람, 차, 나무를 함께 비춥니다. 가로등은 실제 해가 지고 약 15분 뒤에 완전히 켜집니다. 밝기, 퍼짐, 색, 가게가 닫는 시각은 추정입니다. 휴대폰과 저화질은 바닥에 그린 빛을 그대로 씁니다.
 
 ### Cinematic lighting / 시네마틱 조명
 
@@ -258,6 +282,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 ## Characters
 
 - Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.
+- Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
 ## Third-party CC0 models

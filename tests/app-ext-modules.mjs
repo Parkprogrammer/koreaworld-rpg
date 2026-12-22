@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../ui/transport.js', './fleet-wheels.js', './fleet-aircraft.js', './fleet-damage.js']);
+    assert.deepEqual(imps, ['../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
@@ -76,6 +76,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
+  } else if (f === 'public/app-ext/far-shadow.js') {
+    // City-wide shade and lamp light patch the same shader text.
+    assert.deepEqual(imps, ['./street-glow.js']);
+    assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
     // The baked aircraft shapes are read by a public sibling.
     assert.deepEqual(imps, ['./craft-pack.js']);
@@ -94,17 +98,24 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-orbit.js']);
     assert.equal(typeof (await import('../public/app-ext/north-orbit.js')).orbitParts, 'function');
     assert.equal(typeof (await import('../' + f)).animateRides, 'function');
+  } else if (/north-(tiers|waiting|anglers|forecourt|signals|park|fair|skaters)\.js$/.test(f)) {
+    // Figures share one close, normal and far switch, and its quality check.
+    const tiers = f.endsWith('-tiers.js'), skaters = f.endsWith('-skaters.js');
+    assert.deepEqual(imps, tiers ? ['../lib/plain-view.js', '../lib/tier-set.js'] : skaters ? ['../lib/plain-view.js'] : f.endsWith('-fair.js') ? ['./north-tiers.js', '../lib/tier-set.js'] : ['./north-tiers.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-tiers.js')).figureTier, 'function');
   } else if (f === 'public/app-ext/north-plaza.js') {
     // Chongjin borrows the rider pool. Keep its paths local to the square.
     assert.deepEqual(imps, ['./north-cycles.js']);
     assert.equal(typeof (await import('../public/app-ext/north-cycles.js')).cyclists, 'function');
     assert.equal(typeof (await import('../public/app-ext/north-plaza.js')).plazaCyclists, 'function');
   } else if (f === 'public/app-ext/north-cycles.js') {
-    // The optional cycle paths and plaza share the rider geometry and rig.
-    assert.deepEqual(imps, ['./north-utility-bike.js']);
+    // The optional cycle paths and plaza share the bicycle and seat a street citizen on it.
+    assert.deepEqual(imps, ['./north-utility-bike.js', '../traffic-ext/bicycle.js', '../traffic-ext/cycle-rider.js', '../npc/citizen-double.js']);
     const bike = await import('../public/app-ext/north-utility-bike.js');
-    assert.equal(typeof bike.utilityBike, 'function');
+    assert.equal(typeof bike.roadster, 'function');
     assert.ok(Number.isFinite(bike.axle) && bike.axle > 0);
+  } else if (f === 'public/app-ext/north-utility-bike.js') {
+    assert.deepEqual(imps, ['../traffic-ext/bicycle.js', '../traffic-ext/bike-kit.js']);
   } else if (f === 'public/app-ext/north-chongchun-east.js' || f === 'public/app-ext/north-chongchun-courts.js') {
     // Both groups share the stonework, door and lamp masks. Only the
     // public sibling supplies them, even on a cold load.
@@ -142,6 +153,11 @@ for (const f of walk('public/app-ext')) {
         assert.notDeepEqual(trace(paintSite, 1, lamps), trace(paintSite, 2, lamps));
       }
     }
+  } else if (f === 'public/app-ext/search.js') {
+    // Search may share the public airfield coordinates, never scene or fleet code.
+    assert.deepEqual(imps, ['../airports/search.js']);
+    const {airportRows}=await import('../public/airports/search.js');
+    assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {
     // Keep the original glazing and hotel name when entering the new lobby.
     assert.deepEqual(imps, ['./north-monuments.js']);
@@ -162,7 +178,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/north-masik-cable.js') {
     // The lift and ski runs share a clock. Only this local module may
     // supply the skiers and the markers along the pistes.
-    assert.deepEqual(imps, ['./north-masik-course.js']);
+    assert.deepEqual(imps, ['./north-masik-course.js', '../props-ext/rail-kit.js']);
     const trails = await import('../public/app-ext/north-masik-course.js');
     assert.equal(typeof trails.createTrails, 'function');
     const cable = await import('../public/app-ext/north-masik-cable.js');
@@ -170,7 +186,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof cable.createScenery, 'function');
     assert.equal(station.createScenery, cable.createScenery);
   } else if (f === 'public/app-ext/north-masik-ski.js' || f === 'public/app-ext/north-masik-course.js') {
-    assert.deepEqual(imps, []);
+    assert.deepEqual(imps, f.endsWith('-course.js') ? ['../lib/plain-view.js'] : []);
     const links = [...rd(f).matchAll(/^export .* from '([^']+)';$/gm)].map(m => m[1]);
     assert.deepEqual(links, f.endsWith('-ski.js') ? ['./north-masik-cable.js'] : []);
   } else if (f === 'public/app-ext/north-trolley.js') {

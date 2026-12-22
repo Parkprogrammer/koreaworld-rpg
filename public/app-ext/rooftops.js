@@ -176,7 +176,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
 
   // The multi-draw pages get their own copy of this material: shared with the instancers, three rebuilt its shader key twice a frame
   // (batching on, then off). Same settings and onBeforeCompile, so the same program is reused.
-  let bmat = null;
+  let bmat = null, docks = null;
   const bm = () => bmat ||= Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile });
   const meshes = [];
   // A sparse batch can straddle the street while every prop lies outside
@@ -482,6 +482,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         im.onBeforeRender = checkView;
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
+        // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델로 바꾼다. 거치대만 남긴 형상으로 묶음 메시를 다시 만든다.
+        if (f === 'ddareungi-station') import(new URL('../traffic-ext/docked-bikes.js', import.meta.url).href).then(m => {
+          if (disposed) return;
+          m.emptyRack(THREE, g);
+          docks = m.dockBikes(THREE, scene, im, mat);
+          streetsChanged = true; lastC = -1;
+        }).catch(() => {});
         if (recovered) {
           if (i < 43) streetsChanged = true;
           else detailsChanged = true;
@@ -760,6 +767,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       // Keep the previous view while the full batch is rebuilding.
       const lite = nearCount >= 0;
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
+      docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -781,6 +789,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
+      docks?.dispose();
       mat.dispose(); bmat?.dispose();
     },
   };
