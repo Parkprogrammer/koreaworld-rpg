@@ -6,14 +6,15 @@
 //   shadowMap   texels along one side of a box
 //   shadowEvery frames between updates of each box. Far boxes change slowly
 //   ao          horizon samples, 0 is off. aoScale is relative to the world resolution
-//   reflections ray steps for wet roads and glass, 0 is off
+//   contact     steps towards the sun for the shade right at a sole or tyre, 0 is off. Drawn with ao
+//   reflections wet roads and glass: ray steps, and the size of their picture relative to the world resolution
 //   bloom       resolution of the glow around lamps, 0 is off
 //   sharpen     strength of the last sharpening step
 export const TIERS = {
-  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, reflections: 30, bloom: .5, sharpen: .35 },
-  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, reflections: 0, bloom: .5, sharpen: .45 },
-  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, reflections: 0, bloom: .35, sharpen: .5 },
-  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, reflections: 0, bloom: .25, sharpen: .55 },
+  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, contact: 12, reflections: { steps: 30, scale: .67 }, bloom: .5, sharpen: .35 },
+  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, contact: 10, reflections: { steps: 26, scale: .5 }, bloom: .5, sharpen: .45 },
+  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, contact: 8, reflections: { steps: 22, scale: .5 }, bloom: .35, sharpen: .5 },
+  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, contact: 6, reflections: { steps: 18, scale: .4 }, bloom: .25, sharpen: .55 },
 };
 export const MAX_CASCADES = 4;
 
@@ -32,7 +33,7 @@ export function isHandheld() {
 export function pickTier({ quality = 'high', handheld = false, webgpu = true } = {}) {
   if (pinnedTier) return pinnedTier;
   const name = (handheld ? HAND : DESK)[quality] || 'high';
-  // Machines without WebGPU are usually older. Ray traced reflections stay off there.
+  // Machines without WebGPU are usually older.
   return !webgpu && name === 'top' ? 'high' : name;
 }
 

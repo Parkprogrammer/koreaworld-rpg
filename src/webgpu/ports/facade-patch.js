@@ -4,7 +4,7 @@ import * as TSL from 'three/tsl';
 import { NoToneMapping, NormalBlending, BackSide, DoubleSide, TangentSpaceNormalMap } from 'three/webgpu';
 import { parse, preprocess } from './facade-glsl-parse.js';
 import { Program, uniformOf, uniformValue } from './facade-glsl.js';
-import { MirrorNode } from './mirror.js';
+import { MirrorNode, openMirror } from './mirror.js';
 
 const { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, emissive, float, frontFacing, batchColor, materialReference, modelViewMatrix, modelWorldMatrix, normalLocal, normalViewGeometry, output, positionLocal, positionView, property, screenCoordinate, uv, vec3, vec4 } = TSL;
 
@@ -96,6 +96,7 @@ const mapMatrix = m => { if (m?.matrixAutoUpdate) m.updateMatrix(); return m?.ma
 // each: several materials share this program with uniforms of their own.
 export const portEach = (node, shader, material) => portPatched(node, shader, material, true);
 export function portPatched(node, shader, material, each = false) {
+  openMirror(material, shader);
   const U = shader.uniforms, own = {};
   uniforms.set(material, U);
   uniforms.set(node, U);

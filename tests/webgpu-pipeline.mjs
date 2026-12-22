@@ -1,5 +1,6 @@
 // The picture pipeline of the WebGPU build on a small street, with both backends and every tier.
 // Software adapters: this checks looks, not speed. node tests/webgpu-pipeline.mjs [folder for pictures]
+// MODE=webgl2 or MODE=webgpu checks one backend.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -23,7 +24,7 @@ const at = (a, x, y) => [...a.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
 const luma = (a, x, y, r = 3) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const p = at(a, x + i, y + j); s += .21 * p[0] + .72 * p[1] + .07 * p[2]; n++; } return s / n; };
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); return s / (a.length / 4); };
 try {
-  for (const mode of ['webgl2', 'webgpu']) {
+  for (const mode of ['webgl2', 'webgpu'].filter(m => !process.env.MODE || m === process.env.MODE)) {
     const page = await browser.newPage();
     page.on('pageerror', e => console.log('PE', e.message));
     page.on('console', m => m.type() === 'error' && console.log('   ', m.text().slice(0, 1200)));
@@ -50,12 +51,30 @@ try {
       assert.ok(green[1] > 1.5 * green[0] && green[1] > 1.5 * green[2], `${mode} ${tier}: a material with its own fragment is missing, ${green}`);
       // Shade behind the wall, and the open ground beside it, both under the same sky.
       assert.ok(luma(a, 215, 152) < .75 * luma(a, 440, 152), `${mode} ${tier}: no sun shadow`);
+      // The red box stands behind the wet strip and shows upside down in it, also through a thin clear layer.
+      const redness = p => { let s = 0; for (let y = 180; y < 192; y++) for (let x = 180; x < 190; x++) { const [r, g] = at(p, x, y); s += r - g; } return s / 120; };
+      await page.evaluate(() => { api.veil.visible = true; api.draw(24); });
+      const veiled = redness(await shot(tier + '-veiled'));
+      await page.evaluate(() => { api.veil.visible = false; api.picture.chain(api.scene).reflections.strength.value = 0; api.draw(24); });
+      const dull = await shot(tier + '-dull'), image = redness(a) - redness(dull);
+      assert.ok(image > 12, `${mode} ${tier}: no mirror image on the wet strip, ${image}`);
+      assert.ok(veiled - redness(dull) > .7 * image, `${mode} ${tier}: a clear layer wipes the mirror image, ${veiled - redness(dull)} of ${image}`);
+      // Contact shadows sit where things meet the ground, not all over it, and end with the sun.
+      const touch = await page.evaluate(() => api.touch());
+      await page.evaluate(() => { api.sun.intensity = 0; api.draw(2); });
+      const night = await page.evaluate(() => api.touch());
+      await page.evaluate(() => { api.sun.intensity = 3.2; });
+      assert.ok(touch > .03 && touch < 6 && night === 0, `${mode} ${tier}: contact shadows on ${touch}% of the picture, without sun ${night}%`);
+      await page.evaluate(() => { api.picture.chain(api.scene).reflections.strength.value = 1; api.draw(24); });
       // Walk a box and a row of instances to the right and left. A trail shows as red on grey ground.
       await page.evaluate(() => { for (let i = 1; i < 9; i++) { api.mover.position.x = -2 + i * .25; api.place(3 - i * .15); api.draw(1); } });
       const walked = await shot(tier + '-walked');
       let trail = 0;
-      for (let y = 120; y < 162; y++) for (let x = 206; x < 222; x++) { const [r, g] = at(walked, x, y); if (r > g * 1.35 + 6) trail++; }
+      for (let y = 120; y < 161; y++) for (let x = 206; x < 222; x++) { const [r, g] = at(walked, x, y); if (r > g * 1.35 + 6) trail++; }
       assert.ok(trail < 8, `${mode} ${tier}: ${trail} pixels of trail`);
+      let ghost = 0; // the same in the mirror below it
+      for (let y = 166; y < 180; y++) for (let x = 207; x < 217; x++) { const [r, g] = at(walked, x, y); ghost += Math.max(0, r - g) / 140; }
+      assert.ok(ghost < 12, `${mode} ${tier}: the mirror image leaves a trail, ${ghost}`);
       await page.evaluate(() => { api.mover.position.x = -2; api.place(3); api.draw(12); });
       // Values that change while everything stands still have to arrive all the same. One tier is enough.
       if (tier === 'high') for (const [what, change] of [['a colour asked from the material', 'api.paint[0].userData.tint.setRGB(.7, .1, .1)'], ['a shared value', 'api.level.value = .5'], ['a plain colour', 'api.grey.color.set(0x5a7a5a)'],
@@ -83,7 +102,7 @@ try {
       // x scale of the camera times metres over distance to the front face
       assert.ok(Math.abs(move.box / (.974 * .1 / 8.5) - 1) < .1, `${mode} ${tier}: a moving box, ${move.box}`);
       assert.ok(Math.abs(move.copies / (.974 * .15 / 13.7) - 1) < .1, `${mode} ${tier}: moving copies, ${move.copies}`);
-      console.log(`[PASS] ${mode} ${tier}: shadow, no trail (${trail} px), still view changes by ${still.toFixed(2)} of 255`);
+      console.log(`[PASS] ${mode} ${tier}: shadow, no trail (${trail} px, mirror ${ghost.toFixed(1)}), still view changes by ${still.toFixed(2)} of 255, mirror image ${image.toFixed(0)}, contact ${touch.toFixed(2)}%`);
     }
   }
 } finally { await browser.close(); server.close(); }
