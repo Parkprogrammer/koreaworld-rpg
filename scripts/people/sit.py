@@ -140,7 +140,7 @@ def drape(F, q, i4, w4, poses, reach, gap, above=None, steps=520):
         L = np.linalg.norm(y[e[:, 0]] - y[e[:, 1]], axis=1); squeezed = np.minimum(rest, np.maximum(L, rest * .55))          # in the crease of the hip cloth gives way instead of standing up in rolls
         S = Scene(b, t, bn, low - 2 * gap, knee - .10); near = np.full(len(y), gap); hold = np.where(pin, -1., 0.)
         z = sew.settle(y.copy(), e, squeezed, soft, np.zeros((0, 2), int), hold, y[:, 1].copy(), near, S.d.astype(float), S.lo, S.h, steps, 1, 1.6e-5, .25, 1)
-        z = smooth(z, g[q['t']], ~pin, S, gap); z = ride(x, z, main, first, g[q['t']]); full = z[g]; k = np.linalg.solve(T[:, :3, :3], (full - T[:, :3, 3])[..., None])[..., 0] - q['v'][first][g]
+        z = smooth(z, g[q['t']], ~pin, S, gap, 24 if above == .14 else 8); z = ride(x, z, main, first, g[q['t']]); full = z[g]; k = np.linalg.solve(T[:, :3, :3], (full - T[:, :3, 3])[..., None])[..., 0] - q['v'][first][g]
         if above is None: k *= np.clip((hang - .02) / .06, 0, 1)[:, None]
         big = np.linalg.norm(k, axis=1); k *= np.minimum(1, .9 / np.maximum(big, 1e-9))[:, None]; out[p] = k; v2 = moved(q['v'] + k, A, i4, W)[0]; seen[p] = dict(at=thighs(r, M), v=v2, body=b, normal=bn)
     return out, seen

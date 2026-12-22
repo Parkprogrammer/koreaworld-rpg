@@ -23,6 +23,9 @@ STYLES = {
     'winter-boots': dict(BASE, sole=.030, lift=.004, lip=.0060, spring=.013, toe=.010, point=2.4, box=.044, back=.090, side=.088, front=.108, throat=.42, laces=5, tongue=False, shaft=.185, roll=.008, room=.0085),
     'flats': dict(BASE, sole=.008, lift=.005, block=.24, edge=.0035, lip=.0012, spring=.004, toe=.010, point=1.75, box=.024, back=.050, side=.038, front=.037, throat=.735, laces=0, tongue=False, open_=True, roll=.0016, room=.0022),
     'pumps': dict(BASE, sole=.020, lift=.013, block=.25, edge=.0035, lip=.0012, spring=.004, toe=.014, point=1.62, box=.024, back=.052, side=.037, front=.037, throat=.725, laces=0, tongue=False, open_=True, roll=.0016, room=.0020),
+    'loafers': dict(BASE, sole=.013, lift=.012, block=.27, edge=.006, lip=.0036, spring=.006, toe=.010, point=2.05, box=.030, back=.058, side=.044, front=.062, throat=.52, laces=0, tongue=False, open_=True, roll=.0020, room=.0030, wide=.97, cover=.03),
+    'work-boots': dict(BASE, sole=.030, lift=.006, lip=.0052, spring=.010, toe=.010, point=2.45, box=.043, back=.085, side=.082, front=.104, throat=.42, laces=5, tongue=False, shaft=.160, roll=.006, room=.0055),
+    'gomusin': dict(BASE, sole=.007, lift=.002, edge=.003, lip=.0008, spring=.006, toe=.014, point=1.70, box=.026, back=.046, side=.034, front=.036, throat=.70, laces=0, tongue=False, open_=True, roll=.0018, room=.0024, tip=.016),
     'slides': dict(BASE, sole=.024, spring=.006, lip=.0045, toe=.006, point=2.4, throat=.40, front=.080, box=.034, room=.0045, laces=0, tongue=False, slide=(.44, .73)),
 }
 
@@ -54,6 +57,7 @@ class Shoe:
         c, w = at(last.c), at(last.w); wide = w.max(); w = np.maximum(w * o['wide'], np.interp(s, [0, .1, .45, .66, 1], [.030, .031, .031, 0, 0]) * wide / .044) + o['room']
         heel = np.clip(1 - np.clip((.16 - s) / .16, 0, 1) ** 2.3, 0, 1) ** (1 / 2.3); t = np.clip((s - .60) / .40, 0, 1); toe = np.clip(1 - t ** (o['point'] * 1.12), 0, 1) ** (1 / 2.1)
         self.W = w * heel * toe; self.c = c + np.interp(s, [.6, 1], [0, -.002]); self.y0 = o['lift'] * ease(-s, -.62, -.18) - .002 + o['spring'] * ease(s, .72, 1.02) ** 1.3 * .8
+        self.y0 = self.y0 + o.get('tip', 0) * ease(s, .84, 1.03) ** 1.6          # a toe that turns up
         self.ground = -o['sole'] + (0 if not o['lift'] else -.0)
         self.upper(); self.collar(); self.sole()
         if o.get('slide'): self.slide()
@@ -123,7 +127,7 @@ class Shoe:
     def away(q, g, to): return Shoe.facing(q, g, to)[:, ::-1]
 
     def sole(self):
-        o, s, L = self.o, self.s, self.L; W, c, y0 = self.W, self.c, self.y0; G = self.ground; n = self.n; rest = G + o['spring'] * ease(s, .74, 1.02) ** 1.5 + .0025 * ease(-s, -.10, 0)
+        o, s, L = self.o, self.s, self.L; W, c, y0 = self.W, self.c, self.y0; G = self.ground; n = self.n; rest = G + o['spring'] * ease(s, .74, 1.02) ** 1.5 + o.get('tip', 0) * .8 * ease(s, .84, 1.03) ** 1.6 + .0025 * ease(-s, -.10, 0)
         if o['block']: thin = np.minimum(y0 - o['edge'], G + .5); low = np.where(s < o['block'], rest, np.maximum(thin, rest)); near = ease(-s, -.70, -.62); low = low * near + np.maximum(rest, np.minimum(thin, rest + .001)) * (1 - near)
         else: low = rest
         ring = lambda grow, y: np.vstack([np.stack([c + g * (W + grow), y, s * L + grow * np.where(s < .5, -1, 1) * np.clip(abs(s - .5) * 2, 0, 1) ** 6], 1)[::q] for g, q in ((1, 1), (-1, -1))])
@@ -220,6 +224,6 @@ def hidden(made, last, v, W, names):
     for side, g in (('L', 1), ('R', -1)):
         k = W[:, [names.index(f'{n}.{side}') for n in LEG]].sum(1) > .5; q = (v * [g, 1, 1] - last.o) @ last.F; s = q[:, 2] / made.L; edge = np.interp(s, made.s, made.H)
         if o.get('slide'): out |= k & (s > o['slide'][0] + .06) & (s < o['slide'][1] - .05) & (q[:, 1] > .012) & (q[:, 1] < edge)
-        elif o['open_']: out |= k & (q[:, 1] < np.where(s < o['throat'] - .035, edge - .012, 9)) & (q[:, 1] < .09)
+        elif o['open_']: out |= k & (q[:, 1] < np.where(s < o['throat'] + o.get('cover', -.035), edge - .012, 9)) & (q[:, 1] < .09)
         else: out |= k & (q[:, 1] < max(o['side'] + max(o['sock'] - .014, -.012), o['shaft'] - .035, 0))
     return out

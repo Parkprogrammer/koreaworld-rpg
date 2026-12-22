@@ -13,12 +13,12 @@ const invert = (p, q, out = new Float32Array(12)) => { // inverse of a rotation 
 const times = (o, at, A, a, B, b) => { for (let r = 0; r < 12; r += 4) { const x = A[a + r], y = A[a + r + 1], z = A[a + r + 2]; o[at + r] = x * B[b] + y * B[b + 4] + z * B[b + 8]; o[at + r + 1] = x * B[b + 1] + y * B[b + 5] + z * B[b + 9]; o[at + r + 2] = x * B[b + 2] + y * B[b + 6] + z * B[b + 10]; o[at + r + 3] = x * B[b + 3] + y * B[b + 7] + z * B[b + 11] + A[a + r + 3]; } };
 export const farNames = (bank, names) => [...bank.bones, ...names.filter(n => n.startsWith('Skirt.'))];
 
-export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, seed, age }, rig = null, scale = 1) {
+export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, seats = {}, knees = 9, seed, age }, rig = null, scale = 1) {
   const n = list.length, bones = {}, order = list.map(b => { const o = new THREE.Group(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); return bones[b.name] = o; });
   const parent = Int16Array.from(list, b => (b.parent ? list.findIndex(x => x.name === b.parent) : -1)), inverse = new Float32Array(n * 12), W = new Float32Array(n * 12), L = new Float32Array(12);
   list.forEach((b, i) => inverse.set(invert(b.bindP, b.bindQ), i * 12));
   const names = list.map(b => b.name), shared = farNames(bank, names).map(x => names.indexOf(x)), far = new Float32Array(FAR_BONES * 12); if (rig) farNames(bank, rig.bones.map(b => b.name)).forEach((x, i) => { const b = rig.bones.find(y => y.name === x); far.set(invert(b.bindP, b.bindQ).map(v => v * scale), i * 12); });
-  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }), headAt = list.findIndex(b => b.name === 'Head'), spot = [0, 0, 0]; let held = null;
+  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt, Object.entries(seats).map(([name, at]) => ({ name, at })), knees) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }), headAt = list.findIndex(b => b.name === 'Head'), spot = [0, 0, 0]; let held = null;
   const body = {
     bones, hands, leg, bodyY, names,
     // clip and phase, and for a moment the clip before it
@@ -26,7 +26,7 @@ export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, s
       samplePose(clip, phase, pose); if (last && k < 1) { samplePose(last, lastPhase, before); mixPose(pose, before, 1 - k); }
       if (held !== clip) { held = clip; hands.clip(bank, clip); } applyPose(bank, pose, bones, leg, bodyY);
     },
-    settle() { hang?.(); },
+    settle() { return hang?.() || ''; },          // the name of the sitting shape that fits this pose, if any
     // joint matrices with the person standing at x, y, z and turned by yaw. size: for small children, whom the shapes alone leave too tall
     world(x = 0, y = 0, z = 0, yaw = 0, size = 1) {
       const c = Math.cos(yaw) * size, s = Math.sin(yaw) * size;

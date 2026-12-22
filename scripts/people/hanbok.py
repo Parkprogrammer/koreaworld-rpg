@@ -46,7 +46,10 @@ def bow(q, field, centre, long=.46, wide=.040):
         return np.array([x, y, k[2]])
     tops_more.ribbon(q, field, 'tailL', [k + [0, 0, .010], on(k[0] + .012, k[1] - .10), on(k[0] + .022, k[1] - long * .5), on(k[0] + .026, k[1] - long)], wide, rounds=4)
     tops_more.ribbon(q, field, 'tailR', [k + [0, 0, .012], on(k[0] - .020, k[1] - .10), on(k[0] - .032, k[1] - long * .46), on(k[0] - .036, k[1] - long * .90)], wide, rounds=4)
-    x = [k + [-.004, 0, .014], on(k[0] + .05, k[1] + .012) + [0, 0, .012], on(k[0] + .105, k[1] + .004) + [0, 0, .013], on(k[0] + .118, k[1] - .012) + [0, 0, .010], on(k[0] + .10, k[1] - .020) + [0, 0, .005], on(k[0] + .04, k[1] - .012) + [0, 0, .004]]; tops_more.ribbon(q, field, 'loop', x, wide * .9, rounds=2, step=.010)
+    g = [on(k[0] + a, k[1] - .010)[2] for a in (.035, .075, .112)]          # folded: out in front, back behind
+    way = [[-.010, .001, k[2] + .012], [.030, .002, max(g[0], k[2]) + .015], [.075, -.006, g[1] + .017], [.108, -.016, g[2] + .015], [.115, -.019, g[2] + .010], [.108, -.018, g[2] + .005], [.075, -.010, g[1] + .004], [.030, -.003, max(g[0], k[2]) + .004], [0, 0, k[2] + .003]]
+    tops_more.ribbon(q, field, 'loop', [[k[0] + a, k[1] + b, c] for a, b, c in way], wide * .92, side=sew.unit(np.array([[.14, 1., 0]]))[0], rounds=1, step=.007)
+    knot = [[k[0] + .002, k[1] + .020, k[2] + .006], [k[0] + .003, k[1] + .012, k[2] + .018], [k[0] + .004, k[1] - .012, k[2] + .019], [k[0] + .005, k[1] - .022, k[2] + .008]]; tops_more.ribbon(q, field, 'loopK', knot, .026, side=np.array([1., 0, 0]), rounds=0, step=.005)
     return q
 
 

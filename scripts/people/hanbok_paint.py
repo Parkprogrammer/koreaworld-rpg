@@ -25,7 +25,7 @@ def silk(q, base, colour=(.62, .60, .57), collar=None, ribbon=None, cuff=None, p
     for i in range(4):                                               # the collar in cloth, with a white strip along its upper edge
         z = f'neck{i}'; p = q['panels'][z].p; lo, hi = p.min(0) - .004, p.max(0) + .004; S.fill(z, np.array([lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]]), .2, collar); S.fill(z, np.array([[lo[0], hi[1] - .021], [hi[0], hi[1] - .021], [hi[0], hi[1]], [lo[0], hi[1]]]), .5, WHITE); S.shade(z, np.array([[lo[0], hi[1] - .0215], [hi[0], hi[1] - .0215]]), .003, .75, .001)
     creases(S, 2.0, .013)
-    for z in ('tailL', 'tailR', 'loop'):
+    for z in ('tailL', 'tailR', 'loop', 'loopK'):
         p = q['panels'][z].p; lo, hi = p.min(0) - .003, p.max(0) + .003; S.fill(z, np.array([lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]]), 0, ribbon); [S.shade(z, np.array([[x, lo[1]], [x, hi[1]]]), .003, .8, .001) for x in (lo[0] + .006, hi[0] - .006)]; S.shade(z, np.array([[lo[0], lo[1] + .006], [hi[0], lo[1] + .006]]), .014, .65, .005)
     S.save(base); q['c'] = np.clip(1 + folds(q) * 36, .66, 1.2)[:, None] * np.ones(3)
     return dict(weave='twill', amt=.12, fuzz=.12, rough=.62)
