@@ -130,6 +130,12 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 평양역 앞 공원 / The park outside Pyongyang Station
+
+역 앞 공원의 산책로 옆에서 밝은 돌벤치로 다가가면 앉을 수 있다. 움직이면 다시 일어난다. 북한 전역에서 지도에 표시된 공공 벤치 160개와 쓰레기통 29개를 골랐다. 평양역 앞 공원에는 벤치 52개가 있다. [분수공원의 돌의자와 영광역의 녹색 쓰레기통](NORTH_PHOTOS.md#park-seats)을 참고한 모형이다. 주변 보도와 이웃한 벤치를 기준으로 방향을 추정했다.
+
+Approach a pale stone bench by a path outside the station to sit. Move to stand up. Of the 160 public benches and 29 bins selected from northern map data, 52 benches are in this park. The designs draw on [a stone bench at Fountain Park and a green bin at Yonggwang Station](NORTH_PHOTOS.md#park-seats). Nearby paths and rows of seats suggest their orientation.
+
 ### 평양역 앞 택시 / Taxis outside Pyongyang Station
 
 역 광장 양쪽에 초록색 택시 두 대와 흰색 택시 한 대가 서 있다. [사진을 참고한 차체](NORTH_PHOTOS.md#평양역--pyongyang-station)는 역에 가까워질 때 받는 건물 파일에 들어 있다. 세 대는 외관 연출용이며 탑승이나 호출 기능은 없다. 중앙 계단으로 이어지는 길은 비워 뒀다.
@@ -646,6 +652,7 @@ node "$tools/trolley-profile.mjs"
 node "$tools/trolley-model.mjs" --hamhung
 node "$tools/trolley-profile.mjs" --hamhung
 node "$tools/navigation.mjs"
+python "$tools/park-seats.py" | node "$tools/park-seats.mjs"
 node "$tools/verify.mjs" --compare-tiles
 ```
 
