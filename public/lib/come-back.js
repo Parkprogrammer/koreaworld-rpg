@@ -12,8 +12,9 @@ export async function comeBack(place = take(), W = window) {
   button.click();
   // 시작 연출이 카메라를 잡고 있는 동안은 기다린다
   const G = await until(() => W.__game.worldFrames > 2 && D.getElementById('loading')?.style?.display === 'none' && W.__game);
-  if (await G.safeTeleport(place.x, place.z) === false) return false;
+  // 보던 방향부터 돌려놓는다. 땅을 받는 동안 사람이 돌린 시점은 건드리지 않는다
   for (const k of ['yaw', 'camYaw', 'camPitch']) if (Number.isFinite(place[k])) G.st[k] = place[k];
+  if (await G.safeTeleport(place.x, place.z) === false) return false;
   G.toast('🖥️ 새 그래픽이 멈춰서 기본 그래픽으로 이어서 합니다');
   return true;
 }
