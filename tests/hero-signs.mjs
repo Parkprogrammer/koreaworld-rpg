@@ -1,4 +1,5 @@
 // Gangnam block details: redrawn name signs and the measured panes behind the recessed narrow windows.
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
