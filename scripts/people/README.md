@@ -130,6 +130,12 @@ PEOPLE_PACKS=<folder> node tests/people-loading.mjs                    # is the 
 - **No long stops.** Packs are opened in the workers, and `people.make()` gives the frame back every few milliseconds. Keep new steps there short, or `await breathe()` between them.
 - **The stores of `levels.js`** must hold everybody `near` allows at once. A store that is short does not fail, people just stay coarse. `tests/people-levels.mjs` counts it with packs at hand.
 
+### Memory
+
+- The shared stores of `batch.js` live on the graphics chip only. `put()` writes into the buffer, script memory keeps no copy (79 MB on high). After a lost graphics context the stores are empty and `levels.js` has every shape built again, the closest people first.
+- The page lets go of an opened pack 15 s after somebody last asked for it (`idle` in `pack.js`). The worker keeps up to 40 MB, because it builds somebody every few seconds.
+- A function made inside `make()` in `people.js` keeps every pack of that person in memory for as long as the person lives. What stays with a person (`settle`, `dispose`) is therefore made outside of it.
+
 ### Hosting
 
 The set is about 60 MB in 920 files. It lives in `public/people-packs`, committed once, with the change that turns the new people on (`ON` in `public/people/switch.js`), not before: until then it would only make every deployment bigger. From there everything that exists already picks it up: the build copies it to the website, and the PC version reads `public` as one of its shared sources (`tools/pc/sync.mjs`). One copy, no second address, no key, no extra step in CI.
