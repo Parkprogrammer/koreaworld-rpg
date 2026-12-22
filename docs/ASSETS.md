@@ -20,6 +20,10 @@ Teeth, tongue and the sheet with beard shadow, freckles, sun spots, veins and na
 
 치아와 혀, 수염 자국, 주근깨, 잡티, 핏줄과 손톱은 사진 없이 직접 만들고 그렸습니다.
 
+Glasses, hats, beards, bags, umbrellas and other things people wear or hold are built by KO-OP from numbers in `public/people/props.js`, with no model files, brands or logos.
+
+안경, 모자, 수염, 가방, 우산처럼 인물이 쓰거나 드는 물건은 모델 파일이나 상표 없이 `public/people/props.js`에서 직접 만듭니다.
+
 Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan and Sven), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`.
 
 새 옷은 FreeSewing(MIT)의 Titan, Sven 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다.
