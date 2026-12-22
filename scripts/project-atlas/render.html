@@ -15,6 +15,9 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'jamsil-galleria-a':[0.42,0.45,1],
+ 'jamsil-galleria-b':[0.92,0.43,0.61],
+ 'jamsil-galleria-c':[0.63,0.48,1],
  'dogok-academy-suite':[0.82,0.39,1],
  'dogok-acrovill-a':[-0.6,0.37,1],
  'dogok-acrovill-b':[0.86,0.46,0.78],
@@ -104,6 +107,9 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'jamsil-galleria-a':{chunk:'20_12',x:10191,z:6110,parts:[[28,10248.5,6102.8,6.5,6.5,-1.464]]},
+ 'jamsil-galleria-b':{chunk:'20_12',x:10272,z:6101,parts:[[29,10282.3,6121.1,6.5,5.004,-4.672]]},
+ 'jamsil-galleria-c':{chunk:'20_12',x:10253,z:6185,parts:[[26,10246.6,6197.7,6.5,6.496,-1.25]]},
  'dogok-academy-suite':{chunk:'13_17',x:6535,z:8616,parts:[[25,6558.3,8581.5,6.5,6.386,-2.15]]},
  'dogok-acrovill-a':{chunk:'12_17',x:6420,z:8689,parts:[[62,6436.5,8699.9,6.5,5.422,-3.296]]},
  'dogok-acrovill-b':{chunk:'12_17',x:6466,z:8698,parts:[[60,6474.2,8681.7,6.5,6.347,-1.646]]},
