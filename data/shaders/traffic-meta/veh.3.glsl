@@ -114,9 +114,9 @@ if(vW.z>.05){float r=length(vW.xy)/vW.z;if(r<.7&&r>.12)diffuseColor.rgb*=.6+.4*s
 #endif
 if(vB.a>.5&&k<.5&&vLv>.5){\
 float y=p.y,P=mod(vB.a,16.);\
-bool s=P<1.5?y<.75||abs(y-1.5)<.05:P<2.5?abs(y-1.12)<.17:P<3.5?y<min(.45+.11*(p.z+4.9),1.6):P<4.5?y>2.75||y<.7:P<5.5?y<1.1:abs(y-.78)<.06&&abs(normalize(cross(dFdx(p),dFdy(p))).y)<.5;\
+float cb=.8+.26*smoothstep(-4.6,3.,-p.z)+2.6*pow(smoothstep(3.,6.6,-p.z),1.5);bool s=P<1.5?y<.75||abs(y-1.5)<.05:P<2.5?abs(y-1.12)<.17:P<3.5?y<min(.45+.11*(p.z+4.9),1.6):P<4.5?y>2.75||y<.7:P<5.5?y<cb||y>cb+.07&&y<cb+.11:abs(y-.78)<.06&&abs(normalize(cross(dFdx(p),dFdy(p))).y)<.5;\
 vec3 t=s?vB.rgb:vC.rgb;\
-if(P>4.5&&P<5.5&&abs(y-1.15)<.05)t=vec3(.55);\
+\
 diffuseColor.rgb*=t;\
 }
 if(route&&k<.5&&abs(p.x)>1.2&&abs(p.z-1.5)<.56&&abs(p.y-1.14)<.25){
@@ -210,7 +210,9 @@ float t=abs(d.x)>1e-4?((i==0?.82:i==1?-.82:0.)-o.x)/d.x:-1.;
 if(t>0.&&t<tb){
 vec3 h=o+t*d;float a=0.;
 if(h.y>yb&&h.y<yr&&abs(h.z)<4.9){
-if(i<2)a=cabSide(vec2((fract(h.z/.86)-.25)*.86,h.y-yb-.28),pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
+vec2 s=vec2((fract(h.z/.86)-.25)*.86,h.y-yb-.28);
+if(i<2&&uCab[3]>2.5&&min(cabBar(s,vec2(-.06,-.1),vec2(-.17,.22),.095),cabBar(s,vec2(-.18,.28),vec2(-.20,.36),.07))<0.)a=1.;
+if(i<2&&a<.5)a=cabSide(s,pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
 else if(pane>1.5&&pkd*cabH(vec2(floor(h.z/1.27),slot+5.))>.8){
 vec2 q=vec2((fract(h.z/1.27)-.5)*1.27,h.y-2.36);
 a=dot(q,q)<.011?4.:abs(q.x)<.16&&q.y<-.08?2.:0.;
@@ -220,11 +222,45 @@ if(a>.5){tb=t;kind=a;who=floor(h.z/.86)*3.+float(i);}
 }
 }
 }
-vec3 inside;float glow=1.;
-if(kind>.5){
+vec3 inside;float glow=1.,led=0.;
+bool coach=uCab[3]>2.5;float far=1.;
+if(coach&&lod>0.){
+if(No.z>.45){
+for(int i=0;i<3;i++){
+float t=((i==0?4.8:4.4-.86*float(i))-o.z)/d.z;
+if(t>0.&&t<tb){
+vec3 h=o+t*d;
+float a=h.y<yr&&abs(h.x)<hw?cabFront(vec2(i==0?h.x-.7:abs(abs(h.x)-.78)-.24,h.y-(i==0?1.78:1.86)),i==0?pkd:0.):0.;
+if(a>.5){tb=t;kind=a;who=float(i);far=i==0?a<1.5?.12:.75:.3;}
+}
+}
+if(o.y>2.74||o.y<1.36||abs(o.x)>1.14){kind=9.;led=cabInk(vec2(o.x/.84+.5,(2.965-o.y)/.17));}
+else if(o.y+d.y/max(-d.z,.05)*.35<1.5)kind=8.;
+}else if(abs(No.x)>.6&&o.z<4.42){
+float w=(o.z+5.3)/1.3886,e=.5-abs(fract(w)-.5);
+if(e<.034||o.y<1.8||o.y>2.94)kind=9.;
+else{
+float z=o.z+d.z/max(abs(d.x),.2)*.08,c=floor(w),f=(z+5.3)/1.3886-c;
+float q=cabH(vec2(c+slot*3.,o.x>0.?5.:9.)),g=.1+.62*q*q*q;
+if(f<g||1.-f<.09+.1*fract(q*9.)){kind=5.+.45*sin(z*62.+3.*sin(z*17.));who=o.y;}
+}
+}
+}
+if(kind>8.5){inside=vec3(.002);glow=0.;}
+else if(kind>4.4&&kind<5.6){
+vec3 a=seed<.4?vec3(.36,.31,.24):seed<.75?vec3(.16,.2,.27):vec3(.27,.1,.1);
+inside=a*(.75+.55*(kind-5.))*(mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.5)*2.+.6*sunC*max(dot(No,sunO),0.)+pkd*n*vec3(.1,.08,.05));\
+glow=.3;
+}else if(kind>7.5){inside=vec3(.02)*amb;glow=.2;}
+else if(kind>.5){
 vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
 float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
 vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7);
+if(coach){
+float y=o.y+tb*d.y;
+if(kind<1.5)a=mix(seed<.5?vec3(.16,.19,.32):vec3(.34,.13,.12),vec3(.4,.39,.36),smoothstep(2.02,2.06,y));
+lit=(lit*1.7+pkd*n*vec3(.13,.1,.06))*far;
+}
 inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.5:1.)+(kind>1.5?.3:.12)*sunC*clamp(sunO.y,0.,1.))*shape;\
 glow=.3;
 }else{
@@ -244,7 +280,8 @@ inside=mix(sky,fs.rgb*(1.2*amb+sunC*max(-sign(d.x)*sunO.x,0.)),fs.a*day)*.28;glo
 inside=mix(amb*.03,inside,lod);
 diffuseColor.rgb*=.2;
 if(pane>1.5){roughnessFactor=.14;metalnessFactor=0.;totalEmissiveRadiance*=mix(1.,glow,lod);}
-totalEmissiveRadiance+=inside*vec3(.86,.95,1.)*(pane>1.5?.6:No.z>.35?.62:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
+totalEmissiveRadiance+=inside*vec3(.86,.95,1.)*(pane>1.5?.6:No.z>.35?.62:coach?.5:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
+totalEmissiveRadiance+=vec3(1.,.42,.06)*led*(.9+1.4*n);
 }
 totalEmissiveRadiance+=mirror;
 }
