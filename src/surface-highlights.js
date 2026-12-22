@@ -151,7 +151,11 @@ vec3 inside = vec3(0.), lamplit = vec3(0.);
   vec2 metre = max(fwidth(vPane.xy),vec2(.0004));
   slit = step(.2,size.x)*step(size.x,1.305)*step(.5,size.y);
   plain = max(slit,step(.2,size.x)*nearGlass*smoothstep(.05,.11,max(metre.x/max(px.x,.0001),metre.y/max(px.y,.0001))));
-  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*textureLod(map,vMapUv,mix(4.,6.,slit)).rgb,plain);
+  // Tower strips have a skyline painted into their lower half, which blurs into
+  // stains. Take the tone from the clear sky above it. The street reflection
+  // below adds the real buildings.
+  vec2 clean = vec2(vMapUv.x,mix(vMapUv.y,.045+.1*vMapUv.y,step(vMapUv.y,.53)));
+  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*textureLod(map,clean,mix(4.,6.,slit)).rgb,plain);
   if (slit > .5) {
     // Estimated 14 cm reveal, 4.5 cm aluminium frame and transoms, traced
     // from the face of the wall to the glass behind it.
