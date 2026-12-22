@@ -64,6 +64,7 @@
     "test:pc-athletes": "node tools/pc/world/test-skate-kit.mjs",
     "test:pc-nearby": "node tools/pc/world/test-nearby.mjs",
     "test:pc-transport": "node tools/pc/world/test-transport.mjs",
+    "test:pc-cyclists": "node tools/pc/world/test-cyclists.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
     "test:pc-weather": "node tools/pc/world/test-weather.mjs",
     "test:pc-stops": "node tools/pc/world/test-stops.mjs",
