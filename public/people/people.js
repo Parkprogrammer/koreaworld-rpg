@@ -4,12 +4,13 @@ import { createStore } from './pack.js';
 import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
+import { createGround } from './ground.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
 export function createPeople({ THREE, base, image }) {
-  const pack = createStore(base), mats = createMaterials(THREE), textures = new Map(); let moves = null;
+  const pack = createStore(base), mats = createMaterials(THREE), ground = createGround(THREE), textures = new Map(); let moves = null;
   const load = image || (async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {
@@ -69,7 +70,7 @@ export function createPeople({ THREE, base, image }) {
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
     const person = { group, bones, skeleton, leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
-    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); };
+    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); const under = ground.make(person); disposables.push(under); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); under.settle(); };
     return person;
   }
   return { make, pack, texture, clock: mats.clock };
