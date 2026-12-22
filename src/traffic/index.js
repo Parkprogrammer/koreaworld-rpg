@@ -240,7 +240,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     s.uniforms.uBusText = { value: displays.tex };
     s.uniforms.uBusRows = { value: [0, 0] };
     const V = TM.veh;
-    ps(s, inc([['common', V[0]], ['color_vertex', V[1]]]), inc([['common', V[2]], ['emissivemap_fragment', V[3]]]).concat([['lights_fragment_begin', V[6] || '#include <lights_fragment_begin>']])); // V[6]: scripts/patches/car-coat.mjs
+    ps(s, inc([['common', V[0]], ['color_vertex', V[1]]]), inc([['common', V[2]], ['emissivemap_fragment', V[3]], ['lights_fragment_maps', TM.vehGlass || '']]).concat([['lights_fragment_begin', V[6] || '#include <lights_fragment_begin>']])); // V[6]: scripts/patches/car-coat.mjs
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + VSNOW_F).replace('void main', 'uniform float uVSnow;\nvoid main');
     s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + V[5]).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V[4] + '\n#ifndef TGLB\ntransformed*=1.-aHid;\n#endif').replace('void main', '#ifndef TGLB\nattribute float aHid;\n#endif\nvoid main');
     streamer?.lampBody?.(s);
@@ -347,7 +347,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     }
     meshList.push(im);
     // 색 없는 차종도 흰색 instanceColor를 둔다: 같은 재질을 쓰는 메시끼리 셰이더 조건이 달라 매 그리기마다 프로그램을 다시 고르던 것(프레임당 할당)을 막음. 흰색이라 화면은 같다.
-    for (let i = 0; i < tot; i++) im.setColorAt(i, _col.setHex(isBus ? ((i + (busCat === 'green' ? 1 : 0)) % 2 ? 0xd42930 : 0x165cc7) : pal ? pal[(i * 3 + k.length) % pal.length] : 0xffffff));
+    // 시내버스 색은 노선 종류를 따른다: 파랑 간선, 빨강 광역, 초록 지선(carjack/street-traffic.js catOf와 같은 칸 나눔).
+    for (let i = 0; i < tot; i++) im.setColorAt(i, _col.setHex(isBus ? (busCat === 'green' ? 0x37932b : i < 4 ? 0x165cc7 : 0xd42930) : pal ? pal[(i * 3 + k.length) % pal.length] : 0xffffff));
     // [BLDG-A] 고속,시외 코치: 일반 투톤(위 흰색, 아래 짙은 색, 추정), traffic-meta busLivery.coach
     if (k === 'coach' && TM.busLivery?.coach) for (let i = 0; i < tot; i++) packLiv(im, i, [...TM.busLivery.coach[i % TM.busLivery.coach.length], 5]);
     // [BLDG-A] V42 kind liveries [body, stripe, pattern] per slot (traffic-meta kindLivery: parking enforcement cars, white with a blue side stripe)
@@ -407,6 +408,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const riderGeo = riderCap && parkedGeometry('scooter_125', 'rider', true);
   const riders = riderGeo && makeIM(riderGeo.clone(), trafficMat.clone(), riderCap, 'scooter-riders', 1), riderF = riders && parkedGeometry('scooter_125', 'rider~far', true);
   if (riderF) riders.far = Object.assign(makeIM(riderF.clone(), riders.material, riderCap, 'scooter-riders-far', 1), { count: 0 });
+  // Each slot wears its own jacket, trousers and helmet: three 24 bit colours in the instance colour (rider.*.glsl, traffic-meta rider.wear)
+  const RD = riders && TM.rider;
+  if (RD) {
+    riders.material.onBeforeCompile = s => { s.uniforms.uNight = uNight; ps(s, inc([['common', RD.glsl[0]], ['color_vertex', RD.glsl[1]]]), inc([['common', RD.glsl[2]], ['emissivemap_fragment', RD.glsl[3]]])); };
+    for (const b of [riders, riders.far]) b?.setColorAt(0, _col.setHex(0));
+    for (const im of meshList) if (im.riderSlots) im.wear = RD.wear[im.name.slice(8)] || RD.wear.moto;
+  }
   const hulls = shadowHulls(meshList.reduce((n, im) => n + im.instanceMatrix.count, 0)), sun = scene.children.find(o => o.isDirectionalLight);
   root.add(hulls.mesh);
   if (riders) riders.count = 0;
@@ -653,7 +661,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           // 원래 칸 i로 주차 차량을 뺀다. 정차 중에도 경사와 기울기는 차체와 같아야 한다.
           if (i < slots && !im.unseated?.has(i)) {
             im.getMatrixAt(i, _m4);
-            const b = q && riders.far || riders; b.setMatrixAt(b.count++, _m4);
+            const b = q && riders.far || riders, c = im.wear?.[i % im.wear.length];
+            if (c) b.setColorAt(b.count, _col.setRGB(c[0], c[1], c[2]));
+            b.setMatrixAt(b.count++, _m4);
           }
           put(q ? w : t ? S : r, q ? f++ : t ? s++ : n++, M, C, i, im.sigA[i] + 32 * i);
         }
@@ -664,7 +674,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (h && (j || h.count)) publishCars(h, j);
       if (F) publishCars(F, k);
     }
-    for (const b of [riders, riders?.far]) if (b) uploadPrefix(b.instanceMatrix, b.count);
+    for (const b of [riders, riders?.far]) if (b) { uploadPrefix(b.instanceMatrix, b.count); if (b.instanceColor) uploadPrefix(b.instanceColor, b.count); }
     uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;

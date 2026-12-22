@@ -3,7 +3,7 @@ import { BufferAttribute, ShaderChunk } from '../three-ns.js';
 
 const cars = /^(?:traffic-)?(?:sedan(?:_[cl]|_mid)?|suv(?:_c|_mid|_ev)?|kcar_box|pickup_ev|roadster(?:_open)?|cab_2s|hatch|taxi|ev|schoolvan|enforce|police(?:_ev)?|ambulance)$/;
 // 트럭과 버스. 유리는 빨강이 초록의 절반인 어두운 청록 계조이고, 칠은 운전실의 밝은 색뿐이다(적재함 회색은 뺀다). 시내버스 유리는 버스 셰이더가 그린다.
-const trucks = /^traffic-(?:truck|garbage|dump|container|mixer|sweeper|tow|crane|coach|firetruck|(?:blue|green)Bus)$/;
+const trucks = /^traffic-(?:truck|garbage|dump|container|mixer|sweeper|tow|crane|excav|coach|firetruck|(?:blue|green)Bus)$/;
 // 플레이어 차량의 기존 후미등 표면만 제동 때 밝힌다. 교통 차량은 aSig를 쓴다.
 export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = { value: 0 }, carWet = { value: 0 }; // carWet: streamer.js uWet
 let plate;
@@ -87,7 +87,7 @@ export function finishCar(m, g, id, part) {
   const base = [Infinity, Infinity], at = [0, 0]; // 번호판 아랫변 높이, 큰 판의 앞뒤 자리
   const glass = part?.n === 'windscreen', dz = part?.p?.[2] || 0, dy = part?.p?.[1] || 0;
   // 차량 앞은 +Z. 교통 모델의 바퀴 표시(음수 B)와 차별 색을 섞기 전의 원색을 쓴다.
-  const end = id === 'scooter_125' ? .6 : 1.4;
+  const dig = id === 'traffic-excav', end = id === 'scooter_125' ? .6 : dig ? .5 : 1.4;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) + dy, z = p.getZ(i) + dz, r = c.getX(i), v = c.getY(i), b = c.getZ(i);
     if (b < 0 || y < .19) continue;
@@ -103,12 +103,16 @@ export function finishCar(m, g, id, part) {
     }
     // 셔틀은 앞뒤 하단 평판에 직접 램프 하우징을 그린다.
     if (id === 'shuttle' && Math.abs(Math.abs(z) - 5.4975) < .001 && y < 1.13) kind[i] = z > 0 ? 5 : 6;
+    else if (truck && !bus && z > end && v < .0045) kind[i] = 9; // 유광 검정 (그릴, 앞유리 테)
     else if (glass || truck && !bus && y > .9 && v < .17 && Math.abs(v - b) < .0006 && r > v * .4 && r < v * .64 || !bus && y > .76 && (r < .014 && v > .013 && b > v * 1.21 && b < .02 ||
       r > .018 && r < .105 && v > 1.55 * r && b > 1.19 * v && b < 1.6 * v)) kind[i] = 2;
-    else if (z > end && y < 1.1 && v > .58 && (b > .73 && b > r * (car ? 1.22 : 1.18) || id === 'firetruck' && b > .94 && r < .91 || id === 'roadster' && z > 2.27 && b > r * 1.1)) kind[i] = 3;
+    else if (z > end && (y < 1.1 || dig) && v > .58 && (b > .73 && b > r * (car ? 1.22 : 1.18) || id === 'firetruck' && b > .94 && r < .91 || id === 'roadster' && z > 2.27 && b > r * 1.1)) kind[i] = 3;
     else if (z < -end && y > .52 && y < 1.3 && r > .25 && v < .065 && b > v * .58) kind[i] = 4;
     else if ((car || id === 'scooter_125') && Math.max(r, v, b) > (part ? .09 : truck ? .8 : .68) || truck && r > .5 && v < .02) kind[i] = 1;
   }
+  // 이륜차는 색의 파랑 바이트 아래 세 비트에 재질이 적혀 있다(scripts/lib/fleet-bake/thin.js): 0 도장, 4 금속, 5 등, 6 광택 덮개
+  const made = id === 'scooter_125' && Array.from(c.array.filter((_, i) => i % 3 === 2), b => Math.round(Math.abs(b) ** (1 / 2.2) * 255) & 7);
+  if (made) made.forEach((t, i) => { if (t !== 5) kind[i] = t ? 2 * (t === 6) : 1; });
   // 부호 비트로 번호판을 구별해 기존 속성과 드로 콜을 공유한다. 뒷면은 읽는 방향을 뒤집는다.
   if (truck && !g.boundingBox) g.computeBoundingBox();
   const series = Math.round(base[1] * 1000 + (truck ? g.boundingBox.max.z * 100 : 0)) % 10; // 큰 차는 번호판 높이가 같아 길이도 섞는다
@@ -120,7 +124,9 @@ export function finishCar(m, g, id, part) {
     // 큰 판에 얹힌 막대 무늬
     else if (at[+(z > 0)] && Math.abs(z - at[+(z > 0)]) < .04 && Math.abs(x) < .22 && h > .012 && h < .1 && c.getX(i) < .06) kind[i] = -7;
   }
-  g.setAttribute('aCoat', new BufferAttribute(lampParts(g, kind, dy, dz, car), 4, false));
+  const coat = lampParts(g, kind, dy, dz, car);
+  if (made) made.forEach((t, i) => { if (t === 4) coat[i * 4 + 3] = -1; });
+  g.setAttribute('aCoat', new BufferAttribute(coat, 4, false));
   // 플레이어 모델은 원래 재질을 버스 등과 공유한다. 교통 모델은 차종별 바퀴 유니폼을 가진 복제본이다.
   if (part) {
     // 부품마다 원점이 달라 재질을 나누고(프로그램은 하나) 차 안의 자리를 uCar로 준다.

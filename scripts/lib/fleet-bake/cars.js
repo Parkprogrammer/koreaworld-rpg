@@ -215,7 +215,7 @@ export class Car {
   seal() {
     const { d, body, cabin } = this;
     body.pin(() => true); if (d.clad) body.pin(t => t[4] === 'clad'); // 바퀴집과 차체 밑단의 둥근 선이 각지지 않게
-    for (const k of d.two ? [0] : [0, 1]) { body.thicken(k, .05, 'card', 'black', .0034, this.plain); cabin?.thicken(k, .03, null, 'black', .003, this.plain); }
+    for (const k of d.two ? [0] : [0, 1]) { body.thicken(k, .05, 'card', 'black', .0034, this.plain); cabin?.thicken(k, .03, null, 'black', d.flush ? 0 : .003, this.plain); }
     if (d.cups !== false) this.handleCups();
     cabin?.sink(t => t[4] === 'pane', .005, 'gasket');
     cabin?.sink(t => t[4] === 'screen', .004, 'gasket');
@@ -549,7 +549,7 @@ export function wheel(p, s, x, z, R, w, st) {
 
 export function build(id, root, spec, finish, tools) {
   const { seatList } = tools; level.plain = !!tools.plain;
-  const key = finish === 'hatch' ? 'hatch' : finish === 'van' ? 'van' : finish === 'amb' ? 'amb' : id, d = designs(key, spec);
+  const key = finish === 'hatch' ? 'hatch' : finish === 'van' ? 'van' : finish === 'amb' ? 'amb' : finish === 'school' ? 'school' : id, d = designs(key, spec);
   const car = new Car(key, spec, d, typeof finish === 'number' ? finish : d.paint, tools);
   car.slots = d.slots?.(tools) ?? seatList(id, spec, spec.height, spec.width / 2, spec.length / 2);
   car.hide(); car.arches(); car.doors(); if (car.cabin) car.windows();
