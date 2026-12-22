@@ -53,7 +53,10 @@ export function createCarjack(g) {
 
   // ---- 1. 차는 통과할 수 없음 + 지붕 위에 서서 타고 가기 + 빠른 차에 치이면 날아감 ----
   let lastDt = 1 / 60, fling = null, roofCar = null;
-  function solidBox(cx, cy, cz, yaw, hl, hw, h, spd, who) {
+  // 치이는 것은 차가 제 속도(vx, vz)로 플레이어 쪽으로 HIT(시속 8 km, 추정) 넘게 다가와 부딪힐 때만이다.
+  // 서 있거나 슬금슬금 구르는 차, 지나가는 차의 옆면은 플레이어가 뛰어가 부딪혀도 막기만 한다.
+  const HIT = 2.2;
+  function solidBox(cx, cy, cz, yaw, hl, hw, h, vx, vz, who) {
     const fx = sin(yaw), fz = cos(yaw), dx = P.x - cx, dz = P.z - cz;
     if (abs(dx) > hl + hw + 1 || abs(dz) > hl + hw + 1) return;
     const a = dx * fx + dz * fz, s = dx * -fz + dz * fx, R = 0.36, top = cy + h;
@@ -62,29 +65,33 @@ export function createCarjack(g) {
     if (abs(a) < hl + 0.05 && abs(s) < hw + 0.05 && P.y > top - 0.5) {
       // 지붕: 내려오는 중이면 지붕 위에 서고, 차가 움직인 만큼 같이 간다
       if (st.vy <= 0.01) {
-        P.y = top; st.vy = 0; st.onGround = true; P.x += fx * spd * lastDt; P.z += fz * spd * lastDt;
-        if (roofCar !== who && spd > 1) toast('🏄 차 지붕 서핑!');
+        P.y = top; st.vy = 0; st.onGround = true; P.x += vx * lastDt; P.z += vz * lastDt;
+        if (roofCar !== who && hypot(vx, vz) > 1) toast('🏄 차 지붕 서핑!');
         roofCar = who;
       }
       return;
     }
     let nx, nz, pen;
-    if (pa < ps) { const sg = a >= 0 ? 1 : -1; nx = fx * sg; nz = fz * sg; pen = pa; }
+    // 닿은 면: 이번 프레임에 나중에 넘어 들어온 면(street-contact.js touch와 같은 계산). 이미 겹쳐 있었으면 얕은 쪽.
+    // 얕은 쪽만 보면 앞 모서리 옆에서 스친 것이 앞 범퍼에 받힌 것으로 잡힌다.
+    const rx = vx - velVec.x, rz = vz - velVec.z, ra = rx * fx + rz * fz, rs = rx * -fz + rz * fx;
+    const ta = ra * a > 0 ? pa / abs(ra) : Infinity, ts = rs * s > 0 ? ps / abs(rs) : Infinity, tm = lastDt * 2;
+    if (min(ta, ts) <= tm ? ta < ts : pa < ps) { const sg = a >= 0 ? 1 : -1; nx = fx * sg; nz = fz * sg; pen = pa; }
     else { const sg = s >= 0 ? 1 : -1; nx = -fz * sg; nz = fx * sg; pen = ps; }
     P.x += nx * pen; P.z += nz * pen;
     const riding = st.bike && st.mode === 'walk';
-    const closing = (fx*spd-velVec.x)*nx + (fz*spd-velVec.z)*nz;
-    if (riding && !fling && closing > 2.2 && !jack) {
+    const closing = rx*nx + rz*nz, struckBy = vx*nx + vz*nz > HIT && closing > HIT;
+    if (riding && !fling && struckBy && !jack) {
       const mass = specOf(who?.model)?.mass || 1.5;
       const dv = 1.08*closing*mass/(mass+.09);
       st.dropBike?.(velVec.x+nx*dv, velVec.z+nz*dv, min(5,1+dv*.24));
       fling = { vx: velVec.x*.72+nx*dv*.62+nz, vz: velVec.z*.72+nz*dv*.62-nx, t: 0, spin: 1 };
       st.vy = min(6,2+dv*.22); st.onGround = false; shake = .3;
       if (who?.motion && !who.parked) {
-        who.motion[1] = max(0,spd-dv*.09/mass);
+        who.motion[1] = max(0,who.motion[1]-dv*.09/mass);
         who.motion[2] = max(who.motion[2],1.2);
       }
-    } else if (closing > 2.2 && !riding && !fling && !jack && !knock) {
+    } else if (struckBy && !riding && !fling && !jack && !knock) {
       knockDown(nx, nz, closing, (who?.isBus ? 11 : specOf(who?.model)?.mass) || 1.5, who);
     }
   }
@@ -100,6 +107,15 @@ export function createCarjack(g) {
     globalThis.__koopSfx?.impact?.('person', closing, P.x, P.z);
     if (who?.motion && !who.parked && !who.reck) who.motion[2] = max(who.motion[2], 3 + random() * 4);
     st.seat = knockCtl;
+  }
+  // 터진 차에서 내린 운전자: 폭발에 밀려 차 반대쪽으로 넘어졌다가 일어난다(속도는 추정)
+  let inWreck = false;
+  function stepBlast() {
+    const was = inWreck; inWreck = !!C.wrecked && st.mode === 'drive';
+    if (!was || inWreck || st.mode !== 'walk' || knock || jack || exitA || C.boat || P.y > ground(P) + 1) return;
+    const dx = P.x - C.pos.x, dz = P.z - C.pos.z, d = hypot(dx, dz) || 1;
+    knock = { vx: dx / d * 4.2, vz: dz / d * 4.2, vy: 2.6, spin: 3, roll: random() < .5 ? -1 : 1, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: false };
+    P.y += .15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl;
   }
   function knockCtl(dt) {
     const k = knock, person = g.getPerson();
@@ -150,13 +166,15 @@ export function createCarjack(g) {
       const m = ag.motion;
       if (abs(P.x - m[4]) > 20 || abs(P.z - m[6]) > 20) continue; // 먼 차는 크기 배열을 만들기 전에 거른다(solidBox도 hl + hw + 1 밖은 무시)
       const [hl, hw, h] = agDims(ag);
-      solidBox(m[4], m[5], m[6], m[9], hl, hw, h, m[2] > 0 ? 0 : m[1], ag);
+      // 들이받혀 미끄러지는 차는 미끄러지는 속도, 멈춰 기다리는 차(m[2])는 0, 나머지는 달리는 속도
+      const k = ag.skid, v = m[2] > 0 ? 0 : m[1];
+      solidBox(m[4], m[5], m[6], m[9], hl, hw, h, k ? k.vx || 0 : sin(m[9]) * v, k ? k.vz || 0 : cos(m[9]) * v, ag);
     }
     // 골목에 세워 둔 차(traffic.parked)도 통과할 수 없고 지붕에 올라설 수 있다.
-    for (const q of tr()?.parked || []) { const m = q.motion; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, 0, q); }
+    for (const q of tr()?.parked || []) { const m = q.motion, k = q.skid; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, k?.vx || 0, k?.vz || 0, q); }
     const sp = curSpec();
     if (sp && st.mode === 'walk' && !(jack && jack.swapped)) {
-      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
+      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? -sin(C.yaw) * coast.v : 0, coast ? -cos(C.yaw) * coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
     }
     pushProps(P, 0.36, P.y);
     if (fling) {
@@ -292,7 +310,7 @@ export function createCarjack(g) {
     if (st.mode !== 'walk' || jack || G().traffic?.riding) return null;
     // 내 차가 더 가까우면 F는 원래대로 내 차에 탄다
     const sp = curSpec();
-    if (sp) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
+    if (sp && abs(C.pos.y - P.y) < 5) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
     for (const ag of agents()) {
       if (!ag.active || !ag.edge || !ag.model || ag.skid || ag.condition === 0) continue;
       const m = ag.motion; if (abs(m[5] - P.y) > 2.2) continue;
@@ -783,13 +801,14 @@ export function createCarjack(g) {
     const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1;
     g.setMode('walk'); radioOn(-1);
     coast = { id:C.id, vx, vz, v:0, tip:side, t:0, vy:max(0,C.vy||0) };
+    C.vy = 0; C.tipped = true;
     P.set(C.pos.x + side*fz, C.pos.y+.7, C.pos.z-side*fx);
     const person = g.getPerson(); person.visible = true; person.position.copy(P);
     fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side };
     st.vy = min(6,2+hit.imp*.23); st.onGround = false; shake = .32;
   }
   function stepCoast(dt) {
-    if (!coast || st.mode === 'drive') { coast = null; return; }
+    if (!coast || st.mode === 'drive') { coast = null; C.tipped = false; return; }
     const F = fl(), sp = curSpec(); if (!sp) { coast = null; return; }
     if (coast.tip) {
       if (C.id !== coast.id) { coast = null; return; }
@@ -803,7 +822,7 @@ export function createCarjack(g) {
       if (C.pos.y <= floor) {
         const k = max(0,1-6*dt/(hypot(b.vx,b.vz)||1));
         b.vx *= k; b.vz *= k; b.vy = 0;
-        if (b.t > .4 && hypot(b.vx,b.vz) < .1) coast = null;
+        if (b.t > .4 && hypot(b.vx,b.vz) < .1) { coast = null; C.roll = b.tip*PI*.5; }
       }
       F.root.position.copy(C.pos);
       F.root.rotation.set(0,C.yaw,b.tip*roll,'YXZ');
@@ -814,7 +833,8 @@ export function createCarjack(g) {
     const hit = g.coll?.push?.(C.pos, clamp(sp.width * 0.88, 1.1, 2.6), C.pos.y + 0.6);
     if (hit) { C.onHit?.(abs(coast.v), -hit.nx, -hit.nz); coast.v *= -0.2; shake = 0.15; }
     coast.v = coast.v * exp(-0.5 * dt) - Math.sign(coast.v) * 2.5 * dt;
-    C.pos.y = g.surfaceAt(C.pos.x, C.pos.z, C.pos.y + 1, 3.2);
+    const gy = g.surfaceAt(C.pos.x, C.pos.z, C.pos.y + 1, 3.2);
+    if (!C.vy && C.pos.y - gy < .5) C.pos.y = gy; // 떠 있는 동안은 fleet.js drop()이 떨어뜨린다
     F.root.position.copy(C.pos);
     if (abs(coast.v) < 0.4) coast = null;
   }
@@ -1613,7 +1633,7 @@ export function createCarjack(g) {
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
       if (C.eject) ejectRider();
-      stepCoast(lastDt); stepNpc(lastDt);
+      stepBlast(); stepCoast(lastDt); stepNpc(lastDt);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
