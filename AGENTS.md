@@ -8,7 +8,7 @@ For asset comparisons, environmental audio, music timing and gameplay video chec
 
 Shaders and traffic tables: `public/data/streamer-shaders.json` and `traffic-meta.json` are built files outside git. Edit the lines in `data/shaders/`, or let a `scripts/patches/*.mjs` script write the JSON, then run `npm run shaders` and commit `data/shaders`. Merging main into a branch that still changed the one-line JSON stops on that file: run `npm run shaders` and commit, and the edits are carried over.
 
-Files under `public/` keep their names, and browsers may reuse them for ten minutes after a deploy. The build adds a content key to every module and data table (`scripts/vite-public-modules.mjs`), so load modules with `import()` or a literal `new URL('./x.js', import.meta.url)`, never with a hand-made `<script src>`. `tests/module-versions.mjs` and the boot smoke fail on an address without a key.
+Files under `public/` keep their names, and browsers may reuse them for ten minutes after a deploy. The build adds a content key to every module and data table (`scripts/vite-public-modules.mjs`), so load modules with `import()` or a literal `new URL('./x.js', import.meta.url)`, never with a hand-made `<script src>`. `tests/module-versions.mjs` and the boot smoke fail on an address without a key. At start the page compares its build with the uncached `index.html.id` and reloads before play if a newer one is out. For ten minutes after a build change, files without a key are revalidated. A reader that meets a format it does not know should `dispatchEvent(new Event('koop:skew'))`, which covers a tab left open during a deploy.
 
 For roads, read [the processed survey](data/ngii/README.md) and [3D sources and API fields](docs/ROAD-SOURCES.md#english). Preserve the separate `data-hdmap` branch.
 
@@ -154,7 +154,7 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 
 셰이더와 교통 표: `public/data/streamer-shaders.json`과 `traffic-meta.json`은 git에 넣지 않는 빌드 결과입니다. `data/shaders/`의 줄을 고치거나 `scripts/patches/*.mjs`로 JSON을 쓴 뒤 `npm run shaders`를 돌리고 `data/shaders`를 커밋합니다. 예전 한 줄 JSON을 고친 브랜치에 main을 병합하면 그 파일에서 멈추는데, `npm run shaders`를 돌리고 커밋하면 고친 내용이 옮겨집니다.
 
-`public/` 파일은 이름이 그대로라 배포 뒤 10분 동안 브라우저가 옛 파일을 다시 쓸 수 있습니다. 빌드가 모든 모듈과 데이터 표 주소에 내용 번호를 붙이므로(`scripts/vite-public-modules.mjs`) 모듈은 `import()`나 글자 그대로 쓴 `new URL('./x.js', import.meta.url)`로 부르고, `<script src>`를 직접 만들지 않습니다. 번호 없는 주소는 `tests/module-versions.mjs`와 부트 스모크가 실패시킵니다.
+`public/` 파일은 이름이 그대로라 배포 뒤 10분 동안 브라우저가 옛 파일을 다시 쓸 수 있습니다. 빌드가 모든 모듈과 데이터 표 주소에 내용 번호를 붙이므로(`scripts/vite-public-modules.mjs`) 모듈은 `import()`나 글자 그대로 쓴 `new URL('./x.js', import.meta.url)`로 부르고, `<script src>`를 직접 만들지 않습니다. 번호 없는 주소는 `tests/module-versions.mjs`와 부트 스모크가 실패시킵니다. 시작할 때 캐시를 쓰지 않는 `index.html.id`로 새 빌드가 있는지 보고, 있으면 놀이 전에 다시 불러옵니다. 빌드가 바뀐 뒤 10분 동안은 번호 없는 파일도 서버에 바뀌었는지 묻습니다. 모르는 형식을 만난 코드는 `dispatchEvent(new Event('koop:skew'))`를 보냅니다. 배포 도중 열려 있던 탭은 이것으로 막습니다.
 
 도로 작업은 [가공 자료](data/ngii/README.md#한국어)와 [3D 자료 및 API](docs/ROAD-SOURCES.md#한국어)에서 시작합니다. 별도 브랜치 `data-hdmap`은 유지합니다.
 
