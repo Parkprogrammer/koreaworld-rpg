@@ -222,8 +222,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // so the ambulance was never drawn. The scene hook runs inside renderer.render after the camera matrix update and before buffers upload.
   const sceneBR = scene.onBeforeRender;
   const pick = oncePerView(view => syncHi(syX, syZ, view));
+  // The WebGPU build calls this one alone before it draws the sun's boxes.
+  scene.onSunView = c => { if (!disposed && c?.isCamera && Number.isFinite(syX)) pick(c); };
+  const sunView = scene.onSunView;
   scene.onBeforeRender = function (r, s, c, ...a) {
-    if (!disposed && c?.isCamera && Number.isFinite(syX)) pick(c);
+    sunView(c);
     return sceneBR.call(this, r, s, c, ...a);
   };
 
