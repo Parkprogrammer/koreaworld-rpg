@@ -50,6 +50,7 @@ Rules that keep the parts interchangeable:
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
 - `RECUT` in `cast.py` gives a known name the cut of a newer pattern (`sweater` is cut as `knit-easy`). Names, looks, colours and saved wardrobes stay. The patterns in `PATTERNS` are not published under their own names. To replace a garment, add a pattern there instead of a new name.
 - Shirts and blouses go inside every skirt named `skirt-*`: `overShirt()` in `shorts.js` puts the skirt over them and holds them to the body from just above the waistband down. A loose hem would come through the seated lap.
+- Under a knit, vest, cardigan, fleece or longer jacket a shirt or tee is left out from just above that hem down (`tuckedIn()` in `shorts.js`). Jackets that end at the belt are not in its list: there the tee shows, or bare skin would.
 - `lengthen()` in `drape.js` carries seated skirts and coats as far forward as the thighs of a tall person reach. Judge seated clothes only after `person.drape('sit')`, as the game does.
 - `knit-fit` is a short knit for women, made for bottoms with a high waist. Over a low waist it would leave a bare strip.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
