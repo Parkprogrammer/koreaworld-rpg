@@ -44,7 +44,7 @@ if (packs) {
   const total = o => Object.values(o.kinds).reduce((a, k) => a + k.index.length / 3, 0), most = [130e3, 26e3, 6500]; let last = Infinity;
   for (const l of [0, 1, 2]) { const o = await P.build(look, l), n = total(o); assert(n <= most[l] && n < last, `level ${l}: ${n}`); last = n; assert.equal(!!o.kinds.teeth, l < 2, 'teeth for the two closest levels'); for (const k of Object.values(o.kinds)) { const c = k.position.length / 3; assert(k.index.every(i => i < c)); assert(k.position.every(Number.isFinite)); } }
   // a seated person in a skirt gets the shape draped on somebody sitting, and only while they sit
-  if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && pack('skirt-long-f').poses) {
+  if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && (await pack('skirt-long-f')).poses) {
     const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin')), dressed = { ...look, wear: [{ name: 'skirt-long' }, { name: 'sweater' }] }, info = await P.build(dressed, 3), body = createBody(THREE, bank, info);
     body.play(bank.clips.get('stand'), 0); assert.equal(body.settle(), ''); body.play(bank.clips.get('sit'), .2); assert.equal(body.settle(), 'sit'); body.play(bank.clips.get('sitBack'), .2); assert.equal(body.settle(), 'crossL');
     const [up, down] = [await P.build(dressed, 0), await P.build(dressed, 0, 'sit')].map(o => o.kinds.cloth.position); assert.equal(up.length, down.length); assert(up.some((x, i) => Math.abs(x - down[i]) > .05), 'the skirt lies differently on a seated person');
