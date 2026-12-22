@@ -29,15 +29,10 @@ def tint(color, value):
     return tuple(min(255, 8*round(value*int(color[i:i+2], 16)/8))/255 for i in (0, 2, 4)) + (1,)
 
 
-def coat(tone, k=.34):
-    """Mirror tint of a pane. The blue comes from the sky it reflects."""
-    return "".join(f"{round(int(tone[i:i+2], 16)*(1-k) + v*k):02x}" for i, v in zip((0, 2, 4), (222, 226, 222)))
-
-
 class Batch:
     """Use one material and one mesh per physical surface type, including signs."""
-    def __init__(self, name, rough, metal, lit=False, tilt=0):
-        self.name, self.rough, self.metal, self.lit, self.tilt = name, rough, metal, lit, tilt
+    def __init__(self, name, rough, metal, lit=False):
+        self.name, self.rough, self.metal, self.lit = name, rough, metal, lit
         self.v, self.f, self.c = [], [], []
 
     def face(self, pts, color, gain=1):
@@ -57,17 +52,6 @@ class Batch:
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.v, [], self.f)
         mesh.update()
-        if self.tilt:
-            # Every sheet of glass hangs a little off its neighbours, so each
-            # one mirrors a slightly different piece of sky. Angle estimated.
-            sway = random.Random(self.name)
-            loops = []
-            for poly in mesh.polygons:
-                n = poly.normal
-                if abs(n.z) < .5:
-                    n = (n + Vector([sway.gauss(0, self.tilt) for _ in range(3)])).normalized()
-                loops.extend([tuple(n)] * poly.loop_total)
-            mesh.normals_split_custom_set(loops)
         attr = mesh.color_attributes.new(name="Tint", type="BYTE_COLOR", domain="POINT")
         for n, color in enumerate(self.c):
             attr.data[n].color_srgb = color
@@ -178,7 +162,6 @@ def windows(w, y0, y1, rows, tone, kind="office"):
     five batches still handle all reflections, warm rooms and cool offices.
     """
     hotel = kind == "hotel"
-    tone = coat(tone, .2 if hotel else .34)
     dy = (y1-y0)/rows
     n = max(1, round(w.w/(3.6 if hotel else 1.62)))
     dx = w.w/n
@@ -186,15 +169,14 @@ def windows(w, y0, y1, rows, tone, kind="office"):
     for i in range(rows):
         y, top = y0+dy*i, y0+dy*(i+1)
         mech = not hotel and i in (rows//3, 2*rows//3, rows-1)
-        # The live sky does the shading. Keep a faint darkening at the foot,
-        # where the neighbouring blocks would show. Let the dark bands of
+        # A reflected skyline near the foot, sky above. Let the dark bands of
         # the steel-framed towers read more strongly than those at IFC.
-        grad = .90 + .12*min(1, 2.4*i/rows) + .02*math.cos(phase+.26*i)
+        grad = .71 + .38*min(1, 1.7*i/rows) + .042*math.cos(phase+.26*i)
         sill = y + dy*(.36 if hotel else .39)
         shade = .75 if kind == "parc" else .86
-        w.pane(0, w.w, y, sill, 0, tone, glass, (grad*shade, grad*shade, grad*.74, grad*.74))
+        w.pane(0, w.w, y, sill, 0, tone, glass, (grad*shade, grad*shade, grad*.60, grad*.60))
         if mech:
-            w.pane(0, w.w, sill, top, 0, tone, glass, (.68, .70, .80, .82))
+            w.pane(0, w.w, sill, top, 0, tone, glass, (.53, .56, .73, .75))
             w.pane(0, w.w, top-.13, top, .07, TRIM)
             continue
 
@@ -219,9 +201,9 @@ def windows(w, y0, y1, rows, tone, kind="office"):
             j = k
         left = 0
         for k, batch in runs:
-            gain = grad * rand.choice((.96, .99, 1, 1.03))
+            gain = grad * rand.choice((.93, .98, 1, 1.04))
             w.pane(left, k*dx, sill, top, 0, tone, batch,
-                   (gain*.98, gain*.98, gain*1.03, gain*1.03))
+                   (gain*.92, gain*.92, gain*1.05, gain*1.05))
             left = k*dx
     for j in range(n+1):
         x = j*dx
@@ -242,7 +224,6 @@ def crystal(w, start, rim, rows, shade):
         b = w.p(w.w*k, rim, depth)
         return tuple(l+(r-l)*t for l, r in zip(a, b))
 
-    shade = coat(shade)
     # The side panes narrow to a point. Align their floors with the
     # neighbouring facade without painting over the opaque centre fan.
     count = rows-rise
@@ -281,9 +262,9 @@ def crystal(w, start, rim, rows, shade):
             else:
                 e, f = pt(u+band, t), pt(v-band, s)
                 centre, left, right = [a, e, c, f], [e, b, c], [a, f, d]
-            glass.face(left, coat("a1bfd4"), (low_gain, low_gain, high_gain))
-            glass.face(right, coat("a1bfd4"), (low_gain, high_gain, high_gain))
-            amber.face(centre, coat("a1bfd4"), (low_gain, low_gain, high_gain, high_gain))
+            glass.face(left, "a1bfd4", (low_gain, low_gain, high_gain))
+            glass.face(right, "a1bfd4", (low_gain, high_gain, high_gain))
+            amber.face(centre, "a1bfd4", (low_gain, low_gain, high_gain, high_gain))
     for j in range(6):
         beam(pt(j/5, 0, .18), pt(j/5, 1, .18), .123, CHARCOAL)
     for j in range(1, 16):
@@ -435,7 +416,6 @@ def ifc_tower(key, rows, podium, top, rake, cut, door_wall, ground):
         if i == door_wall:
             door(w, w.w*.5, ground, key + " IFC")
         k = (i+1) % len(ring)
-        # Crown and folded bevel use the same finish as the office floors.
         w = Fold((ring[i], ring[k]), (top[i], top[k]), start, rim)
         shade = ("91b3ce", "9ab9cd", "86a8c3", "819cb3", "7294b3", "87afc9")[i]
         if i == cut:
@@ -447,7 +427,7 @@ def ifc_tower(key, rows, podium, top, rake, cut, door_wall, ground):
         # The crown plane, with the actual saw-cut top edge of the facade.
         p = Wall(top[i], top[k])
         t0, t1 = ceiling-rake[i], ceiling-rake[k]
-        p.face([(0, rim, 0), (p.w, rim, 0), (p.w, t1-.58, 0), (0, t0-.58, 0)], coat(shade), glass, .92)
+        p.face([(0, rim, 0), (p.w, rim, 0), (p.w, t1-.58, 0), (0, t0-.58, 0)], shade, glass, .84)
         p.face([(0, t0-.58, 0), (p.w, t1-.58, 0), (p.w, t1, 0), (0, t0, 0)], TRIM)
         for j in range(1, int(p.w/1.65)):
             x = j*1.65
@@ -779,12 +759,9 @@ def export(ident, out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rand = random.Random(ident)
     metal = Batch("AnodisedAluminium", .44, .28)
-    # Coated panes are tinted mirrors. The engine turns any material called
-    # glass into a 4% dielectric, so none of these carry that word. Lit rooms
-    # share the finish and disappear into the wall by day.
-    glass = Batch("CoatedPane", .05, .72, tilt=.009)
-    cool = Batch("OfficeGlow", .05, .72, (.47, .49, .52), .009)
-    amber = Batch("LobbyGlow", .05, .72, (.86, .47, .19) if ident == "ifc-parc1" else (.68, .44, .23), .009)
+    glass = Batch("InsulatedGlass", .225, .37)
+    cool = Batch("OfficeGlow", .255, .27, (.82, .865, .97))
+    amber = Batch("LobbyGlow", .27, .24, (1, .53, .195) if ident == "ifc-parc1" else (.97, .655, .37))
     redlight = Batch("BeaconGlow", .365, .17, (1, .009, .033))
     if ident == "ifc-parc1":
         ifc()
