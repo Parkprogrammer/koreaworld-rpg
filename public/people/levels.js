@@ -8,22 +8,25 @@ import { createWalks } from './crowd.js';
 import { createBody } from './pose.js';
 import { createMoves } from './faces.js';
 import { DYES } from './parts-layout.js';
+import { trouble } from './switch.js';
 
 // near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
 // which on a shape is used (on a 1080 pixel high picture 3, 8 and 40 m away).
 const GROUND = 70; // metres: further away the dark under the shoes is less than a pixel or two
 const SHARP = [280, 105, 21];
 export const TINY = 9;        // below this (90 m) the fifth shape: the points of the fourth with a fifth of the triangles
+// The stores hold everybody `near` allows at once (tests/people-levels.mjs counts it): one that is short keeps people coarse.
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 300e3], eyes: [11e3, 22e3], teeth: [18e3, 90e3], lash: [44e3, 120e3], cloth: [250e3, 1100e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, upload: 2 },
-  phone: { near: [2, 6, 24], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 230e3], eyes: [5e3, 11e3], teeth: [8e3, 40e3], lash: [22e3, 60e3], cloth: [105e3, 480e3], prop: [32e3, 100e3], hair: [240e3, 620e3], far: [250e3, 1080e3] }, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, upload: 2 },
+  phone: { near: [2, 6, 24], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 310e3], eyes: [6e3, 22e3], teeth: [8e3, 40e3], lash: [26e3, 80e3], cloth: [120e3, 580e3], prop: [32e3, 100e3], hair: [240e3, 620e3], far: [250e3, 1080e3] }, upload: 1 },
 };
 const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
-export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
-  const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art });
+export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, pictures, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
+  const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art, pictures });
   const B = createBatches({ THREE, renderer, live, people: Q.people + Q.flock, sizes: Q.stores, art }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
   const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
+  helper.onerror = e => { const x = new Error('PackError worker ' + (e.message || '')); for (const a of byAsk.values()) a.no(x); byAsk.clear(); trouble('worker', x); };
   helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
   const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
   { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
@@ -35,7 +38,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
   // What is drawn of a person: up to five shapes. Usually one person's own; a member of the cast lends theirs to many.
   class Shape {
-    constructor(look) { Object.assign(this, { look, info: null, mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', unused: [0, 0, 0], asking: -1, failed: 0, dead: false }); shapes.add(this); }
+    constructor(look) { Object.assign(this, { look, info: null, mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', unused: [0, 0, 0], asking: -1, failed: 0, full: -1, dead: false }); shapes.add(this); }
     get ready() { return !!this.mesh; }
     drop(l) { const r = this.near[l]; if (!r) return; for (const k in r) B.stores[k].drop(r[k]); this.near[l] = null; }
     unfold() { if (this.folded) B.stores.far.drop(this.folded); this.folded = null; this.foldedFor = ''; }
@@ -90,8 +93,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     busy++; s.asking = l; const pose = l < 3 || s.mesh ? wanted : '';
     try {
       const o = await ask({ look: s.look, level: l, pose }); if (s.dead) return;
-      if (l === 3 && s.mesh) { s.unfold(); if ((s.folded = keepFar(o.mesh))) s.foldedFor = pose; else s.failed = clock + 10; } else if (l === 3) { const { mesh, ...info } = o, r = keepFar(mesh); if (!r) throw new Error('people: the far store is full'); s.info = info; s.mesh = r; } else if (!keep(s, l, o.kinds, pose)) s.failed = clock + 2;
-    } catch (e) { s.failed = clock + 5; console.warn('people', e); } finally { busy--; s.asking = -1; }
+      if (l === 3 && s.mesh) { s.unfold(); if ((s.folded = keepFar(o.mesh))) s.foldedFor = pose; else s.failed = clock + 10; } else if (l === 3) { const { mesh, ...info } = o, r = keepFar(mesh); if (!r) throw new Error('people: the far store is full'); s.info = info; s.mesh = r; } else if (!keep(s, l, o.kinds, pose)) { s.failed = clock + 2; s.full = B.room(); }
+    } catch (e) { s.failed = clock + 5; if (/store is full/.test(e.message)) console.warn('people', e); else trouble(s.look.id || 'shape', e); } finally { busy--; s.asking = -1; }
   }
 
   // hair swings where it can be seen; further away it settles
@@ -121,12 +124,12 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
       // who may be how detailed: by size on the screen, a little stubborn so nobody flickers between two shapes
       const left = [...Q.near]; let rowsLeft = live;
-      for (const p of order) { const sharp = focal / p.distance; let l = p.seen ? 0 : 3; while (l < 3 && (sharp * (p.want <= l ? 1.1 : 1) < SHARP[l] || left[l] < 1)) l++; if (p.hold >= 0) l = p.hold; if (l < 3) left[l]--; p.want = l; }
+      for (const p of order) { const sharp = focal / p.distance; let l = p.seen ? 0 : 3; while (l < 3 && (sharp * (p.want <= l ? 1.1 : 1) < SHARP[l] || left[l] < 1)) l++; if (p.hold >= 0) l = p.hold; if (l < 3) left[l]--; if (p.want !== l) p.full = -1; p.want = l; }
       for (const p of order) if (p.want === 3 && p.row >= 0 && (p.seen || rows.length < 4)) p.leave();
       for (const p of order) if (p.want < 3 && p.row < 0 && p.info && rows.length) p.enter(rows.pop());
 
-      // what to build next: people without any shape first, then the closest whose shape is too plain
-      if (busy < 2) { let next = null, l = -1, pose = '', later = null; for (const p of order) { const s = p.shape; if (s.asking >= 0 || s.failed > clock) continue; if (!p.mesh) { next = s; l = 3; break; } if (!next && p.want < 3 && p.lacks(p.want)) { next = s; pose = p.pose; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later.shape; pose = later.pose; l = 3; } if (next) void fetchShape(next, l, pose);
+      // what to build next: people without any shape first, except that nobody within a few metres waits for those behind them; then the closest whose shape is too plain
+      if (busy < 2) { let next = null, l = -1, pose = '', later = null, close = false; for (const p of order) { const s = p.shape; if (s.asking >= 0 || s.failed > clock) continue; if (!p.mesh) { if (!close) { next = s; l = 3; pose = ''; } break; } if (!next && p.want < 3 && p.lacks(p.want) && s.full !== B.room()) { next = s; close = p.want < 2; pose = p.pose; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later.shape; pose = later.pose; l = 3; } if (next) void fetchShape(next, l, pose);
         else if (!busy && waiting.length) { const i = waiting.findIndex(s => s.failed <= clock); if (i >= 0) { const s = waiting.splice(i, 1)[0]; void fetchShape(s, 3).then(() => { if (!s.mesh && !s.dead) waiting.push(s); }); } } }
 
       // moving and placing

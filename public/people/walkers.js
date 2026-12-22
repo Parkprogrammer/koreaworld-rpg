@@ -29,7 +29,8 @@ export function castLooks(archs, share = 1, when = 'm') {
       const uuid = `walker-${id}-${k}`, age = Math.round(from + (to - from) * (k + .5) / n), raw = structuredClone(citizenAvatar({ uuid, age }, id)); raw.colors.top = PLAIN; raw.colors.bottom = PLAIN;
       let look = lookFrom(raw, { id: uuid, age, season: when, job: id.split('-')[1] }), low = look.wear.find(w => w.name !== 'leggings'); // legs come first
       if (k % 5 < 3 && low.name === 'chinos' && !/worker|office/.test(id)) { raw.colors.bottom = '#46597a'; look = lookFrom(raw, { id: uuid, age, season: when, job: id.split('-')[1] }); low = look.wear.find(w => w.name !== 'leggings'); }
-      look.shoes.tint = BASE.map(x => x / .785); look.dye = { top: look.wear.at(-1).name, bottom: low.name, shoes: look.shoes.name };
+      look.shoes.tint = BASE.map(x => x / .785); const top = look.wear.findLast(w => !/^(work-vest|vest-tactical|apron)/.test(w.name)); if (/^coat/.test(top.name) && top.pattern === 'check' && k % 3) delete top.pattern; // lent to many: the same checks would be seen too often
+      look.dye = { top: top.name, bottom: low.name, shoes: look.shoes.name };
       out.push({ arch: id, k, look, female: look.sex === 'f', age, denim: low.name === 'jeans', blue: raw.colors.bottom !== PLAIN, leather: /derby|boots|pumps|flats/.test(look.shoes.name) });
     }
   }

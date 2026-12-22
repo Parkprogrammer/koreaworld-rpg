@@ -4,7 +4,7 @@
 import { BALLS, REACH, SHADE } from './ground.js';
 import { createMaterials, lamps } from './materials.js';
 import { BRIGHT, SLOTS } from './parts-layout.js';
-import { propMaterial } from './props.js';
+import { PATTERN_ANY, propMaterial } from './props.js';
 
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
@@ -41,7 +41,7 @@ export class Store {
     const m = this.mesh = new THREE.Mesh(g, material), side = Math.ceil(Math.sqrt(draws));
     Object.assign(m, { isBatchedMesh: true, frustumCulled: false, receiveShadow: true, raycast() {}, _multiDrawCounts: new Int32Array(draws), _multiDrawStarts: new Int32Array(draws), _multiDrawCount: 0, _colorsTexture: null,
       _matricesTexture: dataTexture(THREE, new Float32Array(16), 1, 1), _indirectTexture: dataTexture(THREE, new Uint32Array(side * side), side, side, { type: UINT, format: RED_INTEGER }) });
-    this.draws = draws; this.names = Object.keys(format); this.format = format;
+    this.freed = 0; this.draws = draws; this.names = Object.keys(format); this.format = format;
   }
   static grab(list, n) { for (let k = 0; k < list.length; k++) { const f = list[k]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) list.splice(k, 1); return at; } return -1; }
   static give(list, at, n) { let k = 0; while (k < list.length && list[k][0] < at) k++; list.splice(k, 0, [at, n]); if (list[k + 1] && at + n === list[k + 1][0]) { list[k][1] += list[k + 1][1]; list.splice(k + 1, 1); } if (k && list[k - 1][0] + list[k - 1][1] === at) { list[k - 1][1] += list[k][1]; list.splice(k, 1); } }
@@ -52,7 +52,7 @@ export class Store {
     const x = this.geometry.index; for (let k = 0; k < ni; k++) x.array[i + k] = a.index[k] + v; x.addUpdateRange(i, ni); x.needsUpdate = true;
     return a.solid < ni ? { v, nv, i, ni, solid: a.solid, soft: { i: i + a.solid, ni: ni - a.solid } } : { v, nv, i, ni }; // hair up close: solid strips first, then what the blended pass draws
   }
-  drop(r) { Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
+  drop(r) { this.freed++; Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
   // list: [range, number, range, number, ...]; the number reaches the shader as `who`
   // many: [range, first number, how many, ...], people of one shape with numbers in a row
   show(list, n = list.length, many = null) {
@@ -122,7 +122,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
         for (const a of list) { head += `uniform sampler2DArray ${a.name};\n`; sh.uniforms[a.name] = a.texture; }
         const read = a => `texture(${a.name}, vec3(p, ${a.at}))`; head += `vec4 of_${key}(vec2 p) { return ${list.length > 1 ? `${list[0].at} >= 0. ? ${read(list[0])} : ${read(list[1])}` : read(list[0])}; }\n`;
         if (key === 'map') fs = fs.replace('#include <map_fragment>', 'diffuseColor *= of_map(vMapUv);');
-        if (key === 'normalMap') fs = swap(fs, '#include <normal_fragment_maps>', '{ vec3 mapN = of_normalMap(vNormalMapUv).xyz * 2. - 1.; mapN.xy *= normalScale; normal = normalize(tbn * mapN); }');
+        if (key === 'normalMap') fs = swap(fs, '#include <normal_fragment_maps>', '{ vec3 mapN; mapN.xy = of_normalMap(vNormalMapUv).xy * 2. - 1.; mapN.z = sqrt(clamp(1. - dot(mapN.xy, mapN.xy), 0., 1.)); mapN.xy *= normalScale; normal = normalize(tbn * mapN); }');
         fs = fs.replace(new RegExp(`texture2D\\(\\s*${key}\\s*,`, 'g'), `of_${key}(`);
       }
       if (own.roughness) fs = fs.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;');
@@ -131,19 +131,26 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     return material;
   }
 
+  // stripes and the like (props.js): `pat` is where a point lies in them, up to 2 m either way, the alpha of its colour says sleeve
+  function patterned(m) {
+    const build = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => {
+      build(sh, r); sh.vertexShader = 'attribute vec4 pat; varying vec4 vPat; varying float vPatOn;\n' + swap(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvPat = pat * 2.; vPatOn = color.a - .5;');
+      sh.fragmentShader = 'uniform float uPattern, uCuff; varying vec4 vPat; varying float vPatOn;\n' + swap(sh.fragmentShader, '#include <normal_fragment_begin>', PATTERN_ANY);
+    }; return m;
+  }
   const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), close = art.plain('close'), pores = art.plain('weave-pores', { repeat: true });
   const u3 = [1, 1, 1], M = {
     skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, close, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
     teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
     lash: near('lash', Object.assign(mats.lash({ map: line, colour: u3, face: faceWithMoves }), { vertexColors: true }), {}), // the colour is for beards
-    cloth: near('cloth', mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 }), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness']),
+    cloth: near('cloth', patterned(mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 })), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness', 'uPattern', 'uCuff']),
     hair: near('hair', mats.hair({ map: strand, colour: u3 }), {}), soft: near('soft', mats.hair({ map: strand, colour: u3, soft: true }), {}),
   };
   { // hats, glasses, bags: no pictures and no settings, all of it in the points; the cut edge of a cloth travels in the colour's alpha
     const m = propMaterial(THREE), build = m.onBeforeCompile; m.onBeforeCompile = sh => { build(sh); sh.vertexShader = swap(swap(sh.vertexShader, 'attribute float edge;', ''), 'vEdge = edge;', 'vEdge = color.a * 2. - 1.;'); }; M.prop = near('prop', m, {});
   }
-  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
+  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'cloth' ? { pat: [Int16Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
   for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair', 'prop']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
   stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, stores.hair.geometry);
 
@@ -189,6 +196,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
   function set(row, slot, values, layout) {
     const d = settings.image.data, o = (row * SLOTS + slot) * 32; for (const k in layout) { const x = values[k], { at, size } = layout[k]; if (x === undefined) continue; if (size === 1) d[o + at] = x; else for (let i = 0; i < size; i++) d[o + at + i] = x[i]; } settings.needsUpdate = true;
   }
-  return { group, stores, square, setRigs, lists, joints, settings, place, look, bake, clock, layouts, set, materials: M,
+  const room = () => { let n = 0; for (const k in stores) n += stores[k].freed; return n; }; // changes when a shape has left: worth trying again for whoever found the stores full
+  return { group, stores, room, square, setRigs, lists, joints, settings, place, look, bake, clock, layouts, set, materials: M,
     dispose() { for (const k in stores) stores[k].dispose(); for (const m of [...Object.values(M), farMat, groundMat, dark, joints, settings, place, blank]) m.dispose(); group.removeFromParent(); } };
 }

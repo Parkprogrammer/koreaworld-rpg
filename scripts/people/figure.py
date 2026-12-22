@@ -155,14 +155,22 @@ class Figure:
         ear = -.085; far = z[b][y[b] > .0].min(); o[:, 2] = np.minimum(z - ear, 0) * ((-back - ear) / (far - ear) - 1) * head
         return o
 
+    def slim(self, v, cheek, jaw, chin=0.):
+        """Bring the sides of the face in and leave eyes, nose and mouth as they are. Metres on each side: at the cheekbones and at the jaw; chin: how much lower it ends."""
+        S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); e = self.eyes[0]; x, y, z = v[:, 0], v[:, 1] - e[1], v[:, 2] - e[2]; o = np.zeros(v.shape)
+        far = S(.022, .062, abs(x)); at = np.interp(y, [-.125, -.095, -.070, -.030, .010, .045], [0, .75, 1, 0, 0, 0]) * jaw + np.interp(y, [-.075, -.030, .0, .045], [0, 1, .75, 0]) * cheek
+        o[:, 0] = -np.sign(x) * far * at * S(-.13, -.08, z); o[:, 1] = -chin * S(-.055, -.095, y) * S(-.07, -.02, z) * S(-.145, -.115, y)
+        return o
+
     def feature(self, targets, moving=False):
         """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""
         raw = self.raw.copy()
-        targets = dict(targets); vault = targets.pop('vault', None)
+        targets = dict(targets); vault, slim = targets.pop('vault', None), targets.pop('slim', None)
         for name, k in both(targets).items():
             if '|' in name: n, lo, hi = name.split('|'); self.base.add(raw, f"{n}-{hi if k > 0 else lo}", abs(k))
             else: self.base.add(raw, name, k)
         d = self.points(raw, self.y0) - self.v
+        if slim: d += self.slim(self.v + d, **slim)
         if vault: d += self.vault(self.v + d, **vault)
         if moving: m = self.proxies[-1][1]; d[-len(m.vi):] = (m.move(raw, self.raw) - m.fit(self.raw)) * .1
         return d

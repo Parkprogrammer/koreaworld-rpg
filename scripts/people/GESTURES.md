@@ -37,6 +37,7 @@ An umbrella that changes hands or covers two people is still today's model, with
 | Idle, walk, run, all walk styles, sitting | recorded clips chosen by `public/npc/motion-pick.js` |
 | Idle cues: phone, shade, sleeve, breathe, watch, scratch, stretch, look, neck, rub, warm, yawn, cough, hips, bounce, shrug | gestures of the same names |
 | Interact | `reach`, `press`, `open_door`, `knock`, `pick_up`, `give`, `take`, `touch` |
+| Together mode emotes 1 to 8 | `wave`, `thumb_up`, `laugh`, `big_heart`, `cheer`, `surprise`, `bow`, `dance` (`EMOTE_GESTURES` in `public/online/univ-online.js`) |
 | Wave, small wave, greeting | `wave`, `wave_small`, `beckon`, `nod`, `bow`, `bow_deep`, `polite` |
 | Talking, listening, laughing | `talk_hand`, `talk_both`, `listen`, `laugh`, `think`, `shake_head` |
 | Audience and photo poses | `clap`, `cheer`, `v_sign`, `selfie`, `photo`, `smile_hair`, `point` |
@@ -80,4 +81,4 @@ An umbrella that changes hands or covers two people is still today's model, with
 - Clapping, laughing and swimming are computed, not recorded.
 - In a thick coat the lower arm can sink a little into the chest in `think`.
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
-- In the shared crowd clear lenses of glasses are left out (only the frame is drawn), and jacket patterns need the person of `people.make()`.
+- In the shared crowd clear lenses of glasses are left out (only the frame is drawn).
