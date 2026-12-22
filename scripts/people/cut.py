@@ -193,4 +193,6 @@ COLLARS = {}
 GARMENTS = dict(puffer=puffer, sweater=sweater, trousers=trousers)
 import tops  # noqa: E402  upper body clothes add themselves to the lists above
 import bottoms          # noqa: E402  more lower body cuts
+import hanbok           # noqa: E402,F401
+import tops_more        # noqa: E402,F401  work, school and summer clothes
 GARMENTS |= dict(trousers=bottoms.trousers, skirt=bottoms.skirt, dress=bottoms.dress)

@@ -24,9 +24,9 @@ Glasses, hats, beards, bags, umbrellas and other things people wear or hold are 
 
 안경, 모자, 수염, 가방, 우산처럼 인물이 쓰거나 드는 물건은 모델 파일이나 상표 없이 `public/people/props.js`에서 직접 만듭니다.
 
-Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan and Sven), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`.
+Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan, Sandy, Penelope, Sven, Simon and Jaeger), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`. The hanbok (jeogori, chima, baji, durumagi), the bibs, straps, aprons, badges and all shoes are KO-OP's own cuts and models, with estimated measurements and no real emblem or brand.
 
-새 옷은 FreeSewing(MIT)의 Titan, Sven 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다.
+새 옷은 FreeSewing(MIT)의 Titan, Sandy, Penelope, Sven, Simon, Jaeger 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다. 한복(저고리, 치마, 바지, 두루마기)과 멜빵, 앞치마, 배지, 신발은 직접 재단하고 만든 것으로, 치수는 추정이며 실제 휘장이나 상표를 쓰지 않습니다.
 
 | Garment / 옷 | Author / 제작자 |
 | --- | --- |
