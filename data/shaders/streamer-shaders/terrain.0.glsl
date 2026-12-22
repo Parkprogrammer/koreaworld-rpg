@@ -20,7 +20,7 @@ uniform vec4 uHo[32];
 #define S smoothstep
 uniform float uTime;
 uniform float uNight,uWet,uSnow;uniform vec3 uSkyTint;
-#define WSN (mix(vec3(.93),uSkyTint,.22)*mix(1.,.42,uNight))
+#define WSN (mix(vec3(.90,.935,.98),uSkyTint,.22)*mix(1.,.42,uNight))
 float trH(vec2 p){\
 p=fract(mod(p,1024.)*vec2(127.1,311.7));\
 p+=dot(p,p+34.23);\
@@ -137,10 +137,36 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     joint=max(ageLine(d.x,.006,f.x),ageLine(d.y,.006,f.y));
     float h=trH(mod(c,512.)+7.);
     tone=kind<1.5?.92+.16*h:(h<.13?.84:.95+.11*fract(h*7.));
+    // Some joints are packed with dirt and others washed out. One stone in thirty is new, one in forty has lost a corner.
+    float other=trH(mod(c,512.)+71.);
+    joint*=mix(.35,1.3,trN(p*.9+31.));
+    if(other<.033)tone*=1.17;
+    else if(other<.058)joint=max(joint,.75*(1.-S(.045,.05+max(f.x,f.y),length(d)+.05*(trN(p*31.)-.5)))*step(l.x,.5*size.x)*step(.5*size.y,l.y));
   }
   return vec2(mix(tone,.99,far),joint);
 }
 /* /road age */
+/* wood */
+#define KR_CANOPY
+// The paved squares share this text without the season of the ground.
+#ifndef KR_SEASON
+uniform vec3 uSgT;uniform float uSgA;
+#endif
+// Nearest crown of a 7.5 m cell: offset from its stem in crown radii, height of the dome, and two random numbers.
+vec3 crowns(vec2 p,out vec2 pick){
+  vec2 c=floor(p),f=p-c,at=vec2(0.);
+  float best=9.;
+  pick=vec2(.5);
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+    vec2 g=vec2(float(i),float(j)),n=mod(c+g,1024.)+.5;
+    float a=trH(n),b=trH(n+vec2(37.,11.)),r=.62+.3*trH(n+71.);
+    vec2 d=(f-g-.12-.76*vec2(a,b))/r;
+    float q=dot(d,d);
+    if(q<best){best=q;at=d;pick=vec2(fract(a*7.3+b),fract(b*5.7+a*3.1));}
+  }
+  return vec3(at/max(1.,sqrt(best)),sqrt(max(0.,1.-best)));
+}
+/* /wood */
 /* surface scans */
 uniform sampler2D tScanTint,tScanRelief;
 uniform float uScans;

@@ -63,6 +63,9 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 26. `still.js` writes the values of an object only when something it uses has changed. A new value that differs from object to object needs `onObjectUpdate` with `followsObject` if Three already compares its source, or it keeps the slow path. `__koopRenderer.picture.still.reasons` lists shaders on the slow path, and `still.off = true` writes everything, to tell whether a wrong picture comes from here.
 27. Three sends every attribute marked `DynamicDrawUsage` to the GPU in each pass, changed or not. `memory.js` goes by the version, like `WebGLRenderer`. Set `needsUpdate` after changing an array.
 28. Raw GL calls do nothing here and give no error. The street name signs stayed black because of one. `cells.js` changes parts of a picture on both backends.
+29. A new `scene.environment` picture changes the key of every lit shader, and Three builds about 110 of them again. `environment.js` keeps one picture node per scene and only changes what it holds.
+30. A new street needs many shaders at once. `build-pace.js` gives them 6 ms per frame. What is not built yet waits a few frames instead of stopping the picture.
+31. Three places an instance that has its own shape (`morphTexture`) itself, after the patch has run. A patch may still read `instanceMatrix`, so the runner hands it out there too.
 
 ### Devices that cannot run it
 
