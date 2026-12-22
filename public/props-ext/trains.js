@@ -15,7 +15,7 @@ import { KTX_CORRIDORS, RAIL_STATIONS } from './rail-corridors.js';
 import { createCrossings } from './level-crossings.js';
 import { lifeWeekday, lunarLate } from '../lib/kr-holidays.js';
 import { carData, carMaterial } from './train-models.js';
-import { toGeometry } from './rail-kit.js';
+import { toGeometry, fineGraphics } from './rail-kit.js';
 
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, cos, atan2, floor, min, max, round, PI } = Math;
@@ -148,9 +148,9 @@ function wagonTank(G) {
   for (const z of [-3, 0, 3]) box(G, 0, 3.85, z, .7, .2, .7, [.45, .46, .46], p);
   bogies(G, 4.6, p);
 }
-// 6 광역전철 전동차(19.5 m, 스테인리스): 한쪽 4개 출입문(1.3 m), 문 사이 창, 파란 띠(일반 색, 특정 운영사 도장 아님), 양 끝 운전창(앞뒤 같은 차를 뒤집어 씀)
+// 6 광역전철 전동차(19.5 m, 스테인리스): 한쪽 4개 출입문(1.3 m), 문 사이 창, 노선색 띠(지상 광역전철은 동해선뿐, 노선 안내색 #0054a6), 양 끝 운전창(앞뒤 같은 차를 뒤집어 씀)
 function emu(G) {
-  const p = 6, L = 19.5, W = 3.12, h = 3.8, y0 = 1.0, yr = 3.35, body = [.66, .67, .685], blue = [.03, .16, .46], w0 = 1.95, w1 = 2.75;
+  const p = 6, L = 19.5, W = 3.12, h = 3.8, y0 = 1.0, yr = 3.35, body = [.66, .67, .685], blue = [0, .089, .371], w0 = 1.95, w1 = 2.75;
   const P = profile(W / 2, y0, yr, h, [1.3, 1.45, w0, w1, 3.0]), doors = Array.from({ length: 4 }, (_, i) => -L / 2 + 2.3 + i * (L - 4.6) / 3);
   loft(G, p, [-L / 2, -L / 2 + .9, L / 2 - .9, L / 2], () => P, (x, y, z) => {
     if (y > yr) return [GR, 0];
@@ -171,8 +171,9 @@ function emu(G) {
 }
 const CARS = [ktxPower, (G) => coach(G, 1, 18.7, 2.9, 3.5, WH, NAVY, NAVY), loco, (G) => coach(G, 3, 23.5, 3.18, 3.95, [.7, .67, .57], [.27, .25, .21], [.32, .035, .03]), wagonBox, wagonTank, emu];
 // 정밀 모델 이름: 열차 종류, 차종, 열차 안 자리로 고른다(맨 앞과 맨 뒤 KTX 객차는 제 대차를 가짐)
-// NEAR_M부터 LITE_M까지는 같은 설계에서 작은 부품만 뺀 모델(이름 뒤 ':lite'), 그 밖은 차 높이가 화면에서 몇 픽셀뿐이라 가장 가벼운 한 덩어리
-export const NEAR_M = 160, NEAR_LOW_M = 70, LITE_M = 900, LITE_LOW_M = 400;
+// NEAR_M부터 LITE_M까지는 같은 설계에서 큰 덩어리, 창, 띠만 남긴 모델(이름 뒤 ':lite', 삼각형 약 1/5), 그 밖은 차 높이가 화면에서 몇 픽셀뿐이라 가장 가벼운 한 덩어리
+// FINE_M 안의 차는 화질이 보통 이상이면 디테일한 버전으로 그린다(한 편성에서 서너 량)
+export const FINE_M = 45, NEAR_M = 160, NEAR_LOW_M = 70, LITE_M = 900, LITE_LOW_M = 400;
 const nearName = (part, i, n, flip) => part === 0 ? (flip ? 'ktxTail' : 'ktxHead') : part === 1 ? (i === 1 ? 'ktxFirst' : i === n - 2 ? 'ktxLast' : 'ktxCoach') : part === 2 ? 'loco' : part === 3 ? (i === n - 1 ? 'mugunghwaTail' : 'mugunghwa') : part === 4 ? 'container' : part === 5 ? 'tank' : flip ? 'emuTail' : i ? 'emuMid' : 'emuHead';
 const LEN = [22, 18.7, 19.5, 23.5, 14, 14, 19.5], GAP = .8;
 const SPEC = { ktx: { v: 42, cars: [0, 1, 1, 1, 1, 1, 1, -1] }, mugunghwa: { v: 28, cars: [2, 3, 3, 3, 3, 3] }, freight: { v: 19, cars: [2, 4, 4, 5, 4, 4, 5, 5, 4, 4, 5] },
@@ -349,7 +350,7 @@ export function createTrains({ THREE, scene }) {
   const ready = (name, d) => { if (dead) return null; const m = new THREE.InstancedMesh(toGeometry(THREE, d), nearMat, CAP); m.name = 'regional-trains-' + name; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = iba(THREE, new Float32Array(CAP * 3).fill(1), 3); mesh.add(m); near.set(name, m); return m; };
   const fine = name => {
     if (near.has(name)) return near.get(name); near.set(name, null);
-    if (typeof Worker !== 'function') { const [car, lite] = name.split(':'); return ready(name, carData(car, !!lite)); }
+    if (typeof Worker !== 'function') { const [car, level] = name.split(':'); return ready(name, carData(car, level)); }
     if (!maker) try { maker = new Worker(new URL('./train-worker.js', import.meta.url), { type: 'module' }); maker.onmessage = e => ready(e.data.name, e.data.d); maker.onerror = () => { maker.terminate(); maker = { postMessage() {}, terminate() {} }; }; } catch { maker = { postMessage() {}, terminate() {} }; }
     maker.postMessage(name); return null;
   };
@@ -403,7 +404,7 @@ export function createTrains({ THREE, scene }) {
       if (trains.length < 3 && now >= nextT && runs.length) { const dn = dayNow(), R = runs.reduce((t, r) => t + (r.L >= 600 ? rateNow(r, dn) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
     }
     uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
-    let n = 0; const low = globalThis.__game?.mobile?.lowSpecActive, reach = (low ? NEAR_LOW_M : NEAR_M) ** 2, reach2 = (low ? LITE_LOW_M : LITE_M) ** 2;
+    let n = 0; const detail = fineGraphics() ? FINE_M ** 2 : 0, low = globalThis.__game?.mobile?.lowSpecActive, reach = (low ? NEAR_LOW_M : NEAR_M) ** 2, reach2 = (low ? LITE_LOW_M : LITE_M) ** 2;
     for (const m of near.values()) if (m) m.count = 0;
     for (const t of trains) {
       if (t.dwell > 0) { t.v = max(0, t.v - DECEL * dt); t.dwell -= dt; if (t.dwell <= 0) { t.dwell = 0; t.pi++; } }
@@ -426,7 +427,7 @@ export function createTrains({ THREE, scene }) {
         const f = at(t.r, sf), b = at(t.r, sb), cp = at(t.r, t.dir > 0 ? uc : t.r.L - uc), dx = f[0] - b[0], dy = f[1] - b[1], dz = f[2] - b[2], h = hypot(dx, dz) || 1;
         EU.set(-atan2(dy, h), atan2(dx, dz) + (c.flip ? PI : 0), 0);
         mesh.setMatrixAt(n, M.compose(V.set(cp[0], cp[1], cp[2]), Q.setFromEuler(EU), ONE));
-        const cl = c.col || [1, 1, 1], d2 = (cp[0] - px) ** 2 + (cp[2] - pz) ** 2, q = (d2 < reach ? fine(c.near) : null) || (d2 < reach2 ? fine(c.near + ':lite') : null);
+        const cl = c.col || [1, 1, 1], d2 = (cp[0] - px) ** 2 + (cp[2] - pz) ** 2, q = (d2 < detail ? fine(c.near + ':fine') : null) || (d2 < reach ? fine(c.near) : null) || (d2 < reach2 ? fine(c.near + ':lite') : null);
         // 정밀 모델로 그리는 차는 먼 모델에서 접는다(종류 -1). 자리는 mesh에도 그대로 둔다
         if (q) { q.setMatrixAt(q.count, M); q.instanceColor.array.set(cl, q.count * 3); q.count++; }
         kindA.array[n] = q ? -1 : c.part; mesh.instanceColor.array.set(cl, n * 3); n++;

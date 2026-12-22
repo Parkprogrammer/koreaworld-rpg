@@ -20,9 +20,13 @@ for (const name of Object.keys(MODELS)) {
   assert.ok(w < 1.85, `${name} half width ${w.toFixed(2)} m`);
   assert.ok(lo > -.06, `${name} below the rail top: ${lo.toFixed(2)} m`);
   assert.ok(hi < 6.6, `${name} height ${hi.toFixed(2)} m`);
-  // 먼 거리용 모델은 삼각형이 절반도 안 되지만 길이, 폭, 지붕 높이가 이어진다
-  const f = carData(name, true), box = e => { const b = [0, 1, 2].map(() => [9e9, -9e9]); for (let i = 0; i < e.position.length; i++) { const q = b[i % 3], v = e.position[i]; q[0] = Math.min(q[0], v); q[1] = Math.max(q[1], v); } return b; };
-  sound(name + ' lite', f); assert.ok(f.index.length < d.index.length * .45, `${name} lite ${f.index.length / 3} of ${d.index.length / 3} triangles`);
+  // 먼 거리용 모델은 삼각형이 4분의 1도 안 되지만 길이, 폭, 지붕 높이가 이어진다
+  const f = carData(name, 'lite'), box = e => { const b = [0, 1, 2].map(() => [9e9, -9e9]); for (let i = 0; i < e.position.length; i++) { const q = b[i % 3], v = e.position[i]; q[0] = Math.min(q[0], v); q[1] = Math.max(q[1], v); } return b; };
+  // 디테일한 버전, 일반 버전, 멀리 있는 버전: 크기는 같고 삼각형만 다르다
+  const x = carData(name, 'fine'); sound(name + ' fine', x); assert.ok(x.index.length > d.index.length * 1.5 && x.index.length / 3 < 4e4, `${name} fine ${x.index.length / 3}`);
+  { const A = box(x), B = box(d); for (const j of [0, 1, 2]) for (const e of [0, 1]) assert.ok(Math.abs(A[j][e] - B[j][e]) < .08, `${name} fine size ${j}`); }
+  assert.ok(d.index.length / 3 < 2e4 && f.index.length / 3 < 3e3, `${name} budget ${d.index.length / 3} / ${f.index.length / 3}`);
+  sound(name + ' lite', f); assert.ok(f.index.length < d.index.length * .25, `${name} lite ${f.index.length / 3} of ${d.index.length / 3} triangles`);
   const A = box(d), B = box(f); for (const j of [0, 2]) for (const e of [0, 1]) assert.ok(Math.abs(A[j][e] - B[j][e]) < .25, `${name} lite size ${j} ${A[j][e].toFixed(2)} ${B[j][e].toFixed(2)}`);
 }
 const metal = new THREE.MeshStandardMaterial(), glass = metal.clone(), lamps = metal.clone();

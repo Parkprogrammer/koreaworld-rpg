@@ -17,7 +17,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   const lineColour=parseInt(line.color.slice(1),16);
   const express=line.brand && line.brand!=='mugunghwa';
   const upholstery=line.brand==='srt'?0x6d4571:express?0x285386:0x84424e;
-  const band=line.brand==='srt'?0x622353:line.id==='1'?0xb72c3b:lineColour, keyline=line.id==='1'?0x209f98:0xb2bcc2;
+  const band=line.brand==='srt'?0x622353:lineColour, keyline=0xb2bcc2;
   const metal=finishes.coat(new T.MeshStandardMaterial({
     vertexColors:true,side:T.DoubleSide,roughness:.46
   }),0);

@@ -41,7 +41,7 @@ export function stageTransport(save) {
   // The same cars close up. The live page swaps these in near the player.
   const near=carMaterial(T,{value:0,gain:1.8});
   for (const name of Object.keys(MODELS)) {
-    const geometry=carGeometry(T,name);
+    const geometry=carGeometry(T,name,'fine');
     try { add('rail-near-'+name,geometry,0,near,'public/props-ext/train-models.js'); }
     finally { geometry.dispose(); }
   }

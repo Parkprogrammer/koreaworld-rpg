@@ -5,6 +5,8 @@ import { writeFileSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { unpackCars } from '../../public/app-ext/north-world.js';
 import { detailPlanes, packModels, PI, sin, cos } from './model-kit.mjs';
+// --detail writes the finer near model for medium graphics and above.
+const fine=process.argv.includes('--detail');
 
 const cream=0xf2eadd, black=0x212933;
 const green=0x518567, silver=0xbec4c0, dark=0x36424b, sides=[-1,1];
@@ -13,12 +15,12 @@ function wheel(m,x,side){
   const z=side*.81;
   // The dark tread still has depth. A circular hub, tyre, wheel bolts
   // and axle cap share the same small patch of the body texture.
-  const n=m.near?24:8;
+  const n=m.near?(fine?24:16):8;
   m.beam([x,.34,z],[x,.34,z-side*.19],.68,black,n);
   if(m.near){
     m.beam([x,.34,z-side*.15],[x,.34,z-side*.2],.74,dark,n);
-    if(side>0)m.beam([x,.34,-.62],[x,.34,.62],.14,dark,10);
-    m.beam([x,.34,z],[x,.34,z+side*.06],.2,0x6b7376,12);
+    if(side>0)m.beam([x,.34,-.62],[x,.34,.62],.14,dark,fine?10:6);
+    m.beam([x,.34,z],[x,.34,z+side*.06],.2,0x6b7376,fine?12:8);
   }
   const step=2*PI/n,r=.34/cos(step/2);
   const pt=t=>[x+cos(t)*r,.34+sin(t)*r,z];
@@ -41,9 +43,9 @@ function pickup(m,x,h,down=false){
       m.beam(a,k,.06,black);
       m.beam(k,[x,top-.08,z],.05,dark);
       if(m.near){
-        for(let k=0;k<3;k++)m.disc(x+e*.4,z,k%2?.05:.085,h+.08+k*.05,h+.13+k*.05,0x85513d,10);
-        m.beam([x+e*.4,h+.18,-.41],[x+e*.4,h+.18,.41],.05,dark,8);
-        m.beam([k[0],joint,-.41],[k[0],joint,.41],.05,black,8);
+        for(let k=0;k<3;k++)m.disc(x+e*.4,z,k%2?.05:.085,h+.08+k*.05,h+.13+k*.05,0x85513d,fine?10:6);
+        m.beam([x+e*.4,h+.18,-.41],[x+e*.4,h+.18,.41],.05,dark,fine?8:5);
+        m.beam([k[0],joint,-.41],[k[0],joint,.41],.05,black,fine?8:5);
         m.beam(k,[k[0],joint,0],.033,0x565f64);
         m.beam(k,[x+.04*e,top-.09,0],.028,black);
       }
@@ -54,8 +56,8 @@ function pickup(m,x,h,down=false){
   if(!m.near)return;
   // Base rails, raising springs and the pair of contact strips.
   for(const s of sides){
-    m.beam([x-.86,h+.13,s*.5],[x+.86,h+.13,s*.5],.07,0x565f64,8);
-    m.beam([x-.34,h+.2,s*.16],[x+.34,h+.2,s*.16],.09,0x6b7376,10);
+    m.beam([x-.86,h+.13,s*.5],[x+.86,h+.13,s*.5],.07,0x565f64,fine?8:5);
+    m.beam([x-.34,h+.2,s*.16],[x+.34,h+.2,s*.16],.09,0x6b7376,fine?10:6);
     m.box(x+s*.055,0,.05,1.36,top+.02,top+.045,black);
   }
 }
@@ -65,8 +67,8 @@ function pickup(m,x,h,down=false){
 function eaves(m,a,b,w,h,col){
   if(!m.near)return;
   for(const s of sides){
-    m.beam([a,h-.03,s*(w-.03)],[b,h-.03,s*(w-.03)],.17,col,12);
-    m.beam([a,h-.12,s*(w+.03)],[b,h-.12,s*(w+.03)],.045,0x9fa7a3,6);
+    m.beam([a,h-.03,s*(w-.03)],[b,h-.03,s*(w-.03)],.17,col,fine?12:8);
+    m.beam([a,h-.12,s*(w+.03)],[b,h-.12,s*(w+.03)],.045,0x9fa7a3,fine?6:4);
   }
 }
 function pane(m,s,x,u,y,t,z,col=black){
@@ -79,14 +81,14 @@ function pane(m,s,x,u,y,t,z,col=black){
 function truckTrim(m,x,wheelbase){
   if(!m.near)return;
   for(const s of sides){
-    m.beam([x-wheelbase-.3,.46,s*.97],[x+wheelbase+.3,.46,s*.97],.15,dark,8);
+    m.beam([x-wheelbase-.3,.46,s*.97],[x+wheelbase+.3,.46,s*.97],.15,dark,fine?8:5);
     m.box(x,s*.97,.72,.07,.1,.2,0x4b5458);
     for(const e of sides){
       const u=x+e*wheelbase;
-      m.beam([u,.34,s*.9],[u,.34,s*1.05],.24,0x565f64,14);
-      m.beam([u,.34,s*1.05],[u,.34,s*1.08],.13,silver,10);
-      m.beam([x+e*.44,.2,s*.99],[x+e*.44,.4,s*.99],.05,black,6);
-      for(let k=0;k<4;k++)m.disc(u-e*.26,s*.99,k%2?.045:.075,.42+.05*k,.47+.05*k,k%2?dark:0x6b7376,10);
+      m.beam([u,.34,s*.9],[u,.34,s*1.05],.24,0x565f64,fine?14:8);
+      m.beam([u,.34,s*1.05],[u,.34,s*1.08],.13,silver,fine?10:6);
+      m.beam([x+e*.44,.2,s*.99],[x+e*.44,.4,s*.99],.05,black,fine?6:4);
+      for(let k=0;k<4;k++)m.disc(u-e*.26,s*.99,k%2?.045:.075,.42+.05*k,.47+.05*k,k%2?dark:0x6b7376,fine?10:6);
     }
   }
 }
@@ -96,10 +98,10 @@ function roofUnit(m,x,l,w,y,t,col){
   const n=Math.round(l/.22);
   for(const s of sides){
     for(let i=0;i<n;i++)m.box(x-l/2+(i+.5)*l/n,s*w*.5,l/n*.55,.05,y+.06,t-.07,0x5b666a);
-    m.beam([x-l/2,t,s*w*.5],[x+l/2,t,s*w*.5],.05,col,8);
-    m.beam([x+s*l/2,t,-w*.5],[x+s*l/2,t,w*.5],.05,col,8);
+    m.beam([x-l/2,t,s*w*.5],[x+l/2,t,s*w*.5],.05,col,fine?8:5);
+    m.beam([x+s*l/2,t,-w*.5],[x+s*l/2,t,w*.5],.05,col,fine?8:5);
     m.disc(x+s*l*.24,0,w*.25,t,t+.04,0x4b5458,18);
-    m.disc(x+s*l*.24,0,w*.08,t+.03,t+.07,silver,10);
+    m.disc(x+s*l*.24,0,w*.08,t+.03,t+.07,silver,fine?10:6);
     for(let k=0;k<4;k++){const a=k*PI/4,r=w*.24;m.beam([x+s*l*.24-r*cos(a),t+.05,-r*sin(a)],[x+s*l*.24+r*cos(a),t+.05,r*sin(a)],.03,0x778084,4);}
   }
 }
@@ -183,12 +185,12 @@ function cab(m,d,body,h){
   m.box(x,0,.14,2.16,.8,.93,silver);
   if(m.near){
     // Wrapped bumper, marker lamps, grille and the brow over the glass.
-    m.beam([x+.09*d,.865,-1.06],[x+.09*d,.865,1.06],.17,silver,12);
-    for(const s of sides)m.beam([x+.09*d,.865,1.06*s],[x-.75*d,.865,1.21*s],.15,silver,10);
-    m.beam(p(-1.06,h-.03),p(1.06,h-.03),.14,cream,12);
-    m.beam(p(-1.05,1.72,.03),p(1.05,1.72,.03),.06,black,8);
+    m.beam([x+.09*d,.865,-1.06],[x+.09*d,.865,1.06],.17,silver,fine?12:8);
+    for(const s of sides)m.beam([x+.09*d,.865,1.06*s],[x-.75*d,.865,1.21*s],.15,silver,fine?10:6);
+    m.beam(p(-1.06,h-.03),p(1.06,h-.03),.14,cream,fine?12:8);
+    m.beam(p(-1.05,1.72,.03),p(1.05,1.72,.03),.06,black,fine?8:5);
     for(let i=0;i<4;i++)m.beam(p(-.36,.97+i*.035,.03),p(.36,.97+i*.035,.03),.022,dark,4);
-    for(const s of sides)m.beam(p(s*.81,1.44,0),p(s*.81,1.44,.05),.1,0xf0a23a,12);
+    for(const s of sides)m.beam(p(s*.81,1.44,0),p(s*.81,1.44,.05),.1,0xf0a23a,fine?12:8);
   }
   m.box(x+.25*d,0,.66,.16,.6,.71,black);
   m.box(x+.58*d,0,.12,.27,.58,.79,dark);
@@ -300,9 +302,9 @@ function single(m,body){
   m.box(0,0,11.88,2.29,h,h+.12,0xd0cfc5);
   if(m.near){
     eaves(m,-c,c,1.21,h,cream);
-    for(const s of sides)m.beam([-c,h+.1,s*1.11],[c,h+.1,s*1.11],.1,0xd0cfc5,10);
+    for(const s of sides)m.beam([-c,h+.1,s*1.11],[c,h+.1,s*1.11],.1,0xd0cfc5,fine?10:6);
     for(const x of [-4.4,-2.6,-.8,1,2.8].filter(x=>x<2.2)){m.box(x,0,.62,.46,h+.1,h+.24,0xa7aca8);roofUnit(m,x,.62,.46,h+.1,h+.24,0xb4b9b4);}
-    for(const s of sides)m.beam([-c,1.7,s*1.225],[c,1.7,s*1.225],.05,silver,8);
+    for(const s of sides)m.beam([-c,1.7,s*1.225],[c,1.7,s*1.225],.05,silver,fine?8:5);
   }
   for(const s of sides){
     const side=(a,b,y,t,col,cell=0,z=1.24)=>{
@@ -357,12 +359,12 @@ function single(m,body){
     if(m.near){
       // Full-width rubbing strip and roof lamp follow the rounded end.
       for(let i=0;i<shape.length-1;i++){
-        m.beam(p(i,.79,1.02),p(i+1,.79,1.02),.12,dark,8);
-        m.beam(p(i,1.7,1.01),p(i+1,1.7,1.01),.05,silver,6);
-        m.beam(p(i,h-.02,1),p(i+1,h-.02,1),.12,cream,10);
-        m.beam(p(i,1.79,1.005),p(i+1,1.79,1.005),.045,black,6);
+        m.beam(p(i,.79,1.02),p(i+1,.79,1.02),.12,dark,fine?8:5);
+        m.beam(p(i,1.7,1.01),p(i+1,1.7,1.01),.05,silver,fine?6:4);
+        m.beam(p(i,h-.02,1),p(i+1,h-.02,1),.12,cream,fine?10:6);
+        m.beam(p(i,1.79,1.005),p(i+1,1.79,1.005),.045,black,fine?6:4);
       }
-      for(const s of sides)m.beam([d*6.9,1.44,s*.61],[d*6.96,1.44,s*.61],.1,0xf0a23a,12);
+      for(const s of sides)m.beam([d*6.9,1.44,s*.61],[d*6.96,1.44,s*.61],.1,0xf0a23a,fine?12:8);
     }
     m.box(d*6.89,0,.15,1.7,.71,.84,dark);
     m.box(d*6.92,0,.35,.24,.43,.61,black);
@@ -560,5 +562,5 @@ const check=inflateRawSync(cars);
 if(!source.equals(Buffer.from(unpackCars(check.buffer.slice(check.byteOffset,check.byteOffset+check.length)))))
   throw Error('Streetcar geometry did not round trip');
 // A different path keeps older clients using the previous inline format.
-writeFileSync(new URL('../../public/north/tram-cars.bin',import.meta.url),cars);
+writeFileSync(new URL(`../../public/north/tram-cars${fine?'-detail':''}.bin`,import.meta.url),cars);
 console.log('Tram model bytes',cars.length);

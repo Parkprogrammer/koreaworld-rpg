@@ -9,21 +9,25 @@ const IRON = mat(.055, .056, .06, .7, .3), FRAME = mat(.1, .105, .11, .6, .3), S
 const GLASS = mat(.02, .026, .031, .06, .25), PANE = mat(.05, .047, .042, .08, .15, 5), DOORPANE = mat(.045, .043, .04, .08, .15, 3.4), SEAT = mat(.028, .034, .05, .75, 0, 1.6), BLIND = mat(.33, .31, .27, .8, 0, .55);
 const LAMP = mat(1, .95, .8, .1, 0, 1), REDLAMP = mat(.75, .02, .015, .15, 0, 1.4), CHROME = mat(.62, .63, .65, .15, .95), AMBER = mat(.8, .33, .03, .3), BROWN = mat(.17, .055, .03, .5), COPPER = mat(.32, .14, .06, .45, .6), YELLOW = mat(.78, .5, .03, .42);
 
-// 바퀴 한 쌍: 답면, 플랜지, 오목한 판, 허브, 차축, 제동 디스크
-function axle(k, z, r, disc = true) {
+// 바퀴 한 쌍: 답면, 플랜지, 오목한 판, 허브, 차축
+function axle(k, z, r) {
+  if (k.lite) { k.sides(() => k.lathe([.68, r, z], [1, 0, 0], [[0, r], [.15, r], [.15, 0]], WORN)); return; }
   k.rod([-.8, r, z], [.8, r, z], .085, WORN, 12);
-  k.sides(() => k.lathe([.68, r, z], [1, 0, 0], [[0, .1], [0, r + .028], [.028, r + .03], [.04, r + .004], [.155, r - .012], [.16, r - .07], [.125, r - .085], [.105, r * .5], [.15, r * .36], [.2, r * .34], [.2, 0]], i => i < 4 ? SHAFT : i < 6 ? STEEL : i < 8 ? WORN : IRON, 28));
-  if (disc) k.sides(() => { k.lathe([.27, r, z], [1, 0, 0], [[0, .12], [0, .3], [.09, .3], [.09, .12]], SHAFT, 12); });
+  if (k.fine) {
+    k.sides(() => { k.lathe([.68, r, z], [1, 0, 0], [[0, .1], [0, r + .028], [.028, r + .03], [.04, r + .004], [.155, r - .012], [.16, r - .07], [.125, r - .085], [.105, r * .5], [.15, r * .36], [.2, r * .34], [.2, 0]], i => i < 4 ? SHAFT : i < 6 ? STEEL : i < 8 ? WORN : IRON, 28); k.lathe([.27, r, z], [1, 0, 0], [[0, .12], [0, .3], [.09, .3], [.09, .12]], SHAFT, 12); });
+    return;
+  }
+  k.sides(() => k.lathe([.68, r, z], [1, 0, 0], [[0, r + .029], [.04, r + .004], [.155, r - .012], [.12, r - .08], [.14, r * .36], [.2, 0]], i => i < 2 ? SHAFT : i < 3 ? STEEL : i < 4 ? WORN : IRON, 16));
 }
 const spring = (k, x, z, y0, y1, r, m, turns = 5) => { const p = [[0, 0]]; for (let i = 0; i <= turns * 2; i++) p.push([(y1 - y0) * i / (turns * 2), r * (i % 2 ? .72 : 1)]); p.push([y1 - y0, 0]); k.lathe([x, y0, z], [0, 1, 0], p, m, 12, 70); };
 // 객차 대차: 가운데가 낮은 용접 틀, 축상과 코일 스프링, 공기 스프링, 댐퍼, 디스크 제동
-function bogie(k, z, { r = .43, base = 2.5, x = 1.0, top = .98, m = FRAME, axles, motor = false, air = true, damper = true } = {}) {
+function bogie(k, z, { r = .43, base = 2.5, x = 1.0, top = .98, m = FRAME, axles, air = true, damper = true } = {}) {
   const A = axles || [-base / 2, base / 2], end = A.at(-1) + .42;
   k.at({ z }, () => {
-    for (const a of A) axle(k, a, r, !motor);
+    for (const a of A) axle(k, a, r);
     k.sides(() => {
       const st = [[-end, .56, .74], [-end + .3, .53, .78]]; for (let i = 0; i + 1 < A.length; i++) { const l = A[i], q = A[i + 1], d = (q - l) / 2; st.push([l + .28, .54, .8], [l + d * .55, .33, .6], [q - d * .55, .33, .6], [q - .28, .54, .8]); }
-      st.push([end - .3, .53, .78], [end, .56, .74]); k.plate(st, x - .08, x + .08, m);
+      st.push([end - .3, .53, .78], [end, .56, .74]); k.plate(k.lite ? st.filter((_, i) => i !== 1 && i !== st.length - 2) : st, x - .08, x + .08, m); if (k.lite) return;
       for (const a of A) {
         k.box(x + .02, r, a, .2, .27, .34, m, .04); k.lathe([x + .1, r, a], [1, 0, 0], [[0, .135], [.05, .135], [.075, .1], [.075, .05], [.1, .045], [.1, 0]], i => i < 2 ? IRON : STEEL, 18);
         for (const s of [-.23, .23]) spring(k, x + .01, a + s, r + .02, .56, .075, WORN, 3);
@@ -31,8 +35,8 @@ function bogie(k, z, { r = .43, base = 2.5, x = 1.0, top = .98, m = FRAME, axles
       }
       for (let i = 0; i + 1 < A.length; i++) { const c = (A[i] + A[i + 1]) / 2; if (air) k.lathe([x - .02, .58, c], [0, 1, 0], [[0, 0], [0, .24], [.07, .29], [.15, .3], [.24, .27], [.29, .22], [.29, 0]], i => i < 1 ? IRON : RUBBER, 18, 60); else for (const s of [-.17, .17]) spring(k, x, c + s, .36, .66, .11, WORN, 4); k.box(x + .1, .47, c, .07, .2, .5, IRON, .015); }
       if (damper) { k.rod([x + .16, .78, -.25], [x + .16, .82, .72], .04, WORN, 10); k.rod([x + .16, .82, .72], [x + .16, .83, .98], .024, SHAFT, 8); }
-      if (motor) for (const a of A) k.lathe([.1, r + .04, a - Math.sign(a || 1) * .42], [1, 0, 0], [[0, 0], [0, .25], [.03, .28], [.5, .28], [.53, .24], [.53, 0]], IRON, 14);
     });
+    if (k.lite) { k.box(0, .7, 0, x * 2 - .1, .5, .9, DARK); return; }
     k.box(0, .58, 0, x * 2 - .1, .2, .5, m, .03); for (const s of [-end + .08, end - .08]) k.box(0, .65, s, x * 2 - .1, .11, .13, m, .02);
     k.box(0, .82, 0, .9, top - .74, .9, DARK, .03);
   });
@@ -40,11 +44,12 @@ function bogie(k, z, { r = .43, base = 2.5, x = 1.0, top = .98, m = FRAME, axles
 // 화차 대차: 활 모양 주강 옆틀과 가운데 코일 스프링
 function truck(k, z, r = .43) {
   k.at({ z }, () => {
-    for (const a of [-.88, .88]) axle(k, a, r, false);
+    for (const a of [-.88, .88]) axle(k, a, r);
     k.box(0, .6, 0, 2.05, .26, .36, IRON, .04);
     k.sides(() => {
       k.plate([[-1.12, .4, .52], [-.72, .4, .58], [-.42, .6, .8], [0, .68, .84], [.42, .6, .8], [.72, .4, .58], [1.12, .4, .52]], .94, 1.08, FRAME);
       k.plate([[-.72, .4, .54], [-.4, .19, .32], [0, .17, .28], [.4, .19, .32], [.72, .4, .54]], .94, 1.08, FRAME);
+      if (k.lite) return;
       for (const s of [-.24, .24]) k.box(1.01, .56, s * 1.16, .13, .3, .07, FRAME, .01);
       for (const s of [-.13, .13]) spring(k, 1.01, s, .27, .56, .1, WORN, 4);
       for (const a of [-.88, .88]) { k.box(1.02, r, a, .2, .24, .27, FRAME, .03); k.lathe([1.12, r, a], [1, 0, 0], [[0, .11], [.05, .11], [.07, .08], [.07, 0]], WORN, 14); }
@@ -61,21 +66,21 @@ function coupler(k, z, y = .88) {
 function under(k, items, x = 1.24) {
   k.sides(sx => { for (const [z, w, h, kind, side = 0] of items) { if (side && side !== sx) continue; const y = 1.0 - h / 2;
     if (kind === 'tank') { k.lathe([x - .3, y, z - w / 2], [0, 0, 1], [[0, 0], [.02, h * .3], [.08, h * .46], [w - .08, h * .46], [w - .02, h * .3], [w, 0]], WORN, 16, 45); for (const s of [-.3, .3]) k.box(x - .3, y + .05, z + s * w, h * 1.02, h, .05, IRON, .01); continue; }
-    k.box(x - .36, y, z, .72, h, w, IRON, .03); const n = max(1, Math.round(w / .75)), p = w / n;
-    for (let i = 0; i < n; i++) { const c = z - w / 2 + p * (i + .5); if (kind === 'vent') for (let j = 0; j < 6; j++) k.box(x + .004, y - h / 2 + h * (j + 1) / 7, c, .02, h * .07, p * .82, FRAME, .006); else { k.box(x + .006, y, c, .02, h * .84, p * .9, FRAME, .008); k.box(x + .024, y + h * .2, c, .02, .03, .12, STEEL, .006); } }
+    k.box(x - .36, y, z, .72, h, w, IRON, .03); if (k.lite) continue; const n = max(1, Math.round(w / .75)), p = w / n;
+    for (let i = 0; i < n; i++) { const c = z - w / 2 + p * (i + .5); if (kind === 'vent') for (let j = 0, v = k.fine ? 6 : 3; j < v; j++) k.box(x + .004, y - h / 2 + h * (j + 1) / (v + 1), c, .02, h * .4 / v, p * .82, FRAME, .006); else { k.box(x + .006, y, c, .02, h * .84, p * .9, FRAME, .008); k.box(x + .024, y + h * .2, c, .02, .03, .12, STEEL, .006); } }
   } });
 }
 // 지붕 위 냉방기: 둥근 상자, 옆 통풍창, 송풍기 두 개
 function aircon(k, z, y, L = 2.6, W = 1.7, m = ROOF2, fans = 2) {
-  k.box(0, y + .1, z, W, .28, L, m, .07); k.sides(() => { for (let i = 0; i < 9; i++) k.box(W / 2 + .002, y + .1, z - L * .4 + L * .1 * i, .014, .13, L * .07, DARK, .004); });
+  k.box(0, y + .1, z, W, .28, L, m, .07); k.sides(() => { if (!k.lite) for (let i = 0; i < 5; i++) { const c = z + L * (i - 2) * .18, q = W / 2 + .006; k.quad([q, y + .035, c + L * .07], [q, y + .035, c - L * .07], [q, y + .165, c - L * .07], [q, y + .165, c + L * .07], DARK); } });
   for (let i = 0; i < fans; i++) fan(k, 0, y + .24, z + (i - (fans - 1) / 2) * L / fans, .36);
 }
-function fan(k, x, y, z, r) { k.lathe([x, y, z], [0, 1, 0], [[0, r + .05], [.045, r + .04], [.045, r], [.008, r - .01], [.008, 0]], i => i < 3 ? FRAME : DARK, 22); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.tube([[x, y + .02, z], [x + cos(a) * r * .95, y + .024, z + sin(a) * r * .95]], .035, IRON, 4); } k.lathe([x, y + .01, z], [0, 1, 0], [[0, .08], [.04, .07], [.045, 0]], WORN, 10); }
+function fan(k, x, y, z, r) { if (k.lite) { k.fan(Array.from({ length: 6 }, (_, i) => [x + r * cos(-i * PI / 3), y + .05, z + r * sin(-i * PI / 3)]), DARK); return; } k.lathe([x, y, z], [0, 1, 0], [[0, r + .05], [.045, r + .04], [.045, r], [.008, r - .01], [.008, 0]], i => i < 3 ? FRAME : DARK, 22); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.tube([[x, y + .02, z], [x + cos(a) * r * .95, y + .024, z + sin(a) * r * .95]], .035, IRON, 4); } k.lathe([x, y + .01, z], [0, 1, 0], [[0, .08], [.04, .07], [.045, 0]], WORN, 10); }
 const insulator = (k, x, y, z, h = .3, r = .075) => { const p = [[0, 0]]; for (let i = 0; i < 4; i++) p.push([h * i / 4, r * .55], [h * (i + .35) / 4, r], [h * (i + .6) / 4, r * .55]); p.push([h, r * .55], [h, 0]); k.lathe([x, y, z], [0, 1, 0], p, BROWN, 12, 40); };
 // 외팔 집전장치: 바닥 틀, 애자, 아래 팔, 위 팔, 습판. up이면 전차선 높이 쪽으로 편다.
 function pantograph(k, z, y, reach = 1, up = true) {
   k.at({ z, y, sz: reach }, () => {
-    if (k.lite) { k.box(0, .34, 0, 1.0, .06, 1.4, WORN); k.sides(() => { for (const s of [-.62, .62]) k.box(.5, .15, s, .22, .3, .22, BROWN); }); }
+    if (k.lite) { k.box(0, .2, 0, 1.0, .3, 1.4, WORN); k.tube([[0, .4, -.45], up ? [0, .92, 1] : [0, .5, 1.12], up ? [0, 1.55, -.12] : [0, .58, -.3]], .06, STEEL); return; }
     for (const s of [-.62, .62]) for (const x of [-.5, .5]) insulator(k, x, 0, s);
     k.sides(() => k.box(.5, .34, 0, .07, .07, 1.5, WORN, .012)); for (const s of [-.62, 0, .62]) k.box(0, .34, s, 1.06, .06, .07, WORN, .012);
     const kn = up ? [0, .92, 1.0] : [0, .5, 1.12], hd = up ? [0, 1.55, -.12] : [0, .58, -.3];
@@ -87,17 +92,17 @@ function pantograph(k, z, y, reach = 1, up = true) {
 }
 // 지붕: 단면의 지붕 고리를 양쪽으로 이어 z를 따라 밀고, 처마에 물받이
 function roofing(k, S, z0, z1, m, ribs = 0) {
-  const half = S.roof, ring = [...half.slice(0, -1).map(([x, y]) => [-x, y]), ...half.slice().reverse()], Z = [z0, z1]; // 왼쪽 처마에서 오른쪽 처마로
+  const half = k.lite ? S.roof.filter((_, i, a) => i % 2 === 0 || i === a.length - 1) : S.roof, ring = [...half.slice(0, -1).map(([x, y]) => [-x, y]), ...half.slice().reverse()], Z = [z0, z1]; // 왼쪽 처마에서 오른쪽 처마로
   k.grid(ring.map(([x, y]) => Z.map(z => [x, y, z]).reverse()), m);
-  k.sides(() => k.box(S.side(S.yr) + .004, S.yr, (z0 + z1) / 2, .035, .045, z1 - z0, m, .01));
-  for (let i = 1; i < ribs && !k.lite; i++) { const z = z0 + (z1 - z0) * i / ribs, q = ring.filter((_, j) => j % 2 === 0); k.tube(q.map(([x, y]) => [x * .998, y - .004, z]), .016, m, 3); }
+  if (!k.lite) k.sides(() => k.box(S.side(S.yr) + .004, S.yr, (z0 + z1) / 2, .035, .045, z1 - z0, m, .01));
+  for (let i = k.fine ? 1 : 2; i < ribs && !k.lite; i += k.fine ? 1 : 3) { const z = z0 + (z1 - z0) * i / ribs, q = ring.filter((_, j) => j % 2 === 0); k.tube(q.map(([x, y]) => [x * .998, y - .004, z]), .016, m, 3); }
 }
 const outline = S => [...S.pts, ...S.pts.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
-const cap = (k, S, z, m) => k.fan(outline(S).map(([x, y]) => [x, y, z]), m);
+const cap = (k, S, z, m) => k.fan(outline(S).filter((_, i) => !k.lite || i % 3 === 0).map(([x, y]) => [x, y, z]), m);
 // 차와 차 사이 통로 주름막과 끝 벽의 문
 function gangway(k, z, w = 1.34, y0 = 1.05, y1 = 3.2, len = .4) {
   if (k.lite) k.box(0, (y0 + y1) / 2 + .05, z + len / 2, w + .2, y1 - y0 + .1, len, RUBBER); // 멀리서는 주름 없는 한 덩어리
-  const n = k.lite ? 0 : 7; for (let i = 0; i < n; i++) { const t = i % 2 ? .05 : 0, q = z + len * i / n; k.sides(() => k.box(w / 2 + .05 - t, (y0 + y1) / 2, q + .03, .12, y1 - y0, len / n * .92, RUBBER, .012)); k.box(0, y1 + .05 - t, q + .03, w + .2 - 2 * t, .12, len / n * .92, RUBBER, .012); }
+  if (k.lite) return; const n = k.fine ? 7 : 4; for (let i = 0; i < n; i++) { const t = i % 2 ? .05 : 0, q = z + len * i / n; k.sides(() => k.box(w / 2 + .05 - t, (y0 + y1) / 2, q + .03, .12, y1 - y0, len / n * .92, RUBBER, .012)); k.box(0, y1 + .05 - t, q + .03, w + .2 - 2 * t, .12, len / n * .92, RUBBER, .012); }
   k.box(0, (y0 + y1) / 2, z + .03, w, y1 - y0, .04, IRON, .01); k.box(0, y0 - .02, z + len / 2, w, .05, len, WORN, .01);
 }
 const seatsIn = (z0, z1, pitch, m = SEAT) => { const o = []; for (let z = z0 + pitch * .4; z < z1; z += pitch) o.push([z, .44, .34, m]); return o; };
@@ -106,8 +111,8 @@ const wallsBetween = (cols, z0, z1) => { const o = []; let z = z0; for (const c 
 // 옆으로 여는 한 짝 문: 얕게 들어간 문짝, 창, 손잡이, 발판
 function leafDoor(z0, z1, y0, y1, m, { win = [2.0, 2.6], fill = m, r = .07, pane = DOORPANE, step = true, rail = false } = {}) {
   return { z0, z1, y0, y1, open: true, draw(d) {
-    const [a, b] = win, off = -.035, x = y => d.X(z0, y)[0];
-    d.hole(z0, z1, y0, y1, { r: .004, deep: .036, seg: 2 });
+    const [a, b] = win, off = d.k.lite ? 0 : -.035, x = y => d.X(z0, y)[0];
+    if (!d.k.lite) d.hole(z0, z1, y0, y1, { r: .004, deep: .036, seg: 2 });
     d.band(z0, z1, y0, a, off); d.band(z0, z1, b, y1, off); d.hole(z0, z1, a, b, { fill, edge: { z: (z1 - z0) * .2, y: .012 }, r, off, rim: RUBBER, rimW: .022, lip: .006, deep: .02, glass: pane });
     d.k.box(x(a - .3) - .018, a - .3, z0 + .13, .035, .17, .04, CHROME, .01); d.k.box(x(y0) + .005, y0 - .01, (z0 + z1) / 2, .06, .03, z1 - z0, STEEL, .008);
     if (step) { for (let i = 0; i < 2; i++) d.k.box(x(y0) - .06, y0 - .16 - i * .24, (z0 + z1) / 2, .22, .035, z1 - z0 - .1, WORN, .01); for (const z of [z0 + .07, z1 - .07]) d.k.box(x(y0) - .07, y0 - .2, z, .2, .46, .025, IRON, .006); }
@@ -123,17 +128,19 @@ const lampUnit = (k, x, y, z, r, m, d = [0, 0, 1]) => { k.lathe([x, y, z], d, [[
 // KTX 동력차: 몸통 뒤에서 코끝까지 한 곡면. 코는 단면을 줄이며 둥글게 닫고, 앞 유리와 전조등은 같은 곡면 위에 얹는다.
 function ktxPower(k, tail) {
   const L = 22, nose = 5.8, zb = L / 2 - nose, B = [[.95, 1.2, WHITE], [1.2, 1.38, NAVY], [1.38, 2.0, WHITE], [2.0, 2.6, NAVY], [2.6, 3.45, WHITE]];
-  const S = section(1.405, .95, 3.45, 4.05, { cuts: [1.2, 1.38, 2.0, 2.6], tuck: .2 });
-  const top = curve([[0, 4.05], [.1, 4.02], [.2, 3.86], [.32, 3.42], [.46, 2.84], [.56, 2.56], [.72, 2.26], [.88, 1.92], [.96, 1.7], [1, 1.52]]), wid = curve([[0, 1], [.25, .99], [.45, .95], [.65, .875], [.82, .78], [.94, .68], [1, .6]]), low = curve([[0, .95], [.3, .78], [.7, .58], [1, .62]]), rnd = curve([[0, 0], [.25, .12], [.6, .5], [1, .7]]);
+  const S = section(1.405, .95, 3.45, 4.05, { cuts: [1.2, 1.38, 2.0, 2.6], tuck: .2, n: k.lite ? 5 : 10 }), sn = k.lite ? 8 : k.fine ? 30 : 20, sm = k.lite ? 2 : k.fine ? 8 : 6;
+  const top = curve([[0, 4.05], [.12, 4.04], [.24, 3.92], [.36, 3.58], [.5, 3.06], [.6, 2.82], [.74, 2.6], [.86, 2.34], [.95, 2.06], [1, 1.86]]), wid = curve([[0, 1], [.25, .99], [.45, .95], [.65, .875], [.82, .78], [.94, .68], [1, .6]]), low = curve([[0, .95], [.4, .86], [.75, .74], [1, .74]]), rnd = curve([[0, 0], [.25, .12], [.6, .5], [1, .7]]);
   const half = S.pts, len = [0]; for (let i = 1; i < half.length; i++) len.push(len[i - 1] + Math.hypot(half[i][0] - half[i - 1][0], half[i][1] - half[i - 1][1]));
-  const T1 = len.map(l => { const a = (-62 + 152 * l / len.at(-1)) * PI / 180; return [max(0, cos(a)) ** .6, (sin(a) + sin(62 * PI / 180)) / (1 + sin(62 * PI / 180))]; });
+  const T1 = len.map(l => { const a = (-62 + 152 * l / len.at(-1)) * PI / 180; return [max(0, cos(a)) ** .6, ((sin(a) + sin(62 * PI / 180)) / (1 + sin(62 * PI / 180))) ** .8]; });
   // u: 0 오른쪽 아래 .. n 꼭대기 .. 2n 왼쪽 아래(고리 번호), s: 0 몸통 .. 1 코끝
   const n = half.length - 1, ringPt = (i, s) => {
     const j = i <= n ? i : 2 * n - i, sg = i <= n ? 1 : -1, r = rnd(s), hw = S.hw * wid(s), yb = low(s), yt = top(s), x = hw * ((1 - r) * half[j][0] / S.hw + r * T1[j][0]), y = yb + (yt - yb) * ((1 - r) * (half[j][1] - S.y0) / (S.h - S.y0) + r * T1[j][1]);
-    const q = s > .93 ? sqrt(max(0, 1 - ((s - .93) / .07) ** 2)) : 1, yc = 1.12; return [sg * x * q, yc + (y - yc) * q, zb + nose * s];
+    const q = s > .93 ? sqrt(max(0, 1 - ((s - .93) / .07) ** 2)) : 1, yc = 1.3; return [sg * x * q, yc + (y - yc) * q, zb + nose * s];
   };
-  const surf = (u, s) => { const i = max(0, min(2 * n - 1, Math.floor(u))), f = u - i, a = ringPt(i, s), b = ringPt(i + 1, s); return a.map((v, c) => v + (b[c] - v) * f); };
-  const st = []; for (let i = 0; i <= 20; i++) st.push(.93 * i / 20); for (let i = 1; i <= 6; i++) st.push(.93 + .07 * sin(i / 6 * PI / 2));
+  // 유리와 등은 곡선이 아니라 실제로 그린 면 위에 앉힌다
+  const lerp3 = (a, b, f) => a.map((v, c) => v + (b[c] - v) * f);
+  const surf = (u, s) => { const i = max(0, min(2 * n - 1, Math.floor(u))), f = u - i; let j = 0; while (j < st.length - 2 && s > st[j + 1]) j++; const at = q => lerp3(ringPt(i, q), ringPt(i + 1, q), f); return lerp3(at(st[j]), at(st[j + 1]), (s - st[j]) / (st[j + 1] - st[j])); };
+  const st = []; for (let i = 0; i <= sn; i++) st.push(.93 * i / sn); for (let i = 1; i <= sm; i++) st.push(.93 + .07 * sin(i / sm * PI / 2));
   const bandOf = j => { const q = j < n ? j : 2 * n - 1 - j, y = (half[q][1] + half[q + 1][1]) / 2; return y > 3.45 ? null : B.find(b => y < b[1])[2]; };
   // 행을 고리 방향으로 두어(오른쪽 아래에서 위로) 겉면이 바깥을 본다
   const R = []; for (let j = 2 * n; j >= 0; j--) R.push(st.map(s => ringPt(j, s)).reverse());
@@ -141,6 +148,7 @@ function ktxPower(k, tail) {
   k.grid([ringPt(2 * n, 0), ringPt(0, 0)].map((_, e) => st.map(s => ringPt(e ? 0 : 2 * n, s))), WHITE, { crease: 60 }); // 배
   // 곡면 위 조각: 가운데 (uc, sc), 반폭 (uh, sh), 둥근 모서리. 가장자리는 곡면 아래에서 솟는다
   const patch = (uc, uh, sc, sh, m, { rise = .014, round = .42, nu = 14, ns = 10, rim, rimW = .12, slant = 0 } = {}) => {
+    if (k.lite) rise += .04; nu = k.lite ? 8 : nu; ns = k.lite ? 6 : ns;
     const row = p => Array.from({ length: ns + 1 }, (_, j) => { const q = -1 + 2 * j / ns, a = p * sqrt(1 - q * q * round), b = q * sqrt(1 - p * p * round), u = uc + a * uh, s = sc + b * sh + slant * a, e = .02, P = surf(u, s), U = surf(u + .3, s).map((v, c) => v - surf(u - .3, s)[c]), V = surf(u, s + e).map((v, c) => v - surf(u, s - e)[c]), N = [V[1] * U[2] - V[2] * U[1], V[2] * U[0] - V[0] * U[2], V[0] * U[1] - V[1] * U[0]], l = Math.hypot(...N) || 1, edge = max(abs(p), abs(q)), h = edge > .999 ? -.012 : edge > 1 - rimW ? rise : rise - .003; return P.map((v, c) => v - N[c] / l * h); });
     const g = []; for (let i = 0; i <= nu; i++) g.push(row(1 - 2 * i / nu).reverse()); k.grid(g, (i, j) => { const a = max(abs(1 - 2 * (i + .5) / nu), abs(1 - 2 * (j + .5) / ns)); return rim && a > 1 - rimW * 1.3 ? rim : m; }, { crease: 60 });
   };
@@ -163,7 +171,7 @@ function ktxPower(k, tail) {
   for (const [z, w] of [[-8.6, 2.2], [1.6, 2.6]]) { k.box(0, 4.06, z, 1.7, .16, w, ROOF2, .05); for (const s of [-w / 4, w / 4]) fan(k, 0, 4.14, z + s, .4); }
   pantograph(k, -4.4, 4.02, -1); k.tube([[.35, 4.2, -5.6], [.35, 4.26, -6.4], [.2, 4.22, -7.2]], .03, COPPER, 7); insulator(k, .35, 4.0, -5.6, .24); insulator(k, .2, 4.0, -7.2, .24);
   k.box(0, .92, -3.2, 2.5, .1, 15.4, DARK, .02); under(k, [[-2.2, 3, .52, 'vent'], [1, 2.2, .52, 'box'], [2.9, 1, .42, 'tank']]);
-  for (const z of [-6.5, 6.5]) bogie(k, z, { r: .46, base: 3, x: 1.02, motor: true });
+  for (const z of [-6.5, 6.5]) bogie(k, z, { r: .46, base: 3, x: 1.02 });
 }
 // 객차 공통: 문, 창 줄, 지붕, 끝 벽
 function coachBody(k, { L, W, h, y0 = 1.0, yr, bands, w0, w1, cuts, doorM, doorW = .95, glassFill, roof = ROOF, n, pitch, blinds, r = .09, rim, ribs = 0, tuck = .12, extra = [], door = {}, doorWin, edge = { z: .14, y: .05 } }) {
@@ -210,8 +218,8 @@ function loco(k) {
     const R = S.roof, pts = [...R.slice(0, -1).map(([x, y]) => [-x, y]), ...R.slice().reverse()], front = pts.map(([x, y]) => { const t = 1 - abs(x) / half2(3.72); return [x * .985, 3.72 + (y - 3.72) * .25, ze + (a - lean(3.72) - ze) * min(1, t * 3.2) ** .5]; }), mid = pts.map(([x, y], i) => [(x + front[i][0]) / 2, 3.72 + (y - 3.72) * .86, ze + (front[i][2] - ze) * .55]);
     k.grid(pts.map((p, i) => [front[i], mid[i], [p[0], p[1], ze]]), ROOF, { crease: 60 }); k.fan([...front.map(p => [p[0], p[1], p[2]]).reverse()], B);
     // 앞 유리 두 장
-    k.sides(() => { const g = (x, y, o) => [x, y, a - lean(y) + o], f = (x0, x1, y0, y1, r, o) => { const q = []; for (const [cx, cy, s] of [[x1 - r, y0 + r, 1.5], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, .5], [x0 + r, y0 + r, 1]]) for (let i = 0; i < 6; i++) { const t = (s + .1 * i) * PI; q.push(g(cx + r * cos(t), cy + r * sin(t), o)); } return q; };
-      const O = f(.04, 1.05, 2.42, 3.18, .1, .001), O2 = f(.04, 1.05, 2.42, 3.18, .1, .035), I = f(.085, 1.005, 2.465, 3.135, .07, .035), G = f(.09, 1.0, 2.47, 3.13, .07, .014); k.grid([O, O2, I, G].map(q => [...q, q[0]].reverse()), RUBBER); k.fan(G, GLASS);
+    k.sides(() => { const g = (x, y, o) => [x, y, a - lean(y) + o], f = (x0, x1, y0, y1, r, o) => { const q = []; for (const [cx, cy, s] of [[x1 - r, y0 + r, 1.5], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, .5], [x0 + r, y0 + r, 1]]) for (let i = 0, c = k.fine ? 5 : 2; i <= c; i++) { const t = (s + .5 * i / c) * PI; q.push(g(cx + r * cos(t), cy + r * sin(t), o)); } return q; };
+      const O = f(.04, 1.05, 2.42, 3.18, .1, .001), O2 = f(.04, 1.05, 2.42, 3.18, .1, .035), I = f(.085, 1.005, 2.465, 3.135, .07, .035), G = f(.09, 1.0, 2.47, 3.13, .07, .014); if (!k.lite) k.grid([O2, G].map(q => [...q, q[0]].reverse()), RUBBER); k.fan(k.lite ? O2 : G, GLASS);
       k.tube([g(.2, 2.38, .04), g(.45, 2.75, .05), g(.62, 3.0, .04)], .012, RUBBER, 6); k.box(.33, 2.68, a - lean(2.68) + .045, .02, .5, .02, RUBBER, .004);
       for (const [x, m] of [[.78, LAMP], [1.06, null]]) lampUnit(k, x, 1.98, a - .01, .1, m && sz > 0 ? LAMP : m ? mat(.5, .5, .48, .15, .3) : sz > 0 ? mat(.3, .02, .02, .2) : REDLAMP);
       handrail2(k, 1.32, 1.18, 2.1, a - .05); k.tube([[.35, 1.3, a - .01], [.35, 1.33, a + .06], [1.0, 1.33, a + .06], [1.0, 1.3, a - .01]], .016, CHROME, 7);
@@ -226,19 +234,20 @@ function loco(k) {
   for (const z of [-7.6, 7.6]) aircon(k, z, 4.0, 1.2, 1.3, ROOF2, 1); k.sides(sx => { for (const s of [0, .16]) k.lathe([sx > 0 ? .7 + s : .7 + s, 4.12, 6.2], [0, .06, 1], [[0, 0], [0, .03], [.2, .035], [.3, .075], [.3, .05], [.24, 0]], CHROME, 12); });
   // 연료 탱크와 대차
   k.box(0, .92, 0, 2.7, .28, L - 1.2, DARK, .03); k.box(0, .52, 0, 2.6, .66, 4.4, mat(.03, .034, .045, .5, .1), .16); k.sides(() => { for (const z of [-1.5, 0, 1.5]) k.box(1.31, .52, z, .03, .56, .06, IRON, .008); k.lathe([1.28, .66, .75], [1, 0, 0], [[0, .07], [.06, .07], [.06, 0]], YELLOW, 12); k.lathe([1.12, .98, 3.3], [0, 0, 1], [[0, 0], [.02, .12], [.1, .15], [1.0, .15], [1.08, .12], [1.1, 0]], WORN, 14, 45); });
-  for (const z of [-6.2, 6.2]) bogie(k, z, { r: .5, axles: [-1.75, 0, 1.75], x: 1.06, motor: true, air: false, damper: false, m: IRON });
+  for (const z of [-6.2, 6.2]) bogie(k, z, { r: .5, axles: [-1.75, 0, 1.75], x: 1.06, air: false, damper: false, m: IRON });
 }
 // 컨테이너 평판차: 배부른 대들보, 가로보, 40피트 컨테이너의 골판과 문
 function wagonFrame(k, L = 13.6) {
   k.sides(() => { k.plate([[-L / 2, .98, 1.2], [-4.6, .98, 1.2], [-3.2, .76, 1.2], [3.2, .76, 1.2], [4.6, .98, 1.2], [L / 2, .98, 1.2]], 1.16, 1.3, IRON); k.plate([[-L / 2, .94, 1.2], [L / 2, .94, 1.2]], .2, .36, IRON); for (let i = 0; i < 9; i++) k.box(1.305, 1.0, -4.8 + i * 1.2, .02, .38, .06, FRAME, .005); });
-  for (let i = 0; i < 12; i++) k.box(0, 1.08, -L / 2 + .3 + i * (L - .6) / 11, 2.4, .2, .14, IRON, .012);
+  if (k.lite) k.box(0, 1.08, 0, 2.4, .3, L - .6, IRON); else for (let i = 0, c = k.fine ? 11 : 6; i <= c; i++) k.box(0, 1.08, -L / 2 + .3 + i * (L - .6) / c, 2.4, .2, .14, IRON, .012);
   k.ends(() => { const a = L / 2; k.box(0, 1.05, a - .05, 2.6, .3, .12, IRON, .02); coupler(k, a + .1, .88); k.sides(() => { k.tube([[1.22, .5, a - .28], [1.22, 1.2, a - .28]], .018, YELLOW, 6); k.tube([[1.22, .5, a - .7], [1.22, 1.2, a - .7]], .018, YELLOW, 6); for (const y of [.55, .78]) k.box(1.22, y, a - .49, .05, .03, .42, YELLOW, .008); k.tube([[.75, 1.02, a + .02], [.75, 1.06, a + .08], [1.15, 1.06, a + .08], [1.15, 1.02, a + .02]], .014, YELLOW, 6); }); });
   k.lathe([.4, .74, -2.2], [0, 0, 1], [[0, 0], [.03, .16], [.1, .19], [.9, .19], [.97, .16], [1, 0]], WORN, 14, 45); k.box(-.45, .74, 1.5, .4, .3, .5, IRON, .04); k.tube([[.75, .8, -5.6], [.75, .74, -2], [.75, .74, 3], [.75, .82, 5.6]], .022, WORN, 6);
   for (const z of [-4.6, 4.6]) truck(k, z);
 }
 // 금속성이 음수인 칠만 인스턴스 색(컨테이너 색)을 받는다
 function wagonBox(k) {
-  wagonFrame(k); const P = mat(.86, .86, .86, .5, -.05), Q = mat(.7, .7, .7, .5, -.05), l = 6.1, w = 1.22, y0 = 1.23, y1 = 3.82, n = 42, d = .036, pr = [];
+  wagonFrame(k); const P = mat(.86, .86, .86, .5, -.05); if (k.lite) { k.box(0, 2.525, 0, 2.42, 2.59, 12.2, P); return; }
+  const Q = mat(.7, .7, .7, .5, -.05), l = 6.1, w = 1.22, y0 = 1.23, y1 = 3.82, n = k.fine ? 42 : 24, d = .036, pr = [];
   for (let i = 0; i <= n; i++) { const z = -l + .16 + (2 * l - .32) * i / n, p = (2 * l - .32) / n; if (i < n) pr.push([z, 0], [z + p * .3, 0], [z + p * .5, d], [z + p * .8, d]); else pr.push([z, 0]); }
   k.sides(() => { k.grid(pr.slice().reverse().map(([z, q]) => [[w - .012 - q, y0 + .16, z], [w - .012 - q, y1 - .1, z]]), P, { crease: 20 }); k.box(w - .03, y0 + .08, 0, .08, .16, 2 * l - .3, Q, .01); k.box(w - .03, y1 - .05, 0, .08, .1, 2 * l - .3, Q, .012); for (const z of [-l + .09, l - .09]) k.box(w - .07, (y0 + y1) / 2, z, .16, y1 - y0 - .2, .18, Q, .015); k.ends(() => { for (const y of [y0 + .06, y1 - .06]) { k.box(w - .08, y, l - .09, .18, .13, .19, FRAME, .012); k.box(w + .012, y, l - .09, .006, .06, .09, DARK, .002); } }); });
   k.grid([-w + .02, w - .02].map(x => pr.map(([z, q]) => [x, y1 - .012 - q * .6, z]).reverse()), P, { crease: 20 });
@@ -250,8 +259,8 @@ function wagonBox(k) {
 // 시멘트 탱크차: 접시꼴 끝, 테 이음, 위 발판과 투입구 셋, 사다리, 아래 배출구
 function wagonTank(k) {
   wagonFrame(k); const T = mat(.5, .51, .5, .42, .25), T2 = mat(.4, .41, .41, .45, .25), r = 1.35, y = 2.62, l = 6.05;
-  const pr = [[-l, 0]]; for (let i = 1; i <= 7; i++) { const a = i / 7 * PI / 2; pr.push([-l + .42 * (1 - cos(a)), r * sin(a)]); } const all = [...pr, ...pr.map(([z, q]) => [-z, q]).reverse()]; k.lathe([0, y, 0], [0, 0, 1], all, T, 44, 40);
-  for (const z of [-5.55, -3.7, -1.85, 0, 1.85, 3.7, 5.55]) k.lathe([0, y, z - .04], [0, 0, 1], [[0, r - .01], [0, r + .022], [.08, r + .022], [.08, r - .01]], T2, 44, 30);
+  const pr = [[-l, 0]]; for (let i = 1; i <= 7; i++) { const a = i / 7 * PI / 2; pr.push([-l + .42 * (1 - cos(a)), r * sin(a)]); } const all = [...pr, ...pr.map(([z, q]) => [-z, q]).reverse()]; k.lathe([0, y, 0], [0, 0, 1], all, T, k.fine ? 44 : 24, 40);
+  if (!k.lite) for (const z of [-5.55, -3.7, -1.85, 0, 1.85, 3.7, 5.55]) k.lathe([0, y, z - .04], [0, 0, 1], [[0, r - .01], [.04, r + .026], [.08, r - .01]], T2, k.fine ? 44 : 24, 80);
   for (const z of [-4.6, 4.6]) { k.box(0, 1.33, z, 2.3, .3, .9, IRON, .03); k.sides(() => k.plate([[z - .42, 1.2, 1.95], [z + .42, 1.2, 1.95]], .98, 1.06, IRON)); }
   for (const z of [-3, 0, 3]) { k.lathe([0, y + r - .03, z], [0, 1, 0], [[0, .34], [.16, .34], [.17, .4], [.22, .4], [.26, .34], [.3, .12], [.3, 0]], i => i < 2 ? T2 : WORN, 24, 35); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.box(.39 * cos(a), y + r + .16, z + .39 * sin(a), .07, .1, .07, IRON, .012); } }
   k.sides(() => { k.box(.62, y + r - .02, 0, .42, .035, 10.4, WORN, .006); for (let i = 0; i < 9; i++) k.box(.62, y + r - .1, -4.8 + i * 1.2, .36, .16, .04, IRON, .006); k.tube([[.84, y + r + .55, -5.1], [.84, y + r + .55, 5.1]], .02, YELLOW, 7); for (let i = 0; i < 9; i++) k.tube([[.84, y + r - .1, -5.1 + i * 1.275], [.84, y + r + .55, -5.1 + i * 1.275]], .016, YELLOW, 6); });
@@ -260,10 +269,11 @@ function wagonTank(k) {
 }
 // 광역전철: 스테인리스 골판 차체, 한쪽 문 4개. head 1이면 +z 끝이 운전실, 0이면 양 끝 통로
 function emu(k, head, tail) {
-  const L = 19.5, a = L / 2, W = 3.12, SS = mat(.66, .67, .685, .3, .4), SD = mat(.55, .56, .575, .34, .4), BL = mat(.03, .16, .46, .35, .05), w0 = 1.95, w1 = 2.78, ze = head ? a - .55 : a;
+  const L = 19.5, a = L / 2, W = 3.12, SS = mat(.66, .67, .685, .3, .4), SD = mat(.55, .56, .575, .34, .4), BL = mat(0, .089, .371, .35, .05), w0 = 1.95, w1 = 2.78, ze = head ? a - .55 : a;
   const S = section(W / 2, 1.0, 3.35, 3.8, { cuts: [1.3, 1.45], tuck: .04, lean: .03 }), bands = [[1.0, 1.3, SS], [1.3, 1.45, BL], [1.45, 3.0, SS], [3.0, 3.08, BL], [3.08, 3.35, SS]], doors = Array.from({ length: 4 }, (_, i) => -a + 2.3 + i * (L - 4.6) / 3);
   const door = c => ({ open: true, z0: c - .72, z1: c + .72, y0: 1.06, y1: 3.0, draw(d) {
     d.hole(d.z0, d.z1, d.y0, d.y1, { fill: SS, edge: .05, r: .05, deep: .05, seg: 3 });
+    if (k.lite) { d.strip(d.z0, d.z1, 1.06, 1.3, SD); d.strip(d.z0, d.z1, 1.3, 1.45, BL); d.strip(d.z0, d.z1, 1.45, 1.72, SD); d.strip(d.z0, d.z1, 2.8, 3.0, SD); for (const [p, q] of [[d.z0, c], [c, d.z1]]) d.hole(p, q, 1.72, 2.8, { fill: SD, edge: { z: .13, y: .02 }, glass: DOORPANE }); return; }
     for (const [p, q] of [[c - .67, c - .006], [c + .006, c + .67]]) { d.strip(p, q, 1.11, 1.3, SD, -.045); d.strip(p, q, 1.3, 1.45, BL, -.045); d.strip(p, q, 1.45, 1.72, SD, -.045); d.strip(p, q, 2.8, 2.95, SD, -.045); d.hole(p, q, 1.72, 2.8, { fill: SD, edge: { z: .1, y: .02 }, r: .08, off: -.045, rim: RUBBER, rimW: .02, lip: .006, deep: .018, glass: DOORPANE }); }
     k.box(d.X(c, 2)[0] - .038, 2.03, c, .014, 1.84, .03, RUBBER, .004); k.box(d.X(c, 1.03)[0] + .01, 1.03, c, .06, .04, 1.36, STEEL, .01); k.lathe([d.X(c, 3.16)[0], 3.17, c], [1, 0, 0], [[0, .04], [.02, .036], [.03, 0]], AMBER, 12);
   } });
@@ -271,7 +281,7 @@ function emu(k, head, tail) {
   for (let i = 0; i < 3; i++) { const p = doors[i] + .95, q = doors[i + 1] - .95, m = (p + q) / 2; wins.push(win(p, m), win(m, q)); } wins.push(win(-a + .55, doors[0] - .9)); if (!head) wins.push(win(doors[3] + .9, a - .55)); else wins.push(leafDoor(a - 1.44, a - .74, 1.06, 2.95, SS, { win: [1.95, 2.75], rail: true, step: false }));
   k.sides(() => { wall(k, S, withKit(k, wallsBetween([...doors.map(door), ...wins], -a, ze)), bands);
     // 창 아래 가로 골
-    const seg = []; let z = -a + .2; for (const c of doors) { seg.push([z, c - .76]); z = c + .76; } seg.push([z, ze - (head ? 1.0 : .2)]); for (const [p, q] of seg) if (q - p > .2) for (const y of [1.12, 1.2, 1.56, 1.65, 1.74, 1.83]) k.box(S.side(y) + .001, y, (p + q) / 2, .02, .03, q - p, SD, .008); });
+    const seg = []; let z = -a + .2; for (const c of doors) { seg.push([z, c - .76]); z = c + .76; } seg.push([z, ze - (head ? 1.0 : .2)]); if (!k.lite) for (const [p, q] of seg) if (q - p > .2) for (const y of [1.12, 1.2, 1.56, 1.65, 1.74, 1.83]) { const x = S.side(y) + .008; k.quad([x, y - .015, q], [x, y - .015, p], [x, y + .015, p], [x, y + .015, q], SD); } });
   roofing(k, S, -a, ze, ROOF2, 22); k.box(0, .98, -.1, W - .35, .08, L - .4, DARK, .02);
   k.at({ sz: -1 }, () => { cap(k, S, a, SD); gangway(k, a, 1.3, 1.06, 3.1, .4); coupler(k, a + .1, .82); });
   if (!head) { cap(k, S, a, SD); gangway(k, a, 1.3, 1.06, 3.1, .4); }
@@ -279,7 +289,7 @@ function emu(k, head, tail) {
     // 앞면: 둥근 테 안의 검은 유리 판, 아래 파란 띠, 전조등
     const ring = o => { const q = []; for (const [x, y] of outline(S)) q.push([x * o.x, 1.0 + (y - 1.0) * o.y + (o.d || 0), o.z + (o.b || 0) * (y > 2 ? -(y - 2) * .1 : 0)]); return q; }, R0 = ring({ x: 1, y: 1, z: ze }), R1 = ring({ x: .995, y: .998, z: a - .2, b: .5 }), R2 = ring({ x: .965, y: .985, d: .008, z: a - .05, b: 1 }), R3 = ring({ x: .9, y: .955, d: .03, z: a, b: 1 });
     k.grid([R0, R1, R2, R3].map(q => [...q, q[0]].reverse()), i => i < 1 ? SS : WHITE, { crease: 60 }); const zf = y => a - (y > 2 ? (y - 2) * .1 : 0); k.fan(R3, WHITE);
-    const panel = (x0, x1, y0, y1, r, m, o, t = .02) => { const q = (d, e) => { const v = []; for (const [cx, cy, s] of [[x1 - r, y0 + r, 1.5], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, .5], [x0 + r, y0 + r, 1]]) for (let i = 0; i < 7; i++) { const w = (s + i / 12) * PI, x = cx + (r - d) * cos(w), y = cy + (r - d) * sin(w); v.push([x, y, zf(y) + e]); } return v; }; const A = q(0, o - .03), B = q(0, o), C = q(t, o + .006); k.grid([A, B, C].map(v => [...v, v[0]].reverse()), m, { crease: 50 }); k.fan(C, m); };
+    const pn = k.lite ? 1 : k.fine ? 7 : 4, panel = (x0, x1, y0, y1, r, m, o, t = .02) => { const q = (d, e) => { const v = []; for (const [cx, cy, s] of [[x1 - r, y0 + r, 1.5], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, .5], [x0 + r, y0 + r, 1]]) for (let i = 0; i < pn; i++) { const w = (s + (pn > 1 ? i / (pn - 1) * .5 : .25)) * PI, x = cx + (r - d) * cos(w), y = cy + (r - d) * sin(w); v.push([x, y, zf(y) + e]); } return v; }; const A = q(0, o - .03), B = q(0, o), C = q(t, o + .006); if (!k.lite) k.grid([A, C].map(v => [...v, v[0]].reverse()), m, { crease: 50 }); k.fan(C, m); };
     panel(-1.32, 1.32, 1.98, 3.34, .22, mat(.012, .013, .015, .25, .1), .03); panel(-1.22, 1.22, 2.08, 2.94, .1, GLASS, .05); panel(-.62, .62, 3.03, 3.25, .05, mat(.5, .24, .04, .4, 0, 1.2), .05); k.box(0, 2.5, zf(2.5) + .062, .07, .86, .02, RUBBER, .006);
     panel(-1.36, 1.36, 1.3, 1.5, .05, BL, .02); panel(-1.36, 1.36, 1.03, 1.27, .06, DARK, .014);
     k.sides(() => { panel(.72, 1.34, 1.6, 1.86, .1, DARK, .035); lampUnit(k, 1.18, 1.73, a + .045, .085, tail ? mat(.5, .5, .48, .15, .3) : LAMP); lampUnit(k, .92, 1.73, a + .045, .07, tail ? REDLAMP : mat(.3, .02, .02, .2)); k.tube([[.28, 2.06, zf(2.06) + .08], [.55, 2.4, zf(2.4) + .085], [.8, 2.62, zf(2.62) + .08]], .012, RUBBER, 6); k.quad([.0, .3, a + .06], [1.35, .3, a - .18], [1.35, .86, a - .12], [0, .86, a + .02], DARK); });
@@ -295,6 +305,6 @@ export const MODELS = {
   ktxHead: [k => ktxPower(k, false), 0], ktxTail: [k => ktxPower(k, true), 0], ktxFirst: [k => ktxCoach(k, true, false), 1], ktxCoach: [k => ktxCoach(k, false, false), 1], ktxLast: [k => ktxCoach(k, false, true), 1],
   loco: [loco, 2], mugunghwa: [k => mugunghwa(k, false), 3], mugunghwaTail: [k => mugunghwa(k, true), 3], container: [wagonBox, 4], tank: [wagonTank, 5], emuHead: [k => emu(k, 1, false), 6], emuMid: [k => emu(k, 0, false), 6], emuTail: [k => emu(k, 1, true), 6],
 };
-// lite = true: 같은 설계의 가벼운 모델(먼 거리용)
-export const carData = (name, lite = false) => { const k = railKit({ lite }); MODELS[name][0](k); return k.data(); };
-export const carGeometry = (T, name, lite) => toGeometry(T, carData(name, lite));
+// level: 'fine' 디테일한 버전, 없으면 일반 버전, 'lite' 먼 거리용. 셋 다 같은 설계에서 나온다
+export const carData = (name, level) => { const k = railKit({ [level]: true }); MODELS[name][0](k); return k.data(); };
+export const carGeometry = (T, name, level) => toGeometry(T, carData(name, level));

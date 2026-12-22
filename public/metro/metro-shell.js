@@ -1,4 +1,4 @@
-import { railKit, toGeometry, curve } from '../props-ext/rail-kit.js';
+import { railKit, toGeometry, curve, fineGraphics } from '../props-ext/rail-kit.js';
 
 // Outside of the coach: domed roof, roof units, underframe, bogies and the
 // two cab ends. Kit space runs +z along the train and x across it. It is
@@ -11,22 +11,25 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
   const paint=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b,.5,0,0];};
   const ivory=paint(0xe4eaec), roof=paint(0xa9b4ba), steel=paint(0x8394a0), dark=paint(0x2b3338),
     black=paint(0x14191e), iron=paint(0x4a555b), bright=paint(0xb9c3c8), livery=paint(band), key=paint(keyline), white=[1,1,1,.1,0,0];
-  const k=railKit(), panes=railKit(), beams=railKit();
+  // City lines carry their colour along the eaves as well as the belt.
+  const eave=express?ivory:livery;
+  const k=railKit({fine:fineGraphics()}), panes=railKit(), beams=railKit();
   // Eave to eave. sx=1 is the right-hand side seen from the front.
   const arch=(w=HW,h=TOP-EAVE,y=EAVE,n=22)=>Array.from({length:n+1},(_,i)=>{
     const a=PI*i/n,c=cos(a);
     return [w*Math.sign(c)*abs(c)**.72,y+h*sin(a)**.82];
   });
   const place=(ring,z)=>ring.map(([x,y])=>[x,y,z]);
-  const louvres=(x,y,z,l,h,n)=>{for(let i=0;i<n;i++)k.box(x,y-h/2+(i+.5)*h/n,z,.03,h/n*.5,l,black,.006);};
+  const louvres=(x,y,z,l,h,n)=>{for(let i=0;i<n;i++){const c=y-h/2+(i+.5)*h/n,d=h/n*.25,f=x+.015;k.quad([f,c-d,z+l/2],[f,c-d,z-l/2],[f,c+d,z-l/2],[f,c+d,z+l/2],black);}};
 
   function car(a,b,capA=true,capB=true) {
     const mid=(a+b)/2, len=b-a, ring=arch();
-    k.grid([place(ring,b),place(ring,a)],(i,j)=>j<2||j>19?ivory:roof);
+    k.grid([place(ring,b),place(ring,a)],(i,j)=>j<4||j>17?eave:roof);
     if(capB) k.fan([...place(ring,b),[-HW+.02,EAVE-.1,b],[HW-.02,EAVE-.1,b]],ivory);
     if(capA) k.fan([...place(ring,a),[-HW+.02,EAVE-.1,a],[HW-.02,EAVE-.1,a]].reverse(),ivory);
     k.sides(()=>{
       k.tube([[HW+.005,EAVE-.005,a+.02],[HW+.005,EAVE-.005,b-.02]],.022,steel,8);
+      if(!express) k.box(HW+.01,2.33,mid,.03,.12,len-.04,livery,.004);
       k.box(.93,2.785,mid,.05,.05,len-.5,bright,.012);
       k.box(HW-.03,-.13,mid,.05,.24,len-.06,steel,.015);
       k.box(HW-.005,-.02,mid,.03,.035,len-.06,bright,.008);
@@ -41,7 +44,7 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
     for(const e of [-1,1]) {
       const c=z+e*l*.25;
       k.lathe([0,2.985,c],[0,1,0],[[0,.4],[.035,.4],[.035,.36],[.008,.355],[.008,0]],i=>i<2?steel:black,28);
-      for(let i=0;i<3;i++) {const q=i*PI/3;k.rod([-.36*cos(q),3.012,c-.36*sin(q)],[.36*cos(q),3.012,c+.36*sin(q)],.009,bright,6);}
+      for(let i=0;i<2;i++) {const q=i*PI/2;k.tube([[-.36*cos(q),3.012,c-.36*sin(q)],[.36*cos(q),3.012,c+.36*sin(q)]],.012,bright,3);}
       k.lathe([0,3,c],[0,1,0],[[0,.09],[.025,.08],[.03,0]],steel,14);
     }
   }
@@ -57,11 +60,9 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
         for(const e of [-1,1]) {
           k.box(1.03,AXLE,e,.2,.26,.3,dark,.05);
           k.lathe([1.12,AXLE,e],[1,0,0],[[0,.125],[.035,.12],[.05,.07],[.05,0]],bright,18);
-          for(const d of [-.24,.24]) for(let i=0;i<4;i++)
-            k.lathe([1.02,-.66+i*.045,e+d],[0,1,0],[[0,.045],[.01,.065],[.03,.065],[.04,.045]],i%2?iron:steel,12);
+          for(const d of [-.24,.24]) k.lathe([1.02,-.66,e+d],[0,1,0],[[0,.045],[.02,.065],[.16,.065],[.18,.045]],iron,8);
           // Tyre, flange towards the track centre, web and hub.
-          k.lathe([.64,AXLE,e],[1,0,0],[[0,.14],[.02,.3],[.02,.385],[.045,.4],[.06,.372],[.18,.366],
-            [.19,.33],[.13,.3],[.11,.16],[.18,.13],[.2,0]],i=>i>1&&i<6?bright:i===6?steel:dark,32,28);
+          k.lathe([.64,AXLE,e],[1,0,0],[[0,.4],[.06,.372],[.18,.366],[.13,.3],[.11,.16],[.18,0]],i=>i<2?bright:i===2?steel:dark,16,28);
         }
       });
       for(const e of [-1,1]) {
@@ -124,7 +125,7 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
       const a=i/8*PI/2,q=cos(a);
       rows.push(place(arch(HW-.13*(1-q),(TOP-EAVE)*q+.004),17.12+.64*sin(a)));
     }
-    k.grid(rows.reverse(),(i,j)=>j<2||j>19?ivory:roof);
+    k.grid(rows.reverse(),(i,j)=>j<4||j>17?eave:roof);
     k.sides(()=>{
       const pts=Array.from({length:7},(_,i)=>{const a=i/6*PI/2;return [HW-.2+.2*cos(a),17.54+.2*sin(a)];});
       const ys=[-.3,.02,.38,.54,.58,.62,.78,2.1,EAVE], paintOf=[steel,ivory,livery,ivory,key,ivory,black,ivory];
@@ -148,10 +149,11 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
   function nose(sz) {
     // One continuous shell from the coach section to the coupler cover. The
     // belt line below the glass is a grid line, so its edge stays clean.
-    const top=curve([[17.5,2.84],[17.9,2.76],[18.35,2.36],[18.85,1.74],[19.15,1.42],[19.6,1.18],[20.1,.9],[20.42,.55]]),
-      wide=curve([[17.5,HW],[18.4,1.48],[19.2,1.36],[19.8,1.14],[20.2,.94],[20.42,.76]]),
-      low=curve([[17.5,-.32],[18.3,-.56],[19.4,-.6],[20.1,-.52],[20.42,-.35]]),
+    const top=curve([[17.5,2.84],[17.9,2.78],[18.35,2.4],[18.85,1.74],[19.15,1.46],[19.6,1.33],[20.02,1.16],[20.24,.99],[20.36,.8],[20.42,.62]]),
+      wide=curve([[17.5,HW],[18.4,1.48],[19.2,1.36],[19.8,1.14],[20.14,.94],[20.32,.76],[20.42,.6]]),
+      low=curve([[17.5,-.32],[18.3,-.42],[19.4,-.46],[20.1,-.42],[20.42,-.32]]),
       power=curve([[17.5,.3],[18.4,.5],[19.4,.55],[20.42,.5]]);
+    // The bonnet stays below the driver's eye so the track is visible ahead.
     // The root keeps the upright coach section, then turns into an ellipse.
     const square=z=>{const t=max(0,min(1,(18.4-z)/.7));return t*t*(3-2*t);};
     const nl=5, nu=16;
@@ -172,9 +174,12 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
     const open=(i,j)=>i>=g0&&i<g1&&j>=nl+5;
     k.sides(side=>{
       const rows=zs.map(z=>Array.from({length:n+1},(_,j)=>point(z,j)));
+      // Close the tip across the centre line with a slight bulge.
+      const end=rows.at(-1), reach=max(...end.map(p=>p[0]));
+      for(const t of [.3,.65,1]) rows.push(end.map(([x,y,z])=>[x*(1-t),y,z+.05*x/reach*(1-(1-t)**2)]));
       // Rows run towards the tip. From outside on the right the tip is left.
       k.grid(rows.slice().reverse(),(r,j)=>{
-        const i=zs.length-2-r;
+        const i=rows.length-2-r;
         if(open(i,j)) return null;
         if(j<2) return iron;
         if(j<nl) return ivory;
@@ -182,8 +187,6 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
         if(i>=g0-1&&i<g1+1&&j>=nl+4) return black;
         return j<nl+3?livery:ivory;
       },{crease:30});
-      const tip=rows.at(-1);
-      for(let j=0;j<n;j++) k.tri(tip[j],tip[j+1],[0,tip[0][1],20.42],j<1?iron:ivory);
       // Black pillar between the windscreen and the cab side light.
       for(const j of [nl+7]) k.tube(zs.slice(g0,g1+1).map(z=>point(z,j)),.045,black,10);
       k.tube(zs.slice(g0,g1+1).map(z=>point(z,nl+5)),.022,black,8);

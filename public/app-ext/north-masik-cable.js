@@ -1,5 +1,5 @@
 import { createTrails } from './north-masik-course.js';
-import { railKit, toGeometry, kitMaterial, curve, mat } from '../props-ext/rail-kit.js';
+import { railKit, fineGraphics, toGeometry, kitMaterial, curve, mat } from '../props-ext/rail-kit.js';
 
 // OSM ways 781582731 (gondola) and 781582730 (double chair).
 // [local east, local south, terrain level, cable level] in metres.
@@ -226,8 +226,41 @@ function chair(k){
     k.rod([.2,-2.18,.58],[.72,-2.18,.58],.036,rubber,12);
   });
 }
-function carrier(T,gondola){
-  const k=railKit();
+// The same outline and colours for carriers more than FAR_M away.
+const FAR_M=180, FINE_M=45;
+function farCarrier(k,gondola){
+  const {red,cream,glass,dark,pale,seat,back}=paint;
+  if(gondola){
+    const levels=[[-4,.8],[-3.9,.91],[-3.24,1],[-2.08,.95],[-1.9,.9],[-1.76,.4]],N=16;
+    const ring=(y,w)=>Array.from({length:N},(_,i)=>{
+      const a=-(i+.5)/N*2*PI,s=sin(a),c=cos(a),q=w*(abs(s)**4.6+abs(c)**4.6)**(-1/4.6);
+      return [s*q,y,c*q*1.03];
+    });
+    const rows=levels.map(([y,w])=>ring(y,w));
+    k.grid(rows,(i,j)=>i===2&&j%4===1?red:[dark,red,glass,cream,cream][i],{closed:true,crease:50});
+    k.fan(rows[0],dark);
+    k.fan(rows.at(-1).slice().reverse(),cream);
+    k.box(.23,-1.45,0,.5,.12,.12,pale);
+    k.box(.46,-.7,0,.12,1.5,.12,pale);
+    k.box(.23,.03,0,.5,.12,.4,dark);
+    return;
+  }
+  k.box(.46,-.65,-.16,.09,1.4,.09,pale);
+  k.box(.23,-1.38,-.16,.5,.09,.09,pale);
+  k.box(.23,.05,-.16,.5,.09,.2,pale);
+  k.box(0,-1.42,-.16,1.9,.07,.07,pale);
+  k.sides(()=>{
+    k.box(.94,-2.05,-.26,.07,1.25,.07,pale);
+    k.box(.46,-2.63,.03,.86,.085,.72,seat);
+    k.box(.46,-2.23,-.36,.86,.5,.075,back);
+    k.box(.48,-2.18,.56,.95,.05,.05,dark);
+    k.box(.44,-2.6,.62,.05,.86,.05,pale);
+    k.box(.45,-3.05,.66,.5,.05,.13,dark);
+  });
+}
+function carrier(T,gondola,far,fine=false){
+  const k=railKit({fine});
+  if(far){farCarrier(k,gondola);return toGeometry(T,k.data());}
   grip(k,gondola);
   if(gondola)cabin(k);
   else chair(k);
@@ -306,8 +339,9 @@ function lift(T,group,way,site){
   frame.rotation.y=-angle;
   const path=traceCable(way);
   const bounds=cableStructure(T,frame,way,path);
-  const cabins=new T.InstancedMesh(carrier(T,way.gondola),
-    carrierMaterial(T),way.count);
+  const near=carrier(T,way.gondola),far=carrier(T,way.gondola,true);
+  let detail=null;
+  const cabins=new T.InstancedMesh(near,carrierMaterial(T),way.count);
   cabins.name=way.key+' carriers';
   cabins.instanceMatrix.setUsage(T.DynamicDrawUsage);
   // All vehicles stay within five metres of a grip on this line.
@@ -331,6 +365,9 @@ function lift(T,group,way,site){
     }
     frame.visible=distance<1900**2;
     cabins.visible=distance<1150**2;
+    const close=distance<FINE_M**2&&fineGraphics();
+    if(close)detail??=carrier(T,way.gondola,false,true);
+    cabins.geometry=close?detail:distance<FAR_M**2?near:far;
     if(!cabins.visible){last=-1;return;}
     // Pause outside this valley, including a hidden tab. Retain the last
     // cabin positions when reduced motion changes in the middle of a run.

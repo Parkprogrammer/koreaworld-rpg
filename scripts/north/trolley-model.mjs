@@ -4,12 +4,14 @@
 // Four tyre assemblies and two roof poles move independently at street level.
 import { writeFileSync } from 'node:fs';
 import { packModels, PI, sin, cos } from './model-kit.mjs';
+// --detail writes the finer near model for medium graphics and above.
+const fine=process.argv.includes('--detail');
 
 const sides=[-1,1], red=0xb8293c, trim=0x832038;
 const rubber=0x20222a, frame=0x17232b, glass=0x354c58, grey=0x8b999d, rim=0xc3c9c6;
 
 function wheel(m){
-  const n=m.near?28:10;
+  const n=m.near?(fine?28:18):10;
   const pt=(i,r,z)=>[cos(i*2*PI/n)*r,sin(i*2*PI/n)*r+(m.near?0:.48),z];
   // Centred on the axle, positive Z is outboard. A turned rear face keeps
   // the inside dark as the two front wheels steer out of the wheel wells.
@@ -271,19 +273,19 @@ function body(m){
     // Walkway planks beside the poles, their base frame and lead-in cables.
     for(const s of sides){
       m.box(-2.05,s*.86,1.1,.2,2.94,3.05,frame);
-      m.beam([-.84,3.16,s*.36],[-2.6,3.05,s*.36],.05,rubber,8);
-      m.beam([-1.38,3.15,s*.7],[-.3,3.15,s*.7],.07,frame,8);
+      m.beam([-.84,3.16,s*.36],[-2.6,3.05,s*.36],.05,rubber,fine?8:5);
+      m.beam([-1.38,3.15,s*.7],[-.3,3.15,s*.7],.07,frame,fine?8:5);
       for(let k=0;k<4;k++)m.disc(-.84,s*.36,k%2?.13:.19,3.13+k*.06,3.19+k*.06,k%2?rubber:0x85513d,16);
       // Swept corner posts soften the change from the ends to the sides.
       for(const e of sides){
         const f=e>0?(hamhung?.076:.215):(hamhung?.076:.055),x=y=>e*(5.35-f*Math.max(0,y-1.35));
-        m.beam([x(.4),.4,s*1.12],[x(1.35),1.35,s*1.12],.13,hamhung?blue:shell,10);
-        m.beam([x(1.35),1.35,s*1.12],[x(2.82),2.82,s*1.12],.13,shell,10);
+        m.beam([x(.4),.4,s*1.12],[x(1.35),1.35,s*1.12],.13,hamhung?blue:shell,fine?10:6);
+        m.beam([x(1.35),1.35,s*1.12],[x(2.82),2.82,s*1.12],.13,shell,fine?10:6);
       }
-      m.beam([5.1,.32,s*1.16],[5.42,.32,s*.9],.13,hamhung?frame:trim,10);
-      m.beam([-5.1,.32,s*1.16],[-5.42,.32,s*.9],.13,hamhung?frame:trim,10);
+      m.beam([5.1,.32,s*1.16],[5.42,.32,s*.9],.13,hamhung?frame:trim,fine?10:6);
+      m.beam([-5.1,.32,s*1.16],[-5.42,.32,s*.9],.13,hamhung?frame:trim,fine?10:6);
       m.box(4.62,s*1.23,.09,.04,.94,1.03,0xf6a746);
-      m.beam([5,2.82,s*1.215],[-5.16,2.82,s*1.215],.06,grey,8);
+      m.beam([5,2.82,s*1.215],[-5.16,2.82,s*1.215],.06,grey,fine?8:5);
     }
   }else m.box(-.08,0,10.16,2.08,2.79,2.98,shell);
   for(const s of sides){
@@ -292,7 +294,7 @@ function body(m){
   m.box(-.84,0,1.16,1.46,2.97,3.13,grey);
   m.box(1.78,0,1.74,1.21,2.97,3.12,rim);
   for(const s of sides){
-    m.disc(-.84,s*.36,.13,3.13,3.45,rubber,8);
+    m.disc(-.84,s*.36,.13,3.13,3.45,rubber,fine?8:5);
     if(!m.near)continue;
     m.box(-.84,s*.36,.37,.3,3.39,3.47,grey);
     m.box(-3.18,s*.64,1.26,.36,2.98,3.08,grey);
@@ -305,6 +307,6 @@ function body(m){
 
 const recipes={body,wheel,door:hamhung?foldingLeaf:door};
 const bytes=packModels(Object.keys(recipes).map(key=>({key,pack:true})),recipes);
-const out=hamhung?'hamhung-trolley-cars.bin':'trolley-cars.bin';
+const out=(hamhung?'hamhung-':'')+'trolley-cars'+(fine?'-detail':'')+'.bin';
 writeFileSync(process.argv.includes('--preview')?out:new URL('../../public/north/'+out,import.meta.url),bytes);
 console.log('Trolleybus model bytes',bytes.length);

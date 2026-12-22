@@ -624,6 +624,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
+  // Medium graphics and above load the finer near models of the same cars.
+  const detail = () => {
+    const g=globalThis.__game,q=g?.env?.quality;
+    return q&&q!=='low'&&!g.mobile?.lowSpecActive?'-detail':'';
+  };
   const file = async (name,cancel) => {
     const r = await get(name,cancel);
     return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
@@ -1093,7 +1098,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const job=rideJob={controller:new AbortController()};
     const fetchRide=name=>file(name,job.controller.signal);
     job.task=Promise.all([loadScenery(),loadHeritage('north-trolley.js'),
-      fetchRide(next.file),fetchRide(next.file+'-cars')]).then(([models,rides,data,cars])=>{
+      fetchRide(next.file),fetchRide(next.file+'-cars'+detail())]).then(([models,rides,data,cars])=>{
       if(signal.aborted || rideJob!==job)return;
       bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:models.decoder,
         data:JSON.parse(td.decode(data)),cars});
@@ -1176,7 +1181,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   let regional, preparingRail;
   function railTraffic(sections) {
     if(!scene || !loadHeritage || !sections?.length || signal.aborted)return;
-    preparingRail ||= Promise.all([loadScenery(),loadHeritage('north-trains.js'),file('rail-lines'),file('rail-cars')])
+    preparingRail ||= Promise.all([loadScenery(),loadHeritage('north-trains.js'),file('rail-lines'),file('rail-cars'+detail())])
       .then(([models,routes,data,cars])=>{
         if(signal.aborted)return;
         regional=routes.railFleet({T:globalThis.__game.THREE,scene,decode:models.decoder,
@@ -1198,7 +1203,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(vehicles) return vehicles.rebuild(tracks,x,z);
     if(!tracks.length){pending=null;return;}
     pending=[tracks,x,z];
-    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('tram-cars')])
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('tram-cars'+detail())])
       .then(([models,rides,data,cars])=>{
         if(signal.aborted)return;
         vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
