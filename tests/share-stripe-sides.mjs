@@ -1,5 +1,6 @@
 // V35 share-car stripe on side faces only (scripts/patches/share-stripe-sides.mjs; gpu-a shots-1212-r.md row 1).
 //   1. veh[3] pattern 6 needs |facet normal y| < 0.5 (model space, from derivatives of p), once; patterns 1 to 5 unchanged
+//      (pattern 5, the coach, follows its raked belt line cb and lost its 1.15 m chrome line in 5e0a0e847)
 //   2. on the real sedan_c and kcar_box parked geometry, the triangles crossing the stripe band (0.72 to 0.84 m): the condition keeps the
 //      upright ones (doors, wings, bumpers: most of the band area) and drops the top-facing ones (bonnet and boot tops), so no top face is striped
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import { setFleetSpecs } from '../src/traffic/index.js';
 const TM = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8')), s = TM.veh[3];
 const C = 'abs(y-.78)<.06&&abs(normalize(cross(dFdx(p),dFdy(p))).y)<.5;';
 assert.equal(s.split(C).length - 1, 1, 'side-face condition once in veh[3]');
-for (const t of ['P<1.5?y<.75||abs(y-1.5)<.05', 'P<2.5?abs(y-1.12)<.17', 'P<4.5?y>2.75||y<.7:P<5.5?y<1.1:', 'if(P>4.5&&P<5.5&&abs(y-1.15)<.05)']) assert.ok(s.includes(t), `pattern text kept: ${t}`);
+for (const t of ['P<1.5?y<.75||abs(y-1.5)<.05', 'P<2.5?abs(y-1.12)<.17', 'P<4.5?y>2.75||y<.7:P<5.5?y<cb||y>cb+.07&&y<cb+.11:']) assert.ok(s.includes(t), `pattern text kept: ${t}`);
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 globalThis.fetch = async url => { const fp = path.join(process.cwd(), 'public', String(url).replace(/^\.?\//, '')); const b = fs.readFileSync(fp); return { ok: true, arrayBuffer: async () => ab(b), json: async () => JSON.parse(b) }; };
 setFleetSpecs(JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')).fleetSpecs); await loadTrafficPack('models/traffic-pack.fmb');
