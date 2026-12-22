@@ -38,7 +38,7 @@ export function createSunHaze(renderer, world, camera) {
     // Before a picture. The shafts come from the depth of the last one.
     aim(scene, G = globalThis.__game) {
       sun.value.z = 0;
-      if (!scene) return; // indoors
+      if (!scene) return;
       sky ||= scene.children.find(o => o.isSky && o.material.uniforms?.sunPosition);
       const at = sky?.material.uniforms.sunPosition.value, { env, weather } = G || {};
       if (!at || !env || env.tod === 'night' || env.cutaway || at.y < -.07) return;

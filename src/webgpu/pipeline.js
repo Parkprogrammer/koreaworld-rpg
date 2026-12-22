@@ -99,7 +99,7 @@ function createChain(renderer, scene, camera, tier) {
       renderer._nodes.nodeFrame.update();
       motion.begin(camera);
       reflections?.next();
-      haze.aim(draw ? null : scene);
+      haze.aim(draw ? null : scene); // a room or a train in front has no open air
       try { pipeline.render(); } finally { layers = null; }
       mirror.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); mirror.ready = true;
       exposure.measure();
