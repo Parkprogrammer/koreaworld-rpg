@@ -9,7 +9,7 @@ const HOOK = '#include <emissivemap_fragment>', BEGIN = '#include <begin_vertex>
 // Lamps stand at the foot of the wall and point up. k: strength, h: height in metres where
 // the light has dropped to about a third, s: lamp spacing, c: linear lamp colour, y: ground.
 const FLOOD = {
-  'myeongdong-cathedral': { name: /^Brickwork$/, k: 1.5, h: 17, s: 4.2, y: 0, c: [1, .76, .48] },
+  'myeongdong-cathedral': { name: /^Brickwork$/, k: 1.5, h: 17, s: 4.2, y: 0, c: [1, .82, .58] },
 };
 // These already carry painted lamp pools, but the masonry under the light was left out,
 // so the blocks looked like plaster and the buttresses like bronze. The value is about 1 / the mean albedo.
@@ -119,7 +119,7 @@ export function openRooms(scene, tower) {
   for (const wall of walls.values()) {
     const [x, , z] = wall[0].p[0], hotel = Math.hypot(x - tower.hotel[0], z - tower.hotel[1]) < tower.hotel[2];
     const bay = hotel ? 3.6 : tower.bay, left = Math.min(...wall.map(r => r.left));
-    who += 1.37;
+    who++;
     let storey = -1, last = 1e9;
     for (const r of wall.sort((a, b) => b.p[2][1] - a.p[2][1])) {
       if (last - r.p[2][1] > 1) { storey++; last = r.p[2][1]; }
@@ -143,14 +143,16 @@ export function openRooms(scene, tower) {
   m.onBeforeCompile = shader => {
     facade(shader);
     shader.uniforms.uRoomRates = windowRates;
-    shader.vertexShader = 'attribute vec4 aRoom;\nvarying vec2 vRoom;\nflat varying vec2 vRoomId;\n' + shader.vertexShader.replace(BEGIN, BEGIN + '\nvRoom = aRoom.xy; vRoomId = aRoom.zw;');
-    shader.fragmentShader = 'uniform vec4 uRoomRates;\nvarying vec2 vRoom;\nflat varying vec2 vRoomId;\n' + officeNight + shader.fragmentShader.replace(HOOK, HOOK + /* glsl */ `
+    shader.vertexShader = 'attribute vec4 aRoom;\nvarying vec4 vRoom;\n' + shader.vertexShader.replace(BEGIN, BEGIN + '\nvRoom = aRoom;');
+    shader.fragmentShader = 'uniform vec4 uRoomRates;\nvarying vec4 vRoom;\n' + officeNight + shader.fragmentShader.replace(HOOK, HOOK + /* glsl */ `
   {
-    vec2 cell = vec2(floor(vRoom.x), vRoomId.x), soft = max(fwidth(vRoom), .001);
-    if (vRoomId.y > 0.) totalEmissiveRadiance *= officeNight(cell, vec2(fract(vRoom.x), vRoom.y), soft, vRoomId.y, uRoomRates.z);
+    // Storey and wall are whole numbers. Rounding undoes the interpolation.
+    float wall = floor(vRoom.w + .5);
+    vec2 cell = vec2(floor(vRoom.x), floor(vRoom.z + .5)), soft = max(fwidth(vRoom.xy), .001);
+    if (wall > 0.) totalEmissiveRadiance *= officeNight(cell, vec2(fract(vRoom.x), vRoom.y), soft, wall, uRoomRates.z);
     else {
       // Hotel guests: one window each, warm lamps, asleep when the homes are.
-      vec3 h = fract(vec3(cell.xyx + vRoomId.y) * .1031); h += dot(h, h.yzx + 33.33);
+      vec3 h = fract(vec3(cell.xyx + wall) * .1031); h += dot(h, h.yzx + 33.33);
       float who = fract((h.x + h.y) * h.z), level = fract((h.x + h.z) * h.y);
       totalEmissiveRadiance *= step(who, uRoomRates.x + .5 * uRoomRates.y) * mix(.45, 1., level) * mix(1., .55, vRoom.y) * vec3(.58, .41, .21);
     }
