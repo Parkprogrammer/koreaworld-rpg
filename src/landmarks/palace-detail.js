@@ -1,4 +1,4 @@
-import {prepareGrounds,connect,surround,pavingHeight} from './palace-grounds.js';
+import {swap,prepareGrounds,connect,surround,pavingHeight} from './palace-grounds.js';
 import {prepareHall,installHall,releaseHall} from '../hall.js';
 // Placement estimates in each existing landmark frame (metres, Y up).
 // [asset, x, z, elevation, yaw, footprint half extents, model pivot, scale]
@@ -71,8 +71,8 @@ function finish(name,m){
   if(m.aoMap)m.aoMapIntensity=.46;
 }
 
-export function loadHeritage(loader,name){
-  return loader().then(l=>l.loadAsync('models/khs/'+name+'.glb')).then(({scene})=>{
+export function loadHeritage(loader,name,signal){
+  return prepareGrounds().then(lib=>lib.fetchModel(loader,'models/khs/'+name+'.glb',signal)).then(({scene})=>{
     // Map the FBX floor centre and front axis to the walking frame.
     if(name==='injeongjeon'||name==='geunjeongjeon'){
       const raw=scene;
@@ -104,45 +104,11 @@ export function loadHeritage(loader,name){
     return scene;
   });
 }
-// Preserve surrounding halls, courtyards, lights and gardens in shared meshes.
-// Rebuild the index only on a detail transition, never on ordinary frames.
-function swap(T,e){
-  const group=e.nearGroup,active=[...(e.khs||[]).filter(s=>s.obj),...(e.surveyCuts||[])];
-  for(const o of group.children){
-    if(!o.isMesh)continue;
-    const g=o.geometry,p=g.attributes.position;
-    if(!o.khsIndex)o.khsIndex={base:g.index};
-    const {base}=o.khsIndex;
-    if(!active.length){g.setIndex(base);g.setDrawRange(0,Infinity);continue;}
-    if(['gwanghwamun','daehanmun','changdeokgung-donhwamun'].includes(e.id)){
-      g.setDrawRange(0,0);continue;
-    }
-    o.updateMatrix();
-    const out=[],v=new T.Vector3(),count=base?base.count:p.count;
-    for(let k=0;k<count;k+=3){
-      const a=base?base.getX(k):k,b=base?base.getX(k+1):k+1,c=base?base.getX(k+2):k+2;
-      v.set((p.getX(a)+p.getX(b)+p.getX(c))/3,(p.getY(a)+p.getY(b)+p.getY(c))/3,(p.getZ(a)+p.getZ(b)+p.getZ(c))/3).applyMatrix4(o.matrix);
-      if(!active.some(({spec:[name,x,z,,yaw,w,d]})=>{
-        const dx=v.x-x,dz=v.z-z,cs=Math.cos(yaw),sn=Math.sin(yaw);
-        const u=Math.abs(dx*cs-dz*sn),along=dx*sn+dz*cs;
-        // Remove the old plain markers and path strips, preserving the side galleries.
-        if(name==='geunjeongjeon'&&along>=37&&along<81&&u<6.1)return true;
-        if(name==='myeongjeongjeon'&&along>=17&&along<61&&u<6.1)return true;
-        if(name==='junghwajeon'&&along>=21&&along<55&&u<6.2)return true;
-        return u<w && Math.abs(along)<d && name!=='deoksu-bridge';
-      }))out.push(a,b,c);
-    }
-    // Reuse the GPU index buffer during repeated near/far switches.
-    const pool=o.khsIndex.pool??=new T.BufferAttribute(new Uint32Array(count),1);
-    pool.array.set(out);pool.needsUpdate=true;
-    g.setIndex(pool);g.setDrawRange(0,out.length);
-  }
-}
-export function heritageStream(T,loader,free,ground,source,surface,garden,root){
+export function heritageStream(T,loader,free,ground,source,surface,garden,root,renderer){
   let extra,closed=false,hosts;
   const hostPattern=/^(palace-(gyeongbokgung|changdeokgung|changgyeonggung|deoksugung|jongmyo|sajikdan)|changdeokgung|changgyeonggung|jongmyo)$/;
   import(/* @vite-ignore */ new URL('palaces/stream.js',document.baseURI).href).then(lib=>{
-    if(!closed)extra=lib.surveyStream(T,root,loader,free,ground,prepareHall,installHall,releaseHall);
+    if(!closed)extra=lib.surveyStream(T,root,loader,free,ground,()=>Promise.all([prepareHall(),prepareGrounds()]),installHall,releaseHall,renderer);
   }).catch(err=>console.warn('Survey stream',err));
   function survey(x,z,entries){
     if(!extra)return;
@@ -174,7 +140,7 @@ export function heritageStream(T,loader,free,ground,source,surface,garden,root){
   }
   function clear(e){
     if(!e.khs)return;
-    for(const s of e.khs)if(s.obj){release(s.obj);}
+    for(const s of e.khs){s.job?.abort();if(s.obj)release(s.obj)}
     e.khs=null;
   }
   function update(e,dx,dz){
@@ -186,13 +152,18 @@ export function heritageStream(T,loader,free,ground,source,surface,garden,root){
       const r=Math.hypot(dx+x*cs+z*sn,dz-x*sn+z*cs);
       // Load the new meshes before reaching the previous gate on each tour.
       const radius=name==='geunjeongjeon'?202:name==='geunjeongmun'?211:name==='injeongjeon'?151:138;
+      s.distance=r;
+      if(r>radius+47)s.job?.abort();
       if(r>radius+47&&s.obj){
         release(s.obj);s.obj=null;swap(T,e);
       }
       if(r>radius||s.obj||s.busy||performance.now()<s.retry)continue;
       s.busy=true;
-      Promise.all([prepareGrounds(),prepareHall()]).then(()=>loadHeritage(loader,name)).then(model=>{
-        if(e.khs!==slots){free(model);return;}
+      const {signal}=s.job=new AbortController();
+      prepareGrounds().then(lib=>lib.enqueue(s,signal,async()=>{
+        const [model]=await Promise.all([loadHeritage(loader,name,signal),prepareHall()]);
+        if(!signal.aborted)await lib.warm(renderer,model,signal);
+        if(closed||signal.aborted||e.khs!==slots){free(model);return;}
         const obj=new T.Group();obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(...scale);
         // Match the existing sloping walkway in its survey frame.
         if(name==='changdeok-bridge'){
@@ -200,12 +171,14 @@ export function heritageStream(T,loader,free,ground,source,surface,garden,root){
         }
         if(name==='okcheongyo')obj.rotateX(.15);
         model.position.set(...pivot).multiplyScalar(-1);
-        installHall(name,model);obj.add(model);group.add(obj);s.obj=obj;
+        await installHall(name,model,null,signal);
+        if(signal.aborted){free(model);return}
+        obj.add(model);group.add(obj);s.obj=obj;
         connect(T,obj,name,ground);
         if(name==='deoksu-bridge')bridge=obj;
         swap(T,e);
         obj.userData.releaseGrounds=surround(T,obj,name,source,surface,garden);
-      }).catch(err=>{s.retry=performance.now()+30000;console.warn('KHS',name,err);}).finally(()=>{s.busy=false;});
+      })).catch(err=>{if(signal.aborted)return;s.retry=performance.now()+30000;console.warn('KHS',name,err);}).finally(()=>{s.job=null;s.busy=false;});
     }
   }
   return {update,clear,platformAt,survey,dispose(){closed=true;extra?.dispose()}};
