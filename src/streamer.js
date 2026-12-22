@@ -1826,7 +1826,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }).catch(console.warn);
   // Buildings whose tile is waiting for its upload, or hidden, hide nothing yet.
   const horizon = createHorizon(() => {
-    const out = [];
+    const out = [collider.extra];
     if (root.visible) for (const [k, list] of collider.byChunk) { const e = loaded.get(k); if (e && !e.waiting && e.group?.visible) out.push(list); }
     return out;
   }, heightAt);

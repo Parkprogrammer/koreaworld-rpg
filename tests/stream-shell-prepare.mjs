@@ -72,12 +72,14 @@ drain();
 assert.equal(values.size, 1, 'a cancelled preparation must not upload');
 
 const next = pool.prepare('wall', material, true, true, large, proxy, true);
-for (let i = 0; i < 8; i++) {
-  assert.equal(next.next().done, false, 'at most 4096 indices per preparation slice');
+// Cutting the tile into runs takes a few slices, then come eight of 4096 indices each.
+let final, slices = 0;
+while (!(final = next.next()).done) {
+  slices++;
   drain();
   assert.equal(values.size, 1, 'no partial index uploads while preparation is suspended');
 }
-const final = next.next();
+assert.ok(slices >= 8 && slices <= 14, 'at most 4096 triangles or indices per preparation slice: ' + slices);
 assert.equal(final.done, true);
 assert.equal(final.value.vs, 3, 'cancelled vertex space is available again');
 drain();

@@ -178,7 +178,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
     gl ||= r.getContext();
     upload(r, camera);
     if (horizon && camera.userData.main) {
-      horizon.update(camera); if (globalThis.__noHorizon) horizon.off();
+      horizon.update(camera);
       r.occluded = horizon.hides;
     }
     return sb.call(this, r, s, camera, ...a);
@@ -214,7 +214,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
       if (shadow ? !casts(r, P) : !inSphere(P, r.x, r.y, r.z, r.rad)) continue;
       const hide = horizon && !shadow && cam.userData?.main;
       const F = r.runs;
-      if (!F || globalThis.__noRuns || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = r.ni; }
+      if (!F || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = r.ni; }
       else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.box(F[o], F[o + 1], F[o + 2], F[o + 4], F[o + 5], F[o + 6]))) {
         // Neighbouring runs go out as one draw.
         if (U[o + 3] - end > GAP) { at = U[o + 3]; S[k++] = (r.is + at) * 4; }

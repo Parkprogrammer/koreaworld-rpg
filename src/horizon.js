@@ -17,10 +17,11 @@ export function createHorizon(lists, ground) {
   let ex = 0, ey = 0, ez = 0, on = false, walls = [], wx = NaN, wz = NaN, shown = [];
 
   // Upright, closed, solid outlines only: no stilts, no pitched roofs (their stated height is the ridge), no ledges.
+  // A modelled landmark says so itself (solid).
   function gather() {
     walls = [];
     for (const list of shown) for (const b of list) {
-      if (!('ridge' in b) || b.pil || b.gw || b.proceduralFacade || !(b.pts?.length > 5)) continue;
+      if (!('ridge' in b || b.solid) || b.pil || b.gw || b.proceduralFacade || !(b.pts?.length > 5)) continue;
       if (Math.max(b.x0 - ex, ex - b.x1, 0) > REACH || Math.max(b.z0 - ez, ez - b.z1, 0) > REACH) continue;
       const q = b.pts, n = q.length / 2, p = new Float64Array(n * 2 + 2);
       let area = 0;
@@ -70,7 +71,7 @@ export function createHorizon(lists, ground) {
   function update(camera) {
     const m = camera.matrixWorld.elements;
     ex = m[12]; ey = m[13]; ez = m[14];
-    on = ey > ground(ex, ez) - 1;
+    on = self.enabled && ey > ground(ex, ez) - 1;
     if (!on) return;
     const now = lists();
     if (now.length !== shown.length || now.some((l, i) => l !== shown[i]) || !(Math.abs(ex - wx) < MOVE && Math.abs(ez - wz) < MOVE)) { shown = now; wx = ex; wz = ez; gather(); }
@@ -100,14 +101,17 @@ export function createHorizon(lists, ground) {
   // Asked by three for every mesh inside the view (scripts/vite-three-lean.mjs). Labels that ignore depth stay.
   const c = new Vector3();
   function hides(o, camera) {
-    if (!on || !camera.userData.main || o.material.depthTest === false) return false;
-    const s = o.boundingSphere || o.geometry.boundingSphere;
-    if (!s) return false;
+    if (!camera.userData.main || o.material.depthTest === false) return false;
+    const s = o.boundingSphere === undefined ? o.geometry.boundingSphere : o.boundingSphere, { reach } = o.userData;
+    if (!s || !on && !reach) return false;
     c.copy(s.center).applyMatrix4(o.matrixWorld);
     const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
+    // Thin things that are less than a few pixels wide from further away say so in userData.reach (metres).
+    if (reach && Math.hypot(c.x - ex, c.y - ey, c.z - ez) > reach + r) return true;
     return box(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
   }
 
-  globalThis.__hz = { walls: () => walls, sky, RINGS };
-  return { update, box, hides, get on() { return on; }, off() { on = false; }, get walls() { return walls.length; } };
+  // __koopHorizon.enabled = false draws everything again, to compare pictures.
+  const self = globalThis.__koopHorizon = { enabled: true, update, box, hides, get walls() { return walls.length; } };
+  return self;
 }
