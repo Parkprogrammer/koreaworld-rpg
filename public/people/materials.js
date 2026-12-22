@@ -106,12 +106,12 @@ export function createMaterials(THREE) {
           diffuseColor.rgb *= 1. - uMake * inEye * vec3(.52, .60, .62) * smoothstep(.10, .03, up) * (1. - wet) * smoothstep(.10, .45, vLid.w) * smoothstep(1., .86, vLid.w); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .018, .015), cave);
         diffuseColor.rgb = mix(diffuseColor.rgb, uHair * (1.1 + .5 * fine.z), scalp * .97);`],
-      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .10 * fine.z * fineK - .05 * oil + .10 * aged - .05 * made; roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
+      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .16 * fine.z * fineK - .09 * oil + .10 * aged - .05 * made; roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
       ['#include <normal_fragment_maps>', `fine.xy *= mix(1., 1.8, aged);
         if (front * fineK > .01) { vec2 e = vec2(1. / 1536., 0.); fine.xy += front * mix(.7 + .35 * uAge, 1.7, lip) * 12. * vec2(near.r - texture2D(uClose, fu + e).r, near.r - texture2D(uClose, fu + e.yx).r); }
         if (aged > .01) { vec2 e = vec2(.0012, 0.); float h0 = dot(was.rgb, vec3(1.)); fine.xy += aged * 9. * vec2(h0 - dot(texture2D(uOld, hu + e).rgb, vec3(1.)), h0 - dot(texture2D(uOld, hu + e.yx).rgb, vec3(1.))) / max(fineK, .3); }
         if (inHand > .5) { vec2 e = vec2(1. / 1024., 1. / 1536.); vec3 hx = texture2D(uMarks, mu + vec2(e.x, 0.)).rgb, hy = texture2D(uMarks, mu + vec2(0., e.y)).rgb; float v = .02 + .13 * uAge; fine.xy = fine.xy * (1. - nail) + (.45 + .75 * uAge) * (1. - nail) * 12. * vec2(high - hx.r - hx.g * v, high - hy.r - hy.g * v) / max(fineK, .3); }
-        ${BUMP('.30')}`],
+        ${BUMP('.42')}`],
       ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         void RE_Skin(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
           RE_Direct_Physical(L, P, N, V, C, m, r);
@@ -127,7 +127,7 @@ export function createMaterials(THREE) {
         #if NUM_DIR_LIGHTS > 0
           form += .26 * dot(normal, directionalLights[0].direction);
         #endif
-          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open * mix(.72, 1., lip); reflectedLight.directSpecular *= mix(.4, 1., open); }`]]);
+          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open * mix(.95, 1., lip) * clamp(1. + fine.z * 1.1 * fineK, .35, 1.7); reflectedLight.directDiffuse *= mix(vec3(.86, .77, .72), vec3(1.), scalp); reflectedLight.directSpecular *= mix(.4, 1., open) * clamp(1. + fine.z * 1.1 * fineK, .35, 1.7); }`]]);
   });
 
   // Vertex colour: light lost in the folds. Fibres catch light at the rim (fuzz).
@@ -198,7 +198,7 @@ export function createMaterials(THREE) {
       ['#include <normal_fragment_maps>', 'normal = normalize(normal + (tu * iris.x + tv * iris.y) * .34 * dome);'],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 R = reflect(-normalize(vViewPosition), normal), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float sky = .75 * smoothstep(.50, .95, dot(R, normalize(up * .9 + vec3(-.35, 0., .75)))) ; // a soft window of sky in every eye
-          reflectedLight.indirectSpecular *= 1. - dome; vec3 P = tu * iris.x + tv * iris.y; vec2 at = vec2(P.x, dot(P, up)), spot = (at - vec2(-.26, .36)) / vec2(.21, .17); reflectedLight.indirectSpecular += (sky * .12 * dome + 9. * smoothstep(1.4, .3, length(spot)) + .5 * smoothstep(1.1, .3, length(spot + vec2(-2.4, 3.6)) * 1.5)) * sqrt(vColor.r) * (irradiance + iblIrradiance) * .045; reflectedLight.indirectSpecular *= vColor.r; reflectedLight.directSpecular *= smoothstep(.2, .7, vColor.r) * mix(1., smoothstep(-.3, .3, at.y), dome); }`]]);
+          reflectedLight.indirectSpecular *= 1. - dome; vec3 P = tu * iris.x + tv * iris.y; vec2 at = vec2(P.x, dot(P, up)), spot = (at - vec2(-.26, .25)) / vec2(.20, .17); reflectedLight.indirectSpecular += (sky * .30 * dome + 24. * smoothstep(1.4, .3, length(spot)) + .5 * smoothstep(1.1, .3, length(spot + vec2(-2.4, 3.6)) * 1.5)) * sqrt(vColor.r) * (irradiance + iblIrradiance) * .045; reflectedLight.indirectSpecular *= vColor.r; reflectedLight.directSpecular *= smoothstep(.2, .7, vColor.r) * mix(1., smoothstep(-.3, .3, at.y), dome); }`]]);
   });
 
   // Teeth and tongue: uv.x runs from the middle to the back (lower row from .5), uv.y from the gum to the edge, the tongue lies above .8.
