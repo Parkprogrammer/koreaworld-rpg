@@ -7,8 +7,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const profile = {
-  'traffic-blueBus': [0.86, 0.82, 5.51, 6, 1.06, 1, -5.51, 1],
-  'traffic-greenBus': [0.86, 0.82, 5.51, 6, 1.06, 1, -5.51, 1],
+  'traffic-blueBus': [0.8, 0.86, 5.497, 6, 1.03, 1.04, -5.497, 1],
+  'traffic-greenBus': [0.8, 0.86, 5.497, 6, 1.03, 1.04, -5.497, 1],
   // Centre of the outer headlamp strip, excluding the two vertices on the grille.
   'traffic-taxi': [0.75, 0.538, 2.324, 12, 0.768, 0.864, -2.341, 1],
   'traffic-sedan': [0.707, 0.647, 2.216, 9, 0.728, 0.857, -2.264, 1],

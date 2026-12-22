@@ -87,7 +87,8 @@ fs.writeFileSync(fleetOut, fleetBin);
 const trafficPacker = createPacker();
 const trafficModels = {};
 const trafficSpecs = [
-  ['shuttle', undefined],
+  // 길거리 시내버스: 가까운 모델(seoul-bus.glb)과 같은 그림("city")을 쓴다. 디테일 버전은 scripts/bake-city-bus.mjs
+  ['shuttle', undefined, 'city'],
   // 2026-12-11 택시는 흰 차체로 굽고 인스턴스 색(주황,은색,흰색,검정)으로 칠한다
   ['sedan_mid', 0xf2f4f7],
   ['sedan_c', 0xf2f4f7],
@@ -126,18 +127,18 @@ const trafficSpecs = [
   ['firetruck', 'tr'],
   ['scooter_125', 'rider'], // Shared only by moving traffic slots, never baked onto parked bikes.
 ];
-for (const [id, finish] of trafficSpecs) {
+for (const [id, finish, look = finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');
-  trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
+  trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, look));
 }
 // 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
 // 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게, 먼 형상은 그 30%로 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
 const LARGE = /^(truck_1t|shuttle|firetruck)$/;
-for (const [id, finish] of trafficSpecs) {
-  const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
+for (const [id, finish, look = finish] of trafficSpecs) {
+  const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, look), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
   const most = LARGE.test(id) ? 10000 : 5000;
   // 트럭, 버스, 작업차는 모델 도구(kit.js)가 등과 창을 살려 직접 만든 두 버전을 쓴다. 일반 버전이 10,000개를 조금 넘는 차도 그대로 둔다
-  if (LARGE.test(id)) for (const level of ['~std', '~far']) { const g = FM.parkedGeometry(id, finish, level); if (level === '~std' && n(g) > n(near) * .9) continue; trafficModels[key + level] = trafficPacker.addGeo(g); console.log(`  ${key}: ${n(near)} -> ${n(g)} triangles ${level}`); }
+  if (LARGE.test(id)) for (const level of ['~std', '~far']) { const g = FM.parkedGeometry(id, look, level); if (level === '~std' && (look === 'city' || n(g) > n(near) * .9)) continue; trafficModels[key + level] = trafficPacker.addGeo(g); console.log(`  ${key}: ${n(near)} -> ${n(g)} triangles ${level}`); }
   if (!(key + '~std' in trafficModels) && n(near) > most) {
     const std = stdGeometry(near, most);
     trafficModels[key + '~std'] = trafficPacker.addGeo(std);
@@ -170,8 +171,8 @@ fs.writeFileSync(trafficOut, trafficBin);
   });
   // parkedGeometry와 같은 순서(traverseVisible, 정점색 메시)로 삼각형을 센다
   const doors = {};
-  for (const [id, finish] of trafficSpecs) {
-    const m = FM.create(id, finish), leaf = m.children.find(o => /^door-\d+$/.test(o.name) && o.userData.side === 1);
+  for (const [id, finish, look = finish] of trafficSpecs) {
+    const m = FM.create(id, look), leaf = m.children.find(o => /^door-\d+$/.test(o.name) && o.userData.side === 1);
     let t = 0, t0 = -1, n = 0;
     m.traverseVisible(o => {
       if (!o.isMesh || !o.geometry.attributes.color) return;

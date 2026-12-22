@@ -754,7 +754,7 @@ function template(id,finish){
   let slots;
   const car=isCar(id,finish); // 승용차와 긴급차(cars.js)는 법선과 음영을 스스로 갖는다
   if(car)slots=buildCar(id,root,spec,finish,{shape,tri,quad,beam,box,part,seatList,specs});
-  else if(id==="shuttle"&&finish==="city")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,city:true});
+  else if(id==="shuttle"&&/^city/.test(finish))slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,city:true,fine:finish==="city-fine"});
   else if(id==="shuttle"&&finish==="coach")slots=Buses.coach(root,{part:solidPart});
   else if(id==="shuttle")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle});
   else if(id==="scooter_125")slots=scooter(root,finish,{shape,part,tri,quad});

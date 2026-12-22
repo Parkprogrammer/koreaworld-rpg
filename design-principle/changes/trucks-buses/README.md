@@ -27,9 +27,9 @@ Before is `main` 1cee771a, drawn with the same camera and light. Orange marks ch
 
 ## 세 버전 / Three versions
 
-중화질 이상에서는 가까이에서 디테일 버전, 조금 떨어지면 일반 버전, 그보다 멀면 멀리 버전을 그린다. 저화질은 일반 버전과 멀리 버전만 쓴다. 도로 차의 전환 거리는 화각 60도 기준이다. 시내버스는 140 m 안에서 따로 만든 버스 모델(8,425)을 쓰고, 그 밖에서 셔틀버스의 버전을 버스 도색으로 쓴다. 굴착기는 디테일 버전도 1만을 넘지 않아 일반 버전과 같다.
+중화질 이상에서는 가까이에서 디테일 버전, 조금 떨어지면 일반 버전, 그보다 멀면 멀리 버전을 그린다. 저화질은 일반 버전과 멀리 버전만 쓴다. 도로 차의 전환 거리는 화각 60도 기준이다. 시내버스도 같은 거리에서 세 버전으로 바뀐다. 디테일 버전은 바퀴, 등, 문 손잡이, 냉방기 송풍구, 배기관 같은 부품을 더한 것이다. 굴착기는 디테일 버전도 1만을 넘지 않아 일반 버전과 같다.
 
-Medium graphics and above draw the detailed version up close, the normal one a little further away and the far one beyond that. Low graphics use only the normal and far ones. Road vehicle distances are for a 60 degree field of view. City buses use their own model (8,425) within 140 m and the shuttle bus versions in city bus colours beyond it. The excavator is under 10,000 even when detailed, so its normal version is the same.
+Medium graphics and above draw the detailed version up close, the normal one a little further away and the far one beyond that. Low graphics use only the normal and far ones. Road vehicle distances are for a 60 degree field of view. City buses switch between three versions at the same distances. The detailed one adds rounder wheels, lamp rings, door handles, roof fans and an exhaust pipe. The excavator is under 10,000 even when detailed, so its normal version is the same.
 
 | 삼각형 / Triangles | 디테일 / Detailed | 일반 / Normal | 멀리 / Far | 전환 거리 / Switch |
 | --- | ---: | ---: | ---: | ---: |
@@ -42,7 +42,7 @@ Medium graphics and above draw the detailed version up close, the normal one a l
 | 이동식 크레인 / Mobile crane | 12,596 | 10,432 | 2,772 | 25 m, 60 m |
 | 굴착기 / Excavator | 6,371 | 6,371 | 2,124 | 25 m, 60 m |
 | 소방차 / Fire engine | 13,729 | 11,836 | 2,356 | 25 m, 60 m |
-| 셔틀버스 / Shuttle bus | 9,877 | 7,792 | 1,483 | 25 m, 60 m |
+| 시내버스 / City bus | 12,116 | 8,473 | 1,545 | 25 m, 60 m |
 | 고속버스 / Express coach | 9,730 | 7,836 | 1,408 | 25 m, 60 m |
 | 농가 1톤 트럭 / Farm truck | 7,454 | 5,127 | 1,667 | 44 m, 110 m |
 | 트랙터 / Tractor | 8,217 | 6,929 | 2,117 | 44 m, 110 m |

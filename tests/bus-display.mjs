@@ -33,10 +33,11 @@ try {
   await loadTrafficPack('models/traffic-pack.fmb');
   const st = {pos:new THREE.Vector3(),mode:'walk',yaw:0,vy:0,onGround:true};
   const create = (scene, low) => createTrafficManager({scene, isLowSpec: () => low, manifest:{mapRoads:[[1,18,-120,0,0,0,120,0],[2,12,0,-120,0,0,0,120]],places:[],zones:[]},heightAt:()=>0, st, busLines:ws.busLines});
-  const tr = create(new THREE.Scene(), false);
+  const day = new THREE.Scene(), sun = new THREE.DirectionalLight(); sun.castShadow = true; day.add(sun);
+  const tr = create(day, false);
   await new Promise(resolve => setImmediate(resolve));
-  const models = () => requests.filter(p => /seoul-(bus|traffic(-2)?)\.glb$/.test(p)).map(p => p.split('/').pop()).sort();
-  assert.deepEqual(models(), ['seoul-bus.glb']);
+  const models = () => requests.filter(p => /seoul-(bus(-fine)?|traffic(-2)?)\.glb$/.test(p)).map(p => p.split('/').pop()).sort();
+  assert.deepEqual(models(), ['seoul-bus-fine.glb', 'seoul-bus.glb']);
   for (let i = 0; i < 45; i++) tr.update(.016,st.pos,null);
   const shader = mesh => {
     const s = {uniforms:{}, vertexShader:'#include <common>\n#include <color_vertex>', fragmentShader:'#include <common>\n#include <emissivemap_fragment>'};
@@ -48,12 +49,24 @@ try {
   for (const [kind,start] of [['blueBus',0],['greenBus',6]]) {
     const obj = tr.root.getObjectByName('traffic-' + kind);
     assert.equal(obj.hiIM.material.defines.TGLB,1);
-    for (const mesh of [obj.rIM,obj.hiIM]) {
+    const tris = m => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+    assert.ok(tris(obj.fi.hiIM) > tris(obj.hiIM) * 1.3 && tris(obj.fi.hiIM) <= 20000 && tris(obj.hiIM) <= 10000 && tris(obj.rIM.far) <= 3000);
+    for (const mesh of [obj.rIM,obj.rIM.far,obj.hiIM,obj.fi.hiIM]) {
       const u = shader(mesh);
       assert.deepEqual(u.uBusRows.value,[start,6]);
       texture ??= u.uBusText.value;
       assert.equal(u.uBusText.value,texture);
     }
+  }
+  // 디테일 25 m, 일반 60 m, 그 밖은 멀리. 저화질(그림자 끔)은 가까이에서도 일반 버전을 쓴다
+  {
+    const im = tr.root.getObjectByName('traffic-blueBus'), cam = new THREE.PerspectiveCamera(60, 1, .1, 500), sets = [im.fi.hiIM, im.hiIM, im.rIM, im.rIM.far];
+    const shown = z => { im.instanceMatrix.array.fill(0); im.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, -z)); day.onBeforeRender(null, day, cam); return sets.map(m => m.count); };
+    cam.updateMatrixWorld();
+    assert.deepEqual([20, 40, 59, 70, 160].map(shown), [[1,0,0,0], [0,1,0,0], [0,1,0,0], [0,0,0,1], [0,0,0,1]]);
+    sun.castShadow = false;
+    assert.deepEqual([20, 70].map(shown), [[0,1,0,0], [0,0,0,1]]);
+    sun.castShadow = true;
   }
   let disposed=0;
   texture.addEventListener('dispose',()=>disposed++);
