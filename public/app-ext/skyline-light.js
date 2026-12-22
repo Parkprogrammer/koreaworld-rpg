@@ -229,11 +229,15 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       // Exclude last cycle's reflections from this capture. Otherwise two
       // opposing panes repeatedly feed back into one another.
       u.uBlockMix.value=0;
+      // This target has one sample per texel. Without a firm cut every faint
+      // twig texel turns solid and bare crowns look leafy in the glass.
+      if (u.uTwigCut) u.uTwigCut.value=.6;
       shadow.autoUpdate=shadow.needsUpdate=false;
       renderer.setRenderTarget(write);
       renderer.render(scene,view);
     } finally {
       u.uBlockMix.value=weight;
+      if (u.uTwigCut) u.uTwigCut.value=0;
       renderer.setRenderTarget(previous);
       shadow.autoUpdate=auto; shadow.needsUpdate=pending;
     }

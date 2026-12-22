@@ -19,7 +19,7 @@ for (const id of ['tint','relief']) {
 
 const camera=new T.PerspectiveCamera(), scene=new T.Scene();
 const env={ tod:'noon', cutaway:false, setDaylight(d) { this.dome=d; } };
-const u={ uBlock:{value:null}, uBlockMix:{value:0}, uBlockEye:{value:new T.Vector3()}, uCladding:{value:0} };
+const u={ uBlock:{value:null}, uBlockMix:{value:0}, uBlockEye:{value:new T.Vector3()}, uCladding:{value:0}, uTwigCut:{value:0} };
 const shadowMap={autoUpdate:true,needsUpdate:true};
 const frames=[], centres=[], blends=[], textures=new Set(), targets=new Set();
 let bound=null, shown=null;
@@ -44,6 +44,7 @@ const renderer={
       blends.push(weight.value);
       return;
     }
+    assert.ok(u.uTwigCut.value>.4,'twigs are cut firmly while a face is drawn');
     assert.equal(shadowMap.autoUpdate,false);
     assert.equal(u.uBlockMix.value,0);
     assert.notEqual(bound.texture,u.uBlock.value,'no texture feedback');
@@ -77,6 +78,7 @@ const first=u.uBlock.value;
 assert.equal(first,shown.texture);
 effect.update(200);
 assert.equal(u.uBlock.value,first);
+assert.equal(u.uTwigCut.value,0,'and stay soft on screen');
 assert.equal(u.uBlockMix.value,1);
 camera.position.set(90,10,90);
 effect.update(201);
