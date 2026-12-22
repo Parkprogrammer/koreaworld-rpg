@@ -62,11 +62,12 @@ function createParachute() {
   return m;
 }
 
-// 여객기 비행 (조종은 경비행기와 같은 키). 공개 자료의 같은 급: 이륙 속도 약 75 m/s(145 kt), 고도 3 km 아래 제한 속도 250 kt = 128 m/s.
+// 최대 속도는 제원(fleetSpecs maxSpeed, boostSpeed) 한 곳에서 읽는다. 여객기: 순항 마하 0.78(833 km/h), 부스트는 최대 운용 마하 0.82(876 km/h).
+//   헬리콥터: 같은 급 H135 최대 259 km/h(제조사 제원). 경비행기: 놀이로 300 km/h(같은 급 172 는 순항 230 km/h). 두 기종의 부스트는 놀이다.
+// 여객기 비행 (조종은 경비행기와 같은 키). 이륙 속도 약 75 m/s(145 kt). 실제의 고도 3 km 아래 250 kt 제한은 두지 않는다(놀이, 게임 최고 고도가 2.6 km).
 //   가속은 놀이로 실제(약 2 m/s2)보다 빠르게 두어 활주 거리가 약 350 m 다. 돌기는 기울기로 정해지는 실제 선회율 g tan(기울기) / 속도
 const JET = { fly: 62, full: 80, sink: 9, taxi: 9, turn: .22, roll: .5, pitch: .3, gearUp: 25 };
-function stepJet(c, ud, lr, acc, brk, boost, air, dt) {
-  const top = boost ? 180 : 128;
+function stepJet(c, ud, lr, acc, brk, boost, air, dt, top) {
   c.speed = acc ? (c.speed > top ? max(top, c.speed - 6 * dt) : min(top, c.speed + (boost ? 13 : 8) * dt)) : brk ? max(air ? 60 : -2, c.speed - (air ? 5 : 9) * dt) : c.speed * pow(air ? .985 : .95, dt);
   const lift = clamp((c.speed - JET.fly) / (JET.full - JET.fly), 0, 1);
   if (air) {
@@ -82,12 +83,13 @@ function stepJet(c, ud, lr, acc, brk, boost, air, dt) {
   c.vy = lerp(c.vy || 0, lerp(-JET.sink * 2, c.speed * sin(c.pitch) * 1.15, lift), min(1, dt * (air ? 1.2 : 2.5)));
 }
 
-function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll) {
+function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll, spec) {
   const FC = getSh().ui.fltC, [fb, side, boost, ud, acc, brk] = axes(keys), lr = -side;
   const g = heightAt(c.pos.x, c.pos.z), isJ = id === JET_ID, isC = id === FC[5] || isJ;
-  if (isJ) stepJet(c, ud, lr, acc, brk, boost, c.pos.y > g + .35, dt);
+  const top = boost ? spec.boostSpeed : spec.maxSpeed;
+  if (isJ) stepJet(c, ud, lr, acc, brk, boost, c.pos.y > g + .35, dt, top);
   else if (isC) {
-    c.speed = acc ? min(boost ? 115 : 84, c.speed + (boost ? 36 : 25) * dt) : brk ? max(-4, c.speed - 24 * dt) : c.speed * pow(.94, dt);
+    c.speed = acc ? min(top, c.speed + (boost ? 36 : 25) * dt) : brk ? max(-4, c.speed - 24 * dt) : c.speed * pow(.94, dt);
     if (c.pos.y > g + .35) {
       c.pitch = clamp((c.pitch || 0) + (ud * .85 - (c.pitch || 0) * 1.3) * dt, -.55, .65);
       c.roll = clamp((c.roll || 0) + (-lr * 1.6 - (c.roll || 0) * 2.4) * dt, -.85, .85);
@@ -97,10 +99,11 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
       c.pitch = clamp((c.pitch || 0) + (ud * .75 - (c.pitch || 0) * 3.5) * dt, -.1, .4);
       c.yaw += lr * (c.speed / 12) * dt;
     }
-    c.vy = lerp(c.vy || 0, max(0, c.speed - 11) * (.42 + max(-.15, c.pitch || 0) * 1.8) - 5.5, min(1, dt * 3));
+    // 오르내림은 기수 방향을 따른다: 수평이면 고도를 지키고, C 로 기수를 내리면 내려간다. 뜨는 속도 22~32 m/s(같은 급 이륙 약 28 m/s) 아래에서는 가라앉는다
+    c.vy = lerp(c.vy || 0, lerp(-9, c.speed * sin(c.pitch || 0), clamp((c.speed - 22) / 10, 0, 1)), min(1, dt * 3));
   } else {
     c.vy = lerp(c.vy || 0, ud * (boost ? 34 : 22), min(1, dt * 3.5));
-    c.speed = lerp(c.speed, fb * (boost ? 92 : 66), min(1, dt * 2.4));
+    c.speed = lerp(c.speed, fb * top, min(1, dt * 2.4));
     c.yaw += lr * 1.45 * dt;
     const air = c.pos.y > g + .3;
     c.pitch = air ? clamp(-c.speed / 130, -.35, .28) : 0; c.roll = air ? clamp(-lr * .28, -.35, .35) : 0;

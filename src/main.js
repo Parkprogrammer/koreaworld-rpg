@@ -377,9 +377,10 @@ addEventListener('keydown', e => {
   if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); map.bigOpen ? map.searchPlaces('') : openSearch(); return; }
   if (/^Key[EFG]$/.test(e.code) && D.body.classList.contains('ui-modal') && !R.npc?.open) return void ($('ph')?.classList.contains('on') && toast('📱 폰을 닫으면 (Esc) 차와 행동 키를 쓸 수 있어요')); // 창이 열려 있으면 세상 행동 키(E, F, G)는 무시, 폰이면 폰 알림 줄에 한 줄 안내
   if (trip.goal && /^(Key[WASD]|Arrow.+|Space|Escape)$/.test(e.code)) trip.stop();
-  if(st.airView && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey &&
+  // C 는 기체 하강이라 항공기의 시점은 V 로 바꾼다(차고는 Shift+V)
+  if((st.airView || st.mode==='drive' && fleet.isAircraft) && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey &&
       (e.code==='KeyV' || (e.code==='KeyC' && st.airRide))){
-    e.preventDefault();st.airView.next();return;
+    e.preventDefault();if(!e.repeat)st.airView ? st.airView.next() : R.cj?.setFp(!R.cj.fp);return;
   }
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;

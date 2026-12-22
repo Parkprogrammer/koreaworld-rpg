@@ -133,7 +133,10 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
     assert.ok(localDirection().z < -.995 && camera.near === pilot[3], id + ' looks ahead with the airframe');
     cj.setFp(false); assert.ok(!inside, id + ' exterior restored');
     cj.setFp(true); step(); st.mode = 'walk'; step(); assert.ok(!inside, id + ' stepped out'); st.mode = 'drive';
-    cj.setFp(false); root.remove(craft);
+    cj.setFp(false);
+    // C 는 하강이라 시점을 바꾸지 않는다
+    fleet.isAircraft = true; for (const f of listeners.keydown) f({ code: 'KeyC', preventDefault() {} });
+    assert.ok(!cj.fp, id + ' descend key keeps the view'); fleet.isAircraft = false; root.remove(craft);
   }
   camera.near = .3; root.add(old); fleet.currentSpec = { kind: 'car' };
 }
