@@ -134,6 +134,87 @@ if(route&&k<.5&&abs(p.x)>1.2&&abs(p.z-1.5)<.42&&abs(p.y-1.02)<.15&&busInk(vec2(.
 // condenser grilles on the roof unit
 if(p.y>3.29&&k>5.5&&abs(abs(p.x)-.42)<.29&&abs(abs(p.z+.1)-.95)<.62&&length(vec2(abs(p.x)-.42,abs(p.z+.2)-.75))>.27)diffuseColor.rgb=vec3(.05+.13*step(.62,fract(p.z*14.)));
 #endif
+#if !defined(TGLB)&&!defined(CAR_FINISH)
+if(k>6.01&&k<6.19){
+float t=floor((k-6.)*50.+.5);
+vec3 c=diffuseColor.rgb,tV=normalize(vViewPosition);
+float hi=max(c.r,max(c.g,c.b)),near=1.-smoothstep(.35,1.1,length(fwidth(p))*420.);
+metalnessFactor=0.;
+if(t<3.5&&near>0.){
+vec3 g=fract(sin(floor(p*420.)*mat3(12.9,78.2,37.7,39.3,11.1,83.1,73.2,52.2,9.7))*43758.5)-.5;
+normal=normalize(normal+g*near*(t<1.5?.07:t<2.5?.16:.1));
+}
+if(t<1.5){
+roughnessFactor=.62;
+// handled for years: paler and rougher along the lid edge and the bottom corners (estimate)
+vec2 q=floor(vec2(p.x+p.z,p.y)*vec2(230.,900.));
+float h=fract(sin(dot(q,vec2(12.9898,78.233))+slot)*43758.5453),rub=exp(-abs(p.y-1.235)*70.)+exp(-abs(p.y-.885)*45.);
+diffuseColor.rgb=mix(c,vec3(.33,.32,.30),near*rub*.3*step(.55,h));
+}
+else if(t<2.5)roughnessFactor=.68;
+else if(t<3.5)roughnessFactor=.52;
+else if(t<4.5){
+metalnessFactor=.88;
+roughnessFactor=hi>.5?.16:hi>.3?.3:.45;
+diffuseColor.rgb=c*(hi>.3?1.25:1.6);
+}
+else if(t<5.5){
+roughnessFactor=.12;
+float cell=.5+.5*smoothstep(.1,.3,min(abs(fract(p.x*90.)-.5),abs(fract(p.y*90.)-.5)));
+cell=mix(cell,.8,smoothstep(.3,.9,fwidth(p.x)*90.));
+if(c.b>.12&&c.r<.06){
+diffuseColor.rgb=vec3(.02);
+vec2 q=vec2(p.x+.105,p.y-1.08)*40.;
+float road=min(abs(q.x+.3*q.y),abs(q.y-.5*q.x-.6));
+totalEmissiveRadiance+=mix(vec3(.35,.5,1.),mix(vec3(.62,.72,.66),vec3(.8,.82,.84),smoothstep(.24,.2,road)),smoothstep(.12,.2,abs(q.x-.4)))*mix(.42,.3,n)*pkd;
+}else if(c.b>.06&&c.b>.4*c.r){
+diffuseColor.rgb=c*.6;
+totalEmissiveRadiance+=vec3(.93,.97,1.)*pkd*(.5+6.*n)*smoothstep(.03,.6,c.r);
+}else if(c.g>.12){
+bool on=p.y>.55&&(p.x>0.?mod(vS,2.)>.5:mod(floor(vS*.5),2.)>.5);
+diffuseColor.rgb=vec3(.62,.2,.02)*cell;
+if(on)totalEmissiveRadiance+=vec3(1.,.27,.01)*(1.5+1.2*n)*cell;
+}else{
+float stop=mod(floor(vS*.25),2.),lit=step(.55,p.y)*step(p.y,.9);
+diffuseColor.rgb=vec3(.42,.012,.014)*cell;
+totalEmissiveRadiance+=vec3(1.,.012,.012)*cell*lit*(pkd*(.05+.55*n)+stop*(1.1-.2*n));
+}
+}
+else if(t<6.5||t>7.5){
+bool glassy=c.b>1.2*c.r&&hi>.2;
+roughnessFactor=t>7.5?.16:.09;
+if(glassy)metalnessFactor=.9;
+else{
+if(t<6.5&&hi<.2)diffuseColor.rgb=vec3(.012,.014,.017)+c*.1;
+if(t<6.5&&p.z>.6&&p.y<.9){vec2 q=vec2(abs(p.x)-.085,p.y-.768);totalEmissiveRadiance+=vec3(.9,.95,1.)*(1.1*n*pkd*exp(-dot(q,q)*900.));}
+#ifdef USE_ENVMAP
+if(hi<.3||t>7.5){float f=1.-abs(dot(normal,tV));totalEmissiveRadiance+=getIBLRadiance(tV,normal,.09)*(.045+.75*f*f*f*f*f)*(1.-.7*n);}
+#endif
+}
+}
+else if(p.z<-.8&&p.y<.6){
+vec2 uv=vec2(.5-p.x/.21,.5+(p.y-.495)/.128);
+float px=fwidth(uv.x)*210.,aa=max(px*.7,.35),d=9e2,s=slot*.6180339+vC.r;
+if(uv.y>.62){
+vec2 q=vec2((uv.x-.5)*210./19.,(uv.y-.68)*128./26.);
+q.x+=q.x<0.?2.45:1.55;float i=floor(q.x);
+if(i>=0.&&i<4.)d=26.*twH(vec2(fract(q.x)*.84+.02,q.y),fract(sin(i*7.1+floor(s*3.)*3.3)*91.7),1.)-1.4;
+}else{
+vec2 q=vec2(uv.x*210.-20.,(uv.y-.1)*128.);
+if(q.x<34.)d=30.*twH(q/vec2(34.,58.),fract(s*5.3),0.)-2.7;
+else{q.x-=40.;float i=floor(q.x/33.);if(i<4.)d=min(33.,58.)*twD(vec2(fract(q.x/33.),q.y/58.),s*(3.7+2.3*i)+.17*i)-3.1;}
+}
+vec2 e=min(uv,1.-uv)*vec2(210.,128.);float rim=min(e.x,e.y);
+float ink=max(1.-smoothstep(-aa,aa,d),smoothstep(1.4,2.2,rim)*(1.-smoothstep(3.8,4.6,rim)));
+diffuseColor.rgb=mix(vec3(.72,.73,.71),vec3(.018,.07,.27),ink);
+roughnessFactor=.42;
+totalEmissiveRadiance+=diffuseColor.rgb*(.5*n*pkd*(.45+.55*uv.y));
+}else{
+diffuseColor.rgb=vec3(.60,.61,.59);roughnessFactor=.32;
+totalEmissiveRadiance+=vec3(.1)*n;
+}
+}
+#endif
 /* cabin and street */
 #ifdef CAR_CABIN
 {

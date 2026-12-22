@@ -28,6 +28,20 @@ if(k<.5)vColor.xyz=c;\
 }
 #endif
 #ifndef TGLB
+if(uZ>0.&&uZ<.9){
+float t=wM>.5?3.:mod(floor(pow(max(c.b,0.),1./2.2)*255.+.5),8.);
+if(t>.5){
+if(t>1.5&&t<4.5)c.b=c.g*1.06;
+if(t<1.5&&c.g<1.2*c.r){
+float h=fract(vP.w*.618+.31);
+c*=vC.r>3.*vC.g&&vC.r>3.*vC.b?vC.rgb*.9:h<.46?vec3(.022):h<.62?vec3(.075,.08,.085):h<.74?vec3(.02,.045,.14):h<.86?vec3(.33,.03,.022):vec3(.6,.61,.6);
+}
+vC.a=6.+.02*t;vColor.xyz=c;
+}else{
+vColor.xyz=c*vC.rgb;
+vC.a=max(vC.r,max(vC.g,vC.b))<.16||vC.b>1.3*vC.r?6.16:0.;
+}
+}
 vNose=dot(cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz);
 #endif
 /* cabin and street */

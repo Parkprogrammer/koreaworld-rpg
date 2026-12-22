@@ -12,6 +12,35 @@ return textureLod(uBusText,vec2(uv.x,1.-(uBusRows.x+slot+1.-uv.y)*28./float(text
 #ifndef TGLB
 uniform vec4 uLens[2];flat varying float vNose;
 #endif
+#if !defined(TGLB)&&!defined(CAR_FINISH)
+float twL(vec2 p,vec2 a,vec2 b){b-=a;p-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
+float twH(vec2 p,float h,float tail){
+float d,i=floor(h*4.);
+if(tail>.5){
+d=fract(h*13.)<.6?abs(length(p-vec2(.52,.17))-.14):min(twL(p,vec2(.2,.32),vec2(.2,.06)),twL(p,vec2(.2,.06),vec2(.88,.06)));
+p.y=(p.y-.42)/.58;
+}else d=9.;
+if(i==0.)d=min(d,min(twL(p,vec2(.1,.9),vec2(.5,.9)),twL(p,vec2(.5,.9),vec2(.4,.3))));
+else if(i==2.)d=min(d,min(twL(p,vec2(.3,.92),vec2(.08,.3)),twL(p,vec2(.3,.92),vec2(.54,.3))));
+else{
+d=min(d,min(twL(p,vec2(.12,.9),vec2(.12,.35)),twL(p,vec2(.12,.35),vec2(.54,.35))));
+if(i==3.)d=min(d,twL(p,vec2(.12,.9),vec2(.5,.9)));
+}
+return min(d,min(twL(p,vec2(.8,1.02),vec2(.8,.04)),twL(p,vec2(.8,.56),vec2(1.,.56))));
+}
+float twD(vec2 p,float n){
+const int D[10]=int[10](63,6,91,79,102,109,125,7,127,111);
+int m=D[int(10.*fract(n))];float d=9.;
+if((m&1)!=0)d=min(d,twL(p,vec2(.2,.94),vec2(.8,.94)));
+if((m&2)!=0)d=min(d,twL(p,vec2(.8,.94),vec2(.8,.5)));
+if((m&4)!=0)d=min(d,twL(p,vec2(.8,.5),vec2(.8,.06)));
+if((m&8)!=0)d=min(d,twL(p,vec2(.2,.06),vec2(.8,.06)));
+if((m&16)!=0)d=min(d,twL(p,vec2(.2,.5),vec2(.2,.06)));
+if((m&32)!=0)d=min(d,twL(p,vec2(.2,.94),vec2(.2,.5)));
+if((m&64)!=0)d=min(d,twL(p,vec2(.2,.5),vec2(.8,.5)));
+return d;
+}
+#endif
 /* clear coat */
 #ifdef CAR_CABIN
 uniform float uWet;
