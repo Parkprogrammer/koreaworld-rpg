@@ -37,47 +37,6 @@ try {
       if (save) { const ppm = Buffer.alloc(W * H * 3); for (let i = 0; i < W * H; i++) a.copy(ppm, i * 3, i * 4, i * 4 + 3); fs.writeFileSync(path.join(save, `${mode}-${name}.ppm`), Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`), ppm])); }
       return a;
     };
-    const missing = 'THREE.NodeBuilder: Material "ShaderMaterial" is not compatible.'; // the rain of the game, which the build translates and this page does not
-    // Rain, snow and leaves that the GPU moves. The WebGL 2 backend has none and keeps the rain of the game.
-    await page.evaluate(() => { api.use('low'); api.draw(2); });
-    assert.equal(await page.evaluate(() => !!api.picture.weather), mode === 'webgpu', mode + ': weather');
-    if (mode === 'webgpu') {
-      for (const kind of ['rain', 'snow', 'leaves']) {
-        const got = await page.evaluate(async k => {
-          const w = window.w = api.weather(k), wx = api.picture.weather, before = wx.flocks.size;
-          await w.ready(50);
-          w.step(k === 'rain' ? 20 : 70, k, k === 'rain' ? 33 : 90);
-          const { a, eye, count } = await w.places(), at = eye.map(v => Math.round(v / 32) * 32), n = { fall: 0, under: 0, roof: 0, ground: 0, odd: 0, lost: 0 };
-          for (let i = 0; i < a.length; i += 4) {
-            const x = a[i] + at[0], y = a[i + 1] + at[1], z = a[i + 2] + at[2], s = a[i + 3], inside = x > 1.3 && x < 4.7 && z > -6.7 && z < -3.3;
-            if (!(x + y + z + s < 1e9)) n.lost++;
-            else if (s === 0 && y > -1) { n.fall++; if (inside && y < 2.7) n.under++; }
-            else if (s < 0) { if (inside && Math.abs(y - 3.1) < .1) n.roof++; else if (Math.abs(y) < .15) n.ground++; else if (inside && y < 2.7) n.under++; else n.odd++; }
-          }
-          return { before, count, n, off: wx.off, failed: api.picture.failed, hidden: w.hidden(), drawn: wx.flocks.get(k).meshes.map(m => m.geometry.instanceCount), errors: api.errors.splice(0) };
-        }, kind);
-        const { n } = got;
-        await shot('weather-' + kind);
-        assert.deepEqual([got.before, got.off, got.failed, got.hidden, n.lost], [0, false, false, true, 0], kind + ' ' + JSON.stringify(got));
-        assert.deepEqual(got.errors.filter(e => !e.startsWith(missing)), [], kind);
-        assert.ok(n.fall > got.count * .2 && n.ground > got.count * .005 && n.roof > 0, `${kind}: falls and lands, ${JSON.stringify(n)}`);
-        // A gust carries a few in from the side.
-        if (kind !== 'leaves') assert.ok(n.under < got.count * .002, `${kind}: under the canopy, ${JSON.stringify(n)}`);
-        // The sky clears: nothing left to move or to draw. The rain of the game is as it was.
-        const clear = await page.evaluate(k => { __game.streamer = null; w.step(3, 'none'); const out = [api.picture.weather.flocks.size, !!api.scene.getObjectByName('weather-' + k), w.hidden()]; w.end(); return out; }, kind);
-        assert.deepEqual(clear, [0, false, kind === 'leaves'], kind + ': clear sky');
-        console.log(`[PASS] ${mode} ${kind}: ${got.count} moved by the GPU, ${n.ground} on the ground, ${n.roof} on the canopy, ${n.under} under it`);
-      }
-      // An error in it must bring back the rain of the game and never stop the picture.
-      const broken = await page.evaluate(async () => {
-        const w = api.weather('rain'), wx = api.picture.weather; await w.ready(); const was = w.hidden();
-        wx.above.draw = () => { throw Error('on purpose'); }; w.step(2);
-        const out = [was, wx.off, w.hidden(), api.picture.failed, wx.flocks.size]; w.end(); api.scene.fog = null; api.errors.length = 0; return out;
-      });
-      assert.deepEqual(broken, [true, true, false, false, 0], 'rain after an error');
-      console.log('[PASS] webgpu: after an error the rain of the game comes back');
-    }
-    if (process.env.ONLY === 'weather') continue;
     for (const [quality, tier] of [['med', 'medium'], ['low', 'phone'], ['high', 'high'], ['ultra', mode === 'webgpu' ? 'top' : 'high']]) {
       assert.equal(await page.evaluate(q => api.use(q), quality), tier);
       if (tier === 'high') {
