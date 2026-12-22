@@ -11,7 +11,7 @@ import { growTree, readTrees, LEVELS } from './tree-grow.js';
 // species that share a crown material in the streamer
 const CROWNS = [['gink', 'zelk', 'plan', 'chry'], ['pine']], SPECIES = CROWNS.flat();
 const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pine' }, CLOSE = 24, FAR = 60, FAR_LOW = 36, CAP = [32, 128];
-const RED_BARK = [1.5, .95, .7], NEEDLES = [.68, .84, .84]; // by eye
+const RED_BARK = [1.5, .95, .7], NEEDLES = [.95, .95, .95]; // by eye
 const THICKER = .022; // metres added to the radius of the wood in the shadow map
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
@@ -131,6 +131,8 @@ export function createStreetTrees({ THREE }, scene) {
       s.uniforms.tBark = { value: map }; s.uniforms.tBarkN = { value: normals };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBark;varying float vBark;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark=aBark;');
+      // a needle lets far less sun through than a leaf, and a round one shows no broad glare against the sun
+      if (needles) s.fragmentShader = s.fragmentShader.replace('float thin=', 'float thin=.2*').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif(vBark<.5)reflectedLight.directSpecular*=.12;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vBark;uniform sampler2D tBark,tBarkN;')
         .replace('#include <map_fragment>', `vec4 sampledDiffuseColor=${needles ? 'texture2D(map,vMapUv,-1.);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.2)*1.25,0.,1.)' : 'texture2D(map,vMapUv)'};vec4 barkColor=texture2D(tBark,vMapUv);
