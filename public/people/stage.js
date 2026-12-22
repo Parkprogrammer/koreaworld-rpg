@@ -14,7 +14,7 @@ import { createDriver, createSolo, skeletonView } from './actor.js';
 export const wanted = () => /[?&]people=1/.test(globalThis.location?.search || '');
 
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
-const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights
+const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
 let shared = null;
 export const getStage = () => (shared ||= open().catch(e => { shared = null; throw e; }));
 
@@ -31,7 +31,7 @@ async function open() {
     room(parent, layer) { if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
     finish() {
-      const k = { night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0; for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
+      const k = ({ night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0) * (renderer.shadowMap.enabled ? 1 : 1.8); for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
       const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); levels.update(dt); held.end();
     },
 
