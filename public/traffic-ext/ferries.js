@@ -15,7 +15,7 @@
 // Draw calls: ferries 1, cars 1 (instanced, only within SHOW_R of a route), slipways 1 (all ends in one mesh).
 import { iba, box } from './vehicle-geometry.js';
 import { carFerry } from './boat-models.js';
-import { boatGeo, boatMaterial, litAt } from './boat-geometry.js';
+import { boatGeo, boatMaterial, fineOn, litAt } from './boat-geometry.js';
 const { hypot, sin, cos, atan2, min, max, sqrt, PI } = Math;
 
 // hull half length and half width the bake checks on water (the model hull is 40 x 11 m; the thin ramps reach 23.4 m and may overhang the quay)
@@ -154,8 +154,10 @@ export function createFerries({ THREE, scene, assetUrl }) {
     const m = new THREE.InstancedMesh(g, M, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(m); return m;
   };
-  // the ferries: full model when one is within FERRY_NEAR m, else the same boat without rails and fittings; built when first drawn
-  const FERRY_NEAR = 500, fMat = boatMaterial(THREE), fGeo = [null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);
+  // the ferries: normal model when one is within FERRY_NEAR m, else the same boat without rails and fittings; built when first drawn.
+  // Within FERRY_FINE m at medium quality and above: the detailed boat (./boat-details.js, fetched when first needed)
+  let details = null, asked = false;
+  const FERRY_NEAR = 500, FERRY_FINE = 220, fMat = boatMaterial(THREE), fGeo = [null, null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);
   FM.name = 'regional-car-ferries'; FM.count = 0; FM.frustumCulled = false; FM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(FM);
   const CM = mk(car(), 120, 'regional-ferry-cars', mats[1]);
   // slipways: 6 ends x SLIP_SEG quads, degenerate (all at 0) until laid
@@ -261,7 +263,10 @@ export function createFerries({ THREE, scene, assetUrl }) {
       }
       queued.push(nq); aboard.push(na);
     }
-    if (nf) { const l = dNear < FERRY_NEAR ? 0 : 1; FM.geometry = fGeo[l] ||= boatGeo(THREE, carFerry(l)); fMat.userData.lit.value = litAt(tod) * (on ? 0.9 : 0.4); }
+    if (nf) {
+      const hi = dNear < FERRY_FINE && fineOn(scene), l = hi && details ? 2 : dNear < FERRY_NEAR ? 0 : 1;
+      if (hi && !asked) { asked = true; import('./boat-details.js').then(m => { details = m; }).catch(e => console.warn('[ferries]', e)); }
+      FM.geometry = fGeo[l] ||= boatGeo(THREE, l === 2 ? details.carFerry() : carFerry(l)); fMat.userData.lit.value = litAt(tod) * (on ? 0.9 : 0.4); }
     FM.count = nf; FM.instanceMatrix.needsUpdate = true;
     CM.count = nc; CM.instanceMatrix.needsUpdate = true; CM.instanceColor.needsUpdate = true;
     api.stats = { routes: R.length, ferries: nf, cars: nc, queued, aboard, hour: h, on };
