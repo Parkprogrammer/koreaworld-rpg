@@ -8,6 +8,8 @@ const BUMP = k => `{
   vec3 p1 = cross(dy, normal), p2 = cross(normal, dx), tt = p1 * ux.x + p2 * uy.x, bb = p1 * ux.y + p2 * uy.y;
   normal = normalize(normal + (tt * fine.x + bb * fine.y) * inversesqrt(max(max(dot(tt, tt), dot(bb, bb)), 1e-20)) * ${k} * fineK);
 }`;
+// Draws a surface as if it were a little nearer (metres), so layers that touch never cut into each other.
+const NEARER = k => `#include <project_vertex>\n{ vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1. - min(.4, ${k} / max(.05, length(mvPosition.xyz)))), 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }`;
 const swap = (s, pairs) => { for (const [a, b] of pairs) s = s.replace(a, b); return s; };
 
 export function createMaterials(THREE) {
@@ -43,7 +45,8 @@ export function createMaterials(THREE) {
   });
 
   // Vertex colour: light lost in the folds. Fibres catch light at the rim (fuzz).
-  const cloth = ({ map, normalMap, fine, tile, amount = 1, fuzz = 0, rough = .9, tint = [1, 1, 1] }) => std('cloth', { map, normalMap, roughness: rough, vertexColors: true, side: THREE.DoubleSide }, { uDet: { value: fine }, uTile: { value: tile }, uAmt: { value: amount }, uFuzz: { value: fuzz }, uTint: vec(tint) }, sh => {
+  const cloth = ({ map, normalMap, fine, tile, amount = 1, fuzz = 0, rough = .9, tint = [1, 1, 1], lift = 0 }) => std('cloth', { map, normalMap, roughness: rough, vertexColors: true, side: THREE.DoubleSide }, { uDet: { value: fine }, uTile: { value: tile }, uAmt: { value: amount }, uFuzz: { value: fuzz }, uLift: { value: lift }, uTint: vec(tint) }, sh => {
+    sh.vertexShader = 'uniform float uLift;\n' + sh.vertexShader.replace('#include <project_vertex>', NEARER('uLift'));
     sh.fragmentShader = 'uniform sampler2D uDet; uniform float uTile, uAmt, uFuzz; uniform vec3 uTint;\n' + swap(sh.fragmentShader, [
       ['#include <color_fragment>', `#include <color_fragment>\n${DETAIL} diffuseColor.rgb *= uTint * (1. + fine.z * .22 * uAmt * fineK);`],
       ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP('.7 * uAmt')}`],
@@ -56,7 +59,7 @@ export function createMaterials(THREE) {
     sh.vertexShader = swap(sh.vertexShader, [['#include <common>', '#include <common>\nattribute vec3 strand; varying vec3 vStrand;'],
       ['#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvec3 along = strand;\n#ifdef USE_SKINNING\nalong = vec4(skinMatrix * vec4(along, 0.)).xyz;\n#endif\nvStrand = normalize(normalMatrix * along);'],
       // hair that lies on a collar or shoulder is drawn as if a little nearer, so thick cloth never cuts it into pieces
-      ['#include <project_vertex>', '#include <project_vertex>\n{ vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1. - min(.4, .035 * color.b / max(.05, length(mvPosition.xyz)))), 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }']]);
+      ['#include <project_vertex>', NEARER('.035 * color.b')]]);
     sh.fragmentShader = 'float tone = .5, deep = 1.; uniform vec3 uHair; varying vec3 vStrand;\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g; diffuseColor.a = st.a * smoothstep(0., .05, root); diffuseColor.rgb = uHair * (.45 + 1.1 * tone) * mix(.35, 1., deep) * (.68 + .5 * pow(root, .8));`],
       ['#include <color_fragment>', ''],
