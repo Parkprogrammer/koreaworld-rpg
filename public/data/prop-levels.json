@@ -1,3 +1,18 @@
 {
-
+"alley-convex-mirror": {"std":475,"hi":800,"room":[802,2400],"far":136},
+"bike-rack": {"std":804,"hi":1284,"room":[1104,3852],"far":240},
+"curve-chevron": {"std":142,"hi":156,"room":[264,468],"far":78},
+"ddareungi-station": {"std":780,"hi":1062,"room":[1780,3186],"far":256},
+"highway-gantry": {"std":1356,"hi":2044,"room":[3816,6132],"far":660},
+"parcel-locker": {"std":340,"hi":648,"room":[1296,1944],"far":74},
+"road-delineator": {"std":450,"hi":742,"room":[946,2226],"far":248},
+"sedge-planter": {"std":488,"hi":792,"room":[1097,2376],"far":108},
+"seoul-bollard-fence": {"std":726,"hi":1932,"room":[2152,5796],"far":290},
+"seoul-crosswalk-shade": {"std":686,"hi":908,"room":[1518,2724],"far":186},
+"seoul-hydrant": {"std":662,"hi":1460,"room":[1650,4380],"far":225},
+"seoul-postbox": {"std":374,"hi":550,"room":[810,1650],"far":94},
+"seoul-signal-box": {"std":213,"hi":325,"room":[583,975],"far":89},
+"seoul-subway-totem": {"std":488,"hi":592,"room":[892,1776],"far":160},
+"seoul-tree-grate": {"std":326,"hi":622,"room":[988,1866],"far":90},
+"seoul-vent-illustrative-side-louvers-drip-groove": {"std":356,"hi":452,"room":[836,1356],"far":220}
 }
