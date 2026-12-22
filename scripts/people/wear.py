@@ -59,7 +59,7 @@ def follow(b, v, t, weld, near=8, rounds=12, sleeves=None):
 
 def arms(q):
     """Points on sleeve and cuff panels."""
-    k = np.zeros(len(q['v']), bool)
+    k = q['arms'].copy() if 'arms' in q else np.zeros(len(q['v']), bool)
     for n, p in q['panels'].items():
         if n.startswith(('sleeve', 'cuff')): k[q['at'][n]:q['at'][n] + len(p.p)] = True
     return k

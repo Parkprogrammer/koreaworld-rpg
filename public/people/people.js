@@ -30,7 +30,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
 
   // look: { sex, shape, face, form, skin, hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } }
   // Nobody is ever drawn undressed: a missing top or bottom is filled in.
-  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima|trousers/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic/;
+  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima|trousers/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic|^top-|polo/;
   const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: w.some(x => /cardigan|blazer/.test(x.name)) ? 'shirt' : 'sweater' }]), ...w];
 
   async function make(look) {
@@ -62,7 +62,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, makeup: look.makeup, nails: look.nails, face: live }));
     await rest(); const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, size: look.irisSize, face: live }), { cast: false });
     const te = part('teeth'); add('teeth', moves.tag(geometry(te, flat(te), []), te.from), mats.teeth({ age: look.skinAge, face: live }), { cast: false });
-    const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => Math.min(x, .16) * .7 + [.030, .0150, .0085][i] * (look.sex === 'm' ? .2 : .8));
+    const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => Math.min(x, .16) * .7 + [.060, .028, .015][i] * (look.sex === 'm' ? .35 : 1));
     add('lashes', moves.tag(geometry(la, flat(la), []), la.from), mats.lash({ map: lineMap, colour: [.006, .0045, .004], powder: 1, opacity: look.lashes ?? 1, face: live }), { cast: false, order: 1 });
     add('brows', moves.tag(geometry(br, flat(br), []), br.from), mats.lash({ map: lineMap, colour: ink, opacity: bs.density ?? .9, powder: (bs.powder ?? .5), cell: browCell(bs.style, bs.up), near: .004, face: live }), { cast: false, order: 1 });
 
@@ -73,7 +73,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer))));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
       if (poses.length) {
-        const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr(normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld).map((x, j) => x - n0[j]), 3)); }
+        const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr((p.a[k + '.n'] ? unpack(p.a[k + '.n']) : normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld)).map((x, j) => x - n0[j]), 3)); }
         g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3)); g.morphAttributes.normal = turned;
       }
       const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
@@ -107,7 +107,8 @@ const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['ski
 // Where another garment is worn over a loose top or loose trousers, they lie close to the body, so their edge goes in behind that garment.
 // Loose trousers pressed to the leg also bend with it, joint for joint.
 function tucked(q, p, over, v, n, skin) {
-  if (!over.length || p.skirt || (p.layer < 1.5 && !p.loose)) return q;
+  if (p.layer < 1.5 && !p.loose) over = p.layer < 1 ? [] : over.filter(o => o.legs); // close-cut trousers only give way under a long coat
+  if (!over.length || p.skirt) return q;
   const { tie, tieWeight } = p.a; if (p.loose) { q.joints = p.a.joints.slice(); q.weights = p.a.weights.slice(); }
   for (let i = 0; i < q.length / 3; i++) {
     let k = 0; const to = [0, 0, 0];

@@ -22,7 +22,8 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `hanbok.py`, `hanbok_paint.py` | jeogori, chima, baji and durumagi with their ribbons, own cuts |
 | `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
-| `shoes.py`, `shoes_paint.py`, `shoe.py` | eleven kinds of shoes on one last |
+| `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
+| `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
 | `hair.py` | 39 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
@@ -46,6 +47,10 @@ Rules that keep the parts interchangeable:
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
 - `over` in `WARDROBE` is what a piece is draped on, not what it has to be worn with. A dungaree or apron goes over a tee or shirt, a jeogori over a chima (women) or baji (men).
+- Seated shapes come with their own normals (`sit.n`), measured on the seated cloth. Between two thighs the mixed joints shear, and normals worked out in the bind pose showed as dark blots on the lap.
+- Varsity jackets, `jacket-denim`, `cardigan-nordic`, `sweater-cable`, `shorts-denim` and `jeans-skinny` carry their own colours: give them a white tint.
+- `skirt-tiered` and `skirt-plaid` go with a short or tucked top (`top-crop`, `top-strap`, `cardigan-crop`, a jacket over it); long knits cut into their folds.
+- A ready-made skirt has no sewing pattern, so it lies on a lap like the sewn skirt named in `cage`.
 - Badges are made up. Police, medical and work clothes show no real emblem.
 - Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
 - Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
@@ -95,11 +100,14 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 | 0 | 3 m | 68,000 to 91,000, hair drawn twice on top | the full person |
 | 1 | 8 m | about 22,000 | simplified skin, teeth and cloth, fewer and wider hair strips |
 | 2 | 40 m | about 6,000 | the same without teeth, with a closed sheet of hair under fewer strips |
-| 3 | beyond | about 1,600 | one mesh with colours in its points, playing baked clips |
+| 3 | 90 m | 1,400 to 2,100 | one mesh with colours in its points, playing baked clips; eyes and brows are a few strips |
+| 4 | beyond | 210 to 350 | the points of level 3 with fewer corners, each part with its own share (`TINY` in `parts.js`) |
 
 - `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
 - `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
 - Seated people in skirts, dresses and long coats get a second far shape, made from the sitting drape. The standing one stays, so getting up costs nothing.
+- The far street crowd of the game (`npc/ambient-crowd.js`, up to 1,400 walkers) borrows its bodies. `walkers.js` makes a cast of about 59 people (35 on phones), whose clothes are light grey; every walker gets one of them and tints top, bottom and shoes (`look.dye`, `DYES` in `parts-layout.js`). `flock.js` writes the walkers of one body in a row, so one draw covers them all. Whoever comes within about 40 m becomes a full person of `levels.add(look, id, { shape, dye })` with the same body, clip and step, and is given back further out.
+- Judge the two far shapes by numbers and pictures: each must keep head, hands, legs and shoes. A simplifier that may drop loose pieces drops whole heads first.
 - The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
 
 ## Loading

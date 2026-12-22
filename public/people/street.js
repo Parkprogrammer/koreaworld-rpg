@@ -4,7 +4,7 @@ import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { createDriver, inSkirt, seedOf } from './actor.js';
 import { createHabits, DRAWN } from './habits.js';
 import { lookFrom, piece } from './wardrobe.js';
-import { getStage, season } from './stage.js';
+import { getStage, air } from './stage.js';
 
 const WAIT = 4; // seconds of the list for a new shape
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
@@ -12,8 +12,9 @@ const KEEP = 30; // seconds a person out of the list keeps their shape, in case 
 // What somebody at work in a shop wears over a shirt: the colour of the shop, an apron where food is made or served.
 const APRON = /cook|server|barista|cafe|baker|staff/, WHITE = /doctor|pharm|nurse/;
 const SLIPPERS = ['#8a8d90', '#4a5568', '#b8a78e', '#5f5148'];
+const indoors = () => { const a = air(); return a.season === 'w' ? { season: 'm', temp: 16 } : { ...a, wet: false }; };
 export function dressFor(a) {
-  if (!a.duty) return { season: a.inside && season() === 'w' ? 'm' : season(), job: a.arch?.split('-')[1] };          // coats come off indoors
+  if (!a.duty) return { ...(a.inside ? indoors() : air()), job: a.arch?.split('-')[1] };          // coats come off indoors
   const c = a.avatar?.colors?.top || '#3f4a55', white = WHITE.test(a.duty), chest = [['name']]; if (!white && APRON.test(a.duty)) chest.unshift(['apron', c]);
   return { gear: { chest, sleeve: white ? '#f1f1ee' : '#e9e6df' }, dye: { top: '#e9e6df', legs: '#2b2d32', feet: '#1c1d20' } };
 }
@@ -75,7 +76,7 @@ export function createNearAvatars({ scene, THREE, slots, ground }) {
     stage.dogs.end();
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
-  function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }
+  function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.dogs.begin(); stage?.dogs.end(); stage?.room(scene); }
   function dispose() { off = true; riders?.dispose(); if (levels) for (const [id, e] of cast) leave(id, e); }
   return { step, finish: () => { if (stage && !off) { riders?.step(); stage.finish(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }

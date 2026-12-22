@@ -35,22 +35,29 @@ async function start() {
 // 's' summer, 'm' spring and autumn, 'w' winter: by the live temperature, else by the month
 export function season() { const t = globalThis.__game?.weather?.liveData?.tempC, m = new Date(Date.now() + 324e5).getUTCMonth() + 1; return Number.isFinite(t) ? (t < 9 ? 'w' : t > 23 ? 's' : 'm') : m === 12 || m < 3 ? 'w' : m > 5 && m < 10 ? 's' : 'm'; }
 
+// what people dress for: the season, the degrees outside and whether rain or snow falls
+export function air() { const w = globalThis.__game?.weather, t = w?.liveData?.tempC; return { season: season(), temp: Number.isFinite(t) ? t : undefined, wet: /rain|snow/.test(w?.mode || '') }; }
+
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, open: pictures.open }) }), props = createProps({ THREE });
   const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
+<<<<<<< HEAD
   const held = createHeld({ THREE, props, group: levels.group }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
   // Skin and cloth live from the light that comes back off walls and ceiling. A room without a picture of itself (shops, stations)
   // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
   // A room with one (homes) holds only the first bounce of its lamps, which leaves faces dark under a ceiling light, so people get more of it.
-  const BOUNCES = 2.2; let bounce = null, inRoom = null, air = null; const plain = new Map();
+  const BOUNCES = 2.2; let bounce = null, inRoom = null, sky = null; const plain = new Map();
   function fill(room) {
-    const own = room?.environment || null; if (inRoom === room && air === own) return; inRoom = room; air = own; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
+    const own = room?.environment || null; if (inRoom === room && sky === own) return; inRoom = room; sky = own; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
     if (k && !bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
     levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : own; m.envMapIntensity = plain.get(m) * (k ? k * 2.5 : own ? room.environmentIntensity * BOUNCES : 1); m.needsUpdate = true; });
   }
   // Height of the hips in a clip, for people who sit on something the far shape knows nothing about: `away` { clip, hips } of a double.
   const pose = makePose(bank), hipsIn = (name, body) => body.bodyY + samplePose(bank.clips.get(name), 0, pose).root[1] * body.leg;
+=======
+  const held = createHeld({ THREE, props, group: levels.group, people: 224 + (levels.room >> 1) }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
+>>>>>>> b6f41093b4e34ec92d28ba63e994cfd4eafd65e7
   const stage = {
     close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); bounce?.dispose(); },
     THREE, bank, people, props, levels, held, dogs, far,
@@ -70,7 +77,7 @@ async function open() {
     async double(raw, opts = {}) {
       const need = () => !opts.stillNeeded || opts.stillNeeded(); if (!need()) return null;
       const d = opts.gear?.dye, first = o => o && Object.values(o)[0], dye = d && { top: first(d.top), legs: first(d.legs), feet: first(d.feet), vest: d.top?.Worker_Vest };
-      const id = opts.id, look = lookFrom(raw, { id, age: opts.age, season: id != null && !opts.gear ? season() : undefined, job: opts.job, gear: opts.gear, dye }), extra = { profile: raw, key: JSON.stringify(raw), detailFace: () => true, releaseFace: () => ({ dispose() {} }) };
+      const id = opts.id, look = lookFrom(raw, { id, age: opts.age, ...(id != null && !opts.gear ? air() : {}), job: opts.job, gear: opts.gear, dye }), extra = { profile: raw, key: JSON.stringify(raw), detailFace: () => true, releaseFace: () => ({ dispose() {} }) };
       if (opts.alone) { const solo = await createSolo(stage, look, id); if (!need()) { solo.dispose(); return null; } solo.step(0); return Object.assign(solo, extra); }
       const body = levels.add(look); if (!body) return null; body.visible = false; await levels.prepare(body);
       if (!body.ready || !need()) { levels.remove(body.id); return null; }

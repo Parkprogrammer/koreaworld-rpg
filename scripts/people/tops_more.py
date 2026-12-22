@@ -172,5 +172,11 @@ def apron(home, b, m, at, step=.0135, length=.50, bib=.27, side=.30, **options):
     return coarse((P, S, X, hold), step)
 
 
-cut.GARMENTS.update({'shirt-short': shirt_short, 'tank': tank, 'work-vest': work_vest, 'jacket': jacket, 'scrubs': scrubs, 'apron': apron})
-cut.COLLARS.update({'shirt-short': dict(build=tops.turndown), 'trousers': dict(build=straps), 'apron': dict(build=straps)})
+def zip_hoodie(home, b, m, at, step=.011, **options):
+    """Hooded sweat or wind jacket that opens in front."""
+    o = dict(split=True, rib=.055, cuff=.055, collar=0, snug=(.88, 1, 1.2), chestEase=.28, hipsEase=.27, bicepsEase=.42, cuffEase=.55, shoulderEase=.03, lengthBonus=.12, sleeveLengthBonus=-.02); o.update(options)
+    return coarse(cut.sweater(home, b, m, at, .0135, design=lambda h, m, o: tops.neckline(tops.sven(h, m, o), .012, .006), **o), .0135)
+
+
+cut.GARMENTS.update({'zip-hoodie': zip_hoodie, 'shirt-short': shirt_short, 'tank': tank, 'work-vest': work_vest, 'jacket': jacket, 'scrubs': scrubs, 'apron': apron})
+cut.COLLARS.update({'zip-hoodie': dict(build=tops.hood, chain=tops.NECK), 'shirt-short': dict(build=tops.turndown), 'trousers': dict(build=straps), 'apron': dict(build=straps)})
