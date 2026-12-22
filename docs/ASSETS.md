@@ -31,6 +31,8 @@ The rooms, furnishings, window views and light maps are original KO-OP artwork (
 
 ### Some Sevit / 세빛섬
 
+`public/models/heroes/assembly.glb`, `namsan-tower.glb`, `worldcup.glb`, `jamsil-stadium.glb`, `gocheok-dome.glb` and `kspo-dome.glb` are original KO-OP models (CC-BY-SA-4.0). They replace models that were built in code. Rebuild with `gen_hero_assembly.py`, `gen_hero_namsan_tower.py`, `gen_hero_stadiums.py` and `gen_hero_domes.py` in `scripts/blender/`. Plans follow Overture Maps Foundation and OpenStreetMap contributors (ODbL). Public photographs were visual references only and no image pixels are embedded. Facade modules, seat colours, lit windows and weathering are estimates.
+
 `public/models/heroes/sebit.glb` is an original KO-OP model with generated textures (CC-BY-SA-4.0). Rebuild with `node scripts/bake-sebit.mjs` and `node scripts/patches/han-water.mjs --write`. The three building heights, pontoon areas and bridge widths follow the [operator's specifications](https://www.somesevit.co.kr/kr/company/facilities.do). The outlines and footbridges use [OpenStreetMap contributors](https://www.openstreetmap.org/way/305677067) (ODbL). The [Seoul Institute photograph](https://data.si.re.kr/photo/06o03103ba62000) and [Seoul city night views](https://english.seoul.go.kr/sevit/) are visual references only. Facades, roof details, planting, moorings, boat positions, shore grades, lighting and reflections are estimates.
 
 세빛섬 모델과 텍스처는 KO-OP가 직접 제작했습니다. 가빛섬, 채빛섬, 솔빛섬의 높이와 부체 면적, 다리 폭은 운영사 공개 제원을 따랐고 섬과 다리의 배치는 오픈스트리트맵 기여자 자료를 참고했습니다. 서울연구원과 서울시 사진은 형태와 색을 확인하는 데만 사용했습니다. 외벽, 옥상, 조경, 선착장과 배의 위치, 다리 경사, 야간 조명과 물에 비치는 모습은 추정해 구현했습니다.
@@ -144,9 +146,9 @@ Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.w
 
 잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
 
-Within 60 m of the viewer, ginkgo and zelkova street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova.
+Within 60 m of the viewer, ginkgo, zelkova, plane and cherry street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova.
 
-보는 사람에게서 60 m 안의 은행나무와 느티나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
+보는 사람에게서 60 m 안의 은행나무, 느티나무, 양버즘나무, 벚나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
 
 ### Exterior finishes / 건물 외벽
 
