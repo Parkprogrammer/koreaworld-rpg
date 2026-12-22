@@ -41,6 +41,7 @@ Rules that keep the parts interchangeable:
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
 - Clothes that hang around the legs also carry the shapes `sit`, `crossL` and `crossR`: how far each point lies from where the joints alone would put it when somebody sits. `skirts()` fades them in as the thighs rise, and keeps the knees of somebody in a skirt together. `levels.js` fetches a seated shape of its own for the three near levels; people beyond them keep the standing one.
+- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it.
 - Never give somebody in a skirt or dress the clip `sitChin`: its raised ankle comes through the cloth.
 - Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
