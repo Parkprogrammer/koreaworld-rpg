@@ -15,7 +15,8 @@ const scalar = { float, int, uint, bool };
 
 // A value is { t: GLSL type, n: node }. lit holds a number known now, f the fields of a struct.
 const lit = (t, v) => ({ t, lit: v });
-const N = v => v.n ||= scalar[v.t](v.lit);
+const N = v => v.n ||= scalar[v.t]?.(v.lit) ?? missing(v.t);
+const missing = type => { throw Error('GLSL: a ' + type + ' without a value'); };
 const as = (v, t) => {
   if (v.t === t) return v;
   if (v.t === 'one') return lit(baseOf(t), 1);

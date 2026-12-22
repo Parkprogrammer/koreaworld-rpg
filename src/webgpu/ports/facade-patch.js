@@ -130,9 +130,9 @@ export function portPatched(node, shader, material, each = false) {
   // ---- vertex ----
   // A patch that cannot be read is drawn as the plain material and listed, never as a hole.
   let broken = false;
-  const report = e => {
+  const report = (e, on) => {
     broken = true;
-    const name = material.name || material.type;
+    const name = [material.name || material.type, on?.object?.name].filter(Boolean).join(' of ');
     globalThis.__koopUnported?.set('broken ' + name + ' ' + e.message.slice(0, 60), 1);
     console.error('[webgpu] ' + name + ': ' + e.message);
   };
@@ -141,7 +141,7 @@ export function portPatched(node, shader, material, each = false) {
   const orPlain = (plain, own) => function (builder) {
     if (!broken) {
       try { return own.call(this, builder); } catch (e) {
-        report(e);
+        report(e, builder);
         restore(this);
       }
     }
