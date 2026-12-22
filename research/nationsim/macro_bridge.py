@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from .kr_calibrator import KoreanStatsCalibrator
 from .sim_audit import RealityAuditor
 
 
@@ -69,7 +70,14 @@ class _BaseJsonClient:
         self.last_error = ""
         self._lock = threading.Lock()
 
-    def _call(self, method: str, path: str, payload: dict | list | None = None) -> Any:
+    def _call(
+        self,
+        method: str,
+        path: str,
+        payload: dict | list | None = None,
+        *,
+        optional_404: bool = False,
+    ) -> Any:
         if not self.url:
             with self._lock:
                 self.connected = False
@@ -89,6 +97,9 @@ class _BaseJsonClient:
                 self.connected = True
                 self.last_ok_mono = now
                 self.last_error = ""
+            elif optional_404 and err.startswith("HTTP 404:"):
+                # Optional endpoint not implemented on an older service; preserve connection status
+                return None
             else:
                 self.connected = False
                 self.errors += 1
@@ -139,6 +150,12 @@ class MacroHttpClient(_BaseJsonClient):
     def post_shock(self, payload: dict) -> dict | None:
         return self._call("POST", "/shock", payload=payload)
 
+    def get_calibration(self) -> dict | None:
+        return self._call("GET", "/calibration", optional_404=True)
+
+    def post_calibrate(self, payload: dict) -> dict | None:
+        return self._call("POST", "/calibrate", payload=payload, optional_404=True)
+
 
 class MindSocialClient(_BaseJsonClient):
     """Stdlib JSON HTTP client for mind-service.mjs background social endpoints (:8787)."""
@@ -160,6 +177,23 @@ class MindSocialClient(_BaseJsonClient):
 
     def get_sentiment(self) -> dict | None:
         return self._call("GET", "/sentiment")
+
+    def get_grounding(self, mid: str) -> dict | None:
+        q = urllib.parse.urlencode({"id": str(mid)})
+        return self._call("GET", f"/grounding?{q}", optional_404=True)
+
+    def post_panel_survey(self, opts: dict | None = None) -> dict | None:
+        body = dict(opts) if isinstance(opts, dict) else {}
+        return self._call("POST", "/panel-survey", payload=body, optional_404=True)
+
+    def get_panel_survey_latest(self) -> dict | None:
+        return self._call("GET", "/panel-survey/latest", optional_404=True)
+
+    def post_calibrate(self, payload: dict) -> dict | None:
+        return self._call("POST", "/calibrate", payload=payload, optional_404=True)
+
+    def get_calibration(self) -> dict | None:
+        return self._call("GET", "/calibration", optional_404=True)
 
 
 def _extract_world_brief(obj: Any) -> dict | str | None:
@@ -252,17 +286,25 @@ class MacroCoupler:
         *,
         mind_social_client: MindSocialClient | None = None,
         auditor: RealityAuditor | None = None,
+        calibrator: KoreanStatsCalibrator | None = None,
         macro_every_s: float = 15.0,
         social_every_s: float = 20.0,
         audit_every_s: float = 30.0,
+        calibrate_every_s: float = 60.0,
+        panel_every_s: float = 45.0,
+        auto_calibrate: bool = True,
         news_limit: int = 20,
     ):
         self.macro_client = macro_client
         self.mind_social_client = mind_social_client
         self.auditor = auditor
+        self.calibrator = calibrator
         self.macro_every_s = max(0.0, float(macro_every_s))
         self.social_every_s = max(0.0, float(social_every_s))
         self.audit_every_s = max(0.0, float(audit_every_s))
+        self.calibrate_every_s = max(0.0, float(calibrate_every_s))
+        self.panel_every_s = max(0.0, float(panel_every_s))
+        self.auto_calibrate = bool(auto_calibrate)
         self.news_limit = max(1, int(news_limit))
 
         # Cached latest state
@@ -271,6 +313,8 @@ class MacroCoupler:
         self.news: dict | list | None = None
         self.sentiment: dict | None = None
         self.audit_report: dict | None = None
+        self.panel_survey: dict | None = None
+        self.calibration_result: dict | None = None
 
         # Telemetry counters
         self.sync_count = 0
@@ -279,11 +323,15 @@ class MacroCoupler:
         self.social_ticks = 0
         self.briefs_pushed = 0
         self.schedule_updates = 0
+        self.calibration_cycles = 0
+        self.panel_runs = 0
 
         # Cadence and deduplication tracking
         self._last_macro_mono: float | None = None
         self._last_social_mono: float | None = None
         self._last_audit_mono: float | None = None
+        self._last_panel_mono: float | None = None
+        self._last_calibrate_mono: float | None = None
         self._last_game_day: int = 0
         self._applied_overrides: dict[tuple[int, str], tuple] = {}
         self._lock = threading.Lock()
@@ -368,6 +416,118 @@ class MacroCoupler:
             return True
         return False
 
+    def run_panel_survey(self, opts: dict | None = None) -> dict:
+        """Trigger a panel survey on mind-service and cache the result without raising."""
+        if self.mind_social_client is None:
+            return {"ok": False, "error": "mind social client not configured", "panel_survey": None}
+        res = self.mind_social_client.post_panel_survey(opts)
+        if isinstance(res, dict):
+            with self._lock:
+                self.panel_survey = res
+                self.panel_runs += 1
+                runs = self.panel_runs
+            return {"ok": True, "panel_survey": res, "panel_runs": runs}
+        with self._lock:
+            cached = self.panel_survey
+            runs = self.panel_runs
+        return {
+            "ok": False,
+            "error": self.mind_social_client.last_error or "mind service panel survey unavailable",
+            "panel_survey": cached,
+            "panel_runs": runs,
+        }
+
+    def run_calibration(
+        self,
+        world_snapshot: dict,
+        *,
+        audit_report: dict | None = None,
+        force: bool = False,
+    ) -> dict:
+        """Run one closed-loop Korean-statistics calibration cycle across macro and mind services."""
+        if self.calibrator is None:
+            return {"ok": False, "error": "calibrator not configured"}
+
+        snap = world_snapshot if isinstance(world_snapshot, dict) else {}
+        with self._lock:
+            m_state = self.macro_state
+            c_sent = self.sentiment
+            p_survey = self.panel_survey
+            aud_before = audit_report if isinstance(audit_report, dict) else self.audit_report
+
+        try:
+            plan = self.calibrator.plan_calibration(
+                aud_before,
+                macro_state=m_state,
+                sentiment=c_sent,
+                panel_survey=p_survey,
+                force=force,
+            )
+        except Exception as exc:
+            return {"ok": False, "error": f"plan error: {type(exc).__name__}: {exc}"}
+
+        macro_res = None
+        if self.macro_client is not None:
+            macro_res = self.macro_client.post_calibrate(plan["macro_payload"])
+            if macro_res is not None:
+                refreshed_state = self.macro_client.get_state()
+                if isinstance(refreshed_state, dict):
+                    with self._lock:
+                        self.macro_state = refreshed_state
+
+        mind_res = None
+        if self.mind_social_client is not None:
+            mind_res = self.mind_social_client.post_calibrate(plan["mind_payload"])
+            if mind_res is not None:
+                refreshed_sent = self.mind_social_client.get_sentiment()
+                if isinstance(refreshed_sent, dict):
+                    with self._lock:
+                        self.sentiment = refreshed_sent
+
+        audit_after = None
+        if self.auditor is not None and snap:
+            with self._lock:
+                post_m = self.macro_state
+                post_s = self.sentiment
+                post_p = self.panel_survey
+            try:
+                audit_after = self.auditor.evaluate(
+                    snap,
+                    macro_state=post_m,
+                    sentiment=post_s,
+                    panel_survey=post_p,
+                )
+            except Exception:
+                audit_after = None
+
+        entry = self.calibrator.record_cycle(
+            plan,
+            macro_result=macro_res,
+            mind_result=mind_res,
+            audit_before=aud_before,
+            audit_after=audit_after,
+        )
+
+        result = {
+            "ok": True,
+            "cycle": entry["cycle"],
+            "gain_k": entry["gain_k"],
+            "shock_dampened": entry["shock_dampened"],
+            "macro_applied": entry["macro_applied"],
+            "mind_applied": entry["mind_applied"],
+            "plan": plan,
+            "entry": entry,
+            "macro_result": macro_res,
+            "mind_result": mind_res,
+            "estimated": True,
+        }
+        with self._lock:
+            self.calibration_result = result
+            self.calibration_cycles += 1
+            if audit_after is not None:
+                self.audit_report = audit_after
+        return result
+
     def sync_step(
         self,
         world_snapshot: dict,
@@ -398,8 +558,12 @@ class MacroCoupler:
             social_due = force or self._last_social_mono is None or (now - self._last_social_mono >= self.social_every_s)
             macro_due = force or self._last_macro_mono is None or (now - self._last_macro_mono >= self.macro_every_s)
             audit_due = force or self._last_audit_mono is None or (now - self._last_audit_mono >= self.audit_every_s)
+            panel_due = force or self._last_panel_mono is None or (now - self._last_panel_mono >= self.panel_every_s)
+            calibrate_due = (
+                force or self._last_calibrate_mono is None or (now - self._last_calibrate_mono >= self.calibrate_every_s)
+            )
 
-        # 1. Mind-service background social tick & citizen sentiment fetch
+        # 1. Mind-service background social tick, sentiment fetch & periodic panel survey
         if self.mind_social_client is not None:
             if social_due:
                 tick_opts = {
@@ -418,6 +582,13 @@ class MacroCoupler:
                 if isinstance(sent, dict):
                     with self._lock:
                         self.sentiment = sent
+            if panel_due:
+                panel_res = self.mind_social_client.post_panel_survey()
+                with self._lock:
+                    if isinstance(panel_res, dict):
+                        self.panel_survey = panel_res
+                        self.panel_runs += 1
+                    self._last_panel_mono = now
 
         # 2-5. Macro-service micro push, state/directives pull, world brief & schedule overrides
         schedule_applied = 0
@@ -479,11 +650,13 @@ class MacroCoupler:
             with self._lock:
                 m_state = self.macro_state
                 c_sent = self.sentiment
+                p_survey = self.panel_survey
             try:
                 report = self.auditor.evaluate(
                     snap,
                     macro_state=m_state,
                     sentiment=c_sent,
+                    panel_survey=p_survey,
                     engine=engine,
                     regions_obj=regions_obj,
                 )
@@ -499,6 +672,17 @@ class MacroCoupler:
                 self.audit_report = report
                 self._last_audit_mono = now
 
+        # 7. Closed-loop periodic Korean-statistics calibration on cadence
+        if self.auto_calibrate and self.calibrator is not None and calibrate_due:
+            try:
+                with self._lock:
+                    cur_audit = self.audit_report
+                self.run_calibration(snap, audit_report=cur_audit, force=force)
+            except Exception:
+                pass
+            with self._lock:
+                self._last_calibrate_mono = now
+
         with self._lock:
             self.sync_count += 1
             return {
@@ -507,6 +691,8 @@ class MacroCoupler:
                 "macro_due": macro_due,
                 "social_due": social_due,
                 "audit_due": audit_due,
+                "panel_due": panel_due,
+                "calibrate_due": calibrate_due,
                 "macro_connected": bool(self.macro_client and self.macro_client.connected),
                 "mind_connected": bool(self.mind_social_client and self.mind_social_client.connected),
                 "brief_pushed": brief_pushed,
@@ -514,7 +700,9 @@ class MacroCoupler:
                 "macro_state": self.macro_state,
                 "directives": self.directives,
                 "sentiment": self.sentiment,
+                "panel_survey": self.panel_survey,
                 "audit_report": self.audit_report,
+                "calibration_result": self.calibration_result,
             }
 
     def apply_policy(self, payload: dict, *, schedule: Any = None, default_day: int | None = None) -> dict:
@@ -630,15 +818,22 @@ class MacroCoupler:
                 "social_ticks": int(self.social_ticks),
                 "briefs_pushed": int(self.briefs_pushed),
                 "schedule_updates": int(self.schedule_updates),
+                "calibration_cycles": int(self.calibration_cycles),
+                "panel_runs": int(self.panel_runs),
                 "audit_status": audit_status,
                 "audit_score": audit_score,
                 "has_macro_state": self.macro_state is not None,
                 "has_directives": self.directives is not None,
                 "has_news": self.news is not None,
                 "has_sentiment": self.sentiment is not None,
+                "has_panel_survey": self.panel_survey is not None,
+                "auto_calibrate": bool(self.auto_calibrate),
                 "cadence_s": {
                     "macro": self.macro_every_s,
                     "social": self.social_every_s,
                     "audit": self.audit_every_s,
+                    "panel": self.panel_every_s,
+                    "calibrate": self.calibrate_every_s,
                 },
             }
+

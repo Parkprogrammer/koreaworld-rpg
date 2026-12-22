@@ -18,6 +18,7 @@
 - 비교: `npm run test:webgpu [장면]`이 원래 셰이더와 새 재질을 같은 값으로 그려 픽셀을 대조합니다. 재질을 옮길 때마다 `tests/webgpu/scenes/`에 장면을 추가합니다.
 - 남은 일: 콘솔의 `__koopUnported`가 아직 옮기지 않은 재질을 보여 줍니다. 통째로 만든 셰이더는 옮길 때까지 숨기고, 덧댄 셰이더는 기본 재질로 그립니다.
 - 구조: `src/webgpu/three.js`가 `three`를 대신하고, `scripts/vite-webgpu.mjs`가 게임 코드의 몇 줄을 빌드할 때만 바꿉니다. 재질은 `src/webgpu/ports/`에 분야별로 둡니다. 덧댄 셰이더는 실행 중에 게임의 GLSL 글을 읽어 노드로 옮기므로, 원본을 고치면 새 렌더러에도 반영됩니다. 빛은 `light/`, 가려진 것을 빼는 계산은 `cull/`에 있습니다.
+- 밤거리 빛: 가로등, 간판, 상점 창, 미디어폴, 자동차 전조등과 후미등이 저마다 길, 벽, 차, 사람을 비춥니다. 둘레 384 m를 8 m 칸으로 나누고 칸마다 닿는 등만 적어 두어, 한 점은 가까운 등 몇 개만 계산합니다(`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). 165 m 밖, 낮, WebGL 2는 바닥 빛 지도를 그대로 씁니다. 칸마다 셀 등의 수는 `tiers.js`의 `lamps`입니다. 실제 그래픽 카드에서 비용을 재기 전까지는 `?lamps=1`로 열 때만 켜집니다. 콘솔의 `__koopRenderer.picture.lamps.off = true`로 지도만 쓸 때와 견줍니다. 가로등은 바닥 지도와 같은 식이고, 간판과 전조등의 세기는 추정입니다. 등 하나하나의 그림자는 아직 없어 빛이 벽을 지나갑니다.
 
 ## English
 
@@ -34,6 +35,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Compare: `npm run test:webgpu [scene]` draws the shipped shader and the new material with the same values and compares pixels. Add a scene in `tests/webgpu/scenes/` with every port.
 - What is left: `__koopUnported` in the console lists materials without a port. A whole custom shader stays hidden until ported. A patched built-in material is drawn as the plain built-in.
 - Layout: `src/webgpu/three.js` stands in for `three`, and `scripts/vite-webgpu.mjs` changes a few lines of game code at build time only. Materials live by area in `src/webgpu/ports/`. Patches are translated from the game's own GLSL text at run time, so an edit to the original also reaches the new renderer. Light is in `light/`, and `cull/` skips what is hidden.
+- Night streets: every street lamp, sign, shop window, media pole, headlight and tail light lights the road, walls, cars and people itself. The 384 m around the viewer are split into 8 m cells, and each cell lists the lamps that reach it, so a pixel works through a few near ones only (`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). Beyond 165 m, by day and on WebGL 2 the ground light map does the work as before. `lamps` in `tiers.js` limits the lamps per cell. They are only on with `?lamps=1` until their cost on a real graphics card is measured. Set `__koopRenderer.picture.lamps.off = true` in the console to compare with the map alone. Street lamps follow the formula of the map. The strengths of signs and headlights are estimates. Single lamps cast no shadow yet, so their light passes through walls.
 
 ### Porting traps
 
