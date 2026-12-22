@@ -2171,7 +2171,7 @@ export function createNpcManager(
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
-    const S = amb.sim, WK = S.STATES.WALK, CR = S.STATES.CROSS; ambGh.length = 0;
+    const S = amb.sim, WK = S.STATES.WALK, CR = S.STATES.CROSS; ambGh.length = 0; ambGh.sim = S; // lamp-shade.js reads every walker, not only these proxies
     for (let i = 0; i < S.N && ambGh.length < 96; i++) {
       if (!S.ch[i] || S.fade[i] <= 0) continue;
       const gx = S.x[i], gz = S.z[i]; if (abs(gx - px) > 60 || abs(gz - pz) > 60) continue;

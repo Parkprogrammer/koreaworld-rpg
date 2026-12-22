@@ -35,6 +35,9 @@ export function footShade(T, scene, fitted, street = false) {
   mesh.visible = mesh.frustumCulled = false;
   scene.add(mesh);
   let count, ux, uz, reach, strength;
+  // Shadows cast by street lamps are a separate night batch (lamp-shade.js), fetched once lamps are lit.
+  // Low quality, which runs without shadow maps, goes without it.
+  let lamp, lampP, gone = false;
   function ellipse(x,y,z,w,l,alpha,s = ux,c = uz) {
     const i = count++ * 4;
     const wx = c*w, wz = -s*w, lx = s*l, lz = c*l;
@@ -133,6 +136,11 @@ export function footShade(T, scene, fitted, street = false) {
     ux = len ? dx/len : 0; uz = len ? dz/len : 1;
     reach = len ? Math.min(.52,.42*len/Math.max(1,p.y-t.y)) : 0;
     strength = !sun.castShadow && !night && len && p.y > t.y ? .34 * (1-Math.min(1,overcast)) : 0;
+    const heads = street && sun.castShadow && game?.streetlights?.heads;
+    if (heads?.[3] > 0) {
+      lampP ||= import('./lamp-shade.js').then(m => { if (!gone) lamp = m.lampShade(T,scene); }, () => {});
+      lamp?.update(heads,actors,player,showPlayer,night,game,crowd);
+    } else lamp?.hide();
     // Reserve the soft footprint first, then spend the remaining quads
     // on close shoe contacts and short casts. Never grow the batch.
     spare = LIMIT * 2 - Math.min(LIMIT, actors.length + (showPlayer ? 1 : 0));
@@ -180,6 +188,6 @@ export function footShade(T, scene, fitted, street = false) {
     mesh.visible = true;
   }
   function hide() { mesh.visible = false; }
-  function dispose() { scene.remove(mesh); geo.dispose(); map.dispose(); mat.dispose(); }
-  return {update,hide,dispose};
+  function dispose() { gone = true; lamp?.dispose(); scene.remove(mesh); geo.dispose(); map.dispose(); mat.dispose(); }
+  return {update,hide() { hide(); lamp?.hide(); },dispose};
 }

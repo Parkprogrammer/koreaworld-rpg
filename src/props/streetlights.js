@@ -342,6 +342,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     get glow() { return uGlow.value; },
     get lamps() { return placedLamps; },
     get version() { return version; },
+    get heads() { return treeLamps.value; }, // the lamp heads nearest the player: x, y, z, weight (lamp-shade.js)
     // Not a placement change: the version stays, only the lamp list is built again.
     shelterLamps(list) { near[1] = list; tlV = NaN; },
     dispose() {
