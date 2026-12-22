@@ -27,6 +27,8 @@ const dt = 1 / 60;
   for (let k = 0; k < 60; k++) { v = pedal(d, v, 0, dt, 2.6); s += v * dt; }
   assert.ok(v < .01 && s < 1, `emergency stop in ${s.toFixed(2)} m`);
 }
+// 한순간만 막혔다가 풀리면 바로 브레이크를 놓는다 (예전 판은 1초 넘게 더 밟아 고속도로 평균이 절반이 됐다)
+{ const d = { a: 0, v: 25 }; let v = pedal(d, 25, 23, dt, 2.6); const v1 = v; for (let k = 0; k < 60; k++) v = pedal(d, v, 25, dt, 2.6); assert.ok(v1 - v < .1 && v > v1, `lost ${(25 - v).toFixed(2)} m/s`); }
 // 다른 코드가 속도를 바꾸면(사고, 새로 나타남) 옛 가속을 이어 가지 않는다
 { const d = { a: -9, v: 10 }; assert.ok(pedal(d, 3, 3, dt, 2.6) === 3); }
 // 성향: 사람마다 다르지만 범위 안, 평균은 예전 규칙 근처

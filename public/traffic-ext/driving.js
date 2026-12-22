@@ -13,7 +13,7 @@ export const EASE = {
   jerkDown: 60,   // m/s^3, ordinary braking. A softer foot fell behind the target and then had to brake harder
   calm: 3.4,      // m/s^2, the most an unhurried brake asks for. Above it the brake is an emergency and acts at once
   brake: 12,      // 1/s, brake gain on the speed error (the previous rule)
-  roll: 1.8, last: 4.5, // the final roll to a stop: under 1.8 m/s the car stops at 4.5 m/s^2 within .36 m, inside every standing gap
+  roll: 1.8, last: 6, // the final roll to a stop: under 1.8 m/s the car stops at 6 m/s^2 within .27 m, inside every standing gap
 };
 
 const hash = (n, k) => {
@@ -25,11 +25,12 @@ const hash = (n, k) => {
 const bell = (n, k) => (hash(n, k) + hash(n, k + 7)) * .5;
 
 // n: the agent's fixed number. pace: share of the usual free speed. gap: share of the usual speed allowed per metre of gap, so a
-// smaller value keeps a longer distance. side: metres off the lane centre.
+// smaller value keeps a longer distance. side: metres off
+// the lane centre. Buses and lorries never go over: they carry speed limiters.
 export function temper(n, heavy = false) {
   const p = bell(n, 1);
   return {
-    pace: heavy ? .95 + .07 * p : .92 + .15 * p,
+    pace: heavy ? .94 + .06 * p : .92 + .15 * p,
     gap: (heavy ? .8 : .84) + .3 * (p * .5 + bell(n, 3) * .5),
     side: heavy ? 0 : (bell(n, 5) - .5) * .5,
     patience: 3.5 + 4 * hash(n, 9),
@@ -42,7 +43,10 @@ export function pedal(d, v, to, dt, launch) {
   // Somebody else set the speed (a spawn, a crash, a tow): start from a neutral foot.
   let a = d.v === v ? d.a : 0;
   if (to >= v) {
+    // The way is clear again: the brake lets go at once, only the last of a gentle one eases out. Easing out of a hard brake kept
+    // braking for a second and a half after the reason was gone, and expressway traffic fell to half its speed.
     const want = min(launch, (to - v) * EASE.up);
+    a = max(a, -1);
     a = a < 0 ? min(want, a + EASE.jerkOff * dt) : want > a ? min(want, a + EASE.jerkUp * dt) : want;
   } else {
     // A small error is only the lag behind a smooth approach. A large one needs the brake now.
@@ -58,11 +62,14 @@ export function pedal(d, v, to, dt, launch) {
 // A lane has to leave this much beside the body before anyone wanders off its centre.
 const ROOM = .45, LANE = 2.9;
 
+// lorries and plant, as in public/carjack/street-traffic.js
+const HEAVY = new Set(['truck', 'container', 'mixer', 'dump', 'tow', 'crane', 'excav', 'garbage', 'sweeper']);
+
 export function createDriving(agents) {
   const drivers = new Map();
   const of = ag => {
     let d = drivers.get(ag);
-    if (!d) drivers.set(ag, d = { ...temper(agents.indexOf(ag), ag.isBus || ag.hw || ag.len >= 6.5), a: 0, v: NaN, held: 0, seen: null, k: 0 });
+    if (!d) drivers.set(ag, d = { ...temper(agents.indexOf(ag), ag.isBus || ag.hw || ag.len >= 6.5 || HEAVY.has(ag.kind)), a: 0, v: NaN, held: 0, seen: null, k: 0 });
     return d;
   };
   // Metres off the lane centre. Only where the painted lanes are wide enough on both sides. A single lane keeps to its centre, since

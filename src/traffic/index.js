@@ -386,7 +386,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       //   per-car property reads stay monomorphic; undefined reads exactly like a missing field. Added by assignment because an object literal of 128 or more
       //   properties starts in dictionary mode.
       ag.rankFare = false;
-      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair =
+      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR =
         ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
         ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = undefined;
@@ -2010,6 +2010,15 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         if (o.kind === 3) { const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw), cs = Mabs(pf * tx + pz * tz), sn = Mabs(pf * tz - pz * tx); pR = sn * PCB.len * 0.5 + cs * PCB.wid * 0.5; pL = cs * PCB.len * 0.5 + sn * PCB.wid * 0.5; }
         // 차도 위 보행자는 횡단 중 한 걸음 더 움직일 수 있어 차체 옆 1.5m를 비운다(추정).
         const lim = ag.wid * 0.5 + (o.kind === 0 ? o.ref.wid * 0.5 + 0.35 : o.kind === 3 ? pR + 0.35 : o.kind === 1 ? 1.5 : o.r + 0.55);
+        // 나란히 도는 두 차로가 좁아지면 옆으로 다가오는 앞쪽 차에게 미리(1초 앞을 보고, 추정) 조금 늦춰 자리를 내준다.
+        // 옆 여유 안에 들어온 뒤에야 서면 두 차 사이가 0에서 9 cm만 남았다(왕십리 갈림길).
+        if (!o.kind && ag.cv && o.ref.cv && o.ref.edge === ag.edge && o.ref.motion[0] > m[0] && lat > lim && lat < lim + 1.2) {
+          if (ag.sdR !== o.ref) { ag.sdR = o.ref; ag.sdC = 0; }
+          else if (simTime > ag.sdT) ag.sdC = (ag.sdL - lat) / (simTime - ag.sdT);
+          ag.sdL = lat; ag.sdT = simTime;
+          const cap = Mmax(1.5, o.ref.motion[1] - 1.5);
+          if (ag.sdC > .3 && lat - ag.sdC < lim && cap < sp) { sp = cap; ag._wr = o.ref; }
+        }
         // A one-way ramp is about to become the opposing half of our
         // road. Let its inner lane clear the taper before entering it.
         if (!o.kind && ag.nx?.ow && ag.nf === ag.edge && ag.edge.u >= 0 &&
@@ -2087,7 +2096,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
               (o.ref.edge === ag.edge && o.ref.nx === ag.nx && om[0] > m[0] || o.ref.edge === ag.nx)) {
             along = Mmin(along, (o.ref.edge === ag.edge ? 0 : ag.edge.L) + om[0] - m[0]);
           } else if (dot < 0.92 && Mabs(cr) > 0.3) {
-            const a = (dx * oz - dz * ox) / cr, b = (dx * tz - dz * tx) / cr, bt = ag.bt ?? 1e9, obt = o.ref.bt ?? 1e9;
+            const a = (dx * oz - dz * ox) / cr, b = (dx * tz - dz * tx) / cr, oe2 = o.ref.edge;
+            // 들어간 순서는 같은 교차로끼리만 견준다. 앞 교차로에 일찍 들어갔던 버스가 다음 정지선에서 빨강을 기다리는데, 그 교차로를
+            // 빠져나가던 택시가 먼저 온 차로 알고 상자 안에 서 있었다(서면). 아직 정지선 앞인 차보다 상자 안의 차가 먼저다.
+            const bt = o.ref.bx >= 0 && ag.edge.el === o.ref.bx && ag.bx !== o.ref.bx ? 1e9 : ag.bt ?? 1e9, obt = ag.bx >= 0 && oe2?.el === ag.bx && o.ref.bx !== ag.bx ? 1e9 : o.ref.bt ?? 1e9;
             if (b < -o.ref.len * 0.5 - ag.wid || a > look + 4 || a < -ag.len) continue;
             const ta = a / Mmax(m[1], 1), tb = b / Mmax(om[1], 1);
             // 우선권이 있어도 출구에 정지한 차체가 내 경로를 가리면 기다린다.
@@ -2704,6 +2716,20 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
     let lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     if (near && DR && m[1] > 3 && !ag.turn && !ag.cv) lt += DR.side(ag, e, m[0], laneCount, laneOffset); // 차로 안에서 늘 조금 왼쪽이나 오른쪽에 치우쳐 달린다
+    // 맨 안쪽 차로에서, 또는 왼쪽으로 옮겨 가다가 마주 오는 차와 닿을 자리면 오른쪽으로 비켜 준다(차로 중심에서 0.7 m까지, 추정).
+    // 마주 보는 두 길의 차로 중심은 따로 구해서 좁은 곳에서는 서로 겹친다. 신촌에서 두 차가 정면으로 겹친 채 섰고, 서면에서는
+    // 맞은편에서 좌회전을 기다리는 버스 때문에 교차로를 막 빠져나가던 택시가 상자 안에 섰다.
+    if (near && dt && !ag.cv && !(ag.swT > 0) && m[1] > 0 && (!ag.lane || lt < ag.lo - .02)) {
+      const ix = Mfloor((m[4] + m[7] * 8) / OB), iz = Mfloor((m[6] + m[8] * 8) / OB), ux = _sampleOut[2], uz = _sampleOut[3];
+      let clear = -Infinity;
+      for (let i = 0; i < 9; i++) for (const o of obAt(ix + i % 3 - 1, iz + ((i / 3) | 0) - 1) || []) {
+        const q = !o.kind && o.ref, b = q?.motion;
+        if (!q || q === ag || q.edge === e || b[7] * ux + b[8] * uz > -.9 || Mabs(o.y - m[5]) > 2) continue;
+        const dx = o.x - m[4], dz = o.z - m[6], side = dx * uz - dz * ux;
+        if (side > 0 && dx * ux + dz * uz > -(ag.len + q.len) * .5) clear = Mmax(clear, ag.lo - side + (ag.wid + q.wid) * .5 + .3);
+      }
+      if (clear > lt) lt = Mmin(clear, Mmax(lt, Mmin(l0 + .7, laneRight(e, m[0]) - ag.wid * .5 - .3)));
+    }
     // Hold clearance beside timed kerb stops and slow queues until the rear has passed.
     if (near && dt && !ag.cv && lt > ag.lo && m[1] > 0) {
       const ix = Mfloor(m[4] / OB), iz = Mfloor(m[6] / OB);
@@ -2723,17 +2749,6 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           if (dot > .92 && side - (ag.lo + 2.2 * dt) * dot > (q.wid + ag.wid * dot + ag.len * cross) * .5 + .2) continue;
         }
         lt = Mmin(lt, Mmax(ag.lo, q.lo - (q.wid + ag.wid) * .5 - .2));
-      }
-    }
-    // 차로 중심이 왼쪽으로 옮겨 가는 곳에서도 마주 오는 차 쪽으로는 붙지 않는다. 마주 보는 두 길이 서로 다른 선이면 앞만 보는
-    // aheadLimit는 옆으로 다가가는 것을 늦게 알아, 신촌에서 두 차가 정면으로 겹친 채 섰다.
-    if (near && dt && !ag.cv && !(ag.swT > 0) && lt < ag.lo - .02 && m[1] > 0) {
-      const ix = Mfloor(m[4] / OB), iz = Mfloor(m[6] / OB), ux = _sampleOut[2], uz = _sampleOut[3];
-      for (let i = 0; i < 9; i++) for (const o of obAt(ix + i % 3 - 1, iz + ((i / 3) | 0) - 1) || []) {
-        const q = !o.kind && o.ref, b = q?.motion;
-        if (!q || q === ag || q.edge === e || b[7] * ux + b[8] * uz > -.9 || Mabs(o.y - m[5]) > 2) continue;
-        const dx = o.x - m[4], dz = o.z - m[6], side = dx * uz - dz * ux;
-        if (side > 0 && dx * ux + dz * uz > -(ag.len + q.len) * .5) lt = Mmax(lt, Mmin(ag.lo, ag.lo - side + (ag.wid + q.wid) * .5 + .3));
       }
     }
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
