@@ -1,6 +1,7 @@
 // Material intent and time-of-day factors for placed GLBs. All light
 // channels are linear. The tint alone is an sRGB hex colour.
 export const glowName = name => /emissive|glow/i.test(name || '');
+export const glowAmount = (site, phase) => phase === 'night' ? 1 : phase === 'sunset' ? 0.55 : site.emissiveDay || 0;
 export const skylineGain = (id, skyline, lit) => (lit && skyline?.gain?.[id]) || 1;
 
 // Keep the original material identity. A named light can share its
