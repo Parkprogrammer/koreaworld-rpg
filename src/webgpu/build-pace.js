@@ -5,6 +5,9 @@ const BUDGET = 6; // ms a frame. One shader always gets through, however long it
 
 export function paceBuilds(renderer) {
   const { _nodes: nodes, _objects: objects, backend } = renderer;
+  // Objects left out so far. Three named each kind of shader when it first met the object. A mesh that got its colours
+  // while it waited would store the coloured shader under the plain name, and the next plain mesh would fail with it.
+  const waiting = new Set();
   let spent = 0;
   const timed = (host, name) => {
     const make = host[name];
@@ -17,13 +20,18 @@ export function paceBuilds(renderer) {
   timed(nodes, 'getForRender'); timed(backend, 'createRenderPipeline');
   return {
     on: false, skipped: 0,
-    next(scenes) { spent = 0; this.skipped = 0; this.scenes = scenes; },
+    next(scenes) {
+      for (const o of waiting) if (objects._renderObjects.has(o) && !o._nodeBuilderState && o.initialCacheKey !== o.getCacheKey()) o.dispose();
+      waiting.clear();
+      spent = 0; this.skipped = 0; this.scenes = scenes;
+    },
     // Asked before an object is drawn, with the arguments of _renderObjectDirect.
     waits(object, material, scene, camera, lights, group, clipping, pass) {
       // Stills drawn aside, such as portraits, are taken once and must be complete.
       if (!this.on || spent < BUDGET || !this.scenes.includes(scene)) return false;
       const o = objects.get(object, material, scene, camera, lights, renderer._currentRenderContext, clipping, pass);
       if (o._nodeBuilderState || nodes.get(o).nodeBuilderState || nodes.nodeBuilderCache.has(o.initialCacheKey)) return false;
+      waiting.add(o);
       this.skipped++;
       return true;
     },
