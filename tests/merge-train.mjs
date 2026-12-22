@@ -59,8 +59,12 @@ assert.equal(pair.landed.length, 9);
 
 // Tests name every bad PR in one go, including one that only clashes with an earlier one.
 const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
-assert.deepEqual(blame(ten, set => breaks(set, [[2], [3, 8]])).map(b => b.number), [2, 8]);
-assert.deepEqual(blame(ten, () => []), []);
+const x = ['tests/x.mjs'], y = 'tests/y.mjs';
+assert.deepEqual(blame(ten, x, set => breaks(set, [[2], [3, 8]])).bad.map(b => b.number), [2, 8]);
+assert.deepEqual(blame(ten, x, () => []), { main: [], bad: [] });
+// What main fails by itself is held against nobody, and hides nobody who breaks something else.
+assert.deepEqual(blame(ten, x, () => x), { main: x, bad: [] });
+assert.deepEqual(blame(ten, [...x, y], (set, tests) => tests.filter(t => t !== y || set.includes(4))), { main: x, bad: [{ number: 4, tests: [y], beside: [1, 2, 3] }] });
 const jobs1 = [{ id: 1, name: 'checks (tests-1)', conclusion: 'failure' }, { id: 2, name: 'checks (ui)', conclusion: 'success' }, { id: 3, name: 'verify', conclusion: 'failure' }];
 assert.deepEqual(failedTests(jobs1, () => 'z Failed tests: tests/a.mjs, tests/b-c.mjs\n'), ['tests/a.mjs', 'tests/b-c.mjs']);
 assert.equal(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), null);
