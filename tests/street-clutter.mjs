@@ -60,6 +60,18 @@ console.log('PASS street-clutter', { food: food.map(v => +v.toFixed(2)), shop: s
   console.log('PASS tree clutter', { night: n.map(v => +(v / 4000).toFixed(2)) });
 }
 {
+  // the delivery motorbikes are a mesh of their own: both wheels stay on the pavement and two of them fit beside each other
+  const { clutterOf: items } = await import('../public/props-ext/street-clutter.js'), WHEELS = [.98, .92], WIDTH = .74;
+  let pairs = 0;
+  for (let s = 0; s < 4000; s++) {
+    const bikes = items(0, '', s * 7919 + 13, 12).filter(it => it[0] === PART.moto);
+    for (const b of bikes) assert.ok(b[2] >= Math.max(...WHEELS), 'a wheel over the kerb');
+    if (bikes.length === 2) { pairs++; assert.ok(Math.abs(bikes[0][1] - bikes[1][1]) > WIDTH + .1, 'two motorbikes in each other'); }
+  }
+  assert.ok(pairs > 300, 'pairs ' + pairs);
+  console.log('PASS motorbikes', { pairs });
+}
+{
   const { frontageOf, FRONT_SLOTS } = await import('../public/props-ext/street-clutter.js');
   let day = 0, night = 0, boardsNight = 0;
   for (let s = 0; s < 2000; s++) { day += frontageOf(s * 13 + 5, 13).length; const n = frontageOf(s * 13 + 5, 3); night += n.length; boardsNight += n.filter(i => i[0] === PART.board || i[0] === PART.xbanner || i[0] === PART.lightbox).length; }
