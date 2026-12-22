@@ -14,7 +14,7 @@ const R = 220, RLOW = 140, MAX = 4500, GRATE = 25, HOLE = 45;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // cover kinds: [length along the road, width across, name]
-export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch'], [6, .3, 'crack seal']];
+export const KIND = [[.9, .9, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch'], [6, .3, 'crack seal']];
 import { paintedCrossings } from '../npc/crosswalk.js';
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
@@ -59,8 +59,10 @@ export function coverSpots(w, seed) {
         out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, 1]);
       }
     }
-    const ph2 = hash(seed, 63) * HOLE;
-    for (let s = Math.ceil((s0 - ph2) / HOLE) * HOLE + ph2; s < s0 + L; s += HOLE) {
+    // wide arterials carry more utility lines under them (power, telecom, water, sewer, district heat): covers closer together as the
+    //   road widens past 10 m (estimate: about every 21 m on a 21 m way)
+    const HS = HOLE / Math.max(1, hw / 5), ph2 = hash(seed, 63) * HS;
+    for (let s = Math.ceil((s0 - ph2) / HS) * HS + ph2; s < s0 + L; s += HS) {
       const t = s - s0 + (hash(seed + Math.round(s), 64) - .5) * 10;
       if (t < 5 || t > L - 5 || hw < 1.6) continue;
       const o = (hash(seed + Math.round(s), 65) * 2 - 1) * (hw - 1.1);
@@ -194,24 +196,38 @@ export function createRoadCovers({ THREE }, scene) {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     mat.onBeforeCompile = s => {
       s.uniforms.uFill = uFill;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvQ = uv;\nvK = floor(length(instanceMatrix[1].xyz) - .5);\nvS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvI = instanceMatrix[3].xz;\nvQ = uv;\nvK = floor(length(instanceMatrix[1].xyz) - .5);\nvS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));');
       // q: metres from the centre; iron base with a lighter worn top, darker gaps, a little rust toward the rim
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nuniform vec3 uFill;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;\nuniform vec3 uFill;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 q = (vQ - .5) * vS;
 vec3 iron = vec3(.17, .165, .16), top = vec3(.33, .31, .29), gap = vec3(.03, .03, .03), rust = vec3(.32, .19, .1);
 vec3 c = iron;
 float n = h2(floor(q * 40.));
 if (vK < .5) {
-  float r = length(q);
-  if (r > .33) discard;
-  float rim = smoothstep(.29, .3, r);
-  // raised studs in a square grid inside two rings
-  vec2 g = abs(fract(q * 16.) - .5);
-  float stud = step(max(g.x, g.y), .28) * (1. - step(.24, r)) * step(.04, abs(r - .14));
-  c = mix(iron, top, stud * .8 + rim * .5);
-  c = mix(c, rust, smoothstep(.22, .33, r) * .35 * n);
+  // 0.6 m cover in a steel frame, set in a cast collar that has sunk and cracked against the asphalt around it
+  float r = length(q), ang = atan(q.y, q.x), t = h2(floor(vI * 3.1));
+  float edge = .41 + .035 * sin(ang * 5. + t * 20.) + .02 * sin(ang * 13. + t * 7.);
+  if (r > edge) discard;
+  if (r > .335) {
+    // collar: patched concrete or darker tar, cracks running out, dirt in the joint against the frame
+    vec3 col = t < .5 ? vec3(.2, .195, .185) : vec3(.075, .075, .08);
+    float crk = step(.985, h2(vec2(floor(ang * 9. + t * 31.), 1.))) * step(abs(fract(ang * 9. + t * 31.) - .5), .06);
+    c = col * (.85 + .3 * h2(floor(q * 60.)));
+    c = mix(c, vec3(.03), max(crk, 1. - smoothstep(.335, .35, r)) * .8);
+  } else {
+    float rim = smoothstep(.295, .3, r);
+    vec2 g = abs(fract(q * 16.) - .5);
+    // three cast patterns by utility (estimate of the mix): studded grid, concentric rings, diamond check
+    float pat = t < .45 ? step(max(g.x, g.y), .28) * step(.04, abs(r - .14))
+      : t < .75 ? step(.5, fract(r * 26.)) : step(.5, fract((q.x + q.y) * 11.)) * step(.5, fract((q.x - q.y) * 11.) + .25);
+    pat *= 1. - step(.24, r);
+    // tyres polish the raised pattern and the frame; dirt stays in the low parts and the gap
+    c = mix(iron * .8, top * 1.15, pat * .85 + rim * .6);
+    c = mix(c, vec3(.03), (1. - smoothstep(.288, .295, r)) * smoothstep(.28, .288, r) * .9);
+    c = mix(c, rust, smoothstep(.2, .3, r) * .35 * n * (1. - rim));
+  }
 } else if (vK < 1.5) {
   // grate: frame and bars across the gutter with dark slots between
   vec2 a = abs(q) / (vS * .5);
@@ -254,7 +270,7 @@ c *= .9 + .2 * n;
 diffuseColor.rgb = c;
 totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));`);
     };
-    mat.customProgramCacheKey = () => 'road-covers-v3';
+    mat.customProgramCacheKey = () => 'road-covers-v4';
     mesh = new THREE.InstancedMesh(geo, mat, MAX); mesh.name = 'road-covers'; mesh.frustumCulled = false; mesh.receiveShadow = true;
   }
   function rebuild(px, pz) {
