@@ -204,7 +204,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     const NB = legs.length ? 4 : 0, NC = cruiseLeg ? 1 : 0, N = NB + NC;
     if (!N) return;
     // 종류마다 인스턴스 하나. 가장 가까운 배가 BOAT_NEAR m 안이면 상세형, 아니면 난간과 비품을 뺀 같은 배로 바꿔 그린다
-    const BOAT_NEAR = 700, boatMat = boatMaterial(THREE), kinds = [[riverBus, NB, 'hangang-boats'], [riverCruiser, NC, 'hangang-cruiser']].map(([make, n, name]) => {
+    const BOAT_NEAR = 400, boatMat = boatMaterial(THREE), kinds = [[riverBus, NB, 'hangang-boats'], [riverCruiser, NC, 'hangang-cruiser']].map(([make, n, name]) => {
       const lods = [null, null], lod = l => (lods[l] ||= boatGeo(THREE, make(l), true)), m = new THREE.InstancedMesh(n ? lod(1) : new THREE.BufferGeometry(), boatMat, max(1, n));
       m.name = name; m.count = n; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (n) scene.add(m);
       return { m, n, lod, lods, d: 1e9 };

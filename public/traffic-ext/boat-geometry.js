@@ -43,10 +43,11 @@ export function grid(G, R, band, ref, { loop = false } = {}) {
     for (; c < cells.length && cells[c][0] === j; c++) { const [, i, k] = cells[c]; f > 0 ? G.i.push(lo + i, lo + k, hi + k, lo + i, hi + k, hi + i) : G.i.push(lo + i, hi + k, lo + k, lo + i, hi + i, hi + k); }
   }
 }
-// plain box, bottom centre
+// plain box, bottom centre. Small boxes stand on something: their underside is left out
 export function block(G, x, y, z, sx, sy, sz, col, m = PAINT) {
   const v = (i, j, k) => [x + i * sx / 2, y + (j + 1) * sy / 2, z + k * sz / 2];
   for (const [a, b] of [[1, 2], [2, 0], [0, 1]]) for (const s of [-1, 1]) {
+    if (s < 0 && a + b === 2 && min(sx, sz) < 0.5) continue;
     const ax = 3 - a - b, c = (p, q) => { const e = [0, 0, 0]; e[ax] = s; e[a] = p; e[b] = q; return v(...e); }, o = [0, 0, 0]; o[ax] = s;
     poly(G, [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], col, m, o);
   }
@@ -54,7 +55,7 @@ export function block(G, x, y, z, sx, sy, sz, col, m = PAINT) {
 // round bar through points (rails, masts, wires, pipes)
 export function tube(G, P, r, col, m = STEEL, n = 6) {
   if (G.lod && r < 0.055) return;
-  if (G.lod) n = 4;
+  if (G.lod) n = 4; else if (r < 0.03) n = min(n, 4);
   const R = P.map((p, k) => {
     const t = unit(sub(P[min(k + 1, P.length - 1)], P[max(k - 1, 0)])), u = unit(cross(t, abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), w = cross(t, u);
     return Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI; return [0, 1, 2].map(e => p[e] + (u[e] * cos(a) + w[e] * sin(a)) * r); });
@@ -62,44 +63,44 @@ export function tube(G, P, r, col, m = STEEL, n = 6) {
   // outward: away from the nearest centre point of the bar
   const near = q => { let b = P[0], d = 1e9; for (let k = 0; k + 1 < P.length; k++) { const e = sub(P[k + 1], P[k]), t = max(0, min(1, dot(sub(q, P[k]), e) / (dot(e, e) || 1))), c = mix(P[k], P[k + 1], t), l = hypot(...sub(q, c)); if (l < d) { d = l; b = c; } } return b; };
   grid(G, R, [col, m], near, { loop: true });
-  if (r >= 0.03) { poly(G, R[0], col, m, sub(P[0], P[1])); poly(G, R[R.length - 1], col, m, sub(P[P.length - 1], P[P.length - 2])); }
+  if (r >= 0.07) { poly(G, R[0], col, m, sub(P[0], P[1])); poly(G, R[R.length - 1], col, m, sub(P[P.length - 1], P[P.length - 2])); }
 }
-// flat section w x h swept along a path (rubbing strakes, cap rails); the middle of its underside follows the path
+// flat section w x h swept along a path (rubbing strakes, cap rails); the path runs under its middle, the hidden underside is left out
 export function sweep(G, P, w, h, col, m = PAINT) {
   const E = P.map((p, k) => { const a = P[max(k - 1, 0)], b = P[min(k + 1, P.length - 1)], l = hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / l * w / 2, nz = -(b[0] - a[0]) / l * w / 2; return [[p[0] + nx, p[1], p[2] + nz], [p[0] - nx, p[1], p[2] - nz]]; });
   const up = q => [q[0], q[1] + h, q[2]], line = f => E.map(f), mid = q => { let b = P[0], d = 1e9; for (const p of P) { const l = hypot(p[0] - q[0], p[2] - q[2]); if (l < d) { d = l; b = p; } } return [b[0], b[1] + h / 2, b[2]]; };
   grid(G, [line(e => up(e[0])), line(e => up(e[1]))], [col, m], q => [q[0], q[1] - 1, q[2]]);
-  grid(G, [line(e => e[0]), line(e => e[1])], [col, m], q => [q[0], q[1] + 1, q[2]]);
   // the sides face away from the path: offset the reference to the other edge
   grid(G, [line(e => e[0]), line(e => up(e[0]))], [col, m], q => { let k = 0, d = 1e9; E.forEach((e, i) => { const l = hypot(e[0][0] - q[0], e[0][2] - q[2]); if (l < d) { d = l; k = i; } }); return E[k][1]; });
   grid(G, [line(e => e[1]), line(e => up(e[1]))], [col, m], q => { let k = 0, d = 1e9; E.forEach((e, i) => { const l = hypot(e[1][0] - q[0], e[1][2] - q[2]); if (l < d) { d = l; k = i; } }); return E[k][0]; });
   for (const [e, o] of [[E[0], sub(P[0], P[1])], [E[E.length - 1], sub(P[P.length - 1], P[P.length - 2])]]) poly(G, [e[0], e[1], up(e[1]), up(e[0])], col, m, o);
 }
 // body of revolution round `axis` ('y' up, 'x', 'z') from profile [[radius, along], ...]; sharp = every step its own edge
-export function lathe(G, c, prof, col, m = PAINT, { axis = 'y', n = 14, sharp = true } = {}) {
+export function lathe(G, c, prof, col, m = PAINT, { axis = 'y', n = 10, sharp = true, ends = true } = {}) {
   if (G.lod) n = 6;
   const at = (r, h, i) => { const a = i / n * 2 * PI, u = r * cos(a), w = r * sin(a); return axis === 'y' ? [c[0] + u, c[1] + h, c[2] + w] : axis === 'x' ? [c[0] + h, c[1] + u, c[2] + w] : [c[0] + u, c[1] + w, c[2] + h]; };
   const R = prof.map(([r, h]) => Array.from({ length: n }, (_, i) => at(r, h, i)));
   const lo = prof[0][1], hi = prof[prof.length - 1][1], k = axis === 'y' ? 1 : axis === 'x' ? 0 : 2, mid = q => { const o = [...c]; o[k] = c[k] + (sharp ? max(min(lo, hi), min(max(lo, hi), q[k] - c[k])) : (lo + hi) / 2); return o; };
   if (sharp) for (let j = 0; j + 1 < R.length; j++) { if (hypot(prof[j][0] - prof[j + 1][0], prof[j][1] - prof[j + 1][1]) > 1e-6) grid(G, [R[j], R[j + 1]], [col, m], mid, { loop: true }); }
   else grid(G, R, [col, m], mid, { loop: true });
+  if (!ends) return;
   const d = [0, 0, 0]; d[k] = hi > lo ? 1 : -1;
   if (prof[0][0] > 1e-3) poly(G, R[0], col, m, d.map(v => -v)); if (prof[prof.length - 1][0] > 1e-3) poly(G, R[R.length - 1], col, m, d);
 }
 // ring (life buoy, tyre fender): axis 'x' or 'z'; `alt` paints the four quarter bands of a life buoy
 export function ring(G, c, R, r, axis, col, m = RUBBER, alt = null) {
   if (G.lod) return;
-  const n = 16, k = 7, P = [];
+  const n = 12, k = 5, P = [];
   for (let j = 0; j <= n; j++) { const a = j / n * 2 * PI; P.push(Array.from({ length: k }, (_, i) => { const b = i / k * 2 * PI, q = R + r * cos(b), u = q * cos(a), v = q * sin(a), w = r * sin(b); return axis === 'x' ? [c[0] + w, c[1] + v, c[2] + u] : [c[0] + u, c[1] + v, c[2] + w]; })); }
   const A = [col, m], B = [alt || col, m];
-  grid(G, P, j => (j % 4 === 0 ? B : A), q => { const e = axis === 'x' ? [0, q[1] - c[1], q[2] - c[2]] : [q[0] - c[0], q[1] - c[1], 0], l = hypot(...e) || 1; return [c[0] + e[0] / l * R, c[1] + e[1] / l * R, c[2] + e[2] / l * R]; }, { loop: true });
+  grid(G, P, j => (j % 3 === 0 ? B : A), q => { const e = axis === 'x' ? [0, q[1] - c[1], q[2] - c[2]] : [q[0] - c[0], q[1] - c[1], 0], l = hypot(...e) || 1; return [c[0] + e[0] / l * R, c[1] + e[1] / l * R, c[2] + e[2] / l * R]; }, { loop: true });
 }
 
 // ── hull ──
 // o: z0(y) stern, z1(y) stem, half(t) half breadth at the rail, keel(t), top(t) rail height, wl colour change, bands [[y or fraction of the
 // topsides from wl to the rail, [colour, surface]], ...] upwards, bot = [colour, surface], vee(t) 0 round bilge .. 1 flared bow section
 export function hull(G, o) {
-  const x0 = o.cx || 0, nt = G.lod ? 12 : 34, nb = G.lod ? 2 : 6;
+  const x0 = o.cx || 0, nt = G.lod ? 12 : 22, nb = G.lod ? 2 : 4;
   const at = (t, y) => {
     const k = o.keel(t), v = max(0, min(1, (y - k) / (o.top(t) - k))), q = o.vee(t);
     const f = (1 - (1 - v) ** 3.2) ** 0.5 * (1 - q) + v ** 0.85 * (0.66 + 0.34 * v) * q;
@@ -109,7 +110,7 @@ export function hull(G, o) {
   const lev = [], col = [];
   for (let j = 0; j < nb; j++) { lev.push(t => { const k = min(o.keel(t), o.wl); return k + (o.wl - k) * (j / nb) ** 1.5; }); col.push(o.bot); }
   let f0 = 0; lev.push(() => o.wl);
-  for (const [f1, c] of o.bands) { const n = G.lod ? 1 : max(1, round((f1 - f0) * 6)); for (let j = 1; j <= n; j++) { const f = f0 + (f1 - f0) * j / n; lev.push(t => o.wl + (o.top(t) - o.wl) * f); col.push(c); } f0 = f1; }
+  for (const [f1, c] of o.bands) { const n = G.lod ? 1 : max(1, round((f1 - f0) * 4)); for (let j = 1; j <= n; j++) { const f = f0 + (f1 - f0) * j / n; lev.push(t => o.wl + (o.top(t) - o.wl) * f); col.push(c); } f0 = f1; }
   for (const s of [1, -1]) grid(G, lev.map(l => T.map(t => { const p = at(t, l(t)); return [x0 + p[0] * s, p[1], p[2]]; })), j => col[j], q => [x0, q[1] + 0.4, q[2]]);
   // transom
   for (let j = 0; j + 1 < lev.length; j++) { const a = at(0, lev[j](0)), b = at(0, lev[j + 1](0)); if (b[1] - a[1] > 1e-3) poly(G, [[x0 - a[0], a[1], a[2]], [x0 + a[0], a[1], a[2]], [x0 + b[0], b[1], b[2]], [x0 - b[0], b[1], b[2]]], ...col[j], [0, 0, -1]); }
@@ -128,7 +129,7 @@ export function deckIn(G, H, o, yd, { th = 0.09, t1 = 0.985, deck, inner, cap, c
 // ── deckhouses ──
 // rounded plan outline: half width hw, from zb to zf, corner radii rb (aft) and rf (forward), centre line cx
 export function plan(G, hw, zb, zf, rb = 0.3, rf = rb, cx = 0) {
-  const n = G.lod ? 2 : 6, P = [], arc = (x, z, r, a0) => { for (let i = 0; i <= n; i++) { const a = a0 + i / n * PI / 2; P.push([cx + x + r * cos(a), z + r * sin(a)]); } };
+  const n = G.lod ? 2 : max(rb, rf) >= 0.8 ? 6 : 3, P = [], arc = (x, z, r, a0) => { for (let i = 0; i <= n; i++) { const a = a0 + i / n * PI / 2; P.push([cx + x + r * cos(a), z + r * sin(a)]); } };
   arc(hw - rf, zf - rf, rf, 0); arc(-hw + rf, zf - rf, rf, PI / 2); arc(-hw + rb, zb + rb, rb, PI); arc(hw - rb, zb + rb, rb, 1.5 * PI);
   return P;
 }
@@ -143,7 +144,7 @@ export function cap(G, P, y, col, m = PAINT, up = 1) { poly(G, lift(P, y), col, 
 // roof or deck slab with a rounded edge
 export function slab(G, P, y, th, col, m = PAINT, under = col) {
   const c = middle(P), inset = d => P.map(([x, z]) => { const l = hypot(x - c[0], z - c[1]) || 1; return [x - (x - c[0]) / l * d, z - (z - c[1]) / l * d]; }), r = min(th * 0.45, 0.12);
-  grid(G, [lift(P, y), lift(P, y + th - r), lift(inset(r * 0.3), y + th - r * 0.3), lift(inset(r), y + th)], [col, m], q => [c[0], min(q[1], y + th / 2), c[1]], { loop: true });
+  grid(G, [lift(P, y), lift(P, y + th - r), lift(inset(r), y + th)], [col, m], q => [c[0], min(q[1], y + th / 2), c[1]], { loop: true });
   cap(G, inset(r), y + th, col, m); cap(G, P, y, under, m, -1);
 }
 // point on a wall at outline position q (index, may be fractional) and height y, pushed out by d
@@ -175,10 +176,10 @@ export function pane(G, W, q0, q1, y0, y1, { frame = [0.08, 0.09, 0.1], glass = 
 export function sheet(G, C, w, h, nn, { frame = [0.08, 0.09, 0.1], glass = [0.05, 0.075, 0.1], m = CABIN, r = 0.1, bead = 0.05 } = {}) {
   const at = (u, v, d) => { const p = mix(mix(C[0], C[1], u / w), mix(C[3], C[2], u / w), v / h); return [p[0] + nn[0] * d, p[1] + nn[1] * d, p[2] + nn[2] * d]; };
   if (G.lod) { poly(G, [at(0, 0, 0.05), at(w, 0, 0.05), at(w, h, 0.05), at(0, h, 0.05)], glass, m, nn); return; }
-  const loop = (e, d) => { const o = [], R = max(0.01, min(r, w / 2.05, h / 2.05) + e); for (const [cx, cy, a0] of [[w - R + e, h - R + e, 0], [R - e, h - R + e, 1], [R - e, R - e, 2], [w - R + e, R - e, 3]]) for (let i = 0; i <= 3; i++) { const a = (a0 + i / 3) * PI / 2; o.push(at(cx + R * cos(a), cy + R * sin(a), d)); } return o; };
-  poly(G, loop(0, 0.02), glass, m, nn);
+  const loop = (e, d) => { const o = [], R = max(0.01, min(r, w / 2.05, h / 2.05) + e); for (const [cx, cy, a0] of [[w - R + e, h - R + e, 0], [R - e, h - R + e, 1], [R - e, R - e, 2], [w - R + e, R - e, 3]]) for (let i = 0; i <= 2; i++) { const a = (a0 + i / 2) * PI / 2; o.push(at(cx + R * cos(a), cy + R * sin(a), d)); } return o; };
+  poly(G, loop(0, 0.035), glass, m, nn);
   const face = q => [q[0] - nn[0], q[1] - nn[1], q[2] - nn[2]];
-  if (bead > 0) { grid(G, [loop(0, 0.02), loop(0.012, 0.04), loop(bead * 0.8, 0.04), loop(bead, 0)], [frame, PAINT], face, { loop: true }); }
+  if (bead > 0) { grid(G, [loop(0, 0.035), loop(bead, 0)], [frame, PAINT], face, { loop: true }); }
 }
 // upright strip on a wall
 export function mullion(G, W, q, y0, y1, w, col, m = PAINT, d = 0.05) {
@@ -209,17 +210,17 @@ export function door(G, W, side, s, y, { w = 0.8, h = 1.9, col = [0.85, 0.87, 0.
 export function rail(G, P, h = 1.05, col = [0.86, 0.88, 0.89], { step = 1.5, bars = 3, r = 0.022 } = {}) {
   if (G.lod) return;
   const up = (p, d) => [p[0], p[1] + d, p[2]];
-  for (let k = 1; k <= bars; k++) tube(G, P.map(p => up(p, h * k / bars)), k === bars ? r * 1.3 : r * 0.75, col, STEEL, k === bars ? 6 : 4);
+  for (let k = 1; k <= bars; k++) tube(G, P.map(p => up(p, h * k / bars)), k === bars ? r * 1.3 : r * 0.75, col, STEEL, k === bars ? 4 : 3);
   let acc = 0, next = 0;
-  for (let k = 0; k + 1 < P.length; k++) { const l = hypot(...sub(P[k + 1], P[k])); while (next <= acc + l + 1e-6) { const p = mix(P[k], P[k + 1], (next - acc) / l); tube(G, [p, up(p, h)], r, col, STEEL, 5); next += step; } acc += l; }
-  const e = P[P.length - 1]; if (acc - (next - step) > 0.3) tube(G, [e, up(e, h)], r, col, STEEL, 5);
+  for (let k = 0; k + 1 < P.length; k++) { const l = hypot(...sub(P[k + 1], P[k])); while (next <= acc + l + 1e-6) { const p = mix(P[k], P[k + 1], (next - acc) / l); tube(G, [p, up(p, h)], r, col, STEEL, 3); next += step; } acc += l; }
+  const e = P[P.length - 1]; if (acc - (next - step) > 0.3) tube(G, [e, up(e, h)], r, col, STEEL, 3);
 }
 // part of a plan outline as a deck path (points i0..i1, wrapping), moved in by d
 export const edge = (P, y, i0, i1, d = 0.12) => { const c = middle(P), n = P.length, o = []; for (let i = i0; i <= i1; i++) { const [x, z] = P[((i % n) + n) % n], l = hypot(x - c[0], z - c[1]); o.push([x - (x - c[0]) / l * d, y, z - (z - c[1]) / l * d]); } return o; };
 export function bollard(G, x, y, z, s = 1, col = [0.1, 0.11, 0.12]) {
   if (G.lod) return;
   block(G, x, y, z, 0.26 * s, 0.05 * s, 0.7 * s, col, STEEL);
-  for (const k of [-1, 1]) lathe(G, [x, y, z + k * 0.2 * s], [[0.075 * s, 0], [0.075 * s, 0.26 * s], [0.11 * s, 0.28 * s], [0.11 * s, 0.33 * s]], col, STEEL, { n: 10 });
+  for (const k of [-1, 1]) lathe(G, [x, y, z + k * 0.2 * s], [[0.075 * s, 0], [0.075 * s, 0.26 * s], [0.11 * s, 0.28 * s], [0.11 * s, 0.33 * s]], col, STEEL, { n: 8 });
 }
 export function buoy(G, x, y, z, axis, R = 0.34) { ring(G, [x, y, z], R, 0.075, axis, [0.92, 0.27, 0.06], PAINT, [0.95, 0.95, 0.93]); }
 export function tyre(G, x, y, z, axis, R = 0.27) { ring(G, [x, y, z], R, 0.11, axis, [0.035, 0.035, 0.04], RUBBER); if (!G.lod) tube(G, [[x, y + R, z], [x, y + R + 0.45, z]], 0.015, [0.55, 0.5, 0.38], DECK, 4); }
@@ -227,17 +228,17 @@ export function tyre(G, x, y, z, axis, R = 0.27) { ring(G, [x, y, z], R, 0.11, a
 export function raft(G, x, y, z, axis = 'z', L = 1.3, r = 0.31) {
   if (G.lod) return;
   const c = [x, y + r + 0.12, z], W = [0.93, 0.94, 0.94], S = [0.25, 0.27, 0.3];
-  lathe(G, c, [[r * 0.5, -L / 2], [r * 0.9, -L / 2 + 0.06], [r, -L / 2 + 0.16], [r, L / 2 - 0.16], [r * 0.9, L / 2 - 0.06], [r * 0.5, L / 2]], W, PAINT, { axis, sharp: false });
-  for (const k of [-0.28, 0, 0.28]) lathe(G, axis === 'z' ? [c[0], c[1], c[2] + k * L] : [c[0] + k * L, c[1], c[2]], [[r + 0.012, -0.025], [r + 0.012, 0.025]], S, STEEL, { axis });
+  lathe(G, c, [[r * 0.6, -L / 2], [r, -L / 2 + 0.14], [r, L / 2 - 0.14], [r * 0.6, L / 2]], W, PAINT, { axis, sharp: false });
+  for (const k of [-0.28, 0, 0.28]) lathe(G, axis === 'z' ? [c[0], c[1], c[2] + k * L] : [c[0] + k * L, c[1], c[2]], [[r + 0.012, -0.025], [r + 0.012, 0.025]], S, STEEL, { axis, ends: false });
   for (const k of [-0.28, 0.28]) axis === 'z' ? block(G, x, y, z + k * L, r * 1.7, 0.2, 0.08, S, STEEL) : block(G, x + k * L, y, z, 0.08, 0.2, r * 1.7, S, STEEL);
 }
 // open array radar on its pedestal
 export function radar(G, x, y, z, w = 1.5) {
   if (G.lod) return;
-  const W = [0.93, 0.94, 0.94]; lathe(G, [x, y, z], [[0.13, 0], [0.13, 0.05], [0.09, 0.08], [0.09, 0.2], [0.16, 0.22], [0.16, 0.36], [0.05, 0.4]], W); block(G, x, y + 0.4, z, w, 0.13, 0.11, W);
+  const W = [0.93, 0.94, 0.94]; lathe(G, [x, y, z], [[0.13, 0], [0.09, 0.08], [0.09, 0.2], [0.16, 0.22], [0.16, 0.38]], W); block(G, x, y + 0.4, z, w, 0.13, 0.11, W);
 }
 export function dome(G, x, y, z, r = 0.3) { if (!G.lod) lathe(G, [x, y, z], [[r * 0.45, 0], [r * 0.5, r * 0.3], [r, r * 0.5], [r, r * 1.05], [r * 0.86, r * 1.5], [r * 0.5, r * 1.82], [0.0005, r * 1.92]], [0.94, 0.95, 0.95], PAINT, { sharp: false }); }
-export function lamp(G, x, y, z, col, r = 0.07) { if (G.lod) return; lathe(G, [x, y, z], [[r * 1.2, 0], [r * 1.2, 0.03], [r, 0.03], [r, r * 2.4], [r * 1.2, r * 2.4], [r * 0.9, r * 3]], col, PAINT, { n: 8 }); }
+export function lamp(G, x, y, z, col, r = 0.07) { if (G.lod) return; lathe(G, [x, y, z], [[r * 1.2, 0], [r * 1.2, 0.03], [r, 0.03], [r, r * 2.4], [r * 0.9, r * 3]], col, PAINT, { n: 6 }); }
 // stair from (x, y0, z0) up to y1 along z towards z1, width w
 export function stair(G, x, y0, z0, y1, z1, w, col = [0.7, 0.72, 0.74]) {
   if (G.lod) return;

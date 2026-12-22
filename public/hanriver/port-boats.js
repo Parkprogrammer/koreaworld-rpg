@@ -3,7 +3,7 @@
 //   'PBOT' u32, u16 판, u8 플래그(1 추정), u8, u32 개수, 배마다 i32 x*10, i32 z*10, u8 방향(1/256 바퀴), u8 종류(0 어선, 1 여객선)
 // 런타임 지형이 받아져 있고(streamer.hasTerrainAt) 선체 9점이 모두 바다 칸(coverAt 3)일 때만 그린다: 해안선 자료가 굽기 때와 달라도
 //   땅 위에 배가 서지 않는다. 플레이어 둘레 어선 900 m 안 가까운 160척, 여객선 2.2 km 안 가까운 12척.
-// 배 모양은 ../traffic-ext/boat-models.js. 가까운 배(어선 350 m 안 24척, 여객선 900 m 안 4척)는 상세형, 나머지는 난간과 비품을 뺀 같은 배.
+// 배 모양은 ../traffic-ext/boat-models.js. 가까운 배(어선 180 m 안 24척, 여객선 500 m 안 4척)는 상세형, 나머지는 난간과 비품을 뺀 같은 배.
 // Draw call: 어선 2, 여객선 2 (상세형, 원거리형 인스턴스, 보일 때만). 지오메트리는 처음 보일 때 만든다
 // THREE here is src/three-ns.js (picked exports, no InstancedBufferAttribute): a BufferAttribute flagged as instanced is the same thing to the renderer
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
@@ -25,7 +25,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
   }).catch(e => console.warn('[port-boats]', e));
 
   const CAP = [160, 12], RAD = [900, 2200], SIZE = [[5.75, 1.8], [23, 5.5]];
-  const NEAR = [24, 4], NEAR_R = [350, 900], BUILD = [fishingBoat, coastalFerry], NAME = ['port-fishing-boats', 'port-ferries'];
+  const NEAR = [24, 4], NEAR_R = [180, 500], BUILD = [fishingBoat, coastalFerry], NAME = ['port-fishing-boats', 'port-ferries'];
   // 매어 둔 어선은 불을 끄고, 여객선은 밤에 창 불을 반쯤 켠다(추정)
   const mats = [boatMaterial(THREE), boatMaterial(THREE)], GLOW = [0, 0.5];
   const mk = (k, lod, cap) => {

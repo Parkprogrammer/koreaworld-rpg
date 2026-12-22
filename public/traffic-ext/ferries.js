@@ -155,7 +155,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
     scene.add(m); return m;
   };
   // the ferries: full model when one is within FERRY_NEAR m, else the same boat without rails and fittings; built when first drawn
-  const FERRY_NEAR = 900, fMat = boatMaterial(THREE), fGeo = [null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);
+  const FERRY_NEAR = 500, fMat = boatMaterial(THREE), fGeo = [null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);
   FM.name = 'regional-car-ferries'; FM.count = 0; FM.frustumCulled = false; FM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(FM);
   const CM = mk(car(), 120, 'regional-ferry-cars', mats[1]);
   // slipways: 6 ends x SLIP_SEG quads, degenerate (all at 0) until laid

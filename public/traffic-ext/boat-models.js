@@ -21,7 +21,7 @@ const anchor = (G, H, t, y, s) => {
   if (G.lod) return;
   for (const k of [1, -1]) {
     const p = H.at(t, y), x = k * (p[0] + 0.07 * s), z = p[2];
-    lathe(G, [x - k * 0.1 * s, y + 0.42 * s, z], [[0.2 * s, 0], [0.2 * s, k * 0.14 * s], [0.13 * s, k * 0.15 * s]], GR, STEEL, { axis: 'x', n: 12 });
+    lathe(G, [x - k * 0.1 * s, y + 0.42 * s, z], [[0.2 * s, 0], [0.2 * s, k * 0.14 * s], [0.13 * s, k * 0.15 * s]], GR, STEEL, { axis: 'x', n: 8 });
     tube(G, [[x, y + 0.5 * s, z], [x + k * 0.02, y - 0.35 * s, z - 0.05 * s]], 0.055 * s, K); tube(G, [[x + k * 0.05, y + 0.05 * s, z - 0.4 * s], [x + k * 0.03, y - 0.36 * s, z - 0.18 * s], [x + k * 0.03, y - 0.36 * s, z + 0.12 * s], [x + k * 0.05, y + 0.05 * s, z + 0.32 * s]], 0.06 * s, K);
   }
 };
@@ -41,7 +41,7 @@ export function fishingBoat(lod = 0) {
     for (const z of [0.05, 1.15]) { slab(G, plan(G, 0.62, z - 0.42, z + 0.42, 0.07), yd, 0.2, W); tube(G, [[-0.18, yd + 0.22, z], [-0.18, yd + 0.27, z], [0.18, yd + 0.27, z], [0.18, yd + 0.22, z]], 0.015, ST); }
     for (const [x, y, z, c] of [[-1.12, 0, 0.55, [0.85, 0.45, 0.04]], [-1.12, 0.27, 0.55, [0.85, 0.45, 0.04]], [-1.12, 0, 1.25, [0.03, 0.25, 0.55]], [-1.12, 0.27, 1.22, [0.03, 0.25, 0.55]], [-1.12, 0, -0.15, [0.03, 0.25, 0.55]]]) { block(G, x, yd + y, z, 0.42, 0.25, 0.6, c); block(G, x, yd + y + 0.2, z, 0.47, 0.05, 0.65, c); block(G, x, yd + y + 0.252, z, 0.36, 0.002, 0.53, K); }
     lathe(G, [0.95, yd, -5.0], [[0.6, 0], [0.56, 0.2], [0.42, 0.38], [0.2, 0.48], [0.001, 0.5]], [0.04, 0.22, 0.2], DECK, { sharp: false });
-    for (let k = 0; k < 9; k++) { const a = k * 0.7; lathe(G, [0.95 + 0.42 * cos(a), yd + 0.32 + 0.07 * sin(k * 2), -5.0 + 0.42 * sin(a)], [[0.001, -0.06], [0.055, -0.03], [0.055, 0.03], [0.001, 0.06]], [0.9, 0.42, 0.03], PAINT, { sharp: false, n: 8 }); }
+    for (let k = 0; k < 9; k++) { const a = k * 0.7; lathe(G, [0.95 + 0.42 * cos(a), yd + 0.32 + 0.07 * sin(k * 2), -5.0 + 0.42 * sin(a)], [[0.001, -0.06], [0.06, 0], [0.001, 0.06]], [0.9, 0.42, 0.03], PAINT, { sharp: false, n: 6 }); }
     block(G, 1.28, yd, 1.7, 0.34, 0.62, 0.4, Bl); lathe(G, [1.3, yd + 0.8, 1.7], [[0.3, -0.13], [0.2, -0.05], [0.2, 0.05], [0.3, 0.13]], ST, STEEL, { axis: 'x' }); tube(G, [[1.3, yd + 0.8, 1.7], [1.72, yd + 0.8, 1.7]], 0.04, GR); lathe(G, [1.62, yd + 0.8, 1.7], [[0.2, -0.06], [0.13, 0], [0.2, 0.06]], ST, STEEL, { axis: 'x' });
   }
   // wheelhouse: rounded corners, windows leaning in, visor roof
@@ -62,7 +62,7 @@ export function fishingBoat(lod = 0) {
   lamp(G, 0, my - 0.02, mz, BRASS, 0.07); if (!lod) block(G, 0, 5.1, mz + 0.12, 0.2, 0.16, 0.14, K);
   for (const s of [1, -1]) {
     tube(G, [[s * 1.0, 4.24, mz], [s * 1.0, 3.55, 0.7], [s * 0.95, 3.2, -1.3]], 0.022, GR);
-    for (let k = 0; k < 5; k++) { const z = 2.25 - k * 0.78, y = z > 0.7 ? 3.55 + (z - 0.7) / 1.9 * 0.69 : 3.55 + (z - 0.7) * 0.175, c = [s * 1.0, y, z]; if (!lod) lathe(G, c, [[0.05, -0.02], [0.065, -0.12], [0.05, -0.16]], K, STEEL, { n: 8 }); lathe(G, c, [[0.05, -0.16], [0.125, -0.27], [0.125, -0.38], [0.06, -0.48], [0.001, -0.5]], BRASS, LAMP, { n: 10, sharp: false }); }
+    for (let k = 0; k < 5; k++) { const z = 2.25 - k * 0.78, y = z > 0.7 ? 3.55 + (z - 0.7) / 1.9 * 0.69 : 3.55 + (z - 0.7) * 0.175, c = [s * 1.0, y, z]; if (!lod) lathe(G, c, [[0.05, -0.02], [0.065, -0.12], [0.05, -0.16]], K, STEEL, { n: 8 }); lathe(G, c, [[0.05, -0.16], [0.125, -0.27], [0.125, -0.38], [0.06, -0.48], [0.001, -0.5]], BRASS, LAMP, { n: 8, sharp: false }); }
   }
   // rudder and propeller guard
   if (!lod) { block(G, 0, -0.62, -5.78, 0.06, 0.75, 0.36, RB); bollard(G, 1.1, yd, -4.2, 0.6); bollard(G, -1.1, yd, -4.2, 0.6); }
@@ -76,7 +76,7 @@ export function coastalFerry(lod = 0) {
   const H = hull(G, o); deckIn(G, H, o, yd, { th: 0.12, deck: [TD, DECK], inner: [OFF, PAINT], cap: [W, PAINT], capW: 0.22, capH: 0.08 });
   for (const s of [1, -1]) {
     sweep(G, H.line(t => 2.55 + 0.5 * smooth(0.7, 1, t), s, 0.03, 0, 0.98), 0.18, 0.18, K, RUBBER);
-    if (!lod) for (let k = 0; k < 11; k++) { const p = H.at(0.13 + k * 0.052, 2.15); lathe(G, [s * p[0], 2.12, p[2]], [[0.27, -0.05 * s], [0.27, 0.035 * s], [0.2, 0.045 * s]], ST, STEEL, { axis: 'x' }); lathe(G, [s * p[0], 2.12, p[2]], [[0.2, 0], [0.2, 0.05 * s]], [0.05, 0.075, 0.1], CABIN, { axis: 'x' }); }
+    if (!lod) for (let k = 0; k < 11; k++) { const p = H.at(0.13 + k * 0.052, 2.15); lathe(G, [s * p[0], 2.12, p[2]], [[0.27, -0.05 * s], [0.2, 0.045 * s]], ST, STEEL, { axis: 'x', ends: false }); lathe(G, [s * p[0], 2.12, p[2]], [[0.001, 0.045 * s], [0.2, 0.044 * s]], [0.05, 0.075, 0.1], CABIN, { axis: 'x', ends: false }); }
     for (const t of [0.1, 0.3, 0.5]) { const p = H.at(t, 1.6); tyre(G, s * (p[0] + 0.14), 1.55, p[2], 'x', 0.42); }
   }
   anchor(G, H, 0.9, 2.05, 1.1);
@@ -144,7 +144,7 @@ export function coastalFerry(lod = 0) {
 export function carFerry(lod = 0) {
   const G = kit(lod), H = [0.045, 0.12, 0.31], HL = [0.07, 0.2, 0.42], D = [0.24, 0.255, 0.265], RM = [0.17, 0.18, 0.19], YL = [0.86, 0.6, 0.03], OR = [0.74, 0.1, 0.05], yd = 1.46;
   // hull: full middle body with swim ends at both ends. The section is one outline swept from end to end
-  const n = lod ? 8 : 26, zs = Array.from({ length: n + 1 }, (_, i) => -19.6 + 39.2 * i / n), e = z => clamp((Math.abs(z) - 13.5) / 6.1, 0, 1), keel = z => -1.2 + 1.55 * e(z) ** 1.7, hw = z => 5.5 - 0.7 * e(z) ** 2.2;
+  const n = lod ? 8 : 20, zs = Array.from({ length: n + 1 }, (_, i) => -19.6 + 39.2 * i / n), e = z => clamp((Math.abs(z) - 13.5) / 6.1, 0, 1), keel = z => -1.2 + 1.55 * e(z) ** 1.7, hw = z => 5.5 - 0.7 * e(z) ** 2.2;
   const rows = [z => [hw(z) - 0.9, keel(z)], z => [hw(z) - 0.45, keel(z) + 0.1], z => [hw(z) - 0.12, max(keel(z) + 0.38, -0.4)], z => [hw(z), max(keel(z) + 0.6, 0.12)], z => [hw(z), 0.75], z => [hw(z), 0.86], z => [hw(z), 1.4]], rc = [[0.32, 0.04, 0.035], [0.32, 0.04, 0.035], [0.32, 0.04, 0.035], H, W, H];
   for (const s of [1, -1]) grid(G, rows.map(r => zs.map(z => { const [x, y] = r(z); return [s * x, y, z]; })), j => [rc[j], PAINT], q => [0, 1.2, q[2] * 0.7]);
   grid(G, [1, -1].map(s => zs.map(z => [s * (hw(z) - 0.9), keel(z), z])), [rc[0], PAINT], q => [q[0], q[1] + 1, q[2] * 0.8]);
@@ -270,7 +270,7 @@ export function riverCruiser(lod = 0) {
     // open deck: canopy frame aft, benches, light strings on posts, rafts
     for (const z of [-13.8, -11.8, -9.8, -7.8, -5.8]) for (const s of [1, -1]) { block(G, s * 2.4, 7.82, z, 3.0, 0.06, 0.44, [0.5, 0.26, 0.1], DECK); block(G, s * 2.4, 7.95, z - 0.25, 3.0, 0.38, 0.05, [0.5, 0.26, 0.1], DECK); for (const e of [-1.3, 0, 1.3]) block(G, s * 2.4 + e, 7.43, z, 0.06, 0.42, 0.42, GR, STEEL); }
     for (const s of [1, -1]) {
-      const P = [-15.9, -11.4, -6.9, -2.4, 2.1]; P.forEach((z, k) => { tube(G, [[s * 5.35, 7.43, z], [s * 5.35, 9.75, z]], 0.05, W, PAINT, 8); if (k + 1 < P.length) { const L = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [s * 5.35, 9.7 - 1.6 * t * (1 - t), z + 4.5 * t]; }); tube(G, L, 0.014, K, STEEL, 4); for (let i = 1; i < 8; i++) lathe(G, [L[i][0], L[i][1] - 0.13, L[i][2]], [[0.001, -0.07], [0.06, 0], [0.03, 0.1]], BRASS, LAMP, { n: 8, sharp: false }); } });
+      const P = [-15.9, -11.4, -6.9, -2.4, 2.1]; P.forEach((z, k) => { tube(G, [[s * 5.35, 7.43, z], [s * 5.35, 9.75, z]], 0.05, W, PAINT, 8); if (k + 1 < P.length) { const L = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [s * 5.35, 9.7 - 1.6 * t * (1 - t), z + 4.5 * t]; }); tube(G, L, 0.014, K, STEEL, 4); for (let i = 1; i < 8; i++) lathe(G, [L[i][0], L[i][1] - 0.13, L[i][2]], [[0.001, -0.07], [0.06, 0], [0.001, 0.1]], BRASS, LAMP, { n: 5, sharp: false }); } });
       for (const z of [-1.2, 0.4]) raft(G, s * 4.6, 7.43, z, 'z'); stair(G, s * 4.3, 1.75, -22.6, 4.8, -20.0, 0.95); buoy(G, s * 5.97, 2.12, -17.2, 'x', 0.3); bollard(G, s * 5.6, 1.75, -22.4, 1.2); bollard(G, s * 2.6, 1.75, 18.8, 1.2);
       for (const z of [-20.2, -18.6, -17.0]) { lathe(G, [s * 3.6, 4.8, z], [[0.3, 0], [0.3, 0.03], [0.04, 0.05], [0.04, 0.72], [0.48, 0.74], [0.48, 0.78]], W); for (const e of [1, -1]) block(G, s * 3.6 + e * 0.75, 4.8, z, 0.42, 0.45, 0.42, SEAT, DECK); }
     }

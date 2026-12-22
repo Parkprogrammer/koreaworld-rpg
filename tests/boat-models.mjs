@@ -1,6 +1,6 @@
 // Boat models (public/traffic-ext/boat-models.js): every boat, near and far.
 // 1) finite, unit normals, valid indices, inside the footprint the harbour bakes and berths were checked with
-// 2) the far model keeps the near model's outline and costs a fraction of it
+// 2) the far model keeps the near model's outline and costs a fraction of it; near models stay under 16,500 triangles
 // 3) car ferry: nothing stands in the two car lanes or on the ramps above the deck the cars drive on
 // 4) the river bus passes under the low bridges: no higher above the water than the boat it replaced plus its thin aerials
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ for (const [name, [hw, hl]] of Object.entries(LIMIT)) {
   const [a, b] = box(near), [c, d] = box(far);
   for (const k of [0, 2]) assert.ok(Math.abs(a[k] - c[k]) < 0.7 && Math.abs(b[k] - d[k]) < 0.7, `${name}: far outline`);
   assert.ok(far.i.length < near.i.length * 0.3, `${name}: far ${far.i.length / 3} of ${near.i.length / 3}`);
+  assert.ok(near.i.length / 3 < 16500 && far.i.length / 3 < 1800, `${name}: triangle budget, ${near.i.length / 3} near, ${far.i.length / 3} far`);
   out.push(`${name} ${near.i.length / 3}/${far.i.length / 3}`);
 }
 for (const lod of [0, 1]) {
