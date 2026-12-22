@@ -150,5 +150,10 @@ try {
     for (const r of p) { if (r[2] === 'work_focus') worked = true; if (/^commute/.test(r[2])) { at = worked ? 'home' : null; continue; }
       if (at && r[3] !== at && r[3] !== 'home' && A[at] && A[r[3]] && !/^(lunch_local|hike)$/.test(r[2]) && !STORY.test(c.uuid)) { seen++; let d = km(A[at], A[r[3]]); if (NEARA.test(r[2])) d = Math.min(d, nearLim(c) / 1000 * .9); /* 실행 단계가 당겨 오는 거리 (life-spawn.js nearLeisure) */ if (leg(d) > r[1] - r[0] + 1e-6) short++; }
       at = r[3]; } }
-  assert.ok(seen > 300, `outings checked ${seen}`); assert.equal(short, 0, `${short} outings end before the citizen can arrive`); }
+  assert.ok(seen > 300, `outings checked ${seen}`); assert.equal(short, 0, `${short} outings end before the citizen can arrive`);
+  // 105회차: 두 외출 사이에 집에 들르는 칸은 집까지 갔다가 다시 나갈 수 있는 길이다 (뒤가 끼니인 칸은 끼니 규칙이 정하므로 뺀다)
+  { const OUT = r => r[3] !== 'home' && !/^(commute|work_)/.test(r[2]); let stops = 0, brief = 0;
+    for (const c of cs) for (const T of [G.plans, G.plansRest]) { const p = T[c.uuid], A = { ...c.anchors, home: G.homes?.[c.uuid] || c.anchors.home }, to = r => { const d = km(A.home, A[r[3]]); return leg(NEARA.test(r[2]) ? Math.min(d, nearLim(c) / 1000 * .9) : d); };
+      for (let k = 1; k < p.length - 1; k++) { const r = p[k], a = p[k - 1], b = p[k + 1]; if (r[2] !== 'home_rest' || !OUT(a) || !OUT(b) || b[2] === 'lunch_local' || STORY.test(c.uuid)) continue; stops++; if (to(a) + to(b) > r[1] - r[0] + 1e-6) brief++; } }
+    assert.ok(stops > 25, `home stops checked ${stops}`); assert.equal(brief, 0, `${brief} home stops are shorter than the trip home and out again`); } }
 console.log('[PASS] routine-rules: replica bake leaves the game file and the 125 plans as they are');
