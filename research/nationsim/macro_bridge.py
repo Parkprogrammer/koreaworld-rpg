@@ -156,6 +156,10 @@ class MacroHttpClient(_BaseJsonClient):
     def post_calibrate(self, payload: dict) -> dict | None:
         return self._call("POST", "/calibrate", payload=payload, optional_404=True)
 
+    def post_anchors_reload(self, payload: dict | None = None) -> dict | None:
+        body = dict(payload) if isinstance(payload, dict) else {}
+        return self._call("POST", "/anchors/reload", payload=body, optional_404=True)
+
 
 class MindSocialClient(_BaseJsonClient):
     """Stdlib JSON HTTP client for mind-service.mjs background social endpoints (:8787)."""

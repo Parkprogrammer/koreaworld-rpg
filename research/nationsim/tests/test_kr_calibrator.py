@@ -7,12 +7,16 @@ and via pytest.
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import shutil
 import socket
 import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -21,6 +25,7 @@ _RESEARCH_DIR = Path(__file__).resolve().parents[2]
 if str(_RESEARCH_DIR) not in sys.path:
     sys.path.insert(0, str(_RESEARCH_DIR))
 
+from nationsim import backbone, regions  # noqa: E402
 from nationsim.kr_calibrator import (  # noqa: E402
     DEFAULT_KOSIS_SIDO_POP,
     SIDO_WEIGHT_MAX,
@@ -78,6 +83,7 @@ def _healthy_panel_survey() -> dict:
 def _make_mock_macro_calib_server():
     box = {
         "calibrate_received": [],
+        "anchors_reload_received": [],
         "micro_received": [],
         "state": {
             "economy": {"cpiYoY": 2.4, "unemploymentRate": 0.036},
@@ -138,6 +144,9 @@ def _make_mock_macro_calib_server():
                 box["calibration"]["cycles"] += 1
                 box["state"]["economy"]["cpiYoY"] = 2.1
                 self._send_json(200, {"ok": True, "applied": True, "gainK": body.get("gainK")})
+            elif path == "/anchors/reload":
+                box["anchors_reload_received"].append(body)
+                self._send_json(200, {"ok": True, "reloaded": True, "reloadCount": len(box["anchors_reload_received"])})
             else:
                 self._send_json(404, {"ok": False})
 
@@ -590,6 +599,244 @@ class TestMacroCouplerCalibrationLoop(unittest.TestCase):
         self.assertFalse(c_res["mind_applied"])
 
 
+class TestAnchorHotReload(unittest.TestCase):
+    def _default_anchors_path(self) -> Path:
+        return _RESEARCH_DIR / "seoulsim" / "data" / "kr-calibration-anchors.json"
+
+    def test_calibrator_and_auditor_reload_and_corrupt_preservation(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_anchors = Path(td) / "kr-calibration-anchors.json"
+            shutil.copyfile(self._default_anchors_path(), tmp_anchors)
+
+            cal = KoreanStatsCalibrator(anchors_path=tmp_anchors)
+            aud = RealityAuditor(anchors_path=tmp_anchors)
+            self.assertAlmostEqual(cal.ref_cpi_yoy_pct, 2.7, places=3)
+            self.assertAlmostEqual(aud.ref_cpi_yoy_pct, 2.7, places=3)
+            self.assertAlmostEqual(aud.ref_loneliness_rate, 0.211, places=4)
+            initial_cal_sources = list(cal.sources)
+            initial_aud_sources = list(aud.sources)
+
+            # Update economy, demography, and psyche values atomically
+            data = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+            data["updatedAt"] = "2026-12-23"
+            data["economy"]["cpiYoYPct"] = 2.95
+            data["demography"]["nationalTfr"] = 0.78
+            data["psycheAndSocial"]["lonelinessRate"] = 0.225
+            data["psycheAndSocial"]["meanLifeSatisfaction10"] = 6.55
+            tmp_anchors.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+            c_res = cal.reload_anchors()
+            a_res = aud.reload_references()
+            self.assertTrue(c_res["ok"])
+            self.assertTrue(c_res["reloaded"])
+            self.assertEqual(c_res["reload_count"], 1)
+            self.assertEqual(c_res["updated_at"], "2026-12-23")
+            self.assertIn("ref_cpi_yoy_pct", c_res["changed_fields"])
+            self.assertAlmostEqual(cal.ref_cpi_yoy_pct, 2.95, places=3)
+            self.assertAlmostEqual(cal.ref_tfr, 0.78, places=3)
+            self.assertAlmostEqual(cal.ref_lonely_rate, 0.225, places=4)
+            self.assertAlmostEqual(cal.ref_life_sat_10, 6.55, places=3)
+            self.assertEqual(len(cal.sources), len(initial_cal_sources))
+            self.assertEqual(len(cal.sources), len(set(cal.sources)))
+
+            self.assertTrue(a_res["ok"])
+            self.assertTrue(a_res["reloaded"])
+            self.assertEqual(a_res["reload_count"], 1)
+            self.assertIn("ref_cpi_yoy_pct", a_res["changed_fields"])
+            self.assertAlmostEqual(aud.ref_cpi_yoy_pct, 2.95, places=3)
+            self.assertAlmostEqual(aud.ref_tfr, 0.78, places=3)
+            self.assertAlmostEqual(aud.ref_loneliness_rate, 0.225, places=4)
+            self.assertAlmostEqual(aud.ref_life_sat_10, 6.55, places=3)
+            self.assertEqual(len(aud.sources), len(initial_aud_sources))
+            self.assertEqual(len(aud.sources), len(set(aud.sources)))
+
+            # Verify evaluate() reflects reloaded measured anchors
+            rep = aud.evaluate(
+                _base_world_snap(),
+                macro_state={"economy": {"cpiYoY": 2.95, "unemploymentRate": 0.035}},
+                sentiment={"sampleCount": 50, "lonelyRate": 0.225, "stressRate": 0.259},
+            )
+            cpi_chk = next(c for c in rep["checks"] if c["id"] == "macro_cpi_yoy")
+            lonely_chk = next(c for c in rep["checks"] if c["id"] == "sentiment_loneliness_rate")
+            self.assertAlmostEqual(cpi_chk["measured"]["reference_pct"], 2.95, places=3)
+            self.assertAlmostEqual(lonely_chk["measured"]["reference_rate"], 0.225, places=4)
+
+            # Corrupt JSON -> reload fails cleanly without mutating in-memory anchors
+            tmp_anchors.write_text("{broken json", encoding="utf-8")
+            c_bad = cal.reload_anchors()
+            a_bad = aud.reload_references()
+            self.assertFalse(c_bad["ok"])
+            self.assertFalse(c_bad["reloaded"])
+            self.assertFalse(a_bad["ok"])
+            self.assertFalse(a_bad["reloaded"])
+            self.assertAlmostEqual(cal.ref_cpi_yoy_pct, 2.95, places=3)
+            self.assertAlmostEqual(aud.ref_cpi_yoy_pct, 2.95, places=3)
+
+            # Out-of-bounds value -> reload fails cleanly without mutating in-memory anchors
+            bad_bounds = dict(data)
+            bad_bounds["economy"] = dict(data["economy"], cpiYoYPct=99.0)
+            tmp_anchors.write_text(json.dumps(bad_bounds), encoding="utf-8")
+            self.assertFalse(cal.reload_anchors()["ok"])
+            self.assertFalse(aud.reload_references()["ok"])
+            self.assertAlmostEqual(cal.ref_cpi_yoy_pct, 2.95, places=3)
+            self.assertAlmostEqual(aud.ref_cpi_yoy_pct, 2.95, places=3)
+
+    def test_macro_http_client_post_anchors_reload(self):
+        srv, _thr, url, box = _make_mock_macro_calib_server()
+        try:
+            mc = MacroHttpClient(url, timeout=2.0)
+            res = mc.post_anchors_reload({"force": False})
+            self.assertIsNotNone(res)
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["reloaded"])
+            self.assertEqual(len(box["anchors_reload_received"]), 1)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        dead_port = _unused_local_port()
+        mc_dead = MacroHttpClient(f"http://127.0.0.1:{dead_port}", timeout=0.25)
+        self.assertIsNone(mc_dead.post_anchors_reload({}))
+        self.assertFalse(mc_dead.connected)
+
+    def test_backbone_post_api_calibration_reload_online_offline_and_corrupt(self):
+        from nationsim import population
+        from nationsim.backend import Backend
+        from nationsim.clock import WorldClock
+        from nationsim.engine import Engine
+        from nationsim.server import TileHub
+
+        macro_srv, _thr, macro_url, macro_box = _make_mock_macro_calib_server()
+        macro_closed = False
+
+        def _http_call(url: str, *, method: str = "GET", body: dict | None = None, token: str = "") -> tuple[int, dict]:
+            headers = {"Accept": "application/json"}
+            data = None
+            if body is not None:
+                data = json.dumps(body).encode("utf-8")
+                headers["Content-Type"] = "application/json"
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=5.0) as resp:
+                    return resp.status, json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_anchors = Path(td) / "kr-calibration-anchors.json"
+            shutil.copyfile(self._default_anchors_path(), tmp_anchors)
+            tok = "reload-unit-secret"
+
+            reg = regions.synthetic(2, 2)
+            pop = population.build(reg, 200, seed=7)
+            eng = Engine(pop, Backend("numpy"), t_start=12.0 * 3600.0)
+            hub = TileHub(eng, WorldClock(), push_every=0.5, regions=reg)
+
+            async def _exercise():
+                nonlocal macro_closed
+                srv = backbone.BackboneServer(
+                    hub,
+                    profile="rtx5080-dev",
+                    tick_real_s=0.5,
+                    idle_tick_s=2.0,
+                    heartbeat_s=60.0,
+                    token=tok,
+                    macro_url=macro_url,
+                    macro_every=60.0,
+                    audit_every=60.0,
+                    calibrate_every=60.0,
+                    anchors_path=str(tmp_anchors),
+                    log=lambda _m: None,
+                )
+                bound: list[int] = []
+                ready_ev = asyncio.Event()
+
+                def _on_ready(p: int):
+                    bound.append(p)
+                    ready_ev.set()
+
+                task = asyncio.create_task(srv.run("127.0.0.1", 0, ready=_on_ready))
+                await asyncio.wait_for(ready_ev.wait(), timeout=5.0)
+                base = f"http://127.0.0.1:{bound[0]}"
+                loop = asyncio.get_running_loop()
+                try:
+                    # 1. Unauthorized -> 401
+                    code_unauth, _ = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}),
+                    )
+                    self.assertEqual(code_unauth, 401)
+
+                    # 2. Online reload -> 200, degraded=False, forwarded to macro-service
+                    d1 = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+                    d1["updatedAt"] = "2026-12-23"
+                    d1["economy"]["cpiYoYPct"] = 2.95
+                    tmp_anchors.write_text(json.dumps(d1, indent=2), encoding="utf-8")
+
+                    code_ok, res_ok = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_ok, 200)
+                    self.assertTrue(res_ok["ok"])
+                    self.assertTrue(res_ok["reloaded"])
+                    self.assertFalse(res_ok["degraded"])
+                    self.assertTrue(res_ok["macro"]["ok"])
+                    self.assertEqual(len(macro_box["anchors_reload_received"]), 1)
+                    self.assertAlmostEqual(res_ok["anchors_measured"]["cpi_yoy_pct"], 2.95, places=3)
+
+                    code_cal, cal_json = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration", method="GET", token=tok),
+                    )
+                    self.assertEqual(code_cal, 200)
+                    self.assertAlmostEqual(cal_json["anchors_measured"]["cpi_yoy_pct"], 2.95, places=3)
+
+                    # 3. Macro-service offline -> HTTP 200 graceful degradation (degraded=True)
+                    macro_srv.shutdown()
+                    macro_srv.server_close()
+                    macro_closed = True
+
+                    d2 = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+                    d2["updatedAt"] = "2026-12-24"
+                    d2["economy"]["cpiYoYPct"] = 3.05
+                    tmp_anchors.write_text(json.dumps(d2, indent=2), encoding="utf-8")
+
+                    code_deg, res_deg = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_deg, 200)
+                    self.assertTrue(res_deg["ok"])
+                    self.assertTrue(res_deg["reloaded"])
+                    self.assertTrue(res_deg["degraded"])
+                    self.assertFalse(res_deg["macro"]["ok"])
+                    self.assertAlmostEqual(res_deg["anchors_measured"]["cpi_yoy_pct"], 3.05, places=3)
+
+                    # 4. Corrupt anchors file -> HTTP 400 and preserves previous 3.05 value
+                    tmp_anchors.write_text("{corrupt", encoding="utf-8")
+                    code_bad, res_bad = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_bad, 400)
+                    self.assertFalse(res_bad["ok"])
+                    self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 3.05, places=3)
+                    self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 3.05, places=3)
+                finally:
+                    srv.stop()
+                    await asyncio.wait_for(task, timeout=5.0)
+
+            try:
+                asyncio.run(_exercise())
+            finally:
+                if not macro_closed:
+                    macro_srv.shutdown()
+                    macro_srv.server_close()
+
+
 class TestCalibrationPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):
         forbidden = ("\u2014", "\u2013", "\u00b7")
@@ -598,6 +845,7 @@ class TestCalibrationPunctuationHygiene(unittest.TestCase):
             nationsim_dir / "kr_calibrator.py",
             nationsim_dir / "sim_audit.py",
             nationsim_dir / "macro_bridge.py",
+            nationsim_dir / "backbone.py",
             nationsim_dir / "tests" / "test_kr_calibrator.py",
         ]
         for path in targets:
