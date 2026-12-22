@@ -131,4 +131,13 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   for (let seed = 1; seed < 200; seed += 7) { const sd = seed * 2654435761 >>> 0; /* 고르는 난수는 행 번호를 쓰므로 두 일과의 행 수를 같게 둔다 */
     const one = planOutings([hr(0, 3), hr(3, 7), [...away], hr(17, 19.75), out()], sd, 3, 40), cut = planOutings([hr(0, 7), [...away], hr(17, 17.5), hr(17.5, 19.75), out()], sd, 3, 40);
     assert.equal(one[4][2], cut[4][2], `outing choice depends on row splits (seed ${seed})`); } }
+// 118회차: 끼니 시간대의 외출이 늘 외식은 아니다 (하루 1회 이상 음식점 식사 33.6%에 맞춘 확률). 허기가 바닥이면 늘 먹으러 간다.
+{ const { planOutings } = await import('../public/npc/daily-life.js');
+  const hr = (a, b) => [a, b, 'home_rest', 'home', 1, 1, 'home_rest'], wk = (a, b) => [a, b, 'work_focus', 'work', 1.2, 1, 'work'], out = (a, b) => [a, b, 'errand_shop', 'leisure', 1, 0, 'errand_shop'];
+  let meal = 0, n = 0, starved = 0;
+  for (let k = 1; k <= 3000; k++) { const sd = Math.imul(k, 2654435761) >>> 0; n++;
+    meal += planOutings([hr(0, 8), wk(8, 12), out(12, 13), wk(13, 18), hr(18, 24)], sd, k % 7, 40)[2][2] === 'lunch_local';
+    starved += planOutings([hr(0, 6), [6, 16, 'commute_transit', 'work', 1.3, 0, 'commute'], out(16, 16.5), hr(16.5, 24)], sd, k % 7, 40)[2][2] === 'lunch_local'; }
+  assert.ok(meal / n > .5 && meal / n < .6, `share of lunch hour outings that are a meal out: ${meal / n}`);
+  assert.equal(starved, n, 'an empty stomach always goes to eat'); }
 console.log(`[PASS] bed-hour: named citizens mean ${mean(beds).toFixed(2)}, survey mix mean ${wm.toFixed(2)}, twenties ${m(2).toFixed(2)}, sixties ${m(6).toFixed(2)}`);

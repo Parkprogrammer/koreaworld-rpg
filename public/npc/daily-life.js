@@ -185,6 +185,11 @@ export function dailyNeeds(n, h) {
 }
 
 // 출근, 등교, 이동은 그대로 두고 외출 때만 고른다. 같은 시민은 같은 날 같은 선택을 한다.
+// 118회차: 끼니 시간대의 외출이 거의 늘 외식이 되어, 외식을 한 번이라도 한 사람의 날이 한 주 평균 49%였다.
+//   국민건강영양조사(질병관리청 '우리나라 성인의 식생활 현황', 보도로 읽음)의 하루 1회 이상 음식점 식사 비율은 2016년 42.9%, 2021년 30.1%,
+//   2023년 33.6%다(성인, 배달과 단체급식은 따로). 끼니 시간대에 배가 고파도 음식점에 가는 것은 MEAL_Q의 확률로만 한다: 한 주 평균 34%.
+//   값은 그 비율에 맞춘 것이고, 평일과 주말의 차이와 어린이는 따로 맞추지 않았다 (추정 단순화). 허기가 바닥이면 전처럼 늘 먹으러 간다.
+const MEAL_Q = .55;
 export function planOutings(rows, seed, day, age) {
   const shift = daySleep(rows), night = !!shift || rows[0]?.[2] === 'work_focus', v = start(night);
   const social = (seed & 255) / 255, athletic = ((seed >>> 8) & 255) / 255;
@@ -195,7 +200,8 @@ export function planOutings(rows, seed, day, age) {
       const lunch = a >= 11 && a < 14, dinner = a >= 17 && a < 21;
       const choice = ((Math.imul(seed ^ day, 0x9e3779b1) + Math.imul(i, 0x85ebca6b)) >>> 0) / 4294967296;
       let act = 'errand_shop';
-      if (((lunch || dinner) && v.hun < .55) || v.hun < .12) act = 'lunch_local';
+      const dine = ((Math.imul(seed ^ day, 0x27d4eb2f) + Math.imul(i + 1, 0x165667b1)) >>> 0) / 4294967296 < MEAL_Q;
+      if (((lunch || dinner) && v.hun < .55 && dine) || v.hun < .12) act = 'lunch_local';
       else if (v.ene < .36 && age >= 19) act = 'cafe_break';
       else if (v.soc < .36 + social * .32 && choice < social) act = 'social_chat';
       else if (v.ene > .68 && athletic > .6 && a < 10 && b - a > .3) act = 'exercise_run';
