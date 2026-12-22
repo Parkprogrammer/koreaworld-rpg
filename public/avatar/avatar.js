@@ -1991,7 +1991,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     } else canvas.getContext('2d')?.putImageData(portrait, 0, 0);
     if (portrait) canvas.hidden = false;
   }
-  function drawIdPhoto(canvas, renderer) {
+  // early: the caller asks again in a second. The studio's lights need shaders of their own, so the first call only orders them and the
+  // photo does not wait for the graphics driver in the middle of play.
+  let ordered = null;
+  function drawIdPhoto(canvas, renderer, early) {
     if (newPeople()) { photoP = (photoP || Promise.resolve()).then(() => realPhoto(canvas, renderer)).catch(e => console.warn('[avatar photo]', e)); return; }
     if (!act?.sp || !act.hb || !renderer?.getContext) return;
     const { w, sp, hb } = act, parent = w.parent;
@@ -2021,6 +2024,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       key.position.copy(forward).addScaledVector(up, .65).addScaledVector(sp.rt.clone().transformDirection(matrix), -.5);
       renderer.setRenderTarget(target);
       renderer.autoClear = true;
+      if (early && ordered !== prof) { ordered = prof; renderer.compile(scene, cam); return; }
       renderer.render(scene, cam);
       const pixels = new Uint8Array(width * height * 4), photo = ctx.createImageData(width, height);
       const mine = prof;
