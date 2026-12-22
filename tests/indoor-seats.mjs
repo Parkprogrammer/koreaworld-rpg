@@ -137,6 +137,45 @@ for (const outfit of outfits) for (const ht of [-2, 0, 2]) {
     assert.ok(person.getObjectByName('UpperLegL').getWorldPosition(point).y > floor + .74, 'stands after walking');
   }
 }
+// Move a frozen seated pose between the origin, Pyongyang and Rason.
+// Colour, depth and CPU hit testing must agree even when the palette is
+// rounded to the actual float32 texture. Include the shoes' shared skeleton.
+function checkPalette(root) {
+  const pose=root.position.clone(), reference=new Map(), matrix=new THREE.Matrix4();
+  for (const [x,z] of [[0,0],[-109443.755,-159583.612],[293553.104,-519611.945]]) {
+    root.position.set(x,pose.y,z);
+    root.updateMatrixWorld(true);
+    root.traverseVisible(m=>{
+      if (!m.isSkinnedMesh) return;
+      const sk=m.skeleton, original=m.bindMatrixInverse.clone();
+      if (!reference.has(m)) {
+        if(!sk.boneTexture)sk.computeBoneTexture();
+        reference.set(m,sk.bones.map((b,i)=>original.clone().multiply(b.matrixWorld).multiply(sk.boneInverses[i])));
+      }
+      const before=sk.boneTexture.version;
+      sk.update();
+      assert.ok(sk.boneTexture.version>before);
+      for (const pass of ['Render','Shadow']) {
+        m['onBefore'+pass]();
+        matrix.fromArray(new Float32Array(m.bindMatrixInverse.elements));
+        const expected=reference.get(m);
+        for(let i=0;i<expected.length;i++){
+          const bone=new THREE.Matrix4().fromArray(sk.boneMatrices,i*16).premultiply(matrix);
+          assert.ok(bone.elements.every((n,j)=>Math.abs(n-expected[i].elements[j])<.00001),
+            m.name+' '+pass+' bone drift at '+x);
+        }
+        m['onAfter'+pass]();
+        assert.ok(m.bindMatrixInverse.equals(original),'restore world-space picking');
+      }
+    });
+  }
+  assert.ok(reference.size>=4);
+  root.position.copy(pose);
+  root.updateMatrixWorld(true);
+}
+
+checkPalette(person);
+
 // Include the citizen path and all four seat styles on the same rig.
 for (const [hs0, heightM] of [1.32, 1.49, 1.76, 1.87].entries()) {
   const d = await av.makeDouble({ ...outfits[2], heightM, bw: [2,-2,-1,1][hs0] });
