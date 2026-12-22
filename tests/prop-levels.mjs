@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { attachLevels, createLevelPage, reach } from '../public/app-ext/prop-levels.js';
+import { attachLevels, createLevelPage, reach, useThree } from '../public/app-ext/prop-levels.js';
 import { propLevels } from '../scripts/prop-levels.mjs';
 
 const { list, text, faults } = propLevels();
@@ -75,7 +75,8 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   morph(mesh.geometry); mesh.updateMorphTargets();
   at.forEach((d, i) => { mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(0, 0, -d)); mesh.setMorphAt(i, { morphTargetInfluences: [i / 4] }); });
   mesh.count = 4; mesh.name = 'fold'; scene.add(mesh);
-  const levels = attachLevels({ THREE, scene, mesh, far: morph(box(1)), hi: () => morph(box(3)) });
+  useThree(THREE);
+  const levels = attachLevels({ scene, mesh, far: morph(box(1)), hi: () => morph(box(3)) });
   await wait(); scene.onBeforeRender(null, scene, camera); await wait(); scene.onBeforeRender(null, scene, camera);
   const [hi, std, far] = ['hi', 'std', 'far'].map(t => scene.getObjectByName('fold-' + t));
   assert.deepEqual([hi.count, std.count, far.count], [1, 1, 1]);

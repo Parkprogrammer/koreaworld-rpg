@@ -12,6 +12,11 @@ export const reach = size => {
   return { hi: Math.max(5, 10 * s), far: Math.max(12, 26 * s), end: Math.max(60, 450 * size) };
 };
 
+// The game hands its Three.js namespace over once (src/props/rooftop-props.js), so callers of attachLevels need not carry it.
+let handOver;
+const three = new Promise(r => { handOver = r; });
+export const useThree = THREE => handOver(THREE);
+
 const suns = new WeakMap();
 const detailed = scene => {
   if (!suns.get(scene)?.parent) suns.set(scene, scene.children.find(o => o.isDirectionalLight) || {});
@@ -207,13 +212,13 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
 
 // Three versions for one instanced mesh whose geometry is the standard version. hi and far: a geometry, a promise of one or a
 // function that returns either; hi is asked for when an instance is first close enough. Everything else about the mesh stays, so
-// code that places, tints, hides or raycasts it does not change. Morphing meshes are split over three instanced meshes instead.
+// code that places, tints, hides or raycasts it does not change. THREE may be left out in the game. Morphing meshes are split over three instanced meshes instead.
 export function attachLevels({ THREE, scene, mesh, hi, far }) {
   const get = async v => typeof v === 'function' ? v() : v;
   const mask = mesh.layers.mask;
   let page = null, gone = false;
   if (mesh.morphTexture) return splitLevels({ THREE, scene, mesh, hi, far, get });
-  get(far).catch(() => null).then(g => {
+  Promise.all([THREE || three, get(far).catch(() => null)]).then(([THREE, g]) => {
     if (gone || !mesh.parent) return;
     page = createLevelPage({ THREE, scene, parent: mesh.parent, material: mesh.material, own: true, name: (mesh.name || 'prop') + '-levels',
       cap: mesh.instanceMatrix.count, sources: [{ mesh, far: g, load: hi && (() => get(hi)) }] });
@@ -229,7 +234,12 @@ export function attachLevels({ THREE, scene, mesh, hi, far }) {
 }
 
 // Morph weights live in a texture with one row per instance, which multi-draw does not read.
-function splitLevels({ THREE, scene, mesh, hi, far, get }) {
+function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
+  let dispose = null, gone = false;
+  Promise.resolve(given || three).then(THREE => { if (!gone) dispose = split({ THREE, scene, mesh, hi, far, get }); });
+  return { dispose() { gone = true; dispose?.(); } };
+}
+function split({ THREE, scene, mesh, hi, far, get }) {
   const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [null, null, null], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
   const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
   let gone = false, seen = '', asked = false;
@@ -273,11 +283,9 @@ function splitLevels({ THREE, scene, mesh, hi, far, get }) {
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   };
-  return {
-    dispose() {
-      gone = true; mesh.layers.mask = mask;
-      if (scene.onBeforeRender === hook) scene.onBeforeRender = before;
-      for (const m of tiers) if (m) { m.removeFromParent(); m.dispose(); }
-    },
+  return () => {
+    gone = true; mesh.layers.mask = mask;
+    if (scene.onBeforeRender === hook) scene.onBeforeRender = before;
+    for (const m of tiers) if (m) { m.removeFromParent(); m.dispose(); }
   };
 }
