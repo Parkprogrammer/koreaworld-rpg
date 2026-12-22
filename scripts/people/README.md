@@ -18,7 +18,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `tops.py`, `tops_paint.py` | shirts, knits, vest, blazer, fleece and long coats |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts and the knit dress |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | eight kinds of shoes on one last |
-| `hair.py` | hairstyles as narrow strips; the front of the triangle list is the lighter version |
+| `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
 | `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |

@@ -192,19 +192,20 @@ class Library:
     # ---- hair
     def hair(self, s, style):
         """Hair grows on a dressed body with the arms down, so it falls over the shoulders of a jacket."""
-        F = self.figure(s); st = self.styles[style]; b = wear.stand(F.rig, F.bv, F.bt, F.bw, arm=9, leg=3); _, q = self.worn(s, 'puffer'); top = F.eyes[0][1]
+        F = self.figure(s); G = self.figure('m' if s == 'f' else 'f'); st = self.styles[style]; b = wear.stand(F.rig, F.bv, F.bt, F.bw, arm=9, leg=3); _, q = self.worn(s, 'puffer'); top = F.eyes[0][1]
         gv = F.rig.skin(q['v'], q['W'], b['M']); k = gv[:, 1] > top - .55
         solid = [(b['v'][F.head], b['n'][F.head]), (gv[k], garment.normals(gv, q['t'])[k])]
-        H = hair.Head(b['v'], F.bt[F.head[F.bt].all(1)], b['n'], top, *map(np.vstack, zip(*solid)))
-        v, n, uv, t, tan, depth = hair.grow(H, st, seed=5)
+        H = hair.Head(b['v'], F.bt[F.head[F.bt].all(1)], b['n'], top, *map(np.vstack, zip(*solid)), store=self.a.store)
+        v, n, uv, t, tan, depth, soft = hair.grow(H, st, seed=5)
         W = np.zeros((len(v), len(F.rig.names))); up = hair.smooth(v[:, 1], top - .20, top - .06); ix = F.rig.names.index; W[:, ix('Head')] = up; W[:, ix('Chest')] = 1 - up
         d, i = cKDTree(gv).query(v, 6); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); on = hair.smooth(-d[:, 0], -.05, -.015) * (1 - up) * .85        # where hair lies on the shoulder it moves with the shoulder
         W = W * (1 - on)[:, None] + np.einsum('nk,nkj->nj', w, q['W'][i]) * on[:, None]; bind = wear.unpose(b, v, W); turn = lambda d_: self.turned(b, v, d_, W, bind)
         i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = hair.LINE_M if st.get('line') == 'm' else hair.LINE_F
-        flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 6), 0); scalp[abs(F.bv[:, 0]) > .083] = 0
+        flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 6, 1 if st.get('line') == 'm' else 4), 0); scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
         ids = np.where(F.head)[0]; shade = np.ones(len(F.bv)); shade[ids] = (self.light(F, ids, bind, t[::3]) / np.maximum(self.light(F, ids), .05)).clip(0, 1); shade[ids] = face.even(shade[ids], self.local(F.bt, ids), 1)
         A = {'position': (bind, 'i2', 1e-4), 'normal': oct16(turn(n)), 'tangent': oct16(turn(tan)), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([uv[:, 0], uv[:, 1]], 1).clip(0, 1), 'u1', 1 / 255), 'depth': (np.c_[depth, 1 - up], 'u1', 1 / 255),
-             'scalp': (scalp, 'u1', 1 / 255), 'shade': (shade, 'u1', 1 / 255), 'lod0': t.astype('u2' if len(v) < 65536 else 'u4')}
+             'scalp': (scalp, 'u1', 1 / 255), 'shade': (shade, 'u1', 1 / 255), 'lod0': t.astype('u2' if len(v) < 65536 else 'u4'), 'swapAt': np.where(F.head)[0].astype('u2'), 'swap': ((G.bv - F.bv)[F.head], 'i2', 1e-4),          # the way to the same points of the other body, so either sex can wear it
+             'soft': soft.astype('u2' if len(v) < 65536 else 'u4')}
         self.save(f'hair-{style}', dict(kind='hair', name=style, sex=s, lods=1), A)
 
     @staticmethod
@@ -222,7 +223,7 @@ def main():
             T = f'{a.makehuman}/skins/textures/'
             for s in 'fm': k = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{k}_diffuse3.png', f'{T}old_lightskinned_{k}_diffuse.png', a.out, s)
             if n == 'skins': continue          # the quick part, while working on skin
-            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
+            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4, exact=True)          # exact keeps the tone between strands, or small copies get dark rims
             marks.sheet(L.figure('m'), L.base, a.out); face.hairs(a.out); face.eye(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
             for k in weave.SIZE: Image.fromarray(weave.texture(k)).save(f'{a.out}/weave-{k}.webp', quality=90)
         elif n == 'marks': marks.sheet(L.figure('m'), L.base, a.out)

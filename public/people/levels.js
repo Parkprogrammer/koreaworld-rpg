@@ -108,7 +108,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         if (p.distance < shadowRange) shadow.push(p.mesh, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND) under.push(B.square, p.seat);
         if (l === 3) { farList.push(p.mesh, p.seat); count.triangles += p.mesh.ni / 3; count.far++; } else { p.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }
-      NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i], h[i + 1]); count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
+      NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i].soft || h[i], h[i + 1]); if (!h[i].soft) count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
       B.stores.ground.show(under); B.lists.far = farList; B.lists.shadow = shadow; B.joints.needsUpdate = B.place.needsUpdate = true;
     },
     dispose() { helper.terminate(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
