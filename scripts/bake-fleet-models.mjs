@@ -233,7 +233,7 @@ for (const [id, finish] of trafficSpecs) {
   trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
 }
 // 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
-// 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
+// 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게, 먼 형상은 그 30%로 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
 const LARGE = /^(truck_1t|shuttle|firetruck)$/;
 for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
@@ -244,7 +244,7 @@ for (const [id, finish] of trafficSpecs) {
     console.log(`  ${key}: ${n(near)} -> ${n(std)} triangles as standard`);
   }
   if (key + '~far' in trafficModels || n(near) < 4000) continue; // 이미 가벼운 차는 한 형상만 쓴다
-  const far = farGeometry(near);
+  const far = farGeometry(near, most * .3);
   trafficModels[key + '~far'] = trafficPacker.addGeo(far);
   console.log(`  ${key}: ${n(near)} -> ${n(far)} triangles when far`);
 }

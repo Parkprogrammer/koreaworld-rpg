@@ -36,7 +36,7 @@ const RUBBER = [0x1c1e20, 0x232528, 0x0e1014].map(linear), LAMP = [0xdcf1ff, 0xc
 const paintOf = (c, i) => { const [r, g, b] = [c[i], c[i + 1], c[i + 2]], m = Math.max(r, g, b); return m < .045 ? 0 : (m > .5 ? 100 : 200) + Math.round(r / m * 3) * 4 + Math.round(b / m * 3); };
 
 // 바깥에서 보이지 않는 삼각형(실내, 문 안쪽, 바닥)을 고른다. 여러 방향에서 비춰 맨 앞에 남는 것만 보이는 것으로 친다.
-function outside(p, step = .008) {
+export function outside(p, step = .008) {
   const n = p.length / 9, seen = new Uint8Array(n), dirs = [];
   for (const [up, count] of [[.03, 16], [.35, 16], [.8, 8]]) for (let i = 0; i < count; i++) { const a = i / count * 2 * Math.PI; dirs.push([Math.cos(up) * Math.cos(a), Math.sin(up), Math.cos(up) * Math.sin(a)]); }
   const q = new Float32Array(n * 9);
@@ -68,10 +68,60 @@ function outside(p, step = .008) {
 }
 
 // 먼 거리용: 겉모양, 색, 유리, 등은 그대로 두고 화면에서 1픽셀이 안 되는 작은 굴곡과 부품만 없앤다.
-export const farGeometry = geo => reduce(geo, .025, false);
+// 삼각형이 most개 안에 들 때까지 오차를 키운다. 60 m에서 한 픽셀은 6 cm쯤이다.
+export function farGeometry(geo, most) {
+  const g = plainWheels(geo.index ? geo.toNonIndexed() : geo);
+  for (let e = .025; ; e += .0025) { const r = reduce(g, e, false); if (r.attributes.position.count <= most * 3 || e > .05) return r; }
+}
 // 일반 형상: 문틈 선을 남기고, 삼각형이 most개 안에 들 때까지만 합친다.
 export function stdGeometry(geo, most) {
   for (let e = .004; ; e += .001) { const g = reduce(geo, e, true); if (g.attributes.position.count <= most * 3 || e > .02) return g; }
+}
+// 멀리서 10픽셀쯤인 바퀴를 타이어 고리와 휠 원판으로 바꾼다. 원판은 옆에서 보이는 살과 틈을 눈에 보이는 밝기로 섞은 색이다. 안쪽이 그늘지는 만큼 0.75배로 어둡게 한다.
+function plainWheels(g) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, K = g.attributes.color.array, n = P.length / 9, wheels = [];
+  const rubber = t => RUBBER.some(q => q.every((x, k) => Math.abs(K[t * 9 + k] - x) < 6e-4));
+  for (const t of Array.from({ length: n }, (_, i) => i).filter(rubber).sort((a, b) => P[a * 9 + 2] - P[b * 9 + 2])) {
+    const x = P[t * 9], z = P[t * 9 + 2]; let w = wheels.find(q => q.s === Math.sign(x) && z > q.z0 - .3 && z < q.z1 + .3);
+    if (!w) wheels.push(w = { s: Math.sign(x), x0: 9, x1: 0, y0: 9, y1: 0, z0: z, z1: z });
+    for (let v = 0; v < 9; v += 3) { const X = Math.abs(P[t * 9 + v]), Y = P[t * 9 + v + 1], Z = P[t * 9 + v + 2]; w.x0 = Math.min(w.x0, X); w.x1 = Math.max(w.x1, X); w.y0 = Math.min(w.y0, Y); w.y1 = Math.max(w.y1, Y); w.z0 = Math.min(w.z0, Z); w.z1 = Math.max(w.z1, Z); }
+  }
+  // 둥글고 두께가 있는 바퀴 네 개 이상인 차만 다룬다. 이륜차와 색이 다른 차는 그대로 둔다.
+  if (wheels.length < 4 || wheels.some(w => w.x1 - w.x0 < .12 || Math.abs(w.y1 - w.y0 - w.z1 + w.z0) > .03)) return g;
+  const drop = new Uint8Array(n), p = [], m = [], c = [];
+  for (const w of wheels) {
+    const R = (w.y1 - w.y0) / 2, y = w.y0 + R, z = (w.z0 + w.z1) / 2, rim = []; let edge = R;
+    for (let t = 0; t < n; t++) {
+      if ([0, 3, 6].some(v => P[t * 9 + v] * w.s < w.x0 - .005 || P[t * 9 + v] * w.s > w.x1 + .005 || Math.hypot(P[t * 9 + v + 1] - y, P[t * 9 + v + 2] - z) > R + .002)) continue;
+      drop[t] = 1;
+      if (rubber(t)) { for (const v of [0, 3, 6]) edge = Math.min(edge, Math.hypot(P[t * 9 + v + 1] - y, P[t * 9 + v + 2] - z)); } else rim.push(t);
+    }
+    const mix = [0, 0, 0]; let hits = 0;
+    for (let i = 0; i < 48; i++) for (let j = 0; j < 48; j++) {
+      const Y = y + ((i + .5) / 24 - 1) * edge, Z = z + ((j + .5) / 24 - 1) * edge; if (Math.hypot(Y - y, Z - z) > edge) continue;
+      let top = -9, at = -1;
+      for (const t of rim) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = P.subarray(t * 9, t * 9 + 9), D = (by - ay) * (cz - az) - (cy - ay) * (bz - az); if (Math.abs(D) < 1e-9) continue;
+        const s = ((Y - ay) * (cz - az) - (cy - ay) * (Z - az)) / D, r = ((by - ay) * (Z - az) - (Y - ay) * (bz - az)) / D; if (s < 0 || r < 0 || s + r > 1) continue;
+        const X = (ax + s * (bx - ax) + r * (cx - ax)) * w.s; if (X > top) { top = X; at = t; }
+      }
+      if (at >= 0) { hits++; for (let k = 0; k < 3; k++) mix[k] += Math.cbrt(K[at * 9 + k]); }
+    }
+    const col = mix.map(v => .75 * (v / (hits || 1)) ** 3), X = v => v * w.s, k = 16, q = (r, i) => [y + r * Math.sin(i * 2 * Math.PI / k), z + r * Math.cos(i * 2 * Math.PI / k)];
+    const put = (V, M, C) => {
+      const [u, v] = [1, 2].map(j => V[j].map((x, h) => x - V[0][h])), out = (u[1] * v[2] - u[2] * v[1]) * M[0][0] + (u[2] * v[0] - u[0] * v[2]) * M[0][1] + (u[0] * v[1] - u[1] * v[0]) * M[0][2];
+      for (const i of out < 0 ? [0, 2, 1] : [0, 1, 2]) { p.push(...V[i]); m.push(...M[i]); c.push(...C); }
+    };
+    for (let i = 0; i < k; i++) {
+      const [a, b] = [i, i + 1], O = (x, r, j) => [X(x), ...q(r, j)], n0 = j => [0, Math.sin(j * 2 * Math.PI / k), Math.cos(j * 2 * Math.PI / k)], side = [w.s, 0, 0], back = [-w.s, 0, 0], h = w.x1 - .015;
+      put([O(w.x0, R, a), O(w.x0, R, b), O(h, R, b)], [n0(a), n0(b), n0(b)], RUBBER[0]); put([O(w.x0, R, a), O(h, R, b), O(h, R, a)], [n0(a), n0(b), n0(a)], RUBBER[0]);
+      put([O(h, R, a), O(h, R, b), O(w.x1, edge, b)], [side, side, side], RUBBER[1]); put([O(h, R, a), O(w.x1, edge, b), O(w.x1, edge, a)], [side, side, side], RUBBER[1]);
+      put([O(w.x1 - .01, edge, a), O(w.x1 - .01, edge, b), [X(w.x1 - .03), y, z]], [side, side, side], col); put([O(w.x0, R, a), O(w.x0, R, b), [X(w.x0), y, z]], [back, back, back], RUBBER[0]);
+    }
+  }
+  const out = g.clone(), keep = a => Array.from(a.filter((_, i) => !drop[i / 9 | 0])), A = g.attributes.position.constructor;
+  for (const [name, a, b] of [['position', P, p], ['normal', N, m], ['color', K, c]]) out.setAttribute(name, new A(new Float32Array(keep(a).concat(b)), 3));
+  return out;
 }
 function reduce(geo, error, lines) {
   const g = geo.index ? geo.toNonIndexed() : geo, { position, normal, color } = g.attributes;
