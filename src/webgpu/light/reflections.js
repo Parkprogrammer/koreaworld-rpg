@@ -42,7 +42,9 @@ export const surfaceOutput = Fn((_, builder) => {
 
 const FAR = 125; // metres a ray may travel. Beyond, it takes what the picture shows in its direction: sky and far city
 const TAME = .1; // how much a bright ray gives way to its dark neighbours. More is calmer, and dims lamps
-const LEAST = .02; // a weaker mirror is not worth a ray
+// A weaker mirror is not worth a ray, and images fade in above it. At Gangnam this spares three of five rays on a dry
+// day and one of five in rain, against a limit of .02.
+const LEAST = .055;
 
 // The trace writes half of the columns: in each row the even or the odd pixels, packed side by side.
 class Trace extends QuadPass {
@@ -215,7 +217,7 @@ export function createReflections(scenePass, camera, { steps, scale }) {
       }
       sum.divAssign(weight.max(1e-4));
       const sure = sum.a.clamp(0, 1).mul(weight.mul(20).min(1)).toVar();
-      c.rgb.assign(mix(c.rgb, sum.rgb.div(sum.a.max(.001)), sure.mul(mask).mul(room).mul(.92)));
+      c.rgb.assign(mix(c.rgb, sum.rgb.div(sum.a.max(.001)), sure.mul(mask).mul(mask.smoothstep(LEAST, LEAST * 1.6)).mul(room).mul(.92)));
     });
     return c;
   })();
