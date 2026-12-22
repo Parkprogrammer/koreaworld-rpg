@@ -105,4 +105,4 @@ WARDROBE = {
     'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }
 SHOES = {k: dict(paint='leather', layer=.5, look={}) for k in ('sneakers', 'runners', 'derby', 'ankle-boots', 'winter-boots', 'flats', 'pumps', 'slides')}          # below trousers, above tights
-HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails', 'bun-top', 'braid', 'braids', 'half-up', 'hush', 'c-curl', 'short', 'silver'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy', 'leaf', 'side-part', 'up', 'buzz', 'thin-top', 'boy-short']}
+HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-bangs', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails', 'bun-top', 'braid', 'braids', 'half-up', 'hush', 'layered', 'layered-bob', 'layered-bangs', 'c-curl', 'short', 'silver'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy', 'leaf', 'side-part', 'up', 'buzz', 'thin-top', 'boy-short']}
