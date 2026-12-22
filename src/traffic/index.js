@@ -38,7 +38,7 @@ import {
 } from './signals.js';
 import { buildRoadSignAtlas } from './road-signs.js';
 import { laneCount, laneMin, laneOffset, laneRight, ownOff } from './lanes.js';
-import { hullFit, shadowHulls } from './shadow-hulls.js';
+import { hullFit, oncePerView, shadowHulls } from './shadow-hulls.js';
 
 export { buildRoadGraph, markCirculating, turnOf, viaductEdges };
 export { SIGNAL_FLAG, SIGNAL_VEH, signalFooting, signalPhaseState };
@@ -221,7 +221,14 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // camera placed by a tool (gpu-a 1212-c: 10 to 22 m behind an ambulance 300 m from the player) rendered the list culled for the player's view,
   // so the ambulance was never drawn. The scene hook runs inside renderer.render after the camera matrix update and before buffers upload.
   const sceneBR = scene.onBeforeRender;
-  scene.onBeforeRender = function (r, s, c, ...a) { if (!disposed && c?.isCamera && Number.isFinite(syX)) syncHi(syX, syZ, c); return sceneBR.call(this, r, s, c, ...a); };
+  const pick = oncePerView(view => syncHi(syX, syZ, view));
+  // The WebGPU build calls this one alone before it draws the sun's boxes.
+  scene.onSunView = c => { if (!disposed && c?.isCamera && Number.isFinite(syX)) pick(c); };
+  const sunView = scene.onSunView;
+  scene.onBeforeRender = function (r, s, c, ...a) {
+    sunView(c);
+    return sceneBR.call(this, r, s, c, ...a);
+  };
 
   // 비,눈이 오면 낮에도 전조등,미등을 켠다.
   // 낮에도 비, 눈, 안개(실황 날씨 코드 45, 48)면 전조등 켬 (도로교통법 제37조 1항 2호: 안개가 끼거나 비 또는 눈이 올 때)

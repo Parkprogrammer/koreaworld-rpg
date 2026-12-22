@@ -13,6 +13,7 @@
 - 화질 단계: `?tier=top|high|medium|phone`으로 고정합니다. 단계는 `src/webgpu/light/tiers.js`에 있습니다.
 - 시간 재기: `?time=1`로 열고 콘솔에서 `await __koopTimes()`를 실행하면 프레임 간격, 스크립트 시간, 패스별 GPU 시간이 나옵니다.
 - 보호장치: WebGPU가 없거나 준비에 실패하면 처음부터 원래 게임을 열고, 도중에 멈추면 원래 게임의 같은 자리에서 이어 갑니다. 실패는 하루 동안 기억합니다 (`src/webgpu/guard.js`, `public/lib/come-back.js`).
+- 비침과 접지 그림자 (실제 GPU로 재기 전까지 꺼 둠, `?mirror=1`로 켬): `light/reflections.js`가 모든 화질 단계에서 젖은 길, 유리, 광택면에 화면 속 풍경을 비춥니다. 화면 밖은 비치지 않습니다. `light/contact.js`는 신발, 바퀴, 기둥 밑의 한 뼘 그늘을 만듭니다. 한 탭에서 비교하려면 `__koopRenderer.picture.chain(__game.scene).reflections.strength.value`를 0과 1로 바꿉니다.
 - 속도 표시: 시험판 화면 아래의 숫자를 누르면 자세한 값과 비교 단추가 나옵니다. 비교는 강남대로 같은 구간에서 새 그래픽과 지금 게임을 차례로 재고 한 표로 보여 줍니다. `결과 보내기`는 결론, 두 쪽의 숫자, 화면 조건과 기기 이름을 글로 만들어 공유하거나 복사합니다. 위치와 계정은 넣지 않습니다. 기본 게임에서는 `?meter=1`로 켭니다 (`public/app-ext/speed-card.js`).
 - 비교: `npm run test:webgpu [장면]`이 원래 셰이더와 새 재질을 같은 값으로 그려 픽셀을 대조합니다. 재질을 옮길 때마다 `tests/webgpu/scenes/`에 장면을 추가합니다.
 - 남은 일: 콘솔의 `__koopUnported`가 아직 옮기지 않은 재질을 보여 줍니다. 통째로 만든 셰이더는 옮길 때까지 숨기고, 덧댄 셰이더는 기본 재질로 그립니다.
@@ -28,6 +29,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Public trial: every deployment also publishes `/webgpu.html` beside the game. It uses the same saves as the normal game. If its build fails, the game still deploys.
 - Quality tiers: pin one with `?tier=top|high|medium|phone`. They are defined in `src/webgpu/light/tiers.js`.
 - Timing: open with `?time=1` and run `await __koopTimes()` in the console. It returns the gap between frames, script time and GPU time by pass.
+- Mirrors and contact (off until measured on a real GPU, open with `?mirror=1`): `light/reflections.js` follows a ray through the picture for wet roads, glass and polish, at every tier, and only shows what is on screen. `light/contact.js` shades the last hand's breadth under shoes, tyres and posts. To compare speed or looks in one tab, set `__koopRenderer.picture.chain(__game.scene).reflections.strength.value` to 0 and back to 1.
 - Speed on screen: tap the number at the bottom of the trial page for details and a compare button. It measures the new and the current picture one after the other on the same stretch of Gangnam-daero and shows one table. `Send the result` shares or copies it as text: the verdict, both sets of numbers, the picture size and the device. It holds no place and no account. `?meter=1` turns it on in the default game (`public/app-ext/speed-card.js`).
 - Compare: `npm run test:webgpu [scene]` draws the shipped shader and the new material with the same values and compares pixels. Add a scene in `tests/webgpu/scenes/` with every port.
 - What is left: `__koopUnported` in the console lists materials without a port. A whole custom shader stays hidden until ported. A patched built-in material is drawn as the plain built-in.
@@ -66,10 +68,14 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 29. A new `scene.environment` picture changes the key of every lit shader, and Three builds about 110 of them again. `environment.js` keeps one picture node per scene and only changes what it holds.
 30. A new street needs many shaders at once. `build-pace.js` gives them 6 ms per frame. What is not built yet waits a few frames instead of stopping the picture.
 31. Three places an instance that has its own shape (`morphTexture`) itself, after the patch has run. A patch may still read `instanceMatrix`, so the runner hands it out there too.
-32. Three keys its GPU textures by texture object. Clones of one picture were uploaded once each. `pictures.js` shares them by source, like `WebGLRenderer`.
-33. A `RenderTarget` with `count: 0` has no colour, and Three then takes its size from the depth texture. Change `depthTexture.image` before `setSize`, or the old size stays.
-34. The name of a shader holds `renderer.contextNode`. Anything compiled ahead needs the context of the world pass, or it is built twice. `renderer.js` keeps it in `_beginPreCompile`. A new chain in `pipeline.js` is a new context too, so `retune` keeps the chain between tiers of the same shape.
-35. `createPacer` in `light/tiers.js` aims a phone at 60 frames a second and settles on 30 when 60 is out of reach at the lowest resolution or the scripts take the time. A frame rate from a phone means little without the resolution beside it, which the result text of the speed card has.
+32. Inside a TSL `Fn`, `builder.material` is the game's own material, not its node version. Test for `isMeshStandardMaterial`.
+33. Extra outputs of the world pass do not blend unless told to. `pipeline.js` gives `surface` the blending of the material, and clear layers write zero there. Without it lamp pools and rain wipe the mirror of the road behind them.
+34. Sun boxes are drawn before the view. `scene.onBeforeRender` does not run for them, only `scene.onSunView` (cars) and `scene.onShadowView` (building store). Code there that picks what to draw has to use `camera.viewer`, the view a box serves (`oncePerView` in `src/traffic/shadow-hulls.js`). Otherwise cars are picked for the sun and lose their shadow.
+35. `ports/mirror.js` rewords five lines of the wet road, by exact text. `tests/street-surfaces.mjs` fails when one of them changes in the game.
+36. Three keys its GPU textures by texture object. Clones of one picture were uploaded once each. `pictures.js` shares them by source, like `WebGLRenderer`.
+37. A `RenderTarget` with `count: 0` has no colour, and Three then takes its size from the depth texture. Change `depthTexture.image` before `setSize`, or the old size stays.
+38. The name of a shader holds `renderer.contextNode`. Anything compiled ahead needs the context of the world pass, or it is built twice. `renderer.js` keeps it in `_beginPreCompile`. A new chain in `pipeline.js` is a new context too, so `retune` keeps the chain between tiers of the same shape.
+39. `createPacer` in `light/tiers.js` aims a phone at 60 frames a second and settles on 30 when 60 is out of reach at the lowest resolution or the scripts take the time. A frame rate from a phone means little without the resolution beside it, which the result text of the speed card has.
 
 ### Devices that cannot run it
 

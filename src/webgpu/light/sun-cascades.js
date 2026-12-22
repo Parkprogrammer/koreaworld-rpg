@@ -130,17 +130,18 @@ export class SunCascades extends ShadowNode {
     renderer.autoClear = false;
     // The hooks of the game sort cars, props and far blocks for the eye. Run for a shadow box they sorted for the sun,
     // sent the lists again, and the picture had to undo it. WebGLRenderer does not call them for shadows either.
-    scene.onBeforeRender = scene.onShadowView || (() => {});
+    // Cars are the exception: their places are written there, and a shadow must not trail behind its car.
+    scene.onBeforeRender = (r, s, camera, target) => { scene.onSunView?.(camera); scene.onShadowView?.(r, s, camera, target); };
     let drawn = 0;
     try {
       for (let i = 0; i < tier.cascades.length; i++) {
         const box = this.boxes[i], half = tier.cascades[i] * Math.min(wide, i === tier.cascades.length - 1 ? 2.5 : 12);
         const moved = box.seen.distanceTo(view.position) > half * .12 || box.half !== half;
         if (!moved && this.tick < box.due) continue;
-        const rest = i === 0 && tier.shadowRest && this.quick ? 1 : 0;
-        box.due = this.tick + tier.shadowEvery[i] + rest + (this.tick < 4 ? i : 0);
+        box.due = this.tick + tier.shadowEvery[i] + (this.tick < 4 ? i : 0);
         box.camera.coordinateSystem = view.coordinateSystem;
         box.camera.layers.mask = light.shadow.camera.layers.mask & ~1 ? light.shadow.camera.layers.mask : view.layers.mask;
+        box.camera.viewer = view; // hooks that pick what to draw pick for the view, not for the box
         this.aim(box, half);
         const x = (i % GRID) * m, y = (i >> 1) * m;
         map.viewport.set(x, y, m, m); map.scissor.set(x, y, m, m);
