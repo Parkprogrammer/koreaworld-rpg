@@ -23,13 +23,13 @@ import { SLOTS } from '../public/people/parts-layout.js';
 {
   const tex = () => ({ value: new THREE.Texture() }), pair = () => ({ c: { name: 'c' + pair.n, at: 'at_big', texture: tex() }, n: { name: 'n' + pair.n++, at: 'at_big', texture: tex() } }); pair.n = 0;
   const art = { plain: () => new THREE.Texture(), skin: { name: 'aSkin', at: 'at_skin', texture: tex() }, old: { name: 'aOld', at: 'at_old', texture: tex() }, weave: { name: 'aWeave', at: 'at_weave', texture: tex() }, big: pair(), small: pair() };
-  const size = [30, 30], B = createBatches({ THREE, renderer: {}, live: 4, people: 8, art, sizes: { skin: size, eyes: size, lash: size, cloth: size, hair: size, far: size } }); let seen = 0;
+  const size = [30, 30], B = createBatches({ THREE, renderer: {}, live: 4, people: 8, art, sizes: { skin: size, eyes: size, teeth: size, lash: size, cloth: size, hair: size, far: size } }); let seen = 0;
   for (const [kind, s] of Object.entries(B.stores)) {
     const m = s.mesh.material, lib = THREE.ShaderLib[m.isMeshBasicMaterial ? 'basic' : 'physical'], sh = { uniforms: THREE.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
     m.onBeforeCompile(sh, {}); assert.match(sh.vertexShader, /getIndirectIndex\(gl_DrawID\)/, kind); seen++;
     if (kind === 'far' || kind === 'ground') continue; for (const name of Object.keys(B.layouts[kind])) assert.doesNotMatch(sh.vertexShader + sh.fragmentShader, new RegExp(`uniform\\s+\\w+\\s+${name}\\s*;`), `${kind}: ${name} is still one value for everybody`);
   }
-  assert.equal(seen, 8, 'eight draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
+  assert.equal(seen, 9, 'nine draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
 }
 
 for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0) <= [0, 0, 6500, 1700][l], `level ${l} is too heavy`);
@@ -42,7 +42,10 @@ if (packs) {
   const P = createParts({ base: packs + '/', pack: async n => pack(n), simplifier: MeshoptSimplifier, pixels: async () => flat, bank: openMotion(read('public/avatar-assets/motion.bin')) }); await P.start();
   const look = { sex: 'f', ...faceFor(3, { sex: 'f', age: 30 }), hair: { style: 'long', colour: 0x120d0b }, wear: [{ name: 'jeans', tint: 0x445566 }, { name: 'hoodie', tint: 0x998877 }], shoes: { name: 'sneakers', tint: 0xeeeeee } };
   const total = o => Object.values(o.kinds).reduce((a, k) => a + k.index.length / 3, 0), most = [130e3, 26e3, 6500]; let last = Infinity;
-  for (const l of [0, 1, 2]) { const o = await P.build(look, l), n = total(o); assert(n <= most[l] && n < last, `level ${l}: ${n}`); last = n; for (const k of Object.values(o.kinds)) { const c = k.position.length / 3; assert(k.index.every(i => i < c)); assert(k.position.every(Number.isFinite)); } }
+  for (const l of [0, 1, 2]) { const o = await P.build(look, l), n = total(o); assert(n <= most[l] && n < last, `level ${l}: ${n}`); last = n; assert.equal(!!o.kinds.teeth, l < 2, 'teeth for the two closest levels'); for (const k of Object.values(o.kinds)) { const c = k.position.length / 3; assert(k.index.every(i => i < c)); assert(k.position.every(Number.isFinite)); } }
+  // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
+  const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
+  body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
   const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.index.length / 3 <= 1800); assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);
