@@ -359,7 +359,8 @@ const owners = [
   [/^(?:src\/(?:subway|metro)|public\/(?:app-ext\/subway|metro\/))/, ['metro-view', 'metro-walk', 'metro-stations', 'metro-interchange', 'transit-transfer', 'online-avatar']],
   [/^(?:src\/avatar\/|public\/avatar)/, ['avatar-motion']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
-  [/^src\/traffic\//, ['traffic-smooth']],
+  // side-roads.json and turn-links.json are built from the roads in the chunks. PR 744 moved a road and left them old.
+  [/^(?:src\/traffic\/|public\/chunks\/(?:c_[-\d_]+\.bin|manifest\.json)$|public\/data\/(?:road-links|side-roads|turn-links|tunnel-roads)\.json$)/, ['traffic-smooth']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
   [/^(?:public\/data\/seoul-signals\.bin|data\/ngii\/seoul-crosswalks-|scripts\/(?:build-osm-signal-gaps|build-seoul-signals|lib\/seoul-signals)\.mjs)/, ['seoul-signal-sources', 'traffic-signals', 'namdaemun-links']],
   [/^(?:scripts\/(?:bake-work-vehicles|lib\/fleet-bake\/)|public\/(?:traffic-ext\/(?:work-models|farm-vehicles|harbour-yards)|models\/work-vehicles))/, ['work-models']],
