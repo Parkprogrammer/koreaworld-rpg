@@ -138,6 +138,7 @@ export function trackBetween(a,b,ground,survey) {
       px=x; pz=z;
     }
   }
+  survey?.fit?.(points);
   // Ease into level platforms over at most 15% of the horizontal run.
   // On short links between different decks, shorten that easing distance
   // so the middle of the grade stays within 8% in both directions.
