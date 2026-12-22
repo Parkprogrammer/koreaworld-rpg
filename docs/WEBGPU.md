@@ -57,3 +57,4 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 23. `copyTextureToTexture` from a picture that was never uploaded copies nothing. `renderer.js` uploads it first.
 24. The frame rate sampler of the game must not touch the quality here. The renderer sets `ownsPace` and changes its own resolution.
 25. Three keeps the notes of every shader builder and never calls `onUploadCallback` here. `memory.js` drops the notes and makes the calls.
+26. `still.js` writes the values of an object only when something it uses has changed. A new value that differs from object to object needs `onObjectUpdate` with `followsObject` if Three already compares its source, or it keeps the slow path. `__koopRenderer.picture.still.reasons` lists shaders on the slow path, and `still.off = true` writes everything, to tell whether a wrong picture comes from here.

@@ -12,6 +12,7 @@ import { createReflections, surfaceOutput } from './light/reflections.js';
 import { Temporal } from './light/temporal.js';
 import { createFinish } from './light/grade.js';
 import { pointScale } from './ports/sky-points.js';
+import { skipStill } from './still.js';
 import { SunCascades } from './light/sun-cascades.js';
 
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
@@ -91,6 +92,7 @@ export function createPicture(renderer) {
   const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
   choose();
   // Three keeps the values of an object that did not change. Some of them have to be written all the same.
+  const still = skipStill(renderer);
   const nodes = renderer._nodes, needs = nodes.needsRefresh, { FULL } = RenderObjectRefreshType;
   nodes.needsRefresh = o => {
     const type = needs.call(nodes, o);
@@ -112,7 +114,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
     // For tests: the chain that draws a scene.
     chain: scene => chains.get(scene),

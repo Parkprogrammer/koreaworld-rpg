@@ -3,6 +3,7 @@
 import * as TSL from 'three/tsl';
 import { DataArrayTexture, DataTexture, Matrix3, Matrix4, UniformArrayNode, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import { walk } from './facade-glsl-parse.js';
+import { asksMaterial } from '../still.js';
 
 const { Fn, If, Loop, Break, Continue, Discard, attribute, float, int, uint, bool, renderGroup, property, select, texture, textureSize, uniform, varyingProperty } = TSL;
 
@@ -134,7 +135,7 @@ export function uniformValue(t, source, size) {
 export const uniformOf = (t, material, read, size) => makeUniform(t, frame => read(frame?.material || material), size, false);
 
 function makeUniform(t, read, size, shared) {
-  const on = (n, f) => shared ? n.onRenderUpdate(f) : n.onObjectUpdate(f), group = n => shared ? n.setGroup(renderGroup) : n;
+  const on = (n, f) => shared ? n.onRenderUpdate(f) : asksMaterial(n.onObjectUpdate(f), m => isSampler(t) ? f({ material: m }) : read({ material: m })), group = n => shared ? n.setGroup(renderGroup) : n;
   if (isSampler(t)) {
     const none = t === 'sampler2DArray' ? emptyArray : empty2D, get = frame => { const v = read(frame); return v?.isTexture ? v : none; };
     return { t, n: on(texture(get()), get) };

@@ -56,6 +56,7 @@ export class GameRenderer extends WebGPURenderer {
       if (this.sun) this.picture.setSun(this.sun);
     });
   }
+  empty = new WeakSet();
   async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes); } return this; }
   setSun(light) { this.sun = light; this.picture?.setSun(light); }
   // The tier owns the resolution. Requests from the game are answered with the current value.
@@ -74,6 +75,11 @@ export class GameRenderer extends WebGPURenderer {
     this.release();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
+  }
+  // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
+  _renderObjectDirect(object, ...rest) {
+    if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
+    super._renderObjectDirect(object, ...rest);
   }
   get compile() { return () => new Set(); }
   get targetState() { return [this.getRenderTarget(), this.getActiveCubeFace(), this.getActiveMipmapLevel(), this.getMRT()]; }
