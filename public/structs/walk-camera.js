@@ -155,6 +155,12 @@ export function createWalkCamera(coll, getPerson) {
     const walls = nearby(p, d);
     let reach = d * shelterLimit(p, dx, dy, dz, d, stops);
     reach = wallLimit(p, dx, dy, dz, d, walls, reach);
+    // Boats and other moving solids. In a small cabin the boom cannot fit, so shorten it to the eyes of the walker.
+    const deck = coll.solids?.sight(p, dx, dy, dz) ?? 1;
+    if (deck < 1) {
+      const r = max(.4, deck * d - .18);
+      reach = min(reach, r < 1.6 ? .4 + max(0, (r - 1.2) * 3) : r);
+    }
     // Clear obstacles immediately. Let the boom extend gently on the
     // way out. Discard spring history on teleport.
     if ((p.x-x)**2 + (p.y-y)**2 + (p.z-z)**2 < 16 && reach > last)
@@ -166,7 +172,7 @@ export function createWalkCamera(coll, getPerson) {
       // 시선을 위로 틀면 원래 가려지지 않았던 처마나 정류장 지붕에 닿을 수 있다.
       const ux = eye.x - p.x, uz = eye.z - p.z, uy = eye.y - p.y + k, ud = sqrt(ux * ux + uy * uy + uz * uz);
       const r2 = wallLimit(p, ux, uy, uz, ud, walls, ud);
-      if (r2 >= ud && shelterLimit(p, ux, uy, uz, ud, stops) >= 1) eye.y += k;
+      if (r2 >= ud && shelterLimit(p, ux, uy, uz, ud, stops) >= 1 && !(coll.solids?.sight(p, ux, uy, uz) < 1)) eye.y += k;
     }
     const pr = getPerson?.();
     seen = performance.now();

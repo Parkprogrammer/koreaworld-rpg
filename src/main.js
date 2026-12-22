@@ -1036,7 +1036,7 @@ const G = {
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
   get modalOpen() { return !!(R.ui?.isOpen || anyOpen()); },
-  setSkinMode, makePerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
+  setSkinMode, makePerson, getPerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;
 Object.defineProperty(G, 'interact', { get: () => R.interact });
