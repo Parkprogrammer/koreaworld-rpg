@@ -61,6 +61,19 @@ class Patch:
     def bind(self, W): return (W[self.vi] * self.vw[..., None]).sum(1)
 
 
+class Lashes(Patch):
+    """The skin triangles along a closing lid turn unevenly. Neighbouring lashes share their turn, so they stay combed."""
+
+    def __init__(self, v, t, root, away, uv, grids): self.grids = grids; super().__init__(v, t, root, away, uv, grids)
+
+    def fit(self, v):
+        from scipy.ndimage import gaussian_filter1d as even
+        q = v[self.vi]; at = (q * self.vw[..., None]).sum(1); d = np.einsum('nij,ni->nj', self.frames(q), self.off); size = np.linalg.norm(self.off, axis=1, keepdims=True)
+        for a, r, c, _ in self.grids:
+            k = slice(a, a + r * c); x = even(d[k].reshape(r, c, 3), 3., axis=1, mode='nearest').reshape(-1, 3); d[k] = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9) * size[k]
+        return at + d
+
+
 def rim(v, t, c, ball, angles):
     """Edge of the open eye seen from the front, at some angles (0 outer corner, 90 top). c: centre of the opening, ball: half sizes of the eyeball."""
     out = np.zeros((len(angles), 3)); r = np.arange(0, .30, .002)
@@ -89,7 +102,7 @@ def lash_patch(v, t, centre, ball, long=.062, cols=25):
             for w, f, h in ((0, .0, .0), (.5, .46, .06), (1, .74, .5)) if up else ((0, 0, 0), (.5, .42, -.24), (1, .72, -.62)):
                 R.append(r * m); A.append(np.stack([lean * w * .42 * size, h * size, f * size], 1) * m); lo, hi = LASH_ROW[part]; U.append(np.stack([u, np.full(cols, 1 - (hi + (lo - hi) * w))], 1))
             G.append(((len(R) - 3) * cols, 3, cols, (side > 0) == up))
-    return Patch(v, t, np.vstack(R), np.vstack(A), np.vstack(U), G)
+    return Lashes(v, t, np.vstack(R), np.vstack(A), np.vstack(U), G)
 
 
 class Figure:
