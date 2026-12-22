@@ -58,7 +58,14 @@ def crease(q, field, spots=None, more=.0, broad=dict(bend=5., stiff=((.035, 9.),
     E = np.unique(np.sort(np.vstack([tw[:, [0, 1]], tw[:, [1, 2]], tw[:, [2, 0]]]), 1), axis=0); G = graph(E, n); c = np.maximum(np.asarray(G.sum(1)).ravel(), 1)[:, None]; y = even(y, G, c, 6); m = len(q['v'])
     nn = garment.normals(y, tw); k = np.concatenate([np.zeros(0)] + [creases.height(nm, q['panels'][nm], flat[own == i], seed, folds) for i, nm in enumerate(names)]); at_ = np.concatenate([np.where(own == i)[0] for i in range(len(names))]); up = np.zeros(len(flat)); up[at_] = k
     y = y + nn * (np.bincount(g, up) / np.bincount(g) / 1000)[:, None]; y = even(y, G, c, 1); wide = even(y, G, c, keep)
-    base = wide[g[:m]]; low = np.vstack([base, base[u].mean(1)]); nn = garment.normals(base, q['t']); nn = np.vstack([nn, sew.unit(nn[u].mean(1))]); h = ((y[g] - low) * nn).sum(1) * 1000; h[abs(h) > 12] = 0
+    base = wide[g[:m]]
+    for nm in names:                                             # a zip or a row of buttons holds its edge straight
+        for k, ids in q['panels'][nm].edge.items():
+            if set(k.split('>')) == {'cfNeck', 'cfHem'}:
+                i = ids + at[nm]; c_ = base[i]
+                for _ in range(14): c_[1:-1] = c_[1:-1] * .5 + (c_[:-2] + c_[2:]) * .25
+                base[i] = c_
+    low = wide[g]; nn = garment.normals(base, q['t']); nn = np.vstack([nn, sew.unit(nn[u].mean(1))]); h = ((y[g] - low) * nn).sum(1) * 1000; h[abs(h) > 12] = 0
     q['v'] = base; q['n'] = garment.normals(base, q['t']); q['fine'] = {nm: (flat[own == i], (lambda k: np.cumsum(k)[t[k[t].all(1)]] - 1)(own == i), h[own == i]) for i, nm in enumerate(names)}
     return q
 

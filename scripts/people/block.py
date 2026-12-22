@@ -64,12 +64,22 @@ def tailored(home, b, m, at, step=.0135, low=-.20, v=.02, chest=.15, waist=.22, 
     return cut.sweater(home, b, m, at, step, rib=0, collar=0, cuff=0, split=True, stand=.17, design=design)
 
 
-def either(old, **own):
+def banded(home, b, m, at, step=.0135, rib=0, collar=0, cuff=0, snug=(.9, .9, 1.2), split=False, low=-.15, chest=.18, waist=.28, hips=.16, bust=.04, neck=(.006, .075, .014), scye=.022, out=.010, drop=.004, bicep=.10, wrist=.08, sleeve=.0, longer=.0, **o):
+    """Shirts, sweatshirts and short jackets, with or without ribbed or sewn bands at hem, neck and wrists."""
+    return cut.sweater(home, b, m, at, step, rib=rib, collar=collar, cuff=cuff, snug=snug, split=split, stand=.17, design=lambda h, m_, _: bodice(b, m, at, low=low + rib, chest=chest, waist=waist, hips=hips, bust=bust, neck=neck, scye=scye, out=out, drop=drop, bicep=bicep, wrist=wrist, sleeve=sleeve - cuff, longer=longer, **o))
+
+
+def either(old, make_=tailored, **own):
     """The same kind of garment, by the older pattern or, with own=True, drafted from the body."""
-    def make(home, b, m, at, step=.011, own_=own, **options):
+    def make(home, b, m, at, step=.011, **options):
         if not options.pop('own', False): return old(home, b, m, at, step, **options)
-        P, S, X, H = tailored(home, b, m, at, **{**own_, **options}); X['step'] = options.get('step', own_.get('step', .0135)); return P, S, X, H
+        P, S, X, H = make_(home, b, m, at, **{**own, **options}); X['step'] = options.get('step', own.get('step', .0135)); return P, S, X, H
     return make
 
 
-cut.GARMENTS.update({'knit-top': knit_top, 'blazer': either(cut.GARMENTS['blazer']), 'coat': either(cut.GARMENTS['coat'], step=.016, low=-.66, v=.0, chest=.18, waist=.28, hips=.20, bicep=.13, wrist=.11, scye=.03, out=.012, flare=.014)})
+cut.GARMENTS.update({'knit-top': knit_top, 'blazer': either(cut.GARMENTS['blazer']), 'coat': either(cut.GARMENTS['coat'], step=.016, low=-.66, v=.0, chest=.18, waist=.28, hips=.20, bicep=.13, wrist=.11, scye=.03, out=.012, flare=.014),
+    'shirt': either(cut.GARMENTS['shirt'], banded, split=True, cuff=.055, snug=(1, 1, 1.32), low=-.175, chest=.16, waist=.26, hips=.14, wrist=.10, out=.008),
+    'dress': either(cut.GARMENTS['dress'], banded, split=True, cuff=.055, snug=(1, 1, 1.32), low=-.68, chest=.13, waist=.10, hips=.12, bust=.06, longer=.014, wrist=.09, out=.004, flare=.024),
+    'hoodie': either(cut.GARMENTS['hoodie'], banded, rib=.060, cuff=.060, snug=(.84, 1, 1.18), low=-.135, chest=.24, waist=.38, hips=.22, bicep=.15, wrist=.12, scye=.034, out=.026, drop=.010, neck=(.014, .085, .020)),
+    'jacket': either(cut.GARMENTS['jacket'], banded, split=True, rib=.045, cuff=.045, collar=.055, snug=(.90, .97, 1.35), low=-.060, chest=.20, waist=.32, hips=.24, bicep=.13, wrist=.11, scye=.030, out=.016, drop=.006, neck=(.008, .075, .012)),
+    'puffer': either(cut.GARMENTS['puffer'], banded, split=True, rib=.022, cuff=.022, collar=.075, snug=(.86, .97, 1.35), low=-.085, chest=.30, waist=.44, hips=.34, bicep=.24, wrist=.17, scye=.045, out=.020, drop=.006, neck=(.012, .075, .016))})
