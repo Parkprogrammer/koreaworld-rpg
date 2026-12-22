@@ -54,6 +54,16 @@ function street(site,manifest,updates) {
   }
   assert.equal(pins.length,1);
   const [pin]=pins;
+  if(site.previousAddress){
+    // Some address coordinates round to a point just across the facade.
+    // Move only the known original pin. Preserve the position of the door.
+    const [x,z]=site.previousAddress;
+    if(pin[0]===x && pin[1]===z && pin.length===4){
+      pin[0]=site.x;
+      pin[1]=site.z;
+    }
+    assert.deepEqual(pin.slice(0,2),[site.x,site.z]);
+  }
   if(pin.length>4)assert.deepEqual(pin.slice(4),porch.slice(0,2));
   pin.splice(2,4,Math.round(site.h),site.name,porch[0],porch[1]);
   updates.set('chunks/manifest.json',Buffer.from(JSON.stringify(manifest)));
@@ -78,7 +88,12 @@ function street(site,manifest,updates) {
   const blocks=decodeHLOD(Uint8Array.from(sky).buffer);
   const packed=()=>Buffer.from(encodeHLOD(blocks));
   assert.ok(packed().equals(sky));
-  const proxies=blocks.filter(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01);
+  // A retained skyline box can predate a sub-metre footprint correction.
+  // Match only the recorded box. A newer, centred box needs review too.
+  const [sx,sz]=site.skylineCenter??[cx,cz];
+  assert.ok(Math.hypot(sx-cx,sz-cz)<.51);
+  const proxies=blocks.filter(t=>Math.hypot(t.cx-sx,t.cz-sz)<.01);
+  if(site.skylineCenter)assert.ok(!blocks.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
   // A low original parcel may have no skyline proxy. Its new tower
   // has a registered far shape, so never assign a neighbouring proxy.
   assert.equal(proxies.length,site.noHlod?0:1);

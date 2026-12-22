@@ -76,6 +76,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
+  } else if (f === 'public/app-ext/fleet-aircraft.js') {
+    // The baked aircraft shapes are read by a public sibling.
+    assert.deepEqual(imps, ['./craft-pack.js']);
+    assert.equal(typeof (await import('../public/app-ext/craft-pack.js')).loadCraft, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.
@@ -163,7 +167,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/north-masik-cable.js') {
     // The lift and ski runs share a clock. Only this local module may
     // supply the skiers and the markers along the pistes.
-    assert.deepEqual(imps, ['./north-masik-course.js']);
+    assert.deepEqual(imps, ['./north-masik-course.js', '../props-ext/rail-kit.js']);
     const trails = await import('../public/app-ext/north-masik-course.js');
     assert.equal(typeof trails.createTrails, 'function');
     const cable = await import('../public/app-ext/north-masik-cable.js');
