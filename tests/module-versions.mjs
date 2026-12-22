@@ -8,7 +8,7 @@ import { publicScriptsIn } from './helpers/public-scripts.mjs';
 import { publicVersions, versionHtml } from '../scripts/vite-public-modules.mjs';
 
 const html = fs.readFileSync('dist/index.html', 'utf8');
-const map = JSON.parse(/<script type="importmap" data-build="[\w-]{6}">(.*?)<\/script>/.exec(html)[1]).imports;
+const map = JSON.parse(/<script type="importmap" data-build="[\w-]{6,12}">(.*?)<\/script>/.exec(html)[1]).imports;
 assert.ok(html.indexOf('importmap') < html.search(/rel="modulepreload"|type="module"|import\(/), 'the map comes before any module');
 
 // Every module outside the bundle has a content key.
@@ -82,7 +82,7 @@ try {
 
 // The reload: only for a newer build, once per build, and never for a bug in the same build.
 const guard = html.split('<script>').map(s => s.split('</script>')[0]).find(s => s.includes('koop.skew'));
-const main = /<script[^>]*type="module"[^>]*src="([^"]+)"/.exec(html)[1], build = /data-build="([^"]+)"/.exec(html)[1];
+const main = /<script[^>]*type=\\?"module\\?"[^>]*src=\\?"([^"\\]+)/.exec(html)[1], build = /data-build="([^"]+)"/.exec(html)[1];
 async function visit(server, storage, act, started = true, ms = 900) {
   const on = {}; let reloads = 0;
   // `started` false: the page is loading for `ms`; true: the player is in the world.
