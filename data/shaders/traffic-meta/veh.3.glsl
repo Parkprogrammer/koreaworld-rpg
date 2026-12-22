@@ -222,7 +222,7 @@ if(a>.5){tb=t;kind=a;who=floor(h.z/.86)*3.+float(i);}
 }
 vec3 inside;float glow=1.;
 if(kind>.5){
-vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
+vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?cabWear(vec2(seed,who)):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
 float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
 vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7);
 inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.5:1.)+(kind>1.5?.3:.12)*sunC*clamp(sunO.y,0.,1.))*shape;\

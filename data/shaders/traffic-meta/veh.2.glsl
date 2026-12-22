@@ -49,6 +49,10 @@ float cols=smoothstep(.2,.4,abs(fract(s/3.2)-.5));
 vec3 c=mix(vec3(tone)*vec3(1.,.96,.9),vec3(.05,.07,.09),rows*cols*sharp*(.35+.5*cabH(vec2(side,b))));
 return vec4(c,m);
 }
+vec3 cabWear(vec2 v){
+float h=cabH(v),g=cabH(v+3.7);
+return h<.5?mix(vec3(.03,.032,.036),vec3(.07,.09,.15),g):h<.8?mix(vec3(.34,.27,.19),vec3(.62,.61,.58),g):.06+.36*pow(.5+.5*cos(6.283*(g+vec3(0.,.33,.67))),vec3(2.));
+}
 float cabBar(vec2 q,vec2 a,vec2 b,float r){vec2 d=b-a;return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.))-r;}
 float cabSide(vec2 q,float occ){
 float r=0.;
@@ -56,7 +60,7 @@ if(min(cabBar(q,vec2(-.02,-.1),vec2(-.12,.17),.06),cabBar(q,vec2(-.155,.27),vec2
 if(occ>.5){
 float c=cabBar(q,vec2(.08,-.1),vec2(-.01,.12),.115);
 if(c<0.)r=2.-.3*smoothstep(-.09,0.,c);
-if(cabBar(q,vec2(.02,.13),vec2(.02,.24),.05)<0.)r=2.75;
+else if(cabBar(q,vec2(.02,.13),vec2(.02,.24),.05)<0.)r=2.75;
 vec2 h=(q-vec2(.035,.335))/vec2(.095,.118);float g=dot(h,h);
 if(g<1.)r=(h.x>.05&&h.y<.35?3.:4.)+.25*h.y-.25*g;
 }
@@ -68,7 +72,7 @@ if(min(cabBar(q,vec2(0.,-.1),vec2(.05,.06),.17),cabBar(q,vec2(0.,.31),vec2(.06,.
 if(occ>.5){
 float c=cabBar(q,vec2(0.,-.02),vec2(.12,.06),.1);
 if(c<0.)r=2.-.3*smoothstep(-.08,0.,c);
-if(cabBar(q,vec2(0.,.1),vec2(0.,.24),.052)<0.)r=2.7;
+else if(cabBar(q,vec2(0.,.1),vec2(0.,.24),.052)<0.)r=2.7;
 vec2 h=(q-vec2(0.,.335))/vec2(.08,.118);float g=dot(h,h);
 if(g<1.){
 r=h.y<.42-.35*h.x*h.x?3.+.2*h.y-.25*g:4.+.2*h.y-.2*g;

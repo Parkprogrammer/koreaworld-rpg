@@ -23,10 +23,10 @@ export function cabinBox(g, name = '') {
 }
 
 // Roof line beside a vehicle, as the tangent of its elevation seen from the car: for the left and the right side, the first building
-// met on a line straight out from the car (9, 15, 23, 33 m away) at five points along it (16 m back to 16 m ahead, the middle weighted
+// met on a line straight out from the car (9 to 70 m away, so a car on a wide junction still has a skyline) at five points along it (16 m back to 16 m ahead, the middle weighted
 // most, so the value changes smoothly as buildings pass). Heights come from the collision footprints (roofAt), the same boxes the
 // player walks on, so an open square or a bridge reads 0 and mirrors only the sky.
-const AWAY = [9, 15, 23, 33], ALONG = [-16, -8, 0, 8, 16], WEIGHT = [1, 2, 3, 2, 1], CELL = 4, MAX_TAN = 4;
+const AWAY = [9, 15, 23, 33, 48, 70], ALONG = [-16, -8, 0, 8, 16], WEIGHT = [1, 2, 3, 2, 1], CELL = 4, MAX_TAN = 4;
 export function streetSides(coll, version = () => 0) {
   const roofs = new Map(), sides = new Map();
   let seen = NaN, budget = 0, frame = -1;
@@ -45,7 +45,7 @@ export function streetSides(coll, version = () => 0) {
     let sum = 0;
     for (let a = 0; a < 5; a++) {
       const ox = x + fx * ALONG[a], oz = z + fz * ALONG[a];
-      for (let d = 0; d < 4; d++) {
+      for (let d = 0; d < AWAY.length; d++) {
         const h = roof(ox + lx * AWAY[d], oz + lz * AWAY[d]);
         if (h !== h) return NaN;
         if (h - y > 2.5) { sum += WEIGHT[a] * min(MAX_TAN, (h - y - 1) / AWAY[d]); break; }
