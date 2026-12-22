@@ -336,7 +336,9 @@ export function createFacadeRelief({ THREE }, scene) {
     c.data = new Float32Array(data); c.runs = runs; c.n = n; c.fresh = true; dirty = true;
   }
 
+  let atX = NaN, atZ = NaN;
   function publish(px, pz, mask) {
+    atX = px; atZ = pz;
     // nearest cells first, windows facing away left out. MARGIN covers the camera's own movement until the next pass.
     const list = [...cells.values()].filter(c => c.fresh && c.n >= 0).sort((a, b) => a.d - b.d), fill = [0, 0];
     for (const c of list) {
@@ -368,9 +370,11 @@ export function createFacadeRelief({ THREE }, scene) {
     const low = Q.get('relief') !== '1' && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low');
     if (low) {
       for (const c of cells.values()) drop(c, R.mask);
-      cells.clear(); tiles.clear(); job = null;
+      cells.clear(); plan = true;
+      if (job?.c) job = null;
       for (const s of sets || []) { s.g.instanceCount = 0; s.m.visible = false; }
-      for (const e of R.tiles.values()) e.walls = null;
+      // A device that never drew the parts has no use for the wall data. Others may get their quality back.
+      if (!sets) for (const e of R.tiles.values()) e.walls = null;
       return;
     }
     if (!sets) build(R.wall);
@@ -388,8 +392,6 @@ export function createFacadeRelief({ THREE }, scene) {
     }
     for (const [k, e] of R.tiles) {
       if (!e.walls) continue;
-      const far = Math.max(Math.abs(px - (e.tx + .5) * 500), Math.abs(pz - (e.tz + .5) * 500)) > 1300;
-      if (far) { e.walls = null; continue; }
       if (e.waiting && e.back || tiles.get(k)?.e === e) continue;
       tiles.set(k, { e, F: null, by: null });
     }
@@ -426,16 +428,29 @@ export function createFacadeRelief({ THREE }, scene) {
         if (cells.size === 0) break;
       }
     }
-    if (dirty) { publish(px, pz, R.mask); dirty = false; }
-    // Cut the walls only once the parts have been drawn, and never while a tile that crosses the cell is still coming in.
+    if (dirty) { publish(px, pz, R.mask); R.at.set(px, pz); dirty = false; }
+    // Cut the walls only once the parts have been drawn, and never where a loaded tile's walls were not read (still coming in,
+    // simplified for the distance, or loaded before this module). A cut without parts is a hole through the building.
+    const unread = [];
+    for (const [k, e] of R.tiles) {
+      const t = tiles.get(k), live = e.waiting && e.back ? e.back : e;
+      if (!t?.F || t.e !== live && t.e !== e) for (const b of e.facades || []) if (b && b[0] < px + KEEP && b[3] > px - KEEP && b[2] < pz + KEEP && b[5] > pz - KEEP) unread.push(b);
+    }
+   
     if (seen) for (const c of cells.values()) {
-      const ready = c.fresh && c.held && ![...tiles.values()].some(t => (t.e.waiting && !t.e.back || !t.F) && t.e.facades?.some(b => b && b[0] < (c.x + 1) * CELL && b[3] > c.x * CELL && b[2] < (c.z + 1) * CELL && b[5] > c.z * CELL));
-      if (ready !== c.on) { bit(R.mask, c.x, c.z, ready); c.on = ready; }
+      const ready = c.fresh && c.held && !unread.some(b => b[0] < (c.x + 1) * CELL && b[3] > c.x * CELL && b[2] < (c.z + 1) * CELL && b[5] > c.z * CELL);
+      if (ready) stats.on++; if (ready !== c.on) { bit(R.mask, c.x, c.z, ready); c.on = ready; }
     }
     stats.ms = Math.max(stats.ms * .98, performance.now() - t0);
   }
   stats.tick = tick; // for headless pictures, where frames are too slow to finish the work in small steps
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
+  // A teleport or a photo view moves the camera after this frame's tick. Catch up before the walls are drawn.
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (r, s, camera, ...rest) {
+    if (!dead && camera === G()?.camera && sets && Math.hypot(camera.position.x - atX, camera.position.z - atZ) > 9) tick(0);
+    return before?.call(this, r, s, camera, ...rest);
+  };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
   return {
     tick, stats,

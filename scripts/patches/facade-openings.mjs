@@ -14,15 +14,17 @@ function insert(pair, id, anchor, code) {
 }
 
 export function applyFacadeOpenings(wall) {
-// One bit per 32 m cell, repeating every 512 m. The distance test keeps the repeats out.
+// One bit per 32 m cell, repeating every 512 m. uReliefAt is the camera position the bits were
+// set for: a teleport must not reuse them 512 m away.
 // The define belongs to the material that draws the parts, which must not cut its own glass.
 insert(wall[0], 'relief cells', '#define S smoothstep', `
 #ifndef FACADE_RELIEF
 uniform highp uvec4 uRelief[2];
-bool reliefCell(vec2 p){
-  vec2 d=p-cameraPosition.xz;
-  if(dot(d,d)>48400.)return false;
-  ivec2 c=ivec2(floor(p/32.))&15;
+uniform highp vec2 uReliefAt;
+bool reliefCell(vec2 cell){
+  vec2 d=(cell+.5)*32.-uReliefAt;
+  if(dot(d,d)>28900.)return false;
+  ivec2 c=ivec2(cell)&15;
   int i=c.y*16+c.x;
   return ((uRelief[i>>7][(i>>5)&3]>>uint(i&31))&1u)!=0u;
 }
@@ -30,7 +32,7 @@ bool reliefCell(vec2 p){
 `);
 insert(wall[1], 'relief openings', 'float span=lintel-sill;', `
 #ifndef FACADE_RELIEF
-if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(vR01W.xz)){discard;return;}
+if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(floor(vR01W.xz*.03125))){discard;return;}
 #endif
 `);
 // Brick windows had a black metal strip over them. Red brick houses here have a pale stone or concrete head.

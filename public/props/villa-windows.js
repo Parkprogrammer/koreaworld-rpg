@@ -27,9 +27,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
       if (Mabs(s) < 120 || Mabs(s) > 1200 || !hasTerrain(cx, cz)) continue;
       const gc = heightAt(cx, cz), hh = b.top - gc;
       if (!(hh >= 9 && hh < 20)) continue;
-      const facadeH = b.top - 0.9 - gc, rows = Mmax(1, Mround(facadeH / 3.1)), fh = facadeH / rows;
+      const facadeH = b.top - 0.9 - gc, rows = b.fl || Mmax(1, Mround(facadeH / 3.1)), fh = facadeH / rows;
       if (fh < 2.4 || rows < 3) continue;
-      const hr = (a, c) => rnd(Mround(cx * a), Mround(cz * c)), Q = 2.64 + 1.155 * hr(13, 13), st = hr(281, 283), col = RAIL_COL[Mround(hr(293, 307) * 3)];
+      const hr = (a, c) => rnd(Mround(cx * a), Mround(cz * c)), Q = 3.3 * (.8 + .35 * hr(13, 13)), st = hr(281, 283), col = RAIL_COL[Mround(hr(293, 307) * 3)];
       const style = st < 0.35 ? 1 : st < 0.55 ? 2 : st < 0.7 ? 3 : 0; // 1 난간, 2 방범창, 3 발코니 + 난간, 0 없음
       let li = 0, lL = 0;
       for (let i = 0; i < n; i++) { const L = edge(P, i, n)[4]; if (L > lL) { lL = L; li = i; } }
