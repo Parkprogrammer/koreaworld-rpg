@@ -29,6 +29,9 @@ for (const [x, z, nx, nz, d, word, width, y, h] of free) {
 for (let i = 1; i < free.length; i++) assert.notEqual(free[i][5], free[i - 1][5]);
 assert.ok(!signed.some(w => bayOf(w) === 2), 'a bay with a real sign gets no second name');
 assert.equal(signed.length, free.filter(w => bayOf(w) !== 2).length);
+// The main entrance of a tower is not a shop: no word within its porch, all others stay.
+const door = []; for (const _ of shopWords(wall, [], 22, 10, (...a) => door.push(a), [[free[1][0], 1, 2]]));
+assert.ok(!door.some(w => bayOf(w) === bayOf(free[1])) && door.length === free.length - 1);
 const far = []; for (const _ of shopWords(wall, [], 22, REACH + 60, (...a) => far.push(a))); assert.equal(far.length, 0);
 let lobbies = 0; for (let i = 0; i < 1000; i++) if (roomOf(i % 31, i) < 0) lobbies++;
 assert.ok(Math.abs(lobbies / 1000 - .28) < .04);
