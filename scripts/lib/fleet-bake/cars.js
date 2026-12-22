@@ -214,7 +214,7 @@ export class Car {
   // 문 둘레 두께, 문틈, 안쪽 판을 붙인 다음에 유리와 손잡이 자리를 밀어 넣는다(둘레 모서리가 겹치지 않게 이 순서를 지킨다).
   seal() {
     const { d, body, cabin } = this;
-    for (const k of d.two ? [0] : [0, 1]) { body.thicken(k, .05, 'card', 'black', .004); cabin?.thicken(k, .03, null, 'black', .003); }
+    for (const k of d.two ? [0] : [0, 1]) { body.thicken(k, .05, 'card', 'black', .004); cabin?.thicken(k, .03, null, 'black', d.flush ? 0 : .003); }
     if (d.cups !== false) this.handleCups();
     cabin?.sink(t => t[4] === 'pane', .005, 'gasket');
     cabin?.sink(t => t[4] === 'screen', .004, 'gasket');
@@ -521,7 +521,7 @@ export function wheel(p, s, x, z, R, w, st) {
 
 export function build(id, root, spec, finish, tools) {
   const { seatList } = tools;
-  const key = finish === 'hatch' ? 'hatch' : finish === 'van' ? 'van' : finish === 'amb' ? 'amb' : id, d = designs(key, spec);
+  const key = finish === 'hatch' ? 'hatch' : finish === 'van' ? 'van' : finish === 'amb' ? 'amb' : finish === 'school' ? 'school' : id, d = designs(key, spec);
   const car = new Car(key, spec, d, typeof finish === 'number' ? finish : d.paint);
   car.slots = d.slots?.(tools) ?? seatList(id, spec, spec.height, spec.width / 2, spec.length / 2);
   car.hide(); car.arches(); car.doors(); if (car.cabin) car.windows();

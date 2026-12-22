@@ -227,6 +227,14 @@ float busRay(vec3 o,vec3 d,float slot,float crew,float r,out vec3 m,out vec3 c,o
   if(t<t0&&t!=t0&&g!=.35)g=0.;
   return t;
 }
+// Route sign behind the top of a coach windscreen: 40 x 9 light points reading "우등고속" (premium express, a service class, no operator)
+const int cabLed[18]=int[18](254460,520224,266496,4176,266748,4492,253952,4128,1022,37886,1046528,32768,33016,33276,33028,1046532,33016,4);
+float cabInk(vec2 uv){
+  vec2 q=uv*vec2(40.,9.);ivec2 c=ivec2(q);
+  if(min(uv.x,uv.y)<0.||max(uv.x,uv.y)>=1.)return 0.;
+  float b=float((cabLed[c.y*2+c.x/20]>>(19-c.x%20))&1);
+  return b*(1.-smoothstep(.34,.55,length(fract(q)-.5))*(1.-smoothstep(4.,12.,length(vViewPosition))));
+}
 #endif`),
   // 3 fragment main, after the lamp and livery code and before the lighting
   glsl(`
@@ -365,7 +373,9 @@ if(pane>0.){
         if(t>0.&&t<tb){
           vec3 h=o+t*d;float a=0.;
           if(h.y>yb&&h.y<yr&&abs(h.z)<4.9){
-            if(i<2)a=cabSide(vec2((fract(h.z/.86)-.25)*.86,h.y-yb-.28),pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
+            vec2 s=vec2((fract(h.z/.86)-.25)*.86,h.y-yb-.28);
+            if(i<2&&uCab[3]>2.5&&min(cabBar(s,vec2(-.06,-.1),vec2(-.17,.22),.095),cabBar(s,vec2(-.18,.28),vec2(-.20,.36),.07))<0.)a=1.;
+            if(i<2&&a<.5)a=cabSide(s,pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
             else if(pane>1.5&&pkd*cabH(vec2(floor(h.z/1.27),slot+5.))>.8){
               vec2 q=vec2((fract(h.z/1.27)-.5)*1.27,h.y-2.36);
               a=dot(q,q)<.011?4.:abs(q.x)<.16&&q.y<-.08?2.:0.;
@@ -375,12 +385,49 @@ if(pane>0.){
         }
       }
     }
-    vec3 inside;float glow=1.;
-    if(kind>.5){
+    vec3 inside;float glow=1.,led=0.;
+    bool coach=uCab[3]>2.5;float far=1.;
+    if(coach&&lod>0.){
+      if(No.z>.45){
+        // through the windscreen: the driver on the left, then rows of high-backed seats
+        for(int i=0;i<3;i++){
+          float t=((i==0?4.8:4.4-.86*float(i))-o.z)/d.z;
+          if(t>0.&&t<tb){
+            vec3 h=o+t*d;
+            float a=h.y<yr&&abs(h.x)<hw?cabFront(vec2(i==0?h.x-.7:abs(abs(h.x)-.78)-.24,h.y-(i==0?1.78:1.86)),i==0?pkd:0.):0.;
+            if(a>.5){tb=t;kind=a;who=float(i);far=i==0?a<1.5?.12:.75:.3;}
+          }
+        }
+        // the printed border, the dark sun shade across the top with the route sign in it, and the top of the dashboard
+        if(o.y>2.74||o.y<1.36||abs(o.x)>1.14){kind=9.;led=cabInk(vec2(o.x/.84+.5,(2.965-o.y)/.17));}
+        else if(o.y+d.y/max(-d.z,.05)*.35<1.5)kind=8.;
+      }else if(abs(No.x)>.6&&o.z<4.42){
+        // the side glass is one band: pillars and border are printed on it, curtains hang gathered beside each pillar
+        float w=(o.z+5.3)/1.3886,e=.5-abs(fract(w)-.5);
+        if(e<.034||o.y<1.8||o.y>2.94)kind=9.;
+        else{
+          float z=o.z+d.z/max(abs(d.x),.2)*.08,c=floor(w),f=(z+5.3)/1.3886-c;
+          float q=cabH(vec2(c+slot*3.,o.x>0.?5.:9.)),g=.1+.62*q*q*q;
+          if(f<g||1.-f<.09+.1*fract(q*9.)){kind=5.+.45*sin(z*62.+3.*sin(z*17.));who=o.y;}
+        }
+      }
+    }
+    if(kind>8.5){inside=vec3(.002);glow=0.;}
+    else if(kind>4.4&&kind<5.6){
+      vec3 a=seed<.4?vec3(.36,.31,.24):seed<.75?vec3(.16,.2,.27):vec3(.27,.1,.1);
+      inside=a*(.75+.55*(kind-5.))*(mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.5)*2.+.6*sunC*max(dot(No,sunO),0.)+pkd*n*vec3(.1,.08,.05));glow=.3;
+    }else if(kind>7.5){inside=vec3(.02)*amb;glow=.2;}
+    else if(kind>.5){
       vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
       // daylight falls in through the windscreen and the side windows: faces and shoulders catch it, the seats behind stay dim
       float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
       vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7); // the cloth and trim around them take the blue out of the sky light
+      if(coach){
+        // seat cloth in one colour for the whole coach, with a pale cover over each head rest; dim aisle lamps at night
+        float y=o.y+tb*d.y;
+        if(kind<1.5)a=mix(seed<.5?vec3(.16,.19,.32):vec3(.34,.13,.12),vec3(.4,.39,.36),smoothstep(2.02,2.06,y));
+        lit=(lit*1.7+pkd*n*vec3(.13,.1,.06))*far;
+      }
       inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.5:1.)+(kind>1.5?.3:.12)*sunC*clamp(sunO.y,0.,1.))*shape;glow=.3;
     }else{
       float tx=abs(d.x)>1e-4?((d.x>0.?hw:-hw)-o.x)/d.x:1e3,ty=abs(d.y)>1e-4?((d.y>0.?yr+.04:yb-.04)-o.y)/d.y:1e3,tz=abs(d.z)>1e-4?((d.z>0.?zf:zr)-o.z)/d.z:1e3;
@@ -400,7 +447,8 @@ if(pane>0.){
     inside=mix(amb*.03,inside,lod);
     diffuseColor.rgb*=.2;
     if(pane>1.5){roughnessFactor=.14;metalnessFactor=0.;totalEmissiveRadiance*=mix(1.,glow,lod);}
-    totalEmissiveRadiance+=inside*vec3(.86,.95,1.)*(pane>1.5?.6:No.z>.35?.62:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
+    totalEmissiveRadiance+=inside*vec3(.86,.95,1.)*(pane>1.5?.6:No.z>.35?.62:coach?.5:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
+    totalEmissiveRadiance+=vec3(1.,.42,.06)*led*(.9+1.4*n);
   }
   totalEmissiveRadiance+=mirror;
 }

@@ -218,6 +218,13 @@ busEll(o,d,vec3(.6+x*.195,1.34,4.74),vec3(.036,.042,.05),vec3(.52,.33,.24),t,m,c
 if(t<t0&&t!=t0&&g!=.35)g=0.;
 return t;
 }
+const int cabLed[18]=int[18](254460,520224,266496,4176,266748,4492,253952,4128,1022,37886,1046528,32768,33016,33276,33028,1046532,33016,4);
+float cabInk(vec2 uv){
+vec2 q=uv*vec2(40.,9.);ivec2 c=ivec2(q);
+if(min(uv.x,uv.y)<0.||max(uv.x,uv.y)>=1.)return 0.;
+float b=float((cabLed[c.y*2+c.x/20]>>(19-c.x%20))&1);
+return b*(1.-smoothstep(.34,.55,length(fract(q)-.5))*(1.-smoothstep(4.,12.,length(vViewPosition))));
+}
 #endif
 /* cabin and street end */
 /* street lamp reflection */
