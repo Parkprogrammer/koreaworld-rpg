@@ -10,6 +10,7 @@ import { paceBuilds } from './build-pace.js';
 import { keepEnvironment } from './environment.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
+import { displayColour } from './light/display.js';
 import { createPicture } from './pipeline.js';
 import { useCityLights } from './light/city-lights.js';
 import { softCoverage } from './light/coverage.js';
@@ -37,6 +38,7 @@ export class GameRenderer extends WebGPURenderer {
       const node = convert(material);
       if (node && node !== material) {
         portPatch(node, material, this);
+        if (this.main && material.toneMapped === false) node.outputNode = displayColour(node.outputNode, material);
         if (this.main && material.alphaToCoverage) softCoverage(node);
       }
       return node;
