@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { setFleetSpecs, FLEET_ORDER } from '../src/fleet/specs.js';
 import { setFleetDetails } from './lib/fleet-bake/details.js';
+import { farGeometry } from './lib/fleet-bake/lighten.js';
 
 const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const fleetDetails = JSON.parse(fs.readFileSync('scripts/lib/fleet-bake/fleet-details.json', 'utf8'));
@@ -230,6 +231,14 @@ const trafficSpecs = [
 for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');
   trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
+}
+// 멀리 있는 차가 쓰는 가벼운 형상: 같은 모델에서 1픽셀이 안 되는 굴곡만 합친다. 이름은 원래 키 + "~far"(src/traffic/index.js).
+for (const [id, finish] of trafficSpecs) {
+  const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
+  if (key + '~far' in trafficModels || n(near) < 4000) continue; // 이미 가벼운 차는 한 형상만 쓴다
+  const far = farGeometry(near);
+  trafficModels[key + '~far'] = trafficPacker.addGeo(far);
+  console.log(`  ${key}: ${n(near)} -> ${n(far)} triangles when far`);
 }
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';

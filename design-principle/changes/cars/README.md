@@ -22,3 +22,7 @@ Before is `main` 1cee771a, drawn with the same camera and light. Orange marks ch
 | 순찰차<br>Patrol car | <img src="patrol-car-before.jpg" width="280" alt="Patrol car before"> | <img src="patrol-car-after.jpg" width="280" alt="Patrol car after"> | <img src="patrol-car-diff.jpg" width="280" alt="Patrol car diff"> |
 | 119 구급차<br>119 ambulance | <img src="ambulance-119-before.jpg" width="280" alt="119 ambulance before"> | <img src="ambulance-119-after.jpg" width="280" alt="119 ambulance after"> | <img src="ambulance-119-diff.jpg" width="280" alt="119 ambulance diff"> |
 | 거리 구급차<br>Street ambulance | <img src="street-ambulance-before.jpg" width="280" alt="Street ambulance before"> | <img src="street-ambulance-after.jpg" width="280" alt="Street ambulance after"> | <img src="street-ambulance-diff.jpg" width="280" alt="Street ambulance diff"> |
+
+먼 거리 전환 / Switch distance: 62 m에서 같은 순간을 가까운 모델(왼쪽)과 먼 거리용 모델(오른쪽)로 그려 3배로 키웠다. 게임 화면이다. / The same moment in the game at 62 m with the near model (left) and the far model (right), enlarged 3 times.
+
+<img src="switch-distance.jpg" width="620" alt="Near and far models at 62 m">

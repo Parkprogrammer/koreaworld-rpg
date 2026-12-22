@@ -25,7 +25,12 @@ for (const id of ['sedan_c', 'sedan_l', 'sedan_mid', 'suv_c', 'suv_mid', 'kcar_b
   let tris = 0;
   root.traverseVisible(o => { if (o.isMesh && o.geometry.attributes.color) tris += o.geometry.index.count / 3; });
   assert.equal(parked.index.count / 3, tris, id + ' street and drivable triangles');
-  assert.ok(parked.attributes.position.count < 65536 && tris < 60000, id + ' traffic triangles');
+  // Beyond 60 m the same car without sub-pixel detail: same outline, a quarter of the triangles or fewer.
+  const far = parkedGeometry(id, 0xf2f4f7 + '~far');
+  for (const g of [parked, far]) g.computeBoundingBox();
+  for (const k of ['min', 'max']) for (const a of ['x', 'y', 'z']) assert.ok(Math.abs(parked.boundingBox[k][a] - far.boundingBox[k][a]) < .07, `${id} far outline ${k}.${a}`);
+  assert.ok(far.index.count * 4 < parked.index.count, id + ' far triangles');
+  assert.ok(parked.attributes.position.count < 65536 && tris < 32000, id + ' traffic triangles');
 }
 // Near street cars use the same traffic-pack geometry (seoul-traffic.glb removed 2026-12-19), checked above.
 console.log('Passenger trim OK');

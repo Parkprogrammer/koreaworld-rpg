@@ -2,18 +2,20 @@
 // 차체는 skin.js의 둥근 상자를 휘어 만든 연속 곡면이고, 문과 창, 등, 그릴은 그 곡면을 잘라 만든다.
 // 색은 셰이더의 판별 값이다(src/fleet/exterior.js, traffic-meta.json veh): 유리, 전조등, 미등, 경광등 색을 바꾸면 밤에 켜지지 않는다.
 import * as THREE from 'three';
-import { Skin, Part, clamp, mix, smooth, curve, round, band, fillet, steps } from './skin.js';
+import { Skin, Part, clamp, mix, smooth, curve, line, round, band, fillet, steps } from './skin.js';
 import { designs } from './car-designs.js';
 import { markings } from './police-model.js';
 
 export const C = {
   black: 0x1a1d20, rubber: 0x17191b, gap: 0x0d0f11, housing: 0x14171a, gloss: 0x1a2025, dark: 0x272b2f, grey: 0x565c61, satin: 0x868e94,
   chrome: 0xb4bcc1, alloy: 0xaeb5ba, ice: 0xdcf1ff, tail: 0xc8202c, tailDim: 0x96182a, amber: 0xf59a1c, glass: 0x3c5767, liner: 0x101214,
-  seat: 0x2c2f33, seat2: 0x3d4146, card: 0x33363a, disc: 0x7b8287, caliper: 0x4b5054, tyre: 0x1c1e20, wall: 0x232528,
+  seat: 0x2c2f33, seat2: 0x3d4146, card: 0x33363a, disc: 0x7b8287, caliper: 0x4b5054, tyre: 0x1c1e20, wall: 0x232528, groove: 0x0e1014, // 타이어 색 셋은 다른 부품에 쓰지 않는다: 교통 셰이더가 이 색으로 바퀴 높이를 잰다
 };
 // 순찰차와 오픈톱의 앞유리(굽기에서 색으로 재질 번호를 정한다: bake-fleet-models.mjs matIdOf)
 const screen = o => new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o });
 const SCREEN = { police: screen({ color: 0x51768b, roughness: .21, metalness: .09, opacity: .73 }), open: screen({ color: 0x96bcc7, metalness: .1, roughness: .12, opacity: .30 }) };
+// 삼각형을 합칠 때 겉면이 움직여도 되는 거리(m): 외판, 그 밖의 작은 부품
+const SKIN = .0015, FINE = .0008;
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 const mirror = p => [-p[0], p[1], p[2]];
 
@@ -25,42 +27,55 @@ function corner(a, b, c, W, H, zR, zF, r, rb = 0) {
   return [Math.min(1, a) * (W - r.x) + t[0] / l * r.x, Math.min(1, b) * (H - r.y) + t[1] / l * r.y, zc + s * t[2] / l * rz];
 }
 
+// 차체: 어깨선, 문 아래 선, 보닛 능선에서 철판이 꺾인다. 세 선은 격자 눈금에 맞춰 놓아 법선을 양쪽으로 나눈다.
+const SHOULDER = .62, LOWER = .25, RIDGE = 2 / 3;
 function bodySkin(d) {
-  const top = curve(d.top), sill = d.sill, crease = curve(d.crease), plan = curve(d.plan || 1), R = d.R, gap = R + d.archGap;
-  const rx = curve(d.rx), ry = curve(d.ry), nose = curve(d.nose), tail = curve(d.tail), F = d.flare ?? .02, W = d.W - F;
-  const crown = curve(d.crown ?? .03), hollow = d.hollow ?? .012;
-  const pick = .62; // 세로 눈금에서 어깨선 아래가 차지하는 몫
+  const C = d.flat ? line : curve, top = C(d.top), sill = d.sill, cowl = d.cab ? d.cab.base[1] : 0, crease = C(d.crease), plan = C(d.plan || 1), R = d.R, gap = R + d.archGap;
+  const rx = C(d.rx), ry = C(d.ry), nose = C(d.nose), tail = C(d.tail), F = d.flare ?? .02, W = d.W - F, bow = d.flat ? 1.2 : 2.6;
+  const crown = C(d.crown ?? .03), hollow = d.hollow ?? .012, low = C(d.hollowY), ridge = C(d.ridge ?? .66), under = d.under ?? .008;
   const point = (a, b, c) => {
     const zc = c >= 0 ? Math.min(1, c) * (d.L - d.cF[1]) : Math.max(-1, c) * (d.L - d.cR[1]);
-    const T0 = top(zc), yc0 = Math.min(crease(zc), T0 - .05), r = { x: rx(zc), y: ry(zc) / ((T0 - yc0) / (1 - pick)), zF: d.cF[1], zR: d.cR[1] };
+    const T0 = top(zc), yc0 = Math.min(crease(zc), T0 - .05), r = { x: rx(zc), y: ry(zc) / ((T0 - yc0) / (1 - SHOULDER)), zF: d.cF[1], zR: d.cR[1] };
+    const h = ridge(zc) * W / (W - r.x), A = a <= RIDGE ? a / RIDGE * h : a < 1 ? mix(h, 1, (a - RIDGE) / (1 - RIDGE)) : a;
     // 앞뒤 끝에서는 모서리 반지름이 옆 둥글기와 같아야 매끈하게 돈다.
-    let [x, Y, z] = corner(a, b, c, W, 1, -d.L, d.L, r);
-    const X = x / W, T = top(z), yc = Math.min(crease(z), T - .05);
-    let y = Y < pick ? mix(sill, yc, Y / pick) : mix(yc, T, (Y - pick) / (1 - pick));
-    y -= crown(z) * X * X * smooth(pick, 1, Y);
-    if (d.ridge && Y > pick) for (const [x0, x1, h, w] of d.ridge) { const q = clamp((z - d.L * .42) / (d.L * .5)); y += h * smooth(0, .12, q) * (1 - smooth(.72, 1, q)) * Math.exp(-(((X - mix(x0, x1, q)) / w) ** 2)); }
-    // 옆면: 어깨선 위아래로 들어가는 기울기, 문 아래의 오목한 면, 바퀴 둘레의 부풀림
+    let [x, Y, z] = corner(A, b, c, W, 1, -d.L, d.L, r);
+    const X = x / W, T = top(z), yc = Math.min(crease(z), T - .05), yl = clamp(low(z), sill + .06, yc - .14);
+    let y = Y < LOWER ? mix(sill, yl, Y / LOWER) : Y < SHOULDER ? mix(yl, yc, (Y - LOWER) / (SHOULDER - LOWER)) : mix(yc, T, (Y - SHOULDER) / (1 - SHOULDER));
+    const up = smooth(SHOULDER, 1, Y);
+    y -= crown(z) * X * X * up;
+    // 보닛 능선 바깥은 한 단 낮게 꺾여 펜더로 이어진다.
+    if (d.fall) { const q = ridge(zc); y -= d.fall * Math.max(0, X - q) / (1 - q) * up * smooth(cowl - .3, cowl + .1, z); }
+    // 옆면: 어깨선 바로 아래의 파임, 안으로 들어가는 기울기, 문 아래의 꺾인 면, 바퀴 둘레의 부풀림
     const t = y < yc ? (yc - y) / (yc - sill) : (y - yc) / Math.max(.05, T - yc);
-    let inset = y < yc ? d.tuck * (.38 * t + .62 * t ** 2.4) : d.lean * (.7 * t + .3 * t * t);
-    const between = smooth(d.axR + gap + .02, d.axR + gap + .35, z) * (1 - smooth(d.axF - gap - .35, d.axF - gap - .02, z));
-    inset += hollow * between * Math.exp(-(((y - d.hollowY) / .085) ** 2));
+    let inset = y < yc ? d.tuck * (.38 * t + .62 * t ** 2.4) + under * (1 - Math.exp(-(yc - y) / .025)) : d.lean * (d.flat ? t : .7 * t + .3 * t * t);
+    const between = smooth(d.axR + gap - .02, d.axR + gap + .30, z) * (1 - smooth(d.axF - gap - .30, d.axF - gap + .02, z));
+    if (y < yc) inset += hollow * between * (y < yl ? (y - sill) / (yl - sill) : ((yc - y) / (yc - yl)) ** 1.25);
     let px = x * plan(z) * (1 - inset / W);
-    for (const az of [d.axR, d.axF]) {
+    for (const az of d.flat ? [] : [d.axR, d.axF]) {
       const q = Math.hypot(z - az, y - R) - gap;
       if (q < .2) px += F * (1 - clamp(q / (d.flareW || .16))) ** 1.5 * Math.abs(X) ** 8 * (y > sill ? 1 : 0);
     }
     const f = clamp((z - (d.L - d.lean1)) / d.lean1), k = clamp((-z - (d.L - d.lean1)) / d.lean1);
-    if (f > 0) z -= f * f * (nose(y) + d.bowF * Math.abs(X) ** 2.6);
-    if (k > 0) z += k * k * (tail(y) + d.bowR * Math.abs(X) ** 2.6);
+    if (f > 0) z -= f * f * (nose(y) + d.bowF * Math.abs(X) ** bow);
+    if (k > 0) z += k * k * (tail(y) + d.bowR * Math.abs(X) ** bow);
     return { p: [px, y, z], q: [X, Y, z] };
   };
-  const f = fillet(d.seg ?? 4), n = Math.round(d.L / .085);
-  const core = steps(n).slice(1), rows = [0, .06, .15, .25, .36, .47, .56, .62, .68, .78, .89, 1];
-  const a = [...steps(6), ...f];
-  // 세로 눈금: 심(0 ~ 1)을 rows로, 위 모서리를 fillet으로
-  return { skin: Skin.box(point, { a, b: [...rows, ...f], front: f, rear: f.map(v => -v).reverse(), core: [...core.map(v => -v).reverse(), 0, ...core] }), top, crease };
+  const f = fillet(d.seg ?? 4), e = fillet(d.edge ?? 2), n = Math.round(d.L / .11);
+  const core = steps(n).slice(1), rows = [0, .12, LOWER, .37, .49, .57, SHOULDER, .70, .80, .90, 1];
+  return { skin: Skin.box(point, { a: [0, RIDGE / 3, RIDGE * 2 / 3, RIDGE, (1 + RIDGE) / 2, 1, ...e], b: [...rows, ...e], front: f, rear: f.map(v => -v).reverse(), core: [...core.map(v => -v).reverse(), 0, ...core],
+    folds: [[1, SHOULDER, ['side', 'front', 'rear']], [1, LOWER, ['side']], [0, RIDGE, ['top']]] }), top, crease };
 }
 
+// 평평한 판을 세운 쐐기꼴 온실: 앞유리, 유리 지붕, 옆판이 꼭대기 선(peak)에서 만난다.
+function wedgeSkin(d, bodyTop) {
+  const g = d.cab, roof = line(g.roofY), [z0, z1] = g.base, wB = line(g.wB), k = g.slope;
+  const point = (a, b, c) => {
+    const z = c < 0 ? mix(g.peak, z0, Math.min(1, -c)) : mix(g.peak, z1, Math.min(1, c)), v = Math.min(1, b), y0 = bodyTop(z) - g.sink, y = mix(y0, Math.max(roof(z), y0 + .012), v);
+    const w = wB(z) - (y - y0) * k; return { p: [Math.min(1, a) * w, y, z], q: [2 * (z - z0) / (z1 - z0) - 1, v, a] };
+  };
+  const core = steps(5).slice(1);
+  return Skin.box(point, { a: [0, .5, 1, 2], b: [0, .5, 1, 2], front: [2], rear: [-2], core: [...core.map(v => -v).reverse(), 0, ...core] });
+}
 // 온실(유리와 지붕): 아래 테두리와 지붕 테두리를 잇는 둥근 상자
 function cabinSkin(d, bodyTop) {
   const g = d.cab, L0 = (g.base[1] - g.base[0]) / 2, roof = curve(g.roofY), wB = curve(g.wB), wR = curve(g.wR);
@@ -77,11 +92,11 @@ function cabinSkin(d, bodyTop) {
     const y0 = bodyTop(z) - g.sink, y = mix(y0, roof(z), v) - (g.crown ?? .035) * X * X * smooth(.6, 1, v);
     return { p: [X * w, y, z], q: [u, v, X] };
   };
-  const f = fillet(d.seg ?? 4), n = 10, core = steps(n).slice(1);
-  return Skin.box(point, { a: [...steps(5), ...f], b: [...steps(6), ...f], front: f, rear: f.map(v => -v).reverse(), core: [...core.map(v => -v).reverse(), 0, ...core] });
+  const f = fillet(d.seg ?? 4), e = fillet(3), n = 9, core = steps(n).slice(1);
+  return Skin.box(point, { a: [...steps(4), ...e], b: [...steps(5), ...e], front: f, rear: f.map(v => -v).reverse(), core: [...core.map(v => -v).reverse(), 0, ...core] });
 }
 
-const side = v => [v.p[2], v.p[1]], face = v => [v.p[0], v.p[1]], cabSide = v => [v.q[0], v.q[1]], cabFace = v => [v.q[2], v.q[1]], plan = v => [v.p[0], v.p[2]];
+const side = v => [v.p[2], v.p[1]], face = v => [v.p[0], v.p[1]], cabSide = v => [v.q[0], v.q[1]], cabPost = v => [v.p[2], v.q[1]], cabFace = v => [v.q[2], v.q[1]], plan = v => [v.p[0], v.p[2]];
 const isSide = (t, s) => t[5] === 'side' || (t[5] !== 'in' && Math.abs(s.v[t[0]].n[0]) > .35);
 
 export class Car {
@@ -89,7 +104,8 @@ export class Car {
     Object.assign(this, { id, spec, d, coat, parts: new Map(), late: [] });
     const { skin, top } = bodySkin(d);
     this.body = skin; this.top = top;
-    if (d.cab) this.cabin = cabinSkin(d, top);
+    this.sideUV = d.cab?.peak ? side : cabSide; // 쐐기꼴 온실의 창은 [앞뒤 m, 높이 m]로 적는다
+    if (d.cab) this.cabin = (d.cab.peak ? wedgeSkin : cabinSkin)(d, top);
   }
   part(name) { if (!this.parts.has(name)) this.parts.set(name, new Part()); return this.parts.get(name); }
   both(fn) { for (const s of [1, -1]) fn(s); }
@@ -145,30 +161,39 @@ export class Car {
       } else rear.push([at(a, low), low]);
       const poly = round([...rear, [at(b, low), low], [at(b, top), top]], [0, ...rear.slice(1).map((_, i, o) => (i === o.length - 1 ? .05 : .03)), .05, 0], 4);
       body.cut(side, poly, (t, s) => t[5] === 'side' && s.v[t[0]].p[0] > d.W * .55, t => { t[3] = k; });
-      if (cabin) {
+      if (cabin && k === 0) {
         // 창틀이 문에 붙는 차는 앞기둥을 따라 지붕 바로 아래까지가 문이다. 앞뒤 문은 가운데 기둥에서 갈린다.
-        const v1 = g.doorTop ?? .9, u0 = a === zb ? g.doorC[0] : this.uz(a), u1 = b === zf ? g.doorC[1] : this.uz(b);
-        cabin.cut(cabSide, [[u0, -.1], [u1, -.1], [u1, v1], [u0, v1]], t => t[5] === 'side', t => { t[3] = k; });
+        const v1 = g.doorTop ?? .9, [u0, u1] = g.doorC, y0 = g.peak ? 0 : -.1;
+        cabin.cut(this.sideUV, g.doorPoly ?? [[u0, y0], [u1, y0], [u1, v1], [u0, v1]], t => t[5] === 'side', t => { t[3] = 0; });
+        // 앞뒤 문이 갈리는 선은 가운데 기둥을 따라 거의 곧게 선다.
+        if (!d.two) cabin.cut(cabPost, [[-9, -1], this.post(-1), this.post(2), [-9, 2]], t => t[5] === 'side' && t[3] === 0, t => { t[3] = 1; });
       }
     });
   }
 
+  // 가운데 기둥: 높이 비율 v에서의 [앞뒤 m, v]
+  post(v, off = 0) {
+    const { d } = this, z = d.doors[1], y = this.top(z), low = d.sill + (d.doorLow ?? .075), lean = d.doorLean ?? .03;
+    return [z - lean * (y - low) - (lean + .03) * v * (d.H - y) + off, v];
+  }
   uz(z) { const [a, b] = this.d.cab.base; return 2 * (z - a) / (b - a) - 1; } // 창 아래 선의 앞뒤 위치를 온실 좌표로
   windows() {
     const { d, cabin } = this, g = d.cab, S = t => t[5] === 'side', w = g.win;
     // 창 전체 윤곽(검은 테)과 문마다의 유리. 좌표는 [앞뒤 -1 ~ 1, 높이 0 ~ 1]
     const outline = round(w.dlo, w.r ?? .05, 5);
-    cabin.cut(cabSide, outline, S, t => { t[4] = 'gloss'; });
-    const c = [0, 0]; outline.forEach(p => { c[0] += p[0] / outline.length; c[1] += p[1] / outline.length; });
-    if (w.bright) this.gapless(cabin, outline, w.bright);
+    cabin.cut(this.sideUV, outline, S, t => { t[4] = 'gloss'; });
+        if (w.bright) this.gapless(cabin, outline, w.bright);
     // 유리는 검은 테를 margin만큼 남기고, 기둥 자리(posts)에서 나눈다.
-    const [mu, mv] = w.margin ?? [.03, .035], q = w.dlo, inner = [[q[0][0] + mu * 1.6, q[0][1] + mv], [q[1][0] - mu * 1.6, q[1][1] + mv], [q[2][0] - mu * .8, q[2][1] - mv], [q[3][0] + mu * .8, q[3][1] - mv]];
-    const posts = [...(d.two ? [] : [[this.uz(d.doors[1]), w.post ?? .035]]), ...(w.posts ?? [])].sort((x, y) => x[0] - y[0]);
-    const clip = (poly, u, k) => poly.flatMap((p, i) => { const n = poly[(i + 1) % poly.length], x = (p[0] - u) * k, y = (n[0] - u) * k, o = x >= 0 ? [p] : []; if (x * y < 0) o.push([u, mix(p[1], n[1], x / (x - y))]); return o; });
-    let from = -9;
-    for (const [u, h] of [...posts, [9, 0]]) {
-      const pane = clip(clip(inner, from, 1), u - h, -1); from = u + h;
-      if (pane.length > 2) cabin.cut(cabSide, round(pane, w.pr ?? .035, 3), t => S(t) && t[4] === 'gloss', t => { t[4] = 'pane'; });
+    const [mu, mv] = w.margin ?? [.03, .035], q = w.dlo, inner = w.glass ?? [[q[0][0] + mu * 1.6, q[0][1] + mv], [q[1][0] - mu * 1.6, q[1][1] + mv], [q[2][0] - mu * .8, q[2][1] - mv], [q[3][0] + mu * .8, q[3][1] - mv]];
+    cabin.cut(this.sideUV, w.glass ? inner : round(inner, w.pr ?? .03, 3), t => S(t) && t[4] === 'gloss', t => { t[4] = 'pane'; });
+    const bar = (uv, poly) => cabin.cut(uv, poly, t => S(t) && t[4] === 'pane', t => { t[4] = 'gloss'; });
+    if (!d.two) { const h = w.post ?? .048; bar(cabPost, [this.post(-1, -h), this.post(-1, h), this.post(2, h), this.post(2, -h)]); }
+    for (const [u, h] of w.posts ?? []) bar(cabSide, [[u - h, -1], [u + h, -1], [u + h, 2], [u - h, 2]]);
+    if (g.peak) { // 쐐기꼴: 윗면이 꼭대기 앞은 앞유리, 뒤는 유리 지붕이다
+      const [f0, f1, x] = g.wind, [r0, r1] = g.sun, T = t => t[5] === 'top' && t[4] === 'paint', at = v => [v.q[2], v.p[2]];
+      cabin.cut(at, [[-1, f0], [x, f0], [x, f1], [-1, f1]], T, t => { t[4] = 'screen'; });
+      cabin.cut(at, [[-1, r0], [x, r0], [x, r1], [-1, r1]], T, t => { t[4] = 'gloss'; });
+      return;
     }
     // 앞유리와 뒷유리: 앞뒤 면에서 [좌우 0 ~ 1, 높이]
     const front = (t, s) => t[5] === 'front' || (t[5] === 'side' && s.v[t[0]].q[0] > .7) || (t[5] === 'top' && s.v[t[0]].q[0] > .4);
@@ -250,7 +275,7 @@ export class Car {
   }
   plate(end, y, yellow) {
     // exterior.js가 번호를 그리는 판: 360 x 79 mm, 앞면 네 귀와 자리표시 7개의 색과 위치가 약속이다.
-    const p = this.part('body'), s = this.at(end)(0, y), s2 = this.at(end)(.17, y), z = Math.max(end * s.p[2], end * s2.p[2]) * end + end * .012;
+    const p = this.part('plates'), s = this.at(end)(0, y), s2 = this.at(end)(.17, y), z = Math.max(end * s.p[2], end * s2.p[2]) * end + end * .012;
     p.rbox(C.black, [0, y, z], [.392, .102, .018], .005);
     const f = z + end * .013, box = (x0, x1, y0, y1, zz, c) => { const q = [[x0, y0, zz], [x1, y0, zz], [x1, y1, zz], [x0, y1, zz]]; p.quad(c, ...q, q.map(() => [0, 0, end])); };
     box(-.18, .18, y - .0395, y + .0395, f, yellow ? 0xf3ce6b : 0xe0e4df);
@@ -293,7 +318,7 @@ export class Car {
     const { d } = this, [, , zf] = d.doors, y = opt.y ?? this.top(zf - .12) + .075, z = opt.z ?? zf - .17, w = opt.w ?? .2, h = opt.h ?? .135;
     const s0 = this.onSide(z, this.top(z) - .06), x0 = (s0?.p[0] ?? d.W * .93);
     this.both(s => {
-      const p = this.part('door-' + (s > 0 ? 0 : 1)), xc = x0 + (opt.gap ?? .055) + w / 2;
+      const p = this.part('door-' + (s > 0 ? 0 : 1)), xc = x0 + (opt.gap ?? .035) + w / 2;
       const shape = ([a, b, c], H) => { const o = a / H[0], f = c / H[2]; return [a, b * (1 - .16 * Math.max(0, o) - .22 * Math.max(0, f)), c * (1 - .15 * o * o) - .02 * Math.max(0, o)]; };
       p.rbox(opt.col ?? this.coat, [s * xc, y, z], [w, h, .13], .045, { seg: 2, warp: s > 0 ? shape : ([a, b, c], H) => { const q = shape([-a, b, c], H); return [-q[0], q[1], q[2]]; } });
       p.rbox(C.black, [s * xc, y - h * .42, z - .002], [w * .92, h * .2, .125], .02);
@@ -401,21 +426,25 @@ export class Car {
     const r = ring(0); for (let k = 1; k < 4; k++) this.part('body').tri(C.gloss, [r[0], r[k], r[k + 1]]);
   }
   emit() {
+    for (const [k, p] of this.parts) if (k !== 'wheels' && k !== 'plates') p.lighten(FINE);
     const { d, coat } = this, M = { paint: coat, gap: C.gap, clad: C.dark, gloss: C.gloss, gloss2: C.gloss, pane: C.glass, screen: C.glass, gasket: C.black, housing: C.housing, black: C.black, dark: C.dark, grey: C.grey, satin: C.satin, chrome: C.chrome, ice: C.ice, tail: C.tail, tailDim: C.tailDim, amber: C.amber, cup: coat, card: C.card, white: 0xf2f4f7, ...d.mats };
     this.M = M;
+    const start = new Map();
     for (const skin of [this.body, this.cabin]) if (skin) for (const t of skin.t) {
       const V = [skin.v[t[0]], skin.v[t[1]], skin.v[t[2]]], mat = t[4]; let col = M[mat] ?? mat;
       for (const s of [1, -1]) {
         if (d.roofCol && skin === this.cabin && t[5] === 'top' && mat === 'paint') { col = d.roofCol; }
         const name = mat === 'screen' ? 'windscreen' : skin === this.cabin && t[3] === 'body' && d.cabinPart?.(t, skin) ? 'soft-top' : t[3] === 'body' ? 'body' : 'door-' + (t[3] * 2 + (s > 0 ? 0 : 1));
-        const P = V.map(v => s > 0 ? v.p : mirror(v.p)), N = d.flat && t[5] !== 'in' ? null : V.map(v => s > 0 ? v.n : mirror(v.n));
+        const P = V.map(v => s > 0 ? v.p : mirror(v.p)), N = d.flat && t[5] !== 'in' ? null : [0, 1, 2].map(i => skin.normal(t, i)).map(n => s > 0 ? n : mirror(n));
         if (s < 0) { P.reverse(); N?.reverse(); }
         // 도장 아래쪽의 옅은 그늘과 유리의 하늘빛 기울기
         const shade = P.map((q, i) => mat === 'paint' || mat === 'cup' ? (.84 + .16 * smooth(d.sill, d.sill + .34, q[1])) * (mat === 'cup' ? .9 : 1)
           : mat === 'pane' || mat === 'screen' ? .74 + .62 * smooth(this.top(q[2]) - .02, d.H + .02, q[1]) - .10 * Math.abs(q[0]) : 1);
-        this.part(name).tri(col, P, N || undefined, shade);
+        const part = this.part(name); if (!start.has(part)) start.set(part, part.m.length);
+        part.tri(col, P, N || undefined, shade);
       }
     }
+    for (const [part, from] of start) part.lighten(SKIN, from);
   }
   finish(root) {
     const surface = Car.surface, hinge = this.hinge || {};
@@ -423,8 +452,8 @@ export class Car {
     // 바퀴는 몸체 버퍼의 맨 뒤에 이어 붙인다(public/app-ext/fleet-wheels.js가 뒤에서부터 찾는다).
     const dz = this.d.shift; // 운전실만 차체로 만드는 차는 다 만든 뒤 제자리로 옮긴다
     if (dz) for (const part of this.parts.values()) for (let i = 2; i < part.p.length; i += 3) part.p[i] += dz;
-    const body = this.part('body'), w = this.parts.get('wheels'); this.parts.delete('wheels');
-    if (w) for (const k of ['p', 'n', 'c']) for (const v of w[k]) body[k].push(v);
+    const body = this.part('body');
+    for (const q of ['plates', 'wheels']) { const w = this.parts.get(q); this.parts.delete(q); if (w) for (const k of ['p', 'n', 'c', 'm', 's']) for (const v of w[k]) body[k].push(v); }
     for (const [name, part] of this.parts) {
       if (!part.size || name === 'body') continue;
       const m = /^door-(\d)$/.exec(name);
@@ -448,18 +477,18 @@ function seat(p, x, y, z, w, tone = [C.seat, C.seat2]) {
 
 // 바퀴 하나: 트레드 홈과 둥근 어깨가 있는 타이어, 림 통, 입체 살, 브레이크 원판
 export function wheel(p, s, x, z, R, w, st) {
-  const o = [s * x, R, z], X = v => s * (x + v), rr = st.rim * R, h = w / 2, col = st.col ?? C.alloy, n = st.n ?? 32;
+  const o = [s * x, R, z], X = v => s * (x + v), rr = st.rim * R, h = w / 2, col = st.col ?? C.alloy, n = st.n ?? 28;
   const ring = (dx, r, a) => [X(dx), R + r * Math.sin(a), z + r * Math.cos(a)];
   // 첫 사각형은 fleet-wheels.js가 축을 읽는 표식(안쪽 .96R, 바깥 23 mm 안 R). 트레드 아래에 가려 보이지 않는다.
   { const a = 2 * Math.PI / n, i = -h, m = h - .023, g = [ring(i, R * .96, 0), ring(i, R * .96, a), ring(m, R, a), ring(m, R, 0)], N = q => unit([0, q[1] - R, q[2] - z]); p.tri(C.tyre, [g[0], g[1], g[2]], [N(g[0]), N(g[1]), N(g[2])], 1, true); p.tri(C.tyre, [g[0], g[2], g[3]], [N(g[0]), N(g[2]), N(g[3])], 1, true); }
   const lathe = (c, prof, k = n, opt) => p.lathe(c, o, [s, 0, 0], prof, k, opt);
   const g = .006, t = C.tyre, q = C.wall;
-  lathe(t, [[-h + .004, rr * 1.0], [-h, R * .86, q], [-h + .006, R * .95, q], [-h + .023, R - .004, t], [-h * .3 - g, R, t], [-h * .3, R - .007, C.gap], [-h * .3 + g, R, t], [h * .3 - g, R, t], [h * .3, R - .007, C.gap], [h * .3 + g, R, t], [h - .023, R - .004, t], [h - .006, R * .95, q], [h, R * .86, q], [h - .003, rr * 1.06, q], [h - .012, rr, q]], n, { crease: .55 });
+  lathe(t, [[-h + .004, rr], [-h, R * .88, q], [-h + .023, R - .004, t], [-g, R, t], [0, R - .008, C.groove], [g, R, C.groove], [h - .023, R - .004, t], [h - .005, R * .94, q], [h, R * .86, q], [h - .012, rr, q]], n, { crease: .55 });
   // 림: 가장자리 턱, 안으로 들어간 통, 어두운 안쪽 막
   const lip = st.lip ?? col;
-  lathe(lip, [[h - .012, rr], [h - .008, rr * .985, lip], [h - .012, rr * .95, lip], [h - .03, rr * .935, st.barrel ?? C.grey], [-h * .3, rr * .88, st.barrel ?? C.dark]], n);
+  lathe(lip, [[h - .012, rr], [h - .010, rr * .955, lip], [h - .03, rr * .935, st.barrel ?? C.grey], [-h * .3, rr * .88, st.barrel ?? C.dark]], n);
   lathe(C.liner, [[-h * .3, rr * .88], [-h * .3, .02, C.liner]], n >> 1);
-  if (st.type !== 'disc') lathe(C.disc, [[-h * .02, rr * .3], [-h * .02 + .008, rr * .31, C.disc], [-h * .02 + .008, rr * .74, C.disc], [-h * .02, rr * .75, C.grey]], 28);
+  if (st.type !== 'disc') lathe(C.disc, [[-h * .02 + .008, rr * .3], [-h * .02 + .008, rr * .74, C.disc], [-h * .02, rr * .75, C.grey]], 20);
   const face = h - (st.dish ?? .02), arm = (a, r, half, dx) => [X(dx), R + r * Math.sin(a) + half * Math.cos(a), z + r * Math.cos(a) - half * Math.sin(a)];
   if (st.type === 'disc') { // 막힌 공력 덮개
     lathe(col, [[face - .004, rr * .95], [face + .006, rr * .9, col], [face + .01, rr * .55, st.col2 ?? col], [face + .012, rr * .2, col], [face + .012, .004, col]], n);
@@ -478,7 +507,7 @@ export function wheel(p, s, x, z, R, w, st) {
       if (st.type === 'twin') { spoke(a - st.gap, st.w[0], st.w[1]); spoke(a + st.gap, st.w[0], st.w[1]); } else spoke(a, st.w[0], st.w[1]);
     }
     lathe(col, [[face - .03, rr * .26], [face - .004, rr * .25, col], [face + .002, rr * .22, col], [face + .002, rr * .13, C.dark], [face + .006, rr * .12, C.dark], [face + .007, .003, C.dark]], 14);
-    for (let i = 0; i < 5; i++) { const a = i * 2 * Math.PI / 5; p.lathe(C.grey, ring(face + .001, rr * .18, a), [s, 0, 0], [[0, .009], [.004, .008, C.grey], [.004, .001, C.grey]], 6); }
+    for (let i = 0; i < 5; i++) { const a = i * 2 * Math.PI / 5; p.lathe(C.grey, ring(face + .001, rr * .18, a), [s, 0, 0], [[0, .009], [.005, .001, C.grey]], 5); }
   }
 }
 

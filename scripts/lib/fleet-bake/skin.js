@@ -1,6 +1,7 @@
 // 승용차 외판 도구. 차체를 촘촘한 격자 곡면으로 만들고, 문, 창, 등화, 흡기구 윤곽을 그 곡면에서 바로 잘라 낸다.
 // 자른 조각은 안으로 밀어 넣고 옆벽을 세우므로 유리, 등, 틈이 차체에서 떠 보이지 않는다. 단위 m, 바닥 y=0, 앞 +Z.
 import * as THREE from 'three';
+import { simplify } from './lighten.js';
 
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -29,6 +30,15 @@ export function curve(points) {
   };
 }
 
+// 꺾은선: 평평한 판으로 된 차에 쓴다.
+export function line(points) {
+  if (typeof points === 'number') return () => points;
+  return v => {
+    if (v <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i++) if (v <= points[i][0]) return mix(points[i - 1][1], points[i][1], (v - points[i - 1][0]) / (points[i][0] - points[i - 1][0]));
+    return points.at(-1)[1];
+  };
+}
 // 다각형 모서리를 둥글린다. r은 하나이거나 꼭짓점별 목록.
 export function round(poly, r, seg = 4) {
   const out = [], n = poly.length;
@@ -62,15 +72,17 @@ const inside = (poly, x, y) => {
   return c;
 };
 
-// 색인 삼각형 곡면. v: {p, n, q(곡면 매개변수)}, t: [a, b, c, part, mat]
+// 색인 삼각형 곡면. v: {p, n, q(곡면 매개변수), g(격자 눈금)}, t: [a, b, c, part, mat]
+// folds: 철판이 꺾이는 선 [눈금 축(0 좌우, 1 높이), 눈금 값, 면 이름들]. 선의 양쪽이 서로 다른 법선(v.up, v.dn)을 가져 모서리가 또렷하다.
 export class Skin {
   constructor() { this.v = []; this.t = []; }
   // point(a, b, c)는 둥근 상자의 매개변수를 실제 위치로 옮긴다. faces: 어느 면을 만들지와 격자 눈금
-  static box(point, { a, b, front, rear, core }) {
-    const s = new Skin(), seen = new Map();
+  static box(point, { a, b, front, rear, core, folds = [] }) {
+    const s = new Skin(); s.folds = folds;
+    const seen = new Map();
     const at = (i, j, k) => {
       const key = i + ',' + j + ',' + k; let id = seen.get(key);
-      if (id === undefined) { seen.set(key, id = s.v.length); const r = point(i, j, k); s.v.push({ p: r.p, q: r.q }); }
+      if (id === undefined) { seen.set(key, id = s.v.length); const r = point(i, j, k); s.v.push({ p: r.p, q: r.q, g: [i, j, k] }); }
       return id;
     };
     const c = [...rear, ...core, ...front];
@@ -90,17 +102,29 @@ export class Skin {
     s.normals();
     return s;
   }
-  normals() {
-    for (const v of this.v) v.n = [0, 0, 0];
-    for (const [a, b, c] of this.t) {
-      const A = this.v[a], B = this.v[b], C = this.v[c], n = cross(sub(B.p, A.p), sub(C.p, A.p));
-      for (const v of [A, B, C]) for (let k = 0; k < 3; k++) v.n[k] += n[k];
+  // 삼각형이 꺾임선에 닿으면 [축, 그 선의 위(1) 아래(-1)]
+  fold(t, i) {
+    const g = this.v[t[i]].g; if (!g) return 0;
+    for (const [k, at, tags] of this.folds) if (Math.abs(g[k] - at) < 1e-6 && tags.includes(t[5])) {
+      const m = (this.v[t[0]].g[k] + this.v[t[1]].g[k] + this.v[t[2]].g[k]) / 3;
+      return m > at ? 1 : -1;
     }
-    for (const v of this.v) { if (Math.abs(v.p[0]) < 1e-6) v.n[0] = 0; v.n = unit(v.n); }
+    return 0;
+  }
+  normal(t, i) { const v = this.v[t[i]], f = v.up && t[5] !== 'in' ? this.fold(t, i) : 0; return f > 0 ? v.up : f < 0 ? v.dn : v.n; }
+  normals() {
+    for (const v of this.v) { v.n = [0, 0, 0]; v.up = [0, 0, 0]; v.dn = [0, 0, 0]; }
+    for (const t of this.t) {
+      const T = [this.v[t[0]], this.v[t[1]], this.v[t[2]]], n = cross(sub(T[1].p, T[0].p), sub(T[2].p, T[0].p));
+      T.forEach((v, i) => { const f = this.fold(t, i); for (let k = 0; k < 3; k++) { v.n[k] += n[k]; if (f >= 0) v.up[k] += n[k]; if (f <= 0) v.dn[k] += n[k]; } });
+    }
+    for (const v of this.v) for (const k of ['n', 'up', 'dn']) { if (Math.abs(v.p[0]) < 1e-6) v[k][0] = 0; v[k] = unit(v[k]); }
   }
   split(a, b, t) {
     const A = this.v[a], B = this.v[b];
-    return this.v.push({ p: lerp3(A.p, B.p, t), n: unit(lerp3(A.n, B.n, t)), q: lerp3(A.q, B.q, t) }) - 1;
+    const v = { p: lerp3(A.p, B.p, t), n: unit(lerp3(A.n, B.n, t)), q: lerp3(A.q, B.q, t) };
+    if (A.g && B.g) Object.assign(v, { g: lerp3(A.g, B.g, t), up: unit(lerp3(A.up, B.up, t)), dn: unit(lerp3(A.dn, B.dn, t)) });
+    return this.v.push(v) - 1;
   }
   mid(t, uv) { const s = [0, 0]; for (let k = 0; k < 3; k++) { const q = uv(this.v[t[k]]); s[0] += q[0] / 3; s[1] += q[1] / 3; } return s; }
   // 다각형 윤곽을 따라 모서리를 나누고 안쪽 삼각형에 assign을 부른다. 이웃 삼각형도 같이 나눠 틈이 생기지 않는다.
@@ -171,19 +195,17 @@ export class Skin {
     const low = i => {
       if (!moved.has(i)) {
         const v = this.v[i], d = dir(v), k = typeof depth === 'function' ? depth(v) : depth;
-        moved.set(i, this.v.push({ p: [v.p[0] + d[0] * k, v.p[1] + d[1] * k, v.p[2] + d[2] * k], n: v.n, q: v.q }) - 1);
+        moved.set(i, this.v.push({ ...v, p: [v.p[0] + d[0] * k, v.p[1] + d[1] * k, v.p[2] + d[2] * k] }) - 1);
       }
       return moved.get(i);
     };
-    const walls = [];
-    for (const e of edges.values()) {
-      if (!e) continue;
-      const [a, b, part, tag] = e;
-      if (Math.abs(this.v[a].p[0]) < 1e-5 && Math.abs(this.v[b].p[0]) < 1e-5) continue; // 중심선은 반대쪽과 이어진다
-      const A = low(a), B = low(b), n = unit(cross(sub(this.v[b].p, this.v[a].p), sub(this.v[A].p, this.v[a].p)));
-      const w = [a, b, B, A].map(i => this.v.push({ ...this.v[i], n }) - 1);
+    // 중심선은 반대쪽과 이어진다
+    const walls = [], rim = [...edges.values()].filter(e => e && !(Math.abs(this.v[e[0]].p[0]) < 1e-5 && Math.abs(this.v[e[1]].p[0]) < 1e-5));
+    const N = flow(rim, v => v, rim.map(([a, b]) => unit(cross(sub(this.v[b].p, this.v[a].p), sub(this.v[low(a)].p, this.v[a].p)))));
+    rim.forEach(([a, b, part, tag], i) => {
+      const w = [[a, a], [b, b], [low(b), b], [low(a), a]].map(([q, v]) => this.v.push({ p: this.v[q].p, q: this.v[q].q, n: N(i, v) }) - 1);
       walls.push([w[0], w[1], w[2], part, wall, tag], [w[0], w[2], w[3], part, wall, tag]);
-    }
+    });
     for (const t of set) { t[0] = low(t[0]); t[1] = low(t[1]); t[2] = low(t[2]); }
     this.t.push(...walls);
   }
@@ -202,19 +224,20 @@ export class Skin {
     if (!rim.length) return;
     const mid = [0, 0, 0]; for (const [a] of rim) for (let k = 0; k < 3; k++) mid[k] += this.v[a].p[k] / rim.length;
     const m = put([mid[0] - depth, mid[1], mid[2]], [-1, 0, 0]);
-    for (const [a, b] of rim) {
-      const A = this.v[a], B = this.v[b], low = v => [v.p[0] - depth, v.p[1], v.p[2]], n = unit(cross(sub(B.p, A.p), [-1, 0, 0]));
-      const w = [put(A.p, n), put(B.p, n), put(low(B), n), put(low(A), n)];
+    const low = v => [v.p[0] - depth, v.p[1], v.p[2]], tangent = rim.map(([a, b]) => unit(sub(this.v[b].p, this.v[a].p)));
+    const N = flow(rim, v => v, tangent.map(t => unit(cross(t, [-1, 0, 0])))), T = flow(rim, v => v, tangent, -.2);
+    rim.forEach(([a, b], i) => {
+      const A = this.v[a], B = this.v[b], nA = N(i, a), nB = N(i, b);
+      const w = [put(A.p, nA), put(B.p, nB), put(low(B), nB), put(low(A), nA)];
       add.push([w[0], w[1], w[2], part, wall, 'in'], [w[0], w[2], w[3], part, wall, 'in']);
       // 문이 열렸을 때 보이는 차체 쪽 문턱
-      const j = [put(A.p, n), put(B.p, n), put(low(B), n), put(low(A), n)];
-      add.push([j[0], j[1], j[2], 'body', wall, 'in'], [j[0], j[2], j[3], 'body', wall, 'in']);
+      add.push([w[0], w[1], w[2], 'body', wall, 'in'], [w[0], w[2], w[3], 'body', wall, 'in']);
       if (lining) add.push([put(low(A), [-1, 0, 0]), put(low(B), [-1, 0, 0]), m, part, lining, 'in']);
       if (gap) {
-        const t = unit(sub(B.p, A.p)), o = v => unit(cross(v.n, t)), P = (v, k) => put([0, 1, 2].map(i => v.p[i] + o(v)[i] * k * gap + v.n[i] * .0012), v.n);
-        add.push([P(A, -1), P(B, -1), P(B, 1), part, 'gap', 'in'], [P(A, -1), P(B, 1), P(A, 1), part, 'gap', 'in']);
+        const P = (v, id, k) => { const o = unit(cross(v.n, T(i, id))); return put([0, 1, 2].map(j => v.p[j] + o[j] * k * gap + v.n[j] * .0028), v.n); };
+        add.push([P(A, a, -1), P(B, b, -1), P(B, b, 1), part, 'gap', 'in'], [P(A, a, -1), P(B, b, 1), P(A, a, 1), part, 'gap', 'in']);
       }
-    }
+    });
     this.t.push(...add);
   }
   // 축 방향으로 비춰 가장 바깥 면의 위치와 법선을 찾는다. axis: 0 옆(z, y), 1 위(x, z), 2 앞뒤(x, y)
@@ -254,21 +277,33 @@ function subdivide(t, e, n, out) {
   } else out.push([a, e[0], e[2], ...rest], [e[0], b, e[1], ...rest], [e[2], e[1], c, ...rest], [e[0], e[1], e[2], ...rest]);
 }
 
+// 이어진 옆벽 모서리들의 법선을 꼭짓점에서 잇는다(각진 곳은 그대로). 벽이 한 면으로 이어져야 굽기 단계가 잔 조각을 합칠 수 있다.
+function flow(edges, key, normals, crease = .8) {
+  const at = new Map();
+  edges.forEach((e, i) => { for (const v of [e[0], e[1]]) { const k = key(v); (at.get(k) || at.set(k, []).get(k)).push(i); } });
+  return (i, v) => {
+    const o = normals[i], s = [0, 0, 0];
+    for (const j of at.get(key(v))) { const n = normals[j]; if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] > crease) for (let k = 0; k < 3; k++) s[k] += n[k]; }
+    return unit(s);
+  };
+}
+
 const colors = new Map();
 const rgb = c => { if (!colors.has(c)) { const k = new THREE.Color(c); colors.set(c, [k.r, k.g, k.b]); } return colors.get(c); };
 // 부품 하나의 정점을 모은다. 삼각형마다 법선을 직접 갖는다.
 export class Part {
-  constructor() { this.p = []; this.n = []; this.c = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.s = []; }
   get size() { return this.p.length; }
   tri(col, pts, nrm, shade = 1, raw = false) {
     const [r, g, b] = rgb(col);
     const flat = nrm || (() => { const n = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); return [n, n, n]; })();
     if (Math.hypot(...cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))) < 1e-9) return;
     // 양면 재질은 뒷면의 법선을 뒤집는다. 감긴 방향을 법선에 맞춘다.
+    this.m.push(col);
     const w = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])), m = [0, 1, 2].map(k => flat[0][k] + flat[1][k] + flat[2][k]);
     for (const k of !raw && w[0] * m[0] + w[1] * m[1] + w[2] * m[2] < 0 ? [0, 2, 1] : [0, 1, 2]) {
       const s = Array.isArray(shade) ? shade[k] : shade;
-      this.p.push(...pts[k]); this.n.push(...flat[k]); this.c.push(r * s, g * s, b * s);
+      this.p.push(...pts[k]); this.n.push(...flat[k]); this.c.push(r * s, g * s, b * s); this.s.push(s);
     }
   }
   quad(col, a, b, c, d, n) { this.tri(col, [a, b, c], n && [n[0], n[1], n[2]]); this.tri(col, [a, c, d], n && [n[0], n[2], n[3]]); }
@@ -345,6 +380,12 @@ export class Part {
       this.quad(c, pt(profile[i - 1], t0), pt(profile[i - 1], t1), pt(profile[i], t1), pt(profile[i], t0),
         [nrm(i - 1, i, t0), nrm(i - 1, i, t1), nrm(i, i, t1), nrm(i, i, t0)]);
     }
+  }
+  // 눈에 띄지 않는 삼각형을 합친다. error: 표면이 움직여도 되는 거리(m). 재질(색)이 갈리는 선과 꺾인 모서리는 남는다.
+  // from ~ to 삼각형만 다룬다(문 삼각형의 순서와 번호판, 바퀴 약속을 지키려고 부르는 쪽이 고른다).
+  lighten(error, from = 0, to = this.m.length) {
+    const r = simplify({ p: this.p.slice(from * 9, to * 9), n: this.n.slice(from * 9, to * 9), c: this.c.slice(from * 9, to * 9), m: this.m.slice(from, to), s: this.s.slice(from * 3, to * 3) }, error);
+    for (const [k, w] of [['p', 9], ['n', 9], ['c', 9], ['m', 1], ['s', 3]]) this[k] = this[k].slice(0, from * w).concat(r[k], this[k].slice(to * w));
   }
   geometry(pivot = [0, 0, 0]) {
     const g = new THREE.BufferGeometry(), p = new Float32Array(this.p);
