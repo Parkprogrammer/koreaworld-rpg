@@ -2,7 +2,6 @@
 // replaces when the game is opened with ?people=1. While somebody's shape is still on its way the old figure stays visible.
 import { loadMotion } from '../avatar/motion-clips.js';
 import { citizenAvatar } from '../npc/citizen-avatar.js';
-import { longSleeve, masked, beanieOf, scarfOf } from '../npc/walk-style.js';
 import { plainView } from '../lib/plain-view.js';
 import { createPeople } from './people.js';
 import { createLevels } from './levels.js';
@@ -21,11 +20,12 @@ export function createNearAvatars({ scene, low, THREE, slots, camera, renderer =
     if (off) return made.dispose(); levels = made; levels.group.visible = false; home.add(levels.group);
   })().catch(e => console.warn('[people]', e));
 
-  // the clothes citizens put on for the day's weather, as npc-avatars.js passes them to the old bodies
-  const outfit = a => ({ age: +a.npc?.age || undefined, job: a.arch, sleeve: longSleeve(a.lk), mask: masked(a.lk) ? '#eef0f1' : null, hat: beanieOf(a.lk), scarf: scarfOf(a.lk) });
+  // 's' summer, 'm' spring and autumn, 'w' winter: by the live temperature, else by the month
+  const JOB = { office: 'office', worker: 'worker', youth: 'youth', child: 'child', senior: 'senior' };
+  function season() { const t = globalThis.__game?.weather?.liveData?.tempC, m = new Date(Date.now() + 324e5).getUTCMonth() + 1; return Number.isFinite(t) ? (t < 9 ? 'w' : t > 23 ? 's' : 'm') : m === 12 || m < 3 ? 'w' : m > 5 && m < 10 ? 's' : 'm'; }
 
   function enter(id, a) {
-    const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(raw, outfit(a)), body = levels.add(look, id); if (!body) return null;
+    const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(raw, { id, age: +a.npc.age || undefined, season: season(), job: JOB[a.arch?.split('-')[1]] }), body = levels.add(look, id); if (!body) return null;
     const e = { body, raw, look, mind: createMind(bank, look, seedOf(id)), a: null, at: clock, seat: 0, talk: 0, gx: 0, gy: 0, line: '', size: look.scale || 1 }, above = new Map();
     const head = createHeadTurn(THREE, n => { if (!above.size) for (const b of body.info.bones) above.set(b.name, b.parent); return above.get(n); });
     body.onPose = bones => { const c = e.a; if (!c) return; if (seated(c)) { const at = bones.Body.position; at.y = seatLift(at.y, c, e.size, e.seat); } head(bones, c.hdY || 0); };
