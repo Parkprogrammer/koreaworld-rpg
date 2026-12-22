@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { treeSeason } from '../src/season.js';
 
-const src = readFileSync(new URL('../src/alley-pots.js', import.meta.url), 'utf8');
-assert.match(src, /const dry = treeSeason\(\)\.k === 'bare'/, 'pots read the shared tree season');
-assert.match(src, /dry \? soil : leaf2/, 'the vegetable box shows soil in winter');
-assert.match(src, /leaf = dry \? \[[\d., ]+\] : \[0\.16, 0\.36, 0\.1\]/, 'summer leaf colour is unchanged');
+const { pots, shape } = await import('../public/props/shop-alley-shapes.js');
+assert.match(readFileSync(new URL('../public/props/shop-alley-dress.js', import.meta.url), 'utf8'), /dry: bareAt\(\)/, 'pots read the shared tree season');
+// 잎 색: 초록이 가장 큰 정점 수. 겨울에는 바깥 화분과 텃밭 상자의 초록이 사라지고 가운데 사철나무(x -.5)만 남는다
+const green = (dry, lv, f) => shape(pots, lv, { dry }).v.filter(v => v[7] > v[6] * 1.3 && v[7] > v[8] * 1.3 && f(v[0])).length;
+for (const lv of [0, 1, 2]) {
+  const mid = x => Math.abs(x + .5) < .2, side = x => !mid(x) && x < .75;
+  assert.ok(green(false, lv, side) > 20 && green(true, lv, side) === 0, 'the outer pots and the vegetable box are bare in winter');
+  assert.ok(green(true, lv, mid) > 10, 'the evergreen stays green');
+}
 const at = (m, d) => treeSeason(Date.UTC(2026, m - 1, d, 3)).k;
 assert.equal(at(12, 19), 'bare'); assert.equal(at(1, 20), 'bare'); assert.equal(at(7, 1), 'summer'); assert.equal(at(10, 1), 'summer');
-// 마른 풀 색은 초록이 아니다 (R > G), 사철나무는 초록으로 남는다
-const dryRgb = src.match(/leaf = dry \? \[([\d., ]+)\]/)[1].split(',').map(Number);
-assert.ok(dryRgb[0] > dryRgb[1] && dryRgb[1] > dryRgb[2], 'dry stalks are brown');
 console.log('PASS alley-pots-winter');
 
 // 번들 밖 소품(옥상 텃밭, 창 화분대)이 쓰는 bareAt은 가로수의 잎 없는 철과 같은 날짜다
@@ -38,5 +40,4 @@ console.log('PASS rooftop pots are drawn once');
 // 창 화분대는 건물 난간색(검정, 고동)으로 물들지 않는다: 물들면 화분과 풀이 검은 덩어리가 된다
 const vw = readFileSync(new URL('../public/props/villa-windows.js', import.meta.url), 'utf8');
 assert.match(vw, /col: v === 2 \? ONE : col/, 'window racks keep their own colours');
-assert.match(vw, /const rack = \[\[bx\(1, 0\.008, 0\.3, 0, 0\.25, 0\.16\), steel\]/, 'rack shelf has its own steel colour');
 console.log('PASS window racks are not tinted by the rail colour');

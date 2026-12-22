@@ -289,7 +289,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 
 | File | Source | License | Changes |
 |---|---|---|---|
-| `public/models/wall-ac-unit-polyhaven.glb` (outdoor AC units on villa walls, `src/wall-units.js`) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
+| `public/models/wall-ac-unit-polyhaven.glb` (earlier outdoor AC unit, kept with its record, no longer loaded by the game) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
 
 ## 3D models made for this project (CC-BY-SA-4.0)
 
@@ -487,7 +487,8 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 |---|---|
 | gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
 | gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
-| gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| [gen-shop-alley-props.mjs](../scripts/gen-shop-alley-props.mjs) | `wall-ac-unit`, `seoul-convenience-front`, `building-glass-canopy`, `commercial-awning`, `villa-stair-entry`, `hanok-gate`, `apt-gate`, `alley-bags-2`, `-3`, `-2m`, `-3m`, `clothes-bin` and `recycling-bins`, each as `.glb`, `-hi.glb` and `-far.glb`. Generic Korean street fittings drawn from public photos, sizes estimated. 일반, 디테일, 멀리 세 버전이며 치수는 추정입니다. |
+| [gen-parked-scooter.mjs](../scripts/gen-parked-scooter.mjs) | `parked-scooter.glb`, `-hi.glb`, `-far.glb`, taken from the delivery scooter drawing in `scripts/lib/fleet-bake/scooter.js`. 거리를 달리는 배달 스쿠터와 같은 그림입니다. |
 | [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, [`seoul-square.glb`](seoul-square.md) |
 | [station_severance.py](../scripts/blender/station_severance.py) | `yonsei-severance.glb`. [Curtain wall / 유리 정면](https://commons.wikimedia.org/?curid=39965498) and [entrance / 입구](https://commons.wikimedia.org/?curid=39965492), Wei-Te Wong (2015). [Side view / 측면](https://commons.wikimedia.org/?curid=163397577), Sean Young (2024). [Footprint / 외곽선](https://www.openstreetmap.org/way/443520736). The curve, canopy dimensions, rear and window lights are estimates. 모서리 곡률, 차양 치수, 뒷면과 창빛은 추정입니다. |
 | [Seoullo 7017 and the west roof garden / 서울로와 서쪽 옥상정원](seoullo.md) | `seoullo-7017.glb`, `mallidong-plaza.glb`. [Blender source / 제작 파일](../scripts/blender/gen_hero_seoullo7017.py). Two halves of the same elevated walk. 고가 산책로의 동쪽과 서쪽을 나눠 그립니다. |

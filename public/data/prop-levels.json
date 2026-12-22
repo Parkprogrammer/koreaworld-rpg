@@ -1,3 +1,14 @@
 {
-
+"alley-bags-2": {"std":394,"hi":736,"room":[500,2208],"far":104},
+"alley-bags-2m": {"std":394,"hi":736,"room":[500,2208],"far":104},
+"alley-bags-3": {"std":591,"hi":1104,"room":[750,3312],"far":156},
+"alley-bags-3m": {"std":591,"hi":1104,"room":[750,3312],"far":156},
+"apt-gate": {"std":580,"hi":996,"room":[2336,2988],"far":230},
+"building-glass-canopy": {"std":424,"hi":1176,"room":[1572,3528],"far":150},
+"clothes-bin": {"std":202,"hi":290,"room":[512,870],"far":36},
+"commercial-awning": {"std":640,"hi":1036,"room":[2048,3108],"far":214},
+"hanok-gate": {"std":1196,"hi":3072,"room":[5240,9216],"far":282},
+"recycling-bins": {"std":704,"hi":946,"room":[1477,2838],"far":146},
+"seoul-convenience-front": {"std":1344,"hi":3284,"room":[4816,9852],"far":222},
+"villa-stair-entry": {"std":380,"hi":830,"room":[1570,2490],"far":114}
 }
