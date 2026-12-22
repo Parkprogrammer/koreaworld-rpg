@@ -2081,6 +2081,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
         const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
+        // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
+        if (near && tk === 'gink' && built.trees1Mats) for (let a = built.trees1Mats, i = 12; i < a.length; i += 16) a[i] = markCherry(a[i], false);
         let lodOf;
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
