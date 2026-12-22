@@ -88,7 +88,7 @@ export function treeWork() {
   let worker = null, next = 0;
   const open = new Map();
   if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function') try {
-    worker = new Worker(import.meta.url, { type: 'module' });
+    worker = new Worker(new URL('./street-tree-work.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data: [id, v, error] }) => { const [ok, fail] = open.get(id); open.delete(id); error ? fail(Error(error)) : ok(v); };
     worker.onerror = () => { for (const [, fail] of open.values()) fail(Error('street tree worker')); open.clear(); };
   } catch { worker = null; }
