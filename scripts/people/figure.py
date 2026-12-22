@@ -3,6 +3,7 @@
 All changes are plain differences of points, so the game can add them up: build, height, age, face features and
 expressions. Clothes and hair hang on the same points and follow by themselves.
 """
+import os
 import numpy as np
 from scipy.spatial import cKDTree
 import mh
@@ -30,6 +31,11 @@ def spec(base, **change):
         if k == 'detail': o['detail'].update(both(v))
         else: o[k] = v
     return o
+
+
+def bary(p, q):
+    """Weights of points in triangles, seen from the front."""
+    a, b, c = q[:, 0, :2], q[:, 1, :2] - q[:, 0, :2], q[:, 2, :2] - q[:, 0, :2]; d = b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0]; d = np.where(abs(d) < 1e-14, 1e-14, d); r = p - a; u, w = (r[:, 0] * c[:, 1] - r[:, 1] * c[:, 0]) / d, (b[:, 0] * r[:, 1] - b[:, 1] * r[:, 0]) / d; return np.stack([1 - u - w, u, w], 1)
 
 
 class Patch:
@@ -92,7 +98,10 @@ def brow_patch(v, t, eye, at=.185, tall=.17, cols=17, rows=6):
     P = np.vstack(P); return Patch(v, t, P[:, :3], P[:, 3:], np.vstack(U), G)
 
 
-def lash_patch(v, t, centre, ball, long=.062, cols=25):
+LONG = {'f': .076, 'm': .054}
+
+
+def lash_rows(v, t, centre, ball, long=.062, cols=25):
     """Upper and lower lashes, three rows each. The first rows run along the lids and tell the game where the eye opens."""
     R, A, U, G = [], [], [], []
     for side in (1, -1):
@@ -102,7 +111,7 @@ def lash_patch(v, t, centre, ball, long=.062, cols=25):
             for w, f, h in ((0, .0, .0), (.5, .46, .06), (1, .74, .5)) if up else ((0, 0, 0), (.5, .42, -.24), (1, .72, -.62)):
                 R.append(r * m); A.append(np.stack([lean * w * .42 * size, h * size, f * size], 1) * m); lo, hi = LASH_ROW[part]; U.append(np.stack([u, np.full(cols, 1 - (hi + (lo - hi) * w))], 1))
             G.append(((len(R) - 3) * cols, 3, cols, (side > 0) == up))
-    return Lashes(v, t, np.vstack(R), np.vstack(A), np.vstack(U), G)
+    return np.vstack(R), np.vstack(A), np.vstack(U), G
 
 
 class Figure:
@@ -113,7 +122,7 @@ class Figure:
         f, fu = base.body_faces(); t, tu = mh.tris(f, fu); k = t.max(1) < BODY; t, tu = t[k], tu[k]; ball = mh.Proxy(base, f'{home}/{EYES}'); one = ball.fit(self.raw); one = one[one[:, 0] > 0]
         eye = (one.min(0) + one.max(0)) / 2; half = (one.max(0) - one.min(0)) / 2 * [1, 1, 2]; mid = eye * [1, 1, 1]; mid[2] = one[:, 2].max() - .08                    # of the left eyeball
         near = (abs(self.raw[t].mean(1) - eye) < [1.2, .6, .9]).all(1) | (abs(self.raw[t].mean(1) * [-1, 1, 1] - eye) < [1.2, .6, .9]).all(1); self.near = t[near]
-        self.proxies = [('eyes', ball), ('lashes', lash_patch(self.raw, self.near, mid, half, .076 if self.sex == 'f' else .054)), ('brows', brow_patch(self.raw, self.near, eye)), ('teeth', teeth.Mouth(base, self.raw, self.rig.names.index('Head')))]          # new parts go last: the game counts from the end
+        self.proxies = [('eyes', ball), ('lashes', Lashes(self.raw, self.near, *lash_rows(self.raw, self.near, mid, half, LONG[self.sex]))), ('brows', brow_patch(self.raw, self.near, eye)), ('teeth', teeth.Mouth(base, self.raw, self.rig.names.index('Head')))]          # new parts go last: the game counts from the end
         self.v = self.points(self.raw); self.rig.fit(base, self.raw, .1, self.y0)
         W = self.rig.weights(base, len(self.raw)); self.W = np.vstack([W[:BODY]] + [p.bind(W) for _, p in self.proxies])
         self.tris = {'skin': (t, tu, base.uv)}; at = BODY
@@ -234,6 +243,31 @@ class Figure:
         edge = lips & (abs(at[:, 0] - 1861) < 13); end = q[edge][np.argsort(-x[edge])[:6]]; tip = np.array([abs(end[:, 0]).mean(), end[:, 1].mean(), end[:, 2].max()]); r = np.linalg.norm((np.c_[x, q[:, 1:]] - tip) / [.0105, .0070, .011], axis=1)
         now = v[:BODY] + o[:BODY]; o[:BODY] += self.even(now, np.clip(1.5 - r, 0, 1), 26) - now; return o          # the corners end soft, without a lit edge
 
+    def browed(self, p, v, line):
+        """The sheets of both brows moved so that their middle lies on a line (x and y from the inner to the outer end) and as far off the skin as before."""
+        t = self.bt[self.head[self.bt].all(1)]; t = t[(v[t][:, :, 2].min(1) > self.eyes[0][2] - .04) & (abs(v[t][:, :, 0]).max(1) < .075)]; tree = cKDTree(v[t].mean(1)[:, :2]); q = p.copy()
+        def front(xy): _, i = tree.query(xy, 40); return np.max([np.where((lambda w: (w > -.05).all(1))(bary(xy, v[t[i[:, j]]])), (bary(xy, v[t[i[:, j]]]) * v[t[i[:, j]]][:, :, 2]).sum(1), -9) for j in range(40)], 0)
+        at = front(p[:, :2]); off = np.where(at > -1, p[:, 2] - at, .0005).clip(.0011, .004)
+        for h in (slice(0, len(p) // 2), slice(len(p) // 2, None)):          # rows from the upper to the lower edge, columns along the brow
+            g = p[h].reshape(6, -1, 3); s = np.sign(g[:, :, 0].mean()); mid = g[2:4].mean(0) * [s, 1, 1]; flip = mid[0, 0] > mid[-1, 0]; mid = mid[::-1] if flip else mid; u = np.linspace(-.06, 1.04, len(mid)); xx = line[0, 0] + u * np.ptp(line[:, 0])
+            yy = np.interp(xx, line[:, 0], line[:, 1]) + np.where(u < 0, u, 0) * .02 - np.maximum(u - 1, 0) * .05; yy = np.convolve(np.pad(yy, 2, mode='reflect', reflect_type='odd'), [.1, .2, .4, .2, .1], 'valid'); d = np.stack([(xx - mid[:, 0]) * s, yy - mid[:, 1]], 1); d = d[::-1] if flip else d; g = g.copy(); g[:, :, :2] += d[None]; q[h] = g.reshape(-1, 3)
+        z = front(q[:, :2]); q[:, 2] = np.where(z > -1, z + off, p[:, 2]); return q
+
+    def fitted(self, name):
+        """A finished head that our points were fitted to (heads.py): skin and eyeballs from its file; lashes, brows and teeth follow."""
+        z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'heads', name + '.npz')); o = np.zeros(self.v.shape); o[z['skin']] = z['move'] * 1e-5; k = BODY; n = len(self.proxies[0][1].vi); o[k:k + n] = z['eyes'] * 1e-5
+        raw = lambda q: q[:BODY] * 10 + [0, self.y0, 0]; t, tu, uv = self.tris['skin'][:3]; at = np.zeros((BODY, 2)); at[t.ravel()] = uv[tu.ravel()] * 2048; lips = (at[:, 1] > 900) & (at[:, 0] > 1800) & (at[:, 0] < 1920) & (abs(self.v[:BODY, 0]) < .012)
+        for kind, p in self.proxies:
+            m = len(p.vi)
+            if kind == 'brows': o[k:k + m] = (p.fit(raw(self.v + o)) - p.fit(raw(self.v))) * .1
+            elif kind == 'lashes':          # combed anew along the lids of this face
+                b = (self.v + o)[BODY:BODY + n]; b = b[b[:, 0] > 0] * 10 + [0, self.y0, 0]; half = (b.max(0) - b.min(0)) / 2 * [1, 1, 2]; mid = (b.max(0) + b.min(0)) / 2; mid[2] = b[:, 2].max() - .08
+                R, A = lash_rows(raw(self.v + o), self.near, mid, half, LONG[self.sex])[:2]; o[k:k + m] = (R + A - [0, self.y0, 0]) * .1 - self.v[k:k + m]
+            elif kind == 'teeth': o[k:k + m] = np.median(o[:BODY][lips], 0)
+            if kind == 'brows' and 'brow' in z: o[k:k + m] = self.browed(self.v[k:k + m] + o[k:k + m], (self.v + o)[:BODY], z['brow']) - self.v[k:k + m]
+            k += m
+        return o
+
     def feature(self, targets, moving=False):
         """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""
         raw = self.raw.copy()
@@ -243,6 +277,7 @@ class Figure:
                 if n == 'lashes': d[k:k + len(p.vi)] = (p.fit(raw(v + d)) - p.fit(raw(v))) * .1
                 k += len(p.vi)
             return d
+        if 'head' in targets: return self.fitted(targets['head']) - (self.fitted(targets['off']) if 'off' in targets else 0)          # off: the head that it is a change of
         targets = dict(targets); vault, slim, soft, rest, short, gaze, neck, almond = (targets.pop(k, None) for k in ('vault', 'slim', 'soft', 'rest', 'short', 'gaze', 'neck', 'almond'))
         for name, k in both(targets).items():
             if '|' in name: n, lo, hi = name.split('|'); self.base.add(raw, f"{n}-{hi if k > 0 else lo}", abs(k))
