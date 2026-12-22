@@ -347,14 +347,6 @@ const N = 850, _sw = { x: 0, y: 0, z: 0 }, _cw = { x: 0, y: 0, z: 0 };
 const wrap = (v, s) => v > s ? v - s * 2 : v < -s ? v + s * 2 : v;
 const rnd = s => (Math.random() - .5) * s;
 
-function makeSnowTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  gr.addColorStop(0, '#fff'); gr.addColorStop(.45, '#ebf6ffd1'); gr.addColorStop(1, '#fff0');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
 // Open-Meteo 현재값 -> 날씨 모드 (WMO 날씨 코드)
 // 미세먼지 '나쁨' 이상 (환경부 예보 등급: 초미세먼지 PM2.5 36 이상, 미세먼지 PM10 81 이상, ㎍/㎥)이면 맑은 날도 뿌옇게(haze)
 const DUST_BAD = { pm25: 36, pm10: 81 };
@@ -453,24 +445,28 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   // 무지개 세기 목표(0~1): 해 고도 sinAlt, 땅 물기 wc(비 그친 뒤 .8에서 줄어듦), 구름 덮임 co, 지금 날씨 모드
   const rainbowOn = (sinAlt, wc, co, m) => m !== 'rain' && m !== 'snow' && m !== 'haze' && wc > .5 && co < .45 && sinAlt > .035 && sinAlt < Math.sin(RB_OUT * Math.PI / 180) ? 1 : 0;
 
-  let rainX = 0, rainY = 0, rainZ = 0;
   const lPos = new Float32Array(N * 6), lCol = new Float32Array(N * 8), pts = new Float32Array(N * 4);
-  const sPos = new Float32Array(N * 3), sSeed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const o = i * 4, k = i * 3;
+    const o = i * 4;
     pts[o] = rnd(220); pts[o + 1] = Math.random() * 90; pts[o + 2] = rnd(220); pts[o + 3] = Math.random();
-    sPos[k] = rnd(180); sPos[k + 1] = Math.random() * 75; sPos[k + 2] = rnd(180); sSeed[i] = Math.random() * 6.2832;
   }
   const mkAttr = arr => new THREE.BufferAttribute(arr, 3).setUsage(THREE.DynamicDrawUsage);
-  const lPA = mkAttr(lPos), lCA = new THREE.BufferAttribute(lCol, 4).setUsage(THREE.DynamicDrawUsage), sPA = mkAttr(sPos);
+  const lPA = mkAttr(lPos), lCA = new THREE.BufferAttribute(lCol, 4).setUsage(THREE.DynamicDrawUsage);
   const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', lPA); lineGeo.setAttribute('color', lCA);
-  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .72, depthWrite: false });
+  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .85, depthWrite: false });
   const lineMesh = new THREE.LineSegments(lineGeo, lineMat);
-  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', sPA);
-  const snowTex = makeSnowTex();
-  const snowMat = new THREE.PointsMaterial({ map: snowTex, color: 0xf8fafc, size: .72, sizeAttenuation: true, transparent: true, opacity: .88, depthWrite: false });
-  const snowMesh = new THREE.Points(snowGeo, snowMat);
-  [lineMesh, snowMesh].forEach(m => { m.frustumCulled = m.visible = false; m.renderOrder = 4; root.add(m); });
+  lineMesh.frustumCulled = lineMesh.visible = false; lineMesh.renderOrder = 4; root.add(lineMesh);
+  // 비와 눈은 app-ext/precip.js(정점 셰이더): 처음 내릴 때만 받아서 만든다. 맑으면 받지도 그리지도 않음
+  let precip = null, precipP = null;
+  const pRain = { k: 0, amt: 0 }, pSnow = { k: 0, amt: 0 };
+  function drawPrecip(dt, x, y, z) {
+    const live = autoMode !== null && mode === autoMode || climOn; /* 고른 비, 눈은 가장 세게 */
+    if (mode === 'rain') pRain.k = live ? rainK(liveData.precipMm) : 1; else if (mode === 'snow') pSnow.k = live ? snowK(liveData.snowCm) : 1;
+    pRain.amt = wet; pSnow.amt = snow;
+    if (precip) precip.update(dt, _pf.set(x, y, z), pRain, pSnow, getWindVector(x, y + 15, z, _cw));
+    else if (!precipP && (mode === 'rain' || mode === 'snow')) precipP = import(/* @vite-ignore */ new URL('./precip.js', import.meta.url).href).then(m => { if (!gone) precip = m.createPrecip({ THREE, scene, root }); }).catch(e => { console.warn('precip', e); setTimeout(() => { precipP = null; }, 2e4); });
+  }
+  const _pf = new THREE.Vector3(); let gone = false;
 
   const sync = (k, tW = +(mode === 'rain'), tS = +(mode === 'snow')) => {
     const mv = (v, t) => Math.abs(v - t) < 1e-3 ? t : v + (t - v) * k;
@@ -505,8 +501,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const idx = WEATHER_MODES.indexOf(nextMode);
     if (idx < 0) return mode;
     modeIdx = idx; mode = WEATHER_MODES[idx]; foggy = denseFog;
-    lineMesh.visible = mode === 'rain' || mode === 'wind';
-    snowMesh.visible = mode === 'snow';
+    lineMesh.visible = mode === 'wind';
     if (instant) sync(1);
     if (!silent) onToast?.(WEATHER_LABELS[mode]);
     return mode;
@@ -630,65 +625,25 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       rbK += (want - rbK) * Math.min(1, dt * .4); rbMesh.visible = rbK > .01;
       if (rbMesh.visible) { rbMesh.position.set(cx - _rbS.x * RB_D, cy - _rbS.y * RB_D, cz - _rbS.z * RB_D); rbMesh.lookAt(cx, cy, cz); rbMat.uniforms.uA.value = rbK; rbMat.uniforms.uY.value = cy - 2; }
     }
-    if (mode === 'rain' || mode === 'wind') {
-      const rain = mode === 'rain', span = 190;
-      const mx = cx - rainX, my = cy - rainY, mz = cz - rainZ;
-      rainX = cx; rainY = cy; rainZ = cz;
-      lineMat.opacity = rain ? (todId === 'night' ? .31 : .47) : .85;
-      if (rain) getWindVector(cx, cy + 20, cz, _cw);
+    if (mode === 'rain' || mode === 'snow' || precip?.on) drawPrecip(dt, cx, cy, cz);
+    if (mode === 'wind') {
+      const span = 190;
       for (let i = 0; i < N; i++) {
         const p = i * 4, v = i * 6;
         let ox = pts[p], oy = pts[p + 1], oz = pts[p + 2], x0, y0, z0, dx, dy, dz;
-        if (rain) {
-          // Two nested volumes share the original drop count. Subtract focus
-          // motion before wrapping so drops stay in the world while driving.
-          const seed = pts[p + 3], near = i % 3 !== 0, radius = near ? 14 : 48, height = near ? 10 : 27;
-          const vx = _cw.x * .72, vy = -6.5 - seed * 3.6, vz = _cw.z * .72;
-          ox += vx * dt - mx; oy += vy * dt - my; oz += vz * dt - mz;
-          ox -= 2 * radius * Math.round(ox / (2 * radius));
-          oz -= 2 * radius * Math.round(oz / (2 * radius));
-          if (oy < -height || oy > height) {
-            oy -= 2 * height * Math.round(oy / (2 * height));
-            ox = rnd(radius * 2); oz = rnd(radius * 2);
-          }
-          const exposure = (.018 + .016 * seed) * (near ? 1 : 1.48);
-          x0 = cx + ox; y0 = cy + oy; z0 = cz + oz;
-          dx = vx * exposure; dy = vy * exposure; dz = vz * exposure;
-          const c = i * 8, fade = Math.min(1, (ox * ox + oz * oz) * .20);
-          lCol[c] = .71; lCol[c + 1] = .82; lCol[c + 2] = .95; lCol[c + 3] = fade * (.56 + .44 * seed);
-          lCol[c + 4] = .42; lCol[c + 5] = .56; lCol[c + 6] = .78; lCol[c + 7] = 0;
-        } else {
-          getWindVector(cx + ox, Math.max(4, cy + oy - 12), cz + oz, _cw);
-          const spd = Math.hypot(_cw.x, _cw.z) || 1, ts = 1.65 + Math.min(2.2, spd * .22), w = Math.min(1, spd / 9.5);
-          ox = wrap(ox + _cw.x * 2.8 * dt, span); oz = wrap(oz + _cw.z * 2.8 * dt, span);
-          oy += (_cw.y + Math.sin(elapsed * 1.6 + pts[p + 3] * 6.28) * .35) * dt;
-          if (oy > 105) oy = 6; else if (oy < 4) oy = 100;
-          x0 = cx + ox; y0 = Math.max(3, cy + oy - 12); z0 = cz + oz; dx = _cw.x * ts; dy = _cw.y * ts; dz = _cw.z * ts;
-          const c = i * 8;
-          lCol[c] = .2 + (1 - w) * .25; lCol[c + 1] = .85 + w * .15; lCol[c + 2] = .98; lCol[c + 3] = 1;
-          lCol[c + 4] = .08; lCol[c + 5] = .45 + w * .3; lCol[c + 6] = .75; lCol[c + 7] = 1;
-        }
+        getWindVector(cx + ox, Math.max(4, cy + oy - 12), cz + oz, _cw);
+        const spd = Math.hypot(_cw.x, _cw.z) || 1, ts = 1.65 + Math.min(2.2, spd * .22), w = Math.min(1, spd / 9.5);
+        ox = wrap(ox + _cw.x * 2.8 * dt, span); oz = wrap(oz + _cw.z * 2.8 * dt, span);
+        oy += (_cw.y + Math.sin(elapsed * 1.6 + pts[p + 3] * 6.28) * .35) * dt;
+        if (oy > 105) oy = 6; else if (oy < 4) oy = 100;
+        x0 = cx + ox; y0 = Math.max(3, cy + oy - 12); z0 = cz + oz; dx = _cw.x * ts; dy = _cw.y * ts; dz = _cw.z * ts;
+        const c = i * 8;
+        lCol[c] = .2 + (1 - w) * .25; lCol[c + 1] = .85 + w * .15; lCol[c + 2] = .98; lCol[c + 3] = 1;
+        lCol[c + 4] = .08; lCol[c + 5] = .45 + w * .3; lCol[c + 6] = .75; lCol[c + 7] = 1;
         lPos[v] = x0; lPos[v + 1] = y0; lPos[v + 2] = z0; lPos[v + 3] = x0 - dx; lPos[v + 4] = y0 - dy; lPos[v + 5] = z0 - dz;
         pts[p] = ox; pts[p + 1] = oy; pts[p + 2] = oz;
       }
       lPA.needsUpdate = lCA.needsUpdate = true;
-      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && (autoMode !== null && mode === autoMode || climOn) ? rainK(liveData.precipMm) : 1)));
-    } else if (mode === 'snow') {
-      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode || climOn ? snowK(liveData.snowCm) : 1)));
-      snowMat.opacity = todId === 'night' ? .52 : .88;
-      getWindVector(cx, cy + 15, cz, _cw);
-      for (let i = 0; i < N; i++) {
-        const o = i * 3, s = sSeed[i];
-        let sx = sPos[o] - cx, sy = sPos[o + 1] - cy, sz = sPos[o + 2] - cz;
-        if (Math.abs(sx) > 160 || Math.abs(sz) > 160 || Math.abs(sy) > 120) {
-          sx = rnd(160); sy = Math.random() * 65; sz = rnd(160);
-        }
-        sx = wrap(sx + (_cw.x * .45 + Math.sin(elapsed * 1.8 + s) * 1.1) * dt, 80);
-        sy -= (3.4 + (s % 1.2)) * dt; if (sy < -6) sy += 68;
-        sz = wrap(sz + (_cw.z * .45 + Math.cos(elapsed * 1.5 + s) * 1.1) * dt, 80);
-        sPos[o] = cx + sx; sPos[o + 1] = cy + sy; sPos[o + 2] = cz + sz;
-      }
-      sPA.needsUpdate = true;
     }
   }
 
@@ -710,7 +665,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,
-    dispose() { sync(1, 0, 0); scene.remove(root); [lineGeo, lineMat, snowGeo, snowTex, snowMat].forEach(d => d.dispose()); },
+    dispose() { sync(1, 0, 0); scene.remove(root); gone = true; precip?.dispose(); [lineGeo, lineMat].forEach(d => d.dispose()); },
   };
 }
 return { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, liveTempAt, createWeatherSystem };

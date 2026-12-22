@@ -2,5 +2,6 @@ import ground from './scenes/ground.js';
 import facade from './scenes/facade.js';
 import water from './scenes/water.js';
 import life from './scenes/life.js';
+import precip from './scenes/precip.js';
 export { W, H } from './kit.js';
-export const SCENES = { ...ground, ...facade, ...water, ...life };
+export const SCENES = { ...ground, ...facade, ...water, ...life, ...precip };
