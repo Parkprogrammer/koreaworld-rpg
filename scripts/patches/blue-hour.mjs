@@ -46,8 +46,8 @@ if(vSunDirection.y<.045) {
 // and the zero-glow probe are independent of this contribution.
 const cityStart = 'uCitySkyglow*';
 export const cityGlow = minifyGLSL(`
-uCitySkyglow*mix(mix(vec3(.038,.040,.051),vec3(.130,.125,.136),uOvc),
-  vec3(.215,.196,.190),mix(hg*hg,hg,uOvc))`, false).trim().replace(/\n/g, '');
+uCitySkyglow*mix(mix(vec3(.026,.034,.062),vec3(.130,.125,.136),uOvc),
+  vec3(.262,.196,.142),mix(hg*hg,hg,uOvc))`, false).trim().replace(/\n/g, '');
 
 export function sunsetSource(text) {
   // The glow is used twice since twilight was added, so it gets a name.

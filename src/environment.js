@@ -23,17 +23,17 @@ const DAY_GAIN = 2.9, CLOUD_GAIN = 1.55;
 // Clear noon only: sunlight, sky fill and probe. The probe alone made every
 // shaded wall blue. Light bounced between buildings is closer to neutral, so
 // part of the fill moves to the hemisphere light. Matched by eye, not measured.
-const CLEAR_SUN = 1.6, CLEAR_FILL = 2.6, CLEAR_PROBE = .75;
+const CLEAR_SUN = 1.8, CLEAR_FILL = 1.77, CLEAR_PROBE = .75;
 // That bounced light belongs between the buildings. Seen from above, roofs and
 // open blocks only have the sky, so sun and shade separate. Matched by eye.
-const HIGH_SUN = 1.35, HIGH_FILL = .4, HIGH_PROBE = .7;
+const HIGH_SUN = 1.2, HIGH_FILL = .52, HIGH_PROBE = .7;
 // A low sun leaves whole streets in shade. The eye opens up for them, so their
 // light is raised against the sky. Estimates, like the noon values above.
 const LOW_GAIN = { morning: 2.8, sunset: 1.8 };
 const G = {
-  noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xc0d4e8, 0, 0, .08],
+  noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xa9bfd6, 0, 0, .08],
   sunset: [0xffb476, 2.65, 0xd6cdd0, 0x8f7862, .9, .44, 0xb88989, .56, .004, .26],
-  night: [0, .72, 0, 0, .76, .58],
+  night: [0, .4, 0, 0, .62, .48],
 };
 
 // 2초마다 한 번. 프레임별 통계 정렬이나 추가 렌더 없이 부하가 계속될 때만 화질 단계를 낮춘다.
