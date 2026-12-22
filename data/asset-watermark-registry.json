@@ -26663,17 +26663,17 @@
     {
       "path": "models/heroes/seoul-city-hall.glb",
       "watermarkId": "models/heroes/seoul-city-hall.glb",
-      "sha256": "3bb287fa5d1c14953a243dfdc0c294669c5616cc0ccf3ba63ca3219c78b1a0ac",
-      "bytes": 797492,
+      "sha256": "15e297fc8e18e940987fe9fbeba071f084ca5bd78dcd4607cfd547f574fe85f8",
+      "bytes": 969408,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2343,
-      "matchedBits": 2343,
-      "matchRate": 1,
-      "zScore": 48.4045,
-      "tris": 16556,
+      "geomBits": 2403,
+      "matchedBits": 2400,
+      "matchRate": 0.998752,
+      "zScore": 48.898,
+      "tris": 19196,
       "quantTransforms": [
         {
           "s": [
