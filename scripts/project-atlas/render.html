@@ -15,6 +15,10 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'saemunan-heungkuk':[0.41,0.39,-1],
+ 'saemunan-concordian':[0.62,0.47,-1],
+ 'saemunan-s-tower':[0.61,0.46,-1],
+ 'saemunan-officia':[-0.72,0.56,-1],
  'jamsil-galleria-a':[0.42,0.45,1],
  'jamsil-galleria-b':[0.92,0.43,0.61],
  'jamsil-galleria-c':[0.63,0.48,1],
@@ -107,6 +111,10 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'saemunan-heungkuk':{chunk:'-2_-1',x:-524,z:-346,parts:[[6,-487.7,-345.7,6.5,5.957,-3.532]]},
+ 'saemunan-concordian':{chunk:'-1_-1',x:-430,z:-363,parts:[[63,-459.2,-348.2,6.5,6.534,-1.586]]},
+ 'saemunan-s-tower':{chunk:'-1_-1',x:-359,z:-367,parts:[[51,-335.4,-378.6,6.5,6.208,-2.034]]},
+ 'saemunan-officia':{chunk:'-1_-1',x:-271,z:-360,parts:[[59,-245.1,-363,6.5,7.044,-0.827]]},
  'jamsil-galleria-a':{chunk:'20_12',x:10191,z:6110,parts:[[28,10248.5,6102.8,6.5,6.5,-1.464]]},
  'jamsil-galleria-b':{chunk:'20_12',x:10272,z:6101,parts:[[29,10282.3,6121.1,6.5,5.004,-4.672]]},
  'jamsil-galleria-c':{chunk:'20_12',x:10253,z:6185,parts:[[26,10246.6,6197.7,6.5,6.496,-1.25]]},
