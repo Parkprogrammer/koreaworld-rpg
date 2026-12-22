@@ -1,6 +1,7 @@
 import { garagePicker } from '../ui/transport.js';
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 통합 차량, 항공 플릿 & 낙하산 매니저
+import { placeVehicle, stepOut } from './fleet-boarding.js';
 import { wheelRig } from './fleet-wheels.js';
 import makeAircraft from './fleet-aircraft.js';
 import makeDamage from './fleet-damage.js';
@@ -367,6 +368,12 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
         else { sirenPhase += dt * 11; const t = !(floor(sirenPhase) & 1); r.visible = t; b.visible = !t; }
       }
     }
+    if(coll?.airport?.pushback(st,dt)) {
+      root.visible=true;
+      root.position.copy(st.car.pos);root.rotation.set(0,st.car.yaw,0);
+      st.pos.copy(st.car.pos);st.yaw=st.car.yaw+PI;velVec.set(0,0,0);
+      return;
+    }
     // 세워 둔 차가 멀리(1.2 km 밖) 있으면 그리지 않는다. 시청에서 9 km 밖 주차 차가 모바일 draw call 7개를 쓰고 있었다
     if (st.mode !== 'drive') { st.car.kickX = st.car.kickZ = st.car.spin = 0; root.position.copy(st.car.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return; }
     root.visible = true;
@@ -388,6 +395,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   if (listEl) {
     listEl.innerHTML = FLEET_ORDER.map(id => { const s = FleetSpecs[id]; return fmt(UI.fltCard, { i: id, c: s.icon, n: s.name, d: s.desc }); }).join('');
     picker = garagePicker(listEl.parentNode, listEl, FleetSpecs, id => {
+      if(coll?.airport?.block(st,id,onToast)) {toggleGarage(false);return;}
       selectVehicle(id);
       toggleGarage(false);
       if (st.mode !== 'drive') onModeChange?.('summon');
@@ -400,6 +408,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   return {
     root, specs: FleetSpecs, order: FLEET_ORDER,
+    placeVehicle:nearest=>placeVehicle(st,nearest,sAt,coll,FleetSpecs[currentId].kind==='plane'),
+    stepOut:()=>stepOut(st,sAt,coll),
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
     boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); },

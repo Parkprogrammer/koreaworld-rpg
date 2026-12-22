@@ -19,7 +19,6 @@ import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { createWalking } from './walking.js';
 import { landmarkModule, modelTask } from './model-module.js';
-import { placeVehicle, stepOut } from './fleet/boarding.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createFlightFx } from './flight-fx.js';
 import { createSuitUp } from './suit-up.js';
@@ -338,7 +337,7 @@ const closeModals = all => {
 };
 const kH = [
   () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
-  () => { if (!(R.cj?.nearCar && R.cj.f()) && !exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
+  () => { if (!coll.airport?.inside && R.cj?.nearCar && R.cj.f()) return; if (!exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
   e => (e.shiftKey ? avatar.toggleWardrobe() : swapSkin()), () => env.cycleTod(), () => env.toggleCutaway(),
@@ -455,7 +454,7 @@ function setMode(m, launching = false) {
   if (st.mode === 'drive') {
     const g = surfaceAt(C.pos.x, C.pos.z, C.pos.y); C.drift = 0;
     if (fleet.isAircraft && C.pos.y > g + 6) { P.set(C.pos.x - Mc(C.yaw) * 2.5, C.pos.y - 1.5, C.pos.z + Ms(C.yaw) * 2.5); st.onGround = false; st.vy = -2; bailed = m === 'walk'; }
-    else stepOut(st, surfaceAt, coll);
+    else fleet.stepOut();
     C.speed = 0;
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
@@ -477,11 +476,12 @@ function setMode(m, launching = false) {
 
 function toggleCar(force = false) {
   if (st.metro) return st.metro.action();
-  if (!force && R.cj?.f()) return;
+  if (!force && !coll.airport?.inside && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
+  if (coll.airport?.use(st,fleet,toast,setMode,force)) return;
   if (st.mode === 'drive' && !force) return setMode('walk');
   if (force || C.pos.distanceTo(P) > 9) {
-    placeVehicle(st, streamer.nearestRoad, surfaceAt, coll, fleet.currentSpec.kind === 'plane');
+    fleet.placeVehicle(streamer.nearestRoad);
     if (!force) toast(`${fleet.currentSpec.icon} ${fleet.currentSpec.name} 호출!`);
   }
   C.speed = 0; setMode('drive');

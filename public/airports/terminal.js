@@ -1,0 +1,144 @@
+import {hallHalf,elbow,jetX,sill,floorAt} from './boarding.js';
+
+// Measurements are relative to the signed entrance, in metres. Keep the
+// walking strip, the stepped floor and the jet's sill on the same datum.
+export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve}) {
+  const {t}=stand, d=t.door, H=hallHalf;
+  const b=(x,z,w,l,y,h,c,m,solid)=>box(t,d+x,z,w,l,y,h,c,m,solid);
+  const board=(text,x,z,y,w,h)=>{
+    const p=(u,v)=>pt(t,d+x+u,z,y+v);
+    b(x,z-.08,w,.12,y,h,0x142736);
+    label(text,[p(-w/2,0),p(w/2,0),p(w/2,h),p(-w/2,h)],true);
+  };
+  const metal=0xa7b7bf, navy=0x203953, gold=0xf3c34b, white=0xe3e6e1;
+  // Lower check-in hall and upper waiting lounge.
+  b(0,12.5,16,13,0,.12,0xbbbebb);
+  b(0,-12.5,16,13,0,sill,0xb8b8b0,trim,true);
+  b(0,0,16,38,7.68,.24,white);
+  for(let i=-7;i<=7;i++) {
+    for(const side of [-1,1])b(i,side*12.5,.018,13,side===1 ? .122 : sill+.002,.004,0x969b9e);
+  }
+  for(let i=7;i<=18;i++)for(const side of [-1,1])
+    b(0,i*side,16,.018,side===1 ? .122 : sill+.002,.004,0x969b9e);
+  for(let i=-18;i<=18;i++)b(0,i,16,.055,7.6,.1,0x65737c);
+  for(const x of [-.75,.75])for(let z=-16;z<18;z+=3)
+    b(x,z,.26,1.88,7.54,.1,0xfff4d7,light);
+  for(let i=0;i<20;i++) {
+    const z=6-(i+.5)*.6,y=floorAt(z);
+    b(0,z,4.9,.6,0,y,0x999d9e);
+    b(0,z+.265,4.9,.065,y,.012,0xe3d5a8);
+  }
+  for(const side of [-1,1]) {
+    const x=side*2.43;
+    b(side*7.95,0,.13,38,0,7.8,0xcad1d4,trim,true);
+    b(side*5.25,0,5.5,12,0,3.8,0x545d64);
+    for(let i=0;i<9;i++) {
+      const x=side*(2.7+i*.61);
+      b(x,6.04,.53,.12,0,3.88,i%2?0xaa8966:0xb09376);
+      b(x,-6.05,.53,.12,sill,.45,metal);
+    }
+    board(side===1?'01 - 03   수속':'04 - 06   수속',side*5.1,6.14,2.43,3.55,.88);
+    b(side*5.25,18.63,5.5,.14,0,4.1,0x6997aa,panes,true);
+    b(side*4.86,18.84,4.75,.14,0,3.9,0x8eb8cb,panes);
+    for(const i of [2.48,4.9,7.28])b(side*i,18.92,.105,.16,0,4,metal);
+    b(side*4.75,-18.5,6.5,.14,sill,4.35,0x85a6b3,panes,true);
+    const p=(z,y)=>pt(t,d+x,z,floorAt(z)+y);
+    trim.quad(p(-6,.96),p(6,.96),p(6,1.06),p(-6,1.06),metal);
+    for(let z=-6;z<=6;z+=1.5)b(x,z,.08,.08,floorAt(z)-.12,1.17,metal);
+    for(const z of [8,12,16]) {
+      b(side*6.65,z,2.35,3.6,.12,1.04,navy);
+      b(side*6.65,z,2.55,3.68,1.15,.08,white);
+      b(side*6.45,z,.09,1.25,1.24,.72,0x204e62);
+      b(side*6.5,z,.14,.23,1.2,.87,metal);
+      b(side*6.38,z,.072,1.08,1.32,.55,0x3d8495,light);
+      b(side*5.44,z,.07,3.53,.25,.05,0x67cdda,light);
+      b(side*6.9,z,.28,2.7,4.9,.08,0xece6d8,light);
+      b(side*4.6,z,.06,2.9,.13,.012,0x969996);
+    }
+    for(let z=-15;z<=-8;z+=1.25) {
+      b(side*6.4,z,1.5,.94,sill+.39,.14,navy);
+      b(side*7.1,z,.15,.94,sill+.48,.81,navy);
+      b(side*6.38,z,.16,.18,sill,.42,metal);
+    }
+    b(side*2.25,-15,1.35,1.32,sill,1.2,navy);
+    b(side*2.25,-15,.15,.14,sill+1.2,.63,metal);
+    b(side*2.25,-15,.78,.12,sill+1.62,.48,0x30556c);
+    b(side*2.25,-14.93,.66,.018,sill+1.67,.38,0x3b889d,light);
+    b(side*2.25,-14.32,1.23,.04,sill+.89,.08,0x49dfb3,light);
+    b(side*2.25,-15,1.44,1.4,sill+1.2,.08,white);
+    for(let i=-17;i<=17;i+=3)b(side*3.2,i,.22,2.6,7.55,.1,0xfff5e5,light);
+    for(const z of [7,9,11,13,15,17])b(side*1.92,z,.065,1.95,.125,.01,0x80878a);
+  }
+  for(const z of [5.6,-15.4])for(const side of [-1,1])
+    b(side*1.97,z,.055,.055,z<0?6.88:5.62,z<0 ? .8 : 2.02,metal);
+  b(0,18.72,16,.32,3.94,3.9,0x40566c);
+  b(0,-18.5,3.05,.3,sill+2.82,1.56,metal);
+  board('출발   Departures   ↑',0,18.93,4.02,5,1.16);
+  board('↑   탑승구   Gates',0,5.6,4.45,5,1.24);
+  board('01   탑승   Boarding',0,-15.4,sill+2.36,4.6,1.1);
+  for(let i=0;i<11;i++)b(0,17.4-i,.42,.89,.126,.014,gold);
+  // Telescoping glazed sections, vertical window frames and apron supports.
+  const mid=(elbow-1.5-18.5)/2, len=-elbow-17;
+  b(0,mid,3.25,len,sill-.32,.32,0x626f7a);
+  b(0,mid,3.28,len,sill+2.68,.26,white);
+  b(0,mid,2.86,len,sill,.014,0x49556a);
+  for(const side of [-1,1]) {
+    const x=side*1.52;
+    const end=side<0?elbow+1.48:elbow-1.5, center=(end-18.5)/2, span=-end-18.5;
+    b(x,center,.16,span,sill,.75,metal);
+    b(x,center,.08,span,sill+.75,1.98,0x89bfc8,panes);
+    b(x*.9,center,.09,span,sill+.97,.1,white);
+    b(side*.96,center,.07,span,sill+.02,.01,gold);
+    for(let z=-18.6;z>=end;z-=2)b(x,z,.19,.14,sill,2.74,white);
+  }
+  for(let z=-20;z>elbow;z-=3) {
+    b(0,z,.28,1.58,sill+2.58,.08,0xfff6de,light);
+    b(0,z,2.92,.04,sill+.015,.012,0x263442);
+  }
+  for(const z of [-30,-45,-57]) {
+    b(0,z,.85,.92,0,sill-.3,metal,trim,true);
+    for(const side of [-1,1])b(side*1.63,z,.25,.45,sill-.39,3.4,0xa2aab5);
+    b(0,z,3.51,.45,sill+2.66,.39,0xa2aab5);
+    b(0,z,3.51,.45,sill-.39,.38,0xa2aab5);
+  }
+  b(0,elbow-1.5,3.26,.16,sill,2.72,navy);
+  board('←   탑승   Aircraft',0,elbow-1.38,sill+1.18,2.83,.74);
+  // Last segment retracts independently of the fixed tunnel.
+  const end=jetX+1.6;
+  const span=-end-1.4,center=(end-1.4)/2;
+  b(center,elbow,span,2.94,sill-.22,.23,0x657081,sleeve);
+  b(center,elbow,span,2.94,sill+2.34,.22,0xcad3db,sleeve);
+  b(jetX+1.8,elbow,1.18,2.9,sill+1.96,.52,0x333c48,sleeve);
+  for(const side of [-1,1]) {
+    b(center,elbow+side*1.39,span,.18,sill,2.4,0x98a6ae,sleeve);
+    b(jetX+2.04,elbow+side*.96,.69,.8,sill,2.1,0x333c48,sleeve);
+    b(jetX+2.41,elbow+side*.61,.07,.12,sill,2,metal,sleeve);
+    for(let i=0;i<7;i++)b(end+1.5+i*.22,elbow+side*1.23,.105,.14,sill,2.4,0x35414a,sleeve);
+  }
+  for(let i=2;i<=7;i++) {
+    b(-i,elbow,.055,2.6,sill+.012,.01,metal,sleeve);
+    b(-i,elbow,.15,.82,sill+2.3,.05,0xffffff,sleeve);
+  }
+  // Forward galley and first rows. This disappears with the parked airframe.
+  b(jetX,elbow-3,3.58,8,sill-.14,.155,0x2a3e57,cabin);
+  b(jetX,elbow-3,2.44,8,sill+2.02,.13,white,cabin);
+  b(jetX,elbow+.65,3.35,.1,sill,2,0xd1d9db,cabin);
+  b(jetX,elbow-7.04,3.52,.1,sill,2,0xa0adb6,cabin);
+  b(jetX-1.65,elbow,.13,1.9,sill,1.94,white,cabin);
+  for(const side of [-1,1]) {
+    const x=jetX+side*1.12;
+    b(x,elbow-3.94,.75,6.12,sill+1.67,.33,white,cabin);
+    b(jetX+side*.62,elbow-3.48,.12,6.94,sill+1.99,.03,0xfff6e5,cabin);
+    for(let i=0;i<4;i++)b(jetX+side*.735,elbow-1.21-i*1.52,.04,.04,sill+1.69,.28,metal,cabin);
+    for(let i=0;i<6;i++){
+      const z=elbow-1.45-i*.91;
+      for(let j=-1;j<=1;j++) {
+        b(x+j*.43,z,.4,.58,sill+.29,.19,navy,cabin);
+        b(x+j*.43,z-.21,.36,.085,sill+1.04,.19,white,cabin);
+        b(x+j*.43-.2,z,.04,.5,sill+.55,.065,metal,cabin);
+      }
+      b(x,z-.31,1.25,.14,sill+.43,.82,0x2b4b7a,cabin);
+
+    }
+  }
+}

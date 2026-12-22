@@ -1,3 +1,5 @@
+import {boarding,jetX,hallHalf} from './boarding.js';
+import {terminalInterior} from './terminal.js';
 import { point, distance } from './layout.js';
 
 // Geometry is local to the airfield. This keeps sub-metre paint and window
@@ -52,6 +54,8 @@ export function buildAirport(T,scene,collider,field) {
   const paving=batch(T,root,mat({map:aggregate(T)}));
   const trim=batch(T,root,mat({}));
   const glass=batch(T,root,mat({metalness:.32,roughness:.19,emissive:0x102437}));
+  const panes=batch(T,root,mat({transparent:true,opacity:.26,depthWrite:false}));
+  const light=batch(T,root,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
   const white=0xf3f2e7, yellow=0xfac343;
   const pt=(s,d,k,y)=>[s.x-root.position.x+d*s.u-k*s.v,y,s.z-root.position.z+d*s.v+k*s.u];
   const corners=(s,d,k,len,w,y)=>[
@@ -63,6 +67,7 @@ export function buildAirport(T,scene,collider,field) {
   function box(t,d,k,len,w,base,h,c,b=trim,solid=false) {
     const bottom=corners(t,d,k,len,w,base),top=corners(t,d,k,len,w,base+h);
     b.quad(...top,c);
+    if(base>0)b.quad(bottom[3],bottom[2],bottom[1],bottom[0],c);
     for(let i=0;i<4;i++) {
       const j=(i+1)%4;
       b.quad(bottom[i],bottom[j],top[j],top[i],c);
@@ -80,9 +85,9 @@ export function buildAirport(T,scene,collider,field) {
   // A single atlas for reciprocal identifiers and the bilingual gate boards.
   const canvas=document.createElement('canvas');
   // Up to four cells per runway (two numbers and two suffixes),
-  // plus two per terminal. Incheon needs 20 cells.
+  // plus eight per terminal. Incheon needs 32 cells.
   canvas.width=1024;
-  canvas.height=128*(2*field.strips.length+field.terminals.length);
+  canvas.height=128*(2*field.strips.length+4*field.terminals.length);
   const ctx=canvas.getContext('2d');
   const atlas=new T.CanvasTexture(canvas);
   atlas.colorSpace=T.SRGBColorSpace;
@@ -161,10 +166,18 @@ export function buildAirport(T,scene,collider,field) {
     // concourses around it and fill the full frontage at new terminals.
     for(const dir of [-1,1]) {
       const len=half-core, mid=dir*(core+len/2);
-      box(t,mid,0,len,37,-.2,high,0x37627a,glass,true);
-      for(let h=0;h<high;h+=4.2)box(t,mid,0,len,37.35,h,.52,0xd1d4d0);
+      const lo=mid-len/2, hi=mid+len/2;
+      const outside=x=>Math.abs(x-t.door)>hallHalf;
+      // Cut through the actual envelope and its collision footprint.
+      for(const [l,r] of [[lo,Math.min(hi,t.door-hallHalf)],[Math.max(lo,t.door+hallHalf),hi]]) {
+        if(l>=r)continue;
+        box(t,(l+r)/2,0,r-l,37,-.2,high+.2,0x37627a,glass,true);
+        for(let h=0;h<high;h+=4.2)box(t,(l+r)/2,0,r-l,37.35,h,.52,0xd1d4d0);
+      }
+      const l=Math.max(lo,t.door-hallHalf), r=Math.min(hi,t.door+hallHalf);
+      if(r>l)box(t,(l+r)/2,0,r-l,37,7.78,high-7.78,0x37627a,glass);
       const bays=Math.ceil(len/5);
-      for(let i=0;i<bays;i++)box(t,dir*(core+i*len/bays),0,.3,37.55,0,high,0xa5b4be);
+      for(let i=0;i<bays;i++)if(outside(dir*(core+i*len/bays)))box(t,dir*(core+i*len/bays),0,.3,37.55,0,high,0xa5b4be);
       box(t,mid,0,len+1,42,high,bay ? .4 : 1.05,0xe1e4e3);
       if(bay) {
         const count=Math.max(1,Math.round(len/bay)), span=len/count;
@@ -186,11 +199,11 @@ export function buildAirport(T,scene,collider,field) {
       if(fins)for(let i=1;i<bays;i++)
         box(t,dir*(core+i*len/bays),19.34,.21,1.6,5.2,high-5.2,0xdddcd5);
       box(t,mid,23,len,10,4.65,.55,0xc3cace);
-      for(let i=4;i<len;i+=12)box(t,dir*(core+i),26,.5,.5,0,4.7,0xc5c8c6);
+      for(let i=4;i<len;i+=12)if(Math.abs(dir*(core+i)-t.door)>3)box(t,dir*(core+i),26,.5,.5,0,4.7,0xc5c8c6);
     }
     // Sidewalk, curb and striped crossing in the passenger forecourt.
     // The Gimpo landmark has its own projecting tower and approach.
-    const doors=t.id?[ -(half+core)/2,(half+core)/2 ]:[0];
+    const doors=[t.door];
     if(t.id!=='gimpo-airport') {
       flat(t,0,35.8,t.w,11,.081,0x505257,paving);
       for(const k of [30.8,40.8])flat(t,0,k,t.w,.22,.093,white);
@@ -200,11 +213,6 @@ export function buildAirport(T,scene,collider,field) {
     for(const d of doors) {
       if(t.id!=='gimpo-airport')for(let k=-3;k<=3;k++)
         flat(t,d+k,35.8,.53,9.8,.098,white);
-      // Sliding door glazing, metal jambs, threshold and waiting canopy.
-      box(t,d,18.95,7,.52,0,3.8,0x1d3c4d,glass);
-      for(const j of [-3.5,-1.75,0,1.75,3.5])
-        box(t,d+j,19.25,.12,.12,0,3.8,0xd1d7dc);
-      box(t,d,19.25,7.2,.18,3.72,.18,0xe5eced);
       flat(t,d,20.2,7,1.9,.08,0x575c60);
       for(let i=0;i<9;i++)flat(t,d,21.6+i*.94,1,.87,.083,0xe5b33a);
       for(const k of [-4,0,4])lamp(t,d+k,25,4.49,0xffe9b8);
@@ -223,26 +231,30 @@ export function buildAirport(T,scene,collider,field) {
       label(k?field.en.toUpperCase()+'  '+t.label:field.name,
         [pt(t,d-w,z,y),pt(t,d+w,z,y),pt(t,d+w,z,y+h),pt(t,d-w,z,y+h)],true);
     }
-    const stands=Math.max(1,Math.floor(t.w/60));
-    for(let j=0;j<stands;j++) {
-      const d=t.w*((j+.5)/stands-.5);
+    const stand={t,d:t.door+jetX};
+    const cabin=batch(T,root,mat({})),sleeve=batch(T,root,mat({}));
+    terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve});
+    stand.cabin=cabin.finish();
+    stand.sleeve=sleeve.finish();
+    const [x,,originZ]=pt(t,t.door,0,0);
+    stand.extend=f=>{
+      const scale=1-f, a=scale*t.u, b=scale*t.v;
+      stand.sleeve.matrixAutoUpdate=false;
+      stand.sleeve.matrix.set(
+        1-a*t.u,0,-a*t.v,a*(x*t.u+originZ*t.v),
+        0,1,0,0,
+        -b*t.u,0,1-b*t.v,b*(x*t.u+originZ*t.v),
+        0,0,0,1);
+      stand.sleeve.matrixWorldNeedsUpdate=true;
+    };
+    stand.cabin.visible=stand.sleeve.visible=false;
+    standsAt.push(stand);
+    for(let i=-Math.ceil(t.w/60);i<=Math.ceil(t.w/60);i++) {
+      const d=stand.d+i*55;
+      if(Math.abs(d)>half-17)continue;
       flat(t,d,-108,.37,104,.087,yellow);
-      for(let i=0;i<3;i++)flat(t,d,-60-i*4,6,.32,.088,yellow);
-      flat(t,d-22,-89,.32,80,.085,white);
-      flat(t,d+22,-89,.32,80,.085,white);
-      if(t.w<100) continue;
-      const occupied=j%3===0;
-      if(occupied) {
-        standsAt.push({t,d});
-        // Glazed telescoping passage and the dark sleeve at the forward door.
-        box(t,d-7,-58,9,3.4,3.4,3.2,0x9eacb6);
-        box(t,d-7,-58,9,3.55,4.5,1.4,0x244d64,glass);
-        box(t,d-2.4,-58,1.5,3.9,3.3,3.55,0x3b464e);
-      }
-      box(t,d-12,-34,4,46,4.4,3.6,0xb1bac0);
-      box(t,d-12,-34,4.15,42,5.6,1.45,0x294153,glass);
-      box(t,d-12,-56,5.6,5.4,4.1,4.3,0x626e78);
-      box(t,d-12,-52,1.2,1.2,0,4.5,0x687985,trim,true);
+      for(let j=0;j<3;j++)flat(t,d,-60-j*4,6,.32,.088,white);
+      for(const side of [-1,1])flat(t,d+side*22,-89,.32,80,.085,white);
     }
     flat(t,0,-159,t.w,.36,.09,yellow);
     // A glazed lookout with a cantilevered head where the landmark has no tower.
@@ -256,7 +268,7 @@ export function buildAirport(T,scene,collider,field) {
       lamp(t,d,0,h+11,0xff503a);
     }
   }
-  paving.finish(); trim.finish(); glass.finish();
+  paving.finish(); trim.finish(); glass.finish(); panes.finish(); light.finish();
   const labels=new T.BufferGeometry();
   labels.setAttribute('position',new T.Float32BufferAttribute(lp,3));
   labels.setAttribute('uv',new T.Float32BufferAttribute(luv,2));
@@ -269,12 +281,24 @@ export function buildAirport(T,scene,collider,field) {
   collider.addExtra(boxes);
   scene.add(root);
   let parked=[];
-  return {root,boxes,standsAt,
+  function detach(stand,away) {
+    stand.away=away;
+    stand.cabin.visible=!away;
+    if(!away)stand.extend(1);
+    stand.show(!away);
+    if(away)collider.removeExtra([stand.hull]);
+    else collider.addExtra([stand.hull]);
+  }
+  const gate=collider.airport=boarding(field,standsAt,()=>parked.length>0,detach);
+  return {root,boxes,standsAt,boarding:gate,
     fill(T,craft,place){
       parked=place(T,craft,root,standsAt);
       collider.addExtra(parked);
+      for(const stand of standsAt)stand.cabin.visible=stand.sleeve.visible=true;
     },
     dispose(){
+      gate.clear();
+      if(collider.airport===gate)delete collider.airport;
       root.removeFromParent();
       collider.removeExtra(boxes);
       if(parked.length)collider.removeExtra(parked);

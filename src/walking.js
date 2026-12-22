@@ -88,7 +88,7 @@ export function createWalking(
       st.yaw += Mat(Ms(d), Mc(d)) * Mn(1, dt * 12); st.walkPhase += dt * sp * 1.7;
     } else st.walkPhase *= .85;
     if(mv)avoidPalaceProps(P);
-    const floor=hallStep(P,oldX,oldZ,dt,st,heightAt);
+    const floor=coll.airport?.walk(P,oldX,oldZ,st,toast)??hallStep(P,oldX,oldZ,dt,st,heightAt);
     if(floor!=null)P.y=floor;
     else coll.push(P, .35, P.y + .5);
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);

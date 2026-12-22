@@ -16323,6 +16323,17 @@
   "군산공항": "Gunsan Airport",
   "원주공항": "Wonju Airport",
   "국제": "International",
+  "여객청사 정문에서 탑승교를 따라 기내로 들어가세요.": "Walk through the terminal and jet bridge to board.",
+  "← 왼쪽 기내 입구": "← Turn left to enter the aircraft",
+  "탑승 준비 중": "Gate closed",
+  "탑승교 분리 후 후진합니다. 활주로까지 이동은 생략합니다.": "Bridge retracting. Pushing back, then skipping taxi to the runway.",
+  "이륙 준비 완료! W 가속, 스페이스바 기수 올리기": "Ready for takeoff! W to accelerate, Space to pitch up.",
+  "기내 도착! F 또는 여객기 출발 버튼을 누르세요.": "On board! Press F or select Depart by plane.",
+  "01 - 03 수속": "01 - 03 Check-in",
+  "04 - 06 수속": "04 - 06 Check-in",
+  "01 탑승 Boarding": "01 Boarding",
+  "← 탑승 Aircraft": "← Aircraft",
+  "여객기 출발": "Depart by plane",
   "여객청사 {0}": "Passenger Terminal {0}",
   "활주로 {0}": "Runway {0}"
 }

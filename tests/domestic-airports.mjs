@@ -4,9 +4,10 @@ import * as T from '../src/three-ns.js';
 import { gunzipSync } from 'node:zlib';
 import { decode } from '../public/app-ext/craft-pack.js';
 import { parkedJets } from '../public/airports/stands.js';
-import { airports, distance, grade, lineup, pavementLevel, point } from '../public/airports/layout.js';
+import { airports, local, distance, grade, lineup, pavementLevel, point } from '../public/airports/layout.js';
 import { airTree, clearBuildings, outsidePavement } from '../public/airports/clearance.js';
 import { airportRows } from '../public/airports/search.js';
+import { elbow, jetX, jetZ, sill } from '../public/airports/boarding.js';
 import { buildAirport } from '../public/airports/render.js';
 import { placeVehicle } from '../src/fleet/boarding.js';
 import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
@@ -26,6 +27,53 @@ const scene = new T.Scene();
 const craft=decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airliner.bin'))));
 const coll = { lineup, extra:[], push(){}, addExtra(b){this.extra.push(...b);},
   removeExtra(b){this.extra=this.extra.filter(item=>!b.includes(item));} };
+function checkGate(a,model,s) {
+  const {t}=s, gate=model.boarding;
+  const vector=(x,z,y=0)=>{
+    const [wx,wz]=point(t,t.door+x,z);
+    return new T.Vector3(wx,a.y+y,wz);
+  };
+  const st={pos:vector(0,24),car:{pos:vector(-60,-60)},mode:'walk',onGround:true};
+  const p=st.pos, noop=()=>{};
+  const mode=m=>{st.mode=m};
+  const fleet={currentId:'airliner',selectVehicle(id){st.car.id=id}};
+  const use=()=>gate.use(st,fleet,noop,mode,false);
+  function move(x,z) {
+    const ox=p.x,oz=p.z;
+    p.x+=t.u*x-t.v*z;p.z+=t.v*x+t.u*z;
+    const y=gate.walk(p,ox,oz,st,noop);
+    if(y!=null)p.y=y;
+    return y;
+  }
+  const at=()=>local(t,p.x,p.z);
+  assert.ok(gate.block(st,'airliner',noop),'cannot summon the scheduled aircraft at the curb');
+  assert.equal(gate.block(st,'plane',noop),false);
+  move(0,-12);use();
+  assert.equal(st.mode,'walk','no boarding from the lobby');
+  move(0,-12);assert.ok(Math.abs(p.y-a.y-1.785)<.01);
+  move(0,-35);move(6,0);
+  assert.ok(at()[0]-t.door<=1.05,'stay inside the bridge');
+  use();assert.equal(st.mode,'walk');
+  move(0,-35);move(-11,0);
+  assert.ok(Math.abs(at()[1]-elbow)<.45);
+  assert.ok(Math.abs(at()[0]-t.door-jetX)<.46);
+  assert.ok(Math.abs(p.y-a.y-sill)<.01);
+  // The passenger can change their mind before taking control.
+  move(12,0);move(0,35);move(0,30);
+  assert.ok(Math.abs(at()[0]-t.door)<.1);
+  move(0,21);assert.equal(st.hallEye,false);
+  p.copy(vector(0,-36));assert.equal(move(0,1),undefined,'not pulled up from apron level');
+  p.copy(vector(0,24));move(0,-84.3);move(-10,0);
+  assert.ok(use());
+  assert.equal(st.mode,'drive');assert.equal(st.car.id,'airliner');
+  assert.ok(!s.cabin.visible&&!coll.extra.includes(s.hull));
+  assert.ok(st.car.pos.distanceTo(vector(jetX,jetZ))<.01);
+  for(let i=0;i<72;i++)gate.pushback(st,.1);
+  assert.ok(lineup(st.car.pos.x,st.car.pos.z));
+  gate.update(st.car.pos);
+  assert.ok(s.cabin.visible && coll.extra.includes(s.hull));
+}
+
 const normal = {x:1,z:2,dx:0,dz:1};
 const tiles=new Map();
 function ground(x,z) {
@@ -43,13 +91,15 @@ function ground(x,z) {
 for(const a of airports) {
   const model=buildAirport(T,scene,coll,a);
   assert.equal(scene.children.length,1);
-  assert.equal(model.root.children.length,5,'batched geometry');
+  assert.equal(model.root.children.length,7+2*a.terminals.length,'batched geometry and detachable sleeves');
   const labels=model.root.children.find(o=>o.material.map?.isCanvasTexture);
   assert.ok(labels.geometry.attributes.uv.array.every(v=>v>=0 && v<=1),'all airport signs fit the atlas');
+  assert.equal(model.standsAt.length,a.terminals.length);
   if(model.standsAt.length) {
     model.fill(T,craft,parkedJets);
     assert.equal(model.root.getObjectByName('parked-airliners').count,model.standsAt.length);
   }
+  for(const s of model.standsAt)checkGate(a,model,s);
   for(const o of model.root.children) {
     o.geometry.computeBoundingSphere();
     assert.ok(Number.isFinite(o.geometry.boundingSphere.radius));
@@ -87,6 +137,7 @@ for(const a of airports) {
     }
   }
   model.dispose();
+  assert.equal(coll.airport,undefined);
   assert.equal(scene.children.length+coll.extra.length,0,'unloading removes the mesh and collision shapes');
 }
 globalThis.document=saved;

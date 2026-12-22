@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../ui/transport.js', './fleet-wheels.js', './fleet-aircraft.js', './fleet-damage.js']);
+    assert.deepEqual(imps, ['../ui/transport.js', './fleet-boarding.js', './fleet-wheels.js', './fleet-aircraft.js', './fleet-damage.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
@@ -142,6 +142,11 @@ for (const f of walk('public/app-ext')) {
         assert.notDeepEqual(trace(paintSite, 1, lamps), trace(paintSite, 2, lamps));
       }
     }
+  } else if (f === 'public/app-ext/search.js') {
+    // Search may share the public airfield coordinates, never scene or fleet code.
+    assert.deepEqual(imps, ['../airports/search.js']);
+    const {airportRows}=await import('../public/airports/search.js');
+    assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {
     // Keep the original glazing and hotel name when entering the new lobby.
     assert.deepEqual(imps, ['./north-monuments.js']);
