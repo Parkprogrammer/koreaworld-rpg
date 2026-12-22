@@ -207,6 +207,7 @@ for (const check of [plan(['package.json']), withPackage(pc, 'package-lock.json'
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
+assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
 // A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
 assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
