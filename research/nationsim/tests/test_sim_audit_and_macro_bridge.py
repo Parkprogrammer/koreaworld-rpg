@@ -154,6 +154,27 @@ def _make_mock_macro_server(expected_token: str = ""):
                     }
                 ]
                 self._send_json(200, {"ok": True, "shock": body})
+            elif path == "/experiment":
+                state_box.setdefault("experiment_received", []).append(body)
+                weeks = body.get("weeks", 12)
+                if isinstance(weeks, bool) or not isinstance(weeks, int) or weeks < 1 or weeks > 104 or body.get("force_400"):
+                    self._send_json(400, {"ok": False, "error": "bad_request", "detail": "invalid experiment spec", "estimated": True})
+                else:
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "experimentId": f"exp-mock-{weeks}w",
+                            "weeks": weeks,
+                            "liveMutated": False,
+                            "matchedRng": True,
+                            "ate": {"seoul": {"sat": 1.2, "commuteMin": -4.5}, "nation": {"sat": 0.4, "cpiYoY": 0.0}},
+                            "seoulGuAte": [{"code": f"gu{i}", "satDelta": 1.2} for i in range(25)],
+                            "sidoAte": [{"short": f"s{i}", "satDelta": 0.4} for i in range(17)],
+                            "estimated": True,
+                            "disclaimer": "Counterfactual model estimate, not a real-world prediction.",
+                        },
+                    )
             else:
                 self._send_json(404, {"ok": False, "error": "not found"})
 
@@ -168,6 +189,7 @@ def _make_mock_mind_server():
     mind_box = {
         "briefs": [],
         "social_ticks": [],
+        "reflections_queries": [],
         "sentiment": {
             "meanMood": 0.12,
             "lonelinessRate": 0.22,
@@ -194,9 +216,28 @@ def _make_mock_mind_server():
             return json.loads(raw or "{}")
 
         def do_GET(self):
-            path = self.path.split("?", 1)[0]
+            path, _, qs = self.path.partition("?")
             if path == "/sentiment":
                 self._send_json(200, mind_box["sentiment"])
+            elif path == "/reflections":
+                mind_box["reflections_queries"].append(qs)
+                if "id=" in qs and qs.split("id=", 1)[1].split("&", 1)[0]:
+                    mid = qs.split("id=", 1)[1].split("&", 1)[0]
+                    self._send_json(
+                        200,
+                        {
+                            "owner": mid,
+                            "levels": {"l0Count": 6, "l1Count": 2, "l2Count": 1},
+                            "l1": [{"id": "l1:1", "level": 1, "theme": "social", "evidenceIds": [0, 1]}],
+                            "l2": [{"id": "l2:1", "level": 2, "theme": "social", "evidenceNodeIds": ["l1:1"]}],
+                            "edges": [{"from": "l1:1", "to": "l2:1", "fromLevel": 1, "toLevel": 2, "live": True}],
+                            "themes": {"social": 2, "work_economy": 0, "housing_place": 0, "wellbeing": 0, "civic_trust": 0},
+                            "compaction": {"compactions": 0, "evictedTotal": 0, "maxMemories": 96, "currentMemories": 9},
+                            "estimated": True,
+                        },
+                    )
+                else:
+                    self._send_json(400, {"error": "id required"})
             else:
                 self._send_json(404, {"ok": False})
 
@@ -597,6 +638,296 @@ class TestMacroBridge(unittest.TestCase):
         self.assertFalse(shk["ok"])
         self.assertTrue(shk["error"])
 
+    def test_post_experiment_preserves_connection_on_400_and_coupler_read_only(self):
+        token = "exp-bridge-secret"
+        macro_srv, _, macro_url, macro_box = _make_mock_macro_server(expected_token=token)
+        mind_srv, _, mind_url, _mind_box = _make_mock_mind_server()
+        try:
+            mc = MacroHttpClient(macro_url, token=token, timeout=2.0)
+            msc = MindSocialClient(mind_url, timeout=2.0)
+            coupler = MacroCoupler(mc, mind_social_client=msc, auditor=RealityAuditor())
+
+            # Populate live cached macro_state first
+            snap = {
+                "clock": {"day": 3, "hour": 14.0, "weekday": 3, "weekend": False},
+                "agents": 1000,
+                "activities": {"home": 350, "work": 350, "school": 100, "shop": 100, "leisure": 50, "transit": 50},
+            }
+            coupler.sync_step(snap, force=True)
+            self.assertTrue(mc.connected)
+            cached_before = json.loads(json.dumps(coupler.macro_state))
+            directives_before = json.loads(json.dumps(coupler.directives))
+            news_before = json.loads(json.dumps(coupler.news))
+
+            # 200 OK experiment
+            code, res = coupler.run_experiment({"weeks": 8, "treatment": {"policy": {"seoul": {"wfh": 0.3}}}})
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["available"])
+            self.assertTrue(res["estimated"])
+            self.assertEqual(res["weeks"], 8)
+            self.assertTrue(mc.connected)
+            self.assertEqual(coupler.status()["experiment_calls"], 1)
+
+            # 400 from macro-service MUST keep mc.connected == True
+            code400, res400 = coupler.run_experiment({"weeks": 8, "force_400": True})
+            self.assertEqual(code400, 400)
+            self.assertFalse(res400["ok"])
+            self.assertTrue(res400["available"])
+            self.assertTrue(res400["estimated"])
+            self.assertTrue(mc.connected, "HTTP 400 must preserve MacroHttpClient.connected == True")
+
+            # Live cached state untouched by experiments
+            self.assertEqual(coupler.macro_state, cached_before)
+            self.assertEqual(coupler.directives, directives_before)
+            self.assertEqual(coupler.news, news_before)
+            self.assertEqual(len(macro_box["experiment_received"]), 2)
+
+            # MindSocialClient.get_reflections works cleanly
+            refl = msc.get_reflections("m0")
+            self.assertIsNotNone(refl)
+            self.assertEqual(refl["owner"], "m0")
+            self.assertEqual(refl["levels"]["l2Count"], 1)
+            self.assertTrue(refl["estimated"])
+
+            # Offline macro returns 503 cleanly
+            dead_port = _unused_local_port()
+            dead_mc = MacroHttpClient(f"http://127.0.0.1:{dead_port}", timeout=0.3)
+            dead_coupler = MacroCoupler(dead_mc)
+            c503, r503 = dead_coupler.run_experiment({"weeks": 4})
+            self.assertEqual(c503, 503)
+            self.assertFalse(r503["ok"])
+            self.assertFalse(r503["available"])
+            self.assertTrue(r503["estimated"])
+            self.assertFalse(dead_mc.connected)
+        finally:
+            macro_srv.shutdown()
+            macro_srv.server_close()
+            mind_srv.shutdown()
+            mind_srv.server_close()
+
+
+class TestBackboneExperimentAndReflections(unittest.TestCase):
+    def _http(self, url: str, method: str = "GET", body: dict | None = None, headers: dict[str, str] | None = None):
+        import urllib.error
+        import urllib.request
+
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        hdrs = dict(headers or {})
+        if data is not None:
+            hdrs.setdefault("Content-Type", "application/json")
+        req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+
+    def _ws_exchange(self, port: int, token: str, msg_obj: dict) -> dict:
+        import base64
+        import os
+        import struct
+
+        sock = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+        sock.settimeout(5.0)
+        try:
+            key = base64.b64encode(os.urandom(16)).decode("ascii")
+            req = (
+                f"GET /?token={token} HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            ).encode("ascii")
+            sock.sendall(req)
+            buf = bytearray()
+            while b"\r\n\r\n" not in buf:
+                buf.extend(sock.recv(4096))
+            sep = buf.index(b"\r\n\r\n")
+            del buf[:sep + 4]
+
+            payload = json.dumps(msg_obj).encode("utf-8")
+            mask = os.urandom(4)
+            frame = bytearray([0x81])
+            n = len(payload)
+            if n < 126:
+                frame.append(0x80 | n)
+            else:
+                frame.append(0x80 | 126)
+                frame.extend(struct.pack("!H", n))
+            frame.extend(mask)
+            frame.extend(bytes(payload[i] ^ mask[i % 4] for i in range(n)))
+            sock.sendall(bytes(frame))
+
+            # Read server frames until matching rid arrives
+            target_rid = msg_obj.get("rid")
+            while True:
+                while len(buf) < 2:
+                    buf.extend(sock.recv(4096))
+                b0, b1 = buf[0], buf[1]
+                plen = b1 & 0x7F
+                hdr_len = 2
+                if plen == 126:
+                    while len(buf) < 4:
+                        buf.extend(sock.recv(4096))
+                    plen = struct.unpack("!H", buf[2:4])[0]
+                    hdr_len = 4
+                elif plen == 127:
+                    while len(buf) < 10:
+                        buf.extend(sock.recv(4096))
+                    plen = struct.unpack("!Q", buf[2:10])[0]
+                    hdr_len = 10
+                while len(buf) < hdr_len + plen:
+                    buf.extend(sock.recv(4096))
+                raw = bytes(buf[hdr_len:hdr_len + plen])
+                del buf[:hdr_len + plen]
+                if (b0 & 0x0F) == 1:
+                    parsed = json.loads(raw.decode("utf-8"))
+                    if parsed.get("rid") == target_rid:
+                        return parsed
+        finally:
+            sock.close()
+
+    def test_backbone_experiment_http_ws_and_reflections(self):
+        import asyncio
+        from nationsim import backbone, population, regions
+        from nationsim.backend import Backend
+        from nationsim.clock import WorldClock
+        from nationsim.engine import Engine
+        from nationsim.server import TileHub
+
+        token = "bb-exp-secret"
+        macro_srv, _, macro_url, _ = _make_mock_macro_server(expected_token=token)
+        mind_srv, _, mind_url, _ = _make_mock_mind_server()
+        reg = regions.synthetic(2, 2)
+        pop = population.build(reg, 200, seed=11)
+        eng = Engine(pop, Backend("numpy"), t_start=8.0 * 3600.0)
+        hub = TileHub(eng, WorldClock())
+
+        srv = backbone.BackboneServer(
+            hub,
+            token=token,
+            macro_url=macro_url,
+            minds_url=mind_url,
+            tick_real_s=0.5,
+            idle_tick_s=2.0,
+            heartbeat_s=30.0,
+            macro_every=60.0,
+            social_every=60.0,
+            audit_every=60.0,
+            calibrate_every=60.0,
+            panel_every=60.0,
+            log=lambda *a, **k: None,
+        )
+
+        port_box: list[int] = []
+        ready_evt = threading.Event()
+
+        def _ready(bound_port):
+            port_box.append(bound_port)
+            ready_evt.set()
+
+        loop_holder: list[asyncio.AbstractEventLoop] = []
+
+        def _runner():
+            loop = asyncio.new_event_loop()
+            loop_holder.append(loop)
+            asyncio.set_event_loop(loop)
+            try:
+                loop.run_until_complete(srv.run("127.0.0.1", 0, ready=_ready))
+            finally:
+                loop.close()
+
+        th = threading.Thread(target=_runner, daemon=True)
+        th.start()
+        self.assertTrue(ready_evt.wait(timeout=5.0), "BackboneServer failed to start")
+        bb_port = port_box[0]
+        base = f"http://127.0.0.1:{bb_port}"
+        auth = {"Authorization": f"Bearer {token}"}
+
+        try:
+            # 1. Auth required (401)
+            c401, _ = self._http(f"{base}/api/experiment", method="POST", body={"weeks": 4})
+            self.assertEqual(c401, 401)
+
+            # 2. Strict local 400 validation before calling macro-service
+            for bad in (
+                {"weeks": 0},
+                {"weeks": 105},
+                {"weeks": True},
+                {"weeks": 1.5},
+                {"weeks": "12"},
+                {"calibrationMode": "bogus"},
+                {"treatment": "not-an-object"},
+                {"treatment": {"shocks": [{} for _ in range(17)]}},
+            ):
+                c400, r400 = self._http(f"{base}/api/experiment", method="POST", body=bad, headers=auth)
+                self.assertEqual(c400, 400, f"Expected 400 for {bad}, got {c400}")
+                self.assertFalse(r400["ok"])
+                self.assertEqual(r400["error"], "bad_request")
+
+            # 3. Valid POST /api/experiment -> 200
+            c200, r200 = self._http(
+                f"{base}/api/experiment",
+                method="POST",
+                body={"weeks": 6, "treatment": {"policy": {"seoul": {"wfh": 0.25}}}},
+                headers=auth,
+            )
+            self.assertEqual(c200, 200)
+            self.assertTrue(r200["ok"])
+            self.assertTrue(r200["available"])
+            self.assertTrue(r200["estimated"])
+            self.assertEqual(len(r200["seoulGuAte"]), 25)
+            self.assertEqual(len(r200["sidoAte"]), 17)
+
+            # 4. WS {"experiment": {...}, "rid": 77}
+            ws_res = self._ws_exchange(
+                bb_port,
+                token,
+                {"experiment": {"weeks": 4, "treatment": {"policy": {"seoul": {"wfh": 0.2}}}}, "rid": 77},
+            )
+            self.assertEqual(ws_res.get("rid"), 77)
+            self.assertTrue(ws_res["experiment"]["ok"])
+            self.assertEqual(ws_res["experiment"]["weeks"], 4)
+
+            # 5. GET /api/reflections?id=m0 (400 missing id, 200 valid)
+            r_miss, _ = self._http(f"{base}/api/reflections", headers=auth)
+            self.assertEqual(r_miss, 400)
+            r_ok, r_data = self._http(f"{base}/api/reflections?id=m0", headers=auth)
+            self.assertEqual(r_ok, 200)
+            self.assertEqual(r_data["owner"], "m0")
+            self.assertEqual(r_data["levels"]["l2Count"], 1)
+            self.assertTrue(r_data["estimated"])
+
+            # 6. 503 when macro/minds offline
+            macro_srv.shutdown()
+            macro_srv.server_close()
+            c503, r503 = self._http(f"{base}/api/experiment", method="POST", body={"weeks": 4}, headers=auth)
+            self.assertEqual(c503, 503)
+            self.assertFalse(r503["ok"])
+            self.assertFalse(r503["available"])
+
+            mind_srv.shutdown()
+            mind_srv.server_close()
+            m503, m503_data = self._http(f"{base}/api/reflections?id=m0", headers=auth)
+            self.assertEqual(m503, 503)
+            self.assertFalse(m503_data["ok"])
+        finally:
+            if loop_holder:
+                loop_holder[0].call_soon_threadsafe(srv.stop)
+            th.join(timeout=5.0)
+            try:
+                macro_srv.shutdown()
+                macro_srv.server_close()
+            except Exception:
+                pass
+            try:
+                mind_srv.shutdown()
+                mind_srv.server_close()
+            except Exception:
+                pass
+
 
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):
@@ -605,6 +936,7 @@ class TestPunctuationHygiene(unittest.TestCase):
         targets = [
             nationsim_dir / "sim_audit.py",
             nationsim_dir / "macro_bridge.py",
+            nationsim_dir / "backbone.py",
             nationsim_dir / "tests" / "test_sim_audit_and_macro_bridge.py",
         ]
         for path in targets:

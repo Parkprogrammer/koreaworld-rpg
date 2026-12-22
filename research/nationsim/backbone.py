@@ -627,11 +627,58 @@ class MindHttpProxy:
 
 
 # ------------------------------------------------------------------------------ Extended Fanout
+def _validate_experiment_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/experiment and WS experiment payloads before calling macro-service."""
+    if not isinstance(payload, dict):
+        return "experiment payload must be a JSON object"
+    if "weeks" in payload and payload["weeks"] is not None:
+        w = payload["weeks"]
+        if isinstance(w, bool) or not isinstance(w, int) or w < 1 or w > 104:
+            return "weeks must be an integer between 1 and 104"
+    if "calibrationMode" in payload and payload["calibrationMode"] is not None:
+        cm = payload["calibrationMode"]
+        if cm not in ("off", "inherit"):
+            return 'calibrationMode must be "off" or "inherit"'
+    if "seed" in payload and payload["seed"] is not None:
+        s = payload["seed"]
+        if isinstance(s, bool) or not isinstance(s, int):
+            return "seed must be an integer"
+    for bkey in ("includeTrajectory", "includeSectors"):
+        if bkey in payload and payload[bkey] is not None and not isinstance(payload[bkey], bool):
+            return f"{bkey} must be a boolean"
+    for arm_key in ("control", "treatment"):
+        if arm_key in payload and payload[arm_key] is not None:
+            arm = payload[arm_key]
+            if not isinstance(arm, dict):
+                return f"{arm_key} must be a JSON object"
+            if "policy" in arm and arm["policy"] is not None and not isinstance(arm["policy"], dict):
+                return f"{arm_key}.policy must be a JSON object"
+            if "shocks" in arm and arm["shocks"] is not None:
+                shocks = arm["shocks"]
+                if not isinstance(shocks, list):
+                    return f"{arm_key}.shocks must be a list"
+                if len(shocks) > 16:
+                    return f"{arm_key}.shocks cannot exceed 16 entries"
+                if any(not isinstance(item, dict) for item in shocks):
+                    return f"{arm_key}.shocks entries must be JSON objects"
+    if "policy" in payload and payload["policy"] is not None and not isinstance(payload["policy"], dict):
+        return "policy must be a JSON object"
+    if "shocks" in payload and payload["shocks"] is not None:
+        shocks = payload["shocks"]
+        if not isinstance(shocks, list):
+            return "shocks must be a list"
+        if len(shocks) > 16:
+            return "shocks cannot exceed 16 entries"
+        if any(not isinstance(item, dict) for item in shocks):
+            return "shocks entries must be JSON objects"
+    return None
+
+
 class BackboneFanout(Fanout):
-    """Fanout subclass adding async {"chat": ...}, {"oracle": ...}, {"policy": ...}, {"shock": ...} routing,
+    """Fanout subclass adding async {"chat": ...}, {"oracle": ...}, {"policy": ...}, {"shock": ...}, {"experiment": ...} routing,
     order-independent JSON command dispatch, and client count change notification for active/idle wakeup."""
 
-    def __init__(self, *args, on_chat=None, on_oracle=None, on_policy=None, on_shock=None, on_calibrate=None, on_panel=None, on_client_change=None, **kwargs):
+    def __init__(self, *args, on_chat=None, on_oracle=None, on_policy=None, on_shock=None, on_calibrate=None, on_panel=None, on_experiment=None, on_client_change=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.on_chat = on_chat
         self.on_oracle = on_oracle
@@ -639,6 +686,7 @@ class BackboneFanout(Fanout):
         self.on_shock = on_shock
         self.on_calibrate = on_calibrate
         self.on_panel = on_panel
+        self.on_experiment = on_experiment
         self.on_client_change = on_client_change
 
     def _consume_ask_budget(self, c: Client, relay: bool) -> str | None:
@@ -812,6 +860,9 @@ class BackboneFanout(Fanout):
                 if "panel" in data:
                     self._start_macro_cmd(c, "panel", self.on_panel, data)
                     continue
+                if "experiment" in data:
+                    self._start_macro_cmd(c, "experiment", self.on_experiment, data)
+                    continue
                 if "sub" in data:
                     self.stats["sub_msgs"] += 1
                     if not self._allow_sub(c):
@@ -968,6 +1019,7 @@ class BackboneServer:
             on_shock=self._shock,
             on_calibrate=self._calibrate,
             on_panel=self._panel,
+            on_experiment=self._experiment_ws,
             on_client_change=self._on_client_change,
         )
 
@@ -1623,6 +1675,41 @@ class BackboneServer:
         if not isinstance(res, dict):
             return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
         return 200, res
+
+    async def _get_reflections_payload(self, mid: str) -> tuple[int, dict]:
+        if not mid:
+            return 400, {"ok": False, "error": "bad_request", "estimated": True}
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.mind_social_client.get_reflections(mid))
+        if not isinstance(res, dict):
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, res
+
+    async def _experiment(self, payload: dict) -> tuple[int, dict]:
+        err = _validate_experiment_payload(payload)
+        if err is not None:
+            return 400, {
+                "ok": False,
+                "available": bool(self.macro_client),
+                "error": "bad_request",
+                "detail": err,
+                "estimated": True,
+            }
+        if not self.macro_url or self.macro_client is None:
+            return 503, {
+                "ok": False,
+                "available": False,
+                "error": "macro_not_configured",
+                "estimated": True,
+            }
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_experiment(payload))
+
+    async def _experiment_ws(self, payload: dict) -> dict:
+        _code, res = await self._experiment(payload)
+        return res
 
     async def _get_macro_payload(self) -> tuple[int, dict]:
         if not self.macro_url or self.macro_client is None:
@@ -2460,6 +2547,12 @@ class BackboneServer:
                 await self._send_http_json(writer, code, res)
                 return
 
+            if method == "GET" and path == "/api/reflections":
+                mid = (query.get("id") or [""])[0].strip()
+                code, res = await self._get_reflections_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
             if method == "POST" and path in (
                 "/api/chat",
                 "/api/oracle",
@@ -2468,6 +2561,7 @@ class BackboneServer:
                 "/api/calibration/run",
                 "/api/calibration/reload",
                 "/api/panel",
+                "/api/experiment",
             ):
                 max_body = 131072 if path == "/api/oracle" else 65536
                 te = headers.get("transfer-encoding", "").lower()
@@ -2530,6 +2624,8 @@ class BackboneServer:
                 elif path == "/api/panel":
                     res = await self._panel(payload)
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/experiment":
+                    code, res = await self._experiment(payload)
                 else:
                     res = await self._chat(payload)
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)

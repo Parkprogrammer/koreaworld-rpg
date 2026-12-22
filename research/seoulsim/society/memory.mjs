@@ -15,12 +15,12 @@ const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i
 
 export class MemoryStream {
   constructor(owner, o = {}) {
-    this.owner = owner; this.items = []; this.decay = o.decay ?? 0.995; this.w = o.weights || [1, 1, 1];
+    this.owner = owner; this.items = []; this.nextId = 0; this.decay = o.decay ?? 0.995; this.w = o.weights || [1, 1, 1];
     this.threshold = o.reflectThreshold ?? 150; this.acc = 0; this.embed = o.embed || null; this.reflections = 0;
   }
   add(t, text, kind = 'obs', who = [], importance = 3, evidence = null) {
-    const m = { id: this.items.length, t, text, kind, who, importance, evidence, last: t, tok: tok(text), vec: this.embed ? this.embed(text) : null };
-    this.items.push(m); if (kind !== 'reflection') this.acc += importance; return m;
+    const m = { id: this.nextId++, t, text, kind, who, importance, evidence, last: t, tok: tok(text), vec: this.embed ? this.embed(text) : null };
+    this.items.push(m); if (kind !== 'reflection' && kind !== 'reflection_l2' && kind !== 'belief') this.acc += importance; return m;
   }
   retrieve(query, now, k = 5) {
     if (!this.items.length) return [];
@@ -38,7 +38,7 @@ export class MemoryStream {
   due() { return this.acc >= this.threshold; }
   async reflect(now, brain, name = '') {
     this.acc = 0; this.reflections++;
-    const recent = this.items.filter(m => m.kind !== 'reflection').slice(-100);
+    const recent = this.items.filter(m => m.kind !== 'reflection' && m.kind !== 'reflection_l2' && m.kind !== 'belief').slice(-100);
     const fb = () => {
       const byWho = new Map(), byKind = new Map();
       for (const m of recent) { for (const w of m.who) byWho.set(w, (byWho.get(w) || 0) + 1); byKind.set(m.kind, (byKind.get(m.kind) || 0) + 1); }

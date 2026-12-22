@@ -30,6 +30,7 @@ import {
   loadKoreanAnchors,
   loadKoreanAnchorsStrict,
 } from './korean-calibrator.mjs';
+import { runCounterfactualExperiment } from './experiment-runner.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
 
@@ -2038,6 +2039,10 @@ export class MacroEngine {
       return false;
     }
   }
+
+  runExperiment(spec = {}) {
+    return runCounterfactualExperiment(this, spec);
+  }
 }
 
 function timingSafeTokenMatch(expected, candidate) {
@@ -2224,6 +2229,11 @@ export async function serveMacro(engine, options = {}) {
             force: Boolean(body.force),
             allowLargeJump: Boolean(body.allowLargeJump),
           });
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/experiment') {
+          const out = engine.runExperiment(body);
           return send(res, out.ok ? 200 : 400, out);
         }
 
