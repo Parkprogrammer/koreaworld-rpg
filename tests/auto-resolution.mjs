@@ -118,16 +118,16 @@ assert.equal(globalThis.__koopReflectSlow, 3, 'a chosen preset still lets window
 assert.equal(window.__game.frameGuard.steps.length, 1);
 for (let n = 0; n < 40; n++) second();
 assert.deepEqual(sizes.map(v => +v.toFixed(3)), [1.32, 1.162], 'GPU bound: resolution first, two small steps');
-assert.deepEqual(presets, ['med', 'low'], 'then the preset, one step at a time');
-assert.deepEqual(window.__game.frameGuard.steps.map(s => s[0]), ['reflect', 'dpr', 'dpr', 'quality', 'quality']);
+assert.deepEqual(presets, [], 'a desktop never steps its preset by itself (stalls, picture loss, no gain when CPU bound)');
+assert.deepEqual(window.__game.frameGuard.steps.map(s => s[0]), ['reflect', 'dpr', 'dpr']);
 // Clear headroom for a while undoes the steps in reverse order, calmly.
 window.__fps = 60; window.__game.workMs = 4;
 for (let n = 0; n < 19; n++) second();
-assert.deepEqual(presets, ['med', 'low'], 'no step back up within the first 20 seconds');
+assert.deepEqual(sizes.length, 2, 'no step back up within the first 20 seconds');
 second();
-assert.deepEqual(presets, ['med', 'low', 'med!']);
+assert.equal(sizes.length, 3);
 for (let n = 0; n < 200; n++) second();
-assert.deepEqual(presets, ['med', 'low', 'med!', 'high!']);
+assert.deepEqual(presets, []);
 assert.equal(+ratio.toFixed(3), 1.5);
 assert.equal(globalThis.__koopReflectSlow, 1);
 assert.equal(window.__game.frameGuard.steps.length, 0);
