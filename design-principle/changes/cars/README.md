@@ -26,3 +26,7 @@ Before is `main` 1cee771a, drawn with the same camera and light. Orange marks ch
 먼 거리 전환 / Switch distance: 62 m에서 같은 순간을 가까운 모델(왼쪽)과 먼 거리용 모델(오른쪽)로 그려 3배로 키웠다. 게임 화면이다. / The same moment in the game at 62 m with the near model (left) and the far model (right), enlarged 3 times.
 
 <img src="switch-distance.jpg" width="620" alt="Near and far models at 62 m">
+
+세 단계 / Three levels: 왼쪽부터 디테일(중화질 이상에서 25 m 안), 일반(25 ~ 60 m, 저화질은 가까이도), 먼 거리(60 m 밖) 모델이다. 오른쪽 세 칸은 60 m에서 본 모습을 확대했다. 모델만 따로 그렸다. / From the left: detailed (within 25 m at medium quality and above), standard (25 to 60 m, and also up close at low quality) and far (beyond 60 m). The three on the right are seen from 60 m and enlarged. Standalone renders.
+
+<img src="levels.jpg" width="900" alt="Detailed, standard and far models up close and from 60 m">

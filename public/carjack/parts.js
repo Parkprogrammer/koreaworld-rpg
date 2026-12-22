@@ -42,7 +42,7 @@ export function createParts(THREE) {
     },
     // 길거리 순찰차: 교통 배치(rIM)의 인스턴스 행렬을 그대로 같이 쓴다. 그리는 수는 그리기 직전에 맞춘다(한 프레임 어긋난 빈 무늬 방지).
     street(r) {
-      const list = mat && r?.parent ? [r, r.far].filter(Boolean) : []; // 가까운 차와 먼 차 배치
+      const list = mat && r?.parent ? [r, r.std, r.far].filter(Boolean) : []; // 디테일, 일반, 먼 차 배치
       for (const m of streets) if (!list.includes(m.src)) m.removeFromParent();
       streets = list.map(src => {
         let m = streets.find(x => x.src === src);

@@ -68,11 +68,16 @@ function outside(p, step = .008) {
 }
 
 // 먼 거리용: 겉모양, 색, 유리, 등은 그대로 두고 화면에서 1픽셀이 안 되는 작은 굴곡과 부품만 없앤다.
-export function farGeometry(geo, error = .025) {
+export const farGeometry = geo => reduce(geo, .025, false);
+// 일반 형상: 문틈 선을 남기고, 삼각형이 most개 안에 들 때까지만 합친다.
+export function stdGeometry(geo, most) {
+  for (let e = .004; ; e += .001) { const g = reduce(geo, e, true); if (g.attributes.position.count <= most * 3 || e > .02) return g; }
+}
+function reduce(geo, error, lines) {
   const g = geo.index ? geo.toNonIndexed() : geo, { position, normal, color } = g.attributes;
   const seen = outside(position.array), P = position.array;
   // 문틈 같은 1 cm 안쪽의 검은 선은 멀리서 점점이 끊겨 반짝이므로 뺀다.
-  for (let t = 0; t < seen.length; t++) if (color.array[t * 9] < .0055 && color.array[t * 9 + 2] < .0065) {
+  if (!lines) for (let t = 0; t < seen.length; t++) if (color.array[t * 9] < .0055 && color.array[t * 9 + 2] < .0065) {
     const e = [0, 1, 2].map(k => [0, 1, 2].map(j => P[t * 9 + (k + 1) % 3 * 3 + j] - P[t * 9 + k * 3 + j])), [a, b] = e;
     const area = Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
     if (area / Math.max(...e.map(v => Math.hypot(...v))) < .0095) seen[t] = 0;

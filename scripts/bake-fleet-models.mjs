@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { setFleetSpecs, FLEET_ORDER } from '../src/fleet/specs.js';
 import { setFleetDetails } from './lib/fleet-bake/details.js';
-import { farGeometry } from './lib/fleet-bake/lighten.js';
+import { farGeometry, stdGeometry } from './lib/fleet-bake/lighten.js';
 
 const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const fleetDetails = JSON.parse(fs.readFileSync('scripts/lib/fleet-bake/fleet-details.json', 'utf8'));
@@ -232,9 +232,17 @@ for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');
   trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
 }
-// 멀리 있는 차가 쓰는 가벼운 형상: 같은 모델에서 1픽셀이 안 되는 굴곡만 합친다. 이름은 원래 키 + "~far"(src/traffic/index.js).
+// 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
+// 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
+const LARGE = /^(truck_1t|shuttle|firetruck)$/;
 for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
+  const most = LARGE.test(id) ? 10000 : 5000;
+  if (!(key + '~std' in trafficModels) && n(near) > most) {
+    const std = stdGeometry(near, most);
+    trafficModels[key + '~std'] = trafficPacker.addGeo(std);
+    console.log(`  ${key}: ${n(near)} -> ${n(std)} triangles as standard`);
+  }
   if (key + '~far' in trafficModels || n(near) < 4000) continue; // 이미 가벼운 차는 한 형상만 쓴다
   const far = farGeometry(near);
   trafficModels[key + '~far'] = trafficPacker.addGeo(far);
