@@ -29,7 +29,8 @@ export function* regroup(pos, idx, pause) {
 
 // solid(vertex) tells whether the surface at that vertex may hide things behind it.
 // Returns { n, data } in the layout of the Cluster struct, with first counted from this mesh's own first index.
-export function* split(pos, idx, solid, pause) {
+// The WebGL pool (src/shell-pool.js) asks for larger runs: every run it draws is one more call for the driver.
+export function* split(pos, idx, solid, pause, most = TRIANGLES, fewest = SHORTEST, long = LONG) {
   const nt = idx.length / 3;
   let room = Math.ceil(nt / 48) + 4, buffer = new ArrayBuffer(room * 32), F = new Float32Array(buffer), U = new Uint32Array(buffer);
   let n = 0, first = 0, count = 0, opaque = true;
@@ -51,7 +52,7 @@ export function* split(pos, idx, solid, pause) {
     }
     if (count) {
       const now = Math.max(bx - ax, by - ay, bz - az), next = Math.max(Math.max(bx, hx) - Math.min(ax, lx), Math.max(by, hy) - Math.min(ay, ly), Math.max(bz, hz) - Math.min(az, lz));
-      if (count === TRIANGLES || count >= SHORTEST && (next > LONG && next > now * 1.2 || solid && s !== opaque)) close(t);
+      if (count === most || count >= fewest && (next > long && next > now * 1.2 || solid && s !== opaque)) close(t);
     }
     if (lx < ax) ax = lx; if (ly < ay) ay = ly; if (lz < az) az = lz; if (hx > bx) bx = hx; if (hy > by) by = hy; if (hz > bz) bz = hz;
     opaque &&= s; count++;

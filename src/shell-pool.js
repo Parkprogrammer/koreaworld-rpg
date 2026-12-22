@@ -8,6 +8,7 @@
 // [ARCH-3d JS 감량] tex*planes*inSphere*fr은 arch-instancing(지연 청크)과 공유.
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
+import { regroup, split } from './webgpu/cull/clusters.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
 const MAXD = 4096; // 페이지,패스당 최대 드로우(64² ID 텍스처)
@@ -24,6 +25,15 @@ export const tex = (n, per, int) => {
 export const planes = (cam, w) => fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(w)).planes;
 export const inSphere = (P, x, y, z, r) => {
   for (const p of P) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -r) return false;
+  return true;
+};
+// Large packs are cut into runs of neighbouring triangles, so a tile you stand in does not also draw what is behind you.
+// A run ends at RUN triangles, or earlier when it would stretch past SPAN metres. The drawing order never changes.
+const RUN = 512, FEW = 96, SPAN = 60;
+// Every run is a call for the driver: draw through a hidden gap shorter than this many indices.
+const GAP = 384;
+const inBox = (P, B, o) => {
+  for (const { normal: n, constant } of P) if (n.x * B[n.x < 0 ? o : o + 4] + n.y * B[n.y < 0 ? o + 1 : o + 5] + n.z * B[n.z < 0 ? o + 2 : o + 6] + constant < -.01) return false;
   return true;
 };
 // 첫 맞춤 빈 구간 할당/반납(인접 구간 병합)
@@ -61,7 +71,7 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-export function createShellPool(root, scene, present, fast) {
+export function createShellPool(root, scene, present, fast, horizon) {
   const pools = new Map(), I4 = new THREE.Matrix4();
   let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
   const UPB = 6 << 20;
@@ -167,6 +177,10 @@ export function createShellPool(root, scene, present, fast) {
   scene.onBeforeRender = function (r, s, camera, ...a) {
     gl ||= r.getContext();
     upload(r, camera);
+    if (horizon && camera.userData.main) {
+      horizon.update(camera); if (globalThis.__noHorizon) horizon.off();
+      r.occluded = horizon.hides;
+    }
     return sb.call(this, r, s, camera, ...a);
   };
   // Static shells share the snapped light projection. Reuse the plane
@@ -198,7 +212,14 @@ export function createShellPool(root, scene, present, fast) {
     for (const r of page.ranges) {
       if (!r.ok || !r.vis.visible || (shadow && !r.cast)) continue;
       if (shadow ? !casts(r, P) : !inSphere(P, r.x, r.y, r.z, r.rad)) continue;
-      S[k] = r.is * 4; C[k++] = r.ni;
+      const hide = horizon && !shadow && cam.userData?.main;
+      const F = r.runs;
+      if (!F || globalThis.__noRuns || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = r.ni; }
+      else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.box(F[o], F[o + 1], F[o + 2], F[o + 4], F[o + 5], F[o + 6]))) {
+        // Neighbouring runs go out as one draw.
+        if (U[o + 3] - end > GAP) { at = U[o + 3]; S[k++] = (r.is + at) * 4; }
+        end = U[o + 3] + U[o + 7]; C[k - 1] = end - at;
+      }
       if (k === MAXD) break;
     }
     // three creates a page's GL buffers on its first draw and upload() waits for them, while no range is ok before its upload:
@@ -243,7 +264,13 @@ export function createShellPool(root, scene, present, fast) {
     const key = name + recv + attrs.map(a => a[1]);
     let pool = pools.get(key), page, vs, is;
     if (!pool) pools.set(key, pool = { mat, recv, attrs, pages: [] });
-    const nv = pack.pos.length / 3, src = pack.idx, ni = src.length;
+    const nv = pack.pos.length / 3, ni = pack.idx.length;
+    let src = pack.idx, cut = null;
+    if (ni > RUN * 6) {
+      // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
+      if (name === 'terrain' || name === 'plaza') src = yield* regroup(pack.pos, src, sliced);
+      cut = (yield* split(pack.pos, src, null, sliced, RUN, FEW, SPAN)).data;
+    }
     for (const p of pool.pages) {
       if ((vs = take(p.vf, nv)) < 0) continue;
       if ((is = take(p.xf, ni)) >= 0) { page = p; break; }
@@ -254,7 +281,7 @@ export function createShellPool(root, scene, present, fast) {
       page = makePage(pool, v, Math.max(v * 1.6 | 0, ni));
       vs = take(page.vf, nv); is = take(page.xf, ni);
     }
-    const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3] };
+    const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);

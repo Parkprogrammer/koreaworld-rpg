@@ -29,6 +29,14 @@ function skipEmptyDraws(code) {
   if (k < 0 || code.indexOf(EMPTY_AT, k + 1) >= 0) throw new Error('vite-three-lean: renderBufferDirect start not found, recheck the empty draw skip');
   return code.slice(0, k + EMPTY_AT.length) + EMPTY_SKIP + code.slice(k + EMPTY_AT.length);
 }
+// A mesh inside the view can still stand behind the buildings. renderer.occluded(object, camera), when set, answers that
+// (src/horizon.js). Asked here it saves the sorting and the whole draw, and the shadow map, which has its own walk, is not touched.
+const VIEW_AT = 'else if ( object.isMesh || object.isLine || object.isPoints ) {\n\n\t\t\t\t\tconst frustum = camera.isArrayCamera ? _frustumArray : _frustum;\n\n\t\t\t\t\tif ( ! object.frustumCulled || object.intersectsFrustum( frustum ) ) {\n';
+const VIEW_NEW = VIEW_AT.replace('object.intersectsFrustum( frustum )', 'object.intersectsFrustum( frustum ) && ! ( _this.occluded && _this.occluded( object, camera ) )');
+function skipHidden(code) {
+  if (code.split(VIEW_AT).length !== 2) throw new Error('vite-three-lean: projectObject changed, recheck the hidden mesh skip');
+  return code.replace(VIEW_AT, VIEW_NEW);
+}
 // Most objects stand still (39 of 1,049 moved per frame in Gangnam), yet updateMatrixWorld recomposed every local matrix and so
 // recomputed every world matrix below it each frame (0.5 ms on an M5 Pro). Recompose only when position, quaternion or scale changed,
 // the matrix was written by hand (translation or diagonal no longer what compose gave) or the object moved to another parent; a frame
@@ -62,7 +70,7 @@ export function threeLeanPlugin() {
       }
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
-      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipEmptyDraws(stubRenderer(code)), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
       if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d ? { code, map: null } : undefined;
       let out = '', i = 0, n = 0;
       for (;;) {
