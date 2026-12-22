@@ -139,7 +139,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     const at = sphere.center.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(local.copy(batch.matrixWorld).invert());
     const X = at.x, Y = at.y, Z = at.z, rich = detailed(scene), ids = indirect.image.data, starts = batch._multiDrawStarts, counts = batch._multiDrawCounts;
     let n = 0, changed = false;
-    for (const e of active) if (!own || e.mesh.visible) {
+    for (const e of active) if (!own || e.mesh.visible && e.mesh.parent) {
       const [hi, std, far] = e.range;
       for (let i = e.offset, end = i + e.count; i < end; i++) {
         const x = bounds[i * 4], y = bounds[i * 4 + 1], z = bounds[i * 4 + 2], r = bounds[i * 4 + 3];
@@ -212,45 +212,58 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
 
 // Three versions for one instanced mesh whose geometry is the standard version. hi and far: a geometry, a promise of one or a
 // function that returns either; hi is asked for when an instance is first close enough. Everything else about the mesh stays, so
-// code that places, tints, hides or raycasts it does not change. THREE may be left out in the game. Morphing meshes are split over three instanced meshes instead.
-export function attachLevels({ THREE, scene, mesh, hi, far }) {
+// code that places, tints, hides or raycasts it does not change. THREE may be left out in the game.
+// Multi-draw has no morph weights and no instance attributes, so a morphing mesh, or one whose shader reads instanceColor or
+// instanceMatrix itself (split: true), is drawn by three instanced meshes instead.
+export function attachLevels({ THREE, scene, mesh, hi, far, split }) {
   const get = async v => typeof v === 'function' ? v() : v;
   const mask = mesh.layers.mask;
-  let page = null, gone = false;
-  if (mesh.morphTexture) return splitLevels({ THREE, scene, mesh, hi, far, get });
+  let page = null, gone = false, other = null;
+  if (split || mesh.morphTexture) return splitLevels({ THREE, scene, mesh, hi, far, get });
   Promise.all([THREE || three, get(far).catch(() => null)]).then(([THREE, g]) => {
-    if (gone || !mesh.parent) return;
-    page = createLevelPage({ THREE, scene, parent: mesh.parent, material: mesh.material, own: true, name: (mesh.name || 'prop') + '-levels',
+    if (gone) return;
+    page = createLevelPage({ THREE, scene, parent: mesh.parent || scene, material: mesh.material, own: true, name: (mesh.name || 'prop') + '-levels',
       cap: mesh.instanceMatrix.count, sources: [{ mesh, far: g, load: hi && (() => get(hi)) }] });
     page.mesh.castShadow = mesh.castShadow; page.mesh.receiveShadow = mesh.receiveShadow; page.mesh.renderOrder = mesh.renderOrder;
     if (mesh.customDepthMaterial) page.mesh.customDepthMaterial = mesh.customDepthMaterial;
     page.sync();
+    // Without the extension Three.js draws a page one instance at a time.
+    const { onBeforeRender, onBeforeShadow } = page.mesh;
+    const can = renderer => {
+      if (renderer?.extensions?.has('WEBGL_multi_draw') !== false) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
+      page.mesh._multiDrawCount = 0; page.mesh.visible = false;
+      other ||= splitLevels({ THREE, scene, mesh, hi, far: g, get }); // the scene is being walked: the page stays in it, unseen
+    };
+    page.mesh.onBeforeRender = (r, ...a) => can(r) && onBeforeRender(r, ...a);
+    page.mesh.onBeforeShadow = (r, ...a) => can(r) && onBeforeShadow(r, ...a);
     mesh.layers.mask = 0; // the page draws it; children of the mesh are still drawn
   });
   return {
     get page() { return page; },
-    dispose() { gone = true; page?.dispose(); mesh.layers.mask = mask; },
+    dispose() { gone = true; other?.dispose(); page?.dispose(); mesh.layers.mask = mask; },
   };
 }
 
-// Morph weights live in a texture with one row per instance, which multi-draw does not read.
 function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
   let dispose = null, gone = false;
-  Promise.resolve(given || three).then(THREE => { if (!gone) dispose = split({ THREE, scene, mesh, hi, far, get }); });
+  Promise.resolve(given || three).then(THREE => { if (!gone) dispose = splitMesh({ THREE, scene, mesh, hi, far, get }); });
   return { dispose() { gone = true; dispose?.(); } };
 }
-function split({ THREE, scene, mesh, hi, far, get }) {
+function splitMesh({ THREE, scene, mesh, hi, far, get }) {
   const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [null, null, null], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
-  const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
+  const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), morphs = !!mesh.morphTexture, weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
   let gone = false, seen = '', asked = false;
   const tier = (level, g) => {
-    if (gone || !g || !mesh.parent) return;
+    if (gone || !g) return;
     const m = tiers[level] = new THREE.InstancedMesh(g, mesh.material, cap);
-    m.setMorphAt(0, weights);
+    if (morphs) m.setMorphAt(0, weights);
+    // Panes at the end of the index list (userData.solid) cast no shadow.
+    if (g.userData.solid) { m.onBeforeShadow = () => g.setDrawRange(0, g.userData.solid); m.onAfterShadow = () => g.setDrawRange(0, Infinity); }
     if (mesh.instanceColor) m.setColorAt(0, c);
-    m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level]; m.count = 0; m.frustumCulled = false; m.raycast = () => {};
+    m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level]; m.count = 0; m.boundingSphere = new THREE.Sphere(); m.raycast = () => {};
     m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow;
-    mesh.parent.add(m); seen = '';
+    m.renderOrder = mesh.renderOrder;
+    (mesh.parent || scene).add(m); seen = '';
     if (level === STD) mesh.layers.mask = 0;
   };
   if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
@@ -259,14 +272,14 @@ function split({ THREE, scene, mesh, hi, far, get }) {
   const hook = scene.onBeforeRender = function (r, world, camera, ...a) {
     before.call(this, r, world, camera, ...a);
     if (gone || !tiers[STD]) return;
-    for (const m of tiers) if (m) m.visible = mesh.visible && m.count > 0;
-    if (!camera.isPerspectiveCamera) return;
+    for (const m of tiers) if (m) m.visible = !!mesh.parent && mesh.visible && m.count > 0;
+    if (!mesh.parent || !camera.isPerspectiveCamera) return;
     const rich = detailed(scene), zoom = Math.min(1, 1.7320508 / camera.projectionMatrix.elements[5]) ** 2;
-    const key = [mesh.count, mesh.instanceMatrix.version, mesh.instanceColor?.version, mesh.morphTexture.version, rich, zoom.toFixed(1)].join();
+    const key = [mesh.count, mesh.instanceMatrix.version, mesh.instanceColor?.version, mesh.morphTexture?.version, rich, zoom.toFixed(1)].join();
     eye.setFromMatrixPosition(camera.matrixWorld);
     if (key === seen && eye.distanceToSquared(from) < 2) return;
     seen = key; from.copy(eye);
-    for (const m of tiers) if (m) m.count = 0;
+    for (const m of tiers) if (m) { m.count = 0; m.boundingSphere.makeEmpty(); }
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m4);
       s.copy(mesh.geometry.boundingSphere).applyMatrix4(m4);
@@ -274,12 +287,13 @@ function split({ THREE, scene, mesh, hi, far, get }) {
       if (d > R.end ** 2) continue;
       if (rich && hi && !asked && d < R.hi ** 2 * 2) { asked = true; get(hi).then(g => tier(HI, g)).catch(() => {}); }
       const m = d > R.far ** 2 && tiers[FAR] || rich && d < R.hi ** 2 && tiers[HI] || tiers[STD], n = m.count++;
-      m.setMatrixAt(n, m4);
+      m.setMatrixAt(n, m4); m.boundingSphere.union(s);
       if (mesh.instanceColor) { mesh.getColorAt(i, c); m.setColorAt(n, c); }
-      mesh.getMorphAt(i, weights); m.setMorphAt(n, weights);
+      if (morphs) { mesh.getMorphAt(i, weights); m.setMorphAt(n, weights); }
     }
     for (const m of tiers) if (m) {
-      m.visible = mesh.visible && m.count > 0; m.instanceMatrix.needsUpdate = m.morphTexture.needsUpdate = true;
+      m.visible = mesh.visible && m.count > 0; m.instanceMatrix.needsUpdate = true;
+      if (morphs) m.morphTexture.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   };

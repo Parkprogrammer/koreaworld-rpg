@@ -84,4 +84,20 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.equal(w.morphTargetInfluences[0], .5);
   levels.dispose(); assert.ok(!hi.parent && mesh.layers.test(camera.layers));
 }
-console.log(`[PASS] prop versions: ${Object.keys(list).length} props listed, distance, quality, zoom, late detail, morphs and cleanup`);
+// So are meshes whose shader reads the instance attributes, and every mesh where multi-draw is missing.
+for (const split of [true, false]) {
+  const mesh = make(), renderer = { extensions: { has: () => false } };
+  mesh.name = 'plain'; scene.remove(mesh);
+  const levels = attachLevels({ scene, mesh, split, far: box(1), hi: () => box(3) });
+  await wait();
+  if (!split) { levels.page.mesh.onBeforeRender(renderer, scene, camera); assert.equal(levels.page.mesh._multiDrawCount, 0); await wait(); assert.ok(!levels.page.mesh.visible); }
+  const look = async () => { for (let i = 0; i < 2; i++) { scene.onBeforeRender(renderer, scene, camera); await wait(); } return ['hi', 'std', 'far'].map(t => scene.getObjectByName('plain-' + t)); };
+  assert.ok((await look()).every(m => !m?.visible), 'nothing while the mesh is out of the scene');
+  scene.add(mesh);
+  const tiers = await look(), c = new THREE.Color();
+  assert.deepEqual(tiers.map(m => m.visible && m.count), [1, 1, 1]);
+  tiers[2].getColorAt(0, c); assert.ok(Math.abs(c.r - 2 / 8) < 1e-6);
+  levels.dispose(); scene.remove(mesh);
+  assert.ok(tiers.every(m => !m.parent) && mesh.layers.test(camera.layers));
+}
+console.log(`[PASS] prop versions: ${Object.keys(list).length} props listed, distance, quality, zoom, late detail, morphs, split meshes and cleanup`);
