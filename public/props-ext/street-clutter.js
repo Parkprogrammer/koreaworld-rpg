@@ -11,10 +11,16 @@
 //   the road. Not solid (people and cars pass through them): a simplification.
 //   Drawing: one instanced mesh (+1 draw call within R m, R_LOW on phone low tier), the four shapes merged with a part id per vertex;
 //   instanceColor carries (part, tint, board design) and the shader folds the other parts away. One 1024 x 1024 board atlas.
+//   Delivery motorbikes are the parked scooter model the shop fronts and riders use, in one more mesh with its three levels of detail.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
+import { dressScooter, scooterPaint, scooterStub } from '../props/parked-scooter.js';
+import { wearProp } from '../app-ext/prop-wear.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
-export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto: 5, xbanner: 6, standpipe: 7 };
+export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto: 5, xbanner: 6, standpipe: 7, lightbox: 8 };
+// Delivery motorbikes: paint by tint (white, dark red, black, blue; no fleet or brand livery), and room beside each other. They stand
+// across the pavement, 1.05 m from the kerb to the middle, so that both wheels are on it.
+const MOTO = { max: 160, paint: [[.7, .68, .64], [.36, .03, .02], [.035, .035, .04], [.025, .07, .2]], beside: .85 };
 export const BANNERS = 5;
 export const DESIGNS = 8;
 
@@ -40,9 +46,30 @@ export function designOf(cat, name = '', r = 0) {
 export function treeClutterOf(seed, h) {
   const r = k => hash(seed, 700 + k), out = [], night = h >= 19 || h < 7, day = h >= 9.5 && h < 21;
   if (r(1) < (night ? .3 : .14)) out.push([PART.bags, (r(2) - .5) * 1.6, -.25, (r(3) - .5) * .6, Math.floor(r(4) * 4), 0, 0, 1]);
-  if (h >= 8 && h < 23 && r(5) < .2) out.push([PART.moto, 2.2 + r(6) * 2, -.5, Math.PI / 2 + (r(7) - .5) * .3, Math.floor(r(8) * 4), 0, 0, 1]);
+  if (h >= 8 && h < 23 && r(5) < .2) out.push([PART.moto, 2.2 + r(6) * 2, -1.05, Math.PI / 2 + (r(7) - .5) * .3, Math.floor(r(8) * 4), 0, 0, 1]);
   if (day && r(9) < .15) out.push([PART.xbanner, (r(10) - .5) * 4, -.5, (r(11) - .5) * .4, 0, Math.floor(r(12) * BANNERS), 0, 3]);
   if (r(13) < .35) out.push([PART.standpipe, (r(14) - .5) * 6, 0, 0, 0, 0, 0, 2]);
+  return out;
+}
+
+// busy shop frontage (3+ shop points within 50 m): slots every 3 m along the wall line near an anchor, each with at most one item,
+//   [part, slot, out from the wall, yaw, tint, design, 0, 4]; about 1.7 items per 9 slots by day (shares are estimates)
+export const FRONT_SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+export function frontageOf(seed, h) {
+  const out = [], night = h >= 19 || h < 7, day = h >= 9.5 && h < 21.5, eve = h >= 10.5 && h < 24.5;
+  for (const k of FRONT_SLOTS) {
+    const r = j => hash(seed, 900 + k * 13 + j), q = r(0);
+    let it = null;
+    if (eve && q < .07) it = [PART.lightbox, .55, (r(1) - .5) * .3, 0, Math.floor(r(2) * DESIGNS)];
+    else if (day && q < .12) it = [PART.board, .7, Math.PI / 2 + (r(1) - .5) * .4, 0, Math.floor(r(2) * DESIGNS)];
+    else if (day && q < .16) it = [PART.xbanner, .45, (r(1) - .5) * .4, 0, Math.floor(r(2) * BANNERS)];
+    else if (q < (night ? .26 : .19)) it = [PART.bags, .45, (r(1) - .5) * .8, Math.floor(r(2) * 4), 0];
+    else if (h >= 8 && h < 23 && q < .23) it = [PART.moto, 1.1, Math.PI / 2 + (r(1) - .5) * .3, Math.floor(r(2) * 4), 0];
+    else if (day && q < .25) it = [PART.parcels, .35, (r(1) - .5) * .5, 0, 0];
+    else if (q < .27) it = [PART.crates, .3, (r(1) - .5) * .4, Math.floor(r(2) * 4), 0];
+    else if (q < .31) it = [PART.standpipe, 0, 0, 0, 0];
+    if (it) out.push([it[0], k, it[1], it[2], it[3], it[4], 0, 4]);
+  }
   return out;
 }
 
@@ -78,10 +105,14 @@ export function clutterOf(cat, name, seed, h) {
   const meal = (h >= 11 && h < 14) || (h >= 17 && h < 22);
   if (food && open && r(34) < (meal ? .35 : .12)) {
     const n = r(35) < .3 ? 2 : 1;
-    for (let i = 0; i < n; i++) out.push([PART.moto, (r(36) - .5) * 2 + i * .9, .75, Math.PI / 2 + (r(37 + i) - .5) * .35, Math.floor(r(39 + i) * 4), 0, 0, 1]);
+    for (let i = 0; i < n; i++) out.push([PART.moto, (r(36) - .5) * 2 + i * .95, 1.05, Math.PI / 2 + (r(37 + i) - .5) * .35, Math.floor(r(39 + i) * 4), 0, 0, 1]);
   }
   // X-banner stands by the door of clinics, academies, gyms, shops and some restaurants
   if (r(41) < (food ? .15 : .3) && h >= 9.5 && h < 21) out.push([PART.xbanner, (r(42) < .5 ? -1 : 1) * (.9 + r(43) * .5), .45, (r(44) - .5) * .5, 0, bannerOf(cat, name, r(45)), 0]);
+  // LED light-box standing sign (LED 입간판) by the door: square column on a water-filled base, lit after dark, most common at
+  //   restaurants, pubs and salons; taken in at closing (share estimate)
+  const late = food ? h >= 10.5 && h < 24.5 : h >= 9.5 && h < 22;
+  if (late && r(48) < (food ? .38 : .22)) out.push([PART.lightbox, (r(49) < .5 ? -1 : 1) * (1.4 + r(50) * .6), .5, (r(51) - .5) * .3, 0, d, 0]);
   // fire brigade inlet (연결송수구) on the building wall at about one shop in four (roughly one per building, estimate)
   if (r(46) < .25) out.push([PART.standpipe, (r(47) - .5) * 2, 0, 0, 0, 0, 0, 2]);
   return out;
@@ -210,8 +241,10 @@ export function drawBoardAtlas(cv) {
 const CY = [0, 1, 1], MG = [1, 0, 1];
 function clutterGeometry(THREE) {
   const P = [], N = [], U = [], C = [], A = [];
-  const add = (geo, part, rgb, f) => {
-    const g = geo.index ? geo.toNonIndexed() : geo; if (f) f(g); g.computeVertexNormals();
+  const add = (geo, part, rgb, f, smooth) => {
+    // smooth: shape and shade the indexed geometry first (soft bags), then split it
+    if (smooth && geo.index) { f(geo); geo.computeVertexNormals(); f = null; }
+    const g = geo.index ? geo.toNonIndexed() : geo; if (f) f(g); if (!smooth) g.computeVertexNormals();
     const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv?.array;
     for (let i = 0; i < p.length / 3; i++) { P.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); U.push(u ? u[i * 2] : 0, u ? u[i * 2 + 1] : 0); C.push(...rgb); A.push(part); }
     if (g !== geo) g.dispose(); geo.dispose();
@@ -251,20 +284,10 @@ function clutterGeometry(THREE) {
   box(.12, .06, .1, .43, 1.16, 0, 3, [.1, .1, .1]); box(.1, .14, .012, .4, 1.05, 0, 3, [.85, .85, .82]); // display box and a blank code plate
   box(.03, .2, .02, -.12, .06, .09, 3, dark, 0, 0, .35);
   // 4 rubbish bags: a heap of tied bags (one on top) and a flattened carton bundle tied with string; bag colour per instance
-  const sph = (r, sx, sy, sz, x, y, z, part, rgb) => add(new THREE.SphereGeometry(r, 9, 6), part, rgb, g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .14 * Math.sin(p.getX(i) * 31 + p.getY(i) * 17) * Math.cos(p.getZ(i) * 23) + .07 * Math.sin(p.getZ(i) * 53 + p.getX(i) * 11), sag = p.getY(i) < 0 ? 1.12 : 1; p.setXYZ(i, p.getX(i) * sx * k * sag, p.getY(i) * sy * k * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * sz * k * sag); } g.translate(x, y, z); });
+  const sph = (r, sx, sy, sz, x, y, z, part, rgb) => add(new THREE.SphereGeometry(r, 14, 10), part, rgb, g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .14 * Math.sin(p.getX(i) * 31 + p.getY(i) * 17) * Math.cos(p.getZ(i) * 23) + .07 * Math.sin(p.getZ(i) * 53 + p.getX(i) * 11), sag = p.getY(i) < 0 ? 1.12 : 1; p.setXYZ(i, p.getX(i) * sx * k * sag, p.getY(i) * sy * k * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * sz * k * sag); } g.translate(x, y, z); }, true);
   for (const [r, x, y, z] of [[.22, 0, .19, 0], [.2, .38, .17, .08], [.17, .16, .15, -.3], [.21, .1, .5, -.06]]) { sph(r, 1, .85, .9, x, y, z, 4, MG); for (const s of [-1, 1]) cyl(.008, .03, .1, 5, x + s * .03, y + r * .8 + .03, z, 4, MG, 0, s * .5); }
   box(.52, .16, .4, -.58, .08, 0, 4, [.55, .41, .26]); box(.53, .008, .02, -.58, .161, .08, 4, [.8, .78, .7]); box(.53, .008, .02, -.58, .161, -.08, 4, [.8, .78, .7]);
-  // 5 delivery motorbike (125 cc scooter type, generic): wheels, step-through body, seat, leg shield, bars, mirrors, rear carrier box (tinted)
-  const body = [.2, .2, .22], chrome = [.55, .56, .58];
-  for (const x of [-.62, .64]) { cyl(.27, .27, .11, 16, x, .27, 0, 5, rub, Math.PI / 2); cyl(.16, .16, .12, 10, x, .27, 0, 5, chrome, Math.PI / 2); }
-  box(.95, .1, .12, -.12, .42, 0, 5, dark); box(.5, .06, .32, .12, .36, 0, 5, [.08, .08, .09]);
-  box(.64, .32, .34, -.36, .62, 0, 5, body); box(.62, .08, .3, -.3, .82, 0, 5, [.06, .06, .06]);
-  box(.12, .6, .38, .44, .65, 0, 5, body, 0, 0, -.28); box(.3, .05, .14, .62, .56, 0, 5, body, 0, 0, .5);
-  cyl(.03, .03, .55, 8, .52, .98, 0, 5, dark, 0, .3); box(.2, .15, .32, .5, 1.18, 0, 5, body); box(.02, .08, .16, .61, 1.15, 0, 5, [.95, .95, .88]);
-  cyl(.018, .018, .74, 8, .46, 1.24, 0, 5, dark, Math.PI / 2);
-  for (const s of [-1, 1]) { cyl(.024, .024, .12, 8, .46, 1.24, s * .4, 5, rub, Math.PI / 2); cyl(.008, .008, .2, 6, .48, 1.34, s * .26, 5, dark); box(.02, .06, .1, .48, 1.45, s * .3, 5, [.1, .1, .1]); }
-  box(.4, .03, .36, -.62, .87, 0, 5, chrome); box(.46, .44, .46, -.64, 1.11, 0, 5, MG); box(.47, .02, .47, -.64, 1.2, 0, 5, [.1, .1, .1]); box(.1, .04, .01, -.64, 1.0, .232, 5, [.85, .1, .08]);
-  box(.03, .2, .03, -.1, .1, .14, 5, dark, .4);
+  // 5 delivery motorbikes are a model of their own, see MOTO
   // 6 X-banner stand: 0.6 x 1.8 m poster (yellow sentinel, banner atlas row) on a crossed rod frame with a weighted foot
   box(.6, 1.8, .006, 0, 1.0, 0, 6, [1, 1, 0]);
   box(.62, 1.82, .004, 0, 1.0, -.006, 6, [.9, .9, .9]);
@@ -274,6 +297,11 @@ function clutterGeometry(THREE) {
   box(.56, .4, .04, 0, .7, .02, 7, [.42, .42, .44]); box(.6, .44, .02, 0, .7, .005, 7, [.3, .03, .02]);
   for (const x of [-.13, .13]) { cyl(.05, .05, .14, 12, x, .66, .1, 7, [.4, .3, .1], Math.PI / 2); cyl(.058, .058, .04, 12, x, .66, .18, 7, [.46, .34, .12], Math.PI / 2); }
   box(.4, .09, .012, 0, 1.0, .045, 7, [.5, .05, .04]);
+  // 8 LED light-box standing sign: 0.42 m square column 1.15 m tall with the board atlas on all four faces, frame, base and cap
+  box(.5, .22, .5, 0, .11, 0, 8, [.12, .12, .13]); box(.4, 1.12, .4, 0, .78, 0, 8, [.9, .9, .9]);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(.38, 1.06, .004, Math.sin(a) * .202, .78, Math.cos(a) * .202, 8, CY, 0, a); }
+  for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) box(.025, 1.14, .025, x, .78, z, 8, [.55, .56, .58]);
+  box(.44, .04, .44, 0, 1.36, 0, 8, [.55, .56, .58]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -283,34 +311,38 @@ function clutterGeometry(THREE) {
   return g;
 }
 
+const uScN = { value: 0 };
 function clutterMaterial(THREE, atlas) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
   m.onBeforeCompile = s => {
-    s.uniforms.uScA = { value: atlas };
+    s.uniforms.uScA = { value: atlas }; s.uniforms.uScN = uScN;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aPart;varying vec3 vScI,vScP;varying vec2 vScU;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\nvColor.rgb=color.rgb;\n#endif\nvScI=vec3(0.);\n#ifdef USE_INSTANCING_COLOR\nvScI=instanceColor.rgb;\n#endif\nvScU=uv;vScP=position;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(abs(aPart-floor(instanceColor.r*${PARTS}.+.5))>.5)transformed=vec3(0.);\n#endif`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uScA;varying vec3 vScI,vScP;varying vec2 vScU;float scH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uScA;uniform float uScN;varying vec3 vScI,vScP;varying vec2 vScU;float scH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
       .replace('#include <color_fragment>', `#include <color_fragment>
 {vec3 vc=vColor.rgb;float pt=floor(vScI.r*${PARTS}.+.5),scr=0.;
 if(vc.r<.02&&vc.g>.98&&vc.b>.98){float d=floor(vScI.b*${DESIGNS}.+.5);diffuseColor.rgb=texture2D(uScA,vec2((mod(d,4.)+vScU.x)/4.,1.-(floor(d/4.)+1.-vScU.y)*512./${ATLAS_H}.)).rgb;scr=1.;}
 else if(vc.r>.98&&vc.g>.98&&vc.b<.02){float d=floor(vScI.b*${DESIGNS}.+.5);diffuseColor.rgb=texture2D(uScA,vec2((d+vScU.x)*204./1024.,vScU.y*612./${ATLAS_H}.)).rgb;scr=1.;}
 else if(vc.r>.98&&vc.g<.02&&vc.b>.98){float k=floor(vScI.g*8.+.5);
- vec3 c=pt>4.5?(k<.5?vec3(.7,.68,.64):k<1.5?vec3(.5,.07,.05):k<2.5?vec3(.06,.06,.07):vec3(.08,.24,.5)):pt>3.5?(k<.5?vec3(.6,.6,.57):k<1.5?vec3(.55,.56,.4):k<2.5?vec3(.56,.58,.62):vec3(.4,.42,.45)):pt>2.5?(k<.5?vec3(.42,.72,.08):k<1.5?vec3(.18,.62,.52):k<2.5?vec3(.86,.4,.06):vec3(.86,.86,.84)):(k<.5?vec3(.08,.38,.16):k<1.5?vec3(.82,.64,.06):k<2.5?vec3(.64,.08,.06):vec3(.08,.24,.56));
+ vec3 c=pt>3.5?(k<.5?vec3(.6,.6,.57):k<1.5?vec3(.55,.56,.4):k<2.5?vec3(.56,.58,.62):vec3(.4,.42,.45)):pt>2.5?(k<.5?vec3(.42,.72,.08):k<1.5?vec3(.18,.62,.52):k<2.5?vec3(.86,.4,.06):vec3(.86,.86,.84)):(k<.5?vec3(.08,.38,.16):k<1.5?vec3(.82,.64,.06):k<2.5?vec3(.64,.08,.06):vec3(.08,.24,.56));
  diffuseColor.rgb=c;}
+if(pt>1.5&&pt<2.5&&vc.r>.98&&vc.b>.98){float sl=step(.55,fract(vScP.y*14.+.2))*step(abs(fract(vScP.x*7.)-.5),.38)*step(.04,mod(vScP.y,.3));diffuseColor.rgb*=1.-.75*sl;}
+if(pt>3.5&&pt<4.5&&vc.r>.98&&vc.b>.98){float bl=smoothstep(.55,.8,scH(vScP*9.+.3)*.6+scH(vScP*23.)*.4);diffuseColor.rgb*=1.-.45*bl;}
+if(pt>7.5&&scr>.5)totalEmissiveRadiance+=diffuseColor.rgb*uScN*1.6;
 diffuseColor.rgb*=.88+.14*scH(vScP*37.)*(1.-scr*.7);
 diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=vColor.r<.02&&vColor.g>.98?.35:vColor.r>.98&&vColor.g>.98&&vColor.b<.02?.5:abs(floor(vScI.r*${PARTS}.+.5)-4.)<.5&&vColor.r>.98?.3:roughnessFactor;`);
   };
-  m.customProgramCacheKey = () => 'street-clutter-v2';
+  m.customProgramCacheKey = () => 'street-clutter-v3';
   return m;
 }
 
 export function createStreetClutter({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
-  let key = '', dead = 0, mesh = null, atlas = null;
+  let key = '', dead = 0, mesh = null, atlas = null, moto = null, dress = null, bikes = 0;
   const ensure = () => {
     if (mesh) return;
     const cv = document.createElement('canvas');
@@ -318,6 +350,12 @@ export function createStreetClutter({ THREE }, scene) {
     mesh = new THREE.InstancedMesh(clutterGeometry(THREE), clutterMaterial(THREE, atlas), MAX);
     mesh.name = 'street-clutter'; mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.setColorAt(0, col.setRGB(0, 0, 0));
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .1 });
+    scooterPaint(m); wearProp(m, { amount: .6, rust: false });
+    moto = new THREE.InstancedMesh(scooterStub(THREE), m, MOTO.max);
+    moto.name = 'street-clutter-motorbikes'; moto.count = 0; moto.frustumCulled = false; moto.castShadow = true; moto.receiveShadow = true;
+    moto.setColorAt(0, col.setRGB(1, 1, 1)); scene.add(moto);
+    dress = dressScooter(THREE, scene, moto);
   };
   const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
   const chunkShops = (tx, tz) => {
@@ -343,11 +381,22 @@ export function createStreetClutter({ THREE }, scene) {
     spots.set(seed, at);
     return at;
   };
+  // both ends of a motorbike clear of hydrants, poles, walls and the road
+  const fits = (coll, x, z, y, ux, uz) => [-1, 1].every(k => {
+    const ex = x + ux * k * .95, ez = z + uz * k * .95; // the tyre tips
+    return !coll.push?.({ x: x + ux * k * .65, z: z + uz * k * .65 }, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
+  });
+  // the model looks along z, half of them face the shop
+  const park = (x, y, z, yaw, tint) => {
+    if (bikes >= MOTO.max) return;
+    o3.position.set(x, y, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw + (hash(Math.round(x * 10), Math.round(z * 10)) < .5 ? Math.PI / 2 : -Math.PI / 2), 0);
+    o3.updateMatrix(); moto.setMatrixAt(bikes, o3.matrix); moto.setColorAt(bikes++, col.setRGB(...MOTO.paint[tint & 3]));
+  };
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
     const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = [];
-    let n = 0, cold = false;
+    let n = 0, cold = false; bikes = 0;
     const tx0 = Math.floor((px - RR) / 500), tx1 = Math.floor((px + RR) / 500), tz0 = Math.floor((pz - RR) / 500), tz1 = Math.floor((pz + RR) / 500);
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) {
       for (const s of chunkShops(tx, tz) || []) {
@@ -371,8 +420,10 @@ export function createStreetClutter({ THREE }, scene) {
           const y = from === 2 ? (coll.sidewalkAt(wx, wz) > -1e8 ? ay : null) : isPave(coll, wx, wz);
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
-          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part === PART.moto ? 1.4 : .8)))) continue;
-          if (from !== 2) used.push([wx, wz]);
+          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+          if (from !== 2) used.push([wx, wz, part]);
+          if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
           // local x is the scooter's length: a knocked-over one lies on its side (roll about local x, applied before the yaw)
           o3.position.set(wx, y - .005 + (tipped ? .08 : 0), wz); o3.rotation.order = 'YXZ'; o3.rotation.set(tipped ? Math.PI / 2 - .12 : 0, base + yaw, 0);
           o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix);
@@ -381,23 +432,35 @@ export function createStreetClutter({ THREE }, scene) {
       }
     }
     // the kerb layer by boulevard trees: road side found across the tree's road direction, the wall straight back from it
-    for (const t of g.streamer?.boulevardTrees || []) {
-      if (n >= MAX || (t.x - px) ** 2 + (t.z - pz) ** 2 > RR * RR || t.k === 2) continue;
-      const seed = Math.round(t.x * 10) * 7919 + Math.round(t.z * 10), items = treeClutterOf(seed, h);
+    // anchors: boulevard trees and streetlight posts (both stand on the kerb strip of the bigger streets, every 8 to 30 m)
+    const anchors = [...(g.streamer?.boulevardTrees || []), ...(g.streetlights?.lamps || []).map(l => ({ x: l.x, y: l.y, z: l.z, lamp: 1 }))];
+    for (const t of anchors) {
+      if (n >= MAX || (t.x - px) ** 2 + (t.z - pz) ** 2 > RR * RR || t.k === 2 || !Number.isFinite(t.y)) continue;
+      const seed = Math.round(t.x * 10) * 7919 + Math.round(t.z * 10) + (t.lamp ? 104729 : 0), items = [...treeClutterOf(seed, h), ...frontageOf(seed, h)];
       if (!items.length) continue;
       const tk = 'T' + seed;
       if (!spots.has(tk)) {
         if (performance.now() - t0 > 4 || (coll.warmAt && coll.warmAt(t.x, t.z, 4) === false)) { cold = true; continue; }
-        const ex = Math.cos(t.yaw || 0), ez = -Math.sin(t.yaw || 0);
+        // nearest carriageway in 16 directions within 3.5 m: that way is the road
         let at = null;
-        for (let d = .3; d <= 3.5 && !at; d += .1) for (const sd of [1, -1]) {
-          const x = t.x + ez * d * sd, z = t.z - ex * d * sd;
-          if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) { at = { ux: ez * sd, uz: -ex * sd, kerb: d - .1 }; break; }
+        for (let d = .3; d <= 3.5 && !at; d += .1) for (let k = 0; k < 16; k++) {
+          const a = k * Math.PI / 8, ux = Math.cos(a), uz = Math.sin(a), x = t.x + ux * d, z = t.z + uz * d;
+          if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) { at = { ux, uz, kerb: d - .1 }; break; }
         }
         if (at) {
           // wall: walk back from the tree away from the road to the first building (the paving by the wall is often plaza, not
           //   collider pavement); none within 16 m, or a road on the way, means no wall items
           for (let d = 1; d <= 16; d += .2) { const x = t.x - at.ux * d, z = t.z - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) break; if (coll.push?.({ x, z }, .05, t.y)) { at.wall = d - .12; break; } }
+          // busy frontage: wall distance at each 3 m slot along the street
+          let shopsN = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of chunkShops(Math.floor(t.x / 500) + a, Math.floor(t.z / 500) + b) || []) if ((q[0] - t.x) ** 2 + (q[1] - t.z) ** 2 < 2500 && q[3] <= 5) shopsN++;
+          if (shopsN >= 3) {
+            const vx = -at.uz, vz = at.ux;
+            at.slots = FRONT_SLOTS.map(k => {
+              for (let d = .5; d <= 16; d += .25) { const x = t.x + vx * k * 3 - at.ux * d, z = t.z + vz * k * 3 - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) return null; if (coll.push?.({ x, z }, .05, t.y)) return d - .1; }
+              return null;
+            });
+          }
         }
         spots.set(tk, at);
       }
@@ -406,38 +469,46 @@ export function createStreetClutter({ THREE }, scene) {
       const { ux, uz } = at, vx = -uz, vz = ux, base = Math.atan2(ux, uz);
       for (const [part, al, o, yaw, tint, design, tipped, from] of items) {
         if (n >= MAX) break;
-        if (from >= 2 && at.wall == null) continue;
-        // from 1: near the kerb (o back from it); 2: on the wall face, facing the road; 3: 0.5 m in front of the wall
-        const back = from === 1 ? -(at.kerb + o) : from === 2 ? at.wall : at.wall - .5;
-        const wx = t.x - ux * back + vx * al, wz = t.z - uz * back + vz * al;
+        if ((from === 2 || from === 3) && at.wall == null) continue;
+        const sw4 = from === 4 ? at.slots?.[FRONT_SLOTS.indexOf(al)] : 0;
+        if (from === 4 && sw4 == null) continue;
+        // from 1: near the kerb (o back from it); 2: on the wall face, facing the road; 3: 0.5 m in front of the wall;
+        //   4: frontage slot al (3 m steps), o out from that slot's wall (0 = on it)
+        const back = from === 1 ? -(at.kerb + o) : from === 2 ? at.wall : from === 3 ? at.wall - .5 : sw4 - o;
+        const wx = t.x - ux * back + vx * (from === 4 ? al * 3 : al), wz = t.z - uz * back + vz * (from === 4 ? al * 3 : al);
+        const onWall = from === 2 || (from === 4 && part === PART.standpipe);
         // the tree strip and the paving by the wall are often not 'pavement' kind in the collider: accept any non-road, building-free
         //   ground near the tree's height
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
-        const y = from === 2 ? t.y : !road && !coll.push?.({ x: wx, z: wz }, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
+        const y = onWall ? t.y : !road && !coll.push?.({ x: wx, z: wz }, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
         if (y == null || Math.abs(y - t.y) > .4) continue;
-        if (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part === PART.moto ? 1.4 : .8))) continue;
-        if (from !== 2) used.push([wx, wz]);
+        if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
+        if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+        if (!onWall) used.push([wx, wz, part]);
+        if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
         o3.position.set(wx, y - .005, wz); o3.rotation.order = 'YXZ'; o3.rotation.set(0, base + yaw, 0);
         o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix);
         mesh.setColorAt(n++, col.setRGB(part / PARTS, tint / 8, design / DESIGNS));
       }
     }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    moto.count = bikes; moto.instanceMatrix.needsUpdate = moto.instanceColor.needsUpdate = true; moto.boundingSphere = null; if (bikes) moto.computeBoundingSphere();
     if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
     return !cold;
   }
   const run = () => {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
+    { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0); }
     if (!P || !g.streamer?.shopsAt) return;
-    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3);
+    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
     if (k === key) return;
     key = k; ensure();
     if (!rebuild(P.x, P.z, h)) { key = ''; setTimeout(run, 60); }
   };
   const tick = setInterval(run, 1000);
   return {
-    get count() { return mesh?.count || 0; },
-    dispose() { dead = 1; clearInterval(tick); if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } atlas?.dispose(); },
+    get count() { return (mesh?.count || 0) + bikes; }, get motorbikes() { return bikes; },
+    dispose() { dead = 1; clearInterval(tick); if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
   };
 }

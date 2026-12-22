@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { admit, assemble, blame, failedTests, missing, nextTrials, split, within } from '../scripts/merge-train.mjs';
+import { admit, assemble, blame, failedTests, missing, nextTrials, publishing, split, tooCostly, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -59,8 +59,12 @@ assert.equal(pair.landed.length, 9);
 
 // Tests name every bad PR in one go, including one that only clashes with an earlier one.
 const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
-assert.deepEqual(blame(ten, set => breaks(set, [[2], [3, 8]])).map(b => b.number), [2, 8]);
-assert.deepEqual(blame(ten, () => []), []);
+const x = ['tests/x.mjs'], y = 'tests/y.mjs';
+assert.deepEqual(blame(ten, x, set => breaks(set, [[2], [3, 8]])).bad.map(b => b.number), [2, 8]);
+assert.deepEqual(blame(ten, x, () => []), { main: [], bad: [] });
+// What main fails by itself is held against nobody, and hides nobody who breaks something else.
+assert.deepEqual(blame(ten, x, () => x), { main: x, bad: [] });
+assert.deepEqual(blame(ten, [...x, y], (set, tests) => tests.filter(t => t !== y || set.includes(4))), { main: x, bad: [{ number: 4, tests: [y], beside: [1, 2, 3] }] });
 const jobs1 = [{ id: 1, name: 'checks (tests-1)', conclusion: 'failure' }, { id: 2, name: 'checks (ui)', conclusion: 'success' }, { id: 3, name: 'verify', conclusion: 'failure' }];
 assert.deepEqual(failedTests(jobs1, () => 'z Failed tests: tests/a.mjs, tests/b-c.mjs\n'), ['tests/a.mjs', 'tests/b-c.mjs']);
 assert.equal(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), null);
@@ -104,9 +108,30 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// The site changes at most every 20 minutes, except for an urgent fix, and nothing that landed is forgotten.
+const at = m => new Date(m * 60e3).toISOString(), site = (m, head_sha, conclusion) => ({ created_at: at(m), head_sha, conclusion, status: conclusion ? 'completed' : 'in_progress' });
+assert.equal(publishing([], 'b', 0), 'now');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 19 * 60e3), 'later');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 19 * 60e3, true), 'now');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 20 * 60e3), 'now');
+assert.equal(publishing([site(9, 'b', 'cancelled'), site(0, 'a', 'success')], 'b', 21 * 60e3), 'now', 'a cancelled deploy does not count');
+for (const done of ['success', null]) assert.equal(publishing([site(0, 'b', done)], 'b', 60 * 60e3, true), 'done');
+assert.equal(publishing([site(0, 'b', 'failure')], 'b', 20 * 60e3), 'now', 'a failed deploy is tried again');
+assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  push:/m, 'only the train publishes');
+// A change to what players run states its cost, and a large one waits.
+const page = ['src/main.js'];
+assert.equal(tooCostly('', ['tests/a.mjs', 'docs/a.md', 'public/i18n/en.json']), null);
+assert.match(tooCostly(null, page), /no `Cost:` line/);
+for (const ok of ['Cost: none', 'Text\r\n\r\n**Cost:** none, shader constants only\r\n', '- Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB', 'Cost: -3 draws, -0.4 ms', 'Cost: +5 draws, -6 draws (PR 749)', '비용: 없음']) assert.equal(tooCostly(ok, page), null, ok);
+assert.match(tooCostly('Cost: +12 draws, +0.1 ms', page), /adds 12 draws\./);
+assert.match(tooCostly('Cost: +9 draws, -4 draws', page), /adds 5 draws\./);
+assert.match(tooCostly('Cost: +1.2M triangles', page), /1200000 triangles/);
+assert.match(tooCostly(readFileSync('.github/PULL_REQUEST_TEMPLATE.md', 'utf8'), page), /no `Cost:` line/, 'an unfilled template states nothing');
+assert.match(tooCostly('Cost: not measured', page), /neither/);
 // The job that can write must take its code from main only.
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);
+assert.match(yml, /^  push:\n    branches: \[main\]/m, 'a PR merged by hand is published too');
 assert.doesNotMatch(yml, /head\.(ref|sha)|npm (ci|install|run)/);
 const blamer = readFileSync('.github/workflows/merge-train-blame.yml', 'utf8');
 assert.match(blamer, /permissions:\n  contents: read\n/);
