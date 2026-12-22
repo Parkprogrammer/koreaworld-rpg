@@ -141,8 +141,9 @@ export function createMaterials(THREE) {
   });
 
   // forceSinglePass: three.js otherwise draws a blended two-sided surface twice, once with its normals turned inside out.
+  // The picture is a pair: red the tone of a hair, green how much of it there is. Shadows look for that in `alphaMap`, which three reads from green.
   // Two highlights along the strand, one pale at the surface and one coloured from inside, and light through thin hair.
-  const hair = ({ map, colour, soft = false, swing = { value: [0, 0, 0, 0] } }) => std(soft ? 'hair-soft' : 'hair', { map, roughness: .62, envMapIntensity: .3, side: THREE.DoubleSide, vertexColors: true, ...(soft ? { transparent: true, depthWrite: false, alphaTest: .02, forceSinglePass: true } : { alphaTest: .5, alphaToCoverage: true }) }, { uHair: vec(colour) }, sh => { sh.uniforms.uSwing = swing;
+  const hair = ({ map, colour, soft = false, swing = { value: [0, 0, 0, 0] } }) => std(soft ? 'hair-soft' : 'hair', { map, alphaMap: map, roughness: .62, envMapIntensity: .3, side: THREE.DoubleSide, vertexColors: true, ...(soft ? { transparent: true, depthWrite: false, alphaTest: .02, forceSinglePass: true } : { alphaTest: .5, alphaToCoverage: true }) }, { uHair: vec(colour) }, sh => { sh.uniforms.uSwing = swing;
     sh.vertexShader = swap(sh.vertexShader, [['#include <common>', '#include <common>\nattribute vec4 strand; varying vec3 vStrand; uniform vec4 uSwing;'],
       // swing.js: strands bend with what they hang free (strand.w), and slide along the body instead of into it
       ['#include <skinning_vertex>', `#include <skinning_vertex>
@@ -155,9 +156,9 @@ export function createMaterials(THREE) {
     sh.fragmentShader = 'float tone = .5, deep = 1., across = 0.; uniform vec3 uHair; varying vec3 vStrand; vec3 sheen() { return mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .5); }\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g;
         // strands start one by one; the blended pass only adds the ends of dense strips; strands keep their share of the strip when it is drawn small
-        vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.a * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + (.14 + .45 * smoothstep(.6, .85, deep)) * abs(fract(vMapUv.x * 157.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= max(smoothstep(.5, .66, vMapUv.y), 1. - smoothstep(.10, .22, root));' : ''} diffuseColor.rgb = mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .18) * .85 * mix(.45 + 1.1 * tone, .70 + .60 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (1.06 + .08 * root);
+        vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.g * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + (.14 + .45 * smoothstep(.6, .85, deep)) * abs(fract(vMapUv.x * 157.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= max(smoothstep(.5, .66, vMapUv.y), 1. - smoothstep(.10, .22, root));' : ''} diffuseColor.rgb = mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .18) * .85 * mix(.45 + 1.1 * tone, .70 + .60 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (1.06 + .08 * root);
         across = fract(vMapUv.x * 8.) * 2. - 1.; if (vMapUv.x < .5) diffuseColor.rgb *= 1.01 - .09 * (1. - .6 * smoothstep(.05, .25, uHair.g)) * across * across * across * across;`],
-      ['#include <color_fragment>', ''],
+      ['#include <color_fragment>', ''], ['#include <alphamap_fragment>', ''],
       // a strip is a small bundle: round across, and every hair in it leans its own way
       ['#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;
         { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), t = cross(dy, normal) * dFdx(vMapUv.x) + cross(normal, dx) * dFdy(vMapUv.x);
