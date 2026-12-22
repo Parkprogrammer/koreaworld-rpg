@@ -46,6 +46,14 @@ export const kioskSites=[
   {x:-110956.43,z:-160503.62,y:12.36,angle:4.11,dry:true},
   {x:-108183.57,z:-165474.21,y:17.63,angle:341.70},
 ];
+// Generated from the final packed seats by scripts/north/park-seats.mjs.
+export const seatCells=new Set([
+  -15532357,-14549304,-14483786,-14352704,-14352703,-14287168,-14221644,
+  -14221635,-14221633,-14156101,-14090563,-14090562,-13959498,-13959497,
+  -13893962,-13893961,-13893959,-13500751,-13369679,-5111898,-4915290,
+  -4718687,15531092,38403056,38468592,
+]);
+
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
@@ -983,6 +991,30 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     displayed=next;
   }
 
+  let seating,seatJob;
+  function releaseSeats(){
+    seatJob?.abort();
+    seatJob=null;
+    seating?.dispose();
+    seating=null;
+  }
+  function parkSeats(x,z,collider){
+    if(!loadHeritage || signal.aborted)return;
+    if(!inRange(seatCells,x,z))return releaseSeats();
+    if(seating)return seating.rebuild(x,z);
+    if(seatJob)return seatJob.task;
+    const job=seatJob=new AbortController();
+    job.task=Promise.all([loadHeritage('north-seats.js'),file('park-seats',job.signal)])
+      .then(([m,buf])=>{
+        if(job.signal.aborted || job!==seatJob)return;
+        seating=m.createScenery({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(buf))});
+        seating.rebuild(lastX,lastZ);
+      }).catch(error=>{
+        if(!job.signal.aborted)console.warn('KP benches',error);
+      }).finally(()=>{if(job===seatJob)seatJob=null;});
+    return job.task;
+  }
+
   function roadside(x,z,collider) {
     if(shelters)return shelters.rebuild(x,z);
     if(!loadStops || !stopCells.size)return;
@@ -1176,6 +1208,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[],details=landing?[]:null;
     const lane=shopLane(x,z,collider);
     if(lane)work.push(lane);
+    const rest=parkSeats(x,z,collider);
+    if(rest)work.push(rest);
     const waiting=roadside(x,z,collider);
     if(waiting)work.push(waiting);
     cycleways(x,z,collider);
@@ -1296,6 +1330,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       stopJob?.controller.abort();
       shelters?.dispose();
       booths?.dispose();booths=null;displayed=[];
+      releaseSeats();
       for (const d of districts.values()) {
         d.city?.dispose();
         releaseDetail(d);
@@ -1361,6 +1396,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       shelters?.watch(pos,light);
+      if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
       plaza?.watch(pos,light,collider);
       if(skating?.city&&skating.detail.get(meta.detailPlanes?.outdoorRink)?.data)
         gliders?.watch(pos,light,collider);
