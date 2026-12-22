@@ -11,8 +11,12 @@ assert.deepEqual(installGround(structuredClone(shader.terrain)), shader.terrain,
 const part = Object.fromEntries(shader.road);
 for (const name of ['roadAge', 'pavers', 'paintLoss']) assert.ok(part.color_fragment.includes(name + '('), name + ' is used');
 // The map can be missing after a failed download, so reads outside the helpers wait for uRoadAge.
-assert.match(part.color_fragment, /if\(uRoadAge\*uTrace>\.5\)\{[^}]*jl=/);
-assert.ok(!/uRoadAge(?!\*uTrace)/.test(part.color_fragment + shader.terrain[1]), 'phones and Low, where uTrace is 0, skip all of it');
+assert.match(part.color_fragment, /if\(uRoadAge>\.5\)\{[^}]*jl=/);
+// Phones and Low draw the same road without the detail reads for the closest metres.
+const reads = part.common.match(/RoadAge roadAge\([\s\S]*?\n\}/)[0];
+assert.ok(reads.indexOf('uTrace<.5') > 0 && reads.indexOf('uTrace<.5') < reads.indexOf('turn'), 'extra reads wait for uTrace');
+assert.match(part.common, /if\(uTrace>\.5\)w=surfaceRead/);
+assert.match(part.color_fragment, /if\(uRoadAge\*uTrace>\.5&&stRoad>\.5&&rdFw<\.014\)/);
 // A 1.8 m pavement keeps clear of the guide line, and a 3 m one holds all of it.
 const guide = +part.color_fragment.match(/isTac=1\.-S\(\.15-ax,\.15\+ax,abs\(cw-([\d.]+)\)\)/)[1];
 assert.ok(guide - .15 > 1.8 && guide + .35 < 3, 'guide line at ' + guide);
