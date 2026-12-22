@@ -109,6 +109,9 @@ The switch happens once for every device that has WebGPU, when every line below 
 The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal address then holds the start scripts of both builds and picks one before any module is asked for, so links, saves and the install stay as they are. `false` and a deploy is the way back. `?gl=1` opens the current renderer in one tab, and a device that failed goes straight to it for a day. Try it locally with `WEBGPU_DEFAULT=1 node scripts/webgpu-page.mjs` after both builds.
 바꾸는 일은 `scripts/webgpu-page.mjs`의 `DEFAULT = true` 한 줄입니다. 주소는 그대로이고 페이지가 두 빌드 가운데 하나를 고릅니다. `false`로 되돌려 배포하면 원래대로 돌아가고, `?gl=1`은 그 탭만 지금 렌더러로 엽니다.
 
+It goes in three steps, and none of them waits for one particular computer. 1) The setting "New graphics (trial)" (`public/lib/graphics-choice.js`), off by default. 2) The default on PCs. 3) Phones, once their script time is not above WebGL. A device notes its own usual pace with the current renderer, on that device only. If the new one is clearly slower three times in a row (30 s each), the game says so and opens the current renderer from the next visit. It does not reload a running game. The cloud cannot tell the speed of a real GPU, this check covers that gap.
+세 단계로 가고 특정 컴퓨터를 기다리지 않습니다. 1) 설정의 "새 그래픽 (시험)", 기본은 꺼짐. 2) PC 기본값. 3) 휴대폰은 스크립트 시간이 WebGL 이하가 된 뒤. 기기는 지금 그래픽의 평소 속도를 그 기기에만 적어 두고, 새 그래픽이 30초씩 세 번 잇따라 뚜렷하게 느리면 알리고 다음부터 지금 그래픽으로 엽니다. 놀던 게임을 저절로 다시 불러오지 않습니다. 클라우드로는 실제 GPU 속도를 알 수 없어 이 장치가 그 빈틈을 맡습니다.
+
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
 | Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | again / 다시. Measured at `detail` 0 against 1 in WebGL High, now 2 / 가까운 세부 무늬 단계가 달랐고 지금은 더 높아 다시 재야 함. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
