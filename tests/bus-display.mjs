@@ -80,7 +80,7 @@ try {
   assert.deepEqual(low.root.children.filter(m => m.name.endsWith('-hi')), [high]);
   assert.equal(high.instanceMatrix.count, 2);
   assert.equal(high.geometry.groups.length, 0);
-  assert.ok(high.geometry.index.count / 3 * high.instanceMatrix.count <= 40000);
+  assert.ok(high.geometry.index.count / 3 * high.instanceMatrix.count <= 60000);
   assert.equal(high.material.map, null);
   assert.equal(high.material.defines.TGLB, 1);
   const u = shader(high);

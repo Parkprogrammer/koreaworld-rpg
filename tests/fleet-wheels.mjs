@@ -19,6 +19,8 @@ const fleet = createFleetManager({ scene: new T.Scene(), st: { mode: 'drive', po
   coll: { push: pos => { if (blocked) pos.z = 0; } }, heightAt: () => 0, clampWorld: () => {} });
 const step = (...keys) => fleet.update(1 / 30, new Set(keys), new T.Vector3());
 const indices = { sedan_l: 594, police_ev: 522, roadster: 600, sedan_mid: 528, pickup_ev: 300, cab_2s: 594 };
+// 정밀 바퀴(scripts/lib/fleet-bake/kit.js wheel): 앞은 홑바퀴, 뒤는 복륜이라 [구를 때 전체, 조향할 때 앞바퀴] 수를 따로 적는다
+const solidWheels = { shuttle: [5808, 2478], truck_1t: [5250, 2196], firetruck: [7602, 2478] };
 // 2026-12-19 실제 타이어 규격으로 맞춤(scripts/lib/fleet-bake/models.js REAL 표, 셔틀은 275/70R22.5)
 const radii = { sedan_c: .318, sedan_l: .358, police_ev: .371, roadster: .355, shuttle: .478, scooter_125: .252,
   sedan_mid: .334, suv_c: .369, suv_mid: .369, kcar_box: .277, truck_1t: .325, suv_ev: .365,
@@ -50,14 +52,14 @@ for (const [id, r] of Object.entries(radii)) {
   blocked = false;
   car.speed = 3;
   step();
-  assert.equal(moved(), perWheel * (id === 'scooter_125' ? 2 : id === 'firetruck' ? 6 : 4), id + ' rolling');
+  assert.equal(moved(), solidWheels[id]?.[0] ?? perWheel * (id === 'scooter_125' ? 2 : 4), id + ' rolling');
   const angle = -car.pos.z / r;
   assert.ok(angle > 0);
   for (let i = 0; i < p.count; i++) if (changed(i)) {
     const z = p.getZ(i), y = p.getY(i);
     const n = base.attributes.normal;
     assert.ok(Math.abs(g.attributes.normal.getY(i) - n.getY(i) * Math.cos(angle) + n.getZ(i) * Math.sin(angle)) < .0001, id + ' normal');
-    const axles = id === 'firetruck' ? [front, rear, -.42 * 4.095] : [front, rear];
+    const axles = id === 'firetruck' ? [front, rear, -1.24] : [front, rear];
     assert.equal(q.getX(i), p.getX(i));
     assert.ok(axles.some(a => Math.abs(q.getY(i) - (r + (y - r) * Math.cos(angle) - (z - a) * Math.sin(angle))) < .001), id + ' rotation ' + i);
   }
@@ -67,7 +69,7 @@ for (const [id, r] of Object.entries(radii)) {
   car.speed = 0;
   step('KeyA');
   assert.ok(car.steer > 0);
-  assert.equal(moved(), perWheel * (id === 'scooter_125' ? 1 : 2), id + ' steering');
+  assert.equal(moved(), solidWheels[id]?.[1] ?? perWheel * (id === 'scooter_125' ? 1 : 2), id + ' steering');
   for (let i = 0; i < p.count; i++) if (changed(i)) {
     const dz = p.getZ(i) - front;
     assert.ok(Math.abs(dz) <= r + .001);

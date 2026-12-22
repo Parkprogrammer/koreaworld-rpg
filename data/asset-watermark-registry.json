@@ -35073,23 +35073,23 @@
     {
       "path": "models/seoul-bus.glb",
       "watermarkId": "models/seoul-bus.glb",
-      "sha256": "3a956973d993d0d8919b9f1348810269dc92872fad914cdf7c8789e1efed1030",
-      "bytes": 251816,
+      "sha256": "92892f78fd2810fc1b3478a100741b4d4b6b296de986ba5ae3f121839d649687",
+      "bytes": 129704,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1280,
-      "matchedBits": 1262,
-      "matchRate": 0.985938,
-      "zScore": 34.7709,
-      "tris": 17990,
+      "geomBits": 779,
+      "matchedBits": 778,
+      "matchRate": 0.998716,
+      "zScore": 27.8389,
+      "tris": 8425,
       "quantTransforms": [
         {
           "s": [
-            0.00018203125,
-            0.00018203125,
-            0.00018203125
+            0.00018195313215255737,
+            0.00018195313215255737,
+            0.00018195313215255737
           ],
           "t": [
             0,

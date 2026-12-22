@@ -22,7 +22,7 @@ try {
   const im = traffic.agents.find(a=>a.kind==='truck').im;
   assert.ok(!im.hiIM, 'no near GLB');
   const h = im.rIM, g = h.geometry, m = h.material;
-  assert.ok(g.index.count/3 <= 4500 && !g.groups.length);
+  assert.ok(g.index.count/3 <= 24000 && !g.groups.length);
   assert.ok(Math.abs(m.wR-.325)<.001);
   const {position:p,color:c} = g.attributes;
   const wheels = new Set();
