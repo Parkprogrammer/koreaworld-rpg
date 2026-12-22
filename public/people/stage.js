@@ -7,27 +7,36 @@ import { createLevels } from './levels.js';
 import { createProps } from './props.js';
 import { lookFrom } from './wardrobe.js';
 import { createDriver, createSolo, skeletonView } from './actor.js';
-
-// Preview switch until the new people can do everything the present ones do.
-export const wanted = () => /[?&]people=1/.test(globalThis.location?.search || '');
+import { reason, onGiveUp, giveUp, lacking, starting, createShaderCheck } from './switch.js';
 
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
 let shared = null;
-export const getStage = () => (shared ||= open().catch(e => { shared = null; throw e; }));
+export const getStage = () => (shared ||= start().catch(e => { shared = null; giveUp('start', e); throw e; }));
+
+const PATIENCE = 6e4; // ms until a first load that has not ended counts as failed; the earlier people stand in the street until then
+async function start() {
+  if (reason()) throw new Error(reason()); const missing = lacking(globalThis.__game.renderer); if (missing) throw new Error('this device lacks ' + missing);
+  starting(); let timer; const opened = open();
+  try {
+    const stage = await Promise.race([opened, new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), PATIENCE); })]);
+    onGiveUp(() => stage.close()); return stage;
+  } catch (e) { opened.then(s => s.close(), () => {}); throw e; } finally { clearTimeout(timer); }
+}
 
 // 's' summer, 'm' spring and autumn, 'w' winter: by the live temperature, else by the month
 export function season() { const t = globalThis.__game?.weather?.liveData?.tempC, m = new Date(Date.now() + 324e5).getUTCMonth() + 1; return Number.isFinite(t) ? (t < 9 ? 'w' : t > 23 ? 's' : 'm') : m === 12 || m < 3 ? 'w' : m > 5 && m < 10 ? 's' : 'm'; }
 
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), people = createPeople({ THREE, base: PACKS }), props = createProps({ THREE });
-  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, quality: plainView() ? 'phone' : 'high' }), extras = new Set(); let before = performance.now();
+  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
   scene.add(levels.group);
   const stage = {
+    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); levels.dispose(); },
     THREE, bank, people, props, levels,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
-    room(parent, layer) { if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
+    room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
-    finish() { const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; levels.update(dt); },
+    finish() { if (closed) return; const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; levels.update(dt); shaders(); },
 
     // the player and other single bodies in full detail
     solo: (profile, options = {}) => createSolo(stage, lookFrom(profile, options), options.id),

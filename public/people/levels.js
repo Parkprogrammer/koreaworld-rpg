@@ -6,6 +6,7 @@ import { createBatches, LIVE_BONES } from './batch.js';
 import { createWalks } from './crowd.js';
 import { createBody } from './pose.js';
 import { createMoves } from './faces.js';
+import { trouble } from './switch.js';
 
 // near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
 // which on a shape is used (on a 1080 pixel high picture 3, 8 and 40 m away).
@@ -21,6 +22,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art });
   const B = createBatches({ THREE, renderer, live, people: Q.people, sizes: Q.stores, art }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
   const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
+  helper.onerror = e => { const x = new Error('PackError worker ' + (e.message || '')); for (const a of byAsk.values()) a.no(x); byAsk.clear(); trouble('worker', x); };
   helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
   const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
   { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
@@ -69,7 +71,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     try {
       const o = await ask({ look: p.look, level: l }); if (p.dead) return;
       if (l === 3) { const { mesh, ...info } = o; let r = B.stores.far.put(mesh); if (!r) throw new Error('people: the far store is full'); p.info = info; p.mesh = r; } else if (!keep(p, l, o.kinds)) p.failed = clock + 2;
-    } catch (e) { p.failed = clock + 5; console.warn('people', p.id, e); } finally { busy--; p.asking = -1; }
+    } catch (e) { p.failed = clock + 5; if (/store is full/.test(e.message)) console.warn('people', p.id, e); else trouble(String(p.id), e); } finally { busy--; p.asking = -1; }
   }
 
   // hair swings where it can be seen; further away it settles

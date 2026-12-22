@@ -1,16 +1,19 @@
 // Pictures for the shared batches. Clothes live in two stacks: a small one for everybody in the street and a sharp one for
 // the few who are close. Layers are reused, the one unused for longest first.
+import { get } from './fetch.js';
+import { trouble } from './switch.js';
+
 const LINEAR = 1006, LINEAR_MIPMAP = 1008;
 
 export function createArt({ THREE, renderer, base, sizes }) {
   const files = new Map(), at = new THREE.Vector3(), jobs = [], all = [];
-  const blob = name => { if (!files.has(name)) files.set(name, fetch(`${base}${name}.webp`).then(r => { if (!r.ok) throw new Error(`${name} ${r.status}`); return r.blob(); }).catch(e => { files.delete(name); throw e; })); return files.get(name); };
+  const blob = name => { if (!files.has(name)) files.set(name, get(`${base}${name}.webp`, 'blob').catch(e => { files.delete(name); throw e; })); return files.get(name); };
   const bitmap = (src, w, h) => createImageBitmap(src, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(w ? { resizeWidth: w, resizeHeight: h || w, resizeQuality: 'medium' } : {}) });
 
   // one picture on its own
   const plain = (name, { colour = false, repeat = false } = {}) => {
     const t = new THREE.Texture(); t.flipY = false; t.generateMipmaps = true; t.minFilter = LINEAR_MIPMAP; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    waiting.push(blob(name).then(b => bitmap(b)).then(i => { t.image = i; t.needsUpdate = true; })); all.push(t); return t;
+    const p = blob(name).then(b => bitmap(b)).then(i => { t.image = i; t.needsUpdate = true; }); p.catch(() => {}); waiting.push(p); /* `ready` reports it */ all.push(t); return t;
   };
   const waiting = [];
   // a stack of equally large pictures. Every smaller step is made here, so adding one layer never rebuilds the others.
@@ -27,7 +30,7 @@ export function createArt({ THREE, renderer, base, sizes }) {
 
   // fixed layers: skins and weaves
   const fixed = new Map(); let nextWeave = 0;
-  const once = (s, name, layer) => { if (!fixed.has(name)) { const e = { layer, ready: false }; fixed.set(name, e); e.wait = steps(name, s).then(l => new Promise(ok => jobs.push(() => { upload(s, layer, l); e.ready = true; ok(); }))); e.wait.catch(() => fixed.delete(name)); } return fixed.get(name); };
+  const once = (s, name, layer) => { if (!fixed.has(name)) { const e = { layer, ready: false }; fixed.set(name, e); e.wait = steps(name, s).then(l => new Promise(ok => jobs.push(() => { upload(s, layer, l); e.ready = true; ok(); }))); e.wait.catch(x => { fixed.delete(name); trouble(name, x); }); } return fixed.get(name); };
   const skinLayer = name => once(skin, name, name === 'skin-m' ? 1 : 0), oldLayer = name => once(old, name, name === 'skin-m-old' ? 1 : 0), weaveLayer = name => (fixed.get(name) || (nextWeave < weave.depth ? once(weave, name, nextWeave++) : fixed.get('weave-pores')));
   weaves.forEach(k => weaveLayer('weave-' + k));
 
@@ -43,7 +46,7 @@ export function createArt({ THREE, renderer, base, sizes }) {
         if (!e) {
           if (!free.length) { let old = null; for (const [k, x] of kept) if (!x.users && x.ready && (!old || x.last < kept.get(old).last)) old = k; if (!old) return null; free.push(kept.get(old).layer); kept.delete(old); }
           e = { layer: free.pop(), ready: false, users: 0, last: 0, told: new Set() }; kept.set(piece, e); const mine = e;
-          Promise.all([steps(piece + '-c', p.c), steps(piece + '-n', p.n)]).then(([c, n]) => { jobs.push(() => upload(p.c, mine.layer, c)); jobs.push(() => { upload(p.n, mine.layer, n); mine.ready = true; for (const f of mine.told) f(); mine.told.clear(); }); }, () => { mine.ready = true; mine.users = 0; });
+          Promise.all([steps(piece + '-c', p.c), steps(piece + '-n', p.n)]).then(([c, n]) => { jobs.push(() => upload(p.c, mine.layer, c)); jobs.push(() => { upload(p.n, mine.layer, n); mine.ready = true; for (const f of mine.told) f(); mine.told.clear(); }); }, e => trouble(piece, e)); // never ready: whoever wears it stays in the plain shape until switch.js has decided
         }
         e.users++; e.last = ++turn; if (!e.ready && changed) e.told.add(changed); return e;
       },

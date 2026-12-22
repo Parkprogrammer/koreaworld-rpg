@@ -1,4 +1,6 @@
 // Reads the packs written by scripts/people/pack.py: a JSON header, then byte planes, deflated.
+import { get } from './fetch.js';
+
 const KIND = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array, f4: Float32Array };
 
 export async function openPack(buf) {
@@ -22,10 +24,10 @@ export async function openPack(buf) {
 }
 
 // Loads packs once, whoever asks.
-export function createStore(base, fetcher = u => fetch(u)) {
+export function createStore(base, fetcher = get) {
   const kept = new Map();
   return name => {
-    if (!kept.has(name)) kept.set(name, fetcher(`${base}${name}.kpl`).then(async r => { if (!r.ok) throw new Error(`${name} ${r.status}`); return openPack(await r.arrayBuffer()); }).catch(e => { kept.delete(name); throw e; }));
+    if (!kept.has(name)) kept.set(name, fetcher(`${base}${name}.kpl`).then(openPack).catch(e => { kept.delete(name); throw e; }));
     return kept.get(name);
   };
 }

@@ -2,6 +2,7 @@
 // Nothing loads this module yet. It replaces today's characters once it can do everything they do.
 import { createSwing } from './swing.js';
 import { createStore } from './pack.js';
+import { get } from './fetch.js';
 import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
@@ -12,7 +13,7 @@ const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 2
 
 export function createPeople({ THREE, base, image, pack = createStore(base), shade = true }) {
   const mats = createMaterials(THREE), ground = shade ? createGround(THREE) : null, textures = new Map(); let moves = null;
-  const load = image || (async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
+  const load = image || (async u => { return createImageBitmap(await get(u, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {
       const t = new THREE.CanvasTexture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
