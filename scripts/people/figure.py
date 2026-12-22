@@ -101,13 +101,13 @@ def brow_patch(v, t, eye, at=.185, tall=.17, cols=17, rows=6):
 LONG = {'f': .076, 'm': .054}
 
 
-def lash_rows(v, t, centre, ball, long=.062, cols=25):
+def lash_rows(v, t, centre, ball, long=.062, cols=25, lids=None):
     """Upper and lower lashes, three rows each. The first rows run along the lids and tell the game where the eye opens."""
     R, A, U, G = [], [], [], []
     for side in (1, -1):
         m = [side, 1, 1]; tm = t if side > 0 else t[:, ::-1]
         for part, ang in (('upper', np.linspace(160, 8, cols)), ('lower', np.linspace(-150, -14, cols))):
-            r = rim(v * m, tm, centre, ball, ang); u = np.linspace(0, 1, cols); lean = (r[:, 0] - centre[0]) / .13; up = part == 'upper'; size = long * (np.interp(u, [0, .15, .75, 1], [.45, .75, 1, .8]) if up else .42 * np.interp(u, [0, .3, .8, 1], [.3, .7, 1, .8]))
+            r = lids[part] if lids else rim(v * m, tm, centre, ball, ang); u = np.linspace(0, 1, cols); lean = (r[:, 0] - centre[0]) / .13; up = part == 'upper'; size = long * (np.interp(u, [0, .15, .75, 1], [.45, .75, 1, .8]) if up else .42 * np.interp(u, [0, .3, .8, 1], [.3, .7, 1, .8]))
             for w, f, h in ((0, .0, .0), (.5, .46, .06), (1, .74, .5)) if up else ((0, 0, 0), (.5, .42, -.24), (1, .72, -.62)):
                 R.append(r * m); A.append(np.stack([lean * w * .42 * size, h * size, f * size], 1) * m); lo, hi = LASH_ROW[part]; U.append(np.stack([u, np.full(cols, 1 - (hi + (lo - hi) * w))], 1))
             G.append(((len(R) - 3) * cols, 3, cols, (side > 0) == up))
@@ -262,7 +262,8 @@ class Figure:
             if kind == 'brows': o[k:k + m] = (p.fit(raw(self.v + o)) - p.fit(raw(self.v))) * .1
             elif kind == 'lashes':          # combed anew along the lids of this face
                 b = (self.v + o)[BODY:BODY + n]; b = b[b[:, 0] > 0] * 10 + [0, self.y0, 0]; half = (b.max(0) - b.min(0)) / 2 * [1, 1, 2]; mid = (b.max(0) + b.min(0)) / 2; mid[2] = b[:, 2].max() - .08
-                R, A = lash_rows(raw(self.v + o), self.near, mid, half, LONG[self.sex])[:2]; o[k:k + m] = (R + A - [0, self.y0, 0]) * .1 - self.v[k:k + m]
+                at_ = np.linspace(.03, .97, 25) * (len(z['upper']) - 1); line = {w: np.stack([np.interp(at_, np.arange(len(z[w])), z[w][:, c]) for c in range(3)], 1) * 10 + [0, self.y0, 0] for w in ('upper', 'lower')}
+                R, A = lash_rows(raw(self.v + o), self.near, mid, half, LONG[self.sex], lids=line)[:2]; o[k:k + m] = (R + A - [0, self.y0, 0]) * .1 - self.v[k:k + m]
             elif kind == 'teeth': o[k:k + m] = np.median(o[:BODY][lips], 0)
             if kind == 'brows' and 'brow' in z: o[k:k + m] = self.browed(self.v[k:k + m] + o[k:k + m], (self.v + o)[:BODY], z['brow']) - self.v[k:k + m]
             k += m

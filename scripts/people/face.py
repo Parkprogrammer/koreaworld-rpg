@@ -34,7 +34,7 @@ def lids(p, n, lash, eyes, step=.012):
         a, b = dense(up), dense(low); du, dl = np.linalg.norm((p[k, None] - a[None]) * flat, axis=2).min(1), np.linalg.norm((p[k, None] - b[None]) * flat, axis=2).min(1); x = p[k, 0] * side; lo, hi = abs(up[0, 0]), abs(up[-1, 0])
         c = eyes[i] + [0, 0, .004]; r = p[k] - c; back = (n[k] * r).sum(1) / np.maximum(np.linalg.norm(r, axis=1), 1e-9) < .35
         s = np.argsort(abs(a[:, 0])); under = ((np.interp(x, abs(a[s, 0]), a[s, 1]) - p[k, 1]) / .003).clip(0, 1)          # below the corner the fold of the upper lid ends
-        out[k] = np.c_[np.minimum(du / step + under, np.maximum((du / step).clip(0, 1), .98)), (dl / step).clip(0, 1), back * (np.minimum(du, dl) < .0024), ((x - lo) / (hi - lo)).clip(0, 1)]
+        out[k] = np.c_[np.minimum(du / step + under, .98), (dl / step).clip(0, 1), back * (np.minimum(du, dl) < .0024), ((x - lo) / (hi - lo)).clip(0, 1)]
     return out
 
 
