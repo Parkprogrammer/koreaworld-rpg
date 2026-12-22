@@ -1,7 +1,7 @@
 # 서울역에서 지상 노선도로 돌아오기 / Back to the surface map at Seoul Station
 
-- Before `02e895b20f06a6f3067975657f8f343ec8f22c68`
-- After `69fa4c08fb4676212e76001bb81aef9931b8bcad`
+- Before `35ba1d3e42f79215f4ed906989ce73d6425a6153`
+- After `a2bdf2e4c09652a2969015e0a9f77fb0d56c7190`
 - PC 1280 × 720, mobile 390 × 844, CSS pixel ratio 1, Chrome 151 headless, ko-KR, Asia/Seoul.
 
 같은 로컬 배포 빌드 조건에서 서울역 중앙 출입문으로 들어가 대합실에서 KTX 경부선을 골랐습니다. 지상으로 걸어 나온 후 지도와 목록을 다시 열었습니다. 양쪽 모두 역 안에서는 63개 중 10개 역이 보였습니다. 지상에서는 빈 목록이 전철역 661개로 복구되고 전체 노선이 선택됩니다. 기존의 지상 검색 유지 동작은 별도 회귀 검사에 포함했습니다.
