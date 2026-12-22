@@ -130,6 +130,12 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 화성거리와 라진광장 게시판 / Hwasong Street and Rajin Square
+
+평양 화성거리(39.08901, 125.78126)에서 돌 받침 위를 보면 금속 테두리 안에 붉은 장식이 있는 살림집 두 동을 그린 그림이 보인다. 라선 라진광장(42.24975, 130.30455) 가까이에서는 라진항과 비파도, 고깃배 그림이 나란히 서 있다. [게시판 사진과 위치 자료](NORTH_PHOTOS.md#street-posters)를 참고했고 안쪽 그림과 글씨는 새로 그렸다.
+
+On Hwasong Street in Pyongyang (39.08901, 125.78126), look for two towers with red arches in a metal frame on a stone base. Near Rajin Square in Rason (42.24975, 130.30455), three panels depict the port, Pipa Island and a fishing boat. The [photographs and mapped locations](NORTH_PHOTOS.md#street-posters) informed the frames and placement. The artwork and lettering were drawn for the game.
+
 ### 평양역 앞 공원 / The park outside Pyongyang Station
 
 역 앞 공원의 산책로 옆에서 밝은 돌벤치로 다가가면 앉을 수 있다. 움직이면 다시 일어난다. 북한 전역에서 지도에 표시된 공공 벤치 160개와 쓰레기통 29개를 골랐다. 평양역 앞 공원에는 벤치 52개가 있다. [분수공원의 돌의자와 영광역의 녹색 쓰레기통](NORTH_PHOTOS.md#park-seats)을 참고한 모형이다. 주변 보도와 이웃한 벤치를 기준으로 방향을 추정했다.

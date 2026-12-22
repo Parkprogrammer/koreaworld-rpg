@@ -30,6 +30,7 @@ import {
   loadKoreanAnchors,
   loadKoreanAnchorsStrict,
 } from './korean-calibrator.mjs';
+import { runCounterfactualExperiment } from './experiment-runner.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
 
@@ -119,6 +120,9 @@ function clamp(v, a, b) {
 }
 
 function finiteOr(v, fallback) {
+  if (v === null || v === undefined || typeof v === 'object' || typeof v === 'boolean' || v === '') {
+    return fallback;
+  }
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
@@ -171,41 +175,84 @@ function regionLabelKo(region) {
   return String(region);
 }
 
+const SEOUL_SHARE_KEYS = govModel.SECTORS.map(([id]) => id);
+const NATION_SHARE_KEYS = govNation.NSECTORS.map(([id]) => id);
+
+function pickShare(baseShare, patchShare, keys, defaults) {
+  const out = {};
+  const hasPatchObj = Boolean(patchShare) && typeof patchShare === 'object' && !Array.isArray(patchShare);
+  for (const k of keys) {
+    const baseVal = clamp(finiteOr(baseShare?.[k], defaults[k]), 0, 1e6);
+    const raw = hasPatchObj && Object.hasOwn(patchShare, k) ? patchShare[k] : baseVal;
+    out[k] = clamp(finiteOr(raw, baseVal), 0, 1e6);
+  }
+  return out;
+}
+
 function normalizeSeoulPolicyPatch(current, patch) {
-  if (!patch || typeof patch !== 'object') return govModel.normPolicy(current);
-  const merged = {
-    ...current,
-    share: { ...current.share, ...(patch.share && typeof patch.share === 'object' ? patch.share : {}) },
+  const base = current && typeof current === 'object' ? current : govModel.DEFAULT_POLICY;
+  const cleanBase = {
+    wfh: finiteOr(base.wfh, govModel.DEFAULT_POLICY.wfh),
+    fare: finiteOr(base.fare, govModel.DEFAULT_POLICY.fare),
+    tax: finiteOr(base.tax, govModel.DEFAULT_POLICY.tax),
+    housing: base.housing ? 1 : 0,
+    equity: finiteOr(base.equity, govModel.DEFAULT_POLICY.equity),
+    share: pickShare(base.share, null, SEOUL_SHARE_KEYS, govModel.DEFAULT_SHARE),
   };
-  if (patch.wfh !== undefined) merged.wfh = patch.wfh;
-  if (patch.fare !== undefined) merged.fare = patch.fare;
-  if (patch.transitFare !== undefined) merged.fare = patch.transitFare;
-  if (patch.tax !== undefined) merged.tax = patch.tax;
-  if (patch.localTax !== undefined) merged.tax = patch.localTax;
-  if (patch.housing !== undefined) merged.housing = patch.housing;
-  if (patch.equity !== undefined) merged.equity = patch.equity;
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return govModel.normPolicy(cleanBase);
+  const merged = {
+    ...cleanBase,
+    share: pickShare(cleanBase.share, patch.share, SEOUL_SHARE_KEYS, govModel.DEFAULT_SHARE),
+  };
+  if (patch.wfh !== undefined) merged.wfh = finiteOr(patch.wfh, merged.wfh);
+  if (patch.fare !== undefined) merged.fare = finiteOr(patch.fare, merged.fare);
+  if (patch.transitFare !== undefined) merged.fare = finiteOr(patch.transitFare, merged.fare);
+  if (patch.tax !== undefined) merged.tax = finiteOr(patch.tax, merged.tax);
+  if (patch.localTax !== undefined) merged.tax = finiteOr(patch.localTax, merged.tax);
+  if (patch.housing !== undefined) {
+    merged.housing = typeof patch.housing === 'boolean' ? (patch.housing ? 1 : 0) : finiteOr(patch.housing, merged.housing);
+  }
+  if (patch.equity !== undefined) merged.equity = finiteOr(patch.equity, merged.equity);
   return govModel.normPolicy(merged);
+}
+
+function normalizeNationPolicyPatch(current, patch) {
+  const base = current && typeof current === 'object' ? current : DEFAULT_NATION_POLICY;
+  const cleanBase = {
+    tax: finiteOr(base.tax, DEFAULT_NATION_POLICY.tax),
+    local: finiteOr(base.local, DEFAULT_NATION_POLICY.local),
+    balance: finiteOr(base.balance, DEFAULT_NATION_POLICY.balance),
+    share: pickShare(base.share, null, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
+  };
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return govNation.normNation(cleanBase);
+  const merged = {
+    tax: patch.tax !== undefined ? finiteOr(patch.tax, cleanBase.tax) : cleanBase.tax,
+    local: patch.local !== undefined ? finiteOr(patch.local, cleanBase.local) : cleanBase.local,
+    balance: patch.balance !== undefined ? finiteOr(patch.balance, cleanBase.balance) : cleanBase.balance,
+    share: pickShare(cleanBase.share, patch.share, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
+  };
+  return govNation.normNation(merged);
 }
 
 function exposeSeoulPolicy(p) {
   return {
-    wfh: r3(p.wfh),
-    fare: r3(p.fare),
-    transitFare: r3(p.fare),
-    tax: r3(p.tax),
-    localTax: r3(p.tax),
+    wfh: r3(finiteOr(p.wfh, govModel.DEFAULT_POLICY.wfh)),
+    fare: r3(finiteOr(p.fare, govModel.DEFAULT_POLICY.fare)),
+    transitFare: r3(finiteOr(p.fare, govModel.DEFAULT_POLICY.fare)),
+    tax: r3(finiteOr(p.tax, govModel.DEFAULT_POLICY.tax)),
+    localTax: r3(finiteOr(p.tax, govModel.DEFAULT_POLICY.tax)),
     housing: p.housing ? 1 : 0,
-    equity: r3(p.equity),
-    share: Object.fromEntries(Object.entries(p.share).map(([k, v]) => [k, r3(v)])),
+    equity: r3(finiteOr(p.equity, govModel.DEFAULT_POLICY.equity)),
+    share: Object.fromEntries(SEOUL_SHARE_KEYS.map(k => [k, r3(finiteOr(p.share?.[k], govModel.DEFAULT_SHARE[k]))])),
   };
 }
 
 function exposeNationPolicy(p) {
   return {
-    tax: r3(p.tax),
-    local: r3(p.local),
-    balance: r3(p.balance),
-    share: Object.fromEntries(Object.entries(p.share).map(([k, v]) => [k, r3(v)])),
+    tax: r3(finiteOr(p.tax, DEFAULT_NATION_POLICY.tax)),
+    local: r3(finiteOr(p.local, DEFAULT_NATION_POLICY.local)),
+    balance: r3(finiteOr(p.balance, DEFAULT_NATION_POLICY.balance)),
+    share: Object.fromEntries(NATION_SHARE_KEYS.map(k => [k, r3(finiteOr(p.share?.[k], govNation.NDEFAULT_SHARE[k]))])),
   };
 }
 
@@ -1470,14 +1517,7 @@ export class MacroEngine {
     }
 
     if (patch.nation && typeof patch.nation === 'object') {
-      this.nationPolicy = govNation.normNation({
-        ...this.nationPolicy,
-        ...patch.nation,
-        share: {
-          ...this.nationPolicy.share,
-          ...(patch.nation.share && typeof patch.nation.share === 'object' ? patch.nation.share : {}),
-        },
-      });
+      this.nationPolicy = normalizeNationPolicyPatch(this.nationPolicy, patch.nation);
       applied.nation = exposeNationPolicy(this.nationPolicy);
       partsKo.push(`국가 정책(세수 ${Math.round(this.nationPolicy.tax * 100)}%, 지방이전 ${Math.round(this.nationPolicy.local * 100)}%, 균형 ${Math.round(this.nationPolicy.balance * 100)}%)`);
       partsEn.push(`national policy (tax ${Math.round(this.nationPolicy.tax * 100)}%, local transfer ${Math.round(this.nationPolicy.local * 100)}%, balance ${Math.round(this.nationPolicy.balance * 100)}%)`);
@@ -1939,7 +1979,7 @@ export class MacroEngine {
     this.seoulEconState = seoulSt;
     this.natEconState = natSt;
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, data.seoulPolicy || {});
-    this.nationPolicy = govNation.normNation(data.nationPolicy || {});
+    this.nationPolicy = normalizeNationPolicyPatch(DEFAULT_NATION_POLICY, data.nationPolicy || {});
     this.econPolicy = normalizeEconPolicyPatch({}, data.econPolicy || {});
 
     this.shocks = Array.isArray(data.shocks)
@@ -2037,6 +2077,10 @@ export class MacroEngine {
     } catch {
       return false;
     }
+  }
+
+  runExperiment(spec = {}) {
+    return runCounterfactualExperiment(this, spec);
   }
 }
 
@@ -2224,6 +2268,11 @@ export async function serveMacro(engine, options = {}) {
             force: Boolean(body.force),
             allowLargeJump: Boolean(body.allowLargeJump),
           });
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/experiment') {
+          const out = engine.runExperiment(body);
           return send(res, out.ok ? 200 : 400, out);
         }
 
