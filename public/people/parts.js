@@ -165,6 +165,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     }
     const o = take(m, pick), index = []; o.position.set(pos);
     for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
+    if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end); // thinning hair covers little, yet must not vanish further away
     id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0, 0], v * 4); });
     o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
   }
