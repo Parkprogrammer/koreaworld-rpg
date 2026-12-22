@@ -46,7 +46,7 @@ export function createNearAvatars({ scene, THREE, slots, ground }) {
     stage.dogs.end();
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
-  function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }
+  function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.dogs.begin(); stage?.dogs.end(); stage?.room(scene); }
   function dispose() { off = true; if (levels) for (const [id, e] of cast) leave(id, e); }
   return { step, finish: () => { if (stage && !off) stage.finish(); }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }
