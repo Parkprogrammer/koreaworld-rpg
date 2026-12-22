@@ -44,7 +44,7 @@ import { carWet } from './fleet/exterior.js';
 import { broadleafSpecies } from './tree-species.js';
 import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
-import { fitTreesToWalls } from './tree-walls.js';
+import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
@@ -1947,7 +1947,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
     return near.length?near:undefined;
   }
+  let bvRaw = null, bvSig = [], bvSigKey = '';
   const applyBv = (list, px, pz) => {
+    bvRaw = [list, px, pz];
+    list = clearOfSignals(list, bvSig);
     const R = 360, mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
@@ -2757,7 +2760,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); },
-    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
+    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.

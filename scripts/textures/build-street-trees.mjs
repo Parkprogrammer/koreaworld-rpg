@@ -2,7 +2,7 @@
 //   street_twigs.webp  2048 x 2048 RGBA, 4 x 4 cells of 512 px: twig sprays, stem at the bottom of each cell.
 //                      0, 1 bare zelkova and 2 bare ginkgo (short shoots); 3, 4 ginkgo, 5 to 7 zelkova and cherry, 8 to 10 plane in autumn colour, 11 red pine (drawn),
 //                      12, 13 zelkova and 14, 15 plane in winter: bare twigs with a few dry, curled leaves.
-//   bark_gink.webp, bark_zelk.webp, bark_plan.webp, bark_pine.webp and *_n.webp  512 px, tiling: ridged ginkgo, smooth zelkova (cherry too) and
+//   bark_gink.webp, bark_zelk.webp, bark_plan.webp, bark_pine.webp and *_n.webp  512 px, tiling: ridged ginkgo, smooth grey zelkova (cherry too) and
 //                      flaking plane bark (less green than the source, an estimate by eye), plated pine bark, colour and normals.
 // The other sprays and the barks are photographs from ambientCG by Lennart Demes (CC0 1.0), cut out and laid along twigs for bikenyc
 // (https://bikenyc.netlify.app), whose author published them for reuse. Colour spread under the cut-outs keeps edges clean in mips.
@@ -92,4 +92,4 @@ await sharp(data, { raw: { width: 2048, height: 2048, channels: 4 } }).webp({ qu
 
 for (const [file, end, quality] of [[BARK, '', 84], [BARK_N, '_n', 86]]) for (const [name, layer] of Object.entries(LAYERS))
   await sharp(path.join(dir, file)).extract({ left: 0, top: layer * 512, width: 512, height: 512 })
-    .modulate(name === 'plan' && !end ? { saturation: .55 } : {}).webp({ quality: name === 'pine' ? quality - 10 : quality, effort: 6 }).toFile(`${out}bark_${name}${end}.webp`);
+    .modulate(end ? {} : name === 'plan' ? { saturation: .55 } : name === 'zelk' ? { saturation: .5, brightness: .92 } : {}).webp({ quality: name === 'pine' ? quality - 10 : quality, effort: 6 }).toFile(`${out}bark_${name}${end}.webp`);
