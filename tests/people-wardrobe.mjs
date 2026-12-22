@@ -9,8 +9,9 @@ import { archAvatar, ARCH, archLook } from '../public/avatar/look.js';
 const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const manifest = json('../public/avatar-assets/manifest.json'), meta = json('../public/data/avatar-meta.json'), S = meta.style, U = meta.ui;
 const cast = readFileSync(new URL('../scripts/people/cast.py', import.meta.url), 'utf8'), block = s => cast.slice(cast.indexOf(s)).split('\n}')[0];
-const WOMEN = new Set(['skirt-long', 'skirt-pleats', 'skirt-knee', 'dress-knit', 'skirt-school', 'skirt-short', 'dress-long', 'dress-summer', 'chima', 'flats', 'pumps']);
-const clothes = new Set([...block('WARDROBE = {').matchAll(/^ {4}'([\w-]+)':/gm)].map(m => m[1])), shoes = new Set(cast.match(/^SHOES = .* in \((.+?)\)/m)[1].match(/[\w-]+/g)), hairs = Object.fromEntries([...cast.match(/^HAIR = (.+)$/m)[1].matchAll(/'([fm])': \[(.+?)\]/g)].map(m => [m[1], new Set(m[2].match(/[\w-]+/g))]));
+const sewn = readFileSync(new URL('../scripts/people/costumes.py', import.meta.url), 'utf8');
+const WOMEN = new Set(['skirt-school', 'skirt-short', 'dress-long', 'dress-summer', 'dress-witch', 'jacket-scifi', 'trousers-scifi', 'tunic-medieval', 'skirt-long', 'skirt-pleats', 'skirt-knee', 'dress-knit', 'chima', 'flats', 'pumps']);
+const clothes = new Set([block('WARDROBE = {'), sewn].flatMap(t => [...t.matchAll(/^ {4}'([\w-]+)':/gm)]).map(m => m[1])), shoes = new Set(cast.match(/^SHOES = .* in \((.+?)\)/m)[1].match(/[\w-]+/g)), hairs = Object.fromEntries([...cast.match(/^HAIR = (.+)$/m)[1].matchAll(/'([fm])': \[(.+?)\]/g)].map(m => [m[1], new Set(m[2].match(/[\w-]+/g))]));
 const deep = o => { if (o && typeof o === 'object') { Object.values(o).forEach(deep); Object.freeze(o); } return o; };
 const parts = Array.isArray(manifest.parts) ? manifest.parts : Object.entries(manifest.parts).map(([id, p]) => ({ id, ...p })), partOf = new Map(parts.map(p => [p.id, p]));
 assert.ok(parts.length > 80 && clothes.size > 20 && shoes.size >= 11 && hairs.f.size > 8 && hairs.m.size > 6);
@@ -25,8 +26,8 @@ function check(raw, opts) {
   assert.ok(shoes.has(look.shoes.name) && (s === 'f' || !WOMEN.has(look.shoes.name)), look.shoes.name); assert.ok(hairs[s].has(look.hair.style), look.hair.style); assert.ok(Number.isInteger(look.hair.colour));
   assert.ok(BROWS.includes(look.brows.style)); for (const k in look.mood) assert.ok(MOODS.includes(k), k);
   for (const v of [...Object.values(look.face), ...Object.values(look.form)]) assert.ok(Number.isFinite(v) && Math.abs(v) <= 1, tag);
-  const has = r => look.wear.some(w => r.test(w.name)); assert.ok(has(/jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress/) && has(/sweater|shirt|hoodie|blouse|tee|dress/), 'undressed ' + tag);
-  assert.ok(!(has(/hoodie/) && has(/coat|puffer|fleece/)), 'hood under a collar'); if (has(/cardigan|blazer|sweater-v/)) assert.ok(has(/shirt|blouse|tee/));
+  const has = r => look.wear.some(w => r.test(w.name)); assert.ok(has(/jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|pants|trousers|overalls/) && has(/sweater|shirt|hoodie|blouse|tee|dress|tank|tunic|suit-space/), 'undressed ' + tag);
+  assert.ok(!(has(/hoodie/) && has(/coat|puffer|fleece|jacket/)), 'hood under a collar'); if (has(/cardigan|blazer|sweater-v/)) assert.ok(has(/shirt|blouse|tee/));
   assert.ok(look.scale > .59 && look.scale < 1.26 && Number.isFinite(look.height));
   for (const p of look.props) assert.ok(p.name && /^#[0-9a-f]{6}$/i.test(p.colour), JSON.stringify(p)); return look;
 }
@@ -72,6 +73,11 @@ for (const arch in ARCH) for (let i = 0; i < 60; i++) for (const season of seaso
 }
 assert.ok(wear.size > 24, 'the street wears only ' + [...wear]);
 for (const raw of [null, undefined, 5, {}, { body: 'x' }, { body: 'f', head: 'm-suit-head', top: 'zz', hair: 7, acc: { hat: 'cap', nope: [1] }, colors: { top: 'red' } }, { face: 99, mouth: -1, heightM: 'tall', version: 1, acc: null, colors: null }]) check(raw);
+// every reward outfit is sewn, and keeps its painted colours until one is chosen
+for (const [k, wear, props] of [['m-spacesuit', 'suit-space trousers-space', 'space-rig helmet-space'], ['m-king', 'tunic-king', 'plate-armour crown'], ['m-swat', 'vest-tactical', 'pouches knee-pads helmet-tactical'], ['f-scifi', 'jacket-scifi trousers-scifi', ''], ['f-medieval', 'tunic-medieval', 'hood'], ['f-witch', 'dress-witch', 'pointed'], ['f-soldier', 'vest-tactical', 'pouches knee-pads']]) {
+  const all = { version: 2, body: k[0], head: W.HEADS[k + '-head'] ? k + '-head' : 'f-suit-head', top: k + '-top', legs: k + '-legs', feet: k + '-feet', colors: {}, acc: {} }, l = check(all), red = check({ ...all, colors: { top: '#a02020' } });
+  assert.ok(l.costume); for (const n of wear.split(' ')) assert.ok(l.wear.some(w => w.name === n), n); for (const n of props.split(' ').filter(Boolean)) assert.ok(l.props.some(p => p.name === n), k + ' lacks ' + n); assert.notDeepEqual([red.wear, red.props], [l.wear, l.props], k + ' ignores its colour');
+}
 // a role keeps its cloth whatever the season
 const officer = check(set('m'), { id: 'p1', season: 's', gear: { hat: ['duty', '#1a2338'], chest: ['badge', 'name', 'radio', 'police', ['belt', '#141518']], sleeve: '#17233c' } }); for (const n of ['duty-cap', 'badge', 'name-tag', 'radio', 'police-mark', 'belt']) assert.ok(officer.props.some(p => p.name === n), n);
 console.log(`people-wardrobe: ${looks} looks from every option, preset, height and street profile`);

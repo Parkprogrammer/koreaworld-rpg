@@ -11,6 +11,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | File | What it does |
 |---|---|
 | `cast.py` | the list of bodies, face features, expressions, clothes and hair |
+| `costumes.py`, `costumes_paint.py` | costumes: king, spacesuit, sci-fi, medieval, witch, tactical and work vests |
 | `figure.py`, `mh.py`, `rig.py` | body points, joints and weights from the MakeHuman base (CC0) |
 | `cut.py`, `pattern.mjs`, `measure.py` | patterns drafted to the body with FreeSewing (MIT), split into panels |
 | `sew.py`, `wear.py` | panels sewn and dropped onto the body, then tied to the skeleton |

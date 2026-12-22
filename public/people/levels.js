@@ -32,7 +32,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
   class Person {
     constructor(id, look, seat) {
-      Object.assign(this, { id, look, seat, position: new THREE.Vector3(), yaw: 0, clip: 'stand', phase: 0, visible: true, onPose: null, hold: -1, level: -1, want: 3, distance: 0, seen: false, info: null, body: null, row: -1, fade: 0, lastClip: '', lastPhase: 0, own: null, asking: -1, failed: 0, near: [null, null, null], pose: '', sat: ['', '', ''], mesh: null, folded: null, foldedFor: '', foldClip: '', wears: [[], []], unused: [0, 0, 0] });
+      Object.assign(this, { id, look, seat, size: look.scale || 1, position: new THREE.Vector3(), yaw: 0, clip: 'stand', phase: 0, visible: true, onPose: null, hold: -1, level: -1, want: 3, distance: 0, seen: false, info: null, body: null, row: -1, fade: 0, lastClip: '', lastPhase: 0, own: null, asking: -1, failed: 0, near: [null, null, null], pose: '', sat: ['', '', ''], mesh: null, folded: null, foldedFor: '', foldClip: '', wears: [[], []], unused: [0, 0, 0] });
       this.face = { set: m => this.mood(m), look: (x = 0, y = 0) => { const l = this.info?.slots[0].uLife; if (l) { l[0] = Math.max(-.35, Math.min(.35, x)); l[1] = Math.max(-.2, Math.min(.2, y)); this.tell(0); } }, lively: k => { const l = this.info?.slots[0].uLife; if (l) { l[3] = k; this.tell(0); } } };
     }
     get ready() { return !!this.mesh; } get bones() { return this.body?.bones || null; } get hands() { return this.body?.hands || null; } get leg() { return this.info?.leg || .8; } get bodyY() { return this.info?.bodyY || .95; }
@@ -117,9 +117,9 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.wasOwn = p.own; p.own = own;
         if (own) {
           const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / .25); p.lastPhase = p.phase;
-          p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); if (l === 0) p.body.hands.live(clock); p.onPose?.(p.body.bones, p); p.pose = p.body.settle(); p.body.world(x, y, z, p.yaw); p.body.write(jointData, p.row * LIVE_BONES * 12); sway(p, l, dt); count.live++; place[o + 3] = p.row + 1;
+          p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); if (l === 0) p.body.hands.live(clock); p.onPose?.(p.body.bones, p); p.pose = p.body.settle(); p.body.world(x, y, z, p.yaw, p.size); p.body.write(jointData, p.row * LIVE_BONES * 12); sway(p, l, dt); count.live++; place[o + 3] = p.row + 1;
         } else { if (p.foldClip !== p.clip || p.wasOwn) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); } walks.at(p.info.rig, p.clip, p.phase, place, o, p.info.knees); place[o + 3] = 0; }
-        place[o + 4] = x; place[o + 5] = y; place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale; place[o + 11] = p.info.rig;
+        place[o + 4] = x; place[o + 5] = y; place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale * p.size; place[o + 11] = p.info.rig;
         if (p.distance < shadowRange) shadow.push(p.shape, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND) under.push(B.square, p.seat);
         if (l === 3) { farList.push(p.shape, p.seat); count.triangles += p.shape.ni / 3; count.far++; } else { p.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }

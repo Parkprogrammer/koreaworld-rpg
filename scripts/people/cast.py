@@ -2,6 +2,7 @@
 
 Every value is a design choice for an invented face or an estimate, never a measurement or a likeness of a real person.
 """
+import costumes
 from figure import both, spec
 
 FACE_F = {
@@ -138,5 +139,6 @@ WARDROBE = {
     'durumagi': dict(kind='robe', layer=4, over=['baji', 'sweater'], paint='silk', sew={'any': dict(longer=.64, flare=.085, lengthBonus=.12, chestEase=.28, hipsEase=.32, bicepsEase=.50, v=.17, sleeves=(.045, .130))}, look={}),
     'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }
+WARDROBE |= costumes.WARDROBE          # king, spacesuit and the other reward outfits
 SHOES = {k: dict(paint='leather', layer=.5, look={}) for k in ('sneakers', 'runners', 'derby', 'ankle-boots', 'winter-boots', 'flats', 'pumps', 'slides', 'loafers', 'work-boots', 'gomusin')}          # below trousers, above tights
 HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails', 'bun-top', 'braid', 'braids', 'half-up', 'hush', 'c-curl', 'short', 'silver'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy', 'leaf', 'side-part', 'up', 'buzz', 'thin-top', 'boy-short']}

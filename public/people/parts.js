@@ -29,7 +29,8 @@ export const SHARE = [
   { skin: 330, cloth: 1000, hair: 300 },
 ];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
-export const PROP = [1, 4200, 700, 240];
+export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
+const propRoom = (m, level) => Math.round(PROP[level] * Math.min(3, Math.max(1, m.index.length / 3 / 5000)));
 const SHELL = 'Skirt.';
 
 const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -173,7 +174,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
-    if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, PROP[level], level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
+    if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, level), level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
     if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), shell(K.hair, 20, 14, .96, .45, .4));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
     return shave(o, h, level);
@@ -189,7 +190,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   async function far(h, sex) {
     const head = h.bones.find(b => b.name === 'Head').bindP[1]; let rig = 0; rigs.forEach((r, i) => { const d = x => Math.abs(h.leg / head - x.leg / x.head) + (x.sex === sex ? 0 : .02); if (d(r) < d(rigs[rig])) rig = i; }); const ref = rigs[rig], scale = head / ref.head;
     const K = h.beard ? { ...h.kinds, skin: { ...h.kinds.skin, color: h.beard.tone } } : h.kinds, s = SHARE[3], tone = {}, seen = compact(K.cloth, K.cloth.index); tuck(seen, seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin, .6, [.12, .1, .3]) : simplify(seen, seen.index, s[k], [.15, .02, .1, ['Prune']]));
-    if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, PROP[3], [.1, 0, .2, ['Prune']]));
+    if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, 3), [.1, 0, .2, ['Prune']]));
     if (K.hair) tone.hair = shell(K.hair, 16, 10, .97, .5, .22);
     const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
     names.forEach((n, i) => { let b = h.bones[i]; while (b && !order.includes(b.name)) b = h.bones[names.indexOf(b.parent)]; to[i] = b ? order.indexOf(b.name) : 0; });
