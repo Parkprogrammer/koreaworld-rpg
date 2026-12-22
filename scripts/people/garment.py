@@ -7,6 +7,8 @@ figures are dropped: every KO-OP face and body is our own.
 import json
 import numpy as np
 from numba import njit, prange
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 SKIN, HAIR, TOP, BOTTOM, SHOE, FIXED, EXTRA = range(7)
@@ -83,7 +85,7 @@ def affines(J, P, wide):
     ha, hb = mid(J[13], J[17]), mid(P['UpperLeg.L'], P['UpperLeg.R'])
     na, nb = J[3], P['Neck']
     hip = abs(P['UpperLeg.L'][0]) / abs(J[13][0]); sh = abs(P['UpperArm.L'][0]) / abs(J[6][0])
-    for k in (0, 1, 2, 5, 9): seg(k, ha, na, hb, nb, (np.clip(sh, .9, 1.12) * wide, wide))
+    for k in (0, 1, 2, 5, 9): seg(k, ha, na, hb, nb, (np.clip(sh, .88, 1.) * wide, wide))
     seg(3, J[3], J[4], P['Neck'], P['Head'], wide); seg(4, J[4], J[4] + [0, .2, 0], P['Head'], P['Head'] + [0, .2, 0], 1)
     for o, s in ((5, 'L'), (9, 'R')):
         n = arm(s)
@@ -94,17 +96,17 @@ def affines(J, P, wide):
     return A
 
 
-def fit(fig, name, P, v, t, n, W, names, wide=1., gap=.006, over=None):
+def fit(fig, name, P, v, t, n, W, names, wide=1., gap=.006, over=None, zones=None):
     """Garment on body v (metres, bind pose) with triangles t, normals n and rig weights W.
 
     Returns positions, uv, triangles per level, rotation per vertex, rig weights, zone and ao."""
-    zones = GARMENTS[name][1]
+    zones = zones or GARMENTS[name][1]
     y_chin = fig.J[4][1] + .035
     ok = np.isin(fig.zone, zones) & ((fig.zone != FIXED) | (fig.v[:, 1] < y_chin)) & ((fig.zone != EXTRA) | (fig.v[:, 1] < y_chin + .03))
     lv = [f[ok[f].all(1)] for f in fig.t[:3]]
     use = np.unique(lv[0]); re = np.full(len(fig.v), -1); re[use] = np.arange(len(use)); lv = [re[f] for f in lv]
     x, uv, zone, ao, bi, bw = fig.v[use], fig.uv[use], fig.zone[use], fig.ao[use], fig.bone[use], fig.weight[use]
-    shoe = zones == (SHOE,)
+    x = even_edges(stitch(x, lv[0]), lv[0]) if zones != (SHOE,) else x; shoe = zones == (SHOE,)
     if shoe:
         q = x.copy(); M = np.zeros((len(x), 3, 3))
         for s, side, j in ((1, 'L', 15), (-1, 'R', 19)):
@@ -140,7 +142,7 @@ def fit(fig, name, P, v, t, n, W, names, wide=1., gap=.006, over=None):
     for c in range(4):
         for k in np.unique(bi[:, c]):
             s = np.where((bi[:, c] == k) & (bw[:, c] > 0))[0]
-            if k in OWN: Z[s, ix[OWN[k]]] += bw[s, c]
+            if k in OWN: Z[s, ix[OWN[14 if k in (15, 16) else 18 if k in (19, 20) else k]]] += bw[s, c]      # hems follow the shin, not the foot
             else:
                 y = q[s, 1]; ys = np.array([P[m][1] for m in ('Hips', 'Abdomen', 'Torso', 'Chest')])
                 w = np.maximum(0, 1 - np.abs(y[:, None] - ys) / np.maximum(np.gradient(ys), .05)); w[y < ys[0], 0] = 1; w[y > ys[-1], -1] = 1
@@ -152,7 +154,7 @@ def fit(fig, name, P, v, t, n, W, names, wide=1., gap=.006, over=None):
             f = lv[0][part[lv[0]].all(1)]
             if len(f): k = np.unique(f); re = np.full(len(q), -1); re[k] = np.arange(len(k)); q[k] = clear(q[k], re[f], v, t, n, g)
     if over is not None: q = clear(q, lv[0], *over, .004)
-    return dict(v=q, uv=uv, t=lv, rot=M, W=Z / Z.sum(1, keepdims=True), zone=zone, ao=ao)
+    return refine(dict(v=q, uv=uv, t=lv, rot=M, W=Z / Z.sum(1, keepdims=True), zone=zone, ao=ao))
 
 
 def close(v, t, n, W, ok, grow):
@@ -171,7 +173,12 @@ def knit(v, t, n, W, P, names, neck=.5, sleeve=1., grow=.004):
     """Close knit or tee worn under open coats. neck: 0 scoop .. 1 turtleneck, sleeve: share of the arm."""
     y = v[:, 1]; low = P['UpperLeg.L'][1] - .03; hi = P['Neck'][1] + (P['Head'][1] - P['Neck'][1]) * (neck * .75 - .25)
     arm = along(v, P, W, names); limb = arm > .02
-    return close(v, t, n, W, (arm < .97 * sleeve) & (y > low) & (limb | (y < hi + .035 * np.clip(-v[:, 2] * 12, -1, 1) * (1 - neck))), grow)
+    brim = hi + .035 * np.clip(-v[:, 2] * 12, -1, 1) * (1 - neck) - y
+    F = np.minimum(np.minimum((.97 * sleeve - arm) * .5, y - low), np.where(limb, .2, brim))
+    t, (v, n, W, rib) = split(F, t, v, n, W, np.where(limb, 1., brim))
+    k = close(v, t, n, W, np.ones(len(v), bool), grow); rib = rib[k['use']]
+    k['v'] += n[k['use']] * (.0022 * ((rib < .018) & (rib > .001)))[:, None]             # ribbed collar
+    return k
 
 
 def hips(v, t, n, W, P, names, grow=.004):
@@ -218,15 +225,106 @@ def covered(v, n, outer, edge=.012, deep=.035):
     for g in outer:
         tr = g['t'][0]; u, inv = np.unique(g['v'].round(5), axis=0, return_inverse=True); inv = inv.reshape(-1); tu = inv[tr]
         e = np.sort(np.concatenate([tu[:, [0, 1]], tu[:, [1, 2]], tu[:, [2, 0]]]), 1)
-        uq, cnt = np.unique(e, axis=0, return_counts=True); rim = uq[cnt == 1]
+        uq, cnt = np.unique(e, axis=0, return_counts=True); rim = wide_rims(u, uq[cnt == 1])
         pts = np.concatenate([u[rim[:, 0]] * (1 - k) + u[rim[:, 1]] * k for k in (0, .5)]) if len(rim) else np.full((1, 3), 99.)
         far = cKDTree(pts).query(v)[0] > edge
         a = np.cross(n, [0, 1., .1]); a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; b = np.cross(n, a); hits = np.zeros(len(v))
         for d in (n, n + .4 * a, n - .4 * a, n + .4 * b, n - .4 * b):
             hits += cast(v - n * .002, d / np.linalg.norm(d, axis=1, keepdims=True), u, tu, .25)[0] < .25
         poke = cast(v, -n, u, tu, deep)[0] < deep
-        hide |= ((hits >= 4) | poke) & far; out |= poke & (hits < 4) & far
+        hide |= ((hits >= 3) | poke) & far; out |= poke & (hits < 3) & far
+    near = cKDTree(v).query(v, 9)[1]
+    for _ in range(3): hide |= hide[near].mean(1) > .6          # a crack in the cloth never shows a lone patch of the layer below
     return hide, out
+
+
+def wide_rims(v, rim, least=.9):
+    """Open edges of a garment, without the small cracks that simplifying leaves around pockets and seams."""
+    if not len(rim): return rim
+    a, b = rim.T; label = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(v), len(v))), False)[1]
+    return rim[np.bincount(label[a], np.linalg.norm(v[a] - v[b], axis=1), label.max() + 1)[label[a]] > least]
+
+
+def stitch(v, t, reach=.007):
+    """Close the hairline cracks between panels: open edges that nearly touch are moved onto each other."""
+    u, inv = np.unique(v.round(5), axis=0, return_inverse=True); inv = inv.reshape(-1); tu = inv[t]
+    for step in range(2):
+        e = np.sort(np.concatenate([tu[:, [0, 1]], tu[:, [1, 2]], tu[:, [2, 0]]]), 1); e, c = np.unique(e, axis=0, return_counts=True); e = e[(c == 1) & (e[:, 0] != e[:, 1])]
+        rim = np.unique(e)
+        if not len(rim): break
+        if step == 0:                  # corner to corner
+            near = cKDTree(u[rim]).query_pairs(reach * .6, output_type='ndarray')
+            lab = connected_components(coo_matrix((np.ones(len(near)), near.T), (len(rim),) * 2), False)[1]
+            mean = np.stack([np.bincount(lab, u[rim, k]) for k in range(3)], 1) / np.bincount(lab)[:, None]
+            u[rim] = mean[lab]; _, tu2 = np.unique(u.round(6), axis=0, return_inverse=True); keep = np.arange(len(u)); keep[rim] = rim[np.unique(lab, return_index=True)[1]][lab]
+            tu, inv = keep[tu], keep[inv]
+        else:                          # corner to the middle of a longer edge
+            a, d = u[e[:, 0]], u[e[:, 1]] - u[e[:, 0]]
+            for i in rim:
+                k = np.clip(((u[i] - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0, 1); q = a + d * k[:, None]; h = np.linalg.norm(q - u[i], axis=1); h[(e == i).any(1)] = 9
+                j = h.argmin()
+                if 0 < h[j] < reach: u[i] = q[j]
+    return u[inv]
+
+
+def even_edges(v, t, rounds=5):
+    """Take the zigzag out of hems, cuffs and lapels left by simplifying."""
+    u, inv = np.unique(v.round(5), axis=0, return_inverse=True); inv = inv.reshape(-1); tu = inv[t]
+    e = np.sort(np.concatenate([tu[:, [0, 1]], tu[:, [1, 2]], tu[:, [2, 0]]]), 1); e, c = np.unique(e, axis=0, return_counts=True); e = e[(c == 1) & (e[:, 0] != e[:, 1])]
+    e = np.concatenate([e, e[:, ::-1]]); deg = np.bincount(e[:, 0], minlength=len(u)); ok = deg == 2; start = u.copy()
+    for _ in range(rounds):
+        s = np.stack([np.bincount(e[:, 0], u[e[:, 1], k], len(u)) for k in range(3)], 1) / np.maximum(deg, 1)[:, None]
+        turn = np.linalg.norm(s - u, axis=1); step = u + .5 * (s - u); far = step - start; l = np.linalg.norm(far, axis=1, keepdims=True)
+        u = np.where((ok & (turn < .03))[:, None], start + far * np.minimum(1, .012 / np.maximum(l, 1e-9)), u)
+    return u[inv]
+
+
+def split(F, t, *arrays):
+    """Cut triangles along F = 0. Returns the inner triangles and the arrays with the new points on the line appended."""
+    side = F > 0; k = side[t].sum(1); keep = [t[k == 3]]; a, b = [], []; base = len(F); seen = {}
+
+    def at(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in seen: seen[key] = base + len(a); a.append(key[0]); b.append(key[1])
+        return seen[key]
+    new = []
+    for tri in t[(k == 1) | (k == 2)]:
+        one = side[tri].sum() == 1; lone = np.where(side[tri] == one)[0][0]; p, q, r = np.roll(tri, -lone)
+        x, y = at(p, q), at(p, r)
+        new += [(p, x, y)] if one else [(x, q, r), (x, r, y)]
+    a, b = np.array(a, int), np.array(b, int); w = F[a] / (F[a] - F[b] + 1e-12)
+    out = [np.concatenate([q, q[a] + (q[b] - q[a]) * w.reshape(-1, *[1] * (q.ndim - 1))]) for q in arrays]
+    return np.concatenate(keep + [np.array(new, int).reshape(-1, 3)]), out
+
+
+def refine(g, bend=.7):
+    """Split every triangle of the nearest level in four and round the new points out along the normals, so sleeves and
+    shoulders lose their corners. The first vertices and the farther levels stay as they are."""
+    v, t = g['v'], g['t'][0]; n = normals(v, t)
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); u, inv = np.unique(np.sort(e, 1), axis=0, return_inverse=True)
+    a, b = u.T; m = (v[a] + v[b]) / 2; flat = ((n[a] * n[b]).sum(1) > .45) & ~open_edges(v, t, u)
+    onto = lambda i: m - n[i] * ((m - v[i]) * n[i]).sum(1, keepdims=True)
+    m = m + (flat * bend)[:, None] * ((onto(a) + onto(b)) / 2 - m)
+    q = {k: np.concatenate([g[k], (g[k][a] + g[k][b]) / 2]) for k in ('uv', 'rot', 'W', 'ao')}
+    q['v'], q['zone'] = np.concatenate([v, m]), np.concatenate([g['zone'], g['zone'][a]])
+    x, y, z = len(v) + inv.reshape(3, -1); i, j, k = t.T
+    q['t'] = [np.concatenate([np.stack(c, 1) for c in ((i, x, z), (x, j, y), (z, y, k), (x, y, z))])] + g['t'][1:]
+    return q
+
+
+def open_edges(v, t, e):
+    _, inv = np.unique(v.round(5), axis=0, return_inverse=True); inv = inv.reshape(-1); N = inv.max() + 1; f = inv[t]
+    key = lambda k: np.sort(k, 1) @ [N, 1]
+    k, c = np.unique(key(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])), return_counts=True)
+    return np.isin(key(inv[e]), k[c == 1])
+
+
+def normals(v, t):
+    """Smooth normals across texture seams."""
+    u, inv = np.unique(v.round(5), axis=0, return_inverse=True); inv = inv.reshape(-1)
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); n = np.zeros((len(u), 3))
+    for c in range(3): np.add.at(n, inv[t[:, c]], f)
+    return (n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12))[inv]
 
 
 def dressed(v, W, names, P, tops, bottoms):
