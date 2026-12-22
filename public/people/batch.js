@@ -55,7 +55,7 @@ export class Store {
     const m = this.mesh = new THREE.Mesh(g, material), side = Math.ceil(Math.sqrt(draws));
     Object.assign(m, { isBatchedMesh: true, frustumCulled: false, receiveShadow: true, raycast() {}, _multiDrawCounts: new Int32Array(draws), _multiDrawStarts: new Int32Array(draws), _multiDrawCount: 0, _colorsTexture: null,
       _matricesTexture: dataTexture(THREE, new Float32Array(16), 1, 1), _indirectTexture: dataTexture(THREE, new Uint32Array(side * side), side, side, { type: UINT, format: RED_INTEGER }) });
-    this.freed = 0; this.draws = draws; this.names = Object.keys(format); this.format = format;
+    this.freed = 0; this.draws = draws; this.fresh = !!gl; if (gl) m.onAfterRender = () => { this.fresh = false; m.onAfterRender = () => {}; }; this.names = Object.keys(format); this.format = format;
   }
   static grab(list, n) { for (let k = 0; k < list.length; k++) { const f = list[k]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) list.splice(k, 1); return at; } return -1; }
   static give(list, at, n) { let k = 0; while (k < list.length && list[k][0] < at) k++; list.splice(k, 0, [at, n]); if (list[k + 1] && at + n === list[k + 1][0]) { list[k][1] += list[k + 1][1]; list.splice(k + 1, 1); } if (k && list[k - 1][0] + list[k - 1][1] === at) { list[k - 1][1] += list[k][1]; list.splice(k, 1); } }
@@ -76,6 +76,7 @@ export class Store {
     for (let k = 0; k < n && c < this.draws; k += 2, c++) put(list[k], list[k + 1]);
     const T = this.times; if (T) { T.on = !!many?.length; if (T.on) T.times.fill(1, 0, c); }
     if (many) for (let k = 0; k < many.length; k += 3) { if (T) { if (c >= this.draws) break; put(many[k], many[k + 1]); T.times[c++] = many[k + 2]; } else for (let i = 0; i < many[k + 2] && c < this.draws; i++, c++) put(many[k], many[k + 1] + i); }
+    if (!c && this.fresh) { m._multiDrawStarts[0] = m._multiDrawCounts[0] = 0; c = 1; } // one draw of nothing: shader and pictures are made ready while nobody is close, not when somebody comes
     m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
   }
   // allows `many` to be drawn in one go
@@ -170,7 +171,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
   }
   const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'cloth' ? { pat: [Int16Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
   for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair', 'prop']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k], { gl });
-  stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, { geometry: stores.hair.geometry });
+  stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, { geometry: stores.hair.geometry, gl });
 
   // ---- far shape: colours in the points, joints from a baked walk or, close up, from the live row (for its shadow)
   const bake = { value: null }, farUniforms = { uPlace: { value: place }, uJoints: { value: joints }, uBake: bake };
