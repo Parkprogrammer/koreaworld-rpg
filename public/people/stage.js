@@ -7,12 +7,15 @@ import { createLevels } from './levels.js';
 import { createProps } from './props.js';
 import { city } from './materials.js';
 import { createHeld } from './held.js';
+import { createFarThings } from './far-things.js';
+import { createDogs } from './dogs.js';
 import { lookFrom } from './wardrobe.js';
 import { createDriver, createSolo, skeletonView } from './actor.js';
 
 // Preview switch until the new people can do everything the present ones do.
 export const wanted = () => /[?&]people=1/.test(globalThis.location?.search || '');
 
+const DOGS = new URL('../avatar-assets/dogs.bin', import.meta.url).href;
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
 const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
 let shared = null;
@@ -24,15 +27,15 @@ export function season() { const t = globalThis.__game?.weather?.liveData?.tempC
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), people = createPeople({ THREE, base: PACKS }), props = createProps({ THREE });
   const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, quality: plainView() ? 'phone' : 'high' }), extras = new Set(); let before = performance.now();
-  const held = createHeld({ THREE, props, group: levels.group }); scene.add(levels.group);
+  const held = createHeld({ THREE, props, group: levels.group }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
   const stage = {
-    THREE, bank, people, props, levels, held,
+    THREE, bank, people, props, levels, held, dogs, far,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
     finish() {
       const k = ({ night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0) * (renderer.shadowMap.enabled ? 1 : 1.8); for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
-      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); levels.update(dt); held.end();
+      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); far.begin(dt); levels.update(dt); held.end();
     },
 
     // the player and other single bodies in full detail

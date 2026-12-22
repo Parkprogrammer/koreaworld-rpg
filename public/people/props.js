@@ -23,21 +23,24 @@ const facing = (y, z0) => { y = unit(y); const z = unit(plus(z0, y, -dot(z0, y))
 // ---- a small mesh builder
 // stuff: [roughness, metal, grain]; grain 0 none, 1 woven, 2 knit, 3 leather, 4 reflective vest, 5 straw, 6 glows
 const PLASTIC = [.45, 0, 0], GLOSS = [.12, 0, 0], METAL = [.28, 1, 0], WOVEN = [.86, 0, 1], KNIT = [.95, 0, 2], LEATHER = [.5, 0, 3], STRAW = [.8, 0, 5], WOOD = [.55, 0, 0], RUBBER = [.8, 0, 0], PAPER = [.85, 0, 0], VEST = [.8, 0, 4], GLOW = [.4, 0, 6];
-function builder() {
+// coarse: the same thing for people far away, with a tenth of the triangles; bars get a little thicker so that they stay visible
+function builder(coarse = false) {
   const v = [], col = [], fin = [], uv = [], edge = [], idx = [], rig = []; let C = [.5, .5, .5], F = PLASTIC, Q = null, O = null, R = 'follow';
   const put = (p, u = 0, w = 0, e = 1, c = C, f = F) => { if (Q) p = turn(Q, p); if (O) p = plus(p, O); v.push(p[0], p[1], p[2]); col.push(c[0], c[1], c[2]); fin.push(f[0], f[1], f[2]); uv.push(u, w); edge.push(e); rig.push(R); return v.length / 3 - 1; };
   const B = {
     v, col, fin, uv, edge, idx, rig, put, ink(c, f) { if (c) C = Array.isArray(c) ? c : lin(c); if (f) F = f; return B; }, shade(k) { C = C.map(x => x * k); return B; }, at(o, q) { O = o || null; Q = q || null; return B; }, on(r) { R = r; return B; }, tri(...a) { idx.push(...a); },
     // f(u, w) for u, w in 0..1; round: the ends of u meet; flip turns the outside
     sheet(nu, nw, f, { round = false, flip = false } = {}) {
+      if (coarse && f.length < 3) { nu = min(nu, max(round ? 6 : 2, round && nu > 20 ? 16 : Math.ceil(nu * .3))); nw = min(nw, max(2, Math.ceil(nw * .34))); }
       const at = v.length / 3; for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) { const u = round && i === nu ? 0 : i / nu, r = f(u, j / nw, i, j); put(r.p || r, r.u ?? u, r.w ?? j / nw, r.e ?? 1, r.c || C, r.f || F); }
       for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = at + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } return B;
     },
     // round bar through points; r a number or r(k)
     tube(path, r, sides = 7, { closed = false, cap = true, flat = 1 } = {}) {
+      if (coarse) { if (r < .002) return B; sides = 3; cap = false; if (!closed && path.length > 6) path = path.filter((_, i) => i % 3 === 0 || i === path.length - 1); }
       const n = path.length, m = closed ? n + 1 : n; let N = null; const at = v.length / 3;
       for (let i = 0; i < m; i++) {
-        const P = path[i % n], t = unit(sub(path[closed ? (i + 1) % n : min(n - 1, i + 1)], path[closed ? (i - 1 + n) % n : max(0, i - 1)])); if (!N) N = unit(cross(t, abs(t[1]) < .9 ? [0, 1, 0] : [1, 0, 0])); else N = unit(plus(N, t, -dot(N, t))); const M = cross(t, N), k = typeof r === 'function' ? r(i / (m - 1)) : r;
+        const P = path[i % n], t = unit(sub(path[closed ? (i + 1) % n : min(n - 1, i + 1)], path[closed ? (i - 1 + n) % n : max(0, i - 1)])); if (!N) N = unit(cross(t, abs(t[1]) < .9 ? [0, 1, 0] : [1, 0, 0])); else N = unit(plus(N, t, -dot(N, t))); const M = cross(t, N), k = max(typeof r === 'function' ? r(i / (m - 1)) : r, coarse ? .007 : 0);
         for (let j = 0; j <= sides; j++) { const a = TAU * j / sides; put(plus(plus(P, N, cos(a) * k), M, sin(a) * k * flat), i / m, j / sides); }
       }
       for (let i = 0; i < m - 1; i++) for (let j = 0; j < sides; j++) { const a = at + i * (sides + 1) + j, b = a + sides + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -45,16 +48,16 @@ function builder() {
       return B;
     },
     // turned about the y axis: [[radius, height], ...] from the bottom up; a doubled point makes a sharp edge
-    lathe(profile, sides = 20) { return B.sheet(sides, profile.length - 1, (u, w, i, j) => { const a = TAU * u, [r, y] = profile[j]; return [sin(a) * r, y, cos(a) * r]; }, { round: true, flip: true }); },
+    lathe(profile, sides = 20) { if (coarse) sides = min(sides, 8); return B.sheet(sides, profile.length - 1, (u, w, i, j) => { const a = TAU * u, [r, y] = profile[j]; return [sin(a) * r, y, cos(a) * r]; }, { round: true, flip: true }); },
     // box with soft edges, centre o
     box(o, [x, y, z], r = .004, f = null) {
-      const n = 6; for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
-        const d = [x / 2, y / 2, z / 2], a = (ax + 1) % 3, b = (ax + 2) % 3, cut = (k, h) => { const t = [-1, -1 + r / h, -.33, .33, 1 - r / h, 1][k]; return (k === 1 || k === 4 ? t : k === 0 ? -1 : k === 5 ? 1 : t * (1 - r / h)) * h; };
-        const at = v.length / 3; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = [0, 0, 0]; p[ax] = s * d[ax]; p[a] = cut(i, d[a]); p[b] = cut(j, d[b]); const c = p.map((q, k) => clamp(q, -d[k] + r, d[k] - r)), e = sub(p, c), l = hypot(...e); let q = l > r ? plus(c, e, r / l) : p; if (f) q = f(q); put(plus(o, q), p[a], p[b]); }
+      const n = coarse ? 2 : 6; for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
+        const d = [x / 2, y / 2, z / 2], a = (ax + 1) % 3, b = (ax + 2) % 3, cut = (k, h) => { if (coarse) return k ? h : -h; const t = [-1, -1 + r / h, -.33, .33, 1 - r / h, 1][k]; return (k === 1 || k === 4 ? t : k === 0 ? -1 : k === 5 ? 1 : t * (1 - r / h)) * h; };
+        const at = v.length / 3; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = [0, 0, 0]; p[ax] = s * d[ax]; p[a] = cut(i, d[a]); p[b] = cut(j, d[b]); const c = p.map((q, k) => clamp(q, -d[k] + r, d[k] - r)), e = sub(p, c), l = hypot(...e); let q = l > r && !coarse ? plus(c, e, r / l) : p; if (f) q = f(q); put(plus(o, q), p[a], p[b]); }
         for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const g = at + j * n + i; s > 0 ? idx.push(g, g + 1, g + n, g + 1, g + n + 1, g + n) : idx.push(g, g + n, g + 1, g + 1, g + n, g + n + 1); }
       } return B;
     },
-    ball(o, r, n = 12) { const s = Array.isArray(r) ? r : [r, r, r]; return B.sheet(n, max(4, n >> 1), (u, w) => { const a = TAU * u, e = PI * w; return [o[0] + s[0] * sin(e) * sin(a), o[1] - s[1] * cos(e), o[2] + s[2] * sin(e) * cos(a)]; }, { round: true, flip: true }); },
+    ball(o, r, n = 12) { if (coarse) { if (max(...[].concat(r)) < .004) return B; n = 6; } const s = Array.isArray(r) ? r : [r, r, r]; return B.sheet(n, max(4, n >> 1), (u, w) => { const a = TAU * u, e = PI * w; return [o[0] + s[0] * sin(e) * sin(a), o[1] - s[1] * cos(e), o[2] + s[2] * sin(e) * cos(a)]; }, { round: true, flip: true }); },
   };
   return B;
 }
@@ -300,7 +303,7 @@ export const HELD = {
   guitar: ['chest', (B, c, side) => { const col = lin(c || '#b9772f'), half = y => .5 * (y < .20 ? .385 * sqrt(max(0, 1 - ((y - .165) / .165) ** 2)) ** .8 : 0), out = y => { const a = .190 * sqrt(max(0, 1 - ((y - .155) / .155) ** 2)), b = .140 * sqrt(max(0, 1 - ((y - .355) / .125) ** 2)), w = .118 * smooth(.02, .16, y) * smooth(.47, .34, y); return max(a, b, w); }, N = 34, D = .095; const X = s => Array.from({ length: N + 1 }, (_, i) => { const y = .48 * (.5 - .5 * cos(PI * i / N)); return [s * out(y), y]; }), ring = [...X(1), ...X(-1).reverse().slice(1, -1)], shape = (z, flip, ink) => { const c0 = B.ink(ink, [.22, 0, 0]).put([0, .2, z]), at = ring.map(p => B.put([p[0], p[1], z])); at.forEach((a, i) => { const b = at[(i + 1) % at.length]; flip ? B.tri(c0, b, a) : B.tri(c0, a, b); }); };
     B.at([0, -.235, 0]); shape(D / 2, false, col); shape(-D / 2, true, col.map(x => x * .35)); B.ink(col.map(x => x * .32), [.22, 0, 0]).sheet(ring.length, 1, (u, w, i) => { const p = ring[i % ring.length]; return [p[0], p[1], (w - .5) * D]; }, { round: true }); B.ink([.006, .004, .003], RUBBER).sheet(24, 1, (u, w) => [sin(TAU * u) * .050 * w, .315 + cos(TAU * u) * .050 * w, D / 2 + .0008], { round: true, flip: true }); B.ink('#e6d9bd', PLASTIC).tube(line(24, u => [sin(TAU * u) * .052, .315 + cos(TAU * u) * .052, D / 2 + .0008]), .0018, 4);
     B.ink('#2a1c14', WOOD).box([0, .665, D / 2 - .002], [.050, .56, .018], .006).box([0, .115, D / 2 + .004], [.150, .024, .008], .003); B.ink(col.map(x => x * .4), WOOD).box([0, 1.02, D / 2 - .010], [.068, .16, .014], .004, q => [q[0], q[1], q[2] - max(0, q[1] + .08) * .22]); B.ink('#c9ccd0', METAL); for (let i = 0; i < 12; i++) B.box([0, .43 + .52 * (1 - 2 ** (-i / 12)) * 1.0, D / 2 + .0076], [.047, .0014, .0014], .0004); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * .0088; B.tube([[x * 1.15, .118, D / 2 + .010], [x * .82, .945, D / 2 + .0095]], .00055, 4); B.ball([(i < 3 ? 1 : -1) * .042, .975 + (i % 3) * .042, D / 2 - .020], [.008, .006, .006], 6); } B.at(); }],
-  leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).tube(line(10, u => [0, -u, 0]), .0045, 5); }],
+  leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).sheet(6, 16, (u, w) => [cos(TAU * u) * .0045, -w, 4 * w * (1 - w) + sin(TAU * u) * .035], { round: true }); }],
 };
 
 // ---- putting it on a person ----------------------------------------------------------------------------------------
@@ -391,9 +394,9 @@ export function createProps({ THREE }) {
   }
 
   // one thing in a hand. update(dt) places it after the pose was written.
-  function hold(person, name, { side = 'R', colour, to, parent = person.group } = {}) {
-    const [grip, build, extra = {}] = HELD[name], J = jointsOf(person), M = person.marks ||= measurePerson(person), k = side === 'L' ? 1 : -1, other = side === 'L' ? 'R' : 'L', scale = M.size, legH = J.Hips.p[1], len = extra.reach != null ? Math.round((extra.reach < 0 ? hypot(.42, .74 * legH / .86) : .82 * scale) * 25) / 25 : 0, id = `${name} ${colour || ''} ${side} ${len.toFixed(2)}`;
-    if (!held.has(id)) { const B = builder(), clear = []; build(B, colour, side, clear, len); held.set(id, { g: geometry(B), clear: clear.map(g => geometry(g)), users: 0 }); } const store = held.get(id); store.users++;
+  function hold(person, name, { side = 'R', colour, to, parent = person.group, coarse = false } = {}) {
+    const [grip, build, extra = {}] = HELD[name], J = jointsOf(person), M = person.marks ||= measurePerson(person), k = side === 'L' ? 1 : -1, other = side === 'L' ? 'R' : 'L', scale = M.size, legH = J.Hips.p[1], len = extra.reach != null ? Math.round((extra.reach < 0 ? hypot(.42, .74 * legH / .86) : .82 * scale) * 25) / 25 : 0, id = `${name} ${colour || ''} ${side} ${len.toFixed(2)}${coarse ? ' coarse' : ''}`;
+    if (!held.has(id)) { const B = builder(coarse), clear = []; build(B, colour, side, clear, len); held.set(id, { g: geometry(B), clear: clear.map(g => geometry(g)), users: 0 }); } const store = held.get(id); store.users++;
     const obj = new THREE.Mesh(store.g, solid()), swing = { x: 0, z: 0, vx: 0, vz: 0, p: null, v: null }; obj.name = 'prop-' + name; obj.castShadow = obj.receiveShadow = true; for (const g of store.clear) { const m = new THREE.Mesh(g, glass(.2)); m.renderOrder = 4; obj.add(m); } parent?.add(obj);
     const palm = s => { const w = J[`Wrist.${s}`], f = unit(sub(J[`Middle2.${s}`].p, w.p)), long = hypot(...sub(J[`Middle2.${s}`].p, w.p)), q = conj(w.q), n0 = cross(f, sub(J[`Index2.${s}`].p, J[`Pinky2.${s}`].p)), n = unit(n0.map(x => x * (s === 'L' ? 1 : -1))), r = unit(cross(n, f)).map(x => x * (s === 'L' ? 1 : -1)); return { f: turn(q, f), n: turn(q, n), r: turn(q, r), long }; }, P = { L: palm('L'), R: palm('R') };
     const world = n => { let p = [0, 0, 0], q = [0, 0, 0, 1]; const chain = []; for (let b = n; b && person.bones[b]; b = J[b].parent) chain.unshift(person.bones[b]); for (const b of chain) { p = plus(p, turn(q, [b.position.x, b.position.y, b.position.z])); q = mulQ(q, [b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]); } return { p, q }; }, spot = n => { const m = M[n], w = world(m.bone); return plus(w.p, turn(w.q, m.p)); };
@@ -412,7 +415,7 @@ export function createProps({ THREE }) {
       push() { const a = hand('L').at(.98, .03), b = hand('R').at(.98, .03), p = lerp(a, b, .5); return [[p[0], 0, p[2] + .02], [0, 0, 0, 1], p[1] / .98]; },
       pole() { const a = hand(side).at(.98, .030), b = hand(other).at(.98, .030); return [a, facing(unit(sub(b, a)), [0, 0, 1])]; },
       chest() { const w = world('Chest'), q = mulQ(w.q, conj(J.Chest.q)), c = spot('belly'), fret = hand(other).at(.98, .02), o = plus(plus(c, turn(q, [0, 0, 1]), .062), turn(q, [k * .02, .02, 0])); return [o, facing(unit(sub(plus(fret, turn(q, [0, 0, 1]), -.025), o)), turn(q, [0, .10, 1]))]; },
-      line() { const a = hand(side).at(.98, .03), b = to || [a[0] + k * .1, .32, a[2] + 1.1], d = sub(b, a); return [a, facing(unit(d).map(x => -x), [0, 0, 1]), [1, hypot(...d), 1]]; },
+      line() { const a = hand(side).at(.98, .03), b = to || [a[0] + k * .1, .32, a[2] + 1.1], d = sub(b, a); return [a, facing(unit(d).map(x => -x), [0, -1, 0]), [1, hypot(...d), clamp(.42 - hypot(...d) * .3, .05, .22)]]; }          // the less it is stretched the more it hangs,
     }[grip];
     const update = (dt = 0) => { const [p, q, z = 1] = place(dt); obj.position.set(p[0], p[1], p[2]); obj.quaternion.set(q[0], q[1], q[2], q[3]); Array.isArray(z) ? obj.scale.set(...z) : obj.scale.setScalar(z * (/^(ground|push|line)$/.test(grip) ? 1 : mix(1, scale, .5))); }; update(0);
     return { name, side, object: obj, update, aim(p) { to = p; }, dispose() { obj.removeFromParent(); if (!--store.users) { store.g.dispose(); store.clear.forEach(g => g.dispose()); held.delete(id); } } };

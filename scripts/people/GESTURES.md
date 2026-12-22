@@ -26,9 +26,13 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 
 ## In the street
 
-`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers and trolleys we draw ourselves; anybody too far away for joints of their own keeps today's.
+`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers, trolleys and dogs we draw ourselves.
 
-An umbrella that changes hands or covers two people is still today's model, with a new hand on its grip. `tests/people-street.mjs` checks all of it.
+An umbrella over two people leans towards the other one and is a fifth wider; when it changes hands the grip follows the point `npc-places.js` gives.
+
+`public/people/far-things.js` does the same for people too far away for joints of their own. It bakes the walk once more with the arm that holds something, and draws a lighter shape of the thing (about a tenth of the triangles) where the hand is at that step. `stage.far.put(name, matrix, colour)` places any one of these light things in the world for the frame.
+
+`public/people/dogs.js` draws the dogs: five breeds from `public/avatar-assets/dogs.bin` with fur in shells, stepping on their own feet. A dog pulls ahead or falls back on its leash, sniffs, sits when its owner stops, and stands on its own ground beside a kerb. How many dogs are of which breed is an estimate. `tests/people-street.mjs` checks all of it.
 
 ## Movements
 
@@ -79,5 +83,6 @@ An umbrella that changes hands or covers two people is still today's model, with
 - A wink and a tongue out are not kept as a lasting face.
 - Clapping, laughing and swimming are computed, not recorded.
 - In a thick coat the lower arm can sink a little into the chest in `think`.
+- Beyond the last level with joints the leash is not drawn, only the dog. Dogs do not meet or avoid each other.
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
 - In the shared crowd clear lenses of glasses are left out (only the frame is drawn), and jacket patterns need the person of `people.make()`.

@@ -2269,7 +2269,7 @@ export function createNpcManager(
     low ||= !!visitors[0]?.guestLow;
     if (!pos) nearAv?.hideAll();
     else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker, !!passengers);
-    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import(newPeople() ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
+    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import(newPeople() ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; } }); }).catch(() => {});
 
     // 아직 조립 중이거나 먼 손님만 인스턴스로 보낸다. 근접 인물의 빈 삼각형을 그리지 않는다.
     for (let i = n; i < list.length; i++) {

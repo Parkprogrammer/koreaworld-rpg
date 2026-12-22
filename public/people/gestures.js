@@ -71,7 +71,7 @@ const LIST = {
   tote: [0, (o) => { o.hand(o.side, { at: 'strap', off: [.0, -.06, .035], palm: [-.35, .1, -1], fingers: [-.75, .6, -.1], pole: [.6, -1, -.1], hand: 'loose', via: 'grip' }); }, { need: 'tote' }],
   hug_bag: [0, (o) => { both(o, (s, k) => o.hand(s, { at: 'belly', off: [k > 0 ? .02 : .0, k > 0 ? .02 : -.06, .16], palm: [-.2, 0, -1], fingers: [-1, .1, -.1], pole: [.9, -.9, -.2], hand: 'loose' })); }, { need: 'paper-bag' }],
   umbrella: [0, (o, t) => { o.hand(o.side, { off: [-.10, -.26 + .004 * sin(t * 2), .42], palm: [-1, 0, -.10], fingers: [-.10, .06, 1], pole: [.45, -1, -.35], hand: 'shaft', via: 'grip', level: true }); }, { need: 'umbrella' }],
-  umbrella_share: [0, (o) => { o.hand(o.side, { off: [.16, -.20, .42], palm: [-1, 0, -.10], fingers: [-.05, .06, 1], pole: [.5, -1, -.35], hand: 'shaft', via: 'grip', level: true }); }, { need: 'umbrella' }],
+  umbrella_share: [0, (o) => { const a = o.arg; o.hand(o.side, { ...(a?.point ? { point: a.point } : { off: [.16, -.20, .42] }), palm: a?.palm || [-1, 0, -.10], fingers: a?.fingers || [-.05, .06, 1], pole: [.5, -1, -.35], hand: 'shaft', via: 'grip', level: true }); }, { need: 'umbrella' }],          // arg: where the handle is, and how the shaft leans
   umbrella_fold: [2.8, (o, t) => { const k = smooth((t - .5) / 1.2); o.hand(o.side, { off: [-.18, -.45, .46], palm: [-1, 0, 0], fingers: [0, -.05, 1], pole: [.5, -1, -.3], hand: 'shaft', via: 'grip', level: true }); o.hand(o.other, { off: [-.42, -.02 - .33 * k, .50], palm: [-1, 0, -.1], fingers: [-.1, .1, 1], pole: [.6, -1, -.2], hand: 'shaft', via: 'grip', level: true }); o.head(.22 * k); }, { need: 'umbrella' }],
   rain_shield: [0, (o) => { o.spine(.10); o.head(.12); o.hand(o.side, { at: 'crown', off: [.02, .035, .10], palm: [-.1, -1, .12], fingers: [-.75, .12, .75], pole: [1, -.2, .2], hand: 'flat' }); }],
   bag_shield: [0, (o) => { o.spine(.10); o.head(.10); both(o, s => o.hand(s, { at: 'crown', off: [.15, .06, .03], palm: [-1, .3, 0], fingers: [-.1, .55, .8], pole: [1, -.4, .2], hand: 'cup' })); }, { need: 'bag-roof' }],
@@ -144,11 +144,12 @@ export const FROM = {
 export function createActor() {
   const on = [];
   return {
-    // needs(): the props to hold, for createProps().attach(person).hold(). options: { side: 'L' | 'R', arg, weight, seconds }. Starting the same gesture again keeps it going; with a `key` of its own it can run twice, one in each hand. need, colour, fold, to: what is held instead of the usual thing, and how.
+    // needs(): the props to hold, for createProps().attach(person).hold(). options: { side: 'L' | 'R', arg, weight, seconds }. Starting the same gesture again keeps it going; with a `key` of its own it can run twice, one in each hand. need, colour, fold, wide, to: what is held instead of the usual thing, and how.
     start(name, options = {}) { const g = GESTURES[name]; if (!g) return null; let a = on.find(x => x.g === g && !x.ending && x.key === options.key); if (a) Object.assign(a, options); else on.push(a = { g, t: 0, k: 0, side: 'R', weight: 1, ...options }); return a; },
     stop(name) { for (const a of on) if (!name || a.g.name === name) a.ending = true; },
     playing: name => on.some(a => a.g.name === name && !a.ending),
-    needs: () => on.filter(a => a.g.need).map(a => ({ name: a.need || a.g.need, side: a.side, colour: a.colour, fold: a.fold, to: a.to })),
+    active: () => on.map(a => ({ name: a.g.name, side: a.side, arg: a.arg, ending: a.ending })),
+    needs: () => on.filter(a => a.g.need).map(a => ({ name: a.need || a.g.need, side: a.side, colour: a.colour, fold: a.fold, wide: a.wide, to: a.to })),
     step(dt) {
       for (let i = on.length - 1; i >= 0; i--) { const a = on[i], len = a.seconds ?? a.g.seconds; a.t += dt; if (len && a.t > len - a.g.ease) a.ending = true; a.k = Math.max(0, Math.min(1, a.k + dt / a.g.ease * (a.ending ? -1 : 1))); if (a.ending && !a.k) on.splice(i, 1); }
       return on.map(a => ({ name: a.g.name, run: a.g.run, t: a.t, u: a.g.seconds ? Math.min(1, a.t / a.g.seconds) : 0, w: smooth(a.k) * a.weight, side: a.side, arg: a.arg }));
