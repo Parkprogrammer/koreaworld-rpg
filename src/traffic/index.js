@@ -8,7 +8,7 @@ import { matchingBusLanes } from './bus-lanes.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
-import { finishCar, fleetTurn, carWet } from '../fleet/exterior.js';
+import { finishCar, fleetTurn, carWet, carSnow } from '../fleet/exterior.js';
 import { parkedGeometry, loadTrafficPack as _loadTrafficPack } from '../fleet/models.js';
 export { setFleetSpecs } from '../fleet/specs.js';
 import { setTrafficMeta, getTrafficMeta, patchShader, colorPart, dressRoad } from '../props/streetlights.js';
@@ -226,10 +226,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 비,눈이 오면 낮에도 전조등,미등을 켠다.
   // 낮에도 비, 눈, 안개(실황 날씨 코드 45, 48)면 전조등 켬 (도로교통법 제37조 1항 2호: 안개가 끼거나 비 또는 눈이 올 때)
   const todN = (g = globalThis.__game) => Mmax(TOD_N[g?.env?.tod] ?? +(scene?.fog?.color?.r < 0.15), g?.env?.dark || 0, /rain|snow/.test(g?.weather?.mode) || g?.weather?.foggy ? 0.3 : 0), uNight = { value: todN() };
-  // 차 위 눈: 눈이 오거나 쌓여 있으면(weather.snow, 실황 snowCover 중 큰 값) 지붕, 보닛처럼 위를 보는 면을 하얗게(최대 75%, 추정: 달리는 차는
-  // 덜 남지만 단순화). 세계 위쪽을 뷰 공간으로 돌려 법선과 비교, 셰이더 몇 줄이라 그리기 호출은 늘지 않음
-  const vSnowOf = (W = globalThis.__game?.weather) => Mmin(1, Mmax(+W?.snow || 0, +W?.snowCover || 0)) * .75, uVSnow = { value: 0 };
-  const VSNOW_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.9,.92),uVSnow*smoothstep(.55,.9,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))));';
+  // 차 위 눈(0~1): 어디에 얼마나 남는지는 셰이더(scripts/patches/car-coat.mjs snow), 저사양은 위를 보는 면만 하얗게
+  const vSnowOf = (W = globalThis.__game?.weather) => Mmin(1, +(W?.lying ?? Mmax(+W?.snow || 0, +W?.snowCover || 0)) || 0), uVSnow = carSnow;
+  const VSNOW_F = '#ifndef CAR_CABIN\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.9,.92),uVSnow*.75*smoothstep(.55,.9,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))));\n#endif';
   const ps = (s, v, f) => { s.vertexShader = patchShader(s.vertexShader, v); s.fragmentShader = patchShader(s.fragmentShader, f); };
   const inc = a => a.map(([k, b]) => [k, `#include <${k}>\n${b}`]);
   const displays = busDisplay((TM.agentSpec || []).reduce((n, a) => n + (a[4] ? a[3] : 0), 0));
@@ -241,7 +240,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     s.uniforms.uBusRows = { value: [0, 0] };
     const V = TM.veh;
     ps(s, inc([['common', V[0]], ['color_vertex', V[1]]]), inc([['common', V[2]], ['emissivemap_fragment', V[3]]]).concat([['lights_fragment_begin', V[6] || '#include <lights_fragment_begin>']])); // V[6]: scripts/patches/car-coat.mjs
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + VSNOW_F).replace('void main', 'uniform float uVSnow;\nvoid main');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + VSNOW_F + '\n').replace('void main', '#ifndef CAR_CABIN\nuniform float uVSnow;\n#endif\nvoid main');
     s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + V[5]).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V[4] + '\n#ifndef TGLB\ntransformed*=1.-aHid;\n#endif').replace('void main', '#ifndef TGLB\nattribute float aHid;\n#endif\nvoid main');
     streamer?.lampBody?.(s);
   };

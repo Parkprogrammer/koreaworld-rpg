@@ -22,7 +22,8 @@ ctKind=4.;\
 diffuseColor.rgb=min(diffuseColor.rgb/max(vC.rgb,vec3(.01)),vec3(.6));\
 }
 }
-float ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.;
+vec4 ctBox=vec4(uCab[1],uCab[2],uCab[4],uCab[5]);float ctCab=uCab[3]==1.?1.:0.,ctPark=1.-pkd,ctLat=abs(cabO(normal).x);
+float ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.,ctSn=0.;
 vec3 ctNm=normal,ctUp=viewMatrix[1].xyz;
 if(ctKind>.5&&ctKind<1.5){
 float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
@@ -69,6 +70,28 @@ ctNm=normalize(normal+d.x*T+d.y*cross(normal,T));
 }
 }
 }
+if(uVSnow>0.){
+float up=dot(normal,ctUp),c=uVSnow,y=ctP.y,h=ctBox.y-ctBox.x;
+float roof=ctCab>0.?smoothstep(ctBox.x+.62*h,ctBox.x+.85*h,y):smoothstep(1.,1.5,y);
+float tail=ctCab>0.?1.-smoothstep(ctBox.z-.1,ctBox.z+.25,ctP.z):0.,glass=ctKind>1.5&&ctKind<2.5?1.:0.;
+float draught=ctCab>0.?1.-smoothstep(mix(ctBox.z,ctBox.w,.42),mix(ctBox.z,ctBox.w,.72),ctP.z+.5*(ctN(vec2(ctP.x*3.,ctSeed*50.))-.5)):1.;
+float run=max(roof*(.3+.7*draught)*(.7+.3*ctSeed),max(tail*.72,.14))*(1.-glass);
+float hold=mix(run,1.-.45*glass*(1.-smoothstep(ctBox.x,ctBox.y,y)),ctPark);
+if(ctKind>3.5)hold=0.;
+hold*=1.-glass*smoothstep(.45,.7,ctLat);
+vec2 q=ctP.xz+ctSeed*37.;
+float grain=.55*ctN(q*4.3)+.28*ctN(q*15.)+.17*ctN(q*67.),face=smoothstep(mix(.5,.22,ctPark),mix(.88,.6,ctPark),up),d=c*hold;
+ctSn=smoothstep(0.,.17,1.75*d*face-grain*(.3+.95*(1.-d)));
+ctSn=max(ctSn,face*min(mix(1.2,3.,ctPark)*d,.62)*(.35+.65*ctN(q*140.)*ctNear));
+float salt=c*(1.-ctPark)*(1.-ctSn)*(1.-.75*glass)*((1.-smoothstep(.22,1.05,y))*(.35+.45*ctSeed)+.4*ctArch+(ctP.z<-1.4?.22:0.)*(1.-smoothstep(.5,1.5,y)))*(.45+.8*ctN(vec2(ctP.x*.6+ctP.z,y)*vec2(5.,2.6)+ctSeed*40.));
+salt=clamp(salt*(1.-smoothstep(.5,.9,up)),0.,.7);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.3,.295),salt);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.835,.89)*(.8+.2*smoothstep(.2,1.,ctSn))*(.93+.1*grain),ctSn);
+float dull=max(ctSn,salt);
+roughnessFactor=mix(roughnessFactor,.92,dull);metalnessFactor*=1.-dull;ctFilm=max(ctFilm,salt);
+ctNm=normalize(mix(ctNm,normal,ctSn));totalEmissiveRadiance*=1.-ctSn;
+if(n>=.05&&vPool.w>0.)totalEmissiveRadiance+=ctSn*n*vPool.w*.82*vec3(1.,.734,.451)*(.84*max(dot(normal,normalize(vPool.xyz)),0.)+.26);
+}
 material.diffuseColor=diffuseColor.rgb;
 material.diffuseContribution=diffuseColor.rgb*(1.-metalnessFactor);
 material.metalness=metalnessFactor;
@@ -82,7 +105,7 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
 vec3 V=geometryViewDir;
 float nv=clamp(dot(ctNm,V),0.,1.),F=.04+.96*pow(1.-nv,5.);
 vec3 dn=fwidth(normal);
-float r=clamp(ctRough+.35*max(dn.x,max(dn.y,dn.z))+.5*ctFilm,.045,.5),share=(ctKind<2.5?1.:.55)*(1.-.8*ctFilm)*(ctKind>1.5?1.:1.-smoothstep(75.,110.,ctFar));
+float r=clamp(ctRough+.35*max(dn.x,max(dn.y,dn.z))+.5*ctFilm,.045,.5),share=(ctKind<2.5?1.:.55)*(1.-.8*ctFilm)*(ctKind>1.5?1.:1.-smoothstep(75.,110.,ctFar))*(1.-ctSn);
 vec3 R=reflect(-V,ctNm),up=viewMatrix[1].xyz,world=vec3(0.);
 #ifdef USE_ENVMAP
 world=getIBLRadiance(V,ctNm,r);

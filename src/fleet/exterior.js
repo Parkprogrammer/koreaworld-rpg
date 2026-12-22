@@ -3,7 +3,7 @@ import { BufferAttribute, ShaderChunk } from '../three-ns.js';
 
 const cars = /^(?:traffic-)?(?:sedan(?:_[cl]|_mid)?|suv(?:_c|_mid|_ev)?|kcar_box|pickup_ev|roadster(?:_open)?|cab_2s|hatch|taxi|ev|schoolvan|enforce|police(?:_ev)?|ambulance)$/;
 // 플레이어 차량의 기존 후미등 표면만 제동 때 밝힌다. 교통 차량은 aSig를 쓴다.
-export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = { value: 0 }, carWet = { value: 0 }; // carWet: streamer.js uWet
+export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = { value: 0 }, carWet = { value: 0 }, carSnow = { value: 0 }; // carWet: streamer.js uWet, carSnow: traffic uVSnow
 let plate;
 export const setPlateFinish = data => { plate = data; };
 const fleetMaterials = new WeakMap();
@@ -57,7 +57,7 @@ export function finishCar(m, g, id, part) {
   m.onBeforeCompile = shader => {
     prev(shader);
     shader.uniforms.fleetNight = fleetNight;
-    shader.uniforms.uWet = carWet;
+    shader.uniforms.uWet = carWet; shader.uniforms.uVSnow = carSnow;
     shader.uniforms.uCar = { value: part?.p || [0, 0, 0] };
     shader.uniforms.fleetTurn = fleetTurn;
     shader.uniforms.fleetBrake = part ? fleetBrake : { value: 0 };
