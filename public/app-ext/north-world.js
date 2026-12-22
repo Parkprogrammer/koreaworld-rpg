@@ -559,6 +559,7 @@ export function districtPaint(){
     yokjonStore:{file:'north-yokjon-store.js',plain:{},panel:{}},
     hwasongHomes:{file:'north-hwasong-homes.js',plain:{},panel:{}},
     hwasonggak:{file:'north-hwasonggak.js',plain:{},panel:{}},
+    rajinSquare:{file:'north-rajin-square.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},

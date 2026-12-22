@@ -77,9 +77,13 @@ export function serviceMenu(c, J, buy, atm) {
 export function roofStop(coll, x, z, gy) {
   const top = coll.roofAt(x, z, Infinity);
   const lift = coll.lastRoof?.roofLift;
+  if (lift === false) return;
   if (lift) {
     const { x, z, floors } = lift;
-    const roof = coll.roofAt(x, z, Infinity);
+    const rise = coll.lastRoof.liftRise;
+    const at = rise == null ? undefined : top + rise;
+    const roof = coll.roofAt(x, z, at ?? Infinity);
+    if (at != null && Math.abs(roof - at) > .05) return;
     if (coll.lastRoof?.roofLift !== lift || !(roof > gy + 15 && roof < gy + 400)) return;
     return { x, z, top: roof, n: floors };
   }

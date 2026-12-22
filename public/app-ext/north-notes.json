@@ -20,7 +20,7 @@
   "려명거리 50층 살림집": ["원통형 건물의 흰 창띠와 청록색 외벽 위로 기울어진 난간이 보인다.", "A sloping rail above the white window bands and turquoise surface of the cylindrical tower"],
   "려명거리 40층 살림집": ["깊이가 바뀌는 격자창과 모서리 안쪽 발코니, 높은 옆 동으로 이어지는 상가", "Recessed balconies, window grids of varying depths and a shopping podium shared with the taller neighbour"],
   "려명거리 35층 살림집": ["온반집 간판과 둥근 표장, 가느다란 흰 살과 녹색 기둥, 낮은 창 아래 실외기", "The rice soup restaurant sign, round emblem, white fins, green columns and air conditioners below the low windows"],
-  "대동강 유람선": ["강둑 쪽 승선로와 갑판 난간, 주황색 구명환을 살펴본다.", "Look for the shore gangway, deck rails and orange life rings."],
+  "대동강 유람선": ["무지개호 갑판에서 두 승선로 사이를 걸어 보자. 밤에는 아치 창과 둥근 전망실을 따라 불이 켜진다. 강 쪽 외관은 추정했다.", "Walk between the two gangways on the deck of the Mujigae. The arched windows and round lounge light up at night. The riverside facade is inferred."],
   "대동강 선착장": ["선착장의 지붕과 물가에 매어 둔 작은 배, 승선로를 따라 내려가는 난간", "The covered pier, moored launch and sloping rails of the gangway"],
   "모란봉 경기장": ["서쪽 광장의 선수상 네 점에서 탑과 벽화를 본다. 관중석 아래 통로와 야간 조명은 추정했다.", "Face the towers and murals from the four athlete sculptures on the western plaza. Passages below the stands and lighting are inferred."],
   "조중친선다리": ["신의주 쪽 강변을 걸으며 철골의 반복되는 모양과 강 위 교각을 살펴본다.", "From the Sinuiju riverbank, follow the repeated steel spans from pier to pier."],
@@ -453,5 +453,8 @@
   "신의주 평안북도혁명사적관": ["긴 기둥열의 가운데 계단을 올라 철교 모형을 찾아보자. 두 안뜰 사이로 이어지는 전시 동선과 배 모형은 추정이다.", "Take the middle steps between the columns to the bridge model. The route between the two courts and the ship exhibit are estimates."],
   "신의주정거장려관": ["붉은 지붕 아래 현관으로 들어가 열쇠판과 짐가방을 살펴보자. 건물의 높이와 식탁 배치는 추정이다.", "Step under the red roof to find the key rack and suitcases. The height of the inn and the arrangement of its tables are estimates."],
   "평안북도도서관": ["푸른 지붕 아래 열람실에 지구의와 펼친 책이 놓여 있다. 층수와 열람실 모습은 추정이다.", "The reading room below the blue roof has a globe and open books. The floor count and interior are estimates."],
-  "신의주역 광장": ["꽃과 녹지가 둘러싼 단상에 두 청동상이 서 있다. 위치와 크기는 추정했고 인물의 모습은 단순화했다.", "Two bronze figures stand above flowers and shrubs. Their features are simplified and their position and scale are estimates."]
+  "신의주역 광장": ["꽃과 녹지가 둘러싼 단상에 두 청동상이 서 있다. 위치와 크기는 추정했고 인물의 모습은 단순화했다.", "Two bronze figures stand above flowers and shrubs. Their features are simplified and their position and scale are estimates."],
+  "라진 남산호텔": ["현관 왼쪽은 서점, 오른쪽은 커피점이다. 계단은 두 침대가 놓인 위층 객실로 이어진다. 객실 위치와 뒤편 날개는 추정했다.", "Enter between the bookshop on the left and the coffee shop on the right. The stairs lead to a twin room. Its location and the rear wing are estimates."],
+  "라진광장": ["흰 동그라미가 그려진 광장을 가로질러 유리벽 너머 꼬치구이집으로 들어간다. 매대 위치와 메뉴는 추정했다.", "Cross the white circles on the square to the glass-fronted grill. The stall positions and the menu are estimates."],
+  "황금의삼각주은행": ["현관 기둥 네 개를 지나 외화교환 창구와 대기석을 살펴보자. 건물 높이와 창구 배치는 추정했다.", "Pass the four columns to see the exchange counters and seating. The building height and counter layout are estimates."]
 }
