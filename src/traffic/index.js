@@ -26,10 +26,11 @@ import { CHUNK_SIZE } from '../chunk-format.js';
 import { wanted, honk, lifeText } from './street-life.js';
 import { FleetSpecs } from '../fleet/specs.js';
 import { hypot as Mhypot } from '../hyp.js';
+import { runAll } from '../frame-work.js';
 export { wanted } from './street-life.js';
 
 import {
-  buildRoadGraph, corridorOffset, eachNear, forkLane, hashSeed, markCirculating, mkEdge,
+  buildRoadGraph, roadGraphSteps, corridorOffset, eachNear, forkLane, hashSeed, markCirculating, mkEdge,
   ringSpeed, sampleEdgeAt, turnOf, viaductEdges,
 } from './road-graph.js';
 import {
@@ -139,13 +140,16 @@ export function mappedMergeSpeed(ag, other, dx, dz) {
   // The forward collision and emergency stop checks still run below.
   return Mmax(m[1] - 3 / 12, Msqrt(6 * Mmax(0, space)));
 }
-export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
+export const createTrafficManager = opt => runAll(trafficSteps(opt));
+// The same manager a piece at a time. Every yield is a place where a frame may be drawn: nothing calls the manager before it is returned.
+export function* trafficSteps({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
   if (busLines) SEOUL_BUS_LINES = busLines;
   if (onToast) wanted.setToast(onToast);
   const lowSpec = !!isLowSpec?.();
   // roof lines beside each drawn vehicle, for the mirror image on glass and paint (traffic-ext/car-cabin.js)
   const street = !lowSpec && coll?.roofAt ? sw().street(coll, () => streamer?.committedCount) : null;
-  const TM = getTrafficMeta(), graph = buildRoadGraph(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW, manifest);
+  const TM = getTrafficMeta(), graph = yield* roadGraphSteps(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW, manifest);
+  yield;
   if (TM.help) globalThis.__game?.ui?.addHelp?.(...TM.help);
   const { nodes, edges, lights, busStops, edgeBuckets } = graph, ROAD_SURF_Y = TM.roadY || [];
   const motionFields = Object.fromEntries((TM.motion || []).map((name, i) => [name, { enumerable: true, get() { return this.motion[i]; }, set(v) { this.motion[i] = v; } }]));
@@ -220,6 +224,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // [BLDG-A] the drawn instances (rIM, poleR) are culled against the camera that renders: update runs before the camera follows the player, and a
   // camera placed by a tool (gpu-a 1212-c: 10 to 22 m behind an ambulance 300 m from the player) rendered the list culled for the player's view,
   // so the ambulance was never drawn. The scene hook runs inside renderer.render after the camera matrix update and before buffers upload.
+  let syX = NaN, syZ = NaN, viewTime = -1;
   const sceneBR = scene.onBeforeRender;
   scene.onBeforeRender = function (r, s, c, ...a) { if (!disposed && c?.isCamera && Number.isFinite(syX)) syncHi(syX, syZ, c); return sceneBR.call(this, r, s, c, ...a); };
 
@@ -311,6 +316,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const TR_X = { taxi: 2.5, sedan: 2.5, hatch: 2.5, sedan_l: 2.5, suv: 2.5, suv_mid: 2.5, kcar_box: 2.5, ev: 2.5, truck: 2, delivery: 1.5, moto: 1.5, meal: 1.5 };
   const detail = globalThis.__koopDetail;
   for (const [k, model, fin, baseCount, isBus, busCat, pal0, vmax] of TM.agentSpec || []) {
+    yield;
     // Seoul and the cities carry far more cars at midday than the base fleet (Gangnam-daero about 160k a day, MOLIT/KOTI 2017; the base
     // fleet showed about a tenth of that): extra slots of the private kinds (TR_X, not on low spec) run only while the traffic's own time
     // a frame has room (trK, traffic-ext/regional.js extraShare), so a slow machine keeps the base fleet
@@ -333,6 +339,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     im.count = pk < 0 && !rsv ? cap : tot; // 세워 둔 차는 cnt 뒤 칸이다. 저사양에서 cap까지만 세면 그늘과 충돌만 남고 차가 안 보였다. 쉬는 칸은 크기 0이라 그리지 않는다
     if (pk >= 0) { im.vehicleModel = model; pkIM[pk] = im; im.pk0 = cnt; for (let i = cap; i < tot; i++) setM(im, i, 0, -9999, 0, 0, 0, _zeroScale); }
     if (rsv) for (let i = cap; i < tot; i++) setM(im, i, 0, -9999, 0, 0, 0, _zeroScale);
+    yield;
     // 그리는 것은 im.rIM(같은 정점 버퍼 공유): 매 프레임 살아 있고 시야(여유 각) 안이며 고정밀로 옮겨지지 않은 차만 앞에서부터 채운다.
     // im은 차 칸별 자료(행렬, 색, aSig)로만 쓰고 그리지 않는다(빈 칸, 뒤쪽 차의 삼각형을 그리지 않음, DC 같음).
     const rg = new THREE.BufferGeometry(), lo = (g, tag) => {
@@ -347,6 +354,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 먼 차: 같은 모델에서 1픽셀이 안 되는 굴곡과 안 보이는 속만 뺀 형상(교통 팩 "~far"). 색, 신호, 바퀴 축은 가까운 차와 같은 자료를 쓴다.
     // 일반 형상("~std"): 25 ~ 60 m, 화질이 낮음이면 가까이에서도 쓴다.
     for (const q of ['far', 'std']) {
+      yield;
       const fg = parkedGeometry(model, (fin ?? 'default') + '~' + q, true)?.clone();
       if (fg) fg.busRows = rg.busRows, fg.cabOf = rg, // 거리 단계가 바뀌어도 같은 차에는 같은 사람이 탄다(sign-wheel.js uCab)
         im.rIM[q] = lo(fg, '-' + q);
@@ -596,7 +604,6 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // aSig에는 칸 번호 x 32를 더해 넘긴다(앞 5비트 = 깜빡이,브레이크,경광등). 셰이더 vP.w = floor(aSig / 32)로 차마다 무늬가 칸을 따라간다.
   // 시야 검사: 카메라 절두체를 구(반경 12 m + 거리의 25 %, 약 14도 여유)로 본다. 카메라가 빨리 돌아도 가장자리 차가 늦게 나타나지 않게.
   const _fr = new THREE.Frustum(), _fm = new THREE.Matrix4(), _sp = new THREE.Sphere();
-  let syX = NaN, syZ = NaN, viewTime = -1;
   // 시점과 플레이어의 위치는 다르다. 재배치 후보만 마지막 카메라로 검사한다.
   // 멀리 날아가도 풀을 소진하지 않도록 900m 밖은 회수한다.
   const inShot = a => {
@@ -1894,13 +1901,16 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (q.i >= agents.length && spQ === q) spQ = null;
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
   }
-  function initSpawn(px, pz) {
+  const initSpawn = (px, pz) => runAll(initSteps(px, pz));
+  function* initSteps(px, pz) {
     refreshViaducts(px, pz, 1);
+    yield;
     anyView = true;
     // A full teleport respawns every slot. Only this visit's accepted
     // positions should reserve space, not the outgoing traffic snapshot.
     if (!krN) for (const a of agents) a.active = false;
-    spawnAll(px, pz, null);
+    if (spSlice || slicedGame) spawnAll(px, pz, null);
+    else for (let i = 0; i < agents.length; i++) { if (!(i & 7)) yield; spawnAgent(agents[i], px, pz, i + 1); }
     anyView = false; tpFresh = 2;
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     lastLightPx = px; lastLightPz = pz;
@@ -3611,7 +3621,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     return true;
   }
 
-  if (st?.pos) initSpawn(st.pos.x, st.pos.z);
+  yield;
+  if (st?.pos) yield* initSteps(st.pos.x, st.pos.z);
 
   // [BLDG-A] V41 shot helper (gpu-a): the nearest active ambulance or fire engine (or police car) to the player runs with its light bar on
   // (or off). Idle emergency vehicles drive with the bar dark (spawn lights 30 %, regional runs every 3 to 5 min from a base 120 to 850 m
