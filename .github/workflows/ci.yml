@@ -44,11 +44,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Pages saves main's objects once a day. Git then downloads only what is
+      # newer, instead of more than a gigabyte in every job.
+      - &objects
+        uses: actions/cache/restore@v4
+        with:
+          path: .git
+          key: repo-v1-latest
+          restore-keys: repo-v1-
       - &checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
+          clean: false
           # Review pictures and source data that no check reads (about 700 MB).
           sparse-checkout: |
             /*
@@ -56,6 +65,12 @@ jobs:
             !/data/npc-4m/
             !/audit/regional-landmarks/
           sparse-checkout-cone-mode: false
+      - name: TEMPORARY measure the cache inside this PR
+        id: seed
+        uses: actions/cache/save@v4
+        with:
+          path: .git
+          key: repo-v1-pr636
       - uses: ./.github/actions/verify
         with:
           mode: pr
@@ -75,6 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - *objects
       - *checkout
       - uses: ./.github/actions/verify
         with:

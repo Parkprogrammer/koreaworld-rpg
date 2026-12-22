@@ -50,8 +50,7 @@ assert.ok(groups.some(g => ['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue
 for (const name of ['public-loading.mjs', 'public-module-minification.mjs']) assert.ok(!groups.flat().includes(name), name);
 assert.throws(() => testsFor('tests-9', { selected: new Map() }), /Unknown/);
 // Repeating shared checks uses the same folders as CI.
-const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-assert.ok(workflow.includes(checkoutPaths.map(p => ' '.repeat(12) + p + '\n').join('')));
+for (const file of ['ci', 'pages']) assert.ok(readFileSync('.github/workflows/' + file + '.yml', 'utf8').includes(checkoutPaths.map(p => ' '.repeat(12) + p + '\n').join('')));
 for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
   'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
   // Isolate the dynamic rule from the separate literal-path scan.

@@ -15,7 +15,7 @@
 
 ### 실행 범위
 
-[PR 검사](ci.yml)는 먼저 `plan`이 바뀐 파일 목록만 읽어 필요한 검사를 고릅니다. 그다음 `build`(빌드, 용량, 기동, 에셋, 번역)와 고른 렌더링, 비행, UI, 기능 검사가 각자 러너에서 동시에 시작합니다. 화면 검사는 [공통 작업](../actions/verify/action.yml)으로 직접 빌드합니다. 다른 작업의 빌드를 기다리는 것보다 빠르기 때문입니다. 기능 검사가 짧으면 `build`가 함께 돌리고, 길면 소요 시간에 맞춰 `tests-1`~`tests-3`으로 나눕니다. 프레임 시간을 재는 검사는 `tests-1`에서 하나씩 먼저 돌립니다. 검사가 읽지 않는 검토 사진과 원자료 폴더는 내려받지 않습니다. 선택한 검사가 모두 성공해야 verify가 통과합니다. 일반 PR과 엔진 PR 모두 5분, 야간은 15~20분이 목표입니다. 실제 소요 시간은 변경 범위와 러너에 따라 다릅니다.
+[PR 검사](ci.yml)는 먼저 `plan`이 바뀐 파일 목록만 읽어 필요한 검사를 고릅니다. 그다음 `build`(빌드, 용량, 기동, 에셋, 번역)와 고른 렌더링, 비행, UI, 기능 검사가 각자 러너에서 동시에 시작합니다. 화면 검사는 [공통 작업](../actions/verify/action.yml)으로 직접 빌드합니다. 다른 작업의 빌드를 기다리는 것보다 빠르기 때문입니다. 기능 검사가 짧으면 `build`가 함께 돌리고, 길면 소요 시간에 맞춰 `tests-1`~`tests-3`으로 나눕니다. 프레임 시간을 재는 검사는 `tests-1`에서 하나씩 먼저 돌립니다. 검사가 읽지 않는 검토 사진과 원자료 폴더는 내려받지 않습니다. 나머지 파일은 Pages가 하루 한 번 저장한 `main` 사본에서 시작해 새로 바뀐 것만 받습니다. 선택한 검사가 모두 성공해야 verify가 통과합니다. 일반 PR과 엔진 PR 모두 5분, 야간은 15~20분이 목표입니다. 실제 소요 시간은 변경 범위와 러너에 따라 다릅니다.
 
 ### main이 움직였을 때
 
@@ -66,7 +66,7 @@ For example, the flight check advances only after at least ten map updates in th
 
 ### When checks run
 
-In the [PR workflow](ci.yml), `plan` reads only the list of changed files and selects the checks. `build` (build, size, boot, assets, translations) and the selected rendering, flight, UI and feature checks then start together on their own runners. Browser jobs make their own build through the [shared action](../actions/verify/action.yml), which is faster than waiting for another job. Short feature tests join `build`. Longer sets are divided by run time into `tests-1` to `tests-3`. Tests with a frame budget run first and alone in `tests-1`. Folders of review pictures and source data that no check reads are not downloaded. The verify gate requires every selected check to pass. Targets are five minutes for ordinary and engine PRs and fifteen to twenty for nightly runs. Actual times depend on the runner and changes.
+In the [PR workflow](ci.yml), `plan` reads only the list of changed files and selects the checks. `build` (build, size, boot, assets, translations) and the selected rendering, flight, UI and feature checks then start together on their own runners. Browser jobs make their own build through the [shared action](../actions/verify/action.yml), which is faster than waiting for another job. Short feature tests join `build`. Longer sets are divided by run time into `tests-1` to `tests-3`. Tests with a frame budget run first and alone in `tests-1`. Folders of review pictures and source data that no check reads are not downloaded. The rest starts from a copy of `main` that Pages saves once a day, so Git fetches only newer files. The verify gate requires every selected check to pass. Targets are five minutes for ordinary and engine PRs and fifteen to twenty for nightly runs. Actual times depend on the runner and changes.
 
 ### When main moves
 
