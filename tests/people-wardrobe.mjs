@@ -8,6 +8,7 @@ import { archAvatar, ARCH, archLook } from '../public/avatar/look.js';
 
 const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const manifest = json('../public/avatar-assets/manifest.json'), meta = json('../public/data/avatar-meta.json'), S = meta.style, U = meta.ui;
+const hairStyles = json('../public/data/world-static.json').avatarUi.hairStyles, hairCuts = [...readFileSync(new URL('../public/avatar/avatar.js', import.meta.url), 'utf8').match(/hairCuts = \[([\s\S]+?)\n\]/)[1].matchAll(/\['([\w-]+)'/g)].map(m => [m[1]]);
 const cast = readFileSync(new URL('../scripts/people/cast.py', import.meta.url), 'utf8'), block = s => cast.slice(cast.indexOf(s)).split('\n}')[0];
 const sewn = readFileSync(new URL('../scripts/people/costumes.py', import.meta.url), 'utf8');
 const WOMEN = new Set(['skirt-school', 'skirt-short', 'dress-long', 'dress-summer', 'dress-witch', 'jacket-scifi', 'trousers-scifi', 'tunic-medieval', 'skirt-long', 'skirt-pleats', 'skirt-knee', 'dress-knit', 'chima', 'flats', 'pumps']);
@@ -23,7 +24,7 @@ function check(raw, opts) {
   assert.deepEqual(look, W.lookFrom(raw, opts), 'the same profile must give the same look');
   const s = look.sex; assert.ok(s === 'f' || s === 'm');
   for (const w of look.wear) { assert.ok(clothes.has(w.name), w.name + ' is not in the library ' + tag); assert.ok(s === 'f' || !WOMEN.has(w.name), w.name + ' for a man'); assert.ok(w.tint.length === 3 && w.tint.every(x => x > 0 && x < 7), tag); assert.ok(!w.pattern || W.TRIMS.includes(w.pattern)); }
-  assert.ok(shoes.has(look.shoes.name) && (s === 'f' || !WOMEN.has(look.shoes.name)), look.shoes.name); assert.ok(hairs[s].has(look.hair.style), look.hair.style); assert.ok(Number.isInteger(look.hair.colour));
+  assert.ok(shoes.has(look.shoes.name) && (s === 'f' || !WOMEN.has(look.shoes.name)), look.shoes.name); assert.ok(hairs[s].has(look.hair.style) || (raw?.hair && raw.hair[0] !== s && hairs[raw.hair[0]].has(look.hair.style)), look.hair.style); assert.ok(Number.isInteger(look.hair.colour));
   assert.ok(BROWS.includes(look.brows.style)); for (const k in look.mood) assert.ok(MOODS.includes(k), k);
   for (const v of [...Object.values(look.face), ...Object.values(look.form)]) assert.ok(Number.isFinite(v) && Math.abs(v) <= 1, tag);
   const has = r => look.wear.some(w => r.test(w.name)); assert.ok(has(/jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|pants|trousers|overalls/) && has(/sweater|shirt|hoodie|blouse|tee|dress|tank|tunic|suit-space/), 'undressed ' + tag);
@@ -55,6 +56,8 @@ for (const [k, list] of Object.entries(lists)) { if (!list) continue; assert.equ
 for (const k of ['eyeSize', 'eyeGap', 'eyeTilt', 'irisSize', 'ht', 'hs', 'bw']) for (const b of 'fm') assert.equal(new Set([-2, -1, 0, 1, 2].map(v => JSON.stringify(check({ ...set(b), [k]: v })))).size, 5, k);
 for (let bd = 0; bd < 5; bd++) { const l = check({ ...set('m'), bd }); assert.equal(!!(l.stubble || l.props.some(p => /beard/.test(p.name))), bd > 0); }
 for (const h of [...(U.hairStyles || []), ...(S.hairCuts || [])].map(x => x[0])) check({ ...set(h[0]), hair: h });
+// each hairstyle of the panel is a different one, on women and on men
+const shelf = [...hairCuts, ...hairStyles].map(x => x[0]); for (const b of 'fm') assert.equal(new Set(shelf.map(h => check({ ...set(b), hair: h }).hair.style)).size, shelf.length, 'two hairstyles look the same');
 for (const h of Object.keys(W.CUTS)) assert.equal(check({ ...set(h[0]), hair: h }).hair.style, W.CUTS[h]);
 for (const [k, a] of Object.entries(S.acc)) for (const it of a.items) { const l = check({ ...set('f'), acc: { [k]: [it[0], '#123456'] } }); assert.ok(l.props.some(p => p.colour === '#123456'), `${k} ${it[0]} has no counterpart`); }
 for (const trim of W.TRIMS) check({ ...set('m'), top: 'm-casualhoodie-top', trim });

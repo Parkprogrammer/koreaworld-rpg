@@ -2,9 +2,10 @@
 // decide (umbrella open, on the phone, holding a child's hand, a shopping bag); this turns their fields into gestures.js.
 import { STYLES } from '../npc/walk-style.js';
 
-export const DRAWN = { umbrella: 1, stroller: 2, trolley: 4, bag: 8 };          // things we draw ourselves, so npc-places.js leaves them out
+export const DRAWN = { umbrella: 1, stroller: 2, trolley: 4, bag: 8, dog: 16 };          // things we draw ourselves, so npc-places.js leaves them out
 const HANDS = { phone: 2, sleeve: 2, rub: 2, warm: 2, hips: 2, stretch: 2, bounce: 2, shrug: 2, breathe: 0, look: 0 };          // hands a small habit takes, one when not listed
 const STROLLERS = ['#1e3a5f', '#52525b', '#d6c7a1', '#27272a', '#6b7a5a', '#9f1239'], TROLLEYS = ['#1f2a44', '#5b2333', '#2f4f3a', '#4b4b52', '#1c1c1e', '#7a4b6b'], SACKS = ['#2f4f3a', '#8a7b5c', '#1f2a44', '#7a2e2e', '#5b6770'];
+const STRAIGHT = [0, 1, 0];
 const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0'), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // What somebody carries by profession and age: the bags of citizen-avatar.js
@@ -43,11 +44,17 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         else if (c.task === 'prep') keep('work', 'prep', 'both', { arg: { height: c.taskY && c.taskY * k } }); else if (c.task === 'till') keep('work', 'type', 'both', { arg: { height: c.taskY && c.taskY * k } });
         // under an umbrella: one's own, one held over two people, or one that is just changing hands
         const own = c.soloCanopy || c.liftGrip, handed = c.passGrip || c.sharedCanopy;
-        if (handed && Number.isFinite(handed.x)) { const p = near(handed); keep('umbrella', 'touch', p[0] > 0 ? 'L' : 'R', { arg: { point: [p[0], p[1] - .77 / (c._size || 1), p[2]], palm: [-1, 0, -.1], fingers: [-.1, .06, 1], hand: 'shaft', via: 'grip' } }); }
+        if (handed && Number.isFinite(handed.x)) {
+          // the shaft leans towards the other one, and a larger umbrella covers both
+          const p = near(handed), k = clamp(handed.mix ?? handed.weight ?? 0, 0, 1), lean = handed.lean || STRAIGHT, x = clamp(lean[0] * cy - lean[2] * sy, -.4, .4), z = clamp(lean[0] * sy + lean[2] * cy, -.4, .4), a = keep('umbrella', 'umbrella_share', p[0] > 0 ? 'L' : 'R', { colour: c._umb == null ? undefined : hex(c._umb), wide: 1 + .2 * k });
+          if (a) { const out = a.side === 'L' ? 1 : -1; a.arg = { point: [p[0], p[1] - .77 / (c._size || 1), p[2]], palm: [-1, x * out, -.1], fingers: [-.1, .06 - z, 1] }; habits.drawn |= DRAWN.umbrella; }
+        }
         else if (own && Number.isFinite(own.x)) {
           const fold = clamp(c.coverPhase || 0, 0, 2.3), side = near(own)[0] > 0 ? 'L' : 'R', a = keep('umbrella', fold > .02 ? 'umbrella_fold' : 'umbrella', side, { colour: c._umb == null ? undefined : hex(c._umb), fold: clamp((fold - .15) / 1.1, 0, 1) });
           if (a) { habits.drawn |= DRAWN.umbrella; if (fold > .02) { a.seconds = Infinity; a.t = .5 + fold * 1.05; } }
         }
+        // a dog always stays on its leash; a bag is left at home rather than the leash let go
+        if (c.activity === 'dog_walk' && !sitting) keep('dog', 'leash', 'L', { colour: c._dog?.collar, to: c._dog ? near(c._dog) : [.55 / (c._size || 1), .34, .62 / (c._size || 1)] });
         if (c.hH && !sitting) keep('hand', 'touch', c.hih ? 'R' : 'L', { arg: { point: near(c.hH), palm: [-.9, 0, -.3], fingers: [0, -1, .15], hand: 'loose', via: 'grip' } });
         // things on wheels, bags, cups
         const own2 = c.strl ? 'stroller' : c.trl ? 'trolley' : null, q = seed >>> 0;
@@ -69,7 +76,6 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         } else if (sbg && !sitting && keep('cup', 'cup', 'L', { need: sbg === 4 ? 'cup-iced' : 'cup' })) {
           habits.drawn |= DRAWN.bag; sip -= dt; if (sip < 0 && !c.w) { sip = 16 + (q >>> 3) % 21; acts.start('sip', { side: kept.get('cup').side, need: sbg === 4 ? 'cup-iced' : 'cup' }); }
         }
-        if (c.activity === 'dog_walk' && !sitting) keep('dog', 'leash', 'L', { to: [.55 / (c._size || 1), .34, .62 / (c._size || 1)] });
         if (c.smk && !moving && !sitting) { const a = keep('smoke', 'smoke', 'L', { seconds: Infinity }); if (a) { if (c.smP != null) a.t = 3 + 1.6 * c.smP; else if (a.t > 11) a.t = 0; } }          // npc.js breathes out every 11 seconds
         if (c.snack > 0 && !moving) keep('snack', 'snack', 'R');
         // telephones

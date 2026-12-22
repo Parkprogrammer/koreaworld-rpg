@@ -18,6 +18,7 @@ import face
 import fabric
 import figure
 import garment
+import borrow
 import hair
 import marks
 import mh
@@ -132,7 +133,7 @@ class Library:
             names[group] = list(items)
             for k, d in items.items():
                 for sign, one in (('+', d), ('-', {q: -x for q, x in d.items()})) if group == 'feature' else (('', d),):
-                    x = F.feature(one, group == 'expression'); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
+                    x = (self.figure('m') if k == 'fair-m' else F).feature(one, group == 'expression'); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
         self.save('faces', dict(kind='faces', **names), A)
 
     # ---- clothes
@@ -227,11 +228,12 @@ class Library:
         gv = F.rig.skin(q['v'], q['W'], b['M']); k = gv[:, 1] > top - .55
         solid = [(b['v'][F.head], b['n'][F.head]), (gv[k], garment.normals(gv, q['t'])[k])]
         H = hair.Head(b['v'], F.bt[F.head[F.bt].all(1)], b['n'], top, *map(np.vstack, zip(*solid)), store=self.a.store)
+        if 'lent' in st: H.lent = borrow.Borrowed(os.path.join(self.a.hair, st['lent'])); H.lent_v = (H.lent.fit(F.raw) - [0, F.y0, 0]) * .1
         v, n, uv, t, tan, depth, soft, sway = hair.grow(H, st, seed=5)
         W = np.zeros((len(v), len(F.rig.names))); up = hair.smooth(v[:, 1], top - .20, top - .06); ix = F.rig.names.index; W[:, ix('Head')] = up; W[:, ix('Chest')] = 1 - up
         d, i = cKDTree(gv).query(v, 6); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); on = hair.smooth(-d[:, 0], -.05, -.015) * (1 - up) * .85        # where hair lies on the shoulder it moves with the shoulder
         W = W * (1 - on)[:, None] + np.einsum('nk,nkj->nj', w, q['W'][i]) * on[:, None]; bind = wear.unpose(b, v, W); turn = lambda d_: self.turned(b, v, d_, W, bind)
-        i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = hair.LINE_M if st.get('line') == 'm' else hair.LINE_F
+        i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = st.get('hairline') or (hair.LINE_M if st.get('line') == 'm' else hair.LINE_F)
         flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 6, 1 if st.get('line') == 'm' else 4), 0); scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
         ids = np.where(F.head)[0]; shade = np.ones(len(F.bv)); shade[ids] = (self.light(F, ids, bind, t[::3]) / np.maximum(self.light(F, ids), .05)).clip(0, 1); shade[ids] = face.even(shade[ids], self.local(F.bt, ids), 1)
         A = {'position': (bind, 'i2', 1e-4), 'normal': oct16(turn(n)), 'tangent': oct16(turn(tan)), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([uv[:, 0], uv[:, 1]], 1).clip(0, 1), 'u1', 1 / 255), 'depth': (np.c_[depth, 1 - up], 'u1', 1 / 255),
@@ -245,7 +247,7 @@ class Library:
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--store'); p.add_argument('names', nargs='*')
+    p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--hair', help='folder with the borrowed MakeHuman hair, see HAIR-CREDITS.md'); p.add_argument('--store'); p.add_argument('names', nargs='*')
     a = p.parse_args(); L = Library(a)
     todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_'] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:

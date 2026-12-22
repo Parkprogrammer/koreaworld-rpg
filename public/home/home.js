@@ -1602,6 +1602,8 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     st.pos.set(c.O.x + c.lx, c.O.y + c.fy, c.O.z + c.lz); st.yaw = c.yaw; st.vy = 0; st.onGround = true; c.px = st.pos.x; c.pz = st.pos.z;
     return true;
   }
+  // 지금 하는 활동과 집 안이라는 사실. 실제 비율 몸(public/people/player.js)만 읽어 손동작과 실내화를 정한다
+  Object.defineProperties(control, { doing: { get: () => cur?.act || null }, indoors: { get: () => !!cur } });
   function place() { // 활동 자세 자리
     const c = cur, a = c.act, at = a.at;
     st.pos.set(c.O.x + at.x, c.O.y + floorY(at.x, at.z), c.O.z + at.z); c.px = st.pos.x; c.pz = st.pos.z; st.yaw = at.yaw; st.vy = 0; st.onGround = true;

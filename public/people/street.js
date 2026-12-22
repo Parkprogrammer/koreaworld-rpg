@@ -2,10 +2,11 @@
 // replaces when the game is opened with ?people=1.
 import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { createDriver, inSkirt, seedOf } from './actor.js';
-import { createHabits } from './habits.js';
+import { createHabits, DRAWN } from './habits.js';
 import { lookFrom, piece } from './wardrobe.js';
 import { getStage, season } from './stage.js';
 
+const WAIT = 4; // seconds of the list for a new shape
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
 // What somebody at work in a shop wears over a shirt: the colour of the shop, an apron where food is made or served.
@@ -19,7 +20,7 @@ export function dressFor(a) {
 // The plain figure under it: no coat of the season and no trim of the profile.
 const work = av => ({ ...av, trim: null, outer: null, top: av.body === 'f' ? 'f-adventurer-top' : 'm-adventurer-top', legs: av.body === 'f' ? 'f-suit-legs' : 'm-suit-legs', feet: av.body === 'f' ? 'f-casual-feet' : 'm-casual2-feet' });
 
-export function createNearAvatars({ scene, THREE, slots }) {
+export function createNearAvatars({ scene, THREE, slots, ground }) {
   const cast = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0), grip = new THREE.Vector3(), axis = new THREE.Vector3(); let stage = null, levels = null, off = false, clock = 0, shown = 0;
   let riders = null; // on the scooters of the traffic
   const ready = getStage().then(s => { stage = s; levels = s.levels; import('../traffic-ext/scooter-people.js').then(m => { if (!off) riders = m.createScooterPeople({ THREE: s.THREE, scene }); }); }).catch(e => console.warn('[people]', e));
@@ -28,7 +29,7 @@ export function createNearAvatars({ scene, THREE, slots }) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(a.duty ? work(raw) : raw, { id, age: +a.npc.age || undefined, ...dressFor(a) });
     if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
-    const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false };
+    const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, born: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false };
     e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) }); const list = () => body.info.bones;
     body.onPose = bones => {
       e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked;
@@ -51,7 +52,7 @@ export function createNearAvatars({ scene, THREE, slots }) {
   // One frame of the listed citizens. finish() has to follow before the scene is drawn.
   function step(dt, all, px, pz, selected, lowNow, speaker) {
     if (off || !levels) return; clock += dt; stage.room(all[0]?.guestScene || scene, all[0]?.guestLayer);
-    for (const e of cast.values()) e.listed = false; shown = 0;
+    for (const e of cast.values()) e.listed = false; shown = 0; stage.dogs.begin();
     for (const a of all) {
       if (!a.npc?.uuid || a.ab || !Number.isFinite(a._gy)) continue; const id = a.npc.uuid; let e = cast.get(id);
       if (e?.listed) continue;                                                                  // the same citizen twice in the list
@@ -65,9 +66,13 @@ export function createNearAvatars({ scene, THREE, slots }) {
       const deep = a.deep ? Math.max(0, Math.min(a.deep, .43 * body.leg * e.size - .2)) : 0; if (a.st) a.st.back = deep > .15; e.deep = deep ? Math.min(deep, e.deep + dt) : Math.max(0, e.deep - dt);
       if (e.deep) { body.position.x -= Math.sin(a.yaw) * e.deep; body.position.z -= Math.cos(a.yaw) * e.deep; }
       if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
-      // Never two figures for one person, and no umbrella without anybody while the shape is on its way.
-      a._av = 1; a._held = !body.ready ? 15 : e.posed ? e.habits.drawn : 0; e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
+      // Never two figures for one person, and no umbrella without anybody while the shape is on its way; the plain figure steps in for one that does not come.
+      if (!body.ready) { if (clock - e.born > WAIT) { a._av = a._held = 0; continue; } a._av = 1; a._held = 15; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden); continue; }
+      a._av = 1; // far away the arms come out of the baked walks
+      let mine = e.posed || !body.seen; body.farClip = null; if (body.row < 0) { e.driver.acts.step(e.dt); e.dt = 0; body.farClip = stage.far.show(body, body.clip, e.driver.acts.active(), e.driver.acts.needs(), e.habits.parked); mine = stage.far.drew; }
+      const dog = a.activity === 'dog_walk' && !a.sit && !(a.kdT > 0) && stage.dogs.walk(id, a, seedOf(id), dt, a.guestScene ? null : ground); a._held = (mine ? e.habits.drawn : 0) | (dog ? DRAWN.dog : 0); e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
     }
+    stage.dogs.end();
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }

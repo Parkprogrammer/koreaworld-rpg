@@ -75,6 +75,7 @@ export function skeletonView(THREE, root, bones, list) {
 
 // What both kinds of body share: clip, gestures, seat, gaze and face. body: { bones, list, leg, bodyY, look, marks }
 export function createDriver(bank, look, seed) {
+  if (typeof seed !== 'number') seed = hash(seed); // names and ids too, or everybody would move in step
   const mind = createMind(bank, look, seed), acts = createActor(), size = look.scale || 1; let poser = null, talk = 0, seat = 0, last = null, k = 1, lastPhase = 0, gaze = null, sitting = null;
   const driver = {
     mind, acts, get marks() { return poser?.marks; },

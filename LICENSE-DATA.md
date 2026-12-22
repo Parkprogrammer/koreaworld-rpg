@@ -23,6 +23,13 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
 - PBR Textures and Modular Citizen / Avatar Meshes (`public/textures/`, `public/avatar-assets/`):
   Poly Haven and Quaternius (CC0-1.0 Public Domain)
+- Realistic people (`scripts/people/`, packs `*.kpl`, in preparation, not shown to visitors yet):
+  bodies, skin, eyes and brows from MakeHuman data 1.1.1 (CC0-1.0), sewing patterns by FreeSewing 4.10.2
+  (MIT, Joost De Cock and contributors), three layered hairstyles rebuilt after hair by Elvaerwyn
+  (MakeHuman asset pack hair02, CC BY, scripts/people/HAIR-CREDITS.md), everything else by KO-OP
+  (CC-BY-SA-4.0). See docs/ASSETS.md.
+  실사풍 인물(준비 중): 몸, 피부, 눈, 눈썹은 MakeHuman(CC0), 재단 패턴은 FreeSewing(MIT),
+  레이어드 머리 세 가지는 Elvaerwyn의 머리(CC BY)를 따라 다시 만든 것, 나머지는 KO-OP 제작입니다.
 - Recorded human motion (`public/avatar-assets/motion.bin`), retargeted and shortened by KO-OP:
   The 100STYLE Dataset - Ian Mason (Ian Mason, Sebastian Starke, Taku Komura; CC-BY-4.0,
   https://www.ianxmason.com/100style/) and the CMU Graphics Lab Motion Capture Database. "The data used in
@@ -47,6 +54,8 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   unless a file states otherwise. Own-work GLB models carry dual invisible watermarks and
   provenance metadata; do not strip them. Generator scripts (`scripts/blender/`,
   `scripts/gen-*.mjs`) are licensed under `AGPL-3.0-or-later`, same as the source code.
+- Own synthesized sound effects (`public/sfx/own/*.mp3`, generator `scripts/sfx-synth.mjs`): **CC-BY-SA-4.0**,
+  attribution `KO-OP (yj-yu/koreaworld-rpg)`.
 - Sound effects (`public/sfx/*.mp3`): generated with ElevenLabs on a paid plan. **Not** licensed under
   CC-BY-SA-4.0 or AGPL; they may be used only as part of KO-OP and must not be extracted or redistributed
   as standalone audio, samples or a sound library. Without them `public/sfx/sfx.js` synthesizes each sound.
