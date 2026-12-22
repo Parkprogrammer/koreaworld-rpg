@@ -15,7 +15,7 @@ camera.updateMatrixWorld();
 const values = new Map(), uploaded = new Set();
 let bound;
 const gl = {
-  COPY_WRITE_BUFFER: 36663, getParameter: () => ({}), bufferData() {},
+  canvas: new EventTarget(), COPY_WRITE_BUFFER: 36663, getParameter: () => ({}), bufferData() {},
   bindBuffer(_, buffer) { bound = buffer; },
   bufferSubData(_, offset, array) {
     if (!(array instanceof Float32Array)) values.set(offset, array.slice());

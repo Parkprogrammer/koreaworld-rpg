@@ -1867,7 +1867,7 @@ export function createLandmarkManager({
       }
 
       // 비워 둔 그림을 다시 푸는 몇 프레임은 먼 모습으로 둔다 (public/lib/picture-release.js)
-      const wait = showNear && inView && e.pics && !e.pics();
+      const wait = !!(showNear && inView && e.pics && !e.pics());
       e.nearGroup.visible = showNear && inView && !wait;
       // Keep street trees at either end of a long avenue when the player is
       // close to that end. Trees have their own bounds, outside the GLB box.
