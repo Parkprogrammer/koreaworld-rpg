@@ -96,7 +96,8 @@ ${lit ? `  roughnessFactor = clamp(mix(roughnessFactor, .48 + .1 * seed, zinc * 
   roughnessFactor = mix(roughnessFactor, .93, max(bare, low * .8));
   metalnessFactor *= 1. - max(max(bare, low * .85), max(ledge * .5, stone) * wear);
   // orange peel of thick paint, pits of cast concrete, the step at the edge of a bare spot
-  if (near > .01 && wearFar < 16.) {
+  // (no branch here: WebGPU takes derivatives only where every pixel goes the same way)
+  {
     float bump = (mottle * (.00035 + .0018 * stone) - bare * .0007) * (1. - smoothstep(8., 16., wearFar));
     vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
     float det = dot(sx, r1);
