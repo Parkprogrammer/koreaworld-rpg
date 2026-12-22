@@ -1,7 +1,8 @@
 // Everybody npc.js puts in the street, a shop or a home, drawn with the realistic people. Same handle as npc-avatars.js, which it
 // replaces when the game is opened with ?people=1. While somebody's shape is still on its way the old figure stays visible.
 import { citizenAvatar } from '../npc/citizen-avatar.js';
-import { createDriver } from './actor.js';
+import { createDriver, inSkirt, seedOf } from './actor.js';
+import { createHabits } from './habits.js';
 import { lookFrom } from './wardrobe.js';
 import { getStage, season } from './stage.js';
 
@@ -13,12 +14,16 @@ export function createNearAvatars({ scene, THREE, slots }) {
 
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(raw, { id, age: +a.npc.age || undefined, season: season(), job: a.arch?.split('-')[1] }), body = levels.add(look, id); if (!body) return null;
-    const e = { body, raw, size: look.scale || 1, driver: createDriver(stage.bank, look, id), a: null, at: clock, dt: 0 };
-    body.onPose = bones => { e.mood = e.driver.pose({ bones, list: body.info.bones, leg: body.leg, bodyY: body.bodyY, look }, e.dt, true); e.dt = 0; };
+    const e = { body, raw, size: look.scale || 1, driver: createDriver(stage.bank, look, id), a: null, at: clock, dt: 0, hands: null, posed: false };
+    e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) }); const list = () => body.info.bones;
+    body.onPose = bones => {
+      e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked;
+      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt); e.dt = 0; e.posed = true;
+    };
     cast.set(id, e); return e;
   }
-  function leave(id, e) { rest(e); levels.remove(id); cast.delete(id); }
-  function rest(e) { if (e.a) { e.a._av = 0; e.a = null; } e.body.visible = false; }
+  function leave(id, e) { rest(e); e.hands?.dispose(); levels.remove(id); cast.delete(id); }
+  function rest(e) { if (e.a) { e.a._av = e.a._held = 0; e.a = null; } e.body.visible = false; }
 
   // One frame of the listed citizens. finish() has to follow before the scene is drawn.
   function step(dt, all, px, pz, selected, lowNow, speaker) {
@@ -29,12 +34,12 @@ export function createNearAvatars({ scene, THREE, slots }) {
       if (e?.listed) continue;                                                                  // the same citizen twice in the list
       if (e && a.avatar && e.raw !== a.avatar) { if (JSON.stringify(e.raw) !== JSON.stringify(a.avatar)) { leave(id, e); e = null; } else e.raw = a.avatar; }
       e ||= enter(id, a); if (!e) continue;
-      if (e.a !== a) { if (e.a) e.a._av = 0; e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
-      const { body, driver } = e; body.visible = true; driver.think(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a, a === speaker ? a._bt || '' : '', body.leg * e.size);
+      if (e.a !== a) { if (e.a) e.a._av = e.a._held = 0; e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
+      const { body, driver } = e; body.visible = true; driver.think(dt, a.gaitSpeed || 0, undefined, a, a === speaker ? a._bt || '' : '', body.leg * e.size); a._size = e.size; e.habits.step(a, dt, driver.mind.clip);
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw;
       if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
       if (!body.ready) continue;
-      a._av = 1; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
+      a._av = 1; a._held = e.posed ? e.habits.drawn : 0; e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
     }
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }

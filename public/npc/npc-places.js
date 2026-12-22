@@ -1,4 +1,4 @@
-import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
+import { dressScooter, scooterPaint, scooterStub, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
 import { uploadTransforms } from './instance-uploads.js';
 import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
@@ -481,8 +481,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
     // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
     const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
-    const sc = mk(parkedScooter(THREE), 8);
-    scooterPaint(sc.material);
+    const sc = mk(scooterStub(THREE), 8);
+    sc.name = 'npc-parked-scooter'; scooterPaint(sc.material); sc.userData.dress = dressScooter(THREE, scene, sc);
     const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
     // 유모차 (원점 = 바닥 가운데, +z 앞, 손잡이는 뒤 z -.32 높이 .98): 바퀴 넷, 옆 프레임, 바구니 시트, 등받이 위 차양(뒤쪽 반구, 앞이 열림), 아래 장바구니. 천은 인스턴스 색, 프레임과 바퀴는 어둡게
     const Wh = (r, x, z) => [new C(r, r, .04, 10).rotateZ(PI / 2), x, r, z, .16];
@@ -929,6 +929,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             if (lastHolder._gy != null) slots?.get(lastHolder.arch)?.fade.setW(lastHolder._idx,0);
           }
           crowdGrip(a, slots?.get(a.arch), grip, cy, sy);
+          a._umb = a.shade ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length];
+          if (a._held & 1) m4.makeScale(0, 0, 0); // the realistic people hold their own (people/habits.js DRAWN)
           const slot = nu < 96 ? nu++ : 95;
           pr.u.setMatrixAt(slot, m4);
           if (fold!==phases[slot]) {
@@ -942,12 +944,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
         // 앉아 쉴 때는 유모차를 앞 왼쪽에 옆으로 세워 두고, 끌개와 봉지는 왼발 옆 바닥에 둔다
         const gy = a._gy ?? a.y;
-        if (a.strl && a.sit && nt < 16) { m4.makeRotationY(a.yaw + PI / 2).setPosition(a.x + sy * .75 + cy * .45, gy, a.z + cy * .75 - sy * .45); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
-        if (a.trl && a.sit && nl < 16) { m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(-.443)).setPosition(a.x + sy * .25 + cy * .5, gy, a.z + cy * .25 - sy * .5); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
-        if (a.sbg && a.sbg < 4 && a.sit && !a.sbH && ng < 48) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .3 + cy * .34, gy + .45, a.z + cy * .3 - sy * .34); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
-        if (a.strl && !a.sit && nt < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
-        if (a.trl && !a.sit && nl < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .22 - sy * .58, a.y, a.z - sy * .22 - cy * .58); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
-        if (a.sbH && a.sbg >= 4 && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeScale(.62, .5, .34)).setPosition(H.x, H.y + .12, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 4 ? 0x9a7652 : 0xefe9de)); } // 테이크아웃 컵: 봉지 모양을 줄여 손에 쥔 컵으로 (아이스는 커피 비치는 갈색, 따뜻한 컵은 종이 흰색)
+        if (a.strl && !(a._held & 2) && a.sit && nt < 16) { m4.makeRotationY(a.yaw + PI / 2).setPosition(a.x + sy * .75 + cy * .45, gy, a.z + cy * .75 - sy * .45); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
+        if (a.trl && !(a._held & 4) && a.sit && nl < 16) { m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(-.443)).setPosition(a.x + sy * .25 + cy * .5, gy, a.z + cy * .25 - sy * .5); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
+        if (a.sbg && !(a._held & 8) && a.sbg < 4 && a.sit && !a.sbH && ng < 48) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .3 + cy * .34, gy + .45, a.z + cy * .3 - sy * .34); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
+        if (a.strl && !(a._held & 2) && !a.sit && nt < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
+        if (a.trl && !(a._held & 4) && !a.sit && nl < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .22 - sy * .58, a.y, a.z - sy * .22 - cy * .58); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
+        if (a.sbH && a._held & 8) {} else if (a.sbH && a.sbg >= 4 && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeScale(.62, .5, .34)).setPosition(H.x, H.y + .12, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 4 ? 0x9a7652 : 0xefe9de)); } // 테이크아웃 컵: 봉지 모양을 줄여 손에 쥔 컵으로 (아이스는 커피 비치는 갈색, 따뜻한 컵은 종이 흰색)
         else if (a.sbH && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(a.sbS || 0)).setPosition(H.x, H.y, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;
@@ -964,6 +966,6 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         uploadTransforms(m, n);
       }
     },
-    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl, pr.sb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { dry=false; pr?.u.dispose(); pr?.sc.userData.dress.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl, pr.sb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
 }

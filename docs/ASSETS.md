@@ -24,9 +24,9 @@ Glasses, hats, beards, bags, umbrellas and other things people wear or hold are 
 
 안경, 모자, 수염, 가방, 우산처럼 인물이 쓰거나 드는 물건은 모델 파일이나 상표 없이 `public/people/props.js`에서 직접 만듭니다.
 
-Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan and Sven), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`.
+Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan, Sandy, Penelope, Sven, Simon and Jaeger), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`. The hanbok (jeogori, chima, baji, durumagi), the bibs, straps, aprons, badges and all shoes are KO-OP's own cuts and models, with estimated measurements and no real emblem or brand.
 
-새 옷은 FreeSewing(MIT)의 Titan, Sven 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다.
+새 옷은 FreeSewing(MIT)의 Titan, Sandy, Penelope, Sven, Simon, Jaeger 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다. 한복(저고리, 치마, 바지, 두루마기)과 멜빵, 앞치마, 배지, 신발은 직접 재단하고 만든 것으로, 치수는 추정이며 실제 휘장이나 상표를 쓰지 않습니다.
 
 | Garment / 옷 | Author / 제작자 |
 | --- | --- |
@@ -126,7 +126,7 @@ Run `node scripts/textures/build-surface-scans.mjs` to download and verify the t
 
 ### Worn roads and pavements / 낡은 도로와 보도
 
-`road_age.webp` is one linear 1024 px map that ages asphalt, lane paint, kerbs and pavements near the viewer. It also marks the granite of forecourts and squares. Only the desktop High, Ultra and Cinematic lighting pass uses it (112 KB download). Add `?roadage=0` to the address to turn it off. All three photographs are [Poly Haven CC0](https://polyhaven.com/license). Run `node scripts/textures/build-road-age.mjs` to verify the source hashes and rebuild the map, and `node scripts/patches/road-age.mjs --write` to install the shader. Where repairs, cracks, stains and each kind of paving fall is an estimate, not a survey.
+`road_age.webp` is one linear 1024 px map that ages asphalt, lane paint, kerbs and pavements near the viewer. It also marks the granite of forecourts and squares. Every device uses it (112 KB download). The desktop High, Ultra and Cinematic lighting pass reads it a few more times for detail close to the camera. Add `?roadage=0` to the address to turn it off. All three photographs are [Poly Haven CC0](https://polyhaven.com/license). Run `node scripts/textures/build-road-age.mjs` to verify the source hashes and rebuild the map, and `node scripts/patches/road-age.mjs --write` to install the shader. Where repairs, cracks, stains and each kind of paving fall is an estimate, not a survey.
 
 | Source | Contributors | Channel |
 | --- | --- | --- |
@@ -134,7 +134,11 @@ Run `node scripts/textures/build-surface-scans.mjs` to download and verify the t
 | [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | Green, open cracks |
 | [Road Damaged](https://polyhaven.com/a/road_damaged) | Dimitrios Savva | Blue, ravelled and filled spots |
 
-가까운 아스팔트, 차선, 경계석, 보도블록의 낡은 모습에 쓰는 선형 텍스처입니다. 건물 앞 마당과 광장의 화강석 판석에도 함께 씁니다. 데스크톱의 높음 이상 화질에서만 쓰며 크기는 112 KB입니다. 주소에 `?roadage=0`을 붙이면 꺼집니다. 보수 자국, 균열, 얼룩의 자리와 동네별 보도블록 종류는 실측이 아니라 추정입니다.
+The words 버스전용 on Seoul's central bus lanes are drawn in the road shader and placed by `public/structs/bus-words.js`. The city does not publish their layout, so the letter shapes, order and spacing of about 60 m are estimates.
+
+가까운 아스팔트, 차선, 경계석, 보도블록의 낡은 모습에 쓰는 선형 텍스처입니다. 건물 앞 마당과 광장의 화강석 판석에도 함께 씁니다. 모든 기기에서 쓰며 크기는 112 KB입니다. 데스크톱의 높음 이상 화질은 가까운 곳의 잔무늬를 위해 몇 번 더 읽습니다. 주소에 `?roadage=0`을 붙이면 꺼집니다. 보수 자국, 균열, 얼룩의 자리와 동네별 보도블록 종류는 실측이 아니라 추정입니다.
+
+서울 중앙버스차로의 "버스전용" 글자는 도로 셰이더가 그리고 `public/structs/bus-words.js`가 자리를 정합니다. 실제 배치는 공개 자료가 없어 글자 모양, 순서, 약 60 m 간격은 추정입니다.
 
 ### Measured daylight and local glazing / 도시 환경광과 창문 반사
 
@@ -229,9 +233,13 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## Sound effects / 효과음
 
-The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+The files directly in `public/sfx/` come from ElevenLabs and have their own terms, described below. The files in `public/sfx/own/` (jet engine, touchdown, landing gear, trains, train horn, crossing bell, boats, tractor, air brake, wings) are KO-OP's own work: [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs) computes them from formulas without recordings or outside samples. They are CC-BY-SA-4.0. Engine speeds and pitches are estimates for each type of machine. Run `node scripts/sfx-synth.mjs` to rebuild them (needs FFmpeg).
 
-`public/sfx/`의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
+`public/sfx/` 바로 아래 파일은 ElevenLabs로 만든 것이고 아래의 별도 조건을 따릅니다. `public/sfx/own/`의 파일(제트 엔진, 바퀴 닿는 소리, 착륙 장치, 열차, 기적, 건널목 종, 배, 트랙터, 공기 브레이크, 날갯짓)은 녹음이나 외부 표본 없이 [`scripts/sfx-synth.mjs`](../scripts/sfx-synth.mjs)가 수식으로 만든 자체 에셋이며 CC-BY-SA-4.0입니다. 회전수와 음높이는 같은 급 기계의 추정값입니다. `node scripts/sfx-synth.mjs`로 다시 만듭니다(FFmpeg 필요).
+
+The MP3 files directly in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps and swimming strokes were cut from one take each (walking, jogging, snow, wet pavement, grass, indoor tiles, swimming). **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+
+`public/sfx/` 바로 아래의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리와 헤엄 소리는 걷기, 뛰기, 눈, 젖은 길, 풀밭, 실내 타일, 헤엄 녹음을 하나씩 만들어 한 번씩 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
 
 | Files / 파일 | Prompt / 생성 문장 |
 | --- | --- |
@@ -327,7 +335,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 
 | File | Source | License | Changes |
 |---|---|---|---|
-| `public/models/wall-ac-unit-polyhaven.glb` (outdoor AC units on villa walls, `src/wall-units.js`) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
+| `public/models/wall-ac-unit-polyhaven.glb` (earlier outdoor AC unit, kept with its record, no longer loaded by the game) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
 
 ## 3D models made for this project (CC-BY-SA-4.0)
 
@@ -343,6 +351,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Satellite model and rocket map marker in the space scene | `public/space/space.js` (built in code) | | One generic box and solar panel shape for every satellite, not modeled on a specific spacecraft; sizes are enlarged for viewing |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
+| Playgrounds, school yards and clock towers, parking, public toilets, sports courts, fountains, gas stations | `public/models/{apt-playground,school-*,parking-lot,public-toilet,gas-canopy-*,pitch-*,plaza-fountain-*}.glb` with `-hi` and `-far` versions | Original, `scripts/gen-facility-props.mjs` | Generic shapes, sizes and colours are estimates |
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
@@ -499,12 +508,12 @@ The sky and reflections use the same shader. The photograph is a visual referenc
 7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
 정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
 
-The three Samseong views in project figure 4 are in-game renders. The east lobby
+The three Samseong views in project figure 7 are in-game renders. The east lobby
 uses a street-level camera at 37.511523, 127.061191. Parnas and the skyline share
 a viewpoint at 37.508266, 127.063947 with horizontal bearings of 305.62 and
 338.9 degrees. Evening lighting and traffic represent a simulation.
 
-프로젝트 소개 그림 4의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
+프로젝트 소개 그림 7의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
 동경 127.061191도의 보행자 시점입니다. 파르나스와 영동대로 원경은 북위 37.508266도,
 동경 127.063947도에서 각각 방위각 305.62도와 338.9도로 바라봤습니다.
 야간 조명과 교통은 게임 시뮬레이션입니다.
@@ -525,7 +534,8 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 |---|---|
 | gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
 | gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
-| gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| [gen-shop-alley-props.mjs](../scripts/gen-shop-alley-props.mjs) | `wall-ac-unit`, `seoul-convenience-front`, `building-glass-canopy`, `commercial-awning`, `villa-stair-entry`, `hanok-gate`, `apt-gate`, `alley-bags-2`, `-3`, `-2m`, `-3m`, `clothes-bin` and `recycling-bins`, each as `.glb`, `-hi.glb` and `-far.glb`. Generic Korean street fittings drawn from public photos, sizes estimated. 일반, 디테일, 멀리 세 버전이며 치수는 추정입니다. |
+| [gen-parked-scooter.mjs](../scripts/gen-parked-scooter.mjs) | `parked-scooter.glb`, `-hi.glb`, `-far.glb`, taken from the delivery scooter drawing in `scripts/lib/fleet-bake/scooter.js`. 거리를 달리는 배달 스쿠터와 같은 그림입니다. |
 | [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, [`seoul-square.glb`](seoul-square.md) |
 | [station_severance.py](../scripts/blender/station_severance.py) | `yonsei-severance.glb`. [Curtain wall / 유리 정면](https://commons.wikimedia.org/?curid=39965498) and [entrance / 입구](https://commons.wikimedia.org/?curid=39965492), Wei-Te Wong (2015). [Side view / 측면](https://commons.wikimedia.org/?curid=163397577), Sean Young (2024). [Footprint / 외곽선](https://www.openstreetmap.org/way/443520736). The curve, canopy dimensions, rear and window lights are estimates. 모서리 곡률, 차양 치수, 뒷면과 창빛은 추정입니다. |
 | [Seoullo 7017 and the west roof garden / 서울로와 서쪽 옥상정원](seoullo.md) | `seoullo-7017.glb`, `mallidong-plaza.glb`. [Blender source / 제작 파일](../scripts/blender/gen_hero_seoullo7017.py). Two halves of the same elevated walk. 고가 산책로의 동쪽과 서쪽을 나눠 그립니다. |

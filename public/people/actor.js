@@ -5,15 +5,18 @@ import { walkClip, standClip, sitClip, timing } from '../npc/motion-pick.js';
 import { STYLES } from '../npc/walk-style.js';
 import { createPoser, jointsOf } from './poser.js';
 import { createActor } from './gestures.js';
+import { carriesCane } from './habits.js';
 
 const FADE = .28, SETTLE = 14, SEAT_PAD = .09;          // seconds, seconds, metres from the seat to the pelvis joint
+// 'short' above the knee, true below it: knees stay together
+export const inSkirt = look => { const n = (look.wear || []).map(w => w.name).join(' '); return /skirt-(short|school)/.test(n) ? 'short' : /skirt|dress|chima/.test(n); };
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const ease = (a, b, k) => a + (b - a) * Math.min(1, k);
 
 // The clip for a moment. `c` is the street citizen when there is one (npc.js fields), otherwise only the speed counts.
-export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking = 0 }) {
-  const style = STYLES[(c?.ws ?? 0) & 15]?.[0] || 'plain', cane = c?.cane || c?.carry?.cane ? 1 : 0, kid = age < 13;
-  if (c?.sit && c.st?.seatHeight > 0) return sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back });
+export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking = 0, skirt = false }) {
+  const style = STYLES[(c?.ws ?? 0) & 15]?.[0] || 'plain', cane = c?.cane || carriesCane(c) ? 1 : 0, kid = age < 13;
+  if (c?.sit && c.st?.seatHeight > 0) return sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back, skirt });
   const running = c?.gaitMode === 2 || (c?.gaitMode == null && speed > 2.6), moving = c?.gaitMode == null ? speed > .1 : c.gaitMode > 0;
   if (running) return walkClip(style, { seed, running: Math.max(speed, 2.2), kid });
   if (moving) return walkClip(kid && style === 'plain' ? 'kid' : style, { seed, female, cane });
@@ -22,13 +25,13 @@ export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking =
 
 // Which clip a person is in and how far through it. Shared by the bodies drawn here and by the crowd in levels.js.
 export function createMind(bank, look, seed) {
-  const own = timing(seed), female = look.sex === 'f'; let slot = 0, since = own.phase * SETTLE, fresh = true;
+  const own = timing(seed), female = look.sex === 'f', skirt = inSkirt(look); let slot = 0, since = own.phase * SETTLE, fresh = true;
   const mind = {
     clip: null, phase: own.phase, changed: false,
     // leg: metres from the hip to the ground. talking: 0 no, 1 listening, 2 speaking.
     step(dt, speed, c, talking, leg) {
       if ((since += dt) > SETTLE && !mind.clip?.stride) { since = 0; slot++; }
-      const next = bank.clips.get(pickClip(speed, c, { seed, female, age: look.age, slot, talking })) || bank.clips.get('stand');
+      const next = bank.clips.get(pickClip(speed, c, { seed, female, age: look.age, slot, talking, skirt })) || bank.clips.get('stand');
       mind.changed = next !== mind.clip;
       if (mind.changed) {
         // walking clips all start on the same foot, so a change of gait keeps the step; the first step comes from the citizen
@@ -73,7 +76,7 @@ export function skeletonView(THREE, root, bones, list) {
 export function createDriver(bank, look, seed) {
   const mind = createMind(bank, look, seed), acts = createActor(), size = look.scale || 1; let poser = null, talk = 0, seat = 0, last = null, k = 1, lastPhase = 0, gaze = null, sitting = null;
   const driver = {
-    mind, acts,
+    mind, acts, get marks() { return poser?.marks; },
     // speed in m/s. move: 'wave' and the like. c: the citizen, if there is one. line: the words being said right now.
     think(dt, speed, move, c, line, leg) {
       const before = mind.clip, at = mind.phase; mind.step(dt, speed, c, line ? 2 : c?.talkT > 0 || c?.chat ? 1 : 0, leg);

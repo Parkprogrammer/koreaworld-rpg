@@ -219,3 +219,9 @@ def quilted(q, base, colour=(.022, .024, .030), zip_=(.03, .03, .035), puff=.013
 import tops_paint  # noqa: E402  paint for upper body clothes
 globals().update(tops_paint.PAINTS)
 from bottoms_paint import jersey, slacks, cotton, track, skirt  # noqa: E402,F401  paint for lower body clothes
+import more_paint  # noqa: E402  work, school and summer clothes
+globals().update(more_paint.PAINTS)
+import hanbok_paint  # noqa: E402
+globals().update(hanbok_paint.PAINTS)
+import costumes_paint  # noqa: E402  king, space, witch and the other costumes
+globals().update(costumes_paint.PAINTS)

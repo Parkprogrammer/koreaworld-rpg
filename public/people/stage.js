@@ -7,12 +7,15 @@ import { createShelf, createStore } from './pack.js';
 import { createPictures } from './pictures.js';
 import { createLevels } from './levels.js';
 import { createProps } from './props.js';
+import { city } from './materials.js';
+import { createHeld } from './held.js';
 import { lookFrom } from './wardrobe.js';
 import { createDriver, createSolo, skeletonView } from './actor.js';
 import { reason, onGiveUp, giveUp, lacking, starting, createShaderCheck } from './switch.js';
 
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
 const RUSH = 20000; // ms after the first person: until then pictures start in their small version, so the world loads first
+const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
 let shared = null;
 export const getStage = () => (shared ||= start().catch(e => { shared = null; giveUp('start', e); throw e; }));
 
@@ -32,14 +35,18 @@ export function season() { const t = globalThis.__game?.weather?.liveData?.tempC
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, open: pictures.open }) }), props = createProps({ THREE });
   const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
-  scene.add(levels.group);
+  const held = createHeld({ THREE, props, group: levels.group }); scene.add(levels.group);
   const stage = {
-    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); levels.dispose(); pictures.dispose(); },
-    THREE, bank, people, props, levels,
+    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); levels.dispose(); pictures.dispose(); },
+    THREE, bank, people, props, levels, held,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
-    finish() { if (closed) return; const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; levels.update(dt); shaders(); },
+    finish() {
+      if (closed) return;
+      const k = ({ night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0) * (renderer.shadowMap.enabled ? 1 : 1.8); for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
+      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); levels.update(dt); held.end(); shaders();
+    },
 
     // the player and other single bodies in full detail
     solo: (profile, options = {}) => createSolo(stage, lookFrom(profile, options), options.id),
@@ -55,10 +62,10 @@ async function open() {
 
       const obj = new THREE.Group(), root = new THREE.Group(), joints = {}, list = body.info.bones, size = look.scale || 1, driver = createDriver(bank, look, id), at = new THREE.Vector3(), turned = new THREE.Quaternion(), scale = new THREE.Vector3(), level = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const b of list) { const o = joints[b.name] = new THREE.Group(); o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); (b.parent ? joints[b.parent] : root).add(o); }
-      obj.name = 'person'; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, tilt = false, gone = false, mood = null, citizen = null;
+      obj.name = 'person'; obj.add(skeletonView(THREE, root, joints, list), root); obj.scale.setScalar(size); let step = 0, hands = null, tilt = false, gone = false, mood = null, citizen = null;
       body.onPose = bones => {
         // stepped: the clip leads. Otherwise the pose is what somebody has put on the joints.
-        if (step) { mood = driver.pose({ bones, list, leg: body.leg, bodyY: body.bodyY, look }, step.dt, true); for (const n in joints) { joints[n].quaternion.copy(bones[n].quaternion); joints[n].position.copy(bones[n].position); joints[n].matrixAutoUpdate = true; } step = 0; }
+        if (step) { const dt = step.dt; mood = driver.pose({ bones, list, leg: body.leg, bodyY: body.bodyY, look }, step.dt, true); for (const n in joints) { joints[n].quaternion.copy(bones[n].quaternion); joints[n].position.copy(bones[n].position); joints[n].matrixAutoUpdate = true; } step = 0; const needs = driver.acts.needs(); if (needs.length || hands) (hands ||= held.owner({ bones, list, marks: driver.marks })).show(needs, [], body.position, body.yaw, body.size, dt); }
         else for (const n in joints) if (!n.startsWith('Skirt')) { bones[n].quaternion.copy(joints[n].quaternion); bones[n].position.copy(joints[n].position); }
         const b = bones.Body; level.copy(root.quaternion); if (tilt) level.premultiply(turned); b.position.add(root.position); if (tilt || root.quaternion.w < .99999) { b.position.applyQuaternion(level); b.quaternion.premultiply(level); }
       };
@@ -73,7 +80,7 @@ async function open() {
           turned.premultiply(level.setFromAxisAngle(up, -body.yaw)); tilt = Math.abs(turned.w) < .99995;
           if (mood && body.row >= 0) { body.mood(mood); body.face.look(...driver.eyes(citizen)); mood = null; }
         },
-        dispose() { if (gone) return; gone = true; extras.delete(e); levels.remove(body.id); obj.removeFromParent(); },
+        dispose() { if (gone) return; gone = true; extras.delete(e); hands?.dispose(); levels.remove(body.id); obj.removeFromParent(); },
       };
       extras.add(e); e.step(0); return e;
     },

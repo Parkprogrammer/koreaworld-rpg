@@ -31,8 +31,13 @@ void expression(out vec3 p, out vec3 n) {
 }
 `;
 
-// Street lamps near the viewer, where the game draws no light map of the ground (streamer.js lampBody; street-glow.js has the map).
-export const lamps = sh => { globalThis.__game?.streamer?.lampBody?.(sh, true); };
+// Night in a city. Lamps near the viewer count where the game draws no light map of the ground (streamer.js lampBody; street-glow.js
+// has the map). `city` is what windows, signs and lit pavement send back from all sides, by the hour (stage.js; an estimate).
+export const city = { value: [0, 0, 0] };
+export const lamps = sh => {
+  globalThis.__game?.streamer?.lampBody?.(sh, true); sh.uniforms.uCity = city;
+  sh.fragmentShader = 'uniform vec3 uCity;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uCity * (.8 + .3 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));');
+};
 
 export function createMaterials(THREE) {
   const std = (name, o, uniforms, build) => {

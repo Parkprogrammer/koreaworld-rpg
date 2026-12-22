@@ -24,6 +24,12 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 - Everything worn is one mesh, plus one for clear lenses and one for a beard. A thing in the hand is one mesh, two for the clear umbrella and the iced cup. People with the same thing share its geometry.
 - `fit(source, list)` in `props.js` does the fitting on plain arrays without THREE, so the crowd's worker adds `look.props` to every shape of a person: about 4,000 triangles close up, 700 from 8 m and 240 far away, one draw for everybody. `finish` is roughness, metal, grain and depth lift; points with `edge` below 0 are cut away.
 
+## In the street
+
+`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers and trolleys we draw ourselves; anybody too far away for joints of their own keeps today's.
+
+An umbrella that changes hands or covers two people is still today's model, with a new hand on its grip. `tests/people-street.mjs` checks all of it.
+
 ## Movements
 
 | Today | On the new people |
@@ -54,7 +60,8 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 | Mask | `mask` |
 | Ears: studs, hoops, headphones | `ear-studs`, `ear-hoops`, `headphones` |
 | Hats: beanie, cap, bucket, beret, bow, duty, helmet, straw | `beanie`, `cap`, `bucket-hat`, `beret`, `hair-bow`, `duty-cap`, `helmet`, `straw` |
-| Heads with a hat of their own | `crown`, `pointed`, `hood`, `helmet`, `straw` |
+| Heads with a hat of their own | `crown`, `pointed`, `hood`, `helmet`, `straw`, `helmet-space`, `helmet-tactical` |
+| Costumes: king, spacesuit, sci-fi, medieval, witch, police unit, soldier | garments of `costumes.py` (`tunic-king`, `suit-space`, `trousers-space`, `vest-tactical`, `jacket-scifi`, `trousers-scifi`, `tunic-medieval`, `dress-witch`) with `plate-armour`, `space-rig`, `pouches`, `knee-pads` of `costume-props.js` |
 | Beards | skin shadow (`stubble`), `beard-moustache`, `beard-chin`, `beard-full` |
 | Backpack, crossbody bag, scarf | `backpack`, `crossbody`, `scarf` |
 | Role wear: vest, bib, apron, tie, belt, badge, name tag, radio, police letters, guitar strap | `work-vest`, `bib`, `apron`, `tie`, `belt`, `duty-belt`, `badge`, `name-tag`, `radio`, `police-mark`, `guitar-strap` |
@@ -68,7 +75,7 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 
 ## Not the same yet
 
-- King, spacesuit, armour, witch and medieval clothes are the nearest ordinary pieces; `look.costume` names them. There is no sleeveless top.
+- Costumes are sewn for the sex their original parts were made for; someone of the other sex gets the nearest piece. The space helmet and the armour do not bend.
 - A wink and a tongue out are not kept as a lasting face.
 - Clapping, laughing and swimming are computed, not recorded.
 - In a thick coat the lower arm can sink a little into the chest in `think`.
