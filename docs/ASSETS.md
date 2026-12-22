@@ -148,6 +148,8 @@ Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.w
 
 Within 60 m of the viewer, ginkgo, zelkova, plane, cherry and pine street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova. The pine is a generic pine reshaped by eye into the habit of a street red pine, and the dry winter leaves are single leaves from the same photographs, dulled to tan.
 
+Fallen leaves under street trees (`public/props-ext/fallen-leaves.js`) use `public/textures/fallen_leaves.webp`, eight single leaves from the same photographs (ambientCG by Lennart Demes, CC0 1.0, laid out for bikenyc), built by `scripts/textures/build-fallen-leaves.mjs`. The plane leaf is a photographed maple leaf, the closest shape in the source. Leaf counts by date are estimates.
+
 보는 사람에게서 60 m 안의 은행나무, 느티나무, 양버즘나무, 벚나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
 
 ### Exterior finishes / 건물 외벽
