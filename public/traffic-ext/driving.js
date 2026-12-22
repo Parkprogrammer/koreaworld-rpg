@@ -62,7 +62,7 @@ export function createDriving(agents) {
   const drivers = new Map();
   const of = ag => {
     let d = drivers.get(ag);
-    if (!d) drivers.set(ag, d = { ...temper(agents.indexOf(ag), ag.isBus || ag.hw || ag.len >= 6.5), a: 0, v: NaN, held: 0, seen: null, cool: 0, k: 0 });
+    if (!d) drivers.set(ag, d = { ...temper(agents.indexOf(ag), ag.isBus || ag.hw || ag.len >= 6.5), a: 0, v: NaN, held: 0, seen: null, k: 0 });
     return d;
   };
   // Metres off the lane centre. Only where the painted lanes are wide enough on both sides. A single lane keeps to its centre, since
@@ -73,9 +73,8 @@ export function createDriving(agents) {
     const at = laneOffset(e, ag.lane, ag.wid, s), next = ag.lane + (ag.lane ? -1 : 1);
     return Math.abs(laneOffset(e, next, ag.wid, s) - at) < LANE ? 0 : o;
   }
-  // Stopped behind a vehicle. When the one ahead stands for no reason of the road (a passenger at the door, a parcel, a driver looking
-  // down when the queue has moved on), the driver behind sounds the horn after their own patience. Never for a red light or a jam:
-  // then the car ahead is itself held by the light or by another car.
+  // Stopped behind a vehicle. When the one ahead stands for no reason of the road (a passenger at the door, a parcel), the
+  // driver behind sounds the horn after their own patience. Never for a red light or a jam: then the car ahead is itself held.
   function dawdle(ag, dt, jam, honk, px, pz) {
     const d = of(ag), w = ag._wr, m = ag.motion;
     if (w !== d.seen) { d.seen = w; d.held = 0; }
