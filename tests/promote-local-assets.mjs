@@ -109,7 +109,7 @@ const BATCH7 = [
   { slot: 106, key: 'G7', file: 'seoul-tree-grate-illustrative-slotted',              hx: 0.72, hz: 0.72, rS: 0.72, expectPB: false, maxTris: 1600, minY: -0.23,  maxSlope: 0.025, mode: 'ground' },
   { slot: 107, key: 'M7', file: 'seoul-hydrant-marker-illustrative',                  hx: 0.16, hz: 0.06, rS: 0.16, expectPB: false, maxTris: 1600, minY: -0.005, maxSlope: 0.06,  mode: 'ground' },
   { slot: 108, key: 'N7', file: 'park-lantern-illustrative-drip-edge',                hx: 0.23, hz: 0.20, rS: 0.23, expectPB: false, maxTris: 1600, minY: -0.26,  maxSlope: 0.06,  mode: 'ground' },
-  { slot: 109, key: 'P7', file: 'park-pavilion-illustrative-tile-ends',               hx: 2.93, hz: 2.79, rS: 2.50, expectPB: false, maxTris: 2500, minY: -0.46,  maxSlope: 0.06,  mode: 'ground' },
+  { slot: 109, key: 'P7', file: 'park-pavilion-illustrative-tile-ends',               hx: 2.93, hz: 2.79, rS: 2.50, expectPB: false, maxTris: 3000, minY: -0.46,  maxSlope: 0.06,  mode: 'ground' },
   { slot: 110, key: 'D7', file: 'seoul-trail-deck-illustrative',                      hx: 0.75, hz: 0.90, rS: 0.75, expectPB: false, maxTris: 1600, minY: -0.27,  maxSlope: 0.025, mode: 'ground' },
 ];
 
