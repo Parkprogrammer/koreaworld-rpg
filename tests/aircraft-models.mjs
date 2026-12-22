@@ -1,0 +1,103 @@
+// 비행기, 헬리콥터, A321neo급 여객기, 낙하산, 발사체 형상 파일(public/craft/*.bin, 원본 scripts/lib/craft)과 여객기 비행(fleet-aircraft.js).
+// 크기가 제원과 맞는지, 법선과 면 방향이 성한지, 땅을 파고들지 않는지, 여객기가 이륙 속도 전에는 뜨지 않고 그 뒤 떠서 바퀴를 접는지 본다.
+// Run: node tests/aircraft-models.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import { loadCraft, byDistance } from '../public/app-ext/craft-pack.js';
+import { craft } from '../scripts/lib/craft/aircraft-models.mjs';
+import { reduce, stitch } from '../scripts/lib/craft/mesh-reduce.mjs';
+import { stamp } from '../scripts/bake-aircraft-models.mjs';
+
+const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
+globalThis.fetch = async url => new Response(url instanceof URL ? fs.readFileSync(url) : read(url.replace('fleet-core', 'fleet-pack')));
+// 받은 색인 메시를 삼각형마다 꼭짓점 3개로 펴서 본다
+const flat = (m, v) => { const idx = Array.from(!m.near || v === 'fine' ? m.idx : v === 'far' ? m.idx.subarray(m.near * 3) : m.idx.subarray(0, m.near * 3)), open = a => idx.flatMap(i => [...a.subarray(i * 3, i * 3 + 3)]); return { p: open(m.pos), n: open(m.norm), c: open(m.col) }; };
+const load = async (n, v) => { const d = await loadCraft(n), get = async m => flat(v === 'fine' ? await m.fine() : m, v), parts = []; for (const p of d.parts) parts.push({ ...p, mesh: await get(p.mesh) }); return { body: await get(d.body), glass: d.glass && await get(d.glass), parts }; };
+const count = d => [d.body, d.glass, ...d.parts.map(p => p.mesh)].reduce((a, m) => a + (m ? m.p.length / 9 : 0), 0);
+assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../scripts/lib/craft/baked.json', import.meta.url))), stamp(), 'run node scripts/bake-aircraft-models.mjs');
+function check(name, M) {
+  assert.ok(M.p.length > 0 && M.p.length % 9 === 0 && M.n.length === M.p.length && M.c.length === M.p.length, name);
+  assert.ok(M.p.every(Number.isFinite) && M.c.every(v => v >= 0 && v <= 1), name + ' finite');
+  let against = 0;
+  for (let i = 0; i < M.p.length; i += 9) {
+    const q = k => [M.p[i + k], M.p[i + k + 1], M.p[i + k + 2]], [a, b, c] = [q(0), q(3), q(6)], u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+    const g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    let d = 0;
+    for (let k = 0; k < 9; k += 3) { const n = [M.n[i + k], M.n[i + k + 1], M.n[i + k + 2]]; assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-6, name + ' unit normal'); d += n[0] * g[0] + n[1] * g[1] + n[2] * g[2]; }
+    if (d < 0) against++;
+  }
+  assert.equal(against, 0, name + ' winding follows the normals');
+}
+const bounds = list => { const b = new T.Box3(), v = new T.Vector3(); for (const [M, at = [0, 0, 0]] of list) for (let i = 0; i < M.p.length; i += 3) b.expandByPoint(v.set(M.p[i] + at[0], M.p[i + 1] + at[1], M.p[i + 2] + at[2])); return b; };
+const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a.toFixed(2)} vs ${b}`);
+
+const spec = Object.fromEntries(JSON.parse(read('data/world-static.json')).fleetSpecs.map(r => [r[0], r]));
+const SIZE = { plane: [spec.plane_4s, 11, .12], heli: [spec.heli, 10.8, .12], airliner: [spec.airliner, 35.8, .1] };
+for (const [id, [[, , length, , height], width, tol]] of Object.entries(SIZE)) {
+  const d = await load(id);
+  assert.ok(count(d) < { plane: 8000, heli: 11500, airliner: 20000 }[id], `${id} triangles ${count(d)}`);
+  check(id, d.body); check(id + ' glass', d.glass); d.parts.forEach(p => check(id + ' ' + p.name, p.mesh));
+  const b = bounds([[d.body], [d.glass], ...d.parts.map(p => [p.mesh, p.at])]), s = b.getSize(new T.Vector3());
+  near(s.z, length, tol, id + ' length'); near(s.x, width, tol, id + ' width'); near(b.max.y, height, tol, id + ' height'); near(b.min.y, 0, .02, id + ' stands on the ground');
+}
+{ // 경찰 헬기는 도색만 다르고 유리와 로터는 같다
+  const a = await load('heli'), p = await load('heli-police');
+  check('police', p.body); assert.deepEqual(p.glass.p, a.glass.p); assert.deepEqual(p.parts[0].mesh.p, a.parts[0].mesh.p); assert.notDeepEqual(p.body.c.slice(0, 3000), a.body.c.slice(0, 3000));
+}
+{
+  check('parachute', (await load('para')).body);
+  const s1 = (await load('stage1')).body, s2 = (await load('stage2')).body; check('stage1', s1); check('stage2', s2);
+  near(bounds([[s1]]).min.y, 0, .01, 'nozzle exit'); near(bounds([[s1]]).max.y, 26.8, .1, 'separation plane'); near(bounds([[s2]]).max.y, 37.76, .05, 'fairing tip');
+}
+{ // 줄이기는 색마다 넓이를 지키고(칠이 번지거나 구멍이 나지 않음) 면을 절반 아래로 줄인다
+  const area = M => { const m = {}; for (let i = 0; i < M.p.length; i += 9) { const v = k => new T.Vector3().fromArray(M.p, i + k), a = v(0); const c = M.c.slice(i, i + 3).map(q => q.toFixed(4)).join(); m[c] = (m[c] || 0) + v(3).sub(a).cross(v(6).sub(a)).length() / 2; } return m; };
+  const full = craft('plane').body, small = reduce(stitch(full), { eps: .004, line: .002, bend: .12 }), a = area(full), b = area(small);
+  assert.ok(small.p.length < full.p.length * .5);
+  for (const c in a) assert.ok(Math.abs(b[c] - a[c]) < .02 + a[c] * .01, `painted area ${c}: ${a[c]} -> ${b[c]}`);
+}
+
+// 세 버전: 디테일은 일반보다 많고 4만 개 안, 멀리는 일반의 31% 아래. 셋의 크기는 거의 같다
+for (const [id, tol] of [['plane', .13], ['heli', .13], ['heli-police', .13], ['airliner', .3], ['para', .3], ['stage1', .2], ['stage2', .2]]) {
+  const a = await load(id), b = await load(id, 'far'), f = await load(id, 'fine'), box = d => bounds([[d.body], ...d.parts.map(p => [p.mesh, p.at])]), p = box(a);
+  assert.ok(count(b) < count(a) * .31, `${id} far ${count(b)} of ${count(a)}`);
+  assert.ok(count(f) > count(a) * 1.4 && count(f) < 40000, `${id} detailed ${count(f)}, standard ${count(a)}`);
+  for (const [d, name, t] of [[b, 'far', tol], [f, 'detailed', id === 'para' ? 1 : .1]]) {
+    check(`${id} ${name}`, d.body); if (d.glass) check(`${id} ${name} glass`, d.glass); d.parts.forEach(q => q.mesh.p.length ? check(`${id} ${name} ${q.name}`, q.mesh) : assert.ok(name === 'far' && q.name.startsWith('fan')));
+    const q = box(d); for (const k of 'xyz') { near(q.min[k], p.min[k], t, `${id} ${name} min ${k}`); near(q.max[k], p.max[k], t, `${id} ${name} max ${k}`); }
+  }
+}
+{ // 거리와 화질에 따라 구간이 바뀐다. 저화질(그림자 끔)은 디테일 파일을 받지 않고, 당겨 보면(좁은 시야각) 더 자세한 쪽을 쓴다
+  const got = [], real = globalThis.fetch; globalThis.fetch = url => { got.push(String(url)); return real(url); };
+  const { body: d } = await loadCraft('heli'), build = m => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(m.pos, 3)); g.setIndex(new T.BufferAttribute(m.idx, 1)); return g; };
+  const m = byDistance(new T.Mesh(build(d)), d, build), twin = byDistance(new T.Mesh(build(d)), d, build), cam = new T.PerspectiveCamera(60, 1, .1, 1000), low = { shadowMap: { enabled: false } }, high = { shadowMap: { enabled: true } };
+  const draw = (z, r, o = m) => { cam.position.z = z; cam.updateMatrixWorld(); cam.updateProjectionMatrix(); const g = o.geometry; o.onBeforeRender(r, null, cam); return g.drawRange.start; };
+  assert.equal(draw(d.close - 5, low), 0); assert.equal(draw(d.swap - 5, high), 0); assert.equal(draw(d.swap + 5, high), d.near * 3); assert.equal(m.geometry.drawRange.start + m.geometry.drawRange.count, d.idx.length);
+  m.onBeforeShadow(high, m, cam); assert.equal(m.geometry.drawRange.start, d.near * 3); cam.fov = 20; assert.equal(draw(d.swap + 5, high), 0); cam.fov = 60;
+  assert.equal(got.filter(u => u.includes('-fine')).length, 0, 'no detailed download at low quality or from afar');
+  const plain = m.geometry; assert.equal(draw(d.close - 5, high), 0, 'standard while the detailed file loads'); for (let i = 0; i < 50 && !d.full; i++) await new Promise(r => setTimeout(r, 20));
+  draw(d.close - 5, high); assert.notEqual(m.geometry, plain); assert.equal(draw(d.close - 5, high), d.idx.length); assert.ok(m.geometry.index.count - d.idx.length > d.near * 3 * 1.4);
+  assert.equal(draw(d.close + 5, high), 0); assert.equal(m.geometry.drawRange.count, d.near * 3); assert.equal(draw(d.close - 5, low), 0, 'quality turned down'); assert.equal(draw(d.swap + 5, low), d.near * 3);
+  draw(d.close - 5, high, twin); assert.equal(twin.geometry, m.geometry, 'the same model shares one detailed geometry'); assert.equal(got.filter(u => u.includes('-fine')).length, 1); globalThis.fetch = real;
+}
+
+// 게임 관리자로 여객기 몰기
+globalThis.document = { baseURI: 'file:///', getElementById: () => null, createElement: () => ({ getContext: () => new Proxy({ getTransform: () => ({ e: 0 }) }, { get: (o, k) => o[k] || (() => {}) }) }) };
+const { createFleetManager, setFleetSpecs, loadFleetPack } = await import('../src/fleet/index.js');
+setFleetSpecs(Object.values(spec)); await loadFleetPack('models/fleet-pack.fmb');
+const car = { pos: new T.Vector3(), yaw: 0 };
+const fleet = createFleetManager({ scene: new T.Scene(), st: { mode: 'drive', pos: new T.Vector3(), car }, coll: { push: () => null }, heightAt: () => 0, clampWorld: () => {} });
+fleet.selectVehicle('airliner', true);
+assert.ok(fleet.isAircraft && fleet.currentSpec.kind === 'plane');
+const run = (s, ...keys) => { for (let i = 0; i < s * 60; i++) { fleet.update(1 / 60, new Set(keys), new T.Vector3()); assert.ok([car.speed, car.yaw, car.pitch, car.roll, ...car.pos].every(Number.isFinite)); } };
+for (let i = 0; i < 50 && !fleet.root.getObjectByName('gear'); i++) await new Promise(r => setTimeout(r, 50));
+const part = n => fleet.root.getObjectByName(n);
+assert.ok(part('gear') && part('fanL') && part('fanR') && part('glass'));
+run(5, 'KeyW', 'Space'); assert.equal(car.pos.y, 0, 'no lift below flying speed'); assert.ok(part('gear').visible && part('fanL').rotation.z !== 0);
+run(20, 'KeyW', 'Space'); assert.ok(car.pos.y > 100, 'climbs, y ' + car.pos.y); assert.equal(part('gear').visible, false, 'gear up'); assert.ok(car.speed <= 128.01, '250 kt limit');
+{ const y = car.yaw; run(6, 'KeyW', 'KeyD'); assert.ok(car.yaw < y && car.yaw > y - .5, 'right turn at a bank limited rate'); run(6, 'KeyW'); assert.ok(Math.abs(car.roll) < .02, 'levels out'); }
+run(150, 'KeyS', 'KeyC'); assert.equal(car.pos.y, 0, 'lands'); assert.ok(car.speed <= .01 && part('gear').visible, 'stops with the gear down');
+for (const id of ['plane_4s', 'heli']) { fleet.selectVehicle(id, true); car.pos.set(0, 0, 0); run(5, 'KeyW', 'Space'); assert.ok(car.pos.y > 10, id + ' still flies'); }
+const police = fleet.model('heli', 'police'), light = fleet.model('plane_4s'); for (let i = 0; i < 50 && !(police.children.length && light.children.length); i++) await new Promise(r => setTimeout(r, 50));
+assert.ok(police.getObjectByName('mainRotor') && light.getObjectByName('propeller'));
+console.log('aircraft shapes, sizes and airliner flight OK');
