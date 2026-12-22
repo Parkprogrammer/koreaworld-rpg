@@ -1,6 +1,8 @@
 // Which people the game draws. This line is the whole switch: true draws the realistic people (public/people), false the earlier
 // ones (public/avatar, public/npc). ?people=1 and ?people=0 in the address choose for one visit.
 export const ON = false;
+// Phones and tablets follow later: there the new people still need too much memory. true here lets ON count for them too.
+export const PHONES = false;
 
 // The new people are drawn as long as nothing about them fails. When a pack cannot be loaded, the device cannot draw them or an
 // error comes up, everybody goes back to the earlier people at once, for the rest of the visit: never a street with half of both.
@@ -14,7 +16,9 @@ let why = '', strikes = 0, started = false;
 // Two starts in a row that ended without a word mean the page ran out of memory: the earlier people for a day.
 if (!asked && read().n >= 2) why = 'the last two starts were cut off';
 
-export const wanted = () => !why && (asked ? asked === '1' : ON);
+// the same question src/main.js asks before it chooses the touch controls
+const phone = () => { const q = new URLSearchParams(globalThis.location?.search || ''), touch = q.get('touch'); return touch === '1' || touch !== '0' && (q.get('lowspec') === '1' || !!globalThis.matchMedia?.('(pointer: coarse)').matches); };
+export const wanted = () => !why && (asked ? asked === '1' : ON && (PHONES || !phone()));
 export const reason = () => why;
 /** Calls f once, when the new people are given up (at once if they already are). Returns a function that takes it back. */
 export function onGiveUp(f) { if (why) f(why); else after.add(f); return () => after.delete(f); }
@@ -39,6 +43,7 @@ export function trouble(what, error) {
 export function lacking(renderer) {
   if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') return 'workers that draw';
   try { new DecompressionStream('deflate-raw'); } catch { return 'deflate-raw'; }
+  if (renderer?.lacking) return renderer.lacking(); // the WebGPU renderer
   const gl = renderer?.getContext?.(); if (!gl?.getParameter) return '';
   for (const [name, least] of [['MAX_TEXTURE_SIZE', 4096], ['MAX_ARRAY_TEXTURE_LAYERS', 256], ['MAX_VERTEX_TEXTURE_IMAGE_UNITS', 8], ['MAX_TEXTURE_IMAGE_UNITS', 16]]) if (gl.getParameter(gl[name]) < least) return `${name} ${gl.getParameter(gl[name])}`;
   return '';

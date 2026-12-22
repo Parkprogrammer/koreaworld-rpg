@@ -152,9 +152,10 @@ export function drawDish(g, k, x, y, w) {
 
 // ---- X-banner row under the boards: BANNERS cells of 204 x 612 px, a 0.6 x 1.8 m poster each ----
 export const ATLAS_H = 1024 + 612;
-function drawBanners(g) {
+function* bannerSteps(g) {
   const T = (s, px, wt, col, x, y, w = 190) => { g.fillStyle = col; g.font = `${wt} ${px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
   for (let k = 0; k < BANNERS; k++) {
+    yield;
     g.save(); g.translate(k * 204, 1024);
     const bg = ['#f7f3f5', '#0d3b7a', '#141414', '#fff6e8', '#ffffff'][k];
     g.fillStyle = bg; g.fillRect(0, 0, 204, 612);
@@ -189,11 +190,12 @@ function drawBanners(g) {
 }
 
 // ---- board atlas: DESIGNS cells (4 x 2) of 256 x 512 px, a 0.6 x 1.0 m panel each ----
-export function drawBoardAtlas(cv) {
+function* boardSteps(cv) { // a cell at a time: the first Korean letters of a size cost several ms
   cv.width = 1024; cv.height = ATLAS_H; const g = cv.getContext('2d'); if (!g) return false;
-  drawBanners(g);
+  yield* bannerSteps(g);
   const T = (s, px, wt, col, x, y, w = 220, al = 'center') => { g.fillStyle = col; g.font = `${wt} ${px}px sans-serif`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
   for (let k = 0; k < DESIGNS; k++) {
+    yield;
     g.save(); g.translate((k % 4) * 256, Math.floor(k / 4) * 512);
     const bg = ['#1d2b24', '#f4f0e6', '#141414', '#ffffff', '#f2ece4', '#0f4fa8', '#ffffff', '#20262e'][k];
     g.fillStyle = bg; g.fillRect(0, 0, 256, 512);
@@ -361,17 +363,21 @@ diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
 }
 
 export function createStreetClutter({ THREE }, scene) {
-  const G = () => globalThis.__game, shops = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
+  const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, page = null, kinds = null, material = null, atlas = null, shown = 0, moto = null, dress = null, bikes = 0;
   const rows = Array.from({ length: PARTS + 1 }, () => ({ at: [], color: [] }));
-  const ensure = () => {
-    if (page) return;
+  let making = null;
+  const setup = function* () {
     const cv = document.createElement('canvas');
-    if (drawBoardAtlas(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
+    if (yield* boardSteps(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
     material = clutterMaterial(THREE, atlas);
     // One source per part. They only hold the matrices and colours of their part for the page and are never drawn.
     const holder = new THREE.Group();
-    kinds = clutterParts(THREE).map(g => {
+    yield;
+    const parts = clutterParts(THREE);
+    yield;
+    if (dead) { parts.forEach(g => g.dispose()); material.dispose(); atlas?.dispose(); return; }
+    kinds = parts.map(g => {
       const m = new THREE.InstancedMesh(g, material, 1);
       m.setColorAt(0, col.setRGB(0, 0, 0)); m.count = 0; holder.add(m);
       return m;
@@ -437,6 +443,15 @@ export function createStreetClutter({ THREE }, scene) {
     o3.position.set(x, y, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw + (hash(Math.round(x * 10), Math.round(z * 10)) < .5 ? Math.PI / 2 : -Math.PI / 2), 0);
     o3.updateMatrix(); moto.setMatrixAt(bikes, o3.matrix); moto.setColorAt(bikes++, col.setRGB(...MOTO.paint[tint & 3]));
   };
+  // The same shops are laid out again on every step of the street: remember their things for this quarter of an hour.
+  let setsAt = null;
+  const thingsOf = (cat, name, seed, h) => {
+    const q = Math.round(h * 4), k = cat + '|' + name;
+    if (setsAt !== q || sets.size > 4000) { sets.clear(); setsAt = q; }
+    let e = sets.get(seed);
+    if (e?.k !== k) sets.set(seed, e = { k, items: clutterOf(cat, name, seed, h) });
+    return e.items;
+  };
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
@@ -448,7 +463,7 @@ export function createStreetClutter({ THREE }, scene) {
       for (const s of chunkShops(tx, tz) || []) {
         const [x, z, , cat, name] = s;
         if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || cat > 5) continue;
-        const seed = Math.round(x * 10) * 7919 + Math.round(z * 10), items = clutterOf(cat, name, seed, h);
+        const seed = Math.round(x * 10) * 7919 + Math.round(z * 10), items = thingsOf(cat, name, seed, h);
         if (!items.length) continue;
         if (!spots.has(seed)) {
           // slice the pavement searches (about 4 ms per tick) and warm collider cells on demand
@@ -546,7 +561,13 @@ export function createStreetClutter({ THREE }, scene) {
     if (!P || !g.streamer?.shopsAt) return;
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
     if (k === key) return;
-    key = k; ensure();
+    if (!page) { // painted and shaped once, a piece a frame
+      const steps = making ? null : setup(), work = globalThis.__koopWork;
+      if (steps && work) making = work.run(steps).then(run, e => console.warn('street-clutter', e));
+      else if (steps) while (!steps.next().done);
+      if (!page) return;
+    }
+    key = k;
     if (!rebuild(P.x, P.z, h)) { key = ''; setTimeout(run, 60); }
   };
   const tick = setInterval(run, 1000);

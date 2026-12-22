@@ -18,8 +18,9 @@ const look = (T, from, to) => { const c = new T.PerspectiveCamera(40, W / H, .1,
 
 // Shared by the car and the bus: the uniforms and the patches of src/traffic/index.js.
 async function vehiclePaint(T, cabin) {
-  const { veh: V, vehGlass } = await json('/public/data/traffic-meta.json');
-  const u = { uNight: n(0), uVSnow: n(0), uWet: n(0), uBusRows: n([0, 0]), uA: n([1.4, -1.4, 99, 99, 99]), uW: n(new T.Vector3(.33, .34, .8)), uZ: n(1.9), uLens: n([.6, .7, 2, 1, .6, .8, -2, 1].reduce((a, v, i) => (i % 4 ? a.at(-1).push(v) : a.push([v]), a), []).map(v => new T.Vector4(...v))), uCab: n(cabin) };
+  const { veh: V, vehGlass } = await json('/public/data/traffic-meta.json'), { misc: { lampBody } } = await json('/public/data/streamer-shaders.json');
+  const u = { uNight: n(0), uVSnow: n(0), uWet: n(0), uBusRows: n([0, 0]), uA: n([1.4, -1.4, 99, 99, 99]), uW: n(new T.Vector3(.33, .34, .8)), uZ: n(1.9), uLens: n([.6, .7, 2, 1, .6, .8, -2, 1].reduce((a, v, i) => (i % 4 ? a.at(-1).push(v) : a.push([v]), a), []).map(v => new T.Vector4(...v))), uCab: n(cabin), uLamp: n(new Float32Array(64)) };
+  u.uLamp.value.set([2.5, 5, -2, 1]);
   const text = new T.DataTexture(new Uint8Array(64 * 28 * 4).map((_, i) => i * 37 % 256), 64, 28); text.needsUpdate = true; u.uBusText = n(text);
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .43, metalness: .2 });
   m.defines.CAR_CABIN = 1;
@@ -28,6 +29,9 @@ async function vehiclePaint(T, cabin) {
     s.vertexShader = after(after(after(after(s.vertexShader, 'common', V[0]), 'color_vertex', V[1]), 'beginnormal_vertex', V[5]), 'begin_vertex', V[4]);
     s.fragmentShader = after(after(s.fragmentShader, 'common', V[2]), 'emissivemap_fragment', V[3]).replace('#include <lights_fragment_begin>', () => V[6]);
     s.fragmentShader = after(s.fragmentShader, 'lights_fragment_maps', vehGlass);
+    // A street lamp beside the car, as lampBody of the streamer adds it.
+    for (const [k, v] of lampBody[0]) s.vertexShader = after(s.vertexShader, k, v);
+    for (const [k, v] of lampBody[1]) s.fragmentShader = after(s.fragmentShader, k, v);
   };
   return { m, u };
 }
@@ -120,6 +124,19 @@ function snowTree(T) {
   return { scene, views: [['bare', eye, set(0)], ['dusting', eye, set(.15)], ['deep', eye, set(1)], ['mountain', eye, set(0, -80, .9)]] };
 }
 
+// Snow along the upper edge of every leaf of a forest shrub: upright cards whose normal faces sideways (snow-cover.js LEAF).
+function snowShrub(T) {
+  const n1 = 64, tex = new T.DataTexture(new Uint8Array(n1 * n1 * 4).map((_, i) => { const p = i >> 2, x = p % 16 - 8, y = (p / n1 | 0) % 16 - 8; return i % 4 === 3 ? (x * x + y * y * 2 < 40 ? 255 : 0) : [110, 70, 40][i % 4] + y * 4; }), n1, n1);
+  tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
+  const u = { uSnCov: n(0), uSnWet: n(0), uSnFoot: n(0), uSnEye: n(new T.Vector3(1, 1, 3)) };
+  const m = converted(T, coverMaterial(new T.MeshStandardMaterial({ map: tex, alphaTest: .4, roughness: .9, side: T.DoubleSide }), u, '', true));
+  const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0), m, 3), scene = new T.Scene(), eye = look(T, [.3, .8, 2.6], [0, .5, 0]);
+  for (let i = 0; i < 3; i++) mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(i * 1.05 + .2));
+  light(T, scene); scene.add(mesh);
+  const set = (cover, wet) => () => { u.uSnCov.value = cover; u.uSnWet.value = wet; };
+  return { scene, views: [['bare', eye, set(0, 0)], ['thin', eye, set(.3, .2)], ['deep', eye, set(1, 0)]] };
+}
+
 // Worn street furniture: painted steel, zinc, concrete and plastic side by side, and the plain material of the small boxes.
 async function props(T) {
   const wear = n(await new T.TextureLoader().loadAsync('/public/textures/prop_wear.webp')), on = n(1);
@@ -131,8 +148,7 @@ async function props(T) {
     return converted(T, coverMaterial(m, weather));
   };
   const scene = new T.Scene(); light(T, scene);
-  // Only the painted parts reflect the sky: a Lambert material takes light from scene.environment in WebGL but not in WebGPU.
-  const envMap = scene.environment; scene.environment = null;
+  const envMap = scene.environment;
   const painted = worn(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4, envMap, envMapIntensity: .6 }));
   [[.02, .16, .08], [.42, .44, .46], [.5, .46, .4], [.7, .1, .05]].forEach((c, i) => {
     const g = new T.CylinderGeometry(.3, .35, 1.6, 12).translate(0, .8, 0), count = g.attributes.position.count;
@@ -170,4 +186,4 @@ async function clutter(T) {
   page.sync(); page.show(true);
   return { scene, views: [['near', look(T, [1.5, 2.2, 5], [0, .6, -1])], ['all', look(T, [6, 5, 12], [0, .5, 1])]] };
 }
-export default { car, bus, rider, tree, snowTree, props, clutter };
+export default { car, bus, rider, tree, snowTree, snowShrub, props, clutter };

@@ -13,7 +13,8 @@
 - 화질 단계: `?tier=top|high|medium|phone`으로 고정합니다. 단계는 `src/webgpu/light/tiers.js`에 있습니다.
 - 시간 재기: `?time=1`로 열고 콘솔에서 `await __koopTimes()`를 실행하면 프레임 간격, 스크립트 시간, 패스별 GPU 시간이 나옵니다.
 - 보호장치: WebGPU가 없거나 준비에 실패하면 처음부터 원래 게임을 열고, 도중에 멈추면 원래 게임의 같은 자리에서 이어 갑니다. 실패는 하루 동안 기억합니다 (`src/webgpu/guard.js`, `public/lib/come-back.js`).
-- 비침과 접지 그림자 (실제 GPU로 재기 전까지 꺼 둠, `?mirror=1`로 켬): `light/reflections.js`가 모든 화질 단계에서 젖은 길, 유리, 광택면에 화면 속 풍경을 비춥니다. 화면 밖은 비치지 않습니다. `light/contact.js`는 신발, 바퀴, 기둥 밑의 한 뼘 그늘을 만듭니다. 한 탭에서 비교하려면 `__koopRenderer.picture.chain(__game.scene).reflections.strength.value`를 0과 1로 바꿉니다.
+- 비, 눈, 낙엽: WebGPU에서는 `src/webgpu/effects/weather.js`가 방울, 송이, 잎을 GPU 계산으로 움직입니다. 지붕, 처마, 차, 길에 닿으면 멈추고 처마 밑은 마릅니다. 세기, 바람, 색은 계속 `public/app-ext/precip.js`가 정합니다. 오류가 나거나 WebGL 2이면 원래 비와 눈을 그립니다. 화질별 수는 그 파일의 `MOST`이며 눈으로 맞춘 추정값입니다. 시험: `node tests/webgpu-weather.mjs`.
+- 비침 (비용 때문에 꺼 둠, `?mirror=1`로 켬)과 접지 그림자 (항상 켬): `light/reflections.js`가 모든 화질 단계에서 젖은 길, 유리, 광택면에 화면 속 풍경을 비춥니다. 화면 밖은 비치지 않습니다. `light/contact.js`는 신발, 바퀴, 기둥 밑의 한 뼘 그늘을 만듭니다. 한 탭에서 비교하려면 `__koopRenderer.picture.chain(__game.scene).reflections.strength.value`를 0과 1로 바꿉니다.
 - 속도 표시: 시험판 화면 아래의 숫자를 누르면 자세한 값과 비교 단추가 나옵니다. 비교는 강남대로 같은 구간에서 새 그래픽과 지금 게임을 차례로 재고 한 표로 보여 줍니다. `결과 보내기`는 결론, 두 쪽의 숫자, 화면 조건과 기기 이름을 글로 만들어 공유하거나 복사합니다. 위치와 계정은 넣지 않습니다. 기본 게임에서는 `?meter=1`로 켭니다 (`public/app-ext/speed-card.js`).
 - 비교: `npm run test:webgpu [장면]`이 원래 셰이더와 새 재질을 같은 값으로 그려 픽셀을 대조합니다. 재질을 옮길 때마다 `tests/webgpu/scenes/`에 장면을 추가합니다.
 - 남은 일: 콘솔의 `__koopUnported`가 아직 옮기지 않은 재질을 보여 줍니다. 통째로 만든 셰이더는 옮길 때까지 숨기고, 덧댄 셰이더는 기본 재질로 그립니다.
@@ -30,12 +31,18 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Public trial: every deployment also publishes `/webgpu.html` beside the game. It uses the same saves as the normal game. If its build fails, the game still deploys.
 - Quality tiers: pin one with `?tier=top|high|medium|phone`. They are defined in `src/webgpu/light/tiers.js`.
 - Timing: open with `?time=1` and run `await __koopTimes()` in the console. It returns the gap between frames, script time and GPU time by pass.
-- Mirrors and contact (off until measured on a real GPU, open with `?mirror=1`): `light/reflections.js` follows a ray through the picture for wet roads, glass and polish, at every tier, and only shows what is on screen. `light/contact.js` shades the last hand's breadth under shoes, tyres and posts. To compare speed or looks in one tab, set `__koopRenderer.picture.chain(__game.scene).reflections.strength.value` to 0 and back to 1.
+- Rain, snow and leaves: on WebGPU, `src/webgpu/effects/weather.js` moves drops, flakes and leaves in a compute step. They stop on roofs, awnings, cars and the road, so it stays dry under cover. Strength, wind and colour still come from `public/app-ext/precip.js`. After an error, and on WebGL 2, the game draws its own rain and snow. Counts for each tier are in `MOST` there, tuned by eye (estimated). Test: `node tests/webgpu-weather.mjs`. Shadows are drawn from the far sides of things. A depth picture that needs the near sides, such as the tops of roofs for rain, mirrors its camera instead, see `effects/weather.js`. A thing that the GPU moves has no last position: set `airborneNode` on its material, or write `vec4(4, 4, 0, 1)` to `motion`, and it leaves no trail.
+- Mirrors (off for their cost, open with `?mirror=1`) and contact shadows (always on): `light/reflections.js` follows a ray through the picture for wet roads, glass and polish, at every tier, and only shows what is on screen. `light/contact.js` shades the last hand's breadth under shoes, tyres and posts. To compare speed or looks in one tab, set `__koopRenderer.picture.chain(__game.scene).reflections.strength.value` to 0 and back to 1.
 - Speed on screen: tap the number at the bottom of the trial page for details and a compare button. It measures the new and the current picture one after the other on the same stretch of Gangnam-daero and shows one table. `Send the result` shares or copies it as text: the verdict, both sets of numbers, the picture size and the device. It holds no place and no account. `?meter=1` turns it on in the default game (`public/app-ext/speed-card.js`).
 - Compare: `npm run test:webgpu [scene]` draws the shipped shader and the new material with the same values and compares pixels. Add a scene in `tests/webgpu/scenes/` with every port.
 - What is left: `__koopUnported` in the console lists materials without a port. A whole custom shader stays hidden until ported. A patched built-in material is drawn as the plain built-in.
 - Layout: `src/webgpu/three.js` stands in for `three`, and `scripts/vite-webgpu.mjs` changes a few lines of game code at build time only. Materials live by area in `src/webgpu/ports/`. Patches are translated from the game's own GLSL text at run time, so an edit to the original also reaches the new renderer. Light is in `light/`, and `cull/` skips what is hidden.
 - Night streets: every street lamp, sign, shop window, media pole, headlight and tail light lights the road, walls, cars and people itself. The 384 m around the viewer are split into 8 m cells, and each cell lists the lamps that reach it, so a pixel works through a few near ones only (`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). Beyond 165 m, by day and on WebGL 2 the ground light map does the work as before. `lamps` in `tiers.js` limits the lamps per cell. They are only on with `?lamps=1` until their cost on a real graphics card is measured. Set `__koopRenderer.picture.lamps.off = true` in the console to compare with the map alone. Street lamps follow the formula of the map. The strengths of signs and headlights are estimates. Single lamps cast no shadow yet, so their light passes through walls.
+
+### The realistic people
+
+- Shadows are drawn before the world. A patch that moves its points itself is only known after it has been read, so `renderer.js` reads it when the shadow pass meets the material first. Without that, people cast no shadow.
+- The realistic people change single layers of picture stacks. `renderer.writeLayer` does it on both backends (`people/pictures.js`), and `renderer.packing` names the packed formats of the device. `node tests/webgpu-people.mjs` draws them from their real files.
 
 ### Porting traps
 
@@ -74,10 +81,21 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 33. Extra outputs of the world pass do not blend unless told to. `pipeline.js` gives `surface` the blending of the material, and clear layers write zero there. Without it lamp pools and rain wipe the mirror of the road behind them.
 34. Sun boxes are drawn before the view. `scene.onBeforeRender` does not run for them, only `scene.onSunView` (cars) and `scene.onShadowView` (building store). Code there that picks what to draw has to use `camera.viewer`, the view a box serves (`oncePerView` in `src/traffic/shadow-hulls.js`). Otherwise cars are picked for the sun and lose their shadow.
 35. `ports/mirror.js` rewords five lines of the wet road, by exact text. `tests/street-surfaces.mjs` fails when one of them changes in the game.
-36. Three keys its GPU textures by texture object. Clones of one picture were uploaded once each. `pictures.js` shares them by source, like `WebGLRenderer`.
-37. A `RenderTarget` with `count: 0` has no colour, and Three then takes its size from the depth texture. Change `depthTexture.image` before `setSize`, or the old size stays.
-38. The name of a shader holds `renderer.contextNode`. Anything compiled ahead needs the context of the world pass, or it is built twice. `renderer.js` keeps it in `_beginPreCompile`. A new chain in `pipeline.js` is a new context too, so `retune` keeps the chain between tiers of the same shape.
-39. `createPacer` in `light/tiers.js` aims a phone at 60 frames a second and settles on 30 when 60 is out of reach at the lowest resolution or the scripts take the time. A frame rate from a phone means little without the resolution beside it, which the result text of the speed card has.
+36. Reading a picture back is only possible later. `readTarget` (`public/ui/read-target.js`) then returns a promise, so put what uses the pixels into `whenRead(shots, done)`. It runs at once with WebGL.
+37. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
+38. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
+39. The Han River and the lakes work in screen colours. `ports/water-han.js` (`FILM`) takes them back through the film curve of `light/grade.js`, fitted to within .01, and mirrors the last picture from `scene.userData.mirror`. Two empty texture slots must not share one stand-in: Three merges them into one uniform and keeps it so after the real pictures arrive.
+40. `uTrace` of the street shaders is more than a switch for the old ray pass. At 1 it adds road grain (WebGL High), at 2 also rooms behind glass, seams, rain streaks and worn edges (only the cinematic setting of WebGL). `pipeline.js` sets it from `detail` of the tier, and `high` has 2, more than WebGL High. Note the value beside every speed.
+41. Light stays linear here until the end, as in the cinematic setting of WebGL. High mixes fog and air into screen colours instead, so its overcast nights are lighter. `light/exposure.js` and `light/sun-haze.js` bring the meter and the glow around a low sun of the cinematic setting to every tier. With them the rainy night sky at Gangnam equals High. When comparing without a GPU, look at `scene.userData.mirror.linear` of the WebGL page: false means High's screen colours.
+42. Three keys its GPU textures by texture object. Clones of one picture were uploaded once each. `pictures.js` shares them by source, like `WebGLRenderer`.
+43. A `RenderTarget` with `count: 0` has no colour, and Three then takes its size from the depth texture. Change `depthTexture.image` before `setSize`, or the old size stays.
+44. The name of a shader holds `renderer.contextNode`. Anything compiled ahead needs the context of the world pass, or it is built twice. `renderer.js` keeps it in `_beginPreCompile`. A new chain in `pipeline.js` is a new context too, so `retune` keeps the chain between tiers of the same shape.
+45. `createPacer` in `light/tiers.js` aims a phone at 60 frames a second and settles on 30 when 60 is out of reach at the lowest resolution or the scripts take the time. A frame rate from a phone means little without the resolution beside it, which the result text of the speed card has.
+46. A place that draws one scene over another (home, train) passes all of them to `renderer.layers(scenes, camera, draw)`. Without it only the first scene goes through the picture and the rest is lost. `tests/webgpu-pipeline.mjs` draws a room in front of a street.
+47. Three keeps the renderer settings of all shadows in one shared object. A shadow that starts while another is being drawn must save and restore them itself, as `sun-cascades.js` does. Otherwise the picture freezes.
+48. `toneMapped: false`, and a whole shader without `<tonemapping_fragment>`, mean screen colours in WebGL. Here the camera curve runs over everything at the end, so `light/display.js` writes the light that the curve turns back into that colour. A new hand-written port of such a shader has to end in `screenShader`. Without it soft shadows under feet vanished. The river and the lakes do this in their own text.
+49. `scene.environment` lights matte materials (Lambert, Phong) in WebGL. Three's node versions leave it out, and everything matte turns yellow. `light/sky-light.js` puts it back in `library.fromMaterial`. A test scene gets it through `converted` in `facade-kit.js`.
+50. A small extra renderer (exhibits) is not ready when it is first drawn, and asks for smooth edges itself. `renderer.js` keeps the last request and draws it once the device is there.
 
 ### Devices that cannot run it
 
@@ -88,16 +106,20 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 The switch happens once for every device that has WebGPU, when every line below is done. Other devices keep the current renderer through `guard.js`. Put the date, the device and the number on a line when it is measured.
 아래가 모두 끝나면 WebGPU가 되는 모든 기기를 한 번에 바꿉니다. 안 되는 기기는 지금 렌더러를 그대로 씁니다. 잰 줄에는 날짜, 기기, 숫자를 적습니다.
 
+The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal address then holds the start scripts of both builds and picks one before any module is asked for, so links, saves and the install stay as they are. `false` and a deploy is the way back. `?gl=1` opens the current renderer in one tab, and a device that failed goes straight to it for a day. Try it locally with `WEBGPU_DEFAULT=1 node scripts/webgpu-page.mjs` after both builds.
+바꾸는 일은 `scripts/webgpu-page.mjs`의 `DEFAULT = true` 한 줄입니다. 주소는 그대로이고 페이지가 두 빌드 가운데 하나를 고릅니다. `false`로 되돌려 배포하면 원래대로 돌아가고, `?gl=1`은 그 탭만 지금 렌더러로 엽니다.
+
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
-| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero: 10.6 ms against 31.0 ms, one run each. Repeat needed / 다시 재야 함 |
-| Standing, PC / 정지, PC | same / 같음 | Same day: gaps 11 to 16 ms against 19 to 22. Render script 7 to 9 ms against 4.1, still to improve / 줄여야 함 |
+| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | again / 다시. Measured at `detail` 0 against 1 in WebGL High, now 2 / 가까운 세부 무늬 단계가 달랐고 지금은 더 높아 다시 재야 함. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
+| Standing, PC / 정지, PC | same / 같음 | again / 다시. Same runs: 11.6 and 12.0 ms against 14.9 and 16.0. The processor sets the pace now (11 ms of script), render bundles are next / 다음은 렌더 번들 |
 | Longest pause / 가장 긴 멈춤 | under 100 ms while moving / 이동 중 100 ms 미만 | 744 ms before the sky and shader pace fixes, not measured since / 고친 뒤 아직 재지 않음 |
 | Memory / 메모리 | page and GPU not above WebGL / WebGL보다 많지 않음 | 2026-12-23, counted at Gangnam on a phone setting without a real GPU: about 430 MB against 540 MB. Not measured on a device / 휴대폰 설정으로 강남에서 센 값, 실기기 측정 전 |
 | iPhone / 아이폰 | steady 30 fps or better, no reload for 10 minutes / 고른 30 fps 이상, 10분 동안 다시 열리지 않음 | not measured / 재기 전 |
 | Android / 안드로이드 | same / 같음 | not measured / 재기 전 |
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
-| Places not looked at yet / 아직 안 본 곳 | platform, train, shop and home interiors, flight, swimming, rocket / 승강장, 열차, 가게와 집 안, 비행, 수영, 로켓 | open / 남음 |
-| Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, blank portrait in the profile, dark line in the sky while flying / 한강 거울 반사 꺼짐, 프로필 얼굴 빈칸, 비행 중 하늘의 검은 선 |
+| Shop, home, metro hall, platform and train, flight by day and night, swimming, space / 가게, 집, 지하철 대합실과 승강장과 열차, 낮과 밤의 비행, 수영, 우주 | same picture as WebGL High, no freeze / WebGL High와 같은 화면, 멈춤 없음 | done / 끝남 |
+| Palaces, plazas, rain and snow, driving and taking over a bus, phone camera, exhibits, together mode, Pyongyang, Gyeongju and Busan / 궁궐, 광장, 비와 눈, 운전과 버스 뺏기, 휴대폰 카메라, 입체 전시, 함께하기, 평양과 경주와 부산 | same picture as WebGL High / WebGL 높음과 같은 그림 | done / 끝남: 2026-12-23, side by side on a software GPU, not on a real one / 실제 GPU 확인 전 |
+| Known gaps / 알려진 빈틈 | none / 없음 | dark line in the sky while flying / 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
-| Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |
+| Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |

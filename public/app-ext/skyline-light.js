@@ -127,7 +127,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   // A still view keeps its strip: the same origin, sun and time of day give the
   // same faces. Refresh slowly then, for lit windows and the moving sun.
   const stillAt=new T.Vector3(1e9,0,0);
-  let stillSun='', still=0;
+  let stillSun='', still=0, missing=0, retries=0;
   const blend = new T.ShaderMaterial({
     uniforms: { strip: { value: null }, weight: { value: 1 } },
     vertexShader: `
@@ -171,18 +171,39 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     fadeLast=now;
     if (weight>=1) fading=false;
   }
-  const load = key => loadPbr('textures/'+key+'.webp',false,1);
+  const load = (key,apart) => loadPbr('textures/'+key+'.webp',false,1,apart);
   load('urban_light').then(map => {
     if (!map) return;
     if (stopped) return map.dispose();
     dome = measuredDay(T,map);
     env.setDaylight(dome);
   });
-  Promise.all([load('cladding_tint'),load('cladding_relief')]).then(([tint,relief]) => {
+  const sheets = () => Promise.all([load('cladding_tint',true),load('cladding_relief',true)]).then(async ([tint,relief]) => {
+    // 36 MB each: send one a frame, when it has room, then let go of the unpacked picture.
+    if (tint && relief) for (const sheet of [tint,relief]) {
+      await globalThis.__koopWork?.turn();
+      if (stopped) break;
+      if (renderer.isWebGLRenderer && sheet.image.close) sheet.onUpdate = () => {
+        const {width,height}=sheet.image;
+        sheet.image.close(); sheet.image={width,height}; sheet.onUpdate=null;
+      };
+      renderer.initTexture?.(sheet);
+    }
     if (stopped || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
     u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
     u.uCladding.value=1;
   });
+  function noSheets() {
+    u.tScanTint?.dispose(); u.tScanRelief?.dispose();
+    delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
+    u.uCladding.value=0;
+  }
+  const canvas=renderer.isWebGLRenderer && renderer.domElement;
+  if (canvas) {
+    canvas.addEventListener('webglcontextlost',noSheets);
+    canvas.addEventListener('webglcontextrestored',sheets);
+  }
+  sheets();
   function update(now=performance.now()) {
     if (stopped) return;
     const nextSize = env.quality === 'cinematic' ? 512 : 256;
@@ -250,7 +271,9 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
       // Per-camera detail choices (prop-levels.js) keep the main view's.
       globalThis.__koopCapture=true;
-      renderer.render(scene,view);
+      // Leave out what still waits for its shader (src/zero-hitch.js) instead of stopping the game for it.
+      const draw=() => renderer.render(scene,view), z=globalThis.__game?.zeroHitch;
+      missing=z?.partial ? z.partial(draw) : (draw(),0);
     } finally {
       globalThis.__koopCapture=false;
       for (const o of hidden.splice(0)) o.visible=true;
@@ -259,6 +282,9 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       renderer.setRenderTarget(previous);
       shadow.autoUpdate=auto; shadow.needsUpdate=pending;
     }
+    // Nothing is on screen yet: take the face again rather than show a strip with holes.
+    if (missing && u.uBlockMix.value<1 && retries++<60) return sparse;
+    retries=0;
     if (++face===4) {
       face=0;
       // Two complete strips from the same place in the same light: slow down.
@@ -291,9 +317,11 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       u.uBlock.value=null; u.uBlockMix.value=0;
       show.dispose(); done.dispose(); write.dispose();
       blend.dispose(); quad.geometry.dispose();
-      u.tScanTint?.dispose(); u.tScanRelief?.dispose();
-      delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
-      u.uCladding.value=0;
+      if (canvas) {
+        canvas.removeEventListener('webglcontextlost',noSheets);
+        canvas.removeEventListener('webglcontextrestored',sheets);
+      }
+      noSheets();
     },
   };
 }

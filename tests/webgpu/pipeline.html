@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8>
-<script type=importmap>{"imports":{"three":"/three/three.webgpu.js","three/addons/":"/node_modules/three/examples/jsm/","three/src/":"/node_modules/three/src/","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>
+<script type=importmap>{"imports":{"three":"/three/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","three/src/":"/node_modules/three/src/","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>
 <script type=module>
 import { installVaryings } from '/src/webgpu/varyings.js';
   import { forgetBuilders } from '/src/webgpu/memory.js';
@@ -8,11 +8,15 @@ import { Discard, Fn, If, color, modelViewProjection, output, positionLocal, vec
 import { createPicture } from '/src/webgpu/pipeline.js';
 import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { useCityLights } from '/src/webgpu/light/city-lights.js';
+import { displayColour } from '/src/webgpu/light/display.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
+import { createPrecip } from '/public/app-ext/precip.js';
+if (!document.querySelector('base')) document.head.append(Object.assign(document.createElement('base'), { href: '/public/' }));
 import { paceBuilds } from '/src/webgpu/build-pace.js';
 import { keepEnvironment } from '/src/webgpu/environment.js';
+import life from '/tests/webgpu/scenes/life.js';
 import { cellPicture, paintCells } from '/src/webgpu/cells.js';
-const W = 480, H = 270;
+const W = +new URLSearchParams(location.search).get('w') || 480, H = W * 9 / 16;
 const box = (x, y, z, w, h, d, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 const half = v => { const e = v >> 10 & 31, f = v & 1023; return (v & 32768 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : 2 ** -14 * f / 1024); };
 // A street in small: paving, a wall, a wet strip, a lamp and things that move. Checked by tests/webgpu-pipeline.mjs.
@@ -92,10 +96,34 @@ window.start = async mode => {
       const d = await r.readRenderTargetPixelsAsync(target, 0, 0, 64, 64), px = (x, y) => [...d.slice(((mode === 'webgpu' ? y : 63 - y) * 64 + x) * 4).slice(0, 3)];
       return Array.from({ length: 8 }, (_, i) => [px((i & 1) * 32 + 16, (i >> 1) * 16 + 3)[0], px((i & 1) * 32 + 16, (i >> 1) * 16 + 12)[2]]);
     },
+    // The fullest shaders of the game: a car and a bus that also say where they were in the last frame.
+    async vehicles() {
+      const got = [];
+      for (const k of ['car', 'bus']) { const { scene: from } = await life[k](T); const v = from.children.find(o => o.isInstancedMesh); v.name = 'traffic-' + k; v.position.set(got.length * 4 - 2, 0, -14); v.updateMatrixWorld(true); got.push(v); }
+      scene.add(...got); api.draw(3); scene.remove(...got);
+      return Math.max(...got.map(v => __koopPlaces.get(v.name) || 0)); // both have one shader
+    },
     errors, scene, camera, mover, veil, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
     use(quality) { globalThis.__game = { env: { quality } }; picture = createPicture(r); picture.setSun(sun); api.picture = picture; return picture.tier; },
     draw(n = 1, each) { for (let i = 0; i < n; i++) { each?.(i); if (!picture.takes(scene, camera)) throw Error('not taken'); picture.render(scene, camera); } },
     async read() { const d = await r.readRenderTargetPixelsAsync(out, 0, 0, W, H); const rows = []; for (let y = 0; y < H; y++) rows.push(d.slice((mode === 'webgpu' ? y : H - 1 - y) * W * 4, ((mode === 'webgpu' ? y : H - 1 - y) + 1) * W * 4)); return rows; },
+    // A room with a lamp of its own in front of the city, drawn over it as the game does at home and in a train.
+    inside(n = 1) {
+      if (!api.room) {
+        const lamp = new T.SpotLight(0xffffff, 60, 20, .8); lamp.castShadow = true; lamp.shadow.mapSize.set(64, 64); lamp.position.set(-1, 4, -1); lamp.target.position.set(-1, 0, -4);
+        api.stool = box(-1, .2, -4, .8, .8, .8, new T.MeshStandardMaterial({ color: 0x2040d0, roughness: .8 }));
+        api.room = new T.Scene(); 
+        // A sign that asks for its colour on the screen, whatever the camera curve does.
+        const sign = box(0, 3.2, -4, 1.6, .9, .1, new T.MeshBasicNodeMaterial({ color: 0x3c6ea0, toneMapped: false })); sign.material.outputNode = displayColour(null, sign.material);
+        api.room.add(lamp, lamp.target, api.stool, sign);
+        // At home the lamps and the sun belong to one scene, so one shadow is drawn in the middle of the other.
+        api.porch = lamp.clone(); api.porch.position.x = 4; scene.add(api.porch);
+      }
+      for (let i = 0; i < n; i++) picture.render(scene, camera, () => {
+        const was = r.autoClear;
+        r.render(scene, camera); r.autoClear = false; r.clearDepth(); r.render(api.room, camera); r.autoClear = was;
+      }, [api.room]);
+    },
     // Share of the picture that contact shadows darken by a fifth or more, in percent.
     async touch() {
       const { target } = picture.chain(scene).occlusion, d = await r.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height);
@@ -110,6 +138,23 @@ window.start = async mode => {
       return far;
     },
     async shot() { let s = ''; for (const row of await api.read()) for (const v of row) s += String.fromCharCode(v); return btoa(s); },
+  };
+  // The game's own rain and snow, and a canopy to stand under. Checked by the weather part of the test.
+  api.weather = kind => {
+    const root = new T.Group(), canopy = box(3, 3, -5, 4, .2, 4, grey); scene.add(root, canopy); scene.fog = new T.Fog(0xb8bcc2, 260, 5800);
+    Object.assign(globalThis.__game, { camera, scene, surfaceAt: () => 0 });
+    // Six trees in late November, when the leaves come down.
+    if (kind === 'leaves') Object.assign(globalThis.__game, { news: { now: () => Date.UTC(2026, 10, 20) }, weather: { groundWet: 0, lying: 0, getWindVector: (x, y, z, out) => out.set(2, 0, .6) }, streamer: { boulevardTrees: [0, 1, 2, 3, 4, 5].map(i => ({ x: -5 + i * 2, y: 0, z: -2 - i % 2 * 3, k: [0, 1, 3][i % 3], yaw: 0 })) } });
+    const precip = createPrecip({ THREE: T, scene, root }), on = { k: 1, amt: 1 }, none = { k: 0, amt: 0 }, wind = new T.Vector3(1, 0, .5);
+    const now = performance.now.bind(performance); let t = now(); performance.now = () => t;
+    return {
+      canopy, precip, step(n, falling = kind, ms = 33) { for (let i = 0; i < n; i++) { t += ms; precip.update(ms / 1000, camera.position, falling === 'rain' ? on : none, falling === 'snow' ? on : none, wind); api.draw(1); } },
+      async places() { const f = picture.weather.flocks.get(kind), e = camera.position; return { count: f.count, eye: e.toArray(), a: [...new Float32Array(await r.getArrayBufferAsync(f.place.value))] }; },
+      // Shaders are made beside the drawing, and the leaf shapes are fetched.
+      async ready(ms) { for (let i = 0; i < 400 && !(picture.weather.flocks.get(kind)?.frames > 6); i++) { await new Promise(r => setTimeout(r, 25)); this.step(1, kind, ms); } },
+      hidden: () => ['rain', 'snow', 'splash'].map(k => precip.sets[k]?.mesh).filter(Boolean).every(m => !m.layers.test(camera.layers)),
+      end() { performance.now = now; precip.dispose(); scene.remove(root, canopy); },
+    };
   };
   return { ok: true };
 };

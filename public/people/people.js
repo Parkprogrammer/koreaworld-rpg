@@ -8,8 +8,8 @@ import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
 import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
-import { lifting, resting } from './drape.js';
-import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk } from './shorts.js';
+import { lengthen, lifting, resting } from './drape.js';
+import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt } from './shorts.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
@@ -33,13 +33,15 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
 
   // look: { sex, shape, face, form, skin, hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } }
   // Nobody is ever drawn undressed: a missing top or bottom is filled in.
-  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima|trousers/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic|^top-|polo/;
+  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima|trousers/, TOP = /^knit-|sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic|^top-|polo/;
   const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: w.some(x => /cardigan|blazer/.test(x.name)) ? 'shirt' : 'sweater' }]), ...w];
 
   async function make(look) {
     const rest = pictures ? breathe : () => {}, used = [], texture = (n, o) => { used.push(n); return open(n, o); };
     const s = look.sex === 'm' ? 'm' : 'f', wear = [...dressed(look.wear || []), look.shoes || { name: 'sneakers' }], colour = hexLin(look.hair?.colour ?? 0x1c1613);
     const [body, faces, hair, ...pieces] = await Promise.all([pack(`body-${s}`), pack('faces'), look.hair?.style ? pack(`hair-${look.hair.style}`) : null, ...wear.map(w => pack(`${w.name}-${s}`))]);
+    // a shirt is tucked into a skirt: the skirt goes over it, its loose hem would hang through the seated lap
+    if (pieces.some(p => /^(shirt|blouse|police-shirt)/.test(p.name))) pieces.forEach((p, i) => { if (/^skirt-/.test(p.name) && p.layer < 1.6 && p.a.tuck) pieces[i] = overShirt(p, body); });
     let hem = 0; if (pieces.some(p => p.skirt && p.layer <= 2)) { // nobody is bare under a skirt
       hem = hemOf(body, pieces); if (needsShorts(pieces)) { pieces.unshift(shortsFrom(await pack(`leggings-${s}`), body, hem)); wear.unshift({ name: 'leggings', tint: INK }); }
     }
@@ -102,6 +104,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
         const k = p.poses?.[pose] && g.poses ? g.poses.indexOf(pose) : -1; if (k < 0 || (g.draped ||= new Set()).has(pose)) continue; g.draped.add(pose);
         const change = g.morphAttributes.position[k].array, n0 = g.attributes.normal.array, under = worn.filter(o => o.p.layer < p.layer && !o.p.skirt);
         if (p.layer < 3) under.push({ position: gs.attributes.position.array, index: gs.index.array || gs.index, joints: gs.attributes.skinIndex.array, weights: gs.attributes.skinWeight.array });
+        lengthen(upper, change, { position: p.a.position, joints: body.a.joint }, list);
         yield* lifting(upper, change, under, list, p.poses[pose], { short: /^(blazer|coat)$/.test(p.name), ...(p.layer < 3 && { gap: .007, trunk: false }) });
         const n = normals(upper.position.map((x, j) => x + change[j]), upper.index, upper.weld), turned = g.morphAttributes.normal[k].array; for (let j = 0; j < n.length; j++) turned[j] = n[j] - n0[j];
       }
@@ -179,6 +182,12 @@ export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9, lie
       if (a > 1e-4 && d[2] > .5 * Math.hypot(...d)) { const y = [0, Math.sin(-a * g / 2), 0, Math.cos(a / 2)]; b.quaternion.fromArray(mulQ(conj(H), mulQ(y, mulQ(H, b.quaternion.toArray())))); }
     }
   };
+  // Runs for everybody near on every frame, so the numbers are worked out once and written into the same arrays each time.
+  const mul = (o, a, b) => { const x = a[0], y = a[1], z = a[2], w = a[3], X = b[0], Y = b[1], Z = b[2], W = b[3]; o[0] = w * X + x * W + y * Z - z * Y; o[1] = w * Y - x * Z + y * W + z * X; o[2] = w * Z + x * Y - y * X + z * W; o[3] = w * W - x * X - y * Y - z * Z; return o; };
+  const spin = (o, q, v) => { const [x, y, z] = v, a = q[0], b = q[1], c = q[2], w = q[3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); o[0] = x + w * tx + b * tz - c * ty; o[1] = y + w * ty + c * tx - a * tz; o[2] = z + w * tz + a * ty - b * tx; return o; };
+  const read = (o, q, k = 1) => { o[0] = q.x * k; o[1] = q.y * k; o[2] = q.z * k; o[3] = q.w; return o; }, near = {}, thigh = { L: [0, 0, 0], R: [0, 0, 0] }, was = {}, qa = [0, 0, 0, 1], qb = [0, 0, 0, 1], calf = [0, 0, 0], away = turn(conj(at.Hips.bindQ), [0, 0, 1]);
+  for (const s of 'LR') { const v = turn(at[`UpperLeg.${s}`].bindQ, rest[s]); was[s] = { a: Math.atan2(v[2], -v[1]), b: Math.atan2(v[0], Math.hypot(v[1], v[2])) }; }
+  let up = null; // made on the first call: parts-worker.js builds bodies with a THREE that knows no matrices
   const bent = s => mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray()));
   const forward = s => { const now = turn(bent(s), rest[s]), was = turn(at[`UpperLeg.${s}`].bindQ, rest[s]); return Math.atan2(now[2], -now[1]) - Math.atan2(was[2], -was[1]); };
   const stride = () => { // a closed skirt holds back the thigh that swings ahead in a run; the calf keeps its direction
@@ -188,28 +197,26 @@ export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9, lie
   };
   const lying = () => { let q = mulQ(bones.Hips.quaternion.toArray(), conj(at.Hips.bindQ)); for (let b = at[at.Hips.parent]; b; b = at[b.parent]) q = mulQ(bones[b.name].quaternion.toArray(), q); return Math.min(1, Math.max(0, (.65 - Math.abs(turn(q, [0, 1, 0])[1])) / .4)); };
   return () => {
-    if (knees < 9) { together(); stride(); }
+    up ||= new THREE.Matrix4().makeRotationFromQuaternion(level); if (knees < 9) { together(); stride(); } const hips = mul(qb, at.Hips.bindQ, read(qa, bones.Hips.quaternion, -1)), [h0, h1, h2, h3] = hips;
     for (const s of 'LR') { // how far each leg has turned forwards and outwards since the bind pose
-      const leg = at[`UpperLeg.${s}`], now = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[leg.name].quaternion.toArray())), rest[s]), was = turn(leg.bindQ, rest[s]);
-      lean[s] = Math.atan2(now[2], -now[1]) - Math.atan2(was[2], -was[1]); out[s] = Math.atan2(now[0], Math.hypot(now[1], now[2])) - Math.atan2(was[0], Math.hypot(was[1], was[2]));
-    }
-    const near = {}; for (const s of 'LR') { // how far the calf is behind the hip, seen from knee height: it pushes the back of a skirt
-      const q = mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), t = turn(q, rest[s]), c = turn(mulQ(q, bones[`LowerLeg.${s}`].quaternion.toArray()), shin[s]);
-      near[s] = Math.atan((t[2] + c[2] * .6) / Math.hypot(...t));
+      qb[0] = h0; qb[1] = h1; qb[2] = h2; qb[3] = h3; const q = mul(qb, qb, read(qa, bones[`UpperLeg.${s}`].quaternion)), t = spin(thigh[s], q, rest[s]), side = Math.sqrt(t[1] * t[1] + t[2] * t[2]);
+      lean[s] = Math.atan2(t[2], -t[1]) - was[s].a; out[s] = Math.atan2(t[0], side) - was[s].b;
+      const c = spin(calf, mul(qb, q, read(qa, bones[`LowerLeg.${s}`].quaternion)), shin[s]); // how far the calf is behind the hip, seen from knee height: it pushes the back of a skirt
+      near[s] = Math.atan((t[2] + c[2] * .6) / Math.sqrt(t[0] * t[0] + side * side));
     }
     const front = Math.max(lean.L, lean.R, 0), back = Math.min(lean.L, lean.R), sit = Math.min(1, Math.max(0, (back - .45) / .5)), lie = lies ? lying() : 0;
     for (const s of 'LR') for (const f of 'FB') {
       // While walking the cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up. A wide
       // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
       const a = f === 'F' ? Math.max(0, Math.min(.96, Math.max(lean[s], front * .75) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
-      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m);
-      const bulge = (.13 * (1 / Math.cos(a) - 1) + .012 * Math.min(1, Math.abs(a) * 3)) * (f === 'F' ? 1 : -1), push = turn(conj(at.Hips.bindQ), [0, 0, bulge]); // a turned thigh is thicker, seen level
-      bone.matrix.setPosition(bone.position.x + push[0], bone.position.y + push[1], bone.position.z + push[2]);
+      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.multiplyMatrices(up, m);
+      const bulge = (.13 * (1 / Math.cos(a) - 1) + .012 * Math.min(1, Math.abs(a) * 3)) * (f === 'F' ? 1 : -1), push = away; // a turned thigh is thicker, seen level
+      bone.matrix.setPosition(bone.position.x + push[0] * bulge, bone.position.y + push[1] * bulge, bone.position.z + push[2] * bulge);
       if (sit) { const L = at[`UpperLeg.${s}`], thigh = bones[L.name], q = conj(bones.Hips.quaternion.toArray()); lap.makeRotationFromQuaternion(q0.fromArray(mulQ(q, mulQ(thigh.quaternion.toArray(), conj(L.bindQ))))).setPosition(...turn(q, thigh.position.toArray().map((x, i) => x - bones.Hips.position.getComponent(i)))); for (let i = 0; i < 16; i++) bone.matrix.elements[i] += (lap.elements[i] - bone.matrix.elements[i]) * sit; } bone.matrixWorldNeedsUpdate = true;
     }
     if (lie > .5 && !seats[0]?.mesh) return 'lie';
     for (const { mesh } of seats) { const i = mesh?.geometry.poses.indexOf('lie') ?? -1; if (i >= 0) mesh.morphTargetInfluences[i] = lie * (1 - sit); }
-    if (!seats.length || !sit) { for (const { mesh } of seats) mesh?.geometry.poses.forEach((n, i) => { if (n !== 'lie') mesh.morphTargetInfluences[i] = 0; }); return ''; } const dirs = []; for (const s of 'LR') { const d = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), rest[s]), l = Math.hypot(...d); dirs.push(...d.map(x => x / l)); }
+    if (!seats.length || !sit) { for (const { mesh } of seats) mesh?.geometry.poses.forEach((n, i) => { if (n !== 'lie') mesh.morphTargetInfluences[i] = 0; }); return ''; } const dirs = []; for (const s of 'LR') { const d = thigh[s], l = Math.hypot(...d); dirs.push(...d.map(x => x / l)); }
     if (!seats[0].mesh) { let best = '', near = 9; for (const { name, at: p } of seats) { const d = p.reduce((o, x, i) => o + (x - dirs[i]) ** 2, 0); if (d < near) { near = d; best = name; } } return sit > .5 ? best : ''; } // shared crowd: which shape fits
     for (const { mesh, at: poses } of seats) { // the nearest sitting pose counts most
       const w = poses.map(p => (.004 + p.reduce((o, x, i) => o + (x - dirs[i]) ** 2, 0)) ** -4), all = w.reduce((a, b) => a + b); w.forEach((x, i) => { mesh.morphTargetInfluences[i] = sit * x / all; });
