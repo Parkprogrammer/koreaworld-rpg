@@ -22,6 +22,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
 | `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |
+| `marks.py`, `close()` | `close.webp`, what every face shows from less than a metre: pores by part of the face, lip and eyelid creases, uneven colour. One 1536 px sheet for everybody, required by `people.js` and `levels.js` |
 | `pack.py`, `library.py` | compact files and the build itself |
 
 Rules that keep the parts interchangeable:
