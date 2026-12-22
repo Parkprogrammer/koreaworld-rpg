@@ -113,7 +113,7 @@ class Figure:
         f, fu = base.body_faces(); t, tu = mh.tris(f, fu); k = t.max(1) < BODY; t, tu = t[k], tu[k]; ball = mh.Proxy(base, f'{home}/{EYES}'); one = ball.fit(self.raw); one = one[one[:, 0] > 0]
         eye = (one.min(0) + one.max(0)) / 2; half = (one.max(0) - one.min(0)) / 2 * [1, 1, 2]; mid = eye * [1, 1, 1]; mid[2] = one[:, 2].max() - .08                    # of the left eyeball
         near = (abs(self.raw[t].mean(1) - eye) < [1.2, .6, .9]).all(1) | (abs(self.raw[t].mean(1) * [-1, 1, 1] - eye) < [1.2, .6, .9]).all(1); self.near = t[near]
-        self.proxies = [('eyes', ball), ('lashes', lash_patch(self.raw, self.near, mid, half, .064 if self.sex == 'f' else .054)), ('brows', brow_patch(self.raw, self.near, eye)), ('teeth', teeth.Mouth(base, self.raw, self.rig.names.index('Head')))]          # new parts go last: the game counts from the end
+        self.proxies = [('eyes', ball), ('lashes', lash_patch(self.raw, self.near, mid, half, .076 if self.sex == 'f' else .054)), ('brows', brow_patch(self.raw, self.near, eye)), ('teeth', teeth.Mouth(base, self.raw, self.rig.names.index('Head')))]          # new parts go last: the game counts from the end
         self.v = self.points(self.raw); self.rig.fit(base, self.raw, .1, self.y0)
         W = self.rig.weights(base, len(self.raw)); self.W = np.vstack([W[:BODY]] + [p.bind(W) for _, p in self.proxies])
         self.tris = {'skin': (t, tu, base.uv)}; at = BODY
@@ -158,8 +158,8 @@ class Figure:
     def slim(self, v, cheek, jaw, chin=0.):
         """Bring the sides of the face in and leave eyes, nose and mouth as they are. Metres on each side: at the cheekbones and at the jaw; chin: how much lower it ends."""
         S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); e = self.eyes[0]; x, y, z = v[:, 0], v[:, 1] - e[1], v[:, 2] - e[2]; o = np.zeros(v.shape)
-        far = S(.022, .062, abs(x)); at = np.interp(y, [-.125, -.095, -.070, -.030, .010, .045], [0, .75, 1, 0, 0, 0]) * jaw + np.interp(y, [-.075, -.030, .0, .045], [0, 1, .75, 0]) * cheek
-        o[:, 0] = -np.sign(x) * far * at * S(-.13, -.08, z); o[:, 1] = -chin * S(-.055, -.095, y) * S(-.07, -.02, z) * S(-.145, -.115, y)
+        far = S(.022, .062, abs(x)); move = np.interp(y, [-.130, -.104, -.084, -.060, -.026], [0, .85, 1, .62, 0]) * jaw * S(.006, .046, abs(x)) + np.interp(y, [-.075, -.030, .0, .045], [0, 1, .75, 0]) * cheek * far
+        o[:, 0] = -np.sign(x) * move * S(-.13, -.08, z); o[:, 1] = -chin * S(-.055, -.095, y) * S(-.07, -.02, z) * S(-.145, -.115, y)
         return o
 
     def soften(self, v, mid, nose, chin=.8):
@@ -174,10 +174,10 @@ class Figure:
         S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); o = np.zeros(v.shape); q = v * [1, 1, 1]; side = np.where(v[:, 0] < 0, -1, 1); q[:, 0] = abs(q[:, 0]); r = q - self.eyes[0]
         w = S(.034, .017, np.hypot(r[:, 0], r[:, 1])) * S(-.045, -.015, r[:, 2]) * S(.003, .013, q[:, 0]); o = r * (size - 1) * w[:, None]; o[:, 0] = (o[:, 0] + out * w) * side; return o
 
-    def short(self, v, chin):
-        """A shorter lower face: metres that the chin comes up. The lips stay, the neck takes up the rest."""
+    def short(self, v, chin=0., brow=0.):
+        """Face length. Metres that the chin comes up (the lips stay, the neck takes up the rest) and that the top of the forehead comes down, hairline and all."""
         S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); y, z = v[:, 1] - self.eyes[0][1], v[:, 2] - self.eyes[0][2]; o = np.zeros(v.shape)
-        o[:, 1] = chin * S(-.058, -.100, y) * S(-.185, -.125, y) * S(-.10, -.04, z); return o
+        o[:, 1] = chin * S(-.058, -.100, y) * S(-.185, -.125, y) * S(-.10, -.04, z) - brow * S(.028, .062, y) * S(.108, .078, y) * S(-.075, -.030, z); return o
 
     def slit(self, v):
         """The open left and right eye of a face: middle and half size of the ball, upper and lower edge as functions of the distance from the middle of the face, both corners. Metres."""
@@ -198,11 +198,12 @@ class Figure:
             x = v[:, 0] * side; h = np.hypot((v[:, 1] - c[1]) / .020, np.maximum(x - hi, 0) / .018); v[:, 0] -= side * trim * S(c[0] + .001, hi, x) * S(1, .3, h) * S(-.045, -.020, v[:, 2] - c[2] - r[2]) * moves
         for side, c, r, a, l, lo, hi in self.slit(v):
             x, y, z = v[:, 0] * side, v[:, 1] - c[1], v[:, 2]; near = np.clip(x, lo + .0016, hi - .0008); u = (near - lo) / (hi - lo); ya, yl = np.interp(near, a[:, 0], a[:, 1]) - c[1], np.interp(near, l[:, 0], l[:, 1]) - c[1]          # beyond a corner points go with the corner
-            ya = np.maximum(ya, yl); ends = [(np.interp(q, a[:, 0], a[:, 1]) + np.interp(q, l[:, 0], l[:, 1])) / 2 - c[1] for q in (lo + .0016, hi - .0008)]; arc = ends[0] + (ends[1] - ends[0]) * u - .0036 * np.sin(np.pi * u ** .9)          # the closed eye: a calm curve from corner to corner
-            du, dl = (arc - ya - .0014 * S(1, .92, u), arc - yl) if shut else (want[0](u) - ya, want[1](u) - yl); t = np.clip((y - yl) / np.maximum(ya - yl, .0008), 0, 1); d = dl + (du - dl) * t; w = S(.016, .001, y - ya) * S(.014, .001, yl - y) * S(lo - .007, lo, x) * S(hi + .008, hi, x) * S(-.030, -.012, z - c[2] - r[2]) * moves * (x > 0)
+            ya = np.maximum(ya, yl); ends = [(np.interp(q, a[:, 0], a[:, 1]) + np.interp(q, l[:, 0], l[:, 1])) / 2 - c[1] for q in (lo + .0016, hi - .0008)]; arc = ends[0] + (ends[1] - ends[0]) * u - .0028 * np.sin(np.pi * u ** .9)          # the closed eye: a calm curve from corner to corner
+            du, dl = (arc - ya - (.0014 + .0009 * S(.45, .15, u)) * S(1, .92, u), arc - yl) if shut else (want[0](u) - ya, want[1](u) - yl); t = np.clip((y - yl) / np.maximum(ya - yl, .0008), 0, 1); d = dl + (du - dl) * t; w = S(.016, .001, y - ya) * S(.014, .001, yl - y) * S(lo - .007, lo, x) * S(hi + .008, hi, x) * S(-.030, -.012, z - c[2] - r[2]) * moves * (x > 0)
             depth = lambda h: np.sqrt(np.maximum(1 - ((x - c[0]) / r[0]) ** 2 - (h / r[1]) ** 2, .02)) * r[2]; o[:, 1] += d * w; o[:, 2] += (depth(y + d * w) - depth(y)) * w * S(.006, .001, y - ya) * S(.006, .001, yl - y) + (.0007 * w * t * S(.010, .002, y - ya) if shut else 0)
             h, k = (y + d * w - ya - du)[:BODY], (yl + dl - y - d * w)[:BODY]; along = (S(lo - .002, lo + .004, x) * S(hi + .012, hi + .001, x) * (z > c[2] + r[2] - .024) * moves)[:BODY]; rest += along * (S(.0012, .0035, h) * S(.015, .010, h) + S(.0010, .0030, k) * S(.013, .009, k))
             tail = np.hypot((x - hi - .0035) / .0050, (y + d * w - (du + ya + dl + yl) / 2) / .0045)[:BODY]; rest += 1.2 * S(1, .5, tail) * S(hi - .0002, hi + .0012, x[:BODY]) * moves[:BODY] * (z > c[2])[:BODY]          # no groove that draws the corner out
+            hollow = np.hypot((x - lo + .0035) / .0095, (y - .0105) / .0125)[:BODY]; rest += .9 * S(1, .35, hollow) * (z > c[2] - .006)[:BODY] * S(.0015, .004, h)          # no deep hollow between the inner corner and the brow
             add += roll * np.exp(-((k - .0040) / .0019) ** 2) * S(0, .30, u[:BODY]) * S(1.02, .75, u[:BODY]) * along
             if not shut:          # the lashes grow exactly from the new edges
                 first = BODY + len(self.proxies[0][1].vi) + (0 if side > 0 else len(self.proxies[1][1].vi) // 2); cols = len(self.proxies[1][1].vi) // 12
@@ -229,7 +230,9 @@ class Figure:
         lips = (at[:, 1] > 900) & (at[:, 0] > 1800) & (at[:, 0] < 1920) & (x < .032); low = lips & (at[:, 0] >= 1861.5); up = lips & ~low; edge = lips & (abs(at[:, 0] - 1861) < 13); edge &= abs(q[:, 1] - np.median(q[edge & (x < .012), 1])) < .010          # the seam runs along u = 1861
         c = np.linspace(0, .020, 11); near = lambda m, f: np.array([f(q[m & (abs(x - a) < .0022), 1]) for a in c]); bottom, top = near(edge & up, np.min), near(edge & low, np.max); gap = np.maximum(bottom - top, 0) + press; seam = (bottom + top) / 2
         side = np.clip((.027 - x) / .010, 0, 1); side = side * side * (3 - 2 * side); far = np.exp(-((q[:, 1] - np.interp(x, c, seam)) / .0085) ** 2); open_ = np.interp(x, c, gap)
-        o[:BODY, 1] = side * far * open_ * (.6 * low - .4 * up); o[:BODY, 2] = side * far * (forth * low - back * up); return o
+        o[:BODY, 1] = side * far * open_ * (.6 * low - .4 * up); o[:BODY, 2] = side * far * (forth * low - back * up)
+        edge = lips & (abs(at[:, 0] - 1861) < 13); end = q[edge][np.argsort(-x[edge])[:6]]; tip = np.array([abs(end[:, 0]).mean(), end[:, 1].mean(), end[:, 2].max()]); r = np.linalg.norm((np.c_[x, q[:, 1:]] - tip) / [.0105, .0070, .011], axis=1)
+        now = v[:BODY] + o[:BODY]; o[:BODY] += self.even(now, np.clip(1.5 - r, 0, 1), 26) - now; return o          # the corners end soft, without a lit edge
 
     def feature(self, targets, moving=False):
         """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""

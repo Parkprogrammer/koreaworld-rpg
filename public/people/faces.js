@@ -51,7 +51,7 @@ export function eyeShade(body, v, from) {
   const e = edges(body, v), out = new Float32Array(from.length * 3), near = (a, x) => { let i = 0; const s = Math.sign(a.at(-1)[0] - a[0][0]); while (i < a.length - 2 && (a[i + 1][0] - x) * s < 0) i++; const k = c01((x - a[i][0]) / (a[i + 1][0] - a[i][0] || 1)); return a[i][1] + (a[i + 1][1] - a[i][1]) * k; };
   from.forEach((b, i) => {
     const x = v[b * 3], y = v[b * 3 + 1], { up, low } = e[x > 0 ? 0 : 1], q = Math.abs(x), a = Math.abs(up[0][0]), z = Math.abs(up.at(-1)[0]), top = near(up, x) - y, bottom = y - near(low, x), side = Math.min((q - a) / .004, (z - q) / .005);
-    const k = lerp(.30, 1, c01((top + .0004) / .0042) ** .8) * lerp(.72, 1, c01((bottom + .0002) / .0016)) * lerp(.55, 1, c01(side + .2)); out.set([k, k * .96, k * .93], i * 3);
+    const k = lerp(.30, 1, c01((top + .0004) / .0042) ** .8) * lerp(.72, 1, c01((bottom + .0002) / .0016)) * lerp(.55, 1, c01(side + .2)); const duct = c01(1.15 - (q - a) / .0030), end = c01(1 - (z - q) / .0030), l = Math.max(k, .62 * duct); out.set([l, l * lerp(.96, .56, Math.max(duct, end * .5)), l * lerp(.93, .52, Math.max(duct, end * .5))], i * 3);          // the small pink corner
   });
   return out;
 }
@@ -75,10 +75,10 @@ export function skinTone(L, a, b) {
   const y = (L + 16) / 116, f = t => (t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787), X = .95047 * f(y + a / 500), Y = f(y), Z = 1.08883 * f(y - b / 200);
   return [3.2406 * X - 1.5372 * Y - .4986 * Z, -.9689 * X + 1.8758 * Y + .0415 * Z, .0557 * X - .204 * Y + 1.057 * Z].map((c, i) => Math.round(Math.max(.02, c) / MEAN[i] * 1000) / 1000);
 }
-const irisOf = k => [lerp(.040, .150, k), lerp(.022, .078, k), lerp(.013, .040, k)];
+const irisOf = k => [lerp(.078, .190, k), lerp(.040, .098, k), lerp(.021, .050, k)];
 
 // Hand tuned faces for the avatar maker. L, a, b: skin; the rest as in a look. Names are only keys.
-const look = (sex, [L, a, b], crease, face, form, brow, extra = {}) => ({ sex, shape: {}, face, form: { [`fair-${sex}`]: 1, ...form }, skin: skinTone(L, a, b), skinAge: 0, crease, iris: irisOf(extra.iris ?? .15), irisSize: sex === 'f' ? .4 : .3, makeup: sex === 'f' ? .8 : .25, seed: .37, mood: { smile: .18 }, lips: extra.lips || (sex === 'f' ? [1.05, .74, .74] : [1, 1, 1]), brows: { style: brow, density: sex === 'f' ? .85 : .95, powder: sex === 'f' ? .55 : .4, up: extra.up || 0 }, lashes: sex === 'f' ? 1.05 : .75 });
+const look = (sex, [L, a, b], crease, face, form, brow, extra = {}) => ({ sex, shape: {}, face, form: { [`fair-${sex}`]: 1, ...form }, skin: skinTone(L, a, b), skinAge: 0, crease: crease < .05 ? crease : Math.max(.3, crease), iris: irisOf(extra.iris ?? .15), irisSize: sex === 'f' ? .4 : .3, makeup: sex === 'f' ? .8 : .25, seed: .37, mood: { smile: .28 }, cheek: { blush: sex === 'f' ? .45 : .1 }, lips: extra.lips || (sex === 'f' ? [1.05, .74, .74] : [1, 1, 1]), brows: { style: brow, density: sex === 'f' ? .85 : .95, powder: sex === 'f' ? .55 : .4, up: extra.up || 0 }, lashes: sex === 'f' ? 1.05 : .75 });
 export const PRESETS = {          // different kinds of good looks, each a whole: eyes, nose, mouth and jaw were set together
   f: [
     look('f', [67, 10.6, 17.2], .42, { eyeSize: .23, eyeOpen: .06, cheekFull: .20, jawWidth: -.30, mouthTilt: .30 }, { heart: .20 }, 'straight'),          // bright, large eyes
@@ -120,8 +120,8 @@ export function faceFor(seed, { sex = 'f', age = 30, weight = 0 } = {}) {
   const r = random(hash(seed)), m = sex === 'm', g = (sd = 1, mean = 0) => mean + sd * Math.max(-2.2, Math.min(2.2, Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r()))), kid = curve(age, [[10, 1], [19, 0]]), old = curve(age, [[38, 0], [85, 1]]);
   const calm = m ? .72 + old * .3 : .66 + old * .36;          // the faces mixed below differ enough; chance on top of them is what makes a face look odd
   const wide = g(), long = g(), soft = g() + weight, fine = g(), face = {}, add = (k, own, mean = 0, ...ties) => { face[k] = ties.reduce((s, [x, w]) => s + x * w * calm, g(own * calm, mean)); };
-  // eyes: single lids in about four of ten adults here, low folds most of the rest (estimate)
-  const lid = pick(r, m ? [['single', 46], ['low', 40], ['double', 14]] : [['single', 34], ['low', 42], ['double', 24]]), crease = lid === 'single' ? r() * .08 : lid === 'low' ? .16 + r() * .24 : .45 + r() * .3, heavy = lid === 'single' ? 1 : 0;
+  // eyes: most have a double lid; single lids are kept rarer than in life, because the faces here are styled (a choice, not a count)
+  const lid = pick(r, m ? [['single', 26], ['low', 46], ['double', 28]] : [['single', 12], ['low', 40], ['double', 48]]), crease = lid === 'single' ? r() * .08 : lid === 'low' ? .24 + r() * .18 : .45 + r() * .3, heavy = lid === 'single' ? 1 : 0;
   add('eyeSize', .26, kid * -.75 - old * .25 - heavy * .10); add('eyeWide', .20); add('eyeOpen', .16, -.16 - heavy * .18 - old * .30 + kid * .10); add('eyeTilt', .24, -.04 - old * .40); add('eyeFold', .26, heavy * -.35 + (lid === 'double') * .3 - old * .3);
   add('eyeApart', .30, 0, [wide, .10]); add('eyeInner', .36, heavy * -.15); add('eyeBag', .22, old * .55 - .20 - kid * .3, [soft, .06]); add('eyeHeight', .30, -kid * .4); add('eyeSlant', .35);
   add('noseWidth', .32, old * .12, [wide, .14], [fine, -.14]); add('noseLength', .32, old * .30 - kid * .55, [long, .18]); add('noseBridge', .40, -kid * .75, [fine, .16]); add('noseTip', .36, kid * .3 - old * .30); add('noseVolume', .30, old * .15, [soft, .12], [fine, -.15]);
@@ -133,7 +133,7 @@ export function faceFor(seed, { sex = 'f', age = 30, weight = 0 } = {}) {
   for (const [p, w] of [[one, share], [two, 1 - share]]) { for (const k in p.face) face[k] = face[k] * (1 - w * .45) + p.face[k] * w; for (const k in p.form) if (!k.startsWith('fair')) form[k] = (form[k] || 0) + p.form[k] * w * .8; }
   const main = pick(r, [['round', 20], ['oval', 20], ['square', m ? 20 : 8], ['long', 16], ['heart', m ? 8 : 16], ['diamond', 12], ['', 24]]); if (main) form[main] = (form[main] || 0) + r() * .15; for (const k in form) form[k] = Math.round(Math.min(1, form[k] * (k.startsWith('fair') ? 1 : 1 - kid * .3)) * 100) / 100;
   if (kid && m) { form['fair-m'] = Math.round((1 - kid * .85) * 100) / 100; form['fair-f'] = Math.round(kid * .85 * 100) / 100; }          // boys have the soft features of children, not a small man's
-  const small = { eyeSize: -.45, eyeOpen: -.55, cheekFull: .40, chinHeight: .50, eyeBag: -.45, browHeight: .25, jawWidth: .20, faceFull: .20, chinForward: -.2, noseVolume: -.15, cheekBone: -.3, chinCleft: -.3 };          // children differ less from each other and have soft bones
+  const small = { eyeSize: -.45, eyeOpen: -.55, cheekFull: -.20, chinHeight: .30, noseLength: .35, noseWidth: .25, eyeBag: -.45, browHeight: .25, jawWidth: -.05, faceFull: .10, chinForward: -.2, noseVolume: -.15, cheekBone: -.3, chinCleft: -.3 };          // children differ less from each other and have soft bones
   for (const k in face) face[k] = Math.round(Math.max(-.95, Math.min(.95, face[k] * (1 - kid * .45) + (small[k] || 0) * kid)) * 100) / 100;
   const shape = {}, grown = curve(age, [[28, 0], [40, .12], [50, .30], [60, .52], [70, .74], [80, .92], [86, 1.02]]), young = curve(age, [[5, 1.22], [9, 1.06], [12, .80], [15, .42], [18, .12], [21, 0]]); if (grown > .01) shape.old = grown; if (young > .01) shape.child = young; if (age < 9) shape.short = (9 - age) * .22;
   if (weight) shape[weight > 0 ? 'heavy' : 'light'] = Math.min(1, Math.abs(weight));
@@ -143,7 +143,7 @@ export function faceFor(seed, { sex = 'f', age = 30, weight = 0 } = {}) {
   const moles = [], spot = () => { const [x, y] = MOLES[Math.floor(r() * MOLES.length)]; return [(x + g(5)) / 2048, (y + g(5)) / 2048, (1.5 + r() * 1.6) / 2048, .5 + r() * .4]; }; if (age > 9) { if (r() < .42) moles.push(spot()); if (r() < .16) moles.push(spot()); }
   const cheek = { blush: Math.round((made * (.25 + r() * .5) + kid * .25) * 100) / 100, freckles: r() < .14 ? Math.round((.25 + r() * .5) * 100) / 100 : 0 }, beard = m ? curve(age, [[16, 0], [19, .25], [25, .5], [70, .55]]) * r() ** 1.3 : 0;          // most men here shave and show little of it (estimate)
   const rouge = lerp(.45, 1, deep) * made;
-  return { shape, face, form, skin, skinSmooth: age < 15, skinAge: curve(age, [[32, 0], [40, .16], [50, .42], [60, .70], [70, .90], [80, 1]]), crease: old > .3 && lid !== 'single' ? crease * .7 : crease, iris: irisOf(r() ** 2 * .8), irisSize: Math.round((kid * .5 + (m ? .3 : .5 + made * r() * .5)) * 100) / 100, seed: r(), mood: { smile: Math.round((.04 + r() * (m ? .16 : .24)) * 100) / 100 },          // hardly anyone rests with a blank face
+  return { shape, face, form, skin, skinSmooth: age < 15, skinAge: curve(age, [[32, 0], [40, .16], [50, .42], [60, .70], [70, .90], [80, 1]]), crease: old > .3 && lid !== 'single' ? crease * .7 : crease, iris: irisOf(r() ** 2 * .8), irisSize: Math.round((kid * .5 + (m ? .3 : .5 + made * r() * .5)) * 100) / 100, seed: r(), mood: { smile: Math.round((.12 + r() * (m ? .16 : .24)) * 100) / 100 },          // hardly anyone rests with a blank face
     lips: [lerp(1, 1.04, rouge) * (1 + pale * .15), lerp(.96, lerp(.46, .64, warm), rouge) * (1 + pale * .5), lerp(.96, lerp(.54, .48, warm), rouge) * (1 + pale * .5)], cheek, moles, makeup: Math.round((m ? (age > 18 && age < 45 ? .25 : 0) : made) * 100) / 100, stubble: Math.round(beard * 100) / 100,
     brows: { style, density: Math.round((age < 13 ? .55 : lerp(.72, 1, r())) * 100) / 100, powder: Math.round((m ? .35 : .40 + .35 * made) * 100) / 100, up: Math.round((r() - .5) * 60) / 100 }, lashes: m || age < 13 ? .75 : lerp(.85, 1.2, made) };
 }

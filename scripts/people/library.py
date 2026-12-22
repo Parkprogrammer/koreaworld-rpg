@@ -84,11 +84,12 @@ class Library:
         nose = F.v[:figure.BODY][mid[:figure.BODY] & (F.bv[:, 1] > eye[0][1] - .06) & (F.bv[:, 1] < eye[0][1] - .02)]; nose = nose[nose[:, 2].argmax()]
         red = np.zeros(len(F.v)); red[:figure.BODY] = np.where(F.head, face.blood(F.bv, eye[0], nose, s), 0)
         ao = np.ones(len(F.v)); k = np.where(F.head)[0]; ao[k] = face.even(face.occlusion(F.v, F.n, F.bv, F.bt)[:figure.BODY] if len(k) > 9e3 else self.light(F, k), self.local(F.bt, k))
-        lid = face.lids(F.bv, F.bn, F.v[figure.BODY + len(F.proxies[0][1].vi):][:len(F.proxies[1][1].vi)], eye); near = (lid[:, 0] < .7) & (lid[:, 2] < .5) & (lid[:, 3] > .02) & (F.bn[:, 2] > 0)
+        own = F.v + F.feature(cast.FORMS['fair-' + s]); n0 = figure.BODY; balls = own[n0:n0 + len(F.proxies[0][1].vi)]; at = np.array([(balls[m].min(0) + balls[m].max(0)) / 2 for m in (balls[:, 0] > 0, balls[:, 0] < 0)]); own_n = mh.normals(own[:n0], F.bt)          # lids are measured on the face everybody starts from
+        lid = face.lids(own[:n0], own_n, own[n0 + len(balls):][:len(F.proxies[1][1].vi)], at); near = (lid[:, 0] < .7) & (lid[:, 2] < .5) & (F.bn[:, 2] > 0)
         nail = marks.nails(self.base, F.raw)[:figure.BODY]; lid[nail > 0, 3] = nail[nail > 0]          # hands use the place along the eye for the nails
         red[:figure.BODY] = np.maximum(red[:figure.BODY], self.knuckles(F)); hand = np.where(F.bw[:, [i for i, n in enumerate(r.names) if n[:4] in wear.HAND]].sum(1) > .3)[0]
         shut = self.closed(r, F); ao[hand] = face.even(face.occlusion(shut[hand], mh.normals(shut, F.bt)[hand], shut, F.bt[np.isin(F.bt, hand).any(1)], reach=.035), self.local(F.bt, hand), 1)
-        b = ao[:figure.BODY]; b[near] = np.maximum(b[near], .72)                    # a lid that closes comes out of its fold
+        b = ao[:figure.BODY]; b[near] = np.maximum(b[near], .84)                    # a lid that closes comes out of its fold
         t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16) & (F.bv[:, 2] > eye[0][2] - .09), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
         A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4),
               'lid': (lid, 'u1', 1 / 255)}
