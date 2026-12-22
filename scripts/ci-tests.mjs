@@ -276,7 +276,7 @@ const owners = [
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard']],
-  [/^public\/lib\/come-back\.js$/, ['webgpu-guard']],
+  [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
@@ -589,7 +589,7 @@ export function executionPlan(names, hosted = false) {
   }));
 }
 
-export async function run(entries, { retry = false, workers = 1, strict = false } = {}) {
+export async function run(entries, { retry = false, workers = 1, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 5 : 20 } = {}) {
   let next = 0, passed = 0, retried = 0;
   const failures = [], skips = [];
   async function worker() {
@@ -608,14 +608,18 @@ export async function run(entries, { retry = false, workers = 1, strict = false 
             skipped = true;
           }
         });
+        // A test that waits for something that never comes would use up the job's 15 minutes and leave no name.
+        const limit = setTimeout(() => { console.error('Stopped after ' + minutes + ' minutes: ' + file); child.kill('SIGKILL'); }, minutes * 60e3);
         child.once('error', reject).once('close', code => {
+          clearTimeout(limit);
           const elapsed = (performance.now() - started) / 1000;
           if (elapsed >= 2) console.log('[timing] ' + name + ' ' + elapsed.toFixed(1) + 's');
           done(code === 0 && !(strict && skipped));
         });
       });
       if (await execute()) { passed++; continue; }
-      if (retry && await execute()) {
+      const stopped = performance.now() - started >= minutes * 60e3;
+      if (retry && !stopped && await execute()) {
         retried++;
         passed++;
         console.log('::warning file=' + file + '::Passed only on retry');
@@ -676,7 +680,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     const checks = { render, flight, ui, selected };
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      const outputs = { docs: docsOnly, geometry, testsOnly, areas, jobs: JSON.stringify(splitChecks(checks)) };
+      // Until a PR asks to be merged, only the build job runs. The label starts the rest (ci.yml).
+      const quick = process.env.QUICK === 'true';
+      if (quick) console.log('Quick check. The label "ready to merge" or "full check" starts: ' + (splitChecks(checks).join(', ') || 'nothing more'));
+      const outputs = { docs: docsOnly, geometry, testsOnly, areas, quick, jobs: JSON.stringify(quick ? [] : splitChecks(checks)) };
       appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => k + '=' + v + '\n').join(''));
     }
     if (mode === 'related') {
