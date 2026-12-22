@@ -20,7 +20,8 @@ const work = av => ({ ...av, trim: null, outer: null, top: av.body === 'f' ? 'f-
 
 export function createNearAvatars({ scene, THREE, slots }) {
   const cast = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0), grip = new THREE.Vector3(), axis = new THREE.Vector3(); let stage = null, levels = null, off = false, clock = 0, shown = 0;
-  const ready = getStage().then(s => { stage = s; levels = s.levels; }).catch(e => console.warn('[people]', e));
+  let riders = null; // on the scooters of the traffic
+  const ready = getStage().then(s => { stage = s; levels = s.levels; import('../traffic-ext/scooter-people.js').then(m => { if (!off) riders = m.createScooterPeople({ THREE: s.THREE, scene }); }); }).catch(e => console.warn('[people]', e));
 
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(a.duty ? work(raw) : raw, { id, age: +a.npc.age || undefined, ...dressFor(a) });
@@ -65,6 +66,6 @@ export function createNearAvatars({ scene, THREE, slots }) {
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }
-  function dispose() { off = true; if (levels) for (const [id, e] of cast) leave(id, e); }
-  return { step, finish: () => { if (stage && !off) stage.finish(); }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
+  function dispose() { off = true; riders?.dispose(); if (levels) for (const [id, e] of cast) leave(id, e); }
+  return { step, finish: () => { if (stage && !off) { riders?.step(); stage.finish(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }
