@@ -248,7 +248,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     }
     const t0 = Mfloor((x - radius) / CS), t1 = Mfloor((x + radius) / CS), u0 = Mfloor((z - radius) / CS), u1 = Mfloor((z + radius) / CS);
     for (let tz = u0; tz <= u1; tz++) for (let tx = t0; tx <= t1; tx++)
-      for (const it of chunkItems(tx, tz, shops, rms) || []) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius)) placed.push(it); // it.r: 항목별 반경(civic 담장)
+      for (const it of chunkItems(tx, tz, shops, rms) || []) if (placed.length < maxCount && Mhypot(it.x - x, it.z - z) < (it.r || radius) && !streamer.rail?.blocked(it.x,it.z,it.y)) placed.push(it); // it.r: 항목별 반경(civic 담장)
     // 반경에서 멀어진 청크 캐시는 버림
     for (const k of cache.keys()) { const [tx, tz] = k.split(','); /* [BLDG-A5ag] 문자열 대 수 비교는 수로 변환, map(Number) 생략 */ if (tx < t0 - 2 || tx > t1 + 2 || tz < u0 - 2 || tz > u1 + 2) cache.delete(k), NB.delete(k); } // 공용 입력도(다른 레이어가 아직 쓰면 다시 만듦, 결과 같음)
     if (!full && !fresh) { placed = prev; return; }
@@ -267,7 +267,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   function update(dt, p) {
     if (disposed || !p || streamer.isFastFlight?.()) return;
     const nextRadius = isLowSpec() ? R_LO : R_HI;
-    const commit = streamer.committedCount;
+    const commit = streamer.committedCount + (streamer.rail?.version || 0);
     sinceRebuild += dt;
     if (nextRadius !== radius || !(Mhypot(p.x - bx, p.z - bz) < move) || (commit !== lastCommit && sinceRebuild >= 0.5)) { due = true; lastCommit = commit; sinceRebuild = 0; }
     const t = performance.now(); // 차례표: 주인은 갱신, 남은 오래된 차례표는 무효
@@ -284,7 +284,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   const api = {
     mesh, update,
     get items() { return placed; },
-    get busy() { return !disposed && (pending || due || streamer.committedCount !== lastCommit); }, // 촬영 대기(main shot)용: 배치 계산 중,재배치 예약,커밋 수 변화를 아직 못 따라잡음
+    get busy() { return !disposed && (pending || due || streamer.committedCount + (streamer.rail?.version || 0) !== lastCommit); }, // 촬영 대기(main shot)용: 배치 계산 중,재배치 예약,커밋 수 변화를 아직 못 따라잡음
     dispose() {
       if (disposed) return;
       disposed = true; if (F.tok === api) F.tok = 0; //
