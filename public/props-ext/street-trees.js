@@ -11,7 +11,7 @@ import { growTree, readTrees, LEVELS } from './tree-grow.js';
 // species that share a crown material in the streamer
 const CROWNS = [['gink', 'zelk', 'plan', 'chry'], ['pine']], SPECIES = CROWNS.flat();
 const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pine' }, CLOSE = 24, FAR = 60, FAR_LOW = 36, CAP = [32, 128];
-const RED_BARK = [1.5, .95, .7]; // by eye
+const RED_BARK = [1.5, .95, .7], NEEDLES = [.68, .84, .84]; // by eye
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
 
@@ -83,6 +83,8 @@ export function createStreetTrees({ THREE }, scene) {
     for (let i = 0; i < c.length; i++) c[i] = (.3 + .7 * shade[i / 3 | 0] / 255) * tint[i % 3];
     return c;
   };
+  // needles are darker and bluer than the broadleaf greens around them
+  const leafColor = (sprays, species, tint) => grey(sprays.shade, species === 'pine' ? tint.map((v, i) => v * NEEDLES[i]) : tint);
   // Red pine: grey plates at the foot, orange red bark from about a third of the height upwards.
   const woodColor = (wood, high, species, tint) => {
     const c = grey(wood.shade, tint);
@@ -112,7 +114,7 @@ export function createStreetTrees({ THREE }, scene) {
     g.setAttribute('position', attribute(join(Float32Array, wood.position, sprays.position).map(v => v / high), 3));
     g.setAttribute('normal', attribute(join(Int8Array, wood.normal, sprays.normal), 4, true));
     g.setAttribute('uv', attribute(join(Float32Array, wood.uv, sprayUv(sprays, season, species)), 2));
-    g.setAttribute('color', attribute(join(Float32Array, woodColor(wood, high, species, tint), grey(sprays.shade, tint)), 3));
+    g.setAttribute('color', attribute(join(Float32Array, woodColor(wood, high, species, tint), leafColor(sprays, species, tint)), 3));
     g.setAttribute('aBark', attribute(new Uint8Array(n + m).fill(1, 0, n), 1));
     g.setIndex(attribute(join(n + m > 65535 ? Uint32Array : Uint16Array, wood.index, sprays.index.map(i => i + n)), 1));
     return g;
@@ -128,7 +130,7 @@ export function createStreetTrees({ THREE }, scene) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark=aBark;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vBark;uniform sampler2D tBark,tBarkN;')
-        .replace('#include <map_fragment>', `vec4 sampledDiffuseColor=${needles ? 'texture2D(map,vMapUv,-1.);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.3)*1.35,0.,1.)' : 'texture2D(map,vMapUv)'};vec4 barkColor=texture2D(tBark,vMapUv);
+        .replace('#include <map_fragment>', `vec4 sampledDiffuseColor=${needles ? 'texture2D(map,vMapUv,-1.);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.2)*1.25,0.,1.)' : 'texture2D(map,vMapUv)'};vec4 barkColor=texture2D(tBark,vMapUv);
 bool wood=vBark>.5;if(wood)sampledDiffuseColor=vec4(barkColor.rgb,1.);
 diffuseColor*=sampledDiffuseColor;vec3 photo=diffuseColor.rgb*vColor.rgb;`)
         // Bark relief without tangents, from the screen derivatives of the position and the uv.
@@ -194,7 +196,7 @@ normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):
       for (const species of list) {
         const head = trees.heads.find(h => h.name === species), block = growTree(trees, head, LEVELS.block);
         made[species] = { crown, tint,
-          C: coarse(block.sprays, head.high, sprayUv(block.sprays, season, species), grey(block.sprays.shade, tint)),
+          C: coarse(block.sprays, head.high, sprayUv(block.sprays, season, species), leafColor(block.sprays, species, tint)),
           T: coarse(block.wood, head.high, block.wood.uv.map(v => v / 2.4), woodColor(block.wood, head.high, species, [.5, .46, .4])),
         };
         await breathe();

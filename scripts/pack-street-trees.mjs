@@ -44,7 +44,13 @@ function redPine(tree) {
   const kept = [];
   for (let at = 0; at < tree.sprays.length; at += 22) {
     const spray = Buffer.from(tree.sprays.subarray(at, at + 22)), p = read(spray, 0);
-    if (!gone[parent(p, chains.length)] && p[1] > tree.high * .4) kept.push(spray);
+    if (gone[parent(p, chains.length)] || p[1] < tree.high * .4) continue;
+    // The crown spreads, so close it again: larger sprays, each crossed by a second one turned a quarter around the stem.
+    spray[15] = Math.min(255, spray[15] * 1.35);
+    const cross = Buffer.from(spray), [ax, ay, az, fx, fy, fz] = [6, 7, 8, 9, 10, 11].map(k => spray.readInt8(k) / 127);
+    [ay * fz - az * fy, az * fx - ax * fz, ax * fy - ay * fx].forEach((v, k) => cross.writeInt8(Math.max(-127, Math.min(127, Math.round(v * 127))), 9 + k));
+    cross[15] *= .85;
+    kept.push(spray, cross);
   }
   // Bend the rest: the crown spreads and flattens towards the top, the trunk leans one way and back.
   const smooth = t => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
@@ -57,8 +63,12 @@ function redPine(tree) {
   };
   const alive = chains.filter((_, i) => !gone[i]);
   for (const { n, wood } of alive) for (let i = 0; i < n; i++) bend(wood, i * 10);
-  for (const spray of kept) bend(spray, 0);
-  tree.high *= .55 + .45 * .72; tree.wide *= wide / Math.max(...points.flat().map(p => Math.hypot(p[0], p[2])));
+  for (const spray of kept) {
+    bend(spray, 0);
+    const [ax, ay, az, fx, , fz] = [6, 7, 8, 9, 10, 11].map(k => spray.readInt8(k) / 127), size = spray[15] / 150;
+    high = Math.max(high, read(spray, 0)[1] + Math.max(0, ay) * size + Math.abs(az * fx - ax * fz) * size / 2);
+  }
+  tree.high = high; tree.wide *= wide / Math.max(...points.flat().map(p => Math.hypot(p[0], p[2])));
   tree.lengths = Buffer.concat(alive.map(({ n }) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; }));
   tree.wood = Buffer.concat(alive.map(c => c.wood)); tree.sprays = Buffer.concat(kept);
 }
