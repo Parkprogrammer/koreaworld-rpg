@@ -977,6 +977,7 @@ D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); }
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
 canvas.addEventListener('webglcontextrestored', () => {
   // 청크 셸은 그래픽 카드에만 있다(shell-pool.js). 모두 내려놓아 스트리머가 땅과 건물을 다시 올리게 한다. 안 그러면 땅이 사라진 채 남았다.
+  if (globalThis.__koopLean) streamer.setQuality('low'); // index.html made the next picture lighter (koop.lean)
   streamer.preempt(-9e6, -9e6); streamer.update(V3(-9e6, 0, -9e6), null, true); streamer.preempt(st.pos.x, st.pos.z);
   contextLost = false; resumeFrames(12);
 });
