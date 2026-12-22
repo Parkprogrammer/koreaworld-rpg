@@ -1,3 +1,4 @@
+import { meshoptModule } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
@@ -1038,7 +1039,7 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-export const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('../gltf-lazy.js'), import(/* @vite-ignore */ new URL('lib/meshopt_decoder.js', document.baseURI).href)]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
+export const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   loadTexture(i) {
@@ -1046,7 +1047,7 @@ export const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('../gltf
     if (!/^tex\//.test(u || '')) return null;
     return (shareTex[u] ||= p.loadTextureImage(i, t.source, p.textureLoader).then(x => x || Promise.reject(delete shareTex[u])));
   },
-}))));
+}))).catch(err => { gltfLoaderP = null; throw err; }));
 function disposeGlb(obj) {
   const res = new Set();
   obj.traverse(o => {
