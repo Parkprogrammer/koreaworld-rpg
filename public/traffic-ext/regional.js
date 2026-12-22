@@ -1880,24 +1880,23 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
 //   여유가 오래 이어지면 10%씩 되돌린다. 끄는 차는 멀리 있을 때만 사라진다(traffic off 판정에 곱함). 버스, 경찰, 구급차는 그대로.
 //   저사양(휴대폰)은 30 fps, 나머지는 45 fps 아래를 느리다고 본다. 자동화 브라우저(시험)는 늘 100% (node 시험도 100%, globalThis.__koopDevTraffic = 1 이면 켬, 0과 1 사이 값이면 그 몫으로 고정)
 // Seoul extra car slots (src/traffic/index.js TR_X, ag.xtra): busy Seoul roads carry far more cars than the base fleet (Gangnam-daero
-//   about 160k vehicles a day, MOLIT/KOTI 2017 estimate; the base fleet showed about a tenth of that within 150 m). Their share in service
-//   follows the whole frame interval EMA (devTraffic above: main thread and GPU waits, hitches over 250 ms left out): up a tenth a
-//   second while it stays under 18 ms (60 Hz with room) and the device level devK is 1, down a fifth a second above 20 ms (then no growth for 15 s),
-//   held in between. Low spec, a device slow-down, automated browsers and node tests keep the base fleet; globalThis.__koopTrafficX (0 to 1)
-//   sets the share. Off agents leave only out of view (traffic off rule), so the change is never seen.
+//   about 160k vehicles a day, MOLIT/KOTI 2017 estimate; the base fleet showed about a tenth of that within 150 m). Their share follows
+//   what the traffic itself costs: the EMA of its update time in ms (ms). It starts full, steps down a fifth a second while ms is over 4
+//   (then no growth for 15 s) and back up a tenth a second under 3. The whole frame interval was the first gate, but on the reference
+//   Mac (M5 Pro, 2026-12-22) it sat at 23 to 25 ms with or without the extra cars (share 1: 23.2 ms mean, share 0: 24.7 ms), so it
+//   kept them off for a cost they did not cause. Low spec, a device slow-down (devK < 1), automated browsers and node tests keep the
+//   base fleet; globalThis.__koopTrafficX (0 to 1) sets the share. Off agents leave only out of view (traffic off rule).
 export function extraShare() {
-  let k = 0, t = 0, hold = 0;
-  return (dt, emaF, devK, low) => {
+  let k = 1, t = 0, hold = 0;
+  return (dt, ms, devK, low) => {
     const F = globalThis.__koopTrafficX;
     if (F >= 0) return (k = Math.min(1, F));
-    if (low || devK < 1 || !globalThis.document || globalThis.navigator?.webdriver) return (k = 0);
+    if (low || devK < 1 || !globalThis.document || globalThis.navigator?.webdriver) return 0;
     if ((t += dt) < 1) return k;
     t = 0;
-    const e = emaF ? emaF() : 0;
-    // after a step down it waits 15 s before growing again, so cars added near the limit do not swing the share up and down
-    if (e > 20) { hold = 15; return (k = Math.max(0, k - .2)); }
+    if (ms > 4) { hold = 15; return (k = Math.max(0, k - .2)); }
     if (hold > 0) { hold--; return k; }
-    return (k = e > 0 && e < 18 ? Math.min(1, k + .1) : k);
+    return (k = ms < 3 ? Math.min(1, k + .1) : k);
   };
 }
 
@@ -1921,6 +1920,6 @@ export function devTraffic(toast) {
     }
     return k;
   };
-  f.ema = () => ema; // whole frame interval EMA in ms (0 before the first frames or in tests), read by extraShare
+  f.ema = () => ema; // whole frame interval EMA in ms (0 before the first frames or in tests)
   return f;
 }
