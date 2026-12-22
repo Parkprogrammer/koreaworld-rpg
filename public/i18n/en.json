@@ -16367,5 +16367,12 @@
   "충전 Charging ↑": "Charging ↑",
   "충전 Charging →": "Charging →",
   "커피 COFFEE": "COFFEE",
-  "충전 CHARGING": "CHARGING"
+  "충전 CHARGING": "CHARGING",
+  "승객으로 탑승합니다.": "You will fly as a passenger.",
+  "조종석을 예약했습니다. 출발까지 기내에서 기다리세요.": "Pilot seat reserved. Wait inside the aircraft until departure.",
+  "조종석을 예약할 수 없어 승객으로 탑승합니다.": "Pilot seat unavailable. You will fly as a passenger.",
+  "비행기에서 내렸습니다.": "You have left the aircraft.",
+  "비행기에서 내리기": "Leave aircraft",
+  "조종사가 있습니다. 기내에서 기다리면 함께 출발합니다.": "A pilot is on board. Stay in the cabin to fly together.",
+  "조종사와 함께 출발": "Pilot on board"
 }
