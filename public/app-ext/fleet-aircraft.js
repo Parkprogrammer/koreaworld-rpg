@@ -7,9 +7,8 @@ import { flightPanel } from './flight-panel.js';
 
 export const JET_ID = 'airliner';
 // 연료: 연료통 L, 순항할 때 시간당 L. 같은 급의 흔한 제원 어림(추정): 4인승 단발기 200, 34; 4톤급 쌍발 헬기 900, 300; 통로 하나 여객기 23,500, 3,000.
-//   땅에서 엔진만 켜 두면 idle, 힘을 빼고 내려가면 glide, 힘껏 밀면 1, 부스트는 boost 배(추정)
+//   땅에서 엔진만 켜 두면 idle, 힘을 빼고 내려가면 glide, 힘껏 밀면 1(추정)
 export const AIR_FUEL = { plane_4s: { tank: 200, Lh: 34, idle: .15, glide: .35 }, heli: { tank: 900, Lh: 300, idle: .5, glide: .9 }, airliner: { tank: 23500, Lh: 3000, idle: .12, glide: .3 } };
-const BOOST_BURN = 1.6;
 /** dt초 동안 쓴 연료(L), k는 힘 비율 */
 export const airUse = (id, dt, k = 1) => AIR_FUEL[id].Lh / 3600 * dt * k;
 // 왼쪽 조종석에 앉은 눈 [x, y, z](모형 좌표 m, 앞 +z 왼쪽 +x)과 카메라 최소 거리. 좌석 위치는 scripts/lib/craft/aircraft-models.mjs, 눈높이는 방석 위 약 0.75 m(추정)
@@ -69,12 +68,13 @@ function createParachute() {
   return m;
 }
 
-// 여객기 비행 (조종은 경비행기와 같은 키). 공개 자료의 같은 급: 이륙 속도 약 75 m/s(145 kt), 고도 3 km 아래 제한 속도 250 kt = 128 m/s.
+// 최대 속도는 제원(fleetSpecs maxSpeed) 한 곳에서 읽고, 항공기에는 부스트가 없다. 여객기: 순항 마하 0.78(833 km/h).
+//   헬리콥터: 같은 급 H135 최대 259 km/h(제조사 제원). 경비행기: 놀이로 300 km/h(같은 급 172 는 순항 230 km/h).
+// 여객기 비행 (조종은 경비행기와 같은 키). 이륙 속도 약 75 m/s(145 kt). 실제의 고도 3 km 아래 250 kt 제한은 두지 않는다(놀이, 게임 최고 고도가 2.6 km).
 //   가속은 놀이로 실제(약 2 m/s2)보다 빠르게 두어 활주 거리가 약 350 m 다. 돌기는 기울기로 정해지는 실제 선회율 g tan(기울기) / 속도
 const JET = { fly: 62, full: 80, sink: 9, taxi: 9, turn: .22, roll: .5, pitch: .3, gearUp: 25 };
-function stepJet(c, ud, lr, acc, brk, boost, air, dt) {
-  const top = (boost ? 180 : 128) * (c.eng || 1);
-  c.speed = acc ? (c.speed > top ? max(top, c.speed - 6 * dt) : min(top, c.speed + (boost ? 13 : 8) * dt)) : brk ? max(air ? 60 : -2, c.speed - (air ? 5 : 9) * dt) : c.speed * pow(air ? .985 : .95, dt);
+function stepJet(c, ud, lr, acc, brk, air, dt, top) {
+  c.speed = acc ? (c.speed > top ? max(top, c.speed - 6 * dt) : min(top, c.speed + 8 * dt)) : brk ? max(air ? 60 : -2, c.speed - (air ? 5 : 9) * dt) : c.speed * pow(air ? .985 : .95, dt);
   const lift = clamp((c.speed - JET.fly) / (JET.full - JET.fly), 0, 1);
   if (air) {
     c.pitch = clamp((c.pitch || 0) + (ud * .22 - (c.pitch || 0) * .7) * dt, -.2, JET.pitch);
@@ -90,17 +90,17 @@ function stepJet(c, ud, lr, acc, brk, boost, air, dt) {
 }
 
 let contacts, contactsOf;
-function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll) {
+function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll, spec) {
   if (contactsOf !== coll) { contactsOf = coll; contacts = createContacts(coll); }
-  const FC = getSh().ui.fltC, lr = -axes(keys)[1], dry = c.fuel <= 0; let [fb, , boost, ud, acc, brk] = axes(keys);
+  // Space 상승, Shift 하강(휴대폰 하강 버튼은 ControlLeft). C 는 차와 같이 시점이라 여기서 읽지 않는다
+  const FC = getSh().ui.fltC, [fb, side, shift, , gas, brk] = axes(keys), lr = -side, dry = c.fuel <= 0, acc = dry ? 0 : gas, ud = +keys.has('Space') - +(shift || keys.has('ControlLeft'));
   // 연료가 떨어지면 엔진이 멈춰 활공하고(헬기는 바람으로 로터를 돌리며 내려간다), 많이 부서지면 자동차처럼 힘이 준다
-  const pw = c.eng = dry ? 0 : (c.hp ?? 100) < 30 ? .62 : 1;
-  if (dry) acc = boost = 0;
+  const pw = dry ? 0 : (c.hp ?? 100) < 30 ? .62 : 1;
   const g = heightAt(c.pos.x, c.pos.z), isJ = id === JET_ID, isC = id === FC[5] || isJ;
-  if (isJ) stepJet(c, ud, lr, acc, brk, boost, c.pos.y > g + .35, dt);
+  const top = spec.maxSpeed * (pw || 1);
+  if (isJ) stepJet(c, ud, lr, acc, brk, c.pos.y > g + .35, dt, top);
   else if (isC) {
-    const top = (boost ? 115 : 84) * pw;
-    c.speed = acc ? (c.speed > top ? max(top, c.speed - 12 * dt) : min(top, c.speed + (boost ? 36 : 25) * dt)) : brk ? max(-4, c.speed - 24 * dt) : c.speed * pow(.94, dt);
+    c.speed = acc ? (c.speed > top ? max(top, c.speed - 12 * dt) : min(top, c.speed + 25 * dt)) : brk ? max(-4, c.speed - 24 * dt) : c.speed * pow(.94, dt);
     if (c.pos.y > g + .35) {
       c.pitch = clamp((c.pitch || 0) + (ud * .85 - (c.pitch || 0) * 1.3) * dt, -.55, .65);
       c.roll = clamp((c.roll || 0) + (-lr * 1.6 - (c.roll || 0) * 2.4) * dt, -.85, .85);
@@ -110,12 +110,13 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
       c.pitch = clamp((c.pitch || 0) + (ud * .75 - (c.pitch || 0) * 3.5) * dt, -.1, .18); // 꼬리가 땅에 닿지 않게
       c.yaw += lr * (c.speed / 12) * dt;
     }
-    c.vy = lerp(c.vy || 0, max(0, c.speed - 11) * (.42 + (c.pitch || 0) * 1.8) * cos(c.roll || 0) - 5.5, min(1, dt * 3));
+    // 오르내림은 기수 방향을 따른다: 수평이면 고도를 지키고, Shift 로 기수를 내리면 내려간다. 뜨는 속도 22~32 m/s(같은 급 이륙 약 28 m/s) 아래에서는 가라앉고, 크게 기울이면 양력을 잃어 조금씩 내려간다
+    c.vy = lerp(c.vy || 0, lerp(-9, c.speed * sin(c.pitch || 0) - c.speed * (1 - cos(c.roll || 0)) * .25, clamp((c.speed - 22) / 10, 0, 1)), min(1, dt * 3));
   } else {
-    // 땅이 가까우면 하강을 늦춰 사뿐히 앉는다. 부스트(Shift)로 내리꽂으면 그대로 부딪힌다
-    const slow = -2 - 1.2 * max(0, c.pos.y - g), sink = dry ? max(-9 + 3 * min(0, ud), slow) : max(ud * (boost ? 34 : 22) * (ud > 0 ? pw : 1), boost ? -34 : slow);
+    // 땅이 가까우면 하강을 늦춰 사뿐히 앉는다
+    const slow = -2 - 1.2 * max(0, c.pos.y - g), sink = dry ? max(-9 + 3 * min(0, ud), slow) : max(ud * 22 * (ud > 0 ? pw : 1), slow);
     c.vy = lerp(c.vy || 0, sink, min(1, dt * 3.5));
-    c.speed = lerp(c.speed, fb * (boost ? 92 : 66) * (dry ? .45 : pw), min(1, dt * 2.4));
+    c.speed = lerp(c.speed, fb * (dry ? spec.maxSpeed * .45 : top), min(1, dt * 2.4));
     c.yaw += lr * 1.45 * dt;
     const air = c.pos.y > g + .3;
     c.pitch = air ? clamp(-c.speed / 130, -.35, .28) : 0; c.roll = air ? clamp(-lr * .28, -.35, .35) : 0;
@@ -142,12 +143,12 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
   } else c.airT = (c.airT || 0) + dt;
   c.agl = max(0, c.pos.y - g1);
   // 계기에 보일 출력: 누른 조작이 엔진에 천천히 전해진다(추정). 헬리콥터는 떠 있기만 해도 절반쯤 쓴다
-  c.power = lerp(c.power || 0, dry ? 0 : isC ? acc ? boost ? 1 : .85 : brk ? .05 : .2 : c.agl > .3 || ud > 0 ? clamp(.55 + ud * .25 + abs(fb) * .15 + (boost ? .05 : 0), .2, 1) : .2, min(1, dt * 1.6));
+  c.power = lerp(c.power || 0, dry ? 0 : isC ? acc ? 1 : brk ? .05 : .2 : c.agl > .3 || ud > 0 ? clamp(.55 + ud * .25 + abs(fb) * .15, .2, 1) : .2, min(1, dt * 1.6));
   // 기울어진 채 닿으면 바퀴보다 날개 끝, 기수, 꼬리, 로터가 먼저 땅을 친다
   const rub = contacts.scrape(c, id, dt, heightAt);
   if (rub?.imp) c.onHit?.(rub.imp, 0, 0); else if (rub?.drag) c.onHit?.(0, 0, 0, rub.drag);
   const M = AIR_FUEL[id];
-  c.burn = dry ? 0 : acc || !isC && c.airT ? (boost ? BOOST_BURN : 1) * (isC ? 1 : M.glide + (1 - M.glide) * min(1, abs(fb) + max(0, ud))) : c.airT ? M.glide : M.idle;
+  c.burn = dry ? 0 : acc || !isC && c.airT ? isC ? 1 : M.glide + (1 - M.glide) * min(1, abs(fb) + max(0, ud)) : c.airT ? M.glide : M.idle;
   const fx = -sin(c.yaw), fz = -cos(c.yaw), vx = fx * c.speed + (c.kickX || 0), vz = fz * c.speed + (c.kickZ || 0);
   const tall = isJ ? 6 : 2.4, ceil = coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, py, c.pos.y + tall) : Infinity;
   if (c.pos.y + tall > ceil) { c.pos.y = max(g1, ceil - tall); if (c.vy > 0) c.vy = 0; }

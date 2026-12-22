@@ -447,7 +447,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       const c = st.car;
       if (c.vy > 0) loose = isAir(currentId); // 터지며 들썩인 기체도 다시 내려앉는다
       if (loose) {
-        const imp = fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane');
+        const imp = fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane', coll, currentId);
         if (imp) { loose = false; if (imp > 6) damage.hit(imp * 1.5); }
         clampWorld(c.pos); c.agl = c.pos.y - padAt(c.pos.x, c.pos.z);
         pose(c);
@@ -460,10 +460,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if (c.wrecked) {
         const fx = -sin(c.yaw), fz = -cos(c.yaw);
         c.kickX = (c.kickX || 0) + fx * c.speed; c.kickZ = (c.kickZ || 0) + fz * c.speed; c.speed = 0;
-        fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane'); clampWorld(c.pos); velVec.set(c.kickX, c.vy, c.kickZ); pose(c);
+        fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane', coll, currentId); clampWorld(c.pos); velVec.set(c.kickX, c.vy, c.kickZ); pose(c);
       } else {
         c.vid = currentId; c.ev = false; fuelSlot(c);
-        updateAircraft(root, currentId, c, keys, dt, padAt, clampWorld, velVec, coll);
+        updateAircraft(root, currentId, c, keys, dt, padAt, clampWorld, velVec, coll, FleetSpecs[currentId]);
         burnAir(c, dt);
       }
     }
