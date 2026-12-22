@@ -7,7 +7,7 @@
 One line in `public/people/switch.js`:
 
 ```js
-export const ON = false;   // true draws the realistic people, false the earlier ones
+export const ON = true;   // true draws the realistic people, false the earlier ones
 ```
 
 The line below it, `PHONES`, says whether `ON` counts on phones and tablets too. It stays `false` until the new people need less memory there.
@@ -80,7 +80,7 @@ Two traps found while writing these tests:
 `public/people/switch.js`의 한 줄이 전부입니다.
 
 ```js
-export const ON = false;   // true면 실사풍 인물, false면 지금까지의 인물
+export const ON = true;   // true면 실사풍 인물, false면 지금까지의 인물
 ```
 
 바로 아래 줄 `PHONES`는 `ON`을 휴대폰과 태블릿에도 적용할지 정합니다. 휴대폰에서 메모리를 더 줄일 때까지 `false`로 둡니다.
