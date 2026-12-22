@@ -13,6 +13,7 @@
 - 화질 단계: `?tier=top|high|medium|phone`으로 고정합니다. 단계는 `src/webgpu/light/tiers.js`에 있습니다.
 - 시간 재기: `?time=1`로 열고 콘솔에서 `await __koopTimes()`를 실행하면 프레임 간격, 스크립트 시간, 패스별 GPU 시간이 나옵니다.
 - 보호장치: WebGPU가 없거나 준비에 실패하면 처음부터 원래 게임을 열고, 도중에 멈추면 원래 게임의 같은 자리에서 이어 갑니다. 실패는 하루 동안 기억합니다 (`src/webgpu/guard.js`, `public/lib/come-back.js`).
+- 비, 눈, 낙엽: WebGPU에서는 `src/webgpu/effects/weather.js`가 방울, 송이, 잎을 GPU 계산으로 움직입니다. 지붕, 처마, 차, 길에 닿으면 멈추고 처마 밑은 마릅니다. 세기, 바람, 색은 계속 `public/app-ext/precip.js`가 정합니다. 오류가 나거나 WebGL 2이면 원래 비와 눈을 그립니다. 수는 `tiers.js`의 `weather`이며 눈으로 맞춘 추정값입니다. 시험: `ONLY=weather node tests/webgpu-pipeline.mjs`.
 - 속도 표시: 시험판 화면 아래의 숫자를 누르면 자세한 값과 비교 단추가 나옵니다. 비교는 강남대로 같은 구간에서 새 그래픽과 지금 게임을 차례로 재고 한 표로 보여 줍니다. 기본 게임에서는 `?meter=1`로 켭니다 (`public/app-ext/speed-card.js`).
 - 비교: `npm run test:webgpu [장면]`이 원래 셰이더와 새 재질을 같은 값으로 그려 픽셀을 대조합니다. 재질을 옮길 때마다 `tests/webgpu/scenes/`에 장면을 추가합니다.
 - 남은 일: 콘솔의 `__koopUnported`가 아직 옮기지 않은 재질을 보여 줍니다. 통째로 만든 셰이더는 옮길 때까지 숨기고, 덧댄 셰이더는 기본 재질로 그립니다.
@@ -28,6 +29,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Public trial: every deployment also publishes `/webgpu.html` beside the game. It uses the same saves as the normal game. If its build fails, the game still deploys.
 - Quality tiers: pin one with `?tier=top|high|medium|phone`. They are defined in `src/webgpu/light/tiers.js`.
 - Timing: open with `?time=1` and run `await __koopTimes()` in the console. It returns the gap between frames, script time and GPU time by pass.
+- Rain, snow and leaves: on WebGPU, `src/webgpu/effects/weather.js` moves drops, flakes and leaves in a compute step. They stop on roofs, awnings, cars and the road, so it stays dry under cover. Strength, wind and colour still come from `public/app-ext/precip.js`. After an error, and on WebGL 2, the game draws its own rain and snow. Counts are in `weather` in `tiers.js`, tuned by eye (estimated). Test: `ONLY=weather node tests/webgpu-pipeline.mjs`.
 - Speed on screen: tap the number at the bottom of the trial page for details and a compare button. It measures the new and the current picture one after the other on the same stretch of Gangnam-daero and shows one table. `?meter=1` turns it on in the default game (`public/app-ext/speed-card.js`).
 - Compare: `npm run test:webgpu [scene]` draws the shipped shader and the new material with the same values and compares pixels. Add a scene in `tests/webgpu/scenes/` with every port.
 - What is left: `__koopUnported` in the console lists materials without a port. A whole custom shader stays hidden until ported. A patched built-in material is drawn as the plain built-in.
@@ -66,6 +68,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 29. A new `scene.environment` picture changes the key of every lit shader, and Three builds about 110 of them again. `environment.js` keeps one picture node per scene and only changes what it holds.
 30. A new street needs many shaders at once. `build-pace.js` gives them 6 ms per frame. What is not built yet waits a few frames instead of stopping the picture.
 31. Three places an instance that has its own shape (`morphTexture`) itself, after the patch has run. A patch may still read `instanceMatrix`, so the runner hands it out there too.
+32. Shadows are drawn from the far sides of things. A depth picture that needs the near sides, such as the tops of roofs for rain, mirrors its camera instead, see `effects/weather.js`. A thing that the GPU moves has no last position: set `airborneNode` on its material, or write `vec4(4, 4, 0, 1)` to `motion`, and it leaves no trail.
 
 ### Devices that cannot run it
 

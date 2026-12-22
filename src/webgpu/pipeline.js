@@ -14,6 +14,7 @@ import { createFinish } from './light/grade.js';
 import { pointScale } from './ports/sky-points.js';
 import { skipStill } from './still.js';
 import { SunCascades } from './light/sun-cascades.js';
+import { createWeather } from './effects/weather.js';
 
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
 
@@ -83,6 +84,8 @@ export function createPicture(renderer) {
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
   const pacer = createPacer(handheld ? 1000 / 30 : 1000 / 60);
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
+  // Storage buffers in the vertex stage need WebGPU. The WebGL 2 backend keeps the rain and snow of the game.
+  const weather = webgpu ? createWeather(renderer) : null;
   const chains = new Map();
   const drop = () => { for (const c of chains.values()) c.dispose(); chains.clear(); };
   function use(next) {
@@ -117,7 +120,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, still, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, weather, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
     // Every object writes its values again in the next pictures.
     refresh() { renew = 4; },
@@ -135,7 +138,7 @@ export function createPicture(renderer) {
       const { builds } = renderer;
       if (builds) { builds.next(); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
       const now = performance.now();
-      const before = scale;
+      const before = scale, seconds = (now - last) / 1000;
       if (!pinnedTier) scale = pacer.step(now - last, scale, tier);
       renew = scale !== before || frames < 4 ? 3 : renew - 1;
       last = now;
@@ -148,6 +151,8 @@ export function createPicture(renderer) {
         if (auto) scene.updateMatrixWorld();
         scene.matrixWorldAutoUpdate = false;
         camera.updateMatrixWorld();
+        // Only the street has weather. A hall or a room is a scene of its own.
+        if (!sun || sun.parent === scene) weather?.step(scene, camera, seconds, tier);
         if (sun?.parent === scene) { cascades.follow(camera, tier); cascades.draw(renderer, scene); }
         chainFor(scene, camera).render(scale);
       }
