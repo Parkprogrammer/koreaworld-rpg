@@ -63,9 +63,12 @@ try {
   assert.equal(hexAt(ims['traffic-greenBus'], 0), 0xd42930, 'Red bus livery on greenBus (even slot)');
   assert.equal(hexAt(ims['traffic-greenBus'], 1), 0x165cc7, 'Blue bus livery on greenBus (odd slot)');
 
-  // 3) Bus geometry augmented with LED board + 2 headlights + 2 taillights (5 boxes * 24 verts = +120 verts)
+  // 3) The street bus is drawn as baked: the pack already holds its LED boards and lamps
   const busVerts = ims['traffic-blueBus'].geometry.attributes.position.count;
-  assert.equal(busVerts, baseShuttleVerts + 120, 'Bus geometry should include LED + headlights + taillights');
+  assert.equal(busVerts, baseShuttleVerts, 'Bus geometry comes straight from the pack');
+  { const c = ims['traffic-blueBus'].geometry.attributes.color, p = ims['traffic-blueBus'].geometry.attributes.position, led = new Set();
+    for (let i = 0; i < c.count; i++) if (c.getY(i) > .8 && c.getX(i) < .05) led.add(p.getZ(i) > 5 ? 'front' : p.getZ(i) < -5 ? 'rear' : p.getX(i) > 0 ? 'left' : 'right');
+    assert.equal(led.size, 4, 'LED boards on all four sides'); }
 
   // 4) Shader compile hook + TOD uNight synchronization
   const shader = {
