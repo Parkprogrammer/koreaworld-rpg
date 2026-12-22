@@ -37,6 +37,7 @@ WORKDIR /app
 # Copy only runtime files required by backbone.py, macro-service.mjs, and mind-service.mjs
 COPY research/nationsim/ research/nationsim/
 COPY research/seoulsim/macro-service.mjs research/seoulsim/macro-service.mjs
+COPY research/seoulsim/experiment-runner.mjs research/seoulsim/experiment-runner.mjs
 COPY research/seoulsim/korean-calibrator.mjs research/seoulsim/korean-calibrator.mjs
 COPY research/seoulsim/society/ research/seoulsim/society/
 COPY research/seoulsim/data/living-pop-gu-2025.json research/seoulsim/data/living-pop-gu-2025.json
