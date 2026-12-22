@@ -20,16 +20,16 @@ import { bench, bins, board } from './park-furniture.js';
 export const BIG = ['seoul-forest', 'olympic', 'boramae', 'childrens-grand', 'dream-forest'];
 export const T = { hedge: 0, yew: 1, azalea: 2, ball: 3, silver: 4, muhly: 5, liriope: 6 };
 const lin = c => c.map(v => v ** 2.2), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const GRANITE = lin([.66, .65, .62]), SOIL = lin([.30, .23, .17]), LOG = lin([.47, .35, .24]), ROPE = lin([.70, .62, .46]);
-const STRAW = [lin([.74, .62, .38]), lin([.68, .55, .32]), lin([.78, .67, .44])], CORD = lin([.42, .32, .18]);
+const GRANITE = lin([.55, .54, .52]), SOIL = lin([.27, .23, .19]), LOG = lin([.42, .35, .28]), ROPE = lin([.70, .62, .46]);
+const STRAW = [lin([.62, .53, .35]), lin([.57, .47, .30]), lin([.66, .57, .39])], CORD = lin([.42, .32, .18]);
 
 // ---- season -------------------------------------------------------------------------------------------------------------------------
 //            hedge            yew              azalea           ball             silver           muhly            liriope
 const TONE = {
-  summer: [[.35, .47, .19], [.21, .34, .17], [.32, .46, .19], [.33, .46, .18], [.46, .58, .28], [.44, .54, .28], [.24, .38, .17]],
-  spring: [[.42, .53, .20], [.24, .37, .17], [.40, .52, .21], [.40, .52, .20], [.50, .57, .30], [.50, .54, .30], [.27, .40, .18]],
-  autumn: [[.36, .45, .19], [.21, .33, .17], [.44, .31, .16], [.35, .44, .18], [.72, .62, .38], [.84, .52, .62], [.25, .37, .17]],
-  bare: [[.38, .43, .21], [.22, .32, .18], [.42, .27, .17], [.38, .42, .20], [.76, .65, .45], [.72, .60, .45], [.29, .37, .19]],
+  summer: [[.35, .47, .19], [.21, .34, .17], [.32, .46, .19], [.33, .46, .18], [.46, .58, .28], [.44, .54, .28], [.31, .44, .22]],
+  spring: [[.42, .53, .20], [.24, .37, .17], [.40, .52, .21], [.40, .52, .20], [.50, .57, .30], [.50, .54, .30], [.33, .45, .23]],
+  autumn: [[.36, .45, .19], [.21, .33, .17], [.44, .31, .16], [.35, .44, .18], [.72, .62, .38], [.84, .52, .62], [.32, .43, .22]],
+  bare: [[.40, .45, .26], [.26, .35, .22], [.43, .33, .24], [.40, .44, .24], [.68, .59, .44], [.65, .56, .44], [.36, .44, .26]],
 };
 const LT = Object.fromEntries(Object.entries(TONE).map(([k, v]) => [k, v.map(lin)]));
 const ramp = (d, a, b, c, e) => d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d <= c ? 1 : (e - d) / (e - c);
@@ -57,7 +57,7 @@ export const treatOf = h => { for (const [k, w] of MIX) if ((h -= w) < 0) return
 // stretches of one side: [from, to, treatment, row of trees behind it], 11 to 26 m long with 3 to 5 m openings between (benches stand there)
 export function stretches(len, seed) {
   const out = []; let s = 2.5 + 3 * hash(seed, 1), i = 2;
-  while (s < len - 5) { const L = 11 + 15 * hash(seed, i), e = Math.min(len - 2.5, s + L); out.push([s, e, treatOf(hash(seed, i + 100)), hash(seed, i + 200) < .62]); s = e + 3 + 2 * hash(seed, i + 300); i++; }
+  while (s < len - 5) { const L = 11 + 15 * hash(seed, i), e = Math.min(len - 2.5, s + L); out.push([s, e, treatOf(hash(seed, i + 100)), hash(seed, i + 200) < .5]); s = e + 3 + 2 * hash(seed, i + 300); i++; }
   return out;
 }
 // distance to the nearest way surface (centre line less half its width) from a grid of segments
@@ -80,19 +80,21 @@ export function groveAt(x, z) {
 }
 // collects the pieces of one 250 m tile or small park. env: { free(x, z, r) is the ground there usable, H(x, z) ground height }
 export function planter(env) {
-  const out = { fol: [], box: [], lamps: [], trees: [], wraps: [], coll: [] }, occ = new Map();
+  const out = { fol: [], box: [], lamps: [], trees: [], wraps: [], coll: [] }, occ = new Map(), trunks = new Map();
   const cellOf = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4);
   const taken = (x, z, r) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const o of occ.get(cellOf(x + i * 4, z + j * 4)) || []) if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + r) ** 2) return true; return false; };
   const take = (x, z, r) => { const k = cellOf(x, z); occ.has(k) ? occ.get(k).push([x, z, r]) : occ.set(k, [[x, z, r]]); };
+  const trunkNear = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of trunks.get(cellOf(x + i * 4, z + j * 4)) || []) if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < .3) return true; return false; };
   const { free, H } = env, h2 = (x, z, k) => hash(Math.round(x * 10) + k * 7919, Math.round(z * 10));
   const slope = (x, z, tx, tz, d) => Math.atan2(H(x + tx * d, z + tz * d) - H(x - tx * d, z - tz * d), 2 * d);
   const plant = (type, x, z, yaw, sx, sy, sz, sink = .04) => out.fol.push([type, x, H(x, z) - sink, z, yaw, sx, sy, sz, .84 + .32 * h2(x, z, 3)]);
   const frame = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw), y = H(x, z); return (lx, ly, lz, sz, col, p) => out.box.push([x + c * lx + s * lz, y + ly, z - s * lx + c * lz, yaw, p || 0, ...sz, col]); };
   const solid = (x, z, yaw, hx, hz, top) => { const c = Math.cos(yaw), s = Math.sin(yaw), P = []; for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) P.push(x + c * a + s * b, z - s * a + c * b); const X = [P[0], P[2], P[4], P[6]], Z = [P[1], P[3], P[5], P[7]]; out.coll.push({ pts: new Float32Array(P), x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), top: H(x, z) + top, spark: 0 }); };
   function tree(x, z, pine) {
-    if (!free(x, z, 1.1) || taken(x, z, 1.2)) return false;
-    const r = h2(x, z, 5), h = pine ? 6.5 + r * 5 : 7 + r * 5; take(x, z, 1.6);
-    out.trees.push([x, H(x, z), z, pine ? 1 : h2(Math.round(x / 60) * 60, Math.round(z / 60) * 60, 9) < .22 ? 2 : 0, h, r * 20]);
+    if (!free(x, z, 1.1) || taken(x, z, .7)) return false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of trunks.get(cellOf(x + i * 4, z + j * 4)) || []) if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < 12) return false;
+    const r = h2(x, z, 5), h = pine ? 6.5 + r * 5 : 7 + r * 5; take(x, z, .35); const k = cellOf(x, z); trunks.has(k) ? trunks.get(k).push([x, z]) : trunks.set(k, [[x, z]]);
+    out.trees.push([x, H(x, z) - .1, z, pine ? 1 : h2(Math.round(x / 60) * 60, Math.round(z / 60) * 60, 9) < .22 ? 2 : 0, h, r * 20]);
     if (pine && h2(x, z, 6) < .55) out.wraps.push([x, H(x, z), z, h, r * 20]);
     return true;
   }
@@ -101,21 +103,30 @@ export function planter(env) {
     const at = (s, d) => { const p = line(s); return [p[0] + p[4] * d, p[1] + p[5] * d, Math.atan2(-p[3], p[2]), p]; };
     if (kind === 'hedge' || kind === 'yew') {
       const h = .52 + .36 * hash(seed, 7), w = .5 + .22 * hash(seed, 8);
-      for (let s = a + .5; s <= b - .4; s++) { yield; const [x, z, yaw, p] = at(s, .32 + w / 2); if (!free(x, z, w / 2) || taken(x, z, .3)) continue; const sl = slope(x, z, p[2], p[3], .6); if (Math.abs(sl) > .3) continue; plant(T[kind], x, z, yaw, 1.06, h + Math.abs(sl) * .3, w, .05 + Math.abs(sl) * .3); take(x, z, .3); }
+      let L = []; const end = () => { if (L.length > 3) for (const [x, z, yaw, sl] of L) { plant(T[kind], x, z, yaw, 1.06, h + sl * .3, w, .05 + sl * .3); take(x, z, .3); } L = []; }; // no stubs under 4 m
+      for (let s = a + .5; s <= b - .4; s++) { yield; const [x, z, yaw, p] = at(s, .32 + w / 2), sl = Math.abs(slope(x, z, p[2], p[3], .6)); if (free(x, z, w / 2) && !taken(x, z, .3) && sl <= .3) L.push([x, z, yaw, sl]); else end(); }
+      end();
     } else if (kind === 'azalea' || kind === 'balls' || kind === 'liriope') {
       const rows = kind === 'azalea' ? 2 + (hash(seed, 9) < .5) : kind === 'balls' ? 1 : 3, step = kind === 'azalea' ? .78 : kind === 'balls' ? 1.35 : .42, deep = kind === 'azalea' ? .72 : .4, D = kind === 'balls' ? 1.2 : rows * deep + .25;
-      // bed: dark soil and a granite kerb on the path side and at both ends, in 1 m pieces that follow the ground
-      for (let s = a + .5; s <= b - .4; s++) {
-        yield; const [x, z, yaw, p] = at(s, .22), [mx, mz] = at(s, .22 + D / 2);
-        if (!free(x, z, .1) || !free(mx, mz, D / 2 - .1)) continue;
-        const pit = slope(x, z, p[2], p[3], .5);
-        out.box.push([x, H(x, z) + .03, z, yaw, 0, 1.0, .2, .12, mix(GRANITE, lin([.5, .5, .48]), hash(seed, Math.round(s)) * .6), pit]);
-        const cross = Math.atan2(H(mx + p[4] * .5, mz + p[5] * .5) - H(mx - p[4] * .5, mz - p[5] * .5), 1);
-        out.box.push([mx, H(mx, mz) - .005, mz, yaw, 0, 1.03, .05, D, SOIL, pit, Math.sin(yaw) * p[4] + Math.cos(yaw) * p[5] > 0 ? cross : -cross]);
+      // the bed lies in 1 m pieces that follow the ground: a piece needs free, fairly even ground over its whole depth, a bed 4 pieces in a row
+      const n = Math.floor(b - a), good = []; for (let i = 0; i < n; i++) {
+        yield; const [x, z, , p] = at(a + i + .5, .26), [mx, mz] = at(a + i + .5, .26 + D / 2), [ex, ez] = at(a + i + .5, .1 + D), y = H(x, z);
+        good.push(free(x, z, .1) && free(mx, mz, .3) && free(ex, ez, .1) && !taken(mx, mz, .3) && Math.abs(H(ex, ez) - y) < .34 * D && Math.abs(slope(x, z, p[2], p[3], .5)) < .24);
+      }
+      for (let i = 0; i < n;) { let j = i; while (good[j]) j++; if (j - i < 4) good.fill(false, i, j); i = Math.max(i + 1, j); }
+      const inBed = s => good[Math.floor(s - a)];
+      // granite kerb on the path side and across both ends, dark soil behind it
+      for (let i = 0; i < n; i++) {
+        if (!good[i]) continue; yield; const s = a + i + .5, [x, z, yaw, p] = at(s, .26), [mx, mz] = at(s, .26 + D / 2), pit = slope(x, z, p[2], p[3], .5), col = mix(GRANITE, lin([.44, .44, .43]), hash(seed, i + 40));
+        out.box.push([x, H(x, z) + .02, z, yaw, 0, 1.0, .18, .12, col, pit]);
+        const cross = Math.atan2(H(mx + p[4] * D / 2, mz + p[5] * D / 2) - H(mx - p[4] * D / 2, mz - p[5] * D / 2), D) * (Math.sin(yaw) * p[4] + Math.cos(yaw) * p[5] > 0 ? 1 : -1);
+        out.box.push([mx, H(mx, mz) - .01, mz, yaw, 0, 1.03, .07, D, SOIL, pit, cross]);
+        for (const e of [-1, 1]) if (!good[i + e]) { const [qx, qz] = at(s + e * .5, .26 + D / 2); out.box.push([qx, H(qx, qz) + .02, qz, yaw, 0, .12, .18, D, col, pit, cross]); }
+        take(mx, mz, .5);
       }
       for (let r = 0; r < rows; r++) for (let s = a + .5 + (r % 2) * step / 2; s <= b - .5; s += step) {
-        yield; const j = h2(a + s, r, 11 + seed % 97), [x, z, yaw] = at(s + (j - .5) * .2, .22 + (kind === 'balls' ? .6 : .42 + r * deep));
-        if (!free(x, z, .32) || taken(x, z, .1)) continue;
+        yield; const j = h2(a + s, r, 11 + seed % 97), [x, z, yaw] = at(s + (j - .5) * .2, .26 + (kind === 'balls' ? .6 : .42 + r * deep));
+        if (!inBed(s) || trunkNear(x, z)) continue;
         if (kind === 'azalea') plant(T.azalea, x, z, yaw + j * 9, .92 + j * .38, .5 + .22 * h2(x, z, 4) + r * .07, .92 + j * .3);
         else if (kind === 'balls') { const d = .85 + j * .3; plant(T.ball, x, z, j * 9, d, d * .8, d); }
         else plant(T.liriope, x, z, j * 9, .62 + j * .2, .3 + .14 * j, .62 + j * .2);
@@ -168,7 +179,7 @@ export function planter(env) {
       if (sd === 1) for (let s = 6; s < S.len - 2; s += 24) { yield; lamp(line, s) || lamp(line, s + 1.5); }
       for (let i = 0; i < R.length; i++) {
         const [a, b, kind, row] = R[i];
-        if (row) for (let s = a + 2, pine = hash(seed + sd, i + 500) < .3; s < b; s += 7.5) { yield; const p = line(s + 1.2 * h2(s, i, 17)), d = 3.1 + .7 * h2(s, i, 18); tree(p[0] + p[4] * d, p[1] + p[5] * d, pine); }
+        if (row) for (let s = a + 2, pine = hash(seed + sd, i + 500) < .3; s < b; s += 8.5) { yield; const p = line(s + 1.2 * h2(s, i, 17)), d = 3.1 + .7 * h2(s, i, 18); tree(p[0] + p[4] * d, p[1] + p[5] * d, pine); }
         yield* run(kind, line, a, b, seed + sd * 7 + i * 13);
       }
     }
@@ -189,7 +200,7 @@ export function planter(env) {
   // groves on the open ground of a rectangle
   function* groves(x0, z0, x1, z1) {
     for (let i = Math.ceil(x0 / 6.5); i * 6.5 < x1; i++) for (let j = Math.ceil(z0 / 6.5); j * 6.5 < z1; j++) {
-      const x = i * 6.5 + (hash(i, j) - .5) * 4.4, z = j * 6.5 + (hash(j, i) - .5) * 4.4, g = groveAt(x, z); if (g < .56 || hash(i + 31, j) < .3) continue;
+      const x = i * 6.5 + (hash(i, j) - .5) * 4.4, z = j * 6.5 + (hash(j, i) - .5) * 4.4, g = groveAt(x, z); if (g < .59 || hash(i + 31, j) < .42) continue;
       yield; tree(x, z, hash(Math.floor(x / 46) + 5, Math.floor(z / 46)) < .42 !== hash(i, j + 77) < .12);
     }
   }
@@ -246,8 +257,8 @@ export function plantGeometry(THREE) {
     const y = Math.min(.98, (i + .5) / CARDS), q = Math.sqrt(1 - y * y), f = i * 2.39996, dn = [Math.cos(f) * q, y, Math.sin(f) * q];
     quad([dn[0] * .46, .06 + dn[1] * .84, dn[2] * .46], dn, .36, 1.2, [1.05, .62, 1.05], A.aP1, roll);
     // tuft: tall cards fanned round the root; the last ones fold away
-    const e = i * 2.39996, cx = Math.cos(e), cz = Math.sin(e), lean = .08 + .34 * r(), W = .34, top = .82 + .2 * r(), k = i < 13 ? 1 : 0;
-    A.aP2.push(...[[-1, 0], [1, 0], [1, 1], [-1, 1]].flatMap(([s, t]) => [k * (cx * (.05 + lean * t) - cz * s * W * (.8 + .4 * t)), k * t * top, k * (cz * (.05 + lean * t) + cx * s * W * (.8 + .4 * t))]));
+    const e = i * 2.39996, cx = Math.cos(e), cz = Math.sin(e), lean = .05 + .42 * r(), W = .34, top = 1.06 - lean * .62 + (r() - .5) * .22, k = i < 13 ? 1 : 0;
+    A.aP2.push(...[[-1, 0], [1, 0], [1, 1], [-1, 1]].flatMap(([s, t]) => [k * (cx * (.05 + lean * t) - cz * s * W * (.55 + .75 * t)), k * t * top, k * (cz * (.05 + lean * t) + cx * s * W * (.55 + .75 * t))]));
     const rn = r();
     for (const [s, t] of [[.02, .02], [.98, .02], [.98, .98], [.02, .98]]) { A.normal.push(...n); A.uv.push(s, t); A.aUv2.push(s, t); A.aCard.push(rn, 1); }
     ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -269,7 +280,7 @@ int i=int(t+.5);vec3 c=uTone[i];float y=s<.5?position.y:s<1.5?aP1.y:aP2.y;
 float fl=fract(sin(floor(instanceMatrix[3].x*.11)*12.9898+floor(instanceMatrix[3].z*.11)*78.233)*43758.5453);
 vec3 pet=fl<.45?vec3(.80,.09,.32):fl<.72?vec3(.86,.26,.47):fl<.88?vec3(.84,.13,.10):vec3(.92,.84,.84);
 if(k==2.)c=pet;else if(aCard.y<.5&&t>1.5&&t<2.5)c=mix(c,pet*.7,uBloom*.7);
-if(k==5.&&q.y>.7)c=mix(c,vec3(.72,.66,.56),.75);if(t>4.5&&t<5.5&&q.y<.4)c=mix(c,uTone[4],.6);
+if(k==5.&&q.y>.7)c=mix(c,vec3(.60,.53,.43),.7);if(t>4.5&&t<5.5&&q.y<.4)c=mix(c,uTone[4],.6);
 vTint=c*(s>1.5?mix(.34,1.12,smoothstep(0.,.75,y)):mix(.36,1.08,smoothstep(0.,.95,y)))*(aCard.y<.5?.72:.8+.42*aCard.x);
 #endif
 }
@@ -293,6 +304,7 @@ function lampGeometry(THREE) {
   const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['aLit', K, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); g.setIndex(I); return g;
 }
 
+const WRAP = .029; // sleeve width by tree height
 const F = 18; // floats per stored plant: matrix, tint, type
 export function createParkPlanting({ THREE }, scene) {
   const G = () => globalThis.__game, done = new Map(), wait = new Map(), jobs = new Map(), Z = [];
@@ -301,7 +313,7 @@ export function createParkPlanting({ THREE }, scene) {
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
   const MAXF = 9000, MAXL = 160, MAXB = 7000, BM = new Float32Array(MAXB * 16), BC = new Float32Array(MAXB * 3);
   const U = { uBloom: { value: 0 }, uPlume: { value: 0 }, uTime: { value: 0 }, uTone: { value: sea.tones.map(c => new THREE.Vector3(...c)) } }, uGlow = { value: 0 };
-  const stats = scene.userData.parkPlanting = { areas: 0, plants: 0, boxes: 0, lamps: 0, trees: 0, drawn: 0, maxMs: 0 };
+  const stats = scene.userData.parkPlanting = { done, areas: 0, plants: 0, boxes: 0, lamps: 0, trees: 0, drawn: 0, maxMs: 0 };
   const applySeason = () => { sea = plantSeason(); U.uBloom.value = sea.bloom; U.uPlume.value = sea.plume; sea.tones.forEach((c, i) => U.uTone.value[i].set(...c)); };
   applySeason();
   const box2 = P => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); z0 = Math.min(z0, P[k + 1]); z1 = Math.max(z1, P[k + 1]); } return { P, x0, z0, x1, z1 }; };
@@ -334,9 +346,10 @@ export function createParkPlanting({ THREE }, scene) {
     const f = new Float32Array(o.fol.length * F), pack1 = (L, st) => { const b = new Float32Array(L.length * st); L.forEach((p, i) => { E.set(p[4], p[3], p[9] || 0); Q.setFromEuler(E); if (p[10]) Q.multiply(new THREE.Quaternion().setFromAxisAngle(V.set(1, 0, 0), -p[10])); M.compose(V.set(p[0], p[1], p[2]), Q, S.set(p[5], p[6], p[7])).toArray(b, i * st); b.set(p[8], i * st + 16); }); return b; };
     o.fol.forEach((p, i) => { M.compose(V.set(p[1], p[2], p[3]), Q.setFromAxisAngle(UP, p[4]), S.set(p[5], p[6], p[7])).toArray(f, i * F); f[i * F + 16] = p[8]; f[i * F + 17] = p[0]; });
     // straw mats: three turned boxes make a twelve sided sleeve, two cords hold it
-    const w = []; for (const [tx, ty, tz, h, rot] of o.wraps) { const r = h * .05; for (let k = 0; k < 3; k++) { w.push([tx, ty + 1.35, tz, rot + k * 1.047, 0, r, .46, r * 1.732, STRAW[k]]); for (const y of [1.2, 1.5]) w.push([tx, ty + y, tz, rot + k * 1.047, 0, r + .015, .022, r * 1.732 + .015, CORD]); } }
-    const free = [], tiles = new Map(), st = G().streamer;
-    for (const t of o.trees) { const k = t[3] + ',' + Math.floor(t[0] / 125) + ',' + Math.floor(t[2] / 125); tiles.has(k) ? tiles.get(k).push(t) : tiles.set(k, [t]); }
+    const w = []; for (const [tx, ty, tz, h, rot] of o.wraps) { const r = h * WRAP; for (let k = 0; k < 3; k++) { w.push([tx, ty + 1.35, tz, rot + k * 1.047, 0, r, .46, r * 1.732, STRAW[k]]); for (const y of [1.2, 1.5]) w.push([tx, ty + y, tz, rot + k * 1.047, 0, r + .015, .022, r * 1.732 + .015, CORD]); } }
+    // phones plant one tree in three (the same ones every time)
+    const free = [], tiles = new Map(), st = G().streamer, few = low();
+    for (const t of o.trees) { if (few && hash(Math.round(t[0]), Math.round(t[2])) > .34) continue; const k = t[3] + ',' + Math.floor(t[0] / 125) + ',' + Math.floor(t[2] / 125); tiles.has(k) ? tiles.get(k).push(t) : tiles.set(k, [t]); }
     const tr = [...tiles.values()].map(L => () => {
       const m = new Float32Array(L.length * 16), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
       L.forEach((t, i) => { M.compose(V.set(t[0], t[1], t[2]), Q.setFromAxisAngle(UP, t[5]), S.set(t[4], t[4], t[4])).toArray(m, i * 16); b[0] = Math.min(b[0], t[0]); b[1] = Math.min(b[1], t[1]); b[2] = Math.min(b[2], t[2]); b[3] = Math.max(b[3], t[0]); b[4] = Math.max(b[4], t[1] + t[4]); b[5] = Math.max(b[5], t[2]); });
@@ -397,7 +410,7 @@ export function createParkPlanting({ THREE }, scene) {
     for (const [k, d] of done) if (Math.abs(d.x - px) > 560 || Math.abs(d.z - pz) > 560) drop(k);
   }
   // copy what is near into the mesh, nearest rings first; up to four turned copies of a plant close by
-  const RING = [16, 42, 95, 170], RLOW = [9, 24, 55, 95], COPY = [4, 2, 1, 1], SGN = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
+  const RING = [15, 38, 95, 170], RLOW = [9, 24, 55, 95], COPY = [3, 2, 1, 1], SGN = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
   function fill(px, pz) {
     const lo = low(), rs = lo ? RLOW : RING, cap = lo ? 1500 : MAXF, m = mesh.instanceMatrix.array, c = mesh.instanceColor.array, ty = mesh.geometry.attributes.aType.array;
     let n = 0; near = 0;

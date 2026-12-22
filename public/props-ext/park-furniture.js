@@ -3,7 +3,7 @@
 //   faces, y up from the ground. Sizes follow the usual Seoul park pieces (1.7 m slatted bench on dark steel frames, twin 0.9 m
 //   recycling bins, 2 m notice board with a small roof); they are estimates, not a survey. Out of the main bundle.
 const lin = c => c.map(v => v ** 2.2);
-const SLAT = [lin([.60, .43, .27]), lin([.56, .39, .24]), lin([.63, .46, .30])], IRON = lin([.17, .18, .18]);
+const SLAT = [lin([.47, .36, .26]), lin([.43, .33, .24]), lin([.50, .39, .29])], IRON = lin([.17, .18, .18]);
 const STEEL = lin([.62, .63, .62]), DARK = lin([.1, .1, .1]), BLUE = lin([.2, .36, .55]), LEAF = lin([.24, .42, .27]);
 const FRAME = lin([.36, .25, .17]), PAPER = lin([.86, .87, .82]), MAP = lin([.60, .72, .53]);
 export const BENCH_BOXES = 20;
