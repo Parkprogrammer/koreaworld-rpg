@@ -107,6 +107,9 @@ export function finishCar(m, g, id, part) {
     else if (z < -end && y > .52 && y < 1.3 && r > .25 && v < .065 && b > v * .58) kind[i] = 4;
     else if ((car || id === 'scooter_125') && Math.max(r, v, b) > (part ? .09 : truck ? .8 : .68) || truck && r > .5 && v < .02) kind[i] = 1;
   }
+  // 이륜차는 색의 파랑 바이트 아래 세 비트에 재질이 적혀 있다(scripts/lib/fleet-bake/thin.js): 0 도장, 4 금속, 5 등, 6 광택 덮개
+  const made = id === 'scooter_125' && Array.from(c.array.filter((_, i) => i % 3 === 2), b => Math.round(Math.abs(b) ** (1 / 2.2) * 255) & 7);
+  if (made) made.forEach((t, i) => { if (t !== 5) kind[i] = t ? 2 * (t === 6) : 1; });
   // 부호 비트로 번호판을 구별해 기존 속성과 드로 콜을 공유한다. 뒷면은 읽는 방향을 뒤집는다.
   if (truck && !g.boundingBox) g.computeBoundingBox();
   const series = Math.round(base[1] * 1000 + (truck ? g.boundingBox.max.z * 100 : 0)) % 10; // 큰 차는 번호판 높이가 같아 길이도 섞는다
@@ -118,7 +121,9 @@ export function finishCar(m, g, id, part) {
     // 큰 판에 얹힌 막대 무늬
     else if (at[+(z > 0)] && Math.abs(z - at[+(z > 0)]) < .04 && Math.abs(x) < .22 && h > .012 && h < .1 && c.getX(i) < .06) kind[i] = -7;
   }
-  g.setAttribute('aCoat', new BufferAttribute(lampParts(g, kind, dy, dz, car), 4, false));
+  const coat = lampParts(g, kind, dy, dz, car);
+  if (made) made.forEach((t, i) => { if (t === 4) coat[i * 4 + 3] = -1; });
+  g.setAttribute('aCoat', new BufferAttribute(coat, 4, false));
   // 플레이어 모델은 원래 재질을 버스 등과 공유한다. 교통 모델은 차종별 바퀴 유니폼을 가진 복제본이다.
   if (part) {
     // 부품마다 원점이 달라 재질을 나누고(프로그램은 하나) 차 안의 자리를 uCar로 준다.
