@@ -25,7 +25,12 @@ function draw(b,wall,detail,coll,base,top,height,box,quad,earcut,ax,az,a0,w0,a1,
   // replaces the generic house door only on the chosen street wall.
   const counter={edge:abs(row[4])-1,ceiling:top-.2};
   const done=homes(b,wall,detail,coll,base,top,height,box,quad,earcut,ax,az,a0,w0,a1,w1,palette,counter);
-  if(counter.edge*2<p.length)front(p,row,counter,detail,height,quad,box);
+  const width=counter.edge*2<p.length && front(p,row,counter,detail,height,quad,box);
+  // The civic layer can draw a compound wall across the shop. Reserve only
+  // the fitted bay. Structured clone preserves the shared footprint key and
+  // leaves the numbered collision records (including the building) intact.
+  if(width && (b.k===1 || b.k===2))
+    (coll.frontages ||= new Map()).set(p,[counter.edge,width]);
   return done;
 }
 
@@ -553,4 +558,5 @@ function front(p,row,{edge,ceiling,storey=ceiling},mesh,height,quad,box) {
     face(u-s,u+s,cy-.41*s,cy+.41*s,.308,milk);
     face(u-.41*s,u+.41*s,cy-s,cy+s,.31,milk);
   }
+  return w;
 }
