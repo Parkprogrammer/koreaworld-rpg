@@ -2,6 +2,7 @@
 // 경비행기(4인승 단발기), 헬리콥터(중형 기동헬기), A321neo급 여객기, 낙하산: 3D 모델 붙이기와 공력 물리
 // 형상은 public/craft/*.bin (원본 scripts/lib/craft/aircraft-models.mjs, 굽기 scripts/bake-aircraft-models.mjs). 고른 기체의 파일만 받는다.
 import { loadCraft, byDistance } from './craft-pack.js';
+import { HULLS, createContacts, settle, touchdown } from './fleet-contacts.js';
 import { flightPanel } from './flight-panel.js';
 
 export const JET_ID = 'airliner';
@@ -83,7 +84,9 @@ function stepJet(c, ud, lr, acc, brk, air, dt, top) {
   c.vy = lerp(c.vy || 0, lerp(-JET.sink * 2, c.speed * sin(c.pitch) * 1.15, lift), min(1, dt * (air ? 1.2 : 2.5)));
 }
 
+let contacts, contactsOf;
 function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll, spec) {
+  if (contactsOf !== coll) { contactsOf = coll; contacts = createContacts(coll); }
   // Space 상승, Shift 하강(휴대폰 하강 버튼은 ControlLeft). C 는 차와 같이 시점이라 여기서 읽지 않는다
   const FC = getSh().ui.fltC, [fb, side, shift, , acc, brk] = axes(keys), lr = -side, ud = +keys.has('Space') - +(shift || keys.has('ControlLeft'));
   const g = heightAt(c.pos.x, c.pos.z), isJ = id === JET_ID, isC = id === FC[5] || isJ;
@@ -103,23 +106,36 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
     // 오르내림은 기수 방향을 따른다: 수평이면 고도를 지키고, Shift 로 기수를 내리면 내려간다. 뜨는 속도 22~32 m/s(같은 급 이륙 약 28 m/s) 아래에서는 가라앉는다
     c.vy = lerp(c.vy || 0, lerp(-9, c.speed * sin(c.pitch || 0), clamp((c.speed - 22) / 10, 0, 1)), min(1, dt * 3));
   } else {
-    c.vy = lerp(c.vy || 0, ud * 22, min(1, dt * 3.5));
+    // 땅이 가까우면 하강을 늦춰 사뿐히 앉는다
+    const sink = max(ud * 22, -2 - 1.2 * max(0, c.pos.y - g));
+    c.vy = lerp(c.vy || 0, sink, min(1, dt * 3.5));
     c.speed = lerp(c.speed, fb * top, min(1, dt * 2.4));
     c.yaw += lr * 1.45 * dt;
     const air = c.pos.y > g + .3;
     c.pitch = air ? clamp(-c.speed / 130, -.35, .28) : 0; c.roll = air ? clamp(-lr * .28, -.35, .35) : 0;
   }
-  const fx = -sin(c.yaw), fz = -cos(c.yaw), py = c.pos.y;
-  c.pos.x += fx * c.speed * dt; c.pos.z += fz * c.speed * dt; c.pos.y += c.vy * dt;
-  if (c.pos.y < 200) coll?.push?.(c.pos, isJ ? 2.6 : 1.8, c.pos.y + .8);
+  const py = c.pos.y, air = py > g + .35, tilt = -(c.roll || 0);
+  settle(c, dt, air);
+  const hit = contacts.move(c, id, dt, tilt, g);
+  if (hit) c.onHit?.(hit.closing, -hit.nx, -hit.nz);
+  // 지붕과 갑판을 뚫고 지나가지 않도록 내려가기 전 높이에서 바닥을 찾는다
   const g1 = heightAt(c.pos.x, c.pos.z);
+  c.pos.y += c.vy * dt;
+  if (c.pos.y <= g1) {
+    if (c.airT > .25) { // 활주 중 작은 턱에 튀는 것은 착륙이 아니다
+      // 착륙 장치가 받아 내는 만큼(gear, 추정)은 상하지 않는다
+      const imp = touchdown(c, heightAt, g1) - HULLS[id].gear;
+      if (imp > 3) { c.onHit?.(imp, 0, 0); c.speed *= max(.2, 1 - imp / 40); }
+    }
+    c.airT = 0; c.pos.y = g1; if (c.vy < 0) c.vy = 0; if (!isC) c.speed *= pow(.2, dt);
+  } else c.airT = (c.airT || 0) + dt;
   c.agl = max(0, c.pos.y - g1);
   // 계기에 보일 출력: 누른 조작이 엔진에 천천히 전해진다(추정). 헬리콥터는 떠 있기만 해도 절반쯤 쓴다
   c.power = lerp(c.power || 0, isC ? acc ? 1 : brk ? .05 : .2 : c.agl > .3 || ud > 0 ? clamp(.55 + ud * .25 + abs(fb) * .15, .2, 1) : .2, min(1, dt * 1.6));
-  if (c.pos.y <= g1) { c.pos.y = g1; if (c.vy < 0) c.vy = 0; if (!isC) c.speed *= pow(.2, dt); }
+  const fx = -sin(c.yaw), fz = -cos(c.yaw), vx = fx * c.speed + (c.kickX || 0), vz = fz * c.speed + (c.kickZ || 0);
   const tall = isJ ? 6 : 2.4, ceil = coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, py, c.pos.y + tall) : Infinity;
   if (c.pos.y + tall > ceil) { c.pos.y = max(g1, ceil - tall); if (c.vy > 0) c.vy = 0; }
-  c.pos.y = min(c.pos.y, 2600); clampWorld(c.pos); velVec.set(fx * c.speed, c.vy, fz * c.speed);
+  c.pos.y = min(c.pos.y, 2600); clampWorld(c.pos); velVec.set(vx, c.vy, vz);
   mesh.position.copy(c.pos); mesh.rotation.set(0, 0, 0); mesh.rotateY(c.yaw); mesh.rotateX(c.pitch || 0); mesh.rotateZ(-(c.roll || 0));
   if (isJ) {
     for (const n of ['fanL', 'fanR']) { const f = mesh.getObjectByName(n); if (f) f.rotation.z -= (5 + abs(c.speed) * .25) * dt; }
