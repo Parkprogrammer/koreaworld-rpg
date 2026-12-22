@@ -19,15 +19,20 @@ Scooter, delivery scooter, rural motorbike, bicycle and public bikes, drawn agai
 - [A citizen riding in the street](in-game-cyclist.jpg) (After only: riders are picked at random).
 - Shapes are original designs without makers' marks. Dimensions are estimates of ordinary vehicles of each class.
 
-Triangles:
+Every model has three versions of the same drawing ([side by side](three-versions.jpg): detailed, plain, far):
 
-| Model | Before | Now, near | Now, far |
-| --- | --- | --- | --- |
-| Scooter you drive | 5,966 | 18,299 | |
-| Delivery scooter, rider apart | 1,240 + 340 | 14,231 + 4,208 | |
-| Rural motorbike, rider apart | 1,296 + 340 | 11,068 + 4,208 | |
-| Street bicycle | 572 with its rider | 5,984 within 45 m | 516 |
-| Station with three bikes | 897 | 17,940 within 32 m | 2,352 |
+| Triangles | Before | Detailed | Plain | Far |
+| --- | ---: | ---: | ---: | ---: |
+| Scooter you drive | 5,966 | 9,464 | 5,027 | 1,383 |
+| Delivery scooter | 1,240 | 9,991 | 5,493 | 1,493 |
+| Rural motorbike | 1,296 | 8,390 | 5,077 | 1,458 |
+| Rider of both | 340 | 2,419 | 1,451 | 781 |
+| Street bicycle | 572 with a person | 9,402 | 4,900 | 516 |
+| Public bike | 897 for a whole station | 9,474 | 5,280 | 738 |
+
+- Detailed bicycles appear within 14 m (12 m at a station) on medium graphics quality and up. Plain ones reach 45 m (32 m at a station), and low quality uses them up close too.
+- Street scooters are switched by the shared street traffic code. The scooter you drive is always near and shows the detailed version for now.
+- These distances are for a 60 degree view and grow while the player zooms in.
 
 ## 한국어
 
@@ -39,10 +44,17 @@ Triangles:
 - [거리에서 자전거를 타는 시민](in-game-cyclist.jpg)은 탈 사람이 무작위라 After만 있다.
 - 실제 상표와 엠블럼이 없는 자체 디자인이며, 치수는 같은 급의 일반 차량을 본뜬 추정값이다.
 
-| 삼각형 수 | 이전 | 가까울 때 | 멀 때 |
-| --- | --- | --- | --- |
-| 직접 타는 스쿠터 | 5,966 | 18,299 | |
-| 배달 스쿠터 + 운전자 | 1,240 + 340 | 14,231 + 4,208 | |
-| 시골 오토바이 + 운전자 | 1,296 + 340 | 11,068 + 4,208 | |
-| 거리 자전거 | 사람 포함 572 | 45 m 안 5,984 | 516 |
-| 자전거 세 대가 선 대여소 | 897 | 32 m 안 17,940 | 2,352 |
+모델마다 같은 도면에서 만든 세 버전이 있다([나란히 보기](three-versions.jpg): 디테일, 일반, 멀리).
+
+| 삼각형 수 | 이전 | 디테일 | 일반 | 멀리 |
+| --- | ---: | ---: | ---: | ---: |
+| 직접 타는 스쿠터 | 5,966 | 9,464 | 5,027 | 1,383 |
+| 배달 스쿠터 | 1,240 | 9,991 | 5,493 | 1,493 |
+| 시골 오토바이 | 1,296 | 8,390 | 5,077 | 1,458 |
+| 두 오토바이의 운전자 | 340 | 2,419 | 1,451 | 781 |
+| 거리 자전거 | 사람 포함 572 | 9,402 | 4,900 | 516 |
+| 따릉이 | 대여소 전체 897 | 9,474 | 5,280 | 738 |
+
+- 디테일 자전거는 그래픽 품질이 보통 이상일 때 14 m 안(대여소는 12 m)에서 나온다. 일반 버전은 45 m(대여소는 32 m)까지 쓰고, 낮은 품질에서는 가까이서도 쓴다.
+- 도로의 스쿠터는 거리 차량 공용 코드가 버전을 바꾼다. 직접 타는 스쿠터는 늘 가까이 있어 지금은 디테일 버전을 쓴다.
+- 거리는 시야각 60도 기준이고, 확대해서 보면 그만큼 늘어난다.

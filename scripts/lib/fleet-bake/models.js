@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FleetSpecs as specs } from '../../../src/fleet/specs.js';
 import { scooter } from './scooter.js';
+import { thin } from "./thin.js";
 import * as FleetRoadster from './roadster.js';
 import { passenger, intake, valance } from './passenger.js';
 import * as FleetDetails from './details.js';
@@ -1059,6 +1060,7 @@ function template(id,finish){
   else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
   root.userData.seats=slots;
   if(id!=="shuttle"&&id!=="pickup_ev")paintNormals(root);
+  if(root.userData.thin)thin(root);
   root.traverse(o=>{if(o.isMesh)o.userData.sharedGeo=true;});
   cache.set(key,root);return root;
 }

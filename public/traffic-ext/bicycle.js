@@ -16,21 +16,22 @@ const rubber = 0x16181a, wall = 0x24272a, black = 0x1a1d21, satin = 0x2c3136, st
 const lin = c => [c >> 16 & 255, c >> 8 & 255, c & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const both = f => [-1, 1].forEach(f), at = (i, p) => [i * p[0], p[1], p[2]];
 
-// Triangles of one bicycle: { position, normal, color, tag, index }.
-export function bikeParts(style = 'city', q = 1) {
+// Triangles of one bicycle: { position, normal, color, tag, index }. fine adds the fittings that only show from a few steps away:
+// chain links, chainring teeth, all spokes, cables and bolts (about 10,000 triangles, else about 5,000).
+export function bikeParts(style = 'city', fine = true) {
   const F = FIT[style], share = style === 'share', pos = [], col = [], tag = [], seen = new Map();
   let part = STILL, paint = 0;
   const K = kit((c, ...p) => {
     let v = seen.get(c); if (!v) seen.set(c, v = lin(c));
     for (const a of p) { pos.push(...a); col.push(...v); tag.push(part | paint); }
-  }, q);
-  const { tube, lathe, patch, pod, box, grid, coil, seg, cap } = K, fine = q > .7;
+  }, fine ? .47 : .1, fine ? {} : { bar: 6, body: 8 });
+  const { tube, lathe, patch, pod, box, grid, coil, seg, cap } = K;
   const spin = (p, f) => { const was = part; part = p; f(); part = was; }, painted = f => { paint = PAINT; f(); paint = 0; };
   const green = 0x178a4c, frame = share ? 0xe4e8e8 : 0xffffff, coat = share ? f => f() : painted;
   const [cy, cz] = F.crank;
 
   function wheel(z, tagged, front) {
-    const c = [0, F.hub, z], R = F.R - (F.R - F.hub > .001 ? .003 : 0), w = share ? .021 : .0175, r = R - w * 1.75, L = (color, rows, o) => lathe(color, rows, c, { n: 48, least: 26, ...o });
+    const c = [0, F.hub, z], R = F.R - (F.R - F.hub > .001 ? .003 : 0), w = share ? .021 : .0175, r = R - w * 1.75, L = (color, rows, o) => lathe(color, rows, c, { n: 48, least: fine ? 26 : 22, ...o });
     spin(tagged, () => {
       // Tyre with a tread band and a reflective line on its wall.
       if (!fine) L(rubber, [[-w * .70, r], [-w * .98, r + w * .7, share ? 0xb9bfc2 : rubber], [-w * .84, r + w * 1.1], [0, R], [w * .84, r + w * 1.1, share ? 0xb9bfc2 : rubber], [w * .98, r + w * .7], [w * .70, r]]);
@@ -51,7 +52,7 @@ export function bikeParts(style = 'city', q = 1) {
         L(steel, [[hw + .010, .062], [hw + .012, .062], [hw + .012, .080], [hw + .010, .080], [hw + .010, .062]], { n: 40, least: 18 });
         for (let k = 0; k < 6; k++) { const a = TAU * k / 6; tube(satin, [[hw + .011, F.hub + .014 * sin(a), z + .014 * cos(a)], [hw + .011, F.hub + .063 * sin(a + .5), z + .063 * cos(a + .5)]], .0035, { n: 4, flat: .5, caps: false }); }
       }
-      if (!front && !share) for (let k = 0; k < (fine ? 7 : 3); k++) L(k % 2 ? dark : steel, [[-.030 - k * .0032, .012], [-.030 - k * .0032, .062 - k * .0062], [-.0318 - k * .0032, .062 - k * .0062], [-.0318 - k * .0032, .012]], { n: 26, least: 14 }); // cassette
+      if (!front && !share) for (let k = 0; k < (fine ? 6 : 2); k++) L(k % 2 ? dark : steel, [[-.030 - k * .0032, .012], [-.030 - k * .0032, .062 - k * .0062], [-.0318 - k * .0032, .062 - k * .0062], [-.0318 - k * .0032, .012]], { n: 26, least: 14 }); // cassette
     });
     for (const s of [-1, 1]) lathe(chrome, [[s * .056, .005], [s * .056, .010], [s * .063, .010], [s * .066, .006], [s * .066, 0]], c, { n: 6, least: 6 });
   }
@@ -82,7 +83,7 @@ export function bikeParts(style = 'city', q = 1) {
     for (let j = 0; j <= m; j++) pts.push(P(c0, r0, base + lean + (TAU - 2 * lean) * j / m));
     for (let j = 0; j <= m; j++) pts.push(P(c1, r1, base - lean + 2 * lean * j / m));
     pts.push(pts[0]);
-    const link = pts.flatMap((p, j) => { const e = pts[j + 1]; if (!e) return [p]; const n = Math.hypot(...add(e, p, -1)) > .1 ? (fine ? 38 : 4) : 1; return Array.from({ length: n }, (_, k) => mix(p, e, k / n)); });
+    const link = pts.flatMap((p, j) => { const e = pts[j + 1]; if (!e) return [p]; const n = Math.hypot(...add(e, p, -1)) > .1 ? (fine ? 36 : 4) : 1; return Array.from({ length: n }, (_, k) => mix(p, e, k / n)); });
     const side = link.map((p, j) => { const a = link[max(0, j - 1)], b = link[Math.min(link.length - 1, j + 1)], t = Math.atan2(b[1] - a[1], b[2] - a[2]); return [0, cos(t), -sin(t)]; });
     grid((i, j) => i % 2 ? steel : dark, link.map((p, j) => [[-.0035, -.004], [-.0035, .004], [.0035, .004], [.0035, -.004]].map(([x, o]) => add(add(p, side[j], o), [x, 0, 0]))), { closed: true });
   };
@@ -194,7 +195,7 @@ export function bikeParts(style = 'city', q = 1) {
     both(i => {
       const n = seg(18, 8), P = Array.from({ length: n + 1 }, (_, j) => { const a = PI * (.24 + .52 * j / n); return [.150, .235, .322].map(r => [i * (.052 - .012 * (r - .15) / .17), hubY + r * sin(a), F.rear + r * cos(a)]); });
       grid(green, P); grid(0xe9eeec, P.map(r => [.42, .58].map(t => add(mix(r[1], r[2], t), [i * .0012, 0, 0]))));
-      for (const l of [P.map(r => r[0]), P.map(r => r[2]), P[0], P[n]]) tube(green, l, .0028, { n: 6, k: 1 });
+      if (fine) for (const l of [P.map(r => r[0]), P.map(r => r[2]), P[0], P[n]]) tube(green, l, .0028, { n: 6, k: 1 });
     });
     // Closed chain case.
     const M = [[-.565, .058], [-.45, .062], [-.25, .070], [-.08, .088], [.03, .096], [.085, .070]].map(([z, h]) => [z, .0135, cy + (hubY - cy) * max(0, -z / .52) - h * .62, cy + (hubY - cy) * max(0, -z / .52) + h * .72, line - .004]);
@@ -283,9 +284,10 @@ export function farParts(style = 'city') {
   return weld(pos, col, tag);
 }
 
-// q: fineness of the curves, 0 for the distant model.
-export function bikeGeometry(THREE, style = 'city', q = 1) {
-  const m = q ? bikeParts(style, q) : farParts(style), g = new THREE.BufferGeometry(), F = FIT[style];
+// The three versions of a bicycle, light to heavy: seen from afar, plain, detailed.
+export const LEVELS = ['far', 'plain', 'detail'];
+export function bikeGeometry(THREE, style = 'city', level = 'plain') {
+  const m = level === 'far' ? farParts(style) : bikeParts(style, level === 'detail'), g = new THREE.BufferGeometry(), F = FIT[style];
   for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m[k]), 3));
   g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(m.tag), 1));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(m.index), 1));
@@ -293,6 +295,18 @@ export function bikeGeometry(THREE, style = 'city', q = 1) {
   g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
 }
+
+// Detailed models are for medium graphics quality and up, where the sun casts shadows (src/environment.js).
+const suns = new WeakMap();
+export const detailed = scene => {
+  if (!scene) return false;
+  if (!suns.has(scene)) suns.set(scene, scene.children?.find(o => o.isDirectionalLight));
+  return !!suns.get(scene)?.castShadow;
+};
+
+// How much further each version is shown while the player zooms in: distances are chosen for a 60 degree view, where the lighter
+// version differs by less than a pixel.
+export const zoomed = () => { const f = globalThis.__game?.camera?.fov; return f < 60 ? Math.tan(PI / 6) / Math.tan(f * PI / 360) : 1; };
 
 // A wheel angle past this folds the instance to a point: that bicycle is drawn by another model.
 export const FOLD = 100;

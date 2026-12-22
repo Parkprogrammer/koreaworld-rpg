@@ -1,10 +1,10 @@
 // Public bike stations: rack, posts and kiosk come from models/ddareungi-station.glb. Its three simple bikes give way to the bicycle
-// the player rents (bicycle.js share): the full model near the player, its plain outline further away. Two draw calls at most.
+// the player rents (bicycle.js share): detailed right beside the player, plain up to a street's width, an outline further away.
 // Loaded by app-ext/rooftops.js.
-import { bikeGeometry } from './bicycle.js';
+import { bikeGeometry, detailed, zoomed } from './bicycle.js';
 
 // Docks in use, [x, yaw]. The bikes stand at an angle, so a full 1.7 m bicycle keeps to the depth of the station.
-const DOCKED = [[-1.35, .33], [-.45, .30], [1.35, .345]], WHEEL = .55, FRONT = -.17, NEAR = 32, FAR = 260;
+const DOCKED = [[-1.35, .33], [-.45, .30], [1.35, .345]], WHEEL = .55, FRONT = -.17, CLOSE = 12, NEAR = 32, FAR = 260;
 
 // Vertices that belong to the simple bikes: separate parts in front of the rack, apart from the kiosk at the left end.
 function oldBikes(pos, index) {
@@ -31,12 +31,13 @@ export function emptyRack(THREE, g) {
 // Bikes for the stations of an instanced mesh. `material` is the opaque vertex-colour material of the street props.
 export function dockBikes(THREE, scene, stations, material) {
   const cap = stations.instanceMatrix.count * DOCKED.length, mat = Object.assign(material.clone(), { onBeforeCompile: material.onBeforeCompile, side: THREE.DoubleSide });
-  const [near, far] = [.2, 0].map((q, i) => {
-    const m = new THREE.InstancedMesh(bikeGeometry(THREE, 'share', q), mat, i ? cap : 24);
-    m.name = 'docked-bikes-' + (i ? 'far' : 'near'); m.frustumCulled = false; m.count = 0; m.visible = false;
+  const layer = (level, size, tag) => {
+    const m = new THREE.InstancedMesh(bikeGeometry(THREE, 'share', level), mat, size);
+    m.name = 'docked-bikes-' + tag; m.frustumCulled = false; m.count = 0; m.visible = false;
     scene.add(m);
     return m;
-  });
+  }, near = layer('plain', 24, 'near'), far = layer('far', cap, 'far'), all = [near, far]; // the detailed one is made when it is first needed
+  let detail = null, was = false, reach = 1;
   const Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), S = new THREE.Matrix4(), M = new THREE.Matrix4();
   // The front wheel meets the post at z = FRONT, the tail swings towards +X.
   const slots = DOCKED.map(([x, yaw]) => new THREE.Matrix4().compose(new THREE.Vector3(x - Math.sin(Math.PI - yaw) * WHEEL, 0, FRONT - Math.cos(Math.PI - yaw) * WHEEL), new THREE.Quaternion().setFromAxisAngle(Y, Math.PI - yaw), ONE));
@@ -44,21 +45,24 @@ export function dockBikes(THREE, scene, stations, material) {
   return {
     near, far,
     update(px, pz, shown) {
-      if (!shown) { near.visible = far.visible = false; return; }
-      if (version !== stations.instanceMatrix.version || count !== stations.count || Math.abs(px - lx) + Math.abs(pz - lz) > 3) {
-        version = stations.instanceMatrix.version; count = stations.count; lx = px; lz = pz;
-        near.count = far.count = 0;
+      if (!shown) { for (const m of all) m.visible = false; return; }
+      const rich = detailed(scene), k = zoomed();
+      if (rich !== was || Math.abs(k - reach) > .1 || version !== stations.instanceMatrix.version || count !== stations.count || Math.abs(px - lx) + Math.abs(pz - lz) > 3) {
+        version = stations.instanceMatrix.version; count = stations.count; lx = px; lz = pz; was = rich; reach = k;
+        for (const m of all) m.count = 0;
         for (let i = 0; i < count; i++) {
           stations.getMatrixAt(i, S);
           const e = S.elements, d = Math.hypot(e[12] - px, e[14] - pz);
           if (d > FAR || !e[5]) continue;
-          const m = d < NEAR && near.count + DOCKED.length <= near.instanceMatrix.count ? near : far;
+          const close = rich && d < CLOSE * k;
+          if (close && !detail) all.push(detail = layer('detail', 6, 'detail'));
+          const m = close && detail.count < 6 ? detail : d < NEAR * k && near.count + DOCKED.length <= near.instanceMatrix.count ? near : far;
           for (const slot of slots) m.setMatrixAt(m.count++, M.multiplyMatrices(S, slot));
         }
-        near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
+        for (const m of all) m.instanceMatrix.needsUpdate = true;
       }
-      near.visible = near.count > 0; far.visible = far.count > 0;
+      for (const m of all) m.visible = m.count > 0;
     },
-    dispose() { for (const m of [near, far]) { scene.remove(m); m.geometry.dispose(); m.dispose(); } mat.dispose(); },
+    dispose() { for (const m of all) { scene.remove(m); m.geometry.dispose(); m.dispose(); } mat.dispose(); },
   };
 }

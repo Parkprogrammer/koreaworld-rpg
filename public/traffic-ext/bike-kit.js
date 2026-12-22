@@ -18,7 +18,8 @@ export function curve(pts, t) {
 }
 export const resample = (pts, n) => Array.from({ length: n + 1 }, (_, i) => curve(pts, i / n));
 
-export function kit(emit, q = 1) {
+// bar and body are the fewest sides of a tube and of a pod, boxes with a corner radius up to `crisp` stay plain.
+export function kit(emit, q = 1, { bar = 8, body = 10, crisp = .003 } = {}) {
   const seg = (n, least = 3) => max(least, round(n * q));
   // No more sides than a bar of this radius can show: 27 on a wheel, 8 on a 4 cm tube, 3 on a wire.
   const sides = (n, r) => min(n, max(3, round(54 * Math.sqrt(r))));
@@ -41,7 +42,7 @@ export function kit(emit, q = 1) {
   // Round bar along a smooth path. r is a radius, [r0, r1, ...] along the path or t => radius; flat squashes it along `up`.
   function tube(color, path, r, { n = 14, k = path.length > 2 ? 7 : 1, caps = true, up, flat = 1, bevel = true } = {}) {
     const rad = typeof r === 'function' ? r : Array.isArray(r) ? t => curve(r.map(v => [v]), t)[0] : () => r, wide = max(rad(0), rad(.5), rad(1));
-    const steps = path.length > 2 ? min(seg((path.length - 1) * k, path.length - 1), (path.length - 1) * 3) : k, pts = resample(path, steps), m = sides(seg(n, n < 7 ? min(n, 4) : 8), wide);
+    const steps = path.length > 2 ? min(seg((path.length - 1) * k, path.length - 1), (path.length - 1) * 3) : k, pts = resample(path, steps), m = sides(seg(n, n < 7 ? min(n, 4) : bar), wide);
     let side = null;
     const rings = [];
     pts.forEach((p, i) => {
@@ -90,7 +91,7 @@ export function kit(emit, q = 1) {
   }
   // Closed body along +Z from [z, half width, bottom, top, x] stations with a superellipse section.
   function pod(color, stations, { n = 24, k = 5, p = .7, caps = true, smooth = true } = {}) {
-    const rows = smooth ? resample(stations.map(s => [...s, 0].slice(0, 5)), seg((stations.length - 1) * k, stations.length - 1)) : stations, m = seg(n, 10);
+    const rows = smooth ? resample(stations.map(s => [...s, 0].slice(0, 5)), seg((stations.length - 1) * k, stations.length - 1)) : stations, m = seg(n, body);
     const pw = v => sign(v) * abs(v) ** p;
     const P = rows.map(([z, w, b, t, x = 0]) => Array.from({ length: m }, (_, j) => { const f = TAU * j / m; return [x + w * pw(cos(f)), (b + t) / 2 + (t - b) / 2 * pw(sin(f)), z]; }));
     grid(color, P, { closed: true, flip: true });
@@ -99,7 +100,7 @@ export function kit(emit, q = 1) {
   }
   // Rounded box: centre, size, corner radius.
   function box(color, at, [w, h, d], r = .004, turn) {
-    if (r < .003 || min(w, h, d) < .022) { // small part: plain faces
+    if (r < crisp || min(w, h, d) < .022) { // small part: plain faces
       const T = turn || (p => p), c = (x, y, z) => add(at, T([x * w / 2, y * h / 2, z * d / 2])), P = [-1, 1].map(y => [c(1, y, 1), c(-1, y, 1), c(-1, y, -1), c(1, y, -1)]);
       grid(color, P, { closed: true }); quad(color, P[0][3], P[0][2], P[0][1], P[0][0]); quad(color, ...P[1]);
       return;

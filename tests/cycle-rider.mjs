@@ -65,6 +65,10 @@ for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f',
   assert.ok(fleet.mesh.instanceMatrix.array[5] > .99 && r.person.o.visible && r.person.o.position.x === 5);
   assert.equal(fleet.mesh.near.count, 1, 'the full model near the player');
   assert.ok(fleet.mesh.geometry.attributes.aTurn.array[0] >= 100 && fleet.mesh.near.geometry.attributes.aTurn.array[0] < 100, 'drawn once');
+  // Medium graphics quality and up shows the detailed model a few steps away, low quality keeps the plain one.
+  const sun = new THREE.DirectionalLight(), lit = new THREE.Scene(); lit.add(sun);
+  const shown = (light, d) => { sun.castShadow = light; const s = { i: 0, on: true, v: 4, person: r.person }, f = createCycleFleet(THREE, lit, 'lit', [s]); for (let k = 0; k < 2; k++) { f.place(s, 5, 1, 7, .4, .1, d); f.commit(); } const n = [f.mesh.detail?.count || 0, f.mesh.near.count]; s.person = null; f.dispose(); return n; };
+  assert.deepEqual([shown(true, 8), shown(true, 30), shown(false, 8)], [[1, 0], [0, 1], [0, 1]], 'three versions');
   fleet.place(r, 5, 1, 7, .4, .1, 80); fleet.commit();
   assert.ok(fleet.mesh.near.count === 0 && fleet.mesh.geometry.attributes.aTurn.array[0] < 100, 'the outline model further away');
   fleet.place(r, 5, 1, 7, .4, .1, 500);
@@ -97,4 +101,5 @@ for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f',
   assert.equal(scene.children.length, 0);
 }
 for (const style of ['city', 'share']) assert.ok(bikeGeometry(THREE, style).boundingBox.max.y < 1.2, 'nobody is part of the bicycle model');
+for (const style of ['city', 'share']) for (const [level, max] of [['far', 1000], ['plain', 5500], ['detail', 10000]]) assert.ok(bikeGeometry(THREE, style, level).index.count <= max * 3, style + ' ' + level);
 console.log(`[PASS] cycle riders: hips on the saddle, hands on the grips, feet on the pedals (ankle within ${(worst * 1000).toFixed(0)} mm, knuckles within ${(grip * 1000).toFixed(0)} mm), pool and station`);

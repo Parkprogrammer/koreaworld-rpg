@@ -41,7 +41,7 @@ for (const [id, r] of Object.entries(radii)) {
     for (let i = 0; i < a.length; i += 3) if (changed(a[i]) || changed(a[i + 1]) || changed(a[i + 2])) n += 3;
     return n;
   };
-  const perWheel = id === 'scooter_125' ? 4746 : indices[id] || 480;
+  const perWheel = id === 'scooter_125' ? 3894 : indices[id] || 480;
   assert.equal(moved(), 0, id);
   blocked = true;
   car.speed = 3;
@@ -90,7 +90,7 @@ for (const elevation of [0,.15,4]) for (const grade of [0,.08]) {
   f.selectVehicle('scooter_125',true);
   bike.yaw = Math.PI/2;
   const mesh = f.root.getObjectByName('body'), p = mesh.geometry.attributes.position;
-  assert.ok(mesh.geometry.index.count <= 25000*3);
+  assert.ok(mesh.geometry.index.count <= 12000*3);
   assert.ok(mesh.geometry.attributes.aCoat.array.includes(1), 'painted body');
   const drive = (speed, keys) => { bike.speed=speed; f.update(1/30,keys,v); };
   const straight=new Set();

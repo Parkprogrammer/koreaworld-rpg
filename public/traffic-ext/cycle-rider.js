@@ -1,12 +1,12 @@
 // People on bicycles. The bicycle (bicycle.js) carries nobody in its model: a rider is one of the game's own citizens
 // (npc/citizen-double.js), or the player's avatar, bent onto the saddle, grips and turning pedals with the same joint solution as the
 // scooter rider (carjack/carjack.js fitRider). Pose angles are estimates.
-import { bikeGeometry, bikeMaterial, pedalAt, FIT, FOLD } from './bicycle.js';
+import { bikeGeometry, bikeMaterial, pedalAt, detailed, zoomed, FIT, FOLD } from './bicycle.js';
 import { loadCitizen, releaseCitizen } from '../npc/citizen-double.js';
 
 const { PI, min, max, abs, sqrt } = Math, TURN = 2 * PI;
 // A bicycle and its rider are drawn within SHOW m and the legs turn within MOVE m of the player.
-export const SHOW = 340, MOVE = 110, NEAR = 45;
+export const SHOW = 340, MOVE = 110, NEAR = 45, CLOSE = 14;
 // Common frame colours, no green (it reads as a public bike).
 export const FRAMES = [0x23272c, 0xd9dde0, 0x8e2323, 0x21406e, 0x6c7780, 0xc8622a, 0x15181b, 0x3e7fa8];
 
@@ -89,14 +89,21 @@ export function fitCyclist(THREE, w, F) {
 // The instanced bicycles of one pool of riders ({ i, on, v, ... }) with a citizen on each.
 export function createCycleFleet(THREE, scene, name, riders) {
   // `mesh` holds every bicycle with a plain outline model: the distance, all shadows, and the places other modules read. Bicycles near
-  // the player are drawn by `near` with the full model, packed to the front, and folded away in `mesh`.
-  const F = FIT.city, N = riders.length, g = bikeGeometry(THREE, 'city', 0), full = bikeGeometry(THREE, 'city', .4), mat = bikeMaterial(THREE);
-  const mesh = new THREE.InstancedMesh(g, mat, N), near = new THREE.InstancedMesh(full, mat, N), close = new Set();
-  const turns = new mesh.instanceMatrix.constructor(new Float32Array(N * 2), 2), nearTurns = turns.clone(), HUE = new THREE.Color();
-  g.setAttribute('aTurn', turns); full.setAttribute('aTurn', nearTurns);
-  near.name = name + '-near'; near.frustumCulled = false; near.count = 0;
-  for (let i = 0; i < N; i++) near.setColorAt(i, HUE);
-  mesh.add(near); mesh.near = near;
+  // the player are drawn by `near` with the plain model, or a few steps away by `detail`, packed to the front, and folded away in `mesh`.
+  const F = FIT.city, N = riders.length, g = bikeGeometry(THREE, 'city', 'far'), mat = bikeMaterial(THREE);
+  const mesh = new THREE.InstancedMesh(g, mat, N), close = new Map(), HUE = new THREE.Color();
+  const turns = new mesh.instanceMatrix.constructor(new Float32Array(N * 2), 2);
+  g.setAttribute('aTurn', turns);
+  let rich = false, reach = 1;
+  const layer = (level, tag) => {
+    const full = bikeGeometry(THREE, 'city', level), m = new THREE.InstancedMesh(full, mat, N);
+    full.setAttribute('aTurn', turns.clone());
+    m.name = name + tag; m.frustumCulled = false; m.count = 0; m.visible = false;
+    for (let i = 0; i < N; i++) m.setColorAt(i, HUE);
+    mesh.add(m);
+    return m;
+  };
+  const near = mesh.near = layer('plain', '-near'), layers = [near]; // the detailed one is made when it is first needed
   mesh.cyclists = riders;
   mesh.name = name; mesh.castShadow = true; mesh.frustumCulled = false;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), T = new THREE.Quaternion();
@@ -133,7 +140,7 @@ export function createCycleFleet(THREE, scene, name, riders) {
       Q.multiply(T.setFromAxisAngle(SIDE, -Math.atan2(b - a, F.front - F.rear)));
     }
     mesh.setMatrixAt(r.i, M.compose(P.set(x, y, z), Q, S.setScalar(seen ? 1 : 0)));
-    if (seen && d < NEAR) close.add(r.i); else close.delete(r.i);
+    if (seen && d < NEAR * reach) close.set(r.i, rich && d < CLOSE * reach ? 1 : 0); else close.delete(r.i);
     turns.array[r.i * 2] = r.angle;
     if (d < MOVE || !n) turns.array[r.i * 2 + 1] = r.angle / F.ratio; // far away, pedals rest with the legs
     if (!n || n.thrown) return;
@@ -152,20 +159,25 @@ export function createCycleFleet(THREE, scene, name, riders) {
   return {
     mesh, place, clear, release,
     commit() {
-      let n = 0;
+      rich = detailed(scene); reach = zoomed();
+      if (!layers[1] && [...close.values()].includes(1)) layers[1] = mesh.detail = layer('detail', '-detail');
+      for (const m of layers) m.count = 0;
       for (let i = 0; i < N; i++) {
         const j = i * 2, folded = close.has(i);
         turns.array[j] = turns.array[j] % FOLD + (folded ? FOLD : 0);
         if (!folded) continue;
-        mesh.getMatrixAt(i, M); near.setMatrixAt(n, M);
-        mesh.getColorAt(i, HUE); near.setColorAt(n, HUE);
-        nearTurns.array[n * 2] = turns.array[j] - FOLD; nearTurns.array[n * 2 + 1] = turns.array[j + 1];
-        n++;
+        const m = layers[close.get(i)], n = m.count++, t = m.geometry.attributes.aTurn.array;
+        mesh.getMatrixAt(i, M); m.setMatrixAt(n, M);
+        mesh.getColorAt(i, HUE); m.setColorAt(n, HUE);
+        t[n * 2] = turns.array[j] - FOLD; t[n * 2 + 1] = turns.array[j + 1];
       }
-      near.count = n; near.visible = n > 0;
-      near.instanceMatrix.needsUpdate = nearTurns.needsUpdate = mesh.instanceMatrix.needsUpdate = turns.needsUpdate = true;
-      if (near.instanceColor) near.instanceColor.needsUpdate = true;
+      for (const m of layers) {
+        m.visible = m.count > 0;
+        m.instanceMatrix.needsUpdate = m.geometry.attributes.aTurn.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+      mesh.instanceMatrix.needsUpdate = turns.needsUpdate = true;
     },
-    dispose() { release(); scene?.remove(mesh); g.dispose(); full.dispose(); mat.dispose(); near.dispose?.(); mesh.dispose?.(); },
+    dispose() { release(); scene?.remove(mesh); g.dispose(); mat.dispose(); for (const m of layers) { m.geometry.dispose(); m.dispose?.(); } mesh.dispose?.(); },
   };
 }

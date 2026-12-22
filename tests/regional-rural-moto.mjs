@@ -83,7 +83,12 @@ async function run(la, lo, secs, hour = 12) {
   assert.ok(rider.boundingBox.max.y > 1.45 && rider.boundingBox.min.y >= .35, 'rider from footboards to helmet');
   for (const bike of [g,d]) {
     assert.ok(bike.boundingBox.max.y < 1.3, 'no baked-in rider on parked bikes');
-    assert.ok(bike.index.count + rider.index.count <= 20000*3, 'moving bike and rider budget');
+  }
+  // design-principle/dynamic-assets: 디테일 10,000개까지, 일반 5,000개 안팎, 멀리 1,500개까지. 세 버전은 크기가 같다.
+  for (const kind of ['dlv', 'cub']) {
+    const [detail, plain, far] = ['', '~std', '~far'].map(t => { const m = parkedGeometry('scooter_125', kind + t); m.computeBoundingBox(); return m; });
+    for (const [m, max] of [[detail, 10000], [plain, 5700], [far, 1500]]) assert.ok(m.index.count <= max * 3, kind + ' budget ' + m.index.count / 3);
+    for (const m of [plain, far]) for (const e of ['min', 'max']) assert.ok(m.boundingBox[e].distanceTo(detail.boundingBox[e]) < .07, kind + ' keeps its size');
   }
   assert.ok(TM.agentSpec.some(r => r[0] === 'moto' && r[1] === 'scooter_125' && r[2] === 'cub') && TM.freightSpec.moto?.z === 'rural');
 }

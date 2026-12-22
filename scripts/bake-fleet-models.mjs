@@ -231,6 +231,8 @@ for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');
   trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
 }
+// 이륜차의 일반(~std)과 멀리(~far) 버전은 줄여서 만들지 않고 같은 도면을 거칠게 다시 그린다(scooter.js level).
+for (const finish of ['dlv~std', 'dlv~far', 'cub~std', 'cub~far', 'rider~far']) trafficModels['scooter_125:' + finish] = trafficPacker.addGeo(FM.parkedGeometry('scooter_125', finish));
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';
 fs.writeFileSync(trafficOut, trafficBin);
