@@ -16011,8 +16011,8 @@
     {
       "path": "models/heroes/ifc-parc1.glb",
       "watermarkId": "models/heroes/ifc-parc1.glb",
-      "sha256": "e48889b8511fd76805f0e690b1619dee177d7fe2beea88132e182314b22c6339",
-      "bytes": 253152,
+      "sha256": "a79d29d0123c8545f53adc49d47b8252f89c4675c7af737a35d5b792a80fa431",
+      "bytes": 268532,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -24727,8 +24727,8 @@
     {
       "path": "models/heroes/parc1.glb",
       "watermarkId": "models/heroes/parc1.glb",
-      "sha256": "13b7b06faf3c843f8dd1f29cba223f308a18f6b10b82dd3fb154d2bd33072ede",
-      "bytes": 434292,
+      "sha256": "a2a40a2982eaca3ac31197d2d36abe3b2d5f8d85bf07b89a16dd39437b9f97cb",
+      "bytes": 454844,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
