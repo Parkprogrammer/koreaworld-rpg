@@ -328,13 +328,31 @@ const PATTERN = {
   varsity: 'k = sleeve > .5 ? 1. : 0.; ink = vec3(.86, .79, .62); if (sleeve > .5 && at.y > uCuff - .035) { ink = mix(vec3(.86, .79, .62), diffuseColor.rgb, step(.5, fract(at.y * 80.))); } vec2 c = vec2(at.x - .078, down - .165); float b = abs(c.x) + abs(c.y) * .74; if (sleeve < .5 && b < .032) { k = 1.; ink = mix(vec3(.94, .86, .68), vec3(.55, .10, .04), step(b, .021)); }',
   track: 'k = max(step(abs(down - .165), .020), step(abs(down - .200), .005)) * (1. - sleeve); if (sleeve > .5) k = max(step(abs(at.x - .018), .006), step(abs(at.x + .002), .006)); ink = vec3(.90, .84, .74);',
 };
+export const PATTERNS = Object.keys(PATTERN);          // the crowd counts them from 1, so add new ones at the end
+// Where every point of a garment lies in its pattern: four numbers for `at`, and `on`, above zero on the sleeves.
+export function patternPoints(s, position) { // s: what sourceOf() or study() gives
+  const n = position.length / 3, at = new Float32Array(n * 4), on = new Float32Array(n), neck = s.J.Neck.p, k = s.k ?? s.marks.size;
+  for (let i = 0; i < n; i++) { const p = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], S = p[0] > 0 ? 'L' : 'R', a = s.J[`UpperArm.${S}`].p, d = unit(sub(s.J[`Wrist.${S}`].p, a)), v = sub(p, a); at.set([Math.atan2(p[0], p[2] - neck[2] + .02) * .155, (neck[1] - p[1]) / k, (dot(cross([0, 0, 1], d), v) * (S === 'L' ? 1 : -1)) / k, dot(v, d) / k], i * 4); const long = dot(v, d), side = hypot(...plus(v, d, -long)); on[i] = min(long + .015 * k, (.098 + max(0, long) * .12) * k - side) * 40; }
+  return { at, on, cuff: hypot(...sub(s.J['Wrist.L'].p, s.J['UpperArm.L'].p)) / k };
+}
+const inked = code => `{ float sleeve = step(0., vPatOn), down = vPat.y, k = 0.; vec2 at = sleeve > .5 ? vPat.zw : vPat.xy, aa = min(fwidth(vPat.xy) + fwidth(vPat.zw), vec2(.1)); vec3 pale = dot(diffuseColor.rgb, vec3(.21, .72, .07)) > .30 ? vec3(.05, .07, .10) : vec3(.72, .75, .78), ink = pale; ${code} diffuseColor.rgb = mix(diffuseColor.rgb, ink * mix(1., vColor.g, .8), clamp(k, 0., 1.)); }\n#include <normal_fragment_begin>`;
+// For the crowd, where one material holds everybody: the pattern is a number among the settings of a person.
+export const PATTERN_ANY = inked(PATTERNS.map((n, i) => `${i ? 'else ' : ''}if (uPattern < ${i + 1.5} && uPattern > .5) { ${PATTERN[n]} }`).join('\n'));
+// The same colours for one point, as they look from far away: lines too thin to see become a tone. c: the colour of the cloth, linear
+export function patternTone(name, [x, y, u, v], on, cuff, c, shade = 1) {
+  const sleeve = on >= 0, fract = q => q - floor(q), light = c[0] * .21 + c[1] * .72 + c[2] * .07 > .3, pale = light ? [.05, .07, .10] : [.72, .75, .78]; let k = 0, ink = pale;
+  if (name === 'stripe') { k = y > .1 ? .26 : 0; ink = [.021, .042, .083]; } else if (name === 'pin') k = .02; else if (name === 'check') k = .17;
+  else if (name === 'argyle') { const a = x * 9, b = (y - .22) * 6.2; if (!sleeve && abs(b) < 1) { k = abs(fract(a) - .5) + abs(fract(b) - .5) < .46 ? .85 : 0; ink = b < 0 ? [.04, .086, .125] : [.94, .87, .73]; } }
+  else if (name === 'varsity') { ink = [.86, .79, .62]; if (sleeve) k = v > cuff - .035 ? .5 : 1; else { const b = abs(x - .078) + abs(y - .165) * .74; if (b < .032) { k = 1; ink = b < .021 ? [.55, .10, .04] : [.94, .86, .68]; } } }
+  else if (name === 'track') { ink = [.90, .84, .74]; k = sleeve ? (abs(u - .008) < .018 ? .65 : 0) : abs(y - .165) < .02 || abs(y - .2) < .005 ? 1 : 0; }
+  return c.map((q, i) => q + (ink[i] * (.2 + .8 * shade) - q) * k);
+}
 function dye(THREE, s, mesh, name) {
-  const code = PATTERN[name]; if (!code || mesh.userData.pattern === name) return null; const l = { p: mesh.geometry.attributes.position.array, j: mesh.geometry.attributes.skinIndex.array, w: mesh.geometry.attributes.skinWeight.array, n: mesh.geometry.attributes.position.count }, at = new Float32Array(l.n * 4), on = new Float32Array(l.n), neck = s.J.Neck.p, k = s.k;
-  for (let i = 0; i < l.n; i++) { const p = [l.p[i * 3], l.p[i * 3 + 1], l.p[i * 3 + 2]], S = p[0] > 0 ? 'L' : 'R', a = s.J[`UpperArm.${S}`].p, d = unit(sub(s.J[`Wrist.${S}`].p, a)), v = sub(p, a); at.set([Math.atan2(p[0], p[2] - neck[2] + .02) * .155, (neck[1] - p[1]) / k, (dot(cross([0, 0, 1], d), v) * (S === 'L' ? 1 : -1)) / k, dot(v, d) / k], i * 4); const long = dot(v, d), side = hypot(...plus(v, d, -long)); on[i] = min(long + .015 * k, (.098 + max(0, long) * .12) * k - side) * 40; }
+  const code = PATTERN[name]; if (!code || mesh.userData.pattern === name) return null; const { at, on, cuff } = patternPoints(s, mesh.geometry.attributes.position.array);
   mesh.geometry.setAttribute('patternAt', new THREE.BufferAttribute(at, 4)); mesh.geometry.setAttribute('patternOn', new THREE.BufferAttribute(on, 1)); mesh.userData.pattern = name;
-  const m = mesh.material, compile = m.onBeforeCompile, key = m.customProgramCacheKey, cuff = hypot(...sub(s.J['Wrist.L'].p, s.J['UpperArm.L'].p)) / k; m.customProgramCacheKey = () => key.call(m) + '-' + name;
+  const m = mesh.material, compile = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '-' + name;
   m.onBeforeCompile = (sh, r) => { compile.call(m, sh, r); sh.uniforms.uCuff = { value: cuff }; sh.vertexShader = 'attribute vec4 patternAt; attribute float patternOn; varying vec4 vPat; varying float vPatOn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = patternAt; vPatOn = patternOn;');
-    sh.fragmentShader = 'varying vec4 vPat; varying float vPatOn; uniform float uCuff;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', `{ float sleeve = step(0., vPatOn), down = vPat.y, k = 0.; vec2 at = sleeve > .5 ? vPat.zw : vPat.xy, aa = min(fwidth(vPat.xy) + fwidth(vPat.zw), vec2(.1)); vec3 pale = dot(diffuseColor.rgb, vec3(.21, .72, .07)) > .30 ? vec3(.05, .07, .10) : vec3(.72, .75, .78), ink = pale; ${code} diffuseColor.rgb = mix(diffuseColor.rgb, ink * mix(1., vColor.g, .8), clamp(k, 0., 1.)); }\n#include <normal_fragment_begin>`); }; m.needsUpdate = true;
+    sh.fragmentShader = 'varying vec4 vPat; varying float vPatOn; uniform float uCuff;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', inked(code)); }; m.needsUpdate = true;
 }
 
 // ---- numbers for the graphics card. attributes: { name: [array, size, normalized] }

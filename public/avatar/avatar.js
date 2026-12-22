@@ -1030,7 +1030,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (old) dispInst(old);
       }
       if (wOpen) previewFill(ins);
-      prof = p; worn = gen; status = 'ready'; if (newPeople()) void wearReal(p); return true;
+      prof = p; worn = gen; status = 'ready'; if (newPeople()) wornP = wearReal(p); return true;
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
 
@@ -1127,7 +1127,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     if (!D.getElementById('avatar-style-css')) mkEl('link', { id: 'avatar-style-css', rel: 'stylesheet', href: new URL('avatar-style.css', import.meta.url).href }, D.head);
     if (!panelEl) {
-      panelEl = mkEl('div', { id: AVC[7], className: 'glass', innerHTML: AU.panelHtml }, D.body);
+      panelEl = mkEl('div', { id: AVC[7], className: newPeople() ? 'glass aw-real' : 'glass', innerHTML: AU.panelHtml }, D.body);
       const $ = s => panelEl.querySelector(s); bodyEl = $(AVC[17]);
       $(AVC[12]).onclick = () => toggleWardrobe(false); $(AVC[13]).onclick = () => closeW(false); // 닫기는 지금 모습을 지키고, 취소만 되돌린다
       $(AVC[14]).onclick = () => { waveT = 1.6; };
@@ -1440,7 +1440,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       origin.applyMatrix4(cam.projectionMatrix).z = z;
       // Flatten the animated soles onto the floor and fade a lifted foot.
       for (let i = 0; i < 2; i++) {
-        const sock = act?.pb[10 + i], v = (i ? right : left).value;
+        const sock = player?.body?.person.bones[i ? 'Foot.R' : 'Foot.L'] || act?.pb[10 + i], v = (i ? right : left).value;
         if (!sock) { v.z = 0; continue; }
         v.setFromMatrixPosition(sock.matrixWorld);
         const strength = Mx(0, Mn(1, 1.6 - (v.y - y) * 5));
@@ -1452,7 +1452,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       }
     };
     const light = () => key.position.set(Ms(st.camYaw - .65), .9, Mc(st.camYaw - .65));
-    rig.add(bg, key, new THREE.HemisphereLight(0xf5faff, 0xd7d2ce, 1.38));
+    if (newPeople()) key.intensity = 2.3;
+    rig.add(bg, key, new THREE.HemisphereLight(0xf5faff, 0xd7d2ce, newPeople() ? 2.5 : 1.38));
     rig.traverse(o => o.layers.set(layer));
     // Replacing an outfit swaps the model. Accessories can also be attached
     // to bones without replacing it. Track those changes only while editing.
@@ -1807,7 +1808,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값): 남 걷기 1.34, 달리기 3.02, 여 걷기 .97, 달리기 2.23 m/s.
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   // 실사풍 인물(public/people)을 쓸지는 people/switch.js 한 줄이 정한다. 플레이어의 움직임 판단은 그대로 두고 몸만 바꾼다
-  let player = null, playerP = null;
+  let player = null, playerP = null, wornP = null, fitP = null, fit = null;
   const wearReal = p => { playerP ||= import('../people/player.js').then(m => m.createPlayer(skins.casual)); return playerP.then(x => { if (!newPeople()) return x.dispose(); player = x; return x.wear(p); }).catch(e => giveUp('player', e)); };
   const keepPeople = onGiveUp(() => { player?.dispose(); player = playerP = null; if (act) act.w.visible = true; });
   // 실사풍 몸 하나. 못 만들면 null이고, 나중에 문제가 생기면 같은 손잡이 안에서 지금 몸으로 바뀐다
@@ -1822,6 +1823,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     });
     d.dispose = () => { here = false; off(); drop.call(d); }; return d;
   }
+  // the wardrobe and the ID photo: standing still, so that nothing one picks is hidden (public/people/fitting.js)
+  const fitting = () => import('../people/fitting.js').then(m => m.createFitting()).then(f => (fit = f)).catch(e => { fitP = null; trouble('fitting', e); });
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
   async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null, tights = null, hat = null, scarf = null, gear = null, lite = plainView() } = {}) {
@@ -1925,6 +1928,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const spd = velVec ? Mh(vx, vz) : 0; let cl = AVC[25], rt = 1;
     if (waveT > 0) waveT = Mx(0, waveT - sdt);
     const ms = motion.step(sdt, state, fleet, spd, waveT > 0 || state.mode === 'fly' || state.lifeChat);
+    if (player?.body && wOpen) { fitP ||= fitting(); if (fit) { act.w.visible = false; fit.update(player.body, sdt, camera.position, waveT > 0); return; } }
     if (player?.body) try { act.w.visible = false; player.update(sdt, motion.mo, state, { speed: spd, gait: motion.mo.running ? 2 : motion.mo.moving ? 1 : 0, wave: waveT > 0, air: ms.fly }); return; } catch (e) { giveUp('player', e); }
     if (waveT > 0) cl = AVC[28];
     else if (motion.mo.hitT > 0) cl = 'hit';
@@ -1943,7 +1947,19 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
   // Render the same dressed character once, using the eye spacing to frame every head.
   let portraitProfile, portrait;
+  // The same photo of the realistic body. It waits for the clothes, since some callers ask only once.
+  let photoP = null;
+  async function realPhoto(canvas, renderer) {
+    const { photograph } = await import('../ui/people-photo.js'); let p;
+    do { p = prof; await wornP; await (fitP ||= fitting()); } while (p !== prof);
+    if (!player?.body || !fit || !canvas.width || !renderer?.getContext) return;
+    if (portraitProfile !== p || portrait?.width !== canvas.width || portrait?.height !== canvas.height) {
+      portrait = fit.still(player.body, () => photograph(THREE, renderer, player.body, canvas, { view: 'id', background: 0xbad0df })); portraitProfile = p;
+    } else canvas.getContext('2d')?.putImageData(portrait, 0, 0);
+    if (portrait) canvas.hidden = false;
+  }
   function drawIdPhoto(canvas, renderer) {
+    if (newPeople()) { photoP = (photoP || Promise.resolve()).then(() => realPhoto(canvas, renderer)).catch(e => console.warn('[avatar photo]', e)); return; }
     if (!act?.sp || !act.hb || !renderer?.getContext) return;
     const { w, sp, hb } = act, parent = w.parent;
     const { width, height } = canvas, ctx = canvas.getContext('2d');
@@ -2000,7 +2016,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; player?.shadow(shCast); for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
+    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, get realistic() { return newPeople(); }, gesture: name => player?.body?.acts.start(name), set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
       keepPeople(); player?.dispose(); dispInst(act); act = null;

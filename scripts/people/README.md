@@ -67,6 +67,13 @@ p.hands.set('point', 'R'); // or rest, loose, flat, palm, fist, shaft (umbrella,
 
 Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. Gestures, seats, things in the hand and things worn: [GESTURES.md](GESTURES.md). Turning the new people on and off, and the tests: [SWITCH.md](SWITCH.md).
 
+## Friends, portraits and the wardrobe
+
+- `public/ui/people-photo.js` takes every still picture (citizen portraits, the ID photo, thumbnails) with one light and one lens. `public/people/fitting.js` lets the player stand straight and look at the camera while dressing and for the ID photo.
+- `PEOPLE_PACKS=<packs> node scripts/people/thumbs.mjs` bakes the wardrobe's three sheets (`public/avatar/people-*.webp`). Run it again when faces, hair, clothes or `wardrobe.js` change.
+- Together mode: the first look token has no room for hair, hats, bags, brows and height, so `public/online/look-extra.js` sends a second one for a moment every six seconds. Its lists are wire ids: only add at the end. Older clients pass over it.
+- Stripes, checks and sleeves of another colour (`PATTERN` in `props.js`) reach single bodies as a dye and the crowd as the point attribute `pat`; far shapes get them as point colours (`patternTone`). A new pattern goes at the end and needs both.
+
 ## Many people at once
 
 `public/people/levels.js` draws the same looks as a crowd. Everybody shares ten draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.

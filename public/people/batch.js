@@ -4,7 +4,7 @@
 import { BALLS, REACH, SHADE } from './ground.js';
 import { createMaterials, lamps } from './materials.js';
 import { BRIGHT, SLOTS } from './parts-layout.js';
-import { propMaterial } from './props.js';
+import { PATTERN_ANY, propMaterial } from './props.js';
 
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
@@ -113,19 +113,26 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     return material;
   }
 
+  // stripes and the like (props.js): `pat` is where a point lies in them, up to 2 m either way, the alpha of its colour says sleeve
+  function patterned(m) {
+    const build = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => {
+      build(sh, r); sh.vertexShader = 'attribute vec4 pat; varying vec4 vPat; varying float vPatOn;\n' + swap(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvPat = pat * 2.; vPatOn = color.a - .5;');
+      sh.fragmentShader = 'uniform float uPattern, uCuff; varying vec4 vPat; varying float vPatOn;\n' + swap(sh.fragmentShader, '#include <normal_fragment_begin>', PATTERN_ANY);
+    }; return m;
+  }
   const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), close = art.plain('close'), pores = art.plain('weave-pores', { repeat: true });
   const u3 = [1, 1, 1], M = {
     skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, close, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
     teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
     lash: near('lash', Object.assign(mats.lash({ map: line, colour: u3, face: faceWithMoves }), { vertexColors: true }), {}), // the colour is for beards
-    cloth: near('cloth', mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 }), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness']),
+    cloth: near('cloth', patterned(mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 })), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness', 'uPattern', 'uCuff']),
     hair: near('hair', mats.hair({ map: strand, colour: u3 }), {}), soft: near('soft', mats.hair({ map: strand, colour: u3, soft: true }), {}),
   };
   { // hats, glasses, bags: no pictures and no settings, all of it in the points; the cut edge of a cloth travels in the colour's alpha
     const m = propMaterial(THREE), build = m.onBeforeCompile; m.onBeforeCompile = sh => { build(sh); sh.vertexShader = swap(swap(sh.vertexShader, 'attribute float edge;', ''), 'vEdge = edge;', 'vEdge = color.a * 2. - 1.;'); }; M.prop = near('prop', m, {});
   }
-  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
+  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'cloth' ? { pat: [Int16Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
   for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair', 'prop']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
   stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, stores.hair.geometry);
 
