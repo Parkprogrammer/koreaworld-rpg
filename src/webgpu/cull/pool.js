@@ -159,7 +159,10 @@ export function createClusterPool(root, scene, present, fast, renderer = globalT
   }
   const none = { index: new BufferAttribute(new Uint32Array(3), 1), args: new IndirectStorageBufferAttribute(new Uint32Array(5), 5) };
 
-  function* prepare(name, material, receive, cast, pack, proxy, sliced) {
+  function* prepare(name, material, _, cast, pack, proxy, sliced) {
+    // The game keeps far tiles out of the sun shadow. Here the shadow ends by itself at its widest box, and one kind of
+    // tile means one shader and one draw instead of two. The shaders of roads and walls are the largest of all.
+    const receive = true;
     const { pos, idx, offset, margin = 0 } = pack;
     if (!pos?.length || !idx?.length) return null;
     const streams = ATTRIBUTES.filter(a => pack[a[1]]).map(([name, key, itemSize]) => ({ name, itemSize, array: pack[key], normalized: false }));
@@ -173,9 +176,9 @@ export function createClusterPool(root, scene, present, fast, renderer = globalT
     if (name === 'terrain' || name === 'plaza') order = yield* regroup(world, order, sliced);
     const { n, data } = yield* split(world, order, OCCLUDES[name]?.(pack), sliced);
 
-    const key = name + (receive ? 1 : 0) + material.uuid + streams.map(s => s.name + s.type.name + s.itemSize);
+    const key = name + material.uuid + streams.map(s => s.name + s.type.name + s.itemSize);
     let pool = pools.get(key), page, vs, is, cs;
-    if (!pool) pools.set(key, pool = { name, material, receive: !!receive, streams: streams.map(({ array, ...s }) => s), pages: [] });
+    if (!pool) pools.set(key, pool = { name, material, receive, streams: streams.map(({ array, ...s }) => s), pages: [] });
     for (const p of pool.pages) {
       if (!p.rangeFree.length || (vs = take(p.vertexFree, vertices)) < 0) continue;
       if ((is = take(p.indexFree, indices)) >= 0) {

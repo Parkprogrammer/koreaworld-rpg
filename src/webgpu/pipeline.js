@@ -17,6 +17,10 @@ import { SunCascades } from './light/sun-cascades.js';
 
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
 
+// What the shaders of a chain depend on. Between tiers that agree in this the chain stays and only its numbers change.
+// A new chain gives every material a new shader, which is seconds of work on a phone.
+const shapeOf = tier => JSON.stringify([!!tier.ao, tier.contact, tier.reflections, !!tier.bloom]);
+
 // One chain for one scene and camera. Other scenes (metro halls, space) get their own when first drawn.
 function createChain(renderer, scene, camera, tier) {
   const world = pass(scene, camera, { samples: 0 });
@@ -49,6 +53,12 @@ function createChain(renderer, scene, camera, tier) {
 
   return {
     world, occlusion, upscale, glow, motion,
+    retune(next) {
+      if (shapeOf(next) !== shapeOf(tier)) return false;
+      tier = next;
+      glow?.setResolutionScale(tier.bloom); finish.sharpen.value = tier.sharpen;
+      return true;
+    },
     render(scale) {
       const { width, height } = renderer.domElement;
       world.setResolutionScale(scale);
@@ -89,7 +99,7 @@ export function createPicture(renderer) {
     if (next === name) return;
     renew = 3;
     name = next; tier = TIERS[name]; scale = tier.scale;
-    drop();
+    for (const [scene, c] of chains) if (!c.retune(tier)) { c.dispose(); chains.delete(scene); }
     renderer.applyPixelRatio(pixelRatioOf(tier));
   }
   const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
