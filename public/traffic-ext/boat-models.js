@@ -61,8 +61,8 @@ export function fishingBoat(lod = 0) {
   tube(G, [[0, 4.7, mz], [0, 2.2, 5.45]], 0.012, K, STEEL, 4); for (const s of [1, -1]) { tube(G, [[s * 1.25, 4.24, mz], [s * 1.6, 1.4, mz - 0.4]], 0.012, K, STEEL, 4); tube(G, [[0, 1.3, mz], [s * 0.95, 4.24, mz]], 0.02, W, PAINT, 5); }
   lamp(G, 0, my - 0.02, mz, BRASS, 0.07); if (!lod) block(G, 0, 5.1, mz + 0.12, 0.2, 0.16, 0.14, K);
   for (const s of [1, -1]) {
-    tube(G, [[s * 1.0, 4.24, mz], [s * 1.0, 3.55, 0.7], [s * 0.95, 3.2, -1.3]], 0.022, GR);
-    for (let k = 0; k < 5; k++) { const z = 2.25 - k * 0.78, y = z > 0.7 ? 3.55 + (z - 0.7) / 1.9 * 0.69 : 3.55 + (z - 0.7) * 0.175, c = [s * 1.0, y, z]; if (!lod) lathe(G, c, [[0.05, -0.02], [0.065, -0.12], [0.05, -0.16]], K, STEEL, { n: 8 }); lathe(G, c, [[0.05, -0.16], [0.125, -0.27], [0.125, -0.38], [0.06, -0.48], [0.001, -0.5]], BRASS, LAMP, { n: 8, sharp: false }); }
+    tube(G, [[s * 1.0, 4.24, mz], [s * 1.0, 3.55, 0.7], [s * 0.95, 3.2, -1.3]], lod ? 0.055 : 0.022, GR);
+    for (let k = 0; k < 5; k++) { const z = 2.25 - k * 0.78, y = z > 0.7 ? 3.55 + (z - 0.7) / 1.9 * 0.69 : 3.55 + (z - 0.7) * 0.175, c = [s * 1.0, y, z]; if (!lod) lathe(G, c, [[0.05, -0.02], [0.065, -0.12], [0.05, -0.16]], K, STEEL, { n: 8 }); lathe(G, c, [[0.05, lod ? 0 : -0.16], [0.125, -0.27], [0.125, -0.38], [0.06, -0.48], [0.001, -0.5]], BRASS, LAMP, { n: 8, sharp: false }); }
   }
   // rudder and propeller guard
   if (!lod) { block(G, 0, -0.62, -5.78, 0.06, 0.75, 0.36, RB); bollard(G, 1.1, yd, -4.2, 0.6); bollard(G, -1.1, yd, -4.2, 0.6); }
@@ -100,7 +100,7 @@ export function coastalFerry(lod = 0) {
   // upper saloon
   const w2 = walls(G, plan(G, 3.95, -10.5, 10.9, 0.5, 1.4), 5.8, plan(G, 3.95, -10.5, 10.3, 0.5, 1.4), 8.15, W);
   for (const s of ['N', 'P']) windows(G, w2, s, 11, 6.65, 7.62, { pad: 0.9, gap: 0.42, r: 0.16, skip: k => k === (s === 'P' ? 9 : 1) }); for (const s of ['N', 'P']) door(G, w2, s, s === 'P' ? 15.86 : 2.69, 5.83, { w: 0.95 });
-  pane(G, w2, spans(w2).F[0] - 3, spans(w2).F[1] + 3, 6.65, 7.62); if (!lod) for (let k = 1; k < 6; k++) mullion(G, w2, spans(w2).F[0] + k / 6, 6.6, 7.67, 0.12, W);
+  const half = lod ? 1 : 3; pane(G, w2, spans(w2).F[0] - half, spans(w2).F[1] + half, 6.65, 7.62); if (!lod) for (let k = 1; k < 6; k++) mullion(G, w2, spans(w2).F[0] + k / 6, 6.6, 7.67, 0.12, W);
   windows(G, w2, 'B', 2, 6.65, 7.55, { pad: 0.5, gap: 3.4 }); door(G, w2, 'B', 2.95, 5.83, { w: 1.0 });
   if (!lod) for (const s of [1, -1]) { const X = s * 4.58; sweep(G, [[X, 3.32, -16.6], [X, 3.32, 11.5]], 0.05, 0.12, BL); }
   // sun deck, bridge
@@ -108,7 +108,7 @@ export function coastalFerry(lod = 0) {
   if (!lod) for (const s of [1, -1]) for (const z of [-13.1, -11.6]) tube(G, [[s * 4.2, 5.8, z], [s * 4.2, 8.17, z]], 0.05, W, PAINT);
   rail(G, edge(D3, 8.33, 2 * q - 1, 4 * q - 1, 0.14).filter((p, i, a) => p[2] < 6.2 || i === 0 || i === a.length - 1).map(p => [p[0], p[1], min(p[2], 6.2)]), 1.08, W, { step: 1.4, bars: 4 });
   const bA = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bM = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bB = plan(G, 3.75, 5.9, 10.75, 0.4, 1.1), b0 = walls(G, bA, 8.32, bM, 9.15, W), b1 = walls(G, bM, 9.15, bB, 10.35, W), bs = spans(b1);
-  pane(G, b1, bs.F[0] - 5.9, bs.F[1] + 5.9, 9.25, 10.12); if (!lod) for (let k = 0; k < 7; k++) mullion(G, b1, bs.F[0] + k / 6, 9.2, 10.17, 0.1, W);
+  pane(G, b1, bs.F[0] - (lod ? 1.9 : 5.9), bs.F[1] + (lod ? 1.9 : 5.9), 9.25, 10.12); if (!lod) for (let k = 0; k < 7; k++) mullion(G, b1, bs.F[0] + k / 6, 9.2, 10.17, 0.1, W);
   for (const s of ['N', 'P']) windows(G, b1, s, 3, 9.25, 10.12, { pad: 0.12, gap: 0.14 }); door(G, b0, 'B', 1.2, 8.32, { h: 0.8, port: false }); windows(G, b1, 'B', 3, 9.25, 10.05, { pad: 0.4, gap: 0.6 });
   // bridge wings
   for (const s of [1, -1]) { block(G, s * 4.45, 8.33, 9.0, 1.6, 0.85, 1.7, W); if (!lod) { block(G, s * 4.45, 9.18, 9.0, 1.45, 0.02, 1.55, TD, DECK); rail(G, [[s * 3.8, 9.18, 9.8], [s * 5.2, 9.18, 9.8], [s * 5.2, 9.18, 8.2], [s * 3.8, 9.18, 8.2]], 0.5, W, { bars: 2, step: 0.8 }); lamp(G, s * 5.3, 9.2, 9.5, s > 0 ? RED : GRN, 0.1); } }
