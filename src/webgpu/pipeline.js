@@ -115,7 +115,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, still, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, lamps: cityLamps, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
     // For tests: the chain that draws a scene.
     chain: scene => chains.get(scene),

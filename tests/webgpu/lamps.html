@@ -31,7 +31,7 @@ window.start = async mode => {
   const sun = new T.DirectionalLight(0x8090b0, .05); sun.castShadow = true; sun.position.set(X - 300, 500, Z + 200); sun.target.position.set(X, 0, Z - 5);
   scene.add(new T.HemisphereLight(0x8090b0, 0x302820, .12), sun, sun.target);
   const lamps = [-8, -38, -68, -98, -128, -158, -188, -218].flatMap(z => [[-7.5, 1], [7.5, -1]].map(([x, s]) => ({ x: X + x, z: Z + z, hx: X + x + 2.2 * s, hz: Z + z, y: 0, yaw: 0 })));
-  const sign = [X + 8.8, 3.4, Z - 14, -1, 0, 0, 1.6, .12, .05];
+  const sign = [X + 8.8, 3.4, Z - 14, -1, 0, 0, 7, .5, .2, 1];
   const lights = { glow: 1, version: 1, lamps, lowLamps: [[], []] };
   const tile = { children: [{ userData: { signInfo: [], signNames: { lamps: [] } } }] };
   const game = globalThis.__game = { env: { quality: 'high' }, streetlights: lights, traffic: { agents: [] }, streamer: { root: { children: [tile] } }, clockH: () => 20 };

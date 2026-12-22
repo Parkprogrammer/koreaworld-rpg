@@ -9,8 +9,8 @@
 // The WebGL 2 backend has no storage buffers and keeps the map alone.
 import { DirectionalLight, DirectionalLightNode, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
 import { Break, Fn, If, Loop, cameraPosition, cameraViewMatrix, cross, exp, float, int, max, mix, normalView, normalWorld, normalize, positionWorld, renderGroup, smoothstep, storage, texture, uniform, uint, vec2, vec3, vec4 } from 'three/tsl';
-import { BEAM, CELL, HALF, LAMP, MOST, MOVING, PANEL, ROW, SIDE, STILL, createClusters } from './clusters.js';
-import { SPREAD, drivingCars, movingLamps, stillLamps } from './lamp-sources.js';
+import { CELL, HALF, LAMP, MOST, MOVING, PANEL, ROW, SIDE, STILL, createClusters } from './clusters.js';
+import { SPREAD, drivingCars, movingLamps, screens, stillLamps } from './lamp-sources.js';
 
 const UP = 1000; // metres from the glow light to the ground under the viewer, as in street-glow.js
 const WALK = 16, SIGHT = 165, FADE = 35; // metres: walk before still lamps are sorted again, reach of single lamps, hand-over to the map
@@ -35,14 +35,15 @@ function arriving(id, p) {
     If(b.w.equal(LAMP), () => {
       // Street optics throw light sideways to even out the road. On flat ground this gives the falloff of the map.
       const down = way.y;
-      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(1 - SPREAD).add(SPREAD).pow(-1.5)).mul(down.smoothstep(.14, .38)));
+      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(1 - SPREAD).add(SPREAD).pow(-1.5)).mul(down.smoothstep(.1, .24)));
       // The optics of a mast face the road. The house side gets less, or every wall behind a mast would glare.
       const front = way.xz.dot(c.xz).negate();
       light.mulAssign(mix(float(.4), 1, front.smoothstep(-.45, .05)));
       // Not on a road that passes underneath.
       light.mulAssign(smoothstep(2.5, 6, to.y.sub(c.w)).oneMinus());
     }).ElseIf(b.w.equal(PANEL), () => {
-      light.assign(mix(c.xyz.dot(way).negate().max(0), float(1), c.w).div(far.add(.35)));
+      // The size keeps a wall right beside a sign from outshining the sign.
+      light.assign(mix(c.xz.dot(way.xz).negate().max(0), float(1), c.w).div(far.add(c.y)));
     }).Else(() => {
       const v = to.negate(), ahead = v.dot(c.xyz).toVar();
       If(ahead.greaterThan(.05), () => {
@@ -127,7 +128,7 @@ export const useCityLights = () => DirectionalLight.registerNode(CityLightNode);
 
 // Runs before the world is drawn.
 const seen = { version: -1, low: [], signs: 0, open: 1, time: -1e9, looked: -1e9 }, eye = new Vector3(), cars = [];
-let list = [];
+let list = [], poles = [], avenue = null;
 function shopSigns(game) {
   const out = [];
   let count = 0;
@@ -138,16 +139,18 @@ function shopSigns(game) {
 const openShare = hour => { const h = ((hour ?? 20) + 18) % 24; return h < 16 ? 1 : Math.max(.2, 1 - (h - 16) * .2); };
 
 export const cityLamps = {
-  grid, reach: reach.value,
+  grid, reach: reach.value, off: false, // off is for comparing: the ground map alone
   // Test pages hand over what the game would have: { streetlights, traffic, streamer, clockH }.
   follow(renderer, camera, tier, game = globalThis.__game, now = performance.now()) {
     const lights = game?.streetlights, glow = lights?.glow || 0, night = Math.max(glow, game?.env?.dark || 0);
-    if (!renderer.backend.isWebGPUBackend || !tier.lamps || !(night > .02)) { reach.value.set(0, 0, 0, 0); if (lights) lights.own = null; return; }
+    if (this.off || !renderer.backend.isWebGPUBackend || !tier.lamps || !(night > .02)) { reach.value.set(0, 0, 0, 0); if (lights) lights.own = null; return; }
     camera.getWorldPosition(eye);
     grid.limit = tier.lamps;
     const away = () => Math.hypot(eye.x - middle.value.x, eye.z - middle.value.z);
     if (now - seen.looked > 3000) {
       seen.looked = now;
+      const place = game.scene?.getObjectByName('seoul-hero-landmarks')?.children.find(o => o.name === 'lm-near-gangnam-street'), mesh = place?.getObjectByName('Street_Glow_Emissive') || null;
+      if (mesh !== avenue) { avenue = mesh; poles = mesh ? screens(mesh) : []; seen.version = -1; }
       const [found, count] = shopSigns(game), open = openShare(game.clockH?.());
       if (count !== seen.signs || Math.abs(open - seen.open) > .05) { list = found; seen.signs = count; seen.open = open; seen.version = -1; }
     }
@@ -156,7 +159,7 @@ export const cityLamps = {
       grid.center(eye.x, eye.y, eye.z);
       middle.value.set(...grid.middle);
       grid.begin(0);
-      stillLamps(grid, { lamps: lights?.lamps, low, signs: list, open: seen.open });
+      stillLamps(grid, { lamps: lights?.lamps, low, signs: list, poles, open: seen.open });
       Object.assign(seen, { version: lights?.version, low: [...low], time: now });
     }
     grid.begin(1);
