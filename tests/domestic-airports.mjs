@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as T from '../src/three-ns.js';
+import { gunzipSync } from 'node:zlib';
+import { decode } from '../public/app-ext/craft-pack.js';
+import { parkedJets } from '../public/airports/stands.js';
+import { airports, distance, grade, lineup, pavementLevel, point } from '../public/airports/layout.js';
+import { airTree, clearBuildings, outsidePavement } from '../public/airports/clearance.js';
+import { airportRows } from '../public/airports/search.js';
+import { buildAirport } from '../public/airports/render.js';
+import { placeVehicle } from '../src/fleet/boarding.js';
+import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
+
+const { heroLandmarks } = JSON.parse(readFileSync('public/data/world-static.json'));
+const rows = airportRows();
+assert.deepEqual(airports.map(a=>a.code).sort(), 'CJJ CJU GMP HIN ICN KPO KUV KWJ MWX PUS RSU TAE USN WJU YNY'.split(' '));
+assert.equal(airports.flatMap(a=>a.strips).length,25);
+assert.equal(airports.flatMap(a=>a.terminals).length,18);
+assert.equal(new Set(rows.map(r=>r[0])).size,43);
+
+const saved = globalThis.document;
+globalThis.document = { createElement:()=>({getContext:()=>({
+  measureText:t=>({width:t.length*64}),fillRect(){},fillText(){}
+})}) };
+const scene = new T.Scene();
+const craft=decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airliner.bin'))));
+const coll = { lineup, extra:[], push(){}, addExtra(b){this.extra.push(...b);},
+  removeExtra(b){this.extra=this.extra.filter(item=>!b.includes(item));} };
+const normal = {x:1,z:2,dx:0,dz:1};
+const tiles=new Map();
+function ground(x,z) {
+  const tx=Math.floor(x/1000),tz=Math.floor(z/1000),key=tx+','+tz;
+  if(!tiles.has(key)) {
+    const raw=encodeTerrainTile({tx,tz,heights:new Float32Array(105**2).fill(195),cover:new Uint8Array(105**2).fill(3)});
+    const t=decodeTerrainTile(grade(raw,tx,tz,decodeTerrainTile,encodeTerrainTile));
+    assert.equal(decodeTerrainTile(raw).heights[0],195,'keep source tile intact');
+    tiles.set(key,t);
+  }
+  const t=tiles.get(key), i=Math.round((x-t.x0)/10),j=Math.round((z-t.z0)/10);
+  assert.equal(t.cover[i+j*t.n],14,'no parking rows or tall grass');
+  return t.heights[i+j*t.n];
+}
+for(const a of airports) {
+  const model=buildAirport(T,scene,coll,a);
+  assert.equal(scene.children.length,1);
+  assert.equal(model.root.children.length,5,'batched geometry');
+  const labels=model.root.children.find(o=>o.material.map?.isCanvasTexture);
+  assert.ok(labels.geometry.attributes.uv.array.every(v=>v>=0 && v<=1),'all airport signs fit the atlas');
+  if(model.standsAt.length) {
+    model.fill(T,craft,parkedJets);
+    assert.equal(model.root.getObjectByName('parked-airliners').count,model.standsAt.length);
+  }
+  for(const o of model.root.children) {
+    o.geometry.computeBoundingSphere();
+    assert.ok(Number.isFinite(o.geometry.boundingSphere.radius));
+  }
+  assert.ok(coll.extra.length);
+  for(const t of a.terminals) {
+    if(t.id) {
+      const existing=heroLandmarks.find(m=>m.id===t.id);
+      assert.ok(Math.abs(t.x-(existing.lon-126.978)*88237.38064104556)<.1);
+      assert.ok(Math.abs(t.z-(37.5665-existing.lat)*110950)<.1);
+    }
+    assert.ok(distance(a.strips,t.x,t.z)>100);
+    const [x,z]=t.entry;
+    assert.ok(Math.abs(ground(x,z)-a.y)<1e-5);
+    assert.ok(!lineup(x,z));
+  }
+  for(const r of a.strips) {
+    assert.ok(r.length>1800 && r.length<4100);
+    assert.equal((Number(r.low.slice(0,2))+18)%36,Number(r.high.slice(0,2))%36);
+    for(let i=0;i<=100;i++) {
+      const [x,z]=point(r,i*r.length/100);
+      assert.ok(Math.abs(ground(x,z)-a.y)<1e-5);
+      assert.equal(pavementLevel(x,z),a.y);
+      assert.ok(airTree(x,z));
+    }
+    for(const sign of [1,-1]) {
+      const [x,z]=point(r,sign>0?140:r.length-140,4);
+      const car={pos:new T.Vector3()},state={car,pos:new T.Vector3(x,a.y,z)};
+      placeVehicle(state,()=>normal,ground,coll,true);
+      assert.ok(Math.abs(Math.sin(car.yaw)+r.u*sign)<1e-6);
+      assert.ok(Math.abs(Math.cos(car.yaw)+r.v*sign)<1e-6);
+      assert.ok(Math.abs(car.pos.y-a.y)<1e-5);
+      placeVehicle(state,()=>normal,()=>0,coll,false);
+      assert.equal(car.pos.x,normal.x,'road cars still use the road');
+    }
+  }
+  model.dispose();
+  assert.equal(scene.children.length+coll.extra.length,0,'unloading removes the mesh and collision shapes');
+}
+globalThis.document=saved;
+const r=airports.find(a=>a.code==='CJJ').strips[0];
+const path=[-68,68].map(k=>point(r,250,k));
+const pieces=outsidePavement({w:6,flags:0},path);
+assert.equal(pieces.length,2);
+assert.equal(outsidePavement({w:6,flags:64},path),undefined,'keep tunnel');
+const buildings=[{pts:[...point(r,288),...point(r,295),...point(r,290,8)]}],veto=[];
+clearBuildings(buildings,veto);
+assert.deepEqual(veto,[0]);
+assert.equal(grade('unchanged',0,0),'unchanged');
+assert.equal(airTree(0,0),undefined);
+console.log('[PASS] 15 airports, 18 terminal fronts, 25 runways, 50 departures,',tiles.size,'terrain tiles');

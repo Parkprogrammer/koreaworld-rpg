@@ -481,7 +481,7 @@ function toggleCar(force = false) {
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
   if (st.mode === 'drive' && !force) return setMode('walk');
   if (force || C.pos.distanceTo(P) > 9) {
-    placeVehicle(st, streamer.nearestRoad, surfaceAt, coll);
+    placeVehicle(st, streamer.nearestRoad, surfaceAt, coll, fleet.currentSpec.kind === 'plane');
     if (!force) toast(`${fleet.currentSpec.icon} ${fleet.currentSpec.name} 호출!`);
   }
   C.speed = 0; setMode('drive');

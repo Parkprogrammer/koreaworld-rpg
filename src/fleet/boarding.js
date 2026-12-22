@@ -1,8 +1,8 @@
 // Shared ground placement. A missing nearby road (e.g. a wide plaza)
 // keeps the usual short forward offset and the same collision recovery.
-export function placeVehicle(st, nearest, surfaceAt, coll) {
+export function placeVehicle(st, nearest, surfaceAt, coll, plane = false) {
   const { car, pos } = st;
-  const r = nearest(pos.x, pos.z, 60);
+  const r = (plane && coll.lineup?.(pos.x, pos.z)) || nearest(pos.x, pos.z, 60);
   if (r) {
     car.pos.set(r.x, 0, r.z);
     car.yaw = Math.atan2(-r.dx, -r.dz);
