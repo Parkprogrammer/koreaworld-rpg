@@ -71,7 +71,9 @@ const stationShop = r => homeShop(r) ? [r[0], r[1], r[2], 'shelter', ...r.slice(
 /** 쉬는 날 일과를 그날 것으로 (실행 쪽이 쉬는 날 일과를 고르는 자리들이 함께 쓴다) */
 export function restPlan(c, key = dayKey(), t) {
   if (restWorks(c, t)) return c.planW;
-  const plan = dayPlan(c.planR || c.planW, c, key);
+  let plan = dayPlan(c.planR || c.planW, c, key);
+  // 일요일은 주말 근무자의 일부만 일한다 (SUN_WORK). 날짜가 없으면(요일을 고정한 점검) 구운 일과 그대로
+  if (key != null && weekdayOf(key) === 0 && sunRests(c)) plan = offFrom(c, plan);
   // 평일처럼 집 가까운 역 주변에서 장을 본다. 실제 역이 없는 지역의 임시 정류장으로 보내지 않는다.
   // 깃든 몸의 장보기 거리(life-spawn.js nearLeisure)도 지킨다. 연 가게는 life-goal.js에서 고른다.
   if (!Array.isArray(c.planR) || !c.anchors?.shelter?.stationId || !plan.some(homeShop)) return plan;
@@ -95,22 +97,33 @@ export const OFF_ERRAND = 1; // 쉬는 평일 장보기 길이(시간, 추정)
 // OFF_ONE: 그 가운데 한 주에 하루만 쉬는 사람의 몫. 중소기업중앙회 2024년 소상공인 일과 생활의 균형 실태조사(1,000명, 보도 수치)에서
 //   월 휴무일이 7일 이하인 소상공인이 37.1%였다. 소상공인 사업주의 값을 주말 근무자 모두(직원 포함)에게 빌려 쓴 추정이다.
 export const OFF_ONE = .371;
+// SUN_WORK: 주말에 일하는 사람 가운데 일요일에도 일하는 몫. 2023년 근로환경조사(한국노동연구원 노동리뷰 2025년 3월호 표 4)에서
+//   토요일 근무 26.9%, 일요일 근무 10.7%였다. 두 값의 비 0.40을 쓴다 (추정: 일요일에 일하는 사람은 토요일에도 일한다고 본 단순화).
+//   일요일을 쉬는 사람은 평일 휴무가 하루 적다 (한 주에 일하는 날 수는 그대로 5일이나 6일).
+export const SUN_WORK = .4;
+const restWork = c => !!c?.planR?.some(r => r[2] === 'work_focus');
+/** 주말에 일하지만 일요일은 쉬는 시민인가 */
+export const sunRests = c => restWork(c) && u01(String(c.uuid ?? c.name ?? ''), 'sun') >= SUN_WORK;
 /** 이 시민이 한 주에 쉬는 평일 수 (주말에 일하지 않으면 0) */
-export const offCount = c => !c?.planR?.some(r => r[2] === 'work_focus') ? 0 : u01(String(c.uuid ?? c.name ?? ''), 'off1') < OFF_ONE ? 1 : OFF_DAYS;
+export const offCount = c => !restWork(c) ? 0 : (u01(String(c.uuid ?? c.name ?? ''), 'off1') < OFF_ONE ? 1 : OFF_DAYS) - sunRests(c);
 const weekdayOf = key => new Date(key + 'T00:00:00Z').getUTCDay();
 /** 그 날짜가 이 시민의 평일 휴무이면 쉬는 일과, 아니면 null. dayKey가 없으면(요일을 고정한 점검) null */
 export function offDay(c, dayKey) {
   const senior = c?.occupation === SENIOR_JOB; // 어르신 일자리: 평일 가운데 SENIOR_DAYS 일만 일한다
   if (dayKey == null || !Array.isArray(c?.planW) || !(senior || c.planR?.some(r => r[2] === 'work_focus'))) return null;
   const wd = weekdayOf(dayKey); if (wd < 1 || wd > 5) return null;
-  const id = String(c.uuid ?? c.name ?? ''), a = hashString(id + ':off') % 5, off = [a]; // 월(0) ~ 금(4)
+  const id = String(c.uuid ?? c.name ?? ''), a = hashString(id + ':off') % 5, off = senior || offCount(c) ? [a] : []; // 월(0) ~ 금(4). 일요일을 쉬고 엿새 일하는 사람은 평일 휴무가 없다
   for (let i = 1, k = offCount(c); i < k; i++) off.push((a + 1 + hashString(id + ':off' + i) % 4) % 5);
   if (senior ? [a, (a + 1 + hashString(id + ':off1') % 4) % 5].slice(0, SENIOR_DAYS).includes(wd - 1) : !off.includes(wd - 1)) return null;
-  const out = tidy(c.planW.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
+  return offFrom(c, c.planW);
+}
+/** 일하는 날 일과에서 근무, 출퇴근, 일터 끼니를 집에 있는 것으로 바꾼 쉬는 날 일과 */
+function offFrom(c, src) {
+  const out = tidy(src.map(r => r[2] === 'work_focus' || r[2] === 'commute_transit' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest']
     : MEAL.test(r[2]) && r[3] === 'work' ? [r[0], r[1], r[6] === 'work_dinner' ? 'dinner_local' : r[2], 'home', 1, 1, 'meal_home'] : [...r]));
   // 쉬는 평일의 장보기: 이 13명은 평일에도 쉬는 날에도 일해 구운 일과에 장보기가 한 번도 없었다 (한 명 빼고). 일하던 시간대 한가운데(11 ~ 15시로 당김)에
   //   OFF_ERRAND 시간 장을 본다. 자리는 roleDay의 장보기와 같다 (집 1.5 km 안 정류장 둘레, 없으면 집 둘레). 그 시간이 통째로 깬 채 집에 있는 칸일 때만 넣는다 (추정)
-  const w = c.planW.filter(r => r[2] === 'work_focus');
+  const w = src.filter(r => r[2] === 'work_focus');
   if (w.length && !out.some(r => r[2] === 'errand_shop')) {
     const mid = Math.round(Math.min(15, Math.max(11, (w[0][0] + w.at(-1)[1]) / 2 - OFF_ERRAND / 2)) * 4) / 4;
     let t0 = 0, t1 = 0, i = -1;
