@@ -52,6 +52,17 @@ export function loadCitizen(n, uuid, uniform, game) {
   }, game);
 }
 
+// What somebody goes on doing: one gesture of people/gestures.js, or null to stop. True when this body can do it
+// (the realistic people); the earlier avatars answer false and keep to pose.knock and a turned group.
+export function keepDoing(n, name, options = {}) {
+  const acts = n?.d?.acts, a = n?.doing;
+  if (a && (a.g.name !== name || a.ending || n.doer !== acts)) { a.ending = true; n.doing = null; }
+  if (!acts) return false;
+  if (!name) return true;
+  if (n.doing) Object.assign(n.doing, options); else { n.doing = acts.start(name, { side: 'R', ...options }); n.doer = acts; }
+  return !!n.doing;
+}
+
 export function releaseCitizen(n) {
   if (!n || n.closed) return;
   n.closed = true;
