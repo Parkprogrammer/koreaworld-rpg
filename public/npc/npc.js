@@ -2237,6 +2237,8 @@ export function createNpcManager(
     },
     red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
   };
+  // ?people=1: 만들고 있는 실사풍 인물을 미리 본다 (public/people/street.js). 완성되면 기본이 된다
+  const newPeople = () => /[?&]people=1/.test(globalThis.location?.search || '');
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
   function drawNear(dt, all, pos, low, speaker, passengers) {
@@ -2249,7 +2251,7 @@ export function createNpcManager(
     low ||= !!visitors[0]?.guestLow;
     if (!pos) nearAv?.hideAll();
     else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker, !!passengers);
-    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
+    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import(newPeople() ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
 
     // 아직 조립 중이거나 먼 손님만 인스턴스로 보낸다. 근접 인물의 빈 삼각형을 그리지 않는다.
     for (let i = n; i < list.length; i++) {
@@ -2268,6 +2270,7 @@ export function createNpcManager(
   }
   // 여러 체형이 같은 인스턴스 메시를 공유한다. 버퍼 갱신과 해제는 메시마다 한 번만.
   function finishDraw(low) {
+    nearAv?.finish?.();
     for (const { m, c, a, la, fade } of batches) {
       m.castShadow = !low; m.count = c.k; m.visible = c.k > 0;
       if (!m.visible) continue;
@@ -3309,7 +3312,7 @@ export function createNpcManager(
     drawNear(dt, all, playerPos, low, bubA);
     finishDraw(low);
     ambFrame(dt, px, pz, h, wKey, low);
-    if (!flyH) {
+    if (!flyH && !nearAv?.ownShade) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
       (shade ||= footShade(THREE,scene,fittedWalk,true)).update(all,playerPos,feetDown,tod === 'night',
         isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,ambGh);

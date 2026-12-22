@@ -112,16 +112,17 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     return material;
   }
 
-  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), pores = art.plain('weave-pores', { repeat: true });
+  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), pores = art.plain('weave-pores', { repeat: true });
   const u3 = [1, 1, 1], M = {
-    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
+    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
+    teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
     lash: near('lash', mats.lash({ map: line, colour: u3, face: faceWithMoves }), {}),
     cloth: near('cloth', mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 }), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness']),
     hair: near('hair', mats.hair({ map: strand, colour: u3 }), {}), soft: near('soft', mats.hair({ map: strand, colour: u3, soft: true }), {}),
   };
   const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : {}) });
-  for (const k of ['skin', 'eyes', 'cloth', 'lash', 'hair']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
+  for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
   stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, stores.hair.geometry);
 
   // ---- far shape: colours in the points, joints from a baked walk or, close up, from the live row (for its shadow)
