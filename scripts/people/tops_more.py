@@ -120,10 +120,20 @@ def lay_bib(q, name, field, centre, gap=.014):
     q['v'][k, 2] += way * go * ease(P.p[:, 1], 0, high * .75); q['v'][k] = tops.lift(q['v'][k], field, gap * .7)
 
 
+def flat_bib(q, field, sewn, gap=.012):
+    """The bib of an apron is canvas: one even curve from side to side, clear of the shirt, still sewn to the waistband."""
+    P = q['panels']['bib'].p; i = q['at']['bib']; k = np.arange(i, i + len(P)); x, y = P[:, 0] / .15, P[:, 1] / P[:, 1].max(); d = field.d.astype(float)
+    B = np.stack([x ** a * y ** b for a in (0, 1, 2) for b in range(3)], 1); v = B @ np.linalg.lstsq(B, q['v'][k], rcond=None)[0]
+    for _ in range(3):                                         # forward where it is too close, as evenly as the curve itself
+        need = np.array([max(gap - sew.sample(d, field.lo, field.h, *p)[0], 0) for p in v]); v[:, 2] += np.maximum(B @ np.linalg.lstsq(B, need, rcond=None)[0], 0)
+    on = ease(P[:, 1], .002, .05)[:, None]; q['v'][k] = sewn[k] * (1 - on) + v * on
+
+
 def straps(q, field, centre, wide=.034, gap=.004, **k):
     """Shoulder straps of dungarees, or the neck loop of an apron, from the back over the shoulder to the bib."""
     if 'bib' not in q['panels']: return q
     d = field.d.astype(float); far = lambda p, way: next(np.asarray(p) + np.asarray(way) * k for k in np.arange(0, .6, .004) if sew.sample(d, field.lo, field.h, *(np.asarray(p) + np.asarray(way) * k))[0] > gap)          # out of the body
+    sewn = q['v'].copy()
     for n in ('bib', 'bibB'): n in q['panels'] and lay_bib(q, n, field, centre)
     if 'bibB' in q['panels']:                                  # room for a shirt from the seat upwards
         y = q['v'][q['at']['band0']:][:len(q['panels']['band0'].p), 1].min(); g = q['weld']; c = np.bincount(g); room = .022 * ease(q['v'][:, 1], y - .11, y); gap = .022; x = tops.lift(q['v'].copy(), field, room); m = np.stack([np.bincount(g, (x - q['v'])[:, i]) / c for i in range(3)], 1); e = g[np.vstack([q['t'][:, [0, 1]], q['t'][:, [1, 2]], q['t'][:, [2, 0]]])]; e = np.vstack([e, e[:, ::-1]]); near = np.maximum(np.bincount(e[:, 0], minlength=len(c)), 1)
@@ -134,6 +144,7 @@ def straps(q, field, centre, wide=.034, gap=.004, **k):
             P = q['panels'][n].p; i = q['at'][n]; k = np.arange(i, i + len(P)); near = cKDTree(P).query(P, 30)[1]; hull = np.minimum(P[:, 1], P[:, 1].max() - P[:, 1]); hold = ease(np.minimum(hull, .5 * np.interp(P[:, 1], [0, P[:, 1].max()], [np.ptp(P[P[:, 1] < .02, 0]), np.ptp(P[P[:, 1] > P[:, 1].max() - .02, 0])]) - abs(P[:, 0])), -.002, .022)[:, None]; x = q['v'][k]; y = x.copy()
             for _ in range(10): y = y * (1 - hold) + y[near].mean(1) * hold
             q['v'][k] = y
+    else: flat_bib(q, field, sewn)
     a, b = corner(q, 'bib', 'topL'), corner(q, 'bib', 'topR')
     if 'bibB' not in q['panels']:                              # one loop around the neck
         top = far([.066, a[1] + .02, centre], [0, 1., 0])[1]; back = far([0, top - .012, centre], [0, 0, -1.])

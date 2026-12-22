@@ -107,7 +107,7 @@ WARDROBE = {
     'jacket-work': dict(kind='jacket', layer=4, over=['jeans', 'sweater'], paint='shell', sew={'any': dict(collar=.055, chestEase=.28, hipsEase=.28, bicepsEase=.42, lengthBonus=.20, cuff=.050, cuffEase=.7)}, look=dict(pockets=2, rib=False, weave='twill', rough=.88)),
     'jacket-rider': dict(kind='jacket', layer=4, over=['jeans', 'sweater'], paint='shell', sew={'any': dict(collar=.060, chestEase=.28, hipsEase=.26, bicepsEase=.44, lengthBonus=.17, cuff=.030, cuffEase=.7)}, look=dict(bands=(.10,), yoke=(.16, .17, .18), rib=False)),
     'overalls': dict(kind='trousers', layer=2.5, paint='bib_cloth', sew={'f': dict(lengthBonus=-.055, narrow=(1.04, 1.02), seatEase=.07, waistEase=.05, bib=.225), 'm': dict(lengthBonus=-.055, narrow=(1.04, 1.02), seatEase=.07, waistEase=.05, bib=.25)}, look=dict(paint='jeans', wash=(.14, .21, .33), pale=(.36, .46, .6), fade=.25)),
-    'apron': dict(kind='apron', layer=4, over=['jeans', 'shirt'], paint='bib_cloth', sew={}, look=dict(paint='apron')),
+    'apron': dict(kind='apron', layer=4, over=['jeans', 'tee'], paint='bib_cloth', sew={}, look=dict(paint='apron')),
     'scrubs': dict(kind='scrubs', layer=2, over=['jeans'], paint='jersey_top', sew={}, look=dict(pocket_=True, ribs=False, weave='twill')),
     'scrubs-pants': dict(kind='trousers', layer=1, paint='track', sew={'any': dict(lengthBonus=-.060, narrow=(1.12, 1.12), seatEase=.08)}, look={}),
     # sport and summer
@@ -131,7 +131,7 @@ WARDROBE = {
     # hanbok
     'jeogori': dict(kind='jeogori', layer=2, over=dict(f=['chima'], m=['baji']), paint='silk', sew={'f': {}, 'm': dict(lengthBonus=.12, chestEase=.22, hipsEase=.24, sleeves=(.040, .125))}, look={}),
     'chima': dict(kind='chima', layer=1, paint='silk_skirt', sew={'f': {}}, look={}),
-    'baji': dict(kind='trousers', layer=1, paint='silk_trousers', sew={'any': dict(lengthBonus=-.050, narrow=(1.36, 1.55), seatEase=.12, crotchDrop=.05, rib=.050, grip=.50)}, look={}),
+    'baji': dict(kind='trousers', layer=1, loose=True, paint='silk_trousers', sew={'any': dict(lengthBonus=-.050, narrow=(1.36, 1.55), seatEase=.12, crotchDrop=.05, rib=.050, grip=.50)}, look={}),
     'durumagi': dict(kind='robe', layer=4, over=['baji', 'sweater'], paint='silk', sew={'any': dict(longer=.64, flare=.085, lengthBonus=.12, chestEase=.28, hipsEase=.32, bicepsEase=.50, v=.17, sleeves=(.045, .130))}, look={}),
     'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }

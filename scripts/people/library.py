@@ -181,8 +181,10 @@ class Library:
              'fold': (q['c'].clip(0, 1.27), 'u1', .005), 'hides': (hide + 2 * out + 4 * under + 8 * near).astype('u1'), 'shade': (shade, 'u1', 1 / 255)}
         A |= {k: (d, 'i2', 5e-4) for k, d in sat.items()}
         if under.any() and g['paint'] != 'leather' and g.get('kind') != 'skin': A['tuck'] = (hair.smooth(-cKDTree(F.bv[under]).query(F.bv)[0], -.055, -.012), 'u1', 1 / 255)          # how much looser cloth below is pressed to the body here
+        if g.get('kind') == 'apron': band = np.concatenate([q['v'][q['at'][f'band{i}']:][:len(q['panels'][f'band{i}'].p)] for i in range(4)]); A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(band).query(F.bv)[0], -.09, -.04)), 'u1', 1 / 255)          # the tie draws a shirt in all around
+        if g.get('kind') == 'robe': y = P['LowerLeg.L'][1]; k = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; A['tuck'] = (np.maximum(A['tuck'][0], k) * hair.smooth(F.bv[:, 1], y - .34, y - .08), 'u1', 1 / 255)          # wide trousers lie close to the leg over the knee and get their width back below it
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
-        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
+        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({'loose': 1} if g.get('loose') else {}), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
         for part in ('c', 'n'):
             im = Image.open(f'{tex}-{part}.png').convert('RGB')
             im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4)

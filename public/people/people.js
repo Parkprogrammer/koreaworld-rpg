@@ -59,8 +59,8 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 
     // clothes, each cut where something above it covers it
     pieces.forEach((p, i) => {
-      const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
-      g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(p.a.joints), 4)); g.setAttribute('skinWeight', attr(p.a.weights, 4, true));
+      const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
+      g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer))));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
       if (poses.length) {
@@ -94,14 +94,16 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 }
 
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
-// Where another garment is worn over a loose top, the top lies close to the body, so its edge goes in behind that garment.
-function tucked(q, p, over, v, n) {
-  if (!over.length || p.skirt || p.layer < 1.5) return q;
-  const { tie, tieWeight } = p.a;
+// Where another garment is worn over a loose top or loose trousers, they lie close to the body, so their edge goes in behind that garment.
+// Loose trousers pressed to the leg also bend with it, joint for joint.
+function tucked(q, p, over, v, n, skin) {
+  if (!over.length || p.skirt || (p.layer < 1.5 && !p.loose)) return q;
+  const { tie, tieWeight } = p.a; if (p.loose) { q.joints = p.a.joints.slice(); q.weights = p.a.weights.slice(); }
   for (let i = 0; i < q.length / 3; i++) {
     let k = 0; const to = [0, 0, 0];
     for (let j = i * 4; j < i * 4 + 4; j++) { const b = tie[j], w = tieWeight[j] / 255; let t = 0; for (const o of over) t = Math.max(t, o.a.tuck[b]); k += t * w; for (let c = 0; c < 3; c++) to[c] += (v[b * 3 + c] + n[b * 3 + c] * .003) * w; }
     if (k > .01) for (let c = 0; c < 3; c++) q[i * 3 + c] += (to[c] - q[i * 3 + c]) * Math.min(1, k);
+    if (p.loose && k > .5) { let j = i * 4; for (let a = j + 1; a < i * 4 + 4; a++) if (tieWeight[a] > tieWeight[j]) j = a; for (let c = 0; c < 4; c++) { q.joints[i * 4 + c] = skin.joints[tie[j] * 4 + c]; q.weights[i * 4 + c] = skin.weights[tie[j] * 4 + c]; } }
   }
   return q;
 }
