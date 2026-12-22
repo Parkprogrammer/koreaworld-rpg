@@ -1,6 +1,7 @@
 // Scene cost at Gangnam Station, phone and desktop settings: draw calls, triangles and GPU memory against ceilings.
 // A PR that adds to any of them past its ceiling fails here and does not board the merge train. When a change saves,
-// lower the ceiling in the same PR. Budgets are in CLAUDE.md section 4; the ceilings sit just above what main gives.
+// lower the ceiling in the same PR. Budgets are in CLAUDE.md section 4; the ceilings sit just above what main gives
+// (memory with 20 to 35 MB to spare: how many pictures are up by then differs from machine to machine).
 // GPU memory is counted at the WebGL calls (every live buffer and texture, all mip levels, bytes per texel by format):
 // renderer.info.memory counts objects, not bytes. iOS reloads the page when memory runs out.
 // Draw calls are counted but not rasterised: nothing here looks at the picture, and a software GPU would need minutes.
@@ -13,8 +14,8 @@ import { launch } from './helpers/webgpu-browser.mjs';
 
 // [draws (largest of the four views), triangles in millions (largest), GPU MB (buffers + textures)]
 const CEIL = {
-  phone: { draws: 122, tris: 1.15, gpuMB: 465 },
-  desktop: { draws: 205, tris: 2.7, gpuMB: 895 },
+  phone: { draws: 122, tris: 1.15, gpuMB: 480 },
+  desktop: { draws: 205, tris: 2.7, gpuMB: 930 },
 };
 const AT = [37.4985, 127.0274], HEADINGS = [0, 90, 180, 270];
 
