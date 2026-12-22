@@ -152,6 +152,8 @@ Fallen leaves under street trees (`public/props-ext/fallen-leaves.js`) use `publ
 
 보는 사람에게서 60 m 안의 은행나무, 느티나무, 양버즘나무, 벚나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다.
 
+가로수 아래 낙엽(`public/props-ext/fallen-leaves.js`)은 같은 사진(ambientCG, Lennart Demes, CC0 1.0, bikenyc에서 배치)에서 뽑은 낱잎 여덟 장 `public/textures/fallen_leaves.webp`를 씁니다. `scripts/textures/build-fallen-leaves.mjs`로 만듭니다. 양버즘나무 잎은 원본에서 가장 비슷한 단풍나무 잎 사진이고, 날짜별 잎 수는 추정입니다.
+
 ### Exterior finishes / 건물 외벽
 
 The four by four linear atlas uses 256 px cells with a four pixel wrap border. Cells 0 to 9 store luminance detail in red and blue and roughness in green. The last six store decal masks. Facade assignments and weathering are illustrative. Rebuild from the original [CC0](https://3d.freegameui.net/license) PNGs with `node scripts/textures/build-exterior-finishes.mjs <directory>`.
