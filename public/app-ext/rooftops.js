@@ -441,7 +441,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
         // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델이다. 대여소 모델에는 거치대만 있다.
-        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(m => {
+        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(async m => {
+          await m.bikesForDocks();
           if (disposed) return;
           docks = m.dockBikes(THREE, scene, im, mat);
           streetsChanged = true; lastC = -1;
