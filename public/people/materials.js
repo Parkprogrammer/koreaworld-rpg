@@ -142,13 +142,13 @@ export function createMaterials(THREE) {
     sh.fragmentShader = 'float tone = .5, deep = 1., across = 0.; uniform vec3 uHair; varying vec3 vStrand; vec3 sheen() { return mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .5); }\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g;
         // strands start one by one; the blended pass only adds the ends of dense strips; strands keep their share of the strip when it is drawn small
-        vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.a * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + .14 * abs(fract(vMapUv.x * 61.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= smoothstep(.5, .66, vMapUv.y);' : ''} diffuseColor.rgb = mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .18) * .85 * mix(.45 + 1.1 * tone, .70 + .60 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (.80 + .36 * pow(root, .8));
-        across = fract(vMapUv.x * 8.) * 2. - 1.; if (vMapUv.x < .5) diffuseColor.rgb *= 1.05 - .35 * (1. - .6 * smoothstep(.05, .25, uHair.g)) * across * across * across * across;`],
+        vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.a * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + (.14 + .45 * smoothstep(.6, .85, deep)) * abs(fract(vMapUv.x * 157.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= smoothstep(.5, .66, vMapUv.y);' : ''} diffuseColor.rgb = mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .18) * .85 * mix(.45 + 1.1 * tone, .70 + .60 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (.80 + .36 * pow(root, .8));
+        across = fract(vMapUv.x * 8.) * 2. - 1.; if (vMapUv.x < .5) diffuseColor.rgb *= 1.03 - .18 * (1. - .6 * smoothstep(.05, .25, uHair.g)) * across * across * across * across;`],
       ['#include <color_fragment>', ''],
       // a strip is a small bundle: round across, and every hair in it leans its own way
       ['#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;
         { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), t = cross(dy, normal) * dFdx(vMapUv.x) + cross(normal, dx) * dFdy(vMapUv.x);
-          normal = normalize(normal + t * inversesqrt(max(dot(t, t), 1e-20)) * (across * .42 + (tone - .6) * 1.) * (1. - .55 * smoothstep(.05, .25, uHair.g)) * clamp(1.7 - length(vViewPosition) * .4, .25, 1.)); }`],
+          normal = normalize(normal + t * inversesqrt(max(dot(t, t), 1e-20)) * (across * .20 + (tone - .6) * .65) * (1. - .55 * smoothstep(.05, .25, uHair.g)) * clamp(1.7 - length(vViewPosition) * .4, .25, 1.)); }`],
       ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         float glint(vec3 t, vec3 h, float e) { float c = dot(t, h); return pow(max(0., 1. - c * c), e * .5); }
         void RE_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
@@ -161,7 +161,8 @@ export function createMaterials(THREE) {
         #define RE_Direct RE_Hair
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { float o = mix(.75, 1., vColor.r) * mix(.5, 1., deep); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o * .5;
+        { float o = mix(.75, 1., vColor.r) * mix(.5, 1., deep); reflectedLight.indirectDiffuse *= o * 1.35;          // light that has passed through other hairs
+          reflectedLight.indirectSpecular *= o * .5;
           // the sky as one soft light from above: a band of sheen across the strands, also in the shade
           vec3 sky = normalize(normalize((viewMatrix * vec4(0., 1., .25, 0.)).xyz) + normalize(vViewPosition)); float t = (tone - .6) * .5;
           reflectedLight.indirectSpecular += irradiance * o * (.3 + tone) * (vec3(.0085, .0092, .0102) * glint(normalize(vStrand + normal * (.06 + t)), sky, 48.) + sheen() * .2 / (1. + 12. * uHair.g) * glint(normalize(vStrand - normal * (.1 - t)), sky, 16.)) * clamp(dot(normal, sky) * 1.6, 0., 1.); }`]]);
