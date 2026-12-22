@@ -196,6 +196,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit and the switch between their three versions.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js']);
+  } else if (f === 'public/app-ext/vehicle-fx.js') {
+    // Sounds and effects read the places and speeds of moving things from one module.
+    assert.deepEqual(imps, ['./scene-movers.js']);
   } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }
