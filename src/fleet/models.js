@@ -101,6 +101,12 @@ function buildNode(n, pack, id = n.n) {
   return o;
 }
 
+// 직접 모는 차의 가벼운 형상 [일반, 멀리]. public/app-ext/fleet-light.js가 필요할 때 부른다
+export const loadLight = async id => {
+  const p = await readPack(fullU.replace('fleet-pack', 'fleet-light/' + id));
+  return [p.models.std, p.models.far].map(n => buildNode(n, p));
+};
+
 let phMat = null;
 export const create = id => {
   if (!specs[id]) throw RangeError(id);
@@ -121,4 +127,4 @@ export const parkedGeometry = (id, fin, optional = false) => {
 };
 
 export { specs };
-export default { specs, loadFleetPack, loadFleetFull, hasFleetModel, loadTrafficPack, create, parkedGeometry };
+export default { specs, loadFleetPack, loadFleetFull, hasFleetModel, loadTrafficPack, create, parkedGeometry, loadLight };
