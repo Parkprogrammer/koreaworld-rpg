@@ -5,6 +5,7 @@ export async function prepareGrounds(){
 }
 export const avoidPalaceProps=p=>grounds?.avoidPalaceProps(p);
 export const pavingHeight=(x,z,h)=>grounds?.pavingHeight(x,z,h)??-Infinity;
+export const connect=(...args)=>grounds.connect(...args);
 export const surround=(...args)=>grounds.surround(...args);
 
 export function addBridgePlatforms(entries){
