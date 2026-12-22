@@ -7,7 +7,7 @@ import { writeBuildId } from './vite-public-modules.mjs';
 
 // The switch. true: every device with WebGPU gets the new renderer at the normal address, all others the current one.
 // false is the way back. For one tab, ?gl=1 opens the current renderer at any time.
-export const DEFAULT = false;
+export const DEFAULT = true;
 
 const TAG = /^[ \t]*<(?:script type="module"|link rel="(?:modulepreload|preload)")[^\n]*$/gm;
 const ID = /data-build="([^"]+)"/;
