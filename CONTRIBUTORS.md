@@ -111,6 +111,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-22: Thank you for correcting raised ground by Wolyeongji Pond and its pavilion in Dream Forest and checking the water level along six stream reaches in Seoul.
 - 2026-12-22: Thank you for opening the timber floor and steps on both sides of Aewoljeong and connecting the footbridge to the park path. Visitors can now walk around Wolyeongji Pond and step into the pavilion.
 - 2026-12-22: Thank you for keeping trees clear of roads, roofs and balconies at a distance. Street trees now stay in place as we walk toward them.
+- 2026-12-22: Thank you for rooting distant tree trunks on slopes and keeping spring blossoms and autumn foliage off pine needles.
 
 - Main areas: `tests`, `src`, `research/nationsim`, `scripts`
 - Biggest pieces of work:
@@ -124,6 +125,9 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 - 2026-12-21: Thank you for restoring seven signed zero coordinates in the landmark catalog, identifying the traffic shadow batch in the transit test and correcting the teleport map notes.
 - 2026-12-18: Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.
+- 2026-12-22: Thank you for recording which chunk and which task held up a flight. We can now revisit the same stretch and trace the delay.
+- 2026-12-22: Thank you for distinguishing isolated spikes from recurring slow frames in distant crowds while keeping the performance budget in place.
+- 2026-12-22: Thank you for drawing distinct icons for climbing, descending and landing on a phone. You kept the screen reader labels and documented eight before and after views.
 
 - Main areas: `design-principle/changes`, `public/metro`, `tests`, `public/ui`
 - Biggest pieces of work:
@@ -282,6 +286,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-22: 북서울꿈의숲 월영지 물가와 정자 주변의 솟은 지형을 바로잡고 서울 하천 여섯 구간의 수면 높이를 점검해 주셔서 고맙습니다.
 - 2026-12-22: 애월정의 나무 마루와 양쪽 계단을 열고 월영지 보행교를 공원 길에 이어 주셨습니다. 이제 연못을 한 바퀴 돌고 정자에 오를 수 있습니다. 고맙습니다.
 - 2026-12-22: 중거리에서도 나무가 도로와 지붕, 발코니를 침범하지 않도록 고쳐 주셨습니다. 이제 가까이 다가가도 가로수가 갑자기 사라지지 않습니다. 고맙습니다.
+- 2026-12-22: 멀리서 본 나무도 비탈에 뿌리를 내리도록 맞추고 소나무에 봄꽃과 단풍이 나타나는 문제를 고쳐 주셨습니다. 고맙습니다.
 
 - 주로 한 곳: `tests`, `src`, `research/nationsim`, `scripts`
 - 가장 큰 작업:
@@ -295,6 +300,9 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 - 2026-12-21: 랜드마크 목록에서 음의 영 좌표 일곱 개를 복구하고 교통 시험에 차량 그림자 묶음을 반영하고 지도 이동 문서를 고쳐 주셔서 고맙습니다.
 - 2026-12-18: 첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다.
+- 2026-12-22: 비행 중에 지형이 늦게 나타날 때 어느 구역의 어느 작업에서 기다렸는지 기록해 주셔서 감사합니다. 이제 같은 구간을 다시 날며 지연 원인을 확인할 수 있습니다.
+- 2026-12-22: 멀리 있는 군중을 처리할 때 한 번 튄 시간과 반복되는 지연을 구별해 주셨습니다. 성능 기준은 지키면서 같은 문제가 이어지는지 알 수 있게 해 주셔서 고맙습니다.
+- 2026-12-22: 휴대폰에서 상승과 하강, 착지를 구별할 수 있도록 비행 버튼을 새로 그려 주셨습니다. 화면 낭독기로 들을 수 있는 이름과 여덟 가지 전후 비교도 남겨 주셔서 감사합니다.
 
 - 주로 한 곳: `design-principle/changes`, `public/metro`, `tests`, `public/ui`
 - 가장 큰 작업:
