@@ -193,6 +193,8 @@ const owners = [
   [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
+  [/^scripts\/lib\/residential-shell\.mjs$/, ['daegu-zenith', 'beomeo-w', 'opera-w', 'suseong-view']],
+  [/^(?:scripts\/gen-suseong-view\.mjs|public\/models\/heroes\/suseong-view-10[1-7]\.glb)$/, ['suseong-view']],
   [/^src\/landmarks\/ground-reference\.js$/, ['pc-source']],
   [/^tools\/pc\/(?:source-trace|storage-index|asset-index|coverage|impact|runtime-index|world\/(?:check|check-art|visit-art|landmark-rows|check-services|check-tour|work-trip|metro-trip))\.mjs$/, ['pc-source']],
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|region-reach|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
