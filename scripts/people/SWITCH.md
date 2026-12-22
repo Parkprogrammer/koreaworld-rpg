@@ -23,7 +23,7 @@ The console says why, in one line that begins with `[people] back to the earlier
 
 ## Before the line becomes true
 
-1. The packs are at the address `public/people` reads them from. If not, every visit falls back and the boot check in CI reports the missing files.
+1. The published set made by `ship.mjs` is in `public/people-packs` ([Loading](README.md#loading)). If not, every visit falls back and the boot check in CI reports the missing files.
 2. `npm run build`, then `PEOPLE_PACKS=<folder with the packs> npm run people:check` passes all four scenes. Without a matching Playwright browser also set `CHROMIUM_PATH`.
 3. The gaps listed below are closed or accepted by the project owner.
 4. `npm run pc:source:check -- --trace` before the change and `npm run pc:impact` after it. The desktop and Android apps show the web game, so they need no pack of their own.
@@ -60,7 +60,7 @@ The earlier people are the way back, so **every present test stays** as long as 
 | Police, busker, guides | role-people | people-roles (body and riding). Their uniforms: **none yet** |
 | Far crowd, triangles, draws | ambient-crowd, people-animal-tiers | people-levels |
 | Heights and proportions | npc-realism | **None yet** |
-| Loading, memory, frame time | app-ext-modules, data-contracts, perf-budget | people-check, people-fallback. Frame time and memory with the new people: **none yet** |
+| Loading, memory, frame time | app-ext-modules, data-contracts, perf-budget | people-loading, people-check, people-fallback. Frame time and memory with the new people: **none yet** |
 | Citizens' lives | npc-sim | Not about bodies, needs none |
 | Unreal clothing cuts | pc-tailoring | Not part of this switch |
 
@@ -94,7 +94,7 @@ export const ON = false;   // true면 실사풍 인물, false면 지금까지의
 
 ### 켜기 전에
 
-1. `public/people`이 읽는 주소에 묶음 파일이 올라가 있어야 합니다. 없으면 방문마다 이전 인물로 돌아가고 CI의 시작 검사가 빠진 파일을 알립니다.
+1. `ship.mjs`로 만든 배포 묶음이 `public/people-packs`에 있어야 합니다([Loading](README.md#loading)). 없으면 방문마다 이전 인물로 돌아가고 CI의 시작 검사가 빠진 파일을 알립니다.
 2. `npm run build` 뒤 `PEOPLE_PACKS=<묶음 폴더> npm run people:check`의 네 장면이 모두 통과해야 합니다. 맞는 Playwright 브라우저가 없으면 `CHROMIUM_PATH`도 지정합니다.
 3. 위 표에서 **none yet**(아직 없음)으로 적은 빈틈을 메우거나 프로젝트 주인이 받아들여야 합니다.
 4. 바꾸기 전 `npm run pc:source:check -- --trace`, 바꾼 뒤 `npm run pc:impact`를 돌립니다. 데스크톱과 안드로이드 앱은 웹 게임을 띄우므로 따로 묶음이 필요 없습니다.

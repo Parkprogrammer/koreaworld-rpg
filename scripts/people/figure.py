@@ -162,14 +162,33 @@ class Figure:
         o[:, 0] = -np.sign(x) * far * at * S(-.13, -.08, z); o[:, 1] = -chin * S(-.055, -.095, y) * S(-.07, -.02, z) * S(-.145, -.115, y)
         return o
 
+    def soften(self, v, mid, nose):
+        """A shorter middle face and a nose without hard edges. mid: metres that mouth and chin come up; nose: how far the bridge and its sides are smoothed (0 to 1)."""
+        S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); e = self.eyes[0]; x, y, z = v[:, 0], v[:, 1] - e[1], v[:, 2] - e[2]; o = np.zeros(v.shape)
+        o[:, 1] = mid * S(-.010, -.052, y) * S(-.170, -.125, y) * S(-.10, -.04, z)
+        q = v[:BODY] + o[:BODY]; w = (nose * S(.030, .016, abs(x)) * S(-.056, -.046, y) * S(.012, -.004, y) * S(.0, .012, z))[:BODY]; t = self.bt[(w[self.bt] > 0).any(1)]
+        a, b = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]).T; n = np.bincount(a, minlength=BODY) + np.bincount(b, minlength=BODY)
+        for _ in range(14): m = np.stack([np.bincount(a, q[b, c], BODY) + np.bincount(b, q[a, c], BODY) for c in range(3)], 1) / np.maximum(n, 1)[:, None]; q += (m - q) * (w * (n > 0) * .5)[:, None]
+        o[:BODY] = q - v[:BODY]; return o
+
+    def rest(self, v, back, forth, press=.0009):
+        """A closed, relaxed mouth. The upper lip goes back and the lower one forth (metres in the middle) and they meet with a little pressure."""
+        t, tu, uv = self.tris['skin'][:3]; at = np.zeros((BODY, 2)); at[t.ravel()] = uv[tu.ravel()] * 2048; e = self.eyes[0]; q = v[:BODY] - e * [0, 1, 1]; o = np.zeros(v.shape); x = abs(q[:, 0])
+        lips = (at[:, 1] > 900) & (at[:, 0] > 1800) & (at[:, 0] < 1920) & (x < .032); low = lips & (at[:, 0] >= 1861.5); up = lips & ~low; edge = lips & (abs(at[:, 0] - 1861) < 13); edge &= abs(q[:, 1] - np.median(q[edge & (x < .012), 1])) < .010          # the seam runs along u = 1861
+        c = np.linspace(0, .020, 11); near = lambda m, f: np.array([f(q[m & (abs(x - a) < .0022), 1]) for a in c]); bottom, top = near(edge & up, np.min), near(edge & low, np.max); gap = np.maximum(bottom - top, 0) + press; seam = (bottom + top) / 2
+        side = np.clip((.027 - x) / .010, 0, 1); side = side * side * (3 - 2 * side); far = np.exp(-((q[:, 1] - np.interp(x, c, seam)) / .0085) ** 2); open_ = np.interp(x, c, gap)
+        o[:BODY, 1] = side * far * open_ * (.6 * low - .4 * up); o[:BODY, 2] = side * far * (forth * low - back * up); return o
+
     def feature(self, targets, moving=False):
         """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""
         raw = self.raw.copy()
-        targets = dict(targets); vault, slim = targets.pop('vault', None), targets.pop('slim', None)
+        targets = dict(targets); vault, slim, soft, rest = (targets.pop(k, None) for k in ('vault', 'slim', 'soft', 'rest'))
         for name, k in both(targets).items():
             if '|' in name: n, lo, hi = name.split('|'); self.base.add(raw, f"{n}-{hi if k > 0 else lo}", abs(k))
             else: self.base.add(raw, name, k)
         d = self.points(raw, self.y0) - self.v
+        if soft: d += self.soften(self.v + d, **soft)
+        if rest: d += self.rest(self.v + d, **rest)
         if slim: d += self.slim(self.v + d, **slim)
         if vault: d += self.vault(self.v + d, **vault)
         if moving: m = self.proxies[-1][1]; d[-len(m.vi):] = (m.move(raw, self.raw) - m.fit(self.raw)) * .1

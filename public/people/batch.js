@@ -9,6 +9,9 @@ import { PATTERN_ANY, propMaterial } from './props.js';
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
 const RIGS = 8;
+const DYE_MOST = 2; // the square root of the strongest change of a colour: four times as light
+// three factors on a cloth's linear colour in one number; 0 leaves the cloth as it is
+export const packDye = c => { let n = 0; for (let i = 2; i >= 0; i--) n = n * 256 + Math.max(1, Math.min(255, Math.round(Math.sqrt(Math.max(0, c[i])) / DYE_MOST * 255))); return n; };
 export const LIVE_BONES = 66 + 27 + 1; // a person's own joints, then the shared ones of the far shape, then how the hair swings
 
 const FORMAT = {
@@ -19,6 +22,15 @@ const RENAME = { skinIndex: 'joints', skinWeight: 'weights' };
 
 export function dataTexture(THREE, array, w, h, { type = FLOAT, format = THREE.RGBAFormat, internal } = {}) {
   const t = new THREE.DataTexture(array, w, h, format, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; if (internal) t.internalFormat = internal; t.needsUpdate = true; return t;
+}
+
+// Many people of one shape follow each other in the texture of places: one entry of a multi-draw then draws them all. three only
+// knows the plain multi-draw, so the call is swapped for its instanced twin when one of our own lists comes by.
+const TIMES = new WeakMap();
+export function instancedDraws(renderer) {
+  const x = renderer.getContext?.()?.getExtension('WEBGL_multi_draw'); if (!x?.multiDrawElementsInstancedWEBGL) return false; if (x.koopTimes) return true; const plain = x.multiDrawElementsWEBGL;
+  x.multiDrawElementsWEBGL = function (mode, counts, at, type, starts, from, n) { const t = TIMES.get(counts); if (t?.on) x.multiDrawElementsInstancedWEBGL(mode, counts, at, type, starts, from, t.times, 0, n); else plain.call(x, mode, counts, at, type, starts, from, n); };
+  return x.koopTimes = true;
 }
 
 // One vertex and index store with a free list. It is a plain mesh that tells the renderer it is a batched one.
@@ -42,10 +54,16 @@ export class Store {
   }
   drop(r) { this.freed++; Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
   // list: [range, number, range, number, ...]; the number reaches the shader as `who`
-  show(list, n = list.length) {
-    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.solid || r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
+  // many: [range, first number, how many, ...], people of one shape with numbers in a row
+  show(list, n = list.length, many = null) {
+    const m = this.mesh, ids = m._indirectTexture, d = ids.image.data; let c = 0, moved = false; const put = (r, who) => { m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.solid || r.ni; if (d[c] !== who) { d[c] = who; moved = true; } };
+    for (let k = 0; k < n && c < this.draws; k += 2, c++) put(list[k], list[k + 1]);
+    const T = this.times; if (T) { T.on = !!many?.length; if (T.on) T.times.fill(1, 0, c); }
+    if (many) for (let k = 0; k < many.length; k += 3) { if (T) { if (c >= this.draws) break; put(many[k], many[k + 1]); T.times[c++] = many[k + 2]; } else for (let i = 0; i < many[k + 2] && c < this.draws; i++, c++) put(many[k], many[k + 1] + i); }
     m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
   }
+  // allows `many` to be drawn in one go
+  repeat() { TIMES.set(this.mesh._multiDrawCounts, this.times = { on: false, times: new Int32Array(this.draws).fill(1) }); }
   dispose() { this.geometry.dispose(); this.mesh._matricesTexture.dispose(); this.mesh._indirectTexture.dispose(); }
 }
 
@@ -78,7 +96,7 @@ function lookup(code, own, face, row, slot) {
 
 export function createBatches({ THREE, renderer, live = 32, people = 256, sizes, art }) {
   const joints = dataTexture(THREE, new Float32Array(LIVE_BONES * 3 * live * 4), LIVE_BONES * 3, live), settings = dataTexture(THREE, new Float32Array(SLOTS * 8 * live * 4), SLOTS * 8, live);
-  const place = dataTexture(THREE, new Float32Array(3 * people * 4), 3, people), mats = createMaterials(THREE), clock = mats.clock, group = new THREE.Group(); group.name = 'people';
+  const place = dataTexture(THREE, new Float32Array(4 * people * 4), 4, people), mats = createMaterials(THREE), clock = mats.clock, group = new THREE.Group(); group.name = 'people';
   const blank = dataTexture(THREE, new Uint8Array(4).fill(255), 1, 1, { type: 1009 }), look = { uMoves: { value: null } }, stores = {}, layouts = {};
   const face0 = { uMood: { value: [0, 0, 0, 0] }, uMood2: { value: [0, 0, 0, 0] }, uLife: { value: [0, 0, 0, 0] }, uFit: { value: 1 } }; layouts.face = layoutOf(face0);
   const faceWithMoves = { ...face0, uMoves: look.uMoves };
@@ -140,14 +158,15 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
   const bake = { value: null }, farUniforms = { uPlace: { value: place }, uJoints: { value: joints }, uBake: bake };
   const FAR_HEAD = `${JOINTS} attribute vec4 skinIndex; uniform highp sampler2D uPlace, uBake;
     mat4 farJoint(float b, vec4 at) { if (at.w > .5) return jointAt(uJoints, int(b) + 66, int(at.w) - 1); float f = fract(at.x); return jointAt(uBake, int(b), int(at.x)) * (1. - f) + jointAt(uBake, int(b), int(at.y)) * f; }\n`;
-  const FAR_BASE = `int who = int(getIndirectIndex(gl_DrawID)); vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
+  const FAR_BASE = `int who = int(getIndirectIndex(gl_DrawID)) + gl_InstanceID; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
     float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix;`;
   const farVertex = (s, normals) => { s = s.includes('#include <skinning_pars_vertex>') ? s : s.replace('#include <common>', '#include <common>\n#include <skinning_pars_vertex>'); s = s.replace('#include <skinning_pars_vertex>', FAR_HEAD).replace('#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);').replace('#include <skinbase_vertex>', '').replace('#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;'); if (normals) s = s.replace('#include <skinnormal_vertex>', 'objectNormal = normalize(mat3(skinMatrix) * objectNormal);'); return main(s, FAR_BASE); };
   const farMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .6 }); farMat.name = 'far'; farMat.customProgramCacheKey = () => 'people-batch-far';
   farMat.defines = { ...farMat.defines, GLOW_BODY: '' };
   farMat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader, true);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a * vColor.a;'); lamps(sh);
+    Object.assign(sh.uniforms, farUniforms); sh.vertexShader = 'flat varying float vShow;\n' + swap(farVertex(sh.vertexShader, true), '#include <color_vertex>', `#include <color_vertex>
+      { vec4 dye = texelFetch(uPlace, ivec2(3, who), 0); vShow = dye.w; int part = int(skinIndex.w); float c = part == 1 ? dye.x : part == 2 ? dye.y : part == 3 ? dye.z : 0.; if (c > 0.) vColor.rgb *= vec3(mod(c, 256.), mod(floor(c / 256.), 256.), floor(c / 65536.)) * ${(DYE_MOST / 255).toFixed(6)}; }`);
+    sh.fragmentShader = 'flat varying float vShow;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'if (vShow < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > vShow) discard;\n#include <color_fragment>').replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a * vColor.a;'); lamps(sh);
   };
   const dark = new THREE.MeshBasicMaterial(); dark.name = 'far-shadow'; dark.customProgramCacheKey = () => 'people-batch-shadow'; dark.onBeforeCompile = sh => { Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader.replace(/#if defined \( USE_ENVMAP \) \|\| defined \( USE_SKINNING \)[\s\S]*?#endif/, ''), false); };
   stores.far = new Store(THREE, FORMAT.far, sizes.far[0], sizes.far[1], people, farMat); const far = stores.far.mesh; far.customDepthMaterial = dark; far.castShadow = true;
@@ -158,19 +177,20 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     Object.assign(sh.uniforms, farUniforms, { uRest: rest });
     let vs = swap(sh.vertexShader, '#include <common>', `#include <common>\n${FAR_HEAD.replace('attribute vec4 skinIndex;', '')}uniform vec4 uRest[${spots * RIGS}]; varying vec2 vSpot; flat varying vec4 vBall[${spots}];`);
     vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);');
-    vs = swap(vs, '#include <begin_vertex>', `int who = int(getIndirectIndex(gl_DrawID)); vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
+    vs = swap(vs, '#include <begin_vertex>', `int who = int(getIndirectIndex(gl_DrawID)) + gl_InstanceID; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
       vSpot = position.xz; vec3 transformed = put.xyz + position;
       for (int i = 0; i < ${spots}; i++) { vec4 b = uRest[int(way.w) * ${spots} + i]; vec2 id = vec2(floor(b.w), fract(b.w) * 2.); vec3 p = (farJoint(id.x, at) * vec4(b.xyz, 1.)).xyz; if (at.w > .5) p -= put.xyz; else p = vec3(way.x * p.x + way.y * p.z, p.y, way.x * p.z - way.y * p.x) * way.z; vBall[i] = vec4(p.x, p.z, max(min(id.y, .05), p.y), id.y); }`);
     sh.vertexShader = vs;
     sh.fragmentShader = `varying vec2 vSpot; flat varying vec4 vBall[${spots}];${SHADE}\n` + swap(sh.fragmentShader, '#include <color_fragment>', `float open = 1.; for (int i = 0; i < ${spots}; i++) open *= 1. - min(.95, skyLost(vSpot, vBall[i])); vec2 rim = smoothstep(vec2(${R}), vec2(${(REACH * .6).toFixed(2)}), abs(vSpot)); diffuseColor.a = (1. - open) * .9 * rim.x * rim.y;`);
   };
   stores.ground = new Store(THREE, { position: [Float32Array, 3] }, 4, 6, people, groundMat); const square = stores.ground.put({ position: new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1].map((v, i) => (i % 3 === 1 ? .006 : v * REACH))), index: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+  if (instancedDraws(renderer)) { stores.far.repeat(); stores.ground.repeat(); }
   // joint number and ball size share one number; both are known when the shared bodies are
   function setRigs(rigs, names) { rigs.forEach((r, j) => BALLS.forEach(([bone, side, size], i) => { const name = side ? `${bone}.${side}` : bone; rest.value.set([...r.bones.find(b => b.name === name).bindP, names.indexOf(name) + size / 2], (j * spots + i) * 4); })); }
 
   for (const k in stores) { stores[k].mesh.name = 'people-' + k; group.add(stores[k].mesh); } for (const [k, o] of [['lash', 1], ['ground', 2], ['soft', 3]]) stores[k].mesh.renderOrder = o;
   // the same store draws everybody's shadow and, in the picture, only those far away
-  const lists = { far: [], shadow: [] }; far.onBeforeRender = () => stores.far.show(lists.far); far.onBeforeShadow = () => stores.far.show(lists.shadow);
+  const lists = { far: [], shadow: [], farMany: [], shadowMany: [] }; far.onBeforeRender = () => stores.far.show(lists.far, undefined, lists.farMany); far.onBeforeShadow = () => stores.far.show(lists.shadow, undefined, lists.shadowMany);
 
   // writes the settings of one material of one person
   function set(row, slot, values, layout) {
