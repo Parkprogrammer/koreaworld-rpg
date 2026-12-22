@@ -122,8 +122,9 @@ assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  pus
 const page = ['src/main.js'];
 assert.equal(tooCostly('', ['tests/a.mjs', 'docs/a.md', 'public/i18n/en.json']), null);
 assert.match(tooCostly(null, page), /no `Cost:` line/);
-for (const ok of ['Cost: none', 'Text\r\n\r\n**Cost:** none, shader constants only\r\n', '- Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB', 'Cost: -3 draws, -0.4 ms', '비용: 없음']) assert.equal(tooCostly(ok, page), null, ok);
+for (const ok of ['Cost: none', 'Text\r\n\r\n**Cost:** none, shader constants only\r\n', '- Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB', 'Cost: -3 draws, -0.4 ms', 'Cost: +5 draws, -6 draws (PR 749)', '비용: 없음']) assert.equal(tooCostly(ok, page), null, ok);
 assert.match(tooCostly('Cost: +12 draws, +0.1 ms', page), /adds 12 draws\./);
+assert.match(tooCostly('Cost: +9 draws, -4 draws', page), /adds 5 draws\./);
 assert.match(tooCostly('Cost: +1.2M triangles', page), /1200000 triangles/);
 assert.match(tooCostly(readFileSync('.github/PULL_REQUEST_TEMPLATE.md', 'utf8'), page), /no `Cost:` line/, 'an unfilled template states nothing');
 assert.match(tooCostly('Cost: not measured', page), /neither/);
