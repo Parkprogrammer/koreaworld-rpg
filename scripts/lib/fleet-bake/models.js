@@ -803,7 +803,7 @@ function shuttle(g,spec){
 // Smooth small changes of panel curvature while retaining the stamped creases. Shared
 // vertices are grouped once per vehicle; frames and narrow lamp strips keep sharp normals.
 function paintNormals(model){
-  const threshold=Math.cos(Math.PI/(model.name==="scooter_125" ? 4.5 : 5.6));
+  const threshold=Math.cos(Math.PI/(model.name==="scooter_125" ? 3.6 : 5.6));
   for(const part of model.children){
     const g=part.geometry;if(!g?.attributes.normal||!g.attributes.color)continue;
     const pos=g.attributes.position,norm=g.attributes.normal,rgb=g.attributes.color,pool=new Map();
