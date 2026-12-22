@@ -101,6 +101,10 @@ for (const path of ['public/npc/npc.js','public/npc/npc-places.js','public/npc/i
 }
 assert.ok(names(['src/traffic/index.js']).includes('traffic-snu.mjs'));
 assert.ok(names(['src/traffic/index.js']).includes('traffic-fork-clearance.mjs'));
+for (const path of ['src/street-props.js', 'src/instance-prefix.js', 'public/props/ktx-forecourts.js', 'public/props/shop-fronts.js']) {
+  assert.ok(names([path]).includes('street-prop-stream.mjs'), path);
+}
+assert.ok(names(['src/instance-prefix.js']).includes('traffic-signals.mjs'));
 assert.ok(names(['public/data/parking/p_-1_-1.bin']).includes('parking-crossings.mjs'));
 const derived = ['han-reflections', 'project-atlas', 'promote-local-assets', 'regional-night-lights', 'regress-playgrounds', 'twin'];
 for (const [file, expected] of [
