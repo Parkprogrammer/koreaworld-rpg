@@ -1863,6 +1863,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       signMesh.setMatrixAt(i, _plM.multiplyMatrices(_m4, _plT));
     }
     if (roadNames || plateN || rnReg) { assignRoadCells(); if (rnMore) lastLightCommit = -3; }
+    streamer?.setTreeSignals?.(Array.from({ length: activeHeadCount }, (_, i) => ({ x: headPose[i * 4], z: headPose[i * 4 + 2] })));
     poleMesh.count = activeHeadCount; signMesh.count = activeHeadCount + plateN; lampMesh.count = glbSignalReady ? activeHeadCount : activeHeadCount * 3;
     poleMesh.instanceMatrix.needsUpdate = lampMesh.instanceMatrix.needsUpdate = signMesh.instanceMatrix.needsUpdate = signCellAttr.needsUpdate = true;
   }

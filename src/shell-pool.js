@@ -173,9 +173,17 @@ export function createShellPool(root, scene, present, fast, horizon) {
       ready.length = 0;
     }
   }
+  // The graphics card keeps the only copy. After a lost context three makes empty pages again,
+  // and main.js drops the chunks so that the streamer fills them.
+  const watch = () => gl.canvas.addEventListener('webglcontextlost', () => {
+    for (const pool of pools.values()) for (const { buf } of pool.pages) {
+      for (const at of buf.keys()) { at.isGLBufferAttribute = false; at.buffer = null; }
+      buf.clear();
+    }
+  });
   const sb = scene.onBeforeRender;
   scene.onBeforeRender = function (r, s, camera, ...a) {
-    gl ||= r.getContext();
+    if (!gl) { gl = r.getContext(); watch(); }
     upload(r, camera);
     cutLater();
     if (horizon && camera.userData.main) {
@@ -355,15 +363,10 @@ export function createShellPool(root, scene, present, fast, horizon) {
   async function prime(renderer, camera, frame = requestAnimationFrame) {
     if (gl || !pending.size) return;
     gl = renderer.getContext();
+    watch();
     if (gl.isContextLost()) return;
     const A = gl.ARRAY_BUFFER, E = gl.ELEMENT_ARRAY_BUFFER;
     const a = gl.getParameter(A + 2), e = gl.getParameter(E + 2);
-    gl.canvas.addEventListener('webglcontextlost', () => {
-      for (const pool of pools.values()) for (const { buf } of pool.pages) {
-        for (const at of buf.keys()) { at.isGLBufferAttribute = false; at.buffer = null; }
-        buf.clear();
-      }
-    }, { once: true });
     try {
       for (const pool of pools.values()) for (const { m } of pool.pages) {
         const g = m.geometry;
