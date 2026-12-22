@@ -105,15 +105,20 @@ export function footShade(T, scene, fitted, street = false) {
   }
   // Reuse the visible vehicle transform, including bank and pitch. Never
   // project through a bridge or attach an ellipse to an airborne car.
+  // Two layers: the soft surround, and close up a darker core that fills the
+  // space between the tyres, where a car hides nearly the whole sky.
   function chassis(m,k,wid,len,player) {
-    const x = m[k+12], y = m[k+13], z = m[k+14];
-    const d = (x-player.x)**2 + (z-player.z)**2;
-    if (!(d < 36*36 && Math.abs(y-player.y)<9) || m[k+5] < .85) return;
-    const i = count*4, w = wid*.78, l = len*.75;
+    const d = (m[k+12]-player.x)**2 + (m[k+14]-player.z)**2;
+    if (!(d < 36*36 && Math.abs(m[k+13]-player.y)<9) || m[k+5] < .85) return;
+    patch(m,k,wid*.78,len*.75,174*Math.min(1,(1296-d)/620));
+    if (d < 24*24 && count < quads) patch(m,k,wid*.64,len*.57,235*Math.min(1,(576-d)/300));
+  }
+  function patch(m,k,w,l,alpha) {
+    const x = m[k+12], y = m[k+13], z = m[k+14], i = count*4;
     for (let j=0; j<4; j++) {
       const a = (j===0 || j===3) ? -w : w, b = j<2 ? -l : l;
       xyz.setXYZ(i+j,x+a*m[k]+b*m[k+8],y+.032+a*m[k+1]+b*m[k+9],z+a*m[k+2]+b*m[k+10]);
-      tint.array[(i+j)*4+3] = Math.round(174*Math.min(1,(1296-d)/620));
+      tint.array[(i+j)*4+3] = Math.round(alpha);
     }
     count++;
   }
