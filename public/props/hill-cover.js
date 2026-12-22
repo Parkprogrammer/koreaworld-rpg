@@ -91,12 +91,12 @@ export function make(L) {
   function saplingGeo(bare) {
     // The instance colour is leaf green in summer. Undo it on the wood.
     const o = { p: [], uv: [], colors: [], ix: [] }, wood = bare ? undefined : [.8, .4, 1.3];
-    for (const [h, lean, turn, n] of [[1.12, .1, 0, 6], [.8, .3, 2.5, 4]]) {
+    for (const [h, lean, turn, n] of [[1.12, .1, 0, 11], [.8, .3, 2.5, 7]]) {
       const at = f => { const k = lean * f * (1.4 - .4 * f); return [Math.cos(turn) * k, f * h - .06, Math.sin(turn) * k]; };
       limb(o, at(0), at(.5), .0125 * h, .0085 * h, 2.2, 3, wood);
       limb(o, at(.5), at(1), .0085 * h, .002, 2.2, 3, wood);
       for (let i = 0; i < n; i++) {
-        const f = .3 + .68 * i / (n - 1), a = turn + i * 2.4, [x, y, z] = at(f), l = h * (.42 - .16 * f), w = l * .42;
+        const f = .3 + .68 * i / (n - 1), a = turn + i * 2.4, [x, y, z] = at(f), l = h * (.27 - .1 * f), w = l * .5;
         const c = Math.cos(a), e = Math.sin(a), rise = .55 + .6 * f, j = o.p.length / 3;
         for (const [side, out] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
           o.p.push(x + c * l * out - e * w * side, y + l * rise * out + side * w * .25, z + e * l * out + c * w * side);

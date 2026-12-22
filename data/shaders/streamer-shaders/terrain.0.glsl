@@ -141,6 +141,27 @@ vec2 pavers(vec2 p,float kind,vec2 f){
   return vec2(mix(tone,.99,far),joint);
 }
 /* /road age */
+/* wood */
+#define KR_CANOPY
+// The paved squares share this text without the season of the ground.
+#ifndef KR_SEASON
+uniform vec3 uSgT;uniform float uSgA;
+#endif
+// Nearest crown of a 7.5 m cell: offset from its stem in crown radii, height of the dome, and two random numbers.
+vec3 crowns(vec2 p,out vec2 pick){
+  vec2 c=floor(p),f=p-c,at=vec2(0.);
+  float best=9.;
+  pick=vec2(.5);
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+    vec2 g=vec2(float(i),float(j)),n=mod(c+g,1024.)+.5;
+    float a=trH(n),b=trH(n+vec2(37.,11.)),r=.62+.3*trH(n+71.);
+    vec2 d=(f-g-.12-.76*vec2(a,b))/r;
+    float q=dot(d,d);
+    if(q<best){best=q;at=d;pick=vec2(fract(a*7.3+b),fract(b*5.7+a*3.1));}
+  }
+  return vec3(at/max(1.,sqrt(best)),sqrt(max(0.,1.-best)));
+}
+/* /wood */
 /* surface scans */
 uniform sampler2D tScanTint,tScanRelief;
 uniform float uScans;

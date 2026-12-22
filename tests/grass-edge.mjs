@@ -13,8 +13,8 @@ import { readFileSync } from 'node:fs';
 const J = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url), 'utf8'));
 const T0 = J.terrain[0], T1 = J.terrain[1];
 const once = (s, a, m) => assert.equal(s.split(a).length - 1, 1, m + ': ' + a);
-const NQ = 'tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.18-.5,';
-once(T1, NQ, 'edge noise amplitude 0.18');
+const NQ = 'tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.05-.5,';
+once(T1, NQ, 'edge noise amplitude 0.05 (mountain-forest.mjs)');
 once(T1, 'tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98)))', 'threshold and distance fade unchanged');
 once(T1, 'tB=mix(tB,vec3(.6,.6,.56),pL);}{float kP=length(fwidth(vTrL.xz)),kD=tGq/tGw*kP,', 'kerb after the paving pattern');
 // terrain[0] noise is the one the test ports
@@ -41,7 +41,7 @@ function patch(amp, ox, oz, h = .05, R = 12) {
   return { islands: comps - 1, reach };
 }
 const spots = [[0, 0], [137, 51], [311, 777], [903, 222], [55, 640], [480, 480], [21, 9], [700, 33]];
-const now = spots.map(([x, z]) => patch(.18, x, z)), before = spots.map(([x, z]) => patch(.4, x, z));
+const now = spots.map(([x, z]) => patch(.05, x, z)), before = spots.map(([x, z]) => patch(.4, x, z));
 const sum = a => a.reduce((s, p) => s + p.islands, 0);
 assert.equal(sum(now), 0, 'no detached grass islands: ' + now.map(p => p.islands));
 assert.ok(sum(before) >= 4, 'the old amplitude made islands (the stains): ' + before.map(p => p.islands));
