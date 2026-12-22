@@ -5,7 +5,7 @@ import * as THREE from '../three-ns.js';
 import { prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
-import { glowName, prepareGlow, glowAmount, skylineGain } from './glow.js';
+import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
@@ -1576,10 +1576,15 @@ export function createLandmarkManager({
   // 해제 여유(e.ev, 기본 1500)
   let cutaway = false;
   let lastTodId = 'noon', dark = 0;
+  // Dusk and dawn run into the night: dark goes from 0 to 1 below the horizon.
+  const lit = (night, sunset, day = 0) => {
+    const v = lastTodId === 'night' ? night : lastTodId === 'sunset' ? sunset : day;
+    return v + (night - v) * dark;
+  };
 
   function syncGlb(e) {
     if (!e.glbMats) return;
-    const k = glowAmount(e, lastTodId, dark);
+    const k = lit(1, .55, e.emissiveDay);
     const gain = skylineGain(e.id, LM.skyline, farMat.emissive.r);
     for (const m of e.glbMats) {
       if (m._em) m.emissiveIntensity = m._em * k * gain;
@@ -1773,12 +1778,7 @@ export function createLandmarkManager({
 
   function setTod(preset) {
     if (!preset) return;
-    // Dusk and dawn run into the night: dark goes from 0 to 1 below the horizon.
     lastTodId = preset.id || 'noon'; dark = preset.dark || 0;
-    const lit = (night, sunset, day = 0) => {
-      const v = lastTodId === 'night' ? night : lastTodId === 'sunset' ? sunset : day;
-      return v + (night - v) * dark;
-    };
     nightGlowTint.value = lit(1, 0);
     if (LM.skyline) farMat.emissive.setScalar(lit(1, .35));
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
