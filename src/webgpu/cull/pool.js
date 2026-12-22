@@ -23,7 +23,7 @@
 // around a corner cannot make anything pop. Shadow cameras use the same path without the depth test.
 import { BufferAttribute, BufferGeometry, IndirectStorageBufferAttribute, Mesh, Sphere, Vector3 } from 'three/webgpu';
 import { CullGPU } from './gpu.js';
-import { regroup, split } from './clusters.js';
+import { regroup, split } from '../../clusters.js';
 import { asyncPipelines } from './async-pipelines.js';
 
 const ATTRIBUTES = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];

@@ -1076,6 +1076,8 @@ function buildLandmarkFootprints(lm, gy) {
         : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
       // The optional lower edge, like the top, is relative to the landmark.
       if (low != null) fp.low = gy + low;
+      // Straight blocks that fill their outline up to the roof hide what stands behind them (src/horizon.js).
+      else if (/^gangnam-(?!.*street)/.test(id)) fp.solid = true;
       // Wings of one complex can have separate entrances and roofs.
       // An overpass or its canopy must not call a lift from the street.
       if (lm.walkableRoof) fp.walkableRoof = true;
