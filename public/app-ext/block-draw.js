@@ -320,7 +320,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     // The models no longer need their own copies on the graphics chip. They come back by themselves when one is drawn again.
     const kept = new Set(sheets.at.keys());
     for (const s of kept) if (!made.some(p => p.items.some(e => e.mesh.material.map?.source === s))) { sheets.used.delete(sheets.at.get(s)); sheets.at.delete(s); }
-    for (const p of made) for (const e of p.items) if (e.on) { e.mesh.geometry.dispose(); e.mesh.material.map.dispose(); e.mesh.material.emissiveMap?.dispose(); e.mesh.material.map.source.card?.forget(); }
+    for (const p of made) for (const e of p.items) if (e.on) { e.mesh.geometry.dispose(); e.mesh.material.map.dispose(); e.mesh.material.emissiveMap?.dispose(); }
   }
 
   // Snow and rain change the parts' materials one after another. Once all those in view have changed, so does their page.
