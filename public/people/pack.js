@@ -1,5 +1,5 @@
-// Reads the packs written by scripts/people/pack.py: a JSON header, then byte planes, deflated.
-const KIND = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array, f4: Float32Array };
+// Reads the packs written by scripts/people/pack.py and ship.mjs: a JSON header, then byte planes, deflated.
+const KIND = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array, f4: Float32Array }, WHOLE = { 1: Uint8Array, 2: Uint16Array, 4: Uint32Array };
 
 export async function openPack(buf) {
   const u = new Uint8Array(buf);
@@ -8,24 +8,45 @@ export async function openPack(buf) {
   const raw = new Uint8Array(await new Response(new Blob([u.subarray(8 + n)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   let at = 0;
   const arrays = {};
-  for (const { name, type, shape, step, delta } of head.arrays) {
+  for (const { name, type, shape, step, delta, fold } of head.arrays) {
     const T = KIND[type], size = T.BYTES_PER_ELEMENT, rows = shape[0], cols = shape.slice(1).reduce((a, b) => a * b, 1), len = rows * cols;
     const out = new T(len), bytes = new Uint8Array(out.buffer);
     // stored column by column, low bytes first
     for (let b = 0; b < size; b++) { let k = at + b * len; for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) bytes[(r * cols + c) * size + b] = raw[k++]; }
     at += len * size;
-    if (delta) for (let i = cols; i < len; i++) out[i] += out[i - cols];
+    if (fold) { const w = new WHOLE[size](out.buffer); for (let i = 0; i < len; i++) w[i] = (w[i] >>> 1) ^ -(w[i] & 1); }          // small steps up and down lie next to each other
+    if (delta) for (let d = cols * delta, i = d; i < len; i++) out[i] += out[i - d];
     if (step) { const f = new Float32Array(len); for (let i = 0; i < len; i++) f[i] = out[i] * step; arrays[name] = f; } else arrays[name] = out;
   }
   delete head.arrays;
   return { ...head, a: arrays };
 }
 
-// Loads packs once, whoever asks.
-export function createStore(base, fetcher = u => fetch(u)) {
-  const kept = new Map();
-  return name => {
-    if (!kept.has(name)) kept.set(name, fetcher(`${base}${name}.kpl`).then(async r => { if (!r.ok) throw new Error(`${name} ${r.status}`); return openPack(await r.arrayBuffer()); }).catch(e => { kept.delete(name); throw e; }));
-    return kept.get(name);
+// What the published set holds (list.json of ship.mjs). A folder straight from library.py has no list: then only full files are used.
+export function createShelf(base, fetcher = u => fetch(u)) {
+  const shelf = {
+    small: () => false, path: (name, type) => `${name}.${type}`,
+    ready: fetcher(`${base}list.json`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(l => {
+      if (l?.small) { const has = { kpl: new Set(l.small.kpl), webp: new Set(l.small.webp) }; shelf.small = (name, type = 'webp') => has[type].has(name); shelf.path = (name, type, small = false) => `${small && has[type].has(name) ? 'small/' : ''}${name}.${type}?v=${l.v}`; }
+      return shelf;
+    }),
   };
+  return shelf;
+}
+
+// Loads packs once, whoever asks, and forgets the ones unused for longest. room: bytes that may stay unpacked.
+// open: where unpacking happens, for example a worker. store(name) is the full pack, store.small(name) the light one where there is one.
+export function createStore(base, fetcher = u => fetch(u), { shelf = null, room = 64e6, open = openPack } = {}) {
+  const kept = new Map(), sizeOf = p => Object.values(p.a).reduce((s, x) => s + x.byteLength, 0); let held = 0;
+  const load = (name, small) => {
+    const key = (small ? 'small/' : '') + name; let e = kept.get(key); if (e) { kept.delete(key); kept.set(key, e); return e.pack; } // now the latest
+    e = { size: 0 }; kept.set(key, e); const mine = e;
+    e.pack = (async () => {
+      const list = await shelf?.ready, r = await fetcher(base + (list?.path(name, 'kpl', small) ?? `${name}.kpl`)); if (!r.ok) throw new Error(`${name} ${r.status}`);
+      const p = await open(await r.arrayBuffer()); if (p.with) p.a = { ...(await load(p.with)).a, ...p.a };
+      if (kept.get(key) === mine) { held += mine.size = sizeOf(p); for (const [k, x] of kept) { if (held <= room) break; if (x === mine || !x.size || /^(body|faces|swap)/.test(k)) continue; held -= x.size; kept.delete(k); } } return p;
+    })().catch(x => { if (kept.get(key) === mine) kept.delete(key); throw x; });
+    return e.pack;
+  };
+  const store = name => load(name, false); store.small = name => load(name, true); store.held = () => held; return store;
 }

@@ -3,6 +3,8 @@
 import { loadMotion } from '../avatar/motion-clips.js';
 import { plainView } from '../lib/plain-view.js';
 import { createPeople } from './people.js';
+import { createShelf, createStore } from './pack.js';
+import { createPictures } from './pictures.js';
 import { createLevels } from './levels.js';
 import { createProps } from './props.js';
 import { lookFrom } from './wardrobe.js';
@@ -12,6 +14,7 @@ import { createDriver, createSolo, skeletonView } from './actor.js';
 export const wanted = () => /[?&]people=1/.test(globalThis.location?.search || '');
 
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
+const RUSH = 20000; // ms after the first person: until then pictures start in their small version, so the world loads first
 let shared = null;
 export const getStage = () => (shared ||= open().catch(e => { shared = null; throw e; }));
 
@@ -19,8 +22,8 @@ export const getStage = () => (shared ||= open().catch(e => { shared = null; thr
 export function season() { const t = globalThis.__game?.weather?.liveData?.tempC, m = new Date(Date.now() + 324e5).getUTCMonth() + 1; return Number.isFinite(t) ? (t < 9 ? 'w' : t > 23 ? 's' : 'm') : m === 12 || m < 3 ? 'w' : m > 5 && m < 10 ? 's' : 'm'; }
 
 async function open() {
-  const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), people = createPeople({ THREE, base: PACKS }), props = createProps({ THREE });
-  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, quality: plainView() ? 'phone' : 'high' }), extras = new Set(); let before = performance.now();
+  const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, open: pictures.open }) }), props = createProps({ THREE });
+  const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(); let before = performance.now();
   scene.add(levels.group);
   const stage = {
     THREE, bank, people, props, levels,
