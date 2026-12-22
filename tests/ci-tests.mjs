@@ -158,6 +158,8 @@ for (const file of ['scripts/lib/fleet-bake/models.js', 'scripts/bake-fleet-mode
   for (const test of ['fleet-lamps.mjs', 'car-exterior.mjs']) assert.ok(picked.includes(test), file + ' needs ' + test);
 }
 // A shader edit that WebGPU could not read reached main because it never ran that test: every file its scenes load must.
+for (const [, file] of readFileSync('scripts/build-repo-context.mjs', 'utf8').matchAll(/readJson\('(public\/[^']+)'\)/g)) assert.ok(names([file]).includes('phone-ai-oracle.mjs'), file + ' needs phone-ai-oracle');
+assert.ok(names(['public/lib/sun-times.js']).includes('pc-unreal.mjs'));
 assert.ok(webgpuScenes().size > 20, 'the scenes load files');
 for (const file of ['src/environment.js', 'public/app-ext/prop-wear.js', 'data/shaders/traffic-meta/veh.2.glsl', 'data/shaders/streamer-shaders/index.json']) assert.ok(names([file]).includes('webgpu-parity.mjs'), file + ' needs webgpu-parity');
 assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));

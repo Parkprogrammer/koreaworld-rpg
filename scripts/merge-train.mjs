@@ -154,7 +154,11 @@ export function blame(numbers, tests, failing) {
   return { main, bad };
 }
 
-const jobLog = id => execFileSync('gh', ['api', repo + 'actions/jobs/' + id + '/logs'], options);
+// Test output has colour codes. Newer versions of gh refuse to print them without the flag, older ones do not know it.
+function jobLog(id) {
+  const args = ['api', repo + 'actions/jobs/' + id + '/logs'];
+  try { return execFileSync('gh', [...args, '--allow-escape-sequences'], options); } catch { return execFileSync('gh', args, options); }
+}
 
 async function findBad(lane, base, aboard, runId) {
   const jobs = api(`actions/runs/${runId}/jobs?per_page=100`).jobs, tests = failedTests(jobs, jobLog);
@@ -208,7 +212,10 @@ async function check(lane, base, { tip, aboard, only }) {
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
   const run = await dispatch('checks.yml', 'merge-train/' + lane, commit);
   const result = { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', url: run.html_url };
-  if (!result.ok && !result.cancelled) Object.assign(result, await findBad(lane, base, aboard, run.id));
+  if (!result.ok && !result.cancelled) {
+    // Without names the group is halved instead.
+    try { Object.assign(result, await findBad(lane, base, aboard, run.id)); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); }
+  }
   return result;
 }
 
