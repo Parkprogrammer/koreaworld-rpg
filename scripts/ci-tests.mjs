@@ -32,7 +32,7 @@ export function browserChecks(files) {
 }
 
 // Checks that read dist run next to the build, never on a runner without one.
-const needsBuild = new Set(['public-loading.mjs', 'public-module-minification.mjs', 'module-versions.mjs', 'people-fallback.mjs']);
+const needsBuild = new Set(['public-loading.mjs', 'public-module-minification.mjs', 'module-versions.mjs', 'people-fallback.mjs', 'scene-cost.mjs']);
 
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
@@ -52,7 +52,7 @@ const seconds = {
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-pace': 1, 'korea-crowd-time': 11, 'station-facades': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 60,
+  'webgpu-weather': 60, 'scene-cost': 60,
 };
 const cost = name => seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
@@ -99,7 +99,7 @@ export function splitChecks({ render, flight, ui, selected }) {
   if (render) jobs.push('render');
   if (flight) jobs.push('flight');
   if (ui) jobs.push('ui');
-  const names = [...selected.keys()];
+  const names = [...selected.keys()].filter(n => !needsBuild.has(n));
   if (names.some(n => phaseFor(n) === 'isolated') || names.reduce((s, n) => s + cost(n), 0) > quickSeconds) {
     shards(names).forEach((_, i) => jobs.push('tests-' + (i + 1)));
   }
@@ -291,6 +291,10 @@ const owners = [
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
   [/^public\/npc\/(?:kind-draw|light-bodies-worker|ambient-crowd)\.js$|^public\/lib\/meshopt_simplifier\.js$/, ['npc-kind-draw', 'npc-light-bodies']],
+  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw']],
+  [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
+  // Whatever can put more draws, triangles or graphics memory into the street at Gangnam.
+  [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|npc|people|lib)\/(?!north-|pyongyang)|data\/shaders\/|scripts\/vite-three-lean\.mjs$)/, ['scene-cost']],
   [/^public\/npc\/(?:npc|npc-places|instance-uploads|ambient-crowd)\.js$/, ['npc-seoul-crossing', 'crowd-idle', 'crowd-grip', 'ambient-crowd']],
   [/^tests\/helpers\/crowd-budget\.mjs$/, ['crowd-budget-gate']],
   [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],
@@ -397,6 +401,8 @@ const owners = [
   [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-2_8|height_-1_4)\.bin)$/, ['raemian-yongsan']],
   [/^(?:scripts\/(?:gen-gongdeok-president|lib\/(?:gongdeok-(?:president|wings|crown|hotel|glass|grade)|sign-strokes|highrise-site|retail-install|myeong-retail|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/gongdeok-president-10[12]\.glb)$/, ['gongdeok-president']],
   [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-5_4|height_-3_2)\.bin)$/, ['gongdeok-president']],
+  [/^(?:scripts\/(?:gen-mullae-towers|lib\/(?:mullae-(?:towers|glass|leaders|central|court)|tower-lobby|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/door-sills\.mjs|public\/models\/heroes\/mullae-(?:leaders-view|central-prugio)\.glb)$/, ['mullae-towers']],
+  [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-14_10|height_-7_5)\.bin)$/, ['mullae-towers']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_(?:19|20)_-(?:7|8)|height_(?:9|10)_-4)\.bin)$/, ['mangu-road']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-10_16|height_-5_8)\.bin)$/, ['boramae-park', 'boramae-east']],
   [/^(?:scripts\/(?:gen-saemunan-offices|lib\/(?:saemunan-(?:offices|glass|roofs|lobby|east|west)|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/saemunan-(?:heungkuk|concordian|s-tower|officia)\.glb)$/, ['saemunan-offices']],
@@ -411,7 +417,7 @@ const owners = [
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-19_8|height_-10_4)\.bin)$/, ['mokdong-centres']],
   [/^(?:scripts\/(?:gen-mokdong-trapalace|lib\/(?:mokdong-trapalace|trapalace-(?:arcade|bridge|glass|roof)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/mokdong-trapalace-[a-d]\.glb)$/, ['mokdong-trapalace']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-(?:19_[89]|20_9)|height_-10_4)\.bin)$/, ['mokdong-trapalace']],
-  [/^tests\/helpers\/fitted-towers\.mjs$/, ['dogok-towers', 'dogok-west', 'mokdong-trapalace', 'mokdong-centres', 'euljiro-t-tower', 'jamsil-galleria', 'saemunan-offices', 'boramae-park', 'boramae-east', 'mangu-road', 'dongja', 'sowol', 'brownstone', 'sunhwa', 'yongsan-central', 'raemian-yongsan', 'gongdeok-president']],
+  [/^tests\/helpers\/fitted-towers\.mjs$/, ['dogok-towers', 'dogok-west', 'mokdong-trapalace', 'mokdong-centres', 'euljiro-t-tower', 'jamsil-galleria', 'saemunan-offices', 'boramae-park', 'boramae-east', 'mangu-road', 'dongja', 'sowol', 'brownstone', 'sunhwa', 'yongsan-central', 'raemian-yongsan', 'gongdeok-president', 'mullae-towers']],
   [/^(?:scripts\/(?:gen-dcube-residences|lib\/(?:dcube-(?:residences|glass|skygym)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/dcube-residences\.glb)$/, ['dcube-residences']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-16_12|height_-8_6)\.bin)$/, ['dcube-residences']],
   [/^(?:scripts\/(?:gen-caelitus|lib\/(?:caelitus-(?:tower|glass|bridge)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/raemian-caelitus-10[123]\.glb)$/, ['caelitus']],

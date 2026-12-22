@@ -91,6 +91,12 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
+  } else if (f === 'public/app-ext/north-kiosks.js' || f === 'public/app-ext/north-posters.js') {
+    // Both build one opaque surface and a rotated footprint per display.
+    assert.deepEqual(imps, ['./north-display-kit.js']);
+    const kit = await import('../public/app-ext/north-display-kit.js');
+    assert.equal(typeof kit.workshop, 'function');
+    assert.equal(typeof kit.footprint, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.
@@ -203,6 +209,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js']);
+  } else if (f === 'public/app-ext/car-draw.js') {
+    // Reads a material's numbers the way the joined blocks do.
+    assert.deepEqual(imps, ['./block-draw.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
