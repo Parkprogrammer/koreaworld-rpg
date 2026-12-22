@@ -49,6 +49,8 @@ export function adaptiveDpr(renderer) {
       if (ratio < cap) renderer.setPixelRatio(ratio);
     },
     sample(fps) {
+      // The WebGPU renderer keeps the pace itself, by resolution (webgpu/light/tiers.js).
+      if (renderer.ownsPace) return false;
       slow = fps > 0 && fps < 26 ? slow + 1 : 0;
       fast = fps >= 42 ? fast + 1 : 0;
       if (base && fast >= 5) { renderer.setPixelRatio(base); base = 0; }
@@ -388,7 +390,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function refreshPerf() {
     const info = renderer.info.render, mem = renderer.info.memory;
     Object.assign(P, {
-      calls: info.calls, tris: info.triangles, triangles: info.triangles, geometries: mem.geometries, textures: mem.textures,
+      calls: info.drawCalls ?? info.calls, tris: info.triangles, triangles: info.triangles, geometries: mem.geometries, textures: mem.textures,
       heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0,
       quality, tod: TOD_PRESETS[todIndex].id, cutaway, chunks: streamer ? streamer.stats() : null,
     });

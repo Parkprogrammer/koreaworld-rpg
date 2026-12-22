@@ -2,7 +2,7 @@
 // street-glow: a map of all lamp light around the viewer, laid flat over the ground and marked by a negative decay.
 // far-shadow: a black sun that only carries a second, wide shadow map. SunCascades already reaches further.
 import { DirectionalLight, DirectionalLightNode } from 'three/webgpu';
-import { If, float, max, mix, normalView, normalWorld, normalize, positionWorld, smoothstep, texture, cameraViewMatrix, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { If, float, max, mix, normalView, normalWorld, normalize, positionWorld, renderGroup, smoothstep, texture, cameraViewMatrix, uniform, vec2, vec3, vec4 } from 'three/tsl';
 
 const UP = 1000; // metres from the glow light to the ground under the viewer, as in street-glow.js
 export class CityLightNode extends DirectionalLightNode {
@@ -14,8 +14,8 @@ export class CityLightNode extends DirectionalLightNode {
   setupDirect(builder) {
     const { light } = this;
     if (!(light.decay < 0)) return super.setupDirect(builder);
-    this.toMap ??= uniform(light.shadow.matrix);
-    this.level ??= uniform(0).onRenderUpdate(() => light.position.y);
+    this.toMap ??= uniform(light.shadow.matrix).setGroup(renderGroup);
+    this.level ??= uniform(0).setGroup(renderGroup).onRenderUpdate(() => light.position.y);
     const at = this.toMap.mul(vec4(positionWorld, 1)).xy.toVar();
     const inside = at.sub(.5).abs().lessThan(.5).all();
     // By day the light is black. Skip the map for every pixel.
