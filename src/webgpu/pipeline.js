@@ -16,6 +16,7 @@ import { mirrors } from './ports/mirror.js';
 import { pointScale } from './ports/sky-points.js';
 import { skipStill } from './still.js';
 import { SunCascades } from './light/sun-cascades.js';
+import { cityLamps } from './light/city-lights.js';
 
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
 
@@ -133,7 +134,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, still, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, lamps: cityLamps, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
     // Every object writes its values again in the next pictures.
     refresh() { renew = 4; },
@@ -165,6 +166,7 @@ export function createPicture(renderer) {
         scene.matrixWorldAutoUpdate = false;
         camera.updateMatrixWorld();
         if (sun?.parent === scene) { cascades.follow(camera, tier); cascades.draw(renderer, scene); }
+        if (sun?.parent === scene) cityLamps.follow(renderer, camera, tier);
         chainFor(scene, camera).render(scale, sun?.parent === scene ? sun : null);
       }
       catch (e) {
