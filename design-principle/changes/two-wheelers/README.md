@@ -36,7 +36,7 @@ Every model has three versions of the same drawing ([side by side](three-version
 - Street scooters are switched by the shared street traffic code. On medium quality and up they are detailed within 25 m, plain to 60 m and far beyond. Low quality uses the plain one up to 60 m. The scooter you drive switches at the same distances through the shared code for drivable cars.
 - [In the running game](in-game-versions.jpg), enlarged: detailed at 6 m, plain at 35 m and far at 75 m, by day and at night. The switches were checked in the game on both quality levels.
 - The northern bicycles use the street bicycles' distances. Their versions and riders were checked in the running game on a Seoul street, because the test machine could not travel to Chongjin. [Two riders](in-game-north.jpg).
-- The PC client does not draw the shader-driven bicycles yet. They stay visible in the original window.
+- The PC client receives the five nearest bicycles within 110 m with turning wheels and pedals, and their riders. This was checked on the data it reads, not on an Unreal screen.
 - These distances are for a 60 degree view and grow while the player zooms in.
 
 ## 한국어
@@ -65,5 +65,5 @@ Every model has three versions of the same drawing ([side by side](three-version
 - 도로의 스쿠터는 거리 차량 공용 코드가 버전을 바꾼다. 중화질 이상에서는 25 m까지 디테일, 60 m까지 일반, 그 밖은 멀리 버전이다. 저화질은 60 m까지 일반 버전이다. 직접 타는 스쿠터도 같은 거리에서 바뀌며, 직접 모는 차의 공용 코드를 쓴다.
 - [실행 중인 게임 화면](in-game-versions.jpg)을 확대한 것으로, 왼쪽부터 6 m 디테일, 35 m 일반, 75 m 멀리이고 위는 낮, 아래는 밤이다. 전환은 두 화질 모두 게임에서 확인했다.
 - 북한 자전거의 전환 거리는 거리 자전거와 같다. 검사 환경에서는 청진으로 이동할 수 없어, 실행 중인 게임의 서울 거리에 불러와 전환과 타는 자세를 확인했다. [탄 모습](in-game-north.jpg).
-- PC 클라이언트는 셰이더로 바퀴를 돌리는 자전거를 아직 그리지 않는다. 원래 화면에서는 보인다.
+- PC 클라이언트에는 110 m 안의 가까운 자전거 다섯 대를 도는 바퀴, 페달과 탄 사람까지 보낸다. PC가 읽는 데이터로 확인했고 언리얼 화면에서 보지는 않았다.
 - 거리는 시야각 60도 기준이고, 확대해서 보면 그만큼 늘어난다.
