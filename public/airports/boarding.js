@@ -253,7 +253,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
   }
   return {walk,block,use,pushback,update,cabin,clear,reserve,arrive,
     get visitors(){
-      if(inside && !run && !arrival)return inside.people??=occupants(field,inside.t);
+      // Entering the bridge does not remove the staff behind the player.
+      if(!inside || cabin(passenger))return;
+      return inside.people??=occupants(field,inside.t);
     },
     get inside(){return !!inside;},get manual(){return !!pilot;},
     get screened(){return screened;},get booking(){return run;}};

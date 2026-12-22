@@ -118,3 +118,53 @@ export function lounge({t},{b,pt,trim,panes,light,label}) {
     box(x,3.82,.08,.67,0,1.01,ink);
   }
 }
+
+// One illustrated lightbox per airport, shared by the waiting areas.
+// These are stylised city posters, separate from all live flight information.
+export function cityPoster(ctx,x,y,field) {
+  const {code,en}=field;
+  const coastal=['ICN','PUS','CJU','KUV','KPO','RSU','YNY','MWX','USN'].includes(code);
+  const sky=coastal?'#86b6cd':'#efbe8a',ink=coastal?'#21435e':'#553f43';
+  const draw=(color,...coords)=>{
+    ctx.fillStyle=color;
+    ctx.fillRect(...coords);
+  };
+  ctx.save();
+  ctx.translate(x,y);
+  draw(sky,0,0,512,128);
+  ctx.fillStyle='#ffe4ab';
+  ctx.beginPath();ctx.arc(412,45,26,0,Math.PI*2);ctx.fill();
+  for(let j=0;j<3;j++){
+    ctx.fillStyle=[coastal?'#6795ac':'#b78570',coastal?'#366b84':'#886059',ink][j];
+    ctx.beginPath();ctx.moveTo(0,128);
+    for(let i=0;i<=512;i+=8) {
+      const h=Math.sin(i*.035+j+code.charCodeAt(j))*13+Math.cos(i*.085+j)*4;
+      ctx.lineTo(i,68+j*16+h);
+    }
+    ctx.lineTo(512,128);ctx.fill();
+  }
+  if(coastal){
+    draw(ink,0,99,512,29);
+    for(let i=0;i<18;i++)draw('#719295',275+i*53%199,102+i*7%23,11+i%9,1);
+  }
+  if(code==='ICN'||code==='PUS'){
+    for(const u of [294,419]){
+      draw(ink,u,26,5,77);
+      for(const dir of [-1,1])for(let i=1;i<=7;i++){
+        ctx.strokeStyle=ink;
+        ctx.beginPath();ctx.moveTo(u+2,29+i*2);ctx.lineTo(u+dir*i*9,84);ctx.stroke();
+      }
+    }
+    draw(ink,221,83,291,5);
+  } else if(!coastal){
+    for(let i=0;i<27;i++){
+      const h=18+(code.charCodeAt(i%3)*13+i*17)%53;
+      draw(ink,210+i*11,110-h,10,h);
+    }
+  }
+  draw(ink,0,0,183,128);
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.font='bold 66px sans-serif';ctx.fillStyle='#fff5dc';ctx.fillText(code,17,50,150);
+  ctx.font='bold 21px sans-serif';ctx.fillStyle=sky;ctx.fillText(en.toUpperCase(),21,98,146);
+  ctx.restore();
+}

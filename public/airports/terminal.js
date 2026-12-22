@@ -5,7 +5,7 @@ import {hallHalf,elbow,jetX,sill,floorAt} from './boarding.js';
 
 // Measurements are relative to the signed entrance, in metres. Keep the
 // walking strip, the stepped floor and the jet's sill on the same datum.
-export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve,security,barrier}) {
+export function terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,cabin,sleeve,security,barrier}) {
   const {t}=stand, d=t.door, H=hallHalf;
   const b=(x,z,w,l,y,h,c,m,solid)=>box(t,d+x,z,w,l,y,h,c,m,solid);
   const board=(text,x,z,y,w,h)=>{
@@ -88,6 +88,11 @@ export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,slee
       const y=.12+i*.67,z=6-12*(y-.12)/(sill-.12);
       b(side*2.49,(6+z)/2,.024,6-z,y,.022,0xafb1ab);
     }
+    // Framed airport artwork between the timber piers behind the seating.
+    const panel=(z,y)=>pt(t,d+side*10.74,-9+side*z,sill+y);
+    b(side*10.82,-9,.13,4.86,sill+1.38,1.34,navy);
+    lightbox([panel(-2.34,1.46),panel(2.34,1.46),panel(2.34,2.63),panel(-2.34,2.63)]);
+    b(side*10.73,-9,.14,4.85,sill+2.7,.055,0xfff1cd,light);
     // Paired rows of airport seating on common steel beams.
     for(const x of [7.45,8.66]){
       const back=x===7.45?1:-1;
