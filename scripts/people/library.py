@@ -49,6 +49,16 @@ def tie(points, body, count=4):
     return i.astype('u2'), q.clip(0, 255).astype('u1')
 
 
+def tie_hair(points, body, c, space=.013):
+    """Like tie(), for hair: it follows the skull and never the ears, by points spread evenly over the skin. Their share
+    falls to nothing where the next point takes over, so strands side by side move alike and the outline stays smooth."""
+    x = abs(body[:, 0]); y = body[:, 1] - c[1]; ok = np.where(~((x > .070) & (y < .012) & (y > -.095)))[0]; pick = []; near = cKDTree(body[ok]); free = np.ones(len(ok), bool)
+    for i in range(len(ok)):
+        if free[i]: pick.append(ok[i]); free[near.query_ball_point(body[ok[i]], space)] = False
+    pick = np.array(pick); d, i = cKDTree(body[pick]).query(points, 5); R = d[:, 4:]; w = (np.maximum(R - d[:, :4], 0) / (R * (d[:, :4] + .004))) ** 2 + 1e-9; w /= w.sum(1, keepdims=True)
+    q = np.floor(w * 255 + .5).astype(int); q[:, 0] += 255 - q.sum(1); return pick[i[:, :4]].astype('u2'), q.clip(0, 255).astype('u1')
+
+
 def levels(v, t, shares, lock=False):
     """Triangle lists with fewer and fewer triangles over the same points (meshoptimizer)."""
     import subprocess, tempfile
@@ -257,9 +267,7 @@ class Library:
         W = np.zeros((len(v), len(F.rig.names))); up = hair.smooth(v[:, 1], top - .20, top - .06); ix = F.rig.names.index; W[:, ix('Head')] = up; W[:, ix('Chest')] = 1 - up
         d, i = cKDTree(gv).query(v, 6); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); on = hair.smooth(-d[:, 0], -.05, -.015) * (1 - up) * .85        # where hair lies on the shoulder it moves with the shoulder
         W = W * (1 - on)[:, None] + np.einsum('nk,nkj->nj', w, q['W'][i]) * on[:, None]; bind = wear.unpose(b, v, W); turn = lambda d_: self.turned(b, v, d_, W, bind)
-        if g.get('kind') == 'work-vest':                                 # its shoulders stay on the trunk when an arm goes up: the sleeve moves out from under them
-            for side in 'LR': arm, top = (F.rig.names.index(f'{n}.{side}') for n in ('UpperArm', 'Shoulder')); k = W[:, arm] * .75; W = W.copy(); W[:, arm] -= k; W[:, top] += k
-        i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = st.get('hairline') or (hair.LINE_M if st.get('line') == 'm' else hair.LINE_F)
+        i4, w4 = F.rig.top4(W); ti, tw = tie_hair(bind, F.bv[F.head], [0, top + .018]); ti = np.where(F.head)[0][ti].astype('u2'); line = st.get('hairline') or (hair.LINE_M if st.get('line') == 'm' else hair.LINE_F)
         flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 8 if st.get('tight') else 6, 4 if st.get('tight') else 1 if st.get('line') == 'm' else 4), 0); scalp = scalp * hair.Head.fade(*flat.angles(F.bv), line) if st.get('fade') else scalp; scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
         ids = np.where(F.head)[0]; shade = np.ones(len(F.bv)); shade[ids] = (self.light(F, ids, bind, t[::3]) / np.maximum(self.light(F, ids), .05)).clip(0, 1); shade[ids] = face.even(shade[ids], self.local(F.bt, ids), 1)
         A = {'position': (bind, 'i2', 1e-4), 'normal': oct16(turn(n)), 'tangent': oct16(turn(tan)), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([uv[:, 0], uv[:, 1]], 1).clip(0, 1), 'u1', 1 / 255), 'depth': (np.c_[depth, 1 - up], 'u1', 1 / 255),
