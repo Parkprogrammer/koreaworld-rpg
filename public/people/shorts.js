@@ -36,3 +36,18 @@ export function sunk(v, normal, t, pieces) {
   for (let b = 0; b < n; b++) if (k[b]) for (let c = 0; c < 3; c++) out[b * 3 + c] -= normal[b * 3 + c] * THIN * k[b];
   return out;
 }
+
+// A skirt over a tucked-in shirt. From just above its waistband down, all around, the shirt is held to the body; the arms beside it are not.
+const worn = new WeakMap(), SIDES = 24;
+export function overShirt(skirt, body) {
+  if (worn.has(skirt)) return worn.get(skirt);
+  const at = skirt.a.position, b0 = body.a.position, arm = body.bones.map(n => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger|Shoulder/.test(n)), top = new Float32Array(SIDES).fill(-9); let mid = 0, n = 0, high = -9;
+  for (let i = 1; i < at.length; i += 3) high = Math.max(high, at[i]);
+  for (let i = 0; i < at.length; i += 3) if (at[i + 1] > high - .06) { mid += at[i + 2]; n++; }
+  const side = (x, z) => Math.floor((Math.atan2(x, z - mid / n) / (2 * Math.PI) + 1) * SIDES) % SIDES;
+  for (let i = 0; i < at.length; i += 3) { const k = side(at[i], at[i + 2]); top[k] = Math.max(top[k], at[i + 1]); }
+  const under = b => { const y = arm[body.a.joints[b * 4]] ? -9 : top[side(b0[b * 3], b0[b * 3 + 2])]; return y < 0 || b0[b * 3 + 1] < high - .2 ? null : y - b0[b * 3 + 1]; };         // metres below the waistband
+  const tuck = skirt.a.tuck.map((x, b) => { const d = under(b); if (d === null) return arm[body.a.joints[b * 4]] ? 0 : x; const t = Math.min(1, Math.max(0, (d + .06) / .045)); return t * t * (3 - 2 * t); });
+  const hides = skirt.a.hides.map((h, b) => (under(b) > .012 ? (h | 4) & ~8 : h));             // 4: what is under it is not seen, 8: it is
+  const p = { ...skirt, layer: 1.95, a: { ...skirt.a, tuck, hides } }; worn.set(skirt, p); return p;
+}

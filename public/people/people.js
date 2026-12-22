@@ -9,7 +9,7 @@ import { createHands } from './hands.js';
 import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
 import { lifting, resting } from './drape.js';
-import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk } from './shorts.js';
+import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt } from './shorts.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
@@ -41,7 +41,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     const s = look.sex === 'm' ? 'm' : 'f', wear = [...dressed(look.wear || []), look.shoes || { name: 'sneakers' }], colour = hexLin(look.hair?.colour ?? 0x1c1613);
     const [body, faces, hair, ...pieces] = await Promise.all([pack(`body-${s}`), pack('faces'), look.hair?.style ? pack(`hair-${look.hair.style}`) : null, ...wear.map(w => pack(`${w.name}-${s}`))]);
     // a shirt is tucked into a skirt: the skirt goes over it, its loose hem would hang through the seated lap
-    if (pieces.some(p => /^(shirt|blouse|police-shirt)/.test(p.name))) pieces.forEach((p, i) => { if (/^skirt-/.test(p.name) && p.layer < 1.6 && p.a.tuck) pieces[i] = { ...p, layer: 1.6 }; });
+    if (pieces.some(p => /^(shirt|blouse|police-shirt)/.test(p.name))) pieces.forEach((p, i) => { if (/^skirt-/.test(p.name) && p.layer < 1.6 && p.a.tuck) pieces[i] = overShirt(p, body); });
     let hem = 0; if (pieces.some(p => p.skirt && p.layer <= 2)) { // nobody is bare under a skirt
       hem = hemOf(body, pieces); if (needsShorts(pieces)) { pieces.unshift(shortsFrom(await pack(`leggings-${s}`), body, hem)); wear.unshift({ name: 'leggings', tint: INK }); }
     }
