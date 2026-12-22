@@ -62,6 +62,9 @@ export function tooCostly(body, files) {
   return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
 }
 
+// Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
+export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
+
 // Suspects are groups known to fail together. Everyone else rides in one group.
 export function nextTrials(ready, suspects, max = lanes) {
   const groups = suspects.map(g => g.filter(n => ready.includes(n))).filter(g => g.length);
@@ -243,6 +246,8 @@ const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('r
 export function publishing(runs, main, now, hurry) {
   const last = runs.find(r => r.conclusion !== 'cancelled');
   if (last?.head_sha === main && (last.status !== 'completed' || last.conclusion === 'success')) return 'done';
+  // Twice in a row the same build failed or did not start on the site: it waits for a repair.
+  if (runs.filter(r => r.head_sha === main && r.conclusion === 'failure').length > 1) return 'done';
   return !last || hurry || now - Date.parse(last.created_at) >= 20 * 60e3 ? 'now' : 'later';
 }
 
@@ -287,7 +292,7 @@ async function run() {
   let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
   for (;;) {
     const list = waiting(), ready = new Map();
-    for (const w of list) {
+    for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
       else if (w.go) ready.set(w.pr.number, w.pr);
       else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
