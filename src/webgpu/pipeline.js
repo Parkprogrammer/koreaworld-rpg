@@ -37,7 +37,7 @@ function createChain(renderer, scene, camera, tier) {
 
   const contact = tier.ao && tier.contact ? createContact(world, camera, tier.contact) : null;
   const occlusion = tier.ao ? createOcclusion(renderer, world, camera, motion, contact) : null;
-  if (occlusion) world.contextNode = occlusionContext(occlusion.lookup(texture(occlusion.target.texture)));
+  if (occlusion) world.contextNode = occlusionContext(occlusion.lookup(texture(occlusion.target.texture)), contact);
   const reflections = tier.reflections ? createReflections(world, camera, tier.reflections) : null;
   const upscale = new Temporal(reflections ? reflections.texture : world.getTextureNode(), world.getTextureNode('depth'), world.getTextureNode('motion'), camera);
   const image = upscale.getTextureNode();
@@ -89,7 +89,7 @@ export function createPicture(renderer) {
   const pacer = createPacer(handheld ? 1000 / 30 : 1000 / 60);
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
   const chains = new Map();
-  mirrors.on = true;
+  mirrors.on = Object.values(TIERS).some(t => t.reflections);
   const drop = () => { for (const c of chains.values()) c.dispose(); chains.clear(); };
   function use(next) {
     if (next === name) return;

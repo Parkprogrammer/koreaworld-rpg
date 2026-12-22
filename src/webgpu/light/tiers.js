@@ -22,6 +22,9 @@ const query = new URLSearchParams(globalThis.location?.search || '');
 // A tier named in the address also pins the resolution, so test pictures can be compared.
 export const pinnedTier = Object.hasOwn(TIERS, query.get('tier') || '') ? query.get('tier') : null;
 
+// Mirror images and contact shadows wait behind ?mirror=1 until a real GPU has shown what each tier pays for them.
+if (query.get('mirror') !== '1') for (const t of Object.values(TIERS)) t.contact = t.reflections = 0;
+
 // The game saves one of these quality names. A phone starts one or two steps lower for the same name.
 const DESK = { cinematic: 'top', ultra: 'top', high: 'high', med: 'medium', low: 'phone' };
 const HAND = { cinematic: 'high', ultra: 'high', high: 'medium', med: 'phone', low: 'phone' };

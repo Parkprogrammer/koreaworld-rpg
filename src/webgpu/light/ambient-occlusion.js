@@ -1,12 +1,12 @@
 // Ambient occlusion for sky light only. The usual way is to draw the city's depth first and the city again after it,
 // which doubles the draws. This reads the depth of the last frame instead: each surface looks up where it was,
 // and ignores the shade if something else stood there.
-import { HalfFloatType, LinearFilter, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
+import { HalfFloatType, LinearFilter, RenderPipeline, RenderTarget, RGBAFormat, RGFormat, Vector2 } from 'three/webgpu';
 import { Fn, abs, context, exp2, float, floor, fract, ivec2, max, mix, uniform, uv, vec2, vec4 } from 'three/tsl';
 import { ao as gtao } from 'three/addons/tsl/display/GTAONode.js';
 
 export function createOcclusion(renderer, scenePass, camera, motion, contact) {
-  const target = new RenderTarget(2, 2, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+  const target = new RenderTarget(2, 2, { type: HalfFloatType, format: contact ? RGBAFormat : RGFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   target.texture.name = 'light.occlusion';
   const node = gtao(scenePass.getTextureNode('depth'), null, camera);
   node.radius.value = 1.9;     // metres, the reach of the previous horizon pass within its falloff
@@ -74,7 +74,7 @@ export function createOcclusion(renderer, scenePass, camera, motion, contact) {
 
 // Puts the shade where the lighting model expects it: hemisphere and sky reflections, never the sun or lamps.
 // city-lights.js asks for the second part when it lays out the sun.
-export const occlusionContext = shade => context(null, {
+export const occlusionContext = (shade, contact) => context(null, {
   getAO: (own, { material }) => material.transparent ? own : own ? own.mul(shade.x) : shade.x,
-  getSunContact: ({ material }) => material.transparent ? null : shade.y,
+  getSunContact: ({ material }) => material.transparent || !contact ? null : shade.y,
 });
