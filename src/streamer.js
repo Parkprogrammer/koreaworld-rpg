@@ -1905,6 +1905,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // streamer.korea = krPublic(krMod) (서울 밖 '서울' 상호 없는 buildChunk, BLDG-D 92), krMod가 바뀌면 다시 만듦
   let krPub = null, krPubOf = null;
   let archD = false, archM = null, krMod = null, krProm = null, lGFill = 0, lodCfg = UI.lods.high;
+  const archP = ARCH_ON && import('./arch-instancing.js').then(m => m.loadArchPool().then(() => m)).then(m => (archM = m.createArchPool({ root, mats, assetUrl, heightAt, shadows: () => shEn }))).catch(() => null);
   // After the phone's browser closed the page (index.html, koop.lean) the city is held in a smaller circle, whatever the preset.
   // UI.lods.low is changed in place, since other code compares with it. The far city (HLOD) covers the rest.
   const low = { ...UI.lods.low }, leanCfg = () => {
@@ -1913,7 +1914,6 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return n ? c : null;
   };
   lodCfg = leanCfg() || lodCfg;
-  const archP = ARCH_ON && import('./arch-instancing.js').then(m => m.loadArchPool().then(() => m)).then(m => (archM = m.createArchPool({ root, mats, assetUrl, heightAt, shadows: () => shEn }))).catch(() => null);
   const archSet = (k, a) => { if (a?.length ? archC.set(k, a) : archC.delete(k)) archD = true; };
   const krMetas = new Map(), nearKr = (x, z) => !G || x < G.x0 + 2600 || x > G.x0 + (G.nx - 1) * G.cell - 2600 || z < G.z0 + 2600 || z > G.z0 + (G.nz - 1) * G.cell - 2600
     // 서울 경계가 사각형이 아니라 안쪽 경계(강동, 광명, 부천 쪽)에서도 1.4 km 안에 서울 밖 칸이 있으면 전국 도로,지형을 켠다 (경계에서 도로가 끊겨 보이던 것)
