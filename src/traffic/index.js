@@ -245,20 +245,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + V[5]).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V[4] + '\n#ifndef TGLB\ntransformed*=1.-aHid;\n#endif').replace('void main', '#ifndef TGLB\nattribute float aHid;\n#endif\nvoid main');
     streamer?.lampBody?.(s);
   };
-  // 바퀴 굴림: 차종 정점에서 바퀴(바닥 근처 어두운 정점, 축마다 z로 묶음)를 찾아 축 z(최대 5개), 중심 높이, 반지름, 앞바퀴 중심 x를
-  // 재질 uniform으로 두고, 셰이더가 aSig 소수부(바퀴 위상)만큼 바퀴 정점을 돌리고 휠에 바큇살 무늬를 그린다. 새 버퍼,텍스처 없음.
-  const wheelMat = (base, g, name) => {
-    const { A, uB, wb, zM } = sw().wheelAxes(g); // 바퀴 축 찾기: traffic-ext/sign-wheel.js
-    const m = base.clone(), uA = { value: A }, uW = { value: uB }, uZ = { value: zM < 2.3 ? zM - 0.3 : 0 }, f = base.onBeforeCompile;
-    // MeshStandardMaterial.copy resets defines. Preserve the GLB paint mask on detailed vehicle trim.
-    if (base.defines.TGLB) m.defines.TGLB = base.defines.TGLB;
-    m.onBeforeCompile = s => { f(s); s.uniforms.uA = uA; s.uniforms.uW = uW; s.uniforms.uZ = uZ; s.uniforms.uLens = { value: TM.roadLens?.[name] || [0,0,0,0,0,0,0,0] }; if (g.busRows) s.uniforms.uBusRows.value = g.busRows; s.uniforms.uCab = { value: sw().cabin(g, name) || [0,0,0,0,0,0] }; };
-    // glazing shows the cabin, glazing and paint mirror the building fronts (traffic-ext/car-cabin.js, veh shader CAR_CABIN)
-    if (!lowSpec) m.defines.CAR_CABIN = 1;
-    m.uZ = uZ.value;
-    m.wR = uB[1] || 0.33; m.wA = A; m.wB = wb;
-    return finishCar(m, g, name);
-  };
+  // 바퀴 굴림, 등, 실내를 차종마다 넣은 재질: traffic-ext/sign-wheel.js
+  const wheelMat = (base, g, name) => finishCar(sw().wheelMat(base, g, name, TM, lowSpec), g, name);
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const signalPoleMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.4, envMapIntensity: 1.15 });
   const glbLensMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
