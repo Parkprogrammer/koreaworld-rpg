@@ -7,8 +7,8 @@ import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, con
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
-export function createPeople({ THREE, base, image }) {
-  const pack = createStore(base), mats = createMaterials(THREE), textures = new Map(); let moves = null;
+export function createPeople({ THREE, base, image, pack = createStore(base) }) {
+  const mats = createMaterials(THREE), textures = new Map(); let moves = null;
   const load = image || (async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {
@@ -66,7 +66,7 @@ export function createPeople({ THREE, base, image }) {
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
-    const person = { group, bones, skeleton, leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
+    const person = { group, bones, skeleton, skirted: pieces.some(p => p.skirt), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
     const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); };
     return person;
   }
@@ -81,7 +81,7 @@ function unpack(o) { // two bytes to a unit vector
 }
 
 // Coat and skirt fronts hang from the leg that is ahead, backs from the leg behind, each pulling the other side along.
-function skirts(THREE, bones, list, slack = 0) {
+export function skirts(THREE, bones, list, slack = 0) {
   const at = Object.fromEntries(list.map(b => [b.name, b])), rest = {}; for (const s of 'LR') rest[s] = turn(conj(at[`UpperLeg.${s}`].bindQ), at[`LowerLeg.${s}`].bindP.map((x, i) => x - at[`UpperLeg.${s}`].bindP[i]));
   const shin = {}; for (const s of 'LR') shin[s] = turn(conj(at[`LowerLeg.${s}`].bindQ), at[`Foot.${s}`].bindP.map((x, i) => x - at[`LowerLeg.${s}`].bindP[i]));
   const lean = {}, out = {}, m = new THREE.Matrix4(), level = new THREE.Quaternion(...conj(at.Hips.bindQ));

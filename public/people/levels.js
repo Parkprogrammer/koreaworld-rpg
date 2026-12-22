@@ -1,0 +1,116 @@
+// Everybody in the street, from the face in front of you to the crowd at the end of the road: one system for PC and phone.
+// Each person has up to four shapes. Which one is drawn follows from its size on the screen, never from the kind of device.
+import { createArt } from './art.js';
+import { createBatches, LIVE_BONES } from './batch.js';
+import { createWalks } from './crowd.js';
+import { createBody } from './pose.js';
+import { createMoves } from './faces.js';
+
+// near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
+// which on a shape is used (on a 1080 pixel high picture 3, 8 and 40 m away).
+const SHARP = [280, 105, 21];
+export const QUALITY = {
+  high: { near: [4, 14, 46], people: 320, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 300e3], eyes: [11e3, 22e3], lash: [16e3, 24e3], cloth: [250e3, 1100e3], hair: [520e3, 1300e3], far: [400e3, 1400e3] }, upload: 2 },
+  phone: { near: [2, 6, 24], people: 160, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 230e3], eyes: [5e3, 11e3], lash: [7e3, 11e3], cloth: [105e3, 480e3], hair: [240e3, 620e3], far: [200e3, 700e3] }, upload: 1 },
+};
+const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair'];
+
+export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
+  const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art });
+  const B = createBatches({ THREE, renderer, live, people: Q.people, sizes: Q.stores, art }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
+  const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
+  helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
+  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture;
+  { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
+  await art.ready;
+
+  const rows = Array.from({ length: live }, (_, i) => live - 1 - i), seats = Array.from({ length: Q.people }, (_, i) => Q.people - 1 - i), jointData = B.joints.image.data, place = B.place.image.data;
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.25), order = [], origin = group.position, count = { live: 0, far: 0, shown: [0, 0, 0, 0], triangles: 0 };
+  let busy = 0, clock = 0;
+
+  class Person {
+    constructor(id, look, seat) {
+      Object.assign(this, { id, look, seat, position: new THREE.Vector3(), yaw: 0, clip: 'stand', phase: 0, visible: true, onPose: null, hold: -1, level: -1, want: 3, distance: 0, seen: false, info: null, body: null, row: -1, fade: 0, lastClip: '', lastPhase: 0, own: null, asking: -1, failed: 0, near: [null, null, null], mesh: null, wears: [[], []], unused: [0, 0, 0] });
+      this.face = { set: m => this.mood(m), look: (x = 0, y = 0) => { const l = this.info?.slots[0].uLife; if (l) { l[0] = Math.max(-.35, Math.min(.35, x)); l[1] = Math.max(-.2, Math.min(.2, y)); this.tell(0); } }, lively: k => { const l = this.info?.slots[0].uLife; if (l) { l[3] = k; this.tell(0); } } };
+    }
+    get ready() { return !!this.mesh; } get bones() { return this.body?.bones || null; } get leg() { return this.info?.leg || .8; } get bodyY() { return this.info?.bodyY || .95; }
+    mood(m) { const s = this.info?.slots[0]; if (!s) { this.look = { ...this.look, mood: { ...this.look.mood, ...m } }; return; } for (const k in m) { const i = ['smile', 'open', 'round', 'frown', 'sad', 'brows', 'blink', 'talk'].indexOf(k); if (i >= 0) (i < 4 ? s.uMood : s.uMood2)[i & 3] = m[k]; } this.tell(0); }
+    joint(name, m) { return this.row >= 0 && this.body.joint(name, m); }           // relative to levels.group; null while the person is far
+    tell(slot) { if (this.row < 0) return; const u = this.info.slots[slot]; B.set(this.row, slot, u, slot ? B.layouts[u.kind] : B.layouts.face); }
+
+    // settings and clothes for a person who gets a joint row of their own
+    enter(row) {
+      this.row = row; this.body ||= createBody(THREE, bank, this.info, rigs[this.info.rig], this.info.scale); this.lastClip = '';
+      this.info.slots.forEach((u, i) => { if (i) this.dress(u, i, false); this.tell(i); });
+    }
+    dress(u, i, sharp) {
+      if (u.kind === 'skin') { u.at_skin = u.map === 'skin-m' ? 1 : 0; u.at_old = u.uOld === 'skin-m-old' ? 1 : 0; art.skinLayer(u.map); if (u.uOld !== u.map) art.oldLayer(u.uOld); return; }
+      if (u.kind !== 'cloth') return; const piece = u.map.replace(/-c$/, ''), k = sharp ? 1 : 0, list = this.wears[k]; if (!sharp) { u.at_big = -1; u.at_weave = art.weaveLayer(u.uDet).layer; } if (list[i]) return;
+      const again = () => { if (this.row >= 0 && list[i] === e) { if (sharp) u.at_big = e.layer; this.tell(i); } }, e = (sharp ? art.bigShelf : art.smallShelf).take(piece, again); if (!e) return; list[i] = e; e.piece = piece;
+      if (sharp) u.at_big = e.ready ? e.layer : -1; else u.at_small = e.layer;
+    }
+    sharpen(on) { if (!this.info || this.row < 0) return; if (on) this.info.slots.forEach((u, i) => { if (u.kind === 'cloth' && !this.wears[1][i]) { this.dress(u, i, true); this.tell(i); } }); else this.undress(1); }
+    undress(k) { this.wears[k].forEach((e, i) => { if (!e) return; (k ? art.bigShelf : art.smallShelf).give(e.piece); if (k) { this.info.slots[i].at_big = -1; this.tell(i); } }); this.wears[k] = []; }
+    get dressed() { return this.info.slots.every(u => u.kind !== 'skin' || art.skinLayer(u.map).ready) && this.wears[0].every(e => !e || e.ready); }
+    leave() { if (this.row < 0) return; this.undress(1); this.undress(0); rows.push(this.row); this.row = -1; }
+    drop(l) { const r = this.near[l]; if (!r) return; for (const k in r) B.stores[k].drop(r[k]); this.near[l] = null; }
+    gone() { this.leave(); for (let l = 0; l < 3; l++) this.drop(l); if (this.mesh) B.stores.far.drop(this.mesh); this.mesh = null; seats.push(this.seat); this.dead = true; }
+  }
+
+  // a shape that arrived is put into the stores; when they are full, shapes nobody looks at go first
+  function keep(p, l, kinds) {
+    const r = {}; for (const k in kinds) { let a = B.stores[k].put(kinds[k]); while (!a && spare(p)) a = B.stores[k].put(kinds[k]); if (!a) { for (const q in r) B.stores[q].drop(r[q]); return false; } r[k] = a; } p.near[l] = r; return true;
+  }
+  function spare(but) { let best = null, at = -1, worst = Infinity; for (const p of all.values()) for (let l = 0; l < 3; l++) if (p.near[l] && p !== but && p.level !== l && p.unused[l] < worst) { best = p; at = l; worst = p.unused[l]; } if (!best) return false; best.drop(at); return true; }
+  async function fetchShape(p, l) {
+    busy++; p.asking = l;
+    try {
+      const o = await ask({ look: p.look, level: l }); if (p.dead) return;
+      if (l === 3) { const { mesh, ...info } = o; info.slots.forEach((u, i) => { if (i) u.kind = u.uTint ? 'cloth' : u.uTone ? 'skin' : u.uIris ? 'eyes' : u.uInk ? 'lash' : 'hair'; }); let r = B.stores.far.put(mesh); if (!r) throw new Error('people: the far store is full'); p.info = info; p.mesh = r; } else if (!keep(p, l, o.kinds)) p.failed = clock + 2;
+    } catch (e) { p.failed = clock + 5; console.warn('people', p.id, e); } finally { busy--; p.asking = -1; }
+  }
+
+  const levels = {
+    group, stats: () => ({ people: all.size, ...count, rows: walks.used, art: Math.round(art.bytes() / 1048576) }), clock: B.clock, people: all, art, batches: B,
+    add(look, id = Symbol('person')) { if (all.has(id)) return all.get(id); if (!seats.length) return null; const p = new Person(id, look, seats.pop()); all.set(id, p); return p; },
+    remove(id) { const p = all.get(id); if (!p) return; p.gone(); all.delete(id); },
+    get pending() { let n = busy + art.waiting; for (const p of all.values()) n += p.visible && p.seen && (!p.ready || p.level !== p.want) ? 1 : 0; return n; },
+    // Call once a frame, before drawing. height: of the picture in real pixels.
+    update(dt, height = renderer.domElement.height) {
+      clock += dt; B.clock.value += dt; art.work(Q.upload); camera.updateMatrixWorld(); const eye = camera.getWorldPosition(ball.center.clone()), focal = height / 2 * camera.projectionMatrix.elements[5];
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); origin.set(Math.round(eye.x / 16) * 16, Math.round(eye.y / 16) * 16, Math.round(eye.z / 16) * 16); group.updateMatrixWorld();
+      order.length = 0;
+      for (const p of all.values()) { const q = p.position; p.distance = Math.max(.3, Math.hypot(q.x - eye.x, q.y + 1.2 - eye.y, q.z - eye.z)); ball.center.set(q.x, q.y + .9, q.z); p.seen = p.visible && p.distance < far && frustum.intersectsSphere(ball); p.rank = p.distance + (p.seen ? 0 : 1e3); if (p.visible && p.distance < far) order.push(p); else p.want = 3; }
+      order.sort((a, b) => a.rank - b.rank);
+
+      // who may be how detailed: by size on the screen, a little stubborn so nobody flickers between two shapes
+      const left = [...Q.near]; let rowsLeft = live;
+      for (const p of order) { const sharp = focal / p.distance; let l = p.seen ? 0 : 3; while (l < 3 && (sharp * (p.want <= l ? 1.1 : 1) < SHARP[l] || left[l] < 1)) l++; if (p.hold >= 0) l = p.hold; if (l < 3) left[l]--; p.want = l; }
+      for (const p of order) if (p.want === 3 && p.row >= 0 && (p.seen || rows.length < 4)) p.leave();
+      for (const p of order) if (p.want < 3 && p.row < 0 && p.info && rows.length) p.enter(rows.pop());
+
+      // what to build next: people without any shape first, then the closest whose shape is too plain
+      if (busy < 2) { let next = null, l = -1; for (const p of order) { if (p.asking >= 0 || p.failed > clock) continue; if (!p.mesh) { next = p; l = 3; break; } if (!next && p.want < 3 && !p.near[p.want]) { next = p; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } } if (next) void fetchShape(next, l); }
+
+      // moving and placing
+      const lists = NEAR.map(() => []), farList = [], shadow = []; let near1 = 0; count.live = count.far = count.triangles = 0; count.shown.fill(0);
+      for (const p of order) {
+        if (!p.mesh) { p.level = -1; continue; } const q = p.position, o = p.seat * 12, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z; let l = 3;
+        if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
+        p.sharpen(p.want < 2);
+        const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.own = own;
+        if (own) {
+          const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / .25); p.lastPhase = p.phase;
+          p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); p.onPose?.(p.body.bones, p); p.body.settle(); p.body.world(x, y, z, p.yaw); p.body.write(jointData, p.row * LIVE_BONES * 12); count.live++; place[o + 3] = p.row + 1;
+        } else { walks.at(p.info.rig, p.clip, p.phase, place, o); place[o + 3] = 0; }
+        place[o + 4] = x; place[o + 5] = y; place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale;
+        if (p.distance < shadowRange) shadow.push(p.mesh, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++;
+        if (l === 3) { farList.push(p.mesh, p.seat); count.triangles += p.mesh.ni / 3; count.far++; } else { p.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
+      }
+      NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i], h[i + 1]); count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
+      B.lists.far = farList; B.lists.shadow = shadow; B.joints.needsUpdate = B.place.needsUpdate = true;
+    },
+    dispose() { helper.terminate(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
+  };
+  return levels;
+}

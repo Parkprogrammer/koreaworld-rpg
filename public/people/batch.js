@@ -1,0 +1,149 @@
+// Draws any number of people with a handful of draw calls: one shared vertex store per material, one texture with everybody's
+// joints and one with everybody's settings. The shaders are the ones of materials.js: per person uniforms are turned into
+// lookups when the program is built, so a change of the look there reaches every level here.
+import { createMaterials } from './materials.js';
+import { BRIGHT, SLOTS } from './parts-layout.js';
+
+const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
+const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
+export const LIVE_BONES = 66 + 27; // a person's own joints, then the shared ones of the far shape
+
+const FORMAT = {
+  near: { position: [Float32Array, 3], normal: [Int8Array, 4, 1], uv: [Uint16Array, 2, 1], color: [Uint8Array, 4, 1], skinIndex: [Uint8Array, 4], skinWeight: [Uint8Array, 4, 1], tag: [Uint16Array, 2] },
+  far: { position: [Float32Array, 3], normal: [Int8Array, 4, 1], color: [Uint8Array, 4, 1], skinIndex: [Uint8Array, 4] },
+};
+const RENAME = { skinIndex: 'joints', skinWeight: 'weights' };
+
+export function dataTexture(THREE, array, w, h, { type = FLOAT, format = THREE.RGBAFormat, internal } = {}) {
+  const t = new THREE.DataTexture(array, w, h, format, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; if (internal) t.internalFormat = internal; t.needsUpdate = true; return t;
+}
+
+// One vertex and index store with a free list. It is a plain mesh that tells the renderer it is a batched one.
+export class Store {
+  constructor(THREE, format, vertices, indices, draws, material, geometry) {
+    this.free = { v: [[0, vertices]], i: [[0, indices]] }; const g = this.geometry = geometry || new THREE.BufferGeometry();
+    if (!geometry) { for (const [k, [T, n, norm]] of Object.entries(format)) { const a = new THREE.BufferAttribute(new T(vertices * n), n, !!norm); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1)); }
+    const m = this.mesh = new THREE.Mesh(g, material), side = Math.ceil(Math.sqrt(draws));
+    Object.assign(m, { isBatchedMesh: true, frustumCulled: false, receiveShadow: true, raycast() {}, _multiDrawCounts: new Int32Array(draws), _multiDrawStarts: new Int32Array(draws), _multiDrawCount: 0, _colorsTexture: null,
+      _matricesTexture: dataTexture(THREE, new Float32Array(16), 1, 1), _indirectTexture: dataTexture(THREE, new Uint32Array(side * side), side, side, { type: UINT, format: RED_INTEGER }) });
+    this.draws = draws; this.names = Object.keys(format); this.format = format;
+  }
+  static grab(list, n) { for (let k = 0; k < list.length; k++) { const f = list[k]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) list.splice(k, 1); return at; } return -1; }
+  static give(list, at, n) { let k = 0; while (k < list.length && list[k][0] < at) k++; list.splice(k, 0, [at, n]); if (list[k + 1] && at + n === list[k + 1][0]) { list[k][1] += list[k + 1][1]; list.splice(k + 1, 1); } if (k && list[k - 1][0] + list[k - 1][1] === at) { list[k - 1][1] += list[k][1]; list.splice(k, 1); } }
+  // null when the store is full: that person then keeps the lighter shape
+  put(a) {
+    const nv = a.position.length / 3, ni = a.index.length, v = Store.grab(this.free.v, nv); if (v < 0) return null; const i = Store.grab(this.free.i, ni); if (i < 0) { Store.give(this.free.v, v, nv); return null; }
+    for (const k of this.names) { const t = this.geometry.attributes[k], from = a[RENAME[k] || k], w = t.itemSize; t.array.set(from, v * w); t.addUpdateRange(v * w, nv * w); t.needsUpdate = true; }
+    const x = this.geometry.index; for (let k = 0; k < ni; k++) x.array[i + k] = a.index[k] + v; x.addUpdateRange(i, ni); x.needsUpdate = true;
+    return { v, nv, i, ni };
+  }
+  drop(r) { Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
+  // list: [range, number, range, number, ...]; the number reaches the shader as `who`
+  show(list, n = list.length) {
+    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
+    m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
+  }
+  dispose() { this.geometry.dispose(); this.mesh._matricesTexture.dispose(); this.mesh._indirectTexture.dispose(); }
+}
+
+// ---- shaders
+const JOINTS = `uniform highp sampler2D uJoints; mat4 jointAt(sampler2D t, int x, int y) { x *= 3; return transpose(mat4(texelFetch(t, ivec2(x, y), 0), texelFetch(t, ivec2(x + 1, y), 0), texelFetch(t, ivec2(x + 2, y), 0), vec4(0., 0., 0., 1.))); }\n`;
+const MAP_KEYS = ['map', 'normalMap', 'uOld', 'uDet'];
+const swap = (s, a, b) => { if (!s.includes(a)) throw new Error(`people batch: "${a.slice(0, 40)}" is not in the shader`); return s.replace(a, b); };
+const main = (s, code) => { const m = /void\s+main\s*\(\s*(void)?\s*\)\s*\{/.exec(s); return s.slice(0, m.index + m[0].length) + '\n' + code + s.slice(m.index + m[0].length); };
+
+// where each setting sits in its row: { name: { at, size } }
+export function layoutOf(uniforms, extra = []) {
+  const o = {}; let at = 0; const put = (n, size) => { o[n] = { at, size }; at += size; };
+  for (const k of Object.keys(uniforms).sort()) { const x = uniforms[k].value; if (typeof x === 'number') put(k, 1); else if (x?.isVector2) put(k, 2); else if (x?.isVector3) put(k, 3); else if (x?.isVector4 || Array.isArray(x)) put(k, 4); }
+  for (const k of extra) put(k, 1); if (at > 32) throw new Error('people batch: a material has too many settings'); return o;
+}
+const TYPE = { 1: 'float', 2: 'vec2', 3: 'vec3', 4: 'vec4' };
+// Takes `uniform` declarations of per person settings out of a shader and reads them from the settings texture instead.
+function lookup(code, own, face, row, slot) {
+  const used = [];
+  code = code.replace(/uniform\s+((?:highp|mediump|lowp)\s+)?(float|vec[234])\s+([^;{}()]+);/g, (all, p, type, names) => {
+    const mine = [], rest = []; for (const n of names.split(',').map(x => x.trim())) (own[n] || face?.[n] ? mine : rest).push(n);
+    if (!mine.length) return all; used.push(...mine); return `${rest.length ? `uniform ${p || ''}${type} ${rest.join(', ')};` : ''} ${type} ${mine.join(', ')};`;
+  });
+  const texels = new Set(), get = (n, l, pre) => { const c = []; for (let i = 0; i < l.size; i++) { const a = l.at + i; texels.add(pre + (a >> 2)); c.push(`${pre}${a >> 2}.${'xyzw'[a & 3]}`); } return `${n} = ${TYPE[l.size]}(${c.join(', ')});`; };
+  const sets = [...new Set(used)].map(n => (own[n] ? get(n, own[n], 'own') : get(n, face[n], 'face')));
+  const layers = Object.keys(own).filter(n => n.startsWith('at_')).map(n => get(n, own[n], 'own'));
+  const load = keep => { const all = keep ? [...sets, ...layers] : sets; return `{ ${[...texels].map(t => `vec4 ${t} = texelFetch(uSettings, ivec2(${t.startsWith('face') ? 0 : `${slot} * 8`} + ${t.replace(/\D/g, '')}, ${row}), 0);`).join(' ')} ${all.join(' ')} }\n`; };
+  return { code, load, layers };
+}
+
+export function createBatches({ THREE, renderer, live = 32, people = 256, sizes, art }) {
+  const joints = dataTexture(THREE, new Float32Array(LIVE_BONES * 3 * live * 4), LIVE_BONES * 3, live), settings = dataTexture(THREE, new Float32Array(SLOTS * 8 * live * 4), SLOTS * 8, live);
+  const place = dataTexture(THREE, new Float32Array(3 * people * 4), 3, people), mats = createMaterials(THREE), clock = mats.clock, group = new THREE.Group(); group.name = 'people';
+  const blank = dataTexture(THREE, new Uint8Array(4).fill(255), 1, 1, { type: 1009 }), look = { uMoves: { value: null } }, stores = {}, layouts = {};
+  const face0 = { uMood: { value: [0, 0, 0, 0] }, uMood2: { value: [0, 0, 0, 0] }, uLife: { value: [0, 0, 0, 0] }, uFit: { value: 1 } }; layouts.face = layoutOf(face0);
+  const faceWithMoves = { ...face0, uMoves: look.uMoves };
+
+  function near(kind, material, arrays, extra = []) {
+    const own = layouts[kind] = layoutOf(material.userData.u, [...new Set([...extra, ...Object.values(arrays).flatMap(a => a.map(x => x.at))])]), build = material.onBeforeCompile, face = layouts.face;
+    material.customProgramCacheKey = () => 'people-batch-' + material.name;
+    material.onBeforeCompile = (sh, r) => {
+      build(sh, r); Object.assign(sh.uniforms, look, { uSettings: { value: settings }, uJoints: { value: joints } });
+      let v = lookup(sh.vertexShader, own, face, 'who', 'int(tag.x)'), f = lookup(sh.fragmentShader, own, face, 'vWho.x', 'vWho.y'), vs = v.code, fs = f.code;
+      vs = vs.replace('attribute float point;', '#define point tag.y\n');
+      vs = swap(vs, '#include <skinning_pars_vertex>', `#define USE_SKINNING\nattribute vec4 skinIndex, skinWeight; attribute vec2 tag;\n${JOINTS}`);
+      if (material.vertexColors) vs = swap(vs, '#include <color_vertex>', `vColor = color; vColor.rgb *= ${BRIGHT};`);
+      vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);');
+      vs = swap(vs, '#include <skinbase_vertex>', 'mat4 skinMatrix = skinWeight.x * jointAt(uJoints, int(skinIndex.x), who) + skinWeight.y * jointAt(uJoints, int(skinIndex.y), who) + skinWeight.z * jointAt(uJoints, int(skinIndex.z), who) + skinWeight.w * jointAt(uJoints, int(skinIndex.w), who);');
+      vs = swap(vs, '#include <skinnormal_vertex>', 'objectNormal = mat3(skinMatrix) * objectNormal;'); vs = swap(vs, '#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;');
+      // expression() and friends use the attribute before three declares it
+      vs = 'attribute vec2 tag; int who; flat varying ivec2 vWho; uniform highp sampler2D uSettings;\n' + vs.replace('attribute vec2 tag;', '');
+      vs = main(vs, `who = int(getIndirectIndex(gl_DrawID)); vWho = ivec2(who, int(tag.x)); ${v.load(false)}`);
+      if (/^(hair|soft)$/.test(kind)) { vs = 'flat varying float vLite;\n' + main(vs, `vLite = tag.y > .5 ? 1. : ${LITE};\n`); fs = 'flat varying float vLite;\n' + fs.replace(/texture2D\(\s*map\s*,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv) * vec4(vec3(vLite), 1.)'); }
+      let head = `precision highp sampler2DArray; flat varying ivec2 vWho; uniform highp sampler2D uSettings;\n${Object.keys(own).filter(k => k.startsWith('at_')).map(k => `float ${k};`).join(' ')}\n`;
+      for (const [key, list] of Object.entries(arrays)) {
+        for (const a of list) { head += `uniform sampler2DArray ${a.name};\n`; sh.uniforms[a.name] = a.texture; }
+        const read = a => `texture(${a.name}, vec3(p, ${a.at}))`; head += `vec4 of_${key}(vec2 p) { return ${list.length > 1 ? `${list[0].at} >= 0. ? ${read(list[0])} : ${read(list[1])}` : read(list[0])}; }\n`;
+        if (key === 'map') fs = fs.replace('#include <map_fragment>', 'diffuseColor *= of_map(vMapUv);');
+        if (key === 'normalMap') fs = swap(fs, '#include <normal_fragment_maps>', '{ vec3 mapN = of_normalMap(vNormalMapUv).xyz * 2. - 1.; mapN.xy *= normalScale; normal = normalize(tbn * mapN); }');
+        fs = fs.replace(new RegExp(`texture2D\\(\\s*${key}\\s*,`, 'g'), `of_${key}(`);
+      }
+      if (own.roughness) fs = fs.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;');
+      sh.vertexShader = vs; sh.fragmentShader = head + main(fs, f.load(true));
+    };
+    return material;
+  }
+
+  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), pores = art.plain('weave-pores', { repeat: true });
+  const u3 = [1, 1, 1], M = {
+    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
+    eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
+    lash: near('lash', mats.lash({ map: line, colour: u3, face: faceWithMoves }), {}),
+    cloth: near('cloth', mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 }), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness']),
+    hair: near('hair', mats.hair({ map: strand, colour: u3 }), {}), soft: near('soft', mats.hair({ map: strand, colour: u3, soft: true }), {}),
+  };
+  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : {}) });
+  for (const k of ['skin', 'eyes', 'cloth', 'lash', 'hair']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
+  stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, stores.hair.geometry);
+
+  // ---- far shape: colours in the points, joints from a baked walk or, close up, from the live row (for its shadow)
+  const bake = { value: null }, farUniforms = { uPlace: { value: place }, uJoints: { value: joints }, uBake: bake };
+  const FAR_HEAD = `${JOINTS} attribute vec4 skinIndex; uniform highp sampler2D uPlace, uBake;
+    mat4 farJoint(float b, vec4 at) { if (at.w > .5) return jointAt(uJoints, int(b) + 66, int(at.w) - 1); float f = fract(at.x); return jointAt(uBake, int(b), int(at.x)) * (1. - f) + jointAt(uBake, int(b), int(at.y)) * f; }\n`;
+  const FAR_BASE = `int who = int(getIndirectIndex(gl_DrawID)); vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
+    float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix;`;
+  const farVertex = (s, normals) => { s = s.includes('#include <skinning_pars_vertex>') ? s : s.replace('#include <common>', '#include <common>\n#include <skinning_pars_vertex>'); s = s.replace('#include <skinning_pars_vertex>', FAR_HEAD).replace('#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);').replace('#include <skinbase_vertex>', '').replace('#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;'); if (normals) s = s.replace('#include <skinnormal_vertex>', 'objectNormal = normalize(mat3(skinMatrix) * objectNormal);'); return main(s, FAR_BASE); };
+  const farMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .6 }); farMat.name = 'far'; farMat.customProgramCacheKey = () => 'people-batch-far';
+  farMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader, true);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a * vColor.a;');
+  };
+  const dark = new THREE.MeshBasicMaterial(); dark.name = 'far-shadow'; dark.customProgramCacheKey = () => 'people-batch-shadow'; dark.onBeforeCompile = sh => { Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader.replace(/#if defined \( USE_ENVMAP \) \|\| defined \( USE_SKINNING \)[\s\S]*?#endif/, ''), false); };
+  stores.far = new Store(THREE, FORMAT.far, sizes.far[0], sizes.far[1], people, farMat); const far = stores.far.mesh; far.customDepthMaterial = dark; far.castShadow = true;
+  for (const k in stores) { stores[k].mesh.name = 'people-' + k; group.add(stores[k].mesh); } for (const [k, o] of [['lash', 1], ['soft', 3]]) stores[k].mesh.renderOrder = o;
+  // the same store draws everybody's shadow and, in the picture, only those far away
+  const lists = { far: [], shadow: [] }; far.onBeforeRender = () => stores.far.show(lists.far); far.onBeforeShadow = () => stores.far.show(lists.shadow);
+
+  // writes the settings of one material of one person
+  function set(row, slot, values, layout) {
+    const d = settings.image.data, o = (row * SLOTS + slot) * 32; for (const k in layout) { const x = values[k], { at, size } = layout[k]; if (x === undefined) continue; if (size === 1) d[o + at] = x; else for (let i = 0; i < size; i++) d[o + at + i] = x[i]; } settings.needsUpdate = true;
+  }
+  return { group, stores, lists, joints, settings, place, look, bake, clock, layouts, set, materials: M,
+    dispose() { for (const k in stores) stores[k].dispose(); for (const m of [...Object.values(M), farMat, dark, joints, settings, place, blank]) m.dispose(); group.removeFromParent(); } };
+}

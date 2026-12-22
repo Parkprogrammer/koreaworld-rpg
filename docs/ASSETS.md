@@ -781,3 +781,9 @@ The Hangaram museums are original Blender models. The [Seoul Arts Center site pl
 The separate Opera House uses the [Seoul Arts Center building guide](https://www.sac.or.kr/site/main/welcome/welcome), the [mapped footprint](https://www.openstreetmap.org/relation/8439129) and [plaza photograph](https://commons.wikimedia.org/wiki/File:Seoul_Arts_Center_08.JPG). The Mecenatpolis plaza uses the [JERDE project page](https://www.jerde.com/projects/7849/mecenatpolis) and [GS E&C project page](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Office facades, rooftop lighting, plaza heights and decorative details remain estimates where the sources do not specify them.
 
 오페라하우스는 예술의전당 안내 자료와 오픈스트리트맵 건물 외곽, 공개 광장 사진을 바탕으로 음악당과 따로 만들었습니다. 메세나폴리스 광장은 JERDE와 GS건설 공개 자료를 참고했습니다. 자료에 없는 외벽 세부, 옥상 조명과 광장 높이는 추정입니다.
+
+### Mesh simplifier / 메시 단순화 도구
+
+`public/lib/meshopt_simplifier.js` is the simplifier of [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.2 by Arseny Kapoulkine (MIT), copied unchanged. It makes the lighter shapes of the realistic people in the browser.
+
+`public/lib/meshopt_simplifier.js`는 Arseny Kapoulkine의 meshoptimizer 1.2(MIT)에 든 단순화 도구를 그대로 옮긴 파일입니다. 실사 사람의 가벼운 모양을 브라우저에서 만듭니다.

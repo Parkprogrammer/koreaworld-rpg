@@ -40,3 +40,28 @@ const p = await people.make({ sex, ...faceFor(id, { sex, age, weight }), hair: {
 // pose p.bones with public/avatar/motion-clips.js, then:
 p.settle(); p.face.set({ smile: .6 }); p.face.look(x, y);
 ```
+
+## Many people at once
+
+`public/people/levels.js` draws the same looks as a crowd. Everybody shares seven draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
+
+```js
+const crowd = await createLevels({ THREE, renderer, camera, base, motion, bank, people, quality: 'high' }); // or 'phone'
+scene.add(crowd.group);
+const p = crowd.add(look, id);            // the look of people.make()
+p.position.set(x, y, z); p.yaw = a; p.clip = 'walk'; p.phase = t;   // every frame; y is the ground under the shoes
+p.onPose = bones => {};                   // change joints after the clip, for a gesture
+p.joint('Hand.R', matrix);                // where a joint is, relative to crowd.group, for something held; false while far
+crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
+```
+
+| Level | Used up to (1080 pixels high, 65 degrees) | Triangles | Made from |
+|---|---|---|---|
+| 0 | 3 m | 68,000 to 91,000, hair drawn twice on top | the full person |
+| 1 | 8 m | about 22,000 | simplified skin and cloth, fewer and wider hair strips |
+| 2 | 40 m | about 6,000 | the same, with a closed sheet of hair under fewer strips |
+| 3 | beyond | about 1,600 | one mesh with colours in its points, playing baked clips |
+
+- `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
+- `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
+- The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
