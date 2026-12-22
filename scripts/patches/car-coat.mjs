@@ -77,7 +77,7 @@ if(ctNear>0.){
   float dirt=.1+.4*ctSeed*ctSeed;
   ctFilm=dirt*(.6*low*low*side+.06+.3*ctArch*ctArch)*(.4+1.2*n)*(ctKind>3.5?.6:ctKind>1.5?.3:1.);
   ctFilm=clamp(ctFilm*ctNear*(1.-.55*uWet),0.,.72);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.185,.162)*(1.-.45*uWet),ctFilm);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.19,.176)*(1.-.45*uWet),ctFilm*(ctKind<.5?.55:1.)); // dust on black plastic reads brown soon
   roughnessFactor=mix(roughnessFactor,.88,ctFilm);metalnessFactor*=1.-ctFilm;
   if(uWet>.05&&ctKind>.5&&ctKind<3.5){
     vec2 d=at*(abs(dot(normal,ctUp))>.7?vec2(58.):vec2(58.,40.));float cell=length(fwidth(d));
@@ -153,7 +153,8 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
 #endif
   CT_STREET
   CT_SHADE
-  world*=mix(CT_GAIN,1.,F); // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
+  // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
+  world*=mix(CT_GAIN*mix(1.,.55,smoothstep(.02,-.06,dot(R,up))),1.,F); // the road below needs less of it than the sky
   float sun=0.;
 #if NUM_DIR_LIGHTS>0
   vec3 L=directLight.direction,H=normalize(L+V);
@@ -188,11 +189,11 @@ const street = `
     float sx=max(abs(So.x),.03),cut=(So.x>0.?vStreet.x:vStreet.y)-2.*So.y/sx;
     float sunlit=smoothstep(cut-.1,cut+.1,Ro.y/max(abs(Ro.x),.03));
     world=mix(world,st.rgb*(.9*fill+sunC*RECIPROCAL_PI*max(-sign(Ro.x)*So.x,0.)*sunlit),st.a);
-    // Asphalt (reflectance .13), then light kerb and pavement (.55) from about 4 m out, between them and the car: the pale line of the horizon on doors and shoulders.
+    // Asphalt (reflectance .13), then light kerb and pavement (.38) from about 6 m out, between them and the car: the pale line of the horizon on doors and shoulders.
     // It stays dark where the car itself keeps the sun off: a strip as wide as the shadow falls on that side, dark at the tyres
     float out1=max(ctP.y,.05)*abs(Ro.x)/max(-Ro.y,.01),wide=1.4*max(-sign(Ro.x)*So.x,0.)/max(So.y,.1);
     float open=smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))*smoothstep(wide-.12,wide+.12+.6*r,out1);
-    world=mix(world,mix(.13,.55,smoothstep(3.2,4.2+4.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
+    world=mix(world,mix(.11,.38,smoothstep(5.,6.5+6.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
     if(n>.05){
       // after dark the same fronts show lit shops up to 4 m and scattered lit windows above them (estimated, not the real shops)
       float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;

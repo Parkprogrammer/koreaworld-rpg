@@ -41,7 +41,7 @@ float low=1.-smoothstep(.2,.86,ctP.y),n=.4*ctN(at*vec2(4.,2.)+ctSeed*40.)+.35*ct
 float dirt=.1+.4*ctSeed*ctSeed;
 ctFilm=dirt*(.6*low*low*side+.06+.3*ctArch*ctArch)*(.4+1.2*n)*(ctKind>3.5?.6:ctKind>1.5?.3:1.);
 ctFilm=clamp(ctFilm*ctNear*(1.-.55*uWet),0.,.72);
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.185,.162)*(1.-.45*uWet),ctFilm);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.19,.176)*(1.-.45*uWet),ctFilm*(ctKind<.5?.55:1.));
 roughnessFactor=mix(roughnessFactor,.88,ctFilm);metalnessFactor*=1.-ctFilm;
 if(uWet>.05&&ctKind>.5&&ctKind<3.5){
 vec2 d=at*(abs(dot(normal,ctUp))>.7?vec2(58.):vec2(58.,40.));float cell=length(fwidth(d));
@@ -95,7 +95,7 @@ vec3 R=reflect(-V,ctNm),up=viewMatrix[1].xyz,world=vec3(0.);
 world=getIBLRadiance(V,ctNm,r);
 #endif
 world*=1.-.55*smoothstep(.0,-.35,dot(R,up))*(1.-smoothstep(.3,1.1,ctP.y));
-world*=mix(1.9,1.,F);
+world*=mix(1.9*mix(1.,.55,smoothstep(.02,-.06,dot(R,up))),1.,F);
 float sun=0.;
 #if NUM_DIR_LIGHTS>0
 vec3 L=directLight.direction,H=normalize(L+V);
