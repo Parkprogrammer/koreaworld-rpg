@@ -15,6 +15,7 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'dcube-residences':[-.815,.4,.54],
  'raemian-caelitus-101':[.59,.21,1],
  'raemian-caelitus-102':[1,.33,.73],
  'raemian-caelitus-103':[.67,.56,1],
@@ -92,6 +93,7 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'dcube-residences':{chunk:'-16_12',x:-7915,z:6474,parts:[[41,-7941.8,6452.6,6.5,6.5,-1.939]]},
  'raemian-caelitus-101':{chunk:'0_11',x:149.75,z:5524.225,parts:[[12,157.8,5504.8,6.5,6.5,-1.326]]},
  'raemian-caelitus-102':{chunk:'0_10',x:205.4,z:5462,parts:[[102,189.3,5454.3,6.5,6.476,-1.315]]},
  'raemian-caelitus-103':{chunk:'0_10',x:154.725,z:5446.35,parts:[[93,161.7,5426.1,6.5,6.5,-1.251]]},
