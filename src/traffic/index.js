@@ -679,8 +679,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // [BLDG-A] V64 CF: car-free downtown streets (traffic-ext/car-free.js): their regional edges are flagged e.cf (no car spawns on one or
   //   turns into one; buses keep their routes), no parked cars on them. The graph itself is built as before (same edges and ids)
   let plK = 1, plT = 0, hwKv = 0; /* 지방 자리 몫(regional.js placeK), 고속도로 몫(hwK) */
-  // trK: share of the extra slots (TR_X) in service, from the whole frame time (traffic-ext/regional.js extraShare); 0 until it loads
-  let trK = 0, trF = null;
+  // trK: share of the extra slots (TR_X) in service, from this module's own update time (trMs, EMA; traffic-ext/regional.js extraShare)
+  let trK = 0, trF = null, trMs = 0, xSp = false;
   let devK = 1, devF = null; /* 기기 성능 몫(regional.js devTraffic, 단순화) */
   let rush, RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, EMs = null, emsP = null, wetK = 1, brK = 1, hdK = 1, hbK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, jamR = false, _jamSp = 0, _jamF = 0, airL = 0;
   let beams, beamsP;
@@ -990,6 +990,16 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         const e = edges[id];
         if (!fn(e)) return;
         let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus);
+        // extra Seoul slots start where the traffic is: by carriageway area (width x length up to 200 m), so a 10 lane avenue outweighs
+        //   an alley about 17 to 1 (one sample per edge let the many side streets take most of them, off the big roads the player sees)
+        //   and eight times more often ahead of the camera on a link that drives towards it, so they come into view: the base fleet is
+        //   spread round the player and at a junction most of it queued behind the view (Gangnam Station north view, 2026-12-22: about
+        //   140 of 155 cars within 400 m were behind the camera)
+        //   (extra cars use the whole ring, not NEAR_R: the links ahead that feed the view start 220 m out, past most of NEAR_R's cone)
+        if (xSp && local) {
+          const a = nodes[e.u], b = nodes[e.v], ahead = (e.mx - px) * fx + (e.mz - pz) * fz > 0;
+          k = Mmax(1, Mround(e.w * Mmin(e.L, 200) / 400)) * (ahead && a && b && (b[0] - px) ** 2 + (b[1] - pz) ** 2 < (a[0] - px) ** 2 + (a[1] - pz) ** 2 ? 8 : 1);
+        }
         // At arrival, short outer links can outvote both sides of a long avenue.
         // Keep one inner street sample weighted by road length and distance at
         // the accepted spawn point. The outer ring still feeds arriving traffic.
@@ -1209,7 +1219,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null, rankDeparture = false) {
     if (ag.skid || ag.condition != null) impacts?.forget(ag);
     if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; ag.servedStop = false; }
-    dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; ag.rb = ag.fr = ag.pull = 0; perfN.spawns++;
+    dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; ag.rb = ag.fr = ag.pull = 0; perfN.spawns++; if ((xSp = ag.xtra > 0)) nearSp = 0;
     _jamF = ag.jrF; ag.jrF = 0;
     // [BLDG-A] V53 evening parcel rounds near Busan and Daegu homes: most box vans and 1 t trucks start on a residential street (zone 'home')
     const hs = vanEve > 0 && !ag.fz && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.9 * vanEve;
@@ -3059,6 +3069,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const separateEntries = e => e.ys && e.ow || e.kr && !e.ow && e.w >= 10;
   const entryKey = (e, lane) => e.id * 8 + (separateEntries(e) ? lane : 0);
   const sirs = [], entries = new Map(), entryPool = [], circulating = new Set();
+  function updTimed(dt, playerPos, playerCarPos, npc) {
+    const t0 = performance.now(), r = update(dt, playerPos, playerCarPos, npc);
+    trMs += (performance.now() - t0 - trMs) * .05;
+    return r;
+  }
   function update(dt, playerPos, playerCarPos, npc) {
     triedCurbs.clear(); // Retry missing chunks or cold collision grids on the next update.
     curbBudget = 40;
@@ -3216,7 +3231,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 비 오는 날 다니는 택시가 조금 준다 (regional.js taxiWx s, 서울 택시 리포트)
     // 22차 비평: 기기에 맞춘 차 줄임('Fewer cars on the road (50% fewer)')은 소식이 아니라 알림 대신 설정의 그래픽 화질 줄에 조용히 적는다
     devK = RX?.devTraffic ? (devF ||= RX.devTraffic(m => { const e = document.getElementById('pref-traffic'); if (e) { e.textContent = m; e.hidden = false; } }))(performance.now(), lowSpec) : 1;
-    trK = RX?.extraShare ? (trF ||= RX.extraShare())(dt, devF?.ema, devK, lowSpec) : 0;
+    trK = RX?.extraShare ? (trF ||= RX.extraShare())(dt, trMs, devK, lowSpec) : 0;
     const dnT = north ? dn * .3 : (krN && RX?.nightTaxi ? Mmax(dn, RX.nightTaxi(px, pz, rushH, manifest.origin)) : dn) * (RX?.taxiWx ? RX.taxiWx(wd).s : 1) * (krN && RX?.taxiSido ? RX.taxiSido(px, pz, manifest.origin) : 1);
     // [BLDG-A] V52 regional night mix (traffic-ext/regional.js nightShare): taxis and trucks run in larger shares, private cars in a smaller one.
     //   dnW = share / dn divides the agent's hash in the off test below (hash / w > dn is hash > share; a taxi on a Friday or
@@ -3552,7 +3567,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   }
   return {
     siren, prepareAutopilot: apLoad,
-    root, graph, agents, parked, wanted, wantedSpec: WS, update, readyImpacts, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
+    root, graph, agents, parked, wanted, wantedSpec: WS, update: updTimed, readyImpacts, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
     onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,
@@ -3582,7 +3597,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         hanBridgeEdges: edges.filter(e => e.bridge).length, hanMaskedEdges: graph.maskedHanEdges,
         devK, lights: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, activeLights: activeHeadCount >> 1, busStops: busStops.length, realBusStops, regionalBus: krB && { routes: krR.length, numbered: krR.filter(r => r.est === 1).length, stops: krB.stops, estStops: krB.est | 0, edges: krB.edges, ms: +krB.ms.toFixed(1), night: krNR ? [...krNR] : [] }, cyclists: cyc?.stats || null, cyclistsSeoul: cycS?.stats || null, rush: krN && !inNorth(krX, krZ) && RX?.rushDensity ? { hour: rushH, density: RX.rushDensity(rushH) } : null, taxiRanks: taxiRk && { ranks: taxiRk.ranks.length, ...taxiRk.stats }, regionalCoach: krCo && { terminals: krCo.terminals, routes: krCo.routes, viaX: krCo.viaX, names: krCo.names }, restStops: RST && { ...RST.stats, lots: RST.lots.size, bound: [...RST.lots.values()].reduce((t, L) => t + L.A.filter(a => a.im).length, 0), shown: [...RST.lots.values()].reduce((t, L) => t + L.A.filter(a => a.im && a.show).length, 0) }, lotGates: LG && { ...LG.stats, bound: [...LG.lots.values()].reduce((t, L) => t + L.A.filter(a => a.im).length, 0), shown: [...LG.lots.values()].reduce((t, L) => t + L.A.filter(a => a.im && a.show).length, 0) }, intercity: IC && { ...IC.stats, here: IC.dirs.filter(d => d.entry).map(d => d.f + '-' + d.t), coaches: agents.filter(a => a.ic && a.active).length },
         aptParking: { candidates: pkAN, placed: pkAP },
-        activeBuses, activeCars, riding: !!ridingAgent, emergency: (krN ? EM : EMs)?.stats || null, roadworks: RW?.stats || null, schoolRuns: SR?.stats || null, onRamps: krJR.length, schoolZones: { cells: szG.size, edges: szN }, nightServices: NS?.stats || null, terminals: TB?.stats || null, coachPlan: krCo && { terminals: krCo.terminals, routes: krCo.routes, viaX: krCo.viaX, names: krCo.names, miss: (krCo.miss || []).slice(0, 8) }, perf: { ...perfN }, extra: trK,
+        activeBuses, activeCars, riding: !!ridingAgent, emergency: (krN ? EM : EMs)?.stats || null, roadworks: RW?.stats || null, schoolRuns: SR?.stats || null, onRamps: krJR.length, schoolZones: { cells: szG.size, edges: szN }, nightServices: NS?.stats || null, terminals: TB?.stats || null, coachPlan: krCo && { terminals: krCo.terminals, routes: krCo.routes, viaX: krCo.viaX, names: krCo.names, miss: (krCo.miss || []).slice(0, 8) }, perf: { ...perfN }, extra: trK, trafficMs: +trMs.toFixed(2),
       };
     },
     dispose() {
