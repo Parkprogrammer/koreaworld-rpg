@@ -52,8 +52,8 @@ assert.ok(jetMix(1).roar > jetMix(1).idle && jetMix(0).idle > jetMix(0).roar);
 }
 
 // 3) 지나가는 차: 버스는 디젤과 공기 브레이크, 배달 오토바이는 이륜차, 전기차는 바퀴 소리만
-assert.equal(passBy({ kind: 'coach' }).name, 'traffic_diesel'); assert.ok(passBy({ kind: 'coach' }).air); assert.equal(passBy({ kind: 'delivery' }).name, 'traffic_moto');
-assert.equal(passBy({ kind: 'ev' }).name, 'traffic_ev'); assert.equal(passBy({ kind: 'sedan' }).name, 'traffic_near'); assert.equal(passBy({ kind: 'truck' }).air, false);
+assert.equal(passBy({ kind: 'coach' }).kind, 'diesel'); assert.ok(passBy({ kind: 'coach' }).air); assert.equal(passBy({ kind: 'delivery' }).kind, 'moto');
+assert.equal(passBy({ kind: 'ev' }).kind, 'ev'); assert.equal(passBy({ kind: 'sedan' }).kind, 'car'); assert.equal(passBy({ kind: 'truck' }).air, false);
 
 // 4) 효과: 아무 일도 없으면 그리지 않고, 일이 끝나면 다시 숨는다
 assert.equal(groundState(3, {}), 'water'); assert.equal(groundState(2, { snowCover: 1 }), 'snow'); assert.equal(groundState(0, { wet: 1 }), 'wet'); assert.equal(groundState(2, {}), 'dust'); assert.equal(groundState(0, {}), 'hard');
