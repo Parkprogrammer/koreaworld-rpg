@@ -64,9 +64,13 @@ The paired panels are original, static illustrations at the six stations, the In
 
 [Dimensions and photos of four Pyongyang landmarks](NORTH_PHOTOS.md#pyongyang) document the clocks, roofs, bronze groups and stairs. The dials on the east front of the Study House and on the station tower show game time. Walk up the side stairs at the Arch of Triumph or follow the roads under its main arch. At the Juche Tower, the plaza extends to the rear stone arch.
 
-대동강 선착장과 유람선은 중앙광장 남쪽의 강변과 승선 계단으로 이어진다. 선체의 위치와 방향은 [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 지도 윤곽을 따랐다. [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)은 흰 난간과 접안 방식의 참고 자료다. 선실 외관, 계단과 부잔교는 추정했다. 두 배는 정박해 있다.
+중앙광장 남쪽 강변의 두 배는 정박해 있다. [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 위치와 방향은 지도 윤곽을 따랐다. 작은 배의 흰 난간과 접안 방식은 [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)을 참고했다.
 
-Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
+게임에서 `대동강 유람선`을 찾으면 무지개호로 갈 수 있다. [2018년 현장 기사](https://www.tongilnews.com/news/articleView.html?idxno=125998)와 2019년 [강둑에서 본 정면](https://commons.wikimedia.org/?curid=141042658), [옆에서 본 야경](https://commons.wikimedia.org/?curid=141042654)을 참고해 두 층의 아치 창, 푸른 띠, 무지개 간판과 둥근 전망실을 만들었다. 사진을 게임에 넣지 않고 창틀과 간판 글자도 직접 모델링했다. 두 승선로 사이의 갑판을 걸을 수 있다. 선실 문은 닫혀 있다. 강을 향한 면, 층고, 창의 수와 간격, 조명 색, 계단과 부잔교의 형태는 추정했다.
+
+Both vessels are moored on the bank south of the square. Their bearings and positions follow the mapped outlines linked above. A 2012 photograph of another boat on the Taedong informed the smaller vessel’s white rails and mooring arrangement.
+
+Find `Taedong River cruise ship` to visit the Mujigae. A 2018 report and the two 2019 night views above informed the two rows of arches, blue bands, rainbow sign and round lounge. The frames and the Korean lettering are modeled by hand. No photos are embedded. Walk the deck between the two gangways. The cabin doors stay closed. The river-facing side, floor heights, window count and spacing, lighting colors, stairways and pontoon are estimates.
 
 지도에서 한 건물의 업종과 길을 향한 면을 확인할 수 있을 때 진열창과 입체 간판을 붙인다. 광장백화점처럼 따로 만든 건물은 자체 진열창을 쓴다. 별도로 제작한 덕천국수집은 둥근 유리창과 사진에 보이는 글씨를 한 건물에 넣었다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 다른 상점은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
 
