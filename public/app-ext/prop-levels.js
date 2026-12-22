@@ -279,10 +279,10 @@ function open(group) {
   page.mesh.castShadow = first.castShadow; page.mesh.receiveShadow = first.receiveShadow; page.mesh.renderOrder = first.renderOrder;
   if (first.customDepthMaterial) page.mesh.customDepthMaterial = first.customDepthMaterial;
   page.sync();
-  // Without the extension Three.js draws a page one instance at a time.
+  // Without the extension Three.js draws a page one instance at a time. The WebGPU renderer walks the list itself (drawsLists).
   const { onBeforeRender, onBeforeShadow } = page.mesh;
   const can = renderer => {
-    if (renderer?.extensions?.has('WEBGL_multi_draw') !== false) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
+    if (renderer?.extensions?.has('WEBGL_multi_draw') !== false || renderer.drawsLists) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
     page.mesh._multiDrawCount = 0; page.mesh.visible = false;
     for (const e of sources) e.other ||= splitLevels({ THREE, scene, mesh: e.mesh, hi: e.load, far: e.far, get: e.get }); // the scene is being walked: the page stays in it, unseen
   };
