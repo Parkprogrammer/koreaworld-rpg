@@ -73,8 +73,8 @@ export class SunCascades extends ShadowNode {
       depth.name = 'sun shadow depth';
       depth.compareFunction = LessEqualCompare;
       depth.minFilter = depth.magFilter = LinearFilter;
-      this.shadowMap = new RenderTarget(n, n);
-      this.shadowMap.texture.name = 'sun shadow';
+      // Depth only. A colour picture of the same size took 16 to 64 MB and nothing ever read it.
+      this.shadowMap = new RenderTarget(n, n, { count: 0 });
       this.shadowMap.depthTexture = depth;
       this._currentShadowType = renderer.shadowMap.type; // or ShadowNode throws the map away when it starts
     }

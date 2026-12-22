@@ -8,6 +8,7 @@ import { mayStart, watch } from './guard.js';
 import { paintCells } from './cells.js';
 import { paceBuilds } from './build-pace.js';
 import { keepEnvironment } from './environment.js';
+import { sharePictures } from './pictures.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
@@ -63,7 +64,7 @@ export class GameRenderer extends WebGPURenderer {
     });
   }
   empty = new WeakSet();
-  async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes); } return this; }
+  async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes); if (this.backend.isWebGPUBackend) this.shares = sharePictures(this.backend); } return this; }
   setSun(light) { this.sun = light; this.picture?.setSun(light); }
   // The tier owns the resolution. Requests from the game are answered with the current value.
   setPixelRatio(ratio) { super.setPixelRatio(this.main ? this.picture?.pixelRatio ?? ratio : ratio); }
