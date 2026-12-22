@@ -267,9 +267,21 @@ function publish(hurry) {
   return state;
 }
 
-// Land a passed result. Returns false when main moved in a way that needs more checks.
+// The checks take minutes. Who was closed, lost the label or states a larger cost meanwhile does not land.
+// A PR with a newer commit lands as checked, because it asked to, and keeps its label for the rest.
+export function withdrawn(aboard, fresh, files) {
+  return aboard.filter((p, i) => {
+    const { state, labels, body } = fresh[i], has = name => labels.some(l => l.name === name);
+    return state !== 'open' || !has(label) || !has(urgent) && !!tooCostly(body, files[i]);
+  }).map(p => p.number);
+}
+
+// Land a passed result. Returns false when main moved in a way that needs more checks, or when somebody aboard was withdrawn.
 function land(base, tip, aboard) {
   for (let i = 0; i < 4; i++) {
+    const fresh = aboard.map(p => api('pulls/' + p.number));
+    const gone = withdrawn(aboard, fresh, aboard.map(p => git('diff', '--name-only', base + '...' + p.head.sha).split('\n')));
+    if (gone.length) { say('Withdrawn during the checks: ' + gone.map(n => '#' + n).join(', ') + '. The others ride again.'); return false; }
     const now = mainNow();
     let out = tip;
     if (now !== base) {
@@ -281,7 +293,7 @@ function land(base, tip, aboard) {
     // Never forced: git refuses if main moved in between.
     try { git('push', '--quiet', 'origin', out + ':refs/heads/main'); } catch (e) { say('Push refused: ' + String(e.stderr).slice(-300)); continue; }
     say('Landed ' + aboard.map(p => '#' + p.number).join(', ') + ' at ' + out.slice(0, 10));
-    aboard.forEach(p => unlabel(p.number));
+    aboard.forEach((p, k) => { if (fresh[k].head.sha === p.head.sha) unlabel(p.number); });
     publish(aboard.some(p => p.labels?.some(l => l.name === urgent)));
     return true;
   }
@@ -351,7 +363,7 @@ async function run() {
       else if (ok) {
         if (results[i].landed) continue;
         passed.push({ prs: aboard, base, tip });
-        say('Passed, but main moved under it. Only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
+        say('Passed, but not landed. If main moved, only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
       } else {
         say('Failed ' + numbers.map(n => '#' + n).join(', ') + ': ' + url);
         // Nobody aboard broke these. The PRs keep their places until a repair of main joins them.
