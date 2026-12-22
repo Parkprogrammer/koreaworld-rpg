@@ -3,6 +3,8 @@ import * as baked from '../public/metro/capital-stops.js';
 import { capitalNetwork } from '../public/metro/capital-network.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { decodeChunk } from '../src/chunk-format.js';
+import { segDist } from '../src/props/streetlight-placement.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import { METRO_DATA } from '../public/journey/metro-data.js';
 import { applySeoulRoutes } from '../scripts/lib/seoul-metro-routes.mjs';
@@ -140,6 +142,7 @@ for (const {line,stops} of services) {
     assert.equal(at(10001).doors,0);
     const mid=at(10000+track.duration*500);
     assert.ok(mid.speed<=LIMIT && mid.speed>0);
+    assert.deepEqual(at(10000+track.duration*1000-500).ahead,track.at(track.length));
     assert.equal(mid.doors,0);
     const end=at(10001+track.duration*1000);
     assert.equal(end.speed,0);
@@ -268,9 +271,77 @@ console.log('[PASS] shared time with skewed client clocks');
 // Check both orders of every mainline train at every stop. The train the
 // player sees on the platform must be the one that arrives after boarding.
 {
+  const {railReserve}=await import('../public/metro/rail-reserve.js');
+  const reserve=railReserve();
+  const span=(y,kind)=>({points:[-70,70].map(x=>({x,z:-2.2,farX:x,farZ:2.2,y,kind}))});
+  const {pierSite}=await import('../public/metro/metro-clearance.js');
+  const clearance=railReserve();
+  const streamer={rail:clearance,roadSegsAround:()=>[{ax:9,az:-50,bx:9,bz:50,w:8}]};
+  assert.ok(!pierSite(streamer,4,0,12,1.2),'the edge of a footing is over a lane');
+  assert.ok(pierSite(streamer,2,0,12,1.2));
+  clearance.metro.replace('hall',[[-40,0,4,40,0,9,3,4]]);
+  assert.ok(!pierSite(streamer,2,0,24,1.2),'the support runs through the hall below');
+  assert.ok(clearance.tree(-32,0,0,5) && !clearance.tree(32,0,0,5));
+  clearance.metro.replace('hall',[[0,60,4,12,60,4,2,4]]);
+  assert.ok(!clearance.tree(-32,0,0,5) && clearance.tree(0,60,0,5));
+  clearance.metro.replace('hall');
+  assert.ok(!clearance.tree(0,60,0,5));
+  const island={points:span(15,2).points.map(p=>({...p,z:-11,farZ:11}))};
+  assert.ok(clearance.addMetro(island,'pair') && !clearance.addMetro(island,'pair'));
+  for(const z of [-11,11]){
+    assert.ok(clearance.tree(-33,z,0,11) && !clearance.tree(-33,z,0,7));
+  }
+  assert.ok(!clearance.tree(-33,0,0,11),'the space between widely separated decks stays open');
+  assert.ok(reserve.add(span(-8,0),'tunnel'));
+  assert.ok(!reserve.tree(0,0,0,12),'keep trees on top of tunnels');
+  assert.ok(reserve.add(span(16,2),'bridge'));
+  assert.ok(!reserve.tree(0,0,0,6),'keep low trees under viaducts');
+  assert.ok(reserve.tree(0,0,0,15),'tall crown touches bridge');
+  assert.ok(reserve.add(span(2,1),'ground'));
+  assert.ok(!reserve.add(span(2,1),'ground'),'index a return trip only once');
+  assert.ok(reserve.tree(-64,8,0,8) && !reserve.tree(-64,12,0,8),'include the crown across grid boundaries');
+  assert.ok(!reserve.blocked(0,0,25,2),'keep elevated objects');
+  const trees=new Float32Array(48);
+  for(const [i,z] of [15,2,-15].entries()) {
+    trees[i*16+5]=8;
+    trees[i*16+14]=z;
+  }
+  const h={a:trees,cells:[{}]},pool={hs:[h]};
+  reserve.refresh(new Map([['pineC',pool]]));
+  assert.ok(pool.d && !h.cells && h.a.length===32 && h.a[30]===-15);
+  assert.equal(trees[30],2,'trunk and leaf sources stay intact');
+  assert.equal(reserve.trim(h.a),h.a,'no copy when all trees are clear');
   const {railNetwork,railAlignment,railLines}=await import('../public/metro/intercity.js');
   const {corridors}=await import('../public/metro/intercity-tracks.js');
-  const {stations,services}=railNetwork(json('chunks/manifest.json').origin);
+  const {origin,chunks}=json('chunks/manifest.json');
+  const {stations,services}=railNetwork(origin);
+  // Sample the actual paired tracks after platform offsets and curve smoothing.
+  // Cover the Seoul throat, Noryangjin, Daebang, Singil, Yeongdeungpo and Guro.
+  const walls=new Map(['-2,3','-7,11','-10,11','-11,11','-13,11','-18,14'].map(key=>{
+    const raw=readFileSync(new URL('../public/chunks/'+chunks[key].file,import.meta.url));
+    const {buildings}=decodeChunk(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
+    return [key,buildings.map(({pts:p})=>{
+      const xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2);
+      return {p,x0:Math.min(...xs)-3,x1:Math.max(...xs)+3,z0:Math.min(...zs)-3,z1:Math.max(...zs)+3};
+    })];
+  }));
+  function checkClearance(track,line) {
+    const visited=new Set();
+    for(let d=0;d<track.length;d+=2) {
+      const {x,z}=track.at(d);
+      const key=Math.floor(x/500)+','+Math.floor(z/500);
+      if(!walls.has(key)) continue;
+      visited.add(key);
+      for(const {p,x0,x1,z0,z1} of walls.get(key)) {
+        if(x<x0 || x>x1 || z<z0 || z>z1) continue;
+        for(let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
+          if(segDist(x,z,p[j],p[j+1],p[i],p[i+1])<3)
+            assert.fail(line+' rail too close to wall at '+x+','+z);
+        }
+      }
+    }
+    assert.ok(visited.has('-10,11') && visited.has('-11,11'),line+' missed Daebang or Singil');
+  }
   const table=createTimetable(stations,services,()=>7,(a,b,line)=>railAlignment(a,b,line,corridors));
   const rooms=new Set();
   assert.equal(services.length,9);
@@ -287,6 +358,8 @@ console.log('[PASS] shared time with skewed client clocks');
     assert.equal(railLines[line].maxKmh,maxKmh);
     let fastest=0;
     for(const [i,track] of run.tracks.entries()) {
+      if((ids[i]==='rail-1' || ids[i+1]==='rail-1') &&
+         [ids[i],ids[i+1]].some(id=>id==='rail-0' || id==='rail-10')) checkClearance(track,line);
       const dep=(500*run.headway+run.times[i])*1000;
       const arr=(500*run.headway+run.times[i+1])*1000;
       const ride=rideAt(run,500,(dep+DWELL*1000+arr)/2);
@@ -296,8 +369,14 @@ console.log('[PASS] shared time with skewed client clocks');
       assert.ok(ride.speed<=limit && Math.abs(ride.speed-peak)<1e-8);
       fastest=Math.max(fastest,ride.speed);
       assert.equal(ride.doors,0);
+      const ahead=track.at(track.sample(track.duration/2+2.5).distance);
+      assert.ok(Math.hypot(ride.ahead.x-ahead.x,ride.ahead.z-ahead.z)<1e-5);
+      for(const [j,p] of track.points.entries()) if(j && p.kind && !track.points[j-1].kind) {
+        assert.ok(track.daylightAt(p.d-200),'exterior already visible before a portal');
+      }
       const landing=rideAt(run,500,arr+1200);
       assert.equal(landing.speed,0);
+      assert.equal(landing.ahead,null);
       assert.equal(landing.pose,run.platforms[i+1]);
       assert.equal(landing.doors,1);
       assert.ok(track.points.every((p,j,ps)=>Number.isFinite(p.y) &&

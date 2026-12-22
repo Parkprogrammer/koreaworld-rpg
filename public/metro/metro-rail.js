@@ -1,3 +1,4 @@
+import { deckFloors } from './metro-grades.js';
 import { alignment, conductorRail, fitSurface, structure } from './metro-surface.js';
 import { platformFinishes } from './platform-finishes.js';
 
@@ -138,6 +139,7 @@ export function trackBetween(a,b,ground,survey) {
       px=x; pz=z;
     }
   }
+  survey?.fit?.(points);
   // Ease into level platforms over at most 15% of the horizontal run.
   // On short links between different decks, shorten that easing distance
   // so the middle of the grade stays within 8% in both directions.
@@ -183,8 +185,19 @@ export function trackBetween(a,b,ground,survey) {
       const p=track.at(d);
       return p.kind && p.y>ground(p.x,p.z)+.7?p.kind:0;
     };
+    // The bore is open when either end of a span is above ground.
+    // Keep even short openings between tunnels visible from either cab.
+    const openings=[];
+    for(let j=1;j<points.length;j++) {
+      const a=points[j-1],b=points[j];
+      if(!a.kind && !b.kind) continue;
+      const prev=openings.at(-1);
+      if(prev?.end===a.d) prev.end=b.d;
+      else openings.push({start:a.d,end:b.d});
+    }
+    const daylightAt=d=>openings.some(o=>o.start<=d+240 && o.end>=d-180);
     const thirdRail=conductorRail(survey.line);
-    return {...track,...speedProfile(track.length,survey.limit),exposed:true,structureAt,thirdRail,ground,truss:survey.truss,
+    return {...track,...speedProfile(track.length,survey.limit),exposed:true,structureAt,daylightAt,thirdRail,ground,shallow:survey.shallow,truss:survey.truss,
       outdoor:d=>structureAt(d)>0};
   }
   const height=end.y-start.y;
@@ -259,10 +272,10 @@ export function createRailway(stations,services,ground,survey=alignment) {
     foundations.set(s,value);
     return value;
   }
-  function compile(order,line,id,shared) {
+  function compile(order,line,id,shared,only) {
     const loop=line==='2' && order[0]===order.at(-1);
     const local=line==='경의중앙' && order.some(s=>s.id==='sinchon-rail');
-    const platforms=order.map((s,i)=>{
+    function deckAt(s,i) {
       const prev=order[i-1] || (loop && order.at(-2)),next=order[i+1] || (loop && order[1]);
       let yaw=prev && next ? tangent(prev,s)+wrap(tangent(s,next)-tangent(prev,s))*.5
         : prev ? tangent(prev,s) : tangent(s,next);
@@ -284,7 +297,7 @@ export function createRailway(stations,services,ground,survey=alignment) {
       const peers=base.outside.filter(l=>structure(s,l)===kind);
       const stacked=kind===2 && base.outside.some(l=>structure(s,l)===1);
       const height=kind===2 ? (stacked?DECK:9) : 0;
-      const y=kind ? base.surface+height+(!branch && (s.name==='성수' || s.name==='문산')?DECK:0)
+      const y=kind ? max(base.surface+height,(deckFloors[s.id]??-Infinity)+(stacked?DECK:0))+(!branch && (s.name==='성수' || s.name==='문산')?DECK:0)
         : base.y-DECK*(level-base.outside.length);
       // Parallel lines use platforms side by side at the same height.
       // Orient both services about one axis even on the reverse journey.
@@ -312,7 +325,11 @@ export function createRailway(stations,services,ground,survey=alignment) {
       if(island) deck.yaw+=PI;
       return {...deck,axis,id:s.id,level,kind,openAir:!!kind,
         covered:s.id==='sinchon-rail' || s.id==='osm-5426080900',elevated:kind===2,island,name:s.name};
-    });
+    }
+    // The exterior needs just one platform. Do not compile a whole service
+    // (or evict an active train) when a station enters the street view.
+    if(only!=null) return deckAt(order[only],only);
+    const platforms=order.map(deckAt);
     const fork=line==='6' ? order.findIndex(s=>s.id==='ov-089') : -1;
     const join=fork<0?-1:order.lastIndexOf(order[fork]);
     const times=[0],tracks=[],metres=[0];
@@ -333,7 +350,7 @@ export function createRailway(stations,services,ground,survey=alignment) {
     const lapTrains=loop ? Math.round(lap/headway) : 0;
     return {order,id,local,platforms,tracks,metres,times,headway,lapTrains,lap};
   }
-  function plan(leg) {
+  function plan(leg,deckOnly=false) {
     const service=services?.findIndex(s=>s.stops===leg.service) ?? -1;
     const pattern=services?.[service];
     const stops=leg.stops || [leg.from,leg.to];
@@ -353,12 +370,13 @@ export function createRailway(stations,services,ground,survey=alignment) {
     const id=service<0 ? 'z'+leg.from._i.toString(36)+'x'+leg.to._i.toString(36) : (order[0].intercity ? "ic" : order[0].regional ? "k" : "")+(service*2+reverse).toString(36);
     let run=cache.get(id);
     if (!run || run.order[0].x!==run.originX || run.order[0].z!==run.originZ) {
+      if(deckOnly) return compile(order,leg.line,id,slots.get(leg.service),start);
       run=compile(order,leg.line,id,slots.get(leg.service));
       run.originX=order[0].x; run.originZ=order[0].z;
       if (cache.size>=12) cache.delete(cache.keys().next().value);
       cache.set(id,run);
     }
-    return {...run,start,end:start+stops.length-1};
+    return deckOnly ? run.platforms[start] : {...run,start,end:start+stops.length-1};
   }
   return {plan};
 }
@@ -406,14 +424,19 @@ export function rideAt(run,cycle,now) {
   const age=time-run.times[i];
   if (age<=DWELL || i===terminal) {
     const doors=max(0,min(1,age/.8,(DWELL-age)/.8));
-    return {activeCycle,index:i,stop:i,age,doors,pose:run.platforms[i],speed:0,bridge:run.platforms[i].elevated,daylight:run.platforms[i].openAir,outdoor:run.platforms[i].openAir};
+    const pose=run.platforms[i],before=run.tracks[i-1],after=run.tracks[i];
+    const daylight=pose.openAir || !!before?.daylightAt?.(before.length) || !!after?.daylightAt?.(0);
+    return {activeCycle,index:i,stop:i,age,doors,pose,speed:0,distance:0,ahead:null,
+      bridge:pose.elevated,daylight,outdoor:pose.openAir};
   }
   const track=run.tracks[i], {distance,speed}=track.sample(age-DWELL);
   const kind=track.structureAt(distance);
-  // Let the cab see the sky through a portal before the car centre exits.
-  const daylight=!!kind || track.outdoor(distance+55) || track.outdoor(distance-22);
+  const daylight=!!kind || !!track.daylightAt?.(distance);
+  // Match the world streamer's 2.5 second horizon along the actual
+  // curve, including braking. Never feed this into passenger physics.
+  const pose=track.at(distance), ahead=track.at(track.sample(age-DWELL+2.5).distance);
   return {activeCycle,index:i,stop:distance<track.length/2?i:i+1,age,doors:0,
-    pose:track.at(distance),speed,outdoor:!!kind,daylight,bridge:kind===2};
+    pose,distance,ahead,speed,outdoor:!!kind,daylight,bridge:kind===2};
 }
 
 export function platformFlight(path,height,dock) {

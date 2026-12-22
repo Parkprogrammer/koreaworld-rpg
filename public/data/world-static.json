@@ -51818,7 +51818,26 @@
     "mokdong-trapalace-d": 11.1,
     "mokdong-broadcast-center": 8.74,
     "mokdong-41-tower": 5.7,
-    "euljiro-t-tower": 41.02
+    "euljiro-t-tower": 41.02,
+    "dogok-academy-suite": 16.65,
+    "dogok-acrovill-a": 17.28,
+    "dogok-acrovill-b": 16.3,
+    "dogok-acrotel": 16.54,
+    "jamsil-galleria-a": 19.1,
+    "jamsil-galleria-b": 20.12,
+    "jamsil-galleria-c": 18.75,
+    "saemunan-heungkuk": 46.84,
+    "saemunan-concordian": 42.92,
+    "saemunan-s-tower": 41.95,
+    "saemunan-officia": 35.96,
+    "boramae-twin-wings": 26.45,
+    "boramae-arch": 26.11,
+    "boramae-omni": 26.96,
+    "boramae-park-square": 27.71,
+    "boramae-construction-hall": 29.64,
+    "boramae-academy": 27.9,
+    "boramae-oval": 26,
+    "boramae-terrace": 27.3
   },
   "jumpSpots": [
     [
@@ -52903,6 +52922,24 @@
         "steer": 1.4,
         "icon": "🚁",
         "desc": "수직 이착륙, 호버링 헬리콥터 (Space 상승, C 하강, WASD 전진,선회)"
+      }
+    ],
+    [
+      "airliner",
+      "A321neo급 여객기",
+      44.51,
+      35.8,
+      11.76,
+      220,
+      97,
+      "plane",
+      {
+        "maxSpeed": 128,
+        "boostSpeed": 180,
+        "accel": 8,
+        "steer": 0.5,
+        "icon": "🛫",
+        "desc": "통로가 하나인 중단거리 제트 여객기 (W 추력, 시속 270 km부터 Space 로 기수 들기, ←→ 기울여 선회)"
       }
     ]
   ],

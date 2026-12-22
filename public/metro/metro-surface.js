@@ -1,3 +1,4 @@
+import { crossingFloors, underpasses } from './metro-grades.js';
 import { railCuts, openPlatforms, openTracks } from './metro-surface-data.js';
 
 const {min,max,abs,hypot}=Math;
@@ -54,7 +55,10 @@ export function alignment(a,b,line,local) {
     const follow=(u,k,i)=>u+weight*(a[k]+t*(b[k]-a[k])+p[i]*(1-f)+q[i]*f-u);
     return {x:follow(x,'x',1),z:follow(z,'z',2),y:0,yaw:0,d:0,ground:0,kind:spans[section][1]};
   }
-  return {sample,line,river:riverDeck[name],truss:name==='1/yongsan/noryangjin'};
+  // There is very little space between the Paldang road and the ridge
+  // portals. Use a shallow slab here instead of a deep box girder.
+  const shallow=a.id==='osm-5447332140' || b.id==='osm-5447332140';
+  return {sample,line,name,shallow,forward:!!forward,river:riverDeck[name],truss:name==='1/yongsan/noryangjin'};
 }
 
 // The DEM includes river beds and embankments. Carry the deck between
@@ -106,6 +110,20 @@ export function fitSurface(points,grade,survey) {
     const p=points[i];
     p.y=min(p.y,reach(p.d,first.y),reach(last.d-p.d,last.y));
   }
+  // Keep headroom under buildings. Carry the low ceiling outwards at
+  // the same grade, bounded by the two fixed station approaches.
+  function limitCover(clearance) {
+    for (const dir of [1,-1]) {
+      let cap=Infinity;
+      for(let i=2;i<end;i++) {
+        const k=dir>0?i:end+1-i,p=points[k];
+        cap+=grade*abs(p.d-points[k-dir].d);
+        if(!p.kind) cap=min(cap,p.ground-clearance);
+        p.y=min(p.y,max(cap,-reach(p.d,-first.y),-reach(last.d-p.d,-last.y)));
+      }
+    }
+  }
+  if(survey.fit) limitCover(8);
   // Smooth vertical kinks without changing the level station approaches.
   for(let pass=0;pass<6;pass++) {
     let previous=first.y;
@@ -115,6 +133,41 @@ export function fitSurface(points,grade,survey) {
       previous=original;
     }
   }
+  // Both directions use the same samples. Project each surveyed road
+  // crossing onto the grade envelope between fixed platform leads.
+  const floors=crossingFloors[survey.name];
+  if(floors) {
+    for(let i=0;i<floors.length;i+=2) {
+      const p=points[survey.forward?floors[i]:points.length-1-floors[i]];
+      if(p?.kind)p.y=max(p.y,floors[i+1]/10);
+    }
+    for(const dir of [1,-1])for(let i=2;i<end;i++) {
+      const k=dir>0?i:end+1-i,p=points[k],q=points[k-dir];
+      if(p.kind && q.kind)p.y=max(p.y,q.y-grade*abs(p.d-q.d));
+    }
+    for(const dir of [1,-1])for(let i=2;i<end;i++) {
+      const k=dir>0?i:end+1-i,p=points[k],q=points[k-dir];
+      if(p.kind)p.y=min(p.y,q.y+grade*abs(p.d-q.d));
+    }
+  }
+  // Where a fixed portal leaves no room to go over a road, extend
+  // that bore under it. Lower both approaches at the same grade.
+  const caps=underpasses[survey.name];
+  if(caps) {
+    const index=i=>survey.forward?i:points.length-1-i;
+    for(const [at,portal,cap] of caps){
+      const a=index(at),b=index(portal);
+      points[a].y=min(points[a].y,cap/10);
+      for(let j=min(a,b);j<=max(a,b);j++)points[j].kind=0;
+    }
+    for(const dir of [1,-1])for(let i=2;i<end;i++){
+      const k=dir>0?i:end+1-i,p=points[k],q=points[k-dir];
+      p.y=max(-reach(p.d,-first.y),-reach(last.d-p.d,-last.y),
+        min(p.y,q.y+grade*abs(p.d-q.d)));
+    }
+  }
+  // Smoothing across a steep valley can consume the roof margin.
+  if(survey.fit) limitCover(4.6);
   for (const p of points) {
     const clearance=p.y-p.ground;
     p.kind=!p.kind || clearance<.76?0:clearance>4.2?2:1;

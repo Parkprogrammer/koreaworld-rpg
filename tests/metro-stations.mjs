@@ -1,4 +1,5 @@
 import { entryLine, entrySlope } from '../public/metro/metro-concourse.js';
+import { openPlatforms } from '../public/metro/metro-surface-data.js';
 import { capitalNetwork } from '../public/metro/capital-network.js';
 import { platformFinishes } from '../public/metro/platform-finishes.js';
 import { architectureFor } from '../public/metro/metro-architecture.js';
@@ -11,8 +12,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly as pip, quadsOf, fmt, segProj, getSh, colGeo, n3 } from '../src/streamer.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
-import { doorReach, doorway } from '../public/metro/metro-tunnel.js';
-import { measure, ACCEL, DECK, platformTrain, trainRoom } from '../public/metro/metro-rail.js';
+import { createTunnels, doorReach, doorway } from '../public/metro/metro-tunnel.js';
+import { measure, trackBetween, ACCEL, DECK, platformTrain, trainRoom } from '../public/metro/metro-rail.js';
 import { createMetroWalk } from '../public/metro/metro-walk.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import make from '../public/app-ext/subway.js';
@@ -28,6 +29,39 @@ for(const reverse of [false,true]) {
   const tip=preview.at(reverse?preview.length:0);
   assert.equal(tip.x,reverse?8:0);
   assert.equal(tip.z,0);
+}
+
+// A long run must retain a continuous railhead in both directions,
+// including after a clock jump. Check the actual uploaded coordinates.
+{
+  const scene=new THREE.Scene(), tunnels=createTunnels(THREE,scene,{});
+  const a={x:0,y:-9,z:0,yaw:0},b={...a,x:22000};
+  const track=trackBetween(a,b,()=>0);
+  const run={tracks:[track],metres:[0,track.length],platforms:[a,b]};
+  const meshes=()=>scene.children.filter(m=>m.name==='metro-track');
+  tunnels.follow(run,0,0,0);
+  let freed=0;
+  const start=meshes();
+  for(const m of start) m.geometry.addEventListener('dispose',()=>freed++);
+  for(const d of [11000,11080,11450,16000]) {
+    tunnels.follow(run,0,d,d<track.length/2?0:1);
+    const spans=meshes().map(m=>{
+      const {section}=m.geometry.attributes;
+      let low=Infinity,high=-Infinity;
+      for(let j=0;j<section.count;j++) if(Math.abs(section.getZ(j)+.97)<.001) {
+        low=Math.min(low,section.getX(j));
+        high=Math.max(high,section.getX(j));
+      }
+      return [low,high];
+    }).sort((a,b)=>a[0]-b[0]);
+    assert.ok(spans[0][0]<d-1000 && spans.at(-1)[1]>d+1000);
+    assert.ok(spans.at(-1)[1]-spans[0][0]<5000);
+    for(let j=1;j<spans.length;j++) assert.equal(spans[j-1][1],spans[j][0]);
+  }
+  assert.equal(freed,start.length);
+  assert.equal(tunnels.follow(run,0,track.length-1100,0)[0].deck,b);
+  tunnels.dispose();
+  assert.equal(scene.children.length,0);
 }
 
 const json = file => JSON.parse(fs.readFileSync('public/' + file));
@@ -340,6 +374,12 @@ function travel(t,n=1) {
     now=arrival(i)+10000+r.tracks[i].duration*500;
     t.step(.05,[0,0,false]);
     assert.ok(t.ride.speed>0 && t.ride.speed<=(t.line.maxKmh ?? 300)/3.6);
+    if(r.tracks[i].length<2500) {
+      const ahead=t.view.scene.getObjectByName('metro-approaches');
+      assert.ok(ahead.visible && ahead.children.length,'adjacent platform already visible');
+      const rails=t.view.platformRoom.getObjectByName('metro-station-rails');
+      assert.ok(ahead.children.some(pair=>pair.children[0].children.some(m=>m.geometry===rails.geometry)));
+    }
     if(t.line.brand) {
       t.ride.cab=true;
       t.step(.05,[0,0,false]);
@@ -389,7 +429,8 @@ try {
   Date.now=()=>now;
   const sample=['pr','nightly'].includes(process.env.KOOP_TEST_SCOPE);
   let tested=0,rides=0,secondary=0;
-  const gates=new Map();
+  const gates=new Map(), surfaceStations=new Set();
+  let surfaceExits=0;
   for (let i=0;i<exits.length;i++) {
     if (sample && i!==stations.length && i!==exits.length-1 &&
         !['종각','서울대입구','건대입구','당산','노원','대림','동작','신도림','강변','용산'].includes(owners[i].name) &&
@@ -449,6 +490,19 @@ try {
     }
     const slope=entrySlope(t.exit);
     assert.equal(t.room.up,slope>=0,t.station.name);
+    if(t.room.up) {
+      const shell=scene.getObjectByName('metro-exterior-'+t.station.id);
+      assert.ok(shell?.getObjectByName('metro-gallery-glass') && shell.getObjectByName('metro-station-fascia'),t.station.name+' exterior before entry');
+      const end=t.path.route.points.at(-1);
+      const entrance=t.path.mouth;
+      const floor=t.path.frame(t.path.hall);
+      const door=new THREE.Vector3(entrance.x,0,entrance.z-t.path.hall)
+        .applyAxisAngle(new THREE.Vector3(0,1,0),floor.yaw).add(floor);
+      assert.ok(door.distanceTo(end)<.001,t.station.name+' gallery reaches the hall');
+      assert.ok(shell.children.every(m=>!m.isMesh || Number.isFinite(m.geometry.boundingSphere.radius)));
+      surfaceStations.add(t.station.id);
+      surfaceExits++;
+    }
     if(slope) assert.ok((gate.y-t.path.mouth.lip.y)*slope>0,t.station.name+' signed approach');
     else assert.ok(!t.path.route.points.some(p=>p.step),t.station.name+' level threshold');
     if(t.station.id==='ov-028' && t.exit.number==='7') {
@@ -522,6 +576,8 @@ try {
   forward(Math.ceil(publicHall.path.route.length*4)+10);
   assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
   assert.equal(entries,beforeFares);
+  if(!sample) assert.deepEqual(surfaceStations,new Set(Object.keys(openPlatforms).map(k=>k.split('/')[0])));
+  console.log('[PASS] surface exteriors',surfaceStations.size,'stations,',surfaceExits,'approaches');
   console.log('[PASS] two street stairs, one public concourse, no charge');
   assert.equal(entries,rides+secondary);
   assert.equal(settled.length,rides);
@@ -799,6 +855,8 @@ try {
     const t=konkukEntry('6');
     for(let i=0;i<1400 && t.z<t.path.hall;i++) t.step(1/60,[1,0,true]);
     assert.ok(t.z>=t.path.hall);
+    assert.ok(!t.hideSelf,'camera can trail the passenger into a side door');
+    assert.ok(walk.camera.getWorldDirection(new THREE.Vector3()).y>-.7,'look ahead into the concourse');
     st.camYaw=t.yaw+Math.PI;
     const x=t.x;
     for(let i=0;i<8;i++) t.step(1/60,[1,0,true]);

@@ -6,6 +6,8 @@
 // 서울 밖 전국은 16 km 타일(public/korea/rw_*.json)을 필요할 때 받고, 높이는 지형에서 그때 구한다.
 // 선로 위 역 건물(선상역사)은 기둥 위 상자로 같은 메시에. 메시 3개(그리기 3번). 플레이어 1.5 km 안만(저사양 750 m), 250 m 움직이면 다시 만든다(생성기로 프레임마다 3 ms씩 나눠 만들고 다 되면 바꿈).
 // 서울 데이터도 4 km 타일(public/rail/s_*.json)로 근처만 받는다. 땅 높이가 늦게 오면(지형 타일) 4초마다 확인해 다시 만든다.
+import { streetFloors, platformFloors } from './metro-grades.js';
+import { pierSite } from '../metro/metro-clearance.js';
 import { airportRun, approachPier, approachY, keepMast, tileApproach } from './han-tracks.js';
 import { RAIL_STATIONS } from './rail-corridors.js';
 // [BLDG-A] 역 구간 선로 잇기(추정): rw 타일의 지방 일반 선로가 역 안에서 끊긴 곳(동대구: 역 양쪽 160~300 m에서 모든 조각이 끝나 약 380 m 빔, 덮인 역 구간이 OSM
@@ -296,10 +298,11 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     if (p && !dead) api.update(p.x, p.z);
   };
   const timer = setInterval(follow, 500);
+  let pending=1;
   fetch(new URL('data/railways.json', document.baseURI)).then(r => r.json()).then(j => {
     if (dead) return;
     D = j; key = ''; follow(); kick();
-  }, () => {});
+  }, () => {}).finally(()=>pending--);
   // 서울 밖 전국: public/korea/rw_{gx}_{gz}.json (16 km 타일, scripts/build-korea-railways.mjs), 목록은 D.k. 높이 없이 상태와 고가 여유 높이 c만 있다
   // 서울: public/rail/s_{gx}_{gz}.json (4 km 타일, 안은 1 km 칸 t,m,p), 목록은 D.s. 받은 칸은 SD에 모은다
   const KT = new Map(), ST = new Set(), SD = { t: {}, m: {}, p: {}, h: {} };
@@ -371,6 +374,10 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
     let northTracks;
+    // The ride renderer supplies its own contact wire. Keep separate
+    // trackside equipment on parallel lines and on other levels.
+    const streamer=window.__game?.streamer;
+    const reserve=streamer?.rail, elevated=[];
     const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = []; kG.clear();
     // Han bridges are drawn by the river renderer and clipped from
     // railway tiles. Index both sources without duplicating any decks.
@@ -425,6 +432,15 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     const TK = tracksOf(px, pz), BR = bridgeStationGaps(TK); nBridged = BR.length; bridgedPts = BR.map(b => b[1]);
     for (const [cls, p] of TK.concat(BR)) {
       if (performance.now() - sliceT > 3) yield;
+      // Apply the road survey before distance-dependent subdivision so
+      // both LODs share bridge heights and joins at tile boundaries.
+      for(const q of p)if(q[3]!==3){
+        const floor=streetFloors[Math.round(q[0]*10)*4000000+Math.round(q[1]*10)];
+        if(floor){
+          q[2]=Math.max(q[2],floor/10-(p.kr?gnd(q[0],q[1],0):0));
+          q[3]=1;
+        }
+      }
       // 가까운 조각(저사양 220 m, 일반 500 m 안)만 5 m 간격,레일 입체,노반 비탈. 먼 조각은 10 m 간격, 레일은 노반 셰이더 줄로
       const anchor = p.lodCenter || p[0], d0 = Math.hypot(anchor[0] - px, anchor[1] - pz), near = d0 < (low ? 220 : 500), step = near ? STEP : 10, slope = d0 < (low ? 450 : 1000);
       // 다시 나눈 점: [x, z, y, 상태, 거리]
@@ -528,6 +544,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
         // [BLDG-A] V72 regional level crossing: a dark deck 3.6 m wide over the road between and beside the rails
         if (p.kr && road) quad(O(a, -1.8, .07), O(a, 1.8, .07), O(b, 1.8, .07), O(b, -1.8, .07), C_DECK);
         if (br) {
+          if(reserve?.metro)elevated.push([a[0],a[1],a[2]-1.8,b[0],b[1],b[2]-1.8,2.7]);
           // 상판: 위 가장자리, 옆 거더, 밑면, 방호벽(안,밖,위)
           quad(O(a, -2.6, 0), O(a, -2.3, 0), O(b, -2.3, 0), O(b, -2.6, 0), C_CON); quad(O(a, 2.3, 0), O(a, 2.6, 0), O(b, 2.6, 0), O(b, 2.3, 0), C_CON);
           // Recess the girder web under the overhanging slab. The
@@ -549,7 +566,8 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           quad(O(a, -2.6, 1), O(a, -2.4, 1), O(b, -2.4, 1), O(b, -2.6, 1), C_CON); quad(O(a, 2.4, 1), O(a, 2.6, 1), O(b, 2.6, 1), O(b, 2.4, 1), C_CON);
           // 교각
           const g0 = gnd(a[0], a[1], a[2]);
-          if (a[2] - g0 > 3 && a[4] - lastPier >= 25 && (!p.approach || approachPier(a[0],a[1]))) {
+          if (a[2] - g0 > 3 && a[4] - lastPier >= 25 && pierSite(streamer,a[0],a[1],a[2],1.2) && (!p.approach || approachPier(a[0],a[1]))) {
+            if(reserve?.metro)elevated.push([a[0],a[1],g0-.5,a[0],a[1],g0-.5,1.2,0]);
             lastPier = a[4]; nPier.push([a[0], a[1]]);
             const col = (o0, o1, d0, d1, y0, y1, c) => {
               const ux = dx / L, uz = dz / L, Q = (o, d, y) => [a[0] + nx * o + ux * d, y, a[1] + nz * o + uz * d];
@@ -564,7 +582,8 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           }
         }
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
-        if (!p.kpTram && !scene.userData?.conductorRail?.(a[0],a[1])) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
+        if (!p.kpTram && !scene.userData?.conductorRail?.(a[0],a[1]) &&
+            !reserve?.blocked((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+5.45,1.15,.1)) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
       }
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
       //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
@@ -588,7 +607,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     const gx0p = Math.floor((px - R) / 1000), gx1p = Math.floor((px + R) / 1000), gz0p = Math.floor((pz - R) / 1000), gz1p = Math.floor((pz + R) / 1000);
     for (let gx = gx0p; gx <= gx1p; gx++) for (let gz = gz0p; gz <= gz1p; gz++) for (const a of SD.p[gx + ',' + gz] || []) platform(...a);
     function platform(pp, tri, y10, em, cov, elev) {
-      const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = y10 / 10;
+      const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = (elev && platformFloors[pp[0]+","+pp[1]] || y10) / 10;
       if ((X(0) - px) ** 2 + (Z(0) - pz) ** 2 > R * R) return;
       // [BLDG-A] V83 the drawn slab for slabAt: outline, platform top and the roof top when covered
       { const f = pp.map(v => v / 10), xs = f.filter((_, i) => !(i & 1)), zs = f.filter((_, i) => i & 1); nSlab.push({ f, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y: Y, roof: cov ? Y + 3.85 : 0 }); }
@@ -684,6 +703,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       const g0 = g10 / 10;
       for (let k = 0; k < cols.length; k += close ? 2 : 16) {
         const x = cols[k] / 10, z = cols[k + 1] / 10, y0 = gnd(x, z, g0) - .3;
+        if(!pierSite(streamer,x,z,Yd,.65))continue;
         const v = 15.7 + Math.max(0, Math.min(16, Yd - y0));
         const l = x - .45, r = x + .45, a = z - .45, b = z + .45;
         wall(l, a, r, a, y0, Yd, C_CON2, 0, .9, 15.7, v);
@@ -712,6 +732,10 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
     clear(); probes = newProbes; trainGrid = running; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
+    if(reserve?.metro){
+      reserve.metro.replace('street-viaducts',elevated);
+      if(elevated.length)streamer.reserveRail(reserve);
+    }
     northRail()?.tramTracks?.(newTrams, px, pz);
     if ((newTrk.length || northTracks) && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     const source = northTracks && northRail();
@@ -741,7 +765,15 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       masts = new THREE.InstancedMesh(mgeo, mmat, ms.length); masts.name = 'railway-masts'; masts.frustumCulled = false;
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
       // 전주 받침 높이: 지상은 땅, 고가 위는 저장된 상판 높이(땅보다 3 m 넘게 높으면)
-      ms.forEach((m, i) => { const g = gnd(m[0], m[1], m[2]), y = m.kr ? (m.br ? kNear(m[0], m[1], 5)?.[2] ?? g : g) : Math.max(m[2] - g > 3 ? m[2] : g, approachY(m[0],m[1])); masts.setMatrixAt(i, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one)); });
+      let count=0;
+      for(const m of ms) {
+        const g=gnd(m[0],m[1],m[2]);
+        const y=m.kr ? (m.br ? kNear(m[0],m[1],5)?.[2] ?? g : g) :
+          Math.max(m[2]-g>3 ? m[2] : g,approachY(m[0],m[1]));
+        if(reserve?.blocked(m[0],m[1],y,7,.35)) continue;
+        masts.setMatrixAt(count++, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one));
+      }
+      masts.count=count;
       scene.add(masts);
     }
     if (SL.length) {
@@ -754,6 +786,12 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
   }
   return api = {
     get trains() { return TR; },
+    get busy() { return !dead && !!(pending || gen || dirty); },
+    // A large jump can finish streaming the street before the scenery
+    // queue reaches the rail layer. Start its tile requests immediately.
+    prepare(x,z) {
+      if(!lp || Math.abs(x-lp[0])>100 || Math.abs(z-lp[1])>100) api.update(x,z);
+    },
     // [BLDG-A] 역 구간에 이은 추정 선로 조각 수와 점들([[x, z, c, 0], ...])
     get bridged() { return { n: nBridged, pieces: bridgedPts }; },
     // [BLDG-A] V72 the sleeper mesh (null when no regional track is near)
@@ -817,14 +855,14 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
         for (const t of KT.keys()) if (t.startsWith('kp:')) KT.delete(t);
         dirty = 1; gen = null; key = '';
       }
-      if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       const kt = ktiles(px, pz);
       for (const t of kt) if (!KT.has(t)) {
         KT.set(t, null);
+        pending++;
         const source = t.startsWith('kp:') && activeRail;
         const data = source ? source.rail(t.slice(3))
           : fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null);
-        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
+        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {}).finally(()=>pending--);
       }
       // 멀어진 전국 타일은 버린다(메모리)
       if (KT.size > kt.length + 2) for (const t of KT.keys()) if (!kt.includes(t)) KT.delete(t);
@@ -834,15 +872,17 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       if (nearYongsan(px, pz)) for (const t of ['-1_0', '-1_1']) if (!tiles.includes(t)) tiles.push(t);
       for (const t of tiles) if (!ST.has(t)) {
         ST.add(t);
+        pending++;
         fetch(new URL(`rail/s_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j) {
           if (t === '1_0') wangsimni = wangsimniGaps(j);
           for (const f of ['t', 'm', 'p', 'h']) Object.assign(SD[f], j[f]);
           if (t === '-1_0' || t === '-1_1') yongsan = yongsanGaps(SD.t);
           dirty = 1; kick();
-        } }, () => ST.delete(t));
+        } }, () => ST.delete(t)).finally(()=>pending--);
       }
-      const k = Math.round(px / 250) + ',' + Math.round(pz / 250), now = performance.now();
+      const k = Math.round(px / 250) + ',' + Math.round(pz / 250) + ',' + (window.__game?.streamer?.rail?.version || 0), now = performance.now();
       if (k != key) { key = k; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
+      if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       // 타일이 도착하면 만들던 것을 끝낸 뒤 다시 만든다(도착할 때마다 처음부터 다시 하면 끝나지 않는다)
       if (!gen && dirty) { dirty = 0; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
       if (!gen && now - lastProbe > 4000) {

@@ -1,3 +1,4 @@
+import { meshoptModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
@@ -20,11 +21,26 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // 표(랜드마크별 HDEM 샘플값,근거)는 public/data/world-static.json `landmarkDemY`, districts.js LANDMARK_DEM_Y live binding
 
 // 좌표,이름,높이는 districts.js SEOUL_HERO_LANDMARKS 단일 출처 (값이 다른 항목만 landmarks-meta.json에 명시)
-const hero = id => SEOUL_HERO_LANDMARKS.find(l => l.id === id);
-export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...hero(m.id), ...m }));
+// The deployment metadata omits coordinates for over a thousand rows.
+const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
+export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
+
+// The landmark manager and nearby street layers need the same packed
+// footprints. Share in-flight reads and successful results, never failures.
+const collReads = new Map();
+export function readLandmarkColl(id) {
+  if (!collReads.has(id)) collReads.set(id, modelTask(async () => {
+    const r = await fetch('data/lm-coll/' + id + '.json');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const c = await r.json();
+    if (!Array.isArray(c)) throw new Error('lm-coll ' + id + ': not an array');
+    return c;
+  }));
+  return collReads.get(id)();
+}
 
 // The model and the exclusion share the surveyed OSM outline.
-const GOCHEOK_META = SEOUL_HERO_LANDMARKS.find(l => l.id === 'gocheok-dome');
+const GOCHEOK_META = heroes.get('gocheok-dome');
 export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
   (lon - GOCHEOK_META.lon) * SEOUL_ORIGIN.kx,
   -(lat - GOCHEOK_META.lat) * SEOUL_ORIGIN.kz,
@@ -952,24 +968,14 @@ function buildFarSilhouette(id, mat) {
 
 // ── 동적 충돌 폴리곤 생성 (광화문 3홍예문 보행 통과 포함) ────────────────
 function makeRectFootprint(cx, cz, hw, hd, top) {
-  const pts = new Float32Array([
-    cx - hw, cz - hd,
-    cx + hw, cz - hd,
-    cx + hw, cz + hd,
-    cx - hw, cz + hd,
-  ]);
-  return { pts, x0: cx - hw, z0: cz - hd, x1: cx + hw, z1: cz + hd, top, _landmark: true };
+  const x0 = cx - hw, x1 = cx + hw, z0 = cz - hd, z1 = cz + hd;
+  const pts = new Float32Array([x0, z0, x1, z0, x1, z1, x0, z1]);
+  return { pts, x0, x1, z0, z1, top, _landmark: true };
 }
 
 // 로컬 직사각형(lx0..lx1, lz0..lz1)을 ry 회전 후 세계 AABB 충돌 박스로 변환 (ry = k,π/2이면 정확)
 function rotRectFootprint(x, z, lx0, lx1, lz0, lz1, ry, top) {
-  const cs = Math.cos(ry), sn = Math.sin(ry);
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const [lx, lz] of [[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1]]) {
-    const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
-    if (wx < x0) x0 = wx; if (wx > x1) x1 = wx;
-    if (wz < z0) z0 = wz; if (wz > z1) z1 = wz;
-  }
+  const { x0, z0, x1, z1 } = rotPolyFootprint(0, 0, lx0, lx1, lz0, lz1, ry, top);
   return makeRectFootprint(x + (x0 + x1) * 0.5, z + (z0 + z1) * 0.5, (x1 - x0) * 0.5, (z1 - z0) * 0.5, top);
 }
 
@@ -1027,7 +1033,6 @@ function buildHanyangGateFootprints(x, z, gy, o) {
   return out;
 }
 
-let gltfLoaderP = null;
 // 공유 텍스처(scripts/palaces/share-textures.mjs, 이미지 uri tex/*): 첫 GLB에서 한 번 읽고 모든 GLB가 같은 Source(GPU 텍스처 1장)를 쓴다
 const shareTex = {};
 // meshopt 압축 GLB(EXT_meshopt_compression, scripts/compress-heroes.mjs): 해독기(public/lib, meshoptimizer MIT, 번들 밖)는 WASM이라 빠르고 Pages gzip 위에서 전송량이 35~70% 준다
@@ -1038,7 +1043,7 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-export const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('../gltf-lazy.js'), import(/* @vite-ignore */ new URL('lib/meshopt_decoder.js', document.baseURI).href)]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
+export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   loadTexture(i) {
@@ -1267,7 +1272,7 @@ function buildLandmarkFootprints(lm, gy) {
 }
 
 export function createLandmarkManager({
-  scene,
+  scene, renderer,
   origin = SEOUL_ORIGIN,
   heightAt,
   hasTerrainAt = null,
@@ -1405,7 +1410,7 @@ export function createLandmarkManager({
     const base=heightAt(x,z);
     const h=Math.max(base,platformAt(x,z,base,1.3),coll?.surfaceAt?.(x,z,base,1.3)??base);
     return Math.min(h,base+1.3);
-  },SEOKJOJEON_SPEC);
+  },SEOKJOJEON_SPEC,root,renderer);
     }).catch(error=>{ pendingPalace=null; console.warn("Palace details",error); });
   }
   let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
@@ -1611,9 +1616,8 @@ export function createLandmarkManager({
   // 빠진 충돌 외곽 받기(collF 1 → 받는 중 2 → 다 받으면 3). 실패하면 10초 뒤 다시. 받으면 충돌 상자를 만들고, near GLB가 기다리고 있으면(e.fitMs) 맞춤 시작
   function loadColl(e, now) {
     e.collF = 2;
-    fetch('data/lm-coll/' + e.id + '.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(c => {
+    readLandmarkColl(e.id).then(c => {
       if (disposed) return;
-      if (!Array.isArray(c)) throw new Error('lm-coll ' + e.id + ': not an array');
       e.coll = c; e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
       footprints.push(...f); coll?.addExtra(f);
@@ -1817,6 +1821,8 @@ export function createLandmarkManager({
     }
 
     const px = pos.x, pz = pos.z, now = performance.now(), k = nk();
+    if(khs)khs.survey(px,pz,entries);
+    else if(!pendingPalace&&Math.abs(px-400)<1800&&Math.abs(pz+900)<1600)loadPalace();
     // Idle far entries sleep until the player leaves a circle that keeps them idle (same result, no per-entry object reads)
     if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); sK = k; }
     for (let i = 0; i < entries.length; i++) {
@@ -1916,6 +1922,7 @@ export function createLandmarkManager({
   function dispose() {
     if (disposed) return;
     disposed = true;
+    khs?.dispose();
     scene.remove(root);
     for (const e of entries) {
       clearNear(e);

@@ -169,12 +169,13 @@ const drawn = layer => {
 };
 const sun = new THREE.Vector3(.3, .7, .5).normalize();
 const gone = (layer, what) => {
+  assert.ok(scene.getObjectByName('hangang-boats') && scene.getObjectByName('hangang-cruiser'), what + ': hulls drawn');
   layer.dispose();
   assert.ok(still(), what + ': dispose clears the wakes at once');
   st.mode = 'walk'; st.flyVel.set(0, 0, 0);
   for (let k = 0; k < 300; k++) han.update(3 + k / 30, sun, 'noon');
   assert.ok(still(), what + ': nothing left after ten more seconds of the surface alone');
-  assert.ok(!scene.getObjectByName('hangang-boats') && !scene.getObjectByName('hangang-boat-windows'), what + ': hulls removed');
+  assert.ok(!scene.getObjectByName('hangang-boats') && !scene.getObjectByName('hangang-cruiser'), what + ': hulls removed');
   assert.ok(scene.getObjectByName('han-water') === surface && surface.material.uniforms.uBoat === uBoat, what + ': the surface stays');
   // The game loop keeps calling update() on the layer it holds, also in flight over the river.
   st.mode = 'fly'; st.flyVel.set(25, 0, 0);

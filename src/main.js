@@ -18,6 +18,7 @@ import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { createWalking } from './walking.js';
+import { landmarkModule, modelTask } from './model-module.js';
 import { placeVehicle, stepOut } from './fleet/boarding.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createFlightFx } from './flight-fx.js';
@@ -60,7 +61,7 @@ if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(locatio
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
 // Keep the shadow close to the foot of signs and walls at street level.
 sun.shadow.radius = 1.3;
-sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, sun.target);
+sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, sun.target, hallLight);
 
 const bootT0 = performance.now();
 const step = async (m, v) => { $('lmsg').textContent = m; setP(v); await nextFrame(); };
@@ -202,14 +203,27 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
 ])));
-const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
+const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
+  const load = () => getLazy().then(L => L[k]());
+  return k === 'fleet' || k === 'traffic' ? modelTask(load) : once(load);
+});
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
-const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });
+const ensureLandmarks = once(() => Promise.all([landmarkModule(), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
+  R.landmarks = createLandmarkManager({ scene, renderer, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });
   env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
-const ensureNpc = () => (R.npc ? Promise.resolve(R.npc) : (npcP ||= getLazy().then(L => L.npc())));
-const openNpc = id => ensureNpc().then(n => n.openDrawer(id)), disposeNpc = () => { R.npc?.dispose(); R.npc = npcP = null; };
+// All callers wait for the same ready manager, including during prefetch.
+// Disposing it while a request is in flight must not remove a newer one.
+const ensureNpc = () => {
+  if (!npcP) {
+    const p = npcP = getLazy().then(L => L.npc(() => npcP === p));
+    p.catch(e => {
+      if (npcP === p) { disposeNpc(); console.warn('[npc]', e); }
+    });
+  }
+  return npcP;
+};
+const openNpc = id => ensureNpc().then(n => n?.openDrawer(id)), disposeNpc = () => { R.npc?.dispose(); R.npc = npcP = null; };
 const openSearch = q => ensureSearch().then(s => s.openModal(q)), searchTeleport = q => ensureSearch().then(s => s.teleportByInput(q));
 const openCommunity = tab => ensureCommunity().then(c => c.openModal(tab));
 const anyOpen = () => !!(R.community?.open || R.search?.open || subway.modalOpen || map.bigOpen || quests?.open || R.npc?.open || R.racing?.modalOpen || fleet.garageOpen || avatar.wardrobeOpen);
@@ -323,7 +337,7 @@ const closeModals = all => {
   else if (R.racing?.modalOpen) R.racing.toggleModal(false);
 };
 const kH = [
-  () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
+  () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
   () => { if (!(R.cj?.nearCar && R.cj.f()) && !exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
@@ -450,7 +464,7 @@ function setMode(m, launching = false) {
   else if (st.mode === 'fly') { suitUp(false); flightFx.burst(P); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') {
-    const sp = fleet.currentSpec; st.camDist = fleet.isAircraft ? 18 : sp.kind === 'bus' ? 16 : 11;
+    const sp = fleet.currentSpec; st.camDist = fleet.isAircraft ? Mx(18, sp.length * 1.3) : sp.kind === 'bus' ? 16 : 11;
     const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7;
     const hint = !tch() ? T[k] : k === 7 ? R.mobile?.elements.drive.wheelHint ?? UI.tc[0] : UI.tc[k - 3];
     toast(fmt(hint, { n: sp.name, i: sp.icon }));
@@ -844,7 +858,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
-import {leaveHall} from './hall.js';
+import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 function stepWorld(dt, fdt, live) {
   if (border.busy || changingWorld) return;
@@ -857,11 +871,10 @@ function stepWorld(dt, fdt, live) {
     // underground layer needs drawing until they reach a street exit.
     const metro=st.metro;
     metro.streamIn=(metro.streamIn || 0)-dt;
-    if (metro.streamIn<=0 || !metro.ride && metro.z<metro.path.hall) {
+    if (!metro.ride && (metro.streamIn<=0 || metro.z<metro.path.hall)) {
       streamer.update(P, velVec, false, camera);
       zones.update(P);
       metro.streamIn=.24;
-      if (metro.ride) subway.refreshHeights(P);
     }
     if (metro.transfer && !metro.ride && metro.z<4 && !metro.exitReady) {
       subway.refreshHeights(P);
@@ -879,6 +892,16 @@ function stepWorld(dt, fdt, live) {
       metro.exitReady=true;
     }
     metro.step(dt, axes(keys));
+    // Drain completed tiles every frame, even when facing backwards.
+    if (st.metro===metro && metro.ride) {
+      streamer.update(P, velVec, false, camera, metro.ride.ahead);
+      if (metro.ride.daylight) landmarks.update(P, camera, clock.elapsedTime);
+      if (metro.streamIn<=0) {
+        zones.update(P);
+        subway.refreshHeights(P);
+        metro.streamIn=.24;
+      }
+    }
     avatar.update(dt, st, fleet, velVec);
     if (live) univOnline.update(dt);
     if (!st.metro) { updateCamera(dt); subway.update(0, P, env.tod); }
