@@ -8,6 +8,7 @@ import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
 import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
+import { lift } from './drape.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
@@ -68,6 +69,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     add('brows', moves.tag(geometry(br, flat(br), []), br.from), mats.lash({ map: lineMap, colour: ink, opacity: bs.density ?? .9, powder: (bs.powder ?? .5), cell: browCell(bs.style, bs.up), near: .004, face: live }), { cast: false, order: 1 });
 
     // clothes, each cut where something above it covers it
+    const worn = [];
     for (const [i, p] of pieces.entries()) {
       await rest(); const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); await rest(); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
@@ -78,8 +80,19 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
         g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3)); g.morphAttributes.normal = turned;
       }
       if (wear[i].pattern) g.panels = p.panels ||= panelsOf(p.a.uv.length / 2, p.a.lod0, p.a.lod1, p.a.lod2); // the pieces of cloth it was cut in
-      const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
+      const m = add('cloth-' + p.name, g, cloths[i]); worn.push({ p, g, position: q, index: g.index.array || g.index, weld: p.a.weld, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
     }
+    // A jacket, coat or skirt of a seated person, lifted out of the trousers or the knees. The crowd asks for the one shape it is about to draw.
+    const drape = pose => {
+      for (const { p, g, ...upper } of worn) {
+        const k = g.poses ? g.poses.indexOf(pose) : -1; if (k < 0 || (g.draped ||= new Set()).has(pose)) continue; g.draped.add(pose);
+        const change = g.morphAttributes.position[k].array, n0 = g.attributes.normal.array, under = worn.filter(o => o.p.layer < p.layer && !o.p.skirt);
+        if (p.layer < 3 && !under.some(o => o.p.layer > 0 && !o.p.sole)) under.push({ position: gs.attributes.position.array, index: gs.index.array || gs.index, joints: gs.attributes.skinIndex.array, weights: gs.attributes.skinWeight.array });
+        lift(upper, change, under, list, p.poses[pose], /^(blazer|coat)$/.test(p.name));
+        const n = normals(upper.position.map((x, j) => x + change[j]), upper.index, upper.weld), turned = g.morphAttributes.normal[k].array; for (let j = 0; j < n.length; j++) turned[j] = n[j] - n0[j];
+      }
+    };
+    if (pictures) for (const pose of new Set(worn.flatMap(o => o.g.poses || []))) { await rest(); drape(pose); }
     await rest();
     const sway = { value: [0, 0, 0, 0] }, swing = hair?.a.sway ? createSwing((look.seed || 0) % 97) : null;
     if (hair) {
@@ -92,7 +105,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = pieces.at(-1).sole ?? -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
-    const person = { group, bones, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); if (pictures) used.splice(0).forEach(pictures.drop); skeleton.dispose(); group.removeFromParent(); } };
+    const person = { group, bones, drape, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); if (pictures) used.splice(0).forEach(pictures.drop); skeleton.dispose(); group.removeFromParent(); } };
     const cloth = group.children.filter(m => /^cloth-/.test(m.name)).map(({ geometry: g }) => ({ position: g.attributes.position.array, sit: g.poses && g.morphAttributes.position[Math.max(0, g.poses.indexOf('sit'))].array, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }));
     person.lap = measureLap(Object.fromEntries(list.map(b => [b.name, { p: b.bindP, q: b.bindQ }])), list.map(b => b.name), cloth); const lay = createLap(bones, list, person.lap);
     const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0)), seats, Math.min(9, ...pieces.map(p => p.knees ?? 9))); const under = ground?.make(person); if (under) disposables.push(under); 

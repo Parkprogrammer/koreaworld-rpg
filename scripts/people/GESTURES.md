@@ -53,6 +53,7 @@ An umbrella over two people leans towards the other one and is a fifth wider; wh
 | Work and music | `baton`, `baton_stop`, `broom`, `guitar`, `rod`, `leash` |
 | Driving and riding | `steer`, `cycle`, `scooter` |
 | Punch left and right, kick, hit, jump, fall, land, death, knocked, dragged | `punch` with `side`, `kick`, `hit`, `jump`, `fall`, `land`, `knocked_down`, `dragged` |
+| Police: hold by both arms (`arg.p`, the chest of the other one), aim with two hands | `restrain`, `aim` |
 | Swimming | `tread`, `breaststroke`, `crawl` |
 | Sky suit and parachute | `fly`, `hover`, `parachute` |
 | Tying a shoe | `tie_shoe` |
@@ -75,7 +76,7 @@ An umbrella over two people leans towards the other one and is a fifth wider; wh
 | Hot and iced takeout cup | `cup`, `cup-iced` |
 | Phone, book, cigarette, spoon, street food | `phone`, `book`, `cigarette`, `spoon`, `skewer` |
 | Cane, stroller, shopping trolley, suitcase | `cane`, `stroller`, `trolley`, `suitcase` |
-| Light baton, broom, guitar, fishing rod, leash | `baton`, `broom`, `guitar`, `fishing-rod`, `leash` |
+| Light baton, broom, guitar, fishing rod, leash, stun gun | `baton`, `broom`, `guitar`, `fishing-rod`, `leash`, `stun-gun` |
 | Jacket trims: varsity, stripe, track, argyle, pin, check | `wear[i].pattern` with the same names |
 
 ## Not the same yet
@@ -111,10 +112,12 @@ Test: `node tests/people-player.mjs`.
 
 | Field of the guest | Meaning |
 |---|---|
-| `duty` | works here: apron, name tag or white coat (`dressFor`) |
+| `duty` | works here: apron, name tag or white coat (`dressFor`); `true` alone means a uniform shirt in the colour of `col` |
 | `inside` | `true`: no winter coat. `'home'`: house slippers as well |
 | `task` | `tray`, `serve`, `prep`, `till`: what the hands do (`habits.js`) |
 | `spoon`, `cup` | things of the table with `place()`: they follow the hand |
 | `deep` | metres from the seat to where the back reaches the cushion of a sofa. Short people stay at the edge |
 
 Riders of the traffic scooters are `public/traffic-ext/scooter-people.js`. A double that something else poses (`still()`) can name a far shape with `away: { clip, hips }`. `tests/people-places.mjs` checks these.
+
+A double keeps a gesture for as long as its code asks for it: `keepDoing(n, 'aim')`, and `keepDoing(n, null)` to stop (`npc/citizen-double.js`). It answers false on the earlier avatars. Jackets, coats and skirts of seated people are lifted out of the lap once for every shape in `people/drape.js`.
