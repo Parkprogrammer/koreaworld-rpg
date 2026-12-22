@@ -210,6 +210,7 @@ assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
 assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
 // A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
 assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
+assert.ok(names(['src/streamer.js']).includes('app-ext-diet2.mjs'), 'also when the test reads it through a short helper (PR 817)');
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
 assert.ok(names(['public/racing/racing.css']).includes('kr-racing-walking-realism.mjs'));
 assert.deepEqual(names(['tests/phone.mjs', 'AGENTS.md']), ['phone.mjs']);
@@ -290,9 +291,14 @@ const sources = {
   'dynamic.mjs': "await import('../src/new.js')",
   'asset.mjs': "read('public/data/place.json')",
   'unrelated.mjs': "import '../src/other.js'",
+  'scene-cost.mjs': '', // any game source can change what the street costs to draw
 };
 const selected = plan(['src/old.js', 'src/new.js', 'public/data/place.json', 'tests/asset.mjs'],
   Object.keys(sources), name => sources[name]).selected;
-assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs']);
+assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs', 'scene-cost.mjs']);
 assert.throws(() => plan(['src/startup.js'], []), /Unknown test/);
+// The scene cost reads the build, so it stays in the build job and calls for no runner of its own.
+assert.ok(plan(['public/app-ext/block-draw.js']).selected.has('scene-cost.mjs'));
+assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
+assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('scene-cost.mjs'));
 console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');
