@@ -3,7 +3,7 @@
 //   1) 양평읍(경기 양평군) 낮 10시: moto가 달리고, c4 도로에서 나타나 c4를 골라 달림(이어지는 c4가 없을 때만 다른 길, 표본 90 % 넘게 c4), c4 도로 위 차 가운데 몫(추정)을 잰다.
 //   2) 같은 곳 밤 22시: moto 0(낮에만).
 //   3) 부산 서면(광역시, 군 아님) 낮: moto 0. 4) 서울(지방 도로망 없음): moto 0.
-//   5) 모양: 교통 팩 scooter_125:cub(짐받이 상자와 분리된 운전자, 한 대와 운전자 합계 삼각형 35,000 이하), 주차 모델과 운행 모델 확인.
+//   5) 모양: 교통 팩 scooter_125:cub(짐받이 상자와 분리된 운전자, 한 대와 운전자 합계 삼각형 20,000 이하), 주차 모델과 운행 모델 확인.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,7 +83,7 @@ async function run(la, lo, secs, hour = 12) {
   assert.ok(rider.boundingBox.max.y > 1.45 && rider.boundingBox.min.y >= .35, 'rider from footboards to helmet');
   for (const bike of [g,d]) {
     assert.ok(bike.boundingBox.max.y < 1.3, 'no baked-in rider on parked bikes');
-    assert.ok(bike.index.count + rider.index.count <= 35000*3, 'moving bike and rider budget');
+    assert.ok(bike.index.count + rider.index.count <= 20000*3, 'moving bike and rider budget');
   }
   assert.ok(TM.agentSpec.some(r => r[0] === 'moto' && r[1] === 'scooter_125' && r[2] === 'cub') && TM.freightSpec.moto?.z === 'rural');
 }

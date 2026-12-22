@@ -30,7 +30,7 @@ export function bikeParts(style = 'city', q = 1) {
   const [cy, cz] = F.crank;
 
   function wheel(z, tagged, front) {
-    const c = [0, F.hub, z], R = F.R - (F.R - F.hub > .001 ? .003 : 0), w = share ? .021 : .0175, r = R - w * 1.75, L = (color, rows, o) => lathe(color, rows, c, { n: 48, least: 20, ...o });
+    const c = [0, F.hub, z], R = F.R - (F.R - F.hub > .001 ? .003 : 0), w = share ? .021 : .0175, r = R - w * 1.75, L = (color, rows, o) => lathe(color, rows, c, { n: 48, least: 26, ...o });
     spin(tagged, () => {
       // Tyre with a tread band and a reflective line on its wall.
       if (!fine) L(rubber, [[-w * .70, r], [-w * .98, r + w * .7, share ? 0xb9bfc2 : rubber], [-w * .84, r + w * 1.1], [0, R], [w * .84, r + w * 1.1, share ? 0xb9bfc2 : rubber], [w * .98, r + w * .7], [w * .70, r]]);

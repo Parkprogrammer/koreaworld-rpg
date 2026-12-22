@@ -23,11 +23,11 @@ Triangles:
 
 | Model | Before | Now, near | Now, far |
 | --- | --- | --- | --- |
-| Scooter you drive | 5,966 | 51,309 | |
-| Delivery scooter, rider apart | 1,240 + 340 | 23,299 + 7,776 | |
-| Rural motorbike, rider apart | 1,296 + 340 | 15,700 + 7,776 | |
-| Street bicycle | 572 with its rider | 9,462 within 45 m | 516 |
-| Station with three bikes | 897 | 23,502 within 32 m | 2,352 |
+| Scooter you drive | 5,966 | 18,299 | |
+| Delivery scooter, rider apart | 1,240 + 340 | 14,231 + 4,208 | |
+| Rural motorbike, rider apart | 1,296 + 340 | 11,068 + 4,208 | |
+| Street bicycle | 572 with its rider | 5,984 within 45 m | 516 |
+| Station with three bikes | 897 | 17,940 within 32 m | 2,352 |
 
 ## 한국어
 
@@ -41,8 +41,8 @@ Triangles:
 
 | 삼각형 수 | 이전 | 가까울 때 | 멀 때 |
 | --- | --- | --- | --- |
-| 직접 타는 스쿠터 | 5,966 | 51,309 | |
-| 배달 스쿠터 + 운전자 | 1,240 + 340 | 23,299 + 7,776 | |
-| 시골 오토바이 + 운전자 | 1,296 + 340 | 15,700 + 7,776 | |
-| 거리 자전거 | 사람 포함 572 | 45 m 안 9,462 | 516 |
-| 자전거 세 대가 선 대여소 | 897 | 32 m 안 23,502 | 2,352 |
+| 직접 타는 스쿠터 | 5,966 | 18,299 | |
+| 배달 스쿠터 + 운전자 | 1,240 + 340 | 14,231 + 4,208 | |
+| 시골 오토바이 + 운전자 | 1,296 + 340 | 11,068 + 4,208 | |
+| 거리 자전거 | 사람 포함 572 | 45 m 안 5,984 | 516 |
+| 자전거 세 대가 선 대여소 | 897 | 32 m 안 17,940 | 2,352 |

@@ -275,7 +275,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const g = new THREE.Group(), lib = G.THREE; G.scene.add(g);
     Promise.all([import(/* @vite-ignore */ U('traffic-ext/bicycle.js')), import(/* @vite-ignore */ U('traffic-ext/cycle-rider.js'))]).then(([b, r]) => {
       bikeKit = { F: b.FIT.share, fit: r.fitCyclist };
-      const o = new lib.Mesh(b.bikeGeometry(lib, 'share'), b.bikeMaterial(lib, 'share', turn)); o.castShadow = true; g.add(o);
+      const o = new lib.Mesh(b.bikeGeometry(lib, 'share', .75), b.bikeMaterial(lib, 'share', turn)); o.castShadow = true; g.add(o);
     }).catch(() => {});
     return g;
   };

@@ -90,7 +90,7 @@ export function fitCyclist(THREE, w, F) {
 export function createCycleFleet(THREE, scene, name, riders) {
   // `mesh` holds every bicycle with a plain outline model: the distance, all shadows, and the places other modules read. Bicycles near
   // the player are drawn by `near` with the full model, packed to the front, and folded away in `mesh`.
-  const F = FIT.city, N = riders.length, g = bikeGeometry(THREE, 'city', 0), full = bikeGeometry(THREE, 'city', .6), mat = bikeMaterial(THREE);
+  const F = FIT.city, N = riders.length, g = bikeGeometry(THREE, 'city', 0), full = bikeGeometry(THREE, 'city', .4), mat = bikeMaterial(THREE);
   const mesh = new THREE.InstancedMesh(g, mat, N), near = new THREE.InstancedMesh(full, mat, N), close = new Set();
   const turns = new mesh.instanceMatrix.constructor(new Float32Array(N * 2), 2), nearTurns = turns.clone(), HUE = new THREE.Color();
   g.setAttribute('aTurn', turns); full.setAttribute('aTurn', nearTurns);

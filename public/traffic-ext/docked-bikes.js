@@ -31,7 +31,7 @@ export function emptyRack(THREE, g) {
 // Bikes for the stations of an instanced mesh. `material` is the opaque vertex-colour material of the street props.
 export function dockBikes(THREE, scene, stations, material) {
   const cap = stations.instanceMatrix.count * DOCKED.length, mat = Object.assign(material.clone(), { onBeforeCompile: material.onBeforeCompile, side: THREE.DoubleSide });
-  const [near, far] = [.3, 0].map((q, i) => {
+  const [near, far] = [.2, 0].map((q, i) => {
     const m = new THREE.InstancedMesh(bikeGeometry(THREE, 'share', q), mat, i ? cap : 24);
     m.name = 'docked-bikes-' + (i ? 'far' : 'near'); m.frustumCulled = false; m.count = 0; m.visible = false;
     scene.add(m);
