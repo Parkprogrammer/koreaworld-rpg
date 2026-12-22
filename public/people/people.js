@@ -40,6 +40,8 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     const rest = pictures ? breathe : () => {}, used = [], texture = (n, o) => { used.push(n); return open(n, o); };
     const s = look.sex === 'm' ? 'm' : 'f', wear = [...dressed(look.wear || []), look.shoes || { name: 'sneakers' }], colour = hexLin(look.hair?.colour ?? 0x1c1613);
     const [body, faces, hair, ...pieces] = await Promise.all([pack(`body-${s}`), pack('faces'), look.hair?.style ? pack(`hair-${look.hair.style}`) : null, ...wear.map(w => pack(`${w.name}-${s}`))]);
+    // a shirt is tucked into a skirt: the skirt goes over it, its loose hem would hang through the seated lap
+    if (pieces.some(p => /^(shirt|blouse|police-shirt)/.test(p.name))) pieces.forEach((p, i) => { if (/^skirt-/.test(p.name) && p.layer < 1.6 && p.a.tuck) pieces[i] = { ...p, layer: 1.6 }; });
     let hem = 0; if (pieces.some(p => p.skirt && p.layer <= 2)) { // nobody is bare under a skirt
       hem = hemOf(body, pieces); if (needsShorts(pieces)) { pieces.unshift(shortsFrom(await pack(`leggings-${s}`), body, hem)); wear.unshift({ name: 'leggings', tint: INK }); }
     }

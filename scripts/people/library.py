@@ -153,7 +153,7 @@ class Library:
     # ---- clothes
     def worn(self, s, name):
         """Drape a piece together with what belongs under it."""
-        F = self.figure(s); g = cast.WARDROBE[name]; g = {**cast.WARDROBE[g['like']], **g} if 'like' in g else g
+        F = self.figure(s); g = cast.garment(name)
         if 'ready' in g: return g, ready.make(F, g['ready'], self.a.ready, [self.worn(s, k)[1] for k in g.get('over', [])], g.get('cage') and self.worn(s, g['cage'])[1], **g.get('fit', {}))
         if g['kind'] == 'skin': return g, bottoms.second_skin(F, **g['sew'].get(s, {}))
         stack = [cast.WARDROBE[k] | {'name': k} for k in (g.get('over', []) if isinstance(g.get('over', []), list) else g['over'][s])] + [g | {'name': name}]
@@ -296,7 +296,7 @@ class Library:
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--hair', help='folder with the borrowed MakeHuman hair, see HAIR-CREDITS.md'); p.add_argument('--store'); p.add_argument('--ready', default=os.path.expanduser('~/.cache/koop-ready'), help='where ready-made garments are kept once downloaded'); p.add_argument('names', nargs='*')
     a = p.parse_args(); L = Library(a)
-    todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_'] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
+    todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_' and n not in cast.PATTERNS] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:
         if n == 'faces': L.faces()
         elif n in ('shared', 'skins'):
