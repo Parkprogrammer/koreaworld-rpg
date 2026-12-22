@@ -62,7 +62,7 @@ function profile(buckets, limit, draws) {
     }
   };
 }
-const nearSection = profile(near, 2300, 4);
+const nearSection = profile(near, 2700, 4);
 nearSection(8, 16);
 nearSection(104, 11 + 5 * (4/7)**3);
 nearSection(232, 11);
@@ -178,9 +178,12 @@ assert.ok(Math.abs(c*dx-s*dz-25.8)<.10 && Math.abs(s*dx+c*dz-2.565)<.15, 'awning
 const glb = fs.readFileSync('public/' + meta.glb);
 const size = glb.readUInt32LE(12);
 const json = JSON.parse(glb.subarray(20, 20 + size));
-assert.equal(json.images.length, 1);
+assert.equal(json.images.length, 2);
+assert.ok(json.materials.some(m => m.normalTexture && m.name === 'Gold mirror panes'), 'tilted mirror panes');
+// The colour sheet is the PNG that carries the emissive rooms.
+const sheet = json.textures[json.materials.find(m => m.emissiveTexture).emissiveTexture.index].source;
 assert.ok(glb.length <= 160 * 1024, '63 Building transfer budget');
-const image = json.bufferViews[json.images[0].bufferView];
+const image = json.bufferViews[json.images[sheet].bufferView];
 const start = 28 + size + (image.byteOffset || 0);
 const {data, width, height} = PNG.sync.read(glb.subarray(start, start + image.byteLength));
 assert.ok(width <= 1024 && height <= 1024, 'single 1K atlas');
@@ -220,7 +223,7 @@ assert.ok(flight[7] > 90 && flight[7] > 2*flight[0], 'warm spill under the canop
 // Avoid two surfaces competing for depth on the long river view. The
 // opaque shadow caster must not sit just behind the outward face.
 const shell = meshes.filter(m => !m.material.emissiveMap);
-for (const side of [-1, 1]) for (const y of [24, 56, 120, 152, 200]) {
+for (const side of [-1, 1]) for (const y of [26, 56, 120, 152, 200]) {
   const glass = look(4, y, side*20, 0, -side);
   const back = look(4, y, side*20, 0, -side, shell);
   assert.ok(glass.object.material.emissiveMap && (!back || back.distance > glass.distance+1));
