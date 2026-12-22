@@ -25,3 +25,17 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     ACTS.map((n, j) => n + ' ' + (x.h[j] / x.n).toFixed(2)).join('  '), '| leaves home', (100 * x.movers / x.n).toFixed(0) + '%',
     'first out', (x.leave / x.movers).toFixed(2), 'last back', (x.back / x.movers).toFixed(2), '| outing', (100 * x.goers / x.n).toFixed(0) + '%');
 }
+// 126회차: 취업 역할(WORKER, SHOPKEEPER, NIGHT) 가운데 그날 근무가 있는 사람의 비율. 2023년 근로환경조사는 토요일 근무 26.9%, 일요일 10.7%
+//   (한 달 기준 응답이라 어느 한 날의 비율보다 높다). 모형은 토요일(5)과 일요일(6)에 같은 규칙을 쓴다.
+{
+  const EMP = new Set(['WORKER', 'SHOPKEEPER', 'NIGHT']);
+  for (const [label, day, weekend] of [['weekday', 2, false], ['saturday', 5, true], ['sunday', 6, true]]) {
+    let n = 0, w = 0;
+    for (let i = 0; i < N; i++) {
+      if (!EMP.has(ROLES[P.role[i]])) continue; n++;
+      const k = CS.daySchedule(P, i, day, weekend, seg);
+      for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; }
+    }
+    console.log('employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
+  }
+}
