@@ -1,3 +1,4 @@
+export {offload,fetchModel,warm,swap,enqueue} from './delivery.js';
 // Photo-guided settings in metres, front = +Z. The planting and furniture
 // coordinates are estimates, not survey points. Recycle with each detailed GLB.
 const obstacles=new Map();

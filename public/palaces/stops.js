@@ -1,5 +1,6 @@
 import {survey} from './survey.js';
 const stories={
+  '15114526':['명정전 마당 남쪽을 따라 이어지는 행각입니다. 기둥 사이로 마당을 바라보세요.','Look between the posts of the south gallery toward the courtyard of Myeongjeongjeon.'],
   '15115296':['자경전 동북쪽의 전각입니다. 대청을 중심으로 양쪽으로 이어진 방과 긴 처마를 살펴보세요.','This hall lies northeast of Jagyeongjeon. Notice the rooms on either side of the central hall.'],
   '15115248':['왕이 정사를 보던 사정전 동쪽의 만춘전입니다. 문 안쪽의 기둥과 천장 짜임을 살펴보세요.','Manchunjeon stands east of Sajeongjeon. Look up at the timber joints.'],
   '15115295':['왕세자가 생활하던 동궁의 전각입니다. 마루를 중심으로 양옆 방을 살펴보세요.','This hall served the crown prince. Compare the rooms on either side of the wooden floor.'],
