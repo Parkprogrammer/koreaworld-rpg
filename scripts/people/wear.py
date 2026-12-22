@@ -74,7 +74,7 @@ def kept(store, make, panels, *inputs):
     return pickle.load(open(path, 'rb'))
 
 
-SKIRTED = ('coat', 'skirt')
+SKIRTED = ('coat', 'skirt', 'dress')
 
 
 def ankles(W, names, share=.3):
@@ -83,6 +83,31 @@ def ankles(W, names, share=.3):
     for s in 'LR':
         f = [names.index(f'Foot.{s}'), names.index(f'Toe.{s}')]; W[:, names.index(f'LowerLeg.{s}')] += W[:, f].sum(1) * (1 - share); W[:, f[0]] = W[:, f].sum(1) * share; W[:, f[1]] = 0
     return W
+
+
+def over_heels(v, shoes, feet, room=.010):
+    """Draw a narrow hem out over the back of the shoe, so that no heel comes through it when the foot turns."""
+    v = v.copy(); p = np.vstack([p for p, _, _ in shoes])
+    for foot in feet:
+        side = np.sign(foot[0]); c = foot[[0, 2]]; polar = lambda q: (np.arctan2(q[:, 0] - c[0], c[1] - q[:, 2]), np.hypot(q[:, 0] - c[0], q[:, 2] - c[1]))          # angle 0 points backwards
+        a, r = polar(p); k = (p[:, 0] * side > 0) & (abs(a) < 1.9) & (p[:, 1] > .015); bins = np.linspace(-1.8, 1.8, 25); most = np.array([r[k & (abs(a - b) < .15)].max(initial=0) for b in bins])
+        a, r = polar(v); i = np.where((v[:, 0] * side > 0) & (abs(a) < 1.7) & (v[:, 1] < .16))[0]; soft = np.clip((1.7 - abs(a[i])) / .5, 0, 1) * np.clip((.16 - v[i, 1]) / .07, 0, 1)
+        grow = np.maximum(np.interp(a[i], bins, most) + room - r[i], 0) * soft / np.maximum(r[i], .01); v[i, 0] += (v[i, 0] - c[0]) * grow; v[i, 2] += (v[i, 2] - c[1]) * grow
+    return v
+
+
+def yoke(b, v, crotch, room=.001, low=.055, flare=.8):
+    """The top of a skirt lies on the hips, so that a sweater hangs over it. It opens only from `low` above the crotch."""
+    names = b['rig'].names; body = b['v'][b['W'][:, [names.index(k) for k in ('Hips', 'Body', 'Abdomen', 'Torso', 'Chest', 'UpperLeg.L', 'UpperLeg.R') if k in names]].sum(1) > .5]; v = v.copy()
+    c = np.array([0, body[abs(body[:, 1] - crotch - .10) < .02][:, 2].mean()]); turn = np.linspace(-np.pi, np.pi, 73); d = np.stack([np.sin(turn), np.cos(turn)], 1); ys = np.arange(crotch - .02, v[:, 1].max() + .02, .01); R = []
+    for y in ys:                                            # support of the outline, as cloth spans hollows, turned back into a radius
+        q = body[abs(body[:, 1] - y) < .009][:, [0, 2]] - c
+        if len(q) < 20: R.append(R[-1]); continue          # above the waist
+        h = (q @ d.T).max(0); R.append((h[None] / np.maximum(np.cos(turn[:, None] - turn[None]), .05)).min(1, where=np.cos(turn[:, None] - turn[None]) > .05, initial=9))
+    R = np.maximum.accumulate(np.array(R)[::-1])[::-1]; a = np.arctan2(v[:, 0] - c[0], v[:, 2] - c[1]); r = np.hypot(v[:, 0] - c[0], v[:, 2] - c[1]); i = np.clip((v[:, 1] - ys[0]) / .01, 0, len(ys) - 1.001); j = np.clip((a + np.pi) / (2 * np.pi) * 72, 0, 71.999)
+    i0, j0 = i.astype(int), j.astype(int); fi, fj = i - i0, j - j0; most = (R[i0, j0] * (1 - fj) + R[i0, j0 + 1] * fj) * (1 - fi) + (R[i0 + 1, j0] * (1 - fj) + R[i0 + 1, j0 + 1] * fj) * fi
+    down = np.maximum(crotch + low - v[:, 1], 0); most = most + room + down * flare * down / (down + .06); k = np.minimum(1, most / np.maximum(r, .01)); v[:, 0] = c[0] + (v[:, 0] - c[0]) * k; v[:, 2] = c[1] + (v[:, 2] - c[1]) * k
+    return v
 
 
 def swing(W, names, v, crotch, share=.95):
@@ -97,17 +122,19 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
     """shoes: [(points in the bind pose, triangles, weights)], so that trousers fall on them. wear: [(name, kind, options)] from the skin outwards. Returns the sewn clothes, in both poses."""
     names = b['rig'].names; part = lambda keys: b['W'][:, [i for i, n in enumerate(names) if n[:4] in keys]].sum(1) > .6
     m, at = measure.measure(b); fingers, hand = part(HAND[1:]), part(HAND); whole = b['t'][~fingers[b['t']].any(1)]; palm = hand[whole].any(1)
-    v, t, n = b['v'], whole, b['n']; out = {}
-    for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); t = np.vstack([t, f + len(v)]); m_ = garment.normals(p, f); n = np.vstack([n, m_]); v = np.vstack([v, p + m_ * .007])          # room for laces and tongue
+    v, t, n = b['v'], whole, b['n']; out, worn = {}, []
+    for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); worn.append((p, f, w)); t = np.vstack([t, f + len(v)]); m_ = garment.normals(p, f); n = np.vstack([n, m_]); v = np.vstack([v, p + m_ * .007])          # room for laces and tongue
     for name, kind, options in wear:
         P, S, X, H = cut.GARMENTS[kind](home, b, m, at, step=step, **options); ps, ss = cut.assemble(P, S, X, step)
-        k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind == 'trousers' else True         # hands never catch in trousers, but they carry a cuff
+        k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind in ('trousers', 'skirt') else True         # hands never catch in trousers, but they carry a cuff
         q = kept(store, lambda: sew.sew(ps, ss, sew.Field(v, t[k], n), hold=H), ps, ss, v, t[k], H); q['n'] = garment.normals(q['v'], q['t']); out[name] = q
+        if kind == 'trousers' and worn: q['v'] = over_heels(q['v'], worn, [b['J'][f'Foot.{s}'] for s in 'LR']); q['n'] = garment.normals(q['v'], q['t'])
+        if kind == 'skirt': q['v'] = yoke(b, q['v'], at['crotch']); q['n'] = garment.normals(q['v'], q['t'])
         if kind in cut.COLLARS:
             both = lambda a, c: np.vstack([a, c]); q = cut.turned_collar(q, sew.Field(both(v, q['v']), both(t[k], q['t'] + len(v)), both(n, q['n'])), (0, at['zc'] - .02), **cut.COLLARS[kind]); q['n'] = garment.normals(q['v'], q['t'])
         t = np.vstack([t, q['t'] + len(v)]); v = np.vstack([v, q['v']]); n = np.vstack([n, q['n']])
         q['W'] = follow(b, q['v'], q['t'], q['weld'], sleeves=arms(q))
-        if kind == 'trousers': q['W'] = ankles(q['W'], names)
+        if kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
         if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
         q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out

@@ -5,36 +5,41 @@ Every value is a design choice for an invented face or an estimate, never a meas
 from figure import both, spec
 
 FACE_F = {
-    'eyebrows/eyebrows-angle|down|up': .38, 'forehead/forehead-scale-vert|decr|incr': -.35, 'forehead/forehead-trans|backward|forward': .1,
-    'head/head-oval': .55, 'head/head-fat|decr|incr': -.25, 'head/head-scale-horiz|decr|incr': -.25, 'head/head-age|decr|incr': -.5,
+    'eyebrows/eyebrows-angle|down|up': .1, 'forehead/forehead-scale-vert|decr|incr': -.35, 'forehead/forehead-trans|backward|forward': .1,
+    'head/head-oval': .55, 'head/head-fat|decr|incr': -.45, 'head/head-scale-horiz|decr|incr': -.25, 'head/head-age|decr|incr': -.5,
     'chin/chin-width|decr|incr': -.55, 'chin/chin-height|decr|incr': -.25, 'chin/chin-prominent|decr|incr': .15, 'chin/chin-triangle': .35, 'chin/chin-bones|decr|incr': -.5,
-    'cheek/*cheek-bones|decr|incr': -.35, 'cheek/*cheek-volume|decr|incr': .1,
-    'eyes/*eye-scale|decr|incr': .16, 'eyes/*eye-height2|decr|incr': .1, 'eyes/*eye-height1|decr|incr': -.1, 'eyes/*eye-corner2|down|up': -.03, 'eyes/*eye-epicanthus|in|out': .25, 'eyes/*eye-eyefold|down|up': .3, 'eyes/*eye-bag|decr|incr': -.4,
+    'cheek/*cheek-bones|decr|incr': -.35, 'cheek/*cheek-volume|decr|incr': -.05,
+    'eyes/*eye-scale|decr|incr': .55, 'eyes/*eye-height2|decr|incr': .15, 'eyes/*eye-height1|decr|incr': -.1, 'eyes/*eye-corner1|down|up': .45, 'eyes/*eye-corner2|down|up': -.25, 'eyes/*eye-trans|in|out': .1, 'eyes/*eye-push1|in|out': .5, 'eyes/*eye-push2|in|out': .4, 'eyes/*eye-epicanthus|in|out': .25, 'eyes/*eye-eyefold|down|up': .3, 'eyes/*eye-bag|decr|incr': -.4,
     'nose/nose-width1|decr|incr': -.4, 'nose/nose-width2|decr|incr': -.35, 'nose/nose-width3|decr|incr': -.45, 'nose/nose-flaring|decr|incr': -.4, 'nose/nose-point-width|decr|incr': -.4, 'nose/nose-hump|decr|incr': .1, 'nose/nose-scale-vert|decr|incr': -.12, 'nose/nose-point|down|up': .25, 'nose/nose-volume|decr|incr': -.25, 'nose/nose-greek|decr|incr': .3,
-    'mouth/mouth-scale-horiz|decr|incr': -.3, 'mouth/mouth-lowerlip-volume|decr|incr': -.35, 'mouth/mouth-scale-vert|decr|incr': -.25, 'mouth/mouth-upperlip-volume|decr|incr': -.1, 'mouth/mouth-cupidsbow|decr|incr': .3, 'mouth/mouth-angles|down|up': .18,
+    'mouth/mouth-scale-horiz|decr|incr': -.28, 'mouth/mouth-lowerlip-volume|decr|incr': -.45, 'mouth/mouth-lowerlip-height|decr|incr': -.3, 'mouth/mouth-upperlip-height|decr|incr': -.25, 'mouth/mouth-scale-vert|decr|incr': -.6, 'mouth/mouth-upperlip-volume|decr|incr': -.1, 'mouth/mouth-cupidsbow|decr|incr': .3, 'mouth/mouth-angles|down|up': .18,
     'neck/neck-scale-horiz|decr|incr': -.25, 'torso/torso-scale-horiz|decr|incr': -.2}
 FACE_M = {
-    'eyebrows/eyebrows-angle|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-vert|decr|incr': -.3,
-    'head/head-oval': .3, 'head/head-fat|decr|incr': -.4, 'head/head-scale-horiz|decr|incr': -.2, 'head/head-age|decr|incr': -.35,
-    'chin/chin-width|decr|incr': .05, 'chin/chin-height|decr|incr': .2, 'chin/chin-prominent|decr|incr': .35, 'chin/chin-bones|decr|incr': .25, 'neck/neck-scale-horiz|decr|incr': .25,
+    'eyebrows/eyebrows-angle|down|up': .25, 'eyebrows/eyebrows-trans|backward|forward': .4, 'eyebrows/eyebrows-trans|down|up': -.25, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-vert|decr|incr': -.7,
+    'head/head-oval': .3, 'head/head-fat|decr|incr': -.4, 'head/head-scale-horiz|decr|incr': -.35, 'head/head-age|decr|incr': -.35,
+    'chin/chin-width|decr|incr': -.15, 'chin/chin-height|decr|incr': 0, 'chin/chin-prominent|decr|incr': .35, 'chin/chin-bones|decr|incr': .2, 'neck/neck-scale-horiz|decr|incr': .25,
     'cheek/*cheek-bones|decr|incr': -.2,
-    'eyes/*eye-scale|decr|incr': .2, 'eyes/*eye-height1|decr|incr': -.1, 'eyes/*eye-height3|decr|incr': -.1, 'eyes/*eye-epicanthus|in|out': .2, 'eyes/*eye-eyefold|down|up': .2, 'eyes/*eye-bag|decr|incr': -.3,
-    'nose/nose-width1|decr|incr': -.3, 'nose/nose-width2|decr|incr': -.3, 'nose/nose-width3|decr|incr': -.4, 'nose/nose-flaring|decr|incr': -.35, 'nose/nose-point-width|decr|incr': -.3, 'nose/nose-hump|decr|incr': .2, 'nose/nose-volume|decr|incr': -.15, 'nose/nose-greek|decr|incr': .35,
-    'mouth/mouth-lowerlip-volume|decr|incr': .1, 'mouth/mouth-angles|down|up': .2, 'mouth/mouth-scale-horiz|decr|incr': -.05,
+    'eyes/*eye-scale|decr|incr': .5, 'eyes/*eye-height3|decr|incr': .25, 'eyes/*eye-corner1|down|up': .55, 'eyes/*eye-corner2|down|up': -.15, 'eyes/*eye-push1|in|out': .5, 'eyes/*eye-push2|in|out': .5, 'eyes/*eye-epicanthus|in|out': .2, 'eyes/*eye-eyefold|down|up': .2, 'eyes/*eye-bag|decr|incr': -.3,
+    'nose/nose-width1|decr|incr': -.5, 'nose/nose-width2|decr|incr': -.5, 'nose/nose-width3|decr|incr': -.55, 'nose/nose-flaring|decr|incr': -.35, 'nose/nose-point-width|decr|incr': -.3, 'nose/nose-hump|decr|incr': .15, 'nose/nose-scale-vert|decr|incr': -.1, 'mouth/mouth-trans|down|up': .45, 'mouth/mouth-trans|backward|forward': -.25, 'mouth/mouth-philtrum-volume|decr|incr': -.4, 'nose/nose-volume|decr|incr': -.15, 'nose/nose-greek|decr|incr': .35,
+    'mouth/mouth-lowerlip-volume|decr|incr': -.3, 'mouth/mouth-lowerlip-height|decr|incr': -.35, 'mouth/mouth-upperlip-height|decr|incr': .1, 'mouth/mouth-upperlip-volume|decr|incr': -.2, 'mouth/mouth-cupidsbow|decr|incr': .3, 'mouth/mouth-angles|down|up': .2, 'mouth/mouth-scale-horiz|decr|incr': .2,
     'torso/torso-scale-horiz|decr|incr': -.3, 'torso/torso-vshape|decr|incr': -.2}
 # about 1.62 m and 1.74 m tall (estimates close to the national averages of young adults)
 REF = {'f': dict(sex='female', ages={'young': 1}, muscle=.42, weight=.36, height=.59, ideal=.6, detail=both(FACE_F)),
        'm': dict(sex='male', ages={'young': 1}, muscle=.5, weight=.42, height=.58, ideal=.5, detail=both(FACE_M))}
-BROW = {'f': dict(up=.0065, inner=.003), 'm': dict(up=.004, inner=.001)}
+
+def kid(r, share):
+    """Children: boys get the softer details of the girl's face, a grown man's nose and jaw make a child look old."""
+    o = spec(r, ages={'child': share, 'young': 1 - share} if share < 1 else {'child': 1}); soft = both(FACE_F); w = .9 * share if r['sex'] == 'male' else 0
+    o['detail'] = {k: (1 - w) * o['detail'].get(k, 0) + w * soft.get(k, 0) for k in {**o['detail'], **soft}}; return o
+
 
 # whole body, one full step each. The game adds a share of them.
 SHAPES = {'heavy': lambda r: spec(r, weight=.86), 'light': lambda r: spec(r, weight=.12), 'tall': lambda r: spec(r, height=r['height'] + .2), 'short': lambda r: spec(r, height=r['height'] - .2),
-          'strong': lambda r: spec(r, muscle=.85), 'old': lambda r: spec(r, ages={'old': 1}), 'mid': lambda r: spec(r, ages={'old': .45, 'young': .55}), 'child': lambda r: spec(r, ages={'child': 1}), 'teen': lambda r: spec(r, ages={'child': .4, 'young': .6})}
+          'strong': lambda r: spec(r, muscle=.85), 'old': lambda r: spec(r, ages={'old': 1}), 'mid': lambda r: spec(r, ages={'old': .45, 'young': .55}), 'child': lambda r: kid(r, 1), 'teen': lambda r: kid(r, .4)}
 
 # face features, one full step to each side ('+' and '-'), shared by both sexes
 FEATURES = {
-    'eyeSize': {'eyes/*eye-scale|decr|incr': .45}, 'eyeOpen': {'eyes/*eye-height2|decr|incr': .55, 'eyes/*eye-height1|decr|incr': .3, 'eyes/*eye-height3|decr|incr': .3}, 'eyeTilt': {'eyes/*eye-corner2|down|up': .4, 'eyes/*eye-corner1|down|up': -.2},
-    'eyeFold': {'eyes/*eye-eyefold|down|up': .7}, 'eyeApart': {'eyes/*eye-trans|in|out': .45}, 'eyeInner': {'eyes/*eye-epicanthus|in|out': .7}, 'eyeBag': {'eyes/*eye-bag|decr|incr': .8},
+    'eyeSize': {'eyes/*eye-scale|decr|incr': .45}, 'eyeOpen': {'eyes/*eye-height2|decr|incr': .55, 'eyes/*eye-height1|decr|incr': .3, 'eyes/*eye-height3|decr|incr': .3}, 'eyeTilt': {'eyes/*eye-corner1|down|up': .7, 'eyes/*eye-corner2|down|up': -.35},
+    'eyeFold': {'eyes/*eye-eyefold|down|up': .7}, 'eyeWide': {'eyes/*eye-push1|in|out': .5, 'eyes/*eye-push2|in|out': .35}, 'eyeApart': {'eyes/*eye-trans|in|out': .45}, 'eyeInner': {'eyes/*eye-epicanthus|in|out': .7}, 'eyeBag': {'eyes/*eye-bag|decr|incr': .8},
     'noseWidth': {'nose/nose-width1|decr|incr': .35, 'nose/nose-width2|decr|incr': .45, 'nose/nose-width3|decr|incr': .5, 'nose/nose-flaring|decr|incr': .3}, 'noseLength': {'nose/nose-scale-vert|decr|incr': .45}, 'noseBridge': {'nose/nose-greek|decr|incr': .5, 'nose/nose-hump|decr|incr': .35}, 'noseTip': {'nose/nose-point|down|up': .55}, 'noseVolume': {'nose/nose-volume|decr|incr': .5, 'nose/nose-point-width|decr|incr': .4},
     'mouthWidth': {'mouth/mouth-scale-horiz|decr|incr': .45}, 'lipUpper': {'mouth/mouth-upperlip-volume|decr|incr': .55, 'mouth/mouth-upperlip-height|decr|incr': .3}, 'lipLower': {'mouth/mouth-lowerlip-volume|decr|incr': .55, 'mouth/mouth-lowerlip-height|decr|incr': .3}, 'mouthTilt': {'mouth/mouth-angles|down|up': .45}, 'mouthHeight': {'mouth/mouth-trans|down|up': .4},
     'jawWidth': {'chin/chin-width|decr|incr': .5, 'chin/chin-bones|decr|incr': .5}, 'chinHeight': {'chin/chin-height|decr|incr': .45}, 'chinForward': {'chin/chin-prominent|decr|incr': .5}, 'cheekBone': {'cheek/*cheek-bones|decr|incr': .55}, 'cheekFull': {'cheek/*cheek-volume|decr|incr': .7, 'cheek/*cheek-inner|decr|incr': .3},
@@ -42,8 +47,8 @@ FEATURES = {
 FORMS = {'round': {'head/head-round': .8}, 'square': {'head/head-square': .7}, 'long': {'head/head-rectangular': .8}, 'heart': {'head/head-invertedtriangular': .7}, 'diamond': {'head/head-diamond': .7}}
 
 U = 'expression/units/asian/'
-EXPRESSIONS = {'blink': {U + 'eye-left-closure': 1, U + 'eye-right-closure': 1}, 'smile': {U + 'mouth-corner-puller': .8, U + 'eye-left-slit': .25, U + 'eye-right-slit': .25, U + 'mouth-retraction': .15}, 'open': {U + 'mouth-open': .7}, 'round': {U + 'mouth-pursing': .7, U + 'mouth-open': .2},
-               'brows': {U + 'eyebrows-left-up': .8, U + 'eyebrows-right-up': .8, U + 'eye-left-opened-up': .4, U + 'eye-right-opened-up': .4}, 'frown': {U + 'eyebrows-left-down': .8, U + 'eyebrows-right-down': .8, U + 'mouth-compression': .3}, 'sad': {U + 'eyebrows-left-inner-up': .9, U + 'eyebrows-right-inner-up': .9, U + 'mouth-depression': .6}}
+EXPRESSIONS = {'blink': {U + 'eye-left-closure': 1, U + 'eye-right-closure': 1}, 'smile': {U + 'mouth-corner-puller': .5, U + 'mouth-retraction': .3, 'mouth/mouth-scale-horiz|decr|incr': .25, U + 'eye-left-slit': .4, U + 'eye-right-slit': .4, 'cheek/*cheek-trans|down|up': .6, 'cheek/*cheek-volume|decr|incr': .45, 'eyes/*eye-bag|decr|incr': .25}, 'open': {U + 'mouth-open': .7}, 'round': {U + 'mouth-pursing': .7, U + 'mouth-open': .2},
+               'brows': {U + 'eyebrows-left-up': .6, U + 'eyebrows-right-up': .6, U + 'eye-left-opened-up': .4, U + 'eye-right-opened-up': .4}, 'frown': {U + 'eyebrows-left-down': .8, U + 'eyebrows-right-down': .8, U + 'mouth-compression': .3}, 'sad': {U + 'eyebrows-left-inner-up': .9, U + 'eyebrows-right-inner-up': .9, U + 'mouth-depression': .6}}
 
 # clothes: how the piece is sewn, what it is worn over while it is draped, how it is painted, and the colours it comes in (tints of the painted cloth)
 FIT = dict(chestEase=.16, hipsEase=.12, bicepsEase=.22, lengthBonus=.08)
@@ -51,8 +56,30 @@ WARDROBE = {
     'jeans': dict(kind='trousers', layer=1, paint='jeans', sew={'f': dict(lengthBonus=-.045, narrow=(.9, .86)), 'm': dict(lengthBonus=-.045)}, look=dict(wash=(.14, .21, .33), pale=(.36, .46, .6))),
     'jeans-dark': dict(like='jeans', paint='jeans', look=dict(wash=(.045, .047, .055), pale=(.10, .10, .11), thread=(.05, .05, .055), fade=.2)),
     'sweater': dict(kind='sweater', layer=2, over=['jeans'], paint='knit', sew={'f': {**FIT, 'sleeveLengthBonus': -.06}, 'm': {**FIT, 'sleeveLengthBonus': -.03}}, look=dict(colour=(.62, .60, .57))),
+    'sweater-v': dict(kind='pullover', layer=2, over=['jeans', 'shirt'], paint='knit', sew={}, look=dict(colour=(.62, .60, .57))),          # room for a shirt below
+    'shirt': dict(kind='shirt', layer=1.5, over=['jeans'], paint='shirting', sew={}, look=dict()),
+    'tee': dict(kind='tee', layer=2, over=['jeans'], paint='tshirt', sew={}, look=dict()),
+    'blouse': dict(kind='blouse', layer=1.5, over=['jeans'], paint='shirting', sew={}, look=dict()),
+    'hoodie': dict(kind='hoodie', layer=2, over=['jeans'], paint='sweat', sew={}, look=dict()),
+    'cardigan': dict(kind='cardigan', layer=3, over=['jeans', 'shirt'], paint='cardigan', sew={}, look=dict()),
+    'fleece': dict(kind='fleece', layer=4, over=['jeans', 'sweater'], paint='pile', sew={}, look=dict()),
+    'vest': dict(kind='vest', layer=4, over=['jeans', 'sweater'], paint='quilted', sew={}, look=dict(colour=(.58, .57, .55), zip_=(.42, .41, .40))),
+    'blazer': dict(kind='blazer', layer=3, over=['jeans', 'shirt'], paint='tailoring', sew={'m': dict(sleeveLengthBonus=-.020)}, look=dict()),
+    'coat-long': dict(kind='coat', layer=4, over=['jeans', 'sweater'], paint='tailoring', sew={}, look=dict(rows=3, pitch=.13, r=.0135, wide=.092, flap=-.52, pocket=(.040, .190), fh=.060, welt=False, amt=.8, fuzz=.5, fleck=.07, pad=.006)),
+    'puffer-long': dict(kind='coat', layer=4, over=['jeans', 'sweater'], paint='quilted', sew={'any': dict(padded=True)}, look=dict(colour=(.60, .59, .57), zip_=(.42, .41, .40))),
     'puffer': dict(kind='puffer', layer=4, over=['jeans', 'sweater'], paint='quilted', sew={}, look=dict(colour=(.62, .61, .59), zip_=(.5, .49, .47))),
-    'coat': dict(kind='coat', layer=4, over=['jeans', 'sweater'], paint='woollen', sew={}, look=dict(colour=(.62, .60, .56))),
+    'coat': dict(kind='coat', layer=4, over=['jeans', 'sweater'], paint='tailoring', sew={'any': dict(v=.25, low=.65, draft=dict(cutaway=0., longer=.20, flare=.024), hipsEase=.27)}, look=dict(rows=3, pitch=.125, r=.0125, wide=.086, flap=-.50, pocket=(.042, .182), fh=.058, welt=False, amt=.8, fuzz=.5, fleck=.07, pad=.006)),
+    'slacks': dict(kind='trousers', layer=1, paint='slacks', sew={'f': dict(lengthBonus=-.062, narrow=(.90, .80)), 'm': dict(lengthBonus=-.060, narrow=(.94, .82))}, look={}),
+    'slacks-wide': dict(like='slacks', sew={'f': dict(lengthBonus=-.066, narrow=(1.14, 1.28), seatEase=.05), 'm': dict(lengthBonus=-.070, narrow=(1.12, 1.20), seatEase=.05)}),
+    'chinos': dict(kind='trousers', layer=1, paint='cotton', sew={'f': dict(lengthBonus=-.075, narrow=(.92, .84)), 'm': dict(lengthBonus=-.065, narrow=(.95, .86))}, look={}),
+    'cargo': dict(kind='trousers', layer=1, paint='cotton', sew={'any': dict(lengthBonus=-.060, narrow=(1.10, 1.04), seatEase=.06)}, look=dict(cargo=True)),
+    'joggers': dict(kind='trousers', layer=1, paint='track', sew={'any': dict(lengthBonus=-.055, narrow=(1.04, .92), seatEase=.07, crotchDrop=.04, rib=.055)}, look={}),
+    'shorts': dict(kind='trousers', layer=1, paint='cotton', sew={'f': dict(narrow=(1.12, 1.1), seatEase=.05, crop=.60), 'm': dict(narrow=(1.08, 1.05), seatEase=.05, crop=.55)}, look={}),
+    'skirt-long': dict(kind='skirt', layer=1, paint='skirt', sew={'f': dict(shape='flared', length=.74, ratio=.25)}, look={}),
+    'skirt-pleats': dict(like='skirt-long', sew={'f': dict(shape='flared', length=.70, ratio=.29)}, look=dict(pleats=64)),
+    'skirt-knee': dict(kind='skirt', layer=1, paint='skirt', sew={'f': dict(shape='straight', length=.54)}, look={}),
+    'dress-knit': dict(kind='dress', layer=1, paint='knit', sew={'f': dict(chestEase=.12, hipsEase=.16, bicepsEase=.20, sleeveLengthBonus=-.05)}, look=dict(colour=(.62, .60, .57))),
+    'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }
-SHOES = {'sneakers': dict(paint='leather', look={})}
-HAIR = {'f': ['bob', 'bangs', 'long', 'mid'], 'm': ['dandy', 'part']}
+SHOES = {k: dict(paint='leather', layer=.5, look={}) for k in ('sneakers', 'runners', 'derby', 'ankle-boots', 'winter-boots', 'flats', 'pumps', 'slides')}          # below trousers, above tights
+HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy']}

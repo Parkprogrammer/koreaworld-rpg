@@ -2,12 +2,13 @@
 // Nothing loads this module yet. It replaces today's characters once it can do everything they do.
 import { createStore } from './pack.js';
 import { createMaterials } from './materials.js';
+import { createMoves, eyeShade, browCell } from './faces.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
 export function createPeople({ THREE, base, image }) {
-  const pack = createStore(base), mats = createMaterials(THREE), textures = new Map();
+  const pack = createStore(base), mats = createMaterials(THREE), textures = new Map(); let moves = null;
   const load = image || (async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {
@@ -20,13 +21,13 @@ export function createPeople({ THREE, base, image }) {
 
   // look: { sex, shape, face, form, skin, hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } }
   // Nobody is ever drawn undressed: a missing top or bottom is filled in.
-  const BOTTOM = /jeans|slacks|skirt|shorts|leggings|dress|uniform/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform/;
-  const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: 'sweater' }]), ...w];
+  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform/;
+  const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: w.some(x => /cardigan|blazer/.test(x.name)) ? 'shirt' : 'sweater' }]), ...w];
 
   async function make(look) {
     const s = look.sex === 'm' ? 'm' : 'f', wear = [...dressed(look.wear || []), look.shoes || { name: 'sneakers' }], colour = hexLin(look.hair?.colour ?? 0x1c1613);
     const [body, faces, hair, ...pieces] = await Promise.all([pack(`body-${s}`), pack('faces'), look.hair?.style ? pack(`hair-${look.hair.style}`) : null, ...wear.map(w => pack(`${w.name}-${s}`))]);
-    const [skinMap, eyeMap, browMap, lashMap, strand, pores] = await Promise.all([texture(`skin-${s}`, { colour: true }), texture('eye', { colour: true }), texture(`brows-${s}`, { colour: true }), texture('lashes', { colour: true }), texture('strand'), texture('weave-pores', { repeat: true })]);
+    const [skinMap, oldMap, eyeMap, lineMap, strand, pores] = await Promise.all([texture(`skin-${look.skinSmooth ? 'f' : s}`, { colour: true }), look.skinAge > .02 ? texture(`skin-${s}-old`, { colour: true }) : null, texture('eye', { colour: true }), texture('hairline'), texture('strand'), texture('weave-pores', { repeat: true })]);
     const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: p.fx.rough, lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
 
     const { v, joint, moved } = shapeBody(body, faces, look), list = fitBones(body, joint), group = new THREE.Group(), bones = {}, disposables = [];
@@ -41,16 +42,15 @@ export function createPeople({ THREE, base, image }) {
     const shade = shadeOf(body, hair ? [...pieces, hair] : pieces), scalp = hair?.a.scalp, bn = normals(v, wholeSkin(body)), flat = t => normals(v, t.t.map(i => t.from[i]));
     const part = n => ({ t: body.a[`${n}.t`], from: body.a[`${n}.from`], uv: body.a[`${n}.uv`] });
     const geometry = (p, n, index) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(pick(v, p.from, 3), 3)); g.setAttribute('normal', attr(pick(n, p.from, 3), 3)); g.setAttribute('uv', attr(p.uv, 2)); g.setAttribute('skinIndex', attr(new Uint16Array(pick(body.a.joints, p.from, 4)), 4)); g.setAttribute('skinWeight', attr(pick(body.a.weights, p.from, 4), 4, true)); g.setIndex(index.length ? Array.from(index) : [...p.t]); return g; };
+    moves ||= createMoves(THREE, faces, body); const face = moves.face(body, v, { seed: look.seed, mood: look.mood }), live = face.uniforms;
     const sk = part('skin'), gs = geometry(sk, bn, bareSkin(sk.t, sk.from, pieces)), col = new Float32Array(sk.from.length * 3);
     sk.from.forEach((b, i) => { col[i * 3] = scalp ? scalp[b] || 0 : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
-    gs.setAttribute('color', attr(col, 3)); add('skin', gs, mats.skin({ map: skinMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin || [1, 1, 1] }));
-    const ey = part('eyes'), ge = geometry(ey, flat(ey), []), lid = new Float32Array(ey.from.length * 3); // the lids shade the top and the corners of the eye
-    const near = [centre(v, ey, 1), centre(v, ey, -1)];
-    ey.from.forEach((b, i) => { const x = v[b * 3], e = near[x > 0 ? 0 : 1], y = v[b * 3 + 1] - e[1], c = c01((Math.abs(x - e[0]) - .006) / .007), k = (1 - .62 * c01((y - .0005) / .0055) ** 1.2 - .18 * c01((-y - .003) / .004)) * (1 - .45 * c); lid.set([k, k * .97, k * .95], i * 3); });
-    ge.setAttribute('color', attr(lid, 3)); add('eyes', ge, mats.eyes({ map: eyeMap }), { cast: false });
-    const la = part('lashes'), gl = geometry(la, flat(la), la.t.reduce((o, _, i) => { if (i % 3) return o; const y = (v[la.from[la.t[i]] * 3 + 1] + v[la.from[la.t[i + 1]] * 3 + 1] + v[la.from[la.t[i + 2]] * 3 + 1]) / 3; if (y > near[0][1] - .0015) o.push(la.t[i], la.t[i + 1], la.t[i + 2]); return o; }, [])); // upper lashes only
-    add('lashes', gl, mats.lash({ map: lashMap, colour: [.0089, .0056, .004] }), { cast: false, order: 1 });
-    const br = part('brows'); add('brows', geometry(br, flat(br), []), mats.lash({ map: browMap, colour: colour.map(x => x * .55 + .003), opacity: .85 }), { cast: false, order: 1 });
+    gs.setAttribute('color', attr(col, 3)); gs.setAttribute('lid', attr(pick(body.a.lid, sk.from, 4), 4, true)); moves.tag(gs, sk.from);
+    add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, face: live }));
+    const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, face: live }), { cast: false });
+    const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => x * .3 + [.003, .0022, .0016][i]);
+    add('lashes', moves.tag(geometry(la, flat(la), []), la.from), mats.lash({ map: lineMap, colour: [.006, .0045, .004], powder: 1, opacity: look.lashes ?? 1, face: live }), { cast: false, order: 1 });
+    add('brows', moves.tag(geometry(br, flat(br), []), br.from), mats.lash({ map: lineMap, colour: ink, opacity: bs.density ?? .9, powder: (bs.powder ?? .5), cell: browCell(bs.style, bs.up), face: live }), { cast: false, order: 1 });
 
     // clothes, each cut where something above it covers it
     pieces.forEach((p, i) => {
@@ -66,15 +66,13 @@ export function createPeople({ THREE, base, image }) {
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
-    const person = { group, bones, skeleton, leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
-    const hang = skirts(THREE, bones, list); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); };
+    const person = { group, bones, skeleton, leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
+    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); };
     return person;
   }
-  return { make, pack, texture };
+  return { make, pack, texture, clock: mats.clock };
 }
 
-const c01 = x => Math.min(1, Math.max(0, x));
-const centre = (v, p, side) => { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const b of p.from) if (Math.sign(v[b * 3]) === side) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[b * 3 + c]); hi[c] = Math.max(hi[c], v[b * 3 + c]); } return lo.map((x, c) => (x + hi[c]) / 2); };
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
 function unpack(o) { // two bytes to a unit vector
   const n = o.length / 2, out = new Float32Array(n * 3);
@@ -83,19 +81,26 @@ function unpack(o) { // two bytes to a unit vector
 }
 
 // Coat and skirt fronts hang from the leg that is ahead, backs from the leg behind, each pulling the other side along.
-function skirts(THREE, bones, list) {
+function skirts(THREE, bones, list, slack = 0) {
   const at = Object.fromEntries(list.map(b => [b.name, b])), rest = {}; for (const s of 'LR') rest[s] = turn(conj(at[`UpperLeg.${s}`].bindQ), at[`LowerLeg.${s}`].bindP.map((x, i) => x - at[`UpperLeg.${s}`].bindP[i]));
+  const shin = {}; for (const s of 'LR') shin[s] = turn(conj(at[`LowerLeg.${s}`].bindQ), at[`Foot.${s}`].bindP.map((x, i) => x - at[`LowerLeg.${s}`].bindP[i]));
   const lean = {}, out = {}, m = new THREE.Matrix4(), level = new THREE.Quaternion(...conj(at.Hips.bindQ));
   return () => {
     for (const s of 'LR') { // how far each leg has turned forwards and outwards since the bind pose
-      const leg = at[`UpperLeg.${s}`], now = turn(mulQ(at.Hips.bindQ, bones[leg.name].quaternion.toArray()), rest[s]), was = turn(leg.bindQ, rest[s]);
-      lean[s] = Math.atan2(now[2], -now[1]) - Math.atan2(was[2], -was[1]); out[s] = Math.atan2(now[0], -now[1]) - Math.atan2(was[0], -was[1]);
+      const leg = at[`UpperLeg.${s}`], now = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[leg.name].quaternion.toArray())), rest[s]), was = turn(leg.bindQ, rest[s]);
+      lean[s] = Math.atan2(now[2], -now[1]) - Math.atan2(was[2], -was[1]); out[s] = Math.atan2(now[0], Math.hypot(now[1], now[2])) - Math.atan2(was[0], Math.hypot(was[1], was[2]));
     }
-    const front = Math.max(lean.L, lean.R, 0), back = Math.min(lean.L, lean.R, 0);
+    const near = {}; for (const s of 'LR') { // how far the calf is behind the hip, seen from knee height: it pushes the back of a skirt
+      const q = mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), t = turn(q, rest[s]), c = turn(mulQ(q, bones[`LowerLeg.${s}`].quaternion.toArray()), shin[s]);
+      near[s] = Math.atan((t[2] + c[2] * .6) / Math.hypot(...t));
+    }
+    const front = Math.max(lean.L, lean.R, 0), back = Math.min(lean.L, lean.R), sit = Math.min(1, Math.max(0, (back - .45) / .5));
     for (const s of 'LR') for (const f of 'FB') {
-      // The cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up.
-      const a = f === 'F' ? Math.max(lean[s], front * .55) * 1.05 + .07 : Math.min(lean[s], back * .55) * 1.05 - .02, bone = bones[`Skirt.${f}${s}`];
-      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m).setPosition(bone.position); bone.matrixWorldNeedsUpdate = true;
+      // While walking the cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up. A wide
+      // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
+      const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .55) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7);
+      const c = 1 - sit + sit * Math.cos(lean[s]), n = sit * Math.sin(lean[s]), flat = f === 'F' ? .85 : .5, bone = bones[`Skirt.${f}${s}`];
+      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, c, n * flat, 0, 0, -Math.tan(a) * (1 - sit) - n, c, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m).setPosition(bone.position); bone.matrixWorldNeedsUpdate = true;
     }
   };
 }

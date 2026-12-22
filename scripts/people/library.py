@@ -11,6 +11,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
+import bottoms
 import cast
 import cut
 import face
@@ -21,7 +22,8 @@ import hair
 import mh
 import pack
 import rig
-import shoe
+import shoes
+import shoes_paint
 import wear
 import weave
 
@@ -65,9 +67,8 @@ class Library:
     def figure(self, s):
         if s not in self.F:
             F = self.F[s] = figure.Figure(self.base, self.a.makehuman, cast.REF[s], f'{PARTS}/f-suit-top.glb')
-            ids = np.unique(F.tris['brows'][0]); F.v[ids] = face.brows(F.v[ids], F.v[:figure.BODY], F.tris['skin'][0], F.eyes[0], **cast.BROW[s])
             F.bv, F.bt, F.bn, F.bw = F.v[:figure.BODY], F.tris['skin'][0], F.n[:figure.BODY], F.W[:figure.BODY]; F.head = F.bv[:, 1] > F.eyes[0][1] - .20
-            F.shoes = shoe.pair(None, F.bv, F.bw, F.rig.names, F.rig.P)
+            F.shoes = shoes.pair('sneakers', F.bv, F.bt, F.bw, F.rig.names, F.rig.P)          # trouser hems are draped on these
         return self.F[s]
 
     def save(self, name, head, arrays):
@@ -80,10 +81,14 @@ class Library:
         nose = F.v[:figure.BODY][mid[:figure.BODY] & (F.bv[:, 1] > eye[0][1] - .06) & (F.bv[:, 1] < eye[0][1] - .02)]; nose = nose[nose[:, 2].argmax()]
         red = np.zeros(len(F.v)); red[:figure.BODY] = np.where(F.head, face.blood(F.bv, eye[0], nose, s), 0)
         ao = np.ones(len(F.v)); k = np.where(F.head)[0]; ao[k] = face.even(face.occlusion(F.v, F.n, F.bv, F.bt)[:figure.BODY] if len(k) > 9e3 else self.light(F, k), self.local(F.bt, k))
-        A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4)}
+        lid = face.lids(F.bv, F.bn, F.v[figure.BODY + len(F.proxies[0][1].vi):][:len(F.proxies[1][1].vi)], eye); near = (lid[:, 0] < .7) & (lid[:, 2] < .5) & (lid[:, 3] > .02) & (F.bn[:, 2] > 0)
+        b = ao[:figure.BODY]; b[near] = np.maximum(b[near], .72)                    # a lid that closes comes out of its fold
+        t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
+        A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4),
+              'lid': (lid, 'u1', 1 / 255)}
         for n, (t, tu, uv) in F.tris.items(): _, q, tt, vi, _ = mh.weld(F.v, uv, t, tu); A |= {f'{n}.t': tt.astype('u2'), f'{n}.from': vi.astype('u2'), f'{n}.uv': (np.stack([q[:, 0], 1 - q[:, 1]], 1).clip(0, 1), 'u2', 1 / 65535)}
         for k, f in cast.SHAPES.items(): d, j = F.change(f(F.ref)); shapes.append(k); A |= {f'shape.{k}': (d, 'i2', 1e-4), f'shape.{k}.joint': (j, 'i2', 1e-4)}
-        head = dict(kind='body', sex=s, bones=r.names, parents=[r.par[n] or '' for n in r.names], rest=[[round(float(x), 6) for x in rig.m2q(r.R0[n])] for n in r.names], tips=F.tips(), aim=rig.AIM, body=figure.BODY, eyes=eye.round(4).tolist(), shapes=shapes,
+        head = dict(kind='body', sex=s, bones=r.names, parents=[r.par[n] or '' for n in r.names], rest=[[round(float(x), 6) for x in rig.m2q(r.R0[n])] for n in r.names], tips=F.tips(), aim=rig.AIM, body=figure.BODY, **{n: len(p.vi) for n, p in F.proxies if n != 'eyes'}, eyes=eye.round(4).tolist(), shapes=shapes,
                     tile=tile(F.v, F.tris['skin'][2][self.first(F)], F.bt[F.head[F.bt].all(1)], 'pores'))
         self.save(f'body-{s}', head, A)
 
@@ -115,6 +120,7 @@ class Library:
     def worn(self, s, name):
         """Drape a piece together with what belongs under it."""
         F = self.figure(s); g = cast.WARDROBE[name]; g = {**cast.WARDROBE[g['like']], **g} if 'like' in g else g
+        if g['kind'] == 'skin': return g, bottoms.second_skin(F, **g['sew'].get(s, {}))
         stack = [cast.WARDROBE[k] | {'name': k} for k in g.get('over', [])] + [g | {'name': name}]
         sh = F.shoes; key = (s, tuple(x['name'] for x in stack))
         if key not in self.clothes:
@@ -124,27 +130,31 @@ class Library:
     def piece(self, s, name, g, q, trousers=False, extra=None):
         """Save one sewn piece: shape, folds, weights, what it hides and how it shades the skin beside it."""
         F = self.figure(s); q = fabric.lay_out(q); q['n'] = garment.normals(q['v'], q['t']); tex = f'{self.a.out}/{name}-{s}'
-        fx = (shoe.leather if g['paint'] == 'leather' else getattr(fabric, g['paint']))(q, tex, **g.get('look', {}))
-        W = self.skirt(q, F) if g.get('kind') in wear.SKIRTED else q['W']
-        i4, w4 = F.rig.top4(W); ti, tw = tie(q['v'], F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
+        fx = (shoes_paint.leather if g['paint'] == 'leather' else getattr(fabric, g['paint']))(q, tex, **g.get('look', {}))
+        slack = None
+        if g.get('kind') in ('skirt', 'dress'): W, slack = bottoms.hang(q, F)
+        else: W = self.skirt(q, F) if g.get('kind') in wear.SKIRTED else q['W']
+        i4, w4 = F.rig.top4(W); ti, tw = tie(q.get('near', q['v']), F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
         hide, out = garment.covered(F.bv, F.bn, [one], edge=.04); names, P = F.rig.names, F.rig.P
-        if g['paint'] == 'leather': hide |= F.bv[:, 1] < P['Foot.L'][1] + .012
+        if q.get('hide') is not None: hide, out = q['hide'].copy(), out & False                               # a shoe knows what is inside it
         else: hide |= garment.dressed(F.bv, F.bw, names, P, [] if trousers else [one], [one] if trousers else [])
         near = np.zeros(len(F.bv), bool); deep = near
         if not trousers and g['paint'] != 'leather':                    # skin near an open edge stays: one can look into a neckline or a cuff
             f = q['weld'][q['t']]; e = np.sort(np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); u, c = np.unique(e, axis=0, return_counts=True); inv = np.zeros(q['weld'].max() + 1, int); inv[q['weld']] = np.arange(len(q['weld']))
             rim = q['v'][inv[np.unique(u[c == 1])]]; rim = rim[rim[:, 1] > P['UpperLeg.L'][1] + .08]; d = cKDTree(rim).query(F.bv)[0]; near = d < .05; hide &= ~near; out &= ~near; deep = near | (d < .09) & (F.bv[:, 1] > P['Chest'][1])
+        if g.get('kind') in ('skirt', 'dress'): hide |= (F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5) & (F.bv[:, 1] > np.quantile(q['v'][:, 1], .02) + .008)          # legs never show through a skirt
         face_ = F.bw[:, names.index('Head')] > .4; hide &= ~face_; out &= ~face_
         d = cKDTree(q['v']).query(F.bv)[0]; k = np.where((d < .10) & ~hide)[0]; shade = np.ones(len(F.bv))
         if len(k): shade[k] = (self.light(F, k, q['v'], q['t'], 1) / np.maximum(self.light(F, k, None, None, 1), .05)).clip(0, 1)
         under, _ = garment.covered(F.bv, F.bn, [one], edge=.012); under = (under | hide) & ~deep          # cloth below this piece may be cut closer to its edge than skin
         if not trousers and g['paint'] != 'leather':                    # whatever a top hangs over, down to its hem
-            hem = np.quantile(q['v'][~wear.arms(q), 1], .02) + .02; under |= (garment.along(F.bv, P, F.bw, names) < .02) & (F.bv[:, 1] > hem) & (F.bv[:, 1] < P['Abdomen'][1])
+            hem = np.quantile(q['v'][~wear.arms(q), 1], .02) + .012; trunk = garment.along(F.bv, P, F.bw, names) < .02; under |= trunk & (F.bv[:, 1] > hem) & (F.bv[:, 1] < P['Abdomen'][1]); under &= ~(trunk & (F.bv[:, 1] <= hem))          # but nothing below the hem
+        if g.get('kind') == 'skin': under[:] = False                    # socks and boots go over tights
         lods = [q['t']] + levels(q['v'], q['t'], (.35, .1))
         A = {'position': (q['v'], 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([q['uv'][:, 0], q['uv'][:, 1]], 1), 'u2', 1 / 65535), 'weld': q['weld'].astype('u2' if len(q['v']) < 65536 else 'u4'),
              'fold': (q['c'].clip(0, 1.27), 'u1', .005), 'hides': (hide + 2 * out + 4 * under + 8 * near).astype('u1'), 'shade': (shade, 'u1', 1 / 255)}
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
-        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **(extra or {})), A)
+        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **(extra or {})), A)
         for part in ('c', 'n'):
             im = Image.open(f'{tex}-{part}.png').convert('RGB'); im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4); os.remove(f'{tex}-{part}.png')
 
@@ -158,8 +168,8 @@ class Library:
         return W
 
     def clothing(self, s, name):
-        if name in cast.SHOES: F = self.figure(s); return self.piece(s, name, cast.SHOES[name], dict(F.shoes))
-        g, q = self.worn(s, name); self.piece(s, name, g, dict(q), g['kind'] == 'trousers')
+        if name in cast.SHOES: F = self.figure(s); return self.piece(s, name, cast.SHOES[name], shoes.pair(name, F.bv, F.bt, F.bw, F.rig.names, F.rig.P))
+        g, q = self.worn(s, name); self.piece(s, name, g, dict(q), g['kind'] in ('trousers', 'skin', 'skirt'))
 
     # ---- hair
     def hair(self, s, style):
@@ -184,15 +194,6 @@ class Library:
         e = wear.unpose(b, v + d * 1e-3, W) - bind; return e / np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-12)
 
 
-def png(p): return p + '.png'
-
-
-def iris(path, out, size=512):
-    """Dark brown eyes, the usual Korean colour."""
-    a = np.asarray(Image.open(path).convert('RGBA').resize((size, size), 3)) / 255.; l = (a[..., :3] @ [.3, .59, .11])[..., None]; k = np.clip(np.ptp(a[..., :3], 2)[..., None] * 4 - .6, 0, 1) * (l < .45)
-    a[..., :3] = a[..., :3] * (1 - k) + l ** .8 * np.array([.95, .66, .46]) * .95 * k; Image.fromarray((a[..., :3].clip(0, 1) * 255).astype('u1')).save(out, quality=92)
-
-
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--store'); p.add_argument('names', nargs='*')
     a = p.parse_args(); L = Library(a)
@@ -201,9 +202,9 @@ def main():
         if n == 'faces': L.faces()
         elif n == 'shared':
             t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
-            for k, p, side in (('skin-f', 'skins/textures/young_lightskinned_female_diffuse3.png', 2048), ('skin-m', 'skins/textures/young_lightskinned_male_diffuse3.png', 2048), ('brows-f', png(figure.BROW['f']), 512), ('brows-m', png(figure.BROW['m']), 512), ('lashes', png(figure.FACE[1][1]), 512)):
-                Image.open(f'{a.makehuman}/{p}').convert('RGB' if k[:4] == 'skin' else 'RGBA').resize((side, side), 3).save(f'{a.out}/{k}.webp', quality=88, method=4)
-            iris(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
+            T = f'{a.makehuman}/skins/textures/'
+            for s in 'fm': n = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{n}_diffuse3.png', f'{T}old_lightskinned_{n}_diffuse.png', a.out, s)
+            face.hairs(a.out); face.eye(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
             for k in weave.SIZE: Image.fromarray(weave.texture(k)).save(f'{a.out}/weave-{k}.webp', quality=90)
         elif n[:5] == 'body-': L.body(n[5:])
         elif n[:5] == 'hair-': k = n[5:]; L.hair(next(s for s in 'fm' if k in cast.HAIR[s]), k)

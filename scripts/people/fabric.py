@@ -155,7 +155,7 @@ def jeans(q, base, wash=(.075, .118, .205), pale=(.27, .36, .49), thread=(.50, .
 
 def knit(q, base, colour=(.55, .50, .43), pixels=2048, rib=.0052):
     """Sweater: plain body, ribbed neck, cuffs and hem."""
-    S = Sheet(q, colour, pixels); S.noise(.02, .02); S.noise(.0018, .03, (1, 5))
+    tops_paint.neat(q); S = Sheet(q, colour, pixels); S.noise(.02, .02); S.noise(.0018, .03, (1, 5))
     for n, P in q['panels'].items():
         if n[:3] in ('rib', 'cuf', 'nec'):
             a, b = P.p.min(0), P.p.max(0); X = np.arange(a[0], b[0], rib)
@@ -184,23 +184,27 @@ def channels(q, pitch=.062):
     return h, lines
 
 
+def pucker(S, n, p, d, long, deep, sides=(-1, 1)):
+    """A soft hollow that starts at the needle and widens as it runs out. Two of them leave a stitch like an open fan."""
+    for s in sides:
+        for k in range(4): a, b = p + d * s * long * k / 4, p + d * s * long * (k + 1.3) / 4; S.line(n, np.array([a, b]), .0020 + .0014 * k, -deep * (1 - k / 4.4), soft=.0014 + .0007 * k)
+
+
 def quilted(q, base, colour=(.022, .024, .030), zip_=(.03, .03, .035), puff=.013, pixels=2048):
     """Down jacket: filled channels, stitched lines with small puckers, a zip in front."""
     import garment
-    h, lines = channels(q); g = q['weld']; c = np.bincount(g); h = (np.bincount(g, h) / c)[g]; q['v'] = q['v'] + q['n'] * (puff * h)[:, None]; q['n'] = garment.normals(q['v'], q['t'] if isinstance(q['t'], np.ndarray) else q['t'][0])
+    tops_paint.neat(q); h, lines = channels(q); g = q['weld']; c = np.bincount(g); h = (np.bincount(g, h) / c)[g]; q['v'] = q['v'] + q['n'] * (puff * h)[:, None]; q['n'] = garment.normals(q['v'], q['t'] if isinstance(q['t'], np.ndarray) else q['t'][0])
     S = Sheet(q, colour, pixels); S.noise(.03, .03); R = S.R
     for n, P in q['panels'].items():
         lo, hi = P.p.min(0), P.p.max(0)
         for y in lines[n]:
             l = np.array([[lo[0], y], [hi[0], y]]); S.line(n, l, .0016, -1.1, soft=.0008); S.stitches(n, l, np.array(colour) * 1.8 + .01, .0026, .0014, .0005); S.shade(n, l, .012, .72, .004)
-            for x in np.arange(lo[0], hi[0], .008):                  # puckers run out from the needle line
-                x += R.normal() * .004; k = R.uniform(.010, .024)
-                for s in (-1, 1): a = np.array([[x, y], [x + R.normal() * .003, y + s * k * .5], [x + R.normal() * .005, y + s * k]]); S.line(n, a, .0022, R.uniform(-.9, -.35), soft=.0011)
+            for x in np.arange(lo[0], hi[0], .019): pucker(S, n, np.array([x + R.normal() * .005, y]), np.array([R.normal() * .30, 1.]), R.uniform(.014, .026), R.uniform(.35, .75))
         for k in P.edge:
             x, y = k.split('>')
             if n[:4] in ('neck', 'cuff') or n[:3] == 'rib': continue
             seam(S, n, x, y, gain=.8, dip=-1., ridge=.3, wide=.006); e = S.edge(n, x, y); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))]
-            for u in np.arange(.005, L[-1], .009): a = np.array([np.interp(u, L, e[:, 0]), np.interp(u, L, e[:, 1])]); b = S.inside(n, e, R.uniform(.010, .022)); b = np.array([np.interp(u, L, b[:, 0]), np.interp(u, L, b[:, 1])]); S.line(n, np.array([a, b]), .0022, R.uniform(-.7, -.3), soft=.0011)
+            for u in np.arange(.008, L[-1], .024): a = np.array([np.interp(u, L, e[:, 0]), np.interp(u, L, e[:, 1])]); c = S.inside(n, e, .01); c = np.array([np.interp(u, L, c[:, 0]), np.interp(u, L, c[:, 1])]) - a; pucker(S, n, a, c / .01 + R.normal(size=2) * .25, R.uniform(.012, .022), R.uniform(.3, .55), (1,))
         if n[:3] in ('rib', 'cuf'):
             for x in np.arange(lo[0], hi[0], .004): S.line(n, np.array([[x, lo[1]], [x, hi[1]]]), .0016, .5, soft=.0006)
     for n in ('frontL', 'frontR', 'neck0', 'neck3'):
@@ -212,34 +216,6 @@ def quilted(q, base, colour=(.022, .024, .030), zip_=(.03, .03, .035), puff=.013
     return dict(weave='nylon', amt=.45, fuzz=0, rough=.52)
 
 
-def woollen(q, base, colour=(.30, .20, .125), button=(.05, .035, .025), pixels=2048):
-    """Single breasted wool coat with a turned collar, front facing, flap pockets and buttons."""
-    S = Sheet(q, colour, pixels); S.noise(.012, .03); S.noise(.0016, .05); th = np.array(colour) * .72
-    for n, P in q['panels'].items():
-        for k in P.edge:
-            x, y = k.split('>'); e = S.edge(n, x, y)
-            if n[:4] == 'neck':
-                if k == 'a>b' or (n == 'neck0' and k == 'd>a') or (n == 'neck3' and k == 'b>c'): S.stitches(n, S.inside(n, e, .006), th); S.shade(n, e, .003, .8, .001)
-                elif k == 'c>d': seam(S, n, x, y, gain=.8)
-                continue
-            if {x, y} == {'cfNeck', 'cfHem'}: continue
-            if x.strip("'") in ('cfHem', 'hem', 'cbHem') and y.strip("'") in ('cfHem', 'hem', 'cbHem') or {x, y} == {'wristLeft', 'wristRight'}: S.line(n, S.inside(n, e, .018), .036, .35, soft=.002); S.shade(n, e, .004, .75, .0015); continue
-            seam(S, n, x, y, gain=.84, dip=-1.1, ridge=.4, wide=.010)
-        if n == 'back': c = S.edge(n, 'cbNeck', 'cbHem') if 'cbNeck>cbHem' in P.edge else np.array([[0, P.p[:, 1].max()], [0, P.p[:, 1].min()]]); S.line(n, c, .0016, -1.1, soft=.0007); S.shade(n, c, .005, .82)
-    e = S.edge('frontL', 'cfNeck', 'cfHem'); top, low = e[0], e[-1]; g = np.sign(S.edge('frontL', 'cfHem', 'hem')[-1][0] - e[-1][0])
-    for n, s in (('frontL', g), ('frontR', -g)):
-        f = S.edge(n, 'cfNeck', 'cfHem')
-        if n == 'frontR':                                             # the left side laps over the right by three centimetres
-            l = S.inside(n, f, .030); S.line(n, l, .0016, -1.6, soft=.0006); S.line(n, S.inside(n, f, .015), .030, .9, soft=.0008); S.shade(n, S.inside(n, f, .034), .009, .62, .003); S.stitches(n, S.inside(n, f, .024), th)
-        w = S.edge(n, 'cfHem', 'hem'); y = top[1] - .43; a = np.array([f[0][0] + s * .105, y]); b = a + [s * .155, .012]
-        for h, up in ((.055, 0),): box = np.array([a, b, b - [0, h], a - [0, h]]); S.fill(n, box, 1.0, gain=1.03); r = np.vstack([box, box[:1]]); S.shade(n, r[1:5], .006, .72, .002); S.stitches(n, S.inside(n, r[1:3], .006), th); S.stitches(n, np.array([box[3] + [s * .004, .006], box[2] + [-s * .004, .006]]), th)
-        S.line(n, np.array([a, b]), .0016, -1.2, soft=.0005); S.shade(n, np.array([a, b]), .004, .6, .001)
-    r = np.linspace(0, 6.283, 28); C = np.stack([np.cos(r), np.sin(r)], 1)
-    for i in range(4):
-        for n in ('frontL', 'frontR'):                                # a button sits on the front line, half on each panel
-            f = S.edge(n, 'cfNeck', 'cfHem')[0]; p = np.array([f[0], f[1] - .055 - i * .115]); S.fill(n, p + .0135 * C, -.2, gain=.6, soft=.002); S.fill(n, p + .0110 * C, 1.6, button); S.fill(n, p + .0085 * C, -.6, np.array(button) * 1.25)
-            for d in ((-1, -1), (1, -1), (1, 1), (-1, 1)): S.fill(n, p + np.array(d) * .0021 + .0009 * C, -.5, (.01, .01, .01))
-    if 'collar' in q['panels']:
-        for k in ('a>b', 'b>c', 'd>a'): e = S.edge('collar', *k.split('>')); S.stitches('collar', S.inside('collar', e, .006), th); S.shade('collar', e, .003, .8, .001)
-    S.save(base); f = folds(q); q['c'] = np.clip(1 + f * 38, .6, 1.2)[:, None] * np.ones(3)
-    return dict(weave='wool', amt=.8, fuzz=.5, rough=.95)
+import tops_paint  # noqa: E402  paint for upper body clothes
+globals().update(tops_paint.PAINTS)
+from bottoms_paint import jersey, slacks, cotton, track, skirt  # noqa: E402,F401  paint for lower body clothes
