@@ -2,8 +2,8 @@
 
 | 기준 / Revision | Commit |
 |---|---|
-| main | `e4bab8283abd670dab7cf5ff8660b78ffb2f8905` |
-| feat/multiplayer-airliner | `8c6c27c1e758d2c063139658b809c8c2275c45fd` |
+| main | `5ce5b178cfb274af49753bfb4ab9b3749deb5fff` |
+| feat/multiplayer-airliner | `691637ab877242193b9eb34ad57d1a7a791f1f64` |
 
 [조종사와 승객 화면 / Pilot and passenger](ko101.gif)
 
