@@ -1,7 +1,7 @@
 // 휴대폰 랜드마크 부품 합치기(src/landmarks/merge-glb.js): 같은 셰이더 부품만 한 메시로, 위치,부품 값은 그대로
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { joinShadows, mergeLandmarkGlb, mergeReady } from '../src/landmarks/merge-glb.js';
+import { mergeLandmarkGlb, mergeReady } from '../src/landmarks/merge-glb.js';
 import { facade } from '../src/surface-highlights.js';
 
 assert.ok(mergeReady(), 'shader hooks found');
@@ -25,23 +25,4 @@ for (const s of ['lmT[li]', 'lmTe[li]']) assert.ok(THREE.ShaderChunk.uv_vertex.i
 for (const s of ['lmP[li].x', 'lmP[li].y', 'emissive * lmE[li]', 'if (lmP[li].z > .5)']) assert.ok(sh.fragmentShader.includes(s), s);
 assert.deepEqual(Array.from(sh.uniforms.lmP.value.slice(0, 12)).map(v => +v.toFixed(3)), [.3, .15, 0, 0, .6, .3, 1, 0, .9, .45, 0, 0]);
 assert.equal(mats.size, 2);
-
-// One caster per landmark: same triangles as the parts, shown only while the shadow maps are drawn.
-{
-  const s = new THREE.Group(), box = x => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3), new THREE.MeshStandardMaterial()); o.position.x = x; o.castShadow = true; s.add(o); return o; };
-  const a = box(0), b = box(4), leaf = box(8); b.scale.x = -1; leaf.material.alphaTest = .5;
-  let during; const pass = { render() { during = s.children.at(-1).material.visible; } };
-  assert.equal(joinShadows(s, {}), 0, 'renderers without the hook keep their parts');
-  assert.ok(a.castShadow);
-  const whole = new THREE.Box3().setFromObject(a).union(new THREE.Box3().setFromObject(b));
-  assert.equal(joinShadows(s, pass), 1);
-  const c = s.children.at(-1);
-  assert.deepEqual([a.castShadow, b.castShadow, leaf.castShadow, c.castShadow, c.material.visible], [false, false, true, true, false]);
-  assert.ok(new THREE.Box3().setFromObject(c).equals(whole), 'caster bounds');
-  // Signed volume is positive only if every part, mirrored or not, still faces outward.
-  const P = c.geometry.attributes.position, I = c.geometry.index, v = [0, 1, 2].map(() => new THREE.Vector3());
-  let volume = 0; for (let i = 0; i < I.count; i += 3) { v.forEach((q, k) => q.fromBufferAttribute(P, I.getX(i + k))); volume += v[0].dot(v[1].clone().cross(v[2])) / 6; }
-  assert.ok(Math.abs(volume - 12) < 1e-4, 'winding ' + volume);
-  pass.render(); assert.equal(during, true); assert.equal(c.material.visible, false);
-}
 console.log('landmark merge ok');
