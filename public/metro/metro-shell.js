@@ -89,9 +89,9 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
     // Side skin around the crew window. The coach stripe slopes into the
     // front band, or opens into the colour of the streamlined nose.
     const zs=[16.595,16.76,17.47,17.54], y0=express?1.02:.8;
-    const rear=express?[-.3,-.1,.5,.59,.59,.68,.9,y0,2.05,EAVE]:[-.3,.02,.5,.68,.704,.738,.76,y0,2.05,EAVE];
-    const front=express?[-.32,-.086,-.08,.265,.41,.87,.9,y0,2.05,EAVE]:[-.3,.02,.38,.54,.58,.62,.7,y0,2.05,EAVE];
-    const paints=express?[iron,ivory,livery,key,livery,ivory,ivory,ivory,ivory]
+    const rear=express?[-.3,-.1,.2,.46,.5,.68,.9,y0,2.05,EAVE]:[-.3,.02,.5,.68,.704,.738,.76,y0,2.05,EAVE];
+    const front=express?[-.32,-.086,-.08,.265,.41,.72,.75,y0,2.05,EAVE]:[-.3,.02,.38,.54,.58,.62,.7,y0,2.05,EAVE];
+    const paints=express?[iron,ivory,ivory,key,livery,ivory,ivory,ivory,ivory]
       :[steel,ivory,livery,ivory,key,ivory,ivory,ivory,ivory];
     k.sides(()=>{
       k.grid(zs.map(z=>rear.map((y,j)=>[HW+.002,y+(front[j]-y)*(z-zs[0])/(zs[3]-zs[0]),z])).reverse(),
@@ -148,10 +148,10 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
   function nose(sz) {
     // One continuous shell from the coach section to the coupler cover. The
     // belt line below the glass is a grid line, so its edge stays clean.
-    const top=curve([[17.5,2.84],[17.9,2.76],[18.35,2.36],[18.85,1.72],[19.3,1.2],[19.75,.86],[20.15,.56],[20.42,.18]]),
-      wide=curve([[17.5,HW],[18.2,1.48],[18.9,1.37],[19.5,1.13],[20,.78],[20.3,.45],[20.42,.24]]),
-      low=curve([[17.5,-.32],[18.3,-.56],[19.4,-.6],[20.1,-.42],[20.42,-.06]]),
-      power=curve([[17.5,.3],[18.4,.55],[19.4,.72],[20.42,.8]]);
+    const top=curve([[17.5,2.84],[17.9,2.76],[18.35,2.36],[18.85,1.74],[19.15,1.42],[19.6,1.18],[20.1,.9],[20.42,.55]]),
+      wide=curve([[17.5,HW],[18.4,1.48],[19.2,1.36],[19.8,1.14],[20.2,.94],[20.42,.76]]),
+      low=curve([[17.5,-.32],[18.3,-.56],[19.4,-.6],[20.1,-.52],[20.42,-.35]]),
+      power=curve([[17.5,.3],[18.4,.5],[19.4,.55],[20.42,.5]]);
     // The root keeps the upright coach section, then turns into an ellipse.
     const square=z=>{const t=max(0,min(1,(18.4-z)/.7));return t*t*(3-2*t);};
     const nl=5, nu=16;
@@ -177,13 +177,13 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
         const i=zs.length-2-r;
         if(open(i,j)) return null;
         if(j<2) return iron;
-        if(j<nl) return livery;
+        if(j<nl) return ivory;
         if(j===nl) return key;
         if(i>=g0-1&&i<g1+1&&j>=nl+4) return black;
-        return i<g0-1&&j>nl+3?ivory:livery;
+        return j<nl+3?livery:ivory;
       },{crease:30});
       const tip=rows.at(-1);
-      for(let j=0;j<n;j++) k.tri(tip[j],tip[j+1],[0,.06,20.43],livery);
+      for(let j=0;j<n;j++) k.tri(tip[j],tip[j+1],[0,tip[0][1],20.42],j<1?iron:ivory);
       // Black pillar between the windscreen and the cab side light.
       for(const j of [nl+7]) k.tube(zs.slice(g0,g1+1).map(z=>point(z,j)),.045,black,10);
       k.tube(zs.slice(g0,g1+1).map(z=>point(z,nl+5)),.022,black,8);

@@ -171,7 +171,7 @@ function emu(G) {
 }
 const CARS = [ktxPower, (G) => coach(G, 1, 18.7, 2.9, 3.5, WH, [.13, .2, .36], [.13, .2, .36]), loco, (G) => coach(G, 3, 23.5, 3.18, 3.95, [.78, .75, .66], [.42, .4, .36], [.36, .07, .06]), wagonBox, wagonTank, emu];
 // 정밀 모델 이름: 열차 종류, 차종, 열차 안 자리로 고른다(맨 앞과 맨 뒤 KTX 객차는 제 대차를 가짐)
-export const NEAR_M = 240, NEAR_LOW_M = 70;
+export const NEAR_M = 160, NEAR_LOW_M = 70;
 const nearName = (part, i, n, flip) => part === 0 ? (flip ? 'ktxTail' : 'ktxHead') : part === 1 ? (i === 1 ? 'ktxFirst' : i === n - 2 ? 'ktxLast' : 'ktxCoach') : part === 2 ? 'loco' : part === 3 ? (i === n - 1 ? 'mugunghwaTail' : 'mugunghwa') : part === 4 ? 'container' : part === 5 ? 'tank' : flip ? 'emuTail' : i ? 'emuMid' : 'emuHead';
 const LEN = [22, 18.7, 19.5, 23.5, 14, 14, 19.5], GAP = .8;
 const SPEC = { ktx: { v: 42, cars: [0, 1, 1, 1, 1, 1, 1, -1] }, mugunghwa: { v: 28, cars: [2, 3, 3, 3, 3, 3] }, freight: { v: 19, cars: [2, 4, 4, 5, 4, 4, 5, 5, 4, 4, 5] },

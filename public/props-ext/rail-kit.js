@@ -44,7 +44,8 @@ export function railKit() {
   function fan(ring, m) { const c = ring.reduce((s, q) => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length, s[2] + q[2] / ring.length], [0, 0, 0]), n = unit(cross(sub(ring[1], c), sub(ring[0], c)).map(v => -v)); const o = vert(c, n, m), v = ring.map(q => vert(q, n, m)); for (let i = 0; i < v.length; i++) face(o, v[i], v[(i + 1) % v.length]); }
   // 모서리를 깎은 상자: 가운데 x, y, z와 크기, b는 깎는 폭
   function box(x, y, z, sx, sy, sz, m, b = .02) {
-    b = min(b, sx * .45, sy * .45, sz * .45); const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    // 작은 부품의 모서리 깎기는 몇 걸음 밖에서 안 보인다. 두 번째로 짧은 변이 25 cm 이상이고 깎는 폭이 3 cm 이상일 때만 깎는다
+    b = b < .03 || [sx, sy, sz].sort((p, q) => p - q)[1] < .25 ? 0 : min(b, sx * .45, sy * .45, sz * .45); const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     if (b < .004) {
       const v = (i, j, k) => [x + i * hx, y + j * hy, z + k * hz];
       quad(v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1), m); quad(v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1), m);
@@ -56,15 +57,19 @@ export function railKit() {
     const R = [ring(-hz, b), ring(-hz + b, 0), ring(hz - b, 0), ring(hz, b)];
     grid(R.map(q => q.slice().reverse()), m, { closed: true, crease: 20 }); fan(R[3], m); fan(R[0].slice().reverse(), m);
   }
+  // 반지름에 맞는 둘레 나눔: 원과 다각형의 차이가 어느 부품이든 5 mm 안팎이다
+  const round = r => r < .03 ? 5 : r < .06 ? 6 : r < .12 ? 8 : r < .2 ? 12 : r < .33 ? 16 : 24;
   const frame = d => { const u = unit(d), t = abs(u[1]) > .93 ? [1, 0, 0] : [0, 1, 0], s = unit(cross(t, u)); return [s, cross(u, s), u]; };
   // 축 둘레로 돌린 모양: o에서 축 d, prof [[축 거리, 반지름], ...] (축 방향으로 늘어나는 순서)
   function lathe(o, d, prof, m, seg = 20, crease = 32) {
+    seg = min(seg, round(max(...prof.map(q => q[1]))));
     const [s, t, u] = frame(d), rows = prof.map(([l, r]) => Array.from({ length: seg }, (_, k) => { const a = k / seg * 2 * PI, c = cos(a) * r, q = -sin(a) * r; return [o[0] + u[0] * l + s[0] * c + t[0] * q, o[1] + u[1] * l + s[1] * c + t[1] * q, o[2] + u[2] * l + s[2] * c + t[2] * q]; }));
     grid(rows, typeof m === 'function' ? i => m(i) : m, { closed: true, crease });
   }
   function rod(a, b, r, m, seg = 10, r2 = r) { const l = hypot(...sub(b, a)); lathe(a, sub(b, a), [[0, 0], [0, r], [l, r2], [l, 0]], m, seg); }
   // 꺾인 관: 꼭짓점마다 앞뒤 방향의 평균에 수직인 고리
   function tube(pts, r, m, seg = 8) {
+    seg = min(seg, r < .02 ? 4 : round(r));
     let s = null; const rows = pts.map((p, i) => {
       const u = unit(sub(pts[min(i + 1, pts.length - 1)], pts[max(i - 1, 0)])); s = s ? unit(sub(s, u.map(v => v * (s[0] * u[0] + s[1] * u[1] + s[2] * u[2])))) : frame(u)[0]; const t = cross(u, s);
       return Array.from({ length: seg }, (_, k) => { const a = k / seg * 2 * PI; return [0, 1, 2].map(j => p[j] + r * (cos(a) * s[j] - sin(a) * t[j])); });
@@ -113,7 +118,7 @@ export function wall(k, S, cols, bands) {
   // 둥근 네모(바깥에서 반시계): 오른쪽 옆면은 바깥에서 볼 때 z가 줄어드는 쪽이 오른쪽
   const rr = (z0, z1, y0, y1, r, s = 5) => { const o = []; r = min(r, (z1 - z0) / 2 - .001, (y1 - y0) / 2 - .001); for (const [cz, cy, a0] of [[z0 + r, y0 + r, 1.5], [z0 + r, y1 - r, 0], [z1 - r, y1 - r, .5], [z1 - r, y0 + r, 1]]) for (let i = 0; i < s; i++) { const a = (a0 + .5 * i / (s - 1)) * PI; o.push([cz - r * cos(a), cy + r * sin(a)]); } return o; };
   // 뚫린 칸: 칸 네모와 둥근 구멍 사이를 m으로 채우고(없으면 건너뜀), 테(rim), 안쪽 깊이, 유리
-  function hole(z0, z1, y0, y1, { fill, edge = 0, r = .08, off = 0, rim, rimW = .03, lip = .01, deep = .03, glass, seats, blind, seg = 5 } = {}) {
+  function hole(z0, z1, y0, y1, { fill, edge = 0, r = .08, off = 0, rim, rimW = .03, lip = .01, deep = .03, glass, seats, blind, seg = r > .1 ? 4 : 3 } = {}) {
     const a0 = z0 + (edge.z ?? edge), a1 = z1 - (edge.z ?? edge), b0 = y0 + (edge.y ?? edge), b1 = y1 - (edge.y ?? edge), H = rr(a0, a1, b0, b1, r, seg), n = H.length, at = ([z, y], o) => X(z, y, off + o);
     if (fill) {
       const corner = [[z0, y0], [z0, y1], [z1, y1], [z1, y0]], q = p => at(p, 0), t = (a, b, c) => { const nn = nrm((y0 + y1) / 2); k.quadN([q(a), q(b), q(c), q(c)], [nn, nn, nn, nn], typeof fill === 'function' ? fill(a) : fill); };
