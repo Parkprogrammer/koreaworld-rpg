@@ -3,7 +3,7 @@
 // pays for it. It adds a few shader lines to the materials those props already have: no mesh, no texture, no draw call. The new
 // program of a material is built behind a stand-in that is not drawn, and the material changes over when it is ready.
 // Trees, cars, ground, walls and building roofs have snow of their own. How much lies where is by eye (estimated).
-const NOISE = `uniform float uSnCov,uSnWet;uniform vec3 uSnEye;
+const NOISE = `uniform float uSnCov,uSnWet,uSnFoot;uniform vec3 uSnEye;
 float snH(vec2 v){vec3 q=fract(v.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float snN(vec2 v,float p){
 vec2 a=floor(v),t=fract(v);t=t*t*(3.-2.*t);
@@ -29,16 +29,24 @@ export const COVER_GLSL = [NOISE, COVER];
 
 // What takes it: every instanced prop of the street, the few props merged into one mesh, and the modelled tables, parasols and
 // planters of the famous streets (landmark parts named lm-near-...-street). What does not: things with snow of
-// their own, people, flat marks and decals, lit letters, water, tunnels and whole buildings.
+// their own, people, flat marks and decals, lit letters, water and tunnels. Modelled buildings (lm-near, lm-far) take it on
+// upward faces only, and from 4 m above their foot, so the floor of a lobby behind glass stays dry.
 const ALSO = /^(seoul-street-(furniture|details)|traffic-light-poles|streetlights|bus-stops|mountain-decks)/;
 const NOT = /chunk-streamer|skyline|crowd|pedestrian|cyclist|npc(?!-parked)|rider|breath|avatar|traffic-(?!light-poles|road-signs)|vehicle|lamps$|legend|letter|glyph|names?$|fins|leaves|covers|stickers|marking|hump|grate|shadow|pool|water|glow|exhaust|boat|ferr|metro|subway|window|glass|cross|panels|lm-|kart|person|people|flag|fire|smoke|bird/i;
+const OWN = /uSnow|uVSnow|uniforms\.u[BT] ?=/, NOTB = /water|glow|flag|letter|sign|screen|legend|shadow|person|people/i, FOOT = 4;
+// the group of the modelled building a mesh belongs to
+export function building(o) {
+  for (let p = o; p; p = p.parent) if (/^lm-(near|far)-/.test(p.name || '')) return /-street$/.test(p.name) ? null : p;
+  return null;
+}
 export function takesSnow(o, m) {
   if (!m || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.isMeshToonMaterial) return false;
   let dressing = 0;
+  if (building(o)) return !m.transparent && !o.isSkinnedMesh && !NOTB.test(o.name + m.name) && !OWN.test('' + m.onBeforeCompile);
   for (let p = o; p; p = p.parent) if (/^lm-near-.*-street$/.test(p.name)) dressing = 1;
   if (!(dressing || o.isInstancedMesh || ALSO.test(o.name)) || o.isSkinnedMesh || m.transparent && !/^bus-stops/.test(o.name)) return false;
   for (let p = o; p && !dressing; p = p.parent) if (NOT.test(p.name || '')) return false;
-  return !/uSnow|uVSnow|uniforms\.u[BT] ?=/.test('' + m.onBeforeCompile);
+  return !OWN.test('' + m.onBeforeCompile);
 }
 export function coverMaterial(m, uniforms, keep = '') {
   const before = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey : () => '' + before;
@@ -53,27 +61,34 @@ export function coverMaterial(m, uniforms, keep = '') {
   return m;
 }
 
+// GLSL factor on the amount, and the height it starts from
+function place(o) {
+  const b = building(o);
+  if (b) return { keep: '*snF*smoothstep(0.,1.5,uSnEye.y-dot(viewMatrix[1].xyz,vViewPosition)-uSnFoot)', foot: o.isBatchedMesh || /^lm-far/.test(b.name) ? -1e4 : b.getWorldPosition(o.position.clone()).y + FOOT };
+  return { keep: /^bus-stops/.test(o.name) ? '*(1.-isKind(1.))' : '', foot: 0 };
+}
+
 export default function start(snow, wet) {
   const G = globalThis.__game, done = new WeakSet(), wait = [], eye = { x: 0, y: 0, z: 0 };
   // the camera is read when the uniform is sent, once per program and frame
-  const uniforms = { uSnCov: snow, uSnWet: wet, uSnEye: { get value() { const e = G.camera.matrixWorld.elements; eye.x = e[12] - 64 * Math.floor(e[12] / 64); eye.y = e[13]; eye.z = e[14] - 64 * Math.floor(e[14] / 64); return eye; } } };
+  const shared = { uSnCov: snow, uSnWet: wet, uSnEye: { get value() { const e = G.camera.matrixWorld.elements; eye.x = e[12] - 64 * Math.floor(e[12] / 64); eye.y = e[13]; eye.z = e[14] - 64 * Math.floor(e[14] / 64); return eye; } } };
   let timer = 0;
   const swap = () => {
     timer = 0;
     // one material a turn: stand-in, wait for its program, change over
     const t = wait[0]; if (!t) return;
-    const { o, m, keep } = t, R = G.renderer;
+    const { o, m, keep } = t, R = G.renderer, own = { ...shared, uSnFoot: { value: t.foot } };
     try {
       if (!t.stand) {
         const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; if (Object.hasOwn(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey; c.defines = { ...m.defines };
-        coverMaterial(c, uniforms, keep);
+        coverMaterial(c, own, keep);
         const s = t.stand = o.isInstancedMesh ? new G.THREE.InstancedMesh(o.geometry, c, 1) : new G.THREE.Mesh(o.geometry, c);
         s.instanceColor = o.instanceColor; s.receiveShadow = o.receiveShadow; t.at = performance.now();
         R.compile(s, G.camera, G.scene);
       }
       const p = R.properties?.get(t.stand.material).currentProgram;
       if (p?.isReady && !p.isReady() && performance.now() - t.at < 4000) { timer = setTimeout(swap, 30); return; }
-      coverMaterial(m, uniforms, keep); m.needsUpdate = true;
+      coverMaterial(m, own, keep); m.needsUpdate = true;
       // its program is shared by now: the stand-in lets go of it after the material has been drawn
       const c = t.stand.material; setTimeout(() => c.dispose(), 5000);
     } catch (e) { console.warn('snow cover', o.name, e); }
@@ -86,7 +101,7 @@ export default function start(snow, wet) {
       if (!o.isMesh || o.isInstancedMesh && !o.count) return;
       for (const m of [].concat(o.material)) if (m && !done.has(m)) {
         done.add(m);
-        if (takesSnow(o, m)) wait.push({ o, m, keep: /^bus-stops/.test(o.name) ? '*(1.-isKind(1.))' : '' });
+        if (takesSnow(o, m)) wait.push({ o, m, ...place(o) });
       }
     });
     if (wait.length && !timer) timer = setTimeout(swap, 30);
