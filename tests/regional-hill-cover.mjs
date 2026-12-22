@@ -47,6 +47,10 @@ const kinds = a => [0, 1, 2].map(t => a.filter(i => i.t === t).length);
   // no lattice: offsets inside the STEP cell spread evenly (each quarter of the cell holds 15 to 35 % of the points)
   const q = [0, 0, 0, 0]; for (const it of mid) q[(((it.x - X0) % STEP) >= STEP / 2) * 2 + (((it.z - Z0) % STEP) >= STEP / 2)]++;
   assert.ok(q.every(v => v > 0.15 * mid.length && v < 0.35 * mid.length), `cell quarters ${q}`);
+  // a modelled campus keeps its own planting
+  const campus = [X0 + 100, Z0 + 100, X0 + 300, Z0 + 100, X0 + 300, Z0 + 300, X0 + 100, Z0 + 300];
+  const yard = run(0.5, 1, { campuses: [campus] });
+  assert.ok(yard.length > 2000 && !yard.some(i => i.x > X0 + 100 && i.x < X0 + 300 && i.z > Z0 + 100 && i.z < Z0 + 300), 'nothing on a campus');
   // roads and paths (rd with class up to 7), buildings, water strip
   const road = (x, z, pad, hi) => hi === 7 && Math.abs(z - (Z0 + 250)) < 3 + pad;
   const bld = [{ pts: [X0 + 100, Z0 + 100, X0 + 200, Z0 + 100, X0 + 200, Z0 + 200, X0 + 100, Z0 + 200], kind: 1 }];

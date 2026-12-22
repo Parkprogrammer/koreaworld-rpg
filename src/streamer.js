@@ -1741,7 +1741,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));' +
       // Bare December crowns seen from afar are grey-brown twigs against the
       // light, not black. Near crowns get this from their pale twig tips.
-      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.1,vec3(.14,.117,.097),.6);' : ''));
+      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.1,vec3(.14,.117,.097),.6);'
+        // Hillsides in autumn mix russet oaks with a few golden crowns.
+        : szn.k === 'autumn' ? 'diffuseColor.rgb*=mix(vec3(.5,.4,.36),vec3(1.),vCh);' : ''));
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',

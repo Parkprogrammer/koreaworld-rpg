@@ -42,10 +42,10 @@ export function make(L) {
     for (let i = 0; i < count; i++) {
       const a = i * 2.4, u = Math.cos(a), v = Math.sin(a);
       const reach = hash(i + 1, 3.1), h = 1 - reach * .45;
-      const spread = (grass ? .77 : .86) * reach;
+      const spread = (grass ? .77 : .5) * reach;
       const root = grass ? .33 * hash(43, i) : 0;
       const width = grass ? .018 + .029 * hash(i, 8) : .39;
-      const light = (grass ? 1.38 : 3.3) * (.76 + .56 * hash(i, 5));
+      const light = (grass ? 1.15 : 2.5) * (.76 + .56 * hash(i, 5));
       const vertex = (x, y, z, b, s, t) => {
         p.push(u * x - v * (z + root), y, v * x + u * (z + root));
         colors.push(light * b, light * b, light * b * .93);
@@ -101,7 +101,7 @@ export function make(L) {
         for (const [side, out] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
           o.p.push(x + c * l * out - e * w * side, y + l * rise * out + side * w * .25, z + e * l * out + c * w * side);
           o.uv.push((side + 1) / 2, out);
-          const b = (bare ? 2.6 : 1.8) * (.8 + .3 * out) * (.8 + .4 * hash(i, 5 * h));
+          const b = (bare ? 2.6 : 1.5) * (.8 + .3 * out) * (.8 + .4 * hash(i, 5 * h));
           o.colors.push(b, b, b * .95);
         }
         o.ix.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
@@ -230,15 +230,18 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     return [x + Math.cos(a) * d, z + Math.sin(a) * d, a];
   }
   // 생성기: 5 m 줄마다 yield(공용 프레임 예산 안에서 나눠 돎), placeSteps = 한 번에 다 돌린 결과
-  function* placeGen({ tx, tz, H, cover, seoul = false, bAt = () => [], rd = () => false }) {
+  function* placeGen({ tx, tz, H, cover, seoul = false, campuses = [], bAt = () => [], rd = () => false }) {
     const out = [], rec = { shrub: 0, rock: 0, tuft: 0, sapling: 0, log: 0, cells: 0 };
     if (!H || !cover) return (placeGen.last = rec, out);
     const X0 = tx * C0, Z0 = tz * C0;
     const inB = (x, z) => bAt(x, z).some(q => isBldg(q) && pip(x, z, q.pts));
+    // Modelled campuses bring their own paths and planting, unknown to rd().
+    const mine = campuses.filter(p => { for (let i = 0, a = 1e9, b = -1e9, c = 1e9, d = -1e9; ; i += 2) { if (i >= p.length) return a < X0 + C0 && b > X0 && c < Z0 + C0 && d > Z0; a = Mmin(a, p[i]); b = Mmax(b, p[i]); c = Mmin(c, p[i + 1]); d = Mmax(d, p[i + 1]); } });
+    const inCampus = (x, z) => mine.some(p => pip(x, z, p));
     for (let gz = Z0; gz < Z0 + C0; gz += STEP, yield) for (let gx = X0; gx < X0 + C0; gx += STEP) {
       const x = gx + hash(gx * 0.31 + 1.1, gz * 0.17) * STEP, z = gz + hash(gz * 0.23, gx * 0.41 + 2.9) * STEP;
       const cv = cover(x, z), D = DENS[cv];
-      if (!D || (seoul && cv !== 1 && cv !== 6)) continue;
+      if (!D || (seoul && cv !== 1 && cv !== 6) || inCampus(x, z)) continue;
       rec.cells++;
       const y = H(x, z), sl = Mhypot(H(x + 2, z) - H(x - 2, z), H(x, z + 2) - H(x, z - 2)) / 4, steep = Mmin(1, Mmax(0, (sl - SLOPE0) / 0.7));
       if (seoul && (y < 46 || sl < .12)) continue;
@@ -277,7 +280,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
         let mask = 0;
         for (let j = 0; j < 5; j++) {
           const [u, v] = offset(x, z, yaw, j);
-          if (cover(u, v) === 1 && !rd(u, v, 1.6, 9) && !inB(u, v)) mask |= 1 << j;
+          if (cover(u, v) === 1 && !inCampus(u, v) && !rd(u, v, 1.6, 9) && !inB(u, v)) mask |= 1 << j;
         }
         out[out.length - 1].grass = mask;
       }
@@ -288,6 +291,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
   const placeSteps = o => { const r = run(placeGen(o)); placeSteps.last = placeGen.last; return r; };
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), AZ = new THREE.Vector3(0, 0, 1), C = new THREE.Color();
+    const campuses = (o.manifest?.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
     const scene = o.scene, extra = [];
     const mk = (geo, mat, max, name) => { const m = new THREE.InstancedMesh(geo, mat, max); m.name = name; m.count = 0; m.visible = false; m.setColorAt(0, C.setRGB(1, 1, 1)); scene.add(m); extra.push(m); return m; };
     const bare = isBare(o.streamer.mats?.tree1?.color), leaves = foliage(leafMap(bare));
@@ -314,7 +318,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
       // Not 'coll': deep forest tiles hold no building, and need their floor most.
       compute: function* (ctx) {
         if (!ctx.ter((ctx.tx + .5) * C0, (ctx.tz + .5) * C0)) return null;
-        return yield* placeGen({ ...ctx, cover: o.coverAt, seoul: inSeoul(o, ctx.tx, ctx.tz) });
+        return yield* placeGen({ ...ctx, campuses, cover: o.coverAt, seoul: inSeoul(o, ctx.tx, ctx.tz) });
       }, write: () => {},
       onRebuild: (placed, px, pz) => {
         let patches = 0;
