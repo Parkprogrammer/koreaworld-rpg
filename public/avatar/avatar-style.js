@@ -169,7 +169,7 @@ export function buildHeadAcc(sp, e, acc, dark, field) {
     for (const s of [-1, 1]) {
       const x = s * .5;
       if (id === 'square') c.add(geo('tor', .1, PI * 2, 6, 4), B, [x, 0, z], [r * 1.25, r, .9], [0, 0, PI / 4], gc);
-      else c.add(geo('tor', .12), B, [x, 0, z], [r, r, r], 0, gc);
+      else c.add(e.lite ? geo('tor', .12, PI * 2, 4, 14) : geo('tor', .12), B, [x, 0, z], [r, r, r], 0, gc);
       if (id === 'sun') c.add(geo('circ'), B, [x, 0, z - .01], [r * .97, r * .97, 1], 0, '#1b1f27');
       c.add(geo('box'), B, [s * (hw + .02) * .5 + s * .38, .1, (z + ez) / 2], [.05, .05, Mx(.2, z - ez)], [0, 0, 0], gc);
     }

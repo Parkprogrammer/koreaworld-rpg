@@ -1,6 +1,7 @@
 import { garagePicker } from '../ui/transport.js';
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 통합 차량, 항공 플릿 & 낙하산 매니저
+import { placeVehicle, stepOut } from './fleet-boarding.js';
 import { carLevels, lightLevel } from './fleet-light.js';
 import { thrust } from './fleet-thrust.js';
 import makeAircraft from './fleet-aircraft.js';
@@ -359,7 +360,11 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (currentId === FC[8] && activeModel) thrust(activeModel, boost && spd > 8 ? min(1, spd / 45) : 0, boost && acc, dt, UI.fltN);
   }
 
+  let departureModel;
   function update(dt, keys, velVec) {
+    // Assemble the closed flight model while its parked counterpart is visible.
+    if(coll?.airport?.inside && !departureModel)
+      departureModel=loadAircraft('airliner').catch(()=>{departureModel=null;});
     if (parked && st.mode !== 'drive') returnTaxi();
     fleetBrake.value = 0;
     updateLamps(); damage.update(dt);
@@ -375,6 +380,16 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
         else { sirenPhase += dt * 11; const t = !(floor(sirenPhase) & 1); r.visible = t; b.visible = !t; }
       }
     }
+    if(st.airRide) {
+      st.airRide.step(dt,scene,createAircraft,coll,velVec);
+      return;
+    }
+    if(coll?.airport?.pushback(st,dt)) {
+      root.visible=true;
+      root.position.copy(st.car.pos);root.rotation.set(0,st.car.yaw,0);
+      st.pos.copy(st.car.pos);st.yaw=st.car.yaw+PI;velVec.set(0,0,0);
+      return;
+    }
     // 세워 둔 차가 멀리(1.2 km 밖) 있으면 그리지 않는다. 시청에서 9 km 밖 주차 차가 모바일 draw call 7개를 쓰고 있었다
     if (st.mode !== 'drive') { st.car.kickX = st.car.kickZ = st.car.spin = 0; root.position.copy(st.car.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return; }
     root.visible = true;
@@ -384,6 +399,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   }
 
   function toggleGarage(force) {
+    if(st.airRide)return false;
     garageOpen = force != null ? !!force : !garageOpen;
 
     if (garageEl) { garageEl.style.display = garageOpen ? 'flex' : 'none'; if (garageOpen && D.pointerLockElement) D.exitPointerLock(); }
@@ -396,6 +412,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   if (listEl) {
     listEl.innerHTML = FLEET_ORDER.map(id => { const s = FleetSpecs[id]; return fmt(UI.fltCard, { i: id, c: s.icon, n: s.name, d: s.desc }); }).join('');
     picker = garagePicker(listEl.parentNode, listEl, FleetSpecs, id => {
+      if(coll?.airport?.block(st,id,onToast)) {toggleGarage(false);return;}
       selectVehicle(id);
       toggleGarage(false);
       if (st.mode !== 'drive') onModeChange?.('summon');
@@ -408,6 +425,34 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   return {
     root, specs: FleetSpecs, order: FLEET_ORDER,
+    board(force,nearest,setMode,toast) {
+      if (coll.airport?.use(st,this,toast,setMode,force)) return;
+      if (st.mode==='drive' && !force) return setMode('walk');
+      const spec=FleetSpecs[currentId];
+      if (force || st.car.pos.distanceTo(st.pos)>9) {
+        placeVehicle(st,nearest,sAt,coll,spec.kind==='plane');
+        if (!force) toast(`${spec.icon} ${spec.name} 호출!`);
+      }
+      st.car.speed=0;
+      setMode('drive');
+    },
+    setupDriver(touch,wheelHint) {
+      const sp = this.currentSpec; st.camDist = this.isAircraft ? max(18, sp.length * 1.3) : sp.kind === 'bus' ? 16 : 11;
+      const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7;
+      const hint = !touch ? UI.t[k] : k === 7 ? wheelHint ?? UI.tc[0] : UI.tc[k - 3];
+      onToast(fmt(hint, { n: sp.name, i: sp.icon }));
+    },
+    dismount() {
+      const {pos,yaw}=st.car;
+      const bail=isAir(currentId) && pos.y>sAt(pos.x,pos.z,pos.y)+6;
+      st.car.drift=st.car.speed=0;
+      if (bail) {
+        st.pos.set(pos.x-cos(yaw)*2.5,pos.y-1.5,pos.z+sin(yaw)*2.5);
+        st.onGround=false;
+        st.vy=-2;
+      } else stepOut(st,sAt,coll);
+      return bail;
+    },
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
     boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); },
