@@ -62,3 +62,16 @@ const diner = await createWill({ g, n: { uuid: 'diner' }, ci });
 const lunch = h => diner.choose({ b: [12, 13, 'lunch_local'], h, tx: 0, tz: 0 }, state);
 assert.equal(lunch(12).do.shop.name, 'meal');
 assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal ends');
+
+// 거리 인구의 나이 구성은 서울 주민등록 연령 구조(행정안전부, 2026년 11월, 10세 단위 %)를 따른다.
+// 역할별 균등 분포라는 단순화 때문에 70대는 2점쯤 모자란다(추정). 60대가 10.7% 로 비던 것을 막는다.
+{
+  const REAL = [4.85, 7.65, 13.05, 15.91, 14.55, 15.71, 14.15, 9.32, 4.82], got = new Array(9).fill(0);
+  let n = 0;
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) { got[Math.min(8, S.person(i, k, 12, false, []).npc.age / 10 | 0)]++; n++; }
+  const pct = got.map(v => 100 * v / n), gap = pct.reduce((s, v, j) => s + Math.abs(v - REAL[j]), 0);
+  assert.ok(gap < 9.5, 'age mix against Seoul registration: ' + pct.map(v => v.toFixed(1)).join(' ') + ' (sum of gaps ' + gap.toFixed(1) + ')');
+  assert.ok(pct[6] > 12.5 && pct[6] < 16, 'people in their sixties ' + pct[6].toFixed(1) + '%');
+  assert.ok(pct[8] < 6.5, 'people aged 80 and over ' + pct[8].toFixed(1) + '%');
+  console.log('street population age mix by decade (%):', pct.map(v => v.toFixed(1)).join(' '), '| sum of gaps', gap.toFixed(1));
+}
