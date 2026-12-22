@@ -78,7 +78,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
   } else if (f === 'public/app-ext/far-shadow.js') {
     // City-wide shade and lamp light patch the same shader text.
-    assert.deepEqual(imps, ['./street-glow.js']);
+    assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
     // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.

@@ -59,7 +59,7 @@ function loadPbr() {
   map.addEventListener('dispose',()=>textures.delete(map));
   return Promise.resolve(map);
 }
-const start=()=>{ shown=null; return createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr}); };
+const start=()=>{ shown=null; return createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],restMs:0}); };
 const effect=start();
 await new Promise(setImmediate);
 assert.equal(u.uCladding.value,1);
@@ -123,7 +123,7 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   const body=new T.Vector3(4,1.6,-2), from=body.clone();
   let onFoot=true;
   shown=null; centres.length=blends.length=0;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,anchor:v=>onFoot && !!v.copy(body)});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],restMs:0,anchor:v=>onFoot && !!v.copy(body)});
   for(const t of [0,50,100,150]) effect.update(t);
   assert.deepEqual(blends,[1]);
   assert.ok(u.uBlockEye.value.equals(from));
@@ -163,7 +163,7 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   camera.position.set(0,0,0);
   const tile={facades:[[100,0,100,120,12,115]]};
   shown=null;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],restMs:0,facadeTiles:new Map([[1,tile]])});
   const before=frames.length;
   assert.equal(effect.update(0),true);
   assert.equal(frames.length,before);
@@ -219,7 +219,7 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   assert.deepEqual(batches.next(),{done:true,value:build(pane)});
   const tile={facades:[box],facadeGrid:build(gap)};
   shown=null;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],restMs:0,facadeTiles:new Map([[1,tile]])});
   const count=frames.length;
   camera.position.set(-7,2,0);
   assert.equal(effect.update(0),false,'a dense junction keeps the normal lighting filter');
