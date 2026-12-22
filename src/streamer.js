@@ -30,13 +30,14 @@ import {
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
-import { disposeObject3D, dropCpu } from './zero-hitch.js';
+import { disposeObject3D } from './zero-hitch.js';
+import { restGeometry } from '../public/lib/geometry-rest.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
 import { HAN_RIVER_SPINE, HAN_PAL, tSeoulNight } from './hanriver.js';
 import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
-import { createShellPool, planes } from './shell-pool.js';
+import { createShellPool, SMALL, planes } from './shell-pool.js';
 import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
@@ -304,7 +305,7 @@ export function buildOvMesh(scene, ov, o = {}) {
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); fillGridIdx(idx, nx - 1, nz - 1, o.kr ? null : (i, j) => quadFlip(H, CV, j * nx + i, nx));
   if (o.mask) o.mask(idx);
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
-  geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3)); dropCpu(geo); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 버린다, 가림은 인덱스로만
+  geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3)); restGeometry(geo, false); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 페이지 밖에 둔다, 가림은 인덱스로만
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
   // One row-major draw for the overview. Bound the *whole* field across
   // X and height, then reject only complete rows outside a camera plane.
@@ -1867,6 +1868,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(readyPromises);
+  // Phones start the city with every builder (about 25 MB each) and keep two once nothing has been waiting for 10 s.
+  // Not before all are ready: stopping one earlier would leave workersReady open and the city empty.
+  if (SMALL) workersReady.then(() => {
+    let idle = 0; const rest = setInterval(() => {
+      idle = pendingJobs.size || cQ.length || tQ.length ? 0 : idle + 1;
+      if (workers.length <= 2) clearInterval(rest); else if (idle > 1) workers.pop().w.terminate();
+    }, 5e3);
+  });
 
   const loaded = new Map(), rawC = new Map(), inFl = new Map(), cQ = [];
   const { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround } = createRoadQueries(loaded);
@@ -2929,7 +2938,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     stats() {
       let near = 0, mid = 0, sf = 0; for (const e of loaded.values()) { e.lod === 'near' ? near++ : mid++; if (e.sf) sf++; }
       const zh = mkO(UI.zhK, [cmtQ.length, signQ.size, P[0], P[1], P[2], lCmt, totCmt, P[3], P[4], P[5], P[6], P[8], P[7], pDisp.length, sf, p95()]);
-      return mkO(UI.stK, [near, mid, loaded.size, nChunks ??= Object.keys(manifest.chunks).length, cQ.length + tQ.length, inFl.size + tInFl.size, MAX_J, cmtQ.length, abF, poolSize, totBF, hlod ? hlod.mesh.count : 0, tLoaded.size, tDataC.size, tSet.size, zh]);
+      return mkO(UI.stK, [near, mid, loaded.size, nChunks ??= Object.keys(manifest.chunks).length, cQ.length + tQ.length, inFl.size + tInFl.size, MAX_J, cmtQ.length, abF, workers.length, totBF, hlod ? hlod.mesh.count : 0, tLoaded.size, tDataC.size, tSet.size, zh]);
     },
   };
 }
