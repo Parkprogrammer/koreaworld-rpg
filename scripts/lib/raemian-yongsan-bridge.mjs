@@ -12,8 +12,19 @@ export function link(k){
   const low=f(y-.91),ceiling=f(y+3.87),top=f(y+4.82);
   const {rect,roof,uv,strip}=k,slab=rect(x,X,z,Z);
   soffit(k,slab,low,steel);
-  roof(slab,y,pale);
+  // Keep the finished floor continuous under the two landing points.
+  // Stretch each module to the spacing of the window bays on that side.
+  const count=a?24:20;
+  for(let j=0;j<count;j++){
+    const l=x+(X-x)*j/count,r=x+(X-x)*(j+1)/count;
+    k.face([[l,y,z],[l,y,Z],[r,y,Z],[r,y,z]],uv('paving'));
+  }
   soffit(k,slab,ceiling,0xe8e7dc);
+  for(const v of [z+1.1,Z-1.1]){
+    const bar=(h,w,material)=>k.face(rect(x,X,v-w,v+w).map(([p,q])=>[p,h,q]),material);
+    bar(ceiling-.031,.154,trim);
+    bar(ceiling-.045,.113,uv('light',.2,.8,.35,.65));
+  }
   roof(slab,top,teal);
   // A small overlap is confined to collision volumes. The shop lane
   // below has no lift and no invisible wall running across it.
@@ -22,7 +33,7 @@ export function link(k){
   k.volume(joined,ceiling,top);
   for(const w of [strip([x,z],[X,z]),strip([X,Z],[x,Z])]){
     const {length:l,surface,extrusion:rib,p}=w;
-    const n=12;
+    const n=count/2;
     for(const [b,t] of [[low,y+.37],[ceiling-.24,top]]){
       rib(0,l,b,t,-.22,.12,steel,pale,trim);
       surface(l,0,b,t,-.22,pale);
@@ -30,6 +41,7 @@ export function link(k){
     k.pane([p(0,y+.28),p(0,ceiling-.15),p(l,ceiling-.15),p(l,y+.28)],0x5a9daa);
     rib(0,l,y+1.05,y+1.14,-.28,-.12,steel,pale);
     surface(l,0,y+1.05,y+1.14,-.28,trim);
+    surface(l,0,y+.21,y+.275,-.232,uv('light',.2,.8,.23,.77));
     for(let j=0;j<=n;j++){
       const u=j*l/n,r=j%4?.046:.092;
       if(!a&&Math.abs(p(u,0)[0]-seam)<.01)continue;
@@ -41,9 +53,8 @@ export function link(k){
   }
   for(let j=0;j<6;j++){
     const u=x+(X-x)*(j+.5)/6;
-    roof(rect(u-.018,u+.018,z+.22,Z-.22),y+.023,steel);
     roof(rect(u-.056,u+.056,z,Z),top+.031,0x719383);
-    k.face(rect(u-.085,u+.085,z+.43,Z-.43).map(([p,q])=>[p,ceiling-.065,q]),uv('light'));
+    k.face(rect(u-.033,u+.033,z+.24,Z-.24).map(([p,q])=>[p,ceiling-.016,q]),0x869998);
   }
   for(const t of [z+.47,Z-.56])roof(rect(x,X,t,t+.09),y+.038,trim);
   // Two stops, the same floor number. Letters inside the span show
@@ -53,6 +64,10 @@ export function link(k){
   wall.surface(0,w,low,top,.028,pale);
   wall.extrusion(c-1.38,c+1.38,y,y+2.69,0,.15,trim);
   for(const d of [-.59,.59])wall.surface(c+d-.573,c+d+.573,y+.04,y+2.51,.173,0x89989a);
+  for(const u of [c-.076,c+.076]){
+    wall.extrusion(u-.021,u+.021,y+.96,y+1.57,.176,.252,pale);
+  }
+  wall.surface(c-1.14,c+1.14,y+2.54,y+2.62,.171,uv('light'));
   wall.extrusion(c-.78,c+.78,y+2.78,y+3.68,0,.17,steel);
   k.nameplate(wall,c,y+2.9,.23,.67,wing);
   const bay=a?[26.61,end]:[end,-8.25];

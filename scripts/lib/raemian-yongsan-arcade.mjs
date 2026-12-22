@@ -37,6 +37,45 @@ function pier(k,x,z,low){
   k.proxy(plan,foot,low,stone,0);
 }
 
+// A person under the common podium sees its underside at close range.
+// Sweep between the exact corners so that the panels return around the
+// transit stair. Both meshes use the same Z origin across the passage.
+function ceiling(k,pts,y){
+  const xs=[...new Set(pts.map(p=>p[0]))].sort((a,b)=>a-b);
+  const [[u0,v0],,[u1,v1]]=k.uv('ceiling',0,1,0,1);
+  for(let i=1;i<xs.length;i++){
+    const l=xs[i-1],r=xs[i],mid=(l+r)/2;
+    const cut=[];
+    for(const [j,[x,z]] of pts.entries()){
+      const [a,b]=pts[(j+1)%pts.length];
+      if((x<mid)!==(a<mid))cut.push(t=>z+(b-z)*(t-x)/(a-x));
+    }
+    if(cut.length!==2)throw new Error('Check the arcade span at '+mid);
+    cut.sort((a,b)=>a(mid)-b(mid));
+    const [back,front]=cut,n=Math.ceil((r-l)/1.64);
+    for(let j=0;j<n;j++){
+      const a=l+(r-l)*j/n,b=l+(r-l)*(j+1)/n;
+      const row=[[a,back(a),u0],[b,back(b),u1]];
+      if(front(b)-back(b)>.01)row.push([b,front(b),u1]);
+      if(front(a)-back(a)>.01)row.push([a,front(a),u0]);
+      k.face(row.map(([x,z])=>[x,y,z]),row.map(([,z,u])=>[u,v0+(z+33)*(v1-v0)/64.8]));
+      if(j%3!==1)continue;
+      const m=(a+b)/2,x=m-.11,X=m+.11;
+      const L=Math.max(back(x),back(X))+.53,R=Math.min(front(x),front(X))-.53;
+      if(R-L>2)k.detail(()=>{
+        k.block(x,X,L,R,y-.13,y,0x576164);
+        k.face(k.rect(x,X,L,R).map(([u,v])=>[u,y-.13,v]),0x495556);
+        const h=y-.144;
+        for(let z=-30.3;z<R-.9;z+=5.4){
+          if(z<L+.9)continue;
+          k.face([[m-.082,h,z-.81],[m+.082,h,z-.81],[m+.082,h,z+.81],[m-.082,h,z+.81]],
+            k.uv('light',.1,.9,.26,.74));
+        }
+      });
+    }
+  }
+}
+
 export function platform(k,low){
   const {wing,base:y}=k.site;
   const a=wing==='A',seam=49.61-(a?0:Math.hypot(49,66));
@@ -48,7 +87,10 @@ export function platform(k,low){
     [18.9,18.9],[7.8,18.9],[5.78,31.4],[-14.2,31.4],
     [-19.71,23.75],[-25,20.19],[seam,18.4],
   ];
-  const sides=k.tier(pts,low,y,0xaaa99d);
+  k.volume(pts,low,y);
+  ceiling(k,pts,low);
+  k.roof(pts,y,0xaaa99d);
+  const sides=k.sides(pts);
   for(let i=0;i<sides.length;i++){
     if(i===(a?2:sides.length-1))continue;
     const w=sides[i];

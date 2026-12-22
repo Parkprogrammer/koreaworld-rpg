@@ -31,9 +31,20 @@ await checkFittedTowers(sites,'-1_4',({site,point,coll,close,checkProbes,ray})=>
     assert.ok(!coll.push(q,.35,q.y),'blocked approach to 20');
   }
   close(ray(p.clone().setY(gy+5.1),down).y,gy+4.27,.08);
+  // Gaps in the covered street would expose the tower or the sky.
+  for(let u=-21;u<22;u+=1.19){
+    for(const v of [-21,-12,1,14,17]){
+      // Start above the beams and recessed lintels, just below the panels.
+      close(ray(point(u,v).setY(23.327),up).y,23.35,.006);
+    }
+  }
   const deck=85.94;
   const origin=site.index===204?0:Math.hypot(49,66);
   const across=(x,z,h)=>point(x-origin,z).setY(h);
+  const seam=49.61+(site.index===204?-.025:.025);
+  for(let z=-29.75;z<18.32;z+=.49){
+    close(ray(across(seam,z,23.327),up).y,23.35,.006);
+  }
   // Both meshes supply their own walls and collision planes. Keep the
   // probes on the current half for rays, then cross the seam on foot.
   for(let x=site.index===204?32.14:49.97;x<(site.index===204?49.5:63.83);x+=.61){

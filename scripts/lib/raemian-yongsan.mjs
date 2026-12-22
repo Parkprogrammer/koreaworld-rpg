@@ -9,9 +9,9 @@ import {platform} from './raemian-yongsan-arcade.mjs';
 import {link} from './raemian-yongsan-bridge.mjs';
 import {shaft} from './raemian-yongsan-shaft.mjs';
 
-const f=v=>+v.toFixed(3),lower=6.92;
+const f=v=>+v.toFixed(3);
 
-function doors(k){
+function doors(k,lower){
   const {site,coll}=k;
   const shop=shopfront(k,site,lower);
   const sides=k.sides(shop.pts);
@@ -46,7 +46,9 @@ export async function raemian(site){
   const grade=(a,b)=>ground(...world(a,b))-ground(x,z);
   const coll=[],far=[],walls=[];
   const k={...kit,...roofTerraces(kit,coll,far,walls),site,world,grade,coll,far,walls};
-  const porch=doors(k);
+  // One 11.59 m deep commercial deck spans two different DEM samples.
+  const lower=f(site.base-11.59);
+  const porch=doors(k,lower);
   platform(k,lower);
   const landing=shaft(k);
   const hall=link(k);

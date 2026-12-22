@@ -12,6 +12,24 @@ const black=[4,8,11],dark=[14,29,36],silver=[193,196,190];
 
 export function yongsanGlass(phase){
   return cell=>{
+    // Use the narrow band between the glass and metal for soffit panels.
+    // A transverse joint every 1.8 m lines up with the lights on both sides.
+    cell('ceiling',412,0,12,364,(u,v,i,j)=>{
+      if(i===0||j%10===0)return [[153,154,149],[15,16,16]];
+      if(j%10===1)return [[209,209,203],[29,29,28]];
+      return [[193,193,188],[23,23,22]];
+    });
+    // The gallery reuses the same stone strips on either side of the
+    // joint. The central tiles catch light from the two linear fittings.
+    cell('paving',412,364,12,48,(u,v,i,j)=>{
+      const row=Math.min(j,43-j);
+      const edge=row<=3,band=row===4;
+      const colour=edge?[107,124,127]:band?[77,102,99]:[204,201,193];
+      const reflection=.23*exp(-((row-9)**2)/7)+.12*exp(-((row-15)**2)/4);
+      const joint=i===0||row%8===4,grain=.075*seed(i,j);
+      return [shade(colour,(joint?.83:.965)+.54*grain+reflection*.27),
+        shade([163,155,138],(joint?.19:.24)+grain+reflection)];
+    });
     cell('bow',0,0,412,324,(u,v,i,j)=>{
       const x=i%12,y=j%16,col=floor(i/12),row=floor(j/16);
       const group=seed(floor(col/3)+phase,row),pane=seed(col+91,row+phase);
