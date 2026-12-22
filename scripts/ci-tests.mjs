@@ -17,8 +17,8 @@ const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE
 // Run each affected probe once on the shared build. The flight starts in
 // Seoul and cannot validate a regional bus stop or distant map data.
 const engine = /^(?:src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
-const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|flight-fx|surface-highlights|tree-wind|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
-const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
+const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|flight-fx|surface-highlights|tree-wind|tree-distance|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
+const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|tree-shadows|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
 
 export function browserChecks(files) {
   let render = false, flight = false;
@@ -81,7 +81,7 @@ function uiScope(files) {
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
-  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
+  'src/streamer.js': ['tree-distance', 'stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
@@ -224,6 +224,10 @@ const owners = [
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^(?:scripts\/(?:gen-caelitus|lib\/(?:caelitus-(?:tower|glass|bridge)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/raemian-caelitus-10[123]\.glb)$/, ['caelitus']],
+  [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_0_1[01]|height_0_5)\.bin)$/, ['caelitus']],
+  [/^(?:scripts\/(?:gen-dogok-towers|lib\/(?:dogok-(?:crown|tower|plans|facades|glass)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/tower-palace-[a-f]\.glb)$/, ['dogok-towers']],
+  [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_13_1[67]|height_6_8)\.bin)$/, ['dogok-towers']],
   [/^(?:scripts\/(?:gen-jayang-star-city|lib\/(?:jayang-(?:crown|tower|windows)|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/jayang-star-[a-d]\.glb)$/, ['jayang-star-city']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['jayang-star-city']],
   [/^(?:scripts\/(?:gen-(?:yeouido-towers|brighten-yeouido)|lib\/(?:anchor-one|brighten-(?:panels|square|tower)|yeouido-(?:grade|facades|post)|teheran-office|highrise-site))\.mjs|public\/models\/heroes\/(?:yeouido-post-tower|anchor-one|brighten-10[123])\.glb)$/, ['yeouido-towers']],

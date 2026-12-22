@@ -15,6 +15,15 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'raemian-caelitus-101':[.59,.21,1],
+ 'raemian-caelitus-102':[1,.33,.73],
+ 'raemian-caelitus-103':[.67,.56,1],
+ 'tower-palace-a':[.64,.27,1],
+ 'tower-palace-b':[1,.36,.75],
+ 'tower-palace-c':[-.72,.31,1],
+ 'tower-palace-d':[-.74,.44,1],
+ 'tower-palace-e':[.82,.37,-1],
+ 'tower-palace-f':[1,.28,-.82],
  'jayang-star-a':[-.67,.34,-1],
  'jayang-star-b':[.69,.4,-1],
  'jayang-star-c':[-.85,.34,1],
@@ -83,6 +92,15 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'raemian-caelitus-101':{chunk:'0_11',x:149.75,z:5524.225,parts:[[12,157.8,5504.8,6.5,6.5,-1.326]]},
+ 'raemian-caelitus-102':{chunk:'0_10',x:205.4,z:5462,parts:[[102,189.3,5454.3,6.5,6.476,-1.315]]},
+ 'raemian-caelitus-103':{chunk:'0_10',x:154.725,z:5446.35,parts:[[93,161.7,5426.1,6.5,6.5,-1.251]]},
+ 'tower-palace-a':{chunk:'13_17',x:6819.59,z:8615.29,parts:[[22,6829.6,8588.8,6.5,4.626,-4.009]]},
+ 'tower-palace-b':{chunk:'13_17',x:6779.31,z:8681.29,parts:[[20,6789.3,8654.8,6.5,6.67,-0.859]]},
+ 'tower-palace-c':{chunk:'13_17',x:6739.45,z:8747.28,parts:[[19,6749.2,8720.4,6.5,6.209,-2.887]]},
+ 'tower-palace-d':{chunk:'13_17',x:6660.29,z:8701.71,parts:[[21,6668.8,8671.7,6.5,7.754,-2.709]]},
+ 'tower-palace-e':{chunk:'13_17',x:6706.57,z:8545.42,parts:[[30,6686.9,8508.8,6.5,6.583,-1.415]]},
+ 'tower-palace-f':{chunk:'13_16',x:6790.82,z:8497.88,parts:[[47,6771.1,8460.2,6.5,5.46,-2.886]]},
  'jayang-star-a':{chunk:'16_6',x:8320.1,z:3148,parts:[[54,8305.7,3169,6.5,6.5,-1.98]]},
  'jayang-star-b':{chunk:'16_6',x:8422.28,z:3191.1,parts:[[55,8407.7,3206.7,6.5,6.5,-1.94]]},
  'jayang-star-c':{chunk:'16_6',x:8379.4,z:3271,parts:[[154,8404.9,3267.1,6.5,6.5,-2.58]]},
