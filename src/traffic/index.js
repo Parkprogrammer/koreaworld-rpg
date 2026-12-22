@@ -2122,10 +2122,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
             // A turn queue continues across the link boundary. If a
             // slow vehicle has claimed our next lane but hasn't moved
             // over yet, leave it room to pull away (up to 3 m/s, estimated).
-            const queued = oe !== me && ag.nf === me && ag.nx === oe && dot >= .92 &&
+            // It still holds once our nose is on the same link (a sedan that rolled 0.2 m further drove past the bus, Yeouido).
+            const queued = (oe !== me ? ag.nf === me && ag.nx === oe : om[0] > m[0] && !(ag.swT > 0)) && dot >= .92 &&
               o.ref.shiftE === oe && o.ref.turn && oe?.el >= 0 && !(o.ref.swT > 0) && om[1] < 3 &&
               om[0] < o.ref.len * .5 + ag.len + 1.6 && along > (ag.len + o.ref.len) * .5 &&
-              pickLane(ag, oe, 1) === o.ref.lane;
+              (oe !== me ? pickLane(ag, oe, 1) : ag.lane) === o.ref.lane;
             if (!into && !queued && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
