@@ -63,6 +63,8 @@ try {
   } finally { fs.closeSync(fd); }
   const txt = fs.readFileSync(log, 'utf8');
   assert.equal(txt.split('\n').filter(l => /^(\d0대|60세 이상) \|/.test(l)).length, 5);
+  // 124회차: 일요일에 일하는 사람은 토요일보다 적다 (SUN_WORK, 2023년 근로환경조사의 비 0.40 근처)
+  { const m = txt.match(/요일별 일하는 날 \(큰 표본[^:]*\): 평일 ([\d.]+)%, 토요일 ([\d.]+)%, 일요일 ([\d.]+)%/); assert.ok(m, 'work days by day type are printed'); assert.ok(+m[1] > 85 && +m[3] / +m[2] > .25 && +m[3] / +m[2] < .55, m[0]); }
   // 81회차: 편도 출근길이 한두 값에 몰리지 않고 평균과 긴 통근 몫이 통계 근처다 (전에는 30분 아니면 45분, 1시간 이상 0%)
   { const m = /편도 출근길 .*평균 ([\d.]+)분, 30분 미만 ([\d.]+)%, 1시간 이상 ([\d.]+)%/.exec(txt); assert.ok(m && +m[1] > 35 && +m[1] < 46 && +m[2] > 15 && +m[3] > 20 && +m[3] < 38, 'commute: ' + (m && m.slice(1))); }
   // 퇴근 상한이 긴 근무자를 주 52시간과 53시간 사이에서 자르지 않는다 (전에는 그 사이에 3%p가 몰렸다)
