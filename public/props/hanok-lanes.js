@@ -338,7 +338,7 @@ export function make(L) {
         const area = areas.find(a => a.circles.some(q => touches(q, ctx.tx, ctx.tz)));
         if (!area) return yield* placeSteps({ ...ctx, Q });
         loadHero(area);
-        while (area.pending) yield;
+        while (area.pending) yield 'wait';
         const hero = lastHero = area.data;
         // 히어로 구역과 같은 id 일반 구역은 뺌(경주 황남,교촌)
         const Qp = hero ? Q.filter(q => !hero.Q.some(h => h.id === q.id)) : Q;
