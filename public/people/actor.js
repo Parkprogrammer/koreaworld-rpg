@@ -1,7 +1,7 @@
 // One acting person with the same handle that avatar.makeDouble() returns, so every place that shows a person today
 // (street, shops, home, police, together mode, portraits) can use the new people without being rewritten.
 // Decides which recorded clip plays, how fast, and what the face does. Shape and drawing live in people.js.
-import { makePose, samplePose, mixPose, applyPose, clipHands, phaseStep, naturalSpeed } from '../avatar/motion-clips.js';
+import { makePose, samplePose, mixPose, applyPose, phaseStep, naturalSpeed } from '../avatar/motion-clips.js';
 import { walkClip, standClip, sitClip, timing } from '../npc/motion-pick.js';
 import { STYLES } from '../npc/walk-style.js';
 
@@ -36,7 +36,7 @@ export function createActors({ THREE, people, bank, lookFrom }) {
       if (clip) { last.root.set(pose.root); last.q.set(pose.q); fade = 1; }
       // walking clips all start on the same foot, so a change of gait keeps the step
       if (!(clip?.stride > 0 && next.stride > 0)) phase = next.stride > 0 || next.once ? 0 : own.phase;
-      clip = next; clipHands(bank, person.bones, clip);
+      clip = next; person.hands.clip(bank, clip);
     }
 
     return {
