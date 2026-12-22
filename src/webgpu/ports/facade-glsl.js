@@ -3,6 +3,7 @@
 import * as TSL from 'three/tsl';
 import { DataArrayTexture, DataTexture, Matrix3, Matrix4, UniformArrayNode, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import { walk } from './facade-glsl-parse.js';
+import { asksMaterial } from '../still.js';
 
 const { Fn, If, Loop, Break, Continue, Discard, attribute, float, int, uint, bool, renderGroup, property, select, texture, textureSize, uniform, varyingProperty } = TSL;
 
@@ -14,7 +15,8 @@ const scalar = { float, int, uint, bool };
 
 // A value is { t: GLSL type, n: node }. lit holds a number known now, f the fields of a struct.
 const lit = (t, v) => ({ t, lit: v });
-const N = v => v.n ||= scalar[v.t](v.lit);
+const N = v => v.n ||= scalar[v.t]?.(v.lit) ?? missing(v.t);
+const missing = type => { throw Error('GLSL: a ' + type + ' without a value'); };
 const as = (v, t) => {
   if (v.t === t) return v;
   if (v.t === 'one') return lit(baseOf(t), 1);
@@ -134,7 +136,7 @@ export function uniformValue(t, source, size) {
 export const uniformOf = (t, material, read, size) => makeUniform(t, frame => read(frame?.material || material), size, false);
 
 function makeUniform(t, read, size, shared) {
-  const on = (n, f) => shared ? n.onRenderUpdate(f) : n.onObjectUpdate(f), group = n => shared ? n.setGroup(renderGroup) : n;
+  const on = (n, f) => shared ? n.onRenderUpdate(f) : asksMaterial(n.onObjectUpdate(f), m => isSampler(t) ? f({ material: m }) : read({ material: m })), group = n => shared ? n.setGroup(renderGroup) : n;
   if (isSampler(t)) {
     const none = t === 'sampler2DArray' ? emptyArray : empty2D, get = frame => { const v = read(frame); return v?.isTexture ? v : none; };
     return { t, n: on(texture(get()), get) };
@@ -462,6 +464,6 @@ export class Program {
 const as2 = (v, t) => v.t === t || v.f ? v : SIZE[v.t] === 1 && SIZE[t] === 1 ? as(v, t) : SIZE[v.t] === 1 ? as(v, baseOf(t)) : v.t === 'one' ? lit(baseOf(t), 1) : v;
 function reassigned(list) {
   const s = new Set();
-  walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } if (x.k === 'call') for (const a of x.args) if (a.k === 'id') s.add(a.n); });
+  walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } if (x.k === 'call' && !SIZE[x.n] && !/^(mat\d|sin$|cos$)/.test(x.n)) for (const a of x.args) if (a.k === 'id') s.add(a.n); });
   return s;
 }
