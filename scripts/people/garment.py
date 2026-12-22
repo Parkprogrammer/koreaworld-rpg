@@ -38,29 +38,71 @@ class Figure:
         self.J = np.array(o['joints']).reshape(-1, 3) * FLIP
 
 
-@njit(parallel=True, fastmath=True)
-def raycast(o, d, a, e1, e2, far):
-    """Nearest hit distance along each ray, or far. Brute force over triangles."""
+@njit(cache=True)
+def boxes(a, e1, e2, cell):
+    """Sort triangles into a grid of cells: start of each cell's list, the lists, corner and size of the grid."""
+    lo, hi = np.full(3, 1e9), np.full(3, -1e9); n = len(a); L, H = np.empty((n, 3)), np.empty((n, 3))
+    for k in range(n):
+        for c in range(3):
+            p, q, r = a[k, c], a[k, c] + e1[k, c], a[k, c] + e2[k, c]; L[k, c] = min(p, q, r); H[k, c] = max(p, q, r); lo[c] = min(lo[c], L[k, c]); hi[c] = max(hi[c], H[k, c])
+    lo -= 1e-4; dim = np.array([int((hi[c] - lo[c]) / cell) + 1 for c in range(3)]); at = np.zeros(dim[0] * dim[1] * dim[2] + 1, np.int64); items = np.empty(0, np.int64)
+    for turn in range(2):
+        if turn: at[1:] = np.cumsum(at[1:]); items = np.empty(at[-1], np.int64); fill = at[:-1].copy()
+        for k in range(n):
+            i0, j0, k0 = [int((L[k, c] - lo[c]) / cell) for c in range(3)]; i1, j1, k1 = [int((H[k, c] - lo[c]) / cell) for c in range(3)]
+            for i in range(i0, i1 + 1):
+                for j in range(j0, j1 + 1):
+                    for m in range(k0, k1 + 1):
+                        g = (i * dim[1] + j) * dim[2] + m
+                        if turn: items[fill[g]] = k; fill[g] += 1
+                        else: at[g + 1] += 1
+    return at, items, lo, dim
+
+
+@njit(parallel=True, cache=True)
+def raycast(o, d, a, e1, e2, far, cell, at, items, lo, dim):
+    """Nearest hit distance along each ray, or far, walking through the grid cell by cell."""
     out = np.full(len(o), far); hit = np.full(len(o), -1)
     for i in prange(len(o)):
-        for k in range(len(a)):
-            px = d[i, 1] * e2[k, 2] - d[i, 2] * e2[k, 1]; py = d[i, 2] * e2[k, 0] - d[i, 0] * e2[k, 2]; pz = d[i, 0] * e2[k, 1] - d[i, 1] * e2[k, 0]
-            det = e1[k, 0] * px + e1[k, 1] * py + e1[k, 2] * pz
-            if abs(det) < 1e-14: continue
-            f = 1 / det
-            sx = o[i, 0] - a[k, 0]; sy = o[i, 1] - a[k, 1]; sz = o[i, 2] - a[k, 2]
-            u = f * (sx * px + sy * py + sz * pz)
-            if u < 0 or u > 1: continue
-            qx = sy * e1[k, 2] - sz * e1[k, 1]; qy = sz * e1[k, 0] - sx * e1[k, 2]; qz = sx * e1[k, 1] - sy * e1[k, 0]
-            w = f * (d[i, 0] * qx + d[i, 1] * qy + d[i, 2] * qz)
-            if w < 0 or u + w > 1: continue
-            t = f * (e2[k, 0] * qx + e2[k, 1] * qy + e2[k, 2] * qz)
-            if 1e-6 < t < out[i]: out[i] = t; hit[i] = k
+        t0, t1 = 0., far                                       # the part of the ray inside the grid
+        for c in range(3):
+            if abs(d[i, c]) < 1e-12:
+                if o[i, c] < lo[c] or o[i, c] > lo[c] + dim[c] * cell: t1 = -1.
+                continue
+            u, w = (lo[c] - o[i, c]) / d[i, c], (lo[c] + dim[c] * cell - o[i, c]) / d[i, c]; t0 = max(t0, min(u, w)); t1 = min(t1, max(u, w))
+        if t0 > t1: continue
+        g, step, nxt, inc = np.empty(3, np.int64), np.empty(3, np.int64), np.empty(3), np.empty(3)
+        for c in range(3):
+            p = o[i, c] + d[i, c] * (t0 + 1e-9); g[c] = min(dim[c] - 1, max(0, int((p - lo[c]) / cell))); step[c] = 1 if d[i, c] > 0 else -1
+            inc[c] = cell / abs(d[i, c]) if abs(d[i, c]) > 1e-12 else 1e30
+            nxt[c] = (lo[c] + (g[c] + (step[c] > 0)) * cell - o[i, c]) / d[i, c] if abs(d[i, c]) > 1e-12 else 1e30
+        while True:
+            b = (g[0] * dim[1] + g[1]) * dim[2] + g[2]
+            for r in range(at[b], at[b + 1]):
+                k = items[r]
+                px = d[i, 1] * e2[k, 2] - d[i, 2] * e2[k, 1]; py = d[i, 2] * e2[k, 0] - d[i, 0] * e2[k, 2]; pz = d[i, 0] * e2[k, 1] - d[i, 1] * e2[k, 0]
+                det = e1[k, 0] * px + e1[k, 1] * py + e1[k, 2] * pz
+                if abs(det) < 1e-14: continue
+                f = 1 / det; sx = o[i, 0] - a[k, 0]; sy = o[i, 1] - a[k, 1]; sz = o[i, 2] - a[k, 2]
+                u = f * (sx * px + sy * py + sz * pz)
+                if u < 0 or u > 1: continue
+                qx = sy * e1[k, 2] - sz * e1[k, 1]; qy = sz * e1[k, 0] - sx * e1[k, 2]; qz = sx * e1[k, 1] - sy * e1[k, 0]
+                w = f * (d[i, 0] * qx + d[i, 1] * qy + d[i, 2] * qz)
+                if w < 0 or u + w > 1: continue
+                t = f * (e2[k, 0] * qx + e2[k, 1] * qy + e2[k, 2] * qz)
+                if 1e-6 < t < out[i]: out[i] = t; hit[i] = k
+            c = 0 if nxt[0] < nxt[1] and nxt[0] < nxt[2] else (1 if nxt[1] < nxt[2] else 2)
+            if nxt[c] > min(t1, out[i]): break
+            g[c] += step[c]
+            if g[c] < 0 or g[c] >= dim[c]: break
+            nxt[c] += inc[c]
     return out, hit
 
 
-def cast(o, d, v, t, far=9.):
-    return raycast(o.astype(float), d.astype(float), v[t[:, 0]], v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]], far)
+def cast(o, d, v, t, far=9., cell=.02):
+    a, e1, e2 = v[t[:, 0]].astype(float), (v[t[:, 1]] - v[t[:, 0]]).astype(float), (v[t[:, 2]] - v[t[:, 0]]).astype(float)
+    if not len(t): return np.full(len(o), float(far)), np.full(len(o), -1)
+    return raycast(o.astype(float), d.astype(float), a, e1, e2, float(far), cell, *boxes(a, e1, e2, cell))
 
 
 def frame(a, b):

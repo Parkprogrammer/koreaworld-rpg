@@ -33,18 +33,36 @@ def unpose(b, v, W):
     return np.linalg.solve(A[:, :3, :3], (v - A[:, :3, 3])[..., None])[..., 0]
 
 
-def follow(b, v, t, weld, near=8, rounds=12):
-    """Bone weights of the cloth: those of the skin below, evened out over the cloth so that folds move as one."""
+TRUNK, ARM = ('Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Shoulder.L', 'Shoulder.R'), ('UpperArm', 'LowerArm')
+
+
+def follow(b, v, t, weld, near=8, rounds=12, sleeves=None):
+    """Bone weights of the cloth: those of the skin below, evened out over the cloth so that folds move as one.
+    sleeves: which points belong to a sleeve. The front and back of a wide coat never follow the arm that hangs beside them."""
     names = b['rig'].names; W = b['W'].copy(); hand = [i for i, n in enumerate(names) if n[:4] in HAND]
     for s in 'LR':
         k = [i for i in hand if names[i].endswith(s)]; W[:, names.index(f'LowerArm.{s}')] += W[:, k].sum(1); W[:, k] = 0
     d, i = cKDTree(b['v']).query(v, near); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); Q = np.einsum('nk,nkj->nj', w, W[i])
+    if sleeves is not None and sleeves.any():
+        J = b['J']; low = np.clip((v[:, 1] - J['UpperArm.L'][1] + .16) / .10, 0, 1); body = ~sleeves          # an armhole gives a little with the arm, the side below it does not
+        for s in 'LR':
+            u, l = names.index(f'UpperArm.{s}'), names.index(f'LowerArm.{s}'); Q[body, l] = 0; Q[body, u] *= low[body]
+        k = [names.index(n) for n in ('Hips', 'Abdomen', 'Torso')]; legs = [i for i, n in enumerate(names) if n[:5] in ('Upper', 'Lower') and 'Leg' in n]; Q[np.ix_(sleeves, k + legs)] = 0
+        none = Q.sum(1) < 1e-3; Q[none, names.index('Chest')] = 1; Q /= Q.sum(1, keepdims=True)
     from scipy.sparse import coo_matrix
     n = weld.max() + 1; c = np.bincount(weld); q = np.stack([np.bincount(weld, Q[:, j]) / c for j in range(Q.shape[1])], 1); e = weld[np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])]
     A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; m = np.asarray(A.sum(1)).ravel()[:, None]
     for _ in range(rounds): q = (q + A @ q / np.maximum(m, 1)) / 2
     top = np.sort(q, 1)[:, -4][:, None]; q = np.where(q >= top, q, 0); q /= q.sum(1, keepdims=True)
     return q[weld]
+
+
+def arms(q):
+    """Points on sleeve and cuff panels."""
+    k = np.zeros(len(q['v']), bool)
+    for n, p in q['panels'].items():
+        if n.startswith(('sleeve', 'cuff')): k[q['at'][n]:q['at'][n] + len(p.p)] = True
+    return k
 
 
 def kept(store, make, panels, *inputs):
@@ -59,7 +77,15 @@ def kept(store, make, panels, *inputs):
 SKIRTED = ('coat', 'skirt')
 
 
-def swing(W, names, v, crotch, share=.8):
+def ankles(W, names, share=.3):
+    """A trouser hem rests on the shoe: it follows the shin and only a little of the foot, so it keeps its shape while the ankle bends."""
+    W = W.copy()
+    for s in 'LR':
+        f = [names.index(f'Foot.{s}'), names.index(f'Toe.{s}')]; W[:, names.index(f'LowerLeg.{s}')] += W[:, f].sum(1) * (1 - share); W[:, f[0]] = W[:, f].sum(1) * share; W[:, f[1]] = 0
+    return W
+
+
+def swing(W, names, v, crotch, share=.95):
     """Cloth that hangs around both legs follows them half way and evenly from left to right, so the hem stays level."""
     W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / .30, 0, 1); k = np.maximum(all_, d) * share
     side = np.clip(v[:, 0] / .18 + .5, 0, 1); side = side * side * (3 - 2 * side); rest = W.copy(); rest[:, legs[0] + legs[1]] = 0; rest[:, names.index('Hips')] += 1e-6; rest /= rest.sum(1, keepdims=True); W = rest * (1 - k)[:, None]
@@ -80,7 +106,8 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
         if kind in cut.COLLARS:
             both = lambda a, c: np.vstack([a, c]); q = cut.turned_collar(q, sew.Field(both(v, q['v']), both(t[k], q['t'] + len(v)), both(n, q['n'])), (0, at['zc'] - .02), **cut.COLLARS[kind]); q['n'] = garment.normals(q['v'], q['t'])
         t = np.vstack([t, q['t'] + len(v)]); v = np.vstack([v, q['v']]); n = np.vstack([n, q['n']])
-        q['W'] = follow(b, q['v'], q['t'], q['weld'])
+        q['W'] = follow(b, q['v'], q['t'], q['weld'], sleeves=arms(q))
+        if kind == 'trousers': q['W'] = ankles(q['W'], names)
         if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
         q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out
