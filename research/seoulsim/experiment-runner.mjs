@@ -293,10 +293,10 @@ export function validateExperimentSpec(spec) {
 
   let seed = null;
   if (Object.hasOwn(spec, 'seed') && spec.seed !== undefined && spec.seed !== null) {
-    if (typeof spec.seed !== 'number' || !Number.isInteger(spec.seed)) {
-      return badRequest('seed must be a finite integer');
+    if (typeof spec.seed !== 'number' || !Number.isSafeInteger(spec.seed)) {
+      return badRequest('seed must be a finite safe integer');
     }
-    seed = spec.seed;
+    seed = cleanZero(spec.seed);
   }
 
   let includeTrajectory = true;

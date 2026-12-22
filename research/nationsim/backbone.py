@@ -647,15 +647,35 @@ _SEOUL_SHARE_KEYS = frozenset({"safety", "health", "edu", "transit", "admin"})
 _NATION_SHARE_KEYS = frozenset({"welfare", "health", "edu", "safety", "soc", "admin", "defense", "industry"})
 
 
+_MAX_SAFE_JS_INT = 9007199254740991
+
+
 def _is_finite_num(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+    try:
+        return math.isfinite(float(v))
+    except OverflowError:
+        return False
+
+
+def _scrub_validation_detail(text: str, max_len: int = 240) -> str:
+    return (
+        str(text or "")
+        .replace("\u2013", ",")
+        .replace("\u2014", ",")
+        .replace("\u00b7", ",")
+        .strip()[:max_len]
+    )
 
 
 def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0) -> str | None:
     if depth > 12:
         return f"experiment payload nesting too deep at {path}"
-    if isinstance(val, float) and not math.isfinite(val):
-        return f"{path} must be a finite number"
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        if not _is_finite_num(val):
+            return f"{path} must be a finite number"
+        return None
     if isinstance(val, list):
         for i, item in enumerate(val):
             err = _check_experiment_tree(item, f"{path}[{i}]", depth + 1)
@@ -730,8 +750,7 @@ def _validate_experiment_shocks(raw: Any, arm_label: str) -> str | None:
     return None
 
 
-def _validate_experiment_payload(payload: Any) -> str | None:
-    """Strictly validate POST /api/experiment and WS experiment payloads before calling macro-service."""
+def _validate_experiment_payload_raw(payload: Any) -> str | None:
     if not isinstance(payload, dict):
         return "experiment payload must be a JSON object"
     tree_err = _check_experiment_tree(payload, "spec")
@@ -747,8 +766,8 @@ def _validate_experiment_payload(payload: Any) -> str | None:
             return 'calibrationMode must be "off" or "inherit"'
     if "seed" in payload and payload["seed"] is not None:
         s = payload["seed"]
-        if isinstance(s, bool) or not isinstance(s, int):
-            return "seed must be an integer"
+        if isinstance(s, bool) or not isinstance(s, int) or not _is_finite_num(s) or abs(s) > _MAX_SAFE_JS_INT:
+            return "seed must be a finite safe integer"
     for bkey in ("includeTrajectory", "includeSectors"):
         if bkey in payload and not isinstance(payload[bkey], bool):
             return f"{bkey} must be a boolean"
@@ -776,6 +795,12 @@ def _validate_experiment_payload(payload: Any) -> str | None:
                 if err is not None:
                     return err
     return None
+
+
+def _validate_experiment_payload(payload: Any) -> str | None:
+    """Strictly validate POST /api/experiment and WS experiment payloads before calling macro-service."""
+    err = _validate_experiment_payload_raw(payload)
+    return _scrub_validation_detail(err) if err is not None else None
 
 
 class BackboneFanout(Fanout):
@@ -1770,7 +1795,7 @@ class BackboneServer:
         return {"ok": True, "available": True, "panel_survey": panel, "estimated": True}
 
     async def _get_grounding_payload(self, mid: str) -> tuple[int, dict]:
-        if not mid:
+        if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
             return 400, {"ok": False, "error": "bad_request", "estimated": True}
         if not self.minds_url or self.mind_social_client is None:
             return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}

@@ -612,6 +612,15 @@ process.on('exit', () => {
     JSON.stringify(['hostile:1', {
       mood: { toString: 1, valueOf: 1 },
       nextId: { toString: 1 },
+      ties: {
+        badObj: { toString: 1, valueOf: 1 },
+        toString: 0.9,
+        constructor: 0.8,
+        'good:friend': 0.75,
+      },
+      knownNews: [
+        { id: 'n1', text: '소식' + String.fromCharCode(0x2014) + '테스트', bias: { toString: 1 }, t: { toString: 1 } },
+      ],
       mem: [
         [1, { toString: 1, valueOf: 1 }, 'obs', [], 3],
         [{ toString: 1 }, 'bad time', 'obs', [], 3],
@@ -645,6 +654,9 @@ process.on('exit', () => {
   assert.equal(mHostile.mem.items[0].text, '정상 기억은 살아남는다');
   assert.equal(mHostile.reflectionTree.nodes.length, 1, 'corrupt rt nodes skipped without throwing');
   assert.equal(mHostile.reflectionTree.nodes[0].id, 'l1:3');
+  assert.deepEqual(mHostile.ties, { 'good:friend': 0.75 }, 'corrupt c.ties must filter hostile objects and prototype keys');
+  assert.equal(mHostile.knownNews.length, 1);
+  assert.ok(!FORBIDDEN_RE.test(mHostile.knownNews[0].text), 'restored knownNews must scrub banned punctuation');
 }
 
 // 13. Regression (Finding 5 & 6): null coercion, PooledBrain sync throw, rejecting/whitespace brain, highLoss branch, live HTTP 0x500
@@ -696,25 +708,55 @@ process.on('exit', () => {
   const l2Ws = await synthesizeL2Beliefs(mind, 6, wsBrain);
   assert.ok(l2Ws.length >= 1, 'whitespace-only brain must fall back cleanly on L2');
 
-  // Live HTTP hostile barrage: 0 HTTP 500s, zero banned punctuation echoed
+  // Banned-punctuation-only bypass brain must trigger fallback (never pure commas)
+  const punctOnly = String.fromCharCode(0x2014, 0x2013, 0x00b7, 0x20, 0x2014);
+  const punctBrain = {
+    ask: async () => ({
+      insights: [{ text: punctOnly, theme: 'work_economy' }],
+      beliefs: [{ text: punctOnly, theme: 'work_economy' }],
+    }),
+  };
+  const l1Punct = await synthesizeL1Reflections(mind, 7, punctBrain);
+  assert.ok(l1Punct.length >= 1 && !/^[\s,]+$/.test(l1Punct[0].text), 'banned-punct-only brain must fall back to Korean text on L1');
+  assert.ok(!FORBIDDEN_RE.test(l1Punct[0].text));
+  const l2Punct = await synthesizeL2Beliefs(mind, 8, punctBrain);
+  assert.ok(l2Punct.length >= 1 && !/^[\s,]+$/.test(l2Punct[0].text), 'banned-punct-only brain must fall back to Korean text on L2');
+  assert.ok(!FORBIDDEN_RE.test(l2Punct[0].text));
+
+  // Live HTTP hostile barrage: 0 HTTP 500s, zero banned punctuation echoed, safe prototype activity lookup
   const msHttp = new MindService({ hot: 20 });
+  msHttp.observe('seed:a', 1, '동네 산책을 다녀왔다', 'obs', [], 4);
+  msHttp.observe('seed:b', 2, '출근길 지하철을 탔다', 'obs', [], 4);
   const srv = await serve(msHttp, 0);
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
+    const enDash = String.fromCharCode(0x2013);
     const emDash = String.fromCharCode(0x2014);
     const midDot = String.fromCharCode(0x00b7);
+    const hostileObj = { toString: 1, valueOf: 1 };
     const hostilePosts = [
-      ['/reflect', JSON.stringify({ id: { toString: 1, valueOf: 1 } }), 400],
+      ['/reflect', JSON.stringify({ id: hostileObj }), 400],
       ['/reflect', JSON.stringify({ id: {} }), 400],
       ['/reflect', JSON.stringify({ id: ['a', 'b'] }), 400],
-      ['/reflect', JSON.stringify({ id: 'opt:2', t: { toString: 1, valueOf: 1 } }), 400],
+      ['/reflect', JSON.stringify({ id: 'opt:2', t: hostileObj }), 400],
       ['/reflect', JSON.stringify({ id: 'opt:3', t: null }), 400],
       ['/reflect', JSON.stringify({ id: 'opt:4', profile: 'evil' }), 400],
-      ['/reflect', JSON.stringify({ id: 'opt:6', profile: { name: { toString: 1, valueOf: 1 }, job: { toString: 1 } } }), 200],
+      ['/reflect', JSON.stringify({ id: 'opt:6', profile: { name: hostileObj, job: { toString: 1 } } }), 200],
       ['/observe', 'null', 400],
       ['/observe', JSON.stringify({ id: { toString: 1 } }), 400],
+      ['/observe', JSON.stringify({ id: `bad${emDash}obs`, t: 1, text: 'hi' }), 400],
       ['/tick', 'null', 400],
+      ['/tick', JSON.stringify({ t: 6, ids: [`bad${emDash}1${midDot}x`] }), 400],
       ['/chat', 'null', 400],
+      ['/chat', JSON.stringify({ id: `bad${enDash}chat`, t: 1, text: '안녕' }), 400],
+      ['/social-tick', JSON.stringify({ t: 1, maxPairs: hostileObj }), 200],
+      ['/social-tick', JSON.stringify({ t: 1, eps: hostileObj }), 200],
+      ['/social-tick', JSON.stringify({ t: 1, seed: hostileObj }), 200],
+      ['/world-brief', JSON.stringify({ gameDay: hostileObj }), 200],
+      ['/world-brief', JSON.stringify({ gameDay: 1, weather: { label: hostileObj } }), 200],
+      ['/world-brief', JSON.stringify({ gameDay: 2, topNewsKo: `서울${enDash}교통${emDash}물가${midDot}소식`, news: [`뉴스${emDash}1`] }), 200],
+      ['/panel-survey', JSON.stringify({ sampleSize: hostileObj, seed: hostileObj }), 200],
+      ['/calibrate', JSON.stringify({ moodBias: hostileObj, targets: { lifeSat: hostileObj }, observed: { meanMood: hostileObj } }), 200],
     ];
     for (const [ep, rawBody, expected] of hostilePosts) {
       const resp = await fetch(`${base}${ep}`, {
@@ -725,13 +767,31 @@ process.on('exit', () => {
       assert.notEqual(resp.status, 500, `POST ${ep} with ${rawBody} must never return HTTP 500`);
       assert.equal(resp.status, expected, `POST ${ep} with ${rawBody} expected ${expected}, got ${resp.status}`);
       const txt = await resp.text();
-      assert.ok(!FORBIDDEN_RE.test(txt), `POST ${ep} response must not contain banned punctuation`);
+      assert.ok(!FORBIDDEN_RE.test(txt), `POST ${ep} response must not contain banned punctuation: ${txt}`);
     }
 
-    const bannedGet = await fetch(`${base}/reflections?id=${encodeURIComponent(`m${emDash}1${midDot}x`)}`);
-    assert.equal(bannedGet.status, 400, 'GET /reflections must reject banned punctuation in id');
-    const bannedTxt = await bannedGet.text();
-    assert.ok(!FORBIDDEN_RE.test(bannedTxt));
+    for (const ep of [
+      `/reflections?id=${encodeURIComponent(`m${emDash}1${midDot}x`)}`,
+      `/grounding?id=${encodeURIComponent(`bad${emDash}g`)}`,
+      `/snapshot?ids=${encodeURIComponent(`bad${emDash}g`)}`,
+    ]) {
+      const resp = await fetch(`${base}${ep}`);
+      assert.equal(resp.status, 400, `GET ${ep} must reject banned punctuation in id`);
+      const txt = await resp.text();
+      assert.ok(!FORBIDDEN_RE.test(txt), `GET ${ep} must not echo banned punctuation`);
+    }
+
+    // Prototype activity lookup bug regression: profile.activity = "toString" must produce valid Korean thought
+    const actResp = await fetch(`${base}/tick`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ t: 5, ids: ['act:1'], profiles: { 'act:1': { activity: 'toString' } } }),
+    });
+    assert.equal(actResp.status, 200);
+    const actData = await actResp.json();
+    assert.ok(actData['act:1'] && typeof actData['act:1'].thought === 'string');
+    assert.notEqual(actData['act:1'].thought, 'undefined', 'activity="toString" must never produce "undefined" thought');
+    assert.ok(actData['act:1'].thought.length > 0 && !FORBIDDEN_RE.test(actData['act:1'].thought));
   } finally {
     srv.close();
   }

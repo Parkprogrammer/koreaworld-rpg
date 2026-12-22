@@ -182,9 +182,9 @@ function pickShare(baseShare, patchShare, keys, defaults) {
   const out = {};
   const hasPatchObj = Boolean(patchShare) && typeof patchShare === 'object' && !Array.isArray(patchShare);
   for (const k of keys) {
-    const baseVal = finiteOr(baseShare?.[k], defaults[k]);
+    const baseVal = clamp(finiteOr(baseShare?.[k], defaults[k]), 0, 1e6);
     const raw = hasPatchObj && Object.hasOwn(patchShare, k) ? patchShare[k] : baseVal;
-    out[k] = finiteOr(raw, baseVal);
+    out[k] = clamp(finiteOr(raw, baseVal), 0, 1e6);
   }
   return out;
 }

@@ -57,6 +57,7 @@ const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round4 = v => Math.round(v * 10000) / 10000;
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']', 'g');
+const HAS_AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']');
 
 const isPlainObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const safeFiniteNum = (v, fallback) => {
@@ -78,7 +79,11 @@ const isValidFiniteInput = v => {
   return false;
 };
 const parseValidId = v => {
-  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s || HAS_AI_P.test(s)) return '';
+    return s;
+  }
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   return '';
 };
@@ -308,7 +313,28 @@ export class MindService {
     const ties = c && isPlainObj(c.ties) ? normalizeTies(c.ties) : {};
     const knownNews = c && Array.isArray(c.knownNews)
       ? c.knownNews
-          .filter(x => (typeof x === 'string' && x.trim()) || (isPlainObj(x) && typeof x.text === 'string' && x.text.trim()))
+          .map(x => {
+            if (typeof x === 'string') {
+              const txt = x.replace(AI_P, ',').trim().slice(0, 160);
+              return txt ? { id: 'txt:' + h32(txt).toString(36), text: txt, topic: 'local', bias: 0, t: 0 } : null;
+            }
+            if (isPlainObj(x) && typeof x.text === 'string') {
+              const txt = x.text.replace(AI_P, ',').trim().slice(0, 160);
+              if (!txt) return null;
+              const nid = typeof x.id === 'string' && x.id.trim()
+                ? x.id.replace(AI_P, ',').trim().slice(0, 64)
+                : ('txt:' + h32(txt).toString(36));
+              return {
+                id: nid,
+                text: txt,
+                topic: typeof x.topic === 'string' && TOPIC_IDS.includes(x.topic) ? x.topic : 'local',
+                bias: cl(safeFiniteNum(x.bias, 0), -1, 1),
+                t: safeFiniteNum(x.t, 0),
+              };
+            }
+            return null;
+          })
+          .filter(Boolean)
           .slice(-8)
       : [];
     const socialReliefDay = c && Number.isInteger(c.socialReliefDay) ? c.socialReliefDay : null;
@@ -446,12 +472,18 @@ export class MindService {
     return res;
   }
   socialTick(t = 0, opts = {}) {
+    const o = isPlainObj(opts) ? opts : {};
     const cleanT = safeFiniteNum(t, 0);
+    const maxPairs = Math.max(0, Math.floor(safeFiniteNum(o.maxPairs, 128)));
+    const eps = cl(safeFiniteNum(o.eps, 0.45), 0, 2);
+    const seed = typeof o.seed === 'string' && o.seed.trim()
+      ? o.seed.replace(AI_P, ',').trim().slice(0, 64)
+      : Math.floor(safeFiniteNum(o.seed, this.socialRounds + 1));
     const res = runSocialRound(this.hot, {
       t: cleanT,
-      maxPairs: opts.maxPairs ?? 128,
-      eps: opts.eps ?? 0.45,
-      seed: opts.seed ?? (this.socialRounds + 1),
+      maxPairs,
+      eps,
+      seed,
       worldBrief: this.worldBrief,
     });
     for (const m of this.hot.values()) {
@@ -500,7 +532,7 @@ export class MindService {
     const antiCollapseApplied = { triggered: false, varianceFloor: floor, topics: [] };
     if (minds.length >= 2) {
       for (const k of TOPIC_IDS) {
-        const xs = minds.map(m => (Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0));
+        const xs = minds.map(m => safeFiniteNum(m.opinions?.[k], 0));
         const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
         const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length);
         if (sd < floor) {
@@ -509,7 +541,7 @@ export class MindService {
           if (sd > 1e-6) {
             scale = Math.min(1.15, floor / sd);
             for (const m of minds) {
-              const cur = Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0;
+              const cur = safeFiniteNum(m.opinions?.[k], 0);
               m.opinions[k] = round4(cl(mean + scale * (cur - mean), -1, 1));
             }
           } else {
@@ -524,7 +556,7 @@ export class MindService {
               minds[i].opinions[k] = round4(cl(mean + step * dir, -1, 1));
             }
           }
-          const xsAfter = minds.map(m => (Number.isFinite(+m.opinions?.[k]) ? +m.opinions[k] : 0));
+          const xsAfter = minds.map(m => safeFiniteNum(m.opinions?.[k], 0));
           const mAfter = xsAfter.reduce((a, b) => a + b, 0) / xsAfter.length;
           const sdAfter = Math.sqrt(xsAfter.reduce((a, b) => a + (b - mAfter) ** 2, 0) / xsAfter.length);
           antiCollapseApplied.topics.push({
@@ -584,13 +616,14 @@ export class MindService {
   // one tick for the active set: reflection when due, then one thought each (all model calls pooled)
   async tick(t, ids, profiles = {}) {
     this.ticks++;
-    const ms = ids.map(id => this.mind(id, profiles[id]));
+    const profMap = isPlainObj(profiles) ? profiles : {};
+    const ms = ids.map(id => this.mind(id, Object.hasOwn(profMap, id) ? profMap[id] : undefined));
     const wb = this.worldBrief;
     const wbCtx = briefSummary(wb);
     const briefKey = wb ? `|wb:${wb.gameDay}:${h32((wb.weather?.label || '') + ':' + (wb.topNewsKo || ''))}` : '';
     await Promise.all(ms.map(async m => {
       await this._stepMindReflection(m, t);
-      const act = m.p.activity && TH[m.p.activity] ? m.p.activity : pick(ACTS, h32(m.id + ':' + Math.floor(t)));
+      const act = typeof m.p.activity === 'string' && Object.hasOwn(TH, m.p.activity) ? m.p.activity : pick(ACTS, h32(m.id + ':' + Math.floor(t)));
       const top = m.mem.retrieve(act + ' ' + (m.p.place || ''), t, 3), hb = h32(m.id + ':' + Math.floor(t));
       const ps = m.psyche;
       const fb = () => {
@@ -616,14 +649,15 @@ export class MindService {
         { role: 'system', content: 'You are a Korean city resident. Given your profile, what you are doing, psyche, expert grounding, world news and memories, write one short inner thought in casual Korean (max 30 characters). Use commas, never dashes. JSON {"thought":""}' },
         { role: 'user', content: `${m.p.name || ''}, ${m.p.age || ''}세 ${m.p.job || ''}. 지금 ${act} ${m.p.place || ''}.${extraCtx ? ' ' + extraCtx + '.' : ''} 기억: ${top.map(x => x.text).join(' / ')}` },
       ], fb, j => typeof j.thought === 'string' && j.thought.length > 0 && j.thought.length <= 60);
-      m.thought = String(out.thought).replace(AI_P, ','); m.last = t; this.thoughts++;
+      m.thought = (typeof out?.thought === 'string' ? out.thought : pick(TH[act], hb)).replace(AI_P, ','); m.last = t; this.thoughts++;
     }));
     return this.snapshot(ids);
   }
   // L3: a player talks to this person; the reply draws on retrieved memories, and both lines become memories
   async chat(id, t, text, profile) {
-    const m = this.mind(id, profile), top = m.mem.retrieve(text, t, 4), hb = h32(id + ':' + text);
-    m.mem.add(t, `플레이어가 "${String(text).slice(0, 80)}"라고 말했다`, 'chat', ['player'], 5);
+    const cleanInput = typeof text === 'string' ? text.replace(AI_P, ',') : '';
+    const m = this.mind(id, profile), top = m.mem.retrieve(cleanInput, t, 4), hb = h32(id + ':' + cleanInput);
+    m.mem.add(t, `플레이어가 "${cleanInput.slice(0, 80)}"라고 말했다`, 'chat', ['player'], 5);
     const knows = m.mem.items.some(x => x.who.includes('player') && x.t < t);
     const wb = this.worldBrief;
     const ps = m.psyche;
@@ -797,15 +831,19 @@ export function serve(ms, port = 8787, opts = {}) {
       if (req.method === 'GET' && u.pathname === '/healthz') return send(200, { ok: true, ...ms.stats() });
       if (req.method === 'GET' && u.pathname === '/stats') return send(200, ms.stats());
       if (req.method === 'GET' && u.pathname === '/sentiment') return send(200, ms.sentiment());
-      if (req.method === 'GET' && u.pathname === '/snapshot') return send(200, ms.snapshot((u.searchParams.get('ids') || '').split(',').filter(Boolean).slice(0, 500)));
+      if (req.method === 'GET' && u.pathname === '/snapshot') {
+        const rawIds = (u.searchParams.get('ids') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 500);
+        if (rawIds.some(id => HAS_AI_P.test(id))) return send(400, { error: 'valid ids required' });
+        return send(200, ms.snapshot(rawIds));
+      }
       if (req.method === 'GET' && u.pathname === '/grounding') {
-        const id = (u.searchParams.get('id') || '').trim();
-        if (!id) return send(400, { error: 'id required' });
+        const id = parseValidId(u.searchParams.get('id'));
+        if (!id) return send(400, { error: 'valid id required' });
         return send(200, ms.getGrounding(id));
       }
       if (req.method === 'GET' && u.pathname === '/reflections') {
-        const id = (u.searchParams.get('id') || '').trim();
-        if (!id || AI_P.test(id)) return send(400, { error: 'valid id required' });
+        const id = parseValidId(u.searchParams.get('id'));
+        if (!id) return send(400, { error: 'valid id required' });
         return send(200, ms.getReflectionTree(id));
       }
       if (req.method === 'GET' && u.pathname === '/panel-survey/latest') {
@@ -820,27 +858,28 @@ export function serve(ms, port = 8787, opts = {}) {
         if (!isPlainObj(b)) return send(400, { error: 'json object required' });
         if (u.pathname === '/observe') {
           const id = parseValidId(b.id);
-          if (!id) return send(400, { error: 'id required' });
+          if (!id) return send(400, { error: 'valid id required' });
           const text = typeof b.text === 'string' ? b.text : '';
-          const kind = typeof b.kind === 'string' && b.kind.trim() ? b.kind.trim() : 'obs';
-          const who = Array.isArray(b.who) ? b.who.filter(w => typeof w === 'string') : [];
+          const kind = typeof b.kind === 'string' && b.kind.trim() ? b.kind.trim().replace(AI_P, ',') : 'obs';
+          const who = Array.isArray(b.who) ? b.who.filter(w => typeof w === 'string').map(w => w.replace(AI_P, ',').slice(0, 64)) : [];
           ms.observe(id, safeFiniteNum(b.t, 0), text, kind, who, safeFiniteNum(b.importance, 3), b.profile);
           return send(200, { ok: true });
         }
         if (u.pathname === '/tick') {
           if (!Array.isArray(b.ids)) return send(400, { error: 'ids array required' });
+          if (b.ids.some(x => typeof x === 'string' && HAS_AI_P.test(x))) return send(400, { error: 'valid ids required' });
           const ids = b.ids.map(parseValidId).filter(Boolean).slice(0, 2000);
           return send(200, await ms.tick(safeFiniteNum(b.t, 0), ids, isPlainObj(b.profiles) ? b.profiles : {}));
         }
         if (u.pathname === '/chat') {
           const id = parseValidId(b.id);
-          if (!id) return send(400, { error: 'id required' });
+          if (!id) return send(400, { error: 'valid id required' });
           const text = typeof b.text === 'string' ? b.text.slice(0, 300) : '';
           return send(200, await ms.chat(id, safeFiniteNum(b.t, 0), text, b.profile));
         }
         if (u.pathname === '/reflect') {
           const id = parseValidId(b.id);
-          if (!id || AI_P.test(id)) return send(400, { error: 'valid id required' });
+          if (!id) return send(400, { error: 'valid id required' });
           if (Object.hasOwn(b, 't') && b.t !== undefined && !isValidFiniteInput(b.t)) {
             return send(400, { error: 't must be a finite number' });
           }

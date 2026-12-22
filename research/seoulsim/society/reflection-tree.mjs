@@ -54,11 +54,13 @@ const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']',
 
 function scrubText(v, maxLen = 200) {
   if (typeof v !== 'string') return '';
-  return v
+  const cleaned = v
     .replace(AI_P, ',')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
+  if (!cleaned || /^[\s,.;:!?'"`~()[\]{}\-_/\\|]+$/.test(cleaned)) return '';
+  return cleaned;
 }
 
 function scrubOwner(v) {

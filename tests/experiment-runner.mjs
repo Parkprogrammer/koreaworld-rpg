@@ -441,9 +441,39 @@ liveEngine.stepWeek(4);
     assert.deepEqual(seoulKeys, ['admin', 'edu', 'health', 'safety', 'transit']);
     assert.deepEqual(nationKeys, ['admin', 'defense', 'edu', 'health', 'industry', 'safety', 'soc', 'welfare']);
     assertAllFiniteNumbers(okData);
+
+    // Extreme finite floats (1e308) in seoul.share and nation.share must normalize cleanly to sum ~1.0 (never collapse to 0)
+    const extremeResp = await fetch(`${base}/experiment`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        weeks: 2,
+        treatment: {
+          policy: {
+            seoul: { share: { safety: 1e308, health: 1e308 } },
+            nation: { share: { welfare: 1e308, health: 1e308 } },
+          },
+        },
+      }),
+    });
+    assert.equal(extremeResp.status, 200);
+    const extremeData = await extremeResp.json();
+    const seoulSum = Object.values(extremeData.treatment.policy.seoul.share).reduce((a, b) => a + b, 0);
+    const nationSum = Object.values(extremeData.treatment.policy.nation.share).reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(seoulSum - 1.0) < 0.02, `seoul.share must sum to ~1.0 on 1e308 inputs, got ${seoulSum}`);
+    assert.ok(Math.abs(nationSum - 1.0) < 0.02, `nation.share must sum to ~1.0 on 1e308 inputs, got ${nationSum}`);
+    assertAllFiniteNumbers(extremeData);
   } finally {
     await srv.close();
   }
+
+  // Direct JS seed: -0 normalizes to +0, and unsafe integer seed (> MAX_SAFE_INTEGER) is rejected
+  const negZeroRes = runCounterfactualExperiment(srvEngine, { weeks: 2, seed: -0 });
+  assert.equal(negZeroRes.ok, true);
+  assert.equal(Object.is(negZeroRes.seed, 0), true, 'seed: -0 must normalize to 0 (not -0)');
+  const unsafeSeedRes = validateExperimentSpec({ weeks: 2, seed: 9007199254740992 });
+  assert.equal(unsafeSeedRes.ok, false);
+  assert.equal(unsafeSeedRes.error, 'bad_request');
 }
 
 console.log(`experiment-runner ok (${Date.now() - t0} ms)`);

@@ -876,12 +876,21 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
                 {"shocks": [{"kind": "weather", "region": {"toString": 1}}]},
                 {"shocks": [{"kind": "weather", "severity": float("nan")}]},
                 {"treatment": {}, "policy": "bad"},
+                {"weeks": 2, "policy": {"seoul": {"wfh": 10**400}}},
+                {"weeks": 2, "policy": {"seoul": {"share": {"safety": 10**400}}}},
+                {"weeks": 2, "shocks": [{"kind": "weather", "severity": 10**400}]},
+                {"weeks": 2, "seed": 10**400},
+                {"weeks": 2, "seed": 9007199254740992},
+                {"policy": {"seoul": {"share": {"bad\u2014key": 0.2}}}},
             )
             for bad in parity_invalid:
                 c400, r400 = self._http(f"{base}/api/experiment", method="POST", body=bad, headers=auth)
                 self.assertEqual(c400, 400, f"Expected 400 for {bad}, got {c400}")
                 self.assertFalse(r400["ok"])
                 self.assertEqual(r400["error"], "bad_request")
+                detail = str(r400.get("detail") or "")
+                for ch in ("\u2013", "\u2014", "\u00b7"):
+                    self.assertNotIn(ch, detail, f"Banned punctuation leaked in detail: {detail!r}")
 
             # 3. Valid POST /api/experiment -> 200, then verify hostile payloads preserve MacroHttpClient.connected == True
             c200, r200 = self._http(
@@ -910,7 +919,7 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
             self.assertFalse(nan_body["ok"])
             self.assertTrue(srv.macro_client.connected, "local allow_nan=False encode rejection must not flip connected=False")
 
-            # 4. WS {"experiment": {...}, "rid": 77}
+            # 4. WS {"experiment": {...}, "rid": 77} + huge integer 10**400 over WS -> error: "bad_request" (never OverflowError)
             ws_res = self._ws_exchange(
                 bb_port,
                 token,
@@ -919,6 +928,21 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
             self.assertEqual(ws_res.get("rid"), 77)
             self.assertTrue(ws_res["experiment"]["ok"])
             self.assertEqual(ws_res["experiment"]["weeks"], 4)
+
+            ws_huge = self._ws_exchange(
+                bb_port,
+                token,
+                {"experiment": {"weeks": 2, "policy": {"seoul": {"wfh": 10**400}}}, "rid": 78},
+            )
+            self.assertEqual(ws_huge.get("rid"), 78)
+            self.assertFalse(ws_huge["experiment"]["ok"])
+            self.assertEqual(ws_huge["experiment"]["error"], "bad_request")
+            self.assertTrue(ws_huge["experiment"]["estimated"])
+
+            # Direct _validate_experiment_payload must scrub U+2014 from detail
+            direct_err = backbone._validate_experiment_payload({"policy": {"seoul": {"share": {"bad\u2014key": 0.2}}}})
+            self.assertIsNotNone(direct_err)
+            self.assertNotIn("\u2014", direct_err)
 
             # 5. GET /api/reflections?id=m0 (400 missing id, 200 valid)
             r_miss, _ = self._http(f"{base}/api/reflections", headers=auth)
