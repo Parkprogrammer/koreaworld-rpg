@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { admit, assemble, missing, nextTrials, split } from '../scripts/merge-train.mjs';
+import { admit, assemble, blame, failedTests, missing, nextTrials, split, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -57,6 +57,15 @@ const pair = drive(ten, set => set.includes(3) && set.includes(8));
 assert.equal(pair.dropped.length, 1, 'two that only clash with each other lose one');
 assert.equal(pair.landed.length, 9);
 
+// Tests name every bad PR in one go, including one that only clashes with an earlier one.
+const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
+assert.deepEqual(blame(ten, set => breaks(set, [[2], [3, 8]])).map(b => b.number), [2, 8]);
+assert.deepEqual(blame(ten, () => []), []);
+const jobs1 = [{ id: 1, name: 'checks (tests-1)', conclusion: 'failure' }, { id: 2, name: 'checks (ui)', conclusion: 'success' }, { id: 3, name: 'verify', conclusion: 'failure' }];
+assert.deepEqual(failedTests(jobs1, () => 'z Failed tests: tests/a.mjs, tests/b-c.mjs\n'), ['tests/a.mjs', 'tests/b-c.mjs']);
+assert.equal(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), null);
+assert.equal(failedTests(jobs1, () => 'Failed tests: tests/a.mjs; rm x\n'), null);
+
 // A pass counts on a newer main only if no check could see both sides.
 const side = (...files) => ({ files, checks: plan(files) });
 assert.equal(missing(side('src/streamer.js'), side('docs/VISION.md')).done, true);
@@ -88,6 +97,7 @@ try {
   assert.equal(git('show', t.tip + ':a') + git('show', t.tip + ':b') + git('show', t.tip + ':c'), '229');
   assert.equal(git('rev-parse', t.tip + '^2'), p2.head.sha);
   assert.equal(git('rev-parse', t.tip + '~2'), base, 'main only moves forward');
+  assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
 } finally {
   process.chdir(start);
@@ -98,6 +108,9 @@ try {
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);
 assert.doesNotMatch(yml, /head\.(ref|sha)|npm (ci|install|run)/);
+const blamer = readFileSync('.github/workflows/merge-train-blame.yml', 'utf8');
+assert.match(blamer, /permissions:\n  contents: read\n/);
+assert.doesNotMatch(blamer, /secrets\.|GH_TOKEN/);
 const checks = readFileSync('.github/workflows/checks.yml', 'utf8');
 assert.match(checks, /workflow_dispatch:[\s\S]*permissions:\n  contents: read\n/);
 assert.doesNotMatch(checks, /secrets\./);
