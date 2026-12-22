@@ -41,7 +41,7 @@ import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 import { carWet } from './fleet/exterior.js';
 
-import { broadleafSpecies } from './tree-species.js';
+import { chunkSpecies } from './tree-species.js';
 import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
 import { fitTreesToWalls } from './tree-walls.js';
@@ -820,9 +820,9 @@ const t45Uv = sh => { sh.vertexShader = pFrag(sh.vertexShader, SH?.misc?.t45v); 
 const wvV = (s, p, h = SH.misc.gl[6]) => pFrag(s, [['common', `varying vec3 v${p}W,v${p}N,v${p}L;${SH.misc.r03u}`], [h, `v${p}W=(modelMatrix*vec4(transformed,1.)).xyz;v${p}N=normalize(mat3(modelMatrix)*objectNormal);v${p}L=mat3(modelMatrix)*transformed+(modelMatrix[3].xyz-uR01O);`]]);
 const hookM = (m, k, fn) => { m.onBeforeCompile = fn; m.customProgramCacheKey = () => k; return m; };
 const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
-  const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px);
-  sh.vertexShader = wvV(sh.vertexShader, 'Tr');
-  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['opaque_fragment', T[4] || '']]);
+  const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px, SG_U);
+  sh.vertexShader = wvV(T[5] ? pFrag(sh.vertexShader, [['begin_vertex', T[5]]]) : sh.vertexShader, 'Tr');
+  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['lights_fragment_end', T[6] || ''], ['opaque_fragment', T[4] || '']]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
 // 겨울 색은 밝기도 올린다 (추정): 마른 한국잔디와 낙엽 진 숲 바닥은 여름 초록보다 두 배쯤 밝다 (볏짚색 #bfa972 대 잔디 초록 #4f7a2a의 휘도 약 2.5배). 2026-12-19 전에는 밝기가 여름 그대로라 12월 잔디가 어두운 올리브색이었다.
@@ -834,10 +834,10 @@ export const SNOW_LINE_K = .85;
 export const snowLineSync = (y = globalThis.__game?.weather?.snowLine?.()) => { iceSync(globalThis.__game?.weather); SG_U.uSnowL.value.set(Number.isFinite(y) ? y : 9999, Number.isFinite(y) && y < 3000 ? SNOW_LINE_K : 0); return SG_U.uSnowL.value; };
 export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[2.3, 1.75, .85], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
 sgSync();
-const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
+const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);\n#ifdef KR_CANOPY\nsgN*=1.-canopyK;\n#endif\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
 // 유니폼 선언은 main 바로 앞에(빌드가 GLSL 문자열 끝 줄바꿈을 지워 맨 앞 선언 뒤 #define이 붙어 버림)
 const snowLineIn = f => { const i = f.indexOf('trSn=uSnow'), j = i < 0 ? -1 : f.indexOf(';', i); if (j < 0) return f; f = f.replace(/void\s+main\s*\(\s*\)\s*\{/, 'uniform vec2 uSnowL;void main(){'); const k = f.indexOf(';', f.indexOf('trSn=uSnow')); return f.slice(0, k + 1) + 'trSn=max(trSn,uSnowL.y*S(uSnowL.x,uSnowL.x+150.,vTrW.y+(tMs-.5)*90.)*(1.-w0)*S(.45,.88,tN.y));' + f.slice(k + 1); };
-export const installTerrainDetail = m => hookM(m, 'seoul-natural-terrain-v2', s => { pTerr(s); Object.assign(s.uniforms, SG_U); s.fragmentShader = 'uniform vec3 uSgT;uniform float uSgA;\n' + snowLineIn(s.fragmentShader).replace('#include <emissivemap_fragment>', SG_GLSL + '#include <emissivemap_fragment>'); });
+export const installTerrainDetail = m => hookM(m, 'seoul-natural-terrain-v3', s => { pTerr(s); Object.assign(s.uniforms, SG_U); s.fragmentShader = '#define KR_SEASON\nuniform vec3 uSgT;uniform float uSgA;\n' + snowLineIn(s.fragmentShader).replace('#include <emissivemap_fragment>', SG_GLSL + '#include <emissivemap_fragment>'); });
 export function installGroundDetail(mat) {
   const pH = mat.onBeforeCompile, pK = mat.customProgramCacheKey;
   mat.onBeforeCompile = (s, r) => {
@@ -1739,7 +1739,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // Retain variation across petals instead of painting a solid fan.
     s.fragmentShader = s.fragmentShader.replace(BLOOM_F,
       'vec3 leaves=diffuseColor.rgb;' + BLOOM_F +
-      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));');
+      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));' +
+      // Bare December crowns seen from afar are grey-brown twigs against the
+      // light, not black. Near crowns get this from their pale twig tips.
+      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.1,vec3(.14,.117,.097),.6);'
+        // Hillsides in autumn mix russet oaks with a few golden crowns.
+        : szn.k === 'autumn' ? 'diffuseColor.rgb*=mix(vec3(.5,.4,.36),vec3(1.),vCh);' : ''));
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
@@ -1972,7 +1977,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (h.p) h.p.d = 1;
     }
   };
-  const treeFill = treePacker(tPools);
+  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
 
   function* assemble(built, skipDet, sliced) {
     const g = new THREE.Group(), near = built.lod === 'near', sh = shEn, sn = sh && near;
@@ -2019,7 +2024,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
-        const tk = broadleafSpecies(built.tx, built.tz).slice(0, 4);
+        const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
+        let lodOf;
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
             if (sl.endsWith('T')) continue;
@@ -2029,8 +2035,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (rail && arr) arr=rail.trim(arr);
           if (!arr?.length) continue;
           if (shell) {
-            const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false };
-            attachTrees(h); (g.userData.shell ||= []).push(h);
+            const crown = near && sl.endsWith('C'), pine = sl === 'pineC', lod = near && (crown ? lodOf = { pine } : lodOf);
+            const put = (sl, m) => {
+              const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false, lod };
+              attachTrees(h); (g.userData.shell ||= []).push(h);
+            };
+            put(sl, m);
+            // The same trees away from the camera (tree-shadows.js)
+            if (crown) put(pine ? 'farC' : tk === 'gink' ? 'farG' : 'farZ', pine ? mats.far : mats.farLeaf);
             continue;
           }
           const im = new THREE.InstancedMesh(tGeos[sl], m, arr.length >> 4); im.userData.sharedGeo = true; im.instanceMatrix.array.set(arr); im.instanceMatrix.needsUpdate = true; im.receiveShadow = rs;
