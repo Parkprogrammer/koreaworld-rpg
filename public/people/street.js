@@ -2,13 +2,13 @@
 // replaces when the game is opened with ?people=1. While somebody's shape is still on its way the old figure stays visible.
 import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { createDriver, inSkirt, seedOf } from './actor.js';
-import { createHabits } from './habits.js';
+import { createHabits, DRAWN } from './habits.js';
 import { lookFrom } from './wardrobe.js';
 import { getStage, season } from './stage.js';
 
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
-export function createNearAvatars({ scene, THREE, slots }) {
+export function createNearAvatars({ scene, THREE, slots, ground }) {
   const cast = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0); let stage = null, levels = null, off = false, clock = 0, shown = 0;
   const ready = getStage().then(s => { stage = s; levels = s.levels; }).catch(e => console.warn('[people]', e));
 
@@ -28,7 +28,7 @@ export function createNearAvatars({ scene, THREE, slots }) {
   // One frame of the listed citizens. finish() has to follow before the scene is drawn.
   function step(dt, all, px, pz, selected, lowNow, speaker) {
     if (off || !levels) return; clock += dt; stage.room(all[0]?.guestScene || scene, all[0]?.guestLayer);
-    for (const e of cast.values()) e.listed = false; shown = 0;
+    for (const e of cast.values()) e.listed = false; shown = 0; stage.dogs.begin();
     for (const a of all) {
       if (!a.npc?.uuid || a.ab || !Number.isFinite(a._gy)) continue; const id = a.npc.uuid; let e = cast.get(id);
       if (e?.listed) continue;                                                                  // the same citizen twice in the list
@@ -39,8 +39,11 @@ export function createNearAvatars({ scene, THREE, slots }) {
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw;
       if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
       if (!body.ready) continue;
-      a._av = 1; a._held = e.posed ? e.habits.drawn : 0; e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
+      a._av = 1; // far away the arms come out of the baked walks
+      let mine = e.posed || !body.seen; body.farClip = null; if (body.row < 0) { e.driver.acts.step(e.dt); e.dt = 0; body.farClip = stage.far.show(body, body.clip, e.driver.acts.active(), e.driver.acts.needs(), e.habits.parked); mine = stage.far.drew; }
+      const dog = a.activity === 'dog_walk' && !a.sit && !(a.kdT > 0) && stage.dogs.walk(id, a, seedOf(id), dt, a.guestScene ? null : ground); a._held = (mine ? e.habits.drawn : 0) | (dog ? DRAWN.dog : 0); e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
     }
+    stage.dogs.end();
     for (const [id, e] of cast) if (!e.listed) { rest(e); if (clock - e.at > KEEP) leave(id, e); }
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.room(scene); }
