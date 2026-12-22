@@ -22,6 +22,8 @@ const FULL = 62, OPEN = 300, THIN = 750, CROWD = 8, FINE = 500 / 16;
 // grown one of the same height. The crossed cards of the distant mesh cover
 // less ground than the round crown they stand for, so widen them to match.
 const SLIM = .66, WIDE = 1.3;
+// Pine needles sit in pads on the bough ends, so crown and stem narrow together.
+const PINE = .78;
 function copyTree(A, o, a, i, w) {
   for (let j = 0; j < 16; j++) A[o + j] = a[i + j] * (j < 3 || j > 7 && j < 11 ? w : 1);
 }
@@ -182,10 +184,11 @@ export function treePacker(pools, reach = () => 1) {
         if (v && h.lod && moved) ch = 1;
       }
       if (!ch) continue;
-      const M = p.im.instanceMatrix, A = M.array, stem = p.im.treeSlot?.endsWith('T');
+      const M = p.im.instanceMatrix, A = M.array, slot = p.im.treeSlot,
+        narrow = slot?.startsWith('pine') ? PINE : slot?.endsWith('T') ? SLIM : 1;
       for (const h of p.hs) if (h.on && h.lod) {
         for (const c of lodStands(h, eye)) if (c.full && o + c.rows.length * 16 <= A.length)
-          for (const { i } of c.rows) copyTree(A, o, h.a, i, c.dense && stem ? SLIM : 1), o += 16;
+          for (const { i } of c.rows) copyTree(A, o, h.a, i, c.dense ? narrow : 1), o += 16;
       } else if (h.on && o + h.a.length <= A.length) A.set(h.a, o), o += h.a.length;
       p.shadows = shadows; p.x = x; p.z = z;
       p.near = shadows ? packTreeShadows(A, o, x, z) : 0;
