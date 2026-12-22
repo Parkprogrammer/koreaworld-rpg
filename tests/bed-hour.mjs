@@ -115,6 +115,7 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   const plan = [[0, 7, 'home_rest', 'home', 1, 1, 'sleep'], [7, 9, 'home_rest', 'home', 1, 1, 'home_rest'], [9, 13, 'work_focus', 'work', 1.2, 1, 'work']];
   let a, b; for (let i = 0; !(a && b); i++) { const n = { uuid: 'bfp' + i, age: 25, plan }; if (skipsBreakfast(n)) a ||= n; else b ||= n; }
   assert.ok(dailyNeeds(a, 11.5).hun < dailyNeeds(b, 11.5).hun - .1, 'a breakfast skipper is hungrier before lunch');
+  for (const h of [8.5, 10, 12]) assert.ok(dailyNeeds(a, h).hun >= .2 - 1e-9, 'a habitual skipper does not read as starving all morning: ' + h);
   const early = [[0, 5, 'home_rest', 'home', 1, 1, 'sleep'], [5, 5.5, 'breakfast_local', 'home', 1, 1, 'meal_home'], [5.5, 12, 'work_focus', 'work', 1.2, 1, 'work']];
   const bare = [early[0], [5, 5.5, 'home_rest', 'home', 1, 1, 'home_rest'], early[2]];
   assert.ok(dailyNeeds({ ...a, plan: early }, 9).hun > dailyNeeds({ ...a, plan: bare }, 9).hun + .3, 'a planned breakfast row is eaten even by a skipper'); }

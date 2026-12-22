@@ -129,7 +129,9 @@ export function plannedMeal(plan, t) {
 //   40대 39.1%, 50대 25.3%, 70세 이상 4.9%. 60대는 보도에 없어 사이 값 15%로 둔 추정이고, 10세 미만은 값이 없어 거르지 않는 것으로 둔다.
 //   조사는 하루 단위지만 여기서는 사람의 습관으로 단순화한다: 같은 사람은 날마다 같다 (나이대의 비율은 조사와 같아진다).
 //   거르는 사람은 고정 시각 집밥의 아침을 먹지 않는다. 일과에 아침 행이 따로 있으면(이른 근무 앞) 그 행은 그대로 먹는다.
-const BF_SKIP = [0, .355, .621, .468, .391, .253, .15, .049, .049];
+//   112회차: 거르는 사람의 허기 값이 8시부터 점심까지 0에 붙어 상황판에 굶는 사람처럼 보였다. 습관이 된 사람은 오전 허기가 약하다고 보고
+//   점심 앞까지 BF_FLOOR 아래로 내려가지 않게 한다 (값은 공표 자료가 없는 추정).
+const BF_SKIP = [0, .355, .621, .468, .391, .253, .15, .049, .049], BF_FLOOR = .2;
 export const skipsBreakfast = n => n?.age != null && (bedHash(String(n.uuid ?? n.name ?? '') + ':breakfast') >>> 0) / 4294967296 < BF_SKIP[Math.min(8, Math.floor(n.age / 10))];
 
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
@@ -156,6 +158,7 @@ function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan, noBf) {
   }
   v.ene = clamp(v.ene + sleep * .105 + awake * (run ? -.17 : act === 'cafe_break' ? .12 : home ? -.018 : -.058));
   v.hun = clamp(v.hun + meal * 1.8 - awake * (run ? .2 : .135) - sleep * .035);
+  if (noBf && b <= 12.5) v.hun = Math.max(v.hun, BF_FLOOR);
   v.soc = clamp(v.soc + awake * (act === 'social_chat' ? .64 : work ? .011 : -.036));
   v.fun = clamp(v.fun + awake * (work ? -.055 : act === 'commute_transit' ? -.03 : home ? .012 : .2));
   return v;
