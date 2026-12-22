@@ -35,7 +35,7 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
   // 충돌 세기 imp(m/s)와 부딪힌 방향(nx,nz: 차에서 바깥쪽, 월드)으로 내구도를 깎고 그 자리에 파편 먼지를 날린다.
   function hit(imp, nx = 0, nz = 0, percent) {
     const c = car(); if (!c || c.wrecked) return;
-    globalThis.__koopSfx?.hit?.(imp); // 충돌 소리(public/sfx, 효과음을 켰을 때만 있음)
+    if (imp > 0) globalThis.__koopSfx?.hit?.(imp); // 충돌 소리(public/sfx, 효과음을 켰을 때만 있음)
     if (percent == null ? imp < 3.5 : percent <= 0) return;
     c.hp = max(0, (c.hp ?? 100) - (percent ?? (imp - 3) * 2.4));
     if (c.hp < 35 && !warned) { warned = 1; say('fire'); }

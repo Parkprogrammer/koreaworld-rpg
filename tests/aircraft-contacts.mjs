@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import { loadCraft } from '../public/app-ext/craft-pack.js';
-import { HULLS, createContacts } from '../public/app-ext/fleet-contacts.js';
+import { HULLS, UNDER, createContacts } from '../public/app-ext/fleet-contacts.js';
 import { createImpacts } from '../public/traffic-ext/impacts.js';
 import { SHAPES, solidsOf } from '../public/traffic-ext/moving-solids.js';
 
@@ -27,6 +27,7 @@ for (const [id, file] of [['plane_4s', 'plane'], ['heli', 'heli'], ['airliner', 
     assert.ok(Math.abs(mesh - hull) < 1.1, `${id} reach ${k} ${s}: ${mesh.toFixed(2)} vs ${hull.toFixed(2)}`);
   }
   assert.ok(FleetSpecs[id].body < 5);
+  for (const [x, y, z] of [...UNDER[id].wheels, ...UNDER[id].low]) assert.ok(P.some(p => Math.hypot(p[0] - x, p[2] - z) < 1.3 && Math.abs(p[1] - y) < .75), `${id}: nothing under ${[x, y, z]}`);
 }
 
 const wall = (x0, x1, z0, z1, top) => ({ x0, x1, z0, z1, top, pts: [x0, z0, x1, z0, x1, z1, x0, z1] });
@@ -67,6 +68,23 @@ for (const side of [1, -1]) {
 { // 비행기: 평소 하강으로 내려앉으면 멀쩡하고, 산비탈에 빠르게 들이받으면 부서진다
   const g = game(world(), 'plane_4s'); g.car.pos.set(250, 20, 250); g.car.speed = 32; g.run(14, []); assert.equal(g.car.pos.y, 0); assert.equal(g.car.hp, 100);
   for (const [slope, left] of [[.7, 75], [2, 0]]) { const m = game(world(), 'plane_4s', (x, z) => Math.max(0, -z) * slope); m.car.pos.set(250, 30, 100); m.car.speed = 80; m.run(4, ['KeyW']); assert.ok(m.car.hp <= left, `mountain ${slope} ${m.car.hp}`); }
+}
+{ // 바퀴가 아닌 곳이 땅에 닿으면 부딪힌 것이다: 날개 끝, 기수, 꼬리, 로터
+  const low = (id, set, keys = [], s = .5) => { const g = game(world(), id); g.car.pos.set(250, 0, 400); Object.assign(g.car, { agl: 1, airT: 1 }, set); g.car.pos.y = set.y; g.run(s, keys); return g.car; };
+  for (const id of ['plane_4s', 'airliner']) for (const roll of [.5, -.5]) {
+    const c = low(id, { y: id === 'airliner' ? 3.5 : .5, speed: id === 'airliner' ? 70 : 24, roll, vy: -4 });
+    assert.ok(c.hp < 85, `${id} wing tip ${roll} costs condition, ${c.hp}`); assert.ok(c.yaw * roll < 0, `${id} turns towards the dragging wing ${c.yaw}`);
+  }
+  assert.ok(low('plane_4s', { y: 1.5, speed: 60, pitch: -.5, vy: -8 }).hp < 70, 'nose first');
+  assert.ok(low('plane_4s', { y: .5, speed: 30, pitch: .6, vy: -2 }, ['Space']).hp < 100, 'tail strike');
+  assert.ok(low('heli', { y: 1, speed: 60, vy: -5 }, ['KeyW', 'ShiftLeft'], 1.5).hp < 70, 'a helicopter does not land at 200 km/h');
+  assert.equal(low('plane_4s', { y: 1, speed: 28, vy: -2 }, [], 3).hp, 100, 'a level landing is fine');
+  // 달려서 뜨기: 기수를 끝까지 당겨도 멀쩡하다. 비탈길을 달려도 배가 긁히지 않는다
+  for (const id of ['plane_4s', 'airliner']) { const g = game(world(), id); g.car.pos.set(250, 0, 0); g.run(id === 'airliner' ? 14 : 5, ['KeyW', 'Space']); assert.ok(g.car.pos.y > 10, id + ' takes off ' + g.car.pos.y); assert.equal(g.car.hp, 100, id + ' take-off'); }
+  for (const id of Object.keys(HULLS)) { const g = game(world(), id, (x, z) => (400 - z) * .06 + (x - 250) * .05); g.car.pos.set(250, 0, 400); g.run(.1); g.car.speed = 8; g.run(2); assert.equal(g.car.hp, 100, id + ' taxies on a slope'); }
+}
+{ // 기수를 숙이면 빠르게 날 때도 땅으로 내려가 부딪힌다
+  const g = game(world(), 'plane_4s'); g.car.pos.set(250, 60, 400); g.car.speed = 70; g.run(8, ['KeyW', 'ShiftLeft']); assert.ok(g.car.hp < 40, 'a dive ends in the ground ' + g.car.hp);
 }
 { // 좁은 길에 불러 날개가 벽과 겹쳐도 갇히지 않고 빠져나간다
   const g = game(world(wall(230, 246, 200, 300, 40), wall(254, 270, 200, 300, 40)), 'plane_4s'); g.car.pos.set(250, 0, 260); g.run(4, ['KeyW']);

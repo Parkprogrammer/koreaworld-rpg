@@ -11,6 +11,14 @@ export const HULLS = {
   airliner: { points: [[0, 2.4, 0, 2], [0, 2.4, 7, 2], [0, 2.4, 14, 2], [0, 2.6, 19.4, 1.5], [0, 2.4, -7, 2], [0, 2.8, -14, 1.8], [0, 5, -20.5, 1.2], [0, 10.6, -22, .5],
     ...both(17.3, 6, -6.6, .6), ...both(12, 4, -4.5, 1), ...both(5.75, 1, 5.5, 1.2), ...both(5.8, 5.4, -21.4, .5)], gear: 4, smoke: [5.75, 1.8, 5] },
 };
+// 땅에 닿는 자리 [옆, 높이, 앞]: wheels 는 바퀴(스키드), low 는 닿으면 안 되는 동체 밑, 기수, 꼬리, 날개 끝, 엔진, 로터의 아래쪽. 형상에서 쟀다
+const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
+export const UNDER = {
+  plane_4s: { wheels: [...pair(1.25, 0, 1.02), [0, 0, 2.9]], low: [[0, .22, 3.9], [0, .56, 1.1], [0, 1, -4.1], ...pair(5.5, 2.14, 1.2)] },
+  heli: { wheels: [...pair(1.09, 0, 2.2), ...pair(1.09, 0, -1.2)], low: [[0, .64, 2.9], [0, .43, -.5], [0, .96, -7.3], ...pair(5.4, 3.2, 0), [0, 3.2, 5.4]] },
+  airliner: { wheels: [...pair(3.4, 0, -.97), [0, 0, 15.4]], low: [[0, 2.36, 21], [0, 1.5, -1.3], [0, 2.64, -15.2], [0, 4.18, -20.8], ...pair(5.9, .5, 5.5), ...pair(17, 3.83, -4.1)] },
+};
+const RUN_ON = 18; // 헬기 스키드로 미끄러지며 내릴 수 있는 앞 속도 m/s(약 35 kt, 추정)
 const REACH = 700; // 지면 위 이 높이부터는 부딪힐 건물이 없다
 
 export function createContacts(coll) {
@@ -21,6 +29,39 @@ export function createContacts(coll) {
     const cr = cos(roll), sr = sin(roll), p = c.pitch || 0, x = s * cr - h * sr, y0 = s * sr + h * cr;
     const z = y0 * sin(p) - f * cos(p), cy = cos(c.yaw), sy = sin(c.yaw);
     at[0] = x * cy + z * sy; at[1] = y0 * cos(p) + f * sin(p); at[2] = z * cy - x * sy;
+  }
+  // 자리들 가운데 땅속으로 가장 깊이 들어간 깊이와 자리
+  const deep = { d: 0, p: null };
+  function deepest(c, list, roll, heightAt) {
+    deep.d = -Infinity;
+    for (const p of list) {
+      place(c, p, roll);
+      const d = heightAt(c.pos.x + at[0], c.pos.z + at[2]) - c.pos.y - at[1];
+      if (d > deep.d) { deep.d = d; deep.p = p; }
+    }
+    return deep.d;
+  }
+  let scraping = 0;
+  /**
+   * 바퀴가 아닌 곳이 땅에 닿았는지 본다. 바퀴보다 동체가 땅에 더 깊으면 부딪힌 것이다.
+   * 닿은 쪽이 들리도록 자세를 되돌리고 그쪽으로 끌리며 돈다. 처음 닿으면 { imp m/s }, 끌리는 동안은 { drag } 를, 아니면 null 을 돌려준다
+   */
+  function scrape(c, id, dt, heightAt) {
+    const U = UNDER[id], v = abs(c.speed);
+    scraping = max(0, scraping - dt);
+    if (!(c.agl < 12) || !(c.pitch || c.roll || v > 2)) return null;
+    const wheel = max(0, deepest(c, U.wheels, -(c.roll || 0), heightAt));
+    if (deepest(c, U.low, -(c.roll || 0), heightAt) <= wheel + .02) return null;
+    const p = deep.p, first = !scraping, sink = max(0, -(c.vy || 0));
+    scraping = .35;
+    for (let i = 0; i < 12 && deepest(c, U.low, -(c.roll || 0), heightAt) > max(0, deepest(c, U.wheels, -(c.roll || 0), heightAt)); i++) {
+      if (p[0]) c.roll = (c.roll || 0) * .8; else c.pitch = (c.pitch || 0) * .8;
+    }
+    if (p[0]) c.spin = max(-1.6, min(1.6, (c.spin || 0) - Math.sign(p[0]) * v * .9 * dt - (first ? Math.sign(p[0]) * min(.5, v * .012) : 0)));
+    c.speed *= exp(-.8 * dt);
+    // 꼬리는 스치는 정도, 기수와 날개는 땅을 파고든다(비율은 추정)
+    const bite = p[0] || p[2] > 0 ? .3 : .12;
+    return first ? { imp: sink + v * bite, drag: 0 } : { imp: 0, drag: v * bite * 2.2 * dt };
   }
   function probe(c, pt, roll) {
     place(c, pt, roll);
@@ -71,7 +112,7 @@ export function createContacts(coll) {
     lx = c.pos.x; lz = c.pos.z;
     return best;
   }
-  return { move };
+  return { move, scrape };
 }
 
 /** 옆으로 밀린 속도와 도는 속도를 줄인다: 하늘에서는 천천히, 땅에서는 바퀴와 바닥 마찰로 빨리 */
@@ -89,6 +130,9 @@ export function touchdown(c, heightAt, g) {
   const a = (heightAt(c.pos.x + dx, c.pos.z + dz) - g) / 8, b = (g - heightAt(c.pos.x - dx, c.pos.z - dz)) / 8, m = a * b <= 0 ? 0 : abs(a) < abs(b) ? a : b;
   return max(0, (abs(c.speed) * m - (c.vy || 0)) / hypot(1, m));
 }
+
+/** 헬기가 너무 빨리 앞으로 가며 내려앉은 세기(m/s) */
+export const runOn = v => max(0, abs(v) - RUN_ON) * .5;
 
 /** 조종하는 사람이 없는 기체: 앞으로 가던 속도로 포물선을 그리며 떨어진다. 땅에 닿으면 부딪힌 세기(m/s)를 돌려준다 */
 export function fall(c, dt, heightAt, plane, coll, id) {
