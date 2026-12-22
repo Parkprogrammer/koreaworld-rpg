@@ -67,6 +67,7 @@ PC와 휴대폰은 같은 게임, 같은 에셋, 같은 시스템이고 기기�
 | 셰이더 컴파일 멈춤 | 한 프레임 < 50 ms | 한 프레임 < 50 ms | `src/zero-hitch.js` |
 | 건물, 도로, 캠퍼스 겹침 | 0건 | 0건 | `scripts/audit-conflicts.mjs` |
 
+- 고른 60 fps가 될 때까지는 부드러움이 먼저입니다. 게임 파일(`src/`, `public/`, `data/shaders/`)을 바꾸는 PR 설명에는 `Cost:` 한 줄을 적습니다 (`Cost: none` 또는 잰 값 `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`). 그리기 2회, 삼각형 2만, 0.1 ms, 2 MB를 넘게 더하면 병합 열차가 태우지 않으므로 그만큼 줄이거나, 이미 병합되어 줄인 PR을 적습니다 (`Cost: +5 draws, -6 draws (PR 749)`).
 - 예산을 넘으면 이 순서로 줄입니다. 1) 화면 리듬을 한 단계 고르게 낮춤 2) GPU가 병목일 때만 해상도 3) 그림자와 후처리 4) 마지막으로 차와 사람 수 (줄였다고 잠깐 알림). 사실적인 에셋을 더 거친 것으로 바꾸지 않습니다.
 - "실기기 측정"과 "실측" 칸은 아직 CI가 재지 않는 목표입니다. PR에서 넘는다고 보이면 측정값과 함께 적습니다.
 - 데이터는 500m 바이너리 청크(`public/chunks/c_{tx}_{tz}.bin`)와 원거리 HLOD로 스트리밍하고, 지오메트리는 Web Worker(`src/chunk-worker.js`)에서 만듭니다.
@@ -74,7 +75,7 @@ PC와 휴대폰은 같은 게임, 같은 에셋, 같은 시스템이고 기기�
 
 ## 5. 검증
 - 작업 중에는 바꾼 기능의 시험만 돌립니다. 푸시 직전에 `npm run perf:quick`, 충돌에 영향이 있으면 `node scripts/audit-conflicts.mjs`도 돌립니다. 전체 브라우저 검사(`npm run perf`)는 CI에서 돕니다.
-- `main`에 직접 푸시하지 않습니다. PR을 열고 현재 커밋에서 Quality Gate CI(`verify`)가 통과한 뒤에만 병합합니다. 그 사이 `main`이 움직였으면 `npm run ci:fresh -- PR번호`의 답을 따릅니다 (바로 병합, `--run`으로 겹치는 검사만, 또는 갱신 후 새 검사). [최소 검사 원칙](.github/workflows/README.md#최소-검사-원칙)과 `AGENTS.md` 6장을 따릅니다.
+- `main`에 직접 푸시하지 않습니다. PR을 열고 현재 커밋에서 Quality Gate CI(`verify`)가 통과한 뒤에만 병합합니다. 직접 병합하지 말고 `node scripts/merge-train.mjs add PR번호`로 [병합 열차](.github/workflows/README.md#병합-열차)에 태웁니다. `.github/`를 바꾸는 PR만 직접 병합하고, 그 사이 `main`이 움직였으면 `npm run ci:fresh -- PR번호`의 답을 따릅니다 (바로 병합, `--run`으로 겹치는 검사만, 또는 갱신 후 새 검사). [최소 검사 원칙](.github/workflows/README.md#최소-검사-원칙)과 `AGENTS.md` 6장을 따릅니다.
 - 실제 장소와 비교할 때는 콘솔에서 `__game.shot(lat, lon, heading, eye, pitch, fov)`로 같은 시점을 찍고 `__game.endShot()`으로 돌아옵니다. 결과는 PR 설명에 적습니다.
 - UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 - UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.

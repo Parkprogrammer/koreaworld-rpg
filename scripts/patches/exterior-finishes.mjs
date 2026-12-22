@@ -93,7 +93,8 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   if(rPl>.5)id=seed<.52?4.:5.;
   else if(wQb>.5)id=seed<.64?0.:1.;
   else if(wQt>.5)id=seed<.48?2.:3.;
-  else if(wA==0||wA==6)id=8.;
+  else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
+  else if(wA==6)id=8.;
   else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
   else id=seed<.33?9.:(seed<.66?6.:3.);
   float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
@@ -125,7 +126,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
       SurfaceSample finishScan=readScan(tile,stFacade*scale+phase,stFX*scale,stFY*scale);
       float influence=(1.-S(.018,.06,stFoot))*(wQt>.5?.28:1.);
       vec3 mineral=clamp(finishScan.tint*finishScan.tint,.24,2.45);
-      vec3 base=brick?mix(body,vec3(.31,.149,.092),.38):body;
+      vec3 base=brick?mix(body,vec3(.255,.142,.1),.5):body;
       if(brick){
         base=mix(base,vec3(.34,.295,.257),.55*S(1.32,2.45,mineral.b));
         mineral=clamp(mix(vec3(1.),mineral,.59),.56,1.46);
@@ -245,30 +246,18 @@ if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
     'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
 }
 
-// Reuse the wear grid for occasional rectangular asphalt repairs in cells
-// without a decal. Work in anchor-relative metres so seams survive rebasing.
-const repairs = `else if(pick>.82){
-  vec2 local=(fract(cell)-.5)*8.+vec2(trH(seed+2.),trH(seed+5.))*2.-1.;
-  vec2 size=vec2(.42,.65)+vec2(trH(seed+7.),trH(seed+11.))*vec2(.74,1.46);
-  vec2 d=abs(local)-size;
-  float edge=max(d.x,d.y)+.08*(mac-.5)+.048*stGrain;
-  float aa=max(rdFw*.46,.012);
-  float seam=(1.-S(.008,.026+aa,abs(edge)))*min(1.,.026/aa);
-  stRepair=stNear*(1.-S(-aa,aa,edge));
-  stWear=stRepair*(.10+.12*mac)+stNear*.23*seam;
-}`;
-if (!roadColor[1].includes('stRepair=')) {
-  roadColor[1] = roadColor[1].replace('stOil=0.;', 'stOil=0.,stRepair=0.;')
-    .replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
+if (!roadColor[1].includes('1.+stGrain*1.85')) {
+  roadColor[1] = roadColor[1].replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
     .replaceAll('1.+stGrain*1.45', '1.+stGrain*1.85')
     .replace('rdWt*=1.-mhM;', 'rdWt*=1.-mhM;stRoad*=1.-mhM;');
 }
 
 const endGrid = roadColor[1].indexOf('\n}\n// Sidewalk ribbon');
+// Rectangular asphalt repairs were drawn here until December 2026. They read as pasted squares, so take them out.
 const startRepair = roadColor[1].indexOf('else if(pick>.82)');
 if (endGrid < 0 || startRepair > endGrid) throw Error('Unexpected road wear grid');
 roadColor[1] = roadColor[1].slice(0, startRepair < 0 ? endGrid : startRepair).trimEnd()
-  + '\n' + repairs + roadColor[1].slice(endGrid);
+  + roadColor[1].slice(endGrid);
 
 // The worker retains sidewalk collisions on authored timber and stone.
 // Ordinary ribbon UV.x is distance from the kerb in metre units. The
@@ -325,7 +314,7 @@ stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
 stPbr.xy=mix(stPbr.xy,roadScan.xy*1.65,.74*grainMix);
 #endif
 if(stRoad>.0){
-  float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
+  float polish=stNear*(.04+.085*rdWt+.075*mac);
   rdRough=clamp(rdRough+.32*stPbr.b+roadScan.z-stRoad*(polish+.22*stOil),.56,1.);
 }
 float rdFilm=mix(.60,.26,rdPud);

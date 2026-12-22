@@ -36,16 +36,17 @@ import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
 import { createShellPool, planes } from './shell-pool.js';
-import { skylineView } from './skyline-view.js';
+import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 import { carWet } from './fleet/exterior.js';
 
-import { broadleafSpecies } from './tree-species.js';
+import { chunkSpecies } from './tree-species.js';
 import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
+import { fitTreesToWalls } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
-import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
+import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -611,7 +612,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       norm[k] = -dx * inv; norm[k + 1] = inv; norm[k + 2] = -dz * inv;
       tCol(col, k, CV[q], Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc);
       if (sw?.[q] == 1) { tCol(col, k, streamBankCv(CV, q, n), Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] *= .58; }
-      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .85 + (wf[q] - .5) * 4)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다
+      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .5 + (wf[q] - .5) * 9)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다. 물색은 수면 아래에서 시작한다(전에는 5 m쯤 뭍으로 올라와 셰이더의 흰 물거품 띠가 잔디 위에 그려졌다)
       if (t < 1) { if (CV[q] == 3) tCol(col, k, 2, Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] += (COVER_COL[3][m] - col[k + m]) * t; }
     }
     if (!imm && !((j + 1) % 25)) await new Promise(r => setTimeout(r, 0));
@@ -772,6 +773,8 @@ export const cityLight = {
   uCladding: { value: 0 },
 };
 const glazing = { ...cityLight }, facade = { ...glazing };
+// Coverage below which a bare twig is dropped. Raised for the street capture, which has no multisampling to thin twigs out.
+cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
@@ -781,6 +784,7 @@ const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
 export const setParallaxNight = v => { _px.uNight.value = cl01(v); };
 export const nightUniform = _px.uNight; // 0(낮)~1(밤). 밤에만 켜지는 소품이 같은 값을 읽는다.
 export const treeLamps = { value: new Float32Array(64) }; // lamp heads that light the street trees at night (props/streetlights.js)
+export const treeNear = { value: new Float32Array(3) }; // x, z, radius drawn by the detailed trees (public/props-ext/street-trees.js)
 // 날씨가 땅 젖음, 눈을 넘길 때(지방 모드에서도 매 프레임) 높은 산 눈 높이도 5초마다(서울 streamer update는 지방에서 안 돌 수 있음)
 let snT = 0;
 // 반사에 쓰는 하늘색: 시간대마다 맑은 하늘색 하나로 고정돼 있어, 흐린 날에도 유리가 파란 하늘을 비췄다.
@@ -816,9 +820,9 @@ const t45Uv = sh => { sh.vertexShader = pFrag(sh.vertexShader, SH?.misc?.t45v); 
 const wvV = (s, p, h = SH.misc.gl[6]) => pFrag(s, [['common', `varying vec3 v${p}W,v${p}N,v${p}L;${SH.misc.r03u}`], [h, `v${p}W=(modelMatrix*vec4(transformed,1.)).xyz;v${p}N=normalize(mat3(modelMatrix)*objectNormal);v${p}L=mat3(modelMatrix)*transformed+(modelMatrix[3].xyz-uR01O);`]]);
 const hookM = (m, k, fn) => { m.onBeforeCompile = fn; m.customProgramCacheKey = () => k; return m; };
 const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
-  const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px);
-  sh.vertexShader = wvV(sh.vertexShader, 'Tr');
-  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['opaque_fragment', T[4] || '']]);
+  const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px, SG_U);
+  sh.vertexShader = wvV(T[5] ? pFrag(sh.vertexShader, [['begin_vertex', T[5]]]) : sh.vertexShader, 'Tr');
+  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['lights_fragment_end', T[6] || ''], ['opaque_fragment', T[4] || '']]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
 // 겨울 색은 밝기도 올린다 (추정): 마른 한국잔디와 낙엽 진 숲 바닥은 여름 초록보다 두 배쯤 밝다 (볏짚색 #bfa972 대 잔디 초록 #4f7a2a의 휘도 약 2.5배). 2026-12-19 전에는 밝기가 여름 그대로라 12월 잔디가 어두운 올리브색이었다.
@@ -830,10 +834,10 @@ export const SNOW_LINE_K = .85;
 export const snowLineSync = (y = globalThis.__game?.weather?.snowLine?.()) => { iceSync(globalThis.__game?.weather); SG_U.uSnowL.value.set(Number.isFinite(y) ? y : 9999, Number.isFinite(y) && y < 3000 ? SNOW_LINE_K : 0); return SG_U.uSnowL.value; };
 export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[2.3, 1.75, .85], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
 sgSync();
-const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
+const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);\n#ifdef KR_CANOPY\nsgN*=1.-canopyK;\n#endif\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
 // 유니폼 선언은 main 바로 앞에(빌드가 GLSL 문자열 끝 줄바꿈을 지워 맨 앞 선언 뒤 #define이 붙어 버림)
 const snowLineIn = f => { const i = f.indexOf('trSn=uSnow'), j = i < 0 ? -1 : f.indexOf(';', i); if (j < 0) return f; f = f.replace(/void\s+main\s*\(\s*\)\s*\{/, 'uniform vec2 uSnowL;void main(){'); const k = f.indexOf(';', f.indexOf('trSn=uSnow')); return f.slice(0, k + 1) + 'trSn=max(trSn,uSnowL.y*S(uSnowL.x,uSnowL.x+150.,vTrW.y+(tMs-.5)*90.)*(1.-w0)*S(.45,.88,tN.y));' + f.slice(k + 1); };
-export const installTerrainDetail = m => hookM(m, 'seoul-natural-terrain-v2', s => { pTerr(s); Object.assign(s.uniforms, SG_U); s.fragmentShader = 'uniform vec3 uSgT;uniform float uSgA;\n' + snowLineIn(s.fragmentShader).replace('#include <emissivemap_fragment>', SG_GLSL + '#include <emissivemap_fragment>'); });
+export const installTerrainDetail = m => hookM(m, 'seoul-natural-terrain-v3', s => { pTerr(s); Object.assign(s.uniforms, SG_U); s.fragmentShader = '#define KR_SEASON\nuniform vec3 uSgT;uniform float uSgA;\n' + snowLineIn(s.fragmentShader).replace('#include <emissivemap_fragment>', SG_GLSL + '#include <emissivemap_fragment>'); });
 export function installGroundDetail(mat) {
   const pH = mat.onBeforeCompile, pK = mat.customProgramCacheKey;
   mat.onBeforeCompile = (s, r) => {
@@ -1263,7 +1267,8 @@ export class ChunkCollider {
     }
     return walk < road + .05;
   }
-  surfaceAt(x, z, refY = Infinity, step = 1.6) { return pickY(heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY); }
+  // solids: boats and other moving things (public/traffic-ext/moving-solids.js), set once they are loaded
+  surfaceAt(x, z, refY = Infinity, step = 1.6) { return Mx(pickY(heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY), this.solids?.top(x, z, refY + step) ?? -Infinity); }
   roadCeilAt(x, z, y0, y1) {
     let best = bridgeCeilAt(x, z, y0, y1, true), gh = NaN;
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
@@ -1319,7 +1324,7 @@ export class ChunkCollider {
     const p = this._mid ||= {};
     p.x = (a.x + b.x) * .5;
     p.z = (a.z + b.z) * .5;
-    if (nearDeckWalls(p.x, p.z, r)) return true;
+    if (nearDeckWalls(p.x, p.z, r) || this.solids?.near(p, r)) return true;
     const lists = this._buildingLists(tx, tz), props = this.propObstacles;
     for (let i = 0; i < lists.length + (props ? 2 : 1); i++) {
       for (const w of this._bc(this._contactList(i, props, lists), p, r, 8))
@@ -1393,6 +1398,7 @@ export class ChunkCollider {
       }
       if (!gOnly) {
         const bh = pushBridgeWalls(p, r, y, this._h); if (bh) { hit = bh; moved = true; }
+        if (this.solids?.push(p, r, y, fromY, this._h)) { hit = this._h; moved = true; }
         for (const cl of this._rc(p.x, p.z)) for (let wi = 0, W = cl.w; wi < W.length; wi += 8) {
           if (y < W[wi + 4] - .15 || y > W[wi + 5] + .25) continue;
           const [t, cx, cz, d2] = segProj(p.x, p.z, W[wi], W[wi + 1], W[wi + 2], W[wi + 3]), rx = p.x - cx, rz = p.z - cz, d = Msq(d2);
@@ -1452,7 +1458,7 @@ export class ChunkCollider {
 export function buildHLODMesh(scene, buf) {
   const blocks = decodeHLOD(buf);
   if (!blocks.length) return null;
-  const geo = new THREE.BoxGeometry(1, 1, 1, 1, 3, 1).translate(0, .5, 0), mat = new THREE.MeshStandardMaterial({ roughness: .94, metalness: .04, envMapIntensity: .22 });
+  const geo = skylineBox(), mat = new THREE.MeshStandardMaterial({ roughness: .94, metalness: .04, envMapIntensity: .22 });
   if (SH?.hlod) hookM(mat, 'hlod-facade-v2', sh => { // 원거리 상자: 층,창 띠(해상 안 되면 평균 톤)로 파스텔 상자 대신 건물처럼, 밤엔 약 25% 창 불빛 카펫
     sh.uniforms.uNight = _px.uNight; sh.uniforms.uWindowRates = _px.uWindowRates;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uNight;varying vec3 vHw,vHn;varying vec2 vRoof;varying vec4 vBlock;varying vec2 vSize;').replace('#include <project_vertex>', SH.hlod[0] + '\n#include <project_vertex>');
@@ -1480,7 +1486,7 @@ export function buildHLODMesh(scene, buf) {
     for (let tx = Mf((b.cx - ex) / CHUNK_SIZE); tx <= Mf((b.cx + ex) / CHUNK_SIZE); tx++)
       for (let tz = Mf((b.cz - ez) / CHUNK_SIZE); tz <= Mf((b.cz + ez) / CHUNK_SIZE); tz++) { const ck = ckOf(tx, tz); (byC.get(ck) || byC.set(ck, []).get(ck)).push(i); }
   }
-  const dirty = skylineView(scene, im);
+  const dirty = skylineView(scene, im, _px.uNight);
   function setChunkMasked(tx, tz, hide) {
     const ck = ckOf(tx, tz), wh = !!hide; if (wh === cMsk.has(ck)) return false;
     wh ? cMsk.add(ck) : cMsk.delete(ck);
@@ -1702,16 +1708,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     snowLineTrees(s);
   };
   SWAY_U.uChShare.value = CHERRY_SHARE;
-  const lampV = s => { s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, SH?.misc?.lamp?.[0]); s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.lamp?.[1]); };
+  const lampV = s => { s.uniforms.uLamp = treeLamps; s.uniforms.uTreeNear = treeNear; s.vertexShader = pFrag(s.vertexShader, SH?.misc?.lamp?.[0]); s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.lamp?.[1]); };
   // Walkers and vehicles take the same lamps, weighed by the surface normal.
   // A shader table cached from before this patch leaves them as they were. An avatar is also drawn
   // in the studio, away from any street: there (street) the light only counts in the tone-mapped view.
   const lampBody = (s, street) => { const v = SH?.misc?.lampBody; if (!v) return; s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, v[0]); s.fragmentShader = pFrag(s.fragmentShader, street ? v[1].map(([k, c], i) => [k, i ? `#ifdef TONE_MAPPING\n${c}\n#endif` : c]) : v[1]); };
   [mats.tree0, mats.tree1].forEach((m, i) => hookM(m, UI.hk2[0] + (i ? '-sway-bl' : '-sway'), s => { s.uniforms.uNight = _px.uNight; s.uniforms.uWet = _px.uWet; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s, i === 1); lampV(s); }));
-  hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.fragmentShader = pFrag(s.fragmentShader, SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
+  hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.uniforms.uSnow = _px.uSnow; s.fragmentShader = pFrag(pFrag(s.fragmentShader, [['common', 'uniform float uSnow;'], ['normal_fragment_maps', SNOW_BARK]]), SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
   // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
   // 화면에 MSAA가 있으면 알파를 덮는 비율로 써서(alpha to coverage) 옅은 가지도 이어지게 그린다. 잎 달린 철과 소나무, MSAA 없는 화면은 예전 그대로.
-  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=0.)discard;'); }); }
+  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=uTwigCut)discard;'); }); }
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, mats.trunk, plazaMat].forEach(keepHook);
 
@@ -1723,7 +1729,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   });
 
   const tGeos = Object.fromEntries(UI.tGeo.map(([k, sp, a, b, c, d, e, ty, r, gv, bv]) => [k, colGeo((sp ? new THREE.SphereGeometry(a, b, c) : new THREE.CylinderGeometry(a, b, c, d, e)).translate(0, ty, 0), r, gv, bv, 0, 1)]));
-  tGeos.ginkC = tGeos.zelkC; tGeos.ginkT = tGeos.zelkT;
+  for (const k of ['gink', 'plan', 'chry']) { tGeos[k + 'C'] = tGeos.zelkC; tGeos[k + 'T'] = tGeos.zelkT; }
   tGeos.farC = midTreeGeometry();
   mats.far = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: pTex, alphaTest: .17 }), 'far-tree-sway', swayV);
   tGeos.farZ = midTreeGeometry('zelkova');
@@ -1733,13 +1739,18 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // Retain variation across petals instead of painting a solid fan.
     s.fragmentShader = s.fragmentShader.replace(BLOOM_F,
       'vec3 leaves=diffuseColor.rgb;' + BLOOM_F +
-      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));');
+      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));' +
+      // Bare December crowns seen from afar are grey-brown twigs against the
+      // light, not black. Near crowns get this from their pale twig tips.
+      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.1,vec3(.14,.117,.097),.6);'
+        // Hillsides in autumn mix russet oaks with a few golden crowns.
+        : szn.k === 'autumn' ? 'diffuseColor.rgb*=mix(vec3(.5,.4,.36),vec3(1.),vCh);' : ''));
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
       'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n#include <alphatest_fragment>');
   });
-  mats.farLeaf.color = mats.tree1.color;
+  mats.farLeaf.color = mats.tree1.color; mats.trunk.userData.near = treeNear; mats.trunk.userData.season = () => szn;
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
     // Taper, fluted roots and species-specific UVs are baked together.
@@ -1758,7 +1769,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         }
         g.Canopy.computeBoundingSphere();
       }
-      sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk);
+      for (const s of k === 'zelk' ? [k, 'plan', 'chry'] : [k]) { sw(s + 'C', g.Canopy); sw(s + 'T', g.Trunk); }
     });
     tGlbDone = true; for (const { im, sl } of tSwap) if (im && tGeos[sl]) im.geometry = tGeos[sl]; tSwap.length = 0;
     const live = new Set(Object.values(tGeos)); for (const g of old) if (!live.has(g)) g.dispose();
@@ -1947,24 +1958,26 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const R = 360, mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
+    // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
+    if (collider.propObstacles) list=list.filter(t=>!collider.nearbyProps({x:t.x,z:t.z}).some(b=>b.top>t.y+.2&&t.x>b.x0-.25&&t.x<b.x1+.25&&t.z>b.z0-.25&&t.z<b.z1+.25));
     bvList = krMod?.north?.filterProps?.(list) || list;
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
-    const gArr = [], zArr = [], pArr = [];
+    const A = [[], [], [], [], []];
     for (const t of bvList) {
-      const a = [gArr, zArr, pArr][t.k], w = t.h * [.92, .84, 1][t.k], c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
-      a.push(c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.x, t.y, t.z, 1);
+      const a = A[t.k], w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
+      a.push(c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4), t.y, t.z, 1);
     }
     const b = [px, heightAt(px, pz), pz, R + 30];
     if (!bvH) {
-      bvH = [['ginkC', mats.tree1, 0], ['ginkT', mats.trunk, 0], ['zelkC', mats.tree1, 1], ['zelkT', mats.trunk, 1], ['pineC', mats.tree0, 2], ['pineT', mats.trunk, 2]].map(([sl, m, k]) => {
-        const p = getTPool(sl, m), h = { p, a: new Float32Array(0), b, on: true, k };
-        attachTrees(h); return h;
-      });
+      bvH = [['ginkC', mats.tree1, 0], ['ginkT', mats.trunk, 0], ['zelkC', mats.tree1, 1], ['zelkT', mats.trunk, 1], ['pineC', mats.tree0, 2], ['pineT', mats.trunk, 2], ['planC', mats.tree1, 3], ['planT', mats.trunk, 3], ['chryC', mats.tree1, 4], ['chryT', mats.trunk, 4]].map(([sl, m, k]) => ({ sl, m, b, on: true, k }));
     }
-    const A = [gArr, zArr, pArr].map(a => new Float32Array(a));
-    for (const h of bvH) { h.a = A[h.k]; h.b = b; h.p.d = 1; }
+    for (const h of bvH) {
+      h.a = new Float32Array(A[h.k]); h.b = b;
+      if (!h.p && h.a.length) { h.p = getTPool(h.sl, h.m); attachTrees(h); }
+      if (h.p) h.p.d = 1;
+    }
   };
-  const treeFill = treePacker(tPools);
+  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
 
   function* assemble(built, skipDet, sliced) {
     const g = new THREE.Group(), near = built.lod === 'near', sh = shEn, sn = sh && near;
@@ -2010,7 +2023,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         krMod?.north?.clearTrees?.(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
-        const tk = broadleafSpecies(built.tx, built.tz).slice(0, 4);
+        if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
+        const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
+        let lodOf;
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
             if (sl.endsWith('T')) continue;
@@ -2020,8 +2035,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (rail && arr) arr=rail.trim(arr);
           if (!arr?.length) continue;
           if (shell) {
-            const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false };
-            attachTrees(h); (g.userData.shell ||= []).push(h);
+            const crown = near && sl.endsWith('C'), pine = sl === 'pineC', lod = near && (crown ? lodOf = { pine } : lodOf);
+            const put = (sl, m) => {
+              const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false, lod };
+              attachTrees(h); (g.userData.shell ||= []).push(h);
+            };
+            put(sl, m);
+            // The same trees away from the camera (tree-shadows.js)
+            if (crown) put(pine ? 'farC' : tk === 'gink' ? 'farG' : 'farZ', pine ? mats.far : mats.farLeaf);
             continue;
           }
           const im = new THREE.InstancedMesh(tGeos[sl], m, arr.length >> 4); im.userData.sharedGeo = true; im.instanceMatrix.array.set(arr); im.instanceMatrix.needsUpdate = true; im.receiveShadow = rs;
@@ -2765,7 +2786,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     relief: { mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
-    setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
     setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },

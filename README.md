@@ -113,13 +113,14 @@ External AI coding assistants and automated agents: see [AI-USE-POLICY.md](AI-US
   - Land cover: ESA WorldCover 2021 v200 10m (CC BY 4.0, © ESA WorldCover project)
   - School and pitch ground: contains modified Copernicus Sentinel data 2024 to 2025 (Sentinel-2 L2A)
   - Materials, the outdoor AC unit model and characters: Poly Haven (CC0-1.0), Quaternius (CC0-1.0)
+  - Realistic people, in preparation: MakeHuman data (CC0-1.0), FreeSewing patterns (MIT), hair after Elvaerwyn (CC BY), MakeHuman community garments (CC0, CC BY, [authors](docs/ASSETS.md))
   - Citizen population traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
   - Night sky stars: Yale Bright Star Catalog 5th ed. (Hoffleit and Warren 1991, NASA ADC and SAO public distribution), V 5.5 and brighter
   - Places and facilities: Overture Maps places and base themes (CDLA-Permissive-2.0, ODbL-1.0 for parts derived from OSM)
   - Subway stations and lines: Wikidata (CC0-1.0), OpenStreetMap (ODbL-1.0)
   - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
   - Building completion year and structure: V-World GIS building integrated data (AL_D010, from the building register, KOGL Type 1), used to pick era facade palettes
-  - Seoul Open Data Plaza (KOGL Type 1): intersection locations, street trees (OA-22904), bus lanes (OA-22396), living population (OA-15439, for simulation comparison) and more
+  - Seoul Open Data Plaza (KOGL Type 1): intersection locations, street trees (OA-22904), bus lanes (OA-22396), acoustic crossing signals (OA-15543), living population (OA-15439, for simulation comparison) and more
   - Small Enterprise and Market Service commercial district data (KOGL Type 1): shop names on signs
   - Statistics Korea KOSIS (KOGL Type 1): census, life tables, household survey, regional accounts and industry tables for the population and economy simulations; resident registration population (Ministry of the Interior and Safety) for the national governance model
   - Seoul Open Data Plaza safety centre locations (OA-21072) and senior halls (OA-15052) for the social problems lab
@@ -237,6 +238,7 @@ npm run dev            # http://localhost:5199
   - 토지 피복: ESA WorldCover 2021 v200 10m (CC BY 4.0, © ESA WorldCover project)
   - 학교,운동장 지면: Copernicus Sentinel-2 L2A 2024~2025 위성 영상을 분류해 사용 (contains modified Copernicus Sentinel data)
   - 재질, 실외기 모델, 캐릭터: Poly Haven (CC0-1.0), Quaternius (CC0-1.0)
+  - 실사풍 인물(준비 중): MakeHuman 자료 (CC0-1.0), FreeSewing 재단 패턴 (MIT), Elvaerwyn의 머리를 따른 헤어 (CC BY), MakeHuman 공동체의 옷 (CC0, CC BY, [제작자](docs/ASSETS.md))
   - 시민 인구 특성: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
   - 밤하늘 별: Yale Bright Star Catalog 5판 (Hoffleit, Warren 1991, NASA ADC와 SAO 공개 배포), 5.5등급까지
   - 장소, 시설: Overture Maps places와 base 테마 (CDLA-Permissive-2.0, OSM 유래 부분은 ODbL-1.0)
@@ -244,7 +246,7 @@ npm run dev            # http://localhost:5199
   - 도로 이름: 행정안전부 도로명주소 전자지도 (공공누리 제1유형)
   - 차로 경사와 노면표시, 신호등 위치, 과속방지턱은 국토지리정보원 정밀도로지도(브이월드 WFS, 공공누리 제1유형)를 게임 도로에 맞춰 가공했습니다. [지역별 자료와 적용 범위](docs/NGII-HDMAP-GUIDE.md)
   - 건물 준공연도와 구조: 브이월드 GIS건물통합정보 (AL_D010, 건축물대장 사용승인일자,건축물구조명, 공공누리 제1유형), 연대별 외벽 팔레트에 사용
-  - 서울 열린데이터광장 (공공누리 제1유형): 교차로 위치, 가로수(OA-22904), 버스전용차로(OA-22396), 생활인구(OA-15439, 시뮬레이션 비교용) 등
+  - 서울 열린데이터광장 (공공누리 제1유형): 교차로 위치, 가로수(OA-22904), 버스전용차로(OA-22396), 음향신호기(OA-15543), 생활인구(OA-15439, 시뮬레이션 비교용) 등
   - 소상공인시장진흥공단 상가(상권)정보 (공공누리 제1유형): 간판 상호
   - 통계청 KOSIS (공공누리 제1유형): 인구, 경제 시뮬레이션의 인구총조사, 생명표, 가계동향, 지역계정, 산업 통계. 전국 시정 모형의 시군구 인구는 행정안전부 주민등록 인구
   - 서울 열린데이터광장 소방 안전센터 위치(OA-21072), 경로당 목록(OA-15052): 사회문제 실험실

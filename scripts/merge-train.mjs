@@ -1,0 +1,400 @@
+// Merge train: every ready PR is joined onto main, checked once as one result, and lands together.
+// If tests fail on the combined result, a short job adds the PRs one by one and reruns only those tests to name the ones
+// that break them. Any other failure is narrowed down by halving the group.
+//   node scripts/merge-train.mjs add 123 [124 ...]   join (the same as adding the label)
+//   node scripts/merge-train.mjs remove 123          leave
+//   node scripts/merge-train.mjs list                who is waiting and why
+//   node scripts/merge-train.mjs run                 drive it (only the Merge train workflow does this)
+//   node scripts/merge-train.mjs blame               name the PRs that break given tests (merge-train-blame.yml)
+// `run` reads PR branches as git objects only. Their code runs in checks.yml, with a read-only token.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { overlap, plan } from './ci-tests.mjs';
+
+export const label = 'ready to merge';
+const urgent = 'urgent'; // Published as soon as it lands.
+const repo = 'repos/yj-yu/koreaworld-rpg/';
+const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
+const options = { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] };
+const git = (...args) => execFileSync('git', args, options).trim();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function api(path, ...args) {
+  for (let i = 0; ; i++) {
+    try {
+      const out = execFileSync('gh', ['api', repo + path, ...args], options);
+      return out ? JSON.parse(out) : null;
+    } catch (e) {
+      // Reads are repeated after a short outage. Writes are not, because they may have gone through.
+      if (i === 3 || args.includes('-X') || !/HTTP 5\d\d|timeout|connection/i.test(String(e.stderr))) throw e;
+      execFileSync('sleep', [String(5 << i)]);
+    }
+  }
+}
+
+// May this PR board now? { go }, { wait: reason } or { out: reason }. `runs` are its CI runs on this commit, newest first.
+export function admit(pr, runs, labelled) {
+  if (pr.draft) return { wait: 'draft' };
+  if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
+  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
+  const run = full.find(r => r.conclusion === 'success') || full[0];
+  if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
+  if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
+  // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(runs.at(-1).created_at)))
+    return { out: 'New commits arrived after the label. Read them and add the label again.' };
+  return { go: true };
+}
+
+// Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
+const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+export function tooCostly(body, files) {
+  if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
+  const line = /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
+  if (!line) return 'Its description has no `Cost:` line. Write `Cost: none`, or what you measured, such as `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`.';
+  const found = [...line.matchAll(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*([kM]?)\s*(draws?|triangles?|tris?|ms|MB)\b/gi)].map(([, sign, n, scale, unit]) => ({
+    unit: /^d/i.test(unit) ? 'draws' : /^t/i.test(unit) ? 'triangles' : /^ms$/i.test(unit) ? 'ms' : 'MB',
+    n: (sign === '-' ? -1 : 1) * +n.replace(/,/g, '') * (scale === 'k' ? 1e3 : scale === 'M' ? 1e6 : 1) }));
+  if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
+  // What is saved here, or in a merged PR that the line names, counts against what is added.
+  const sum = {};
+  for (const { unit, n } of found) sum[unit] = (sum[unit] || 0) + n;
+  const over = Object.entries(sum).filter(([unit, n]) => n > most[unit] + 1e-9);
+  return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
+}
+
+// Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
+export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
+
+// Suspects are groups known to fail together. Everyone else rides in one group.
+export function nextTrials(ready, suspects, max = lanes) {
+  const groups = suspects.map(g => g.filter(n => ready.includes(n))).filter(g => g.length);
+  const held = new Set(groups.flat()), rest = ready.filter(n => !held.has(n));
+  const all = [...(rest.length ? [rest] : []), ...groups];
+  return { trials: all.slice(0, max), later: all.slice(max).filter(g => g !== rest) };
+}
+
+// A failed group becomes two halves. A single failed PR leaves the train.
+export function split(group) {
+  if (group.length === 1) return { drop: group[0], suspects: [] };
+  const half = Math.ceil(group.length / 2);
+  return { suspects: [group.slice(0, half), group.slice(half)] };
+}
+
+function changes(from, to) {
+  const files = git('diff', '--name-only', '--no-renames', '-z', from, to, '--').split('\0').filter(Boolean);
+  const json = rev => JSON.parse(git('show', rev + ':package.json'));
+  const manifests = files.includes('package.json') ? { before: json(from), after: json(to) } : undefined;
+  return { files, checks: plan(files, undefined, undefined, manifests) };
+}
+
+// What a pass on the old main still needs on the new one: null for everything, `done` for nothing.
+export function missing(ours, theirs) {
+  const { rerun, tests, phases, build } = overlap(ours, theirs);
+  if (rerun.length) return null;
+  return { done: !tests.length && !phases.length && !build, tests, phases };
+}
+
+function join(base, head, message) {
+  let tree;
+  try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', base, head).split('\n')[0]; }
+  catch (e) {
+    if (e.status === 1) return null;
+    throw e;
+  }
+  return git('commit-tree', tree, '-p', base, '-p', head, '-m', message);
+}
+
+export function within(commit, base) {
+  try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
+}
+
+// Merge commits in order, exactly as they will land. A PR that conflicts with an earlier one waits for the next train.
+export function assemble(base, prs) {
+  const aboard = [], alone = [], later = [];
+  let tip = base;
+  for (const pr of prs) {
+    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
+    if (next) { tip = next; aboard.push(pr); }
+    else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
+    else later.push(pr);
+  }
+  return { tip, aboard, alone, later };
+}
+
+function say(text) {
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n\n');
+}
+
+const unlabel = n => { try { api(`issues/${n}/labels/${encodeURIComponent(label)}`, '-X', 'DELETE'); } catch { /* already gone */ } };
+
+function sendBack(pr, why, ko) {
+  say(`#${pr.number} out: ${why}`);
+  unlabel(pr.number);
+  api(`issues/${pr.number}/comments`, '-X', 'POST', '-f', `body=The merge train sent this PR back. ${why}\n\nFix it and join again with \`node scripts/merge-train.mjs add ${pr.number}\`.\n\n병합 열차에서 내렸습니다. ${ko} 고친 뒤 \`node scripts/merge-train.mjs add ${pr.number}\`로 다시 탑니다.`);
+}
+
+function waiting() {
+  const found = [];
+  for (let page = 1; ; page++) {
+    const list = api(`issues?state=open&labels=${encodeURIComponent(label)}&sort=created&direction=asc&per_page=100&page=${page}`);
+    found.push(...list.filter(i => i.pull_request));
+    if (list.length < 100) break;
+  }
+  return found.map(({ number }) => {
+    const pr = api('pulls/' + number);
+    const runs = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=30`).workflow_runs;
+    const fork = pr.head.repo?.full_name !== pr.base.repo.full_name;
+    const labelled = fork && api(`issues/${number}/events?per_page=100`).filter(e => e.event === 'labeled' && e.label.name === label).pop()?.created_at;
+    return { pr, ...admit(pr, runs, labelled) };
+  });
+}
+
+// The tests that failed in a run, or null when something else failed as well.
+export function failedTests(jobs, log) {
+  const names = new Set();
+  for (const j of jobs.filter(j => j.conclusion !== 'success' && j.conclusion !== 'skipped' && j.name !== 'verify')) {
+    const found = [...log(j.id).matchAll(/Failed tests: (.+)/g)].flatMap(m => m[1].trim().split(/,\s*/));
+    if (!found.length) return null;
+    found.forEach(f => names.add(f));
+  }
+  return names.size && [...names].every(f => /^tests\/[\w-]+\.mjs$/.test(f)) ? [...names] : null;
+}
+
+// Add PRs one at a time. One that breaks a test is left out, so later ones are judged without it.
+// A test that fails on main itself says nothing about them.
+export function blame(numbers, tests, failing) {
+  const main = failing([], tests), rest = tests.filter(t => !main.includes(t));
+  const good = [], bad = [];
+  if (rest.length) for (const n of numbers) {
+    const failed = failing([...good, n], rest);
+    if (failed.length) bad.push({ number: n, tests: failed, beside: [...good] });
+    else good.push(n);
+  }
+  return { main, bad };
+}
+
+// Test output has colour codes. Newer versions of gh refuse to print them without the flag, older ones do not know it.
+function jobLog(id) {
+  const args = ['api', repo + 'actions/jobs/' + id + '/logs'];
+  try { return execFileSync('gh', [...args, '--allow-escape-sequences'], options); } catch { return execFileSync('gh', args, options); }
+}
+
+async function findBad(lane, base, aboard, runId) {
+  const jobs = api(`actions/runs/${runId}/jobs?per_page=100`).jobs, tests = failedTests(jobs, jobLog);
+  if (!tests) return {};
+  const commit = git('commit-tree', base + '^{tree}', '-p', base, '-m', 'Merge train blame\n\nBlame: ' + JSON.stringify({ tests, prs: aboard.map(p => [p.number, p.head.sha]) }));
+  const done = await dispatch('merge-train-blame.yml', 'merge-train/blame-' + lane, commit);
+  if (done.conclusion !== 'success') return {};
+  const answer = /BLAME (\{.*\})/.exec(jobLog(api(`actions/runs/${done.id}/jobs`).jobs[0].id));
+  if (!answer) return {};
+  const { main, bad } = JSON.parse(answer[1]);
+  return { main, bad: bad.filter(b => aboard.some(p => p.number === b.number)) };
+}
+
+// Runs in the read-only blame job, on a checkout of main, because it executes code from the PRs.
+function blameHere() {
+  const { tests, prs } = JSON.parse(/^Blame: (.+)$/m.exec(git('log', '-1', '--format=%B'))[1]);
+  const base = git('rev-parse', 'HEAD^1'), sha = new Map(prs);
+  git('fetch', '--quiet', 'origin', ...prs.map(([n]) => `pull/${n}/head`));
+  const found = blame(prs.map(([n]) => n), tests, (numbers, tests) => {
+    // Joined the way they land. One that only conflicts now, without a PR left out before it, is judged in the next train.
+    const tip = numbers.reduce((at, n) => at && join(at, sha.get(n), 'blame'), base);
+    if (!tip) return [];
+    git('checkout', '--quiet', '--force', '--detach', tip);
+    spawnSync('node', ['scripts/shaders.mjs']);
+    // Twice, so that one slow moment on the runner blames nobody.
+    const failed = tests.filter(t => [0, 1].every(() => spawnSync('node', [t], { timeout: 180e3 }).status !== 0));
+    console.log(numbers.length ? '#' + numbers.at(-1) : 'main', failed.length ? 'breaks ' + failed.join(', ') : 'ok');
+    return failed;
+  });
+  console.log('BLAME ' + JSON.stringify(found));
+}
+
+// Start a workflow on one commit and wait for its result.
+async function dispatch(workflow, branch, commit) {
+  git('push', '--quiet', '--force', 'origin', commit + ':refs/heads/' + branch);
+  api(`actions/workflows/${workflow}/dispatches`, '-X', 'POST', '-f', 'ref=' + branch);
+  const end = Date.now() + 40 * 60e3;
+  while (Date.now() < end) {
+    await wait(15e3);
+    publish(false);
+    const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
+    if (run?.status === 'completed') return run;
+  }
+  throw new Error('The checks did not finish in 40 minutes: ' + branch);
+}
+
+// Check one combined result. The commit has main as its only parent, so the plan sees every PR's files.
+// `only` limits it to the checks that a pass on an earlier main does not cover. The build and boot always run.
+async function check(lane, base, { tip, aboard, only }) {
+  const message = 'Merge train check' + (only ? '\n\nOnly: ' + JSON.stringify({ phases: only.phases, tests: only.tests }) : '');
+  const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
+  const run = await dispatch('checks.yml', 'merge-train/' + lane, commit);
+  const result = { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', url: run.html_url };
+  if (!result.ok && !result.cancelled) {
+    // Without names the group is halved instead.
+    try { Object.assign(result, await findBad(lane, base, aboard, run.id)); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); }
+  }
+  return result;
+}
+
+const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('rev-parse', 'FETCH_HEAD'); };
+
+// Every deploy can meet players who are loading or playing, so the site changes at most every 20 minutes. An urgent fix does not wait.
+// 'done': main is out or on its way, 'now': start it, 'later': wait.
+export function publishing(runs, main, now, hurry) {
+  const last = runs.find(r => r.conclusion !== 'cancelled');
+  if (last?.head_sha === main && (last.status !== 'completed' || last.conclusion === 'success')) return 'done';
+  // Twice in a row the same build failed or did not start on the site: it waits for a repair.
+  if (runs.filter(r => r.head_sha === main && r.conclusion === 'failure').length > 1) return 'done';
+  return !last || hurry || now - Date.parse(last.created_at) >= 20 * 60e3 ? 'now' : 'later';
+}
+
+let looked = 0, state;
+function publish(hurry) {
+  if (!hurry && Date.now() - looked < 60e3) return state;
+  looked = Date.now();
+  try {
+    const main = api('git/ref/heads/main').object.sha;
+    state = publishing(api('actions/workflows/pages.yml/runs?branch=main&per_page=10').workflow_runs, main, Date.now(), hurry);
+    if (state !== 'now') return state;
+    api('actions/workflows/pages.yml/dispatches', '-X', 'POST', '-f', 'ref=main');
+    say('Publishing ' + main.slice(0, 10));
+  } catch (e) { say('Not published, tried again later: ' + String(e.stderr || e).slice(-300)); state = 'later'; }
+  return state;
+}
+
+// Land a passed result. Returns false when main moved in a way that needs more checks.
+function land(base, tip, aboard) {
+  for (let i = 0; i < 4; i++) {
+    const now = mainNow();
+    let out = tip;
+    if (now !== base) {
+      if (!missing(changes(base, tip), changes(base, now))?.done) return false;
+      const again = assemble(now, aboard);
+      if (again.aboard.length !== aboard.length) return false;
+      out = again.tip;
+    }
+    // Never forced: git refuses if main moved in between.
+    try { git('push', '--quiet', 'origin', out + ':refs/heads/main'); } catch (e) { say('Push refused: ' + String(e.stderr).slice(-300)); continue; }
+    say('Landed ' + aboard.map(p => '#' + p.number).join(', ') + ' at ' + out.slice(0, 10));
+    aboard.forEach(p => unlabel(p.number));
+    publish(aboard.some(p => p.labels?.some(l => l.name === urgent)));
+    return true;
+  }
+  return false;
+}
+
+async function run() {
+  const told = new Map();
+  let suspects = [], lost = 0;
+  let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
+  for (;;) {
+    const list = waiting(), ready = new Map();
+    for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
+      if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
+      else if (w.go) ready.set(w.pr.number, w.pr);
+      else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
+    }
+    if (!ready.size) {
+      if (publish(false) !== 'later') return say('Nobody else is ready.');
+      // Stay until what landed is published. Whoever becomes ready meanwhile rides.
+      await wait(60e3);
+      continue;
+    }
+    const base = mainNow();
+    git('fetch', '--quiet', 'origin', ...[...ready.keys()].map(n => `pull/${n}/head`));
+    for (const [n, pr] of ready) {
+      // The workflow token may not change workflows, and a change to the checks deserves a person.
+      const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
+      const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
+      if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
+      if (!files.some(f => f.startsWith('.github/'))) continue;
+      ready.delete(n);
+      sendBack(pr, 'It changes `.github/`, so it is merged by hand with `npm run ci:fresh`.', '`.github/`를 바꾸는 PR은 `npm run ci:fresh`로 직접 병합합니다.');
+    }
+    // A group that already passed keeps its members, so that only what main added since is checked.
+    const trials = [];
+    passed = passed.filter(p => p.prs.every(q => ready.get(q.number)?.head.sha === q.head.sha));
+    for (const p of passed.slice(0, lanes)) {
+      const joined = assemble(base, p.prs), only = joined.aboard.length === p.prs.length && missing(changes(p.base, p.tip), changes(p.base, base));
+      if (only) trials.push({ ...joined, only });
+    }
+    passed = [];
+    const kept = new Set(trials.flatMap(t => t.aboard.map(p => p.number)));
+    // GitHub can list a PR as open for a moment after it landed.
+    for (const [n, pr] of ready) if (within(pr.head.sha, base)) { ready.delete(n); unlabel(n); }
+    const next = nextTrials([...ready.keys()].filter(n => !kept.has(n)), suspects.map(g => g.filter(n => !kept.has(n))), lanes - trials.length);
+    suspects = next.later;
+    trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
+    for (const t of trials) for (const pr of t.alone) {
+      ready.delete(pr.number);
+      sendBack(pr, 'It conflicts with `main`. Merge `main` into the branch.', '`main`과 충돌합니다. 브랜치에 `main`을 병합합니다.');
+    }
+    const riding = trials.filter(t => t.aboard.length);
+    if (!riding.length) continue;
+    say('On ' + base.slice(0, 10) + ': ' + riding.map(t => t.aboard.map(p => '#' + p.number).join(' + ')).join(' | '));
+    const results = await Promise.all(riding.map(async (t, i) => {
+      const result = t.only?.done ? { ok: true } : await check(i + 1, base, t);
+      // At once, without waiting for the other group.
+      if (result.ok) result.landed = land(base, t.tip, t.aboard);
+      return result;
+    }));
+    let cancelled = false, broken;
+    for (const [i, { tip, aboard }] of riding.entries()) {
+      const { ok, url } = results[i], numbers = aboard.map(p => p.number);
+      cancelled ||= results[i].cancelled;
+      if (results[i].cancelled) say('Cancelled, will be repeated: ' + url);
+      else if (ok) {
+        if (results[i].landed) continue;
+        passed.push({ prs: aboard, base, tip });
+        say('Passed, but main moved under it. Only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
+      } else {
+        say('Failed ' + numbers.map(n => '#' + n).join(', ') + ': ' + url);
+        // Nobody aboard broke these. The PRs keep their places until a repair of main joins them.
+        if (results[i].main?.length) broken = results[i].main.join(', ');
+        // Name them all at once if the tests tell. The others ride again together.
+        if (results[i].bad?.length) {
+          for (const { number, tests, beside } of results[i].bad) {
+            const at = tests.join(', '), others = beside.map(n => '#' + n).join(', ');
+            sendBack(aboard.find(p => p.number === number), `It breaks ${at} on the current \`main\`${others && ' joined with ' + others}. Run: ${url}`,
+              `지금 \`main\`${others && '에 ' + others + '를 합친 결과'}에서 ${at} 시험이 실패합니다.`);
+          }
+          continue;
+        }
+        if (results[i].main?.length) continue;
+        const s = split(numbers);
+        suspects.push(...s.suspects);
+        if (s.drop) sendBack(aboard[0], 'It fails together with the current `main`: ' + url, '지금 `main`과 합치면 검사에 실패합니다.');
+      }
+    }
+    if (broken) throw new Error(`main itself fails ${broken}. Add a PR that repairs it with "node scripts/merge-train.mjs add". The others keep their places.`);
+    lost = cancelled ? lost + 1 : 0;
+    if (lost === 3) throw new Error('The checks were cancelled three times');
+  }
+}
+
+async function main([mode, ...rest]) {
+  const numbers = rest.map(Number);
+  if (mode === 'run') return run();
+  if (mode === 'blame') return blameHere();
+  if (mode === 'list') {
+    for (const w of waiting()) console.log('#' + w.pr.number, w.go ? 'ready' : w.wait || w.out, '|', w.pr.title);
+    return;
+  }
+  if (!['add', 'remove'].includes(mode) || !numbers.length || numbers.some(n => !(n > 0))) throw new Error('Usage: node scripts/merge-train.mjs add PR_NUMBER...');
+  for (const n of numbers) {
+    if (mode === 'remove') { unlabel(n); console.log(`#${n} left the merge train`); continue; }
+    const pr = api('pulls/' + n);
+    if (pr.state !== 'open' || pr.draft) throw new Error(`#${n} is not an open PR that is ready for review`);
+    api(`issues/${n}/labels`, '-X', 'POST', '-f', 'labels[]=' + label);
+    console.log(`#${n} 병합 열차에 탔습니다. 통과하면 저절로 병합되고, 문제가 있으면 PR에 댓글이 달립니다. / joined the merge train. It lands by itself or gets a comment.`);
+  }
+  // Start it now. Without the right to do so, the next finished check or the timer does.
+  if (mode === 'add') try { api('actions/workflows/merge-train.yml/dispatches', '-X', 'POST', '-f', 'ref=main'); } catch { /* the timer */ }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2)).catch(e => { console.error(e.stderr ? String(e.stderr) : e); process.exitCode = 1; });
