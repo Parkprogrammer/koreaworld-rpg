@@ -281,6 +281,8 @@ async function main() {
         '--macro-every', '1',
         '--social-every', '1',
         '--audit-every', '2',
+        '--calibrate-every', '2',
+        '--panel-every', '2',
         '--state-dir', stateDir,
         '--checkpoint-every', '60',
         '--stop-on-stdin-close',
@@ -305,6 +307,10 @@ async function main() {
     assert.equal(unauthMacro.status, 401);
     const unauthAudit = await reqJson(`${backboneUrl}/api/audit`);
     assert.equal(unauthAudit.status, 401);
+    const unauthCal = await reqJson(`${backboneUrl}/api/calibration`);
+    assert.equal(unauthCal.status, 401);
+    const unauthPanel = await reqJson(`${backboneUrl}/api/panel`);
+    assert.equal(unauthPanel.status, 401);
 
     // 5. Verify GET /api/macro, /api/news, /api/audit, /api/world, /api/context, /api/stats
     const macroRes = await reqJson(`${backboneUrl}/api/macro`, { headers: authHeaders });
@@ -317,19 +323,66 @@ async function main() {
     assert.ok(macroRes.data.status.briefs_pushed >= 1, 'worldBrief should be pushed to mind-service');
     assert.ok(macroRes.data.status.social_ticks >= 1, 'social tick should run on mind-service');
 
+    // 5b. Verify Simile citizen grounding & KOSIS-weighted citizen panel survey + behavioral games
+    const groundRes = await reqJson(`${backboneUrl}/api/grounding?id=m0`, { headers: authHeaders });
+    assert.equal(groundRes.status, 200);
+    assert.equal(groundRes.data.estimated, true);
+    assert.ok(Array.isArray(groundRes.data.transcript) && groundRes.data.transcript.length >= 9);
+    assert.ok(groundRes.data.expertReflections?.psychologist);
+    assert.ok(groundRes.data.expertReflections?.economist);
+    assert.ok(groundRes.data.expertReflections?.sociologist);
+
+    const panelPost = await reqJson(`${backboneUrl}/api/panel`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ maxSample: 50 }),
+    });
+    assert.equal(panelPost.status, 200);
+    assert.equal(panelPost.data.ok, true);
+    assert.equal(panelPost.data.weighting, 'kosis_age_poststrat');
+    assert.ok(panelPost.data.sampleCount >= 6);
+    assert.ok(Number.isFinite(panelPost.data.diversity?.sdRatioVsRef));
+    assert.ok(Number.isFinite(panelPost.data.behavioralGames?.dictatorShareMean));
+
+    const panelGet = await reqJson(`${backboneUrl}/api/panel`, { headers: authHeaders });
+    assert.equal(panelGet.status, 200);
+    assert.ok(panelGet.data.sampleCount >= 6);
+
+    // 5c. Verify periodic + on-demand Korean-statistics calibration cycle
+    const calRun = await reqJson(`${backboneUrl}/api/calibration/run`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ force: false }),
+    });
+    assert.equal(calRun.status, 200);
+    assert.equal(calRun.data.ok, true);
+    assert.equal(calRun.data.estimated, true);
+    assert.ok(calRun.data.ledger?.cycles >= 1);
+    assert.equal(calRun.data.ledger?.anchors_measured?.measured, true);
+
+    const calGet = await reqJson(`${backboneUrl}/api/calibration`, { headers: authHeaders });
+    assert.equal(calGet.status, 200);
+    assert.equal(calGet.data.ok, true);
+    assert.ok(calGet.data.cycles >= 1);
+
     const worldRes = await reqJson(`${backboneUrl}/api/world`, { headers: authHeaders });
     assert.equal(worldRes.status, 200);
     assert.equal(worldRes.data.macro_connected, true);
     assert.ok(worldRes.data.macro_summary?.seoul, 'world snapshot should include compact macro_summary');
     assert.ok(worldRes.data.audit_summary?.status, 'world snapshot should include audit_summary');
     assert.ok(worldRes.data.sentiment?.sampleCount >= 6, 'world snapshot should include citizen sentiment');
+    assert.ok(worldRes.data.panel_summary?.sampleCount >= 6, 'world snapshot should include panel_summary');
 
     const auditRes = await reqJson(`${backboneUrl}/api/audit?refresh=1`, { headers: authHeaders });
     assert.equal(auditRes.status, 200);
     assert.equal(auditRes.data.ok, true);
     assert.equal(auditRes.data.estimated, true);
     assert.ok(['ok', 'drift', 'alert'].includes(auditRes.data.status));
-    assert.ok(Array.isArray(auditRes.data.checks) && auditRes.data.checks.length >= 4);
+    assert.ok(Array.isArray(auditRes.data.checks) && auditRes.data.checks.length >= 6);
+    assert.ok(
+      auditRes.data.checks.some(c => c.domain === 'panel_diversity'),
+      'audit report should include panel_diversity checks once panel survey has run',
+    );
 
     // 6. Verify POST /api/policy closed-loop update
     const polRes = await reqJson(`${backboneUrl}/api/policy`, {
@@ -381,11 +434,13 @@ async function main() {
     assert.equal(chatRes.data.ok, true);
     assert.ok(chatRes.data.reply.includes('비'), `expected weather-aware reply, got: ${chatRes.data.reply}`);
 
-    // 8. Verify /api/context and /api/oracle include live macro, sentiment, and audit context
+    // 8. Verify /api/context and /api/oracle include live macro, sentiment, panel, calibration, and audit context
     const ctxRes = await reqJson(`${backboneUrl}/api/context`, { headers: authHeaders });
     assert.equal(ctxRes.status, 200);
     assert.ok(ctxRes.data.macro?.summary);
     assert.ok(ctxRes.data.audit?.status);
+    assert.ok(ctxRes.data.panel?.sampleCount >= 6);
+    assert.ok(ctxRes.data.calibration?.cycles >= 1);
     assert.ok(Array.isArray(ctxRes.data.news) && ctxRes.data.news.length >= 1);
 
     const oracleRes = await reqJson(`${backboneUrl}/api/oracle`, {
@@ -397,20 +452,25 @@ async function main() {
     assert.equal(oracleRes.data.ok, true);
     assert.ok(oracleRes.data.reply.includes('거시 지표'), 'local oracle should cite live macro metrics');
     assert.ok(oracleRes.data.reply.includes('현실 격차 감사'), 'local oracle should cite RealityAuditor');
+    assert.ok(oracleRes.data.reply.includes('KOSIS 가중 시민 패널'), 'local oracle should cite Simile panel summary');
     assert.ok(!/[\u2013\u2014\u00B7]/.test(oracleRes.data.reply), 'oracle reply must not contain banned punctuation');
 
-    // 9. Verify WebSocket commands (macro, audit, news, policy)
+    // 9. Verify WebSocket commands (macro, audit, news, calibration, policy, panel)
     const wsReplies = await wsConnectAndExchange(backbonePort, token, [
       { macro: 1, rid: 101 },
       { audit: 1, rid: 102 },
       { news: 1, limit: 5, rid: 103 },
-      { policy: { seoul: { wfh: 0.15 } }, rid: 104 },
+      { calibration: 1, rid: 104 },
+      { policy: { seoul: { wfh: 0.15 } }, rid: 105 },
+      { panel: { maxSample: 20 }, rid: 106 },
     ]);
     const byRid = new Map(wsReplies.map(r => [r.rid, r]));
     assert.equal(byRid.get(101)?.macro?.ok, true);
     assert.equal(byRid.get(102)?.audit?.ok, true);
     assert.equal(byRid.get(103)?.news?.ok, true);
-    assert.equal(byRid.get(104)?.policy?.ok, true);
+    assert.equal(byRid.get(104)?.calibration?.ok, true);
+    assert.equal(byRid.get(105)?.policy?.ok, true);
+    assert.equal(byRid.get(106)?.panel?.ok, true);
 
     // 10. Graceful shutdown and atomic checkpoint verification
     await stopChildGracefully(backboneProc);
@@ -429,9 +489,10 @@ async function main() {
     assert.ok(bJson.audit?.status, 'backbone checkpoint should record audit summary');
     assert.equal(mJson.schema, 'koop-macro-checkpoint-v1');
     assert.ok(mJson.week >= 1);
+    assert.ok(mJson.calibration?.cycles >= 1, 'macro checkpoint should persist calibration cycles');
 
     const ms = Date.now() - t0;
-    console.log(`[PASS] background-sim-e2e: 3-service closed loop (macro + mind + backbone + auditor + WS + checkpoints) in ${ms} ms`);
+    console.log(`[PASS] background-sim-e2e: 3-service closed loop (macro + mind + Simile panel + KR calibration + backbone + auditor + WS + checkpoints) in ${ms} ms`);
   } catch (err) {
     console.error('[FAIL] background-sim-e2e:', err);
     if (stderrLogs.length) {

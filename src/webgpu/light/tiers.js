@@ -10,12 +10,13 @@
 //   reflections wet roads and glass: ray steps, and the size of their picture relative to the world resolution
 //   bloom       resolution of the glow around lamps, 0 is off
 //   sharpen     strength of the last sharpening step
+//   lamps       most street lamps and signs, and most car lights, that light one place at night, 0 is off
 //   weather     most drops, flakes and flying leaves the GPU moves, see effects/weather.js
 export const TIERS = {
-  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, contact: 12, reflections: { steps: 30, scale: .67 }, bloom: .5, sharpen: .35, weather: { rain: 60000, snow: 48000, leaves: 900 } },
-  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, contact: 10, reflections: { steps: 26, scale: .5 }, bloom: .5, sharpen: .45, weather: { rain: 40000, snow: 32000, leaves: 700 } },
-  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, contact: 8, reflections: { steps: 22, scale: .5 }, bloom: .35, sharpen: .5, weather: { rain: 24000, snow: 20000, leaves: 400 } },
-  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, contact: 6, reflections: { steps: 18, scale: .4 }, bloom: .25, sharpen: .55, weather: { rain: 12000, snow: 10000, leaves: 200 } },
+  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, contact: 12, reflections: { steps: 30, scale: .67 }, bloom: .5, sharpen: .35, lamps: 16, weather: { rain: 60000, snow: 48000, leaves: 900 } },
+  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, contact: 10, reflections: { steps: 26, scale: .5 }, bloom: .5, sharpen: .45, lamps: 12, weather: { rain: 40000, snow: 32000, leaves: 700 } },
+  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, contact: 8, reflections: { steps: 22, scale: .5 }, bloom: .35, sharpen: .5, lamps: 10, weather: { rain: 24000, snow: 20000, leaves: 400 } },
+  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, contact: 6, reflections: { steps: 18, scale: .4 }, bloom: .25, sharpen: .55, lamps: 8, weather: { rain: 12000, snow: 10000, leaves: 200 } },
 };
 export const MAX_CASCADES = 4;
 
