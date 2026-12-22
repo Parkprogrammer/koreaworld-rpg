@@ -137,7 +137,7 @@ export const skipsBreakfast = n => n?.age != null && (bedHash(String(n.uuid ?? n
 
 // bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
 // wake: 일어나는 시각. 구운 일과에 잠 행이 있으면 그 끝(wakeHour), 없으면 예전처럼 7시.
-function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan, noBf) {
+function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan, noBf, din) {
   const act = row[2];
   const eat = homeMealSlot(row), home = act === 'home_rest' || eat;
   const work = act === 'work_focus', run = act === 'exercise_run';
@@ -155,7 +155,8 @@ function advance(v, night, a, b, row, shift, bed = 23, wake = 7, plan, noBf) {
     }
     // 저녁은 18시 30분에서 20시 사이에 집이나 일터에 있는 첫 30분에 먹는다. 전에는 18시 30분 정각의 30분뿐이라
     // 19시 넘어 퇴근한 사람은 저녁을 거른 것으로 계산됐다 (일과 굽기 scripts/bake-npc-routines.mjs의 HOME_MEAL 저녁 시간대와 같게 둠, 모형 가정).
-    if (!night && b > 18.5 && a < 20 && !plannedMeal(plan, 18.5)) meal += Math.min(.5, overlap(a, b, 18.5, 20));
+    //   din: 행을 잘게 나누어 계산할 때 그 행의 저녁 30분이 시작하는 시각 (dailyNeeds가 넘긴다. 없으면 이 구간의 첫 30분).
+    if (!night && b > 18.5 && a < 20 && !plannedMeal(plan, 18.5)) meal += din == null ? Math.min(.5, overlap(a, b, 18.5, 20)) : din < 20 ? overlap(a, b, din, Math.min(din + .5, 20)) : 0;
   }
   v.ene = clamp(v.ene + sleep * .105 + awake * (run ? -.17 : act === 'cafe_break' ? .12 : home ? -.018 : -.058));
   v.hun = clamp(v.hun + meal * 1.8 - awake * (run ? .2 : .135) - sleep * .035);
@@ -173,7 +174,10 @@ export function dailyNeeds(n, h) {
   for (const row of n.plan || []) {
     const [a, b] = row;
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), row, shift, bed, wake, n.plan, noBf);
+    // 114회차: 긴 행을 한 번에 계산하면 허기가 0에 붙어 있던 시간의 소모까지 끼니에서 빼서, 같은 하루가 행을 나눈 방식에 따라 달라졌다
+    //   (17시부터 자정까지 집에 있는 한 행과 저녁 행이 따로 있는 일과의 19시 허기 0.63과 0.83). 15분씩 끊어 계산한다.
+    const end = Math.min(b, h), din = Math.max(a, 18.5);
+    for (let t = a; t < end - 1e-9;) { const u = Math.min(end, Math.floor(t * 4 + 1 + 1e-9) / 4); advance(v, night, t, u, row, shift, bed, wake, n.plan, noBf, din); t = u; }
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);

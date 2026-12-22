@@ -119,4 +119,9 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   const early = [[0, 5, 'home_rest', 'home', 1, 1, 'sleep'], [5, 5.5, 'breakfast_local', 'home', 1, 1, 'meal_home'], [5.5, 12, 'work_focus', 'work', 1.2, 1, 'work']];
   const bare = [early[0], [5, 5.5, 'home_rest', 'home', 1, 1, 'home_rest'], early[2]];
   assert.ok(dailyNeeds({ ...a, plan: early }, 9).hun > dailyNeeds({ ...a, plan: bare }, 9).hun + .3, 'a planned breakfast row is eaten even by a skipper'); }
+// 114회차: 같은 하루는 행을 어떻게 나누어 적든 욕구가 같다 (허기가 바닥이던 시간의 소모를 다음 끼니에서 빼지 않는다)
+{ const hr = (a, b, why = 'home_rest') => [a, b, 'home_rest', 'home', 1, 1, why], wk = [8, 17, 'work_focus', 'work', 1, 1, 'work'];
+  const one = [hr(0, 7, 'sleep'), hr(7, 8), wk, hr(17, 24)], cut = [hr(0, 7, 'sleep'), hr(7, 8), wk, hr(17, 17.5), hr(17.5, 21), hr(21, 24)];
+  for (const uuid of ['split-a', 'split-b', 'split-c']) for (const age of [25, 45, 70]) for (const h of [18, 19, 20.5, 23]) { const x = dailyNeeds({ uuid, age, plan: one }, h), y = dailyNeeds({ uuid, age, plan: cut }, h);
+    for (const k of ['ene', 'hun', 'soc', 'fun']) assert.ok(Math.abs(x[k] - y[k]) < 1e-9, `split rows change ${k} at ${h}: ${x[k]} ${y[k]}`); } }
 console.log(`[PASS] bed-hour: named citizens mean ${mean(beds).toFixed(2)}, survey mix mean ${wm.toFixed(2)}, twenties ${m(2).toFixed(2)}, sixties ${m(6).toFixed(2)}`);
