@@ -5,6 +5,9 @@ import './draw-lists.js';
 import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
 import { mayStart, watch } from './guard.js';
+import { paintCells } from './cells.js';
+import { paceBuilds } from './build-pace.js';
+import { keepEnvironment } from './environment.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
@@ -53,6 +56,7 @@ export class GameRenderer extends WebGPURenderer {
     Object.defineProperty(this.shadowMap, 'enabled', { get: () => this.picture?.shadows ?? true, set() {} });
     ready = mayStart().then(() => this.init()).then(() => {
       watch(this);
+      this.builds = paceBuilds(this);
       this.picture = createPicture(this);
       if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
@@ -75,12 +79,15 @@ export class GameRenderer extends WebGPURenderer {
   render(scene, camera) {
     if (!this.initialized) return;
     this.release();
+    if (this.main) paintCells(this);
+    if (keepEnvironment(scene)) this.picture?.refresh();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
   }
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
     if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
+    if (this.builds?.waits(object, ...rest)) return;
     super._renderObjectDirect(object, ...rest);
   }
   get compile() { return () => new Set(); }
@@ -98,6 +105,7 @@ export class GameRenderer extends WebGPURenderer {
     const run = () => super.compileAsync(object, camera, scene);
     const turn = (this.compiling || Promise.resolve()).then(() => ready).then(() => {
       this.outside = this.targetState;
+      keepEnvironment(scene || object);
       try { return this.picture ? this.picture.compile(object, camera, scene, run) : run(); }
       finally { this.outside = null; }
     });

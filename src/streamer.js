@@ -44,6 +44,7 @@ import { carWet } from './fleet/exterior.js';
 import { broadleafSpecies } from './tree-species.js';
 import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
+import { fitTreesToWalls } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
@@ -611,7 +612,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       norm[k] = -dx * inv; norm[k + 1] = inv; norm[k + 2] = -dz * inv;
       tCol(col, k, CV[q], Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc);
       if (sw?.[q] == 1) { tCol(col, k, streamBankCv(CV, q, n), Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] *= .58; }
-      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .85 + (wf[q] - .5) * 4)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다
+      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .5 + (wf[q] - .5) * 9)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다. 물색은 수면 아래에서 시작한다(전에는 5 m쯤 뭍으로 올라와 셰이더의 흰 물거품 띠가 잔디 위에 그려졌다)
       if (t < 1) { if (CV[q] == 3) tCol(col, k, 2, Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] += (COVER_COL[3][m] - col[k + m]) * t; }
     }
     if (!imm && !((j + 1) % 25)) await new Promise(r => setTimeout(r, 0));
@@ -772,6 +773,8 @@ export const cityLight = {
   uCladding: { value: 0 },
 };
 const glazing = { ...cityLight }, facade = { ...glazing };
+// Coverage below which a bare twig is dropped. Raised for the street capture, which has no multisampling to thin twigs out.
+cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
@@ -1714,7 +1717,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.fragmentShader = pFrag(s.fragmentShader, SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
   // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
   // 화면에 MSAA가 있으면 알파를 덮는 비율로 써서(alpha to coverage) 옅은 가지도 이어지게 그린다. 잎 달린 철과 소나무, MSAA 없는 화면은 예전 그대로.
-  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=0.)discard;'); }); }
+  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=uTwigCut)discard;'); }); }
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, mats.trunk, plazaMat].forEach(keepHook);
 
@@ -1954,7 +1957,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
     const A = [[], [], [], [], []];
     for (const t of bvList) {
-      const a = A[t.k], w = t.h * [.92, .84, 1, 1, .85][t.k], c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
+      const a = A[t.k], w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
       a.push(c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4), t.y, t.z, 1);
     }
     const b = [px, heightAt(px, pz), pz, R + 30];
@@ -2013,6 +2016,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         krMod?.north?.clearTrees?.(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
+        if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
         const tk = broadleafSpecies(built.tx, built.tz).slice(0, 4);
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {

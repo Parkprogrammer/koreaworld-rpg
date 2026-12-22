@@ -9,6 +9,7 @@
 // and binds the map for every material. The pair is recognised in the shader
 // by the black second light, so scenes with two real suns are unaffected.
 import { createStreetGlow, patchGlow } from './street-glow.js';
+import { createLmShadow } from './lm-shadow.js';
 
 const LAYER = 28, SIZE = 2048;
 
@@ -38,17 +39,19 @@ float sunShade(bool pair) {
 const CALL = /directLight\s*\.\s*color\s*\*=\s*\(\s*directLight\s*\.\s*visible\s*&&\s*receiveShadow\s*\)\s*\?\s*getShadow\s*\(\s*directionalShadowMap[^;]*;/;
 const LOOP = /(getDirectionalLightInfo\s*\([^;]*;)([\s\S]*?)(RE_Direct\s*\([^;]*;)/;
 
+// The black light must not touch directLight: materials read the sun and its shade from there after the loop (car lacquer).
 export function patchChunks(chunk) {
   const light = chunk.lights_fragment_begin, pars = chunk.shadowmap_pars_fragment;
   if (pars.includes('SUN_PAIR')) return true;
   if (!CALL.test(light) || !LOOP.test(light)) return false;
   chunk.shadowmap_pars_fragment = pars + PAIR;
-  chunk.lights_fragment_begin = light.replace(LOOP, (_, info, shadow, direct) => `${info}
+  chunk.lights_fragment_begin = light.replace(LOOP, (_, info, shadow, direct) => `
 #if UNROLLED_LOOP_INDEX > 0
-if (any(greaterThan(directLight.color, vec3(0.)))) {
+if (any(greaterThan(directionalLight.color, vec3(0.)))) {
 #else
 {
 #endif
+${info}
 ${shadow.replace(CALL, call => `
 #if UNROLLED_LOOP_INDEX == 0 && defined(SUN_PAIR)
 directLight.color *= directLight.visible && receiveShadow ? sunShade(all(equal(directionalLights[1].color, vec3(0.)))) : 1.;
@@ -84,6 +87,8 @@ export function createFarShadow({ THREE, scene, sun, renderer, version }) {
   cam.layers.set(LAYER);
   cam.near = 10;
   scene.add(light, light.target);
+  // Landmark parts cast through one batch per side (lm-shadow.js).
+  const lms = createLmShadow({ THREE, scene, renderer });
 
   const from = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), at = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let half = 0, cx = 1e9, cz = 1e9, seen = -1, last = -1e9, count = 0;
@@ -99,10 +104,11 @@ export function createFarShadow({ THREE, scene, sun, renderer, version }) {
   renderer.domElement.addEventListener?.('webglcontextrestored', () => { last = -1e9; half = 0; });
 
   return {
-    light,
+    light, lms,
     get count() { return count; },
     update(x, y, z, altitude, dir, now = performance.now()) {
       glow?.update?.(x, y, z, now);
+      lms.update();
       shadow.intensity = sun.shadow.intensity;
       if (!light.castShadow) { half = 0; return false; }
       const S = reach(altitude), v = version(), age = now - last;

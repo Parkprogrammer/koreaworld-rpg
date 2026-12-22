@@ -2,6 +2,7 @@
 // Usage, after `npm run build` and `npm run build:webgpu`: node scripts/webgpu-page.mjs [webgpuOut] [dist]
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeBuildId } from './vite-public-modules.mjs';
 
 const [from = 'dist-webgpu', to = 'dist'] = process.argv.slice(2);
 const html = fs.readFileSync(path.join(from, 'index.html'), 'utf8');
@@ -20,4 +21,5 @@ fs.writeFileSync(path.join(to, 'webgpu.html'), html.replace(robots, `<meta name=
     window.__koopClassic = './';
     if (!navigator.gpu && !/[?&]gpu=/.test(location.search)) location.replace('./' + location.search + location.hash);
   </script>`));
+writeBuildId(path.join(to, 'webgpu.html'));
 console.log('webgpu page: ' + path.join(to, 'webgpu.html'));

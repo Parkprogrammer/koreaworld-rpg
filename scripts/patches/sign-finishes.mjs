@@ -96,7 +96,7 @@ if(letter && !guide){
   float scatter=inkNoise(panel*32.);
   diffuser*=1.+(.14*(scatter-.5)+.12*dust)*detail;
 }
-float gain=guide?.60+.91*pow(front,5.):mix(.59,1.32,inkFace);
+float gain=guide?.15+.38*pow(front,5.):mix(.95,1.75,inkFace);
 totalEmissiveRadiance=paint*sgE*emissive.r*gain*diffuser;
 // A small amount of light escapes through the two existing return faces.
 if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
@@ -105,11 +105,11 @@ if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
 // Negative aCoat codes reserve four corners per plate colour. Collapse the
 // baked placeholder bars before rasterization. All other surfaces keep XY.
 const plateVertex = `
-if(aCoat < -7.5){
-  float k=-aCoat-8.;
+if(aCoat.x < -7.5){
+  float k=-aCoat.x-8.;
   vLamp=vec2(mod(k,2.),mod(floor(k*.5),2.));
   vCoat=-1.-floor(k*.25);
-}else if(aCoat < -6.5)transformed=vec3(0.);
+}else if(aCoat.x < -6.5)transformed=vec3(0.);
 `;
 
 // Fictional 00 series. Stroke distances are in units of character height,
