@@ -3,6 +3,7 @@
 //   then ambient occlusion and contact shade from this frame's depth for the next one.
 // Light stays linear until the last step. light/tiers.js holds every number that differs between devices.
 import { BlendMode, MaterialBlending, RenderPipeline, UnsignedByteType, HalfFloatType, Matrix4, RGFormat, RGBAFormat, NearestFilter, Color, RenderObjectRefreshType } from 'three/webgpu';
+import { tracePass } from '../surface-highlights.js';
 import { mrt, output, pass, texture, uniform } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { TIERS, createPacer, isHandheld, pickTier, pinnedTier } from './light/tiers.js';
@@ -99,7 +100,7 @@ export function createPicture(renderer) {
   function use(next) {
     if (next === name) return;
     renew = 3;
-    name = next; tier = TIERS[name]; scale = tier.scale;
+    name = next; tier = TIERS[name]; scale = tier.scale; tracePass.value = tier.detail;
     drop();
     renderer.applyPixelRatio(pixelRatioOf(tier));
   }
