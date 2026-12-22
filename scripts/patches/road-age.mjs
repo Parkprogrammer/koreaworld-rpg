@@ -6,6 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// uTrace is only set while the desktop High, Ultra and Cinematic lighting pass draws the street, so phones and Low
+// skip every extra read. Adding ?roadage=0 to the address leaves the map out on any device.
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
 
 const helpers = `/* road age */
@@ -120,7 +122,7 @@ export function install(road) {
   float kind=floor(trH(floor(vR01W.xz/430.)+vec2(6.,2.))*2.999);
   vec2 slab=paving(vec2(cw,cl),kind,footprint);
   float block=slab.x*(1.-.46*slab.y);
-  if(uRoadAge>.5){
+  if(uRoadAge*uTrace>.5){
     vec2 at=vec2(cl,cw),ax2=uvDx.yx*.2,ay2=uvDy.yx*.2;
     vec3 dirt=surfaceRead(tRoadAge,at/7.3,ax2/7.3,ay2/7.3).rgb-.502;
     block*=1.+.62*dirt.r+.34*dirt.b;
@@ -136,7 +138,7 @@ export function install(road) {
   c = once(c, '  if(cw<.92+ax){', '  walkHeight=-.11*slab.y;\n  if(cw<.92+ax){');
   // Kerb stones: street dirt climbs from the gutter, joints hold it, every metre is its own cut of granite.
   c = once(c, 'vec3 kerb=vec3(.41,.405,.38)*speck*(1.-.43*cut+.1*rim);', `vec3 kerb=vec3(.41,.405,.38)*speck*(1.-.6*cut+.1*rim);
-    float soil=uRoadAge>.5?surfaceRead(tRoadAge,vec2(cl,cw)/3.7,uvDx.yx/18.5,uvDy.yx/18.5).b-.502:0.;
+    float soil=uRoadAge*uTrace>.5?surfaceRead(tRoadAge,vec2(cl,cw)/3.7,uvDx.yx/18.5,uvDy.yx/18.5).b-.502:0.;
     kerb*=(.80+.24*trH(vec2(mod(floor(cl),512.),9.)))*clamp(1.+1.1*soil,.55,1.15)*(1.-.28*(1.-S(.0,.09,cw)));`);
   c = once(c, '(.91+.20*rib)*(1.-.29*cut);', '(.91+.20*rib)*(1.-.42*cut)*(.76+.28*trH(vec2(mod(floor(cl/.3),512.),4.)))*clamp(1.+1.2*soil,.5,1.12);');
   // Derivatives are taken before any branch.
@@ -144,7 +146,7 @@ export function install(road) {
   // Carriageway.
   c = once(c, 'col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85)*(1.-stWear);', `
 RoadAge age=RoadAge(1.,0.,0.,0.,0.);
-if(uRoadAge>.5){
+if(uRoadAge*uTrace>.5){
     float jl=(laneF-floor(laneF+.5))*lw;
   age=roadAge(vec2(ac,al),uvDx,uvDy,-hw+.6,hw-.6,jl,floor(laneF+.5),1.-isExp);
   // Oil drips between the wheels, tyres scrub the stone pale either side.
@@ -155,7 +157,7 @@ if(uRoadAge>.5){
 }
 col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85*(1.-.45*age.fresh))*(1.-stWear);`);
   c = once(c, 'pAlpha=.90+.10*S(.25,.72,grit);', `pAlpha=.90+.10*S(.25,.72,grit);
-if(uRoadAge>.5){
+if(uRoadAge*uTrace>.5){
   // Every dash has its own age. Paint goes first where tyres cross it and where the road was dug up.
   float own=trH(vec2(mod(floor(al/8.),512.),floor(laneF+.5)+40.));
   pAlpha*=1.-clamp(.06-1.1*stGrain+.24*own+.62*S(.05,.5,age.loss)*(.4+own)+.35*age.crack,0.,.8);
@@ -163,7 +165,7 @@ if(uRoadAge>.5){
 }`);
   // Crossings and stop lines.
   c = once(c, 'diffuseColor.rgb=vec3(.67,.66,.62)*wr;rdRough=.77+.05*(1.-wr);', `diffuseColor.rgb=vec3(.67,.66,.62)*wr;rdRough=.77+.05*(1.-wr);
-if(uRoadAge>.5){
+if(uRoadAge*uTrace>.5){
   float tread=1.-S(.05,.52,abs(abs(fract(ac/3.2)-.5)*3.2-.75));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(vec2(ac,al)/5.1,uvDx/5.1,uvDy/5.1,.07+.2*tread-1.1*stGrain));
 }
@@ -171,13 +173,13 @@ if(uRoadAge>.5){
   // Stop lines, arrows and hatching laid as separate shapes.
   c = once(c, ':vColor.rgb;\nrdRough=.74;\n}\nelse if(abs(rdDet-8.)', `:vColor.rgb;
 rdRough=.74;
-if(uRoadAge>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(stPos/5.12,stDx/5.12,stDy/5.12,.10-1.1*stGrain));
+if(uRoadAge*uTrace>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(stPos/5.12,stDx/5.12,stDy/5.12,.10-1.1*stGrain));
 }
 else if(abs(rdDet-8.)`);
   // Bus lanes: the red coat goes where the wheels run.
-  c = once(c, 'inBus*.44*busF);', 'inBus*.44*busF*(1.-clamp(.36*wt+.5*S(.05,.5,age.loss),0.,.55)*uRoadAge)*(1.-age.fresh));');
+  c = once(c, 'inBus*.44*busF);', 'inBus*.44*busF*(1.-clamp(.36*wt+.5*S(.05,.5,age.loss),0.,.55)*step(.5,uRoadAge*uTrace))*(1.-age.fresh));');
   // Alleys and paths.
-  c = once(c, 'diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);rdRough=.88', `if(uRoadAge>.5&&rdDet>=-.005){
+  c = once(c, 'diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);rdRough=.88', `if(uRoadAge*uTrace>.5&&rdDet>=-.005){
   vec2 rp=vRdUv*5.;
   RoadAge age=roadAge(rp,uvDx,uvDy,-1.7,1.7,rp.x,3.,step(rdDet,.005));
   diffuseColor.rgb*=age.tone;

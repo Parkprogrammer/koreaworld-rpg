@@ -10,7 +10,8 @@ assert.deepEqual(install(structuredClone(shader.road)), shader.road, 'run node s
 const part = Object.fromEntries(shader.road);
 for (const name of ['roadAge', 'paving', 'paintLoss']) assert.ok(part.color_fragment.includes(name + '('), name + ' is used');
 // The map can be missing after a failed download, so reads outside the helpers wait for uRoadAge.
-assert.match(part.color_fragment, /if\(uRoadAge>\.5\)\{[^}]*jl=/);
+assert.match(part.color_fragment, /if\(uRoadAge\*uTrace>\.5\)\{[^}]*jl=/);
+assert.ok(!/uRoadAge(?!\*uTrace)/.test(part.color_fragment), 'phones and Low, where uTrace is 0, skip all of it');
 
 const { data, info } = await sharp(readFileSync(new URL('../public/textures/road_age.webp', import.meta.url))).raw().toBuffer({ resolveWithObject: true });
 const n = info.width, at = (x, y, c) => data[(y * n + x) * 3 + c];
