@@ -11,6 +11,7 @@ globalThis.document = {
 };
 const { createFleetManager, setFleetSpecs, loadFleetPack } = await import('../src/fleet/index.js');
 const { lightLevel } = await import('../public/app-ext/fleet-light.js');
+const { findWheels } = await import('../public/app-ext/fleet-wheels.js');
 setFleetSpecs(JSON.parse(read('data/world-static.json')).fleetSpecs);
 await loadFleetPack('models/fleet-pack.fmb');
 
@@ -25,6 +26,14 @@ const step = () => fleet.update(1 / 30, new Set(), new T.Vector3()), view = d =>
 const settle = () => new Promise(r => setTimeout(r, 30));
 const tris = root => { let n = 0; root.traverseVisible(o => { if (o.isMesh) n += (o.geometry.index?.count ?? 0) / 3; }); return n; };
 const body = () => fleet.root.getObjectByName('body').geometry;
+const rolling = id => findWheels(fleet.model(id)).wheels[0].r;
+// 보이는 형상에서 바퀴 꼭짓점 하나가 원래 자리에서 돈 각
+const shownSpin = f => {
+  const found = findWheels(f.model(f.currentId)), w = found.wheels.find(q => q.z < 0), a = found.mesh.geometry.attributes.position, b = body().attributes.position;
+  let i = w.i / 3; while (Math.hypot(a.getY(i) - w.r, a.getZ(i) - w.z) < w.r * .5) i++;
+  const t = Math.atan2(a.getY(i) - w.r, a.getZ(i) - w.z) - Math.atan2(b.getY(i) - w.r, b.getZ(i) - w.z);
+  return Math.atan2(Math.sin(t), Math.cos(t));
+};
 const LARGE = /^(truck_1t|shuttle|firetruck)$/, files = fs.readdirSync(new URL('models/fleet-light', dir)).map(f => f.slice(0, -4));
 let light = 0;
 for (const id of fleet.order) {
@@ -49,14 +58,19 @@ for (const id of fleet.order) {
   const p = body().attributes.position.array; let moved = 0;
   for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - still[i], p[i + 1] - still[i + 1], p[i + 2] - still[i + 2]) > 1e-5) moved++;
   assert.ok(moved > 100 && moved < p.length / 3 * .7, `${id} standard wheels move ${moved}`);
+  // 바퀴 각도는 형상이 바뀌어도 이어지고, 보이는 바퀴와 맞는다
+  const turned = Math.atan2(Math.sin(8 / 30 / rolling(id)), Math.cos(8 / 30 / rolling(id)));
+  assert.ok(Math.abs(fleet.wheelSpin - turned) < .02 && fleet.wheelSpin > .1, `${id} spin ${fleet.wheelSpin} ${turned}`);
   // 멀리: 한 덩어리, 크기는 같다
   view(200); step();
+  car.speed = 8; step(); assert.ok(fleet.wheelSpin - turned > .1, id + ' keeps turning when far');
   const far = tris(fleet.root), size2 = new T.Box3().setFromObject(fleet.root).getSize(new T.Vector3());
   assert.ok(far <= most * .3 * 1.08, `${id} far ${far}`); // 픽업은 1,596개
   assert.ok(size.distanceTo(size2) < .2, `${id} keeps its size`);
   // 다시 중화질에서 가까이: 디테일
   sun.castShadow = true; view(6); step();
   assert.equal(tris(fleet.root), near, id + ' returns to the detailed model');
+  assert.ok(Math.abs(shownSpin(fleet) - Math.atan2(Math.sin(fleet.wheelSpin), Math.cos(fleet.wheelSpin))) < .01, `${id} detailed wheels catch up`);
 }
 assert.ok(light >= 14);
 // 파일을 받지 못하면 디테일 형상을 계속 쓴다
