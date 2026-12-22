@@ -249,8 +249,21 @@ function panelFinish(shader) {
       float grain=sin(wall.x*3.1+4.*lot)*sin(wall.y*4.7+6.*batch);
       float drift=sin(wall.x*17.+.47*sin(wall.x*10.+wall.y*.68));
       float stain=smoothstep(.41,1.,drift)*pow(fract(sheet.y),3.);
-      diffuseColor.rgb*=1.+resolve*(.24*(lot-.5)+.05*grain-.5*max(gap.x,gap.y)-.14*stain
+      // Dark and coloured cladding shows its batches more than pale stone.
+      float deep=1.-smoothstep(.05,.42,dot(diffuseColor.rgb,vec3(.3,.59,.11)));
+      diffuseColor.rgb*=1.+resolve*((.24+.3*deep)*(lot-.5)+.05*grain-.5*max(gap.x,gap.y)-.14*stain
         +.22*ease.y*sign(-place.y)*(1.-gap.y)+.09*ease.x*(1.-gap.x));
+      // Rain runs start under a joint and thin out over two or three panels.
+      // One 19 cm strip in six carries one (estimate). Dust leaves a pale rim
+      // on dark cladding and a grey line on stone.
+      float strip=wall.x/.19+.1*sin(wall.y*1.7), lane=mod(floor(strip),512.);
+      float course=(sheet.y+floor(3.*fract(lane*.618)))/3., drop=fract(course);
+      float pick=fract(sin(lane*12.9+floor(course)*78.2)*437.58);
+      float run=step(.84,pick)*(1.-smoothstep(.08,.46,abs(fract(strip)-.5)))*smoothstep(.0,.75,drop)*(1.-smoothstep(.97,1.,drop));
+      diffuseColor.rgb*=1.-resolve*run*mix(vec3(.2,.21,.23),vec3(-.16,-.2,-.24),deep);
+      // Uneven weathering, metres wide.
+      float cloudy=sin(wall.x*.61+1.7*sin(wall.y*.37))*sin(wall.y*.53+1.3*sin(wall.x*.29));
+      diffuseColor.rgb*=1.+resolve*.09*cloudy;
       diffuseColor.rgb*=1.+resolve*(batch-.5)*vec3(.07,.0,-.07);
     }
   }`);
