@@ -156,7 +156,7 @@ class Library:
         i4, w4 = F.rig.top4(W); ti, tw = tie(q.get('near', q['v']), F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
         sat, seen = {}, {}
         short = bool(next(iter((g.get('sew') or {'': {}}).values()), {}).get('crop')) and g.get('kind') == 'trousers'
-        if short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in wear.ROUND; sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, .006 if skirt_ or short else .013, None if skirt_ or short else .22)
+        if short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in wear.ROUND; sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, g.get('room', .006 if skirt_ or short else .013), None if skirt_ or short else .22)
         hide, out = garment.covered(F.bv, F.bn, [one], edge=.04); names, P = F.rig.names, F.rig.P
         if q.get('hide') is not None: hide, out = q['hide'].copy(), out & False                               # a shoe knows what is inside it
         else: hide |= garment.dressed(F.bv, F.bw, names, P, [] if trousers else [one], [one] if trousers else [])
