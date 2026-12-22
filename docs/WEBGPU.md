@@ -43,6 +43,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 
 - Shadows are drawn before the world. A patch that moves its points itself is only known after it has been read, so `renderer.js` reads it when the shadow pass meets the material first. Without that, people cast no shadow.
 - The realistic people change single layers of picture stacks. `renderer.writeLayer` does it on both backends (`people/pictures.js`), and `renderer.packing` names the packed formats of the device. `node tests/webgpu-people.mjs` draws them from their real files.
+- Their points live on the graphics chip alone. `renderer.ownBuffer(attribute)` makes the buffer before Three would (`people/buffers.js`). The array of such an attribute is empty and only tells the kind of number, so code that reads points from it finds nothing. Small whole numbers keep their size there, where Three widens them to 32 bits.
 
 ### Porting traps
 

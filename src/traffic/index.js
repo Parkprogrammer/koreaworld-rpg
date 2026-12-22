@@ -536,7 +536,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         const R = ab ? parseRoadNames(ab) : null;
         if (!R) return;
         rnTiles.set(k, R);
-        if (rnTiles.size > 12) for (const key of rnTiles.keys()) { if (rnTiles.size <= 12) break; if (key !== k) rnTiles.delete(key); }
+        if (rnTiles.size > 6) for (const key of rnTiles.keys()) { if (rnTiles.size <= 6) break; /* 650 m touch at most four 2 km tiles */ if (key !== k) rnTiles.delete(key); }
         if (Number.isFinite(lastLightPx)) { lastLightCommit = -2; refreshNearbyLights(lastLightPx, lastLightPz); updateLightColors(); }
       }).catch(() => rnTiles.delete(k));
     });
