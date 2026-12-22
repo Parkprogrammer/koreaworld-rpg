@@ -17,7 +17,7 @@ const pick = (r, list) => { let q = r() * list.reduce((a, x) => a + x[1], 0); fo
 export const TOPS = {
   'm-casualhoodie': { wear: ['hoodie *'], own: '#47375b' },
   'm-casual2': { wear: ['tee *'], long: ['sweater *'], own: '#969083' },
-  'm-suit': { wear: ['shirt #f1f0ec', 'blazer *'], props: ['tie #2b3346'], own: '#21282e' },
+  'm-suit': { wear: ['shirt-tie #f1f0ec', 'blazer *'], own: '#21282e' },
   'm-worker': { wear: ['tee *', 'work-vest-orange'], long: ['shirt *', 'work-vest-orange'], own: '#969083' },
   'm-beach': { wear: ['tank *'], long: ['sweater *'], own: '#969083' },
   'm-punk': { wear: ['tee #b9b9b6', 'vest *'], long: ['sweater #b9b9b6', 'vest *'], own: '#242424' },
@@ -253,11 +253,11 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
     const w = streetWear({ sex, age: years, season, temp, wet, job, colours: { ...colours, shoes: p.colors.shoes }, trim: p.trim, outer: p.outer || (p.trim === 'puffer' ? 'puffer' : season === 'w' ? 'coat' : null), chance: random(hash('cloth:' + id))() }, r); look.wear = w.wear; look.shoes = w.shoes; for (const x of w.props) props.set(x.name, x);
   } else {
     const long = gear?.sleeve || p.sleeve, chosen = dye?.top || p.colors.top, list = (long && T.long || T.wear).map(named), main = list.findIndex(x => x.colour === '*');
-    if (gear?.chest?.some(x => x === 'police' || x[0] === 'police') && list[main]?.name === 'shirt') list[main].name = season === 's' ? 'police-shirt-short' : 'police-shirt';
+    const police = !!gear?.chest?.some(x => x === 'police' || x[0] === 'police'); if (police && list[main]?.name === 'shirt') list[main].name = season === 's' ? 'police-shirt-short' : 'police-shirt';
     const top = list.map(x => (!x.colour || x.colour === '*own' ? painted(x.name, x.name === 'work-vest-orange' ? dye?.vest : x.colour && chosen, x.name === 'work-vest-orange' ? '#d07025' : T.own) : piece(x.name, x.colour === '*' ? (gear?.sleeve && isHex(gear.sleeve) ? gear.sleeve : colours.top) : x.colour)));
     if (p.trim === 'puffer') { if (list.length === 1) { top[0] = piece(/shirt|blouse/.test(list[0].name) ? list[0].name : 'sweater', '#cfcac0'); top.push(piece('puffer', colours.top)); } } else if (p.trim && main >= 0) top[main].pattern = p.trim;
     const low = dye?.legs || p.colors.bottom; look.wear = [PAINTED[legs] ? painted(legs, low) : piece(trousers(legs, colours.bottom), colours.bottom), ...top];
-    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(feet, colours.shoes);
+    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(police ? 'ankle-boots' : feet, colours.shoes); // boots one can run in
     for (const x of [...(T.props || []), ...(legsProp ? [legsProp] : [])].map(named)) if (!props.has(x.name)) props.set(x.name, { name: x.name, colour: x.colour === '*' ? colours.top : x.colour }); if (!props.get('bib')) props.delete('bib');
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
   }
