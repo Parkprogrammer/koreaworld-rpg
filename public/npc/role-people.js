@@ -2,9 +2,10 @@
 // 멀리서는 부르는 쪽의 단순한 모양을 두고, IN m 안에 들어오면 거리 시민과 같은 아바타(npc/citizen-double.js)로 바꾼다.
 //   얼굴, 눈, 머리, 안경, 체형은 시민과 같은 규칙으로 자리마다 고르고 옷과 도구만 맡은 일에 맞춘다. 옷차림은 추정.
 // 두 팔은 매 걸음 손목 목표로 다시 푼다(기타, 신호봉, 빗자루). 가까운 사람만 매 화면 움직이고, 먼 사람은 세 화면에 한 번 움직인다.
+import { plainView } from '../lib/plain-view.js';
 import { loadPerson, releaseCitizen, policeWear } from './citizen-double.js';
 
-export const IN = 110, IN_LOW = 45, HOLD = 15, CLOSE = 45, WAVE_R = 9;
+export const IN = 110, IN_LOW = 45, HOLD = 15, CLOSE = 45, DETAIL = 8, WAVE_R = 9;
 const { sin, cos, hypot, min, max, sqrt, atan2, PI } = Math;
 const G = () => globalThis.__game || {};
 const lib = () => globalThis.__koopLib.THREE;
@@ -195,10 +196,21 @@ function leave(s) {
   releaseCitizen(n);
   if (s.shown) { s.shown = false; s.onShow?.(false); }
 }
+const worn = (s, lite) => look => { const w = WEAR[s.role](look, s.key, s.color); return { ...w, opts: { ...w.opts, lite } }; };
+function refine(s) {
+  const n = s.n, m = { o: new (lib().Group)() }; n.lite = false;
+  loadPerson(m, worn(s, false)).then(() => {
+    if (!m.d || n.closed) return releaseCitizen(m); // 못 받으면 일반 버전을 계속 쓴다
+    n.d.obj.removeFromParent(); n.d.dispose();
+    Object.assign(n, { d: m.d, foot: m.foot, height: m.height, head: m.head, bones: null });
+    n.o.add(m.d.obj); move(s, 1 / 60, Infinity);
+  });
+}
 function enter(s) {
   const T = lib(), n = s.n = { o: new T.Group(), role: s.role, t: s.key.length };
   n.o.name = 'role-person'; n.o.position.set(s.x, s.y, s.z); n.o.rotation.y = s.yaw;
-  loadPerson(n, look => WEAR[s.role](look, s.key, s.color)).then(() => {
+  n.lite = true; // 다가올 때는 일반 버전, 8 m 안쪽에서 디테일 버전으로 바꾼다
+  loadPerson(n, worn(s, true)).then(() => {
     if (n.closed) return;
     if (!n.d) { s.failed = true; s.n = null; return; } // 못 받으면 단순한 모양을 그대로 둔다
     const add = o => { (n.props ||= []).push(o); n.o.add(o); return o; };
@@ -226,12 +238,13 @@ function move(s, dt, d) {
 export function tick(dt) {
   const p = G().st?.pos; if (!p) return;
   if (!globalThis.__koopLib) { G().ensureAvatar?.(); return; } // 번들 함수 묶음은 첫 게으른 모듈과 함께 온다
-  const R = G().isLow?.() ? IN_LOW : IN; frame++;
+  const R = G().mobile?.lowSpecActive ? IN_LOW : IN; frame++;
   for (const s of spots.values()) {
     const d = hypot(s.x - p.x, s.z - p.z);
     if (!s.n) { if (d < R && !s.failed) enter(s); continue; }
     if (d > R + HOLD) { leave(s); continue; }
     if (!s.n.d) continue;
+    if (s.n.lite && s.shown && d < DETAIL && !plainView()) refine(s);
     s.wait = (s.wait || 0) + dt;
     if (d < CLOSE || frame % 3 === 0) { move(s, min(.1, s.wait), d); s.wait = 0; }
   }
