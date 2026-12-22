@@ -28,7 +28,7 @@ function tidy(p) {
 
 // ---- cloth further away: the pack's own coarsest step (a tenth of the triangles) with only the points it uses
 function smallPiece(p) {
-  const lod = get(p, process.env.LOD || 'lod2'), n = get(p, 'position').shape[0], map = new Int32Array(n).fill(-1), pick = []; for (const i of lod.v) if (map[i] < 0) { map[i] = pick.length; pick.push(i); }
+  const lod = get(p, 'lod2'), n = get(p, 'position').shape[0], map = new Int32Array(n).fill(-1), pick = []; for (const i of lod.v) if (map[i] < 0) { map[i] = pick.length; pick.push(i); }
   const weld = get(p, 'weld').v, first = new Map(); pick.forEach((i, k) => { if (!first.has(weld[i])) first.set(weld[i], k); });
   // folds: a point left over speaks for all the points around it
   const P = get(p, 'position').v, xyz = new Int16Array(P.buffer), fold = { ...get(p, 'fold') }, sum = new Float64Array(pick.length * 4), cloth = i => [xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]], kept = pick.map(cloth);
@@ -78,5 +78,6 @@ await Promise.all(names.filter(f => f.endsWith('.webp')).map(async f => {
   note(`small/${f}`, await sharp(src).resize(size, null, { kernel: 'mitchell' }).webp({ quality: /-n$/.test(name) ? 90 : 84, alphaQuality: 90, smartSubsample: true, effort: 6 }).toBuffer()); small.webp.push(name);
 }));
 const v = createHash('sha256').update(Object.keys(files).sort().map(k => k + files[k][1]).join('\n')).digest('hex').slice(0, 10), sum = t => Object.entries(files).filter(([k]) => t(k)).reduce((a, [, x]) => a + x[0], 0) / 1048576;
+for (const f of [...fs.readdirSync(to), ...fs.readdirSync(path.join(to, 'small')).map(f => `small/${f}`)]) if (/\.(kpl|webp)$/.test(f) && !files[f]) fs.rmSync(path.join(to, f)); // left over from an earlier set
 fs.writeFileSync(path.join(to, 'list.json'), JSON.stringify({ v, small: { kpl: small.kpl.sort(), webp: small.webp.sort() } }));
 console.log(`people packs ${v}: ${Object.keys(files).length} files, full ${sum(k => !k.startsWith('small/')).toFixed(1)} MB, small ${sum(k => k.startsWith('small/')).toFixed(1)} MB`);

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { Store, createBatches, layoutOf } from '../public/people/batch.js';
 import { SHARE } from '../public/people/parts.js';
+import { QUALITY } from '../public/people/levels.js';
 import { SLOTS } from '../public/people/parts-layout.js';
 
 // Store: random comings and goings never overlap, and everything given back joins up again
@@ -36,10 +37,11 @@ for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0
 
 const packs = process.env.PEOPLE_PACKS;
 if (packs) {
-  const [{ createParts }, { openPack }, { openMotion }, { MeshoptSimplifier }, { faceFor }] = await Promise.all([import('../public/people/parts.js'), import('../public/people/pack.js'), import('../public/avatar/motion-clips.js'), import('../public/lib/meshopt_simplifier.js'), import('../public/people/faces.js')]);
-  await MeshoptSimplifier.ready; const kept = new Map(), read = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-  const pack = n => { if (!kept.has(n)) kept.set(n, openPack(read(`${packs}/${n}.kpl`))); return kept.get(n); }, flat = { data: new Uint8ClampedArray(4).fill(200), width: 1, height: 1 };
-  const P = createParts({ base: packs + '/', pack: async n => pack(n), simplifier: MeshoptSimplifier, pixels: async () => flat, bank: openMotion(read('public/avatar-assets/motion.bin')) }); await P.start();
+  const [{ createParts }, { createStore, createShelf }, { openMotion }, { MeshoptSimplifier }, { faceFor }] = await Promise.all([import('../public/people/parts.js'), import('../public/people/pack.js'), import('../public/avatar/motion-clips.js'), import('../public/lib/meshopt_simplifier.js'), import('../public/people/faces.js')]);
+  await MeshoptSimplifier.ready; const read = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  const shelf = await createShelf(packs + '/', async f => JSON.parse(fs.readFileSync(f))).ready;
+  const pack = createStore(packs + '/', async f => read(f.replace(/\?.*/, '')), { shelf }), flat = { data: new Uint8ClampedArray(4).fill(200), width: 1, height: 1 };
+  const P = createParts({ base: packs + '/', pack, simplifier: MeshoptSimplifier, pixels: async () => flat, bank: openMotion(read('public/avatar-assets/motion.bin')) }); await P.start();
   const look = { sex: 'f', ...faceFor(3, { sex: 'f', age: 30 }), hair: { style: 'long', colour: 0x120d0b }, wear: [{ name: 'jeans', tint: 0x445566 }, { name: 'hoodie', tint: 0x998877 }], shoes: { name: 'sneakers', tint: 0xeeeeee } };
   const total = o => Object.values(o.kinds).reduce((a, k) => a + k.index.length / 3, 0), most = [130e3, 26e3, 6500]; let last = Infinity;
   for (const l of [0, 1, 2]) { const o = await P.build(look, l), n = total(o); assert(n <= most[l] && n < last, `level ${l}: ${n}`); last = n; assert.equal(!!o.kinds.teeth, l < 2, 'teeth for the two closest levels'); for (const k of Object.values(o.kinds)) { const c = k.position.length / 3; assert(k.index.every(i => i < c)); assert(k.position.every(Number.isFinite)); } }
@@ -47,6 +49,9 @@ if (packs) {
   { const dressed = { ...look, sex: 'm', props: [{ name: 'cap', colour: '#224466' }, { name: 'sunglasses' }, { name: 'backpack', colour: '#553322' }, { name: 'beard-full' }], hair: { style: 'crop', colour: 0x120d0b }, wear: [{ name: 'jeans' }, { name: 'hoodie' }] }, bare = { ...dressed, props: [] };
     for (const l of [0, 1, 2]) { const o = await P.build(dressed, l), n = total(o), k = o.kinds.prop; assert(n <= most[l] + [32e3, 7e3, 1500][l], `level ${l} with props: ${n}`); assert(k.index.length / 3 <= [1e4, 5e3, 900][l] && k.index.length && k.finish.length === k.position.length / 3 * 4, `props at level ${l}: ${k.index.length / 3}`); assert(k.index.every(i => i < k.position.length / 3) && k.position.every(Number.isFinite)); const lash = total({ kinds: { l: o.kinds.lash } }) - total({ kinds: { l: (await P.build(bare, l)).kinds.lash } }); assert(lash > 20 && lash < [24e3, 5200, 1500][l], `beard at level ${l}: ${lash}`); }
     const f = (await P.build(dressed, 3)).mesh, g = (await P.build(bare, 3)).mesh, reach = m => { let z = 0; for (let i = 2; i < m.position.length; i += 3) z = Math.min(z, m.position[i]); return z; }; assert(f.index.length / 3 <= 2100); assert(reach(f) < reach(g) - .05, 'a backpack is seen from afar'); }
+  // the stores hold everybody who may be close at once, dressed for winter with everything on
+  { const heavy = Math.max, sizes = [0, 1, 2].map(() => ({})); for (const [i, sex] of ['f', 'm'].entries()) { const q = { ...look, sex, ...faceFor(5 + i, { sex, age: 40 }), wear: [{ name: 'slacks-wide' }, { name: 'sweater' }, { name: 'puffer-long' }] }; for (const l of [0, 1, 2]) for (const [k, a] of Object.entries((await P.build(q, l)).kinds)) { const z = sizes[l][k] ||= [0, 0]; z[0] = heavy(z[0], a.position.length / 3); z[1] = heavy(z[1], a.index.length); } }
+    for (const [name, q] of Object.entries(QUALITY)) for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair']) for (const v of [0, 1]) { const need = q.near.reduce((s, n, l) => s + n * (sizes[l][k]?.[v] || 0), 0); assert(need <= q.stores[k][v], `${name}: ${k} needs ${need} ${v ? 'indices' : 'points'}, the store has ${q.stores[k][v]}`); } }
   // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);

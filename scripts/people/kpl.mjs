@@ -18,9 +18,9 @@ export function readPack(b) {
 
 // Tries a few ways to foretell each column (nothing, the row before, the row of the strand's same side) and keeps the smallest.
 export function writePack({ head, arrays }) {
-  const parts = [], items = arrays.map(({ name, type, shape, step, v }) => {
-    const size = +type[1], rows = shape[0], cols = shape.slice(1).reduce((a, x) => a * x, 1), len = rows * cols; let best = null;
-    for (const delta of [0, 1, 2]) for (const fold of [0, 1]) {
+  const parts = [], items = arrays.map(({ name, type, shape, step, v: given }) => {
+    const size = +type[1], v = new U[size](given.buffer, given.byteOffset, given.length), rows = shape[0], cols = shape.slice(1).reduce((a, x) => a * x, 1), len = rows * cols; let best = null;
+    for (const delta of type[0] === 'f' ? [0] : [0, 1, 2]) for (const fold of type[0] === 'f' ? [0] : [0, 1]) {
       const q = v.slice(), top = 2 ** (size * 8 - 1); if (delta) for (let i = len - 1; i >= cols * delta; i--) q[i] -= v[i - cols * delta];
       if (fold) for (let i = 0; i < len; i++) q[i] = q[i] >= top ? 2 * (2 * top - q[i]) - 1 : 2 * q[i];
       const planes = Buffer.alloc(len * size); let o = 0; for (let k = 0; k < size; k++) for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) planes[o++] = q[r * cols + c] >>> (8 * k) & 255;
