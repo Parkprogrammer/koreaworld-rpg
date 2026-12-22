@@ -479,10 +479,12 @@ def tied(tie, tail, n=620, sides=False, wisps=16, strays=60, locks_=54, line=LIN
     face = lambda az, el, d: (abs(az) > 36) & (abs(az) < 58) & (el < np.interp(abs(az), *LINE_F) + 7)
     return dict(tight=True, layers=[
         dict(n=int(n * .42), off=.0035, w=.016, cols=(0, 3), depth=.8, **lay), dict(n=int(n * .58), off=.006, w=.0105, cols=(1, 5), **lay),
-        dict(n=170 if tie[1] > -.2 * abs(tie[2]) else 0, off=.0062, start=.5, w=.0115, cols=(0, 4), **{**lay, 'point': .007, 'shade': .05, 'close': .02, 'inset': -13, 'where': lambda az, el, d: (abs(az) > 63) & (abs(az) < 92) & (el > -9 + 9 * np.modf(abs(np.sin(d @ [269.5, 183.3, 97.1]) * 43758.5))[0]) & (el < 13)}),          # over the top of the ear, where a high tie would leave a gap
+        dict(n=420 if tie[1] > 0 else 0, off=.0056, start=.5, w=.0055, cols=(3, 7), **{**lay, 'point': .007, 'shade': .05, 'close': .02, 'inset': -13, 'where': lambda az, el, d: (abs(az) > 63) & (abs(az) < 101) & (el > -10 + 9 * np.modf(abs(np.sin(d @ [269.5, 183.3, 97.1]) * 43758.5))[0]) & (el < 13)}),          # over the top of the ear, where a high tie would leave a gap
         dict(n=int(n * .22), off=.0072, w=.006, cols=(5, 8), **{'noise': .25, 'soft': 0, **lay}), dict(n=150 if sides else 0, off=.005, w=.008, cols=(0, 5), **{**lay, 'where': lambda az, el, d: abs(d[:, 0]) < .06}),
         soft_line(LINE_F, back, 1300, .055, nape=False),
-        *([dict(n=230, off=.0066, w=.0085, cols=(0, 5), **{**lay, 'where': near_part(0, .016), 'point': .012, 'start': .3}), dict(n=120, off=.0070, w=.005, cols=(5, 8), **{**lay, 'where': near_part(0, .010), 'point': .012, 'start': .3})] if 'open' in lay else []), *tail,
+        *([dict(n=230, off=.0066, w=.0085, cols=(0, 5), **{**lay, 'where': near_part(0, .016), 'point': .012, 'start': .3}), dict(n=120, off=.0070, w=.005, cols=(5, 8), **{**lay, 'where': near_part(0, .010), 'point': .012, 'start': .3}),
+          dict(n=300, off=.0125, w=.0095, cols=(0, 5), **{**lay, 'open': 0, 'inset': 0, 'where': lambda az, el, d: (abs(d[:, 0]) < .62) & (d[:, 2] < .50) & (d[:, 2] > -.25) & (d[:, 1] > .5), 'point': .02, 'start': .12, 'body': lambda q: 1 - .55 * smooth(abs(q[:, 0]), .015, .068), 'ragged': 0})] if 'open' in lay else []),          # lifted at the crown, or the head looks flat from the front
+        *tail,
         dict(n=strays, len=.055, uneven=1, flow=back, off=.007, lift=.5, stray=.35, hug=.15, w=.003, cols=(7, 8), tip=.05, seg=6, taper=.6, gather=0, inset=2, late=.5, depth=1),
         dict(n=wisps, where=face, inset=-.5, len=.2, level=lambda az, el: -.045 + 0 * az, ragged=.03, flow=towards(0, -1, -.1), off=.005, lift=.3, w=.0035, cols=(7, 8), tip=.08, seg=10, calm=8, taper=.6, split=0),
         side_locks(locks_, locks_low)])
@@ -603,9 +605,9 @@ def styles():
         'layered-bangs': lent('elvs_katherine_hair', long_hair(shoulder, part=.0, n=1100, off=.013, frame=0, notch=.85, turn=.02, swell=.25, gather=.16, ragged=.010), more=[fringe(230, w=.0045, cols=(5, 8), low=.026)]),
         'pony': tied(high, tail(high, .30, up=(0, .5, 0))),
         'pony-bangs': tied(high, tail(high, .28, up=(0, .5, 0)) + [fringe(230, w=.0045, cols=(4, 8), back=62), fringe(90, w=.004, cols=(6, 8), off=.0085, back=62)], locks_=70),
-        'pony-low': tied(low, tail(low, .27, r=.026, up=(0, -.3, 0)), open=.55, wisps=10, locks_=46, body=puff(1.3, .5, -.2, 0, notch=1.0, flat=.5)),
-        'bun': tied(nape, bun(nape), open=.50, wisps=8, locks_=26, locks_low=-.11, body=puff(1.15, .4, -.2, 0, notch=1.0, flat=.55)),
-        'tied-soft': tied(low, tail(low, .20, r=.024, up=(0, -.3, 0)), open=.75, wisps=14, locks_=80, locks_low=-.120, body=puff(1.6, .9, -.1, 0, notch=1.0, flat=.45)),
+        'pony-low': tied(low, tail(low, .27, r=.026, up=(0, -.3, 0)), sag=-.10, open=.55, wisps=10, locks_=46, body=puff(1.3, .5, -.2, 0, notch=1.0, flat=.5)),
+        'bun': tied(nape, bun(nape), sag=-.08, open=.50, wisps=8, locks_=26, locks_low=-.11, body=puff(1.15, .4, -.2, 0, notch=1.0, flat=.55)),
+        'tied-soft': tied(low, tail(low, .20, r=.024, up=(0, -.3, 0)), sag=-.10, open=.75, wisps=14, locks_=80, locks_low=-.120, body=puff(1.6, .9, -.1, 0, notch=1.0, flat=.45)),
         'tied-loose': tied(mid, tail(mid, .26, r=.028, up=(0, -.1, 0), wave=(.006, .09, 1.)), open=.12, wisps=26, strays=170, locks_=90, locks_low=-.115, noise=.16, miss=.03, gather=.5, lock=12, seg=12, wave=(.0045, .060, .25), waveFrom=(.02, .07), body=puff(2.1, .9, -.1, 0, notch=1.2, flat=.5)),
         'bun-top': tied(top, bun(top, .037, 250), wisps=26, strays=90),
         'braid': tied(low, tail(low, .34, n=130, r=.025, plait=.115, seg=26, core=.55, tilt=.1, twist=.1, girth=[.7, 1, 1, .95, .8, .5], uneven=.06, up=(0, -.3, 0))),
