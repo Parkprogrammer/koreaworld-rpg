@@ -131,7 +131,7 @@ class Library:
             names[group] = list(items)
             for k, d in items.items():
                 for sign, one in (('+', d), ('-', {q: -x for q, x in d.items()})) if group == 'feature' else (('', d),):
-                    x = F.feature(one, group == 'expression'); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
+                    x = (self.figure('m') if k == 'fair-m' else F).feature(one, group == 'expression'); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
         self.save('faces', dict(kind='faces', **names), A)
 
     # ---- clothes

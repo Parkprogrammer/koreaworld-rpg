@@ -60,9 +60,12 @@ def blend(own, **features):
 
 # What every woman and every man of the game starts from. The reference faces above stay as they are, because hair, collars and
 # hats are fitted to them, so this step is added in the game like any other form (faces.js always asks for it).
-FORMS['fair-f'] = blend({'forehead/forehead-scale-vert|decr|incr': -.5, 'chin/chin-triangle': -.25, 'cheek/*cheek-bones|decr|incr': -.15, 'mouth/mouth-angles|down|up': .15, 'nose/nose-point|down|up': .15, 'eyes/*eye-height2|decr|incr': .05},
+# Size of the skull. Men: 16.1 cm wide and 19.2 long, mean of 289 Koreans of 18 to 35 (koreascience.or.kr CFKO200436036090484).
+# Heads of Koreans are .84 to .89 as wide as long (Size Korea). The women's width and length are estimated from that share.
+SKULL = {'f': dict(top=.107, wide=.152, back=.157), 'm': dict(top=.116, wide=.160, back=.168)}
+FORMS['fair-f'] = blend({'vault': SKULL['f'], 'forehead/forehead-scale-vert|decr|incr': -.5, 'chin/chin-triangle': -.25, 'cheek/*cheek-bones|decr|incr': -.15, 'mouth/mouth-angles|down|up': .15, 'nose/nose-point|down|up': .15, 'eyes/*eye-height2|decr|incr': .05},
                         eyeSize=1.0, eyeWide=.3, eyeHeight=-.3, noseLength=-.35, noseWidth=-.15, cheekFull=.5, chinHeight=-.6, lipUpper=.2, lipLower=.2, mouthWidth=-.15, headLength=-.25)
-FORMS['fair-m'] = blend({'eyebrows/eyebrows-trans|backward|forward': -.7, 'eyebrows/eyebrows-trans|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-horiz|decr|incr': -.15},
+FORMS['fair-m'] = blend({'vault': SKULL['m'], 'eyebrows/eyebrows-trans|backward|forward': -.7, 'eyebrows/eyebrows-trans|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-horiz|decr|incr': -.15},
                         eyeSize=.65, eyeWide=.3, noseLength=-.15, noseWidth=.1, noseBridge=.15, headWidth=-.25, chinHeight=-.15, jawWidth=-.1, cheekFull=.2, lipUpper=-.15)
 
 
