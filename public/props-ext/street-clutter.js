@@ -14,6 +14,7 @@
 //   1024 x 1024 board atlas.
 //   Delivery motorbikes are the parked scooter model the shop fronts and riders use, in one more mesh with its three levels of detail.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
+import { restCanvas } from '../lib/canvas-rest.js';
 import { dressScooter, scooterPaint, scooterStub } from '../props/parked-scooter.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
@@ -366,7 +367,7 @@ export function createStreetClutter({ THREE }, scene) {
   const ensure = () => {
     if (page) return;
     const cv = document.createElement('canvas');
-    if (drawBoardAtlas(cv)) { atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
+    if (drawBoardAtlas(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
     material = clutterMaterial(THREE, atlas);
     // One source per part. They only hold the matrices and colours of their part for the page and are never drawn.
     const holder = new THREE.Group();

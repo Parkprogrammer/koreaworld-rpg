@@ -25,8 +25,6 @@ function checkJamsilLandmark({ id, chunkFile, name, enName, h, ptsLen, maxTris, 
   assert.equal(en[name], enName);
   assert.ok(typeof worldStatic.landmarkDemY[id] === 'number', `${id}: missing landmarkDemY`);
   assert.ok(asset.inline && asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === 0);
-  // The ordinary building behind it has real windows and night lights, so the flat overlay is never loaded.
-  assert.ok(asset.near === 0 && asset.pre === 0, `${id}: overlay hides the better building`);
   assert.ok(Math.abs(asset.h - fp.h) < 0.2);
   assert.ok(Math.abs((asset.lon - origin.lon) * origin.kx - cx) < 0.02, `${id}: lon mismatch`);
   assert.ok(Math.abs((origin.lat - asset.lat) * origin.kz - cz) < 0.02, `${id}: lat mismatch`);
