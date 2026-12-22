@@ -7,7 +7,7 @@ import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
 import { createGround } from './ground.js';
-import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ } from './shape.js';
+import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
 
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
@@ -76,6 +76,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
         const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr((p.a[k + '.n'] ? unpack(p.a[k + '.n']) : normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld)).map((x, j) => x - n0[j]), 3)); }
         g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3)); g.morphAttributes.normal = turned;
       }
+      if (wear[i].pattern) g.panels = p.panels ||= panelsOf(p.a.uv.length / 2, p.a.lod0, p.a.lod1, p.a.lod2); // the pieces of cloth it was cut in
       const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) { g.poses = poses; seats.push({ mesh: m, at: Object.values(p.poses) }); }
     }
     await rest();
