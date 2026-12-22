@@ -114,7 +114,7 @@ export function overlap(ours, theirs) {
   if (ours.checks.docsOnly || theirs.checks.docsOnly) return { rerun, tests: [], build: false };
   const other = new Set(theirs.files);
   const touches = pattern => [ours, theirs].map(x => x.files.some(f => pattern.test(f)));
-  const same = ours.files.filter(f => other.has(f) && /^(?:src|public)\/|^index\.html$/.test(f) && !additive.has(f));
+  const same = ours.files.filter(f => other.has(f) && /^(?:src|public|data\/shaders)\/|^index\.html$/.test(f) && !additive.has(f));
   if (same.length) rerun.push('same game files: ' + same.slice(0, 5).join(', '));
   if (touches(toolchain).some(Boolean)) rerun.push('build tools or dependencies');
   if (ours.checks.render && theirs.checks.render) rerun.push('rendering budget');
@@ -243,6 +243,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
   [/^public\/airports\//, ['domestic-airports', 'aircraft-models', 'search']],
   [/^public\/props-ext\/station-halls\.(?:js|json)$/, ['station-hall-recovery', 'regional-station-halls-ground', 'regional-station-halls']],
   [/^public\/props\/(?:block-yards|hanok-lanes|ktx-forecourts|open-lamps|sea-walls|shop-fronts|station-plazas|station-skins|town-fronts)\.js$/, ['street-prop-stream']],
@@ -393,7 +394,9 @@ function helperTests(before, after, available) {
 }
 
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
-  const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f)));
+  // A shader source stands for the JSON file built from it (scripts/shaders.mjs).
+  const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f))
+    .map(f => f.replace(/^data\/shaders\/([\w-]+)\/.*/, 'public/data/$1.json')));
   const available = new Set(tests);
   const selected = new Map();
   const add = (name, reason) => {
@@ -585,6 +588,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const [mode, base = 'origin/main', phase] = process.argv.slice(2);
   // Child simulations inherit the scope. Direct file runs remain exhaustive.
   const nightly = mode === 'nightly' || (mode === 'terrain' && base === 'nightly');
+  // Tests read the built shader tables. The plan job checks out neither.
+  if (mode !== 'plan') (await import('./shaders.mjs')).sync({ log: console.log });
   process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : nightly ? 'nightly' : 'full';
   if (mode === 'full' || mode === 'nightly') {
     const entries = executionPlan(suite, base === '--hosted');
