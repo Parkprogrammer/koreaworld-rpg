@@ -32,7 +32,7 @@ const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k
 const lin = x => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
 
 export function createParts({ base, simplifier, pack, pixels, bank }) {
-  const people = createPeople({ THREE: STAND_IN, base, pack, image: async url => ({ name: url.slice(base.length).replace(/\.webp$/, '') }) });
+  const people = createPeople({ shade: false, THREE: STAND_IN, base, pack, image: async url => ({ name: url.slice(base.length).replace(/\.webp$/, '') }) });
   const S = simplifier, rigs = [];
 
   // ---- what people.make() built, merged per kind; every point knows which settings row it uses

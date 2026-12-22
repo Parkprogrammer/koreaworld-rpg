@@ -27,9 +27,9 @@ import { SLOTS } from '../public/people/parts-layout.js';
   for (const [kind, s] of Object.entries(B.stores)) {
     const m = s.mesh.material, lib = THREE.ShaderLib[m.isMeshBasicMaterial ? 'basic' : 'physical'], sh = { uniforms: THREE.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
     m.onBeforeCompile(sh, {}); assert.match(sh.vertexShader, /getIndirectIndex\(gl_DrawID\)/, kind); seen++;
-    if (kind === 'far') continue; for (const name of Object.keys(B.layouts[kind])) assert.doesNotMatch(sh.vertexShader + sh.fragmentShader, new RegExp(`uniform\\s+\\w+\\s+${name}\\s*;`), `${kind}: ${name} is still one value for everybody`);
+    if (kind === 'far' || kind === 'ground') continue; for (const name of Object.keys(B.layouts[kind])) assert.doesNotMatch(sh.vertexShader + sh.fragmentShader, new RegExp(`uniform\\s+\\w+\\s+${name}\\s*;`), `${kind}: ${name} is still one value for everybody`);
   }
-  assert.equal(seen, 7, 'seven draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
+  assert.equal(seen, 8, 'eight draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
 }
 
 for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0) <= [0, 0, 6500, 1700][l], `level ${l} is too heavy`);

@@ -8,6 +8,7 @@ import { createMoves } from './faces.js';
 
 // near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
 // which on a shape is used (on a 1080 pixel high picture 3, 8 and 40 m away).
+const GROUND = 70; // metres: further away the dark under the shoes is less than a pixel or two
 const SHARP = [280, 105, 21];
 export const QUALITY = {
   high: { near: [4, 14, 46], people: 320, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 300e3], eyes: [11e3, 22e3], lash: [16e3, 24e3], cloth: [250e3, 1100e3], hair: [520e3, 1300e3], far: [400e3, 1400e3] }, upload: 2 },
@@ -20,7 +21,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   const B = createBatches({ THREE, renderer, live, people: Q.people, sizes: Q.stores, art }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
   const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
   helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
-  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture;
+  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
   { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
   await art.ready;
 
@@ -93,7 +94,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       if (busy < 2) { let next = null, l = -1; for (const p of order) { if (p.asking >= 0 || p.failed > clock) continue; if (!p.mesh) { next = p; l = 3; break; } if (!next && p.want < 3 && !p.near[p.want]) { next = p; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } } if (next) void fetchShape(next, l); }
 
       // moving and placing
-      const lists = NEAR.map(() => []), farList = [], shadow = []; let near1 = 0; count.live = count.far = count.triangles = 0; count.shown.fill(0);
+      const lists = NEAR.map(() => []), farList = [], shadow = [], under = []; let near1 = 0; count.live = count.far = count.triangles = 0; count.shown.fill(0);
       for (const p of order) {
         if (!p.mesh) { p.level = -1; continue; } const q = p.position, o = p.seat * 12, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z; let l = 3;
         if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
@@ -103,12 +104,12 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
           const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / .25); p.lastPhase = p.phase;
           p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); p.onPose?.(p.body.bones, p); p.body.settle(); p.body.world(x, y, z, p.yaw); p.body.write(jointData, p.row * LIVE_BONES * 12); count.live++; place[o + 3] = p.row + 1;
         } else { walks.at(p.info.rig, p.clip, p.phase, place, o); place[o + 3] = 0; }
-        place[o + 4] = x; place[o + 5] = y; place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale;
-        if (p.distance < shadowRange) shadow.push(p.mesh, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++;
+        place[o + 4] = x; place[o + 5] = y; place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale; place[o + 11] = p.info.rig;
+        if (p.distance < shadowRange) shadow.push(p.mesh, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND) under.push(B.square, p.seat);
         if (l === 3) { farList.push(p.mesh, p.seat); count.triangles += p.mesh.ni / 3; count.far++; } else { p.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }
       NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i], h[i + 1]); count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
-      B.lists.far = farList; B.lists.shadow = shadow; B.joints.needsUpdate = B.place.needsUpdate = true;
+      B.stores.ground.show(under); B.lists.far = farList; B.lists.shadow = shadow; B.joints.needsUpdate = B.place.needsUpdate = true;
     },
     dispose() { helper.terminate(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
   };

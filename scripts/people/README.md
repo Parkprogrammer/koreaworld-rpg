@@ -43,13 +43,13 @@ p.settle(); p.face.set({ smile: .6 }); p.face.look(x, y);
 
 ## Many people at once
 
-`public/people/levels.js` draws the same looks as a crowd. Everybody shares seven draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
+`public/people/levels.js` draws the same looks as a crowd. Everybody shares eight draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
 
 ```js
 const crowd = await createLevels({ THREE, renderer, camera, base, motion, bank, people, quality: 'high' }); // or 'phone'
 scene.add(crowd.group);
 const p = crowd.add(look, id);            // the look of people.make()
-p.position.set(x, y, z); p.yaw = a; p.clip = 'walk'; p.phase = t;   // every frame; y is the ground under the shoes
+p.position.set(x, y, z); p.yaw = a; p.clip = 'walk'; p.phase = t;   // every frame; y is __game.surfaceAt(x, z), not heightAt
 p.onPose = bones => {};                   // change joints after the clip, for a gesture
 p.joint('Hand.R', matrix);                // where a joint is, relative to crowd.group, for something held; false while far
 crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
