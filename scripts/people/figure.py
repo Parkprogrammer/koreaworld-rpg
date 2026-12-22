@@ -7,6 +7,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import mh
 import rig
+import teeth
 from garment import cast
 
 BODY = 13380                       # MakeHuman body points; the rest of the base mesh is helpers
@@ -99,7 +100,7 @@ class Figure:
         f, fu = base.body_faces(); t, tu = mh.tris(f, fu); k = t.max(1) < BODY; t, tu = t[k], tu[k]; ball = mh.Proxy(base, f'{home}/{EYES}'); one = ball.fit(self.raw); one = one[one[:, 0] > 0]
         eye = (one.min(0) + one.max(0)) / 2; half = (one.max(0) - one.min(0)) / 2 * [1, 1, 2]; mid = eye * [1, 1, 1]; mid[2] = one[:, 2].max() - .08                    # of the left eyeball
         near = (abs(self.raw[t].mean(1) - eye) < [1.2, .6, .9]).all(1) | (abs(self.raw[t].mean(1) * [-1, 1, 1] - eye) < [1.2, .6, .9]).all(1); self.near = t[near]
-        self.proxies = [('eyes', ball), ('lashes', lash_patch(self.raw, self.near, mid, half, .064 if self.sex == 'f' else .054)), ('brows', brow_patch(self.raw, self.near, eye))]
+        self.proxies = [('eyes', ball), ('lashes', lash_patch(self.raw, self.near, mid, half, .064 if self.sex == 'f' else .054)), ('brows', brow_patch(self.raw, self.near, eye)), ('teeth', teeth.Mouth(base, self.raw, self.rig.names.index('Head')))]          # new parts go last: the game counts from the end
         self.v = self.points(self.raw); self.rig.fit(base, self.raw, .1, self.y0)
         W = self.rig.weights(base, len(self.raw)); self.W = np.vstack([W[:BODY]] + [p.bind(W) for _, p in self.proxies])
         self.tris = {'skin': (t, tu, base.uv)}; at = BODY
@@ -133,10 +134,12 @@ class Figure:
         raw = self.base.shape(**other); y0 = raw[:BODY, 1].min()
         return self.points(raw, y0) - self.v, self.joints(raw, y0) - self.joints(self.raw, self.y0)
 
-    def feature(self, targets):
-        """Difference made by targets that only touch the head: the same for both sexes, no joints."""
+    def feature(self, targets, moving=False):
+        """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""
         raw = self.raw.copy()
         for name, k in both(targets).items():
             if '|' in name: n, lo, hi = name.split('|'); self.base.add(raw, f"{n}-{hi if k > 0 else lo}", abs(k))
             else: self.base.add(raw, name, k)
-        return self.points(raw, self.y0) - self.v
+        d = self.points(raw, self.y0) - self.v
+        if moving: m = self.proxies[-1][1]; d[-len(m.vi):] = (m.move(raw, self.raw) - m.fit(self.raw)) * .1
+        return d

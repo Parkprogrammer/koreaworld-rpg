@@ -16,6 +16,10 @@ The garments below are CC BY 4.0. They were read from the people pack of [bikeny
 
 몸과 피부, 눈, 눈썹은 MakeHuman 자료에서 시작했고 머리카락은 직접 만들었습니다. 아래 옷은 CC BY 4.0이며 위 공개 게임의 인물 묶음에서 옷만 읽어 우리 몸에 다시 맞추고 색과 질감을 새로 구웠습니다. 실존 인물의 스캔이나 얼굴은 쓰지 않습니다.
 
+Teeth, tongue and the sheet with beard shadow, freckles, sun spots, veins and nails are modelled and painted by KO-OP (`scripts/people/teeth.py`, `marks.py`), with no photograph behind them.
+
+치아와 혀, 수염 자국, 주근깨, 잡티, 핏줄과 손톱은 사진 없이 직접 만들고 그렸습니다.
+
 Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan and Sven), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`.
 
 새 옷은 FreeSewing(MIT)의 Titan, Sven 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다.

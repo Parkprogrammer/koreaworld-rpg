@@ -33,7 +33,8 @@ def lids(p, n, lash, eyes, step=.012):
         q = lash[i * half:(i + 1) * half]; up, low = q[:cols], q[3 * cols:4 * cols]; k = np.where((p[:, 0] * side > 0) & (np.linalg.norm(p - eyes[i], axis=1) < .06))[0]; dense = lambda a: np.stack([np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, cols), a[:, j]) for j in range(3)], 1)
         a, b = dense(up), dense(low); du, dl = np.linalg.norm(p[k, None] - a[None], axis=2).min(1), np.linalg.norm(p[k, None] - b[None], axis=2).min(1); x = p[k, 0] * side; lo, hi = abs(up[0, 0]), abs(up[-1, 0])
         c = eyes[i] + [0, 0, .004]; r = p[k] - c; back = (n[k] * r).sum(1) / np.maximum(np.linalg.norm(r, axis=1), 1e-9) < .35
-        out[k] = np.c_[(du / step).clip(0, 1), (dl / step).clip(0, 1), back * (np.minimum(du, dl) < .0024), ((x - lo) / (hi - lo)).clip(0, 1)]
+        s = np.argsort(abs(a[:, 0])); under = ((np.interp(x, abs(a[s, 0]), a[s, 1]) - p[k, 1]) / .003).clip(0, 1)          # below the corner the fold of the upper lid ends
+        out[k] = np.c_[np.minimum(du / step + under, np.maximum((du / step).clip(0, 1), .98)), (dl / step).clip(0, 1), back * (np.minimum(du, dl) < .0024), ((x - lo) / (hi - lo)).clip(0, 1)]
     return out
 
 
@@ -59,6 +60,7 @@ def skins(young, old, out, sex):
         red = (a[..., 0] - a[..., 1]) / a[..., 0]; lip = np.zeros(y.shape); q = red[955:1135, 1810:1925]; ref = np.median(red[700:1400, 1700:1840]); r0 = np.percentile(q, 95)
         lip[955:1135, 1810:1925] = np.clip((q - ref - .30 * (r0 - ref)) / (.35 * (r0 - ref)), 0, 1); lip = g(lip, 1.6)
         m = odd * (1 - lip) + .001; low = soft(a, 34, m); wide = soft(a, 120, m); even = .88; b = a * (np.array(MEAN) / low) ** even * (np.array(MEAN) / wide) ** (1 - even)
+        near = soft(b, 11, m); tint = near / (near @ [.3, .6, .1])[..., None]; b = b * (np.array(MEAN) / (np.array(MEAN) @ [.3, .6, .1]) / tint) ** .65          # painted redness of nose and cheeks: the game adds its own
         b = np.where(b > MEAN, MEAN + (b - MEAN) * .35, b)                    # painted highlights go, dark detail stays
         k = np.zeros(y.shape); k[:, :1560] = 1; k[:905, :1680] = 1; k[1185:, :1680] = 1; k[:, :1300] = 0; k = (g(k, 22) * .7)[..., None]       # cropped hair painted on the skull: the game draws the hair
         for cy in (977, 1118): k = np.maximum(k, lids * np.exp(-(((np.arange(2048)[:, None] - cy) / 52.) ** 2 + ((np.arange(2048) - 1712) / 34.) ** 2) ** 2)[..., None])          # painted lashes and shadow on the lids
