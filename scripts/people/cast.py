@@ -75,6 +75,7 @@ EXPRESSIONS = {'blink': {U + 'eye-left-closure': 1, U + 'eye-right-closure': 1},
                'brows': {U + 'eyebrows-left-up': .6, U + 'eyebrows-right-up': .6, U + 'eye-left-opened-up': .4, U + 'eye-right-opened-up': .4}, 'frown': {U + 'eyebrows-left-down': .8, U + 'eyebrows-right-down': .8, U + 'mouth-compression': .3}, 'sad': {U + 'eyebrows-left-inner-up': .9, U + 'eyebrows-right-inner-up': .9, U + 'mouth-depression': .6}}
 
 # clothes: how the piece is sewn, what it is worn over while it is draped, how it is painted, and the colours it comes in (tints of the painted cloth)
+FINE = dict(gap=.007, folds=dict(arm=.9, body=.35), broad=dict(bend=9., stiff=((.045, 12.), (.09, 50.)), steps=500), small=dict(bend=6., stiff=((.022, 9.), (.045, 30.)), steps=200))          # wool cloth: fewer, rounder folds
 FIT = dict(chestEase=.16, hipsEase=.12, bicepsEase=.22, lengthBonus=.08)
 WARDROBE = {
     'jeans': dict(kind='trousers', layer=1, paint='jeans', sew={'f': dict(lengthBonus=-.045, narrow=(.9, .86)), 'm': dict(lengthBonus=-.045)}, look=dict(wash=(.14, .21, .33), pale=(.36, .46, .6))),
@@ -95,6 +96,8 @@ WARDROBE = {
     'coat': dict(kind='coat', layer=4, over=['jeans', 'sweater'], paint='tailoring', sew={'any': dict(v=.25, low=.65, draft=dict(cutaway=0., longer=.20, flare=.024), hipsEase=.27)}, look=dict(rows=3, pitch=.125, r=.0125, wide=.086, flap=-.50, pocket=(.042, .182), fh=.058, welt=False, amt=.8, fuzz=.5, fleck=.07, pad=.006)),
     'knit-fit': dict(kind='knit-top', layer=2, over=['slacks-high'], paint='knit', sew={'f': dict(low=-.085, fine=dict(spots={'sleeve': [(.12, .10, .05)], 'front': [(.12, .10, .04)], 'back': [(.12, .12, .05)]})),
         'm': dict(low=-.135, chest=.09, waist=.15, hips=.07, bust=.01, neck=(.010, .075, .016), bicep=.06, wrist=.055, rib=.055, cuff=.055, collar=.022, fine=dict(spots={'sleeve': [(.12, .10, .05)], 'front': [(.12, .10, .04)], 'back': [(.12, .12, .05)]}))}, look={}),
+    'blazer-sharp': dict(kind='blazer', layer=3, over=['slacks-high', 'knit-fit'], paint='tailoring', sew={'f': dict(own=True, fine=FINE), 'm': dict(own=True, low=-.235, waist=.20, bust=.02, longer=.008, fine=FINE)}, look=dict()),
+    'coat-wool': dict(kind='coat', layer=4, over=['slacks-high', 'knit-fit'], paint='tailoring', sew={'any': dict(own=True, fine=FINE)}, look=dict(rows=3, pitch=.13, r=.0125, wide=.092, flap=-.56, pocket=(.050, .195), fh=.055, welt=False, amt=.8, fuzz=.5, fleck=.05, pad=.006)),
     'slacks-high': dict(kind='trousers', layer=1, paint='slacks', sew={'f': dict(lengthBonus=-.108, narrow=(1.0, .98), fine=dict(spots={k: [(.10, .06, .02)] for k in 'FB'})),
         'm': dict(lengthBonus=-.114, narrow=(.98, .94), fine=dict(spots={k: [(.10, .06, .02)] for k in 'FB'}))}, look={}),
     'slacks': dict(kind='trousers', layer=1, paint='slacks', sew={'f': dict(lengthBonus=-.062, narrow=(.90, .80)), 'm': dict(lengthBonus=-.090, narrow=(.94, .84))}, look={}),

@@ -66,9 +66,10 @@ def crease(q, field, spots=None, more=.0, broad=dict(bend=5., stiff=((.035, 9.),
 def relief(S, panels, blur=.010):
     """The fine folds as a height picture (mm) on a painted sheet."""
     from matplotlib.tri import Triangulation, LinearTriInterpolator
-    H = np.zeros((S.n, S.n), 'f4')
+    from scipy.ndimage import distance_transform_edt
+    H = np.zeros((S.n, S.n), 'f4'); full = np.zeros(H.shape, bool)
     for name, (flat, t, h) in panels.items():
         if name not in S.q['shift']: continue
         p = S.at(name, flat); lo = np.clip(np.floor(p.min(0)).astype(int) - 3, 0, S.n); hi = np.clip(np.ceil(p.max(0)).astype(int) + 4, 0, S.n); X, Y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
-        z = LinearTriInterpolator(Triangulation(p[:, 0], p[:, 1], t), h)(X, Y); H[lo[1]:hi[1], lo[0]:hi[0]] = np.where(np.ma.getmaskarray(z), H[lo[1]:hi[1], lo[0]:hi[0]], z.filled(0))
-    return H
+        z = LinearTriInterpolator(Triangulation(p[:, 0], p[:, 1], t), h)(X, Y); H[lo[1]:hi[1], lo[0]:hi[0]] = np.where(np.ma.getmaskarray(z), H[lo[1]:hi[1], lo[0]:hi[0]], z.filled(0)); full[lo[1]:hi[1], lo[0]:hi[0]] |= ~np.ma.getmaskarray(z)
+    return H[tuple(distance_transform_edt(~full, return_distances=False, return_indices=True))] if full.any() else H          # beyond a seam the height goes on, or every edge would show a step

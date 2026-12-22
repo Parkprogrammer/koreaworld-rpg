@@ -21,11 +21,11 @@ def shoulder(b, at):
     v, J = b['v'], b['J']['UpperArm.L']; x = J[0] + .010; k = (abs(v[:, 0] - x) < .010) & (abs(v[:, 2] - J[2]) < .05); return np.array([x, v[k][:, 1].max()])
 
 
-def bodice(b, m, at, low=0., chest=.06, waist=.08, hips=.06, bust=0., neck=(.012, .075, .018), scye=.012, out=0., drop=0., bicep=.05, wrist=.05, cap=.72, sleeve=.0, flare=0.):
+def bodice(b, m, at, low=0., chest=.06, waist=.08, hips=.06, bust=0., neck=(.012, .075, .018), scye=.012, out=0., drop=0., bicep=.05, wrist=.05, cap=.72, sleeve=.0, flare=0., longer=0.):
     """A set-in sleeve block. low: hem above (+) or below (-) the waist. chest, waist, hips: ease of the whole girth.
     bust: how much of the chest moves from the back to the front. neck: wider, front depth, back depth. scye: armhole below the
     armpit. out, drop: shoulder seam further out and lower. cap: height of the sleeve head as a share of a third of the armhole.
-    sleeve: longer sleeve. flare: hem wider than the hips ask for."""
+    sleeve: longer sleeve. longer: length added in the middle of the front, which the chest takes up. flare: hem wider than the hips ask for."""
     T = tape(b); H = at['hps']; S = shoulder(b, at); y0 = H[1]; pit = at['pit'] - scye; hem = at['waist'] + low
     nw = H[0] + neck[0]; tip = np.array([S[0] + out, max(y0 - S[1], .022) + drop])
 
@@ -38,7 +38,7 @@ def bodice(b, m, at, low=0., chest=.06, waist=.08, hips=.06, bust=0., neck=(.012
         hole = sew.curve([tip, [tip[0] - inn * .8, tip[1] + d * .30], [tip[0] - inn, tip[1] + d * .55], [tip[0] + (c[0] - tip[0]) * .28 - inn * .4, tip[1] + d * .84], [tip[0] + (c[0] - tip[0]) * .62, c[1] - d * .035], c], 24)
         nd = neck[1] if front else neck[2]; collar = sew.curve([[0, nd], [nw * .55, nd * .86 if front else nd * .92], [nw * .90, nd * .42], [nw, 0]], 14)
         e = 'cf' if front else 'cb'
-        return [[[e + 'Hem'], [[0, y0 - hem]]], [['hem'], [[side[-1][0], y0 - hem]]], [['armhole'], side[::-1][1:].tolist()], [['shoulder'], hole[::-1][1:].tolist()], [['neck'], [[nw, 0]]], [[e + 'Neck'], collar[::-1][1:].tolist()]], np.linalg.norm(np.diff(hole, axis=0), axis=1).sum()
+        return [[[e + 'Hem'], [[0, y0 - hem + longer * front]]], [['hem'], [[side[-1][0], y0 - hem]]], [['armhole'], side[::-1][1:].tolist()], [['shoulder'], hole[::-1][1:].tolist()], [['neck'], [[nw, 0]]], [[e + 'Neck'], collar[::-1][1:].tolist()]], np.linalg.norm(np.diff(hole, axis=0), axis=1).sum()
     F, a = half(True); B, c = half(False)
     w = m['biceps'] / 1000 + bicep; h = (a + c) / 3 * cap; L = m['shoulderToWrist'] / 1000 - out + sleeve; cuff = m['wrist'] / 1000 + wrist
     def crown(h):
@@ -55,4 +55,21 @@ def knit_top(home, b, m, at, step=.011, low=-.045, rib=.045, cuff=.045, collar=.
     return cut.sweater(home, b, m, at, step, rib=rib, collar=collar, cuff=cuff, snug=snug, split=split, stand=.15, design=lambda h, m, _: bodice(b, m, at, low=low + rib, chest=chest, waist=waist, hips=hips, bust=bust, neck=neck, scye=scye, bicep=bicep, wrist=wrist, sleeve=sleeve - cuff, **o))
 
 
-cut.GARMENTS.update({'knit-top': knit_top})
+def tailored(home, b, m, at, step=.0135, low=-.20, v=.02, chest=.15, waist=.22, hips=.13, bust=.07, neck=(-.022, .075, .002), scye=.022, out=.006, drop=.0, bicep=.10, wrist=.085, sleeve=.012, flare=0., cap=.80, longer=.020, **o):
+    """Jacket or coat with a straight roll line from the neck to the top button. v: that button above (+) or below (-) the waist."""
+    def design(h, m_, _):
+        D = bodice(b, m, at, low=low, chest=chest, waist=waist, hips=hips, bust=bust, neck=neck, scye=scye, out=out, drop=drop, bicep=bicep, wrist=wrist, sleeve=sleeve, flare=flare, cap=cap, longer=longer, **o); F = D['front']
+        k = next(i for i, (n, _) in enumerate(F) if n == ['neck']); a = np.array(F[k][1][0]); e = np.array([0, at['hps'][1] - at['waist'] - v]); t = np.linspace(0, 1, 18)[1:, None]
+        D['front'] = F[:k + 1] + [[['cfNeck'], (a + (e - a) * t - np.array([.004, 0]) * np.sin(np.pi * t)).tolist()]]; return D
+    return cut.sweater(home, b, m, at, step, rib=0, collar=0, cuff=0, split=True, stand=.17, design=design)
+
+
+def either(old, **own):
+    """The same kind of garment, by the older pattern or, with own=True, drafted from the body."""
+    def make(home, b, m, at, step=.011, own_=own, **options):
+        if not options.pop('own', False): return old(home, b, m, at, step, **options)
+        P, S, X, H = tailored(home, b, m, at, **{**own_, **options}); X['step'] = options.get('step', own_.get('step', .0135)); return P, S, X, H
+    return make
+
+
+cut.GARMENTS.update({'knit-top': knit_top, 'blazer': either(cut.GARMENTS['blazer']), 'coat': either(cut.GARMENTS['coat'], step=.016, low=-.66, v=.0, chest=.18, waist=.28, hips=.20, bicep=.13, wrist=.11, scye=.03, out=.012, flare=.014)})
