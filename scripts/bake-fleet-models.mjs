@@ -148,7 +148,7 @@ for (const [id, finish, look = finish] of trafficSpecs) {
   const most = LARGE.test(id) ? 10000 : 5000;
   // 트럭, 버스, 작업차는 모델 도구(kit.js)가 등과 창을 살려 직접 만든 두 버전을 쓴다. 일반 버전이 10,000개를 조금 넘는 차도 그대로 둔다
   if (LARGE.test(id)) for (const level of ['~std', '~far']) { const g = FM.parkedGeometry(id, look, level); if (level === '~std' && (look === 'city' || n(g) > n(near) * .9)) continue; trafficModels[key + level] = trafficPacker.addGeo(g); console.log(`  ${key}: ${n(near)} -> ${n(g)} triangles ${level}`); }
-  if (!(key + '~std' in trafficModels) && n(near) > most) {
+  if (finish !== 'rider' && !(key + '~std' in trafficModels) && n(near) > most) {
     const std = stdGeometry(near, most);
     trafficModels[key + '~std'] = trafficPacker.addGeo(std);
     console.log(`  ${key}: ${n(near)} -> ${n(std)} triangles as standard`);

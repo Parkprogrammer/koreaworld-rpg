@@ -5,6 +5,7 @@
 // Wheels, cowls and lamp lenses skip that merge (`keep`), so that they stay round and lie on each other exactly.
 // Saddle, deck and grips are contact points of the avatar pose (public/carjack/carjack.js fitRider), keep them where they are.
 import { underbone } from './underbone.js';
+import { rider } from './rider.js';
 import { kit, over, add, mix, curve, resample, flipX, TAU } from '../../../public/traffic-ext/bike-kit.js';
 
 const tyre = 0x17191c, groove = 0x101416, black = 0x1b1f25, satin = 0x2b313a, slate = 0x454f5a, cast = 0x6f7a83, steel = 0x9aa6ad;
@@ -33,7 +34,7 @@ export function scooter(g, finish, { shape, part, tri }) {
   const finishUp = () => { g.userData.thin = { from: s.c.length / 9, level }; kept = true; for (const t of skin) emit(...t); if (kind !== 'rider') Object.assign(g.userData.thin, { made, colors: Float32Array.from(s.c), wheels }); part(g, 'body', s); };
   const K = kit(emit, [.1, .18, .24][level], [{ bar: 4, body: 6, crisp: 1 }, { bar: 6, body: 8, crisp: .013 }, {}][level]);
   const { tube, lathe, patch, pod, box, grid, quad, seg } = K;
-  if (kind === 'rider') { seated(K, level, keep); finishUp(); return []; }
+  if (kind === 'rider') { rider(g, far); return []; }
 
   const at = (i, p) => [i * p[0], p[1], p[2]];
   const both = f => sides.forEach(f);
@@ -484,56 +485,5 @@ function load({ tube, lathe, box, grid, cap, quad, seg }, { cub, paint, at, both
     for (let j = 0, m = [3, 8, 10][level]; j <= m; j++) { const x = -1 + 2 * j / m; wire(B(x, -1, 1), B(x, -1, 0)); wire(B(x, 1, 1), B(x, 1, 0)); wire(B(x, -1, 0), B(x, 1, 0)); }
     if (!far) for (let j = 1; j < 7; j++) both(i => wire(B(i, -1 + j / 3.5, 1), B(i, -1 + j / 3.5, 0)));
     if (!far) both(i => { tube(satin, [at(i, [.075, .702, .52]), at(i, [.078, .700, .745])], .006, { n: 6 }); tube(satin, [at(i, [.078, .700, .72]), at(i, [.074, .40, .665])], .005, { n: 6 }); });
-  }
-}
-
-// Rider of the street scooters, a mesh of its own so that parked scooters stay empty. Padded riding suit, gloves, boots and a full-face
-// helmet, no maker's marks. Hands, soles and seat meet the contact points of the scooter.
-function seated({ grid, cap, tube, lathe, box }, level, keep) {
-  const fine = level === 2, far = level === 0, pw = (x, p) => Math.sign(x) * abs(x) ** p;
-  const suit = 0x344759, dark = 0x273541, trousers = 0x263142, glove = 0x191d24, boot = 0x212734, reflective = 0xbfcfc8, shell = 0xdfe5e3, visor = 0x1e3546;
-  // Rounded body from [height, half width, centre z, half depth] rows.
-  const body = (color, rows, { n = [8, 12, 16][level], k = far ? 1 : 2, p = .8, from = 0, to = 1, out = 0 } = {}) => {
-    const all = resample(rows, (rows.length - 1) * k), m = all.length - 1, P = all.slice(Math.round(from * m), Math.round(to * m) + 1)
-      .map(([y, w, z, d]) => Array.from({ length: n }, (_, j) => { const a = TAU * j / n; return [(w + out) * pw(cos(a), p), y, z - (d + out) * pw(sin(a), p)]; }));
-    grid(color, P, { closed: true, flip: true });
-    cap(color, P[0], true); cap(color, P.at(-1), false);
-    return P;
-  };
-  const torso = [[.752, .128, -.170, .112], [.800, .158, -.166, .134], [.880, .160, -.142, .128], [.985, .176, -.112, .130], [1.090, .197, -.086, .137], [1.165, .188, -.066, .126], [1.222, .128, -.046, .094], [1.262, .074, -.034, .072]];
-  body(suit, torso);
-  body(reflective, torso, { k: 6, from: .555, to: .60, out: .0045 });
-  if (!far) body(dark, torso, { k: 6, from: .165, to: .215, out: .006 }); // jacket hem
-  body(dark, [[1.228, .094, -.040, .082], [1.262, .083, -.034, .076], [1.284, .080, -.030, .074]], { k: 3 }); // collar
-  if (fine) tube(steel, [[0, .895, -.006], [0, .990, .022], [0, 1.090, .053], [0, 1.170, .062]], .0035, { n: 6, k: 3 }); // zip
-  // Helmet: chin bar, shell, recessed visor with its seal.
-  const head = [[1.232, .098, -.012, .112], [1.262, .121, -.016, .142], [1.330, .140, -.024, .163], [1.400, .140, -.034, .164], [1.452, .112, -.042, .134], [1.482, .066, -.047, .080], [1.492, .018, -.048, .022]];
-  keep(() => body(shell, head, { n: [8, 14, 22][level], k: [1, 1, 2][level], p: .93 }));
-  {
-    const [nx, ny] = [[6, 1], [12, 2], [16, 4]][level], rows = resample(head, 60), at = (y, a, o) => { const r = rows.reduce((b, q) => abs(q[0] - y) < abs(b[0] - y) ? q : b); return [(r[1] + o) * pw(sin(a), .93), y, r[2] + (r[3] + o) * pw(cos(a), .93)]; };
-    const sheet = (o, h, w) => Array.from({ length: ny + 1 }, (_, i) => Array.from({ length: nx + 1 }, (_, j) => { const u = -1 + 2 * j / nx; return at(1.350 + (2 * i / ny - 1) * h * (1 - .30 * u ** 4), u * w, o); }));
-    keep(() => { if (!far) grid(boot, sheet([0, .005, .0025][level], .056, 1.36)); grid(visor, sheet([.012, .008, .0055][level], .047, 1.29)); });
-    if (!far) for (const i of sides) {
-      lathe(boot, [[0, .020], [.006, .019], [.009, .012], [.009, 0]], [i * .139, 1.352, -.030], { axis: [i, 0, .1], n: 16 });
-    }
-    box(boot, [0, 1.268, .128], [.074, .014, .012], .004);
-  }
-  for (const i of sides) {
-    const P = (...p) => [i * p[0], p[1], p[2]];
-    tube(suit, [P(.148, 1.150, -.078), P(.206, 1.080, -.040), P(.246, .962, .078), P(.264, .990, .190), P(.272, 1.012, .300)], [.076, .066, .053, .046, .037], { n: 18, k: 5 });
-    tube(dark, [P(.223, 1.010, .022), P(.248, .955, .085), P(.257, .974, .150)], [.052, .061, .050], { n: 16, k: 5 }); // elbow guard
-    tube(reflective, [P(.262, .989, .188), P(.264, .993, .208)], .0485, { n: 18 });
-    // Glove closed around the grip.
-    tube(glove, [P(.270, 1.010, .278), P(.273, 1.020, .318), P(.275, 1.030, .352)], [.041, .040, .035], { n: 14, k: 3 });
-    if (fine) for (let k = 0; k < 4; k++) { const x = .243 + k * .0205; tube(glove, [P(x, 1.040, .338), P(x, 1.056, .368), P(x, 1.006, .390)], [.0125, .0125, .010], { n: 6, k: 1 }); }
-    // Legs: over the saddle, knee guards, soft folds above the boot.
-    tube(trousers, [P(.078, .826, -.190), P(.118, .800, -.050), P(.166, .752, .110), P(.186, .690, .196), P(.189, .575, .150), P(.190, .448, .090)], [.098, .099, .086, .076, .063, .055], { n: 20, k: 5 });
-    tube(dark, [P(.172, .748, .140), P(.186, .702, .200), P(.189, .630, .182)], [.072, .083, .066], { n: 18, k: 5 });
-    // Boot: shaft, foot and a sole that lies flat on the deck.
-    tube(boot, [P(.190, .520, .124), P(.190, .455, .088), P(.190, .418, .080)], [.060, .058, .054], { n: 16, k: 3 });
-    const foot = [[.018, .036, .412, .470], [.040, .046, .386, .486], [.090, .047, .384, .480], [.150, .045, .384, .452], [.210, .046, .384, .436], [.262, .036, .386, .424], [.286, .016, .392, .410]];
-    const F = resample(foot, 8).map(([z, w, b, t]) => Array.from({ length: 10 }, (_, j) => { const a = TAU * j / 10; return [i * .190 + w * pw(cos(a), .7), (b + t) / 2 + (t - b) / 2 * pw(sin(a), .7), z]; }));
-    grid(boot, F, { closed: true, flip: true }); cap(boot, F[0], true); cap(boot, F.at(-1), false);
-    box(glove, [i * .190, .3785, .150], [.092, .019, .262], .006);
   }
 }
