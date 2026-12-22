@@ -1,6 +1,6 @@
 // Compact FMB1 binary runtime loader
 import * as T from '../three-ns.js';
-import { meshoptModule, modelModule, modelTask } from '../model-module.js';
+import { bufferedDecoder, bufferedMeshopt, modelModule, modelTask } from '../model-module.js';
 import { finishCar } from './exterior.js';
 import { FleetSpecs as specs } from './specs.js';
 import { getSh, mkCv, makeGeo } from '../streamer.js';
@@ -59,13 +59,13 @@ function parsePack(ab) {
 
 let fleetPack = null, trafficPack = null;
 const cache = new Map(), parkedC = new Map(), thrustRigs = new WeakMap();
-const fmb = modelModule('lib/fmb2.js');
+const fmb = bufferedDecoder(modelModule('lib/fmb2.js'));
 async function readPack(url) {
   const res = await fetch(url);
   if (!res.ok) throw Error(res.status);
   let ab = await res.arrayBuffer();
   if (new DataView(ab).getUint32(0, true) === 0x32424d46) {
-    const [{ unpack }, { MeshoptDecoder }] = await Promise.all([fmb(), meshoptModule()]);
+    const [{ unpack }, { MeshoptDecoder }] = await Promise.all([fmb(), bufferedMeshopt()]);
     ab = await unpack(ab, MeshoptDecoder);
   }
   return parsePack(ab);

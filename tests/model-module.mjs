@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import '../scripts/lib/world-static.mjs';
-import { modelModule, meshoptModule } from '../src/model-module.js';
+import { bufferedDecoder, modelModule, meshoptModule } from '../src/model-module.js';
 import { GLTFLoader } from '../src/gltf-lazy.js';
 import { loadFleetPack, loadFleetFull, loadTrafficPack, hasFleetModel } from '../src/fleet/models.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'koop-model-')), lib = join(dir,'lib');
 mkdirSync(lib);
-const saved = new Map(['fetch','document','performance','__koopGL'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+const saved = new Map(['fetch','document','performance','__koopGL','__koopLib'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]));
 const endpoints = [];
 function fixture(name, failures, body) {
   const file = join(lib, name + '.js');
@@ -135,7 +135,64 @@ try {
     last = long();
   }
   assert.equal((await last).count,10);
-  console.log('[PASS] Shared imports, cooldown, loader reuse, vehicle recovery and full pack upgrade');
+  // The resident batch must keep successful files and retain input order.
+  // Pausing the retry also lets us dispose a district during the cooldown.
+  globalThis.__koopLib = { THREE:{}, T3:{} };
+  const { loadCitizenMeshes } = await import('../public/npc/npc.js');
+  const roster = [{ file:'one' }, { file:'two' }];
+  const pause = globalThis.setTimeout, timers = [];
+  try {
+    globalThis.setTimeout = (run, delay) => {
+      assert.ok(delay >= 1000);
+      timers.push(run);
+    };
+    // Many binary responses can be waiting for the same decoder. Allow one
+    // shared timer. A second failure releases the files to their owners.
+    let attempts = 0;
+    const held = bufferedDecoder(async () => {
+      if (++attempts < 4) throw Error('unavailable');
+      return 'decoded';
+    });
+    const pending = held();
+    for (let i=0;i<32;i++) assert.equal(held(),pending);
+    await new Promise(done => setImmediate(done));
+    assert.equal(timers.length,1);
+    const failed = assert.rejects(pending,/unavailable/);
+    timers.shift()();
+    await failed;
+    assert.equal(attempts,2);
+    assert.equal(timers.length,0);
+    const retry = held();
+    await new Promise(done => setImmediate(done));
+    assert.equal(timers.length,1);
+    timers.shift()();
+    assert.equal(await retry,'decoded');
+    assert.equal(held(),retry);
+    assert.equal(attempts,4);
+
+    for (const mode of ['resume','offline','leave','missing']) {
+      const reads = [], freed = [];
+      let gone = false;
+      const task = loadCitizenMeshes(roster, async file => {
+        reads.push(file);
+        if (file === 'one' && (mode !== 'resume' || reads.length === 1))
+          throw Object.assign(Error(file), { status:mode === 'missing' ? 404 : 503 });
+        return { body:{ file, dispose() { freed.push(file); } } };
+      }, () => gone);
+      const checked = mode === 'offline' || mode === 'missing' ? assert.rejects(task,/one/) : task;
+      await new Promise(done => setImmediate(done));
+      assert.deepEqual(reads,['one','two']);
+      assert.equal(timers.length,mode === 'missing' ? 0 : 1);
+      gone = mode === 'leave';
+      timers.shift()?.();
+      const meshes = await checked;
+      if (mode === 'resume') assert.deepEqual(meshes.map(g => g.body.file),['one','two']);
+      if (gone) assert.equal(meshes,null);
+      assert.deepEqual(freed,mode === 'resume' ? [] : ['two']);
+      assert.equal(reads.length,gone || mode === 'missing' ? 2 : 3);
+    }
+  } finally { globalThis.setTimeout = pause; }
+  console.log('[PASS] Shared imports, cooldown, vehicle recovery, full pack upgrade and citizen batch cleanup');
 } finally {
   for (const [k, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis,k,descriptor);

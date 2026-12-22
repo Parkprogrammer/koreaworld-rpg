@@ -40,4 +40,18 @@ export function modelTask(load) {
   };
 }
 
+// Decoders are requested after a binary has arrived. Keep those bytes
+// through the first cooldown, sharing one timer across the waiting models.
+// If the probe fails, release them back to the owner's normal retry policy.
+export function bufferedDecoder(load) {
+  return modelTask(async () => {
+    try { return await load(); }
+    catch {
+      await new Promise(done => setTimeout(done, 1100));
+      return load();
+    }
+  });
+}
+
 export const meshoptModule = modelModule('lib/meshopt_decoder.js');
+export const bufferedMeshopt = bufferedDecoder(meshoptModule);

@@ -1,5 +1,5 @@
 // 초경량 glTF 2.0 바이너리(.glb) 지오메트리 추출기 (GLTFLoader 부팅 의존 0, 머티리얼/텍스처 누수 0)
-import { meshoptModule } from './model-module.js';
+import { bufferedMeshopt } from './model-module.js';
 import * as THREE from './three-ns.js';
 
 const TYPE_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -45,7 +45,7 @@ function split(buf) {
 
 // EXT_meshopt_compression(scripts/meshopt-lite-glbs.mjs): 번들 밖 디코더(public/lib)로 버퍼 뷰를 풀어 평범한 bin 하나로 만든다
 async function unpack(json, bin) {
-  const { MeshoptDecoder: M } = await meshoptModule();
+  const { MeshoptDecoder: M } = await bufferedMeshopt();
   await M.ready;
   const out = new Uint8Array(json.buffers[1].byteLength + bin.length); let o = json.buffers[1].byteLength;
   for (const bv of json.bufferViews) {
