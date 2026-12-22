@@ -220,7 +220,7 @@ const STREET_HAIR = {
 // Returns a look for people.make() plus age, props [{ name, colour }], scale (what the body cannot grow itself) and height (metres).
 export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye } = {}) {
   const p = readProfile(profile), sex = p.body, street = id != null, height = p.heightM || STATURE[sex] * (1 + .04 * p.ht), years = age ?? (height < 1.42 ? clamp(4 + (height - 1) * 17, 3, 11) : 27), r = random(hash('wear:' + id));
-  const weight = p.bw / 2, base = street ? faceFor(id, { sex, age: years, weight }) : structuredClone(PRESETS[sex][0]), look = { ...base, sex, face: { ...base.face }, form: { ...base.form }, mood: { ...base.mood }, brows: { ...base.brows }, shape: { ...base.shape } };
+  const weight = p.bw / 2, code = profile?.faceCode, base = street || code ? faceFor(code || id, { sex, age: years, weight }) : structuredClone(PRESETS[sex][0]), look = { ...base, sex, face: { ...base.face }, form: { ...base.form }, mood: { ...base.mood }, brows: { ...base.brows }, shape: { ...base.shape } };
   if (!street && years < 13) { const kid = faceFor('child', { sex, age: years }); look.shape = { ...kid.shape }; look.skinSmooth = true; look.lashes = .75; }
 
   // body
@@ -234,7 +234,7 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
   const add = (o, k = 1) => { if (!o) return; for (const f in o.face) look.face[f] = round(clamp((k < 1 ? look.face[f] || 0 : 0) + o.face[f] * k, -.95, .95)); for (const f in o.form) look.form[f] = o.form[f] * k; };
   if (!street) {
     const eyes = EYES[p.face], mouth = MOUTH[p.mouth], brow = BROW[p.brow];
-    if (p.fs) look.form = {}; add(FORM[p.fs]); add(NOSE[p.ns]); add(eyes); add(mouth); look.mood = { smile: .12, ...eyes.mood, ...mouth.mood }; if (mouth.mood && eyes.mood?.smile) look.mood.smile = Math.max(eyes.mood.smile, mouth.mood.smile || 0);
+    add(FORM[p.fs]); add(NOSE[p.ns]); add(eyes); add(mouth); look.mood = { smile: .12, ...eyes.mood, ...mouth.mood }; if (mouth.mood && eyes.mood?.smile) look.mood.smile = Math.max(eyes.mood.smile, mouth.mood.smile || 0);
     if (eyes.crease != null) look.crease = eyes.crease; if (eyes.lashes) look.lashes = eyes.lashes; if (eyes.iris) look.iris = irisOf(eyes.iris);
     if (brow) { look.brows = { ...look.brows, style: brow[0] === 'full' && sex === 'm' ? 'bold' : brow[0], ...brow[1] }; add({ face: brow[2] }); }
     if (CHEEK[p.cheek]) look.cheek = { ...CHEEK[p.cheek] };
@@ -248,7 +248,7 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
   const head = HEADS[p.head], style = p.hair ? CUTS[p.hair] || HEADS[p.hair][0] : head[0], natural = p.colors.hair || (p.hair && HEADS[p.hair] ? HEADS[p.hair][1] : head[1]), hairColour = street && years >= 15 ? streetShade(natural, years, random(hash('shade:' + id))) : natural;
   look.hair = { style: street ? pick(random(hash('hair:' + id)), STREET_HAIR[sex](years)) : style, colour: number(hairColour) };
   const props = new Map(), beard = BEARD[p.bd] || (!street && !p.hair ? head[2]?.beard : null);
-  if (beard === 'stubble') look.stubble = 1; else if (beard) { look.stubble = .45; props.set('beard', { name: 'beard-' + beard, colour: hairColour }); }
+  if (beard === 'stubble') look.stubble = 1; else if (beard) { look.stubble = .45; props.set('beard', { name: 'beard-' + beard, colour: hairColour }); } else if (!street) look.stubble = 0;
 
   // clothes
   const topId = p.top.slice(0, -4), T = TOPS[topId], [legs, legsOwn, legsProp] = LEGS[p.legs.slice(0, -5)], [feet, feetOwn] = FEET[p.feet.slice(0, -5)], colours = { top: dye?.top || p.colors.top || T.own, bottom: dye?.legs || p.colors.bottom || legsOwn, shoes: dye?.feet || p.colors.shoes || feetOwn };
