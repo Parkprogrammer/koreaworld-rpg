@@ -1,7 +1,7 @@
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 경비행기(4인승 단발기), 헬리콥터(중형 기동헬기), A321neo급 여객기, 낙하산: 3D 모델 붙이기와 공력 물리
 // 형상은 public/craft/*.bin (원본 scripts/lib/craft/aircraft-models.mjs, 굽기 scripts/bake-aircraft-models.mjs). 고른 기체의 파일만 받는다.
-import { loadCraft } from './craft-pack.js';
+import { loadCraft, byDistance } from './craft-pack.js';
 
 export const JET_ID = 'airliner';
 
@@ -14,10 +14,10 @@ const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0,
 const glass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .3, roughness: .08, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
 const kindOf = id => { const FC = getSh().ui.fltC; return id === FC[5] ? 'plane' : id === FC[6] ? 'heli' : id === JET_ID ? JET_ID : null; };
 const PARTS = () => { const FC = getSh().ui.fltC; return { prop: FC[11], main: FC[12], tail: FC[13] }; };
-const toMesh = (d, name, m = mat, cast = true) => { const o = Object.assign(new THREE.Mesh(makeGeo(d), m), { name, castShadow: cast, receiveShadow: true }); o.userData.sharedGeo = true; return o; };
+const toMesh = (d, name, m = mat, cast = true) => { const o = Object.assign(new THREE.Mesh(makeGeo(d), m), { name, castShadow: cast, receiveShadow: true }); o.userData.sharedGeo = true; return [o, d]; };
 function assemble(d) {
   const N = PARTS(), out = [toMesh(d.body, 'body')];
-  for (const p of d.parts) { const o = toMesh(p.mesh, N[p.name] || p.name); o.position.set(...p.at); out.push(o); }
+  for (const p of d.parts) { const m = toMesh(p.mesh, N[p.name] || p.name); m[0].position.set(...p.at); out.push(m); }
   if (d.glass) out.push(toMesh(d.glass, 'glass', glass, false));
   return out;
 }
@@ -32,7 +32,7 @@ function loadAircraft(id, livery) {
 /** 기체 묶음을 바로 돌려준다. 형상이 아직이면 준비되는 대로 그 안에 채운다 */
 function createAircraft(id, livery) {
   if (!kindOf(id)) return null;
-  const root = Object.assign(new THREE.Group(), { name: id }), key = id + ':' + (livery || ''), fill = () => root.add(...built.get(key).map(o => o.clone()));
+  const root = Object.assign(new THREE.Group(), { name: id }), key = id + ':' + (livery || ''), fill = () => root.add(...built.get(key).map(([o, d]) => byDistance(o.clone(), d)));
   root.userData.fleetId = id;
   const ready = loadAircraft(id, livery);
   if (built.has(key)) fill(); else ready.then(fill).catch(e => console.warn('aircraft', id, e));

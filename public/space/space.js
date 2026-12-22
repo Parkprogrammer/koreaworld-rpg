@@ -6,7 +6,7 @@
 // 지구 둘레에는 국제우주정거장과 아리랑, 천리안 위성이 공개 제원의 궤도를 돈다 (궤도 위 위치는 추정).
 // V 키로 시점을 바꾼다: 따라가기(우주선 뒤), 고정: 태양계(카메라는 그대로 있고 로켓만 움직인다), 고정: 천체(로켓이 있는 천체 둘레).
 // 지구 자전은 그리니치 항성시로 돌려 낮과 밤이 실제 시각과 맞는다. 지구 해안선은 Natural Earth(퍼블릭 도메인).
-import { loadCraft } from '../app-ext/craft-pack.js';
+import { loadCraft, byDistance } from '../app-ext/craft-pack.js';
 import { planetElements, orbitPointEcl, planetEcl, moonEcl, SATS, satDir, satDirAt, satNodeRad, altU } from './orbits.js';
 const D = globalThis.document, M = Math, PI = M.PI, RAD = PI / 180, J2000 = 946728e6;
 const NARO = [34.4319, 127.5347]; // 나로우주센터 (전남 고흥 외나로도), 발사대 위치는 근사
@@ -104,13 +104,13 @@ function merge(parts) {
 const box = (w, h, d, x, y, z, c) => [new T.BoxGeometry(w, h, d), x, y, z, c];
 // 발사체 단(public/craft/stage1.bin, stage2.bin). 발사대와 우주선이 2단을 같이 쓰므로 받은 배열은 두고 쓴다. 받는 대로 빈 지오메트리에 채운다
 const stages = {};
-function stageGeo(k, dy = 0) {
-  const b = new T.BufferGeometry();
+function stageMesh(k, mat, dy = 0) {
+  const b = new T.BufferGeometry(), m = new T.Mesh(b, mat);
   (stages[k] ||= loadCraft('stage' + k)).then(({ body: d }) => {
     for (const [n, a] of [['position', d.pos], ['normal', d.norm], ['color', d.col]]) b.setAttribute(n, new T.BufferAttribute(a.slice(), 3));
-    b.setIndex(new T.BufferAttribute(d.idx, 1)); b.translate(0, dy, 0); b.computeBoundingSphere();
+    b.setIndex(new T.BufferAttribute(d.idx, 1)); b.translate(0, dy, 0); b.computeBoundingSphere(); byDistance(m, d);
   }).catch(e => { delete stages[k]; console.warn('rocket', e); });
-  return b;
+  return m;
 }
 function hangulPlate() {
   const c = D.createElement('canvas'); c.width = 64; c.height = 400; const g = c.getContext('2d');
@@ -136,7 +136,7 @@ function buildPad() {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .05 });
   const base = new T.Mesh(merge(P), mat); base.receiveShadow = base.castShadow = true;
   const rm = new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .1, side: T.DoubleSide });
-  const rocket = new T.Group(), s1 = new T.Mesh(stageGeo(1), rm), s2 = new T.Mesh(stageGeo(2), rm);
+  const rocket = new T.Group(), s1 = stageMesh(1, rm), s2 = stageMesh(2, rm);
   s1.castShadow = s2.castShadow = true; s1.add(hangulPlate()); rocket.add(s1, s2); rocket.position.y = .9;
   // 불꽃: 노즐 아래로 뻗는 원뿔, 가산 혼합 셰이더 (발사 전에는 크기 0으로 숨겨 두고 셰이더만 미리 컴파일)
   const fg = new T.CylinderGeometry(1, .12, 1, 18, 1, true); fg.translate(0, -.5, 0);
@@ -487,7 +487,7 @@ function buildSpace() {
     stars.frustumCulled = false; scene.add(stars);
     scene.add(new T.PointLight(0xfff4e6, 9, 0, 0), new T.HemisphereLight(0x9aa8c0, 0x202028, 1.1));
     // 내 우주선: 나로호 2단과 같은 모양을 작게
-    const shipM = new T.Mesh(stageGeo(2, -31), new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15, side: T.DoubleSide }));
+    const shipM = stageMesh(2, new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15, side: T.DoubleSide }), -31);
     shipM.rotation.x = -PI / 2; shipM.scale.setScalar(.022);
     const ship = new T.Group(), jet = new T.Sprite(new T.SpriteMaterial({ map: glowTex([[0, '#fff2d0ff'], [.3, '#ff9a3aaa'], [1, '#ff500000']]), blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
     jet.position.z = .16; jet.raycast = () => {}; ship.add(shipM, jet); scene.add(ship);

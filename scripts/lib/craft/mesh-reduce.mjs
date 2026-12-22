@@ -133,3 +133,32 @@ export function reduce(M, { eps = .003, line = eps * .5, bend = .1, passes = 14 
   for (let t = 0; t < nt; t++) if (live[t]) for (let k = 0; k < 3; k++) { const v = T[t * 3 + k] * 3, w = W[t * 3 + k] * 6; out.p.push(P[v], P[v + 1], P[v + 2]); out.n.push(A[w], A[w + 1], A[w + 2]); out.c.push(A[w + 3], A[w + 4], A[w + 5]); }
   return out;
 }
+
+/**
+ * 멀리서 볼 때 쓰는 모습의 바탕: 대각선이 part(m)보다 작은 부품은 빼고, 폭이 paint(m)보다 가는 칠(문틈, 창틀)은 옆 색에 묻는다.
+ * 이음선이 줄어 reduce 가 훨씬 크게 접을 수 있다
+ */
+export function simplify(M, { part, paint }) {
+  const nt = M.p.length / 9, ids = new Map(), V = [], pt = k => [M.p[k], M.p[k + 1], M.p[k + 2]];
+  for (let i = 0; i < nt * 3; i++) { const key = pt(i * 3).map(q => round(q * 2e4)).join(); if (!ids.has(key)) ids.set(key, ids.size); V.push(ids.get(key)); }
+  const edges = new Map(), far = (a, b) => sqrt(a.reduce((s, q, k) => s + (q - b[k]) ** 2, 0));
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const i = t * 3 + k, j = t * 3 + (k + 1) % 3, a = min(V[i], V[j]), b = max(V[i], V[j]); if (a === b) continue; const e = a * ids.size + b; if (!edges.has(e)) edges.set(e, { l: far(pt(i * 3), pt(j * 3)), t: [] }); edges.get(e).t.push(t); }
+  const next = Array.from({ length: nt }, () => []); for (const { l, t } of edges.values()) for (const a of t) for (const b of t) if (a !== b) next[a].push([b, l]);
+  const flood = same => { const g = new Int32Array(nt).fill(-1), list = []; for (let s = 0; s < nt; s++) if (g[s] < 0) { const q = [s]; g[s] = list.length; for (const t of q) for (const [b] of next[t]) if (g[b] < 0 && same(t, b)) { g[b] = g[s]; q.push(b); } list.push(q); } return [g, list]; };
+  const c = [...M.c], hue = t => c[t * 9] * 1e6 + c[t * 9 + 1] * 1e3 + c[t * 9 + 2];
+  const area = t => { const [a, b, d] = [0, 3, 6].map(k => pt(t * 9 + k)), x = b.map((q, k) => q - a[k]), y = d.map((q, k) => q - a[k]); return sqrt((x[1] * y[2] - x[2] * y[1]) ** 2 + (x[2] * y[0] - x[0] * y[2]) ** 2 + (x[0] * y[1] - x[1] * y[0]) ** 2) / 2; };
+  for (let pass = 0; pass < 3; pass++) {
+    const [g, list] = flood((a, b) => hue(a) === hue(b));
+    list.map((q, i) => ({ q, i, s: q.reduce((s, t) => s + area(t), 0) })).sort((a, b) => a.s - b.s).forEach(({ q, i, s }) => {
+      const side = new Map(); let rim = 0; for (const t of q) for (const [b, l] of next[t]) if (g[b] !== i) { rim += l; const e = side.get(hue(b)) || { l: 0, b }; e.l += l; side.set(hue(b), e); }
+      if (!rim || 2 * s / rim > paint) return;
+      const { b } = [...side.values()].reduce((a, e) => e.l > a.l ? e : a), k = c.slice(b * 9, b * 9 + 3); for (const t of q) for (let j = 0; j < 9; j++) c[t * 9 + j] = k[j % 3];
+    });
+  }
+  const [, parts] = flood(() => true), out = { p: [], n: [], c: [] };
+  for (const q of parts) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const t of q) for (let k = 0; k < 9; k++) { lo[k % 3] = min(lo[k % 3], M.p[t * 9 + k]); hi[k % 3] = max(hi[k % 3], M.p[t * 9 + k]); }
+    if (far(lo, hi) >= part) for (const t of q.sort((a, b) => a - b)) for (let k = 0; k < 9; k++) { out.p.push(M.p[t * 9 + k]); out.n.push(M.n[t * 9 + k]); out.c.push(c[t * 9 + k]); }
+  }
+  return out;
+}

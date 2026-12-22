@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
-import { loadCraft } from '../public/app-ext/craft-pack.js';
+import { loadCraft, byDistance } from '../public/app-ext/craft-pack.js';
 import { craft } from '../scripts/lib/craft/aircraft-models.mjs';
 import { reduce, stitch } from '../scripts/lib/craft/mesh-reduce.mjs';
 import { stamp } from '../scripts/bake-aircraft-models.mjs';
@@ -12,8 +12,8 @@ import { stamp } from '../scripts/bake-aircraft-models.mjs';
 const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
 globalThis.fetch = async url => new Response(url instanceof URL ? fs.readFileSync(url) : read(url.replace('fleet-core', 'fleet-pack')));
 // 받은 색인 메시를 삼각형마다 꼭짓점 3개로 펴서 본다
-const flat = m => ({ p: Array.from(m.idx).flatMap(i => [...m.pos.subarray(i * 3, i * 3 + 3)]), n: Array.from(m.idx).flatMap(i => [...m.norm.subarray(i * 3, i * 3 + 3)]), c: Array.from(m.idx).flatMap(i => [...m.col.subarray(i * 3, i * 3 + 3)]) });
-const load = async n => { const d = await loadCraft(n); return { body: flat(d.body), glass: d.glass && flat(d.glass), parts: d.parts.map(p => ({ ...p, mesh: flat(p.mesh) })) }; };
+const flat = (m, far) => { const idx = Array.from(m.near ? far ? m.idx.subarray(m.near * 3) : m.idx.subarray(0, m.near * 3) : m.idx), open = a => idx.flatMap(i => [...a.subarray(i * 3, i * 3 + 3)]); return { p: open(m.pos), n: open(m.norm), c: open(m.col) }; };
+const load = async (n, far) => { const d = await loadCraft(n); return { body: flat(d.body, far), glass: d.glass && flat(d.glass, far), parts: d.parts.map(p => ({ ...p, mesh: flat(p.mesh, far) })) }; };
 const count = d => [d.body, d.glass, ...d.parts.map(p => p.mesh)].reduce((a, m) => a + (m ? m.p.length / 9 : 0), 0);
 assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../scripts/lib/craft/baked.json', import.meta.url))), stamp(), 'run node scripts/bake-aircraft-models.mjs');
 function check(name, M) {
@@ -55,6 +55,20 @@ for (const [id, [[, , length, , height], width, tol]] of Object.entries(SIZE)) {
   const full = craft('plane').body, small = reduce(stitch(full), { eps: .004, line: .002, bend: .12 }), a = area(full), b = area(small);
   assert.ok(small.p.length < full.p.length * .5);
   for (const c in a) assert.ok(Math.abs(b[c] - a[c]) < .02 + a[c] * .01, `painted area ${c}: ${a[c]} -> ${b[c]}`);
+}
+
+// 먼 모습: 삼각형은 가까운 모습의 3분의 1 아래, 크기는 거의 같다
+for (const [id, tol] of [['plane', .1], ['heli', .1], ['heli-police', .1], ['airliner', .25], ['stage1', .2], ['stage2', .2]]) {
+  const a = await load(id), b = await load(id, true), box = d => bounds([[d.body], ...d.parts.map(p => [p.mesh, p.at])]);
+  check(id + ' far', b.body); b.parts.forEach(p => check(id + ' far ' + p.name, p.mesh));
+  assert.ok(count(b) < count(a) / 3, `${id} far ${count(b)} of ${count(a)}`);
+  const p = box(a), q = box(b); for (const k of 'xyz') { near(q.min[k], p.min[k], tol, id + ' far min ' + k); near(q.max[k], p.max[k], tol, id + ' far max ' + k); }
+}
+{ // 거리에 따라 구간이 바뀌고, 당겨 보면(좁은 시야각) 가까운 모습을 쓴다
+  const { body: d } = await loadCraft('heli'), g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(d.idx, 1));
+  const m = byDistance(new T.Mesh(g), d), cam = new T.PerspectiveCamera(60, 1, .1, 1000), draw = z => { cam.position.z = z; cam.updateMatrixWorld(); cam.updateProjectionMatrix(); m.onBeforeRender(null, null, cam); return g.drawRange.start; };
+  assert.equal(draw(d.swap - 5), 0); assert.equal(draw(d.swap + 5), d.near * 3); assert.equal(g.drawRange.start + g.drawRange.count, d.idx.length);
+  m.onBeforeShadow(null, m, cam); assert.equal(g.drawRange.start, d.near * 3); cam.fov = 20; assert.equal(draw(d.swap + 5), 0); assert.equal(g.drawRange.count, d.near * 3);
 }
 
 // 게임 관리자로 여객기 몰기
