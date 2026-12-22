@@ -13,6 +13,7 @@ const rect=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]];
 // Raised neutral lettering. The centre names are place identifiers.
 // There are no corporate badges or proprietary sign images.
 const outlines={
+  T:'11 91/51 5a',
   방:'11 15 55 51/13 53/71 76/73 93/37 67 78 79 6a 3a 29 28 37',
   송:'51 52 24/52 84/54 56/16 96/37 67 78 79 6a 3a 29 28 37',
   0:'31 71 82 89 7a 3a 29 22 31', 2:'23 32 41 71 82 84 28 2a 8a',
