@@ -1,7 +1,7 @@
 // 서울 보도 가로등 + 야간 발광, 상세 Near 간선도로 보도 스냅, 추가 Draw Call ≤ 2
 import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
-import { pointInPoly, sunSetAt, tracePass, treeLamps } from '../streamer.js';
+import { pointInPoly, tracePass, treeLamps } from '../streamer.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreetlightPlacementScratch, placeStreetlights, placeStreetlightsSteps } from './streetlight-placement.js';
@@ -172,18 +172,8 @@ export function treeLampList(lamps, x, z, k, out, limit = 16, more) {
   return n;
 }
 
-// The sunset preset starts over an hour before the sun is down. Lamps glow dimly
-// until then and reach full output about 15 minutes after sunset. A sunset
-// chosen by hand at another hour keeps the fixed level.
-export function lampLevel(tod, hour, set) {
-  const late = hour - set;
-  return tod === 'sunset' && Math.abs(late) < 1.3 ? .25 + .75 * Mmin(1, Mmax(0, late * 4 + .5) / 1.5) : TOD_GLOW[tod] || 0;
-}
-const lampNow = tod => {
-  if (tod !== 'sunset') return lampLevel(tod);
-  const g = globalThis.__game, at = g?.env?.sunAt;
-  return lampLevel(tod, g?.clockH?.(), at && sunSetAt(at.lat, at.lon)?.set);
-};
+// app-ext/street-glow.js replaces this so lamps come on with the real sunset.
+let lampNow = tod => TOD_GLOW[tod] || 0;
 export function stepTodGlow(uGlow, tod, dt) {
   const t = lampNow(tod);
   uGlow.value += (t - uGlow.value) * (1 - Mexp(-1.5 * dt));
@@ -357,7 +347,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     get glow() { return uGlow.value; },
     get lamps() { return placedLamps; },
     // Alley lights and shelter canopies: [{ hx, hz, y, h, dim }].
-    get lowLamps() { return near; },
+    get lowLamps() { return near; }, set level(f) { lampNow = f; },
     set mapped(on) { if (on !== mapped) { mapped = on; poolMat.uniforms.uPool.value = +!on; tlV = NaN; } },
     get version() { return version; },
     // Not a placement change: the version stays, only the lamp list is built again.

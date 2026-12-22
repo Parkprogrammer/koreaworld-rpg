@@ -1,9 +1,8 @@
 // Lamp light as one map: shader patch, sources, falloff, when it is drawn again.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createStreetGlow, falloff, glowSources, openShare, patchGlow } from '../public/app-ext/street-glow.js';
+import { createStreetGlow, falloff, glowSources, lampLevel, openShare, patchGlow } from '../public/app-ext/street-glow.js';
 import { patchChunks } from '../public/app-ext/far-shadow.js';
-import { lampLevel } from '../src/props/streetlights.js';
 
 const squeeze = s => s.replace(/[ \t]+/g, ' ').replace(/ ?([=+*?:,;(){}<>&-]) ?/g, '$1');
 const { lights_fragment_begin, shadowmap_pars_fragment } = THREE.ShaderChunk;

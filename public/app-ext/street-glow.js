@@ -57,6 +57,21 @@ export const openShare = hour => {
   return h < 16 ? 1 : Math.max(.2, 1 - (h - 16) * .2);
 };
 
+// The sunset preset starts over an hour before the sun is down. Lamps glow dimly
+// until then and reach full output about 15 minutes after sunset. A sunset
+// chosen by hand at another hour keeps a fixed level.
+export function lampLevel(tod, hour, set) {
+  if (tod !== 'sunset') return tod === 'night' ? 1 : 0;
+  const late = hour - set;
+  return Math.abs(late) < 1.3 ? .25 + .75 * Math.min(1, Math.max(0, late * 4 + .5) / 1.5) : .6;
+}
+
+let times = null;
+const levelNow = tod => {
+  const game = globalThis.__game, at = tod === 'sunset' && game?.env?.sunAt;
+  return lampLevel(tod, game?.clockH?.(), at && times?.(at.lat, at.lon)?.set);
+};
+
 // Height of the light, reach in metres, strength, white (0 lamp, 1 shop).
 // Strengths are relative to a street lamp and estimated, as are the lamp
 // positions themselves. Shop fronts come from the ground floor signs.
@@ -69,6 +84,7 @@ export function glowSources(lamps, low, fronts = [], open = 1, out = []) {
 }
 
 export function createStreetGlow({ THREE, scene, sun, renderer }) {
+  import(new URL('../lib/sun-times.js', import.meta.url).href).then(m => { times = m.sunTimes; }, () => {});
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, depthBuffer: false });
   // The game bundles only some of three's classes. The renderer reads fields, so
   // a plain light with those of a spot light will do. The map is laid flat over
@@ -135,7 +151,7 @@ void main() {
     update(x, y, z, now = performance.now(), game = globalThis.__game) {
       const lights = game?.streetlights;
       const glow = lights?.glow || 0, on = light.visible && glow > .01;
-      if (lights) lights.mapped = light.visible;
+      if (lights) { lights.mapped = light.visible; lights.level = levelNow; }
       light.intensity = on ? STRENGTH * glow * glow : 0;
       if (!on) return false;
       const next = lights.lowLamps;
