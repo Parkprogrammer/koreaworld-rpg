@@ -208,11 +208,11 @@ def jersey_top(q, base, colour=(.60, .60, .59), stripes=None, number=None, pocke
     if pocket_: pocket(T, 'pocketL', 'front', .045, -.20, .105, .120)
     T.done(); S = Sheet(q, colour, pixels); S.trim = T; S.noise(.03, .012); th = np.array(colour) * .82
     if stripes is not None:
-        c, wide, gap = stripes; deep = q['panels'].get('front').p[:, 1].min()
+        c, wide, gap = stripes
         for n in q['panels']:
             if n[:3] in ('nec', 'cuf', 'rib'): continue
-            off = 0 if n in BODY else -.13; p = q['panels'][n].p
-            for y in np.arange(-.10, deep - .1, -gap): S.line(n, np.array([[p[:, 0].min() - .01, y - off * 0], [p[:, 0].max() + .01, y]]), wide, 0, c, soft=.0002)
+            p = q['panels'][n].p; lo, hi = p.min(0), p.max(0)            # only inside the panel's own box: its neighbours lie close by on the sheet
+            for y in np.arange(-.10 if n in BODY else hi[1] - .06, lo[1] + .012, -gap): S.line(n, np.array([[lo[0], y], [hi[0], y]]), wide, 0, c, soft=.0002)
     edges(S, skip=('pocketL',), ends=('hem', 'wrist') + (() if 'cuffL0' in q['panels'] else ('armhole',) if 'sleeveL' not in q['panels'] else ()), thread=th, gain=.88, dip=-.6, ridge=.15, wide=.006); creases(S, 2.4, sleeves=False)
     for n in q['panels']:
         if n[:3] in ('nec', 'cuf') and ribs: ribbing(S, n, .0030, .5, .9); S.shade(n, S.edge(n, 'd', 'c'), .004, .75, .001)

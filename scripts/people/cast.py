@@ -132,7 +132,7 @@ WARDROBE = {
     'jeogori': dict(kind='jeogori', layer=2, over=dict(f=['chima'], m=['baji']), paint='silk', sew={'f': {}, 'm': dict(lengthBonus=.12, chestEase=.22, hipsEase=.24, sleeves=(.040, .125))}, look={}),
     'chima': dict(kind='chima', layer=1, paint='silk_skirt', sew={'f': {}}, look={}),
     'baji': dict(kind='trousers', layer=1, paint='silk_trousers', sew={'any': dict(lengthBonus=-.050, narrow=(1.36, 1.55), seatEase=.12, crotchDrop=.05, rib=.050, grip=.50)}, look={}),
-    'durumagi': dict(kind='robe', layer=4, over=['jeans', 'sweater'], paint='silk', sew={'any': dict(longer=.64, flare=.085, lengthBonus=.12, chestEase=.28, hipsEase=.32, bicepsEase=.50, v=.17, sleeves=(.045, .130))}, look={}),
+    'durumagi': dict(kind='robe', layer=4, over=['baji', 'sweater'], paint='silk', sew={'any': dict(longer=.64, flare=.085, lengthBonus=.12, chestEase=.28, hipsEase=.32, bicepsEase=.50, v=.17, sleeves=(.045, .130))}, look={}),
     'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }
 SHOES = {k: dict(paint='leather', layer=.5, look={}) for k in ('sneakers', 'runners', 'derby', 'ankle-boots', 'winter-boots', 'flats', 'pumps', 'slides', 'loafers', 'work-boots', 'gomusin')}          # below trousers, above tights
