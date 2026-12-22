@@ -429,7 +429,7 @@ export function createOnline(g) {
       if (e.flight === flight.net.room) names.unshift('🧑‍✈️ '+e.name);
       else if (e.room === flight.net.room) names.push(e.name);
     }
-    const text = names.length ? '✈ '+flight.run.number+' · '+names.slice(0,2).join(' · ')+
+    const text = names.length ? '✈ '+flight.run.number+', '+names.slice(0,2).join(', ')+
       (names.length>2 ? ' +'+(names.length-2) : '') : '';
     if (manifestKey !== text) {
       dropSprite(manifest);
