@@ -255,7 +255,7 @@ export function createShellPool(root, scene, present, fast, now = () => performa
       g.dispose(); page.buf.clear();
     }
   }
-  if (typeof document === 'object') setInterval(sweep, 5e3); // between frames, never while a page is being drawn
+  if (typeof document === 'object') setInterval(sweep, 5e3).unref?.(); // between frames, never while a page is being drawn (unref: node tests exit)
 
   // Reserve the page first, then rebase worker indices without exposing a partial range.
   function* prepare(name, mat, recv, cast, pack, vis, sliced) {
