@@ -179,6 +179,7 @@ function checkGate(a,model,s) {
   target.fill(T,craft,parkedJets);
   const stages=new Set();
   for(let i=0;i<4000 && st.airRide;i++) {
+    ms+=100;
     trip.step(.1,scene,()=>new T.Group(),coll,v);
     target.boarding.update(p);
     stages.add(trip.stage);

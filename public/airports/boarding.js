@@ -95,7 +95,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         stand.extend(1);
         if(manual)manual(booking,stand);
         else {
-          st.airRide=passengerTrip(st,field,t,booking,toast);
+          st.airRide=passengerTrip(st,field,t,booking,toast,time);
           st.hallEye=true;
           toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
         }
