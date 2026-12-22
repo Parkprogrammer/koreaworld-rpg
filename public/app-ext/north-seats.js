@@ -171,7 +171,9 @@ function place([u,v,h,angle,kind]) {
   const dx=Math.abs(c*a)+Math.abs(s*b),dz=Math.abs(s*a)+Math.abs(c*b);
   const pts=[];
   for(const [i,j] of [[-a,b],[a,b],[a,-b],[-a,-b]])pts.push(x+c*i+s*j,z-s*i+c*j);
-  const hit={pts,x0:x-dx,x1:x+dx,z0:z-dz,z1:z+dz,low:y-.14,top:y+(kind ? .902 : .45)};
+  // Walking samples half a metre above the feet. Allow for the measured
+  // 11 cm grade across a seat while keeping the hip at the actual slab.
+  const hit={pts,x0:x-dx,x1:x+dx,z0:z-dz,z1:z+dz,low:y-.14,top:y+(kind ? .902 : .62)};
   return {x,y,z,yaw,kind,hit};
 }
 
@@ -186,8 +188,12 @@ export function createScenery({T,scene,collider,rows}) {
       const range=Math.hypot(p.x-x,p.z-z);
       if(range<d){best=p;d=range;}
     }
-    if(best)out.push({kind:'seat',x:best.x,y:best.y,z:best.z,yaw:best.yaw,
-      d,r:1.75,seatHeight:.45,label:'벤치에 앉기',icon:'🪑'});
+    if(!best)return;
+    // Slightly forward of the centre line, so standing up always takes
+    // the player towards the clear side rather than a random side on a tie.
+    const {yaw}=best;
+    out.push({kind:'seat',x:best.x+.035*Math.sin(yaw),y:best.y,z:best.z+.035*Math.cos(yaw),
+      yaw,d,r:1.75,seatHeight:.45,label:'벤치에 앉기',icon:'🪑'});
   }
   function bind(interact) {
     if(!interact?.register || link || closed)return;

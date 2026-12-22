@@ -57,19 +57,25 @@ try {
     }
     assert.equal(seen,rows.filter(r=>Math.hypot(r[0]/100-sx,r[1]/100-sz)<=220).length);
     assert.equal(collider.extra.length,seen);
-    assert.ok(collider.push({x,z},.19,y+.18));
-    assert.ok(!collider.push({x:sx,z:sz},.29,y+.18));
+    // Match walking.js, including the high side of a gently sloping path.
+    for(const height of [y+.5,y+.61])assert.ok(collider.push({x,z},.35,height));
+    assert.ok(!collider.push({x:sx,z:sz},.35,y+.5));
     if(kind){
       assert.ok(!nearby(x,z).some(p=>p.x===x && p.z===z));
       continue;
     }
     // A pair may face each other. Step past the midpoint to pick this one.
     pos.set(x-Math.sin(t)*.72,y,z+Math.cos(t)*.72);
-    assert.ok(!collider.push({x:pos.x,z:pos.z},.34,y+.18));
+    assert.ok(!collider.push({x:pos.x,z:pos.z},.35,y+.5));
     const [candidate]=nearby(pos.x,pos.z);
     assert.equal(candidate?.kind,'seat');
     assert.equal(candidate.seatHeight,.45);
-    assert.deepEqual([candidate.x,candidate.y,candidate.z],[x,y,z]);
+    assert.equal(candidate.y,y);
+    const stand={x:candidate.x,z:candidate.z};
+    assert.ok(Math.hypot(stand.x-x,stand.z-z)<.04);
+    assert.ok(collider.push(stand,.35,y+.5));
+    assert.ok(Math.hypot(stand.x-sx,stand.z-sz)<.44);
+    assert.ok(!collider.push(stand,.35,y+.5));
     assert.ok(Math.abs(candidate.yaw+t)<1e-10);
     assert.ok(Math.abs(candidate.d-.72)<1e-6);
     pos.y+=3;
