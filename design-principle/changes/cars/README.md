@@ -30,3 +30,7 @@ Before is `main` 1cee771a, drawn with the same camera and light. Orange marks ch
 세 단계 / Three levels: 왼쪽부터 디테일(중화질 이상에서 25 m 안), 일반(25 ~ 60 m, 저화질은 가까이도), 먼 거리(60 m 밖) 모델이다. 오른쪽 세 칸은 60 m에서 본 모습을 확대했다. 모델만 따로 그렸다. / From the left: detailed (within 25 m at medium quality and above), standard (25 to 60 m, and also up close at low quality) and far (beyond 60 m). The three on the right are seen from 60 m and enlarged. Standalone renders.
 
 <img src="levels.jpg" width="900" alt="Detailed, standard and far models up close and from 60 m">
+
+직접 모는 차 / Drivable cars: 왼쪽부터 디테일, 일반, 멀리다. 거리와 화질 기준은 거리의 차와 같다. 일반은 문과 실내를 남기고, 멀리는 문과 바퀴가 움직이지 않는다. 모델만 따로 그렸다. / From the left: detailed, standard and far, switched at the same distances and quality as street cars. The standard model keeps its doors and cabin. The far model has no moving doors or wheels. Standalone renders.
+
+<img src="drivable-levels.jpg" width="900" alt="Detailed, standard and far models of the drivable cars">

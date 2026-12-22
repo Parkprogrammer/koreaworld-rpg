@@ -3,7 +3,7 @@
 import { BufferAttribute } from 'three';
 import { outside, simplify } from './lighten.js';
 
-const STEP = [.010, .006, .004], ERROR = [.055, .007, .0026], NORMAL = [.002, .007, .012]; // metres, for the far, plain and detailed level
+const STEP = [.010, .006, .004], ERROR = [.055, .008, .0026], NORMAL = [.002, .007, .012]; // metres, for the far, plain and detailed level
 
 export function thin(root) {
   const { from, level } = root.userData.thin, mesh = root.children[0], g = mesh.geometry, get = k => Array.from(g.attributes[k].array);
