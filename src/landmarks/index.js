@@ -870,7 +870,6 @@ export function dreamForestElevatorY(el, z) {
 // 정적 문자열 경로라 Vite/rolldown이 랜드마크마다 별도 lazy 청크를 만든다.
 const loadCityHall = () => import('./hero-regions/hero-city-hall.js');
 const loadJongno = () => import('./hero-regions/hero-jongno.js');
-const loadNamsan = () => import('./hero-regions/hero-namsan.js');
 const loadCentralHan = () => import('./hero-regions/hero-central-han.js');
 const loadSoutheast = () => import('./hero-regions/hero-southeast.js');
 const loadWest = () => import('./hero-regions/hero-west.js');
@@ -881,19 +880,13 @@ const HERO_REGIONS = {
   'cheongwadae': loadCityHall,
   'bosingak': loadJongno,
   'cgp-gate': loadJongno,
-  'namsan-tower': loadNamsan,
   'national-museum': loadCentralHan,
   'war-memorial': loadCentralHan,
   'nodeul-island': loadCentralHan,
-  'assembly': loadCentralHan,
   'peace-gate': loadSoutheast,
-  'kspo-dome': loadSoutheast,
-  'jamsil-stadium': loadSoutheast,
   'dmc-mbc': loadWest,
-  'worldcup': loadWest,
   'dokripmun': loadCityHall,
   'eunpyeong-hanok': loadWest,
-  'gocheok-dome': loadWest,
   'botanic-greenhouse': loadWest,
   'dream-forest-tower': loadNortheast,
   'seoul-forest': loadNortheast,
@@ -1360,26 +1353,6 @@ export function createLandmarkManager({
     shader.fragmentShader = shader.fragmentShader.replace(tag, tag + '\ntotalEmissiveRadiance *= vColor.rgb;');
   };
 
-  // Commons: National Assembly Building of South Korea night view.jpg.
-  // Estimated downlight falloff in model metres, independent of terrain height.
-  const assemblyWash = heritageMaterial();
-  assemblyWash.emissive.setHex(0xffffff);
-  assemblyWash.onBeforeCompile = shader => {
-    const varying = 'varying float vAssemblyHeight;\n';
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvAssemblyHeight = position.y;');
-    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <emissivemap_fragment>', `
-      #include <emissivemap_fragment>
-      float h = vAssemblyHeight;
-      vec3 wash = h > 40.0
-        ? vec3(.82, .95, 1.) * (1. - .92 * smoothstep(42., 57., h))
-        : h > 34.0
-          ? vec3(1.4, 1.13, .75) * (.2 + smoothstep(34., 37., h))
-          : vec3(.92, .96, 1.) * (.14 + 1.6 * smoothstep(24., 33., h));
-      totalEmissiveRadiance *= wash * vColor.rgb;
-    `);
-  };
-
   const blueRoofMaterial = heritageMaterial();
   blueRoofMaterial.emissive.setHex(0x193d78);
 
@@ -1443,7 +1416,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: meta.id === 'assembly' ? assemblyWash : meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
+      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1778,7 +1751,7 @@ export function createLandmarkManager({
     nightGlowTint.value = lit(1, 0);
     if (LM.skyline) farMat.emissive.setScalar(lit(1, .35));
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
-    for (const [m, ...k] of [[mats.stone, .14, .04], [mats.metal, .09, .03], [mats.heritage, .24, .12], [assemblyWash, .84, .32], [bellPaint, .66, .38, .18],
+    for (const [m, ...k] of [[mats.stone, .14, .04], [mats.metal, .09, .03], [mats.heritage, .24, .12], [bellPaint, .66, .38, .18],
       [blueRoofMaterial, .32, .14], [mats.glow, 1.85, 1.15, lastTodId === 'morning' ? .35 : .18]]) m.emissiveIntensity = lit(...k);
     for (const e of entries) syncGlb(e);
     showTrim();
