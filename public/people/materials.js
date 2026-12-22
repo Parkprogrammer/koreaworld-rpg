@@ -76,7 +76,7 @@ export function createMaterials(THREE) {
         scalp = smoothstep(.15, .75, vColor.r) * (1. - inHand); open = mix(vColor.b, max(vColor.b, .94), vShut * smoothstep(1., .7, vLid.x));
         // colour is never even: patches of blood and pigment a few millimetres to centimetres wide
         vec3 broad = texture2D(uDet, vMapUv * uTile * .043).xyz, mid = texture2D(uDet, vMapUv.yx * uTile * .17).xyz; float patchy = (broad.z + mid.z - 1.) * (1. + aged);
-        diffuseColor.rgb *= uTone * (1. + fine.z * .06 * fineK) * mix(vec3(1.), vec3(1.03, .73, .70), clamp(vColor.g * mix(mix(.62, .34, uMake), 1., inHand) + patchy * .22 * (1. - .6 * made), 0., 1.)) * pow(vec3(1.02, .73, .70), vec3(uneven * .85)) * (1. + patchy * vec3(.03, .05, .06)) * mix(vec3(.90, .86, .84), vec3(1.), smoothstep(.1, .75, open));
+        diffuseColor.rgb *= uTone * (1. + fine.z * .06 * fineK) * mix(vec3(1.), vec3(1.03, .73, .70), clamp(vColor.g * mix(mix(.72, .50, uMake), 1., inHand) + patchy * .22 * (1. - .6 * made), 0., 1.)) * pow(vec3(1.02, .73, .70), vec3(uneven * .85)) * (1. + patchy * vec3(.03, .05, .06)) * mix(vec3(.90, .86, .84), vec3(1.), smoothstep(.1, .75, open));
         { // freckles, sun spots, blush, beard shadow and moles on the face; folds, veins and spots on the hands
           float f = 1. - inHand, sun = uMark.z * mark.b * mix(1., .9, inHand);
           diffuseColor.rgb *= mix(vec3(1.), vec3(.80, .62, .50), f * mark.g * uMark.y) * mix(vec3(1.), vec3(.80, .66, .55), clamp(sun, 0., 1.));
@@ -189,8 +189,8 @@ export function createMaterials(THREE) {
           iris = ((vMapUv - .5) * 2. - vGaze) / uIrisR; float r = length(iris); dome = smoothstep(1.06, .86, r);
           vec2 q = iris - vec2(dot(V, tu), dot(V, tv)) / max(dot(V, N), .4) * .30 * sqrt(max(0., 1. - r * r));
           vec4 t = texture2D(map, q * .22 + .5); float l = t.g, in_ = smoothstep(.94, .86, length(q)), far = clamp(q.y, -1., 1.);
-          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.93, .89, .87), ir = uIris * (l * l * 2.6 + .12) * (.75 + .75 * smoothstep(-.7, .9, far)) * mix(.25, 1., in_);
-          diffuseColor.rgb = mix(white * mix(vec3(.86, .74, .70), vec3(1.), smoothstep(1.9, 1.35, r)), ir, smoothstep(1.03, .93, r)); }`],
+          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.93, .89, .87), ir = uIris * (l * l * 2.6 + .12) * (.75 + .75 * smoothstep(-.7, .9, far)) * mix(.45, 1., in_);
+          diffuseColor.rgb = mix(white * mix(vec3(.86, .74, .70), vec3(1.), smoothstep(1.9, 1.35, r)), ir, smoothstep(1.06, .86, r)); }`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .05, dome);'],
       ['#include <normal_fragment_maps>', 'normal = normalize(normal + (tu * iris.x + tv * iris.y) * .34 * dome);'],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
