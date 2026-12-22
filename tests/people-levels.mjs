@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { Store, createBatches, layoutOf } from '../public/people/batch.js';
 import { SHARE } from '../public/people/parts.js';
 import { QUALITY } from '../public/people/levels.js';
+import { patternPoints } from '../public/people/props.js';
+import { panelsOf } from '../public/people/shape.js';
 import { SLOTS } from '../public/people/parts-layout.js';
 
 // Store: random comings and goings never overlap, and everything given back joins up again
@@ -35,6 +37,14 @@ import { SLOTS } from '../public/people/parts-layout.js';
 
 for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0) <= [0, 0, 6500, 1700][l], `level ${l} is too heavy`);
 
+// Patterns follow the cloth: a deeply folded front keeps its lines as far apart as they were woven, and straight along the grain
+{
+  const J = { Neck: { p: [0, 1.5, 0] } }; for (const [S, x] of [['L', 1], ['R', -1]]) Object.assign(J, { [`UpperArm.${S}`]: { p: [.2 * x, 1.4, 0] }, [`Wrist.${S}`]: { p: [.5 * x, 1, 0] } });
+  const W = 21, H = 31, pos = [], uv = [], index = []; let x = -.12, z = .15; for (let i = 0; i < W; i++) { const a = i % 6 < 3 ? .9 : -.9; if (i) { x += .012 * Math.cos(a); z += .012 * Math.sin(a); } for (let j = 0; j < H; j++) { pos.push(x, 1.35 - j * .015, z); uv.push(.9 - i * .012 / 2, .1 + j * .015 / 2); if (i && j) { const q = i * H + j; index.push(q, q - 1, q - H, q - 1, q - H - 1, q - H); } } } // a sheet two metres wide, cut out mirrored
+  const n = pos.length / 3, panels = panelsOf(n + 1, index), { at, on } = patternPoints({ J, k: 1 }, new Float32Array(pos), new Float32Array(uv), panels, index); assert.equal(new Set(panels).size, 2); assert(on.every(q => q < 0));
+  for (let i = 1; i < W; i++) for (let j = 0; j < H; j++) { const q = (i * H + j) * 4, gap = at[q] - at[q - H * 4]; assert(Math.abs(gap - .012) < .0012, `lines ${gap} apart`); assert(Math.abs(at[q] - at[i * H * 4]) < 1e-5, 'a line leaves the grain'); }
+}
+
 const packs = process.env.PEOPLE_PACKS;
 if (packs) {
   const [{ createParts }, { createStore, createShelf }, { openMotion }, { MeshoptSimplifier }, { faceFor }] = await Promise.all([import('../public/people/parts.js'), import('../public/people/pack.js'), import('../public/avatar/motion-clips.js'), import('../public/lib/meshopt_simplifier.js'), import('../public/people/faces.js')]);
@@ -62,6 +72,10 @@ if (packs) {
   { const plain = { ...look, wear: [{ name: 'jeans' }, { name: 'hoodie', tint: 0x115533 }] }, dyed = { ...plain, wear: [plain.wear[0], { ...plain.wear[1], pattern: 'varsity' }] };
     for (const l of [0, 1, 2]) { const k = (await P.build(dyed, l)).kinds.cloth, n = k.position.length / 3; let sleeve = 0; assert.equal(k.pat.length, n * 4); for (let i = 0; i < n; i++) if (k.color[i * 4 + 3] >= 128 && k.pat[i * 4 + 3]) sleeve++; assert(sleeve > n * .05 && sleeve < n * .6, `level ${l}: ${sleeve} of ${n} points on sleeves`); assert((await P.build(plain, l)).kinds.cloth.pat.every(x => !x)); }
     const mean = m => m.color.reduce((a, x) => a + x, 0) / m.color.length, a = await P.build(plain, 3), b = await P.build(dyed, 3); assert.equal(b.slots.filter(s => s.uPattern).length, 1); assert(mean(b.mesh) > mean(a.mesh) + 3, 'light sleeves are seen from afar'); }
+  // the lines on a jacket run along the grain on every shape: no panel falls back to the round of the body, where one line would cross many
+  { const o = await P.build({ ...look, wear: [{ name: 'slacks' }, { name: 'shirt' }, { name: 'blazer', pattern: 'pin' }] }, 0), k = o.kinds.cloth, tilt = []; for (let i = 0; i < k.index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(q => k.index[i + q]), s = k.color[a * 4 + 3] >= 128 ? 2 : 0, f = (v, q) => k.pat[v * 4 + s + q] / 16383, u = (v, q) => k.uv[v * 2 + q]; if (!k.pat[a * 4 + 1]) continue;
+      const D = (u(b, 0) - u(a, 0)) * (u(c, 1) - u(a, 1)) - (u(c, 0) - u(a, 0)) * (u(b, 1) - u(a, 1)); if (Math.abs(D) < 1e-6) continue; tilt.push(Math.abs(((f(c, 0) - f(a, 0)) * (u(b, 0) - u(a, 0)) - (f(b, 0) - f(a, 0)) * (u(c, 0) - u(a, 0))) / D) / Math.abs(((f(b, 0) - f(a, 0)) * (u(c, 1) - u(a, 1)) - (f(c, 0) - f(a, 0)) * (u(b, 1) - u(a, 1))) / D || 1e-9)); }
+    assert(tilt.length > 3000); const straight = tilt.filter(x => x < .1).length / tilt.length; assert(straight > .9, `${straight} of a pinstripe jacket is straight`); }
   // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
