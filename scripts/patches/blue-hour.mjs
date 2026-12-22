@@ -51,6 +51,8 @@ uCitySkyglow*mix(mix(vec3(.038,.040,.051),vec3(.130,.125,.136),uOvc),
   vec3(.215,.196,.190),mix(hg*hg,hg,uOvc))`, false).trim().replace(/\n/g, '');
 
 export function sunsetSource(text) {
+  // The glow is used twice since twilight was added, so it gets a name.
+  text = text.replace(/vec3 sc=gl_FragColor\.rgb\+(uCitySkyglow\*[^;]+;)/, (_, glow) => `vec3 cityLight=${glow}vec3 sc=gl_FragColor.rgb+cityLight;`);
   if (text.split(cityStart).length !== 2 || !text.includes('vec3 cityLight=' + cityStart) || !text.includes('vec3 sc=gl_FragColor.rgb+cityLight;')) {
     throw new Error('Missing city skyglow');
   }
