@@ -228,7 +228,7 @@ if(lod>0.&&uCab[3]<1.5){
 float xs=clamp(.5*hw,.34,.41),zs=mix(zr,zf,.54),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
 float oL=pkd,oR=pkd*step(seed,.3),bL=pkd*rear*step(fract(seed*7.3),.18),bR=pkd*rear*step(fract(seed*13.7),.22);
 for(int i=0;i<2;i++){
-float t=abs(d.x)>.3*abs(d.z)?((i==0?xs:-xs)-o.x)/d.x:-1.;
+float t=abs(d.x)>abs(d.z)?((i==0?xs:-xs)-o.x)/d.x:-1.;
 if(t>0.&&t<tb){
 vec3 h=o+t*d;float y=h.y-yb;
 if(y>-.06&&h.y<yr&&h.z>zr&&h.z<zf){
@@ -239,7 +239,7 @@ if(a>.5){tb=t;kind=a;who=float(i)+(h.z<zs-.3?2.:0.);}
 }
 }
 for(int i=0;i<2;i++){
-float t=abs(d.z)>1e-4&&(i==0||rear>.5)?((i==0?zs:zb)-o.z)/d.z:-1.;
+float t=abs(d.z)>=abs(d.x)&&(i==0||rear>.5)?((i==0?zs:zb)-o.z)/d.z:-1.;
 if(t>0.&&t<tb){
 vec3 h=o+t*d;float y=h.y-yb+(i==0?0.:.04);
 if(y>-.06&&h.y<yr&&abs(h.x)<hw){
