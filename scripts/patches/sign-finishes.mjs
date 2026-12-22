@@ -157,7 +157,7 @@ if(vCoat<-.5){
 }else `;
 
 update('streamer-shaders',data=>{
-  data.plate=[plateVertex,plateInk];
+  data.plate.splice(0,2,plateVertex,plateInk); // the rest belongs to car-coat.mjs
   data.lettering=[grain,ink,surface];
 });
 
