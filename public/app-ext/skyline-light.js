@@ -244,8 +244,11 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       renderer.setRenderTarget(write);
       // globalThis.__koopReflectAll = 1 keeps everything in the capture for an A/B.
       if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
+      // Per-camera detail choices (prop-levels.js) keep the main view's.
+      globalThis.__koopCapture=true;
       renderer.render(scene,view);
     } finally {
+      globalThis.__koopCapture=false;
       for (const o of hidden.splice(0)) o.visible=true;
       u.uBlockMix.value=weight;
       renderer.setRenderTarget(previous);
