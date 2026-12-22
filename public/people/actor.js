@@ -102,7 +102,7 @@ export async function createSolo({ THREE, people, props, bank }, look, id = '') 
   return {
     obj, look, person, kit, driver, acts: driver.acts,
     step(dt, speed = 0, move, c, line = '') { if (gone) return; dt = dt > 0 ? Math.min(dt, .25) : 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, leg); this.pose(dt, c); },
-    pose(dt, c) { person.face.set(driver.pose(person, dt)); person.face.look(...driver.eyes(c)); person.settle(); kit.hold(driver.acts.needs()); kit.update(dt); },
+    pose(dt, c) { person.face.set(driver.pose(person, dt)); person.face.look(...driver.eyes(c)); person.settle(dt); kit.hold(driver.acts.needs()); kit.update(dt); },
     dispose() { if (gone) return; gone = true; kit.dispose(); person.dispose(); obj.removeFromParent(); },
   };
 }
