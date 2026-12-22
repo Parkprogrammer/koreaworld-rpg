@@ -82,3 +82,20 @@ An umbrella that changes hands or covers two people is still today's model, with
 - In a thick coat the lower arm can sink a little into the chest in `think`.
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
 - In the shared crowd clear lenses of glasses are left out (only the frame is drawn).
+
+## The player in every place
+
+`public/people/player-moves.js` adds the movements that only the player makes: `leap`, `thrown`, `sprawl`, `sleep`, `stir`, `scrub`, `wash_face`, `wash_hair`, `pour`, `sort`, `pat`, `gamepad`, `sing`, `handle`, `grab`, `duck`, `tuck`, `drive`, `breaststroke_swim`, `crawl_swim`, `climb_out`.
+
+A place says what is being done and `player.js` picks the movement. Today's avatar reads none of this.
+
+| Where | Hint |
+|---|---|
+| home | `st.seat.doing` is the running activity; `HOME` in `player-moves.js` maps its key. `st.seat.indoors` puts slippers on |
+| shop seat | `st.seat.doing = { do: 'eat' }` for as long as the meal lasts |
+| car doors, being knocked down | `st.seat.doing = { do, arg: { k }, upright, still, off, lie }` |
+| at the wheel | `st.doing = { do: 'drive', sit }` |
+
+`upright` undoes the rigid lean of the whole person, `still` stops the walk, `off` and `lie` take away the shade on the ground. A citizen the player lives as keeps the face and clothes seen in the street until they are changed in the wardrobe.
+
+Test: `node tests/people-player.mjs`.
