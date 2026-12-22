@@ -27,6 +27,16 @@ await checkFittedTowers(sites,'-10_4',({site,u,v,h,roof,point,coll})=>{
     assert.equal(roofStop(coll,paving.x,paving.z,paving.y),undefined);
     roof(15,-35.2,40.63);
     roof(7.4,-16.6,20.71);
+    // At suit speed the horizontal eave is thin enough to cross within
+    // a single step. Pass underneath and above, but stop at beam height.
+    const approach=y=>{
+      const start=point(17.77,23,y),end=point(17.77,14.72,y);
+      const velocity=end.clone().sub(start).multiplyScalar(20);
+      return coll.slideFlight(start,end,velocity,.05);
+    };
+    assert.equal(approach(108),false);
+    assert.equal(approach(110.21),true);
+    assert.equal(approach(111.5),false);
     const q=point(u-11.78,v,h);
     assert.ok(coll.roofAt(q.x,q.z,Infinity)<q.y-4);
   }else{
