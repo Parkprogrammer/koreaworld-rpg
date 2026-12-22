@@ -2,6 +2,7 @@
 // 경비행기(4인승 단발기), 헬리콥터(중형 기동헬기), A321neo급 여객기, 낙하산: 3D 모델 붙이기와 공력 물리
 // 형상은 public/craft/*.bin (원본 scripts/lib/craft/aircraft-models.mjs, 굽기 scripts/bake-aircraft-models.mjs). 고른 기체의 파일만 받는다.
 import { loadCraft, byDistance } from './craft-pack.js';
+import { HULLS, createContacts, settle, touchdown } from './fleet-contacts.js';
 
 export const JET_ID = 'airliner';
 
@@ -68,7 +69,9 @@ function stepJet(c, ud, lr, acc, brk, boost, air, dt) {
   c.vy = lerp(c.vy || 0, lerp(-JET.sink * 2, c.speed * sin(c.pitch) * 1.15, lift), min(1, dt * (air ? 1.2 : 2.5)));
 }
 
+let contacts, contactsOf;
 function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, coll) {
+  if (contactsOf !== coll) { contactsOf = coll; contacts = createContacts(coll); }
   const FC = getSh().ui.fltC, [fb, side, boost, ud, acc, brk] = axes(keys), lr = -side;
   const g = heightAt(c.pos.x, c.pos.z), isJ = id === JET_ID, isC = id === FC[5] || isJ;
   if (isJ) stepJet(c, ud, lr, acc, brk, boost, c.pos.y > g + .35, dt);
@@ -85,20 +88,34 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
     }
     c.vy = lerp(c.vy || 0, max(0, c.speed - 11) * (.42 + max(-.15, c.pitch || 0) * 1.8) - 5.5, min(1, dt * 3));
   } else {
-    c.vy = lerp(c.vy || 0, ud * (boost ? 34 : 22), min(1, dt * 3.5));
+    // 땅이 가까우면 하강을 늦춰 사뿐히 앉는다. 부스트(Shift)로 내리꽂으면 그대로 부딪힌다
+    const sink = max(ud * (boost ? 34 : 22), boost ? -34 : -2 - 1.2 * max(0, c.pos.y - g));
+    c.vy = lerp(c.vy || 0, sink, min(1, dt * 3.5));
     c.speed = lerp(c.speed, fb * (boost ? 92 : 66), min(1, dt * 2.4));
     c.yaw += lr * 1.45 * dt;
     const air = c.pos.y > g + .3;
     c.pitch = air ? clamp(-c.speed / 130, -.35, .28) : 0; c.roll = air ? clamp(-lr * .28, -.35, .35) : 0;
   }
-  const fx = -sin(c.yaw), fz = -cos(c.yaw), py = c.pos.y;
-  c.pos.x += fx * c.speed * dt; c.pos.z += fz * c.speed * dt; c.pos.y += c.vy * dt;
-  if (c.pos.y < 200) coll?.push?.(c.pos, isJ ? 2.6 : 1.8, c.pos.y + .8);
+  const py = c.pos.y, air = py > g + .35, tilt = (isC ? -1 : 1) * (c.roll || 0);
+  settle(c, dt, air);
+  const hit = contacts.move(c, id, dt, tilt, g);
+  if (hit) c.onHit?.(hit.closing, -hit.nx, -hit.nz);
+  // 지붕과 갑판을 뚫고 지나가지 않도록 내려가기 전 높이에서 바닥을 찾는다
   const g1 = heightAt(c.pos.x, c.pos.z);
-  if (c.pos.y <= g1) { c.pos.y = g1; if (c.vy < 0) c.vy = 0; if (!isC) c.speed *= pow(.2, dt); }
+  c.pos.y += c.vy * dt;
+  if (c.pos.y <= g1) {
+    if (c.airT > .25) { // 활주 중 작은 턱에 튀는 것은 착륙이 아니다
+      // 착륙 장치가 받아 내는 만큼(gear, 추정)은 상하지 않는다
+      const imp = touchdown(c, heightAt, g1) - HULLS[id].gear;
+      if (imp > 3) { c.onHit?.(imp, 0, 0); c.speed *= max(.2, 1 - imp / 40); }
+    }
+    c.airT = 0; c.pos.y = g1; if (c.vy < 0) c.vy = 0; if (!isC) c.speed *= pow(.2, dt);
+  } else c.airT = (c.airT || 0) + dt;
+  c.agl = c.pos.y - g1;
+  const fx = -sin(c.yaw), fz = -cos(c.yaw), vx = fx * c.speed + (c.kickX || 0), vz = fz * c.speed + (c.kickZ || 0);
   const tall = isJ ? 6 : 2.4, ceil = coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, py, c.pos.y + tall) : Infinity;
   if (c.pos.y + tall > ceil) { c.pos.y = max(g1, ceil - tall); if (c.vy > 0) c.vy = 0; }
-  c.pos.y = min(c.pos.y, 2600); clampWorld(c.pos); velVec.set(fx * c.speed, c.vy, fz * c.speed);
+  c.pos.y = min(c.pos.y, 2600); clampWorld(c.pos); velVec.set(vx, c.vy, vz);
   mesh.position.copy(c.pos); mesh.rotation.set(0, 0, 0); mesh.rotateY(c.yaw); mesh.rotateX(c.pitch || 0); mesh.rotateZ((isC ? -1 : 1) * (c.roll || 0));
   if (isJ) {
     for (const n of ['fanL', 'fanR']) { const f = mesh.getObjectByName(n); if (f) f.rotation.z -= (5 + abs(c.speed) * .25) * dt; }

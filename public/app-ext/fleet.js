@@ -6,6 +6,7 @@ import { carLevels, lightLevel } from './fleet-light.js';
 import { thrust } from './fleet-thrust.js';
 import makeAircraft from './fleet-aircraft.js';
 import makeDamage from './fleet-damage.js';
+import { HULLS, fall } from './fleet-contacts.js';
 // 노면 붙잡는 힘(마른 길 1, 손으로 모는 차만): 빗길, 젖은 길 GRIP.wet(교통안전공단 2006~09 ABS 31개 차종 시속 100 km 급제동 마른 44.7, 젖은 48.9 m),
 //   눈길(눈 오는 중이나 3 cm 넘게 쌓임) GRIP.snow(추정: 눈길 마찰계수 0.3~0.4 / 마른 0.8로 흔히 듦), 언 길(weather.icy) GRIP.ice(교통안전공단 2022 시속 60 km 승용차 마른 10.1, 빙판 49.9 m).
 //   제동 감속, 회전 붙잡는 힘(steerRoad gk)에 곱하고, 가속은 바퀴가 헛돌아 min(1, 2 x 붙잡는 힘)(추정)
@@ -96,6 +97,8 @@ const fuelLoad = () => { try { const v = +globalThis.localStorage?.getItem(FUEL.
 const fuelMap = () => { try { const o = JSON.parse(globalThis.localStorage?.getItem(FUEL.keyBy) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 export const fuelLoadBy = id => { const v = +fuelMap()[id], t = tankOf(id); return Number.isFinite(v) && v >= 0 ? Math.min(t, v) : id === 'sedan_c' ? Math.min(t, fuelLoad()) : t; };
 export const fuelSaveBy = (id, l) => { try { const o = fuelMap(); o[id] = +(+l).toFixed(2); globalThis.localStorage?.setItem(FUEL.keyBy, JSON.stringify(o)); } catch {} };
+// 기체가 부딪혀 상했을 때(35 % 아래는 fleet-damage.js 의 불 경고가 대신한다)
+const AIR_HIT = '💥 기체가 부딪혔어요. 내구도 {n}%';
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
 const { createAircraft, loadAircraft, createParachute, updateAircraft } = makeAircraft(__lib), { createCarDamage } = makeDamage(__lib);
@@ -111,10 +114,22 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   const damage = createCarDamage({ scene, st, onToast, onWreck: () => onModeChange?.('wreck') });
   damage.onRepair = () => selectVehicle(currentId, true);
   st.car.onHit = (imp, nx, nz, percent) => {
-    if (isAir(currentId)) return;
+    const hp = st.car.hp ?? 100;
     damage.hit(imp, nx, nz, percent);
+    if (isAir(currentId)) {
+      const left = Math.round(st.car.hp ?? 100);
+      if (left < Math.round(hp) && left >= 35) onToast?.((globalThis.__i18n?.tr?.(AIR_HIT) ?? AIR_HIT).replace('{n}', left));
+      return;
+    }
     if (imp > 6 && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode)
       st.car.eject = { imp, nx, nz };
+  };
+  // 하늘에 두고 내렸거나 터진 기체는 떨어진다
+  let loose = false;
+  // 기체가 앉을 수 있는 바닥: 땅, 도로, 다리, 배의 갑판, 건물 지붕
+  const padAt = (x, z) => {
+    const y = st.car.pos.y, s = sAt(x, z, y, 1.8), r = y > s + 1 ? coll?.roofAt?.(x, z, y, .6) ?? -Infinity : -Infinity;
+    return max(s, r);
   };
   const isAir = id => { const k = FleetSpecs[id]?.kind; return k === 'plane' || k === 'heli'; };
   // 두 하향등과 후미등의 노면 반사를 한 번에 그린다. 우측 갓길 쪽을 조금 더 멀리 비추고 가장자리를 서서히 감쇠한다.
@@ -213,7 +228,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       root.remove(model); disposeObject3D(model);
       attach(FleetModels.create(id));
     }, () => {});
-    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0, impactAir: false, eject: null, kickX: 0, kickZ: 0, spin: 0 });
+    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0, impactAir: false, eject: null, kickX: 0, kickZ: 0, spin: 0, drift: 0, agl: 0, smoke: HULLS[id]?.smoke });
+    loose = false;
     const g = sAt(c.pos.x, c.pos.z, c.pos.y);
     if (!isAir(id) || c.pos.y < g) c.pos.y = g;
     root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0);
@@ -361,6 +377,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (currentId === FC[8] && activeModel) thrust(activeModel, boost && spd > 8 ? min(1, spd / 45) : 0, boost && acc, dt, UI.fltN);
   }
 
+  function pose(c) {
+    root.position.copy(c.pos); root.rotation.set(0, 0, 0); root.rotateY(c.yaw); root.rotateX(c.pitch || 0);
+    root.rotateZ((FleetSpecs[currentId].kind === 'plane' ? -1 : 1) * (c.roll || 0));
+  }
   let departureModel;
   function update(dt, keys, velVec) {
     // Assemble the closed flight model while its parked counterpart is visible.
@@ -392,9 +412,26 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       return;
     }
     // 세워 둔 차가 멀리(1.2 km 밖) 있으면 그리지 않는다. 시청에서 9 km 밖 주차 차가 모바일 draw call 7개를 쓰고 있었다
-    if (st.mode !== 'drive') { st.car.kickX = st.car.kickZ = st.car.spin = 0; root.position.copy(st.car.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return; }
+    if (st.mode !== 'drive') {
+      const c = st.car;
+      if (c.vy > 0) loose = isAir(currentId); // 터지며 들썩인 기체도 다시 내려앉는다
+      if (loose) {
+        const imp = fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane');
+        if (imp) { loose = false; if (imp > 6) damage.hit(imp * 1.5); }
+        clampWorld(c.pos); c.agl = c.pos.y - padAt(c.pos.x, c.pos.z);
+        pose(c);
+      } else c.kickX = c.kickZ = c.spin = 0;
+      root.position.copy(c.pos); root.visible = (st.car.pos.x - st.pos.x) ** 2 + (st.car.pos.z - st.pos.z) ** 2 < 1.44e6; return;
+    }
     root.visible = true;
-    if (isAir(currentId) && activeModel) updateAircraft(root, currentId, st.car, keys, dt, (x, z) => sAt(x, z, st.car.pos.y, 1.8), clampWorld, velVec, coll);
+    if (isAir(currentId) && activeModel) {
+      const c = st.car;
+      if (c.wrecked) {
+        const fx = -sin(c.yaw), fz = -cos(c.yaw);
+        c.kickX = (c.kickX || 0) + fx * c.speed; c.kickZ = (c.kickZ || 0) + fz * c.speed; c.speed = 0;
+        fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane'); clampWorld(c.pos); velVec.set(c.kickX, c.vy, c.kickZ); pose(c);
+      } else updateAircraft(root, currentId, c, keys, dt, padAt, clampWorld, velVec, coll);
+    }
     else updateGroundVehicle(dt, keys, velVec);
     if(st.airPilot) {
       const c=st.car, h=c.pos.y-sAt(c.pos.x,c.pos.z,c.pos.y);
@@ -450,13 +487,17 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     dismount() {
       st.airPilot=null;
       const {pos,yaw}=st.car;
-      const bail=isAir(currentId) && pos.y>sAt(pos.x,pos.z,pos.y)+6;
-      st.car.drift=st.car.speed=0;
+      const c=st.car, bail=isAir(currentId) && pos.y>padAt(pos.x,pos.z)+6;
+      if (isAir(currentId) && pos.y>padAt(pos.x,pos.z)+.5) {
+        loose=true;
+        c.kickX=(c.kickX||0)-sin(yaw)*c.speed; c.kickZ=(c.kickZ||0)-cos(yaw)*c.speed;
+      }
+      c.drift=c.speed=0;
       if (bail) {
         st.pos.set(pos.x-cos(yaw)*2.5,pos.y-1.5,pos.z+sin(yaw)*2.5);
         st.onGround=false;
         st.vy=-2;
-      } else stepOut(st,sAt,coll);
+      } else stepOut(st,sAt,coll,isAir(currentId) ? max(2.2, FleetSpecs[currentId].body*.5+.6) : 2.2);
       return bail;
     },
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
