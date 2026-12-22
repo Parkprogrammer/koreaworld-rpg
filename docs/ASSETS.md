@@ -764,6 +764,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Data | Source | License |
 |---|---|---|
 | Buildings, roads, places, land use, rail, street furniture | OpenStreetMap contributors, Overture Maps Foundation | ODbL-1.0 (Overture non-OSM parts CDLA-Permissive-2.0) |
+| Reefs, shoals and small rocks around the coast (`public/data/sea-rocks.bin`, `scripts/bake-sea-rocks.py`) | OpenStreetMap contributors, through the Overture Maps base theme 2026-12-16.0. Outlines simplified to about 3 m. Rock shapes and heights above water are estimated | ODbL-1.0 |
 | Building footprints and floors | MOLIT V-World GIS building data, Building HUB | KOGL Type 1 |
 | Regional building footprints outside Seoul (`public/korea/m_*.bin` patch: polygons for rectangles, chunks past the old 440 cap) | Overture Maps Foundation buildings release 2026-11-18.0 (sources: OpenStreetMap contributors; East Asia building footprints by Shi et al., doi:10.5281/zenodo.8174931) | ODbL-1.0 (the Zenodo source is CC BY 4.0) |
 | Road names, regional centre lines and footprints | Ministry of the Interior and Safety [road name address map](https://business.juso.go.kr/jst/jstAddressCuration), TL_SPRD_MANAGE and TL_SPRD_RW | KOGL Type 1 |
