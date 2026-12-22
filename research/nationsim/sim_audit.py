@@ -36,6 +36,8 @@ DEFAULT_AGE65_SHARE_PCT = 20.03         # Statistics Korea / MOIS age 65+ share 
 DEFAULT_TFR = 0.75                      # Statistics Korea 2024 TFR
 REF_LONELINESS_RATE = 0.211             # KOSIS 2023 age 19+ loneliness rate (21.1%)
 REF_STRESS_RATE = 0.259                 # KDCA 2024 stress perception rate (25.9%)
+REF_LIFE_SAT_10 = 6.4                   # Statistics Korea Quality of Life (0-10 scale)
+REF_PANEL_SD_RATIO = 1.0                # Human survey dispersion ratio benchmark (Bisbee et al. 2024)
 
 
 def _is_finite_num(val: Any) -> bool:
@@ -127,6 +129,7 @@ class RealityAuditor:
         self.ref_tfr: float = DEFAULT_TFR
         self.ref_loneliness_rate: float = REF_LONELINESS_RATE
         self.ref_stress_rate: float = REF_STRESS_RATE
+        self.ref_life_sat_10: float = REF_LIFE_SAT_10
 
         self._load_references()
 
@@ -204,6 +207,62 @@ class RealityAuditor:
             age65 = _to_float((kt.get("ageStructure") or {}).get("national65"))
             if age65 is not None and age65 > 0:
                 self.ref_age65_share_pct = age65
+
+        # 6. Optional unified Korean calibration anchors (graceful fallback if absent)
+        anc = self._read_json("research/seoulsim/data/kr-calibration-anchors.json")
+        if anc:
+            lonely = _first_num(
+                anc,
+                (
+                    ("psycheAndSocial", "lonelinessRate"),
+                    ("psyche", "lonelyRate", "value"),
+                    ("psyche", "lonelyRate"),
+                    ("psyche", "lonelinessRate", "value"),
+                    ("psyche", "lonelinessRate"),
+                    ("social", "lonelyRate", "value"),
+                    ("social", "lonelyRate"),
+                    ("kosis", "lonelyRate", "value"),
+                    ("kosis", "lonelyRate"),
+                    ("lonelyRate", "value"),
+                    ("lonelyRate",),
+                ),
+            )
+            if lonely is not None and lonely > 0:
+                self.ref_loneliness_rate = _norm_rate_fraction(lonely)
+            stress = _first_num(
+                anc,
+                (
+                    ("psycheAndSocial", "stressPerceptionRate"),
+                    ("psyche", "stressRate", "value"),
+                    ("psyche", "stressRate"),
+                    ("social", "stressRate", "value"),
+                    ("social", "stressRate"),
+                    ("kdca", "stressRate", "value"),
+                    ("kdca", "stressRate"),
+                    ("stressRate", "value"),
+                    ("stressRate",),
+                ),
+            )
+            if stress is not None and stress > 0:
+                self.ref_stress_rate = _norm_rate_fraction(stress)
+            life_sat = _first_num(
+                anc,
+                (
+                    ("psycheAndSocial", "meanLifeSatisfaction10"),
+                    ("psyche", "lifeSat10", "value"),
+                    ("psyche", "lifeSat10"),
+                    ("psyche", "meanLifeSat", "value"),
+                    ("psyche", "meanLifeSat"),
+                    ("social", "lifeSat10", "value"),
+                    ("social", "lifeSat10"),
+                    ("qualityOfLife", "lifeSat10", "value"),
+                    ("qualityOfLife", "lifeSat10"),
+                    ("lifeSat10", "value"),
+                    ("lifeSat10",),
+                ),
+            )
+            if life_sat is not None and 0.0 < life_sat <= 10.0:
+                self.ref_life_sat_10 = life_sat
 
     def _add_check(
         self,
@@ -1087,12 +1146,179 @@ class RealityAuditor:
                 action="Inspect commute/macro shock stress weights in mind-service.",
             )
 
+    def _eval_panel_survey(self, checks: list[dict], gaps: list[dict], panel_survey: dict) -> None:
+        sample_count = _first_num(panel_survey, (("sampleCount",), ("sample_count",), ("n",)))
+        if sample_count is not None and sample_count <= 0:
+            return
+
+        # 1. Opinion dispersion ratio vs human survey benchmark (Bisbee et al. 2024 / Santurkar et al. 2023)
+        sd_ratio = _first_num(
+            panel_survey,
+            (
+                ("diversity", "sdRatioVsRef"),
+                ("diversity", "sd_ratio_vs_ref"),
+                ("sdRatioVsRef",),
+                ("sd_ratio_vs_ref",),
+            ),
+        )
+        if sd_ratio is not None:
+            delta = sd_ratio - REF_PANEL_SD_RATIO
+            if sd_ratio >= 0.65:
+                st = "ok"
+            elif sd_ratio >= 0.45:
+                st = "drift"
+            else:
+                st = "alert"
+            self._add_check(
+                checks,
+                gaps,
+                check_id="panel_variance_ratio",
+                domain="panel_diversity",
+                status=st,
+                measured={
+                    "human_survey_benchmark": REF_PANEL_SD_RATIO,
+                    "min_ok_ratio": 0.65,
+                    "reference": "Bisbee et al. 2024, Santurkar et al. 2023",
+                },
+                estimated=round(sd_ratio, 4),
+                delta=round(delta, 4),
+                unit="sd_ratio",
+                note=(
+                    "Simulated panel opinion SD ratio vs human survey benchmark "
+                    "(detects LLM/rule variance compression per Bisbee et al. 2024 and Santurkar et al. 2023)."
+                ),
+                action=(
+                    "Raise persona variance floor, preserve demographic heterogeneity, "
+                    "and avoid over-smoothing survey responses in mind-service."
+                ),
+            )
+
+        # 2. Test-retest self-consistency (Park et al. 2024 framing)
+        retest = _first_num(
+            panel_survey,
+            (
+                ("diversity", "testRetestConsistency"),
+                ("diversity", "test_retest_consistency"),
+                ("testRetestConsistency",),
+                ("test_retest_consistency",),
+            ),
+        )
+        if retest is not None:
+            delta = retest - 0.70
+            if retest >= 0.70:
+                st = "ok"
+            elif retest >= 0.50:
+                st = "drift"
+            else:
+                st = "alert"
+            self._add_check(
+                checks,
+                gaps,
+                check_id="panel_test_retest",
+                domain="panel_diversity",
+                status=st,
+                measured={
+                    "min_ok_consistency": 0.70,
+                    "reference_anchor": 0.85,
+                    "reference": "Park et al. 2024",
+                },
+                estimated=round(retest, 4),
+                delta=round(delta, 4),
+                unit="consistency_0_1",
+                note=(
+                    "Simulated panel test-retest self-consistency "
+                    "(Park et al. 2024 interview-grounded persona stability framing)."
+                ),
+                action="Strengthen memory/grounding anchors and lower ungrounded sampling noise in mind-service.",
+            )
+
+        # 3. Weighted life satisfaction (0-10) vs Statistics Korea Quality of Life (6.4)
+        life_sat = _first_num(
+            panel_survey,
+            (
+                ("weighted", "meanLifeSat"),
+                ("weighted", "mean_life_sat"),
+                ("meanLifeSat",),
+                ("mean_life_sat",),
+            ),
+        )
+        if life_sat is not None:
+            delta = life_sat - self.ref_life_sat_10
+            abs_d = abs(delta)
+            if abs_d <= 0.8:
+                st = "ok"
+            elif abs_d <= 1.5:
+                st = "drift"
+            else:
+                st = "alert"
+            self._add_check(
+                checks,
+                gaps,
+                check_id="panel_kosis_life_sat",
+                domain="panel_diversity",
+                status=st,
+                measured={
+                    "reference_life_sat_10": self.ref_life_sat_10,
+                    "max_ok_abs_delta": 0.8,
+                    "source": "Statistics Korea Quality of Life",
+                },
+                estimated=round(life_sat, 3),
+                delta=round(delta, 3),
+                unit="score_0_10",
+                note=(
+                    "Post-stratified panel mean life satisfaction compared against "
+                    "Statistics Korea Quality of Life benchmark (6.4 on 0-10 scale)."
+                ),
+                action="Apply bounded lifeSatDelta calibration in mind-service via KoreanStatsCalibrator.",
+            )
+
+        # 4. Weighted loneliness rate vs KOSIS 2023 (0.211)
+        lonely_raw = _first_num(
+            panel_survey,
+            (
+                ("weighted", "lonelyRate"),
+                ("weighted", "lonelinessRate"),
+                ("weighted", "lonely_rate"),
+                ("weighted", "loneliness_rate"),
+                ("lonelyRate",),
+                ("lonelinessRate",),
+            ),
+        )
+        if lonely_raw is not None:
+            lonely = _norm_rate_fraction(lonely_raw)
+            delta = lonely - self.ref_loneliness_rate
+            abs_d = abs(delta)
+            if abs_d <= 0.08:
+                st = "ok"
+            elif abs_d <= 0.16:
+                st = "drift"
+            else:
+                st = "alert"
+            self._add_check(
+                checks,
+                gaps,
+                check_id="panel_kosis_lonely",
+                domain="panel_diversity",
+                status=st,
+                measured={
+                    "reference_rate": self.ref_loneliness_rate,
+                    "max_ok_abs_delta": 0.08,
+                    "source": "KOSIS 2023",
+                },
+                estimated=round(lonely, 4),
+                delta=round(delta, 4),
+                unit="share",
+                note="Post-stratified panel loneliness rate compared against KOSIS 2023 benchmark (21.1%).",
+                action="Apply bounded lonelyDelta calibration and check social-tick contact rate in mind-service.",
+            )
+
     def evaluate(
         self,
         world_snapshot: dict,
         *,
         macro_state: dict | None = None,
         sentiment: dict | None = None,
+        panel_survey: dict | None = None,
         engine: Any = None,
         regions_obj: Any = None,
     ) -> dict:
@@ -1128,6 +1354,10 @@ class RealityAuditor:
         # Domain 4
         if isinstance(sentiment, dict) and sentiment:
             self._eval_sentiment(checks, gaps, sentiment)
+
+        # Domain 5: Panel survey diversity & variance-compression audit
+        if isinstance(panel_survey, dict) and panel_survey:
+            self._eval_panel_survey(checks, gaps, panel_survey)
 
         # Rank gaps: alerts first, then larger absolute delta
         gaps.sort(
