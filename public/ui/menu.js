@@ -10,6 +10,8 @@ const MAXP = 12, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', '
 export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad, toLL, toXZ, anyOpen, P, snap, getPerson }) {
   const s = { ...DEF, ...ld(LS) }, busy = [anyOpen], extra = [], root = $('ui-menu'), coach = $('ui-coach');
   const save = () => sv(LS, s), where = () => $('where')?.textContent.trim() || '';
+  // 항공기에서는 C 가 하강이라 시점은 V, 차고는 Shift+V
+  const inAir = () => !!st.airView || st.mode === 'drive' && !!globalThis.__game?.fleet?.isAircraft;
   const here = () => { const [a, o] = toLL(P.x, P.z); return { lat: +a.toFixed(5), lon: +o.toFixed(5) }; };
   const press = (code, shiftKey) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, shiftKey, key: code === 'Slash' ? '/' : code, bubbles: true })); };
   const isBusy = () => busy.some(f => { try { return f(); } catch {} });
@@ -130,8 +132,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
     const viewButton=travel.querySelector('[data-k=KeyC]');
     viewButton.hidden = indoor || st.mode === 'fly';
-    viewButton.querySelector('kbd').textContent=st.airView?'V':'C';
-    travel.querySelector('[data-k=KeyV] kbd').textContent=st.airView?'Shift+V':'V';
+    viewButton.querySelector('kbd').textContent=inAir()?'V':'C';
+    travel.querySelector('[data-k=KeyV] kbd').textContent=inAir()?'Shift+V':'V';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
@@ -367,8 +369,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (d.sky != null) { env.pinTod(d.sky); return showSky(); }
     if (d.k) {
       close();
-      if(st.airView && d.k==='KeyC')return st.airView.next();
-      return press(d.k, !!d.sh || !!st.airView && d.k==='KeyV');
+      if(inAir() && d.k==='KeyC'){const cj=globalThis.__game?.cj;return cj?.setFp(!cj.fp);}
+      return press(d.k, !!d.sh || inAir() && d.k==='KeyV');
     }
     if (d.c) { close(); return $(d.c)?.click(); }
     if (d.a) return ACT[d.a]();
