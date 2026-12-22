@@ -50,7 +50,7 @@ for (const s of ['gink', 'zelk']) { const [[r, g, b], mix] = leafTone({ k: 'summ
 
 // 3. The atlas: leaves turn green in summer, twigs stay as photographed.
 const { data, info } = await sharp('public/textures/street_twigs.webp').raw().toBuffer({ resolveWithObject: true });
-assert.deepEqual([info.width, info.height, info.channels], [2048, 1536, 4]);
+assert.deepEqual([info.width, info.height, info.channels], [2048, 2048, 4]);
 const mean = (d, c) => { const s = [0, 0, 0, 0]; for (let y = 0; y < 512; y += 2) for (let x = 0; x < 512; x += 2) { const o = ((y + (c >> 2) * 512) * 2048 + x + c % 4 * 512) * 4; if (d[o + 3] > 200) { for (let k = 0; k < 3; k++) s[k] += d[o + k]; s[3]++; } } return s.slice(0, 3).map(v => v / s[3]); };
 const yellow = mean(data, 3), twig = mean(data, 1), summer = Uint8ClampedArray.from(data);
 assert.ok(yellow[0] > yellow[1]);
@@ -92,7 +92,11 @@ assert.deepEqual(trees3d.stats, { gink: [2, 2] });
 assert.deepEqual([...near.value], [0, 0, 60]);
 const crowns = root.children[0], close = scene.getObjectByName('street-tree-gink-close');
 assert.ok(crowns.geometry.attributes.aNear.array.every(v => v === 1), 'pooled trees with a detailed twin can fold away');
-assert.equal(close.castShadow, false, 'the pooled trees cast the shadow');
+// The shadow is drawn from the wood only: the sprays come after it in the index.
+assert.ok(close.castShadow && close.customDepthMaterial);
+close.onBeforeShadow(); const cast = close.geometry.drawRange.count; close.onAfterShadow();
+assert.ok(cast > 0 && cast < close.geometry.index.count && close.geometry.drawRange.count === Infinity);
+assert.ok(close.geometry.index.array.subarray(0, cast).every(i => close.geometry.attributes.aBark.array[i]));
 assert.ok(!close.geometry.attributes.aNear);
 // A knocked-down tree: the pool rewrites its row, the detailed tree follows in the same frame.
 const fallen = new THREE.Matrix4().makeRotationZ(1.5).scale(new THREE.Vector3(8, 9, 8)).setPosition(2, 0, 0);
@@ -123,5 +127,5 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 
 // 7. Loaded after the start, so it stays small.
 const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
-assert.ok(bytes < 780e3, bytes);
+assert.ok(bytes < 820e3, bytes);
 console.log('[PASS] street trees: 5 species, 3 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
