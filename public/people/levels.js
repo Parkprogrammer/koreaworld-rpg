@@ -15,10 +15,10 @@ const GROUND = 70; // metres: further away the dark under the shoes is less than
 const SHARP = [280, 105, 21];
 export const TINY = 9;        // below this (90 m) the fifth shape: the points of the fourth with a fifth of the triangles
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 300e3], eyes: [11e3, 22e3], teeth: [18e3, 90e3], lash: [16e3, 24e3], cloth: [250e3, 1100e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, upload: 2 },
-  phone: { near: [2, 6, 24], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 230e3], eyes: [5e3, 11e3], teeth: [8e3, 40e3], lash: [7e3, 11e3], cloth: [105e3, 480e3], hair: [240e3, 620e3], far: [250e3, 1080e3] }, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 300e3], eyes: [11e3, 22e3], teeth: [18e3, 90e3], lash: [44e3, 120e3], cloth: [250e3, 1100e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, upload: 2 },
+  phone: { near: [2, 6, 24], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 230e3], eyes: [5e3, 11e3], teeth: [8e3, 40e3], lash: [22e3, 60e3], cloth: [105e3, 480e3], prop: [32e3, 100e3], hair: [240e3, 620e3], far: [250e3, 1080e3] }, upload: 1 },
 };
-const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth'];
+const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
 export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art });
