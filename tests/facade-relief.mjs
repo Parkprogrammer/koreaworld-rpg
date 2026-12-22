@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { applyFacadeOpenings } from '../scripts/patches/facade-openings.mjs';
-import { CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows } from '../public/props-ext/facade-relief.js';
+import { CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows, reach } from '../public/props-ext/facade-relief.js';
 
 const read = p => readFileSync(new URL('../public/' + p, import.meta.url));
 const { wall } = JSON.parse(read('data/streamer-shaders.json'));
@@ -91,3 +91,6 @@ for (const key of ['9,14', '-9,17', '-1,0', '-1,-4']) {
 }
 assert.ok(cut > 3000, 'sampled openings: ' + cut);
 console.log(`facade relief: ${cut} cut points all have glass, ${windows} windows`);
+assert.ok(reach('med', null) < reach('high', null), 'medium quality draws depth over a shorter distance');
+assert.equal(reach('high', '1'), reach('high', null), '?relief=1 only switches it on');
+assert.deepEqual([reach('high', '40'), reach('high', '900')], [40, 120]);

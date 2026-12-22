@@ -223,3 +223,5 @@ import more_paint  # noqa: E402  work, school and summer clothes
 globals().update(more_paint.PAINTS)
 import hanbok_paint  # noqa: E402
 globals().update(hanbok_paint.PAINTS)
+import costumes_paint  # noqa: E402  king, space, witch and the other costumes
+globals().update(costumes_paint.PAINTS)

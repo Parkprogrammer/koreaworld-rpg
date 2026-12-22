@@ -1,0 +1,90 @@
+// What a citizen of npc.js does with hands and head, and what they carry, on the realistic people. npc.js and npc-places.js
+// decide (umbrella open, on the phone, holding a child's hand, a shopping bag); this turns their fields into gestures.js.
+import { STYLES } from '../npc/walk-style.js';
+
+export const DRAWN = { umbrella: 1, stroller: 2, trolley: 4, bag: 8 };          // things we draw ourselves, so npc-places.js leaves them out
+const HANDS = { phone: 2, sleeve: 2, rub: 2, warm: 2, hips: 2, stretch: 2, bounce: 2, shrug: 2, breathe: 0, look: 0 };          // hands a small habit takes, one when not listed
+const STROLLERS = ['#1e3a5f', '#52525b', '#d6c7a1', '#27272a', '#6b7a5a', '#9f1239'], TROLLEYS = ['#1f2a44', '#5b2333', '#2f4f3a', '#4b4b52', '#1c1c1e', '#7a4b6b'], SACKS = ['#2f4f3a', '#8a7b5c', '#1f2a44', '#7a2e2e', '#5b6770'];
+const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0'), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// What somebody carries by profession and age: the bags of citizen-avatar.js
+export function carried(c) {
+  const b = c.carry; if (!b) return null; if (!b.w) return { name: 'cane', gesture: 'cane', colour: hex(b.body) };
+  return b.rigid ? { name: 'briefcase', gesture: 'bag', colour: hex(b.body) } : b.w === .088 ? { name: 'tote', gesture: 'tote', colour: hex(b.body) } : { name: 'handbag', gesture: 'bag', colour: hex(b.body) };
+}
+export const carriesCane = c => !!c?.carry && !c.carry.w;
+
+// acts: createActor(). step() once a frame; afterwards `parked` lists what stands beside a seated person, [name, colour, x, z, yaw,
+// height] in metres from their feet, and `drawn` the DRAWN bits.
+export function createHabits(acts, { seed = 0, skirt = false } = {}) {
+  const kept = new Map(), free = { L: true, R: true }; let cue = 'none', nodAt = 0, laughed = false, bowed = false, nodded = false, sip = 9 + seed % 17;
+  const pick = (want = 'R') => (free[want] ? want : free[want === 'R' ? 'L' : 'R'] ? (want === 'R' ? 'L' : 'R') : null);
+  const habits = {
+    parked: [], drawn: 0, free,
+    step(c, dt, clip = null) {
+      const now = new Set(), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sitting = !!c.sit, moving = c.gaitMode > 0; free.L = free.R = true; habits.parked.length = 0; habits.drawn = 0;
+      // keeps a gesture up for as long as it is asked for, in the hand it began with
+      const keep = (key, name, side, options = {}) => {
+        let a = kept.get(key); if (a && (a.g.name !== name || a.ending)) { a.ending = true; a = null; }
+        if (!a) { const s = side === 'both' || !side ? 'R' : pick(side); if (!s) return null; a = acts.start(name, { key, side: s, ...options }); kept.set(key, a); } else Object.assign(a, options);
+        now.add(key); if (side === 'both') free.L = free.R = false; else if (side) free[a.side] = false; return a;
+      };
+      const once = (name, hands = 1, options = {}) => { const side = hands ? pick() : 'R'; if (side && (hands < 2 || free.L && free.R) && !acts.playing(name)) acts.start(name, { side, ...options }); };
+      const near = p => { const x = p.x - c.x, z = p.z - c.z, k = 1 / (c._size || 1); return [(x * cy - z * sy) * k, (p.y - (c._gy ?? c.y)) * k, (x * sy + z * cy) * k]; };
+
+      if (c.kdT > 0) { if (c.kdT > 1) keep('down', 'knocked_down', 'both'); }
+      else {
+        // under an umbrella: one's own, one held over two people, or one that is just changing hands
+        const own = c.soloCanopy || c.liftGrip, handed = c.passGrip || c.sharedCanopy;
+        if (handed && Number.isFinite(handed.x)) { const p = near(handed); keep('umbrella', 'touch', p[0] > 0 ? 'L' : 'R', { arg: { point: [p[0], p[1] - .77 / (c._size || 1), p[2]], palm: [-1, 0, -.1], fingers: [-.1, .06, 1], hand: 'shaft', via: 'grip' } }); }
+        else if (own && Number.isFinite(own.x)) {
+          const fold = clamp(c.coverPhase || 0, 0, 2.3), side = near(own)[0] > 0 ? 'L' : 'R', a = keep('umbrella', fold > .02 ? 'umbrella_fold' : 'umbrella', side, { colour: c._umb == null ? undefined : hex(c._umb), fold: clamp((fold - .15) / 1.1, 0, 1) });
+          if (a) { habits.drawn |= DRAWN.umbrella; if (fold > .02) { a.seconds = Infinity; a.t = .5 + fold * 1.05; } }
+        }
+        if (c.hH && !sitting) keep('hand', 'touch', c.hih ? 'R' : 'L', { arg: { point: near(c.hH), palm: [-.9, 0, -.3], fingers: [0, -1, .15], hand: 'loose', via: 'grip' } });
+        // things on wheels, bags, cups
+        const own2 = c.strl ? 'stroller' : c.trl ? 'trolley' : null, q = seed >>> 0;
+        if (own2) {
+          const colour = own2 === 'stroller' ? STROLLERS[(q >>> 4) % 6] : TROLLEYS[(q >>> 6) % 6];
+          if (sitting) { habits.parked.push(own2 === 'stroller' ? [own2, colour, .45, .75, Math.PI / 2, 0] : [own2, colour, .5, .25, 0, 0]); habits.drawn |= DRAWN[own2]; }
+          else if (own2 === 'stroller' ? free.L && free.R : true) if (keep('wheels', own2, own2 === 'stroller' ? 'both' : 'L', { colour })) habits.drawn |= DRAWN[own2];
+        }
+        const mine = carried(c);
+        if (mine) {
+          if (mine.name === 'cane') { if (!sitting) keep('own', 'cane', 'R', { need: 'cane', colour: mine.colour, arg: { led: moving } }); }
+          else if (sitting) habits.parked.push([mine.name, mine.colour, .34, .02, 0, c.st?.tableYaw == null ? c.st?.seatHeight || 0 : 0]);
+          else keep('own', mine.gesture, 'R', { need: mine.name, colour: mine.colour });
+        }
+        const sbg = c.sbg | 0;
+        if (sbg && sbg < 4) {
+          const [name, colour] = sbg === 1 ? ['grocery-bag', '#1b1b1d'] : sbg === 2 ? ['grocery-bag', '#e9e8e2'] : ['shopping-bag', SACKS[(q >>> 9) % 5]];
+          if (sitting) { habits.parked.push([name, colour, .34, .3, 0, 0]); habits.drawn |= DRAWN.bag; } else if (keep('shopping', 'bag', 'L', { need: name, colour })) habits.drawn |= DRAWN.bag;
+        } else if (sbg && !sitting && keep('cup', 'cup', 'L', { need: sbg === 4 ? 'cup-iced' : 'cup' })) {
+          habits.drawn |= DRAWN.bag; sip -= dt; if (sip < 0 && !c.w) { sip = 16 + (q >>> 3) % 21; acts.start('sip', { side: kept.get('cup').side, need: sbg === 4 ? 'cup-iced' : 'cup' }); }
+        }
+        if (c.activity === 'dog_walk' && !sitting) keep('dog', 'leash', 'L', { to: [.55 / (c._size || 1), .34, .62 / (c._size || 1)] });
+        if (c.smk && !moving && !sitting) { const a = keep('smoke', 'smoke', 'L', { seconds: Infinity }); if (a) { if (c.smP != null) a.t = 3 + 1.6 * c.smP; else if (a.t > 11) a.t = 0; } }          // npc.js breathes out every 11 seconds
+        if (c.snack > 0 && !moving) keep('snack', 'snack', 'R');
+        // telephones
+        const style = STYLES[(c.ws ?? 0) & 15]?.[0], grip = clip?.grip === 'L' || clip?.grip === 'R' ? clip.grip : 'R';
+        if (sitting) {
+          if (c.spoon) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
+          if (c.xl && !skirt && c.st?.tableYaw == null) keep('legs', 'cross_leg', null, { side: c.xl === 2 ? 'R' : 'L', arg: { free: !(free.L && free.R) } });
+        } else if (style === 'call') keep('screen', 'call', grip);
+        else if (style === 'screen') keep('screen', 'text', grip, { arg: { one: true } });
+        // sun and rain without an umbrella
+        if (moving && !sitting && style !== 'call' && style !== 'screen') { if (c.wet) keep('sky', 'rain_shield', 'R'); else if (c.vis) keep('sky', 'visor', 'R'); }
+
+        // short ones, once each time npc.js asks
+        if (c.wv > 0 && !acts.playing('wave')) once('wave');
+        const greet = c.grT > 0 && !!c.grW; if (greet && !bowed) once('bow', 0, { weight: +c.npc?.age < 13 ? .35 : .6 }); bowed = greet;
+        const nod = c.nodWeight > .05; if (nod && !nodded || c.nodAt > nodAt + .3) once('nod', 0); nodded = nod; nodAt = c.nodAt || 0;
+        const laugh = c.lauW > .05; if (laugh && !laughed) once('laugh', 1); laughed = laugh;
+        const g = c.gesture || 'none'; if (g !== cue && g !== 'none' && !moving && !sitting) once(g, HANDS[g] ?? 1); cue = g;
+      }
+      for (const [key, a] of kept) if (!now.has(key)) { a.ending = true; kept.delete(key); }
+      return habits;
+    },
+  };
+  return habits;
+}

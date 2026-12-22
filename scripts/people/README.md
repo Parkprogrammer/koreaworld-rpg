@@ -11,6 +11,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | File | What it does |
 |---|---|
 | `cast.py` | the list of bodies, face features, expressions, clothes and hair |
+| `costumes.py`, `costumes_paint.py` | costumes: king, spacesuit, sci-fi, medieval, witch, tactical and work vests |
 | `figure.py`, `mh.py`, `rig.py` | body points, joints and weights from the MakeHuman base (CC0) |
 | `cut.py`, `pattern.mjs`, `measure.py` | patterns drafted to the body with FreeSewing (MIT), split into panels |
 | `sew.py`, `wear.py` | panels sewn and dropped onto the body, then tied to the skeleton |
@@ -22,10 +23,12 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
-| `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `hair.py` | 39 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
 | `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |
+| `figure.py`, `vault()` | brings the skull to a measured size (`SKULL` in `cast.py`) inside the forms `fair-f` and `fair-m`; the reference body stays as it is |
 | `marks.py`, `close()` | `close.webp`, what every face shows from less than a metre: pores by part of the face, lip and eyelid creases, uneven colour. One 1536 px sheet for everybody, required by `people.js` and `levels.js` |
 | `pack.py`, `library.py` | compact files and the build itself |
 
@@ -92,4 +95,5 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 
 - `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
 - `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
+- Seated people in skirts, dresses and long coats get a second far shape, made from the sitting drape. The standing one stays, so getting up costs nothing.
 - The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.

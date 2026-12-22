@@ -2,6 +2,7 @@
 
 Every value is a design choice for an invented face or an estimate, never a measurement or a likeness of a real person.
 """
+import costumes
 from figure import both, spec
 
 FACE_F = {
@@ -60,9 +61,12 @@ def blend(own, **features):
 
 # What every woman and every man of the game starts from. The reference faces above stay as they are, because hair, collars and
 # hats are fitted to them, so this step is added in the game like any other form (faces.js always asks for it).
-FORMS['fair-f'] = blend({'forehead/forehead-scale-vert|decr|incr': -.5, 'chin/chin-triangle': -.25, 'cheek/*cheek-bones|decr|incr': -.15, 'mouth/mouth-angles|down|up': .15, 'nose/nose-point|down|up': .15, 'eyes/*eye-height2|decr|incr': .05},
+# Size of the skull. Men: 16.1 cm wide and 19.2 long, mean of 289 Koreans of 18 to 35 (koreascience.or.kr CFKO200436036090484).
+# Heads of Koreans are .84 to .89 as wide as long (Size Korea). The women's width and length are estimated from that share.
+SKULL = {'f': dict(top=.107, wide=.152, back=.157), 'm': dict(top=.116, wide=.160, back=.168)}
+FORMS['fair-f'] = blend({'vault': SKULL['f'], 'forehead/forehead-scale-vert|decr|incr': -.5, 'chin/chin-triangle': -.25, 'cheek/*cheek-bones|decr|incr': -.15, 'mouth/mouth-angles|down|up': .15, 'nose/nose-point|down|up': .15, 'eyes/*eye-height2|decr|incr': .05},
                         eyeSize=1.0, eyeWide=.3, eyeHeight=-.3, noseLength=-.35, noseWidth=-.15, cheekFull=.5, chinHeight=-.6, lipUpper=.2, lipLower=.2, mouthWidth=-.15, headLength=-.25)
-FORMS['fair-m'] = blend({'eyebrows/eyebrows-trans|backward|forward': -.7, 'eyebrows/eyebrows-trans|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-horiz|decr|incr': -.15},
+FORMS['fair-m'] = blend({'vault': SKULL['m'], 'eyebrows/eyebrows-trans|backward|forward': -.7, 'eyebrows/eyebrows-trans|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-horiz|decr|incr': -.15},
                         eyeSize=.65, eyeWide=.3, noseLength=-.15, noseWidth=.1, noseBridge=.15, headWidth=-.25, chinHeight=-.15, jawWidth=-.1, cheekFull=.2, lipUpper=-.15)
 
 
@@ -162,9 +166,10 @@ WARDROBE = {
     'durumagi': dict(kind='robe', layer=4, over=['baji', 'sweater'], paint='silk', sew={'any': dict(longer=.64, flare=.085, lengthBonus=.12, chestEase=.28, hipsEase=.32, bicepsEase=.50, v=.17, sleeves=(.045, .130))}, look={}),
     'leggings': dict(kind='skin', layer=.3, paint='jersey', sew={}, look={}),
 }
+WARDROBE |= costumes.WARDROBE          # king, spacesuit and the other reward outfits
 SHOES = {k: dict(paint='leather', layer=.5, look={}) for k in ('sneakers', 'runners', 'derby', 'ankle-boots', 'winter-boots', 'flats', 'pumps', 'slides', 'loafers', 'work-boots', 'gomusin', 'fur-boots', 'long-boots')}          # below trousers, above tights
 SHOES |= {k: dict(paint='leather', ready=r if isinstance(r, dict) else dict(f=r, m=r), layer=.5, look=l) for k, r, l in (          # ready-made, see ready.py
     ('biker-boots', dict(f='shoes03_ccby/mindfront_shoes_biker_boots_female', m='shoes03_ccby/mindfront_shoes_biker_boots_male'), dict(weave='pores', fuzz=0, rough=.5)),
     ('slip-ons', 'shoes02_ccby/punkduck_comfortable_sneakers', dict()),
     ('mary-janes', 'shoes01_cc0/toigo_mj_cloth_shoes', dict()))}
-HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails', 'bun-top', 'braid', 'braids', 'half-up', 'hush', 'c-curl', 'short', 'silver'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy', 'leaf', 'side-part', 'up', 'buzz', 'thin-top', 'boy-short']}
+HAIR = {'f': ['bob', 'bangs', 'long', 'mid', 'wave', 'bob-open', 'pony', 'pony-bangs', 'pony-low', 'bun', 'perm', 'girl-bob', 'pigtails', 'bun-top', 'braid', 'braids', 'half-up', 'hush', 'layered', 'layered-bob', 'layered-bangs', 'c-curl', 'short', 'silver'], 'm': ['dandy', 'part', 'comma', 'down', 'crop', 'slick', 'curls', 'thin', 'boy', 'leaf', 'side-part', 'up', 'buzz', 'thin-top', 'boy-short']}
