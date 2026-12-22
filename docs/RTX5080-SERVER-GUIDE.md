@@ -119,13 +119,17 @@ Docker 이미지는 크기를 줄이기 위해 기본 도로망(`roadpath_korea.
 | `GET /api/world` | 서버 시계, 활동별 시민 분포(`home..transit`), 상위 밀집 타일, 거시/심리/감사 요약, 추정치 고지 |
 | `GET /api/macro` | 서울 25개 구 + 전국 17개 시도/228개 시군구 실시간 거시 상태, 지시사항, 뉴스, 시민 심리 집계 |
 | `GET /api/news` | 최신 도시, 국가 시뮬레이션 속보 링 버퍼 (`?limit=20`) |
-| `GET /api/audit` | 실측 공공 통계 대비 실시간 시뮬레이션 현실 격차 감사 리포트 (`?refresh=1`로 즉시 재측정) |
+| `GET /api/audit` | 실측 공공 통계 대비 실시간 시뮬레이션 현실 격차 및 패널 다양성 감사 리포트 (`?refresh=1`로 즉시 재측정) |
+| `GET /api/calibration` | 한국 공공 통계 기준표(`measured`)와 누적 칼만 보정 원장(Calibration Ledger) 조회 |
+| `POST /api/calibration/run` | `{ force? }` 한국 공공 통계 대비 즉시 칼만 보정 1주기 실행 (`macro-service` + `mind-service`) |
+| `GET / POST /api/panel` | Simile 인터뷰 접지 기반 KOSIS 연령 가중 시민 패널 설문, 행동경제학 게임, 분산 축소 진단 조회 및 실행 |
+| `GET /api/grounding?id=<id>` | 시민 1인의 반구조화 생애사 인터뷰, 3인 전문가 회고, 접지 문서 조회 |
 | `POST /api/policy` | `{ seoul?, nation?, economy?, autoStep? }` 정책 레버를 `macro-service`로 적용하고 `mind-service`에 전파 |
 | `POST /api/shock` | `{ kind, region?, severity?, durationDays?, action? }` 외부 충격을 주입하고 `DaySchedule` 및 뉴스 전파 |
 | `POST /api/chat` | `{ id, text, profile? }`를 `mind-service.mjs`로 전달 (오프라인 시 HTTP `503` 구조화 JSON 반환) |
-| `GET /api/context` | 실시간 시뮬레이션, 거시, 감사, 뉴스 요약과 저장소 컨텍스트(`public/data/repo-context.json`), 오라클 연결 상태 반환 |
+| `GET /api/context` | 실시간 시뮬레이션, 거시, 패널, 보정, 감사, 뉴스 요약과 저장소 컨텍스트(`public/data/repo-context.json`), 오라클 연결 상태 반환 |
 | `POST /api/oracle` | `{ prompt, scope?, history?, system?, model? }`를 서버 측 Claude, GPT, 로컬 Ollama/vLLM 또는 데이터 기반 오프라인 진단으로 응답 (자세한 설정은 [AI-AGENT-CONNECT.md](AI-AGENT-CONNECT.md)) |
-| WS `/` 및 `/ws` | 기존 `NSIM` 바이너리 타일, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, `{"oracle": {...}, "rid": r}` 및 `{"macro": 1, "rid": r}`, `{"news": 1, "rid": r}`, `{"audit": 1, "rid": r}`, `{"policy": {...}, "rid": r}`, `{"shock": {...}, "rid": r}` |
+| WS `/` 및 `/ws` | 기존 `NSIM` 바이너리 타일, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, `{"oracle": {...}, "rid": r}` 및 `{"macro": 1}`, `{"news": 1}`, `{"audit": 1}`, `{"calibration": 1}`, `{"calibrate": {...}}`, `{"panel": {...}}`, `{"policy": {...}}`, `{"shock": {...}}` |
 
 3서비스(백본 `:8765`, 마인드 `:8787`, 매크로 `:8788`) 폐루프 아키텍처와 현실 격차 감사 상세 내용은 [BACKGROUND-SIM-ARCHITECTURE.md](BACKGROUND-SIM-ARCHITECTURE.md)를 참고하세요.
 
@@ -250,13 +254,17 @@ Attach the `?nationsim=` query parameter or use the `window.__game.nationsim` co
 | `GET /api/world` | Authoritative world clock, activity breakdown (`home..transit`), top occupied tiles, macro/sentiment/audit summaries |
 | `GET /api/macro` | Live Seoul 25-gu + Korea 17-sido/228-sigungu macro state, active directives, news, and citizen sentiment |
 | `GET /api/news` | Breaking bilingual simulation news ring buffer (`?limit=20`) |
-| `GET /api/audit` | Live `RealityAuditor` calibration report comparing simulated outputs against measured public baselines (`?refresh=1`) |
+| `GET /api/audit` | Live `RealityAuditor` calibration and panel-diversity report comparing simulated outputs against measured public baselines (`?refresh=1`) |
+| `GET /api/calibration` | Measured Korean public statistics anchors and cumulative Kalman Calibration Ledger |
+| `POST /api/calibration/run` | `{ force? }` Runs one immediate Kalman-gain calibration cycle against Korean statistics (`macro-service` + `mind-service`) |
+| `GET / POST /api/panel` | Runs or fetches KOSIS age-weighted Simile citizen panel survey, behavioral economics games, and variance-compression diagnostics |
+| `GET /api/grounding?id=<id>` | Fetches one citizen's semi-structured life-story interview, 3 expert reflections, and Markdown grounding document |
 | `POST /api/policy` | Applies `{ seoul?, nation?, economy?, autoStep? }` levers via `macro-service` and pushes updated `worldBrief` to `mind-service` |
 | `POST /api/shock` | Injects `{ kind, region?, severity?, durationDays?, action? }` shocks and propagates `DaySchedule` overrides and news |
 | `POST /api/chat` | Proxies `{ id, text, profile? }` to `mind-service.mjs` (returns structured HTTP `503` JSON when offline) |
-| `GET /api/context` | Returns live world, macro, audit, and news summaries, repository context digest (`public/data/repo-context.json`), and non-secret oracle status |
+| `GET /api/context` | Returns live world, macro, panel, calibration, audit, and news summaries, repository context digest (`public/data/repo-context.json`), and non-secret oracle status |
 | `POST /api/oracle` | Routes `{ prompt, scope?, history?, system?, model? }` to server-side Claude, GPT, local Ollama/vLLM, or deterministic data-grounded fallback (see [AI-AGENT-CONNECT.md](AI-AGENT-CONNECT.md)) |
-| WS `/` and `/ws` | Backward-compatible `NSIM` binary frames, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, `{"oracle": {...}, "rid": r}`, plus `{"macro": 1, "rid": r}`, `{"news": 1, "rid": r}`, `{"audit": 1, "rid": r}`, `{"policy": {...}, "rid": r}`, and `{"shock": {...}, "rid": r}` |
+| WS `/` and `/ws` | Backward-compatible `NSIM` binary frames, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, `{"oracle": {...}, "rid": r}`, plus `{"macro": 1}`, `{"news": 1}`, `{"audit": 1}`, `{"calibration": 1}`, `{"calibrate": {...}}`, `{"panel": {...}}`, `{"policy": {...}}`, and `{"shock": {...}}` |
 
 For full 3-service closed-loop architecture details, see [BACKGROUND-SIM-ARCHITECTURE.md](BACKGROUND-SIM-ARCHITECTURE.md).
 

@@ -21,6 +21,14 @@ import * as econ from '../../public/economy/econ-core.js';
 import * as govModel from '../../public/gov/gov-model.js';
 import * as govNation from '../../public/gov/gov-nation.js';
 import { deffuant, mediaPull, opinionStats } from './society/diffusion.mjs';
+import {
+  CALIBRATION_DISCLAIMER,
+  buildCalibrationSummary,
+  calibrateMacroState,
+  loadKoreanAnchors,
+} from './korean-calibrator.mjs';
+
+const DEFAULT_NATION_POLICY = govNation.normNation({});
 
 export const MACRO_VERSION = '1.0.0';
 export const DEFAULT_PORT = 8788;
@@ -495,6 +503,20 @@ export class MacroEngine {
     this.news = [];
     this.newsSeq = 0;
     this.micro = defaultMicro();
+
+    this.anchors = options.anchors && typeof options.anchors === 'object'
+      ? options.anchors
+      : loadKoreanAnchors(options.anchorsPath);
+    const calibOpt = options.calibration && typeof options.calibration === 'object' ? options.calibration : {};
+    this.calibration = {
+      enabled: calibOpt.enabled !== undefined ? Boolean(calibOpt.enabled) : true,
+      cycles: 0,
+      autoEveryWeeks: calibOpt.autoEveryWeeks !== undefined
+        ? Math.max(0, Math.min(52, Math.floor(finiteOr(calibOpt.autoEveryWeeks, 4))))
+        : 4,
+      lastUtcMs: null,
+      ledger: [],
+    };
 
     this.opinionCohort = buildOpinionCohort(this.seed, this.natEcon.gus);
     this.opinion = this._summarizeOpinion();
@@ -1073,6 +1095,192 @@ export class MacroEngine {
     return expired;
   }
 
+  _simUtcMs() {
+    const baseStr = String(this.natEcon?.bakedAt || this.seoulEcon?.bakedAt || '2026-11-30');
+    const baseMs = Date.parse(`${baseStr}T00:00:00Z`);
+    const epoch = Number.isFinite(baseMs) ? baseMs : Date.parse('2026-11-30T00:00:00Z');
+    return epoch + this.gameDay * 86400000;
+  }
+
+  _countNonDefaultPolicies(scope) {
+    let count = 0;
+    const baseData = scope === 'city' ? this.seoulEcon : this.natEcon;
+    const baseEcon = { ...econ.DEFAULT_POLICY, ...(baseData?.policy0 || {}) };
+    for (const [k, v] of Object.entries(this.econPolicy || {})) {
+      if (v === undefined) continue;
+      const def = baseEcon[k];
+      if (typeof v === 'number' && typeof def === 'number') {
+        if (Math.abs(v - def) > 1e-6) count += 1;
+      } else if (v !== def) {
+        count += 1;
+      }
+    }
+
+    if (scope === 'city') {
+      const def = govModel.DEFAULT_POLICY;
+      for (const k of ['wfh', 'fare', 'tax', 'housing', 'equity']) {
+        if (Math.abs(finiteOr(this.seoulPolicy?.[k], 0) - finiteOr(def[k], 0)) > 1e-4) count += 1;
+      }
+      for (const [k, dv] of Object.entries(def.share || {})) {
+        if (Math.abs(finiteOr(this.seoulPolicy?.share?.[k], dv) - dv) > 1e-4) count += 1;
+      }
+    } else {
+      const def = DEFAULT_NATION_POLICY;
+      for (const k of ['tax', 'local', 'balance']) {
+        if (Math.abs(finiteOr(this.nationPolicy?.[k], 0) - finiteOr(def[k], 0)) > 1e-4) count += 1;
+      }
+      for (const [k, dv] of Object.entries(def.share || {})) {
+        if (Math.abs(finiteOr(this.nationPolicy?.share?.[k], dv) - dv) > 1e-4) count += 1;
+      }
+    }
+    return count;
+  }
+
+  calibrateNow(opts = {}) {
+    const cleanOpts = opts && typeof opts === 'object' ? opts : {};
+    if (cleanOpts.enabled !== undefined) {
+      this.calibration.enabled = Boolean(cleanOpts.enabled);
+    }
+    if (cleanOpts.autoEveryWeeks !== undefined) {
+      this.calibration.autoEveryWeeks = Math.max(0, Math.min(52, Math.floor(finiteOr(cleanOpts.autoEveryWeeks, 4))));
+    }
+
+    if (cleanOpts.enabled === false && !cleanOpts.force) {
+      return {
+        ok: true,
+        skipped: true,
+        reason: 'calibration disabled',
+        enabled: this.calibration.enabled,
+        autoEveryWeeks: this.calibration.autoEveryWeeks,
+        cycle: this.calibration.cycles,
+        week: this.week,
+        gameDay: this.gameDay,
+        estimated: true,
+        disclaimer: CALIBRATION_DISCLAIMER,
+      };
+    }
+
+    const cycle = this.calibration.cycles + 1;
+    const utcMs = Number.isFinite(Number(cleanOpts.utcMs))
+      ? Number(cleanOpts.utcMs)
+      : cleanOpts._deterministic
+        ? this._simUtcMs()
+        : Date.now();
+
+    const activeShocks = this._activeShocks();
+    const cityShockCount = activeShocks.filter(shockMatchesSeoul).length;
+    const nationShockCount = activeShocks.length;
+    const cityPolicyCount = this._countNonDefaultPolicies('city');
+    const nationPolicyCount = this._countNonDefaultPolicies('nation');
+    const cityEffPol = this._effectiveEconPolicy('city');
+    const natEffPol = this._effectiveEconPolicy('nation');
+
+    const cityEntry = calibrateMacroState('city', this.seoulEcon, this.seoulEconState, null, this.anchors, {
+      cycle,
+      utcMs,
+      week: this.week,
+      gameDay: this.gameDay,
+      gainK: cleanOpts.gainK,
+      force: cleanOpts.force,
+      activeShockCount: cityShockCount,
+      nonDefaultPolicyCount: cityPolicyCount,
+      targetCpiYoY: cleanOpts.targetCpiYoY,
+      targetUnemploymentPct: cleanOpts.targetUnemploymentPct,
+      vat: cityEffPol.vat,
+    });
+
+    const nationEntry = calibrateMacroState('nation', this.natEcon, this.natEconState, null, this.anchors, {
+      cycle,
+      utcMs,
+      week: this.week,
+      gameDay: this.gameDay,
+      gainK: cleanOpts.gainK,
+      force: cleanOpts.force,
+      activeShockCount: nationShockCount,
+      nonDefaultPolicyCount: nationPolicyCount,
+      targetCpiYoY: cleanOpts.targetCpiYoY,
+      targetUnemploymentPct: cleanOpts.targetUnemploymentPct,
+      vat: natEffPol.vat,
+    });
+
+    const maxEntries = Math.max(
+      2,
+      Math.min(200, Math.floor(finiteOr(this.anchors?.assimilationDefaults?.maxLedgerEntries, 50))),
+    );
+    this.calibration.cycles = cycle;
+    this.calibration.lastUtcMs = utcMs;
+    this.calibration.ledger.push(cityEntry, nationEntry);
+    if (this.calibration.ledger.length > maxEntries) {
+      this.calibration.ledger.splice(0, this.calibration.ledger.length - maxEntries);
+    }
+
+    const cityPost = econ.indicators(this.seoulEcon, this.seoulEconState);
+    const natPost = econ.indicators(this.natEcon, this.natEconState);
+
+    return {
+      ok: true,
+      cycle,
+      week: this.week,
+      gameDay: this.gameDay,
+      enabled: this.calibration.enabled,
+      autoEveryWeeks: this.calibration.autoEveryWeeks,
+      utcMs,
+      anchorsUsed: {
+        schema: this.anchors.schema,
+        measured: true,
+        updatedAt: this.anchors.updatedAt,
+        cpiYoYPct: this.anchors.economy.cpiYoYPct,
+        bokInflationTargetPct: this.anchors.economy.bokInflationTargetPct,
+        unemploymentRatePct: this.anchors.economy.unemploymentRatePct,
+        baseRatePct: this.anchors.economy.baseRatePct,
+      },
+      city: cityEntry,
+      nation: nationEntry,
+      stateSummary: {
+        city: {
+          cpiYoY: r2(cityPost.cpiYoY),
+          unemployment: r2(cityPost.unemployment),
+          cpi: r4(cityPost.cpi),
+          pie: r3(this.seoulEconState.pie),
+          agg: r4(this.seoulEconState.agg),
+        },
+        nation: {
+          cpiYoY: r2(natPost.cpiYoY),
+          unemployment: r2(natPost.unemployment),
+          cpi: r4(natPost.cpi),
+          pie: r3(this.natEconState.pie),
+          agg: r4(this.natEconState.agg),
+        },
+      },
+      estimated: true,
+      disclaimer: CALIBRATION_DISCLAIMER,
+    };
+  }
+
+  getCalibrationState() {
+    const anchorsClone = JSON.parse(JSON.stringify(this.anchors));
+    anchorsClone.measured = true;
+    return {
+      ok: true,
+      enabled: this.calibration.enabled,
+      cycles: this.calibration.cycles,
+      autoEveryWeeks: this.calibration.autoEveryWeeks,
+      lastUtcMs: this.calibration.lastUtcMs,
+      week: this.week,
+      gameDay: this.gameDay,
+      anchors: anchorsClone,
+      summary: buildCalibrationSummary(this.calibration.ledger),
+      ledger: this.calibration.ledger.map(e => ({
+        ...e,
+        priorEstimated: e.priorEstimated ? { ...e.priorEstimated } : undefined,
+        posteriorEstimated: e.posteriorEstimated ? { ...e.posteriorEstimated } : undefined,
+        adjustments: Array.isArray(e.adjustments) ? e.adjustments.map(a => ({ ...a })) : [],
+      })),
+      estimated: true,
+      disclaimer: CALIBRATION_DISCLAIMER,
+    };
+  }
+
   _stepSingleWeek(advanceGameDay) {
     const prevCityInd = econ.indicators(this.seoulEcon, this.seoulEconState);
     const prevNatInd = econ.indicators(this.natEcon, this.natEconState);
@@ -1094,6 +1302,15 @@ export class MacroEngine {
 
     econ.step(this.seoulEcon, this.seoulEconState, seoulPol, `macro-seoul-${this.seed}`);
     econ.step(this.natEcon, this.natEconState, natPol, `macro-nation-${this.seed}`);
+
+    if (
+      this.calibration.enabled &&
+      this.calibration.autoEveryWeeks > 0 &&
+      this.week > 0 &&
+      this.week % this.calibration.autoEveryWeeks === 0
+    ) {
+      this.calibrateNow({ _deterministic: true });
+    }
 
     const seoulEvents = econ.weekEvents(this.seoulEcon, this.seoulEconState, this.gameDay);
     const natEvents = econ.weekEvents(this.natEcon, this.natEconState, this.gameDay);
@@ -1573,6 +1790,11 @@ export class MacroEngine {
       directives: this.getDirectives(),
       news: this.getNews(20),
       micro: this.getMicroSummary(),
+      calibration: {
+        enabled: this.calibration.enabled,
+        cycles: this.calibration.cycles,
+        lastUtcMs: this.calibration.lastUtcMs,
+      },
       estimated: true,
       disclaimer: MACRO_DISCLAIMER,
     };
@@ -1597,6 +1819,18 @@ export class MacroEngine {
       newsSeq: this.newsSeq,
       micro: this.getMicroSummary(),
       opinionX: Object.fromEntries(OPINION_TOPICS.map(t => [t, this.opinionCohort.x[t].slice()])),
+      calibration: {
+        enabled: Boolean(this.calibration.enabled),
+        cycles: this.calibration.cycles,
+        autoEveryWeeks: this.calibration.autoEveryWeeks,
+        lastUtcMs: this.calibration.lastUtcMs,
+        ledger: this.calibration.ledger.map(e => ({
+          ...e,
+          priorEstimated: e.priorEstimated ? { ...e.priorEstimated } : undefined,
+          posteriorEstimated: e.posteriorEstimated ? { ...e.posteriorEstimated } : undefined,
+          adjustments: Array.isArray(e.adjustments) ? e.adjustments.map(a => ({ ...a })) : [],
+        })),
+      },
     };
   }
 
@@ -1653,6 +1887,42 @@ export class MacroEngine {
     this.newsSeq = Math.max(this.news.length, Math.floor(finiteOr(data.newsSeq, this.news.length)));
     this.micro = sanitizeMicro(defaultMicro(), data.micro || {});
     this.opinionCohort = cohort;
+
+    const maxEntries = Math.max(
+      2,
+      Math.min(200, Math.floor(finiteOr(this.anchors?.assimilationDefaults?.maxLedgerEntries, 50))),
+    );
+    if (data.calibration && typeof data.calibration === 'object') {
+      const c = data.calibration;
+      this.calibration = {
+        enabled: c.enabled !== undefined ? Boolean(c.enabled) : true,
+        cycles: Math.max(0, Math.floor(finiteOr(c.cycles, 0))),
+        autoEveryWeeks: c.autoEveryWeeks !== undefined
+          ? Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4))))
+          : 4,
+        lastUtcMs: Number.isFinite(Number(c.lastUtcMs)) ? Number(c.lastUtcMs) : null,
+        ledger: Array.isArray(c.ledger)
+          ? c.ledger
+              .filter(e => e && typeof e === 'object' && typeof e.scope === 'string')
+              .slice(-maxEntries)
+              .map(e => ({
+                ...e,
+                priorEstimated: e.priorEstimated ? { ...e.priorEstimated } : undefined,
+                posteriorEstimated: e.posteriorEstimated ? { ...e.posteriorEstimated } : undefined,
+                adjustments: Array.isArray(e.adjustments) ? e.adjustments.map(a => ({ ...a })) : [],
+                estimated: true,
+              }))
+          : [],
+      };
+    } else {
+      this.calibration = {
+        enabled: true,
+        cycles: 0,
+        autoEveryWeeks: 4,
+        lastUtcMs: null,
+        ledger: [],
+      };
+    }
 
     this._reevaluateGovernance();
     this.opinion = this._summarizeOpinion();
@@ -1806,6 +2076,7 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/city') return send(res, 200, engine.getCitySnapshot());
         if (pathname === '/nation') return send(res, 200, engine.getNationSnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
+        if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
         if (pathname === '/news') {
           const limit = urlObj.searchParams.get('limit');
           const items = engine.getNews(limit === null ? 20 : Number(limit));
@@ -1854,6 +2125,10 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/shock') {
           const out = engine.applyShock(body);
           return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/calibrate') {
+          return send(res, 200, engine.calibrateNow(body));
         }
 
         if (pathname === '/checkpoint') {
