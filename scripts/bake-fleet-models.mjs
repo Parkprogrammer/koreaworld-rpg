@@ -177,7 +177,7 @@ function packNode(o, packer) {
 const fleetPacker = createPacker();
 const fleetModels = {};
 for (const id of FLEET_ORDER) {
-  if (id === 'plane_4s' || id === 'heli') continue;
+  if (id === 'plane_4s' || id === 'heli' || id === 'airliner') continue; // 하늘 기체는 scripts/bake-aircraft-models.mjs가 굽는다
   const root = FM.create(id);
   fleetModels[id] = packNode(root, fleetPacker);
 }
