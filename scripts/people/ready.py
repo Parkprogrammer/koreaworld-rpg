@@ -72,9 +72,10 @@ def spread(d, g, t, fixed, rounds=60):
     return x[g]
 
 
-def make(F, source, folder, under=(), cage=None, gap=.006, loose=0., longer=0., split=1, most=26000):
+def make(F, source, folder, under=(), cage=None, gap=.006, loose=0., longer=0., split=1, most=26000, thin=None):
     """A garment on the reference body F, as if it had been sewn. under: sewn pieces it is worn over, cage: a sewn skirt that shows it how to
-    lie on a lap, loose: metres of extra room, longer: metres added below the hip, split: rounds of refining."""
+    lie on a lap, loose: metres of extra room, longer: metres added below the hip, split: rounds of refining,
+    thin: share of the triangles to keep of a mesh that is finer than it needs to be."""
     path, colour, bumps = find(source, folder)
     said = next((l for l in open(path + '.mhclo', errors='replace') if 'license' in l.lower()), '')
     if not any(k in said.upper() for k in FREE): raise ValueError(f'{source}: no free licence in its file ({said.strip()})')
@@ -83,6 +84,7 @@ def make(F, source, folder, under=(), cage=None, gap=.006, loose=0., longer=0., 
     for _ in range(split):
         if len(t) < most: v, uv, g, t = finer(v, uv, g, t)
     if loose: v = v + garment.normals(v, t) * loose
+    if thin: import library; t = library.levels(v, t, (thin,))[0].astype(int); ids, t = np.unique(t, return_inverse=True); t = t.reshape(-1, 3); v, uv, g = v[ids], uv[ids], np.unique(g[ids], return_inverse=True)[1].reshape(-1)
     hip = F.rig.P['UpperLeg.L'][1]
     if longer: low = v[:, 1].min(); v[:, 1] -= longer * np.clip((hip + .10 - v[:, 1]) / (hip + .10 - low), 0, 1)
     x = garment.clear(v, t, F.bv, F.bt, F.bn, gap)
@@ -112,5 +114,5 @@ def paint(q, base, plain=None, even=True, level=1., relief=1., weave='twill', am
 
 def shoes(F, source, folder):
     """A ready-made pair, with what is inside it."""
-    q = make(F, source, folder, gap=.002); low = q['v'][:, 1].max(); q['c'][:] = 1
+    q = make(F, source, folder, gap=.002, most=9000); low = q['v'][:, 1].max(); q['c'][:] = 1
     hide = garment.covered(F.bv, F.bn, [dict(v=q['v'], t=[q['t']])], edge=.022)[0] & (F.bv[:, 1] < low); return q | dict(hide=hide)

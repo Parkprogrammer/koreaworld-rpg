@@ -104,7 +104,7 @@ WARDROBE = {
     'skirt-knee': dict(kind='skirt', layer=1, knees=-.11, paint='skirt', sew={'f': dict(shape='straight', length=.54)}, look={}),
     'dress-knit': dict(kind='dress', layer=1, knees=-.10, paint='knit', sew={'f': dict(chestEase=.12, hipsEase=.16, bicepsEase=.20, sleeveLengthBonus=-.05)}, look=dict(colour=(.62, .60, .57))),
     # work
-    'work-vest': dict(kind='work-vest', layer=4, over=['jeans', 'shirt'], paint='safety', sew={}, look={}),
+    'work-vest': dict(kind='work-vest', layer=5, over=['jeans', 'jacket-work'], paint='safety', sew={'any': dict(chestEase=.36, hipsEase=.38, shoulderEase=.02)}, look={}),
     'police-shirt': dict(kind='shirt', layer=1.5, over=['jeans'], paint='shirt_paint', sew={}, look=dict(pockets=2, tabs=True, badge=(.10, .14, .26))),
     'police-shirt-short': dict(kind='shirt-short', layer=1.5, over=['jeans'], paint='shirt_paint', sew={}, look=dict(pockets=2, tabs=True, badge=(.10, .14, .26))),
     'jacket-leather': dict(kind='jacket', layer=4, over=['jeans', 'sweater'], paint='hide', sew={'any': dict(lengthBonus=.23)}, look={}),
@@ -133,9 +133,9 @@ WARDROBE = {
     'tunic': dict(kind='dress', layer=2, over=['jeans'], paint='jersey_top', sew={'any': dict(length=.42, flare=.14, chestEase=.20, hipsEase=.26, bicepsEase=.36, cuffEase=.6, rib=0, cuff=0, collar=.018)}, look=dict(weave='twill')),
     'lab-coat': dict(like='coat-long', over=['jeans', 'shirt'], look=dict(colour=(.80, .80, .79), button=(.62, .62, .60), rows=3, pitch=.13, r=.0095, wide=.080, flap=-.52, pocket=(.040, .190), fh=.030, welt=True, weave='twill', amt=.3, fuzz=.02, fleck=.01, pad=.002)),
     # street
-    'jeans-wide': dict(like='jeans', sew={'any': dict(lengthBonus=-.055, narrow=(1.16, 1.30), seatEase=.05)}, look=dict(wash=(.22, .30, .43), pale=(.44, .54, .66), fade=.5)),
-    'jeans-barrel': dict(like='jeans', sew={'f': dict(lengthBonus=-.085, narrow=(1.34, 1.02), seatEase=.06)}, look=dict(wash=(.10, .13, .20), pale=(.26, .33, .44))),
-    'sweatpants': dict(kind='trousers', layer=1, paint='track', sew={'any': dict(lengthBonus=-.055, narrow=(1.16, 1.18), seatEase=.07, crotchDrop=.02)}, look={}),
+    'jeans-wide': dict(like='jeans', sew={'any': dict(lengthBonus=-.095, narrow=(1.16, 1.30), seatEase=.05)}, look=dict(wash=(.22, .30, .43), pale=(.44, .54, .66), fade=.5)),
+    'jeans-barrel': dict(like='jeans', sew={'f': dict(lengthBonus=-.115, narrow=(1.34, 1.02), seatEase=.06)}, look=dict(wash=(.10, .13, .20), pale=(.26, .33, .44))),
+    'sweatpants': dict(kind='trousers', layer=1, paint='track', sew={'any': dict(lengthBonus=-.095, narrow=(1.16, 1.18), seatEase=.07, crotchDrop=.02)}, look={}),
     'sweatshirt': dict(kind='sweater', layer=2, over=['jeans'], paint='jersey_top', sew={'any': dict(rib=.060, cuff=.060, collar=.024, snug=(.88, .88, 1.15), chestEase=.27, hipsEase=.26, bicepsEase=.42, cuffEase=.55, shoulderEase=.03, lengthBonus=.08, sleeveLengthBonus=-.03)}, look={}),
     'hoodie-zip': dict(kind='zip-hoodie', layer=3, over=['jeans', 'shirt'], paint='shell', sew={}, look=dict(weave='knit', rough=.95)),
     'windbreaker': dict(kind='zip-hoodie', layer=4, over=['jeans', 'sweater'], paint='shell', sew={'any': dict(rib=.028, cuff=.028, chestEase=.34, hipsEase=.32, bicepsEase=.52, lengthBonus=.16)}, look=dict(yoke=(.20, .21, .23))),
@@ -147,8 +147,8 @@ WARDROBE = {
     'skirt-denim': dict(kind='skirt', layer=1, knees=-.05, paint='skirt', sew={'f': dict(shape='straight', length=.80, flare=.16)}, look=dict(weave='twill', colour=(.22, .30, .43))),
     # ready-made, see ready.py
     'jacket-denim': dict(kind='jacket', ready='web/Denim_Jacket/denim_jacket', layer=4, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.012, loose=.006), look=dict(level=1.5)),
-    'skirt-plaid': dict(kind='skirt', ready='web/Elvs_Pleated_Plaid_Miniskirt1/pleated_skirtelv1', cage='skirt-short', layer=1, knees=-.11, paint='ready', fit=dict(split=0, longer=.07), look=dict(plain=.46, even=False)),
-    'skirt-tiered': dict(kind='skirt', ready='skirts01_cc0/toigo_tiered_mini_skirt', cage='skirt-short', layer=1, knees=-.11, paint='ready', look=dict(plain=.62)),
+    'skirt-plaid': dict(kind='skirt', ready='web/Elvs_Pleated_Plaid_Miniskirt1/pleated_skirtelv1', cage='skirt-short', layer=1, knees=-.11, paint='ready', fit=dict(split=0, longer=.07, thin=.6), look=dict(plain=.46, even=False)),
+    'skirt-tiered': dict(kind='skirt', ready='skirts01_cc0/toigo_tiered_mini_skirt', cage='skirt-short', layer=1, knees=-.11, paint='ready', fit=dict(split=0), look=dict(plain=.62)),
     'sweater-cable': dict(kind='sweater', ready='shirts02_ccby/mindfront_knitted_sweater_01', layer=2, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.008, loose=.008), look=dict(weave='knit', fuzz=.4, amt=.5)),
     'cardigan-nordic': dict(kind='cardigan', ready='shirts02_ccby/mindfront_lusekofta', layer=3, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.010, loose=.007), look=dict(weave='knit', fuzz=.4, amt=.5)),
     'sweater-aran': dict(kind='sweater', ready='shirts02_ccby/mindfront_knitted_sweater_02', layer=2, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.008, loose=.008), look=dict(plain=.6, weave='knit', fuzz=.4, amt=.5)),
