@@ -114,8 +114,9 @@ const open = async (init, query = '') => { const context = await browser.newCont
 try {
   let page = await open(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }), '?tier=top&city=1');
   await page.waitForURL('**/classic?city=1&gl=1');
-  page = await open(() => { GPU.prototype.requestAdapter = async () => null; });
+  page = await open(() => { GPU.prototype.requestAdapter = async () => null; window.__koopResume = { lat: 39, lon: 125.7, t: 1, go: true }; });
   await page.waitForURL('**/classic?gl=1');
+  assert.equal(await page.evaluate("JSON.parse(sessionStorage.getItem('koop.resume')).lat"), 39, 'a place the page was going back to is handed on');
   assert.equal(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).reason, FAILED), 'no adapter', 'the next visit goes straight to the normal game');
   page = await open(() => { GPUAdapter.prototype.requestDevice = async () => { throw Error('no device'); }; });
   await page.waitForURL('**/classic?gl=1');
