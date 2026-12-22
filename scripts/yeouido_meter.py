@@ -61,8 +61,200 @@ def pieces(g, kind):
             yield from pieces(p, kind)
 
 
+def smooth_routes(
+    result, grid_path, layer, mask, water, road, edge, pin, ease, distance, x0, z0, grade, original, bays
+):
+    """Fit mapped ground roads and paths without blending decks into the ground."""
+    raw = json.loads((grid_path).read_bytes())["roads"]
+    paths = []
+    car = []
+    for c, w, coords in raw:
+        line = s.LineString(np.reshape(coords, (-1, 2)))
+        if line.length > 0:
+            (car if c < 6 else paths).append(line.buffer(max(1.5, w / 2), quad_segs=1))
+    walks = mask([g for g, v in layer["N1A_A003"]])
+    foot = mask(paths)
+    road = road | mask(car)
+    steps = mask([g for g, v in layer["N1A_C039"]])
+    valid = (edge > 2) & ~steps & ~water & (result > 3.58)
+    labels = np.select([road, walks, foot], [1, 2, 3], 0) * valid
+
+    from scipy.ndimage import uniform_filter
+
+    def average(a, size):
+        for _ in range(3):
+            a = uniform_filter(a, size, mode="nearest")
+        return a
+
+    base = result.astype("f")
+    output = base.copy()
+    for road_class, size in [(labels == 1, 32), (labels >= 2, 22)]:
+        # Average only the same surface, avoiding banks and water on the other side.
+        w = road_class.astype("f")
+        target = average(base * w, size + 1) / np.maximum(0.0001, average(w, size + 1))
+        # Leave already level streets alone.
+        gx, gz = np.gradient(base)
+        factor = ease((average(np.hypot(gx, gz), 7) - 0.022) / 0.056)
+        output[road_class] += (factor * (target - base))[road_class]
+    # Remove excess grade along and across the route, without forcing a constant elevation.
+    active = labels > 0
+    indices = np.flatnonzero(active)
+    q = output.ravel()
+    stride = output.shape[1]
+    x = indices % stride
+    indices = indices[(x > 0) & (x < stride - 1) & (indices >= stride) & (indices < len(q) - stride)]
+    neighbours = indices[:, None] + np.array([-stride, -1, 1, stride])
+    w = active.ravel()[neighbours]
+    n = np.maximum(1, w.sum(axis=1))
+    cap = np.where(labels.ravel()[indices] == 1, 0.031, 0.044).astype("f")
+    for _ in range(18):
+        gaps = (q[neighbours] - q[indices, None]) * w
+        q[indices] += (
+            0.72 * (gaps - np.clip(gaps, -cap[:, None], cap[:, None])).sum(axis=1) + 0.1 * gaps.sum(axis=1)
+        ) / n
+    # Blend adjacent shoulders. Respect steps, fixed plaza geometry and the river.
+    distTo = distance(active)
+    change = output - base
+    for size in [13, 7, 3]:
+        w = average(active.astype("f"), size)
+        delta = average(output - base, size) / np.maximum(w, 0.0001)
+        change = np.where((w > 0.001) & ~active, delta, change)
+    # Smooth discontinuities between adjacent road classes, especially at curbs.
+    change = 0.24 * average(change, 3) + 0.76 * change
+    change = np.clip(change, -2.2, 2.2)
+    blend = ease((12 - distTo.astype("f")) / 11) * ease(edge / 9) * ease((pin - 1.4) / 5)
+    blend *= ease((distance(steps) - 0.25) / 2) * ease((base - 3.55) / 0.8)
+    blend[water] = 0
+    # The grade-controlled bridge join already has a smooth profile.
+    z, x = np.ogrid[: base.shape[0], : base.shape[1]]
+    dx = x + x0 + 4152.5
+    dz = z + z0 - 4031.9
+    blend *= 1 - ease((64 - abs(0.61701 * dx + 0.78695 * dz - 1)) / 29) * ease(
+        (105 - abs(0.78695 * dx - 0.61701 * dz + 140)) / 40
+    )
+    result = np.maximum(np.minimum(base, 3.61), base + blend * change)
+    # Relax the transition to pinned foundations without opening vertical seams.
+    lo = np.maximum(base - 2.5, 3.61)
+    hi = base + 2.5
+    valid = (blend > 0) & (distTo <= 8)
+    ii = np.flatnonzero(valid)
+    ii = ii[(ii % stride > 0) & (ii % stride < stride - 1) & (ii >= stride) & (ii < base.size - stride)]
+    r = result.ravel()
+
+    relax = np.minimum(1, blend.ravel()[ii] * 5)
+    limit = 0.033 + 0.24 * np.clip((distTo.ravel()[ii] - 0.5) / 5, 0, 1)
+    for _ in range(16):
+        v = r[ii]
+        add = np.zeros_like(v)
+        for direction in [1, -1, stride, -stride]:
+            e = r[ii + direction] - v
+            e *= np.where(active.ravel()[ii] & ~active.ravel()[ii + direction], 0.06, 1)
+            add += e - 0.91 * np.clip(e, -limit, limit)
+        r[ii] = np.clip(v + 0.215 * add * relax, lo.ravel()[ii], hi.ravel()[ii])
+
+    # Constrain the grade itself, with protected edges and fixed foundations.
+
+    distTo = distance(labels > 0)
+    z1, x1 = np.ogrid[: base.shape[0], : base.shape[1]]
+    smap = (x1 + x0 + 4152.5) * 0.78695 - (z1 + z0 - 4031.9) * 0.61701
+    lmap = (x1 + x0 + 4152.5) * 0.61701 + (z1 + z0 - 4031.9) * 0.78695
+    protect = (pin < 1.45) | (edge < 1) | water | steps | (base <= 3.58)
+    protect |= (smap >= -180) & (smap <= -90) & (np.abs(lmap - 1) < 32)
+    # The underpass is a pedestrian plaza, separate from the elevated deck.
+    plazaWeight = ease((21 - np.abs(smap - 5 - 0.105 * lmap)) / 10) * ease((55 - np.abs(lmap)) / 32)
+    result += plazaWeight * (10 + 0.012 * lmap - 0.019 * (smap - 4) - result) * ~protect
+    # Diffuse excessive slopes across connected paths, then blend into the shoulders.
+    r = result.ravel()
+    stride = result.shape[1]
+    ii = np.flatnonzero((distTo < 8) & ~protect)
+    ii = ii[(ii % stride > 0) & (ii % stride < stride - 1) & (ii >= stride) & (ii < r.size - stride)]
+    cost = (0.108 + 0.23 * np.clip((distTo - 1) / 5, 0, 1)).ravel()
+    bound = np.minimum(2.35, 0.49 * distance(protect)).ravel()[ii]
+    start = base.ravel()[ii]
+    lo = np.maximum(3.61, start - bound)
+    hi = start + bound
+    for _ in range(17):
+        v = r[ii]
+        add = np.zeros_like(v)
+        for d in [1, -1, stride, -stride]:
+            threshold = 0.5 * (cost[ii] + cost[ii + d])
+            e = r[ii + d] - v
+            add += e - 0.975 * np.clip(e, -threshold, threshold)
+        r[ii] = np.clip(v + 0.23 * add, lo, hi)
+
+    # Maintain a continuous cross section across the entire intersection, including turn lanes.
+
+    z, x = np.where((smap > -247) & (smap < -104) & (abs(lmap) < 112) & ~protect)
+    a, b = smap[z, x], np.abs(lmap[z, x] - 1)
+    weight = ease((a + 247) / 30) * ease((-104 - a) / 38) * ease((111 - b) / 44)
+    target = np.interp(a, *grade) - 0.135
+    weight *= (
+        ease((pin[z, x] - 1.45) / 27)
+        * ease((edge[z, x] - 1) / 16)
+        * ease((distance(steps)[z, x] - 0.5) / 10)
+    )
+    result[z, x] += weight * np.clip(target - result[z, x], -0.8, 0.8)
+
+    # Smooth the junction approaches as a single surface. Broad model bounding
+    # boxes overlap the roads here, so use the road footprint and stair mask.
+    from scipy.ndimage import gaussian_filter
+
+    window = np.s_[610:1100, 1550:2170]
+    sa, la = smap[window], lmap[window]
+    patch = result[window]
+    valid = (~steps[window]) & (~water[window]) & (patch > 3.6)
+    influence = ease((135 - abs(la)) / 43) * np.maximum(
+        ease((138 - abs(sa + 182)) / 50), ease((83 - abs(sa - 4)) / 27) * ease((145 - abs(la)) / 36)
+    )
+    influence *= ease((distance(steps[window]) - 0.2) / 6) * ease((distance(~valid) - 0.2) / 8)
+    influence *= 1 - ease((47 - abs(la - 1)) / 15) * ease((57 - abs(sa + 120)) / 24)
+    # Existing shade and parking foundations on the east bank must stay aligned.
+    influence *= 1 - ease((la - 32) / 12) * (1 - ease((pin[window] - 2) / 10))
+    # Keep road fill against the two neighbouring bridge abutments.
+    for X, Z, ux, uz, h, slope in [
+        (-4936.434, 3768.32, 0.46559, -0.885, 12.3, 0.04015),
+        (-3530.102, 4828.961, 0.83276, -0.55364, 16.1, -0.00875),
+    ]:
+        j, i = round(Z - z0), round(X - x0)
+        sl = np.s_[j - 64 : j + 65, i - 64 : i + 65]
+        y, x = np.ogrid[j - 64 : j + 65, i - 64 : i + 65]
+        x = x + x0 - X
+        y = y + z0 - Z
+        d = x * ux + y * uz
+        v = y * ux - x * uz
+        mix = ease((45 - abs(v)) / 27) * ease((40 - abs(d - 4)) / 29)
+        join = result[sl]
+        join += mix * (h - 0.115 + slope * d - join)
+
+    for spread in [11, 7]:
+        ref = gaussian_filter(patch * valid, spread) / np.maximum(
+            0.0001, gaussian_filter(valid.astype("f"), spread)
+        )
+        patch += influence * (ref - patch)
+
+    # Restore the parking slab on the park side of the eastern approach.
+    parking = ease((17 - distance(mask([Point(x, z) for x, _, z, *rest in bays]))[window]) / 15)
+    patch += parking * (original[window] - patch)
+
+    return result
+
+
 def refine(
-    cells, layer, fixed, zone, links, river, deck, hd, train, test, extra_path, contour_path, public, dest
+    cells,
+    layer,
+    fixed,
+    zone,
+    links,
+    river,
+    deck,
+    hd,
+    train,
+    test,
+    extra_path,
+    contour_path,
+    public,
+    dest,
+    bays,
 ):
     prior = {k: np.reshape(c[2], (6, 6)) / 100 for k, c in cells.items()}
     extra = np.array(
@@ -208,8 +400,39 @@ def refine(
             / 3,
             result,
         )
+    original = np.round(result * 100).astype("f") / 100
+    # The A007 bridge crosses a lower park level. Blend only the landfall
+    # and its approach into the longitudinal road profile, leaving the park below intact.
+    profile = (public.parent / "src/mapo-grade.js").read_text(encoding="utf8")
+    station, height = np.array(json.loads(profile.split("export const mapoGrade=")[1].strip(";\n"))).T
+    iz, ix = np.nonzero(inside)
+    dx, dz = ix + x0 + 4152.5, iz + z0 - 4031.9
+    along = 0.78695 * dx - 0.61701 * dz
+    across = 0.61701 * dx + 0.78695 * dz - 1
+    weight = ease((along + 255) / 25) * ease((-36 - along) / 57)
+    weight *= ease((77 - abs(across)) / 45) * ease(edge[iz, ix] / 12)
+    # Road surface is 0.135 m above the terrain. Ease into the subgrade under the slab.
+    target = np.interp(along, station, height) - 0.135 - 0.065 * np.maximum(0, along + 120)
+    result[iz, ix] += weight * (target - result[iz, ix])
     # Keep submerged triangles below the 3.55 m water plane, including the cruise route.
     result = np.where(water & (edge > 0) & (result <= 3.555), np.minimum(result, 3.37), result)
+    result = smooth_routes(
+        np.round(result * 100).astype("f") / 100,
+        extra_path.parent / "gridraw.json",
+        layer,
+        mask,
+        water,
+        road,
+        edge,
+        pin,
+        ease,
+        distance,
+        x0,
+        z0,
+        (station, height),
+        original,
+        bays,
+    )
     result = np.round(result * 100).astype("<i2")
     report("new", sample(result, test) / 100)
     print("bias", np.mean(sample(result, test) / 100 - test[:, 2]))

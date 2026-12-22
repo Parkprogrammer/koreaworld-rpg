@@ -177,6 +177,7 @@ if len(sys.argv) == 7:
         Path(sys.argv[6]),
         public,
         dest,
+        plaza["bays"],
     )
     raise SystemExit
 samples.extend(backups)

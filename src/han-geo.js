@@ -1,3 +1,4 @@
+import {mapoGrade} from './mapo-grade.js';
 // [SENTINEL-10] 한강 교량 지형 접합 프로파일 런타임 질의 (three 무의존, 메인/워커/트래픽/노드 감사 공용)
 // 데이터: public/data/han-river.json packed (scripts/build-han-bridges.mjs 생성, 상판 고도,경사는 추정치)
 // 번들 상수 대신 부팅 시 setHanBridgePacked()로 주입 (main.js 매니페스트와 병렬 로드, 노드 테스트는 파일에서 주입)
@@ -94,13 +95,10 @@ function unpackProfile(a, bi) {
     const d=decks[0];
     d.mapo=true;
     d.exits=[[-120,-45],[-120,-45]];
-    // The smoothed 1 m terrain rises through the legacy buried slab.
-    // Join above the Yeouidaero approaches, before the two half decks split.
+    // Shared survey profile, also sampled by the 1 m approach terrain bake.
     d.sA=-120;
-    d.yA=13.91;
-    d.grade=[[d.sA,d.yA],[-75,15.15],[-55,15.65],[35,18.85],[65,20.05],[90,20.6],
-      [400,21.53],[600,21.77],[750,21.66],[980,21.02],[1110,20.82],
-      [1210,20.8],[1285,20.74],[1320,20],[1350,19],[1410,16.15],[d.sB,d.yB]];
+    d.grade=mapoGrade.filter(([s])=>s>=d.sA);
+    d.yA=d.grade[0][1];
   }
   if (bi===9) {
     const d=decks[0];

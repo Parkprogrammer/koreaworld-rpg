@@ -69,6 +69,7 @@ node tests/yeouido-paths.mjs
 f8bc980a에서 생성한 10m 격자를 input/10m.js로, 해당 버전의 public/chunks/bake*.json을 input/chunks로 복사한다. 위 절차의 topography.json과 check.json을 그대로 사용한다. Python 3.10 이상과 NumPy, SciPy, Shapely 2, pyproj, pyshp, rasterio, affine이 필요하다.
 
 ```sh
+node scripts/yeouido-grid-input.mjs input/gridraw.json
 python scripts/check-yeouido-seoul.py "서울시 등고선.zip" input/check2.json
 python scripts/yeouido_ngii.py input/10m.js input/topography.json input/check.json input input/check2.json "서울시 경사도.zip"
 node scripts/yeouido-props.mjs input/chunks
@@ -90,3 +91,9 @@ node tests/terrain-mesh-reuse.mjs
 [네이버 여의대로 거리뷰 2026-08](https://map.naver.com/p?c=18.00,0,0,0,adh&p=NRGJ3GpvrbhqPt9opBsJgQ,14,10,80,Float)와 [카카오 중앙부 로드뷰 2026-06](https://map.kakao.com/?panoid=1212223886&pan=231.5&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)로 차로, 방호울타리, 가로등과 보행로 배치를 대조했다. [카카오 하부 2010-01](https://map.kakao.com/?panoid=6848670&pan=230.8&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)와 [하부 사진](https://structurae.net/fr/ouvrages/pont-mapo)에서 나란한 강재 보와 기둥 구성을 참고했다. 여의도 쪽 차선은 정밀도로지도에서 약 3.25m 간격으로 확인한 단면을 반복 적용했다. 진출입부 도색, 교각 위치, 강재 단면, 난간 곡률과 종단 고도는 근사 모델이다.
 
 N1A_C039 계단은 상판 아래까지 원래 외곽선으로 복원한다. 검증 명령은 node tests/mapo-bridge.mjs, node tests/han-bridges.mjs, node tests/yeouido-grid.mjs다.
+
+### 도로 경사 보정
+
+1m 지형을 만들 때 차도와 보행로의 폭 안에서 주변 표고를 완화한다. 마포대교 남단은 교량의 종단 높이에 맞춰 접속하고 교량 상판은 별도로 검사한다. 재생성 후 node tests/yeouido-slopes.mjs로 상판의 표고점과 접근부의 1m 간격 경사를 확인한다.
+
+2a56c7b0 대비 도로 중심선을 따라 약 1m 간격으로 지형을 표본 추출해 좌우 1m씩 떨어진 지점의 높이 차를 비교했다. 횡경사 10% 초과 표본은 차도 52,723개 중 8,744개에서 2,715개로, 보행로·자전거길 46,971개 중 9,624개에서 3,976개로 줄었다. 이 값은 지형의 국소 경사이며 고가 상판의 경사나 실측 정확도를 뜻하지 않는다. 표고점 평균 절대 오차는 1.50m에서 1.53m로 늘었다.
