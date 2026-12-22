@@ -156,6 +156,17 @@ class Figure:
         raw = self.base.shape(**other); y0 = raw[:BODY, 1].min()
         return self.points(raw, y0) - self.v, self.joints(raw, y0) - self.joints(self.raw, self.y0)
 
+    def cover(self, d, faces, room=.0006):
+        """A body shape that moves the lids (d) may not push them into the eyeballs of any base face: such points are lifted off the ball. faces: what each base face adds to the reference body."""
+        n = len(self.proxies[0][1].vi); lift = np.zeros((BODY, 3))
+        def depth(v, side):          # metres inside the ball (negative: outside), direction out of it, share of the rule at the eye's front
+            b = v[BODY:BODY + n]; b = b[b[:, 0] * side > 0]; c, r = (b.max(0) + b.min(0)) / 2, np.ptp(b, axis=0) / 2; q = v[:BODY] - c; e = np.linalg.norm(q / r, axis=1); g = q / r ** 2
+            return (1 - e) * r.mean(), g / np.linalg.norm(g, axis=1, keepdims=True), np.clip((q[:, 2] + .006) / .004, 0, 1) * np.clip((.024 - np.hypot(q[:, 0], q[:, 1])) / .005, 0, 1)
+        for f in faces:
+            for side in (1, -1):
+                was = depth(self.v + f, side)[0]; now, out, near = depth(self.v + f + d, side); up = out * (np.maximum(now - np.maximum(was, -room), 0) * near)[:, None]; k = np.linalg.norm(up, axis=1) > np.linalg.norm(lift, axis=1); lift[k] = up[k]
+        d = d.copy(); d[:BODY] += lift; return d
+
     def vault(self, v, top, wide, back):
         """Grow the skull to a measured size and leave the face as it is. Metres: top and back from the middle of the eyes, wide from side to side."""
         S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); e = self.eyes[0]; x, y, z = v[:, 0], v[:, 1] - e[1], v[:, 2] - e[2]; b = slice(0, BODY); o = np.zeros(v.shape)
