@@ -158,10 +158,19 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   mat.onBeforeCompile = sh => {
     sh.uniforms.uN = uN;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vLY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLY=position.y;');
+      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLY=position.y;vLP=position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;')
+      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      // Street wear on the hydrant enamel (seoul-hydrant: body red .42 and base red .19, below 0.9 m): uneven sun-faded paint,
+      // chipped spots down to dark iron and grime with rust at the foot. Same pattern in model space on every hydrant (estimate).
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{vec3 c0=vColor.rgb;float hy=step(c0.g,.02)*step(c0.b,.02)*(step(abs(c0.r-.42),.02)+step(abs(c0.r-.19),.02))*step(vLY,.9);
+if(hy>.5){float n=hyH(vLP*vec3(120.,90.,120.)),n2=hyH(vLP*vec3(9.,7.,9.));
+diffuseColor.rgb*=.84+.28*n2;
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
       .replace('#include <emissivemap_fragment>', meta.frag || '#include <emissivemap_fragment>');
   };
 
