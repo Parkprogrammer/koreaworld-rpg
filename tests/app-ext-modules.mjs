@@ -81,8 +81,8 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./street-glow.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
-    // The baked aircraft shapes and the hull contact points are public siblings.
-    assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js']);
+    // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.
+    assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js', './flight-panel.js']);
     assert.equal(typeof (await import('../public/app-ext/fleet-contacts.js')).createContacts, 'function');
     assert.equal(typeof (await import('../public/app-ext/craft-pack.js')).loadCraft, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
@@ -194,6 +194,9 @@ for (const f of walk('public/app-ext')) {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/vehicle-fx.js') {
+    // Smoke and spray read the shared list of moving things.
+    assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit and the switch between their three versions.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js']);

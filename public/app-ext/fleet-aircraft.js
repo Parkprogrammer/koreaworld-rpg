@@ -3,10 +3,11 @@
 // 형상은 public/craft/*.bin (원본 scripts/lib/craft/aircraft-models.mjs, 굽기 scripts/bake-aircraft-models.mjs). 고른 기체의 파일만 받는다.
 import { loadCraft, byDistance } from './craft-pack.js';
 import { HULLS, createContacts, settle, touchdown } from './fleet-contacts.js';
+import { flightPanel } from './flight-panel.js';
 
 export const JET_ID = 'airliner';
 // 왼쪽 조종석에 앉은 눈 [x, y, z](모형 좌표 m, 앞 +z 왼쪽 +x)과 카메라 최소 거리. 좌석 위치는 scripts/lib/craft/aircraft-models.mjs, 눈높이는 방석 위 약 0.75 m(추정)
-export const PILOT = { plane: [.26, 1.68, .72, .14], heli: [.4, 1.62, .92, .2], airliner: [.55, 4.78, 17.4, .3] };
+export const PILOT = { plane: [.26, 1.68, .72, .14], heli: [.4, 1.62, .92, .2] };
 
 export default function make(__lib) {
 const { THREE, axes, makeGeo, getSh } = __lib;
@@ -20,7 +21,10 @@ const cabin = mat.clone();
 cabin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(.13, .14, .155);'); };
 cabin.customProgramCacheKey = () => 'aircraft-cabin';
 /** 조종석 시점을 켜고 끈다. 바깥에서 짙게 보이는 유리는 안에서 앞을 가리므로 숨긴다. 형상을 늦게 받아도 매 프레임 부르면 맞춰진다 */
-const inside = root => on => {
+const inside = (root, kind) => (on, car, dt) => {
+  let panel = root.getObjectByName('flight-panel');
+  if (on && !panel && (panel = flightPanel(THREE, kind))) root.add(panel);
+  if (panel) { panel.visible = on; if (on && car) panel.userData.update(car, dt); }
   for (const o of root.children) { if (o.name === 'glass') o.visible = !on; else if (o.name === 'body') o.material = on ? cabin : mat; }
 };
 const kindOf = id => { const FC = getSh().ui.fltC; return id === FC[5] ? 'plane' : id === FC[6] ? 'heli' : id === JET_ID ? JET_ID : null; };
@@ -44,7 +48,7 @@ function loadAircraft(id, livery) {
 function createAircraft(id, livery) {
   if (!kindOf(id)) return null;
   const root = Object.assign(new THREE.Group(), { name: id }), key = id + ':' + (livery || ''), fill = () => root.add(...built.get(key).map(([o, d]) => byDistance(o.clone(), d, makeGeo)));
-  root.userData.fleetId = id; root.userData.pilot = PILOT[kindOf(id)]; root.userData.inside = inside(root);
+  root.userData.fleetId = id; if (PILOT[kindOf(id)]) { root.userData.pilot = PILOT[kindOf(id)]; root.userData.inside = inside(root, kindOf(id)); }
   const ready = loadAircraft(id, livery);
   if (built.has(key)) fill(); else ready.then(fill).catch(e => console.warn('aircraft', id, e));
   return root;
@@ -106,7 +110,7 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
     const air = c.pos.y > g + .3;
     c.pitch = air ? clamp(-c.speed / 130, -.35, .28) : 0; c.roll = air ? clamp(-lr * .28, -.35, .35) : 0;
   }
-  const py = c.pos.y, air = py > g + .35, tilt = (isC ? -1 : 1) * (c.roll || 0);
+  const py = c.pos.y, air = py > g + .35, tilt = -(c.roll || 0);
   settle(c, dt, air);
   const hit = contacts.move(c, id, dt, tilt, g);
   if (hit) c.onHit?.(hit.closing, -hit.nx, -hit.nz);
@@ -121,12 +125,14 @@ function updateAircraft(mesh, id, c, keys, dt, heightAt, clampWorld, velVec, col
     }
     c.airT = 0; c.pos.y = g1; if (c.vy < 0) c.vy = 0; if (!isC) c.speed *= pow(.2, dt);
   } else c.airT = (c.airT || 0) + dt;
-  c.agl = c.pos.y - g1;
+  c.agl = max(0, c.pos.y - g1);
+  // 계기에 보일 출력: 누른 조작이 엔진에 천천히 전해진다(추정). 헬리콥터는 떠 있기만 해도 절반쯤 쓴다
+  c.power = lerp(c.power || 0, isC ? acc ? boost ? 1 : .85 : brk ? .05 : .2 : c.agl > .3 || ud > 0 ? clamp(.55 + ud * .25 + abs(fb) * .15 + (boost ? .05 : 0), .2, 1) : .2, min(1, dt * 1.6));
   const fx = -sin(c.yaw), fz = -cos(c.yaw), vx = fx * c.speed + (c.kickX || 0), vz = fz * c.speed + (c.kickZ || 0);
   const tall = isJ ? 6 : 2.4, ceil = coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, py, c.pos.y + tall) : Infinity;
   if (c.pos.y + tall > ceil) { c.pos.y = max(g1, ceil - tall); if (c.vy > 0) c.vy = 0; }
   c.pos.y = min(c.pos.y, 2600); clampWorld(c.pos); velVec.set(vx, c.vy, vz);
-  mesh.position.copy(c.pos); mesh.rotation.set(0, 0, 0); mesh.rotateY(c.yaw); mesh.rotateX(c.pitch || 0); mesh.rotateZ((isC ? -1 : 1) * (c.roll || 0));
+  mesh.position.copy(c.pos); mesh.rotation.set(0, 0, 0); mesh.rotateY(c.yaw); mesh.rotateX(c.pitch || 0); mesh.rotateZ(-(c.roll || 0));
   if (isJ) {
     for (const n of ['fanL', 'fanR']) { const f = mesh.getObjectByName(n); if (f) f.rotation.z -= (5 + abs(c.speed) * .25) * dt; }
     const gear = mesh.getObjectByName('gear'); if (gear) gear.visible = c.pos.y - g1 < JET.gearUp;
