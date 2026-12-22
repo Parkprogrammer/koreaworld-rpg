@@ -302,7 +302,7 @@ void main(){
   }
   float h=w.x*2.-.93,spk=.5;
   if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
-  float de=exp(-dm*.0017),ea=S(.001,.016,min(vU,1.-vU)+(h-.07)*.004),wb=1.-ea;
+  float de=exp(-dm*.0017),ea=S(.0002,.0025,min(vU,1.-vU)+(h-.07)*.004),wb=1.-ea;
   // Keep the broad motion, but reduce its slope to 40% of the old
   // value. Reuse the moving noise to bend and vary short wave packets
   // independently of the camera, without an extra noise lookup.

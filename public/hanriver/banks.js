@@ -70,7 +70,7 @@ float bkH(vec2 p){p=fract(mod(p,512.)*vec2(127.1,311.7));p+=dot(p,p+34.23);retur
 float bkN(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(bkH(i),bkH(i+vec2(1.,0.)),f.x),mix(bkH(i+vec2(0.,1.)),bkH(i+1.),f.x),f.y);}
 // Coverage of a joint w wide at distance d from its centre, seen through a pixel f wide.
 float bkJ(float d,float w,float f){return clamp((.5*w+.5*f-d)/f,0.,1.)*min(1.,w/f);}
-float bkRough=.9;vec3 bkTilt=vec3(0.);
+float bkSoak=0.,bkRough=.9;vec3 bkTilt=vec3(0.);
 `;
 // vRun: metres along the bank and up the section. vBank: kind, side (1 riser), shade, width left to the lawn.
 const COLOR = `
@@ -125,7 +125,7 @@ c=mix(c,vec3(.185,.18,.165)*(.72+.5*sid)*(1.08-.35*near),st*.9);
   float tide=h+.16*(bkN(p*vec2(.45,.3)+80.)-.5)+.07*(fine-.5);
   float soaked=1.-smoothstep(.17,.34,tide),algae=(1.-smoothstep(.34,.66,tide))*(kind>1.5?.35:1.);
   c=mix(c,c*vec3(.42,.47,.33)+vec3(.002,.006,.001),algae*.9);
-  c*=1.-.5*soaked;
+  c*=1.-.5*soaked;bkSoak=soaked;
   c=mix(c,c*1.14+.012,smoothstep(.55,.72,tide)*(1.-smoothstep(.72,1.05,tide))*(kind>1.5?0.:1.));
   float rain=bankWet;
   c*=1.-.36*rain*(1.-soaked);
@@ -145,9 +145,11 @@ export function bankMaterial(THREE) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + COMMON)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bkRough;')
+      // The level course at the waterline lies flat to the low sun and would shine as a pale stripe.
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-.92*bkSoak;reflectedLight.indirectSpecular*=1.-.7*bkSoak;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(bkTilt,0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'han-bank-1';
+  m.customProgramCacheKey = () => 'han-bank-2';
   return m;
 }
 

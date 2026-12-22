@@ -2,7 +2,7 @@
 // bridge profiles, including the low graphics path and the legacy fallback.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene, Vector3, AdditiveBlending, Raycaster } from 'three';
+import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera } from 'three';
 import { tSeoulNight, buildHanRiverSystem, fountainOn, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
@@ -45,6 +45,28 @@ assert.equal(u.uP.value.length,n*3);
 assert.match(material.fragmentShader,/\.16\*uWave/);
 assert.equal((material.fragmentShader.match(/skyline\(col,/g)||[]).length,7);
 assert.equal(light.material.uniforms.uF,u.uF);
+// Without a renderer (tests, WebGPU port) the river keeps its painted reflections.
+assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
+{
+  // Low settings copy the frame, higher ones read the last resolved frame. Never both, never from high up.
+  const s=new Scene(), log=[];let target=null;
+  const r={extensions:{has:()=>false},capabilities:{},getRenderTarget:()=>target,getDrawingBufferSize:v=>v.set(320,180),copyFramebufferToTexture:t=>log.push(t)};
+  let m;
+  try{ m=buildHanRiverSystem(s,origin,3.55,r).group.getObjectByName('han-water'); }
+  catch(e){ assert.fail('mirror setup '+e.message); }
+  const cam=new PerspectiveCamera(60,16/9,.3,24e3), info=m.material.uniforms.uMirrorInfo.value, draw=()=>m.onBeforeRender(r,s,cam);
+  assert.equal(m.material.defines.RIVER_MIRROR,1);
+  cam.position.y=6; draw(); draw();
+  assert.equal(log.length,2); assert.equal(log[0],log[1]);
+  assert.deepEqual(info.toArray(),[1,0,0,3.55]);
+  target={}; draw(); assert.equal(info.x,0); assert.equal(log.length,2);
+  s.userData.mirror={ready:true,camera:cam,target,texture:{},depth:{},linear:true,vp:cam.projectionMatrix}; draw();
+  assert.deepEqual(info.toArray(),[1,1,1,3.55]); assert.equal(log.length,2);
+  s.userData.mirror.ready=false; draw(); assert.equal(info.x,0);
+  s.userData.mirror.ready=true; cam.position.y=600; draw(); assert.equal(info.x,0);
+  // The release build must not strip the copy: phones would get a black river.
+  assert.ok(!/RENDERER_DROP = .*copyFramebufferToTexture/.test(readFileSync(new URL('../scripts/vite-three-lean.mjs',import.meta.url),'utf8')));
+}
 // Check the rendered Mapo pier caps, not only the generated GLSL.
 {
   const concrete=han.group.children.find(m=>m.material.customProgramCacheKey()==='cast-concrete');
