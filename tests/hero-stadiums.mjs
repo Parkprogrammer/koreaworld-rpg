@@ -42,3 +42,11 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
   }
   console.log('[PASS]', id, stats.tris, 'triangles');
 }
+
+for (const [id, top] of [['gocheok-dome', 67.5], ['kspo-dome', 31.8]]) {
+  const row = meta.find(m => m.id === id), bytes = read(row.glb), stats = inspectGlb(bytes);
+  assert.deepEqual(checkGlbStats(stats, 'landmark', row.glb).errors, []);
+  assert.ok(stats.drawCalls === 1 && stats.tris <= 15000 && row.approxDims);
+  assert.ok(Math.abs(stats.max[1] - top) < .5, id + ' height');
+  console.log('[PASS]', id, stats.tris, 'triangles');
+}
