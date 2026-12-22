@@ -747,13 +747,22 @@ function folTex(pine, sz = treeSeason()) {
 export const loadPbr = (rel, srgb, ry) => new Promise(res => {
   if (typeof Image > 'u') return res(null);
   const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const t = new THREE.Texture(img);
+  const make = (src, bitmap) => {
+    const t = new THREE.Texture(src);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1, ry); t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    // A bitmap is decoded and flipped off the main thread, so the upload is a plain copy. Uploading the <img> itself decoded and
+    // flipped a 3072 px cladding scan inside the frame: 214 and 224 ms stalls on the reference Mac (2026-12-22). After the upload
+    // the bitmap is closed and the <img> kept (the browser may drop its decoded copy), so a lost context can upload it again.
+    if (bitmap) { t.flipY = false; t.onUpdate = () => { t.onUpdate = null; bitmap.close(); t.image = img; t.flipY = true; }; }
     t.needsUpdate = true;
     res(t);
+  };
+  img.onload = () => {
+    if (typeof createImageBitmap !== 'function') return make(img);
+    createImageBitmap(img, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+      .then(b => make(b, b), () => make(img));
   };
   img.onerror = () => res(null);
   img.src = assetUrl(rel);
