@@ -1,6 +1,6 @@
 // Whoever wears a skirt or a dress wears dark safety shorts under it, as most women in Korea do. From below, on stairs, in a
 // fall or on a low seat nothing else is to be seen. They are the upper part of the leggings, so there is nothing more to load.
-const LENGTH = .22, ABOVE_HEM = .035, SEAM = .012, RISE = .05, CLOSE = .007; // metres: leg of the shorts, how far they stay above the hem of the skirt, how far skin goes on under them, their waist above the hip joint: low, so that no top or skirt lets it show, how much closer to the body than leggings, so that no hip shows through a close skirt
+const LENGTH = .22, ABOVE_HEM = .035, SEAM = .012, RISE = .05, CLOSE = .011; // metres: leg of the shorts, how far they stay above the hem of the skirt, how far skin goes on under them, their waist above the hip joint: low, so that no top or skirt lets it show, how much closer to the body than leggings, so that no hip shows through a close skirt
 export const INK = 0x17171b;
 export const isSkirt = p => p.skirt && p.layer <= 2;                 // coats and aprons hang over other clothes
 export const needsShorts = pieces => pieces.some(isSkirt) && !pieces.some(p => p.name === 'leggings');

@@ -8,7 +8,7 @@ import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
 import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
-import { lifting, resting } from './drape.js';
+import { lengthen, lifting, resting } from './drape.js';
 import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt } from './shorts.js';
 import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
 
@@ -104,6 +104,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
         const k = p.poses?.[pose] && g.poses ? g.poses.indexOf(pose) : -1; if (k < 0 || (g.draped ||= new Set()).has(pose)) continue; g.draped.add(pose);
         const change = g.morphAttributes.position[k].array, n0 = g.attributes.normal.array, under = worn.filter(o => o.p.layer < p.layer && !o.p.skirt);
         if (p.layer < 3) under.push({ position: gs.attributes.position.array, index: gs.index.array || gs.index, joints: gs.attributes.skinIndex.array, weights: gs.attributes.skinWeight.array });
+        lengthen(upper, change, { position: p.a.position, joints: body.a.joint }, list);
         yield* lifting(upper, change, under, list, p.poses[pose], { short: /^(blazer|coat)$/.test(p.name), ...(p.layer < 3 && { gap: .007, trunk: false }) });
         const n = normals(upper.position.map((x, j) => x + change[j]), upper.index, upper.weld), turned = g.morphAttributes.normal[k].array; for (let j = 0; j < n.length; j++) turned[j] = n[j] - n0[j];
       }
