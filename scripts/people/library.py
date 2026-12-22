@@ -19,6 +19,7 @@ import fabric
 import figure
 import garment
 import hair
+import marks
 import mh
 import pack
 import rig
@@ -83,8 +84,11 @@ class Library:
         red = np.zeros(len(F.v)); red[:figure.BODY] = np.where(F.head, face.blood(F.bv, eye[0], nose, s), 0)
         ao = np.ones(len(F.v)); k = np.where(F.head)[0]; ao[k] = face.even(face.occlusion(F.v, F.n, F.bv, F.bt)[:figure.BODY] if len(k) > 9e3 else self.light(F, k), self.local(F.bt, k))
         lid = face.lids(F.bv, F.bn, F.v[figure.BODY + len(F.proxies[0][1].vi):][:len(F.proxies[1][1].vi)], eye); near = (lid[:, 0] < .7) & (lid[:, 2] < .5) & (lid[:, 3] > .02) & (F.bn[:, 2] > 0)
+        nail = marks.nails(self.base, F.raw)[:figure.BODY]; lid[nail > 0, 3] = nail[nail > 0]          # hands use the place along the eye for the nails
+        red[:figure.BODY] = np.maximum(red[:figure.BODY], self.knuckles(F)); hand = np.where(F.bw[:, [i for i, n in enumerate(r.names) if n[:4] in wear.HAND]].sum(1) > .3)[0]
+        shut = self.closed(r, F); ao[hand] = face.even(face.occlusion(shut[hand], mh.normals(shut, F.bt)[hand], shut, F.bt[np.isin(F.bt, hand).any(1)], reach=.035), self.local(F.bt, hand), 1)
         b = ao[:figure.BODY]; b[near] = np.maximum(b[near], .72)                    # a lid that closes comes out of its fold
-        t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
+        t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16) & (F.bv[:, 2] > eye[0][2] - .09), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
         A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4),
               'lid': (lid, 'u1', 1 / 255)}
         for n, (t, tu, uv) in F.tris.items(): _, q, tt, vi, _ = mh.weld(F.v, uv, t, tu); A |= {f'{n}.t': tt.astype('u2'), f'{n}.from': vi.astype('u2'), f'{n}.uv': (np.stack([q[:, 0], 1 - q[:, 1]], 1).clip(0, 1), 'u2', 1 / 65535)}
@@ -92,6 +96,20 @@ class Library:
         head = dict(kind='body', sex=s, bones=r.names, parents=[r.par[n] or '' for n in r.names], rest=[[round(float(x), 6) for x in rig.m2q(r.R0[n])] for n in r.names], tips=F.tips(), aim=rig.AIM, body=figure.BODY, **{n: len(p.vi) for n, p in F.proxies if n != 'eyes'}, eyes=eye.round(4).tolist(), shapes=shapes,
                     tile=tile(F.v, F.tris['skin'][2][self.first(F)], F.bt[F.head[F.bt].all(1)], 'pores'))
         self.save(f'body-{s}', head, A)
+
+    @staticmethod
+    def closed(r, F):
+        """The body with fingers at rest, as they are most of the day: that is when they shade each other."""
+        R = {k: (r.R[r.par[k]].T @ r.R[k]) if r.par[k] else r.R[k] for k in r.names}; return r.skin(F.bv, F.bw, r.pose(rig.relax(r, R, curl=(8, 20, 9))))
+
+    @staticmethod
+    def knuckles(F):
+        """More blood shows over the finger joints and in the finger tips."""
+        P = F.rig.P; out = np.zeros(len(F.bv))
+        for s in 'LR':
+            for f in ('Index', 'Middle', 'Ring', 'Pinky'):
+                for j, a, r in ((2, .30, .010), (3, .42, .008), (4, .30, .007)): out = np.maximum(out, a * np.exp(-(np.linalg.norm(F.bv - P[f'{f}{j}.{s}'], axis=1) / r) ** 4))
+        return out
 
     def first(self, F):
         """One texture corner per body point."""
@@ -114,7 +132,7 @@ class Library:
             names[group] = list(items)
             for k, d in items.items():
                 for sign, one in (('+', d), ('-', {q: -x for q, x in d.items()})) if group == 'feature' else (('', d),):
-                    x = F.feature(one); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
+                    x = F.feature(one, group == 'expression'); i = np.where(abs(x).max(1) > 2e-5)[0]; A |= {f'{group}.{k}{sign}.i': i.astype('u2'), f'{group}.{k}{sign}': (x[i], 'i2', 5e-5)}
         self.save('faces', dict(kind='faces', **names), A)
 
     # ---- clothes
@@ -217,12 +235,14 @@ def main():
     todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_'] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:
         if n == 'faces': L.faces()
-        elif n == 'shared':
-            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
+        elif n in ('shared', 'skins'):
             T = f'{a.makehuman}/skins/textures/'
-            for s in 'fm': n = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{n}_diffuse3.png', f'{T}old_lightskinned_{n}_diffuse.png', a.out, s)
-            face.hairs(a.out); face.eye(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
+            for s in 'fm': k = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{k}_diffuse3.png', f'{T}old_lightskinned_{k}_diffuse.png', a.out, s)
+            if n == 'skins': continue          # the quick part, while working on skin
+            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
+            marks.sheet(L.figure('m'), L.base, a.out); face.hairs(a.out); face.eye(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
             for k in weave.SIZE: Image.fromarray(weave.texture(k)).save(f'{a.out}/weave-{k}.webp', quality=90)
+        elif n == 'marks': marks.sheet(L.figure('m'), L.base, a.out)
         elif n[:5] == 'body-': L.body(n[5:])
         elif n[:5] == 'hair-': k = n[5:]; L.hair(next(s for s in 'fm' if k in cast.HAIR[s]), k)
         else: k, s = n.rsplit('-', 1); L.clothing(s, k)

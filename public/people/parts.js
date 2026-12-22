@@ -1,0 +1,241 @@
+// Turns one look into the numbers the shared batches draw, at any level of detail. Runs in a worker (parts-worker.js) and in node.
+// It calls people.make() itself with stand-in THREE classes, so near and far people come from the same code and cannot drift apart.
+import { createPeople } from './people.js';
+import { createHands } from './hands.js';
+import { KINDS, SLOTS, FAR_BONES, BRIGHT } from './parts-layout.js';
+
+// ---- just enough of THREE for people.make(): objects that keep what they are given
+class Vec { constructor(x = 0, y = 0, z = 0, w) { this.x = x; this.y = y; this.z = z; if (w !== undefined) this.w = w; } toArray() { return this.w === undefined ? [this.x, this.y, this.z] : [this.x, this.y, this.z, this.w]; } fromArray(a) { this.x = a[0]; this.y = a[1]; this.z = a[2]; if (a.length > 3) this.w = a[3]; return this; } }
+class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } toArray() { return [this.x, this.y]; } }
+class Quat extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }
+class Mat { compose(p, q) { this.p = p.toArray(); this.q = q.toArray(); return this; } invert() { return this; } }
+class Node { constructor() { this.children = []; this.position = new Vec(); this.quaternion = new Quat(); } add(o) { o.parent = this; this.children.push(o); return this; } removeFromParent() {} }
+class Geometry { constructor() { this.attributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } getAttribute(n) { return this.attributes[n]; } setIndex(i) { this.index = i.array || Uint32Array.from(i); return this; } dispose() {} }
+const STAND_IN = {
+  Vector2: Vec2, Vector3: Vec, Vector4: class extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }, Quaternion: Quat, Matrix4: Mat, Group: Node, Bone: Node, BufferGeometry: Geometry,
+  BufferAttribute: class { constructor(array, itemSize, normalized) { Object.assign(this, { array, itemSize, normalized, count: array.length / itemSize }); } },
+  Skeleton: class { constructor(bones, inverses) { this.bones = bones; this.inverses = inverses; } dispose() {} },
+  SkinnedMesh: class extends Node { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } bind() {} },
+  MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); this.userData = {}; } dispose() {} },
+  CanvasTexture: class { constructor(img) { this.name = img.name; } }, DataTexture: class { constructor(data) { this.data = data; } }, DataUtils: { toHalfFloat: x => x },
+};
+
+// triangles per person and level: how the total is divided
+export const SHARE = [
+  { skin: 1, eyes: 1, lash: 1, cloth: 1, hair: 1, teeth: 1 },
+  { skin: 6200, eyes: 420, lash: 420, cloth: 9400, hair: 6500, teeth: 500 },
+  { skin: 1000, eyes: 90, lash: 130, cloth: 2300, hair: 2600 },
+  { skin: 330, cloth: 1000, hair: 300 },
+];
+const SHELL = 'Skirt.';
+
+const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const lin = x => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+
+export function createParts({ base, simplifier, pack, pixels, bank }) {
+  const people = createPeople({ shade: false, THREE: STAND_IN, base, pack, image: async url => ({ name: url.slice(base.length).replace(/\.webp$/, '') }) });
+  const S = simplifier, rigs = [];
+
+  // ---- what people.make() built, merged per kind; every point knows which settings row it uses
+  async function harvest(look) {
+    const p = await people.make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones);
+    for (const m of p.group.children) {
+      const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
+      if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
+      const u = {}; for (const [k, { value: x }] of Object.entries(m.material.userData.u)) u[k] = x?.name ?? x?.toArray?.() ?? x;
+      for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind;
+      (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
+    }
+    if (slots.length > SLOTS) throw new Error('people parts: too many pieces');
+    const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
+    const bones = names.map(n => { const b = p.bones[n]; return { name: n, parent: b.parent?.name || null, offset: b.position.toArray(), rest: b.quaternion.toArray() }; });
+    p.skeleton.inverses.forEach((m, i) => { bones[i].bindP = m.p; bones[i].bindQ = m.q; });
+    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted ? p.slack : -1, kinds: {} };
+    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]);
+    return out;
+  }
+
+  function merge(kind, list) {
+    let n = 0, t = 0; for (const { g } of list) { n += g.attributes.position.count; t += g.index.length; }
+    const o = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 3).fill(1), joints: new Uint8Array(n * 4), weights: new Uint8Array(n * 4), slot: new Uint16Array(n), point: new Uint16Array(n).fill(65535), index: new Uint32Array(t) };
+    if (kind === 'skin') o.lid = new Uint8Array(n * 4); if (kind === 'hair') o.strand = new Float32Array(n * 3);
+    let v = 0, i = 0;
+    for (const { g, slot } of list) {
+      const a = g.attributes, c = a.position.count, put = (to, from, w) => { if (from) to.set(from.array, v * w); };
+      put(o.position, a.position, 3); put(o.normal, a.normal, 3); put(o.color, a.color, 3); put(o.joints, a.skinIndex, 4); put(o.weights, a.skinWeight, 4); put(o.point, a.point, 1); if (o.lid) put(o.lid, a.lid, 4); if (o.strand) put(o.strand, a.strand, 3);
+      const norm = a.uv.normalized ? 1 / (2 ** (a.uv.array.BYTES_PER_ELEMENT * 8) - 1) : 1; for (let k = 0; k < c * 2; k++) o.uv[v * 2 + k] = a.uv.array[k] * norm;
+      o.slot.fill(slot, v, v + c); for (const x of g.index) o.index[i++] = x + v; v += c;
+    }
+    return o;
+  }
+
+  // ---- fewer triangles. Points keep their place, so expressions, joints and settings still fit.
+  function simplify(m, index, target, w, lock = null) {
+    if (index.length <= target * 3) return index;
+    const n = m.position.length / 3, W = 5 + (m.lid ? 2 : 1), at = new Float32Array(n * W);
+    for (let i = 0; i < n; i++) { const o = i * W; at.set([m.normal[i * 3], m.normal[i * 3 + 1], m.normal[i * 3 + 2], m.uv[i * 2], m.uv[i * 2 + 1], m.color[i * 3]], o); if (m.lid) { at[o + 5] = m.lid[i * 4 + 3] / 255; at[o + 6] = m.lid[i * 4 + 2] / 255; } }
+    return S.simplifyWithAttributes(index, m.position, 3, at, W, [w[0], w[0], w[0], w[1], w[1], w[2], ...(m.lid ? [w[2]] : [])], lock, Math.floor(target) * 3, 1, ['Sparse', ...(w[3] || [])])[0];
+  }
+  // The face gets most of the skin's triangles: that is where people look. First the rest shrinks while the face stands
+  // still, then the face, always as one sheet, so no crack opens between the two.
+  function skinIndex(m, total, face, w) {
+    const n = m.position.length / 3, head = new Uint8Array(n), rest = new Uint8Array(n); let f = 0; for (let i = 0; i < n; i++) { head[i] = m.lid[i * 4 + 3] > 0 || m.point[i] < 65535 ? 1 : 0; rest[i] = 1 - head[i]; }
+    for (let i = 0; i < m.index.length; i += 3) f += head[m.index[i]] | head[m.index[i + 1]] | head[m.index[i + 2]];
+    return simplify(m, simplify(m, m.index, f + total * (1 - face), w, head), total, w, rest);
+  }
+
+  // Hair is strips of rungs, two points each, in random order: use the first ones, with fewer rungs, and make them wider.
+  function strips(m) {
+    const out = []; let first = m.index[0], last = first; const end = () => out.push([first, (last - first + 1) / 2]);
+    for (let i = 0; i < m.index.length; i += 6) { const a = m.index[i]; if (a !== last - 1 && i) { end(); first = last = a; } last = a + 3; } end(); return out;
+  }
+  function hairLevel(m, target, rungs, wider) {
+    const list = strips(m), per = (rungs - 1) * 2, count = Math.min(list.length, Math.floor(target / per)), share = count / list.length, grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
+    const pick = [], index = [];
+    for (let s = 0; s < count; s++) {
+      const [first, n] = list[Math.floor(s * (share > .6 ? 1 / share : 1))], r = Math.min(rungs, n), b = pick.length;
+      for (let k = 0; k < r; k++) { const q = first + 2 * Math.round(k * (n - 1) / (r - 1)); pick.push(q, q + 1); }
+      for (let k = 0; k < r - 1; k++) { const q = b + 2 * k; index.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+    }
+    const o = take(m, pick); o.index = Uint32Array.from(index);
+    for (let i = 0; i < o.position.length; i += 6) for (let c = 0; c < 3; c++) { const mid = (o.position[i + c] + o.position[i + 3 + c]) / 2, d = (o.position[i + 3 + c] - o.position[i + c]) / 2 * grow; o.position[i + c] = mid - d; o.position[i + 3 + c] = mid + d; }
+    return o;
+  }
+  // The outside of a hairstyle as one closed sheet around the head. Every column runs from its own hem to the crown, so fringes, ears and partings stay.
+  function shell(m, around, rows, inset, hem, end) {
+    const P = m.position, n = P.length / 3, R = .105, top0 = R * Math.PI / 2; let top = -9, cx = 0, cz = 0; for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
+    let c = 0; for (let i = 0; i < n; i++) if (P[i * 3 + 1] > top - .16) { cx += P[i * 3]; cz += P[i * 3 + 2]; c++; } cx /= c; cz /= c;
+    // Rows sit at the same heights all around, so hair beside the face never gets joined to hair above it.
+    const cy = top - R, pick = [], pos = [], cells = Array.from({ length: around * rows }, () => []), all = [], space = (i, j) => Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]); let low = 0;
+    for (let i = 0; i < n; i += 2) { const x = P[i * 3] - cx, y = P[i * 3 + 1] - cy, z = P[i * 3 + 2] - cz, flat = Math.hypot(x, z), h = y < 0 ? y : R * Math.atan2(y, flat); all.push([h, y < 0 ? flat : Math.hypot(flat, y), i, Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * around + .5) % around, space(i, i + 1) * (i + 2 < n ? Math.min(.03, space(i, i + 2)) : 0)]); low = Math.min(low, h); }
+    const down = Math.max(1, Math.min(rows - 5, Math.ceil(-low / .045))), up = rows - 1 - down, at = Array.from({ length: rows }, (_, r) => r < down ? low * (1 - r / down) : top0 * (r - down) / up), id = new Int32Array(around * rows).fill(-1);
+    for (const q of all) { let r = 0; while (r < rows - 1 && q[0] > (at[r] + at[r + 1]) / 2) r++; cells[r * around + q[3]].push(q); }
+    const crown = cells.slice((rows - 1) * around).flat().sort((p, q) => p[1] - q[1]), peak = crown[Math.floor(crown.length * .82)] || all[0];
+    // how much of a cell the strands there would cover if they lay side by side
+    const cover = (r, a) => { const c = cells[r * around + a]; let area = 0, far = 0; for (const q of c) { area += q[4]; far += q[1]; } return c.length ? area / (far / c.length * 2 * Math.PI / around * (r ? (at[Math.min(rows - 1, r + 1)] - at[r - 1]) / 2 : at[1] - at[0])) : 0; };
+    pick.push(peak[2]); pos.push(cx, cy + peak[1] * inset, cz);
+    for (let a = 0; a < around; a++) {
+      id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI;
+      for (let r = rows - 2; r >= 0; r--) {
+        const b = cells[r * around + a]; if (cover(r, a) < hem) break; b.sort((p, q) => p[1] - q[1]);
+        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = hit[1] * inset;
+        id[r * around + a] = pick.length; pick.push(hit[2]); pos.push(cx + Math.sin(angle) * q * Math.cos(e), h < 0 ? cy + h : cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e));
+      }
+    }
+    const o = take(m, pick), index = []; o.position.set(pos);
+    for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
+    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0], v * 3); });
+    o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
+  }
+  function smooth(v, t) {
+    const n = new Float32Array(v.length); for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3], x1 = v[b] - v[a], y1 = v[b + 1] - v[a + 1], z1 = v[b + 2] - v[a + 2], x2 = v[c] - v[a], y2 = v[c + 1] - v[a + 1], z2 = v[c + 2] - v[a + 2], x = y1 * z2 - z1 * y2, y = z1 * x2 - x1 * z2, z = x1 * y2 - y1 * x2; for (const o of [a, b, c]) { n[o] += x; n[o + 1] += y; n[o + 2] += z; } }
+    for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.hypot(n[i], n[i + 1], n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; } return n;
+  }
+
+  const WIDTH = { position: 3, normal: 3, uv: 2, color: 3, joints: 4, weights: 4, slot: 1, point: 1, lid: 4, strand: 3 };
+  function take(m, pick) { const o = {}; for (const k in WIDTH) if (m[k]) { const w = WIDTH[k], a = o[k] = new m[k].constructor(pick.length * w); for (let i = 0; i < pick.length; i++) for (let c = 0; c < w; c++) a[i * w + c] = m[k][pick[i] * w + c]; } return o; }
+  function compact(m, index) { const map = new Int32Array(m.position.length / 3).fill(-1), pick = [], t = new Uint32Array(index.length); for (let i = 0; i < index.length; i++) { const v = index[i]; if (map[v] < 0) { map[v] = pick.length; pick.push(v); } t[i] = map[v]; } const o = take(m, pick); o.index = t; return o; }
+  function join(a, b) { const o = {}, n = a.position.length / 3; for (const k in WIDTH) if (a[k]) { o[k] = new a[k].constructor(a[k].length + b[k].length); o[k].set(a[k]); o[k].set(b[k], a[k].length); } o.index = new Uint32Array(a.index.length + b.index.length); o.index.set(a.index); o.index.set(b.index.map(x => x + n), a.index.length); return o; }
+
+  function reduce(h, level) {
+    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) o[k] = compact(K[k], K[k].index); return o; }
+    o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
+    for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
+    o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth, level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
+    if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), shell(K.hair, 20, 14, .96, .45, .4));
+    if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
+    return o;
+  }
+
+  // ---- far away: one small mesh with its colours in the points, on a shared skeleton
+  // A person's far points are moved from their own bind pose into that of the nearest shared rig, so one baked walk fits everybody.
+  function addRig(h, sex) {
+    const r = { sex, bones: h.bones, leg: h.leg, bodyY: h.bodyY, head: h.bones.find(b => b.name === 'Head').bindP[1] }; rigs.push(r);
+  }
+  const local = (b, p) => rotate([-b.bindQ[0], -b.bindQ[1], -b.bindQ[2], b.bindQ[3]], [p[0] - b.bindP[0], p[1] - b.bindP[1], p[2] - b.bindP[2]]);
+  async function far(h, sex) {
+    const head = h.bones.find(b => b.name === 'Head').bindP[1]; let rig = 0; rigs.forEach((r, i) => { const d = x => Math.abs(h.leg / head - x.leg / x.head) + (x.sex === sex ? 0 : .02); if (d(r) < d(rigs[rig])) rig = i; }); const ref = rigs[rig], scale = head / ref.head;
+    const K = h.kinds, s = SHARE[3], tone = {}, seen = compact(K.cloth, K.cloth.index); tuck(seen, seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin, .6, [.12, .1, .3]) : simplify(seen, seen.index, s[k], [.15, .02, .1, ['Prune']]));
+    if (K.hair) tone.hair = shell(K.hair, 16, 10, .97, .5, .22);
+    const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
+    names.forEach((n, i) => { let b = h.bones[i]; while (b && !order.includes(b.name)) b = h.bones[names.indexOf(b.parent)]; to[i] = b ? order.indexOf(b.name) : 0; });
+    // fingers are laid in a relaxed hand and then belong to the wrist
+    const hand = ref.hand ||= restingHand(ref.bones), pose = names.map(() => null); names.forEach((n, i) => { const r = ref.bones[i]; if (order.includes(n) || !r.parent) { pose[i] = { p: r.bindP, q: r.bindQ }; return; } const up = pose[names.indexOf(r.parent)], q = hand[n] || r.rest, d = rotate(up.q, r.offset); pose[i] = { p: [up.p[0] + d[0], up.p[1] + d[1], up.p[2] + d[2]], q: times(up.q, q) }; });
+    let n = 0, t = 0; for (const k in tone) { n += tone[k].position.length / 3; t += tone[k].index.length; }
+    const o = { position: new Float32Array(n * 3), normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), joints: new Uint8Array(n * 4), index: new Uint16Array(t) }; let v = 0, ti = 0;
+    for (const k in tone) {
+      const m = tone[k], c = m.position.length / 3; if (k === 'hair') await colours(k, m, h.slots, o.color, v); else { const all = compact(K[k], K[k].index), n0 = all.position.length / 3, col = new Uint8Array(n0 * 4); await colours(k, all, h.slots, col, 0); average(all, col, m, o.color, v, k === 'skin' ? 1.35 : 1); tuck(m, K.cloth, k === 'cloth'); }
+      for (let i = 0; i < c; i++) {
+        const p = [m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]], nn = [m.normal[i * 3], m.normal[i * 3 + 1], m.normal[i * 3 + 2]], P = [0, 0, 0], N = [0, 0, 0], w = new Float32Array(FAR_BONES);
+        for (let j = 0; j < 4; j++) { const x = m.weights[i * 4 + j] / 255; if (!x) continue; const b = m.joints[i * 4 + j], bind = h.bones[b], l = local(bind, p).map(y => y / scale), a = rotate(pose[b].q, l), d = rotate(times(pose[b].q, [-bind.bindQ[0], -bind.bindQ[1], -bind.bindQ[2], bind.bindQ[3]]), nn); for (let q = 0; q < 3; q++) { P[q] += x * (a[q] + pose[b].p[q]); N[q] += x * d[q]; } w[to[b]] += x; }
+        o.position.set(P, (v + i) * 3); const l = 127 / (Math.hypot(...N) || 1); o.normal.set(N.map(x => Math.round(x * l)), (v + i) * 4);
+        let a = 0, b = 0; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[a]) a = q; w[a] *= -1; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[b] || b === a) b = q; o.joints.set([a, b, Math.round(255 * -w[a] / (Math.max(0, w[b]) - w[a])), 0], (v + i) * 4);
+      }
+      for (const x of m.index) o.index[ti++] = x + v; v += c;
+    }
+    o.index = o.index.slice(0, ti);
+    return { rig, scale, mesh: o };
+  }
+
+  // A far point stands for everything around it: colour and direction are the mean of the fine points nearest to it.
+  // finger bones of a shared body with the hands at rest
+  function restingHand(bones) { const out = {}; createHands(bones, Object.fromEntries(bones.map(b => [b.name, { quaternion: { set: (...q) => { out[b.name] = q; } } }]))).set('rest'); return out; }
+  function average(from, col, m, out, v, gain) {
+    const n = m.position.length / 3, P = m.position, sum = new Float32Array(n * 8), Q = from.position;
+    for (let i = 0; i < from.slot.length; i += 3) {
+      const x = Q[i * 3], y = Q[i * 3 + 1], z = Q[i * 3 + 2], s = from.slot[i]; let best = -1, near = 9; for (let k = 0; k < n; k++) { if (m.slot[k] !== s) continue; const a = P[k * 3] - x, b = P[k * 3 + 1] - y, c = P[k * 3 + 2] - z, d = a * a + b * b + c * c; if (d < near) { near = d; best = k; } }
+      if (best < 0) continue; const o = best * 8; for (let c = 0; c < 3; c++) { sum[o + c] += (col[i * 4 + c] / 255) ** 2; sum[o + 4 + c] += from.normal[i * 3 + c]; } sum[o + 3] += col[i * 4 + 3]; sum[o + 7]++;
+    }
+    // Two points at one place (a texture seam) share what the first of them collected.
+    for (let k = 0; k < n; k++) if (!sum[k * 8 + 7]) { let best = -1, near = 9; for (let j = 0; j < n; j++) { if (j === k || !sum[j * 8 + 7]) continue; const a = P[j * 3] - P[k * 3], b = P[j * 3 + 1] - P[k * 3 + 1], c = P[j * 3 + 2] - P[k * 3 + 2], d = a * a + b * b + c * c + (m.slot[j] === m.slot[k] ? 0 : 1); if (d < near) { near = d; best = j; } } if (best >= 0) for (let i = 0; i < 7; i++) sum[k * 8 + i] = sum[best * 8 + i] / sum[best * 8 + 7]; }
+    for (let k = 0; k < n; k++) { const o = k * 8, c = sum[o + 7] || 1; for (let i = 0; i < 3; i++) { out[(v + k) * 4 + i] = Math.round(255 * Math.sqrt(Math.min(1, gain * sum[o + i] / c))); m.normal[k * 3 + i] = sum[o + 4 + i]; } out[(v + k) * 4 + 3] = Math.round(sum[o + 3] / c); }
+  }
+  // Coarse layers no longer lie exactly over each other: what is under another garment goes, and its edge steps back.
+  function tuck(m, cloth, own, push = .014) {
+    const P = m.position, N = m.normal, Q = cloth.position, n = P.length / 3, hidden = new Uint8Array(n), step = .02, grid = new Map(), key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, cell = v => Math.floor(v / step);
+    for (let i = 0; i < cloth.slot.length; i++) { const k = key(cell(Q[i * 3]), cell(Q[i * 3 + 1]), cell(Q[i * 3 + 2])); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+    for (let i = 0; i < n; i++) {
+      const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1), nx = N[i * 3] * l, ny = N[i * 3 + 1] * l, nz = N[i * 3 + 2] * l, x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = cell(x), b = cell(y), c = cell(z);
+      search: for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; const list = grid.get(key(a + u, b + v, c + w)); if (list) for (const q of list) { if (own && cloth.slot[q] === m.slot[i]) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > .0008 && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { hidden[i] = 1; break search; } } }
+      if (push && hidden[i]) { P[i * 3] -= nx * push; P[i * 3 + 1] -= ny * push; P[i * 3 + 2] -= nz * push; }
+    }
+    const keep = []; for (let t = 0; t < m.index.length; t += 3) if (!(hidden[m.index[t]] && hidden[m.index[t + 1]] && hidden[m.index[t + 2]])) keep.push(m.index[t], m.index[t + 1], m.index[t + 2]); m.index = Uint32Array.from(keep);
+  }
+
+  // Colour of every point: what the near materials show there, averaged over a few centimetres.
+  async function colours(kind, m, slots, out, v) {
+    const n = m.position.length / 3, maps = new Map(); for (const s of new Set(m.slot)) { const u = slots[s]; maps.set(s, await pixels(u.map)); if (u.uOld && u.uAge > .01) maps.set(-s, await pixels(u.uOld)); }
+    const at = (img, x, y) => { const { data, width: W, height: H } = img, i = (Math.min(H - 1, Math.max(0, Math.floor(y * H))) * W + Math.min(W - 1, Math.max(0, Math.floor(x * W)))) * 4; return [lin(data[i] / 255), lin(data[i + 1] / 255), lin(data[i + 2] / 255), data[i + 3] / 255]; };
+    for (let i = 0; i < n; i++) {
+      const u = slots[m.slot[i]], x = m.uv[i * 2], y = m.uv[i * 2 + 1], r = m.color[i * 3], g = m.color[i * 3 + 1], b = m.color[i * 3 + 2]; let c, ao = 1;
+      if (kind === 'hair') { c = u.uHair.map(q => q * .55); ao = .6; }
+      else if (kind === 'cloth') c = at(maps.get(m.slot[i]), x, y).slice(0, 3).map((q, k) => q * u.uTint[k] * [r, g, b][k]);
+      else {
+        const s = at(maps.get(m.slot[i]), x, y), hair = step(.15, .75, r), lip = c01((1 - s[3]) * 2.2), old = maps.get(-m.slot[i]); c = s.slice(0, 3);
+        if (old) { const hx = (x * 2048 - 1310) / 738, hy = (y * 2048 - 700) / 760; if (hx > 0 && hx < 1 && hy > 0 && hy < 1) { const w = at(old, hx, hy); c = c.map((q, k) => mix(q, w[k], u.uAge)); } }
+        c = c.map((q, k) => mix(q * u.uTone[k] * mix(1, [1.03, .8, .77][k], c01(g)) * mix(1, u.uLips[k], lip), u.uHair[k] * .6, hair * .97)); ao = b;
+      }
+      for (let k = 0; k < 3; k++) out[(v + i) * 4 + k] = Math.round(255 * Math.sqrt(c01(c[k]))); out[(v + i) * 4 + 3] = Math.round(255 * c01(ao));
+    }
+  }
+
+  // ---- compact arrays for the batches
+  function store(m) {
+    const n = m.position.length / 3, o = { position: m.position, normal: new Int8Array(n * 4), uv: new Uint16Array(n * 2), color: new Uint8Array(n * 4), joints: m.joints, weights: m.weights, tag: new Uint16Array(n * 2), index: m.index }; if (m.lid) o.lid = m.lid; if (m.strand) o.strand = new Int8Array(n * 4);
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { o.normal[i * 4 + c] = Math.round(m.normal[i * 3 + c] * 127); o.color[i * 4 + c] = Math.round(c01(m.color[i * 3 + c] / BRIGHT) * 255); if (m.strand) o.strand[i * 4 + c] = Math.round(m.strand[i * 3 + c] * 127); } for (let c = 0; c < 2; c++) o.uv[i * 2 + c] = Math.round(c01(m.uv[i * 2 + c]) * 65535); o.tag[i * 2] = m.slot[i]; o.tag[i * 2 + 1] = m.point[i]; }
+    return o;
+  }
+
+  let last = null;
+  async function build(look, level) {
+    if (last?.look !== look) last = { look, h: await harvest(look) }; const h = last.h;
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt } = h; return { slots, bones, leg, bodyY, seed, age, skirt, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+    const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
+  }
+  // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height
+  async function start() { for (const [sex, shape] of [['f', {}], ['m', {}], ['f', { child: .45 }], ['f', { child: .95 }], ['f', { child: 1.2, short: .8 }]]) addRig(await harvest({ sex, shape, wear: [] }), sex); return rigs; }
+  return { start, harvest, reduce, far, build, rigs, people };
+}
+
+const rotate = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
+const times = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];

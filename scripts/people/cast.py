@@ -43,11 +43,31 @@ FEATURES = {
     'noseWidth': {'nose/nose-width1|decr|incr': .35, 'nose/nose-width2|decr|incr': .45, 'nose/nose-width3|decr|incr': .5, 'nose/nose-flaring|decr|incr': .3}, 'noseLength': {'nose/nose-scale-vert|decr|incr': .45}, 'noseBridge': {'nose/nose-greek|decr|incr': .5, 'nose/nose-hump|decr|incr': .35}, 'noseTip': {'nose/nose-point|down|up': .55}, 'noseVolume': {'nose/nose-volume|decr|incr': .5, 'nose/nose-point-width|decr|incr': .4},
     'mouthWidth': {'mouth/mouth-scale-horiz|decr|incr': .45}, 'lipUpper': {'mouth/mouth-upperlip-volume|decr|incr': .55, 'mouth/mouth-upperlip-height|decr|incr': .3}, 'lipLower': {'mouth/mouth-lowerlip-volume|decr|incr': .55, 'mouth/mouth-lowerlip-height|decr|incr': .3}, 'mouthTilt': {'mouth/mouth-angles|down|up': .45}, 'mouthHeight': {'mouth/mouth-trans|down|up': .4},
     'jawWidth': {'chin/chin-width|decr|incr': .5, 'chin/chin-bones|decr|incr': .5}, 'chinHeight': {'chin/chin-height|decr|incr': .45}, 'chinForward': {'chin/chin-prominent|decr|incr': .5}, 'cheekBone': {'cheek/*cheek-bones|decr|incr': .55}, 'cheekFull': {'cheek/*cheek-volume|decr|incr': .7, 'cheek/*cheek-inner|decr|incr': .3},
-    'headWidth': {'head/head-scale-horiz|decr|incr': .45}, 'headLength': {'head/head-scale-vert|decr|incr': .4}, 'faceFull': {'head/head-fat|decr|incr': .55}, 'browHeight': {'eyebrows/eyebrows-trans|down|up': .15}, 'browTilt': {'eyebrows/eyebrows-angle|down|up': .5}, 'forehead': {'forehead/forehead-scale-vert|decr|incr': .5}, 'earSize': {'ears/*ear-scale|decr|incr': .5}}
-FORMS = {'round': {'head/head-round': .8}, 'square': {'head/head-square': .7}, 'long': {'head/head-rectangular': .8}, 'heart': {'head/head-invertedtriangular': .7}, 'diamond': {'head/head-diamond': .7}}
+    'headWidth': {'head/head-scale-horiz|decr|incr': .45}, 'headLength': {'head/head-scale-vert|decr|incr': .4}, 'faceFull': {'head/head-fat|decr|incr': .55}, 'browHeight': {'eyebrows/eyebrows-trans|down|up': .15}, 'browTilt': {'eyebrows/eyebrows-angle|down|up': .5}, 'forehead': {'forehead/forehead-scale-vert|decr|incr': .5}, 'earSize': {'ears/*ear-scale|decr|incr': .5},
+    'eyeHeight': {'eyes/*eye-trans|down|up': .4}, 'eyeSlant': {'eyes/*eye-eyefold-angle|down|up': .6}, 'browOut': {'eyebrows/eyebrows-trans|backward|forward': .6}, 'temple': {'forehead/forehead-temple|decr|incr': .6}, 'foreheadOut': {'forehead/forehead-trans|backward|forward': .4, 'forehead/forehead-nubian|decr|incr': .25},
+    'noseCurve': {'nose/nose-curve|concave|convex': .5}, 'noseBase': {'nose/nose-base|down|up': .5}, 'nostrils': {'nose/nose-nostrils-width|decr|incr': .6}, 'noseOut': {'nose/nose-scale-depth|decr|incr': .4},
+    'cupid': {'mouth/mouth-cupidsbow|decr|incr': .7, 'mouth/mouth-cupidsbow-width|decr|incr': .3}, 'mouthOut': {'mouth/mouth-trans|backward|forward': .4}, 'lipWide': {'mouth/mouth-upperlip-width|decr|incr': .5, 'mouth/mouth-lowerlip-width|decr|incr': .5}, 'philtrum': {'mouth/mouth-philtrum-volume|decr|incr': .6}, 'laughLines': {'mouth/mouth-laugh-lines|in|out': .5},
+    'jawDrop': {'chin/chin-jaw-drop|decr|incr': .5}, 'chinCleft': {'chin/chin-cleft|decr|incr': .5}, 'headDepth': {'head/head-scale-depth|decr|incr': .4}, 'earOut': {'ears/*ear-wing|decr|incr': .6}, 'underChin': {'neck/neck-double|decr|incr': .7}}
+FORMS = {'round': {'head/head-round': .8}, 'square': {'head/head-square': .7}, 'long': {'head/head-rectangular': .8}, 'heart': {'head/head-invertedtriangular': .7}, 'diamond': {'head/head-diamond': .7}, 'oval': {'head/head-oval': .6}}
+
+def blend(own, **features):
+    """Targets of some features, each by a share of its step, on top of single targets."""
+    o = dict(own)
+    for k, x in features.items():
+        for t, w in FEATURES[k].items(): o[t] = o.get(t, 0) + w * x
+    return o
+
+
+# What every woman and every man of the game starts from. The reference faces above stay as they are, because hair, collars and
+# hats are fitted to them, so this step is added in the game like any other form (faces.js always asks for it).
+FORMS['fair-f'] = blend({'forehead/forehead-scale-vert|decr|incr': -.5, 'chin/chin-triangle': -.25, 'cheek/*cheek-bones|decr|incr': -.15, 'mouth/mouth-angles|down|up': .15, 'nose/nose-point|down|up': .15, 'eyes/*eye-height2|decr|incr': .05},
+                        eyeSize=1.0, eyeWide=.3, eyeHeight=-.3, noseLength=-.35, noseWidth=-.15, cheekFull=.5, chinHeight=-.6, lipUpper=.2, lipLower=.2, mouthWidth=-.15, headLength=-.25)
+FORMS['fair-m'] = blend({'eyebrows/eyebrows-trans|backward|forward': -.7, 'eyebrows/eyebrows-trans|down|up': .2, 'forehead/forehead-scale-vert|decr|incr': -.3, 'mouth/mouth-scale-horiz|decr|incr': -.15},
+                        eyeSize=.65, eyeWide=.3, noseLength=-.15, noseWidth=.1, noseBridge=.15, headWidth=-.25, chinHeight=-.15, jawWidth=-.1, cheekFull=.2, lipUpper=-.15)
+
 
 U = 'expression/units/asian/'
-EXPRESSIONS = {'blink': {U + 'eye-left-closure': 1, U + 'eye-right-closure': 1}, 'smile': {U + 'mouth-corner-puller': .5, U + 'mouth-retraction': .3, 'mouth/mouth-scale-horiz|decr|incr': .25, U + 'eye-left-slit': .4, U + 'eye-right-slit': .4, 'cheek/*cheek-trans|down|up': .6, 'cheek/*cheek-volume|decr|incr': .45, 'eyes/*eye-bag|decr|incr': .25}, 'open': {U + 'mouth-open': .7}, 'round': {U + 'mouth-pursing': .7, U + 'mouth-open': .2},
+EXPRESSIONS = {'blink': {U + 'eye-left-closure': 1, U + 'eye-right-closure': 1}, 'smile': {U + 'mouth-corner-puller': .5, U + 'mouth-retraction': .3, 'mouth/mouth-scale-horiz|decr|incr': .25, U + 'eye-left-slit': .4, U + 'eye-right-slit': .4, 'cheek/*cheek-trans|down|up': .6, 'cheek/*cheek-volume|decr|incr': .45, 'eyes/*eye-bag|decr|incr': .25}, 'open': {U + 'mouth-open': .5, U + 'mouth-elevation': .35}, 'round': {U + 'mouth-pursing': .7, U + 'mouth-open': .2},
                'brows': {U + 'eyebrows-left-up': .6, U + 'eyebrows-right-up': .6, U + 'eye-left-opened-up': .4, U + 'eye-right-opened-up': .4}, 'frown': {U + 'eyebrows-left-down': .8, U + 'eyebrows-right-down': .8, U + 'mouth-compression': .3}, 'sad': {U + 'eyebrows-left-inner-up': .9, U + 'eyebrows-right-inner-up': .9, U + 'mouth-depression': .6}}
 
 # clothes: how the piece is sewn, what it is worn over while it is draped, how it is painted, and the colours it comes in (tints of the painted cloth)
