@@ -764,7 +764,8 @@ const street = {
   tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
   uExterior: { value: 0 },
-  tStreetWear: { value: null }, uStreetWear: { value: 0 }
+  tStreetWear: { value: null }, uStreetWear: { value: 0 },
+  tRoadAge: { value: null }, uRoadAge: { value: 0 }
 };
 // Only the wall switches to cladding. Ground and asphalt retain the original scans.
 export const cityLight = {
