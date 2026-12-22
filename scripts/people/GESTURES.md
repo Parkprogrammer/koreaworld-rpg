@@ -104,3 +104,17 @@ A place says what is being done and `player.js` picks the movement. Today's avat
 `upright` undoes the rigid lean of the whole person, `still` stops the walk, `off` and `lie` take away the shade on the ground. A citizen the player lives as keeps the face and clothes seen in the street until they are changed in the wardrobe.
 
 Test: `node tests/people-player.mjs`.
+
+## Shops, homes, stations and scooters
+
+`street.js` draws the guests of `npc.js` in every room. A guest says what is special about the place, and today's figures ignore all of it:
+
+| Field of the guest | Meaning |
+|---|---|
+| `duty` | works here: apron, name tag or white coat (`dressFor`) |
+| `inside` | `true`: no winter coat. `'home'`: house slippers as well |
+| `task` | `tray`, `serve`, `prep`, `till`: what the hands do (`habits.js`) |
+| `spoon`, `cup` | things of the table with `place()`: they follow the hand |
+| `deep` | metres from the seat to where the back reaches the cushion of a sofa. Short people stay at the edge |
+
+Riders of the traffic scooters are `public/traffic-ext/scooter-people.js`. A double that something else poses (`still()`) can name a far shape with `away: { clip, hips }`. `tests/people-places.mjs` checks these.
