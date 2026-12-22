@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T05:07:22.756Z",
+ "generated": "2026-12-22T15:40:46.762Z",
  "source": "public/chunks",
  "chunks": 2624,
  "buildings": 660589,
@@ -11,7 +11,7 @@
  "buildingOnCarriageway": 0,
  "campusBuildings": 0,
  "campusRoads": 0,
- "landmarkBuildings": 0,
+ "landmarkBuildings": 7,
  "orphanSigns": 0,
  "slivers": 0,
  "sliversByReason": {},
@@ -1254,7 +1254,71 @@
   "brTruncated": 0,
   "bc": [],
   "rc": [],
-  "lmc": [],
+  "lmc": [
+   {
+    "building": 14438,
+    "chunk": "5,-1",
+    "landmark": "ddp",
+    "at": [
+     2800,
+     -107
+    ]
+   },
+   {
+    "building": 14439,
+    "chunk": "5,-1",
+    "landmark": "ddp",
+    "at": [
+     2838,
+     -60
+    ]
+   },
+   {
+    "building": 14440,
+    "chunk": "5,-1",
+    "landmark": "ddp",
+    "at": [
+     2751,
+     -98
+    ]
+   },
+   {
+    "building": 14441,
+    "chunk": "5,-1",
+    "landmark": "ddp",
+    "at": [
+     2817,
+     -114
+    ]
+   },
+   {
+    "building": 50648,
+    "chunk": "5,0",
+    "landmark": "ddp",
+    "at": [
+     2803,
+     64
+    ]
+   },
+   {
+    "building": 50649,
+    "chunk": "5,0",
+    "landmark": "ddp",
+    "at": [
+     2771,
+     61
+    ]
+   },
+   {
+    "building": 50652,
+    "chunk": "5,0",
+    "landmark": "ddp",
+    "at": [
+     2817,
+     62
+    ]
+   }
+  ],
   "cw": [],
   "slivers": [],
   "sliversTruncated": 0
