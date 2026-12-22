@@ -159,4 +159,19 @@ async function props(T) {
   }
   return { scene, views: [['near', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 1; weather.uSnWet.value = 0; }], ['rain', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { weather.uSnWet.value = 1; }], ['far', look(T, [4, 3, 18], [0, .7, 0])], ['map not loaded', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 0; weather.uSnWet.value = 0; }]] };
 }
-export default { car, bus, rider, tree, snowTree, props };
+// Pavement clutter: one multi-draw page whose shader reads each thing's colour row (paint, board design) and the part it is.
+async function clutter(T) {
+  const { clutterMaterial, clutterParts, PART } = await import('/public/props-ext/street-clutter.js'), { createLevelPage } = await import('/public/app-ext/prop-levels.js');
+  const atlas = new T.DataTexture(new Uint8Array(64 * 64 * 4).map((_, i) => i % 4 === 3 ? 255 : (i >> 2) % 64 * 3 + (i >> 8) * (1 + i % 4) & 255), 64, 64); atlas.needsUpdate = true;
+  const m = converted(T, clutterMaterial(T, atlas)), scene = new T.Scene(), holder = new T.Group(), c = new T.Color(); light(T, scene);
+  const kinds = clutterParts(T).map((g, k) => {
+    const mesh = new T.InstancedMesh(g, m, 2); holder.add(mesh);
+    for (let i = 0; i < 2; i++) { mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(i * .5).setPosition(k % 3 * 1.8 - 1.8, 0, (k / 3 | 0) * -1.6 + i * 5)); mesh.setColorAt(i, c.setRGB(k / 8, i / 8, (k + i) % 5 / 8)); }
+    mesh.count = k === PART.moto ? 0 : 2;
+    return mesh;
+  });
+  const page = createLevelPage({ THREE: T, scene, material: m, name: 'clutter', cap: 32, own: true, sources: kinds.map(mesh => ({ mesh })) });
+  page.sync(); page.show(true);
+  return { scene, views: [['near', look(T, [1.5, 2.2, 5], [0, .6, -1])], ['all', look(T, [6, 5, 12], [0, .5, 1])]] };
+}
+export default { car, bus, rider, tree, snowTree, props, clutter };
