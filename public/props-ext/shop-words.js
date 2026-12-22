@@ -40,12 +40,15 @@ export function gap(a, b, taken) {
 }
 
 // write(x, z, nx, nz, distance, word, width, y, letter height, dark board)
-export function* shopWords(geometry, rects, px, pz, write) {
+// porches: [x, z, radius] of main entrances. The bays there are the building's own doors, not shops.
+export function* shopWords(geometry, rects, px, pz, write, porches = []) {
   const { position, normal, uv } = geometry?.attributes || {};
   if (!position?.array?.length || !normal?.array?.length || !uv?.array?.length) return 0;
   let count = 0;
+  const used = new Map(); // last words of a building, so a corner does not name the same trade twice
   for (const f of shopFronts(position.array, normal.array, uv.array, px, pz, REACH)) {
-    const [x, z, rx, rz, nx, nz, y, height, width, first, dir, bays, seed] = f, k = height / HEIGHT, taken = [], last = [];
+    const [x, z, rx, rz, nx, nz, y, height, width, first, dir, bays, seed] = f, k = height / HEIGHT, taken = [], last = used.get(seed) || [];
+    used.set(seed, last);
     for (let i = 0; i < rects.length; i += 7) {
       const dx = rects[i] - x, dz = rects[i + 1] - z;
       if (Math.abs(dx * nx + dz * nz) > 1.2 || rects[i + 5] * nx + rects[i + 6] * nz < .9 || rects[i + 3] < y + 3 * k || rects[i + 2] > y + height + .2) continue;
@@ -57,6 +60,7 @@ export function* shopWords(geometry, rects, px, pz, write) {
       if (!words) continue;
       const [t, free] = gap(i * width + .35, (i + 1) * width - .35, taken);
       if (free < 1.5 || free < (width - .7) * .8) continue; // a real sign already names this shop
+      if (porches.some(([a, b, r]) => Math.hypot(x + rx * t - a, z + rz * t - b) < r + .5)) continue;
       const pick = Math.floor(sample(seed, bay, 43) * words.length);
       const word = words.map((_, j) => words[(pick + j) % words.length]).find(w => !last.includes(w));
       if (!word) continue;

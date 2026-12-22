@@ -109,3 +109,11 @@ console.log(`[PASS] ${Object.values(LABELS).flat().length} building names, sign 
   }
   assert.match(glass.fragmentShader, /emissive\*officeNight\(cell,in1,soft,who,uRates\.z\)/);
 }
+
+// Measuring the blocks is spread over frames: many short steps, same result as in one go.
+{
+  const code = fs.readFileSync('public/props-ext/hero-signs.js', 'utf8');
+  assert.match(code, /while \(!r\.done && performance\.now\(\) - t0 < stats\.budget\)/);
+  assert.match(code, /THREE\.RedFormat/, 'one channel for the names');
+  assert.doesNotMatch(code.slice(code.indexOf('const tick =')), /finish\(|soilWalls\(|bareWindows\(|plates\(/, 'no whole block at once in a tick');
+}

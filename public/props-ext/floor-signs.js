@@ -93,8 +93,9 @@ export function layout(wall, height, tenants, taken, open = () => true) {
 
 export function createFloorSigns({ atlas, THREE }, scene) {
   const game = () => globalThis.__game;
+  // rects: every board and word as in the street signs' userData.rects, so that outdoor units keep off them. rev: grows with each build.
   // budget: milliseconds of work per frame. longest and total: what the last build took.
-  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, budget: 2, longest: 0, total: 0, busy: false };
+  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], rev: 0 };
   let mesh = null, key = '', job = null, raf = 0, dead = false;
   const color = new THREE.Color(), rgb = (hex, k = 1) => { color.set(hex); return [color.r * k, color.g * k, color.b * k]; };
   const white = [0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster();
@@ -135,6 +136,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   function sign(B, wall, base, off, s) {
     const [bg, ink] = COLORS[hash(s.name) % COLORS.length], board = rgb(bg), edge = rgb('#5b5f63'), face = rgb(ink), [own, kind] = lines(s.name);
     const y0 = base + s.y, y1 = y0 + s.h, x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off;
+    B.rects.push(x, z, y0, y1, s.side ? .15 : s.w / 2, wall.nx, wall.nz);
     const write = (cx, cz, nx, nz, d, w) => {
       if (s.side && s.h > 2) {
         const c = [...own].slice(0, 6), step = Math.min(w * .82, (s.h - .5) / c.length);
@@ -185,7 +187,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
 
   // Finished signs of a building stay as they are until its street signs or the modelled blocks change.
   let made = new Map();
-  const empty = () => ({ pos: [], nor: [], uv: [], col: [], em: [], idx: [] });
+  const empty = () => ({ pos: [], nor: [], uv: [], col: [], em: [], idx: [], rects: [] });
   function* house(b, names, data, all, models) {
     const B = empty(), wall = streetWall(b, data.signInfo || []);
     let count = 0;
@@ -223,8 +225,11 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const B = empty(), kept = new Map();
     let count = 0, houses = 0, words = 0;
     atlas.solidUv(white);
-    for (const { front, data } of tiles) words += yield* shopWords(front, data.rects || [], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => text(B, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK));
-    const all = tiles.flatMap(t => t.blds);
+    const all = tiles.flatMap(t => t.blds), porches = all.filter(b => b.porch).map(b => b.porch);
+    for (const { front, data } of tiles) words += yield* shopWords(front, data.rects || [], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => {
+      text(B, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
+      B.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
+    }, porches);
     for (const { shops, blds, data, id } of tiles) {
       const of = new Map();
       let n = 0;
@@ -242,14 +247,14 @@ export function createFloorSigns({ atlas, THREE }, scene) {
         kept.set(b, e);
         if (!e.signs) continue;
         const o = B.pos.length / 3;
-        for (const name of ['pos', 'nor', 'uv', 'col', 'em']) for (const x of e.part[name]) B[name].push(x);
+        for (const name of ['pos', 'nor', 'uv', 'col', 'em', 'rects']) for (const x of e.part[name]) B[name].push(x);
         for (const i of e.part.idx) B.idx.push(i + o);
         count += e.signs; houses++;
         yield;
       }
     }
     made = kept;
-    stats.signs = count; stats.buildings = houses; stats.words = words;
+    stats.signs = count; stats.buildings = houses; stats.words = words; stats.rects = B.rects; stats.rev++;
     return B;
   }
 
