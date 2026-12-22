@@ -6,6 +6,7 @@
 //   Estimates: bar depths are common aluminium shop front sizes, not a survey of each shop.
 //   Drawing: one instanced box mesh, one draw call. The layout numbers match the 'shop' section of data/streamer-shaders.json.
 import { sample } from './facade-relief.js';
+import { boxList, createBoxSet, partsOff } from './box-set.js';
 
 export const RANGE = 46, HEIGHT = 4.2, MAX = 9000;
 const STEP = 6, SHUT_DAY = .05, SHUT_NIGHT = .22;
@@ -58,8 +59,8 @@ export function createShopFrames({ THREE }, scene) {
   const Q = new URLSearchParams(globalThis.location?.search), game = () => globalThis.__game;
   if (Q.get('relief') === '0') return { dispose() {} };
   const stats = globalThis.__shopFrames = { bays: 0, bars: 0, budget: 1.5, longest: 0, busy: false };
-  let mesh = null, job = null, key = '', raf = 0, dead = false, wait = 0;
-  const m = new THREE.Matrix4(), c = new THREE.Color();
+  const set = createBoxSet(THREE, scene, 'shop-frames', MAX, { roughness: .42, metalness: .35 });
+  let job = null, key = '', raf = 0, dead = false, wait = 0;
 
   // shop walls of the loaded chunks around the camera. A chunk being replaced still shows its old walls.
   function walls(tiles, x, z) {
@@ -87,42 +88,26 @@ export function createShopFrames({ THREE }, scene) {
       yield;
     }
     bays.sort((a, b) => a[0] - b[0]);
-    const M = [], C = [];
+    const list = boxList();
     let count = 0;
     for (const [, f, i] of bays) {
       const [x, z, rx, rz, nx, nz, y, height, width, first, dir, , seed, row] = f, bay = first + i * dir;
       if (shuttered(seed, bay, row, night, rate)) continue;
       const bars = bayBars(width, ((bay % 2) + 2) % 2 === 1);
-      if (C.length / 3 + bars.length > MAX) break;
+      if (list.count + bars.length > MAX) break;
       const ky = height / HEIGHT, light = sample(seed, bay, 31) >= .61, s = i * width;
       for (const [x0, x1, y0, y1, depth, tone] of bars) {
-        const w = x1 - x0, h = (y1 - y0) * ky, t = s + (x0 + x1) / 2, d = depth / 2 + .004;
-        M.push(rx * w, 0, rz * w, 0, 0, h, 0, 0, nx * depth, 0, nz * depth, 0, x + rx * t + nx * d, y + (y0 + y1) / 2 * ky, z + rz * t + nz * d, 1);
-        const base = light ? [.30, .29, .27] : [.052, .058, .064];
-        for (const v of base) C.push(v + (.42 - v) * tone);
+        const t = s + (x0 + x1) / 2, [r, g, b] = (light ? [.30, .29, .27] : [.052, .058, .064]).map(v => v + (.42 - v) * tone);
+        list.add(x + rx * t, y + (y0 + y1) / 2 * ky, z + rz * t, rx, rz, nx, nz, x1 - x0, (y1 - y0) * ky, depth, r, g, b);
       }
       if (!(++count & 7)) yield;
     }
-    return { M, C, count };
-  }
-  function show({ M, C, count }) {
-    const n = C.length / 3;
-    if (!mesh && n) {
-      mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .42, metalness: .35 }), MAX);
-      mesh.name = 'shop-frames'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.raycast = () => {};
-      mesh.setColorAt(0, c.setRGB(1, 1, 1));
-      scene.add(mesh);
-    }
-    stats.bays = count; stats.bars = n;
-    if (!mesh) return;
-    mesh.instanceMatrix.array.set(M); mesh.instanceColor.array.set(C);
-    for (const [a, k] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; }
-    mesh.count = n; mesh.visible = n > 0;
+    return { list, count };
   }
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
     if (dead || !st?.relief || !g.camera) return;
-    if (!(Q.get('relief') >= 1) && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low')) { if (mesh) mesh.visible = false; key = ''; job = null; return; }
+    if (partsOff(g, Q.get('relief'))) { set.hide(); key = ''; job = null; return; }
     const { x, z } = g.camera.position;
     if (!job && ++wait >= 10) {
       wait = 0;
@@ -133,11 +118,11 @@ export function createShopFrames({ THREE }, scene) {
     stats.busy = !!job;
     if (!job) return;
     const t0 = performance.now();
-    do { const r = job.next(); if (r.done) { show(r.value); job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
+    do { const r = job.next(); if (r.done) { set.show(r.value.list); stats.bays = r.value.count; stats.bars = r.value.list.count; job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, dispose() { dead = true; cancelAnimationFrame?.(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh?.material.dispose(); } };
+  return { tick, dispose() { dead = true; cancelAnimationFrame?.(raf); set.dispose(); } };
 }
