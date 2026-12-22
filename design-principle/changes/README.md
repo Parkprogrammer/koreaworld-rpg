@@ -19,6 +19,7 @@ The additional home and PC cafe loading screens compare `main` 7d22e698d with fe
 Start screen Continue, the collapsed place card after possessing, and the Busan quiz with the survey compare `main` d68a498db with feature revision 68ba11e98.
 
 **[공원, 하천, 산 소품 39종 / Park, stream and trail props, 39 kinds](park-props/README.md)**
+
 **[시장 소품 25종 / 25 market props](market-props/README.md)**
 
 **[기차와 궤도 차량 20장면 / Trains and guided vehicles, 20 views](trains/README.md)**
