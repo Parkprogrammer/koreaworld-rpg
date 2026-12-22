@@ -145,7 +145,7 @@ export function createGroundBoxes({ THREE }, scene) {
     per.set(k, out);
     return out;
   }
-  // find the kerb and the pavement width across from the road centre; place the box 0.45 m in from the kerb (clear of the kerb-side tactile strip), check its footprint
+  // find the kerb and the pavement width across from the road centre; place the box 0.45 m in from the kerb (kerb side of the tactile guide line), check its footprint
   function fit(coll, x, z, ux, uz, side, w) {
     const nx = -uz * side, nz = ux * side, at = d => [x + nx * d, z + nz * d];
     const pave = d => { const [px, pz] = at(d); return coll.kindAt?.(px, pz) === 2 && coll.sidewalkAt(px, pz) > -1e8 && !coll.push?.({ x: px, z: pz }, .05, -Infinity); };
