@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { overlap, plan } from './ci-tests.mjs';
 
 export const label = 'ready to merge';
+const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
 const options = { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] };
@@ -153,7 +154,11 @@ export function blame(numbers, tests, failing) {
   return { main, bad };
 }
 
-const jobLog = id => execFileSync('gh', ['api', repo + 'actions/jobs/' + id + '/logs'], options);
+// Test output has colour codes. Newer versions of gh refuse to print them without the flag, older ones do not know it.
+function jobLog(id) {
+  const args = ['api', repo + 'actions/jobs/' + id + '/logs'];
+  try { return execFileSync('gh', [...args, '--allow-escape-sequences'], options); } catch { return execFileSync('gh', args, options); }
+}
 
 async function findBad(lane, base, aboard, runId) {
   const jobs = api(`actions/runs/${runId}/jobs?per_page=100`).jobs, tests = failedTests(jobs, jobLog);
@@ -193,6 +198,7 @@ async function dispatch(workflow, branch, commit) {
   const end = Date.now() + 40 * 60e3;
   while (Date.now() < end) {
     await wait(15e3);
+    publish(false);
     const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
     if (run?.status === 'completed') return run;
   }
@@ -206,11 +212,36 @@ async function check(lane, base, { tip, aboard, only }) {
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
   const run = await dispatch('checks.yml', 'merge-train/' + lane, commit);
   const result = { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', url: run.html_url };
-  if (!result.ok && !result.cancelled) Object.assign(result, await findBad(lane, base, aboard, run.id));
+  if (!result.ok && !result.cancelled) {
+    // Without names the group is halved instead.
+    try { Object.assign(result, await findBad(lane, base, aboard, run.id)); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); }
+  }
   return result;
 }
 
 const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('rev-parse', 'FETCH_HEAD'); };
+
+// Every deploy can meet players who are loading or playing, so the site changes at most every 20 minutes. An urgent fix does not wait.
+// 'done': main is out or on its way, 'now': start it, 'later': wait.
+export function publishing(runs, main, now, hurry) {
+  const last = runs.find(r => r.conclusion !== 'cancelled');
+  if (last?.head_sha === main && (last.status !== 'completed' || last.conclusion === 'success')) return 'done';
+  return !last || hurry || now - Date.parse(last.created_at) >= 20 * 60e3 ? 'now' : 'later';
+}
+
+let looked = 0, state;
+function publish(hurry) {
+  if (!hurry && Date.now() - looked < 60e3) return state;
+  looked = Date.now();
+  try {
+    const main = api('git/ref/heads/main').object.sha;
+    state = publishing(api('actions/workflows/pages.yml/runs?branch=main&per_page=10').workflow_runs, main, Date.now(), hurry);
+    if (state !== 'now') return state;
+    api('actions/workflows/pages.yml/dispatches', '-X', 'POST', '-f', 'ref=main');
+    say('Publishing ' + main.slice(0, 10));
+  } catch (e) { say('Not published, tried again later: ' + String(e.stderr || e).slice(-300)); state = 'later'; }
+  return state;
+}
 
 // Land a passed result. Returns false when main moved in a way that needs more checks.
 function land(base, tip, aboard) {
@@ -227,14 +258,14 @@ function land(base, tip, aboard) {
     try { git('push', '--quiet', 'origin', out + ':refs/heads/main'); } catch (e) { say('Push refused: ' + String(e.stderr).slice(-300)); continue; }
     say('Landed ' + aboard.map(p => '#' + p.number).join(', ') + ' at ' + out.slice(0, 10));
     aboard.forEach(p => unlabel(p.number));
-    // A push made with the workflow token starts no other workflow.
-    api('actions/workflows/pages.yml/dispatches', '-X', 'POST', '-f', 'ref=main');
+    publish(aboard.some(p => p.labels?.some(l => l.name === urgent)));
     return true;
   }
   return false;
 }
 
 async function run() {
+  const told = new Map();
   let suspects = [], lost = 0;
   let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
   for (;;) {
@@ -242,9 +273,14 @@ async function run() {
     for (const w of list) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
       else if (w.go) ready.set(w.pr.number, w.pr);
-      else say(`#${w.pr.number} waits: ${w.wait}`);
+      else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
     }
-    if (!ready.size) return say('Nobody else is ready.');
+    if (!ready.size) {
+      if (publish(false) !== 'later') return say('Nobody else is ready.');
+      // Stay until what landed is published. Whoever becomes ready meanwhile rides.
+      await wait(60e3);
+      continue;
+    }
     const base = mainNow();
     git('fetch', '--quiet', 'origin', ...[...ready.keys()].map(n => `pull/${n}/head`));
     for (const [n, pr] of ready) {
