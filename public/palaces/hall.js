@@ -1,5 +1,5 @@
-let claimKey,T;
-export function bind(three,claim){T=three;claimKey=claim}
+let claimKey,T,sharedLight;
+export function bind(three,claim,light){T=three;claimKey=claim;sharedLight=light}
 
 // Split only the entrance triangles. Preserve the scanned UVs across the cut.
 function split(poly,axis,limit){
@@ -17,7 +17,7 @@ function split(poly,axis,limit){
 function append(dst,poly){
   for(let i=2;i<poly.length;i++)dst.push(...poly[0],...poly[i-1],...poly[i]);
 }
-function doors(model,c){
+function* doors(model,c){
   const {z,h,w,high,slab=.29}=c,hinges=[-w,w].map(x=>{
     const o=new T.Group();o.position.set(x,h,z);model.add(o);return o;
   });
@@ -31,15 +31,20 @@ function doors(model,c){
   for(const o of meshes){
     const mat=inv.clone().multiply(o.matrixWorld),g=o.geometry,idx=g.index;
     const {position:p,normal:n,uv:t,color:shade}=g.attributes;
+    // GLTFLoader already has the source bounds. Reject whole parts before
+    // transforming millions of vertices. Leave the original index untouched.
+    const box=g.boundingBox?.clone().applyMatrix4(mat);
+    if(box&&(box.min.x>=w||box.max.x<=-w||box.min.y>=high||box.max.y<=h||
+      box.min.z>=z+slab||box.max.z<=z-slab))continue;
     const normal=new T.Matrix3().getNormalMatrix(mat);
     const pos=new T.Vector3(),dir=new T.Vector3(),parts=[[],[],[]];
     // Keep static indices in their native width even on multi-million triangle lattices.
     if(!idx)continue;
-    const keep=new idx.array.constructor(idx.count);
-    let used=0;
+    let keep,used=0,first=0;
     const vertex=(v,i)=>[...v.toArray(),...dir.fromBufferAttribute(n,i).applyNormalMatrix(normal).toArray(),t.getX(i),t.getY(i),shade?.getX(i)??1,shade?.getY(i)??1,shade?.getZ(i)??1];
     const a=new T.Vector3(),b=a.clone(),d=a.clone();
     for(let k=0;k<idx.count;k+=3){
+      if(k%24576===0)yield;
       const A=idx.getX(k),B=idx.getX(k+1),C=idx.getX(k+2);
       a.fromBufferAttribute(p,A).applyMatrix4(mat);
       b.fromBufferAttribute(p,B).applyMatrix4(mat);
@@ -47,8 +52,11 @@ function doors(model,c){
       if(Math.min(a.x,b.x,d.x)>=w||Math.max(a.x,b.x,d.x)<=-w||
          Math.min(a.y,b.y,d.y)>=high||Math.max(a.y,b.y,d.y)<=h||
          Math.min(a.z,b.z,d.z)>=z+slab||Math.max(a.z,b.z,d.z)<=z-slab){
-        keep[used++]=A;keep[used++]=B;keep[used++]=C;continue;
+        continue;
       }
+      keep??=new idx.array.constructor(idx.count);
+      keep.set(idx.array.subarray(first,k),used);
+      used+=k-first;first=k+3;
       let poly=[vertex(a,A),vertex(b,B),vertex(d,C)];
       for(const [axis,value,side] of [[2,z-slab,1],[2,z+slab,0],[0,-w,1],[0,w,0],[1,h,1],[1,high,0]]){
         const q=split(poly,axis,value);append(parts[2],q[1-side]);poly=q[side];
@@ -57,7 +65,9 @@ function doors(model,c){
       const [left,right]=split(poly,0,0);append(parts[0],left);append(parts[1],right);
     }
     if(!parts[0].length&&!parts[1].length)continue;
-    g.setIndex(new T.BufferAttribute(keep.slice(0,used),1));
+    keep.set(idx.array.subarray(first),used);
+    used+=idx.count-first;
+    g.setIndex(new T.BufferAttribute(keep.subarray(0,used),1));
     parts.forEach((data,i)=>{
       if(!data.length)return;
       const buf=new T.InterleavedBuffer(new Float32Array(data),11),geom=new T.BufferGeometry();
@@ -139,7 +149,21 @@ function vestibule(model){
     if((x+z)%2===0)box(wood,x,3.002,z,.99,.006,.99);
 }
 const rooms=new Map();
-export function installHall(id,model,s){
+// Synchronous for fixtures, cooperative when a streaming slot owns the work.
+export function installHall(id,model,s,signal){
+  const work=buildHall(id,model,s);
+  if(!signal){while(!work.next().done){}return}
+  return sliceHall(work,signal);
+}
+async function sliceHall(work,signal){
+  while(!signal.aborted){
+    const start=performance.now();
+    do{if(work.next().done)return}while(performance.now()-start<5);
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    else await new Promise(done=>setTimeout(done,0));
+  }
+}
+function* buildHall(id,model,s){
   const c=s?{survey:s,title:s.title,story:s.story,h:s.h,z:s.door,w:.86/s.scale,
     high:s.h+2.22/s.scale,slab:.57/s.scale}:halls[id];if(!c)return;
   model.traverse(o=>{
@@ -153,19 +177,23 @@ export function installHall(id,model,s){
       m.emissiveMap=m.map;m.emissive.setScalar(/Hanji|Doorpaper/i.test(m.name)?.17:.072);
     }
   });
-  const leaves=c.z&&!s?.open?doors(model,c):[];
-  if(s?.outer)leaves.push(...doors(model,{...c,z:s.outer}));
+  const leaves=c.z&&!s?.open?(yield* doors(model,c)):[];
+  if(s?.outer)leaves.push(...(yield* doors(model,{...c,z:s.outer})));
   if(id==='seokjojeon')vestibule(model);
   const light=new T.PointLight(c.extendedDoor?0xffefd5:0xffebca,0,id==='seokjojeon'?12:19,2);
   light.position.set(0,(c.h||5.4)+2.65,c.z?c.z-1:11);
-  if(!s)model.add(light);
+  if(!s&&!sharedLight)model.add(light);
   // Reflected daylight follows the opening. Static contact shading is baked into COLOR_0.
   if(c.extendedDoor&&!c.gate){
     light.position.set(0,c.h+3.4,c.z-3);
   }
   rooms.set(model,{id,c,model,leaves,light,open:0});
 }
-export function releaseHall(obj){rooms.delete(obj.children[0])}
+export function releaseHall(obj){
+  const model=obj.children[0];
+  if(active?.model===model)reset();
+  rooms.delete(model);
+}
 
 const abs=Math.abs,clamp=x=>Math.max(0,Math.min(1,x));
 function height(c,z){
@@ -295,6 +323,7 @@ function surveyFloor(r,x,z){
 function reset(){
   if(active){
     active.light.intensity=0;
+    if(sharedLight)sharedLight.intensity=0;
     if(active.c.survey&&active.lit){
       active.model.traverse(o=>{if(o.isMesh)o.material.emissive.setScalar(.085)});
       active.lit=false;
@@ -382,6 +411,14 @@ export function hallStep(P,oldX,oldZ,dt,st,heightAt){
     r.light.intensity=c.extendedDoor
       ? (c.gate?6:10+30*r.open)*clamp((c.z+6-b.z)/4)
       : q.eye?(q.inside?c.z?38:10:16):0;
+    // Only the active room can emit light. Match the original child light
+    // in world space, including scaled and rotated landmark parents.
+    if(sharedLight){
+      sharedLight.position.copy(r.light.position).applyMatrix4(model.matrixWorld);
+      sharedLight.color.copy(r.light.color);
+      sharedLight.distance=r.light.distance;
+      sharedLight.intensity=r.light.intensity;
+    }
     if(c.gate){action=null;if(ui)ui.hidden=true;}
     else if(q.inside||!c.z||abs(b.x)<4.4&&b.z>c.z)panel(r,q,b);
     else if(ui)ui.hidden=true;
