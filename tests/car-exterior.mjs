@@ -13,20 +13,37 @@ setFleetSpecs(JSON.parse(read('data/world-static.json')).fleetSpecs);
 const pack = await loadFleetPack('models/fleet-pack.fmb');
 await loadTrafficPack('models/traffic-pack.fmb');
 
+let metal = 0;
 const check = (geos, id) => {
-  const counts = [0, 0, 0, 0, 0];
+  const counts = [0, 0, 0, 0, 0], depth = { cells: 0, cover: 0, metal: 0 };
   for (const g of geos) {
     const { position: p, aCoat: k } = g.attributes;
     assert.equal(k.count, p.count);
-    assert.equal(k.array.byteLength, p.count);
+    assert.equal(k.array.byteLength, p.count * 4);
     for (let i = 0; i < k.count; i++) {
-      const part = k.getX(i);
+      const part = k.getX(i), w = k.getW(i);
+      if (part === 9 || part === 10) {
+        // the dark panel behind a clear lamp cover stays at its own end, away from the grille and the wheel arches
+        assert.ok((part === 9 ? 1 : -1) * p.getZ(i) > 1, id + ' lamp cover on wrong end');
+        assert.ok(p.getY(i) > (part === 10 && Math.abs(p.getX(i)) < .3 ? .55 : .3), id + ' bumper taken for a lamp cover');
+        depth.cover++;
+        continue;
+      }
+      if (w < 0) { assert.equal(part, 0, id + ' metal trim'); depth.metal++; }
+      if (w > 0) {
+        assert.ok(part === 3 || part === 4, id + ' lamp cell');
+        assert.ok(w <= 85 && Math.abs(k.getY(i)) <= 100 && Math.abs(k.getZ(i)) <= 100, id + ' lamp cell size');
+        depth.cells++;
+      }
       counts[part]++;
       if (part === 3) assert.ok(p.getZ(i) > 1.4, id + ' front LEDs');
       if (part === 4) assert.ok(p.getZ(i) < -1.4, id + ' rear LEDs');
     }
   }
   assert.ok(counts.every(n => n > 0), id + ' surfaces ' + counts);
+  metal += depth.metal;
+  // every car shows some depth in its lamps: separate light cells, or a covered light strip
+  assert.ok(depth.cells + depth.cover > 0, id + ' lamp depth ' + JSON.stringify(depth));
 };
 const ids = ['sedan_c', 'sedan_l', 'sedan_mid', 'roadster', 'roadster_open', 'suv_c', 'suv_mid', 'suv_ev', 'pickup_ev', 'kcar_box', 'cab_2s'];
 for (const id of ids) {
@@ -47,6 +64,8 @@ for (const [key, id, finish] of JSON.parse(read('data/traffic-meta.json')).agent
   check([g], key);
 }
 // Street cars have no near GLB since 2026-12-19: the traffic-pack geometry above is what is seen at every distance.
+
+assert.ok(metal > 5000, 'bright trim found');
 
 // The production plugin trims GLSL literals, including trailing newlines. Keep directives on their own lines.
 const src = fs.readFileSync(new URL('../src/fleet/exterior.js', import.meta.url), 'utf8');

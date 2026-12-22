@@ -7,6 +7,75 @@ export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = {
 let plate;
 export const setPlateFinish = data => { plate = data; };
 const fleetMaterials = new WeakMap();
+// 램프마다 깊이를 그릴 자리를 준다. x 종류, yz 램프 알 하나 안의 자리(-100..100), w 알의 반너비(mm, 0이면 띠, 음수는 금속 장식).
+// 램프 알을 둘러싼 검은 판은 9(앞), 10(뒤)으로 두어 투명 덮개로 그린다(w 1: 안쪽에 단이 있다, 0: 차폭 전체를 잇는 매끈한 띠).
+function lampParts(g, kind, dy, dz, car, low = .3) { // low: 뒤쪽 검은 판을 찾는 가장 낮은 높이
+  const P = g.attributes.position, C = g.attributes.color, n = P.count, ix = g.index?.array, m = ix ? ix.length : n;
+  const p = new Float32Array(n * 3), out = new Int8Array(n * 4), mask = new Uint8Array(n);
+  g.boundingBox || g.computeBoundingBox();
+  const end = g.boundingBox.max.z - .62;
+  for (let i = 0; i < n; i++) {
+    const k = out[i * 4] = kind[i], y = p[i * 3 + 1] = P.getY(i), z = p[i * 3 + 2] = P.getZ(i);
+    p[i * 3] = P.getX(i);
+    if (k === 3 || k === 4) mask[i] = 1;
+    else if (car && !k) {
+      const r = C.getX(i), v = C.getY(i), b = C.getZ(i);
+      if (r < .03 && v < .03 && b >= 0 && b < .035 && y + dy > (z + dz < 0 ? low : .3)) mask[i] = 2;
+      // 그릴 살, 창틀, 엠블럼 없는 장식띠의 은회색. 구르는 바퀴(음수 B)는 셰이더가 따로 안다.
+      else if (r > .085 && r < .66 && v > r && v < b && b > r * 1.06 && b < r * 1.4) out[i * 4 + 3] = -1;
+    }
+    if (Math.abs(z + dz) < end) mask[i] = 0;
+  }
+  const seat = new Map(), root = new Int32Array(n), area = new Float32Array(n), used = [[], []];
+  const find = k => { while (root[k] !== k) k = root[k] = root[root[k]]; return k; };
+  const join = (i, k) => {
+    if (!seat.has(i)) {
+      // 같은 자리(0.5 mm)의 정점은 한 부품이다
+      const at = k + ((Math.round(p[i * 3] * 2e3) + 4e3) * 8e3 + Math.round(p[i * 3 + 1] * 2e3)) * 24e3 * 4 + (Math.round(p[i * 3 + 2] * 2e3) + 12e3) * 4;
+      const first = seat.get(-at) ?? i;
+      seat.set(-at, first); seat.set(i, first); root[i] = first; used[k - 1].push(i);
+    }
+    return find(i);
+  };
+  for (let t = 0; t < m; t += 3) {
+    const a = ix ? ix[t] : t, k = mask[a];
+    if (!k) continue;
+    const b = ix ? ix[t + 1] : t + 1, c = ix ? ix[t + 2] : t + 2;
+    if (mask[b] !== k || mask[c] !== k) continue;
+    const r = join(a, k);
+    root[join(b, k)] = r; root[join(c, k)] = r;
+    area[a] += Math.abs((p[b * 3] - p[a * 3]) * (p[c * 3 + 1] - p[a * 3 + 1]) - (p[c * 3] - p[a * 3]) * (p[b * 3 + 1] - p[a * 3 + 1])) / 2;
+  }
+  let bumper = false;
+  used.forEach((all, housing) => {
+    const parts = new Map();
+    for (const i of all) (parts.get(find(i)) || parts.set(find(i), []).get(find(i))).push(i);
+    for (const list of parts.values()) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z = dz, face = 0;
+      for (const i of list) {
+        const x = p[i * 3], y = p[i * 3 + 1];
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        z += p[i * 3 + 2] / list.length; face += area[i];
+      }
+      const w = (x1 - x0) / 2, h = (y1 - y0) / 2;
+      if (!housing) {
+        if (Math.min(w, h) > .012 && Math.max(w, h) < .085 && face > 1.9 * w * h) for (const i of list) {
+          out[i * 4 + 1] = Math.round(100 * ((p[i * 3] - x0) / w - 1));
+          out[i * 4 + 2] = Math.round(100 * ((p[i * 3 + 1] - y0) / h - 1));
+          out[i * 4 + 3] = Math.round(w * 1e3);
+        }
+      } else if (w > .04 && (h < .1 || z < 0 || x0 * x1 > 0) && Math.abs(z) > end + .3 && used[0].some(i => {
+        const x = p[i * 3], y = p[i * 3 + 1];
+        return x > x0 - .01 && x < x1 + .01 && y > y0 - .01 && y < y1 + .01 && z * (p[i * 3 + 2] + dz) > 0;
+      })) {
+        // 트렁크 틈선을 타고 범퍼까지 이어진 차는 램프 높이에서 끊어 다시 찾는다
+        if (z < 0 && x0 * x1 < 0 && y0 + dy < .5) bumper = true;
+        for (const i of list) { out[i * 4] = z > 0 ? 9 : 10; out[i * 4 + 3] = +(h > .1 || x0 * x1 > 0); }
+      }
+    }
+  });
+  return bumper && low < .5 ? lampParts(g, kind, dy, dz, car, .5) : out;
+}
 export function finishCar(m, g, id, part) {
   const car = cars.test(id);
   if ((!car && part?.n !== 'body') || !g.attributes.color || (part && !/^(body|door-\d|windscreen)$/.test(part.n))) return m;
@@ -41,7 +110,7 @@ export function finishCar(m, g, id, part) {
     else if (h > .014 && h < .064 && Math.abs(z) > end && Math.abs(x) < .124 &&
       c.getX(i) < .04 && c.getZ(i) > .054 && c.getZ(i) < .078) kind[i] = -7;
   }
-  g.setAttribute('aCoat', new BufferAttribute(kind, 1));
+  g.setAttribute('aCoat', new BufferAttribute(lampParts(g, kind, dy, dz, car), 4, false));
   // 플레이어 모델은 원래 재질을 버스 등과 공유한다. 교통 모델은 차종별 바퀴 유니폼을 가진 복제본이다.
   if (part) {
     // 부품마다 원점이 달라 재질을 나누고(프로그램은 하나) 차 안의 자리를 uCar로 준다.
@@ -63,10 +132,10 @@ export function finishCar(m, g, id, part) {
     shader.uniforms.fleetBrake = part ? fleetBrake : { value: 0 };
     // #include를 기준으로 선언을 넣는다. 빌드에서 독립 문자열 양끝의 줄바꿈은 사라진다.
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aCoat; flat varying float vCoat; varying vec2 vLamp;\n#ifdef CAR_COAT\nuniform vec3 uCar;varying vec3 vCar;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat=aCoat;vLamp=position.xy;\n#ifdef CAR_COAT\nvCar=position+uCar;\n#endif\n' + (plate?.[0] || ''));
+      .replace('#include <common>', '#include <common>\nattribute vec4 aCoat; flat varying float vCoat; varying vec2 vLamp; varying vec3 vMod;\n#ifdef CAR_COAT\nuniform vec3 uCar;varying vec3 vCar;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat=aCoat.x;vMod=aCoat.yzw*.01;vLamp=position.xy;\n#ifdef CAR_COAT\nvCar=position+uCar;\n#endif\n' + (plate?.[0] || ''));
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float fleetBrake,fleetNight,fleetTurn; flat varying float vCoat; varying vec2 vLamp;\n' + (part && plate?.[2] || ''))
+      .replace('#include <common>', '#include <common>\nuniform float fleetBrake,fleetNight,fleetTurn; flat varying float vCoat; varying vec2 vLamp; varying vec3 vMod;\n' + (part && plate?.[2] || ''))
       // 그림자 표본을 화소마다 돌리면 매끈한 도장에 빗금이 보인다. 차체에서는 같은 다섯 점을 고정해 부드럽게 섞는다.
       .replace('#include <shadowmap_pars_fragment>', () => ShaderChunk.shadowmap_pars_fragment.replace(/interleavedGradientNoise\(\s*gl_FragCoord\.xy\s*\)/g, '.1'))
       .replace('#include <lights_physical_fragment>', (plate?.[1] || '') + (plate?.[4] || '') + '\n#include <lights_physical_fragment>') // 재질 구분 글은 번들 밖(car-coat.mjs finish)
