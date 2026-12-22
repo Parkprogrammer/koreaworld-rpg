@@ -9,7 +9,7 @@ import { Quaternion } from 'three';
 import { loadSkeleton } from './lib/skeleton.mjs';
 import { openTake, mirrorPose } from './lib/source.mjs';
 import { analyse, strideCandidates, stillCandidates, closeLoop, openClip, upright, hipWidth, shiftWeight, flatFeet, toFloor, contacts, lockFeet, measure } from './lib/loop.mjs';
-import { holdScreen, pocketHands, easePose, handPoses } from './lib/arm.mjs';
+import { holdScreen, pocketHands, easePose, oneHand, handPoses } from './lib/arm.mjs';
 import { packMotion } from './lib/pack.mjs';
 import { WALKS, RUNS, STILLS, ONCE } from './clips.mjs';
 
@@ -74,8 +74,9 @@ const quiet = {};
 for (const [at, s] of STILLS.entries()) {
   if (s.style && !STYLE) continue;
   const f = s.cmu ? path.join(CMU, `${s.cmu}.bvh`) : styleFile(`${s.style}_ID.bvh`);
-  const { min, max, ease, hold, steps, grip, pocket, look } = s.meta || {}, sits = /^sit/.test(s.name), c = s.cmu ? still('cmu', f, s.from, s.to, null, { min, max }) : still('style', f, 0, 0, cuts[`${s.style}_ID`]);
+  const { min, max, ease, turns, hold, steps, grip, pocket, look } = s.meta || {}, sits = /^sit/.test(s.name), c = s.cmu ? still('cmu', f, s.from, s.to, null, { min, max }) : still('style', f, 0, 0, cuts[`${s.style}_ID`]);
   if (ease) c.frames.forEach(p => easePose(skel, p, quiet[sits ? 'sit' : 'stand'], ease));
+  if (turns) c.frames.forEach((p, k) => oneHand(S, p, quiet.stand, k / c.frames.length));
   const d = finish(s.name, c, { kind: sits ? 'sit' : 'stand', ...(hold ? { hold } : {}), ...(grip ? { grip } : {}), ...(steps ? { steps } : {}), pocket, look, sway: s.style ? at * .37 % 1 : undefined }); clips.push(d);
   quiet[s.name] = d.frames[0];
 }

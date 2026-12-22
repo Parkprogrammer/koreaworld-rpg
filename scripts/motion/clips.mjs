@@ -22,14 +22,14 @@ const st = (name, style, meta) => ({ name, style, meta }), cm = (name, file, fro
 const TALK = { legs: .8, back: .4, arms: .82, elbows: .45 };
 export const STILLS = [
   st('stand', 'Neutral'), st('standPocket', 'HandsInPockets', { pocket: true }), st('standBehind', 'ArmsBehindBack'), st('standFolded', 'ArmsFolded'), st('standHips', 'Akimbo'),
-  st('standCall', 'OnPhoneLeft', { grip: 'L' }), st('standCallR', 'OnPhoneRight', { grip: 'R' }), st('standOld', 'Old'), st('standLow', 'Depressed'), st('standProud', 'Proud'),
+  st('standCall', 'OnPhoneLeft', { grip: 'L', ease: { legs: 1, back: .8, neck: 0 } }), st('standCallR', 'OnPhoneRight', { grip: 'R', ease: { legs: 1, back: .8, neck: 0 } }), st('standOld', 'Old'), st('standLow', 'Depressed'), st('standProud', 'Proud'),
   st('standScreen', 'Neutral', { hold: 'screen', grip: 'L' }), st('standCaneR', 'WalkingStickRight'),
   // glancing down the road for the bus, by a wider turn of the head on a quiet stand
   st('wait', 'ArmsBySide', { look: .4 }), st('look', 'Neutral', { look: .75 }),
   // leans far out to see whether the bus is coming: now and then, not a resting pose
   cm('peek', '040/40_10', 0, 18, { min: 4, max: 9, steps: 1 }),
   // the recorded gestures are stage-sized, so the upper arms stay near the ribs and the forearms do most of the talking
-  cm('talk', '019/19_08', 0, 9, { ease: TALK }), cm('talk2', '019/19_08', 8, 17.4, { ease: TALK }), cm('listen', '018/18_08', 0, 10, { ease: { ...TALK, back: .3 } }),
+  cm('talk', '019/19_08', 0, 9, { ease: TALK, turns: true }), cm('talk2', '019/19_08', 8, 17.4, { ease: TALK, turns: true }), cm('listen', '018/18_08', 0, 10, { ease: { ...TALK, back: .3 } }),
   cm('sit', '014/14_30', 2.6, 5.4, { min: 1.8 }), cm('sitBack', '114/114_05', 0, 4.2, { min: 2.5 }),
   cm('sitChin', '014/14_30', 18, 20.8, { min: 1.8 }), cm('sitTalk', '019/19_08', 0, 9, { min: 4, ease: { legs: 1, back: .6, arms: .8, elbows: .4 } }), cm('sitScreen', '014/14_30', 2.6, 5.4, { min: 1.8, hold: 'screen', grip: 'L' }),
 ];

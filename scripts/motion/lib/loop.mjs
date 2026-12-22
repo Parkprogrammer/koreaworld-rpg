@@ -137,10 +137,10 @@ export function shiftWeight(skel, clip, B, { side = .04, look = .22, from = 0, s
   clip.T *= times;
 }
 
-// Recorded actors stand wide. Brings the feet to about hip width by a fixed shift of each foot.
+// Recorded actors stand wide, or heel to heel. Brings the feet to about hip width by a fixed shift of each foot.
 export function hipWidth(skel, clip, B, want = .19) {
   const at = clip.frames.map(p => fk(skel, p)).map(W => ['L', 'R'].map(s => W.P[B.leg[s][2]])), n = at.length;
-  const gap = at.reduce((a, [l, r]) => a + (l.x - r.x) / n, 0), cut = Math.max(0, gap - want) / 2;
+  const gap = at.reduce((a, [l, r]) => a + (l.x - r.x) / n, 0), cut = gap > want || gap < want - .04 ? (gap - want) / 2 : 0;
   if (cut) clip.frames.forEach((p, k) => at[k].forEach((f, i) => legIK(skel, p, B.leg[i ? 'R' : 'L'], new Vector3(f.x + (i ? cut : -cut), f.y, f.z))));
   return gap;
 }

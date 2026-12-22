@@ -36,9 +36,21 @@ export function pocketHands(S, pose) {
 }
 
 // Eases a pose towards a quiet one, by part of the body (0 keeps the recording, 1 takes the quiet pose).
-export function easePose(skel, pose, quiet, { legs = 0, back = 0, arms = 0, elbows = 0 }) {
-  const k = n => (/Leg|Foot|Toe/.test(n) ? legs : /UpperArm|Shoulder/.test(n) ? arms : /LowerArm|Wrist/.test(n) ? elbows : n === 'Body' ? Math.max(legs, back) : back);
+export function easePose(skel, pose, quiet, { legs = 0, back = 0, neck = back, arms = 0, elbows = 0 }) {
+  const k = n => (/Leg|Foot|Toe/.test(n) ? legs : /UpperArm|Shoulder/.test(n) ? arms : /LowerArm|Wrist/.test(n) ? elbows : n === 'Body' ? Math.max(legs, back) : /Neck|Head/.test(n) ? neck : back);
   pose.root.lerp(quiet.root, legs); pose.q.forEach((q, i) => q.slerp(quiet.q[i], k(skel.names[i])));
+}
+
+// Talking with one hand at a time: `t` runs over the loop. The other arm hangs as in the quiet pose, and the
+// talking hand works in front of the belly instead of out to the side.
+export function oneHand(S, pose, quiet, t) {
+  const { skel, restWorld } = S, id = n => skel.names.indexOf(n);
+  for (const [s, k] of [['L', 1], ['R', -1]]) {
+    const x = Math.min(1, Math.max(0, .5 + 1.6 * k * Math.sin(2 * Math.PI * t))), on = x * x * (3 - 2 * x), arm = [id(`UpperArm.${s}`), id(`LowerArm.${s}`), id(`Wrist.${s}`)];
+    for (const i of arm) pose.q[i].slerp(quiet.q[i], 1 - on);
+    const W = fk(skel, pose), ch = id('Chest'), body = W.Q[ch].clone().multiply(restWorld.Q[ch].clone().invert()), at = W.P[arm[2]].clone().sub(W.P[ch]).applyQuaternion(body.clone().invert());
+    at.x += (k * .1 - at.x) * .8 * on; legIK(skel, pose, arm, at.applyQuaternion(body).add(W.P[ch]));
+  }
 }
 
 // Finger curls as local rotations: each finger bone bends from its rest direction towards the palm.
