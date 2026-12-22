@@ -11,7 +11,7 @@ import { InstancedBufferAttribute } from 'three';
 import { finishCar, fleetTurn, carWet, carSnow } from '../fleet/exterior.js';
 import { parkedGeometry, loadTrafficPack as _loadTrafficPack } from '../fleet/models.js';
 export { setFleetSpecs } from '../fleet/specs.js';
-import { setTrafficMeta, getTrafficMeta, patchShader, colorPart, dressRoad } from '../props/streetlights.js';
+import { setTrafficMeta, getTrafficMeta, patchShader, colorPart, dressRoad, postFoot } from '../props/streetlights.js';
 import { key as cellKey } from '../props/streetlight-placement.js';
 export { createStreetlights } from '../props/streetlights.js';
 export { createBusStops } from '../props/bus-stops.js';
@@ -248,6 +248,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const wheelMat = (base, g, name) => finishCar(sw().wheelMat(base, g, name, TM, lowSpec), g, name);
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const signalPoleMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.4, envMapIntensity: 1.15 });
+  signalPoleMat.onBeforeCompile = postFoot; signalPoleMat.customProgramCacheKey = () => 'signal-pole-foot';
   const glbLensMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
   glbLensMat.onBeforeCompile = s => { if (TM.lensVert) ps(s, [['common', TM.lensVert[0]], ['begin_vertex', TM.lensVert[1]]], [['common', TM.lensFrag[0]], ['color_fragment', TM.lensFrag[1]]]); };
 
