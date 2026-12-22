@@ -38,6 +38,10 @@ try {
     };
     for (const [quality, tier] of [['med', 'medium'], ['low', 'phone'], ['high', 'high'], ['ultra', mode === 'webgpu' ? 'top' : 'high']]) {
       assert.equal(await page.evaluate(q => api.use(q), quality), tier);
+      if (tier === 'high') {
+        const near = [20, 45, 70, 95, 120, 255, 170, 195].map(v => [v, 255]), got = await page.evaluate(() => api.cells());
+        assert.ok(got.every((c, i) => c.every((v, k) => Math.abs(v - near[i][k]) < 3)), mode + ' cells: ' + JSON.stringify(got));
+      }
       await page.evaluate(() => api.draw(24));
       const a = await shot(tier);
       assert.equal(await page.evaluate(() => api.picture.failed), false, mode + ' ' + tier);

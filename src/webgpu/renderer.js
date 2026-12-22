@@ -5,6 +5,7 @@ import './draw-lists.js';
 import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
 import { mayStart, watch } from './guard.js';
+import { paintCells } from './cells.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
@@ -75,6 +76,7 @@ export class GameRenderer extends WebGPURenderer {
   render(scene, camera) {
     if (!this.initialized) return;
     this.release();
+    if (this.main) paintCells(this);
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
   }
