@@ -974,6 +974,7 @@
       // 새 버전으로 '이 자리에서 다시 불러오기'를 한 직후(5분 안, 한 번만): 아까 있던 곳에서, 게임 중이었다면 로딩이 끝나자마자 저절로 시작
       let rs = null; try { rs = JSON.parse(sessionStorage.getItem('koop.resume')); sessionStorage.removeItem('koop.resume'); } catch {}
       if (rs && !(Date.now() - rs.t < 3e5)) rs = null;
+      window.__koopResume = rs; // 시작 전에 다른 렌더러로 넘어가면 다시 남긴다 (src/webgpu/guard.js)
       if (inKR(qlat, qlon)) { manual = true; setPick(qlat, qlon, qp.get('label') || '', false); }
       else if (rs && inKR(rs.lat, rs.lon)) { manual = true; setPick(rs.lat, rs.lon, '아까 있던 곳', false); }
       if (rs && rs.go) new MutationObserver((_, o) => { if (stBtn.style.display === 'block') { o.disconnect(); setTimeout(() => stBtn.click(), 50); } }).observe(stBtn, { attributes: true, attributeFilter: ['style'] });

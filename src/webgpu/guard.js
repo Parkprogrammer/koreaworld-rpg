@@ -55,6 +55,7 @@ export const guarded = () => !!classic() && !new URLSearchParams(location.search
 const keepPlace = extra => {
   const place = placeOf(globalThis.__game);
   if (place) try { sessionStorage.setItem(BACK, JSON.stringify({ ...place, ...extra })); } catch {}
+  return !!place;
 };
 export function leave(reason, inPlay = false) {
   if (left || !guarded()) return false;
@@ -63,7 +64,8 @@ export function leave(reason, inPlay = false) {
   console.warn('[webgpu] back to the WebGL renderer: ' + reason);
   // Also when it never started, so that the next visit does not open two pages.
   remember(reason);
-  if (inPlay) keepPlace();
+  // Before play there is no place yet. A page on its way back to one (index.html) hands that on.
+  if (!(inPlay && keepPlace()) && globalThis.__koopResume) try { sessionStorage.setItem('koop.resume', JSON.stringify(__koopResume)); } catch {}
   const q = new URLSearchParams(location.search);
   for (const k of ['tier', 'time']) q.delete(k);
   q.set('gl', 1); // where both renderers share one address, see scripts/webgpu-page.mjs
