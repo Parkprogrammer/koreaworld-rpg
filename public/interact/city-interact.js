@@ -93,7 +93,10 @@ export function roofStop(coll, x, z, gy) {
     const at = rise == null ? undefined : top + rise;
     const roof = coll.roofAt(x, z, at ?? Infinity);
     if (at != null && Math.abs(roof - at) > .05) return;
-    if (coll.lastRoof?.roofLift !== lift || !(roof > gy + 15 && roof < gy + 400)) return;
+    // An entrance can serve a lower terrace. Require a positive rise
+    // to its authored stop, never a walk-up from beneath the deck.
+    const distance = rise > 0 && lift.level != null ? 8 : 15;
+    if (coll.lastRoof?.roofLift !== lift || !(roof > gy + distance && roof < gy + 400)) return;
     return { x, z, top: roof, n: floors };
   }
   if (top > gy + 15 && top < gy + 400) return { top, n: Math.round((top - gy) / 3) };
