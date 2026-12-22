@@ -44,7 +44,7 @@ export function normals(v, t, same, count = v.length / 3) {
     const x = y1 * z2 - z1 * y2, y = z1 * x2 - x1 * z2, z = x1 * y2 - y1 * x2;
     for (let j = 0; j < 3; j++) { const o = (same ? same[t[i + j]] : t[i + j]) * 3; n[o] += x; n[o + 1] += y; n[o + 2] += z; }
   }
-  for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.hypot(n[i], n[i + 1], n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; }
+  for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; }
   if (same) for (let i = 0; i < same.length; i++) { const o = same[i] * 3; out[i * 3] = n[o]; out[i * 3 + 1] = n[o + 1]; out[i * 3 + 2] = n[o + 2]; }
   return out;
 }

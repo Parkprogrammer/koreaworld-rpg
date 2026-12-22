@@ -31,6 +31,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `figure.py`, `vault()` | brings the skull to a measured size (`SKULL` in `cast.py`) inside the forms `fair-f` and `fair-m`; the reference body stays as it is |
 | `marks.py`, `close()` | `close.webp`, what every face shows from less than a metre: pores by part of the face, lip and eyelid creases, uneven colour. One 1536 px sheet for everybody, required by `people.js` and `levels.js` |
 | `pack.py`, `library.py` | compact files and the build itself |
+| `ship.mjs`, `kpl.mjs` | the last step: what the game downloads (see [Loading](#loading)) |
 
 Rules that keep the parts interchangeable:
 
@@ -69,7 +70,14 @@ p.hands.set('point', 'R'); // or rest, loose, flat, palm, fist, shaft (umbrella,
 
 `faceFor(seed)` mixes two of the tuned `PRESETS` and adds its own random part. Besides shape it fills `cheek: { blush, freckles, mole }` (0 to 1), `moles`, `stubble` (0 to 1), `irisSize` (-1 to 1) and `lips`; `nails` is an optional colour. `cheek.mole` overrides the person's own moles.
 
-Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. Gestures, seats, things in the hand and things worn: [GESTURES.md](GESTURES.md).
+Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. Gestures, seats, things in the hand and things worn: [GESTURES.md](GESTURES.md). Turning the new people on and off, and the tests: [SWITCH.md](SWITCH.md).
+
+## Friends, portraits and the wardrobe
+
+- `public/ui/people-photo.js` takes every still picture (citizen portraits, the ID photo, thumbnails) with one light and one lens. `public/people/fitting.js` lets the player stand straight and look at the camera while dressing and for the ID photo.
+- `PEOPLE_PACKS=<packs> node scripts/people/thumbs.mjs` bakes the wardrobe's three sheets (`public/avatar/people-*.webp`). Run it again when faces, hair, clothes or `wardrobe.js` change.
+- Together mode: the first look token has no room for hair, hats, bags, brows and height, so `public/online/look-extra.js` sends a second one for a moment every six seconds. Its lists are wire ids: only add at the end. Older clients pass over it.
+- Stripes, checks and sleeves of another colour (`PATTERN` in `props.js`) reach single bodies as a dye and the crowd as the point attribute `pat`; far shapes get them as point colours (`patternTone`). A new pattern goes at the end and needs both.
 
 ## Many people at once
 
@@ -97,3 +105,25 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 - `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
 - Seated people in skirts, dresses and long coats get a second far shape, made from the sitting drape. The standing one stays, so getting up costs nothing.
 - The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
+
+## Loading
+
+```
+node scripts/people/ship.mjs <library folder> public/people-packs     # half a minute; the same library always gives the same files
+PEOPLE_PACKS=<folder> node tests/people-loading.mjs                    # is the set complete, and the one its list names?
+```
+
+`ship.mjs` turns the output of `library.py` into the published set. Full packs keep every value and get about a tenth shorter. `small/` holds light packs and pictures for everybody further away than 8 m, about a tenth of the size. `list.json` says which light files exist and carries the version that every address gets as `?v=`. A folder straight from `library.py` works in the game too, only without the light files, so nobody has to ship a set to look at a new coat.
+
+- **What is loaded.** The full pack of a piece only when somebody wearing it is close, the light one otherwise, and nothing nobody wears. In the first 20 seconds single bodies start with small pictures and turn sharp afterwards (`RUSH` in `stage.js`).
+- **What is kept.** `createStore()` in `pack.js` forgets the packs unused for longest beyond its `room`. Bodies and faces stay. `pictures.js` keeps 16 cloth pictures that nobody wears at the moment.
+- **Pictures** stay WebP for the download. `pictures-worker.js` packs them on the device with `squeeze.js` into what the graphics chip reads directly: BC7 and BC5 on PCs, ASTC and EAC on phones, one byte a pixel instead of four. Masks (`strand`, `eye`, `close`, `marks`, `hairline`, `weave-*`) stay plain because their channels are unrelated, and packing them shows.
+- **No long stops.** Packs are opened in the workers, and `people.make()` gives the frame back every few milliseconds. Keep new steps there short, or `await breathe()` between them.
+- **The stores of `levels.js`** must hold everybody `near` allows at once. A store that is short does not fail, people just stay coarse. `tests/people-levels.mjs` counts it with packs at hand.
+
+### Hosting
+
+The set is about 60 MB in 920 files. It lives in `public/people-packs`, committed once, with the change that turns the new people on (`ON` in `public/people/switch.js`), not before: until then it would only make every deployment bigger. From there everything that exists already picks it up: the build copies it to the website, and the PC version reads `public` as one of its shared sources (`tools/pc/sync.mjs`). One copy, no second address, no key, no extra step in CI.
+
+- The files are compressed, so git stores each version whole, but only of files that changed. A new coat adds a few hundred kilobytes, not 60 MB. Collect small changes and ship them together, because a new version makes every visitor load the set again.
+- With `VITE_ASSET_BASE_URL` set, the packs still come from the site itself. Moving them to R2 later means one line, `PACKS` in `stage.js`, and `people-packs` in `scripts/r2-deploy.mjs`.

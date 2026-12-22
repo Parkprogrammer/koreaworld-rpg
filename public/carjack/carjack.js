@@ -1108,7 +1108,7 @@ export function createCarjack(g) {
     const joints = sk.bones.map(b => {
       const q = rest[b.name].q.clone(), parent = rest[b.parent.name];
       if (parent) q.premultiply(parent.q.clone().invert());
-      return { b, q, p: pos[b.name], q0: b.quaternion.clone(), p0: b.position.clone() };
+      return { b, q, p: b.parent.name.startsWith('LowerLeg') ? undefined : pos[b.name], q0: b.quaternion.clone(), p0: b.position.clone() };
     });
     return { w, scale, joints };
   }
