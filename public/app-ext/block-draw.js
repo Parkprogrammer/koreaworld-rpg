@@ -121,9 +121,10 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     return p;
   };
   const straight = t => { if (t.matrixAutoUpdate) t.updateMatrix(); const e = t.matrix.elements; return Math.abs(e[1]) + Math.abs(e[3]) < 1e-9; };
+  const size = t => t && (t.source.card || t.image); // lib/picture-release.js: reading `image` would count as an upload
   // Parts that still cast their own shadow wait for app-ext/lm-shadow.js to take that over.
   function fits(o) {
-    const m = o.material, g = o.geometry, a = g?.attributes, t = m?.map, img = t?.image;
+    const m = o.material, g = o.geometry, a = g?.attributes, t = m?.map, img = size(t);
     if (!KIND[m?.name] || !o.isMesh || o.isInstancedMesh || o.castShadow && renderer.shadowMap?.enabled || !m.isMeshStandardMaterial || !g.index || m.vertexColors || m.transparent || m.flatShading) return false;
     if (!img?.width || img.width !== img.height || t.isCompressedTexture || t.flipY || t.premultiplyAlpha || !straight(t) || t.channel) return false;
     const e = m.emissiveMap;
@@ -133,27 +134,48 @@ export function createBlockDraw({ THREE, scene, renderer }) {
   }
   function find() {
     const out = [];
-    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) if (NAME.test(near.name)) for (const o of near.children) if (fits(o)) out.push(o);
+    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) if (NAME.test(near.name) && near.userData.near !== false) for (const o of near.children) if (fits(o)) out.push(o);
     return out;
   }
 
-  // Array texture with one layer for each sheet. Layers of blocks that left are given to new ones.
+  // An array texture made here, for three to bind and never to fill: it has no version of its own.
+  function adopt(tex, handle, like) {
+    const gl = renderer.getContext(), T = gl.TEXTURE_2D_ARRAY, p = props.get(tex), any = renderer.extensions.get?.('EXT_texture_filter_anisotropic');
+    p.__webglTexture = handle; p.__webglInit = true; p.__version = tex.version;
+    renderer.state.bindTexture(T, handle);
+    gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (any && like.anisotropy > 1) gl.texParameterf(T, any.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(like.anisotropy, renderer.capabilities.getMaxAnisotropy()));
+    renderer.state.unbindTexture();
+    tex.addEventListener('dispose', () => { gl.deleteTexture(handle); props.remove(tex); });
+  }
+  // Array texture with one layer for each sheet. Layers of blocks that left are given to new ones. Where lib/tex-pack.js packs the
+  // game's pictures (a quarter of the memory), the layers are packed as well, and a sheet that would lose too much stays out.
   function* layers(list) {
-    const want = new Map(list.map(o => [o.material.map.source, o.material.map])), first = [...want.values()][0], size = first.image.width;
+    const want = new Map(list.map(o => [o.material.map.source, o.material.map])), first = [...want.values()][0], wide = size(first).width;
     let table = sheets;
-    if (!table || table.size !== size || [...want.keys()].filter(s => !table.at.has(s)).length > table.free().length) {
-      const depth = Math.ceil(want.size / 4) * 4, tex = new THREE.DataTexture(null, size, size);
+    if (!table || table.size !== wide || [...want.keys()].filter(s => !table.at.has(s) && !table.bad.has(s)).length > table.free().length) {
+      const depth = want.size, tex = new THREE.DataTexture(null, wide, wide);
       Object.assign(tex, { isDataTexture: false, isDataArrayTexture: true, layerUpdates: new Set(), clearLayerUpdates() {}, wrapR: 1001, unpackAlignment: 4, flipY: false, generateMipmaps: true, mipmapsAutoUpdate: false });
       for (const k of ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy', 'colorSpace', 'format', 'type']) tex[k] = first[k];
-      tex.image = { data: null, width: size, height: size, depth }; tex.source.dataReady = false; tex.needsUpdate = true;
-      table = { tex, size, at: new Map(), depth, used: new Set(), free: () => [...Array(depth).keys()].filter(i => !table.used.has(i)) };
+      tex.image = { data: null, width: wide, height: wide, depth }; tex.source.dataReady = false;
+      const pack = first.wrapS === 1000 && first.wrapT === 1000 && first.minFilter === 1008 && Number.isInteger(Math.log2(wide)) && renderer.texPack?.array?.(wide, depth, first.colorSpace === 'srgb');
+      if (pack) adopt(tex, pack.tex, first); else tex.needsUpdate = true;
+      table = { tex, pack, bad: new Set(), size: wide, at: new Map(), depth, used: new Set(), free: () => [...Array(depth).keys()].filter(i => !table.used.has(i)) };
       yield;
     }
     let fresh = 0;
     for (const [source, map] of want) {
-      if (table.at.has(source)) continue;
+      if (table.at.has(source) || table.bad.has(source)) continue;
+      while (source.card && !source.card.load()) yield true;
       const layer = table.free()[0];
       table.used.add(layer); table.at.set(source, layer);
+      if (table.pack) {
+        const one = table.pack.put(map, layer);
+        do yield true; while (!one.done());
+        if (!one.finish()) { table.used.delete(layer); table.at.delete(source); table.bad.add(source); }
+        continue;
+      }
       renderer.copyTextureToTexture(map, table.tex, null, new THREE.Vector3(0, 0, layer));
       fresh++; yield;
     }
@@ -202,7 +224,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
       let own = list.filter(o => KIND[o.material.name] === kind);
       const extra = EXTRA[kind] || {}, uv1 = own.some(o => o.material.emissiveMap?.channel === 1), names = ['position', 'normal', 'uv', ...(uv1 ? ['uv1'] : [])];
       const like = names.map(k => shape(own[0].geometry.attributes[k])).join();
-      own = own.filter(o => names.map(k => shape(o.geometry.attributes[k])).join() === like && o.material.map.image.width === table.size);
+      own = own.filter(o => table.at.has(o.material.map.source) && names.map(k => shape(o.geometry.attributes[k])).join() === like && size(o.material.map).width === table.size);
       if (own.length < AT_LEAST) continue;
       let nv = 0, ni = 0;
       const items = own.map(mesh => { const g = mesh.geometry, e = { mesh, base: nv, first: ni, count: g.index.count, on: false, soil: -1 }; nv += g.attributes.position.count; ni += e.count; return e; });
@@ -298,7 +320,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     // The models no longer need their own copies on the graphics chip. They come back by themselves when one is drawn again.
     const kept = new Set(sheets.at.keys());
     for (const s of kept) if (!made.some(p => p.items.some(e => e.mesh.material.map?.source === s))) { sheets.used.delete(sheets.at.get(s)); sheets.at.delete(s); }
-    for (const p of made) for (const e of p.items) if (e.on) { e.mesh.geometry.dispose(); e.mesh.material.map.dispose(); e.mesh.material.emissiveMap?.dispose(); }
+    for (const p of made) for (const e of p.items) if (e.on) { e.mesh.geometry.dispose(); e.mesh.material.map.dispose(); e.mesh.material.emissiveMap?.dispose(); e.mesh.material.map.source.card?.forget(); }
   }
 
   // Snow and rain change the parts' materials one after another. Once all those in view have changed, so does their page.

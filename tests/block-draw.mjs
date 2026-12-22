@@ -58,6 +58,7 @@ const run = n => { while (n-- && frames.length) frames.shift()(); };
 const scene = new THREE.Scene(), root = new THREE.Group(); root.name = 'seoul-hero-landmarks'; scene.add(root);
 const blocks = ['gangnam-crossing', 'gangnam-city', 'gangnam-kb'].map(id => block(id));
 blocks.forEach((b, i) => { b.position.set(4000 + i * 40, 20, 7000); root.add(b); });
+const ahead = block('gangnam-avenue'); ahead.userData.near = false; ahead.visible = false; root.add(ahead); // fetched ahead of time
 scene.updateMatrixWorld(true);
 const copied = [], state = new Map();
 const renderer = { properties: { get: k => state.get(k) || (state.set(k, {}), state.get(k)) }, extensions: { has: () => true }, domElement: new EventTarget(), state: { bindTexture() {}, unbindTexture() {} },
@@ -71,6 +72,7 @@ assert.deepEqual(draw.pages.map(p => p.kind + p.items.length).sort(), ['frames6'
 assert.deepEqual(copied, [0, 1, 2]);
 const parts = blocks.flatMap(b => b.children);
 assert.ok(parts.every(o => o.layers.mask === 1 << HIDDEN), 'the models stay in the scene, unseen');
+assert.ok(ahead.children.every(o => o.layers.mask === 1), 'a model still too far away costs nothing');
 
 const camera = new THREE.PerspectiveCamera(60, 1, .5, 5000); camera.position.set(4000, 30, 7060); camera.lookAt(4000, 30, 7000); camera.updateMatrixWorld();
 const show = (occluded, page = 'glass') => { const p = draw.pages.find(p => p.kind === page); p.mesh.onBeforeRender({ occluded }, scene, camera); return p; };

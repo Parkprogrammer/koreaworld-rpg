@@ -1825,6 +1825,7 @@ export function* landmarkSteps({
       else if(!pendingPalace && e.nearLoaded && Math.abs(e.x)<2200 && Math.abs(e.z)<2300) loadPalace();
       const distanceSquared = dx * dx + dz * dz;
       const nr = e.nearRadius * k, isNear = distanceSquared < nr * nr;
+      e.nearGroup.userData.near = isNear; // app-ext/block-draw.js leaves out models fetched ahead of time
       if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
 
       const pre = nr + e.pre;

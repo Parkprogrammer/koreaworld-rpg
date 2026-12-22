@@ -39,8 +39,12 @@ export function releaseAfterUpload(source, blob, { decode = b => createImageBitm
     if (picture) sent = now();
     return picture;
   } });
+  const load = () => (wanted = performance.now(), held() || !!picture || (ask(), false));
+  // For code that is not three (app-ext/block-draw.js). Reading `data` counts as an upload, so it takes the size from here,
+  // calls load() until it is true before it has three upload the picture, and forget() when it deletes the card's copy.
+  source.card = { ...onCard, load, forget() { sent = ''; } };
   drop(); // most buildings around the player are behind the camera and may never be drawn
-  return () => (wanted = performance.now(), held() || !!picture || (ask(), false));
+  return load;
 }
 
 // A GLTFLoader plugin step. Returns a check that is true once the model can be drawn with its pictures. Only pictures packed inside this one model: shared files are used again by later models.
