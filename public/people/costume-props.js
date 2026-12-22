@@ -3,7 +3,7 @@
 // Plain shapes only: no real unit, agency or maker is shown.
 export function costumeProps(K) {
   const { sin, cos, PI, min, max, abs, floor, sqrt } = Math, TAU = PI * 2, { clamp, smooth, mix, sub, plus, dot, cross, unit, lin, lerp, basis, facing, press, shell, level, brim, chinStrap, band, METAL, GLOSS, WOVEN, RUBBER, PLASTIC } = K;
-  const STEEL = [.34, 1, 0], MATT = [.62, 0, 0], PAD = [.7, 0, 0];
+  const STEEL = [.42, .5, 0], MATT = [.62, 0, 0], PAD = [.7, 0, 0];
 
   // outline of the dressed trunk at a height: distance from the middle by direction (0 ahead)
   function trunk(s, y0, y1, rows) {
