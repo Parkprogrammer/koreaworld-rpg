@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
@@ -81,9 +81,13 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./street-glow.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
-    // The baked aircraft shapes are read by a public sibling.
-    assert.deepEqual(imps, ['./craft-pack.js', './flight-panel.js']);
+    // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.
+    assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js', './flight-panel.js']);
+    assert.equal(typeof (await import('../public/app-ext/fleet-contacts.js')).createContacts, 'function');
     assert.equal(typeof (await import('../public/app-ext/craft-pack.js')).loadCraft, 'function');
+  } else if (f === 'public/app-ext/fleet-boat.js') {
+    // The drivable fishing boat uses the moored boats' models and outlines.
+    assert.deepEqual(imps, ['../traffic-ext/boat-models.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);

@@ -377,9 +377,9 @@ addEventListener('keydown', e => {
   if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); map.bigOpen ? map.searchPlaces('') : openSearch(); return; }
   if (/^Key[EFG]$/.test(e.code) && D.body.classList.contains('ui-modal') && !R.npc?.open) return void ($('ph')?.classList.contains('on') && toast('📱 폰을 닫으면 (Esc) 차와 행동 키를 쓸 수 있어요')); // 창이 열려 있으면 세상 행동 키(E, F, G)는 무시, 폰이면 폰 알림 줄에 한 줄 안내
   if (trip.goal && /^(Key[WASD]|Arrow.+|Space|Escape)$/.test(e.code)) trip.stop();
-  if(st.airView && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey &&
-      (e.code==='KeyV' || (e.code==='KeyC' && st.airRide))){
-    e.preventDefault();st.airView.next();return;
+  // 여객기 시점은 차와 같이 C. Shift(하강)를 누른 채로도 바뀐다. 승객일 때는 차고 대신 V 도 시점을 바꾼다
+  if(st.airView && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code==='KeyC' || (e.code==='KeyV' && st.airRide && !e.shiftKey))){
+    e.preventDefault();if(!e.repeat)st.airView.next();return;
   }
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
@@ -388,7 +388,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && !e.shiftKey && map.travelTarget()) return map.travel(map.travelTarget());
   if (e.code === 'KeyZ' && st.mode !== 'drive') toggleAutoFly(e.shiftKey); else keyActions[e.code]?.(e);
   // Z: 자동 주행(지도에서 목적지 선택, 이미 고른 목적지가 있으면 바로 출발), Shift+Z: 목적지 없이 도로 따라, 다시 Z: 해제
-  if (e.code === 'KeyZ' && st.mode === 'drive' && !fleet.isAircraft) ensureTraffic().then(t => t.autopiloting || e.shiftKey || !map.pickDest ? t.autopilot() : map.dest ? t.autopilot(true, map.dest.x, map.dest.z) : map.pickDest('자동 주행 목적지').then(d => d && t.autopilot(true, d.x, d.z)));
+  if (e.code === 'KeyZ' && st.mode === 'drive' && !fleet.isAircraft && !fleet.isBoat) ensureTraffic().then(t => t.autopiloting || e.shiftKey || !map.pickDest ? t.autopilot() : map.dest ? t.autopilot(true, map.dest.x, map.dest.z) : map.pickDest('자동 주행 목적지').then(d => d && t.autopilot(true, d.x, d.z)));
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('pointerdown', () => suitCine.on && suitCine.skip(), true); // 화면 어디를 눌러도 변신 장면 건너뛰기 (터치)
@@ -456,7 +456,7 @@ function toastNext(cut) {
 
 const dock = $('keys');
 function syncDock() {
-  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : traffic.riding ? 'ride' : st.mode;
+  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : st.mode === 'drive' && fleet.isBoat ? 'boat' : traffic.riding ? 'ride' : st.mode;
   if (dock.dataset.mode !== mode) dock.dataset.mode = mode;
 }
 function setMode(m, launching = false) {
