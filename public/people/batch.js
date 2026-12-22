@@ -2,8 +2,9 @@
 // joints and one with everybody's settings. The shaders are the ones of materials.js: per person uniforms are turned into
 // lookups when the program is built, so a change of the look there reaches every level here.
 import { BALLS, REACH, SHADE } from './ground.js';
-import { createMaterials } from './materials.js';
+import { createMaterials, lamps } from './materials.js';
 import { BRIGHT, SLOTS } from './parts-layout.js';
+import { propMaterial } from './props.js';
 
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
@@ -117,12 +118,15 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, close, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
     teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
-    lash: near('lash', mats.lash({ map: line, colour: u3, face: faceWithMoves }), {}),
+    lash: near('lash', Object.assign(mats.lash({ map: line, colour: u3, face: faceWithMoves }), { vertexColors: true }), {}), // the colour is for beards
     cloth: near('cloth', mats.cloth({ map: blank, normalMap: blank, fine: blank, tile: 1 }), { map: [art.big.c, art.small.c], normalMap: [art.big.n, art.small.n], uDet: [art.weave] }, ['roughness']),
     hair: near('hair', mats.hair({ map: strand, colour: u3 }), {}), soft: near('soft', mats.hair({ map: strand, colour: u3, soft: true }), {}),
   };
-  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : {}) });
-  for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
+  { // hats, glasses, bags: no pictures and no settings, all of it in the points; the cut edge of a cloth travels in the colour's alpha
+    const m = propMaterial(THREE), build = m.onBeforeCompile; m.onBeforeCompile = sh => { build(sh); sh.vertexShader = swap(swap(sh.vertexShader, 'attribute float edge;', ''), 'vEdge = edge;', 'vEdge = color.a * 2. - 1.;'); }; M.prop = near('prop', m, {});
+  }
+  const near_ = k => ({ ...FORMAT.near, ...(k === 'skin' ? { lid: [Uint8Array, 4, 1] } : k === 'hair' ? { strand: [Int8Array, 4, 1] } : k === 'prop' ? { uv: [Float32Array, 2], color: [Uint16Array, 4, 1], finish: [Float32Array, 4] } : {}) });
+  for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair', 'prop']) stores[k] = new Store(THREE, near_(k), sizes[k][0], sizes[k][1], live, M[k]);
   stores.soft = new Store(THREE, near_('hair'), 0, 0, live, M.soft, stores.hair.geometry);
 
   // ---- far shape: colours in the points, joints from a baked walk or, close up, from the live row (for its shadow)
@@ -133,9 +137,10 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix;`;
   const farVertex = (s, normals) => { s = s.includes('#include <skinning_pars_vertex>') ? s : s.replace('#include <common>', '#include <common>\n#include <skinning_pars_vertex>'); s = s.replace('#include <skinning_pars_vertex>', FAR_HEAD).replace('#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);').replace('#include <skinbase_vertex>', '').replace('#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;'); if (normals) s = s.replace('#include <skinnormal_vertex>', 'objectNormal = normalize(mat3(skinMatrix) * objectNormal);'); return main(s, FAR_BASE); };
   const farMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .6 }); farMat.name = 'far'; farMat.customProgramCacheKey = () => 'people-batch-far';
+  farMat.defines = { ...farMat.defines, GLOW_BODY: '' };
   farMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader, true);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a * vColor.a;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a * vColor.a;'); lamps(sh);
   };
   const dark = new THREE.MeshBasicMaterial(); dark.name = 'far-shadow'; dark.customProgramCacheKey = () => 'people-batch-shadow'; dark.onBeforeCompile = sh => { Object.assign(sh.uniforms, farUniforms); sh.vertexShader = farVertex(sh.vertexShader.replace(/#if defined \( USE_ENVMAP \) \|\| defined \( USE_SKINNING \)[\s\S]*?#endif/, ''), false); };
   stores.far = new Store(THREE, FORMAT.far, sizes.far[0], sizes.far[1], people, farMat); const far = stores.far.mesh; far.customDepthMaterial = dark; far.castShadow = true;
