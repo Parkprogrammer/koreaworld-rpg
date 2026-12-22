@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -142,6 +142,21 @@ assert.ok(plus / SN > 0.6, `aligned sidewalk: ${(plus / SN * 100).toFixed(0)}% w
   assert.ok(Math.abs(u / b - SUN_RATIO) < .08, `Sunday to Saturday work ratio ${(u / b).toFixed(2)}`);
   setWeekendDow(() => 0); assert.equal(daySchedule(Q, emp[0], 40, false, seg2) > 0, true); const wd = Array.from(seg2.subarray(0, 10)).join(','); setWeekendDow(null);
   daySchedule(Q, emp[0], 40, false, seg2); assert.equal(Array.from(seg2.subarray(0, 10)).join(','), wd, 'weekdays do not read the hook');
+}
+
+// 130회차: 게임이 켜면 직장인의 LEAVE_DAY가 그 평일에 쉰다 (근로자 휴가조사 2022년: 16.6일 x 76.2% / 평일 247일). 꺼져 있으면 전과 같다
+{
+  const seg3 = new Float32Array(5 * 14), wk = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.WORKER && Q.work[i] !== NO_CHUNK) wk.push(i);
+  const snap = day => wk.map(i => Array.from(seg3.subarray(0, daySchedule(Q, i, day, false, seg3) * 5)).join(','));
+  const works = x => x.split(',').some((v, k) => k % 5 === 2 && +v === ACT.WORK);
+  const base = snap(41); assert.ok(base.every(works), 'without leave every worker works on a weekday'); assert.equal(onLeave(Q, wk[0], 41), false);
+  setLeave(LEAVE_DAY);
+  const a = snap(41), b = snap(42), offA = a.filter(x => !works(x)).length / wk.length, offB = b.filter(x => !works(x)).length / wk.length;
+  assert.equal(LEAVE_DAY, .051); assert.ok(Math.abs(offA - LEAVE_DAY) < .02 && Math.abs(offB - LEAVE_DAY) < .02, `on leave ${offA.toFixed(3)}, ${offB.toFixed(3)}`);
+  assert.ok(a.every((x, k) => works(x) ? x === base[k] : !onLeave(Q, wk[k], 41) === false), 'workers not on leave keep the same day');
+  assert.ok(wk.some(i => onLeave(Q, i, 41) !== onLeave(Q, i, 42)), 'leave days differ by day');
+  const kid = Array.from({ length: Q.N }, (_, i) => i).find(i => Q.role[i] === ROLE.STUDENT); assert.equal(onLeave(Q, kid, 41), false, 'only workers take leave');
+  setLeave(0); assert.deepEqual(snap(41), base, 'switching it off restores the day');
 }
 
 console.log(`[PASS] citizen density: downtown lunch ${lunch.toFixed(0)} outdoor (est) vs 3am ${night.toFixed(0)}, mix ${crowdMix(lunch).toFixed(2)}/${crowdMix(night).toFixed(2)}, 100k lookups ${dMs.toFixed(1)} ms`);

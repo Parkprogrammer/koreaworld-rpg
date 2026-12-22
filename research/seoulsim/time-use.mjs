@@ -49,4 +49,8 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     console.log('in the game (weekday known), employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
   }
   CS.setWeekendDow(null);
+  // 130회차: 게임은 평일 연차 휴가도 켠다 (LEAVE_DAY)
+  { CS.setLeave(CS.LEAVE_DAY); let n = 0, w = 0;
+    for (let i = 0; i < N; i++) { if (!EMP.has(ROLES[P.role[i]])) continue; n++; const k = CS.daySchedule(P, i, 2, false, seg); for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; } }
+    CS.setLeave(0); console.log('in the game (annual leave on), employed roles working on a weekday:', (100 * w / n).toFixed(1) + '%'); }
 }

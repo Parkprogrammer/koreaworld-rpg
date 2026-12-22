@@ -184,8 +184,18 @@ let DOW = null;
 /** fn(day) → 0이면 일요일, 그 밖은 일요일 아님 또는 요일 모름 */
 export const setWeekendDow = fn => { DOW = typeof fn === 'function' ? fn : null; };
 const dowScale = day => (DOW && DOW(day) === 0 ? SUN_RATIO : 1);
+// 평일 연차 휴가 (130회차). 문화체육관광부 근로자 휴가조사(2022년 기준, 5인 이상 사업체 상용근로자): 부여 16.6일, 소진율 76.2%이므로
+//   한 해 12.6일쯤 쓴다. 평일 근무일을 247일로 보면 하루에 5.1%가 쉰다 (LEAVE_DAY, 추정: 상용근로자 값을 직장인 역할 모두에게 쓰고,
+//   휴가가 여름과 연휴 둘레에 몰리는 것은 넣지 않았다). 휴가인 날은 일하지 않는 주말 일과를 따른다.
+//   게임만 켠다(setLeave). 연구 층과 굽기는 0으로 전과 같고, 거리 인파 수를 정하는 곡선도 그대로다 (단순화).
+export const LEAVE_DAY = .051;
+let LEAVE = 0;
+export const setLeave = p => { LEAVE = p > 0 ? +p : 0; };
+/** 이 직장인이 그 평일에 휴가인가 (게임이 켰을 때만) */
+export const onLeave = (P, i, day) => LEAVE > 0 && P.role[i] === ROLE.WORKER && (hash2(P.seeds[i] ^ 0x1eafda7, day) >>> 0) / 4294967296 < LEAVE;
 const WORK_SD = [1.5, 2.2];
 export function daySchedule(P, i, day, weekend, seg) {
+  const leave = !weekend && onLeave(P, i, day); if (leave) weekend = true;
   const r = mulberry32(hash2(P.seeds[i], day)), h = P.home[i], w = P.work[i], ro = P.role[i];
   // 방학인 날의 학생, 아이는 집 중심 일과 (학생 일부는 방학 특강 학원)
   const vac = !!(TERM && !weekend && (ro === ROLE.CHILD || ro === ROLE.STUDENT) && TERM(day, ro === ROLE.STUDENT && (P.seeds[i] & 1) === 1));
@@ -233,7 +243,7 @@ export function daySchedule(P, i, day, weekend, seg) {
     const Wk = WEEKEND;
     // 주말 근무: 서비스업 직장인 일부, 자영업 대부분
     const ds = dowScale(day);
-    if (w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work * ds) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork * ds))) {
+    if (!leave && w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work * ds) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork * ds))) {
       const leave = gauss(r, 9.6, 0.9), end = gauss(r, 18.6, 1.1);
       push(leave, ACT.HOME, h); go(w, ACT.WORK, Math.max(leave + 3, end));
       if (r() < 0.3) go(farDest(P, w, r), ACT.OUT, t + 0.8 + r() * 1.5);
