@@ -34,7 +34,7 @@ function flood(m, o, f) {
     vec3 n = normalize(vFloodN);
     float up = max(0., vFloodP.y - uFlood.w);
     // Along the wall, whichever way it faces.
-    float u = abs(n.x) > abs(n.z) ? vFloodP.z : vFloodP.x;
+    float u = abs(n.x) > abs(n.z) + .02 ? vFloodP.z : vFloodP.x;
     float pool = .5 + .5 * cos(u * 6.2832 / uFlood.z);
     float near = exp(-up / 5.);
     float wash = (.16 + .84 * exp(-up / uFlood.y)) * mix(1., .35 + 1.3 * pool * pool, near);
@@ -123,7 +123,7 @@ export function lightPalace(name, model, owner = () => null) {
     const m = o.material;
     o.onBeforeRender = () => {
       const glow = globalThis.__game?.streetlights?.glow || 0;
-      m.emissiveIntensity = glow * glow;
+      o.material.emissiveIntensity = glow * glow; // WebGPU swaps the material
       lamps.value[2] = (model.parent || model).matrixWorld.elements[13];
       owner()?.lampFeet?.();
     };
@@ -140,7 +140,7 @@ export function lightPalace(name, model, owner = () => null) {
   if (totalEmissiveRadiance.r > 0.) {
     vec3 n = normalize(vFloodN);
     float up = max(0., vFloodP.y - uFlood.z);
-    float u = abs(n.x) > abs(n.z) ? vFloodP.z : vFloodP.x;
+    float u = abs(n.x) > abs(n.z) + .02 ? vFloodP.z : vFloodP.x;
     float pool = .5 + .5 * cos(u * 6.2832 / 4.);
     float wash = (.2 + .8 * exp(-up / uFlood.y)) * mix(1., .55 + .9 * pool * pool, exp(-up / 5.));
     // Lamps point up: eaves and brackets catch the most, tiles and terraces nothing.

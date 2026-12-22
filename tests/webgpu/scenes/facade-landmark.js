@@ -2,7 +2,7 @@
 import { json } from '../kit.js';
 import { blocks, camera, converted, daylight, picture, steady, steadySlopes, streetMaterials } from './facade-kit.js';
 import { prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
-import { prepareNight } from '/src/landmarks/night.js';
+import { lightPalace, prepareNight } from '/src/landmarks/night.js';
 import { mergeLandmarkGlb } from '/src/landmarks/merge-glb.js';
 import { getSignAtlas, getSignMaterial, setSignFinish } from '/src/sign-glyphs.js';
 
@@ -110,12 +110,22 @@ async function night(T) {
     const group = new T.Group(), m = new T.MeshStandardMaterial({ name, map: maps.map, color: 0xaa8866, roughness: .8, emissive: 0xccaa77 });
     if (id === 'parc1') { m.vertexColors = true; m.map = null; m.emissive.set(0); }
     group.add(new T.Mesh(geometry, m)); group.updateMatrixWorld(true);
-    if (!prepareNight({ id }, group)) throw new Error(id + ' was not prepared');
+    if (prepareNight({ id }, group) === 0 && name !== 'Stone_Lead_and_Joinery') throw new Error(id + ' was not prepared');
     for (const o of group.children) if (o.geometry.index.count) { o.material = converted(T, o.material); o.position.x += x; } else o.visible = false;
     scene.add(group);
   };
   put('myeongdong-cathedral', 'Brickwork', box, -14);
   put('sungnyemun', 'Granite facade', box, 0);
+  // A slated roof, and a surveyed palace gate with its eaves.
+  const roof = new T.BoxGeometry(9, 1, 9).rotateX(.8).translate(0, 20, 0), gate = new T.Group();
+  roof.clearGroups();
+  put('myeongdong-cathedral', 'Stone_Lead_and_Joinery', roof, -14);
+  const paint = new T.MeshStandardMaterial({ map: maps.map, color: 0xaa8866, roughness: .8 });
+  for (const geometry of [new T.BoxGeometry(8, 7, 6).translate(0, 3.5, 0), new T.BoxGeometry(12, .6, 10).translate(0, 8, 0)]) { geometry.clearGroups(); gate.add(new T.Mesh(geometry, paint)); }
+  gate.position.set(.3, .37, 14); gate.updateMatrixWorld(true);
+  if (lightPalace('gwanghwamun', gate) !== 1) throw new Error('the palace gate was not prepared');
+  for (const o of gate.children) { o.material = converted(T, paint); o.onBeforeRender = () => {}; o.material.emissiveIntensity = 1; }
+  scene.add(gate);
   const pos = [], nor = [], col = [], idx = [];
   // Two walls: offices, and a block that stands where the hotel is.
   for (const [ox, oz, wide] of [[0, 0, 1.62 * 6], [46, 53, 3.6 * 3]]) for (let f = 0; f < 5; f++) {
