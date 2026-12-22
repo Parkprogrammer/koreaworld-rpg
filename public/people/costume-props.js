@@ -17,7 +17,7 @@ export function costumeProps(K) {
   }
   // Plates are one sheet with a round rim: both sides are drawn, and nobody sees the inside.
   // one plate on the trunk. mid: its direction, half: half its width as an angle, both by height; top(u): how much of the height each side keeps
-  function plate(B, s, T, y0, y1, { mid, half, top = () => 1, out, rows = 16, sides = 26, thick = .004, rim = null }) {
+  function plate(B, s, T, y0, y1, { mid, half, top = () => 1, out, rows = 12, sides = 20, thick = .004, rim = null }) {
     const at = (u, w, o) => { const v = w * top(u * 2 - 1), a = mid + (u * 2 - 1) * half(v), r = T.at(a, v) + out(u * 2 - 1, v) + o; return [T.C[0] + sin(a) * r, mix(y0, y1, v), T.C[2] + cos(a) * r]; };
     B.sheet(sides, rows, (u, w) => ({ p: at(u, w, thick), u: u * .4, w: w * .4 }), { flip: true });
     if (rim) { const e = []; for (let i = 0; i <= sides; i++) e.push(at(i / sides, 1, thick * .6)); for (let i = 1; i <= rows; i++) e.push(at(1, 1 - i / rows, thick * .6)); for (let i = 1; i <= sides; i++) e.push(at(1 - i / sides, 0, thick * .6)); for (let i = 1; i < rows; i++) e.push(at(0, i / rows, thick * .6)); B.tube(e, rim, 5, { closed: true }); }
@@ -44,7 +44,7 @@ export function costumeProps(K) {
 
   function knees(B, s, c, { cap = PAD, strap = '#17181a', high = .075 } = {}) {
     legs(x => { const L = limb(s, `LowerLeg.${x}`, `Foot.${x}`, [0, 0, 1], -.17, .19); B.on(`LowerLeg.${x}`).ink(c, cap); guard(B, L, { half: w => .98 - .18 * abs(w * 2 - 1), out: (u, w) => .003 + .015 * sqrt(max(0, 1 - u * u)) * sqrt(sin(PI * clamp(w, .06, .94))), rim: .0036 }); guard(B, L, { half: .50, w0: .22, w1: .72, out: (u, w) => .014 + .012 * sqrt(max(0, 1 - u * u)) * sin(PI * w), rim: .0022, rows: 5, sides: 10 });
-      B.ink(strap, WOVEN); for (const w of [.27, .84]) for (const f of [0, 1]) B.sheet(24, 1, (u, v) => { const a = u * TAU, W = w + (v - .5) * .13; const r = max(L.get(W, a), L.get(W, a - .3), L.get(W, a + .3), L.get(w, a)); return { p: L.put(W, a, r + (f ? .003 : .0065)), u: u * .4, w: v * .03 }; }, { round: true, flip: !f }); });
+      B.ink(strap, WOVEN); for (const w of [.27, .84]) for (const f of [0, 1]) B.sheet(20, 1, (u, v) => { const a = u * TAU, W = w + (v - .5) * .13; const r = max(L.get(W, a), L.get(W, a - .3), L.get(W, a + .3), L.get(w, a)); return { p: L.put(W, a, r + (f ? .003 : .0065)), u: u * .4, w: v * .03 }; }, { round: true, flip: !f }); });
   }
 
   return {
@@ -52,14 +52,14 @@ export function costumeProps(K) {
       const k = s.k, steel = lerp(lin(c), [.62, .62, .63], .42), dark = steel.map(x => x * .55), gold = lin('#c79a3a'), y0 = s.J.Hips.p[1] + .115 * k, y1 = s.J.Neck.p[1] - .020 * k, T = trunk(s, y0, y1, 12), ridge = (u, v) => .012 + .026 * smooth(1, .2, abs(u)) * sin(PI * clamp(v * .9 + .12, 0, 1)) + .006 * max(0, 1 - abs(u) * 9);
       const narrow = w => mix(mix(1.30, 1.04, smooth(.35, .70, w)), .66, smooth(.74, .97, w));
       B.on('Chest').ink(steel, STEEL); plate(B, s, T, y0, y1, { mid: 0, half: narrow, out: ridge, top: u => .97 - .16 * cos(u * PI / 2) ** 2, rim: .0042 }); plate(B, s, T, y0, y1, { mid: PI, half: narrow, out: (u, v) => .011 + .010 * smooth(1, .3, abs(u)), top: u => 1 - .03 * cos(u * PI / 2), rim: .0042 });
-      for (const m of [0, PI]) { B.on('Chest').ink(gold, METAL); for (const g of [-1, 1]) B.tube(Array.from({ length: 12 }, (_, i) => { const v = mix(.06, .70, i / 11), u = g * mix(.10, .62, (i / 11) ** 1.6), a = m + u * narrow(v), r = T.at(a, v) + (m ? .011 + .010 * smooth(1, .3, abs(u)) : ridge(u, v)) + .0055; return [sin(a) * r, mix(y0, y1, v), T.C[2] + cos(a) * r]; }), .0019, 5, { flat: .7 }); }
+      for (const m of [0, PI]) { B.on('Chest').ink(gold, METAL); for (const g of [-1, 1]) B.tube(Array.from({ length: 12 }, (_, i) => { const v = mix(.06, .70, i / 11), u = g * mix(.10, .62, (i / 11) ** 1.6), a = m + u * narrow(v), r = T.at(a, v) + (m ? .011 + .010 * smooth(1, .3, abs(u)) : ridge(u, v)) + .0055; return [sin(a) * r, mix(y0, y1, v), T.C[2] + cos(a) * r]; }), .0019, 4, { flat: .7, cap: false }); }
       for (let i = 0; i < 3; i++) { const a = y0 - (i * .036 - .014) * k, b = a - .050 * k, H = trunk(s, b, a, 3); B.on('Hips').ink(steel, STEEL); for (const m of [0, PI]) plate(B, s, H, b, a, { mid: m, half: () => 1.36, out: (u, v) => .012 + (2 - i) * .0012 + .010 * (1 - v) + .003 * i, rows: 3, thick: .003, rim: .0022 }); }          // three hoops below the waist
       B.on('Chest').ink('#3a2414', K.LEATHER); for (const g of [-1, 1]) for (const v of [.18, .42]) { const y = mix(y0, y1, v); B.sheet(8, 1, (u, w) => { const a = g * (PI / 2) + (u - .5) * .9, r = T.at(a, v) + .017; return [sin(a) * r, y + (w - .5) * .020 * k, T.C[2] + cos(a) * r]; }, { flip: false }); B.ink(gold, METAL).box([g * (T.at(g * PI / 2, v) + .019), y, T.C[2] + .012], [.004, .024, .020], .0015).ink('#3a2414', K.LEATHER); }
       legs((x, g) => {
         const up = [0, 1, .10], L = limb(s, `UpperArm.${x}`, `LowerArm.${x}`, up, -.30, .52);          // shoulder: a dome and three lames
         const cup = { ...L, get: (w, a) => (w < .44 ? L.get(.44, a) * sqrt(max(.05, 1 - ((.44 - w) / .62) ** 2)) : L.get(w, a)) }; // the dome closes towards the neck
         B.on(`UpperArm.${x}`); for (let i = 0; i < 4; i++) { const a = [-.02, .34, .52, .70][i], b = [.44, .60, .78, .96][i]; B.ink(i % 2 ? steel.map(q => q * .92) : steel, STEEL); guard(B, cup, { half: 1.62 - i * .10, w0: a, w1: b, out: (u, w) => .007 + (3 - i) * .0026 + .003 * w , rows: i ? 2 : 7, sides: 16, rim: .0026 }); }
-        const V = limb(s, `LowerArm.${x}`, `Wrist.${x}`, [g, .2, 0], .22, .88); B.on(`LowerArm.${x}`).ink(steel, STEEL); guard(B, V, { half: 2.5, out: (u, w) => .006 + .006 * (1 - w), rim: .0028, sides: 22 }); B.ink(dark, STEEL); for (const w of [.12, .9]) B.tube(Array.from({ length: 15 }, (_, i) => { const a = (i / 14 * 2 - 1) * 2.45; return V.put(w, a, V.get(w, a) + .012); }), .0022, 5);
+        const V = limb(s, `LowerArm.${x}`, `Wrist.${x}`, [g, .2, 0], .22, .88); B.on(`LowerArm.${x}`).ink(steel, STEEL); guard(B, V, { half: 2.5, out: (u, w) => .006 + .006 * (1 - w), rim: .0028, sides: 16 }); B.ink(dark, STEEL); for (const w of [.12, .9]) B.tube(Array.from({ length: 15 }, (_, i) => { const a = (i / 14 * 2 - 1) * 2.45; return V.put(w, a, V.get(w, a) + .012); }), .0022, 5);
         const G = limb(s, `LowerLeg.${x}`, `Foot.${x}`, [0, 0, 1], .16, .90); B.on(`LowerLeg.${x}`).ink(steel, STEEL); guard(B, G, { half: w => 1.7 - .2 * w, out: (u, w) => .006 + .006 * max(0, 1 - abs(u) * 3), rows: 8, sides: 18, rim: .0030 });
       }); knees(B, s, steel, { cap: STEEL, strap: '#3a2414' });
     },
