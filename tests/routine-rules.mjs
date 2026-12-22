@@ -141,4 +141,13 @@ try {
       assert.equal(hourly(c), rate); for (const hol of [false, true]) assert.equal(workPay(c, 3, [[21, 24]], hol, 8).won, 3 * rate, 'flat allowance'); assert.ok(2 * 3 * 4.35 * rate <= SENIOR_JOB_PAY * 1e4, 'a month of shifts stays within the allowance'); }
     assert.deepEqual(monthOf(c, Date.UTC(2027, 0, 1)).gross, 0); }
   assert.ok(work / old > .25 && work / old < .45, `share of 65+ working ${work}/${old}`); }
+// 100회차: 구운 일과의 외출은 앞 장소에서 걸어서(2.5 km까지) 또는 대중교통으로 닿을 수 있는 길이다 (끼니와 산에서 오는 길, 고정한 이야기 칸은 빼고)
+{ const G = JSON.parse(fs.readFileSync('public/data/npc/routines.json', 'utf8')), cs = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens;
+  const km = (a, b) => (a && b ? Math.hypot((a.lon - b.lon) * 88.4, (a.lat - b.lat) * 111) : 0), leg = d => (d <= .05 ? 0 : d <= 2.5 ? d * 1.3 / 4.5 : .25 + d / 17), STORY = /^(00817c|042ad2|062822|16f95a|06f517|046fc2)/;
+  let short = 0, seen = 0;
+  for (const c of cs) for (const T of [G.plans, G.plansRest]) { const p = T[c.uuid], A = { ...c.anchors, home: G.homes?.[c.uuid] || c.anchors.home }; let at = 'home', worked = false;
+    for (const r of p) { if (r[2] === 'work_focus') worked = true; if (/^commute/.test(r[2])) { at = worked ? 'home' : null; continue; }
+      if (at && r[3] !== at && r[3] !== 'home' && A[at] && A[r[3]] && !/^(lunch_local|hike)$/.test(r[2]) && !STORY.test(c.uuid)) { seen++; if (leg(km(A[at], A[r[3]])) > r[1] - r[0] + 1e-6) short++; }
+      at = r[3]; } }
+  assert.ok(seen > 300, `outings checked ${seen}`); assert.equal(short, 0, `${short} outings end before the citizen can arrive`); }
 console.log('[PASS] routine-rules: replica bake leaves the game file and the 125 plans as they are');

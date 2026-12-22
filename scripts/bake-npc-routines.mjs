@@ -77,6 +77,7 @@ const PIN = {
   '06282231204446a08e7f8ac47bdb9ebd': [[[14.75, 16.25, 'social_chat']], []], // 15시 동대문디자인플라자에서 친구를 기다림 (tests/citizen-drawer.mjs)
   '16f95abbf0824b1eb2e822d4ed3bb151': [[[19.5, 21, 'social_chat']], []], // 그 친구가 퇴근 뒤 만나러 옴 (tests/citizen-drawer.mjs)
   '06f517b7e8054ebabd627a83f8dbd045': [[[17.25, 18.5, 'cafe_break']], []], // 화면 검수가 이 시민의 역 출구 등장 칸을 쓴다 (design-principle/indoor-entry.mjs)
+  '046fc221ea2f4f38b0e00bd3d5b97d58': [[[18.25, 18.75, 'cafe_break']], []], // 퇴근 뒤 카페 30분과 18시 45분 집 저녁 (tests/npc-spawn-identity.mjs). 닿을 수 있는 외출 규칙이 이 칸을 늘이지 않게 고정
 };
 
 const re = (s) => new RegExp(s);
@@ -310,6 +311,30 @@ function bake(n, rest = false) {
       break;
     }
   }
+  // 닿을 수 있는 외출 (100회차): 외출 칸의 길이가 앞 장소에서 그 앵커까지 가는 시간 어림 + 머무는 15분보다 짧으면
+  //   뒤나 앞의 빈 집 시간으로 늘이고, 자리가 없으면 나가지 않은 것으로 한다. 전에는 2 km 떨어진 카페 30분(걸어서 35분),
+  //   7 km 떨어진 곳의 아침 달리기 30분 같은 칸이 32개(27명) 있어, 깃든 시민이 도착하기 전에 다음 일과로 넘어갔다.
+  //   가는 시간: 2.5 km까지 걸어서 시속 4.5 km에 굽은 길 1.3배, 더 멀면 15분 + 시속 17 km (출퇴근 규칙과 같은 값, 추정).
+  //   고정한 이야기 칸(PIN), 산행, 끼니는 그대로 둔다. 난수 순서와 다른 칸은 바뀌지 않는다.
+  {
+    const hm = HOMES[n.src || n.uuid] || n.anchors.home, spot = k => (k === 'home' ? hm : n.anchors[k]);
+    const placeOf = a => (a === 'home_rest' ? 'home' : a === 'work_focus' ? 'work' : ACT[a] ? (rest && !wk && ACT[a].an === 'work' ? 'leisure' : ACT[a].an) : null);
+    const tripH = (a, b) => { const A = spot(a), B = spot(b); if (!A || !B) return 0; const d = Math.hypot((A.lat - B.lat) * 111, (A.lon - B.lon) * 88.4); return d <= .05 ? 0 : d <= REACH_WALK_KM ? d * 1.3 / 4.5 : .25 + d / 17; };
+    for (let i = 0; i < slots.length;) {
+      let j = i; while (j < slots.length && slots[j][1] === slots[i][1] && slots[j][2] === slots[i][2]) j++;
+      const act = slots[i][1], A = ACT[act], to = placeOf(act), from = !i ? 'home' : slots[i - 1][1] === 'commute_transit' ? (slots.slice(0, i).some(x => x[1] === 'work_focus') ? 'home' : null) : placeOf(slots[i - 1][1]); // 퇴근길 뒤에는 집에서 떠난다
+      if (slots[i][2] === 'free' && A && to && from && to !== 'home' && to !== from && act !== 'hike' && act !== 'lunch_local' && !pinned(slots[i][0])) {
+        const need = Math.ceil((tripH(from, to) + REACH_STAY) / STEP - 1e-9) - (j - i);
+        if (need > 0) {
+          let f = 0; while (f < need && spare(j + f)) f++;
+          let g = 0; while (f + g < need && spare(i - 1 - g)) g++;
+          if (f + g >= need) { for (let k = 0; k < f; k++) slots[j + k][1] = act; for (let k = 1; k <= g; k++) slots[i - k][1] = act; j += f; }
+          else for (let k = i; k < j; k++) slots[k][1] = 'home_rest';
+        }
+      }
+      i = j;
+    }
+  }
   // 같은 행동의 연속 칸을 블록으로 합친다.
   const rows = [];
   for (const [h, act, why] of slots) {
@@ -329,6 +354,7 @@ function bake(n, rest = false) {
 //   16시 뒤에 끼니 행이 없는 하루는 HOME_DINNER 시간대에 집에 머무는 첫 30분을 저녁 식사 행으로 한다 (활동 dinner_local, 장소 집, 이유 meal_home:
 //   실행 단계가 쓰는 것과 같은 꼴). 시간대는 work-day.js의 DINNER와 같은 추정이다. 아침과 점심의 집밥은 아직 행이 없다 (단순화).
 const HOME_DINNER = [18, 22];
+const REACH_WALK_KM = 2.5, REACH_STAY = .25; // 닿을 수 있는 외출: 걸어가는 한계 거리와 도착해서 머무는 가장 짧은 시간 (추정)
 function homeDinner(rows) {
   if (rows.some(r => r[2] === 'lunch_local' && r[0] >= 16)) return rows;
   const k = rows.findIndex(r => r[2] === 'home_rest' && r[6] === 'home_rest' && Math.max(r[0], HOME_DINNER[0]) + .5 <= Math.min(r[1], HOME_DINNER[1] + .5));
