@@ -74,7 +74,7 @@ vec3 crownN=vec3(0.);
     if(fine>.002){dome=crowns(r03(vTrL.xz,1./7.5,1024.),pick);pine=mix(share,step(pick.y,share),fine);}
     float clump=trN(r03(vTrL.xz,.041,1024.)),v=mix(.5,pick.x,fine)*.65+clump*.35;
     vec3 oak=mix(vec3(.03,.056,.016),vec3(.07,.104,.03),v);
-    vec3 gold=mix(mix(vec3(.2,.066,.02),vec3(.26,.135,.032),S(.2,.55,v)),vec3(.12,.115,.032),S(.6,.85,v));
+    vec3 gold=mix(mix(vec3(.118,.041,.016),vec3(.158,.078,.023),S(.2,.55,v)),vec3(.066,.074,.026),S(.58,.8,v));
     oak=mix(oak,gold,woodFall);
     oak=mix(oak,mix(vec3(.056,.046,.038),vec3(.1,.081,.065),v),woodBare);
     vec3 tree=mix(oak,mix(vec3(.02,.04,.021),vec3(.036,.062,.03),v),pine);
