@@ -32,6 +32,33 @@ const getPerson = () => person;
 const av = AV.createAvatarManager({ st, skins: { casual: person }, getPerson });
 const city = await createCityInteract({ st, keys, getPerson, velVec, avatar: () => av, npc: () => null, traffic: () => null, toast() {} });
 
+// A cancelled trip leaves the same arrival marker in place. A successful
+// outdoor trip replaces it and must not snap back during the next walk tick.
+{
+  const bench = { kind: 'seat', x: 11, y: 3, z: 2, yaw: .2, seatHeight: .45 };
+  st.tpFrom = [9, 7, 123, 'travel'];
+  city.run(bench);
+  assert.ok(st.seat(1 / 60));
+  assert.ok(st.seat(1 / 60));
+  assert.deepEqual(pos.toArray(), [11, 3, 2]);
+  st.tpFrom = [11, 2, 904, 'search'];
+  pos.set(1480, 6, -830);
+  assert.equal(st.seat(1 / 60), false);
+  assert.deepEqual(pos.toArray(), [1480, 6, -830]);
+  assert.equal(st.seat, null);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat, null, 'stale bench action after travel');
+  pos.set(11, 3, 2.78);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat(1 / 60), true);
+  keys.add('KeyW');
+  assert.equal(st.seat(1 / 60), false);
+  keys.delete('KeyW');
+  delete st.tpFrom;
+  pos.set(0, 0, 0);
+  st.yaw = 0;
+}
+
 // The top surface under the center of the seat is measured independently of the action.
 const J = JSON.parse(read('data/city-interact.json')), seats = {};
 const ray = new THREE.Raycaster(undefined, new THREE.Vector3(0, -1, 0));
