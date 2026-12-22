@@ -77,6 +77,17 @@ export function shards(selected) {
   return groups.map(g => g.names);
 }
 
+// The merge train repeats only shared checks when main moved after a pass
+// (scripts/merge-train.mjs). It names them in the message of the commit it
+// starts the workflow on, which nobody without write access can do.
+export function narrow(checks, message) {
+  const line = /^Only: (.+)$/m.exec(message);
+  if (!line) return checks;
+  const { phases, tests } = JSON.parse(line[1]);
+  return { ...checks, ...Object.fromEntries(['render', 'flight', 'ui'].map(k => [k, checks[k] && phases.includes(k)])),
+    selected: new Map([...checks.selected].filter(([n]) => tests.includes(n))) };
+}
+
 // Every job starts at once and makes its own build when it needs one. Waiting
 // for a shared build cost more than building again. A few quick tests are not
 // worth a runner of their own, so the build job takes them.
@@ -248,6 +259,8 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  // The module test lists every import between these files, so a new one must run it.
+  [/^public\/app-ext\/[^/]+\.js$/, ['app-ext-modules']],
   [/^(?:index\.html|scripts\/vite-public-modules\.mjs)$/, ['module-versions']],
   [/^(?:public\/models\/[^/]+\.glb|public\/data\/(?:prop-levels|rooftop-props-meta)\.json|scripts\/prop-levels\.mjs)$/, ['prop-levels']],
   [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
@@ -622,7 +635,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     if (!process.exitCode) await run(executionPlan(names.filter(n => phaseFor(n) !== 'isolated')), { workers: 2 });
   } else if (mode === 'plan' || mode === 'related') {
     const { files, manifests } = changedFiles(base);
-    const { docsOnly, geometry, testsOnly, ui, areas, render, flight, selected } = plan(files, suite, undefined, manifests);
+    const message = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? execFileSync('git', ['log', '-1', '--format=%B'], { encoding: 'utf8' }) : '';
+    const { docsOnly, geometry, testsOnly, ui, areas, render, flight, selected } = narrow(plan(files, suite, undefined, manifests), message);
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
       if (render) console.log('Browser: renderer, GPU memory and mobile');
