@@ -431,3 +431,16 @@ console.log('god-body family and wallet: ok');
   }
   console.log('god-body checkpoint and resume rollback: ok');
 }
+
+// 일하지 않는 65세 이상의 배우자는 65~79세 고용률만큼만 일하고, 일하지 않으면 노령연금 평균을 받는다 (추정). 65세 아래는 예전대로다.
+{
+  const { spouseOf, SP_OLD, SP_OLD80 } = await import('../public/god/body.js'), { NP_AVG_MAN } = await import('../public/lib/kr-paycheck.js');
+  const t = Date.UTC(2027, 4, 12), mk = (i, age) => ({ uuid: 'sp-old-' + i, age, sex: i % 2 ? '여자' : '남자', occupation: '무직', family_type: '배우자와 거주', district: '서울-마포구' });
+  const share = age => { let w = 0; for (let i = 0; i < 2000; i++) w += spouseOf(mk(i, age), undefined, t).work ? 1 : 0; return w / 2000; };
+  assert.ok(Math.abs(share(72) - SP_OLD) < .04, 'spouses of retired people in their seventies working: ' + share(72));
+  assert.ok(Math.abs(share(84) - SP_OLD80) < .03, 'spouses at 84 working: ' + share(84));
+  assert.equal(share(50), 1, 'a non-working 50 year old keeps a working spouse');
+  const idle = Array.from({ length: 50 }, (_, i) => spouseOf(mk(i, 72), undefined, t)).find(s => !s.work);
+  assert.equal(idle.net, NP_AVG_MAN * 1e4, 'a retired spouse draws the average old age pension');
+  console.log('god-body senior spouses: ok');
+}

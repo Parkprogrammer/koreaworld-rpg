@@ -245,13 +245,18 @@ const kd = t => { const d = new Date(t + 9 * 36e5); return { y: d.getUTCFullYear
 export const hhSpend = fz => 289 * (Math.max(1, fz) / 2.3) ** 0.65 * 1e4;
 // 맞벌이: 유배우 가구 중 맞벌이 비율(국가데이터처 지역별고용조사, 가구주 연령): 2024 하반기 30대 61.5, 40대 59.2, 50대 58.0, 전체 48.0%,
 //   2025 하반기 전체 48.6%. 29세 이하와 60세 이상은 발표 기사에 없어 전체 평균에 맞춘 추정(50, 33%)
+// 65~79세 고용률 47.8% (경제활동인구조사 고령층 부가조사 2026년 5월, 뉴시스 2026-08-05). 80세 이상은 발표 값이 없어 추정
+export const SP_OLD = 0.478, SP_OLD80 = 0.1;
 export const DUAL = [[30, 0.50], [40, 0.615], [50, 0.592], [60, 0.58], [999, 0.33]];
 /** 배우자 (추정): 일하는지(시민마다 고정된 운으로 DUAL 확률), 일하면 다른 성별의 같은 연령대 평균 임금(PAY_SX), 성별을 모르면 평균의 0.8 (가구 안 둘째 소득, 단순화) */
 export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
   if (!fam.some(f => f.k === 'sp')) return null;
   const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = payroll(n); /* 어르신 일자리 활동비는 가구의 벌이가 아니다: 배우자 벌이는 일자리가 없을 때와 같다 */
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
-  const work = me ? (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000 < p : true;
+  /* 139회차: 일하지 않는 65세 이상의 배우자까지 모두 일한다고 보면 은퇴한 부부가 없다. 65~79세 고용률(SP_OLD)만큼만 일하고 80세부터는 SP_OLD80(추정).
+     일하지 않는 65세 이상 배우자는 노령연금 평균(NP_AVG_MAN)을 받는다고 본다(추정) */
+  const u = (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000, work = me ? u < p : age >= 65 ? u < (age < 80 ? SP_OLD : SP_OLD80) : true;
+  if (!work && age >= 65) return { work, net: NP_AVG_MAN * 1e4 };
   return { work, net: work ? netPay((femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id) * 1e4, t, age) : 0 }; /* 같은 시도 임금 비 */
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
