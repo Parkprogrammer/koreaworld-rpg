@@ -18,6 +18,7 @@ export function disposeObject3D(root) {
 
 // 정적 메시의 CPU 사본 해제: GPU 업로드 직후 정점 배열을 빈 배열로 바꾼다(three 문서의 onUpload 예). 인덱스는 남긴다.
 // 다시 읽거나 needsUpdate 하지 않는 메시에만 쓴다(경계 구는 미리 계산되어 있어야 함).
+// Only for shapes that are made again after a lost graphics context (chunk signs). Others: public/lib/geometry-rest.js.
 export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
 
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
