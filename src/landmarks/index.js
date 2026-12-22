@@ -1595,6 +1595,7 @@ export function createLandmarkManager({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
+    e.detailParts = null;
     e.viewBox = null;
     if (e.ride) e.carriage = null;
     e.fit = null;
@@ -1666,6 +1667,9 @@ export function createLandmarkManager({
           g.traverse(o => { if (o.isMesh) ms.push(o); });
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
+            const n = o.userData.standardCount;
+            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+              (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1857,6 +1861,10 @@ export function createLandmarkManager({
       //   개관 지형(macroHeightAt)에 먼저 앉히고 타일이 오면 표본 서명이 바뀌어 다시 앉힘
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
+      if (e.detailParts && isNear) {
+        const full = k >= 1 && distanceSquared < 420 ** 2;
+        for (const o of e.detailParts) o.geometry.setDrawRange(0, full ? Infinity : o.userData.standardCount);
+      }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {

@@ -15,6 +15,7 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'jungnim-brownstone':[1,.38,.25],
  'sowol-gateway':[-0.64,0.53,-1],
  'sowol-station':[-0.47,0.52,1],
  'sowol-west':[-0.67,0.53,-1],
@@ -133,6 +134,7 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'jungnim-brownstone':{chunk:'-2_1',x:-859,z:638,parts:[[255,-871.1,571.3,6.5,6.502,-1.24]]},
  'sowol-gateway':{chunk:'-1_2',x:-387,z:1444,parts:[[312,-407.3,1438.9,6.5,4.235,-6.404]]},
  'sowol-station':{chunk:'-1_2',x:-286,z:1398,parts:[[128,-264.7,1373.5,6.5,8.929,-3.768]]},
  'sowol-west':{chunk:'-1_2',x:-207,z:1390,parts:[[130,-228.2,1371.9,6.5,4.373,-7.044]]},
