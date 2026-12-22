@@ -57,6 +57,21 @@ try {
     }
   }
   assert.equal(benches,52);
+  // Both shoulders of the original loop now follow the outer paving.
+  // north-map checks road clearance. Here even the walkable verge is off limits.
+  const site=page('atlas').sites.find(p=>p.key==='station');
+  const walks=JSON.parse(readFileSync(new URL('../scripts/north/promenades.json',import.meta.url)));
+  assert.deepEqual(site.walks,walks.station);
+  const {origin:o}=JSON.parse(readFileSync(new URL('../public/chunks/manifest.json',import.meta.url)));
+  const t=site.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+  const px=(site.lon-o.lon)*o.kx,pz=(o.lat-site.lat)*o.kz;
+  for(const q of site.walks)for(let i=2;i<q.length;i+=2){
+    const dx=q[i]-q[i-2],dz=q[i+1]-q[i-1],d=Math.hypot(dx,dz),n=Math.ceil(d/.15);
+    for(let j=0;j<=n;j++)for(const off of [-.62,0,.62]){
+      const a=q[i-2]+dx*j/n-dz*off/d,b=q[i-1]+dz*j/n+dx*off/d;
+      assert.equal(floor(px+c*a-s*b,pz+s*a+c*b),undefined);
+    }
+  }
   for(const [j,ray] of data.slices.entries()){
     const t=j*Math.PI/24,r=ray[0]/100;
     assert.ok(r>8 && r<13 && ray.every(Number.isInteger));
