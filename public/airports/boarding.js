@@ -1,10 +1,11 @@
+import {cabinLength} from './cabin.js';
 import {clock,schedule,departure,passengerTrip,itinerary} from './service.js';
 import {local, point} from './layout.js';
 
 // Coordinates relative to the public door. The A321 model faces +Z.
 // Its first left door is 5.3 m aft of the nose, with a 3.4 m sill.
 export const jetX=-10, jetZ=-76, sill=3.45, elbow=jetZ+21-5.3;
-export const hallHalf=8;
+export const hallHalf=11;
 // Keep the barrier and the overhead progress indicator in the same view.
 const scanLine=13.1;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -19,15 +20,19 @@ function allowed(x,z,open) {
   if(z>=19.8)return true;
   if(z>=17.8)return w<2.2;
   if(z>8.7&&z<11.2)return w<1.18;
+  if(z>=11.2&&z<13.28)return w<1.18;
+  if(z>=16.8)return w<hallHalf-2.88;
+  if(z>=13.28)return w<2 || (w>2.7 && w<4.48) || (w>5.18 && w<hallHalf-2.88);
   if(z>6)return w<5.35;
   if(z>-6)return w<2.1;
-  if(z>-13.7)return w<5.35;
+  if(z>-13.7)return w<6.55;
   if(z>-16.8)return w<1.05;
   if(!open)return false;
   if(z>=elbow-1.03 && w<1.05)return true;
   const dz=Math.abs(z-elbow);
   if(x>=jetX && x<1 && dz<(x<jetX+2.4 ? .43 : 1.02))return true;
-  return Math.abs(x-jetX)<.46 && z>elbow-7 && z<elbow+.47;
+  const rear=elbow-z;
+  return Math.abs(x-jetX)<(rear<4.65 ? .47:.35) && rear<cabinLength-.36 && rear>-.47;
 }
 
 export function boarding(field,stands,ready,detach,time=clock) {
@@ -53,7 +58,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     const {t}=inside;
     const [d,k]=local(t,oldX,oldZ), [nx,nz]=local(t,p.x,p.z);
-    if(Math.abs(d-t.door)>17 || k<elbow-8 || k>26) {clear();return;}
+    if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
     const service=current(t);
     if(!arrival && run && time.now()>=run.at*1000) {
       if(cabin(st)) {
@@ -97,6 +102,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       // than snagging them on the frame when they round the bend.
       if(x+dx<-1 && dx<0 && x>=jetX+1 && Math.abs(z-elbow)<1.04)
         z+=clamp(elbow-z,dx*.5,-dx*.5);
+      if(dz<0 && z<=elbow && Math.abs(x-jetX)<.48)
+        x+=clamp(jetX-x,dz,-dz);
       if(dz>0 && z<elbow+1.5 && Math.abs(x)<1.06)
         x+=clamp(-x,-dz,dz);
       const a=x+dx,b=z+dz;
@@ -122,7 +129,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(arrival || !run || !inside || !ready() || inside.away || passenger!==st || ticket!==st.tpFrom ||
        !st.hallEye || st.mode!=='walk')return;
     const [d,k]=local(inside.t,st.pos.x,st.pos.z);
-    if(Math.abs(d-inside.d)<=1 && k<=elbow+.5 && k>=elbow-7.1 &&
+    if(Math.abs(d-inside.d)<=1 && k<=elbow+.5 && k>=elbow-cabinLength &&
        Math.abs(st.pos.y-field.y-sill)<.2)return inside;
   }
   function block(st,id,toast) {
@@ -211,7 +218,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         s.extend(.26+f*.74);
         if(away&&!incoming&&s.taken!==booking.slot)s.idle?.(elapsed-departure);
       }
-      s.status?.(booking,{screened:active&&screened,checking:active?checking:0,
+      s.status?.(booking,{inCabin:active&&!away&&!!(boarded||exit),screened:active&&screened,checking:active?checking:0,
         open:ready()&&!away&&(exit||boarded||booking.open),boarded,exit,
         manual:active&&!!pilot,incoming});
     }

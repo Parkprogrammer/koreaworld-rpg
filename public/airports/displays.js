@@ -1,3 +1,4 @@
+import {monitors,cabinLength} from './cabin.js';
 import {sill,jetX,elbow} from './boarding.js';
 import {closes,period,schedule} from './service.js';
 
@@ -20,12 +21,15 @@ export function gateDisplays(T,root,stand,pt,field) {
   panel(0,0,10.69,2.54,4.38);
   panel(1,0,-15.26,sill+2.21,5.18);
   for(const side of [-1,1])panel(1,side*2.26,-14.26,sill+.78,1.31);
-  panel(2,jetX,elbow-6.94,sill+1.03,1.95);
+  const hallIndices=index.length;
+  for(const z of monitors)panel(2,jetX,elbow-z+.067,sill+1.89,1.01);
+  panel(2,jetX,elbow-cabinLength+.16,sill+1.31,1.32);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(index);
   const screen=new T.Mesh(g,new T.MeshBasicMaterial({map:texture}));
   root.add(screen);
+
   let last;
   const tr=s=>globalThis.__i18n?.tr?.(s)??s;
   const green='#65f3c1',amber='#ffd267';
@@ -35,6 +39,9 @@ export function gateDisplays(T,root,stand,pt,field) {
   };
   stand.status=(run,state)=>{
     const {screened,checking,open,boarded,exit,manual,incoming}=state;
+    // Both the seating and its monitors are behind the fuselage.
+    stand.cabin.geometry.setDrawRange(0,state.inCabin?Infinity:0);
+    g.setDrawRange(0,state.inCabin?Infinity:hallIndices);
     stand.security.visible=!screened;
     stand.barrier.visible=!open;
     const step=Math.min(10,Math.floor(checking/1.3*10));

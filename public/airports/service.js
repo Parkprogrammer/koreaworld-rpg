@@ -30,59 +30,75 @@ const mix=(p,q,f)=>p.map((v,i)=>v+(q[i]-v)*f);
 const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 
 // Follow the painted apron, parallel taxiway and first runway connector.
-// Round corners before sampling by distance, including the turn onto the strip.
+// Incheon faces across the strips. Its stand is already on the connector,
+// so going via the apron centre would produce a hairpin in front of T1.
 function taxiway(t) {
   const r=t.runway, link=t.link, stand=point(t,t.door-10,-76);
-  const ramp=point(t,0,-128), attach=point(link,clamp(local(link,...ramp)[0]/link.length)*link.length);
-  const pts=[stand,point(t,t.door-10,-128),ramp,attach,point(link,0),point(r,90),point(r,155)];
-  // Wonju and Gunsan have remote passenger buildings. Preserve the existing
-  // gap over public streets, transferring to the remote apron at the cut.
-  if(t.remote)pts.splice(2,1);
-  const path=[pts[0]];
-  let transfer;
-  for(let i=1;i<pts.length-1;i++) {
-    if(t.remote && i===2)transfer=path.length;
+  const push=point(t,t.door-10,-128),ramp=point(t,0,-128);
+  const attach=point(link,clamp(local(link,...ramp)[0]/link.length)*link.length);
+  const pts=[push];
+  const via=local(t,...attach)[0];
+  // Skip the apron centre only if it lies behind the aircraft on the
+  // same connector, or within a few metres of the pushback line.
+  const along=local(t,...attach)[1]+128;
+  const hairpin=(t.door-10)*via>0 && Math.abs(via)>Math.abs(along);
+  if(!t.remote && Math.abs(t.door-10)>20 && !hairpin)pts.push(ramp);
+  for(const p of [attach,point(link,0),point(r,90),point(r,155)])
+    if(length(pts.at(-1),p)>1)pts.push(p);
+
+  // Accelerate at a constant rate on straights, braking before a bend
+  // and limiting angular speed even on a short spur.
+  // The remote stands at Gunsan and Wonju retain a transfer over town.
+  const first=t.remote?1:0;
+  const path=[{p:pts[first],v:0,time:0}],accel=24,cap=106;
+  function add(p,v) {
+    const prev=path.at(-1), d=length(prev.p,p);
+    if(d<.001)return;
+    const top=Math.min(cap,Math.sqrt(accel*d+(prev.v**2+v**2)/2));
+    const start=(top*top-prev.v**2)/(2*accel),end=(top*top-v*v)/(2*accel);
+    if(start>.001)path.push({p:mix(prev.p,p,start/d),v:top,time:prev.time+(top-prev.v)/accel});
+    if(d-start-end>.001)path.push({p:mix(prev.p,p,1-end/d),v:top,time:path.at(-1).time+Math.max(0,d-start-end)/top});
+    path.push({p,v,time:path.at(-1).time+2*length(path.at(-1).p,p)/(path.at(-1).v+v||1)});
+  }
+  for(let i=first+1;i<pts.length-1;i++) {
     const a=pts[i-1],b=pts[i],c=pts[i+1],u=length(a,b),v=length(b,c);
-    if(u<.01||v<.01){path.push(b);continue;}
-    const radius=Math.min(23,u*.42,v*.42);
+    const radius=Math.min(31,u*.42,v*.42);
     const p=mix(b,a,radius/u),q=mix(b,c,radius/v);
-    for(let j=0;j<=10;j++){
-      const f=j/10;
-      path.push(mix(mix(p,b,f),mix(b,q,f),f));
+    const speed=Math.min(15,radius*.46);
+    add(p,speed);
+    for(let j=1;j<=24;j++){
+      const f=j/24, at=mix(mix(p,b,f),mix(b,q,f),f);
+      path.push({p:at,v:speed,time:path.at(-1).time+length(path.at(-1).p,at)/speed});
     }
   }
-  path.push(pts.at(-1));
-  const dist=[0];
-  for(let i=1;i<path.length;i++)
-    dist.push(dist[i-1]+(i===transfer?0:length(path[i-1],path[i])));
-  const total=dist.at(-1);
-  function sample(d) {
+  add(pts.at(-1),0);
+  const duration=path.at(-1).time;
+  function sample(time) {
     let i=1;
-    while(i<path.length-1&&dist[i]<=d)i++;
-    return mix(path[i-1],path[i],clamp((d-dist[i-1])/Math.max(.001,dist[i]-dist[i-1])));
+    while(i<path.length-1&&path[i].time<=time)i++;
+    const a=path[i-1],b=path[i],f=clamp((time-a.time)/(b.time-a.time));
+    return mix(a.p,b.p,f*(2*a.v+(b.v-a.v)*f)/(a.v+b.v));
   }
-  return {total,sample};
+  function pose(sec) {
+    const s=sec-6, a=sample(Math.max(0,s-.32)),b=sample(Math.max(.32,s+.32));
+    const heading=Math.atan2(b[0]-a[0],b[1]-a[1]);
+    if(s>=0)return {pos:sample(s),yaw:heading};
+    const turn=heading-t.ry;
+    return {pos:mix(stand,push,ease(clamp((sec-1.6)/4.4))),
+      yaw:t.ry+Math.atan2(Math.sin(turn),Math.cos(turn))*ease(clamp((sec-2)/4))};
+  }
+  return {pose,taxi:6+duration};
 }
 
 // Same trajectory in reverse for arrival. The rotation phase is part of
 // pushback, before forward taxi. Speed and journey duration are game-scaled.
 function ground(field,t) {
-  const {total,sample}=taxiway(t), r=t.runway;
-  const taxi=6+Math.max(8,(total-52)/105);
+  const path=taxiway(t), taxi=path.taxi, r=t.runway;
   const end=taxi+23;
   function pose(sec) {
     let pos,yaw,pitch=0,height=0,stage;
     if(sec<taxi) {
-      const q=clamp((sec-1.6)/4.4), f=clamp((sec-6)/(taxi-6));
-      const d=sec<6?52*ease(q):52+(total-52)*ease(f);
-      pos=sample(d);
-      const a=sample(Math.max(0,d-1)),b=sample(Math.min(total,d+1));
-      yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);
-      if(sec<6) {
-        const p=sample(51),q=sample(53);
-        const turn=Math.atan2(q[0]-p[0],q[1]-p[1])-t.ry;
-        yaw=t.ry+Math.atan2(Math.sin(turn),Math.cos(turn))*ease(clamp((sec-3.3)/2.7));
-      }
+      ({pos,yaw}=path.pose(sec));
       stage=sec<1.6?'release':sec<6?'push':'taxi';
     } else {
       const s=sec-taxi;
@@ -120,7 +136,7 @@ export function itinerary(field,t,dest) {
       // Nose towards the terminal for the final straight into the stand.
       if(duration-sec<6) {
         const delta=back.pose(6).yaw+Math.PI-target.ry;
-        s.yaw=target.ry+Math.atan2(Math.sin(delta),Math.cos(delta))*ease(clamp((duration-sec-3.3)/2.7));
+        s.yaw=target.ry+Math.atan2(Math.sin(delta),Math.cos(delta))*ease(clamp((duration-sec-2)/4));
       }
       s.pitch*=-.32;
       s.stage=({climb:'approach',roll:'land',taxi:'arrive',push:'dock',release:'dock'})[s.stage];
@@ -139,7 +155,7 @@ export function itinerary(field,t,dest) {
 // This object outlives the origin's streamed geometry.
 export function passengerTrip(st,field,t,run,toast) {
   const route=itinerary(field,t,run.dest),ticket=st.tpFrom;
-  let elapsed=0, aircraft,pose=route.pose(0),stage;
+  let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   const end=()=>{
     aircraft?.removeFromParent();
     st.airRide=null;
@@ -157,6 +173,9 @@ export function passengerTrip(st,field,t,run,toast) {
       elapsed=Math.min(route.duration,elapsed+dt);
       pose=route.pose(elapsed);
       const {x,y,z,yaw,pitch,gear}=pose;
+      const lead=pose.stage==='release'||pose.stage==='push'||pose.stage==='dock' ? .87:.42;
+      const diff=yaw+lead-angle;
+      angle+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-3*dt));
       velocity.set(x-st.pos.x,y-st.pos.y,z-st.pos.z).multiplyScalar(1/Math.max(.001,dt));
       st.pos.set(x,y,z);
       st.hallEye=true;st.yaw=yaw;st.walkPhase=0;
@@ -189,10 +208,10 @@ export function passengerTrip(st,field,t,run,toast) {
       }
     },
     view(camera,target) {
-      const {x,y,z,yaw}=pose, apron=['release','push','dock'].includes(stage);
-      const angle=yaw+(apron ? .87 : (stage==='climb'||stage==='roll' ? .42 : .24));
-      const distance=apron?52:59;
-      camera.position.set(x-Math.sin(angle)*distance,y+(apron?16:12),z-Math.cos(angle)*distance);
+      const {x,y,z,yaw}=pose;
+      const apron=1-ease(clamp((Math.min(elapsed,route.duration-elapsed)-5)/3));
+      const distance=58-6*apron;
+      camera.position.set(x-Math.sin(angle)*distance,y+12+4*apron,z-Math.cos(angle)*distance);
       target.set(x+Math.sin(yaw)*6,y+4,z+Math.cos(yaw)*6);
     }
   };

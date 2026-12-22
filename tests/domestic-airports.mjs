@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as T from '../src/three-ns.js';
 import { gunzipSync } from 'node:zlib';
 import { decode } from '../public/app-ext/craft-pack.js';
+import { cabinLength, rows, rowAt } from '../public/airports/cabin.js';
 import { parkedJets } from '../public/airports/stands.js';
 import { airports, local, distance, grade, lineup, pavementLevel, point } from '../public/airports/layout.js';
 import { airTree, clearBuildings, outsidePavement } from '../public/airports/clearance.js';
@@ -14,11 +15,11 @@ import { placeVehicle } from '../src/fleet/boarding.js';
 import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
 
 const { heroLandmarks } = JSON.parse(readFileSync('public/data/world-static.json'));
-const rows = airportRows();
+const searchRows = airportRows();
 assert.deepEqual(airports.map(a=>a.code).sort(), 'CJJ CJU GMP HIN ICN KPO KUV KWJ MWX PUS RSU TAE USN WJU YNY'.split(' '));
 assert.equal(airports.flatMap(a=>a.strips).length,25);
 assert.equal(airports.flatMap(a=>a.terminals).length,18);
-assert.equal(new Set(rows.map(r=>r[0])).size,43);
+assert.equal(new Set(searchRows.map(r=>r[0])).size,43);
 
 const saved = globalThis.document;
 globalThis.document = { createElement:()=>({getContext:()=>({
@@ -28,6 +29,28 @@ const scene = new T.Scene();
 const craft=decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airliner.bin'))));
 const coll = { lineup, extra:[], push(){}, addExtra(b){this.extra.push(...b);},
   removeExtra(b){this.extra=this.extra.filter(item=>!b.includes(item));} };
+assert.equal(rows,30);
+assert.ok(rowAt(rows-1)+.31<cabinLength);
+for(let i=1;i<rows;i++)assert.ok(rowAt(i)-rowAt(i-1)>.75);
+
+function checkTaxi(field,t) {
+  const path=itinerary(field,t,airports[field.code==='CJU'?0:2]);
+  let last=path.pose(0),transfers=0;
+  for(let i=1;i<=Math.ceil(path.taxi*60);i++){
+    const time=Math.min(path.taxi,i/60),p=path.pose(time);
+    const dyaw=p.yaw-last.yaw;
+    assert.ok(Math.abs(Math.atan2(Math.sin(dyaw),Math.cos(dyaw)))<.022,field.code+' taxi heading');
+    assert.ok(distance(field.area,p.x,p.z)<.01,field.code+' ground route stays on pavement');
+    const travel=Math.hypot(p.x-last.x,p.z-last.z);
+    if(t.remote && time>=6 && (i-1)/60<6 && travel>1000)transfers++;
+    else assert.ok(travel<1.8,field.code+' continuous taxi');
+    last=p;
+  }
+  assert.equal(transfers,t.remote?1:0);
+  const [x,z]=local(t.runway,last.x,last.z);
+  assert.ok(Math.abs(x-155)<.01 && Math.abs(z)<.01);
+}
+
 let ms=0;
 function checkGate(a,model,s) {
   const start=schedule(a,s.t,1800000000000).start;
@@ -83,6 +106,10 @@ function checkGate(a,model,s) {
   const enter=()=>{p.copy(vector(0,24));screen();move(0,elbow-at()[1]);move(jetX,0);};
   enter();
   assert.ok(gate.cabin(st));
+  move(0,-40);
+  assert.ok(gate.cabin(st) && elbow-at()[1]>rowAt(rows-1),'walk to the last row');
+  move(0,elbow-at()[1]);
+  assert.ok(gate.cabin(st),'return to the front door');
   assert.ok(use());assert.equal(st.mode,'walk','pilot waits for departure');
   atTime(departure);move(0,0);
   assert.equal(st.mode,'drive');assert.equal(st.car.id,'airliner');
@@ -94,6 +121,7 @@ function checkGate(a,model,s) {
   assert.ok(s.cabin.visible && coll.extra.includes(s.hull));
   st.mode='walk';
   enter();
+  move(0,-rowAt(rows-1));
   atTime(period+departure-1);move(0,0);
   assert.ok(!st.airRide);
   atTime(period+departure);move(0,0);
@@ -170,6 +198,7 @@ for(const a of airports) {
   }
   assert.ok(coll.extra.length);
   for(const t of a.terminals) {
+    checkTaxi(a,t);
     if(t.id) {
       const existing=heroLandmarks.find(m=>m.id===t.id);
       assert.ok(Math.abs(t.x-(existing.lon-126.978)*88237.38064104556)<.1);
