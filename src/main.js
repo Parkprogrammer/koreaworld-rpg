@@ -58,6 +58,9 @@ const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5a5444, 1.3), sun = new THREE
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 // 폰은 mobile.js가 곧 그림자를 끈다. 처음부터 꺼 두어 그림자 켠 셰이더 수십 개를 만들었다 버리는 시작 멈춤을 없앤다.
 if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) renderer.shadowMap.enabled = sun.castShadow = false;
+// The wide building shadow has to exist before the first shader is compiled.
+const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
+let farShadow;
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
 // Keep the shadow close to the foot of signs and walls at street level.
 sun.shadow.radius = 1.3;
@@ -82,6 +85,7 @@ try {
     manifest.hlod?.file ? fetch(assetUrl(manifest.hlod.file)).then(r => r.arrayBuffer()) : Promise.resolve(null),
   ]);
   initTerrainOverview(manifest.grid, overviewBuf);
+  farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene);
   hanRiver = buildHanRiverSystem(scene, manifest.origin, undefined, renderer);
@@ -658,6 +662,7 @@ const upSun = (x, y, z) => {
   const fl = Mh(_camFwd.x, _camFwd.z) || 1, off = S * .5, tx = 2 * S / sun.shadow.mapSize.width, sn = v => Mr(v / tx) * tx;
   const sx = sn(x + _camFwd.x / fl * off), sy = sn(alt > 25 ? g : y), sz = sn(z + _camFwd.z / fl * off), sd = 600 + S;
   sun.target.position.set(sx, sy, sz); sun.position.set(sx + sunDir.x * sd, sy + sunDir.y * sd, sz + sunDir.z * sd);
+  farShadow?.update(x, g, z, alt, sunDir);
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
 const upFog = h => {
