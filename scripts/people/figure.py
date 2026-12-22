@@ -233,14 +233,14 @@ class Figure:
         S = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); y, z = v[:, 1] - self.eyes[0][1], v[:, 2] - self.eyes[0][2]; o = np.zeros(v.shape); w = slim * S(-.080, -.112, y) * S(-.182, -.148, y) * S(-.02, -.05, z)
         o[:, 0] = -v[:, 0] * w; o[:, 2] = -(z + .095) * w * .5; return o
 
-    def rest(self, v, back, forth, press=.0009):
+    def rest(self, v, back, forth, press=.0009, full=False):
         """A closed, relaxed mouth. The upper lip goes back and the lower one forth (metres in the middle) and they meet with a little pressure."""
         t, tu, uv = self.tris['skin'][:3]; at = np.zeros((BODY, 2)); at[t.ravel()] = uv[tu.ravel()] * 2048; e = self.eyes[0]; q = v[:BODY] - e * [0, 1, 1]; o = np.zeros(v.shape); x = abs(q[:, 0])
         lips = (at[:, 1] > 900) & (at[:, 0] > 1800) & (at[:, 0] < 1920) & (x < .032); low = lips & (at[:, 0] >= 1861.5); up = lips & ~low; edge = lips & (abs(at[:, 0] - 1861) < 13); edge &= abs(q[:, 1] - np.median(q[edge & (x < .012), 1])) < .010          # the seam runs along u = 1861
-        c = np.linspace(0, .020, 11); near = lambda m, f: np.array([f(q[m & (abs(x - a) < .0022), 1]) for a in c]); bottom, top = near(edge & up, np.min), near(edge & low, np.max); gap = np.maximum(bottom - top, 0) + press; seam = (bottom + top) / 2
-        side = np.clip((.027 - x) / .010, 0, 1); side = side * side * (3 - 2 * side); far = np.exp(-((q[:, 1] - np.interp(x, c, seam)) / .0085) ** 2); open_ = np.interp(x, c, gap)
+        end = abs(q[edge, 0]).max() if full else .021; c = np.linspace(0, end - .001, 14 if full else 11); near = lambda m, f: np.array([f(q[m & (abs(x - a) < max(.0022, abs(x[m] - a).min() + .0006)), 1]) for a in c]); bottom, top = near(edge & up, np.min), near(edge & low, np.max); gap = np.maximum(bottom - top, 0) + press; seam = (bottom + top) / 2
+        side = np.clip((end + .002 - x) / .003 if full else (.027 - x) / .010, 0, 1); side = side * side * (3 - 2 * side); far = np.exp(-((q[:, 1] - np.interp(x, c, seam)) / .0085) ** 2); open_ = np.interp(x, c, gap)
         o[:BODY, 1] = side * far * open_ * (.6 * low - .4 * up); o[:BODY, 2] = side * far * (forth * low - back * up)
-        edge = lips & (abs(at[:, 0] - 1861) < 13); end = q[edge][np.argsort(-x[edge])[:6]]; tip = np.array([abs(end[:, 0]).mean(), end[:, 1].mean(), end[:, 2].max()]); r = np.linalg.norm((np.c_[x, q[:, 1:]] - tip) / [.0105, .0070, .011], axis=1)
+        edge = lips & (abs(at[:, 0] - 1861) < 13); far_ = q[edge][np.argsort(-x[edge])[:6]]; tip = np.array([abs(far_[:, 0]).mean(), far_[:, 1].mean(), far_[:, 2].max()]); r = np.linalg.norm((np.c_[x, q[:, 1:]] - tip) / [.0105, .0070, .011], axis=1)
         now = v[:BODY] + o[:BODY]; o[:BODY] += self.even(now, np.clip(1.5 - r, 0, 1), 26) - now; return o          # the corners end soft, without a lit edge
 
     def browed(self, p, v, line):
@@ -267,7 +267,7 @@ class Figure:
             elif kind == 'teeth': o[k:k + m] = np.median(o[:BODY][lips], 0)
             if kind == 'brows' and 'brow' in z: o[k:k + m] = self.browed(self.v[k:k + m] + o[k:k + m], (self.v + o)[:BODY], z['brow']) - self.v[k:k + m]
             k += m
-        return o
+        return o + self.rest(self.v + o, 0., 0., press=.0005, full=True)          # the lips meet up to the corners
 
     def feature(self, targets, moving=False):
         """Difference made by targets that only touch the head: the same for both sexes, no joints. moving: an expression, not a shape."""
