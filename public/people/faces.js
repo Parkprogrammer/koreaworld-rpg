@@ -71,7 +71,7 @@ const pick = (r, list) => { let q = r() * list.reduce((a, x) => a + x[1], 0); fo
 // CIELAB to a tint of the skin texture, whose mean colour is MEAN (scripts/people/face.py)
 const MEAN = [.475, .300, .205];
 export function skinTone(L, a, b) {
-  a += .9; b -= 1.4;          // the game's daylight and film curve wash skin out: set beside the two 3D heads in the same light
+  L += 4.6; a -= .8; b -= 3.6;          // the game's daylight and film curve wash skin out: set beside the two 3D heads in the same light
   const y = (L + 16) / 116, f = t => (t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787), X = .95047 * f(y + a / 500), Y = f(y), Z = 1.08883 * f(y - b / 200);
   return [3.2406 * X - 1.5372 * Y - .4986 * Z, -.9689 * X + 1.8758 * Y + .0415 * Z, .0557 * X - .204 * Y + 1.057 * Z].map((c, i) => Math.round(Math.max(.02, c) / MEAN[i] * 1000) / 1000);
 }
@@ -130,7 +130,7 @@ export function faceFor(seed, { sex, age = 30, weight = 0 } = {}) {
   const shape = {}, grown = curve(age, [[28, 0], [40, .12], [50, .30], [60, .52], [70, .74], [80, .92], [86, 1.02]]), young = curve(age, [[5, 1.22], [9, 1.06], [12, .80], [15, .42], [18, .12], [21, 0]]); if (grown > .01) shape.old = grown; if (young > .01) shape.child = young; if (age < 9) shape.short = (9 - age) * .22;
   if (weight) shape[weight > 0 ? 'heavy' : 'light'] = Math.min(1, Math.abs(weight));
   const made = !m && age > 18 ? (.65 + .33 * t.makeup) * (age > 65 ? .5 : 1) : 0, pale = old * .5, warm = r();          // make-up on many women: an even, slightly lighter skin and some lip colour (estimate)
-  const tan = Math.max(0, (age - 40) / 40), light = t.skin, L = 63.2 - (m ? 2.2 : 0) + light * (m ? 5.5 : 4.5) - tan * 2 + kid * 1.2 + made * .8, skin = skinTone(L, 13 - light * 1.6 - old * 2.4 + (m ? .8 : 0) + (r() - .5) * 1.6, 17.6 - light * 1.8 + (m ? 1 : 0) - tan * .6 - made * .6 + (r() - .5) * 1.6);
+  const tan = Math.max(0, (age - 40) / 40), light = t.skin, L = 63.2 - (m ? 2.2 : 0) + light * (m ? 5.5 : 4.5) - tan * 2 + (m ? 3.4 : .8) * old + kid * 1.2 + made * .8, skin = skinTone(L, 13 - light * 1.6 - old * (m ? 4 : 2.6) + (m ? .8 : 0) + (r() - .5) * 1.6, 17.6 - light * 1.8 + (m ? 1 : 0) - tan * .6 - old * (m ? 2.4 : 1) - made * .6 + (r() - .5) * 1.6);
   const crease = [.45, .30, .55, .36, .10, .30, .06, .42], creaseM = [.22, .28, .10, .24, .20, .30, .26], lid = lerp((m ? creaseM : crease)[code.one], (m ? creaseM : crease)[code.two], share);          // the fold above the lashes, as in the picture of each head
   const style = pick(r, age > 62 ? [['sparse', m ? 25 : 45], ['natural', 30], ['bushy', m ? 35 : 0], ['thin', m ? 0 : 25]] : age < 13 ? [['sparse', 40], ['natural', 35], ['soft', 25]] : m ? [['full', 40], ['bold', 22], ['natural', 18], ['straight', 20]] : [['straight', 50], ['soft', 24], ['natural', 20], ['low', 6]]);
   const moles = [], spot = () => { const [x, y] = MOLES[Math.floor(r() * MOLES.length)]; return [(x + r() * 10 - 5) / 2048, (y + r() * 10 - 5) / 2048, (1.5 + r() * 1.6) / 2048, .5 + r() * .4]; }; if (age > 9) { if (r() < .42) moles.push(spot()); if (r() < .16) moles.push(spot()); }
