@@ -28,7 +28,7 @@ export const displayColour = (from, material) => Fn(builder => {
   return vec4(beforeCurve(c.rgb), cover(c, material));
 })();
 
-// A whole shader of the game that leaves out Three's tone mapping writes screen colours too: the river, the night sky,
+// A whole shader of the game that leaves out Three's tone mapping writes screen colours too: the night sky,
 // stars, exhaust. encoded: its values are sRGB, as on the screen. What is brighter than white, the sun on water, stays light.
 export const screenShader = (builder, c, material, encoded) => {
   if (!builder.renderer.getMRT()) return c;

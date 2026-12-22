@@ -48,7 +48,7 @@ const seconds = {
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
-  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 60, 'webgpu-guard': 11, 'korea-crowd-time': 11, 'station-facades': 11,
+  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'korea-crowd-time': 11, 'station-facades': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
 };
@@ -277,6 +277,7 @@ const owners = [
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard']],
   [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
+  [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
@@ -584,12 +585,13 @@ export function executionPlan(names, hosted = false) {
     }
   }
   const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
-  return [...files].map(name => ({
+  // Each backend by itself. Together they take up to eight minutes on a runner, longer than one test may.
+  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['webgl2', 'webgpu'].map(mode => ({ name, args: ['--' + mode] })) : [{
     name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
-  }));
+  }]);
 }
 
-export async function run(entries, { retry = false, workers = 1, strict = false } = {}) {
+export async function run(entries, { retry = false, workers = 1, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 5 : 20 } = {}) {
   let next = 0, passed = 0, retried = 0;
   const failures = [], skips = [];
   async function worker() {
@@ -608,14 +610,18 @@ export async function run(entries, { retry = false, workers = 1, strict = false 
             skipped = true;
           }
         });
+        // A test that waits for something that never comes would use up the job's 15 minutes and leave no name.
+        const limit = setTimeout(() => { console.error('Stopped after ' + minutes + ' minutes: ' + file); child.kill('SIGKILL'); }, minutes * 60e3);
         child.once('error', reject).once('close', code => {
+          clearTimeout(limit);
           const elapsed = (performance.now() - started) / 1000;
           if (elapsed >= 2) console.log('[timing] ' + name + ' ' + elapsed.toFixed(1) + 's');
           done(code === 0 && !(strict && skipped));
         });
       });
       if (await execute()) { passed++; continue; }
-      if (retry && await execute()) {
+      const stopped = performance.now() - started >= minutes * 60e3;
+      if (retry && !stopped && await execute()) {
         retried++;
         passed++;
         console.log('::warning file=' + file + '::Passed only on retry');
@@ -676,7 +682,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     }
     const checks = { render, flight, ui, selected };
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      const outputs = { docs: docsOnly, geometry, testsOnly, areas, jobs: JSON.stringify(splitChecks(checks)) };
+      // Until a PR asks to be merged, only the build job runs. The label starts the rest (ci.yml).
+      const quick = process.env.QUICK === 'true';
+      if (quick) console.log('Quick check. The label "ready to merge" or "full check" starts: ' + (splitChecks(checks).join(', ') || 'nothing more'));
+      const outputs = { docs: docsOnly, geometry, testsOnly, areas, quick, jobs: JSON.stringify(quick ? [] : splitChecks(checks)) };
       appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => k + '=' + v + '\n').join(''));
     }
     if (mode === 'related') {

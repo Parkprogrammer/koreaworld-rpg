@@ -254,6 +254,7 @@ assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.m
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
+assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args[0]), ['--webgl2', '--webgpu'], 'both backends run, each with its own time limit');
 for (const name of [taxi, queue, 'crowd-grip.mjs', 'north-pages.mjs']) {
   assert.deepEqual(executionPlan([name]), [{ name, args: [] }]);
 }

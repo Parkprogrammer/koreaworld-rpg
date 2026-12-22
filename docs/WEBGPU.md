@@ -18,6 +18,7 @@
 - 비교: `npm run test:webgpu [장면]`이 원래 셰이더와 새 재질을 같은 값으로 그려 픽셀을 대조합니다. 재질을 옮길 때마다 `tests/webgpu/scenes/`에 장면을 추가합니다.
 - 남은 일: 콘솔의 `__koopUnported`가 아직 옮기지 않은 재질을 보여 줍니다. 통째로 만든 셰이더는 옮길 때까지 숨기고, 덧댄 셰이더는 기본 재질로 그립니다.
 - 구조: `src/webgpu/three.js`가 `three`를 대신하고, `scripts/vite-webgpu.mjs`가 게임 코드의 몇 줄을 빌드할 때만 바꿉니다. 재질은 `src/webgpu/ports/`에 분야별로 둡니다. 덧댄 셰이더는 실행 중에 게임의 GLSL 글을 읽어 노드로 옮기므로, 원본을 고치면 새 렌더러에도 반영됩니다. 빛은 `light/`, 가려진 것을 빼는 계산은 `cull/`에 있습니다.
+- 밤거리 빛: 가로등, 간판, 상점 창, 미디어폴, 자동차 전조등과 후미등이 저마다 길, 벽, 차, 사람을 비춥니다. 둘레 384 m를 8 m 칸으로 나누고 칸마다 닿는 등만 적어 두어, 한 점은 가까운 등 몇 개만 계산합니다(`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). 165 m 밖, 낮, WebGL 2는 바닥 빛 지도를 그대로 씁니다. 칸마다 셀 등의 수는 `tiers.js`의 `lamps`입니다. 실제 그래픽 카드에서 비용을 재기 전까지는 `?lamps=1`로 열 때만 켜집니다. 콘솔의 `__koopRenderer.picture.lamps.off = true`로 지도만 쓸 때와 견줍니다. 가로등은 바닥 지도와 같은 식이고, 간판과 전조등의 세기는 추정입니다. 등 하나하나의 그림자는 아직 없어 빛이 벽을 지나갑니다.
 
 ## English
 
@@ -34,6 +35,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Compare: `npm run test:webgpu [scene]` draws the shipped shader and the new material with the same values and compares pixels. Add a scene in `tests/webgpu/scenes/` with every port.
 - What is left: `__koopUnported` in the console lists materials without a port. A whole custom shader stays hidden until ported. A patched built-in material is drawn as the plain built-in.
 - Layout: `src/webgpu/three.js` stands in for `three`, and `scripts/vite-webgpu.mjs` changes a few lines of game code at build time only. Materials live by area in `src/webgpu/ports/`. Patches are translated from the game's own GLSL text at run time, so an edit to the original also reaches the new renderer. Light is in `light/`, and `cull/` skips what is hidden.
+- Night streets: every street lamp, sign, shop window, media pole, headlight and tail light lights the road, walls, cars and people itself. The 384 m around the viewer are split into 8 m cells, and each cell lists the lamps that reach it, so a pixel works through a few near ones only (`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). Beyond 165 m, by day and on WebGL 2 the ground light map does the work as before. `lamps` in `tiers.js` limits the lamps per cell. They are only on with `?lamps=1` until their cost on a real graphics card is measured. Set `__koopRenderer.picture.lamps.off = true` in the console to compare with the map alone. Street lamps follow the formula of the map. The strengths of signs and headlights are estimates. Single lamps cast no shadow yet, so their light passes through walls.
 
 ### Porting traps
 
@@ -75,9 +77,11 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 36. Reading a picture back is only possible later. `readTarget` (`public/ui/read-target.js`) then returns a promise, so put what uses the pixels into `whenRead(shots, done)`. It runs at once with WebGL.
 37. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
 38. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
-39. A place that draws one scene over another (home, train) passes all of them to `renderer.layers(scenes, camera, draw)`. Without it only the first scene goes through the picture and the rest is lost. `tests/webgpu-pipeline.mjs` draws a room in front of a street.
-40. Three keeps the renderer settings of all shadows in one shared object. A shadow that starts while another is being drawn must save and restore them itself, as `sun-cascades.js` does. Otherwise the picture freezes.
-41. `toneMapped: false`, and a whole shader without `<tonemapping_fragment>`, mean screen colours in WebGL. Here the camera curve runs over everything at the end, so `light/display.js` writes the light that the curve turns back into that colour. A new hand-written port of such a shader has to end in `screenShader`. Without it the river was nearly black from the air and soft shadows under feet vanished.
+39. The Han River and the lakes work in screen colours. `ports/water-han.js` (`FILM`) takes them back through the film curve of `light/grade.js`, fitted to within .01, and mirrors the last picture from `scene.userData.mirror`. Two empty texture slots must not share one stand-in: Three merges them into one uniform and keeps it so after the real pictures arrive.
+40. `uTrace` of the street shaders is more than a switch for the old ray pass. From 1.5 up it also draws rooms behind glass, seams, rain streaks and worn edges. `pipeline.js` sets it from `detail` of the tier. At 0 the picture is flatter and the frame cheaper than WebGL High, so compare speeds only with the same value.
+41. A place that draws one scene over another (home, train) passes all of them to `renderer.layers(scenes, camera, draw)`. Without it only the first scene goes through the picture and the rest is lost. `tests/webgpu-pipeline.mjs` draws a room in front of a street.
+42. Three keeps the renderer settings of all shadows in one shared object. A shadow that starts while another is being drawn must save and restore them itself, as `sun-cascades.js` does. Otherwise the picture freezes.
+43. `toneMapped: false`, and a whole shader without `<tonemapping_fragment>`, mean screen colours in WebGL. Here the camera curve runs over everything at the end, so `light/display.js` writes the light that the curve turns back into that colour. A new hand-written port of such a shader has to end in `screenShader`. Without it soft shadows under feet vanished. The river and the lakes do this in their own text.
 
 ### Devices that cannot run it
 
@@ -88,10 +92,13 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 The switch happens once for every device that has WebGPU, when every line below is done. Other devices keep the current renderer through `guard.js`. Put the date, the device and the number on a line when it is measured.
 아래가 모두 끝나면 WebGPU가 되는 모든 기기를 한 번에 바꿉니다. 안 되는 기기는 지금 렌더러를 그대로 씁니다. 잰 줄에는 날짜, 기기, 숫자를 적습니다.
 
+The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal address then holds the start scripts of both builds and picks one before any module is asked for, so links, saves and the install stay as they are. `false` and a deploy is the way back. `?gl=1` opens the current renderer in one tab, and a device that failed goes straight to it for a day. Try it locally with `WEBGPU_DEFAULT=1 node scripts/webgpu-page.mjs` after both builds.
+바꾸는 일은 `scripts/webgpu-page.mjs`의 `DEFAULT = true` 한 줄입니다. 주소는 그대로이고 페이지가 두 빌드 가운데 하나를 고릅니다. `false`로 되돌려 배포하면 원래대로 돌아가고, `?gl=1`은 그 탭만 지금 렌더러로 엽니다.
+
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
-| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | done / 끝남. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
-| Standing, PC / 정지, PC | same / 같음 | done / 끝남. Same runs: 11.6 and 12.0 ms against 14.9 and 16.0. The processor sets the pace now (11 ms of script), render bundles are next / 다음은 렌더 번들 |
+| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | again / 다시. Measured without the near detail (`detail` in `light/tiers.js`), so measure again / 가까운 세부 무늬가 꺼진 채 잰 값이라 다시 재야 함. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
+| Standing, PC / 정지, PC | same / 같음 | again / 다시. Same runs: 11.6 and 12.0 ms against 14.9 and 16.0. The processor sets the pace now (11 ms of script), render bundles are next / 다음은 렌더 번들 |
 | Longest pause / 가장 긴 멈춤 | under 100 ms while moving / 이동 중 100 ms 미만 | 744 ms before the sky and shader pace fixes, not measured since / 고친 뒤 아직 재지 않음 |
 | Memory / 메모리 | page and GPU not above WebGL / WebGL보다 많지 않음 | not compared / 비교 전 |
 | iPhone / 아이폰 | steady 30 fps or better, no reload for 10 minutes / 고른 30 fps 이상, 10분 동안 다시 열리지 않음 | not measured / 재기 전 |
@@ -99,6 +106,6 @@ The switch happens once for every device that has WebGPU, when every line below 
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
 | Shop, home, metro hall, platform and train, flight by day and night / 가게, 집, 지하철 대합실과 승강장과 열차, 낮과 밤의 비행 | same picture as WebGL High, no freeze / WebGL High와 같은 화면, 멈춤 없음 | done / 끝남 |
 | Places not looked at yet / 아직 안 본 곳 | swimming, rocket / 수영, 로켓 | open / 남음 |
-| Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, night sky darker than WebGL, dark line in the sky while flying / 한강 거울 반사 꺼짐, 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
+| Known gaps / 알려진 빈틈 | none / 없음 | dark line in the sky while flying / 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
-| Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |
+| Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |

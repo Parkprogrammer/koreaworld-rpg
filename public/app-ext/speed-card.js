@@ -20,7 +20,7 @@ export function chore() {
   return best;
 }
 export const shaky = (a, b) => a > 0 && b > 0 && Math.max(a, b) / Math.min(a, b) > 1.4;
-export const pages = here => /webgpu\.html$/.test(here) ? './' : './webgpu.html';
+export const pages = here => /webgpu\.html$/.test(here) || globalThis.__koopClassic ? './?gl=1' : './webgpu.html?';
 
 export function speedCard(W = window) {
   const D = W.document, G = () => W.__game, R = () => W.__koopRenderer;
@@ -91,7 +91,7 @@ export function speedCard(W = window) {
     if (got && Object.keys(state.results).length < 2 && save({ ...state, at: Date.now() })) {
       const q = new URLSearchParams(W.location.search);
       for (const k of ['tier', 'time', 'gpu', 'meter']) q.delete(k);
-      W.location.href = pages(W.location.pathname) + (q.size ? '?' + q : '');
+      W.location.href = pages(W.location.pathname) + (q.size ? '&' + q : '');
       return;
     }
     save(null);

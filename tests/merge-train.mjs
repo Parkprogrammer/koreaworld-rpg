@@ -11,17 +11,23 @@ import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 const home = { full_name: 'a/b' };
 const pr = { draft: false, base: { ref: 'main', repo: home }, head: { sha: 'x', repo: home } };
 const run = { status: 'completed', conclusion: 'success', html_url: 'u', created_at: '2026-01-01T10:00:00Z' };
-assert.deepEqual(admit(pr, run), { go: true });
-assert.ok(admit({ ...pr, draft: true }, run).wait);
-assert.ok(admit(pr, undefined).wait);
-assert.ok(admit(pr, { ...run, status: 'in_progress', conclusion: null }).wait);
-assert.ok(admit(pr, { ...run, conclusion: 'cancelled' }).wait);
-assert.ok(admit(pr, { ...run, conclusion: 'failure' }).out);
-assert.ok(admit({ ...pr, base: { ...pr.base, ref: 'other' } }, run).out);
+assert.deepEqual(admit(pr, [run]), { go: true });
+assert.ok(admit({ ...pr, draft: true }, [run]).wait);
+assert.ok(admit(pr, []).wait);
+assert.ok(admit(pr, [{ ...run, status: 'in_progress', conclusion: null }]).wait);
+assert.ok(admit(pr, [{ ...run, conclusion: 'cancelled' }]).out, 'a check that ran out of time does not wait forever');
+assert.ok(admit(pr, [{ ...run, conclusion: 'failure' }]).out);
+assert.ok(admit({ ...pr, base: { ...pr.base, ref: 'other' } }, [run]).out);
+// Only the full check counts, and a label that started nothing hides nothing.
+const quick = { ...run, display_title: 'Quick, Title' }, full = { ...run, display_title: 'Full, Quick, a title' };
+assert.ok(admit(pr, [quick]).wait);
+assert.ok(admit(pr, [{ ...run, conclusion: 'skipped' }, full, quick]).go);
+assert.ok(admit(pr, [{ ...run, conclusion: 'skipped' }, quick]).wait);
+assert.ok(admit(pr, [{ ...full, status: 'queued', conclusion: null }, full]).go, 'the same commit does not wait for a second pass');
 const fork = { ...pr, head: { sha: 'x', repo: { full_name: 'c/b' } } };
-assert.ok(admit(fork, run, '2026-01-01T09:00:00Z').out, 'a push after the label needs a new look');
-assert.ok(admit(fork, run, undefined).out);
-assert.ok(admit(fork, run, '2026-01-01T11:00:00Z').go);
+assert.ok(admit(fork, [run], '2026-01-01T09:00:00Z').out, 'a push after the label needs a new look');
+assert.ok(admit(fork, [run], undefined).out);
+assert.ok(admit(fork, [{ ...run, created_at: '2026-01-01T11:00:05Z' }, run], '2026-01-01T11:00:00Z').go, 'the label itself starts a run');
 
 // Drive the same steps as `run` with a pretend check. Everyone good lands, and only the bad ones leave.
 function drive(prs, fails) {
@@ -145,6 +151,11 @@ const checks = readFileSync('.github/workflows/checks.yml', 'utf8');
 assert.match(checks, /workflow_dispatch:[\s\S]*permissions:\n  contents: read\n/);
 assert.doesNotMatch(checks, /secrets\./);
 // A PR and a train must pass the same jobs, or a check could be lost on the way to main.
-const jobs = text => text.slice(text.indexOf('\njobs:')).replace(/^ *#.*\n/gm, '').replace(/if: (?:always\(\)|\$\{\{ !cancelled\(\) \}\})/, 'if: gate');
+const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+assert.match(ci, /^run-name: \$\{\{ .+ && 'Quick' \|\| 'Full' \}\}, /m);
+const quickRule = /github\.event_name == 'pull_request' && startsWith\(github\.head_ref, 'claude\/'\)(?: && !contains\(github\.event\.pull_request\.labels\.\*\.name, '[\w ]+'\))+/g;
+assert.equal(new Set(ci.match(quickRule)).size, 1, 'the name and the plan of a run must agree');
+assert.equal(ci.match(quickRule).length, 2);
+const jobs = text => text.slice(text.indexOf('\njobs:')).replace(/^ *#.*\n/gm, '');
 assert.equal(jobs(checks), jobs(readFileSync('.github/workflows/ci.yml', 'utf8')), 'checks.yml must match ci.yml');
 console.log('[PASS] Merge train boarding, splitting, joined commits and trust boundary');

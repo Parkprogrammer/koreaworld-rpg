@@ -75,11 +75,11 @@ const macrosOf = (material, builder) => {
   return m;
 };
 
-// options.vertex replaces the vertex text by a function (builder) => clip position.
+// options.vertex replaces the vertex text by a function (builder) => clip position. options.prepare runs before a build.
 // onError(e) is told about text this cannot run. Such a material draws nothing, never something wrong.
-// options.edit(text, builder) changes the fragment text before it is read.
-export function portText(material, { vertex, edit = t => t, onError = e => { throw e; } } = {}) {
-  const guard = (body, nothing) => Fn((_, builder) => { try { return body(builder); } catch (e) { onError(e); return nothing(); } })();
+// options.light: the text writes light already, although it leaves out Three's tone mapping.
+export function portText(material, { vertex, prepare, light = false, onError = e => { throw e; } } = {}) {
+  const guard = (body, nothing) => Fn((_, builder) => { try { prepare?.(builder); return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);
     const point = builder.hasGeometryAttribute('pointAt'), position = vec4(2, 2, 2, 1).toVar(), size = float(1).toVar();
@@ -96,13 +96,13 @@ export function portText(material, { vertex, edit = t => t, onError = e => { thr
   }, () => vec4(2, 2, 2, 1));
   material.fragmentNode = guard(builder => {
     const colour = vec4(0, 0, 0, 1).toVar();
-    const { shader, main } = stage(material, builder, edit(material.fragmentShader, builder), macrosOf(material, builder), {
+    const { shader, main } = stage(material, builder, material.fragmentShader, macrosOf(material, builder), {
       ...camera(), gl_FragColor: val(colour, 'vec4'), gl_FrontFacing: () => val(TSL.frontFacing, 'bool'),
       gl_PointCoord: () => val(vec2(TSL.uv().x, TSL.uv().y.oneMinus()), 'vec2'),
       gl_FragCoord: () => val(vec4(TSL.screenCoordinate.x, TSL.screenSize.y.sub(TSL.screenCoordinate.y), 0, 1), 'vec4'),
     });
     shader.body(main.body, shader.scope(), null);
-    if (/#include\s*<tonemapping_fragment>/.test(material.fragmentShader)) return colour;
+    if (light || /#include\s*<tonemapping_fragment>/.test(material.fragmentShader)) return colour;
     return screenShader(builder, colour, material, !/linearToOutputTexel|<colorspace_fragment>/.test(material.fragmentShader));
   }, () => vec4(0));
 }

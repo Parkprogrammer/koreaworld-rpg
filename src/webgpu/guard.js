@@ -38,14 +38,16 @@ export function leave(reason, inPlay = false) {
   if (left || !guarded()) return false;
   left = true;
   console.warn('[webgpu] back to the WebGL renderer: ' + reason);
+  // Also when it never started, so that the next visit does not open two pages.
+  remember(reason);
   if (inPlay) {
-    remember(reason);
     const place = placeOf(globalThis.__game);
     if (place) try { sessionStorage.setItem(BACK, JSON.stringify(place)); } catch {}
   }
   const q = new URLSearchParams(location.search);
   for (const k of ['tier', 'time']) q.delete(k);
-  location.replace(classic() + (q.size ? '?' + q : '') + location.hash);
+  q.set('gl', 1); // where both renderers share one address, see scripts/webgpu-page.mjs
+  location.replace(classic() + '?' + q + location.hash);
   return true;
 }
 // Resolves when the renderer may start. While the page is being left it never does, so nothing starts twice.
