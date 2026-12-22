@@ -77,13 +77,45 @@ await checkFittedTowers(sites,'3_9',({site,point,h,roof,coll,ray})=>{
     // Check both sides of the loop where the tiles drop over three
     // metres. Its surface must stay just above the actual ground.
     const down=new Vector3(0,-1,0);
-    for(let j=0;j<96;j++)for(const r of [15.81,17.68]){
+    for(let j=0;j<96;j++)for(const r of [15.58,15.81,17.68,17.93]){
       const angle=j*Math.PI/48;
       const p=point(-20.4+r*Math.cos(angle),48.7+r*Math.sin(angle));
       const y=heightAt(p.x,p.z);
-      const gap=ray(p.clone().setY(y+.43),down).y-y;
+      const gap=ray(p.clone().setY(y+2.21),down).y-y;
       assert.ok(gap>.019 && gap<.109,'court offset '+gap);
-      assert.ok(!coll.push(p,.31,y+1.5),'blocked court');
+      assert.ok(!coll.push(p,.35,y+1.5),'blocked court');
+    }
+    // Both quality settings should keep a planted verge, a continuous
+    // clear walk and an actual trunk where each collision box stands.
+    for(const [x,z] of [[-46,45],[-42,54],[-37,65],[-31,69],[-20,70],[-12,68],
+      [1,59],[2,53],[.41,42],[-10,28],[-35,32],[-2,63]]){
+      const p=point(x,z),y=heightAt(p.x,p.z);
+      const start=point(x-.85,z).setY(y+1.26);
+      const hit=ray(start,p.clone().setY(start.y).sub(start).normalize());
+      const reach=start.distanceTo(hit);
+      assert.ok(reach>.52&&reach<.85,'stem at '+[x,z,reach]);
+      const crown=ray(p.clone().setY(y+12),down).y-y;
+      assert.ok(crown>6&&crown<10.6,'crown at '+[x,z,crown]);
+      assert.ok(coll.push(p,.31,y+1.26),'missing tree collision');
+    }
+    for(const [deg,r] of [[18,22.7],[69,21.7],[123,23.2],[162,22.8],[296,23.3]]){
+      const a=deg*Math.PI/180;
+      const p=point(-20.4+r*Math.cos(a),48.7+r*Math.sin(a));
+      const y=heightAt(p.x,p.z),rise=ray(p.setY(y+1.14),down).y-y;
+      assert.ok(rise>.13&&rise<.82,'planting at '+[deg,rise]);
+    }
+    for(const [x,z] of [[-27,68],[-17,68],[-17,29],[-41.2,49]]){
+      const p=point(x,z),y=heightAt(p.x,p.z);
+      // Locate each plank and peer down the joints at the bearer below.
+      for(let j=0;j<4;j++){
+        const offset=z-.263+j*.17;
+        const top=ray(point(x,offset).setY(y+.93),down);
+        assert.ok(Math.abs(top.y-y-.55)<.007,'bench top');
+        if(j===3)continue;
+        const bearer=ray(point(x+1.14,offset+.085).setY(y+.93),down);
+        assert.ok(Math.abs(bearer.y-y-.465)<.007,'open bench joint');
+      }
+      assert.ok(coll.push(p,.31,y+.47),'missing seat collision');
     }
   }
   if(a||b){
