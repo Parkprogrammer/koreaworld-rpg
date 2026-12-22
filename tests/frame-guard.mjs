@@ -16,33 +16,33 @@ function rig(opts = {}) {
 // Main thread at 30 ms of a 33 ms frame: fewer pixels would not help.
 {
   const r = rig();
-  r.run(60, 30, 30);
+  r.run(60, 22, 40);
   assert.ok(r.g.cpuBound);
   assert.deepEqual(r.log, ['-reflect', '-quality', '-quality'], 'CPU bound never lowers the resolution');
 }
 // GPU bound (main thread idle half the frame): resolution first, at most two steps.
 {
   const r = rig();
-  r.run(60, 30, 8);
+  r.run(60, 22, 8);
   assert.equal(r.g.cpuBound, false);
   assert.deepEqual(r.log, ['-dpr', '-dpr', '-reflect', '-quality', '-quality']);
 }
 // Short dips do nothing; a change gets a few seconds to settle before the next one.
 {
   const r = rig();
-  for (let i = 0; i < 30; i++) r.g.sample(i % 3 === 2 ? 60 : 30, 8);
+  for (let i = 0; i < 30; i++) r.g.sample(i % 3 === 2 ? 60 : 22, 8);
   assert.deepEqual(r.log, []);
-  r.run(3, 30, 8);
+  r.run(3, 22, 8);
   assert.deepEqual(r.log, ['-dpr']);
-  r.run(3, 30, 8);
+  r.run(3, 22, 8);
   assert.deepEqual(r.log, ['-dpr'], 'waits for the first step to settle');
-  r.run(1, 30, 8);
+  r.run(1, 22, 8);
   assert.deepEqual(r.log, ['-dpr', '-dpr']);
 }
 // Undo in reverse order after 20 calm seconds; no flicker when the load returns.
 {
   const r = rig();
-  r.run(8, 30, 8);
+  r.run(8, 22, 8);
   assert.deepEqual(r.log, ['-dpr', '-dpr']);
   r.log.length = 0;
   r.run(19, 60, 5);
@@ -50,7 +50,7 @@ function rig(opts = {}) {
   r.run(1, 60, 5);
   assert.deepEqual(r.log, ['+dpr']);
   // The load comes back right after the undo: step down again and wait twice as long.
-  r.run(4, 30, 8);
+  r.run(4, 22, 8);
   assert.deepEqual(r.log, ['+dpr', '-dpr']);
   assert.equal(r.g.wait, 40);
   r.log.length = 0;
@@ -60,7 +60,7 @@ function rig(opts = {}) {
   assert.deepEqual(r.log, ['+dpr']);
   // A main thread near full is not headroom, whatever the frame rate.
   r.log.length = 0;
-  r.run(400, 60, 12);
+  r.run(400, 34, 20);
   assert.deepEqual(r.log, []);
 }
 // A frame cap (battery saver) sets the goal; the phone aims at an even 30.
@@ -82,10 +82,24 @@ function rig(opts = {}) {
   r.run(1, 20, 8);
   assert.deepEqual(r.log, ['-dpr']);
 }
+// A display held at 30 Hz (Low Power Mode) with light frames is not slow; heavy frames at 30 still are.
+{
+  const r = rig({ aim: 33 });
+  r.run(60, 30, 9);
+  assert.deepEqual(r.log, []);
+  r.run(4, 30, 30);
+  assert.deepEqual(r.log, ['-reflect']);
+}
+// A strong PC that drives at a steady 37 to 45 fps keeps its look.
+{
+  const r = rig({ aim: 33 });
+  for (let i = 0; i < 300; i++) r.g.sample(37 + (i % 9), 20);
+  assert.deepEqual(r.log, []);
+}
 // Hidden tab or no measurement resets the counters.
 {
   const r = rig();
-  r.run(2, 30, 8); r.g.sample(0, 0); r.run(2, 30, 8);
+  r.run(2, 22, 8); r.g.sample(0, 0); r.run(2, 22, 8);
   assert.deepEqual(r.log, []);
 }
 console.log('frame-guard ok');

@@ -15,7 +15,7 @@
 // actions: { dpr(scale) -> undo fn | null, reflect() -> undo fn | null,
 //            quality() -> undo fn | null } ; any may be missing.
 // grace: measured seconds ignored at the start (loading and first shader builds).
-export function frameGuard({ aim = 50, actions = {}, slowFor = 3, settle = 4, upAfter = 20, maxWait = 320, grace = 0 } = {}) {
+export function frameGuard({ aim = 30, actions = {}, slowFor = 3, settle = 4, upAfter = 20, maxWait = 320, grace = 0 } = {}) {
   const stack = [];
   let slow = 0, calm = 0, since = 1e9, wait = upAfter, lastUp = -1e9, t = 0, dprSteps = 0;
   const state = { cpuBound: false, steps: stack, get wait() { return wait; } };
@@ -51,7 +51,9 @@ export function frameGuard({ aim = 50, actions = {}, slowFor = 3, settle = 4, up
     if (grace > 0) { grace--; return null; }
     const goal = cap ? Math.min(aim, cap * .9) : aim, frame = 1000 / fps;
     state.cpuBound = work > .7 * frame;
-    if (fps < goal) {
+    // A display held at 30 Hz (Low Power Mode, battery saver) with little work per frame is not slow.
+    const held = fps >= 28.5 && fps <= 31.5 && work < .5 * frame;
+    if (fps < goal && !held) {
       calm = 0;
       if (++slow < slowFor || since < settle) return null;
       // Needed again soon after an undo: wait longer before the next try.

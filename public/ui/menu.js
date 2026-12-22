@@ -38,7 +38,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 끊김 보호 (lib/frame-guard.js): 몇 초 동안 느리면 CPU와 GPU 중 어느 쪽이 막혔는지 보고 한 단계씩 낮추고,
   // 한동안 여유가 있으면 거꾸로 되돌린다. 화질을 직접 고른 경우에는 반사 갱신만 늦춘다.
   let slowSaid = 0;
-  const qDown = { ultra: 'high', high: 'med', med: 'low' }, aim = touch ? 28 : 50;
+  const qDown = { ultra: 'high', high: 'med', med: 'low' }, aim = touch ? 28 : 33; // PC: a steady 37 to 45 fps keeps the chosen look; only clearly uneven play steps down
   const guard = frameGuard({ aim, grace: 12, actions: {
     dpr(f) {
       const r = G()?.renderer; if (s.q || !r) return null;
