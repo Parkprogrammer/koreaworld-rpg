@@ -24,7 +24,7 @@ const NOISE = /* glsl */ `
 
 // 한강 사진을 참고한 색과 거리감의 근사치. 반사와 화면에 같은 산란광을 쓴다.
 const CLOUDS = /* glsl */ `
-  float cover = 0., evolve = time * cloudSpeed * 300.;
+  float evolve = time * cloudSpeed * 300., cover = 0.;
   float h = max(0., direction.y), lit = step(0., vSunDirection.y);
   float forwardLobe = max(cosTheta, 0.);
   float sunward = forwardLobe * forwardLobe;

@@ -14,7 +14,7 @@ setSkyFrag(JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag
 SkyProbe.prototype.fromScene = () => ({ texture: {}, dispose() {} });
 const doc = globalThis.document, now = Date.now;
 Date.now = () => Date.parse('2026-12-22T12:00:00+09:00');
-globalThis.document = { getElementById: () => null };
+globalThis.document = { getElementById: () => null, baseURI: new URL('../public/', import.meta.url).href };
 try {
   const { set } = sunTimes(37.4985, 127.0274, Date.now()), at = id => presets.findIndex(p => p.id === id);
   let hour = set;
