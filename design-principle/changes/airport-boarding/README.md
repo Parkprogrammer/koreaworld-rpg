@@ -18,6 +18,6 @@ Chrome at summer noon in Korean on the lowest quality preset. The comparison iso
 | 01번 탑승구와 운항표 / Gate 01 | [before](gate/pc-before.png) · [after](gate/pc-after.png) · [diff](gate/pc-diff.png) | [before](gate/mobile-before.png) · [after](gate/mobile-after.png) · [diff](gate/mobile-diff.png) |
 | 기내 및 조종 선택 / Cabin and pilot option | [before](cabin/pc-before.png) · [after](cabin/pc-after.png) · [diff](cabin/pc-diff.png) | [before](cabin/mobile-before.png) · [after](cabin/mobile-after.png) · [diff](cabin/mobile-diff.png) |
 
-기내는 앞문에서 30열 방향을 본 화면입니다. GIF는 게임 시계를 제주행 KO101편에 맞춘 후 보행 입력으로 이동하는 실제 게임 프레임입니다. 보안검색과 탑승구 개방을 기다리고 기내에 들어가 조작 없이 출발합니다. 대기와 지상 이동을 압축했습니다. 512×288, 463프레임, 46.3초입니다.
+기내는 앞문에서 30열 방향을 본 화면입니다. GIF는 게임 시계를 제주행 KO101편에 맞춘 후 보행 입력으로 이동하는 실제 게임 프레임입니다. 보안검색과 탑승구 개방을 기다리고 기내에 들어가 조작 없이 출발합니다. 대기와 지상 이동을 압축했습니다. 480×270, 463프레임, 46.3초입니다.
 
-The cabin view looks toward row 30 from the front door. The GIF uses game frames with a reproducible clock for KO101 to Jeju. Walking inputs take the player through security and the timed gate. Departure is automatic from inside the cabin. Waiting and taxiing are accelerated. The recording is 512×288 with 463 frames over 46.3 seconds.
+The cabin view looks toward row 30 from the front door. The GIF uses game frames with a reproducible clock for KO101 to Jeju. Walking inputs take the player through security and the timed gate. Departure is automatic from inside the cabin. Waiting and taxiing are accelerated. The recording is 480×270 with 463 frames over 46.3 seconds.
