@@ -103,11 +103,12 @@ with sync_playwright() as p:
     out["frames"] = pg.evaluate("window.__game.worldFrames")
     assert pg.evaluate("window.__game.renderer.info.render.frame") > before, "3D world failed to start"
     assert pg.evaluate("window.__game.worldFrames > 0"), "no City frame rendered"
+    pg.close() # a second city on the same two cores would starve the phone
     # A phone starts the same build in Pyongyang, coming back by itself to the place
     # where the browser closed the last page.
     t1 = time.time()
     lat, lon = 39.0194, 125.7528
-    phone = b.new_context(viewport={"width": 390, "height": 664}, device_scale_factor=1, has_touch=True, is_mobile=True, reduced_motion="reduce")
+    phone = b.new_context(viewport={"width": 390, "height": 664}, device_scale_factor=0.5, has_touch=True, is_mobile=True, reduced_motion="reduce")
     m = phone.new_page()
     m.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
     m.on("pageerror", lambda e: errors.append("Pyongyang on a phone: " + str(e)))
@@ -116,7 +117,11 @@ with sync_playwright() as p:
     m.add_init_script("""if (!sessionStorage.getItem('koop.run')) { const t = Date.now() - 5000;
       sessionStorage.setItem('koop.run', JSON.stringify({ t0: t - 60000, t, play: true, lat: %s, lon: %s })); }""" % (lat, lon))
     m.goto(sys.argv[1], wait_until="domcontentloaded", timeout=20000)
-    m.wait_for_function("() => window.__game?.worldFrames >= 2 && getComputedStyle(document.getElementById('loading')).display === 'none'", timeout=90000)
+    try:
+        m.wait_for_function("() => window.__game?.worldFrames >= 2 && getComputedStyle(document.getElementById('loading')).display === 'none'", timeout=90000)
+    except Exception:
+        print("Phone at", m.evaluate("() => [document.getElementById('lmsg')?.textContent, document.getElementById('ld-pct')?.textContent, document.getElementById('start')?.style.display, window.__game?.worldFrames]"), errors[:10], file=sys.stderr)
+        raise
     got = m.evaluate("() => { const r = __koopRun(); return { lat: r.lat, lon: r.lon, play: r.play, ends: JSON.parse(localStorage.getItem('koop.ends') || '[]').map(e => e.why) }; }")
     assert got["play"] and abs(got["lat"] - lat) < 0.01 and abs(got["lon"] - lon) < 0.01, "started somewhere else: " + str(got)
     assert got["ends"] == ["closed-by-browser"], str(got)
