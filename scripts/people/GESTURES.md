@@ -82,8 +82,6 @@ An umbrella that changes hands or covers two people is still today's model, with
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
 - In the shared crowd clear lenses of glasses are left out (only the frame is drawn), and jacket patterns need the person of `people.make()`.
 
-- Worn things are not in the shared crowd shapes yet, so they need the person of `people.make()` until `fit()` is used in the worker.
-
 ## The player in every place
 
 `public/people/player-moves.js` adds the movements that only the player makes: `leap`, `thrown`, `sprawl`, `sleep`, `stir`, `scrub`, `wash_face`, `wash_hair`, `pour`, `sort`, `pat`, `gamepad`, `sing`, `handle`, `grab`, `duck`, `tuck`, `drive`, `breaststroke_swim`, `crawl_swim`, `climb_out`.
