@@ -91,6 +91,14 @@ export class GameRenderer extends WebGPURenderer {
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
   }
+  // The game draws several scenes over each other in draw(), with its usual calls. The first scene names the picture.
+  layers(scenes, camera, draw) {
+    const [scene, ...others] = scenes;
+    this.release(); paintCells(this);
+    if (scenes.map(s => keepEnvironment(s)).some(Boolean)) this.picture?.refresh();
+    if (!this.initialized || this.picture?.takes(scene, camera) && this.picture.render(scene, camera, draw, others)) return;
+    draw();
+  }
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
     if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
