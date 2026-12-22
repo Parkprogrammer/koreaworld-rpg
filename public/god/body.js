@@ -357,6 +357,14 @@ const FAM = [[/배우자/, 'sp'], [/자녀/, 'ch'], [/손자녀/, 'gc'], [/어�
 export function familyOf(n) {
   const ft = String(n.family_type || '').replace('(한부모)', '').replace('편부모', '어머니'), age = +n.age || 35, f = /여/.test(n.sex), out = [];
   if (/혼자/.test(ft)) return out;
+  // 거리 인구는 가구 유형이 크기뿐이다('부부 가구', '3인 가구', ...). 누구와 사는지는 나이로 정한 추정 (138회차):
+  //   30세 아래는 부모(4인부터 형제자매도), 그 위는 배우자와 자녀, 5인 이상은 부모나 손주를 더한다.
+  const sz = /^부부 가구$/.test(ft) ? 2 : +(ft.match(/^(\d)인(?: 이상)? 가구$/)?.[1] || 0);
+  if (sz > 1) {
+    if (sz === 2) out.push(noSpouse(n) ? (age < 35 ? 'mo' : 'ch') : 'sp');
+    else if (age < 30) out.push('mo', 'fa', ...(sz > 3 ? ['sb'] : []));
+    else out.push(...(noSpouse(n) ? [] : ['sp']), 'ch', ...(sz > 4 ? [age >= 60 ? 'gc' : 'mo'] : []));
+  }
   for (const [re, k] of FAM) {
     if (k === 'sp' && (noSpouse(n) || /배우자 별거/.test(ft))) continue;
     if (re.test(ft) && !(k === 'ch' && /손자녀/.test(ft) && !/[^손]자녀/.test(ft))) out.push(k);

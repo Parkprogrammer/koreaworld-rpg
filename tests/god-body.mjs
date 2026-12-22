@@ -127,6 +127,16 @@ console.log('god-body: ok');
 // 7) 가족(가구 유형 추정)과 떠나 있던 동안의 지갑
 const { familyOf, settleWallet } = await import('../public/god/body.js');
 const fam = (ft, age, sex = '남자') => familyOf({ family_type: ft, age, sex }).map(x => x.l).join(',');
+// 거리 인구의 가구 유형은 크기뿐이다: 누구와 사는지는 나이로 정한다 (추정)
+assert.equal(fam('1인 가구', 40), '');
+assert.equal(fam('부부 가구', 40), '아내');
+assert.equal(fam('부부 가구', 40, '여자'), '남편');
+assert.equal(fam('3인 가구', 10), '엄마,아빠');
+assert.equal(fam('4인 가구', 22), '엄마,아빠,동생');
+assert.equal(fam('3인 가구', 45), '아내,첫째');
+assert.equal(fam('5인 이상 가구', 45), '아내,첫째,어머니');
+assert.equal(fam('5인 이상 가구', 70, '여자'), '남편,아들,손주');
+assert.equal(familyOf({ family_type: '부부 가구', age: 50, sex: '남자', marital_status: '이혼' }).map(x => x.k).join(','), 'ch', '배우자가 없는 2인 가구는 자녀와');
 assert.equal(fam('혼자 거주', 30), '');
 assert.equal(fam('자녀와 거주 (한부모)', 51, '여자'), '첫째', '한부모를 부모로 읽지 않는다');
 assert.equal(fam('배우자,자녀와 거주', 41), '아내,첫째');
