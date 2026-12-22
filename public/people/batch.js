@@ -143,7 +143,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
       // expression() and friends use the attribute before three declares it
       vs = 'attribute vec2 tag; int who; flat varying ivec2 vWho; uniform highp sampler2D uSettings;\n' + vs.replace('attribute vec2 tag;', '');
       vs = main(vs, `who = int(getIndirectIndex(gl_DrawID)); vWho = ivec2(who, int(tag.x)); ${v.load(false)}`);
-      if (/^(hair|soft)$/.test(kind)) { vs = 'flat varying float vLite;\n' + main(vs, `vLite = tag.y > .5 ? 1. : ${LITE};\n`); fs = 'flat varying float vLite;\n' + fs.replace(/texture2D\(\s*map\s*,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv) * vec4(vec3(vLite), 1.)'); }
+      if (/^(hair|soft)$/.test(kind)) { vs = 'flat varying float vLite;\n' + main(vs, `vLite = tag.y > .5 ? 1. : ${LITE};\n`); fs = 'flat varying float vLite;\n' + fs.replace(/texture2D\(\s*map\s*,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv) * vec4(vLite, 1., 1., 1.)'); }
       let head = `precision highp sampler2DArray; flat varying ivec2 vWho; uniform highp sampler2D uSettings;\n${Object.keys(own).filter(k => k.startsWith('at_')).map(k => `float ${k};`).join(' ')}\n`;
       for (const [key, list] of Object.entries(arrays)) {
         for (const a of list) { head += `uniform sampler2DArray ${a.name};\n`; sh.uniforms[a.name] = a.texture; }
