@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { availableParallelism } from 'node:os';
 import { createInterface } from 'node:readline';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -427,10 +427,14 @@ function helperTests(before, after, available) {
 }
 
 // Every file that the WebGPU scenes load, read from the scenes, so that a new one needs no line here.
+// The planning jobs check out only a few files, so there the scenes come from git.
 let sceneFiles;
-export function webgpuScenes() {
-  return sceneFiles ||= new Set(['tests/webgpu/scenes.js', ...readdirSync('tests/webgpu/scenes').map(f => 'tests/webgpu/scenes/' + f)]
-    .flatMap(f => [...readFileSync(f, 'utf8').matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
+export function webgpuScenes(whole = existsSync('tests/webgpu/scenes')) {
+  if (sceneFiles) return sceneFiles;
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+  const names = whole ? readdirSync('tests/webgpu/scenes').map(f => 'tests/webgpu/scenes/' + f) : git('ls-tree', '--name-only', 'HEAD', 'tests/webgpu/scenes/').trim().split('\n');
+  return sceneFiles = new Set(['tests/webgpu/scenes.js', ...names].flatMap(f => [...(whole ? readFileSync(f, 'utf8') : git('show', 'HEAD:' + f))
+    .matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
 }
 
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {

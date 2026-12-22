@@ -121,7 +121,6 @@ assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  pus
 // The job that can write must take its code from main only.
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);
-assert.match(yml, /^ +tests\/webgpu\/$/m, 'choosing tests reads the WebGPU scenes');
 assert.match(yml, /^  push:\n    branches: \[main\]/m, 'a PR merged by hand is published too');
 assert.doesNotMatch(yml, /head\.(ref|sha)|npm (ci|install|run)/);
 const blamer = readFileSync('.github/workflows/merge-train-blame.yml', 'utf8');
