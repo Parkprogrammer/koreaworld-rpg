@@ -1,7 +1,7 @@
 // toneMapped: false means "this is the colour on the screen": lit signs, screens, lamp panels, soft shadows under feet.
 // WebGLRenderer skips the camera curve for them. Here the curve runs once over the finished picture, so such a material
 // writes the light that the curve turns back into its colour. This is acesFilmicToneMapping of Three, solved backwards.
-import { Matrix3, NormalBlending } from 'three/webgpu';
+import { AdditiveBlending, Matrix3, NormalBlending } from 'three/webgpu';
 import { Fn, clamp, dot, max, mat3, mix, output, sRGBTransferEOTF, toneMappingExposure, vec3, vec4 } from 'three/tsl';
 
 const back = rows => { const m = new Matrix3().set(...rows).invert(); return mat3(m); };
@@ -20,12 +20,17 @@ const beforeCurve = Fn(([shown]) => {
 const cover = (c, material) => material.transparent && material.blending === NormalBlending
   ? mix(c.a.clamp().oneMinus().pow(2.5).oneMinus(), c.a, dot(c.rgb, vec3(.2126, .7152, .0722)).clamp().sqrt()) : c.a;
 
+// Glows are added to what is there. Their fading belongs to the screen colour (hence the power), or the faint rim grows
+// as bright as the core.
+const lightOf = (rgb, c, material) => material.blending === AdditiveBlending && !material.premultipliedAlpha
+  ? vec4(beforeCurve(rgb.mul(c.a.clamp().pow(2.2))), 1) : vec4(beforeCurve(rgb), cover(c, material));
+
 // from is the colour the material had so far, or null for the usual one.
 export const displayColour = (from, material) => Fn(builder => {
   const c = vec4(from || output).toVar();
   // Only the world picture gets the curve. A still in a scene of its own is already in screen colours.
   if (!builder.renderer.getMRT()) return c;
-  return vec4(beforeCurve(c.rgb), cover(c, material));
+  return lightOf(c.rgb, c, material);
 })();
 
 // A whole shader of the game that leaves out Three's tone mapping writes screen colours too: the night sky,
@@ -33,5 +38,6 @@ export const displayColour = (from, material) => Fn(builder => {
 export const screenShader = (builder, c, material, encoded) => {
   if (!builder.renderer.getMRT()) return c;
   const linear = vec4(encoded ? sRGBTransferEOTF(c.rgb.clamp()) : c.rgb.max(0), c.a).toVar();
-  return vec4(beforeCurve(linear.rgb).add(max(c.rgb.sub(1), 0).mul(2)), cover(linear, material));
+  const light = lightOf(linear.rgb, linear, material);
+  return vec4(light.rgb.add(max(c.rgb.sub(1), 0).mul(2)), light.a);
 };
