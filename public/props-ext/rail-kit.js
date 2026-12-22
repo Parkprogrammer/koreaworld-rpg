@@ -7,7 +7,9 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-export function railKit() {
+// lite: 멀리서 볼 모델. 같은 설계에서 몇 픽셀도 안 되는 부품(가는 관, 작은 상자, 창틀의 두께, 모서리 깎기)만 빼고
+//   둘레 나눔을 반으로 줄인다. 크기, 색, 윤곽은 가까운 모델과 같다.
+export function railKit({ lite = false } = {}) {
   const P = [], N = [], C = [], E = [], F = [], I = [];
   let fr = { x: 0, y: 0, z: 0, sx: 1, sz: 1 };
   // 그 자리와 뒤집힘 안에서 그림: sx = -1이면 왼쪽 옆면, sz = -1이면 뒤쪽 끝
@@ -44,8 +46,9 @@ export function railKit() {
   function fan(ring, m) { const c = ring.reduce((s, q) => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length, s[2] + q[2] / ring.length], [0, 0, 0]), n = unit(cross(sub(ring[1], c), sub(ring[0], c)).map(v => -v)); const o = vert(c, n, m), v = ring.map(q => vert(q, n, m)); for (let i = 0; i < v.length; i++) face(o, v[i], v[(i + 1) % v.length]); }
   // 모서리를 깎은 상자: 가운데 x, y, z와 크기, b는 깎는 폭
   function box(x, y, z, sx, sy, sz, m, b = .02) {
+    if (lite && [sx, sy, sz].sort((p, q) => p - q)[1] < .2) return;
     // 작은 부품의 모서리 깎기는 몇 걸음 밖에서 안 보인다. 두 번째로 짧은 변이 25 cm 이상이고 깎는 폭이 3 cm 이상일 때만 깎는다
-    b = b < .03 || [sx, sy, sz].sort((p, q) => p - q)[1] < .25 ? 0 : min(b, sx * .45, sy * .45, sz * .45); const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    b = lite || b < .03 || [sx, sy, sz].sort((p, q) => p - q)[1] < .25 ? 0 : min(b, sx * .45, sy * .45, sz * .45); const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     if (b < .004) {
       const v = (i, j, k) => [x + i * hx, y + j * hy, z + k * hz];
       quad(v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1), m); quad(v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1), m);
@@ -62,13 +65,23 @@ export function railKit() {
   const frame = d => { const u = unit(d), t = abs(u[1]) > .93 ? [1, 0, 0] : [0, 1, 0], s = unit(cross(t, u)); return [s, cross(u, s), u]; };
   // 축 둘레로 돌린 모양: o에서 축 d, prof [[축 거리, 반지름], ...] (축 방향으로 늘어나는 순서)
   function lathe(o, d, prof, m, seg = 20, crease = 32) {
-    seg = min(seg, round(max(...prof.map(q => q[1]))));
+    const R = max(...prof.map(q => q[1])), len = abs(prof.at(-1)[0] - prof[0][0]) * hypot(...d);
+    if (lite) {
+      const lit = (typeof m === 'function' ? m(prof.length - 2) : m)?.[5]; // 등은 작아도 남긴다
+      if (!lit && (R < .03 || (R < .13 && len < .5))) return; // 난간, 볼트, 애자, 스프링
+      // 옆모습은 양 끝과 가장 굵은 곳만 남긴다
+      const w = prof.findIndex(q => q[1] === R), e = prof.findLastIndex(q => q[1] === R), keep = R > .8 ? prof.map((_, i) => i) : [...new Set([0, w, e, prof.length - 1])];
+      if (typeof m === 'function') { const f = m, at = keep.map(i => min(i, prof.length - 2)); m = i => f(at[i]); }
+      prof = keep.map(i => prof[i]);
+    }
+    seg = min(seg, round(R)); if (lite && R < .8) seg = max(6, seg >> 1);
     const [s, t, u] = frame(d), rows = prof.map(([l, r]) => Array.from({ length: seg }, (_, k) => { const a = k / seg * 2 * PI, c = cos(a) * r, q = -sin(a) * r; return [o[0] + u[0] * l + s[0] * c + t[0] * q, o[1] + u[1] * l + s[1] * c + t[1] * q, o[2] + u[2] * l + s[2] * c + t[2] * q]; }));
     grid(rows, typeof m === 'function' ? i => m(i) : m, { closed: true, crease });
   }
   function rod(a, b, r, m, seg = 10, r2 = r) { const l = hypot(...sub(b, a)); lathe(a, sub(b, a), [[0, 0], [0, r], [l, r2], [l, 0]], m, seg); }
   // 꺾인 관: 꼭짓점마다 앞뒤 방향의 평균에 수직인 고리
   function tube(pts, r, m, seg = 8) {
+    if (lite) { if (r < .02) return; pts = pts.length > 3 ? pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1) : pts; seg = 3; }
     seg = min(seg, r < .02 ? 4 : round(r));
     let s = null; const rows = pts.map((p, i) => {
       const u = unit(sub(pts[min(i + 1, pts.length - 1)], pts[max(i - 1, 0)])); s = s ? unit(sub(s, u.map(v => v * (s[0] * u[0] + s[1] * u[1] + s[2] * u[2])))) : frame(u)[0]; const t = cross(u, s);
@@ -86,7 +99,7 @@ export function railKit() {
     const a = st.length - 1; quad(Q[a][0], O[a][0], O[a][1], Q[a][1], m); quad(O[0][0], Q[0][0], Q[0][1], O[0][1], m);
   }
   const data = () => ({ position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), aE: new Float32Array(E), aF: new Float32Array(F), index: P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I) });
-  return { at, sides, ends, tri, quad, quadN, grid, fan, box, lathe, rod, tube, plate, data };
+  return { lite, at, sides, ends, tri, quad, quadN, grid, fan, box, lathe, rod, tube, plate, data };
 }
 export function toGeometry(T, d) { const g = new T.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aE', 1], ['aF', 2]]) g.setAttribute(k, new T.BufferAttribute(d[k], n)); g.setIndex(new T.BufferAttribute(d.index, 1)); return g; }
 
@@ -119,17 +132,18 @@ export function wall(k, S, cols, bands) {
   const rr = (z0, z1, y0, y1, r, s = 5) => { const o = []; r = min(r, (z1 - z0) / 2 - .001, (y1 - y0) / 2 - .001); for (const [cz, cy, a0] of [[z0 + r, y0 + r, 1.5], [z0 + r, y1 - r, 0], [z1 - r, y1 - r, .5], [z1 - r, y0 + r, 1]]) for (let i = 0; i < s; i++) { const a = (a0 + .5 * i / (s - 1)) * PI; o.push([cz - r * cos(a), cy + r * sin(a)]); } return o; };
   // 뚫린 칸: 칸 네모와 둥근 구멍 사이를 m으로 채우고(없으면 건너뜀), 테(rim), 안쪽 깊이, 유리
   function hole(z0, z1, y0, y1, { fill, edge = 0, r = .08, off = 0, rim, rimW = .03, lip = .01, deep = .03, glass, seats, blind, seg = r > .1 ? 4 : 3 } = {}) {
+    if (k.lite) { seg = 2; r = .02; seats = null; if (rim) rimW = max(rimW, .03); } // 멀리서는 네모 구멍과 유리만
     const a0 = z0 + (edge.z ?? edge), a1 = z1 - (edge.z ?? edge), b0 = y0 + (edge.y ?? edge), b1 = y1 - (edge.y ?? edge), H = rr(a0, a1, b0, b1, r, seg), n = H.length, at = ([z, y], o) => X(z, y, off + o);
     if (fill) {
       const corner = [[z0, y0], [z0, y1], [z1, y1], [z1, y0]], q = p => at(p, 0), t = (a, b, c) => { const nn = nrm((y0 + y1) / 2); k.quadN([q(a), q(b), q(c), q(c)], [nn, nn, nn, nn], typeof fill === 'function' ? fill(a) : fill); };
       for (let c = 0; c < 4; c++) { for (let i = 0; i + 1 < seg; i++) t(corner[c], H[c * seg + i + 1], H[c * seg + i]); const e = H[c * seg + seg - 1], f = H[(c + 1) % 4 * seg]; t(corner[c], corner[(c + 1) % 4], f); t(corner[c], f, e); }
     }
     const inset = d => rr(a0 + d, a1 - d, b0 + d, b1 - d, max(.004, r - d), seg), rows = [];
-    if (rim) rows.push(H.map(p => at(p, 0)), H.map(p => at(p, lip)), inset(rimW).map(p => at(p, lip)), inset(rimW + .004).map(p => at(p, -deep)));
+    if (rim && !k.lite) rows.push(H.map(p => at(p, 0)), H.map(p => at(p, lip)), inset(rimW).map(p => at(p, lip)), inset(rimW + .004).map(p => at(p, -deep)));
     else rows.push(H.map(p => at(p, 0)), inset(.004).map(p => at(p, -deep)));
     const loop = rows.map(w => [...w, w[0]].reverse());
-    k.grid(loop, rim || [.02, .02, .022, .8, 0, 0], { crease: 30 });
-    const g = inset(rim ? rimW + .004 : .004); if (glass) k.fan(g.map(p => at(p, -deep)), glass);
+    if (!k.lite) k.grid(loop, rim || [.02, .02, .022, .8, 0, 0], { crease: 30 });
+    if (k.lite) deep = 0; const g = k.lite ? H : inset(rim ? rimW + .004 : .004); if (glass) k.fan(g.map(p => at(p, -deep)), glass);
     const d0 = (rim ? rimW : 0) + .01, gz0 = a0 + d0, gz1 = a1 - d0, gy0 = b0 + d0, gy1 = b1 - d0;
     if (seats) for (const [z, w, hh, m] of seats) { const c0 = max(gz0, z - w / 2), c1 = min(gz1, z + w / 2); if (c1 - c0 > .12) k.fan(rr(c0, c1, gy0, gy0 + hh, .07, 4).map(p => at(p, -deep + .007)), m); }
     if (blind) k.fan(rr(gz0, gz1, gy1 - blind[0], gy1, .02, 2).map(p => at(p, -deep + .01)), blind[1]);
