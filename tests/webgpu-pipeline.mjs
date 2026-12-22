@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { launch } from './helpers/webgpu-browser.mjs';
 import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
 
 const root = process.cwd(), save = process.argv[2], types = { '.js': 'text/javascript', '.html': 'text/html' }, W = 480, H = 270;
@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 const at = (a, x, y) => [...a.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
 const luma = (a, x, y, r = 3) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const p = at(a, x + i, y + j); s += .21 * p[0] + .72 * p[1] + .07 * p[2]; n++; } return s / n; };
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); return s / (a.length / 4); };

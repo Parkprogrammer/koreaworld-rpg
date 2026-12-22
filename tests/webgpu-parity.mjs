@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { launch } from './helpers/webgpu-browser.mjs';
 import { sampled } from './helpers/coverage.mjs';
 
 const root = process.cwd(), types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
@@ -15,9 +15,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-// CI's Node runner provides system Chrome without a Playwright download.
-const executablePath = process.env.CHROMIUM_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(file => fs.existsSync(file));
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] });
+const browser = await launch();
 // Rounding on hard edges differs between drivers. A wrong formula moves far more pixels than this.
 const LIMIT = { mean: .25, share: .004 };
 let compared = 0;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { launch } from './helpers/webgpu-browser.mjs';
 
 const root = process.cwd();
 const html = `<!doctype html><meta charset=utf-8>
@@ -107,7 +107,7 @@ const server = http.createServer((req, res) => {
   send('text/javascript', fs.readFileSync(file));
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] });
+const browser = await launch();
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log(String(e)));
