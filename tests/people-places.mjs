@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { createActor } from '../public/people/gestures.js';
 import { createHabits } from '../public/people/habits.js';
 import { dressFor } from '../public/people/street.js';
+import { skirts } from '../public/people/people.js';
 import { pickClip } from '../public/people/actor.js';
-import { lift } from '../public/people/drape.js';
+import { lift, resting } from '../public/people/drape.js';
 import { needsShorts, hemOf, shortsFrom, openBelow, covers, sunk } from '../public/people/shorts.js';
 import { NAMES } from '../public/people/props.js';
 import { keepDoing } from '../public/npc/citizen-double.js';
@@ -69,4 +70,19 @@ assert.equal(dressFor({ duty: true, avatar: { colors: { top: '#287582' } } }).dy
   assert.deepEqual(covers(s, [s, short, coat]), [coat]); assert.deepEqual(covers(short, [short, top, coat]), [top, coat]);
   const v = Float32Array.from(at), out = Float32Array.from({ length: n * 3 }, (_, i) => +(i % 3 === 2)), thin = sunk(v, out, tris, [short]); assert.ok(thin.every((x, i) => (i % 3 === 2 ? x < 0 && x > -.007 : x === v[i]))); assert.deepEqual(sunk(v, out, tris, [coat]), v);
 }
-console.log('people places ok: shop work, clothes, sofas, scooters, police, laps and skirts');
+// 8. in a run a skirt holds the thigh back enough to cover it, and on somebody lying down it rests on the legs instead of standing up like a tent
+{
+  const I = [0, 0, 0, 1], bone = (name, parent, bindP) => ({ name, parent, bindP, bindQ: I }), list = [bone('Hips', null, [0, .9, 0]), ...['L', 'R'].flatMap((s, i) => { const x = i ? -.1 : .1; return [bone(`UpperLeg.${s}`, 'Hips', [x, .85, 0]), bone(`LowerLeg.${s}`, `UpperLeg.${s}`, [x, .45, 0]), bone(`Foot.${s}`, `LowerLeg.${s}`, [x, .05, 0]), bone(`Skirt.F${s}`, 'Hips', [x, .85, .05]), bone(`Skirt.B${s}`, 'Hips', [x, .85, -.05])]; })];
+  const bones = Object.fromEntries(list.map(b => [b.name, new THREE.Group()])), x = new THREE.Vector3(1, 0, 0), lift = (n, a) => bones[n].quaternion.setFromAxisAngle(x, -a), lean = () => -2 * Math.asin(bones['UpperLeg.L'].quaternion.x), calf = () => bones['UpperLeg.L'].quaternion.clone().multiply(bones['LowerLeg.L'].quaternion);
+  const closed = skirts(THREE, bones, list, 0, [], .1, true), open = skirts(THREE, bones, list, 0, [], 9);
+  lift('UpperLeg.L', 1.35); lift('LowerLeg.L', -1.6); lift('UpperLeg.R', -.4); open(); assert.ok(Math.abs(lean() - 1.35) < 1e-6);
+  const before = calf(); closed(); assert.ok(lean() > .8 && lean() < .96, `thigh ${lean()}`); assert.ok(before.angleTo(calf()) < 1e-4); const kept = lean(); closed(); assert.ok(kept - lean() < .1);
+  lift('UpperLeg.L', .5); closed(); assert.ok(Math.abs(lean() - .5) < 1e-6);
+  lift('UpperLeg.L', .1); lift('LowerLeg.L', 0); lift('UpperLeg.R', .1); assert.equal(closed(), ''); lift('Hips', 1.5); lift('UpperLeg.L', 1.5); lift('UpperLeg.R', 1.5); assert.equal(closed(), 'lie');
+  const skin = [], bell = []; for (const s of [-1, 1]) for (let y = .05; y < .95; y += .02) for (let a = 0; a < 6.28; a += .3) skin.push(s * .1 + .07 * Math.cos(a), y, .07 * Math.sin(a));
+  for (let y = .2; y < .95; y += .05) for (let a = 0; a < 6.28; a += .1) { const r = .16 + (.95 - y) * .4; bell.push(r * Math.cos(a), y, r * Math.sin(a)); }
+  const add = resting({ position: bell }, { position: skin, joints: new Uint8Array(skin.length / 3 * 4) }, list); let tall = 0, knee = 1;
+  for (let i = 0; i < bell.length; i += 3) if (bell[i + 1] < .8) { const z = bell[i + 2] + add[i + 2]; tall = Math.max(tall, z); if (Math.abs(Math.abs(bell[i]) - .1) < .03 && bell[i + 2] > .1) knee = Math.min(knee, z); }
+  assert.ok(tall < .13, `the skirt stands ${tall} m high`); assert.ok(knee > .07, `a leg comes through, ${knee}`);
+}
+console.log('people places ok: shop work, clothes, sofas, scooters, police, laps, skirts in a run and on the ground');

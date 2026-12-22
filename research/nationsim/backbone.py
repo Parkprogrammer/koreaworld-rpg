@@ -51,6 +51,7 @@ from nationsim.backend import Backend  # noqa: E402
 from nationsim.clock import WorldClock  # noqa: E402
 from nationsim.engine import Engine  # noqa: E402
 from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile, stop_on_stdin_close  # noqa: E402
+from nationsim.kr_calibrator import KoreanStatsCalibrator  # noqa: E402
 from nationsim.macro_bridge import MacroCoupler, MacroHttpClient, MindSocialClient  # noqa: E402
 from nationsim.plans import ACT_NAMES  # noqa: E402
 from nationsim.schedule import DaySchedule  # noqa: E402
@@ -630,12 +631,14 @@ class BackboneFanout(Fanout):
     """Fanout subclass adding async {"chat": ...}, {"oracle": ...}, {"policy": ...}, {"shock": ...} routing,
     order-independent JSON command dispatch, and client count change notification for active/idle wakeup."""
 
-    def __init__(self, *args, on_chat=None, on_oracle=None, on_policy=None, on_shock=None, on_client_change=None, **kwargs):
+    def __init__(self, *args, on_chat=None, on_oracle=None, on_policy=None, on_shock=None, on_calibrate=None, on_panel=None, on_client_change=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.on_chat = on_chat
         self.on_oracle = on_oracle
         self.on_policy = on_policy
         self.on_shock = on_shock
+        self.on_calibrate = on_calibrate
+        self.on_panel = on_panel
         self.on_client_change = on_client_change
 
     def _consume_ask_budget(self, c: Client, relay: bool) -> str | None:
@@ -803,6 +806,12 @@ class BackboneFanout(Fanout):
                 if "shock" in data:
                     self._start_macro_cmd(c, "shock", self.on_shock, data)
                     continue
+                if "calibrate" in data:
+                    self._start_macro_cmd(c, "calibrate", self.on_calibrate, data)
+                    continue
+                if "panel" in data:
+                    self._start_macro_cmd(c, "panel", self.on_panel, data)
+                    continue
                 if "sub" in data:
                     self.stats["sub_msgs"] += 1
                     if not self._allow_sub(c):
@@ -878,6 +887,9 @@ class BackboneServer:
         macro_every: float = 15.0,
         social_every: float = 20.0,
         audit_every: float = 30.0,
+        calibrate_every: float = 60.0,
+        panel_every: float = 45.0,
+        auto_calibrate: bool = True,
         state_dir: str = "",
         checkpoint_every: float = 60.0,
         seed: int = 2026,
@@ -902,16 +914,24 @@ class BackboneServer:
         self.macro_every = max(1.0, float(macro_every))
         self.social_every = max(1.0, float(social_every))
         self.audit_every = max(2.0, float(audit_every))
+        self.calibrate_every = max(2.0, float(calibrate_every))
+        self.panel_every = max(2.0, float(panel_every))
+        self.auto_calibrate = bool(auto_calibrate)
         self.auditor = RealityAuditor()
+        self.calibrator = KoreanStatsCalibrator()
         self.macro_client = MacroHttpClient(self.macro_url, token=self.token) if self.macro_url else None
         self.mind_social_client = MindSocialClient(self.minds_url, token=self.token) if self.minds_url else None
         self.coupler = MacroCoupler(
             self.macro_client,
             mind_social_client=self.mind_social_client,
             auditor=None,  # RealityAuditor runs on self.pool to avoid racing engine state
+            calibrator=self.calibrator,
             macro_every_s=self.macro_every,
             social_every_s=self.social_every,
             audit_every_s=self.audit_every,
+            calibrate_every_s=self.calibrate_every,
+            panel_every_s=self.panel_every,
+            auto_calibrate=self.auto_calibrate,
         )
         self._last_audit_mono: float = -1e9
         self.state_dir = str(state_dir or "")
@@ -944,6 +964,8 @@ class BackboneServer:
             on_oracle=self._oracle,
             on_policy=self._policy,
             on_shock=self._shock,
+            on_calibrate=self._calibrate,
+            on_panel=self._panel,
             on_client_change=self._on_client_change,
         )
 
@@ -1134,16 +1156,49 @@ class BackboneServer:
             "evaluated_utc_ms": rep.get("evaluated_utc_ms"),
         }
 
+    def _panel_summary(self) -> dict | None:
+        ps = self.coupler.panel_survey
+        if not isinstance(ps, dict) or not ps.get("sampleCount"):
+            return None
+        w = ps.get("weighted") if isinstance(ps.get("weighted"), dict) else {}
+        div = ps.get("diversity") if isinstance(ps.get("diversity"), dict) else {}
+        games = ps.get("behavioralGames") if isinstance(ps.get("behavioralGames"), dict) else {}
+        return {
+            "sampleCount": ps.get("sampleCount"),
+            "weighting": ps.get("weighting"),
+            "weightedLifeSat": w.get("meanLifeSat"),
+            "weightedLonelyRate": w.get("lonelyRate"),
+            "weightedStressRate": w.get("stressRate"),
+            "sdRatioVsRef": div.get("sdRatioVsRef"),
+            "modeCollapseRisk": div.get("modeCollapseRisk"),
+            "testRetestConsistency": div.get("testRetestConsistency"),
+            "dictatorShareMean": games.get("dictatorShareMean"),
+            "publicGoodsContribMean": games.get("publicGoodsContribMean"),
+            "estimated": True,
+        }
+
+    def _calibration_summary(self) -> dict:
+        snap = self.calibrator.snapshot()
+        return {
+            "auto_calibrate": self.auto_calibrate,
+            "cycles": snap.get("cycles", 0),
+            "base_gain_k": snap.get("base_gain_k"),
+            "latest": snap.get("latest"),
+            "estimated": True,
+        }
+
     def _run_audit_sync(self) -> dict:
         """Run RealityAuditor on the simulation thread (self.pool) so reading engine arrays never races."""
         snap = self._build_world_snapshot()
         with self.coupler._lock:
             m_state = self.coupler.macro_state
             c_sent = self.coupler.sentiment
+            p_surv = self.coupler.panel_survey
         report = self.auditor.evaluate(
             snap,
             macro_state=m_state,
             sentiment=c_sent,
+            panel_survey=p_surv,
             engine=self.hub.engine,
             regions_obj=self.hub.regions,
         )
@@ -1181,6 +1236,7 @@ class BackboneServer:
             },
             "minds": self._minds_info(),
             "macro": self.coupler.status(),
+            "calibration": self._calibration_summary(),
             "oracle": self._oracle_info(),
             "websockets_pkg": self.websockets_pkg,
         }
@@ -1201,6 +1257,7 @@ class BackboneServer:
             "auth": bool(self.token),
             "macro_connected": bool(self.macro_client and self.macro_client.connected),
             "audit_status": (self.coupler.audit_report or {}).get("status") if isinstance(self.coupler.audit_report, dict) else None,
+            "calibration_cycles": int(self.coupler.calibration_cycles),
         }
 
     def _build_world_snapshot(self) -> dict:
@@ -1239,6 +1296,9 @@ class BackboneServer:
                 "stressRate": sent.get("stressRate"),
                 "estimated": True,
             }
+        psum = self._panel_summary()
+        if psum is not None:
+            out["panel_summary"] = psum
         top_news = self._news_items(3)
         if top_news:
             out["top_news"] = top_news
@@ -1247,7 +1307,7 @@ class BackboneServer:
             out["audit_summary"] = asum
         return out
 
-    # -------------------------------------------------------------------------- commands, ask, chat, macro, audit
+    # -------------------------------------------------------------------------- commands, ask, chat, macro, audit, calibration
     def _command(self, req: dict):
         if "hot" in req:
             n = max(1, min(int(req["hot"]), len(self.hot) or 1))
@@ -1298,12 +1358,82 @@ class BackboneServer:
                     self._build_world_snapshot(),
                     macro_state=self.coupler.macro_state,
                     sentiment=self.coupler.sentiment,
+                    panel_survey=self.coupler.panel_survey,
                 )
             out = {"audit": rep}
             if "rid" in req:
                 out["rid"] = req["rid"]
             return out
+        if "calibration" in req:
+            out = {"calibration": self._get_calibration_payload()}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
         return None
+
+    def _get_calibration_payload(self) -> dict:
+        snap = self.calibrator.snapshot()
+        snap["auto_calibrate"] = self.auto_calibrate
+        snap["coupler_cycles"] = int(self.coupler.calibration_cycles)
+        snap["last_result"] = self.coupler.calibration_result
+        return snap
+
+    async def _calibrate(self, payload: dict) -> dict:
+        force = bool(payload.get("force", False)) if isinstance(payload, dict) else False
+        loop = asyncio.get_running_loop()
+        audit_before = await loop.run_in_executor(self.pool, self._run_audit_sync)
+        snap = self._build_world_snapshot()
+        res = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.coupler.run_calibration(snap, audit_report=audit_before, force=force),
+        )
+        audit_after = await loop.run_in_executor(self.pool, self._run_audit_sync)
+        if isinstance(res, dict):
+            res["audit_after"] = {
+                "status": audit_after.get("status"),
+                "score": audit_after.get("score"),
+                "gapCount": len(audit_after.get("gaps") or []),
+            }
+            res["ledger"] = self.calibrator.snapshot()
+            res["estimated"] = True
+        return res
+
+    async def _get_panel_payload(self) -> tuple[int, dict]:
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        if self.coupler.panel_survey is None:
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_panel_survey({}))
+        if self.coupler.panel_survey is None:
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, dict(self.coupler.panel_survey)
+
+    async def _panel(self, payload: dict) -> dict:
+        if not self.minds_url or self.mind_social_client is None:
+            return {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        opts = payload if isinstance(payload, dict) else {}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.coupler.run_panel_survey(opts))
+        if not res.get("ok"):
+            return {"ok": False, "available": False, "error": res.get("error", "minds_unavailable"), "estimated": True}
+        panel = res.get("panel_survey") or res.get("panel") or {}
+        if isinstance(panel, dict):
+            out = dict(panel)
+            out.setdefault("ok", True)
+            out["available"] = True
+            return out
+        return {"ok": True, "available": True, "panel_survey": panel, "estimated": True}
+
+    async def _get_grounding_payload(self, mid: str) -> tuple[int, dict]:
+        if not mid:
+            return 400, {"ok": False, "error": "bad_request", "estimated": True}
+        if not self.minds_url or self.mind_social_client is None:
+            return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(self.http_pool, lambda: self.mind_social_client.get_grounding(mid))
+        if not isinstance(res, dict):
+            return 503, {"ok": False, "available": False, "error": "minds_unavailable", "estimated": True}
+        return 200, res
 
     async def _get_macro_payload(self) -> tuple[int, dict]:
         if not self.macro_url or self.macro_client is None:
@@ -1564,6 +1694,10 @@ class BackboneServer:
             out["news"] = news
         if isinstance(self.coupler.audit_report, dict):
             out["audit"] = self.coupler.audit_report
+        psum = self._panel_summary()
+        if psum is not None:
+            out["panel"] = psum
+        out["calibration"] = self._calibration_summary()
         return out
 
     def _oracle_local_reply(self, prompt: str, scope: str, world: dict) -> str:
@@ -1597,12 +1731,20 @@ class BackboneServer:
                 f"평균 기분 {sent.get('meanMood', '-')}, 외로움 비율 {round(float(sent.get('lonelyRate') or 0) * 100, 1)}%, "
                 f"스트레스 비율 {round(float(sent.get('stressRate') or 0) * 100, 1)}%."
             )
+        psum = world.get("panel_summary")
+        if isinstance(psum, dict) and (psum.get("sampleCount") or 0) > 0:
+            lines.append(
+                f"KOSIS 가중 시민 패널 조사 [모형 추정, 표본 {psum.get('sampleCount', 0)}명]: "
+                f"삶의 만족도 {psum.get('weightedLifeSat', '-')}/10, 분산비율 {psum.get('sdRatioVsRef', '-')}, "
+                f"분산 축소 위험 {psum.get('modeCollapseRisk', '-')}, 재검사 일관성 {psum.get('testRetestConsistency', '-')}."
+            )
         asum = world.get("audit_summary")
         if isinstance(asum, dict):
             top_gap = asum.get("topGap") or "없음"
+            csum = self._calibration_summary()
             lines.append(
-                f"현실 격차 감사 [모형 대조]: 상태 {asum.get('status', '-')}, 점수 {asum.get('score', '-')}점, "
-                f"감지된 격차 {asum.get('gapCount', 0)}건(주요 항목: {top_gap})."
+                f"현실 격차 감사 및 한국 통계 보정 [모형 대조]: 상태 {asum.get('status', '-')}, 점수 {asum.get('score', '-')}점, "
+                f"감지된 격차 {asum.get('gapCount', 0)}건(주요 항목: {top_gap}), 누적 보정 주기 {csum.get('cycles', 0)}회."
             )
         if scope == "repo":
             lines.append(
@@ -1871,7 +2013,7 @@ class BackboneServer:
 
     async def _macro_sync_loop(self):
         loop = asyncio.get_running_loop()
-        sleep_s = max(1.0, min(self.macro_every, self.social_every, self.audit_every, 15.0))
+        sleep_s = max(1.0, min(self.macro_every, self.social_every, self.audit_every, self.calibrate_every, self.panel_every, 15.0))
         while not self._stop.is_set():
             try:
                 if self.macro_client is not None or self.mind_social_client is not None:
@@ -2114,7 +2256,22 @@ class BackboneServer:
                 await self._send_http_json(writer, 200, rep)
                 return
 
-            if method == "POST" and path in ("/api/chat", "/api/oracle", "/api/policy", "/api/shock"):
+            if method == "GET" and path == "/api/calibration":
+                await self._send_http_json(writer, 200, self._get_calibration_payload())
+                return
+
+            if method == "GET" and path == "/api/panel":
+                code, res = await self._get_panel_payload()
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "GET" and path == "/api/grounding":
+                mid = (query.get("id") or [""])[0].strip()
+                code, res = await self._get_grounding_payload(mid)
+                await self._send_http_json(writer, code, res)
+                return
+
+            if method == "POST" and path in ("/api/chat", "/api/oracle", "/api/policy", "/api/shock", "/api/calibration/run", "/api/panel"):
                 max_body = 131072 if path == "/api/oracle" else 65536
                 te = headers.get("transfer-encoding", "").lower()
                 te_codings = [c.strip() for c in te.split(",") if c.strip()]
@@ -2167,6 +2324,12 @@ class BackboneServer:
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
                 elif path == "/api/shock":
                     res = await self._shock(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                elif path == "/api/calibration/run":
+                    res = await self._calibrate(payload)
+                    code = 200 if res.get("ok") else 503
+                elif path == "/api/panel":
+                    res = await self._panel(payload)
                     code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
                 else:
                     res = await self._chat(payload)
@@ -2304,6 +2467,10 @@ def build_args(argv=None):
     ap.add_argument("--macro-every", type=float, default=15.0, help="real seconds between macro-service closed-loop syncs")
     ap.add_argument("--social-every", type=float, default=20.0, help="real seconds between mind-service social encounter rounds")
     ap.add_argument("--audit-every", type=float, default=30.0, help="real seconds between RealityAuditor calibration audits")
+    ap.add_argument("--calibrate-every", type=float, default=60.0, help="real seconds between periodic Korean-statistics calibration cycles")
+    ap.add_argument("--panel-every", type=float, default=45.0, help="real seconds between Simile KOSIS-weighted citizen panel surveys")
+    ap.add_argument("--no-auto-calibrate", dest="auto_calibrate", action="store_false", default=True,
+                    help="disable automatic periodic Korean-statistics calibration cycles")
     ap.add_argument("--regional-schedule", action="store_true",
                     help="attach DaySchedule.for_regions(R) so regional shock overrides propagate into Engine")
     ap.add_argument("--state-dir", default="", help="directory for atomic backbone-state.json checkpoints")
@@ -2347,6 +2514,9 @@ def resolve_config(a) -> dict:
     cfg["macro_every"] = a.macro_every
     cfg["social_every"] = a.social_every
     cfg["audit_every"] = a.audit_every
+    cfg["calibrate_every"] = a.calibrate_every
+    cfg["panel_every"] = a.panel_every
+    cfg["auto_calibrate"] = bool(a.auto_calibrate)
     cfg["regional_schedule"] = bool(a.regional_schedule)
     cfg["state_dir"] = a.state_dir
     cfg["checkpoint_every"] = a.checkpoint_every
@@ -2519,6 +2689,9 @@ def main(argv=None):
         macro_every=cfg["macro_every"],
         social_every=cfg["social_every"],
         audit_every=cfg["audit_every"],
+        calibrate_every=cfg["calibrate_every"],
+        panel_every=cfg["panel_every"],
+        auto_calibrate=cfg["auto_calibrate"],
         state_dir=cfg["state_dir"],
         checkpoint_every=cfg["checkpoint_every"],
         seed=cfg["seed"],
