@@ -114,7 +114,7 @@ def roots(head, lay, line, R):
         i = np.arange(int(k)) + .5; y = 1 - 2 * i / int(k); a = i * 2.399963 + turn; r = np.sqrt(1 - y * y)
         d = np.stack([np.sin(a) * r, y, np.cos(a) * r], 1) + R.normal(size=(int(k), 3)) * .012; d = unit(d)
         az, el = np.degrees(np.arctan2(d[:, 0], d[:, 2])), np.degrees(np.arcsin(d[:, 1]))
-        ok = el > np.interp(abs(az), *line) + lay.get('inset', 1) + (0 if lay.get('fuzz') else 3) * R.random(int(k)) + lay.get('bare', 0) * smooth(-abs(az), -55, -35)
+        ok = el > np.interp(abs(az), *line) + lay.get('inset', 1) + (0 if lay.get('fuzz') else lay.get('ramp', 3)) * R.random(int(k)) + lay.get('bare', 0) * smooth(-abs(az), -55, -35)
         if 'where' in lay: ok &= lay['where'](az, el, d)
         k = max(k * lay['n'] / max(ok.sum(), 1), 1)
         if k > 4e5: break
@@ -273,12 +273,12 @@ def grow(head, st, seed=1):
         v = np.where(f * L < L - tip, .5 * f * L / np.maximum(L - tip, 1e-6), 1 - .5 * (L - f * L) / np.maximum(tip, 1e-6))
         col = R.integers(*lay.get('cols', (0, 4)), N); flip = R.choice([-1, 1], N); deep = lay.get('depth', 1.) * (1 - R.random(N) ** 2 * lay.get('patchy', .3)); root = np.clip(np.maximum(f, f * L / lay.get('shade', .11)), 0, 1)
         arm = ((abs(pts[..., 0]) > .125) & (pts[..., 1] < head.eye - .13)).any(0)                      # nor over the arms
-        face = ((abs(pts[..., 0]) < lay.get('cheek', .058)) & (abs(pts[..., 1] - head.eye + .055) < .04) & (pts[..., 2] > head.c[2] + .03)).any(0)     # nor across the eyes
+        face = ((abs(pts[..., 0]) < lay.get('cheek', .058)) & (abs(pts[..., 1] - head.eye + .055) < .04) & (pts[..., 2] > head.c[2] + .03)).any(0) | ((abs(pts[..., 0]) < lay.get('cheek', .058) - .009) & (abs(pts[..., 1] - head.eye + .012) < .013) & (pts[..., 2] > head.c[2] + .03)).any(0)     # nor across the eyes
         throat = arm | face | ((pts[..., 1] < head.eye - .095) & (abs(pts[..., 0]) < .045 + .017 * smooth(head.eye - pts[..., 1], .11, .15)) & (pts[..., 2] > .02)).any(0)     # nothing hangs down the middle of the throat
         if lay['grow'] in ('rope', 'coil'): throat = np.zeros(N, bool)          # a tail is placed as a whole
         ends = np.array([-1, 1.])[None, None, :]
         P = pts[:, :, None] + side[:, :, None] * (wid[..., None] * ends / 2)[..., None]
-        B = unit(nrm[:, :, None] + side[:, :, None] * (ends * .5)[..., None])
+        B = unit(nrm[:, :, None] + side[:, :, None] * (ends * .16)[..., None])
         U = np.stack([np.broadcast_to((col + .5)[None, :, None] / 8 + ends * flip[None, :, None] * .47 / 8, P.shape[:3]), np.broadcast_to(v[..., None], P.shape[:3])], -1)
         A = np.stack([np.broadcast_to(.035 + .965 * root[..., None], P.shape[:3]), np.broadcast_to(deep[None, :, None], P.shape[:3])], -1)
         T = np.broadcast_to(tg[:, :, None], P.shape); free = f * L / .4 if lay['grow'] == 'rope' else 0 * f if lay['grow'] in ('coil', 'pull') else np.minimum((head.eye - .02 - pts[..., 1]) / .4, f * L / .4)          # how long a piece of the strand can swing
@@ -356,7 +356,7 @@ def puff(top=.5, side=.25, low=-.1, part=None, back=0., notch=.42, flat=0.):
     def body(q):
         up = smooth(q[:, 1], .02, .085); wide = smooth(abs(q[:, 0]), .035, .07) * smooth(q[:, 1], -.045, .0) * (1 - up)
         near = 1 if part is None else notch + (1 - notch) * smooth(abs(q[:, 0] - part * smooth(q[:, 2], -.05, .07)) + .06 * smooth(-q[:, 2], -PART_END - .02, .03), .0, .075)          # low beside a parting, or the head gets two humps
-        return near * (1 + top * up * (.75 + .25 * smooth(-q[:, 2], -.03, .03)) + side * wide + low * smooth(-q[:, 1], .03, .08)) * (1 - back * smooth(-q[:, 2], .045, .085) * smooth(-q[:, 1], -.055, -.01)) * (1 - flat * smooth(abs(q[:, 0]), .045, .072) * smooth(-q[:, 1], -.095, .005))          # flat: sides that lie close above the ear
+        return near * (1 + top * up * (.75 + .25 * smooth(-q[:, 2], -.03, .03)) + side * wide + low * smooth(-q[:, 1], *((.03, .08) if low > -.5 else (-.02, .065)))) * (1 - back * smooth(-q[:, 2], .045, .085) * smooth(-q[:, 1], -.055, -.01)) * (1 - flat * smooth(abs(q[:, 0]), .045, .072) * smooth(-q[:, 1], -.095, .005))          # flat: sides that lie close above the ear
     return body
 
 
@@ -428,13 +428,14 @@ def long_hair(level, part=0., front=.08, n=900, off=.016, more=(), reach=.62, fa
         {**lay, **dict(n=int(n * .12), off=off * 1.05, lift=.45, seg=round(lay['seg'] * 1.5), bends=.6, w=.007, cols=(4, 7), where=near_part(part, .05), ragged=.03, gather=.15)},
         {**lay, **dict(n=int(n * fill), off=off * .55, lift=.25, w=.013, cols=(0, 5), depth=.8, where=over, part_ways=0, split=0, ragged=.022, level=lambda az, el: -.150 + .02 * smooth(abs(abs(az) - 92), 12, 45), turn=.012, turnFrom=.06, clear=.004)},
         baby(560, flow=F, length=lambda az, el: .016 + .022 * smooth(abs(az), 20, 45), stray=.10, w=.0055, inset=.2, seg=4, lift=.12), stray(F, reach, 36, level),
+        seal(part, off),
         dict(n=round(face * .6), where=lambda az, el, d: (abs(az) > 22) & (abs(az) < 50), inset=-.5, len=reach, level=lambda az, el: level(az, el) * .75, ragged=.02, uneven=.5, cheek=.069, flow=F, off=off * 1.1, lift=.3, stray=.1, w=.004, cols=(6, 8), tip=.12, seg=14, taper=.6, gather=.2),
         curtain(frame, low=frame_low, part=part, reach=.30, cheek=.069), *(curtain(n_, low=lo, part=part, reach=.40, w=.0085, cols=(0, 6), off=off * 1.05, cheek=.069, turn=-.040, swell=.30, turnFrom=.09, gather=.3, lock=16, ragged=.012, split=70) for n_, lo in layers), curtain(frame // 5, low=frame_low, part=part, reach=.30, w=.004, cols=(6, 8), off=.018, cheek=.069), *more])
 
 
 def tied(tie, tail, n=620, sides=False, wisps=16, strays=60, locks_=54, **pulled):
     """Hair drawn over the scalp to one tie, or to one on each side, and what hangs or sits there."""
-    tie = np.array(tie, float); lay = dict(grow='pull', tie=tie, sides=sides, flow=None, inset=.3, gather=.15, lock=6, calm=2, tip=.015, taper=.35, close=.012, seg=9, tilt=.035, twist=.05, patchy=.12, shade=.14, where=rim(LINE_F), body=puff(1., .5, 0), **pulled)
+    tie = np.array(tie, float); lay = dict(grow='pull', tie=tie, sides=sides, flow=None, inset=.3, ramp=10, gather=.15, lock=6, calm=2, tip=.015, taper=.35, close=.012, seg=9, tilt=.035, twist=.05, patchy=.12, shade=.14, where=rim(LINE_F), body=puff(1., .5, 0), **pulled)
     back = lambda q, az, el: tie * (np.where(q[:, :1] > 0, [1, 1, 1], [-1, 1, 1]) if sides else 1) - q / .1
     face = lambda az, el, d: (abs(az) > 36) & (abs(az) < 58) & (el < np.interp(abs(az), *LINE_F) + 7)
     return dict(tight=True, layers=[
@@ -474,12 +475,18 @@ def bun(tie, r=.034, n=230):
     return [dict(grow='coil', tie=tie, n=n, r=r, off=.02, w=.010, cols=(0, 6), seg=12, gather=0, tip=.03), dict(grow='coil', tie=tie, n=24, r=r * 1.12, off=.02, w=.004, cols=(6, 8), seg=12, gather=0, tip=.05, late=.4)]
 
 
+def seal(part=0., off=.012):
+    """Hair laid over the point where a parting ends, where strands leave in every direction."""
+    end = unit(np.array([part * .6, .098, PART_END])); where = lambda az, el, d: d @ end > np.cos(.17)
+    return dict(n=46, where=where, len=.10, uneven=.3, flow=towards(0, -.05, -1), off=off * .6, lift=.12, rise=.02, w=.012, cols=(0, 5), depth=.95, tip=.05, seg=7, gather=0, stray=.12)
+
+
 def curtain(n=170, low=-.045, part=0., reach=.21, **more):
     """A long fringe that rises from the parting, opens over the temples and sweeps in at the cheek."""
     where = lambda az, el, d: (abs(az) < 52) & (el < 60) & (el > 24)
     flow = lambda q, az, el: np.stack([np.where(q[:, 0] + az * 1e-4 > part, 1, -1) * .9, np.full(len(q), -.3), .75 - 1.1 * smooth(abs(q[:, 0]), .02, .06)], 1)
     level = lambda az, el: low + .035 * smooth(-abs(az), -24, -4) - .03 * smooth(abs(az), 28, 48)
-    return {**dict(n=n, where=where, inset=0, len=reach, level=level, ragged=.022, flow=flow, off=.017, lift=.6, rise=.012, body=puff(.4, .3, part=part), stiff=.022, stray=.08, grav=.35, w=.0065, cols=(3, 8), tip=.08, seg=12, lock=12, gather=.22, taper=.3, close=.012, hug=.4, turn=-.014, turnFrom=.07, tilt=.08), **more}
+    return {**dict(n=n, where=where, inset=0, len=reach, level=level, ragged=.022, flow=flow, off=.017, lift=.6, rise=.012, body=puff(.4, .3, part=part), stiff=.022, stray=.08, grav=.35, w=.0065, cols=(3, 8), tip=.08, seg=12, lock=12, gather=.10, taper=.3, close=.012, hug=.4, turn=-.014, turnFrom=.07, tilt=.08), **more}
 
 
 def sideways(x):
@@ -502,14 +509,14 @@ def short_cut(flow, top, level, side=.024, nape=.008, edge_flow=None, n=900, off
     """A barber's cut: long top over clipped sides that get shorter towards the nape.
     level: how low the top may hang, by azimuth. edge: elevation where the long hair starts."""
     down = lambda q, az, el: np.stack([q[:, 0] * .5, np.full(len(q), -1.), np.full(len(q), -.35) * smooth(abs(az), 50, 80)], 1)
-    cut = lambda az, el: level(az, el) + .009 * np.sin(az * .23 + 1) + .006 * np.sin(az * .51)          # ends in soft points, not at one line
+    cut = lambda az, el: level(az, el) + .009 * np.sin(az * .23 + 1) + .006 * np.sin(az * .51) + .012 * np.sin(az * .37 + 2) * smooth(abs(az), 100, 130)          # ends in soft points, not at one line
     clip = lambda az, el: nape + (side - nape) * smooth(el, -30, 22) * (1 - .35 * smooth(-abs(az), -80, -60))
-    lay = {**dict(len=top, level=cut, flow=flow, ragged=.015, tip=.065, nape=1, point=.045, taper=.55, seg=seg, lock=9, gather=.5, close=.008, stiff=.016, grav=.2, clear=0, part_ways=0, tilt=.08, patchy=.1, rise=.018, body=puff(*volume)), **(top_more or {})}
+    lay = {**dict(len=top, level=cut, flow=flow, stray=.05, ragged=.015, tip=.065, nape=1, point=.045, taper=.55, seg=seg, lock=9, gather=.5, close=.008, stiff=.016, grav=.2, clear=0, part_ways=0, tilt=.08, patchy=.1, rise=.018, body=puff(*volume)), **(top_more or {})}
     return dict(line='m', **style, layers=[
         dict(n=sides, where=lambda az, el, d: el < edge + 14, inset=-1.5, len=clip, uneven=.5, flow=down, off=.0035, lift=.3, stray=.09, stiff=.012, w=.011, cols=(6, 8), fuzz=True, tip=.012, seg=2, gather=.1, close=0, clear=0, part_ways=0, taper=.3, tilt=.06, twist=.1, patchy=.15, shade=.03, soft=2),
         {**dict(n=int(n * .38), where=lambda az, el, d: el > edge), **lay, **dict( inset=0, off=off * .4, lift=.25, w=.012, cols=(0, 4), depth=.74)},
-        {**dict(n=int(n * .55), where=lambda az, el, d: el > edge), **lay, **dict( inset=0, off=off * .75, lift=.4, w=.0085, cols=(1, 6), depth=.97)},
-        {**lay, **dict(n=int(n * .55), where=lambda az, el, d: el > edge + 10, ragged=lay['ragged'] * 1.7, uneven=.3, inset=0, off=off, lift=.3, w=.0065, cols=(3, 8), gather=.25)},
+        {**dict(n=int(n * .55), where=lambda az, el, d: el > edge), **lay, **dict( inset=0, off=off * .75, lift=.15, w=.0085, cols=(1, 6), depth=.97)},
+        {**lay, **dict(n=int(n * .55), where=lambda az, el, d: el > edge + 10, ragged=lay['ragged'] * 1.7, uneven=.3, inset=0, off=off * .92, lift=.12, w=.0065, cols=(3, 8), gather=.25)},
         baby(420, LINE_M, .014, flow=edge_flow), stray(flow, top, 26, level, off * 1.1), *more])
 
 
@@ -522,7 +529,7 @@ def perm(n=720):
 
 def by_side(front, side, back):
     """A level by azimuth: over the forehead, over the ears, over the nape."""
-    return lambda az, el: np.interp(abs(az), [30, 55, 85, 110, 150, 180], [front, (front + side) / 2, side, side, back, back])
+    return lambda az, el: np.interp(abs(az), [30, 55, 85, 98, 112, 140, 180], [front, (front + side) / 2, side, side, side * .5 + back * .5, back, back])
 
 
 def styles():
@@ -535,15 +542,16 @@ def styles():
     collar = lambda az, el: -.116 + .016 * smooth(abs(az), 50, 70) * smooth(-abs(az), -125, -100) + .025 * smooth(-abs(az), -60, -25)
     high, low, knot, pig, top = (0, .62, -.80), (0, -.22, -1.), (0, .30, -1.), (.80, -.12, -.62), (0, 1., -.42)
     return {
-        'long': long_hair(chest, part=.004, fill=.22, layers=((70, -.10), (90, -.18)), split=54, wave=(.013, .24, .4), waveFrom=(.10, .26), lock=20, gather=.4, turn=.03, swell=.2, turnFrom=.14, ragged=.05, taper=.5, tip=.12),
-        'wave': long_hair(layered, part=-.018, fill=.22, layers=((70, -.10), (90, -.17)), split=54, front=.20, off=.015, n=1060, thin=.72, wave=(.017, .145, .42), waveFrom=(.07, .22), ragged=.04, gather=.5, lock=16, seg=14, turn=.03, turnFrom=.10, taper=.45),
-        'bangs': long_hair(chest, part=.0, notch=.85, n=860, fill=.22, split=54, layers=((60, -.11), (80, -.19)), wave=(.010, .26, .4), waveFrom=(.12, .28), lock=20, gather=.35, turn=.03, swell=.2, turnFrom=.14, ragged=.045, taper=.5, tip=.12, more=[fringe(190, w=.0045, cols=(4, 8)), fringe(90, w=.004, cols=(6, 8), off=.0085), temple(170, -.10)]),
+        'long': long_hair(chest, part=.004, fill=.22, layers=((70, -.10), (90, -.18)), split=62, wave=(.013, .24, .4), waveFrom=(.10, .26), lock=20, gather=.4, turn=.03, swell=.2, turnFrom=.14, ragged=.05, taper=.5, tip=.12),
+        'wave': long_hair(layered, part=-.018, fill=.22, layers=((70, -.10), (90, -.17)), split=62, front=.20, off=.015, n=1060, thin=.72, wave=(.018, .165, .42), waveFrom=(.07, .22), loose=.6, ragged=.04, gather=.4, lock=26, seg=14, turn=.03, turnFrom=.10, taper=.45),
+        'bangs': long_hair(chest, part=.0, notch=.85, n=860, fill=.22, split=62, layers=((60, -.11), (80, -.19)), wave=(.010, .26, .4), waveFrom=(.12, .28), lock=20, gather=.35, turn=.03, swell=.2, turnFrom=.14, ragged=.045, taper=.5, tip=.12, more=[fringe(190, w=.0045, cols=(4, 8)), fringe(90, w=.004, cols=(6, 8), off=.0085), temple(170, -.10)]),
+        's-wave': long_hair(lambda az, el: collar(az, el) - .012, part=-.032, front=.12, n=1100, off=.019, wave=(.020, .170, .5), waveFrom=(.06, .17), loose=.3, lock=40, gather=.22, turn=-.028, swell=.22, turnFrom=.07, tip=.05, taper=.4, seg=15, reach=.42, part_ways=0, clear=.006, ragged=.007, face=0, frame=0, cheek=.076, layers=((100, -.085),)),
         'mid': long_hair(shoulder, part=-.012, off=.014, turn=.018, turnFrom=.07, swell=.25, tip=.06, seg=12, reach=.40, part_ways=0, clear=.008, off_arm=1, ragged=.009, gather=.16, n=1000, layers=((60, -.10),)),
         'bob': long_hair(chin, part=.012, notch=.85, n=820, off=.013, more=[fringe(420), fringe(180, w=.004, cols=(5, 8), off=.0085), temple()], **curl_in),
         'bob-open': long_hair(jaw, part=-.022, front=.05, n=950, off=.014, **curl_in),
         'layered': lent('elvs_ashley_may_hair', long_hair(collar, part=-.004, n=900, off=.012, frame=0, notch=.7), n=1100, open=.044, more=[curtain(110, low=-.06, part=-.004)]),
         'layered-bob': lent('elvs_short_daisy_hair', long_hair(collar, part=.0, n=600, off=.010, frame=0), n=1300),
-        'layered-bangs': lent('elvs_katherine_hair', long_hair(shoulder, part=.0, n=1100, off=.013, frame=0, notch=.85, turn=.02, swell=.25, gather=.16, ragged=.010), more=[fringe(150, w=.004, cols=(5, 8), low=.024)]),
+        'layered-bangs': lent('elvs_katherine_hair', long_hair(shoulder, part=.0, n=1100, off=.013, frame=0, notch=.85, turn=.02, swell=.25, gather=.16, ragged=.010), more=[fringe(230, w=.0045, cols=(5, 8), low=.026)]),
         'pony': tied(high, tail(high, .30, up=(0, .5, 0))),
         'pony-bangs': tied(high, tail(high, .28, up=(0, .5, 0)) + [fringe(230, w=.0045, cols=(4, 8), back=62), fringe(90, w=.004, cols=(6, 8), off=.0085, back=62)], locks_=70),
         'pony-low': tied(low, tail(low, .27, r=.026, up=(0, -.3, 0))),
@@ -564,7 +572,7 @@ def styles():
         'comma': short_cut(parted(-.034, .62, 0), .14, by_side(.020, -.010, -.075), n=1000, off=.017, top_more=dict(hook=.026, turn=.006, turnFrom=.05)),
         'down': short_cut(from_crown(.08), .13, by_side(.020, -.006, -.075), n=1100, side=.026),
         'crop': short_cut(from_crown(.2), .034, by_side(-1, -1, -1), n=1700, side=.015, off=.010, seg=4, top_more=dict(uneven=.6, lift=.8, hug=.1, gather=.12, tip=.025)),
-        'slick': short_cut(lambda q, az, el: np.stack([q[:, 0] * 3 + .25, .05 - 1.6 * smooth(-q[:, 2], .02, .06), np.full(len(q), -1.)], 1), .12, by_side(-1, .012, -.060), n=1000, off=.011, edge_flow=towards(0, .15, -1), top_more=dict(where=lambda az, el, d: rim(LINE_M, .4, 34)(az, el, d) & (el > 24), tilt=.05, patchy=.12)),
+        'slick': short_cut(lambda q, az, el: np.stack([q[:, 0] * 3 + .25, .05 - 1.6 * smooth(-q[:, 2], .02, .06), np.full(len(q), -1.)], 1), .12, by_side(-1, .012, -.060), n=1000, off=.011, edge_flow=towards(0, .15, -1), top_more=dict(ramp=9, where=lambda az, el, d: rim(LINE_M, .4, 34)(az, el, d) & (el > 24), tilt=.05, patchy=.12)),
         'curls': short_cut(from_crown(.2), .12, by_side(.026, .002, -.066), n=860, off=.016, seg=12, top_more=dict(wave=(.0055, .036, .8), waveFrom=(.004, .03), calm=1, gather=.6)),
         'thin': short_cut(from_crown(.9, .5), .075, by_side(-1, .012, -.060), n=330, side=.014, off=.006, top_more=dict(cols=(5, 8), w=.007, gather=.5), cover=lambda az, el: 1 - .8 * smooth(el, 34, 52) * smooth(-abs(az), -120, -60) - .5 * smooth(el, 48, 70),
                           hairline=([0, 14, 28, 44, 56, 64, 80, 92, 104, 111, 118, 128, 180], [58, 60, 66, 60, 34, 4, -13, 1, 1, -10, -27, -36, -40])),

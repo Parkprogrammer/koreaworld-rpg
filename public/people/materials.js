@@ -155,18 +155,18 @@ export function createMaterials(THREE) {
       ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g;
         // strands start one by one; the blended pass only adds the ends of dense strips; strands keep their share of the strip when it is drawn small
         vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.a * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + (.14 + .45 * smoothstep(.6, .85, deep)) * abs(fract(vMapUv.x * 157.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= smoothstep(.5, .66, vMapUv.y);' : ''} diffuseColor.rgb = mix(uHair, vec3(dot(uHair, vec3(.4, .4, .2))), .18) * .85 * mix(.45 + 1.1 * tone, .70 + .60 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (.94 + .20 * root);
-        across = fract(vMapUv.x * 8.) * 2. - 1.; if (vMapUv.x < .5) diffuseColor.rgb *= 1.03 - .18 * (1. - .6 * smoothstep(.05, .25, uHair.g)) * across * across * across * across;`],
+        across = fract(vMapUv.x * 8.) * 2. - 1.; if (vMapUv.x < .5) diffuseColor.rgb *= 1.01 - .09 * (1. - .6 * smoothstep(.05, .25, uHair.g)) * across * across * across * across;`],
       ['#include <color_fragment>', ''],
       // a strip is a small bundle: round across, and every hair in it leans its own way
       ['#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;
         { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), t = cross(dy, normal) * dFdx(vMapUv.x) + cross(normal, dx) * dFdy(vMapUv.x);
-          normal = normalize(normal + t * inversesqrt(max(dot(t, t), 1e-20)) * (across * .20 + (tone - .6) * .65) * (1. - .55 * smoothstep(.05, .25, uHair.g)) * clamp(1.7 - length(vViewPosition) * .4, .25, 1.)); }`],
+          normal = normalize(normal + t * inversesqrt(max(dot(t, t), 1e-20)) * (across * .09 + (tone - .6) * .5) * (1. - .55 * smoothstep(.05, .25, uHair.g)) * clamp(1.7 - length(vViewPosition) * .4, .25, 1.)); }`],
       ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         float glint(vec3 t, vec3 h, float e) { float c = dot(t, h); return pow(max(0., 1. - c * c), e * .5); }
         void RE_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
           float d = dot(N, L.direction), wd = clamp((d + .3) / 1.3, 0., 1.); r.directDiffuse += wd * L.color * BRDF_Lambert(m.diffuseColor);
           vec3 H = normalize(L.direction + V); float shift = (tone - .6) * .5, back = pow(clamp(dot(-L.direction, V), 0., 1.), 6.) * clamp(.6 - abs(d), 0., 1.);
-          r.directSpecular += wd * L.color * (vec3(.05, .049, .048) * glint(normalize(vStrand + N * (.08 + shift)), H, 150.) + sheen() * 1.25 / (1. + 22. * uHair.g) * glint(normalize(vStrand - N * (.13 - shift)), H, 34.)) * deep * (.4 + tone) + L.color * uHair * back * 2. / (1. + 6. * uHair.g);
+          r.directSpecular += wd * L.color * (vec3(.020, .0195, .019) * glint(normalize(vStrand + N * (.08 + shift)), H, 60.) + sheen() * .85 / (1. + 22. * uHair.g) * glint(normalize(vStrand - N * (.13 - shift)), H, 16.)) * deep * (.62 + .62 * tone) + L.color * uHair * back * 2. / (1. + 6. * uHair.g);
         }`],
       ['#include <lights_fragment_begin>', `
         #undef RE_Direct
