@@ -2,7 +2,7 @@
 // stations, the street map on a moving train.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { wallParts, roomPlan, platformPlan, indoorPlan, drawIndoor, installIndoorMap } from '../public/ui/indoor-map.js';
+import { wallParts, platformPlan, passagePlan, flightPlan, indoorPlan, drawIndoor, installIndoorMap } from '../public/ui/indoor-map.js';
 
 assert.deepEqual(wallParts(-5,5,[]),[[-5,5]]);
 assert.deepEqual(wallParts(-5,5,[[3,1],[-2,1]]),[[-5,-3],[-1,2],[4,5]]);
@@ -33,6 +33,23 @@ assert.deepEqual(depth(station(true,{})),[-20.5,-1.7]);
 assert.deepEqual(depth(station(false,{})),[-11.1,15.5]);
 const marks=platformPlan(station(false,null)).marks;
 assert.deepEqual(marks.map(m=>m.text),['5','3-1']);
+
+// A stair leaves the plan once it is a storey up, and a folded transfer keeps
+// only the flight at the walker's height.
+const climb=platformPlan(station(false,null));
+assert.ok(climb.steps.length>0 && Math.min(...climb.steps.flat().map(p=>p[1]))>=-11.1-10.8);
+const fold=[0,3,6,9,12,15].map(y=>({x:0,y,z:y*2,yaw:0,half:1.62}));
+const passage=height=>passagePlan({line,cross:{to:{line},link:{points:fold}}},height).floors.length;
+assert.equal(passage(0),1);
+assert.equal(passage(6),2);
+
+// Halfway down a long stair the flight around the walker is still drawn.
+const long=station(false,null);
+Object.assign(long.path,{platform:60,link:{},frame:z=>({x:0,y:-z/4,z,yaw:0})});
+assert.ok(flightPlan(long,-8).floors.length>60);
+const midway=indoorPlan({...st,pos:{x:0,y:-7.5,z:30},metro:Object.assign(long,{z:30})},null);
+assert.equal(midway.label,'계단');
+assert.ok(midway.floors.some(q=>q.some(p=>Math.abs(p[1]-30)<.4)),'the walker stands on the plan');
 
 // Outdoors and on board the street map is used, so nothing may be drawn.
 assert.equal(indoorPlan(st,null),null);

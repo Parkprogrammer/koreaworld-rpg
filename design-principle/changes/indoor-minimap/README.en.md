@@ -8,7 +8,7 @@ The minimap used to vanish inside a station or a shop. It now shows the floor pl
 
 | Place | On the map |
 | --- | --- |
-| Metro and railway stations | Current level (entrance, concourse, platform, transfer passage), walls, numbered exits, fare gates, stairs, lift, transfers and the train at the platform |
+| Metro and railway stations | Current level (entrance, concourse, stairs, platform, transfer passage), walls, numbered exits, fare gates, stairs, lift, transfers and the train at the platform |
 | Shops | Walls, door, furniture and checkout |
 | Home | Room walls, front door and furniture |
 | On a moving train | Street map with the line you are riding |

@@ -43,18 +43,21 @@ function corridor(plan,points,half=ROUTE) {
   plan.walls.push(left,right);
 }
 
-// Each level keeps only the flight a storey away from it. A stair that folds
-// back would otherwise look like a second one standing on the platform.
+// Follow the stair away from a level only until there is headroom under it.
+// The rest may fold back or cross the platform on another storey.
 function stairs(plan,path,level) {
-  const points=[], from=path.floor(level);
-  let last;
-  for(let z=path.landing;z<=path.platform+.01;z+=.32) {
-    const p=path.frame(z), y=path.floor(z);
-    if(abs(y-from)<4) points.push({...p,step:last!=null && abs(y-last)>.01});
+  const {landing,platform}=path, points=[], from=path.floor(level);
+  const dir=level===landing?1:-1, count=Math.floor((platform-landing)/.32);
+  let last=from;
+  for(let i=0;i<=count;i++) {
+    const z=level+dir*i*.32, y=path.floor(z);
+    if(abs(y-from)>2.6) break;
+    points.push({...path.frame(z),step:abs(y-last)>.01});
     last=y;
   }
   corridor(plan,points);
 }
+
 // Numbered lines and GTX letters read in both languages. Others keep their colour.
 const lineMark=line=>({kind:'line',color:line?.color || '#247064',text:/^(?:GTX-)?([\dA-F])$/.exec(line?.id)?.[1] || ''});
 
@@ -123,9 +126,30 @@ export function platformPlan(t) {
   return plan;
 }
 
-export function passagePlan(t) {
+// Long stairs and transfers fold over themselves. Keep the storey around the walker.
+function storeyOf(plan,points,height,half) {
+  let run=[];
+  for(const p of [...points,null]) {
+    if(p && abs(p.y-height)<=4) run.push(p);
+    else { if(run.length>1) corridor(plan,run,half); run=[]; }
+  }
+}
+// Between the hall and the platform. The lift passage runs beside the stair.
+export function flightPlan(t,height) {
+  const {path}=t, plan=empty(), points=[];
+  for(let z=path.landing;z<=path.platform;z+=.32) {
+    const p=path.frame(z), before=points.at(-1);
+    points.push({...p,step:!!before && abs(p.y-before.y)>.01});
+  }
+  storeyOf(plan,points,height,t.lift?4.4:ROUTE);
+  const top=points[0],foot=points.at(-1);
+  if(abs(top.y-height)<=4) plan.marks.push({kind:'exit',on:true,text:String(t.exit.number),p:[top.x,top.z]});
+  if(abs(foot.y-height)<=4) plan.marks.push({...lineMark(t.line),p:[foot.x,foot.z]});
+  return plan;
+}
+export function passagePlan(t,height) {
   const plan=empty(),{link,to}=t.cross;
-  corridor(plan,link.points,1.62);
+  storeyOf(plan,link.points,height,1.62);
   const a=link.points[0],b=link.points.at(-1);
   plan.marks.push({...lineMark(t.line),p:[a.x,a.z]},{...lineMark(to.line),p:[b.x,b.z]});
   return plan;
@@ -162,8 +186,14 @@ export function indoorPlan(st,shop) {
   const t=st.metro, home=st.home?.active && st.home.room;
   if(t) {
     if(t.ride) return null;
-    if(t.cross) return {...cached(t.cross,()=>passagePlan(t)),label:'환승 통로',north:true};
+    const byStorey=(key,make,label)=>{
+      const storey=Math.round(st.pos.y/2)*2, plans=cached(key,()=>new Map());
+      if(!plans.has(storey)) plans.set(storey,make(t,storey));
+      return {...plans.get(storey),label,north:true};
+    };
+    if(t.cross) return byStorey(t.cross,passagePlan,'환승 통로');
     const {z,path}=t;
+    if(z>path.landing+4.6 && z<path.platform-4.6) return byStorey(t.lift || path.link,flightPlan,t.lift?'승강기':'계단');
     const below=z>=(path.landing+path.platform)/2;
     const plan=below ? cached(t.doors,()=>platformPlan(t)) : cached(path.route,()=>hallPlan(t));
     const train=below && t.adjacent && {pose:t.adjacent.pose,color:t.line.color};
