@@ -193,6 +193,9 @@ for (const f of walk('public/app-ext')) {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/road-models.js') {
+    // Road and pavement props: the modelling kit and the switch between their three versions.
+    assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js']);
   } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }
