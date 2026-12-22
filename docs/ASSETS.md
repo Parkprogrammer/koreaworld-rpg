@@ -461,12 +461,12 @@ The sky and reflections use the same shader. The photograph is a visual referenc
 7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
 정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
 
-The three Samseong views in project figure 4 are in-game renders. The east lobby
+The three Samseong views in project figure 7 are in-game renders. The east lobby
 uses a street-level camera at 37.511523, 127.061191. Parnas and the skyline share
 a viewpoint at 37.508266, 127.063947 with horizontal bearings of 305.62 and
 338.9 degrees. Evening lighting and traffic represent a simulation.
 
-프로젝트 소개 그림 4의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
+프로젝트 소개 그림 7의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
 동경 127.061191도의 보행자 시점입니다. 파르나스와 영동대로 원경은 북위 37.508266도,
 동경 127.063947도에서 각각 방위각 305.62도와 338.9도로 바라봤습니다.
 야간 조명과 교통은 게임 시뮬레이션입니다.
