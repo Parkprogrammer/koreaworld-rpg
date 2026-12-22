@@ -46,14 +46,14 @@ export function stillLamps(grid, { lamps = [], low = [[], []], signs = [], open 
   // A mast with two arms gets a lamp at each end, so a car between them shows two highlights.
   for (const p of lamps) {
     if (!near(p.x, p.z)) continue;
-    const dx = p.hx - p.x, dz = p.hz - p.z;
-    if (p.tee) for (const s of [-1, 1]) list.push({ x: p.x + dx * .5 * s, z: p.z + dz * .5 * s, y: p.y, h: 9.9, r: 50, k: .62 });
-    else list.push({ x: p.hx, z: p.hz, y: p.y, h: 9.9, r: 50, k: 1 });
+    const dx = p.hx - p.x, dz = p.hz - p.z, arm = hypot(dx, dz) || 1;
+    if (p.tee) for (const s of [-1, 1]) list.push({ x: p.x + dx * .5 * s, z: p.z + dz * .5 * s, y: p.y, h: 9.9, r: 50, k: .62, ax: dx * s / arm, az: dz * s / arm });
+    else list.push({ x: p.hx, z: p.hz, y: p.y, h: 9.9, r: 50, k: 1, ax: dx / arm, az: dz / arm });
   }
   for (const some of low) for (const p of some || []) if (near(p.hx, p.hz)) list.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * 1.3 });
   for (const p of level(list, falloff)) {
     const { k } = p;
-    grid.add(LAMP, p.x, p.y + p.h, p.z, min(LAMP_REACH, p.h * 3.4), k * WARM[0], k * WARM[1], k * WARM[2], 0, -1, 0, p.h);
+    grid.add(LAMP, p.x, p.y + p.h, p.z, min(LAMP_REACH, p.h * 3.4), k * WARM[0], k * WARM[1], k * WARM[2], p.ax || 0, -1, p.az || 0, p.h);
   }
   for (const { info = [], lit = [] } of signs) {
     // Light falling out of the shop window under the sign
@@ -77,7 +77,7 @@ export function movingLamps(grid, cars, x, z) {
     const k = c.night * min(1, (CAR - d) / (CAR - FULL)), fx = Math.sin(c.yaw) * Math.cos(c.pitch), fz = Math.cos(c.yaw) * Math.cos(c.pitch), fy = -Math.sin(c.pitch);
     const l = c.len / 2 - .12, up = c.big ? .95 : .66, side = c.wid * .37;
     // Both lenses in one. The pair is told apart in the shader only where it shows, close to the car.
-    const q = 430 * k;
+    const q = 320 * k;
     grid.add(BEAM, c.x + fx * l, c.y + up + fy * l, c.z + fz * l, 42, q * .97, q * .98, q, fx, fy, fz, side);
     const t = (c.brake ? 2.8 : .75) * k;
     grid.add(PANEL, c.x - fx * (l + .3), c.y + up + .18 - fy * l, c.z - fz * (l + .3), c.brake ? 9 : 5.5, t, t * .035, t * .012, -fx, -.12, -fz, 0);

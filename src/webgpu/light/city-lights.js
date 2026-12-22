@@ -35,7 +35,10 @@ function arriving(id, p) {
     If(b.w.equal(LAMP), () => {
       // Street optics throw light sideways to even out the road. On flat ground this gives the falloff of the map.
       const down = way.y;
-      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(1 - SPREAD).add(SPREAD).pow(-1.5)).mul(down.smoothstep(.1, .3)));
+      light.assign(c.w.mul(c.w).div(far.max(4)).mul(down.mul(down).mul(1 - SPREAD).add(SPREAD).pow(-1.5)).mul(down.smoothstep(.14, .38)));
+      // The optics of a mast face the road. The house side gets less, or every wall behind a mast would glare.
+      const front = way.xz.dot(c.xz).negate();
+      light.mulAssign(mix(float(.4), 1, front.smoothstep(-.45, .05)));
       // Not on a road that passes underneath.
       light.mulAssign(smoothstep(2.5, 6, to.y.sub(c.w)).oneMinus());
     }).ElseIf(b.w.equal(PANEL), () => {

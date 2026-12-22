@@ -10,7 +10,7 @@ export const MOST = 16; // most lamps one cell can list in a layer. An even numb
 
 export const LAMP = 0, PANEL = 1, BEAM = 2;
 // One lamp: place, reach | colour times strength, kind | direction, and one number that depends on the kind:
-//   LAMP   street lamp shining down.  height above its foot
+//   LAMP   street lamp shining down.  height above its foot. The direction is that of its arm, level, or none
 //   PANEL  glowing face: sign, shop window, screen, tail lamp.  0 only forward, 1 to all sides alike
 //   BEAM   low beam of a car.  half the distance between its two lenses
 export function createClusters(limit = MOST) {
