@@ -187,9 +187,14 @@ export function dailyNeeds(n, h) {
 // 출근, 등교, 이동은 그대로 두고 외출 때만 고른다. 같은 시민은 같은 날 같은 선택을 한다.
 // 118회차: 끼니 시간대의 외출이 거의 늘 외식이 되어, 외식을 한 번이라도 한 사람의 날이 한 주 평균 49%였다.
 //   국민건강영양조사(질병관리청 '우리나라 성인의 식생활 현황', 보도로 읽음)의 하루 1회 이상 음식점 식사 비율은 2016년 42.9%, 2021년 30.1%,
-//   2023년 33.6%다(성인, 배달과 단체급식은 따로). 끼니 시간대에 배가 고파도 음식점에 가는 것은 MEAL_Q의 확률로만 한다: 한 주 평균 34%.
-//   값은 그 비율에 맞춘 것이고, 평일과 주말의 차이와 어린이는 따로 맞추지 않았다 (추정 단순화). 허기가 바닥이면 전처럼 늘 먹으러 간다.
-const MEAL_Q = .55;
+//   2023년 33.6%다(성인, 배달과 단체급식은 따로). 끼니 시간대에 배가 고파도 음식점에 가는 것은 MEAL_Q의 확률로만 한다.
+//   119회차: 일과 일 사이의 외출(직장과 학교의 점심시간)은 전처럼 늘 끼니다. 118회차 값으로는 점심에 나온 직장인의 37%가 밥 대신
+//   공원과 장보기에 갔다. 이 외출에는 구내식당과 급식이 섞여 있어 조사의 음식점 비율과 바로 견줄 수 없다 (단체급식 비율은 찾지 못함).
+//   MEAL_Q는 일 사이가 아닌 외출에만 쓰인다. 값 0.82는 급식이 없는 주말에 끼니를 밖에서 먹은 사람의 날이 조사의 33.6%가 되게 둔 것이다
+//   (주말 33.5%. 주말의 음식점 비율이 한 주 평균과 같다는 가정에 기댄 추정). 평일은 52.1%이고 조사보다 높은 만큼이 급식인지는
+//   확인하지 못했다. 허기가 바닥이면 늘 먹으러 간다.
+const MEAL_Q = .82;
+const isWork = (rows, i, d) => { let r = rows[i + d]; if (r?.[2] === 'commute_transit') r = rows[i + 2 * d]; return r?.[2] === 'work_focus'; };
 export function planOutings(rows, seed, day, age) {
   const shift = daySleep(rows), night = !!shift || rows[0]?.[2] === 'work_focus', v = start(night);
   const social = (seed & 255) / 255, athletic = ((seed >>> 8) & 255) / 255;
@@ -201,7 +206,8 @@ export function planOutings(rows, seed, day, age) {
       const choice = ((Math.imul(seed ^ day, 0x9e3779b1) + Math.imul(i, 0x85ebca6b)) >>> 0) / 4294967296;
       let act = 'errand_shop';
       const dine = ((Math.imul(seed ^ day, 0x27d4eb2f) + Math.imul(i + 1, 0x165667b1)) >>> 0) / 4294967296 < MEAL_Q;
-      if (((lunch || dinner) && v.hun < .55 && dine) || v.hun < .12) act = 'lunch_local';
+      const brk = isWork(rows, i, -1) && isWork(rows, i, 1);
+      if (((lunch || dinner) && v.hun < .55 && (dine || brk)) || v.hun < .12) act = 'lunch_local';
       else if (v.ene < .36 && age >= 19) act = 'cafe_break';
       else if (v.soc < .36 + social * .32 && choice < social) act = 'social_chat';
       else if (v.ene > .68 && athletic > .6 && a < 10 && b - a > .3) act = 'exercise_run';
