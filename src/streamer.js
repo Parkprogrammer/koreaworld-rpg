@@ -1,3 +1,4 @@
+import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish } from './sign-glyphs.js';
@@ -657,7 +658,7 @@ function recipeTex(k) {
     if (op[0] === 'r') for (let a = 1; a < op.length; a++) { const [f, ...r] = op[a]; g.fillStyle = f; for (let i = 0; i < r.length; i += 4) g.fillRect(r[i], r[i + 1], r[i + 2], r[i + 3]); }
     else { const gr = g.createLinearGradient(op[1], op[2], op[3], op[4]); for (const [s, v] of op[5]) gr.addColorStop(s, v); g.fillStyle = gr; for (const r of op[6]) g.fillRect(...r); }
   }
-  return Object.assign(new THREE.CanvasTexture(c), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
+  return Object.assign(restCanvas(new THREE.CanvasTexture(c)), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
 }
 
 function folTex(pine, sz = treeSeason()) {
@@ -742,22 +743,27 @@ function folTex(pine, sz = treeSeason()) {
   const img = g.getImageData(0, 0, W, S), d = img.data;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 16) { d[i] = bg[0]; d[i + 1] = bg[1]; d[i + 2] = bg[2]; }
   g.putImageData(img, 0, 0);
-  return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
+  return Object.assign(restCanvas(new THREE.CanvasTexture(c)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
 }
 
-export const loadPbr = (rel, srgb, ry) => new Promise(res => {
+// apart: unpack and turn the picture over away from the main thread (an ImageBitmap). A plain Image is unpacked when it is first sent to the
+// GPU: 0.4 s in one frame for a 3072 px sheet on a slow machine.
+export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   if (typeof Image > 'u') return res(null);
-  const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const t = new THREE.Texture(img);
+  const done = img => {
+    const t = new THREE.Texture(img); t.flipY = !apart;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1, ry); t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     res(t);
   };
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => done(img);
   img.onerror = () => res(null);
-  img.src = assetUrl(rel);
+  const plain = () => { apart = 0; img.src = assetUrl(rel); };
+  if (!apart || !globalThis.createImageBitmap) return plain();
+  fetch(assetUrl(rel)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
