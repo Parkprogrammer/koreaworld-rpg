@@ -207,6 +207,8 @@ const autoFly = createAutoFly(coll, heightAt);
 // 번들 밖 모듈(public/app-ext): 비행 효과. 시작할 때 바로 받고, 받기 전에는 효과만 없다
 let flightFx;
 modelModule('app-ext/flight-fx.js')().then(m => { flightFx = m.createFlightFx(THREE, scene); flightFx.parts.forEach(warmHidden); }).catch(e => console.warn('Flight effects', e));
+modelModule('app-ext/block-draw.js')().then(m => m.createBlockDraw({ THREE, scene, renderer })).catch(e => console.warn('Gangnam blocks', e));
+modelModule('app-ext/car-draw.js')().then(m => m.createCarDraw({ THREE, scene, renderer })).catch(e => console.warn('Far cars', e));
 let skimY = null, skimT = 0;
 const tmp = V3(), velVec = V3(), _camFwd = V3(0, 0, -1), shelV = V3();
 const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
@@ -975,6 +977,7 @@ D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); }
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
 canvas.addEventListener('webglcontextrestored', () => {
   // 청크 셸은 그래픽 카드에만 있다(shell-pool.js). 모두 내려놓아 스트리머가 땅과 건물을 다시 올리게 한다. 안 그러면 땅이 사라진 채 남았다.
+  if (globalThis.__koopLean) streamer.setQuality('low'); // index.html made the next picture lighter (koop.lean)
   streamer.preempt(-9e6, -9e6); streamer.update(V3(-9e6, 0, -9e6), null, true); streamer.preempt(st.pos.x, st.pos.z);
   contextLost = false; resumeFrames(12);
 });
@@ -1019,7 +1022,7 @@ function loop(now) {
   stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); drawWorld();
   G.phonePreview?.(renderer.domElement);
   exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
-  const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; // main-thread ms per frame (public/lib/frame-guard.js)
+  const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
 }

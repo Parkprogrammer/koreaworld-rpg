@@ -7,10 +7,10 @@ import { prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } 
 import { warmObj } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
-import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
+const glassPaint = import('./glass-paint.js'); // starts beside the data below
 const LM = await fetch('data/landmarks-meta.json').then(r => {
   if (!r.ok) throw new Error('landmarks-meta.json HTTP ' + r.status);
   return r.json();
@@ -24,6 +24,8 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // 좌표,이름,높이는 districts.js SEOUL_HERO_LANDMARKS 단일 출처 (값이 다른 항목만 landmarks-meta.json에 명시)
 // The deployment metadata omits coordinates for over a thousand rows.
 const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
+// Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
+const COVERS = /^(lotte-castle-gold|jamsil-sigma-tower|the-k-tower|s-trenue|starcity-youngzone|ara-tower|ez-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
 
 // The landmark manager and nearby street layers need the same packed
@@ -48,61 +50,11 @@ export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
 ]);
 
 // ── 공유 커튼월 PBR 텍스처 + 야간 오피스 발광 아틀라스 (단 2 텍스처) ──────────
-const GLASS_TEX_N = 4;
-const glassPaneSeed = (r, c) => ((r * 31 + c * 17 + 9) * 1103515245) >>> 0;
-const glassPaneLit = seed => (seed % 100) < 30; // 밤 불 켜진 패널 9/16 → 5/16 (2026-12-10 사용자: 밤 창문이 너무 많이 켜짐)
-// 수면: 소등(발광 0) 유리 패널 중앙 텍셀 고정 UV, UV 미분 0 → 밉 0,탄젠트 0(노멀맵 무효) → 매끈한 반사면 (추가 재질,Draw Call 0)
-export const WATER_UV = (() => {
-  for (let r = 0; r < GLASS_TEX_N; r++) for (let c = 0; c < GLASS_TEX_N; c++) {
-    if (!glassPaneLit(glassPaneSeed(r, c))) return [(c + 0.5) / GLASS_TEX_N, 1 - (r * 64 + 39) / 256];
-  }
-  return [0.0, 0.0];
-})();
+const { WATER_UV, paintGlass } = await glassPaint;
+export { WATER_UV };
 
 function createGlassFacadeTextures() {
-  const S = 256, N = GLASS_TEX_N, B = S / N;
-  const dc = document.createElement('canvas'); dc.width = S; dc.height = S;
-  const dg = dc.getContext('2d', { alpha: false });
-  const ec = document.createElement('canvas'); ec.width = S; ec.height = S;
-  const eg = ec.getContext('2d', { alpha: false });
-
-  dg.fillStyle = '#a2b2c0';
-  dg.fillRect(0, 0, S, S);
-  eg.fillStyle = '#000000';
-  eg.fillRect(0, 0, S, S);
-
-  for (let r = 0; r < N; r++) {
-    const y = r * B;
-    // 층간 스팬드럴 대역
-    dg.fillStyle = '#6c7c8c';
-    dg.fillRect(0, y, S, 13);
-    dg.fillStyle = '#d4dde6';
-    dg.fillRect(0, y + 13, S, 2);
-
-    for (let c = 0; c < N; c++) {
-      const x = c * B;
-      const seed = glassPaneSeed(r, c);
-      const tone = (seed % 3 === 0) ? ['#b2cce0', '#84a4bf'] : (seed % 3 === 1 ? ['#c2d8ea', '#94b2cc'] : ['#a8c0d6', '#7b98b2']);
-      const grd = dg.createLinearGradient(0, y + 16, 0, y + B - 2);
-      grd.addColorStop(0, tone[0]);
-      grd.addColorStop(1, tone[1]);
-      dg.fillStyle = grd;
-      dg.fillRect(x + 3, y + 16, B - 6, B - 18);
-
-      // 상단 유리 하이라이트 + 멀리언
-      dg.fillStyle = 'rgba(255,255,255,0.22)';
-      dg.fillRect(x + 3, y + 16, B - 6, 7);
-      dg.fillStyle = '#dbe4ec';
-      dg.fillRect(x, y, 3, B);
-      dg.fillRect(x + B - 2, y, 2, B);
-
-      if (glassPaneLit(seed)) {
-        eg.fillStyle = (seed % 7 === 0) ? '#bfe2ff' : (seed % 3 === 0 ? '#ffe8b5' : '#ffd28a');
-        eg.fillRect(x + 5, y + 18, B - 10, B - 22);
-      }
-    }
-  }
-
+  const [dc, ec] = paintGlass();
   const map = new THREE.CanvasTexture(dc);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
@@ -1373,7 +1325,7 @@ export function* landmarkSteps({
   const _sphere = new THREE.Sphere();
 
   const entries = [];
-  let khs, pendingPalace;
+  let khs, pendingPalace, parkRide;
   function loadPalace(){
     pendingPalace ??= import('./palace-detail.js').then(({heritageStream})=>{
       // A pending module import may finish after its scene was removed.
@@ -1424,8 +1376,8 @@ export function* landmarkSteps({
       demY,
       y: demY,
       demSynced: !!meta.water || hasFixedGround(meta.id),
-      nearRadius: meta.near ?? 2300,
-      pre: meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
+      nearRadius: COVERS.test(meta.id) ? 0 : meta.near ?? 2300,
+      pre: COVERS.test(meta.id) ? 0 : meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
@@ -1652,6 +1604,7 @@ export function* landmarkSteps({
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
+          if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           await warmObj(gltf.scene);
           const g = gltf.scene;
@@ -1794,7 +1747,7 @@ export function* landmarkSteps({
     return cutaway;
   }
 
-  function nk() { return nearScale?.() || 1; }
+  function nk() { return nearScale?.() || [1, .8, .6][globalThis.__koopLean | 0]; } // koop.lean: index.html
   let fitTick = 0;
   function update(pos, camera = null, elapsed = 0) {
     fitTick++;
@@ -1897,7 +1850,7 @@ export function* landmarkSteps({
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
-      if (e.nearGroup.visible && e.carriage) updateParkRide(e.carriage, e.ride, elapsed);
+      if (e.nearGroup.visible && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
         e.farMesh.visible = (isFar || wait) && inView;
       }

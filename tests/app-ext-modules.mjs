@@ -209,9 +209,15 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js']);
+  } else if (f === 'public/app-ext/car-draw.js') {
+    // Reads a material's numbers the way the joined blocks do.
+    assert.deepEqual(imps, ['./block-draw.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
+  } else if (f === 'public/app-ext/lm-shadow.js') {
+    // Its merged shapes leave memory after the upload and return after a lost graphics context.
+    assert.deepEqual(imps, ['../lib/geometry-rest.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js']);

@@ -28,6 +28,7 @@ const py = `
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
+base = url.split("?")[0]
 errors = []
 args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"]
 # On CPU-only hosts, Chromium can composite the page in software and keep SwiftShader for WebGL.
@@ -48,7 +49,7 @@ with sync_playwright() as p:
           if any(s in req.url for s in ("/tools/pc/", "/apps/unreal/", "/pc-ue/", "/out/pc/", "/pc-staging/", "/web-staging/", "/pc-native/", "/pc-export/")) else None)
     # Pages reuses an address for ten minutes, so a module without its content key can be older than the game.
     pg.on("request", lambda req: errors.append("Module without a content key: " + req.url)
-          if req.url.startswith(sys.argv[1]) and req.url.endswith(".js") and "/assets/" not in req.url else None)
+          if req.url.startswith(base) and req.url.endswith(".js") and "/assets/" not in req.url else None)
     pg.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     t0 = time.time()
     if os.environ.get("BOOT_TRACE"):
@@ -59,7 +60,7 @@ with sync_playwright() as p:
         })""")
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
     if hosted:
-        url += "?touch=0&lowspec=1"
+        url += ("&" if "?" in url else "?") + "touch=0&lowspec=1"
     pg.goto(url, wait_until="domcontentloaded", timeout=20000)
     try:
         pg.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=60000)
@@ -124,9 +125,10 @@ with sync_playwright() as p:
     except Exception:
         print("Phone at", m.evaluate("() => [document.getElementById('lmsg')?.textContent, document.getElementById('ld-pct')?.textContent, document.getElementById('start')?.style.display, window.__game?.worldFrames]"), errors[:10], file=sys.stderr)
         raise
-    got = m.evaluate("() => { const r = __koopRun(); return { lat: r.lat, lon: r.lon, play: r.play, ends: JSON.parse(localStorage.getItem('koop.ends') || '[]').map(e => e.why) }; }")
+    got = m.evaluate("() => { const r = __koopRun(); return { lat: r.lat, lon: r.lon, play: r.play, lean: window.__koopLean, ends: JSON.parse(localStorage.getItem('koop.ends') || '[]').map(e => e.why) }; }")
     assert got["play"] and abs(got["lat"] - lat) < 0.01 and abs(got["lon"] - lon) < 0.01, "started somewhere else: " + str(got)
     assert got["ends"] == ["closed-by-browser"], str(got)
+    assert got["lean"] == 1, "the city is not held in a smaller circle after the browser closed the page: " + str(got)
     out["phone"] = round(time.time() - t1, 1)
     b.close()
 print(json.dumps(out))

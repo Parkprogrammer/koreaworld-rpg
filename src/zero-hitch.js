@@ -18,6 +18,7 @@ export function disposeObject3D(root) {
 
 // 정적 메시의 CPU 사본 해제: GPU 업로드 직후 정점 배열을 빈 배열로 바꾼다(three 문서의 onUpload 예). 인덱스는 남긴다.
 // 다시 읽거나 needsUpdate 하지 않는 메시에만 쓴다(경계 구는 미리 계산되어 있어야 함).
+// Only for shapes that are made again after a lost graphics context (chunk signs). Others: public/lib/geometry-rest.js.
 export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
 
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
@@ -37,7 +38,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
 
   // 비동기 셰이더 컴파일: 새 셰이더 조합을 쓰는 물체가 장면에 붙으면 KHR_parallel_shader_compile로 백그라운드 컴파일이
   // 끝날 때까지 그리지 않는다(visible 게터로 가림, 그 사이 코드가 바꾼 visible 값은 그대로 기억). 첫 등장 때 수백 ms 멈춤 대신 잠깐 늦게 나타난다.
-  const props = renderer?.properties, Ob = THREE.Object3D.prototype, add0 = Ob.add, done = new WeakSet(), gates = new Set();
+  // three makes a new table when a lost graphics context comes back, so never keep the old one.
+  const props = renderer?.properties && { get: m => renderer.properties.get(m) }, Ob = THREE.Object3D.prototype, add0 = Ob.add, done = new WeakSet(), gates = new Set();
   let asyncOk = !!(props && renderer.compile && (renderer.extensions?.has?.('KHR_parallel_shader_compile') || (typeof location !== 'undefined' && /[?&]hz=1/.test(location.search))));
   const inScene = o => { for (let i = 0; o && i < 64; o = o.parent, i++) if (o === scene) return true; return false; };
   const fresh = o => { let n = 0; o.traverse(c => { if (n || !(c.isMesh || c.isPoints || c.isLine || c.isSprite)) return; for (const m of [].concat(c.material)) if (m && !done.has(m)) { if (props.get(m).currentProgram) done.add(m); else n = 1; } }); return n; };

@@ -211,6 +211,12 @@ async function main() {
   }
 
   try {
+    const tmpAnchorsPath = path.join(stateDir, 'kr-calibration-anchors.json');
+    fs.copyFileSync(
+      path.join(ROOT, 'research/seoulsim/data/kr-calibration-anchors.json'),
+      tmpAnchorsPath,
+    );
+
     // 1. Start macro-service.mjs
     const macroProc = spawnTracked(
       'macro',
@@ -222,6 +228,7 @@ async function main() {
         '--seed', '2026',
         '--token', token,
         '--state-dir', stateDir,
+        '--anchors', tmpAnchorsPath,
         '--checkpoint-every', '60',
         '--stop-on-stdin-close',
       ],
@@ -278,6 +285,7 @@ async function main() {
         '--token', token,
         '--minds', mindUrl,
         '--macro', macroUrl,
+        '--anchors', tmpAnchorsPath,
         '--macro-every', '1',
         '--social-every', '1',
         '--audit-every', '2',
@@ -309,6 +317,8 @@ async function main() {
     assert.equal(unauthAudit.status, 401);
     const unauthCal = await reqJson(`${backboneUrl}/api/calibration`);
     assert.equal(unauthCal.status, 401);
+    const unauthCalReload = await reqJson(`${backboneUrl}/api/calibration/reload`, { method: 'POST', body: '{}' });
+    assert.equal(unauthCalReload.status, 401);
     const unauthPanel = await reqJson(`${backboneUrl}/api/panel`);
     assert.equal(unauthPanel.status, 401);
 
@@ -365,6 +375,38 @@ async function main() {
     assert.equal(calGet.data.ok, true);
     assert.ok(calGet.data.cycles >= 1);
 
+    // 5d. Verify live anchor hot-reload across backbone calibrator, auditor, and macro-service
+    const updatedAnchors = JSON.parse(fs.readFileSync(tmpAnchorsPath, 'utf8'));
+    updatedAnchors.updatedAt = '2026-12-23';
+    updatedAnchors.economy.cpiYoYPct = 2.9;
+    updatedAnchors.psycheAndSocial.lonelinessRate = 0.222;
+    const tmpWrite = `${tmpAnchorsPath}.e2e.tmp`;
+    fs.writeFileSync(tmpWrite, JSON.stringify(updatedAnchors, null, 2), 'utf8');
+    fs.renameSync(tmpWrite, tmpAnchorsPath);
+
+    const reloadRes = await reqJson(`${backboneUrl}/api/calibration/reload`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: '{}',
+    });
+    assert.equal(reloadRes.status, 200);
+    assert.equal(reloadRes.data.ok, true);
+    assert.equal(reloadRes.data.reloaded, true);
+    assert.equal(reloadRes.data.degraded, false);
+    assert.equal(reloadRes.data.macro?.ok, true);
+
+    const calAfterReload = await reqJson(`${backboneUrl}/api/calibration`, { headers: authHeaders });
+    assert.equal(calAfterReload.status, 200);
+    assert.equal(calAfterReload.data.anchors_measured.cpi_yoy_pct, 2.9);
+    assert.equal(calAfterReload.data.anchors_measured.lonely_rate, 0.222);
+
+    const macroCalAfterReload = await reqJson(`${macroUrl}/calibration`, { headers: authHeaders });
+    assert.equal(macroCalAfterReload.status, 200);
+    assert.equal(macroCalAfterReload.data.anchorsReloadCount, 1);
+    assert.equal(macroCalAfterReload.data.anchors.economy.cpiYoYPct, 2.9);
+    assert.equal(macroCalAfterReload.data.anchors.psycheAndSocial.lonelinessRate, 0.222);
+    assert.equal(macroCalAfterReload.data.anchors.updatedAt, '2026-12-23');
+
     const worldRes = await reqJson(`${backboneUrl}/api/world`, { headers: authHeaders });
     assert.equal(worldRes.status, 200);
     assert.equal(worldRes.data.macro_connected, true);
@@ -383,6 +425,12 @@ async function main() {
       auditRes.data.checks.some(c => c.domain === 'panel_diversity'),
       'audit report should include panel_diversity checks once panel survey has run',
     );
+    const cpiCheck = auditRes.data.checks.find(c => c.id === 'macro_cpi_yoy');
+    assert.ok(cpiCheck, 'audit report should include macro_cpi_yoy check');
+    assert.equal(cpiCheck.measured.reference_pct, 2.9);
+    const lonelyCheck = auditRes.data.checks.find(c => c.id === 'sentiment_loneliness_rate');
+    assert.ok(lonelyCheck, 'audit report should include sentiment_loneliness_rate check');
+    assert.equal(lonelyCheck.measured.reference_rate, 0.222);
 
     // 6. Verify POST /api/policy closed-loop update
     const polRes = await reqJson(`${backboneUrl}/api/policy`, {
@@ -455,7 +503,68 @@ async function main() {
     assert.ok(oracleRes.data.reply.includes('KOSIS 가중 시민 패널'), 'local oracle should cite Simile panel summary');
     assert.ok(!/[\u2013\u2014\u00B7]/.test(oracleRes.data.reply), 'oracle reply must not contain banned punctuation');
 
-    // 9. Verify WebSocket commands (macro, audit, news, calibration, policy, panel)
+    // 9. Verify Wave 2: POST /api/experiment (401, 400, 200 + live /api/macro untouched) and GET /api/reflections
+    const macroBeforeExp = await reqJson(`${backboneUrl}/api/macro`, { headers: authHeaders });
+    assert.equal(macroBeforeExp.status, 200);
+    const liveWeekBeforeExp = macroBeforeExp.data.state.week;
+    const liveWfhBeforeExp = macroBeforeExp.data.state.policies.seoul.wfh;
+
+    const expUnauth = await reqJson(`${backboneUrl}/api/experiment`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ weeks: 4 }),
+    });
+    assert.equal(expUnauth.status, 401);
+
+    const expBad = await reqJson(`${backboneUrl}/api/experiment`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ weeks: 999 }),
+    });
+    assert.equal(expBad.status, 400);
+    assert.equal(expBad.data.ok, false);
+
+    const expOk = await reqJson(`${backboneUrl}/api/experiment`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        name: 'E2E WFH Counterfactual',
+        weeks: 6,
+        treatment: { policy: { seoul: { wfh: 0.4 } } },
+      }),
+    });
+    assert.equal(expOk.status, 200);
+    assert.equal(expOk.data.ok, true);
+    assert.equal(expOk.data.available, true);
+    assert.equal(expOk.data.liveMutated, false);
+    assert.equal(expOk.data.estimated, true);
+    assert.equal(expOk.data.seoulGuAte.length, 25);
+    assert.equal(expOk.data.sidoAte.length, 17);
+    assert.ok(expOk.data.ate.seoul.commuteMin < 0, 'WFH counterfactual should reduce commute time');
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(JSON.stringify(expOk.data)), 'experiment JSON must have zero banned punctuation');
+
+    // Confirm live macro state was NOT mutated by counterfactual experiment
+    const macroAfterExp = await reqJson(`${backboneUrl}/api/macro`, { headers: authHeaders });
+    assert.equal(macroAfterExp.status, 200);
+    assert.equal(macroAfterExp.data.state.week, liveWeekBeforeExp);
+    assert.equal(macroAfterExp.data.state.policies.seoul.wfh, liveWfhBeforeExp);
+
+    // Trigger reflection on mind-service and inspect via backbone GET /api/reflections?id=m0
+    const reflPost = await reqJson(`${mindUrl}/reflect`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: 'm0', t: 20, force: true }),
+    });
+    assert.equal(reflPost.status, 200);
+    assert.equal(reflPost.data.ok, true);
+
+    const reflGet = await reqJson(`${backboneUrl}/api/reflections?id=m0`, { headers: authHeaders });
+    assert.equal(reflGet.status, 200);
+    assert.equal(reflGet.data.owner, 'm0');
+    assert.equal(reflGet.data.estimated, true);
+    assert.ok(reflGet.data.levels.l1Count >= 1, 'GET /api/reflections should return L1 reflections');
+
+    // 10. Verify WebSocket commands (macro, audit, news, calibration, policy, panel, experiment)
     const wsReplies = await wsConnectAndExchange(backbonePort, token, [
       { macro: 1, rid: 101 },
       { audit: 1, rid: 102 },
@@ -463,6 +572,7 @@ async function main() {
       { calibration: 1, rid: 104 },
       { policy: { seoul: { wfh: 0.15 } }, rid: 105 },
       { panel: { maxSample: 20 }, rid: 106 },
+      { experiment: { weeks: 4, treatment: { policy: { seoul: { wfh: 0.35 } } } }, rid: 107 },
     ]);
     const byRid = new Map(wsReplies.map(r => [r.rid, r]));
     assert.equal(byRid.get(101)?.macro?.ok, true);
@@ -471,8 +581,10 @@ async function main() {
     assert.equal(byRid.get(104)?.calibration?.ok, true);
     assert.equal(byRid.get(105)?.policy?.ok, true);
     assert.equal(byRid.get(106)?.panel?.ok, true);
+    assert.equal(byRid.get(107)?.experiment?.ok, true);
+    assert.equal(byRid.get(107)?.experiment?.seoulGuAte?.length, 25);
 
-    // 10. Graceful shutdown and atomic checkpoint verification
+    // 11. Graceful shutdown and atomic checkpoint verification
     await stopChildGracefully(backboneProc);
     await stopChildGracefully(mindProc);
     await stopChildGracefully(macroProc);

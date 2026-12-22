@@ -37,6 +37,7 @@ WORKDIR /app
 # Copy only runtime files required by backbone.py, macro-service.mjs, and mind-service.mjs
 COPY research/nationsim/ research/nationsim/
 COPY research/seoulsim/macro-service.mjs research/seoulsim/macro-service.mjs
+COPY research/seoulsim/experiment-runner.mjs research/seoulsim/experiment-runner.mjs
 COPY research/seoulsim/korean-calibrator.mjs research/seoulsim/korean-calibrator.mjs
 COPY research/seoulsim/society/ research/seoulsim/society/
 COPY research/seoulsim/data/living-pop-gu-2025.json research/seoulsim/data/living-pop-gu-2025.json
@@ -59,6 +60,7 @@ COPY public/gov/gov-nation.js public/gov/gov-nation.js
 COPY public/npc/npc-sim.js public/npc/npc-sim.js
 COPY public/npc/psyche.js public/npc/psyche.js
 COPY scripts/run-rtx5080-server.sh scripts/run-rtx5080-server.sh
+COPY scripts/refresh-kr-stats-anchors.mjs scripts/refresh-kr-stats-anchors.mjs
 
 RUN chmod +x scripts/run-rtx5080-server.sh && mkdir -p /app/.cache/nationsim-state
 

@@ -34,7 +34,7 @@ const EDITS = {
   else signMesh.onBeforeRender = r => {\n`], ["import { InstancedBufferAttribute } from 'three';", "import { InstancedBufferAttribute } from 'three'; import { cellPicture } from '../webgpu/cells.js';"]],
   // The shell pool writes GL buffers. The cluster store answers the same calls on WebGPU. It returns
   // null on the WebGL 2 backend, where the game uses its path with one mesh per material and tile.
-  'src/streamer.js': [["import { createShellPool, planes } from './shell-pool.js';", "import { planes } from './shell-pool.js'; import { createClusterPool as createShellPool } from './webgpu/cull/pool.js';"],
+  'src/streamer.js': [["import { createShellPool, SMALL, planes } from './shell-pool.js';", "import { SMALL, planes } from './shell-pool.js'; import { createClusterPool as createShellPool } from './webgpu/cull/pool.js';"],
     // Boulevard trees are drawn from their own instances, with or without the cluster store.
     ["if (!shell || !bvFn ||", "if (!bvFn ||"]],
 };
@@ -50,6 +50,8 @@ export const THREE_EDITS = [
 			if ( renderTarget !== null && renderer.getMRT() !== null && fragmentNode.isOutputStructNode !== true ) {
 				resultNode = renderer.getMRT().merge( { outputNodes: { output: this.setupOutput( builder, vec4( this.fragmentNode ) ) }, blendModes: {}, clearColors: {} } );
 			}`],
+  // An object that was already drawn when a lamp with a shadow joins the scene has no notes for that lamp yet.
+  ['const lightData = renderObjectData.lights[ i ];', 'const lightData = renderObjectData.lights[ i ] ||= {};'],
 ];
 
 export function webgpuPlugin() {

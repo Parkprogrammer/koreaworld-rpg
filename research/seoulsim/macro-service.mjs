@@ -9,6 +9,7 @@
 // Usage:
 //   node research/seoulsim/macro-service.mjs --port 8788 [--host 127.0.0.1] [--seed 2026]
 //     [--token SECRET] [--state-dir ./out/macro] [--checkpoint-every 60]
+//     [--anchors ./research/seoulsim/data/kr-calibration-anchors.json]
 //     [--auto-tick 0] [--stop-on-stdin-close]
 
 import crypto from 'node:crypto';
@@ -23,10 +24,13 @@ import * as govNation from '../../public/gov/gov-nation.js';
 import { deffuant, mediaPull, opinionStats } from './society/diffusion.mjs';
 import {
   CALIBRATION_DISCLAIMER,
+  DEFAULT_ANCHORS_PATH,
   buildCalibrationSummary,
   calibrateMacroState,
   loadKoreanAnchors,
+  loadKoreanAnchorsStrict,
 } from './korean-calibrator.mjs';
+import { runCounterfactualExperiment } from './experiment-runner.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
 
@@ -116,6 +120,9 @@ function clamp(v, a, b) {
 }
 
 function finiteOr(v, fallback) {
+  if (v === null || v === undefined || typeof v === 'object' || typeof v === 'boolean' || v === '') {
+    return fallback;
+  }
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
@@ -168,41 +175,84 @@ function regionLabelKo(region) {
   return String(region);
 }
 
+const SEOUL_SHARE_KEYS = govModel.SECTORS.map(([id]) => id);
+const NATION_SHARE_KEYS = govNation.NSECTORS.map(([id]) => id);
+
+function pickShare(baseShare, patchShare, keys, defaults) {
+  const out = {};
+  const hasPatchObj = Boolean(patchShare) && typeof patchShare === 'object' && !Array.isArray(patchShare);
+  for (const k of keys) {
+    const baseVal = clamp(finiteOr(baseShare?.[k], defaults[k]), 0, 1e6);
+    const raw = hasPatchObj && Object.hasOwn(patchShare, k) ? patchShare[k] : baseVal;
+    out[k] = clamp(finiteOr(raw, baseVal), 0, 1e6);
+  }
+  return out;
+}
+
 function normalizeSeoulPolicyPatch(current, patch) {
-  if (!patch || typeof patch !== 'object') return govModel.normPolicy(current);
-  const merged = {
-    ...current,
-    share: { ...current.share, ...(patch.share && typeof patch.share === 'object' ? patch.share : {}) },
+  const base = current && typeof current === 'object' ? current : govModel.DEFAULT_POLICY;
+  const cleanBase = {
+    wfh: finiteOr(base.wfh, govModel.DEFAULT_POLICY.wfh),
+    fare: finiteOr(base.fare, govModel.DEFAULT_POLICY.fare),
+    tax: finiteOr(base.tax, govModel.DEFAULT_POLICY.tax),
+    housing: base.housing ? 1 : 0,
+    equity: finiteOr(base.equity, govModel.DEFAULT_POLICY.equity),
+    share: pickShare(base.share, null, SEOUL_SHARE_KEYS, govModel.DEFAULT_SHARE),
   };
-  if (patch.wfh !== undefined) merged.wfh = patch.wfh;
-  if (patch.fare !== undefined) merged.fare = patch.fare;
-  if (patch.transitFare !== undefined) merged.fare = patch.transitFare;
-  if (patch.tax !== undefined) merged.tax = patch.tax;
-  if (patch.localTax !== undefined) merged.tax = patch.localTax;
-  if (patch.housing !== undefined) merged.housing = patch.housing;
-  if (patch.equity !== undefined) merged.equity = patch.equity;
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return govModel.normPolicy(cleanBase);
+  const merged = {
+    ...cleanBase,
+    share: pickShare(cleanBase.share, patch.share, SEOUL_SHARE_KEYS, govModel.DEFAULT_SHARE),
+  };
+  if (patch.wfh !== undefined) merged.wfh = finiteOr(patch.wfh, merged.wfh);
+  if (patch.fare !== undefined) merged.fare = finiteOr(patch.fare, merged.fare);
+  if (patch.transitFare !== undefined) merged.fare = finiteOr(patch.transitFare, merged.fare);
+  if (patch.tax !== undefined) merged.tax = finiteOr(patch.tax, merged.tax);
+  if (patch.localTax !== undefined) merged.tax = finiteOr(patch.localTax, merged.tax);
+  if (patch.housing !== undefined) {
+    merged.housing = typeof patch.housing === 'boolean' ? (patch.housing ? 1 : 0) : finiteOr(patch.housing, merged.housing);
+  }
+  if (patch.equity !== undefined) merged.equity = finiteOr(patch.equity, merged.equity);
   return govModel.normPolicy(merged);
+}
+
+function normalizeNationPolicyPatch(current, patch) {
+  const base = current && typeof current === 'object' ? current : DEFAULT_NATION_POLICY;
+  const cleanBase = {
+    tax: finiteOr(base.tax, DEFAULT_NATION_POLICY.tax),
+    local: finiteOr(base.local, DEFAULT_NATION_POLICY.local),
+    balance: finiteOr(base.balance, DEFAULT_NATION_POLICY.balance),
+    share: pickShare(base.share, null, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
+  };
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return govNation.normNation(cleanBase);
+  const merged = {
+    tax: patch.tax !== undefined ? finiteOr(patch.tax, cleanBase.tax) : cleanBase.tax,
+    local: patch.local !== undefined ? finiteOr(patch.local, cleanBase.local) : cleanBase.local,
+    balance: patch.balance !== undefined ? finiteOr(patch.balance, cleanBase.balance) : cleanBase.balance,
+    share: pickShare(cleanBase.share, patch.share, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
+  };
+  return govNation.normNation(merged);
 }
 
 function exposeSeoulPolicy(p) {
   return {
-    wfh: r3(p.wfh),
-    fare: r3(p.fare),
-    transitFare: r3(p.fare),
-    tax: r3(p.tax),
-    localTax: r3(p.tax),
+    wfh: r3(finiteOr(p.wfh, govModel.DEFAULT_POLICY.wfh)),
+    fare: r3(finiteOr(p.fare, govModel.DEFAULT_POLICY.fare)),
+    transitFare: r3(finiteOr(p.fare, govModel.DEFAULT_POLICY.fare)),
+    tax: r3(finiteOr(p.tax, govModel.DEFAULT_POLICY.tax)),
+    localTax: r3(finiteOr(p.tax, govModel.DEFAULT_POLICY.tax)),
     housing: p.housing ? 1 : 0,
-    equity: r3(p.equity),
-    share: Object.fromEntries(Object.entries(p.share).map(([k, v]) => [k, r3(v)])),
+    equity: r3(finiteOr(p.equity, govModel.DEFAULT_POLICY.equity)),
+    share: Object.fromEntries(SEOUL_SHARE_KEYS.map(k => [k, r3(finiteOr(p.share?.[k], govModel.DEFAULT_SHARE[k]))])),
   };
 }
 
 function exposeNationPolicy(p) {
   return {
-    tax: r3(p.tax),
-    local: r3(p.local),
-    balance: r3(p.balance),
-    share: Object.fromEntries(Object.entries(p.share).map(([k, v]) => [k, r3(v)])),
+    tax: r3(finiteOr(p.tax, DEFAULT_NATION_POLICY.tax)),
+    local: r3(finiteOr(p.local, DEFAULT_NATION_POLICY.local)),
+    balance: r3(finiteOr(p.balance, DEFAULT_NATION_POLICY.balance)),
+    share: Object.fromEntries(NATION_SHARE_KEYS.map(k => [k, r3(finiteOr(p.share?.[k], govNation.NDEFAULT_SHARE[k]))])),
   };
 }
 
@@ -504,9 +554,12 @@ export class MacroEngine {
     this.newsSeq = 0;
     this.micro = defaultMicro();
 
+    this.anchorsPath = options.anchorsPath
+      ? path.resolve(String(options.anchorsPath))
+      : DEFAULT_ANCHORS_PATH;
     this.anchors = options.anchors && typeof options.anchors === 'object'
       ? options.anchors
-      : loadKoreanAnchors(options.anchorsPath);
+      : loadKoreanAnchors(this.anchorsPath);
     const calibOpt = options.calibration && typeof options.calibration === 'object' ? options.calibration : {};
     this.calibration = {
       enabled: calibOpt.enabled !== undefined ? Boolean(calibOpt.enabled) : true,
@@ -515,6 +568,8 @@ export class MacroEngine {
         ? Math.max(0, Math.min(52, Math.floor(finiteOr(calibOpt.autoEveryWeeks, 4))))
         : 4,
       lastUtcMs: null,
+      anchorsReloadCount: 0,
+      anchorsReloadedUtcMs: null,
       ledger: [],
     };
 
@@ -1227,7 +1282,7 @@ export class MacroEngine {
       utcMs,
       anchorsUsed: {
         schema: this.anchors.schema,
-        measured: true,
+        measured: Boolean(this.anchors?.measured),
         updatedAt: this.anchors.updatedAt,
         cpiYoYPct: this.anchors.economy.cpiYoYPct,
         bokInflationTargetPct: this.anchors.economy.bokInflationTargetPct,
@@ -1257,15 +1312,89 @@ export class MacroEngine {
     };
   }
 
+  reloadAnchors(opts = {}) {
+    const cleanOpts = opts && typeof opts === 'object' ? opts : {};
+    const prev = this.anchors;
+    const res = loadKoreanAnchorsStrict(this.anchorsPath, {
+      prevAnchors: prev,
+      allowLargeJump: Boolean(cleanOpts.force || cleanOpts.allowLargeJump),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        reloaded: false,
+        error: res.error || 'anchors validation failed',
+        errors: Array.isArray(res.errors) ? res.errors.slice() : [res.error || 'anchors validation failed'],
+        updatedAt: prev?.updatedAt ?? null,
+        reloadCount: this.calibration.anchorsReloadCount,
+      };
+    }
+
+    const next = res.anchors;
+    const changedFields = [];
+    const compareFields = [
+      ['updatedAt', prev?.updatedAt, next.updatedAt],
+      ['economy.cpiYoYPct', prev?.economy?.cpiYoYPct, next.economy?.cpiYoYPct],
+      ['economy.bokInflationTargetPct', prev?.economy?.bokInflationTargetPct, next.economy?.bokInflationTargetPct],
+      ['economy.baseRatePct', prev?.economy?.baseRatePct, next.economy?.baseRatePct],
+      ['economy.unemploymentRatePct', prev?.economy?.unemploymentRatePct, next.economy?.unemploymentRatePct],
+      ['economy.minWageKrw', prev?.economy?.minWageKrw, next.economy?.minWageKrw],
+      ['economy.basicPensionKrw', prev?.economy?.basicPensionKrw, next.economy?.basicPensionKrw],
+      ['demography.nationalTfr', prev?.demography?.nationalTfr, next.demography?.nationalTfr],
+      ['demography.seoulTfr', prev?.demography?.seoulTfr, next.demography?.seoulTfr],
+      ['demography.nationalAge65SharePct', prev?.demography?.nationalAge65SharePct, next.demography?.nationalAge65SharePct],
+      ['psycheAndSocial.lonelinessRate', prev?.psycheAndSocial?.lonelinessRate, next.psycheAndSocial?.lonelinessRate],
+      ['psycheAndSocial.stressPerceptionRate', prev?.psycheAndSocial?.stressPerceptionRate, next.psycheAndSocial?.stressPerceptionRate],
+      ['psycheAndSocial.meanLifeSatisfaction10', prev?.psycheAndSocial?.meanLifeSatisfaction10, next.psycheAndSocial?.meanLifeSatisfaction10],
+      ['psycheAndSocial.dailyContactsMean', prev?.psycheAndSocial?.dailyContactsMean, next.psycheAndSocial?.dailyContactsMean],
+      ['mobility.avgDailyTripsModelRef', prev?.mobility?.avgDailyTripsModelRef, next.mobility?.avgDailyTripsModelRef],
+    ];
+    for (const [field, a, b] of compareFields) {
+      if (a !== b) changedFields.push(field);
+    }
+
+    const previousUpdatedAt = prev?.updatedAt ?? null;
+    const utcMs = Date.now();
+    this.anchors = next;
+    this.calibration.anchorsReloadCount += 1;
+    this.calibration.anchorsReloadedUtcMs = utcMs;
+
+    return {
+      ok: true,
+      reloaded: true,
+      previousUpdatedAt,
+      updatedAt: next.updatedAt,
+      schema: next.schema,
+      reloadCount: this.calibration.anchorsReloadCount,
+      reloadedUtcMs: utcMs,
+      changedFields,
+      anchorsSummary: {
+        cpiYoYPct: next.economy.cpiYoYPct,
+        bokInflationTargetPct: next.economy.bokInflationTargetPct,
+        baseRatePct: next.economy.baseRatePct,
+        unemploymentRatePct: next.economy.unemploymentRatePct,
+        nationalTfr: next.demography.nationalTfr,
+        seoulTfr: next.demography.seoulTfr,
+        nationalAge65SharePct: next.demography.nationalAge65SharePct,
+        lonelinessRate: next.psycheAndSocial.lonelinessRate,
+        stressPerceptionRate: next.psycheAndSocial.stressPerceptionRate,
+        meanLifeSatisfaction10: next.psycheAndSocial.meanLifeSatisfaction10,
+      },
+      measured: Boolean(next.measured),
+    };
+  }
+
   getCalibrationState() {
     const anchorsClone = JSON.parse(JSON.stringify(this.anchors));
-    anchorsClone.measured = true;
+    anchorsClone.measured = Boolean(this.anchors?.measured);
     return {
       ok: true,
       enabled: this.calibration.enabled,
       cycles: this.calibration.cycles,
       autoEveryWeeks: this.calibration.autoEveryWeeks,
       lastUtcMs: this.calibration.lastUtcMs,
+      anchorsReloadCount: this.calibration.anchorsReloadCount,
+      anchorsReloadedUtcMs: this.calibration.anchorsReloadedUtcMs,
       week: this.week,
       gameDay: this.gameDay,
       anchors: anchorsClone,
@@ -1388,14 +1517,7 @@ export class MacroEngine {
     }
 
     if (patch.nation && typeof patch.nation === 'object') {
-      this.nationPolicy = govNation.normNation({
-        ...this.nationPolicy,
-        ...patch.nation,
-        share: {
-          ...this.nationPolicy.share,
-          ...(patch.nation.share && typeof patch.nation.share === 'object' ? patch.nation.share : {}),
-        },
-      });
+      this.nationPolicy = normalizeNationPolicyPatch(this.nationPolicy, patch.nation);
       applied.nation = exposeNationPolicy(this.nationPolicy);
       partsKo.push(`국가 정책(세수 ${Math.round(this.nationPolicy.tax * 100)}%, 지방이전 ${Math.round(this.nationPolicy.local * 100)}%, 균형 ${Math.round(this.nationPolicy.balance * 100)}%)`);
       partsEn.push(`national policy (tax ${Math.round(this.nationPolicy.tax * 100)}%, local transfer ${Math.round(this.nationPolicy.local * 100)}%, balance ${Math.round(this.nationPolicy.balance * 100)}%)`);
@@ -1857,7 +1979,7 @@ export class MacroEngine {
     this.seoulEconState = seoulSt;
     this.natEconState = natSt;
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, data.seoulPolicy || {});
-    this.nationPolicy = govNation.normNation(data.nationPolicy || {});
+    this.nationPolicy = normalizeNationPolicyPatch(DEFAULT_NATION_POLICY, data.nationPolicy || {});
     this.econPolicy = normalizeEconPolicyPatch({}, data.econPolicy || {});
 
     this.shocks = Array.isArray(data.shocks)
@@ -1892,6 +2014,8 @@ export class MacroEngine {
       2,
       Math.min(200, Math.floor(finiteOr(this.anchors?.assimilationDefaults?.maxLedgerEntries, 50))),
     );
+    const prevReloadCount = this.calibration?.anchorsReloadCount || 0;
+    const prevReloadedUtcMs = this.calibration?.anchorsReloadedUtcMs ?? null;
     if (data.calibration && typeof data.calibration === 'object') {
       const c = data.calibration;
       this.calibration = {
@@ -1901,6 +2025,8 @@ export class MacroEngine {
           ? Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4))))
           : 4,
         lastUtcMs: Number.isFinite(Number(c.lastUtcMs)) ? Number(c.lastUtcMs) : null,
+        anchorsReloadCount: prevReloadCount,
+        anchorsReloadedUtcMs: prevReloadedUtcMs,
         ledger: Array.isArray(c.ledger)
           ? c.ledger
               .filter(e => e && typeof e === 'object' && typeof e.scope === 'string')
@@ -1920,6 +2046,8 @@ export class MacroEngine {
         cycles: 0,
         autoEveryWeeks: 4,
         lastUtcMs: null,
+        anchorsReloadCount: prevReloadCount,
+        anchorsReloadedUtcMs: prevReloadedUtcMs,
         ledger: [],
       };
     }
@@ -1949,6 +2077,10 @@ export class MacroEngine {
     } catch {
       return false;
     }
+  }
+
+  runExperiment(spec = {}) {
+    return runCounterfactualExperiment(this, spec);
   }
 }
 
@@ -2131,6 +2263,19 @@ export async function serveMacro(engine, options = {}) {
           return send(res, 200, engine.calibrateNow(body));
         }
 
+        if (pathname === '/anchors/reload') {
+          const out = engine.reloadAnchors({
+            force: Boolean(body.force),
+            allowLargeJump: Boolean(body.allowLargeJump),
+          });
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/experiment') {
+          const out = engine.runExperiment(body);
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
         if (pathname === '/checkpoint') {
           if (checkpointPath) {
             const saved = engine.saveCheckpoint(checkpointPath);
@@ -2227,6 +2372,7 @@ function parseCliArgs(argv) {
     seed: Number(get('--seed', DEFAULT_SEED)),
     token: get('--token', process.env.NSIM_TOKEN || ''),
     stateDir: get('--state-dir', ''),
+    anchors: get('--anchors', ''),
     checkpointEveryS: Number(get('--checkpoint-every', 60)),
     autoTickS: Number(get('--auto-tick', 0)),
     stopOnStdinClose: argv.includes('--stop-on-stdin-close'),
@@ -2236,7 +2382,10 @@ function parseCliArgs(argv) {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const cfg = parseCliArgs(process.argv.slice(2));
-  const engine = new MacroEngine({ seed: Number.isFinite(cfg.seed) ? cfg.seed : DEFAULT_SEED });
+  const engine = new MacroEngine({
+    seed: Number.isFinite(cfg.seed) ? cfg.seed : DEFAULT_SEED,
+    anchorsPath: cfg.anchors || undefined,
+  });
   const handle = await serveMacro(engine, {
     host: cfg.host,
     port: Number.isFinite(cfg.port) ? cfg.port : DEFAULT_PORT,
