@@ -166,7 +166,8 @@ def sew(panels, seams, field, bend=2., stiff=((.035, 3.), (.07, 8.)), gap=.006, 
     soft = np.r_[np.full(len(es), .05), np.full(len(f), bend), sk]; es = np.vstack([es, f, g[st]]); rest = np.r_[rest, rf, r(st)]; ok = es[:, 0] != es[:, 1]; es, rest, soft = es[ok], rest[ok], soft[ok]
     order = np.argsort(y[es].mean(1)[:, 1].round(2), kind='stable'); es, rest, soft = es[order], rest[order], soft[order]
     y = settle(y, es, rest, soft, np.zeros((0, 2), int), mean(H), np.bincount(g, H * hy) / np.maximum(np.bincount(g, H), 1e-9), mean(near), d, field.lo, field.h, steps, 1, gravity, rub, seed)
-    y = calm(y, tw, np.unique(g[pairs]))
+    lines = np.vstack([np.stack([g[k[:-1]], g[k[1:]]], 1) for k in (by[a[0]].edge[a[1]] + at[a[0]] for a, _, _ in seams if a[1] != 'b>c')])
+    y = calm(y, tw, np.unique(g[pairs]), lines)
     x = y[g]; t = t.copy(); at_ = list(at.values()) + [n]                       # every panel faces away from the body
     fn = np.cross(x[t[:, 1]] - x[t[:, 0]], x[t[:, 2]] - x[t[:, 0]]); c = x[t].mean(1); up = np.array([sample(d, field.lo, field.h, *p)[1:] for p in c])
     for i, j in zip(at_, at_[1:]):
@@ -175,11 +176,14 @@ def sew(panels, seams, field, bend=2., stiff=((.035, 3.), (.07, 8.)), gap=.006, 
     return dict(v=x, flat=flat, t=t, weld=g, at=at, panels=by)
 
 
-def calm(y, t, seam, rounds=6):
+def calm(y, t, seam, lines, rounds=14):
     """Take the ripple of single threads out of the seams, without shrinking the cloth."""
     e = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); n = len(y); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
-    A.data[:] = 1; w = np.full(n, .25); near = np.zeros(n); near[seam] = 1; near = np.maximum(near, (A @ near > 0) * .8); w = np.maximum(w, near); c = np.asarray(A.sum(1)).ravel()
-    rim = np.sort(e, 1); key, cnt = np.unique(rim, axis=0, return_counts=True); w[key[cnt == 1]] = 0
+    A.data[:] = 1; w = np.full(n, .25); near = np.zeros(n); near[seam] = 1; near = np.maximum(near, (A @ near > 0) * .9); near = np.maximum(near, (A @ near > 0) * .6); w = np.maximum(w, near); c = np.asarray(A.sum(1)).ravel()
+    rim = np.sort(e, 1); key, cnt = np.unique(rim, axis=0, return_counts=True); w[key[cnt == 1]] = 0; w[seam] = 0
+    L = coo_matrix((np.ones(len(lines) * 2), (np.r_[lines[:, 0], lines[:, 1]], np.r_[lines[:, 1], lines[:, 0]])), (n, n)).tocsr(); L.data[:] = 1; k = np.asarray(L.sum(1)).ravel(); on = (k == 2)[:, None]
+    for _ in range(70):                # along the needle line first: a sewn line is smooth, crossings and ends stay
+        for s in (.5, -.52): y = y + on * s * (L @ y / np.maximum(k, 1)[:, None] - y)
     for _ in range(rounds):
         for s in (.5, -.52): y = y + (w * s)[:, None] * (A @ y / np.maximum(c, 1)[:, None] - y)
     return y

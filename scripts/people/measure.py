@@ -19,7 +19,7 @@ def measure(b):
     pit = J['UpperArm.L'][1] - .075 * np.ptp(v[:, 1]) / 1.74
     mid = (ys > leg[1] + .06) & (ys < pit - .1); waist = ys[mid][g[mid].argmin()]; seat = ys[ys < waist][g[ys < waist].argmax()]
     bust = ys[(ys > waist + .1) & (ys < pit + .02)]; bust = bust[np.argmax([trunk[k] for k in bust])]; hips = waist - (waist - seat) * .5
-    ny = J['Neck'][1] + .035; neck = girth(v[abs(v[:, 0]) < .075], ny, tall=.008)[0]; r = neck / 6.283 + .008
+    ny = J['Neck'][1] + .035; neck = min(girth(v[abs(v[:, 0]) < .075], ny + k, tall=.008)[0] for k in (0, .015, .03, .045)) + .01; r = neck / 6.283 + .008
     near = v[(abs(v[:, 0] - r) < .012) & (v[:, 1] < ny + .04) & (abs(v[:, 2] - J['Neck'][2]) < .06)]; hps = np.array([r, near[:, 1].max(), J['Neck'][2]])
     sho = J['UpperArm.L'] + [.012, 0, 0]; top = v[(abs(v[:, 0] - sho[0]) < .012) & (abs(v[:, 2] - sho[2]) < .04)][:, 1].max()
     c = lambda k, n: J[f'{k}.{n}']; back = girth(t, seat)[1]; zc = (t[abs(t[:, 1] - waist) < .02][:, 2].max() + t[abs(t[:, 1] - waist) < .02][:, 2].min()) / 2

@@ -118,7 +118,7 @@ def sweater(home, b, m, at, step=.011, rib=.055, collar=.024, **options):
         n = 'sleeve' + side; P[n] = A; w = np.ptp([A.corner('bicepsRight')[0], A.corner('bicepsLeft')[0]]); tip = A.corner('tip')[1]
         X[n] = sleeve(b, side, tip * .45, w)
         S += [((n, 'tip', 'bicepsRight'), ('front', 'shoulder' + q, 'armhole' + q)), ((n, 'tip', 'bicepsLeft'), ('back', 'shoulder' + q, 'armhole' + q)), ((n, 'bicepsRight', 'wristRight'), (n, 'bicepsLeft', 'wristLeft'))]
-        c = 'cuff' + side; cw = m['wrist'] / 1000 * 1.18; P[c] = box(cw, rib); X[c] = sleeve(b, side, tip * .45 - A.corner('wristLeft')[1] + rib, cw, .045)
+        c = 'cuff' + side; cw = m['wrist'] / 1000 * 1.06; P[c] = box(cw, rib); X[c] = sleeve(b, side, tip * .45 - A.corner('wristLeft')[1] + rib, cw, .045)
         S += [((c, 'a', 'b'), (n, 'wristLeft', 'wristRight')), ((c, 'a', 'd'), (c, 'b', 'c'))]
     strip(P, S, X, step, [('front', "hem'", 'cfHem'), ('front', 'cfHem', 'hem'), ('back', 'hem', 'cbHem'), ('back', 'cbHem', "hem'")], 'rib', rib, .9, False)
     strip(P, S, X, step, [('front', "neck'", 'cfNeck'), ('front', 'cfNeck', 'neck'), ('back', 'neck', 'cbNeck'), ('back', 'cbNeck', "neck'")], 'neck', collar, .88, True)
