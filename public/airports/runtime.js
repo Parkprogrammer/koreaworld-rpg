@@ -1,3 +1,4 @@
+import {clock} from './service.js';
 import { grade, lineup, nearby, pavementLevel } from './layout.js';
 
 export function airfields(THREE,scene,collider) {
@@ -21,6 +22,7 @@ export function airfields(THREE,scene,collider) {
       current = field;
       retry = 0;
     }
+    if(field)clock.sync();
     active?.boarding.update(pos);
     if (!current || aircraft || pending || performance.now()<retry) return;
     // A failed aircraft download keeps the terminal walkable. Retry only

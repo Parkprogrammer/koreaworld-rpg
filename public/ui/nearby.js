@@ -17,11 +17,11 @@ const symbols = { subway: 'train', taxi: 'taxi', shop: 'shop', home: 'life', bus
 
 export function nearbyActions(game, doc = document) {
   const p = game.st.pos, out = [];
-  if (game.st.metro) return out;
+  if (game.st.metro || game.st.airRide) return out;
   const gate=game.streamer?.collider?.airport;
   if (gate?.inside) {
     const target=gate.cabin(game.st);
-    if (target) out.push({id:'airliner',target,d:0,icon:'hand',text:local('여객기 출발'),
+    if (target) out.push({id:'airliner',target,d:0,icon:'hand',text:local(gate.manual?'승객으로 전환':'직접 조종 예약'),
       run:()=>{if(gate.cabin(game.st)===target)game.toggleCar();}});
     return out;
   }

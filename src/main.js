@@ -332,7 +332,7 @@ function startSuitCine() {
   suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { suitCine.launch(st.camDist); setMode('fly', true); st.flyVel.y = 24; });
   toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)');
 }
-const triggerActionG = () => { if (st.metro) return; if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
+const triggerActionG = () => { if (st.metro||st.airRide) return; if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
 const closeModals = all => {
   R.community?.open && R.community.close(); R.search?.open && R.search.close(); subway.modalOpen && subway.toggleModal(false);
   map.bigOpen && map.toggleBig(st); quests?.open && quests.toggle(false); R.npc?.open && R.npc.closeDrawer(); R.interact?.open && R.interact.close();
@@ -456,22 +456,14 @@ function setMode(m, launching = false) {
   if (m !== 'walk') { fleet.stowParachute(true); traffic.toggleBusRide(true); }
   let bailed = false;
   if (st.mode === 'drive') {
-    const g = surfaceAt(C.pos.x, C.pos.z, C.pos.y); C.drift = 0;
-    if (fleet.isAircraft && C.pos.y > g + 6) { P.set(C.pos.x - Mc(C.yaw) * 2.5, C.pos.y - 1.5, C.pos.z + Ms(C.yaw) * 2.5); st.onGround = false; st.vy = -2; bailed = m === 'walk'; }
-    else fleet.stepOut();
-    C.speed = 0;
+    bailed = fleet.dismount() && m === 'walk';
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
   if (STALE.test(toastCur)) { clearTimeout(toastT); toastNext(1); } // 변신이 끝나면 '건너뛰기' 안내는 바로 내린다
   if (m === 'fly') { suitUp(true); flightFx.burst(P); st.flyVel.set(0, 0, 0); if (!launching) P.y += 3; st.camDist = Mx(st.camDist, 12); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
   else if (st.mode === 'fly') { suitUp(false); flightFx.burst(P); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
-  if (m === 'drive') {
-    const sp = fleet.currentSpec; st.camDist = fleet.isAircraft ? Mx(18, sp.length * 1.3) : sp.kind === 'bus' ? 16 : 11;
-    const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7;
-    const hint = !tch() ? T[k] : k === 7 ? R.mobile?.elements.drive.wheelHint ?? UI.tc[0] : UI.tc[k - 3];
-    toast(fmt(hint, { n: sp.name, i: sp.icon }));
-  }
+  if (m === 'drive') fleet.setupDriver(tch(),R.mobile?.elements.drive.wheelHint);
   st.mode = m;
   syncDock();
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);
@@ -479,16 +471,11 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
+  if(st.airRide)return;
   if (st.metro) return st.metro.action();
   if (!force && !coll.airport?.inside && R.cj?.f()) return;
   if (!R.fleet) { ensureFleet().then(() => toggleCar(force)); return; }
-  if (coll.airport?.use(st,fleet,toast,setMode,force)) return;
-  if (st.mode === 'drive' && !force) return setMode('walk');
-  if (force || C.pos.distanceTo(P) > 9) {
-    fleet.placeVehicle(streamer.nearestRoad);
-    if (!force) toast(`${fleet.currentSpec.icon} ${fleet.currentSpec.name} 호출!`);
-  }
-  C.speed = 0; setMode('drive');
+  fleet.board(force, streamer.nearestRoad, setMode, toast);
 }
 
 const syncP = () => { person.position.copy(P); updateCamera(1 / 60); };
@@ -728,6 +715,7 @@ function updateCamera(dt) {
     camera.position.copy(P);camera.position.y+=1.6;
     tgt.copy(camera.position);tgt.x-=Ms(st.camYaw)*cp;tgt.z-=Mc(st.camYaw)*cp;tgt.y-=Ms(pt);
   }
+  st.airRide?.view(camera,tgt);
   camera.lookAt(tgt); _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }

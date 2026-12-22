@@ -64,6 +64,7 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
     const ramp = point(t,0,-128);
     aprons.push(segment(point(t,-w*.55,-68),point(t,w*.55,-68),222));
     const link = links.get(r);
+    t.link=link; t.runway=r; t.remote=code==="WJU"||code==="KUV";
     const attach = p => point(link,clamp(local(link,...p)[0],0,link.length));
     // These two check-in buildings sit away from the movement area.
     // Do not run a speculative taxiway through the intervening streets.

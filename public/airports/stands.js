@@ -62,8 +62,20 @@ export function parkedJets(T,craft,root,stands) {
   stands.forEach(({t,d},i)=>{
     const [x,z]=point(t,d,jetZ),matrix=new T.Matrix4();
     matrix.makeRotationY(t.ry).setPosition(x-root.position.x,.06-g.boundingBox.min.y,z-root.position.z);
+    const hidden=new T.Matrix4().makeScale(0,0,0),moving=matrix.clone();
+    let last;
     stands[i].show=visible=>{
-      jets.setMatrixAt(i,visible?matrix:new T.Matrix4().makeScale(0,0,0));
+      last=null;
+      jets.setMatrixAt(i,visible?matrix:hidden);
+      jets.instanceMatrix.needsUpdate=true;
+    };
+    stands[i].idle=elapsed=>{
+      const f=Math.min(1,Math.max(0,(elapsed-1.6)/6));
+      if(last===f)return;
+      last=f;
+      const [x,z]=point(t,d,jetZ-52*f*f*(3-2*f));
+      jets.setMatrixAt(i,f===1?hidden:
+        moving.setPosition(x-root.position.x,.06-g.boundingBox.min.y,z-root.position.z));
       jets.instanceMatrix.needsUpdate=true;
     };
     stands[i].show(true);

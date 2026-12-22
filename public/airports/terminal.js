@@ -2,7 +2,7 @@ import {hallHalf,elbow,jetX,sill,floorAt} from './boarding.js';
 
 // Measurements are relative to the signed entrance, in metres. Keep the
 // walking strip, the stepped floor and the jet's sill on the same datum.
-export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve}) {
+export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve,security,barrier}) {
   const {t}=stand, d=t.door, H=hallHalf;
   const b=(x,z,w,l,y,h,c,m,solid)=>box(t,d+x,z,w,l,y,h,c,m,solid);
   const board=(text,x,z,y,w,h)=>{
@@ -75,7 +75,24 @@ export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,slee
   b(0,-18.5,3.05,.3,sill+2.82,1.56,metal);
   board('출발   Departures   ↑',0,18.93,4.02,5,1.16);
   board('↑   탑승구   Gates',0,5.6,4.45,5,1.24);
-  board('01   탑승   Boarding',0,-15.4,sill+2.36,4.6,1.1);
+  b(0,-15.4,5.28,.22,sill+2.16,1.39,navy);
+  // Central security portal and the adjacent baggage conveyors.
+  b(0,9.96,3.42,1.23,2.36,.28,0x314052);
+  b(0,10.54,4.49,.23,2.48,1.21,navy);
+  for(const side of [-1,1]) {
+    const x=side*1.57;
+    b(x,9.96,.27,1.23,.12,2.28,metal);
+    b(x,10.58,.21,.06,.16,2.13,navy);
+    b(x,10.62,.09,.04,.23,1.88,0x7dddf3,light);
+    b(side*3.54,9.9,3.65,1.79,.12,1.84,0x748692);
+    b(side*3.37,10.82,2.44,.14,.89,.81,0x1b2835);
+    b(side*3.37,11.84,2.54,2.19,.84,.13,metal);
+    for(let i=0;i<12;i++)b(side*3.37,10.97+i*.167,2.41,.09,.97,.035,0x465467);
+    b(side*.74,10.08,1.4,.1,.14,1.04,0x36516b,security);
+    b(side*.74,10.15,1.4,.06,1.09,.08,0xf4aa39,security);
+    b(side*.73,-16.88,1.39,.12,sill,1.19,navy,barrier);
+    b(side*.73,-16.79,1.39,.05,sill+1.06,.09,0xe58148,barrier);
+  }
   for(let i=0;i<11;i++)b(0,17.4-i,.42,.89,.126,.014,gold);
   // Telescoping glazed sections, vertical window frames and apron supports.
   const mid=(elbow-1.5-18.5)/2, len=-elbow-17;
@@ -103,6 +120,14 @@ export function terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,slee
   }
   b(0,elbow-1.5,3.26,.16,sill,2.72,navy);
   board('←   탑승   Aircraft',0,elbow-1.38,sill+1.18,2.83,.74);
+  // Face the return trip, from the aircraft door and from the glass tunnel.
+  const exit=(x,z,y,dx,dz)=>{
+    const p=(u,v)=>pt(t,d+x+dx*u,z+dz*u,sill+y+v);
+    label('나가는 곳   Exit',[p(-1,0),p(1,0),p(1,.54),p(-1,.54)],true);
+  };
+  b(1.45,elbow,.09,2.4,sill+1.1,.62,navy);
+  exit(1.39,elbow,1.14,0,1.16);
+  exit(0,-18.67,2.88,-1.3,0);
   // Last segment retracts independently of the fixed tunnel.
   const end=jetX+1.6;
   const span=-end-1.4,center=(end-1.4)/2;

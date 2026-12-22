@@ -8,6 +8,7 @@ import { airports, local, distance, grade, lineup, pavementLevel, point } from '
 import { airTree, clearBuildings, outsidePavement } from '../public/airports/clearance.js';
 import { airportRows } from '../public/airports/search.js';
 import { elbow, jetX, jetZ, sill } from '../public/airports/boarding.js';
+import { schedule,departure,opens,closes,period,itinerary } from '../public/airports/service.js';
 import { buildAirport } from '../public/airports/render.js';
 import { placeVehicle } from '../src/fleet/boarding.js';
 import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
@@ -27,7 +28,10 @@ const scene = new T.Scene();
 const craft=decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airliner.bin'))));
 const coll = { lineup, extra:[], push(){}, addExtra(b){this.extra.push(...b);},
   removeExtra(b){this.extra=this.extra.filter(item=>!b.includes(item));} };
+let ms=0;
 function checkGate(a,model,s) {
+  const start=schedule(a,s.t,1800000000000).start;
+  const atTime=sec=>{ms=(start+sec)*1000;gate.update(p);};
   const {t}=s, gate=model.boarding;
   const vector=(x,z,y=0)=>{
     const [wx,wz]=point(t,t.door+x,z);
@@ -41,18 +45,31 @@ function checkGate(a,model,s) {
   function move(x,z) {
     const ox=p.x,oz=p.z;
     p.x+=t.u*x-t.v*z;p.z+=t.v*x+t.u*z;
-    const y=gate.walk(p,ox,oz,st,noop);
+    const y=gate.walk(p,ox,oz,st,noop,.1);
     if(y!=null)p.y=y;
     return y;
   }
   const at=()=>local(t,p.x,p.z);
   assert.ok(gate.block(st,'airliner',noop),'cannot summon the scheduled aircraft at the curb');
   assert.equal(gate.block(st,'plane',noop),false);
+  atTime(1);
+  assert.equal(schedule(a,t,ms).open,false);
+  assert.ok(!schedule(a,t,(start+closes)*1000).open);
   move(0,-12);use();
   assert.equal(st.mode,'walk','no boarding from the lobby');
-  move(0,-12);assert.ok(Math.abs(p.y-a.y-1.785)<.01);
+  function screen() {
+    move(0,-18);
+    assert.ok(at()[1]>=13.09 && !gate.screened);
+    for(let i=0;i<14;i++)move(0,0);
+    assert.ok(gate.screened);
+  }
+  screen();
+  move(0,-at()[1]);assert.ok(Math.abs(p.y-a.y-1.785)<.01);
+  move(0,-30);assert.ok(at()[1]>=-16.80001 && !gate.booking);
+  atTime(opens);
+  assert.ok(schedule(a,t,ms).open);
   move(0,-35);move(6,0);
-  assert.ok(at()[0]-t.door<=1.05,'stay inside the bridge');
+  assert.ok(at()[0]-t.door<=1.050001,'stay inside the bridge');
   use();assert.equal(st.mode,'walk');
   move(0,-35);move(-11,0);
   assert.ok(Math.abs(at()[1]-elbow)<.45);
@@ -63,15 +80,62 @@ function checkGate(a,model,s) {
   assert.ok(Math.abs(at()[0]-t.door)<.1);
   move(0,21);assert.equal(st.hallEye,false);
   p.copy(vector(0,-36));assert.equal(move(0,1),undefined,'not pulled up from apron level');
-  p.copy(vector(0,24));move(0,-84.3);move(-10,0);
-  assert.ok(use());
+  const enter=()=>{p.copy(vector(0,24));screen();move(0,elbow-at()[1]);move(jetX,0);};
+  enter();
+  assert.ok(gate.cabin(st));
+  assert.ok(use());assert.equal(st.mode,'walk','pilot waits for departure');
+  atTime(departure);move(0,0);
   assert.equal(st.mode,'drive');assert.equal(st.car.id,'airliner');
   assert.ok(!s.cabin.visible&&!coll.extra.includes(s.hull));
   assert.ok(st.car.pos.distanceTo(vector(jetX,jetZ))<.01);
-  for(let i=0;i<72;i++)gate.pushback(st,.1);
+  for(let i=0;i<800 && gate.pushback(st,.1);i++);
   assert.ok(lineup(st.car.pos.x,st.car.pos.z));
-  gate.update(st.car.pos);
+  atTime(period+10);
   assert.ok(s.cabin.visible && coll.extra.includes(s.hull));
+  st.mode='walk';
+  enter();
+  atTime(period+departure-1);move(0,0);
+  assert.ok(!st.airRide);
+  atTime(period+departure);move(0,0);
+  assert.ok(st.airRide,'departure without pressing F');
+  const trip=st.airRide;
+  assert.notEqual(trip.run.dest,a);
+  const dest=trip.run.dest, v=new T.Vector3();
+  const target=buildAirport(T,scene,coll,dest,{now:()=>ms});
+  target.fill(T,craft,parkedJets);
+  const stages=new Set();
+  for(let i=0;i<4000 && st.airRide;i++) {
+    trip.step(.1,scene,()=>new T.Group(),coll,v);
+    target.boarding.update(p);
+    stages.add(trip.stage);
+    assert.ok(Number.isFinite(p.x+p.y+p.z));
+  }
+  for(const stage of ['release','push','taxi','roll','climb','cruise','approach','land','dock'])assert.ok(stages.has(stage),stage);
+  assert.ok(!st.airRide && target.boarding.inside);
+  assert.ok(Math.abs(p.y-dest.y-sill)<.01);
+  assert.equal(st.mode,'walk');
+  const [ex,ez]=point(trip.route.target,trip.route.target.door,elbow);
+  const prev=p.clone();
+  p.set(ex,p.y,ez);
+  target.boarding.walk(p,prev.x,prev.z,st,noop,.1);
+  assert.ok(!target.boarding.booking,'disembarking does not rebook the arrival flight');
+  target.dispose();coll.airport=gate;
+  atTime(2*period+10);
+  p.copy(vector(0,24));screen();
+  atTime(2*period+closes);
+  move(0,-44);
+  assert.ok(!gate.booking && at()[1]>=-16.80001);
+  atTime(3*period+opens);move(0,-5);
+  assert.ok(gate.booking);
+  atTime(3*period+departure);move(0,0);
+  assert.ok(!gate.booking && !st.airRide && Math.abs(at()[1]+11)<.01,'late passenger returns to lounge');
+  gate.clear();
+  for(const dest of airports)if(dest!==a) {
+    const route=itinerary(a,t,dest);
+    assert.ok(route.duration>route.taxi+30);
+    const lift=route.pose(route.taxi+14);
+    assert.ok(lift.y>a.y+10 && lift.pitch>0);
+  }
 }
 
 const normal = {x:1,z:2,dx:0,dz:1};
@@ -89,11 +153,11 @@ function ground(x,z) {
   return t.heights[i+j*t.n];
 }
 for(const a of airports) {
-  const model=buildAirport(T,scene,coll,a);
+  const model=buildAirport(T,scene,coll,a,{now:()=>ms});
   assert.equal(scene.children.length,1);
-  assert.equal(model.root.children.length,7+2*a.terminals.length,'batched geometry and detachable sleeves');
-  const labels=model.root.children.find(o=>o.material.map?.isCanvasTexture);
-  assert.ok(labels.geometry.attributes.uv.array.every(v=>v>=0 && v<=1),'all airport signs fit the atlas');
+  assert.equal(model.root.children.length,7+5*a.terminals.length,'batched geometry and detachable sleeves');
+  for(const labels of model.root.children.filter(o=>o.material.map?.isCanvasTexture))
+    assert.ok(labels.geometry.attributes.uv.array.every(v=>v>=0 && v<=1),'all airport signs fit the atlas');
   assert.equal(model.standsAt.length,a.terminals.length);
   if(model.standsAt.length) {
     model.fill(T,craft,parkedJets);
@@ -151,4 +215,4 @@ clearBuildings(buildings,veto);
 assert.deepEqual(veto,[0]);
 assert.equal(grade('unchanged',0,0),'unchanged');
 assert.equal(airTree(0,0),undefined);
-console.log('[PASS] 15 airports, 18 terminal fronts, 25 runways, 50 departures,',tiles.size,'terrain tiles');
+console.log('[PASS] 15 airports, 18 security gates and passenger journeys, 25 runways, 50 departures,',tiles.size,'terrain tiles');

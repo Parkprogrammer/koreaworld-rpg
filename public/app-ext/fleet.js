@@ -357,7 +357,11 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (currentId === FC[8] && activeModel) FleetModels.thrust(activeModel, boost && spd > 8 ? min(1, spd / 45) : 0, boost && acc, dt);
   }
 
+  let departureModel;
   function update(dt, keys, velVec) {
+    // Assemble the closed flight model while its parked counterpart is visible.
+    if(coll?.airport?.inside && !departureModel)
+      departureModel=loadAircraft('airliner').catch(()=>{departureModel=null;});
     if (parked && st.mode !== 'drive') returnTaxi();
     fleetBrake.value = 0;
     updateLamps(); damage.update(dt);
@@ -367,6 +371,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
         if (!sirenOn) r.visible = b.visible = false;
         else { sirenPhase += dt * 11; const t = !(floor(sirenPhase) & 1); r.visible = t; b.visible = !t; }
       }
+    }
+    if(st.airRide) {
+      st.airRide.step(dt,scene,createAircraft,coll,velVec);
+      return;
     }
     if(coll?.airport?.pushback(st,dt)) {
       root.visible=true;
@@ -383,6 +391,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   }
 
   function toggleGarage(force) {
+    if(st.airRide)return false;
     garageOpen = force != null ? !!force : !garageOpen;
 
     if (garageEl) { garageEl.style.display = garageOpen ? 'flex' : 'none'; if (garageOpen && D.pointerLockElement) D.exitPointerLock(); }
@@ -408,8 +417,34 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   return {
     root, specs: FleetSpecs, order: FLEET_ORDER,
-    placeVehicle:nearest=>placeVehicle(st,nearest,sAt,coll,FleetSpecs[currentId].kind==='plane'),
-    stepOut:()=>stepOut(st,sAt,coll),
+    board(force,nearest,setMode,toast) {
+      if (coll.airport?.use(st,this,toast,setMode,force)) return;
+      if (st.mode==='drive' && !force) return setMode('walk');
+      const spec=FleetSpecs[currentId];
+      if (force || st.car.pos.distanceTo(st.pos)>9) {
+        placeVehicle(st,nearest,sAt,coll,spec.kind==='plane');
+        if (!force) toast(`${spec.icon} ${spec.name} 호출!`);
+      }
+      st.car.speed=0;
+      setMode('drive');
+    },
+    setupDriver(touch,wheelHint) {
+      const sp = this.currentSpec; st.camDist = this.isAircraft ? max(18, sp.length * 1.3) : sp.kind === 'bus' ? 16 : 11;
+      const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7;
+      const hint = !touch ? UI.t[k] : k === 7 ? wheelHint ?? UI.tc[0] : UI.tc[k - 3];
+      onToast(fmt(hint, { n: sp.name, i: sp.icon }));
+    },
+    dismount() {
+      const {pos,yaw}=st.car;
+      const bail=isAir(currentId) && pos.y>sAt(pos.x,pos.z,pos.y)+6;
+      st.car.drift=st.car.speed=0;
+      if (bail) {
+        st.pos.set(pos.x-cos(yaw)*2.5,pos.y-1.5,pos.z+sin(yaw)*2.5);
+        st.onGround=false;
+        st.vy=-2;
+      } else stepOut(st,sAt,coll);
+      return bail;
+    },
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
     boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); },

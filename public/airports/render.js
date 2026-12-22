@@ -1,3 +1,4 @@
+import {gateDisplays} from './displays.js';
 import {boarding,jetX,hallHalf} from './boarding.js';
 import {terminalInterior} from './terminal.js';
 import { point, distance } from './layout.js';
@@ -46,7 +47,7 @@ function aggregate(T) {
   return tex;
 }
 
-export function buildAirport(T,scene,collider,field) {
+export function buildAirport(T,scene,collider,field,time) {
   const root=new T.Group(), standsAt=[], boxes=[], lights=[], colours=[];
   root.name='airport-'+field.code;
   root.position.set(field.strips[0].x,field.y,field.strips[0].z);
@@ -85,9 +86,9 @@ export function buildAirport(T,scene,collider,field) {
   // A single atlas for reciprocal identifiers and the bilingual gate boards.
   const canvas=document.createElement('canvas');
   // Up to four cells per runway (two numbers and two suffixes),
-  // plus eight per terminal. Incheon needs 32 cells.
+  // plus ten per terminal, including signs facing arriving passengers.
   canvas.width=1024;
-  canvas.height=128*(2*field.strips.length+4*field.terminals.length);
+  canvas.height=128*(2*field.strips.length+5*field.terminals.length);
   const ctx=canvas.getContext('2d');
   const atlas=new T.CanvasTexture(canvas);
   atlas.colorSpace=T.SRGBColorSpace;
@@ -233,7 +234,11 @@ export function buildAirport(T,scene,collider,field) {
     }
     const stand={t,d:t.door+jetX};
     const cabin=batch(T,root,mat({})),sleeve=batch(T,root,mat({}));
-    terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve});
+    const security=batch(T,root,mat({})),barrier=batch(T,root,mat({}));
+    terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve,security,barrier});
+    stand.security=security.finish();
+    stand.barrier=barrier.finish();
+    gateDisplays(T,root,stand,pt,field);
     stand.cabin=cabin.finish();
     stand.sleeve=sleeve.finish();
     const [x,,originZ]=pt(t,t.door,0,0);
@@ -289,7 +294,7 @@ export function buildAirport(T,scene,collider,field) {
     if(away)collider.removeExtra([stand.hull]);
     else collider.addExtra([stand.hull]);
   }
-  const gate=collider.airport=boarding(field,standsAt,()=>parked.length>0,detach);
+  const gate=collider.airport=boarding(field,standsAt,()=>parked.length>0,detach,time);
   return {root,boxes,standsAt,boarding:gate,
     fill(T,craft,place){
       parked=place(T,craft,root,standsAt);
