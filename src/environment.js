@@ -45,7 +45,9 @@ export function adaptiveDpr(renderer) {
       if (slow < 2) return false;
       slow = 0;
       const r = renderer.getPixelRatio();
-      if (base || r <= .85) return true;
+      // Main-thread bound frames do not get faster with fewer pixels: keep the
+      // resolution and let the caller lower the costlier settings instead.
+      if (base || r <= .85 || globalThis.__game?.pacer?.cpuBound) return true;
       base = r;
       renderer.setPixelRatio(Math.max(.85, r * .85));
       return false;
