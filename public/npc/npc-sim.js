@@ -1,7 +1,7 @@
 // 거리의 시민을 생활 시뮬레이션 속 사람으로 (번들 밖 모듈, src/npc/index.js가 불러온다).
 // 전국 표본의 일과는 워커가 계산한다. 주변 사람만 상세 객체로 만든다.
 // 서버 모드, 동기 시험, 자료 로드 실패와 기존 연구 상황판에는 이전 인구 모형을 유지한다.
-import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY } from './citizen-sim.js';
+import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY, ROLE_MIX } from './citizen-sim.js';
 import { censusTie } from './citizen-ties.js';
 import { planOutings } from './daily-life.js';
 import { sampleKoPersona } from './ko-personas.js';
@@ -25,6 +25,18 @@ const G2 = { m: '준호민우현진훈석수빈혁성원재완규영환기철', 
 const JOB = ['회사원', '학생', '어린이', '은퇴', '가사', '자영업', '야간 근무'];
 // 역할별 나이 범위(균등). 135회차: 서울 주민등록 연령 구조(행정안전부, 2026년 11월)에 맞춰 조정한 추정. 60대 10.7% 에서 14.4%(실제 14.2%)
 const AGE = [[23, 64], [13, 24], [5, 12], [62, 87], [30, 72], [32, 68], [25, 58]];
+// 나이대별 여성 비율: 서울 주민등록(행정안전부, 2026년 11월, 10세 단위, 마지막은 80세 이상). 가사 역할의 여성 비율은
+// 경제활동인구조사 2026년 1분기 가사, 육아 비경제활동인구(남 27.4만, 여 653.6만)에서 얻은 .96. 136회차.
+export const FEMALE_AGE = [.487, .49, .535, .501, .506, .509, .524, .551, .607], HOME_FEMALE = .96;
+// 가사 역할이 여성 쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜어, 나이대 전체 비율이 통계를 따르게 한다 (추정)
+const HOME_SHARE = Array.from({ length: 100 }, (_, a) => {
+  const d = AGE.map(([a0, a1], ro) => (a >= a0 && a <= a1 ? ROLE_MIX[ro] / (a1 - a0 + 1) : 0)), all = d.reduce((x, y) => x + y, 0);
+  return all ? d[ROLE.HOMEMAKER] / all : 0;
+});
+export const femaleShare = (ro, age) => {
+  const f = FEMALE_AGE[Math.min(8, Math.max(0, age / 10 | 0))], h = HOME_SHARE[Math.min(99, Math.max(0, age | 0))];
+  return ro === ROLE.HOMEMAKER ? HOME_FEMALE : Math.min(1, Math.max(0, (f - h * HOME_FEMALE) / (1 - h)));
+};
 const HH = [[1, 40.5], [2, 26.5], [3, 18.5], [4, 11.8], [5, 2.7]]; // 2025 센서스 서울 가구원수 비율(%)
 const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'];
 // 일과 활동 → 게임 활동 키(templates.json ib, ui.ak)
@@ -408,7 +420,7 @@ export function create(capBuf, o = {}) {
   function ident(id, ro, pool, band = -1, card) {
     const r = mix(id, 2026), [a0, a1] = band < 0 ? AGE[ro] : band ? [band * 5 + 5, band < 13 ? band * 5 + 9 : 88] : [0, 9];
     const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : a0 + (r % (a1 - a0 + 1));
-    const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
+    const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : band < 0 ? +(((((r >>> 9) & 1) ^ 1) * 512 + ((r >>> 10) & 511)) / 1024 < femaleShare(ro, age)) : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
     const g1 = G1[sx ? 'f' : 'm'], g2 = G2[sx ? 'f' : 'm'], name = wpick(SUR, ((r >>> 11) % 1e4) / 1e4) + g1[(r >>> 3) % g1.length] + g2[(r >>> 17) % g2.length];
     const hsz = age < 20 ? 3 + ((r >>> 5) & 1) : wpick(HH, ((r >>> 13) % 1e3) / 1e3);
     const same = (pool || []).filter(p => p.sex === sex), v = (same.length ? same : pool || [])[(r >>> 4) % Math.max(1, (same.length ? same : pool || []).length)] || {};
