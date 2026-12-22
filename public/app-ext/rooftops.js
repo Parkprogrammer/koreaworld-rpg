@@ -144,6 +144,10 @@ function detailPage(scene, mat, meshes, from, end, cap, name) {
   };
 }
 
+// The docked bike module sits next to this file's folder (public/traffic-ext). This body has no module URL of its own (Vite leaves public
+// files alone, tests/app-ext-diet2): the page resolves it from the document, node tests from the repository root.
+const dockedBikesUrl = () => globalThis.process?.versions?.node ? 'file://' + process.cwd().replace(/\\/g, '/') + '/public/traffic-ext/docked-bikes.js' : new URL('traffic-ext/docked-bikes.js', document.baseURI).href;
+
 function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSpec, renderer }) {
   let detail, streets;
   const { lat, lon, kx, kz } = manifest.origin;
@@ -483,7 +487,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
         // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델로 바꾼다. 거치대만 남긴 형상으로 묶음 메시를 다시 만든다.
-        if (f === 'ddareungi-station') import(new URL('../traffic-ext/docked-bikes.js', import.meta.url).href).then(m => {
+        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(m => {
           if (disposed) return;
           m.emptyRack(THREE, g);
           docks = m.dockBikes(THREE, scene, im, mat);
