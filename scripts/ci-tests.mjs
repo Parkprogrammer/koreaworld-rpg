@@ -17,14 +17,14 @@ const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE
 // Run each affected probe once on the shared build. The flight starts in
 // Seoul and cannot validate a regional bus stop or distant map data.
 const engine = /^(?:src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
-const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|flight-fx|surface-highlights|tree-wind|tree-distance|tree-species|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
+const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|surface-highlights|tree-wind|tree-distance|tree-species|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
 const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|tree-species|tree-shadows|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
 
 export function browserChecks(files) {
   let render = false, flight = false;
   for (const f of files) {
     if (engine.test(f)) return { render: true, flight: true };
-    if (f === 'scripts/vite-glsl-minify.mjs' || rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
+    if (f === 'scripts/vite-glsl-minify.mjs' || rendering.test(f) || /^public\/app-ext\/(?:flight-fx|flight-lights|night-buildings|street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
     if (streaming.test(f)) flight = true;
   }
   return { render, flight };
@@ -88,7 +88,7 @@ const shared = new Map(Object.entries({
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
   'src/traffic/index.js': ['traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance'],
-  'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'traffic-vehicle-lod'],
+  'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'fleet-light', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
   'src/street-props.js': ['sidewalk-props', 'street-prop-stream'],
@@ -190,7 +190,7 @@ const owners = [
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
   [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings']],
-  [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/fleet-pack\.fmb$)/, ['fleet-lamps', 'car-exterior']],
+  [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/fleet-(?:pack\.fmb$|light\/))/, ['fleet-lamps', 'car-exterior', 'fleet-light']],
   [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],

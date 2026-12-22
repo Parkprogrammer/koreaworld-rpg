@@ -1061,7 +1061,16 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   bkBox.addEventListener?.('click', e => { const b = e?.target?.closest?.('[data-busk]') || (e?.target?.dataset?.busk ? e.target : null); if (b) buskClap(); });
   const bkSndOn = () => { try { return !!JSON.parse(globalThis.localStorage?.getItem('seoulworld.ui.v1') || 'null')?.snd; } catch { return false; } };
   const bkWet = () => { let m = null; try { m = G?.weather?.mode ?? null; } catch {} return m === 'rain' || m === 'snow'; };
+  // 가까이 가면 단순한 모양 대신 거리 시민과 같은 아바타가 선다 (npc/role-people.js). 돌려준 함수로 내린다
+  function standIn(spot) {
+    if (!globalThis.__game?.ensureAvatar) return null;
+    let off = null, gone = false;
+    import('../npc/role-people.js').then(m => { if (!gone) off = m.place(spot); }, () => {});
+    return () => { gone = true; off?.(); };
+  }
+  let bkOff = null;
   function bkDrop() {
+    bkOff?.(); bkOff = null;
     if (!bkMesh) return;
     G?.scene?.remove?.(bkMesh); bkMesh.geometry?.dispose?.(); bkMesh.material?.dispose?.(); bkMesh.dispose?.(); bkMesh = null;
   }
@@ -1083,6 +1092,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     });
     bkMesh.instanceMatrix.needsUpdate = true; if (bkMesh.instanceColor) bkMesh.instanceColor.needsUpdate = true;
     G.scene.add(bkMesh);
+    const mesh = bkMesh;
+    bkOff = standIn({ key: 'busk-' + b.site.name + b.day, role: 'busker', x, y, z, yaw, onShow: on => { mesh.visible = !on; } });
   }
   // 소리: 듣는 동안(busk.cur) 곡을 되풀이, 폴마다 0.8초 앞까지 예약. 거리에 따라 작게
   let bkPlaying = false;
@@ -4265,18 +4276,24 @@ body.photo-mode #view-hint{display:none}`;
   };
   function heroFigure(x, z) {
     if (heroFig && Math.hypot(heroFig.h.x - x, heroFig.h.z - z) > FIG_DROP) {
-      G.scene?.remove?.(heroFig.g);
+      heroFig.off?.(); G.scene?.remove?.(heroFig.g);
       for (const o of heroFig.g.children) { o.geometry?.dispose?.(); o.material?.dispose?.(); }
       heroFig = null;
     }
     if (heroFig || !G?.THREE || !G?.scene) return;
     const h = heroes.near(x, z, FIG_R); if (!h) return;
     const T = G.THREE, g = new T.Group(), y = G.heightAt?.(h.x, h.z) ?? 0;
-    const body = new T.Mesh(new T.CylinderGeometry(0.26, 0.32, 1.15, 10), new T.MeshStandardMaterial({ color: h.color, roughness: 0.8 }));
-    const head = new T.Mesh(new T.SphereGeometry(0.19, 12, 10), new T.MeshStandardMaterial({ color: 0xe0b89a, roughness: 0.7 }));
-    body.position.set(0, 0.58, 0); head.position.set(0, 1.36, 0);
+    // 다리 둘, 몸통, 팔 둘 (멀리서 보는 모양: 가까이의 아바타와 같은 키와 옷 색)
+    const body = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), 5), o = new T.Object3D(), col = new T.Color();
+    [[.15, .8, .18, -.1, .4, 0x3c3d45], [.15, .8, .18, .1, .4, 0x3c3d45], [.36, .62, .22, 0, 1.08, h.color], [.1, .62, .12, -.24, 1.06, 0x77736c], [.1, .62, .12, .24, 1.06, 0x77736c]].forEach(([w, t, d, bx, by, c], i) => {
+      o.position.set(bx, by, 0); o.scale.set(w, t, d); o.updateMatrix(); body.setMatrixAt(i, o.matrix); body.setColorAt(i, col.setHex(c));
+    });
+    const head = new T.Mesh(new T.SphereGeometry(0.125, 10, 8), new T.MeshStandardMaterial({ color: 0xe0b89a, roughness: 0.7 }));
+    head.position.set(0, 1.53, 0);
     g.add(body, head); g.position.set(h.x, y, h.z); g.name = 'journey-local-hero';
     G.scene.add(g); heroFig = { h, g };
+    heroFig.off = standIn({ key: 'hero-' + h.city, role: { '🎣': 'fisher', '👵': 'vendor', '🚕': 'driver', '🌳': 'gardener' }[h.icon] || 'vendor', color: h.color, greet: true,
+      x: h.x, y, z: h.z, yaw: 0, onShow: on => { g.visible = !on; } });
   }
   function checkHero(x, z) {
     if (!heroes) return null;
