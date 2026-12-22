@@ -73,7 +73,8 @@ export function restPlan(c, key = dayKey(), t) {
   if (restWorks(c, t)) return c.planW;
   let plan = dayPlan(c.planR || c.planW, c, key);
   // 일요일은 주말 근무자의 일부만 일한다 (SUN_WORK). 날짜가 없으면(요일을 고정한 점검) 구운 일과 그대로
-  if (key != null && weekdayOf(key) === 0 && sunRests(c)) plan = offFrom(c, plan);
+  //   평일에 든 공휴일도 일요일처럼 본다 (125회차, 추정: 공휴일 근무 비율 자료는 찾지 못함). 토요일은 주말 근무자 모두 일한다
+  if (key != null && weekdayOf(key) !== 6 && sunRests(c)) plan = offFrom(c, plan);
   // 평일처럼 집 가까운 역 주변에서 장을 본다. 실제 역이 없는 지역의 임시 정류장으로 보내지 않는다.
   // 깃든 몸의 장보기 거리(life-spawn.js nearLeisure)도 지킨다. 연 가게는 life-goal.js에서 고른다.
   if (!Array.isArray(c.planR) || !c.anchors?.shelter?.stationId || !plan.some(homeShop)) return plan;

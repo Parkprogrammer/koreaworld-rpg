@@ -96,6 +96,8 @@ for (const c of C) {
   seven++;
   const sun = +sunRests(o), k = offCount(o); assert.ok(k + sun === 1 || k + sun === OFF_DAYS); one += k + sun === 1; sunOff += sun; // 일요일을 쉬면 평일 휴무가 하루 적다 (122회차)
   { const su = restPlan(o, week[6]), sa = restPlan(o, week[5]); assert.ok(sa.some(r => r[2] === 'work_focus'), `${c.uuid}: works on Saturday`); assert.equal(su.some(r => r[2] === 'work_focus' || r[2] === 'commute_transit' || r[3] === 'work'), !sun, `${c.uuid}: Sunday work follows sunRests`); assert.equal(su[0][0], 0); assert.equal(su.at(-1)[1], 24); for (let i = 1; i < su.length; i++) assert.equal(su[i][0], su[i - 1][1]); }
+  // 125회차: 평일에 든 공휴일(쉬는 날 일과를 쓰는 금요일)도 일요일처럼 본다
+  { const ho = planForDay(o, true, week[4], false); assert.equal(ho.some(r => r[2] === 'work_focus' || r[2] === 'commute_transit' || r[3] === 'work'), !sun, `${c.uuid}: holiday work follows sunRests`); assert.equal(ho.at(-1)[1], 24); }
   // 한 주에 하루만 쉬는 사람 (OFF_ONE, 빌려 쓴 추정)
   assert.equal(offs.filter(Boolean).length, k, `${c.uuid}: ${k} weekdays off`);
   for (const p of offs.filter(Boolean)) {
