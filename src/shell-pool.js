@@ -61,7 +61,14 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-export function createShellPool(root, scene, present, fast) {
+// Phone memory (2026-12-22, phone setting at Gangnam): the pages held 210 MB of GPU buffers for 34 MB of tiles, four of them
+// empty since a shadow setting change at start, and iOS reloads the page when memory runs out. Phones get half-size pages
+// (one wall page still holds Gangnam), and a page left empty for EMPTY_MS is released; the next tile there makes a new one.
+const SMALL = typeof matchMedia === 'function' && !/[?&]touch=0/.test(globalThis.location?.search || '')
+  && (/[?&](touch|lowspec)=1/.test(globalThis.location?.search || '') || matchMedia('(pointer: coarse)').matches) ? 1 : 0;
+export const EMPTY_MS = 30e3;
+
+export function createShellPool(root, scene, present, fast, now = () => performance.now()) {
   const pools = new Map(), I4 = new THREE.Matrix4();
   let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
   const UPB = 6 << 20;
@@ -233,8 +240,22 @@ export function createShellPool(root, scene, present, fast) {
         r.q = r.batch = null;
       }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
+      if (!r.page.ranges.size) r.page.empty = now();
     }
   }
+  // Release pages that stayed empty. Buffers made in prime() are ours (GLBufferAttribute), the rest belong to three.
+  function sweep() {
+    const t = now();
+    for (const pool of pools.values()) for (let i = pool.pages.length - 1; i >= 0; i--) {
+      const page = pool.pages[i];
+      if (page.ranges.size || !(t - page.empty >= EMPTY_MS)) continue;
+      pool.pages.splice(i, 1); root.remove(page.m);
+      const g = page.m.geometry;
+      for (const at of [...Object.values(g.attributes), g.index]) if (at.isGLBufferAttribute && gl && at.buffer) gl.deleteBuffer(at.buffer);
+      g.dispose(); page.buf.clear();
+    }
+  }
+  if (typeof document === 'object') setInterval(sweep, 5e3); // between frames, never while a page is being drawn
 
   // Reserve the page first, then rebase worker indices without exposing a partial range.
   function* prepare(name, mat, recv, cast, pack, vis, sliced) {
@@ -249,8 +270,8 @@ export function createShellPool(root, scene, present, fast) {
       if ((is = take(p.xf, ni)) >= 0) { page = p; break; }
       give(p.vf, vs, nv);
     }
-    if (!page) { // 페이지 = DC 1이라 크게(벽 2^20,도로,지형 2^19,그 외 2^17 정점, 큰 팩은 팩 크기), 빈 페이지도 유지(재생성 업로드 방지)
-      const v = Math.max(name === 'wall' ? 1 << 20 : name === 'road' || name === 'terrain' ? 1 << 19 : 1 << 17, nv);
+    if (!page) { // 페이지 = DC 1이라 크게(벽 2^20,도로,지형 2^19,그 외 2^17 정점, 큰 팩은 팩 크기). 휴대폰은 절반: 강남에서 쓰는 양(벽 38만 정점)이 한 페이지에 들어간다
+      const v = Math.max((name === 'wall' ? 1 << 20 : name === 'road' || name === 'terrain' ? 1 << 19 : 1 << 17) >> SMALL, nv);
       page = makePage(pool, v, Math.max(v * 1.6 | 0, ni));
       vs = take(page.vf, nv); is = take(page.xf, ni);
     }
@@ -331,5 +352,5 @@ export function createShellPool(root, scene, present, fast) {
     upload(renderer, camera);
     return upB > 0;
   }
-  return { prime, advance, prepare, stage, free, recolor, get pending() { return pending.size; } };
+  return { prime, advance, prepare, stage, free, recolor, sweep, pools, get pending() { return pending.size; } };
 }

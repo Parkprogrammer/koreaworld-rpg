@@ -574,3 +574,24 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(created, 8, 'a restored context does not reuse lost VBOs');
   console.log('[PASS] Cold first city draw, startup upload budget, VAO bindings and context reset');
 }
+
+// Empty pages are released after EMPTY_MS (phone memory, src/shell-pool.js sweep); a page in use is kept.
+{
+  const { EMPTY_MS } = await import('../src/shell-pool.js');
+  let t = 0;
+  const root2 = new Group(), pool2 = createShellPool(root2, new Scene(), null, null, () => t);
+  const a = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  const b = pool2.prepare('glass', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.equal(root2.children.length, 2);
+  pool2.free(a); t += EMPTY_MS - 1; pool2.sweep();
+  assert.equal(root2.children.length, 2, 'a page empty for less than EMPTY_MS stays');
+  t += 2; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'an empty page is released');
+  assert.equal([...pool2.pools.values()].reduce((n, p) => n + p.pages.length, 0), 1);
+  t += EMPTY_MS * 3; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'a page in use is kept');
+  const c = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.ok(c && root2.children.length === 2, 'the next tile makes a new page');
+  pool2.free(b); pool2.free(c);
+  console.log('[PASS] Empty shell pages are released after', EMPTY_MS / 1000, 's');
+}
