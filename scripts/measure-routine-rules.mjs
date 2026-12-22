@@ -39,11 +39,12 @@ function person(c, uuid) {
   if (R.homes?.[c.uuid]) R.homes[uuid] = R.homes[c.uuid];
   const n = attachRoutine({ ...c, uuid, anchors: structuredClone(c.anchors) }, R);
   let comH = 0, legH = 0, late = 0, stop = 0;
+  const dsl = [0, 0, 0]; // 요일별 수면 합: 평일, 토요일, 일요일
   let sleep = 0, work = 0, lei = 0, sport = 0, out = 0, hike = 0, nap = 0, home = 0, outW = 0, wake = 0, wakes = 0;
   for (const d of DAYS) {
     const wd = d.getUTCDay(), p = planForDay(n, wd === 0 || wd === 6, d.toISOString().slice(0, 10), false, +d);
     n.plan = p;
-    sleep += sleepHours(n, p); work += hours(p, r => r[2] === 'work_focus');
+    { const sh = sleepHours(n, p); sleep += sh; dsl[wd === 6 ? 1 : wd === 0 ? 2 : 0] += sh; } work += hours(p, r => r[2] === 'work_focus');
     lei += hours(p, r => LEISURE.test(r[2])); sport += hours(p, r => SPORT.test(r[2]));
     const t = mainWake(p);
     if (t != null) { wake += t; wakes++; }
@@ -63,7 +64,7 @@ function person(c, uuid) {
   const wp = planForDay(n, false, '2027-01-06', false, Date.UTC(2027, 0, 6)), wi = wp.findIndex(r => r[2] === 'work_focus');
   const com = wi > 0 && wp[wi - 1][2] === 'commute_transit' ? (wp[wi - 1][1] - wp[wi - 1][0]) * 60 : null;
   const D = DAYS.length;
-  return { com, comH: comH / D, legH: legH / D, late: late / D, stop: stop / D, age: c.age, g: group(c.age), lei: lei / D, sport: sport / D, out: out / D, outW: outW / D, hike: hike / D, nap: nap / D, home: home / D, wake, wakes, sleep: sleep / D, week: work / 4, worker: n.planW.some(r => r[2] === 'work_focus') };
+  return { com, comH: comH / D, legH: legH / D, late: late / D, stop: stop / D, slW: dsl[0] / 20, slSa: dsl[1] / 4, slSu: dsl[2] / 4, age: c.age, g: group(c.age), lei: lei / D, sport: sport / D, out: out / D, outW: outW / D, hike: hike / D, nap: nap / D, home: home / D, wake, wakes, sleep: sleep / D, week: work / 4, worker: n.planW.some(r => r[2] === 'work_focus') };
 }
 const stat = a => { const n = a.length, m = a.reduce((x, y) => x + y, 0) / n; return { n, m, se: Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, n - 1) / n) }; };
 const one = base.map(c => person(c, c.uuid));
@@ -88,6 +89,7 @@ for (const [name, set] of [['125명', one], ['큰 표본', all]]) {
 const avg = (set, k) => set.reduce((x, o) => x + o[k], 0) / set.length, pct = x => (100 * x).toFixed(1) + '%';
 // 이동 (조사: 2024년 생활시간조사 이동 1시간 32분, 10세 이상 모든 요일 평균). 닿지 못하는 외출: 집 아닌 곳으로 가는 이동 어림이 그 행의 길이보다 긴 날이 있는 사람과 날의 비율.
 for (const [name, set] of [['125명', one], ['큰 표본', all]])
+  console.log(`요일별 수면 (${name}): 평일 ${avg(set, 'slW').toFixed(2)}시간 (조사 7.75), 토요일 ${avg(set, 'slSa').toFixed(2)} (조사 8.52), 일요일 ${avg(set, 'slSu').toFixed(2)} (조사 8.82). 조사는 10세 이상, 낮잠 포함`);
   console.log(`이동 (${name}): 출퇴근 행 ${avg(set, 'comH').toFixed(2)}시간 + 일과 사이 이동 어림 ${avg(set, 'legH').toFixed(2)}시간 = ${(avg(set, 'comH') + avg(set, 'legH')).toFixed(2)}시간 (조사 1.53), 닿기 전에 끝나는 외출이 있는 날 ${pct(avg(set, 'late'))}, 그런 날이 있는 사람 ${pct(set.filter(o => o.late > 0).length / set.length)}, 집에 들르기에는 짧은 틈이 있는 날 ${(100 * avg(set, 'stop')).toFixed(1)}%`);
 // 그 밖의 양 (큰 표본, 하루 평균). 조사값: 2024년 생활시간조사 여가 5시간 8분 가운데 미디어 2시간 45분, 스포츠와 레포츠 35분 (집 밖 여가는 많아야 2.4시간),
 //   국민건강영양조사 2021년 하루 1회 이상 외식률 25.5%, 산림청 2021년 등산 실태조사 매일 등산 2.2%. 낮잠과 종일 집에 있는 날의 공표값은 찾지 못했다.
