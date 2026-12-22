@@ -33,7 +33,7 @@ export function createPeople({ THREE, base, image }) {
     const { v, joint, moved } = shapeBody(body, faces, look), list = fitBones(body, joint), group = new THREE.Group(), bones = {}, disposables = [];
     for (const b of list) { const o = new THREE.Bone(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); bones[b.name] = o; (b.parent ? bones[b.parent] : group).add(o); }
     const one = new THREE.Vector3(1, 1, 1), inverse = list.map(b => new THREE.Matrix4().compose(new THREE.Vector3(...b.bindP), new THREE.Quaternion(...b.bindQ), one).invert());
-    const skeleton = new THREE.Skeleton(list.map(b => bones[b.name]), inverse), still = new THREE.Matrix4();
+    const skeleton = new THREE.Skeleton(list.map(b => bones[b.name]), inverse), still = new THREE.Matrix4(), seats = [];
     const add = (name, geo, mat, { cast = true, order = 0 } = {}) => {
       const m = new THREE.SkinnedMesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = order; m.bind(skeleton, still); group.add(m); disposables.push(geo, mat); return m;
     };
@@ -56,7 +56,13 @@ export function createPeople({ THREE, base, image }) {
     pieces.forEach((p, i) => {
       const q = follow(p, moved), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(p.a.joints), 4)); g.setAttribute('skinWeight', attr(p.a.weights, 4, true));
-      g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer)))); add('cloth-' + p.name, g, cloths[i]);
+      g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer))));
+      const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
+      if (poses.length) {
+        const n0 = g.attributes.normal.array, same = p.a.weld; g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k], 3));
+        g.morphAttributes.normal = poses.map(k => attr(normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, same).map((x, j) => x - n0[j]), 3));
+      }
+      const m = add('cloth-' + p.name, g, cloths[i]); if (poses.length) seats.push({ mesh: m, at: Object.values(p.poses) });
     });
     if (hair) {
       const g = new THREE.BufferGeometry(), d = hair.a.depth;
@@ -67,7 +73,7 @@ export function createPeople({ THREE, base, image }) {
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
     const person = { group, bones, skeleton, leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, dispose() { disposables.forEach(d => d.dispose()); skeleton.dispose(); group.removeFromParent(); } };
-    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0))); person.settle = () => { if (pieces.some(p => p.skirt)) hang(); };
+    const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0)), seats, Math.min(9, ...pieces.map(p => p.knees ?? 9))); person.settle = () => { if (seats.length || pieces.some(p => p.skirt)) hang(); };
     return person;
   }
   return { make, pack, texture, clock: mats.clock };
@@ -81,11 +87,20 @@ function unpack(o) { // two bytes to a unit vector
 }
 
 // Coat and skirt fronts hang from the leg that is ahead, backs from the leg behind, each pulling the other side along.
-function skirts(THREE, bones, list, slack = 0) {
+// Seated, they turn with the thighs and fade into the shape they were draped in (scripts/people/sit.py); a skirt keeps the knees within `knees`.
+function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9) {
   const at = Object.fromEntries(list.map(b => [b.name, b])), rest = {}; for (const s of 'LR') rest[s] = turn(conj(at[`UpperLeg.${s}`].bindQ), at[`LowerLeg.${s}`].bindP.map((x, i) => x - at[`UpperLeg.${s}`].bindP[i]));
   const shin = {}; for (const s of 'LR') shin[s] = turn(conj(at[`LowerLeg.${s}`].bindQ), at[`Foot.${s}`].bindP.map((x, i) => x - at[`LowerLeg.${s}`].bindP[i]));
-  const lean = {}, out = {}, m = new THREE.Matrix4(), level = new THREE.Quaternion(...conj(at.Hips.bindQ));
+  const lean = {}, out = {}, m = new THREE.Matrix4(), level = new THREE.Quaternion(...conj(at.Hips.bindQ)), lap = new THREE.Matrix4(), q0 = new THREE.Quaternion();
+  const together = () => { // a seated person in a skirt does not spread the legs
+    let H = [0, 0, 0, 1]; for (let b = at[at['UpperLeg.L'].parent]; b; b = at[b.parent]) H = mulQ(bones[b.name].quaternion.toArray(), H);
+    for (const s of 'LR') {
+      const b = bones[`UpperLeg.${s}`], d = turn(mulQ(H, b.quaternion.toArray()), rest[s]), g = s === 'L' ? 1 : -1, a = Math.atan2(d[0] * g, d[2]) - knees;
+      if (a > 1e-4 && d[2] > .5 * Math.hypot(...d)) { const y = [0, Math.sin(-a * g / 2), 0, Math.cos(a / 2)]; b.quaternion.fromArray(mulQ(conj(H), mulQ(y, mulQ(H, b.quaternion.toArray())))); }
+    }
+  };
   return () => {
+    if (knees < 9) together();
     for (const s of 'LR') { // how far each leg has turned forwards and outwards since the bind pose
       const leg = at[`UpperLeg.${s}`], now = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[leg.name].quaternion.toArray())), rest[s]), was = turn(leg.bindQ, rest[s]);
       lean[s] = Math.atan2(now[2], -now[1]) - Math.atan2(was[2], -was[1]); out[s] = Math.atan2(now[0], Math.hypot(now[1], now[2])) - Math.atan2(was[0], Math.hypot(was[1], was[2]));
@@ -98,9 +113,14 @@ function skirts(THREE, bones, list, slack = 0) {
     for (const s of 'LR') for (const f of 'FB') {
       // While walking the cloth leans with the leg but keeps its height: a hem swings forwards, it does not flip up. A wide
       // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
-      const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .55) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7);
-      const c = 1 - sit + sit * Math.cos(lean[s]), n = sit * Math.sin(lean[s]), flat = f === 'F' ? .85 : .5, bone = bones[`Skirt.${f}${s}`];
-      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, c, n * flat, 0, 0, -Math.tan(a) * (1 - sit) - n, c, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m).setPosition(bone.position); bone.matrixWorldNeedsUpdate = true;
+      const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .55) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
+      m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m);
+      bone.matrix.setPosition(bone.position);
+      if (sit) { const L = at[`UpperLeg.${s}`], thigh = bones[L.name], q = conj(bones.Hips.quaternion.toArray()); lap.makeRotationFromQuaternion(q0.fromArray(mulQ(q, mulQ(thigh.quaternion.toArray(), conj(L.bindQ))))).setPosition(...turn(q, thigh.position.toArray().map((x, i) => x - bones.Hips.position.getComponent(i)))); for (let i = 0; i < 16; i++) bone.matrix.elements[i] += (lap.elements[i] - bone.matrix.elements[i]) * sit; } bone.matrixWorldNeedsUpdate = true;
+    }
+    if (!seats.length) return; const dirs = []; for (const s of 'LR') { const d = turn(mulQ(at.Hips.bindQ, mulQ(conj(bones.Hips.quaternion.toArray()), bones[`UpperLeg.${s}`].quaternion.toArray())), rest[s]), l = Math.hypot(...d); dirs.push(...d.map(x => x / l)); }
+    for (const { mesh, at: poses } of seats) { // the nearest sitting pose counts most
+      const w = poses.map(p => (.004 + p.reduce((o, x, i) => o + (x - dirs[i]) ** 2, 0)) ** -2), all = w.reduce((a, b) => a + b); w.forEach((x, i) => { mesh.morphTargetInfluences[i] = sit * x / all; });
     }
   };
 }

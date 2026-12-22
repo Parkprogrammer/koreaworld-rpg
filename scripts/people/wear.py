@@ -134,7 +134,9 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
             both = lambda a, c: np.vstack([a, c]); q = cut.turned_collar(q, sew.Field(both(v, q['v']), both(t[k], q['t'] + len(v)), both(n, q['n'])), (0, at['zc'] - .02), **cut.COLLARS[kind]); q['n'] = garment.normals(q['v'], q['t'])
         t = np.vstack([t, q['t'] + len(v)]); v = np.vstack([v, q['v']]); n = np.vstack([n, q['n']])
         q['W'] = follow(b, q['v'], q['t'], q['weld'], sleeves=arms(q))
-        if kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
+        if options.get('crop'):                                  # a short leg ends above the knee and never bends with it
+            for s in 'LR': k = [names.index(f'{n}.{s}') for n in ('LowerLeg', 'Foot', 'Toe')]; q['W'][:, names.index(f'UpperLeg.{s}')] += q['W'][:, k].sum(1); q['W'][:, k] = 0
+        elif kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
         if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
         q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out
