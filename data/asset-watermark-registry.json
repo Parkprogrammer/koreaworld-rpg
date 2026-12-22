@@ -2741,17 +2741,17 @@
     {
       "path": "models/heroes/63-building.glb",
       "watermarkId": "models/heroes/63-building.glb",
-      "sha256": "02760e5ec7cf15063edcf4cb8ad1d766a7d102bd2e5c1b489f48ebc680d8aa69",
-      "bytes": 122952,
+      "sha256": "5c2bbdcb48f3aca505e60cd404a62db3e63c5544984f808409544985e565fe5f",
+      "bytes": 107460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.001,
       "geomMask": 7,
-      "geomBits": 356,
-      "matchedBits": 355,
-      "matchRate": 0.997191,
-      "zScore": 18.762,
-      "tris": 2450
+      "geomBits": 321,
+      "matchedBits": 320,
+      "matchRate": 0.996885,
+      "zScore": 17.8048,
+      "tris": 2278
     },
     {
       "path": "models/heroes/ak-hongdae.glb",
@@ -9632,52 +9632,52 @@
     {
       "path": "models/heroes/ddp.glb",
       "watermarkId": "models/heroes/ddp.glb",
-      "sha256": "fbaa739a4b9fce26e8aa644f51ced14d74d7797d91bc179233aa0c789b0391de",
-      "bytes": 231704,
+      "sha256": "e8567628adae10ff52c832831a764b426244c88253ce72a2efa11284cac4bdef",
+      "bytes": 450632,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 966,
-      "matchedBits": 960,
-      "matchRate": 0.993789,
-      "zScore": 30.6944,
-      "tris": 13608,
+      "geomBits": 1215,
+      "matchedBits": 1214,
+      "matchRate": 0.999177,
+      "zScore": 34.7995,
+      "tris": 15944,
       "quantTransforms": [
         {
           "s": [
-            0.0018499015062791832,
-            0.0018499015062791832,
-            0.0018499015062791832
+            0.001626809937700665,
+            0.001626809937700665,
+            0.001626809937700665
           ],
           "t": [
-            -1.58740234375,
-            12.78195333480835,
-            0.5350589752197266
+            -0.4791526794433594,
+            12.74830448627472,
+            1.149404525756836
           ]
         },
         {
           "s": [
-            0.0015228418288575933,
-            0.0015228418288575933,
-            0.0015228418288575933
+            0.0013613994096739741,
+            0.0013613994096739741,
+            0.0013613994096739741
           ],
           "t": [
-            0.11522102355957031,
-            4.062339782714844,
-            0.148681640625
+            -1.1888103485107422,
+            4.60106098651886,
+            2.8669281005859375
           ]
         },
         {
           "s": [
-            0.0015262771752201745,
-            0.0015262771752201745,
-            0.0015262771752201745
+            0.0014098398481795053,
+            0.0014098398481795053,
+            0.0014098398481795053
           ],
           "t": [
-            0.11584854125976562,
-            13.127156972885132,
-            0.12365150451660156
+            -1.0261344909667969,
+            12.978304982185364,
+            4.114625930786133
           ]
         }
       ]
@@ -16011,8 +16011,8 @@
     {
       "path": "models/heroes/ifc-parc1.glb",
       "watermarkId": "models/heroes/ifc-parc1.glb",
-      "sha256": "a79d29d0123c8545f53adc49d47b8252f89c4675c7af737a35d5b792a80fa431",
-      "bytes": 268532,
+      "sha256": "e48889b8511fd76805f0e690b1619dee177d7fe2beea88132e182314b22c6339",
+      "bytes": 253152,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -18960,17 +18960,17 @@
     {
       "path": "models/heroes/lotte-tower.glb",
       "watermarkId": "models/heroes/lotte-tower.glb",
-      "sha256": "1f4f517c65ca446dd09b909a9895413eb0d38746a5c4fafd92c193e79a9d3210",
-      "bytes": 439712,
+      "sha256": "d126521c4594bdbde08833e318ba8c04dd13d87c301a0c64e6572398b70c9042",
+      "bytes": 273080,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3280,
-      "matchedBits": 2996,
-      "matchRate": 0.913415,
-      "zScore": 47.3536,
-      "tris": 34620,
+      "geomBits": 1854,
+      "matchedBits": 1611,
+      "matchRate": 0.868932,
+      "zScore": 31.771,
+      "tris": 19420,
       "quantTransforms": [
         {
           "s": [
@@ -18986,25 +18986,25 @@
         },
         {
           "s": [
-            0.008602955286986048,
-            0.008602955286986048,
-            0.008602955286986048
+            0.008602819309740458,
+            0.008602819309740458,
+            0.008602819309740458
           ],
           "t": [
             0,
-            272.8930358886719,
+            272.8885803222656,
             0
           ]
         },
         {
           "s": [
-            0.008432215045273866,
-            0.008432215045273866,
-            0.008432215045273866
+            0.008432131223684119,
+            0.008432131223684119,
+            0.008432131223684119
           ],
           "t": [
             0,
-            278.73939037323,
+            278.73664379119873,
             0
           ]
         }
@@ -19778,8 +19778,8 @@
     {
       "path": "models/heroes/myeongdong-cathedral.glb",
       "watermarkId": "models/heroes/myeongdong-cathedral.glb",
-      "sha256": "8aea760a50e707519097bcfa743655f5160fe588796bf9093016c9e01313181b",
-      "bytes": 288440,
+      "sha256": "1341d6a2618fca1d7fd53f21b9c1c0baf9203fec7c74cfae45ca43eb2feb007e",
+      "bytes": 596832,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -24727,8 +24727,8 @@
     {
       "path": "models/heroes/parc1.glb",
       "watermarkId": "models/heroes/parc1.glb",
-      "sha256": "a2a40a2982eaca3ac31197d2d36abe3b2d5f8d85bf07b89a16dd39437b9f97cb",
-      "bytes": 454844,
+      "sha256": "13b7b06faf3c843f8dd1f29cba223f308a18f6b10b82dd3fb154d2bd33072ede",
+      "bytes": 434292,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -26663,17 +26663,17 @@
     {
       "path": "models/heroes/seoul-city-hall.glb",
       "watermarkId": "models/heroes/seoul-city-hall.glb",
-      "sha256": "3bb287fa5d1c14953a243dfdc0c294669c5616cc0ccf3ba63ca3219c78b1a0ac",
-      "bytes": 797492,
+      "sha256": "15e297fc8e18e940987fe9fbeba071f084ca5bd78dcd4607cfd547f574fe85f8",
+      "bytes": 969408,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2343,
-      "matchedBits": 2343,
-      "matchRate": 1,
-      "zScore": 48.4045,
-      "tris": 16556,
+      "geomBits": 2403,
+      "matchedBits": 2400,
+      "matchRate": 0.998752,
+      "zScore": 48.898,
+      "tris": 19196,
       "quantTransforms": [
         {
           "s": [
