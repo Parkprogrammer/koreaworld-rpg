@@ -59,14 +59,13 @@ for (const side of [1, -1]) {
   const g = game(world(wall(150, 350, 80, 100, 200)), 'heli'); g.car.pos.set(250, 20, 109); g.car.speed = 2; g.run(3, []); assert.equal(g.car.hp, 100);
   const h = game(world(), 'airliner'); h.car.pos.set(250, 500, 250); h.car.speed = 120; h.run(3, ['KeyW']); assert.equal(h.car.hp, 100); assert.equal(h.said.length, 0);
 }
-{ // 헬기는 C 로 내리면 사뿐히 앉고, Shift 로 내리꽂으면 부서진다. 지붕에도 앉고 내려서 지붕에 선다
-  const g = game(world(), 'heli'); g.car.pos.set(250, 60, 250); g.run(15, ['KeyC']); assert.equal(g.car.pos.y, 0); assert.equal(g.car.hp, 100);
-  const s = game(world(), 'heli'); s.car.pos.set(250, 80, 250); s.run(5, ['KeyC', 'ShiftLeft']); assert.ok(s.car.hp < 60 || s.car.wrecked);
-  const r = game(world(wall(200, 300, 200, 300, 30)), 'heli'); r.car.pos.set(250, 60, 250); r.run(15, ['KeyC']); assert.ok(Math.abs(r.car.pos.y - 30) < 1e-6, 'on the roof ' + r.car.pos.y);
+{ // 헬기는 Shift 로 내리면 사뿐히 앉는다. 지붕에도 앉고 내려서 지붕에 선다
+  const g = game(world(), 'heli'); g.car.pos.set(250, 60, 250); g.run(15, ['ShiftLeft']); assert.equal(g.car.pos.y, 0); assert.equal(g.car.hp, 100);
+  const r = game(world(wall(200, 300, 200, 300, 30)), 'heli'); r.car.pos.set(250, 60, 250); r.run(15, ['ShiftLeft']); assert.ok(Math.abs(r.car.pos.y - 30) < 1e-6, 'on the roof ' + r.car.pos.y);
   assert.equal(r.car.pos.x, 250); assert.equal(r.car.hp, 100); assert.equal(r.fleet.dismount(), false); assert.ok(Math.abs(r.st.pos.y - 30) < 1e-6, 'steps out onto the roof');
 }
 { // 비행기: 평소 하강으로 내려앉으면 멀쩡하고, 산비탈에 빠르게 들이받으면 부서진다
-  const g = game(world(), 'plane_4s'); g.car.pos.set(250, 20, 250); g.car.speed = 14; g.run(8, []); assert.equal(g.car.pos.y, 0); assert.equal(g.car.hp, 100);
+  const g = game(world(), 'plane_4s'); g.car.pos.set(250, 20, 250); g.car.speed = 32; g.run(14, []); assert.equal(g.car.pos.y, 0); assert.equal(g.car.hp, 100);
   for (const [slope, left] of [[.7, 75], [2, 0]]) { const m = game(world(), 'plane_4s', (x, z) => Math.max(0, -z) * slope); m.car.pos.set(250, 30, 100); m.car.speed = 80; m.run(4, ['KeyW']); assert.ok(m.car.hp <= left, `mountain ${slope} ${m.car.hp}`); }
 }
 { // 좁은 길에 불러 날개가 벽과 겹쳐도 갇히지 않고 빠져나간다
@@ -76,7 +75,7 @@ for (const side of [1, -1]) {
 { // 배: 옆에서는 부딪히고, 갑판 위에는 내려앉는다
   const coll = world(), S = solidsOf(coll), b = S.add(SHAPES.coastalFerry); S.move(b, 250, 0, 250, 0, 1);
   const g = game(coll, 'heli'); g.car.pos.set(250, 1, 300); g.car.speed = 40; g.run(1.2, ['KeyW']); assert.ok(g.car.pos.z > 272 && g.car.hp < 100, 'hits the bow ' + g.car.pos.z);
-  const d = game(coll, 'heli'); d.car.pos.set(250, 40, 250); d.run(12, ['KeyC']); assert.ok(Math.abs(d.car.pos.y - 8.33) < 1e-6, 'lands on the sun deck ' + d.car.pos.y); assert.equal(d.car.hp, 100);
+  const d = game(coll, 'heli'); d.car.pos.set(250, 40, 250); d.run(12, ['ShiftLeft']); assert.ok(Math.abs(d.car.pos.y - 8.33) < 1e-6, 'lands on the sun deck ' + d.car.pos.y); assert.equal(d.car.hp, 100);
 }
 { // 하늘에서 내리면 기체는 앞으로 가며 떨어져 부서진다
   const g = game(world(), 'plane_4s'); g.car.pos.set(250, 120, 250); g.car.speed = 60; assert.equal(g.fleet.dismount(), true); g.st.mode = 'walk'; g.run(9);

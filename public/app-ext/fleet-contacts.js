@@ -6,7 +6,7 @@ const { abs, min, max, hypot, sin, cos, ceil, exp } = Math;
 
 const both = (x, y, z, r) => [[x, y, z, r, 1], [-x, y, z, r, 1]];
 export const HULLS = {
-  plane_4s: { points: [[0, .75, 0, .65], [0, .85, 3.5, .5], [0, 1.2, -3.6, .5], ...both(5.2, 2.25, .7, .3), ...both(2.8, 2.2, .7, .5)], gear: 3, smoke: [0, 1.2, 3] },
+  plane_4s: { points: [[0, .75, 0, .65], [0, .85, 3.5, .5], [0, 1.2, -3.6, .5], ...both(5.2, 2.25, .7, .3), ...both(2.8, 2.2, .7, .5)], gear: 5, smoke: [0, 1.2, 3] },
   heli: { points: [[0, .7, .6, 1.2], [0, .8, -1.8, 1.1], [0, 1.9, -7.3, .7], ...both(4.4, 3.25, 0, 1), [0, 3.25, 4.4, 1, 1], [0, 3.25, -4.4, 1, 1]], gear: 2.5, smoke: [0, 2.8, -1] },
   airliner: { points: [[0, 2.4, 0, 2], [0, 2.4, 7, 2], [0, 2.4, 14, 2], [0, 2.6, 19.4, 1.5], [0, 2.4, -7, 2], [0, 2.8, -14, 1.8], [0, 5, -20.5, 1.2], [0, 10.6, -22, .5],
     ...both(17.3, 6, -6.6, .6), ...both(12, 4, -4.5, 1), ...both(5.75, 1, 5.5, 1.2), ...both(5.8, 5.4, -21.4, .5)], gear: 4, smoke: [5.75, 1.8, 5] },
@@ -91,10 +91,11 @@ export function touchdown(c, heightAt, g) {
 }
 
 /** 조종하는 사람이 없는 기체: 앞으로 가던 속도로 포물선을 그리며 떨어진다. 땅에 닿으면 부딪힌 세기(m/s)를 돌려준다 */
-export function fall(c, dt, heightAt, plane) {
+export function fall(c, dt, heightAt, plane, coll, id) {
   const g0 = heightAt(c.pos.x, c.pos.z);
   c.vy = max(-70, (c.vy || 0) - 9.81 * dt);
-  c.pos.x += (c.kickX || 0) * dt; c.pos.z += (c.kickZ || 0) * dt;
+  const x = c.pos.x, z = c.pos.z; c.pos.x += (c.kickX || 0) * dt; c.pos.z += (c.kickZ || 0) * dt;
+  if ((c.kickX || c.kickZ) && coll?.push?.(c.pos, max(...HULLS[id].points.map(p => p[2])), c.pos.y + 1)) { c.pos.x = x; c.pos.z = z; c.kickX = c.kickZ = 0; } // 벽에 막히면 그 앞에서 곧장 떨어진다
   const g = max(g0 - 1e-6, heightAt(c.pos.x, c.pos.z));
   c.pos.y += c.vy * dt;
   if (c.pos.y > g) {
