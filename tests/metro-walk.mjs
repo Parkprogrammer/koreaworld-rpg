@@ -140,6 +140,7 @@ for (const {line,stops} of services) {
     assert.equal(at(10001).doors,0);
     const mid=at(10000+track.duration*500);
     assert.ok(mid.speed<=LIMIT && mid.speed>0);
+    assert.deepEqual(at(10000+track.duration*1000-500).ahead,track.at(track.length));
     assert.equal(mid.doors,0);
     const end=at(10001+track.duration*1000);
     assert.equal(end.speed,0);
@@ -296,8 +297,14 @@ console.log('[PASS] shared time with skewed client clocks');
       assert.ok(ride.speed<=limit && Math.abs(ride.speed-peak)<1e-8);
       fastest=Math.max(fastest,ride.speed);
       assert.equal(ride.doors,0);
+      const ahead=track.at(track.sample(track.duration/2+2.5).distance);
+      assert.ok(Math.hypot(ride.ahead.x-ahead.x,ride.ahead.z-ahead.z)<1e-5);
+      for(const [j,p] of track.points.entries()) if(j && p.kind && !track.points[j-1].kind) {
+        assert.ok(track.daylightAt(p.d-200),'exterior already visible before a portal');
+      }
       const landing=rideAt(run,500,arr+1200);
       assert.equal(landing.speed,0);
+      assert.equal(landing.ahead,null);
       assert.equal(landing.pose,run.platforms[i+1]);
       assert.equal(landing.doors,1);
       assert.ok(track.points.every((p,j,ps)=>Number.isFinite(p.y) &&

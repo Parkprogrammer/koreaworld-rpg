@@ -871,11 +871,10 @@ function stepWorld(dt, fdt, live) {
     // underground layer needs drawing until they reach a street exit.
     const metro=st.metro;
     metro.streamIn=(metro.streamIn || 0)-dt;
-    if (metro.streamIn<=0 || !metro.ride && metro.z<metro.path.hall) {
+    if (!metro.ride && (metro.streamIn<=0 || metro.z<metro.path.hall)) {
       streamer.update(P, velVec, false, camera);
       zones.update(P);
       metro.streamIn=.24;
-      if (metro.ride) subway.refreshHeights(P);
     }
     if (metro.transfer && !metro.ride && metro.z<4 && !metro.exitReady) {
       subway.refreshHeights(P);
@@ -893,6 +892,16 @@ function stepWorld(dt, fdt, live) {
       metro.exitReady=true;
     }
     metro.step(dt, axes(keys));
+    // Drain completed tiles every frame, even when facing backwards.
+    if (st.metro===metro && metro.ride) {
+      streamer.update(P, velVec, false, camera, metro.ride.ahead);
+      if (metro.ride.daylight) landmarks.update(P, camera, clock.elapsedTime);
+      if (metro.streamIn<=0) {
+        zones.update(P);
+        subway.refreshHeights(P);
+        metro.streamIn=.24;
+      }
+    }
     avatar.update(dt, st, fleet, velVec);
     if (live) univOnline.update(dt);
     if (!st.metro) { updateCamera(dt); subway.update(0, P, env.tod); }
