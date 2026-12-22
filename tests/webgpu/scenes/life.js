@@ -2,7 +2,7 @@
 // change inside a triangle, more vertex attributes than WebGPU has buffers, and more varyings than it passes on.
 import { W, H, json } from '../kit.js';
 import { converted } from './facade-kit.js';
-import { SWAY_GLSL, SWAY_HEAD, SWAY_U } from '/src/tree-wind.js';
+import { SNOW_F, SNOW_V, SWAY_GLSL, SWAY_HEAD, SWAY_U, snowLineTrees } from '/src/tree-wind.js';
 import { soften, wearProp } from '/public/app-ext/prop-wear.js';
 
 const after = (s, k, v) => s.replace(`#include <${k}>`, `#include <${k}>\n${v}`);
@@ -56,6 +56,23 @@ function tree(T) {
   const set = (x, z, t) => () => { SWAY_U.uWind.value.set([x, z]); SWAY_U.uSwayT.value = t; };
   return { scene, views: [['calm', eye, set(0, 0, 0)], ['wind', eye, set(.05, .02, 3.3)], ['gust', eye, set(-.12, .04, 7.1)]] };
 }
+// Snow on twigs: a white line on the upper edge of what the leaf texture holds, clumps where it is green (tree-wind.js SNOW_F).
+function snowTree(T) {
+  const n1 = 64, tex = new T.DataTexture(new Uint8Array(n1 * n1 * 4).map((_, i) => { const p = i >> 2, x = p % n1, y = p / n1 | 0, on = (x + 2 * y) % 16 < 5 || (3 * x - y + 64) % 21 < 4; return i % 4 === 3 ? (on ? 255 : 0) : x < 32 ? [70, 60, 50][i % 4] : [40, 90, 30][i % 4]; }), n1, n1);
+  tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
+  const u = { uSnow: n(0), uSnowL: n(new T.Vector2(9999, 0)) }, m = new T.MeshStandardMaterial({ map: tex, alphaTest: .3, roughness: .9, side: T.DoubleSide });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = after(after(s.vertexShader, 'common', 'varying float vSnUp;'), 'begin_vertex', SNOW_V);
+    s.fragmentShader = after(after(s.fragmentShader, 'common', 'uniform float uSnow;varying float vSnUp;'), 'color_fragment', SNOW_F);
+    snowLineTrees(s);
+  };
+  const mesh = new T.InstancedMesh(new T.SphereGeometry(1.4, 16, 12).translate(0, 2, 0), converted(T, m), 2);
+  for (let i = 0; i < 2; i++) mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(i).setPosition(i * 3.2 - 1.6, 0, 0));
+  const scene = new T.Scene(), eye = look(T, [1, 2.4, 8], [0, 2, 0]); light(T, scene); scene.add(mesh);
+  const set = (snow, line = 9999, k = 0) => () => { u.uSnow.value = snow; u.uSnowL.value.set(line, k); };
+  return { scene, views: [['bare', eye, set(0)], ['dusting', eye, set(.15)], ['deep', eye, set(1)], ['mountain', eye, set(0, -80, .9)]] };
+}
 
 // Worn street furniture: painted steel, zinc, concrete and plastic side by side, and the plain material of the small boxes.
 async function props(T) {
@@ -81,4 +98,4 @@ async function props(T) {
   scene.add(boxes);
   return { scene, views: [['near', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 1; }], ['far', look(T, [4, 3, 18], [0, .7, 0])], ['map not loaded', look(T, [1.2, 1.5, 4], [0, .7, 0]), () => { on.value = 0; }]] };
 }
-export default { car, tree, props };
+export default { car, tree, snowTree, props };
