@@ -2,6 +2,8 @@
 import { BufferAttribute, ShaderChunk } from '../three-ns.js';
 
 const cars = /^(?:traffic-)?(?:sedan(?:_[cl]|_mid)?|suv(?:_c|_mid|_ev)?|kcar_box|pickup_ev|roadster(?:_open)?|cab_2s|hatch|taxi|ev|schoolvan|enforce|police(?:_ev)?|ambulance)$/;
+// 트럭과 고속버스. 유리는 빨강이 초록의 절반인 어두운 청록 계조이고, 칠은 운전실의 밝은 색뿐이다(적재함 회색은 뺀다).
+const trucks = /^(?:traffic-)?(?:truck|garbage|dump|container|mixer|sweeper|tow|crane|coach|firetruck)$/;
 // 플레이어 차량의 기존 후미등 표면만 제동 때 밝힌다. 교통 차량은 aSig를 쓴다.
 export const fleetBrake = { value: 0 }, fleetNight = { value: 0 }, fleetTurn = { value: 0 }, carWet = { value: 0 }; // carWet: streamer.js uWet
 let plate;
@@ -77,7 +79,7 @@ function lampParts(g, kind, dy, dz, car, low = .3) { // low: 뒤쪽 검은 판�
   return bumper && low < .5 ? lampParts(g, kind, dy, dz, car, .5) : out;
 }
 export function finishCar(m, g, id, part) {
-  const car = cars.test(id);
+  const truck = trucks.test(id), car = truck || cars.test(id);
   if ((!car && part?.n !== 'body') || !g.attributes.color || (part && !/^(body|door-\d|windscreen)$/.test(part.n))) return m;
   const { position: p, color: c } = g.attributes, kind = new Int8Array(p.count);
   const base = [Infinity, Infinity];
@@ -96,11 +98,11 @@ export function finishCar(m, g, id, part) {
     }
     // 셔틀은 앞뒤 하단 평판에 직접 램프 하우징을 그린다.
     if (id === 'shuttle' && Math.abs(Math.abs(z) - 5.4975) < .001 && y < 1.13) kind[i] = z > 0 ? 5 : 6;
-    else if (glass || y > .76 && (r < .014 && v > .013 && b > v * 1.21 && b < .02 ||
+    else if (glass || truck && y > .9 && v < .17 && Math.abs(v - b) < .0006 && r > v * .4 && r < v * .64 || y > .76 && (r < .014 && v > .013 && b > v * 1.21 && b < .02 ||
       r > .018 && r < .105 && v > 1.55 * r && b > 1.19 * v && b < 1.6 * v)) kind[i] = 2;
     else if (z > end && y < 1.1 && v > .58 && (b > .73 && b > r * (car ? 1.22 : 1.18) || id === 'firetruck' && b > .94 && r < .91 || id === 'roadster' && z > 2.27 && b > r * 1.1)) kind[i] = 3;
     else if (z < -end && y > .52 && y < 1.3 && r > .25 && v < .065 && b > v * .58) kind[i] = 4;
-    else if ((car || id === 'scooter_125') && Math.max(r, v, b) > (part ? .09 : .68)) kind[i] = 1;
+    else if ((car || id === 'scooter_125') && Math.max(r, v, b) > (part ? .09 : truck ? .8 : .68) || truck && r > .5 && v < .02) kind[i] = 1;
   }
   // 부호 비트로 번호판을 구별해 기존 속성과 드로 콜을 공유한다. 뒷면은 읽는 방향을 뒤집는다.
   const series = Math.round(base[1] * 1000) % 10;
