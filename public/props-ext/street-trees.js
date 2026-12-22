@@ -149,6 +149,7 @@ normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):
     t.anisotropy = 8; t.flipY = false;
     const fill = async () => {
       const img = await work.run('picture', file(name));
+      t.dispose(); // after a lost context three made an empty one from the closed bitmap
       t.image = img; t.needsUpdate = true;
       t.onUpdate = () => { t.onUpdate = null; img.close(); };
       if (dead) t.onUpdate();

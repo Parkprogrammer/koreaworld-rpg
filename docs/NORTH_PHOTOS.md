@@ -249,6 +249,26 @@ OpenStreetMap supplies the tree points [by the benches](https://www.openstreetma
 
 At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
 
+<a id="hwanggumbol"></a>
+
+### 황금벌역의 시계와 길가 화단 / Hwanggumbol clock and flower beds
+
+[정면과 왼쪽 벽](https://commons.wikimedia.org/?curid=31723351)을 보면 반원창 사이에 시계가 걸려 있다. 현관 위 역명은 한 글자씩 떨어져 있다. 보도에 면한 흰 화단은 낮은 꽃밭과 조금 더 높은 화분을 번갈아 놓았다. [교차로 건너편](https://commons.wikimedia.org/?curid=141032520)에서는 오른쪽에 청록색 난간이 보인다. 두 사진에 보이는 시기의 모습이 다를 수 있다.
+
+[아래층 외곽](https://www.openstreetmap.org/way/42384648)에서 세 면이 튀어나온 곡면을, [위층](https://www.openstreetmap.org/way/1106628849)에서 육각형과 높이 10m를 읽었다. [역으로 이어지는 보도](https://www.openstreetmap.org/way/42384649)와 [왼쪽](https://www.openstreetmap.org/way/1126480331), [오른쪽](https://www.openstreetmap.org/way/1126480332) 잔디밭을 따라 길을 비웠다. 옥상 살창을 포함한 전체 높이 12.08m와 계단 높이, 뒷벽의 창, 난간과 화분의 위치, 수종과 꽃 색은 추정이다.
+
+The [front and left side](https://commons.wikimedia.org/?curid=31723351) show a clock between arched windows, separate red letter panels and raised pots alternating with low beds. The [view across the junction](https://commons.wikimedia.org/?curid=141032520) shows turquoise railings to the right. The two views may record different periods. The map supplies the three projections on the curved base, the 10 m upper hexagon, the path and its two green verges. The 12.08 m overall height including the rooftop slats, risers, rear windows, planting and exact positions of the pots and rails are estimates.
+
+<a id="street-posters"></a>
+
+### 거리 게시판 / Street posters
+
+평양 [거리의 독립형 게시판](https://commons.wikimedia.org/?curid=31639019)에서 위로 내민 비가림판과 몇 겹의 가는 금속 테두리를, [세 장을 나란히 세운 곳](https://commons.wikimedia.org/?curid=39854599)에서 옆 기둥의 돌 이음매와 낮은 받침을 참고했다. [두 장 사이의 간격](https://commons.wikimedia.org/?curid=21020267)과 [전차 옆 게시판](https://commons.wikimedia.org/?curid=21095378)도 비교했다. 네 사진 모두 평양에서 찍혔다. 라선에서는 같은 형식의 석재 틀을 썼다고 가정했다.
+
+OpenStreetMap의 `advertising=poster_box` 위치를 사용했다. [화성거리](https://www.openstreetmap.org/node/11123529092) 일대 여덟 곳 중 [한 곳](https://www.openstreetmap.org/node/11128504099)은 게임의 차도와 겹쳐 비웠다. [라진광장](https://www.openstreetmap.org/node/14299577696) 주변은 다섯 곳이다. 크기와 방향, 뒷면은 추정이다. 지역과 관련된 풍경과 목란, 한글 글씨는 게임용으로 새로 그렸다. 해당 지점의 실제 게시 내용을 뜻하지 않는다.
+
+All four photographs above were taken in Pyongyang. The first shows a projecting hood and a thin metal frame. The second shows the masonry joints and bases in a row of three. The others show spacing and scale. We used the stone design for Rajin by analogy. OpenStreetMap provides the locations. The game uses seven points around Hwasong Street and five by Rajin Square, omitting one point on a generated vehicle lane. Size, direction and rear fittings are estimates. The landscapes, magnolias and lettering are original illustrations for the game.
+
 <a id="park-seats"></a>
 
 ### 공원의 돌벤치와 쓰레기통 / Granite benches and street bins
