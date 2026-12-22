@@ -1733,7 +1733,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // Retain variation across petals instead of painting a solid fan.
     s.fragmentShader = s.fragmentShader.replace(BLOOM_F,
       'vec3 leaves=diffuseColor.rgb;' + BLOOM_F +
-      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));');
+      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));' +
+      // Bare December crowns seen from afar are grey-brown twigs against the
+      // light, not black. Near crowns get this from their pale twig tips.
+      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.,vec3(.2,.165,.135),.45);' : ''));
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
@@ -1964,7 +1967,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const A = [gArr, zArr, pArr].map(a => new Float32Array(a));
     for (const h of bvH) { h.a = A[h.k]; h.b = b; h.p.d = 1; }
   };
-  const treeFill = treePacker(tPools);
+  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .65 : 1);
 
   function* assemble(built, skipDet, sliced) {
     const g = new THREE.Group(), near = built.lod === 'near', sh = shEn, sn = sh && near;
@@ -2011,6 +2014,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         const tk = broadleafSpecies(built.tx, built.tz).slice(0, 4);
+        let lodOf;
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
             if (sl.endsWith('T')) continue;
@@ -2020,8 +2024,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (rail && arr) arr=rail.trim(arr);
           if (!arr?.length) continue;
           if (shell) {
-            const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false };
-            attachTrees(h); (g.userData.shell ||= []).push(h);
+            const crown = near && sl.endsWith('C'), pine = sl === 'pineC', lod = near && (crown ? lodOf = { pine } : lodOf);
+            const put = (sl, m) => {
+              const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false, lod };
+              attachTrees(h); (g.userData.shell ||= []).push(h);
+            };
+            put(sl, m);
+            // The same trees away from the camera (tree-shadows.js)
+            if (crown) put(pine ? 'farC' : tk === 'gink' ? 'farG' : 'farZ', pine ? mats.far : mats.farLeaf);
             continue;
           }
           const im = new THREE.InstancedMesh(tGeos[sl], m, arr.length >> 4); im.userData.sharedGeo = true; im.instanceMatrix.array.set(arr); im.instanceMatrix.needsUpdate = true; im.receiveShadow = rs;
