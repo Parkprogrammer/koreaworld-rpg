@@ -6,7 +6,7 @@
 // How hard it rains, the wind, the lamps and the colour of the air stay in public/app-ext/precip.js, the one source for both
 // renderers. While this runs, its meshes are only kept off the picture through their layers.
 // Amounts, sizes and fall speeds are tuned by eye (estimated).
-import { CanvasTexture, DataTexture, DirectionalLight, DoubleSide, FloatType, InstancedBufferGeometry, Layers, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, NearestFilter, PlaneGeometry, RedFormat, SRGBColorSpace, Vector3, Vector4 } from 'three/webgpu';
+import { CanvasTexture, DataTexture, DirectionalLight, DoubleSide, FloatType, InstancedBufferGeometry, Layers, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, NearestFilter, PlaneGeometry, RedFormat, SRGBColorSpace, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import { Discard, Fn, If, Loop, abs, cameraProjectionMatrix, cameraViewMatrix, cos, cross, dot, exp, float, floor, fract, hash, instanceIndex, instancedArray, int, ivec2, length, max, min, mix, mrt, normalize, pow, renderGroup, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uniformArray, uv, varying, vec2, vec3, vec4, vertexStage } from 'three/tsl';
 import { SunCascades } from '../light/sun-cascades.js';
 
@@ -19,6 +19,11 @@ const KINDS = {
   rain: { mesh: 'precip-rain', fall: 7.2, blow: .72, end: .32, quick: 7, gust: .5 },
   snow: { mesh: 'precip-snow', fall: 1.2, blow: .45, end: 1.4, quick: 2.2, gust: .75 },
   leaves: { fall: 1.15, blow: .55, end: 40, quick: 2.6, gust: 1.1 },
+};
+// The most that move, for each tier of light/tiers.js.
+const MOST = {
+  top: { rain: 60000, snow: 48000, leaves: 900 }, high: { rain: 40000, snow: 32000, leaves: 700 },
+  medium: { rain: 24000, snow: 20000, leaves: 400 }, phone: { rain: 12000, snow: 10000, leaves: 200 },
 };
 const wrap = (v, m) => ((v % m) + m) % m;
 
@@ -47,7 +52,7 @@ export function createWeather(renderer) {
   const anchor = new Vector3(NaN), eye = new Vector3(), last = new Vector3(NaN), shift = new Vector3(), velocity = new Vector3(), move = new Vector3();
   const U = {
     eye: both(new Vector3()), shift: uniform(shift), dt: uniform(0), wind: uniform(new Vector3()), time: both(0), view: uniform(velocity).setGroup(renderGroup),
-    toMap: uniform(new Matrix4()), plane: uniform(new Vector4()), size: uniform(1), floor: uniform(0), ready: uniform(0),
+    toMap: uniform(new Matrix4()), plane: uniform(new Vector4()), size: uniform(new Vector2()), floor: uniform(0), ready: uniform(0),
     pixel: uniform(.002).setGroup(renderGroup), under: uniform(0).setGroup(renderGroup), cover: uniform(0).setGroup(renderGroup), dry: uniform(1), rate: uniform(0), brown: uniform(1).setGroup(renderGroup),
   };
   const lamps = uniformArray(Array.from({ length: LAMPS }, () => new Vector4())).setGroup(renderGroup);
@@ -62,7 +67,7 @@ export function createWeather(renderer) {
   const heights = new Float32Array(GRID * GRID).fill(-1e5), cells = new Int32Array(GRID * GRID * 2).fill(1 << 30);
   const ground = new DataTexture(heights, GRID, GRID, RedFormat, FloatType);
   ground.minFilter = ground.magFilter = NearestFilter; ground.needsUpdate = true;
-  let cursor = 0, clock = 0, gustClock = 0;
+  let cursor = 0, clock = 0, gustClock = 0, stepped = 0;
   const gustAt = uniform(0);
 
   function measureGround(budget) {
@@ -89,10 +94,10 @@ export function createWeather(renderer) {
     const g = place.xz.add(U.plane.xz).div(CELL).toVar(), base = floor(g).toVar(), f = g.sub(base).toVar();
     const read = (dx, dz) => { const c = ivec2(base.add(vec2(dx, dz))), n = int(GRID); return textureLoad(ground, c.mod(n).add(n).mod(n)).r; };
     const flat = mix(mix(read(0, 0), read(1, 0), f.x), mix(read(0, 1), read(1, 1), f.x), f.y).sub(U.floor).toVar();
-    const m = U.toMap.mul(vec4(place, 1)).xyz.toVar();
-    const seen = m.x.greaterThan(.005).and(m.x.lessThan(.495)).and(m.y.greaterThan(.005)).and(m.y.lessThan(.495)).and(U.ready.greaterThan(.5));
+    const m = U.toMap.mul(vec4(place, 1)).xy.mul(U.size).toVar(), end = aboveTier.shadowMap - 5; // in texels of the one box
+    const seen = m.x.greaterThan(5).and(m.x.lessThan(end)).and(m.y.greaterThan(5)).and(m.y.lessThan(end)).and(U.ready.greaterThan(.5));
     If(seen, () => {
-      const z = textureLoad(above.shadowMap.depthTexture, ivec2(m.xy.mul(U.size))).x;
+      const z = textureLoad(above.shadowMap.depthTexture, ivec2(m)).x;
       const top = U.plane.y.sub(z.mul(U.plane.w)).toVar();
       If(inside ? z.lessThan(.9999).and(top.lessThan(place.y.add(.4))) : z.lessThan(.9999), () => { flat.assign(max(flat, top)); });
     });
@@ -423,7 +428,7 @@ export function createWeather(renderer) {
     U.toMap.value.multiplyMatrices(box.toMap, toWorld.makeTranslation(anchor.x, anchor.y, anchor.z));
     // Depth runs evenly from the near to the far plane of this camera.
     U.plane.value.set(wrap(anchor.x, CELL * GRID), cam.position.y - cam.near - anchor.y, wrap(anchor.z, CELL * GRID), cam.far - cam.near);
-    U.size.value = above.shadow.mapSize.width; U.floor.value = anchor.y; U.ready.value = 1;
+    U.size.value.copy(above.shadow.mapSize); U.floor.value = anchor.y; U.ready.value = 1;
   }
 
   function run(scene, camera, seconds, t) {
@@ -439,7 +444,7 @@ export function createWeather(renderer) {
       if (Number.isFinite(anchor.x)) shift.copy(next).sub(anchor);
       anchor.copy(next);
     }
-    const amount = { rain: share(found.rain), snow: share(found.snow), leaves: t.weather.leaves ? seasonLeaves(seconds) : 0 };
+    const amount = { rain: share(found.rain), snow: share(found.snow), leaves: MOST[t].leaves ? seasonLeaves(seconds) : 0 };
     const active = Object.keys(KINDS).filter(k => amount[k] > 0);
     for (const [k, f] of flocks) if (!active.includes(k)) { f.dispose(); flocks.delete(k); }
     if (!active.length) { showAll(); clock = 0; return; }
@@ -469,7 +474,7 @@ export function createWeather(renderer) {
       let f = flocks.get(k);
       if (!f) {
         // Shaders are made beside the running game. Until then the rain of the game goes on.
-        const made = createFlock(k, t.weather[k]);
+        const made = createFlock(k, MOST[t][k]);
         flocks.set(k, f = made);
         renderer.compileComputeAsync([made.begin, made.advance]).then(() => {
           if (made.gone) return;
@@ -492,9 +497,10 @@ export function createWeather(renderer) {
   return {
     flocks, above,
     get off() { return off; },
-    step(scene, camera, seconds, settings) {
+    step(scene, camera, tierName) {
       if (off) return;
-      try { run(scene, camera, seconds, settings); }
+      const now = performance.now(), seconds = (now - stepped) / 1000; stepped = now;
+      try { run(scene, camera, seconds, tierName); }
       catch (e) { fail(e); }
     },
     dispose() { off = true; dispose(); },
