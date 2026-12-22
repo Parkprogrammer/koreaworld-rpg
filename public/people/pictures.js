@@ -1,10 +1,11 @@
 // Every picture of the realistic people, for single bodies (people.js) and for the shared stacks of the crowd (art.js).
-// Cloth and skin are kept packed on the graphics chip. Masks whose channels have nothing to do with each other stay plain.
+// Cloth and skin are kept packed on the graphics chip. Masks whose channels have nothing to do with each other stay plain,
+// except hair and brows: those say only two things, and two channels pack without mixing.
 import { kindOf, FORMAT } from './squeeze.js';
 
 const LARGE = { close: [1536, 1536], marks: [1024, 1536] }; // masks of several megabytes, a phone takes them at half their width
-const PLAIN = /^(strand|eye|close|marks|hairline|weave-.+)$/, SPARE = 16, HANDS = 2; // cloth pictures kept after nobody wears them, workers
-export const useOf = name => (PLAIN.test(name) ? 'mask' : /-n$/.test(name) ? 'slope' : 'colour');
+const PAIR = /^(strand|hairline)$/, PLAIN = /^(eye|close|marks|weave-.+)$/, SPARE = 16, HANDS = 2; // cloth pictures kept after nobody wears them, workers
+export const useOf = name => (PAIR.test(name) ? 'pair' : PLAIN.test(name) ? 'mask' : /-n$/.test(name) ? 'slope' : 'colour');
 
 // later: resolves when the first rush of loading is over. Until then single bodies wear the small pictures.
 export function createPictures({ THREE, renderer, base, shelf, later = Promise.resolve(), phone = false, worker = () => new Worker(new URL('./pictures-worker.js', import.meta.url), { type: 'module' }) }) {
@@ -42,7 +43,7 @@ export function createPictures({ THREE, renderer, base, shelf, later = Promise.r
     e.users++; e.last = ++turn; return e;
   }
   function drop(name) {
-    const e = kept.get(name); if (!e || !e.users) return; e.users--; let idle = [...kept].filter(([, x]) => !x.users && x.use !== 'mask'); if (idle.length <= SPARE) return;
+    const e = kept.get(name); if (!e || !e.users) return; e.users--; let idle = [...kept].filter(([, x]) => !x.users && !/^(mask|pair)$/.test(x.use)); if (idle.length <= SPARE) return;
     idle.sort((a, b) => a[1].last - b[1].last).slice(0, idle.length - SPARE).forEach(([n, x]) => { x.gone = true; x.t.dispose(); bytes -= x.size; kept.delete(n); });
   }
   // a lost graphics context comes back empty. Until a picture is here again three makes room for it but has nothing to send.
