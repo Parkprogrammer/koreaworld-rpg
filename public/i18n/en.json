@@ -16437,5 +16437,20 @@
   "부착 금지": "Do not post",
   "오픈 이벤트": "Opening event",
   "과외": "Private tutoring",
-  "수학 영어": "Maths and English"
+  "수학 영어": "Maths and English",
+  "급유하기 (약 {l} L, {w}원)": "Refuel (about {l} L, ₩{w})",
+  "급유하기 (약 {l} L)": "Refuel (about {l} L)",
+  "급유차 부르기 (약 {l} L, {w}원)": "Call a fuel truck (about {l} L, ₩{w})",
+  "급유차 부르기 (약 {l} L)": "Call a fuel truck (about {l} L)",
+  "기체 정비하기 (내구도 +{l}%, {w}원)": "Repair the aircraft (condition +{l}%, ₩{w})",
+  "기체 정비하기 (내구도 +{l}%)": "Repair the aircraft (condition +{l}%)",
+  "항공 급유차": "Aviation fuel truck",
+  "⛽ 항공유 약 {l} L를 넣었어요 (연료 {p} %)": "⛽ Added about {l} L of aviation fuel (fuel {p}%)",
+  "🔧 기체를 정비했어요 (내구도 {p} %)": "🔧 Aircraft repaired (condition {p}%)",
+  "⛽ 비행기와 헬기는 주유소에서 급유하지 않아요. 공항에 내려 급유하세요": "⛽ Planes and helicopters cannot refuel at a gas station. Land at an airport to refuel",
+  "공항에 내려 멈추면 급유할 수 있어요": "Land at an airport and stop to refuel",
+  "가장 가까운 공항": "Nearest airport",
+  "⛽ 연료가 10 % 아래예요. 남은 연료로 약 {m}분 날 수 있어요. 공항에 내려 급유하세요": "⛽ Fuel is below 10%. You can fly for about {m} more minutes. Land at an airport to refuel",
+  "⛽ 연료가 떨어져 엔진이 멈췄어요. 활공하며 평평한 곳에 내리세요": "⛽ Out of fuel, the engine stopped. Glide down to flat ground",
+  "⛽ 연료가 떨어져 엔진이 멈췄어요. 로터가 바람에 돌며 천천히 내려가요. 빈 땅으로 가세요": "⛽ Out of fuel, the engine stopped. The rotor spins in the wind as you descend. Steer to open ground"
 }
