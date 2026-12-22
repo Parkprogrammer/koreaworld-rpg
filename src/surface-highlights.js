@@ -1,4 +1,4 @@
-import { CanvasTexture } from './three-ns.js';
+import { BufferAttribute, CanvasTexture } from './three-ns.js';
 import { officeInterior } from './window-interior.js';
 import { seoulHour } from './session-time.js';
 
@@ -87,6 +87,35 @@ function punchedWindows(shader) {
   }`);
 }
 
+// Give every upright rectangular pane its own metres: distance from the left
+// and the sill, width and height. Width also carries a 0..31 room number.
+export function measurePanes(mesh) {
+  const g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index;
+  if (!ix || g.attributes.aPane) return;
+  const out = new Float32Array(p.count * 4), m = mesh.matrixWorld.elements;
+  const along = (k, r) => m[r] * p.getX(k) + m[4 + r] * p.getY(k) + m[8 + r] * p.getZ(k);
+  // Panes that share a corner cannot hold two measurements, so they keep none.
+  const uses = new Uint8Array(p.count), panes = [];
+  for (let i = 0; i < ix.count;) {
+    const v = [...new Set([0, 1, 2, 3, 4, 5].map(k => ix.getX(Math.min(i + k, ix.count - 1))))];
+    if (v.length === 4) panes.push(v); else v.length = 3;
+    for (const k of v) uses[k]++;
+    i += v.length === 4 ? 6 : 3;
+  }
+  let id = 0;
+  for (const v of panes) {
+    const a = v[0];
+    const [nx, ny, nz] = [n.getX(a), n.getY(a), n.getZ(a)];
+    const wx = m[0] * nx + m[4] * ny + m[8] * nz, wz = m[2] * nx + m[6] * ny + m[10] * nz, l = Math.hypot(wx, wz);
+    const s = v.map(k => (along(k, 0) * wz - along(k, 2) * wx) / l), t = v.map(k => along(k, 1));
+    const s0 = Math.min(...s), t0 = Math.min(...t), w = Math.round((Math.max(...s) - s0) * 100) / 100, h = Math.max(...t) - t0;
+    if (!(w > .2 && w < 99) || v.some((k, j) => uses[k] > 1 || Math.min(s[j] - s0, s0 + w - s[j]) > .03 || Math.min(t[j] - t0, t0 + h - t[j]) > .03)) continue;
+    id = id * 13 + 7 & 31;
+    v.forEach((k, j) => out.set([s[j] - s0, t[j] - t0, w + id * 100, h], k * 4));
+  }
+  g.setAttribute('aPane', new BufferAttribute(out, 4));
+}
+
 // Project the view ray onto the opposite side of the two main streets.
 // Elevations come from the shipped blocks. The setback is estimated at 33 m
 // from the street centre. Fade at side alleys and beyond the baked frontage.
@@ -99,14 +128,57 @@ function streetGlazing(shader, frontage, id) {
   // Bright lines in the baked skyline are coarser than the panel grid.
   // Sample a wider cone only for those highlights at close range. Use
   // the original map for dark mullions and the normal distant mip chain.
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec4 aPane;\nvarying vec4 vPane;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = aPane;');
   const mapChunk = '#include <map_fragment>';
-  shader.fragmentShader = shader.fragmentShader.replace(mapChunk, mapChunk + /* glsl */ `
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPane;')
+    .replace(mapChunk, mapChunk + /* glsl */ `
+float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
 #ifdef USE_MAP
   vec2 px = fwidth(vMapUv)*vec2(textureSize(map,0));
   float nearGlass = 1.-smoothstep(.9,2.,length(px));
   vec3 broad = textureLod(map,vMapUv,1.8).rgb;
   float sheen = smoothstep(.055,.21,max(sampledDiffuseColor.g,broad.g));
   diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*broad,.86*nearGlass*sheen);
+  // One painted tower elevation is reused on windows of every size. Where a
+  // texel covers over 5 cm, or a whole tower shrinks into a narrow window,
+  // keep only its broad tone. The modelled mullions carry the detail.
+  vec2 size = vec2(vPane.z-room*100.,vPane.w);
+  vec2 metre = max(fwidth(vPane.xy),vec2(.0004));
+  slit = step(.2,size.x)*step(size.x,1.305)*step(.5,size.y);
+  plain = max(slit,step(.2,size.x)*nearGlass*smoothstep(.05,.11,max(metre.x/max(px.x,.0001),metre.y/max(px.y,.0001))));
+  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*textureLod(map,vMapUv,mix(4.,6.,slit)).rgb,plain);
+  if (slit > .5) {
+    // Estimated 14 cm reveal, 4.5 cm aluminium frame and transoms, traced
+    // from the face of the wall to the glass behind it.
+    vec3 out3 = normalize((vec4(vNormal,0.)*viewMatrix).xyz);
+    vec3 look = normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
+    vec2 slope = vec2(dot(look.xz,vec2(out3.z,-out3.x)),look.y)/max(.16,dot(look,out3));
+    vec2 back = vPane.xy-slope*.14;
+    vec2 inside = min(back,size-back);
+    vec2 open = smoothstep(-metre,metre,inside);
+    float clear = open.x*open.y;
+    float rows = max(1.,floor(size.y/1.9+.5)), pitch = size.y/rows;
+    float bar = abs(fract(back.y/pitch+.5)-.5)*pitch;
+    vec2 rim = smoothstep(vec2(.045)-metre*.5,vec2(.045)+metre*.5,inside);
+    float glass = rim.x*rim.y*smoothstep(.022-metre.y*.5,.022+metre.y*.5,bar);
+    glass = mix(glass,.86,smoothstep(.05,.2,max(metre.x,metre.y)));
+    solid = 1.-glass*clear;
+    // The head shades the top of the pane. The soffit is darkest, the sill lightest.
+    diffuseColor.rgb *= mix(.55,1.,smoothstep(.0,.3,inside.y+step(back.y,size.y*.5)));
+    vec3 lining = vec3(.115,.112,.108)*(inside.y<inside.x ? (back.y<0. ? 1.5 : .35) : .75);
+    diffuseColor.rgb = mix(diffuseColor.rgb,mix(lining,vec3(.075,.078,.082),clear),solid);
+  }
+#endif
+`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + /* glsl */ `
+#ifdef USE_EMISSIVEMAP
+  if (slit > .5) {
+    // One light setting for one narrow window, two in five occupied.
+    float lamp = fract(room*.618);
+    totalEmissiveRadiance = emissive*step(lamp,.4)*mix(vec3(.62,.47,.3),vec3(.5,.55,.58),step(.17,lamp))*(1.-solid)
+      *(.5+.6*fract(vPane.y/3.4));
+  }
 #endif
 `);
   coatedGlazing(shader);
@@ -125,13 +197,29 @@ function panelFinish(shader) {
     vec2 pixel=max(vec2(.0001),fwidth(wall));
     float resolve=1.-smoothstep(.085,.29,max(pixel.x,pixel.y));
     if(abs(axis.y)<.16 && resolve>.001){
-      vec2 joint=abs(fract(sheet+.5)-.5)*vec2(1.32,.82);
+#ifdef USE_MAP
+      // The painted joints blur into wide black bands up close. Keep the
+      // stone tone there and let the measured joints below draw the edges.
+      vec2 cell=max(fwidth(vMapUv)*vec2(textureSize(map,0)),vec2(.0001));
+      float coarse=smoothstep(.018,.04,max(pixel.x,pixel.y)/max(cell.x,cell.y));
+      // The cap keeps paler atlas neighbours from bleeding into the tone.
+      vec3 tone=min(textureLod(map,vMapUv,4.).rgb,max(sampledDiffuseColor.rgb,textureLod(map,vMapUv,2.).rgb)*1.1);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*tone,resolve*coarse*.9);
+#endif
+      vec2 place=(fract(sheet)-.5)*vec2(1.32,.82);
+      vec2 joint=vec2(.66,.41)-abs(place);
       vec2 gap=1.-smoothstep(vec2(.001),pixel+.012,joint);
       gap*=min(vec2(1.),.018/pixel);
+      // A 9 mm eased edge catches the sky above each joint and shades below it.
+      vec2 ease=(1.-smoothstep(pixel*.5+.008,pixel+.021,joint))*min(vec2(1.),.02/pixel);
       float lot=fract(sin(dot(floor(sheet),vec2(.93,2.54)))*917.14);
+      float batch=fract(sin(dot(floor(sheet),vec2(3.17,.71)))*411.7);
+      float grain=sin(wall.x*3.1+4.*lot)*sin(wall.y*4.7+6.*batch);
       float drift=sin(wall.x*17.+.47*sin(wall.x*10.+wall.y*.68));
       float stain=smoothstep(.41,1.,drift)*pow(fract(sheet.y),3.);
-      diffuseColor.rgb*=1.+resolve*(.10*(lot-.5)-.57*max(gap.x,gap.y)-.14*stain);
+      diffuseColor.rgb*=1.+resolve*(.24*(lot-.5)+.05*grain-.5*max(gap.x,gap.y)-.14*stain
+        +.22*ease.y*sign(-place.y)*(1.-gap.y)+.09*ease.x*(1.-gap.x));
+      diffuseColor.rgb*=1.+resolve*(batch-.5)*vec3(.07,.0,-.07);
     }
   }`);
 }
@@ -142,8 +230,10 @@ function coatedGlazing(shader) {
   const end = '#include <lights_fragment_end>';
   shader.fragmentShader = shader.fragmentShader.replace(end, end + /* glsl */ `
 #if NUM_HEMI_LIGHTS > 0
+  #ifndef STREET_GLASS
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .72;
-#ifdef STREET_GLASS
+#else
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * (.72 - .72 * solid);
 {
   vec3 eye = normalize(vViewPosition);
   vec3 sky = hemisphereLights[0].skyColor;
@@ -167,7 +257,7 @@ function coatedGlazing(shader) {
   float bend = 0.;
 #ifdef USE_MAP
   vec2 texel = 1. / vec2(textureSize(map,0));
-  float closeUp = 1.-smoothstep(.52,1.35,max(fwidth(vMapUv).x/texel.x,fwidth(vMapUv).y/texel.y));
+  float closeUp = (1.-plain)*(1.-smoothstep(.52,1.35,max(fwidth(vMapUv).x/texel.x,fwidth(vMapUv).y/texel.y)));
   vec2 dx = vec2(texel.x,0.);
   vec2 dy = vec2(0.,texel.y);
   float left = texture2D(map,vMapUv-dx).g;
@@ -203,7 +293,7 @@ function coatedGlazing(shader) {
   opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
   float pane = smoothstep(.015,.12,diffuseColor.g);
   float fresnel = .69+.30*(1.-facing);
-  float amount = energy * fresnel * pane * (1.-bead);
+  float amount = energy * fresnel * pane * (1.-bead) * (1.-solid);
   reflectedLight.indirectDiffuse *= 1.-amount*.82;
   reflectedLight.directDiffuse *= 1.-amount*.64;
   // Modulate the transmitted office light, leaving the reflected street
