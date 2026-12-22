@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { ShaderLib } from 'three';
+import * as THREE from 'three';
+import { setHanRiverData, setHanWaterShader, buildHanRiverSystem } from '../src/hanriver.js';
 import { FLUTTER, flutter } from '../public/props-ext/banner-boards.js';
 import { PUFFS, STEAM } from '../public/props-ext/winter-stalls.js';
 import { SWAY_U, SWAY_K, waveHan } from '../src/tree-wind.js';
@@ -16,7 +17,7 @@ assert.match(streamer, /\n    sway: SWAY_U,\n/);
 assert.ok(SWAY_U.uWind.value.length === 2 && 'value' in SWAY_U.uSwayT);
 
 // 2. Banners. The patch lands once in each chunk of the Lambert vertex shader.
-const lambert = flutter(ShaderLib.lambert.vertexShader);
+const lambert = flutter(THREE.ShaderLib.lambert.vertexShader);
 for (const part of FLUTTER) assert.equal(lambert.split(part).length, 2);
 const [head, normal, move] = FLUTTER;
 assert.ok(head.includes('uniform vec2 uWind;uniform float uSwayT;') && !/texture\w*\(/.test(head));
@@ -132,4 +133,64 @@ assert.match(npc, /if \(skim && canStop\(a\) && !\(a\.spT > simT - 8\) && !a\.si
 // The step and the look it borrows are still there.
 assert.ok(npc.includes('else if (a.spT > simT && !a.sit) {') && npc.includes('} else if (a.fr > simT - 5 || a.bkT > simT - 2) {'));
 
-console.log(`[PASS] street motion: banners up to ${deepest.toFixed(2)} m, ${PUFFS} steam balls a stall, wake wedge ${(Math.atan(cusp) * 180 / Math.PI).toFixed(2)} degrees, six wake sources, startle step`);
+// 6. The river surface outlives the boat layer. Disposing the boats takes their wakes along, and a new layer on the
+// same surface draws its own. Real route data and the baked shader, river and boats in one scene.
+const json = f => JSON.parse(read('public/' + f));
+setHanRiverData(json('data/han-river.json'));
+setHanWaterShader(hanWater);
+const scene = new THREE.Scene(), origin = json('chunks/manifest.json').origin, han = buildHanRiverSystem(scene, origin);
+const surface = scene.getObjectByName('han-water'), { uBoat, uSkim } = surface.material.uniforms;
+const still = () => uBoat.value.every(v => v === 0) && uSkim.value === 0;
+assert.ok(uBoat.value.length === 24 && still(), 'a new surface carries no wake');
+const untouched = buildHanRiverSystem(new THREE.Scene(), origin).group.getObjectByName('han-water').material.uniforms;
+const fetch0 = globalThis.fetch, game0 = globalThis.__game;
+globalThis.fetch = async url => { try { const d = json(String(url).replace(/^\.?\//, '')); return { ok: true, json: async () => d }; } catch { return { ok: false, status: 404, json: async () => { throw new Error('404 ' + url); } }; } };
+const st = { mode: 'walk', flyVel: new THREE.Vector3() };
+globalThis.__game = { st, coverAt: () => 3 };
+const { createHanWater } = await import('../public/hanriver/han-water.js');
+const launch = async () => {
+  const layer = createHanWater({ THREE, scene, assetUrl: f => f });
+  for (let k = 0; k < 400 && !layer.boats.count; k++) await new Promise(done => setTimeout(done, 10));
+  assert.equal(layer.boats.count, 5, 'four buses and the cruise boat');
+  return layer;
+};
+// The suit skims the river over the first hull: 6 m up, 25 m/s, for three seconds at 30 Hz.
+const P = new THREE.Vector3(), skimOver = layer => {
+  st.mode = 'fly'; st.flyVel.set(25, 0, 0);
+  for (let k = 0; k < 90; k++) { layer.update(1 / 30, P, 'noon'); const [x, , z] = layer.boats.at(0); P.set(x, 6, z); }
+};
+const pace = i => Math.hypot(uBoat.value[i * 4 + 2], uBoat.value[i * 4 + 3]);
+const drawn = layer => {
+  const under = [0, 1, 2, 3, 4].filter(i => pace(i) > .05), [x, , z] = layer.boats.at(0);
+  assert.ok(under.length >= 3, 'hulls under way leave a wake: ' + under.length);
+  assert.ok(Math.abs(uBoat.value[0] - x) < 1e-3 && Math.abs(uBoat.value[1] - z) < 1e-3, 'the wake starts at its hull');
+  assert.ok(Math.abs(pace(5) - 25 / 8.5) < 1e-5 && uBoat.value[23] === 0 && uSkim.value === 1, 'the suit presses the water');
+  return under.length;
+};
+const sun = new THREE.Vector3(.3, .7, .5).normalize();
+const gone = (layer, what) => {
+  layer.dispose();
+  assert.ok(still(), what + ': dispose clears the wakes at once');
+  st.mode = 'walk'; st.flyVel.set(0, 0, 0);
+  for (let k = 0; k < 300; k++) han.update(3 + k / 30, sun, 'noon');
+  assert.ok(still(), what + ': nothing left after ten more seconds of the surface alone');
+  assert.ok(!scene.getObjectByName('hangang-boats') && !scene.getObjectByName('hangang-boat-windows'), what + ': hulls removed');
+  assert.ok(scene.getObjectByName('han-water') === surface && surface.material.uniforms.uBoat === uBoat, what + ': the surface stays');
+  // The game loop keeps calling update() on the layer it holds, also in flight over the river.
+  st.mode = 'fly'; st.flyVel.set(25, 0, 0);
+  for (let k = 0; k < 30; k++) layer.update(1 / 30, P, 'noon');
+  assert.ok(still(), what + ': a late update draws nothing');
+  st.mode = 'walk'; st.flyVel.set(0, 0, 0);
+};
+const first = await launch(); skimOver(first);
+const wakes = drawn(first);
+gone(first, 'first layer');
+const second = await launch(); skimOver(second);
+assert.equal(drawn(second), wakes, 'a new layer on the kept surface draws the same wakes');
+gone(second, 'second layer');
+assert.ok(untouched.uBoat.value.every(v => v === 0) && untouched.uSkim.value === 0, 'a surface without boats never had any');
+assert.match(boats, /hanUpdate = \(\) => \{\};\n      wakes\?\.fill\(0\); if \(skim\) skim\.value = 0;/);
+han.dispose();
+globalThis.fetch = fetch0; globalThis.__game = game0;
+
+console.log(`[PASS] street motion: banners up to ${deepest.toFixed(2)} m, ${PUFFS} steam balls a stall, wake wedge ${(Math.atan(cusp) * 180 / Math.PI).toFixed(2)} degrees, six wake sources (${wakes} hulls under way, cleared with their layer), startle step`);

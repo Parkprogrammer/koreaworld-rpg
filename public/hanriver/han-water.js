@@ -283,6 +283,10 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     api.boats = { count: N, mesh: hullI, at: i => { hullI.getMatrixAt(i, M); V.setFromMatrixPosition(M); return [V.x, V.y, V.z]; } };
     hanDispose = () => {
       disposed = true;
+      // The river surface outlives this layer and keeps the last values it was given, so the wakes leave with the hulls.
+      // The game loop may still call update() on a disposed layer: that must not bring them back.
+      hanUpdate = () => {};
+      wakes?.fill(0); if (skim) skim.value = 0;
       for (const m of [pierMesh, hullI, winI, ...poolParts]) { scene.remove(m); m.geometry.dispose(); }
       poolParts.forEach(m => m.material.dispose());
       [pierMat, hullMat, winMat].forEach(m => m.dispose());
