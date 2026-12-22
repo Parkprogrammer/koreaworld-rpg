@@ -388,6 +388,21 @@ body.explore.mb-port:not(.nearby-mode):has(.ci-prompt[style*="block"]) #god-wish
 .explore #mb-root[data-mode=walk] :is(.mb-act-btn,#mb-btn-view) > :is(b,small) { display: none; }
 .explore #mb-root[data-mode=walk] #mb-btn-jump { outline: 1px solid #fff9; outline-offset: -5px; }
 .explore #mb-root[data-mode=walk] #mb-btn-jump::before { width: 32px; height: 32px; }
+/* Flight and aircraft use the same line icons. Names stay because rise, descend and land look alike. */
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-jump { --symbol: var(--icon-rise); outline: 1px solid #fff9; outline-offset: -5px; }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-descend { --symbol: var(--icon-sink); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-boost { --symbol: var(--icon-bolt); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-veh-cycle { --symbol: var(--icon-car); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) .mb-cap:not(#mb-btn-view) { --symbol: var(--icon-radio); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(.mb-act-btn,.mb-cap):not(:active,.held) {
+  background: #0b1727a6 !important; border: 1px solid #d1e6ff55 !important; color: white;
+}
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(.mb-act-btn,.mb-cap) b {
+  width: 21px; height: 21px; font-size: 0; background: currentColor; mask: var(--symbol) center/contain no-repeat;
+}
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-jump b { width: 28px; height: 28px; }
+.explore #mb-root[data-mode=fly] #mb-btn-fly { --symbol: var(--icon-land); }
+.explore:not(.road-drive) #mb-root[data-mode=drive] #mb-btn-car { --symbol: var(--icon-out); }
 .explore.mb-port #mb-ctx { align-items: flex-end; }
 .explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway {
   width: 82px !important; border-radius: 28px; flex-direction: row; gap: 6px;
