@@ -9,11 +9,12 @@
 //   reflections ray steps for wet roads and glass, 0 is off
 //   bloom       resolution of the glow around lamps, 0 is off
 //   sharpen     strength of the last sharpening step
+//   lamps       most street lamps and signs, and most car lights, that light one place at night, 0 is off
 export const TIERS = {
-  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, reflections: 30, bloom: .5, sharpen: .35 },
-  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, reflections: 0, bloom: .5, sharpen: .45 },
-  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, reflections: 0, bloom: .35, sharpen: .5 },
-  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, reflections: 0, bloom: .25, sharpen: .55 },
+  top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, reflections: 30, bloom: .5, sharpen: .35, lamps: 16 },
+  high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, reflections: 0, bloom: .5, sharpen: .45, lamps: 12 },
+  medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, reflections: 0, bloom: .35, sharpen: .5, lamps: 10 },
+  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, reflections: 0, bloom: .25, sharpen: .55, lamps: 8 },
 };
 export const MAX_CASCADES = 4;
 
