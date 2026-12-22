@@ -457,8 +457,8 @@
  "coverage": {
   "buildings": 660589,
   "roads": 193166,
-  "heightEstimated": 91194,
-  "heightSurveyedShare": 0.862,
+  "heightEstimated": 91205,
+  "heightSurveyedShare": 0.8619,
   "kindDefaultOrCommercial": 132307,
   "sourceBuildings": {
    "vworld": 682298,
