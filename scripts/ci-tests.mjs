@@ -238,6 +238,7 @@ const owners = [
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^(?:src\/landmarks\/(?:index|palace-detail)\.js|tests\/helpers\/landmark-meshes\.mjs)$/, ['landmark-disposal']],
   [/^(?:scripts\/(?:gen-boramae-park|lib\/(?:boramae-(?:park|north|south|hall|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:omni|twin-wings|construction-hall|arch|park-square)\.glb)$/, ['boramae-park']],
   [/^(?:scripts\/(?:gen-boramae-east|lib\/(?:boramae-(?:east|east-roofs|oval|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:academy|oval|terrace)\.glb)$/, ['boramae-east']],
   [/^(?:scripts\/(?:gen-mangu-road|lib\/(?:mangu-(?:road|garden|roofs|towers)|boramae-roofs|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/sangbong-(?:amco-[abc]|duotris)\.glb)$/, ['mangu-road']],
