@@ -153,7 +153,7 @@ WARDROBE = {
     'cardigan-nordic': dict(kind='cardigan', ready='shirts02_ccby/mindfront_lusekofta', layer=3, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.010, loose=.007), look=dict(weave='knit', fuzz=.4, amt=.5)),
     'sweater-aran': dict(kind='sweater', ready='shirts02_ccby/mindfront_knitted_sweater_02', layer=2, over=['jeans', 'tee'], paint='ready', fit=dict(gap=.008, loose=.008), look=dict(plain=.6, weave='knit', fuzz=.4, amt=.5)),
     'top-shoulder': dict(kind='sweater', ready='shirts02_ccby/punkduck_off-shoulder_long-sleeve_top', bare=True, layer=2, paint='ready', fit=dict(gap=.005), look=dict(weave='knit')),
-    'top-crop': dict(kind='sweater', ready='shirts03_ccby/punkduck_high_neck_crop_top', layer=2, paint='ready', fit=dict(gap=.004), look=dict(plain=.75, weave='knit')),
+    'top-crop': dict(kind='sweater', ready='shirts03_ccby/punkduck_high_neck_crop_top', layer=2, paint='ready', fit=dict(gap=.004), look=dict(plain=.6, drawing=0, relief=0, weave='knit', amt=.6)),
     'top-strap': dict(kind='sweater', ready='shirts03_ccby/punkduck_v_neck_top', layer=2, paint='ready', fit=dict(gap=.004), look=dict()),
     'blouse-tied': dict(kind='sweater', ready='shirts03_ccby/punkduck_sleeveless_shirt', layer=2, paint='ready', fit=dict(gap=.005), look=dict()),
     'polo': dict(kind='sweater', ready='shirts01_cc0/namuhekam_male_polo_shirt', layer=2, over=['jeans'], paint='ready', fit=dict(gap=.007, loose=.004), look=dict(plain=.7, weave='knit')),

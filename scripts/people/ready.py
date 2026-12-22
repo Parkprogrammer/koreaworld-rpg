@@ -100,10 +100,10 @@ def make(F, source, folder, under=(), cage=None, gap=.006, loose=0., longer=0., 
                 sheets=[colour, bumps])
 
 
-def paint(q, base, plain=None, even=True, level=1., relief=1., weave='twill', amt=.3, fuzz=.1, rough=.9, pixels=2048):
-    """Its own colour and bumps. plain: brightness of a version without colour, which the game may then dye, even: without its large light and dark parts. relief: how strongly the drawing raises the cloth."""
+def paint(q, base, plain=None, even=True, level=1., relief=1., drawing=1., weave='twill', amt=.3, fuzz=.1, rough=.9, pixels=2048):
+    """Its own colour and bumps. plain: brightness of a version without colour, which the game may then dye, even: without its large light and dark parts. relief: how strongly the drawing raises the cloth. drawing: how much of it is left in the plain version."""
     im = np.asarray(Image.open(q['sheets'][0]).convert('RGB').resize((pixels,) * 2, 3), 'f4') / 255; c = np.where(im < .04045, im / 12.92, ((im + .055) / 1.055) ** 2.4)
-    if plain: y = c @ np.array([.21, .72, .07], 'f4'); b = gaussian_filter(y, 24) + 1e-4 if even else y.mean() * 2; c = (plain * np.clip(y / b, .3, 1.6))[..., None] * np.ones(3)
+    if plain: y = c @ np.array([.21, .72, .07], 'f4'); b = gaussian_filter(y, 24) + 1e-4 if even else y.mean() * 2; c = (plain * np.clip(1 + (y / b - 1) * drawing, .3, 1.6))[..., None] * np.ones(3)
     c = np.clip(c * level, 0, 1); s = np.where(c < .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
     if q['sheets'][1]: n = np.asarray(Image.open(q['sheets'][1]).convert('RGB').resize((pixels,) * 2, 3), 'f4') / 127.5 - 1; n[..., 1] *= -1; n[..., :2] *= relief          # drawn with up as up, ours count downwards
     else: h = gaussian_filter(im.mean(2), .8) * 6 * relief; n = np.stack([-np.gradient(h, axis=1), -np.gradient(h, axis=0), np.ones_like(h)], -1)
