@@ -1675,9 +1675,8 @@ export function createLandmarkManager({
             // Group a long park by sightline. Keep the original index for each
             // tree's height and rotation, even when neighbouring groups are culled.
             const cells = new Map();
-            // A tree with a fourth value is of another species than the rest.
-            e.treePts.forEach(([x,z,,kind=e.trees||'zelk'], i) => {
-              const k = kind + (e.treePts.length > 32 ? Math.floor(x/128) + ',' + Math.floor(z/128) : '');
+            e.treePts.forEach(([x,z], i) => {
+              const k = e.treePts.length > 32 ? Math.floor(x/128) + ',' + Math.floor(z/128) : '';
               if (!cells.has(k)) cells.set(k, []);
               cells.get(k).push(i);
             });
@@ -1694,7 +1693,7 @@ export function createLandmarkManager({
                 pad = Math.max(h,pad);
               });
               const {center, radius} = bounds.getBoundingSphere(new THREE.Sphere());
-              const bs = [...center, radius+pad], free = pbrSource.addTrees(e.treePts[indices[0]][3] || e.trees || 'zelk', m, bs);
+              const bs = [...center, radius+pad], free = pbrSource.addTrees(e.trees || 'zelk', m, bs);
               if (free.group) free.group.visible = false;
               e.groves.push({free, bs});
             }
