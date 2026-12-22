@@ -122,9 +122,11 @@ export function measurePanes(mesh) {
 function streetGlazing(shader, frontage, id) {
   shader.uniforms.uTrace = tracePass;
   shader.uniforms.uCrossingAtlas = { value: id === 'gangnam-crossing' };
+  // Its billboards are painted over the clear office on this one sheet.
+  shader.uniforms.uCityAtlas = { value: id === 'gangnam-city' };
   shader.uniforms.uFrontage = { value: frontage };
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
-    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;\nuniform float uTrace;\nuniform bool uCrossingAtlas;\n' + officeInterior);
+    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;\nuniform float uTrace;\nuniform bool uCrossingAtlas,uCityAtlas;\n' + officeInterior);
   // Bright lines in the baked skyline are coarser than the panel grid.
   // Sample a wider cone only for those highlights at close range. Use
   // the original map for dark mullions and the normal distant mip chain.
@@ -134,7 +136,8 @@ function streetGlazing(shader, frontage, id) {
   const mapChunk = '#include <map_fragment>';
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPane;')
     .replace(mapChunk, mapChunk + /* glsl */ `
-float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
+float solid = 0., plain = 0., slit = 0., indoor = 0., room = floor(vPane.z*.01);
+vec3 inside = vec3(0.), lamplit = vec3(0.);
 #ifdef USE_MAP
   vec2 px = fwidth(vMapUv)*vec2(textureSize(map,0));
   float nearGlass = 1.-smoothstep(.9,2.,length(px));
@@ -170,9 +173,38 @@ float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
     vec3 lining = vec3(.115,.112,.108)*(inside.y<inside.x ? (back.y<0. ? 1.5 : .35) : .75);
     diffuseColor.rgb = mix(diffuseColor.rgb,mix(lining,vec3(.075,.078,.082),clear),solid);
   }
+  #ifdef USE_EMISSIVEMAP
+  // The lower left of every sheet holds the rooms twice: hazy with a painted
+  // reflection for the day, and clear for the night, where the emissive UV
+  // points. Always show the clear one and leave the reflecting to the street.
+  vec2 lit = vEmissiveMapUv;
+  indoor = step(.626,vMapUv.y)*step(vMapUv.x,.499)*step(.626,lit.y)*step(lit.x,.499)*(1.-slit);
+  if (uCrossingAtlas) indoor *= step(.751,vMapUv.y)*step(.124,abs(vMapUv.x-.25));
+  if (indoor > .5) {
+    if (uCityAtlas && lit.y < .75) lit = vec2(.25+lit.x*.5,lit.y+.25);
+    // Turn the room around in every other bay, so neighbours differ.
+    float bay = step(.2,size.x);
+    float twin = lit.y<.75 ? .75 : lit.x>.376 ? .875 : .5;
+    if (bay*mod(room,2.)>.5) lit.x = twin-lit.x;
+    lamplit = texture2D(map,lit).rgb;
+    inside = lamplit*(.3+lamplit*1.9);
+    // Roller blinds behind a third of the office sashes (estimate). The
+    // sash width follows the frames that hero-signs.js puts on bare windows.
+    float desks = vMapUv.y < .75 ? 1. : step(.876,vMapUv.y)*step(vMapUv.x,.124);
+    float sash = size.x/max(2.,floor(size.x/1.7+.5));
+    float pull = fract((room*5.+floor(vPane.x/sash))*.618+.13);
+    float hem = vPane.y-size.y*(.12+.75*fract(pull*7.3));
+    float cloth = desks*bay*step(pull,.36)*smoothstep(-metre.y,metre.y,hem);
+    float slat = .94+.06*cos(vPane.y*125.)*(1.-smoothstep(.008,.025,metre.y));
+    inside = mix(inside,vec3(.31,.295,.265)*slat*(1.-.45*(1.-smoothstep(.02,.035+metre.y,hem))),cloth);
+    lamplit = mix(lamplit,vec3(.3,.25,.18)*slat,cloth);
+    diffuseColor.rgb = inside;
+  }
+  #endif
 #endif
 `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + /* glsl */ `
 #ifdef USE_EMISSIVEMAP
+  if (indoor > .5) totalEmissiveRadiance = emissive*lamplit;
   if (slit > .5) {
     // One light setting for one narrow window, two in five occupied.
     float lamp = fract(room*.618);
@@ -266,9 +298,9 @@ function coatedGlazing(shader) {
   float above = texture2D(map,vMapUv+dy).g;
   float centre = sampledDiffuseColor.g;
   float surround = (left+right+above+below)*.25;
-  float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp;
+  float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp*(1.-indoor);
   bead = max(0.,-detail);
-  bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp;
+  bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp*(1.-indoor);
   reflectedLight.indirectDiffuse *= 1.+min(0.,detail)*.52;
   reflectedLight.directDiffuse *= 1.+min(0.,detail)*.42;
   reflectedLight.indirectSpecular *= 1.-.85*bead;
@@ -291,8 +323,14 @@ function coatedGlazing(shader) {
   float energy = step(2.,float(textureSize(uFrontage,0).x)) * activeSide * activeBlock * coverage * smoothstep(.04,.24,sky.g);
   // Keep the street below the horizon dark even between two buildings.
   opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
-  float pane = smoothstep(.015,.12,diffuseColor.g);
-  float fresnel = .69+.30*(1.-facing);
+  float pane = max(indoor,smoothstep(.015,.12,diffuseColor.g));
+  // Sun and sky barely reach the room. Daylight only sets how bright it looks.
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,inside*sky*.46,indoor);
+  reflectedLight.directDiffuse *= 1.-indoor;
+  // Coated towers mirror the street. Clear shop and office panes reflect about
+  // a sixth of it head on and most of it at a glancing angle.
+  float glance = 1.-facing;
+  float fresnel = mix(.69+.30*glance,.2+.75*glance*glance*glance,max(indoor,slit*.6));
   float amount = energy * fresnel * pane * (1.-bead) * (1.-solid);
   reflectedLight.indirectDiffuse *= 1.-amount*.82;
   reflectedLight.directDiffuse *= 1.-amount*.64;
