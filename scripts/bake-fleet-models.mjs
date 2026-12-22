@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import { setFleetSpecs, FLEET_ORDER } from '../src/fleet/specs.js';
 import { createPacker } from './lib/fleet-bake/packer.js';
 import { setFleetDetails } from './lib/fleet-bake/details.js';
+import { farGeometry, stdGeometry } from './lib/fleet-bake/lighten.js';
 
 const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const fleetDetails = JSON.parse(fs.readFileSync('scripts/lib/fleet-bake/fleet-details.json', 'utf8'));
@@ -74,7 +75,7 @@ function packNode(o, packer) {
 const fleetPacker = createPacker();
 const fleetModels = {};
 for (const id of FLEET_ORDER) {
-  if (id === 'plane_4s' || id === 'heli') continue;
+  if (id === 'plane_4s' || id === 'heli' || id === 'airliner') continue; // 하늘 기체는 scripts/bake-aircraft-models.mjs가 굽는다
   const root = FM.create(id);
   fleetModels[id] = packNode(root, fleetPacker);
 }
@@ -128,6 +129,24 @@ const trafficSpecs = [
 for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');
   trafficModels[key] = trafficPacker.addGeo(FM.parkedGeometry(id, finish));
+}
+// 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
+// 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게, 먼 형상은 그 30%로 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
+const LARGE = /^(truck_1t|shuttle|firetruck)$/;
+for (const [id, finish] of trafficSpecs) {
+  const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, finish), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
+  const most = LARGE.test(id) ? 10000 : 5000;
+  // 트럭, 버스, 작업차는 모델 도구(kit.js)가 등과 창을 살려 직접 만든 두 버전을 쓴다. 일반 버전이 10,000개를 조금 넘는 차도 그대로 둔다
+  if (LARGE.test(id)) for (const level of ['~std', '~far']) { const g = FM.parkedGeometry(id, finish, level); if (level === '~std' && n(g) > n(near) * .9) continue; trafficModels[key + level] = trafficPacker.addGeo(g); console.log(`  ${key}: ${n(near)} -> ${n(g)} triangles ${level}`); }
+  if (!(key + '~std' in trafficModels) && n(near) > most) {
+    const std = stdGeometry(near, most);
+    trafficModels[key + '~std'] = trafficPacker.addGeo(std);
+    console.log(`  ${key}: ${n(near)} -> ${n(std)} triangles as standard`);
+  }
+  if (key + '~far' in trafficModels || n(near) < 4000) continue; // 이미 가벼운 차는 한 형상만 쓴다
+  const far = farGeometry(near, most * .3);
+  trafficModels[key + '~far'] = trafficPacker.addGeo(far);
+  console.log(`  ${key}: ${n(near)} -> ${n(far)} triangles when far`);
 }
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';

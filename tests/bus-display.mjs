@@ -93,7 +93,8 @@ try {
     im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(200, 0, z));
     im.sigA[i] = 4.25;
   };
-  const rows = mesh => [...mesh.sigA.slice(0, mesh.count)].map(s => (s - 4.25) / 32);
+  // rIM은 디테일, 일반, 멀리 세 배치로 나뉜다. 셋을 합쳐 본다
+  const rows = mesh => [mesh, mesh.std, mesh.far].filter(Boolean).flatMap(m => [...m.sigA.slice(0, m.count)]).map(s => (s - 4.25) / 32).sort((a, b) => a - b);
   for (const a of low.agents) if (a.isBus) a.active = true;
   for (const im of [blue, green]) im.instanceMatrix.array.fill(0);
   place(blue, 0, -38); place(blue, 1, 18); place(blue, 4, -30);

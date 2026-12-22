@@ -10,6 +10,7 @@ import * as FleetPoliceModel from './police-model.js';
 import * as Trucks from './trucks.js';
 import { lightTruck } from './light-truck.js';
 import * as Buses from './buses.js';
+import { Car, build as buildCar, isCar } from './cars.js';
 const T = THREE;
 const zShuttle = u => 10 * ((u - 1) / 1022 - 0.5);
 const FleetShuttle = { gates: [[zShuttle(910), zShuttle(989)], [zShuttle(442), zShuttle(551)]], sill: 2.98 - (251 - 1) / 254 * (2.98 - 0.35), lintel: 2.98 - (39 - 1) / 254 * (2.98 - 0.35), share: () => {} };
@@ -36,6 +37,7 @@ const colorCache=new Map();
 function rgb(n){if(!colorCache.has(n))colorCache.set(n,new T.Color(n));return colorCache.get(n);}
 const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x7896a7,shininess:76,transparent:true,opacity:.73,depthWrite:false,side:T.DoubleSide});
 const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide});
+Car.surface=surface;Car.glass=laminatedGlass;
 const cache=new Map(),parkedCache=new Map(), localRigs=new WeakMap();
 // Positions can be rounded on emission. Keep colors in double precision until
 // each builder finishes tinting its panels and glass.
@@ -83,11 +85,12 @@ function part(g,name,s,pivot=[0,0,0]){
   const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=(name==="body");mesh.receiveShadow=true;g.add(mesh);return mesh;
 }
 // 트럭, 버스, 작업차(trucks.js, buses.js)의 입체는 제 법선과 색을 가지고 온다. paintNormals의 반사 색 배율을 곱하지 않는다.
+let level=''; // 굽는 단계: '' 디테일, '~std' 일반, '~far' 멀리(kit.js geometry)
 const solidRoots=new WeakSet();
 function solidPart(g,name,s,pivot=[0,0,0]){
   if(!s.p.length)return null;
   if(name==="body")s.cull(); // 문과 유리는 따로 있는 부품이라 가리는 쪽에 들지 않는다
-  const geom=s.geometry();geom.translate(-pivot[0],-pivot[1],-pivot[2]);solidRoots.add(g);
+  const geom=s.geometry({mid:level==='~std',far:level==='~far'});geom.translate(-pivot[0],-pivot[1],-pivot[2]);solidRoots.add(g);
   const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=(name==="body");mesh.receiveShadow=true;g.add(mesh);return mesh;
 }
 const WORK={dump:Trucks.dump,excav:Trucks.excavator,container:Trucks.container,mixer:Trucks.mixer,tow:Trucks.tow,crane:Trucks.crane};
@@ -457,7 +460,6 @@ function shell(id,g,finish,spec){
   if(id==="sedan_mid"){box(s,0xf6df92,0,H+.072,-.04,.42,.135,.18);box(s,trim,0,H+.02,-.04,.46,.04,.21);}
   part(g,"body",s);return slots;
 }
-const koreanCars=new Set(["sedan_c","suv_c","sedan_l","suv_mid","kcar_box","sedan_mid","truck_1t"]);
 // Each fascia is drawn in its own orthographic front elevation, then formed around the
 // convex bumper. Thin lenses, radiator openings, intake vanes and the plated rims all
 // have separate depths. This preserves the identity at oblique angles with a single material.
@@ -742,43 +744,25 @@ const emRed=0xff2a2a,emBlue=0x2a6bff;
 const fGlass=0x2c3338;
 // 운전석(+x) 옆면만 문 구멍을 남기고 판 3장(아래, 뒤, 앞)으로 막는다. 구멍 안은 짙은 실내 벽과 문턱.
 const rectX=(s,col,x,y0,y1,za,zb)=>quad(s,col,[x,y0,za],[x,y1,za],[x,y1,zb],[x,y0,zb]);
-function ambulance(g,spec){
-  const slots=shell("truck_1t",g,0xf4f5f6,specs.truck_1t);
-  const L=specs.truck_1t.length/2,W=specs.truck_1t.width/2,s=shape(),r=shape(),b=shape();
-  const front=.19*L,rear=-.985*L,z=(front+rear)/2,d=front-rear;
-  for(const side of [-1,1]){
-    box(s,0xd7262e,side*(W+.016),1.42,z,.02,.20,d*.98);                 // 빨간 띠
-    box(s,0x1f9d55,side*(W+.016),1.17,z,.02,.08,d*.98);                 // 초록 가는 띠
-    box(s,0xd7262e,side*(W+.02),1.95,z-.2,.02,.44,.13);box(s,0xd7262e,side*(W+.02),1.95,z-.2,.02,.13,.44); // 십자
-  }
-  box(s,0xd7262e,0,1.95,rear-.03,.44,.13,.02);box(s,0xd7262e,0,1.95,rear-.03,.13,.44,.02);
-  box(s,0x22262b,0,2.06,.62*L,1.25,.08,.32);                             // 지붕 경광등 받침
-  box(r,emRed,-.34,2.15,.62*L,.52,.12,.26);box(b,emBlue,.34,2.15,.62*L,.52,.12,.26);
-  for(const side of [-1,1]){box(side<0?r:b,side<0?emRed:emBlue,side*W*.9,2.6,front-.05,.16,.10,.10);box(side<0?b:r,side<0?emBlue:emRed,side*W*.9,2.6,rear+.05,.16,.10,.10);}
-  part(g,"ambulance-kit",s);part(g,"em-red",r);part(g,"em-blue",b);
-  return slots;
-}
 // Keep the patrol, doors and beacons usable while the detailed exterior downloads.
 const policeID="police_ev",pendingPolice=new Set(),fleetScript=globalThis.document?.currentScript?.src;
 let loadingPolice=false,retryDelay=1000;
 function template(id,finish){
   const spec=specs[id];if(!spec)throw new RangeError("Unknown campus vehicle "+id);
-  const key=id+":"+(id===policeID?"default":finish??"default");let root=cache.get(key);if(root)return root;
+  const key=id+":"+(id===policeID?"default":finish??"default")+level;let root=cache.get(key);if(root)return root;
   root=new T.Group();root.name=id;root.userData.fleetId=id;
   let slots;
-  if(id==="shuttle"&&finish==="city")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,city:true});
+  const car=isCar(id,finish); // 승용차와 긴급차(cars.js)는 법선과 음영을 스스로 갖는다
+  if(car)slots=buildCar(id,root,spec,finish,{shape,tri,quad,beam,box,part,seatList,specs});
+  else if(id==="shuttle"&&finish==="city")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle,city:true});
   else if(id==="shuttle"&&finish==="coach")slots=Buses.coach(root,{part:solidPart});
   else if(id==="shuttle")slots=Buses.shuttle(root,spec,finish,{part:solidPart,seatList,...FleetShuttle});
   else if(id==="scooter_125")slots=scooter(root,finish,{shape,part,tri,quad});
   else if(WORK[finish])slots=WORK[finish](root,{part:solidPart});
-  else if(id==="ambulance")slots=ambulance(root,spec);
   else if(id==="firetruck")slots=Trucks.firetruck(root,spec,finish,{part:solidPart});
-  else if(id===policeID)slots=FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
   else if(id==="truck_1t"){const [q,w]=lightTruck(root,finish,seatList,spec,{part:solidPart});w.material=laminatedGlass;slots=q;}
-  else if(koreanCars.has(id))slots=shell(id,root,finish,spec);
-  else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
   root.userData.seats=slots;
-  if(id!=="pickup_ev"&&!solidRoots.has(root))paintNormals(root);
+  if(!car&&!solidRoots.has(root))paintNormals(root);
   root.traverse(o=>{if(o.isMesh)o.userData.sharedGeo=true;});
   cache.set(key,root);return root;
 }
@@ -803,8 +787,13 @@ function create(id,finish,batchDoors=false){
   }
   return model;
 }
-function parkedGeometry(id,finish){
-  const key=id+":"+(id===policeID?"default":finish??"default");if(parkedCache.has(key))return parkedCache.get(key);
+// detail: 트럭, 버스, 작업차의 일반("~std"), 멀리("~far") 버전
+function parkedGeometry(id,finish,detail=""){
+  if(detail){level=detail;try{return parkedLevel(id,finish);}finally{level="";}}
+  return parkedLevel(id,finish);
+}
+function parkedLevel(id,finish){
+  const key=id+":"+(id===policeID?"default":finish??"default")+level;if(parkedCache.has(key))return parkedCache.get(key);
   const model=template(id,finish),meshes=[],v=new T.Vector3(),rotation=new T.Matrix3();
   let count=0;
   model.updateMatrixWorld();

@@ -98,8 +98,8 @@ function boxParts(specs, base) {
   return geo;
 }
 
-function buildSeoulBusGeometry() {
-  const geo = parkedGeometry('shuttle').clone(), p = geo.attributes.position, col = geo.attributes.color;
+function buildSeoulBusGeometry(tag = '') {
+  const geo = parkedGeometry('shuttle', 'default' + tag).clone(), p = geo.attributes.position, col = geo.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const r = col.getX(i), b = col.getZ(i);
     if ((b > 0.22 && b > r * 3) || (p.getY(i) < 1.7 && r > 0.7 && (Mabs(p.getX(i)) > 1.2 || Mabs(p.getZ(i)) > 5.4))) col.setXYZ(i, 1, 1, 1);
@@ -352,12 +352,22 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (rsv) for (let i = cap; i < tot; i++) setM(im, i, 0, -9999, 0, 0, 0, _zeroScale);
     // 그리는 것은 im.rIM(같은 정점 버퍼 공유): 매 프레임 살아 있고 시야(여유 각) 안이며 고정밀로 옮겨지지 않은 차만 앞에서부터 채운다.
     // im은 차 칸별 자료(행렬, 색, aSig)로만 쓰고 그리지 않는다(빈 칸, 뒤쪽 차의 삼각형을 그리지 않음, DC 같음).
-    const rg = new THREE.BufferGeometry(), rs = new Float32Array(tot);
+    const rg = new THREE.BufferGeometry(), lo = (g, tag) => {
+      const sigA = new Float32Array(tot);
+      g.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(tot * 4), 4)).setAttribute('aSig', new InstancedBufferAttribute(sigA, 1));
+      return Object.assign(makeIM(g, wheelMat(trafficMat, g, im.name), tot, im.name + tag, 1), { sigA, count: 0 });
+    };
     for (const n in im.geometry.attributes) if (n !== 'aSig' && n !== 'aHid') rg.setAttribute(n, im.geometry.attributes[n]);
-    rg.setIndex(im.geometry.index); rg.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(tot * 4), 4));
-    rg.setAttribute('aSig', new InstancedBufferAttribute(rs, 1));
+    rg.setIndex(im.geometry.index);
     if (isBus) rg.busRows = [busOrd, cnt];
-    im.rIM = makeIM(rg, wheelMat(trafficMat, rg, im.name), tot, im.name + '-lo', 1); im.wR = im.rIM.material.wR; im.wB = im.rIM.material.wB; im.rIM.sigA = rs; im.rIM.count = 0; im.visible = false;
+    im.rIM = lo(rg, '-lo'); im.wR = im.rIM.material.wR; im.wB = im.rIM.material.wB; im.visible = false;
+    // 먼 차: 같은 모델에서 1픽셀이 안 되는 굴곡과 안 보이는 속만 뺀 형상(교통 팩 "~far"). 색, 신호, 바퀴 축은 가까운 차와 같은 자료를 쓴다.
+    // 일반 형상("~std"): 25 ~ 60 m, 화질이 낮음이면 가까이에서도 쓴다.
+    for (const q of ['far', 'std']) {
+      const fg = isBus ? buildSeoulBusGeometry('~' + q) : parkedGeometry(model, (fin ?? 'default') + '~' + q, true)?.clone();
+      if (isBus) fg.busRows = rg.busRows;
+      if (fg) im.rIM[q] = lo(fg, '-' + q);
+    }
     meshList.push(im);
     // 색 없는 차종도 흰색 instanceColor를 둔다: 같은 재질을 쓰는 메시끼리 셰이더 조건이 달라 매 그리기마다 프로그램을 다시 고르던 것(프레임당 할당)을 막음. 흰색이라 화면은 같다.
     for (let i = 0; i < tot; i++) im.setColorAt(i, _col.setHex(isBus ? ((i + (busCat === 'green' ? 1 : 0)) % 2 ? 0xd42930 : 0x165cc7) : pal ? pal[(i * 3 + k.length) % pal.length] : 0xffffff));
@@ -416,7 +426,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 운전자만 묶어 인스턴스로 그린다. 배달통 색이 옷에 섞이지 않고, 주차와 탈취에는 빈 차체만 남는다.
   // 이전 교통 팩은 지방 오토바이에 운전자가 붙어 있고 별도 운전자 모델이 없다.
   const riderGeo = riderCap && parkedGeometry('scooter_125', 'rider', true);
-  const riders = riderGeo && makeIM(riderGeo.clone(), trafficMat.clone(), riderCap, 'scooter-riders', 1);
+  const riders = riderGeo && makeIM(riderGeo.clone(), trafficMat.clone(), riderCap, 'scooter-riders', 1), riderF = riders && parkedGeometry('scooter_125', 'rider~far', true);
+  if (riderF) riders.far = Object.assign(makeIM(riderF.clone(), riders.material, riderCap, 'scooter-riders-far', 1), { count: 0 });
   const hulls = shadowHulls(meshList.reduce((n, im) => n + im.instanceMatrix.count, 0)), sun = scene.children.find(o => o.isDirectionalLight);
   root.add(hulls.mesh);
   if (riders) riders.count = 0;
@@ -597,6 +608,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     return simTime - viewTime < .5 && _fr.intersectsSphere(_sp.set(_pos.set(m[4], m[5] + 1, m[6]), a.len * .5 + 2));
   };
   const canRetire = (a, x, z) => unseen(a.motion[4], a.motion[6], x, z) && !inShot(a);
+  // 차 한 대(칸 i)의 행렬, 색, 신호를 그리는 배치 m의 e번째에 적는다.
+  const put = (m, e, M, C, i, sig) => {
+    const T = m.instanceMatrix.array, K = m.instanceColor?.array;
+    for (let k = 0; k < 16; k++) T[e * 16 + k] = M[i * 16 + k];
+    if (C && K) for (let k = 0; k < 3; k++) K[e * 3 + k] = C[i * 3 + k];
+    m.sigA[e] = sig;
+  };
   function publishCars(mesh, count) {
     mesh.count = count;
     beams?.paint?.(mesh, count, uploadPrefix);
@@ -627,12 +645,14 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         else { second = a; d2 = d; }
       }
     }
-    if (riders) riders.count = 0;
+    if (riders) { riders.count = 0; if (riders.far) riders.far.count = 0; }
+    // 시야각 60도에서 25 m까지 디테일, 60 m까지 일반, 그 밖은 먼 형상. 당겨 찍으면(좁은 시야각) 그만큼 멀어진다. 저화질(그림자 끔)은 디테일을 쓰지 않는다.
+    const farD = (cam ? cam.projectionMatrix.elements[5] * 34.6 : 60) ** 2, midD = sun && !sun.castShadow ? 0 : farD / 5.76;
     for (const im of meshList) {
-      const h = im.hiIM, r = im.rIM, M = im.instanceMatrix.array, C = im.instanceColor?.array, HC = h?.instanceColor?.array, RM = r.instanceMatrix.array, RC = r.instanceColor?.array;
+      const h = im.hiIM, r = im.rIM, S = r.std, w = r.far, M = im.instanceMatrix.array, C = im.instanceColor?.array;
       const slots = riders && r.visible ? im.riderSlots : 0;
-      if (C && !RC) r.setColorAt(0, _col.setHex(0xffffff));
-      let j = lowSpec && h ? h.count : 0, n = 0;
+      if (C) for (const m of [r, S, w]) if (m && !m.instanceColor) m.setColorAt(0, _col.setHex(0xffffff));
+      let j = lowSpec && h ? h.count : 0, n = 0, f = 0, s = 0;
       for (let i = 0; i < im.count; i++) {
         const o = i * 16, dx = M[o + 12] - cx, dz = M[o + 14] - cz, live = M[o] * M[o] + M[o + 2] * M[o + 2] > 1e-6;
         // 카메라 뒤 차량이 앞쪽 차량의 고정밀 슬롯까지 차지하지 않게 두 단계에 같은 시야 검사를 쓴다.
@@ -643,25 +663,23 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           ? first?.im === im && first.slot === i || second?.im === im && second.slot === i
           : dx * dx + dz * dz < HI_R2);
         if (near) {
-          const HM = h.instanceMatrix.array;
-          for (let k = 0; k < 16; k++) HM[j * 16 + k] = M[o + k];
-          if (C && HC) HC[j * 3] = C[i * 3], HC[j * 3 + 1] = C[i * 3 + 1], HC[j * 3 + 2] = C[i * 3 + 2];
-          h.sigA[j++] = im.sigA[i] + 32 * (i + (lowSpec ? r.geometry.busRows[0] : 0));
+          put(h, j++, M, C, i, im.sigA[i] + 32 * (i + (lowSpec ? r.geometry.busRows[0] : 0)));
         } else {
+          const e = (M[o + 12] - vx) ** 2 + (M[o + 14] - vz) ** 2, q = w && e > farD, t = S && e >= midD;
           // 원래 칸 i로 주차 차량을 뺀다. 정차 중에도 경사와 기울기는 차체와 같아야 한다.
           if (i < slots && !im.unseated?.has(i)) {
             im.getMatrixAt(i, _m4);
-            riders.setMatrixAt(riders.count++, _m4);
+            const b = q && riders.far || riders; b.setMatrixAt(b.count++, _m4);
           }
-          for (let k = 0; k < 16; k++) RM[n * 16 + k] = M[o + k];
-          if (C) { const RC2 = r.instanceColor.array; RC2[n * 3] = C[i * 3]; RC2[n * 3 + 1] = C[i * 3 + 1]; RC2[n * 3 + 2] = C[i * 3 + 2]; }
-          r.sigA[n++] = im.sigA[i] + 32 * i;
+          put(q ? w : t ? S : r, q ? f++ : t ? s++ : n++, M, C, i, im.sigA[i] + 32 * i);
         }
       }
       publishCars(r, n);
+      if (S) publishCars(S, s);
+      if (w) publishCars(w, f);
       if (h && (j || h.count)) publishCars(h, j);
     }
-    if (riders) uploadPrefix(riders.instanceMatrix, riders.count);
+    for (const b of [riders, riders?.far]) if (b) uploadPrefix(b.instanceMatrix, b.count);
     uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;
@@ -3582,9 +3600,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       HD?.dispose();
       disposed = true; beams?.dispose(); PU?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables?.dispose(); impacts?.dispose(); cyc?.dispose(); cycS?.dispose(); xh?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
-      if (riders) { riders.dispose(); riders.geometry.dispose(); riders.material.dispose(); }
+      if (riders) { riders.far?.dispose(); riders.far?.geometry.dispose(); riders.dispose(); riders.geometry.dispose(); riders.material.dispose(); }
       hulls.dispose();
-      for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();
+      for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material, ...[m.rIM?.far, m.rIM?.std].flatMap(q => [q, q?.geometry, q?.material])]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();
       displays.tex.dispose();
       glbVehMat?.dispose();
     },

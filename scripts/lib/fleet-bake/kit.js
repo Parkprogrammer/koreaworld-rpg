@@ -18,8 +18,8 @@ export const shade = (c, k) => { let o = 0; for (const s of [16, 8, 0]) o |= min
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // 겉모습이 달라 보이지 않는 만큼만 성기게(m). 앞의 것은 가까운 모델, 뒤의 것은 멀리서 쓰는 같은 모양
-const NEAR = { eps: .003, line: .004, bend: .3 }, FAR = { eps: .02, line: .05, bend: 1.2 };
-const thin = (m, far) => m.p.length ? reduce(stitch(m), far ? FAR : NEAR) : m;
+const NEAR = { eps: .003, line: .004, bend: .3 }, MID = { eps: .005, line: .004, bend: .6 }, FAR = { eps: .02, line: .05, bend: 1.2 };
+const thin = (m, far, mid) => m.p.length ? reduce(stitch(m), far ? { ...FAR, eps: far, line: min(FAR.line, far * 2.5) } : mid ? MID : NEAR) : m;
 // 먼 바퀴: 같은 크기와 색의 열두 모 원통(타이어 겉면, 옆면, 휠)
 function drum(m) {
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], o = { p: [], n: [], c: [] }; m.p.forEach((v, i) => { lo[i % 3] = min(lo[i % 3], v); hi[i % 3] = max(hi[i % 3], v); });
@@ -33,8 +33,27 @@ function drum(m) {
   }
   return o;
 }
+// 일반 바퀴: 가까운 바퀴에서 타이어, 림, 접시, 허브의 자리와 색을 읽어 매끈한 회전면과 어두운 손구멍 여덟 개로 다시 그린다(약 220개)
+function plainWheel(m, N = 16) {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], o = { p: [], n: [], c: [] }; m.p.forEach((v, i) => { lo[i % 3] = min(lo[i % 3], v); hi[i % 3] = max(hi[i % 3], v); });
+  const y = (lo[1] + hi[1]) / 2, z = (lo[2] + hi[2]) / 2, r = (hi[2] - lo[2]) / 2, S = lo[0] + hi[0] > 0 ? 1 : -1, V = [];
+  for (let i = 0; i < m.p.length; i += 3) V.push([S * m.p[i], hypot(m.p[i + 1] - y, m.p[i + 2] - z) / r, m.c.slice(i, i + 3)]);
+  // 반지름 q(타이어 반지름의 비) 둘레에서 가장 바깥에 있는 점
+  const at = q => V.reduce((a, v) => abs(v[1] - q) < .012 && (!a || v[0] > a[0] + 1e-5) ? v : a, null), k = at(.516) && !at(.5676) ? 1 : 1.1, T = [lin(34), lin(33), lin(34)];
+  const inner = min(...V.map(v => v[0])), tread = max(...V.filter(v => v[1] > .99).map(v => v[0])), wall = at(.80), rim = at(.582 * k), dish = at(.516 * k), face = at(.276 * k), hub = V.reduce((a, v) => v[1] < .02 && (!a || v[0] > a[0]) ? v : a, null);
+  const prof = [[inner, .62, T], [inner + .02, 1, T], [tread, 1, T], [wall[0], .80, wall[2]], [rim[0], .582 * k, wall[2]], [dish[0], .516 * k, dish[2]], [face[0], .276 * k, face[2]], [hub[0], .11, hub[2]], [hub[0], 0, hub[2]]];
+  const pt = (d, q, i) => [S * d, y + q * r * sin(i * 2 * PI / N), z + q * r * cos(i * 2 * PI / N)], tri = (c, n, v) => { for (const j of S > 0 ? [0, 1, 2] : [0, 2, 1]) { o.p.push(...v[j]); o.n.push(...n[j]); o.c.push(...c); } };
+  for (let j = 1; j < prof.length; j++) {
+    const [d0, q0] = prof[j - 1], [d1, q1, c] = prof[j], a = (d1 - d0), b = (q0 - q1) * r, l = hypot(a, b) || 1, nm = i => [S * b / l, a / l * sin(i * 2 * PI / N), a / l * cos(i * 2 * PI / N)];
+    for (let i = 0; i < N; i++) { const A = pt(d0, q0, i), B = pt(d0, q0, i + 1), C2 = pt(d1, q1, i + 1), D = pt(d1, q1, i), n0 = nm(i), n1 = nm(i + 1); tri(c, [n0, n1, n1], [A, C2, B]); if (q1) tri(c, [n0, n0, n1], [A, D, C2]); }
+  }
+  const [d0, q0] = prof[5], [d1, q1] = prof[6], h = (u, i) => pt(d0 + (d1 - d0) * u + .003, q0 + (q1 - q0) * u, i), black = [lin(18), lin(17), lin(18)], f = [S, 0, 0];
+  for (let i = 1; i < N; i += 2) { const a = h(.28, i + .14), b = h(.76, i + .14), c = h(.76, i + .86), d = h(.28, i + .86); tri(black, [f, f, f], [a, b, c]); tri(black, [f, f, f], [a, c, d]); }
+  return o;
+}
 export class Solid {
-  constructor() { this.p = []; this.c = []; this.g = []; this.k = []; this.f = []; this.keep = 0; this.wheels = 0; this.id = 0; this.crease = 40; this.m = null; }
+  constructor() { this.p = []; this.c = []; this.g = []; this.k = []; this.f = []; this.keep = 0; this.wheels = 0; this.id = 0; this.crease = 40; this.m = null; this.even = new Set(); this.over = new Map(); this.fine = new Set(); this.must = new Set(); this.flat = new Set(); }
+  // 먼 모델에서의 다루기. even: 조각 전체를 한 색으로, over: 겉면에 붙인 판(더 띄워 뒤의 면이 비치지 않게 한다), fine: 가는 선이나 거기 매달린 부품이라 뺀다, flat: 자잘한 골을 평평한 면 하나로 본다, must: 작아도 남긴다(남는 부품을 받치는 기둥)
   // 새 물체: 다른 물체와 법선을 섞지 않는다. crease 도 안에서만 둥글게 이어 붙인다.
   next(crease = 40) { this.id++; this.crease = cos(crease * PI / 180); return this; }
   tri(col, a, b, c) {
@@ -62,8 +81,8 @@ export class Solid {
     Object.assign(this, q); return this;
   }
   // 넓이 가중 법선(물체 안, 꺾임 각 안쪽만). 보이지 않을 만큼만 성기게 한다(thin)
-  geometry({ far = false } = {}) {
-    const n = this.p.length / 3, P = this.p, N = new Float32Array(n * 3), F = new Float32Array(n), pool = new Map();
+  geometry({ far = false, mid = false } = {}) {
+    const n = this.p.length / 3, P = far ? this.p.slice() : this.p, N = new Float32Array(n * 3), F = new Float32Array(n), pool = new Map();
     for (let t = 0; t < n; t += 3) {
       const o = t * 3, ax = P[o + 3] - P[o], ay = P[o + 4] - P[o + 1], az = P[o + 5] - P[o + 2], bx = P[o + 6] - P[o], by = P[o + 7] - P[o + 1], bz = P[o + 8] - P[o + 2];
       const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = hypot(x, y, z) || 1;
@@ -75,25 +94,30 @@ export class Solid {
     }
     const O = new Float32Array(n * 3);
     for (const list of pool.values()) for (const i of list) {
-      let x = 0, y = 0, z = 0; const lim = this.k[i / 3 | 0];
+      let x = 0, y = 0, z = 0; const lim = far && this.even.has(this.g[i / 3 | 0]) ? -1 : this.k[i / 3 | 0];
       for (const j of list) {
         const d = N[i * 3] * N[j * 3] + N[i * 3 + 1] * N[j * 3 + 1] + N[i * 3 + 2] * N[j * 3 + 2];
         if (d >= lim) { x += N[j * 3] * F[j]; y += N[j * 3 + 1] * F[j]; z += N[j * 3 + 2] * F[j]; }
       }
       const l = hypot(x, y, z); O[i * 3] = l ? x / l : N[i * 3]; O[i * 3 + 1] = l ? y / l : N[i * 3 + 1]; O[i * 3 + 2] = l ? z / l : N[i * 3 + 2];
     }
-    // 먼 모델은 한 조각 안의 비슷한 두 색(골의 그늘 따위)을 하나로 본다
+    if (far) for (const id of this.flat) { const q = [0, 0, 0], ts = this.g.flatMap((g, t) => g === id ? [t] : []); for (const t of ts) for (let k = 0; k < 3; k++) q[k] += N[t * 9 + k] * F[t * 3]; const l = hypot(...q) || 1; for (const t of ts) for (let i = 0; i < 9; i++) O[t * 9 + i] = q[i % 3] / l; }
+    // 먼 모델은 한 조각 안의 비슷한 두 색(골의 그늘 따위)을 하나로 본다. even에 든 조각(유리, 셔터 살)은 늘 한 색이다
     if (far) { const sum = new Map(); for (let i = 0; i < n; i++) { const k = this.g[i / 3 | 0], q = sum.get(k); const c = this.c.slice(i * 3, i * 3 + 3); if (!q) sum.set(k, { n: 1, a: c, lo: c.slice(), hi: c.slice() }); else { q.n++; c.forEach((v, j) => { q.a[j] += v; q.lo[j] = min(q.lo[j], v); q.hi[j] = max(q.hi[j], v); }); } }
-      this.c = this.c.map((v, i) => { const q = sum.get(this.g[i / 9 | 0]); return q.hi.every((h, j) => h - q.lo[j] < .15 * h + .004) ? q.a[i % 3] / q.n : v; }); }
+      this.c = this.c.map((v, i) => { const q = sum.get(this.g[i / 9 | 0]); return this.even.has(this.g[i / 9 | 0]) || q.hi.every((h, j) => h - q.lo[j] < .15 * h + .004) ? q.a[i % 3] / q.n : v; }); }
     // 번호판(-1)은 그대로, 바퀴(번호)는 런타임이 찾는 첫 사각형과 순서를 지키며 하나씩, 나머지는 한꺼번에 성기게 한다
     const pick = ok => { const o = { p: [], n: [], c: [] }; for (let t = 0; t < this.f.length; t++) if (ok(t)) for (let i = t * 9; i < t * 9 + 9; i++) o.p.push(P[i]), o.n.push(O[i]), o.c.push(this.c[i]); return o; };
     // 먼 모델은 차 길이에 견주어 아주 작은 조각과 가는 막대를 뺀다
     let z0 = 1e9, z1 = -1e9; for (let i = 2; i < P.length; i += 3) { z0 = min(z0, P[i]); z1 = max(z1, P[i]); } const L = max(5, z1 - z0);
     const size = new Map(); for (let t = 0; t < this.g.length; t++) { let b = size.get(this.g[t]); if (!b) size.set(this.g[t], b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (let i = 0; i < 9; i++) { const v = P[t * 9 + i], k = i % 3; b[k] = min(b[k], v); b[k + 3] = max(b[k + 3], v); } }
-    const small = new Set([...size].filter(([, b]) => { const d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]].sort((p, q) => q - p); return far ? d[0] < L * .06 || d[1] < L * .012 || d[0] * d[1] < (L * .04) ** 2 : d[0] < .05 || d[0] * d[1] < .0012; }).map(([id]) => id));
-    const out = [thin(pick(t => !this.f[t] && !small.has(this.g[t])), far)], ids = [...new Set(this.f)].filter(Boolean), g = new THREE.BufferGeometry();
+    const lamps = new Set(this.g.filter((_, t) => { const [x, y, z] = this.c.slice(t * 9, t * 9 + 3); return max(x, y, z) > 2.5 * min(x, y, z) && max(x, y, z) > .4 || z > .85; })); // 작은 등과 표시는 일반 버전에서도 남긴다
+    const small = new Set([...size].filter(([id, b]) => { const d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]].sort((p, q) => q - p); return far ? !this.must.has(id) && (this.fine.has(id) || (lamps.has(id) ? d[0] < .12 : this.over.has(id) ? d[0] < .4 || d[0] * d[1] < .1 : d[0] < L * .07 || d[1] < min(.12, L * .014) || d[0] * d[1] < min(.15, (L * .045) ** 2))) : mid && !lamps.has(id) ? d[0] < max(.14, L * .014) || d[0] * d[1] < max(.004, (L * .0065) ** 2) : d[0] < .05 || d[0] * d[1] < .0012; }).map(([id]) => id));
+    if (far) far = min(.03, .01 + max(0, L - 5) * .0045); // 먼 모델의 오차(m): 큰 차일수록 멀리서 바뀌므로 조금 더 성기다
+    if (far) for (let i = 0; i < n; i++) { const v = this.over.get(this.g[i / 3 | 0]); if (v !== undefined) for (let k = 0; k < 3; k++) P[i * 3 + k] += O[i * 3 + k] * (.02 + v * 2); }
+    const body = t => !this.f[t] && !small.has(this.g[t]), on = t => far && this.over.has(this.g[t]);
+    const out = [thin(pick(t => body(t) && !on(t)), far, mid), thin(pick(t => body(t) && on(t)), .008)], ids = [...new Set(this.f)].filter(Boolean), g = new THREE.BufferGeometry();
     if (far) for (const id of ids) { if (id > 0) out.push(drum(pick(t => this.f[t] === id))); }
-    else for (const id of ids) { const a = this.f.indexOf(id), m = id > 0 ? a + 2 : Infinity; out.push(pick(t => this.f[t] === id && t < m)); if (id > 0) out.push(thin(pick(t => this.f[t] === id && t >= m), far)); }
+    else for (const id of ids) { const a = this.f.indexOf(id), m = id > 0 ? a + 2 : Infinity; out.push(pick(t => this.f[t] === id && t < m)); if (id > 0) out.push(mid ? plainWheel(pick(t => this.f[t] === id)) : thin(pick(t => this.f[t] === id && t >= m), far)); }
     const a = { p: out.flatMap(o => o.p), n: out.flatMap(o => o.n), c: out.flatMap(o => o.c) };
     for (const [name, k] of [['position', 'p'], ['normal', 'n'], ['color', 'c']]) g.setAttribute(name, new THREE.Float32BufferAttribute(a[k], 3));
     g.computeBoundingSphere(); return g;
@@ -227,7 +251,7 @@ export function patch(s, col, on, as, bs, off = 0, skip = null) {
 const clip = (P, k, v, sg) => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[k] - v) * sg, db = (b[k] - v) * sg; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
 // 곡면 위에 붙인 볼록 다각형 판(유리, 등). col이 함수면 (a, b)로 점마다 색을 정한다
 export function decal(s, col, on, poly, off = .004, cell = .25) {
-  s.next(50); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [a, b] of poly) { x0 = min(x0, a); x1 = max(x1, a); y0 = min(y0, b); y1 = max(y1, b); }
+  s.next(50); s.over.set(s.id, off); if (typeof col === 'function') s.even.add(s.id); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [a, b] of poly) { x0 = min(x0, a); x1 = max(x1, a); y0 = min(y0, b); y1 = max(y1, b); }
   const nx = max(1, ceil((x1 - x0) / cell)), ny = max(1, ceil((y1 - y0) / cell)), fl = on.flip((x0 + x1) / 2, (y0 + y1) / 2), f = typeof col === 'function';
   const area = poly.reduce((q, p, i) => { const n = poly[(i + 1) % poly.length]; return q + p[0] * n[1] - n[0] * p[1]; }, 0) < 0 ? !fl : fl;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
@@ -241,14 +265,14 @@ export function bead(s, col, on, poly, w, h = .006, closed = true, base = .001) 
   // 곡면에서는 긴 변을 잘게 나눠 띠가 면 속으로 묻히지 않게 한다
   poly = poly.flatMap((p, i) => { const q = poly[(i + 1) % poly.length], d = hypot(q[0] - p[0], q[1] - p[1]), at = k => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; if (d < .15 || (!closed && i === poly.length - 1)) return [p]; const a = on(...p), b = on(...q), m = on(...at(.5)), e = hypot((a[0] + b[0]) / 2 - m[0], (a[1] + b[1]) / 2 - m[1], (a[2] + b[2]) / 2 - m[2]); if (e < .002) return [p]; const n = min(12, ceil(sqrt(e / .002) + 1)); return Array.from({ length: n }, (_, k) => at(k / n)); });
   // 살짝 띄운 띠 한 장. 도드라진 단면은 이 크기에서 보이지 않는다
-  s.next(70); const I = inset(poly, w), n = poly.length, fl = on.flip(poly[0][0], poly[0][1]), A = poly.map(p => on(p[0], p[1], h)), D = I.map(p => on(p[0], p[1], h));
+  s.next(70); s.fine.add(s.id); const I = inset(poly, w), n = poly.length, fl = on.flip(poly[0][0], poly[0][1]), A = poly.map(p => on(p[0], p[1], h)), D = I.map(p => on(p[0], p[1], h));
   const area = poly.reduce((q, p, i) => { const r = poly[(i + 1) % n]; return q + p[0] * r[1] - r[0] * p[1]; }, 0) < 0 ? !fl : fl;
   for (let i = 0; i < n - (closed ? 0 : 1); i++) { const j = (i + 1) % n; area ? s.quad(col, A[i], D[i], D[j], A[j]) : s.quad(col, A[i], A[j], D[j], D[i]); }
 }
 // 곡면 위 가는 선(문틈, 이음매)
 export function line(s, col, on, pts, w = .012, off = .002) {
   off = max(off, .005); // 성기게 한 면(3 mm) 속으로 묻히지 않게
-  s.next(70); const fl = on.flip(pts[0][0], pts[0][1]), q0 = pts; pts = [q0[0]];
+  s.next(70); w < .08 ? s.fine.add(s.id) : s.over.set(s.id, off); const fl = on.flip(pts[0][0], pts[0][1]), q0 = pts; pts = [q0[0]];
   for (let i = 1; i < q0.length; i++) { const [a, b] = [q0[i - 1], q0[i]], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / .2)); for (let k = 1; k <= n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
   for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], d = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d * w / 2, ny = (b[0] - a[0]) / d * w / 2;
     const q = [on(a[0] - nx, a[1] - ny, off), on(b[0] - nx, b[1] - ny, off), on(b[0] + nx, b[1] + ny, off), on(a[0] + nx, a[1] + ny, off)]; fl ? s.quad(col, q[3], q[2], q[1], q[0]) : s.quad(col, ...q); }

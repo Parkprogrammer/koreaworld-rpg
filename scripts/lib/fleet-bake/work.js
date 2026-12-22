@@ -80,7 +80,7 @@ export function yardTruck() {
   const s = solid(), W = 1.22, F = 7.05, zr = 5.12, za = 5.95, D = C.frame;
   // 트랙터: 한 사람 타는 치우친 운전실이 아니라 폭 전체의 낮은 앞부분과 네모난 운전실
   const K = cabSkin({ W: 1.0, F: F - .62, zr, yb: 1.18, yt: 2.98, belt: 1.78, rr: .08, c: .12, cr: .07, rake: .06, tumble: .02, bow: .02 }); cabShell(s, K, P, { rows: [1.5] }); const g = glassTone(1.75, 2.9, 104, 30);
-  glazing(s, K.front, rect(-.86, .86, 1.70, 2.80, .07), { tone: g }); both(S => { const on = K.side(S); glazing(s, on, rect(zr + .10, K.end(2) - .08, 1.62, 2.80, .06), { tone: g }); line(s, C.black, on, [[zr + .62, 1.25], [zr + .62, 2.85]], .014, .004); line(s, C.black, on, [[zr + .08, 2.25], [zr + .58, 2.25]], .02, .012); handle(s, S, K.w(1.45), 1.45, zr + .72, .16); });
+  glazing(s, K.front, rect(-.86, .86, 1.70, 2.80, .07), { tone: g, cell: .1, off: .012 }); both(S => { const on = K.side(S); glazing(s, on, rect(zr + .10, K.end(2) - .08, 1.62, 2.80, .06), { tone: g }); line(s, C.black, on, [[zr + .62, 1.25], [zr + .62, 2.85]], .014, .004); line(s, C.black, on, [[zr + .08, 2.25], [zr + .58, 2.25]], .02, .012); handle(s, S, K.w(1.45), 1.45, zr + .72, .16); });
   { const B = surface((x, y) => [x, y, K.zb(y)], [0, 0, -1]); glazing(s, B, rect(-.80, .80, 1.62, 2.80, .06), { tone: g }); line(s, C.black, B, [[0, 1.64], [0, 2.78]], .03, .012); }
   bar(s, C.black, K.front(-.5, 1.72, .03), K.front(.15, 2.0, .03), .016, .03); 
   // 앞 덮개, 범퍼, 등
