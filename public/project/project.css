@@ -226,6 +226,7 @@ thead th{font-size:14px;color:var(--muted);font-weight:600;border-bottom:1px sol
 
 /* Peninsula map, skyline and distance curve. */
 #kr{margin-top:34px}
+:root[lang=ko] #peninsula{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;word-break:normal;letter-spacing:normal}
 .kr-map{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 6%;align-items:start}
 .kr-stage{position:relative;background:var(--wash);border-radius:14px;overflow:hidden}
 #kr-canvas{display:block;width:100%;aspect-ratio:3/4;cursor:crosshair;touch-action:pan-y pinch-zoom}

@@ -1,15 +1,16 @@
 // Peninsula figures. The snapshot comes from scripts/project-peninsula.mjs.
 (() => {
   'use strict';
-  const lang = document.documentElement.lang, pick = (ko, en) => lang === 'ko' ? ko : en;
+  // This section is in English on both versions of the page. Search also accepts Korean names.
+  const lang = document.documentElement.lang;
   const $ = selector => document.querySelector(selector);
   const box = $('#kr');
   const BLUE = '#204fbc', RUST = '#c94a29', INK = '#102345';
-  const side = s => s[6] ? pick('북한', 'North') : pick('남한', 'South');
+  const side = s => s[6] ? 'North' : 'South';
   const typeNames = {
-    heritage: pick('유적과 종교 건축', 'Heritage and worship'), transport: pick('교통', 'Transport'),
-    civic: pick('행정, 교육, 의료', 'Civic, campus, hospital'), culture: pick('문화, 체육, 기념물', 'Culture, sport, monuments'),
-    leisure: pick('자연과 휴양', 'Nature and leisure'), urban: pick('빌딩, 주거, 상업', 'Towers, homes, shops'),
+    heritage: 'Heritage and worship', transport: 'Transport',
+    civic: 'Civic, campus, hospital', culture: 'Culture, sport, monuments',
+    leisure: 'Nature and leisure', urban: 'Towers, homes, shops',
   };
   const metres = s => Math.round(s[4]).toLocaleString('en-US') + ' m';
   const normalize = s => s.normalize('NFC').toLowerCase().replace(/[\s'’-]/g, '');
@@ -27,7 +28,7 @@
   function map(data) {
     const canvas = $('#kr-canvas'), tip = $('#kr-tip'), find = $('#kr-find'), go = $('#kr-go');
     const [lat0, lon0, kx, kz] = data.origin, { x0, z0, step, rows } = data.grid;
-    const name = s => pick(s[0], s[1]);
+    const name = s => s[1];
     const pts = data.sites.map(s => ({ s, x: (s[3] - lon0) * kx, z: (lat0 - s[2]) * kz, keys: normalize(s[0] + ' ' + s[1]) }));
     const cells = [];
     rows.forEach((row, j) => [...row].forEach((c, i) => {
@@ -38,17 +39,17 @@
     cells.sort((a, b) => a[3] - b[3]);
     // Centre longitude and latitude, then the height of the view in km.
     const views = [
-      [pick('한반도', 'Peninsula'), 127.95, 38.06, 1165], [pick('서울', 'Seoul'), 126.985, 37.545, 46],
-      [pick('평양', 'Pyongyang'), 125.755, 39.03, 30], [pick('부산', 'Busan'), 129.09, 35.165, 42],
+      ['Peninsula', 127.95, 38.06, 1165], ['Seoul', 126.985, 37.545, 46],
+      ['Pyongyang', 125.755, 39.03, 30], ['Busan', 129.09, 35.165, 42],
     ].map(([label, lon, lat, km]) => ({ label, x: (lon - lon0) * kx, z: (lat0 - lat) * kz, h: km * 1000 }));
-    const places = [['서울', 'Seoul', 37.5665, 126.978], ['평양', 'Pyongyang', 39.0197, 125.7526], ['부산', 'Busan', 35.1796, 129.0756],
-      ['대구', 'Daegu', 35.8714, 128.6014], ['광주', 'Gwangju', 35.1595, 126.8526], ['제주', 'Jeju', 33.4996, 126.5312], ['개성', 'Kaesong', 37.9717, 126.5528],
-      ['함흥', 'Hamhung', 39.9165, 127.5384], ['신의주', 'Sinuiju', 40.1, 124.398], ['라선', 'Rason', 42.249, 130.301], ['강릉', 'Gangneung', 37.7519, 128.8761]];
+    const places = [['Seoul', 37.5665, 126.978], ['Pyongyang', 39.0197, 125.7526], ['Busan', 35.1796, 129.0756],
+      ['Daegu', 35.8714, 128.6014], ['Gwangju', 35.1595, 126.8526], ['Jeju', 33.4996, 126.5312], ['Kaesong', 37.9717, 126.5528],
+      ['Hamhung', 39.9165, 127.5384], ['Sinuiju', 40.1, 124.398], ['Rason', 42.249, 130.301], ['Gangneung', 37.7519, 128.8761]];
     // A few familiar names orient the city views.
-    const anchors = [['광화문, 경복궁', '광화문', 'Gwanghwamun'], ['남산서울타워', '남산', 'Namsan'], ['롯데월드타워', '잠실', 'Jamsil'], ['63빌딩', '여의도', 'Yeouido'],
-      ['김포국제공항 청사 & 관제탑', '김포공항', 'Gimpo Airport'], ['포스코센터', '강남', 'Gangnam'], ['류경호텔', '류경호텔', 'Ryugyong Hotel'], ['평양역', '평양역', 'Pyongyang Station'], ['릉라도 5.1경기장', '릉라도', 'Rungra Island'],
-      ['만경대고향집', '만경대', 'Mangyongdae'], ['부산타워', '부산타워', 'Busan Tower'], ['해운대 엘시티 랜드마크타워', '해운대', 'Haeundae'], ['김해국제공항 여객터미널', '김해공항', 'Gimhae Airport'], ['부산광역시청', '부산시청', 'Busan City Hall']]
-      .flatMap(([key, ko, en]) => data.sites.filter(s => s[0] === key).map(s => [ko, en, s[2], s[3]]));
+    const anchors = [['광화문, 경복궁', 'Gwanghwamun'], ['남산서울타워', 'Namsan'], ['롯데월드타워', 'Jamsil'], ['63빌딩', 'Yeouido'],
+      ['김포국제공항 청사 & 관제탑', 'Gimpo Airport'], ['포스코센터', 'Gangnam'], ['류경호텔', 'Ryugyong Hotel'], ['평양역', 'Pyongyang Station'], ['릉라도 5.1경기장', 'Rungra Island'],
+      ['만경대고향집', 'Mangyongdae'], ['부산타워', 'Busan Tower'], ['해운대 엘시티 랜드마크타워', 'Haeundae'], ['김해국제공항 여객터미널', 'Gimhae Airport'], ['부산광역시청', 'Busan City Hall']]
+      .flatMap(([key, en]) => data.sites.filter(s => s[0] === key).map(s => [en, s[2], s[3]]));
     let view = { ...views[0] }, type = -1, chosen = null, frame = 0, hits = [], hit = 0;
 
     function project() {
@@ -90,9 +91,9 @@
       {
         g.font = '600 ' + (w < 420 ? 11 : 13) + 'px ' + getComputedStyle(canvas).fontFamily;
         g.lineWidth = 3.5; g.strokeStyle = '#f4f7fce6'; g.fillStyle = INK; g.lineJoin = 'round';
-        for (const [ko, en, lat, lon] of close ? anchors : places) {
+        for (const [en, lat, lon] of close ? anchors : places) {
           const a = px((lon - lon0) * kx) + 7, b = py((lat0 - lat) * kz) - 7;
-          g.strokeText(pick(ko, en), a, b); g.fillText(pick(ko, en), a, b);
+          g.strokeText(en, a, b); g.fillText(en, a, b);
         }
       }
       const bar = [200, 100, 50, 20, 10, 5, 2].find(km => km * 1000 * k < w * .26) || 1, len = bar * 1000 * k;
@@ -134,8 +135,8 @@
     function choose(p, note) {
       chosen = p;
       $('#kr-name').textContent = p ? name(p.s) : '';
-      $('#kr-info').textContent = p ? [side(p.s), typeNames[data.types[p.s[5]]], pick('모형 높이 ', 'model height ') + metres(p.s)].join(', ') + (note ? '  ' + note : '')
-        : note || pick('지도의 점을 누르거나 이름을 입력하세요.', 'Select a dot or type a name.');
+      $('#kr-info').textContent = p ? [side(p.s), typeNames[data.types[p.s[5]]], 'model height ' + metres(p.s)].join(', ') + (note ? '  ' + note : '')
+        : note || 'Select a dot or type a name.';
       go.hidden = !p;
       if (p) go.href = '../?' + new URLSearchParams({ lang, lat: p.s[2], lon: p.s[3], label: name(p.s) });
       draw();
@@ -166,7 +167,7 @@
 
     function show() {
       const p = hits[hit];
-      choose(p, hits.length > 1 ? '(' + (hit + 1) + ' / ' + hits.length + pick(', Enter로 다음', ', Enter for next') + ')' : '');
+      choose(p, hits.length > 1 ? '(' + (hit + 1) + ' / ' + hits.length + ', Enter for next' + ')' : '');
       press(null);
       travel({ x: p.x, z: p.z, h: 60000 });
     }
@@ -177,7 +178,7 @@
       if (type >= 0) filter(-1);
       if (hits.length) show();
       else {
-        choose(null, q ? pick('일치하는 장소가 없습니다.', 'No matching landmark.') : '');
+        choose(null, q ? 'No matching landmark.' : '');
         if (!q) { press(buttons[0]); travel(views[0]); }
       }
     };
@@ -200,7 +201,7 @@
         bar.style.width = 76 * v / top + '%';
         value.textContent = Math.round(v * 100) + '%';
         row.append(bar, value);
-        row.title = (n ? pick('북한', 'North') : pick('남한', 'South')) + ' ' + Math.round(v * total[n]);
+        row.title = (n ? 'North' : 'South') + ' ' + Math.round(v * total[n]);
         bars.append(row);
       });
       b.append(label, bars);
@@ -221,9 +222,9 @@
   function skyline(data) {
     const svg = $('#kr-sky'), out = $('#kr-sky-name');
     const list = data.sites.filter(s => !['heritage', 'leisure'].includes(data.types[s[5]]));
-    const rest = pick('선 위로 마우스를 옮기거나 눌러 보세요.', 'Point to a line or tap it.');
-    const labels = [['롯데월드타워', '롯데월드타워', 'Lotte World Tower'], ['해운대 엘시티 랜드마크타워', '해운대 엘시티', 'Haeundae LCT'], ['류경호텔', '류경호텔', 'Ryugyong Hotel']];
-    const cities = [['제주', 'Jeju', 33.5], ['부산', 'Busan', 35.16], ['대전', 'Daejeon', 36.35], ['서울', 'Seoul', 37.54], ['평양', 'Pyongyang', 39.03], ['함흥', 'Hamhung', 39.92], ['라선', 'Rason', 42.25]];
+    const rest = 'Point to a line or tap it.';
+    const labels = [['롯데월드타워', 'Lotte World Tower'], ['해운대 엘시티 랜드마크타워', 'Haeundae LCT'], ['류경호텔', 'Ryugyong Hotel']];
+    const cities = [['Jeju', 33.5], ['Busan', 35.16], ['Daejeon', 36.35], ['Seoul', 37.54], ['Pyongyang', 39.03], ['Hamhung', 39.92], ['Rason', 42.25]];
     const draw = () => {
       const w = svg.clientWidth, h = svg.clientHeight;
       if (!w) return;
@@ -235,10 +236,10 @@
         if (m % 200 === 0) add('text', { x: left - 7, y: y(m) + 4, 'text-anchor': 'end' }, m + (m === 600 ? ' m' : ''));
       }
       for (const n of [0, 1]) add('path', { class: n ? 'n' : 's', d: list.filter(s => s[6] === n).map(s => `M${x(s[2]).toFixed(1)} ${bottom}V${y(s[4]).toFixed(1)}`).join('') });
-      for (const [ko, en, lat] of cities) if (w > 500 || !['대전', '함흥'].includes(ko)) add('text', { x: x(lat), y: h - 8, 'text-anchor': 'middle' }, pick(ko, en));
-      for (const [key, ko, en] of labels) {
+      for (const [en, lat] of cities) if (w > 500 || !['Daejeon', 'Hamhung'].includes(en)) add('text', { x: x(lat), y: h - 8, 'text-anchor': 'middle' }, en);
+      for (const [key, en] of labels) {
         const s = list.find(v => v[0] === key);
-        if (s) add('text', { class: 'name', x: x(s[2]), y: y(s[4]) - 8, 'text-anchor': 'middle' }, pick(ko, en) + ' ' + metres(s));
+        if (s) add('text', { class: 'name', x: x(s[2]), y: y(s[4]) - 8, 'text-anchor': 'middle' }, en + ' ' + metres(s));
       }
       const mark = add('line', { class: 'on', visibility: 'hidden' });
       svg.onpointermove = svg.onpointerdown = e => {
@@ -250,7 +251,7 @@
         }
         if (!best || d > 60) { out.textContent = rest; return mark.setAttribute('visibility', 'hidden'); }
         for (const [k, v] of Object.entries({ x1: x(best[2]), x2: x(best[2]), y1: bottom, y2: y(best[4]), visibility: 'visible' })) mark.setAttribute(k, v);
-        out.textContent = pick(best[0], best[1]) + ', ' + metres(best);
+        out.textContent = best[1] + ', ' + metres(best);
       };
       svg.onpointerleave = e => {
         if (e.pointerType !== 'mouse') return;
@@ -282,7 +283,7 @@
         const v = values[km.indexOf(5)], end = values[km.indexOf(15)];
         add('circle', { class: cls, cx: x(5), cy: y(v), r: 6 });
         add('text', { class: cls, x: x(5) + 11, y: y(v) + 16 }, Math.round(v * 100) + '%');
-        add('text', { class: cls, x: x(15), y: y(end) + (n ? 24 : 22), 'text-anchor': 'middle' }, n ? pick('북한', 'North') : pick('남한', 'South'));
+        add('text', { class: cls, x: x(15), y: y(end) + (n ? 24 : 22), 'text-anchor': 'middle' }, n ? 'North' : 'South');
       });
     };
     new ResizeObserver(draw).observe(svg);
@@ -301,7 +302,7 @@
       console.warn('Peninsula figures', error);
       const note = document.createElement('p');
       note.className = 'minor';
-      note.textContent = pick('지도 자료를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.', 'The map data could not load. Please refresh the page.');
+      note.textContent = 'The map data could not load. Please refresh the page.';
       box.hidden = true;
       box.before(note);
     }

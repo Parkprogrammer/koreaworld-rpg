@@ -213,54 +213,54 @@
   </div>
 </section>
 
-<section class="wrap chapter" id="peninsula">
-  <div class="kicker"><span>03</span> <span lang="ko">한반도</span><span lang="en">The peninsula</span></div>
-  <h2><span lang="ko">남과 북을 한 지도에</span><span lang="en">North and South on one map</span></h2>
-  <p class="summary"><span lang="ko">남한 <span data-p="south">1,668</span>곳과 북한 <span data-p="north">455</span>곳, 모두 <span data-p="all">2,123</span>곳의 랜드마크를 한 좌표계에 모았습니다. 옅은 점은 건물이 모인 정도를, 색 점은 랜드마크 한 곳을 나타냅니다.</span><span lang="en">We placed <span data-p="south">1,668</span> landmarks in the South and <span data-p="north">455</span> in the North in one coordinate system, <span data-p="all">2,123</span> in all. Pale dots show where buildings gather. Each colored dot is one landmark.</span></p>
+<section class="wrap chapter" id="peninsula" lang="en-US">
+  <div class="kicker"><span>03</span> The peninsula</div>
+  <h2>North and South on one map</h2>
+  <p class="summary">We placed <span data-p="south">1,668</span> landmarks in the South and <span data-p="north">455</span> in the North in one coordinate system, <span data-p="all">2,123</span> in all. Pale dots show where buildings gather. Each colored dot is one landmark.</p>
   <div id="kr" hidden>
     <figure class="kr-map">
       <div class="kr-stage">
-        <canvas id="kr-canvas" role="img" aria-label="Map of landmarks and buildings across the Korean peninsula" data-ko="한반도의 랜드마크와 건물 분포 지도" data-en="Map of landmarks and buildings across the Korean peninsula"></canvas>
+        <canvas id="kr-canvas" role="img" aria-label="Map of landmarks and buildings across the Korean peninsula"></canvas>
         <div id="kr-tip" hidden></div>
       </div>
       <div class="kr-side">
-        <div class="tabs" role="group" id="kr-views" aria-label="Area" data-ko="지도 범위" data-en="Area"></div>
-        <label for="kr-find"><span lang="ko">남북 랜드마크 찾기</span><span lang="en">Find a landmark</span></label>
-        <div class="field"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="kr-find" autocomplete="off" spellcheck="false" placeholder="Ryugyong, Bulguksa" data-ko="류경호텔, 불국사, 등대" data-en="Ryugyong, Bulguksa, lighthouse"></div>
+        <div class="tabs" role="group" id="kr-views" aria-label="Area"></div>
+        <label for="kr-find">Find a landmark</label>
+        <div class="field"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="kr-find" autocomplete="off" spellcheck="false" placeholder="Ryugyong, Bulguksa"></div>
         <div class="kr-pick" aria-live="polite">
           <strong id="kr-name"></strong>
           <span id="kr-info"></span>
-          <a id="kr-go" class="more" hidden><span lang="ko">게임 지도에서 열기</span><span lang="en">Open on the game map</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          <a id="kr-go" class="more" hidden>Open on the game map<svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
         </div>
-        <h3><span lang="ko">무엇을 만들었나</span><span lang="en">What has been modeled</span></h3>
-        <p class="kr-key"><i></i><span lang="ko">남한</span><span lang="en">South</span> <i class="n"></i><span lang="ko">북한</span><span lang="en">North</span></p>
+        <h3>What has been modeled</h3>
+        <p class="kr-key"><i></i>South <i class="n"></i>North</p>
         <div id="kr-types"></div>
-        <p class="minor"><span lang="ko">각 지역 랜드마크 가운데 해당 유형의 비율입니다. 유형을 누르면 지도에서 그 유형만 남습니다.</span><span lang="en">Share of each side’s landmarks by type. Select a type to show only those on the map.</span></p>
+        <p class="minor">Share of each side’s landmarks by type. Select a type to show only those on the map.</p>
       </div>
-      <figcaption><b>Fig. 4</b> <span lang="ko"><span data-p="date">2026-12-22</span> 기준. 바탕의 점은 한 변이 2km인 구역입니다. 유형은 장소 이름으로 나눈 것이라 일부는 다르게 볼 수 있습니다.</span><span lang="en">As of <span data-p="date">2026-12-22</span>. Background dots are 2 km squares. Types come from place names, so some sites could be grouped differently.</span></figcaption>
+      <figcaption><b>Fig. 4</b> As of <span data-p="date">2026-12-22</span>. Background dots are 2 km squares. Types come from place names, so some sites could be grouped differently.</figcaption>
     </figure>
     <figure class="kr-wide">
       <div class="heading">
-        <h3><span lang="ko">남쪽 끝에서 북쪽 끝까지의 스카이라인</span><span lang="en">The skyline from south to north</span></h3>
+        <h3>The skyline from south to north</h3>
         <output id="kr-sky-name"></output>
       </div>
-      <p><span lang="ko">위도를 가로축에 놓으면 높은 건물이 어디에 몰려 있는지 보입니다. 높이 100m 이상인 곳은 남한에 <span data-p="tallsouth">194</span>곳, 북한에 <span data-p="tallnorth">21</span>곳입니다. 남한은 수도권에 가장 많고 부산과 대구가 뒤를 잇습니다. 북한은 한 곳을 빼면 모두 평양에 있습니다.</span><span lang="en">Plotting height against latitude shows where the tall buildings cluster. <span data-p="tallsouth">194</span> modeled sites in the South and <span data-p="tallnorth">21</span> in the North reach 100 m. In the South most are around Seoul, followed by Busan and Daegu. In the North all but one are in Pyongyang.</span></p>
-      <svg id="kr-sky" role="img" aria-label="Landmark heights by latitude" data-ko="위도별 랜드마크 높이" data-en="Landmark heights by latitude"></svg>
-      <figcaption><b>Fig. 5</b> <span lang="ko">선 하나가 랜드마크 한 곳이고 길이는 모형의 높이입니다. 높이 상당수는 추정입니다. 비탈이나 폭포가 높이에 섞이는 유적과 자연 명소는 뺐습니다.</span><span lang="en">Each line is one landmark, drawn to its model height. Many heights are estimates. Heritage and nature sites are left out because slopes and waterfalls inflate them.</span></figcaption>
+      <p>Plotting height against latitude shows where the tall buildings cluster. <span data-p="tallsouth">194</span> modeled sites in the South and <span data-p="tallnorth">21</span> in the North reach 100 m. In the South most are around Seoul, followed by Busan and Daegu. In the North all but one are in Pyongyang.</p>
+      <svg id="kr-sky" role="img" aria-label="Landmark heights by latitude"></svg>
+      <figcaption><b>Fig. 5</b> Each line is one landmark, drawn to its model height. Many heights are estimates. Heritage and nature sites are left out because slopes and waterfalls inflate them.</figcaption>
     </figure>
     <figure class="kr-reach">
       <div>
-        <h3><span lang="ko">가장 가까운 랜드마크까지</span><span lang="en">How far to the nearest landmark</span></h3>
-        <p><span lang="ko">지도에 있는 건물마다 가장 가까운 랜드마크까지 직선거리를 쟀습니다. 절반의 건물은 남한에서 <span data-p="halfsouth">3.5</span>km, 북한에서 <span data-p="halfnorth">6.8</span>km 안에 랜드마크가 있습니다. 5km 안에 드는 비율은 남한이 <span data-p="nearsouth">64%</span>, 북한이 <span data-p="nearnorth">41%</span>입니다.</span><span lang="en">We measured the straight-line distance from every mapped building to its nearest landmark. Half the buildings in the South have one within <span data-p="halfsouth">3.5</span> km, and half in the North within <span data-p="halfnorth">6.8</span> km. Within 5 km, coverage is <span data-p="nearsouth">64%</span> in the South and <span data-p="nearnorth">41%</span> in the North.</span></p>
+        <h3>How far to the nearest landmark</h3>
+        <p>We measured the straight-line distance from every mapped building to its nearest landmark. Half the buildings in the South have one within <span data-p="halfsouth">3.5</span> km, and half in the North within <span data-p="halfnorth">6.8</span> km. Within 5 km, coverage is <span data-p="nearsouth">64%</span> in the South and <span data-p="nearnorth">41%</span> in the North.</p>
         <details>
-          <summary><span lang="ko">이 비교를 읽을 때 주의할 점</span><span lang="en">Reading this comparison</span></summary>
-          <p><span lang="ko">프로젝트가 지금까지 무엇을 만들었는지를 보여 주는 그림입니다. 실제 문화유산이나 건물의 수를 비교한 것은 아닙니다. 남한은 건물 약 690만 개, 북한은 건물 입체 약 125만 개로 계산했고 북한 자료에는 한 건물을 여러 부분으로 나눈 것이 섞여 있습니다. 군사분계선 건너편의 랜드마크는 세지 않았습니다. 게임을 위해 지어낸 비무장지대 시설 세 곳은 제외했습니다.</span><span lang="en">These figures describe what the project has modeled so far. They do not compare how many heritage sites or buildings exist. The South uses about 6.9 million buildings and the North about 1.25 million building volumes, some of which are parts of one building. Landmarks across the border are not counted. Three invented DMZ structures are left out.</span></p>
-          <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/scripts/project-peninsula.mjs"><span lang="ko">계산 코드</span><span lang="en">Analysis code</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          <summary>Reading this comparison</summary>
+          <p>These figures describe what the project has modeled so far. They do not compare how many heritage sites or buildings exist. The South uses about 6.9 million buildings and the North about 1.25 million building volumes, some of which are parts of one building. Landmarks across the border are not counted. Three invented DMZ structures are left out.</p>
+          <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/scripts/project-peninsula.mjs">Analysis code<svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
         </details>
       </div>
       <div>
-        <svg id="kr-curve" role="img" aria-label="Share of buildings by distance to the nearest landmark" data-ko="가장 가까운 랜드마크까지의 거리별 건물 비율" data-en="Share of buildings by distance to the nearest landmark"></svg>
-        <figcaption><b>Fig. 6</b> <span lang="ko">가로축 거리 안에 랜드마크가 있는 건물의 비율.</span><span lang="en">Share of buildings with a landmark within the distance on the horizontal axis.</span></figcaption>
+        <svg id="kr-curve" role="img" aria-label="Share of buildings by distance to the nearest landmark"></svg>
+        <figcaption><b>Fig. 6</b> Share of buildings with a landmark within the distance on the horizontal axis.</figcaption>
       </div>
     </figure>
   </div>
