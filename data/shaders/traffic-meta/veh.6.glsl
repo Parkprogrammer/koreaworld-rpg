@@ -88,7 +88,7 @@ vec3 R=reflect(-V,ctNm),up=viewMatrix[1].xyz,world=vec3(0.);
 world=getIBLRadiance(V,ctNm,r);
 #endif
 if(vStreet.x+vStreet.y>.03){
-vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.03+r);float st0=smoothstep(.04,-.04,Ro.y);
+vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.012+.7*r);float st0=smoothstep(.04,-.04,Ro.y);
 vec3 fill=vec3(0.);
 #ifdef USE_ENVMAP
 fill=getIBLRadiance(up,up,1.);

@@ -172,10 +172,10 @@ float hw=uCab[0],yb=uCab[1],yr=uCab[2],zr=uCab[4],zf=uCab[5];
 float seed=cabH(vec2(slot,hw*9.)),tb=1e3,kind=0.,who=0.;
 float lod=1.-smoothstep(30.,60.,length(vViewPosition));
 if(lod>0.&&uCab[3]<1.5){
-float xs=.5*hw,zs=mix(zr,zf,.5),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
+float xs=clamp(.5*hw,.34,.41),zs=mix(zr,zf,.54),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
 float oL=pkd,oR=pkd*step(seed,.3),bL=pkd*rear*step(fract(seed*7.3),.18),bR=pkd*rear*step(fract(seed*13.7),.22);
 for(int i=0;i<2;i++){
-float t=abs(d.x)>1e-4?((i==0?xs:-xs)-o.x)/d.x:-1.;
+float t=abs(d.x)>.3*abs(d.z)?((i==0?xs:-xs)-o.x)/d.x:-1.;
 if(t>0.&&t<tb){
 vec3 h=o+t*d;float y=h.y-yb;
 if(y>-.06&&h.y<yr&&h.z>zr&&h.z<zf){
@@ -194,6 +194,14 @@ float a=cabFront(vec2(abs(h.x)-xs,y),h.x>0.?(i==0?oL:bL):(i==0?oR:bR));
 if(i==1&&a<.5&&y<.14)a=1.;
 if(a>.5){tb=t;kind=a>2.5&&a<3.5&&d.z>0.?4.:a;who=(h.x>0.?0.:1.)+2.*float(i);}
 }
+}
+}
+if(pkd>.5&&abs(d.z)>1e-4){
+float t=(zs+.43-o.z)/d.z;
+if(t>0.&&t<tb){
+vec3 h=o+t*d;vec2 q=vec2(abs(h.x-xs),h.y-yb+.06);
+float a=length(q-vec2(.125,.12))-.036;
+if(h.y<yr&&(a<0.||abs(length(q)-.175)<.014)){tb=t;kind=a<0.?3.:1.;who=0.;}
 }
 }
 }else if(lod>0.){
@@ -215,7 +223,10 @@ if(a>.5){tb=t;kind=a;who=floor(h.z/.86)*3.+float(i);}
 vec3 inside;float glow=1.;
 if(kind>.5){
 vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?mix(vec3(.04,.05,.08),vec3(.3,.26,.24),cabH(vec2(seed,who))):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
-inside=a*amb*(.4+.5*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.));glow=.3;
+float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
+vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7);
+inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.5:1.)+(kind>1.5?.3:.12)*sunC*clamp(sunO.y,0.,1.))*shape;\
+glow=.3;
 }else{
 float tx=abs(d.x)>1e-4?((d.x>0.?hw:-hw)-o.x)/d.x:1e3,ty=abs(d.y)>1e-4?((d.y>0.?yr+.04:yb-.04)-o.y)/d.y:1e3,tz=abs(d.z)>1e-4?((d.z>0.?zf:zr)-o.z)/d.z:1e3;
 vec3 h=o+min(tx,tz)*d;

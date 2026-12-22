@@ -126,7 +126,7 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
 
 const street = `
   if(vStreet.x+vStreet.y>.03){
-    vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.03+r);float st0=smoothstep(.04,-.04,Ro.y);
+    vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.012+.7*r);float st0=smoothstep(.04,-.04,Ro.y);
     vec3 fill=vec3(0.);
 #ifdef USE_ENVMAP
     fill=getIBLRadiance(up,up,1.);

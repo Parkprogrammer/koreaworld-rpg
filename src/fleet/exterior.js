@@ -93,7 +93,7 @@ export function finishCar(m, g, id, part) {
     // 트럭과 버스는 너비 420 ~ 520 mm 판이고, 영업용인 버스는 흰 판도 노란색으로 그린다. 1톤 트럭 뒤판은 노랑이 더 짙다.
     const half = Math.abs(p.getX(i)), big = truck && [.21, .25, .26].some(w => Math.abs(half - w) < .0015);
     if (plate && Math.abs(z) > end && (Math.abs(half - .18) < .0015 || big && y > .5 && y < 1.1) &&
-      (r > .59 && (big || !truck) && Math.abs(b - r) < .012 && (big ? v > .72 && v < .78 : v > r) || r > .7 && v > (truck ? .43 : .49) && b < .17 && b > (truck ? .03 : .11))) {
+      (r > .59 && (big || !truck) && Math.abs(b - r) < .012 && (big ? v > .67 && v < .78 : v > r) || r > .7 && v > (truck ? .43 : .49) && b < .17 && b > (truck ? .03 : .11))) {
       kind[i] = b < .2 || big && /Bus$|coach/.test(id) ? -12 : -8;
       base[+(z > 0)] = Math.min(base[+(z > 0)], y);
       if (big) at[+(z > 0)] = z;

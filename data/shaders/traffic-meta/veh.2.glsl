@@ -37,10 +37,11 @@ vec4 cabStreet(vec3 r,float blur){
 float top=r.x>0.?vStreet.x:vStreet.y;
 if(top<.03)return vec4(0.);
 float a=max(abs(r.x),.03),e=r.y/a;
-float m=(1.-smoothstep(top-blur,top+blur,e))*smoothstep(-.12-blur,-.02,e);
-if(m<.004)return vec4(0.);
 float s=vStreet.z+14.*r.z/a,side=r.x>0.?3.:7.;
 float b=mod(floor(s/16.+side*.11),16.);
+top*=.72+.56*cabH(vec2(b,side+11.));
+float m=(1.-smoothstep(top-blur,top+blur,e))*smoothstep(-.12-blur,-.02,e);
+if(m<.004)return vec4(0.);
 float sharp=clamp(1.-3.*blur,0.,1.);
 float tone=.2+.3*cabH(vec2(b,side));
 float rows=smoothstep(.25,.45,abs(fract(e*14./3.3)-.5));
@@ -53,9 +54,11 @@ float cabSide(vec2 q,float occ){
 float r=0.;
 if(min(cabBar(q,vec2(-.02,-.1),vec2(-.12,.17),.06),cabBar(q,vec2(-.155,.27),vec2(-.175,.34),.042))<0.)r=1.;
 if(occ>.5){
-if(min(cabBar(q,vec2(.08,-.1),vec2(-.01,.12),.115),cabBar(q,vec2(.02,.13),vec2(.02,.24),.05))<0.)r=2.;
-vec2 h=(q-vec2(.035,.335))/vec2(.095,.118);
-if(dot(h,h)<1.)r=h.x>.05&&h.y<.35?3.:4.;
+float c=cabBar(q,vec2(.08,-.1),vec2(-.01,.12),.115);
+if(c<0.)r=2.-.3*smoothstep(-.09,0.,c);
+if(cabBar(q,vec2(.02,.13),vec2(.02,.24),.05)<0.)r=2.75;
+vec2 h=(q-vec2(.035,.335))/vec2(.095,.118);float g=dot(h,h);
+if(g<1.)r=(h.x>.05&&h.y<.35?3.:4.)+.25*h.y-.25*g;
 }
 return r;
 }
@@ -63,9 +66,15 @@ float cabFront(vec2 q,float occ){
 float r=0.;q.x=abs(q.x);
 if(min(cabBar(q,vec2(0.,-.1),vec2(.05,.06),.17),cabBar(q,vec2(0.,.31),vec2(.06,.31),.058))<0.)r=1.;
 if(occ>.5){
-if(min(cabBar(q,vec2(0.,-.02),vec2(.12,.06),.1),cabBar(q,vec2(0.,.1),vec2(0.,.24),.052))<0.)r=2.;
-vec2 h=(q-vec2(0.,.335))/vec2(.08,.118);
-if(dot(h,h)<1.)r=h.y<.3?3.:4.;
+float c=cabBar(q,vec2(0.,-.02),vec2(.12,.06),.1);
+if(c<0.)r=2.-.3*smoothstep(-.08,0.,c);
+if(cabBar(q,vec2(0.,.1),vec2(0.,.24),.052)<0.)r=2.7;
+vec2 h=(q-vec2(0.,.335))/vec2(.08,.118);float g=dot(h,h);
+if(g<1.){
+r=h.y<.42-.35*h.x*h.x?3.+.2*h.y-.25*g:4.+.2*h.y-.2*g;
+if(length((h-vec2(.38,.02))/vec2(.17,.055))<1.)r=2.74;
+if(length((h-vec2(0.,-.52))/vec2(.24,.04))<1.)r=2.85;
+}
 }
 return r;
 }
