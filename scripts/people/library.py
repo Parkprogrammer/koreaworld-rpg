@@ -18,6 +18,7 @@ import face
 import fabric
 import figure
 import garment
+import block  # noqa: F401  its garments join cut.GARMENTS
 import borrow
 import hair
 import marks

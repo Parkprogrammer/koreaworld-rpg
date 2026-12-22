@@ -4,7 +4,9 @@ import os
 import pickle
 import numpy as np
 from scipy.spatial import cKDTree
+import creases
 import cut
+import fine
 import garment
 import measure
 import mh
@@ -119,16 +121,31 @@ def swing(W, names, v, crotch, share=.95, ramp=.30):
     return W
 
 
+def options_support(wear):
+    return any(o.get('fine') is not None for _, _, o in wear)
+
+
+def support(b, v, wide=.016, lift=.003):
+    """The chest as it is under underwear: one even, rounded form for the cloth to lie on. The skin itself is not changed."""
+    J, W, names = b['J'], b['W'], b['rig'].names; arm = W[:, [i for i, n in enumerate(names) if n[:8] in ('UpperArm', 'LowerArm')]].sum(1); y, t = v[:, 1], b['t']; c = J['UpperArm.L']; go = lambda a, lo, hi: np.clip((a - lo) / (hi - lo), 0, 1)
+    k = go(y, c[1] - .24, c[1] - .19) * go(c[1] - y, .015, .065) * go(v[:, 2], c[2] + .02, c[2] + .07) * go(-arm, -.25, 0); near = np.where((k > 0) | (go(y, c[1] - .30, c[1] - .28) * (v[:, 2] > c[2]) * (arm < .3) * (y < c[1] + .03) > 0))[0]
+    area = np.zeros(len(v)); np.add.at(area, t.reshape(-1), np.repeat(np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1), 3)); i = np.where(k > 0)[0]; p = v[near]
+    w = np.exp(-((v[i][:, None] - p[None]) ** 2).sum(2) / (2 * wide ** 2)) * area[near]; w /= w.sum(1, keepdims=True); x = v.copy(); d = ((w @ p - v[i]) * b['n'][i]).sum(1); x[i, 2] += k[i] * (d + lift * go(-abs(d), -.02, 0)); return x
+
+
 def dress(b, home, wear, step=.011, shoes=(), store=None):
     """shoes: [(points in the bind pose, triangles, weights)], so that trousers fall on them. wear: [(name, kind, options)] from the skin outwards. Returns the sewn clothes, in both poses."""
     names = b['rig'].names; part = lambda keys: b['W'][:, [i for i, n in enumerate(names) if n[:4] in keys]].sum(1) > .6
     m, at = measure.measure(b); fingers, hand = part(HAND[1:]), part(HAND); whole = b['t'][~fingers[b['t']].any(1)]; palm = hand[whole].any(1)
     v, t, n = b['v'], whole, b['n']; out, worn = {}, []
+    if options_support(wear): v = support(b, support(b, support(b, v), .02)); n = garment.normals(v, b['t'])
     for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); worn.append((p, f, w)); t = np.vstack([t, f + len(v)]); m_ = garment.normals(p, f); n = np.vstack([n, m_]); v = np.vstack([v, p + m_ * .007])          # room for laces and tongue
     for name, kind, options in wear:
+        options = dict(options); lay = options.pop('fine', None)
         P, S, X, H = cut.GARMENTS[kind](home, b, m, at, step=step, **options); ps, ss = cut.assemble(P, S, X, step)
         k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind in ('trousers', 'skirt', 'chima') else True         # hands never catch in trousers, but they carry a cuff
         q = kept(store, lambda: sew.sew(ps, ss, sew.Field(v, t[k], n), hold=H), ps, ss, v, t[k], H); q['n'] = garment.normals(q['v'], q['t']); out[name] = q
+        if lay is not None: q = kept(store, lambda: fine.crease(q, sew.Field(v, t[k], n), **lay), [], 'fine 4', open(creases.__file__).read(), q['v'], q['t'], v, t[k], lay, open(fine.__file__).read()); out[name] = q
         if kind == 'trousers' and worn: q['v'] = over_heels(q['v'], worn, [b['J'][f'Foot.{s}'] for s in 'LR']); q['n'] = garment.normals(q['v'], q['t'])
         if kind == 'skirt': q['v'] = yoke(b, q['v'], at['crotch']); q['n'] = garment.normals(q['v'], q['t'])
         if kind in cut.COLLARS:
