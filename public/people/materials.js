@@ -122,11 +122,11 @@ export function createMaterials(THREE) {
         #define RE_Direct RE_Skin
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 a = pow(vec3(clamp(open * 1.12, 0., 1.)), vec3(1.30, 1.50, 1.58)); float form = .90 + .26 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);          // in shade the sky still comes mostly from above and from the side of the sun
+        { vec3 a = pow(vec3(clamp(open * 1.12, 0., 1.)), vec3(1.30, 1.50, 1.58)); float form = .96 + .22 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);          // in shade the sky still comes mostly from above and from the side of the sun
         #if NUM_DIR_LIGHTS > 0
-          form += .38 * dot(normal, directionalLights[0].direction);
+          form += .26 * dot(normal, directionalLights[0].direction);
         #endif
-          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .4, 1.45), 1., scalp); reflectedLight.indirectSpecular *= open * open; reflectedLight.directSpecular *= mix(.4, 1., open); }`]]);
+          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open; reflectedLight.directSpecular *= mix(.4, 1., open); }`]]);
   });
 
   // Vertex colour: light lost in the folds. Fibres catch light at the rim (fuzz).
