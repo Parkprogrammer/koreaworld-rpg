@@ -274,8 +274,6 @@ const owners = [
   [/^(?:src\/(?:autofly|streamer|han-geo)\.js|public\/data\/han-river\.json)$/, ['flight-contacts']],
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
-  // The materials that the WebGPU renderer translates. tests/ci-tests.mjs compares this with the scenes.
-  [/^(?:public\/(?:data\/(?:traffic-meta|streamer-shaders|landmarks-meta|han-river|stars-bsc5)\.json|app-ext\/(?:prop-wear|street-glow|skyline-light|weather|flight-lights)\.js|(?:journey\/night-sky|lib\/star-sky|traffic-ext\/exhaust|npc\/npc-places|god\/descend|props-ext\/viaduct-lights)\.js)|src\/(?:hanriver|environment|moon-disc|props\/streetlights|sky-clouds|surface-highlights|tree-wind|sign-glyphs|landmarks\/merge-glb)\.js)$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline']],
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
@@ -428,6 +426,13 @@ function helperTests(before, after, available) {
   if (picked.size) return picked;
 }
 
+// Every file that the WebGPU scenes load, read from the scenes, so that a new one needs no line here.
+let sceneFiles;
+export function webgpuScenes() {
+  return sceneFiles ||= new Set(['tests/webgpu/scenes.js', ...readdirSync('tests/webgpu/scenes').map(f => 'tests/webgpu/scenes/' + f)]
+    .flatMap(f => [...readFileSync(f, 'utf8').matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
+}
+
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
   // A shader source stands for the JSON file built from it (scripts/shaders.mjs).
   const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f))
@@ -446,6 +451,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     }
     for (const name of shared.get(f) || []) add(name + '.mjs', f);
     if (dirname(f) === 'tests' && available.has(basename(f))) add(basename(f), f);
+    if (available.has('webgpu-parity.mjs') && webgpuScenes().has(f)) add('webgpu-parity.mjs', f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
     if (available.has(sibling) && sibling !== 'index.mjs') add(sibling, f);
     for (const [pattern, names] of owners) {

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { admit, assemble, blame, failedTests, missing, nextTrials, split, within } from '../scripts/merge-train.mjs';
+import { admit, assemble, blame, failedTests, missing, nextTrials, publishing, split, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -108,9 +108,21 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// The site changes at most every 20 minutes, except for an urgent fix, and nothing that landed is forgotten.
+const at = m => new Date(m * 60e3).toISOString(), site = (m, head_sha, conclusion) => ({ created_at: at(m), head_sha, conclusion, status: conclusion ? 'completed' : 'in_progress' });
+assert.equal(publishing([], 'b', 0), 'now');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 19 * 60e3), 'later');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 19 * 60e3, true), 'now');
+assert.equal(publishing([site(0, 'a', 'success')], 'b', 20 * 60e3), 'now');
+assert.equal(publishing([site(9, 'b', 'cancelled'), site(0, 'a', 'success')], 'b', 21 * 60e3), 'now', 'a cancelled deploy does not count');
+for (const done of ['success', null]) assert.equal(publishing([site(0, 'b', done)], 'b', 60 * 60e3, true), 'done');
+assert.equal(publishing([site(0, 'b', 'failure')], 'b', 20 * 60e3), 'now', 'a failed deploy is tried again');
+assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  push:/m, 'only the train publishes');
 // The job that can write must take its code from main only.
 const yml = readFileSync('.github/workflows/merge-train.yml', 'utf8');
 assert.match(yml, /ref: main/);
+assert.match(yml, /^ +tests\/webgpu\/$/m, 'choosing tests reads the WebGPU scenes');
+assert.match(yml, /^  push:\n    branches: \[main\]/m, 'a PR merged by hand is published too');
 assert.doesNotMatch(yml, /head\.(ref|sha)|npm (ci|install|run)/);
 const blamer = readFileSync('.github/workflows/merge-train-blame.yml', 'utf8');
 assert.match(blamer, /permissions:\n  contents: read\n/);
