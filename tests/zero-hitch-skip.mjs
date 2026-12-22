@@ -119,6 +119,19 @@ await test('컨텍스트가 복구되어 프로그램 목록이 새로 생겨도
   renderer.list = [['scene', a]]; zh.renderFrame(); renderer.info.programs = []; a.p = null;
   zh.renderFrame(); assert.equal(zh.info.skips, 1); assert.equal(log.blocked, 0); zh.dispose();
 });
+await test('컨텍스트가 복구된 뒤에도 차량을 두 번 그리지 않는다', () => {
+  const { scene, camera, log } = rig(), P = {}, plain = { name: 'plain' }, mat = { name: 'car', plain };
+  const gl = { ANY_SAMPLES_PASSED: 1, QUERY_RESULT: 2, QUERY_RESULT_AVAILABLE: 3, now: 0, createQuery: () => ({ of: gl.now }), deleteQuery() {}, beginQuery() {}, endQuery() {}, getQueryParameter: q => q.of === gl.now };
+  const table = () => { const t = new Map(); return { get: m => { if (!t.has(m)) t.set(m, m === mat ? { currentProgram: { isReady: () => true } } : {}); return t.get(m); } }; };
+  const renderer = Object.assign(P, { getContext: () => gl, info: { programs: [] }, properties: table(), extensions: { has: () => true }, compile: () => [],
+    renderBufferDirect(c, s, g, m) { log.drawn.push(m.name); }, render(s, c) { this.renderBufferDirect(c, scene, null, mat, { visible: true, count: 1 }); } });
+  const zh = createZeroHitch({ renderer, scene, camera }), frame = () => { log.drawn.length = 0; zh.renderFrame(); return log.drawn.join(); };
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car');
+  assert.equal(frame(), 'car');
+  frame(); gl.now++; renderer.properties = table(); // 확인이 끝나기 전에 잃어도 옛 질의를 기다리지 않는다
+  assert.equal(frame(), 'plain,car'); gl.now++; renderer.properties = table();
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car'); assert.equal(frame(), 'car'); zh.dispose();
+});
 await test('병렬 컴파일을 모르는 브라우저에서는 아무것도 바꾸지 않는다', () => {
   const { renderer, log, zh, draw0 } = rig({ ext: false });
   assert.equal(renderer.renderBufferDirect, draw0);
@@ -157,6 +170,16 @@ await test('준비됐다는데 아무것도 그리지 못하는 차량 셰이더
 await test('가려져 둘 다 안 보인 차로는 실패를 판정하지 않는다', () => {
   const t = vehicle({ ready: 1 }); t.car.obj.hidden = true; for (let i = 0; i < 9; i++) t.frame();
   t.car.obj.hidden = false; t.frame(); t.frame(); assert.equal(t.frame(), 'car'); t.zh.dispose();
+});
+
+await test('가려진 동안 뗐다 다시 붙인 물체(프로필 사진을 찍은 몸)도 셰이더가 끝나면 보인다', async () => {
+  const { scene, renderer, zh } = rig(), mat = new THREE.MeshBasicMaterial(), state = { currentProgram: null }; let ready = false;
+  renderer.properties.get = m => (m === mat ? state : {});
+  renderer.compile = () => { state.currentProgram ||= { isReady: () => ready }; return [mat]; };
+  const body = new THREE.Mesh(new THREE.BufferGeometry(), mat), host = new THREE.Group(); scene.add(host); host.add(body);
+  assert.equal(body.visible, false); state.currentProgram = null; // 사진 장면은 조명이 달라 셰이더를 또 만든다
+  new THREE.Scene().add(body); host.add(body); ready = true;
+  await new Promise(r => setTimeout(r, 40)); assert.equal(body.visible, true); assert.equal(Object.getOwnPropertyDescriptor(body, 'visible').get, undefined); zh.dispose();
 });
 
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지
