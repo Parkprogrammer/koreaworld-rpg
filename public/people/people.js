@@ -123,20 +123,26 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = pieces.at(-1).sole ?? -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
-    const person = { group, bones, drape, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), lies: worn.some(o => isSkirt(o.p)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose() { disposables.forEach(d => d.dispose()); if (pictures) used.splice(0).forEach(pictures.drop); skeleton.dispose(); group.removeFromParent(); } };
+    const person = { group, bones, drape, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), lies: worn.some(o => isSkirt(o.p)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose: ending({ disposables, used, pictures, skeleton, group }) };
     const cloth = group.children.filter(m => /^cloth-/.test(m.name)).map(({ geometry: g }) => ({ position: g.attributes.position.array, sit: g.poses && g.morphAttributes.position[Math.max(0, g.poses.indexOf('sit'))].array, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }));
     person.lap = measureLap(Object.fromEntries(list.map(b => [b.name, { p: b.bindP, q: b.bindQ }])), list.map(b => b.name), cloth); const lay = createLap(bones, list, person.lap);
     const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0)), seats, person.knees, person.lies); const under = ground?.make(person); if (under) disposables.push(under); 
-    // call after every change of the pose, with the seconds since the last one if hair should move
-    person.settle = dt => {
-      lay(); if (seats.length || pieces.some(p => p.skirt)) hang(); under?.settle(); if (!swing || !dt) return;
-      bones.Head.updateWorldMatrix(true, false); const e = bones.Head.matrixWorld.elements, o = swing.step(dt, e[12], e[14], Math.atan2(e[8], e[10])), g = group.matrixWorld.elements, k = 1 / (g[0] * g[0] + g[2] * g[2] || 1); // back into the person's own axes
-      sway.value = [(o[0] * g[0] + o[2] * g[2]) * k, 0, (o[0] * g[8] + o[2] * g[10]) * k, o[3]];
-    };
+    if (pictures) person.drape = draped; // every pose was draped above
+    person.settle = settling({ bones, group, lay, hang: seats.length || pieces.some(p => p.skirt) ? hang : null, under, swing, sway });
     return person;
   }
   return { make, pack, texture, clock: mats.clock };
 }
+
+// What stays with a person is made out here: a function made inside make() would keep every opened pack of theirs in memory.
+// settle: call after every change of the pose, with the seconds since the last one if hair should move
+const settling = ({ bones, group, lay, hang, under, swing, sway }) => dt => {
+  lay(); hang?.(); under?.settle(); if (!swing || !dt) return;
+  bones.Head.updateWorldMatrix(true, false); const e = bones.Head.matrixWorld.elements, o = swing.step(dt, e[12], e[14], Math.atan2(e[8], e[10])), g = group.matrixWorld.elements, k = 1 / (g[0] * g[0] + g[2] * g[2] || 1); // back into the person's own axes
+  sway.value = [(o[0] * g[0] + o[2] * g[2]) * k, 0, (o[0] * g[8] + o[2] * g[10]) * k, o[3]];
+};
+const draped = () => {};
+const ending = ({ disposables, used, pictures, skeleton, group }) => () => { disposables.forEach(d => d.dispose()); if (pictures) used.splice(0).forEach(pictures.drop); skeleton.dispose(); group.removeFromParent(); };
 
 const STRIDE = .8; // radians: from here on a skirt slows the thigh down
 const wholeSkin = body => body.a.whole ||= body.a['skin.t'].map(i => body.a['skin.from'][i]);
