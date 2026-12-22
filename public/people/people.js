@@ -50,10 +50,10 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
     const sk = part('skin'), gs = geometry(sk, bn, bareSkin(sk.t, sk.from, pieces)), col = new Float32Array(sk.from.length * 3);
     sk.from.forEach((b, i) => { col[i * 3] = scalp ? (scalp[b] || 0) * thinly : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
     gs.setAttribute('color', attr(col, 3)); gs.setAttribute('lid', attr(pick(body.a.lid, sk.from, 4), 4, true)); moves.tag(gs, sk.from);
-    add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, nails: look.nails, face: live }));
+    add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, makeup: look.makeup, nails: look.nails, face: live }));
     const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, size: look.irisSize, face: live }), { cast: false });
     const te = part('teeth'); add('teeth', moves.tag(geometry(te, flat(te), []), te.from), mats.teeth({ age: look.skinAge, face: live }), { cast: false });
-    const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => x * .3 + [.003, .0022, .0016][i]);
+    const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => Math.min(x, .16) * .7 + [.030, .0150, .0085][i] * (look.sex === 'm' ? .2 : .8));
     add('lashes', moves.tag(geometry(la, flat(la), []), la.from), mats.lash({ map: lineMap, colour: [.006, .0045, .004], powder: 1, opacity: look.lashes ?? 1, face: live }), { cast: false, order: 1 });
     add('brows', moves.tag(geometry(br, flat(br), []), br.from), mats.lash({ map: lineMap, colour: ink, opacity: bs.density ?? .9, powder: (bs.powder ?? .5), cell: browCell(bs.style, bs.up), near: .004, face: live }), { cast: false, order: 1 });
 
