@@ -110,8 +110,8 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
 // 111회차: 아침을 거르는 습관은 나이대별 결식률(2024 국민건강영양조사)을 따르고, 거르는 사람은 점심 앞에 더 배고프다
 {
   const share = (lo, n = 20000) => { let k = 0; for (let i = 0; i < n; i++) k += skipsBreakfast({ uuid: 'bf' + lo + ':' + i, age: lo + i % 10 }); return k / n; };
-  for (const [lo, want] of [[10, .355], [20, .621], [30, .468], [40, .391], [50, .253], [70, .049]]) assert.ok(Math.abs(share(lo) - want) < .012, `breakfast skipping at ${lo}: ${share(lo)}`);
-  assert.equal(skipsBreakfast({ uuid: 'child', age: 6 }), false); assert.equal(skipsBreakfast({ uuid: 'a', age: 25 }), skipsBreakfast({ uuid: 'a', age: 25 }));
+  for (const [lo, want] of [[0, .09], [10, .355], [20, .621], [30, .468], [40, .391], [50, .253], [60, .11], [70, .049]]) assert.ok(Math.abs(share(lo) - want) < .012, `breakfast skipping at ${lo}: ${share(lo)}`);
+  assert.equal(skipsBreakfast({ uuid: 'a', age: 25 }), skipsBreakfast({ uuid: 'a', age: 25 }));
   const plan = [[0, 7, 'home_rest', 'home', 1, 1, 'sleep'], [7, 9, 'home_rest', 'home', 1, 1, 'home_rest'], [9, 13, 'work_focus', 'work', 1.2, 1, 'work']];
   let a, b; for (let i = 0; !(a && b); i++) { const n = { uuid: 'bfp' + i, age: 25, plan }; if (skipsBreakfast(n)) a ||= n; else b ||= n; }
   assert.ok(dailyNeeds(a, 11.5).hun < dailyNeeds(b, 11.5).hun - .1, 'a breakfast skipper is hungrier before lunch');
