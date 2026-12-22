@@ -434,6 +434,13 @@ function helperTests(before, after, available) {
   if (picked.size) return picked;
 }
 
+// A test that checks the text of a shared program file breaks when that text changes, whatever the short list above says
+// (tree-lamps.mjs reads npc.js). These take seconds. The world simulations below take longer and run overnight.
+const readsCode = (source, ref) => /\.m?js$/.test(ref) && new RegExp(`readFileSync\\((?:new URL\\()?['"\x60]${ref.replace(/[.]/g, '\\.')}['"\x60]`).test(source);
+const slowReaders = new Set(['regional-hwaseong-walls', 'regional-taxi-stands', 'regional-beach-nights', 'regional-daejeon-eunhaeng', 'regional-jeju', 'regional-taehwa-garden',
+  'regional-gwangju-chungjang', 'regional-seongan-ped-street', 'regional-plates-day-walks', 'regional-jeju-harbour', 'regional-hahoe-village', 'regional-street-trees',
+  'traffic-long-jump', 'highway-headway', 'post-delivery', 'grand-central', 'rest-vehicles', 'korea-street-life', 'i18n-coverage'].map(n => n + '.mjs'));
+
 // Every file that the WebGPU scenes load, read from the scenes, so that a new one needs no line here.
 // The planning jobs check out only a few files, so there the scenes come from git.
 let sceneFiles;
@@ -482,7 +489,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
       // those checks should run it alone, unless it was removed or renamed.
       if (name === 'north-map.mjs' && match?.startsWith('tests/') &&
           imports[name].includes(match.slice(6)) && available.has(match.slice(6))) continue;
-      if (match && !shared.has(match)) { add(name, match); break; }
+      if (match && (!shared.has(match) || readsCode(source, ref) && !slowReaders.has(name))) { add(name, match); break; }
     }
   }
   const geometry = [...changes].some(f => /^(?:src\/(?:chunk-|worker-|streamer|districts|landmarks)|public\/(?:chunks\/|korea\/|zones\/|snu\/|structs\/|models\/|data\/(?:landmarks|world-static|road))|scripts\/(?:build-|audit-conflicts))/.test(f));
