@@ -2,7 +2,7 @@
 // 17 inch wire-spoked wheels, round lamp in a cowl on the handlebar, pressed spine frame, broad leg shields, lying single cylinder,
 // two chrome dampers, flat bench seat. Metres, +Z forward, +X left, ground at y = 0. Original design without a maker's marks,
 // proportions follow the class (wheelbase 1.22 m, seat .77 m), all of it estimated.
-// Saddle, foot bar and grips are the contact points of the shared rider (scooter.js seated).
+// Saddle, foot bar and grips are the contact points of the shared rider (rider.js).
 import { add, mix, TAU } from '../../../public/traffic-ext/bike-kit.js';
 
 const tyre = 0x17191c, black = 0x1b1f25, satin = 0x2b313a, slate = 0x454f5a, cast = 0x7d878f, steel = 0x9aa6ad, chrome = 0xc8cccc;
