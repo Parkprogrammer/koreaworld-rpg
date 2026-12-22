@@ -1602,7 +1602,7 @@ export function createLandmarkManager({
     groundFit().then(G => {
       if (disposed || gen !== e.nearGen || !e.fitMs) { e.fitPending = false; return; }
       if (!G) { e.fitPending = false; e.fitErr = 'landmark-ground.js: ' + (groundFitErr || 'load failed'); return; }
-      const ms = e.fitMs, done = f => { e.fitPending = false; e.fit = f; e.fitRuns = 0; e.fitErr = f ? '' : 'prepare: no house polygons'; e.fitMs = null; };
+      const ms = e.fitMs, done = f => { e.fitPending = false; e.fit = f; e.fitRuns = 0; e.fitErr = f ? '' : 'no houses'; e.fitMs = null; };
       // prepareSteps: the same fit in 6 ms slices (one hanok village took 130 to 190 ms in a single task); node or old module: in one go
       const it = typeof document !== 'undefined' && G.prepareSteps?.(e, ms);
       if (!it) { try { e.fit = G.prepare(e, ms); done(e.fit); } catch (err) { e.fitPending = false; e.fitErr = String(err); e.fitMs = null; } return; }
@@ -1721,7 +1721,7 @@ export function createLandmarkManager({
         if (disposed || gen !== e.nearGen) return e;
         e.nearPromise = null; // 네트워크 실패 시 다음 접근에서 재시도 (2s, 4s, ... 최대 60s 간격: 매 프레임 재요청 폭주 방지)
         e.retryAt = performance.now() + Math.min(60000, 2000 * 2 ** (e.fails = (e.fails || 0) + 1) / 2);
-        console.warn('[landmarks] near builder load failed', e.id, e.fails, err);
+        console.warn('[landmarks] load failed', e.id, e.fails, err);
         return e;
       });
     }
