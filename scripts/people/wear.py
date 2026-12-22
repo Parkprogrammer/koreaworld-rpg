@@ -74,7 +74,7 @@ def kept(store, make, panels, *inputs):
     return pickle.load(open(path, 'rb'))
 
 
-SKIRTED = ('coat', 'skirt', 'dress')
+SKIRTED = ('coat', 'blazer', 'skirt', 'dress')
 
 
 def ankles(W, names, share=.3):
@@ -110,9 +110,9 @@ def yoke(b, v, crotch, room=.001, low=.055, flare=.8):
     return v
 
 
-def swing(W, names, v, crotch, share=.95):
+def swing(W, names, v, crotch, share=.95, ramp=.30):
     """Cloth that hangs around both legs follows them half way and evenly from left to right, so the hem stays level."""
-    W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / .30, 0, 1); k = np.maximum(all_, d) * share
+    W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / ramp, 0, 1); k = np.maximum(all_, d) * share
     side = np.clip(v[:, 0] / .18 + .5, 0, 1); side = side * side * (3 - 2 * side); rest = W.copy(); rest[:, legs[0] + legs[1]] = 0; rest[:, names.index('Hips')] += 1e-6; rest /= rest.sum(1, keepdims=True); W = rest * (1 - k)[:, None]
     W[:, legs[0][0]] += k * side; W[:, legs[1][0]] += k * (1 - side)
     return W
@@ -137,6 +137,6 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
         if options.get('crop'):                                  # a short leg ends above the knee and never bends with it
             for s in 'LR': k = [names.index(f'{n}.{s}') for n in ('LowerLeg', 'Foot', 'Toe')]; q['W'][:, names.index(f'UpperLeg.{s}')] += q['W'][:, k].sum(1); q['W'][:, k] = 0
         elif kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
-        if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
+        if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'], ramp=.15 if kind in ('coat', 'blazer') else .30)
         q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out
