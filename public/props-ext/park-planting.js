@@ -216,9 +216,9 @@ export function drawAtlas(cv) {
   const leaf = (x, y, a, l, w, v) => { g.save(); g.translate(x, y); g.rotate(a); for (const s of [1, -1]) { g.fillStyle = grey(Math.min(1, v * (s > 0 ? 1 : .8))); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, s * w, l, 0); g.closePath(); g.fill(); } g.strokeStyle = grey(Math.min(1, v * 1.2), .7); g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore(); };
   const tile = (i, f) => { g.save(); g.translate(i % 4 * 256, i >> 2 << 8); g.beginPath(); g.rect(3, 3, 250, 250); g.clip(); f(); g.restore(); };
   // sprig cards: twigs from the middle outwards, leaves in pairs (small and oval) or in whorls at the tips (azalea)
-  const sprig = (l, w, n) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r() * .5, L = 66 + r() * 46; g.strokeStyle = grey(.35); g.lineWidth = 2.5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * L, 128 + Math.sin(a) * L); g.stroke(); for (let t = .18; t <= 1; t += .13) for (const s of [1, -1]) leaf(128 + Math.cos(a) * L * t, 128 + Math.sin(a) * L * t, a + s * (.55 + r() * .5), l * (.8 + r() * .4), w, .5 + .42 * t * r() + .18 * t); leaf(128 + Math.cos(a) * L, 128 + Math.sin(a) * L, a, l, w, .95); } };
-  tile(0, () => sprig(27, 13, 9));
-  tile(1, () => { sprig(38, 12, 6); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } });
+  const sprig = (l, w, n, step) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + r() * .5, L = l < 20 ? 78 + r() * 30 : 66 + r() * 46; g.strokeStyle = grey(.35); g.lineWidth = 2.5; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * L, 128 + Math.sin(a) * L); g.stroke(); for (let t = .18; t <= 1; t += step) for (const s of [1, -1]) leaf(128 + Math.cos(a) * L * t, 128 + Math.sin(a) * L * t, a + s * (.55 + r() * .5), l * (.8 + r() * .4), w, .5 + .42 * t * r() + .18 * t); leaf(128 + Math.cos(a) * L, 128 + Math.sin(a) * L, a, l, w, .95); } };
+  tile(0, () => sprig(18, 9.5, 19, .085));
+  tile(1, () => { sprig(38, 12, 6, .13); for (let k = 0; k < 9; k++) { const x = 40 + r() * 176, y = 40 + r() * 176; for (let j = 0; j < 6; j++) leaf(x, y, j * 1.05 + r() * .3, 34, 11, .62 + r() * .36); } });
   tile(2, () => { for (let k = 0; k < 30; k++) { const x = 32 + r() * 192, y = 32 + r() * 192, a0 = r() * 6, R = 21 + r() * 7; if ((x - 128) ** 2 + (y - 128) ** 2 > 104 ** 2) continue; const v = .72 + r() * .28; for (let j = 0; j < 5; j++) { const a = a0 + j * 1.2566; g.fillStyle = grey(v * (.9 + .1 * (j % 2))); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .58, R * .36, a, 0, 6.3); g.fill(); } g.fillStyle = grey(.45); g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); } });
   tile(3, () => { g.fillStyle = grey(.2); g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) leaf(r() * 256, r() * 256, r() * 6.3, 20 + r() * 10, 9, .25 + .7 * (k / 900) * r() + .1); });
   const blades = (n, wide, spread, lo, hi, tip) => { for (let k = 0; k < n; k++) { const x0 = 128 + (r() - .5) * 60, dx = (r() - .5) * spread, h = lo + r() * (hi - lo), x1 = Math.max(12, Math.min(244, x0 + dx)), v = .55 + r() * .45, droop = Math.abs(dx) * .35; const gr = g.createLinearGradient(0, 252, 0, 252 - h); gr.addColorStop(0, grey(v * .6)); gr.addColorStop(1, grey(v)); g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wide, 253); g.quadraticCurveTo(x0 + dx * .1 - wide, 252 - h * .8, x1, 252 - h + droop); g.quadraticCurveTo(x0 + dx * .1 + wide, 252 - h * .74, x0 + wide, 253); g.fill(); tip?.(x1, 252 - h + droop, dx, r); } };
@@ -320,7 +320,7 @@ export function createParkPlanting({ THREE }, scene) {
   const get = f => fetch(new URL('data/' + f, document.baseURI)).then(r => r.json());
   let raw = null;
   get('seoul-park-boundaries.json').then(j => { raw = j.parks; }, () => {});
-  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => !OPEN_LAWN.has(p.nm)); }, () => {});
+  get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => !OPEN_LAWN.has(p.nm) && !/한강|서울함/.test(p.nm)); }, () => {});
 
   function build() {
     const cv = document.createElement('canvas'), img = drawAtlas(cv); if (!img) return false;
@@ -386,7 +386,8 @@ export function createParkPlanting({ THREE }, scene) {
     for (const [k, j] of jobs) {
       let r; do r = j.gen.next(); while (!r.done && performance.now() - t0 < 3);
       if (!r.done) { more = true; break; }
-      jobs.delete(k); done.set(k, pack(r.value, (j.x0 + j.x1) / 2, (j.z0 + j.z1) / 2)); ver++; more = true; break;
+      if (!j.out) { j.out = r.value; j.gen = { next: () => ({ done: true }) }; more = true; break; } // flatten it in the next frame
+      jobs.delete(k); done.set(k, pack(j.out, (j.x0 + j.x1) / 2, (j.z0 + j.z1) / 2)); ver++; more = true; break;
     }
     // trees go in a tile at a time
     if (!more) for (const d of done.values()) if (d.tr.length) { d.tr.pop()(); more = true; break; }
