@@ -3,6 +3,8 @@ import * as baked from '../public/metro/capital-stops.js';
 import { capitalNetwork } from '../public/metro/capital-network.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { decodeChunk } from '../src/chunk-format.js';
+import { segDist } from '../src/props/streetlight-placement.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import { METRO_DATA } from '../public/journey/metro-data.js';
 import { applySeoulRoutes } from '../scripts/lib/seoul-metro-routes.mjs';
@@ -271,7 +273,35 @@ console.log('[PASS] shared time with skewed client clocks');
 {
   const {railNetwork,railAlignment,railLines}=await import('../public/metro/intercity.js');
   const {corridors}=await import('../public/metro/intercity-tracks.js');
-  const {stations,services}=railNetwork(json('chunks/manifest.json').origin);
+  const {origin,chunks}=json('chunks/manifest.json');
+  const {stations,services}=railNetwork(origin);
+  // Sample the actual paired tracks after platform offsets and curve smoothing.
+  // Cover the Seoul throat, Noryangjin, Daebang, Singil, Yeongdeungpo and Guro.
+  const walls=new Map(['-2,3','-7,11','-10,11','-11,11','-13,11','-18,14'].map(key=>{
+    const raw=readFileSync(new URL('../public/chunks/'+chunks[key].file,import.meta.url));
+    const {buildings}=decodeChunk(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
+    return [key,buildings.map(({pts:p})=>{
+      const xs=p.filter((_,i)=>!(i%2)),zs=p.filter((_,i)=>i%2);
+      return {p,x0:Math.min(...xs)-3,x1:Math.max(...xs)+3,z0:Math.min(...zs)-3,z1:Math.max(...zs)+3};
+    })];
+  }));
+  function checkClearance(track,line) {
+    const visited=new Set();
+    for(let d=0;d<track.length;d+=2) {
+      const {x,z}=track.at(d);
+      const key=Math.floor(x/500)+','+Math.floor(z/500);
+      if(!walls.has(key)) continue;
+      visited.add(key);
+      for(const {p,x0,x1,z0,z1} of walls.get(key)) {
+        if(x<x0 || x>x1 || z<z0 || z>z1) continue;
+        for(let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
+          if(segDist(x,z,p[j],p[j+1],p[i],p[i+1])<3)
+            assert.fail(line+' rail too close to wall at '+x+','+z);
+        }
+      }
+    }
+    assert.ok(visited.has('-10,11') && visited.has('-11,11'),line+' missed Daebang or Singil');
+  }
   const table=createTimetable(stations,services,()=>7,(a,b,line)=>railAlignment(a,b,line,corridors));
   const rooms=new Set();
   assert.equal(services.length,9);
@@ -288,6 +318,8 @@ console.log('[PASS] shared time with skewed client clocks');
     assert.equal(railLines[line].maxKmh,maxKmh);
     let fastest=0;
     for(const [i,track] of run.tracks.entries()) {
+      if((ids[i]==='rail-1' || ids[i+1]==='rail-1') &&
+         [ids[i],ids[i+1]].some(id=>id==='rail-0' || id==='rail-10')) checkClearance(track,line);
       const dep=(500*run.headway+run.times[i])*1000;
       const arr=(500*run.headway+run.times[i+1])*1000;
       const ride=rideAt(run,500,(dep+DWELL*1000+arr)/2);
