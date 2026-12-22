@@ -195,3 +195,37 @@ def slides(q, base, colour, pixels, bed=(.40, .39, .37)):
         for y in np.arange(lo[1] + .004 + (i % 2) * .00325, hi[1], .0065): S.fill('bed', np.array([x, y]) + DOT[::2] * .0016, .6, gain=1.06, soft=.0004)
     P.welt(np.array(colour) * .96, np.array(colour) * .96, None, np.array(colour) * .7, [(.007, -.5)])
     return P.done(base, weave='pores', amt=.12, fuzz=0, rough=.60)
+
+
+def loafers(q, base, colour, pixels, sole=(.030, .024, .020), thread=(.30, .27, .24)):
+    """Slip-on leather shoe: a raised seam around the vamp and a strap across it."""
+    P = Paint(q, colour, pixels); S = P.S; S.noise(.03, .02); P.grain(deep=.045); t = q['o']['throat']
+    for g in ('In', 'Out'):
+        n = 'upper' + g; c = P.path(g, [(t - .10, .99), (t + .04, .80), (.70, .70), (.82, .74), (.90, .88), (.915, 1)]); S.line(n, c, .0040, 1.3, soft=.0012); S.shade(n, c, .0060, .74, .0016)          # the gathered seam
+        for a in range(3, 38, 2): S.line(n, np.array([c[a], c[a] + (c[a + 1] - c[a - 1])[::-1] * [-1, 1] / np.linalg.norm(c[a + 1] - c[a - 1]) * .0032]), .0009, -.7, soft=.0004)
+        P.overlay(g, [(t + .025, 1), (t + .03, .72), (t + .005, .36), (t - .02, 0), (t + .065, 0), (t + .085, .36), (t + .115, .72), (t + .12, 1)], None, 1.1, thread, .97)
+        P.seam(g, [(.085, 1), (.10, .6), (.11, 0)], thread, (.0020,)); S.shade(n, P.path(g, [(.93, .3), (.98, .6), (1, .9)]), .02, .90, .010)
+    P.creases(4, -.24, (.72, .77)); P.lining((.38, .27, .17)); P.welt(None, sole, (.20, .17, .13), np.array(sole) * .8, [(.0050, -.4), (.0095, -.3)])
+    return P.done(base, weave='pores', amt=.22, fuzz=0, rough=.36)
+
+
+def work_boots(q, base, colour, pixels, sole=(.040, .037, .034), thread=(.52, .47, .36), lace=(.12, .11, .10), lining=(.22, .20, .18)):
+    """Safety boot: stout leather, toe cap, padded top edge, heavy rubber sole."""
+    P = Paint(q, colour, pixels); S = P.S; S.noise(.05, .02); P.grain(.0019, .09); h = P.made.shaft_rows; p = q['panels']['shaft'].p; a, b = p[:, 0].min(), p[:, 0].max(); top = h[-4]
+    for g in ('In', 'Out'):
+        P.seam(g, [(.80, 0), (.775, .35), (.75, .7), (.74, 1)], thread, (.0022, .0044), flip=-1); n = 'upper' + g; S.shade(n, P.path(g, [(.9, .2), (.98, .5), (1, .9)]), .03, .88, .012)
+        P.overlay(g, [(0, .02), (.17, .02), (.20, .4), (.16, .8), (.06, .98), (0, 1)], None, .8, thread, .94); P.seam(g, [(.44, 0), (.47, .4), (.52, .75), (.53, 1)], thread, (.0022, .0044), flip=1)
+    for y in (top - .030, top - .016): l = np.array([[a, y], [b, y]]); S.line('shaft', l, .0022, -1.1, soft=.0010); S.shade('shaft', l, .008, .80, .003); S.stitches('shaft', l + [0, .003], thread, .0022, .0011, .0005)
+    for x in (a, b): S.line('shaft', np.array([[x, 0], [x, top]]), .0024, -.6, soft=.0006); S.stitches('shaft', np.array([[x + .004 * np.sign(-x), 0], [x + .004 * np.sign(-x), top]]), thread, .0021, .0010, .0005)
+    for m in (-(b - a) * .34, (b - a) * .34): S.stitches('shaft', np.array([[m, .002], [m * 1.04, top - .032]]), thread, .0021, .0010, .0005); S.shade('shaft', np.array([[m, .002], [m * 1.04, top - .032]]), .003, .82, .001)
+    P.lace(lace); P.eyelets((.35, .35, .36)); P.creases(4, -.34, (.64, .71)); P.lining(lining); P.welt(None, sole, thread, np.array(sole) * .8, [(.0060, -.8), (.0125, -.6)]); w = q['panels']['wall'].p; lo = w[:, 1].min()
+    for x in np.arange(w[:, 0].min(), w[:, 0].max(), .015): S.fill('wall', np.array([[x, lo - .002], [x + .006, lo - .002], [x + .0045, lo + .011], [x + .0015, lo + .011]]), -2., gain=.5)
+    return P.done(base, weave='pores', amt=.34, fuzz=0, rough=.58)
+
+
+def gomusin(q, base, colour, pixels):
+    """Rubber shoe worn with hanbok: one smooth piece with a thin rim, sole in the same colour."""
+    P = Paint(q, colour, pixels); S = P.S; S.noise(.02, .02); c = np.array(colour)
+    for g in ('In', 'Out'): S.line('upper' + g, P.path(g, [(.02, .93), (.3, .92), (.62, .92), (.72, .94)]), .0016, .6, soft=.0006); S.shade('upper' + g, P.path(g, [(.02, .90), (.3, .89), (.62, .89), (.72, .91)]), .0016, .88, .0008)
+    P.lining(c * .86); P.welt(c * .96, c * .96, None, c * .8, [(.003, -.3)])
+    return P.done(base, weave='pores', amt=.06, fuzz=0, rough=.34)

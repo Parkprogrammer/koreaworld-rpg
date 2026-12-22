@@ -1,6 +1,18 @@
 {
+ "air_brake": [
+  "own/air_brake.mp3"
+ ],
  "bike": [
   "bike.mp3"
+ ],
+ "boat_engine": [
+  "own/boat_engine.mp3"
+ ],
+ "boat_horn": [
+  "own/boat_horn.mp3"
+ ],
+ "boat_wash": [
+  "own/boat_wash.mp3"
  ],
  "bus_door": [
   "bus_door.mp3"
@@ -16,6 +28,9 @@
  ],
  "crash_small": [
   "crash_small.mp3"
+ ],
+ "crossing_bell": [
+  "own/crossing_bell.mp3"
  ],
  "descend": [
   "descend.mp3"
@@ -50,6 +65,12 @@
  "firework": [
   "firework.mp3"
  ],
+ "fountain": [
+  "water_jet.mp3"
+ ],
+ "gear": [
+  "own/gear.mp3"
+ ],
  "heli": [
   "heli.mp3"
  ],
@@ -81,6 +102,12 @@
  ],
  "hydrant": [
   "hydrant.mp3"
+ ],
+ "jet_idle": [
+  "own/jet_idle.mp3"
+ ],
+ "jet_roar": [
+  "own/jet_roar.mp3"
  ],
  "kiosk_tap": [
   "kiosk_tap.mp3"
@@ -233,6 +260,33 @@
   "thunder_1.mp3",
   "thunder_2.mp3"
  ],
+ "touchdown": [
+  "own/touchdown.mp3"
+ ],
+ "tractor": [
+  "own/tractor.mp3"
+ ],
+ "traffic_diesel": [
+  "engine_diesel.mp3"
+ ],
+ "traffic_ev": [
+  "road.mp3"
+ ],
+ "traffic_moto": [
+  "engine_moto.mp3"
+ ],
+ "traffic_near": [
+  "engine_car.mp3"
+ ],
+ "train_diesel": [
+  "own/train_diesel.mp3"
+ ],
+ "train_electric": [
+  "own/train_electric.mp3"
+ ],
+ "train_horn": [
+  "own/train_horn.mp3"
+ ],
  "tree_fall": [
   "tree_fall.mp3"
  ],
@@ -242,10 +296,13 @@
  "wind": [
   "wind.mp3"
  ],
+ "wings": [
+  "own/wings.mp3"
+ ],
  "yaho": [
   "yaho.mp3"
  ],
- "traffic_near": [
-  "engine_car.mp3"
+ "yard_engine": [
+  "engine_diesel.mp3"
  ]
 }

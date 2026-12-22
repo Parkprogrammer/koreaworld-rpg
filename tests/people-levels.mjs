@@ -23,13 +23,13 @@ import { SLOTS } from '../public/people/parts-layout.js';
 {
   const tex = () => ({ value: new THREE.Texture() }), pair = () => ({ c: { name: 'c' + pair.n, at: 'at_big', texture: tex() }, n: { name: 'n' + pair.n++, at: 'at_big', texture: tex() } }); pair.n = 0;
   const art = { plain: () => new THREE.Texture(), skin: { name: 'aSkin', at: 'at_skin', texture: tex() }, old: { name: 'aOld', at: 'at_old', texture: tex() }, weave: { name: 'aWeave', at: 'at_weave', texture: tex() }, big: pair(), small: pair() };
-  const size = [30, 30], B = createBatches({ THREE, renderer: {}, live: 4, people: 8, art, sizes: { skin: size, eyes: size, teeth: size, lash: size, cloth: size, hair: size, far: size } }); let seen = 0;
+  const size = [30, 30], B = createBatches({ THREE, renderer: {}, live: 4, people: 8, art, sizes: { skin: size, eyes: size, teeth: size, lash: size, cloth: size, hair: size, prop: size, far: size } }); let seen = 0;
   for (const [kind, s] of Object.entries(B.stores)) {
     const m = s.mesh.material, lib = THREE.ShaderLib[m.isMeshBasicMaterial ? 'basic' : 'physical'], sh = { uniforms: THREE.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
     m.onBeforeCompile(sh, {}); assert.match(sh.vertexShader, /getIndirectIndex\(gl_DrawID\)/, kind); seen++;
     if (kind === 'far' || kind === 'ground') continue; for (const name of Object.keys(B.layouts[kind])) assert.doesNotMatch(sh.vertexShader + sh.fragmentShader, new RegExp(`uniform\\s+\\w+\\s+${name}\\s*;`), `${kind}: ${name} is still one value for everybody`);
   }
-  assert.equal(seen, 9, 'nine draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
+  assert.equal(seen, 10, 'ten draws hold everybody'); assert(SLOTS >= 8); assert.throws(() => layoutOf(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['u' + i, { value: [0, 0, 0, 0] }]))));
 }
 
 for (const l of [2, 3]) assert(Object.values(SHARE[l]).reduce((a, x) => a + x, 0) <= [0, 0, 6500, 1700][l], `level ${l} is too heavy`);
@@ -43,9 +43,27 @@ if (packs) {
   const look = { sex: 'f', ...faceFor(3, { sex: 'f', age: 30 }), hair: { style: 'long', colour: 0x120d0b }, wear: [{ name: 'jeans', tint: 0x445566 }, { name: 'hoodie', tint: 0x998877 }], shoes: { name: 'sneakers', tint: 0xeeeeee } };
   const total = o => Object.values(o.kinds).reduce((a, k) => a + k.index.length / 3, 0), most = [130e3, 26e3, 6500]; let last = Infinity;
   for (const l of [0, 1, 2]) { const o = await P.build(look, l), n = total(o); assert(n <= most[l] && n < last, `level ${l}: ${n}`); last = n; assert.equal(!!o.kinds.teeth, l < 2, 'teeth for the two closest levels'); for (const k of Object.values(o.kinds)) { const c = k.position.length / 3; assert(k.index.every(i => i < c)); assert(k.position.every(Number.isFinite)); } }
+  // a seated person in a skirt gets the shape draped on somebody sitting, and only while they sit
+  if (fs.existsSync(`${packs}/skirt-long-f.kpl`) && (await pack('skirt-long-f')).poses) {
+    const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin')), dressed = { ...look, wear: [{ name: 'skirt-long' }, { name: 'sweater' }] }, info = await P.build(dressed, 3), body = createBody(THREE, bank, info);
+    body.play(bank.clips.get('stand'), 0); assert.equal(body.settle(), ''); body.play(bank.clips.get('sit'), .2); assert.equal(body.settle(), 'sit'); body.play(bank.clips.get('sitBack'), .2); assert.equal(body.settle(), 'crossL');
+    const [up, down] = [await P.build(dressed, 0), await P.build(dressed, 0, 'sit')].map(o => o.kinds.cloth.position); assert.equal(up.length, down.length); assert(up.some((x, i) => Math.abs(x - down[i]) > .05), 'the skirt lies differently on a seated person');
+  }
+  // what people wear is part of every shape, beards included
+  { const dressed = { ...look, sex: 'm', props: [{ name: 'cap', colour: '#224466' }, { name: 'sunglasses' }, { name: 'backpack', colour: '#553322' }, { name: 'beard-full' }], hair: { style: 'crop', colour: 0x120d0b }, wear: [{ name: 'jeans' }, { name: 'hoodie' }] }, bare = { ...dressed, props: [] };
+    for (const l of [0, 1, 2]) { const o = await P.build(dressed, l), n = total(o), k = o.kinds.prop; assert(n <= most[l] + [32e3, 7e3, 1500][l], `level ${l} with props: ${n}`); assert(k.index.length / 3 <= [1e4, 5e3, 900][l] && k.index.length && k.finish.length === k.position.length / 3 * 4, `props at level ${l}: ${k.index.length / 3}`); assert(k.index.every(i => i < k.position.length / 3) && k.position.every(Number.isFinite)); const lash = total({ kinds: { l: o.kinds.lash } }) - total({ kinds: { l: (await P.build(bare, l)).kinds.lash } }); assert(lash > 20 && lash < [24e3, 5200, 1500][l], `beard at level ${l}: ${lash}`); }
+    const f = (await P.build(dressed, 3)).mesh, g = (await P.build(bare, 3)).mesh, reach = m => { let z = 0; for (let i = 2; i < m.position.length; i += 3) z = Math.min(z, m.position[i]); return z; }; assert(f.index.length / 3 <= 2100); assert(reach(f) < reach(g) - .05, 'a backpack is seen from afar'); }
   // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
   const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.index.length / 3 <= 1800); assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
+
+  // seated far away: a skirt gets the shape it was draped in, and gives it back on standing up
+  const { createWalks } = await import('../public/people/crowd.js'), rigs = await P.start(), seated = { ...look, wear: [{ name: 'skirt-long', tint: 0x445566 }, { name: 'sweater', tint: 0x998877 }] }, info2 = await P.build(seated, 3);
+  if (Object.keys(info2.seats || {}).length) {
+    const walks = createWalks({ THREE, bank, rigs }); assert.equal(walks.fold(info2, 'sit'), 'sit'); assert.equal(walks.fold(info2, 'stand'), ''); assert.equal(walks.fold(info2, 'plain'), ''); assert.equal(walks.fold({ ...info2, seats: {} }, 'sit'), '');
+    assert.notEqual(walks.bake(0, 'sit', .1), walks.bake(0, 'sit'), 'a skirt keeps the knees together'); assert.equal(walks.bake(0, 'stand', .1), walks.bake(0, 'stand'));
+    const lap = (await P.build(seated, 3, 'sit')).mesh; assert(lap.index.length / 3 <= 1900); const box = m => { let lo = 9, hi = -9; for (let i = 2; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } return hi - lo; }; assert.notEqual(box(lap), box(info2.mesh));
+  }
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);
