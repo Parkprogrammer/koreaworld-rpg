@@ -1,6 +1,7 @@
 // Turns one look into the numbers the shared batches draw, at any level of detail. Runs in a worker (parts-worker.js) and in node.
 // It calls people.make() itself with stand-in THREE classes, so near and far people come from the same code and cannot drift apart.
 import { createPeople } from './people.js';
+import { createHands } from './hands.js';
 import { KINDS, SLOTS, FAR_BONES, BRIGHT } from './parts-layout.js';
 
 // ---- just enough of THREE for people.make(): objects that keep what they are given
@@ -21,8 +22,8 @@ const STAND_IN = {
 
 // triangles per person and level: how the total is divided
 export const SHARE = [
-  { skin: 1, eyes: 1, lash: 1, cloth: 1, hair: 1 },
-  { skin: 6200, eyes: 420, lash: 420, cloth: 9400, hair: 6500 },
+  { skin: 1, eyes: 1, lash: 1, cloth: 1, hair: 1, teeth: 1 },
+  { skin: 6200, eyes: 420, lash: 420, cloth: 9400, hair: 6500, teeth: 500 },
   { skin: 1000, eyes: 90, lash: 130, cloth: 2300, hair: 2600 },
   { skin: 330, cloth: 1000, hair: 300 },
 ];
@@ -39,17 +40,17 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   async function harvest(look) {
     const p = await people.make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones);
     for (const m of p.group.children) {
-      const kind = m.material?.name; if (!kind || kind === 'hair-soft' || kind === 'teeth') continue; // teeth are not in the crowd yet
+      const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
       const u = {}; for (const [k, { value: x }] of Object.entries(m.material.userData.u)) u[k] = x?.name ?? x?.toArray?.() ?? x;
-      for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness;
+      for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind;
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
     }
     if (slots.length > SLOTS) throw new Error('people parts: too many pieces');
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = names.map(n => { const b = p.bones[n]; return { name: n, parent: b.parent?.name || null, offset: b.position.toArray(), rest: b.quaternion.toArray() }; });
     p.skeleton.inverses.forEach((m, i) => { bones[i].bindP = m.p; bones[i].bindQ = m.q; });
-    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, skirt: p.skirted ? p.slack : -1, kinds: {} };
+    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted ? p.slack : -1, kinds: {} };
     for (const k in kinds) out.kinds[k] = merge(k, kinds[k]);
     return out;
   }
@@ -139,7 +140,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   function reduce(h, level) {
     const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) o[k] = compact(K[k], K[k].index); return o; }
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
-    for (const k of ['eyes', 'lash']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
+    for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth, level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
     if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), shell(K.hair, 20, 14, .96, .45, .4));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
@@ -159,7 +160,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
     names.forEach((n, i) => { let b = h.bones[i]; while (b && !order.includes(b.name)) b = h.bones[names.indexOf(b.parent)]; to[i] = b ? order.indexOf(b.name) : 0; });
     // fingers are laid in a relaxed hand and then belong to the wrist
-    const hand = bank.hands.relaxed || {}, pose = names.map(() => null); names.forEach((n, i) => { const r = ref.bones[i]; if (order.includes(n) || !r.parent) { pose[i] = { p: r.bindP, q: r.bindQ }; return; } const up = pose[names.indexOf(r.parent)], q = hand[n] || r.rest, d = rotate(up.q, r.offset); pose[i] = { p: [up.p[0] + d[0], up.p[1] + d[1], up.p[2] + d[2]], q: times(up.q, q) }; });
+    const hand = ref.hand ||= restingHand(ref.bones), pose = names.map(() => null); names.forEach((n, i) => { const r = ref.bones[i]; if (order.includes(n) || !r.parent) { pose[i] = { p: r.bindP, q: r.bindQ }; return; } const up = pose[names.indexOf(r.parent)], q = hand[n] || r.rest, d = rotate(up.q, r.offset); pose[i] = { p: [up.p[0] + d[0], up.p[1] + d[1], up.p[2] + d[2]], q: times(up.q, q) }; });
     let n = 0, t = 0; for (const k in tone) { n += tone[k].position.length / 3; t += tone[k].index.length; }
     const o = { position: new Float32Array(n * 3), normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), joints: new Uint8Array(n * 4), index: new Uint16Array(t) }; let v = 0, ti = 0;
     for (const k in tone) {
@@ -177,6 +178,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
 
   // A far point stands for everything around it: colour and direction are the mean of the fine points nearest to it.
+  // finger bones of a shared body with the hands at rest
+  function restingHand(bones) { const out = {}; createHands(bones, Object.fromEntries(bones.map(b => [b.name, { quaternion: { set: (...q) => { out[b.name] = q; } } }]))).set('rest'); return out; }
   function average(from, col, m, out, v, gain) {
     const n = m.position.length / 3, P = m.position, sum = new Float32Array(n * 8), Q = from.position;
     for (let i = 0; i < from.slot.length; i += 3) {
@@ -226,7 +229,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   let last = null;
   async function build(look, level) {
     if (last?.look !== look) last = { look, h: await harvest(look) }; const h = last.h;
-    if (level === 3) { const { slots, bones, leg, bodyY, skirt } = h; return { slots, bones, leg, bodyY, skirt, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt } = h; return { slots, bones, leg, bodyY, seed, age, skirt, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
     const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
   }
   // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height
