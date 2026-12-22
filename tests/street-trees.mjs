@@ -12,7 +12,7 @@ import { CHERRY_SHARE } from '../src/season.js';
 import { lampPatch } from '../scripts/patches/tree-lamps.mjs';
 
 const file = 'public/models/street-trees.bin', trees = readTrees(new Uint8Array(readFileSync(file)));
-assert.deepEqual(trees.heads.map(h => h.name), ['gink', 'zelk', 'plan', 'chry']);
+assert.deepEqual(trees.heads.map(h => h.name), ['gink', 'zelk', 'plan', 'chry', 'pine']);
 
 // 1. Every level is a sound tree of the same height, and each is much lighter than the last.
 const budget = { close: 12500, street: 4600, block: 1000 }, size = { plan: 1.15 }; // the plane is the largest crown
@@ -41,7 +41,7 @@ for (const head of trees.heads) {
 }
 
 // 2. Seasons: bare in winter apart from a few zelkova sprays, all in leaf in summer, thinning in late autumn.
-const share = (season, species) => { let n = 0; for (let o = 0; o < 256; o++) n += sprayCell(season, species, { gink: 13, plan: 6 }[species] ?? 20, 1, o) > 2; return n / 256; };
+const share = (season, species) => { let n = 0; for (let o = 0; o < 256; o++) n += sprayCell(season, species, { gink: 13, plan: 6, pine: 23 }[species] ?? 20, 1, o) > 2; return n / 256; };
 assert.equal(share({ k: 'bare' }, 'gink'), 0);
 assert.ok(share({ k: 'bare' }, 'zelk') > 0 && share({ k: 'bare' }, 'zelk') < .05);
 assert.equal(share({ k: 'summer' }, 'zelk'), 1);
@@ -55,6 +55,8 @@ const mean = (d, c) => { const s = [0, 0, 0, 0]; for (let y = 0; y < 512; y += 2
 const yellow = mean(data, 3), twig = mean(data, 1), summer = Uint8ClampedArray.from(data);
 assert.ok(yellow[0] > yellow[1]);
 paintLeaves(summer, 2048, { k: 'summer', a: 0 });
+assert.deepEqual(mean(summer, 11), mean(data, 11), 'pine needles stay as photographed');
+assert.equal(share({ k: 'bare' }, 'pine'), 1);
 for (let c = 3; c < 11; c++) { const [r, g, b] = mean(summer, c); assert.ok(g > r * 1.1 && r > b, 'green leaves in cell ' + c); }
 assert.deepEqual(mean(summer, 1), twig);
 
@@ -120,6 +122,6 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 }
 
 // 7. Loaded after the start, so it stays small.
-const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
-assert.ok(bytes < 580e3, bytes);
-console.log('[PASS] street trees: 4 species, 3 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');
+const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
+assert.ok(bytes < 780e3, bytes);
+console.log('[PASS] street trees: 5 species, 3 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');

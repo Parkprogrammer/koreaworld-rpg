@@ -1,8 +1,8 @@
 // Textures of the near street trees (public/props-ext/street-trees.js).
 //   street_twigs.webp  2048 x 1536 RGBA, 4 x 3 cells of 512 px: twig sprays, stem at the bottom of each cell.
-//                      0, 1 bare zelkova and 2 bare ginkgo (short shoots); 3, 4 ginkgo, 5 to 7 zelkova and cherry, 8 to 10 plane in autumn colour.
-//   bark_gink.webp, bark_zelk.webp, bark_plan.webp and *_n.webp  512 px, tiling: ridged ginkgo, smooth zelkova (cherry too) and
-//                      flaking plane bark (less green than the source, an estimate by eye), colour and normals.
+//                      0, 1 bare zelkova and 2 bare ginkgo (short shoots); 3, 4 ginkgo, 5 to 7 zelkova and cherry, 8 to 10 plane in autumn colour, 11 pine.
+//   bark_gink.webp, bark_zelk.webp, bark_plan.webp, bark_pine.webp and *_n.webp  512 px, tiling: ridged ginkgo, smooth zelkova (cherry too) and
+//                      flaking plane bark (less green than the source, an estimate by eye), plated pine bark, colour and normals.
 // The sprays and barks are photographs from ambientCG by Lennart Demes (CC0 1.0), cut out and laid along twigs for bikenyc
 // (https://bikenyc.netlify.app), whose author published them for reuse. Colour spread under the cut-outs keeps edges clean in mips.
 // Use: node scripts/textures/build-street-trees.mjs <directory with the files below>
@@ -11,7 +11,7 @@ import sharp from 'sharp';
 
 const dir = process.argv[2], out = new URL('../../public/textures/', import.meta.url).pathname;
 const SPRAYS = 'green__sprays-d0edd0cba3.avif', BARK = 'crate1.avif', BARK_N = 'crate0.avif';
-const CELLS = [0, 1, 4, 13, 14, 19, 20, 21, 5, 6, 7], LAYERS = { gink: 2, zelk: 5, plan: 0 };
+const CELLS = [0, 1, 4, 13, 14, 19, 20, 21, 5, 6, 7, 23], LAYERS = { gink: 2, zelk: 5, plan: 0, pine: 3 };
 
 const src = path.join(dir, SPRAYS);
 const cells = await Promise.all(CELLS.map((c, i) => sharp(src).extract({ left: c % 4 * 512, top: (c >> 2) * 512, width: 512, height: 512 }).png().toBuffer()
@@ -30,4 +30,4 @@ await sharp(data, { raw: { width: 2048, height: 1536, channels: 4 } }).webp({ qu
 
 for (const [file, end, quality] of [[BARK, '', 84], [BARK_N, '_n', 86]]) for (const [name, layer] of Object.entries(LAYERS))
   await sharp(path.join(dir, file)).extract({ left: 0, top: layer * 512, width: 512, height: 512 })
-    .modulate(name === 'plan' && !end ? { saturation: .55 } : {}).webp({ quality, effort: 6 }).toFile(`${out}bark_${name}${end}.webp`);
+    .modulate(name === 'plan' && !end ? { saturation: .55 } : {}).webp({ quality: name === 'pine' ? quality - 10 : quality, effort: 6 }).toFile(`${out}bark_${name}${end}.webp`);
