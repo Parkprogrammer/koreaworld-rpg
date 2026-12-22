@@ -33,7 +33,7 @@ export function createMoves(THREE, faces, body) {
 
 // Edges of both eyes: the first rows of the lash sheets run along the lids.
 function edges(body, v) {
-  const first = body.a.position.length / 3 - body.brows - body.lashes, half = body.lashes / 2, cols = half / 6, row = at => Array.from({ length: cols }, (_, i) => [v[(at + i) * 3], v[(at + i) * 3 + 1], v[(at + i) * 3 + 2]]);
+  const first = body.a.position.length / 3 - body.brows - body.lashes - (body.teeth || 0), half = body.lashes / 2, cols = half / 6, row = at => Array.from({ length: cols }, (_, i) => [v[(at + i) * 3], v[(at + i) * 3 + 1], v[(at + i) * 3 + 2]]);
   return [0, 1].map(s => ({ up: row(first + s * half), low: row(first + s * half + 3 * cols) }));
 }
 function opening(body, v) { const { up, low } = edges(body, v)[0], m = up.length >> 1; return Math.max(.001, up[m][1] - low[m][1]); }
