@@ -1,6 +1,6 @@
 // 비행기, 헬리콥터, 여객기, 낙하산, 발사체 형상을 게임이 받는 파일로 굽는다: public/craft/*.bin (푸는 쪽은 public/app-ext/craft-pack.js).
 // 원본은 scripts/lib/craft/aircraft-models.mjs, rocket.mjs. 촘촘히 만든 면을 이은 뒤(stitch) 눈에 띄지 않는 만큼만 성기게 줄인다(reduce).
-// 오차는 게임 카메라에서 한 화소가 안 되게 정했다: 경비행기, 헬기 4 mm(약 10 m 밖에서 봄), 여객기 12 mm(약 58 m), 발사체 8 mm.
+// 삼각형은 둥근 면을 매끈하게 하는 데보다 문, 창, 도색, 부품에 쓴다. 겉면 오차는 경비행기, 헬기 12 mm(보통 13 ~ 16 m 밖에서 봄), 여객기 35 mm(약 58 m), 발사체 15 mm(발사대 곁에서 봄)로, 평소 거리에서 한 화소 안팎이다.
 // Run: node scripts/bake-aircraft-models.mjs
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -18,8 +18,8 @@ const para = () => JSON.parse(fs.readFileSync(new URL('data/fleet-meta.json', RO
 const SMALL = [60, .3, .015, .035], ROCKET = [140, .4, .03, .08];
 /** 이름 -> [형상, 겉면 오차 m, 이음선 오차 m, 법선 오차 라디안, 먼 모습] */
 export const CRAFT = {
-  plane: [() => craft('plane'), .004, .002, .12, SMALL], heli: [() => craft('heli'), .004, .002, .12, SMALL], 'heli-police': [() => craft('heli', 'police'), .004, .002, .12, SMALL],
-  airliner: [() => craft('airliner'), .012, .006, .12, [160, .8, .045, .09]], para: [() => craft('para', para()), .006, .003, .2], stage1: [() => one(stage1()), .008, .005, .15, ROCKET], stage2: [() => one(stage2()), .008, .005, .15, ROCKET],
+  plane: [() => craft('plane'), .012, .008, .4, SMALL], heli: [() => craft('heli'), .012, .008, .4, SMALL], 'heli-police': [() => craft('heli', 'police'), .012, .008, .4, SMALL],
+  airliner: [() => craft('airliner'), .035, .025, .4, [160, .8, .045, .09]], para: [() => craft('para', para()), .012, .008, .35], stage1: [() => one(stage1()), .015, .01, .3, ROCKET], stage2: [() => one(stage2()), .015, .01, .3, ROCKET],
 };
 const meshes = d => [['body', d.body], ...(d.glass ? [['glass', d.glass]] : []), ...d.parts.map(p => [p.name, p.mesh, p.at])];
 export function build(name) {

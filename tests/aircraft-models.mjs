@@ -36,7 +36,7 @@ const spec = Object.fromEntries(JSON.parse(read('data/world-static.json')).fleet
 const SIZE = { plane: [spec.plane_4s, 11, .12], heli: [spec.heli, 10.8, .12], airliner: [spec.airliner, 35.8, .1] };
 for (const [id, [[, , length, , height], width, tol]] of Object.entries(SIZE)) {
   const d = await load(id);
-  assert.ok(count(d) < { plane: 14000, heli: 19000, airliner: 35000 }[id], `${id} triangles ${count(d)}`);
+  assert.ok(count(d) < { plane: 8000, heli: 11500, airliner: 19000 }[id], `${id} triangles ${count(d)}`);
   check(id, d.body); check(id + ' glass', d.glass); d.parts.forEach(p => check(id + ' ' + p.name, p.mesh));
   const b = bounds([[d.body], [d.glass], ...d.parts.map(p => [p.mesh, p.at])]), s = b.getSize(new T.Vector3());
   near(s.z, length, tol, id + ' length'); near(s.x, width, tol, id + ' width'); near(b.max.y, height, tol, id + ' height'); near(b.min.y, 0, .02, id + ' stands on the ground');
@@ -57,11 +57,11 @@ for (const [id, [[, , length, , height], width, tol]] of Object.entries(SIZE)) {
   for (const c in a) assert.ok(Math.abs(b[c] - a[c]) < .02 + a[c] * .01, `painted area ${c}: ${a[c]} -> ${b[c]}`);
 }
 
-// 먼 모습: 삼각형은 가까운 모습의 3분의 1 아래, 크기는 거의 같다
+// 먼 모습: 삼각형은 가까운 모습의 55% 아래, 크기는 거의 같다
 for (const [id, tol] of [['plane', .1], ['heli', .1], ['heli-police', .1], ['airliner', .25], ['stage1', .2], ['stage2', .2]]) {
   const a = await load(id), b = await load(id, true), box = d => bounds([[d.body], ...d.parts.map(p => [p.mesh, p.at])]);
   check(id + ' far', b.body); b.parts.forEach(p => check(id + ' far ' + p.name, p.mesh));
-  assert.ok(count(b) < count(a) / 3, `${id} far ${count(b)} of ${count(a)}`);
+  assert.ok(count(b) < count(a) * .55, `${id} far ${count(b)} of ${count(a)}`);
   const p = box(a), q = box(b); for (const k of 'xyz') { near(q.min[k], p.min[k], tol, id + ' far min ' + k); near(q.max[k], p.max[k], tol, id + ' far max ' + k); }
 }
 { // 거리에 따라 구간이 바뀌고, 당겨 보면(좁은 시야각) 가까운 모습을 쓴다
