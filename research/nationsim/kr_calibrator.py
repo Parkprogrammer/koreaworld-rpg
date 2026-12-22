@@ -328,25 +328,31 @@ class KoreanStatsCalibrator:
         # Fallback 2: economy-kr.json
         eco = self._read_json_into("research/seoulsim/data/economy-kr.json", sources)
         if eco:
-            pol = eco.get("policy") or {}
-            cpi = _to_float((pol.get("cpiYoY") or {}).get("value"))
-            if cpi is not None:
-                ref_cpi_yoy_pct = cpi
-            br = _to_float((pol.get("baseRate") or {}).get("value"))
-            if br is not None:
-                ref_base_rate_pct = br
-            assump = eco.get("assumptions") or {}
-            ur = _to_float(assump.get("unemploymentRate"))
-            if ur is not None and ur > 0:
-                ref_unemployment_pct = _norm_rate_pct(ur)
+            pol = eco.get("policy")
+            if isinstance(pol, dict):
+                cpi_obj = pol.get("cpiYoY")
+                cpi = _to_float(cpi_obj.get("value")) if isinstance(cpi_obj, dict) else None
+                if cpi is not None:
+                    ref_cpi_yoy_pct = cpi
+                br_obj = pol.get("baseRate")
+                br = _to_float(br_obj.get("value")) if isinstance(br_obj, dict) else None
+                if br is not None:
+                    ref_base_rate_pct = br
+            assump = eco.get("assumptions")
+            if isinstance(assump, dict):
+                ur = _to_float(assump.get("unemploymentRate"))
+                if ur is not None and ur > 0:
+                    ref_unemployment_pct = _norm_rate_pct(ur)
 
         # Fallback 3: korea-targets.json
         kt = self._read_json_into("research/seoulsim/data/korea-targets.json", sources)
         if kt:
-            tfr = _to_float((kt.get("births2024") or {}).get("nationalTfr"))
+            births = kt.get("births2024")
+            tfr = _to_float(births.get("nationalTfr")) if isinstance(births, dict) else None
             if tfr is not None and tfr > 0:
                 ref_tfr = tfr
-            age65 = _to_float((kt.get("ageStructure") or {}).get("national65"))
+            age_st = kt.get("ageStructure")
+            age65 = _to_float(age_st.get("national65")) if isinstance(age_st, dict) else None
             if age65 is not None and age65 > 0:
                 ref_age65_share_pct = age65
 

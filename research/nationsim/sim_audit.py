@@ -324,31 +324,38 @@ class RealityAuditor:
         # 4. Macro economy measured references
         eco = self._read_json_into("research/seoulsim/data/economy-kr.json", sources)
         if eco:
-            pol = eco.get("policy") or {}
-            cpi = _to_float((pol.get("cpiYoY") or {}).get("value"))
-            if cpi is not None:
-                ref_cpi_yoy_pct = cpi
-            br = _to_float((pol.get("baseRate") or {}).get("value"))
-            if br is not None:
-                ref_base_rate_pct = br
-            assump = eco.get("assumptions") or {}
-            ur = _to_float(assump.get("unemploymentRate"))
-            if ur is not None and ur > 0:
-                ref_unemployment_pct = _norm_rate_pct(ur)
+            pol = eco.get("policy")
+            if isinstance(pol, dict):
+                cpi_obj = pol.get("cpiYoY")
+                cpi = _to_float(cpi_obj.get("value")) if isinstance(cpi_obj, dict) else None
+                if cpi is not None:
+                    ref_cpi_yoy_pct = cpi
+                br_obj = pol.get("baseRate")
+                br = _to_float(br_obj.get("value")) if isinstance(br_obj, dict) else None
+                if br is not None:
+                    ref_base_rate_pct = br
+            assump = eco.get("assumptions")
+            if isinstance(assump, dict):
+                ur = _to_float(assump.get("unemploymentRate"))
+                if ur is not None and ur > 0:
+                    ref_unemployment_pct = _norm_rate_pct(ur)
 
         # 5. National and Seoul demography + 228-sigungu extinction-risk measured targets
         kt = self._read_json_into("research/seoulsim/data/korea-targets.json", sources)
         if kt:
-            tfr = _to_float((kt.get("births2024") or {}).get("nationalTfr"))
+            births = kt.get("births2024")
+            tfr = _to_float(births.get("nationalTfr")) if isinstance(births, dict) else None
             if tfr is not None and tfr > 0:
                 ref_tfr = tfr
-            age65 = _to_float((kt.get("ageStructure") or {}).get("national65"))
+            age_st = kt.get("ageStructure")
+            age65 = _to_float(age_st.get("national65")) if isinstance(age_st, dict) else None
             if age65 is not None and age65 > 0:
                 ref_age65_share_pct = age65
 
         dt = self._read_json_into("research/seoulsim/data/demography-targets.json", sources)
         if dt:
-            stfr = _to_float((dt.get("fertility") or {}).get("seoulTfr"))
+            fert = dt.get("fertility")
+            stfr = _to_float(fert.get("seoulTfr")) if isinstance(fert, dict) else None
             if stfr is not None and stfr > 0:
                 ref_seoul_tfr = stfr
 
@@ -589,15 +596,27 @@ class RealityAuditor:
             ref_life_sat_10 = parsed_vals.get("life_sat_10", ref_life_sat_10)
             ref_daily_contacts_mean = parsed_vals.get("daily_contacts_mean", ref_daily_contacts_mean)
 
-            clb = (anc.get("psycheAndSocial") or {}).get("contactLayerBaseline")
-            if isinstance(clb, dict):
-                cand_layers: dict[str, float] = {}
-                for lyr in CONTACT_LAYERS:
-                    lv = _to_strict_json_float(clb.get(lyr)) if strict_primary else _to_float(clb.get(lyr))
-                    if lv is not None and 0.01 <= lv <= 20.0:
-                        cand_layers[lyr] = lv
-                if len(cand_layers) == len(CONTACT_LAYERS):
-                    ref_contact_layer_targets = cand_layers
+            psyche_sec = anc.get("psycheAndSocial")
+            if psyche_sec is not None and not isinstance(psyche_sec, dict):
+                if strict_primary:
+                    return None, "anchors psycheAndSocial section must be an object"
+            elif isinstance(psyche_sec, dict) and "contactLayerBaseline" in psyche_sec:
+                clb = psyche_sec.get("contactLayerBaseline")
+                if not isinstance(clb, dict):
+                    if strict_primary:
+                        return None, "anchors psycheAndSocial.contactLayerBaseline must be an object"
+                else:
+                    if strict_primary and "measured" in clb and not isinstance(clb.get("measured"), bool):
+                        return None, "anchors psycheAndSocial.contactLayerBaseline.measured must be a boolean"
+                    cand_layers: dict[str, float] = {}
+                    for lyr in CONTACT_LAYERS:
+                        lv = _to_strict_json_float(clb.get(lyr)) if strict_primary else _to_float(clb.get(lyr))
+                        if lv is not None and 0.01 <= lv <= 20.0:
+                            cand_layers[lyr] = lv
+                    if len(cand_layers) == len(CONTACT_LAYERS):
+                        ref_contact_layer_targets = cand_layers
+                    elif strict_primary:
+                        return None, "anchors psycheAndSocial.contactLayerBaseline has missing or invalid layer values"
 
             sources.append(primary_label)
 
@@ -643,6 +662,7 @@ class RealityAuditor:
             "ref_stress_rate",
             "ref_life_sat_10",
             "ref_daily_contacts_mean",
+            "ref_contact_layer_targets",
             "anchors_updated_at",
         )
         changed = [k for k in tracked if getattr(self, k, None) != state[k]]
@@ -1747,7 +1767,7 @@ class RealityAuditor:
                 if len(est_vals) == len(CONTACT_LAYERS):
                     est_sum = sum(est_vals.values())
                     ref_sum = sum(self.ref_contact_layer_targets.values())
-                    if est_sum > 0.0 and ref_sum > 0.0:
+                    if math.isfinite(est_sum) and est_sum > 0.0 and math.isfinite(ref_sum) and ref_sum > 0.0:
                         tvd_val = 0.5 * sum(
                             abs((est_vals[lyr] / est_sum) - (self.ref_contact_layer_targets[lyr] / ref_sum))
                             for lyr in CONTACT_LAYERS

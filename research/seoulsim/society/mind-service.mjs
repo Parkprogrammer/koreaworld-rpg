@@ -88,14 +88,30 @@ const parseValidId = v => {
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   return '';
 };
+const DANGEROUS_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
 const sanitizeProfile = raw => {
   if (!isPlainObj(raw)) return null;
   const out = {};
   for (const k of Object.keys(raw)) {
-    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (DANGEROUS_KEYS.has(k)) continue;
     const v = raw[k];
     if (typeof v === 'string') out[k] = v.replace(AI_P, ',').slice(0, 120);
-    else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'number' && Number.isFinite(v)) {
+      if (k === 'age') out[k] = Math.max(18, Math.min(90, Math.round(v)));
+      else if (k === 'fz') out[k] = v > 0 ? Math.max(1, Math.min(50, Math.round(v))) : 0;
+      else if (k === 'workH') out[k] = Math.max(0, Math.min(168, v));
+      else if (k === 'commH') out[k] = Math.max(0, Math.min(24, v));
+      else if (k === 'inc') out[k] = Math.max(0, Math.min(1e8, v));
+      else if (k === 'ties') out[k] = Math.max(0, Math.min(1000, Math.round(v)));
+      else out[k] = Math.max(-1e15, Math.min(1e15, v));
+    }
     else if (typeof v === 'boolean') out[k] = v;
   }
   return out;
@@ -748,12 +764,15 @@ export class MindService {
   }
   snapshot(ids) {
     const o = {};
+    if (!Array.isArray(ids)) return o;
     for (const id of ids) {
+      if (typeof id !== 'string' || !id || DANGEROUS_KEYS.has(id)) continue;
       const m = this.hot.get(id);
       if (m) {
+        const moodVal = +m.mood.toFixed(2);
         o[id] = {
           thought: m.thought,
-          mood: +m.mood.toFixed(2),
+          mood: moodVal === 0 ? 0 : moodVal,
           memories: m.mem.items.length,
           reflections: m.mem.reflections,
           l2Beliefs: m.reflectionTree ? m.reflectionTree.nodes.filter(n => n.level === 2).length : 0,

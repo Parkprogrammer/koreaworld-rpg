@@ -27,6 +27,17 @@ function cleanZero(v) {
   return Object.is(v, -0) ? 0 : v;
 }
 
+function finiteNum(val, fallback) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+  if (typeof val === 'string') {
+    const s = val.trim();
+    if (!s) return fallback;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return fallback;
+}
+
 function r2(v) {
   return cleanZero(Math.round(v * 100) / 100);
 }
@@ -105,9 +116,11 @@ function buildDriftedMindService(mindCount, seed) {
 }
 
 export function runBenchmark(opts = {}) {
-  const weeks = Math.max(4, Math.min(104, Math.floor(Number(opts.weeks) || 24)));
-  const mindCount = Math.max(16, Math.min(1000, Math.floor(Number(opts.minds) || 120)));
-  const seed = Number.isSafeInteger(Number(opts.seed)) ? Number(opts.seed) : 2026;
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const weeks = Math.max(4, Math.min(104, Math.floor(finiteNum(o.weeks, 24))));
+  const mindCount = Math.max(16, Math.min(1000, Math.floor(finiteNum(o.minds, 120))));
+  const seedRaw = finiteNum(o.seed, 2026);
+  const seed = Number.isSafeInteger(seedRaw) ? seedRaw : 2026;
 
   const tStart = performance.now();
   const sharedData = loadDefaultMacroData();

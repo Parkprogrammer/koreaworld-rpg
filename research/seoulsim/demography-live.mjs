@@ -210,6 +210,7 @@ export function loadDemographyData(root = REPO_ROOT) {
 
   // Extract 228 sigungu records from public/data/social/korea-social.json (or synthetic 17-sido fallback if missing).
   const units = [];
+  let hasMeasuredSigungu = false;
   if (Array.isArray(koreaSocial?.units) && koreaSocial.units.length > 0) {
     for (let i = 0; i < koreaSocial.units.length; i++) {
       const row = koreaSocial.units[i];
@@ -240,8 +241,10 @@ export function loadDemographyData(root = REPO_ROOT) {
         hospitalMin,
       }));
     }
-  } else {
-    // Graceful built-in fallback (17 provincial summary units) if korea-social.json is absent.
+    if (units.length > 0) hasMeasuredSigungu = true;
+  }
+  if (!hasMeasuredSigungu) {
+    // Graceful built-in fallback (17 provincial summary units) if korea-social.json is absent or corrupt.
     for (let i = 0; i < provinces.length; i++) {
       const sido = provinces[i];
       const pop = sidoPop2024[i];
@@ -317,7 +320,7 @@ export function loadDemographyData(root = REPO_ROOT) {
         period: '2026-11',
         agency: 'Ministry of the Interior and Safety and KEIS',
         source: 'public/data/social/korea-social.json',
-        measured: true,
+        measured: hasMeasuredSigungu,
       }),
     }),
   });
@@ -722,7 +725,7 @@ export function restoreDemographyState(raw, fallbackData) {
   if (!raw || typeof raw !== 'object' || raw.schema !== 'koop-demography-live-v1') {
     return base;
   }
-  const week = Math.max(0, Math.floor(finiteOr(raw.week, 0)));
+  const week = Math.min(1_000_000, Math.max(0, Math.floor(finiteOr(raw.week, 0))));
   base.week = week;
   base.youthRetentionIndex = clamp(finiteOr(raw.youthRetentionIndex, 1.0), 0.7, 1.5);
   base.cohortAge65SharePct = clamp(finiteOr(raw.cohortAge65SharePct, base.baseCohortAge65SharePct), 10, 50);
@@ -741,7 +744,18 @@ export function restoreDemographyState(raw, fallbackData) {
       const pop = finiteOr(row[0], NaN);
       const a65 = finiteOr(row[1], NaN);
       const w20 = finiteOr(row[2], NaN);
-      if (Number.isFinite(pop) && Number.isFinite(a65) && Number.isFinite(w20) && pop > 0 && a65 > 0 && w20 > 0) {
+      if (
+        Number.isFinite(pop) &&
+        Number.isFinite(a65) &&
+        Number.isFinite(w20) &&
+        pop >= 10 &&
+        pop <= 5e7 &&
+        a65 > 0 &&
+        w20 > 0 &&
+        a65 < pop &&
+        w20 < pop &&
+        (a65 + w20) <= pop
+      ) {
         base.units[i].pop = pop;
         base.units[i].age65p = a65;
         base.units[i].women20_39 = w20;

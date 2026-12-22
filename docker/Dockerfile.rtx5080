@@ -61,6 +61,9 @@ COPY public/gov/gov-model.js public/gov/gov-model.js
 COPY public/gov/gov-nation.js public/gov/gov-nation.js
 COPY public/npc/npc-sim.js public/npc/npc-sim.js
 COPY public/npc/psyche.js public/npc/psyche.js
+COPY public/lib/kr-occupation.js public/lib/kr-occupation.js
+COPY public/lib/kr-holidays.js public/lib/kr-holidays.js
+COPY public/lib/sun-times.js public/lib/sun-times.js
 COPY scripts/run-rtx5080-server.sh scripts/run-rtx5080-server.sh
 COPY scripts/refresh-kr-stats-anchors.mjs scripts/refresh-kr-stats-anchors.mjs
 

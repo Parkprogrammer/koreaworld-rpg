@@ -46,8 +46,10 @@ const cleanText = s => safeStr(s, '').replace(AI_PUNCT_RE, ',').trim();
 const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sig = x => 1 / (1 + Math.exp(-x));
 const round = (v, digits = 4) => {
+  if (!Number.isFinite(v)) return 0;
   const m = 10 ** digits;
-  return Math.round(v * m) / m;
+  const r = Math.round(v * m) / m;
+  return r === 0 || !Number.isFinite(r) ? 0 : r;
 };
 const u01 = key => (hashStr(String(key)) + 0.5) / 4294967296;
 const zNorm = key => Math.sqrt(-2 * Math.log(u01(key + ':u1'))) * Math.cos(2 * Math.PI * u01(key + ':u2'));
@@ -124,15 +126,15 @@ function normalizeDemographics(id, profile = {}, psyche = null) {
     ? Boolean(p.emp)
     : !(age < 20 || age >= 65 || /학생|어린이|은퇴|무직|구직|가사|주부/.test(job));
   const fzNum = safeNum(p.fz, NaN);
-  const fz = Number.isFinite(fzNum) && fzNum > 0 ? Math.round(fzNum) : (1 + (hashStr(key + ':fz') % 4));
+  const fz = Number.isFinite(fzNum) && fzNum > 0 ? cl(Math.round(fzNum), 1, 50) : (1 + (hashStr(key + ':fz') % 4));
   const whNum = safeNum(p.workH, NaN);
-  const workH = Number.isFinite(whNum) ? Math.max(0, whNum) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
+  const workH = Number.isFinite(whNum) ? cl(whNum, 0, 168) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
   const chNum = safeNum(p.commH, NaN);
-  const commH = Number.isFinite(chNum) ? Math.max(0, chNum) : (emp ? round(0.4 + ((hashStr(key + ':ch') % 16) / 10), 1) : 0);
+  const commH = Number.isFinite(chNum) ? cl(chNum, 0, 24) : (emp ? round(0.4 + ((hashStr(key + ':ch') % 16) / 10), 1) : 0);
   const incMed = [300, 520, 620, 600, 330];
   const bandIdx = age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : age < 60 ? 3 : 4;
   const incNum = safeNum(p.inc, NaN);
-  const inc = Number.isFinite(incNum) && incNum > 0 ? Math.round(incNum) : Math.round(incMed[bandIdx] * (0.75 + u01(key + ':inc') * 0.55));
+  const inc = Number.isFinite(incNum) && incNum > 0 ? cl(Math.round(incNum), 0, 1e8) : Math.round(incMed[bandIdx] * (0.75 + u01(key + ':inc') * 0.55));
   const ps = psyche || computeMindPsyche(id, { ...p, age, fz, workH, commH, inc });
   const b5 = Array.isArray(ps.b5) && ps.b5.length === 5 ? ps.b5 : [0, 0, 0, 0, 0];
   const traits = {

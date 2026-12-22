@@ -7,9 +7,11 @@
 //   - Strict zero-banned-punctuation hygiene
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   CONTACT_LAYERS,
@@ -17,11 +19,13 @@ import {
   classifyContactLayer,
   estimateDailyContacts,
   runSocialRound,
+  ingestWorldBrief,
   aggregateSentiment,
 } from '../research/seoulsim/society/social-loop.mjs';
 import {
   defaultCalibrationState,
   applyCalibrationNudge,
+  buildCitizenGrounding,
 } from '../research/seoulsim/society/simile-grounding.mjs';
 import { MindService } from '../research/seoulsim/society/mind-service.mjs';
 import {
@@ -296,8 +300,198 @@ await test('runBenchmark({ weeks: 12, minds: 40, seed: 2026 }) proves drift redu
   assert.ok(res.demographyCounterfactual.ate.nonCapitalMeanRiskIndex > 0, 'balanced policy must raise non-capital mean risk index');
 });
 
+await test('isolated Dockerfile.rtx5080 COPY-tree boots macro-service, mind-service, anchors check, and nationsim Python stack', async () => {
+  const dockerfilePath = path.join(REPO_ROOT, 'docker/Dockerfile.rtx5080');
+  const dfText = fs.readFileSync(dockerfilePath, 'utf8');
+  const copyPairs = [];
+  for (const line of dfText.split(/\r?\n/)) {
+    const m = /^COPY\s+(\S+)\s+(\S+)/.exec(line.trim());
+    if (m) copyPairs.push([m[1], m[2]]);
+  }
+  assert.ok(copyPairs.length >= 25, `expected >= 25 COPY lines in Dockerfile.rtx5080, got ${copyPairs.length}`);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'koop-docker-copy-'));
+  fs.chmodSync(tmpDir, 0o700);
+  try {
+    for (const [srcRel, dstRel] of copyPairs) {
+      const srcAbs = path.join(REPO_ROOT, srcRel);
+      const dstAbs = path.join(tmpDir, dstRel);
+      assert.ok(fs.existsSync(srcAbs), `Dockerfile COPY source missing: ${srcRel}`);
+      fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+      fs.cpSync(srcAbs, dstAbs, { recursive: true });
+    }
+
+    // (a) macro-service.mjs live boot inside isolated COPY tree
+    const macroMod = await import(pathToFileURL(path.join(tmpDir, 'research/seoulsim/macro-service.mjs')).href);
+    const engine = new macroMod.MacroEngine({ repoRoot: tmpDir, seed: 2026 });
+    engine.stepWeek(1);
+    const demoSnap = engine.getDemographySnapshot();
+    assert.equal(demoSnap.extinctionRisk.units, 228);
+    assert.equal(demoSnap.measuredBaseline.sigunguExtinctionNov2026.measured, true);
+
+    // (b) mind-service.mjs live boot inside isolated COPY tree (exercises public/npc/psyche.js -> public/lib/*.js)
+    const mindMod = await import(pathToFileURL(path.join(tmpDir, 'research/seoulsim/society/mind-service.mjs')).href);
+    const ms = new mindMod.MindService({ hot: 32 });
+    ms.observe('iso_1', { text: '출근길 지하철이 붐빈다', region: '서울 강남구', job: '직장인', age: 33 });
+    ms.observe('iso_2', { text: '점심 식사를 동료와 함께했다', region: '서울 강남구', job: '개발자', age: 29 });
+    ms.socialTick(1, { gameDay: 1, weather: 'clear' });
+    const sent = ms.sentiment();
+    assert.ok(sent.contacts.totalPerDay > 0, `expected positive daily contacts, got ${sent.contacts.totalPerDay}`);
+    const g = ms.getGrounding('iso_1');
+    assert.ok(g && g.estimated === true);
+    const refl = await ms.reflectMind('iso_1', { now: 24, force: true });
+    assert.equal(refl.ok, true);
+    const calRes = ms.applyCalibration({ contactScaleDelta: -0.02 });
+    assert.equal(calRes.ok, true);
+
+    // (c) scripts/refresh-kr-stats-anchors.mjs --check inside isolated COPY tree
+    execFileSync(process.execPath, [path.join(tmpDir, 'scripts/refresh-kr-stats-anchors.mjs'), '--check'], {
+      cwd: tmpDir,
+      stdio: 'pipe',
+    });
+
+    // (d) Python backbone.py, RealityAuditor, KoreanStatsCalibrator, names inside isolated COPY tree
+    const pyCheck = [
+      'import sys',
+      'from nationsim import backbone, names',
+      'from nationsim.sim_audit import RealityAuditor',
+      'from nationsim.kr_calibrator import KoreanStatsCalibrator',
+      'aud = RealityAuditor(repo_root=sys.argv[1])',
+      'assert len(aud.sources) >= 8, f"expected >= 8 auditor sources, got {len(aud.sources)}"',
+      'cal = KoreanStatsCalibrator(repo_root=sys.argv[1])',
+      'assert len(cal.sources) >= 4, f"expected >= 4 calibrator sources, got {len(cal.sources)}"',
+      'dn = names.display_name(0)',
+      'assert isinstance(dn, str) and len(dn.strip()) > 0, f"bad display_name: {dn!r}"',
+    ].join('\n');
+    execFileSync('python3', ['-c', pyCheck, tmpDir], {
+      cwd: tmpDir,
+      env: { ...process.env, PYTHONPATH: path.join(tmpDir, 'research') },
+      stdio: 'pipe',
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+await test('adversarial demographic clamping, negative-zero, prototype safety, and transit_strike alias', () => {
+  // 1. Extreme demographic values and 1e308 layer counts stay finite and bounded
+  const extremeMinds = [
+    {
+      id: 'ext_1',
+      mood: -1e-7,
+      p: { age: 9999, fz: 1e308, workH: 1e308, commH: 1e308, inc: 1e308, region: '서울\u00b7강남' },
+      contactsByLayer: { household: 1e308, work: 1e308, school: 1e308, community: 1e308, transit: 1e308 },
+    },
+    {
+      id: 'ext_2',
+      mood: -0,
+      p: { age: 28, fz: 2, workH: 40, commH: 1.0, inc: 420, region: '__proto__' },
+    },
+  ];
+  const est = estimateDailyContacts(extremeMinds, {
+    layerCounts: { household: 1e308, work: 1e308, school: 1e308, community: 1e308, transit: 1e308 },
+  });
+  assertAllFinite(est, 'extreme_contacts');
+  assert.ok(est.totalPerDay > 0 && est.totalPerDay < 200, `unbounded totalPerDay: ${est.totalPerDay}`);
+
+  const grounding = buildCitizenGrounding('ext_1', extremeMinds[0].p);
+  assertAllFinite(grounding, 'extreme_grounding');
+  assert.equal(grounding.estimated, true);
+  assert.ok(!/Infinity|NaN|e\+308/i.test(grounding.doc), `unbounded numeric value leaked into grounding doc: ${grounding.doc}`);
+  assert.ok(grounding.doc.includes('50인'), 'grounding doc must reflect clamped household size <= 50');
+
+  // 2. Negative-zero guard in applyCalibrationNudge, aggregateSentiment, and MindService.snapshot
+  const nudgeState = defaultCalibrationState();
+  applyCalibrationNudge(nudgeState, { lifeSatDelta: -1e-7, lonelyDelta: -1e-7, stressDelta: -1e-7 });
+  assertAllFinite(nudgeState, 'nudge_neg_zero');
+
+  const agg = aggregateSentiment(extremeMinds);
+  assertAllFinite(agg, 'agg_extreme');
+  assert.equal(Object.prototype.hasOwnProperty.call(agg.byRegion, '__proto__'), false);
+  assert.equal(Object.getPrototypeOf(agg.byRegion), Object.prototype);
+  assert.ok(Object.hasOwn(agg.byRegion, 'unknown'), '__proto__ region must fall back to unknown');
+  for (const rk of Object.keys(agg.byRegion)) {
+    assert.ok(!BANNED_PUNCT_RE.test(rk), `banned punctuation leaked into region key: ${rk}`);
+  }
+
+  // 3. Hostile non-coercible region in ingestWorldBrief does not throw
+  const hostileMind = { id: 'hostile_reg', p: { age: 30, region: { toString: 1, valueOf: 1 } }, mood: 0 };
+  const briefRes = ingestWorldBrief([hostileMind], {
+    gameDay: 2,
+    news: [{ id: 'n_hostile', text: '서울 교통 안내', region: '서울', salience: 4 }],
+  });
+  assert.equal(briefRes.estimated, true);
+
+  // 4. MindService sanitizeProfile clamping + snapshot DANGEROUS_KEYS & -0 guard
+  const ms = new MindService({ hot: 16 });
+  const mSafe = ms.mind('m_safe', { age: 500, fz: 1e308, workH: 9999, commH: 999, inc: 1e308, ties: 999999 });
+  assert.equal(mSafe.p.age, 90);
+  assert.equal(mSafe.p.fz, 50);
+  assert.equal(mSafe.p.workH, 168);
+  assert.equal(mSafe.p.commH, 24);
+  assert.equal(mSafe.p.inc, 1e8);
+  assert.equal(mSafe.p.ties, 1000);
+  mSafe.mood = -0.001;
+  ms.hot.set('__proto__', mSafe);
+  const snap = ms.snapshot(['__proto__', 'constructor', 'm_safe']);
+  assert.equal(Object.getPrototypeOf(snap), Object.prototype);
+  assert.equal(Object.prototype.hasOwnProperty.call(snap, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(snap, 'constructor'), false);
+  assert.ok(Object.hasOwn(snap, 'm_safe'));
+  assert.ok(!Object.is(snap.m_safe.mood, -0), 'snapshot mood must not be -0');
+
+  // 5. transit_strike snake_case alias matches transitStrike camelCase
+  const normalMinds = [
+    { id: 'ts_1', p: { age: 32, job: '직장인', fz: 2, workH: 45, commH: 1.4 } },
+    { id: 'ts_2', p: { age: 40, job: '개발자', fz: 3, workH: 48, commH: 1.6 } },
+  ];
+  const cBase = estimateDailyContacts(normalMinds, { worldBrief: {} });
+  const cCamel = estimateDailyContacts(normalMinds, { worldBrief: { transitStrike: true } });
+  const cSnake = estimateDailyContacts(normalMinds, { worldBrief: { transit_strike: true } });
+  assert.equal(cSnake.byLayer.transit, cCamel.byLayer.transit);
+  assert.ok(cSnake.byLayer.transit < cBase.byLayer.transit, 'transit_strike alias must reduce transit contacts');
+});
+
+await test('demography-live fallback measured flag, corrupt restore bounds, and bench-background-sim hostile opts', () => {
+  // 1. Missing korea-social.json marks measured=false and produces 17 fallback units
+  const fallbackData = loadDemographyData('/nonexistent/koop-missing-root');
+  assert.equal(fallbackData.units.length, 17);
+  assert.equal(fallbackData.measuredBaseline.sigunguExtinctionNov2026.measured, false);
+
+  // 2. Corrupt restoreDemographyState tuples and week overflow are safely bounded/rejected
+  const realData = loadDemographyData();
+  const baseState = initDemographyState(realData);
+  const ser = serializeDemographyState(baseState);
+  ser.week = 1e20;
+  ser.units[0] = [10, 1000000, 500];
+  ser.units[1] = [1e308, 1e308, 1e308];
+  ser.units[2] = [1e308, 1, 1e308];
+  const restored = restoreDemographyState(ser, realData);
+  assert.equal(restored.week, 1_000_000);
+  assert.equal(restored.units[0].pop, baseState.units[0].pop);
+  assert.equal(restored.units[1].pop, baseState.units[1].pop);
+  assert.equal(restored.units[2].pop, baseState.units[2].pop);
+  assertAllFinite(summarizeDemography(restored), 'restored_corrupt_demography');
+
+  // 3. runBenchmark primitive-safe option coercion and consistent clamping
+  const bZero = runBenchmark({ weeks: 0, minds: 0, seed: { valueOf: 1 } });
+  assert.equal(bZero.ok, true);
+  assert.equal(bZero.config.weeks, 4);
+  assert.equal(bZero.config.minds, 16);
+  assert.equal(bZero.config.seed, 2026);
+  assertAllFinite(bZero, 'bench_zero_hostile');
+
+  const bHostile = runBenchmark({ weeks: { toString: 1 }, minds: 0, seed: { toString: 1 } });
+  assert.equal(bHostile.ok, true);
+  assert.equal(bHostile.config.weeks, 24);
+  assert.equal(bHostile.config.minds, 16);
+  assert.equal(bHostile.config.seed, 2026);
+  assertAllFinite(bHostile, 'bench_hostile_opts');
+});
+
 await test('zero banned punctuation (U+2013, U+2014, U+00B7) across all Wave 3 files', () => {
   const files = [
+    'docker/Dockerfile.rtx5080',
     'research/seoulsim/demography-live.mjs',
     'research/seoulsim/society/social-loop.mjs',
     'research/seoulsim/society/simile-grounding.mjs',
@@ -313,4 +507,4 @@ await test('zero banned punctuation (U+2013, U+2014, U+00B7) across all Wave 3 f
   }
 });
 
-console.log('demography-contacts-wave3 tests passed: 6/6');
+console.log('demography-contacts-wave3 tests passed: 9/9');
