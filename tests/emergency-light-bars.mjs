@@ -98,7 +98,7 @@ const drawn = ag => {
   // A nearby engine is promoted to the detailed mesh. Ensure the signal
   // reaches exactly one visible instance carrying both halves of the bar.
   let phase = null;
-  for (const r of [ag.im.rIM, ag.im.hiIM]) {
+  for (const r of [ag.im.rIM, ag.im.rIM.far, ag.im.hiIM]) {
     if (!r?.visible) continue;
     for (const value of r.sigA.subarray(0,r.count)) {
       if (Math.floor(value / 32) !== ag.slot) continue;

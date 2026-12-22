@@ -10,7 +10,7 @@ import { FleetSpecs, FLEET_ORDER, setFleetSpecs } from '../../../src/fleet/specs
 import { placeVehicle,stepOut } from '../../../src/fleet/boarding.js';
 import { steerRoad } from '../../../src/fleet/handling.js';
 import { fleetBrake, fleetNight } from '../../../src/fleet/exterior.js';
-import { getFleetMeta, loadFleetPack, thrust } from '../../../src/fleet/models.js';
+import { getFleetMeta, loadFleetPack } from '../../../src/fleet/models.js';
 import { disposeObject3D } from '../../../src/zero-hitch.js';
 import { lifeText } from '../../../src/traffic/street-life.js';
 import { seoulHour } from '../../../src/session-time.js';
@@ -34,7 +34,7 @@ const gps=(x,z)=>[origin.lat-z/origin.kz, origin.lon+x/origin.kx];
 function fleetAdapter(pack,context) {
   // The fleet manager queries optional menu elements once at setup.
   // No HTML, hidden browser or rendering context is constructed.
-  const FleetModels={thrust,create(id) {
+  const FleetModels={create(id) {
     const model=pack.models[id], body=model.c.find(p=>p.n==='body');
     const node=new Group(), mesh=new Mesh(pack.getGeo(body.g));
     node.userData={...model.u};
