@@ -571,8 +571,7 @@ export function createCarjack(g) {
     const row = geo => ag.bi >= 0 && geo.busRows ? ag.bi - geo.busRows[0] : i;
     let source = im.rIM || im;
     // 고정밀 슬롯은 제한되며 저사양 버스는 두 노선이 같은 배치를 쓴다.
-    const hi = im.hiIM;
-    if (hi?.visible && hi.sigA && hi.material.wR) {
+    for (const hi of [im.hiIM, im.fi?.hiIM]) if (hi?.visible && hi.sigA && hi.material.wR) {
       const slot = row(hi.geometry);
       for (let j = 0; j < hi.count; j++) {
         if (Math.floor(hi.sigA[j] / 32) === slot) { source = hi; break; }

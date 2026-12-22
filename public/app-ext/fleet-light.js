@@ -6,11 +6,17 @@ import { wheelRig } from './fleet-wheels.js';
 /** 0 디테일, 1 일반, 2 멀리. d는 카메라까지 거리(m), zoom은 시야각 60도에서 1 */
 export const lightLevel = (d, low, zoom = 1) => (d > 60 * zoom ? 2 : low || d > 25 * zoom ? 1 : 0);
 
-const PARTS = /^(body|door-\d|windscreen|soft-top|ambulance-kit|(patrol|em)-(red|blue))$/;
+const PARTS = /^(body|door-\d|windscreen|glass|bus-door-\d-(-1|1)|shuttle-interior|soft-top|ambulance-kit|(patrol|em)-(red|blue))$/;
 
 export function carLevels(THREE, model, load) {
   const meshes = [], none = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
-  const near = wheelRig(model), own = [];
+  const near = wheelRig(model), own = [], turned = new Map(); // 형상마다 마지막으로 돌린 거리
+  let road = 0, wheel = 0;
+  // 쉬던 형상도 다시 보일 때 그동안 굴러간 만큼과 지금 조향각을 한 번에 따라잡는다.
+  const roll = () => {
+    const turn = [near, rig][level];
+    if (turn) turn(road - (turned.get(turn) || 0), wheel), turned.set(turn, road);
+  };
   model.traverse(o => { if (o.isMesh) meshes.push({ o, geo: [o.geometry] }); });
   let level = 0, state = load ? 0 : 3, rig, dead = false;
   const body = model.getObjectByName('body');
@@ -19,10 +25,13 @@ export function carLevels(THREE, model, load) {
     if (n === level) return;
     level = n;
     for (const { o, geo } of meshes) o.geometry = geo[n];
+    roll();
   };
   return {
     get level() { return level; },
-    move(travel, steer) { [near, rig][level]?.(travel, steer); },
+    // 바퀴가 돈 각(라디안). 어느 형상을 보이든 이어진다. PC판(tools/pc/world/frame.mjs)도 이 값을 쓴다
+    get spin() { return near ? Math.atan2(Math.sin(road / near.radius), Math.cos(road / near.radius)) : null; },
+    move(travel, steer) { road += travel; wheel = steer; roll(); },
     want(n) {
       if (state === 2 || !n) return show(state === 2 ? n : 0);
       if (state) return;
