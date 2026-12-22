@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../ui/transport.js', './fleet-wheels.js', './fleet-aircraft.js', './fleet-damage.js']);
+    assert.deepEqual(imps, ['../ui/transport.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
