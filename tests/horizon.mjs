@@ -18,9 +18,11 @@ const look = (x, y, z, yaw = 0) => { camera.position.set(x, y, z); camera.rotati
 let lists = [];
 const horizon = createHorizon(() => lists, () => 0);
 
+const settle = () => { for (let i = 0; i < 200; i++) horizon.update(camera); }; // the walls are picked over several frames
+
 // One block 20 m ahead.
 lists = [[block(0, -30, 20, 10, 0, 20)]];
-look(0, 1.7, 0); horizon.update(camera);
+look(0, 1.7, 0); settle();
 assert.ok(horizon.box(-3, 0, -60, 3, 5, -50), 'behind the block');
 assert.ok(!horizon.box(-3, 0, -60, 3, 60, -50), 'stands out above it');
 assert.ok(!horizon.box(-3, 0, -15, 3, 5, -12), 'in front of it');
@@ -42,11 +44,11 @@ assert.ok(!horizon.box(-3, 0, 50, 3, 5, 60), 'on the other side of the eye');
 }
 // What cannot be trusted hides nothing: stilts, pitched roofs, and any view from below the ground.
 for (const extra of [{ pil: true }, { gw: 1 }, { proceduralFacade: 2 }]) {
-  lists = [[block(0, -30, 20, 10, 0, 20, extra)]]; horizon.update(camera);
+  lists = [[block(0, -30, 20, 10, 0, 20, extra)]]; settle();
   assert.ok(!horizon.box(-3, 0, -60, 3, 5, -50));
 }
 lists = [[block(0, -30, 20, 10, 0, 20)]];
-look(0, -8, 0); horizon.update(camera);
+look(0, -8, 0); settle();
 assert.ok(!horizon.box(-3, -12, -60, 3, -8, -50), 'metro halls run under the buildings');
 
 // Random towns: every box called hidden must be hidden along every ray to its surface.
@@ -73,7 +75,7 @@ for (let town = 0; town < 40; town++) {
   }
   lists = [list];
   const yaw = rnd() * 7, eye = rnd() < .8 ? 1.7 : 12;
-  look(0, eye, 0, yaw); horizon.update(camera);
+  look(0, eye, 0, yaw); settle();
   for (let i = 0; i < 400; i++) {
     const a = rnd() * 7, r = 10 + rnd() * 400, x = Math.cos(a) * r, z = Math.sin(a) * r, w = rnd() * 20, h = rnd() * 30, d = rnd() * 20;
     asked++;
@@ -87,3 +89,14 @@ for (let town = 0; town < 40; town++) {
 }
 assert.ok(hidden > asked * .15, `hides too little: ${hidden} of ${asked}`);
 console.log(`horizon: ${hidden} of ${asked} boxes hidden, none of them in sight`);
+// A dense old town: 2,000 houses in reach, and the eye moves every frame.
+{
+  const list = [];
+  for (let i = 0; i < 2000; i++) list.push(block((i % 45 - 22) * 17 + 8, (i / 45 - 22 | 0) * 17 + 8, 6, 6, rnd() * .3, 4 + rnd() * 12));
+  lists = [list];
+  const times = [];
+  for (let i = 0; i < 400; i++) { look(i * .1, 1.7, 0, i * .02); const t = performance.now(); horizon.update(camera); times.push(performance.now() - t); }
+  times.sort((a, b) => a - b);
+  assert.ok(horizon.walls <= 160 && horizon.walls > 20, `${horizon.walls} walls kept`);
+  console.log(`horizon: ${times[200].toFixed(3)} ms per frame, at most ${times[399].toFixed(1)} ms (${horizon.walls} of 2000 kept)`);
+}

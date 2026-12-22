@@ -8,7 +8,7 @@
 // [ARCH-3d JS 감량] tex*planes*inSphere*fr은 arch-instancing(지연 청크)과 공유.
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
-import { regroup, split } from './webgpu/cull/clusters.js';
+import { regroup, split } from './clusters.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
 const MAXD = 4096; // 페이지,패스당 최대 드로우(64² ID 텍스처)
