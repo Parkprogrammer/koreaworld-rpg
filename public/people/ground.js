@@ -31,7 +31,7 @@ export function createGround(THREE) {
           vec2 rim = smoothstep(vec2(${R.toFixed(2)}), vec2(${(R * .6).toFixed(2)}), abs(vSpot)); diffuseColor.a = (1. - open) * .9 * rim.x * rim.y;`);
       };
       const mesh = new THREE.Mesh(plane, m); mesh.name = 'ground'; mesh.position.y = .006; mesh.renderOrder = 2; person.group.add(mesh);
-      return { mesh, settle() { person.group.updateMatrixWorld(true); inverse.copy(person.group.matrixWorld).invert(); balls(person.bones, inverse, v, list); }, dispose() { m.dispose(); mesh.removeFromParent(); } };
+      return { mesh, settle() { person.group.updateMatrixWorld(true); inverse.copy(person.group.matrixWorld).invert(); balls(person.bones, inverse, v, list); const lift = .006 - mesh.position.y; if (lift) for (let i = 2; i < list.length; i += 4) list[i] += lift; }, dispose() { m.dispose(); mesh.removeFromParent(); } };
     },
   };
 }

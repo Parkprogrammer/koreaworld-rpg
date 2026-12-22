@@ -49,31 +49,32 @@ export const FEET = {
   'f-casual': ['sneakers', '#3f3f3f'], 'f-formal': ['flats', '#68220c'], 'f-suit': ['pumps', '#312e2b'], 'f-worker': ['ankle-boots', '#312e2b'], 'f-punk': ['ankle-boots', '#312e2b'],
   'f-adventurer': ['winter-boots', '#756440'], 'f-scifi': ['runners', '#747474'], 'f-medieval': ['ankle-boots', '#6e4624'], 'f-witch': ['ankle-boots', '#5c4e32'], 'f-soldier': ['winter-boots', '#3f3f3f'],
 };
-// Heads bring hair, sometimes a beard and a hat. Hair chosen on its own (profile.hair) names a head or one of the cuts.
+// Heads bring hair, sometimes a beard and a hat. Hair chosen on its own (profile.hair) names a head or one of the cuts, of
+// either sex: the wardrobe lets everybody wear all of them, and every style fits both bodies.
 export const HEADS = {
-  'm-casualhoodie-head': ['curls', '#492e18'], 'm-casual2-head': ['comma', '#492e18'], 'm-suit-head': ['part', '#492e18'], 'm-beach-head': ['dandy', '#492e18'], 'm-adventurer-head': ['down', '#492e18', { beard: 'full' }],
+  'm-casualhoodie-head': ['curls', '#492e18'], 'm-casual2-head': ['comma', '#492e18'], 'm-suit-head': ['side-part', '#492e18'], 'm-beach-head': ['up', '#492e18'], 'm-adventurer-head': ['down', '#492e18', { beard: 'full' }],
   'm-worker-head': ['crop', '#492e18', { beard: 'moustache', hat: 'helmet #d9a51c' }], 'm-farmer-head': ['part', '#492e18', { hat: 'straw #d9c9a0' }], 'm-king-head': ['slick', '#c2c2c2', { beard: 'full', hat: 'crown #c79a3a' }],
   'm-punk-head': ['crop', '#7c0f1f', { beard: 'chin' }], 'm-spacesuit-head': ['crop', '#492e18', { hat: 'helmet-space #a35e31' }], 'm-swat-head': ['crop', '#2b2622', { hat: 'helmet-tactical #2c2f33' }],
-  'f-casual-head': ['mid', '#8b7547'], 'f-suit-head': ['bob', '#8b7547'], 'f-adventurer-head': ['bun', '#3e3429'], 'f-soldier-head': ['long', '#3e3429'], 'f-scifi-head': ['bob-open', '#292829'], 'f-formal-head': ['bun', '#68220c'],
+  'f-casual-head': ['mid', '#8b7547'], 'f-suit-head': ['bob', '#8b7547'], 'f-adventurer-head': ['bun', '#3e3429'], 'f-soldier-head': ['long', '#3e3429'], 'f-scifi-head': ['bob-open', '#292829'], 'f-formal-head': ['bun-top', '#68220c'],
   'f-worker-head': ['girl-bob', '#3e3429', { hat: 'helmet #d9a51c' }], 'f-punk-head': ['pony', '#681d65'], 'f-medieval-head': ['mid', '#b8b8b8', { hat: 'hood #492e18' }], 'f-witch-head': ['long', '#292829', { hat: 'pointed #421968' }],
 };
-export const CUTS = { 'm-crop': 'crop', 'm-volume': 'dandy', 'm-wolf': 'leaf', 'f-lowpony': 'pony-low', 'f-curl': 'perm', 'f-layer': 'hush' };
+export const CUTS = { 'm-crop': 'crop', 'm-volume': 'part', 'm-wolf': 'leaf', 'f-lowpony': 'pony-low', 'f-curl': 'c-curl', 'f-layer': 'hush' };
 export const TRIMS = ['varsity', 'stripe', 'track', 'argyle', 'pin', 'check', 'work', 'puffer'];
 
 // ---- face: today's drawn eyes, brows and mouths as changes to a real face
 const EYES = [
-  {}, { face: { eyeSize: .2, eyeOpen: .1 } }, { face: { eyeSize: .4, eyeOpen: .25 } }, { face: { eyeFold: -.2, eyeOpen: -.1 }, crease: .1 }, { face: { eyeOpen: -.2, cheekFull: .15 }, mood: { smile: .45 } },
-  { face: { eyeSize: -.35, eyeWide: -.4 } }, { face: { eyeTilt: .15 }, mood: { smile: .35 } }, { face: { eyeOpen: -.55 }, mood: { blink: .12 } }, { face: { eyeTilt: .6, eyeInner: .4, eyeWide: .2 } }, { face: { eyeTilt: -.55, eyeSize: .3 } },
-  { face: { eyeOpen: .1 }, lashes: 1.35 }, { iris: '#1d1512' }, { iris: '#3f7fc4' }, { iris: '#3f8f62' }, { face: { eyeOpen: .5 }, mood: { brows: .5 } },
-  { face: { eyeSize: .6, eyeOpen: .35 }, crease: .55 }, { face: { eyeWide: .45, eyeTilt: .2 } }, { face: { eyeTilt: .7, eyeWide: .55, eyeOpen: -.2 } }, { face: { eyeSize: .5, eyeTilt: -.25, eyeOpen: .3 } },
-  { face: { eyeOpen: -.35, eyeTilt: -.2 }, crease: .5 }, { face: { eyeOpen: .45, eyeWide: -.2 } }, { face: { eyeFold: .35 }, crease: .7 }];
-const BROW = [null, ['straight'], ['soft'], ['full', { density: 1, powder: .7 }], ['natural', {}, { browTilt: -.6 }], ['arched', {}, { browTilt: .6 }]];
+  {}, { face: { eyeSize: .25, eyeOpen: .2 } }, { face: { eyeSize: .7, eyeOpen: .45 } }, { face: { eyeFold: -.5, eyeOpen: -.8 }, crease: .05, mood: { blink: .15 } }, { face: { cheekFull: .3 }, mood: { smile: .6, blink: .32 } },
+  { face: { eyeSize: -.9, eyeWide: -.7, eyeOpen: .15 } }, { face: { eyeTilt: .35, eyeWide: -.2 }, mood: { smile: .5, blink: .14 } }, { face: { eyeOpen: -.7 }, mood: { blink: .3 } }, { face: { eyeTilt: .95, eyeInner: .6, eyeWide: .35, eyeSize: .2 } }, { face: { eyeTilt: -.9, eyeSize: .55 } },
+  { face: { eyeOpen: .3, eyeWide: .2 }, lashes: 1.8 }, { iris: '#1d1512' }, { iris: '#3f7fc4' }, { iris: '#3f8f62' }, { face: { eyeOpen: .9 }, mood: { brows: .8 } },
+  { face: { eyeSize: .95, eyeOpen: .5 }, crease: .6 }, { face: { eyeWide: .85, eyeTilt: .3, eyeOpen: -.1 } }, { face: { eyeTilt: .9, eyeWide: .9, eyeOpen: -.5 } }, { face: { eyeSize: .85, eyeTilt: -.5, eyeOpen: .6 } },
+  { face: { eyeOpen: -.5, eyeTilt: -.45 }, crease: .9, mood: { blink: .1 } }, { face: { eyeOpen: .75, eyeWide: -.65 } }, { face: { eyeFold: .75, eyeOpen: .15 }, crease: 1 }];
+const BROW = [null, ['straight'], ['soft'], ['full', { density: 1, powder: .7 }], ['natural', {}, { browTilt: -.95 }], ['arched', {}, { browTilt: .95 }]];
 const MOUTH = [
-  {}, { mood: { smile: .2 } }, { mood: { smile: .15 }, face: { mouthTilt: .5, mouthWidth: -.3, lipUpper: .3 } }, { mood: { smile: .7, open: .25 } }, { mood: { round: .35 } }, { mood: { smile: .4, open: .08 } },
-  { mood: { round: .15 }, face: { lipLower: .5, lipUpper: .3, mouthWidth: -.3 } }, { mood: { smile: 0 }, face: { mouthTilt: 0 } }, { mood: { smile: .5 } }, { mood: { smile: .45, open: .08 }, face: { mouthWidth: .3 } }];
-const CHEEK = [null, { blush: .5 }, { freckles: 1 }, { mole: 1 }, { blush: 1 }];
-const FORM = [{}, { form: { long: .15 } }, { form: { heart: .6 }, face: { jawWidth: -.5 } }, { form: { round: .6 }, face: { cheekFull: .4 } }, { face: { chinHeight: -.5 } }];
-const NOSE = [{}, { face: { noseWidth: -.35, noseVolume: -.3 } }, { face: { noseBridge: .6 } }];
+  {}, { mood: { smile: .35 } }, { mood: { smile: .3 }, face: { mouthTilt: .8, mouthWidth: -.6, lipUpper: .5 } }, { mood: { smile: .95, open: .3 } }, { mood: { round: .75, open: .1 } }, { mood: { smile: .4, open: .5 } },
+  { mood: { round: .3, frown: .2, smile: 0 }, face: { lipLower: .9, lipUpper: .7, mouthWidth: -.6 } }, { mood: { smile: 0, frown: .12 }, face: { mouthTilt: -.3, mouthWidth: .3, lipUpper: -.3 } }, { mood: { smile: .8 } }, { mood: { smile: .5, open: .12 }, face: { mouthWidth: .7, cheekFull: .3 } }];
+const CHEEK = [null, { blush: .45 }, { freckles: 1 }, { mole: 1 }, { blush: 1 }];
+const FORM = [{}, { form: { long: .3 } }, { form: { heart: .95 }, face: { jawWidth: -.9, faceFull: -.3 } }, { form: { round: .95 }, face: { cheekFull: .8 } }, { face: { chinHeight: -.95, jawWidth: .3 } }];
+const NOSE = [{}, { face: { noseWidth: -.6, noseVolume: -.55 } }, { face: { noseBridge: .95, noseWidth: -.2 } }];
 const BEARD = [null, 'stubble', 'moustache', 'chin', 'full'];
 const BUILD = [{ light: .85 }, { light: .4 }, {}, { heavy: .32 }, { heavy: .7 }];          // today's five body widths
 export const OPTIONS = { face: EYES.length, brow: BROW.length, mouth: MOUTH.length, cheek: CHEEK.length, fs: FORM.length, ns: NOSE.length, bd: BEARD.length };
@@ -112,7 +113,7 @@ export function readProfile(raw) {
   const p = raw && typeof raw === 'object' ? raw : {}, id = SETS[p.outfit] ? p.outfit : p.preset, body = p.body === 'm' || p.body === 'f' ? p.body : setOf(id)?.[0][0] || 'm';
   const set = setOf(id)?.[0][0] === body ? setOf(id) : setOf(body === 'm' ? 'hoodie' : 'casual-f'), out = { body, colors: {}, acc: p.acc && typeof p.acc === 'object' ? p.acc : {}, trim: TRIMS.includes(p.trim) ? p.trim : null, outer: p.outer, sleeve: !!p.sleeve };
   SLOTS.forEach((s, i) => { out[s] = knows(s, p[s]) && p[s][0] === body ? p[s] : `${set[i]}-${s}`; });
-  out.hair = typeof p.hair === 'string' && p.hair[0] === body && (Object.hasOwn(CUTS, p.hair) || Object.hasOwn(HEADS, p.hair)) ? p.hair : null;
+  out.hair = typeof p.hair === 'string' && (Object.hasOwn(CUTS, p.hair) || Object.hasOwn(HEADS, p.hair)) ? p.hair : null;
   for (const k of ['eyeSize', 'eyeGap', 'eyeTilt', 'irisSize', 'ht', 'hs', 'bw']) out[k] = step(p[k]);
   out.face = within(p.face, EYES.length, 1); out.brow = within(p.brow, BROW.length, 0); out.mouth = within(p.mouth, MOUTH.length, 1); out.cheek = within(p.cheek, CHEEK.length, 1); out.fs = within(p.fs, FORM.length, 1); out.ns = within(p.ns, NOSE.length, 1); out.bd = within(p.bd, BEARD.length, 0);
   out.irisColor = isHex(p.irisColor) ? p.irisColor : null; out.heightM = Number.isFinite(p.heightM) && p.heightM >= .8 && p.heightM <= 2.3 ? p.heightM : null;
@@ -214,8 +215,8 @@ export function lookFrom(profile, { age, season, job, id, gear, dye } = {}) {
     if (eyes.crease != null) look.crease = eyes.crease; if (eyes.lashes) look.lashes = eyes.lashes; if (eyes.iris) look.iris = irisOf(eyes.iris);
     if (brow) { look.brows = { ...look.brows, style: brow[0] === 'full' && sex === 'm' ? 'bold' : brow[0], ...brow[1] }; add({ face: brow[2] }); }
     if (CHEEK[p.cheek]) look.cheek = { ...CHEEK[p.cheek] };
-    if (p.irisSize) look.irisSize = round(clamp((look.irisSize || 0) + p.irisSize * .3, -1, 1));
-    const nudge = { eyeSize: p.eyeSize * .28, eyeApart: p.eyeGap * .3, eyeTilt: p.eyeTilt * .28, headWidth: p.hs * .22, headLength: p.hs * .22 }; for (const k in nudge) if (nudge[k]) look.face[k] = round(clamp((look.face[k] || 0) + nudge[k], -.95, .95));
+    if (p.irisSize) look.irisSize = round(clamp((look.irisSize || 0) + p.irisSize * .45, -1, 1));
+    const nudge = { eyeSize: p.eyeSize * .42, eyeApart: p.eyeGap * .45, eyeTilt: p.eyeTilt * .42, headWidth: p.hs * .36, headLength: p.hs * .36 }; for (const k in nudge) if (nudge[k]) look.face[k] = round(clamp((look.face[k] || 0) + nudge[k], -.95, .95));
   }
   if (p.irisColor) look.iris = irisOf(p.irisColor);
   if (p.colors.skin) look.skin = skinOf(p.colors.skin);
@@ -224,7 +225,7 @@ export function lookFrom(profile, { age, season, job, id, gear, dye } = {}) {
   const head = HEADS[p.head], style = p.hair ? CUTS[p.hair] || HEADS[p.hair][0] : head[0], natural = p.colors.hair || (p.hair && HEADS[p.hair] ? HEADS[p.hair][1] : head[1]), hairColour = street && years >= 15 ? streetShade(natural, years, random(hash('shade:' + id))) : natural;
   look.hair = { style: street ? pick(random(hash('hair:' + id)), STREET_HAIR[sex](years)) : style, colour: number(hairColour) };
   const props = new Map(), beard = BEARD[p.bd] || (!street && !p.hair ? head[2]?.beard : null);
-  if (beard === 'stubble') look.stubble = .8; else if (beard) { look.stubble = .45; props.set('beard', { name: 'beard-' + beard, colour: hairColour }); }
+  if (beard === 'stubble') look.stubble = 1; else if (beard) { look.stubble = .45; props.set('beard', { name: 'beard-' + beard, colour: hairColour }); }
 
   // clothes
   const topId = p.top.slice(0, -4), T = TOPS[topId], [legs, legsOwn, legsProp] = LEGS[p.legs.slice(0, -5)], [feet, feetOwn] = FEET[p.feet.slice(0, -5)], colours = { top: dye?.top || p.colors.top || T.own, bottom: dye?.legs || p.colors.bottom || legsOwn, shoes: dye?.feet || p.colors.shoes || feetOwn };
