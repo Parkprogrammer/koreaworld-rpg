@@ -6,6 +6,7 @@ import { createHabits } from '../public/people/habits.js';
 import { dressFor } from '../public/people/street.js';
 import { pickClip } from '../public/people/actor.js';
 import { lift } from '../public/people/drape.js';
+import { needsShorts, hemOf, shortsFrom, openBelow, covers, sunk } from '../public/people/shorts.js';
 import { NAMES } from '../public/people/props.js';
 import { keepDoing } from '../public/npc/citizen-double.js';
 import { createScooterPeople } from '../public/traffic-ext/scooter-people.js';
@@ -54,4 +55,18 @@ assert.equal(dressFor({ duty: true, avatar: { colors: { top: '#287582' } } }).dy
   const sunk = new Float32Array(243), [count, left] = lift(sheet(.06, 1), sunk, [legs], list, dirs); assert.ok(count === 81 && left === 0, `${count} lifted, ${left} left`); assert.ok(gap(sunk) > .022 && gap(sunk) < .03, `${gap(sunk)}`);
   const clear = new Float32Array(243); assert.equal(lift(sheet(.10, 1), clear, [legs], list, dirs)[0], 0); assert.ok(clear.every(x => x === 0));
 }
-console.log('people places ok: shop work, clothes, sofas, scooters, police and laps');
+
+// 7. nobody is bare under a skirt: dark shorts that end above its hem, whole skin below them, nothing cut away from below
+{
+  const ys = [1, .8, .7, .62, .5, .3], n = ys.length, at = ys.flatMap(y => [0, y, 0]), bits = b => new Uint8Array(n).fill(b);
+  const body = { bones: ['UpperLeg.L'], tips: [], a: { joint: Float32Array.from([.1, .85, 0]), position: Float32Array.from(at) } }, tris = Uint32Array.from([0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5]);
+  const piece = (name, layer, skirt, hem, hides = 1) => ({ name, layer, skirt, a: { position: Float32Array.from(at.map((x, i) => (i % 3 === 1 ? Math.max(x, hem) : x))), hides: bits(hides), shade: new Float32Array(n).fill(.5), lod0: tris } });
+  const legs = piece('leggings', .3, 0, 0), short = piece('skirt-short', 1, 1, .55, 5), long = piece('skirt-long', 1, 1, .2, 5), coat = piece('coat-long', 4, 1, .3, 5), top = piece('sweater', 2, 0, .9);
+  assert.ok(needsShorts([short, top]) && needsShorts([long, coat])); assert.ok(!needsShorts([legs, short]) && !needsShorts([piece('jeans', 1, 0, 0), coat]));
+  const hem = hemOf(body, [short]); assert.ok(Math.abs(hem - .63) < 1e-6); assert.ok(hemOf(body, [piece('skirt-tiered', 1, 1, .64)]) > .67);
+  const s = shortsFrom(legs, body, hem), low = Math.min(...[...s.a.lod0].map(i => s.a.position[i * 3 + 1])); assert.ok(Math.abs(low - hem) < 1e-6 && s.a.lod0.length === 9); assert.equal(shortsFrom(legs, body, hem), s); assert.equal(legs.a.lod0.length, 12); assert.ok(legs.a.position[16] < .31);
+  assert.deepEqual([...s.a.hides], [0, 1, 1, 0, 0, 0]); assert.deepEqual([...openBelow([short, top], body, hem)[0].a.hides].map(x => x & 1), [1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(covers(s, [s, short, coat]), [coat]); assert.deepEqual(covers(short, [short, top, coat]), [top, coat]);
+  const v = Float32Array.from(at), out = Float32Array.from({ length: n * 3 }, (_, i) => +(i % 3 === 2)), thin = sunk(v, out, tris, [short]); assert.ok(thin.every((x, i) => (i % 3 === 2 ? x < 0 && x > -.007 : x === v[i]))); assert.deepEqual(sunk(v, out, tris, [coat]), v);
+}
+console.log('people places ok: shop work, clothes, sofas, scooters, police, laps and skirts');
