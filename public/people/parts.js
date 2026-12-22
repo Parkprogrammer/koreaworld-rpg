@@ -50,7 +50,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const bones = names.map(n => { const b = p.bones[n]; return { name: n, parent: b.parent?.name || null, offset: b.position.toArray(), rest: b.quaternion.toArray() }; });
     p.skeleton.inverses.forEach((m, i) => { bones[i].bindP = m.p; bones[i].bindQ = m.q; });
     const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, skirt: p.skirted ? p.slack : -1, kinds: {} };
-    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]);
+    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) out.kinds.hair.soft = fine.geometry.index.array; // tips and single hairs
     return out;
   }
 
@@ -137,7 +137,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   function join(a, b) { const o = {}, n = a.position.length / 3; for (const k in WIDTH) if (a[k]) { o[k] = new a[k].constructor(a[k].length + b[k].length); o[k].set(a[k]); o[k].set(b[k], a[k].length); } o.index = new Uint32Array(a.index.length + b.index.length); o.index.set(a.index); o.index.set(b.index.map(x => x + n), a.index.length); return o; }
 
   function reduce(h, level) {
-    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) o[k] = compact(K[k], K[k].index); return o; }
+    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) if (!K[k].soft) o[k] = compact(K[k], K[k].index); else { const { index, soft } = K[k], all = new Uint32Array(index.length + soft.length); all.set(index); all.set(soft, index.length); o[k] = compact(K[k], all); o[k].solid = index.length; } return o; }
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
     for (const k of ['eyes', 'lash']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth, level === 1 ? [.35, .5, .1] : [.25, .2, .1]));

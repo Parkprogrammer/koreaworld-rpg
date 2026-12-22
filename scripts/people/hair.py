@@ -13,8 +13,8 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 from scipy.spatial import cKDTree
 
 # elevation of the hairline (degrees) by azimuth from the face (0) to the nape (180)
-LINE_F = ([0, 10, 20, 28, 35, 41, 46, 50, 54, 58, 62, 65, 68, 86, 90, 96, 101, 110, 128, 180], [37.5, 37.5, 36.5, 34, 29.5, 23, 14, 6, -2, -9, -12, -7, 4, 4, -10, -24, -31, -35, -37, -40])
-LINE_M = ([0, 12, 22, 30, 37, 43, 48, 52, 56, 59, 63, 66, 69, 86, 90, 96, 101, 110, 128, 180], [38, 39, 41, 39, 32.5, 22, 11, 3, -6, -16, -19, -9, 8, 8, -8, -24, -31, -35, -38, -41])
+LINE_F = ([0, 10, 20, 28, 35, 41, 46, 50, 54, 58, 62, 65, 68, 86, 90, 96, 101, 110, 128, 180], [33, 33, 32.5, 31, 27.5, 22, 14, 6, -2, -9, -12, -7, 4, 4, -10, -24, -31, -35, -37, -40])
+LINE_M = ([0, 12, 22, 30, 37, 43, 48, 52, 56, 59, 63, 66, 69, 86, 90, 96, 101, 110, 128, 180], [36, 37, 39, 37, 31.5, 22, 11, 3, -6, -16, -19, -9, 8, 8, -8, -24, -31, -35, -38, -41])
 DOWN = np.array([0, -1., 0])
 CROWN = np.array([.008, .085, -.052])        # the whorl, from the middle of the head
 
@@ -158,7 +158,7 @@ def pull(head, lay, p, n, az, el, R, steps=40):
     d = unit((np.sin((1 - f) * w) * a + np.sin(f * w) * b) / np.sin(w)); r = np.full(d.shape[:2], .16)
     # hair combed back keeps a slight sag instead of the shortest way
     d = unit(d + DOWN * (lay.get('sag', .08) * np.sin(f * np.pi) * np.minimum(w, 1)))
-    off = lay['off'] * (1 + (R.random(len(p)) - .5) * lay.get('noise', .3)) * np.clip(.1 + f[..., 0] * w[:, 0] * .1 / .02, 0, 1) * (1 + .5 * smooth(f[..., 0], .7, 1))
+    off = lay['off'] * (1 + (R.random(len(p)) - .5) * lay.get('noise', .3)) * np.clip(lay.get('start', .1) + f[..., 0] * w[:, 0] * .1 / .02, 0, 1) * (1 + .5 * smooth(f[..., 0], .7, 1))
     for _ in range(14): r = r + off - head.dist(head.c + d * r[..., None], lay.get('close', .012))[0]
     return head.c + d * r[..., None], np.ones(len(p))
 
@@ -274,7 +274,7 @@ def grow(head, st, seed=1):
         A = np.stack([np.broadcast_to(.035 + .965 * root[..., None], P.shape[:3]), np.broadcast_to(deep[None, :, None], P.shape[:3])], -1)
         T = np.broadcast_to(tg[:, :, None], P.shape)
         i = np.arange(S - 1)[:, None] * 2; quad = (i + np.array([0, 2, 1, 1, 2, 3])).reshape(-1, 3)
-        if lay['grow'] in ('comb', 'pull') and 'inset' in lay:                              # fine strands along the edge, so the forehead has no steps
+        if lay['grow'] in ('comb', 'pull') and 'inset' in lay and 'start' not in lay:                              # fine strands along the edge, so the forehead has no steps
             if lay.get('sides'): wid = wid * (.4 + .6 * smooth(abs(p[:, 0]), .002, .02))
             P = pts[:, :, None] + side[:, :, None] * ((wid * (.4 + .6 * smooth(el - np.interp(abs(az), *line), 1, 14)))[..., None] * ends / 2)[..., None]
         step_ = unit(np.diff(pts, axis=0)); kink = ((step_[1:] * step_[:-1]).sum(-1) < lay.get('kink', -.1 if 'wave' in lay else .25)).any(0) if lay['grow'] == 'comb' and S > 3 else np.zeros(N, bool)
@@ -362,7 +362,7 @@ def rim(line, inner=.22, deep=20):
 
 def baby(n=420, line=LINE_F, length=.024, flow=None, **more):
     """Short fine hairs along the edge of the scalp, so the hair does not start at a line."""
-    edge = lambda az, el, d: (el < np.interp(abs(az), *line) + 8) & ((abs(az) < 62) | (abs(az) > 96))
+    edge = lambda az, el, d: (el < np.interp(abs(az), *line) + 8) & ((abs(az) < 55) | (abs(az) > 98))
     flow = flow or (lambda q, az, el: np.stack([np.sin(np.radians(az)) * .9, np.where(abs(az) > 120, -1, .1), np.full(len(az), -.5)], 1))
     return {**dict(n=n, where=edge, inset=-2.5, len=length, uneven=1, flow=flow, off=.0012, lift=.12, stray=.3, w=.0075, cols=(6, 8), fuzz=True, tip=.02, seg=2, depth=.9, gather=0, close=0, calm=1, soft=0, shade=.02), **more}
 
@@ -398,7 +398,7 @@ def long_hair(level, part=0., front=.08, n=900, off=.012, more=(), reach=.62, fa
         {**lay, **dict(n=int(n * .34), off=off, lift=.25, w=.0105, cols=(1, 6), where=near_part(part, .036))},
         {**lay, **dict(n=int(n * .14), off=off, lift=.15, w=.007, cols=(0, 6), where=near_part(part, .007))},
         {**lay, **dict(n=int(n * .12), off=off * 1.05, lift=.25, w=.007, cols=(4, 7), where=near_part(part, .05), ragged=.03, gather=.15)},
-        baby(420, flow=F, length=.030, stray=.12, w=.006, inset=-1, seg=4, lift=.05), stray(F, reach, 36, level),
+        baby(420, flow=F, length=lambda az, el: .012 + .018 * smooth(abs(az), 20, 45), stray=.06, w=.006, inset=-.6, seg=4, lift=.05), stray(F, reach, 36, level),
         dict(n=face, where=lambda az, el, d: (abs(az) > 22) & (abs(az) < 50), inset=-.5, len=reach, level=lambda az, el: level(az, el) * .6, ragged=.05, uneven=.5, flow=F, off=off * 1.1, lift=.3, stray=.1, w=.004, cols=(6, 8), tip=.12, seg=14, taper=.6, gather=.2), *more])
 
 
@@ -409,6 +409,7 @@ def tied(tie, tail, n=620, sides=False, wisps=16, strays=60, **pulled):
     face = lambda az, el, d: (abs(az) > 36) & (abs(az) < 58) & (el < np.interp(abs(az), *LINE_F) + 7)
     return dict(tight=True, layers=[
         dict(n=int(n * .42), off=.0035, w=.016, cols=(0, 3), depth=.8, **lay), dict(n=int(n * .58), off=.006, w=.0105, cols=(1, 5), **lay),
+        dict(n=170 if tie[1] > -.2 * abs(tie[2]) else 0, off=.0062, start=.5, w=.0115, cols=(0, 4), **{**lay, 'point': .007, 'shade': .05, 'close': .02, 'inset': -13, 'where': lambda az, el, d: (abs(az) > 63) & (abs(az) < 92) & (el > -9 + 9 * np.modf(abs(np.sin(d @ [269.5, 183.3, 97.1]) * 43758.5))[0]) & (el < 13)}),          # over the top of the ear, where a high tie would leave a gap
         dict(n=int(n * .22), off=.0072, w=.006, cols=(5, 8), noise=.8, soft=0, **lay), dict(n=150 if sides else 0, off=.005, w=.008, cols=(0, 5), **{**lay, 'where': lambda az, el, d: abs(d[:, 0]) < .06}),
         baby(560, length=lambda az, el: .060 - .030 * smooth(abs(az), 70, 90), flow=back, stray=.10, w=.0085, seg=4, off=.0025, tip=.03, inset=-1.5, uneven=.7), *tail,
         dict(n=strays, len=.055, uneven=1, flow=back, off=.007, lift=.5, stray=.35, hug=.15, w=.003, cols=(7, 8), tip=.05, seg=6, taper=.6, gather=0, inset=2, late=.5, depth=1),

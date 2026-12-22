@@ -37,12 +37,12 @@ export class Store {
     const nv = a.position.length / 3, ni = a.index.length, v = Store.grab(this.free.v, nv); if (v < 0) return null; const i = Store.grab(this.free.i, ni); if (i < 0) { Store.give(this.free.v, v, nv); return null; }
     for (const k of this.names) { const t = this.geometry.attributes[k], from = a[RENAME[k] || k], w = t.itemSize; t.array.set(from, v * w); t.addUpdateRange(v * w, nv * w); t.needsUpdate = true; }
     const x = this.geometry.index; for (let k = 0; k < ni; k++) x.array[i + k] = a.index[k] + v; x.addUpdateRange(i, ni); x.needsUpdate = true;
-    return { v, nv, i, ni };
+    return a.solid < ni ? { v, nv, i, ni, solid: a.solid, soft: { i: i + a.solid, ni: ni - a.solid } } : { v, nv, i, ni }; // hair up close: solid strips first, then what the blended pass draws
   }
   drop(r) { Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
   // list: [range, number, range, number, ...]; the number reaches the shader as `who`
   show(list, n = list.length) {
-    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
+    const m = this.mesh, ids = m._indirectTexture; let c = 0, moved = false; for (let k = 0; k < n && c < this.draws; k += 2, c++) { const r = list[k]; m._multiDrawStarts[c] = r.i * 4; m._multiDrawCounts[c] = r.solid || r.ni; if (ids.image.data[c] !== list[k + 1]) { ids.image.data[c] = list[k + 1]; moved = true; } }
     m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
   }
   dispose() { this.geometry.dispose(); this.mesh._matricesTexture.dispose(); this.mesh._indirectTexture.dispose(); }
