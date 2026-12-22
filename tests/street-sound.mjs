@@ -5,7 +5,6 @@ import * as C from '../public/sfx/street-core.js';
 import { createStreet } from '../public/sfx/street.js';
 
 // ---- 차 ----
-assert.equal(C.agentKind({ kind: 'blueBus', isBus: true }), 'diesel'); assert.equal(C.agentKind({ kind: 'ev' }), 'ev'); assert.equal(C.agentKind({ kind: 'post' }), 'moto'); assert.equal(C.agentKind({ kind: 'taxi' }), 'car'); assert.equal(C.agentKind({ kind: 'sweeper' }), 'diesel');
 assert.ok(Math.abs(C.tyreLevel(13.9) - 1) < 1e-9 && C.tyreLevel(5) < .25 && C.tyreLevel(13.9, { wet: 1 }) > 1.4, 'tyres grow with speed and on a wet road');
 const ev = C.vehicleMix('ev', 3), evFast = C.vehicleMix('ev', 12), car = C.vehicleMix('car', 12);
 assert.ok(ev.avas > 0 && ev.engine === 0 && evFast.avas === 0 && evFast.tyre === car.tyre && car.engine > 0, 'an electric car hums below 20 km/h, then only its tyres are heard');

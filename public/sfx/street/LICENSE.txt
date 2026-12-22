@@ -13,7 +13,6 @@ tyres_wet     425505  BMW F12 640D Gran Coupe exterior wet asphalt passby 120kmp
 avenue        147924  0101 Footsteps_with_traffic (Seoul)                       bmoreno       CC BY 3.0
 roar          337635  Highway_in_the_distance                                   ivolipa       CC0
 crowd         263523  Paris Pedestrians                                         Alcappuccino  CC0
-train         158609  0310 Train_over_bridge_from_below_4 (Seoul)               bmoreno       CC BY 3.0
 sparrows      194515  birds_early_morning_5                                     Zabuhailo     CC BY 3.0
 birds         146704  0067 Birds (Seoul)                                        bmoreno       CC BY 3.0
 magpie        231907  CommonMagpie                                              insdali       CC BY 3.0

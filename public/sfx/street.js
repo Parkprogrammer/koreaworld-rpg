@@ -1,9 +1,9 @@
 // 거리 소리 재생: 화면의 차가 지나가는 소리(거리, 속도, 좌우, 도플러), 먼 도로와 번화가 바탕음, 사람 웅성임과 이웃의 발소리, 횡단보도 음향신호기,
-// 버스 정류장 문, 가게 문, 물가, 새와 곤충, 지방 열차. sfx.js 가 만들고 화면마다 update 를 부른다(메뉴 '효과음'을 따른다).
+// 버스 정류장 문, 가게 문, 물가, 새와 곤충. 열차, 배, 분수는 world-sounds.js. sfx.js 가 만들고 화면마다 update 를 부른다(메뉴 '효과음'을 따른다).
 // 계산은 street-core.js. 녹음은 street/ 의 CC0, CC BY 파일(출처 street/LICENSE.txt)이고 처음 필요할 때만 받는다. 없으면 그 소리만 빠진다.
 // 소리의 자리는 모두 화면에 보이는 것에서 얻는다. 가까운 것부터 정해진 수만 울려 휴대폰에서도 가볍다.
-import { distGain, groundSurface } from './sfx-core.js';
-import { agentKind, vehicleMix, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
+import { distGain, groundSurface, passBy } from './sfx-core.js';
+import { vehicleMix, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
 
 const { hypot, abs, min, max, floor } = Math;
 const ENGINE = { car: 'engine_car', diesel: 'engine_diesel', moto: 'engine_moto', ev: 'ev_avas' };
@@ -53,8 +53,8 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
   // ---- 차 ----
   function release(a, V) { for (const g of [V.tg, V.eg]) g.gain.setTargetAtTime(0, ctx.currentTime, .1); voices.delete(a); setTimeout(() => { stop(V.t); if (V.e) stop(V.e); V.p.disconnect(); }, 600); }
   function addVoice(a, wet) {
-    const kind = agentKind(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = sample(ENGINE[kind]); if (!tb) return;
-    const V = { kind, t: source(tb, true), e: eb && source(eb, true), tg: ctx.createGain(), eg: ctx.createGain(), f: ctx.createBiquadFilter(), p: panner(), v: abs(a.motion[1]), d: NaN, at: 0, thr: 0, vary: .94 + rnd() * .12 };
+    const { kind, air: big } = passBy(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = sample(ENGINE[kind]); if (!tb) return;
+    const V = { kind, big, t: source(tb, true), e: eb && source(eb, true), tg: ctx.createGain(), eg: ctx.createGain(), f: ctx.createBiquadFilter(), p: panner(), v: abs(a.motion[1]), d: NaN, at: 0, thr: 0, vary: .94 + rnd() * .12 };
     V.f.type = 'lowpass'; V.tg.gain.value = V.eg.gain.value = 0;
     V.t.connect(V.tg); V.e?.connect(V.eg); V.tg.connect(V.f); V.eg.connect(V.f); V.f.connect(V.p); V.p.connect(bus);
     for (const s of [V.t, V.e]) if (s) s.start(0, s.loopStart + rnd() * max(0, s.loopEnd - s.loopStart - .1));
@@ -64,7 +64,7 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
     const m = a.motion, dx = m[4] - ears.x, dz = m[6] - ears.z, dy = (m[5] || 0) + .6 - ears.y, d = max(1.5, hypot(dx, dy, dz)), v = abs(m[1]), dt = t - V.at;
     if (V.at && dt > 0) { const acc = (v - V.v) / dt; V.thr += (max(0, min(1, acc / 2.2)) - V.thr) * min(1, dt * 4); }
     // 다가오는 속도: 차의 방향과 자리로 셈한다(화면이 느려도 튀지 않게)
-    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], mix = vehicleMix(V.kind, v, V.thr, wet), dop = doppler(closing), k = distGain(d, 5, 95);
+    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], mix = vehicleMix(V.kind, v, V.thr, wet, V.big), dop = doppler(closing), k = distGain(d, 5, 95);
     V.v = v; V.at = t; V.d = d;
     ramp(V.tg.gain, mix.tyre * k * .55); ramp(V.t.playbackRate, mix.tyreRate * dop * V.vary, .06);
     if (V.e) { ramp(V.eg.gain, (V.kind === 'ev' ? mix.avas : mix.engine) * k); ramp(V.e.playbackRate, min(2.2, mix.rate * dop * V.vary), .08); }
@@ -151,9 +151,6 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
       const b = beds({ cars, near, people, hour, height });
       bed('roar', b.roar * .3, { lp: 1400 }); bed('avenue', b.avenue * .34); bed('crowd', b.crowd * .22 * (rain ? .7 : 1), { lp: 3800 });
 
-      // 지방 열차: 화면에 그려진 차량 가운데 가장 가까운 칸. 빠르기는 그 칸이 옮겨 간 거리로 셈한다
-      const tr = trainNear(g.scene?.userData?.trainsApi?.()?.mesh, P, t), td = tr ? hypot(tr.x - P.x, tr.z - P.z) : 170;
-      bed('train', tr ? distGain(td, 12, 170) * min(1, tr.v / 22) * .7 : 0, { at: tr, tau: .4, lp: airCut(td), rate: tr ? .8 + min(.35, tr.v / 100) : 1 });
     }
     if (now >= waterAt) {
       waterAt = now + 1500; let n = 0, k = 0;
@@ -178,15 +175,6 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
       if (shopAt && !indoor && !driving && !flying && height < 4 && walkers.length) { const S = g.interact?.mealStops?.(P.x, P.z), s = S?.length && S[min(S.length - 1, rnd() * 4 | 0)]; if (s && shot(rnd() < .35 ? 'shop_chime' : 'shop_door', .16, s.x, s.z, { ref: 4, reach: 26 })) stats.shops++; }
       shopAt = now + 14000 + rnd() * 26000;
     }
-  }
-  let cab = null;
-  function trainNear(mesh, P, t) {
-    const M = mesh?.instanceMatrix?.array, n = mesh?.count || 0; let best = null, bd = 170;
-    for (let i = 0; i < n && M; i++) { const d = hypot(M[i * 16 + 12] - P.x, M[i * 16 + 14] - P.z); if (d < bd) { bd = d; best = i; } }
-    if (best === null) { cab = null; return null; }
-    const j = best * 16, i = cab && cab.i < n ? cab.i * 16 : -1, moved = i < 0 ? 0 : hypot(M[i + 12] - cab.x, M[i + 14] - cab.z) / max(.05, t - cab.t);
-    const v = i < 0 || cab.n !== n && moved > 90 ? cab?.v || 0 : moved; // 칸 번호가 밀린 순간은 앞 값을 그대로 쓴다
-    return (cab = { i: best, n, t, x: M[j + 12], z: M[j + 14], v: min(90, v) });
   }
   const dist = a => hypot(a.motion[4] - ears.x, a.motion[6] - ears.z);
   const where = (x, z) => ({ pan: panOf(x - ears.x, z - ears.z, ears.rx, ears.rz), lp: airCut(hypot(x - ears.x, z - ears.z)) });

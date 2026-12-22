@@ -7,22 +7,13 @@ const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
 export const SOUND_MS = 343;
 
 // ---- 차 ----
-// 교통 차종(traffic agent.kind) → 엔진 종류. 디젤은 버스, 화물차, 중장비, 큰 승합. 오토바이는 125cc 스쿠터 소리
-const MOTO = new Set(['moto', 'meal', 'post', 'scooter']);
-const DIESEL = new Set(['coach', 'delivery', 'garbage', 'container', 'mixer', 'dump', 'excav', 'crane', 'firetruck', 'ambulance', 'schoolvan', 'van', 'sweeper', 'tow']);
-export function agentKind(a) {
-  const k = String(a?.kind || '');
-  if (k === 'ev' || k.endsWith('_ev')) return 'ev';
-  if (MOTO.has(k)) return 'moto';
-  return a?.isBus || DIESEL.has(k) || /bus|truck|tanker/i.test(k) ? 'diesel' : 'car';
-}
 // 타이어 소리: 속도의 1.5 제곱쯤으로 커진다(시속 50 km = 1). 젖은 길은 더 크다. 큰 차는 바퀴가 많고 넓다
 export const tyreLevel = (v, { wet = 0, big = false } = {}) => clamp((abs(v) / 13.9) ** 1.5 * (1 + .5 * clamp(wet)) * (big ? 1.35 : 1), 0, 2.4);
 const ENGINE = { car: .2, diesel: .5, moto: .45, ev: 0 };
 // 차 하나의 소리: 타이어, 엔진(전기차는 시속 20 km 아래 경고음), 재생 속도. throttle 0..1
-export function vehicleMix(kind, v, throttle = 0, wet = 0) {
+export function vehicleMix(kind, v, throttle = 0, wet = 0, big = kind === 'diesel') {
   const s = abs(v), m = engineMix(kind, s, kind === 'diesel' ? 25 : kind === 'moto' ? 28 : 36, throttle);
-  return { tyre: tyreLevel(s, { wet, big: kind === 'diesel' }), tyreRate: .78 + .3 * clamp(s / 20), engine: m.gain * (ENGINE[kind] ?? .2), avas: m.avas * .18, rate: m.rate };
+  return { tyre: tyreLevel(s, { wet, big }), tyreRate: .78 + .3 * clamp(s / 20), engine: m.gain * (ENGINE[kind] ?? .2), avas: m.avas * .18, rate: m.rate };
 }
 // 도플러: 듣는 쪽으로 다가오는 속도(m/s, 멀어지면 음수)
 export const doppler = closing => clamp(SOUND_MS / (SOUND_MS - clamp(closing, -80, 80)), .8, 1.3);

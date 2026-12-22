@@ -14,7 +14,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/sfx
 RAW = sys.argv[1] if len(sys.argv) > 1 else '/tmp/koop-street-raw'
 SOURCES = {  # clip: FSD50K split
     425504: 'dev', 425505: 'dev', 147924: 'dev', 337635: 'dev', 263523: 'dev', 194515: 'dev', 231907: 'dev',
-    146704: 'dev', 58498: 'dev', 195617: 'dev', 394304: 'dev', 364694: 'eval', 145577: 'dev', 158609: 'dev',
+    146704: 'dev', 58498: 'dev', 195617: 'dev', 394304: 'dev', 364694: 'eval', 145577: 'dev',
 }
 
 
@@ -98,7 +98,6 @@ if __name__ == '__main__':
     x, n = load(263523, 180, 5000), int(11 * SR)
     mix = sum(np.interp(np.arange(n) * r + a * SR, np.arange(len(x)), x) for a, r in ((.2, .97), (6.5, 1.03), (13, 1.0)))
     save('crowd', fold(level(mix, 1.2, 2.0), 1), -20)
-    save('train', fold(level(cut(load(158609, 40), *(lambda p: (p - 3.5, p + 4))(peak_at(load(158609, 40), 1.5))), .8, 3), 1), -20)
     save('sparrows', fold(cut(load(194515, 1700), .3, 9.3), .6), -24)
     save('cicada', fold(level(cut(load(58498, 1500), .5, 9), 1, 2.5), .8), -22)
     save('crickets', fold(cut(load(195617, 1500), .3, 9.7), .6), -24)
