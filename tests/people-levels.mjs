@@ -57,5 +57,13 @@ if (packs) {
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
   const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.index.length / 3 <= 1800); assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
+
+  // seated far away: a skirt gets the shape it was draped in, and gives it back on standing up
+  const { createWalks } = await import('../public/people/crowd.js'), rigs = await P.start(), seated = { ...look, wear: [{ name: 'skirt-long', tint: 0x445566 }, { name: 'sweater', tint: 0x998877 }] }, info2 = await P.build(seated, 3);
+  if (Object.keys(info2.seats || {}).length) {
+    const walks = createWalks({ THREE, bank, rigs }); assert.equal(walks.fold(info2, 'sit'), 'sit'); assert.equal(walks.fold(info2, 'stand'), ''); assert.equal(walks.fold(info2, 'plain'), ''); assert.equal(walks.fold({ ...info2, seats: {} }, 'sit'), '');
+    assert.notEqual(walks.bake(0, 'sit', .1), walks.bake(0, 'sit'), 'a skirt keeps the knees together'); assert.equal(walks.bake(0, 'stand', .1), walks.bake(0, 'stand'));
+    const lap = (await P.build(seated, 3, 'sit')).mesh; assert(lap.index.length / 3 <= 1900); const box = m => { let lo = 9, hi = -9; for (let i = 2; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } return hi - lo; }; assert.notEqual(box(lap), box(info2.mesh));
+  }
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);
