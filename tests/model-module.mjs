@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import '../scripts/lib/world-static.mjs';
 import { modelModule, meshoptModule } from '../src/model-module.js';
 import { GLTFLoader } from '../src/gltf-lazy.js';
+import { loadFleetPack, loadFleetFull, loadTrafficPack, hasFleetModel } from '../src/fleet/models.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'koop-model-')), lib = join(dir,'lib');
 mkdirSync(lib);
@@ -31,6 +32,15 @@ function browser(call) {
 try {
   fixture('long',10,'export const count = n;');
   fixture('short',2,'export const count = n;');
+  // Use the normal pack reader. Replace just the codec and the input
+  // magic here. Production compression round trips run in the build.
+  fixture('fmb2',2,`
+    export function unpack(data, decoder) {
+      if (decoder.count !== 3) throw Error('wrong decoder');
+      new Uint8Array(data)[3] = 49;
+      return data;
+    }
+  `);
   fixture('meshopt_decoder',3,'export const MeshoptDecoder = { count:n };');
   fixture('gltf-loader',4,`
     export class GLTFLoader {
@@ -43,7 +53,15 @@ try {
     }
   `);
   globalThis.document = { baseURI:pathToFileURL(join(dir,'index.html')).href };
+  const downloads = [];
   globalThis.fetch = async url => {
+    if (url === 'data/fleet-meta.json') return new Response('{}');
+    if (url.endsWith('.fmb')) {
+      downloads.push(url);
+      const data = readFileSync('public/' + url.replace('fleet-core','fleet-pack'));
+      data[3] = 50;
+      return new Response(data);
+    }
     assert.equal(url, 'data/landmarks-meta.json');
     return new Response(readFileSync('public/data/landmarks-meta.json'));
   };
@@ -52,17 +70,27 @@ try {
   globalThis.performance = { now:() => now };
   const short = modelModule('lib/short.js'), long = modelModule('lib/long.js');
   const hook = () => ({}), loader = new GLTFLoader('owner').register(hook);
+  const fleet = () => loadFleetPack('models/fleet-pack.fmb');
+  const traffic = () => loadTrafficPack('models/traffic-pack.fmb');
+  await assert.rejects(loadFleetFull(),/fleet/);
   const a = short(), b = getGltfLoader(), c = browser(() => loader.l);
+  const car = fleet(), street = traffic();
   for (let i=0; i<32; i++) {
+    assert.equal(fleet(),car);
+    assert.equal(traffic(),street);
     assert.equal(short(),a);
     assert.equal(getGltfLoader(),b);
     assert.equal(browser(() => loader.l),c);
   }
-  const results = await Promise.allSettled([a,b,c,long()]);
+  const results = await Promise.allSettled([a,b,c,long(),car,street]);
   assert.equal(results[0].value.count,2);
   assert.equal(short(),a);
   assert.match(results[1].reason.message,/meshopt_decoder 2/);
   assert.match(results[2].reason.message,/gltf-loader 2/);
+
+  for (const i of [4,5]) assert.match(results[i].reason.message,/meshopt_decoder 2/);
+  assert.deepEqual(downloads.sort(),['models/fleet-core.fmb','models/fleet-pack.fmb','models/traffic-pack.fmb']);
+  assert.ok(!hasFleetModel('sedan_c'));
 
   // During a longer outage the same rejected import is shared without
   // starting a new download for each model. Each module recovers separately.
@@ -70,7 +98,18 @@ try {
   await assert.rejects(getGltfLoader(),/meshopt_decoder 2/);
   await assert.rejects(browser(() => loader.loadAsync('one')),/gltf-loader 2/);
   now=1000;
-  const decoder = meshoptModule(), loaded = await getGltfLoader();
+  const decoder = meshoptModule();
+  downloads.length = 0;
+  const [loaded, core, moving] = await Promise.all([getGltfLoader(), fleet(), traffic()]);
+  assert.ok(hasFleetModel('sedan_c'));
+  assert.ok(moving.getGeo(moving.models['shuttle:default']).attributes.position.count > 0);
+  assert.equal(await traffic(),moving);
+  assert.equal(await fleet(),core);
+  const [full, again] = await Promise.all([loadFleetFull(),loadFleetFull()]);
+  assert.equal(full,again);
+  assert.equal(await fleet(),full);
+  assert.notEqual(core,full);
+  assert.deepEqual(downloads.sort(),['models/fleet-core.fmb','models/fleet-pack.fmb','models/traffic-pack.fmb']);
   assert.equal((await decoder).MeshoptDecoder.count,3);
   assert.equal(decoder,meshoptModule());
   assert.equal(loaded,await getGltfLoader());
@@ -96,7 +135,7 @@ try {
     last = long();
   }
   assert.equal((await last).count,10);
-  console.log('[PASS] Coalesced imports, bounded retries, cooldown, independent decoders and loader reuse');
+  console.log('[PASS] Shared imports, cooldown, loader reuse, vehicle recovery and full pack upgrade');
 } finally {
   for (const [k, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis,k,descriptor);

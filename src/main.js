@@ -18,6 +18,7 @@ import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { createWalking } from './walking.js';
+import { modelTask } from './model-module.js';
 import { placeVehicle, stepOut } from './fleet/boarding.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createFlightFx } from './flight-fx.js';
@@ -202,7 +203,10 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
 ])));
-const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
+const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
+  const load = () => getLazy().then(L => L[k]());
+  return k === 'fleet' || k === 'traffic' ? modelTask(load) : once(load);
+});
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
 const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
   R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });

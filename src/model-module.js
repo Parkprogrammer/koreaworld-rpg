@@ -27,4 +27,17 @@ export function modelModule(file) {
   };
 }
 
+// Share a successful load, but let the next caller rebuild a rejected
+// pack or manager. Prefetch has no caller waiting for the result.
+export function modelTask(load) {
+  let task;
+  return (...args) => {
+    if (!task) {
+      task = load(...args);
+      task.catch(() => { task = null; });
+    }
+    return task;
+  };
+}
+
 export const meshoptModule = modelModule('lib/meshopt_decoder.js');

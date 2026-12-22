@@ -228,7 +228,7 @@ const owners = [
   [/^(?:scripts\/bake-farm-vehicles|public\/(?:traffic-ext\/farm-vehicles|data\/farm\/))/, ['farm-vehicles']],
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
-  [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index)|public\/lib\/(?:meshopt_decoder|gltf-loader))\.js$/, ['model-module']],
+  [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
   [/^(?:scripts\/(?:gen-mokdong-centres|lib\/(?:mokdong-(?:centres|glass)|sbs-(?:centre|mast)|hyundai-41|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/(?:mokdong-broadcast-center|mokdong-41-tower)\.glb)$/, ['mokdong-centres']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-19_8|height_-10_4)\.bin)$/, ['mokdong-centres']],
