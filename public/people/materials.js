@@ -40,7 +40,7 @@ export function createMaterials(THREE) {
 
   // Faces: every head point looks up how far it moves for each expression, so blinking, talking and smiling only
   // change a few numbers per person (faces.js). `clock` is shared by everybody and set once a frame.
-  const clock = { value: 0 }, still = { uMoves: { value: null }, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uMood2: { value: new THREE.Vector4(0, 0, 0, 0) }, uLife: { value: new THREE.Vector4(0, 0, 0, 0) }, uFit: { value: 1 } };
+  const clock = { value: 0 }, still = { uMoves: { value: null }, uMood: { value: [0, 0, 0, 0] }, uMood2: { value: [0, 0, 0, 0] }, uLife: { value: [0, 0, 0, 0] }, uFit: { value: 1 } };
   const alive = (sh, face) => {
     if (!face) return; Object.assign(sh.uniforms, still, face, { uClock: clock });
     sh.vertexShader = LIFE + swap(sh.vertexShader, [['#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 moveP, moveN; expression(moveP, moveN); objectNormal += moveN;'], ['#include <begin_vertex>', '#include <begin_vertex>\ntransformed += moveP;']]);
@@ -167,7 +167,7 @@ export function createMaterials(THREE) {
   });
 
   // Brows and lashes: one sheet of drawn hairs. Green: hairs, red: the powder between them.
-  const lash = ({ map, colour, opacity = 1, powder = .6, cell = [0, 0, 1, 1], face }) => std('lash', { map, roughness: .8, envMapIntensity: .15, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide }, { uInk: vec(colour), uAmount: { value: new THREE.Vector2(opacity, powder) }, uCell: { value: new THREE.Vector4(...cell) } }, sh => {
+  const lash = ({ map, colour, opacity = 1, powder = .6, cell = [0, 0, 1, 1], face }) => std('lash', { map, roughness: .8, envMapIntensity: .15, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide }, { uInk: vec(colour), uAmount: { value: new THREE.Vector2(opacity, powder) }, uCell: { value: [...cell] } }, sh => {
     alive(sh, face); sh.fragmentShader = 'uniform vec3 uInk; uniform vec2 uAmount; uniform vec4 uCell;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 st = texture2D(map, uCell.xy + clamp(vMapUv, .002, .998) * uCell.zw); diffuseColor = vec4(uInk, 1. - (1. - clamp(st.g * 2. * uAmount.x, 0., 1.)) * (1. - st.r * uAmount.y));');
   });
   return { skin, cloth, hair, eyes, lash, teeth, clock };

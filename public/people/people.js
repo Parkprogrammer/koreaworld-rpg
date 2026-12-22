@@ -32,7 +32,7 @@ export function createPeople({ THREE, base, image }) {
     const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: p.fx.rough, lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
 
     const { v, joint, moved } = shapeBody(body, faces, look), list = fitBones(body, joint), group = new THREE.Group(), bones = {}, disposables = [];
-    for (const b of list) { const o = new THREE.Bone(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); bones[b.name] = o; (b.parent ? bones[b.parent] : group).add(o); }
+    for (const b of list) { const o = new (THREE.Bone || THREE.Group)(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); bones[b.name] = o; (b.parent ? bones[b.parent] : group).add(o); }
     const one = new THREE.Vector3(1, 1, 1), inverse = list.map(b => new THREE.Matrix4().compose(new THREE.Vector3(...b.bindP), new THREE.Quaternion(...b.bindQ), one).invert());
     const skeleton = new THREE.Skeleton(list.map(b => bones[b.name]), inverse), still = new THREE.Matrix4();
     const add = (name, geo, mat, { cast = true, order = 0 } = {}) => {

@@ -8,7 +8,7 @@ const KINDS = ['blink', 'smile', 'open', 'round', 'brows', 'frown', 'sad'], POIN
 export const MOODS = ['smile', 'open', 'round', 'frown', 'sad', 'brows', 'blink', 'talk'];
 
 export function createMoves(THREE, faces, body) {
-  const index = new Uint16Array(body.a.position.length / 3).fill(65535), was = body.a.position, tris = body.a['skin.t'].map(i => body.a['skin.from'][i]), flat = normals(was, tris), half = THREE.DataUtils.toHalfFloat;
+  const index = new Uint16Array(body.a.position.length / 3).fill(65535), was = body.a.position, tris = body.a['skin.t'].map(i => body.a['skin.from'][i]), flat = normals(was, tris), half = toHalf;
   const data = new Uint16Array(256 * (POINTS * KINDS.length * 2 / 256) * 4); let count = 0;
   for (const k of KINDS) for (const i of faces.a[`expression.${k}.i`]) if (index[i] === 65535) index[i] = count++;
   if (count > POINTS) throw new Error('too many moving points in the face');
@@ -21,14 +21,22 @@ export function createMoves(THREE, faces, body) {
   return {
     // marks which points of a part of the body can move
     tag(geometry, from) { geometry.setAttribute('point', new THREE.BufferAttribute(from.map ? Uint16Array.from(from, i => index[i]) : from, 1)); return geometry; },
+    // plain arrays, because the game's trimmed THREE has no Vector4
     // the numbers of one face, shared by its skin, eyes, lashes and brows
     face(body, v, { seed = Math.random(), mood = {} } = {}) {
-      const u = { uMoves, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uMood2: { value: new THREE.Vector4(0, 0, 0, 0) }, uLife: { value: new THREE.Vector4(0, 0, seed % 1, 1) }, uFit: { value: Math.min(1.45, Math.max(.6, opening(body, v) / gap)) } };
-      const all = [...'xyzw'].map(c => [u.uMood.value, c]).concat([...'xyzw'].map(c => [u.uMood2.value, c]));
+      const u = { uMoves, uMood: { value: [0, 0, 0, 0] }, uMood2: { value: [0, 0, 0, 0] }, uLife: { value: [0, 0, seed % 1, 1] }, uFit: { value: Math.min(1.45, Math.max(.6, opening(body, v) / gap)) } };
+      const all = [u.uMood, u.uMood2].flatMap(m => [0, 1, 2, 3].map(i => [m.value, i]));
       const set = m => { for (const k in m) { const a = all[MOODS.indexOf(k)]; if (a) a[0][a[1]] = m[k]; } };
-      set(mood); return { uniforms: u, set, look(x = 0, y = 0) { u.uLife.value.x = Math.max(-.35, Math.min(.35, x)); u.uLife.value.y = Math.max(-.2, Math.min(.2, y)); }, lively(k) { u.uLife.value.w = k; } };
+      set(mood); return { uniforms: u, set, look(x = 0, y = 0) { u.uLife.value[0] = Math.max(-.35, Math.min(.35, x)); u.uLife.value[1] = Math.max(-.2, Math.min(.2, y)); }, lively(k) { u.uLife.value[3] = k; } };
     },
   };
+}
+
+// 32 to 16 bit float. The values are centimetres at most, so there is no overflow to handle.
+const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+export function toHalf(x) {
+  f32[0] = x; const u = u32[0], sign = u >>> 16 & 0x8000, e = (u >>> 23 & 255) - 112, m = u & 0x7fffff;
+  return e < -10 ? sign : e < 1 ? sign | (m | 0x800000) >> 14 - e : sign | e << 10 | m >> 13;
 }
 
 // Edges of both eyes: the first rows of the lash sheets run along the lids.
