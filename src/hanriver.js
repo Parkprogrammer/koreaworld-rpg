@@ -1,7 +1,7 @@
 // 한강 본류 실시간 물결 셰이더 + 서울 한강 교량 27개 실형상 3D (주간 3, 노을/야간 5 Draw Calls)
 // 교량 야간 경관 라인 조명(1 call, 주간 숨김) + 수면 교량 조명 반사 띠,노을 윤슬 강화(셰이더, 0 call)
 // [SENTINEL-10] public/data/han-river.json 지형 접합 프로파일 스윕, [Push8] 27개 교량 고유 공학 구조(주탑,아치,트러스,복층,분수,차선)
-import { FloatType } from 'three';
+import { FloatType, FramebufferTexture, OneMinusSrcAlphaFactor, SrcAlphaFactor, Vector4 } from 'three';
 import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
 import { jamsilSide, jamsilEntryDrop, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
@@ -184,6 +184,45 @@ function cacheLattice(renderer, water, fragmentShader) {
   });
 }
 
+// The picture the river reflects. Street AO keeps the last finished frame with
+// its depth in scene.userData.mirror. Without it (phones, low settings) copy
+// what has been drawn so far, the water comes after every solid object.
+function riverMirror(scene, renderer, water, level) {
+  if (!renderer?.extensions?.has || !renderer.copyFramebufferToTexture) return null;
+  const u = water.uniforms, size = new THREE.Vector2();
+  let own = null, off = false;
+  water.defines.RIVER_MIRROR = 1;
+  u.uMirror = { value: null }; u.uMirrorDepth = { value: null };
+  u.uMirrorVP = { value: new THREE.Matrix4() };
+  u.uMirrorInfo = { value: new Vector4(0, 0, 0, level) };
+  u.uMirrorClip = { value: new THREE.Vector2(.3, 24e3) };
+  const bind = (r, s, camera) => {
+    const M = scene.userData.mirror, info = u.uMirrorInfo.value;
+    info.x = 0;
+    if (off || !camera.isPerspectiveCamera || camera.position.y - level > 420) return;
+    u.uMirrorClip.value.set(camera.near, camera.far);
+    if (M) {
+      if (!M.ready || M.camera !== camera || r.getRenderTarget() !== M.target) return;
+      u.uMirror.value = M.texture; u.uMirrorDepth.value = M.depth; u.uMirrorVP.value.copy(M.vp);
+      info.set(1, 1, M.linear ? 1 : 0, level);
+      return;
+    }
+    if (r.getRenderTarget()) return;
+    r.getDrawingBufferSize(size);
+    if (!own || own.image.width !== size.x || own.image.height !== size.y) {
+      own?.dispose();
+      own = new FramebufferTexture(size.x, size.y);
+      own.minFilter = own.magFilter = THREE.LinearFilter;
+    }
+    r.copyFramebufferToTexture(own);
+    u.uMirror.value = own; u.uMirrorDepth.value = null;
+    u.uMirrorVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    info.set(1, 0, 0, level);
+  };
+  water.addEventListener('dispose', () => { off = true; own?.dispose(); own = null; });
+  return { bind };
+}
+
 export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   scene.userData.hanRail=railSpans;
   const group = new THREE.Group(); group.name = 'han-river-system';
@@ -235,9 +274,13 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     vertexShader: _hanWater?.v || 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: _hanWater?.f ? waveHan(_hanWater.f) : 'void main(){gl_FragColor=vec4(.18,.38,.52,.94);}',
     transparent: true, depthWrite: false,
+    // Street AO reads 1 - alpha as gloss. The river draws its own mirror.
+    blending: THREE.CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
   });
   cacheLattice(renderer, waterMat, _hanWater?.lattice);
-  const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
+  const mirror = riverMirror(scene, renderer, waterMat, waterY);
+  const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); if (mirror) riverMesh.onBeforeRender = mirror.bind; riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xc3c7ca, ST = 0x375678, DK = 0x484f58, GD = 0xd9a844;
   const [Dq, Dp, Dg] = mkBuf(1, 1, 132e3), [Aq, Ap, Ag] = mkBuf(0, 1, 13e4), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);

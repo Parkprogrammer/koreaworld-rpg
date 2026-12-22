@@ -118,7 +118,7 @@ c=mix(c,vec3(.185,.18,.165)*(.72+.5*sid)*(1.08-.35*near),st*.9);
   c=mix(c,vec3(.088,.084,.048)*(.6+.8*fine),clamp(moss+joint*moss*2.,0.,.62)*(kind>1.5?0.:1.));
   if(kind<1.5){
     // Coping stone along the lawn.
-    float cap=1.-smoothstep(.34-px*.5,.34+px*.5,vBank.w);
+    float cap=(1.-smoothstep(.34-px*.5,.34+px*.5,vBank.w))*smoothstep(.45,.75,h);
     c=mix(c,vec3(.27,.267,.255)*(.86+.2*fine)*(1.-.5*bkJ(.5-abs(fract(p.x)-.5),.012,f.x)),cap);
   }
   // Water stain: soaked at the line, algae above it, a pale silt mark at the usual high level.
