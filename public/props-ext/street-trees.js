@@ -15,8 +15,9 @@ const base = new URL('../', import.meta.url).href;
 // leaf colour over the photographed autumn leaves: [r, g, b] of a mid tone, linear, and how much of it (0 keeps the photo)
 export function leafTone(season, species) {
   if (species === 'plan') {
-    const green = season.k === 'spring' ? [.13, .23, .05] : [.075, .14, .03];
-    if (season.k !== 'bare') return [green, season.k === 'autumn' ? 1 - season.a * .85 : 1]; // plane turns a dull yellow brown
+    const green = season.k === 'spring' ? [.13, .23, .05] : [.075, .14, .03], a = season.k === 'autumn' ? season.a : 0;
+    // plane turns a dull yellow brown, far from the clear yellow of the maple leaves in the photographs
+    if (season.k !== 'bare') return [green.map((v, i) => v + ([.27, .16, .045][i] - v) * a), 1 - .3 * a];
   }
   if (season.k === 'summer') return [species === 'gink' ? [.085, .16, .022] : [.066, .145, .02], 1];
   if (season.k === 'spring') return [species === 'gink' ? [.16, .27, .04] : [.14, .24, .05], 1];
