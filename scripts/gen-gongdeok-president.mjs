@@ -2,9 +2,16 @@
 // and lift. The two helipads line up in world space despite the slope.
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
-import {heightAt} from './bake-props.mjs';
+import {readFileSync} from 'node:fs';
+import {decodeTerrainTile} from '../src/chunk-format.js';
+import {sampleTri} from '../src/streamer.js';
+import {gongdeokGrade} from './lib/gongdeok-grade.mjs';
 import {installHighrise} from './lib/highrise-site.mjs';
 import {president} from './lib/gongdeok-president.mjs';
+
+const terrain=decodeTerrainTile(gongdeokGrade(readFileSync('public/chunks/height_-3_2.bin')));
+const {heights,n,x0,z0,cell,cover}=terrain;
+const heightAt=(x,z)=>sampleTri(heights,n,n,x0,z0,cell,x,z,cover);
 
 const letters={
   호:'30 70/12 92/33 73 84 75 35 24 33/56 59/19 99',
@@ -34,5 +41,5 @@ for(const t of pair){
   const packed=gzipSync(asset.buffer).length;
   console.log(site.name,asset.tris,asset.buffer.length,packed,site.h,porch);
   assert.ok(asset.tris<=10500&&asset.buffer.length<=440*1024&&packed<=195*1024);
-  installHighrise({...site,porch,landing},asset,coll,far,walls);
+  installHighrise({...site,porch,landing},asset,coll,far,walls,gongdeokGrade);
 }

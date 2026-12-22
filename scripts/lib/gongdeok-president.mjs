@@ -22,8 +22,10 @@ function lobby(k,top){
   const half=wall.length/2;
   assert.ok(half>6.8&&half<7.6);
   const [x,z]=xy(half,1.87);
-  const a=half-5.64,b=half+5.64,low=f(k.grade(x,z));
-  const doors=k.entry(xy(a,.095),xy(b,.095),low,top,site.sign);
+  // The search pin stands out in the court. Read the paving at the
+  // outside of the frame so the door sill meets the walking surface.
+  const a=half-5.64,b=half+5.64,low=f(k.grade(...xy(half,.48)));
+  const doors=k.entry(xy(a,.095),xy(b,.095),f(k.grade(x,z)),top,site.sign,low);
   coll.push(...doors,{...shop,lift:false});
   for(const s of [a,b]){
     wall.extrusion(s-.26,s+.26,low-.34,top,.049,.61,0x715437,0xb99a62);
