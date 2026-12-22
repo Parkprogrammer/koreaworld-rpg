@@ -53,9 +53,8 @@ async function compatibility() {
   const ATM1=skyBlock({...frame,atmosphere:{opacity:.5,film:.25,falling:.125,north:-1,east:2}});
   save('SkyFirst.kxl',withLayers(base,{ATM1,WIN1}));
   save('SkyLast.kxl',withLayers(base,{WIN1,ATM1}));
-  // Night begins 45 minutes after sunset (public/lib/sun-times.js), at 18:02 in midwinter.
-  const winter=Date.parse('2026-12-21T18:30:00+09:00'),summer=Date.parse('2026-06-21T18:30:00+09:00');
-  const season=utcMs=>landmarkPhase({lat:37.56,lon:126.97,sky:{hour:18.5,utcMs}});
+  const winter=Date.parse('2026-12-21T18:00:00+09:00'),summer=Date.parse('2026-06-21T18:00:00+09:00');
+  const season=utcMs=>landmarkPhase({lat:37.56,lon:126.97,sky:{hour:18,utcMs}});
   assert.equal(season(winter),2);
   assert.equal(season(summer),0);
   assert.equal(landmarkPhase({sky:{hour:18}}),1);
