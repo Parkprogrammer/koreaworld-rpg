@@ -166,6 +166,17 @@ diffuseColor.rgb=rdDet>4.5?mix(vec3(.78,.47,.03),vec3(.68,.67,.63),step(.5,fract
 rdRough=.74;
 if(uRoadAge>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.102,.097),paintLoss(stPos/5.12,stDx/5.12,stDy/5.12,.10-1.1*stGrain));
 }
+else if(abs(rdDet-9.)<.5){
+  // Across from the left and up the lane, as the driver sees it. Four rows of letters fill 9.6 m.
+  vec2 q=vec2(-vRdUv.x*5.,vRdUv.y*5.)*vec2(.2,.232);
+  float row=clamp(floor(q.y/2.9),0.,3.);
+  float ink=busWord(vec2(q.x,q.y-row*2.9-1.2),3.-row,clamp(vec2(rdAx*.2,rdAz*.232),.004,1.2));
+  if(ink<.05)discard;
+  if(uRoadAge>.5)ink*=1.-paintLoss(stPos/5.12,stDx/5.12,stDy/5.12,.12-1.1*stGrain);
+  // The worn red coat shows through, and softens the edges of the letters.
+  diffuseColor.rgb=mix(vec3(.13,.07,.06),vColor.rgb,ink);
+  rdRough=.76;
+}
 else if(abs(rdDet-8.)<.5){\
 float x=abs(vRdUv.x),w=vColor.g-x;\
 float stripe=max(1.-S(.15,.2,w),S(.28,.34,w)*(1.-S(.065,.082,abs(fract((vRdUv.y-.8*x)*.46+.5)-.5))));\
