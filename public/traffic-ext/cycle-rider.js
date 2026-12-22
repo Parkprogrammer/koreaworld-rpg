@@ -49,7 +49,7 @@ export function fitCyclist(THREE, w, F) {
   const wristAt = (side, s) => local(s * G[0], G[1] + .044, G[2] + .022).sub(delta('Wrist' + side, 'Middle2' + side).applyQuaternion(palmTurn(s)));
   // Lean from the hips until the arms, a little bent, reach the bar: short riders and low bars need more.
   const arms = (delta('UpperArmL', 'LowerArmL').length() + delta('LowerArmL', 'WristL').length()) * .985;
-  for (let k = 1; k < 2.2; k += .05) {
+  for (let k = F.lean || 1; k < 2.2; k += .05) {
     turn.Hips = bend(.30 * k); turn.Abdomen = bend(.42 * k); turn.Torso = turn.Chest = lean = bend(.50 * k); turn.Neck = bend(.30); turn.Head = bend(.06);
     if (carried('UpperArmL').distanceTo(wristAt('L', 1)) < arms) break;
   }

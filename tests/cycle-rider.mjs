@@ -27,7 +27,7 @@ assert.ok(await mgr.ensureReady());
 
 const at = (o, name) => o.getObjectByName(name).getWorldPosition(new THREE.Vector3());
 let worst = 0, grip = 0;
-for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f', -2]]) for (const style of ['city', 'share']) {
+for (const [arch, ht] of [['kr-youth-m', 0], ['kr-office-m', 2], ['kr-office-f', -2]]) for (const style of ['city', 'share', 'north']) {
   const F = FIT[style], d = await mgr.makeDouble({ ...archAvatar({ uuid: 'rider', age: 30 }, arch), ht }), root = d.obj;
   d.step?.(0); root.position.set(0, 0, 0);
   const pose = fitCyclist(THREE, root, F), joint = root.getObjectByName('UpperLegL'), before = joint.quaternion.clone();

@@ -9,6 +9,8 @@ const { sin, cos, PI, abs, max } = Math;
 export const FIT = {
   city: { R: .342, rear: -.52, front: .52, hub: .342, crank: [.285, -.015], reach: .165, pedal: .125, saddle: [.905, -.205], grip: [.262, .962, .338], ratio: 2.4 },
   share: { R: .333, rear: -.52, front: .55, hub: .33, crank: [.315, 0], reach: .155, pedal: .125, saddle: [.925, -.185], grip: [.262, 1.052, .262], ratio: 2 },
+  // The utility roadster of the northern cities, drawn by app-ext/north-utility-bike.js with the shared parts below.
+  north: { R: .335, rear: -.54, front: .54, hub: .335, crank: [.318, .008], reach: .165, pedal: .125, saddle: [.930, -.160], grip: [.262, 1.076, .205], ratio: 2, lean: .35 },
 };
 // Part tags, read by bikeMaterial: what turns, and what takes the paint colour.
 const STILL = 0, REAR = 1, FRONT = 2, CRANK = 3, PEDAL = 4, PAINT = 8, GLOW = 16;
@@ -18,8 +20,9 @@ const both = f => [-1, 1].forEach(f), at = (i, p) => [i * p[0], p[1], p[2]];
 
 // Triangles of one bicycle: { position, normal, color, tag, index }. fine adds the fittings that only show from a few steps away:
 // chain links, chainring teeth, all spokes, cables and bolts (about 10,000 triangles, else about 5,000).
-export function bikeParts(style = 'city', fine = true) {
-  const F = FIT[style], share = style === 'share', pos = [], col = [], tag = [], seen = new Map();
+// body(tools) draws the frame and fittings of a bicycle kept in another file, on these wheels, cranks and pedals.
+export function bikeParts(style = 'city', fine = true, body) {
+  const F = FIT[style], share = style !== 'city', pos = [], col = [], tag = [], seen = new Map();
   let part = STILL, paint = 0;
   const K = kit((c, ...p) => {
     let v = seen.get(c); if (!v) seen.set(c, v = lin(c));
@@ -62,7 +65,7 @@ export function bikeParts(style = 'city', fine = true) {
   const ring = share ? .078 : .088, line = share ? -.050 : -.044;
   lathe(satin, [[-.036, .012], [-.036, .021], [.036, .021], [.036, .012]], [0, cy, cz], { n: 18, least: 10 });
   spin(CRANK, () => {
-    const c = [0, cy, cz], teeth = fine ? 44 : 0, n = teeth ? teeth * 2 : 20;
+    const c = [0, cy, cz], teeth = fine && !body ? 44 : 0, n = teeth ? teeth * 2 : 20;
     const P = [[line + .0015, 0], [line + .0015, 1], [line - .0015, 1], [line - .0015, 0]].map(([x, o]) => Array.from({ length: n }, (_, j) => { const a = TAU * j / n, r = o ? ring + (teeth && j % 2 ? .0045 : 0) : ring - .013; return [x, cy + r * sin(a), cz + r * cos(a)]; }));
     grid(share ? silver : dark, P, { closed: true });
     for (let k = 0; k < 5; k++) { const a = TAU * k / 5 + .3; tube(share ? silver : satin, [[line, cy + .012 * sin(a), cz + .012 * cos(a)], [line, cy + (ring - .008) * sin(a), cz + (ring - .008) * cos(a)]], [.009, .005], { n: 6, flat: .5 }); }
@@ -90,7 +93,7 @@ export function bikeParts(style = 'city', fine = true) {
   if (!share) chain(ring + .002, .034, [cy, cz], [F.hub, F.rear]);
 
   const T = (p, x = 0) => [x, p[0], p[1]], hubY = F.hub;
-  if (!share) city(); else seoul();
+  if (body) body({ ...K, F, fine, both, T, saddle, grip, glow: f => spin(GLOW, f) }); else if (!share) city(); else seoul();
 
   function saddle([y, z], nose = 1) {
     pod(black, [[z - .125, .050, y - .034, y - .004], [z - .108, .072, y - .040, y + .002], [z - .06, .076, y - .040, y], [z, .056, y - .036, y - .006], [z + .06 * nose, .032, y - .032, y - .006], [z + .115 * nose, .023, y - .030, y - .006], [z + .140 * nose, .014, y - .026, y - .010]], { n: 24, k: 4, p: .72 });
@@ -241,8 +244,8 @@ export function bikeParts(style = 'city', fine = true) {
 }
 
 // The same bicycle for the distance: a few hundred triangles with the outline, colours and turning wheels of the full one.
-export function farParts(style = 'city') {
-  const F = FIT[style], share = style === 'share', pos = [], col = [], tag = [], green = 0x178a4c, frame = share ? 0xe4e8e8 : 0xffffff;
+export function farParts(style = 'city', body) {
+  const F = FIT[style], share = style !== 'city', pos = [], col = [], tag = [], green = 0x178a4c, frame = share ? 0xe4e8e8 : 0xffffff;
   let part = STILL;
   const { quad, grid } = kit((c, ...p) => { const v = lin(c); for (const a of p) { pos.push(...a); col.push(...v); tag.push(part); } });
   const bar = (c, a, b, r, n = 3) => { // plain prism
@@ -258,36 +261,41 @@ export function farParts(style = 'city') {
     for (let k = 0; k < 3; k++) { const a = PI * k / 3, d = [0, sin(a) * (F.hub - .05), cos(a) * (F.hub - .05)]; bar(steel, add([0, F.hub, z], d), add([0, F.hub, z], d, -1), .003); }
     bar(satin, [-.045, F.hub, z], [.045, F.hub, z], .022, 5);
   }
-  const [cy, cz] = F.crank, [sy, sz] = F.saddle, G = F.grip, B = [0, cy, cz], low = [0, .74, share ? .43 : .368], top = share ? [0, .90, .394] : [0, .87, .33], seat = [0, share ? .69 : .745, share ? -.11 : -.147];
-  part = STILL | (share ? 0 : PAINT);
-  if (share) { bar(frame, low, [0, .47, .249], .029, 5); bar(green, [0, .47, .249], [0, .36, .10], .029, 5); bar(frame, [0, .36, .10], B, .027, 5); } else { bar(frame, low, B, .024, 5); bar(frame, [0, .85, .336], seat, .017, 4); }
-  bar(frame, low, top, .024, 5); bar(frame, B, seat, .018, 5);
-  both(i => { const h = [i * .058, F.hub, F.rear]; bar(frame, [i * .03, cy, cz - .02], h, .011); bar(frame, [i * .012, seat[1] - .03, seat[2]], h, .010); bar(frame, [i * .045, low[1] - .015, low[2] + .01], [i * .058, F.hub, F.front], .013); });
+  const [cy, cz] = F.crank, [sy, sz] = F.saddle, G = F.grip, B = [0, cy, cz];
   part = STILL;
-  bar(share ? chrome : satin, seat, [0, sy - .05, sz], .014, 4); bar(share ? silver : satin, top, [0, G[1] - .01, G[2] + .06], .015, 4);
-  both(i => { bar(share ? silver : black, [0, G[1] - .01, G[2] + .06], [i * (G[0] - .06), G[1], G[2] + .02], .012, 4); bar(black, [i * (G[0] - .06), G[1], G[2] + .02], [i * (G[0] + .06), G[1], G[2] - .02], .017, 4); });
-  slab(black, [0, sy - .018, sz - .07], [.14, .036, .12]); slab(black, [0, sy - .020, sz + .06], [.05, .03, .16]);
-  if (share) {
-    slab(green, [-.055, (cy + F.hub) / 2 + .01, F.rear / 2], [.027, .13, .60]); slab(0x5b646b, [0, .64, -.178], [.09, .115, .06]);
-    for (const [z, a, b] of [[F.rear, .1, 1.1], [F.front, .22, 1.02]]) { const arc = x => Array.from({ length: 9 }, (_, i) => { const t = PI * (a + (b - a) * i / 8); return [x, F.hub + (F.R + .018) * sin(t), z + (F.R + .018) * cos(t)]; }); grid(green, [arc(-.034), arc(.034)]); }
-    both(i => { const arc = r => Array.from({ length: 6 }, (_, j) => { const t = PI * (.24 + .104 * j); return [i * .046, F.hub + r * sin(t), F.rear + r * cos(t)]; }); grid(green, [arc(.15), arc(.32)]); });
-    const b = [0, 1].map(t => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => [x * (.14 + .03 * t), .845 + .2 * t, .6 + .012 * t + z * (.105 + .03 * t)]));
-    for (const t of [0, .5, 1]) for (let i = 0; i < 4; i++) bar(dark, mix(b[0][i], b[1][i], t), mix(b[0][(i + 1) % 4], b[1][(i + 1) % 4], t), t === 1 ? .006 : .004);
-    for (let i = 0; i < 4; i++) for (const t of [0, .33, .67]) bar(dark, mix(b[0][i], b[0][(i + 1) % 4], t), mix(b[1][i], b[1][(i + 1) % 4], t), .003);
-    quad(green, [-.1, .90, .742], [.1, .90, .742], [.1, .985, .746], [-.1, .985, .746]); quad(dark, ...b[0]);
-  } else bar(0x9fb3be, [0, .56, .20], [0, .69, .28], .032, 5);
+  if (body) body({ quad, grid, bar, slab, F, both }); else frameAndFittings();
   part = CRANK;
   bar(share ? silver : dark, [-.046, cy, cz], [-.04, cy, cz], .085, 10);
   both(i => bar(share ? silver : satin, [i * .07, cy, cz], [i * .083, cy, cz + i * F.reach], .011));
   part = PEDAL;
   both(i => slab(black, [i * F.pedal, cy, cz + i * F.reach], [.09, .018, .09]));
   return weld(pos, col, tag);
+  function frameAndFittings() {
+    const low = [0, .74, share ? .43 : .368], top = share ? [0, .90, .394] : [0, .87, .33], seat = [0, share ? .69 : .745, share ? -.11 : -.147];
+    part = STILL | (share ? 0 : PAINT);
+    if (share) { bar(frame, low, [0, .47, .249], .029, 5); bar(green, [0, .47, .249], [0, .36, .10], .029, 5); bar(frame, [0, .36, .10], B, .027, 5); } else { bar(frame, low, B, .024, 5); bar(frame, [0, .85, .336], seat, .017, 4); }
+    bar(frame, low, top, .024, 5); bar(frame, B, seat, .018, 5);
+    both(i => { const h = [i * .058, F.hub, F.rear]; bar(frame, [i * .03, cy, cz - .02], h, .011); bar(frame, [i * .012, seat[1] - .03, seat[2]], h, .010); bar(frame, [i * .045, low[1] - .015, low[2] + .01], [i * .058, F.hub, F.front], .013); });
+    part = STILL;
+    bar(share ? chrome : satin, seat, [0, sy - .05, sz], .014, 4); bar(share ? silver : satin, top, [0, G[1] - .01, G[2] + .06], .015, 4);
+    both(i => { bar(share ? silver : black, [0, G[1] - .01, G[2] + .06], [i * (G[0] - .06), G[1], G[2] + .02], .012, 4); bar(black, [i * (G[0] - .06), G[1], G[2] + .02], [i * (G[0] + .06), G[1], G[2] - .02], .017, 4); });
+    slab(black, [0, sy - .018, sz - .07], [.14, .036, .12]); slab(black, [0, sy - .020, sz + .06], [.05, .03, .16]);
+    if (share) {
+      slab(green, [-.055, (cy + F.hub) / 2 + .01, F.rear / 2], [.027, .13, .60]); slab(0x5b646b, [0, .64, -.178], [.09, .115, .06]);
+      for (const [z, a, b] of [[F.rear, .1, 1.1], [F.front, .22, 1.02]]) { const arc = x => Array.from({ length: 9 }, (_, i) => { const t = PI * (a + (b - a) * i / 8); return [x, F.hub + (F.R + .018) * sin(t), z + (F.R + .018) * cos(t)]; }); grid(green, [arc(-.034), arc(.034)]); }
+      both(i => { const arc = r => Array.from({ length: 6 }, (_, j) => { const t = PI * (.24 + .104 * j); return [i * .046, F.hub + r * sin(t), F.rear + r * cos(t)]; }); grid(green, [arc(.15), arc(.32)]); });
+      const b = [0, 1].map(t => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => [x * (.14 + .03 * t), .845 + .2 * t, .6 + .012 * t + z * (.105 + .03 * t)]));
+      for (const t of [0, .5, 1]) for (let i = 0; i < 4; i++) bar(dark, mix(b[0][i], b[1][i], t), mix(b[0][(i + 1) % 4], b[1][(i + 1) % 4], t), t === 1 ? .006 : .004);
+      for (let i = 0; i < 4; i++) for (const t of [0, .33, .67]) bar(dark, mix(b[0][i], b[0][(i + 1) % 4], t), mix(b[1][i], b[1][(i + 1) % 4], t), .003);
+      quad(green, [-.1, .90, .742], [.1, .90, .742], [.1, .985, .746], [-.1, .985, .746]); quad(dark, ...b[0]);
+    } else bar(0x9fb3be, [0, .56, .20], [0, .69, .28], .032, 5);
+  }
 }
 
 // The three versions of a bicycle, light to heavy: seen from afar, plain, detailed.
 export const LEVELS = ['far', 'plain', 'detail'];
-export function bikeGeometry(THREE, style = 'city', level = 'plain') {
-  const m = level === 'far' ? farParts(style) : bikeParts(style, level === 'detail'), g = new THREE.BufferGeometry(), F = FIT[style];
+export function bikeGeometry(THREE, style = 'city', level = 'plain', body) {
+  const m = level === 'far' ? farParts(style, body) : bikeParts(style, level === 'detail', body), g = new THREE.BufferGeometry(), F = FIT[style];
   for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m[k]), 3));
   g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(m.tag), 1));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(m.index), 1));

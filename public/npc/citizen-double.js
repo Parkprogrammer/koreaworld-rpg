@@ -4,16 +4,18 @@
 export const POLICE_TOP = '#283e60', POLICE_BOTTOM = '#222c3d';
 
 // n.o(THREE.Group)에 아바타를 붙인다. 다 되면 n.d(step, dispose), n.foot, n.height, n.head가 생기고, 못 받으면 n.failed.
-export function loadCitizen(n, uuid, uniform) {
+// wear: { arch, colors, acc } 체형과 옷 종류, 옷 색과 모자 같은 소지품만 정한다(북쪽 자전거를 탄 사람, app-ext/north-cycles.js).
+export function loadCitizen(n, uuid, uniform, wear) {
   async function load() {
     const game = globalThis.__game || {};
     const [mgr, look] = await Promise.all([game.avatar?.makeDouble ? game.avatar : game.ensureAvatar?.(), import('../avatar/look.js')]);
     if (n.closed) return;
     if (!mgr?.makeDouble) { n.failed = true; return; }
     const seed = look.hashOf(uuid), age = 21 + seed % 42;
-    const arch = 'kr-' + (uniform || age >= 34 ? 'office' : 'youth') + (seed & 256 ? '-f' : '-m');
+    const arch = wear?.arch || 'kr-' + (uniform || age >= 34 ? 'office' : 'youth') + (seed & 256 ? '-f' : '-m');
     const profile = look.archAvatar({ uuid, age }, arch, { ht: (seed >>> 10) % 3 - 1 });
     if (uniform) Object.assign(profile.colors, { top: uniform, bottom: POLICE_BOTTOM });
+    if (wear) { Object.assign(profile.colors, wear.colors); if (wear.acc) profile.acc = { ...profile.acc, ...wear.acc }; }
     const d = await mgr.makeDouble(profile);
     if (n.closed) { d?.dispose(); return; }
     if (!d) { n.failed = true; return; }
