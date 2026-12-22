@@ -5,6 +5,7 @@
 // function with a declared layout is cached as text, so it may read neither varyings nor uniforms: their names
 // change with the next material or light setup. lakeMirror is therefore built inline.
 import { DataTexture } from 'three/webgpu';
+import { screenShader } from '../light/display.js';
 import { float, vec2, vec3, vec4, mat2, abs, smoothstep, sub, cos, dot, If, Fn, mul, add, div, texture, uv, max, min, Break, Loop, floor, fract, mod, sin, cameraPosition, length, exp, select, fwidth, mix, normalize, clamp, pow, reflect, sqrt, varying, positionWorld, reference } from 'three/tsl';
 
 export function portLake( material ) {
@@ -122,7 +123,7 @@ export function portLake( material ) {
 
 	}, { p: 'vec2', return: 'vec3' } );
 
-	const main = Fn( () => {
+	const main = Fn( ( _, builder ) => {
 		const ic = select( uIce.greaterThan( 0. ), sub( 1., smoothstep( uIce.mul( 1.3 ).sub( .25 ), uIce.mul( 1.3 ).sub( .2 ), lwN( vW.xz.mul( .006 ) ).x ) ), 0. ).toVar();
 
 		const t = uTime, dm = length( cameraPosition.sub( vW ) ), de = exp( dm.negate().mul( .0015 ) ), a = float( .52 ).toVar();
@@ -236,8 +237,11 @@ export function portLake( material ) {
 		fg.assign( uFogNear.lessThan( 0. ).select( float( 1 ).sub( exp( dm.div( uFogNear.min( - 1e-3 ) ) ) ), fg ) );
 		col.assign( mix( col, pow( uFogCol, vec3( .4545 ) ), fg ) );
 		col.assign( max( col, vec3( 0. ) ) );
+		const cover = mix( .94, .98, fr ).mul( sub( 1., fg.mul( .15 ) ) );
+		// The palette of the lake is in screen colours. In the world picture it stays so, as with tone mapping in WebGL.
+		if ( builder.renderer.getMRT() ) return screenShader( builder, vec4( col, cover ), material, true );
 		col.assign( col.mul( col ).mul( add( .92, mul( .59, min( col, vec3( 1. ) ) ) ) ) );
-		return ( vec4( col, mix( .94, .98, fr ).mul( sub( 1., fg.mul( .15 ) ) ) ) );
+		return vec4( col, cover );
 
 	} );
 

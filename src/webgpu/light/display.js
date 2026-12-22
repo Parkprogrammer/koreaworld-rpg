@@ -2,7 +2,7 @@
 // WebGLRenderer skips the camera curve for them. Here the curve runs once over the finished picture, so such a material
 // writes the light that the curve turns back into its colour. This is acesFilmicToneMapping of Three, solved backwards.
 import { Matrix3, NormalBlending } from 'three/webgpu';
-import { Fn, clamp, dot, max, mat3, mix, output, toneMappingExposure, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp, dot, max, mat3, mix, output, sRGBTransferEOTF, toneMappingExposure, vec3, vec4 } from 'three/tsl';
 
 const back = rows => { const m = new Matrix3().set(...rows).invert(); return mat3(m); };
 const fromScreen = back([1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602]);
@@ -16,13 +16,22 @@ const beforeCurve = Fn(([shown]) => {
   return max(toLight.mul(x), 0).mul(.6).div(toneMappingExposure);
 });
 
+// The old renderer mixes screen colours, this one mixes light. A dark veil needs more cover to look as dark.
+const cover = (c, material) => material.transparent && material.blending === NormalBlending
+  ? mix(c.a.clamp().oneMinus().pow(2.5).oneMinus(), c.a, dot(c.rgb, vec3(.2126, .7152, .0722)).clamp().sqrt()) : c.a;
+
 // from is the colour the material had so far, or null for the usual one.
 export const displayColour = (from, material) => Fn(builder => {
   const c = vec4(from || output).toVar();
   // Only the world picture gets the curve. A still in a scene of its own is already in screen colours.
   if (!builder.renderer.getMRT()) return c;
-  // The old renderer mixes screen colours, this one mixes light. A dark veil needs more cover to look as dark.
-  const veil = c.a.clamp().oneMinus().pow(2.5).oneMinus();
-  const cover = material.transparent && material.blending === NormalBlending ? mix(veil, c.a, dot(c.rgb, vec3(.2126, .7152, .0722)).clamp().sqrt()) : c.a;
-  return vec4(beforeCurve(c.rgb), cover);
+  return vec4(beforeCurve(c.rgb), cover(c, material));
 })();
+
+// A whole shader of the game that leaves out Three's tone mapping writes screen colours too: the river, the night sky,
+// stars, exhaust. encoded: its values are sRGB, as on the screen. What is brighter than white, the sun on water, stays light.
+export const screenShader = (builder, c, material, encoded) => {
+  if (!builder.renderer.getMRT()) return c;
+  const linear = vec4(encoded ? sRGBTransferEOTF(c.rgb.clamp()) : c.rgb.max(0), c.a).toVar();
+  return vec4(beforeCurve(linear.rgb).add(max(c.rgb.sub(1), 0).mul(2)), cover(linear, material));
+};

@@ -7,6 +7,8 @@ import { arrayNode, portText } from './water-glsl.js';
 export function portHan(material) {
   // There is no cached noise lattice here: the same values are computed in place.
   portText(material, {
+    // The palette of the river is in screen colours, and stays so here. See light/display.js.
+    edit: (text, builder) => !builder.renderer.getMRT() ? text : text.replace(/#ifndef TONE_MAPPING\s*col=max\(col,vec3\(0\.\)\);[^#]*#endif/, ''),
     vertex() {
       const U = material.uniforms, bridges = +material.defines.NB;
       const banks = [...material.vertexShader.match(/section\[\d+\]=[^;]*;/)[0].matchAll(/vec4\(([-\d.,]+)\)/g)].map(m => new Vector4(...m[1].split(',').map(Number)));

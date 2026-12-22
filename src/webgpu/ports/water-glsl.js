@@ -6,6 +6,7 @@ import { CubeTexture, DataTexture, Vector2, Vector3, Vector4, WebGPUCoordinateSy
 import { ShaderChunk } from 'three/src/renderers/shaders/ShaderChunk.js';
 import { pointScale } from './sky-points.js';
 import { Shader, parse, val } from './glsl-to-tsl.js';
+import { screenShader } from '../light/display.js';
 
 const { Fn, attribute, cubeTexture, float, reference, referenceAttribute, uniformArray, varyingProperty, vec2, vec3, vec4 } = TSL;
 const SIZE = { float: 1, vec2: 2, vec3: 3, vec4: 4 }, VECTOR = { vec2: Vector2, vec3: Vector3, vec4: Vector4 };
@@ -76,7 +77,8 @@ const macrosOf = (material, builder) => {
 
 // options.vertex replaces the vertex text by a function (builder) => clip position.
 // onError(e) is told about text this cannot run. Such a material draws nothing, never something wrong.
-export function portText(material, { vertex, onError = e => { throw e; } } = {}) {
+// options.edit(text, builder) changes the fragment text before it is read.
+export function portText(material, { vertex, edit = t => t, onError = e => { throw e; } } = {}) {
   const guard = (body, nothing) => Fn((_, builder) => { try { return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);
@@ -94,13 +96,14 @@ export function portText(material, { vertex, onError = e => { throw e; } } = {})
   }, () => vec4(2, 2, 2, 1));
   material.fragmentNode = guard(builder => {
     const colour = vec4(0, 0, 0, 1).toVar();
-    const { shader, main } = stage(material, builder, material.fragmentShader, macrosOf(material, builder), {
+    const { shader, main } = stage(material, builder, edit(material.fragmentShader, builder), macrosOf(material, builder), {
       ...camera(), gl_FragColor: val(colour, 'vec4'), gl_FrontFacing: () => val(TSL.frontFacing, 'bool'),
       gl_PointCoord: () => val(vec2(TSL.uv().x, TSL.uv().y.oneMinus()), 'vec2'),
       gl_FragCoord: () => val(vec4(TSL.screenCoordinate.x, TSL.screenSize.y.sub(TSL.screenCoordinate.y), 0, 1), 'vec4'),
     });
     shader.body(main.body, shader.scope(), null);
-    return colour;
+    if (/#include\s*<tonemapping_fragment>/.test(material.fragmentShader)) return colour;
+    return screenShader(builder, colour, material, !/linearToOutputTexel|<colorspace_fragment>/.test(material.fragmentShader));
   }, () => vec4(0));
 }
 export { arrayNode };

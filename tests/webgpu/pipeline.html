@@ -8,6 +8,7 @@ import { Discard, Fn, If, color, modelViewProjection, output, positionLocal, vec
 import { createPicture } from '/src/webgpu/pipeline.js';
 import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { useCityLights } from '/src/webgpu/light/city-lights.js';
+import { displayColour } from '/src/webgpu/light/display.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
 import { paceBuilds } from '/src/webgpu/build-pace.js';
 import { keepEnvironment } from '/src/webgpu/environment.js';
@@ -109,7 +110,10 @@ window.start = async mode => {
       if (!api.room) {
         const lamp = new T.SpotLight(0xffffff, 60, 20, .8); lamp.castShadow = true; lamp.shadow.mapSize.set(64, 64); lamp.position.set(-1, 4, -1); lamp.target.position.set(-1, 0, -4);
         api.stool = box(-1, .2, -4, .8, .8, .8, new T.MeshStandardMaterial({ color: 0x2040d0, roughness: .8 }));
-        api.room = new T.Scene(); api.room.add(lamp, lamp.target, api.stool);
+        api.room = new T.Scene(); 
+        // A sign that asks for its colour on the screen, whatever the camera curve does.
+        const sign = box(0, 3.2, -4, 1.6, .9, .1, new T.MeshBasicNodeMaterial({ color: 0x3c6ea0, toneMapped: false })); sign.material.outputNode = displayColour(null, sign.material);
+        api.room.add(lamp, lamp.target, api.stool, sign);
         // At home the lamps and the sun belong to one scene, so one shadow is drawn in the middle of the other.
         api.porch = lamp.clone(); api.porch.position.x = 4; scene.add(api.porch);
       }
