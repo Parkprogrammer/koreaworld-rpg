@@ -12,6 +12,7 @@
 // All outputs are model estimates (estimated: true), not real-world predictions or official statistics.
 import crypto from 'node:crypto';
 import * as govModel from '../../public/gov/gov-model.js';
+import * as govNation from '../../public/gov/gov-nation.js';
 
 export const MAX_EXPERIMENT_WEEKS = 104;
 export const DEFAULT_EXPERIMENT_WEEKS = 12;
@@ -24,6 +25,17 @@ const SUPPORTED_SHOCK_KINDS = new Set([
   'transit_strike',
   'inflation_shock',
   'fiscal_stimulus',
+]);
+
+const SEOUL_SHARE_KEYS = new Set(govModel.SECTORS.map(([id]) => id));
+const NATION_SHARE_KEYS = new Set(govNation.NSECTORS.map(([id]) => id));
+const DANGEROUS_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
 ]);
 
 const OPINION_TOPICS = Object.freeze(['tax', 'local', 'jobs', 'wfh']);
@@ -40,8 +52,31 @@ function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
+function isFiniteNumber(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function findDangerousKey(val, pathStr = 'spec', depth = 0) {
+  if (depth > 12) return `${pathStr} (nesting too deep)`;
+  if (val === null || typeof val !== 'object') return null;
+  if (Array.isArray(val)) {
+    for (let i = 0; i < val.length; i++) {
+      const hit = findDangerousKey(val[i], `${pathStr}[${i}]`, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  for (const k of Object.getOwnPropertyNames(val)) {
+    if (DANGEROUS_KEYS.has(k)) return `${pathStr}.${k}`;
+    const hit = findDangerousKey(val[k], `${pathStr}.${k}`, depth + 1);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 function scrubText(v, maxLen = 120) {
-  return String(v ?? '')
+  if (typeof v !== 'string') return '';
+  return v
     .replace(AI_P, ',')
     .replace(/\s+/g, ' ')
     .trim()
@@ -79,6 +114,24 @@ function badRequest(detail) {
   };
 }
 
+function validateShareObject(rawShare, allowedKeys, pathLabel) {
+  if (!isPlainObject(rawShare)) {
+    return { ok: false, detail: `${pathLabel} must be a plain object` };
+  }
+  const cleanShare = {};
+  for (const k of Object.getOwnPropertyNames(rawShare)) {
+    if (DANGEROUS_KEYS.has(k) || !allowedKeys.has(k)) {
+      return { ok: false, detail: `${pathLabel} has unsupported sector key: ${k}` };
+    }
+    const v = rawShare[k];
+    if (!isFiniteNumber(v)) {
+      return { ok: false, detail: `${pathLabel}.${k} must be a finite number` };
+    }
+    cleanShare[k] = v;
+  }
+  return { ok: true, value: cleanShare };
+}
+
 function validatePolicyPatch(raw, armLabel) {
   if (raw === undefined || raw === null) return { ok: true, value: {} };
   if (!isPlainObject(raw)) {
@@ -87,10 +140,45 @@ function validatePolicyPatch(raw, armLabel) {
   const clean = {};
   for (const sub of ['seoul', 'nation', 'economy']) {
     if (Object.hasOwn(raw, sub) && raw[sub] !== undefined) {
-      if (!isPlainObject(raw[sub])) {
+      const subObj = raw[sub];
+      if (!isPlainObject(subObj)) {
         return { ok: false, detail: `${armLabel}.policy.${sub} must be a plain object` };
       }
-      clean[sub] = JSON.parse(JSON.stringify(raw[sub]));
+      const cleanSub = {};
+      for (const k of Object.getOwnPropertyNames(subObj)) {
+        if (DANGEROUS_KEYS.has(k)) {
+          return { ok: false, detail: `${armLabel}.policy.${sub} contains forbidden key: ${k}` };
+        }
+        const v = subObj[k];
+        if (v === undefined) continue;
+        if ((sub === 'seoul' || sub === 'nation') && k === 'share') {
+          const allowed = sub === 'seoul' ? SEOUL_SHARE_KEYS : NATION_SHARE_KEYS;
+          const shareRes = validateShareObject(v, allowed, `${armLabel}.policy.${sub}.share`);
+          if (!shareRes.ok) return shareRes;
+          cleanSub.share = shareRes.value;
+        } else if (sub === 'seoul' && k === 'housing') {
+          if (typeof v !== 'boolean' && !isFiniteNumber(v)) {
+            return { ok: false, detail: `${armLabel}.policy.seoul.housing must be a boolean or finite number` };
+          }
+          cleanSub.housing = v;
+        } else if (sub === 'economy' && k === 'autoRate') {
+          if (typeof v !== 'boolean') {
+            return { ok: false, detail: `${armLabel}.policy.economy.autoRate must be a boolean` };
+          }
+          cleanSub.autoRate = v;
+        } else if (sub === 'economy') {
+          if (v !== null && !isFiniteNumber(v)) {
+            return { ok: false, detail: `${armLabel}.policy.economy.${k} must be a finite number or null` };
+          }
+          cleanSub[k] = v;
+        } else {
+          if (!isFiniteNumber(v)) {
+            return { ok: false, detail: `${armLabel}.policy.${sub}.${k} must be a finite number` };
+          }
+          cleanSub[k] = v;
+        }
+      }
+      clean[sub] = cleanSub;
     }
   }
   // Explicitly strip autoStep / steps so Control and Treatment stay strictly week-locked.
@@ -117,30 +205,39 @@ function validateShocksList(raw, armLabel) {
     }
     const shock = { kind };
     if (Object.hasOwn(item, 'region') && item.region !== undefined) {
+      if (typeof item.region !== 'string') {
+        return { ok: false, detail: `${armLabel}.shocks[${i}].region must be a string` };
+      }
       shock.region = scrubText(item.region, 32) || 'all';
     }
     if (Object.hasOwn(item, 'severity') && item.severity !== undefined) {
-      if (typeof item.severity !== 'number' || !Number.isFinite(item.severity)) {
+      if (!isFiniteNumber(item.severity)) {
         return { ok: false, detail: `${armLabel}.shocks[${i}].severity must be a finite number` };
       }
       shock.severity = item.severity;
     }
     if (Object.hasOwn(item, 'durationDays') && item.durationDays !== undefined) {
-      if (typeof item.durationDays !== 'number' || !Number.isFinite(item.durationDays)) {
+      if (!isFiniteNumber(item.durationDays)) {
         return { ok: false, detail: `${armLabel}.shocks[${i}].durationDays must be a finite number` };
       }
       shock.durationDays = item.durationDays;
     }
     if (Object.hasOwn(item, 'startDay') && item.startDay !== undefined) {
-      if (typeof item.startDay !== 'number' || !Number.isFinite(item.startDay)) {
+      if (!isFiniteNumber(item.startDay)) {
         return { ok: false, detail: `${armLabel}.shocks[${i}].startDay must be a finite number` };
       }
       shock.startDay = item.startDay;
     }
     if (Object.hasOwn(item, 'label') && item.label !== undefined) {
+      if (typeof item.label !== 'string') {
+        return { ok: false, detail: `${armLabel}.shocks[${i}].label must be a string` };
+      }
       shock.label = scrubText(item.label, 80);
     }
     if (Object.hasOwn(item, 'id') && item.id !== undefined) {
+      if (typeof item.id !== 'string') {
+        return { ok: false, detail: `${armLabel}.shocks[${i}].id must be a string` };
+      }
       shock.id = scrubText(item.id, 64);
     }
     out.push(shock);
@@ -171,6 +268,11 @@ function validateArm(raw, armLabel) {
 export function validateExperimentSpec(spec) {
   if (!isPlainObject(spec)) {
     return badRequest('experiment spec must be a plain JSON object');
+  }
+
+  const dangerousHit = findDangerousKey(spec, 'spec');
+  if (dangerousHit) {
+    return badRequest(`forbidden key in experiment spec: ${dangerousHit}`);
   }
 
   let weeks = DEFAULT_EXPERIMENT_WEEKS;
@@ -213,22 +315,34 @@ export function validateExperimentSpec(spec) {
     includeSectors = spec.includeSectors;
   }
 
-  const name = Object.hasOwn(spec, 'name') && spec.name !== undefined
-    ? (scrubText(spec.name, 120) || 'Counterfactual Policy Experiment')
-    : 'Counterfactual Policy Experiment';
+  let name = 'Counterfactual Policy Experiment';
+  if (Object.hasOwn(spec, 'name') && spec.name !== undefined) {
+    if (typeof spec.name !== 'string') {
+      return badRequest('name must be a string');
+    }
+    name = scrubText(spec.name, 120) || 'Counterfactual Policy Experiment';
+  }
+
+  // Always validate top-level policy and shocks whenever present, matching backbone.py parity.
+  const topPolRes = Object.hasOwn(spec, 'policy') ? validatePolicyPatch(spec.policy, 'policy') : null;
+  if (topPolRes && !topPolRes.ok) return badRequest(topPolRes.detail);
+  const topShkRes = Object.hasOwn(spec, 'shocks') ? validateShocksList(spec.shocks, 'shocks') : null;
+  if (topShkRes && !topShkRes.ok) return badRequest(topShkRes.detail);
 
   const controlRes = validateArm(spec.control, 'control');
   if (!controlRes.ok) return badRequest(controlRes.detail);
 
-  let treatmentInput = spec.treatment;
-  if (treatmentInput === undefined && (Object.hasOwn(spec, 'policy') || Object.hasOwn(spec, 'shocks'))) {
-    treatmentInput = {
-      policy: spec.policy,
-      shocks: spec.shocks,
+  let treatmentVal = null;
+  if (spec.treatment === undefined && (Object.hasOwn(spec, 'policy') || Object.hasOwn(spec, 'shocks'))) {
+    treatmentVal = {
+      policy: topPolRes ? topPolRes.value : {},
+      shocks: topShkRes ? topShkRes.value : [],
     };
+  } else {
+    const treatmentRes = validateArm(spec.treatment, 'treatment');
+    if (!treatmentRes.ok) return badRequest(treatmentRes.detail);
+    treatmentVal = treatmentRes.value;
   }
-  const treatmentRes = validateArm(treatmentInput, 'treatment');
-  if (!treatmentRes.ok) return badRequest(treatmentRes.detail);
 
   return {
     ok: true,
@@ -240,7 +354,7 @@ export function validateExperimentSpec(spec) {
       includeTrajectory,
       includeSectors,
       control: controlRes.value,
-      treatment: treatmentRes.value,
+      treatment: treatmentVal,
     },
   };
 }
@@ -476,6 +590,23 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
   if (!ctrlApplied.ok) return badRequest(ctrlApplied.detail);
   const treatApplied = applyArmSpec(treatment, spec.treatment, 'treatment');
   if (!treatApplied.ok) return badRequest(treatApplied.detail);
+
+  // Reset both twins' pre-horizon opinion cohorts back to the exact checkpoint baseline so
+  // asymmetric applyPolicy()/applyShock() setup calls never bias opinion ATE before week 1.
+  const resetTwinOpinion = twin => {
+    if (ckpt?.opinionX && twin.opinionCohort?.x) {
+      for (const topic of OPINION_TOPICS) {
+        if (Array.isArray(ckpt.opinionX[topic])) {
+          twin.opinionCohort.x[topic] = ckpt.opinionX[topic].slice();
+        }
+      }
+      if (typeof twin._summarizeOpinion === 'function') {
+        twin.opinion = twin._summarizeOpinion();
+      }
+    }
+  };
+  resetTwinOpinion(control);
+  resetTwinOpinion(treatment);
 
   const trajectory = [];
   for (let offsetWeek = 1; offsetWeek <= spec.weeks; offsetWeek++) {

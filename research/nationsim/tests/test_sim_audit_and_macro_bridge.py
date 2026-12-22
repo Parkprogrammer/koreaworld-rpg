@@ -851,23 +851,39 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
             c401, _ = self._http(f"{base}/api/experiment", method="POST", body={"weeks": 4})
             self.assertEqual(c401, 401)
 
-            # 2. Strict local 400 validation before calling macro-service
-            for bad in (
+            # 2. Strict local 400 validation before calling macro-service (online parity)
+            parity_invalid = (
                 {"weeks": 0},
                 {"weeks": 105},
                 {"weeks": True},
                 {"weeks": 1.5},
                 {"weeks": "12"},
+                {"weeks": None},
                 {"calibrationMode": "bogus"},
+                {"calibrationMode": None},
+                {"includeTrajectory": None},
+                {"includeSectors": None},
+                {"name": None},
+                {"name": {"toString": 1}},
                 {"treatment": "not-an-object"},
+                {"treatment": {"policy": {"seoul": "bad"}}},
+                {"treatment": {"policy": {"seoul": {"wfh": {"toString": 1}}}}},
+                {"treatment": {"policy": {"economy": {"baseRate": {"toString": 1}}}}},
+                {"treatment": {"policy": {"seoul": {"share": {"__proto__": {"polluted": 1}}}}}},
+                {"treatment": {"policy": {"nation": {"share": {"evilKey": 0.5}}}}},
                 {"treatment": {"shocks": [{} for _ in range(17)]}},
-            ):
+                {"shocks": [{"kind": "invalid"}]},
+                {"shocks": [{"kind": "weather", "region": {"toString": 1}}]},
+                {"shocks": [{"kind": "weather", "severity": float("nan")}]},
+                {"treatment": {}, "policy": "bad"},
+            )
+            for bad in parity_invalid:
                 c400, r400 = self._http(f"{base}/api/experiment", method="POST", body=bad, headers=auth)
                 self.assertEqual(c400, 400, f"Expected 400 for {bad}, got {c400}")
                 self.assertFalse(r400["ok"])
                 self.assertEqual(r400["error"], "bad_request")
 
-            # 3. Valid POST /api/experiment -> 200
+            # 3. Valid POST /api/experiment -> 200, then verify hostile payloads preserve MacroHttpClient.connected == True
             c200, r200 = self._http(
                 f"{base}/api/experiment",
                 method="POST",
@@ -880,6 +896,19 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
             self.assertTrue(r200["estimated"])
             self.assertEqual(len(r200["seoulGuAte"]), 25)
             self.assertEqual(len(r200["sidoAte"]), 17)
+            self.assertTrue(srv.macro_client.connected)
+            errors_before = srv.macro_client.errors
+            for bad in parity_invalid:
+                c400, _ = self._http(f"{base}/api/experiment", method="POST", body=bad, headers=auth)
+                self.assertEqual(c400, 400)
+            self.assertTrue(srv.macro_client.connected, "hostile experiment payloads must not disconnect MacroHttpClient")
+            self.assertEqual(srv.macro_client.errors, errors_before)
+
+            # Direct MacroHttpClient.post_experiment rejects NaN via allow_nan=False without flipping connected=False
+            nan_code, nan_body, _ = srv.macro_client.post_experiment({"weeks": 2, "shocks": [{"kind": "weather", "severity": float("nan")}]})
+            self.assertEqual(nan_code, 400)
+            self.assertFalse(nan_body["ok"])
+            self.assertTrue(srv.macro_client.connected, "local allow_nan=False encode rejection must not flip connected=False")
 
             # 4. WS {"experiment": {...}, "rid": 77}
             ws_res = self._ws_exchange(
@@ -900,9 +929,13 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
             self.assertEqual(r_data["levels"]["l2Count"], 1)
             self.assertTrue(r_data["estimated"])
 
-            # 6. 503 when macro/minds offline
+            # 6. 503 when macro/minds offline, while ALL invalid parity payloads still return 400 (never 503)
             macro_srv.shutdown()
             macro_srv.server_close()
+            for bad in parity_invalid:
+                c400_off, r400_off = self._http(f"{base}/api/experiment", method="POST", body=bad, headers=auth)
+                self.assertEqual(c400_off, 400, f"Offline expected 400 for {bad}, got {c400_off}")
+                self.assertEqual(r400_off["error"], "bad_request")
             c503, r503 = self._http(f"{base}/api/experiment", method="POST", body={"weeks": 4}, headers=auth)
             self.assertEqual(c503, 503)
             self.assertFalse(r503["ok"])

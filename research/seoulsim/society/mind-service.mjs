@@ -46,6 +46,7 @@ import {
   compactMemoryStream,
   stepReflectionTree,
   serializeReflectionTree,
+  reconcileArchivedEvidence,
   beliefContextSummary,
   inspectReflectionTree,
 } from './reflection-tree.mjs';
@@ -56,6 +57,53 @@ const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round4 = v => Math.round(v * 10000) / 10000;
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']', 'g');
+
+const isPlainObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const safeFiniteNum = (v, fallback) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return fallback;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return fallback;
+};
+const isValidFiniteInput = v => {
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (typeof v === 'string') {
+    const s = v.trim();
+    return s.length > 0 && Number.isFinite(Number(s));
+  }
+  return false;
+};
+const parseValidId = v => {
+  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return '';
+};
+const sanitizeProfile = raw => {
+  if (!isPlainObj(raw)) return null;
+  const out = {};
+  for (const k of Object.keys(raw)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    const v = raw[k];
+    if (typeof v === 'string') out[k] = v.replace(AI_P, ',').slice(0, 120);
+    else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'boolean') out[k] = v;
+  }
+  return out;
+};
+const sanitizeTranscript = raw => {
+  if (!Array.isArray(raw)) return null;
+  const out = [];
+  for (const item of raw) {
+    if (!isPlainObj(item)) continue;
+    if (typeof item.q !== 'string' || typeof item.a !== 'string') continue;
+    out.push({ q: item.q.slice(0, 64), a: item.a.replace(AI_P, ',').slice(0, 400) });
+  }
+  return out.length ? out : null;
+};
 
 // Bounded concurrency + cache around any brain. Concurrency is what lets a GPU server batch: many requests in
 // flight at once, never an unbounded burst.
@@ -73,10 +121,13 @@ export class PooledBrain {
     while (this.inflight < this.limit && this.q.length) {
       const [kind, key, messages, fallback, check, ck, res] = this.q.shift();
       this.inflight++; this.maxInflight = Math.max(this.maxInflight, this.inflight); this.calls++;
-      Promise.resolve(this.inner.ask(kind, key, messages, fallback, check)).catch(() => fallback()).then(out => {
-        this.inflight--; this.cache.set(ck, out); if (this.cache.size > this.cacheMax) this.cache.delete(this.cache.keys().next().value);
-        res(out); this.pump();
-      });
+      Promise.resolve()
+        .then(() => this.inner.ask(kind, key, messages, fallback, check))
+        .catch(() => fallback())
+        .then(out => {
+          this.inflight--; this.cache.set(ck, out); if (this.cache.size > this.cacheMax) this.cache.delete(this.cache.keys().next().value);
+          res(out); this.pump();
+        });
     }
   }
   get failures() { return this.inner.failures || 0; }
@@ -142,9 +193,9 @@ export class MindService {
   constructor(o = {}) {
     this.brain = o.brain instanceof PooledBrain ? o.brain : new PooledBrain(o.brain || new RuleBrain(), o.pool || {});
     this.hotMax = o.hot ?? 20000; this.coldMax = o.cold ?? 500000; this.profileOf = o.profileOf || (id => defaultProfile(id));
-    this.maxMemories = Math.max(8, Math.floor(Number.isFinite(+o.maxMemories) ? +o.maxMemories : DEFAULT_TREE_OPTIONS.maxMemories));
-    this.reflectThreshold = Math.max(1, Math.floor(Number.isFinite(+o.reflectThreshold) ? +o.reflectThreshold : DEFAULT_TREE_OPTIONS.l1Threshold));
-    this.l2Threshold = Math.max(1, Math.floor(Number.isFinite(+o.l2Threshold) ? +o.l2Threshold : DEFAULT_TREE_OPTIONS.l2Threshold));
+    this.maxMemories = Math.max(8, Math.floor(safeFiniteNum(o.maxMemories, DEFAULT_TREE_OPTIONS.maxMemories)));
+    this.reflectThreshold = Math.max(1, Math.floor(safeFiniteNum(o.reflectThreshold, DEFAULT_TREE_OPTIONS.l1Threshold)));
+    this.l2Threshold = Math.max(1, Math.floor(safeFiniteNum(o.l2Threshold, DEFAULT_TREE_OPTIONS.l2Threshold)));
     this.hot = new Map(); this.cold = new Map(); this.promotions = 0; this.demotions = 0; this.ticks = 0; this.thoughts = 0;
     this.reflectionL1Total = 0;
     this.reflectionL2Total = 0;
@@ -161,7 +212,7 @@ export class MindService {
   }
   _applyPsycheCalibration(ps) {
     if (!ps) return ps;
-    const base = Number.isFinite(+ps.lsBase) ? +ps.lsBase : (Number.isFinite(+ps.ls) ? +ps.ls : 6.4);
+    const base = safeFiniteNum(ps.lsBase, safeFiniteNum(ps.ls, 6.4));
     ps.lsBase = base;
     ps.ls = Math.round(cl(base + (this.calibration?.lifeSatBias || 0), 0, 10) * 10) / 10;
     return ps;
@@ -170,7 +221,7 @@ export class MindService {
     const opts = {};
     if (providedTranscript) {
       opts.transcripts = { [String(id)]: providedTranscript };
-    } else if (this.transcripts && this.transcripts[String(id)]) {
+    } else if (this.transcripts && Object.hasOwn(this.transcripts, String(id))) {
       opts.transcripts = this.transcripts;
     }
     return buildCitizenGrounding(id, profile, psyche, opts);
@@ -202,14 +253,16 @@ export class MindService {
   }
   _serializeMind(m) {
     const priorityOf = x => (x.kind === 'bio' ? 3 : x.kind === 'reflection_l2' ? 2 : x.kind === 'reflection' ? 1 : 0);
-    const keep = m.mem.items
+    const keptItems = m.mem.items
       .slice()
       .sort((a, b) => priorityOf(b) - priorityOf(a) || b.importance - a.importance || b.t - a.t || b.id - a.id)
       .slice(0, 16)
-      .sort((a, b) => a.id - b.id)
-      .map(x => [x.t, x.text, x.kind, x.who, x.importance, x.evidence ?? null, x.id]);
+      .sort((a, b) => a.id - b.id);
+    const keep = keptItems.map(x => [x.t, x.text, x.kind, x.who, x.importance, x.evidence ?? null, x.id]);
+    const keptIdSet = new Set(keptItems.map(x => x.id));
     const out = {
       mood: m.mood,
+      nextId: Number.isInteger(m.mem?.nextId) && m.mem.nextId >= 0 ? m.mem.nextId : 0,
       mem: keep,
       opinions: plainOpinions(m.opinions),
       ties: normalizeTies(m.ties),
@@ -218,7 +271,10 @@ export class MindService {
       bioSeeded: Boolean(m.bioSeeded),
     };
     const rt = serializeReflectionTree(m.reflectionTree);
-    if (rt) out.rt = rt;
+    if (rt) {
+      reconcileArchivedEvidence(rt, keptIdSet);
+      out.rt = rt;
+    }
     if (m.grounding?.source === 'provided' && Array.isArray(m.grounding.transcript)) {
       out.gTr = m.grounding.transcript;
     }
@@ -226,13 +282,14 @@ export class MindService {
   }
   // promote (or touch) a mind; profile from the caller, the cold summary, or derived from the id
   mind(id, profile) {
+    const cleanProf = sanitizeProfile(profile);
     let m = this.hot.get(id);
     if (m) {
       this.hot.delete(id); this.hot.set(id, m);
-      if (profile) {
+      if (cleanProf) {
         const prevAge = m.p.age, prevJob = m.p.job, prevRegion = m.p.region, prevSex = m.p.sex;
         const prevFz = m.p.fz, prevComm = m.p.commH, prevWork = m.p.workH, prevInc = m.p.inc;
-        m.p = { ...m.p, ...profile };
+        m.p = { ...m.p, ...cleanProf };
         if (
           m.p.age !== prevAge || m.p.job !== prevJob || m.p.region !== prevRegion || m.p.sex !== prevSex ||
           m.p.fz !== prevFz || m.p.commH !== prevComm || m.p.workH !== prevWork || m.p.inc !== prevInc
@@ -246,49 +303,104 @@ export class MindService {
       if (!m.reflectionTree) m.reflectionTree = createReflectionTree(id, null);
       return m;
     }
-    const p = { ...this.profileOf(id), ...(profile || {}) };
+    const p = { ...this.profileOf(id), ...(cleanProf || {}) };
     const c = this.cold.get(id);
-    const ties = c && c.ties ? normalizeTies(c.ties) : {};
-    const knownNews = c && Array.isArray(c.knownNews) ? c.knownNews.slice(-8) : [];
-    const socialReliefDay = c && c.socialReliefDay != null ? c.socialReliefDay : null;
+    const ties = c && isPlainObj(c.ties) ? normalizeTies(c.ties) : {};
+    const knownNews = c && Array.isArray(c.knownNews)
+      ? c.knownNews
+          .filter(x => (typeof x === 'string' && x.trim()) || (isPlainObj(x) && typeof x.text === 'string' && x.text.trim()))
+          .slice(-8)
+      : [];
+    const socialReliefDay = c && Number.isInteger(c.socialReliefDay) ? c.socialReliefDay : null;
     const relief = socialReliefDay != null && this.worldBrief != null && socialReliefDay === this.worldBrief.gameDay;
     const psyche = this._applyPsycheCalibration(
       computeMindPsyche(id, { ...p, ties }, this.worldBrief || {}, { relief }),
     );
     const opinions = initMindOpinions(id, p.age, psyche.traits);
-    if (c && c.opinions && typeof c.opinions === 'object') {
+    if (c && isPlainObj(c.opinions)) {
       for (const [k, v] of Object.entries(c.opinions)) {
-        if (Number.isFinite(+v) && Object.hasOwn(opinions, k)) opinions[k] = Math.max(-1, Math.min(1, +v));
+        const num = safeFiniteNum(v, NaN);
+        if (Number.isFinite(num) && Object.hasOwn(opinions, k)) opinions[k] = Math.max(-1, Math.min(1, num));
       }
     }
-    const grounding = this._buildGrounding(id, p, psyche, c?.gTr || null);
-    const reflectionTree = createReflectionTree(id, c?.rt || null);
+    const grounding = this._buildGrounding(id, p, psyche, sanitizeTranscript(c?.gTr));
+    const reflectionTree = createReflectionTree(id, isPlainObj(c?.rt) ? c.rt : null);
     m = {
       id, p, mem: new MemoryStream(id, { reflectThreshold: this.reflectThreshold }), thought: '', mood: 0, last: -1,
       psyche, opinions, ties, knownNews, socialReliefDay, grounding, reflectionTree, bioSeeded: Boolean(c?.bioSeeded),
     };
     if (c) {
       this.cold.delete(id);
-      m.mood = Number.isFinite(+c.mood) ? +c.mood : 0;
+      m.mood = cl(safeFiniteNum(c.mood, 0), -1, 1);
+      let maxRestoredId = -1;
       if (Array.isArray(c.mem)) {
-        let maxRestoredId = -1;
+        const entries = [];
         for (const x of c.mem) {
           if (!Array.isArray(x) || x.length < 5) continue;
-          const ev = x.length >= 6 && Array.isArray(x[5]) ? x[5].filter(Number.isInteger) : null;
-          const added = m.mem.add(x[0], x[1], x[2], Array.isArray(x[3]) ? x[3] : [], x[4], ev);
-          if (x.length >= 7 && Number.isInteger(x[6]) && x[6] >= 0) {
-            added.id = x[6];
-            if (x[6] > maxRestoredId) maxRestoredId = x[6];
-          } else if (added.id > maxRestoredId) {
-            maxRestoredId = added.id;
+          if (typeof x[1] !== 'string') continue;
+          const text = x[1].replace(AI_P, ',').slice(0, 200);
+          const tVal = safeFiniteNum(x[0], NaN);
+          const impVal = safeFiniteNum(x[4], NaN);
+          if (!Number.isFinite(tVal) || !Number.isFinite(impVal)) continue;
+          const kind = typeof x[2] === 'string' && x[2].trim() ? x[2].trim().slice(0, 32) : 'obs';
+          const who = Array.isArray(x[3])
+            ? x[3].filter(w => typeof w === 'string' && w.trim()).map(w => w.trim().slice(0, 64))
+            : [];
+          const imp = cl(Math.round(impVal), 1, 10);
+          const ev = x.length >= 6 && Array.isArray(x[5])
+            ? [...new Set(x[5].filter(v => Number.isInteger(v) && v >= 0))]
+            : null;
+          const requestedId = x.length >= 7 && Number.isInteger(x[6]) && x[6] >= 0 ? x[6] : null;
+          entries.push({ tVal, text, kind, who, imp, ev, requestedId, finalId: null });
+        }
+
+        const usedIds = new Set();
+        let maxExplicit = -1;
+        for (const e of entries) {
+          if (e.requestedId !== null && !usedIds.has(e.requestedId)) {
+            e.finalId = e.requestedId;
+            usedIds.add(e.requestedId);
+            if (e.requestedId > maxExplicit) maxExplicit = e.requestedId;
           }
         }
-        if (maxRestoredId >= 0) {
-          m.mem.nextId = Math.max(m.mem.nextId, maxRestoredId + 1);
+        let legacyCursor = 0;
+        let dupCursor = maxExplicit + 1;
+        for (const e of entries) {
+          if (e.finalId !== null) continue;
+          if (e.requestedId === null) {
+            while (usedIds.has(legacyCursor)) legacyCursor++;
+            e.finalId = legacyCursor;
+            usedIds.add(legacyCursor);
+            legacyCursor++;
+          } else {
+            while (usedIds.has(dupCursor)) dupCursor++;
+            e.finalId = dupCursor;
+            usedIds.add(dupCursor);
+            dupCursor++;
+          }
+        }
+        for (const e of entries) {
+          const added = m.mem.add(e.tVal, e.text, e.kind, e.who, e.imp, e.ev);
+          added.id = e.finalId;
+          if (e.finalId > maxRestoredId) maxRestoredId = e.finalId;
         }
         m.mem.items.sort((a, b) => a.id - b.id);
         m.mem.acc = 0;
       }
+
+      let maxTreeRefId = -1;
+      for (const n of reflectionTree.nodes) {
+        if (Number.isInteger(n.memId) && n.memId > maxTreeRefId) maxTreeRefId = n.memId;
+        if (Array.isArray(n.evidenceIds)) {
+          for (const eid of n.evidenceIds) {
+            if (Number.isInteger(eid) && eid > maxTreeRefId) maxTreeRefId = eid;
+          }
+        }
+      }
+      const savedNextId = Math.max(0, Math.floor(safeFiniteNum(c.nextId, 0)));
+      m.mem.nextId = Math.max(m.mem.nextId, savedNextId, maxRestoredId + 1, maxTreeRefId + 1);
+      reconcileArchivedEvidence(reflectionTree, new Set(m.mem.items.map(x => x.id)));
+
       if (reflectionTree.l1Count > 0) {
         m.mem.reflections = Math.max(m.mem.reflections, reflectionTree.l1Count);
       }
@@ -314,20 +426,29 @@ export class MindService {
     while (this.cold.size > this.coldMax) this.cold.delete(this.cold.keys().next().value);
   }
   observe(id, t, text, kind = 'obs', who = [], importance = 3, profile) {
-    const m = this.mind(id, profile); m.mem.add(t, String(text).slice(0, 200), kind, who, importance);
-    m.mood = Math.max(-1, Math.min(1, m.mood * 0.9 + (/좋|반갑|고마|즐거/.test(text) ? 0.2 : /힘들|싸|화나|막혀/.test(text) ? -0.2 : 0)));
-    this._compactMind(m, t);
+    const m = this.mind(id, profile);
+    const cleanText = typeof text === 'string' ? text.replace(AI_P, ',').slice(0, 200) : '';
+    const cleanT = safeFiniteNum(t, 0);
+    const cleanImp = cl(Math.round(safeFiniteNum(importance, 3)), 1, 10);
+    m.mem.add(cleanT, cleanText, typeof kind === 'string' && kind ? kind : 'obs', Array.isArray(who) ? who.filter(w => typeof w === 'string') : [], cleanImp);
+    m.mood = Math.max(-1, Math.min(1, m.mood * 0.9 + (/좋|반갑|고마|즐거/.test(cleanText) ? 0.2 : /힘들|싸|화나|막혀/.test(cleanText) ? -0.2 : 0)));
+    this._compactMind(m, cleanT);
     return m;
   }
   applyWorldBrief(brief) {
     const res = ingestWorldBrief(this.hot, brief, this.briefState);
     this.worldBrief = res.brief;
-    for (const m of this.hot.values()) this._refreshPsyche(m);
+    const briefT = Number.isFinite(res.brief?.gameDay) ? res.brief.gameDay * 24 : 0;
+    for (const m of this.hot.values()) {
+      this._refreshPsyche(m);
+      this._compactMind(m, briefT);
+    }
     return res;
   }
   socialTick(t = 0, opts = {}) {
+    const cleanT = safeFiniteNum(t, 0);
     const res = runSocialRound(this.hot, {
-      t,
+      t: cleanT,
       maxPairs: opts.maxPairs ?? 128,
       eps: opts.eps ?? 0.45,
       seed: opts.seed ?? (this.socialRounds + 1),
@@ -335,6 +456,7 @@ export class MindService {
     });
     for (const m of this.hot.values()) {
       if (m.psyche) this._applyPsycheCalibration(m.psyche);
+      this._compactMind(m, cleanT);
     }
     this.socialRounds++;
     this.encounters += res.pairs;
@@ -547,9 +669,9 @@ export class MindService {
     return inspectReflectionTree(m, { maxMemories: this.maxMemories });
   }
   async reflectMind(id, opts = {}) {
-    const o = opts && typeof opts === 'object' ? opts : {};
+    const o = isPlainObj(opts) ? opts : {};
     const m = this.mind(String(id), o.profile);
-    const t = Number.isFinite(Number(o.t)) ? Number(o.t) : (m.last >= 0 ? m.last : 0);
+    const t = safeFiniteNum(o.t, m.last >= 0 ? m.last : 0);
     const stepRes = await this._stepMindReflection(m, t, {
       force: o.force !== false,
       forceL2: Boolean(o.forceL2),
@@ -659,7 +781,14 @@ export function defaultProfile(id) { const h = h32(String(id)); return { name: S
 // Minimal HTTP API around a MindService (no dependencies)
 export function serve(ms, port = 8787, opts = {}) {
   const stateFile = opts.stateFile || ms.stateFile || null;
-  const body = req => new Promise(r => { let s = ''; req.on('data', d => { s += d; if (s.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch { r({}); } }); });
+  const body = req => new Promise(r => {
+    let s = '';
+    req.on('data', d => { s += d; if (s.length > 1e6) req.destroy(); });
+    req.on('end', () => {
+      if (!s.trim()) return r({});
+      try { r(JSON.parse(s)); } catch { r(null); }
+    });
+  });
   const srv = http.createServer(async (req, res) => {
     const send = (code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }); res.end(JSON.stringify(o)); };
     try {
@@ -676,7 +805,7 @@ export function serve(ms, port = 8787, opts = {}) {
       }
       if (req.method === 'GET' && u.pathname === '/reflections') {
         const id = (u.searchParams.get('id') || '').trim();
-        if (!id) return send(400, { error: 'id required' });
+        if (!id || AI_P.test(id)) return send(400, { error: 'valid id required' });
         return send(200, ms.getReflectionTree(id));
       }
       if (req.method === 'GET' && u.pathname === '/panel-survey/latest') {
@@ -688,16 +817,40 @@ export function serve(ms, port = 8787, opts = {}) {
       }
       if (req.method === 'POST') {
         const b = await body(req);
-        if (u.pathname === '/observe' && b.id) { ms.observe(String(b.id), +b.t || 0, b.text || '', b.kind, b.who || [], b.importance ?? 3, b.profile); return send(200, { ok: true }); }
-        if (u.pathname === '/tick' && Array.isArray(b.ids)) return send(200, await ms.tick(+b.t || 0, b.ids.map(String).slice(0, 2000), b.profiles || {}));
-        if (u.pathname === '/chat' && b.id) return send(200, await ms.chat(String(b.id), +b.t || 0, String(b.text || '').slice(0, 300), b.profile));
-        if (u.pathname === '/reflect') {
-          const id = typeof b?.id === 'string' ? b.id.trim() : (b?.id != null ? String(b.id).trim() : '');
+        if (!isPlainObj(b)) return send(400, { error: 'json object required' });
+        if (u.pathname === '/observe') {
+          const id = parseValidId(b.id);
           if (!id) return send(400, { error: 'id required' });
+          const text = typeof b.text === 'string' ? b.text : '';
+          const kind = typeof b.kind === 'string' && b.kind.trim() ? b.kind.trim() : 'obs';
+          const who = Array.isArray(b.who) ? b.who.filter(w => typeof w === 'string') : [];
+          ms.observe(id, safeFiniteNum(b.t, 0), text, kind, who, safeFiniteNum(b.importance, 3), b.profile);
+          return send(200, { ok: true });
+        }
+        if (u.pathname === '/tick') {
+          if (!Array.isArray(b.ids)) return send(400, { error: 'ids array required' });
+          const ids = b.ids.map(parseValidId).filter(Boolean).slice(0, 2000);
+          return send(200, await ms.tick(safeFiniteNum(b.t, 0), ids, isPlainObj(b.profiles) ? b.profiles : {}));
+        }
+        if (u.pathname === '/chat') {
+          const id = parseValidId(b.id);
+          if (!id) return send(400, { error: 'id required' });
+          const text = typeof b.text === 'string' ? b.text.slice(0, 300) : '';
+          return send(200, await ms.chat(id, safeFiniteNum(b.t, 0), text, b.profile));
+        }
+        if (u.pathname === '/reflect') {
+          const id = parseValidId(b.id);
+          if (!id || AI_P.test(id)) return send(400, { error: 'valid id required' });
+          if (Object.hasOwn(b, 't') && b.t !== undefined && !isValidFiniteInput(b.t)) {
+            return send(400, { error: 't must be a finite number' });
+          }
+          if (Object.hasOwn(b, 'profile') && b.profile !== undefined && b.profile !== null && !isPlainObj(b.profile)) {
+            return send(400, { error: 'profile must be a plain object' });
+          }
           return send(200, await ms.reflectMind(id, b));
         }
         if (u.pathname === '/world-brief') return send(200, ms.applyWorldBrief(b));
-        if (u.pathname === '/social-tick') return send(200, ms.socialTick(+b.t || 0, b));
+        if (u.pathname === '/social-tick') return send(200, ms.socialTick(safeFiniteNum(b.t, 0), b));
         if (u.pathname === '/panel-survey') return send(200, ms.runPanelSurvey(b));
         if (u.pathname === '/calibrate') return send(200, ms.applyCalibration(b));
         if (u.pathname === '/checkpoint') {

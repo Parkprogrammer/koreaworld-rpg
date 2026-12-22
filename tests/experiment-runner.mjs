@@ -348,4 +348,102 @@ liveEngine.stepWeek(4);
   }
 }
 
+// 9. Regression (Finding 7): Exact 0 opinion ATE on no-op placebo, empty patch, and unactivated future shock
+{
+  const opinionPlacebos = [
+    ['zero-change wfh=0 placebo', { weeks: 4, control: {}, treatment: { policy: { seoul: { wfh: 0 } } } }],
+    ['empty seoul patch', { weeks: 4, control: {}, treatment: { policy: { seoul: {} } } }],
+    ['future-only unactivated shock', {
+      weeks: 4,
+      control: {},
+      treatment: { shocks: [{ kind: 'weather', startDay: liveEngine.gameDay + 999, durationDays: 7, severity: 0.5 }] },
+    }],
+  ];
+  for (const [label, spec] of opinionPlacebos) {
+    const r = runCounterfactualExperiment(liveEngine, spec);
+    assert.equal(r.ok, true, `${label} must succeed`);
+    for (const [t, v] of Object.entries(r.ate.opinion.mean)) {
+      assert.ok(Object.is(v, 0), `${label}: ate.opinion.mean.${t} must be exact 0, got ${v}`);
+    }
+    for (const [t, v] of Object.entries(r.ate.opinion.support)) {
+      assert.ok(Object.is(v, 0), `${label}: ate.opinion.support.${t} must be exact 0, got ${v}`);
+    }
+    for (const [role, entry] of Object.entries(r.subgroups.opinionByRole)) {
+      for (const [t, v] of Object.entries(entry.meanDelta)) {
+        assert.ok(Object.is(v, 0), `${label}: subgroups.opinionByRole.${role}.meanDelta.${t} must be exact 0, got ${v}`);
+      }
+    }
+  }
+}
+
+// 10. Regression (Finding 8 & 9): All 10 hostile {toString:1} payloads, __proto__/unknown share keys, and top-level parity -> 400 (0 HTTP 500s)
+{
+  const hostileJsonPayloads = [
+    '{"weeks":2,"name":{"toString":1}}',
+    '{"weeks":2,"shocks":[{"kind":"weather","region":{"toString":1}}]}',
+    '{"weeks":2,"shocks":[{"kind":"weather","label":{"toString":1}}]}',
+    '{"weeks":2,"shocks":[{"kind":"weather","id":{"toString":1}}]}',
+    '{"weeks":2,"treatment":{"policy":{"seoul":{"wfh":{"toString":1}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"nation":{"tax":{"toString":1}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"economy":{"baseRate":{"toString":1}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"seoul":{"share":{"transit":{"toString":1}}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"seoul":{"share":{"extra":{"toString":1}}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"nation":{"share":{"extra":{"toString":1}}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"seoul":{"share":{"__proto__":{"polluted":true},"constructor":1,"toString":1}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"nation":{"share":{"__proto__":{"polluted":true},"constructor":1,"toString":1}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"seoul":{"share":{"evilKey":"not-a-number"}}}}}',
+    '{"weeks":2,"treatment":{"policy":{"nation":{"share":{"evilKey":"not-a-number"}}}}}',
+    '{"weeks":2,"treatment":{},"policy":"bad"}',
+    '{"weeks":2,"treatment":{},"shocks":[{"kind":"invalid"}]}',
+    '{"weeks":null}',
+    '{"calibrationMode":null}',
+    '{"includeTrajectory":null}',
+    '{"includeSectors":null}',
+    '{"name":null}',
+  ];
+
+  const srvEngine = new MacroEngine({ seed: 2026 });
+  const srv = await serveMacro(srvEngine, { port: 0 });
+  const base = `http://127.0.0.1:${srv.port}`;
+  try {
+    for (const raw of hostileJsonPayloads) {
+      const resp = await fetch(`${base}/experiment`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: raw,
+      });
+      assert.notEqual(resp.status, 500, `POST /experiment with ${raw} must never return HTTP 500`);
+      assert.equal(resp.status, 400, `POST /experiment with ${raw} must return HTTP 400, got ${resp.status}`);
+      const json = await resp.json();
+      assert.equal(json.ok, false);
+      assert.equal(json.error, 'bad_request');
+    }
+    assert.equal(({}).polluted, undefined, 'Object.prototype must not be polluted');
+
+    // Valid experiment response exposes strictly canonical allowlisted sector shares (all finite)
+    const okResp = await fetch(`${base}/experiment`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        weeks: 2,
+        treatment: {
+          policy: {
+            seoul: { share: { transit: 0.35 } },
+            nation: { share: { soc: 0.12 } },
+          },
+        },
+      }),
+    });
+    assert.equal(okResp.status, 200);
+    const okData = await okResp.json();
+    const seoulKeys = Object.getOwnPropertyNames(okData.treatment.policy.seoul.share).sort();
+    const nationKeys = Object.getOwnPropertyNames(okData.treatment.policy.nation.share).sort();
+    assert.deepEqual(seoulKeys, ['admin', 'edu', 'health', 'safety', 'transit']);
+    assert.deepEqual(nationKeys, ['admin', 'defense', 'edu', 'health', 'industry', 'safety', 'soc', 'welfare']);
+    assertAllFiniteNumbers(okData);
+  } finally {
+    await srv.close();
+  }
+}
+
 console.log(`experiment-runner ok (${Date.now() - t0} ms)`);

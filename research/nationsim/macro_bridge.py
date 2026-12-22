@@ -33,9 +33,10 @@ def _json_request_detailed(
     data: bytes | None = None
     if payload is not None:
         try:
-            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            data = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
         except (TypeError, ValueError) as exc:
-            return False, None, None, f"encode error: {type(exc).__name__}: {exc}"
+            msg = f"encode error: {type(exc).__name__}: {exc}"
+            return False, 400, {"ok": False, "error": "bad_request", "detail": msg, "estimated": True}, msg
         headers["Content-Type"] = "application/json"
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -135,12 +136,13 @@ class _BaseJsonClient:
                 # Optional endpoint not implemented on an older service; preserve connection status
                 return 404, None, err
             elif preserve_conn_on_400 and status == 400:
-                # HTTP 400 proves peer is online and rejected the request payload; keep connected=True
-                self.connected = True
-                self.last_ok_mono = now
+                if not err.startswith("encode error:"):
+                    # HTTP 400 proves peer is online and rejected the request payload; keep connected=True
+                    self.connected = True
+                    self.last_ok_mono = now
                 err_msg = (
-                    str(data.get("error")).strip()
-                    if isinstance(data, dict) and data.get("error")
+                    str(data.get("detail") or data.get("error")).strip()
+                    if isinstance(data, dict) and (data.get("detail") or data.get("error"))
                     else err
                 )
                 self.last_error = err_msg

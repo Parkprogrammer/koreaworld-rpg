@@ -53,19 +53,37 @@ const KIND_LABELS_KO = Object.freeze({
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
 
 function scrubText(v, maxLen = 200) {
-  return String(v ?? '')
+  if (typeof v !== 'string') return '';
+  return v
     .replace(AI_P, ',')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
 }
 
+function scrubOwner(v) {
+  if (typeof v === 'string') return scrubText(v, 128) || 'unknown';
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return 'unknown';
+}
+
 function isL0Kind(kind) {
   return kind !== 'reflection' && kind !== 'reflection_l2' && kind !== 'belief';
 }
 
+function safeFiniteNumber(v, fallback) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return fallback;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return fallback;
+}
+
 function finiteInt(v, fallback, min = 0) {
-  const n = Number(v);
+  const n = safeFiniteNumber(v, NaN);
   if (!Number.isFinite(n)) return fallback;
   const k = Math.floor(n);
   return k < min ? min : k;
@@ -89,7 +107,8 @@ function uniqueStrings(arr) {
   const out = [];
   if (!Array.isArray(arr)) return out;
   for (const x of arr) {
-    const s = String(x || '').trim();
+    if (typeof x !== 'string') continue;
+    const s = x.trim();
     if (s && !seen.has(s)) {
       seen.add(s);
       out.push(s);
@@ -112,8 +131,8 @@ function resolveOpts(opts = {}) {
 }
 
 export function classifyTheme(text, kind = 'obs', who = []) {
-  const s = String(text || '').toLowerCase();
-  const k = String(kind || 'obs');
+  const s = typeof text === 'string' ? text.toLowerCase() : '';
+  const k = typeof kind === 'string' ? kind : 'obs';
 
   if (/월세|전세|집|주거|동네|이사|아파트|빌라|재개발|상권|공원|근처|골목|부동산|임대/.test(s)) {
     return 'housing_place';
@@ -134,15 +153,18 @@ export function classifyTheme(text, kind = 'obs', who = []) {
 }
 
 function normalizeNode(raw) {
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const level = raw.level === 2 ? 2 : raw.level === 1 ? 1 : 0;
   if (level !== 1 && level !== 2) return null;
-  const id = String(raw.id || '').trim();
+  if (typeof raw.id !== 'string' || typeof raw.text !== 'string') return null;
+  const id = scrubText(raw.id, 64);
   const text = scrubText(raw.text, 200);
   if (!id || !text) return null;
-  const theme = THEME_SET.has(raw.theme) ? raw.theme : classifyTheme(text, level === 2 ? 'reflection_l2' : 'reflection', []);
+  const theme = typeof raw.theme === 'string' && THEME_SET.has(raw.theme)
+    ? raw.theme
+    : classifyTheme(text, level === 2 ? 'reflection_l2' : 'reflection', []);
   const memId = Number.isInteger(raw.memId) && raw.memId >= 0 ? raw.memId : -1;
-  const t = Number.isFinite(Number(raw.t)) ? Number(raw.t) : 0;
+  const t = safeFiniteNumber(raw.t, 0);
   const importance = finiteInt(raw.importance, level === 2 ? 9 : 7, 1);
   const evidenceIds = uniqueInts(raw.evidenceIds);
   const evidenceKinds = uniqueStrings(raw.evidenceKinds).slice(0, 6);
@@ -165,6 +187,32 @@ function normalizeNode(raw) {
   return node;
 }
 
+function computeCompactionBudgets(cfg, bioCount = 0) {
+  const maxMem = cfg.maxMemories;
+  const minWorkingL0 = maxMem >= 16
+    ? Math.max(4, Math.floor(maxMem * 0.25))
+    : Math.max(1, Math.min(maxMem - 1, Math.max(2, Math.floor(maxMem * 0.25))));
+  const tier1Cap = Math.max(1, maxMem - minWorkingL0);
+  const bioCap = Math.min(cfg.maxBioAnchors, Math.max(1, tier1Cap - 2));
+  const reservedBio = Math.min(Math.max(0, bioCount), bioCap);
+  const nonBioTier1 = Math.max(0, tier1Cap - reservedBio);
+
+  let l2Cap = cfg.maxL2Nodes;
+  let l1Cap = cfg.maxL1Nodes;
+  if (l2Cap + l1Cap > nonBioTier1) {
+    if (nonBioTier1 <= 1) {
+      l2Cap = Math.min(cfg.maxL2Nodes, nonBioTier1);
+      l1Cap = 0;
+    } else {
+      const ratio = cfg.maxL2Nodes / Math.max(1, cfg.maxL2Nodes + cfg.maxL1Nodes);
+      l2Cap = Math.min(cfg.maxL2Nodes, Math.max(1, Math.round(nonBioTier1 * Math.max(ratio, 0.35))));
+      if (l2Cap >= nonBioTier1) l2Cap = nonBioTier1 - 1;
+      l1Cap = Math.min(cfg.maxL1Nodes, Math.max(1, nonBioTier1 - l2Cap));
+    }
+  }
+  return { minWorkingL0, tier1Cap, bioCap, l2Cap, l1Cap };
+}
+
 function capTreeNodes(tree, cfg) {
   const l1 = tree.nodes
     .filter(n => n.level === 1)
@@ -172,14 +220,27 @@ function capTreeNodes(tree, cfg) {
     .slice(0, cfg.maxL1Nodes);
   const l2 = tree.nodes
     .filter(n => n.level === 2)
-    .sort((a, b) => b.t - a.t || b.memId - a.memId || b.id.localeCompare(a.id))
+    .sort((a, b) => b.importance - a.importance || b.t - a.t || b.memId - a.memId || b.id.localeCompare(a.id))
     .slice(0, cfg.maxL2Nodes);
   tree.nodes = [...l1, ...l2].sort((a, b) => a.t - b.t || a.level - b.level || a.memId - b.memId || a.id.localeCompare(b.id));
 }
 
+export function reconcileArchivedEvidence(tree, liveIdSet) {
+  if (!tree || !Array.isArray(tree.nodes) || !(liveIdSet instanceof Set)) return;
+  for (const n of tree.nodes) {
+    if (n && n.level === 1 && Array.isArray(n.evidenceIds)) {
+      let missing = 0;
+      for (const eid of n.evidenceIds) {
+        if (!liveIdSet.has(eid)) missing++;
+      }
+      n.archivedEvidenceCount = missing;
+    }
+  }
+}
+
 export function restoreReflectionTree(owner, raw) {
   const base = {
-    owner: String(owner),
+    owner: scrubOwner(owner),
     l1Seq: 0,
     l2Seq: 0,
     l1Count: 0,
@@ -191,9 +252,18 @@ export function restoreReflectionTree(owner, raw) {
     lastCompactT: -1,
     nodes: [],
   };
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
 
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(normalizeNode).filter(Boolean) : [];
+  const nodes = [];
+  const seenNodeIds = new Set();
+  if (Array.isArray(raw.nodes)) {
+    for (const item of raw.nodes) {
+      const n = normalizeNode(item);
+      if (!n || seenNodeIds.has(n.id)) continue;
+      seenNodeIds.add(n.id);
+      nodes.push(n);
+    }
+  }
   let maxL1 = 0;
   let maxL2 = 0;
   for (const n of nodes) {
@@ -213,8 +283,8 @@ export function restoreReflectionTree(owner, raw) {
   base.l1SinceL2 = finiteInt(raw.l1SinceL2, 0, 0);
   base.compactions = finiteInt(raw.compactions, 0, 0);
   base.evictedTotal = finiteInt(raw.evictedTotal, 0, 0);
-  base.lastReflectT = Number.isFinite(Number(raw.lastReflectT)) ? Number(raw.lastReflectT) : -1;
-  base.lastCompactT = Number.isFinite(Number(raw.lastCompactT)) ? Number(raw.lastCompactT) : -1;
+  base.lastReflectT = safeFiniteNumber(raw.lastReflectT, -1);
+  base.lastCompactT = safeFiniteNumber(raw.lastCompactT, -1);
   base.nodes = nodes;
   capTreeNodes(base, DEFAULT_TREE_OPTIONS);
   return base;
@@ -254,8 +324,8 @@ export function serializeReflectionTree(tree) {
     l1SinceL2: finiteInt(tree.l1SinceL2, 0, 0),
     compactions: finiteInt(tree.compactions, 0, 0),
     evictedTotal: finiteInt(tree.evictedTotal, 0, 0),
-    lastReflectT: Number.isFinite(Number(tree.lastReflectT)) ? Number(tree.lastReflectT) : -1,
-    lastCompactT: Number.isFinite(Number(tree.lastCompactT)) ? Number(tree.lastCompactT) : -1,
+    lastReflectT: safeFiniteNumber(tree.lastReflectT, -1),
+    lastCompactT: safeFiniteNumber(tree.lastCompactT, -1),
     nodes,
   };
 }
@@ -391,55 +461,72 @@ export async function synthesizeL1Reflections(mind, now, brain, opts = {}) {
         j.insights.every(x => x && typeof x === 'object' && typeof x.text === 'string' && scrubText(x.text).length > 0),
     );
 
-  const out = brain && typeof brain.ask === 'function'
-    ? await brain.ask('reflect_l1', askKey, messages, fb, check)
-    : fb();
-
-  const rawInsights = Array.isArray(out?.insights) && out.insights.length ? out.insights : fb().insights;
-  const created = [];
-
-  for (const item of rawInsights.slice(0, 3)) {
-    const text = scrubText(item?.text, 200);
-    if (!text) continue;
-
-    let evidenceIds = uniqueInts(item?.evidence).filter(id => byId.has(id));
-    const theme = THEME_SET.has(item?.theme) ? item.theme : classifyTheme(text, 'reflection', []);
-
-    if (!evidenceIds.length) {
-      const themeMatches = byTheme.get(theme) || [];
-      const fallbackPool = themeMatches.length ? themeMatches : recent;
-      evidenceIds = fallbackPool.slice(-2).map(m => m.id);
+  let out = null;
+  if (brain && typeof brain.ask === 'function') {
+    try {
+      out = await brain.ask('reflect_l1', askKey, messages, fb, check);
+    } catch {
+      out = fb();
     }
-
-    const evidenceKinds = uniqueStrings(evidenceIds.map(id => byId.get(id)?.kind).filter(Boolean)).slice(0, 6);
-    const memItem = mem.add(now, text, 'reflection', [], 7, evidenceIds);
-    const node = {
-      id: `l1:${++tree.l1Seq}`,
-      memId: memItem.id,
-      level: 1,
-      t: now,
-      theme,
-      text,
-      importance: 7,
-      evidenceIds,
-      evidenceKinds,
-      archivedEvidenceCount: 0,
-    };
-    tree.nodes.push(node);
-    tree.l1Count += 1;
-    tree.l1SinceL2 += 1;
-    created.push(node);
+  } else {
+    out = fb();
   }
 
-  capTreeNodes(tree, cfg);
+  const created = [];
+  const ingestInsights = list => {
+    for (const item of list.slice(0, 3)) {
+      const text = scrubText(item?.text, 200);
+      if (!text) continue;
+
+      let evidenceIds = uniqueInts(item?.evidence).filter(id => byId.has(id));
+      const theme = typeof item?.theme === 'string' && THEME_SET.has(item.theme)
+        ? item.theme
+        : classifyTheme(text, 'reflection', []);
+
+      if (!evidenceIds.length) {
+        const themeMatches = byTheme.get(theme) || [];
+        const fallbackPool = themeMatches.length ? themeMatches : recent;
+        evidenceIds = fallbackPool.slice(-2).map(m => m.id);
+      }
+
+      const evidenceKinds = uniqueStrings(evidenceIds.map(id => byId.get(id)?.kind).filter(Boolean)).slice(0, 6);
+      const memItem = mem.add(now, text, 'reflection', [], 7, evidenceIds);
+      const node = {
+        id: `l1:${++tree.l1Seq}`,
+        memId: memItem.id,
+        level: 1,
+        t: now,
+        theme,
+        text,
+        importance: 7,
+        evidenceIds,
+        evidenceKinds,
+        archivedEvidenceCount: 0,
+      };
+      tree.nodes.push(node);
+      tree.l1Count += 1;
+      tree.l1SinceL2 += 1;
+      created.push(node);
+    }
+  };
+
+  const rawInsights = Array.isArray(out?.insights) && out.insights.length ? out.insights : fb().insights;
+  ingestInsights(rawInsights);
+  if (!created.length) {
+    ingestInsights(fb().insights);
+  }
+
+  const bioCount = mem.items.filter(m => m.kind === 'bio').length;
+  const budgets = computeCompactionBudgets(cfg, bioCount);
+  capTreeNodes(tree, { ...cfg, maxL2Nodes: budgets.l2Cap });
   return created;
 }
 
 function buildL2RuleText(theme, count, psyche, bias) {
   const label = Object.hasOwn(THEME_LABELS_KO, theme) ? THEME_LABELS_KO[theme] : '일상';
-  const highLoss = Number(bias?.lossAversion) >= 1.5;
-  const lowTrust = Number(bias?.trustPrior) < 0.45;
-  const highTrust = Number(bias?.trustPrior) >= 0.62;
+  const highLoss = safeFiniteNumber(bias?.lossAversion, 0) >= 0.65;
+  const lowTrust = safeFiniteNumber(bias?.trustPrior, 0.5) < 0.45;
+  const highTrust = safeFiniteNumber(bias?.trustPrior, 0.5) >= 0.62;
 
   if (theme === 'social') {
     if (psyche?.lonely) {
@@ -542,74 +629,91 @@ export async function synthesizeL2Beliefs(mind, now, brain, opts = {}) {
         j.beliefs.every(x => x && typeof x === 'object' && typeof x.text === 'string' && scrubText(x.text).length > 0),
     );
 
-  const out = brain && typeof brain.ask === 'function'
-    ? await brain.ask('reflect_l2', askKey, messages, fb, check)
-    : fb();
-
-  const rawBeliefs = Array.isArray(out?.beliefs) && out.beliefs.length ? out.beliefs : fb().beliefs;
-  const created = [];
-
-  for (const item of rawBeliefs.slice(0, 2)) {
-    const text = scrubText(item?.text, 200);
-    if (!text) continue;
-
-    const theme = THEME_SET.has(item?.theme) ? item.theme : classifyTheme(text, 'reflection_l2', []);
-    const matchedNodes = [];
-    const seenNodeIds = new Set();
-
-    const rawRefs = [
-      ...(Array.isArray(item?.evidenceNodeIds) ? item.evidenceNodeIds : []),
-      ...(Array.isArray(item?.evidence) ? item.evidence : []),
-    ];
-    for (const ref of rawRefs) {
-      let node = null;
-      if (typeof ref === 'string' && byNodeId.has(ref.trim())) {
-        node = byNodeId.get(ref.trim());
-      } else if (Number.isInteger(ref) && byMemId.has(ref)) {
-        node = byMemId.get(ref);
-      }
-      if (node && !seenNodeIds.has(node.id)) {
-        seenNodeIds.add(node.id);
-        matchedNodes.push(node);
-      }
+  let out = null;
+  if (brain && typeof brain.ask === 'function') {
+    try {
+      out = await brain.ask('reflect_l2', askKey, messages, fb, check);
+    } catch {
+      out = fb();
     }
+  } else {
+    out = fb();
+  }
 
-    if (!matchedNodes.length) {
-      const themeNodes = byTheme.get(theme) || [];
-      const fallbackNodes = themeNodes.length >= 2 ? themeNodes.slice(-3) : l1Nodes.slice(-2);
-      for (const node of fallbackNodes) {
-        if (!seenNodeIds.has(node.id)) {
+  const created = [];
+  const ingestBeliefs = list => {
+    for (const item of list.slice(0, 2)) {
+      const text = scrubText(item?.text, 200);
+      if (!text) continue;
+
+      const theme = typeof item?.theme === 'string' && THEME_SET.has(item.theme)
+        ? item.theme
+        : classifyTheme(text, 'reflection_l2', []);
+      const matchedNodes = [];
+      const seenNodeIds = new Set();
+
+      const rawRefs = [
+        ...(Array.isArray(item?.evidenceNodeIds) ? item.evidenceNodeIds : []),
+        ...(Array.isArray(item?.evidence) ? item.evidence : []),
+      ];
+      for (const ref of rawRefs) {
+        let node = null;
+        if (typeof ref === 'string' && byNodeId.has(ref.trim())) {
+          node = byNodeId.get(ref.trim());
+        } else if (Number.isInteger(ref) && byMemId.has(ref)) {
+          node = byMemId.get(ref);
+        }
+        if (node && !seenNodeIds.has(node.id)) {
           seenNodeIds.add(node.id);
           matchedNodes.push(node);
         }
       }
+
+      if (!matchedNodes.length) {
+        const themeNodes = byTheme.get(theme) || [];
+        const fallbackNodes = themeNodes.length >= 2 ? themeNodes.slice(-3) : l1Nodes.slice(-2);
+        for (const node of fallbackNodes) {
+          if (!seenNodeIds.has(node.id)) {
+            seenNodeIds.add(node.id);
+            matchedNodes.push(node);
+          }
+        }
+      }
+
+      const evidenceNodeIds = matchedNodes.map(n => n.id);
+      const evidenceIds = uniqueInts(matchedNodes.map(n => n.memId));
+      const importance = item?.importance === 8 ? 8 : 9;
+
+      const memItem = mem.add(now, text, 'reflection_l2', [], importance, evidenceIds);
+      const node = {
+        id: `l2:${++tree.l2Seq}`,
+        memId: memItem.id,
+        level: 2,
+        t: now,
+        theme,
+        text,
+        importance,
+        evidenceIds,
+        evidenceNodeIds,
+        evidenceKinds: ['reflection'],
+        archivedEvidenceCount: 0,
+      };
+      tree.nodes.push(node);
+      tree.l2Count += 1;
+      created.push(node);
     }
+  };
 
-    const evidenceNodeIds = matchedNodes.map(n => n.id);
-    const evidenceIds = uniqueInts(matchedNodes.map(n => n.memId));
-    const importance = item?.importance === 8 ? 8 : 9;
-
-    const memItem = mem.add(now, text, 'reflection_l2', [], importance, evidenceIds);
-    const node = {
-      id: `l2:${++tree.l2Seq}`,
-      memId: memItem.id,
-      level: 2,
-      t: now,
-      theme,
-      text,
-      importance,
-      evidenceIds,
-      evidenceNodeIds,
-      evidenceKinds: ['reflection'],
-      archivedEvidenceCount: 0,
-    };
-    tree.nodes.push(node);
-    tree.l2Count += 1;
-    created.push(node);
+  const rawBeliefs = Array.isArray(out?.beliefs) && out.beliefs.length ? out.beliefs : fb().beliefs;
+  ingestBeliefs(rawBeliefs);
+  if (!created.length) {
+    ingestBeliefs(fb().beliefs);
   }
 
   tree.l1SinceL2 = 0;
-  capTreeNodes(tree, cfg);
+  const bioCount = mem.items.filter(m => m.kind === 'bio').length;
+  const budgets = computeCompactionBudgets(cfg, bioCount);
+  capTreeNodes(tree, { ...cfg, maxL2Nodes: budgets.l2Cap });
   return created;
 }
 
@@ -618,9 +722,14 @@ export function compactMemoryStream(mind, now, opts = {}) {
   const tree = ensureTree(mind);
   const mem = mind.mem;
   const items = mem.items;
+  const bioAnchors = items
+    .filter(m => m.kind === 'bio')
+    .sort((a, b) => b.importance - a.importance || a.id - b.id);
+  const budgets = computeCompactionBudgets(cfg, bioAnchors.length);
 
   if (items.length <= cfg.maxMemories) {
-    capTreeNodes(tree, cfg);
+    capTreeNodes(tree, { ...cfg, maxL2Nodes: budgets.l2Cap });
+    reconcileArchivedEvidence(tree, new Set(items.map(m => m.id)));
     return {
       compacted: false,
       evicted: 0,
@@ -631,10 +740,10 @@ export function compactMemoryStream(mind, now, opts = {}) {
   const kept = [];
   const keptIdSet = new Set();
 
-  const tryKeep = (candidates, limit) => {
+  const tryKeep = (candidates, limit, ceiling = cfg.maxMemories) => {
     let added = 0;
     for (const m of candidates) {
-      if (kept.length >= cfg.maxMemories || added >= limit) break;
+      if (kept.length >= ceiling || kept.length >= cfg.maxMemories || added >= limit) break;
       if (keptIdSet.has(m.id)) continue;
       keptIdSet.add(m.id);
       kept.push(m);
@@ -642,54 +751,68 @@ export function compactMemoryStream(mind, now, opts = {}) {
     }
   };
 
-  // Tier 1.1: Biographical anchors (protected up to maxBioAnchors)
-  const bioAnchors = items
-    .filter(m => m.kind === 'bio')
-    .sort((a, b) => b.importance - a.importance || a.id - b.id);
-  tryKeep(bioAnchors, cfg.maxBioAnchors);
+  // Tier 1 (strictly bounded by tier1Cap = maxMemories - minWorkingL0 so L0/chat never starve)
+  // Tier 1.1: Biographical anchors (protected first up to bioCap)
+  tryKeep(bioAnchors, budgets.bioCap, budgets.tier1Cap);
 
-  // Tier 1.2: 2nd-order life-theme beliefs (protected up to maxL2Nodes)
+  // Tier 1.2: 2nd-order life-theme beliefs (strictly capped by budgets.l2Cap <= cfg.maxL2Nodes)
   const l2Items = items
     .filter(m => m.kind === 'reflection_l2')
     .sort((a, b) => b.importance - a.importance || b.t - a.t || b.id - a.id);
-  tryKeep(l2Items, cfg.maxL2Nodes);
+  tryKeep(l2Items, budgets.l2Cap, budgets.tier1Cap);
 
-  // Tier 1.3: 1st-order reflections (protected up to maxL1Nodes)
+  // Tier 1.3: 1st-order reflections (capped by budgets.l1Cap inside remaining Tier 1 budget)
   const l1Items = items
     .filter(m => m.kind === 'reflection')
     .sort((a, b) => b.importance - a.importance || b.t - a.t || b.id - a.id);
-  tryKeep(l1Items, cfg.maxL1Nodes);
+  tryKeep(l1Items, budgets.l1Cap, budgets.tier1Cap);
 
-  // Tier 1.4: High-importance memories (>= protectedImportance)
-  const highImp = items
-    .filter(m => !keptIdSet.has(m.id) && m.importance >= cfg.protectedImportance)
-    .sort((a, b) => b.importance - a.importance || b.t - a.t || b.id - a.id);
-  tryKeep(highImp, cfg.maxMemories - kept.length);
+  // Tier 1.4: High-importance L0 memories ONLY (never re-admitting pruned reflection_l2 / reflection)
+  const tier1Rem = Math.max(0, budgets.tier1Cap - kept.length);
+  if (tier1Rem > 0) {
+    const highImp = items
+      .filter(m => !keptIdSet.has(m.id) && isL0Kind(m.kind) && m.kind !== 'bio' && m.importance >= cfg.protectedImportance)
+      .sort((a, b) => b.importance - a.importance || b.t - a.t || b.id - a.id);
+    tryKeep(highImp, tier1Rem, budgets.tier1Cap);
+  }
 
-  // Tier 2: Routine observations scored by recency + importance + L1 citation bonus
+  // Tier 2: Working L0 window (guaranteed recent L0 + scored L0 observations, never re-admitting pruned L1/L2)
   const remainingBudget = cfg.maxMemories - kept.length;
   if (remainingBudget > 0) {
-    const citedByL1 = new Set();
-    for (const n of tree.nodes) {
-      if (n.level === 1 && Array.isArray(n.evidenceIds)) {
-        for (const eid of n.evidenceIds) citedByL1.add(eid);
-      }
-    }
-    const decay = Number.isFinite(mem.decay) ? mem.decay : 0.995;
-    const routine = items
-      .filter(m => !keptIdSet.has(m.id))
-      .map(m => {
-        const dt = Math.max(0, Number(now || 0) - Number(m.last ?? m.t ?? 0));
-        const recency = decay ** dt;
-        const impScore = Number(m.importance || 0) / 10;
-        const citeBonus = citedByL1.has(m.id) ? 0.35 : 0;
-        return { m, score: recency + impScore + citeBonus };
-      })
-      .sort((a, b) => b.score - a.score || b.m.t - a.m.t || b.m.id - a.m.id);
+    const l0Pool = items.filter(m => !keptIdSet.has(m.id) && isL0Kind(m.kind));
 
-    for (const entry of routine.slice(0, remainingBudget)) {
-      keptIdSet.add(entry.m.id);
-      kept.push(entry.m);
+    // Guarantee freshest L0 observations and chat turns survive even when older L1-cited memories exist.
+    const recentGuaranteed = Math.min(remainingBudget, Math.max(2, Math.ceil(budgets.minWorkingL0 / 2)));
+    const newestL0 = l0Pool
+      .slice()
+      .sort((a, b) => b.t - a.t || b.id - a.id);
+    tryKeep(newestL0, recentGuaranteed, cfg.maxMemories);
+
+    const scoredBudget = cfg.maxMemories - kept.length;
+    if (scoredBudget > 0) {
+      const citedByL1 = new Set();
+      for (const n of tree.nodes) {
+        if (n.level === 1 && Array.isArray(n.evidenceIds)) {
+          for (const eid of n.evidenceIds) citedByL1.add(eid);
+        }
+      }
+      const decay = Number.isFinite(mem.decay) ? mem.decay : 0.995;
+      const nowNum = safeFiniteNumber(now, 0);
+      const routine = l0Pool
+        .filter(m => !keptIdSet.has(m.id))
+        .map(m => {
+          const dt = Math.max(0, nowNum - safeFiniteNumber(m.last ?? m.t, 0));
+          const recency = decay ** dt;
+          const impScore = safeFiniteNumber(m.importance, 0) / 10;
+          const citeBonus = citedByL1.has(m.id) ? 0.35 : 0;
+          return { m, score: recency + impScore + citeBonus };
+        })
+        .sort((a, b) => b.score - a.score || b.m.t - a.m.t || b.m.id - a.m.id);
+
+      for (const entry of routine.slice(0, scoredBudget)) {
+        keptIdSet.add(entry.m.id);
+        kept.push(entry.m);
+      }
     }
   }
 
@@ -704,22 +827,10 @@ export function compactMemoryStream(mind, now, opts = {}) {
 
   tree.compactions += 1;
   tree.evictedTotal += evictedIds.size;
-  tree.lastCompactT = now;
+  tree.lastCompactT = safeFiniteNumber(now, 0);
 
-  // Update archivedEvidenceCount on L1 nodes whose L0 evidence was evicted.
-  for (const n of tree.nodes) {
-    if (n.level === 1 && Array.isArray(n.evidenceIds)) {
-      let newlyArchived = 0;
-      for (const eid of n.evidenceIds) {
-        if (evictedIds.has(eid)) newlyArchived++;
-      }
-      if (newlyArchived > 0) {
-        n.archivedEvidenceCount = finiteInt(n.archivedEvidenceCount, 0, 0) + newlyArchived;
-      }
-    }
-  }
-
-  capTreeNodes(tree, cfg);
+  capTreeNodes(tree, { ...cfg, maxL2Nodes: budgets.l2Cap });
+  reconcileArchivedEvidence(tree, keptIdSet);
 
   return {
     compacted: true,
@@ -752,7 +863,10 @@ export async function stepReflectionTree(mind, now, brain, opts = {}) {
     compacted = cRes.compacted;
     evicted = cRes.evicted;
   } else {
-    capTreeNodes(tree, cfg);
+    const bioCount = mind.mem.items.filter(m => m.kind === 'bio').length;
+    const budgets = computeCompactionBudgets(cfg, bioCount);
+    capTreeNodes(tree, { ...cfg, maxL2Nodes: budgets.l2Cap });
+    reconcileArchivedEvidence(tree, new Set(mind.mem.items.map(m => m.id)));
   }
 
   return {
@@ -852,7 +966,7 @@ export function inspectReflectionTree(mind, opts = {}) {
   ).length;
 
   return {
-    owner: tree.owner,
+    owner: scrubOwner(tree.owner),
     levels: {
       l0Count,
       l1Count: l1.length,

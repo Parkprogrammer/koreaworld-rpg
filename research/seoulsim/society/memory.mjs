@@ -10,7 +10,7 @@
 // 받침에 맞는 조사: jo('민수', '와', '과') -> '민수와'
 export const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? b : a); };
 const KIND = { chat: '대화', news: '소식', media: '뉴스', meet: '만남' };
-const tok = s => new Set(String(s).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(w => w.length > 1));
+const tok = s => new Set((typeof s === 'string' ? s : (typeof s === 'number' && Number.isFinite(s) ? String(s) : '')).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(w => w.length > 1));
 const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return d / (Math.sqrt(x * y) || 1); };
 
 export class MemoryStream {

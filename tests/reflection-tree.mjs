@@ -22,7 +22,7 @@ import {
   beliefContextSummary,
   inspectReflectionTree,
 } from '../research/seoulsim/society/reflection-tree.mjs';
-import { MindService, serve } from '../research/seoulsim/society/mind-service.mjs';
+import { MindService, PooledBrain, serve } from '../research/seoulsim/society/mind-service.mjs';
 import { LLMBrain, RuleBrain } from '../research/seoulsim/society/llm.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -454,6 +454,287 @@ process.on('exit', () => {
   assert.ok(st.l2Count >= 1);
   const l2Extra = await synthesizeL2Beliefs(mind, 6, new RuleBrain());
   assert.ok(l2Extra.length >= 1);
+}
+
+// 9. Regression (Finding 1): 1,100-obs 24/7 stress across maxMemories = 16, 32, 96 (no L0/chat starvation, no L2 leak)
+{
+  const isL0NonBio = k => k !== 'bio' && k !== 'reflection' && k !== 'reflection_l2' && k !== 'belief';
+  for (const maxMem of [16, 32, 96]) {
+    const ms = new MindService({ hot: 10, maxMemories: maxMem, reflectThreshold: 15, l2Threshold: 2 });
+    const id = `stress:${maxMem}`;
+    const prof = { name: '김하준', age: 35, job: '회사원', region: 'seoul:mapo', place: '합정역' };
+    const m = ms.mind(id, prof);
+    const initialBios = m.mem.items.filter(x => x.kind === 'bio').map(x => x.text);
+    assert.equal(initialBios.length, 3);
+
+    let l0ZeroSlotsSteps = 0;
+    for (let i = 1; i <= 1100; i++) {
+      ms.observe(id, i, `출근길과 동네 물가 관찰 기록 ${i}`, 'obs', [], 3, prof);
+      assert.ok(m.mem.items.length <= maxMem, `maxMemories=${maxMem}: length ${m.mem.items.length} exceeded cap at step ${i}`);
+      const l2InMem = m.mem.items.filter(x => x.kind === 'reflection_l2').length;
+      assert.ok(l2InMem <= DEFAULT_TREE_OPTIONS.maxL2Nodes, `maxMemories=${maxMem}: reflection_l2 count ${l2InMem} leaked past maxL2Nodes`);
+      const nonBioL0 = m.mem.items.filter(x => isL0NonBio(x.kind)).length;
+      if (nonBioL0 === 0) l0ZeroSlotsSteps++;
+      if (i % 25 === 0) {
+        await ms.tick(i, [id], { [id]: prof });
+        assert.ok(m.mem.items.length <= maxMem);
+      }
+    }
+    assert.equal(l0ZeroSlotsSteps, 0, `maxMemories=${maxMem}: L0 working slots must never hit 0`);
+
+    // Fresh observe must survive immediately
+    ms.observe(id, 1200, '방금 새로 본 중요한 동네 소식', 'obs', [], 3, prof);
+    assert.ok(m.mem.items.some(x => x.text === '방금 새로 본 중요한 동네 소식'), `maxMemories=${maxMem}: fresh observe must survive`);
+
+    // 2-turn chat must retain player memory (knows === true on 2nd turn)
+    await ms.chat(id, 1205, '안녕하세요, 요즘 동네 물가가 어때요?', prof);
+    const c2 = await ms.chat(id, 1210, '지난번에 나눈 이야기 기억하시나요?', prof);
+    assert.equal(c2.knows, true, `maxMemories=${maxMem}: second chat turn must recognize player (knows === true)`);
+    assert.ok(m.mem.items.some(x => x.kind === 'chat' && x.who.includes('player')), `maxMemories=${maxMem}: chat memory must be retained`);
+
+    // Bio anchors, L2 parity, and archivedEvidenceCount accuracy
+    for (const bioText of initialBios) {
+      assert.ok(m.mem.items.some(x => x.kind === 'bio' && x.text === bioText), `maxMemories=${maxMem}: bio anchor preserved`);
+    }
+    const tree = ms.getReflectionTree(id);
+    const liveIds = new Set(m.mem.items.map(x => x.id));
+    assert.ok(tree.l2.length >= 1, `maxMemories=${maxMem}: L2 beliefs synthesized`);
+    for (const b of tree.l2) {
+      assert.ok(liveIds.has(b.memId), `maxMemories=${maxMem}: active L2 belief ${b.id} must be retained in MemoryStream`);
+    }
+    for (const n of tree.l1) {
+      const expectedArchived = n.evidenceIds.filter(eid => !liveIds.has(eid)).length;
+      assert.equal(n.archivedEvidenceCount, expectedArchived, `maxMemories=${maxMem}: archivedEvidenceCount mismatch for ${n.id}`);
+    }
+  }
+}
+
+// 10. Regression (Finding 2): 24/7 idle applyWorldBrief() + socialTick() stays bounded <= maxMemories
+{
+  const ms = new MindService({ hot: 10, maxMemories: 20 });
+  const a = ms.mind('idle:a', { region: 'seoul:jongno', place: '종로', activity: 'out' });
+  const b = ms.mind('idle:b', { region: 'seoul:jongno', place: '종로', activity: 'out' });
+  for (let day = 1; day <= 30; day++) {
+    ms.applyWorldBrief({
+      gameDay: day,
+      week: Math.ceil(day / 7),
+      weather: { label: day % 2 === 0 ? '비' : '맑음', rain: day % 2 === 0 },
+      topNewsKo: `${day}일차 서울시 물가와 교통 정책 브리핑 소식`,
+      cpiYoY: 2.4,
+      unemployment: 3.1,
+      seoulSat: 63,
+      nationSat: 60,
+    });
+    ms.socialTick(day * 24 + 12, { maxPairs: 16 });
+    assert.ok(a.mem.items.length <= 20, `idle mind A exceeded maxMemories=20 on day ${day}: ${a.mem.items.length}`);
+    assert.ok(b.mem.items.length <= 20, `idle mind B exceeded maxMemories=20 on day ${day}: ${b.mem.items.length}`);
+  }
+  assert.ok(ms.stats().compactionsTotal >= 1, 'idle worldBrief + socialTick must trigger compactions');
+}
+
+// 11. Regression (Finding 3): Cold demotion nextId monotonicity & archivedEvidenceCount reconciliation
+{
+  const ms = new MindService({ hot: 2, maxMemories: 48, reflectThreshold: 12, l2Threshold: 2 });
+  const ids = ['dem:0', 'dem:1', 'dem:2', 'dem:3'];
+  const prevNextId = new Map();
+  let t = 1;
+  for (let round = 0; round < 12; round++) {
+    for (const id of ids) {
+      const m = ms.mind(id);
+      if (prevNextId.has(id)) {
+        assert.ok(
+          m.mem.nextId >= prevNextId.get(id),
+          `nextId rolled back for ${id} at round ${round}: ${m.mem.nextId} < ${prevNextId.get(id)}`,
+        );
+      }
+      const liveIds = new Set(m.mem.items.map(x => x.id));
+      for (const n of m.reflectionTree.nodes) {
+        if (n.level === 1) {
+          const expected = n.evidenceIds.filter(eid => !liveIds.has(eid)).length;
+          assert.equal(n.archivedEvidenceCount, expected, `cold round ${round} archivedEvidenceCount mismatch on ${id}/${n.id}`);
+        }
+      }
+      ms.observe(id, t++, `직장 동료와 통근 물가 이야기 ${round}`, 'chat', ['동료'], 7);
+      ms.observe(id, t++, `동네 월세와 정책 뉴스 확인 ${round}`, 'news', ['media'], 7);
+      await ms.reflectMind(id, { t: t++, force: true, forceL2: round % 2 === 1 });
+      prevNextId.set(id, m.mem.nextId);
+    }
+  }
+
+  // Specific truncated-mem scenario: 6 bio + 10 L2 + newer L1 node with higher memId than kept 16 items
+  const ms2 = new MindService({ hot: 1, maxMemories: 64, reflectThreshold: 10, l2Threshold: 2 });
+  const mA = ms2.mind('trunc:a');
+  for (let i = 0; i < 3; i++) mA.mem.add(0, `추가 생애 기억 ${i}`, 'bio', [], 9);
+  for (let i = 1; i <= 12; i++) {
+    ms2.observe('trunc:a', i * 2, `동네 일자리와 주거 변화 ${i}`, 'obs', [], 7);
+    await ms2.reflectMind('trunc:a', { t: i * 2 + 1, force: true, forceL2: true });
+  }
+  ms2.observe('trunc:a', 100, '최신 회고 대상 관찰', 'obs', [], 7);
+  await ms2.reflectMind('trunc:a', { t: 101, force: true, forceL2: false });
+  const nextBefore = mA.mem.nextId;
+  // Demote trunc:a by promoting trunc:b
+  ms2.mind('trunc:b');
+  assert.ok(ms2.cold.has('trunc:a'));
+  const rePromoted = ms2.mind('trunc:a');
+  assert.ok(rePromoted.mem.nextId >= nextBefore, `nextId rewound across demotion: ${rePromoted.mem.nextId} < ${nextBefore}`);
+  const treeRefIds = new Set();
+  for (const n of rePromoted.reflectionTree.nodes) {
+    if (n.memId >= 0) treeRefIds.add(n.memId);
+    for (const eid of n.evidenceIds) treeRefIds.add(eid);
+  }
+  const fresh = rePromoted.mem.add(105, '복원 직후 새 관찰', 'obs', [], 4);
+  assert.ok(!treeRefIds.has(fresh.id), `new memory id ${fresh.id} collided with reflectionTree reference`);
+}
+
+// 12. Regression (Finding 4): Corrupt JSONL checkpoint recovery & memory/node ID deduplication
+{
+  const dir = mkTmpDir('rt-corrupt-');
+  const file = path.join(dir, 'corrupt.jsonl');
+  const lines = [
+    'not-json-at-all{{{',
+    JSON.stringify(['dup:1', {
+      mood: 0.1,
+      mem: [
+        [1, '첫 기억 A', 'obs', [], 4, null, 0],
+        [2, '중복 ID 기억 B', 'obs', [], 5, null, 0],
+        [3, '기억 C', 'obs', [], 4, null, 5],
+        [4, '중복 ID 기억 D', 'obs', [], 5, null, 5],
+        [5, '레거시 5튜플 기억', 'obs', [], 4],
+      ],
+      rt: {
+        nodes: [
+          { id: 'l1:1', memId: 60, level: 1, t: 10, theme: 'social', text: '회고 1', importance: 7, evidenceIds: [0, 5], evidenceKinds: ['obs'], archivedEvidenceCount: 0 },
+          { id: 'l1:1', memId: 61, level: 1, t: 11, theme: 'social', text: '중복 노드', importance: 7, evidenceIds: [0], evidenceKinds: ['obs'], archivedEvidenceCount: 0 },
+        ],
+      },
+      bioSeeded: true,
+    }]),
+    JSON.stringify(['hostile:1', {
+      mood: { toString: 1, valueOf: 1 },
+      nextId: { toString: 1 },
+      mem: [
+        [1, { toString: 1, valueOf: 1 }, 'obs', [], 3],
+        [{ toString: 1 }, 'bad time', 'obs', [], 3],
+        [2, '정상 기억은 살아남는다', 'obs', [{ toString: 1 }, '이웃'], 5, ['bad', 1], 2],
+      ],
+      rt: {
+        lastReflectT: { toString: 1 },
+        nodes: [
+          { id: { toString: 1, valueOf: 1 }, level: 1, text: 'bad id' },
+          { id: 'l1:2', level: 1, text: { toString: 1, valueOf: 1 } },
+          { id: 'l1:3', level: 1, memId: 10, t: { toString: 1 }, text: '정상 회고 노드', evidenceIds: [2] },
+        ],
+      },
+      bioSeeded: true,
+    }]),
+  ];
+  fs.writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+
+  const ms = new MindService({ hot: 10 });
+  const loadRes = ms.load(file);
+  assert.equal(loadRes.loaded, 2);
+
+  const mDup = ms.mind('dup:1');
+  const dupIds = mDup.mem.items.map(x => x.id);
+  assert.equal(new Set(dupIds).size, dupIds.length, `restored mem IDs must be strictly unique, got ${JSON.stringify(dupIds)}`);
+  assert.ok(mDup.mem.nextId > 60, `nextId (${mDup.mem.nextId}) must advance past rt node memId 60`);
+  assert.equal(mDup.reflectionTree.nodes.length, 1, 'duplicate rt node ids must be deduplicated');
+
+  const mHostile = ms.mind('hostile:1');
+  assert.equal(mHostile.mem.items.length, 1, 'corrupt mem tuples skipped without throwing');
+  assert.equal(mHostile.mem.items[0].text, '정상 기억은 살아남는다');
+  assert.equal(mHostile.reflectionTree.nodes.length, 1, 'corrupt rt nodes skipped without throwing');
+  assert.equal(mHostile.reflectionTree.nodes[0].id, 'l1:3');
+}
+
+// 13. Regression (Finding 5 & 6): null coercion, PooledBrain sync throw, rejecting/whitespace brain, highLoss branch, live HTTP 0x500
+{
+  const msNull = new MindService({ maxMemories: null, reflectThreshold: '', l2Threshold: false });
+  assert.equal(msNull.maxMemories, DEFAULT_TREE_OPTIONS.maxMemories);
+  assert.equal(msNull.reflectThreshold, DEFAULT_TREE_OPTIONS.l1Threshold);
+  assert.equal(msNull.l2Threshold, DEFAULT_TREE_OPTIONS.l2Threshold);
+
+  msNull.observe('proto', 10, '직장 일과 물가 이야기', 'obs', [], 7);
+  await msNull.tick(50, ['proto']);
+  const rNullT = await msNull.reflectMind('proto', { t: null, force: true });
+  assert.equal(rNullT.tree.l1[rNullT.tree.l1.length - 1].t, 50, 'reflectMind({ t: null }) must fall back to m.last (50), not 0');
+
+  // PooledBrain wrapping a sync-throwing inner brain must not leak inflight or throw
+  const syncThrowBrain = { name: 'sync-boom', ask() { throw new Error('sync boom'); } };
+  const pooled = new PooledBrain(syncThrowBrain, { concurrency: 2 });
+  const pbOut = await pooled.ask('reflect_l1', 'k1', [], () => ({ ok: 'fallback' }), () => true);
+  assert.deepEqual(pbOut, { ok: 'fallback' });
+  assert.equal(pooled.inflight, 0, 'PooledBrain inflight must return to 0 after sync throw');
+
+  // Direct synthesizeL1Reflections & synthesizeL2Beliefs with rejecting brain and whitespace-only brain
+  const mem = new MemoryStream('err:1', { reflectThreshold: 10 });
+  const mind = {
+    id: 'err:1',
+    p: { name: '최수아' },
+    mem,
+    grounding: { biasProfile: { lossAversion: 0.8, trustPrior: 0.5 } },
+    reflectionTree: createReflectionTree('err:1'),
+  };
+  mem.add(1, '직장 월급과 생활비 물가가 부담된다', 'obs', [], 6);
+  mem.add(2, '출근길 통근과 일자리 안정을 고민했다', 'obs', [], 6);
+
+  const rejectingBrain = { ask: async () => { throw new Error('async reject'); } };
+  const l1Rej = await synthesizeL1Reflections(mind, 3, rejectingBrain);
+  assert.ok(l1Rej.length >= 1, 'rejecting brain must fall back cleanly on L1');
+
+  const wsBrain = { ask: async () => ({ insights: [{ text: '   ', theme: 'work_economy' }], beliefs: [{ text: '   ', theme: 'work_economy' }] }) };
+  const l1Ws = await synthesizeL1Reflections(mind, 4, wsBrain);
+  assert.ok(l1Ws.length >= 1, 'whitespace-only brain must fall back cleanly on L1');
+
+  const l2Rej = await synthesizeL2Beliefs(mind, 5, rejectingBrain);
+  assert.ok(l2Rej.length >= 1, 'rejecting brain must fall back cleanly on L2');
+  assert.ok(
+    l2Rej.some(b => b.text.includes('안정이 우선')),
+    `highLoss branch (>= 0.65) must be reachable for lossAversion=0.8, got: ${l2Rej.map(b => b.text).join(' | ')}`,
+  );
+
+  const l2Ws = await synthesizeL2Beliefs(mind, 6, wsBrain);
+  assert.ok(l2Ws.length >= 1, 'whitespace-only brain must fall back cleanly on L2');
+
+  // Live HTTP hostile barrage: 0 HTTP 500s, zero banned punctuation echoed
+  const msHttp = new MindService({ hot: 20 });
+  const srv = await serve(msHttp, 0);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const emDash = String.fromCharCode(0x2014);
+    const midDot = String.fromCharCode(0x00b7);
+    const hostilePosts = [
+      ['/reflect', JSON.stringify({ id: { toString: 1, valueOf: 1 } }), 400],
+      ['/reflect', JSON.stringify({ id: {} }), 400],
+      ['/reflect', JSON.stringify({ id: ['a', 'b'] }), 400],
+      ['/reflect', JSON.stringify({ id: 'opt:2', t: { toString: 1, valueOf: 1 } }), 400],
+      ['/reflect', JSON.stringify({ id: 'opt:3', t: null }), 400],
+      ['/reflect', JSON.stringify({ id: 'opt:4', profile: 'evil' }), 400],
+      ['/reflect', JSON.stringify({ id: 'opt:6', profile: { name: { toString: 1, valueOf: 1 }, job: { toString: 1 } } }), 200],
+      ['/observe', 'null', 400],
+      ['/observe', JSON.stringify({ id: { toString: 1 } }), 400],
+      ['/tick', 'null', 400],
+      ['/chat', 'null', 400],
+    ];
+    for (const [ep, rawBody, expected] of hostilePosts) {
+      const resp = await fetch(`${base}${ep}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: rawBody,
+      });
+      assert.notEqual(resp.status, 500, `POST ${ep} with ${rawBody} must never return HTTP 500`);
+      assert.equal(resp.status, expected, `POST ${ep} with ${rawBody} expected ${expected}, got ${resp.status}`);
+      const txt = await resp.text();
+      assert.ok(!FORBIDDEN_RE.test(txt), `POST ${ep} response must not contain banned punctuation`);
+    }
+
+    const bannedGet = await fetch(`${base}/reflections?id=${encodeURIComponent(`m${emDash}1${midDot}x`)}`);
+    assert.equal(bannedGet.status, 400, 'GET /reflections must reject banned punctuation in id');
+    const bannedTxt = await bannedGet.text();
+    assert.ok(!FORBIDDEN_RE.test(bannedTxt));
+  } finally {
+    srv.close();
+  }
 }
 
 console.log(`reflection-tree ok (${Date.now() - t0} ms)`);

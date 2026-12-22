@@ -627,15 +627,121 @@ class MindHttpProxy:
 
 
 # ------------------------------------------------------------------------------ Extended Fanout
+_EXPERIMENT_DANGEROUS_KEYS = frozenset({
+    "__proto__",
+    "constructor",
+    "prototype",
+    "toString",
+    "valueOf",
+    "hasOwnProperty",
+})
+_EXPERIMENT_SHOCK_KINDS = frozenset({
+    "weather",
+    "festival",
+    "heatwave",
+    "transit_strike",
+    "inflation_shock",
+    "fiscal_stimulus",
+})
+_SEOUL_SHARE_KEYS = frozenset({"safety", "health", "edu", "transit", "admin"})
+_NATION_SHARE_KEYS = frozenset({"welfare", "health", "edu", "safety", "soc", "admin", "defense", "industry"})
+
+
+def _is_finite_num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0) -> str | None:
+    if depth > 12:
+        return f"experiment payload nesting too deep at {path}"
+    if isinstance(val, float) and not math.isfinite(val):
+        return f"{path} must be a finite number"
+    if isinstance(val, list):
+        for i, item in enumerate(val):
+            err = _check_experiment_tree(item, f"{path}[{i}]", depth + 1)
+            if err is not None:
+                return err
+        return None
+    if isinstance(val, dict):
+        for k, v in val.items():
+            if k in _EXPERIMENT_DANGEROUS_KEYS:
+                return f"forbidden key in experiment payload: {path}.{k}"
+            err = _check_experiment_tree(v, f"{path}.{k}", depth + 1)
+            if err is not None:
+                return err
+    return None
+
+
+def _validate_experiment_policy(raw: Any, arm_label: str) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        return f"{arm_label}.policy must be a JSON object"
+    for sub in ("seoul", "nation", "economy"):
+        if sub not in raw:
+            continue
+        sub_obj = raw[sub]
+        if not isinstance(sub_obj, dict):
+            return f"{arm_label}.policy.{sub} must be a JSON object"
+        for k, v in sub_obj.items():
+            if sub in ("seoul", "nation") and k == "share":
+                if not isinstance(v, dict):
+                    return f"{arm_label}.policy.{sub}.share must be a JSON object"
+                allowed = _SEOUL_SHARE_KEYS if sub == "seoul" else _NATION_SHARE_KEYS
+                for sk, sv in v.items():
+                    if sk not in allowed:
+                        return f"{arm_label}.policy.{sub}.share has unsupported sector key: {sk}"
+                    if not _is_finite_num(sv):
+                        return f"{arm_label}.policy.{sub}.share.{sk} must be a finite number"
+            elif sub == "seoul" and k == "housing":
+                if not (isinstance(v, bool) or _is_finite_num(v)):
+                    return f"{arm_label}.policy.seoul.housing must be a boolean or finite number"
+            elif sub == "economy" and k == "autoRate":
+                if not isinstance(v, bool):
+                    return f"{arm_label}.policy.economy.autoRate must be a boolean"
+            elif sub == "economy":
+                if v is not None and not _is_finite_num(v):
+                    return f"{arm_label}.policy.economy.{k} must be a finite number or null"
+            else:
+                if not _is_finite_num(v):
+                    return f"{arm_label}.policy.{sub}.{k} must be a finite number"
+    return None
+
+
+def _validate_experiment_shocks(raw: Any, arm_label: str) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        return f"{arm_label}.shocks must be a list"
+    if len(raw) > 16:
+        return f"{arm_label}.shocks cannot exceed 16 entries"
+    for idx, item in enumerate(raw):
+        if not isinstance(item, dict):
+            return f"{arm_label}.shocks[{idx}] must be a JSON object"
+        kind = item.get("kind")
+        if not isinstance(kind, str) or kind.strip() not in _EXPERIMENT_SHOCK_KINDS:
+            return f"{arm_label}.shocks[{idx}].kind is invalid"
+        for skey in ("region", "label", "id"):
+            if skey in item and not isinstance(item[skey], str):
+                return f"{arm_label}.shocks[{idx}].{skey} must be a string"
+        for nkey in ("severity", "durationDays", "startDay"):
+            if nkey in item and not _is_finite_num(item[nkey]):
+                return f"{arm_label}.shocks[{idx}].{nkey} must be a finite number"
+    return None
+
+
 def _validate_experiment_payload(payload: Any) -> str | None:
     """Strictly validate POST /api/experiment and WS experiment payloads before calling macro-service."""
     if not isinstance(payload, dict):
         return "experiment payload must be a JSON object"
-    if "weeks" in payload and payload["weeks"] is not None:
+    tree_err = _check_experiment_tree(payload, "spec")
+    if tree_err is not None:
+        return tree_err
+    if "weeks" in payload:
         w = payload["weeks"]
         if isinstance(w, bool) or not isinstance(w, int) or w < 1 or w > 104:
             return "weeks must be an integer between 1 and 104"
-    if "calibrationMode" in payload and payload["calibrationMode"] is not None:
+    if "calibrationMode" in payload:
         cm = payload["calibrationMode"]
         if cm not in ("off", "inherit"):
             return 'calibrationMode must be "off" or "inherit"'
@@ -644,33 +750,31 @@ def _validate_experiment_payload(payload: Any) -> str | None:
         if isinstance(s, bool) or not isinstance(s, int):
             return "seed must be an integer"
     for bkey in ("includeTrajectory", "includeSectors"):
-        if bkey in payload and payload[bkey] is not None and not isinstance(payload[bkey], bool):
+        if bkey in payload and not isinstance(payload[bkey], bool):
             return f"{bkey} must be a boolean"
+    if "name" in payload and not isinstance(payload["name"], str):
+        return "name must be a string"
+    if "policy" in payload:
+        err = _validate_experiment_policy(payload["policy"], "policy")
+        if err is not None:
+            return err
+    if "shocks" in payload:
+        err = _validate_experiment_shocks(payload["shocks"], "shocks")
+        if err is not None:
+            return err
     for arm_key in ("control", "treatment"):
         if arm_key in payload and payload[arm_key] is not None:
             arm = payload[arm_key]
             if not isinstance(arm, dict):
                 return f"{arm_key} must be a JSON object"
-            if "policy" in arm and arm["policy"] is not None and not isinstance(arm["policy"], dict):
-                return f"{arm_key}.policy must be a JSON object"
-            if "shocks" in arm and arm["shocks"] is not None:
-                shocks = arm["shocks"]
-                if not isinstance(shocks, list):
-                    return f"{arm_key}.shocks must be a list"
-                if len(shocks) > 16:
-                    return f"{arm_key}.shocks cannot exceed 16 entries"
-                if any(not isinstance(item, dict) for item in shocks):
-                    return f"{arm_key}.shocks entries must be JSON objects"
-    if "policy" in payload and payload["policy"] is not None and not isinstance(payload["policy"], dict):
-        return "policy must be a JSON object"
-    if "shocks" in payload and payload["shocks"] is not None:
-        shocks = payload["shocks"]
-        if not isinstance(shocks, list):
-            return "shocks must be a list"
-        if len(shocks) > 16:
-            return "shocks cannot exceed 16 entries"
-        if any(not isinstance(item, dict) for item in shocks):
-            return "shocks entries must be JSON objects"
+            if "policy" in arm:
+                err = _validate_experiment_policy(arm["policy"], arm_key)
+                if err is not None:
+                    return err
+            if "shocks" in arm:
+                err = _validate_experiment_shocks(arm["shocks"], arm_key)
+                if err is not None:
+                    return err
     return None
 
 
@@ -1677,7 +1781,7 @@ class BackboneServer:
         return 200, res
 
     async def _get_reflections_payload(self, mid: str) -> tuple[int, dict]:
-        if not mid:
+        if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
             return 400, {"ok": False, "error": "bad_request", "estimated": True}
         if not self.minds_url or self.mind_social_client is None:
             return 503, {"ok": False, "available": False, "error": "minds_not_configured", "estimated": True}
