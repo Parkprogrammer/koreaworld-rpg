@@ -7,7 +7,7 @@ import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
 import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
 
-const root = process.cwd(), save = process.argv[2], types = { '.js': 'text/javascript', '.html': 'text/html' }, W = 480, H = 270;
+const root = process.cwd(), save = process.argv[2], types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' }, W = 480, H = 270;
 const plugin = webgpuPlugin(), self = { error(m) { throw Error(m); } };
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/three\//, '/node_modules/three/build/'), file = path.join(root, rel);
@@ -100,6 +100,9 @@ try {
       // x scale of the camera times metres over distance to the front face
       assert.ok(Math.abs(move.box / (.974 * .1 / 8.5) - 1) < .1, `${mode} ${tier}: a moving box, ${move.box}`);
       assert.ok(Math.abs(move.copies / (.974 * .15 / 13.7) - 1) < .1, `${mode} ${tier}: moving copies, ${move.copies}`);
+      const full = await page.evaluate(() => api.vehicles());
+      // Cars in the game carry three more places than this one (cabin, lamps of its own), and 15 fit.
+      assert.ok(full > 8 && full <= 12, `${mode} ${tier}: a car passes too many values to its pixels, ${full}`);
       console.log(`[PASS] ${mode} ${tier}: shadow, no trail (${trail} px), still view changes by ${still.toFixed(2)} of 255`);
     }
   }

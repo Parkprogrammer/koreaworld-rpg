@@ -66,6 +66,9 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 29. A new `scene.environment` picture changes the key of every lit shader, and Three builds about 110 of them again. `environment.js` keeps one picture node per scene and only changes what it holds.
 30. A new street needs many shaders at once. `build-pace.js` gives them 6 ms per frame. What is not built yet waits a few frames instead of stopping the picture.
 31. Three places an instance that has its own shape (`morphTexture`) itself, after the patch has run. A patch may still read `instanceMatrix`, so the runner hands it out there too.
+32. Reading a picture back is only possible later. `readTarget` (`public/ui/read-target.js`) then returns a promise, so put what uses the pixels into `whenRead(shots, done)`. It runs at once with WebGL.
+33. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
+34. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
 
 ### Devices that cannot run it
 
@@ -78,14 +81,14 @@ The switch happens once for every device that has WebGPU, when every line below 
 
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
-| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero: 10.6 ms against 31.0 ms, one run each. Repeat needed / 다시 재야 함 |
-| Standing, PC / 정지, PC | same / 같음 | Same day: gaps 11 to 16 ms against 19 to 22. Render script 7 to 9 ms against 4.1, still to improve / 줄여야 함 |
+| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | done / 끝남. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
+| Standing, PC / 정지, PC | same / 같음 | done / 끝남. Same runs: 11.6 and 12.0 ms against 14.9 and 16.0. The processor sets the pace now (11 ms of script), render bundles are next / 다음은 렌더 번들 |
 | Longest pause / 가장 긴 멈춤 | under 100 ms while moving / 이동 중 100 ms 미만 | 744 ms before the sky and shader pace fixes, not measured since / 고친 뒤 아직 재지 않음 |
 | Memory / 메모리 | page and GPU not above WebGL / WebGL보다 많지 않음 | not compared / 비교 전 |
 | iPhone / 아이폰 | steady 30 fps or better, no reload for 10 minutes / 고른 30 fps 이상, 10분 동안 다시 열리지 않음 | not measured / 재기 전 |
 | Android / 안드로이드 | same / 같음 | not measured / 재기 전 |
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
 | Places not looked at yet / 아직 안 본 곳 | platform, train, shop and home interiors, flight, swimming, rocket / 승강장, 열차, 가게와 집 안, 비행, 수영, 로켓 | open / 남음 |
-| Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, blank portrait in the profile, dark line in the sky while flying / 한강 거울 반사 꺼짐, 프로필 얼굴 빈칸, 비행 중 하늘의 검은 선 |
+| Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, night sky darker than WebGL, dark line in the sky while flying / 한강 거울 반사 꺼짐, 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |

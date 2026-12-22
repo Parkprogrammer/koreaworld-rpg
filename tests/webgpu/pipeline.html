@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8>
-<script type=importmap>{"imports":{"three":"/three/three.webgpu.js","three/addons/":"/node_modules/three/examples/jsm/","three/src/":"/node_modules/three/src/","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>
+<script type=importmap>{"imports":{"three":"/three/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","three/src/":"/node_modules/three/src/","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>
 <script type=module>
 import { installVaryings } from '/src/webgpu/varyings.js';
   import { forgetBuilders } from '/src/webgpu/memory.js';
@@ -10,6 +10,7 @@ import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
 import { paceBuilds } from '/src/webgpu/build-pace.js';
 import { keepEnvironment } from '/src/webgpu/environment.js';
+import life from '/tests/webgpu/scenes/life.js';
 import { cellPicture, paintCells } from '/src/webgpu/cells.js';
 const W = 480, H = 270;
 const box = (x, y, z, w, h, d, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
@@ -86,6 +87,13 @@ window.start = async mode => {
       r.setRenderTarget(target); r.render(place, eye); r.setRenderTarget(null);
       const d = await r.readRenderTargetPixelsAsync(target, 0, 0, 64, 64), px = (x, y) => [...d.slice(((mode === 'webgpu' ? y : 63 - y) * 64 + x) * 4).slice(0, 3)];
       return Array.from({ length: 8 }, (_, i) => [px((i & 1) * 32 + 16, (i >> 1) * 16 + 3)[0], px((i & 1) * 32 + 16, (i >> 1) * 16 + 12)[2]]);
+    },
+    // The fullest shaders of the game: a car and a bus that also say where they were in the last frame.
+    async vehicles() {
+      const got = [];
+      for (const k of ['car', 'bus']) { const { scene: from } = await life[k](T); const v = from.children.find(o => o.isInstancedMesh); v.name = 'traffic-' + k; v.position.set(got.length * 4 - 2, 0, -14); v.updateMatrixWorld(true); got.push(v); }
+      scene.add(...got); api.draw(3); scene.remove(...got);
+      return Math.max(...got.map(v => __koopPlaces.get(v.name) || 0)); // both have one shader
     },
     errors, scene, camera, mover, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
     use(quality) { globalThis.__game = { env: { quality } }; picture = createPicture(r); picture.setSun(sun); api.picture = picture; return picture.tier; },

@@ -133,7 +133,7 @@ export function createPicture(renderer) {
       if (frames++ % 30 === 0) choose();
       // Behind the loading screen everything is built at once.
       const { builds } = renderer;
-      if (builds) { builds.next(); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
+      if (builds) { builds.next(scene); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
       const now = performance.now();
       const before = scale;
       if (!pinnedTier) scale = pacer.step(now - last, scale, tier);

@@ -73,6 +73,13 @@ export class GameRenderer extends WebGPURenderer {
     const t = this.getOutputRenderTarget();
     return { width: t.width, height: t.height, data: await this.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height) };
   }
+  // For stills drawn aside (portraits, ID photo, garage), bottom row first like WebGL.
+  async readStill(target, width, height, out) {
+    const rows = await this.readRenderTargetPixelsAsync(target, 0, 0, width, height), wide = width * 4;
+    if (!this.backend.isWebGPUBackend) out.set(rows);
+    else for (let y = 0; y < height; y++) out.set(rows.subarray(y * wide, (y + 1) * wide), (height - 1 - y) * wide);
+    return out;
+  }
   getContext() { return this.idleGL; }
   // The temporal pass covers thin alpha the way samples do, see light/coverage.js.
   getContextAttributes() { return { antialias: this.main === true || this.samples > 0 }; }

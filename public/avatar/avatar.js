@@ -7,7 +7,7 @@ import { drawFace, skinHeight } from './face.js';
 import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepCitizenMotion, restoreGrip } from './avatar-motion.js';
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
-import { readTarget } from '../ui/read-target.js';
+import { readTarget, whenRead } from '../ui/read-target.js';
 import { wanted as newPeople, onGiveUp, givenUp, giveUp, trouble } from '../people/switch.js';
 const { WIDTH } = LK;
 
@@ -1954,7 +1954,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     do { p = prof; await wornP; await (fitP ||= fitting()); } while (p !== prof);
     if (!player?.body || !fit || !canvas.width || !renderer?.getContext) return;
     if (portraitProfile !== p || portrait?.width !== canvas.width || portrait?.height !== canvas.height) {
-      portrait = fit.still(player.body, () => photograph(THREE, renderer, player.body, canvas, { view: 'id', background: 0xbad0df })); portraitProfile = p;
+      portrait = await fit.still(player.body, () => photograph(THREE, renderer, player.body, canvas, { view: 'id', background: 0xbad0df })); portraitProfile = p;
     } else canvas.getContext('2d')?.putImageData(portrait, 0, 0);
     if (portrait) canvas.hidden = false;
   }
@@ -1990,14 +1990,16 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       renderer.autoClear = true;
       renderer.render(scene, cam);
       const pixels = new Uint8Array(width * height * 4), photo = ctx.createImageData(width, height);
-      readTarget(renderer, target, width, height, pixels);
-      const stride = width * 4;
-      for (let y = 0; y < height; y++)
-        photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
-      ctx.putImageData(photo, 0, 0);
-      portraitProfile = prof;
-      portrait = photo;
-      canvas.hidden = false;
+      const mine = prof;
+      whenRead([readTarget(renderer, target, width, height, pixels)], () => {
+        const stride = width * 4;
+        for (let y = 0; y < height; y++)
+          photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
+        ctx.putImageData(photo, 0, 0);
+        portraitProfile = mine;
+        portrait = photo;
+        canvas.hidden = false;
+      });
     } finally {
       parent.add(w);
       w.updateWorldMatrix(true, true);
