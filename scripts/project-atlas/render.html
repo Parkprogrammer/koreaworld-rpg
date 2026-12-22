@@ -15,6 +15,12 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'sunhwa-aia':[-0.96,0.46,-0.6],
+ 'sunhwa-pacific':[-0.63,0.46,0.94],
+ 'sunhwa-office':[0.55,0.46,-0.99],
+ 'sunhwa-orange':[0.55,0.46,-0.99],
+ 'sunhwa-fn':[0.52,0.46,-1],
+ 'sunhwa-bank':[0.34,0.46,-1.09],
  'jungnim-brownstone':[1,.38,.25],
  'sowol-gateway':[-0.64,0.53,-1],
  'sowol-station':[-0.47,0.52,1],
@@ -134,6 +140,12 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'sunhwa-aia':{chunk:'-2_1',x:-569,z:633,parts:[[43,-585.9,657.6,6.5,6.201,-2.392]]},
+ 'sunhwa-pacific':{chunk:'-1_1',x:-440,z:570,parts:[[296,-451.2,598.2,6.5,4.816,-4.078]]},
+ 'sunhwa-office':{chunk:'-2_1',x:-509,z:605,parts:[[36,-514.9,622.5,6.5,6.016,-2.889]]},
+ 'sunhwa-orange':{chunk:'-1_1',x:-490,z:640,parts:[[297,-510.2,630.3,6.5,6.092,-3.187]]},
+ 'sunhwa-fn':{chunk:'-1_1',x:-463,z:677,parts:[[298,-483.7,677.6,6.5,6.457,-1.775]]},
+ 'sunhwa-bank':{chunk:'-1_1',x:-434,z:716,parts:[[272,-454.6,721.2,6.5,6.147,-2.067]]},
  'jungnim-brownstone':{chunk:'-2_1',x:-859,z:638,parts:[[255,-871.1,571.3,6.5,6.502,-1.24]]},
  'sowol-gateway':{chunk:'-1_2',x:-387,z:1444,parts:[[312,-407.3,1438.9,6.5,4.235,-6.404]]},
  'sowol-station':{chunk:'-1_2',x:-286,z:1398,parts:[[128,-264.7,1373.5,6.5,8.929,-3.768]]},
