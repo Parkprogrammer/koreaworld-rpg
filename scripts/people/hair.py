@@ -18,10 +18,15 @@ import thin
 LINE_F = ([0, 8, 18, 28, 35, 41, 46, 50, 54, 58, 62, 66, 70, 73, 86, 90, 96, 101, 110, 128, 180], [24.5, 25, 25, 23, 19, 14, 8, 2, -4, -9, -13, -13, -8, -5, -5, -11, -24, -31, -35, -37, -40])
 LINE_M = ([0, 9, 20, 30, 37, 42, 45, 49, 54, 58, 62, 66, 70, 74, 86, 90, 96, 101, 110, 128, 180], [25, 26.5, 27.5, 26.5, 23, 17, 10, 2, -6, -13, -17, -15, -10, -6, -6, -11, -24, -31, -35, -38, -41])
 LINE_S = ([0, 7, 15, 22, 28, 33, 37, 41, 45, 50, 56, 62, 66, 70, 73, 86, 90, 96, 101, 110, 128, 180], [25.5, 26, 26, 24, 20.5, 16, 11, 5, 0, -6, -10, -13, -12, -7, -5, -5, -11, -24, -31, -35, -37, -40])          # a little further in at the temples
-LINE_B = ([0, 8, 17, 25, 31, 36, 40, 44, 48, 53, 58, 63, 67, 71, 75, 86, 90, 96, 101, 110, 128, 180], [26, 27, 27, 25, 21, 15.5, 9.5, 4, -2, -8, -14, -18, -15, -9, -6, -5, -11, -24, -31, -35, -38, -41])
+LINE_B = ([0, 8, 17, 25, 31, 36, 40, 44, 48, 53, 58, 63, 67, 71, 75, 86, 90, 96, 101, 110, 128, 180], [26, 27, 27, 25, 21, 15.5, 9.5, 4, -2, -8, -14, -18, -15, -9, -6, -5, -11, -24, -32, -39, -45, -49])
 DOWN = np.array([0, -1., 0])
 CROWN = np.array([.008, .085, -.052])        # the whorl, from the middle of the head
 PART_END = .012                              # where a parting ends (z): behind it hair falls back over itself, without a groove
+
+
+def uneven(az):
+    """A hairline is no drawn curve: it moves in and out by some millimetres (degrees)."""
+    return (1.3 * np.sin(az * .31 + 1) + 1. * np.sin(az * .73 + 4) + .7 * np.sin(az * 1.67)) * smooth(-abs(az), -62, -45)
 
 
 def unit(a):
@@ -69,7 +74,7 @@ class Head:
     def scalp(self, p, line, soft=5, inner=0, front=None):
         """How much of the skin is painted as roots: it fades out over a good centimetre, at the forehead a little further out (front)."""
         az, el = self.angles(p); inner = inner if front is None else inner + (front - inner) * smooth(-abs(az), -80, -60)
-        s = smooth(el - np.interp(abs(az), *line) - inner - 3 * (line is not LINE_M) * smooth(abs(az), 100, 125), -soft, soft)          # the paint ends inside the hair at the nape, or it shows as dirt on the neck
+        s = smooth(el - np.interp(abs(az), *line) - (0 if front is None else uneven(az)) - inner - 3 * (line is not LINE_M) * smooth(abs(az), 100, 125), -soft, soft)          # the paint ends inside the hair at the nape, or it shows as dirt on the neck
         return s if Head.cover is None else s * np.clip(Head.cover(az, el), 0, 1)
 
     @staticmethod
@@ -479,8 +484,8 @@ def long_hair(level, part=0., front=.08, n=900, off=.016, more=(), reach=.62, fa
 def soft_line(line, flow, n=1300, length=.045, deep=11, nape=True, **more):
     """Single hairs that make the edge of the scalp: few at the line itself, close together a centimetre behind it."""
     size = lambda az, el: length * (1 - .45 * smooth(abs(az), 38, 52)) * (1 - .4 * smooth(abs(az), 70, 100)) * (1 - .5 * smooth(abs(az), 120, 150)); way = (lambda q, az, el: np.where(abs(az)[:, None] > 95, DOWN, flow(q, az, el))) if nape else flow
-    where = lambda az, el, d: (el < np.interp(abs(az), *line) - 2.5 + deep * np.modf(abs(np.sin(d @ [91.7, 247.3, 153.1]) * 43758.5))[0] ** .7) & ((abs(az) < 62) | (abs(az) > 107))
-    return {**dict(n=n, where=where, inset=-1.8, ramp=0, len=size, uneven=.9, flow=way, off=.0022, lift=.16, stray=.13, w=.0027, cols=(6, 8), fuzz=True, tip=.02, seg=4, depth=.95, gather=.12, lock=5, close=0, calm=1, soft=0, shade=.03, point=.012, taper=.5), **more}
+    where = lambda az, el, d: (el < np.interp(abs(az), *line) - 3.2 + uneven(az) + deep * np.modf(abs(np.sin(d @ [91.7, 247.3, 153.1]) * 43758.5))[0] ** .7) & ((abs(az) < 62) | (abs(az) > 107))
+    return {**dict(n=n, where=where, inset=-2.6, ramp=0, len=size, uneven=.9, flow=way, off=.0022, lift=.16, stray=.13, w=.0027, cols=(6, 8), fuzz=True, tip=.02, seg=4, depth=.95, gather=.12, lock=5, close=0, calm=1, soft=0, shade=.03, point=.012, taper=.5), **more}
 
 
 def tied(tie, tail, n=620, sides=False, wisps=16, strays=60, locks_=54, line=LINE_F, locks_low=-.095, edge_=800, **pulled):
@@ -493,7 +498,7 @@ def tied(tie, tail, n=620, sides=False, wisps=16, strays=60, locks_=54, line=LIN
     face = lambda az, el, d: (abs(az) > 36) & (abs(az) < 58) & (el < np.interp(abs(az), *LINE_F) + 7)
     old = lay['where']; wide = {**lay, 'where': lambda az, el, d: old(az, el, d) & ((abs(az) > 62) | (el > np.interp(abs(az), *line) + 3.5 + 8 * np.modf(abs(np.sin(d @ [61.7, 173.3, 119.9]) * 43758.5))[0])) & ~((abs(az) > 50) & (abs(az) < 100) & (el < np.interp(abs(az), *line) + 4))}          # a wide strip along the edge above the ear would show as one pale band
     return dict(tight=True, **({} if line is LINE_F else {'hairline': line}), layers=[
-        dict(n=int(n * .42), off=.006, over=-.0022, w=.016, cols=(0, 3), depth=.8, **wide), dict(n=int(n * .58), off=.006, w=.0105, cols=(1, 5), **wide), dict(n=edge_, off=.006, over=-.0004, w=.0045, cols=(4, 8), **{**lay, 'where': lambda az, el, d: ((abs(az) < 96) & (el > np.interp(abs(az), *line) + 3.5 * smooth(abs(az), 54, 62))) & (el < np.interp(abs(az), *line) + 11), 'inset': 0, 'ramp': 5, 'point': .03, 'shade': .08}),
+        dict(n=int(n * .42), off=.006, over=-.0022, w=.016, cols=(0, 3), depth=.8, **wide), dict(n=int(n * .58), off=.006, w=.0105, cols=(1, 5), **wide), dict(n=edge_, off=.006, over=-.0004, w=.0045, cols=(4, 8), **{**lay, 'where': lambda az, el, d: ((abs(az) < 96) & (el > np.interp(abs(az), *line) + 3.5 * smooth(abs(az), 54, 62))) & (el < np.interp(abs(az), *line) + 11), 'inset': 1.5, 'ramp': 9, 'point': .03, 'shade': .08}),
         dict(n=460, off=.006, over=-.0008, w=.007, cols=(2, 6), **{**lay, 'where': lambda az, el, d: (abs(az) > 98) & (el < np.interp(abs(az), *line) + 14), 'inset': 0, 'ramp': 4, 'point': .012, 'shade': .06}),
         dict(n=420 if tie[1] > 0 else 0, off=.0056, start=.5, w=.0055, cols=(3, 7), **{**lay, 'point': .007, 'shade': .05, 'close': .02, 'inset': -13, 'where': lambda az, el, d: (abs(az) > 63) & (abs(az) < 84) & (el > -10 + 9 * np.modf(abs(np.sin(d @ [269.5, 183.3, 97.1]) * 43758.5))[0]) & (el < 13)}),          # over the top of the ear, where a high tie would leave a gap
         dict(n=int(n * .16), off=.006, over=.0007, w=.0065, cols=(5, 8), **{**lay, 'soft': 0}), dict(n=150 if sides else 0, off=.005, w=.008, cols=(0, 5), **{**lay, 'where': lambda az, el, d: abs(d[:, 0]) < .06}),
@@ -594,14 +599,14 @@ def neck(n=1100, longest=.024):
 
 def combed_back(n=1300):
     """Longer hair combed off the forehead, over the ears and down to the nape, close to the head and smooth."""
-    tie = np.array([0, -.68, -1.]); rims = rim(LINE_B, .3, 26); at_edge = lambda az, el: el < np.interp(abs(az), *LINE_B) + 5
+    tie = np.array([0, -.80, -1.]); rims = rim(LINE_B, .3, 26); at_edge = lambda az, el: el < np.interp(abs(az), *LINE_B) + 5
     lay = dict(grow='pull', tie=tie, over_ears=.42, flow=None, off=.006, miss=.09, sag=0, inset=3.5, ramp=9, noise=.05, gather=.12, lock=6, calm=2, tip=.05, taper=.35, close=.012, seg=14, tilt=.01, twist=.05, patchy=.12, shade=.14, body=puff(2.0, 1.7, -.3, None, flat=.72, dome=1.))
     wide = lambda az, el, d: rims(az, el, d) & ~((abs(az) > 50) & at_edge(az, el)); edge = lambda az, el, d: (abs(az) < 96) & (el > np.interp(abs(az), *LINE_B) + 3 * smooth(abs(az), 54, 62)) & (el < np.interp(abs(az), *LINE_B) + 12)
     back = towards(0, .1, -1)
     return dict(tight=True, hairline=LINE_B, layers=[
         {**lay, **dict(n=int(n * .4), over=-.0022, w=.016, cols=(0, 3), depth=.8, where=wide)}, {**lay, **dict(n=int(n * .6), w=.0105, cols=(1, 5), where=wide)},
-        {**lay, **dict(n=900, over=-.0004, w=.0045, cols=(4, 8), where=edge, inset=0, ramp=5, point=.03, shade=.08)}, {**lay, **dict(n=int(n * .26), over=.0007, w=.006, cols=(5, 8), where=wide, soft=0)},
-        neck(),
+        {**lay, **dict(n=900, over=-.0004, w=.0045, cols=(4, 8), where=edge, inset=1.5, ramp=9, point=.03, shade=.08)}, {**lay, **dict(n=int(n * .26), over=.0007, w=.006, cols=(5, 8), where=wide, soft=0)},
+        neck(1500, .040),
         soft_line(LINE_B, back, 1900, .045, gather=0, w=.0019, seg=3, fall=(-2, -1)),
         dict(n=20, len=.05, uneven=1, flow=back, off=.007, lift=.4, stray=.3, hug=.15, w=.003, cols=(7, 8), tip=.05, seg=6, taper=.6, gather=0, inset=6, late=.5, where=lambda az, el, d: el > 10)])
 

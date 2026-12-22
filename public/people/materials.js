@@ -167,7 +167,7 @@ export function createMaterials(THREE) {
         void RE_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
           float d = dot(N, L.direction), wd = clamp((d + .3) / 1.3, 0., 1.); r.directDiffuse += wd * L.color * BRDF_Lambert(m.diffuseColor);
           vec3 H = normalize(L.direction + V); float shift = (tone - .6) * .5, back = pow(clamp(dot(-L.direction, V), 0., 1.), 6.) * clamp(.6 - abs(d), 0., 1.);
-          r.directSpecular += wd * L.color * (vec3(.020, .0195, .019) * glint(normalize(vStrand + N * (.08 + shift)), H, 60.) + sheen() * .85 / (1. + 22. * uHair.g) * glint(normalize(vStrand - N * (.13 - shift)), H, 16.)) * deep * (.62 + .62 * tone) + L.color * uHair * back * 2. / (1. + 6. * uHair.g);
+          r.directSpecular += wd * L.color * (vec3(.031, .030, .029) * glint(normalize(vStrand + N * (.08 + shift)), H, 60.) + sheen() * .85 / (1. + 22. * uHair.g) * glint(normalize(vStrand - N * (.13 - shift)), H, 16.)) * deep * (.25 + 1.15 * tone) + L.color * uHair * back * 2. / (1. + 6. * uHair.g);
         }`],
       ['#include <lights_fragment_begin>', `
         #undef RE_Direct
@@ -178,7 +178,7 @@ export function createMaterials(THREE) {
           reflectedLight.indirectSpecular *= o * .5;
           // the sky as one soft light from above: a band of sheen across the strands, also in the shade
           vec3 sky = normalize(normalize((viewMatrix * vec4(0., 1., .25, 0.)).xyz) + normalize(vViewPosition)); float t = (tone - .6) * .5;
-          reflectedLight.indirectSpecular += irradiance * o * (.3 + tone) * (vec3(.0085, .0092, .0102) * glint(normalize(vStrand + normal * (.06 + t)), sky, 48.) + sheen() * .2 / (1. + 12. * uHair.g) * glint(normalize(vStrand - normal * (.1 - t)), sky, 16.)) * clamp(dot(normal, sky) * 1.6, 0., 1.); }`]]);
+          reflectedLight.indirectSpecular += irradiance * o * (.05 + 1.4 * tone) * (vec3(.0145, .0155, .017) * glint(normalize(vStrand + normal * (.06 + t)), sky, 48.) + sheen() * .2 / (1. + 12. * uHair.g) * glint(normalize(vStrand - normal * (.1 - t)), sky, 16.)) * clamp(dot(normal, sky) * 1.6, 0., 1.); }`]]);
   });
 
   // One texture of an eye seen from the front. The iris lies behind a clear dome: it shifts with the view, is lit from
