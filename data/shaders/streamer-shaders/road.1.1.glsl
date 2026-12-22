@@ -352,7 +352,7 @@ if(uSnow>.001){
   tyre=max(tyre,min(1.,boxW*(.9+1.1*weave)));
   // Lanes with more traffic or salt are down to slush. Snow holds longest on the lane lines.
   float busy=S(.36,.66,trN(vec2(absA*.31,mod(al,4096.)*.012)+3.)),mid=1.-S(.1,.34,abs(laneU-.5));
-  rdSn=max(edge,mix(.82-.16*mid-.3*busy,.26+.2*smear-.08*busy,tyre));
+  rdSn=max(edge,mix(.82-.16*mid-.3*busy,.26+.2*smear-.08*busy,tyre))*(1.-.85*S(hw-.4,hw-.2,absA)*(1.-isRbt));
   rdGrime=(1.-edge)*clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.);
 }
 }\
