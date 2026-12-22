@@ -177,6 +177,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
   scene.onBeforeRender = function (r, s, camera, ...a) {
     gl ||= r.getContext();
     upload(r, camera);
+    cutLater();
     if (horizon && camera.userData.main) {
       horizon.update(camera);
       r.occluded = horizon.hides;
@@ -252,6 +253,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
     return page;
   };
   function free(r) {
+    uncut.delete(r); if (cutting?.r === r) cutting = null;
     if (r.page.ranges.delete(r)) {
       if (pending.delete(r)) {
         const index = r.q[r.q.length - 1];
@@ -260,6 +262,36 @@ export function createShellPool(root, scene, present, fast, horizon) {
       }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
     }
+  }
+
+  function* runs(pos, idx, flat, sliced) {
+    // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
+    if (flat) idx = yield* regroup(pos, idx, sliced);
+    return [idx, (yield* split(pos, idx, null, sliced, RUN, FEW, SPAN)).data];
+  }
+  // Tiles that came in a flight, one after another once it is over and nothing waits for its upload.
+  const uncut = new Map();
+  let cutting = null;
+  function cutLater() {
+    if (!uncut.size || pending.size || fast?.()) return;
+    if (!cutting) {
+      const [r, { pos, idx, flat }] = uncut.entries().next().value;
+      cutting = { r, flat, work: runs(pos, idx, flat, true) };
+    }
+    const end = performance.now() + .3;
+    let step;
+    do step = cutting.work.next(); while (!step.done && performance.now() < end);
+    if (!step.done) return;
+    const { r, flat } = cutting, [idx, cut] = step.value, buffer = r.page.buf.get(r.page.m.geometry.index);
+    cutting = null; uncut.delete(r);
+    if (!buffer) return; // the graphics context is gone, and this tile stays whole
+    if (flat) { // same triangles in another order
+      const own = r.vs ? idx.map(v => v + r.vs) : idx;
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
+      gl.bufferSubData(gl.COPY_WRITE_BUFFER, r.is * 4, own);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    }
+    r.firsts = cut; r.runs = new Float32Array(cut.buffer);
   }
 
   // Reserve the page first, then rebase worker indices without exposing a partial range.
@@ -271,11 +303,12 @@ export function createShellPool(root, scene, present, fast, horizon) {
     if (!pool) pools.set(key, pool = { mat, recv, attrs, pages: [] });
     const nv = pack.pos.length / 3, ni = pack.idx.length;
     let src = pack.idx, cut = null;
-    if (ni > RUN * 6) {
+    const large = ni > RUN * 6, flat = name === 'terrain' || name === 'plaza';
+    // In a fast flight the ground has to arrive first: such tiles go up whole and are cut later.
+    const wait = large && sliced && fast?.();
+    if (large && !wait) {
       if (sliced) yield;
-      // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
-      if (name === 'terrain' || name === 'plaza') src = yield* regroup(pack.pos, src, sliced);
-      cut = (yield* split(pack.pos, src, null, sliced, RUN, FEW, SPAN)).data;
+      [src, cut] = yield* runs(pack.pos, src, flat, sliced);
     }
     for (const p of pool.pages) {
       if ((vs = take(p.vf, nv)) < 0) continue;
@@ -289,6 +322,7 @@ export function createShellPool(root, scene, present, fast, horizon) {
     }
     const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
+    if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat });
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
