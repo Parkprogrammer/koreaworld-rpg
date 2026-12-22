@@ -289,7 +289,7 @@ D.kcar_box = spec => {
     crease: [[-L, .885], [0, .885], [1.2, .87], [L, .80]], crown: .012, tuck: .05, lean: .025, hollow: .022, hollowY: .42, ridge: [[1.2, .80], [L, .72]], fall: .014, flare: .018, flareW: .14,
     rx: [[-L, .06], [-1.4, .025], [1.0, .025], [L - .1, .06]], ry: [[-L, .02], [1, .02], [L - .1, .03]], cF: [.13, .11], cR: [.10, .07], lean1: .36,
     nose: [[.19, .05], [.30, .01], [.5, 0], [.75, .012], [.95, .04]], bowF: .085, tail: [[.19, .06], [.4, .0], [1, .02]], bowR: .06,
-    doors: [-.94, .02, .99], doorLean: .01, handleY: .825, mode: { 3: 'slide' }, roofCol: 0xc2c9bf, wheel: { rim: .70, type: 'single', count: 8, w: [.07, .085], col: 0x9aa2a8, cut: 0xc6ccd0, n: 28 },
+    doors: [-.94, .02, .99], doorLean: .01, handleY: .825, mode: { 3: 'slide' }, roofCol: 0xc2c9bf, wheel: { rim: .70, type: 'single', count: 8, w: [.07, .085], col: 0x9aa2a8, cut: 0xc6ccd0 },
     cab: {
       base: [-L + .04, 1.42], roof: [-L + .13, .72], w: .715, wB: [[-L, .69], [0, .725], [1.3, .70]], wR: [[-L, .60], [0, .625], [.9, .60]],
       roofY: [[-L, H - .05], [-1.2, H - .01], [-.2, H], [.5, H - .015], [1.3, H - .10]], sink: .03, bulge: [.03, .015], bow: [.10, .05], r: [.05, .05, .10, .06], barrel: .010,
@@ -336,7 +336,7 @@ D.hatch = spec0 => {
       roofY: [[-L, H - .16], [-1.2, H - .05], [-.2, H], [.35, H - .02], [1, H - .10]], sink: .03, bulge: [.04, .03], bow: [.13, .08], r: [.05, .055, .11, .10], barrel: .012,
       doorC: [-.58, .885], win: { dlo: [[-.86, .10], [.885, .10], [.76, .87], [-.66, .87]], r: [.03, .03, .10, .12], posts: [[-.55, .025]] }, wind: [.95, .95, .06, .97], back: [.90, .86, .08, .90],
     },
-    wheel: { rim: .72, type: 'single', count: 8, w: [.05, .08], twist: .1, col: 0x4a5056, cut: 0xc6ccd0, n: 28 },
+    wheel: { rim: .72, type: 'single', count: 8, w: [.05, .08], twist: .1, col: 0x4a5056, cut: 0xc6ccd0 },
     face(c) {
       const g = round(sym([[.42, .62], [.52, .50], [.45, .31]]), .03);
       c.onEnd(1, round(sym([[.78, .19], [.78, .25], [.45, .235]]), .01), 'black', -.004);
@@ -404,7 +404,7 @@ D.amb = spec => {
     const b = c.part('beacon'), p = c.part('body');
     p.rbox(C.black, [0, H + .015, .12], [1.62, .05, .34], .02);
     for (const [s, col] of [[-1, 0xcb1919], [1, 0x2759c4]]) {
-      b.rbox(col, [s * .425, H + .12, .12], [.84, .18, .32], .045, { warp: ([a, q, z], h) => [a, q, z * (1 - .25 * Math.max(0, s * a / h[0]) ** 3)] });
+      b.rbox(col, [s * .43, H + .12, .12], [.85, .18, .32], .045, { warp: ([a, q, z], h) => [a, q, z * (1 - .25 * Math.max(0, s * a / h[0]) ** 3)] });
       b.rbox(col, [s * (W - .26), H - .12, -L + .03], [.32, .16, .07], .02);
       p.rbox(C.black, [s * (W - .26), H - .12, -L + .075], [.33, .17, .05], .015);
     }
@@ -581,7 +581,7 @@ D.ambulance = spec => {
       base: [-L + .02, .83], roof: [-L + .05, .36], w: .83, wB: [[-L, .845], [.3, .845], [.9, .80]], wR: [[-L, .755], [.2, .745], [.6, .70]], roofY: [[-L, H - .03], [-.3, H], [.2, H - .02], [.8, H - .10]],
       sink: .03, bulge: [.03, 0], bow: [.10, 0], r: [.075, .08, .14, .05], barrel: .012, doorC: [-.66, .88], win: { dlo: [[-.62, .08], [.885, .08], [.80, .85], [-.62, .85]], r: .05 }, wind: [.95, .95, .05, .95], back: null,
     },
-    wheel: { rim: .66, type: 'single', count: 8, w: [.07, .09], col: 0x9aa2a8, cut: 0xb9c0c5, n: 28 }, wipe: wipe(.66), mirrors: { w: .15, h: .25, col: C.black, gap: .09 }, fin: false,
+    wheel: { rim: .66, type: 'single', count: 8, w: [.07, .09], col: 0x9aa2a8, cut: 0xb9c0c5 }, wipe: wipe(.66), mirrors: { w: .15, h: .25, col: C.black, gap: .09 }, fin: false,
     slots: t => t.seatList('truck_1t', t.specs.truck_1t, t.specs.truck_1t.height, t.specs.truck_1t.width / 2, t.specs.truck_1t.length / 2),
     face(c) {
       c.onEnd(1, round(sym([[.88, .36], [.88, .52], [.60, .545]]), .02), 'dark', -.006);

@@ -38,7 +38,7 @@ for (const id of Object.keys(pack.models)) {
     for (let i = 0; i < ix.length; i += 3) if (!aCoat.getX(ix[i]) && position.getZ(ix[i]) > 1.4) trim.push(new T.Triangle(vertex(ix[i]), vertex(ix[i + 1]), vertex(ix[i + 2])));
     for (let i = 0; i < position.count; i++) if (aCoat.getX(i) === 3) {
       const v = vertex(i);
-      assert.ok(trim.some(t => t.closestPointToPoint(v, near).distanceTo(v) < .03), 'taxi headlight separated from fascia at ' + v.toArray());
+      assert.ok(trim.some(t => t.closestPointToPoint(v, near).distanceTo(v) < .035), 'taxi headlight separated from fascia at ' + v.toArray());
     }
   }
   const sides = new Set();

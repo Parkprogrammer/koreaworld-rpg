@@ -14,8 +14,8 @@ export const C = {
 // 순찰차와 오픈톱의 앞유리(굽기에서 색으로 재질 번호를 정한다: bake-fleet-models.mjs matIdOf)
 const screen = o => new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o });
 const SCREEN = { police: screen({ color: 0x51768b, roughness: .21, metalness: .09, opacity: .73 }), open: screen({ color: 0x96bcc7, metalness: .1, roughness: .12, opacity: .30 }) };
-// 삼각형을 합칠 때 겉면이 움직여도 되는 거리(m): 외판, 그 밖의 작은 부품
-const SKIN = .0015, FINE = .0008;
+// 삼각형을 합칠 때 겉면이 움직여도 되는 거리(m): 외판, 밖에 붙은 작은 부품, 유리 너머 실내
+const SKIN = .004, FINE = .0025, INSIDE = .012;
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 const mirror = p => [-p[0], p[1], p[2]];
 
@@ -362,7 +362,12 @@ export class Car {
   livery(poly, mat, from = ['paint']) { for (const skin of [this.body]) skin.cut(side, poly, t => t[5] !== 'top' && t[5] !== 'front' && t[5] !== 'rear' && from.includes(t[4]), t => { t[4] = mat; }); }
   cross(end, z, y, size, col = 0xd42a06) {
     const at = this.cabin.caster(0, 1, t => t[5] === 'side'), h = at(z, y); if (!h) return;
-    this.both(s => { for (const [w, q] of [[size, size * .3], [size * .3, size]]) this.part('body').rbox(col, [s * (h.p[0] + .008), y, z], [.012, q, w], .004, { seg: 1 }); });
+    this.both(s => { for (const [w, q] of [[size, size * .3], [size * .3, size]]) for (const k of [1, -1]) {
+      const x = s * (h.p[0] + .014), n = [s, 0, 0], a = q / 2, b = w / 2 * k, B = this.part('body'); // 판판한 앞면과 얇은 옆면
+      B.quad(col, [x, y - a, z], [x, y - a, z + b], [x, y + a, z + b], [x, y + a, z], [n, n, n, n]);
+      B.quad(col, [x, y - a, z + b], [x, y + a, z + b], [x - s * .02, y + a, z + b], [x - s * .02, y - a, z + b]);
+      B.quad(col, [x, y + a * k, z - w / 2], [x, y + a * k, z + w / 2], [x - s * .02, y + a * k, z + w / 2], [x - s * .02, y + a * k, z - w / 2]);
+    } });
   }
   // 순찰차: 어깨의 파란 띠와 금색 선이 뒤에서 앞 펜더로 이어지고 보닛 양옆으로 올라간다.
   patrolLivery() {
@@ -374,7 +379,7 @@ export class Car {
     const hood = (t, s) => t[5] === 'top' && t[4] === 'paint' || t[5] === 'side' && t[4] === 'paint' && s.v[t[0]].n[1] > .6;
     body.cut(plan, [...hz.map(z => [inner(z), z]), [9, 9], [9, g]], hood, t => { t[4] = 'blue'; });
     body.cut(plan, [...hz.map(z => [inner(z) - .03, z]), ...hz.slice().reverse().map(z => [inner(z) + .001, z])], hood, t => { t[4] = 'gold'; });
-    body.cut(plan, [[-1, -9], [9, -9], [9, d.cab.base[0] + .3], [-1, d.cab.base[0] + .3]], (t, s) => t[5] === 'top' && t[4] === 'paint' && s.v[t[0]].p[0] > d.W * .8, t => { t[4] = 'blue'; });
+    body.cut(plan, [[d.W * .8, -9], [9, -9], [9, d.cab.base[0] + .3], [d.W * .8, d.cab.base[0] + .3]], t => t[5] === 'top' && t[4] === 'paint', t => { t[4] = 'blue'; });
   }
   // 지붕 경광등: 왼쪽 빨강, 오른쪽 파랑, 가운데 확성기. 켜지는 띠(patrol-red, patrol-blue)는 after에서 따로 단다.
   patrolBar(H) {
@@ -409,7 +414,7 @@ export class Car {
   // 보닛, 트렁크, 주유구처럼 열리는 판의 틈. on: 'top' [x, z] 또는 'side' [z, y]
   seam(on, pts, { both = true, w = .007, col = C.gap, n = .07 } = {}) {
     const path = [], ups = [];
-    for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / n)); for (let k = i > 1 ? 1 : 0; k <= m; k++) { const u = mix(a[0], b[0], k / m), v = mix(a[1], b[1], k / m), h = on === 'top' ? this.onTop(u, v) : this.onSide(u, v); if (h) { path.push(h.p.map((q, j) => q + h.n[j] * .001)); ups.push(h.n); } } }
+    for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / n)); for (let k = i > 1 ? 1 : 0; k <= m; k++) { const u = mix(a[0], b[0], k / m), v = mix(a[1], b[1], k / m), h = on === 'top' ? this.onTop(u, v) : this.onSide(u, v); if (h) { path.push(h.p.map((q, j) => q + h.n[j] * .0035)); ups.push(h.n); } } }
     if (path.length < 2) return;
     const part = this.part('body');
     for (const s of both ? [1, -1] : [1]) part.tube(col, path.map(p => [s * p[0], p[1], p[2]]), w, .003, { up: ups.map(p => [s * p[0], p[1], p[2]]), seg: 4, cap: false });
@@ -429,8 +434,11 @@ export class Car {
     for (const [k, p] of this.parts) if (k !== 'wheels' && k !== 'plates') p.lighten(FINE);
     const { d, coat } = this, M = { paint: coat, gap: C.gap, clad: C.dark, gloss: C.gloss, gloss2: C.gloss, pane: C.glass, screen: C.glass, gasket: C.black, housing: C.housing, black: C.black, dark: C.dark, grey: C.grey, satin: C.satin, chrome: C.chrome, ice: C.ice, tail: C.tail, tailDim: C.tailDim, amber: C.amber, cup: coat, card: C.card, white: 0xf2f4f7, ...d.mats };
     this.M = M;
+    // 문 둘레의 안쪽 벽과 안쪽 판은 문을 열 때만 보이므로 겉면보다 크게 합친다.
+    const hidden = t => t[5] === 'in' && t[4] !== 'gap';
+    for (const [pick, error] of [[hidden, INSIDE], [t => !hidden(t), SKIN]]) {
     const start = new Map();
-    for (const skin of [this.body, this.cabin]) if (skin) for (const t of skin.t) {
+    for (const skin of [this.body, this.cabin]) if (skin) for (const t of skin.t) if (pick(t)) {
       const V = [skin.v[t[0]], skin.v[t[1]], skin.v[t[2]]], mat = t[4]; let col = M[mat] ?? mat;
       for (const s of [1, -1]) {
         if (d.roofCol && skin === this.cabin && t[5] === 'top' && mat === 'paint') { col = d.roofCol; }
@@ -444,7 +452,8 @@ export class Car {
         part.tri(col, P, N || undefined, shade);
       }
     }
-    for (const [part, from] of start) part.lighten(SKIN, from);
+    for (const [part, from] of start) part.lighten(error, from);
+    }
   }
   finish(root) {
     const surface = Car.surface, hinge = this.hinge || {};
@@ -477,25 +486,25 @@ function seat(p, x, y, z, w, tone = [C.seat, C.seat2]) {
 
 // 바퀴 하나: 트레드 홈과 둥근 어깨가 있는 타이어, 림 통, 입체 살, 브레이크 원판
 export function wheel(p, s, x, z, R, w, st) {
-  const o = [s * x, R, z], X = v => s * (x + v), rr = st.rim * R, h = w / 2, col = st.col ?? C.alloy, n = st.n ?? 28;
+  const o = [s * x, R, z], X = v => s * (x + v), rr = st.rim * R, h = w / 2, col = st.col ?? C.alloy, n = st.n ?? 24;
   const ring = (dx, r, a) => [X(dx), R + r * Math.sin(a), z + r * Math.cos(a)];
   // 첫 사각형은 fleet-wheels.js가 축을 읽는 표식(안쪽 .96R, 바깥 23 mm 안 R). 트레드 아래에 가려 보이지 않는다.
   { const a = 2 * Math.PI / n, i = -h, m = h - .023, g = [ring(i, R * .96, 0), ring(i, R * .96, a), ring(m, R, a), ring(m, R, 0)], N = q => unit([0, q[1] - R, q[2] - z]); p.tri(C.tyre, [g[0], g[1], g[2]], [N(g[0]), N(g[1]), N(g[2])], 1, true); p.tri(C.tyre, [g[0], g[2], g[3]], [N(g[0]), N(g[2]), N(g[3])], 1, true); }
   const lathe = (c, prof, k = n, opt) => p.lathe(c, o, [s, 0, 0], prof, k, opt);
   const g = .006, t = C.tyre, q = C.wall;
-  lathe(t, [[-h + .004, rr], [-h, R * .88, q], [-h + .023, R - .004, t], [-g, R, t], [0, R - .008, C.groove], [g, R, C.groove], [h - .023, R - .004, t], [h - .005, R * .94, q], [h, R * .86, q], [h - .012, rr, q]], n, { crease: .55 });
+  lathe(t, [[-h + .004, rr], [-h, R * .88, q], [-h + .023, R - .004, t], [-g, R, t], [g, R, C.groove], [h - .023, R - .004, t], [h, R * .90, q], [h - .012, rr, q]], n, { crease: .55 });
   // 림: 가장자리 턱, 안으로 들어간 통, 어두운 안쪽 막
   const lip = st.lip ?? col;
-  lathe(lip, [[h - .012, rr], [h - .010, rr * .955, lip], [h - .03, rr * .935, st.barrel ?? C.grey], [-h * .3, rr * .88, st.barrel ?? C.dark]], n);
+  lathe(lip, [[h - .012, rr], [h - .010, rr * .955, lip], [-h * .3, rr * .88, st.barrel ?? C.dark]], n);
   lathe(C.liner, [[-h * .3, rr * .88], [-h * .3, .02, C.liner]], n >> 1);
-  if (st.type !== 'disc') lathe(C.disc, [[-h * .02 + .008, rr * .3], [-h * .02 + .008, rr * .74, C.disc], [-h * .02, rr * .75, C.grey]], 20);
+  if (st.type !== 'disc') lathe(C.disc, [[-h * .02 + .008, rr * .3], [-h * .02 + .008, rr * .74, C.disc]], 14);
   const face = h - (st.dish ?? .02), arm = (a, r, half, dx) => [X(dx), R + r * Math.sin(a) + half * Math.cos(a), z + r * Math.cos(a) - half * Math.sin(a)];
   if (st.type === 'disc') { // 막힌 공력 덮개
     lathe(col, [[face - .004, rr * .95], [face + .006, rr * .9, col], [face + .01, rr * .55, st.col2 ?? col], [face + .012, rr * .2, col], [face + .012, .004, col]], n);
     for (let i = 0; i < (st.count ?? 5); i++) { const a = i * 2 * Math.PI / (st.count ?? 5); p.quad(C.gap, arm(a, rr * .6, .012, face + .0125), arm(a, rr * .86, .02, face + .0105), arm(a + .16, rr * .86, .02, face + .0105), arm(a + .1, rr * .6, .012, face + .0125)); }
   } else {
     const twist = st.twist ?? 0, spoke = (a0, wi, wo) => {
-      const rings = [0, .5, 1].map(k => {
+      const rings = (twist || Math.abs(st.cup ?? 0) > .015 ? [0, .5, 1] : [0, 1]).map(k => {
         const r = mix(rr * .2, rr * .965, k), a = a0 + twist * k, b = mix(wi, wo, k) * R, dx = face + (st.cup ?? -.012) * Math.sin(Math.PI * k) - (k === 1 ? .008 : 0), dp = mix(.05, .026, k);
         return [arm(a, r, -b, dx - .005), arm(a, r, -b * .72, dx), arm(a, r, b * .72, dx), arm(a, r, b, dx - .005), arm(a, r, b * .8, dx - dp), arm(a, r, -b * .8, dx - dp)];
       });
@@ -506,8 +515,7 @@ export function wheel(p, s, x, z, R, w, st) {
       const a = i * 2 * Math.PI / N + .2;
       if (st.type === 'twin') { spoke(a - st.gap, st.w[0], st.w[1]); spoke(a + st.gap, st.w[0], st.w[1]); } else spoke(a, st.w[0], st.w[1]);
     }
-    lathe(col, [[face - .03, rr * .26], [face - .004, rr * .25, col], [face + .002, rr * .22, col], [face + .002, rr * .13, C.dark], [face + .006, rr * .12, C.dark], [face + .007, .003, C.dark]], 14);
-    for (let i = 0; i < 5; i++) { const a = i * 2 * Math.PI / 5; p.lathe(C.grey, ring(face + .001, rr * .18, a), [s, 0, 0], [[0, .009], [.005, .001, C.grey]], 5); }
+    lathe(col, [[face - .02, rr * .26], [face + .002, rr * .23, col], [face + .005, rr * .13, C.dark], [face + .007, .003, C.dark]], 12);
   }
 }
 
@@ -526,7 +534,8 @@ export function build(id, root, spec, finish, tools) {
   if (d.railCol) car.rails(d.railCol);
   if (d.fin !== false && car.cabin) car.fin(d.fin);
   if (d.lid) { const [x0, y0, x1, y1] = d.lid; car.strip(-1, C.gap, [[-x1, y1], [-x0, y0], [x0, y0], [x1, y1]], .007, .0005, .002); }
-  car.underbody(); car.interior(); car.wheels();
+  { const p = car.part('body'), from = p.m.length; car.underbody(); car.interior(); p.lighten(INSIDE, from); }
+  car.wheels();
   d.extra?.(car, root);
   car.emit(); car.finish(root);
   d.after?.(car, root, tools);

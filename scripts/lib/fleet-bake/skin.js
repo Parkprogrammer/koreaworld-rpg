@@ -211,16 +211,34 @@ export class Skin {
   }
   // 조각 둘레의 모서리(다른 부품과 맞닿은 선)
   rim(pick) {
-    const edges = new Map();
+    // 옆벽은 꼭짓점을 따로 가지므로 같은 자리의 꼭짓점을 하나로 본다.
+    const edges = new Map(), at = new Map(), one = i => { const k = this.v[i].p.map(q => Math.round(q * 1e5)).join(); if (!at.has(k)) at.set(k, i); return at.get(k); };
     for (const t of this.t) if (pick(t)) for (let k = 0; k < 3; k++) {
-      const a = t[k], b = t[(k + 1) % 3], key = a < b ? a * 1e6 + b : b * 1e6 + a;
+      const a = one(t[k]), b = one(t[(k + 1) % 3]); if (a === b) continue;
+      const key = a < b ? a * 1e6 + b : b * 1e6 + a;
       edges.has(key) ? edges.set(key, null) : edges.set(key, [a, b]);
     }
     return [...edges.values()].filter(Boolean);
   }
+  // 이어진 둘레에서 곧은 구간의 중간 꼭짓점을 뺀다. 남은 선은 원래 선에서 error(m)를 넘지 않는다.
+  sparse(rim, error) {
+    const next = new Map(rim), left = new Set(next.keys()), out = [], P = i => this.v[i].p;
+    const off = (p, a, b) => { const d = sub(b, a), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1, q = sub(p, a), t = clamp((q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / l); return Math.hypot(...[0, 1, 2].map(k => q[k] - d[k] * t)); };
+    const heads = [...next.keys()].filter(a => !rim.some(e => e[1] === a)); // 열린 선은 끝에서 시작한다
+    for (const h of [...heads, ...next.keys()]) {
+      if (!left.has(h)) continue;
+      const path = [h]; for (let a = h; left.has(a); a = next.get(a)) { left.delete(a); path.push(next.get(a)); }
+      const cut = (i, j) => {
+        let m = 0, k = 0; for (let q = i + 1; q < j; q++) { const e = path[i] === path[j] ? Math.hypot(...sub(P(path[q]), P(path[i]))) : off(P(path[q]), P(path[i]), P(path[j])); if (e > m) { m = e; k = q; } }
+        if (m > error) { cut(i, k); cut(k, j); } else out.push([path[i], path[j]]);
+      };
+      cut(0, path.length - 1);
+    }
+    return out;
+  }
   // 문처럼 떼어 여는 판에 둘레 두께와 안쪽 판(가운데로 모은 부채꼴)을 붙인다. gap: 문틈 선의 폭
   thicken(part, depth, lining, wall, gap = 0) {
-    const rim = this.rim(t => t[3] === part && t[5] !== 'in'), add = [], put = (p, n) => this.v.push({ p, n, q: [0, 0, 0] }) - 1;
+    const rim = this.sparse(this.rim(t => t[3] === part && t[5] !== 'in'), .0015), add = [], put = (p, n) => this.v.push({ p, n, q: [0, 0, 0] }) - 1;
     if (!rim.length) return;
     const mid = [0, 0, 0]; for (const [a] of rim) for (let k = 0; k < 3; k++) mid[k] += this.v[a].p[k] / rim.length;
     const m = put([mid[0] - depth, mid[1], mid[2]], [-1, 0, 0]);
@@ -234,7 +252,7 @@ export class Skin {
       add.push([w[0], w[1], w[2], 'body', wall, 'in'], [w[0], w[2], w[3], 'body', wall, 'in']);
       if (lining) add.push([put(low(A), [-1, 0, 0]), put(low(B), [-1, 0, 0]), m, part, lining, 'in']);
       if (gap) {
-        const P = (v, id, k) => { const o = unit(cross(v.n, T(i, id))); return put([0, 1, 2].map(j => v.p[j] + o[j] * k * gap + v.n[j] * .0028), v.n); };
+        const P = (v, id, k) => { const o = unit(cross(v.n, T(i, id))); return put([0, 1, 2].map(j => v.p[j] + o[j] * k * gap + v.n[j] * .0045), v.n); };
         add.push([P(A, a, -1), P(B, b, -1), P(B, b, 1), part, 'gap', 'in'], [P(A, a, -1), P(B, b, 1), P(A, a, 1), part, 'gap', 'in']);
       }
     });

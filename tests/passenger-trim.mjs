@@ -30,7 +30,7 @@ for (const id of ['sedan_c', 'sedan_l', 'sedan_mid', 'suv_c', 'suv_mid', 'kcar_b
   for (const g of [parked, far]) g.computeBoundingBox();
   for (const k of ['min', 'max']) for (const a of ['x', 'y', 'z']) assert.ok(Math.abs(parked.boundingBox[k][a] - far.boundingBox[k][a]) < .07, `${id} far outline ${k}.${a}`);
   assert.ok(far.index.count * 4 < parked.index.count, id + ' far triangles');
-  assert.ok(parked.attributes.position.count < 65536 && tris < 32000, id + ' traffic triangles');
+  assert.ok(parked.attributes.position.count < 65536 && tris < 14000, id + ' traffic triangles');
 }
 // Near street cars use the same traffic-pack geometry (seoul-traffic.glb removed 2026-12-19), checked above.
 console.log('Passenger trim OK');
