@@ -643,14 +643,18 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     }
     highlight(flt.includes(chosen) ? chosen : flt[0], true);
   }
+  let lastMapInside = false;
   const toggleModal = (f = null) => {
     if ((underground?.active?.ride || underground?.active?.cross) && f!==false) return false;
     mOpen = typeof f === 'boolean' ? f : !mOpen;
     mEl.style.display = mOpen ? 'flex' : 'none';
     if (mOpen) {
       D.exitPointerLock?.();
-      platformBtn.hidden=!!underground?.active;
-      if (underground?.active) { selL='ALL'; sInp.value=sQ=''; }
+      const inside = !!underground?.active;
+      platformBtn.hidden=inside;
+      // Preserve a surface search across reopenings. Station filters belong to their own network.
+      if (inside || lastMapInside) { selL='ALL'; sInp.value=sQ=''; }
+      lastMapInside=inside;
       if (walk || D.body.classList.contains('explore')) {
         const title = $('.sm-title');
         const station = underground?.active?.station || (nearD < 45 ? nearSt : null);
