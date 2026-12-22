@@ -23,17 +23,8 @@ export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a o
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
 // 밤에는 해 그림자가 꺼져 셰이더 키가 달라지므로(shadowMapEnabled) 그림자 켬,끔 두 변형을 모두 만든다.
 export let warmObj = () => Promise.resolve();
-// 밤에만 보이는 메시(빛 웅덩이 등)도 낮에 미리 컴파일: 가시성을 잠깐 켜고 컴파일을 건 뒤 바로 되돌린다 (컴파일 대상 수집은 동기)
+// 밤에만 보이는 메시(빛 웅덩이 등)도 낮에 미리 컴파일한다. 컴파일은 걸기만 하고 기다리지 않는다.
 const _wq = [];
-const _wFlush = () => {
-  for (const o of _wq.splice(0)) {
-    if (!o.parent && !o.isGroup) { if (!o.userData.wSkip) { o.userData.wSkip = 1; _wq.push(o); } continue; }
-    const v = [];
-    o.traverse(x => { v.push([x, x.visible]); x.visible = true; });
-    try { warmObj(o); } catch {}
-    finally { for (const [x, b] of v) x.visible = b; }
-  }
-};
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
 export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
@@ -168,6 +159,29 @@ export function createZeroHitch({ renderer, scene, camera }) {
     look();
   });
 
+  // 숨어 있는 물체의 셰이더를 한 프레임에 2 ms씩 미리 건다. compile은 장면의 조명만 보고, 물체는 아래 묶음에서 시간이 되는 만큼만 꺼내 간다.
+  // (예전에는 compileAsync로 걸었는데 가벼운 three 빌드에 그 함수가 없어 아무 일도 하지 않았다. 해가 질 때 22개를 한 프레임에 만들었다.)
+  // 부팅 중에 붙은 숨은 물체는 조명이 다 놓이기 전의 셰이더를 갖고 있으므로, 게임이 시작되고 300 프레임 뒤에 장면 전체에서 한 번 모은다.
+  let sweepIn = asyncOk ? 300 : 0;
+  const todo = [], slice = { traverse(cb) { const t0 = performance.now(); do cb(todo.shift()); while (todo.length && performance.now() - t0 < 2); }, traverseVisible() {} };
+  function warmStep() {
+    if (covered) return;
+    if (sweepIn && !--sweepIn) {
+      const mats = new Set(), look = (o, hid) => {
+        hid ||= !o.visible;
+        if (hid && o.material && !shown.has(o)) for (const m of [].concat(o.material)) if (!mats.has(m)) { mats.add(m); todo.push(o); }
+        for (const c of o.children) look(c, hid);
+      };
+      look(scene, false);
+    }
+    if (_wq.length && ++_wf > 90) for (const o of _wq.splice(0)) {
+      if (inScene(o)) o.traverse(c => { if (c.material) todo.push(c); });
+      else if (!o.userData.wSkip) { o.userData.wSkip = 1; _wq.push(o); }
+    }
+    const n = todo.length; // WebGPU 렌더러의 compile은 아무것도 꺼내 가지 않는다(build-pace.js가 따로 나눈다): 그러면 목록을 비운다
+    if (n) try { renderer.compile(slice, camera, scene); if (todo.length === n) todo.length = 0; } catch (e) { todo.length = 0; console.warn('warm up skipped', e); }
+  }
+
   const initTexture = t => { if (t && typeof renderer?.initTexture === 'function') renderer.initTexture(t); };
 
   function updateFrustum(cam = camera) {
@@ -261,7 +275,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   function updateLabels(labels, cam = camera, hideAll = false, maxVis = 8) {
-    if (_wq.length && ++_wf > 90) _wFlush();
+    if (_wq.length || todo.length || sweepIn) warmStep();
     if (!labels?.length) return 0;
     const cap = Math.max(0, Math.min(MAXL, Number.isFinite(maxVis) ? Math.floor(maxVis) : 8));
     if (hideAll || !cap) { for (const s of labels) s.visible = false; return 0; }
@@ -296,7 +310,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
     for (const fn of [...gates]) fn();
     gates.clear();
-    _wq.length = 0;
+    _wq.length = todo.length = sweepIn = 0;
     warmObj = () => Promise.resolve();
   }
 

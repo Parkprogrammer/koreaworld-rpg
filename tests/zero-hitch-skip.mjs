@@ -41,6 +41,21 @@ await test('준비된 물체는 그리고 덜 된 물체만 건너뛴 뒤, 끝�
   b.ready = 1; log.drawn.length = 0; zh.renderFrame();
   assert.deepEqual(log.drawn, ['a', 'b', 'b']); assert.equal(zh.info.skips, 0); zh.dispose();
 });
+await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한 번 미리 건다', () => {
+  const { scene, camera, renderer, zh } = rig(), took = [];
+  let most = 0;
+  renderer.compile = o => { if (o.isObject3D) return []; let k = 0; o.traverse(c => { took.push(c.name); k++; skew += 1.5; }); most = Math.max(most, k); return []; };
+  const mat = new THREE.MeshBasicMaterial(), mk = (name, m = new THREE.MeshBasicMaterial()) => Object.assign(new THREE.Mesh(undefined, m), { name });
+  const night = new THREE.Group(); night.visible = false; night.add(mk('lamp a', mat), mk('lamp b', mat), mk('pool'));
+  scene.add(mk('house'), night);
+  for (let i = 0; i < 299; i++) zh.updateLabels([], camera);
+  assert.deepEqual(took, []);
+  const late = mk('late'); late.visible = false; scene.add(late); zh.warmHidden(late);
+  for (let i = 0; i < 100; i++) zh.updateLabels([], camera);
+  assert.deepEqual(took, ['lamp a', 'pool', 'late', 'late']); assert.equal(most, 2, 'two at a time when each takes 1.5 ms');
+  assert.equal(night.visible, false); assert.equal(late.visible, false);
+  zh.dispose();
+});
 await test('한 번만 그리는 그림은 건너뛰지 않는다', () => {
   const { renderer, scene, camera, log, zh } = rig();
   renderer.list = [['scene', { name: 'photo' }]]; renderer.render(scene, camera);
