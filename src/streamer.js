@@ -21,7 +21,7 @@ const sunSetAt = (la, lo) => {
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
-import { softenHighlights, roadDepth, wetFrontage, streetLight, tracePass } from './surface-highlights.js';
+import { softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
@@ -45,7 +45,7 @@ import { carWet } from './fleet/exterior.js';
 import { chunkSpecies } from './tree-species.js';
 import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
-import { fitTreesToWalls } from './tree-walls.js';
+import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
@@ -778,7 +778,8 @@ const glazing = { ...cityLight }, facade = { ...glazing };
 cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
-const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+windowRates.value = WINDOW_LIGHT_RATES.noon;
+const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -880,6 +881,33 @@ function collectDisp(root, out) {
 // bcK: 32 m 칸 열쇠를 작은 정수(Smi) 범위로(15비트씩, 1,048 km마다 겹치지만 건물 상자 검사로 걸러져 결과 같음). 큰 수 열쇠는 조회마다 힙 숫자를 만들었다
 const bcK = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff), NOB = [];
 const bcPut = (m, b) => { for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = m.get(k); a ? a.push(b) : m.set(k, [b]); } };
+// The extra list (17,000 boxes in Gangnam) loses a few boxes in the middle about twice a second while the player drives. Take just those out of
+// the grid instead of filling it again (150 MB of garbage in 15 s). s: the list as the grid knows it, c: the cells each box went into.
+// Says false when a grid from scratch is simpler or a box has moved since: the buckets always equal those of a rebuild.
+const bcAt = (b, c, o) => { c[o] = Mf((b.x0 - 8) / 32); c[o + 1] = Mf((b.x1 + 8) / 32); c[o + 2] = Mf((b.z0 - 8) / 32); c[o + 3] = Mf((b.z1 + 8) / 32); }, _c4 = [0, 0, 0, 0];
+const bcKeep = (G, list, from = 0) => {
+  if (!G.c || G.c.length < list.length * 4) { const c = new Int32Array(list.length * 5 + 256); if (G.c) c.set(G.c); G.c = c; }
+  for (let i = from; i < list.length; i++) { G.s[i] = list[i]; bcAt(list[i], G.c, i * 4); }
+  G.s.length = list.length;
+};
+const bcSync = (G, list) => {
+  const { s, c, m } = G, n = s.length, gone = [];
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    if (s[i] !== list[j]) { if (gone.push(i) > 600) return false; continue; }
+    bcAt(s[i], _c4, 0); const o = i * 4;
+    if (_c4[0] !== c[o] || _c4[1] !== c[o + 1] || _c4[2] !== c[o + 2] || _c4[3] !== c[o + 3]) return false;
+    j++;
+  }
+  for (const i of gone) for (let x = c[i * 4]; x <= c[i * 4 + 1]; x++) for (let z = c[i * 4 + 2]; z <= c[i * 4 + 3]; z++) {
+    const a = m.get(bcK(x, z)), k = a ? a.indexOf(s[i]) : -1;
+    if (k >= 0) a.splice(k, 1);
+  }
+  for (let q = j; q < list.length; q++) bcPut(m, list[q]);
+  bcKeep(G, list, gone[0] ?? n);
+  G.n = list.length; G.f = list[0]; G.l = list[list.length - 1];
+  return true;
+};
 const cKey = (tx, tz) => tx * 65536 + tz, RCELL = 20, rcKey = (x, z) => x * 131072 + z;
 // 경계를 넘는 램프의 바깥 차로까지 두 칸을 온전히 조회한다. 예열과 주행에 같은 범위를 쓴다.
 const ROAD_REACH = 2 * RCELL;
@@ -1277,7 +1305,9 @@ export class ChunkCollider {
   addExtra(list) { this.extra.push(...list); }
   removeExtra(list) {
     const gone = new Set(list);
-    this.extra = this.extra.filter(b => !gone.has(b));
+    const old = this.extra, grid = this._bg.get(old);
+    this.extra = old.filter(b => !gone.has(b));
+    if (grid) this._bg.set(this.extra, grid);
     if (gone.has(this.lastRoof)) this.lastRoof = null;
   }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
@@ -1285,7 +1315,7 @@ export class ChunkCollider {
     if (list.length < 48 || r > margin) return list;
     let G = this._bg.get(list);
     if (!G || G.f !== list[0] || G.v !== list._v || list.length < G.n || G.l !== list[G.n - 1]) {
-      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
+      if (!G?.s || G.v !== list._v || !bcSync(G, list)) G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
       this._bg.set(list, G);
     } else if (G.n !== list.length) {
       // Only appended since the grid was built (landmark outlines, zones and street props arrive this way into the 11k extra list):
@@ -1299,12 +1329,14 @@ export class ChunkCollider {
         }
         if (G.m) bcPut(G.m, b);
       }
+      if (G.s) bcKeep(G, list, G.n);
       G.n = list.length; G.l = list[list.length - 1];
     }
     if (G.x0 !== undefined && (p.x < G.x0 - r || p.x > G.x1 + r || p.z < G.z0 - r || p.z > G.z1 + r)) return NOB;
     if (!G.m) {
       G.m = new Map();
       for (const b of list) bcPut(G.m, b);
+      if (list === this.extra) { G.s = []; bcKeep(G, list); }
     }
     return G.m.get(bcK(Mf(p.x / 32), Mf(p.z / 32))) || NOB;
   }
@@ -1718,7 +1750,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.uniforms.uSnow = _px.uSnow; s.fragmentShader = pFrag(pFrag(s.fragmentShader, [['common', 'uniform float uSnow;'], ['normal_fragment_maps', SNOW_BARK]]), SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
   // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
   // 화면에 MSAA가 있으면 알파를 덮는 비율로 써서(alpha to coverage) 옅은 가지도 이어지게 그린다. 잎 달린 철과 소나무, MSAA 없는 화면은 예전 그대로.
-  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=uTwigCut)discard;'); }); }
+  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader.replace('+2.2*smoothstep(.012,.05,shrunk)', '+(uTwigCut>0.?0.:2.2)*smoothstep(.012,.05,shrunk)').replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=uTwigCut)discard;'); }); }
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, mats.trunk, plazaMat].forEach(keepHook);
 
@@ -1735,6 +1767,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   mats.far = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: pTex, alphaTest: .17 }), 'far-tree-sway', swayV);
   tGeos.farZ = midTreeGeometry('zelkova');
   tGeos.farG = midTreeGeometry('ginkgo');
+  const farBare = msaa && szn.k === 'bare';
   mats.farLeaf = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: lTex, alphaTest: .12, side: THREE.DoubleSide }), 'far-tree-leaf', s => {
     swayV(s, true);
     // Retain variation across petals instead of painting a solid fan.
@@ -1749,8 +1782,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
-      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n#include <alphatest_fragment>');
+      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n' + (farBare ? 'diffuseColor.a=clamp((diffuseColor.a-.03)*3.6,0.,.75);if(diffuseColor.a<=uTwigCut*1.25)discard;' : '#include <alphatest_fragment>'));
+    // The canopy colours are those of leaves. Bare twigs seen from afar are a thin grey-brown haze, not a black clump.
+    if (farBare) { s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader; }
+    if (szn.k === 'bare') s.fragmentShader = s.fragmentShader.replace(SNOW_F, 'if(vMapUv.y>0.)diffuseColor.rgb=vec3(.105,.085,.07)*(.75+vColor.g*1.6);' + SNOW_F);
   });
+  if (farBare) mats.farLeaf.alphaToCoverage = true;
   mats.farLeaf.color = mats.tree1.color; mats.trunk.userData.near = treeNear; mats.trunk.userData.season = () => szn;
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
@@ -1916,28 +1953,72 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!shell || !bvFn || !treeClearC.length) return;
     const cmt = totCmt + loaded.size * 100003;
     if (cmt !== bvCmt || Mh(px - bvX, pz - bvZ) >= 60) startBv(px, pz, cmt);
-    if (!bvJob) return;
+    if (!bvJob) return farBvStep(px, pz);
     const t0 = performance.now(); let r;
     while (!(r = bvJob.g.next()).done) if (performance.now() - t0 > 3) return;
     const { px: jx, pz: jz } = bvJob; bvJob = null; applyBv(r.value, jx, jz);
   };
-  const startBv = (px, pz, cmt) => {
-    bvX = px; bvZ = pz; bvCmt = cmt;
-    const R = 360, roads = [...roadWaysAround(px, pz, R + 60)], blds = [];
+  const bvArgs = (px, pz, R) => {
+    const roads = [...roadWaysAround(px, pz, R + 60)], blds = [];
     const [x0, z0] = chunkCoords(px - R - 60, pz - R - 60), [x1, z1] = chunkCoords(px + R + 60, pz + R + 60);
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
       const a = collider.byChunk?.get(chunkKey(tx, tz)); if (a) blds.push(...a);
     }
-    if (!roads.length) { bvJob = null; applyBv([], px, pz); return; }
-    const args = ({
+    return roads.length ? {
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
       inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median),
       treeClear: treeClearC, landmarks: lmEx, inLandmark: inHeroLandmarkExclusion,
       zones: zPolys, pointInPoly, avoid: bvAv,
       // 서울시 가로수 격자는 서울 청크에서만. 전국 청크는 자료가 없어 건물 25동 넘는(시가지) 청크의 간선 양쪽에 추정 배치(-1), 들판 국도는 비움
       realTrees: { at: (x, z) => { const c = chunkCoords(x, z); return cKeys.has(cKey(...c)) ? bvReal.at(x, z) : collider.byChunk?.get(chunkKey(...c))?.length > 25 ? -1 : 0; } },
-    });
-    bvJob = { px, pz, g: bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })() };
+    } : null;
+  };
+  const bvSteps = args => bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })();
+  const startBv = (px, pz, cmt) => {
+    bvX = px; bvZ = pz; bvCmt = cmt;
+    const args = bvArgs(px, pz, 360);
+    if (args) bvJob = { px, pz, g: bvSteps(args) };
+    else { bvJob = null; applyBv([], px, pz); }
+  };
+  // Street trees beyond the 360 m around the player: the same rule once per near tile, drawn as the light mid-distance trees.
+  // Only while nothing nearer waits. farBv: tile key -> { e: the tile it was made for, list, hs: its handles in the far pools }
+  const farBv = new Map();
+  let farJob = null, farAt = 0, farCmt = -1;
+  const farDrop = v => { v.hs.forEach(detachTrees); v.hs = []; };
+  const farShow = v => {
+    farDrop(v);
+    const A = {};
+    for (const t of v.list) {
+      if ((t.x - bvX) ** 2 + (t.z - bvZ) ** 2 <= 360 ** 2) continue;
+      const a = A[['farG', 'farZ', 'farC'][t.k] || 'farZ'] ||= [];
+      a.push(...bvMatrix(t));
+    }
+    for (const sl in A) { const h = { p: getTPool(sl, sl === 'farC' ? mats.far : mats.farLeaf), a: new Float32Array(A[sl]), b: [0, 0, 0, 1e9], on: false }; attachTrees(h); v.hs.push(h); }
+  };
+  const farBvStep = (px, pz) => {
+    const t0 = performance.now();
+    if (farJob) {
+      let r;
+      while (!(r = farJob.g.next()).done) if (performance.now() - t0 > 1.5) return;
+      const { k, e } = farJob; farJob = null;
+      if (loaded.get(k) !== e) return;
+      const v = farBv.get(k) || { hs: [] }, own = r.value.filter(t => chunkKey(...chunkCoords(t.x, t.z)) === k);
+      v.e = e; v.list = settleBv(own, cMid(e.tx), cMid(e.tz), 360); farBv.set(k, v); farShow(v);
+      return;
+    }
+    if (farCmt === bvCmt && t0 < farAt || lSpd > 28) return;
+    farAt = t0 + 4000; farCmt = bvCmt;
+    for (const [k, v] of farBv) if (loaded.get(k)?.lod !== 'near') { farDrop(v); farBv.delete(k); }
+    let best = null, bd = 1e9;
+    for (const [k, e] of loaded) {
+      if (e.lod !== 'near' || !e.rs?.length || farBv.get(k)?.e === e) continue;
+      const d = Mh(cMid(e.tx) - px, cMid(e.tz) - pz);
+      if (d < bd) { bd = d; best = [k, e]; }
+    }
+    if (!best) return;
+    farAt = 0; // the next tile follows at once
+    const args = bvArgs(cMid(best[1].tx), cMid(best[1].tz), 354);
+    if (args) farJob = { k: best[0], e: best[1], g: bvSteps(args) };
   };
   // Cache the sparse entrance grid until the metro layer shifts origin.
   let metroPins, entranceGrid;
@@ -1961,20 +2042,27 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
     return near.length?near:undefined;
   }
-  const applyBv = (list, px, pz) => {
-    const R = 360, mouths=entrancesNear(px,pz,R);
+  const settleBv = (list, px, pz, R) => {
+    const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
     if (collider.propObstacles) list=list.filter(t=>!collider.nearbyProps({x:t.x,z:t.z}).some(b=>b.top>t.y+.2&&t.x>b.x0-.25&&t.x<b.x1+.25&&t.z>b.z0-.25&&t.z<b.z1+.25));
-    bvList = krMod?.north?.filterProps?.(list) || list;
+    return krMod?.north?.filterProps?.(list) || list;
+  };
+  const bvMatrix = t => {
+    const w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
+    return [c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4), t.y, t.z, 1];
+  };
+  let bvRaw = null, bvSig = [], bvSigKey = '';
+  const applyBv = (list, px, pz) => {
+    bvRaw = [list, px, pz];
+    bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
     const A = [[], [], [], [], []];
-    for (const t of bvList) {
-      const a = A[t.k], w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
-      a.push(c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4), t.y, t.z, 1);
-    }
-    const b = [px, heightAt(px, pz), pz, R + 30];
+    for (const t of bvList) A[t.k].push(...bvMatrix(t));
+    for (const v of farBv.values()) farShow(v);
+    const b = [px, heightAt(px, pz), pz, 390];
     if (!bvH) {
       bvH = [['ginkC', mats.tree1, 0], ['ginkT', mats.trunk, 0], ['zelkC', mats.tree1, 1], ['zelkT', mats.trunk, 1], ['pineC', mats.tree0, 2], ['pineT', mats.trunk, 2], ['planC', mats.tree1, 3], ['planT', mats.trunk, 3], ['chryC', mats.tree1, 4], ['chryT', mats.trunk, 4]].map(([sl, m, k]) => ({ sl, m, b, on: true, k }));
     }
@@ -2032,6 +2120,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
         const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
+        // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
+        if (near && tk === 'gink' && built.trees1Mats) for (let a = built.trees1Mats, i = 12; i < a.length; i += 16) a[i] = markCherry(a[i], false);
         let lodOf;
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
@@ -2780,7 +2870,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); },
-    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
+    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.
