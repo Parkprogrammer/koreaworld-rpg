@@ -79,7 +79,7 @@ function uiScope(files) {
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
-  'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
+  'public/npc/npc.js': ['model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/tree-species.js': ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world'],
   'src/streamer.js': ['tree-distance', 'stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
@@ -228,6 +228,7 @@ const owners = [
   [/^(?:scripts\/bake-farm-vehicles|public\/(?:traffic-ext\/farm-vehicles|data\/farm\/))/, ['farm-vehicles']],
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
+  [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
   [/^(?:scripts\/(?:gen-dogok-west|lib\/(?:dogok-(?:west(?:-glass)?|tower)|acrovill|academy-suite|roof-terraces|highrise-site|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/dogok-(?:academy-suite|acrovill-[ab]|acrotel)\.glb)$/, ['dogok-west']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_1[23]_17|height_6_8)\.bin)$/, ['dogok-west']],

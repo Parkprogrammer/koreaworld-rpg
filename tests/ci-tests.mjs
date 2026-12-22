@@ -189,6 +189,10 @@ for (const path of ['src/han-geo.js', 'public/data/han-river.json']) {
   assert.ok(names([path]).includes('han-bridges.mjs'), path);
 }
 assert.ok(names(['src/streamer.js']).includes('seoul-stream-water.mjs'));
+for (const path of ['src/model-module.js','src/glb-lite.js','src/gltf-lazy.js','src/landmarks/index.js',
+  'src/fleet/models.js','public/lib/meshopt_decoder.js','public/lib/gltf-loader.js','public/lib/fmb2.js','public/npc/npc.js']) {
+  assert.ok(names([path]).includes('model-module.mjs'), path);
+}
 assert.ok(names(['apps/unreal/KOOPWorld.uproject']).includes('pc-compat.mjs'));
 assert.ok(names(['apps/unreal/Source/KOOPWorld/KoopOverlay.h']).includes('pc-unreal.mjs'));
 assert.ok(names(['public/journey/skip-core.js']).includes('pc-unreal.mjs'));
