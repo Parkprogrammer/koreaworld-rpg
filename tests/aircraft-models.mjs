@@ -41,6 +41,16 @@ for (const [id, [[, , length, , height], width, tol]] of Object.entries(SIZE)) {
   const b = bounds([[d.body], [d.glass], ...d.parts.map(p => [p.mesh, p.at])]), s = b.getSize(new T.Vector3());
   near(s.z, length, tol, id + ' length'); near(s.x, width, tol, id + ' width'); near(b.max.y, height, tol, id + ' height'); near(b.min.y, 0, .02, id + ' stands on the ground');
 }
+{ // 1인칭 눈은 조종석 안: 바로 왼쪽에 벽이나 유리가 있고, 앞은 유리로 트여 있고, 왼쪽 좌석 위다
+  const { PILOT } = await import('../public/app-ext/fleet-aircraft.js');
+  for (const [id, [x, y, z]] of Object.entries(PILOT)) {
+    const d = await load(id), solid = m => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.p, 3)); return new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })); };
+    const body = solid(d.body), glass = solid(d.glass), hit = (o, ...dir) => new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(...dir).normalize()).intersectObject(o)[0]?.distance ?? Infinity;
+    assert.ok(Math.min(hit(body, 1, 0, 0), hit(glass, 1, 0, 0)) < 1.4, id + ' cabin wall beside the pilot');
+    assert.equal(hit(body, 0, 0, 1), Infinity, id + ' clear view ahead'); assert.ok(hit(glass, 0, 0, 1) < 3, id + ' windshield ahead');
+    assert.ok(hit(body, 0, -1, -.1) < 1, id + ' seat below the eye');
+  }
+}
 { // 경찰 헬기는 도색만 다르고 유리와 로터는 같다
   const a = await load('heli'), p = await load('heli-police');
   check('police', p.body); assert.deepEqual(p.glass.p, a.glass.p); assert.deepEqual(p.parts[0].mesh.p, a.parts[0].mesh.p); assert.notDeepEqual(p.body.c.slice(0, 3000), a.body.c.slice(0, 3000));
