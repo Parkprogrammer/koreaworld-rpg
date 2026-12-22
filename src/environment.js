@@ -24,6 +24,9 @@ const DAY_GAIN = 2.9, CLOUD_GAIN = 1.55;
 // shaded wall blue. Light bounced between buildings is closer to neutral, so
 // part of the fill moves to the hemisphere light. Matched by eye, not measured.
 const CLEAR_SUN = 1.6, CLEAR_FILL = 2.6, CLEAR_PROBE = .75;
+// That bounced light belongs between the buildings. Seen from above, roofs and
+// open blocks only have the sky, so sun and shade separate. Matched by eye.
+const HIGH_SUN = 1.35, HIGH_FILL = .4, HIGH_PROBE = .7;
 // A low sun leaves whole streets in shade. The eye opens up for them, so their
 // light is raised against the sky. Estimates, like the noon values above.
 const LOW_GAIN = { morning: 2.8, sunset: 1.8 };
@@ -272,16 +275,16 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   // The sky probe already contributes blue light. Use a slightly warm fill for
   // light returned by sunlit walls, and warm pavement bounce at noon. Clouds soften the remaining direct
   // shadow. Tints and strength are visual estimates, not measured irradiance.
-  let direct = 0, contrast = 1, shade = 0;
+  let direct = 0, contrast = 1, shade = 0, high = 0;
   function applyLighting(o, d) {
     // Interpolate the estimated light gain before applying weather. The visible sky
     // and the exposure used by interiors stay on their original scale.
     const noon = balanced(curP);
     const gain = noon ? DAY_GAIN + (CLOUD_GAIN - DAY_GAIN) * o : 1 + ((LOW_GAIN[curP.id] || 1) - 1) * (1 - late);
-    const clear = noon ? 1 - o : 0;
-    sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d) * gain * (1 + (CLEAR_SUN - 1) * clear);
-    hemi.intensity = B.hemi * (1 + .5 * o) * gain * (1 + (CLEAR_FILL - 1) * clear);
-    scene.environmentIntensity = B.env * (1 + .6 * o) * gain * (1 + (CLEAR_PROBE - 1) * clear); renderer.toneMappingExposure = B.exp * (1 - .12 * o);
+    const clear = noon ? 1 - o : 0, above = high * clear;
+    sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d) * gain * (1 + (CLEAR_SUN - 1) * clear) * (1 + (HIGH_SUN - 1) * above);
+    hemi.intensity = B.hemi * (1 + .5 * o) * gain * (1 + (CLEAR_FILL - 1) * clear) * (1 + (HIGH_FILL - 1) * above);
+    scene.environmentIntensity = B.env * (1 + .6 * o) * gain * (1 + (CLEAR_PROBE - 1) * clear) * (1 + (HIGH_PROBE - 1) * above); renderer.toneMappingExposure = B.exp * (1 - .12 * o);
     if (noon) {
       hemi.color.setHex(0xfff1df).lerp(_fg.setHex(0xf4f5f6), o);
       hemi.groundColor.setHex(0xad9e8d);
@@ -290,6 +293,14 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (import.meta.env?.DEV) lab?.apply(sun, hemi, scene, renderer, G[curP.id]?.[0] || curP.sunColor);
     direct = sun.intensity; contrast = sun.shadow.intensity;
     if (!noon) shade = 0;
+  }
+
+  // Height of the camera above the ground, every frame.
+  function setAltitude(h) {
+    const k = THREE.MathUtils.smoothstep(h, 30, 180);
+    if (!B || disposed || k === high || (Math.abs(k - high) < .01 && k > 0 && k < 1)) return;
+    high = k;
+    if (balanced(curP)) applyLighting(ocv, dsv);
   }
 
   // 비,눈 오는 날 흐린 하늘: 구름 덮개,탁도를 올리고 햇빛을 줄이고 하늘 채움광을 늘려 그림자를 지우고, 안개를 같은 밝기의 회색으로.
@@ -435,7 +446,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       onToast?.('함께하기에서는 한국 시간과 같은 속도로 흘러요');
       return TOD_PRESETS[todIndex];
     },
-    setOvercast, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
+    setOvercast, setAltitude, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
     get sunShade() { return shade; }, get sunAt() { return sunAt; },
     setDaylight(dome) {
       if (disposed) return;
