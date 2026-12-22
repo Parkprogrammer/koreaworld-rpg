@@ -1,6 +1,6 @@
 // Which people the game draws. This line is the whole switch: true draws the realistic people (public/people), false the earlier
 // ones (public/avatar, public/npc). ?people=1 and ?people=0 in the address choose for one visit.
-export const ON = false;
+export const ON = true;
 // Phones and tablets follow later: there the new people still need too much memory. true here lets ON count for them too.
 export const PHONES = false;
 
