@@ -85,8 +85,8 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 37. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
 38. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
 39. The Han River and the lakes work in screen colours. `ports/water-han.js` (`FILM`) takes them back through the film curve of `light/grade.js`, fitted to within .01, and mirrors the last picture from `scene.userData.mirror`. Two empty texture slots must not share one stand-in: Three merges them into one uniform and keeps it so after the real pictures arrive.
-40. `uTrace` of the street shaders is more than a switch for the old ray pass. From 1.5 up it also draws rooms behind glass, seams, rain streaks and worn edges. `pipeline.js` sets it from `detail` of the tier. At 0 the picture is flatter and the frame cheaper than WebGL High, so compare speeds only with the same value.
-41. WebGL High meters the picture and brightens dark streets by up to a third (`cinematic-glow.js`). Without `light/exposure.js` nights are too dark, most of all an overcast sky.
+40. `uTrace` of the street shaders is more than a switch for the old ray pass. At 1 it adds road grain (WebGL High), at 2 also rooms behind glass, seams, rain streaks and worn edges (only the cinematic setting of WebGL). `pipeline.js` sets it from `detail` of the tier, and `high` has 2, more than WebGL High. Note the value beside every speed.
+41. Light stays linear here until the end, as in the cinematic setting of WebGL. High mixes fog and air into screen colours instead, so its overcast nights are lighter. `light/exposure.js` and `light/sun-haze.js` bring the meter and the glow around a low sun of the cinematic setting to every tier. With them the rainy night sky at Gangnam equals High. When comparing without a GPU, look at `scene.userData.mirror.linear` of the WebGL page: false means High's screen colours.
 42. Three keys its GPU textures by texture object. Clones of one picture were uploaded once each. `pictures.js` shares them by source, like `WebGLRenderer`.
 43. A `RenderTarget` with `count: 0` has no colour, and Three then takes its size from the depth texture. Change `depthTexture.image` before `setSize`, or the old size stays.
 44. The name of a shader holds `renderer.contextNode`. Anything compiled ahead needs the context of the world pass, or it is built twice. `renderer.js` keeps it in `_beginPreCompile`. A new chain in `pipeline.js` is a new context too, so `retune` keeps the chain between tiers of the same shape.
@@ -111,7 +111,7 @@ The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal a
 
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
-| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | again / 다시. Measured without the near detail (`detail` in `light/tiers.js`), so measure again / 가까운 세부 무늬가 꺼진 채 잰 값이라 다시 재야 함. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
+| Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | again / 다시. Measured at `detail` 0 against 1 in WebGL High, now 2 / 가까운 세부 무늬 단계가 달랐고 지금은 더 높아 다시 재야 함. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
 | Standing, PC / 정지, PC | same / 같음 | again / 다시. Same runs: 11.6 and 12.0 ms against 14.9 and 16.0. The processor sets the pace now (11 ms of script), render bundles are next / 다음은 렌더 번들 |
 | Longest pause / 가장 긴 멈춤 | under 100 ms while moving / 이동 중 100 ms 미만 | 744 ms before the sky and shader pace fixes, not measured since / 고친 뒤 아직 재지 않음 |
 | Memory / 메모리 | page and GPU not above WebGL / WebGL보다 많지 않음 | 2026-12-23, counted at Gangnam on a phone setting without a real GPU: about 430 MB against 540 MB. Not measured on a device / 휴대폰 설정으로 강남에서 센 값, 실기기 측정 전 |
@@ -119,8 +119,7 @@ The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal a
 | Android / 안드로이드 | same / 같음 | not measured / 재기 전 |
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
 | Shop, home, metro hall, platform and train, flight by day and night, swimming, space / 가게, 집, 지하철 대합실과 승강장과 열차, 낮과 밤의 비행, 수영, 우주 | same picture as WebGL High, no freeze / WebGL High와 같은 화면, 멈춤 없음 | done / 끝남 |
-| Palaces, plazas, rain and snow, driving, phone camera, exhibits, Pyongyang and Gyeongju / 궁궐, 광장, 비와 눈, 운전, 휴대폰 카메라, 입체 전시, 평양과 경주 | same picture as WebGL High / WebGL 높음과 같은 그림 | done / 끝남: 2026-12-23, side by side on a software GPU, not on a real one / 실제 GPU 확인 전 |
-| Places not looked at yet / 아직 안 본 곳 | carjacking, together mode / 차 뺏기, 함께하기 | open / 남음 |
-| Known gaps / 알려진 빈틈 | none / 없음 | no haze around a low sun, dark line in the sky while flying / 낮은 해 둘레의 빛 번짐 없음, 비행 중 하늘의 검은 선 |
+| Palaces, plazas, rain and snow, driving and taking over a bus, phone camera, exhibits, together mode, Pyongyang, Gyeongju and Busan / 궁궐, 광장, 비와 눈, 운전과 버스 뺏기, 휴대폰 카메라, 입체 전시, 함께하기, 평양과 경주와 부산 | same picture as WebGL High / WebGL 높음과 같은 그림 | done / 끝남: 2026-12-23, side by side on a software GPU, not on a real one / 실제 GPU 확인 전 |
+| Known gaps / 알려진 빈틈 | none / 없음 | dark line in the sky while flying / 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |
