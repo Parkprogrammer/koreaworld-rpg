@@ -212,7 +212,8 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       coverage=panoramaCoverage(facadeTiles,pos,frustum,box);
     }
     // One face per 100 ms (four per 0.4 s) on High; the strip lags at most 6 m at 14 m/s.
-    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2];
+    // The frame guard (public/lib/frame-guard.js) slows captures before it lowers the preset.
+    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2]*(globalThis.__koopReflectSlow||1);
     due=now+tick;
     const sparse=!(coverage&(JUNCTION|CAPTURE));
     if (!(coverage&(DISTANT|CAPTURE))) {
