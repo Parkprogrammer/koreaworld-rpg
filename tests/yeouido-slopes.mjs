@@ -17,3 +17,56 @@ for(const lateral of [-16,-9,9,16]){
   }
 }
 console.log('PASS Mapo approach, deck survey heights and longitudinal grade');
+
+// Cover the full 1 m bake, including roads that continue across chunk edges.
+const {decodeChunk,decodeTerrainTile,fineHeight}=await import('../src/chunk-format.js');
+const cache=new Map();
+function binary(name){
+  const p=new URL('../public/chunks/'+name+'.bin',import.meta.url);
+  if(fs.existsSync(p))return Uint8Array.from(fs.readFileSync(p)).buffer;
+}
+function ground(x,z){
+  const key=Math.floor(x/1000)+'_'+Math.floor(z/1000);
+  if(!cache.has(key)){
+    const data=binary('height_'+key);
+    cache.set(key,data&&decodeTerrainTile(data));
+  }
+  const t=cache.get(key);
+  return t&&fineHeight(t,x,z);
+}
+const samples=[[],[]], nodes=new Map();
+for(let i=-13;i<=-6;i++)for(let j=6;j<=11;j++){
+  const data=binary('c_'+i+'_'+j);
+  if(!data)continue;
+  for(const {c,flags,pts} of decodeChunk(data).roads){
+    if(c>=8 || flags&1)continue;
+    for(let k=2;k<pts.length;k+=2){
+      const x=pts[k-2],z=pts[k-1],dx=pts[k]-x,dz=pts[k+1]-z;
+      const length=Math.hypot(dx,dz),u=dx/length,v=dz/length;
+      if(length<.5)continue;
+      for(const [a,b] of [[x,z],[x+dx,z+dz]]){
+        const key=a+','+b;
+        nodes.set(key,(nodes.get(key)||0)+1);
+      }
+      for(let s=.5;s<length;s++){
+        const a=x+s*u,b=z+s*v;
+        const h=[ground(a+u,b+v),ground(a-u,b-v),ground(a-v,b+u),ground(a+v,b-u)];
+        if(h.every(y=>y>3.55))samples[+(c>=6)].push(Math.max(Math.abs(h[0]-h[1]),Math.abs(h[2]-h[3]))/2);
+      }
+    }
+  }
+}
+const joins=[];
+for(const [key,count] of nodes){
+  if(count<3)continue;
+  const [x,z]=key.split(',').map(Number);
+  const h=[ground(x-1,z),ground(x+1,z),ground(x,z-1),ground(x,z+1)];
+  if(h.every(y=>y>3.55))joins.push((Math.max(...h)-Math.min(...h))/2);
+}
+for(const [k,g] of [...samples,joins].entries()){
+  g.sort((a,b)=>a-b);
+  const q=g[Math.floor(.95*g.length)];
+  assert(g.length>[44000,41000,600][k],'insufficient coverage');
+  assert(q<[.08,.09,.09][k],'95th percentile grade '+[k,q]);
+  console.log(['road','path','join'][k],g.length,'p95',q,'over 10%',g.filter(v=>v>.1).length);
+}

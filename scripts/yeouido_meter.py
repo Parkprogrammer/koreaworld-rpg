@@ -61,6 +61,201 @@ def pieces(g, kind):
             yield from pieces(p, kind)
 
 
+def fit_junctions(h, labels, steps, edge, train, x0, z0, foundations):
+    """Solve one screened Poisson problem over shared road and sidewalk vertices.
+    Use survey points for soft constraints, not the held-out accuracy check."""
+    from scipy.ndimage import maximum_filter, uniform_filter
+    from scipy.sparse import csr_matrix
+
+    z, x = np.ogrid[: h.shape[0], : h.shape[1]]
+    dx = x + x0 + 4152.5
+    dz = z + z0 - 4031.9
+    station = 0.78695 * dx - 0.61701 * dz
+    lateral = 0.61701 * dx + 0.78695 * dz - 1
+    lock = ((station > -226) & (station < -105)) & (abs(lateral) < 24)
+    for X, Z in [(-4936.434, 3768.32), (-3530.102, 4828.961)]:
+        lock |= (x + x0 - X) ** 2 + (z + z0 - Z) ** 2 < 19**2
+    base = np.zeros_like(steps)
+    for X, _, Z, *_ in foundations:
+        base[round(Z - z0), round(X - x0)] = 1
+    lock |= maximum_filter(base, 7)
+    # The mapped river boundary also intersects elevated ground along the bank.
+    # Preserve submerged cells. Extend the fit across the dry side of that boundary.
+    dry = h > 3.55
+    region = maximum_filter(labels > 0, 9) & (edge > 0) & dry & ~steps
+    region[[0, -1], :] = False
+    region[:, [0, -1]] = False
+    j, i = np.where(region)
+    n = len(i)
+    index = np.full(h.shape, -1, "i")
+    index[j, i] = np.arange(n)
+    rows = []
+    cols = []
+    for a, b in [(0, 1), (1, 0), (1, 1), (1, -1)]:
+        other = index[j + a, i + b]
+        u = np.flatnonzero(other >= 0)
+        rows.append(u.astype("i"))
+        cols.append(other[u])
+    r = np.concatenate(rows)
+    c = np.concatenate(cols)
+
+    # A light fidelity term damps long wavelength drift. Surveyed positions
+    # and bridge joins carry more weight than interpolated ground.
+    ref = h[j, i].astype("f")
+    weight = np.full(n, 0.008, "f")
+    # Keep foreshore paths low where they run alongside the river.
+    bank = maximum_filter(~dry, 5)[j, i] & (ref < 4.5)
+    weight[bank] = 0.06
+    rhs = weight * ref
+    X, Z, Y = train.T
+    iz, ix = np.rint(Z - z0).astype(int), np.rint(X - x0).astype(int)
+    ok = (iz >= 0) & (iz < h.shape[0]) & (ix >= 0) & (ix < h.shape[1])
+    ids = index[iz[ok], ix[ok]]
+    Y = Y[ok]
+    use = (ids >= 0) & (abs(ref[ids] - Y) < 2.4)
+    np.add.at(weight, ids[use], 0.32)
+    np.add.at(rhs, ids[use], 0.32 * Y[use])
+    hard = (
+        lock[j, i] | (edge[j, i] <= 1) | (i <= 1) | (j <= 1) | (i >= h.shape[1] - 2) | (j >= h.shape[0] - 2)
+    )
+    del rows, cols, index, station, lateral, other
+
+    q = ref
+    for stage in range(2):
+        conductance = np.ones(len(r), "f")
+        if stage:
+            # Preserve shallow slopes, only penalise the excess above a target grade.
+            separation = np.where((i[r] == i[c]) | (j[r] == j[c]), 1.0, 1.414214).astype("f")
+            delta = q[r] - q[c]
+            cap = 0.035 * separation
+            extra = 15 * np.clip((abs(delta) / separation - 0.028) / 0.03, 0, 1)
+            flux = extra * np.clip(delta, -cap, cap)
+            rhs += np.bincount(r, flux, minlength=n) - np.bincount(c, flux, minlength=n)
+            conductance += extra
+            del separation, delta, cap, extra, flux
+        graph = csr_matrix((conductance, (r, c)), shape=(n, n))
+        graph = graph + graph.T
+        degree = np.asarray(graph.sum(axis=1)).ravel()
+        inv = 0.49 / np.maximum(1, degree + weight)
+        inv[hard] = 0
+        v = q
+        for k in range(135):
+            next_q = v + inv * (graph @ v + rhs - (degree + weight) * v)
+            v = next_q + (k / (k + 3)) * (next_q - q)
+            q = next_q
+        del graph
+    del r, c
+    if not np.isfinite(q).all() or np.max(abs(q - ref)) > 15:
+        raise ValueError("Unstable junction solve")
+    # Carry corrections into adjacent shoulders without changing the water,
+    # submerged cells or the shared boundary with the 10 m terrain.
+    change = np.zeros_like(h)
+    change[j, i] = q - ref
+    for size in [23, 13, 7, 3]:
+        w = uniform_filter(region.astype("f"), size)
+        d = uniform_filter(change * region, size) / np.maximum(w, 0.001)
+        sel = (w > 0.005) & ~region
+        change[sel] = d[sel]
+    fade = np.clip((edge - 1) / 9, 0, 1) * np.clip((13 - edt(~region)) / 11, 0, 1)
+    fade[region] = 1
+
+    fade[lock | ~dry] = 0
+    fade[[0, -1], :] = 0
+    fade[:, [0, -1]] = 0
+    return np.maximum(np.minimum(h, 3.6), h + change * fade).astype("f")
+
+
+def ease_border(h, edge, steps, x0, z0):
+    """Spread the approach to the locked row over the adjoining 30 m of dry road."""
+    from scipy.ndimage import maximum_filter
+
+    z, x = np.ogrid[: h.shape[0], : h.shape[1]]
+    border = np.minimum(
+        edge, np.minimum(np.minimum(x, h.shape[1] - 1 - x), np.minimum(z, h.shape[0] - 1 - z))
+    )
+    dry = (h > 3.55) & ~steps
+    # Only continue a landward grade, not a river bank.
+    active = (border > 0) & (border < 32) & dry & ~maximum_filter((h > 0) & (h < 3.56), 19)
+    # Five HD link junctions and crossings at the 1 m / 10 m transition.
+    # Keep neighbouring roads outside these approaches on the survey fit.
+    anchors = np.zeros_like(active)
+    for X, Z in [(-5293, 4951), (-5288, 4951), (-3853, 5733), (-3849, 4682), (-4054, 4447)]:
+        anchors[Z - z0, X - x0] = 1
+    distance = edt(~anchors)
+    active &= distance < 44
+    row = np.flatnonzero(active)
+    stride = h.shape[1]
+    adj = row[:, None] + np.array([-1, 1, -stride, stride])
+    w = dry.ravel()[adj]
+    f = h.ravel()
+    strength = np.clip((32 - border.ravel()[row]) / 12, 0, 1).astype("f")
+    f0 = q = v = f[row]
+    for k in range(100):
+        f[row] = v
+        diff = (f[adj] - v[:, None]) * w
+        next_q = v + 0.12 * strength * (diff - 0.87 * np.clip(diff, -0.047, 0.047)).sum(axis=1)
+        v = next_q + min(0.92, k / (k + 3)) * (next_q - q)
+        q = next_q
+    t = np.clip((44 - distance.ravel()[row]) / 32, 0, 1)
+    f[row] = f0 + t * t * (3 - 2 * t) * (q - f0)
+    return h
+
+
+def finish_joins(h, previous, labels, edge, steps, pool, foundations, x0, z0):
+    """Feather the fixed splash plaza and spread remaining steep changes near junctions."""
+    from scipy.ndimage import maximum_filter, uniform_filter
+
+    plaza = np.clip((edt(~pool) - 2) / 14, 0, 1).astype("f")
+    h = previous + (h - previous) * plaza**2 * (3 - 2 * plaza)
+    z, x = np.ogrid[: h.shape[0], : h.shape[1]]
+    dx = x + x0 + 4152.5
+    dz = z + z0 - 4031.9
+    lock = (abs(0.78695 * dx - 0.61701 * dz + 165) < 62) & (abs(0.61701 * dx + 0.78695 * dz - 1) < 24)
+    for X, Z in [(-4936.434, 3768.32), (-3530.102, 4828.961)]:
+        lock |= ((x + x0 - X) ** 2 + (z + z0 - Z) ** 2) < 9**2
+    base = np.zeros_like(steps)
+    for X, _, Z, *_ in foundations:
+        base[round(Z - z0), round(X - x0)] = 1
+    lock |= maximum_filter(base, 5)
+    dry = h > 3.55
+    # Avoid a new cliff where the raster shoreline touches an embankment.
+    shore = maximum_filter(~dry & (h > 0), 3) & dry
+
+    valid = dry & ~steps
+    gy, gx = np.gradient(h)
+    sel = (np.hypot(gx, gy) > 0.09) & (labels > 0)
+    # Use the same weights on either side of a junction, including turn lanes.
+    weight = maximum_filter(sel, 19).astype("f")
+    weight = uniform_filter(weight, 13)
+    weight *= (
+        valid * plaza * np.clip(edge / 6, 0, 1) * np.clip((edt(~(lock | shore | steps)) - 3) / 14, 0, 1)
+    )
+    weight[lock | shore] = 0
+    weight[[0, -1], :] = 0
+    weight[:, [0, -1]] = 0
+    for size in [29, 17, 9, 5]:
+        target = uniform_filter(h * valid, size) / np.maximum(
+            0.001, uniform_filter(valid.astype("f"), size)
+        )
+        h += weight * (target - h)
+    # Avoid drawing a road up the side of a newly raised river bank. Keep
+    # the existing elevation at wet vertices and limit added fill near water.
+    d = edt(~((previous > 0) & (previous <= 3.55))).astype("f")
+    cap = 3.6 + 0.28 * d
+    near = (d < 25) & dry & ~lock & (edge > 0)
+    bank = np.minimum(h, np.maximum(cap, previous + 0.28))
+    h[near] = bank[near]
+    # Ease the transition to the coarse mesh while keeping its shared row fixed.
+    border = np.minimum(
+        edge, np.minimum(np.minimum(x, h.shape[1] - 1 - x), np.minimum(z, h.shape[0] - 1 - z))
+    )
+    blend = np.clip((11 - border) / 10, 0, 1) * np.clip(border, 0, 1) * valid * ~lock * plaza
+    for _ in range(16):
+        mean = uniform_filter(h * valid, 3) / np.maximum(0.001, uniform_filter(valid.astype("f"), 3))
+        h += blend * (mean - h)
+    return h
+
+
 def smooth_routes(
     result, grid_path, layer, mask, water, road, edge, pin, ease, distance, x0, z0, grade, original, bays
 ):
@@ -199,7 +394,7 @@ def smooth_routes(
     # boxes overlap the roads here, so use the road footprint and stair mask.
     from scipy.ndimage import gaussian_filter
 
-    window = np.s_[610:1100, 1550:2170]
+    window = np.s_[3910 - z0 : 4400 - z0, -4600 - x0 : -3980 - x0]
     sa, la = smap[window], lmap[window]
     patch = result[window]
     valid = (~steps[window]) & (~water[window]) & (patch > 3.6)
@@ -236,7 +431,7 @@ def smooth_routes(
     parking = ease((17 - distance(mask([Point(x, z) for x, _, z, *rest in bays]))[window]) / 15)
     patch += parking * (original[window] - patch)
 
-    return result
+    return result, labels, steps
 
 
 def refine(
@@ -255,6 +450,7 @@ def refine(
     public,
     dest,
     bays,
+    shades,
 ):
     prior = {k: np.reshape(c[2], (6, 6)) / 100 for k, c in cells.items()}
     extra = np.array(
@@ -416,7 +612,7 @@ def refine(
     result[iz, ix] += weight * (target - result[iz, ix])
     # Keep submerged triangles below the 3.55 m water plane, including the cruise route.
     result = np.where(water & (edge > 0) & (result <= 3.555), np.minimum(result, 3.37), result)
-    result = smooth_routes(
+    result, labels, steps = smooth_routes(
         np.round(result * 100).astype("f") / 100,
         extra_path.parent / "gridraw.json",
         layer,
@@ -433,6 +629,20 @@ def refine(
         original,
         bays,
     )
+    previous = np.round(result * 100).astype("f") / 100
+    result = fit_junctions(previous, labels, steps, edge, train, x0, z0, bays + shades)
+    result = finish_joins(
+        np.round(result * 100).astype("f") / 100,
+        previous,
+        labels,
+        edge,
+        steps,
+        mask([fixed[0]]),
+        bays + shades,
+        x0,
+        z0,
+    )
+    result = ease_border(np.round(result * 100).astype("f") / 100, edge, steps, x0, z0)
     result = np.round(result * 100).astype("<i2")
     report("new", sample(result, test) / 100)
     print("bias", np.mean(sample(result, test) / 100 - test[:, 2]))

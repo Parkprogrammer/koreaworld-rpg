@@ -178,6 +178,7 @@ if len(sys.argv) == 7:
         public,
         dest,
         plaza["bays"],
+        plaza["shades"],
     )
     raise SystemExit
 samples.extend(backups)
