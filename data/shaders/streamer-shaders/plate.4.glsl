@@ -51,7 +51,7 @@ totalEmissiveRadiance*=mix(1.,mix(.16,(.35+1.35*core)*prism,lens),near);
 }else{
 roughnessFactor=.57;
 metalnessFactor=.03;
-if(vMod.z<-.005){
+if(vMod.z<-.005&&vMod.z>-.015){
 #ifndef FLEET_LED
 diffuseColor.rgb=vec3(.93,1.,1.06)*dot(diffuseColor.rgb,vC.rgb)/max(dot(vC.rgb,vC.rgb),1e-5);
 #endif

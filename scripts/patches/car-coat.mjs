@@ -44,10 +44,10 @@ if(ctKind>.5&&ctKind<1.5){
   diffuseColor.rgb*=mix(1.,.68,smoothstep(.6,.9,lo)); // white car paint sends back about 70 per cent
   metalnessFactor=flake;
   roughnessFactor=mix(.5,.4,1.-solid);
-  // single flakes, 4 mm, only while a pixel is smaller than one
-  float cell=length(fwidth(ctP))*250.;
+  // single flakes, 2 mm, only while a pixel is smaller than one
+  float cell=length(fwidth(ctP))*500.;
   if(cell<1.2){
-    float h=ctH(floor(ctP*250.));
+    float h=ctH(floor(ctP*500.));
     ctSpark=flake*(1.-smoothstep(.5,1.2,cell))*h;
     diffuseColor.rgb*=1.+.34*flake*(1.-smoothstep(.5,1.2,cell))*(h-.5);
   }
@@ -64,6 +64,11 @@ CT_NIGHT
 // black plastic and rubber seals still send back a few per cent (estimate)
 if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037));
 if(ctKind<1.5)diffuseColor.rgb*=mix(.5,1.,smoothstep(.08,.62,ctP.y));
+#ifdef CAR_FINISH
+// no light reaches the bottom of a panel gap
+bool ctGap=ctKind<.5&&vMod.z<-.015;
+if(ctGap)diffuseColor.rgb=vec3(.0015);
+#endif
 float ctFilm=0.;
 if(ctNear>0.){
   float side=1.-abs(dot(normal,ctUp));
@@ -89,7 +94,10 @@ material.diffuseContribution=diffuseColor.rgb*(1.-metalnessFactor);
 material.metalness=metalnessFactor;
 material.roughness=min(max(roughnessFactor,.045)+geometryRoughness,1.);
 material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor);
-if(ctKind>1.5&&ctKind<2.5&&ctFar<110.){material.specularColorBlended=vec3(0.);material.specularF90=0.;}`;
+if(ctKind>1.5&&ctKind<2.5&&ctFar<110.){material.specularColorBlended=vec3(0.);material.specularF90=0.;}
+#ifdef CAR_FINISH
+if(ctGap){material.specularColorBlended=vec3(0.);material.specularF90=0.;}
+#endif`;
 
 // Schlick Fresnel at 1.5, the sky and ground of the environment map, the building fronts beside the car, and the sun with the
 // shadow three.js just worked out for the layer below. What the lacquer reflects is taken away from the paint.
@@ -112,7 +120,7 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
   vec3 L=directLight.direction,H=normalize(L+V);
   float nl=max(dot(ctNm,L),0.),nh=max(dot(ctNm,H),0.),a=max(r*r,.005),k=nh*nh*(a*a-1.)+1.;
   sun=min(a*a/(PI*k*k)*.25,30.)*nl*(.04+.96*pow(1.-max(dot(V,H),0.),5.))/max(.25,nl*nv);
-  sun+=ctSpark>.0?step(.93,ctSpark/.55)*pow(nh,14.)*nl*.9:0.;
+  sun+=ctSpark>.0?step(.93,ctSpark/.55)*pow(nh,14.)*nl*.3:0.;
   world+=directLight.color*sun/max(F,.04);
 #endif
   float keep=1.-F*share;
@@ -227,7 +235,7 @@ if(vCoat>.5){
 }else{
   roughnessFactor=.57;
   metalnessFactor=.03;
-  if(vMod.z<-.005){
+  if(vMod.z<-.005&&vMod.z>-.015){
     // grille bars, window frames and trim strips are bright metal on a car of any colour
   #ifndef FLEET_LED
     diffuseColor.rgb=vec3(.93,1.,1.06)*dot(diffuseColor.rgb,vC.rgb)/max(dot(vC.rgb,vC.rgb),1e-5);
