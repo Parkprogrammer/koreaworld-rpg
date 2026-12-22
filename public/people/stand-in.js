@@ -8,7 +8,7 @@ const NEXT = { Shoulder: 'UpperArm', UpperArm: 'LowerArm', LowerArm: 'Wrist', Wr
 const nextOf = name => { const [, part, side] = /^(.*?)([LR])$/.exec(name) || []; return !part ? '' : (NEXT[part] || part.replace(/\d$/, n => +n + 1)) + side; };
 function createCopy(THREE, from, to) {
   const rest = s => { const root = s.boneInverses[s.bones.findIndex(b => b.name === 'Root')], out = new Map(); s.bones.forEach((b, i) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); s.boneInverses[i].clone().invert().premultiply(root).decompose(p, q, new THREE.Vector3()); out.set(bare(b.name), { b, p, q }); }); return out; };
-  const A = rest(from), B = rest(to), list = [], turned = new Map(), aims = new Map(), up = new THREE.Quaternion(), body = { a: A.get('Body'), b: B.get('Body') };
+  const A = rest(from), B = rest(to), list = [], turned = new Map(), aims = new Map(), up = new THREE.Quaternion(), step = new THREE.Vector3(), body = { a: A.get('Body'), b: B.get('Body') };
   const lean = name => { // from where the earlier bone points at rest to where the new one does; a fingertip goes with its finger
     const n = nextOf(name), dir = S => S.get(n).p.clone().sub(S.get(name).p).normalize();
     if (n && n !== name && A.has(n) && B.has(n)) return new THREE.Quaternion().setFromUnitVectors(dir(B), dir(A));
@@ -23,6 +23,11 @@ function createCopy(THREE, from, to) {
     for (const x of across) { x.now.copy(x.j.quaternion); const o = turned.get(x.over); if (o) x.now.premultiply(o); turned.set(x.name, x.now); }
     for (const x of down) { aims.set(x.name, x.aim.copy(x.now).multiply(x.fix)); const o = aims.get(x.above); x.b.quaternion.copy(x.aim); if (o) x.b.quaternion.premultiply(up.copy(o).invert()); x.b.matrixAutoUpdate = true; }
     if (body.a && body.b) body.b.b.position.copy(body.a.b.position).sub(body.a.p).add(body.b.p);
+    // the earlier feet stand on Root, not on the shin: they have to be put where the leg ends
+    for (const side of 'LR') {
+      const chain = ['Body', 'UpperLeg' + side, 'LowerLeg' + side, 'Foot' + side].map(n => B.get(n)), foot = chain[3]; if (chain.some(x => !x) || foot.b.parent !== chain[0].b.parent) continue;
+      foot.b.position.copy(chain[0].b.position); for (let i = 1; i < 4; i++) foot.b.position.add(step.copy(chain[i].p).sub(chain[i - 1].p).applyQuaternion(up.copy(chain[i - 1].q).invert().premultiply(aims.get(bare(chain[i - 1].b.name)))));
+    }
   };
 }
 

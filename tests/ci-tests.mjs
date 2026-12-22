@@ -47,7 +47,7 @@ const groups = shards(everything);
 assert.equal(groups.length, 3);
 assert.ok(groups.slice(1).flat().every(n => phaseFor(n) !== 'isolated'));
 assert.ok(groups.some(g => ['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].every(n => g.includes(n))));
-for (const name of ['public-loading.mjs', 'public-module-minification.mjs']) assert.ok(!groups.flat().includes(name), name);
+for (const name of ['public-loading.mjs', 'public-module-minification.mjs', 'people-fallback.mjs']) assert.ok(!groups.flat().includes(name), name);
 assert.throws(() => testsFor('tests-9', { selected: new Map() }), /Unknown/);
 // Repeating shared checks uses the same folders as CI.
 for (const file of ['ci', 'pages']) assert.ok(readFileSync('.github/workflows/' + file + '.yml', 'utf8').includes(checkoutPaths.map(p => ' '.repeat(12) + p + '\n').join('')));

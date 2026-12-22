@@ -54,6 +54,9 @@ const inPage = {
   },
 };
 
+// "off" is the plain address while the switch is off, so it also proves that visitors see no difference; afterwards it has to be asked for
+const OFF = /export const ON = true/.test(fs.readFileSync(new URL('../public/people/switch.js', import.meta.url), 'utf8')) ? '&people=0' : '';
+
 async function run(name) {
   const problems = [], notes = [], t0 = Date.now(), say = m => { if (process.env.VERBOSE) console.log(`  ${name} ${((Date.now() - t0) / 1e3).toFixed(0)}s ${m}`); };
   let blocked = false; const S = await serve(p => name === 'missing' || (blocked && blocked.test(p)));
@@ -65,7 +68,7 @@ async function run(name) {
     // refused addresses are this script's own doing, everything else counts, warnings of the renderer included
     page.on('console', m => { const t = m.text(); if (/^\[people\]/.test(t)) { notes.push(t.slice(0, 200)); if (name === 'on') problems.push(t.slice(0, 400)); } else if ((m.type() === 'error' && !/Failed to load resource/.test(t)) || /THREE\.WebGL(Program|Renderer).*(error|INVALID)|GL_INVALID/i.test(t)) problems.push('console: ' + t.slice(0, 500)); });
     const until = async (what, f, ms, whenOver) => { const end = Date.now() + ms; let s; do { s = await page.evaluate(inPage.state); if (f(s)) { say(what); return s; } if (s.reason && !whenOver) throw new Error(`gave up while waiting: ${what}. ${s.reason}`); await page.waitForTimeout(700); } while (Date.now() < end); problems.push(`${what}: not reached in ${ms / 1e3} s ${JSON.stringify(s)}`); return s; };
-    await page.goto(`${S.url}?lat=37.4999&lon=127.0265&lang=en&touch=0&lowspec=1${name === 'off' ? '' : '&people=1'}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${S.url}?lat=37.4999&lon=127.0265&lang=en&touch=0&lowspec=1${name === 'off' ? OFF : '&people=1'}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__game && document.getElementById('start').style.display === 'block', null, { timeout: 90000 });
     await page.evaluate(() => __game.renderer.setPixelRatio(.5)); await page.click('#start');
     await page.waitForFunction(() => __game.worldFrames >= 2 && __game.npc && __game.avatar?.ready, null, { timeout: 90000 }); say('game runs');
