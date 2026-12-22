@@ -28,7 +28,7 @@ export function dataTexture(THREE, array, w, h, { type = FLOAT, format = THREE.R
 // knows the plain multi-draw, so the call is swapped for its instanced twin when one of our own lists comes by.
 const TIMES = new WeakMap();
 export function instancedDraws(renderer) {
-  const x = renderer.getContext?.()?.getExtension('WEBGL_multi_draw'); if (!x?.multiDrawElementsInstancedWEBGL) return false; if (x.koopTimes) return true; const plain = x.multiDrawElementsWEBGL;
+  if (renderer.isWebGPURenderer) return false; const x = renderer.getContext?.()?.getExtension('WEBGL_multi_draw'); if (!x?.multiDrawElementsInstancedWEBGL) return false; if (x.koopTimes) return true; const plain = x.multiDrawElementsWEBGL;
   x.multiDrawElementsWEBGL = function (mode, counts, at, type, starts, from, n) { const t = TIMES.get(counts); if (t?.on) x.multiDrawElementsInstancedWEBGL(mode, counts, at, type, starts, from, t.times, 0, n); else plain.call(x, mode, counts, at, type, starts, from, n); };
   return x.koopTimes = true;
 }
@@ -95,6 +95,7 @@ function lookup(code, own, face, row, slot) {
 }
 
 export function createBatches({ THREE, renderer, live = 32, people = 256, sizes, art }) {
+  const times = instancedDraws(renderer), who = `int(getIndirectIndex(gl_DrawID))${times ? ' + gl_InstanceID' : ''}`; // the WebGPU renderer has no such number: there everybody is an entry of the list
   const joints = dataTexture(THREE, new Float32Array(LIVE_BONES * 3 * live * 4), LIVE_BONES * 3, live), settings = dataTexture(THREE, new Float32Array(SLOTS * 8 * live * 4), SLOTS * 8, live);
   const place = dataTexture(THREE, new Float32Array(4 * people * 4), 4, people), mats = createMaterials(THREE), clock = mats.clock, group = new THREE.Group(); group.name = 'people';
   const blank = dataTexture(THREE, new Uint8Array(4).fill(255), 1, 1, { type: 1009 }), look = { uMoves: { value: null } }, stores = {}, layouts = {};
@@ -158,7 +159,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
   const bake = { value: null }, farUniforms = { uPlace: { value: place }, uJoints: { value: joints }, uBake: bake };
   const FAR_HEAD = `${JOINTS} attribute vec4 skinIndex; uniform highp sampler2D uPlace, uBake;
     mat4 farJoint(float b, vec4 at) { if (at.w > .5) return jointAt(uJoints, int(b) + 66, int(at.w) - 1); float f = fract(at.x); return jointAt(uBake, int(b), int(at.x)) * (1. - f) + jointAt(uBake, int(b), int(at.y)) * f; }\n`;
-  const FAR_BASE = `int who = int(getIndirectIndex(gl_DrawID)) + gl_InstanceID; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
+  const FAR_BASE = `int who = ${who}; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
     float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix;`;
   const farVertex = (s, normals) => { s = s.includes('#include <skinning_pars_vertex>') ? s : s.replace('#include <common>', '#include <common>\n#include <skinning_pars_vertex>'); s = s.replace('#include <skinning_pars_vertex>', FAR_HEAD).replace('#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);').replace('#include <skinbase_vertex>', '').replace('#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;'); if (normals) s = s.replace('#include <skinnormal_vertex>', 'objectNormal = normalize(mat3(skinMatrix) * objectNormal);'); return main(s, FAR_BASE); };
   const farMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .6 }); farMat.name = 'far'; farMat.customProgramCacheKey = () => 'people-batch-far';
@@ -177,14 +178,14 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     Object.assign(sh.uniforms, farUniforms, { uRest: rest });
     let vs = swap(sh.vertexShader, '#include <common>', `#include <common>\n${FAR_HEAD.replace('attribute vec4 skinIndex;', '')}uniform vec4 uRest[${spots * RIGS}]; varying vec2 vSpot; flat varying vec4 vBall[${spots}];`);
     vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);');
-    vs = swap(vs, '#include <begin_vertex>', `int who = int(getIndirectIndex(gl_DrawID)) + gl_InstanceID; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
+    vs = swap(vs, '#include <begin_vertex>', `int who = ${who}; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
       vSpot = position.xz; vec3 transformed = put.xyz + position;
       for (int i = 0; i < ${spots}; i++) { vec4 b = uRest[int(way.w) * ${spots} + i]; vec2 id = vec2(floor(b.w), fract(b.w) * 2.); vec3 p = (farJoint(id.x, at) * vec4(b.xyz, 1.)).xyz; if (at.w > .5) p -= put.xyz; else p = vec3(way.x * p.x + way.y * p.z, p.y, way.x * p.z - way.y * p.x) * way.z; vBall[i] = vec4(p.x, p.z, max(min(id.y, .05), p.y), id.y); }`);
     sh.vertexShader = vs;
     sh.fragmentShader = `varying vec2 vSpot; flat varying vec4 vBall[${spots}];${SHADE}\n` + swap(sh.fragmentShader, '#include <color_fragment>', `float open = 1.; for (int i = 0; i < ${spots}; i++) open *= 1. - min(.95, skyLost(vSpot, vBall[i])); vec2 rim = smoothstep(vec2(${R}), vec2(${(REACH * .6).toFixed(2)}), abs(vSpot)); diffuseColor.a = (1. - open) * .9 * rim.x * rim.y;`);
   };
   stores.ground = new Store(THREE, { position: [Float32Array, 3] }, 4, 6, people, groundMat); const square = stores.ground.put({ position: new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1].map((v, i) => (i % 3 === 1 ? .006 : v * REACH))), index: new Uint32Array([0, 1, 2, 0, 2, 3]) });
-  if (instancedDraws(renderer)) { stores.far.repeat(); stores.ground.repeat(); }
+  if (times) { stores.far.repeat(); stores.ground.repeat(); }
   // joint number and ball size share one number; both are known when the shared bodies are
   function setRigs(rigs, names) { rigs.forEach((r, j) => BALLS.forEach(([bone, side, size], i) => { const name = side ? `${bone}.${side}` : bone; rest.value.set([...r.bones.find(b => b.name === name).bindP, names.indexOf(name) + size / 2], (j * spots + i) * 4); })); }
 
