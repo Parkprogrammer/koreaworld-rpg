@@ -159,6 +159,16 @@ await test('가려져 둘 다 안 보인 차로는 실패를 판정하지 않는
   t.car.obj.hidden = false; t.frame(); t.frame(); assert.equal(t.frame(), 'car'); t.zh.dispose();
 });
 
+await test('가려진 동안 뗐다 다시 붙인 물체(프로필 사진을 찍은 몸)도 셰이더가 끝나면 보인다', async () => {
+  const { scene, renderer, zh } = rig(), mat = new THREE.MeshBasicMaterial(), state = { currentProgram: null }; let ready = false;
+  renderer.properties.get = m => (m === mat ? state : {});
+  renderer.compile = () => { state.currentProgram ||= { isReady: () => ready }; return [mat]; };
+  const body = new THREE.Mesh(new THREE.BufferGeometry(), mat), host = new THREE.Group(); scene.add(host); host.add(body);
+  assert.equal(body.visible, false); state.currentProgram = null; // 사진 장면은 조명이 달라 셰이더를 또 만든다
+  new THREE.Scene().add(body); host.add(body); ready = true;
+  await new Promise(r => setTimeout(r, 40)); assert.equal(body.visible, true); assert.equal(Object.getOwnPropertyDescriptor(body, 'visible').get, undefined); zh.dispose();
+});
+
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지
 const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
 assert.match(read('src/main.js'), /zeroHitch\.renderFrame\(\)/); assert.match(read('src/main.js'), /await zeroHitch\.whenWhole\(\)/);
