@@ -8,6 +8,7 @@
 //   wearProp(material)                      before the material is first drawn
 //   wearProp(material, { where: 'glsl' })   0..1, 0 keeps a face as it is (glass, screens)
 //   wearProp(material, { amount })          1 is a kerbside prop of about ten years
+//   rust: false for aluminium, stone and tiles, whatever their colour
 //   foot: false for parts that hang on a wall; plain: true for a material coloured per instance and not per vertex
 import { three } from './prop-levels.js';
 
@@ -44,10 +45,10 @@ vWearN = normal;
 }`;
 
 const FRAGMENT_HEAD = 'uniform sampler2D tWear;\nuniform float uWear;\nvarying vec4 vWearP;\nvarying vec3 vWearN;\n';
-const body = (where, amount, foot, lit) => `{
+const body = (where, amount, foot, lit, rust) => `{
   float wearFar = length(vViewPosition);
   float wear = uWear * ${amount.toFixed(2)} * (${where});
-  float solid = smoothstep(.65, .8, length(vWearN)); // 0 on plastic and cloth, see soften()
+  float solid = ${rust ? 'smoothstep(.65, .8, length(vWearN))' : '0.'}; // 0 on plastic and cloth, see soften()
   wear *= smoothstep(.3, .42, length(vWearN));
   vec3 up = normalize(vWearN), wn = abs(up), wpx = dFdx(vWearP.xyz), wpy = dFdy(vWearP.xyz);
   float seed = vWearP.w, ledge = smoothstep(.6, .85, up.y);
@@ -60,8 +61,8 @@ const body = (where, amount, foot, lit) => `{
   float leaf = step(c.r * 1.04, c.g) * step(c.b * 1.6, c.r), wood = step(c.g * 1.2, c.r) * step(c.r * .4, c.g) * step(c.b * 1.25, c.g) * (1. - smoothstep(.4, .5, hi));
   wear *= 1. - leaf;
   float paint = 1. - max(max(max(zinc, stone), dark), wood);
-  // the foot, from the ground up: splashed dirt with an uneven upper edge
-  float low = ${foot ? '1. - smoothstep(.02, .5 + .3 * seed, vWearP.y)' : '0.'};
+  // the foot, from the ground up (a stair well below the pavement stays clean): splashed dirt with an uneven upper edge
+  float low = ${foot ? '(1. - smoothstep(.02, .5 + .3 * seed, vWearP.y)) * smoothstep(-.9, -.4, vWearP.y)' : '0.'};
   vec3 w = vec3(.33, 0., .5);
   float near = wear * (1. - smoothstep(${RANGE[0].toFixed(1)}, ${RANGE[1].toFixed(1)}, wearFar)), run = 0.;
   if (near > .01) {
@@ -117,20 +118,20 @@ export function soften(geometry, length = .5) {
 }
 
 const worn = new WeakSet();
-export function wearProp(material, { where = '1.', amount = 1, foot = true, plain = false } = {}) {
+export function wearProp(material, { where = '1.', amount = 1, foot = true, plain = false, rust = true } = {}) {
   if (!material || !(material.vertexColors || plain) || worn.has(material)) return material;
   worn.add(material);
   load();
   const lit = !!material.isMeshStandardMaterial, hook = lit ? '#include <lights_physical_fragment>' : '#include <lights_lambert_fragment>';
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey, own = Object.hasOwn(material, 'customProgramCacheKey');
-  const tag = `prop-wear|${where}|${amount}|${foot}|${own ? '' : compile}`;
+  const tag = `prop-wear|${where}|${amount}|${foot}|${rust}|${own ? '' : compile}`;
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     if (!shader.fragmentShader.includes(hook)) return;
     shader.uniforms.tWear = map;
     shader.uniforms.uWear = on;
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
-    shader.fragmentShader = FRAGMENT_HEAD + shader.fragmentShader.replace(hook, body(where, amount, foot, lit) + hook);
+    shader.fragmentShader = FRAGMENT_HEAD + shader.fragmentShader.replace(hook, body(where, amount, foot, lit, rust) + hook);
   };
   material.customProgramCacheKey = function () { return tag + (own ? key.call(this) : ''); };
   material.needsUpdate = true;
