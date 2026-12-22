@@ -52903,11 +52903,11 @@
       "plane",
       {
         "maxSpeed": 83.33,
-        "boostSpeed": 115,
+        "boostSpeed": 83.33,
         "accel": 22,
         "steer": 0.9,
         "icon": "✈️",
-        "desc": "양력,선회,이착륙 공력 물리 경비행기 (W 추력, Space 상승, C 하강, A/D 선회)"
+        "desc": "양력,선회,이착륙 공력 물리 경비행기 (W 추력, Space 상승, Shift 하강, A/D 선회)"
       }
     ],
     [
@@ -52921,7 +52921,7 @@
       "heli",
       {
         "maxSpeed": 71.94,
-        "boostSpeed": 92,
+        "boostSpeed": 71.94,
         "accel": 24,
         "steer": 1.4,
         "icon": "🚁",
@@ -52939,7 +52939,7 @@
       "plane",
       {
         "maxSpeed": 231.4,
-        "boostSpeed": 243.3,
+        "boostSpeed": 231.4,
         "accel": 8,
         "steer": 0.5,
         "icon": "🛫",

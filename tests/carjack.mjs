@@ -134,9 +134,9 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
     cj.setFp(false); assert.ok(!inside, id + ' exterior restored');
     cj.setFp(true); step(); st.mode = 'walk'; step(); assert.ok(!inside, id + ' stepped out'); st.mode = 'drive';
     cj.setFp(false);
-    // C 는 하강이라 시점을 바꾸지 않는다
-    fleet.isAircraft = true; for (const f of listeners.keydown) f({ code: 'KeyC', preventDefault() {} });
-    assert.ok(!cj.fp, id + ' descend key keeps the view'); fleet.isAircraft = false; root.remove(craft);
+    // C 는 차와 같이 시점을 바꾼다(하강은 Shift)
+    fleet.isAircraft = true; for (const v of [true, false]) { for (const f of listeners.keydown) f({ code: 'KeyC', preventDefault() {} }); assert.equal(cj.fp, v, id + ' C switches the view'); }
+    fleet.isAircraft = false; root.remove(craft);
   }
   camera.near = .3; root.add(old); fleet.currentSpec = { kind: 'car' };
 }
