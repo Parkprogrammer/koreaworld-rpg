@@ -13,6 +13,7 @@ import { portPatch } from './ports.js';
 import { displayColour } from './light/display.js';
 import { createPicture } from './pipeline.js';
 import { useCityLights } from './light/city-lights.js';
+import { lightWithSky } from './light/sky-light.js';
 import { softCoverage } from './light/coverage.js';
 
 // The few raw GL calls left outside the ported modules only pace frames or
@@ -37,6 +38,7 @@ export class GameRenderer extends WebGPURenderer {
     library.fromMaterial = material => {
       const node = convert(material);
       if (node && node !== material) {
+        lightWithSky(node, material);
         portPatch(node, material, this);
         if (this.main && material.toneMapped === false) node.outputNode = displayColour(node.outputNode, material);
         if (this.main && material.alphaToCoverage) softCoverage(node);
