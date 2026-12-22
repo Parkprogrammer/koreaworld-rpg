@@ -65,6 +65,9 @@ def blend(own, **features):
 # Heads of Koreans are .84 to .89 as wide as long (Size Korea). The women's width and length are estimated from that share.
 SKULL = {'f': dict(top=.107, wide=.152, back=.157), 'm': dict(top=.116, wide=.160, back=.168)}
 FORMS['fair-f'], FORMS['fair-m'] = {'head': 'w1'}, {'head': 'm6'}          # finished heads that our points were fitted to, see heads.py
+# More finished heads, each as the change from the first one of its sex. A face is one of them, or a mix of two.
+HEADS = {'f': ['w1', 'w2', 'w4', 'w5', 'w6', 'w7', 'w8', 'ws'], 'm': ['m6', 'm8', 'm9', 'm7', 'm10', 'm11', 'ms']}
+for first, *rest in HEADS.values(): FORMS.update({k: {'head': k, 'off': first} for k in rest})
 
 
 U = 'expression/units/asian/'
