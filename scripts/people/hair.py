@@ -6,11 +6,13 @@ at a barber. Strips gather into locks and carry fine painted strands that end at
 Strips are stored in random order, so the first part of the triangle list is a thinner version of the same hair.
 All units are metres, y up, z forward. Heights of a cut are measured from the eyes.
 """
+import functools
 import hashlib
 import os
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
+import thin
 
 # elevation of the hairline (degrees) by azimuth from the face (0) to the nape (180)
 LINE_F = ([0, 8, 18, 28, 35, 41, 46, 50, 54, 58, 62, 66, 70, 73, 86, 90, 96, 101, 110, 128, 180], [24.5, 25, 25, 23, 19, 14, 8, 2, -4, -9, -13, -13, -8, -5, -5, -11, -24, -31, -35, -37, -40])
@@ -316,13 +318,17 @@ def grow(head, st, seed=1):
         rank = R.random(N) + lay.get('late', 0); fine = lay.get('fuzz', lay['w'] < .0045); tips = lay.get('soft', .5 if lay['w'] < .0115 else 2)      # what the second, blended pass draws: the painted ends (the shader fades them in)
         starts = np.arange(S - 1) < (1 if lay['grow'] in ('comb', 'pull') and lay.get('depth', 1) > .85 else 0); ends_ = [quad[np.repeat((v[1:, j] > tips) | starts, 2)] if not fine else quad for j in range(N)]
         strips += [(rank[j], [x[:, j].reshape(-1, x.shape[-1]) for x in (P, B, U, T, A, G)], quad[:0] if fine else quad, ends_[j]) for j in np.where(~(throat | kink | flat_))[0]]
-    strips.sort(key=lambda s: s[0]); base = np.cumsum([0] + [len(s[1][0]) for s in strips])
+    strips = thin.thin(sorted(strips, key=lambda s: s[0]), head, atlas()[1]); base = np.cumsum([0] + [len(s[1][0]) for s in strips])
     v, n, uv, tan, depth, sway = (np.concatenate([s[1][i] for s in strips]) for i in range(6)); t, soft = (np.concatenate([s[k] + b for s, b in zip(strips, base)]) for k in (2, 3))
     if not st.get('tight') and len(v) > 5000:          # neighbours share one direction of light: a crossing strand would catch it as a pale chip
         flat = unit(tan); _, near = cKDTree(v).query(v, k=40, distance_upper_bound=.016); near = np.where(near < len(v), near, np.arange(len(v))[:, None]); mean = flat[near]
         mean = (mean * np.sign((mean * flat[:, None]).sum(2, keepdims=True))).mean(1); tan = unit(flat * .15 + mean * .85)
     print(f'  {len(strips)} strips, {len(t)} solid and {len(soft)} blended triangles')
     return v, n, uv, t, tan, depth, soft, sway[:, 0]
+
+
+@functools.lru_cache(1)
+def atlas(): return strand_atlas()
 
 
 def strand_atlas(size=1024, seed=3):
