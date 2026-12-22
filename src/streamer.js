@@ -14,7 +14,7 @@ const restDayNow = () => {
 };
 // 그 날 그 자리 해 뜨고 지는 시각(KST 시 {rise, set}, lib/sun-times.js 동적, 받기 전 null): 저녁 창 불 오름을 옮기고 아침 불을 줄임 (night-windows-lit.js)
 let sunT = null, sunTP = null;
-const sunSetAt = (la, lo) => {
+export const sunSetAt = (la, lo) => {
   if (!sunTP && typeof document !== 'undefined') sunTP = import(/* @vite-ignore */ new URL('lib/sun-times.js', document.baseURI).href).then(m => { sunT = m; }, () => {});
   return sunT ? sunT.sunTimes(la, lo) : null;
 };
