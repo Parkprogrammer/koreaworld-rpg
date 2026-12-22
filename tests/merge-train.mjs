@@ -24,6 +24,8 @@ assert.ok(admit(pr, [quick]).wait);
 assert.ok(admit(pr, [{ ...run, conclusion: 'skipped' }, full, quick]).go);
 assert.ok(admit(pr, [{ ...run, conclusion: 'skipped' }, quick]).wait);
 assert.ok(admit(pr, [{ ...full, status: 'queued', conclusion: null }, full]).go, 'the same commit does not wait for a second pass');
+assert.match(admit({ ...pr, mergeable: false }, []).out, /conflicts/, 'a conflict starts no checks (PR 749)');
+assert.ok(admit({ ...pr, mergeable: null }, []).wait);
 const stopped = { ...full, conclusion: 'cancelled' };
 assert.ok(admit(pr, [stopped, { ...full, status: 'in_progress', conclusion: null }]).wait, 'a cancelled twin decides nothing (PR 789)');
 assert.match(admit(pr, [stopped, { ...full, conclusion: 'failure' }]).out, /failed/);

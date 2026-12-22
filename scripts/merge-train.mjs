@@ -40,6 +40,8 @@ export function admit(pr, runs, labelled) {
   const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
   // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
   const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+  // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
+  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Merge `main` into the branch.' };
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
