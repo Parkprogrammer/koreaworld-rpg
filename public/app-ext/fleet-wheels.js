@@ -57,7 +57,7 @@ export function wheelRig(model) {
   mesh.userData.sharedGeo = false;
   const dst = mesh.geometry.attributes;
   let angle = 0, last = 0;
-  return (travel, steer) => {
+  const turn = (travel, steer) => {
     if (!travel && last === steer) return;
     last = steer;
     angle = (angle + travel / wheels[0].r) % (2 * Math.PI);
@@ -79,4 +79,6 @@ export function wheelRig(model) {
       attr.needsUpdate = true;
     }
   };
+  turn.radius = wheels[0].r;
+  return turn;
 }
