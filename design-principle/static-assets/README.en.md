@@ -12,7 +12,7 @@ Static assets are models that stay in place. They fall into the seven kinds belo
 | Landmarks | Lotte Tower, 63 Building, stations, bridges | Model files | None yet |
 | Heritage surveys | Geunjeongjeon, Gwanghwamun | Model files converted from measured surveys | None yet |
 | Campuses and interiors | Seoul National University buildings, cafes, homes | Model files | None yet |
-| Street props | Benches, hydrants, bollards | Model files | **2,000 recommended, 5,000 maximum** |
+| Street props | Benches, hydrants, bollards | Model files | **about 5,000 for the standard version** |
 | Trees and plants | Street trees, mountain trees | Generated in code | None yet |
 | Roads and facilities | Roads, subway stations, harbours, rest areas | Generated in code | None yet |
 
@@ -22,13 +22,17 @@ New contributed files must still meet the limits in the [asset contribution guid
 
 ## 2. Prop budget
 
-**Baseline**
+**Baseline**　The same as the common and small class of [dynamic assets](../dynamic-assets/README.en.md) (people, cars, bicycles).
 
-- **2,000 recommended.** Build the standard version of new props within this. If one goes over, say in the PR what the triangles are for.
-- **5,000 maximum.** No version may exceed it. The [asset validator](../../public/contribute/asset-checks.mjs) also enforces it for props listed in a contribution manifest.
-- Neither number is a target to fill. A prop can be drawn thousands of times in one view, so even 1,000 triangles on a bench is a lot.
+| Standard version | Detailed version | Far version |
+| ---: | ---: | ---: |
+| about 5,000 | up to 10,000 | up to 1,500 |
 
-About 90% of the prop files on `main` are within the recommendation. Three variants of the eave rain chain (5,316, 6,036 and 6,080) exceed the maximum and need to be reduced.
+- This is not a target to fill. If a cut makes no visible difference, make it. A prop can be drawn thousands of times in one view.
+- If a prop goes clearly over budget, say in the PR what the triangles are for.
+- The [asset validator](../../public/contribute/asset-checks.mjs) does not tell versions apart yet and stops props listed in a contribution manifest at 5,000. Update it before accepting detailed versions as contributions.
+
+The median prop file on `main` has about 760 triangles, and nearly all are within the standard budget.
 
 ## 3. Three versions of the same model
 
@@ -47,7 +51,5 @@ This works like the [three versions of dynamic assets](../dynamic-assets/README.
 - Spend the detailed version's triangles on visible details. A version that is only rounder is not a detailed version.
 - Compare neighbouring versions side by side at the switching distance. If the difference shows, fix the lighter one or move the switch further out.
 - Very small props may stop being drawn once they are too far to see, instead of having a far version.
-
-**Proposal**　Allow up to 4,000 triangles for a prop's detailed version and up to 600 for its far version. These are 2 times and 30% of the recommended 2,000, the same ratios as for dynamic assets.
 
 Static assets on `main` do not meet this yet. Of 1,664 landmark placements, 393 have a distant silhouette made from a few boxes, and the rest have one version only. Start with models that are new or being redesigned.
