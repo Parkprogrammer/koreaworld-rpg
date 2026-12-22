@@ -460,7 +460,7 @@ function helperTests(before, after, available) {
 
 // A test that checks the text of a shared program file breaks when that text changes, whatever the short list above says
 // (tree-lamps.mjs reads npc.js). These take seconds. The world simulations below take longer and run overnight.
-const readsCode = (source, ref) => /\.m?js$/.test(ref) && new RegExp(`readFileSync\\((?:new URL\\()?['"\x60]${ref.replace(/[.]/g, '\\.')}['"\x60]`).test(source);
+const readsCode = (source, ref) => /\.m?js$/.test(ref) && new RegExp(`\\b(?:readFileSync|rd|read|src|text|source)\\((?:new URL\\()?['"\x60]${ref.replace(/[.]/g, '\\.')}['"\x60]`).test(source);
 const slowReaders = new Set(['regional-hwaseong-walls', 'regional-taxi-stands', 'regional-beach-nights', 'regional-daejeon-eunhaeng', 'regional-jeju', 'regional-taehwa-garden',
   'regional-gwangju-chungjang', 'regional-seongan-ped-street', 'regional-plates-day-walks', 'regional-jeju-harbour', 'regional-hahoe-village', 'regional-street-trees',
   'traffic-long-jump', 'highway-headway', 'post-delivery', 'grand-central', 'rest-vehicles', 'korea-street-life', 'i18n-coverage'].map(n => n + '.mjs'));
