@@ -98,14 +98,19 @@ export function createMaterials(THREE) {
         { float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.5); reflectedLight.indirectDiffuse *= 1. + rim * uFuzz * 1.6; reflectedLight.directDiffuse *= 1. + rim * uFuzz * .9; }`]]);
   });
 
+  // forceSinglePass: three.js otherwise draws a blended two-sided surface twice, once with its normals turned inside out.
   // Two highlights along the strand, one pale at the surface and one coloured from inside, and light through thin hair.
-  const hair = ({ map, colour, soft = false }) => std(soft ? 'hair-soft' : 'hair', { map, roughness: .62, envMapIntensity: .3, side: THREE.DoubleSide, vertexColors: true, ...(soft ? { transparent: true, depthWrite: false, alphaTest: .02 } : { alphaTest: .5, alphaToCoverage: true }) }, { uHair: vec(colour) }, sh => {
+  const hair = ({ map, colour, soft = false }) => std(soft ? 'hair-soft' : 'hair', { map, roughness: .62, envMapIntensity: .3, side: THREE.DoubleSide, vertexColors: true, ...(soft ? { transparent: true, depthWrite: false, alphaTest: .02, forceSinglePass: true } : { alphaTest: .5, alphaToCoverage: true }) }, { uHair: vec(colour) }, sh => {
     sh.vertexShader = swap(sh.vertexShader, [['#include <common>', '#include <common>\nattribute vec3 strand; varying vec3 vStrand;'],
       ['#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvec3 along = strand;\n#ifdef USE_SKINNING\nalong = vec4(skinMatrix * vec4(along, 0.)).xyz;\n#endif\nvStrand = normalize(normalMatrix * along);'],
+      // strands a few millimetres apart do not throw hard shadows on each other
+      ['#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += inverseTransformDirection(transformedNormal, viewMatrix) * .004;\n#endif\n#include <shadowmap_vertex>'],
       // hair that lies on a collar or shoulder is drawn as if a little nearer, so thick cloth never cuts it into pieces
       ['#include <project_vertex>', NEARER('.035 * smoothstep(0., .5, color.b)')]]);
     sh.fragmentShader = 'float tone = .5, deep = 1.; uniform vec3 uHair; varying vec3 vStrand;\n' + swap(sh.fragmentShader, [
-      ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g; diffuseColor.a = st.a * smoothstep(0., .05, root); diffuseColor.rgb = uHair * (.45 + 1.1 * tone) * mix(.35, 1., deep) * (.68 + .5 * pow(root, .8));`],
+      ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); tone = st.r; float root = vColor.r; deep = vColor.g;
+        // strands start one by one; the blended pass only adds the ends of dense strips; strands keep their share of the strip when it is drawn small
+        vec2 px = fwidth(vMapUv) * 1024.; diffuseColor.a = min(1., st.a * (1. + .22 * clamp(log2(max(px.x, 1e-3)), 0., 4.))) * smoothstep(0., .03 + .14 * abs(fract(vMapUv.x * 61.) * 2. - 1.), root);${soft ? '\n        if (vMapUv.x < .75) diffuseColor.a *= smoothstep(.5, .66, vMapUv.y);' : ''} diffuseColor.rgb = uHair * mix(.45 + 1.1 * tone, .85 + .35 * tone, smoothstep(.02, .3, uHair.g)) * mix(.35, 1., deep) * (.80 + .36 * pow(root, .8));`],
       ['#include <color_fragment>', ''],
       ['#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'],
       ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -113,14 +118,17 @@ export function createMaterials(THREE) {
         void RE_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in PhysicalMaterial m, inout ReflectedLight r) {
           float d = dot(N, L.direction), wd = clamp((d + .3) / 1.3, 0., 1.); r.directDiffuse += wd * L.color * BRDF_Lambert(m.diffuseColor);
           vec3 H = normalize(L.direction + V); float shift = (tone - .6) * .5, back = pow(clamp(dot(-L.direction, V), 0., 1.), 6.) * clamp(.6 - abs(d), 0., 1.);
-          r.directSpecular += wd * L.color * (vec3(.11, .102, .095) * glint(normalize(vStrand + N * (.08 + shift)), H, 70.) + uHair * 3. * glint(normalize(vStrand - N * (.13 - shift)), H, 26.)) * deep * (.4 + tone) + L.color * uHair * back * 2.;
+          r.directSpecular += wd * L.color * (vec3(.075, .073, .072) * glint(normalize(vStrand + N * (.08 + shift)), H, 90.) + uHair * 2. / (1. + 16. * uHair.g) * glint(normalize(vStrand - N * (.13 - shift)), H, 26.)) * deep * (.4 + tone) + L.color * uHair * back * 2. / (1. + 6. * uHair.g);
         }`],
       ['#include <lights_fragment_begin>', `
         #undef RE_Direct
         #define RE_Direct RE_Hair
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { float o = mix(.55, 1., vColor.r) * mix(.5, 1., deep); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o * .5; }`]]);
+        { float o = mix(.75, 1., vColor.r) * mix(.5, 1., deep); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o * .5;
+          // the sky as one soft light from above: a band of sheen across the strands, also in the shade
+          vec3 sky = normalize(normalize((viewMatrix * vec4(0., 1., .25, 0.)).xyz) + normalize(vViewPosition)); float t = (tone - .6) * .5;
+          reflectedLight.indirectSpecular += irradiance * o * (.3 + tone) * (vec3(.0085, .0092, .0102) * glint(normalize(vStrand + normal * (.06 + t)), sky, 26.) + uHair * .2 / (1. + 8. * uHair.g) * glint(normalize(vStrand - normal * (.1 - t)), sky, 10.)) * clamp(dot(normal, sky) * 1.6, 0., 1.); }`]]);
   });
 
   // One texture of an eye seen from the front. The iris lies behind a clear dome: it shifts with the view, is lit from

@@ -39,12 +39,13 @@ export function createPeople({ THREE, base, image }) {
     };
 
     // skin and the small parts of the face share the body points
-    const shade = shadeOf(body, hair ? [...pieces, hair] : pieces), scalp = hair?.a.scalp, bn = normals(v, wholeSkin(body)), flat = t => normals(v, t.t.map(i => t.from[i]));
+    const shade = shadeOf(body, hair ? [...pieces, hair] : pieces), scalp = hair?.a.scalp, under = 1 - .5 * Math.min(1, colour[1] * 5), bn = normals(v, wholeSkin(body)), // skin shows more between light hair
+      flat = t => normals(v, t.t.map(i => t.from[i]));
     const part = n => ({ t: body.a[`${n}.t`], from: body.a[`${n}.from`], uv: body.a[`${n}.uv`] });
     const geometry = (p, n, index) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(pick(v, p.from, 3), 3)); g.setAttribute('normal', attr(pick(n, p.from, 3), 3)); g.setAttribute('uv', attr(p.uv, 2)); g.setAttribute('skinIndex', attr(new Uint16Array(pick(body.a.joints, p.from, 4)), 4)); g.setAttribute('skinWeight', attr(pick(body.a.weights, p.from, 4), 4, true)); g.setIndex(index.length ? Array.from(index) : [...p.t]); return g; };
     moves ||= createMoves(THREE, faces, body); const face = moves.face(body, v, { seed: look.seed, mood: look.mood }), live = face.uniforms;
     const sk = part('skin'), gs = geometry(sk, bn, bareSkin(sk.t, sk.from, pieces)), col = new Float32Array(sk.from.length * 3);
-    sk.from.forEach((b, i) => { col[i * 3] = scalp ? scalp[b] || 0 : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
+    sk.from.forEach((b, i) => { col[i * 3] = scalp ? (scalp[b] || 0) * under : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
     gs.setAttribute('color', attr(col, 3)); gs.setAttribute('lid', attr(pick(body.a.lid, sk.from, 4), 4, true)); moves.tag(gs, sk.from);
     add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, face: live }));
     const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, face: live }), { cast: false });
@@ -59,10 +60,12 @@ export function createPeople({ THREE, base, image }) {
       g.setIndex(Array.from(bareCloth(p.a.lod0, p, pieces.filter(o => o.layer > p.layer && p.layer)))); add('cloth-' + p.name, g, cloths[i]);
     });
     if (hair) {
-      const g = new THREE.BufferGeometry(), d = hair.a.depth;
-      g.setAttribute('position', attr(follow(hair, moved), 3)); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); g.setAttribute('strand', attr(unpack(hair.a.tangent), 3)); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
+      const g = new THREE.BufferGeometry(), d = hair.a.depth; let to = moved;
+      if (hair.sex !== s) { to = moved.slice(); hair.a.swapAt.forEach((b, i) => { for (let c = 0; c < 3; c++) to[b * 3 + c] += hair.a.swap[i * 3 + c]; }); } // grown on the other body
+      g.setAttribute('position', attr(follow(hair, to), 3)); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); g.setAttribute('strand', attr(unpack(hair.a.tangent), 3)); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
       g.setAttribute('skinIndex', attr(new Uint16Array(hair.a.joints), 4)); g.setAttribute('skinWeight', attr(hair.a.weights, 4, true)); g.setIndex(attr(hair.a.lod0, 1));
-      add('hair', g, mats.hair({ map: strand, colour })); add('hair-soft', g, mats.hair({ map: strand, colour, soft: true }), { cast: false, order: 3 });
+      add('hair', g, mats.hair({ map: strand, colour })); const fine = new THREE.BufferGeometry(); for (const k in g.attributes) fine.setAttribute(k, g.attributes[k]); fine.setIndex(attr(hair.a.soft || hair.a.lod0, 1)); // tips and single hairs only
+      add('hair-soft', fine, mats.hair({ map: strand, colour, soft: true }), { cast: false, order: 3 });
     }
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
