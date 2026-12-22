@@ -65,12 +65,6 @@ jobs:
             !/data/npc-4m/
             !/audit/regional-landmarks/
           sparse-checkout-cone-mode: false
-      - name: TEMPORARY measure the cache inside this PR
-        id: seed
-        uses: actions/cache/save@v4
-        with:
-          path: .git
-          key: repo-v1-pr636
       - uses: ./.github/actions/verify
         with:
           mode: pr
