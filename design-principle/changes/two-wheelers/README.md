@@ -31,7 +31,8 @@ Every model has three versions of the same drawing ([side by side](three-version
 | Public bike | 897 for a whole station | 9,474 | 5,280 | 738 |
 
 - Detailed bicycles appear within 14 m (12 m at a station) on medium graphics quality and up. Plain ones reach 45 m (32 m at a station), and low quality uses them up close too.
-- Street scooters are switched by the shared street traffic code. The scooter you drive is always near and shows the detailed version for now.
+- Street scooters are switched by the shared street traffic code. On medium quality and up they are detailed within 25 m, plain to 60 m and far beyond. Low quality uses the plain one up to 60 m. The scooter you drive is always near and shows the detailed version for now.
+- [In the running game](in-game-versions.jpg), enlarged: detailed at 6 m, plain at 35 m and far at 75 m, by day and at night. The switches were checked in the game on both quality levels.
 - These distances are for a 60 degree view and grow while the player zooms in.
 
 ## 한국어
@@ -56,5 +57,6 @@ Every model has three versions of the same drawing ([side by side](three-version
 | 따릉이 | 대여소 전체 897 | 9,474 | 5,280 | 738 |
 
 - 디테일 자전거는 그래픽 품질이 보통 이상일 때 14 m 안(대여소는 12 m)에서 나온다. 일반 버전은 45 m(대여소는 32 m)까지 쓰고, 낮은 품질에서는 가까이서도 쓴다.
-- 도로의 스쿠터는 거리 차량 공용 코드가 버전을 바꾼다. 직접 타는 스쿠터는 늘 가까이 있어 지금은 디테일 버전을 쓴다.
+- 도로의 스쿠터는 거리 차량 공용 코드가 버전을 바꾼다. 중화질 이상에서는 25 m까지 디테일, 60 m까지 일반, 그 밖은 멀리 버전이다. 저화질은 60 m까지 일반 버전이다. 직접 타는 스쿠터는 늘 가까이 있어 지금은 디테일 버전을 쓴다.
+- [실행 중인 게임 화면](in-game-versions.jpg)을 확대한 것으로, 왼쪽부터 6 m 디테일, 35 m 일반, 75 m 멀리이고 위는 낮, 아래는 밤이다. 전환은 두 화질 모두 게임에서 확인했다.
 - 거리는 시야각 60도 기준이고, 확대해서 보면 그만큼 늘어난다.
