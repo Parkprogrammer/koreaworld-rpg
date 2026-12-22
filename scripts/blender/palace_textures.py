@@ -388,10 +388,19 @@ def main(out):
     p = {n: f(H[n]) for n, f in common.items()}
     p.update(white=np.full((32, S, 3), 255.), plaster=plain(64, (238, 232, 218)), floorwood=boards_h(64, (168, 132, 96), 256, (112, 84, 60)),
              plainband=boards_h(64, (156, 120, 84), 512, (112, 84, 58)), wall=wall(256, .10), doors=doors(320, painted=False))
-    save(out, 'palace-atlas', stack(p, old), 2048, 82)
+    # The other halls stretch these strips over long, low plinths and eaves. Keep the granite calm there,
+    # put the bracket sets on dark green, and hold the beam paint back so it does not wash out from afar.
+    st = p['ashlar']; m = np.median(st, (0, 1)); joint = st.mean(2, keepdims=True) < m.mean() * .72
+    p['ashlar'] = np.where(joint, st, m + (st - m) * .3) * np.array([1.0, .975, .93])
+    b = p['gongpo']; red = np.clip((b[..., :1] - b[..., 1:2] * 1.6) / 20, 0, 1) * np.clip((105 - b[..., :1]) / 25, 0, 1)
+    p['gongpo'] = b * (1 - red) + np.array([28, 56, 47]) * red
+    b = p['band']; p['band'] = np.clip((b.mean(2, keepdims=True) + (b - b.mean(2, keepdims=True)) * 1.2) * .86, 0, 255)
+    save(out, 'palace-atlas', stack(p, old), 1024, 86)
     H = dict(ROYAL); p = {n: f(H[n]) for n, f in common.items()}
     p.update(white=np.full((16, S, 3), 255.), lacquer=np.full((16, S, 3), 255.), plaster=plain(32, (232, 224, 206)), floorwood=boards_h(48, (168, 132, 96), 256, (112, 84, 60)),
              plainband=boards_h(48, (156, 120, 84), 512, (112, 84, 58)), wall=wall(192), doors=doors(320), doorswood=doors(160, wood=True), misc=misc(160))
+    st = p['ashlar']; m = np.median(st, (0, 1)); joint = st.mean(2, keepdims=True) < m.mean() * .72
+    p['ashlar'] = np.where(joint, st, m + (st - m) * .5)      # long plinths stretch the grain: too much of it looks like planks
     p = squeeze(p)
     save(out, 'palace-royal', stack(p, ROYAL), 2048, 84)
     # Night: floodlights from the terrace reach the brackets and eaves, lamps stand behind the paper
