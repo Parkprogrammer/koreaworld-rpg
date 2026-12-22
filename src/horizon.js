@@ -125,7 +125,8 @@ export function createHorizon(lists, ground) {
     const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
     // Thin things that are less than a few pixels wide from further away say so in userData.reach (metres).
     if (reach && len(c.x - ex, c.z - ez) > reach + r) return true;
-    return box(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
+    // Stairs and halls below the street can run under a building.
+    return c.y + r > ey - 4 && box(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
   }
 
   // __koopHorizon.enabled = false draws everything again, to compare pictures.

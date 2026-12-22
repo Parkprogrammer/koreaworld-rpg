@@ -183,6 +183,11 @@ export function createShellPool(root, scene, present, fast, horizon) {
     }
     return sb.call(this, r, s, camera, ...a);
   };
+  // Rooms and other scenes shown through the same camera are not behind these buildings.
+  if (horizon) {
+    const sa = scene.onAfterRender;
+    scene.onAfterRender = function (r, ...a) { r.occluded = undefined; return sa?.call(this, r, ...a); };
+  }
   // Static shells share the snapped light projection. Reuse the plane
   // tests until that projection moves. Visibility and upload readiness
   // remain live, and animated casters still render on every shadow pass.
