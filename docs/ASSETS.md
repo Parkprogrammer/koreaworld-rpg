@@ -31,6 +31,8 @@ The rooms, furnishings, window views and light maps are original KO-OP artwork (
 
 ### Some Sevit / 세빛섬
 
+`public/models/heroes/assembly.glb`, `namsan-tower.glb`, `worldcup.glb`, `jamsil-stadium.glb`, `gocheok-dome.glb` and `kspo-dome.glb` are original KO-OP models (CC-BY-SA-4.0). They replace models that were built in code. Rebuild with `gen_hero_assembly.py`, `gen_hero_namsan_tower.py`, `gen_hero_stadiums.py` and `gen_hero_domes.py` in `scripts/blender/`. Plans follow Overture Maps Foundation and OpenStreetMap contributors (ODbL). Public photographs were visual references only and no image pixels are embedded. Facade modules, seat colours, lit windows and weathering are estimates.
+
 `public/models/heroes/sebit.glb` is an original KO-OP model with generated textures (CC-BY-SA-4.0). Rebuild with `node scripts/bake-sebit.mjs` and `node scripts/patches/han-water.mjs --write`. The three building heights, pontoon areas and bridge widths follow the [operator's specifications](https://www.somesevit.co.kr/kr/company/facilities.do). The outlines and footbridges use [OpenStreetMap contributors](https://www.openstreetmap.org/way/305677067) (ODbL). The [Seoul Institute photograph](https://data.si.re.kr/photo/06o03103ba62000) and [Seoul city night views](https://english.seoul.go.kr/sevit/) are visual references only. Facades, roof details, planting, moorings, boat positions, shore grades, lighting and reflections are estimates.
 
 세빛섬 모델과 텍스처는 KO-OP가 직접 제작했습니다. 가빛섬, 채빛섬, 솔빛섬의 높이와 부체 면적, 다리 폭은 운영사 공개 제원을 따랐고 섬과 다리의 배치는 오픈스트리트맵 기여자 자료를 참고했습니다. 서울연구원과 서울시 사진은 형태와 색을 확인하는 데만 사용했습니다. 외벽, 옥상, 조경, 선착장과 배의 위치, 다리 경사, 야간 조명과 물에 비치는 모습은 추정해 구현했습니다.

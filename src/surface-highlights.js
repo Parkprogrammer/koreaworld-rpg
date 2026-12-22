@@ -494,11 +494,6 @@ float handDistance(vec2 p, float turns, float radius) {
 // Three local axes in metres. Tablet centres are taken from the exported
 // timber faces. Calibrate after changing quantization or rebuilding a GLB.
 const royalTablets = {
-  'palace-gyeongbokgung': {
-    frame: [-266.895172,-6.92,-410.598267,.0524330959],
-    rows: ['殿政勤'],
-    faces: [[19.254,14.363,166.885,4.8,1.6,.04008]],
-  },
   'palace-deoksugung': {
     frame: [-61.6194954,-5.06,-93.6471634,.0117739141],
     rows: ['殿和中'],
@@ -1125,7 +1120,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
-  if (royalTablets[id] || /^palace-(gyeongbokgung|deoksugung|changdeokgung|changgyeonggung|huwon)$/.test(id))
+  if (royalTablets[id] || /^palace-(deoksugung|changdeokgung|changgyeonggung|huwon)$/.test(id))
     return courtFinish(m, royalTablets[id]);
   if (id === 'changdeokgung' || id === 'changdeokgung-donhwamun') return palaceLight(m,id !== 'changdeokgung');
   if (id === 'busan-station-ktx' && m.name === 'BusanStationKtx_panel') return busanConcourse(m);
