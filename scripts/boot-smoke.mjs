@@ -9,8 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+// SMOKE_URL checks a page that is already published (scripts/live-check.mjs) in place of dist/.
+const live = process.env.SMOKE_URL;
 const DIST = path.resolve('dist');
-if (!fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
+if (!live && !fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -19,13 +21,14 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
-await new Promise(r => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+if (!live) await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = live || `http://127.0.0.1:${server.address().port}/`;
 
 const py = `
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
+base = url.split("?")[0]
 errors = []
 args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"]
 # On CPU-only hosts, Chromium can composite the page in software and keep SwiftShader for WebGL.
@@ -46,7 +49,7 @@ with sync_playwright() as p:
           if any(s in req.url for s in ("/tools/pc/", "/apps/unreal/", "/pc-ue/", "/out/pc/", "/pc-staging/", "/web-staging/", "/pc-native/", "/pc-export/")) else None)
     # Pages reuses an address for ten minutes, so a module without its content key can be older than the game.
     pg.on("request", lambda req: errors.append("Module without a content key: " + req.url)
-          if req.url.startswith(sys.argv[1]) and req.url.endswith(".js") and "/assets/" not in req.url else None)
+          if req.url.startswith(base) and req.url.endswith(".js") and "/assets/" not in req.url else None)
     pg.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     t0 = time.time()
     if os.environ.get("BOOT_TRACE"):
@@ -57,7 +60,7 @@ with sync_playwright() as p:
         })""")
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
     if hosted:
-        url += "?touch=0&lowspec=1"
+        url += ("&" if "?" in url else "?") + "touch=0&lowspec=1"
     pg.goto(url, wait_until="domcontentloaded", timeout=20000)
     try:
         pg.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=60000)

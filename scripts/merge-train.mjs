@@ -33,14 +33,19 @@ function api(path, ...args) {
   }
 }
 
-// May this PR board now? { go }, { wait: reason } or { out: reason }.
-export function admit(pr, run, labelled) {
+// May this PR board now? { go }, { wait: reason } or { out: reason }. `runs` are its CI runs on this commit, newest first.
+export function admit(pr, runs, labelled) {
   if (pr.draft) return { wait: 'draft' };
   if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
-  if (!run || run.status !== 'completed' || run.conclusion === 'cancelled') return { wait: 'its own checks are not finished' };
-  if (run.conclusion !== 'success') return { out: 'Its own checks failed: ' + run.html_url };
-  // Someone outside could push after a maintainer has read and labelled the PR.
-  if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(run.created_at)))
+  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
+  // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
+  const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+  // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
+  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Merge `main` into the branch.' };
+  if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
+  if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
+  // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(runs.at(-1).created_at)))
     return { out: 'New commits arrived after the label. Read them and add the label again.' };
   return { go: true };
 }
@@ -61,6 +66,9 @@ export function tooCostly(body, files) {
   const over = Object.entries(sum).filter(([unit, n]) => n > most[unit] + 1e-9);
   return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
 }
+
+// Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
+export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
 
 // Suspects are groups known to fail together. Everyone else rides in one group.
 export function nextTrials(ready, suspects, max = lanes) {
@@ -140,10 +148,10 @@ function waiting() {
   }
   return found.map(({ number }) => {
     const pr = api('pulls/' + number);
-    const run = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=10`).workflow_runs[0];
+    const runs = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=30`).workflow_runs;
     const fork = pr.head.repo?.full_name !== pr.base.repo.full_name;
     const labelled = fork && api(`issues/${number}/events?per_page=100`).filter(e => e.event === 'labeled' && e.label.name === label).pop()?.created_at;
-    return { pr, ...admit(pr, run, labelled) };
+    return { pr, ...admit(pr, runs, labelled) };
   });
 }
 
@@ -243,6 +251,8 @@ const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('r
 export function publishing(runs, main, now, hurry) {
   const last = runs.find(r => r.conclusion !== 'cancelled');
   if (last?.head_sha === main && (last.status !== 'completed' || last.conclusion === 'success')) return 'done';
+  // Twice in a row the same build failed or did not start on the site: it waits for a repair.
+  if (runs.filter(r => r.head_sha === main && r.conclusion === 'failure').length > 1) return 'done';
   return !last || hurry || now - Date.parse(last.created_at) >= 20 * 60e3 ? 'now' : 'later';
 }
 
@@ -260,9 +270,21 @@ function publish(hurry) {
   return state;
 }
 
-// Land a passed result. Returns false when main moved in a way that needs more checks.
+// The checks take minutes. Who was closed, lost the label or states a larger cost meanwhile does not land.
+// A PR with a newer commit lands as checked, because it asked to, and keeps its label for the rest.
+export function withdrawn(aboard, fresh, files) {
+  return aboard.filter((p, i) => {
+    const { state, labels, body } = fresh[i], has = name => labels.some(l => l.name === name);
+    return state !== 'open' || !has(label) || !has(urgent) && !!tooCostly(body, files[i]);
+  }).map(p => p.number);
+}
+
+// Land a passed result. Returns false when main moved in a way that needs more checks, or when somebody aboard was withdrawn.
 function land(base, tip, aboard) {
   for (let i = 0; i < 4; i++) {
+    const fresh = aboard.map(p => api('pulls/' + p.number));
+    const gone = withdrawn(aboard, fresh, aboard.map(p => git('diff', '--name-only', base + '...' + p.head.sha).split('\n')));
+    if (gone.length) { say('Withdrawn during the checks: ' + gone.map(n => '#' + n).join(', ') + '. The others ride again.'); return false; }
     const now = mainNow();
     let out = tip;
     if (now !== base) {
@@ -274,7 +296,7 @@ function land(base, tip, aboard) {
     // Never forced: git refuses if main moved in between.
     try { git('push', '--quiet', 'origin', out + ':refs/heads/main'); } catch (e) { say('Push refused: ' + String(e.stderr).slice(-300)); continue; }
     say('Landed ' + aboard.map(p => '#' + p.number).join(', ') + ' at ' + out.slice(0, 10));
-    aboard.forEach(p => unlabel(p.number));
+    aboard.forEach((p, k) => { if (fresh[k].head.sha === p.head.sha) unlabel(p.number); });
     publish(aboard.some(p => p.labels?.some(l => l.name === urgent)));
     return true;
   }
@@ -285,9 +307,12 @@ async function run() {
   const told = new Map();
   let suspects = [], lost = 0;
   let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
+  const script = () => git('rev-parse', mainNow() + ':scripts/merge-train.mjs'), mine = git('rev-parse', 'HEAD:scripts/merge-train.mjs');
   for (;;) {
+    // This job can run for hours. The next one is already queued, and it starts with the repaired script.
+    if (script() !== mine) return say('The train script changed on main. The next run takes over.');
     const list = waiting(), ready = new Map();
-    for (const w of list) {
+    for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
       else if (w.go) ready.set(w.pr.number, w.pr);
       else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
@@ -344,7 +369,7 @@ async function run() {
       else if (ok) {
         if (results[i].landed) continue;
         passed.push({ prs: aboard, base, tip });
-        say('Passed, but main moved under it. Only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
+        say('Passed, but not landed. If main moved, only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
       } else {
         say('Failed ' + numbers.map(n => '#' + n).join(', ') + ': ' + url);
         // Nobody aboard broke these. The PRs keep their places until a repair of main joins them.

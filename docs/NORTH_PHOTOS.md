@@ -233,6 +233,49 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 | 팔을 뻗은 자세 / Extended arm | [Commons 57298493](https://commons.wikimedia.org/?curid=57298493) |
 | 도로 가장자리 보도에서의 자세 / Posture on the pavement beside a road | [Commons 21298460](https://commons.wikimedia.org/?curid=21298460) |
 
+<a id="station-gardens"></a>
+
+### 평양역 광장의 나무와 교통섬 / Trees and the traffic island at Pyongyang Station
+
+[역 전경](https://commons.wikimedia.org/?curid=141044416)과 [정면에서 본 화단](https://commons.wikimedia.org/?curid=31723097)에는 낮은 돌 경계, 띠 모양의 꽃밭, 짧게 다듬은 울타리와 여러 층으로 둥글게 깎은 관목이 보인다. 첫 사진에서 갈라진 등기구와 기둥 아래쪽의 파란 칠을 참고했다. [역 앞 가로수](https://commons.wikimedia.org/?curid=12143770)와 [전차 옆 나무](https://commons.wikimedia.org/?curid=131748130)를 보고 키가 큰 나무와 옆으로 가지를 펼친 나무의 비율을 추정했다.
+
+The [station view](https://commons.wikimedia.org/?curid=141044416) and [front view of the island](https://commons.wikimedia.org/?curid=31723097) show a low kerb, flowers, a clipped hedge and staggered pads of round topiary. The first view also shows a forked light with a blue foot. [Trees on the approach](https://commons.wikimedia.org/?curid=12143770) and [a view from the tram line](https://commons.wikimedia.org/?curid=131748130) guided the proportions of tall and spreading crowns.
+
+[벤치 옆](https://www.openstreetmap.org/way/42403178), [북쪽](https://www.openstreetmap.org/way/42403173), [남동쪽](https://www.openstreetmap.org/way/42403181) 공원 안의 나무 위치와 [잔디 교통섬](https://www.openstreetmap.org/way/411125629)의 경계는 OpenStreetMap에서 가져왔다. 나무 66그루 중 55그루를 배치했다. 게임의 보도와 겹치거나 기존 나무에 너무 가까운 곳은 비웠다. 교통섬 둘레의 가로등 네 곳 중 차도와 겹치지 않는 두 곳만 썼다. 수종, 흰 칠의 높이, 돌 테두리, 꽃 색과 계절별 모양은 추정이다. 사진의 화소는 쓰지 않았다.
+
+OpenStreetMap supplies the tree points [by the benches](https://www.openstreetmap.org/way/42403178), [to the north](https://www.openstreetmap.org/way/42403173) and [to the southeast](https://www.openstreetmap.org/way/42403181), and the [grass island](https://www.openstreetmap.org/way/411125629). Of 66 mapped trees, 55 fit the pavement and existing planting. Two of four mapped lamps around the island stand clear of the game road. Species, whitewash height, stone edging, flower colours and seasonal appearance are estimates. No photograph pixels are included.
+
+[같은 역 전경](https://commons.wikimedia.org/?curid=141044416) 왼쪽을 보면 노란 판에 검은 화살표가 있고 그 오른쪽에 역삼각형 표지가 서 있다. 게임에서는 차도 쪽을 향해 낮은 판 두 장을 세워 잔디 경계를 따랐다. 사진에서 보이지 않는 뒷면의 금속 가로대와 고정구, 정확한 위치와 치수, 밤에 반사되는 밝기는 추정이다.
+
+At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
+
+<a id="park-seats"></a>
+
+### 공원의 돌벤치와 쓰레기통 / Granite benches and street bins
+
+[만수대 분수공원](https://commons.wikimedia.org/?curid=26361898) 사진에서 밝은 돌판 한 장을 두 돌기둥에 걸친 등받이 없는 의자를 볼 수 있다. [다른 공원 사진](https://commons.wikimedia.org/?curid=31723352)도 낮은 좌판의 비율을 잡는 데 참고했다. [영광역 계단 옆](https://commons.wikimedia.org/?curid=99356999)의 녹색 통에는 위와 옆이 열린 테두리, 세로 판재와 노란 그림 표지가 보인다. 게임에서는 이 형태를 직접 그렸다.
+
+The [Mansudae Fountain Park photograph](https://commons.wikimedia.org/?curid=26361898) shows a light, backless slab on two stone piers. A [second park view](https://commons.wikimedia.org/?curid=31723352) helps estimate the proportions. The green basket [beside the steps of Yonggwang Station](https://commons.wikimedia.org/?curid=99356999) has a top opening, a side slot, vertical strips and a yellow pictogram. The meshes, paint and pictogram are original.
+
+위치는 OpenStreetMap의 공공장소에 표시된 `amenity=bench`와 `amenity=waste_basket` 점에서 가져왔다. [평양역 앞 공원](https://www.openstreetmap.org/way/42403178)의 [벤치](https://www.openstreetmap.org/node/11246061389)와 [역 부근의 쓰레기통](https://www.openstreetmap.org/node/2887308676)이 그 예다. 자료에 없는 크기, 재료와 방향은 추정했다. 사진과 같은 형태가 각 지점에 설치되어 있는지는 확인되지 않았다.
+
+OpenStreetMap `amenity=bench` and `amenity=waste_basket` nodes locate the objects in public space. Examples include a [bench](https://www.openstreetmap.org/node/11246061389) in the [park outside Pyongyang Station](https://www.openstreetmap.org/way/42403178) and a [bin near the station](https://www.openstreetmap.org/node/2887308676). Dimensions, materials and orientation are estimates. The photographs do not establish the design at every location.
+
+### 평양의 길가 매점 / Pyongyang street kiosks
+
+[청량음료 매점](https://commons.wikimedia.org/?curid=31721107)의 흰 골판 벽, 짙은 녹색 처마, 콘크리트 기단과 미닫이창을 살폈다. [여러 판매창이 이어진 사진](https://commons.wikimedia.org/?curid=31720983)에서는 창 위의 작은 간판과 창가의 안내 종이, 꽃병을 참고했다. 39.02721, 125.72786 근처에서는 나란히 선 두 매점의 창과 옆문, 뒷벽을 돌아볼 수 있다.
+
+The [drinks kiosk](https://commons.wikimedia.org/?curid=31721107) shows white ribbed siding, a dark green fascia, a concrete plinth and sliding windows. The [row of service windows](https://commons.wikimedia.org/?curid=31720983) shows small signs, paper notices and a vase. Walk around the pair near 39.02721, 125.72786 to see the windows, service doors and rear walls.
+
+| 지도에 표시된 매점 / Mapped kiosks | 게임에서의 추정 용도 / Illustrative use |
+| --- | --- |
+| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료 / Drinks |
+| [4816593630](https://www.openstreetmap.org/node/4816593630), [9044420273](https://www.openstreetmap.org/node/9044420273), [9044465357](https://www.openstreetmap.org/node/9044465357) | 잡화 / Dry goods |
+
+OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나 도로를 향해 판매창을 돌리고, 보행로와 겹치거나 지면 높이 차가 큰 후보는 제외했다. 사진 속 매점과 개별 지점의 일치 여부는 확인하지 못했다. 외벽 치수, 간판 문구, 진열 상품과 가려진 면은 추정했다. 판매와 인구 통계에는 연결하지 않는다.
+
+Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
+
 <a id="exhibition-stall"></a>
 
 ### 평양 전람회장의 간식 매대 / Pyongyang trade fair stalls

@@ -4,7 +4,7 @@ import * as TSL from 'three/tsl';
 import { NoToneMapping, NormalBlending, BackSide, DoubleSide, TangentSpaceNormalMap } from 'three/webgpu';
 import { parse, preprocess } from './facade-glsl-parse.js';
 import { Program, uniformOf, uniformValue } from './facade-glsl.js';
-import { MirrorNode } from './mirror.js';
+import { MirrorNode, openMirror } from './mirror.js';
 
 const { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, emissive, float, frontFacing, batchColor, materialReference, modelViewMatrix, modelWorldMatrix, normalLocal, normalViewGeometry, output, positionLocal, positionView, property, screenCoordinate, uv, vec3, vec4 } = TSL;
 
@@ -39,7 +39,9 @@ function definesFor(material, builder) {
   if (side === BackSide) d.FLIP_SIDED = true;
   if (material.flatShading) d.FLAT_SHADED = true;
   if (!material.transparent && material.blending === NormalBlending && !material.alphaToCoverage) d.OPAQUE = true;
-  if (renderer.toneMapping !== NoToneMapping) d.TONE_MAPPING = true;
+  // Stills drawn aside (portraits, garage) go to a target of their own, where WebGL applies no tone mapping.
+  // The world pass maps tones at its very end. It is the only one with several outputs.
+  if (renderer.getMRT() || renderer.toneMapping !== NoToneMapping && (!renderer.builds?.scenes || renderer.builds.scenes.includes(scene))) d.TONE_MAPPING = true;
   if (builder.environmentNode || material.envMap) d.USE_ENVMAP = true;
   const lights = lightsOf(builder);
   d.NUM_DIR_LIGHTS = lights.dir.length;
@@ -79,6 +81,7 @@ function skinMatrix(object) {
 const entry = (list, at) => { const t = TSL.textureLoad(list), wide = TSL.int(TSL.textureSize(t, 0).x).toConst(); return float(TSL.textureLoad(list, TSL.ivec2(at.mod(wide), at.div(wide))).x); };
 // The place of an entry of a batch: four texels, one per column, as in batching_pars_vertex.
 const placeOf = (list, id) => { const wide = TSL.int(TSL.textureSize(TSL.textureLoad(list), 0).x).toConst(), at = TSL.int(id).mul(4).toConst(); return TSL.mat4(...[0, 1, 2, 3].map(i => TSL.textureLoad(list, TSL.ivec2(at.mod(wide).add(i), at.div(wide))))); };
+const tintOf = (list, id) => { const wide = TSL.int(TSL.textureSize(TSL.textureLoad(list), 0).x).toConst(), at = TSL.int(id).toConst(); return TSL.textureLoad(list, TSL.ivec2(at.mod(wide), at.div(wide))); };
 
 // The batch node of Three brings the list up to date before a draw. These meshes do without that node.
 const updateDraws = builder => { const format = builder.renderer.backend.isWebGPUBackend ? 'merged' : 'multiDraw'; TSL.OnObjectUpdate(({ object, camera, material }) => object._updateDrawParameters(camera, object.geometry, material, format)); };
@@ -98,6 +101,7 @@ const mapMatrix = m => { if (m?.matrixAutoUpdate) m.updateMatrix(); return m?.ma
 // each: several materials share this program with uniforms of their own.
 export const portEach = (node, shader, material) => portPatched(node, shader, material, true);
 export function portPatched(node, shader, material, each = false) {
+  openMirror(material, shader);
   const U = shader.uniforms, own = {};
   uniforms.set(material, U);
   uniforms.set(node, U);
@@ -151,7 +155,7 @@ export function portPatched(node, shader, material, each = false) {
   const clip = /gl_Position(\.\w+)?\s*[-+*]?=/.test(shader.vertexShader) ? property('vec4', 'kgClip') : null;
   const setupPosition = node.setupPosition;
   // A mesh that only borrows the draw list of a batch: its shader looks up the entry and places the vertex alone.
-  const loose = /getIndirectIndex\s*\(\s*gl_DrawID/.test(shader.vertexShader);
+  const loose = /getIndirectIndex\s*\(\s*gl_DrawID/.test(shader.vertexShader) && !shader.vertexShader.includes('#include <batching_vertex>');
   const vertexProgram = builder => {
     const defines = definesFor(material, builder), { geometry, object } = builder;
     // One node for the patch and for the transform. A second one would bind the same buffer again.
@@ -177,7 +181,10 @@ export function portPatched(node, shader, material, each = false) {
       if (loose && n === 'gl_DrawID') return { t: 'int', n: TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex) };
       if (loose && n === 'getIndirectIndex()') return { t: 'float', n: entry(object._indirectTexture, args[0].n) };
       if (n === 'getIndirectIndex()') return { t: 'int', lit: 0 };
-      if (n === 'getBatchingColor()') return { t: 'vec4', n: vec4(vec3(batchColor), 1) };
+      // Read here and not from Three's batch node, which runs after the first lines of a patch.
+      if (n === 'getBatchingColor()') return { t: 'vec4', n: object._colorsTexture ? tintOf(object._colorsTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))) : vec4(vec3(batchColor), 1) };
+      if (n === 'skinIndex' && object.isSkinnedMesh) return { t: 'vec4', n: vec4(attribute('skinIndex', 'uvec4')) };
+      if (n === 'skinWeight' && object.isSkinnedMesh) return { t: 'vec4', n: attribute('skinWeight', 'vec4') };
       if (n === 'skinMatrix') return skin ||= { t: 'mat4', n: skinMatrix(object).toVar() };
       if (n === 'gl_DrawID') return { t: 'int', lit: 0 };
       if (n === 'vViewPosition' || n === 'vNormal' || n === 'vFogDepth') return { t: n === 'vFogDepth' ? 'float' : 'vec3', drop: true, n: vec3(0) };
@@ -316,7 +323,7 @@ export function portPatched(node, shader, material, each = false) {
     const reflected = b => scope.set('reflectedLight', { t: 'ReflectedLight', f: Object.fromEntries(Object.entries(b.context.reflectedLight).map(([k, n]) => [k, { t: 'vec3', n }])) });
     // Written between the lights and their use: the reflected sky.
     model.indirect = function (b) {
-      for (const n of ['radiance', 'irradiance']) scope.set(n, { t: 'vec3', n: b.context[n] });
+      for (const n of ['radiance', 'irradiance', 'iblIrradiance']) scope.set(n, { t: 'vec3', n: b.context[n] });
       if (split) {
         reflected(b);
         scope.set('directLight', { t: 'IncidentLight', f: { color: { t: 'vec3', n: sun.color }, direction: { t: 'vec3', n: sun.direction }, visible: { t: 'bool', lit: true } } });

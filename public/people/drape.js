@@ -36,6 +36,26 @@ function posed({ position: p, joints: j, weights: w }, moves, delta) {
   return out;
 }
 
+// A seated shape was draped over thighs of the reference length. On a longer leg the cloth that bends around the knee hung on points
+// further up and came too short, so the knee stood out of a skirt. Here each point goes as far along the thigh as the leg is longer.
+// was: positions of the cloth and of the joints (three numbers each, in the order of `list`) on the reference body.
+const KNEE = 1.3;               // the knee itself grows with the leg and stands further out still
+export function lengthen(upper, delta, was, list) {
+  const at = n => list.findIndex(b => b.name === n), legs = ['L', 'R'].map(s => {
+    const h = at(`UpperLeg.${s}`), k = at(`LowerLeg.${s}`), h1 = list[h].bindP, h0 = Array.from(was.joints.slice(h * 3, h * 3 + 3)), a = sub(list[k].bindP, h1), b = sub(Array.from(was.joints.slice(k * 3, k * 3 + 3)), h0);
+    return { h0, h1, u0: unit(b), u1: unit(a), from: Math.hypot(...b), more: (Math.hypot(...a) - Math.hypot(...b)) * KNEE };
+  }), side = list.map(b => (/^(UpperLeg|Skirt)/.test(b.name) ? 'LR'.indexOf(b.name.at(-1)) : -1));
+  if (legs.every(l => l.more < .002)) return;          // on shorter legs the cloth is long enough as it is
+  for (let i = 0; i < delta.length; i += 3) {
+    const w = [0, 0]; for (let k = i / 3 * 4, e = k + 4; k < e; k++) { const s = side[upper.joints[k]]; if (s >= 0) w[s] += upper.weights[k] / 255; }
+    const add = [0, 0, 0]; for (let s = 0; s < 2; s++) if (w[s]) {
+      const { h0, h1, u0, u1, from, more } = legs[s]; let a0 = 0, a1 = 0; for (let c = 0; c < 3; c++) { a0 += (was.position[i + c] + delta[i + c] - h0[c]) * u0[c]; a1 += (upper.position[i + c] + delta[i + c] - h1[c]) * u1[c]; }
+      const t = Math.min(1, Math.max(0, a0 / from)), k = (a0 + more * t - a1) * Math.min(1, t * 4) * w[s]; for (let c = 0; c < 3; c++) add[c] += u1[c] * k;
+    }
+    for (let c = 0; c < 3; c++) delta[i + c] += add[c];
+  }
+}
+
 // upper: { position, joints, weights, index, weld } of the jacket, delta: what sitting adds to it, changed in place. lowers: the
 // same of what is worn under it. short: a jacket that ends at the hips. A chair may be lower or higher than the one of the draping, so two heights of the knees are
 // looked at. trunk: also lift what lies on the belly; the band of a skirt stays at the waist. Returns how many points were lifted, and how many of them still had to move in the last round.
@@ -117,4 +137,24 @@ function iron(up, mine, seam, index, push, rounds) {
     for (let g = 0; g < n; g++) if (here[g] && near[g]) for (let c = 0; c < 3; c++) at[g * 3 + c] += .7 * (sum[g * 3 + c] / near[g] - at[g * 3 + c]);
   }
   for (let i = 0; i < push.length; i++) push[i] = at[i] - was[i];
+}
+
+// A skirt on somebody lying down does not keep its bell: it comes to rest on the legs and spreads on the ground beside them.
+// The legs are taken as they stand, seen from the front, as a map of heights. Returns what lying adds to every point.
+const SQUARE = .025, SLOPE = 1.3, LOOSE = .02, FOLDS = .08, GROUND = .13; // metres: squares of the map, air over the skin, from the hip joint to the ground behind; how steeply cloth falls from a leg, what is left of its folds
+export function resting({ position: q }, { position: v, joints }, list) {
+  const at = n => list.find(b => b.name === n).bindP, [, y0, z0] = at('UpperLeg.L'), top = y0 + .12, other = list.map(b => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger|Foot|Toe/.test(b.name)); // toes point forwards here, not up
+  const W = 64, H = Math.ceil((top + .2) / SQUARE), map = new Float32Array(W * H).fill(-GROUND), out = new Float32Array(q.length), col = x => x / SQUARE + W / 2, row = y => (top - y) / SQUARE;
+  for (let i = 0; i < v.length; i += 3) { const r = Math.round(row(v[i + 1])), c = Math.round(col(v[i])); if (r >= 0 && r < H && c >= 0 && c < W && !other[joints[i / 3 * 4]]) map[r * W + c] = Math.max(map[r * W + c], v[i + 2] - z0 + LOOSE); }
+  const fall = SLOPE * SQUARE, pass = (i, j) => { map[i] = Math.max(map[i], map[j] - fall); };                   // cloth hangs from every high point to all sides
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { if (c) pass(r * W + c, r * W + c - 1); if (r) pass(r * W + c, r * W + c - W); }
+  for (let r = H - 1; r >= 0; r--) for (let c = W - 1; c >= 0; c--) { if (c < W - 1) pass(r * W + c, r * W + c + 1); if (r < H - 1) pass(r * W + c, r * W + c + W); }
+  for (let n = 0, from; n < 2; n++) { from = map.slice(); for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { let sum = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) sum += from[(r + a) * W + c + b]; map[r * W + c] = sum / 9; } } // no steps from square to square
+  const clamp = (x, m) => Math.min(m, Math.max(0, x));
+  for (let i = 0; i < q.length; i += 3) {
+    const k = clamp((top - q[i + 1]) / .15, 1); if (!k) continue; const x = clamp(col(q[i]), W - 1.001), y = clamp(row(q[i + 1]), H - 1.001), c = Math.floor(x), r = Math.floor(y), a = x - c, b = y - r, m = r * W + c;
+    const high = (map[m] * (1 - a) + map[m + 1] * a) * (1 - b) + (map[m + W] * (1 - a) + map[m + W + 1] * a) * b, z = q[i + 2] - z0, to = z > high ? high + (z - high) * FOLDS : z < -GROUND ? -GROUND + (z + GROUND) * FOLDS : z;
+    out[i + 2] = (to - z) * k * k * (3 - 2 * k);
+  }
+  return out;
 }

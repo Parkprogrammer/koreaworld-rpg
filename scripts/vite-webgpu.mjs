@@ -2,6 +2,7 @@
 // npm run build && npm run build:webgpu, then npm run preview:webgpu.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { skipStillMatrices } from './vite-three-lean.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const own = f => path.join(root, 'src/webgpu', f);
@@ -19,6 +20,11 @@ const EDITS = {
   ],
   'src/environment.js': [
     ["import { Sky } from 'three/addons/objects/Sky.js';", "import { Sky } from './webgpu/sky.js';"],
+  ],
+  // Signs light the pavement, see src/webgpu/light/lamp-sources.js. Only here are their colours still known.
+  'src/signs.js': [
+    ["import { dropCpu } from './zero-hitch.js';", "import { dropCpu } from './zero-hitch.js'; import { signLamp } from './webgpu/light/lamp-sources.js';"],
+    ["signNames.push(name);", "signNames.push(name); const lit = signLamp(it, signStyle(it), BRAND_STYLE[name]?.[0] || V_BG[hashStr(name) % V_BG.length]); if (lit) (signNames.lamps ||= []).push(lit);"],
   ],
   // Street names are written into the GL texture one by one, see src/webgpu/cells.js.
   'src/traffic/index.js': [["  signMesh.onBeforeRender = r => {\n", `  if (sQ) signMesh.onBeforeRender = cellPicture(signTex, sQ, 512, 128, 4, (cx, c, v) => {
@@ -44,6 +50,8 @@ export const THREE_EDITS = [
 			if ( renderTarget !== null && renderer.getMRT() !== null && fragmentNode.isOutputStructNode !== true ) {
 				resultNode = renderer.getMRT().merge( { outputNodes: { output: this.setupOutput( builder, vec4( this.fragmentNode ) ) }, blendModes: {}, clearColors: {} } );
 			}`],
+  // An object that was already drawn when a lamp with a shadow joins the scene has no notes for that lamp yet.
+  ['const lightData = renderObjectData.lights[ i ];', 'const lightData = renderObjectData.lights[ i ] ||= {};'],
 ];
 
 export function webgpuPlugin() {
@@ -51,6 +59,8 @@ export function webgpuPlugin() {
     name: 'koop-webgpu',
     enforce: 'pre',
     transform(code, id) {
+      // Objects that stand still keep their matrices, as in the normal build.
+      if (/three[\\/]build[\\/]three\.core\.js$/.test(id)) return { code: skipStillMatrices(code), map: null };
       const three = /three[\\/]build[\\/]three\.tsl\.js$/.test(id);
       if (three) {
         for (const [from, to] of THREE_EDITS) {
