@@ -19778,8 +19778,8 @@
     {
       "path": "models/heroes/myeongdong-cathedral.glb",
       "watermarkId": "models/heroes/myeongdong-cathedral.glb",
-      "sha256": "8aea760a50e707519097bcfa743655f5160fe588796bf9093016c9e01313181b",
-      "bytes": 288440,
+      "sha256": "1341d6a2618fca1d7fd53f21b9c1c0baf9203fec7c74cfae45ca43eb2feb007e",
+      "bytes": 596832,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
