@@ -108,6 +108,15 @@ export function createCarjack(g) {
     if (who?.motion && !who.parked && !who.reck) who.motion[2] = max(who.motion[2], 3 + random() * 4);
     st.seat = knockCtl;
   }
+  // 터진 차에서 내린 운전자: 폭발에 밀려 차 반대쪽으로 넘어졌다가 일어난다(속도는 추정)
+  let inWreck = false;
+  function stepBlast() {
+    const was = inWreck; inWreck = !!C.wrecked && st.mode === 'drive';
+    if (!was || inWreck || st.mode !== 'walk' || knock || jack || exitA || C.boat || P.y > ground(P) + 1) return;
+    const dx = P.x - C.pos.x, dz = P.z - C.pos.z, d = hypot(dx, dz) || 1;
+    knock = { vx: dx / d * 4.2, vz: dz / d * 4.2, vy: 2.6, spin: 3, roll: random() < .5 ? -1 : 1, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: false };
+    P.y += .15; st.vy = 0; st.onGround = false; velVec.set(0, 0, 0); shake = .4; st.seat = knockCtl;
+  }
   function knockCtl(dt) {
     const k = knock, person = g.getPerson();
     if (!k || st.mode !== 'walk' || jack || exitA) { if (k) { knock = null; person?.rotation.set(0, st.yaw, 0); } if (st.seat === knockCtl) st.seat = null; return false; }
@@ -301,7 +310,7 @@ export function createCarjack(g) {
     if (st.mode !== 'walk' || jack || G().traffic?.riding) return null;
     // 내 차가 더 가까우면 F는 원래대로 내 차에 탄다
     const sp = curSpec();
-    if (sp) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
+    if (sp && abs(C.pos.y - P.y) < 5) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
     for (const ag of agents()) {
       if (!ag.active || !ag.edge || !ag.model || ag.skid || ag.condition === 0) continue;
       const m = ag.motion; if (abs(m[5] - P.y) > 2.2) continue;
@@ -792,13 +801,14 @@ export function createCarjack(g) {
     const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1;
     g.setMode('walk'); radioOn(-1);
     coast = { id:C.id, vx, vz, v:0, tip:side, t:0, vy:max(0,C.vy||0) };
+    C.vy = 0; C.tipped = true;
     P.set(C.pos.x + side*fz, C.pos.y+.7, C.pos.z-side*fx);
     const person = g.getPerson(); person.visible = true; person.position.copy(P);
     fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side };
     st.vy = min(6,2+hit.imp*.23); st.onGround = false; shake = .32;
   }
   function stepCoast(dt) {
-    if (!coast || st.mode === 'drive') { coast = null; return; }
+    if (!coast || st.mode === 'drive') { coast = null; C.tipped = false; return; }
     const F = fl(), sp = curSpec(); if (!sp) { coast = null; return; }
     if (coast.tip) {
       if (C.id !== coast.id) { coast = null; return; }
@@ -812,7 +822,7 @@ export function createCarjack(g) {
       if (C.pos.y <= floor) {
         const k = max(0,1-6*dt/(hypot(b.vx,b.vz)||1));
         b.vx *= k; b.vz *= k; b.vy = 0;
-        if (b.t > .4 && hypot(b.vx,b.vz) < .1) coast = null;
+        if (b.t > .4 && hypot(b.vx,b.vz) < .1) { coast = null; C.roll = b.tip*PI*.5; }
       }
       F.root.position.copy(C.pos);
       F.root.rotation.set(0,C.yaw,b.tip*roll,'YXZ');
@@ -823,7 +833,8 @@ export function createCarjack(g) {
     const hit = g.coll?.push?.(C.pos, clamp(sp.width * 0.88, 1.1, 2.6), C.pos.y + 0.6);
     if (hit) { C.onHit?.(abs(coast.v), -hit.nx, -hit.nz); coast.v *= -0.2; shake = 0.15; }
     coast.v = coast.v * exp(-0.5 * dt) - Math.sign(coast.v) * 2.5 * dt;
-    C.pos.y = g.surfaceAt(C.pos.x, C.pos.z, C.pos.y + 1, 3.2);
+    const gy = g.surfaceAt(C.pos.x, C.pos.z, C.pos.y + 1, 3.2);
+    if (!C.vy && C.pos.y - gy < .5) C.pos.y = gy; // 떠 있는 동안은 fleet.js drop()이 떨어뜨린다
     F.root.position.copy(C.pos);
     if (abs(coast.v) < 0.4) coast = null;
   }
@@ -1622,7 +1633,7 @@ export function createCarjack(g) {
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
       if (C.eject) ejectRider();
-      stepCoast(lastDt); stepNpc(lastDt);
+      stepBlast(); stepCoast(lastDt); stepNpc(lastDt);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
