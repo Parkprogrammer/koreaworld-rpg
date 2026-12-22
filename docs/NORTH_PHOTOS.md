@@ -249,6 +249,16 @@ OpenStreetMap supplies the tree points [by the benches](https://www.openstreetma
 
 At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
 
+<a id="hwanggumbol"></a>
+
+### 황금벌역의 시계와 길가 화단 / Hwanggumbol clock and flower beds
+
+[정면과 왼쪽 벽](https://commons.wikimedia.org/?curid=31723351)을 보면 반원창 사이에 시계가 걸려 있다. 현관 위 역명은 한 글자씩 떨어져 있다. 보도에 면한 흰 화단은 낮은 꽃밭과 조금 더 높은 화분을 번갈아 놓았다. [교차로 건너편](https://commons.wikimedia.org/?curid=141032520)에서는 오른쪽에 청록색 난간이 보인다. 두 사진에 보이는 시기의 모습이 다를 수 있다.
+
+[아래층 외곽](https://www.openstreetmap.org/way/42384648)에서 세 면이 튀어나온 곡면을, [위층](https://www.openstreetmap.org/way/1106628849)에서 육각형과 높이 10m를 읽었다. [역으로 이어지는 보도](https://www.openstreetmap.org/way/42384649)와 [왼쪽](https://www.openstreetmap.org/way/1126480331), [오른쪽](https://www.openstreetmap.org/way/1126480332) 잔디밭을 따라 길을 비웠다. 옥상 살창을 포함한 전체 높이 12.08m와 계단 높이, 뒷벽의 창, 난간과 화분의 위치, 수종과 꽃 색은 추정이다.
+
+The [front and left side](https://commons.wikimedia.org/?curid=31723351) show a clock between arched windows, separate red letter panels and raised pots alternating with low beds. The [view across the junction](https://commons.wikimedia.org/?curid=141032520) shows turquoise railings to the right. The two views may record different periods. The map supplies the three projections on the curved base, the 10 m upper hexagon, the path and its two green verges. The 12.08 m overall height including the rooftop slats, risers, rear windows, planting and exact positions of the pots and rails are estimates.
+
 <a id="street-posters"></a>
 
 ### 거리 게시판 / Street posters

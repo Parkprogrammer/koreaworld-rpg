@@ -1,0 +1,45 @@
+// Shapes that never change leave the page's memory once the graphics card has them. If the browser takes the graphics context away,
+// the card's copy is gone too, and river, far ground and piers stayed missing. So the numbers wait in a Blob, which the browser keeps
+// outside the page's heap, and come back from there when the context does.
+const files = new WeakMap(), shapes = new Set(), queue = [];
+let timer = 0, surface = null;
+
+const later = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
+const parts = g => [...Object.values(g.attributes), g.index].filter(a => a && files.has(a));
+
+// One array per turn, between frames.
+function put() {
+  timer = 0;
+  const canvas = globalThis.__game?.renderer?.domElement;
+  if (canvas && canvas !== surface) (surface = canvas).addEventListener?.('webglcontextrestored', restoreGeometry);
+  const a = queue.shift();
+  if (a?.array.length) {
+    if (!files.get(a)) files.set(a, new Blob([a.array]));
+    a.array = new a.array.constructor(0);
+  }
+  if (queue.length || !surface) timer = later(put, queue.length ? 30 : 1000);
+}
+
+export function restGeometry(g, index = true) {
+  if (!g?.attributes) return g;
+  for (const a of [...Object.values(g.attributes), index && g.index]) if (a?.onUpload) {
+    files.set(a, null);
+    a.onUpload(() => { queue.push(a); timer ||= later(put, 30); });
+  }
+  shapes.add(new WeakRef(g));
+  return g;
+}
+
+export async function restoreGeometry() {
+  for (const ref of shapes) {
+    const g = ref.deref();
+    if (!g) { shapes.delete(ref); continue; }
+    const empty = parts(g).filter(a => files.get(a) && !a.array.length);
+    if (!empty.length) continue;
+    try {
+      const data = await Promise.all(empty.map(a => files.get(a).arrayBuffer()));
+      empty.forEach((a, i) => { a.array = new a.array.constructor(data[i]); });
+      g.dispose(); // forget the empty buffers, the next draw makes full ones
+    } catch (e) { console.warn('Shape not restored', e); }
+  }
+}
