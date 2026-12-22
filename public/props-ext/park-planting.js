@@ -474,9 +474,9 @@ export function createParkPlanting({ THREE }, scene) {
     for (const [k, d] of done) if (Math.abs(d.x - px) > 560 || Math.abs(d.z - pz) > 560) drop(k);
   }
   // copy what is near into the mesh, nearest rings first; up to four turned copies of a plant close by
-  const RING = [15, 38, 95, 170], RLOW = [9, 24, 55, 95], COPY = [3, 2, 1, 1], SGN = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
+  const RING = [15, 38, 95, 170], RLOW = [9, 24, 45, 70], COPY = [3, 2, 1, 1], CLOW = [2, 1, 1, 1], SGN = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
   function fill(px, pz) {
-    const lo = low(), rs = lo ? RLOW : RING, cap = lo ? 1500 : MAXF, to = layers.map(({ mesh: { instanceMatrix, instanceColor, geometry } }) => [instanceMatrix.array, instanceColor.array, geometry.attributes.aType.array]);
+    const lo = low(), rs = lo ? RLOW : RING, copies = lo ? CLOW : COPY, cap = lo ? 1500 : MAXF, to = layers.map(({ mesh: { instanceMatrix, instanceColor, geometry } }) => [instanceMatrix.array, instanceColor.array, geometry.attributes.aType.array]);
     let n = 0; for (const L of layers) L.n = 0;
     for (let k = 0; k < 4; k++) {
       const a = k ? rs[k - 1] ** 2 : -1, b = rs[k] ** 2;
@@ -484,7 +484,7 @@ export function createParkPlanting({ THREE }, scene) {
         const f = d.f; for (let i = 0; i < f.length && n < cap; i += F) {
           const q = (f[i + 12] - px) ** 2 + (f[i + 14] - pz) ** 2; if (q <= a || q > b) continue;
           const w = isTuft(f[i + 17]) ? 1 : 0, L = layers[w], [m, c, ty] = to[w];
-          for (let e = 0; e < COPY[k] && n < cap; e++, n++, L.n++) {
+          for (let e = 0; e < copies[k] && n < cap; e++, n++, L.n++) {
             const o = L.n * 16, s = SGN[e][0], t = SGN[e][1];
             for (let j = 0; j < 16; j++) m[o + j] = f[i + j] * (j < 4 ? s : j > 7 && j < 12 ? t : 1);
             c[L.n * 3] = c[L.n * 3 + 1] = c[L.n * 3 + 2] = f[i + 16]; ty[L.n] = f[i + 17] + (e ? 8 : 0);
