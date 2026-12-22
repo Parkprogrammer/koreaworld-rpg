@@ -171,6 +171,13 @@ function streetWear({ sex, age, season, job, colours, trim, outer }, r) {
     : office ? (f ? pick(r, [['pumps', 2], ['flats', 4], ['loafers', 3], ['sneakers', 2]]) : pick(r, [['derby', 6], ['loafers', 2.5], ['sneakers', 2]])) : pick(r, [['sneakers', 6], ['runners', old || kid ? 6 : 3], ['ankle-boots', cold && !kid ? 2 : 0], ['winter-boots', cold ? (kid ? 2 : .8) : 0], ['slides', warm && !old ? 1.2 : 0]]);
   return { wear, props, shoes: piece(shoes, colours.shoes && (office || kid) ? colours.shoes : one(/derby|boots|pumps|flats|loafers/.test(shoes) ? LEATHER : RUBBER)) };
 }
+// Few heads in Seoul are pure black: most are black brown or dark brown, and younger people often wear it brown, ash or
+// reddish. The shares are an estimate from street and salon photographs. Grey hair and bright dyes stay as they are.
+const SHADES = [['#211713', 34, 46], ['#2c1c15', 26, 28], ['#3a2417', 18, 16], ['#4a2f20', 10, 6], ['#41342a', 6, 2], ['#4a261b', 6, 2]];
+export function streetShade(colour, age, r) {
+  const n = parseInt(String(colour).slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], top = Math.max(...c);
+  return !(top < 110) || top - Math.min(...c) > 70 ? colour : pick(r, SHADES.map(([hex, young, older]) => [hex, age < 45 ? young : older]));
+}
 const STREET_HAIR = {
   f: age => (age < 13 ? [['girl-bob', 4], ['pigtails', 2], ['pony', 2], ['pony-bangs', 2], ['bangs', 2], ['braids', 2], ['half-up', 1]]
     : age < 30 ? [['long', 3], ['layered', 3], ['layered-bangs', 3], ['layered-bob', 2], ['pony-bangs', 2], ['wave', 3], ['bangs', 3], ['mid', 3], ['hush', 3], ['c-curl', 3], ['bob', 2], ['pony', 2], ['pony-low', 2], ['half-up', 1], ['bun-top', 1], ['short', .5], ['braid', .3]]
@@ -214,7 +221,7 @@ export function lookFrom(profile, { age, season, job, id, gear, dye } = {}) {
   if (p.colors.skin) look.skin = skinOf(p.colors.skin);
 
   // hair and beard
-  const head = HEADS[p.head], style = p.hair ? CUTS[p.hair] || HEADS[p.hair][0] : head[0], hairColour = p.colors.hair || (p.hair && HEADS[p.hair] ? HEADS[p.hair][1] : head[1]);
+  const head = HEADS[p.head], style = p.hair ? CUTS[p.hair] || HEADS[p.hair][0] : head[0], natural = p.colors.hair || (p.hair && HEADS[p.hair] ? HEADS[p.hair][1] : head[1]), hairColour = street && years >= 15 ? streetShade(natural, years, random(hash('shade:' + id))) : natural;
   look.hair = { style: street ? pick(random(hash('hair:' + id)), STREET_HAIR[sex](years)) : style, colour: number(hairColour) };
   const props = new Map(), beard = BEARD[p.bd] || (!street && !p.hair ? head[2]?.beard : null);
   if (beard === 'stubble') look.stubble = .8; else if (beard) { look.stubble = .45; props.set('beard', { name: 'beard-' + beard, colour: hairColour }); }
