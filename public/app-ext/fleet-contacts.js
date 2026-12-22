@@ -46,15 +46,15 @@ export function createContacts(coll) {
    * 바퀴가 아닌 곳이 땅에 닿았는지 본다. 바퀴보다 동체가 땅에 더 깊으면 부딪힌 것이다.
    * 닿은 쪽이 들리도록 자세를 되돌리고 그쪽으로 끌리며 돈다. 처음 닿으면 { imp m/s }, 끌리는 동안은 { drag } 를, 아니면 null 을 돌려준다
    */
-  function scrape(c, id, dt, plane, heightAt) {
-    const U = UNDER[id], sign = plane ? -1 : 1, v = abs(c.speed);
+  function scrape(c, id, dt, heightAt) {
+    const U = UNDER[id], v = abs(c.speed);
     scraping = max(0, scraping - dt);
     if (!(c.agl < 12) || !(c.pitch || c.roll || v > 2)) return null;
-    const wheel = max(0, deepest(c, U.wheels, sign * (c.roll || 0), heightAt));
-    if (deepest(c, U.low, sign * (c.roll || 0), heightAt) <= wheel + .02) return null;
+    const wheel = max(0, deepest(c, U.wheels, -(c.roll || 0), heightAt));
+    if (deepest(c, U.low, -(c.roll || 0), heightAt) <= wheel + .02) return null;
     const p = deep.p, first = !scraping, sink = max(0, -(c.vy || 0));
     scraping = .35;
-    for (let i = 0; i < 12 && deepest(c, U.low, sign * (c.roll || 0), heightAt) > max(0, deepest(c, U.wheels, sign * (c.roll || 0), heightAt)); i++) {
+    for (let i = 0; i < 12 && deepest(c, U.low, -(c.roll || 0), heightAt) > max(0, deepest(c, U.wheels, -(c.roll || 0), heightAt)); i++) {
       if (p[0]) c.roll = (c.roll || 0) * .8; else c.pitch = (c.pitch || 0) * .8;
     }
     if (p[0]) c.spin = max(-1.6, min(1.6, (c.spin || 0) - Math.sign(p[0]) * v * .9 * dt - (first ? Math.sign(p[0]) * min(.5, v * .012) : 0)));

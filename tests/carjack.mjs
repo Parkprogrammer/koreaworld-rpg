@@ -123,7 +123,7 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 {
   const { PILOT } = await import('../public/app-ext/fleet-aircraft.js');
   root.remove(old);
-  for (const [id, , length, width, height, , , kind] of fleetSpecs.filter(r => r[7] === 'plane' || r[7] === 'heli')) {
+  for (const [id, , length, width, height, , , kind] of fleetSpecs.filter(r => r[0] === 'plane_4s' || r[0] === 'heli')) {
     const craft = new THREE.Group(), pilot = PILOT[{ plane_4s: 'plane' }[id] || id]; let inside = false;
     craft.userData = { fleetId: id, pilot, inside: on => { inside = on; } }; root.add(craft);
     fleet.currentSpec = { kind, length, width, height }; fleet.currentId = id;

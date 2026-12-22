@@ -226,6 +226,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     clearView();
     st.airPilot=null;
     currentId = id;
+    st.car.agl = null; st.car.power = 0; // 새 기체의 계기에 앞 기체 값이 남지 않게
     if (activeModel) { root.remove(activeModel); disposeObject3D(activeModel); }
     const model = createAircraft(id) || FleetModels.create(id);
     attach(model);
@@ -403,7 +404,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   function pose(c) {
     root.position.copy(c.pos); root.rotation.set(0, 0, 0); root.rotateY(c.yaw); root.rotateX(c.pitch || 0);
-    root.rotateZ((FleetSpecs[currentId].kind === 'plane' ? -1 : 1) * (c.roll || 0));
+    root.rotateZ((isAir(currentId) ? -1 : 1) * (c.roll || 0));
   }
   function clearView(){
     st.airView?.dispose();
