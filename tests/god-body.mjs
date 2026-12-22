@@ -444,3 +444,11 @@ console.log('god-body family and wallet: ok');
   assert.equal(idle.net, NP_AVG_MAN * 1e4, 'a retired spouse draws the average old age pension');
   console.log('god-body senior spouses: ok');
 }
+
+// 맞벌이 비율은 2025 하반기 지역별고용조사 값(30대 63.3, 40대 61.3, 60세 이상 32.2%)이다.
+{
+  const { DUAL, spouseOf } = await import('../public/god/body.js');
+  assert.deepEqual(DUAL.map(d => d[1]), [0.5, 0.633, 0.613, 0.58, 0.322]);
+  const t = Date.UTC(2027, 4, 12), share = age => { let w = 0; for (let i = 0; i < 2000; i++) w += spouseOf({ uuid: 'dual-' + i, age, sex: '남자', occupation: '사무원', family_type: '배우자와 거주', district: '서울-마포구' }, undefined, t).work ? 1 : 0; return w / 2000; };
+  assert.ok(Math.abs(share(35) - .633) < .035 && Math.abs(share(62) - .322) < .035, 'working spouses of workers: ' + share(35) + ' at 35, ' + share(62) + ' at 62');
+}
