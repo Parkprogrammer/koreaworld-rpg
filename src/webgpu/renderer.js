@@ -13,6 +13,7 @@ import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { displayColour } from './light/display.js';
 import { createPicture } from './pipeline.js';
+import { ownBuffer } from './people/buffers.js';
 import { lackingOf, packingOf, writeLayer } from './people/pictures.js';
 import { useCityLights } from './light/city-lights.js';
 import { lightWithSky } from './light/sky-light.js';
@@ -169,6 +170,7 @@ export class GameRenderer extends WebGPURenderer {
   // Asked by the realistic people, whose pictures lie in stacks that change layer by layer.
   get packing() { return packingOf(this.backend); }
   lacking() { return lackingOf(this.backend); }
+  ownBuffer(attribute, index) { return ownBuffer(this, attribute, index); }
   writeLayer(texture, layer, levels) { writeLayer(this, texture, layer, levels); }
   initTexture(texture) { if (this.initialized) super.initTexture(texture); }
 }
