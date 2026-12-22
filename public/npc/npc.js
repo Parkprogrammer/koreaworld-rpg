@@ -2003,7 +2003,7 @@ export function createNpcManager(
   function ambFrame(dt, px, pz, h, wKey, low) {
     // phones: the small far crowd (ambient-crowd AMB.lowN) stays opt-in (globalThis.__koopAmbientLow) until the low spec scene has
     // draw calls to spare (City Hall about 132 of 120 without it, mostly landmark materials)
-    if (!ambG || disposed || globalThis.__koopNoAmbient || low && !inNorth && !globalThis.__koopAmbientLow) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    if (!ambG || disposed || globalThis.__koopNoAmbient || low && !inNorth && !globalThis.__koopAmbientLow && !newPeople()) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2019,7 +2019,7 @@ export function createNpcManager(
         northClothes = clothes;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         const G = clothes ? clothes.tailor(THREE, ambG, ids) : ambG;
-        amb = m.createAmbientCrowd({ THREE, scene, G, fabric: clothes?.fabric, mat: cMat, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, G, fabric: clothes?.fabric, mat: cMat, people: newPeople(), max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => {
             if (streetLook) return streetLook.look(id, sd);
             const hs = .93 + (sd % 15) * .01;

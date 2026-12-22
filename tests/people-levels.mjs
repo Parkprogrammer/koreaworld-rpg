@@ -46,6 +46,6 @@ if (packs) {
   // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
-  const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.index.length / 3 <= 1800); assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
+  const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.solid / 3 <= 1800); { const small = (far.index.length - far.solid) / 3; assert(small >= 150 && small <= 400, `the smallest shape has ${small} triangles`); }; assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);

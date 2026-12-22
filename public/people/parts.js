@@ -2,7 +2,7 @@
 // It calls people.make() itself with stand-in THREE classes, so near and far people come from the same code and cannot drift apart.
 import { createPeople } from './people.js';
 import { createHands } from './hands.js';
-import { KINDS, SLOTS, FAR_BONES, BRIGHT } from './parts-layout.js';
+import { KINDS, SLOTS, FAR_BONES, BRIGHT, DYES } from './parts-layout.js';
 
 // ---- just enough of THREE for people.make(): objects that keep what they are given
 class Vec { constructor(x = 0, y = 0, z = 0, w) { this.x = x; this.y = y; this.z = z; if (w !== undefined) this.w = w; } toArray() { return this.w === undefined ? [this.x, this.y, this.z] : [this.x, this.y, this.z, this.w]; } fromArray(a) { this.x = a[0]; this.y = a[1]; this.z = a[2]; if (a.length > 3) this.w = a[3]; return this; } }
@@ -27,6 +27,8 @@ export const SHARE = [
   { skin: 1000, eyes: 90, lash: 130, cloth: 2300, hair: 2600 },
   { skin: 330, cloth: 1000, hair: 300 },
 ];
+// The fifth shape, for people under twenty pixels tall, uses the points of the far one with this many triangles.
+export const TINY = 340;
 const SHELL = 'Skirt.';
 
 const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -43,7 +45,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
       const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
       const u = {}; for (const [k, { value: x }] of Object.entries(m.material.userData.u)) u[k] = x?.name ?? x?.toArray?.() ?? x;
-      for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind;
+      for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind; if (kind === 'cloth' && look.dye) u.dye = DYES.findIndex(k => look.dye[k] === u.map.replace(/-[fm]-c$/, '')) + 1;
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
     }
     if (slots.length > SLOTS) throw new Error('people parts: too many pieces');
@@ -169,12 +171,17 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
         const p = [m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]], nn = [m.normal[i * 3], m.normal[i * 3 + 1], m.normal[i * 3 + 2]], P = [0, 0, 0], N = [0, 0, 0], w = new Float32Array(FAR_BONES);
         for (let j = 0; j < 4; j++) { const x = m.weights[i * 4 + j] / 255; if (!x) continue; const b = m.joints[i * 4 + j], bind = h.bones[b], l = local(bind, p).map(y => y / scale), a = rotate(pose[b].q, l), d = rotate(times(pose[b].q, [-bind.bindQ[0], -bind.bindQ[1], -bind.bindQ[2], bind.bindQ[3]]), nn); for (let q = 0; q < 3; q++) { P[q] += x * (a[q] + pose[b].p[q]); N[q] += x * d[q]; } w[to[b]] += x; }
         o.position.set(P, (v + i) * 3); const l = 127 / (Math.hypot(...N) || 1); o.normal.set(N.map(x => Math.round(x * l)), (v + i) * 4);
-        let a = 0, b = 0; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[a]) a = q; w[a] *= -1; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[b] || b === a) b = q; o.joints.set([a, b, Math.round(255 * -w[a] / (Math.max(0, w[b]) - w[a])), 0], (v + i) * 4);
+        let a = 0, b = 0; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[a]) a = q; w[a] *= -1; for (let q = 1; q < FAR_BONES; q++) if (w[q] > w[b] || b === a) b = q; o.joints.set([a, b, Math.round(255 * -w[a] / (Math.max(0, w[b]) - w[a])), h.slots[m.slot[i]].dye || 0], (v + i) * 4);
       }
       for (const x of m.index) o.index[ti++] = x + v; v += c;
     }
-    o.index = o.index.slice(0, ti);
+    o.index = lighter(o, o.index.slice(0, ti)); o.solid = ti;
     return { rig, scale, mesh: o };
+  }
+  // The same points again with a fifth of the triangles, written behind the others: a second shape for the price of its corners.
+  function lighter(o, index) {
+    const n = o.position.length / 3, at = new Float32Array(n * 7); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { at[i * 7 + c] = o.normal[i * 4 + c] / 127; at[i * 7 + 3 + c] = o.color[i * 4 + c] / 255; } at[i * 7 + 6] = o.joints[i * 4 + 3]; }
+    const small = S.simplifyWithAttributes(Uint32Array.from(index), o.position, 3, at, 7, [.05, .05, .05, .8, .8, .8, .5], null, TINY * 3, 1, ['Prune', 'Permissive'])[0], out = new Uint16Array(index.length + small.length); out.set(index); out.set(small, index.length); return out;
   }
 
   // A far point stands for everything around it: colour and direction are the mean of the fine points nearest to it.
