@@ -22,9 +22,16 @@ const spike = [.62, .64, 2.6, .63, .65, .64];
 assert.ok(avg(spike) >= AMBIENT_MS);
 r = await judge(.5, [spike]); assert.ok(r.pass && r.tries === 1, 'an isolated slow sample is handled');
 // a whole slow window (a busy stretch on the runner, as measured at Seomyeon) is measured again and passes
-r = await judge(.5, [base.map(v => v + .25), base]); assert.ok(r.pass && r.tries === 2, 'an isolated slow window is handled');
+r = await judge(.5, [base.map(v => v + .25), base]); assert.ok(r.pass && r.tries === 3, 'an isolated slow window is handled (two of three pass)');
 // a doubled cost is slow in every window, retries included
-r = await judge(.5, [base.map(v => v * 2)]); assert.ok(!r.pass && r.tries === RETRIES + 1, 'a consistently doubled far crowd cost is rejected');
+r = await judge(.5, [base.map(v => v * 2)]); assert.ok(!r.pass && r.tries === 2, 'a consistently doubled far crowd cost is rejected (two windows over, no third)');
+assert.equal(RETRIES, 2);
+// a recurring slowdown (review on #487): two windows of six samples at 1.30, then four at .65 and two at 1.30.
+// The medians are 1.30, 1.30 and .65; 420 of 540 frames ran at 1.30, so this must fail
+const D = Array(6).fill(1.3);
+r = await judge(.5, [D, D, [.65, 1.3, .65, .65, 1.3, .65]]); assert.ok(!r.pass, `a slowdown in most windows is rejected (${JSON.stringify(r)})`);
+// the same with the good window second: slow, fast, slow still fails (one window of three passes)
+r = await judge(.5, [D, base, D]); assert.ok(!r.pass && r.tries === 3, `slow, fast, slow is rejected (${JSON.stringify(r)})`);
 // the counterexample from review: far tier .65 to 1.30 ms with the near tier at .5 ms
 assert.ok((await judge(.5, [Array(6).fill(.65)])).pass && !(await judge(.5, [Array(6).fill(1.3)])).pass, '.65 to 1.30 ms is rejected');
 // slow in four samples of six in every window: rejected
@@ -46,7 +53,7 @@ const scene = async (nearWin, farWin) => {
 // near 2.40 ms in the first window and 1.20 ms after it; the far crowd at .65 or .85 ms in its first window
 const fast = await scene([2.4, 1.2], [.65, .65]), slow = await scene([2.4, 1.2], [.85, .65]);
 assert.ok(fast.tries === 1 && fast.ms === 2.4 && !fast.pass, `near over budget fails (${JSON.stringify(fast)})`);
-assert.ok(slow.tries === 2 && slow.ms === 2.4 && slow.amb < AMBIENT_MS && !slow.pass, `a far retry does not dilute the near cost (${JSON.stringify(slow)})`);
+assert.ok(slow.tries === 3 && slow.ms === 2.4 && slow.amb < AMBIENT_MS && !slow.pass, `a far retry does not dilute the near cost (${JSON.stringify(slow)})`);
 const ok = await scene([1.2], [.85, .65]);
-assert.ok(ok.tries === 2 && ok.ms === 1.2 && ok.pass, `near unchanged by the far retry (${JSON.stringify(ok)})`);
+assert.ok(ok.tries === 3 && ok.ms === 1.2 && ok.pass, `near unchanged by the far retry (${JSON.stringify(ok)})`);
 console.log('[PASS] far crowd gate: isolated slow sample and window handled, doubled cost rejected, near cost independent of far retries');

@@ -7,23 +7,25 @@ export const CITIZEN_MS = 2;
 // The far crowd (public/npc/ambient-crowd.js) keeps its .7 ms budget. It holds itself near .5 ms by real time
 // (capN), so on a shared runner one window of a scene can read .6 to .9 ms while the next reads .6 (Seomyeon, Saturday
 // 14:00, December 2026: slow stretches last a few seconds). A scene is therefore judged on repeated windows on the
-// same runner: each window is the median of its short samples, and a window over budget is measured again up to
-// RETRIES times, keeping the lowest. An isolated slow sample or window passes; a cost that is slower for good is slow
-// in every window and still fails. tests/crowd-budget-gate.mjs checks both with synthetic timings.
+// same runner: each window is the median of its short samples. A first window under budget passes at once. After a
+// window over budget the scene is measured up to RETRIES more times and must pass two windows of the three (the
+// median window), stopping early once two are over. An isolated slow sample or window passes; a slowdown in most
+// windows, or for good, fails. tests/crowd-budget-gate.mjs checks these with synthetic timings.
 export const AMBIENT_MS = 0.7;
 export const RETRIES = 2;
 
 export const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
 
 // spent: running total of far crowd ms. mark(frames) closes one sample of the current window; again() opens a new
-// window of the same scene; ms() is the lowest window median, in ms a frame.
+// window of the same scene; ms() is the median of the window medians, in ms a frame (with two windows, their mean).
 export function farCrowdSampler(spent) {
   const windows = [[]]; let t = spent();
   return {
     windows, spent,
     mark(frames) { const u = spent(); windows.at(-1).push((u - t) / frames); t = u; },
     again() { windows.push([]); t = spent(); },
-    ms: () => +Math.min(...windows.map(median)).toFixed(3),
+    ms: () => +median(windows.map(median)).toFixed(3),
+    over: (budget = AMBIENT_MS) => windows.filter(w => median(w) >= budget).length,
   };
 }
 
@@ -34,6 +36,6 @@ export function farCrowdSampler(spent) {
 export async function settleFarCrowd(ab, block, near, n = 30, budget = AMBIENT_MS) {
   if (!(ab.ms() >= budget)) return;
   const keep = near.get(), a0 = ab.spent();
-  for (let i = 0; i < RETRIES && ab.ms() >= budget; i++) { ab.again(); for (let k = 0; k < 6; k++) { await block(); ab.mark(n); } }
+  for (let i = 0; i < RETRIES && ab.over(budget) < 2; i++) { ab.again(); for (let k = 0; k < 6; k++) { await block(); ab.mark(n); } }
   near.set(keep[0], keep[1], keep[2] + ab.spent() - a0);
 }
