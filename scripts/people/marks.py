@@ -114,11 +114,11 @@ def hand_marks(F, base, R):
     def wavy(a, b, w):
         p = np.linspace(0, 1, 14)[:, None]; c = np.array(a) + (np.array(b) - a) * p; c[1:-1] += np.cumsum(R.normal(0, .55, (12, 2)), 0) * mm * np.sin(np.pi * p[1:-1]); ImageDraw.Draw(vein).line([to(*x) for x in c], fill=int(R.uniform(150, 235)), width=int(w / px), joint='curve'); return c
     j = [(a * reach, b * reach) for a, b in join]
-    for g, a, b in zip(gaps, j, ends): wavy(g, a, 2.0); wavy(a, (b[0] * reach, b[1] * reach), 2.6)
-    wavy(j[0], j[1], 1.8); wavy(j[1], j[2], 1.6); wavy((flat[0][0] + 6 * mm, flat[0][1] - 12 * mm), j[0], 1.7); wavy((flat[3][0] - 3 * mm, flat[3][1] - 10 * mm), j[2], 1.7)
+    for g, a, b in zip(gaps, j, ends): wavy(g, a, 1.5); wavy(a, (b[0] * reach, b[1] * reach), 2.1)
+    wavy(j[0], j[1], 1.4); wavy(j[1], j[2], 1.2); wavy((flat[0][0] + 6 * mm, flat[0][1] - 12 * mm), j[0], 1.3); wavy((flat[3][0] - 3 * mm, flat[3][1] - 10 * mm), j[2], 1.3)
     for p in ([(.40, .74), (.20, .70), (.02, .56), (-.2, .46), (-.34, .44)], [(-.46, .80), (-.22, .74), (.02, .80), (.16, .96)], [(.40, .72), (.22, .56), (.13, .32), (.12, .06)]): ImageDraw.Draw(palm).line([to(a * reach, b * reach) for a, b in p], fill=255, width=int(.8 / px), joint='curve')          # the three lines of the palm
     def read(im, s): a = blur(np.asarray(im) / 255., s); i, k = to(u, t); return a[k.astype(int).clip(0, a.shape[0] - 1), i.astype(int).clip(0, a.shape[1] - 1)] * (t > -30 * mm)
-    hand = S(reach + 4 * mm, reach - 10 * mm, t); v = read(vein, 5) * dorsal * hand * 1.3; tendon = read(ten, 7) * dorsal * S(reach, reach - 14 * mm, t); inner = read(palm, 1.6) * S(.0, .5, -up) * S(reach + 2 * mm, reach - 3 * mm, t)
+    hand = S(reach + 4 * mm, reach - 10 * mm, t); v = read(vein, 6.5) * dorsal * hand * 1.5 * S(.0, .30, t / reach); tendon = read(ten, 7) * dorsal * S(reach, reach - 14 * mm, t); inner = read(palm, 1.6) * S(.0, .5, -up) * S(reach + 2 * mm, reach - 3 * mm, t)
     grain = noise(1.1) * .5 + noise(2.2) * .4; knuckle = sum(np.exp(-(((u - a) / (7 * mm)) ** 2 + ((t - b) / (6 * mm)) ** 2)) for a, b in flat) * dorsal
     red = .5 + .20 * tendon - .30 * np.clip(fold, 0, 1.2) - .30 * inner + (.022 + .02 * knuckle) * grain + .05 * knuckle
     spots = np.zeros((H, W)); near = lambda c: np.linalg.norm(P - c, axis=2)

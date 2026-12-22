@@ -87,7 +87,7 @@ class Library:
         red[:figure.BODY] = np.maximum(red[:figure.BODY], self.knuckles(F)); hand = np.where(F.bw[:, [i for i, n in enumerate(r.names) if n[:4] in wear.HAND]].sum(1) > .3)[0]
         shut = self.closed(r, F); ao[hand] = face.even(face.occlusion(shut[hand], mh.normals(shut, F.bt)[hand], shut, F.bt[np.isin(F.bt, hand).any(1)], reach=.035), self.local(F.bt, hand), 1)
         b = ao[:figure.BODY]; b[near] = np.maximum(b[near], .72)                    # a lid that closes comes out of its fold
-        t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
+        t, c, uv = F.tris['skin']; u = np.zeros((figure.BODY, 2)); u[t.reshape(-1)] = uv[c.reshape(-1)]; lid[F.head & (u[:, 0] > .74) & (u[:, 1] < .16) & (F.bv[:, 2] > eye[0][2] - .09), 2] = 1          # inside of the mouth, dark when it opens: its own corner of the texture
         A |= {'position': (F.v, 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'red': (red, 'u1', 1 / 255), 'shade': (ao.clip(0, 1), 'u1', 1 / 255), 'joint': (P, 'i2', 1e-4),
               'lid': (lid, 'u1', 1 / 255)}
         for n, (t, tu, uv) in F.tris.items(): _, q, tt, vi, _ = mh.weld(F.v, uv, t, tu); A |= {f'{n}.t': tt.astype('u2'), f'{n}.from': vi.astype('u2'), f'{n}.uv': (np.stack([q[:, 0], 1 - q[:, 1]], 1).clip(0, 1), 'u2', 1 / 65535)}
@@ -218,10 +218,11 @@ def main():
     todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE]] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:
         if n == 'faces': L.faces()
-        elif n == 'shared':
-            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
+        elif n in ('shared', 'skins'):
             T = f'{a.makehuman}/skins/textures/'
-            for s in 'fm': n = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{n}_diffuse3.png', f'{T}old_lightskinned_{n}_diffuse.png', a.out, s)
+            for s in 'fm': k = 'female' if s == 'f' else 'male'; face.skins(f'{T}young_lightskinned_{k}_diffuse3.png', f'{T}old_lightskinned_{k}_diffuse.png', a.out, s)
+            if n == 'skins': continue          # the quick part, while working on skin
+            t, c = hair.strand_atlas(); Image.fromarray(np.dstack([t * 255] * 3 + [c * 255]).clip(0, 255).astype('u1'), 'RGBA').save(f'{a.out}/strand.webp', quality=90, method=4)
             marks.sheet(L.figure('m'), L.base, a.out); face.hairs(a.out); face.eye(f'{a.makehuman}/eyes/materials/brown_eye.png', f'{a.out}/eye.webp')
             for k in weave.SIZE: Image.fromarray(weave.texture(k)).save(f'{a.out}/weave-{k}.webp', quality=90)
         elif n == 'marks': marks.sheet(L.figure('m'), L.base, a.out)
