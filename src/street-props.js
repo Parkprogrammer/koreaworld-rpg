@@ -22,6 +22,7 @@
 // 반환: { mesh, update(dt, pos), items, dispose(extra?) }, 디버그용 stats,cache 노출 제거(DECISIONS, −77B)
 // 보조: pip(x, z, pts), gridIndex(items, box), hash(x, z), key(i, j), CELL(20), CS(500)
 import * as THREE from './three-ns.js';
+import { uploadPrefix } from './instance-prefix.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hypot as Mhypot } from './hyp.js';
 export { Mhypot };
@@ -210,7 +211,11 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     // 진행 중 작업: 서명이 같으면 이어 가고, 바뀌었으면 새로 시작
     const job = hit?.job && same(hit.jobSig, sig) ? hit.job : chunkJob(tx, tz, shop, rm, sig);
     let r = {};
-    while (performance.now() < deadline && !(r = job.next()).done); // 공용 마감이 지났으면 이번 프레임엔 진행 안 함
+    // A promise or another layer cannot make progress within this tick.
+    // Let the next chunk use the remaining time until the next frame.
+    while (performance.now() < deadline && !(r = job.next()).done) {
+      if (r.value === 'wait') { budget++; break; }
+    }
     if (!r.done) { pending = true; cache.set(k, { sig: hit?.sig, items: hit?.items || null, job, jobSig: sig }); return hit?.items || null; }
     cache.set(k, { sig, items: r.value }); fresh = true;
     return r.value;
@@ -256,11 +261,19 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     held = false;
     placed.forEach((it, i) => write(it, i, mesh));
     mesh.count = placed.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;
     mesh.computeBoundingSphere();
+    // Shops and other multi-mesh layers repartition the items themselves.
+    // A later change of opening hours can grow their batch before a draw.
+    const revision = mesh.instanceMatrix.version;
     onRebuild?.(placed, x, z, radius);
+    if (mesh.instanceMatrix.version === revision) {
+      uploadPrefix(mesh.instanceMatrix, mesh.count);
+      if (mesh.instanceColor) uploadPrefix(mesh.instanceColor, mesh.count);
+    } else {
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceColor?.clearUpdateRanges();
+    }
     bx = x; bz = z;
   }
 
