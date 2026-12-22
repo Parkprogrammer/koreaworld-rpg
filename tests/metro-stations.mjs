@@ -25,8 +25,25 @@ const M = json('data/subway-meta.json');
 // text rendering and chunk IO while keeping the station and fare logic.
 const mkCv = () => [{},new Proxy({measureText:()=>({width:80})},{get:(o,k)=>o[k] ?? (()=>{})})];
 const controls=[];
-const mkEl = () => ({style:{},blur(){},querySelector:mkEl,appendChild(){},append(){},remove(){},
-  getContext:()=>mkCv()[1],classList:{contains:()=>false,add(){},remove(){}}});
+// Track just the map's inputs and rows. SVG drawing and layout stay stubbed.
+const mapParts = new Map();
+function mkEl(tag, props, parent) {
+  const el = {style:{},blur(){},appendChild(){},append(){},remove(){},children:[],dataset:{},
+    set innerHTML(value) { this.children.length=0; },
+    querySelector(selector) {
+      if (selector==='[data-stn].chosen') return null;
+      const child=mkEl();
+      child.parentElement=this;
+      if (selector==='#sm-list' || selector==='#sm-lines') mapParts.set(selector,child);
+      return child;
+    },
+    querySelectorAll:()=>[],nextElementSibling:{},setAttribute(){},getBoundingClientRect:()=>({top:0}),
+    getContext:()=>mkCv()[1],classList:{contains:()=>false,add(){},remove(){}}};
+  Object.assign(el,props);
+  if (tag==='input' && props?.className==='sm-search') mapParts.set('search',el);
+  parent?.children?.push(el);
+  return el;
+}
 globalThis.document={body:mkEl(),createElement:name=>{
   const el=mkEl();
   if (name==='canvas') {
@@ -44,6 +61,7 @@ globalThis.document={body:mkEl(),createElement:name=>{
 }};
 let realBoxes=true;
 const metro=make({capitalNetwork,entrances,THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,segProj,getSh,colGeo,mkCv,mkEl,n3,
+  matchKorean:(text,query)=>text.includes(query),
   createMetroWalk:deps=>createMetroWalk({...deps,boxes:specs=>{
     if (realBoxes) return deps.boxes(specs);
     const stub=new THREE.BufferGeometry();
@@ -906,9 +924,37 @@ try {
     forward(Math.ceil((t.path.hall+.2-t.z)*4));
     assert.ok(Math.abs(t.x-offset)<.5 && t.z>=t.path.hall);
     assert.ok(Math.abs(st.pos.y-t.path.mouth.lip.y-seoul.hub.rise)<.01);
+    const rows=()=>mapParts.get('#sm-list').children;
+    const lines=()=>mapParts.get('#sm-lines').children;
+    const search=mapParts.get('search');
+    if (!offset) {
+      system.toggleModal(true);
+      assert.equal(rows().length,system.rail.stations.length);
+      lines().find(b=>b.textContent==='KTX 경부선').onclick();
+      search.value='광명';
+      search.oninput();
+      assert.equal(rows().length,1);
+      system.toggleModal(false);
+    }
     st.camYaw=t.yaw;
     forward(190);
     assert.ok(!st.metro && Math.abs(st.pos.z-seoul.exitZ-offset)<.55);
+    if (!offset) {
+      system.toggleModal(true);
+      assert.equal(rows().length,stations.length,'Leave the station with the entire surface directory');
+      assert.equal(search.value,'');
+      lines()[1].onclick();
+      search.value='서울';
+      search.oninput();
+      const filtered=rows().map(row=>row.dataset.station);
+      assert.ok(filtered.length && filtered.length<stations.length);
+      system.toggleModal(false);
+      system.toggleModal(true);
+      assert.equal(search.value,'서울');
+      assert.equal(lines()[1].className,'sm-pill on');
+      assert.deepEqual(rows().map(row=>row.dataset.station),filtered);
+      system.toggleModal(false);
+    }
     assert.equal(entries,beforeDoors);
   }
   console.log('[PASS] five glazed Seoul Station doors share one unpaid hall');
