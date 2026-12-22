@@ -108,7 +108,7 @@
       font-size: 12.5px; font-weight: 700; line-height: 16px; letter-spacing: normal;
       white-space: normal; text-align: center; overflow-wrap: anywhere;
     }
-    #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=ride] .ride { display: inline-flex; }
+    #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=boat] .boat, #keys[data-mode=ride] .ride { display: inline-flex; }
     #keys .k-hint b:not(:first-child), #keys .k-brake b { margin-left: 5px; }
     #keys .k-brake { display: contents; }
     /* 좁은 창에서는 속도계를 덮지 않게 접는다. 단축키 창의 조작 탭에는 남는다. */
@@ -391,6 +391,7 @@
     <span class="k-hint walk"><b>WASD</b>이동 <b>Shift</b>달리기 <b>Space</b>점프 <b>F</b>상호작용</span>
     <span class="k-hint drive"><b>WASD</b>운전 <span class="k-brake"><b>Space</b>핸드브레이크</span> <b>F</b>내리기</span>
     <span class="k-hint fly"><b>Space/C</b>상승,하강 <b>Shift</b>가속</span>
+    <span class="k-hint boat"><b>WASD</b>운전 <b>Shift</b>부스트 <b>F</b>내리기</span>
     <span class="k-hint air"><b>WASD</b>조종 <b>Space/C</b>상승,하강</span>
     <span class="k-hint ride"><b>B</b>내리기</span>
     <div id="keys-pop" hidden>
