@@ -1397,7 +1397,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (!F.famHomeAt(fc, h)) return;
       const sp = seats.shift(); if (!sp) return;
       const m = { k: fc.fam.k, l: fc.fam.l, name: fc.displayName };
-      const q = { npc: fc, guestScene: c.scene, guestLow: low, id: fc.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
+      const q = { npc: fc, guestScene: c.scene, inside: true, guestLow: low, id: fc.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
       const f = { m, q, c: fc, x: sp.seat.x, z: sp.seat.z, yaw: sp.seat.yaw, seat: sp, mode: 'sit', wait: 8 + random() * 20, t: -1e9 };
       c.fam.push(f); poseFamily(f);
     });

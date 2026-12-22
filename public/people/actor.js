@@ -13,7 +13,8 @@ const ease = (a, b, k) => a + (b - a) * Math.min(1, k);
 // The clip for a moment. `c` is the street citizen when there is one (npc.js fields), otherwise only the speed counts.
 export function pickClip(speed, c, { seed, female, age = 30, slot = 0, talking = 0 }) {
   const style = STYLES[(c?.ws ?? 0) & 15]?.[0] || 'plain', cane = c?.cane || c?.carry?.cane ? 1 : 0, kid = age < 13;
-  if (c?.sit && c.st?.seatHeight > 0) return sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back });
+  if (seated(c)) return c.spoon || c.cup || c.st.tableYaw != null ? (talking > 1 ? 'sitTalk' : 'sit') : sitClip({ seed, slot, talking, phone: !!c.sph, back: !!c.st.back });          // at a table the hands have something to do
+  if (c?.transfer && c.transfer.stand < .5) return 'sit';
   const running = c?.gaitMode === 2 || (c?.gaitMode == null && speed > 2.6), moving = c?.gaitMode == null ? speed > .1 : c.gaitMode > 0;
   if (running) return walkClip(style, { seed, running: Math.max(speed, 2.2), kid });
   if (moving) return walkClip(kid && style === 'plain' ? 'kid' : style, { seed, female, cane });
@@ -79,7 +80,8 @@ export function createDriver(bank, look, seed) {
       const before = mind.clip, at = mind.phase; mind.step(dt, speed, c, line ? 2 : c?.talkT > 0 || c?.chat ? 1 : 0, leg);
       if (mind.changed && before) { last = before; lastPhase = at; k = 0; } k = Math.min(1, k + dt / FADE);
       if (/^wave$/i.test(move || '')) { if (!acts.playing('wave')) acts.start('wave'); }
-      const on = seated(c); if (on) sitting = { height: c.st.seatHeight / size, table: c.st.table ? c.st.table / size : undefined }; seat = Math.max(0, Math.min(1, seat + (on ? dt : -dt) * 3));
+      const on = seated(c), t = c?.transfer; if (on) sitting = { height: c.st.seatHeight / size, table: c.st.table ? c.st.table / size : undefined }; else if (t?.stand < 1 && t.height > 0) sitting = { height: t.height / size };
+      seat = !on && t?.stand < 1 ? 1 - t.stand : Math.max(0, Math.min(1, seat + (on ? dt : -dt) * 3));          // getting up from a chair follows the chair's own clock
       gaze = [(c?.hdY || 0) + (c?.eyeYaw || 0) * .3, c?.chatGaze?.head || 0]; talk = ease(talk, line ? 1 : 0, dt * 8);
     },
     // puts the pose on the bones. played: levels.js has already done the clip.

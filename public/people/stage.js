@@ -22,10 +22,19 @@ async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), people = createPeople({ THREE, base: PACKS }), props = createProps({ THREE });
   const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, quality: plainView() ? 'phone' : 'high' }), extras = new Set(); let before = performance.now();
   scene.add(levels.group);
+  // Skin and cloth live from the light that comes back off walls and ceiling. A room without a picture of itself (shops, stations)
+  // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
+  let bounce = null, inRoom = null; const plain = new Map();
+  function fill(room) {
+    if (inRoom === room) return; inRoom = room; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
+    if (k && !bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
+      const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
+    levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : null; m.envMapIntensity = k ? plain.get(m) * k * 2.5 : plain.get(m); m.needsUpdate = true; });
+  }
   const stage = {
     THREE, bank, people, props, levels,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
-    room(parent, layer) { if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
+    room(parent, layer) { if (levels.group.parent !== parent) { parent.add(levels.group); fill(parent === scene ? null : parent); } if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
     finish() { const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; levels.update(dt); },
 
