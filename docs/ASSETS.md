@@ -16,6 +16,10 @@ The garments below are CC BY 4.0. They were read from the people pack of [bikeny
 
 몸과 피부, 눈, 눈썹은 MakeHuman 자료에서 시작했고 머리카락은 직접 만들었습니다. 아래 옷은 CC BY 4.0이며 위 공개 게임의 인물 묶음에서 옷만 읽어 우리 몸에 다시 맞추고 색과 질감을 새로 구웠습니다. 실존 인물의 스캔이나 얼굴은 쓰지 않습니다.
 
+Teeth, tongue and the sheet with beard shadow, freckles, sun spots, veins and nails are modelled and painted by KO-OP (`scripts/people/teeth.py`, `marks.py`), with no photograph behind them.
+
+치아와 혀, 수염 자국, 주근깨, 잡티, 핏줄과 손톱은 사진 없이 직접 만들고 그렸습니다.
+
 Newer clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.eu/) 4.10.2 (MIT, Joost De Cock and contributors; designs Titan and Sven), then draped on each body by `scripts/people/sew.py` and painted by `scripts/people/fabric.py`.
 
 새 옷은 FreeSewing(MIT)의 Titan, Sven 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다.
@@ -781,3 +785,9 @@ The Hangaram museums are original Blender models. The [Seoul Arts Center site pl
 The separate Opera House uses the [Seoul Arts Center building guide](https://www.sac.or.kr/site/main/welcome/welcome), the [mapped footprint](https://www.openstreetmap.org/relation/8439129) and [plaza photograph](https://commons.wikimedia.org/wiki/File:Seoul_Arts_Center_08.JPG). The Mecenatpolis plaza uses the [JERDE project page](https://www.jerde.com/projects/7849/mecenatpolis) and [GS E&C project page](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Office facades, rooftop lighting, plaza heights and decorative details remain estimates where the sources do not specify them.
 
 오페라하우스는 예술의전당 안내 자료와 오픈스트리트맵 건물 외곽, 공개 광장 사진을 바탕으로 음악당과 따로 만들었습니다. 메세나폴리스 광장은 JERDE와 GS건설 공개 자료를 참고했습니다. 자료에 없는 외벽 세부, 옥상 조명과 광장 높이는 추정입니다.
+
+### Mesh simplifier / 메시 단순화 도구
+
+`public/lib/meshopt_simplifier.js` is the simplifier of [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.2 by Arseny Kapoulkine (MIT), copied unchanged. It makes the lighter shapes of the realistic people in the browser.
+
+`public/lib/meshopt_simplifier.js`는 Arseny Kapoulkine의 meshoptimizer 1.2(MIT)에 든 단순화 도구를 그대로 옮긴 파일입니다. 실사 사람의 가벼운 모양을 브라우저에서 만듭니다.

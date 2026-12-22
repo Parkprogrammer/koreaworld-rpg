@@ -1,0 +1,5 @@
+// Numbers shared by the worker that builds people and the shaders that draw them.
+export const KINDS = ['skin', 'eyes', 'lash', 'cloth', 'hair'];
+export const SLOTS = 16;             // rows of settings one person may use: the face first, then one per material
+export const FAR_BONES = 27;         // the 23 joints of the recordings and the four skirt helpers
+export const BRIGHT = 1.28;          // point colours go a little above one

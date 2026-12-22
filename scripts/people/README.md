@@ -6,7 +6,7 @@ Builds the realistic people of KO-OP: bodies, faces, sewn clothes, shoes and hai
 python3 scripts/people/library.py --makehuman <MakeHuman data folder> --freesewing <folder with node_modules/@freesewing> --out <folder> [names]
 ```
 
-Names are `faces`, `shared`, `body-f`, `<piece>-<f|m>` and `hair-<style>`. Without names everything is built. `--store <folder>` keeps draped cloth between runs. Python needs numpy, scipy, numba, Pillow and matplotlib.
+Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build in seconds), `body-f`, `<piece>-<f|m>` and `hair-<style>`. Without names everything is built. `--store <folder>` keeps draped cloth between runs. Python needs numpy, scipy, numba, Pillow and matplotlib.
 
 | File | What it does |
 |---|---|
@@ -20,6 +20,8 @@ Names are `faces`, `shared`, `body-f`, `<piece>-<f|m>` and `hair-<style>`. Witho
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | eight kinds of shoes on one last |
 | `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
+| `teeth.py` | two rows of teeth and a tongue, modelled here |
+| `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |
 | `pack.py`, `library.py` | compact files and the build itself |
 
 Rules that keep the parts interchangeable:
@@ -29,6 +31,9 @@ Rules that keep the parts interchangeable:
 - `layer` orders clothes: 1 trousers and skirts, 1.5 shirts and blouses, 2 knits, 3 blazers and cardigans, 4 coats and jackets. Shirts go under the V-neck sweater, cardigan and blazer, not under the plain sweater. No hood under a high collar.
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
+- Better base faces are the forms `fair-f` and `fair-m`, added in the game, so the reference body and everything fitted to it stay as they are.
+- Teeth are the last points of a body (`teeth` in its header) and one more small mesh; a distant version can leave them out.
+- Judge faces in soft light as well as in sun: open shade shows flat or yellow skin that sunlight hides.
 - Faces are invented. Heights, builds and shares are estimates. No brand, chain or real person is imitated.
 
 In the browser:
@@ -39,4 +44,33 @@ people.clock.value = seconds; // once per frame
 const p = await people.make({ sex, ...faceFor(id, { sex, age, weight }), hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } });
 // pose p.bones with public/avatar/motion-clips.js, then:
 p.settle(); p.face.set({ smile: .6 }); p.face.look(x, y);
+p.hands.clip(bank, clip); // fingers for a motion clip, instead of clipHands
+p.hands.set('point', 'R'); // or rest, loose, flat, palm, fist, shaft (umbrella, pole), bag
 ```
+
+`faceFor(seed)` mixes two of the tuned `PRESETS` and adds its own random part. Besides shape it fills `cheek: { blush, freckles, mole }` (0 to 1), `moles`, `stubble` (0 to 1), `irisSize` (-1 to 1) and `lips`; `nails` is an optional colour. `cheek.mole` overrides the person's own moles.
+
+## Many people at once
+
+`public/people/levels.js` draws the same looks as a crowd. Everybody shares eight draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.
+
+```js
+const crowd = await createLevels({ THREE, renderer, camera, base, motion, bank, people, quality: 'high' }); // or 'phone'
+scene.add(crowd.group);
+const p = crowd.add(look, id);            // the look of people.make()
+p.position.set(x, y, z); p.yaw = a; p.clip = 'walk'; p.phase = t;   // every frame; y is __game.surfaceAt(x, z), not heightAt
+p.onPose = bones => {};                   // change joints after the clip, for a gesture
+p.joint('Hand.R', matrix);                // where a joint is, relative to crowd.group, for something held; false while far
+crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
+```
+
+| Level | Used up to (1080 pixels high, 65 degrees) | Triangles | Made from |
+|---|---|---|---|
+| 0 | 3 m | 68,000 to 91,000, hair drawn twice on top | the full person |
+| 1 | 8 m | about 22,000 | simplified skin and cloth, fewer and wider hair strips |
+| 2 | 40 m | about 6,000 | the same, with a closed sheet of hair under fewer strips |
+| 3 | beyond | about 1,600 | one mesh with colours in its points, playing baked clips |
+
+- `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
+- `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
+- The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
