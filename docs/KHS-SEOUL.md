@@ -1,12 +1,12 @@
 # 서울 국가유산 실측 자료 / Seoul heritage surveys
 
-국가유산청 실측모델링 57건을 55개 지점에 사용합니다. 석류문과 희극문의 두 형식은 각각 한 장소를 나타내며 OBJ 변환본을 우선하고 불러오기에 실패하면 FBX 변환본을 사용합니다.
+국가유산청 실측모델링 58건을 56개 지점에 사용합니다. 석류문과 희극문의 두 형식은 각각 한 장소를 나타내며 OBJ 변환본을 우선하고 불러오기에 실패하면 FBX 변환본을 사용합니다.
 
-Korea Heritage Service, Republic of Korea. 57 measured models for 55 sites. The two duplicate gates use the OBJ conversion first and the FBX conversion as a fallback. Original terms and links are listed below.
+Korea Heritage Service, Republic of Korea. 58 measured models for 56 sites. The two duplicate gates use the OBJ conversion first and the FBX conversion as a fallback. Original terms and links are listed below.
 
-원본을 Blender에서 가져와 단위를 맞추고 gltfpack으로 단순화했습니다. 텍스처는 WebP로 변환했습니다. 출입문, 계단 보행 높이, 관람 동선과 배치는 게임용 추정치입니다. 화면에 보이는 모든 공간이 실제 관람 가능 구역이라는 뜻은 아닙니다.
+명정전 남행각은 OBJ에서 직접 변환하고 주변 지면을 일부 잘라냈습니다. 나머지 원본을 Blender에서 가져와 단위를 맞추고 gltfpack으로 단순화했습니다. 텍스처는 WebP로 변환했습니다. 출입문, 계단 보행 높이, 관람 동선과 배치는 게임용 추정치입니다. 화면에 보이는 모든 공간이 실제 관람 가능 구역이라는 뜻은 아닙니다.
 
-Imported in Blender, scaled, simplified with gltfpack and textured with WebP. Door openings, walk heights, tours and map placement are approximations for the game. They do not indicate real public access.
+The south gallery was converted directly from OBJ with surrounding ground trimmed. Other surveys were imported in Blender, scaled, simplified with gltfpack and textured with WebP. Door openings, walk heights, tours and map placement are approximations for the game. They do not indicate real public access.
 
 Map anchors adapted from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. Coordinates use the Seoul game origin.
 
@@ -48,6 +48,7 @@ Map anchors adapted from © [OpenStreetMap contributors](https://www.openstreetm
 |[종묘 세자재실](https://www.data.go.kr/data/15114576/fileData.do)|OBJ|공공누리 제1유형|b1bc03b2dc055229bfd2c933f0e62455873a937ffbd0810b3de3d0cd7be731bf|
 |[종묘 칠사당](https://www.data.go.kr/data/15114592/fileData.do)|OBJ|공공누리 제1유형|2f06908e1d32c3ece6c01e8ac81d3cbf803870b7d55b81654a8bad3a9d287f96|
 |[창경궁 경춘전](https://www.data.go.kr/data/15114523/fileData.do)|OBJ|공공누리 제1유형|5f936460b4509e99d36335dbd8b198334094e7e751c261c5f13842f0958f57e9|
+|[창경궁 명정전 남행각](https://www.data.go.kr/data/15114526/fileData.do)|OBJ|공공누리 제1유형|6200b0deacc2164b87d0644fbab10d5a706d9c5e572fd491ec1e84580918adbc|
 |[창경궁 문정전](https://www.data.go.kr/data/15114545/fileData.do)|OBJ|공공누리 제1유형|731a3e1bb3d8fb11ed2c47b85e6314e9faa09214744d55e72134ba74c04cc065|
 |[창경궁 문정전 동월랑](https://www.data.go.kr/data/15114544/fileData.do)|OBJ|공공누리 제1유형|9547f10e4adff170a54067e1342f196952c7de5eeab19e809bfe9e3913dd15ad|
 |[창경궁 숭문당](https://www.data.go.kr/data/15114547/fileData.do)|OBJ|공공누리 제1유형|cdbc08b1be5c0f1546dabda4e41a2c9efa2d3e3a9b795157594c5156bab7ea7a|
@@ -76,4 +77,4 @@ Map anchors adapted from © [OpenStreetMap contributors](https://www.openstreetm
 
 Korea Heritage Service, Digital Heritage Service. Adaptations of Geunjeongmun, Geunjeongjeon and Injeongjeon include materials, shading, animated entrances and estimated walk surfaces. Only the central passage is accessible at Geunjeongmun.
 
-Run scripts/survey-walks.mjs, scripts/royal-walk.mjs, scripts/hall-walk.mjs and scripts/heritage-walk.mjs with Node, a running game URL and a separate output directory for each. The survey test starts at each of the 55 approaches. The royal test starts at the two palace entrances.
+Run scripts/survey-walks.mjs, scripts/royal-walk.mjs, scripts/hall-walk.mjs and scripts/heritage-walk.mjs with Node, a running game URL and a separate output directory for each. The survey test starts at each of the 56 approaches. The royal test starts at the two palace entrances.

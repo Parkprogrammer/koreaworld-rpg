@@ -1272,7 +1272,7 @@ function buildLandmarkFootprints(lm, gy) {
 }
 
 export function createLandmarkManager({
-  scene,
+  scene, renderer,
   origin = SEOUL_ORIGIN,
   heightAt,
   hasTerrainAt = null,
@@ -1410,7 +1410,7 @@ export function createLandmarkManager({
     const base=heightAt(x,z);
     const h=Math.max(base,platformAt(x,z,base,1.3),coll?.surfaceAt?.(x,z,base,1.3)??base);
     return Math.min(h,base+1.3);
-  },SEOKJOJEON_SPEC,root);
+  },SEOKJOJEON_SPEC,root,renderer);
     }).catch(error=>{ pendingPalace=null; console.warn("Palace details",error); });
   }
   let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
