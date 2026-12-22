@@ -414,7 +414,9 @@ export function createStreetClutter({ THREE }, scene) {
     if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
     return shops.get(k);
   };
-  const isPave = (coll, x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt?.(x, z) === 2 && !coll.push?.({ x, z }, .4, y) ? y : null; };
+  // push() moves the point it is given; nobody here wants the answer, so one point serves all of the thousands of questions.
+  const spot = { x: 0, z: 0 }, blocked = (coll, x, z, r, y) => { spot.x = x; spot.z = z; return coll.push?.(spot, r, y); };
+  const isPave = (coll, x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt?.(x, z) === 2 && !blocked(coll, x, z, .4, y) ? y : null; };
   // pavement spot for a shop: [x, y, z, ux, uz] with (ux, uz) the unit step from the shop toward the road, cached per shop
   const spotOf = (coll, x, z, seed) => {
     if (spots.has(seed)) return spots.get(seed);
@@ -426,7 +428,7 @@ export function createStreetClutter({ THREE }, scene) {
       // kerb: pavement ends within 9 m toward the road (distance from the spot), and the wall: first pavement point from the shop
       let kerb = null, wall = null;
       for (let d = .25; d <= 9; d += .25) if (isPave(coll, px + ux * d, pz + uz * d) == null) { kerb = d - .1; break; }
-      for (let d = 0; d <= l; d += .1) { const wx = x + ux * d, wz = z + uz * d; if (coll.sidewalkAt(wx, wz) > -1e8 && !coll.push?.({ x: wx, z: wz }, .05, y)) { wall = [wx, wz]; break; } }
+      for (let d = 0; d <= l; d += .1) { const wx = x + ux * d, wz = z + uz * d; if (coll.sidewalkAt(wx, wz) > -1e8 && !blocked(coll, wx, wz, .05, y)) { wall = [wx, wz]; break; } }
       at = [px, y, pz, ux, uz, kerb, wall]; break search;
     }
     spots.set(seed, at);
@@ -435,7 +437,7 @@ export function createStreetClutter({ THREE }, scene) {
   // both ends of a motorbike clear of hydrants, poles, walls and the road
   const fits = (coll, x, z, y, ux, uz) => [-1, 1].every(k => {
     const ex = x + ux * k * .95, ez = z + uz * k * .95; // the tyre tips
-    return !coll.push?.({ x: x + ux * k * .65, z: z + uz * k * .65 }, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
+    return !blocked(coll, x + ux * k * .65, z + uz * k * .65, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
   });
   // the model looks along z, half of them face the shop
   const park = (x, y, z, yaw, tint) => {
@@ -445,11 +447,12 @@ export function createStreetClutter({ THREE }, scene) {
   };
   // The same shops are laid out again on every step of the street: remember their things for this quarter of an hour.
   let setsAt = null;
+  const KERB = 'kerb'; // trees and lamp posts instead of a shop
   const thingsOf = (cat, name, seed, h) => {
     const q = Math.round(h * 4), k = cat + '|' + name;
-    if (setsAt !== q || sets.size > 4000) { sets.clear(); setsAt = q; }
+    if (setsAt !== q || sets.size > 8000) { sets.clear(); setsAt = q; }
     let e = sets.get(seed);
-    if (e?.k !== k) sets.set(seed, e = { k, items: clutterOf(cat, name, seed, h) });
+    if (e?.k !== k) sets.set(seed, e = { k, items: cat === KERB ? [...treeClutterOf(seed, h), ...frontageOf(seed, h)] : clutterOf(cat, name, seed, h) });
     return e.items;
   };
   function rebuild(px, pz, h) {
@@ -493,10 +496,9 @@ export function createStreetClutter({ THREE }, scene) {
     }
     // the kerb layer by boulevard trees: road side found across the tree's road direction, the wall straight back from it
     // anchors: boulevard trees and streetlight posts (both stand on the kerb strip of the bigger streets, every 8 to 30 m)
-    const anchors = [...(g.streamer?.boulevardTrees || []), ...(g.streetlights?.lamps || []).map(l => ({ x: l.x, y: l.y, z: l.z, lamp: 1 }))];
-    for (const t of anchors) {
-      if (n >= MAX || (t.x - px) ** 2 + (t.z - pz) ** 2 > RR * RR || t.k === 2 || !Number.isFinite(t.y)) continue;
-      const seed = Math.round(t.x * 10) * 7919 + Math.round(t.z * 10) + (t.lamp ? 104729 : 0), items = [...treeClutterOf(seed, h), ...frontageOf(seed, h)];
+    for (const [list, lamp] of [[g.streamer?.boulevardTrees, 0], [g.streetlights?.lamps, 104729]]) for (const t of list || []) {
+      if (n >= MAX || (t.x - px) ** 2 + (t.z - pz) ** 2 > RR * RR || !lamp && t.k === 2 || !Number.isFinite(t.y)) continue;
+      const seed = Math.round(t.x * 10) * 7919 + Math.round(t.z * 10) + lamp, items = thingsOf(KERB, '', seed, h);
       if (!items.length) continue;
       const tk = 'T' + seed;
       if (!spots.has(tk)) {
@@ -510,14 +512,14 @@ export function createStreetClutter({ THREE }, scene) {
         if (at) {
           // wall: walk back from the tree away from the road to the first building (the paving by the wall is often plaza, not
           //   collider pavement); none within 16 m, or a road on the way, means no wall items
-          for (let d = 1; d <= 16; d += .2) { const x = t.x - at.ux * d, z = t.z - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) break; if (coll.push?.({ x, z }, .05, t.y)) { at.wall = d - .12; break; } }
+          for (let d = 1; d <= 16; d += .2) { const x = t.x - at.ux * d, z = t.z - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) break; if (blocked(coll, x, z, .05, t.y)) { at.wall = d - .12; break; } }
           // busy frontage: wall distance at each 3 m slot along the street
           let shopsN = 0;
           for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of chunkShops(Math.floor(t.x / 500) + a, Math.floor(t.z / 500) + b) || []) if ((q[0] - t.x) ** 2 + (q[1] - t.z) ** 2 < 2500 && q[3] <= 5) shopsN++;
           if (shopsN >= 3) {
             const vx = -at.uz, vz = at.ux;
             at.slots = FRONT_SLOTS.map(k => {
-              for (let d = .5; d <= 16; d += .25) { const x = t.x + vx * k * 3 - at.ux * d, z = t.z + vz * k * 3 - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) return null; if (coll.push?.({ x, z }, .05, t.y)) return d - .1; }
+              for (let d = .5; d <= 16; d += .25) { const x = t.x + vx * k * 3 - at.ux * d, z = t.z + vz * k * 3 - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) return null; if (blocked(coll, x, z, .05, t.y)) return d - .1; }
               return null;
             });
           }
@@ -540,7 +542,7 @@ export function createStreetClutter({ THREE }, scene) {
         // the tree strip and the paving by the wall are often not 'pavement' kind in the collider: accept any non-road, building-free
         //   ground near the tree's height
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
-        const y = onWall ? t.y : !road && !coll.push?.({ x: wx, z: wz }, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
+        const y = onWall ? t.y : !road && !blocked(coll, wx, wz, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
         if (y == null || Math.abs(y - t.y) > .4) continue;
         if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
         if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
