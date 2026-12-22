@@ -1736,7 +1736,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));' +
       // Bare December crowns seen from afar are grey-brown twigs against the
       // light, not black. Near crowns get this from their pale twig tips.
-      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*2.,vec3(.2,.165,.135),.45);' : ''));
+      (szn.k === 'bare' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*1.8,vec3(.17,.145,.12),.4);' : ''));
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
@@ -1967,7 +1967,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const A = [gArr, zArr, pArr].map(a => new Float32Array(a));
     for (const h of bvH) { h.a = A[h.k]; h.b = b; h.p.d = 1; }
   };
-  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .65 : 1);
+  const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
 
   function* assemble(built, skipDet, sliced) {
     const g = new THREE.Group(), near = built.lod === 'near', sh = shEn, sn = sh && near;
