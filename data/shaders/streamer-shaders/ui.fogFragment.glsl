@@ -72,5 +72,10 @@ float haze=airNight*smoothstep(.12,.83,vFogDepth/fogFar)*(1.-fogFactor);
 fgC+=vec3(.026,.066,.13)*haze;
 fogFactor+=.14*haze;
 #endif
+#if (defined(KR_RIDGE)||defined(KR_SKYLINE))&&!defined(FOG_EXP2)&&NUM_DIR_LIGHTS>0
+float clear=(1.-smoothstep(.02,.16,uNight))*smoothstep(1.,1.6,directionalLights[0].color.r)*smoothstep(7600.,9200.,fogFar)*smoothstep(900.,7000.,vFogDepth);
+fogFactor*=1.-.27*clear;
+fgC*=1.-clear*vec3(.20,.13,.05);
+#endif
 gl_FragColor.rgb=mix(gl_FragColor.rgb,fgC,fogFactor);
 #endif

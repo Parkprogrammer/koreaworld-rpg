@@ -96,13 +96,21 @@ float haze=airNight*smoothstep(.12,.83,vFogDepth/fogFar)*(1.-fogFactor);
 fgC+=vec3(.026,.066,.13)*haze;
 fogFactor+=.14*haze;
 #endif`;
+// Clear winter noon: Bukhansan stands about 15 km from Gangnam and is still a
+// blue ridge, not a hole in the haze. Weather that shortens fogFar or dims the
+// sun removes this. The 27% is matched to photos by eye, not measured.
+const clearDay = `#if (defined(KR_RIDGE)||defined(KR_SKYLINE))&&!defined(FOG_EXP2)&&NUM_DIR_LIGHTS>0
+float clear=(1.-smoothstep(.02,.16,uNight))*smoothstep(1.,1.6,directionalLights[0].color.r)*smoothstep(7600.,9200.,fogFar)*smoothstep(900.,7000.,vFogDepth);
+fogFactor*=1.-.27*clear;
+fgC*=1.-clear*vec3(.20,.13,.05);
+#endif`;
 export function fogChunk(source = ShaderChunk.fog_fragment) {
   const s = minifyGLSL(source, false);
   const ramp = 'float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);';
   const mix = 'gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);';
   assert.ok(s.includes(mix) && s.includes(ramp), 'review the upstream fog program');
   return s.replace(ramp, ramp + depth('fogFactor','vFogDepth','fogFar'))
-    .replace(mix, minifyGLSL(tint + '\n' + ridge + '\n' + nightVeil, false)+'\n'+mix.replace('fogColor','fgC'));
+    .replace(mix, minifyGLSL(tint + '\n' + ridge + '\n' + nightVeil + '\n' + clearDay, false)+'\n'+mix.replace('fogColor','fgC'));
 }
 export const lakeDepth = depth('fg','dm','uFogFar');
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
