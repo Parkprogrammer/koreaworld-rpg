@@ -3312,7 +3312,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // extra slots out of service count as unused slots (c0), so school runs, taxi ranks and other pickers pass them by
       //   (Seoul only: the regional cities and the countryside have their own place and rush densities, see placeK)
       if (ag.xtra) ag.c0 = north || krN > 0 || ag.xtra > trK;
-      ag.off = (north ? ag.c0 || ag.hw || ag.isBus || ag.ic || ag.fz || ag.emg || ag.police && !ag.pursuit ||
+      ag.off = north ? ag.c0 || ag.hw || ag.isBus || ag.ic || ag.fz || ag.emg || ag.police && !ag.pursuit ||
         (!ag.pursuit && ag.densityRoll > (ag.kind === 'taxi' ? dnT : dn) * devK)
         : ag.c0 ||
           ag.rsv && !ag.pursuit ||
@@ -3329,7 +3329,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           ag.isBus && nbOn && ag.bi >= RX.NIGHT_BUS_N ||
           ag.isBus && dayLimit >= 0 && ag.dayOff ||
           !ag.isBus && !ag.ic && !ag.police && !ag.emg && !(krN > 0 && (ag.kind === 'garbage' || ag.fz === 'sweep')) && xoOff(ag, Mmin(0.9999, ag.densityRoll / densityWeight(ag.kind)) % 1, (ag.kind === 'taxi' ? dnT : dn) * devK, ag.hw || ag.fz && ag.fz !== 'rural') ||
-          (ag.police && !ag.pursuit || ag.emg && !ag.sr) && ag.serviceRoll > plK * (ag.police ? 0.5 : 0.25));
+          (ag.police && !ag.pursuit || ag.emg && !ag.sr) && ag.serviceRoll > plK * (ag.police ? 0.5 : 0.25);
       // [BLDG-B] intercity coaches: not thinned by the traffic level (!ag.ic above: the timetable sets them; gpu-a shots-1213-j 1 by Daejeon,
       // slot 5 was off by the level hash all day). One that turns back (heading against its heading when it came in: a U-turn where the
       // loaded graph ends; by Daejeon one coach went to and fro on an 845 m edge for 7 min and held its slot) is retired out of view
