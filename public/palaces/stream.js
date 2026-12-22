@@ -1,3 +1,4 @@
+import {fetchModel,warm,mobile} from './delivery.js';
 import {survey} from './survey.js';
 import {story} from './stops.js';
 
@@ -23,7 +24,7 @@ function stoneFinish(T){
 }
 
 // Keep only the nearest surveys resident. Hysteresis keeps doors stable while walking.
-export function surveyStream(T,root,loader,free,ground,prepare,install,release){
+export function surveyStream(T,root,loader,free,ground,prepare,install,release,renderer){
   const slots=survey.map(s=>({s,range:Math.hypot(s.size[0],s.size[2])*s.scale/2}));
   let pending=0,closed=false,lastX=Infinity,lastZ=Infinity,dirty=true,revision=0;
   function drop(a){
@@ -32,14 +33,16 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release){
   async function load(a){
     const {s}=a;
     pending++;a.busy=true;
+    const {signal}=a.job=new AbortController();
     try{
       const dir='models/khs/survey/';
-      const [l,runs]=await Promise.all([loader(),fetch(dir+s.id+'.json').then(r=>r.json()),prepare()]);
-      const {scene}=await l.loadAsync(dir+s.id+'.glb').catch(e=>{
-        if(s.alternate)return l.loadAsync(dir+s.alternate+'.glb');
+      const meta=Promise.all([fetch(dir+s.id+'.json',{signal}).then(r=>r.json()),prepare(),loader()]);
+      const read=id=>fetchModel(()=>meta.then(([, ,l])=>l),dir+id+'.glb',signal);
+      const [[runs],{scene}]=await Promise.all([meta,read(s.id).catch(e=>{
+        if(s.alternate&&!signal.aborted)return read(s.alternate);
         throw e;
-      });
-      if(closed||a.distance>75){free(scene);return}
+      })]);
+      if(closed||signal.aborted||a.distance>75){free(scene);return}
       const frame=new T.Group(),model=new T.Group();
       frame.name='survey-'+s.id;
       frame.position.set(s.x,ground(s.x,s.z)-s.base*s.scale,s.z);
@@ -63,12 +66,15 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release){
           g.setIndex(keep);
         }
       });
+      await warm(renderer,scene,signal);
+      if(signal.aborted||closed||a.distance>75){free(scene);return}
       if(s.turn){
         const alignment=new T.Group();alignment.rotation.y=s.turn;alignment.add(scene);model.add(alignment);
       }else model.add(scene);
       const mask=new Uint8Array(s.cols*(Math.floor(s.size[2]*6)+2));
       for(let i=0;i<runs.length;i+=2)mask.fill(1,runs[i],runs[i+1]);
-      install('survey-'+s.id,model,{...s,mask,story:story(s)[0]});
+      await install('survey-'+s.id,model,{...s,mask,story:story(s)[0]},signal);
+      if(signal.aborted){free(model);return}
       frame.add(model);
       // Cover the exposed bottom of a survey plinth where the game terrain
       // falls away. Match the same 4.9 m transition used by surveyFloor.
@@ -98,8 +104,8 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release){
         }
       }
       root.add(frame);a.obj=frame;revision++;
-    }catch(e){a.retry=performance.now()+30000;console.warn('Survey',s.id,e)}
-    finally{a.busy=false;pending--;dirty=true}
+    }catch(e){if(signal.aborted)return;a.retry=performance.now()+30000;console.warn('Survey',s.id,e)}
+    finally{a.job=null;a.busy=false;pending--;dirty=true}
   }
   function update(x,z){
     if(closed)return;
@@ -108,19 +114,20 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release){
     lastX=x;lastZ=z;dirty=false;
     for(const a of slots){
       a.distance=Math.hypot(x-a.s.x,z-a.s.z)-a.range;
-      if(a.obj&&a.distance>75)drop(a);
+      if(a.distance>75){a.job?.abort();if(a.obj)drop(a)}
     }
     slots.sort((a,b)=>a.distance-b.distance);
     for(const a of slots){
-      if(pending>=2||a.distance>53)break;
+      if(pending>=(mobile?1:2)||a.distance>53)break;
       if(!a.obj&&!a.busy&&!(performance.now()<a.retry))load(a);
     }
   }
   let next=0;
   function masks(e){
     if(e.surveyVersion===revision&&e.surveyGroup===e.nearGroup.children[0])return false;
+    const changed=e.surveyGroup!==e.nearGroup.children[0];
     e.surveyVersion=revision;e.surveyGroup=e.nearGroup.children[0];
-    const prior=e.surveyCuts?.length;
+    const prior=e.surveyCuts;
     e.surveyCuts=[];
     const g=e.nearGroup,c=Math.cos(g.rotation.y),s=Math.sin(g.rotation.y);
     for(const a of slots){
@@ -129,7 +136,8 @@ export function surveyStream(T,root,loader,free,ground,prepare,install,release){
       if(Math.hypot(dx,dz)>560)continue;
       e.surveyCuts.push({obj:a.obj,spec:[id,c*dx-s*dz,s*dx+c*dz,0,yaw-g.rotation.y,size[0]*scale*.48,size[2]*scale*.49+(a.s.h?1.25:0)]});
     }
-    return prior||e.surveyCuts.length;
+    if(!prior||changed)return e.surveyCuts.length;
+    return prior.length!==e.surveyCuts.length||e.surveyCuts.some(c=>!prior.some(p=>p.obj===c.obj));
   }
-  return {update,masks,dispose(){closed=true;for(const a of slots)if(a.obj)drop(a)}};
+  return {update,masks,dispose(){closed=true;for(const a of slots){a.job?.abort();if(a.obj)drop(a)}}};
 }
