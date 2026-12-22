@@ -276,6 +276,8 @@ const owners = [
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard']],
   [/^public\/lib\/come-back\.js$/, ['webgpu-guard']],
+  // The materials that the WebGPU renderer translates. tests/ci-tests.mjs compares this with the scenes.
+  [/^(?:public\/(?:data\/(?:traffic-meta|streamer-shaders|landmarks-meta|han-river|stars-bsc5)\.json|app-ext\/(?:precip|prop-wear|street-glow|skyline-light|weather|flight-lights)\.js|(?:journey\/night-sky|lib\/star-sky|traffic-ext\/exhaust|npc\/npc-places|god\/descend|props-ext\/viaduct-lights)\.js)|src\/(?:hanriver|environment|moon-disc|props\/streetlights|sky-clouds|surface-highlights|tree-wind|sign-glyphs|landmarks\/merge-glb)\.js)$/, ['webgpu-parity']],
   [/^(?:scripts\/build-bank-heights\.mjs|public\/structs\/(?:pavement|bank-heights)\.js)$/, ['road-banks']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
