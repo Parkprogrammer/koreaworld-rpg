@@ -403,7 +403,7 @@ export function createTrains({ THREE, scene }) {
       trains = trains.filter(t => { const h = at(t.r, t.dir > 0 ? t.u : t.r.L - t.u); return t.u - t.len < t.r.L && hypot(h[0] - px, h[2] - pz) < 3000; });
       if (trains.length < 3 && now >= nextT && runs.length) { const dn = dayNow(), R = runs.reduce((t, r) => t + (r.L >= 600 ? rateNow(r, dn) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
     }
-    uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
+    uNight.value = Math.max({ night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0, globalThis.__game?.env?.dark || 0);
     let n = 0; const detail = fineGraphics() ? FINE_M ** 2 : 0, low = globalThis.__game?.mobile?.lowSpecActive, reach = (low ? NEAR_LOW_M : NEAR_M) ** 2, reach2 = (low ? LITE_LOW_M : LITE_M) ** 2;
     for (const m of near.values()) if (m) m.count = 0;
     for (const t of trains) {
@@ -444,7 +444,7 @@ export function createTrains({ THREE, scene }) {
   const loop = ts => { raf = 0; if (dead) return; const dt = last ? min(.1, (ts - last) / 1000) : 0; last = ts; tick(dt); if (runs.length || trains.length || local?.runs.length) raf = requestAnimationFrame(loop); else last = 0; };
   const kick = () => { if (!raf && !dead && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop); };
   const api = {
-    stats, mesh, tick, get trains() { return trains; }, get runs() { return runs; }, get arrivals() { return arrivals; }, onArrive: null,
+    stats, mesh, tick, get trains() { return trains; }, get all() { return local?.trains?.length ? trains.concat(local.trains) : trains; } /* 소리와 매연(app-ext/scene-movers.js) */, get runs() { return runs; }, get arrivals() { return arrivals; }, onArrive: null,
     // 서 있는 열차: [{ kind, x, z, k, left 남은 초 }]
     get dwelling() { return trains.filter(t => t.dwell > 0).map(t => { const q = t.plan[t.pi].q; return { kind: t.kind, x: q.x, z: q.z, k: q.k, left: t.dwell }; }); },
     // railways.js가 지방 선로를 다시 만들 때: 각 조각 [[x, z, 노반 높이], ...]

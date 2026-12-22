@@ -1,14 +1,16 @@
 // Real window depth on the walls near the camera: recessed glass, reveals, frame bars and projecting sills.
-//   The wall shader paints windows on flat quads. Within RANGE this module reads the same window grid from the wall mesh, sets the
+//   The wall shader paints windows on flat quads. Within reach() this module reads the same window grid from the wall mesh, sets the
 //   bit of each finished 32 m cell so that the shader cuts the openings out (scripts/patches/facade-openings.mjs), and draws the
 //   parts in the holes. The glass keeps the wall's material, colour and uv, so reflections, blinds and night lights stay the same.
-//   Beyond RANGE the painted windows remain, so far streets cost nothing extra.
+//   Beyond it the painted windows remain, so far streets cost nothing extra.
 //   Estimates: recess, sill and frame sizes come from the wall class, not from a survey of each building.
 //   Drawing: one instance per window, two instanced meshes (full parts close by, fewer parts further away).
 //   The idea of cutting openings and shading the reveals follows the open bikenyc facade code. Everything here is written anew
 //   for this game's window grid.
 export const CELL = 32, STRIDE = 24, FACE = 22;
-const RANGE = 84, KEEP = 100, NEAR = 40, MAX_NEAR = 7000, MAX_FAR = 26000, EDGE = .01;
+const MARGIN = 16, NEAR = 40, MAX_NEAR = 7000, MAX_FAR = 26000, EDGE = .01;
+// Metres to which windows get real depth, by quality level. ?relief=40 (or any number from 16) sets it for a comparison.
+export const reach = (quality, asked) => asked >= 16 ? Math.min(+asked, 120) : quality === 'med' ? 48 : 84;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // Openings per wall class, as fractions of a bay and a storey. The same numbers as in the wall shader.
@@ -260,7 +262,7 @@ export function createFacadeRelief({ THREE }, scene) {
   const T3 = globalThis.__koopLib?.T3, Inst = new THREE.InstancedMesh(new THREE.BufferGeometry(), undefined, 1).instanceMatrix.constructor;
   const tiles = new Map(), cells = new Map(), queue = [];
   const stats = globalThis.__reliefStats = { faces: 0, cells: 0, near: 0, far: 0, on: 0, ms: 0 };
-  let sets = null, mat = null, job = null, lastX = NaN, lastZ = NaN, dirty = true, plan = true, seen = false, dead = false, ox = 0, oz = 0, raf = 0;
+  let sets = null, mat = null, job = null, lastX = NaN, lastZ = NaN, lastRange = 0, dirty = true, plan = true, seen = false, dead = false, ox = 0, oz = 0, raf = 0;
 
   function geometry(count, max) {
     const g = new THREE.BufferGeometry(), t = TEMPLATE;
@@ -367,7 +369,7 @@ export function createFacadeRelief({ THREE }, scene) {
   function tick(budget = 2) {
     const g = G(), st = g?.streamer, R = st?.relief;
     if (!R || dead) return;
-    const low = Q.get('relief') !== '1' && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low');
+    const low = !(Q.get('relief') >= 1) && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low');
     if (low) {
       for (const c of cells.values()) drop(c, R.mask);
       cells.clear(); plan = true;
@@ -378,6 +380,8 @@ export function createFacadeRelief({ THREE }, scene) {
       return;
     }
     if (!sets) build(R.wall);
+    const range = reach(g.env?.quality, Q.get('relief')), keep = range + MARGIN;
+    if (range !== lastRange) { lastRange = range; plan = dirty = true; }
     follow(R.wall);
     const cam = g.camera.position, px = cam.x, pz = cam.z, t0 = performance.now();
     if (Math.abs(px - ox) > 2048 || Math.abs(pz - oz) > 2048) {
@@ -400,11 +404,11 @@ export function createFacadeRelief({ THREE }, scene) {
     const dist = (x, z) => Math.hypot(Math.max(0, x * CELL - px, px - (x + 1) * CELL), Math.max(0, z * CELL - pz, pz - (z + 1) * CELL));
     if (plan) {
       plan = false;
-      for (const [k, c] of cells) { c.d = dist(c.x, c.z); if (c.d > KEEP) { drop(c, R.mask); cells.delete(k); if (job?.c === c) job = null; } }
-      const r = Math.ceil(RANGE / CELL), cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL);
+      for (const [k, c] of cells) { c.d = dist(c.x, c.z); if (c.d > keep) { drop(c, R.mask); cells.delete(k); if (job?.c === c) job = null; } }
+      const r = Math.ceil(range / CELL), cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL);
       for (let x = cx - r; x <= cx + r; x++) for (let z = cz - r; z <= cz + r; z++) {
         const k = ck(x, z), d = dist(x, z);
-        if (d <= RANGE && !cells.has(k)) cells.set(k, { x, z, d, on: false, fresh: false, held: false, n: 0, runs: [], data: null });
+        if (d <= range && !cells.has(k)) cells.set(k, { x, z, d, on: false, fresh: false, held: false, n: 0, runs: [], data: null });
       }
     }
     // Work: the nearest tile without faces first, then the nearest cell without windows
@@ -434,7 +438,7 @@ export function createFacadeRelief({ THREE }, scene) {
     const unread = [];
     for (const [k, e] of R.tiles) {
       const t = tiles.get(k), live = e.waiting && e.back ? e.back : e;
-      if (!t?.F || t.e !== live && t.e !== e) for (const b of e.facades || []) if (b && b[0] < px + KEEP && b[3] > px - KEEP && b[2] < pz + KEEP && b[5] > pz - KEEP) unread.push(b);
+      if (!t?.F || t.e !== live && t.e !== e) for (const b of e.facades || []) if (b && b[0] < px + keep && b[3] > px - keep && b[2] < pz + keep && b[5] > pz - keep) unread.push(b);
     }
    
     if (seen) for (const c of cells.values()) {

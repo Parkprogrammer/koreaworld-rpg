@@ -50,8 +50,8 @@ The earlier people are the way back, so **every present test stays** as long as 
 | Hair | avatar-hair-flow | people-swing |
 | Sleeves, skirts, straps, suits | avatar-sleeve, sleeve-cuff, avatar-skirt, avatar-straps, avatar-suit | **None yet.** Clothing over moving joints is only looked at in pictures |
 | Sky suit | suit | **None yet** |
-| Night light on people | avatar-night-fill | **None yet**, and the new people look too dark at night |
-| Gestures, reading, phone, things held | avatar-motion, home-reading, crowd-grip | people-gestures |
+| Night light on people | avatar-night-fill | **None yet.** The light itself is in `materials.js` (city) |
+| Gestures, reading, phone, things held | avatar-motion, home-reading, crowd-grip | people-gestures, people-street |
 | Walking and running | npc-gait, walk-style, motion-clips, citizen-footstep | motion-clips (same recordings). Personal walk styles and feet on the ground: **none yet** |
 | Seats | indoor-seats, npc-bench-route | people-gestures (the pose). Real chairs and benches: **none yet** |
 | Bicycles | cycle-rider | people-roles |

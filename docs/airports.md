@@ -7,7 +7,11 @@
 3. 승객은 기내에서 기다리면 됩니다. 출발 시각에 탑승교가 접히고 기체가 후진해 유도로와 활주로를 거쳐 이륙합니다. 자동으로 착륙하고 탑승교가 연결되면 기내에서 오른쪽 출구 방향으로 걸어 나갑니다.
 4. 직접 조종하려면 출발 전 기내에서 F 또는 **직접 조종 예약**을 누릅니다. 다시 누르면 승객으로 돌아갑니다. 활주로 도착 후 W로 가속하고 스페이스바로 기수를 올립니다. 착륙할 때는 C로 기수를 내리고 S로 감속합니다.
 
-**함께 타기**  같은 온라인 채널에서 같은 청사의 같은 출발 편을 확인하세요. 각자 검색대와 탑승교를 지나 기내에서 승객으로 기다리면 됩니다. 운항 중에는 외부 시점에서 기체 위에 편명과 동승자 이름이 표시됩니다. 직접 조종은 개인 비행입니다.
+**함께 타기**  같은 온라인 채널에서 같은 청사의 같은 출발 편을 확인하세요. 각자 검색대와 탑승교를 지나 기내에서 승객으로 기다리면 됩니다. 운항 중에는 외부 시점에서 기체 위에 편명과 동승자 이름이 표시됩니다. 한 명이 기내에서 F 또는 **직접 조종 예약**을 누르면 방 서버가 조종석을 배정합니다. 다른 승객은 별도 조작 없이 함께 출발합니다. 출발 전에 조종사가 예약을 취소하거나 탑승교로 돌아가면 다른 사람이 예약할 수 있습니다. 조종사가 없으면 정기편은 자동 운항합니다.
+
+직접 조종 중에는 승객도 조종사가 모는 기체를 따라갑니다. 지상에서 정차하면 승객은 F 또는 **비행기에서 내리기**로 먼저 내릴 수 있습니다. 조종사가 내리거나 연결이 끊긴 뒤 복구되지 않으면 승객은 지상에서 내리고 비행 중에는 낙하산을 펼칩니다.
+
+**비행 중 시점**  출발하면 조종사는 조종석, 승객은 18열 좌석에서 시작합니다. 각자 V 또는 터치 화면의 시점 버튼을 누르세요. 조종사는 조종석과 외부를 오가고, 승객은 좌석, 왼쪽 창가, 오른쪽 창가, 외부 순으로 전환합니다. 객실 안에서는 드래그해 둘러볼 수 있습니다. 조종석 계기판은 속도(km/h), 기울기, 고도(m), 방위각을 표시합니다. 승객은 C로도 전환할 수 있습니다. 조종사에게 C는 기수 내리기입니다. 여객기에서는 차고 단축키가 Shift+V로 바뀝니다.
 
 객실은 앞쪽 3열의 2+2석과 뒤쪽 27열의 3+3석으로 구성합니다. 마지막 열까지 걸어갈 수 있고, 어느 열에서든 출발을 기다릴 수 있습니다.
 
@@ -15,7 +19,9 @@
 
 Search for a terminal such as `ICN`. Wait at the yellow line for the scanner doors to open. Upstairs, the café is on the left and the charging bar is on the right. The boards show three flights. Check Gate 01 for the destination and departure time in KST. Cross the jet bridge during boarding, turn left into the cabin and wait for automatic departure. After landing and docking, walk back through the bridge to arrivals. To fly manually instead, press F or **Fly as pilot** in the cabin before departure. Take control on the runway with W and Space. Use C to pitch down and S to slow down.
 
-**Flying together**  Join the same channel and walk aboard the same scheduled departure from the same terminal. Wait as passengers. During the flight the exterior view shows the flight number and fellow passengers above the plane. Manual piloting is a separate solo flight.
+**Flying together**  Join the same channel and walk aboard the same scheduled departure from the same terminal. Wait as passengers. During the flight the exterior view shows the flight number and fellow passengers above the plane. One player can reserve the pilot seat with F or **Fly as pilot** in the cabin. The room server grants a single seat. Cancelling or returning to the bridge frees it. With no pilot, scheduled service continues automatically. Otherwise passengers follow the pilot and can use F or **Leave aircraft** when stopped on the ground. If the pilot leaves or loses connection, passengers disembark on the ground or deploy parachutes in the air.
+
+**Flight views**  The pilot starts in the cockpit and passengers start in row 18. Press V or tap View to switch independently. Pilots alternate between the cockpit and the exterior. Passengers cycle through the seat, left window, right window and exterior. Drag to look around inside. The panel shows speed (km/h), attitude, altitude (m) and heading. C also switches views for passengers and still pitches down for pilots. Use Shift+V for the garage while aboard an airliner.
 
 The cabin has three rows of four seats and 27 rows of six. Walk as far as the last row or wait near the door. The jet slows before turning onto the runway. Each game service has a 120-second cycle, offset by terminal. Boarding opens at second 6 and closes at second 62. At second 102 passengers in the cabin depart, and anyone still on the bridge returns to the lounge. Jeju connects all airports. This is a simulated network with accelerated flight times. Gunsan and Wonju skip a gap between disconnected aprons to avoid driving through the town.
 
