@@ -66,6 +66,18 @@ for (const change of [{ state: 'CLOSED' }, { isDraft: true }, { baseRefName: 'de
 const changes = (...states) => ({ reviews: { ...pr.reviews, nodes: states.map(review) } });
 assert.throws(() => check({ change: changes('CHANGES_REQUESTED', 'COMMENTED') }), /Changes requested/);
 assert.equal(check({ change: changes('CHANGES_REQUESTED', 'APPROVED') }).head, head);
+const revised = (...nodes) => ({ reviews: { ...pr.reviews, nodes } });
+const prior = { ...review('CHANGES_REQUESTED'), commit: { oid: main } };
+const currentRequest = { ...prior, commit: { oid: head } };
+const other = { ...currentRequest, author: { login: 'second-reader' } };
+const recheck = /Recheck requested changes a{10} -> b{10}/;
+assert.throws(() => check({ change: revised(prior, review('COMMENTED')) }), recheck);
+assert.throws(() => check({ change: revised(prior, currentRequest) }), /Changes requested/);
+assert.throws(() => check({ change: revised(other, prior) }), recheck);
+assert.throws(() => check({ change: revised(prior, other, review('APPROVED')) }), /Changes requested/);
+assert.throws(() => check({ change: revised({ ...prior, commit: null }) }), /Changes requested/);
+assert.throws(() => check({ second: revised(prior) }), recheck);
+assert.equal(check({ change: revised(prior, review('APPROVED')) }).head, head);
 for (const patch of [{ status: 'queued' }, { conclusion: 'failure' }, { head_sha: main },
   { event: 'push' }, { path: 'some-other-file' }, { pull_requests: [{ number: 43 }] }])
   assert.throws(() => check({ runs: [{ ...run, ...patch }] }), /current/);

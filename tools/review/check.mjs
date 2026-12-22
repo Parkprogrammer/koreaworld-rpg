@@ -12,7 +12,7 @@ const query = `query Review($number: Int!) {
     pullRequest(number: $number) {
       number state isDraft baseRefName headRefOid mergeable mergeStateStatus reviewDecision
       potentialMergeCommit { oid parents(first: 3) { nodes { oid } } }
-      reviews(last: 100) { pageInfo { hasPreviousPage } nodes { author { login } state } }
+      reviews(last: 100) { pageInfo { hasPreviousPage } nodes { author { login } state commit { oid } } }
       reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
     }
   }
@@ -27,13 +27,20 @@ function reviewState(pr) {
   const { reviews, reviewThreads, reviewDecision } = pr;
   requireCheck(reviews.pageInfo.hasPreviousPage === false && reviewThreads.pageInfo.hasNextPage === false,
     'More review pages require inspection');
-  const changes = new Set();
-  for (const { state, author } of reviews.nodes) {
+  const changes = new Map();
+  for (const { state, author, commit } of reviews.nodes) {
     if (state === 'CHANGES_REQUESTED') {
       requireCheck(author?.login, 'Change request has no visible author');
-      changes.add(author.login);
+      changes.set(author.login, commit?.oid);
     }
     if (state === 'APPROVED') changes.delete(author?.login);
+  }
+  // Report a new revision without treating a push as an approval.
+  for (const reviewed of changes.values()) {
+    if (oid(reviewed) && oid(pr.headRefOid) && reviewed !== pr.headRefOid) {
+      throw new Error('수정 요청 후 커밋 변경 / Recheck requested changes ' +
+        reviewed.slice(0, 10) + ' -> ' + pr.headRefOid.slice(0, 10));
+    }
   }
   requireCheck(!changes.size && reviewDecision !== 'CHANGES_REQUESTED', 'Changes requested');
   requireCheck(reviewThreads.nodes.every(t => t.isResolved), 'Unresolved discussion');
