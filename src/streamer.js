@@ -46,7 +46,7 @@ import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
 import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
-import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
+import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -612,7 +612,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       norm[k] = -dx * inv; norm[k + 1] = inv; norm[k + 2] = -dz * inv;
       tCol(col, k, CV[q], Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc);
       if (sw?.[q] == 1) { tCol(col, k, streamBankCv(CV, q, n), Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] *= .58; }
-      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .85 + (wf[q] - .5) * 4)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다
+      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .5 + (wf[q] - .5) * 9)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다. 물색은 수면 아래에서 시작한다(전에는 5 m쯤 뭍으로 올라와 셰이더의 흰 물거품 띠가 잔디 위에 그려졌다)
       if (t < 1) { if (CV[q] == 3) tCol(col, k, 2, Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] += (COVER_COL[3][m] - col[k + m]) * t; }
     }
     if (!imm && !((j + 1) % 25)) await new Promise(r => setTimeout(r, 0));
@@ -773,6 +773,8 @@ export const cityLight = {
   uCladding: { value: 0 },
 };
 const glazing = { ...cityLight }, facade = { ...glazing };
+// Coverage below which a bare twig is dropped. Raised for the street capture, which has no multisampling to thin twigs out.
+cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
@@ -1712,10 +1714,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // in the studio, away from any street: there (street) the light only counts in the tone-mapped view.
   const lampBody = (s, street) => { const v = SH?.misc?.lampBody; if (!v) return; s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, v[0]); s.fragmentShader = pFrag(s.fragmentShader, street ? v[1].map(([k, c], i) => [k, i ? `#ifdef TONE_MAPPING\n${c}\n#endif` : c]) : v[1]); };
   [mats.tree0, mats.tree1].forEach((m, i) => hookM(m, UI.hk2[0] + (i ? '-sway-bl' : '-sway'), s => { s.uniforms.uNight = _px.uNight; s.uniforms.uWet = _px.uWet; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s, i === 1); lampV(s); }));
-  hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.fragmentShader = pFrag(s.fragmentShader, SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
+  hookM(mats.trunk, 'bark-grain', s => { s.vertexShader = pFrag(s.vertexShader, SH.misc.barkV); s.uniforms.uSnow = _px.uSnow; s.fragmentShader = pFrag(pFrag(s.fragmentShader, [['common', 'uniform float uSnow;'], ['normal_fragment_maps', SNOW_BARK]]), SH.misc.bark); lampV(s); }); if (szn.k === 'bare') mats.tree1.defines.LAMP_K = '2.5';
   // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
   // 화면에 MSAA가 있으면 알파를 덮는 비율로 써서(alpha to coverage) 옅은 가지도 이어지게 그린다. 잎 달린 철과 소나무, MSAA 없는 화면은 예전 그대로.
-  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*(2.4+2.2*smoothstep(.012,.05,length(fwidth(vMapUv)))),0.,1.);if(diffuseColor.a<=0.)discard;'); }); }
+  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=uTwigCut)discard;'); }); }
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, mats.trunk, plazaMat].forEach(keepHook);
 
@@ -1742,8 +1744,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
-      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n' + (farBare ? 'diffuseColor.a=clamp((diffuseColor.a-.03)*3.6,0.,.75);if(diffuseColor.a<=0.)discard;' : '#include <alphatest_fragment>'));
+      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n' + (farBare ? 'diffuseColor.a=clamp((diffuseColor.a-.03)*3.6,0.,.75);if(diffuseColor.a<=uTwigCut*1.25)discard;' : '#include <alphatest_fragment>'));
     // The canopy colours are those of leaves. Bare twigs seen from afar are a thin grey-brown haze, not a black clump.
+    if (farBare) { s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader; }
     if (szn.k === 'bare') s.fragmentShader = s.fragmentShader.replace(SNOW_F, 'if(vMapUv.y>0.)diffuseColor.rgb=vec3(.105,.085,.07)*(.75+vColor.g*1.6);' + SNOW_F);
   });
   if (farBare) mats.farLeaf.alphaToCoverage = true;
@@ -1999,6 +2002,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
+    // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
+    if (collider.propObstacles) list=list.filter(t=>!collider.nearbyProps({x:t.x,z:t.z}).some(b=>b.top>t.y+.2&&t.x>b.x0-.25&&t.x<b.x1+.25&&t.z>b.z0-.25&&t.z<b.z1+.25));
     return krMod?.north?.filterProps?.(list) || list;
   };
   const bvMatrix = t => {

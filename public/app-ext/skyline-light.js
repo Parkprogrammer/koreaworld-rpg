@@ -212,7 +212,8 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       coverage=panoramaCoverage(facadeTiles,pos,frustum,box);
     }
     // One face per 100 ms (four per 0.4 s) on High; the strip lags at most 6 m at 14 m/s.
-    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2];
+    // The frame guard (public/lib/frame-guard.js) slows captures before it lowers the preset.
+    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2]*(globalThis.__koopReflectSlow||1);
     due=now+tick;
     const sparse=!(coverage&(JUNCTION|CAPTURE));
     if (!(coverage&(DISTANT|CAPTURE))) {
@@ -240,14 +241,21 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       // Exclude last cycle's reflections from this capture. Otherwise two
       // opposing panes repeatedly feed back into one another.
       u.uBlockMix.value=0;
+      // This target has one sample per texel. Without a firm cut every faint
+      // twig texel turns solid and bare crowns look leafy in the glass.
+      if (u.uTwigCut) u.uTwigCut.value=.6;
       shadow.autoUpdate=shadow.needsUpdate=false;
       renderer.setRenderTarget(write);
       // globalThis.__koopReflectAll = 1 keeps everything in the capture for an A/B.
       if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
+      // Per-camera detail choices (prop-levels.js) keep the main view's.
+      globalThis.__koopCapture=true;
       renderer.render(scene,view);
     } finally {
+      globalThis.__koopCapture=false;
       for (const o of hidden.splice(0)) o.visible=true;
       u.uBlockMix.value=weight;
+      if (u.uTwigCut) u.uTwigCut.value=0;
       renderer.setRenderTarget(previous);
       shadow.autoUpdate=auto; shadow.needsUpdate=pending;
     }
