@@ -123,7 +123,7 @@ try {
     for (const a of traffic.agents) {
       const m = a.motion, o = cars.get(a);
       if (!a.active || !a.edge || a.isBus || a.sr || a.pursuit) { cars.delete(a); continue; }
-      const on = lit(a), moved = o && Math.hypot(m[4] - o.x, m[6] - o.z), n = { x: m[4], z: m[6], v: m[1], wp: a.wp || 0, on, since: 0, dw: m[2], yaw: m[9] };
+      const on = lit(a), moved = o && Math.hypot(m[4] - o.x, m[6] - o.z), n = { x: m[4], z: m[6], v: m[1], wp: a.wp || 0, on, since: 0, dw: m[2], yaw: m[9], spawn: a.spawnN, age: o && o.spawn === a.spawnN ? o.age + 1 : 0 };
       if (o && moved < o.v * dt * 1.8 + .01) {
         const dec = (o.v - m[1]) / dt;
         n.since = on === o.on ? o.since + 1 : 0;
@@ -131,7 +131,8 @@ try {
         if (m[1] > 3 && dec < .2 && o.dec < .2 && on && o.since > 20 && !m[2]) steady++, wrong += o.dec30 > 20;
         n.dec = dec; n.dec30 = dec < .2 ? (o.dec30 || 0) + 1 : 0;
         if (on !== o.on && !o.on && o.since > 0 && o.since < 14 && m[1] < 1) flash++;
-        if (m[1] > 1) {
+        // a car placed somewhere new has no earlier position, so its first step rolls by speed instead
+        if (m[1] > 1 && n.age > 1) {
           const roll = ((n.wp - o.wp + 1.5) % 1 - .5) * 6.283 * (a.im.hi?.[1].wR || a.im.wR);
           off = Math.max(off, Math.abs(roll - moved)); if (Math.abs(n.yaw - o.yaw) > .002) turned++;
         }
