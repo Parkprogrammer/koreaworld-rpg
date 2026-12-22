@@ -22,5 +22,7 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     meal += m;
   }
   console.log(`${label}: ${pd} person-days, ${out} outings (${(out / pd).toFixed(2)} a day): ` +
-    Object.entries(cnt).sort().map(([k, v]) => `${k} ${(100 * v / out).toFixed(1)}%`).join(', ') + ` | person-days with a meal out ${(100 * meal / pd).toFixed(1)}%`);
+    Object.entries(cnt).sort().map(([k, v]) => `${k} ${(100 * v / out).toFixed(1)}%`).join(', ') + ` | person-days with a meal out ${(100 * meal / pd).toFixed(1)}%` +
+    // a chat is held at a cafe (public/npc/life-goal.js social_chat: cafe), so the cafe share is cafe_break plus social_chat
+    ` | outings at a cafe ${(100 * ((cnt.cafe_break || 0) + (cnt.social_chat || 0)) / out).toFixed(1)}%`);
 }
