@@ -1,4 +1,4 @@
-import { railKit, toGeometry, curve, fineGraphics } from '../props-ext/rail-kit.js';
+import { railKit, toGeometry, curve } from '../props-ext/rail-kit.js';
 
 // Outside of the coach: domed roof, roof units, underframe, bogies and the
 // two cab ends. Kit space runs +z along the train and x across it. It is
@@ -7,20 +7,21 @@ import { railKit, toGeometry, curve, fineGraphics } from '../props-ext/rail-kit.
 const { sin, cos, min, max, abs, PI } = Math;
 const HW=1.51, EAVE=2.42, TOP=2.84, AXLE=-.6;
 
-export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
+// level: 'fine' beside the train, 'lite' far down the track, else normal.
+export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps},level) {
   const paint=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b,.5,0,0];};
   const ivory=paint(0xe4eaec), roof=paint(0xa9b4ba), steel=paint(0x8394a0), dark=paint(0x2b3338),
     black=paint(0x14191e), iron=paint(0x4a555b), bright=paint(0xb9c3c8), livery=paint(band), key=paint(keyline), white=[1,1,1,.1,0,0];
   // City lines carry their colour along the eaves as well as the belt.
   const eave=express?ivory:livery;
-  const k=railKit({fine:fineGraphics()}), panes=railKit(), beams=railKit();
+  const k=railKit({fine:level==='fine',lite:level==='lite'}), panes=railKit(), beams=railKit();
   // Eave to eave. sx=1 is the right-hand side seen from the front.
   const arch=(w=HW,h=TOP-EAVE,y=EAVE,n=22)=>Array.from({length:n+1},(_,i)=>{
     const a=PI*i/n,c=cos(a);
     return [w*Math.sign(c)*abs(c)**.72,y+h*sin(a)**.82];
   });
   const place=(ring,z)=>ring.map(([x,y])=>[x,y,z]);
-  const louvres=(x,y,z,l,h,n)=>{for(let i=0;i<n;i++){const c=y-h/2+(i+.5)*h/n,d=h/n*.25,f=x+.015;k.quad([f,c-d,z+l/2],[f,c-d,z-l/2],[f,c+d,z-l/2],[f,c+d,z+l/2],black);}};
+  const louvres=(x,y,z,l,h,n)=>{if(!k.lite)for(let i=0;i<n;i++){const c=y-h/2+(i+.5)*h/n,d=h/n*.25,f=x+.015;k.quad([f,c-d,z+l/2],[f,c-d,z-l/2],[f,c+d,z-l/2],[f,c+d,z+l/2],black);}};
 
   function car(a,b,capA=true,capB=true) {
     const mid=(a+b)/2, len=b-a, ring=arch();
@@ -181,32 +182,38 @@ export function exterior(T,parent,{express,band,keyline},{metal,glass,lamps}) {
       k.grid(rows.slice().reverse(),(r,j)=>{
         const i=rows.length-2-r;
         if(open(i,j)) return null;
-        if(j<2) return iron;
+        if(j<2) return j?roof:iron;
         if(j<nl) return ivory;
         if(j===nl) return key;
+        // The belt stops at the coupler cover, as on the open line.
+        if(zs[i]>=20.02||i>=zs.length-1) return ivory;
         if(i>=g0-1&&i<g1+1&&j>=nl+4) return black;
         return j<nl+3?livery:ivory;
       },{crease:30});
       // Black pillar between the windscreen and the cab side light.
       for(const j of [nl+7]) k.tube(zs.slice(g0,g1+1).map(z=>point(z,j)),.045,black,10);
       k.tube(zs.slice(g0,g1+1).map(z=>point(z,nl+5)),.022,black,8);
-      // Lamp pods set flush below the belt.
+      // White centre post: the glass is two panes.
+      if(side>0) k.tube(zs.slice(g0,g1+1).map(z=>{const p=point(z,n);return [0,p[1]+.004,p[2]+.004];}),.045,ivory,8);
+      // Lamp pods on the bonnet corners, either side of the grille.
       const lens=(K,z0,z1,j0,j1,m,off)=>{
-        const out=Array.from({length:9},(_,i)=>{
-          const z=z1+(z0-z1)*i/8,sh=1-(.35*abs(i-4)/4)**2;
-          return Array.from({length:5},(_,q)=>{
-            const c=(j0+j1)/2,j=c+(q/4-.5)*(j1-j0)*sh, a=point(z,Math.floor(j)), b=point(z,Math.floor(j)+1), t=j-Math.floor(j);
+        const nz=k.lite?4:8, nj=k.lite?2:4;
+        const out=Array.from({length:nz+1},(_,i)=>{
+          const z=z1+(z0-z1)*i/nz,sh=1-(.35*abs(2*i/nz-1))**2;
+          return Array.from({length:nj+1},(_,q)=>{
+            const c=(j0+j1)/2,j=c+(q/nj-.5)*(j1-j0)*sh, a=point(z,Math.floor(j)), b=point(z,Math.floor(j)+1), t=j-Math.floor(j);
             const p=a.map((v,e)=>v+(b[e]-v)*t);
-            return [p[0]*(1+off*.75),p[1]+off*.4,p[2]+off*.6];
+            return [p[0]*(1+off*.75),p[1]+off,p[2]+off*.6];
           });
         });
         K.grid(out,m,{crease:60});
       };
-      lens(k,19.02,19.72,nl+1.2,nl+3.7,black,.012);
+      lens(k,19.42,19.94,nl+5.2,nl+10.6,black,.014);
+      for(const x of side>0?[0,.12,.24,.36]:[.12,.24,.36]) k.tube([19.3,19.56].map(z=>[x,point(z,n-1)[1]+.012,z]),.016,black,4);
       const glow=paint(sz>0?0xfff8df:0xc31122);
       beams.at({sz},()=>beams.at({sx:side},()=>{
-        lens(beams,19.1,19.34,nl+1.6,nl+3.3,glow,.022);
-        lens(beams,19.4,19.62,nl+1.6,nl+3.3,glow,.022);
+        lens(beams,19.5,19.86,nl+5.8,nl+7.7,glow,.026);
+        lens(beams,19.5,19.86,nl+8.1,nl+10,glow,.026);
       }));
       panes.at({sz},()=>panes.at({sx:side},()=>{
         panes.grid(rows.slice(g0,g1+1).map(r=>r.slice(nl+5)).reverse(),white,{crease:60});

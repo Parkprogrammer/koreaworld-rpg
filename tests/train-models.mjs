@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MODELS, carData } from '../public/props-ext/train-models.js';
+import { readFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import { exterior } from '../public/metro/metro-shell.js';
+import { unpackCars, withDetail } from '../public/app-ext/north-world.js';
+import { decoder } from '../public/app-ext/pyongyang.js';
 
 function sound(name, d) {
   const n = d.position.length / 3;
@@ -30,8 +34,8 @@ for (const name of Object.keys(MODELS)) {
   const A = box(d), B = box(f); for (const j of [0, 2]) for (const e of [0, 1]) assert.ok(Math.abs(A[j][e] - B[j][e]) < .25, `${name} lite size ${j} ${A[j][e].toFixed(2)} ${B[j][e].toFixed(2)}`);
 }
 const metal = new THREE.MeshStandardMaterial(), glass = metal.clone(), lamps = metal.clone();
-for (const express of [false, true]) {
-  const g = new THREE.Group(); exterior(THREE, g, { express, band: 0x285386, keyline: 0xb2bcc2 }, { metal, glass, lamps });
+for (const express of [false, true]) { const count = {}; for (const level of ['fine', 'normal', 'lite']) {
+  const g = new THREE.Group(); exterior(THREE, g, { express, band: 0x285386, keyline: 0xb2bcc2 }, { metal, glass, lamps }, level);
   assert.deepEqual(g.children.map(m => m.name), express ? ['express-nose', 'express-windscreen', 'express-lamps'] : ['metro-train-shell']);
   for (const m of g.children) {
     const a = m.geometry.attributes; sound(m.name, { position: a.position.array, normal: a.normal.array, color: a.color.array, index: m.geometry.index.array });
@@ -41,5 +45,16 @@ for (const express of [false, true]) {
   assert.ok(b.min.y > -1.02 && b.max.y < 3.05, `express ${express} y ${b.min.y.toFixed(2)}~${b.max.y.toFixed(2)}`);
   assert.ok(Math.max(b.max.z - 1.7, 1.7 - b.min.z) < 1.75, 'clear of the platform');
   assert.ok(Math.max(b.max.x, -b.min.x) < 20.5, 'length');
+  count[level] = g.children[0].geometry.index.count / 3;
+} assert.ok(count.fine > count.normal * 1.2 && count.lite < count.normal * .4, `express ${express} levels ${JSON.stringify(count)}`); }
+// 북한 차량: 디테일, 일반, 멀리 세 버전이 한 목록으로 묶이고 예산 안에 있다. 화차에 싣는 짐처럼 이미 가벼운 부품은 같을 수 있다
+const pack = (name, delta) => { const i = inflateRawSync(readFileSync(new URL(`../public/north/${name}.bin`, import.meta.url))), b = i.buffer.slice(i.byteOffset, i.byteOffset + i.byteLength); return delta ? unpackCars(b) : b; };
+for (const [name, delta] of [['rail-cars', true], ['tram-cars', true], ['trolley-cars', false], ['hamhung-trolley-cars', false]]) {
+  const { directory, geo } = withDetail(decoder, pack(name + '-detail', delta))(THREE, pack(name, delta));
+  for (const [key, p] of directory) {
+    const n = Object.fromEntries(['fine', 'near', 'far'].map(k => { const g = geo(p[k]), a = g.attributes.position; assert.equal(a.count, p[k][1]); assert.ok(a.array.every(Number.isFinite)); return [k, a.count / 3]; }));
+    assert.ok(n.fine >= n.near && n.near >= n.far && n.fine < 4e4 && n.near < 2e4 && n.far < 6e3, `${name} ${key} ${JSON.stringify(n)}`);
+  }
+  assert.equal(withDetail(decoder, null), decoder);
 }
-console.log(`[PASS] train models: ${Object.keys(MODELS).length} near cars (${tris} triangles) and both station trains hold their size, normals and index`);
+console.log(`[PASS] train models: ${Object.keys(MODELS).length} near cars (${tris} triangles) and both station trains and the North Korean cars hold their three versions, size, normals and index`);

@@ -127,7 +127,7 @@ function grip(k,gondola){
   if(gondola){
     for(const z of [-.2,.2]){
       k.rod([.05,.09,z],[.42,.09,z],.036,dark,12);
-      for(let i=0;i<6;i++)k.lathe([.1+i*.05,.09,z],[1,0,0],[[0,.03],[.008,.052],[.024,.052],[.032,.03]],pale,12);
+      if(k.fine)for(let i=0;i<6;i++)k.lathe([.1+i*.05,.09,z],[1,0,0],[[0,.03],[.008,.052],[.024,.052],[.032,.03]],pale,12);
     }
     for(const z of [-.31,.31])k.lathe([.1,.13,z],[1,0,0],[[0,0],[0,.06],[.012,.075],[.05,.075],[.062,.06],[.062,0]],dark,18);
   }
@@ -141,8 +141,8 @@ function cabin(k){
     const s=sin(a),c=cos(a),r=(abs(s)**4.6+abs(c)**4.6)**(-1/4.6),w=width(y)*r+off;
     return [s*w,y,c*w*1.03];
   };
-  const N=64,turn=Array.from({length:N+1},(_,i)=>i/N*2*PI);
-  const levels=[-4,-3.96,-3.92,-3.8,-3.7,-3.5,-3.35,-3.26,-3.19,-3.1,-2.9,-2.7,-2.5,-2.3,-2.1,-2.02,-1.96,-1.9,-1.86,-1.82,-1.79,-1.775,-1.76];
+  const N=k.fine?64:32,turn=Array.from({length:N+1},(_,i)=>i/N*2*PI);
+  const levels=[-4,-3.96,-3.92,-3.8,-3.7,-3.5,-3.35,-3.26,-3.19,-3.1,-2.9,-2.7,-2.5,-2.3,-2.1,-2.02,-1.96,-1.9,-1.86,-1.82,-1.79,-1.775,-1.76].filter(y=>k.fine||![-3.96,-3.8,-3.5,-2.9,-2.5,-2.3,-1.9,-1.775].includes(y));
   k.grid(turn.map(a=>levels.map(y=>at(a,y))),(_,j)=>{
     const y=levels[j];
     return y<-3.9?dark:y<-3.27?red:y<-3.2?cream:y<-2.13?glass:y<-2.03?shade:cream;
@@ -151,13 +151,15 @@ function cabin(k){
   k.fan(turn.slice(0,N).map(a=>at(a,-1.76)),cream);
   // Raised strips that follow the shell. The edges return to its surface.
   const strip=(a0,a1,y0,y1,m,h=.018,na=6,ny=10)=>{
+    // Coarser strips stand a little further out to clear the coarser shell.
+    if(!k.fine){na=ceil(na/2);ny=ceil(ny/3);h=h*1.4+.01;}
     const u=[a0,...Array.from({length:na+1},(_,i)=>a0+(a1-a0)*i/na),a1];
     const v=[y0,...Array.from({length:ny+1},(_,i)=>y0+(y1-y0)*i/ny),y1];
     k.grid(u.map((a,i)=>v.map((y,j)=>at(a,y,i&&j&&i<u.length-1&&j<v.length-1?h:-.01))),m,{crease:30});
   };
   for(let q=0;q<4;q++){
     const c=q*PI/2;
-    strip(c+PI/4-.11,c+PI/4+.11,-3.24,-1.98,red,.02);
+    strip(c+PI/4-.11,c+PI/4+.11,k.fine?-3.24:-3.165,k.fine?-1.98:-2.02,red,.02);
     strip(c-.82,c+.82,-2.03,-1.965,red,.024,18,2);
     strip(c-.82,c+.82,-3.235,-3.175,cream,.026,18,2);
     if(q%2===0)strip(c-.022,c+.022,-3.18,-2.03,rubber,.012);
@@ -172,14 +174,14 @@ function cabin(k){
     k.tube([at(c-.46,-1.985,.055),at(c+.46,-1.985,.055)],.02,steel,7);
     for(const z of [-.79,.79]){
       k.box(1.015,-3.56,z*.92,.1,.34,.24,dark,.025);
-      for(const d of [-.075,0,.075])k.box(1.055,-3.44,z*.92+d,.09,.17,.022,pale,.006);
+      if(k.fine)for(const d of [-.075,0,.075])k.box(1.055,-3.44,z*.92+d,.09,.17,.022,pale,.006);
       k.box(1.055,-3.7,z*.92,.1,.04,.24,dark,.01);
     }
   });
   // Facing benches just behind the end panes, slatted backs above the sill.
   k.ends(()=>{
     strip(-.52,.52,-3.18,-2.86,seat,.004,12,3);
-    for(const y of [-3.07,-2.96])strip(-.52,.52,y-.012,y+.012,wood,.009,12,1);
+    if(k.fine)for(const y of [-3.07,-2.96])strip(-.52,.52,y-.012,y+.012,wood,.009,12,1);
     strip(-.55,.55,-2.36,-2.335,dark,.01,12,1);
     k.lathe([0,-3.58,1.005],[0,0,1],[[-.02,.17],[.02,.17],[.03,.155],[.024,.15],[.024,0]],i=>i<3?pale:cream,28);
     k.box(0,-3.93,.9,1.1,.09,.12,rubber,.03);
@@ -339,20 +341,28 @@ function lift(T,group,way,site){
   frame.rotation.y=-angle;
   const path=traceCable(way);
   const bounds=cableStructure(T,frame,way,path);
-  const near=carrier(T,way.gondola),far=carrier(T,way.gondola,true);
-  let detail=null;
-  const cabins=new T.InstancedMesh(near,carrierMaterial(T),way.count);
-  cabins.name=way.key+' carriers';
-  cabins.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  // All vehicles stay within five metres of a grip on this line.
-  // Reuse its extent as they move, also for default camera culling.
-  cabins.boundingSphere=bounds.clone();
-  cabins.boundingSphere.radius+=5;
-  frame.add(cabins);
+  // One mesh per level. Each carrier is drawn by the level its own distance
+  // asks for, so a full line never shows more than a few detailed cabins.
+  const material=carrierMaterial(T),levels={};
+  function carriers(level){
+    if(levels[level])return levels[level];
+    const g=carrier(T,way.gondola,level==='far',level==='fine');
+    const mesh=levels[level]=new T.InstancedMesh(g,material,way.count);
+    mesh.name=way.key+' carriers'+(level==='near'?'':' '+level);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.count=0;
+    // All vehicles stay within five metres of a grip on this line.
+    // Reuse its extent as they move, also for default camera culling.
+    mesh.boundingSphere=bounds.clone();
+    mesh.boundingSphere.radius+=5;
+    frame.add(mesh);
+    return mesh;
+  }
+  carriers('near');carriers('far');
   group.add(frame);
   const matrix=new T.Matrix4(),result={},step=path.period/way.count;
   const u=cos(angle),v=sin(angle);
-  let time=0,last=-1,frozen=false;
+  let time=0,last=-1,frozen=false,ax=Infinity,az=Infinity;
   return (pos,now,still)=>{
     const a=pos.x-site.x,b=pos.z-site.z;
     const x=a*u+b*v,z=b*u-a*v;
@@ -364,25 +374,33 @@ function lift(T,group,way,site){
       distance=min(distance,(p+t*dx-x)**2+(q+t*dz-z)**2);
     }
     frame.visible=distance<1900**2;
-    cabins.visible=distance<1150**2;
-    const close=distance<FINE_M**2&&fineGraphics();
-    if(close)detail??=carrier(T,way.gondola,false,true);
-    cabins.geometry=close?detail:distance<FAR_M**2?near:far;
-    if(!cabins.visible){last=-1;return;}
+    if(distance>=1150**2){
+      for(const k in levels)levels[k].visible=false;
+      last=-1;
+      return;
+    }
+    const detail=distance<FINE_M**2&&fineGraphics();
     // Pause outside this valley, including a hidden tab. Retain the last
     // cabin positions when reduced motion changes in the middle of a run.
-    if(still&&frozen){last=now;return;}
+    if(still&&frozen&&last>=0&&(x-ax)**2+(z-az)**2<9){last=now;return;}
     if(!still&&last>=0&&!frozen){
       if(now-last<(distance<370**2?1/45:1/14))return;
       time+=clamp(now-last,0,.25);
     }
-    last=now;frozen=still;
+    last=now;frozen=still;ax=x;az=z;
+    for(const k in levels)levels[k].count=0;
     for(let j=0;j<way.count;j++){
       const p=cablePosition(path,time+j*step,result);
       matrix.makeRotationY(p.yaw).setPosition(p.x,p.y,p.z);
-      cabins.setMatrixAt(j,matrix);
+      const d=(p.x-x)**2+(p.z-z)**2;
+      const mesh=carriers(d>=FAR_M**2?'far':detail&&d<FINE_M**2?'fine':'near');
+      mesh.setMatrixAt(mesh.count++,matrix);
     }
-    cabins.instanceMatrix.needsUpdate=true;
+    for(const k in levels){
+      const mesh=levels[k];
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
   };
 }
 

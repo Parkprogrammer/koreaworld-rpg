@@ -2,6 +2,7 @@ import { benches } from './metro-passengers.js';
 import { profiles } from './metro-profiles.js';
 import { makePlate } from './metro-signs.js';
 import { exterior } from './metro-shell.js';
+import { fineGraphics } from '../props-ext/rail-kit.js';
 
 const steel=0x8394a0, ivory=0xe4eaec, rubber=0x202730, frost=0xcad5db, white=0xf8fbff;
 const sides=[-1,1];
@@ -9,7 +10,7 @@ const sides=[-1,1];
 // A coach uses alternate doors on the same grid. The car origin is at
 // track centre, while the material coordinates start at the near sill.
 export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
-  const cabin=new T.Group(), doors=[], panels=[], maps=[];
+  const cabin=new T.Group(), doors=[], panels=[], maps=[], fittings=[];
   cabin.position.z=-1.7;
   train.add(cabin);
   const body=[], windows=[], lights=[], curved=profiles(T);
@@ -25,6 +26,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     const m=new T.Mesh(shape.bake(),metal);
     m.name=name;
     parent.add(m);
+    fittings.push(m);
   }
   function shell(x,w) {
     // Canted coves run into twin diffuser channels and the central air grille.
@@ -249,7 +251,21 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   mesh(cabin,windows,glass);
   mesh(cabin,lights,lamps);
   bake(cabin,curved,'metro-coach-profiles');
-  exterior(T,cabin,{express,band,keyline},{metal,glass,lamps});
+  // One outside in three levels, each built when it is first in view. The
+  // distance runs from the nearer end of the train. Seats, rails and seals
+  // are too small to see from the far level.
+  const shells={};
+  function view(eye) {
+    const p=train.position,away=eye ? Math.hypot(eye.x-p.x,eye.y-p.y,eye.z-p.z)-20 : 0;
+    const level=away>160?'lite':away<45 && fineGraphics()?'fine':'normal';
+    if(!shells[level]) {
+      cabin.add(shells[level]=new T.Group());
+      exterior(T,shells[level],{express,band,keyline},{metal,glass,lamps},level);
+    }
+    for(const name in shells) shells[name].visible=name===level;
+    for(const m of fittings) m.visible=level!=='lite';
+  }
+  view();
   let prev,stop;
   function update(main,detail,run,index) {
     if(prev!==main+detail) {
@@ -265,5 +281,5 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     const names=run.order.slice(from,from+6).map(st=>st.labelName);
     for(const write of maps) write(names,index-from,line);
   }
-  return {doors,update,dashboard,dispose(){metal.dispose();}};
+  return {doors,update,view,dashboard,dispose(){metal.dispose();}};
 }
