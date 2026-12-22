@@ -174,7 +174,7 @@ export function createTowerNames(deps, scene, heightAt) {
   // recessed windows, frames and sills on the walls near the camera (facade-relief.js)
   let fr = null;
   import('./facade-relief.js').then(m => { if (!dead) fr = m.createFacadeRelief(deps, scene); }, () => {});
-  // door posts, transoms and handles on shop fronts near the camera (shop-frames.js)
+  // transoms, window posts and rails on shop fronts near the camera (shop-frames.js)
   let sf = null;
   import('./shop-frames.js').then(m => { if (!dead) sf = m.createShopFrames(deps, scene); }, () => {});
   // school zone fences, signs and road markings (school-zone.js)

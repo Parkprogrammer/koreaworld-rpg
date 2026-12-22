@@ -5,18 +5,19 @@ import { bayBars, shopFronts, shuttered } from '../public/props-ext/shop-frames.
 
 // The painted layout. When it changes here, change bayBars with it.
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url))).shop[1][1];
-for (const s of ['doorX=mix(bayW-1.275,.325,left)', 'px-(bayW-1.05)*.5-left*1.05', 'step(3.65,bayW)', 'mix(2.355,2.09,door)', 'px-doorX-.132',
+for (const s of ['doorX=mix(bayW-1.275,.325,left)', 'px-(bayW-1.05)*.5-left*1.05', 'step(3.65,bayW)', 'mix(2.355,2.09,door)',
   'step(h7,.22)):step(h7,.05)', 'max(1.-shOcc', 'y=su.y*4.2']) assert.ok(shader.includes(s), 'shop shader changed: ' + s);
 
 for (const width of [2.6, 3.4, 4.5, 6.2]) for (const odd of [false, true]) {
   const door = odd ? .325 : width - 1.275, bars = bayBars(width, odd);
   const covers = (x, y) => bars.some(b => x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3]);
-  assert.ok(covers(door + .02, 1) && covers(door + .93, 1), 'door posts');
-  assert.ok(covers(door + .5, 2.09) && covers(width / 2, 2.355), 'door head and transom');
-  assert.ok(covers(door + .132, 1.1), 'handle');
-  assert.equal(covers((width - 1.05) / 2 + (odd ? 1.05 : 0), 1.5), width >= 3.65 || Math.abs((width - 1.05) / 2 + (odd ? 1.05 : 0) - door) < .06, 'middle post');
-  assert.ok(!covers(door + .5, 1.1), 'door opening stays clear');
-  for (const [a, b, c, d, e, f] of bars) assert.ok(a >= 0 && b <= width && a < b && c >= 0 && c < d && d <= 3 && e < f && f <= .08, 'bar inside its bay');
+  const middle = (width - 1.05) / 2 + (odd ? 1.05 : 0);
+  assert.ok(covers(width / 2, 2.355), 'transom');
+  assert.ok(covers(door, 2.6) && covers(door + .95, 2.6), 'posts above the door');
+  if (width >= 3.65) assert.ok(covers(middle, 1.5) && covers(middle, .32), 'middle post and base rail');
+  // shop-fronts.js draws the door, its frame and its handle
+  assert.ok(!bars.some(b => b[0] < door + .97 && b[1] > door - .02 && b[2] < 2.1), 'nothing over the door');
+  for (const [a, b, c, d, e] of bars) assert.ok(a >= 0 && b <= width && a < b && c >= 0 && c < d && d <= 3 && e > 0 && e <= .08, 'bar inside its bay');
 }
 
 // One wall of 9 m with two bays, seen from +z, once with its bays counted along the wall and once against it.

@@ -1,8 +1,9 @@
-// Real bars on the shop fronts near the camera: door posts, door head, transom, middle post, base rails, lip and pull handle.
+// Real window bars on the shop fronts near the camera: transom, middle post, side frames, base rails and lip.
+//   The doors have their own frames and handles (public/props/shop-fronts.js), so the bars leave the door itself out.
 //   The shop shader paints these parts flat on one quad per wall. This module reads the same quads (bay count, building seed)
 //   and puts a thin box over each painted bar, so the front has edges that catch the light and move against the room behind.
 //   The painted bars stay underneath. Beyond RANGE only they remain. Shuttered bays get no bars.
-//   Estimates: bar depths and the handle shape are common aluminium shop front sizes, not a survey of each shop.
+//   Estimates: bar depths are common aluminium shop front sizes, not a survey of each shop.
 //   Drawing: one instanced box mesh, one draw call. The layout numbers match the 'shop' section of data/streamer-shaders.json.
 import { sample } from './facade-relief.js';
 
@@ -36,20 +37,20 @@ export function shopFronts(position, normal, uv, px, pz, range = RANGE) {
   return out;
 }
 
-// Boxes of one bay: [from, to, bottom, top, depth from, depth to, tone] in metres. Tone 0 = frame, 1 = bright metal.
+// Boxes of one bay: [from, to, bottom, top, depth, tone] in metres. Tone 0 = frame colour, 1 = bright metal.
 export function bayBars(width, odd) {
   const door = odd ? .325 : width - 1.275, end = door + .95, a = .205, b = width - .205, out = [];
-  const bar = (x0, x1, y0, y1, d, tone = 0) => { if (x1 - x0 > .01) out.push([x0, x1, y0, y1, 0, d, tone]); };
-  bar(door - .02, door + .04, 0, 2.355, .055); bar(end - .04, end + .02, 0, 2.355, .055);
-  if (width >= 3.65) { const m = (width - 1.05) / 2 + (odd ? 1.05 : 0); bar(m - .025, m + .025, .295, 2.96, .045); }
-  bar(door, end, 2.06, 2.12, .05);
-  bar(a, b, 2.325, 2.385, .05, .35);
-  bar(a, door - .02, .30, .345, .06, .35); bar(end + .02, b, .30, .345, .06, .35);
+  const bar = (x0, x1, y0, y1, d, tone = 0) => { if (x1 - x0 > .01) out.push([x0, x1, y0, y1, d, tone]); };
+  // Everything beside the door, then the two posts above it.
+  for (const [x0, x1] of [[a, door - .02], [end + .02, b]]) {
+    if (x1 - x0 < .3) continue;
+    bar(x0, x1, .295, .345, .06, .35);
+    bar(x0 === a ? a : b - .045, x0 === a ? a + .045 : b, .345, 2.93, .045);
+  }
+  if (width >= 3.65) { const m = (width - 1.05) / 2 + (odd ? 1.05 : 0); bar(m - .025, m + .025, .345, 2.93, .045); }
+  bar(door - .02, door + .02, 2.12, 2.93, .05); bar(end - .02, end + .02, 2.12, 2.93, .05);
+  bar(a, b, 2.325, 2.385, .055, .35);
   bar(a, b, 2.93, 2.99, .07);
-  bar(door + .04, end - .04, .0, .09, .03, .35);
-  // a round pull bar would cost more triangles than it shows: a slim box held off the door by two short arms
-  const h = door + .132;
-  out.push([h - .014, h + .014, .75, 1.43, .045, .073, 1], [h - .009, h + .009, .82, .845, 0, .045, 1], [h - .009, h + .009, 1.335, 1.36, 0, .045, 1]);
   return out;
 }
 
@@ -94,9 +95,9 @@ export function createShopFrames({ THREE }, scene) {
       const bars = bayBars(width, ((bay % 2) + 2) % 2 === 1);
       if (C.length / 3 + bars.length > MAX) break;
       const ky = height / HEIGHT, light = sample(seed, bay, 31) >= .61, s = i * width;
-      for (const [x0, x1, y0, y1, d0, d1, tone] of bars) {
-        const w = x1 - x0, h = (y1 - y0) * ky, t = s + (x0 + x1) / 2, d = (d0 + d1) / 2 + .004;
-        M.push(rx * w, 0, rz * w, 0, 0, h, 0, 0, nx * (d1 - d0), 0, nz * (d1 - d0), 0, x + rx * t + nx * d, y + (y0 + y1) / 2 * ky, z + rz * t + nz * d, 1);
+      for (const [x0, x1, y0, y1, depth, tone] of bars) {
+        const w = x1 - x0, h = (y1 - y0) * ky, t = s + (x0 + x1) / 2, d = depth / 2 + .004;
+        M.push(rx * w, 0, rz * w, 0, 0, h, 0, 0, nx * depth, 0, nz * depth, 0, x + rx * t + nx * d, y + (y0 + y1) / 2 * ky, z + rz * t + nz * d, 1);
         const base = light ? [.30, .29, .27] : [.052, .058, .064];
         for (const v of base) C.push(v + (.42 - v) * tone);
       }
