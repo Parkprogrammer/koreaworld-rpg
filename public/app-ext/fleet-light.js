@@ -6,7 +6,7 @@ import { wheelRig } from './fleet-wheels.js';
 /** 0 디테일, 1 일반, 2 멀리. d는 카메라까지 거리(m), zoom은 시야각 60도에서 1 */
 export const lightLevel = (d, low, zoom = 1) => (d > 60 * zoom ? 2 : low || d > 25 * zoom ? 1 : 0);
 
-const PARTS = /^(body|door-\d|windscreen|soft-top|ambulance-kit|(patrol|em)-(red|blue))$/;
+const PARTS = /^(body|door-\d|windscreen|glass|bus-door-\d-(-1|1)|shuttle-interior|soft-top|ambulance-kit|(patrol|em)-(red|blue))$/;
 
 export function carLevels(THREE, model, load) {
   const meshes = [], none = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));

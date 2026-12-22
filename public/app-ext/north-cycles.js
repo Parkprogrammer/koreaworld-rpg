@@ -3,7 +3,7 @@
 import {roadster,rim,axle} from './north-utility-bike.js';
 import {bikeMaterial,detailed,zoomed,FIT} from '../traffic-ext/bicycle.js';
 import {fitCyclist,CLOSE,NEAR} from '../traffic-ext/cycle-rider.js';
-import {loadCitizen,releaseCitizen} from '../npc/citizen-double.js';
+import {loadPerson,releaseCitizen} from '../npc/citizen-double.js';
 const {abs,atan2,min,max,hypot,floor}=Math;
 const clamp=(x,a,b)=>max(a,min(x,b));
 // Plain jackets in muted colours, mild and cold weather (estimated). Two of the four riders wear a cap.
@@ -18,8 +18,13 @@ function pair(T,shape,style,cold,id) {
   o.name='KP cyclist';person.o.name='rider';o.add(person.o);
   const people=globalThis.__game?.avatar?.makeDouble||globalThis.__game?.ensureAvatar;
   let pose,skins=[],faded=1;
-  if(people)loadCitizen(person,'kp-cyclist-'+id,null,{arch:style===1?'kr-office-f':'kr-office-m',colors:{top:COAT[+cold][style],bottom:TROUSERS[style],shoes:'#202127'},
-    ...(CAP[style]&&{acc:{hat:['cap',CAP[style]]}})}).then(()=>{
+  const name='kp-cyclist-'+id;
+  if(people)loadPerson(person,look=>{
+    const seed=look.hashOf(name),profile=look.archAvatar({uuid:name,age:21+seed%42},style===1?'kr-office-f':'kr-office-m',{ht:(seed>>>10)%3-1});
+    delete profile.trim;Object.assign(profile.colors,{top:COAT[+cold][style],bottom:TROUSERS[style],shoes:'#202127'});
+    if(CAP[style])profile.acc={...profile.acc,hat:['cap',CAP[style]]};
+    return {profile};
+  }).then(()=>{
     if(person.closed||!person.d)return;
     person.d.step?.(0);person.d.obj.position.set(0,0,0);
     person.d.obj.traverse(m=>{if(m.isMesh)skins.push({m,solid:m.material});});
