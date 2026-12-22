@@ -1,6 +1,7 @@
 import { benches } from './metro-passengers.js';
 import { profiles } from './metro-profiles.js';
 import { makePlate } from './metro-signs.js';
+import { exterior } from './metro-shell.js';
 
 const steel=0x8394a0, ivory=0xe4eaec, rubber=0x202730, frost=0xcad5db, white=0xf8fbff;
 const sides=[-1,1];
@@ -171,12 +172,6 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   // Wheel centres follow the two railheads at y=-.97, z=+/- .72.
   for(const x of [-13,-11,-4,-2,2,4,11,13]) {
     body.push([1.12,.38,1.8,x,-.335,1.7,0x293239]);
-    for(const s of sides) {
-      const z=1.7+s*.72;
-      trim(x,-.6,z,.74,.74,.37,.145,0,0x313a40);
-      trim(x,-.6,z+s*.077,.689,.689,.344,.04,.071,steel,false,3);
-      trim(x,-.6,z+s*.115,.252,.252,.126,.164,0,0x535d62);
-    }
   }
   for(const x of [-14.8,-8.74,0,8.74,14.8])
     body.push([2.51,.451,2.21,x,-.395,1.7,0x3c484f]);
@@ -222,25 +217,11 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     tube([[at(17.729),.758,1.506],[at(17.731),.983,2.247]],.018,rubber,0,0);
     tube([[at(17.746),.972,1.718],[at(17.746),1.021,2.768]],.016,rubber,0,0);
   }
-  const paint=express && new T.MeshStandardMaterial({color:band,roughness:.33});
   if(line.brand) {
     const label=express?line.brand.toUpperCase():'무궁화호';
     for(const side of sides) for(const x of [-6.32,6.32]) {
       makePlate(T,cabin,'rail-entry',1.15,.31,x,1.4,1.7+side*1.503,side>0?0:Math.PI)
         .paint(label,line.id,line);
-    }
-    if(express) for(const side of sides) {
-      // Rounded fairing below the cab windscreen. The profile narrows
-      // towards the coupler, leaving the driver's view unobstructed.
-      const shape=new T.SphereGeometry(1,32,12,0,Math.PI*2,0,Math.PI/2);
-      shape.scale(1.43,2.94,1.43);
-      shape.rotateZ(-side*Math.PI/2);
-      shape.scale(1,.373,1);
-      shape.translate(side*17.49,.296,1.7);
-      const nose=new T.Mesh(shape,paint);
-      nose.name='express-nose';
-      cabin.add(nose);
-      for(const k of sides) lights.push([.1,.108,.36,side*19.33,.59,1.7+k*.694,side===1?0xfff8df:0xc31122]);
     }
   }
   const destination=makePlate(T,cabin,'headcode',1.759,.249,17.681,2.235,2.061,Math.PI/2);
@@ -268,6 +249,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   mesh(cabin,windows,glass);
   mesh(cabin,lights,lamps);
   bake(cabin,curved,'metro-coach-profiles');
+  exterior(T,cabin,{express,band,keyline},{metal,glass,lamps});
   let prev,stop;
   function update(main,detail,run,index) {
     if(prev!==main+detail) {
@@ -283,5 +265,5 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     const names=run.order.slice(from,from+6).map(st=>st.labelName);
     for(const write of maps) write(names,index-from,line);
   }
-  return {doors,update,dashboard,dispose(){metal.dispose();if(paint) paint.dispose();}};
+  return {doors,update,dashboard,dispose(){metal.dispose();}};
 }
