@@ -1,0 +1,46 @@
+// One moving body as numbers: recorded clips in, one 3x4 matrix per joint out. The same code moves near people every frame
+// and bakes the walks of the far crowd.
+import { samplePose, applyPose, clipHands, makePose, mixPose } from '../avatar/motion-clips.js';
+import { skirts } from './people.js';
+import { LIVE_BONES } from './batch.js';
+import { FAR_BONES } from './parts-layout.js';
+
+const invert = (p, q, out = new Float32Array(12)) => { // inverse of a rotation and a move
+  const [x, y, z, w] = q, m = [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
+  for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) out[r * 4 + c] = m[r * 3 + c]; out[r * 4 + 3] = -(m[r * 3] * p[0] + m[r * 3 + 1] * p[1] + m[r * 3 + 2] * p[2]); } return out;
+};
+const times = (o, at, A, a, B, b) => { for (let r = 0; r < 12; r += 4) { const x = A[a + r], y = A[a + r + 1], z = A[a + r + 2]; o[at + r] = x * B[b] + y * B[b + 4] + z * B[b + 8]; o[at + r + 1] = x * B[b + 1] + y * B[b + 5] + z * B[b + 9]; o[at + r + 2] = x * B[b + 2] + y * B[b + 6] + z * B[b + 10]; o[at + r + 3] = x * B[b + 3] + y * B[b + 7] + z * B[b + 11] + A[a + r + 3]; } };
+export const farNames = (bank, names) => [...bank.bones, ...names.filter(n => n.startsWith('Skirt.'))];
+
+export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1 }, rig = null, scale = 1) {
+  const n = list.length, bones = {}, order = list.map(b => { const o = new THREE.Group(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); return bones[b.name] = o; });
+  const parent = Int16Array.from(list, b => (b.parent ? list.findIndex(x => x.name === b.parent) : -1)), inverse = new Float32Array(n * 12), W = new Float32Array(n * 12), L = new Float32Array(12);
+  list.forEach((b, i) => inverse.set(invert(b.bindP, b.bindQ), i * 12));
+  const names = list.map(b => b.name), shared = farNames(bank, names).map(x => names.indexOf(x)), far = new Float32Array(FAR_BONES * 12); if (rig) farNames(bank, rig.bones.map(b => b.name)).forEach((x, i) => { const b = rig.bones.find(y => y.name === x); far.set(invert(b.bindP, b.bindQ).map(v => v * scale), i * 12); });
+  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt) : null, pose = makePose(bank), before = makePose(bank); let grip = null;
+  const body = {
+    bones, leg, bodyY, names,
+    // clip and phase, and for a moment the clip before it
+    play(clip, phase, last, lastPhase, k = 1) {
+      samplePose(clip, phase, pose); if (last && k < 1) { samplePose(last, lastPhase, before); mixPose(pose, before, 1 - k); }
+      if (grip !== clip.grip) { grip = clip.grip; if (hands) hands(clip); else clipHands(bank, bones, clip); } applyPose(bank, pose, bones, leg, bodyY);
+    },
+    settle() { hang?.(); },
+    // joint matrices with the person standing at x, y, z and turned by yaw
+    world(x = 0, y = 0, z = 0, yaw = 0) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      for (let i = 0; i < n; i++) {
+        const b = order[i], p = parent[i], o = i * 12;
+        if (b.matrixAutoUpdate) { const q = b.quaternion, X = q.x, Y = q.y, Z = q.z, w = q.w, t = b.position; L[0] = 1 - 2 * (Y * Y + Z * Z); L[1] = 2 * (X * Y - Z * w); L[2] = 2 * (X * Z + Y * w); L[3] = t.x; L[4] = 2 * (X * Y + Z * w); L[5] = 1 - 2 * (X * X + Z * Z); L[6] = 2 * (Y * Z - X * w); L[7] = t.y; L[8] = 2 * (X * Z - Y * w); L[9] = 2 * (Y * Z + X * w); L[10] = 1 - 2 * (X * X + Y * Y); L[11] = t.z; }
+        else { const e = b.matrix.elements; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) L[r * 4 + k] = e[k * 4 + r]; }
+        if (p < 0) for (let k = 0; k < 4; k++) { const a = L[k], d = L[8 + k]; W[o + k] = c * a + s * d + (k === 3 ? x : 0); W[o + 4 + k] = L[4 + k] + (k === 3 ? y : 0); W[o + 8 + k] = c * d - s * a + (k === 3 ? z : 0); } else times(W, o, W, p * 12, L, 0);
+      }
+      return W;
+    },
+    write(out, at) { for (let i = 0; i < n; i++) times(out, at + i * 12, W, i * 12, inverse, i * 12); if (rig) for (let i = 0; i < FAR_BONES; i++) times(out, at + (n + i) * 12, W, shared[i] * 12, far, i * 12); },
+    writeFar(out, at) { for (let i = 0; i < FAR_BONES; i++) times(out, at + i * 12, W, shared[i] * 12, inverse, shared[i] * 12); },
+    joint(name, m) { const i = names.indexOf(name) * 12; return i < 0 ? null : m.set(W[i], W[i + 1], W[i + 2], W[i + 3], W[i + 4], W[i + 5], W[i + 6], W[i + 7], W[i + 8], W[i + 9], W[i + 10], W[i + 11], 0, 0, 0, 1); },
+  };
+  let hands = null; body.useHands = f => { hands = f; };
+  if (n + FAR_BONES > LIVE_BONES) throw new Error('people: more joints than a row holds'); return body;
+}
