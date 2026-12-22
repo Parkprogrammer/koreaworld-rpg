@@ -147,10 +147,10 @@ def grow(head, st, seed=1):
 def settle(head, pts, nrm, off, calm):
     """Make neighbouring hair run together and take the corners out of every strand."""
     root, move = pts[0], pts - pts[0]
-    aim = unit(move[-1]); near = cKDTree(root).query(root, min(14, len(root)))[1]
-    w = np.clip((aim[near] * aim[:, None]).sum(2) - .55, 0, 1) + 1e-6; w /= w.sum(1, keepdims=True)
+    aim = unit(move[-1]); near = cKDTree(root).query(root, min(26, len(root)))[1]
+    w = np.clip((aim[near] * aim[:, None]).sum(2) - .1, 0, 1) + 1e-6; w /= w.sum(1, keepdims=True)
     blend = lambda a: np.einsum('snkc,nk->snc', a[:, near], w)
-    for _ in range(2): move = move * (1 - calm) + blend(move) * calm
+    move = move * (1 - calm) + blend(move) * calm              # once: repeating it would pull the hair into spikes
     # a parting or whorl keeps its strands: only the shape is shared, each strand keeps its own length
     own, new = (np.linalg.norm(np.diff(a, axis=0), axis=2).sum(0) for a in (pts, move))
     pts = root + move * np.clip(own / np.maximum(new, 1e-6), .8, 1.3)[None, :, None]
@@ -265,7 +265,7 @@ def _short(top, side, fr, part=0, lift=.6, n=330, sweep=0, grav=.35, w=.012, wav
         dict(n=n, len=LL, dir=D, off=.003, lift=.12, grav=grav, w=w * 1.2, depth=.5, seg=8, cols=(0, 5), taper=.6, jl=.45, wave=wave),
         dict(n=n, len=LL, dir=D, off=.007, hug=.8, lift=lift, grav=grav, w=w * 1.05, depth=.75, jl=.4, seg=9, cols=(0, 6), taper=.3, inset=2, where=lambda az, el: el > 24, wave=wave),
         dict(n=int(n * .8), len=lambda az, el, q: LL(az, el, q) * 1.02, dir=D, off=.0115, hug=.6, lift=lift * 1.1, grav=grav, w=w * .8, depth=1, jl=.36, seg=9, cols=(2, 7), taper=.55, inset=3, where=lambda az, el: el > 32, wave=wave),
-        dict(n=int(n * 1.6), len=lambda az, el, q: LL(az, el, q) * .98, dir=D, off=.0095, hug=.7, lift=lift, grav=grav, w=w * .8, depth=.95, jl=.4, seg=10, cols=(2, 8), taper=.5, jd=.3, calm=.6, inset=0, where=lambda az, el: (abs(az) < 62) & (el > 36) & (el < 58)),
+        dict(n=int(n * 1.6), len=lambda az, el, q: LL(az, el, q) * .98, dir=D, off=.0095, hug=.7, lift=lift, grav=grav, w=w * .8, depth=.95, jl=.45, seg=10, cols=(3, 8), taper=.4, jd=.3, calm=.6, inset=0, where=lambda az, el: (abs(az) < 62) & (el > 36) & (el < 58)),
         crown(.05), hairline(900, .012), loose(D, lambda az, el: LL(az, el, None), 70),
         dict(n=1300, len=lambda az, el, q: np.full(len(az), .013), dir=lambda az, el, s, q: np.stack([az * 0, az * 0 - 1, -.25 + az * 0], 1), off=.0025, lift=.15, hug=.8, grav=.5, w=.005, depth=.6, cols=(3, 7), taper=.8, seg=4, jl=.6, jd=.25, inset=-4, where=lambda az, el: (abs(az) > 78) & (el < 20))])
 
