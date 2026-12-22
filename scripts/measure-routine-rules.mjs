@@ -77,7 +77,7 @@ for (const g of Object.keys(SURVEY)) {
 }
 for (const [name, set] of [['125명', one], ['큰 표본', all]]) {
   const w = set.filter(o => o.worker).map(o => o.week), s = stat(w), share = f => (100 * w.filter(f).length / w.length).toFixed(1) + '%';
-  console.log(`일하는 사람 (${name}, ${w.length}명): 주 ${s.m.toFixed(1)}시간 (표준편차/√인원 ${s.se.toFixed(1)}), 36시간 미만 ${share(h => h < 36)}, 52시간 초과 ${share(h => h > 52)}, 53시간 이상 ${share(h => h >= 53)}, 모든 사람 하루 평균 ${(set.reduce((x, o) => x + o.week, 0) / set.length / 7).toFixed(2)}시간`);
+  console.log(`일하는 사람 (${name}, ${w.length}명): 주 ${s.m.toFixed(1)}시간 (표준편차/√인원 ${s.se.toFixed(1)}), 36시간 미만 ${share(h => h < 36)}, 52시간 초과 ${share(h => h > 52)}, 53시간 이상 ${share(h => h >= 53)}, 모든 사람 하루 평균 ${(set.reduce((x, o) => x + o.week, 0) / set.length / 7).toFixed(2)}시간 (조사 3.12) = 일하는 사람 비율 ${(100 * w.length / set.length).toFixed(1)}% x 일하는 사람 하루 ${(s.m / 7).toFixed(2)}시간 (조사 취업자 5.08, 두 조사 값에서 거꾸로 셈한 비율 61.4%는 어림)`);
 }
 // 나이대별 일하는 사람 비율. 조사값: 55~64세 고용률 69.9% (2024년), 서울 65세 이상 근로 활동 44.1% (2024년 서울시 노인실태조사, 기사 한 건으로 확인한 값).
 //   사본은 난수만 다르고 직업은 원본과 같아서, 큰 표본에서 달라지는 것은 해시로 고르는 어르신 일자리 몫뿐이다.
