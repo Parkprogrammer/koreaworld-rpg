@@ -130,6 +130,19 @@ function* paint(canvas,season) {
     line(114,496,x,y,.96,'#9ba18b');
     oval(x,y,3.6,1.65,a,'#bcc5aa');
   }
+  // A single repeat on the pressed metal board, with two fixing bolts.
+  patch(1,419,65,92,'#e1a233');
+  patch(2,420,63,86,'#ffca28');
+  g.fillStyle='#191c20';
+  g.beginPath();
+  g.moveTo(3,422);
+  for(const [x,y] of [[35,422],[62,463],[35,504],[3,504],[29,463]])g.lineTo(x,y);
+  g.closePath();
+  g.fill();
+  for(const y of [427,499]){
+    oval(51,y,2.36,2.46,0,'#8d5c22');
+    oval(51,y-.67,1.62,1.74,0,'#e0e6df');
+  }
   patch(449,386,63,121,'#fff');
 }
 
@@ -179,11 +192,12 @@ function* build(T,data) {
   const position=[],normals=[],uv=[],rgb=[],index=[],leaves=[],turf=[],hits=[];
   const shades=[],shadeColour=[],shadeIndex=[];
   const colour=new T.Color(),cx=data.centre[0]/100,cz=data.centre[1]/100;
+  const pack=t=>round(t*65535/size);
   function vertex(p,n,u,v,ink,shade=1){
     const k=position.length/3;
     position.push(...p);
     normals.push(round(n[0]*127),round(n[1]*127),round(n[2]*127));
-    uv.push(round(u*65535/size),65535-round(v*65535/size));
+    uv.push(pack(u),65535-pack(v));
     colour.setHex(ink);
     for(const c of [colour.r,colour.g,colour.b])rgb.push(min(255,round(c*shade*255)));
     return k;
@@ -292,7 +306,7 @@ function* build(T,data) {
       const fork=lerp(k,end,.39),bend=(rand()-.5)*.42;
       fork[0]+=bend*s;fork[2]-=bend*c;
       const off=lerp(fork,end,.38);
-      rod(k,fork,r*.52,.057,bark,4);
+      rod(k,fork,r*.52,.057,bark,foot?4:3);
       rod(fork,off,.065,.02,bark,3);
       for(const side of [-1,1]){
         const spread=side*(tall ? .6:.92)*(.7+rand()*.6);
@@ -302,6 +316,29 @@ function* build(T,data) {
         fan(start,tip,(tall ? .87:1.19)+rand()*.43,tint,i*2+side+(side>0?1:0),.83+rand()*.28);
       }
       fan(fork,end,tall?1:1.41,tint,13+i,.97);
+    }
+  }
+
+  // Only the lenses and reflective paint need an unlit contribution.
+  // Reuse the colour atlas and the lamp draw. Offset these faces in
+  // depth instead of raising a second copy of the sign above the plate.
+  const lights=[],lampUV=[],emission=[],faces=[];
+  function lightPoint(p,u,v,r,g,b){
+    lights.push(...p);
+    lampUV.push(u,v);
+    emission.push(r,g,b);
+  }
+  function reflector(start){
+    const seen=new Map();
+    for(let i=start;i<index.length;i++){
+      const id=index[i];
+      if(!seen.has(id)){
+        seen.set(id,lights.length/3);
+        const t=id*3;
+        lightPoint(position.slice(t,t+3),uv[id*2],uv[id*2+1],
+          round(rgb[t]*.117),round(rgb[t+1]*.097),round(rgb[t+2]*.073));
+      }
+      faces.push(seen.get(id));
     }
   }
 
@@ -320,7 +357,8 @@ function* build(T,data) {
       for(let i=0;i<=n;i++){
         const a=TAU*i/n,c=cos(a),t=sin(a);
         const p=point(i,r,h);
-        const k=vertex(p,unit(c*s,dy,t*s),tex[0]+(i%2)*tex[2],tex[1]+(r>.982?1:0)*tex[3],ink,shade);
+        const v=h<0 || r<.982 ? 1 : r===1 ? 0 : .82;
+        const k=vertex(p,unit(c*s,dy,t*s),tex[0]+(i%2)*tex[2],tex[1]+v*tex[3],ink,shade);
         ring.push(k);
       }
       return ring;
@@ -444,10 +482,98 @@ function* build(T,data) {
           [0x496c3c,0x55824b,0x678f50][j]);
       }
     }
+    // The right arrows face inbound traffic. Follow the curved verge
+    // with two shallow folded panels. Use the measured change of grade
+    // on the planted side, inside the public walk around the island.
+    function verge(t){
+      const j=Math.floor(t);
+      return lerp(point(j,.903,.099),point(j+1,.903,.099),t-j);
+    }
+    // The stone foot sits on grass. Include its top face and a faint
+    // contact patch under the fasteners without a separate material.
+    function foot(p,r){
+      const [x,y,z]=p,q=[x,y+.092,z];
+      rod([x,y-.071,z],q,r,r*.86,0x938a7b,7,stone);
+      const mid=vertex(q,up,...white,0x9e9a95);
+      const shadow=shades.length/3;
+      shades.push(x,y+.023,z);
+      shadeColour.push(19,13,8,169);
+      for(let j=0;j<7;j++){
+        const c=cos(j*TAU/7),s=sin(j*TAU/7),i=(j+1)%7;
+        vertex([x+c*r*.86,q[1],z+s*r*.86],up,...white,0xbeb8aa);
+        index.push(mid,mid+1+i,mid+1+j);
+        shades.push(x+c*r*2.17,y+.019,z+s*r*2.17);
+        shadeColour.push(24,15,11,0);
+        shadeIndex.push(shadow,shadow+1+i,shadow+1+j);
+      }
+    }
+    function directions(a,b){
+      const [x,y,z]=a,[u,v,w]=b;
+      const norm=unit(z-w,0,u-x),back=norm.map(r=>-r);
+      const at=(t,h,d)=>[x+(u-x)*t+norm[0]*d,y+(v-y)*t+h,z+(w-z)*t+norm[2]*d];
+      const corner=(t,h,d,n,k)=>vertex(at(t,h,d),n,...white,k);
+      const reflect=index.length;
+      for(let j=0;j<4;j++){
+        const turn=(l,h)=>vertex(at((j+l)/4,.173+h*.733,.022),norm,3+l*60,504-82*h,0xfffcf1);
+        quad(turn(0,0),turn(1,0),turn(1,1),turn(0,1));
+      }
+      reflector(reflect);
+      const edge=[[0,.173],[1,.173],[1,.906],[0,.906]];
+      const rear=edge.map(([t,h])=>corner(t,h,-.034,back,0x888e89));
+      quad(...rear.reverse());
+      for(let i=0;i<4;i++){
+        const [t,h]=edge[i],[f,k]=edge[(i+1)%4];
+        const n=i%2?[norm[2]*(2*t-1),0,-norm[0]*(2*t-1)]:[0,i-1,0];
+        const rim=(a,b,d)=>corner(a,b,d,n,0xb2b3a7);
+        quad(rim(t,h,-.034),rim(f,k,-.034),rim(f,k,.022),rim(t,h,.022));
+      }
+      for(const h of [.29,.785])rod(at(.01,h,-.04),at(.99,h,-.04),.03,.03,0xb7bcb5,4,white);
+      for(const t of [.12,.88]){
+        rod(at(t,-.03,-.083),at(t,.86,-.083),.044,.041,0xc2c7bd,5,white);
+        foot(at(t,0,-.083),.108);
+      }
+      const pts=[];
+      for(const [t,d] of [[0,.03],[1,.03],[1,-.134],[0,-.134]]){
+        const [p,,q]=at(t,0,d);
+        pts.push(p+cx,q+cz);
+      }
+      hits.push({pts,x0:cx+min(x,u)-.16,x1:cx+max(x,u)+.16,
+        z0:cz+min(z,w)-.16,z1:cz+max(z,w)+.16,low:min(y,v)-.12,top:max(y,v)+.91});
+    }
+    const join=verge(46);
+    directions(verge(47.45),join);
+    directions(join,verge(44.55));
+    // Rolled border, enamel inset and galvanized reverse of a yield sign.
+    {
+      const [x,y,z]=verge(43.89),face=unit(.82,0,-.57);
+      const offset=(a,b,d)=>[x+a*face[2]+face[0]*d,y+b,z-a*face[0]+face[2]*d];
+      rod(offset(0,-.04,-.09),offset(0,1.25,-.09),.053,.041,0xe5e6d9,7,white);
+      foot(offset(0,0,-.09),.14);
+      hit(x,y,z,.133,1.35);
+      const line=[[0,-.624],[.54,.312],[-.54,.312]];
+      function trim(k,d,n,ink){
+        return line.map(([a,b])=>vertex(offset(a*k,1.035+b*k,d),n,...white,ink));
+      }
+      const edge=trim(1,0,face,0xb1ae9c),red=trim(.962,0,face,0xdf2f2b);
+      const inner=trim(.638,0,face,0xe43128),back=trim(1,-.046,face.map(r=>-r),0x737974);
+      for(let i=0;i<3;i++){
+        const j=(i+1)%3;
+        quad(back[i],back[j],edge[j],edge[i]);
+      }
+      const reflect=index.length;
+      for(let i=0;i<3;i++){
+        const j=(i+1)%3;
+        quad(edge[i],edge[j],red[j],red[i]);
+        quad(red[i],red[j],inner[j],inner[i]);
+      }
+      index.push(...trim(.638,0,face,0xfffef4));
+      reflector(reflect);
+      index.push(...back.reverse());
+      for(const h of [.76,1.2])rod(offset(-.095,h,-.05),offset(.095,h,-.05),.033,.033,0xbfc1ba,4,white);
+    }
     return islandFloor(cx,cz,position,rings);
   }
 
-  const lights=[];
   function lamp([u,v,h]){
     const x=u/100,z=v/100,y=h/100;
     const base=[x,y-.18,z],band=[x,y+1.18,z],elbow=[x,y+8.55,z];
@@ -464,8 +590,10 @@ function* build(T,data) {
       rod(elbow,neck,.071,.036,0xe0e3de,6,white);
       rod(neck,tip,.071,.21,0x878b83,7,white);
       rod(tip,end,.21,.035,0xb3bab6,7,white);
-      for(const [d,w] of [[2.22,-.12],[2.22,.12],[2.94,.09],[2.94,-.09]])
-        lights.push(x+c*d-s*w,y+9.81+(d-2.68)*.34,z+s*d+c*w);
+      const j=lights.length/3;
+      for(const [d,w] of [[2.15,-.115],[2.15,.115],[2.85,.109],[2.85,-.109]])
+        lightPoint([x+c*d-s*w,y+9.779+(d-2.68)*.34,z+s*d+c*w],pack(white[0]),65535-pack(white[1]),255,198,131);
+      faces.push(j,j+2,j+1,j,j+3,j+2);
     }
   }
   for(const [i,rows] of data.rows.entries())for(const row of rows){
@@ -481,8 +609,9 @@ function* build(T,data) {
   geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(rgb),3,true));
   geo.setAttribute('uv',new T.BufferAttribute(new Uint16Array(uv),2,true));
   geo.setIndex(index);
-  const bulbs=new T.BufferGeometry(),faces=[];
-  for(let j=0;j<lights.length/3;j+=4)faces.push(j,j+1,j+2,j,j+2,j+3);
+  const bulbs=new T.BufferGeometry();
+  bulbs.setAttribute('color',new T.BufferAttribute(new Uint8Array(emission),3,true));
+  bulbs.setAttribute('uv',new T.BufferAttribute(new Uint16Array(lampUV),2,true));
   bulbs.setAttribute('position',new T.Float32BufferAttribute(lights,3));
   bulbs.setIndex(faces);
   yield;
@@ -522,7 +651,8 @@ export async function createScenery({T,scene,collider,data,signal}){
   mesh.position.set(data.centre[0]/100,0,data.centre[1]/100);
   mesh.receiveShadow=true;
   mesh.visible=false;
-  const glow=new T.MeshBasicMaterial({color:0xffe6bd,side:T.DoubleSide});
+  const glow=new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,blending:T.AdditiveBlending});
   const lens=new T.Mesh(bulbs,glow);
   lens.name='KP station globes';
   lens.visible=false;

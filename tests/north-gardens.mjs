@@ -41,7 +41,8 @@ try {
   const garden=await built;
   const {floor}=garden.surface;
   assert.equal(scene.children.length,1);
-  assert.equal(collider.extra.length,anchors.length+1);
+  // The hedge, both turns of the curved board and the yield post.
+  assert.equal(collider.extra.length,anchors.length+4);
   for(const [x,z,h] of anchors){
     assert.ok(contact(cx+x/100, h/100, cz+z/100));
     assert.ok(!contact(cx+x/100+.76, h/100, cz+z/100));
@@ -80,7 +81,9 @@ try {
     assert.ok(Math.abs(walk(r)-(ray[4]/100+.112))<.0001);
     assert.ok(Math.abs(walk(r*.983)-(ray[4]/100*.932+ray[3]/100*.068+.134))<.0001);
     assert.ok(Math.abs(walk(r*.75)-(ray[3]/100+.097))<.0001);
-    assert.ok(!contact(cx+.9*r*Math.cos(t),cy,cz+.9*r*Math.sin(t)));
+    const hit=d=>contact(cx+d*r*Math.cos(t),cy,cz+d*r*Math.sin(t));
+    assert.equal(hit(.9),j>=44); // the sign and both curved sections
+    assert.ok(!hit(.807) && !hit(.993)); // both sides remain passable
     assert.ok(contact(cx+.631*r*Math.cos(t),cy,cz+.631*r*Math.sin(t)));
   }
   const mesh=scene.children[0],[lamp,shade]=mesh.children,map=mesh.material.map;
@@ -96,6 +99,20 @@ try {
   await clock('summer',22);
   assert.equal(map.version,v);
   assert.ok(lamp.visible);
+  assert.equal(lamp.material.map,map);
+  assert.equal(lamp.material.blending,T.AdditiveBlending);
+  assert.equal(lamp.material.depthWrite,false);
+  const glow=lamp.geometry;
+  // Two times two lenses, eight chevrons, and the yield sign share one draw.
+  assert.equal(glow.index.count/3,8+16+13);
+  const light=glow.attributes.color;
+  let red=0,lenses=0;
+  for(let j=0;j<light.count;j++){
+    if(light.getX(j)>light.getY(j)*3 && light.getX(j)>.05)red++;
+    if(light.getX(j)===1)lenses++;
+  }
+  assert.ok(red>=6);
+  assert.equal(lenses,16);
   today++;await clock('autumn',13);
   assert.notDeepEqual(color.array,summer);
   const before=lines,shadeInLeaf=shade.material.opacity;

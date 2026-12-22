@@ -245,6 +245,10 @@ The [station view](https://commons.wikimedia.org/?curid=141044416) and [front vi
 
 OpenStreetMap supplies the tree points [by the benches](https://www.openstreetmap.org/way/42403178), [to the north](https://www.openstreetmap.org/way/42403173) and [to the southeast](https://www.openstreetmap.org/way/42403181), and the [grass island](https://www.openstreetmap.org/way/411125629). Of 66 mapped trees, 55 fit the pavement and existing planting. Two of four mapped lamps around the island stand clear of the game road. Species, whitewash height, stone edging, flower colours and seasonal appearance are estimates. No photograph pixels are included.
 
+[같은 역 전경](https://commons.wikimedia.org/?curid=141044416) 왼쪽을 보면 노란 판에 검은 화살표가 있고 그 오른쪽에 역삼각형 표지가 서 있다. 게임에서는 차도 쪽을 향해 낮은 판 두 장을 세워 잔디 경계를 따랐다. 사진에서 보이지 않는 뒷면의 금속 가로대와 고정구, 정확한 위치와 치수, 밤에 반사되는 밝기는 추정이다.
+
+At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
+
 <a id="park-seats"></a>
 
 ### 공원의 돌벤치와 쓰레기통 / Granite benches and street bins
