@@ -38,7 +38,8 @@ export function admit(pr, runs, labelled) {
   if (pr.draft) return { wait: 'draft' };
   if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
   const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
-  const run = full.find(r => r.conclusion === 'success') || full[0];
+  // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
+  const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
