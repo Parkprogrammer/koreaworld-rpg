@@ -86,6 +86,9 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 The switch happens once for every device that has WebGPU, when every line below is done. Other devices keep the current renderer through `guard.js`. Put the date, the device and the number on a line when it is measured.
 아래가 모두 끝나면 WebGPU가 되는 모든 기기를 한 번에 바꿉니다. 안 되는 기기는 지금 렌더러를 그대로 씁니다. 잰 줄에는 날짜, 기기, 숫자를 적습니다.
 
+The switch itself is `DEFAULT = true` in `scripts/webgpu-page.mjs`. The normal address then holds the start scripts of both builds and picks one before any module is asked for, so links, saves and the install stay as they are. `false` and a deploy is the way back. `?gl=1` opens the current renderer in one tab, and a device that failed goes straight to it for a day. Try it locally with `WEBGPU_DEFAULT=1 node scripts/webgpu-page.mjs` after both builds.
+바꾸는 일은 `scripts/webgpu-page.mjs`의 `DEFAULT = true` 한 줄입니다. 주소는 그대로이고 페이지가 두 빌드 가운데 하나를 고릅니다. `false`로 되돌려 배포하면 원래대로 돌아가고, `?gl=1`은 그 탭만 지금 렌더러로 엽니다.
+
 | Check / 점검 | Goal / 기준 | State / 상태 |
 |---|---|---|
 | Moving, PC / 이동, PC | not slower than WebGL High / WebGL 높음보다 느리지 않음 | done / 끝남. 2026-12-23 M5 Pro, 16 m/s on Gangnam-daero, both in turn, two runs each (median): 13.6 and 12.9 ms against 26.3 and 21.6, slowest 1% 27 and 25 against 65 and 66 |
@@ -98,4 +101,4 @@ The switch happens once for every device that has WebGPU, when every line below 
 | Places not looked at yet / 아직 안 본 곳 | platform, train, shop and home interiors, flight, swimming, rocket / 승강장, 열차, 가게와 집 안, 비행, 수영, 로켓 | open / 남음 |
 | Known gaps / 알려진 빈틈 | none / 없음 | night sky darker than WebGL, dark line in the sky while flying / 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
-| Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |
+| Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |
