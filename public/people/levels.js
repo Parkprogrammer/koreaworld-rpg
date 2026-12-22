@@ -13,10 +13,10 @@ const GROUND = 70; // metres: further away the dark under the shoes is less than
 const SHARP = [280, 105, 21];
 // The stores hold everybody `near` allows at once (tests/people-levels.mjs counts it): one that is short keeps people coarse.
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [26e3, 64e3], cloth: [250e3, 1200e3], hair: [520e3, 1300e3], far: [400e3, 1400e3] }, upload: 2 },
-  phone: { near: [2, 6, 24], people: 160, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 310e3], eyes: [6e3, 22e3], teeth: [8e3, 40e3], lash: [12e3, 32e3], cloth: [120e3, 580e3], hair: [240e3, 620e3], far: [200e3, 700e3] }, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [400e3, 1400e3] }, upload: 2 },
+  phone: { near: [2, 6, 24], people: 160, art: { skin: 1024, big: 512, bigLayers: 28, small: 256, smallLayers: 64 }, stores: { skin: [62e3, 310e3], eyes: [6e3, 22e3], teeth: [8e3, 40e3], lash: [26e3, 80e3], cloth: [120e3, 580e3], prop: [32e3, 100e3], hair: [240e3, 620e3], far: [200e3, 700e3] }, upload: 1 },
 };
-const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth'];
+const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
 export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, pictures, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art, pictures });
