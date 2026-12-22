@@ -88,7 +88,7 @@ export async function createWalkers({ archs, look: colours }) {
   }
 
   const walkers = {
-    person, phase, cast, levels, get busy() { return cast.some(m => !m.shape.mesh); }, stats: () => ({ cast: cast.filter(m => m.shape.mesh).length + '/' + cast.length, close: close.size, seen: drawn.seen, listed: used }),
+    person, phase, cast, levels, thing: stage.far.put, get busy() { return cast.some(m => !m.shape.mesh); }, stats: () => ({ cast: cast.filter(m => m.shape.mesh).length + '/' + cast.length, close: close.size, seen: drawn.seen, listed: used }),
     begin(dt, camera, height) { clock += dt; used = baked = 0; hidden = false; camera.getWorldPosition(stage.eye ||= camera.position.clone()); Object.assign(eye, { x: stage.eye.x, y: stage.eye.y, z: stage.eye.z }); focal = height / 2 * camera.projectionMatrix.elements[5]; wantClose = 0; },
     // One walker of this frame. Returns where the handle of the umbrella is, when `held` and close enough to matter.
     add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0 } = {}) {

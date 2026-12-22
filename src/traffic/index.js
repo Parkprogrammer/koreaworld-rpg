@@ -651,7 +651,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           // 원래 칸 i로 주차 차량을 뺀다. 정차 중에도 경사와 기울기는 차체와 같아야 한다.
           if (i < slots && !im.unseated?.has(i)) {
             im.getMatrixAt(i, _m4);
-            const b = q && riders.far || riders; b.setMatrixAt(b.count++, _m4);
+            if (!riders.seat?.(im, i, _m4)) { const b = q && riders.far || riders; b.setMatrixAt(b.count++, _m4); } // seat: 실사풍 인물이 대신 탄다(traffic-ext/scooter-people.js)
           }
           put(q ? w : t ? S : r, q ? f++ : t ? s++ : n++, M, C, i, im.sigA[i] + 32 * i);
         }

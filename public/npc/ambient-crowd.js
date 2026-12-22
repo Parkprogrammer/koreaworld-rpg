@@ -1171,7 +1171,7 @@ export function createAmbientCrowd(o) {
     Object.assign(m, { count: 0, visible: false, castShadow: true, frustumCulled: false, name: 'ambient-umbrellas' });
     m.setColorAt(0, new THREE.Color(1, 1, 1));
     scene.add(m);
-    U = { m, n: 0, cl: [] };
+    U = { m, n: 0, cl: [], hex: [] };
   }
   const byte = v => min(255, max(0, round(v)));
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
@@ -1224,6 +1224,10 @@ export function createAmbientCrowd(o) {
   // a canopy leaning along u from the hand at h; cy, sy: which way its owner faces
   function putCanopy(hx, hy, hz, ux, uy, uz, cy, sy, sd) { ux /= .77; uz /= .77; const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); lay(hx, hy, hz, ux, uy, uz, rx / rn, ry / rn, rz / rn, sd); }
   function lay(hx, hy, hz, ux, uy, uz, rx, ry, rz, sd) {
+    if (W) { // the umbrella people close by carry, with fewer triangles; for a frame or two the old one until its shape is there
+      const n = (sd >>> 11) % (umb.colors?.length || 1), e = pm.elements; e[0] = rx; e[1] = ry; e[2] = rz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = ry * uz - rz * uy; e[9] = rz * ux - rx * uz; e[10] = rx * uy - ry * ux; e[12] = hx; e[13] = hy; e[14] = hz; e[3] = e[7] = e[11] = 0; e[15] = 1;
+      if (W.thing('umbrella', pm, U.hex[n] ||= '#' + (umb.colors?.[n] ?? 0x1f2937).toString(16).padStart(6, '0'))) return;
+    }
     const u = U.n++, ue = U.m.instanceMatrix.array, uq = u * 16;
     ue[uq] = rx; ue[uq + 1] = ry; ue[uq + 2] = rz; ue[uq + 3] = 0; ue[uq + 4] = ux; ue[uq + 5] = uy; ue[uq + 6] = uz; ue[uq + 7] = 0;
     ue[uq + 8] = ry * uz - rz * uy; ue[uq + 9] = rz * ux - rx * uz; ue[uq + 10] = rx * uy - ry * ux; ue[uq + 11] = 0;

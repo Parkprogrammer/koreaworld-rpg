@@ -79,7 +79,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
       for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind; if (kind === 'cloth' && look.dye) u.dye = DYES.findIndex(k => look.dye[k] === u.map.replace(/-[fm]-c$/, '')) + 1;
       if (kind === 'cloth') { // stripes, checks and sleeves of another colour (props.js): where a point lies in them travels with the point
         const which = PATTERNS.indexOf(look.wear?.find(w => m.name === 'cloth-' + w.name)?.pattern) + 1; u.uPattern = which; u.uCuff = 0;
-        if (which) { const q = patternPoints(source ||= sourceOf({ ...p, list: joints(p, names) }), m.geometry.attributes.position.array), n = q.on.length, all = new Float32Array(n * 5); for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) all[i * 5 + c] = q.at[i * 4 + c]; all[i * 5 + 4] = q.on[i]; } m.geometry.setAttribute('pat', new STAND_IN.BufferAttribute(all, 5)); u.uCuff = q.cuff; }
+        if (which) { const q = patternPoints(source ||= sourceOf({ ...p, list: joints(p, names) }), m.geometry.attributes.position.array, m.geometry.attributes.uv.array, m.geometry.panels, m.geometry.index), n = q.on.length, all = new Float32Array(n * 5); for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) all[i * 5 + c] = q.at[i * 4 + c]; all[i * 5 + 4] = q.on[i]; } m.geometry.setAttribute('pat', new STAND_IN.BufferAttribute(all, 5)); u.uCuff = q.cuff; }
       }
       if (pose && m.geometry.poses) sitDown(m.geometry, pose);
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
@@ -88,7 +88,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     if (slots.length + (extra.beard ? 1 : 0) > SLOTS) throw new Error('people parts: too many pieces');
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = joints(p, names);
-    const out = { light, slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, kinds: {} };
+    const out = { light, slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, lap: p.lap, kinds: {} };
     for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) { out.kinds.hair.soft = fine.geometry.index.array; Object.assign(out.kinds.hair, kinds.hair[0].g.ready); } // tips and single hairs
     if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
     return out;
@@ -333,7 +333,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   const recent = new Map(); // a person is often asked for twice in a row, one shape after the other
   async function build(look, level, pose = '') {
     const light = level > 1 && !!pack.small, key = light + pose + JSON.stringify(look); let h = recent.get(key); recent.delete(key); h ||= await harvest(look, pose, light); recent.set(key, h); if (recent.size > 3) recent.delete(recent.keys().next().value);
-    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, lap } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, lap, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
     const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
   }
   // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height

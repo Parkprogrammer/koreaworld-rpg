@@ -293,6 +293,7 @@ export const HELD = {
   tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.030, -.030]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .7 * sin(a))]; }), .010, 6, { flat: .3 }); boxBag(B, [0, -.475, 0], [.33, .355, .075], col, { soft: .03, grain: WOVEN }); }],
   'paper-bag': ['hug', (B, c) => { B.ink(c || '#b98f62', PAPER).box([0, 0, 0], [.235, .30, .145], .004, q => [q[0] + .004 * sin(q[1] * 40), q[1], q[2] + .004 * sin(q[0] * 50)]).ink('#5d7d3a', [.6, 0, 0]); for (let i = 0; i < 5; i++) B.tube([[-.05 + i * .018, .10, .01], [-.06 + i * .025, .23 + .02 * (i % 2), .01 + .01 * i]], k => .006 * (1 - k * .5), 5); B.ink('#d59a55', PAPER).tube([[.05, .10, -.02], [.075, .26, -.03]], .021, 9); }],
   'bag-roof': ['crown', (B, c) => { boxBag(B, [0, .055, .02], [.36, .075, .27], c || '#2b2f36', { soft: .03 }); }],
+  tray: ['both', (B, c) => { B.ink(c || '#6b4a32', WOOD).box([0, .012, .10], [.40, .014, .29], .006); for (const [x, z, w, d] of [[0, -.04, .40, .010], [0, .24, .40, .010], [.195, .10, .010, .29], [-.195, .10, .010, .29]]) B.box([x, .028, z], [w, .024, d], .003); for (const [x, z, r, col] of [[-.085, .10, .070, '#f1ede4'], [.095, .13, .055, '#3a2a22'], [.09, .03, .038, '#f1ede4']]) B.at([x, .020, z]).ink(col, GLOSS).lathe([[r * .5, 0], [r * .55, .004], [r, r * .85], [r * .94, r * .85], [r * .5, .010], [0, .010]], 20).at(); }],
   cane: ['ground', (B, c, side, G, len) => { B.ink(c || '#593822', WOOD).tube([[0, -.004, .055], [0, .004, .030], [0, .004, 0], [0, -.004, -.018], [0, -.030, -.026]], .0110, 9).tube([[0, -.025, -.025], [0, -len + .03, -.012]], k => mix(.0105, .0085, k), 9).ink('#1e1c1c', RUBBER).tube([[0, -len + .035, -.012], [0, -len, -.012]], .0125, 9); }, { reach: .10 }],
   suitcase: ['ground', (B, c, side, G, len) => { const h = .55; B.ink('#8f9398', METAL); for (const x of [.075, -.075]) B.tube([[x, 0, 0], [x, -len + h, 0]], .0055, 7); B.ink('#1f2125', RUBBER).tube([[-.082, 0, 0], [.082, 0, 0]], .0125, 9); const col = c || '#2f4a5c'; B.ink(col, [.35, 0, 0]).box([0, -len + .05 + h / 2, -.105], [.38, h, .235], .035); B.ink(col, [.35, 0, 0]).shade(.75); for (let i = -3; i < 4; i++) B.box([i * .046, -len + .05 + h / 2, -.224], [.012, h * .86, .004], .002); B.ink('#17181b', RUBBER).box([0, -len + .05 + h / 2, -.105], [.383, .008, .238], .002); for (const x of [.15, -.15]) { wheel(B, [x, -len + .026, -.02], .026, .024); wheel(B, [x, -len + .026, -.19], .026, .024); } }, { reach: -.42 }],
   trolley: ['ground', (B, c, side, G, len) => { const col = c || '#5d3f63', h = .52; B.ink('#9a9da1', METAL); for (const x of [.13, -.13]) B.tube([[x, 0, 0], [x, -len + .07, 0]], .0065, 7); B.ink('#1f2125', RUBBER).tube([[-.135, 0, 0], [.135, 0, 0]], .0125, 9); boxBag(B, [0, -len + .10 + h / 2, -.105], [.32, h, .19], col, { flap: .24, soft: .04, grain: WOVEN }); for (const x of [.17, -.17]) wheel(B, [x, -len + .075, -.03], .075, .022); }, { reach: -.42 }],
@@ -322,36 +323,77 @@ const GRAIN = `
     else if (vFinish.z < 5.5) { vec2 t = q * 330.; g = sign(sin(t.x) * sin(t.y)) * .13; }
     diffuseColor.rgb *= 1. + g * fade; }`;
 
-// ---- patterns dyed or knitted into a garment: `at` in metres (round the body, down from the neck), on sleeves (across, along)
+// ---- patterns dyed, woven or knitted into a garment. `at` is in metres on the cut cloth: across the panel and along its grain
+// (round the body and down from the neck; on sleeves round the arm, 0 on the outer side, and along it).
+// step(x) is the cloth x lighter to the eye (0 black, 1 white), or darker where the cloth is light. LINE is how much of a pixel
+// a line of width w covers, so a thin one fades out by itself with distance.
 const PATTERN = {
-  stripe: 'k = smoothstep(.13 + aa.y * 12., .13 - aa.y * 9., abs(fract(at.y * 21.) - .5)) * step(.10, down); ink = vec3(.021, .042, .083);',
-  pin: 'k = .30 * smoothstep(.03 + aa.x * 1.5, .02, abs(fract(at.x * 48.) - .5)) * smoothstep(.9, .3, aa.x * 48.); ink = pale;',
-  check: 'vec2 g = smoothstep(vec2(.13) + aa * 16., vec2(.12), abs(fract(at * 16.) - .5)), h = smoothstep(vec2(.03) + aa * 16., vec2(.02), abs(fract(at * 16. + .5) - .5)); k = .30 * g.x + .30 * g.y + .22 * max(h.x, h.y); ink = pale;',
+  stripe: 'k = LINE(at.y, .034, .011, aa.y) * step(.10, down); if (ground > .10) ink = vec3(.021, .042, .083); else { ink = STEP(.30); lit = 1.; }',
+  pin: 'k = LINE(at.x, .016, .0013, aa.x); ink = STEP(.20); lit = 1.;',
+  check: 'k = max(LINE(at.x, .052, .0030, aa.x), LINE(at.y, .060, .0030, aa.y)) + .16 * (LINE(at.x, .026, .0095, aa.x) + LINE(at.y, .030, .0095, aa.y)); ink = STEP(.14); lit = 1.;',
   argyle: 'vec2 q = vec2(at.x * 9., (down - .22) * 6.2), u = abs(fract(q) - .5); float d = u.x + u.y; k = (.85 * smoothstep(.47, .45, d) + .7 * smoothstep(.030, .018, abs(fract(q.x + q.y) - .5) )) * step(abs(q.y), 1.) * (1. - sleeve); ink = mix(vec3(.04, .086, .125), vec3(.94, .87, .73), step(0., q.y));',
   varsity: 'k = sleeve > .5 ? 1. : 0.; ink = vec3(.86, .79, .62); if (sleeve > .5 && at.y > uCuff - .035) { ink = mix(vec3(.86, .79, .62), diffuseColor.rgb, step(.5, fract(at.y * 80.))); } vec2 c = vec2(at.x - .078, down - .165); float b = abs(c.x) + abs(c.y) * .74; if (sleeve < .5 && b < .032) { k = 1.; ink = mix(vec3(.94, .86, .68), vec3(.55, .10, .04), step(b, .021)); }',
-  track: 'k = max(step(abs(down - .165), .020), step(abs(down - .200), .005)) * (1. - sleeve); if (sleeve > .5) k = max(step(abs(at.x - .018), .006), step(abs(at.x + .002), .006)); ink = vec3(.90, .84, .74);',
+  track: 'k = max(step(abs(down - .165), .020), step(abs(down - .200), .005)) * (1. - sleeve); if (sleeve > .5) k = max(step(abs(at.x - .010), .006), step(abs(at.x + .010), .006)); ink = vec3(.90, .84, .74);',
+  herringbone: 'float turn = abs(fract(at.x / .036) - .5) * .036; k = LINE(at.y + turn * 1.3, .0052, .0026, aa.y + aa.x); ink = STEP(.09); lit = 1.;',
 };
 export const PATTERNS = Object.keys(PATTERN);          // the crowd counts them from 1, so add new ones at the end
-// Where every point of a garment lies in its pattern: four numbers for `at`, and `on`, above zero on the sleeves.
-export function patternPoints(s, position) { // s: what sourceOf() or study() gives
-  const n = position.length / 3, at = new Float32Array(n * 4), on = new Float32Array(n), neck = s.J.Neck.p, k = s.k ?? s.marks.size;
-  for (let i = 0; i < n; i++) { const p = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], S = p[0] > 0 ? 'L' : 'R', a = s.J[`UpperArm.${S}`].p, d = unit(sub(s.J[`Wrist.${S}`].p, a)), v = sub(p, a); at.set([Math.atan2(p[0], p[2] - neck[2] + .02) * .155, (neck[1] - p[1]) / k, (dot(cross([0, 0, 1], d), v) * (S === 'L' ? 1 : -1)) / k, dot(v, d) / k], i * 4); const long = dot(v, d), side = hypot(...plus(v, d, -long)); on[i] = min(long + .015 * k, (.098 + max(0, long) * .12) * k - side) * 40; }
-  return { at, on, cuff: hypot(...sub(s.J['Wrist.L'].p, s.J['UpperArm.L'].p)) / k };
+
+// Where every point of a garment lies in its pattern: four numbers for `at` (body, then sleeve), and `on`, above zero on the sleeves.
+// The body only says roughly where a panel hangs. Inside the panel the flat cloth counts, so lines follow the weave, not the body.
+// Rings are the exception over a few centimetres: there the simulated cloth is pulled unevenly, and they stay level instead.
+export function patternPoints(s, position, uv = null, panels = null, index = null) { // s: what sourceOf() or study() gives
+  const n = position.length / 3, at = new Float32Array(n * 4), on = new Float32Array(n), neck = s.J.Neck.p, k = s.k ?? s.marks.size, cuff = hypot(...sub(s.J['Wrist.L'].p, s.J['UpperArm.L'].p)) / k;
+  const wide = new Float32Array(n), ring = new Float32Array(n * 2), sideways = i => position[i * 3] > 0;
+  for (let i = 0; i < n; i++) {
+    const p = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], S = p[0] > 0 ? 'L' : 'R', a = s.J[`UpperArm.${S}`].p, d = unit(sub(s.J[`Wrist.${S}`].p, a)), v = sub(p, a), out = dot(cross([0, 0, 1], d), v) * (S === 'L' ? 1 : -1), long = dot(v, d), side = hypot(...plus(v, d, -long));
+    wide[i] = side / k; ring.set([(v[2] - d[2] * long) / k, out / k], i * 2); at.set([Math.atan2(p[0], p[2] - neck[2] + .02) * .155, (neck[1] - p[1]) / k, Math.atan2(v[2] - d[2] * long, out) * .055, long / k], i * 4); on[i] = min(long + .015 * k, (.098 + max(0, long) * .12) * k - side) * 40;
+  }
+  if (!uv || !panels || !index) return { at, on, cuff };
+  const ratio = []; for (let i = 0; i < index.length; i += 3) { const a = index[i], b = index[i + 1], f = hypot(uv[a * 2] - uv[b * 2], uv[a * 2 + 1] - uv[b * 2 + 1]); if (f > 1e-4) ratio.push(hypot(...[0, 1, 2].map(c => position[a * 3 + c] - position[b * 3 + c])) / f); }
+  if (!ratio.length) return { at, on, cuff }; ratio.sort((a, b) => a - b); const metre = ratio[ratio.length >> 1] / k, groups = new Map(); // of cloth in one step of uv
+  for (let i = 0; i < n; i++) { const g = groups.get(panels[i]); g ? g.push(i) : groups.set(panels[i], [i]); }
+  const beside = new Array(n); for (let i = 0; i < index.length; i++) { const a = index[i], b = index[i % 3 < 2 ? i + 1 : i - 2]; (beside[a] ||= []).push(b); (beside[b] ||= []).push(a); }
+  for (const left of [true, false]) { // a sleeve hangs beside the arm in it: angles are counted around the middle of the sleeve
+    const arm = [...groups.values()].filter(g => g.length > 7 && g.reduce((a, i) => a + (on[i] > 0), 0) > g.length / 2 && sideways(g[0]) === left).flat(); if (arm.length < 50) continue;
+    const m = f => arm.reduce((a, i) => a + f(i), 0) / arm.length, l0 = m(i => at[i * 4 + 3]), s2 = m(i => (at[i * 4 + 3] - l0) ** 2) || 1, line = [0, 1].map(c => { const a = m(i => ring[i * 2 + c]), b = m(i => (at[i * 4 + 3] - l0) * ring[i * 2 + c]) / s2; return l => a + b * (l - l0); });
+    for (const i of arm) { const l = at[i * 4 + 3], a = ring[i * 2] - line[0](l), b = ring[i * 2 + 1] - line[1](l); at[i * 4 + 2] = Math.atan2(a, b) * .055; wide[i] = hypot(a, b); }
+  }
+  for (const g of groups.values()) {
+    if (g.length < 8) continue; const share = g.reduce((a, i) => a + (on[i] > 0), 0) / g.length, sleeve = share > .5; if (share > .3 && share < .65 && g.length > 900) continue; // body and sleeve in one piece
+    const o = sleeve ? 2 : 0, turn = sleeve ? TAU * .055 : TAU * .155, mean = f => g.reduce((a, i) => a + f(i), 0) / g.length;
+    const near = (x, m) => x - Math.round((x - m) / turn) * turn, fits = m => { let a = 0, b = 0, c = 0, d = 0, e = 0; for (const i of g) { const x = uv[i * 2], y = near(at[i * 4 + o], m); a += x; b += y; c += x * y; d += x * x; e += y * y; } const q = g.length; return (c - a * b / q) ** 2 / ((d - a * a / q) * (e - b * b / q) + 1e-12); };
+    let mid = 0, best = -1; for (let c = 0; c < 16; c++) { const f = fits(c / 16 * turn); if (f > best) { best = f; mid = c / 16 * turn; } } mid = near(mean(i => near(at[i * 4 + o], mid)), 0); // unrolled where the panel ends, which is where it lies flattest
+    const grow = sleeve ? mean(i => wide[i]) / .055 : 1; // unrolled around the middle of the panel
+    const lay = (c, real, weigh) => { // one direction of the flat cloth against the body: which way it runs, and where it starts
+      const w = g.map(weigh), all = w.reduce((a, x) => a + x, 0) || 1, u0 = g.reduce((a, i, j) => a + uv[i * 2 + c] * w[j], 0) / all, r0 = g.reduce((a, i, j) => a + real(i) * w[j], 0) / all, way = g.reduce((a, i, j) => a + (uv[i * 2 + c] - u0) * (real(i) - r0) * w[j], 0) < 0 ? -1 : 1;
+      return g.map(i => r0 + (uv[i * 2 + c] - u0) * way * metre);
+    };
+    const reach = max(1e-6, ...g.map(i => abs(near(at[i * 4 + o], mid) - mid))), across = lay(0, i => near(at[i * 4 + o], mid) * grow, () => 1), along = lay(1, i => at[i * 4 + o + 1], sleeve ? () => 1 : i => .001 + (abs(near(at[i * 4], mid) - mid) / reach) ** 4 * (at[i * 4 + 1] > .2 ? 1 : .01)); // rings meet at the side seams
+    let drift = new Float32Array(n); const real = i => at[i * 4 + o + 1]; g.forEach((i, j) => { drift[i] = along[j] - real(i); });
+    for (let pass = 0; pass < 14; pass++) { const next = drift.slice(); for (const i of g) { const a = beside[i]; if (a) { let q = drift[i] * 2; for (const b of a) q += drift[b]; next[i] = q / (a.length + 2); } } drift = next; }
+    g.forEach((i, j) => { along[j] = real(i) + drift[i]; });
+    if (!sleeve && mean(real) < .10) { const low = max(...along) - .09; if (low > 0) along.forEach((x, j) => { along[j] = x - low; }); } // a hood or a collar is no chest
+    g.forEach((i, j) => { at[i * 4 + o] = across[j]; at[i * 4 + o + 1] = along[j]; on[i] = sleeve ? 1 : -1; });
+  }
+  return { at, on, cuff };
 }
-const inked = code => `{ float sleeve = step(0., vPatOn), down = vPat.y, k = 0.; vec2 at = sleeve > .5 ? vPat.zw : vPat.xy, aa = min(fwidth(vPat.xy) + fwidth(vPat.zw), vec2(.1)); vec3 pale = dot(diffuseColor.rgb, vec3(.21, .72, .07)) > .30 ? vec3(.05, .07, .10) : vec3(.72, .75, .78), ink = pale; ${code} diffuseColor.rgb = mix(diffuseColor.rgb, ink * mix(1., vColor.g, .8), clamp(k, 0., 1.)); }\n#include <normal_fragment_begin>`;
+const inked = code => `
+#define LINE(x, every, w, px) mix(clamp(((w) + (px)) * .5 - abs(fract((x) / (every)) - .5) * (every), 0., min(w, px)) / (px), (w) / (every), smoothstep(.35, .8, (px) / (every)))
+#define STEP(x) pow(max(sqrt(diffuseColor.rgb) + (ground > .20 ? -(x) : (x)), .02), vec3(2.))
+{ float sleeve = step(0., vPatOn), down = vPat.y, k = 0., lit = mix(1., vColor.g, .8), ground = dot(uTint, vec3(.12, .42, .04)); vec2 at = sleeve > .5 ? vPat.zw : vPat.xy, aa = clamp(sleeve > .5 ? fwidth(vPat.zw) : fwidth(vPat.xy), vec2(1e-5), vec2(.1)); vec3 ink = vec3(0.); ${code} diffuseColor.rgb = mix(diffuseColor.rgb, ink * lit, clamp(k, 0., 1.)); }\n#include <normal_fragment_begin>`;
 // For the crowd, where one material holds everybody: the pattern is a number among the settings of a person.
 export const PATTERN_ANY = inked(PATTERNS.map((n, i) => `${i ? 'else ' : ''}if (uPattern < ${i + 1.5} && uPattern > .5) { ${PATTERN[n]} }`).join('\n'));
 // The same colours for one point, as they look from far away: lines too thin to see become a tone. c: the colour of the cloth, linear
 export function patternTone(name, [x, y, u, v], on, cuff, c, shade = 1) {
-  const sleeve = on >= 0, fract = q => q - floor(q), light = c[0] * .21 + c[1] * .72 + c[2] * .07 > .3, pale = light ? [.05, .07, .10] : [.72, .75, .78]; let k = 0, ink = pale;
-  if (name === 'stripe') { k = y > .1 ? .26 : 0; ink = [.021, .042, .083]; } else if (name === 'pin') k = .02; else if (name === 'check') k = .17;
+  const sleeve = on >= 0, fract = q => q - floor(q), ground = c[0] * .21 + c[1] * .72 + c[2] * .07, step = q => c.map(a => max(sqrt(a) + (ground > .2 ? -q : q), .02) ** 2); let k = 0, ink = c, lit = .2 + .8 * shade;
+  if (name === 'stripe') { k = y > .1 ? .32 : 0; ink = [.021, .042, .083]; if (ground <= .1) { ink = step(.3); lit = 1; } } else if (name === 'pin') { k = .08; ink = step(.2); lit = 1; } else if (name === 'check') { k = .2; ink = step(.14); lit = 1; } else if (name === 'herringbone') { k = .5; ink = step(.09); lit = 1; }
   else if (name === 'argyle') { const a = x * 9, b = (y - .22) * 6.2; if (!sleeve && abs(b) < 1) { k = abs(fract(a) - .5) + abs(fract(b) - .5) < .46 ? .85 : 0; ink = b < 0 ? [.04, .086, .125] : [.94, .87, .73]; } }
   else if (name === 'varsity') { ink = [.86, .79, .62]; if (sleeve) k = v > cuff - .035 ? .5 : 1; else { const b = abs(x - .078) + abs(y - .165) * .74; if (b < .032) { k = 1; ink = b < .021 ? [.55, .10, .04] : [.94, .86, .68]; } } }
-  else if (name === 'track') { ink = [.90, .84, .74]; k = sleeve ? (abs(u - .008) < .018 ? .65 : 0) : abs(y - .165) < .02 || abs(y - .2) < .005 ? 1 : 0; }
-  return c.map((q, i) => q + (ink[i] * (.2 + .8 * shade) - q) * k);
+  else if (name === 'track') { ink = [.90, .84, .74]; k = sleeve ? (abs(u) < .024 ? .5 : 0) : abs(y - .165) < .02 || abs(y - .2) < .005 ? 1 : 0; }
+  return c.map((q, i) => q + (ink[i] * lit - q) * k);
 }
 function dye(THREE, s, mesh, name) {
-  const code = PATTERN[name]; if (!code || mesh.userData.pattern === name) return null; const { at, on, cuff } = patternPoints(s, mesh.geometry.attributes.position.array);
+  const code = PATTERN[name]; if (!code || mesh.userData.pattern === name) return null; const { at, on, cuff } = patternPoints(s, mesh.geometry.attributes.position.array, mesh.geometry.attributes.uv?.array, mesh.geometry.panels, mesh.geometry.index?.array);
   mesh.geometry.setAttribute('patternAt', new THREE.BufferAttribute(at, 4)); mesh.geometry.setAttribute('patternOn', new THREE.BufferAttribute(on, 1)); mesh.userData.pattern = name;
   const m = mesh.material, compile = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => key.call(m) + '-' + name;
   m.onBeforeCompile = (sh, r) => { compile.call(m, sh, r); sh.uniforms.uCuff = { value: cuff }; sh.vertexShader = 'attribute vec4 patternAt; attribute float patternOn; varying vec4 vPat; varying float vPatOn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = patternAt; vPatOn = patternOn;');

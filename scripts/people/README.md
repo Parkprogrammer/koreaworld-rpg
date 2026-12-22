@@ -24,7 +24,7 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
-| `hair.py` | 39 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `hair.py` | 40 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
@@ -42,6 +42,7 @@ Rules that keep the parts interchangeable:
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
 - Clothes that hang around the legs also carry the shapes `sit`, `crossL` and `crossR`: how far each point lies from where the joints alone would put it when somebody sits. `skirts()` fades them in as the thighs rise, and keeps the knees of somebody in a skirt together. `levels.js` fetches a seated shape of its own for the three near levels; people beyond them keep the standing one.
+- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it.
 - Never give somebody in a skirt or dress the clip `sitChin`: its raised ankle comes through the cloth.
 - Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
@@ -78,7 +79,7 @@ Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. 
 - `public/ui/people-photo.js` takes every still picture (citizen portraits, the ID photo, thumbnails) with one light and one lens. `public/people/fitting.js` lets the player stand straight and look at the camera while dressing and for the ID photo.
 - `PEOPLE_PACKS=<packs> node scripts/people/thumbs.mjs` bakes the wardrobe's three sheets (`public/avatar/people-*.webp`). Run it again when faces, hair, clothes or `wardrobe.js` change.
 - Together mode: the first look token has no room for hair, hats, bags, brows and height, so `public/online/look-extra.js` sends a second one for a moment every six seconds. Its lists are wire ids: only add at the end. Older clients pass over it.
-- Stripes, checks and sleeves of another colour (`PATTERN` in `props.js`) reach single bodies as a dye and the crowd as the point attribute `pat`; far shapes get them as point colours (`patternTone`). A new pattern goes at the end and needs both.
+- Stripes, checks and sleeves of another colour (`PATTERN` in `props.js`) reach single bodies as a dye and the crowd as the point attribute `pat`; far shapes get them as point colours (`patternTone`). A new pattern goes at the end and needs both. They lie on the flat panels a garment was cut in (`panelsOf`, `patternPoints`), so lines follow the grain, and lines thinner than a pixel fade out. Which garment a citizen wears in which pattern, and how rarely, is `WOVEN` in `wardrobe.js`; a player's own choice is always shown.
 
 ## Many people at once
 

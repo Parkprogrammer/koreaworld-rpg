@@ -23,7 +23,7 @@ function check(raw, opts) {
   assert.equal(JSON.stringify(raw), before, 'the profile was changed');
   assert.deepEqual(look, W.lookFrom(raw, opts), 'the same profile must give the same look');
   const s = look.sex; assert.ok(s === 'f' || s === 'm');
-  for (const w of look.wear) { assert.ok(clothes.has(w.name), w.name + ' is not in the library ' + tag); assert.ok(s === 'f' || !WOMEN.has(w.name), w.name + ' for a man'); assert.ok(w.tint.length === 3 && w.tint.every(x => x > 0 && x < 7), tag); assert.ok(!w.pattern || W.TRIMS.includes(w.pattern)); }
+  for (const w of look.wear) { assert.ok(clothes.has(w.name), w.name + ' is not in the library ' + tag); assert.ok(s === 'f' || !WOMEN.has(w.name), w.name + ' for a man'); assert.ok(w.tint.length === 3 && w.tint.every(x => x > 0 && x < 7), tag); assert.ok(!w.pattern || W.TRIMS.includes(w.pattern) || opts?.season && w.pattern === 'herringbone'); }
   assert.ok(shoes.has(look.shoes.name) && (s === 'f' || !WOMEN.has(look.shoes.name)), look.shoes.name); assert.ok(hairs[s].has(look.hair.style) || (raw?.hair && raw.hair[0] !== s && hairs[raw.hair[0]].has(look.hair.style)), look.hair.style); assert.ok(Number.isInteger(look.hair.colour));
   assert.ok(BROWS.includes(look.brows.style)); for (const k in look.mood) assert.ok(MOODS.includes(k), k);
   for (const v of [...Object.values(look.face), ...Object.values(look.form)]) assert.ok(Number.isFinite(v) && Math.abs(v) <= 1, tag);
@@ -68,10 +68,11 @@ for (const b of 'fm') for (const heightM of [.95, 1.2, 1.5, 1.6, 1.75, 1.95, 2.2
 assert.ok(check({ ...set('f'), heightM: 1.2 }).shape.child > .5 && !check({ ...set('f'), heightM: 1.6 }).shape.child);
 
 // people of the street, all year round; damaged or foreign data still gives a dressed person
-const seasons = 'wms'; const wear = new Set();
+const seasons = 'wms'; const wear = new Set(), FIT = { pin: /^(blazer|shirt)/, check: /^(blazer|shirt)/, herringbone: /^coat/, stripe: /^(tee|sweater|cardigan)$/, argyle: /^(sweater|sweater-v|cardigan)$/, varsity: /^hoodie$/, track: /^hoodie$/ }; let street = 0, patterned = 0;
 for (const arch in ARCH) for (let i = 0; i < 60; i++) for (const season of seasons) {
   const job = arch.split('-')[1], age = { child: 9, youth: 26, office: 40, senior: 71, worker: 46 }[job], n = { uuid: arch + i, age }, look = archLook(n, arch), raw = archAvatar(n, arch, { heightM: job === 'child' ? 1.3 : 1.66 }, look);
-  const l = check(raw, { id: n.uuid, age, season, job }); l.wear.forEach(w => wear.add(w.name)); wear.add(l.shoes.name);
+  const l = check(raw, { id: n.uuid, age, season, job }); l.wear.forEach(w => wear.add(w.name)); wear.add(l.shoes.name); street++; patterned += l.wear.some(w => w.pattern);
+  for (const w of l.wear) if (w.pattern) assert.match(w.name, FIT[w.pattern], w.pattern + ' cloth is not made into a ' + w.name);
   if (season === 's') assert.ok(!l.wear.some(w => /coat|puffer|fleece|leggings/.test(w.name))); if (season === 'w') assert.ok(!l.wear.some(w => /shorts|tee/.test(w.name)) && l.shoes.name !== 'slides');
 }
 assert.ok(wear.size > 60, 'the street wears only ' + [...wear]);
@@ -79,6 +80,7 @@ assert.ok(wear.size > 60, 'the street wears only ' + [...wear]);
 const crowd = air => { const n = {}; for (let i = 0; i < 1500; i++) { const uuid = 'w' + i, arch = i % 2 ? 'kr-youth-f' : 'kr-youth-m', p = { uuid, age: 16 + i % 45 }, l = W.lookFrom(archAvatar(p, arch, { heightM: 1.66 }, archLook(p, arch)), { id: uuid, age: p.age, job: 'youth', ...air }); for (const w of [...l.wear, l.shoes]) n[w.name] = (n[w.name] || 0) + 1; } return k => n[k] || 0; };
 const frost = crowd({ season: 'w', temp: -8 }), mild = crowd({ season: 'w', temp: 6 }), rain = crowd({ season: 'm', temp: 15, wet: true }), dry = crowd({ season: 'm', temp: 15 }), snow = crowd({ season: 'w', temp: -8, wet: true });
 assert.ok(frost('puffer-long') > 1.8 * mild('puffer-long') && !frost('puffer-light') && mild('puffer-light') > 100 && !frost('jacket-varsity')); assert.ok(rain('windbreaker') > 1.3 * dry('windbreaker')); assert.ok(frost('fur-boots') && !snow('fur-boots')); assert.ok(dry('jeans-wide') > dry('jeans-skinny') * 2);
+assert.ok(patterned > street * .02 && patterned < street * .15, `${patterned} of ${street} people wear a pattern, most should be in plain cloth`);
 for (const raw of [null, undefined, 5, {}, { body: 'x' }, { body: 'f', head: 'm-suit-head', top: 'zz', hair: 7, acc: { hat: 'cap', nope: [1] }, colors: { top: 'red' } }, { face: 99, mouth: -1, heightM: 'tall', version: 1, acc: null, colors: null }]) check(raw);
 // every reward outfit is sewn, and keeps its painted colours until one is chosen
 for (const [k, wear, props] of [['m-spacesuit', 'suit-space trousers-space', 'space-rig helmet-space'], ['m-king', 'tunic-king', 'plate-armour crown'], ['m-swat', 'vest-tactical', 'pouches knee-pads helmet-tactical'], ['f-scifi', 'jacket-scifi trousers-scifi', ''], ['f-medieval', 'tunic-medieval', 'hood'], ['f-witch', 'dress-witch', 'pointed'], ['f-soldier', 'vest-tactical', 'pouches knee-pads']]) {
@@ -87,4 +89,4 @@ for (const [k, wear, props] of [['m-spacesuit', 'suit-space trousers-space', 'sp
 }
 // a role keeps its cloth whatever the season
 const officer = check(set('m'), { id: 'p1', season: 's', gear: { hat: ['duty', '#1a2338'], chest: ['badge', 'name', 'radio', 'police', ['belt', '#141518']], sleeve: '#17233c' } }); for (const n of ['duty-cap', 'badge', 'name-tag', 'radio', 'police-mark', 'belt']) assert.ok(officer.props.some(p => p.name === n), n);
-console.log(`people-wardrobe: ${looks} looks from every option, preset, height and street profile`);
+console.log(`people-wardrobe: ${looks} looks from every option, preset, height and street profile, ${(patterned / street * 100).toFixed(1)}% of the street in patterned cloth`);

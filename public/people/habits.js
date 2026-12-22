@@ -21,8 +21,8 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
   const kept = new Map(), free = { L: true, R: true }; let cue = 'none', nodAt = 0, laughed = false, bowed = false, nodded = false, sip = 9 + seed % 17;
   const pick = (want = 'R') => (free[want] ? want : free[want === 'R' ? 'L' : 'R'] ? (want === 'R' ? 'L' : 'R') : null);
   const habits = {
-    parked: [], drawn: 0, free,
-    step(c, dt, clip = null) {
+    parked: [], drawn: 0, free, get(key) { const a = kept.get(key); return a && !a.ending ? a : null; },
+    step(c, dt, clip = null, line = '') {
       const now = new Set(), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sitting = !!c.sit, moving = c.gaitMode > 0; free.L = free.R = true; habits.parked.length = 0; habits.drawn = 0;
       // keeps a gesture up for as long as it is asked for, in the hand it began with
       const keep = (key, name, side, options = {}) => {
@@ -35,6 +35,13 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
 
       if (c.kdT > 0) { if (c.kdT > 1) keep('down', 'knocked_down', 'both'); }
       else {
+        // At a table the spoon and the cup lie on it already: whoever eats lifts exactly those. street.js moves them with the hand.
+        const s = c.spoon, cup = c.cup, k = 1 / (c._size || 1);
+        if (s?.place) { if (s.weight > 0) { const side = s.side > 0 ? 'L' : 'R'; keep('spoon', 'spoon', 'both', { side, arg: { tip: near(s), dir: s.rest, lift: s.lift, weight: s.weight } }); } }
+        else if (cup) keep('drink', 'drink', cup.side, { arg: { p: near(cup), lift: cup.lift, near: cup.near } });
+        // work in a shop
+        if (c.task === 'tray') keep('work', 'carry_tray', 'both'); else if (c.task === 'serve') keep('work', 'give', 'both', { side: 'R' });
+        else if (c.task === 'prep') keep('work', 'prep', 'both', { arg: { height: c.taskY && c.taskY * k } }); else if (c.task === 'till') keep('work', 'type', 'both', { arg: { height: c.taskY && c.taskY * k } });
         // under an umbrella: one's own, one held over two people, or one that is just changing hands
         const own = c.soloCanopy || c.liftGrip, handed = c.passGrip || c.sharedCanopy;
         if (handed && Number.isFinite(handed.x)) {
@@ -74,7 +81,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         // telephones
         const style = STYLES[(c.ws ?? 0) & 15]?.[0], grip = clip?.grip === 'L' || clip?.grip === 'R' ? clip.grip : 'R';
         if (sitting) {
-          if (c.spoon) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
+          if (s?.place || cup) { /* busy */ } else if (s) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
           if (c.xl && !skirt && c.st?.tableYaw == null) keep('legs', 'cross_leg', null, { side: c.xl === 2 ? 'R' : 'L', arg: { free: !(free.L && free.R) } });
         } else if (style === 'call') keep('screen', 'call', grip);
         else if (style === 'screen') keep('screen', 'text', grip, { arg: { one: true } });
@@ -86,6 +93,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         const greet = c.grT > 0 && !!c.grW; if (greet && !bowed) once('bow', 0, { weight: +c.npc?.age < 13 ? .35 : .6 }); bowed = greet;
         const nod = c.nodWeight > .05; if (nod && !nodded || c.nodAt > nodAt + .3) once('nod', 0); nodded = nod; nodAt = c.nodAt || 0;
         const laugh = c.lauW > .05; if (laugh && !laughed) once('laugh', 1); laughed = laugh;
+        if (line && !moving && (free.L || free.R)) keep('say', 'talk_hand', 'R');
         const g = c.gesture || 'none'; if (g !== cue && g !== 'none' && !moving && !sitting) once(g, HANDS[g] ?? 1); cue = g;
       }
       for (const [key, a] of kept) if (!now.has(key)) { a.ending = true; kept.delete(key); }
