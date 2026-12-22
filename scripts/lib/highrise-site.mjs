@@ -115,11 +115,14 @@ export function installHighrise(site,asset,coll,far,walls,grade) {
   // The near group rotates around its anchor. Far shapes are assembled in
   // world axes so each centre needs the same rotation as the cladding.
   const c=Math.cos(ry),s=Math.sin(ry);
-  const stop=([u,v,floors=site.floors])=>({floors,x:fixed(x+c*u+s*v),z:fixed(z+c*v-s*u)});
+  const stop=([u,v,floors=site.floors,level])=>({
+    floors,x:fixed(x+c*u+s*v),z:fixed(z+c*v-s*u),
+    ...(level==null?{}:{level}),
+  });
   const roofLift=site.landings ? site.landings.map(stop) : stop(site.landing);
-  const shapes=far.map(([l,r,a,b,y,Y,color])=>{
+  const shapes=far.map(([l,r,a,b,y,Y,color,angle=0])=>{
     const u=(l+r)/2,v=(a+b)/2;
-    return ['b',fixed(c*u+s*v),y,fixed(c*v-s*u),fixed(r-l),fixed(Y-y),fixed(b-a),ry,color];
+    return ['b',fixed(c*u+s*v),y,fixed(c*v-s*u),fixed(r-l),fixed(Y-y),fixed(b-a),ry+angle,color];
   });
   installRetail({x,z,dem,fitHeight,origin:manifest.origin},{
     id,name,gu:site.gu??'강남구',h,r,ry,near:1250,pre:330,ev:750,
