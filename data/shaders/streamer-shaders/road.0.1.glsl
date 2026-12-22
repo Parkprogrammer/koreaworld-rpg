@@ -198,24 +198,37 @@ float busRing(vec2 p,vec2 c,vec2 r,vec2 f){
   return ageLine((l-1.)*mix(r.y,r.x,abs(q.x)/max(l,.01)),.2,a);
 }
 float busWord(vec2 p,float n,vec2 f){
-  float m;
-  if(n<.5){
-    m=max(busBar(p,vec2(-.6,0.),vec2(.085,.95),f),busBar(p,vec2(-.02,0.),vec2(.085,.95),f));
-    m=max(m,max(busBar(p,vec2(-.31,.08),vec2(.3,.12),f),busBar(p,vec2(-.31,-.83),vec2(.3,.12),f)));
-    return max(m,max(busBar(p,vec2(.62,0.),vec2(.09,1.15),f),busBar(p,vec2(.38,.1),vec2(.2,.12),f)));
-  }
-  if(n<1.5){
-    m=max(busLeg(p,vec2(0.,1.1),vec2(-.62,-.05),f),busLeg(p,vec2(0.,1.1),vec2(.62,-.05),f));
-    return max(m,busBar(p,vec2(0.,-.75),vec2(.74,.13),f));
-  }
-  if(n<2.5){
-    m=max(busBar(p,vec2(-.26,1.),vec2(.44,.12),f),max(busLeg(p,vec2(-.26,1.),vec2(-.66,-.02),f),busLeg(p,vec2(-.26,1.),vec2(.16,-.02),f)));
-    m=max(m,max(busBar(p,vec2(.62,.45),vec2(.09,.7),f),busBar(p,vec2(.4,.5),vec2(.2,.11),f)));
-    return max(m,max(busBar(p,vec2(-.52,-.7),vec2(.09,.4),f),busBar(p,vec2(.06,-1.),vec2(.67,.13),f)));
-  }
-  m=max(busRing(p,vec2(0.,.78),vec2(.46,.3),f),busRing(p,vec2(0.,-.78),vec2(.46,.3),f));
-  m=max(m,max(busBar(p,vec2(-.24,.2),vec2(.085,.22),f),busBar(p,vec2(.24,.2),vec2(.085,.22),f)));
-  return max(m,busBar(p,vec2(0.,-.1),vec2(.74,.12),f));
+  float m=0.;
+  if(n<0.5){\
+m=max(m,busBar(p,vec2(-.6,0.),vec2(.085,.95),f));\
+m=max(m,busBar(p,vec2(-.02,0.),vec2(.085,.95),f));\
+m=max(m,busBar(p,vec2(-.31,.08),vec2(.3,.12),f));\
+m=max(m,busBar(p,vec2(-.31,-.83),vec2(.3,.12),f));\
+m=max(m,busBar(p,vec2(.62,0.),vec2(.09,1.15),f));\
+m=max(m,busBar(p,vec2(.38,.1),vec2(.2,.12),f));\
+}
+  else if(n<1.5){\
+m=max(m,busBar(p,vec2(0.,-.75),vec2(.74,.13),f));\
+m=max(m,busLeg(p,vec2(0.,1.1),vec2(-.62,-.05),f));\
+m=max(m,busLeg(p,vec2(0.,1.1),vec2(.62,-.05),f));\
+}
+  else if(n<2.5){\
+m=max(m,busBar(p,vec2(-.26,1.),vec2(.44,.12),f));\
+m=max(m,busBar(p,vec2(.62,.45),vec2(.09,.7),f));\
+m=max(m,busBar(p,vec2(.4,.5),vec2(.2,.11),f));\
+m=max(m,busBar(p,vec2(-.52,-.7),vec2(.09,.4),f));\
+m=max(m,busBar(p,vec2(.06,-1.),vec2(.67,.13),f));\
+m=max(m,busLeg(p,vec2(-.26,1.),vec2(-.66,-.02),f));\
+m=max(m,busLeg(p,vec2(-.26,1.),vec2(.16,-.02),f));\
+}
+  else {\
+m=max(m,busBar(p,vec2(-.24,.2),vec2(.085,.22),f));\
+m=max(m,busBar(p,vec2(.24,.2),vec2(.085,.22),f));\
+m=max(m,busBar(p,vec2(0.,-.1),vec2(.74,.12),f));\
+m=max(m,busRing(p,vec2(0.,.78),vec2(.46,.3),f));\
+m=max(m,busRing(p,vec2(0.,-.78),vec2(.46,.3),f));\
+}
+  return m;
 }
 /* /road age */
 /* shop spill */

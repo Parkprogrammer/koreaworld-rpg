@@ -2,6 +2,35 @@
 // 60 m is an estimate. hd-paint.js lays each set on the road like an arrow, and the road shader draws the letters.
 const {abs,hypot,floor,max,min,round}=Math;
 export const WORD=[.8,4.8]; // half width across and half length along the lane
+
+// 버, 스, 전, 용 as strokes of road paint, in metres from the middle of a letter as the driver sees it. A bar is its centre and
+// half size, a leg runs down from one point to another, a ring is its centre and radii. The road shader is written from this
+// list (scripts/patches/road-age.mjs), and the PC build cuts the same shapes out of its road mesh.
+export const LETTERS=[
+  {bars:[[-.6,0,.085,.95],[-.02,0,.085,.95],[-.31,.08,.3,.12],[-.31,-.83,.3,.12],[.62,0,.09,1.15],[.38,.1,.2,.12]]},
+  {legs:[[0,1.1,-.62,-.05],[0,1.1,.62,-.05]],bars:[[0,-.75,.74,.13]]},
+  {bars:[[-.26,1,.44,.12],[.62,.45,.09,.7],[.4,.5,.2,.11],[-.52,-.7,.09,.4],[.06,-1,.67,.13]],legs:[[-.26,1,-.66,-.02],[-.26,1,.16,-.02]]},
+  {rings:[[0,.78,.46,.3],[0,-.78,.46,.3]],bars:[[-.24,.2,.085,.22],[.24,.2,.085,.22],[0,-.1,.74,.12]]},
+];
+const PEN=.1; // half the width of a leg or a ring
+
+// The same strokes as convex outlines, in the texture coordinates of a set: metres to the left, and up the lane.
+export function wordShapes() {
+  const shapes=[];
+  for(const [n,{bars=[],legs=[],rings=[]}] of LETTERS.entries()) {
+    const add=points=>shapes.push(points.map(([x,y])=>[-x,((3-n)*2.9+1.2+y)/1.16]));
+    for(const [x,y,w,h] of bars)add([[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]]);
+    for(const [a,b,c,d] of legs)add([[c-PEN,d],[c+PEN,d],[a+PEN,b],[a-PEN,b]]);
+    for(const [x,y,w,h] of rings) {
+      const at=(k,side)=>{
+        const t=Math.PI*k/8, c=Math.cos(t), s=Math.sin(t), l=1+side*PEN/(h+(w-h)*abs(c));
+        return [x+c*l*w,y+s*l*h];
+      };
+      for(let k=0;k<16;k++)add([at(k,-1),at(k,1),at(k+1,1),at(k+1,-1)]);
+    }
+  }
+  return shapes;
+}
 const EVERY=60, CROSSING=14, END=7;
 
 // The bus lane of one cross-section, from its left edge as the driver sees it to its middle,

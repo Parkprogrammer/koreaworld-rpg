@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { cutPaint } from '../tools/pc/world/road-surface.mjs';
 import { busLane, busWords } from '../public/structs/bus-words.js';
 import { install, installGround } from '../scripts/patches/road-age.mjs';
 
@@ -37,6 +38,16 @@ assert.ok(guide - .15 > 1.8 && guide + .35 < 3, 'guide line at ' + guide);
     if (i) assert.ok(Math.abs(z - words[i - 1][1]) >= 60);
   }
   assert.deepEqual(busWords([{ ...ribbon, r: { o: 1, w: 13 } }], road), []);
+  // The PC build cuts the letters out of the mesh: about 5 m2 of paint on a 15.4 m2 rectangle, inside its edges.
+  const quad = { pos: new Float32Array([-.8, 0, 0, .8, 0, 0, .8, 0, 9.6, -.8, 0, 9.6]), norm: new Float32Array(12), col: new Float32Array(12).fill(.6),
+    uv: new Float32Array([-.8, 0, .8, 0, .8, 9.6, -.8, 9.6]), detail: new Float32Array(4).fill(9), idx: new Uint32Array([0, 1, 2, 0, 2, 3]) };
+  const { pos, idx, detail } = cutPaint(quad);
+  let area = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [...idx.slice(i, i + 3)].map(j => { assert.equal(detail[j], 3); return [pos[3 * j], pos[3 * j + 2]]; });
+    area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+  }
+  assert.ok(area > 4 && area < 7, 'paint area ' + area);
   // The shader and the placement read the shared median from the same bits.
   assert.equal(busLane(65 * 16 + 1, .3, 0, 6.5), null);
 }

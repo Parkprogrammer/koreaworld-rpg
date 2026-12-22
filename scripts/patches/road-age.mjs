@@ -5,6 +5,7 @@
 // Photographs: scripts/textures/build-road-age.mjs. Where repairs, cracks and paving types fall is an estimate.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { LETTERS } from '../../public/structs/bus-words.js';
 
 // Every device draws the same road from one or two reads a pixel. uTrace is only set while the desktop High, Ultra and
 // Cinematic lighting pass draws the street, and buys further reads for detail within a few metres of the camera.
@@ -38,6 +39,20 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     tone=kind<1.5?.92+.16*h:(h<.13?.84:.95+.11*fract(h*7.));
   }
   return vec2(mix(tone,.99,far),joint);
+}
+`;
+
+const real = x => String(x).replace(/^(-?)0\./, '$1.').replace(/^(-?\d+)$/, '$1.');
+const vec = (...p) => `vec2(${p.map(real)})`;
+const strokes = ({ bars = [], legs = [], rings = [] }) => [
+  ...bars.map(([x, y, w, h]) => `busBar(p,${vec(x, y)},${vec(w, h)},f)`),
+  ...legs.map(([a, b, c, d]) => `busLeg(p,${vec(a, b)},${vec(c, d)},f)`),
+  ...rings.map(([x, y, w, h]) => `busRing(p,${vec(x, y)},${vec(w, h)},f)`)
+].map(s => `m=max(m,${s});`).join('');
+const busWord = `float busWord(vec2 p,float n,vec2 f){
+  float m=0.;
+${LETTERS.map((letter, n) => `  ${n ? 'else ' : ''}${n < 3 ? `if(n<${n}.5)` : ''}{${strokes(letter)}}`).join('\n')}
+  return m;
 }
 `;
 
@@ -131,27 +146,7 @@ float busRing(vec2 p,vec2 c,vec2 r,vec2 f){
   vec2 q=(p-c)/r;float l=length(q),a=max(f.x,f.y);
   return ageLine((l-1.)*mix(r.y,r.x,abs(q.x)/max(l,.01)),.2,a);
 }
-float busWord(vec2 p,float n,vec2 f){
-  float m;
-  if(n<.5){
-    m=max(busBar(p,vec2(-.6,0.),vec2(.085,.95),f),busBar(p,vec2(-.02,0.),vec2(.085,.95),f));
-    m=max(m,max(busBar(p,vec2(-.31,.08),vec2(.3,.12),f),busBar(p,vec2(-.31,-.83),vec2(.3,.12),f)));
-    return max(m,max(busBar(p,vec2(.62,0.),vec2(.09,1.15),f),busBar(p,vec2(.38,.1),vec2(.2,.12),f)));
-  }
-  if(n<1.5){
-    m=max(busLeg(p,vec2(0.,1.1),vec2(-.62,-.05),f),busLeg(p,vec2(0.,1.1),vec2(.62,-.05),f));
-    return max(m,busBar(p,vec2(0.,-.75),vec2(.74,.13),f));
-  }
-  if(n<2.5){
-    m=max(busBar(p,vec2(-.26,1.),vec2(.44,.12),f),max(busLeg(p,vec2(-.26,1.),vec2(-.66,-.02),f),busLeg(p,vec2(-.26,1.),vec2(.16,-.02),f)));
-    m=max(m,max(busBar(p,vec2(.62,.45),vec2(.09,.7),f),busBar(p,vec2(.4,.5),vec2(.2,.11),f)));
-    return max(m,max(busBar(p,vec2(-.52,-.7),vec2(.09,.4),f),busBar(p,vec2(.06,-1.),vec2(.67,.13),f)));
-  }
-  m=max(busRing(p,vec2(0.,.78),vec2(.46,.3),f),busRing(p,vec2(0.,-.78),vec2(.46,.3),f));
-  m=max(m,max(busBar(p,vec2(-.24,.2),vec2(.085,.22),f),busBar(p,vec2(.24,.2),vec2(.085,.22),f)));
-  return max(m,busBar(p,vec2(0.,-.1),vec2(.74,.12),f));
-}
-/* /road age */`;
+${busWord}/* /road age */`;
 
 const once = (text, from, to) => {
   if (text.split(from).length !== 2) throw Error('road-age: anchor missing or repeated: ' + from.slice(0, 60));
