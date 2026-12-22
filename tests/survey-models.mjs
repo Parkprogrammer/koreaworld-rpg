@@ -1,5 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
+import {decodeChunk} from '../src/chunk-decode.js';
 import {survey} from '../public/palaces/survey.js';
 import {routes,sideTours} from '../src/palace-sites.js';
 const source=id=>new URL('../public/models/khs/survey/'+id,import.meta.url);
@@ -34,6 +35,37 @@ for(const s of survey){
     }
   }
 }
-assert.equal(ids.size,57);
-assert.equal(survey.length,55);
+assert.equal(ids.size,58);
+assert.equal(survey.length,56);
+const gallery=survey.find(s=>s.id==='15114526');
+// A concave city footprint can cover the gallery even when its centre is outside.
+const tile=readFileSync(new URL('../public/chunks/c_3_-3.bin',import.meta.url));
+const {buildings}=decodeChunk(tile.buffer.slice(tile.byteOffset,tile.byteOffset+tile.length));
+function covers(points,x,z){
+  let inside=false;
+  for(let i=0,j=points.length-2;i<points.length;j=i,i+=2){
+    const a=points[i+1],b=points[j+1];
+    if((a>z)!==(b>z)&&x<points[i]+(z-a)*(points[j]-points[i])/(b-a))inside=!inside;
+  }
+  return inside;
+}
+for(const offset of [-15,0,15]){
+  const x=gallery.x+offset*Math.cos(gallery.yaw),z=gallery.z-offset*Math.sin(gallery.yaw);
+  assert(!buildings.some(b=>covers(b.pts,x,z)), 'City building covers south gallery at '+x+','+z);
+}
+const [w,,d]=gallery.size;
+const runs=JSON.parse(readFileSync(source(gallery.id+'.json')));
+assert(runs.length>0);
+const [start,end]=routes['survey-'+gallery.id];
+assert(start[1]<end[1] && end[1]<gallery.z);
+function outside([x,z]){
+  const dx=x-gallery.x,dz=z-gallery.z,c=Math.cos(gallery.yaw),s=Math.sin(gallery.yaw);
+  return Math.abs(dx*c-dz*s)>w/2+.4 || Math.abs(dx*s+dz*c)>d/2+.4;
+}
+for(const path of [[start,end], routes.changgyeonggung, routes['survey-15114544']]){
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25);
+    for(let k=0;k<=steps;k++)assert(outside(a.map((v,j)=>v+(b[j]-v)*k/steps)));
+  }
+}
 console.log(ids.size,'assets,',survey.length,'tour stops,',survey.filter(s=>s.h).length,'entrances');
