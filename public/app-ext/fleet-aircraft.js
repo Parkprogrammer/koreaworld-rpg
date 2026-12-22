@@ -4,6 +4,8 @@
 import { loadCraft, byDistance } from './craft-pack.js';
 
 export const JET_ID = 'airliner';
+// 왼쪽 조종석에 앉은 눈 [x, y, z](모형 좌표 m, 앞 +z 왼쪽 +x)과 카메라 최소 거리. 좌석 위치는 scripts/lib/craft/aircraft-models.mjs, 눈높이는 방석 위 약 0.75 m(추정)
+export const PILOT = { plane: [.26, 1.68, .72, .14], heli: [.4, 1.62, .92, .2], airliner: [.55, 4.78, 17.4, .3] };
 
 export default function make(__lib) {
 const { THREE, axes, makeGeo, getSh } = __lib;
@@ -12,6 +14,14 @@ const { sin, cos, abs, min, max, pow, tan } = Math, { clamp, lerp } = THREE.Math
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .18, roughness: .36, side: THREE.DoubleSide });
 const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: .82, side: THREE.DoubleSide });
 const glass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .3, roughness: .08, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
+// 조종석 안에서 볼 때: 겉면의 뒷면(안쪽 벽)에 바깥 도색이 비치지 않게 내장재 회색으로 칠한다
+const cabin = mat.clone();
+cabin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(.13, .14, .155);'); };
+cabin.customProgramCacheKey = () => 'aircraft-cabin';
+/** 조종석 시점을 켜고 끈다. 바깥에서 짙게 보이는 유리는 안에서 앞을 가리므로 숨긴다. 형상을 늦게 받아도 매 프레임 부르면 맞춰진다 */
+const inside = root => on => {
+  for (const o of root.children) { if (o.name === 'glass') o.visible = !on; else if (o.name === 'body') o.material = on ? cabin : mat; }
+};
 const kindOf = id => { const FC = getSh().ui.fltC; return id === FC[5] ? 'plane' : id === FC[6] ? 'heli' : id === JET_ID ? JET_ID : null; };
 const PARTS = () => { const FC = getSh().ui.fltC; return { prop: FC[11], main: FC[12], tail: FC[13] }; };
 const toMesh = (d, name, m = mat, cast = true) => { const o = Object.assign(new THREE.Mesh(makeGeo(d), m), { name, castShadow: cast, receiveShadow: true }); o.userData.sharedGeo = true; return [o, d]; };
@@ -33,7 +43,7 @@ function loadAircraft(id, livery) {
 function createAircraft(id, livery) {
   if (!kindOf(id)) return null;
   const root = Object.assign(new THREE.Group(), { name: id }), key = id + ':' + (livery || ''), fill = () => root.add(...built.get(key).map(([o, d]) => byDistance(o.clone(), d, makeGeo)));
-  root.userData.fleetId = id;
+  root.userData.fleetId = id; root.userData.pilot = PILOT[kindOf(id)]; root.userData.inside = inside(root);
   const ready = loadAircraft(id, livery);
   if (built.has(key)) fill(); else ready.then(fill).catch(e => console.warn('aircraft', id, e));
   return root;
