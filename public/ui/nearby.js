@@ -17,7 +17,16 @@ const symbols = { subway: 'train', taxi: 'taxi', shop: 'shop', home: 'life', bus
 
 export function nearbyActions(game, doc = document) {
   const p = game.st.pos, out = [];
-  if (game.st.metro) return out;
+  const flight=game.st.airRide;
+  if(flight?.canExit)out.push({id:'airliner',target:flight,d:0,icon:'hand',text:local('비행기에서 내리기'),run:()=>flight.leave()});
+  if (game.st.metro || flight) return out;
+  const gate=game.streamer?.collider?.airport;
+  if (gate?.inside) {
+    const target=gate.cabin(game.st);
+    if (target && !gate.occupied) out.push({id:'airliner',target,d:0,icon:'hand',text:local(gate.manual?'승객으로 전환':'직접 조종 예약'),
+      run:()=>{if(gate.cabin(game.st)===target)game.toggleCar();}});
+    return out;
+  }
   const city = doc.querySelector('.ci-prompt'), npc = doc.getElementById('npc-prompt');
   const car = doc.getElementById('cj-prompt'), metro = doc.getElementById('seoul-metro-prompt');
   const c = game.interact?.current, person = game.npc?.nearest;
@@ -152,6 +161,7 @@ export function mountNearby(game) {
     use() {
       if (!walking()) return false;
       if (blocked()) return true;
+      if (game.streamer?.collider?.airport?.inside) refresh();
       if (!actions.length) return false;
       activate(actions[0]);
       return true;

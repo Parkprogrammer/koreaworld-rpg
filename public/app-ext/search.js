@@ -1,4 +1,5 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
+import { airportRows } from '../airports/search.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide } = __lib;
 const _SR = getSh().ui.srch;
@@ -37,6 +38,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (ex++) return; syncPool();
     map.onExtend = () => { syncPool(); op && draw(); };
     streamer?.enableKorea?.().then(kr => { map.extendKorea?.(kr); syncPool(); op && draw(); });
+    airportRows().forEach(pushDb);
     manifest.zones.map(z => add(z.name, '', 'u', z.origin[1], z.origin[0]));
     (globalThis.__jumpSpots || []).map(([n, x, z]) => pushDb([n, '', 'p', x, z]));
     bridges.map(b => add(b[0], '', 'p', (b[1] + b[3]) / 2, (b[2] + b[4]) / 2));
@@ -137,6 +139,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
         en && (rmAll(i).includes(en) || enOf(i).includes(en)));
     };
   }
+  // Parts of a place (an airport's runways and terminals) rank after every other prefix match.
+  const sub = (i, score) => i.sub && score >= 1e6 && score < 2e6 ? score + 9e5 : score;
   const find = (q, c = tab) => {
     init();
     q = fold(q);
@@ -144,7 +148,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     for (const i of db) {
       if (c !== 'a' && i[2] !== c) continue;
       if (!q || accepts(i))
-        matches.push({ row: i, score: rankSearchMatch(i, q, dist(i), latin ? enOf(i) : '') });
+        matches.push({ row: i, score: sub(i, rankSearchMatch(i, q, dist(i), latin ? enOf(i) : '')) });
     }
     matches.sort((a, b) => a.score - b.score);
     const results = [];

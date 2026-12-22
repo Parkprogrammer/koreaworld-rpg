@@ -1,9 +1,11 @@
+import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
 import {wolyeongji} from './wolyeongji.js';
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {junctionMark,roadMarkings} from './road-markings.js';
+import {busWords} from './bus-words.js';
 import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
@@ -337,7 +339,10 @@ export function mk(I, b, h) {
     crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
     umyeonNorth=ways && ch.tx===6 && ch.tz===18;
   };
-  f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
+  f.curve = (r,pts,near) => {
+    prepareRamp(r,pts,near,han[15]);
+    return outsidePavement(r,pts);
+  };
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
   // Code bit 8 covers both expressways on the ground and bridge decks.
   // The worker emits elevated ribbons only after the barrier pass.
@@ -432,6 +437,8 @@ export function mk(I, b, h) {
       marks={...marks,diagonals:forks.diagonals,cornerFace};
     if(forks?.oldForecourt && marks?.undivided)
       marks.undivided=marks.undivided.filter(arm=>arm.paths!==forks.oldForecourt);
+    const words=marks && paint && !forks?.fitted && busWords(paint.ribbons,road,marks.crossings);
+    if(words?.length)marks={...marks,words};
     const cutEnd=road.detail?.length;
     if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
@@ -455,7 +462,11 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.fit=metroBuildings;
+  f.fit=(buildings,veto)=>{
+    metroBuildings(buildings,veto);
+    clearBuildings(buildings,veto);
+  };
+  f.airTree=airTree;
   f.outside = outside; f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   const profiles=I.deckProfiles??grades;
   f.h = (P,Y,r,crossing) => {
