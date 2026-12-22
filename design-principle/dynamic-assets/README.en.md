@@ -17,6 +17,17 @@ The budget depends on **how common** and **how large** the subject is.
 
 A subject is common if several often share one street view. It is small if it is no larger than a car. When in doubt, choose the class with the smaller budget.
 
+### Realistic people (targets)
+
+**Proposal** The new realistic people, who will replace citizens and the player avatar together, get their own targets below. **People in the game today keep to the table above.** The new people are not connected to the game yet, so these are targets set before measuring. Distances and counts will be corrected once measured in the game.
+
+| Class | Very close (within 3 m, only a few people) | Detailed | Standard | Far |
+| --- | ---: | ---: | ---: | ---: |
+| Realistic people | up to 120,000 | up to 25,000 | about 5,000 | up to 1,500 |
+
+- The two test people draw 114,000 and 118,000 triangles very close up. More than half is hair, which is drawn twice.
+- The limits for a whole view, in triangles and draw calls, stay as in [section 4 of the working rules](../../CLAUDE.md). When a view goes over, cut the number of people in the very close version first.
+
 **Every model has three versions: detailed, standard and far.** [Section 3](#3-the-three-versions-are-the-same-vehicle) says when each one shows, and [section 4](#4-build-within-the-budget) how to count.
 
 | Helicopter | Airliner | Sightseeing boat |
