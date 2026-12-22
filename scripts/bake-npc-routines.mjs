@@ -335,6 +335,24 @@ function bake(n, rest = false) {
       }
       i = j;
     }
+    // 집에 들르기에는 짧은 틈 (105회차): 두 외출 사이의 빈 집 시간이 집까지 갔다가 다시 나가는 시간 어림보다 짧으면 집에 들르지 않고
+    //   앞의 외출을 그만큼 더 한다 (앞 외출이 가장 긴 길이를 넘으면 뒤의 외출을 앞당긴다. 둘 다 안 되면 그대로 둔다).
+    //   공원 30분, 집 30분, 다시 공원 같은 하루가 7명에게 있었다 (4주의 2.6%).
+    const runAt = k => { let a = k, b = k; while (a > 0 && slots[a - 1][1] === slots[k][1] && slots[a - 1][2] === slots[k][2]) a--; while (b + 1 < slots.length && slots[b + 1][1] === slots[k][1] && slots[b + 1][2] === slots[k][2]) b++; return [a, b + 1]; };
+    const outing = k => slots[k] && slots[k][2] === 'free' && ACT[slots[k][1]] && slots[k][1] !== 'home_rest' && placeOf(slots[k][1]) !== 'home';
+    for (let i = 1; i < slots.length - 1;) {
+      if (!(slots[i][1] === 'home_rest' && slots[i][2] === 'free')) { i++; continue; }
+      const [a, b] = runAt(i);
+      if (a > 0 && b < slots.length && outing(a - 1) && outing(b) && slots.slice(a, b).every((x, k) => spare(a + k))) {
+        const pa = slots[a - 1][1], na = slots[b][1], gap = b - a;
+        if (tripH(placeOf(pa), 'home', pa) + tripH('home', placeOf(na), na) > gap * STEP + 1e-6) {
+          const [p0] = runAt(a - 1), [, n1] = runAt(b);
+          if ((a - p0 + gap) * STEP <= ACT[pa].max + .01 && pa !== 'hike') for (let k = a; k < b; k++) slots[k][1] = pa;
+          else if ((n1 - b + gap) * STEP <= ACT[na].max + .01 && na !== 'hike') for (let k = a; k < b; k++) slots[k][1] = na;
+        }
+      }
+      i = b;
+    }
   }
   // 같은 행동의 연속 칸을 블록으로 합친다.
   const rows = [];
