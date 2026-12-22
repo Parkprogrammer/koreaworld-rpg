@@ -25,6 +25,7 @@ import { MemoryStream } from './memory.mjs';
 import { RuleBrain, brainFrom } from './llm.mjs';
 import {
   TOPIC_IDS,
+  CONTACT_LAYERS,
   computeMindPsyche,
   initMindOpinions,
   plainOpinions,
@@ -209,6 +210,8 @@ export class MindService {
     this.briefState = { seenNews: new Set(), lastMacroStress: 0, lastBrief: null };
     this.socialRounds = 0;
     this.encounters = 0;
+    this.encountersByLayer = Object.fromEntries(CONTACT_LAYERS.map(l => [l, 0]));
+    this.lastRoundLayerCounts = Object.fromEntries(CONTACT_LAYERS.map(l => [l, 0]));
     this.checkpointCount = 0;
     this.stateFile = o.stateFile || null;
     this.transcripts = o.transcripts || null;
@@ -485,6 +488,7 @@ export class MindService {
       eps,
       seed,
       worldBrief: this.worldBrief,
+      calibration: this.calibration,
     });
     for (const m of this.hot.values()) {
       if (m.psyche) this._applyPsycheCalibration(m.psyche);
@@ -492,6 +496,15 @@ export class MindService {
     }
     this.socialRounds++;
     this.encounters += res.pairs;
+    if (res.layerCounts && typeof res.layerCounts === 'object') {
+      const nextLast = {};
+      for (const l of CONTACT_LAYERS) {
+        const cnt = Math.max(0, Math.floor(safeFiniteNum(res.layerCounts[l], 0)));
+        this.encountersByLayer[l] = (this.encountersByLayer[l] || 0) + cnt;
+        nextLast[l] = cnt;
+      }
+      this.lastRoundLayerCounts = nextLast;
+    }
     return { round: this.socialRounds, ...res };
   }
   getGrounding(id, profile) {
@@ -506,7 +519,12 @@ export class MindService {
   applyCalibration(payload = {}) {
     const p = payload && typeof payload === 'object' ? { ...payload } : {};
     const hasTargets = Boolean(
-      p.targets || p.targetLifeSat != null || p.targetStressRate != null || p.targetLonelyRate != null || p.targetMood != null,
+      p.targets ||
+      p.targetLifeSat != null ||
+      p.targetStressRate != null ||
+      p.targetLonelyRate != null ||
+      p.targetMood != null ||
+      p.targetDailyContacts != null,
     );
     if (hasTargets && !p.observed) {
       const cur = this.sentiment();
@@ -515,6 +533,8 @@ export class MindService {
         meanLifeSat: cur.meanLifeSat,
         lonelyRate: cur.lonelyRate,
         stressRate: cur.stressRate,
+        dailyContactsMean: cur.contacts?.totalPerDay,
+        contactsByLayer: cur.contacts?.byLayer,
       };
     }
     const nudge = applyCalibrationNudge(this.calibration, p);
@@ -581,8 +601,12 @@ export class MindService {
     };
   }
   sentiment() {
-    const agg = aggregateSentiment(this.hot);
     const cal = this.calibration || defaultCalibrationState();
+    const agg = aggregateSentiment(this.hot, {
+      worldBrief: this.worldBrief,
+      calibration: cal,
+      layerCounts: this.lastRoundLayerCounts,
+    });
     const adjusted = agg.sampleCount > 0 ? {
       ...agg,
       lonelyRate: round4(cl(agg.lonelyRate + cal.lonelyBias, 0, 1)),
@@ -592,12 +616,15 @@ export class MindService {
       ...adjusted,
       socialRounds: this.socialRounds,
       encounters: this.encounters,
+      encountersByLayer: { ...this.encountersByLayer },
       calibration: {
         moodBias: cal.moodBias,
         stressBias: cal.stressBias,
         lonelyBias: cal.lonelyBias,
         lifeSatBias: cal.lifeSatBias,
         varianceFloor: cal.varianceFloor,
+        contactScale: cal.contactScale ?? 1.0,
+        contactLayerScales: cal.contactLayerScales ? { ...cal.contactLayerScales } : Object.fromEntries(CONTACT_LAYERS.map(l => [l, 1])),
         cycles: cal.cycles,
       },
       worldBrief: this.worldBrief ? {
@@ -677,7 +704,7 @@ export class MindService {
       else if (wb?.topNewsKo) extra = ` 요즘 ${wb.topNewsKo.slice(0, 26)} 이야기가 많더라고요.`;
       else if (ps?.lonely && !knows) extra = ' 혼자 지내다 보니 이렇게 말 걸어 주셔서 반갑네요.';
       else if (ps?.stress) extra = ' 요즘 신경 쓸 일이 좀 많네요.';
-      const gLine = groundingChatExcerpt(m.grounding, text);
+      const gLine = groundingChatExcerpt(m.grounding, cleanInput);
       if (gLine) {
         extra = (wb?.weather?.rain || wb?.weather?.heat || wb?.weather?.dust)
           ? `${extra} ${gLine}`
@@ -685,11 +712,12 @@ export class MindService {
       }
       return { reply: base + extra };
     };
-    const out = await this.brain.ask('chat', `${id}:${t}:${h32(text)}${briefKey}`, [
+    const out = await this.brain.ask('chat', `${id}:${t}:${h32(cleanInput)}${briefKey}`, [
       { role: 'system', content: `You are ${m.p.name || 'a resident'}, ${m.p.age || ''} year old ${m.p.job || ''} in Korea. Reply in natural polite Korean in one or two sentences, consistent with your memories, life story grounding, psyche and current city context. Use commas, never dashes. JSON {"reply":""}` },
-      { role: 'user', content: `${psCtx ? `마음: ${psCtx}\n` : ''}${gCtx ? `성찰: ${gCtx}\n` : ''}${bCtx ? `신념: ${bCtx}\n` : ''}${wbCtx ? `세상: ${wbCtx}\n` : ''}기억: ${top.map(x => x.text).join(' / ') || '없음'}\n플레이어: ${text}` },
+      { role: 'user', content: `${psCtx ? `마음: ${psCtx}\n` : ''}${gCtx ? `성찰: ${gCtx}\n` : ''}${bCtx ? `신념: ${bCtx}\n` : ''}${wbCtx ? `세상: ${wbCtx}\n` : ''}기억: ${top.map(x => x.text).join(' / ') || '없음'}\n플레이어: ${cleanInput}` },
     ], fb, j => typeof j.reply === 'string' && j.reply.length > 0);
-    const reply = String(out.reply).replace(AI_P, ',');
+    const rawReply = typeof out?.reply === 'string' ? out.reply : fb().reply;
+    const reply = String(rawReply).replace(AI_P, ',');
     m.mem.add(t, `플레이어에게 "${reply.slice(0, 80)}"라고 답했다`, 'chat', ['player'], 4);
     this._compactMind(m, t);
     if (ps?.lonely) {
@@ -759,6 +787,7 @@ export class MindService {
       heapMB: Math.round(process.memoryUsage().heapUsed / 1048576),
       socialRounds: this.socialRounds,
       encounters: this.encounters,
+      encountersByLayer: { ...this.encountersByLayer },
       hasWorldBrief: Boolean(this.worldBrief),
       checkpointCount: this.checkpointCount,
       calibrationCycles: this.calibration.cycles,

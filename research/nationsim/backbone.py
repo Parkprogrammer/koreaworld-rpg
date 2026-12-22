@@ -1293,7 +1293,7 @@ class BackboneServer:
         ne = nation.get("economy") if isinstance(nation.get("economy"), dict) else {}
         ng = nation.get("governance") if isinstance(nation.get("governance"), dict) else {}
         shocks = st.get("shocks") if isinstance(st.get("shocks"), list) else []
-        return {
+        out = {
             "week": st.get("week"),
             "gameDay": st.get("gameDay"),
             "seoul": {
@@ -1313,6 +1313,22 @@ class BackboneServer:
             "activeShocks": len(shocks),
             "estimated": True,
         }
+        demo = st.get("demography")
+        if isinstance(demo, dict):
+            ext = demo.get("extinctionRisk") if isinstance(demo.get("extinctionRisk"), dict) else {}
+            out["demography"] = {
+                "nationalTfr": demo.get("nationalTfr", demo.get("tfr")),
+                "seoulTfr": demo.get("seoulTfr"),
+                "age65SharePct": demo.get("age65SharePct"),
+                "sigunguAge65SharePct": demo.get("sigunguAge65SharePct"),
+                "extinctionRiskUnits": ext.get("riskUnits"),
+                "highRiskUnits": ext.get("highRiskUnits"),
+                "units": ext.get("units", 228),
+                "meanRiskIndex": ext.get("meanRiskIndex"),
+                "youthRetentionIndex": demo.get("youthRetentionIndex"),
+                "estimated": True,
+            }
+        return out
 
     def _news_items(self, limit: int = 20) -> list[dict]:
         raw = self.coupler.news
@@ -1472,13 +1488,22 @@ class BackboneServer:
             out["macro_summary"] = msum
         sent = self.coupler.sentiment
         if isinstance(sent, dict):
-            out["sentiment"] = {
+            sent_out = {
                 "sampleCount": sent.get("sampleCount", 0),
                 "meanMood": sent.get("meanMood"),
                 "lonelyRate": sent.get("lonelyRate"),
                 "stressRate": sent.get("stressRate"),
                 "estimated": True,
             }
+            contacts = sent.get("contacts")
+            if isinstance(contacts, dict):
+                sent_out["contacts"] = {
+                    "totalPerDay": contacts.get("totalPerDay"),
+                    "byLayer": dict(contacts.get("byLayer")) if isinstance(contacts.get("byLayer"), dict) else None,
+                    "tvdVsTargetShares": contacts.get("tvdVsTargetShares"),
+                    "estimated": True,
+                }
+            out["sentiment"] = sent_out
         psum = self._panel_summary()
         if psum is not None:
             out["panel_summary"] = psum
@@ -2129,6 +2154,15 @@ class BackboneServer:
                 f"전국 물가 {n_m.get('cpiYoY', '-')}%, 실업률 {n_m.get('unemployment', '-')}%, 기준금리 {n_m.get('rate', '-')}%, "
                 f"진행 중 충격 {msum.get('activeShocks', 0)}건."
             )
+            d_m = msum.get("demography")
+            if isinstance(d_m, dict):
+                lines.append(
+                    f"실시간 지역 인구 및 228개 시군구 소멸위험 [모형 추정]: "
+                    f"전국 합계출산율 {d_m.get('nationalTfr', '-')}, 서울 {d_m.get('seoulTfr', '-')}, "
+                    f"65세 이상 비중 {d_m.get('age65SharePct', '-')}%, 청년 정착 지수 {d_m.get('youthRetentionIndex', '-')}, "
+                    f"소멸위험 시군구 {d_m.get('extinctionRiskUnits', '-')}/{d_m.get('units', 228)}곳"
+                    f"(고위험 {d_m.get('highRiskUnits', '-')}곳, 평균 위험지수 {d_m.get('meanRiskIndex', '-')})."
+                )
         sent = world.get("sentiment")
         if isinstance(sent, dict) and (sent.get("sampleCount") or 0) > 0:
             lines.append(
@@ -2136,6 +2170,15 @@ class BackboneServer:
                 f"평균 기분 {sent.get('meanMood', '-')}, 외로움 비율 {round(float(sent.get('lonelyRate') or 0) * 100, 1)}%, "
                 f"스트레스 비율 {round(float(sent.get('stressRate') or 0) * 100, 1)}%."
             )
+            c_m = sent.get("contacts")
+            if isinstance(c_m, dict) and c_m.get("totalPerDay") is not None:
+                bl = c_m.get("byLayer") if isinstance(c_m.get("byLayer"), dict) else {}
+                lines.append(
+                    f"5개 층위 일일 접촉 [모형 추정]: 1인당 일평균 {c_m.get('totalPerDay')}명 "
+                    f"(가정 {bl.get('household', '-')}, 직장 {bl.get('work', '-')}, 학교 {bl.get('school', '-')}, "
+                    f"지역사회 {bl.get('community', '-')}, 교통 {bl.get('transit', '-')}, "
+                    f"층위 비중 TVD {c_m.get('tvdVsTargetShares', '-')}, Son et al. 2025 실측 기준 4.81명)."
+                )
         psum = world.get("panel_summary")
         if isinstance(psum, dict) and (psum.get("sampleCount") or 0) > 0:
             lines.append(

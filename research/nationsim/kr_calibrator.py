@@ -73,7 +73,7 @@ def _is_finite_num(val: Any) -> bool:
         return False
     try:
         return math.isfinite(float(val))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
@@ -168,7 +168,10 @@ def _reject_nonfinite_constant(token: str) -> None:
 def _to_strict_json_float(val: Any) -> float | None:
     if isinstance(val, bool) or not isinstance(val, (int, float)):
         return None
-    f = float(val)
+    try:
+        f = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return None
     return f if math.isfinite(f) else None
 
 
@@ -377,7 +380,10 @@ class KoreanStatsCalibrator:
                     return None, "anchors root must be a JSON object"
             else:
                 if strict_primary:
-                    decoded_text = json.dumps(parsed, ensure_ascii=False)
+                    try:
+                        decoded_text = json.dumps(parsed, ensure_ascii=False, allow_nan=False)
+                    except (TypeError, ValueError):
+                        return None, "anchors file contains non-finite values"
                     if any(ch in decoded_text for ch in _BANNED_PUNCTUATION):
                         return None, "anchors file contains banned punctuation (U+2013, U+2014, U+00B7)"
                 anc = parsed
@@ -386,6 +392,8 @@ class KoreanStatsCalibrator:
             if strict_primary:
                 if anc.get("schema") != ANCHOR_SCHEMA:
                     return None, f"anchors schema must equal {ANCHOR_SCHEMA}"
+                if "measured" in anc and not isinstance(anc.get("measured"), bool):
+                    return None, "anchors measured flag must be a boolean"
                 recognized = ("economy", "demography", "psycheAndSocial", "psyche", "macro", "social", "kosis")
                 if not any(isinstance(anc.get(sec), dict) for sec in recognized):
                     return None, "anchors file missing recognized calibration sections"

@@ -986,6 +986,128 @@ class TestBackboneExperimentAndReflections(unittest.TestCase):
                 pass
 
 
+class TestWave3ContactsAndDemographyAudit(unittest.TestCase):
+    def _base_snap(self):
+        return {
+            "clock": {"day": 1, "hour": 14.0, "weekday": 1, "weekend": False},
+            "agents": 1000,
+            "activities": {"home": 350, "work": 350, "school": 100, "shop": 100, "leisure": 50, "transit": 50},
+        }
+
+    def test_wave3_contacts_and_demography_ok_drift_alert_and_presence_gating(self):
+        aud = RealityAuditor()
+        snap = self._base_snap()
+
+        # 1. Absent optional keys -> zero Wave 3 checks emitted (presence-gated)
+        rep_absent = aud.evaluate(
+            snap,
+            macro_state={"nation": {"economy": {"cpiYoY": 2.3, "unemployment": 3.5}}},
+            sentiment={"sampleCount": 50, "meanMood": 0.1, "lonelyRate": 0.21, "stressRate": 0.26},
+        )
+        ids_absent = {c["id"] for c in rep_absent["checks"]}
+        self.assertNotIn("social_daily_contacts_total", ids_absent)
+        self.assertNotIn("social_contacts_5layer_balance", ids_absent)
+        self.assertNotIn("macro_demography_seoul_tfr", ids_absent)
+        self.assertNotIn("macro_demography_extinction_risk", ids_absent)
+
+        # 2. Healthy Wave 3 payload -> all 4 checks present and "ok"
+        macro_ok = {
+            "nation": {"economy": {"cpiYoY": 2.3, "unemployment": 3.5}},
+            "demography": {
+                "nationalTfr": 0.75,
+                "seoulTfr": 0.58,
+                "age65SharePct": 20.05,
+                "extinctionRisk": {"units": 228, "riskUnits": 153, "highRiskUnits": 70},
+            },
+        }
+        sent_ok = {
+            "sampleCount": 80,
+            "meanMood": 0.12,
+            "lonelyRate": 0.21,
+            "stressRate": 0.26,
+            "contacts": {
+                "sampleCount": 80,
+                "totalPerDay": 4.82,
+                "byLayer": {"household": 1.72, "work": 1.50, "school": 0.71, "community": 1.08, "transit": 0.15},
+            },
+        }
+        rep_ok = aud.evaluate(snap, macro_state=macro_ok, sentiment=sent_ok)
+        by_id = {c["id"]: c for c in rep_ok["checks"]}
+        for cid in (
+            "macro_demography_tfr",
+            "macro_demography_seoul_tfr",
+            "macro_demography_extinction_risk",
+            "social_daily_contacts_total",
+            "social_contacts_5layer_balance",
+        ):
+            self.assertIn(cid, by_id)
+            self.assertEqual(by_id[cid]["status"], "ok", f"expected ok for {cid}: {by_id[cid]}")
+            self.assertNotEqual(by_id[cid]["measured"], by_id[cid]["estimated"])
+        self.assertEqual(by_id["social_daily_contacts_total"]["measured"]["measured"], True)
+        self.assertEqual(by_id["social_contacts_5layer_balance"]["measured"]["layer_targets_measured"], False)
+
+        # 3. Drifted Wave 3 payload -> "drift"
+        macro_drift = {
+            "demography": {
+                "nationalTfr": 0.75,
+                "seoulTfr": 0.24,
+                "extinctionRisk": {"units": 228, "riskUnits": 185, "highRiskUnits": 90},
+            },
+        }
+        sent_drift = {
+            "sampleCount": 80,
+            "meanMood": 0.1,
+            "lonelyRate": 0.21,
+            "stressRate": 0.26,
+            "contacts": {
+                "sampleCount": 80,
+                "totalPerDay": 6.6,
+                "byLayer": {"household": 3.8, "work": 0.5, "school": 0.2, "community": 0.6, "transit": 0.1},
+            },
+        }
+        rep_drift = aud.evaluate(snap, macro_state=macro_drift, sentiment=sent_drift)
+        by_id_d = {c["id"]: c for c in rep_drift["checks"]}
+        self.assertEqual(by_id_d["macro_demography_seoul_tfr"]["status"], "drift")
+        self.assertEqual(by_id_d["macro_demography_extinction_risk"]["status"], "drift")
+        self.assertEqual(by_id_d["social_daily_contacts_total"]["status"], "drift")
+        self.assertEqual(by_id_d["social_contacts_5layer_balance"]["status"], "drift")
+
+        # 4. Extreme/broken Wave 3 payload -> "alert"
+        macro_alert = {
+            "demography": {
+                "nationalTfr": 0.75,
+                "seoulTfr": 0.05,
+                "extinctionRisk": {"units": 228, "riskUnits": 220, "highRiskUnits": 225},
+            },
+        }
+        sent_alert = {
+            "sampleCount": 80,
+            "meanMood": 0.1,
+            "lonelyRate": 0.21,
+            "stressRate": 0.26,
+            "contacts": {
+                "sampleCount": 80,
+                "totalPerDay": 11.5,
+                "byLayer": {"household": 0.01, "work": 0.01, "school": 0.01, "community": 0.01, "transit": 9.9},
+            },
+        }
+        rep_alert = aud.evaluate(snap, macro_state=macro_alert, sentiment=sent_alert)
+        by_id_a = {c["id"]: c for c in rep_alert["checks"]}
+        self.assertEqual(by_id_a["macro_demography_seoul_tfr"]["status"], "alert")
+        self.assertEqual(by_id_a["macro_demography_extinction_risk"]["status"], "alert")
+        self.assertEqual(by_id_a["social_daily_contacts_total"]["status"], "alert")
+        self.assertEqual(by_id_a["social_contacts_5layer_balance"]["status"], "alert")
+
+        # 5. Cold-start (sampleCount == 0) skips contact checks cleanly
+        rep_cold = aud.evaluate(
+            snap,
+            sentiment={"sampleCount": 0, "contacts": {"sampleCount": 0, "totalPerDay": 0}},
+        )
+        cold_ids = {c["id"] for c in rep_cold["checks"]}
+        self.assertNotIn("social_daily_contacts_total", cold_ids)
+        self.assertNotIn("social_contacts_5layer_balance", cold_ids)
+
+
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):
         forbidden = ("\u2014", "\u2013", "\u00b7")
