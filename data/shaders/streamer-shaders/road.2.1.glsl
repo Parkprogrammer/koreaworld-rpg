@@ -15,3 +15,5 @@ if(isWalk>.5){
 }
 roughnessFactor=mix(roughnessFactor,mix(.69,.37,uWet)+.21*chips,coat);
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);
+/* dry asphalt */
+roughnessFactor=mix(roughnessFactor,.9+.1*roughnessFactor,clamp(stRoad,0.,1.)*(1.-coat)*(1.-max(uWet,uSnow)));
