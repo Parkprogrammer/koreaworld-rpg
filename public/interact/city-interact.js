@@ -1208,6 +1208,8 @@ export async function createCityInteract(g) {
   function work(fx) { const w = SEAT_WORK[fx]; if (w && inside && seatAt) busy = { do: w[0], end: performance.now() + w[1] * 1e3, seat: seatAt }; }
   function stand() { inside?.people?.stand?.(); seatAt = null; }
   function sit(c, msg, lean) {
+    // A prompt from the previous street can survive until the next scan.
+    if (!inside && c.r != null && hypot(c.x - st.pos.x, c.z - st.pos.z) > c.r + .1) { scanT = 0; return; }
     if (inside?.people?.sit && !lean) {
       const o = inside.room.group.position;
       if (!inside.people.sit(c.x - o.x, c.z - o.z)) { scanT = 0; if (T.seatBusy) g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); return; }

@@ -222,7 +222,10 @@ export function createScenery({T,scene,collider,rows}) {
     for(const m of groups)if(m)m.count=0;
     active=next.map(row=>{
       const p=place(row),mesh=group(p.kind),i=mesh.count++;
-      matrix.makeRotationY(p.yaw).setPosition(p.x,p.y,p.z);
+      // Keep the GPU's instance coordinates close to zero. Float32 world
+      // positions near Rason lose centimetres, enough to bury the enamel sign.
+      if(!i)mesh.position.set(p.x,0,p.z);
+      matrix.makeRotationY(p.yaw).setPosition(p.x-mesh.position.x,p.y,p.z-mesh.position.z);
       mesh.setMatrixAt(i,matrix);
       const fade=.84+Math.abs((row[0]*19+row[1]*31)%17)*.01;
       mesh.setColorAt(i,tint.setRGB(fade,fade,p.kind?fade:fade*.98));

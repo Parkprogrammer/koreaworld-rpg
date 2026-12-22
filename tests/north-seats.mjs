@@ -52,7 +52,17 @@ try {
       assert.ok(mesh.isInstancedMesh && mesh.count>0);
       seen+=mesh.count;
       if(mesh.name.includes(kind?'baskets':'benches')){
-        assert.ok(mesh.boundingSphere.containsPoint(new T.Vector3(x,y+.33,z)));
+        const local=new T.Vector3(x,y+.33,z).sub(mesh.position);
+        assert.ok(mesh.boundingSphere.containsPoint(local));
+        const m=new T.Matrix4();
+        let gap=Infinity;
+        for(let i=0;i<mesh.count;i++){
+          mesh.getMatrixAt(i,m);
+          const p=new T.Vector3().setFromMatrixPosition(m);
+          assert.ok(Math.hypot(p.x,p.z)<=440.001);
+          gap=Math.min(gap,Math.hypot(local.x-p.x,local.z-p.z));
+        }
+        assert.ok(gap<.0001,'instance translation drift');
       }
     }
     assert.equal(seen,rows.filter(r=>Math.hypot(r[0]/100-sx,r[1]/100-sz)<=220).length);

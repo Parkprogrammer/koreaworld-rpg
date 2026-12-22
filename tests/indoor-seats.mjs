@@ -46,6 +46,14 @@ const city = await createCityInteract({ st, keys, getPerson, velVec, avatar: () 
   assert.equal(st.seat(1 / 60), false);
   assert.deepEqual(pos.toArray(), [1480, 6, -830]);
   assert.equal(st.seat, null);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat, null, 'stale bench action after travel');
+  pos.set(11, 3, 2.78);
+  city.run({ ...bench, r: 1.75 });
+  assert.equal(st.seat(1 / 60), true);
+  keys.add('KeyW');
+  assert.equal(st.seat(1 / 60), false);
+  keys.delete('KeyW');
   delete st.tpFrom;
   pos.set(0, 0, 0);
   st.yaw = 0;
