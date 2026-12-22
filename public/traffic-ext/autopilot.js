@@ -1174,6 +1174,14 @@ export function createAutopilot(X) {
             along > hl + reach && o.ref.lane === nL - 2 && (o.ref.edge === exit ||
             o.ref.edge === e && o.ref.nx === exit && X.pickLane?.(o.ref, exit, 1) === nL - 2))
           stops.push([along - hl - reach, vl, S0, o, 1]);
+        // 옆길에서 머리를 내밀며 천천히 들어오는 차(교차로 옆길, 골목 입구: 다른 간선에서 내 경로를 가로지르는 방향)는 경로 띠에 닿기 전에 미리 본다.
+        // 띠에 닿을 때까지의 시간이 내가 그 자리에 닿는 시간과 비슷하면 예측 대상(3.5 m/s² 안에서 감속)으로 둔다.
+        // 전에는 띠에 들어온 뒤에야 7 m 앞에서 보고 10 m/s에서 급정거했다(신촌 골목 출발, 2 s).
+        if (car && !tau && ov > .3 && ov < 4 && along > hl * .3 && o.ref.edge !== e && abs(om[7] * rtx[bk] + om[8] * rtz[bk]) < .7) {
+          const side = ddz * rtx[bk] - ddx * rtz[bk], toward = -Math.sign(side) * (vz * rtx[bk] - vx * rtz[bk]), g0 = along - hl - reach;
+          const free = latN - halfWidth - radius - .25;
+          if (free > 0 && toward > .2 && g0 > 0 && g0 < 45 && free / toward < g0 / max(spd, 2.5) + 1.5) stops.push([g0, max(0, vl), S0, o, 1]);
+        }
         if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
