@@ -49,7 +49,7 @@ def dress(b, home, wear, step=.011, shoes=()):
     names = b['rig'].names; part = lambda keys: b['W'][:, [i for i, n in enumerate(names) if n[:4] in keys]].sum(1) > .6
     m, at = measure.measure(b); fingers, hand = part(HAND[1:]), part(HAND); whole = b['t'][~fingers[b['t']].any(1)]; palm = hand[whole].any(1)
     v, t, n = b['v'], whole, b['n']; out = {}
-    for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); t = np.vstack([t, f + len(v)]); n = np.vstack([n, garment.normals(p, f)]); v = np.vstack([v, p])
+    for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); t = np.vstack([t, f + len(v)]); m_ = garment.normals(p, f); n = np.vstack([n, m_]); v = np.vstack([v, p + m_ * .007])          # room for laces and tongue
     for name, kind, options in wear:
         P, S, X, H = cut.GARMENTS[kind](home, b, m, at, step=step, **options); ps, ss = cut.assemble(P, S, X, step)
         k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind == 'trousers' else True         # hands never catch in trousers, but they carry a cuff

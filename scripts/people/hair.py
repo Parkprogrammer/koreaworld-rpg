@@ -223,13 +223,19 @@ def _long(L, curl=0, bangs=None, wave=0, part=0, n=420, grav=.55, w=.0105):
            dict(n=n, len=lambda az, el, q: L(az, el), dir=A, off=.008, hug=.8, lift=.4, grav=grav, w=w * 1.35, depth=.8, inset=0, curl=curl, wave=wave, cols=(0, 5), taper=.3),
            dict(n=int(n * .55), len=lambda az, el, q: L(az, el) * .97, dir=A, off=.0115, hug=.9, lift=.45, grav=grav, w=w * 1.1, depth=1, inset=3, curl=curl, wave=wave, cols=(3, 7), taper=.5, where=lambda az, el: el > 5)]
     if bangs:
-        lay.append(bangs)
+        lay += [bangs, temple(L)]
     return dict(layers=lay + [crown(), hairline(), loose(A, L)], part=part)
 
 
 def see_through(n=130, length=.083, w=.0065, cols=(3, 8)):
     return dict(n=int(n * 20), len=lambda az, el, q: np.full(len(az), length) + .010 * np.minimum(abs(az) / 24, 1.6) ** 2 + .035 * smooth(abs(az), 34, 50), dir=lambda az, el, s, q: np.stack([az * .0045 + np.sign(az) * .35 * smooth(abs(az), 30, 48), np.full(len(az), -.45), np.full(len(az), 1.)], 1),
                 off=.007, lift=.45, grav=.8, w=w, depth=.95, cols=cols, taper=.75, seg=10, jl=.34, jd=.16, where=lambda az, el: (abs(az) < 52) & (el > 42 - .35 * np.maximum(0, abs(az) - 28)) & (el < 56))
+
+
+def temple(L, n=1500):
+    """Locks in front of the ears that join the fringe to the side hair, so no bare strip of skin is left between them."""
+    return dict(n=n, len=lambda az, el, q: np.minimum(L(az, el), .19 + .05 * smooth(abs(az), 44, 74)), dir=lambda az, el, s, q: np.stack([np.sign(az) * (.42 - .2 * smooth(abs(az), 50, 80)), np.full(len(az), -1.), .18 - .3 * smooth(abs(az), 48, 80)], 1),
+                off=.0075, lift=.25, hug=.75, grav=.7, w=.0085, depth=.85, cols=(1, 7), taper=.6, seg=13, jl=.3, jd=.12, curl=7, where=lambda az, el: (abs(az) > 40) & (abs(az) < 84) & (el > 14) & (el < 50))
 
 
 def hairline(n=1500, length=.017):

@@ -209,6 +209,22 @@ class Rig:
         return out
 
 
+def relax(r, R, curl=(9, 13, 8), more=(0, 3, 5, 8)):
+    """Fingers of a hand at rest: each a little more bent towards the little finger. R holds rotations relative to the parent."""
+    from scipy.spatial.transform import Rotation
+    for s in 'LR':
+        across = r.P[f'Index1.{s}'] - r.P[f'Pinky1.{s}']; along = r.P[f'Middle1.{s}'] - r.P[f'Wrist.{s}']; palm = np.cross(across, along) * (1 if s == 'L' else -1); palm /= np.linalg.norm(palm)
+        tips = r.P[f'Thumb2.{s}'] - r.P[f'Wrist.{s}']                            # the thumb lies on the palm side
+        if tips @ palm < 0: palm = -palm
+        for f, m in zip(('Index', 'Middle', 'Ring', 'Pinky'), more):
+            for j, c in enumerate(curl, 1):
+                k = f'{f}{j}.{s}'
+                if k not in r.par: continue
+                nxt = f'{f}{j + 1}.{s}'; d = (r.P[nxt] - r.P[k]) if nxt in r.P else r.P[k] - r.P[f'{f}{j - 1}.{s}']; ax = np.cross(d, palm); ax /= np.linalg.norm(ax)
+                R[k] = r.R[r.par[k]].T @ Rotation.from_rotvec(ax * np.radians(c + m)).as_matrix() @ r.R[k]
+    return R
+
+
 def clip(path, name):
     """Source clip: {bone: (times, quats)} and translations of Body."""
     j, b = glb(path)
