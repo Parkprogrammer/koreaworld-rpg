@@ -175,8 +175,8 @@ export function install(road) {
   stGrain=mix(stGrain,.4*stGrain+.85*stones,close);
 }
 stPaved=isWalk*stNear;`);
-  // Dried oil keeps only a little of its gloss. A strong one mirrors the sky as a blue cloud.
-  c = once(c, 'stOil=pick<.35?0.:stWear;', 'stOil=pick<.35?0.:stWear*mix(1.,.3,step(.5,uRoadAge*uTrace));');
+  // The torn stains above replace the soft round one, which read as a blue cloud.
+  c = once(c, 'mark.g*.46);', 'mark.g*.46*(1.-step(.5,uRoadAge*uTrace)));');
   // Tar is smoother than stone.
   c = once(c, 'rdRough=clamp(.93-.15*wt-.03*boxW+(grit-.5)*.05,.75,.96);', 'rdRough=clamp(.93-.15*wt-.03*boxW+(grit-.5)*.05-.34*age.seam,.55,.96);');
   // Carriageway.
