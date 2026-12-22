@@ -10,6 +10,7 @@
 // 결과 행 형식은 templates.json sc 행과 같다: [시작시각, 끝시각, 활동, 앵커, 속도, 실내(0/1), 이유]
 // 결정적: 같은 입력이면 같은 결과 (uuid 해시 시드).
 import fs from 'node:fs';
+import { NEARA, nearLim } from '../public/npc/life-spawn.js'; // 가까운 여가를 당겨 오는 거리 한계 (실행 단계와 같은 값)
 import { resolve } from 'node:path';
 import { NOJOB, SENIOR_JOB } from '../public/lib/kr-occupation.js';
 
@@ -319,7 +320,7 @@ function bake(n, rest = false) {
   {
     const hm = HOMES[n.src || n.uuid] || n.anchors.home, spot = k => (k === 'home' ? hm : n.anchors[k]);
     const placeOf = a => (a === 'home_rest' ? 'home' : a === 'work_focus' ? 'work' : ACT[a] ? (rest && !wk && ACT[a].an === 'work' ? 'leisure' : ACT[a].an) : null);
-    const tripH = (a, b, act) => { const A = spot(a), B = spot(b); if (!A || !B) return 0; let d = Math.hypot((A.lat - B.lat) * 111, (A.lon - B.lon) * 88.4); if (REACH_NEAR.test(act)) d = Math.min(d, (n.age >= 65 ? 1 : 2) * .9); return d <= .05 ? 0 : d <= REACH_WALK_KM ? d * 1.3 / 4.5 : .25 + d / 17; };
+    const tripH = (a, b, act) => { const A = spot(a), B = spot(b); if (!A || !B) return 0; let d = Math.hypot((A.lat - B.lat) * 111, (A.lon - B.lon) * 88.4); if (NEARA.test(act)) d = Math.min(d, nearLim(n) / 1000 * .9); return d <= .05 ? 0 : d <= REACH_WALK_KM ? d * 1.3 / 4.5 : .25 + d / 17; };
     for (let i = 0; i < slots.length;) {
       let j = i; while (j < slots.length && slots[j][1] === slots[i][1] && slots[j][2] === slots[i][2]) j++;
       const act = slots[i][1], A = ACT[act], to = placeOf(act), from = !i ? 'home' : slots[i - 1][1] === 'commute_transit' ? (slots.slice(0, i).some(x => x[1] === 'work_focus') ? 'home' : null) : placeOf(slots[i - 1][1]); // 퇴근길 뒤에는 집에서 떠난다
@@ -355,7 +356,6 @@ function bake(n, rest = false) {
 //   실행 단계가 쓰는 것과 같은 꼴). 시간대는 work-day.js의 DINNER와 같은 추정이다. 아침과 점심의 집밥은 아직 행이 없다 (단순화).
 const HOME_DINNER = [18, 22];
 // 실행 단계(public/npc/life-spawn.js nearLeisure)는 공원, 카페, 수다, 개 산책, 달리기를 집이나 지금 자리에서 2 km(65세 이상 1 km) 안의 자리로 당겨 온다. 가는 시간도 그 거리로 센다.
-const REACH_NEAR = /^(?:park_leisure|cafe_break|social_chat|dog_walk|exercise_run)$/;
 const REACH_WALK_KM = 2.5, REACH_STAY = .25; // 닿을 수 있는 외출: 걸어가는 한계 거리와 도착해서 머무는 가장 짧은 시간 (추정)
 function homeDinner(rows) {
   if (rows.some(r => r[2] === 'lunch_local' && r[0] >= 16)) return rows;
