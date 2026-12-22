@@ -3,13 +3,14 @@
 import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { createDriver, inSkirt, seedOf } from './actor.js';
 import { createHabits } from './habits.js';
-import { lookFrom } from './wardrobe.js';
+import { lookFrom, piece } from './wardrobe.js';
 import { getStage, season } from './stage.js';
 
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
 // What somebody at work in a shop wears over a shirt: the colour of the shop, an apron where food is made or served.
 const APRON = /cook|server|barista|cafe|baker|staff/, WHITE = /doctor|pharm|nurse/;
+const SLIPPERS = ['#8a8d90', '#4a5568', '#b8a78e', '#5f5148'];
 export function dressFor(a) {
   if (!a.duty) return { season: a.inside && season() === 'w' ? 'm' : season(), job: a.arch?.split('-')[1] };          // coats come off indoors
   const c = a.avatar?.colors?.top || '#3f4a55', white = WHITE.test(a.duty), chest = [['name']]; if (!white && APRON.test(a.duty)) chest.unshift(['apron', c]);
@@ -25,8 +26,9 @@ export function createNearAvatars({ scene, THREE, slots }) {
 
   function enter(id, a) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(a.duty ? work(raw) : raw, { id, age: +a.npc.age || undefined, ...dressFor(a) });
+    if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
-    const e = { id, body, raw, duty: a.duty, inside: !!a.inside, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, hands: null, posed: false };
+    const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false };
     e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) }); const list = () => body.info.bones;
     body.onPose = bones => {
       e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked;
@@ -54,11 +56,14 @@ export function createNearAvatars({ scene, THREE, slots }) {
       if (!a.npc?.uuid || a.ab || !Number.isFinite(a._gy)) continue; const id = a.npc.uuid; let e = cast.get(id);
       if (e?.listed) continue;                                                                  // the same citizen twice in the list
       if (e && a.avatar && e.raw !== a.avatar) { if (JSON.stringify(e.raw) !== JSON.stringify(a.avatar)) { leave(id, e); e = null; } else e.raw = a.avatar; }
-      if (e && (e.duty !== a.duty || e.inside !== !!a.inside)) { leave(id, e); e = null; }          // changed clothes: work, indoors
+      if (e && (e.duty !== a.duty || e.inside !== (a.inside || false))) { leave(id, e); e = null; }          // changed clothes: work, indoors
       e ||= enter(id, a); if (!e) continue;
       if (e.a !== a) { if (e.a) e.a._av = e.a._held = 0; e.a = a; } e.listed = true; e.at = clock; e.dt = Math.min(.25, e.dt + dt);
       const { body, driver } = e; body.visible = true; const line = a === speaker ? a._bt || '' : ''; driver.think(dt, a.gaitSpeed || 0, undefined, a, line, body.leg * e.size); a._size = e.size; e.habits.step(a, dt, driver.mind.clip, line);
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw;
+      // Back into the sofa, as far as the thighs reach: a child stays at the front edge.
+      const deep = a.deep ? Math.max(0, Math.min(a.deep, .43 * body.leg * e.size - .2)) : 0; if (a.st) a.st.back = deep > .15; e.deep = deep ? Math.min(deep, e.deep + dt) : Math.max(0, e.deep - dt);
+      if (e.deep) { body.position.x -= Math.sin(a.yaw) * e.deep; body.position.z -= Math.cos(a.yaw) * e.deep; }
       if (body.row >= 0 && e.mood) { e.mood.smile = Math.max(e.mood.smile, (a.smile || 0) * .5); body.mood(e.mood); body.face.look(...driver.eyes(a)); e.mood = null; }
       // Never two figures for one person, and no umbrella without anybody while the shape is on its way.
       a._av = 1; a._held = !body.ready ? 15 : e.posed ? e.habits.drawn : 0; e.posed = false; shown++; if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);

@@ -25,19 +25,20 @@ async function open() {
   const held = createHeld({ THREE, props, group: levels.group }); scene.add(levels.group);
   // Skin and cloth live from the light that comes back off walls and ceiling. A room without a picture of itself (shops, stations)
   // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
-  let bounce = null, inRoom = null; const plain = new Map();
+  // A room with one (homes) holds only the first bounce of its lamps, which leaves faces dark under a ceiling light, so people get more of it.
+  const BOUNCES = 2.2; let bounce = null, inRoom = null, air = null; const plain = new Map();
   function fill(room) {
-    if (inRoom === room) return; inRoom = room; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
+    const own = room?.environment || null; if (inRoom === room && air === own) return; inRoom = room; air = own; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
     if (k && !bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
-    levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : null; m.envMapIntensity = k ? plain.get(m) * k * 2.5 : plain.get(m); m.needsUpdate = true; });
+    levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : own; m.envMapIntensity = plain.get(m) * (k ? k * 2.5 : own ? room.environmentIntensity * BOUNCES : 1); m.needsUpdate = true; });
   }
   // Height of the hips in a clip, for people who sit on something the far shape knows nothing about: `away` { clip, hips } of a double.
   const pose = makePose(bank), hipsIn = (name, body) => body.bodyY + samplePose(bank.clips.get(name), 0, pose).root[1] * body.leg;
   const stage = {
     THREE, bank, people, props, levels, held,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
-    room(parent, layer) { if (levels.group.parent !== parent) { parent.add(levels.group); fill(parent === scene ? null : parent); } if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
+    room(parent, layer) { if (levels.group.parent !== parent) parent.add(levels.group); fill(parent === scene ? null : parent); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
     finish() { const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); levels.update(dt); held.end(); },
 

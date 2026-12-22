@@ -85,7 +85,7 @@ const STATURE = { f: 1.61, m: 1.74 };          // look.js baseHeight
 // Middle colour of each piece's texture, linear: a tint is the wanted colour divided by it.
 const PLAIN = { jeans: [.141, .216, .332], sneakers: [.803, .79, .765], runners: [.8, .785, .757], derby: [.8, .784, .753], 'ankle-boots': [.8, .784, .753], 'winter-boots': [.8, .784, .753], flats: [.8, .784, .753], pumps: [.8, .784, .753], slides: [.807, .8, .768] }, CLOTH = [.6, .585, .565];
 const tint = (piece, hex) => { const p = PLAIN[piece] || CLOTH; return linear(hex).map((x, i) => round(clamp(x, .004, .82) / p[i])); };          // no cloth reflects more than white cotton
-const piece = (name, hex) => ({ name, tint: tint(name, hex) });
+export const piece = (name, hex) => ({ name, tint: tint(name, hex) });
 // Pieces painted in several colours: they show their own, or lean towards a chosen one as far as the trimmings bear it.
 const PAINTED = { 'trousers-space': [.66, .655, .63], 'trousers-scifi': [.03, .029, .03], 'work-vest': [.62, .80, .06], 'jacket-leather': [.05, .042, .038], overalls: [.141, .216, .332] };
 const painted = (name, hex, own) => { const p = PAINTED[name] || (own && linear(own)); return { name, tint: hex && p ? linear(hex).map((x, i) => round(clamp(x / p[i], .2, 3))) : [1, 1, 1] }; };
