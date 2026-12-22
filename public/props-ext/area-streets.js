@@ -1,4 +1,4 @@
-// Street details that belong to one well-known Seoul area, loaded by sign-extras.js in one place. Each one sleeps until the
+// Street details that belong to one well-known Seoul area, loaded by wall-parts.js. Each one sleeps until the
 //   player is near.
 import { createRedRoad } from './red-road.js';
 import { createMyeongdongStreet } from './myeongdong-street.js';
