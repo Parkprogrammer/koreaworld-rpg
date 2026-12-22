@@ -10,7 +10,7 @@
 import { DirectionalLight, DirectionalLightNode, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
 import { Break, Fn, If, Loop, cameraPosition, cameraViewMatrix, cross, exp, float, int, max, mix, normalView, normalWorld, normalize, positionWorld, renderGroup, smoothstep, storage, texture, uniform, uint, vec2, vec3, vec4 } from 'three/tsl';
 import { CELL, HALF, LAMP, MOST, MOVING, PANEL, ROW, SIDE, STILL, createClusters } from './clusters.js';
-import { SPREAD, drivingCars, movingLamps, screens, stillLamps } from './lamp-sources.js';
+import { SPREAD, WANTED, drivingCars, movingLamps, screens, stillLamps } from './lamp-sources.js';
 
 const UP = 1000; // metres from the glow light to the ground under the viewer, as in street-glow.js
 const WALK = 16, SIGHT = 165, FADE = 35; // metres: walk before still lamps are sorted again, reach of single lamps, hand-over to the map
@@ -67,7 +67,7 @@ export class CityLightNode extends DirectionalLightNode {
   setup(builder) {
     if (this.light.name === 'far-shadow') return;
     super.setup(builder);
-    if (this.light.decay < 0 && builder.renderer.backend.isWebGPUBackend) this.setupLamps(builder);
+    if (WANTED && this.light.decay < 0 && builder.renderer.backend.isWebGPUBackend) this.setupLamps(builder);
   }
   // 1 where single lamps light the street, 0 where the map does.
   nearShare() { return smoothstep(reach.x.sub(FADE), reach.x, positionWorld.distance(cameraPosition)).oneMinus(); }
@@ -117,7 +117,7 @@ export class CityLightNode extends DirectionalLightNode {
       const all = mix(float(.3), 1, smoothstep(-.5, 1, normalWorld.y));
       // Lit pavement and walls shine back on each other. Walls and undersides get most of it (estimate).
       const back = mix(float(.24), .07, smoothstep(-.2, 1, normalWorld.y));
-      const share = builder.renderer.backend.isWebGPUBackend ? mix(all, back, this.nearShare()) : all;
+      const share = WANTED && builder.renderer.backend.isWebGPUBackend ? mix(all, back, this.nearShare()) : all;
       seen.assign(spot.rgb.mul(lit).div(sum.mul(.3).add(1)).mul(share));
     });
     const up = cameraViewMatrix.transformDirection(vec3(0, 1, 0));
@@ -142,6 +142,7 @@ export const cityLamps = {
   grid, reach: reach.value, off: false, // off is for comparing: the ground map alone
   // Test pages hand over what the game would have: { streetlights, traffic, streamer, clockH }.
   follow(renderer, camera, tier, game = globalThis.__game, now = performance.now()) {
+    if (!WANTED) return;
     const lights = game?.streetlights, glow = lights?.glow || 0, night = Math.max(glow, game?.env?.dark || 0);
     if (this.off || !renderer.backend.isWebGPUBackend || !tier.lamps || !(night > .02)) { reach.value.set(0, 0, 0, 0); if (lights) lights.own = null; return; }
     camera.getWorldPosition(eye);

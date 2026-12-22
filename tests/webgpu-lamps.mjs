@@ -72,7 +72,7 @@ try {
   for (const mode of ['webgl2', 'webgpu']) {
     const page = await browser.newPage();
     page.on('pageerror', e => console.log('PE', e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/tests/webgpu/lamps.html?touch=0`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/tests/webgpu/lamps.html?touch=0&lamps=1`);
     await page.waitForFunction('window.ready');
     const up = await page.evaluate(m => window.start(m), mode);
     if (up.skipped) { console.log(`[SKIP] ${mode}: ${up.skipped}`); continue; }

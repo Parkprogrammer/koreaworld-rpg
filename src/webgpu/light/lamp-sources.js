@@ -2,6 +2,8 @@
 // windows, signs, cars. Strengths are estimates on one scale: 1 is the pavement below a street lamp, about 30 lux.
 import { BEAM, HALF, LAMP, PANEL } from './clusters.js';
 
+// Only with ?lamps=1 until their cost on real graphics cards is known. Without it nothing here runs or is compiled.
+export const WANTED = !globalThis.location || new URLSearchParams(location.search).get('lamps') === '1';
 export const LUX = 1 / 30;
 export const SPREAD = .75, EVEN = .3; // falloff and levelling of the ground map in street-glow.js
 const WARM = [1, .80, .58], SHOP = [1, .91, .78]; // the colours of public/app-ext/street-glow.js
@@ -15,6 +17,7 @@ const reachOf = power => min(16, sqrt(power / .03));
 // What a shop sign gives off, noted while it is built (scripts/vite-webgpu.mjs puts the call into src/signs.js).
 const linear = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
 export function signLamp(item, style, board) {
+  if (!WANTED) return null;
   const [f, t, hw, h, yB, yT, floor] = item, x = f[0] + f[8] * t, z = f[1] + f[9] * t, y = (yB + yT) / 2;
   // Boards on edge shine both ways along the wall.
   if (floor === 5) { const c = linear(board || '#b0503a'); return [x + f[6] * .45, y, z + f[7] * .45, 0, 0, 1, ...c.map(v => (v * .5 + .1) * .62 * h * .35), .2 * h]; }
