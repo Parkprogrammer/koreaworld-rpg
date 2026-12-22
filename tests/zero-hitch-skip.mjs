@@ -119,6 +119,19 @@ await test('컨텍스트가 복구되어 프로그램 목록이 새로 생겨도
   renderer.list = [['scene', a]]; zh.renderFrame(); renderer.info.programs = []; a.p = null;
   zh.renderFrame(); assert.equal(zh.info.skips, 1); assert.equal(log.blocked, 0); zh.dispose();
 });
+await test('컨텍스트가 복구된 뒤에도 차량을 두 번 그리지 않는다', () => {
+  const { scene, camera, log } = rig(), P = {}, plain = { name: 'plain' }, mat = { name: 'car', plain };
+  const gl = { ANY_SAMPLES_PASSED: 1, QUERY_RESULT: 2, QUERY_RESULT_AVAILABLE: 3, now: 0, createQuery: () => ({ of: gl.now }), deleteQuery() {}, beginQuery() {}, endQuery() {}, getQueryParameter: q => q.of === gl.now };
+  const table = () => { const t = new Map(); return { get: m => { if (!t.has(m)) t.set(m, m === mat ? { currentProgram: { isReady: () => true } } : {}); return t.get(m); } }; };
+  const renderer = Object.assign(P, { getContext: () => gl, info: { programs: [] }, properties: table(), extensions: { has: () => true }, compile: () => [],
+    renderBufferDirect(c, s, g, m) { log.drawn.push(m.name); }, render(s, c) { this.renderBufferDirect(c, scene, null, mat, { visible: true, count: 1 }); } });
+  const zh = createZeroHitch({ renderer, scene, camera }), frame = () => { log.drawn.length = 0; zh.renderFrame(); return log.drawn.join(); };
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car');
+  assert.equal(frame(), 'car');
+  frame(); gl.now++; renderer.properties = table(); // 확인이 끝나기 전에 잃어도 옛 질의를 기다리지 않는다
+  assert.equal(frame(), 'plain,car'); gl.now++; renderer.properties = table();
+  assert.equal(frame(), 'plain,car'); assert.equal(frame(), 'car'); assert.equal(frame(), 'car'); zh.dispose();
+});
 await test('병렬 컴파일을 모르는 브라우저에서는 아무것도 바꾸지 않는다', () => {
   const { renderer, log, zh, draw0 } = rig({ ext: false });
   assert.equal(renderer.renderBufferDirect, draw0);
