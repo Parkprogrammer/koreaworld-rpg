@@ -1882,11 +1882,11 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
 // Seoul extra car slots (src/traffic/index.js TR_X, ag.xtra): busy Seoul roads carry far more cars than the base fleet (Gangnam-daero
 //   about 160k vehicles a day, MOLIT/KOTI 2017 estimate; the base fleet showed about a tenth of that within 150 m). Their share in service
 //   follows the whole frame interval EMA (devTraffic above: main thread and GPU waits, hitches over 250 ms left out): up a tenth a
-//   second while it stays under 18 ms (60 Hz with room) and the device level devK is 1, down a fifth a second above 20 ms, held in
-//   between. Low spec, a device slow-down, automated browsers and node tests keep the base fleet; globalThis.__koopTrafficX (0 to 1)
+//   second while it stays under 18 ms (60 Hz with room) and the device level devK is 1, down a fifth a second above 20 ms (then no growth for 15 s),
+//   held in between. Low spec, a device slow-down, automated browsers and node tests keep the base fleet; globalThis.__koopTrafficX (0 to 1)
 //   sets the share. Off agents leave only out of view (traffic off rule), so the change is never seen.
 export function extraShare() {
-  let k = 0, t = 0;
+  let k = 0, t = 0, hold = 0;
   return (dt, emaF, devK, low) => {
     const F = globalThis.__koopTrafficX;
     if (F >= 0) return (k = Math.min(1, F));
@@ -1894,7 +1894,10 @@ export function extraShare() {
     if ((t += dt) < 1) return k;
     t = 0;
     const e = emaF ? emaF() : 0;
-    return (k = e > 0 && e < 18 ? Math.min(1, k + .1) : e > 20 ? Math.max(0, k - .2) : k);
+    // after a step down it waits 15 s before growing again, so cars added near the limit do not swing the share up and down
+    if (e > 20) { hold = 15; return (k = Math.max(0, k - .2)); }
+    if (hold > 0) { hold--; return k; }
+    return (k = e > 0 && e < 18 ? Math.min(1, k + .1) : k);
   };
 }
 
