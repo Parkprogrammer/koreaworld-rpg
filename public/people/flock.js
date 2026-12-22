@@ -16,7 +16,7 @@ export function createFlock({ place, first, room, members }) {
       X[n] = x; Y[n] = y; Z[n] = z; C[n] = cos; S[n] = sin; A[n] = rowA; B[n] = rowB; show[n] = visible; top[n] = dye[0]; low[n] = dye[1]; shoes[n] = dye[2];
       const small = !seen || c.focal / d < c.tiny ? 1 : 0, zone = !seen ? HIDDEN : dark ? (d < c.ground ? CLOSE : NEAR) : FAR; size[who[n] = (member * 2 + small) * ZONES + zone]++; n++; return true;
     },
-    // shapes: [{ info: { rig, scale }, mesh }] by member
+    // shapes: [{ info: { rig, scale }, look, mesh }] by member
     end(shapes) {
       const o = c.origin; let at = 0; for (let b = 0; b < buckets; b++) { start[b] = at; at += size[b]; }
       for (let b = 0; b < buckets; b += ZONES) {
@@ -25,8 +25,8 @@ export function createFlock({ place, first, room, members }) {
         if (hidden + close + near) c.shadowMany.push(m, row, hidden + close + near); if (seen) c.farMany.push(m, row + hidden, seen); if (close) c.underMany.push(c.square, row + hidden, close); c.count.far += seen; c.count.shown[3] += seen; c.count.triangles += seen * tri;
       }
       for (let i = 0; i < n; i++) {
-        const b = who[i], k = (first + start[b]++) * 16, { rig, scale } = shapes[b / ZONES >> 1].info;
-        place[k] = A[i]; place[k + 1] = B[i]; place[k + 3] = 0; place[k + 4] = X[i] - o.x; place[k + 5] = Y[i] - o.y; place[k + 6] = Z[i] - o.z; place[k + 8] = C[i]; place[k + 9] = S[i]; place[k + 10] = scale; place[k + 11] = rig;
+        const b = who[i], k = (first + start[b]++) * 16, s = shapes[b / ZONES >> 1];
+        place[k] = A[i]; place[k + 1] = B[i]; place[k + 3] = 0; place[k + 4] = X[i] - o.x; place[k + 5] = Y[i] - o.y; place[k + 6] = Z[i] - o.z; place[k + 8] = C[i]; place[k + 9] = S[i]; place[k + 10] = s.info.scale * (s.look.scale || 1); place[k + 11] = s.info.rig;
         place[k + 12] = top[i]; place[k + 13] = low[i]; place[k + 14] = shoes[i]; place[k + 15] = show[i];
       }
       return n;

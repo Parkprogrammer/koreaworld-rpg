@@ -53,7 +53,8 @@ export async function createWalkers({ archs, look: colours }) {
     return { m, seed, own: timing(seed), kid: m.age < 13, dye: { top, bottom, shoes, packed: [packDye(top), packDye(bottom), packDye(shoes)] }, style: -1, walk: null, name: '', act: null, e: null, row: 0, was: 0, since: -9, slot: -1, still: '', stillFor: -9, born: -1, body: null, seenAt: 0, phase: 0, x: 0, y: 0, z: 0, yaw: 0, show: 1, lean: 0 };
   }
   const walkOf = (w, style, tipsy) => { const k = style + (tipsy ? 16 : 0); if (w.style !== k) { const s = STYLES[style & 15]?.[0] || 'plain'; w.style = k; w.walk = bank.clips.get(walkClip(w.kid && s === 'plain' ? 'kid' : s, { seed: w.seed, female: w.m.female, tipsy })); } return w.walk; };
-  const legOf = w => (w.m.shape.info ? walks.rigs[w.m.shape.info.rig].leg * w.m.shape.info.scale : .8);
+  const sizeOf = w => w.m.shape.info.scale * (w.m.look.scale || 1);
+  const legOf = w => (w.m.shape.info ? walks.rigs[w.m.shape.info.rig].leg * sizeOf(w) : .8);
   // step of this walker: metres in, phase out
   const phase = (w, p, metres, style) => { const x = p + metres / (walkOf(w, style, false).stride * legOf(w)); return x - Math.floor(x); };
 
@@ -62,7 +63,7 @@ export async function createWalkers({ archs, look: colours }) {
     let name; if (gait > 0) name = walkOf(w, style, tipsy).name; else if (gait === -1) name = 'standScreen'; else { const slot = Math.floor(clock / 14 + w.own.phase); if (w.slot !== slot || w.stillFor !== style * 2 + waiting) { w.slot = slot; w.stillFor = style * 2 + waiting; w.still = standClip(held ? 'plain' : STYLES[style & 15]?.[0], { seed: w.seed, slot, waiting: !!waiting }); } name = w.still; }
     const act = gait === -3 ? ACTS.hail : held ? ACTS.umbrella : null; if (w.name === name && w.act === act && w.e) return;
     const rig = w.m.shape.info.rig; if (!walks.has(rig, name, act)) { if (baked > 1 && w.e) return; baked++; } // a new clip takes a millisecond or two
-    if (w.e) { w.was = w.row; w.since = clock; } w.name = name; w.act = act; w.e = walks.bake(rig, name, act);
+    if (w.e) { w.was = w.row; w.since = clock; } w.name = name; w.act = act; w.e = walks.bake(rig, name, 9, act);
   }
   function rowsOf(w, out) {
     const e = w.e, p = e.clip.stride ? w.phase : clock * w.own.tempo / e.clip.T + w.own.phase, f = (e.once ? Math.min(.9999, p) : p - Math.floor(p)) * e.n, a = Math.floor(f), k = (clock - w.since) / BLEND; w.row = e.row + Math.round(f);
@@ -91,7 +92,7 @@ export async function createWalkers({ archs, look: colours }) {
       if (!held || !w.e.grip || sharp < 4) return null;
       const c = Math.cos(yaw), s = Math.sin(yaw), g = w.e.grip, o = levels.group.position;
       if (own) { hand[0] = own[0] + o.x + x - ox; hand[1] = own[1] + o.y + y - oy; hand[2] = own[2] + o.z + z - oz; return hand; } // the hand of the last picture, moved on by the step since
-      rowsOf(w, rows); const at = (w.row - w.e.row) * 3, k = w.m.shape.info.scale; hand[0] = x + (c * g[at] + s * g[at + 2]) * k; hand[1] = y + g[at + 1] * k; hand[2] = z + (c * g[at + 2] - s * g[at]) * k; return hand;
+      rowsOf(w, rows); const at = (w.row - w.e.row) * 3, k = sizeOf(w); hand[0] = x + (c * g[at] + s * g[at + 2]) * k; hand[1] = y + g[at + 1] * k; hand[2] = z + (c * g[at + 2] - s * g[at]) * k; return hand;
     },
     // after the last add() of a frame: whoever was not named has left
     end() { for (const w of close) if (w.seenAt !== clock) release(w); const most = levels.live; fit = wantClose > most ? Math.min(3, fit * 1.03) : Math.max(1, fit * .995); return drawn.seen; },

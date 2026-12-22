@@ -74,7 +74,8 @@ def kept(store, make, panels, *inputs):
     return pickle.load(open(path, 'rb'))
 
 
-SKIRTED = ('coat', 'skirt', 'dress')
+SKIRTED = ('coat', 'blazer', 'skirt', 'dress', 'apron', 'chima', 'robe')
+ROUND = ('skirt', 'dress', 'chima')          # closed all around the legs
 
 
 def ankles(W, names, share=.3):
@@ -110,9 +111,9 @@ def yoke(b, v, crotch, room=.001, low=.055, flare=.8):
     return v
 
 
-def swing(W, names, v, crotch, share=.95):
+def swing(W, names, v, crotch, share=.95, ramp=.30):
     """Cloth that hangs around both legs follows them half way and evenly from left to right, so the hem stays level."""
-    W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / .30, 0, 1); k = np.maximum(all_, d) * share
+    W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / ramp, 0, 1); k = np.maximum(all_, d) * share
     side = np.clip(v[:, 0] / .18 + .5, 0, 1); side = side * side * (3 - 2 * side); rest = W.copy(); rest[:, legs[0] + legs[1]] = 0; rest[:, names.index('Hips')] += 1e-6; rest /= rest.sum(1, keepdims=True); W = rest * (1 - k)[:, None]
     W[:, legs[0][0]] += k * side; W[:, legs[1][0]] += k * (1 - side)
     return W
@@ -126,7 +127,7 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
     for p, f, w in shoes: p = b['rig'].skin(p, w, b['M']); worn.append((p, f, w)); t = np.vstack([t, f + len(v)]); m_ = garment.normals(p, f); n = np.vstack([n, m_]); v = np.vstack([v, p + m_ * .007])          # room for laces and tongue
     for name, kind, options in wear:
         P, S, X, H = cut.GARMENTS[kind](home, b, m, at, step=step, **options); ps, ss = cut.assemble(P, S, X, step)
-        k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind in ('trousers', 'skirt') else True         # hands never catch in trousers, but they carry a cuff
+        k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind in ('trousers', 'skirt', 'chima') else True         # hands never catch in trousers, but they carry a cuff
         q = kept(store, lambda: sew.sew(ps, ss, sew.Field(v, t[k], n), hold=H), ps, ss, v, t[k], H); q['n'] = garment.normals(q['v'], q['t']); out[name] = q
         if kind == 'trousers' and worn: q['v'] = over_heels(q['v'], worn, [b['J'][f'Foot.{s}'] for s in 'LR']); q['n'] = garment.normals(q['v'], q['t'])
         if kind == 'skirt': q['v'] = yoke(b, q['v'], at['crotch']); q['n'] = garment.normals(q['v'], q['t'])
@@ -134,7 +135,9 @@ def dress(b, home, wear, step=.011, shoes=(), store=None):
             both = lambda a, c: np.vstack([a, c]); q = cut.turned_collar(q, sew.Field(both(v, q['v']), both(t[k], q['t'] + len(v)), both(n, q['n'])), (0, at['zc'] - .02), **cut.COLLARS[kind]); q['n'] = garment.normals(q['v'], q['t'])
         t = np.vstack([t, q['t'] + len(v)]); v = np.vstack([v, q['v']]); n = np.vstack([n, q['n']])
         q['W'] = follow(b, q['v'], q['t'], q['weld'], sleeves=arms(q))
-        if kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
-        if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
+        if options.get('crop'):                                  # a short leg ends above the knee and never bends with it
+            for s in 'LR': k = [names.index(f'{n}.{s}') for n in ('LowerLeg', 'Foot', 'Toe')]; q['W'][:, names.index(f'UpperLeg.{s}')] += q['W'][:, k].sum(1); q['W'][:, k] = 0
+        elif kind == 'trousers': q['W'] = ankles(q['W'], names, .3 + .4 * np.clip((b['J']['Foot.L'][2] + .01 - q['v'][:, 2]) / .05, 0, 1))          # behind, the heel lifts the hem
+        if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'], ramp=.15 if kind in ('coat', 'blazer', 'robe') else .30)
         q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out
