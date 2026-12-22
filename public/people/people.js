@@ -23,7 +23,7 @@ export function createPeople({ THREE, base, image, pack = createStore(base), sha
 
   // look: { sex, shape, face, form, skin, hair: { style, colour }, wear: [{ name, tint }], shoes: { name, tint } }
   // Nobody is ever drawn undressed: a missing top or bottom is filled in.
-  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori/;
+  const BOTTOM = /jeans|chinos|cargo|joggers|slacks|skirt|shorts|leggings|dress|uniform|pants|overalls|baji|chima|trousers/, TOP = /sweater|shirt|hoodie|blouse|tee|dress|uniform|scrubs$|tank|jeogori|tunic/;
   const dressed = w => [...(w.some(x => BOTTOM.test(x.name)) ? [] : [{ name: 'jeans' }]), ...(w.some(x => TOP.test(x.name)) ? [] : [{ name: w.some(x => /cardigan|blazer/.test(x.name)) ? 'shirt' : 'sweater' }]), ...w];
 
   async function make(look) {
