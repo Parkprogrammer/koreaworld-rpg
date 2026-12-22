@@ -158,6 +158,11 @@ for (const [id, finish, look = finish] of trafficSpecs) {
   trafficModels[key + '~far'] = trafficPacker.addGeo(far);
   console.log(`  ${key}: ${n(near)} -> ${n(far)} triangles when far`);
 }
+// 'schoolvan': 승합차 형상을 그대로 쓰고 표시등, 글자, 정지 표지판만 덧붙인다([차체, 부품] 두 형상을 런타임이 잇는다)
+{
+  const kit = FM.create('suv_mid', 'school').getObjectByName('school-kit').geometry, near = trafficPacker.addGeo(kit), far = trafficPacker.addGeo(farGeometry(kit, 260));
+  for (const l of ['', '~std', '~far']) trafficModels['suv_mid:school' + l] = [trafficModels['suv_mid:van' + l], l === '~far' ? far : near];
+}
 const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';
 fs.writeFileSync(trafficOut, trafficBin);
@@ -193,6 +198,9 @@ fs.writeFileSync(trafficOut, trafficBin);
     if (!leaf || !n) continue;
     doors[id + ':' + (finish ?? 'default')] = { tris: t, name: leaf.name, door: [t0, n], at: leaf.position.toArray().map(r4), rot: [leaf.rotation.x, leaf.rotation.y, leaf.rotation.z].map(r4), mode: leaf.userData.mode || 'swing' };
   }
+  // 통학버스는 승합차 삼각형 뒤에 부품만 이어지므로 문 범위는 같고 전체 삼각형 수만 다르다
+  const kit = FM.create('suv_mid', 'school').getObjectByName('school-kit').geometry;
+  doors['suv_mid:school'] = { ...doors['suv_mid:van'], tris: doors['suv_mid:van'].tris + (kit.index?.count ?? kit.attributes.position.count) / 3 };
   fs.writeFileSync('public/data/traffic-parts.json', JSON.stringify({ prints, doors }) + '\n');
 }
 
