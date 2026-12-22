@@ -246,6 +246,7 @@ const northPacks = new Map(Object.entries({
 const owners = [
   [/^(?:public\/models\/[^/]+\.glb|public\/data\/(?:prop-levels|rooftop-props-meta)\.json|scripts\/prop-levels\.mjs)$/, ['prop-levels']],
   [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
+  [/^(?:public\/data\/(?:seoul-community-props|rooftop-props-meta)\.json|scripts\/(?:(?:gen|place)-small-fittings|bake-props|lib\/(?:small-fittings|fittings-mesh|near-world))\.mjs)$/, ['small-fittings']],
   [/^public\/airports\//, ['domestic-airports', 'aircraft-models', 'search']],
   [/^public\/props-ext\/station-halls\.(?:js|json)$/, ['station-hall-recovery', 'regional-station-halls-ground', 'regional-station-halls']],
   [/^public\/props\/(?:block-yards|hanok-lanes|ktx-forecourts|open-lamps|sea-walls|shop-fronts|station-plazas|station-skins|town-fronts)\.js$/, ['street-prop-stream']],
@@ -312,6 +313,7 @@ const owners = [
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
+  [/^(?:src\/(?:map\.js|subway\.css)|public\/(?:ui\/indoor-map|interact\/(?:indoor-ui|interiors|city-interact)|home\/home|metro\/metro-(?:walk|path|concourse|rail|transfer))\.js)$/, ['indoor-map']],
   [/^(\.github\/(?:actions|workflows)\/|scripts\/ci-tests\.mjs)/, ['ci-tests']],
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],

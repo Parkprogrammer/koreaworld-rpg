@@ -22,7 +22,7 @@ for (let day = 0; day < 366; day++) {
   const t = Date.UTC(2026, 0, 1 + day, 3);
   for (const lat of [37.5665, 35.1, 33.25]) assert.equal(bareAt(t, lat), treeSeason(t, lat).k === 'bare', `bareAt day ${day} lat ${lat}`);
 }
-for (const f of ['roof-life.js', 'villa-windows.js']) assert.match(readFileSync(new URL('../public/props/' + f, import.meta.url), 'utf8'), /dry = bareAt\(\)/, f + ' reads the season');
+for (const f of ['roof-life.js', 'villa-windows.js']) assert.match(readFileSync(new URL('../public/props/' + f, import.meta.url), 'utf8'), /(?:dry = |, )bareAt\(\)/, f + ' reads the season');
 console.log('PASS winter roof beds and window pots');
 
 // 옥상 화분 줄(src/rooftop-props.js)도 같은 철: 겨울에는 초록 상자 대신 흙 담긴 낮은 갈색 화분, 대야와 평상은 그대로
