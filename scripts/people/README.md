@@ -95,11 +95,14 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 | 0 | 3 m | 68,000 to 91,000, hair drawn twice on top | the full person |
 | 1 | 8 m | about 22,000 | simplified skin, teeth and cloth, fewer and wider hair strips |
 | 2 | 40 m | about 6,000 | the same without teeth, with a closed sheet of hair under fewer strips |
-| 3 | beyond | about 1,600 | one mesh with colours in its points, playing baked clips |
+| 3 | 90 m | 1,400 to 2,100 | one mesh with colours in its points, playing baked clips; eyes and brows are a few strips |
+| 4 | beyond | 210 to 350 | the points of level 3 with fewer corners, each part with its own share (`TINY` in `parts.js`) |
 
 - `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
 - `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
 - Seated people in skirts, dresses and long coats get a second far shape, made from the sitting drape. The standing one stays, so getting up costs nothing.
+- The far street crowd of the game (`npc/ambient-crowd.js`, up to 1,400 walkers) borrows its bodies. `walkers.js` makes a cast of about 59 people (35 on phones), whose clothes are light grey; every walker gets one of them and tints top, bottom and shoes (`look.dye`, `DYES` in `parts-layout.js`). `flock.js` writes the walkers of one body in a row, so one draw covers them all. Whoever comes within about 40 m becomes a full person of `levels.add(look, id, { shape, dye })` with the same body, clip and step, and is given back further out.
+- Judge the two far shapes by numbers and pictures: each must keep head, hands, legs and shoes. A simplifier that may drop loose pieces drops whole heads first.
 - The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
 
 ## Loading
