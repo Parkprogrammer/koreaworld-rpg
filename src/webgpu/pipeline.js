@@ -12,6 +12,7 @@ import { createOcclusion, occlusionContext } from './light/ambient-occlusion.js'
 import { createContact } from './light/contact.js';
 import { createReflections, surfaceOutput } from './light/reflections.js';
 import { Temporal } from './light/temporal.js';
+import { createExposure } from './light/exposure.js';
 import { createFinish } from './light/grade.js';
 import { mirrors } from './ports/mirror.js';
 import { pointScale } from './ports/sky-points.js';
@@ -21,6 +22,10 @@ import { cityLamps } from './light/city-lights.js';
 
 const canvasSize = new Vector2();
 const pixelRatioOf = tier => Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio);
+
+// What the shaders of a chain depend on. Between tiers that agree in this the chain stays and only its numbers change.
+// A new chain gives every material a new shader, which is seconds of work on a phone.
+const shapeOf = tier => JSON.stringify([!!tier.ao, tier.contact, tier.reflections, !!tier.bloom]);
 
 // One chain for one scene and camera. Other scenes (metro halls, space) get their own when first drawn.
 function createChain(renderer, scene, camera, tier) {
@@ -61,7 +66,8 @@ function createChain(renderer, scene, camera, tier) {
   const threshold = uniform(1.6), strength = uniform(.1);
   const glow = tier.bloom ? bloom(image, strength, .55, threshold) : null;
   if (glow) { glow.setResolutionScale(tier.bloom); glow.smoothWidth.value = 1.2; }
-  const finish = createFinish(renderer, image, glow?.getTextureNode());
+  const exposure = createExposure(renderer, texture(upscale.history.texture));
+  const finish = createFinish(renderer, image, glow?.getTextureNode(), exposure.gain);
   finish.sharpen.value = tier.sharpen;
   // The upscale node has to be built, not only its texture, because it owns the camera jitter.
   const pipeline = new RenderPipeline(renderer, finish.node);
@@ -71,9 +77,16 @@ function createChain(renderer, scene, camera, tier) {
   scene.userData.mirror = mirror;
 
   return {
-    world, occlusion, contact, reflections, upscale, glow, motion,
+    world, occlusion, contact, reflections, upscale, glow, motion, exposure,
+    retune(next) {
+      if (shapeOf(next) !== shapeOf(tier)) return false;
+      tier = next;
+      glow?.setResolutionScale(tier.bloom); finish.sharpen.value = tier.sharpen;
+      return true;
+    },
     render(scale, sun, draw = null) {
       layers = draw;
+      exposure.use(!!sun && !draw);
       const { width, height } = renderer.domElement;
       world.setResolutionScale(scale);
       pointScale.value = scale;
@@ -85,6 +98,7 @@ function createChain(renderer, scene, camera, tier) {
       reflections?.next();
       try { pipeline.render(); } finally { layers = null; }
       mirror.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); mirror.ready = true;
+      exposure.measure();
       contact?.aim(sun);
       occlusion?.render(tier, scale);
     },
@@ -98,7 +112,7 @@ function createChain(renderer, scene, camera, tier) {
     },
     dispose() {
       if (scene.userData.mirror === mirror) delete scene.userData.mirror;
-      occlusion?.dispose(); reflections?.dispose(); glow?.dispose(); upscale.dispose(); pipeline.dispose(); world.dispose();
+      occlusion?.dispose(); exposure.dispose(); reflections?.dispose(); glow?.dispose(); upscale.dispose(); pipeline.dispose(); world.dispose();
     },
   };
 }
@@ -108,7 +122,7 @@ const isUncovered = () => globalThis.document?.getElementById('loading')?.style.
 export function createPicture(renderer) {
   let uncovered = false;
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
-  const pacer = createPacer(handheld ? 1000 / 30 : 1000 / 60);
+  const pacer = handheld ? createPacer(1000 / 60, 1000 / 30) : createPacer(1000 / 60);
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
   const chains = new Map();
   mirrors.on = Object.values(TIERS).some(t => t.reflections);
@@ -117,7 +131,7 @@ export function createPicture(renderer) {
     if (next === name) return;
     renew = 3;
     name = next; tier = TIERS[name]; scale = tier.scale; tracePass.value = tier.detail;
-    drop();
+    for (const [scene, c] of chains) if (!c.retune(tier)) { c.dispose(); chains.delete(scene); }
     renderer.applyPixelRatio(pixelRatioOf(tier));
   }
   const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
@@ -145,7 +159,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, still, lamps: cityLamps, get scale() { return scale; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, lamps: cityLamps, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return pixelRatioOf(tier); },
     // Every object writes its values again in the next pictures.
     refresh() { renew = 4; },
@@ -165,7 +179,7 @@ export function createPicture(renderer) {
       if (builds) { builds.next([scene, ...others]); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
       const now = performance.now();
       const before = scale;
-      if (!pinnedTier) scale = pacer.step(now - last, scale, tier);
+      if (!pinnedTier) scale = pacer.step(now - last, scale, tier, globalThis.__game?.workMs);
       renew = scale !== before || frames < 4 ? 3 : renew - 1;
       last = now;
       // The phone code and the low setting switch shadows off. Here the tier decides how much they cost.
