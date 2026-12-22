@@ -2,15 +2,20 @@
 
 **Dynamic asset baseline 0.1**　[한국어](README.md)　[All design principles](../README.en.md)
 
-Dynamic assets are the models that move in the game. For now this guide covers the **shape and color of vehicle models**: cars, trains, boats, aircraft and two-wheelers. There is no baseline for character models yet. Dashboards and driving controls follow the [UI/UX design principles](../ui-ux/README.en.md). **Baseline** describes the rules settled while rebuilding six groups of vehicles. **Proposal** marks an option to consider for the next models.
+Dynamic assets are the models that move in the game: people, animals and vehicles. The **triangle budgets and three versions apply to every dynamic asset**. The detailed rules for shape and color cover only vehicles for now. Dashboards and driving controls follow the [UI/UX design principles](../ui-ux/README.en.md). **Baseline** describes the rules settled while rebuilding six groups of vehicles. **Proposal** marks an option to consider for the next models.
 
-Write down three things before modelling: the **features that identify this vehicle from afar**, the **distance players usually see it from**, and its **triangle budget** from the table below.
+Write down three things before modelling: the **features that identify the subject from afar**, the **distance players usually see it from**, and its **triangle budget** from the table below.
 
-| Group | Standard version | Detailed version |
-| --- | ---: | ---: |
-| Common vehicles such as cars, motorcycles and bicycles | about 5,000 | up to 10,000 |
-| Large, complex vehicles such as trucks, buses and work vehicles | about 10,000 | up to 20,000 |
-| Large, rarely seen vehicles such as planes, helicopters, trains and boats | about 20,000 | up to 40,000 |
+The budget depends on **how common** and **how large** the subject is.
+
+| Class | Examples | Standard version | Detailed version |
+| --- | --- | ---: | ---: |
+| Common and small | People, animals, cars, motorcycles, bicycles | about 5,000 | up to 10,000 |
+| Common and large | Trucks, buses | about 10,000 | up to 20,000 |
+| Rare and small | Tractors, parachutes | about 10,000 | up to 20,000 |
+| Rare and large | Planes, helicopters, trains, boats | about 20,000 | up to 40,000 |
+
+A subject is common if several often share one street view. It is small if it is no larger than a car. When in doubt, choose the class with the smaller budget.
 
 **Every model has three versions: detailed, standard and far.** [Section 3](#3-the-three-versions-are-the-same-vehicle) says when each one shows, and [section 4](#4-build-within-the-budget) how to count.
 
@@ -64,13 +69,13 @@ Write down three things before modelling: the **features that identify this vehi
 
 **Baseline**
 
-- Follow the budget table at the top. Count one car of a train, and one whole vehicle for everything else. Include moving parts and glass, and leave out riders.
+- Follow the budget table at the top. Count one car of a train, and one whole vehicle, person or animal for everything else. Include moving parts and glass, and a person's clothes, hair and belongings. Leave riders out of the vehicle and count them under their own budget.
 - The budget is not a target to fill. Reduce further when no difference is visible. If a model is clearly over, say in the PR what the triangles are for.
 - Build to the budget from the start. Making tens of thousands of triangles and then cutting them means refining the same shape twice.
 - Remove **hidden undersides and interiors, small triangles on flat surfaces, then roundness on small parts**, in that order. Features such as doors, windows and paint go last.
-- For vehicles that appear in groups, also measure the total and the draw calls in a busy scene.
+- For models that appear in groups, such as people and cars, also measure the total and the draw calls in a busy scene.
 
-These are the triangle counts of models on `main`. They have two versions today, and **none has a detailed version yet**. Cars, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
+These are the triangle counts of models on `main`. They have two versions today, and **none has a detailed version yet**. People and animals, cars, two-wheelers, trucks and buses, and trains are being fitted to the budget and will be added once they reach `main`.
 
 | Model | Standard | Far | Switch |
 | --- | ---: | ---: | ---: |
