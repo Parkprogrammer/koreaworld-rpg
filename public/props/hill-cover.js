@@ -73,13 +73,13 @@ export function make(L) {
 
   // Tapered three-sided wood between two points. Its UV stays on the thick
   // stem of the twig cutout, so stems and sprays share one material.
-  function limb({ p, uv, colors, ix }, a, b, r0, r1, light = 1, sides = 3) {
+  function limb({ p, uv, colors, ix }, a, b, r0, r1, light = 1, sides = 3, wood = [1, 1, 1]) {
     const j = p.length / 3, d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
     const u = new THREE.Vector3(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u);
     for (const [q, r, l] of [[a, r0, .7], [b, r1, 1]]) for (let i = 0; i < sides; i++) {
       const t = i / sides * 2 * PI, c = Math.cos(t) * r, e = Math.sin(t) * r;
       p.push(q[0] + u.x * c + v.x * e, q[1] + u.y * c + v.y * e, q[2] + u.z * c + v.z * e);
-      uv.push(.5, .04); colors.push(light * l, light * l, light * l);
+      uv.push(.5, .04); colors.push(...wood.map(v => v * light * l));
     }
     for (let i = 0; i < sides; i++) {
       const k = (i + 1) % sides;
@@ -88,19 +88,20 @@ export function make(L) {
   }
   // A young oak or maple: two thin stems from one root with alternate sprays.
   // Height 1.25, so that a scale of 1.6 to 3.9 stands for 2 to 4.9 m.
-  function saplingGeo() {
-    const o = { p: [], uv: [], colors: [], ix: [] };
+  function saplingGeo(bare) {
+    // The instance colour is leaf green in summer. Undo it on the wood.
+    const o = { p: [], uv: [], colors: [], ix: [] }, wood = bare ? undefined : [.8, .4, 1.3];
     for (const [h, lean, turn, n] of [[1.12, .1, 0, 6], [.8, .3, 2.5, 4]]) {
       const at = f => { const k = lean * f * (1.4 - .4 * f); return [Math.cos(turn) * k, f * h - .06, Math.sin(turn) * k]; };
-      limb(o, at(0), at(.5), .0125 * h, .0085 * h, 2.2);
-      limb(o, at(.5), at(1), .0085 * h, .002, 2.2);
+      limb(o, at(0), at(.5), .0125 * h, .0085 * h, 2.2, 3, wood);
+      limb(o, at(.5), at(1), .0085 * h, .002, 2.2, 3, wood);
       for (let i = 0; i < n; i++) {
         const f = .3 + .68 * i / (n - 1), a = turn + i * 2.4, [x, y, z] = at(f), l = h * (.42 - .16 * f), w = l * .42;
         const c = Math.cos(a), e = Math.sin(a), rise = .55 + .6 * f, j = o.p.length / 3;
         for (const [side, out] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
           o.p.push(x + c * l * out - e * w * side, y + l * rise * out + side * w * .25, z + e * l * out + c * w * side);
           o.uv.push((side + 1) / 2, out);
-          const b = 2.6 * (.8 + .3 * out) * (.8 + .4 * hash(i, 5 * h));
+          const b = (bare ? 2.6 : 1.8) * (.8 + .3 * out) * (.8 + .4 * hash(i, 5 * h));
           o.colors.push(b, b, b * .95);
         }
         o.ix.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
@@ -292,7 +293,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     const bare = isBare(o.streamer.mats?.tree1?.color), leaves = foliage(leafMap(bare));
     const rock = mk(rockGeo(), granite(), MAX[1], 'hill-rocks');
     const tuft = mk(fan(13, true), foliage(null), MAX[2], 'hill-tufts');
-    const sapling = mk(saplingGeo(), leaves, MAX[3], 'hill-saplings');
+    const sapling = mk(saplingGeo(bare), leaves, MAX[3], 'hill-saplings');
     const log = mk(logGeo(), new THREE.MeshLambertMaterial({ vertexColors: true }), MAX[4], 'hill-logs');
     // Transparent contact patches follow the local tangent of the DEM.
     const patch = new THREE.PlaneGeometry(2, 2, 4, 4);
