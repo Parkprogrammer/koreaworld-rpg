@@ -8,6 +8,7 @@ import { Discard, Fn, If, color, modelViewProjection, output, positionLocal, vec
 import { createPicture } from '/src/webgpu/pipeline.js';
 import { uniformOf, uniformValue } from '/src/webgpu/ports/facade-glsl.js';
 import { TIERS } from '/src/webgpu/light/tiers.js';
+import { paceBuilds } from '/src/webgpu/build-pace.js';
 import { keepEnvironment } from '/src/webgpu/environment.js';
 import { cellPicture, paintCells } from '/src/webgpu/cells.js';
 const W = 480, H = 270;
@@ -60,6 +61,17 @@ window.start = async mode => {
     count() {
       const { _nodes } = r, make = api.make ||= _nodes._createNodeBuilder; api.built = 0;
       _nodes._createNodeBuilder = function (o, ...a) { if (o.scene === scene) api.built++; return make.call(this, o, ...a); };
+    },
+    // Ten new kinds of object at once, as on arrival in a new street. Returns the shaders built in each picture.
+    arrive() {
+      const cover = Object.assign(document.createElement('div'), { id: 'loading' }); cover.style.display = 'none'; document.body.append(cover);
+      r.builds = paceBuilds(r); const draw = r._renderObjectDirect;
+      r._renderObjectDirect = function (...a) { if (!r.builds.waits(...a)) draw.apply(this, a); };
+      api.draw(31); api.count();
+      const made = Array.from({ length: 10 }, (_, i) => { const k = new T.MeshStandardNodeMaterial(); k.colorNode = vec3(.1 * i, .5, .2).mul(i + 1); return box(-4 + i, 4, -8, .5, .5, .5, k); }); scene.add(...made);
+      const each = Array.from({ length: 40 }, () => { const was = api.built; api.draw(1); return api.built - was; }), left = r.builds.skipped;
+      scene.remove(...made); cover.remove(); delete r.builds; delete r._renderObjectDirect;
+      return { each, left };
     },
     // A picture of 2 by 4 cells made as the street name signs are: row by row, then one cell again.
     async cells() {

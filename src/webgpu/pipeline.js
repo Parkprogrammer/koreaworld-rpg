@@ -76,7 +76,10 @@ function createChain(renderer, scene, camera, tier) {
   };
 }
 
+const isUncovered = () => globalThis.document?.getElementById('loading')?.style.display === 'none';
+
 export function createPicture(renderer) {
+  let uncovered = false;
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
   const pacer = createPacer(handheld ? 1000 / 30 : 1000 / 60);
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
@@ -128,6 +131,9 @@ export function createPicture(renderer) {
     takes: (scene, camera) => !failed && !busy && scene.isScene === true && camera.isPerspectiveCamera === true && renderer.autoClear && !renderer.getRenderTarget(),
     render(scene, camera) {
       if (frames++ % 30 === 0) choose();
+      // Behind the loading screen everything is built at once.
+      const { builds } = renderer;
+      if (builds) { builds.next(); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
       const now = performance.now();
       const before = scale;
       if (!pinnedTier) scale = pacer.step(now - last, scale, tier);
@@ -150,7 +156,7 @@ export function createPicture(renderer) {
         failed = true; console.error('[webgpu] picture pipeline off', e);
         renderer.setRenderTarget(null); renderer.setMRT(null);
         camera.clearViewOffset();
-      } finally { busy = false; scene.matrixWorldAutoUpdate = auto; }
+      } finally { busy = false; if (builds) builds.on = false; scene.matrixWorldAutoUpdate = auto; }
       if (failed) { drop(); return false; }
       return true;
     },

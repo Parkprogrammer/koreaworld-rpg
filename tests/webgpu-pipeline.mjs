@@ -69,6 +69,9 @@ try {
         assert.equal(await page.evaluate(() => api.built), 0, mode + ': a new sky must not build shaders again');
         assert.ok(now[0] > old[0] + 4 && now[2] < old[2] - 4, `${mode}: ground under a blue sky ${old}, under a red one ${now}`);
         await page.evaluate(() => { api.sky(.6, .6, .6); api.draw(12); });
+        const { each, left } = await page.evaluate(() => api.arrive()), sum = each.reduce((x, y) => x + y);
+        assert.ok(sum >= 10 && left === 0, `${mode}: ${sum} shaders built, ${left} objects still waiting`);
+        assert.ok(each.filter(Boolean).length > 2, `${mode}: shaders of ten new objects came in ${each}`);
         assert.equal(await page.evaluate(() => api.picture.failed), false);
       }
       // Values that change while everything stands still have to arrive all the same. One tier is enough.

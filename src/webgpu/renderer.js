@@ -6,6 +6,7 @@ import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
 import { mayStart, watch } from './guard.js';
 import { paintCells } from './cells.js';
+import { paceBuilds } from './build-pace.js';
 import { keepEnvironment } from './environment.js';
 import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
@@ -55,6 +56,7 @@ export class GameRenderer extends WebGPURenderer {
     Object.defineProperty(this.shadowMap, 'enabled', { get: () => this.picture?.shadows ?? true, set() {} });
     ready = mayStart().then(() => this.init()).then(() => {
       watch(this);
+      this.builds = paceBuilds(this);
       this.picture = createPicture(this);
       if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
@@ -85,6 +87,7 @@ export class GameRenderer extends WebGPURenderer {
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
     if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
+    if (this.builds?.waits(object, ...rest)) return;
     super._renderObjectDirect(object, ...rest);
   }
   get compile() { return () => new Set(); }

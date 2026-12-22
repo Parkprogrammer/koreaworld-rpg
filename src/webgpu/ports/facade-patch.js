@@ -77,6 +77,8 @@ function skinMatrix(object) {
 
 // One number from the list a batch keeps, by the place in the draw.
 const entry = (list, at) => { const t = TSL.textureLoad(list), wide = TSL.int(TSL.textureSize(t, 0).x).toConst(); return float(TSL.textureLoad(list, TSL.ivec2(at.mod(wide), at.div(wide))).x); };
+// The place of an entry of a batch: four texels, one per column, as in batching_pars_vertex.
+const placeOf = (list, id) => { const wide = TSL.int(TSL.textureSize(TSL.textureLoad(list), 0).x).toConst(), at = TSL.int(id).mul(4).toConst(); return TSL.mat4(...[0, 1, 2, 3].map(i => TSL.textureLoad(list, TSL.ivec2(at.mod(wide).add(i), at.div(wide))))); };
 
 // The batch node of Three brings the list up to date before a draw. These meshes do without that node.
 const updateDraws = builder => { const format = builder.renderer.backend.isWebGPUBackend ? 'merged' : 'multiDraw'; TSL.OnObjectUpdate(({ object, camera, material }) => object._updateDrawParameters(camera, object.geometry, material, format)); };
@@ -163,12 +165,13 @@ export function portPatched(node, shader, material, each = false) {
       };
     }
     const color = defines.USE_COLOR_ALPHA ? 'vec4' : 'vec3';
-    let skin = null;
+    let skin = null, batchPlace = null;
     const program = new Program(treeOf(shader.vertexShader, defines), (n, g, args) => {
       if (VERTEX_ONLY[n]) return { t: VERTEX_ONLY[n], n: n.startsWith('uv') ? uv(+n[2] || 0) : attribute(n, VERTEX_ONLY[n]) };
       if (n === 'color') return { t: color, n: geometry.attributes.color && material.vertexColors ? attribute('color', color) : TSL[color](1) };
       if (n === 'instanceColor') return { t: 'vec3', n: vec3(TSL.referenceAttribute('instanceColor', 'vec3')) };
       if (n === 'instanceMatrix') return { t: 'mat4', n: instance };
+      if (n === 'batchingMatrix' && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
       if (loose && n === 'gl_DrawID') return { t: 'int', n: TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex) };
       if (loose && n === 'getIndirectIndex()') return { t: 'float', n: entry(object._indirectTexture, args[0].n) };
       if (n === 'getIndirectIndex()') return { t: 'int', lit: 0 };
