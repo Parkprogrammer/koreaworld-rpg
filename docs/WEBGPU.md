@@ -69,6 +69,8 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 32. Reading a picture back is only possible later. `readTarget` (`public/ui/read-target.js`) then returns a promise, so put what uses the pixels into `whenRead(shots, done)`. It runs at once with WebGL.
 33. `TONE_MAPPING` is defined for the world and not for stills in a scene of their own, as in WebGL.
 34. A car in the game fills all 15 places. `tests/webgpu-pipeline.mjs` fails when the pipeline adds one. Look at `__koopPlaces` in a running game after changing car shaders or outputs.
+35. A place that draws one scene over another (home, train) passes all of them to `renderer.layers(scenes, camera, draw)`. Without it only the first scene goes through the picture and the rest is lost. `tests/webgpu-pipeline.mjs` draws a room in front of a street.
+36. Three keeps the renderer settings of all shadows in one shared object. A shadow that starts while another is being drawn must save and restore them itself, as `sun-cascades.js` does. Otherwise the picture freezes.
 
 ### Devices that cannot run it
 
@@ -88,7 +90,8 @@ The switch happens once for every device that has WebGPU, when every line below 
 | iPhone / 아이폰 | steady 30 fps or better, no reload for 10 minutes / 고른 30 fps 이상, 10분 동안 다시 열리지 않음 | not measured / 재기 전 |
 | Android / 안드로이드 | same / 같음 | not measured / 재기 전 |
 | Looks / 모습 | every parity scene passes, side by side at noon, sunset, night and rain at least as good / 모든 비교 장면 통과, 정오, 해 질 녘, 밤, 비에서 같거나 나음 | scenes pass, night lamps, reflections and GPU rain are on their way / 장면은 통과, 등불과 반사와 비는 작업 중 |
-| Places not looked at yet / 아직 안 본 곳 | platform, train, shop and home interiors, flight, swimming, rocket / 승강장, 열차, 가게와 집 안, 비행, 수영, 로켓 | open / 남음 |
+| Shop, home, metro hall and platform / 가게, 집, 지하철 대합실과 승강장 | same picture as WebGL High, no freeze / WebGL High와 같은 화면, 멈춤 없음 | done / 끝남 |
+| Places not looked at yet / 아직 안 본 곳 | train ride, flight, swimming, rocket / 열차 타기, 비행, 수영, 로켓 | open / 남음 |
 | Known gaps / 알려진 빈틈 | none / 없음 | Han River mirror off, night sky darker than WebGL, dark line in the sky while flying / 한강 거울 반사 꺼짐, 밤하늘이 WebGL보다 어두움, 비행 중 하늘의 검은 선 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one visit / 빌드 한 줄, 한 번만 쓰는 주소 | open / 남음 |
