@@ -163,6 +163,7 @@ const owners = [
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
+  [/^public\/npc\/(?:npc|npc-places|instance-uploads|ambient-crowd)\.js$/, ['npc-seoul-crossing', 'crowd-idle', 'crowd-grip', 'ambient-crowd']],
   [/^tests\/helpers\/crowd-budget\.mjs$/, ['crowd-budget-gate']],
   [/^public\/data\/parking\/p_-?\d+_-?\d+\.bin$/, ['parking-crossings']],
   // Inputs read indirectly by generators, or assembled from tile coordinates.

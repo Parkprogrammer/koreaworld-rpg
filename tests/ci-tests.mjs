@@ -95,6 +95,10 @@ for (const path of ['src/chunk-worker.js', 'src/worker-tables.js', 'public/struc
 for (const path of ['src/chunk-worker.js', 'public/structs/road-structs.js', 'public/structs/aewoljeong.js', 'public/structs/wolyeongji.js',
   'public/chunks/c_11_-13.bin', 'public/chunks/height_5_-7.bin']) assert.ok(names([path]).includes('aewoljeong.mjs'), path);
 assert.ok(names(['public/npc/ambient-crowd.js']).includes('korea-crowd-time.mjs'));
+for (const path of ['public/npc/npc.js','public/npc/npc-places.js','public/npc/instance-uploads.js','public/npc/ambient-crowd.js']) {
+  const selected = names([path]);
+  assert.ok(['npc-seoul-crossing','crowd-idle','crowd-grip','ambient-crowd'].every(key => selected.includes(key + '.mjs')), path);
+}
 assert.ok(names(['src/traffic/index.js']).includes('traffic-snu.mjs'));
 assert.ok(names(['src/traffic/index.js']).includes('traffic-fork-clearance.mjs'));
 assert.ok(names(['public/data/parking/p_-1_-1.bin']).includes('parking-crossings.mjs'));
