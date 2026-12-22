@@ -26,9 +26,13 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 
 ## In the street
 
-`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers and trolleys we draw ourselves; anybody too far away for joints of their own keeps today's.
+`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers, trolleys and dogs we draw ourselves.
 
-An umbrella that changes hands or covers two people is still today's model, with a new hand on its grip. `tests/people-street.mjs` checks all of it.
+An umbrella over two people leans towards the other one and is a fifth wider; when it changes hands the grip follows the point `npc-places.js` gives.
+
+`public/people/far-things.js` does the same for people too far away for joints of their own. It bakes the walk once more with the arm that holds something, and draws a lighter shape of the thing (about a tenth of the triangles) where the hand is at that step. `stage.far.put(name, matrix, colour)` places any one of these light things in the world for the frame.
+
+`public/people/dogs.js` draws the dogs: five breeds from `public/avatar-assets/dogs.bin` with fur in shells, stepping on their own feet. A dog pulls ahead or falls back on its leash, sniffs, sits when its owner stops, and stands on its own ground beside a kerb. How many dogs are of which breed is an estimate. `tests/people-street.mjs` checks all of it.
 
 ## Movements
 
@@ -80,5 +84,37 @@ An umbrella that changes hands or covers two people is still today's model, with
 - A wink and a tongue out are not kept as a lasting face.
 - Clapping, laughing and swimming are computed, not recorded.
 - In a thick coat the lower arm can sink a little into the chest in `think`.
+- Beyond the last level with joints the leash is not drawn, only the dog. Dogs do not meet or avoid each other.
 - The stroller is empty. Things in the hand do not bend and do not collide with other people.
 - In the shared crowd clear lenses of glasses are left out (only the frame is drawn).
+
+## The player in every place
+
+`public/people/player-moves.js` adds the movements that only the player makes: `leap`, `thrown`, `sprawl`, `sleep`, `stir`, `scrub`, `wash_face`, `wash_hair`, `pour`, `sort`, `pat`, `gamepad`, `sing`, `handle`, `grab`, `duck`, `tuck`, `drive`, `breaststroke_swim`, `crawl_swim`, `climb_out`.
+
+A place says what is being done and `player.js` picks the movement. Today's avatar reads none of this.
+
+| Where | Hint |
+|---|---|
+| home | `st.seat.doing` is the running activity; `HOME` in `player-moves.js` maps its key. `st.seat.indoors` puts slippers on |
+| shop seat | `st.seat.doing = { do: 'eat' }` for as long as the meal lasts |
+| car doors, being knocked down | `st.seat.doing = { do, arg: { k }, upright, still, off, lie }` |
+| at the wheel | `st.doing = { do: 'drive', sit }` |
+
+`upright` undoes the rigid lean of the whole person, `still` stops the walk, `off` and `lie` take away the shade on the ground. A citizen the player lives as keeps the face and clothes seen in the street until they are changed in the wardrobe.
+
+Test: `node tests/people-player.mjs`.
+
+## Shops, homes, stations and scooters
+
+`street.js` draws the guests of `npc.js` in every room. A guest says what is special about the place, and today's figures ignore all of it:
+
+| Field of the guest | Meaning |
+|---|---|
+| `duty` | works here: apron, name tag or white coat (`dressFor`) |
+| `inside` | `true`: no winter coat. `'home'`: house slippers as well |
+| `task` | `tray`, `serve`, `prep`, `till`: what the hands do (`habits.js`) |
+| `spoon`, `cup` | things of the table with `place()`: they follow the hand |
+| `deep` | metres from the seat to where the back reaches the cushion of a sofa. Short people stay at the edge |
+
+Riders of the traffic scooters are `public/traffic-ext/scooter-people.js`. A double that something else poses (`still()`) can name a far shape with `away: { clip, hips }`. `tests/people-places.mjs` checks these.

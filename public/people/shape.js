@@ -115,3 +115,10 @@ export function bareCloth(t, piece, above) {
 export function shadeOf(body, pieces) {
   const s = body.a.shade.slice(); for (const p of pieces) { const q = p.a.shade; for (let i = 0; i < q.length; i++) s[i] *= q[i]; } return s;
 }
+
+// The panels a garment was cut in, one number per point. uv is the flat pattern, so points joined by triangles share a panel.
+export function panelsOf(count, ...lists) {
+  const up = Int32Array.from({ length: count }, (_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (const t of lists) if (t) for (let i = 0; i < t.length; i += 3) { const a = top(t[i]); up[top(t[i + 1])] = a; up[top(t[i + 2])] = a; }
+  return up.map((_, i) => top(i));
+}

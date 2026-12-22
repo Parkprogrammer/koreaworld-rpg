@@ -5,7 +5,7 @@ import fabric
 import garment
 import tops_paint
 from fabric import Sheet, bend, folds, lay_out, seam
-from tops_paint import Trim, button_face, crease, creases, cuff_buttons, edges, line, middle, overlap, ribbing, zip_line
+from tops_paint import Trim, button_face, crease, creases, cuff_buttons, edges, hoodie_lines, line, middle, overlap, ribbing, zip_line
 
 SILVER = (.40, .41, .43)
 BODY = ('front', 'frontL', 'frontR', 'back')
@@ -180,14 +180,17 @@ def hide(q, base, colour=(.050, .042, .038), metal=(.36, .35, .33), pixels=2048)
     return dict(weave='pores', amt=.40, fuzz=0, rough=.50)
 
 
-def shell(q, base, colour=(.60, .60, .60), side=None, bands=(), tape=SILVER, yoke=None, pockets=0, rib=True, name=None, pixels=2048, weave='nylon', rough=.62, amt=.35):
-    """Zip jackets of thin cloth. side: colour of stripes down the sleeves, bands: heights of reflective tape from the hem, yoke: colour of the shoulders."""
+def shell(q, base, colour=(.60, .60, .60), side=None, bands=(), tape=SILVER, yoke=None, pockets=0, rib=True, name=None, sleeves=None, snaps=None, pixels=2048, weave='nylon', rough=.62, amt=.35):
+    """Zip jackets of thin cloth, with or without a hood. side: colour of stripes down the sleeves, bands: heights of reflective tape from the hem,
+    yoke: colour of the shoulders, sleeves: colour of the sleeves, snaps: colour of press studs instead of the zip."""
     T = Trim(q)
     for s in 'LR'[:pockets]: pocket(T, 'pocket' + s, 'front' + s, .055, -.19, .110, .125, .045)
     T.done(); S = Sheet(q, colour, pixels); S.trim = T; S.thread = th = np.array(colour) * .72; S.noise(.03, .02); S.noise(.0016, .02); low = q['panels']['back'].p[:, 1].min()
+    for n in ('sleeveL', 'sleeveR') if sleeves is not None else (): p = q['panels'][n].p; lo, hi = p.min(0) - .006, p.max(0) + .006; S.fill(n, np.array([lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]]), 0, sleeves)
     if yoke is not None:
         for n in ('frontL', 'frontR', 'back'): S.fill(n, np.array([[-.4, -.165], [.4, -.165], [.4, .05], [-.4, .05]]), .2, yoke); l = np.array([[-.4, -.165], [.4, -.165]]); S.shade(n, l, .004, .75, .001); S.stitches(n, l + [0, .004], np.array(yoke) * .7)
-    edges(S, skip=('pocketL', 'pocketLF', 'pocketR', 'pocketRF'), rows=(.0045,), thread=th, gain=.82, ends=() if 'rib0' in q['panels'] else ('hem', 'wrist')); creases(S, 3.2, .013)
+    if 'hood' in q['panels']: hoodie_lines(S, th)
+    edges(S, skip=('pocketL', 'pocketLF', 'pocketR', 'pocketRF', 'hood'), rows=(.0045,), thread=th, gain=.82, ends=() if 'rib0' in q['panels'] else ('hem', 'wrist')); creases(S, 3.2, .013)
     if side is not None:
         for s in 'LR':
             p = q['panels']['sleeve' + s].p; [S.line('sleeve' + s, np.array([[x, p[:, 1].min()], [x * .6, p[:, 1].max()]]), .011, .3, side, soft=.0003) for x in (-.012, .012)]
@@ -198,7 +201,11 @@ def shell(q, base, colour=(.60, .60, .60), side=None, bands=(), tape=SILVER, yok
     for s, g in (('L', 1), ('R', -1)):
         n = 'front' + s; l = np.array([[g * .115, low + .175], [g * .155, low + .045]]); S.line(n, l, .0024, -1.3, soft=.0006); S.shade(n, l, .006, .62, .0015); S.stitches(n, l - [g * .006, 0], th)
         if s in 'LR'[:pockets]: pocket_lines(S, 'pocket' + s, n, th)
-    zip_line(S); S.save(base); q['c'] = T.fold(np.clip(1 + folds(q) * 42, .6, 1.2))[:, None] * np.ones(3)
+    if snaps is None: zip_line(S, names=('frontL', 'frontR') + (() if 'hood' in q['panels'] else ('neck0', 'neck3')))
+    else:
+        e = S.edge('frontL', 'cfNeck', 'cfHem'); S.stitches('frontL', S.inside('frontL', e, .026), th); S.shade('frontL', S.inside('frontL', e, .001), .005, .62, .0015); c = np.linspace(0, 6.283, 24); m = S.inside('frontL', e, .013); L = tops_paint.width(m)
+        for u in np.linspace(.020, L[-1] - .020, 6): o = tops_paint.at(m, u); S.shade('frontL', o + .0085 * np.c_[np.cos(c), np.sin(c)], .003, .7, .001); S.fill('frontL', o + .0072 * np.c_[np.cos(c), np.sin(c)], 1.4, snaps); S.fill('frontL', o + .0030 * np.c_[np.cos(c), np.sin(c)], -.6, np.array(snaps) * .8)
+    S.save(base); q['c'] = T.fold(np.clip(1 + folds(q) * 42, .6, 1.2), ('hood',) if 'hood' in q['panels'] else (), .72, .03)[:, None] * np.ones(3)
     return dict(weave=weave, amt=amt, fuzz=0 if weave == 'nylon' else .25, rough=rough)
 
 

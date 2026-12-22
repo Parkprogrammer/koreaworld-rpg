@@ -23,6 +23,7 @@ import hair
 import marks
 import mh
 import pack
+import ready
 import rig
 import shoes
 import shoes_paint
@@ -141,6 +142,7 @@ class Library:
     def worn(self, s, name):
         """Drape a piece together with what belongs under it."""
         F = self.figure(s); g = cast.WARDROBE[name]; g = {**cast.WARDROBE[g['like']], **g} if 'like' in g else g
+        if 'ready' in g: return g, ready.make(F, g['ready'], self.a.ready, [self.worn(s, k)[1] for k in g.get('over', [])], g.get('cage') and self.worn(s, g['cage'])[1], **g.get('fit', {}))
         if g['kind'] == 'skin': return g, bottoms.second_skin(F, **g['sew'].get(s, {}))
         stack = [cast.WARDROBE[k] | {'name': k} for k in (g.get('over', []) if isinstance(g.get('over', []), list) else g['over'][s])] + [g | {'name': name}]
         sh = F.shoes; key = (s, tuple(x['name'] for x in stack))
@@ -150,18 +152,20 @@ class Library:
 
     def piece(self, s, name, g, q, trousers=False, extra=None):
         """Save one sewn piece: shape, folds, weights, what it hides and how it shades the skin beside it."""
-        F = self.figure(s); q = fabric.lay_out(q); q['n'] = garment.normals(q['v'], q['t']); tex = f'{self.a.out}/{name}-{s}'
-        fx = (shoes_paint.leather if g['paint'] == 'leather' else getattr(fabric, g['paint']))(q, tex, **g.get('look', {}))
+        F = self.figure(s); q = q if 'sheets' in q else fabric.lay_out(q); q['n'] = garment.normals(q['v'], q['t']); tex = f'{self.a.out}/{name}-{s}'
+        fx = (ready.paint if 'ready' in g else shoes_paint.leather if g['paint'] == 'leather' else getattr(fabric, g['paint']))(q, tex, **g.get('look', {}))
         slack = None
         if g.get('kind') in wear.ROUND: W, slack = bottoms.hang(q, F, .034 if g.get('over') else .014)
         else: W = self.skirt(q, F) if g.get('kind') in wear.SKIRTED else q['W']
         i4, w4 = F.rig.top4(W); ti, tw = tie(q.get('near', q['v']), F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
         sat, seen = {}, {}
         short = bool(next(iter((g.get('sew') or {'': {}}).values()), {}).get('crop')) and g.get('kind') == 'trousers'
-        if short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in wear.ROUND; sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, g.get('room', .006 if skirt_ or short else .013), .14 if g['kind'] == 'dress' else None if skirt_ or short else .22)
+        if q.get('cage'):
+            c = q['cage']; c4, cw = F.rig.top4(bottoms.hang(c, F, .014)[0]); knees = g.get('knees', .10); skirt_ = True; sat, seen = sit.follow(q, i4, w4, c, dict(rig=F.rig, poses=sit.drape(F, c, c4, cw, ['sit', 'crossL'], knees, .006)[1]))
+        elif short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in wear.ROUND; sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, g.get('room', .006 if skirt_ or short else .013), .14 if g['kind'] == 'dress' else None if skirt_ or short else .22)
         hide, out = garment.covered(F.bv, F.bn, [one], edge=.04); names, P = F.rig.names, F.rig.P
         if q.get('hide') is not None: hide, out = q['hide'].copy(), out & False                               # a shoe knows what is inside it
-        else: hide |= garment.dressed(F.bv, F.bw, names, P, [] if trousers else [one], [one] if trousers else [])
+        elif not g.get('bare'): hide |= garment.dressed(F.bv, F.bw, names, P, [] if trousers else [one], [one] if trousers else [])
         near = np.zeros(len(F.bv), bool); deep = near; shown = near.copy()
         if not trousers and g['paint'] != 'leather':                    # skin near an open edge stays: one can look into a neckline or a cuff
             rim = q['v'][sit.rim(q)]; rim = rim[rim[:, 1] > P['UpperLeg.L'][1] + .08]; d = cKDTree(rim).query(F.bv)[0]; near = (d < .05) | self.neck(F, rim); hide &= ~near; out &= ~near; deep = (d < np.where(garment.along(F.bv, P, F.bw, names) > .5, .010, .022)) | self.opening(F, rim)
@@ -176,17 +180,19 @@ class Library:
             loose = wear.arms(q); [loose.__setitem__(slice(q['at'][n], q['at'][n] + len(p.p)), True) for n, p in q['panels'].items() if n.startswith(('tail', 'loop', 'strap'))]; hem = np.quantile(q['v'][~loose, 1], .02) + .012; trunk = garment.along(F.bv, P, F.bw, names) < .02; neck = rim[(abs(rim[:, 0]) < .12) & (rim[:, 1] > P['Abdomen'][1])][:, 1].min(initial=9); under |= trunk & (F.bv[:, 1] > hem) & (F.bv[:, 1] < max(P['Abdomen'][1], neck - .025 if neck < 9 else 0)); under &= ~(trunk & (F.bv[:, 1] <= hem))          # but nothing below the hem
         if g.get('kind') == 'skin': under[:] = False                    # socks and boots go over tights
         under &= ~shown
-        if not trousers and g['paint'] != 'leather' and 'sleeveL' not in q['panels']: k = garment.along(F.bv, P, F.bw, names) >= .02; hide &= ~k; under &= ~k          # arms of a sleeveless piece
+        if not trousers and g['paint'] != 'leather' and 'sleeveL' not in q['panels'] and not q.get('sleeves'): k = garment.along(F.bv, P, F.bw, names) >= .02; hide &= ~k; under &= ~k          # arms of a sleeveless piece
         if g.get('kind') == 'apron': k = (F.bv[:, 2] > P['Chest'][2] - .02) & (F.bn[:, 2] > .1) & ~shown; hide = hide & False; under = garment.covered(F.bv, F.bn, [one], edge=.035)[0] & k          # open behind: only what lies right under it
         lods = [q['t']] + levels(q['v'], q['t'], (.35, .1))
         A = {'position': (q['v'], 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([q['uv'][:, 0], q['uv'][:, 1]], 1), 'u2', 1 / 65535), 'weld': q['weld'].astype('u2' if len(q['v']) < 65536 else 'u4'),
              'fold': (q['c'].clip(0, 1.27), 'u1', .005), 'hides': (hide + 2 * out + 4 * under + 8 * near).astype('u1'), 'shade': (shade, 'u1', 1 / 255)}
-        A |= {k: (d, 'i2', 5e-4) for k, d in sat.items()}
+        A |= {k: (d, 'i2', 5e-4) for k, d in sat.items()} | {k + '.n': oct16(seen[k]['turn']) for k in sat}
         if under.any() and g['paint'] != 'leather' and g.get('kind') != 'skin': A['tuck'] = (hair.smooth(-cKDTree(F.bv[under]).query(F.bv)[0], -.055, -.012), 'u1', 1 / 255)          # how much looser cloth below is pressed to the body here
         if g.get('kind') == 'apron': band = np.concatenate([q['v'][q['at'][f'band{i}']:][:len(q['panels'][f'band{i}'].p)] for i in range(4)]); A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(band).query(F.bv)[0], -.09, -.04)), 'u1', 1 / 255)          # the tie draws a shirt in all around
+        if g.get('kind') == 'work-vest': A['tuck'] = (np.maximum(A['tuck'][0], hair.smooth(-cKDTree(q['v']).query(F.bv)[0], -.095, -.060) * (garment.along(F.bv, P, F.bw, names) < .03)), 'u1', 1 / 255)          # it lies on a padded jacket and presses it down, over the shoulders too
+        if g.get('kind') == 'coat': y = np.quantile(q['v'][:, 1], .02); k = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; A['tuck'] = (np.maximum(A['tuck'][0], .8 * k * hair.smooth(F.bv[:, 1], y + .02, y + .14)), 'u1', 1 / 255)          # and so do close-cut ones, or they come through its lap
         if g.get('kind') == 'robe': y = P['LowerLeg.L'][1]; k = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; A['tuck'] = (np.maximum(A['tuck'][0], k) * hair.smooth(F.bv[:, 1], y - .34, y - .08), 'u1', 1 / 255)          # wide trousers lie close to the leg over the knee and get their width back below it
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
-        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({'loose': 1} if g.get('loose') else {}), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
+        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({'loose': 1} if g.get('loose') else {}), **({'legs': 1} if g.get('kind') in ('coat', 'robe') else {}), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
         for part in ('c', 'n'):
             im = Image.open(f'{tex}-{part}.png').convert('RGB')
             im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4)
@@ -219,7 +225,7 @@ class Library:
         return W
 
     def clothing(self, s, name):
-        if name in cast.SHOES: F = self.figure(s); return self.piece(s, name, cast.SHOES[name], shoes.pair(name, F.bv, F.bt, F.bw, F.rig.names, F.rig.P))
+        if name in cast.SHOES: F = self.figure(s); g = cast.SHOES[name]; return self.piece(s, name, g, ready.shoes(F, g['ready'][s], self.a.ready) if 'ready' in g else shoes.pair(name, F.bv, F.bt, F.bw, F.rig.names, F.rig.P))
         g, q = self.worn(s, name); self.piece(s, name, g, dict(q), g['kind'] in ('trousers', 'skin', 'skirt', 'chima'))
 
     # ---- hair
@@ -235,7 +241,7 @@ class Library:
         d, i = cKDTree(gv).query(v, 6); w = 1 / (d + .01) ** 2; w /= w.sum(1, keepdims=True); on = hair.smooth(-d[:, 0], -.05, -.015) * (1 - up) * .85        # where hair lies on the shoulder it moves with the shoulder
         W = W * (1 - on)[:, None] + np.einsum('nk,nkj->nj', w, q['W'][i]) * on[:, None]; bind = wear.unpose(b, v, W); turn = lambda d_: self.turned(b, v, d_, W, bind)
         i4, w4 = F.rig.top4(W); ti, tw = tie(bind, F.bv[F.head]); ti = np.where(F.head)[0][ti].astype('u2'); line = st.get('hairline') or (hair.LINE_M if st.get('line') == 'm' else hair.LINE_F)
-        flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 6, 1 if st.get('line') == 'm' else 4), 0); scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
+        flat = hair.Head(F.bv, F.bt[:1], F.bn, top, F.bv[:4], F.bn[:4]); flat.c = H.c; scalp = np.where(F.bv[:, 1] > top - .12, flat.scalp(F.bv, line, 9 if st.get('tight') else 6, 6 if st.get('tight') else 1 if st.get('line') == 'm' else 4), 0); scalp[(abs(F.bv[:, 0]) > (.083 if s == 'm' else .077) - .004) & (F.bv[:, 1] < H.c[1] + .004)] = 0          # not the ears
         ids = np.where(F.head)[0]; shade = np.ones(len(F.bv)); shade[ids] = (self.light(F, ids, bind, t[::3]) / np.maximum(self.light(F, ids), .05)).clip(0, 1); shade[ids] = face.even(shade[ids], self.local(F.bt, ids), 1)
         A = {'position': (bind, 'i2', 1e-4), 'normal': oct16(turn(n)), 'tangent': oct16(turn(tan)), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([uv[:, 0], uv[:, 1]], 1).clip(0, 1), 'u1', 1 / 255), 'depth': (np.c_[depth, 1 - up], 'u1', 1 / 255),
              'sway': (sway * (1 - on * .8), 'u1', 1 / 255), 'scalp': (scalp, 'u1', 1 / 255), 'shade': (shade, 'u1', 1 / 255), 'lod0': t.astype('u2' if len(v) < 65536 else 'u4'), 'swapAt': np.where(F.head)[0].astype('u2'), 'swap': ((G.bv - F.bv)[F.head], 'i2', 1e-4),          # the way to the same points of the other body, so either sex can wear it
@@ -248,7 +254,7 @@ class Library:
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--hair', help='folder with the borrowed MakeHuman hair, see HAIR-CREDITS.md'); p.add_argument('--store'); p.add_argument('names', nargs='*')
+    p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--hair', help='folder with the borrowed MakeHuman hair, see HAIR-CREDITS.md'); p.add_argument('--store'); p.add_argument('--ready', default=os.path.expanduser('~/.cache/koop-ready'), help='where ready-made garments are kept once downloaded'); p.add_argument('names', nargs='*')
     a = p.parse_args(); L = Library(a)
     todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_'] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:

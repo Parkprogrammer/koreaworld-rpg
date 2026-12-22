@@ -223,6 +223,29 @@ def work_boots(q, base, colour, pixels, sole=(.040, .037, .034), thread=(.52, .4
     return P.done(base, weave='pores', amt=.34, fuzz=0, rough=.58)
 
 
+def long_boots(q, base, colour, pixels, sole=(.028, .024, .022), thread=(.36, .34, .31), metal=(.40, .39, .37)):
+    """Leather boot up to the calf with a zip at the inner side."""
+    P = Paint(q, colour, pixels); S = P.S; S.noise(.03, .02); P.grain(deep=.045); h = P.made.shaft_rows; p = q['panels']['shaft'].p; a, b = p[:, 0].min(), p[:, 0].max(); w = b - a; top = h[-4]
+    for x in (a, b): S.line('shaft', np.array([[x, 0], [x, top]]), .0024, -.6, soft=.0006); S.stitches('shaft', np.array([[x + .003 * np.sign(-x), 0], [x + .003 * np.sign(-x), top]]), thread, .0019, .0008, .0005)
+    z = np.array([[a + w * .25, .004], [a + w * .25, top - .006]]); S.shade('shaft', z, .006, .7, .002); S.line('shaft', z, .0030, -.8, metal, soft=.0005); [S.stitches('shaft', z + [d, 0], thread, .0019, .0008, .0005) for d in (-.007, .007)]
+    S.stitches('shaft', np.array([[a, top - .003], [b, top - .003]]), thread, .0019, .0008, .0005); S.shade('shaft', np.array([[a, .010], [b, .010]]), .022, .88, .010)
+    for y, k in ((.022, .8), (.038, 1.), (.056, .6)): x = np.linspace(a, b, 60); S.line('shaft', np.c_[x, y + .005 * np.sin(x * 70 + y * 90)], .006, -k, soft=.004)          # soft folds over the ankle
+    for g in ('In', 'Out'): P.seam(g, [(.33, 1), (.27, .55), (.24, 0)], thread, (.0020,)); S.shade('upper' + g, P.path(g, [(.9, .2), (.98, .5), (1, .9)]), .03, .90, .012)
+    P.creases(4, -.28, (.63, .72)); P.lining((.30, .24, .18)); P.welt(None, sole, (.10, .09, .08), np.array(sole) * .8, [(.0055, -.4), (.0105, -.3), (.0155, -.3)])
+    return P.done(base, weave='pores', amt=.32, fuzz=0, rough=.46)
+
+
+def fur_boots(q, base, colour, pixels, sole=(.40, .34, .26), thread=(.50, .47, .42), lining=(.74, .69, .60)):
+    """Soft suede boot with a woolly lining that shows at the top."""
+    P = Paint(q, colour, pixels); S = P.S; S.noise(.05, .05); S.noise(.0022, .05); h = P.made.shaft_rows; p = q['panels']['shaft'].p; a, b = p[:, 0].min(), p[:, 0].max(); top = h[-4]; R = S.R
+    for g in ('In', 'Out'): P.seam(g, [(.80, 0), (.78, .35), (.74, .7), (.72, 1)], thread, (.0026,), flip=-1); P.seam(g, [(.13, 1), (.14, .6), (.15, 0)], thread, (.0026,)); S.shade('upper' + g, P.path(g, [(.9, .2), (.98, .5), (1, .9)]), .03, .88, .012)
+    for x in (a, b): S.line('shaft', np.array([[x, 0], [x, top]]), .006, .8, soft=.0015); S.shade('shaft', np.array([[x, 0], [x, top]]), .009, .74, .003)
+    P.band('shaft', lining, top - .010)
+    for _ in range(5000): c = np.array([R.uniform(a, b), R.uniform(top - .012, h[-1])]); S.line('shaft', np.array([c, c + R.normal(size=2) * .002]), .0014, R.uniform(.2, .9), soft=.0004)
+    P.creases(4, -.30, (.60, .70)); P.lining(lining); P.welt(None, sole, None, np.array(sole) * .8, [(.0060, -.6)])
+    return P.done(base, weave='wool', amt=.30, fuzz=.35, rough=.96)
+
+
 def gomusin(q, base, colour, pixels):
     """Rubber shoe worn with hanbok: one smooth piece with a thin rim, sole in the same colour."""
     P = Paint(q, colour, pixels); S = P.S; S.noise(.02, .02); c = np.array(colour)
