@@ -123,12 +123,12 @@ export function impactSound(kind, speed, breaks = false) {
 }
 
 
-// 지나가는 차의 엔진 고리. 차종은 traffic-meta agentSpec 의 kind. 전기차는 바퀴 소리만(시내버스의 전기 비중은 배기 김과 같은 값). air: 공기 브레이크를 쓰는 큰 차
-const MOTO = new Set(['delivery', 'moto', 'meal', 'post']), HEAVY = new Set(['coach', 'dump', 'container', 'mixer', 'garbage', 'firetruck', 'sweeper', 'crane', 'excav']), LIGHT_DIESEL = new Set(['truck', 'tow']);
+// 지나가는 차의 엔진 종류(재생은 street.js). 차종은 traffic-meta agentSpec 의 kind. 전기차는 바퀴 소리만(시내버스의 전기 비중은 배기 김과 같은 값). air: 공기 브레이크를 쓰는 큰 차
+const MOTO = new Set(['delivery', 'moto', 'meal', 'post']), HEAVY = new Set(['coach', 'dump', 'container', 'mixer', 'garbage', 'firetruck', 'sweeper', 'crane', 'excav']), LIGHT_DIESEL = new Set(['truck', 'tow', 'ambulance', 'schoolvan']);
 export function passBy(a) {
   const big = !!a.isBus || HEAVY.has(a.kind);
-  if (electric(a)) return { name: 'traffic_ev', hz: 0, gain: .1, air: big };
-  if (MOTO.has(a.kind)) return { name: 'traffic_moto', hz: 70, gain: .2, air: false };
-  if (big || LIGHT_DIESEL.has(a.kind)) return { name: 'traffic_diesel', hz: 32, gain: big ? .3 : .24, air: big };
-  return { name: 'traffic_near', hz: 45, gain: .22, air: false };
+  if (electric(a)) return { kind: 'ev', air: big };
+  if (MOTO.has(a.kind)) return { kind: 'moto', air: false };
+  if (big || LIGHT_DIESEL.has(a.kind)) return { kind: 'diesel', air: big };
+  return { kind: 'car', air: false };
 }
