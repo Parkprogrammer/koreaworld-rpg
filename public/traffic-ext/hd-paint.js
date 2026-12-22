@@ -17,6 +17,8 @@ const cell = (i, j) => i * 131072 + j;
 // Flag 4 alone is a roundabout. Flags 2 and 4 together mean curbside bus lane.
 const oneWay = code => (code&1) || (code&6)===4;
 
+const laneCount=(code,span,one)=>(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
+
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
 // the source face, so even across sloping triangle seams paint never bridges air.
 function clip(poly, out, length, u, v, limit) {
@@ -457,7 +459,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const ac=5*((1-wb-wf)*uv[2*a]+wb*uv[2*b]+wf*uv[2*f]);
     const one=oneWay(code), half=floor(code/16)*.1;
     const span=one ? max(2.8,2*half-1) : max(2.2,half-.5);
-    const count=(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
+    const count=laneCount(code,span,one);
     const across=one ? ac+half-.5 : abs(ac), nr=Math.round(across*count/span);
     // Always reject misplaced parallel lines. On a two-way road with
     // a single divider per side, defer skewed dashes until all clipped
@@ -795,6 +797,50 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     return true;
   }
+  // The lanes that the road shader draws by itself, decoded from the vertex colour as the shader does.
+  // start is where the first lane begins, in metres from the centre of the road.
+  function ownLanes(code,red,blue) {
+    let bits=floor(max(0,-4*red));
+    const one=oneWay(code),bus=bits>=131072;
+    if(bus)bits-=131072;
+    const m=floor(bits/512),band=floor((m-1)/9);
+    let gap=3+(m-1)%9;
+    gap+=max(0,gap-7)+max(0,gap-8);
+    if(gap>=11)gap++;
+    const w=floor(bits/256)%2-(bus?11+gap:m),median=max(0,-.05*(w+1));
+    const wide=bus?.5*(band-13+max(0,band-20)):0,shift=.5*wide,half=floor(code/16)*.1+shift;
+    const shared=one && median>=.49,island=!one && blue&32?median:0;
+    const span=one?max(2.8,2*half-1):max(2.2,half-.5-island),lane=span/laneCount(code,span,one);
+    if(!shared)return {one,start:one?.5-half:island,lane,count:Math.round(span/lane),shift};
+    const x=(blue&1?2:floor(bits/64)%2)-(bus?max(3,-w-11):0),origin=x<-1.5?median-.05*x:median;
+    return {one,start:origin-half,lane:3.15,shift,
+      count:min(laneCount(code,span,one)+max(0,floor(wide/3.15+.5)),floor((span+.5-origin)/3.15+.35))};
+  }
+  // Where the survey has no lane lines the road draws its own, up to half a lane off the city's arrows.
+  // Move an arrow to the middle of its drawn lane. One on a line goes to the other side if that is taken.
+  function arrowSpot([x,z,u,v],laid) {
+    for(const t of grid.get(cell(floor(x/16),floor(z/16)))||[]) {
+      if(t.corner || t.code<10 || t.code&8 || abs(t.dx*u+t.dz*v)>.17)continue;
+      const {a,b,f}=t,ax=p[3*a],az=p[3*a+2],bx=p[3*b]-ax,bz=p[3*b+2]-az,fx=p[3*f]-ax,fz=p[3*f+2]-az;
+      const det=bx*fz-bz*fx,wb=((x-ax)*fz-(z-az)*fx)/det,wf=(bx*(z-az)-bz*(x-ax))/det;
+      if(!(wb>=0 && wf>=0 && wb+wf<=1))continue;
+      const {one,start,lane,count,shift}=ownLanes(t.code,c[3*a],c[3*a+2]);
+      // Signed metres from the centre, in the direction (t.dx, t.dz) and in the road's own.
+      const s=x*t.dx+z*t.dz+t.offset,sign=one?(t.positive?1:-1):s<0?-1:1;
+      const across=(one?sign*s+shift:abs(s))-start,at=across/lane;
+      if(count<2 || at<=0 || at>=count)return [x,z];
+      const nr=max(1,min(count-1,Math.round(at)));
+      const slot=one || sign*(t.positive?1:-1)<0?nr-1:-nr,bit=4<<((slot%3+3)%3);
+      if([a,b,f].some(i=>c[3*i+2]&bit))return [x,z];
+      const first=floor(at),near=abs(at-nr)*lane<.95;
+      for(const n of near?[first,2*nr-1-first]:[first]) {
+        const move=sign*((n+.5)*lane-across),X=x+move*t.dx,Z=z+move*t.dz;
+        if(!laid.some(([q,r])=>hypot(q-X,r-Z)<1.8))return [X,Z];
+      }
+      return [];
+    }
+    return [x,z];
+  }
   // Three (index, margin) pairs per axis. The transverse byte and the
   // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
   function commit(bar,mask) {
@@ -1105,8 +1151,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     return true;
   });
   // Surveyed lane arrows, last so that they never use up the room of the lines. An arrow is laid whole or not at all.
-  for(const [x,z,u,v,kind] of hd.arrows||[]) {
-    if(bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
+  const laid=[];
+  for(const row of hd.arrows||[]) {
+    const [,,u,v,kind]=row,[x,z]=arrowSpot(row,laid);
+    if(!Number.isFinite(x) || bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
     // An estimated crossing brings its own stop bar and arrows.
     if(pads.some(b=>{
       const s=(x-b.x)*b.dx+(z-b.z)*b.dz;
@@ -1115,7 +1163,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const start=out.detail.length, startI=out.idx.length;
     if(!arrowParts(kind).every(part=>
       stamp(x+v*part.u+u*part.v,z-u*part.u+v*part.v,u,v,part.w,part.h,3,WHITE,0,0,undefined,false,false,part)))rewind(start,startI);
-    else if(out.detail.length>start)stats.arrows=(stats.arrows||0)+1;
+    else if(out.detail.length>start) {
+      stats.arrows=(stats.arrows||0)+1;
+      laid.push([x,z]);
+    }
   }
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.

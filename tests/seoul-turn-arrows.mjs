@@ -164,11 +164,11 @@ assert.ok(Math.abs(size(1) - size(2)) < 1e-9 && Math.abs(size(3) - size(4)) < 1e
 assert.deepEqual([arrowShapes(10), arrowShapes(11)], [[], []]);
 // Painted on a sloping 13 m road, a left arrow keeps its area, lies on the surface and points to the driver's left.
 {
-  const at = z => .05 * z, code = 65 * 2 * 16 + 1, road = {
+  const at = z => .05 * z, code = 65 * 16 + 1, make = () => ({
     pos: new Float32Array([-6.5, at(20), 20, 6.5, at(20), 20, 6.5, at(-20), -20, -6.5, at(-20), -20]), norm: new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0]),
     col: new Float32Array(12).fill(1), uv: new Float32Array([-1.3, 0, 1.3, 0, 1.3, 8, -1.3, 8]),
-    detail: new Float32Array(4).fill(code), idx: new Uint32Array([0, 1, 2, 0, 2, 3]) };
-  const stats = applyHdPaint(road, { arrows: [[2, 0, 0, -1, 1], [6.4, 0, 0, -1, 0]] });
+    detail: new Float32Array(4).fill(code), idx: new Uint32Array([0, 1, 2, 0, 2, 3]) }), road = make();
+  const stats = applyHdPaint(road, { arrows: [[1.7, 0, 0, -1, 1], [6.4, 0, 0, -1, 0]] });
   assert.equal(stats.arrows, 1, 'an arrow over the kerb is left out whole');
   let area = 0, left = 0;
   for (let i = 0; i < road.idx.length; i += 3) {
@@ -176,10 +176,23 @@ assert.deepEqual([arrowShapes(10), arrowShapes(11)], [[], []]);
     if (road.detail[f[0]] !== 3) continue;
     const [a, b, c] = f.map(k => [road.pos[3 * k], road.pos[3 * k + 2], road.pos[3 * k + 1]]);
     area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
-    for (const [x, z, y] of [a, b, c]) { assert.ok(y - at(z) > .01 && y - at(z) < .04); left = Math.min(left, x - 2); }
+    for (const [x, z, y] of [a, b, c]) { assert.ok(y - at(z) > .01 && y - at(z) < .04); left = Math.min(left, x - 1.5); }
   }
   assert.ok(Math.abs(area - size(1)) < .01, 'painted ' + area + ' of ' + size(1));
   assert.ok(left < -.7);
+  // Four 3 m lanes drawn by the road itself: arrows on the line between two lanes move into one lane each.
+  const own = make(), centres = [];
+  assert.equal(applyHdPaint(own, { arrows: [[.2, 0, 0, -1, 0], [.3, .5, 0, -1, 0], [.1, 1, 0, -1, 0]] }).arrows, 2, 'no third lane beside this line');
+  for (let i = 0; i < own.detail.length; i++) if (own.detail[i] === 3) centres.push(own.pos[3 * i]);
+  for (const side of [-1, 1]) {
+    const xs = centres.filter(x => x * side > 0);
+    assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 1.5 * side) < .02, 'arrow centred at ' + xs);
+  }
+  // A surveyed line there means that the lanes are the survey's own.
+  const surveyed = make();
+  for (let i = 0; i < 4; i++) surveyed.col[3 * i + 2] = 28;
+  applyHdPaint(surveyed, { arrows: [[.2, 0, 0, -1, 0]] });
+  assert.ok(surveyed.pos.some((x, i) => i % 3 === 0 && surveyed.detail[i / 3] === 3 && Math.abs(x - .2) < .1));
 }
 
 // 5. Verify zero banned punctuation (U+2014, U+2013, U+00B7) in all new/changed files
