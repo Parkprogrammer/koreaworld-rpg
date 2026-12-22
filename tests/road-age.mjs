@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { busLane, busWords } from '../public/structs/bus-words.js';
 import { install, installGround } from '../scripts/patches/road-age.mjs';
 
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
@@ -20,7 +21,25 @@ assert.match(part.color_fragment, /if\(uRoadAge\*uTrace>\.5&&stRoad>\.5&&rdFw<\.
 // A 1.8 m pavement keeps clear of the guide line, and a 3 m one holds all of it.
 const guide = +part.color_fragment.match(/isTac=1\.-S\(\.15-ax,\.15\+ax,abs\(cw-([\d.]+)\)\)/)[1];
 assert.ok(guide - .15 > 1.8 && guide + .35 < 3, 'guide line at ' + guide);
-
+// Words on the bus lanes: in the lane, one set about every 60 m, clear of crossings, junctions and road ends.
+{
+  const P = Array.from({ length: 81 }, (_, i) => [0, -3 * i]), road = { pos: [], uv: [], col: [], detail: [] };
+  // A one-way carriageway of four lanes, 13 m wide, driving north (-z). Its left edge is at x = -6.5.
+  for (const [i, [, z]] of P.entries()) for (const x of [6.5, 0, -6.5]) {
+    road.pos.push(x, 0, z); road.uv.push(x / 5, -z / 5); road.detail.push(65 * 16 + 3); road.col.push(.3, i > 74 ? .5 : 1, 0);
+  }
+  const ribbon = { r: { o: 1, u: 4, w: 13 }, P, n: 3, start: 0 }, zebra = [0, -70, 0, 1, 7, 2];
+  const words = busWords([ribbon], road, [zebra, null]);
+  assert.ok(words.length >= 2, words.length + ' sets');
+  for (const [i, [x, z, u, v]] of words.entries()) {
+    assert.ok(x > -6.5 + .8 && x < -6.5 + 3.5, 'in the lane by the median: ' + x);
+    assert.ok(u === 0 && v === -1 && Math.abs(z + 70) >= 14 && z < -6 && z > -223);
+    if (i) assert.ok(Math.abs(z - words[i - 1][1]) >= 60);
+  }
+  assert.deepEqual(busWords([{ ...ribbon, r: { o: 1, w: 13 } }], road), []);
+  // The shader and the placement read the shared median from the same bits.
+  assert.equal(busLane(65 * 16 + 1, .3, 0, 6.5), null);
+}
 const { data, info } = await sharp(readFileSync(new URL('../public/textures/road_age.webp', import.meta.url))).raw().toBuffer({ resolveWithObject: true });
 const n = info.width, at = (x, y, c) => data[(y * n + x) * 3 + c];
 assert.deepEqual([n, info.height, info.channels], [1024, 1024, 3]);
