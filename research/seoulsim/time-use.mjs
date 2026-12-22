@@ -54,3 +54,19 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     for (let i = 0; i < N; i++) { if (!EMP.has(ROLES[P.role[i]])) continue; n++; const k = CS.daySchedule(P, i, 2, false, seg); for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; } }
     CS.setLeave(0); console.log('in the game (annual leave on), employed roles working on a weekday:', (100 * w / n).toFixed(1) + '%'); }
 }
+// 133회차: 한 주(평일 5, 토, 일) 평균으로 본 일터에 있는 시간. 조사(2024년 생활시간조사)는 취업자의 일 5시간 5분, 모든 사람 3시간 7분인데
+//   조사는 일한 시간이고 모형은 일터에 있는 시간(점심과 쉬는 시간 포함)이라 정의가 다르다 (topics/agent-based-modeling.md Q7).
+for (const game of [false, true]) {
+  const EMP = new Set(['WORKER', 'SHOPKEEPER', 'NIGHT']); CS.setLeave(game ? CS.LEAVE_DAY : 0);
+  let emp = 0, hw = 0, all = 0;
+  for (let d = 0; d < 7; d++) {
+    CS.setWeekendDow(game ? () => (d === 6 ? 0 : d === 5 ? 6 : d + 1) : null);
+    for (let i = 0; i < N; i++) {
+      const k = CS.daySchedule(P, i, 10 + d, d >= 5, seg), e = EMP.has(ROLES[P.role[i]]); let h = 0;
+      for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) h += seg[s * 5 + 1] - seg[s * 5];
+      all += h; if (e) { hw += h; if (!d) emp++; }
+    }
+  }
+  console.log(game ? 'week mean with the game rules (Sunday, annual leave):' : 'week mean without them:', 'at work per employed role', (hw / 7 / emp).toFixed(2), 'h a day, per person', (all / 7 / N).toFixed(2), 'h a day');
+}
+CS.setLeave(0); CS.setWeekendDow(null);
