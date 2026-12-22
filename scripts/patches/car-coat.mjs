@@ -19,7 +19,7 @@ import { minifyGLSL } from '../vite-glsl-minify.mjs';
 const glsl = s => minifyGLSL(s, false).trim();
 
 const helpers = `
-uniform float uWet;
+uniform float uWet,uVSnow;
 float ctH(vec3 v){v=fract(v*.1031);v+=dot(v,v.zyx+31.32);return fract((v.x+v.y)*v.z);}
 float ctN(vec2 v){
   vec2 a=floor(v),t=fract(v);t=t*t*(3.-2.*t);
@@ -35,19 +35,19 @@ vec2 ctDrop(vec2 v){
 // ctP: the point on the car (metres, y up from the road). ctKind: 0 trim, 1 paint, 2 glass, 3 lamp cover, 4 wheel.
 // ctSeed: 0 to 1 per car. ctArch: spray around the wheels.
 const surface = `
-float ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.;
+float ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.,ctSn=0.;
 vec3 ctNm=normal,ctUp=viewMatrix[1].xyz;
 if(ctKind>.5&&ctKind<1.5){
   float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
   float solid=max(smoothstep(.62,.8,lo),smoothstep(.55,.8,(hi-lo)/max(hi,.02))*smoothstep(.2,.5,hi));
   float flake=.55*(1.-solid);
-  diffuseColor.rgb*=mix(1.,.86,smoothstep(.6,.9,lo));
+  diffuseColor.rgb*=mix(1.,.68,smoothstep(.6,.9,lo)); // white car paint sends back about 70 per cent
   metalnessFactor=flake;
   roughnessFactor=mix(.5,.4,1.-solid);
-  // single flakes, 4 mm, only while a pixel is smaller than one
-  float cell=length(fwidth(ctP))*250.;
+  // single flakes, 2 mm, only while a pixel is smaller than one
+  float cell=length(fwidth(ctP))*500.;
   if(cell<1.2){
-    float h=ctH(floor(ctP*250.));
+    float h=ctH(floor(ctP*500.));
     ctSpark=flake*(1.-smoothstep(.5,1.2,cell))*h;
     diffuseColor.rgb*=1.+.34*flake*(1.-smoothstep(.5,1.2,cell))*(h-.5);
   }
@@ -64,6 +64,11 @@ CT_NIGHT
 // black plastic and rubber seals still send back a few per cent (estimate)
 if(ctKind<.5)diffuseColor.rgb=max(diffuseColor.rgb,vec3(.034,.035,.037));
 if(ctKind<1.5)diffuseColor.rgb*=mix(.5,1.,smoothstep(.08,.62,ctP.y));
+#ifdef CAR_FINISH
+// no light reaches the bottom of a panel gap
+bool ctGap=ctKind<.5&&vMod.z<-.015;
+if(ctGap)diffuseColor.rgb=vec3(.0015);
+#endif
 float ctFilm=0.;
 if(ctNear>0.){
   float side=1.-abs(dot(normal,ctUp));
@@ -83,13 +88,55 @@ if(ctNear>0.){
     }
   }
 }
+CT_SNOW
 // the numbers above again in the terms of lights_physical_fragment, which has run already
 material.diffuseColor=diffuseColor.rgb;
 material.diffuseContribution=diffuseColor.rgb*(1.-metalnessFactor);
 material.metalness=metalnessFactor;
 material.roughness=min(max(roughnessFactor,.045)+geometryRoughness,1.);
 material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor);
-if(ctKind>1.5&&ctKind<2.5&&ctFar<110.){material.specularColorBlended=vec3(0.);material.specularF90=0.;}`;
+if(ctKind>1.5&&ctKind<2.5&&ctFar<110.){material.specularColorBlended=vec3(0.);material.specularF90=0.;}
+#ifdef CAR_FINISH
+if(ctGap){material.specularColorBlended=vec3(0.);material.specularF90=0.;}
+#endif`;
+
+// Lying snow, uVSnow 0 to 1 (1 from about 3 cm). ctPark 1: a parked car carries a full blanket over roof, bonnet, boot and most of the
+// windscreen. 0: a car in traffic keeps it on the roof and the boot lid, the wind has cleared the front of the roof, the engine has
+// melted the bonnet, the wipers and heaters keep the glass free, and its flanks are grey with salt spray. Shares are estimates.
+// ctLat: how far the face looks to the side. ctBox: belt line, top of the glass, rear and front end of the glass. ctCab 0: trucks and buses, every high flat face is roof.
+const snow = `
+if(uVSnow>0.){
+  float up=dot(normal,ctUp),c=uVSnow,y=ctP.y,h=ctBox.y-ctBox.x;
+  float roof=ctCab>0.?smoothstep(ctBox.x+.62*h,ctBox.x+.85*h,y):smoothstep(1.,1.5,y);
+  float tail=ctCab>0.?1.-smoothstep(ctBox.z-.1,ctBox.z+.25,ctP.z):0.,glass=ctKind>1.5&&ctKind<2.5?1.:0.;
+  float draught=ctCab>0.?1.-smoothstep(mix(ctBox.z,ctBox.w,.42),mix(ctBox.z,ctBox.w,.72),ctP.z+.5*(ctN(vec2(ctP.x*3.,ctSeed*50.))-.5)):1.;
+  float run=max(roof*(.3+.7*draught)*(.7+.3*ctSeed),max(tail*.72,.14))*(1.-glass);
+  float hold=mix(run,1.-.45*glass*(1.-smoothstep(ctBox.x,ctBox.y,y)),ctPark);
+  if(ctKind>3.5)hold=0.;
+  hold*=1.-glass*smoothstep(.45,.7,ctLat); // side windows are too steep to hold any
+  vec2 q=ctP.xz+ctSeed*37.;
+  float grain=.55*ctN(q*4.3)+.28*ctN(q*15.)+.17*ctN(q*67.),face=smoothstep(mix(.5,.22,ctPark),mix(.88,.6,ctPark),up),d=c*hold;
+  ctSn=smoothstep(0.,.17,1.75*d*face-grain*(.3+.95*(1.-d)));
+  // a dusting: the first flakes lie thinly everywhere and the paint shows between them
+  ctSn=max(ctSn,face*min(mix(1.2,3.,ctPark)*d,.62)*(.35+.65*ctN(q*140.)*ctNear));
+  float salt=c*(1.-ctPark)*(1.-ctSn)*(1.-.75*glass)*((1.-smoothstep(.22,1.05,y))*(.35+.45*ctSeed)+.4*ctArch+(ctP.z<-1.4?.22:0.)*(1.-smoothstep(.5,1.5,y)))*(.45+.8*ctN(vec2(ctP.x*.6+ctP.z,y)*vec2(5.,2.6)+ctSeed*40.));
+  salt=clamp(salt*(1.-smoothstep(.5,.9,up)),0.,.7);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.3,.295),salt);
+  // the rim of the blanket is thin and grey, its top soft and even
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.835,.89)*(.8+.2*smoothstep(.2,1.,ctSn))*(.93+.1*grain),ctSn);
+  float dull=max(ctSn,salt);
+  roughnessFactor=mix(roughnessFactor,.92,dull);metalnessFactor*=1.-dull;ctFilm=max(ctFilm,salt);
+  ctNm=normalize(mix(ctNm,normal,ctSn));totalEmissiveRadiance*=1.-ctSn;
+  CT_LAMP
+}`;
+// the street lamp above (veh 3, street lamp reflection) on the snow instead of the paint
+const lampOnSnow = 'if(n>=.05&&vPool.w>0.)totalEmissiveRadiance+=ctSn*n*vPool.w*.82*vec3(1.,.734,.451)*(.84*max(dot(normal,normalize(vPool.xyz)),0.)+.26);';
+// The blanket has a body: a parked car's flat faces rise by up to 7 cm. The lift is a function of the place on the car alone, so
+// panels that meet stay closed, and it fades out towards the flanks, which rounds the edge.
+const lift = `
+#ifdef CAR_CABIN
+if(uVSnow>0.&&uCab[3]==1.&&mod(vS,32.)>23.5)transformed.y+=.07*uVSnow*smoothstep(uCab[1]-.24,uCab[1]-.04,position.y)*(1.-smoothstep(.55*uCab[0],1.02*uCab[0],abs(position.x)));
+#endif`;
 
 // Schlick Fresnel at 1.5, the sky and ground of the environment map, the building fronts beside the car, and the sun with the
 // shadow three.js just worked out for the layer below. What the lacquer reflects is taken away from the paint.
@@ -99,34 +146,40 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
   vec3 V=geometryViewDir;
   float nv=clamp(dot(ctNm,V),0.,1.),F=.04+.96*pow(1.-nv,5.);
   vec3 dn=fwidth(normal);
-  float r=clamp(ctRough+.35*max(dn.x,max(dn.y,dn.z))+.5*ctFilm,.045,.5),share=(ctKind<2.5?1.:.55)*(1.-.8*ctFilm)*(ctKind>1.5?1.:1.-smoothstep(75.,110.,ctFar));
+  float r=clamp(ctRough+.35*max(dn.x,max(dn.y,dn.z))+.5*ctFilm,.045,.5),share=(ctKind<2.5?1.:.55)*(1.-.8*ctFilm)*(ctKind>1.5?1.:1.-smoothstep(75.,110.,ctFar))*(1.-ctSn);
   vec3 R=reflect(-V,ctNm),up=viewMatrix[1].xyz,world=vec3(0.);
 #ifdef USE_ENVMAP
   world=getIBLRadiance(V,ctNm,r);
 #endif
   CT_STREET
-  // the road right beside the car lies in the car's own shade
-  float down=smoothstep(.0,-.35,dot(R,up));
-  world*=mix(1.9,1.,F); // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
-  world*=1.-.55*down*(1.-smoothstep(.3,1.1,ctP.y));
+  CT_SHADE
+  world*=mix(CT_GAIN,1.,F); // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
   float sun=0.;
 #if NUM_DIR_LIGHTS>0
   vec3 L=directLight.direction,H=normalize(L+V);
   float nl=max(dot(ctNm,L),0.),nh=max(dot(ctNm,H),0.),a=max(r*r,.005),k=nh*nh*(a*a-1.)+1.;
   sun=min(a*a/(PI*k*k)*.25,30.)*nl*(.04+.96*pow(1.-max(dot(V,H),0.),5.))/max(.25,nl*nv);
-  sun+=ctSpark>.0?step(.93,ctSpark/.55)*pow(nh,14.)*nl*.9:0.;
+  sun+=ctSpark>.0?step(.93,ctSpark/.55)*pow(nh,14.)*nl*.3:0.;
   world+=directLight.color*sun/max(F,.04);
 #endif
   float keep=1.-F*share;
   // under a lacquer light never meets the paint at a grazing angle, so the paint has no bright rim of its own
+  // upright panels see the fronts across the street and the road instead of open sky, the lower the darker. This only dims the
+  // light from the sky, which is added after this point; the sun is already in
+  if(ctKind<1.5)material.diffuseContribution*=mix(1.,mix(.42,.86,smoothstep(.15,1.05,ctP.y)),smoothstep(.15,.95,1.-dot(ctNm,up)));
   material.diffuseContribution*=keep;material.specularColorBlended*=keep;material.specularF90*=1.-share;
   reflectedLight.directDiffuse*=keep;reflectedLight.directSpecular*=keep;
   totalEmissiveRadiance=totalEmissiveRadiance*keep+world*F*share;
 }`;
 
+// the player's car has no roof lines beside it and keeps the simpler shade
+const ownShade = `// the road right beside the car lies in the car's own shade
+  world*=1.-.55*smoothstep(.0,-.35,dot(R,up))*(1.-smoothstep(.3,1.1,ctP.y));`;
+
 const street = `
-  if(vStreet.x+vStreet.y>.03){
-    vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.03+r);float st0=smoothstep(.04,-.04,Ro.y);
+  {
+    vec3 Ro=cabO(R),So=cabO(directLight.direction);vec4 st=cabStreet(Ro,.012+.7*r);// the light over the street, not the shadowed one on this panel: a door in its own shade still mirrors a sunlit road
+    vec3 sunC=directionalLights[0].color;float st0=smoothstep(.02,-.02,Ro.y);
     vec3 fill=vec3(0.);
 #ifdef USE_ENVMAP
     fill=getIBLRadiance(up,up,1.);
@@ -134,7 +187,12 @@ const street = `
     // the block on the sunny side shades the fronts across the street up to its roof line less the fall of the ray over 2 x 14 m
     float sx=max(abs(So.x),.03),cut=(So.x>0.?vStreet.x:vStreet.y)-2.*So.y/sx;
     float sunlit=smoothstep(cut-.1,cut+.1,Ro.y/max(abs(Ro.x),.03));
-    world=mix(world,st.rgb*(.9*fill+directLight.color*RECIPROCAL_PI*max(-sign(Ro.x)*So.x,0.)*sunlit),st.a);
+    world=mix(world,st.rgb*(.9*fill+sunC*RECIPROCAL_PI*max(-sign(Ro.x)*So.x,0.)*sunlit),st.a);
+    // Asphalt (reflectance .13), then light kerb and pavement (.55) from about 4 m out, between them and the car: the pale line of the horizon on doors and shoulders.
+    // It stays dark where the car itself keeps the sun off: a strip as wide as the shadow falls on that side, dark at the tyres
+    float out1=max(ctP.y,.05)*abs(Ro.x)/max(-Ro.y,.01),wide=1.4*max(-sign(Ro.x)*So.x,0.)/max(So.y,.1);
+    float open=smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))*smoothstep(wide-.12,wide+.12+.6*r,out1);
+    world=mix(world,mix(.13,.55,smoothstep(3.2,4.2+4.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
     if(n>.05){
       // after dark the same fronts show lit shops up to 4 m and scattered lit windows above them (estimated, not the real shops)
       float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
@@ -145,7 +203,7 @@ const street = `
       vec3 warm=mix(vec3(1.,.72,.44),vec3(.8,.93,1.),fract(bay*7.));
       world+=n*st.a*(warm*shop*2.6+vec3(1.,.86,.66)*lit*.5);
       // the lamp-lit road in front of them, brighter where a shop shines on it
-      world+=n*st0*vec3(1.,.9,.79)*(.45+.5*step(.3,bay)*exp(6.*min(e,0.)));
+      world+=n*st0*smoothstep(.2,3.,out1)*vec3(1.,.9,.79)*(.45+.5*step(.3,bay)*exp(6.*min(e,0.)));
     }
   }`;
 
@@ -168,7 +226,7 @@ if(vCoat>.5){
     diffuseColor.rgb=diffuseColor.rgb*.64+vec3(.012,.028,.045)+vec3(.07,.12,.16)*rim*rim;
   }
 #ifdef FLEET_LED
-  else if(vCoat>2.5){
+  else if(vCoat>2.5&&vCoat<8.5){
     bool front=vCoat==3.||vCoat==5.;
     float x=abs(vLamp.x),y=vLamp.y;
     float cell=x*17.+y*4.;
@@ -187,9 +245,44 @@ if(vCoat>.5){
       vec3(.10,.001,.003)+vec3(.28,.002,.005)*fleetNight+vec3(1.28,.003,.021)*fleetBrake);
   }
 #endif
+  if(vCoat>2.5&&(vCoat>8.5||vCoat<4.5&&vMod.z>.05)){
+    // Behind the clear cover, 3 to 4 cm deep: the point where the line of sight meets the back of the lamp
+    bool front=mod(vCoat,2.)>.5;
+    vec3 lV=normalize(vViewPosition),lU=viewMatrix[1].xyz;
+    vec2 at=-vec2(dot(lV,normalize(cross(lU,normal)))*(front?1.:-1.),dot(lV,lU))/max(abs(dot(normal,lV)),.3);
+    if(vCoat>8.5){
+      // stepped black bezel, smoked red at the back
+      float t=(vLamp.y+at.y*.035)*(front?27.:46.),near=1.-smoothstep(.2,.7,fwidth(t)),up=mix(.3,smoothstep(.35,.95,fract(t)),near*step(.005,vMod.z));
+      diffuseColor.rgb=front?vec3(.012,.013,.015)+vec3(.013,.0145,.016)*up:vec3(.035,.006,.007)+vec3(.045,.006,.007)*up;
+    }else{
+      vec2 u=vMod.xy;
+      float w=vMod.z*.1,h=clamp(length(vec2(dFdx(vLamp.y),dFdy(vLamp.y)))/max(length(vec2(dFdx(u.y),dFdy(u.y))),1e-5),.008,.09);
+      vec2 size=vec2(w,h),in1=u+at*.028/size,px=fwidth(u);
+      float near=1.-smoothstep(.3,.9,max(px.x,px.y));
+      vec2 e=abs(in1);float side=max(e.x,e.y),lens=1.-smoothstep(.8-max(px.x,px.y),.8+max(px.x,px.y),side);
+      vec2 q=in1/.8;
+      // the lens: bright in the middle, dark towards its rim. The wall around it is bright metal, lit from above
+      float core=exp(-2.6*dot(q,q)),wall=in1.y<-.8?.62:in1.y>.8?.12:.3;
+      vec2 cut=abs(fract(in1*size*(front?0.:105.))-.5);
+      float prism=front?1.:.62+.76*(cut.x+cut.y);
+      vec3 shade=front?mix(vec3(wall),vec3(.05,.055,.065)+vec3(.3,.33,.37)*smoothstep(-.2,1.,q.y),lens):
+        mix(vec3(wall,.03*wall,.03*wall),vec3(.3,.008,.01)*prism,lens);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shade,near);
+      totalEmissiveRadiance*=mix(1.,mix(.16,(.35+1.35*core)*prism,lens),near);
+    }
+  }
 }else{
   roughnessFactor=.57;
   metalnessFactor=.03;
+  if(vMod.z<-.005&&vMod.z>-.015){
+    // grille bars, window frames and trim strips are bright metal on a car of any colour
+  #ifndef FLEET_LED
+    diffuseColor.rgb=vec3(.93,1.,1.06)*dot(diffuseColor.rgb,vC.rgb)/max(dot(vC.rgb,vC.rgb),1e-5);
+  #endif
+    diffuseColor.rgb=min(diffuseColor.rgb*1.9,vec3(.72));
+    roughnessFactor=.27;
+    metalnessFactor=.88;
+  }
 }`);
 
 const include = '\n#include <lights_fragment_begin>\n';
@@ -220,10 +313,11 @@ if(uW.y>0.&&vLv>.5&&ctP.y<1.1){
   // spokes modelled as loose pieces keep the body colour of the instance: take it out again
   if(e<.96&&vB.a<.5&&uW.z>0.&&abs(ctP.x)>uW.z-.12){ctKind=4.;diffuseColor.rgb=min(diffuseColor.rgb/max(vC.rgb,vec3(.01)),vec3(.6));}
 }
-${surface.replace('CT_NIGHT', night('n', 'step(.5,pkd)'))}
+vec4 ctBox=vec4(uCab[1],uCab[2],uCab[4],uCab[5]);float ctCab=uCab[3]==1.?1.:0.,ctPark=1.-pkd,ctLat=abs(cabO(normal).x);
+${surface.replace('CT_NIGHT', night('n', 'step(.5,pkd)')).replace('CT_SNOW', snow).replace('CT_LAMP', lampOnSnow)}
 #endif`, `
 #ifdef CAR_CABIN
-${lacquer.replace('CT_STREET', street)}
+${lacquer.replace('CT_STREET', street).replace('CT_SHADE', '').replace('CT_GAIN', 'mix(3.1,1.3,n)')}
 #endif`],
   // the car the player drives (src/fleet/exterior.js): no roof lines beside it, so it mirrors the sky and the ground only
   player: [`
@@ -233,16 +327,18 @@ varying vec3 vCar;
 #endif`, `
 #ifdef CAR_COAT
 vec3 ctP=vCar;float ctSeed=.3,ctArch=0.,ctKind=vCoat<.5?0.:min(vCoat,3.);
-${surface.replace('CT_NIGHT', night('fleetNight', '1.'))}
+vec4 ctBox=vec4(.95,1.4,-1.7,1.3);float ctCab=1.,ctPark=0.,ctLat=0.; // estimate, a middle-sized car: the parts have no cabin box
+${surface.replace('CT_NIGHT', night('fleetNight', '1.')).replace('CT_SNOW', snow).replace('CT_LAMP', '')}
 #endif`, `
 #ifdef CAR_COAT
-${lacquer.replace('CT_STREET', '')}
+${lacquer.replace('CT_STREET', '').replace('CT_SHADE', ownShade).replace('CT_GAIN', '1.9')}
 #endif`],
 };
 // [declarations, everything that replaces #include <lights_fragment_begin>]
 const bake = ([a, b, c]) => [glsl(a), glsl(b) + include + glsl(c)];
 export const coatTraffic = bake(chunks.traffic), coatPlayer = bake(chunks.player);
 
+const carLift = '\n/* car snow */\n' + glsl(lift) + '\n/* car snow end */', CAB = '#ifdef CAR_CABIN\nuniform float uCab[6],uVSnow;\n#endif';
 const BEGIN = '\n/* clear coat */\n', END = '\n/* clear coat end */', CABIN = '\n/* cabin and street */\n';
 export function applyCoat(meta) {
   const V = meta.veh;
@@ -252,6 +348,9 @@ export function applyCoat(meta) {
   if (V.length < 6 || !s.includes('uNight') || s.split(CABIN).length !== 2 || s.includes('ctDrop')) throw Error('Vehicle shader changed');
   V[2] = s.replace(CABIN, () => BEGIN + coatTraffic[0] + END + CABIN);
   V[6] = coatTraffic[1];
+  // vertex stage: the lift, after the wheels have turned
+  V[0] = V[0].replace(BEGIN + CAB + END, '').replace(CABIN, () => BEGIN + CAB + END + CABIN);
+  V[4] = V[4].replace(/\n\/\* car snow \*\/[^]*?\/\* car snow end \*\//, '') + carLift;
   return meta;
 }
 export function applyPlayerCoat(shaders) {
