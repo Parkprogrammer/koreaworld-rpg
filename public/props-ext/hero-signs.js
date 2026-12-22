@@ -45,7 +45,7 @@ const rooms = (mesh, THREE) => quads(mesh, (u, v) => u < .5 && v > .625 && 'room
 export function bareWindows(mesh, frames, THREE) {
   const list = rooms(mesh, THREE);
   if (!frames || !list.length) return list;
-  const p = frames.geometry.attributes.position, v = new THREE.Vector3(), cells = new Map(), key = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
+  const p = frames.geometry.attributes.position, v = new THREE.Vector3(), cells = new Map(), key = (x, z) => Math.floor(x / 4) * 1048576 + Math.floor(z / 4);
   for (const q of list) {
     for (const a of [-.5, 0, .5]) {
       const x = q.c.x + q.right.x * q.w * a, z = q.c.z + q.right.z * q.w * a;
@@ -64,7 +64,8 @@ export function bareWindows(mesh, frames, THREE) {
       v.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m);
       x += v.x / 3; z += v.z / 3; low = Math.min(low, v.y); high = Math.max(high, v.y);
     }
-    for (const q of cells.get(key(x, z)) || []) {
+    const here = cells.get(key(x, z));
+    if (here) for (const q of here) {
       if (Math.min(high, q.c.y + q.h / 2) - Math.max(low, q.c.y - q.h / 2) < q.h * .6) continue;
       const a = x - q.c.x, b = z - q.c.z;
       if (Math.abs(a * q.right.x + b * q.right.z) < q.w / 2 - .2 && Math.abs(a * q.out.x + b * q.out.z) < .4) q.barred = true;
@@ -255,6 +256,14 @@ export function createHeroSigns(scene, THREE) {
     scene.add(mesh);
   }
 
+  // The blocks stand still: read each one's plates and windows once, not again whenever another block comes near.
+  const read = new WeakMap(), once = (o, what, make) => {
+    const at = o.matrixWorld.elements.join() + what;
+    let e = read.get(o);
+    if (!e) read.set(o, e = new Map());
+    if (!e.has(what) || e.get(what).at !== at) e.set(what, { at, list: make() });
+    return e.get(what).list;
+  };
   const tick = () => {
     if (dead) return;
     const cam = globalThis.__game?.camera?.position;
@@ -271,8 +280,8 @@ export function createHeroSigns(scene, THREE) {
     if (next === key) return;
     key = next;
     clear();
-    const list = near.flatMap(([o, labels]) => plates(o, labels, THREE));
-    const open = near.flatMap(([, , glass, frames]) => glass ? bareWindows(glass, frames, THREE) : []);
+    const list = near.flatMap(([o, labels]) => once(o, 'plates', () => plates(o, labels, THREE)));
+    const open = near.flatMap(([, , glass, frames]) => glass ? once(glass, 'windows', () => bareWindows(glass, frames, THREE)) : []);
     globalThis.__heroSigns = { signs: list.length, windows: open.length };
     if (list.length || open.length) draw(list, open);
   };

@@ -103,7 +103,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (let k = 0; k < 4; k++) {
       const a = k === 1 || k === 2 ? x1 : x0;
       B.pos.push(x + nx * d + nz * a, k < 2 ? y0 : y1, z + nz * d - nx * a);
-      B.nor.push(nx, 0, nz); B.col.push(...col); B.em.push(em);
+      B.nor.push(nx, 0, nz); B.col.push(col[0], col[1], col[2]); B.em.push(em);
       if (uv.length === 4) B.uv.push(k === 1 || k === 2 ? uv[2] : uv[0], k < 2 ? uv[3] : uv[1]); else B.uv.push(uv[0], uv[1]);
     }
     B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
@@ -113,7 +113,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const o = B.pos.length / 3;
     for (const [a, d] of up ? [[-hw, d1], [hw, d1], [hw, d0], [-hw, d0]] : [[-hw, d0], [hw, d0], [hw, d1], [-hw, d1]]) {
       B.pos.push(x + nx * d + nz * a, y, z + nz * d - nx * a);
-      B.nor.push(0, up ? 1 : -1, 0); B.col.push(...col); B.em.push(0); B.uv.push(white[0], white[1]);
+      B.nor.push(0, up ? 1 : -1, 0); B.col.push(col[0], col[1], col[2]); B.em.push(0); B.uv.push(white[0], white[1]);
     }
     B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
@@ -217,8 +217,8 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   }
 
   function* build(px, pz, tiles, models, blocks) {
-    const B = empty(), kept = new Map();
-    let count = 0, houses = 0;
+    const parts = [], kept = new Map();
+    let count = 0, houses = 0, points = 0, corners = 0;
     atlas.solidUv(white);
     const all = tiles.flatMap(t => t.blds);
     for (const { shops, blds, data, id } of tiles) {
@@ -237,12 +237,19 @@ export function createFloorSigns({ atlas, THREE }, scene) {
         if (e?.k !== k) { const [part, signs] = yield* house(b, names, data, all, models); e = { k, part, signs }; }
         kept.set(b, e);
         if (!e.signs) continue;
-        const o = B.pos.length / 3;
-        for (const name of ['pos', 'nor', 'uv', 'col', 'em']) for (const x of e.part[name]) B[name].push(x);
-        for (const i of e.part.idx) B.idx.push(i + o);
+        parts.push(e.part); points += e.part.em.length; corners += e.part.idx.length;
         count += e.signs; houses++;
         yield;
       }
+    }
+    // One array of the final size each: growing them number by number left tens of megabytes of garbage per street.
+    const B = { pos: new Float32Array(points * 3), nor: new Float32Array(points * 3), uv: new Float32Array(points * 2), col: new Float32Array(points * 3), em: new Float32Array(points), idx: new Uint32Array(corners) };
+    let at = 0, c = 0;
+    for (const part of parts) {
+      B.pos.set(part.pos, at * 3); B.nor.set(part.nor, at * 3); B.uv.set(part.uv, at * 2); B.col.set(part.col, at * 3); B.em.set(part.em, at);
+      for (const i of part.idx) B.idx[c++] = i + at;
+      at += part.em.length;
+      yield;
     }
     made = kept;
     stats.signs = count; stats.buildings = houses;
@@ -253,9 +260,9 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
     if (!B.idx.length) return;
     atlas.flush();
-    const g = new THREE.BufferGeometry(), put = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
+    const g = new THREE.BufferGeometry(), put = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
     put('position', B.pos, 3); put('normal', B.nor, 3); put('uv', B.uv, 2); put('color', B.col, 3); put('aSgEm', B.em, 1);
-    g.setIndex(B.idx); g.computeBoundingSphere();
+    g.setIndex(new THREE.BufferAttribute(B.idx, 1)); g.computeBoundingSphere();
     mesh = new THREE.Mesh(g, material);
     mesh.name = 'floor-signs';
     scene.add(mesh);
