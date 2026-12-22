@@ -77,7 +77,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = joints(p, names);
     const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted ? p.slack : -1, kinds: {} };
-    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
+    for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) out.kinds.hair.soft = fine.geometry.index.array; // tips and single hairs
+    if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
     return out;
   }
 
@@ -164,7 +165,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   function join(a, b) { const o = {}, n = a.position.length / 3; for (const k in WIDTH) if (a[k]) { o[k] = new a[k].constructor(a[k].length + b[k].length); o[k].set(a[k]); o[k].set(b[k], a[k].length); } o.index = new Uint32Array(a.index.length + b.index.length); o.index.set(a.index); o.index.set(b.index.map(x => x + n), a.index.length); return o; }
 
   function reduce(h, level) {
-    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) o[k] = compact(K[k], K[k].index); return shave(o, h, level); }
+    const s = SHARE[level], K = h.kinds, o = {}; if (!level) { for (const k in K) if (!K[k].soft) o[k] = compact(K[k], K[k].index); else { const { index, soft } = K[k], all = new Uint32Array(index.length + soft.length); all.set(index); all.set(soft, index.length); o[k] = compact(K[k], all); o[k].solid = index.length; } return shave(o, h, level); }
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));

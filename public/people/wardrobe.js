@@ -57,7 +57,7 @@ export const HEADS = {
   'f-casual-head': ['mid', '#8b7547'], 'f-suit-head': ['bob', '#8b7547'], 'f-adventurer-head': ['bun', '#3e3429'], 'f-soldier-head': ['long', '#3e3429'], 'f-scifi-head': ['bob-open', '#292829'], 'f-formal-head': ['bun', '#68220c'],
   'f-worker-head': ['girl-bob', '#3e3429', { hat: 'helmet #d9a51c' }], 'f-punk-head': ['pony', '#681d65'], 'f-medieval-head': ['mid', '#b8b8b8', { hat: 'hood #492e18' }], 'f-witch-head': ['long', '#292829', { hat: 'pointed #421968' }],
 };
-export const CUTS = { 'm-crop': 'crop', 'm-volume': 'dandy', 'm-wolf': 'down', 'f-lowpony': 'pony-low', 'f-curl': 'perm', 'f-layer': 'wave' };
+export const CUTS = { 'm-crop': 'crop', 'm-volume': 'dandy', 'm-wolf': 'leaf', 'f-lowpony': 'pony-low', 'f-curl': 'perm', 'f-layer': 'hush' };
 export const TRIMS = ['varsity', 'stripe', 'track', 'argyle', 'pin', 'check', 'work', 'puffer'];
 
 // ---- face: today's drawn eyes, brows and mouths as changes to a real face
@@ -165,8 +165,14 @@ function streetWear({ sex, age, season, job, colours, trim, outer }, r) {
   return { wear, props, shoes: piece(shoes, colours.shoes && (office || kid) ? colours.shoes : one(/derby|boots|pumps|flats/.test(shoes) ? LEATHER : RUBBER)) };
 }
 const STREET_HAIR = {
-  f: age => (age < 13 ? [['girl-bob', 4], ['pigtails', 3], ['pony', 3], ['bangs', 2]] : age < 30 ? [['long', 5], ['wave', 3], ['bangs', 3], ['mid', 4], ['bob', 2], ['pony', 2], ['pony-low', 2]] : age < 55 ? [['mid', 4], ['bob', 3], ['bob-open', 3], ['wave', 3], ['long', 2], ['pony-low', 3], ['bun', 1], ['perm', 1]] : age < 68 ? [['bob-open', 4], ['perm', 5], ['bob', 3], ['pony-low', 1]] : [['perm', 7], ['bob-open', 2], ['bun', 1]]),
-  m: age => (age < 13 ? [['boy', 1]] : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['curls', 2], ['part', 1], ['crop', 1]] : age < 55 ? [['dandy', 4], ['part', 4], ['comma', 2], ['crop', 3], ['down', 2], ['slick', 1]] : [['part', 4], ['crop', 3], ['slick', 2], ['thin', age < 65 ? 1 : 5]]),
+  f: age => (age < 13 ? [['girl-bob', 4], ['pigtails', 2], ['pony', 3], ['bangs', 2], ['braids', 2], ['half-up', 1]]
+    : age < 30 ? [['long', 4], ['wave', 3], ['bangs', 3], ['mid', 3], ['hush', 3], ['c-curl', 3], ['bob', 2], ['pony', 2], ['pony-low', 2], ['half-up', 1], ['bun-top', 1], ['short', .5], ['braid', .3]]
+    : age < 55 ? [['mid', 3], ['c-curl', 3], ['bob', 2], ['bob-open', 3], ['wave', 3], ['long', 2], ['pony-low', 3], ['short', 2], ['bun', 1], ['perm', .7]]
+    : age < 68 ? [['bob-open', 3], ['perm', 4], ['short', 4], ['silver', 2], ['bob', 2], ['pony-low', 1]] : [['perm', 6], ['silver', 4], ['short', 1], ['bob-open', 1], ['bun', 1]]),
+  m: age => (age < 13 ? [['boy', 3], ['boy-short', 2]]
+    : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['leaf', 2], ['curls', 2], ['part', 1], ['side-part', 1], ['up', 1], ['crop', 1], ['buzz', .5]]
+    : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
+    : [['side-part', 4], ['part', 1], ['crop', 3], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
 };
 
 // profile: a saved avatar, a saved look, a decoded share code or a citizen profile (citizen-avatar.js).
