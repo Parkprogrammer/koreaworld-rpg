@@ -1,6 +1,6 @@
 // Textures of the near street trees (public/props-ext/street-trees.js).
 //   street_twigs.webp  2048 x 2048 RGBA, 4 x 4 cells of 512 px: twig sprays, stem at the bottom of each cell.
-//                      0, 1 bare zelkova and 2 bare ginkgo (short shoots); 3, 4 ginkgo, 5 to 7 zelkova and cherry, 8 to 10 plane in autumn colour, 11 red pine (drawn),
+//                      0, 1 bare zelkova, 2 bare ginkgo with short shoots (drawn); 3, 4 ginkgo, 5 to 7 zelkova and cherry, 8 to 10 plane in autumn colour, 11 red pine (drawn),
 //                      12, 13 zelkova and 14, 15 plane in winter: bare twigs with a few dry, curled leaves.
 //   bark_gink.webp, bark_zelk.webp, bark_plan.webp, bark_pine.webp and *_n.webp  512 px, tiling: ridged ginkgo, smooth grey zelkova (cherry too) and
 //                      flaking plane bark (less green than the source, an estimate by eye), plated pine bark, colour and normals.
@@ -52,6 +52,31 @@ function pineSpray() {
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" fill="none" stroke-linecap="round">${back.join('')}${twigs.join('')}${front.join('')}</svg>`)).png().toBuffer();
 }
 
+// Bare ginkgo: long straight shoots that taper to a bud, few forks, and a stubby short shoot every few centimetres. Drawn here,
+// because the source spray has blunt ends and only five side shoots. Spacing and lengths are by eye.
+function ginkgoSpray() {
+  const lines = [], S = 512;
+  const line = (x, y, x1, y1, width, tone) => lines.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="rgb(${[104, 92, 78].map(v => Math.round(v * tone))})" stroke-width="${width.toFixed(2)}"/>`);
+  const shoot = (x, y, a, len, width, depth) => {
+    const n = Math.round(len / 13), lean = (chance() - .5) * .02;
+    for (let i = 0; i < n; i++) {
+      const t = i / n, w = Math.max(1.1, width * (1 - .8 * t)), x1 = x + Math.cos(a) * len / n, y1 = y + Math.sin(a) * len / n;
+      line(x, y, x1, y1, w, .85 + chance() * .25);
+      const side = i % 2 ? 1 : -1, forks = depth === 0 ? i > 4 && i < n - 5 && i % 3 === 0 : depth === 1 && i > 3 && i < n - 4 && i % 5 === 0;
+      if (forks && chance() < (depth ? .4 : .85)) shoot(x1, y1, a + (chance() < .8 ? side : -side) * (.62 + chance() * .3), len * (depth ? .4 : .5 - .3 * t) * (.8 + chance() * .4), w * .62, depth + 1);
+      else if (i > 1 && chance() < .7) { // short shoot with its bud
+        const b = a + side * (1.1 + chance() * .35), r = 3 + chance() * 4;
+        line(x1, y1, x1 + Math.cos(b) * r, y1 + Math.sin(b) * r, 1.9, .8);
+      }
+      x = x1; y = y1;
+      a += lean + (chance() - .5) * .07 + (-Math.PI / 2 - a) * .035;
+    }
+    line(x, y, x + Math.cos(a) * 4, y + Math.sin(a) * 4, 1.8, .75);
+  };
+  shoot(S / 2, S, -Math.PI / 2, S * .93, 5.4, 0);
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" fill="none" stroke-linecap="round">${lines.join('')}</svg>`)).png().toBuffer();
+}
+
 async function dryLeaf(kind, size) {
   const [x, y] = LEAF[kind][Math.floor(chance() * LEAF[kind].length)], tone = .8 + chance() * .4;
   const { data } = await sharp(src).extract({ left: 1024 + x * 128, top: y * 128, width: 128, height: 128 })
@@ -65,6 +90,8 @@ async function dryLeaf(kind, size) {
   return data;
 }
 cells[11].input = await pineSpray();
+seed = 21;
+cells[2].input = await ginkgoSpray();
 seed = 7;
 for (const [i, [kind, twig, count, size]] of WINTER.entries()) {
   const alpha = await sharp(cells[twig].input).ensureAlpha().extractChannel(3).raw().toBuffer(), leaves = [];
