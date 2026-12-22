@@ -109,7 +109,7 @@ const RAIN_F = COLOR + `void main() {
   float y = vUv.y;
   float a = (1. - x * x) * smoothstep(0., .22, y) * smoothstep(1., .55, y);
   if (vInfo.x > .5) {
-    // 한 장에 여러 줄기: 미리 그려 둔 무늬 한 번 읽기
+    // Many streaks on one sheet: one read of the prepared picture
     float rim = (1. - x * x) * smoothstep(0., .25, y) * smoothstep(1., .75, y);
     a = rim * texture2D(uSheet, vUv.zw).g;
   }
@@ -148,7 +148,7 @@ const SNOW_V = HEAD + `
   alpha = min(alpha, .95) * fade * uAmt * mix(1., smoothstep(9., 16., far), uCover);
   float turn = aSeed.w * 91.7 + rnd * 13.;
   vUv = vec4(position.x, yy * (1. + h), 0., turn);
-  // 여러 송이 장: 무늬를 장마다 다른 각도와 자리로
+  // A sheet of flakes: turn and shift the picture for every sheet
   if (card > .5) vUv.zw = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vUv.xy * grain / 32. + aSeed.xy;
   vInfo = vec4(card, alpha, h, mix(.75, .1, max(smoothstep(.0, .004, blur), smoothstep(.4, 2.5, h))));
   vLight = lampLight(p) * uWhite;
