@@ -18,10 +18,11 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `tops.py`, `tops_paint.py` | shirts, knits, vest, blazer, fleece and long coats |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts and the knit dress |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | eight kinds of shoes on one last |
-| `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body |
+| `hair.py` | 35 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
 | `teeth.py` | two rows of teeth and a tongue, modelled here |
 | `marks.py` | nails, and one texture with beard shadow, freckles, sun spots, knuckle folds, tendons and veins |
+| `marks.py`, `close()` | `close.webp`, what every face shows from less than a metre: pores by part of the face, lip and eyelid creases, uneven colour. One 1536 px sheet for everybody, required by `people.js` and `levels.js` |
 | `pack.py`, `library.py` | compact files and the build itself |
 
 Rules that keep the parts interchangeable:

@@ -9,7 +9,7 @@ import { propMaterial } from './props.js';
 const FLOAT = 1015, UINT = 1014, RED_INTEGER = 1029;
 const LITE = '.28'; // hair without its soft edges would look too bright: less of the strand's own shine
 const RIGS = 8;
-export const LIVE_BONES = 66 + 27; // a person's own joints, then the shared ones of the far shape
+export const LIVE_BONES = 66 + 27 + 1; // a person's own joints, then the shared ones of the far shape, then how the hair swings
 
 const FORMAT = {
   near: { position: [Float32Array, 3], normal: [Int8Array, 4, 1], uv: [Uint16Array, 2, 1], color: [Uint8Array, 4, 1], skinIndex: [Uint8Array, 4], skinWeight: [Uint8Array, 4, 1], tag: [Uint16Array, 2] },
@@ -92,7 +92,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
       vs = vs.replace('attribute float point;', '#define point tag.y\n');
       vs = swap(vs, '#include <skinning_pars_vertex>', `#define USE_SKINNING\nattribute vec4 skinIndex, skinWeight; attribute vec2 tag;\n${JOINTS}`);
       if (material.vertexColors) vs = swap(vs, '#include <color_vertex>', `vColor = color; vColor.rgb *= ${BRIGHT};`);
-      vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);');
+      vs = swap(vs, '#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);'); vs = vs.replace('uniform vec4 uSwing;', `\n#define uSwing texelFetch(uJoints, ivec2(${(LIVE_BONES - 1) * 3}, who), 0)\n`);
       vs = swap(vs, '#include <skinbase_vertex>', 'mat4 skinMatrix = skinWeight.x * jointAt(uJoints, int(skinIndex.x), who) + skinWeight.y * jointAt(uJoints, int(skinIndex.y), who) + skinWeight.z * jointAt(uJoints, int(skinIndex.z), who) + skinWeight.w * jointAt(uJoints, int(skinIndex.w), who);');
       vs = swap(vs, '#include <skinnormal_vertex>', 'objectNormal = mat3(skinMatrix) * objectNormal;'); vs = swap(vs, '#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;');
       // expression() and friends use the attribute before three declares it
@@ -113,9 +113,9 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
     return material;
   }
 
-  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), pores = art.plain('weave-pores', { repeat: true });
+  const eye = art.plain('eye', { colour: true }), line = art.plain('hairline'), strand = art.plain('strand'), marks = art.plain('marks'), close = art.plain('close'), pores = art.plain('weave-pores', { repeat: true });
   const u3 = [1, 1, 1], M = {
-    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
+    skin: near('skin', mats.skin({ map: blank, old: blank, fine: pores, tile: 1, hair: u3, marks, close, face: faceWithMoves }), { map: [art.skin], uOld: [art.old] }),
     eyes: near('eyes', mats.eyes({ map: eye, face: faceWithMoves }), {}),
     teeth: near('teeth', mats.teeth({ face: faceWithMoves }), {}),
     lash: near('lash', Object.assign(mats.lash({ map: line, colour: u3, face: faceWithMoves }), { vertexColors: true }), {}), // the colour is for beards

@@ -18,7 +18,7 @@ export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, s
   const parent = Int16Array.from(list, b => (b.parent ? list.findIndex(x => x.name === b.parent) : -1)), inverse = new Float32Array(n * 12), W = new Float32Array(n * 12), L = new Float32Array(12);
   list.forEach((b, i) => inverse.set(invert(b.bindP, b.bindQ), i * 12));
   const names = list.map(b => b.name), shared = farNames(bank, names).map(x => names.indexOf(x)), far = new Float32Array(FAR_BONES * 12); if (rig) farNames(bank, rig.bones.map(b => b.name)).forEach((x, i) => { const b = rig.bones.find(y => y.name === x); far.set(invert(b.bindP, b.bindQ).map(v => v * scale), i * 12); });
-  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }); let held = null;
+  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }), headAt = list.findIndex(b => b.name === 'Head'), spot = [0, 0, 0]; let held = null;
   const body = {
     bones, hands, leg, bodyY, names,
     // clip and phase, and for a moment the clip before it
@@ -40,7 +40,9 @@ export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, s
     },
     write(out, at) { for (let i = 0; i < n; i++) times(out, at + i * 12, W, i * 12, inverse, i * 12); if (rig) for (let i = 0; i < FAR_BONES; i++) times(out, at + (n + i) * 12, W, shared[i] * 12, far, i * 12); },
     writeFar(out, at) { for (let i = 0; i < FAR_BONES; i++) times(out, at + i * 12, W, shared[i] * 12, inverse, shared[i] * 12); },
+    // x, z and facing of the head after world()
+    head() { const i = headAt * 12; spot[0] = W[i + 3]; spot[1] = W[i + 11]; spot[2] = Math.atan2(W[i + 2], W[i + 10]); return spot; },
     joint(name, m) { const i = names.indexOf(name) * 12; return i < 0 ? null : m.set(W[i], W[i + 1], W[i + 2], W[i + 3], W[i + 4], W[i + 5], W[i + 6], W[i + 7], W[i + 8], W[i + 9], W[i + 10], W[i + 11], 0, 0, 0, 1); },
   };
-  if (n + FAR_BONES > LIVE_BONES) throw new Error('people: more joints than a row holds'); return body;
+  if (n + FAR_BONES >= LIVE_BONES) throw new Error('people: more joints than a row holds'); return body;
 }

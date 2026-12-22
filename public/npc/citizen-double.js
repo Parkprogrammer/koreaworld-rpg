@@ -46,9 +46,9 @@ export function loadCitizen(n, uuid, uniform, game) {
     const seed = look.hashOf(uuid), age = 21 + seed % 42;
     const arch = 'kr-' + (uniform || age >= 34 ? 'office' : 'youth') + (seed & 256 ? '-f' : '-m');
     const profile = look.archAvatar({ uuid, age }, arch, { ht: (seed >>> 10) % 3 - 1 });
-    if (uniform === POLICE_TOP) return { profile, opts: policeWear(profile, look) };
+    if (uniform === POLICE_TOP) return { profile, opts: { ...policeWear(profile, look), id: uuid, age } };
     if (uniform) { delete profile.trim; Object.assign(profile.colors, { top: uniform, bottom: POLICE_BOTTOM }); }
-    return { profile };
+    return { profile, opts: { id: uuid, age, job: uniform ? undefined : arch.split('-')[1] } };
   }, game);
 }
 

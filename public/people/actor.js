@@ -1,9 +1,10 @@
-// One acting person with the same handle that avatar.makeDouble() returns, so every place that shows a person today
-// (street, shops, home, police, together mode, portraits) can use the new people without being rewritten.
-// Decides which recorded clip plays, how fast, and what the face does. Shape and drawing live in people.js.
-import { makePose, samplePose, mixPose, applyPose, phaseStep, naturalSpeed } from '../avatar/motion-clips.js';
+// Acting people: which recorded clip plays and how fast, and what the body and the face do on top of it. Shape and drawing live
+// in people.js (one person with all their detail) and levels.js (everybody in the street).
+import { phaseStep, naturalSpeed } from '../avatar/motion-clips.js';
 import { walkClip, standClip, sitClip, timing } from '../npc/motion-pick.js';
 import { STYLES } from '../npc/walk-style.js';
+import { createPoser, jointsOf } from './poser.js';
+import { createActor } from './gestures.js';
 
 const FADE = .28, SETTLE = 14, SEAT_PAD = .09;          // seconds, seconds, metres from the seat to the pelvis joint
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -59,39 +60,49 @@ export const seated = c => !!c?.sit && c.st?.seatHeight > 0;
 export const seatLift = (y, c, size, k) => y + ((c.st.seatHeight + SEAT_PAD) / size - y) * k;
 export const seedOf = hash;
 
-export function createActors({ THREE, people, bank, lookFrom }) {
-  // raw: a saved avatar or citizen profile. opts are those of makeDouble; clothes for the weather come in through them.
-  async function make(raw, opts = {}) {
-    const { stillNeeded } = opts, need = () => !stillNeeded || stillNeeded();
-    if (!need()) return null;
-    const look = lookFrom(raw, opts), person = await people.make(look);
-    if (!need()) { person.dispose(); return null; }
-    const obj = new THREE.Group(), mind = createMind(bank, look, hash(opts.id ?? raw?.uuid ?? JSON.stringify(raw))), pose = makePose(bank), last = makePose(bank);
-    obj.name = 'person'; obj.add(person.group); if (look.scale) person.group.scale.setScalar(look.scale);
-    const size = look.scale || 1, leg = person.leg * size, head = createHeadTurn(THREE, n => person.bones[n]?.parent?.name);
-    let fade = 0, seat = 0, talk = 0, gazeX = 0, gazeY = 0, gone = false;
 
-    return {
-      obj, look, person, profile: raw, key: JSON.stringify(raw),
-      // the old bodies swapped faces for close views; the new ones carry one face at every distance
-      detailFace() { return true; }, releaseFace() { return { dispose() {} }; },
-      // speed in m/s. move: 'wave' and the like. c: the citizen. line: the words being said right now.
-      step(dt, speed = 0, move, c, line = '') {
-        if (gone) return; dt = dt > 0 ? Math.min(dt, .25) : 0; speed = speed > 0 ? speed : 0;
-        const before = mind.clip; mind.step(dt, speed, c, line ? 2 : c?.talkT > 0 || c?.chat ? 1 : 0, leg); const { clip, phase } = mind;
-        if (mind.changed) { if (before) { last.root.set(pose.root); last.q.set(pose.q); fade = 1; } person.hands.clip(bank, clip); }
-        samplePose(clip, phase, pose);
-        if (fade > 0) { fade = Math.max(0, fade - dt / FADE); mixPose(pose, last, fade * fade * (3 - 2 * fade)); }
-        applyPose(bank, pose, person.bones, person.leg, person.bodyY);
-        const sitting = seated(c); seat = ease(seat, sitting ? 1 : 0, dt * 5);
-        if (sitting) { const at = person.bones.Body.position; at.y = seatLift(at.y, c, size, seat); }
-        head(person.bones, c?.hdY || 0); opts.pose?.(person, { dt, move, citizen: c, clip, phase });
-        talk = ease(talk, line ? 1 : 0, dt * 8); person.face.set({ talk, ...(move === 'wave' ? { smile: .6 } : null) });
-        gazeX = ease(gazeX, Math.max(-.35, Math.min(.35, c?.eyeYaw || 0)), dt * 8); gazeY = ease(gazeY, c?.chatGaze?.eye || 0, dt * 8); person.face.look(gazeX, gazeY);
-        person.settle();
-      },
-      dispose() { if (gone) return; gone = true; person.dispose(); obj.removeFromParent(); },
-    };
-  }
-  return { make };
+// Today's code poses riders and workers through a skeleton with a Root and names without dots. This is that view of a new body:
+// `root` stands on the ground under it, `bones` are its joints by name, `list` their modelled pose (shape.js).
+export function skeletonView(THREE, root, bones, list) {
+  const one = new THREE.Vector3(1, 1, 1), holder = new THREE.Group(); holder.isSkinnedMesh = true; holder.name = 'joints'; root.name = 'Root';
+  holder.skeleton = { bones: [root, ...list.map(b => bones[b.name])], boneInverses: [new THREE.Matrix4(), ...list.map(b => new THREE.Matrix4().compose(new THREE.Vector3(...b.bindP), new THREE.Quaternion(...b.bindQ), one).invert())] };
+  for (const b of list) bones[b.name].name = b.name.replace('.', ''); return holder;
+}
+
+// What both kinds of body share: clip, gestures, seat, gaze and face. body: { bones, list, leg, bodyY, look, marks }
+export function createDriver(bank, look, seed) {
+  const mind = createMind(bank, look, seed), acts = createActor(), size = look.scale || 1; let poser = null, talk = 0, seat = 0, last = null, k = 1, lastPhase = 0, gaze = null, sitting = null;
+  const driver = {
+    mind, acts,
+    // speed in m/s. move: 'wave' and the like. c: the citizen, if there is one. line: the words being said right now.
+    think(dt, speed, move, c, line, leg) {
+      const before = mind.clip, at = mind.phase; mind.step(dt, speed, c, line ? 2 : c?.talkT > 0 || c?.chat ? 1 : 0, leg);
+      if (mind.changed && before) { last = before; lastPhase = at; k = 0; } k = Math.min(1, k + dt / FADE);
+      if (/^wave$/i.test(move || '')) { if (!acts.playing('wave')) acts.start('wave'); }
+      const on = seated(c); if (on) sitting = { height: c.st.seatHeight / size, table: c.st.table ? c.st.table / size : undefined }; seat = Math.max(0, Math.min(1, seat + (on ? dt : -dt) * 3));
+      gaze = [(c?.hdY || 0) + (c?.eyeYaw || 0) * .3, c?.chatGaze?.head || 0]; talk = ease(talk, line ? 1 : 0, dt * 8);
+    },
+    // puts the pose on the bones. played: levels.js has already done the clip.
+    pose(body, dt, played = false) {
+      poser ||= createPoser(bank, body); const s = { look: Math.abs(gaze?.[0] || 0) + Math.abs(gaze?.[1] || 0) > .01 ? gaze : null, seat: seat > .01 && sitting ? { ...sitting, k: seat } : null };
+      if (!played) Object.assign(s, { clip: mind.clip, phase: mind.phase, from: last && k < 1 ? { clip: last, phase: lastPhase, k } : null });
+      const r = poser.apply(s, acts.step(dt)), mood = {}; for (const n of ['smile', 'open', 'round', 'frown', 'sad', 'brows', 'blink']) mood[n] = (look.mood?.[n] || 0) + (r.mood[n] || 0); mood.talk = Math.max(talk, r.mood.talk || 0); return mood;
+    },
+    eyes: c => [Math.max(-.35, Math.min(.35, c?.eyeYaw || 0)), c?.chatGaze?.eye || 0],
+  };
+  return driver;
+}
+
+// One person with all their detail and a scene of their own choice: the player, a portrait, a fitting room.
+export async function createSolo({ THREE, people, props, bank }, look, id = '') {
+  const person = await people.make(look), obj = new THREE.Group(), kit = props.attach(person), driver = createDriver(bank, look, hash(id)), size = look.scale || 1, leg = person.leg * size; let gone = false;
+  kit.wear(look.props || []); props.patterns(person, look.wear); person.bind = jointsOf(person);
+  const list = Object.entries(person.bind).map(([name, b]) => ({ name, parent: b.parent, bindP: b.p, bindQ: b.q }));
+  obj.add(skeletonView(THREE, person.group, person.bones, list), person.group); obj.scale.setScalar(size);
+  return {
+    obj, look, person, kit, driver, acts: driver.acts,
+    step(dt, speed = 0, move, c, line = '') { if (gone) return; dt = dt > 0 ? Math.min(dt, .25) : 0; driver.think(dt, speed > 0 ? speed : 0, move, c, line, leg); this.pose(dt, c); },
+    pose(dt, c) { person.face.set(driver.pose(person, dt)); person.face.look(...driver.eyes(c)); person.settle(dt); kit.hold(driver.acts.needs()); kit.update(dt); },
+    dispose() { if (gone) return; gone = true; kit.dispose(); person.dispose(); obj.removeFromParent(); },
+  };
 }
