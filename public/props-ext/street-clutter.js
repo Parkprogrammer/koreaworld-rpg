@@ -382,7 +382,10 @@ export function createStreetClutter({ THREE }, scene) {
     return at;
   };
   // both ends of a motorbike clear of hydrants, poles, walls and the road
-  const fits = (coll, x, z, y, ux, uz) => [-.65, .65].every(d => { const p = { x: x + ux * d, z: z + uz * d }; return !coll.push?.(p, .4, y) && !(coll.kindAt?.(p.x, p.z) === 1 && coll.sidewalkAt(p.x, p.z, 2) <= -1e8); });
+  const fits = (coll, x, z, y, ux, uz) => [-1, 1].every(k => {
+    const ex = x + ux * k * .95, ez = z + uz * k * .95; // the tyre tips
+    return !coll.push?.({ x: x + ux * k * .65, z: z + uz * k * .65 }, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
+  });
   // the model looks along z, half of them face the shop
   const park = (x, y, z, yaw, tint) => {
     if (bikes >= MOTO.max) return;
