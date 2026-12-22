@@ -92,7 +92,8 @@ export function stillLamps(grid, { lamps = [], low = [[], []], signs = [], poles
     grid.add(LAMP, p.x, p.y + p.h, p.z, min(LAMP_REACH, p.h * 4.4), k * WARM[0], k * WARM[1], k * WARM[2], p.ax || 0, -1, p.az || 0, p.h);
   }
   // Screens change their pictures all the time, so they shine in the pale blue that all of them add up to (estimate).
-  for (const p of poles) if (near(p.x, p.z)) grid.add(PANEL, p.x, (p.low + p.high) / 2, p.z, 16, 7, 7.6, 9, 0, 1.6, 0, 1);
+  // Tall as they are, they count as large, or their own steel frame would glare.
+  for (const p of poles) if (near(p.x, p.z)) grid.add(PANEL, p.x, (p.low + p.high) / 2, p.z, 16, 7, 7.6, 9, 0, 9, 0, 1);
   const faces = [], far = (x, z) => (x - cx) ** 2 + (z - cz) ** 2;
   // Light falling out of the shop window under the sign
   for (const { info = [] } of signs) {
