@@ -18,7 +18,22 @@ export function shapeBody(body, faces, look = {}) {
 export function follow(piece, moved) {
   const { position, tie, tieWeight } = piece.a, out = position.slice();
   for (let i = 0, o = 0; o < out.length; i += 4, o += 3) for (let k = 0; k < 4; k++) { const w = tieWeight[i + k] / 255, b = tie[i + k] * 3; out[o] += moved[b] * w; out[o + 1] += moved[b + 1] * w; out[o + 2] += moved[b + 2] * w; }
+  if (piece.skirt) even(piece, out);
   return out;
+}
+
+// Cloth that hangs free is far from the points it follows, and its neighbours may follow others: spread the change evenly.
+const HELPER = 62;          // joints from here on are the four that carry skirts
+function even({ a: { position, joints, weights, weld, lod0 } }, out) {
+  const n = weld.reduce((m, x) => Math.max(m, x), 0) + 1, d = new Float32Array(n * 3), sum = new Float32Array(n * 3), near = new Float32Array(n), free = new Float32Array(n); let any = false;
+  for (let i = 0; i < weld.length; i++) { const g = weld[i]; let w = 0; for (let c = 0; c < 3; c++) { d[g * 3 + c] = out[i * 3 + c] - position[i * 3 + c]; any ||= Math.abs(d[g * 3 + c]) > 2e-3; } for (let k = i * 4; k < i * 4 + 4; k++) if (joints[k] >= HELPER) w += weights[k] / 255; free[g] = Math.min(1, w * 1.5); }
+  if (!any) return;
+  for (let r = 0; r < 60; r++) {
+    sum.fill(0); near.fill(0);
+    for (let i = 0; i < lod0.length; i++) { const a = weld[lod0[i]], b = weld[lod0[i % 3 === 2 ? i - 2 : i + 1]]; for (let c = 0; c < 3; c++) { sum[a * 3 + c] += d[b * 3 + c]; sum[b * 3 + c] += d[a * 3 + c]; } near[a]++; near[b]++; }
+    for (let g = 0; g < n; g++) if (free[g] && near[g]) for (let c = 0; c < 3; c++) d[g * 3 + c] += free[g] * (sum[g * 3 + c] / near[g] - d[g * 3 + c]);
+  }
+  for (let i = 0; i < weld.length; i++) if (free[weld[i]]) for (let c = 0; c < 3; c++) out[i * 3 + c] = position[i * 3 + c] + d[weld[i] * 3 + c];
 }
 
 // Smooth normals. `same` maps every point to a shared one, so texture seams do not show.

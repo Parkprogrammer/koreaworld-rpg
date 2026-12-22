@@ -108,9 +108,9 @@ def dress(home, b, m, at, step=.011, length=.62, flare=.10, sleeves=1., neck=Non
     def longer(*a):
         D = draft(*a)
         for k in ('front', 'back'):
-            low = max(p[:, 1].max() for _, p in ((n, np.array(p)) for n, p in D[k])); waist = at['hps'][1] - at['waist']; add = waist + length - o['rib'] - low; start = waist + .10; f = lambda p: np.c_[p[:, 0] * (1 + flare * np.clip((p[:, 1] - start) / (low - start), 0, 1)), p[:, 1] + add * np.clip((p[:, 1] - start) / (low - start), 0, 1)]
-            D[k] = [(n, f(np.array(p)).tolist()) for n, p in D[k]]
-        if neck: D = {k: [list(x) for x in s] for k, s in D.items()}; tops.neckline(D, **neck)
+            low = max(p[:, 1].max() for _, p in ((n, np.array(p)) for n, p in D[k])); waist = at['hps'][1] - at['waist']; add = waist + length - o['rib'] - low; start = min(waist + .10, low - .12); f = lambda p: np.c_[p[:, 0] * (1 + flare * np.clip((p[:, 1] - start) / (low - start), 0, 1)), p[:, 1] + add * np.clip((p[:, 1] - start) / (low - start), 0, 1)]
+            D[k] = [[n, f(np.array(p)).tolist()] for n, p in D[k]]
+        if neck: tops.neckline(D, **neck)
         if not sleeves: tops_more.armholes(D, .026, .012)
         elif sleeves < 1: tops_more.short_sleeve(D, sleeves)
         return D

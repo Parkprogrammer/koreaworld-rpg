@@ -184,7 +184,10 @@ class Library:
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
         self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
         for part in ('c', 'n'):
-            im = Image.open(f'{tex}-{part}.png').convert('RGB'); im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4); os.remove(f'{tex}-{part}.png')
+            im = Image.open(f'{tex}-{part}.png').convert('RGB')
+            im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4)
+            if os.path.getsize(f'{tex}-{part}.webp') > 3e5: im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=78, method=4)          # pile and mesh are all noise, which hides the loss
+            os.remove(f'{tex}-{part}.png')
 
     @staticmethod
     def neck(F, rim):

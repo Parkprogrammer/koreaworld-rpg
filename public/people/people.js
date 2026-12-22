@@ -130,7 +130,7 @@ export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9) {
       // skirt waits until the thigh has crossed the gap. Sitting, both thighs are up and the cloth turns with them.
       const a = f === 'F' ? Math.max(0, Math.min(.9, Math.max(lean[s], front * .75) * 1.05 + .02 - slack)) : Math.min(0, Math.min(lean[s], near[s], Math.min(back, 0) * .55) * 1.05 - .02 + slack * .7), bone = bones[`Skirt.${f}${s}`];
       m.set(1, -Math.tan(out[s] * .6), 0, 0, 0, 1, 0, 0, 0, -Math.tan(a), 1, 0, 0, 0, 0, 1); bone.matrixAutoUpdate = false; bone.matrix.makeRotationFromQuaternion(level).multiply(m);
-      const bulge = .11 * (1 / Math.cos(a) - 1) * (f === 'F' ? 1 : -1), push = turn(conj(at.Hips.bindQ), [0, 0, bulge]); // a turned thigh is thicker, seen level
+      const bulge = (.13 * (1 / Math.cos(a) - 1) + .012 * Math.min(1, Math.abs(a) * 3)) * (f === 'F' ? 1 : -1), push = turn(conj(at.Hips.bindQ), [0, 0, bulge]); // a turned thigh is thicker, seen level
       bone.matrix.setPosition(bone.position.x + push[0], bone.position.y + push[1], bone.position.z + push[2]);
       if (sit) { const L = at[`UpperLeg.${s}`], thigh = bones[L.name], q = conj(bones.Hips.quaternion.toArray()); lap.makeRotationFromQuaternion(q0.fromArray(mulQ(q, mulQ(thigh.quaternion.toArray(), conj(L.bindQ))))).setPosition(...turn(q, thigh.position.toArray().map((x, i) => x - bones.Hips.position.getComponent(i)))); for (let i = 0; i < 16; i++) bone.matrix.elements[i] += (lap.elements[i] - bone.matrix.elements[i]) * sit; } bone.matrixWorldNeedsUpdate = true;
     }
