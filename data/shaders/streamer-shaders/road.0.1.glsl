@@ -186,6 +186,50 @@ float paintLoss(vec2 uv,vec2 dx,vec2 dy,float wear){
   if(uTrace>.5)w=surfaceRead(tRoadAge,uv*2.6,dx*2.6,dy*2.6).rgb-.502;
   return clamp(wear+.68*S(.06,.27,z.b*.7-z.r*.5-w.r*.55+w.b*.5),0.,.8);
 }
+// The words 버스전용, one syllable under the other, as strokes of road paint. p is metres from the middle of a
+// 1.5 x 2.1 m letter as the driver sees it, n counts letters from the top, f is the size of a pixel in metres.
+float busBar(vec2 p,vec2 c,vec2 h,vec2 f){vec2 k=1.-S(-.5*f,.5*f,abs(p-c)-h);return k.x*k.y;}
+float busLeg(vec2 p,vec2 a,vec2 b,vec2 f){
+  float t=clamp((a.y-p.y)/(a.y-b.y),0.,1.),w=.10;
+  return (1.-S(w-.5*f.x,w+.5*f.x,abs(p.x-mix(a.x,b.x,t))))*busBar(p,.5*(a+b),vec2(9.,.5*(a.y-b.y)),f);
+}
+float busRing(vec2 p,vec2 c,vec2 r,vec2 f){
+  vec2 q=(p-c)/r;float l=length(q),a=max(f.x,f.y);
+  return ageLine((l-1.)*mix(r.y,r.x,abs(q.x)/max(l,.01)),.2,a);
+}
+float busWord(vec2 p,float n,vec2 f){
+  float m=0.;
+  if(n<0.5){\
+m=max(m,busBar(p,vec2(-.6,0.),vec2(.085,.95),f));\
+m=max(m,busBar(p,vec2(-.02,0.),vec2(.085,.95),f));\
+m=max(m,busBar(p,vec2(-.31,.08),vec2(.3,.12),f));\
+m=max(m,busBar(p,vec2(-.31,-.83),vec2(.3,.12),f));\
+m=max(m,busBar(p,vec2(.62,0.),vec2(.09,1.15),f));\
+m=max(m,busBar(p,vec2(.38,.1),vec2(.2,.12),f));\
+}
+  else if(n<1.5){\
+m=max(m,busBar(p,vec2(0.,-.75),vec2(.74,.13),f));\
+m=max(m,busLeg(p,vec2(0.,1.1),vec2(-.62,-.05),f));\
+m=max(m,busLeg(p,vec2(0.,1.1),vec2(.62,-.05),f));\
+}
+  else if(n<2.5){\
+m=max(m,busBar(p,vec2(-.26,1.),vec2(.44,.12),f));\
+m=max(m,busBar(p,vec2(.62,.45),vec2(.09,.7),f));\
+m=max(m,busBar(p,vec2(.4,.5),vec2(.2,.11),f));\
+m=max(m,busBar(p,vec2(-.52,-.7),vec2(.09,.4),f));\
+m=max(m,busBar(p,vec2(.06,-1.),vec2(.67,.13),f));\
+m=max(m,busLeg(p,vec2(-.26,1.),vec2(-.66,-.02),f));\
+m=max(m,busLeg(p,vec2(-.26,1.),vec2(.16,-.02),f));\
+}
+  else {\
+m=max(m,busBar(p,vec2(-.24,.2),vec2(.085,.22),f));\
+m=max(m,busBar(p,vec2(.24,.2),vec2(.085,.22),f));\
+m=max(m,busBar(p,vec2(0.,-.1),vec2(.74,.12),f));\
+m=max(m,busRing(p,vec2(0.,.78),vec2(.46,.3),f));\
+m=max(m,busRing(p,vec2(0.,-.78),vec2(.46,.3),f));\
+}
+  return m;
+}
 /* /road age */
 /* shop spill */
 uniform highp vec4 uShopEdge[16];
