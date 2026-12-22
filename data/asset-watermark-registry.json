@@ -43336,7 +43336,7 @@
     {
       "path": "models/seoul-stream-path-light-illustrative-aperture-hood-far.glb",
       "watermarkId": "models/seoul-stream-path-light-illustrative-aperture-hood-far.glb",
-      "sha256": "7c6e1cbc036a0d7507cd4b5716c85537caa1560f546ea6027da5a60a0fe5f199",
+      "sha256": "669fec0e0e2126bd6060d527caedbe0a9dee172a8760c1980b55e134dff85561",
       "bytes": 4332,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -43351,7 +43351,7 @@
     {
       "path": "models/seoul-stream-path-light-illustrative-aperture-hood-hi.glb",
       "watermarkId": "models/seoul-stream-path-light-illustrative-aperture-hood-hi.glb",
-      "sha256": "ea0313b38405c044f864b0e4d6c108d71ac763ea0323d5a98a11e49643d331b4",
+      "sha256": "ffd3ae6ea79ff5f10e77fcb0cf2d603240356a76c164f2f6f2424f7f6c86ff90",
       "bytes": 15436,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -43366,7 +43366,7 @@
     {
       "path": "models/seoul-stream-path-light-illustrative-aperture-hood.glb",
       "watermarkId": "models/seoul-stream-path-light-illustrative-aperture-hood.glb",
-      "sha256": "c52f15ee10eaaa5843aad4b2baa8cd0c54a1ffb7953f76a9371edde921fb9ffb",
+      "sha256": "b87f27580698300c082af969725d7564491ed0bd33d536f9b705602fe9514b18",
       "bytes": 7708,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
