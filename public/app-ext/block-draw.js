@@ -176,6 +176,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
         if (!one.finish()) { table.used.delete(layer); table.at.delete(source); table.bad.add(source); }
         continue;
       }
+      renderer.initTexture(map); // the copy is made on the card, from this very texture object: a sheet its sibling brought up is not enough
       renderer.copyTextureToTexture(map, table.tex, null, new THREE.Vector3(0, 0, layer));
       fresh++; yield;
     }

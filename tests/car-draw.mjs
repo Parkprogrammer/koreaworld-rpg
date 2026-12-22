@@ -33,7 +33,7 @@ const car = (kind, corners, cap, key = 'car') => {
   for (let i = 0; i < cap; i++) { m.setMatrixAt(i, new THREE.Matrix4().setPosition(corners, i, 0)); m.setColorAt(i, new THREE.Color(.5, i, 0)); }
   return m;
 };
-const a = car('sedan', 3, 2), b = car('suv', 6, 3), bus = car('blueBus', 9, 2, 'bus');
+const a = car('sedan', 3, 2), b = car('suv', 6, 3), mixer = car('mixer', 12, 1), bus = car('blueBus', 9, 2, 'bus');
 let linked = true;
 const program = { program: {}, isReady: () => true }, has = { on: true };
 const renderer = { properties: { get: () => ({ currentProgram: program }) }, extensions: { has: () => has.on }, compile() {}, domElement: {}, getContext: () => ({ getProgramParameter: () => linked, isContextLost: () => false }) };
@@ -64,6 +64,12 @@ assert.deepEqual(row(1).slice(24, 28), [4, 4, 4, 4]);
 b.visible = false; mesh.onBeforeRender(); assert.equal(mesh._multiDrawCount, 1); b.visible = true;
 cars.enabled = false; mesh.onBeforeRender(); assert.equal(mesh._multiDrawCount, 0); assert.ok(a.layers.test(camera.layers), 'switched off, each kind draws itself');
 cars.enabled = true; assert.equal(a.layers.test(camera.layers), false);
+// A kind that turns up later draws itself until the next page, which takes over without a gap.
+assert.equal(mixer.layers.test(camera.layers), true); mixer.count = 1;
+const real = performance.now; cars.tick(); pump(); assert.equal(cars.page.mesh, mesh, 'not at once'); performance.now = () => real.call(performance) + 21000;
+cars.tick(); assert.equal(cars.page.mesh, mesh); pump(); performance.now = real;
+assert.deepEqual(cars.page.meshes, [a, b, mixer]); assert.equal(mesh.parent, null); assert.equal(mixer.layers.test(camera.layers), false);
+cars.page.mesh.onBeforeRender(); assert.equal(cars.page.mesh._multiDrawCount, 4);
 cars.dispose(); assert.ok(a.layers.test(camera.layers)); assert.equal(mesh.parent, null);
 linked = false; const warn = console.warn; let said = 0; console.warn = () => { said++; };
 const bad = start(); console.warn = warn;

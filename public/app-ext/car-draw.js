@@ -22,15 +22,16 @@ export function kindNumbers(uniforms) {
   return out;
 }
 // The kind's numbers stop being uniforms: plain variables, filled at the start of main() in the stage that uses them.
+// They are declared at the top, since the original line may stand inside an #ifdef.
 function loadKind(text, kind) {
-  let read = '';
+  let read = '', decl = '';
   const used = new Set(), mine = new Map(KIND.map(k => [k[0], k]));
   text = text.replace(/\buniform\s+(float|vec[234])\s+([^;]+);/g, (all, type, list) => {
     const rest = [], moved = [];
     for (const d of list.split(',')) (mine.has(/\w+/.exec(d)[0]) ? moved : rest).push(d.trim());
     if (!moved.length) return all;
-    for (const d of moved) used.add(/\w+/.exec(d)[0]);
-    return (rest.length ? `uniform ${type} ${rest.join(',')};` : '') + `${type} ${moved.join(',')};`;
+    for (const d of moved) if (!used.has(/\w+/.exec(d)[0])) { used.add(/\w+/.exec(d)[0]); decl += `${type} ${d};\n`; }
+    return rest.length ? `uniform ${type} ${rest.join(',')};` : '';
   });
   for (const name of used) {
     const [, type, n, at] = mine.get(name), size = type === 'float' ? 1 : +type[3];
@@ -40,7 +41,7 @@ function loadKind(text, kind) {
     }
   }
   // uW starts in the second number of its texel, so it fits.
-  return [text, read && `vec4 carKind[${KIND_WIDE}];for(int i=0;i<${KIND_WIDE};i++)carKind[i]=texelFetch(tCarKinds,ivec2(i,int(${kind}+.5)),0);\n${read}`];
+  return [decl + text, read && `vec4 carKind[${KIND_WIDE}];for(int i=0;i<${KIND_WIDE};i++)carKind[i]=texelFetch(tCarKinds,ivec2(i,int(${kind}+.5)),0);\n${read}`];
 }
 export function pullCars(sh) {
   let v = sh.vertexShader, decl = '', read = '';
@@ -69,7 +70,9 @@ ${read}${vk}`);
 export function createCarDraw({ THREE, scene, renderer }) {
   const props = renderer.properties;
   if (!props?.get || !renderer.extensions?.has?.('WEBGL_multi_draw')) return null;
-  let enabled = true, dead = false, page = null, job = null, root = null, failed = false;
+  let enabled = true, dead = false, page = null, job = null, root = null, failed = false, next = 0;
+  const masks = new WeakMap(); // the layers a kind had before
+  const seen = new Set(); // kinds that have been on the road: a mixer lorry nobody met takes no memory
   const texture = (data, w, h) => { const t = new THREE.DataTexture(data, w, h, 1023, 1015); t.needsUpdate = true; return t; };
   const shape = g => ['position', 'normal', 'color', 'aCoat'].map(k => { const a = g.attributes[k]; return a ? k + a.itemSize + a.array.constructor.name + a.normalized : ''; }).join();
   // Kinds that share a shader and the layout of their shapes. The largest such group is drawn together (all cars and lorries); city
@@ -83,9 +86,7 @@ export function createCarDraw({ THREE, scene, renderer }) {
     });
     return [...by.values()].sort((a, b) => b.length - a.length)[0] || [];
   }
-  function* build() {
-    const meshes = family();
-    if (meshes.length < 2) return null;
+  function* build(meshes) {
     const nv = meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0), ni = meshes.reduce((n, m) => n + m.geometry.index.count, 0);
     const g = new THREE.BufferGeometry(), index = new (nv > 65535 ? Uint32Array : Uint16Array)(ni), pieces = [];
     const names = ['position', 'normal', 'color', 'aCoat'].filter(k => meshes[0].geometry.attributes[k]);
@@ -121,7 +122,7 @@ export function createCarDraw({ THREE, scene, renderer }) {
       _matricesTexture: rows, _indirectTexture: rows, _colorsTexture: null,
       _multiDrawStarts: new Int32Array(cap), _multiDrawCounts: new Int32Array(cap), _multiDrawCount: 0, raycast() {},
     });
-    const p = { mesh, meshes, pieces, rows, table, data, cap, line, seen: '', live: false, masks: meshes.map(m => m.layers.mask) };
+    const p = { mesh, meshes, pieces, rows, table, data, cap, line, seen: '', live: false };
     mesh.onBeforeRender = () => list(p);
     renderer.compile(mesh, globalThis.__game?.camera || new THREE.PerspectiveCamera(), scene);
     const t0 = performance.now();
@@ -167,16 +168,23 @@ export function createCarDraw({ THREE, scene, renderer }) {
   function show(on) {
     if (!page || page.live === on) return;
     page.live = on; page.seen = '';
-    page.meshes.forEach((m, j) => { m.layers.mask = on ? 0 : page.masks[j]; });
+    for (const m of page.meshes) { if (!masks.has(m)) masks.set(m, m.layers.mask); m.layers.mask = on ? 0 : masks.get(m); }
   }
-  function reset() { job = null; if (page) { show(false); free(page); page = null; } root = null; }
+  function reset() { job = null; if (page) { show(false); free(page); page = null; } root = null; seen.clear(); }
+  // The old page draws until the new one is ready.
+  function swap(p) {
+    if (page) { show(false); free(page); }
+    page = p; root.add(p.mesh); show(enabled);
+    // Their own copies on the graphics chip are not needed now. They come back by themselves when a kind draws itself again.
+    if (enabled) for (const m of p.meshes) m.geometry.dispose();
+  }
   function run(steps) {
     job = () => {
       const t0 = performance.now(); let hold = false;
       try {
         do {
           const r = steps.next();
-          if (r.done) { job = null; page = r.value; if (page) { root.add(page.mesh); show(enabled); } else failed = true; return; }
+          if (r.done) { job = null; swap(r.value); return; }
           hold = r.value === true;
         } while (!hold && performance.now() - t0 < 1.5);
       } catch (e) { reset(); failed = true; console.warn('far cars', e); return; }
@@ -186,13 +194,19 @@ export function createCarDraw({ THREE, scene, renderer }) {
   }
   function tick() {
     if (dead) return;
-    if (root && !root.parent) { reset(); failed = false; }
-    if (page || job || failed || !enabled) return;
-    root = scene.getObjectByName('seoul-ai-traffic');
+    if (root && !root.parent) { reset(); failed = false; next = 0; }
+    if (job || failed || !enabled) return;
+    root ||= scene.getObjectByName('seoul-ai-traffic');
     // Only once traffic drives: by then the meshes have their attributes and nobody waits for the first picture.
-    if (root && family().some(m => m.count)) run(build());
+    if (!root) return;
+    const all = family();
+    for (const m of all) if (m.count) seen.add(m);
+    const now = performance.now(), list = all.filter(m => seen.has(m));
+    if (list.length < 2 || now < next || page && list.every(m => page.meshes.includes(m))) return;
+    next = now + 20000; // kinds that turn up later draw themselves until then
+    run(build(list));
   }
-  const timer = setInterval(tick, 500), restored = () => { reset(); failed = false; };
+  const timer = setInterval(tick, 500), restored = () => { reset(); failed = false; next = 0; };
   renderer.domElement.addEventListener?.('webglcontextrestored', restored);
   return globalThis.__koopCars = {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; show(enabled); },

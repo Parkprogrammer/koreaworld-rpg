@@ -17,6 +17,7 @@ import { HIDDEN, probe, tables, tabulate, blockShader, createBlockDraw } from '.
   assert.equal(tables([{ uniforms: { t: { value: {} } } }, { uniforms: { t: { value: {} } } }]), null);
 }
 
+let up = null; // the picture last sent to the card
 const image = () => ({ width: 1024, height: 1024 });
 const frontage = new THREE.Texture();
 const block = (id, sheet = image()) => {
@@ -62,7 +63,7 @@ const ahead = block('gangnam-avenue'); ahead.userData.near = false; ahead.visibl
 scene.updateMatrixWorld(true);
 const copied = [], state = new Map();
 const renderer = { properties: { get: k => state.get(k) || (state.set(k, {}), state.get(k)) }, extensions: { has: () => true }, domElement: new EventTarget(), state: { bindTexture() {}, unbindTexture() {} },
-  copyTextureToTexture: (a, b, r, at) => copied.push(at.z), compile() {}, getContext: () => ({ generateMipmap() {} }) };
+  initTexture: t => { up = t; }, copyTextureToTexture: (a, b, r, at) => { assert.equal(up, a, "on the card before it is copied"); copied.push(at.z); }, compile() {}, getContext: () => ({ generateMipmap() {} }) };
 assert.equal(createBlockDraw({ THREE, scene, renderer: { ...renderer, extensions: { has: () => false } } }), null, 'without multi-draw nothing changes');
 const draw = createBlockDraw({ THREE, scene, renderer });
 let now = 0; const tick = () => draw.tick(now += 1000);
