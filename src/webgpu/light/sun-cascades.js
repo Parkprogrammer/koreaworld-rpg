@@ -122,31 +122,37 @@ export class SunCascades extends ShadowNode {
       Object.assign(map.depthTexture.image, { width: across, height: down });
       map.setSize(across, down);
     }
-    const name = scene.name, override = scene.overrideMaterial, background = scene.background, clear = renderer.autoClear;
+    const name = scene.name, override = scene.overrideMaterial, background = scene.background, clear = renderer.autoClear, hook = scene.onBeforeRender;
     // From the air the near boxes would hold nothing that is seen. Widen in steps, so they do not swim.
     const height = Math.max(0, view.position.y - light.target.position.y);
     const wide = 1.3 ** Math.round(Math.log(1 + height / 60) / Math.log(1.3));
     map.scissorTest = true;
     renderer.autoClear = false;
+    // The hooks of the game sort cars, props and far blocks for the eye. Run for a shadow box they sorted for the sun,
+    // sent the lists again, and the picture had to undo it. WebGLRenderer does not call them for shadows either.
+    scene.onBeforeRender = scene.onShadowView || (() => {});
     let drawn = 0;
-    for (let i = 0; i < tier.cascades.length; i++) {
-      const box = this.boxes[i], half = tier.cascades[i] * Math.min(wide, i === tier.cascades.length - 1 ? 2.5 : 12);
-      const moved = box.seen.distanceTo(view.position) > half * .12 || box.half !== half;
-      if (!moved && this.tick < box.due) continue;
-      box.due = this.tick + tier.shadowEvery[i] + (this.tick < 4 ? i : 0);
-      box.camera.coordinateSystem = view.coordinateSystem;
-      box.camera.layers.mask = light.shadow.camera.layers.mask & ~1 ? light.shadow.camera.layers.mask : view.layers.mask;
-      this.aim(box, half);
-      const x = (i % GRID) * m, y = (i >> 1) * m;
-      map.viewport.set(x, y, m, m); map.scissor.set(x, y, m, m);
-      renderer.setRenderTarget(map);
-      renderer.setRenderObjectFunction(null);
-      this.wipe.render(renderer);
-      renderer.setRenderObjectFunction(draw);
-      scene.name = 'sun shadow ' + i; scene.overrideMaterial = override;
-      renderer.render(scene, box.camera);
-      drawn++;
-    }
+    try {
+      for (let i = 0; i < tier.cascades.length; i++) {
+        const box = this.boxes[i], half = tier.cascades[i] * Math.min(wide, i === tier.cascades.length - 1 ? 2.5 : 12);
+        const moved = box.seen.distanceTo(view.position) > half * .12 || box.half !== half;
+        if (!moved && this.tick < box.due) continue;
+        const rest = i === 0 && tier.shadowRest && this.quick ? 1 : 0;
+        box.due = this.tick + tier.shadowEvery[i] + rest + (this.tick < 4 ? i : 0);
+        box.camera.coordinateSystem = view.coordinateSystem;
+        box.camera.layers.mask = light.shadow.camera.layers.mask & ~1 ? light.shadow.camera.layers.mask : view.layers.mask;
+        this.aim(box, half);
+        const x = (i % GRID) * m, y = (i >> 1) * m;
+        map.viewport.set(x, y, m, m); map.scissor.set(x, y, m, m);
+        renderer.setRenderTarget(map);
+        renderer.setRenderObjectFunction(null);
+        this.wipe.render(renderer);
+        renderer.setRenderObjectFunction(draw);
+        scene.name = 'sun shadow ' + i; scene.overrideMaterial = override;
+        renderer.render(scene, box.camera);
+        drawn++;
+      }
+    } finally { scene.onBeforeRender = hook; }
     this.drawn = drawn;
     scene.name = name; scene.background = background; renderer.autoClear = clear;
   }

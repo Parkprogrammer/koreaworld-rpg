@@ -43,7 +43,7 @@ const TRS_NEW = '\tupdateMatrixWorld( force ) {\n\n\t\tif ( this.matrixAutoUpdat
   '\t\t\t\tk[ 0 ] = p.x; k[ 1 ] = p.y; k[ 2 ] = p.z; k[ 3 ] = q._x; k[ 4 ] = q._y; k[ 5 ] = q._z; k[ 6 ] = q._w; k[ 7 ] = s.x; k[ 8 ] = s.y; k[ 9 ] = s.z; k[ 10 ] = te[ 0 ]; k[ 11 ] = te[ 5 ]; k[ 12 ] = te[ 10 ];\n' +
   '\t\t\t}\n\t\t} else if ( this._tk !== null ) this._tk[ 0 ] = NaN;\n' +
   '\t\tif ( this._tp !== this.parent ) { this._tp = this.parent; this.matrixWorldNeedsUpdate = true; }\n';
-function skipStillMatrices(code) {
+export function skipStillMatrices(code) {
   if (code.split(TRS_CTOR).length !== 2 || code.split(TRS_AT).length !== 2) throw new Error('vite-three-lean: Object3D matrix code changed, recheck the still matrix skip');
   return code.replace(TRS_CTOR, TRS_CTOR + '\t\tthis._tk = null; this._tp = undefined;\n').replace(TRS_AT, TRS_NEW);
 }

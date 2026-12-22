@@ -293,6 +293,8 @@ export function createClusterPool(root, scene, present, fast, renderer = globalT
     }
   }
 
+  // Sun shadow passes call only this, see light/sun-cascades.js.
+  scene.onShadowView = (r, s, camera, target) => { if (pages.length) gpu.cull(camera, pages, { shadow: true, revision, target, options }); };
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (r, s, camera, target, ...rest) {
     const shadow = !!s.overrideMaterial?.isShadowPassMaterial;

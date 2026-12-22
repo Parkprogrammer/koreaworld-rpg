@@ -92,7 +92,7 @@ export function createPicture(renderer) {
   let uncovered = false;
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
   const pacer = handheld ? createPacer(1000 / 60, 1000 / 30) : createPacer(1000 / 60);
-  let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
+  let name = '', tier = null, scale = 1, last = 0, gap = 33, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0;
   const chains = new Map();
   const drop = () => { for (const c of chains.values()) c.dispose(); chains.clear(); };
   function use(next) {
@@ -146,6 +146,7 @@ export function createPicture(renderer) {
       if (builds) { builds.next(); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
       const now = performance.now();
       const before = scale;
+      gap += (Math.min(100, now - last) - gap) * .1;
       if (!pinnedTier) scale = pacer.step(now - last, scale, tier, globalThis.__game?.workMs);
       renew = scale !== before || frames < 4 ? 3 : renew - 1;
       last = now;
@@ -158,7 +159,7 @@ export function createPicture(renderer) {
         if (auto) scene.updateMatrixWorld();
         scene.matrixWorldAutoUpdate = false;
         camera.updateMatrixWorld();
-        if (sun?.parent === scene) { cascades.follow(camera, tier); cascades.draw(renderer, scene); }
+        if (sun?.parent === scene) { cascades.quick = gap < 20; cascades.follow(camera, tier); cascades.draw(renderer, scene); }
         chainFor(scene, camera).render(scale);
       }
       catch (e) {

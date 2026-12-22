@@ -5,6 +5,7 @@
 //   cascades    half width in metres of each sun shadow box, nearest first
 //   shadowMap   texels along one side of a box
 //   shadowEvery frames between updates of each box. Far boxes change slowly
+//   shadowRest  the nearest box waits a frame while frames come at 60 a second. Its shadows still move 30 times a second
 //   ao          horizon samples, 0 is off. aoScale is relative to the world resolution
 //   reflections ray steps for wet roads and glass, 0 is off
 //   bloom       resolution of the glow around lamps, 0 is off
@@ -13,7 +14,7 @@ export const TIERS = {
   top: { pixelRatio: 1.5, scale: 1, minScale: .67, cascades: [18, 80, 330, 1100], shadowMap: 2048, shadowEvery: [1, 1, 3, 8], ao: 16, aoScale: .5, reflections: 30, bloom: .5, sharpen: .35 },
   high: { pixelRatio: 1.5, scale: .85, minScale: .6, cascades: [22, 110, 520], shadowMap: 2048, shadowEvery: [1, 2, 6], ao: 12, aoScale: .5, reflections: 0, bloom: .5, sharpen: .45 },
   medium: { pixelRatio: 1.25, scale: .75, minScale: .55, cascades: [30, 240], shadowMap: 1536, shadowEvery: [1, 3], ao: 9, aoScale: .5, reflections: 0, bloom: .35, sharpen: .5 },
-  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], ao: 6, aoScale: .5, reflections: 0, bloom: .25, sharpen: .55 },
+  phone: { pixelRatio: 1.5, scale: .6, minScale: .45, cascades: [28, 180], shadowMap: 1024, shadowEvery: [1, 4], shadowRest: true, ao: 6, aoScale: .5, reflections: 0, bloom: .25, sharpen: .55 },
 };
 export const MAX_CASCADES = 4;
 
