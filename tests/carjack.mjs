@@ -123,7 +123,7 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 {
   const { PILOT } = await import('../public/app-ext/fleet-aircraft.js');
   root.remove(old);
-  for (const [id, , length, width, height, , , kind] of fleetSpecs.filter(r => r[7] === 'plane' || r[7] === 'heli')) {
+  for (const [id, , length, width, height, , , kind] of fleetSpecs.filter(r => r[0] === 'plane_4s' || r[0] === 'heli')) {
     const craft = new THREE.Group(), pilot = PILOT[{ plane_4s: 'plane' }[id] || id]; let inside = false;
     craft.userData = { fleetId: id, pilot, inside: on => { inside = on; } }; root.add(craft);
     fleet.currentSpec = { kind, length, width, height }; fleet.currentId = id;
@@ -133,7 +133,10 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
     assert.ok(localDirection().z < -.995 && camera.near === pilot[3], id + ' looks ahead with the airframe');
     cj.setFp(false); assert.ok(!inside, id + ' exterior restored');
     cj.setFp(true); step(); st.mode = 'walk'; step(); assert.ok(!inside, id + ' stepped out'); st.mode = 'drive';
-    cj.setFp(false); root.remove(craft);
+    cj.setFp(false);
+    // C 는 차와 같이 시점을 바꾼다(하강은 Shift)
+    fleet.isAircraft = true; for (const v of [true, false]) { for (const f of listeners.keydown) f({ code: 'KeyC', preventDefault() {} }); assert.equal(cj.fp, v, id + ' C switches the view'); }
+    fleet.isAircraft = false; root.remove(craft);
   }
   camera.near = .3; root.add(old); fleet.currentSpec = { kind: 'car' };
 }

@@ -17,7 +17,7 @@ const pick = (r, list) => { let q = r() * list.reduce((a, x) => a + x[1], 0); fo
 export const TOPS = {
   'm-casualhoodie': { wear: ['hoodie *'], own: '#47375b' },
   'm-casual2': { wear: ['tee *'], long: ['sweater *'], own: '#969083' },
-  'm-suit': { wear: ['shirt #f1f0ec', 'blazer *'], props: ['tie #2b3346'], own: '#21282e' },
+  'm-suit': { wear: ['shirt-tie #f1f0ec', 'blazer *'], own: '#21282e' },
   'm-worker': { wear: ['tee *', 'work-vest-orange'], long: ['shirt *', 'work-vest-orange'], own: '#969083' },
   'm-beach': { wear: ['tank *'], long: ['sweater *'], own: '#969083' },
   'm-punk': { wear: ['tee #b9b9b6', 'vest *'], long: ['sweater #b9b9b6', 'vest *'], own: '#242424' },
@@ -146,6 +146,9 @@ function roleProps(gear, out) {
 const NEUTRAL = ['#e9e6df', '#cfcac0', '#8b8d90', '#55585e', '#2a2c31', '#23304a', '#6b5a49', '#a99b86', '#5d3338', '#3f4d43', '#aab6c2', '#d8c7bd'], DRESSY = ['#f1f0ec', '#dfe6ee', '#c9d3df', '#e8e2d6', '#2a2c31'];
 const RUBBER = ['#ecebe6', '#1c1d20', '#6d7178', '#d9d3c6'], LEATHER = ['#17181b', '#2a1e18', '#4a3022', '#1c1d20'], SUEDE = ['#8a6a48', '#6b4a30', '#b8976f', '#2a2523'];
 const WASH = ['#9db4cf', '#7f9cc0', '#5d7ba5', '#46597a', '#33415c', '#22283a', '#1d1f25', '#8d9096'], CHECK = ['#8a7358', '#5a6478', '#6d6f73', '#7a4a4a'], SWEATS = ['#8b8d90', '#b5b6b8', '#2a2c31', '#4d5057', '#23304a', '#cfc7b8'];
+const CALM = ['#2a2c31', '#3a3c42', '#23304a', '#55585e', '#8b8d90', '#b9a88c', '#6b5a49', '#1f2126'];          // trousers and skirts that go with anything
+const loud = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), most = Math.max(r, g, b), least = Math.min(r, g, b); return most - least > .16 * most && !(r >= g && g >= b && most - least < .38 * most) && !(b >= g && g >= r && most < 130); };          // neither grey, beige, brown nor navy
+const pale = hex => [1, 3, 5].every(i => parseInt(hex.slice(i, i + 2), 16) > 185);          // white trousers are for summer
 const USUAL = { w: 1, m: 15, s: 28 };          // degrees when nobody knows the weather
 // Which pattern a garment is really sold in, and how many of the people whose profile names one wear it. The rest wear plain cloth,
 // which is what most people in a Korean street have on. The shares are estimates.
@@ -164,7 +167,7 @@ function streetWear({ sex, age, season, job, colours, trim, outer, temp, wet, ch
   low = trousers(low, bottom); const tiny = /skirt-(plaid|tiered)/.test(low);          // their folds need a short top
   const frock = f && warm && !office && !job?.match(/worker/) && !kid && !pupil && r() < .16; if (frock) low = age < 45 ? 'dress-summer' : 'dress-long';          // in one piece
   if (f && cold && /skirt-(knee|pleats|school|short|plaid)/.test(low)) wear.push(piece('leggings', '#1d1d21'));
-  const blue = /^jeans-|denim/.test(low), below = frock ? top : pupil ? one(['#3b3f47', '#23304a', '#4a4b4f']) : blue ? (denim(bottom) && r() < .5 ? bottom : one(WASH)) : low === 'sweatpants' ? one(SWEATS) : low === 'skirt-plaid' ? one(CHECK) : bottom;
+  const blue = /^jeans-|denim/.test(low), below = frock ? top : pupil ? one(['#3b3f47', '#23304a', '#4a4b4f']) : blue ? (denim(bottom) && r() < .5 ? bottom : one(WASH)) : low === 'sweatpants' ? one(SWEATS) : low === 'skirt-plaid' ? one(CHECK) : !/jeans|track/.test(low) && (!kid && loud(bottom) || !warm && pale(bottom)) && r() < (young ? .75 : .95) ? one(CALM) : bottom;
   wear.push(PAINTED[low] ? painted(low, below) : piece(low, below));
   // above
   const layer = (name, colour, pattern) => { const w = keepsColour(name) ? painted(name) : piece(name, colour); const cloth = woven(name, pattern, chance); if (cloth) w.pattern = cloth; wear.push(w); };
@@ -176,7 +179,7 @@ function streetWear({ sex, age, season, job, colours, trim, outer, temp, wet, ch
     const over = outer ? pick(r, outer === 'puffer' ? [['puffer', 5], ['puffer-short', young ? 4 : kid ? 2 : .8], ['puffer-long', kid ? 0 : frost ? 6 : 2], ['puffer-light', frost ? 0 : old ? 4 : mid ? 3 : 1.5], ['fleece', frost ? .5 : old || kid ? 1.5 : 2.2]]
       : [['coat', 5], ['coat-long', 5], ['jacket-varsity', mild && young && !office ? 1.5 : 0], ['jacket-leather', mild && young && !office ? 1 : 0], ['windbreaker', mild && !office ? 1 : 0]]) : null;
     const under = office ? pick(r, [['shirt', 4], ['sweater', 5]]) : tiny ? 'top-crop' : old ? pick(r, [['sweater', 6], ['cardigan-nordic', f && !over ? 1 : 0]]) : pick(r, [['sweater', 6], ['sweatshirt', young ? 4 : 1.5], ['sweater-cable', kid ? 0 : 1], ['sweater-aran', f && !kid ? 1.3 : 0], ['hoodie', over ? 0 : 3]]);          // no hood under a high collar
-    layer(under, over ? inner : top, over ? null : pattern); if (tiny && !over) layer('cardigan-crop', top); if (over) layer(over, top, /varsity|leather|windbreaker/.test(over) ? null : pattern);
+    layer(under, over ? inner : top, over ? null : pattern); if (tiny && !over) layer('cardigan-crop', top); if (over) layer(over, top, /varsity|leather|windbreaker/.test(over) || /coat/.test(over) && r() < .8 ? null : pattern);
   } else if (office) {
     const jacket = !warm && r() < .6 || r() < .15; layer(f && r() < .5 ? 'blouse' : warm && !f && r() < .3 ? 'polo' : 'shirt', jacket ? one(DRESSY) : top, jacket ? null : pattern); if (wear.at(-1).name === 'polo') delete wear.at(-1).pattern; else if (jacket) { layer('blazer', top, pattern); if (!f && r() < .4) props.push({ name: 'tie', colour: one(['#2b3346', '#4a2530', '#3b3f45']) }); }
   } else {
@@ -200,12 +203,12 @@ export function streetShade(colour, age, r) {
 }
 const STREET_HAIR = {
   f: age => (age < 13 ? [['girl-bob', 4], ['pigtails', 2], ['pony', 2], ['pony-bangs', 2], ['bangs', 2], ['braids', 2], ['half-up', 1]]
-    : age < 30 ? [['long', 3], ['s-wave', 4], ['layered', 3], ['layered-bangs', 3], ['layered-bob', 2], ['pony-bangs', 2], ['wave', 3], ['bangs', 3], ['mid', 3], ['hush', 3], ['c-curl', 3], ['bob', 2], ['pony', 2], ['pony-low', 2], ['half-up', 1], ['bun-top', 1], ['short', .5], ['braid', .3]]
-    : age < 55 ? [['mid', 3], ['s-wave', 3], ['layered', 2], ['layered-bob', 3], ['c-curl', 3], ['bob', 2], ['bob-open', 3], ['wave', 3], ['long', 2], ['pony-low', 3], ['short', 2], ['bun', 1], ['perm', .7]]
+    : age < 30 ? [['long', 3], ['s-wave', 4], ['layered', 3], ['layered-bangs', 3], ['layered-bob', 2], ['pony-bangs', 2], ['wave', 3], ['bangs', 3], ['mid', 3], ['hush', 3], ['c-curl', 3], ['bob', 2], ['pony', 2], ['pony-low', 2], ['tied-soft', 2], ['tied-loose', 2], ['half-up', 1], ['bun-top', 1], ['short', .5], ['braid', .3]]
+    : age < 55 ? [['mid', 3], ['s-wave', 3], ['layered', 2], ['layered-bob', 3], ['c-curl', 3], ['bob', 2], ['bob-open', 3], ['wave', 3], ['long', 2], ['pony-low', 3], ['tied-soft', 2], ['tied-loose', 1], ['short', 2], ['bun', 1], ['perm', .7]]
     : age < 68 ? [['bob-open', 3], ['perm', 4], ['short', 4], ['silver', 2], ['bob', 2], ['pony-low', 1]] : [['perm', 6], ['silver', 4], ['short', 1], ['bob-open', 1], ['bun', 1]]),
   m: age => (age < 13 ? [['boy', 3], ['boy-short', 2]]
     : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['leaf', 2], ['curls', 2], ['part', 1], ['side-part', 1], ['up', 1], ['crop', 1], ['buzz', .5]]
-    : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
+    : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['swept', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
     : [['side-part', 4], ['part', 1], ['crop', 3], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
 };
 
@@ -253,11 +256,11 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
     const w = streetWear({ sex, age: years, season, temp, wet, job, colours: { ...colours, shoes: p.colors.shoes }, trim: p.trim, outer: p.outer || (p.trim === 'puffer' ? 'puffer' : season === 'w' ? 'coat' : null), chance: random(hash('cloth:' + id))() }, r); look.wear = w.wear; look.shoes = w.shoes; for (const x of w.props) props.set(x.name, x);
   } else {
     const long = gear?.sleeve || p.sleeve, chosen = dye?.top || p.colors.top, list = (long && T.long || T.wear).map(named), main = list.findIndex(x => x.colour === '*');
-    if (gear?.chest?.some(x => x === 'police' || x[0] === 'police') && list[main]?.name === 'shirt') list[main].name = season === 's' ? 'police-shirt-short' : 'police-shirt';
+    const police = !!gear?.chest?.some(x => x === 'police' || x[0] === 'police'); if (police && list[main]?.name === 'shirt') list[main].name = season === 's' ? 'police-shirt-short' : 'police-shirt';
     const top = list.map(x => (!x.colour || x.colour === '*own' ? painted(x.name, x.name === 'work-vest-orange' ? dye?.vest : x.colour && chosen, x.name === 'work-vest-orange' ? '#d07025' : T.own) : piece(x.name, x.colour === '*' ? (gear?.sleeve && isHex(gear.sleeve) ? gear.sleeve : colours.top) : x.colour)));
     if (p.trim === 'puffer') { if (list.length === 1) { top[0] = piece(/shirt|blouse/.test(list[0].name) ? list[0].name : 'sweater', '#cfcac0'); top.push(piece('puffer', colours.top)); } } else if (p.trim && main >= 0) top[main].pattern = p.trim;
     const low = dye?.legs || p.colors.bottom; look.wear = [PAINTED[legs] ? painted(legs, low) : piece(trousers(legs, colours.bottom), colours.bottom), ...top];
-    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(feet, colours.shoes);
+    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(police ? 'ankle-boots' : feet, colours.shoes); // boots one can run in
     for (const x of [...(T.props || []), ...(legsProp ? [legsProp] : [])].map(named)) if (!props.has(x.name)) props.set(x.name, { name: x.name, colour: x.colour === '*' ? colours.top : x.colour }); if (!props.get('bib')) props.delete('bib');
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
   }

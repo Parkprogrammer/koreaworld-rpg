@@ -10,7 +10,7 @@
 //
 // The map travels in a spot light above the viewer. three then binds it for
 // every material without a new uniform. A negative decay marks the light.
-export const STRENGTH = 12;
+export const STRENGTH = 18;
 const LED = 9.7, SIZE = 1024, HALF = 440, UP = 1000, MAX = 1500;
 
 const INFO = /getSpotLightInfo\s*\(\s*spotLight\s*,\s*geometryPosition\s*,\s*directLight\s*\)\s*;/;
@@ -45,13 +45,13 @@ if (spotLight.decay < 0.) {
   directLight.direction = normalize(spotLight.direction * 1.2 + geometryNormal);
   // Streets with lamps close together are not lit many times brighter: masts
   // there carry weaker lamps. The placement has no wattage, so level it here.
-  directLight.color = inSpotLightMap ? spotLight.color * spotColor.rgb * (lit / (1. + .5 * glowSum) * mix(.3, 1., smoothstep(-.5, 1., up))) : vec3(0.);
+  directLight.color = inSpotLightMap ? spotLight.color * spotColor.rgb * (lit / (1. + .3 * glowSum) * mix(.3, 1., smoothstep(-.5, 1., up))) : vec3(0.);
 #ifdef GLOW_BODY
   // Between two masts more light falls on a face than on the pavement. The rest
   // comes back from the ground, shop windows and signs all around (estimate).
   if (inSpotLightMap) {
     directLight.direction = normalize(spotLight.direction * .7 + mat3(viewMatrix) * vec3(glowSide.x, 0., glowSide.y) * (.9 / max(1., length(glowSide))) + geometryNormal * .8);
-    directLight.color = spotLight.color * spotColor.rgb * (1.3 * lit / (1. + .5 * glowSum));
+    directLight.color = spotLight.color * spotColor.rgb * (1.3 * lit / (1. + .3 * glowSum));
   }
 #endif
   directLight.visible = true;
@@ -64,8 +64,8 @@ if (spotLight.decay < 0.) {
 
 // Share of the light left r metres from the foot of a lamp at height h. Street
 // optics throw light sideways to even out the road, so it falls off more slowly
-// than from a bare bulb. The factor .4 is an estimate of that spread.
-export const falloff = (r, h) => (1 + .4 * (r / h) ** 2) ** -1.5;
+// than from a bare bulb. The factor .75 is an estimate of that spread.
+export const falloff = (r, h) => (1 + .75 * (r / h) ** 2) ** -1.5;
 
 // Most shops light their front until about ten, then close one by one (estimate).
 export const openShare = hour => {
@@ -184,7 +184,7 @@ void main() {
     fragmentShader: `varying vec2 vP; varying vec4 vL; varying float vW;
 void main() {
   float r2 = dot(vP, vP), h = vL.y, edge = max(0., 1. - r2 / (vL.x * vL.x));
-  float e = vL.z * edge * edge * pow(1. + .4 * r2 / (h * h), -1.5);
+  float e = vL.z * edge * edge * pow(1. + .75 * r2 / (h * h), -1.5);
   gl_FragColor = vec4(e * mix(vec3(1., .80, .58), vec3(1., .91, .78), vW), e * vL.w);
 }`,
   });

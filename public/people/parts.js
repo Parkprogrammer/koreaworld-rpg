@@ -71,7 +71,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   // ---- what people.make() built, merged per kind; every point knows which settings row it uses
   // pose: the clothes as they were draped on somebody sitting that way ('' while standing and walking).
   async function harvest(look, pose = '', light = false) {
-    const p = await makers[light ? 1 : 0].make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones); let source = null;
+    const p = await makers[light ? 1 : 0].make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones); let source = null; if (pose) p.drape(pose);
     for (const m of p.group.children) {
       const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);

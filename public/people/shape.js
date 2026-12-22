@@ -103,11 +103,12 @@ export function bareSkin(t, from, pieces) {
   const keep = []; for (let i = 0; i < t.length; i += 3) { const a = from[t[i]], b = from[t[i + 1]], c = from[t[i + 2]]; if (!(hide[a] && hide[b] && hide[c]) && !(out[a] || out[b] || out[c])) keep.push(t[i], t[i + 1], t[i + 2]); }
   return keep;
 }
-// Triangles of a piece that the pieces above it leave visible.
+// Triangles of a piece that the pieces above it leave visible. Beside a neckline, a cuff or a hem it goes on under them, or a
+// bent wrist would show skin between a sleeve and the shirt.
 export function bareCloth(t, piece, above) {
   if (!above.length) return t;
   const { tie, tieWeight } = piece.a, n = tie.length / 4, gone = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (above.some(p => p.a.hides[tie[i * 4 + k]] & 4)) w += tieWeight[i * 4 + k]; gone[i] = w > 235; }
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (above.some(p => (p.a.hides[tie[i * 4 + k]] & 12) === 4)) w += tieWeight[i * 4 + k]; gone[i] = w > 235; }
   const keep = []; for (let i = 0; i < t.length; i += 3) if (!(gone[t[i]] && gone[t[i + 1]] && gone[t[i + 2]])) keep.push(t[i], t[i + 1], t[i + 2]);
   return keep;
 }
