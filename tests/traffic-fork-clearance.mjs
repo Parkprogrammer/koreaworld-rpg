@@ -193,6 +193,32 @@ try {
     assert.ok(bus.active && bus.edge === exit && bus.lo > 0 && bus.lo + bus.wid/2 <= exit.w/2,
       'The turning bus must stay on its own carriageway past the bend');
   }
+  // 왕십리에서 초록불에 함께 출발한 버스(북측 진입, 우회전)와 해치백(남측 진입, 좌회전). 상자 안에서야 서로를 알아채면
+  // 코를 맞대고 서고, 순번이 앞선 해치백이 버스를 뚫고 지나갔다(가장 깊이 2.3m). 버스가 정지선 앞에서 먼저 양보해야 한다.
+  {
+    const north = approaches[0].road, south = approaches[1].road, exits = traffic.graph.nodes[north.v][3].map(i => traffic.graph.edges[i]);
+    const left = exits.find(e => e.id === north.forkExit), right = exits.find(e => turnOf(north, e) === 2 && e !== left && e.id !== south.forkExit && e.v !== north.u);
+    assert.ok(left && right, 'The turning pair needs both exits');
+    const bus = traffic.agents.find(a => a.kind === 'blueBus'), hatch = traffic.agents.find(a => a.kind === 'hatch');
+    for (const a of traffic.agents) a.active = false;
+    const put = (a, e, nx, lane, turn, lo, bt, motion) => {
+      Object.assign(a, { active: true, edge: e, nf: e, rc: e, nx, n2: null, n2e: null, lane, turn, lo, cv: null, swT: 0, blockT: 0, rw: 0, bx: e.el, bt, sr: false, goR: null, _wr: null, _who: -1 });
+      a.motion.set(motion);
+    };
+    put(bus, north, right, 2, 2, 3.68, 1, [17.39, 2.65, 0, 5, 5065.27, 0, 564.42, -.12, .99]);
+    put(hatch, south, left, 0, 1, .23, 1.1, [19.46, 4.39, 0, 5, 5065.37, 0, 615.83, .59, -.81]);
+    let gap = Infinity, passed = 0;
+    for (let k = 0; k < 450; k++) {
+      for (const a of traffic.agents) if (a !== bus && a !== hatch) a.active = false;
+      traffic.update(1 / 30, st.pos, null, npc);
+      if (!bus.active || !hatch.active) break;
+      const dx = hatch.motion[4] - bus.motion[4], dz = hatch.motion[6] - bus.motion[6];
+      gap = Math.min(gap, Math.max(clearance(bus, hatch, dx, dz), clearance(hatch, bus, -dx, -dz)));
+      if (hatch.edge === left && hatch.motion[0] > 20) { passed = k; break; }
+    }
+    console.log('Wangsimni left turn past a waiting bus', { exit: right.id, gap, passed });
+    assert.ok(gap > .3 && passed, 'The bus must wait at its line until the left turn is clear, gap ' + gap);
+  }
   // 노량진 두 고가 진출입로는 7.5m 상판에 있고 지상 보도와 높이가 다르다.
   for (const [x,z,bx,bz] of [[-3590,5608,-3348,5636],[-3228,5616,-2943,5455]]) {
     const ramp = traffic.graph.edges.find(e => e.pts[0]===x && e.pts[1]===z &&
@@ -546,7 +572,8 @@ try {
     const queued=place('taxi',5,westbound,nextWest,2,6.80,0,[2.90,10.83,0,5,-2174.03,0,9466.61,-.92,-.39]);
     const leaving=place('taxi',9,eastIn,slip,0,-5.34,turnOf(eastIn,slip),[92.24,16.3,0,5,-2046.09,0,9543.01,-.90,-.44]);
     let smallest=Infinity, entryStep=0;
-    for (let k=0;k<348;k++) {
+    // 운전자마다 속도가 달라(이 택시는 16.3이 아니라 15.6 m/s) 같은 거리를 지나는 데 0.5초를 더 준다.
+    for (let k=0;k<363;k++) {
       const m=leaving.motion, x=m[4],z=m[6];
       traffic.setSimTime(114+k/30);
       traffic.update(1/30,st.pos,null);
@@ -636,7 +663,8 @@ try {
         step=Math.max(step,Math.abs(car.lo-before));
         off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
         // 4초에서 4.8초로 옮김: 발진 가속도 2.6 m/s²(추정)로는 서 있는 트럭 옆을 지나기까지 조금 더 걸린다(트럭은 5초 동안 서 있다).
-        if (k===143) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
+        // 4.97초로 한 번 더 옮김: 발이 페달을 밟아 들어가는 만큼(0.1초 남짓) 출발이 부드럽다. 트럭이 아직 서 있는 마지막 순간이다.
+        if (k===149) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
         if (protruding && k===156) assert.ok(truck.lo>=t-.001);
       }
       console.log('Jangseungbaegi stopped truck',{kind,adjacent,protruding,gap,off,step,at4,end:car.motion[0]});
@@ -783,8 +811,8 @@ try {
         [51.939,14.7,0,0,3050.791,51.599,9442.797,.346,.938]);
       face(bus); face(suv);
       let gap=Infinity,off=0,yaw=0,step=0;
-      // 6초: 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
-      for (let k=0;k<180;k++) {
+      // 6.3초(큰 차 운전자는 평균보다 조금 느리다): 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
+      for (let k=0;k<190;k++) {
         const m=bus.motion,x=m[4],z=m[6],angle=m[9];
         traffic.setSimTime(180+(416+k)/30);
         traffic.update(1/30,st.pos,null);
