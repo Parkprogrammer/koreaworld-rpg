@@ -110,7 +110,7 @@ async function night(T) {
     const group = new T.Group(), m = new T.MeshStandardMaterial({ name, map: maps.map, color: 0xaa8866, roughness: .8, emissive: 0xccaa77 });
     if (id === 'parc1') { m.vertexColors = true; m.map = null; m.emissive.set(0); }
     group.add(new T.Mesh(geometry, m)); group.updateMatrixWorld(true);
-    if (!prepareNight(id, group)) throw new Error(id + ' was not prepared');
+    if (!prepareNight({ id }, group)) throw new Error(id + ' was not prepared');
     for (const o of group.children) if (o.geometry.index.count) { o.material = converted(T, o.material); o.position.x += x; } else o.visible = false;
     scene.add(group);
   };

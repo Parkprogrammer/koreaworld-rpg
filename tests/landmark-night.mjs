@@ -50,7 +50,7 @@ const shader = () => ({ uniforms: {}, vertexShader: '#include <begin_vertex>', f
 
 for (const id of ['ifc-parc1', 'parc1']) {
   const scene = await load(id), glass = o => /Glass|Glow/.test(o.material.name), n = tris(scene), before = area(scene, glass);
-  const rooms = prepareNight(id, scene), mesh = scene.children.at(-1);
+  const rooms = prepareNight({ id }, scene), mesh = scene.children.at(-1);
   assert.ok(rooms > 1500, id + ' rooms ' + rooms);
   assert.equal(tris(scene), n, id + ' lost or doubled triangles');
   assert.ok(Math.abs(area(scene, glass) / before - 1) < 1e-4, id + ' glass area');
@@ -84,12 +84,37 @@ for (const id of ['ifc-parc1', 'parc1']) {
 }
 for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2], ['sungnyemun', 'sungnyemun', 1], ['heunginjimun', 'heunginjimun', 1], ['gwanghwamun', 'gwanghwamun-gate', 1]]) {
   const scene = await load(file);
-  assert.equal(prepareNight(id, scene), n, id + ' lit surfaces');
+  assert.equal(prepareNight({ id, x: 100, y: 5, z: 200, ry: .5 }, scene), n, id + ' lit surfaces');
   scene.traverse(o => {
     if (!o.isMesh || o.material.customProgramCacheKey === THREE.MeshStandardMaterial.prototype.customProgramCacheKey) return;
     const s = shader();
     o.material.onBeforeCompile(s);
-    assert.match(s.fragmentShader, /totalEmissiveRadiance \*= [^;]*diffuseColor/, id + ' light must show the masonry');
+    if (o.material.name !== 'Stone_Lead_and_Joinery') assert.match(s.fragmentShader, /totalEmissiveRadiance \*= [^;]*diffuseColor/, id + ' light must show the masonry');
   });
+  // The walls light the pavement in front of them through the street light map.
+  globalThis.__game = { streetlights: {} };
+  scene.traverse(o => { if (o.isMesh) o.onBeforeRender(); });
+  const rows = __game.streetlights.areaFronts?.get('lm-' + id);
+  assert.ok(rows?.length > 5 && rows.length < 90, id + ' wall lamps ' + rows?.length);
+  for (const [x, z, y, , , nx, nz, floor] of rows) {
+    assert.ok(Math.abs(Math.hypot(nx, nz) - 1) < 1e-3 && floor === 1 && y === 7.9);
+    assert.ok(Math.hypot(x - 100, z - 200) < 140, id + ' lamp beside the building');
+  }
+  console.log(id, 'wall lamps', rows.length);
+}
+// Surveyed palace gates: dark by day, lit with the street lamps, and gates that are closed at night stay dark.
+{
+  const THREE = await import('three'), { lightPalace } = await import('../src/landmarks/night.js');
+  const model = new THREE.Group(), mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  model.add(mesh); model.position.y = 30; model.updateMatrixWorld(true);
+  assert.equal(lightPalace('geunjeongjeon', model), 0);
+  assert.equal(lightPalace('gwanghwamun', model), 1);
+  globalThis.__game = { streetlights: { glow: 0 } }; mesh.onBeforeRender();
+  assert.equal(mesh.material.emissiveIntensity, 0);
+  __game.streetlights.glow = 1; mesh.onBeforeRender();
+  assert.equal(mesh.material.emissiveIntensity, 1);
+  const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
+  mesh.material.onBeforeCompile(s);
+  assert.equal(s.uniforms.uFlood.value[2], 30); assert.match(s.fragmentShader, /diffuseColor/);
 }
 console.log('landmark-night ok');

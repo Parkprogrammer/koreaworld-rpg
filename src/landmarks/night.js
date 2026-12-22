@@ -4,7 +4,7 @@ import { facade, officeNight, windowRates } from '../surface-highlights.js';
 // Night look of a few landmark GLBs, loaded with them. No lights are added: the floodlighting
 // is worked out in the shader from height and facing, and office rooms follow the hour like
 // the ordinary buildings do. Lamp places, strengths and colours are estimates.
-const HOOK = '#include <emissivemap_fragment>', BEGIN = '#include <begin_vertex>';
+const HOOK = '#include <emissivemap_fragment>', BEGIN = '#include <begin_vertex>', COLOR = '#include <color_fragment>';
 
 // Lamps stand at the foot of the wall and point up. k: strength, h: height in metres where
 // the light has dropped to about a third, s: lamp spacing, c: linear lamp colour, y: ground.
@@ -43,6 +43,113 @@ function flood(m, o, f) {
     totalEmissiveRadiance *= diffuseColor.rgb * uFlood.x * wash;
   }`);
   };
+}
+
+// The nave roof is one flat colour in the GLB. Lay slate courses on every dark sloping face.
+function slate(m, o) {
+  const at = { value: o.matrixWorld.clone() };
+  m.customProgramCacheKey = () => 'lm-slate';
+  m.onBeforeCompile = shader => {
+    facade(shader);
+    shader.uniforms.uFloodAt = at;
+    shader.vertexShader = 'uniform mat4 uFloodAt;\nvarying vec3 vFloodP, vFloodN;\n' + shader.vertexShader.replace(BEGIN, BEGIN +
+      '\nvFloodP = (uFloodAt * vec4(position, 1.)).xyz; vFloodN = mat3(uFloodAt) * normal;');
+    shader.fragmentShader = 'varying vec3 vFloodP, vFloodN;\n' + shader.fragmentShader.replace(COLOR, COLOR + /* glsl */ `
+  {
+    vec3 n = normalize(vFloodN);
+    float roof = step(.35, n.y) * step(n.y, .97) * step(max(diffuseColor.r, diffuseColor.b), .11);
+    float along = abs(n.x) > abs(n.z) ? vFloodP.z : vFloodP.x;
+    vec2 g = vec2(along / .30, vFloodP.y / (.24 * max(.2, length(n.xz))));
+    float row = floor(g.y), wide = max(fwidth(g.x), fwidth(g.y));
+    g.x += .5 * mod(row, 2.);
+    float slateTone = fract(sin(dot(vec2(floor(g.x), row), vec2(12.9898, 78.233))) * 43758.5453);
+    vec2 f = fract(g);
+    float gap = min(step(.05, f.x), smoothstep(0., .16, f.y));
+    float near = 1. - smoothstep(.35, 1.1, wide);
+    // Far away only the slow drift between batches of slate is left.
+    float batch = fract(sin(dot(floor(g / vec2(9., 7.)), vec2(39.3, 11.1))) * 24634.63);
+    diffuseColor.rgb *= mix(1., (.88 + .24 * batch) * mix(1., (.80 + .40 * slateTone) * (.45 + .55 * gap), near), roof);
+  }`);
+  };
+}
+
+// Light that the lit walls throw on the pavement, handed to the ground light map of the street
+// lamps (public/app-ext/street-glow.js) as one weak lamp per 6 m of wall.
+export function wallFeet(meshes) {
+  const cells = new Map(), v = [0, 1, 2].map(() => new THREE.Vector3()), e = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const o of meshes) {
+    const p = o.geometry.attributes.position, ix = o.geometry.index;
+    for (let i = 0; i < ix.count; i += 3) {
+      v.forEach((c, k) => c.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(o.matrixWorld));
+      if (Math.min(v[0].y, v[1].y, v[2].y) > 1.5 || Math.max(v[0].y, v[1].y, v[2].y) < 2) continue;
+      n.subVectors(v[1], v[0]).cross(e.subVectors(v[2], v[0]));
+      const l = n.length();
+      if (l < .4 || Math.abs(n.y) > .35 * l) continue;
+      const flat = Math.hypot(n.x, n.z), nx = n.x / flat, nz = n.z / flat;
+      // Long walls are single triangles: walk along them.
+      const u = v.map(c => c.x * -nz + c.z * nx), a = Math.min(...u), b = Math.max(...u), d = v[0].x * nx + v[0].z * nz;
+      for (let s = Math.floor(a / 6); s <= Math.floor((b - .5) / 6); s++) {
+        const t = Math.min(b, Math.max(a, s * 6 + 3)), x = nx * d - nz * t, z = nz * d + nx * t, key = Math.round(x / 7) + ',' + Math.round(z / 7);
+        if (!cells.has(key)) cells.set(key, { x, z, nx, nz });
+      }
+    }
+  }
+  return [...cells.values()];
+}
+
+function spill(meshes, e) {
+  const feet = wallFeet(meshes), c = Math.cos(e.ry || 0), s = Math.sin(e.ry || 0);
+  const rows = feet.map(f => [e.x + f.x * c + f.z * s, e.z - f.x * s + f.z * c, e.y + 2.9, '', 0, f.nx * c + f.nz * s, f.nz * c - f.nx * s, 1, .55, 2.6]);
+  let lights = null;
+  e.lampFeet = meshes[0].onBeforeRender = () => {
+    const now = globalThis.__game?.streetlights;
+    if (now && now !== lights) { lights = now; (now.areaFronts ||= new Map()).set('lm-' + e.id, rows); }
+  };
+}
+
+// Surveyed palace gates and halls (palace-detail.js) replace the models above on high quality
+// and carry no night light of their own. Same floodlighting as a shader term, on with the street
+// lamps. Only places lit on ordinary evenings, the others stay dark. [strength, height]
+const PALACE = {
+  gwanghwamun: [1.5, 15], donhwamun: [1.3, 11], daehanmun: [1.5, 10], honghwamun: [1.3, 10], myeongjeongjeon: [1.1, 9],
+  junghwamun: [1.3, 10], junghwajeon: [1.3, 14], seokjojeon: [1.1, 14],
+};
+export function lightPalace(name, model, owner = () => null) {
+  const f = PALACE[name];
+  if (!f) return 0;
+  const lamps = { value: [f[0], f[1], 0] }, done = new Set();
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    o.onBeforeRender = () => {
+      const glow = globalThis.__game?.streetlights?.glow || 0;
+      m.emissiveIntensity = glow * glow;
+      lamps.value[2] = (model.parent || model).matrixWorld.elements[13];
+      owner()?.lampFeet?.();
+    };
+    if (done.has(m)) return;
+    done.add(m);
+    m.emissive.setRGB(1, .80, .55);
+    m.emissiveIntensity = 0;
+    m.customProgramCacheKey = () => 'lm-palace';
+    m.onBeforeCompile = shader => {
+      shader.uniforms.uFlood = lamps;
+      shader.vertexShader = 'varying vec3 vFloodP, vFloodN;\n' + shader.vertexShader.replace(BEGIN, BEGIN +
+        '\nvFloodP = (modelMatrix * vec4(position, 1.)).xyz; vFloodN = mat3(modelMatrix) * normal;');
+      shader.fragmentShader = 'uniform vec3 uFlood;\nvarying vec3 vFloodP, vFloodN;\n' + shader.fragmentShader.replace(HOOK, HOOK + /* glsl */ `
+  if (totalEmissiveRadiance.r > 0.) {
+    vec3 n = normalize(vFloodN);
+    float up = max(0., vFloodP.y - uFlood.z);
+    float u = abs(n.x) > abs(n.z) ? vFloodP.z : vFloodP.x;
+    float pool = .5 + .5 * cos(u * 6.2832 / 4.);
+    float wash = (.2 + .8 * exp(-up / uFlood.y)) * mix(1., .55 + .9 * pool * pool, exp(-up / 5.));
+    // Lamps point up: eaves and brackets catch the most, tiles and terraces nothing.
+    wash *= (1. - smoothstep(-.1, .6, n.y)) * (1. + 1.2 * smoothstep(.2, .8, -n.y)) * smoothstep(-.3, 1., up);
+    totalEmissiveRadiance *= diffuseColor.rgb * uFlood.x * wash;
+  }`);
+    };
+  });
+  return done.size;
 }
 
 function stone(m, k) {
@@ -165,13 +272,15 @@ export function openRooms(scene, tower) {
   return index.length / 6;
 }
 
-export function prepareNight(id, scene) {
+export function prepareNight(e, scene) {
+  const { id } = e, lit = [];
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
-  let n = 0;
   scene.traverse(o => {
     if (!o.isMesh) return;
-    if (FLOOD[id]?.name.test(o.material.name)) { flood(o.material, o, FLOOD[id]); n++; }
-    else if (STONE[id]?.[0] === o.material.name) { stone(o.material, STONE[id][1]); n++; }
+    if (FLOOD[id]?.name.test(o.material.name)) { flood(o.material, o, FLOOD[id]); lit.push(o); }
+    else if (STONE[id]?.[0] === o.material.name) { stone(o.material, STONE[id][1]); lit.push(o); }
+    else if (FLOOD[id] && o.material.name === 'Stone_Lead_and_Joinery') slate(o.material, o);
   });
-  return n;
+  if (lit.length && e.x != null) spill(lit, e);
+  return lit.length;
 }
