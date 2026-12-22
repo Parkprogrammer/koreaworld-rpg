@@ -353,7 +353,206 @@ await test('missing keys degrade cleanly and out-of-range or outlier fetched pay
   }
 });
 
-// 5. Banned punctuation hygiene across new files
+// 5. Prototype keys, provider error codes, strict numeric/district parsing, allowLargeJump reload forwarding, and failing reload-url exit
+await test('rejects prototype keys, SEMAS error codes, boolean/negative/unit-mixed ridership, and incomplete living pop', async () => {
+  // Prototype-polluting keys in mobility.liveObservations must return ok:false without throwing TypeError
+  for (const key of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', 'prototype']) {
+    const obj = cloneBaseAnchors();
+    obj.mobility.liveObservations = {
+      [key]: {
+        value: 100,
+        agency: 'Test Agency',
+        period: '2026-12',
+        reference: 'Test ref',
+        measured: true,
+      },
+    };
+    const res = validateKoreanAnchors(obj);
+    assert.equal(res.ok, false, `expected prototype key ${key} to be rejected`);
+    assert.ok(res.errors.some(e => e.includes(key)));
+  }
+
+  // Also test JSON-parsed __proto__ own property
+  const protoRaw = cloneBaseAnchors();
+  protoRaw.mobility.liveObservations = JSON.parse(
+    '{"__proto__":{"value":100,"agency":"a","period":"2026-12","reference":"r","measured":true}}',
+  );
+  assert.equal(Object.hasOwn(protoRaw.mobility.liveObservations, '__proto__'), true);
+  const protoRes = validateKoreanAnchors(protoRaw);
+  assert.equal(protoRes.ok, false);
+  assert.ok(protoRes.errors.some(e => e.includes('__proto__')));
+
+  const { dir, filePath } = makeTempAnchorsCopy();
+  try {
+    const initialRaw = fs.readFileSync(filePath, 'utf8');
+
+    // SEMAS resultCode: "99" with body.items: [] must be rejected
+    const semasErr = await refreshAnchors({
+      filePath,
+      fetchOnline: true,
+      env: { DATA_GO_KR_API_KEY: 'private/test-sentinel' },
+      request: async () => Response.json({
+        header: { resultCode: '99', resultMsg: 'SERVICE_ERROR' },
+        body: { totalCount: 24500, items: [] },
+      }),
+      log: () => {},
+      repoRoot: ROOT,
+    });
+    assert.equal(semasErr.ok, false);
+    assert.equal(semasErr.written, false);
+    assert.equal(fs.readFileSync(filePath, 'utf8'), initialRaw);
+
+    // CardBusTimeNew: boolean true in list_total_count or row *_RIDE_NUM, and all-negative/NaN rows with list_total_count
+    for (const badBusPayload of [
+      {
+        CardBusTimeNew: {
+          RESULT: { CODE: 'INFO-000', MESSAGE: 'OK' },
+          list_total_count: true,
+          row: [{ EIGHT_RIDE_NUM: 0 }],
+        },
+      },
+      {
+        CardBusTimeNew: {
+          RESULT: { CODE: 'INFO-000', MESSAGE: 'OK' },
+          list_total_count: 15000,
+          row: [{ EIGHT_RIDE_NUM: true }],
+        },
+      },
+      {
+        CardBusTimeNew: {
+          RESULT: { CODE: 'INFO-000', MESSAGE: 'OK' },
+          list_total_count: 15000,
+          row: [{ EIGHT_RIDE_NUM: '-5000', EIGHT_ALIGHT_NUM: 'NaN' }],
+        },
+      },
+    ]) {
+      const busRes = await refreshAnchors({
+        filePath,
+        fetchOnline: true,
+        env: { SEOUL_OPEN_API_KEY: 'private/test-sentinel' },
+        request: async url => {
+          if (url.includes('/SPOP_LOCAL_RESD_JACHI/')) {
+            return Response.json({ SPOP_LOCAL_RESD_JACHI: { RESULT: { CODE: 'INFO-200' } } });
+          }
+          return Response.json(badBusPayload);
+        },
+        log: () => {},
+        repoRoot: ROOT,
+      });
+      assert.equal(busRes.ok, false);
+      assert.equal(busRes.written, false);
+      assert.equal(fs.readFileSync(filePath, 'utf8'), initialRaw);
+    }
+
+    // SPOP_LOCAL_RESD_JACHI: mixed negative rows and incomplete (<25) district rows must be rejected
+    for (const badPopRows of [
+      [
+        { ADSTRD_CODE_SE: '11110', TOT_LVPOP_CO: '9000000' },
+        ...Array.from({ length: 24 }, (_, i) => ({
+          ADSTRD_CODE_SE: String(11111 + i),
+          TOT_LVPOP_CO: '-500000',
+        })),
+      ],
+      Array.from({ length: 10 }, (_, i) => ({
+        ADSTRD_CODE_SE: String(11110 + i),
+        TOT_LVPOP_CO: '900000',
+      })),
+    ]) {
+      const popRes = await refreshAnchors({
+        filePath,
+        fetchOnline: true,
+        env: { SEOUL_OPEN_API_KEY: 'private/test-sentinel' },
+        request: async url => {
+          if (url.includes('/CardBusTimeNew/')) {
+            return Response.json({ CardBusTimeNew: { RESULT: { CODE: 'INFO-200' } } });
+          }
+          return Response.json({
+            SPOP_LOCAL_RESD_JACHI: {
+              RESULT: { CODE: 'INFO-000', MESSAGE: 'OK' },
+              row: badPopRows,
+            },
+          });
+        },
+        log: () => {},
+        repoRoot: ROOT,
+      });
+      assert.equal(popRes.ok, false);
+      assert.equal(popRes.written, false);
+      assert.equal(fs.readFileSync(filePath, 'utf8'), initialRaw);
+    }
+
+    // --allow-large-jump forwarded to --reload-url (HTTP 200) and failing --reload-url propagates ok:false
+    const seeded = cloneBaseAnchors();
+    seeded.mobility.liveObservations = {
+      seoulDistrictStoreCount: {
+        value: 25000,
+        unit: 'stores',
+        agency: 'Small Enterprise and Market Service (data.go.kr)',
+        period: '2026-12-22',
+        reference: 'seed',
+        measured: true,
+      },
+    };
+    writeAnchorsAtomic(filePath, seeded, { repoRoot: ROOT });
+
+    let forwardedBody = null;
+    const jumpReloadOk = await refreshAnchors({
+      filePath,
+      fetchOnline: true,
+      allowLargeJump: true,
+      reloadUrl: 'http://127.0.0.1:8788/anchors/reload',
+      token: 'reload-secret-sentinel',
+      env: { DATA_GO_KR_API_KEY: 'private/test-sentinel' },
+      request: async (url, options) => {
+        if (url.startsWith('http://127.0.0.1')) {
+          forwardedBody = JSON.parse(options.body);
+          return Response.json({ ok: true, reloaded: true });
+        }
+        return Response.json({
+          header: { resultCode: '00', resultMsg: 'NORMAL SERVICE' },
+          body: { totalCount: 80000, items: [{ bizesId: '1' }] },
+        });
+      },
+      log: () => {},
+      repoRoot: ROOT,
+    });
+    assert.equal(jumpReloadOk.ok, true);
+    assert.equal(jumpReloadOk.written, true);
+    assert.equal(jumpReloadOk.reload.ok, true);
+    assert.deepEqual(forwardedBody, { allowLargeJump: true });
+
+    // Failing --reload-url must return ok:false while preserving written:true and reload metadata without leaking secrets
+    const failLogs = [];
+    const reloadFail = await refreshAnchors({
+      filePath,
+      fetchOnline: true,
+      reloadUrl: 'http://127.0.0.1:8788/anchors/reload',
+      token: 'reload-secret-sentinel',
+      env: { DATA_GO_KR_API_KEY: 'private/test-sentinel' },
+      request: async url => {
+        if (url.startsWith('http://127.0.0.1')) {
+          return new Response('unauthorized reload-secret-sentinel', { status: 401 });
+        }
+        return Response.json({
+          header: { resultCode: '00', resultMsg: 'NORMAL SERVICE' },
+          body: { totalCount: 82000, items: [{ bizesId: '1' }] },
+        });
+      },
+      log: l => failLogs.push(l),
+      repoRoot: ROOT,
+    });
+    assert.equal(reloadFail.ok, false);
+    assert.equal(reloadFail.written, true);
+    assert.equal(reloadFail.reload.ok, false);
+    assert.equal(reloadFail.reload.status, 401);
+    assert.ok(reloadFail.errors.some(e => e.includes('HTTP 401')));
+    assert.doesNotMatch([...failLogs, ...reloadFail.errors].join('\n'), /sentinel|https?:/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 6. Banned punctuation hygiene across new files
 await test('zero banned punctuation (U+2013, U+2014, U+00B7) in refresh script and test', () => {
   const banned = [0x2013, 0x2014, 0x00b7].map(c => String.fromCharCode(c));
   const files = [

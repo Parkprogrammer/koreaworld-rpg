@@ -23,6 +23,14 @@ from .plans import ACT_NAMES
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[2]
 AUDIT_ANCHOR_SCHEMA = "koop-kr-calibration-anchors/1"
+_BANNED_PUNCTUATION = ("\u2013", "\u2014", "\u00b7")
+_CANONICAL_DIRECT_PATHS = frozenset(
+    {
+        ("economy", "unemploymentRatePct"),
+        ("psycheAndSocial", "lonelinessRate"),
+        ("psycheAndSocial", "stressPerceptionRate"),
+    }
+)
 AUDIT_ANCHOR_BOUNDS: dict[str, tuple[float, float]] = {
     "cpi_yoy_pct": (-5.0, 25.0),
     "bok_cpi_target_pct": (0.0, 10.0),
@@ -51,6 +59,17 @@ REF_LONELINESS_RATE = 0.211             # KOSIS 2023 age 19+ loneliness rate (21
 REF_STRESS_RATE = 0.259                 # KDCA 2024 stress perception rate (25.9%)
 REF_LIFE_SAT_10 = 6.4                   # Statistics Korea Quality of Life (0-10 scale)
 REF_PANEL_SD_RATIO = 1.0                # Human survey dispersion ratio benchmark (Bisbee et al. 2024)
+
+
+def _reject_nonfinite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token}")
+
+
+def _to_strict_json_float(val: Any) -> float | None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    f = float(val)
+    return f if math.isfinite(f) else None
 
 
 def _is_finite_num(val: Any) -> bool:
@@ -109,6 +128,7 @@ def _check_anchor_field(
     bound_key: str,
     *,
     norm=None,
+    strict_primary: bool = False,
 ) -> tuple[bool, float | None, str | None]:
     lo, hi = AUDIT_ANCHOR_BOUNDS[bound_key]
     for path in paths:
@@ -121,10 +141,10 @@ def _check_anchor_field(
                 found = False
                 break
         if found:
-            v = _to_float(cur)
+            v = _to_strict_json_float(cur) if strict_primary else _to_float(cur)
             if v is None:
                 return False, None, f"invalid numeric value at {'.'.join(path)}"
-            if norm is not None:
+            if norm is not None and not strict_primary and path not in _CANONICAL_DIRECT_PATHS:
                 v = norm(v)
             if not (math.isfinite(v) and lo <= v <= hi):
                 return False, None, f"value at {'.'.join(path)} ({v}) out of bounds [{lo}, {hi}]"
@@ -208,11 +228,16 @@ class RealityAuditor:
                 rel = self.anchors_path.relative_to(self.repo_root.resolve()).as_posix()
                 return self.anchors_path, rel
             except ValueError:
-                return self.anchors_path, str(self.anchors_path)
+                return self.anchors_path, f"custom:{self.anchors_path.name}"
         rel = "research/seoulsim/data/kr-calibration-anchors.json"
         return self.repo_root / rel, rel
 
-    def _build_reference_state(self, *, strict_primary: bool = False) -> tuple[dict[str, Any] | None, str | None]:
+    def _build_reference_state(
+        self,
+        *,
+        strict_primary: bool = False,
+        raw_text: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str | None]:
         sources: list[str] = []
         seoul_gu_code_by_key: dict[str, str] = {}
         seoul_living_pop: dict[str, dict[str, list[float]]] = {}
@@ -294,12 +319,24 @@ class RealityAuditor:
         # 6. Unified Korean calibration anchors (overrides economy, demography, and psyche/social)
         primary_path, primary_label = self._resolve_primary_anchors_path()
         anc: dict | None = None
-        if not primary_path.is_file():
-            if strict_primary:
-                return None, "anchors file not found"
-        else:
+        primary_raw: str | None = raw_text
+        if primary_raw is None:
+            if not primary_path.is_file():
+                if strict_primary:
+                    return None, "anchors file not found"
+            else:
+                try:
+                    primary_raw = primary_path.read_text(encoding="utf-8")
+                except Exception:
+                    if strict_primary:
+                        return None, "failed to read anchors file"
+                    primary_raw = None
+
+        if primary_raw is not None:
+            if strict_primary and any(ch in primary_raw for ch in _BANNED_PUNCTUATION):
+                return None, "anchors file contains banned punctuation (U+2013, U+2014, U+00B7)"
             try:
-                parsed = json.loads(primary_path.read_text(encoding="utf-8"))
+                parsed = json.loads(primary_raw, parse_constant=_reject_nonfinite_constant)
             except Exception:
                 if strict_primary:
                     return None, "anchors file contains invalid JSON"
@@ -308,11 +345,15 @@ class RealityAuditor:
                 if strict_primary:
                     return None, "anchors root must be a JSON object"
             else:
+                if strict_primary:
+                    decoded_text = json.dumps(parsed, ensure_ascii=False)
+                    if any(ch in decoded_text for ch in _BANNED_PUNCTUATION):
+                        return None, "anchors file contains banned punctuation (U+2013, U+2014, U+00B7)"
                 anc = parsed
 
         if anc is not None:
             if strict_primary:
-                if "schema" in anc and anc.get("schema") != AUDIT_ANCHOR_SCHEMA:
+                if anc.get("schema") != AUDIT_ANCHOR_SCHEMA:
                     return None, f"anchors schema must equal {AUDIT_ANCHOR_SCHEMA}"
                 recognized = ("economy", "demography", "psycheAndSocial", "psyche", "macro", "social", "kosis")
                 if not any(isinstance(anc.get(sec), dict) for sec in recognized):
@@ -448,7 +489,13 @@ class RealityAuditor:
 
             parsed_vals: dict[str, float] = {}
             for bound_key, paths, norm_fn in checks:
-                ok_f, val_f, err_f = _check_anchor_field(anc, paths, bound_key, norm=norm_fn)
+                ok_f, val_f, err_f = _check_anchor_field(
+                    anc,
+                    paths,
+                    bound_key,
+                    norm=norm_fn,
+                    strict_primary=strict_primary,
+                )
                 if not ok_f:
                     if strict_primary:
                         return None, err_f
@@ -528,20 +575,28 @@ class RealityAuditor:
             with self._lock:
                 self._apply_reference_state_unlocked(state)
 
-    def reload_references(self) -> dict[str, Any]:
-        """Parse and validate reference files first, then atomically swap under lock."""
-        state, err = self._build_reference_state(strict_primary=True)
+    def stage_reload_references(
+        self,
+        *,
+        raw_text: str | None = None,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """Parse and validate candidate reference state without mutating live auditor state."""
+        state, err = self._build_reference_state(strict_primary=True, raw_text=raw_text)
         if state is None:
             with self._lock:
                 cur_updated = self.anchors_updated_at
                 cur_count = int(self._reload_count)
-            return {
+            return None, {
                 "ok": False,
                 "reloaded": False,
                 "error": err or "invalid_anchors",
                 "updated_at": cur_updated,
                 "reload_count": cur_count,
             }
+        return state, None
+
+    def commit_staged_references(self, state: dict[str, Any]) -> dict[str, Any]:
+        """Atomically apply a previously staged reference state under lock."""
         utc_ms = int(time.time() * 1000)
         with self._lock:
             changed = self._apply_reference_state_unlocked(state)
@@ -567,6 +622,13 @@ class RealityAuditor:
                     "life_sat_10": round(self.ref_life_sat_10, 3),
                 },
             }
+
+    def reload_references(self, *, raw_text: str | None = None) -> dict[str, Any]:
+        """Parse and validate reference files first, then atomically swap under lock."""
+        state, err_res = self.stage_reload_references(raw_text=raw_text)
+        if state is None:
+            return err_res or {"ok": False, "reloaded": False, "error": "invalid_anchors"}
+        return self.commit_staged_references(state)
 
     def _add_check(
         self,
@@ -1114,7 +1176,7 @@ class RealityAuditor:
                 estimated=round(cpi, 3),
                 delta=round(delta, 3),
                 unit="pct",
-                note="Simulated CPI YoY compared against Bank of Korea 2.0% inflation target.",
+                note=f"Simulated CPI YoY compared against Bank of Korea {self.ref_bok_cpi_target_pct:.1f}% inflation target.",
                 action="Inspect base rate, wage-price pass-through, and demand shock scaling in macro-service.",
             )
 
@@ -1318,7 +1380,7 @@ class RealityAuditor:
                 estimated=round(tfr_est, 3),
                 delta=round(delta, 3),
                 unit="births_per_woman",
-                note="Simulated total fertility rate compared against Statistics Korea 2024 reference (0.75).",
+                note=f"Simulated total fertility rate compared against Statistics Korea 2024 reference ({self.ref_tfr:.2f}).",
                 action="Inspect housing/childcare fertility multipliers in demography model.",
             )
 
@@ -1346,7 +1408,7 @@ class RealityAuditor:
                 estimated=round(age65_pct, 2),
                 delta=round(delta, 2),
                 unit="pct",
-                note="Simulated age 65+ share compared against KOSIS/MOIS reference (20.03%).",
+                note=f"Simulated age 65+ share compared against KOSIS/MOIS reference ({self.ref_age65_share_pct:.2f}%).",
                 action="Check cohort aging step and mortality table scaling.",
             )
 
@@ -1418,7 +1480,7 @@ class RealityAuditor:
                 estimated=round(lonely, 4),
                 delta=round(delta, 4),
                 unit="share",
-                note="Simulated loneliness rate compared against KOSIS 2023 age 19+ baseline (21.1%).",
+                note=f"Simulated loneliness rate compared against KOSIS 2023 age 19+ baseline ({self.ref_loneliness_rate * 100.0:.1f}%).",
                 action="Inspect social-tick contact rate and social isolation decay in mind-service.",
             )
 
@@ -1446,7 +1508,7 @@ class RealityAuditor:
                 estimated=round(stress, 4),
                 delta=round(delta, 4),
                 unit="share",
-                note="Simulated stress rate compared against KDCA 2024 stress perception baseline (25.9%).",
+                note=f"Simulated stress rate compared against KDCA 2024 stress perception baseline ({self.ref_stress_rate * 100.0:.1f}%).",
                 action="Inspect commute/macro shock stress weights in mind-service.",
             )
 
@@ -1571,7 +1633,7 @@ class RealityAuditor:
                 unit="score_0_10",
                 note=(
                     "Post-stratified panel mean life satisfaction compared against "
-                    "Statistics Korea Quality of Life benchmark (6.4 on 0-10 scale)."
+                    f"Statistics Korea Quality of Life benchmark ({self.ref_life_sat_10:.1f} on 0-10 scale)."
                 ),
                 action="Apply bounded lifeSatDelta calibration in mind-service via KoreanStatsCalibrator.",
             )
@@ -1612,7 +1674,7 @@ class RealityAuditor:
                 estimated=round(lonely, 4),
                 delta=round(delta, 4),
                 unit="share",
-                note="Post-stratified panel loneliness rate compared against KOSIS 2023 benchmark (21.1%).",
+                note=f"Post-stratified panel loneliness rate compared against KOSIS 2023 benchmark ({self.ref_loneliness_rate * 100.0:.1f}%).",
                 action="Apply bounded lonelyDelta calibration and check social-tick contact rate in mind-service.",
             )
 

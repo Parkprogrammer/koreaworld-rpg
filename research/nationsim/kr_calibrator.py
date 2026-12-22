@@ -140,6 +140,14 @@ def _extract_active_shocks(macro_state: dict | None) -> list[dict]:
 
 
 ANCHOR_SCHEMA = "koop-kr-calibration-anchors/1"
+_BANNED_PUNCTUATION = ("\u2013", "\u2014", "\u00b7")
+_CANONICAL_DIRECT_PATHS = frozenset(
+    {
+        ("economy", "unemploymentRatePct"),
+        ("psycheAndSocial", "lonelinessRate"),
+        ("psycheAndSocial", "stressPerceptionRate"),
+    }
+)
 ANCHOR_METRIC_BOUNDS: dict[str, tuple[float, float]] = {
     "cpi_yoy_pct": (-5.0, 25.0),
     "bok_cpi_target_pct": (0.0, 10.0),
@@ -153,6 +161,17 @@ ANCHOR_METRIC_BOUNDS: dict[str, tuple[float, float]] = {
 }
 
 
+def _reject_nonfinite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token}")
+
+
+def _to_strict_json_float(val: Any) -> float | None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    f = float(val)
+    return f if math.isfinite(f) else None
+
+
 def _in_bounds(val: float, key: str) -> bool:
     lo, hi = ANCHOR_METRIC_BOUNDS[key]
     return math.isfinite(val) and lo <= val <= hi
@@ -164,6 +183,7 @@ def _check_present_field(
     bound_key: str,
     *,
     norm=None,
+    strict_primary: bool = False,
 ) -> tuple[bool, float | None, str | None]:
     """Extract first matching path; if key exists but value is invalid or out of bounds, return error."""
     for path in paths:
@@ -176,10 +196,10 @@ def _check_present_field(
                 found = False
                 break
         if found:
-            v = _to_float(cur)
+            v = _to_strict_json_float(cur) if strict_primary else _to_float(cur)
             if v is None:
                 return False, None, f"invalid numeric value at {'.'.join(path)}"
-            if norm is not None:
+            if norm is not None and not strict_primary and path not in _CANONICAL_DIRECT_PATHS:
                 v = norm(v)
             if not _in_bounds(v, bound_key):
                 lo, hi = ANCHOR_METRIC_BOUNDS[bound_key]
@@ -255,7 +275,7 @@ class KoreanStatsCalibrator:
                 rel = self.anchors_path.relative_to(self.repo_root.resolve()).as_posix()
                 return self.anchors_path, rel
             except ValueError:
-                return self.anchors_path, str(self.anchors_path)
+                return self.anchors_path, f"custom:{self.anchors_path.name}"
         rel = "research/seoulsim/data/kr-calibration-anchors.json"
         return self.repo_root / rel, rel
 
@@ -271,7 +291,12 @@ class KoreanStatsCalibrator:
             return {k: v / tot for k, v in clean.items()}
         return None
 
-    def _build_anchor_state(self, *, strict_primary: bool = False) -> tuple[dict[str, Any] | None, str | None]:
+    def _build_anchor_state(
+        self,
+        *,
+        strict_primary: bool = False,
+        raw_text: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str | None]:
         sources: list[str] = []
         kosis_sido_shares: dict[str, float] = {}
         ref_bok_cpi_target_pct = DEFAULT_BOK_CPI_TARGET_PCT
@@ -285,6 +310,7 @@ class KoreanStatsCalibrator:
         ref_life_sat_10 = DEFAULT_LIFE_SAT_10
         anchors_updated_at: str | None = None
         anchors_schema: str | None = None
+        anchors_is_measured: bool = True
 
         # Fallback 1: kosis_calib.json (17-sido resident shares)
         kc = self._read_json_into("research/nationsim/data/kosis_calib.json", sources)
@@ -324,12 +350,24 @@ class KoreanStatsCalibrator:
         # Primary unified anchor file
         primary_path, primary_label = self._resolve_primary_anchors_path()
         anc: dict | None = None
-        if not primary_path.is_file():
-            if strict_primary:
-                return None, "anchors file not found"
-        else:
+        primary_raw: str | None = raw_text
+        if primary_raw is None:
+            if not primary_path.is_file():
+                if strict_primary:
+                    return None, "anchors file not found"
+            else:
+                try:
+                    primary_raw = primary_path.read_text(encoding="utf-8")
+                except Exception:
+                    if strict_primary:
+                        return None, "failed to read anchors file"
+                    primary_raw = None
+
+        if primary_raw is not None:
+            if strict_primary and any(ch in primary_raw for ch in _BANNED_PUNCTUATION):
+                return None, "anchors file contains banned punctuation (U+2013, U+2014, U+00B7)"
             try:
-                parsed = json.loads(primary_path.read_text(encoding="utf-8"))
+                parsed = json.loads(primary_raw, parse_constant=_reject_nonfinite_constant)
             except Exception:
                 if strict_primary:
                     return None, "anchors file contains invalid JSON"
@@ -338,11 +376,15 @@ class KoreanStatsCalibrator:
                 if strict_primary:
                     return None, "anchors root must be a JSON object"
             else:
+                if strict_primary:
+                    decoded_text = json.dumps(parsed, ensure_ascii=False)
+                    if any(ch in decoded_text for ch in _BANNED_PUNCTUATION):
+                        return None, "anchors file contains banned punctuation (U+2013, U+2014, U+00B7)"
                 anc = parsed
 
         if anc is not None:
             if strict_primary:
-                if "schema" in anc and anc.get("schema") != ANCHOR_SCHEMA:
+                if anc.get("schema") != ANCHOR_SCHEMA:
                     return None, f"anchors schema must equal {ANCHOR_SCHEMA}"
                 recognized = ("economy", "demography", "psycheAndSocial", "psyche", "macro", "social", "kosis")
                 if not any(isinstance(anc.get(sec), dict) for sec in recognized):
@@ -352,6 +394,8 @@ class KoreanStatsCalibrator:
                 anchors_updated_at = anc["updatedAt"].strip()
             if isinstance(anc.get("schema"), str) and anc["schema"].strip():
                 anchors_schema = anc["schema"].strip()
+            if isinstance(anc.get("measured"), bool):
+                anchors_is_measured = anc["measured"]
 
             checks = [
                 (
@@ -480,7 +524,13 @@ class KoreanStatsCalibrator:
 
             parsed_vals: dict[str, float] = {}
             for bound_key, paths, norm_fn in checks:
-                ok_f, val_f, err_f = _check_present_field(anc, paths, bound_key, norm=norm_fn)
+                ok_f, val_f, err_f = _check_present_field(
+                    anc,
+                    paths,
+                    bound_key,
+                    norm=norm_fn,
+                    strict_primary=strict_primary,
+                )
                 if not ok_f:
                     if strict_primary:
                         return None, err_f
@@ -526,7 +576,7 @@ class KoreanStatsCalibrator:
                 kosis_sido_shares = norm
 
         anchors_measured: dict[str, Any] = {
-            "measured": True,
+            "measured": anchors_is_measured,
             "bok_cpi_target_pct": round(ref_bok_cpi_target_pct, 3),
             "cpi_yoy_pct": round(ref_cpi_yoy_pct, 3),
             "base_rate_pct": round(ref_base_rate_pct, 3),
@@ -598,20 +648,28 @@ class KoreanStatsCalibrator:
             with self._lock:
                 self._apply_anchor_state_unlocked(state)
 
-    def reload_anchors(self) -> dict[str, Any]:
-        """Parse and validate calibration anchors first, then atomically swap under lock."""
-        state, err = self._build_anchor_state(strict_primary=True)
+    def stage_reload_anchors(
+        self,
+        *,
+        raw_text: str | None = None,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """Parse and validate candidate anchor state without mutating live calibrator state."""
+        state, err = self._build_anchor_state(strict_primary=True, raw_text=raw_text)
         if state is None:
             with self._lock:
                 cur_updated = self.anchors_updated_at
                 cur_count = int(self._reload_count)
-            return {
+            return None, {
                 "ok": False,
                 "reloaded": False,
                 "error": err or "invalid_anchors",
                 "updated_at": cur_updated,
                 "reload_count": cur_count,
             }
+        return state, None
+
+    def commit_staged_anchors(self, state: dict[str, Any]) -> dict[str, Any]:
+        """Atomically apply a previously staged anchor state under lock."""
         utc_ms = int(time.time() * 1000)
         with self._lock:
             changed = self._apply_anchor_state_unlocked(state)
@@ -628,6 +686,13 @@ class KoreanStatsCalibrator:
                 "anchors_measured": dict(self.anchors_measured),
                 "sources": list(self.sources),
             }
+
+    def reload_anchors(self, *, raw_text: str | None = None) -> dict[str, Any]:
+        """Parse and validate calibration anchors first, then atomically swap under lock."""
+        state, err_res = self.stage_reload_anchors(raw_text=raw_text)
+        if state is None:
+            return err_res or {"ok": False, "reloaded": False, "error": "invalid_anchors"}
+        return self.commit_staged_anchors(state)
 
     def compute_kosis_sido_weights(self, observed_counts: dict[str, int | float]) -> dict:
         """Compute bounded [0.25, 4.0] normalized post-stratification weights for 17 sidos.

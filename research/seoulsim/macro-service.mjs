@@ -1235,7 +1235,7 @@ export class MacroEngine {
       utcMs,
       anchorsUsed: {
         schema: this.anchors.schema,
-        measured: true,
+        measured: Boolean(this.anchors?.measured),
         updatedAt: this.anchors.updatedAt,
         cpiYoYPct: this.anchors.economy.cpiYoYPct,
         bokInflationTargetPct: this.anchors.economy.bokInflationTargetPct,
@@ -1333,13 +1333,13 @@ export class MacroEngine {
         stressPerceptionRate: next.psycheAndSocial.stressPerceptionRate,
         meanLifeSatisfaction10: next.psycheAndSocial.meanLifeSatisfaction10,
       },
-      measured: true,
+      measured: Boolean(next.measured),
     };
   }
 
   getCalibrationState() {
     const anchorsClone = JSON.parse(JSON.stringify(this.anchors));
-    anchorsClone.measured = true;
+    anchorsClone.measured = Boolean(this.anchors?.measured);
     return {
       ok: true,
       enabled: this.calibration.enabled,

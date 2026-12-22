@@ -1401,34 +1401,96 @@ class BackboneServer:
         return res
 
     async def _reload_calibration_anchors(self, payload: dict) -> tuple[int, dict]:
-        """Reload measured Korean public-statistics anchors across calibrator, auditor, and macro-service."""
+        """Reload measured Korean public-statistics anchors atomically across calibrator, auditor, and macro-service."""
         loop = asyncio.get_running_loop()
         fwd_body = {
             "force": bool(payload.get("force", False)) if isinstance(payload, dict) else False,
             "allowLargeJump": bool(payload.get("allowLargeJump", False)) if isinstance(payload, dict) else False,
         }
 
-        def _reload_local():
-            cal_res = self.calibrator.reload_anchors()
-            if not cal_res.get("ok"):
-                return cal_res, {"ok": False, "reloaded": False, "skipped": True, "error": cal_res.get("error")}
-            aud_res = self.auditor.reload_references()
-            return cal_res, aud_res
+        def _stage_local():
+            cal_path, _ = self.calibrator._resolve_primary_anchors_path()
+            aud_path, _ = self.auditor._resolve_primary_anchors_path()
+            if not cal_path.is_file():
+                err = "anchors file not found"
+                cal_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "error": err,
+                    "updated_at": self.calibrator.anchors_updated_at,
+                    "reload_count": int(self.calibrator._reload_count),
+                }
+                aud_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": err,
+                    "updated_at": self.auditor.anchors_updated_at,
+                    "reload_count": int(self.auditor._reload_count),
+                }
+                return None, None, cal_fail, aud_fail
+            try:
+                raw_text = cal_path.read_text(encoding="utf-8")
+            except Exception:
+                err = "failed to read anchors file"
+                cal_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "error": err,
+                    "updated_at": self.calibrator.anchors_updated_at,
+                    "reload_count": int(self.calibrator._reload_count),
+                }
+                aud_fail = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": err,
+                    "updated_at": self.auditor.anchors_updated_at,
+                    "reload_count": int(self.auditor._reload_count),
+                }
+                return None, None, cal_fail, aud_fail
 
-        cal_res, aud_res = await loop.run_in_executor(self.pool, _reload_local)
-        if not cal_res.get("ok") or not aud_res.get("ok"):
+            cal_state, cal_err = self.calibrator.stage_reload_anchors(raw_text=raw_text)
+            if cal_state is None:
+                aud_skip = {
+                    "ok": False,
+                    "reloaded": False,
+                    "skipped": True,
+                    "error": (cal_err or {}).get("error") or "invalid_anchors",
+                }
+                return None, None, cal_err, aud_skip
+
+            aud_raw = raw_text if aud_path == cal_path else None
+            aud_state, aud_err = self.auditor.stage_reload_references(raw_text=aud_raw)
+            if aud_state is None:
+                cal_abort = {
+                    "ok": False,
+                    "reloaded": False,
+                    "aborted": True,
+                    "error": (aud_err or {}).get("error") or "invalid_anchors",
+                }
+                return None, None, cal_abort, aud_err
+
+            return cal_state, aud_state, None, None
+
+        cal_state, aud_state, cal_err, aud_err = await loop.run_in_executor(self.pool, _stage_local)
+        if cal_state is None or aud_state is None:
             return 400, {
                 "ok": False,
                 "reloaded": False,
                 "degraded": False,
-                "calibrator": cal_res,
-                "auditor": aud_res,
+                "calibrator": cal_err,
+                "auditor": aud_err,
                 "macro": {
                     "configured": bool(self.macro_client),
                     "forwarded": False,
                     "ok": False,
                 },
-                "error": cal_res.get("error") or aud_res.get("error") or "anchor_reload_failed",
+                "error": (
+                    (cal_err or {}).get("error")
+                    or (aud_err or {}).get("error")
+                    or "anchor_reload_failed"
+                ),
             }
 
         degraded = False
@@ -1441,27 +1503,74 @@ class BackboneServer:
                 "reason": "macro_not_configured",
             }
         else:
-            macro_res = await loop.run_in_executor(
+            status, macro_res, macro_err = await loop.run_in_executor(
                 self.http_pool,
-                lambda: self.macro_client.post_anchors_reload(fwd_body),
+                lambda: self.macro_client.post_anchors_reload_detailed(fwd_body),
             )
-            if isinstance(macro_res, dict) and macro_res.get("ok"):
-                macro_info = {
-                    "configured": True,
-                    "forwarded": True,
-                    "ok": True,
-                    "result": macro_res,
-                }
-            else:
-                degraded = True
+            online_rejected = (status == 400) or (
+                status == 200 and isinstance(macro_res, dict) and not macro_res.get("ok")
+            )
+            if online_rejected:
+                err_detail = (
+                    (str(macro_res.get("error")).strip() if isinstance(macro_res, dict) and macro_res.get("error") else "")
+                    or macro_err
+                    or "macro_rejected_anchors"
+                )
                 macro_info = {
                     "configured": True,
                     "forwarded": True,
                     "ok": False,
-                    "error": self.macro_client.last_error or "macro_unavailable",
+                    "status": status,
+                    "error": err_detail,
                 }
+                if isinstance(macro_res, dict):
+                    macro_info["result"] = macro_res
+                return 400, {
+                    "ok": False,
+                    "reloaded": False,
+                    "degraded": False,
+                    "calibrator": {
+                        "ok": False,
+                        "reloaded": False,
+                        "aborted": True,
+                        "error": err_detail,
+                    },
+                    "auditor": {
+                        "ok": False,
+                        "reloaded": False,
+                        "aborted": True,
+                        "error": err_detail,
+                    },
+                    "macro": macro_info,
+                    "error": err_detail,
+                }
+            if status == 200 and isinstance(macro_res, dict) and macro_res.get("ok"):
+                macro_info = {
+                    "configured": True,
+                    "forwarded": True,
+                    "ok": True,
+                    "status": 200,
+                    "result": macro_res,
+                }
+            else:
+                degraded = True
+                err_detail = macro_err or self.macro_client.last_error or "macro_unavailable"
+                macro_info = {
+                    "configured": True,
+                    "forwarded": True,
+                    "ok": False,
+                    "error": err_detail,
+                }
+                if status is not None:
+                    macro_info["status"] = status
 
-        audit_after = await loop.run_in_executor(self.pool, self._run_audit_sync)
+        def _commit_local_and_audit():
+            cal_res = self.calibrator.commit_staged_anchors(cal_state)
+            aud_res = self.auditor.commit_staged_references(aud_state)
+            audit_after = self._run_audit_sync()
+            return cal_res, aud_res, audit_after
+
+        cal_res, aud_res, audit_after = await loop.run_in_executor(self.pool, _commit_local_and_audit)
         return 200, {
             "ok": True,
             "reloaded": True,

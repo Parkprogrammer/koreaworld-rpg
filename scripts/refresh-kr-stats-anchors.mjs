@@ -77,6 +77,19 @@ function recentYms(baseDate, count = 6) {
   return out;
 }
 
+function parseStrictNumeric(v) {
+  if (typeof v === 'number') {
+    return Number.isFinite(v) ? v : null;
+  }
+  if (typeof v === 'string') {
+    const trimmed = v.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 function inRange(val, [lo, hi]) {
   return typeof val === 'number' && Number.isFinite(val) && val >= lo && val <= hi;
 }
@@ -232,15 +245,18 @@ async function fetchSeoulLivingPopulation(apiKey, { request, nowDate }) {
     let total = 0;
     let validRows = 0;
     for (const row of body.row) {
-      const val = Number(row?.TOT_LVPOP_CO);
-      if (Number.isFinite(val) && val > 0) {
-        total += val;
-        validRows += 1;
+      if (!row || typeof row !== 'object') {
+        return { ok: false, provider: 'seoul_living_pop', reason: 'invalid living population row' };
       }
+      const val = parseStrictNumeric(row.TOT_LVPOP_CO);
+      if (val === null || val <= 0) {
+        return { ok: false, provider: 'seoul_living_pop', reason: 'invalid living population value' };
+      }
+      total += val;
+      validRows += 1;
     }
-    if (validRows === 0) {
-      lastReason = 'no finite living population rows';
-      continue;
+    if (validRows < 25) {
+      return { ok: false, provider: 'seoul_living_pop', reason: 'incomplete district rows' };
     }
     const roundedTotal = Math.round(total);
     if (!inRange(roundedTotal, ANCHOR_BOUNDS.mobility.liveObservations.seoulLivingPopTotal)) {
@@ -296,16 +312,23 @@ async function fetchSeoulBusRidership(apiKey, { request, nowDate }) {
     }
     let sampleSum = 0;
     for (const row of body.row) {
-      if (!row || typeof row !== 'object') continue;
+      if (!row || typeof row !== 'object') {
+        return { ok: false, provider: 'seoul_bus_ridership', reason: 'unexpected response shape' };
+      }
       for (const [k, v] of Object.entries(row)) {
         if (k.endsWith('_RIDE_NUM') || k.endsWith('_ALIGHT_NUM')) {
-          const n = Number(v);
-          if (Number.isFinite(n) && n > 0) sampleSum += n;
+          const n = parseStrictNumeric(v);
+          if (n === null || n < 0) {
+            return { ok: false, provider: 'seoul_bus_ridership', reason: 'invalid ridership numeric value' };
+          }
+          sampleSum += n;
         }
       }
     }
-    const fallbackTotal = Number(body.list_total_count);
-    const metricVal = sampleSum > 0 ? Math.round(sampleSum) : (Number.isFinite(fallbackTotal) ? Math.round(fallbackTotal) : NaN);
+    if (sampleSum <= 0) {
+      return { ok: false, provider: 'seoul_bus_ridership', reason: 'no positive ridership sample values' };
+    }
+    const metricVal = Math.round(sampleSum);
     if (!inRange(metricVal, ANCHOR_BOUNDS.mobility.liveObservations.seoulBusMonthlySampleRidership)) {
       return { ok: false, provider: 'seoul_bus_ridership', reason: 'value out of valid bounds' };
     }
@@ -344,13 +367,13 @@ async function fetchSemasStoreCount(apiKey, { request, nowDate }) {
   if (!res.ok) {
     return { ok: false, provider: 'data_go_kr_semas', reason: res.reason };
   }
-  const code = String(res.data?.header?.resultCode ?? '');
+  const code = String(res.data?.header?.resultCode ?? '').trim();
   const hasItems = Array.isArray(res.data?.body?.items);
-  if (code !== '00' && !hasItems) {
+  if ((code && code !== '00') || (!code && !hasItems)) {
     return { ok: false, provider: 'data_go_kr_semas', reason: 'unexpected response shape' };
   }
-  const totalCount = Number(res.data?.body?.totalCount);
-  if (!inRange(totalCount, ANCHOR_BOUNDS.mobility.liveObservations.seoulDistrictStoreCount)) {
+  const totalCount = parseStrictNumeric(res.data?.body?.totalCount);
+  if (totalCount === null || !inRange(totalCount, ANCHOR_BOUNDS.mobility.liveObservations.seoulDistrictStoreCount)) {
     return { ok: false, provider: 'data_go_kr_semas', reason: 'value out of valid bounds' };
   }
   const period = formatIsoDateUtc(nowDate);
@@ -378,7 +401,10 @@ async function fetchSemasStoreCount(apiKey, { request, nowDate }) {
   };
 }
 
-async function triggerReloadEndpoint(reloadUrl, { token = '', request = fetch, log = console.log } = {}) {
+async function triggerReloadEndpoint(
+  reloadUrl,
+  { token = '', allowLargeJump = false, request = fetch, log = console.log } = {},
+) {
   let u;
   try {
     u = new URL(reloadUrl);
@@ -399,7 +425,7 @@ async function triggerReloadEndpoint(reloadUrl, { token = '', request = fetch, l
     const res = await request(reloadUrl, {
       method: 'POST',
       headers,
-      body: '{}',
+      body: JSON.stringify(allowLargeJump ? { allowLargeJump: true } : {}),
       redirect: 'error',
       signal: AbortSignal.timeout(10000),
     });
@@ -610,20 +636,28 @@ export async function refreshAnchors({
   if (reloadUrl) {
     reload = await triggerReloadEndpoint(reloadUrl, {
       token: token || String(activeEnv.NSIM_TOKEN || ''),
+      allowLargeJump,
       request,
       log,
     });
   }
 
+  const errors = [];
+  let ok = true;
+  if (reloadUrl && reload && !reload.ok) {
+    ok = false;
+    errors.push(`reload trigger failed: ${reload.reason || 'request failed'}`);
+  }
+
   return {
-    ok: true,
+    ok,
     mode: 'fetch',
     dryRun: false,
     degraded: succeeded.length < attempted,
     filePath: resolved,
     written: true,
     updated: true,
-    errors: [],
+    errors,
     warnings: validated.warnings,
     providers,
     reload,

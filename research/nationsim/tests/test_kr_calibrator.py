@@ -146,7 +146,12 @@ def _make_mock_macro_calib_server():
                 self._send_json(200, {"ok": True, "applied": True, "gainK": body.get("gainK")})
             elif path == "/anchors/reload":
                 box["anchors_reload_received"].append(body)
-                self._send_json(200, {"ok": True, "reloaded": True, "reloadCount": len(box["anchors_reload_received"])})
+                custom = box.get("anchors_reload_response")
+                if custom is not None:
+                    code, resp_obj = custom
+                    self._send_json(code, resp_obj)
+                else:
+                    self._send_json(200, {"ok": True, "reloaded": True, "reloadCount": len(box["anchors_reload_received"])})
             else:
                 self._send_json(404, {"ok": False})
 
@@ -825,6 +830,267 @@ class TestAnchorHotReload(unittest.TestCase):
                     self.assertFalse(res_bad["ok"])
                     self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 3.05, places=3)
                     self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 3.05, places=3)
+                finally:
+                    srv.stop()
+                    await asyncio.wait_for(task, timeout=5.0)
+
+            try:
+                asyncio.run(_exercise())
+            finally:
+                if not macro_closed:
+                    macro_srv.shutdown()
+                    macro_srv.server_close()
+
+    def test_strict_validation_parity_custom_source_mask_and_dynamic_notes(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_anchors = Path(td) / "kr-calibration-anchors.json"
+            shutil.copyfile(self._default_anchors_path(), tmp_anchors)
+
+            cal = KoreanStatsCalibrator(anchors_path=tmp_anchors)
+            aud = RealityAuditor(anchors_path=tmp_anchors)
+
+            # Custom path outside repo_root must be masked (never leaking full /tmp host path)
+            self.assertIn("custom:kr-calibration-anchors.json", cal.sources)
+            self.assertIn("custom:kr-calibration-anchors.json", aud.sources)
+            self.assertFalse(any(str(tmp_anchors) in s for s in cal.sources))
+            self.assertFalse(any(str(tmp_anchors) in s for s in aud.sources))
+
+            # Canonical economy.unemploymentRatePct = 0.8 must be accepted as 0.8 (not 80.0)
+            base_data = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+            d_valid = json.loads(json.dumps(base_data))
+            d_valid["updatedAt"] = "2026-12-23"
+            d_valid["economy"]["unemploymentRatePct"] = 0.8
+            d_valid["economy"]["bokInflationTargetPct"] = 2.5
+            d_valid["demography"]["nationalTfr"] = 0.82
+            d_valid["psycheAndSocial"]["lonelinessRate"] = 0.235
+            tmp_anchors.write_text(json.dumps(d_valid, indent=2), encoding="utf-8")
+
+            c_ok = cal.reload_anchors()
+            a_ok = aud.reload_references()
+            self.assertTrue(c_ok["ok"], msg=f"expected 0.8 accepted: {c_ok}")
+            self.assertTrue(a_ok["ok"], msg=f"expected 0.8 accepted: {a_ok}")
+            self.assertAlmostEqual(cal.ref_unemployment_pct, 0.8, places=4)
+            self.assertAlmostEqual(aud.ref_unemployment_pct, 0.8, places=4)
+
+            # Dynamic reference values must appear in audit check notes
+            rep = aud.evaluate(
+                _base_world_snap(),
+                macro_state={"economy": {"cpiYoY": 2.7, "unemploymentRate": 0.035}, "demography": {"tfr": 0.82}},
+                sentiment={"sampleCount": 50, "lonelyRate": 0.235, "stressRate": 0.259},
+            )
+            cpi_chk = next(c for c in rep["checks"] if c["id"] == "macro_cpi_yoy")
+            tfr_chk = next(c for c in rep["checks"] if c["id"] == "macro_demography_tfr")
+            lonely_chk = next(c for c in rep["checks"] if c["id"] == "sentiment_loneliness_rate")
+            self.assertIn("2.5%", cpi_chk["note"])
+            self.assertIn("0.82", tfr_chk["note"])
+            self.assertIn("23.5%", lonely_chk["note"])
+
+            # Adversarial payloads that must ALL be rejected by both calibrator and auditor
+            bad_payloads: list[tuple[str, str]] = []
+
+            # 1. Canonical out-of-bounds rate bypass attempts
+            for label, sec, key, val in [
+                ("unemp_0.05", "economy", "unemploymentRatePct", 0.05),
+                ("lonely_1.5", "psycheAndSocial", "lonelinessRate", 1.5),
+                ("lonely_50", "psycheAndSocial", "lonelinessRate", 50),
+                ("stress_85", "psycheAndSocial", "stressPerceptionRate", 85),
+                ("str_cpi", "economy", "cpiYoYPct", "3.14"),
+                ("str_ws", "economy", "baseRatePct", " 4.0 "),
+                ("str_underscore", "economy", "baseRatePct", "1_0"),
+            ]:
+                mut = json.loads(json.dumps(d_valid))
+                mut[sec][key] = val
+                bad_payloads.append((label, json.dumps(mut)))
+
+            # 2. Missing schema key
+            no_schema = json.loads(json.dumps(d_valid))
+            del no_schema["schema"]
+            bad_payloads.append(("missing_schema", json.dumps(no_schema)))
+
+            # 3. Unchecked NaN and Infinity constants
+            bad_payloads.append(
+                (
+                    "nan_seoul_tfr",
+                    json.dumps(d_valid).replace('"seoulTfr": 0.58', '"seoulTfr": NaN'),
+                )
+            )
+            bad_payloads.append(
+                (
+                    "inf_min_wage",
+                    json.dumps(d_valid).replace('"minWageKrw": 10320', '"minWageKrw": Infinity'),
+                )
+            )
+
+            # 4. Banned punctuation (literal em-dash and JSON-escaped em-dash)
+            emdash = chr(0x2014)
+            mut_punct = json.loads(json.dumps(d_valid))
+            mut_punct["note"] = f"bad{emdash}punctuation"
+            bad_payloads.append(("banned_punct_literal", json.dumps(mut_punct, ensure_ascii=False)))
+            bad_payloads.append(("banned_punct_escaped", json.dumps(mut_punct, ensure_ascii=True)))
+
+            for label, raw_json in bad_payloads:
+                tmp_anchors.write_text(raw_json, encoding="utf-8")
+                c_res = cal.reload_anchors()
+                a_res = aud.reload_references()
+                self.assertFalse(c_res["ok"], msg=f"calibrator unexpectedly accepted {label}: {c_res}")
+                self.assertFalse(a_res["ok"], msg=f"auditor unexpectedly accepted {label}: {a_res}")
+                self.assertAlmostEqual(cal.ref_unemployment_pct, 0.8, places=4)
+                self.assertAlmostEqual(aud.ref_unemployment_pct, 0.8, places=4)
+
+    def test_backbone_atomic_staging_and_online_macro_rejection_zero_split_brain(self):
+        from nationsim import population
+        from nationsim.backend import Backend
+        from nationsim.clock import WorldClock
+        from nationsim.engine import Engine
+        from nationsim.server import TileHub
+
+        macro_srv, _thr, macro_url, macro_box = _make_mock_macro_calib_server()
+        macro_closed = False
+
+        def _http_call(url: str, *, method: str = "GET", body: dict | None = None, token: str = "") -> tuple[int, dict]:
+            headers = {"Accept": "application/json"}
+            data = None
+            if body is not None:
+                data = json.dumps(body).encode("utf-8")
+                headers["Content-Type"] = "application/json"
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=5.0) as resp:
+                    return resp.status, json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_anchors = Path(td) / "kr-calibration-anchors.json"
+            shutil.copyfile(self._default_anchors_path(), tmp_anchors)
+            tok = "reload-splitbrain-secret"
+
+            reg = regions.synthetic(2, 2)
+            pop = population.build(reg, 200, seed=11)
+            eng = Engine(pop, Backend("numpy"), t_start=12.0 * 3600.0)
+            hub = TileHub(eng, WorldClock(), push_every=0.5, regions=reg)
+
+            async def _exercise():
+                nonlocal macro_closed
+                srv = backbone.BackboneServer(
+                    hub,
+                    profile="rtx5080-dev",
+                    tick_real_s=0.5,
+                    idle_tick_s=2.0,
+                    heartbeat_s=60.0,
+                    token=tok,
+                    macro_url=macro_url,
+                    macro_every=60.0,
+                    audit_every=60.0,
+                    calibrate_every=60.0,
+                    anchors_path=str(tmp_anchors),
+                    log=lambda _m: None,
+                )
+                bound: list[int] = []
+                ready_ev = asyncio.Event()
+
+                def _on_ready(p: int):
+                    bound.append(p)
+                    ready_ev.set()
+
+                task = asyncio.create_task(srv.run("127.0.0.1", 0, ready=_on_ready))
+                await asyncio.wait_for(ready_ev.wait(), timeout=5.0)
+                base = f"http://127.0.0.1:{bound[0]}"
+                loop = asyncio.get_running_loop()
+                try:
+                    # Baseline health call so macro_client starts connected=True
+                    await loop.run_in_executor(None, lambda: srv.macro_client.healthz())
+                    self.assertTrue(srv.macro_client.connected)
+
+                    # 1. Online macro-service HTTP 400 -> HTTP 400, connected stays True, error preserved, ZERO split-brain
+                    macro_box["anchors_reload_response"] = (
+                        400,
+                        {"ok": False, "reloaded": False, "error": "outlier jump for economy.cpiYoYPct"},
+                    )
+                    d1 = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+                    d1["updatedAt"] = "2026-12-23"
+                    d1["economy"]["cpiYoYPct"] = 8.0
+                    tmp_anchors.write_text(json.dumps(d1, indent=2), encoding="utf-8")
+
+                    code_400, res_400 = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_400, 400)
+                    self.assertFalse(res_400["ok"])
+                    self.assertFalse(res_400["reloaded"])
+                    self.assertFalse(res_400["degraded"])
+                    self.assertEqual(res_400["error"], "outlier jump for economy.cpiYoYPct")
+                    self.assertEqual(res_400["macro"]["status"], 400)
+                    self.assertEqual(res_400["macro"]["error"], "outlier jump for economy.cpiYoYPct")
+                    self.assertTrue(srv.macro_client.connected)
+                    self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 2.7, places=3)
+                    self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 2.7, places=3)
+
+                    # 2. Online macro-service HTTP 200 {ok: false, error: "macro_schema_mismatch"} -> HTTP 400, error preserved, zero split-brain
+                    macro_box["anchors_reload_response"] = (
+                        200,
+                        {"ok": False, "reloaded": False, "error": "macro_schema_mismatch"},
+                    )
+                    code_200f, res_200f = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_200f, 400)
+                    self.assertFalse(res_200f["ok"])
+                    self.assertFalse(res_200f["reloaded"])
+                    self.assertFalse(res_200f["degraded"])
+                    self.assertEqual(res_200f["error"], "macro_schema_mismatch")
+                    self.assertEqual(res_200f["macro"]["error"], "macro_schema_mismatch")
+                    self.assertTrue(srv.macro_client.connected)
+                    self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 2.7, places=3)
+                    self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 2.7, places=3)
+
+                    # 3. Atomic (calibrator, auditor) staging: if auditor staging fails after calibrator stages, BOTH stay untouched
+                    macro_box["anchors_reload_response"] = None
+                    orig_stage_aud = srv.auditor.stage_reload_references
+
+                    def _fail_aud_stage(*, raw_text=None):
+                        return None, {"ok": False, "reloaded": False, "error": "injected_auditor_failure"}
+
+                    srv.auditor.stage_reload_references = _fail_aud_stage
+                    try:
+                        code_atom, res_atom = await loop.run_in_executor(
+                            None,
+                            lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                        )
+                    finally:
+                        srv.auditor.stage_reload_references = orig_stage_aud
+
+                    self.assertEqual(code_atom, 400)
+                    self.assertFalse(res_atom["ok"])
+                    self.assertFalse(res_atom["reloaded"])
+                    self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 2.7, places=3)
+                    self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 2.7, places=3)
+
+                    # 4. Offline macro-service still degrades gracefully with HTTP 200 degraded=True and commits both
+                    macro_srv.shutdown()
+                    macro_srv.server_close()
+                    macro_closed = True
+
+                    d2 = json.loads(tmp_anchors.read_text(encoding="utf-8"))
+                    d2["updatedAt"] = "2026-12-25"
+                    d2["economy"]["cpiYoYPct"] = 3.1
+                    tmp_anchors.write_text(json.dumps(d2, indent=2), encoding="utf-8")
+
+                    code_off, res_off = await loop.run_in_executor(
+                        None,
+                        lambda: _http_call(f"{base}/api/calibration/reload", method="POST", body={}, token=tok),
+                    )
+                    self.assertEqual(code_off, 200)
+                    self.assertTrue(res_off["ok"])
+                    self.assertTrue(res_off["reloaded"])
+                    self.assertTrue(res_off["degraded"])
+                    self.assertFalse(res_off["macro"]["ok"])
+                    self.assertAlmostEqual(srv.calibrator.ref_cpi_yoy_pct, 3.1, places=3)
+                    self.assertAlmostEqual(srv.auditor.ref_cpi_yoy_pct, 3.1, places=3)
                 finally:
                     srv.stop()
                     await asyncio.wait_for(task, timeout=5.0)

@@ -15,6 +15,14 @@ const DEFAULT_REPO_ROOT = path.resolve(MODULE_DIR, '..', '..');
 export const DEFAULT_ANCHORS_PATH = path.join(MODULE_DIR, 'data', 'kr-calibration-anchors.json');
 export const ANCHOR_SCHEMA = 'koop-kr-calibration-anchors/1';
 const BANNED_PUNCTUATION_RE = /[\u2013\u2014\u00B7]/;
+const FORBIDDEN_OBJECT_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
 
 export const ANCHOR_BOUNDS = Object.freeze({
   schema: ANCHOR_SCHEMA,
@@ -357,11 +365,18 @@ export function validateKoreanAnchors(raw, opts = {}) {
       errors.push('mobility.liveObservations must be an object when present');
     } else {
       for (const [obsKey, obsRec] of Object.entries(mob.liveObservations)) {
+        if (FORBIDDEN_OBJECT_KEYS.has(obsKey)) {
+          errors.push(`mobility.liveObservations.${obsKey} is not an allowed key`);
+          continue;
+        }
         if (!isPlainObject(obsRec)) {
           errors.push(`mobility.liveObservations.${obsKey} must be an object`);
           continue;
         }
-        const range = mobB.liveObservations[obsKey];
+        const range =
+          Object.hasOwn(mobB.liveObservations, obsKey) && Array.isArray(mobB.liveObservations[obsKey])
+            ? mobB.liveObservations[obsKey]
+            : null;
         if (range) {
           validateNumberRange(errors, `mobility.liveObservations.${obsKey}.value`, obsRec.value, range);
         } else if (typeof obsRec.value !== 'number' || !Number.isFinite(obsRec.value)) {
@@ -412,7 +427,10 @@ export function validateKoreanAnchors(raw, opts = {}) {
     }
     if (isPlainObject(prevAnchors.mobility?.liveObservations) && isPlainObject(mob.liveObservations)) {
       for (const [obsKey, obsRec] of Object.entries(mob.liveObservations)) {
-        const prevObs = prevAnchors.mobility.liveObservations[obsKey];
+        if (FORBIDDEN_OBJECT_KEYS.has(obsKey)) continue;
+        const prevObs = Object.hasOwn(prevAnchors.mobility.liveObservations, obsKey)
+          ? prevAnchors.mobility.liveObservations[obsKey]
+          : null;
         if (isPlainObject(prevObs)) {
           checkJump(errors, warnings, `mobility.liveObservations.${obsKey}`, prevObs.value, obsRec.value, maxRelativeJump, 100);
         }

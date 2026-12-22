@@ -458,6 +458,53 @@ await test('MacroEngine HTTP POST /anchors/reload updates live anchors and prese
     assert.equal(calAfterBad.status, 200);
     assert.equal(calAfterBad.json.anchors.economy.cpiYoYPct, 2.9);
     assert.equal(calAfterBad.json.anchors.updatedAt, '2026-12-23');
+
+    // Prototype key in mobility.liveObservations -> returns HTTP 400 (never HTTP 500) and preserves prior anchors
+    const protoAnchors = JSON.parse(JSON.stringify(nextAnchors));
+    protoAnchors.mobility.liveObservations = {
+      toString: {
+        value: 100,
+        agency: 'Test',
+        period: '2026-12',
+        reference: 'Test ref',
+        measured: true,
+      },
+    };
+    fs.writeFileSync(tmpAnchors, JSON.stringify(protoAnchors, null, 2));
+    const relProto = await httpJson(`${base}/anchors/reload`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: '{}',
+    });
+    assert.equal(relProto.status, 400);
+    assert.equal(relProto.json.ok, false);
+    assert.equal(relProto.json.reloaded, false);
+
+    // measured: false on disk must be preserved truthfully on /anchors/reload, /calibration, and /calibrate
+    const unmeasuredAnchors = JSON.parse(JSON.stringify(nextAnchors));
+    unmeasuredAnchors.measured = false;
+    unmeasuredAnchors.updatedAt = '2026-12-24';
+    fs.writeFileSync(tmpAnchors, JSON.stringify(unmeasuredAnchors, null, 2));
+    const relUnmeasured = await httpJson(`${base}/anchors/reload`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: '{}',
+    });
+    assert.equal(relUnmeasured.status, 200);
+    assert.equal(relUnmeasured.json.ok, true);
+    assert.equal(relUnmeasured.json.measured, false);
+
+    const calUnmeasured = await httpJson(`${base}/calibration`, { headers: authHeaders });
+    assert.equal(calUnmeasured.status, 200);
+    assert.equal(calUnmeasured.json.anchors.measured, false);
+
+    const runUnmeasured = await httpJson(`${base}/calibrate`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ gainK: 0.25 }),
+    });
+    assert.equal(runUnmeasured.status, 200);
+    assert.equal(runUnmeasured.json.anchorsUsed.measured, false);
   } finally {
     await srv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
