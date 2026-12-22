@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { finishCar, fleetBrake } from '../src/fleet/exterior.js';
+import { finishCar, fleetBrake, setPlateFinish } from '../src/fleet/exterior.js';
 import { loadFleetPack, loadTrafficPack, parkedGeometry, create } from '../src/fleet/models.js';
 import { setFleetSpecs } from '../src/fleet/specs.js';
 import { minifyGLSLInCode, minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
@@ -63,6 +63,30 @@ for (const [key, id, finish] of JSON.parse(read('data/traffic-meta.json')).agent
   finishCar(mat(), g, 'traffic-' + key);
   check([g], key);
 }
+// Trucks and buses: glass, lamps at the right ends and one plate at each end that is read from outside. City bus glass belongs to the bus shader.
+setPlateFinish(['', '', '', '', '']);
+for (const [key, id, finish] of JSON.parse(read('data/traffic-meta.json')).agentSpec) {
+  if (!['blueBus', 'greenBus', 'coach', 'truck', 'dump', 'container', 'mixer', 'crane', 'firetruck'].includes(key)) continue;
+  const g = parkedGeometry(id, finish).clone(), city = /Bus$/.test(key);
+  finishCar(mat(), g, 'traffic-' + key);
+  const { position: p, aCoat: k } = g.attributes, n = {}, plates = new Set();
+  for (let i = 0; i < p.count; i++) {
+    const part = k.getX(i), z = p.getZ(i);
+    if (part <= -8) {
+      const end = Math.sign(z), yellow = (-part - 8 >> 2) % 2 === 1;
+      plates.add(end);
+      assert.equal(yellow, key !== 'firetruck', key + ' plate colour');
+      continue;
+    }
+    n[part] = (n[part] || 0) + 1;
+    if (part === 3 || part === 9) assert.ok(z > 1.4, key + ' front lamps');
+    if (part === 4 || part === 10) assert.ok(z < -1.4, key + ' rear lamps');
+  }
+  assert.ok(n[1] > 100 && n[3] > 0 && n[4] > 0, key + ' paint and lamps ' + JSON.stringify(n));
+  assert.equal(n[2] > 50, !city, key + ' glass');
+  assert.equal(plates.size, 2, key + ' plates');
+}
+setPlateFinish(undefined);
 // Street cars have no near GLB since 2026-12-19: the traffic-pack geometry above is what is seen at every distance.
 
 assert.ok(metal > 5000, 'bright trim found');

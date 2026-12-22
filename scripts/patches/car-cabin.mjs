@@ -124,7 +124,7 @@ if(pane>0.){
     float hw=uCab[0],yb=uCab[1],yr=uCab[2],zr=uCab[4],zf=uCab[5];
     float seed=cabH(vec2(slot,hw*9.)),tb=1e3,kind=0.,who=0.;
     float lod=1.-smoothstep(30.,60.,length(vViewPosition));
-    if(lod>0.&&pane<1.5){
+    if(lod>0.&&uCab[3]<1.5){
       // car: front seats half way along the glass, a rear bench near its end
       float xs=.5*hw,zs=mix(zr,zf,.5),zb=mix(zr,zf,.14),rear=step(2.,zf-zr);
       float oL=pkd,oR=pkd*step(seed,.3),bL=pkd*rear*step(fract(seed*7.3),.18),bR=pkd*rear*step(fract(seed*13.7),.22);
@@ -151,14 +151,14 @@ if(pane>0.){
         }
       }
     }else if(lod>0.){
-      // city bus: seats every 0.86 m on both sides of the aisle, people standing in it
+      // city bus and coach: seats every 0.86 m on both sides of the aisle, people standing in it
       for(int i=0;i<3;i++){
         float t=abs(d.x)>1e-4?((i==0?.82:i==1?-.82:0.)-o.x)/d.x:-1.;
         if(t>0.&&t<tb){
           vec3 h=o+t*d;float a=0.;
           if(h.y>yb&&h.y<yr&&abs(h.z)<4.9){
-            if(i<2)a=cabSide(vec2((fract(h.z/.86)-.25)*.86,h.y-1.78),pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
-            else if(pkd*cabH(vec2(floor(h.z/1.27),slot+5.))>.8){
+            if(i<2)a=cabSide(vec2((fract(h.z/.86)-.25)*.86,h.y-yb-.28),pkd*step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42));
+            else if(pane>1.5&&pkd*cabH(vec2(floor(h.z/1.27),slot+5.))>.8){
               vec2 q=vec2((fract(h.z/1.27)-.5)*1.27,h.y-2.36);
               a=dot(q,q)<.011?4.:abs(q.x)<.16&&q.y<-.08?2.:0.;
             }
@@ -174,7 +174,7 @@ if(pane>0.){
     }else{
       float tx=abs(d.x)>1e-4?((d.x>0.?hw:-hw)-o.x)/d.x:1e3,ty=abs(d.y)>1e-4?((d.y>0.?yr+.04:yb-.04)-o.y)/d.y:1e3,tz=abs(d.z)>1e-4?((d.z>0.?zf:zr)-o.z)/d.z:1e3;
       vec3 h=o+min(tx,tz)*d;
-      bool wall=pane>1.5&&tx<tz&&!(abs(h.y-2.04)<.38&&abs(h.z)<4.55&&fract(h.z*.58)>.15);
+      bool wall=pane>1.5&&tx<tz&&!(abs(h.y-2.04)<.38&&abs(h.z)<4.55&&fract(h.z*.58)>.15)||tz<tx&&d.z<0.&&pane<1.5&&(uCab[3]>2.5||zf-zr<1.9); // a truck cab or a coach ends in a wall
       if(ty<min(tx,tz)||wall)inside=(d.y>0.||wall?vec3(.3,.29,.27)*.4:vec3(.04))*amb*.55;
       else{
         // out through the far glass: the sky and ground of the environment, or a building front

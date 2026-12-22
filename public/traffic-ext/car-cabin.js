@@ -4,12 +4,13 @@
 const { min, max, abs, round, floor, hypot } = Math;
 
 // Cabin box of one vehicle model in its own axes (x left, y up, z forward, metres), as the shader uniform uCab:
-// [half width, belt line, top of the glass, kind, rear end, front end]. kind 1 = car, 2 = city bus, null = no cabin drawn.
+// [half width, belt line, top of the glass, kind, rear end, front end]. kind 1 = car, 2 = city bus, 3 = coach, null = no cabin drawn.
 // Cars: the box of the glass vertices that src/fleet/exterior.js marked (aCoat 2); the belt line is read from the side windows only,
 // as a windscreen or tailgate glass reaches lower than the doors do.
 // City bus: the window band of the bus shader (veh[3] k 3: y 1.66 to 2.42, |z| under 4.55); seat tops at 1.5 m are an estimate.
 export function cabinBox(g, name = '') {
   if (/Bus/.test(name)) return [1.25, 1.5, 2.46, 2, -5.2, 5.2];
+  if (name.endsWith('coach')) return [1.2, 1.55, 2.95, 3, -5.8, 5.6]; // rows of seats over the luggage hold, side windows y 1.55 to 2.95
   const P = g?.attributes?.position, K = g?.attributes?.aCoat;
   if (!P || !K) return null;
   let hw = 0, top = -9, z0 = 99, z1 = -99, n = 0;
