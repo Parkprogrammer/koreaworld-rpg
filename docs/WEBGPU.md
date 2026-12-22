@@ -37,6 +37,11 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 - Layout: `src/webgpu/three.js` stands in for `three`, and `scripts/vite-webgpu.mjs` changes a few lines of game code at build time only. Materials live by area in `src/webgpu/ports/`. Patches are translated from the game's own GLSL text at run time, so an edit to the original also reaches the new renderer. Light is in `light/`, and `cull/` skips what is hidden.
 - Night streets: every street lamp, sign, shop window, media pole, headlight and tail light lights the road, walls, cars and people itself. The 384 m around the viewer are split into 8 m cells, and each cell lists the lamps that reach it, so a pixel works through a few near ones only (`light/clusters.js`, `light/lamp-sources.js`, `light/city-lights.js`). Beyond 165 m, by day and on WebGL 2 the ground light map does the work as before. `lamps` in `tiers.js` limits the lamps per cell. They are only on with `?lamps=1` until their cost on a real graphics card is measured. Set `__koopRenderer.picture.lamps.off = true` in the console to compare with the map alone. Street lamps follow the formula of the map. The strengths of signs and headlights are estimates. Single lamps cast no shadow yet, so their light passes through walls.
 
+### The realistic people
+
+- Shadows are drawn before the world. A patch that moves its points itself is only known after it has been read, so `renderer.js` reads it when the shadow pass meets the material first. Without that, people cast no shadow.
+- The realistic people change single layers of picture stacks. `renderer.writeLayer` does it on both backends (`people/pictures.js`), and `renderer.packing` names the packed formats of the device. `node tests/webgpu-people.mjs` draws them from their real files.
+
 ### Porting traps
 
 1. `mat2(a, b, c, d)` with numbers is row-major in TSL and column-major in GLSL. Transpose it.
