@@ -61,7 +61,7 @@ if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(locatio
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
 // Keep the shadow close to the foot of signs and walls at street level.
 sun.shadow.radius = 1.3;
-sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, sun.target);
+sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, sun.target, hallLight);
 
 const bootT0 = performance.now();
 const step = async (m, v) => { $('lmsg').textContent = m; setP(v); await nextFrame(); };
@@ -858,7 +858,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
-import {leaveHall} from './hall.js';
+import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 function stepWorld(dt, fdt, live) {
   if (border.busy || changingWorld) return;

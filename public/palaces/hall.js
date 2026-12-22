@@ -1,5 +1,5 @@
-let claimKey,T;
-export function bind(three,claim){T=three;claimKey=claim}
+let claimKey,T,sharedLight;
+export function bind(three,claim,light){T=three;claimKey=claim;sharedLight=light}
 
 // Split only the entrance triangles. Preserve the scanned UVs across the cut.
 function split(poly,axis,limit){
@@ -182,14 +182,18 @@ function* buildHall(id,model,s){
   if(id==='seokjojeon')vestibule(model);
   const light=new T.PointLight(c.extendedDoor?0xffefd5:0xffebca,0,id==='seokjojeon'?12:19,2);
   light.position.set(0,(c.h||5.4)+2.65,c.z?c.z-1:11);
-  if(!s)model.add(light);
+  if(!s&&!sharedLight)model.add(light);
   // Reflected daylight follows the opening. Static contact shading is baked into COLOR_0.
   if(c.extendedDoor&&!c.gate){
     light.position.set(0,c.h+3.4,c.z-3);
   }
   rooms.set(model,{id,c,model,leaves,light,open:0});
 }
-export function releaseHall(obj){rooms.delete(obj.children[0])}
+export function releaseHall(obj){
+  const model=obj.children[0];
+  if(active?.model===model)reset();
+  rooms.delete(model);
+}
 
 const abs=Math.abs,clamp=x=>Math.max(0,Math.min(1,x));
 function height(c,z){
@@ -319,6 +323,7 @@ function surveyFloor(r,x,z){
 function reset(){
   if(active){
     active.light.intensity=0;
+    if(sharedLight)sharedLight.intensity=0;
     if(active.c.survey&&active.lit){
       active.model.traverse(o=>{if(o.isMesh)o.material.emissive.setScalar(.085)});
       active.lit=false;
@@ -406,6 +411,14 @@ export function hallStep(P,oldX,oldZ,dt,st,heightAt){
     r.light.intensity=c.extendedDoor
       ? (c.gate?6:10+30*r.open)*clamp((c.z+6-b.z)/4)
       : q.eye?(q.inside?c.z?38:10:16):0;
+    // Only the active room can emit light. Match the original child light
+    // in world space, including scaled and rotated landmark parents.
+    if(sharedLight){
+      sharedLight.position.copy(r.light.position).applyMatrix4(model.matrixWorld);
+      sharedLight.color.copy(r.light.color);
+      sharedLight.distance=r.light.distance;
+      sharedLight.intensity=r.light.intensity;
+    }
     if(c.gate){action=null;if(ui)ui.hidden=true;}
     else if(q.inside||!c.z||abs(b.x)<4.4&&b.z>c.z)panel(r,q,b);
     else if(ui)ui.hidden=true;

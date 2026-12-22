@@ -49,3 +49,23 @@ await assert.rejects(stopped,{name:'AbortError'});
 await assert.rejects(jobs[2],/network/);
 await Promise.all(jobs.slice(0,2));
 assert.deepEqual(order,['turn','fail','far']);
+
+// Opening and unloading a palace must not change the scene-wide light count.
+const T=await import('three');
+const {bind,installHall,hallStep,releaseHall}=await import('../public/palaces/hall.js');
+const scene=new T.Scene(),light=new T.PointLight(0xffffff,0,19,2);
+scene.add(light);
+bind(T,()=>{},light);
+const gate=new T.Group(),frame=new T.Group();
+frame.rotation.y=.3;frame.scale.set(1.1,1.2,.95);frame.position.set(10,5,4);
+scene.add(frame);frame.add(gate);
+await installHall('geunjeongmun',gate,null,new AbortController().signal);
+const P=gate.localToWorld(new T.Vector3(0,1.32,1));
+hallStep(P,P.x,P.z,.1,{vy:0},()=>5);
+assert.equal(scene.getObjectsByProperty('isPointLight',true).length,1);
+assert.equal(light.intensity,6);
+assert.equal(light.color.getHex(),0xffefd5);
+assert.ok(light.position.distanceTo(gate.localToWorld(new T.Vector3(0,4.01,-1.45)))<1e-6);
+releaseHall(frame);
+assert.equal(light.intensity,0);
+console.log('Stable hall light and world placement OK');
