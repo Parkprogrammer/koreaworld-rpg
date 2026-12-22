@@ -90,6 +90,11 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-orbit.js']);
     assert.equal(typeof (await import('../public/app-ext/north-orbit.js')).orbitParts, 'function');
     assert.equal(typeof (await import('../' + f)).animateRides, 'function');
+  } else if (/north-(tiers|waiting|anglers|forecourt|signals|park|fair|skaters)\.js$/.test(f)) {
+    // Figures share one close, normal and far switch, and its quality check.
+    const tiers = f.endsWith('-tiers.js'), skaters = f.endsWith('-skaters.js');
+    assert.deepEqual(imps, tiers ? ['../lib/plain-view.js', '../lib/tier-set.js'] : skaters ? ['../lib/plain-view.js'] : f.endsWith('-fair.js') ? ['./north-tiers.js', '../lib/tier-set.js'] : ['./north-tiers.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-tiers.js')).figureTier, 'function');
   } else if (f === 'public/app-ext/north-plaza.js') {
     // Chongjin borrows the rider pool. Keep its paths local to the square.
     assert.deepEqual(imps, ['./north-cycles.js']);
@@ -166,7 +171,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof cable.createScenery, 'function');
     assert.equal(station.createScenery, cable.createScenery);
   } else if (f === 'public/app-ext/north-masik-ski.js' || f === 'public/app-ext/north-masik-course.js') {
-    assert.deepEqual(imps, []);
+    assert.deepEqual(imps, f.endsWith('-course.js') ? ['../lib/plain-view.js'] : []);
     const links = [...rd(f).matchAll(/^export .* from '([^']+)';$/gm)].map(m => m[1]);
     assert.deepEqual(links, f.endsWith('-ski.js') ? ['./north-masik-cable.js'] : []);
   } else if (f === 'public/app-ext/north-trolley.js') {

@@ -193,6 +193,7 @@ const owners = [
   [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
   [/^(?:public\/avatar-assets\/|scripts\/bake-avatar-lite\.mjs)/, ['people-animal-tiers']],
+  [/^(?:public\/(?:app-ext\/north-(?:tiers|skaters|masik-course)\.js|north\/people-far\.bin|lib\/tier-set\.js)|scripts\/north\/people-far\.mjs)/, ['north-tiers']],
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
   [/^(?:public\/(?:data\/streamer-shaders\.json|traffic-ext\/(?:junction-paint|traffic-islands)\.js)|tools\/pc\/(?:world\/road-surface\.mjs|native\/road\.gdshader)|apps\/unreal\/Source\/KOOPWorldEditor\/KoopMaterials\.h)$/, ['pc-road-paint']],

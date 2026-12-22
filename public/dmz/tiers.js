@@ -1,6 +1,7 @@
 // DMZ 동물의 세 버전. 일반은 각 파일이 빚은 몸 그대로이고, 디테일은 그 몸에 털이나 깃을 한 겹 심고, 멀리는 한 픽셀이 안 되는
 // 조각을 뺀다. 심은 털은 삼각형에 붙은 좌표로 적어 두어, 고개를 숙이거나 날아오르는 자세(모프)와 걸음(뼈)을 그대로 따라간다.
 import { plainView } from '../lib/plain-view.js';
+import { show } from '../lib/tier-set.js';
 import { random } from './paint.js';
 
 const { hypot, max, min } = Math;
@@ -77,23 +78,11 @@ function coat(T, g, { n, len, wide, lift, flow, where, blunt }) {
   d.boundingSphere = g.boundingSphere; return d;
 }
 
-const kin = new WeakMap(); // 일반 버전 → [멀리, 일반, 디테일]
-/** 메시의 모양을 보는 거리 d 에 맞춘다. 어느 버전을 dispose 해도 세 버전이 함께 놓인다 */
+/** 메시의 모양을 보는 거리 d 에 맞춘다 */
 export function dress(T, mesh, d, fur, low = plainView()) {
-  const base = mesh.geometry.userData.base || mesh.geometry, was = mesh.userData.tier ?? 1;
-  const tier = !low && d < NEAR + (was === 2) ? 2 : d < FAR + (was > 0) * 2 ? 1 : 0;
+  const was = mesh.userData.tier ?? 1, tier = !low && d < NEAR + (was === 2) ? 2 : d < FAR + (was > 0) * 2 ? 1 : 0;
   mesh.userData.tier = tier;
-  let set = kin.get(base);
-  if (!set) {
-    kin.set(base, set = [null, base, null]);
-    base.addEventListener('dispose', () => { for (const k of [0, 2]) { const g = set[k]; set[k] = null; g?.dispose(); } });
-  }
-  if (!set[tier]) {
-    const g = set[tier] = tier ? coat(T, base, fur) : thin(T, base, fur.cell);
-    g.userData.base = base;
-    g.addEventListener('dispose', () => { if (set[tier] === g) { set[tier] = null; base.dispose(); } });
-  }
-  if (mesh.geometry !== set[tier]) mesh.geometry = set[tier];
+  show(mesh, tier, base => tier ? coat(T, base, fur) : thin(T, base, fur.cell));
   return tier;
 }
 
