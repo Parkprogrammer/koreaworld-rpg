@@ -7,6 +7,21 @@ import { Store, createBatches, layoutOf } from '../public/people/batch.js';
 import { SHARE } from '../public/people/parts.js';
 import { QUALITY } from '../public/people/levels.js';
 import { SLOTS } from '../public/people/parts-layout.js';
+import { createFlock } from '../public/people/flock.js';
+import { castLooks } from '../public/people/walkers.js';
+
+// The far crowd: walkers of one shape stand in one unbroken run of rows, and every list covers exactly those it is for
+{
+  const room = 600, members = 7, first = 20, place = new Float32Array((first + room) * 16), flock = createFlock({ place, first, room, members }), shapes = Array.from({ length: members }, (_, i) => ({ look: { scale: i ? 1 : .8 }, info: { rig: i % 5, scale: 1 + i / 100 }, mesh: { ni: 1500, solid: 1200, soft: { ni: 300 }, i } }));
+  let seed = 3; const R = n => (seed = seed * 16807 % 2147483647) % n, square = {}, c = { origin: { x: 5, y: 0, z: 0 }, eye: { x: 0, y: 1.7, z: 0 }, focal: 850, tiny: 9, shadowRange: 110, ground: 70, square, farMany: [], shadowMany: [], underMany: [], count: { far: 0, shown: [0, 0, 0, 0], triangles: 0 } }, put = [];
+  flock.begin(c); for (let i = 0; i < room; i++) { const w = { m: R(members), x: R(400) - 200, z: R(400) - 200, seen: R(3) > 0 }, d = Math.hypot(w.x, .5, w.z), taken = flock.put(w.m, w.x, 0, w.z, 1, 0, 0, 1, 1, [i + 1, 0, 0], w.seen); assert.equal(taken, w.seen || d < 110); if (taken) put[i + 1] = { ...w, d }; }
+  const all = put.filter(Boolean); assert.equal(flock.used, all.length); flock.end(shapes);
+  const rows = list => { const out = []; for (let i = 0; i < list.length; i += 3) for (let k = 0; k < list[i + 2]; k++) out.push([list[i], list[i + 1] + k]); return out; }, who = r => put[place[r * 16 + 12]], check = (list, want) => { const got = rows(list); assert.equal(new Set(got.map(g => g[1])).size, got.length, 'nobody twice'); assert.equal(got.length, all.filter(want).length); for (const [mesh, r] of got) { const w = who(r); assert(want(w)); assert(Math.abs(place[r * 16 + 4] - w.x + 5) < 1e-4); if (mesh !== square) assert.equal(mesh, !w.seen || 850 / w.d < 9 ? shapes[w.m].mesh.soft : shapes[w.m].mesh); const s = shapes[w.m]; assert(Math.abs(place[r * 16 + 10] - s.info.scale * s.look.scale) < 1e-6); } };
+  check(c.farMany, w => w.seen); check(c.shadowMany, w => w.d < 110); check(c.underMany, w => w.seen && w.d < 70); assert(c.farMany.length / 3 <= members * 4, 'at most two runs a shape and size'); assert.equal(c.count.far, all.filter(w => w.seen).length);
+  // the cast: every body type is there early, everybody can be dyed, and it is the same cast every time
+  const ids = ['kr-office-m', 'kr-office-f', 'kr-youth-m', 'kr-youth-f', 'kr-worker', 'kr-senior-m', 'kr-senior-f', 'kr-child-boy', 'kr-child-girl'].map(id => ({ id })), cast = castLooks(ids, 1, 'w');
+  assert.equal(new Set(cast.slice(0, ids.length).map(m => m.arch)).size, ids.length); assert.deepEqual(castLooks(ids, 1, 'w'), cast); assert(castLooks(ids, .6, 's').length < cast.length); for (const { look } of cast) { const worn = [...look.wear.map(w => w.name), look.shoes.name]; for (const k of ['top', 'bottom', 'shoes']) assert(worn.includes(look.dye[k]), k); }
+}
 
 // Store: random comings and goings never overlap, and everything given back joins up again
 {
@@ -54,7 +69,7 @@ if (packs) {
   // what people wear is part of every shape, beards included
   { const dressed = { ...look, sex: 'm', props: [{ name: 'cap', colour: '#224466' }, { name: 'sunglasses' }, { name: 'backpack', colour: '#553322' }, { name: 'beard-full' }], hair: { style: 'crop', colour: 0x120d0b }, wear: [{ name: 'jeans' }, { name: 'hoodie' }] }, bare = { ...dressed, props: [] };
     for (const l of [0, 1, 2]) { const o = await P.build(dressed, l), n = total(o), k = o.kinds.prop; assert(n <= most[l] + [32e3, 7e3, 1500][l], `level ${l} with props: ${n}`); assert(k.index.length / 3 <= [1e4, 5e3, 900][l] && k.index.length && k.finish.length === k.position.length / 3 * 4, `props at level ${l}: ${k.index.length / 3}`); assert(k.index.every(i => i < k.position.length / 3) && k.position.every(Number.isFinite)); const lash = total({ kinds: { l: o.kinds.lash } }) - total({ kinds: { l: (await P.build(bare, l)).kinds.lash } }); assert(lash > 20 && lash < [24e3, 5200, 1500][l], `beard at level ${l}: ${lash}`); }
-    const f = (await P.build(dressed, 3)).mesh, g = (await P.build(bare, 3)).mesh, reach = m => { let z = 0; for (let i = 2; i < m.position.length; i += 3) z = Math.min(z, m.position[i]); return z; }; assert(f.index.length / 3 <= 2100); assert(reach(f) < reach(g) - .05, 'a backpack is seen from afar'); }
+    const f = (await P.build(dressed, 3)).mesh, g = (await P.build(bare, 3)).mesh, reach = m => { let z = 0; for (let i = 2; i < m.position.length; i += 3) z = Math.min(z, m.position[i]); return z; }; assert(f.solid / 3 <= 2300); assert(reach(f) < reach(g) - .05, 'a backpack is seen from afar'); }
   // the stores hold everybody who may be close at once, dressed for winter with everything on
   { const heavy = Math.max, sizes = [0, 1, 2].map(() => ({})); for (const [i, sex] of ['f', 'm'].entries()) { const q = { ...look, sex, ...faceFor(5 + i, { sex, age: 40 }), wear: [{ name: 'slacks-wide' }, { name: 'sweater' }, { name: 'puffer-long' }] }; for (const l of [0, 1, 2]) for (const [k, a] of Object.entries((await P.build(q, l)).kinds)) { const z = sizes[l][k] ||= [0, 0]; z[0] = heavy(z[0], a.position.length / 3); z[1] = heavy(z[1], a.index.length); } }
     for (const [name, q] of Object.entries(QUALITY)) for (const k of ['skin', 'eyes', 'teeth', 'cloth', 'lash', 'hair']) for (const v of [0, 1]) { const need = q.near.reduce((s, n, l) => s + n * (sizes[l][k]?.[v] || 0), 0); assert(need <= q.stores[k][v], `${name}: ${k} needs ${need} ${v ? 'indices' : 'points'}, the store has ${q.stores[k][v]}`); } }
@@ -65,14 +80,14 @@ if (packs) {
   // the hands of a crowd person are those of people.make(): a pose can be set, and the next clip lets go of it
   const { createBody } = await import('../public/people/pose.js'), info = await P.build(look, 3), bank = openMotion(read('public/avatar-assets/motion.bin')), body = createBody(THREE, bank, info), finger = () => body.bones['Middle2.R'].quaternion.toArray();
   body.play(bank.clips.get('stand'), 0); const calm = finger(); body.hands.set('fist', 'R'); assert.notDeepEqual(finger(), calm); body.play(bank.clips.get('stand'), .1); assert.notDeepEqual(finger(), calm, 'a gesture lasts while the clip lasts'); body.play(bank.clips.get('sit'), 0); body.play(bank.clips.get('stand'), 0); assert.deepEqual(finger(), calm);
-  const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.index.length / 3 <= 1800); assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
+  const far = (await P.build(look, 3)).mesh, c = far.position.length / 3; assert(far.solid / 3 <= 2100); { const small = (far.index.length - far.solid) / 3; assert(small >= 150 && small <= 400, `the smallest shape has ${small} triangles`); let low = 9, high = -9; for (const i of far.index.subarray(far.solid)) { low = Math.min(low, far.position[i * 3 + 1]); high = Math.max(high, far.position[i * 3 + 1]); } let top = -9; for (let i = 1; i < far.position.length; i += 3) top = Math.max(top, far.position[i]); assert(low < .1 && high > top - .03, 'the smallest shape has a head and feet'); }; assert(far.index.every(i => i < c) && far.position.every(Number.isFinite)); assert(far.joints.every((j, i) => i % 4 > 1 || j < 27));
 
   // seated far away: a skirt gets the shape it was draped in, and gives it back on standing up
   const { createWalks } = await import('../public/people/crowd.js'), rigs = await P.start(), seated = { ...look, wear: [{ name: 'skirt-long', tint: 0x445566 }, { name: 'sweater', tint: 0x998877 }] }, info2 = await P.build(seated, 3);
   if (Object.keys(info2.seats || {}).length) {
     const walks = createWalks({ THREE, bank, rigs }); assert.equal(walks.fold(info2, 'sit'), 'sit'); assert.equal(walks.fold(info2, 'stand'), ''); assert.equal(walks.fold(info2, 'plain'), ''); assert.equal(walks.fold({ ...info2, seats: {} }, 'sit'), '');
     assert.notEqual(walks.bake(0, 'sit', .1), walks.bake(0, 'sit'), 'a skirt keeps the knees together'); assert.equal(walks.bake(0, 'stand', .1), walks.bake(0, 'stand'));
-    const lap = (await P.build(seated, 3, 'sit')).mesh; assert(lap.index.length / 3 <= 1900); const box = m => { let lo = 9, hi = -9; for (let i = 2; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } return hi - lo; }; assert.notEqual(box(lap), box(info2.mesh));
+    const lap = (await P.build(seated, 3, 'sit')).mesh; assert(lap.solid / 3 <= 1900); const box = m => { let lo = 9, hi = -9; for (let i = 2; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } return hi - lo; }; assert.notEqual(box(lap), box(info2.mesh));
   }
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);

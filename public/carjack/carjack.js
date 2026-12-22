@@ -126,6 +126,10 @@ export function createCarjack(g) {
     if (up >= 1) { knock = null; st.seat = null; st.yaw = k.yaw; person?.rotation.set(0, k.yaw, 0); if (person) limbs(person, 0, 0, 0, 0); }
     return true;
   }
+  Object.defineProperty(knockCtl, 'doing', { get() {
+    const k = knock; if (!k) return null; if (!k.land) return { do: 'thrown', still: true, off: true };
+    const up = clamp((k.t - k.land - (k.hurt ? 6 : 2.2)) / .7, 0, 1); return up ? { do: 'duck', arg: { k: 1 - up }, still: true } : { do: 'sprawl', arg: { hurt: k.hurt }, still: true, lie: true };
+  } });
   // ---- 1b. 걸어가는 플레이어를 못 보고 오는 차: 60 m 안에 처음 들어올 때 한 번 정한다. 그런 차는 플레이어 앞에서 서지 않는다
   //   (src/traffic/index.js 장애물 kind 2를 건너뜀). 주의를 놓친 운전 비율 RECK는 추정. 경광등을 켠 차, 추격 중인 순찰차, 버스는 빼고,
   //   멀어지면(80 m) 잊는다. 사람이 탄 차만(세워 둔 차 빼고).
@@ -529,6 +533,7 @@ export function createCarjack(g) {
     if (C.ai) C.ai = null;
   }
   // walking.js가 매 프레임 부름: 연출 중에는 기본 걷기를 건너뜀
+  Object.defineProperty(control, 'doing', { get: bodyWork });
   function control() {
     if (!jack && !exitA) { st.seat = null; return false; }
     st.vy = 0; st.onGround = true; return true;
@@ -629,6 +634,18 @@ export function createCarjack(g) {
   }
   function poseAt(person, p, y, yaw, lean = 0) {
     P.set(p.x, y, p.z); st.yaw = yaw; person.position.copy(P); person.rotation.set(lean, yaw, 0, 'YXZ'); person.visible = true;
+  }
+  // 지금 몸이 하는 일. 실제 비율 몸(public/people/player.js)만 읽는다: 통째로 기울이는 대신 허리와 손이 움직인다
+  function bodyWork() {
+    if (jack) {
+      const j = jack, f = clamp(j.t / j.dur, 0, 1), e = ease(f);
+      if (j.ph === 'open') return { do: 'handle', arg: { k: j.parked ? clamp((f - .7) / .3, 0, 1) : e, jig: j.parked && f < .7 ? sin(j.t * 18) : 0 }, upright: true, still: true };
+      if (j.ph === 'reach' || j.ph === 'pull') return { do: 'grab', arg: { k: j.ph === 'pull' ? e : 0 }, upright: true, still: j.ph === 'reach' };
+      if (j.ph === 'enter' && !j.moto) return { do: 'duck', arg: { k: sin(f * PI) }, upright: true };
+      return null;
+    }
+    if (exitA) return exitA.dive ? { do: 'tuck', still: true, off: true } : exitA.door ? { do: 'duck', arg: { k: 1 - ease(clamp(exitA.t / exitA.dur, 0, 1)) }, upright: true } : null;
+    return null;
   }
   const seg = (a, b, f) => ({ x: mix(a.x, b.x, f), z: mix(a.z, b.z, f) });
 
@@ -1120,11 +1137,22 @@ export function createCarjack(g) {
     for (const { b, q0, p0 } of pose.joints) { b.quaternion.copy(q0); b.position.copy(p0); }
     pose = null;
   }
+  // 실제 비율 몸은 자동차 안에서도 보인다: 유리 너머로 운전석에 앉아 운전대를 잡는다. 눈높이는 1인칭(driveView)과 같은 식이다
+  const AT_WHEEL = { do: 'drive', sit: .28, still: true, off: true };
+  function seatInCar(p) {
+    const sp = curSpec(); if (st.mode !== 'drive' || jack || exitA || fp || !sp || /^(moto|plane|heli)$/.test(sp.kind) || !p.children.some(o => o.visible && o.userData.sits)) return null;
+    const bus = sp.kind === 'bus', eye = bus ? 1.78 : sp.height * .78, sit = bus ? .42 : clamp(eye - .98, .2, .42);
+    return { x: -.21 * sp.width, y: eye - .74 - sit, z: bus ? -.4 * sp.length : -.02 * sp.length, sit };
+  }
   function stepRider() {
     const p = g.getPerson(), F = fl(); if (!p || !F?.root) return;
     const on = st.mode === 'drive' && !jack && !exitA && !fp && curSpec()?.kind === 'moto';
-    const u = p.userData;
-    if (on) {
+    const u = p.userData, car = !on && seatInCar(p);
+    if (!car && st.doing === AT_WHEEL) st.doing = null;
+    if (car) {
+      clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; F.root.localToWorld(rv.set(car.x, car.y, car.z));
+      p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion).multiply(rq); p.visible = true; riding = true;
+    } else if (on) {
       const w = p.children.find(isRider);
       if (pose && (pose.w !== w || !pose.scale.equals(w.scale))) clearRider();
       if (w && !pose) pose = fitRider(w);
@@ -1135,6 +1163,7 @@ export function createCarjack(g) {
           if (p) { b.position.copy(p); b.matrixAutoUpdate = true; }
           b.quaternion.copy(q);
         }
+        w.userData.settle?.();
       } else {
         rv.set(0, -.07, .1);
         if (u?.la) { u.la.rotation.set(-1.05, 0, 0.12); u.ra.rotation.set(-1.05, 0, -0.12); u.ll.rotation.x = u.rl.rotation.x = -1.25; if (u.body) u.body.position.y = -0.42; }
