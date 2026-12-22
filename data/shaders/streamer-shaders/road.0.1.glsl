@@ -41,7 +41,7 @@ float n=floor((tag-floor(tag+.5))*32.+.5);\
 return n>.5&&n<11.5?n:max(1.,floor(span/pitch+.35));\
 }\
 uniform vec3 uSkyTint;
-#define WSN (mix(vec3(.93),uSkyTint,.22)*mix(1.,.42,uNight))
+#define WSN (mix(vec3(.87,.935,1.),uSkyTint,.22-.16*uNight)*mix(vec3(1.),vec3(.47,.56,.56),uNight))
 
 float trH(vec2 p){\
 p=fract(mod(p,1024.)*vec2(127.1,311.7));\
@@ -53,6 +53,8 @@ vec2 i=floor(p),f=fract(p);\
 f*=f*(3.-2.*f);\
 return mix(mix(trH(i),trH(i+vec2(1.,0.)),f.x),mix(trH(i+vec2(0.,1.)),trH(i+vec2(1.)),f.x),f.y);\
 }
+// Snow left where turning wheels cross. Asphalt and crossing paint share it, so stripes do not lie on top of the snow.
+float laidOver(vec2 at){return .33+.34*trN(r03(at,.31,1024.));}
 float rdGrit(float fw){\
 float g=.5;\
 if(fw<.5)g+=(trN(r03(vR01L.xz,3.,1024.))-.5)*.55*(1.-S(.16,.5,fw));\
@@ -60,7 +62,7 @@ if(fw<.12)g+=(trN(r03(vR01L.xz,13.5,1024.)+3.7)-.5)*.45*(1.-S(.036,.12,fw));\
 return g;\
 }
 float rdDash(float al,float pt,float du,float fw){\
-float f=fw/pt,a=clamp(f*.5,.002,.18),d=abs(fract(al/pt-.5*du+.5)-.5);\
+float f=fw/pt,a=clamp(f*.5,.0003,.18),d=abs(fract(al/pt-.5*du+.5)-.5);\
 return mix(1.-S(.5*du-a,.5*du+a,d),du,S(.32,1.,f));\
 }
 float rdArr(vec2 p,float k){\
@@ -83,16 +85,17 @@ uniform sampler2D tStreetWear;uniform float uStreetWear;
 /* road age */
 uniform sampler2D tRoadAge;uniform float uRoadAge;
 vec3 surfaceRead(sampler2D source,vec2 uv,vec2 dx,vec2 dy); // defined with the scans below
-struct RoadAge {float tone;float seam;float fresh;float crack;float loss;};
+struct RoadAge {float tone;float seam;float crack;float loss;};
 // Coverage of a line w metres wide at distance d, seen through a pixel f metres wide.
 float ageLine(float d,float w,float f){return (1.-S(.5*w,.5*w+f,abs(d)))*min(1.,w/f);}
-// p is metres across and along the road. Repairs stay inside the lateral range x0 to x1.
+// p is metres across and along the road. Stains stay inside the lateral range x0 to x1.
 // joint is the distance to the nearest seam between two paved lanes.
 RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,float dig){
-  RoadAge r=RoadAge(1.,0.,0.,0.,0.);
+  RoadAge r=RoadAge(1.,0.,0.,0.);
   vec2 f=max(abs(dx)+abs(dy),vec2(.004));
   // Lay the photograph along the road, where its tyre arcs and long cracks belong.
-  vec3 wide=surfaceRead(tRoadAge,p.yx/29.,dx.yx/29.,dy.yx/29.).rgb;
+  // Broad tones follow the ground, not the strip, so two roads that overlap at a junction agree.
+  vec3 wide=surfaceRead(tRoadAge,vR01L.xz/32.,dFdx(vR01L.xz)/32.,dFdy(vR01L.xz)/32.).rgb;
   float a=wide.r-.502,b=wide.b-.502,damp=0.,coarse=max(f.x,f.y);
   // Beyond half a metre a pixel both of these have averaged out.
   if(coarse>=.5)b=0.;
@@ -114,44 +117,53 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
       damp=max(damp,near*(1.-S(.94,1.+.6*coarse,d))*(1.15+.8*S(.8,.95,d)));
     }
   }
-  // Each stretch was resurfaced in a different year.
-  float part=floor(p.y/137.+.21),year=trH(vec2(mod(part,512.),floor(x1*7.)));
-  r.tone=(1.+.50*a+.26*b)*mix(.86,1.17,year);
+  // Stretches differ in age. They fade into each other over tens of metres, so no edge shows.
+  float year=trN(r03(vR01L.xz,.011,1024.));
+  r.tone=(1.+.40*a+.20*b)*mix(.86,1.17,year);
   r.tone*=1.-.17*damp;
   r.loss=b*1.5-a*1.1+year*.24;
-  if(dig<.5||coarse>2.5)return r;
-  float sy=(fract(p.y/137.+.21)-.5)*137.;
-  r.seam=ageLine(68.5-abs(sy),.05,f.y);
-  // Poured tar runs thick and thin and has worn through in places.
-  float pour=trN(p*1.7)*.7+trN(p*5.3)*.3,tar=.022+.055*pour;
-  float width=x1-x0;
-  for(int k=0;k<3;k++){
-    float n=float(k),span=19.+n*13.,at=p.y/span+n*.37,id=floor(at);
-    vec2 key=vec2(mod(id,509.)+n*37.,floor(x1*11.));
-    if(trH(key+2.3)>.44-.02*n)continue;
-    float h=trH(key+9.1),g=trH(key+17.7);
-    // Two utility trenches along the road, one narrow cut across it.
-    vec2 half2=k<2?vec2(.38+.48*g,span*(.12+.26*h)):vec2(min(width*.5,1.6+4.*h),.34+.4*g);
-    vec2 c=vec2(k<2?mix(x0+1.,x1-1.,h):(g<.5?x0+half2.x:x1-half2.x),0.);
-    if(width<half2.x*2.+.4&&k<2)continue;
-    vec2 q=abs(vec2(p.x-c.x,(fract(at)-.5)*span))-half2+.035*b;
-    vec2 in2=1.-S(-f*.5,f*.5,q);
-    float inside=in2.x*in2.y;
-    float rim=max(ageLine(q.x,tar,f.x)*step(q.y,.03),ageLine(q.y,tar,f.y)*step(q.x,.03));
-    float shade=mix(.66,1.16,step(.66,trH(key+31.)));
-    r.tone=mix(r.tone,shade*(1.+.35*a+.2*b),inside);
-    r.fresh=max(r.fresh,inside);
-    r.seam=max(r.seam*(1.-inside),rim*S(.22,.40,pour));
+  // A few strong shapes: oil dropped by a waiting car, dried to a dark patch with a crisp torn edge.
+  if(coarse<.5){
+    float bed=(p.x-x0)/3.3,mark=floor(bed),at=p.y/9.5+trH(vec2(mark,83.)),id=floor(at);
+    vec2 key=vec2(mod(id,509.),mark+floor(x1*5.));
+    float pick=trH(key+89.);
+    if(pick<.24){
+      vec2 q=vec2((fract(bed)-.5)*3.3-.7*(trH(key+97.)-.5),(fract(at)-.5)*9.5-3.5*(trH(key+101.)-.5));
+      float torn=1.5*a+1.2*b+.42*(trN(p*2.6)-.5)+.22*(trN(p*9.)-.5)*(1.-S(.05,.15,coarse));
+      float d=length(q/(vec2(.28,.42)+vec2(1.3,2.9)*pick))+torn;
+      // Taper off before the edge of the cell, or the stain would end in a straight line.
+      d+=2.*S(.9,1.6,abs(fract(bed)-.5)*3.3)+2.*S(3.2,4.6,abs(fract(at)-.5)*9.5);
+      float inside=(1.-S(.96-.5*coarse,1.+coarse,d))*(1.-S(.3,.5,coarse));
+      // Darkest in a rim where the edge dried last.
+      r.tone*=1.-inside*(.22+.14*S(.72,.97,d));
+      r.loss+=.08*inside;
+    }
   }
+  // Tyres polish two dark tracks into each lane, deeper where traffic brakes and gone where a stretch is young.
+  if(coarse<1.2){
+    float track=(1.-S(.12,.46,abs(abs(joint)-.82)))*(.55+.9*trN(vec2(p.y*.055,lane*7.+step(0.,joint)*3.)))*(1.-.6*S(.04,.2,coarse))*(1.-S(.6,1.2,coarse));
+    r.tone*=1.-(.22+.12*a)*track;
+  }
+  if(dig<.5||coarse>2.5)return r;
+  // Poured tar runs thick and thin and has worn through in places.
+  float pour=trN(p*1.7)*.7+trN(p*5.3)*.3;
   if(coarse<.3){
     // Open cracks follow the seam between paved lanes, and wander inside some lanes.
-    float run=floor(p.y/17.+lane*.31),pick=trH(vec2(mod(run,512.)+3.,lane+21.));
-    float ends=S(0.,.12,fract(p.y/17.+lane*.31))*(1.-S(.86,1.,fract(p.y/17.+lane*.31)));
-    vec2 uv=vec2(.128+clamp(joint,-.33,.33)/3.,p.y/3.);
+    float at=p.y/11.+lane*.31,run=floor(at),pick=trH(vec2(mod(run,512.)+3.,lane+21.));
+    float ends=S(0.,.16,fract(at))*(1.-S(.6+.3*pick,.7+.3*pick,fract(at)));
+    // Off the seam by up to a hand, the way old joints break up.
+    float stray=joint+.16*(trN(vec2(p.y*.31,lane*5.))-.5)+.13*(trN(vec2(p.y*1.9,lane*9.))-.5)+.05*(trN(vec2(p.y*7.,lane*3.))-.5);
+    vec2 uv=vec2(.128+clamp(stray,-.33,.33)/3.,p.y/3.);
     float m=0.;
-    if(pick<.42&&abs(joint)<.33)m=surfaceRead(tRoadAge,uv,dx/3.,dy/3.).g;
+    if(pick<.36&&abs(stray)<.33){
+      m=surfaceRead(tRoadAge,uv,dx/3.,dy/3.).g;
+      // Crews pour tar over the worst third of a run.
+      float sealed=step(.66,trH(vec2(mod(run,512.)+9.,floor(fract(at)*3.)+lane*3.)));
+      r.seam=max(r.seam,sealed*ends*ageLine(stray+.02*b,.07+.05*pour,f.x)*S(.2,.45,pour));
+      m*=1.-sealed;
+    }
     else if(pick>.78)m=.9*surfaceRead(tRoadAge,vec2(p.x,-p.y)/3.1+pick,dx/3.1,dy/3.1).g;
-    r.crack=m*ends*(1.-r.fresh)*S(.25,.5,pour+.12);
+    r.crack=m*ends*S(.25,.5,pour+.12);
   }
   return r;
 }
@@ -177,6 +189,11 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     joint=max(ageLine(d.x,.006,f.x),ageLine(d.y,.006,f.y));
     float h=trH(mod(c,512.)+7.);
     tone=kind<1.5?.92+.16*h:(h<.13?.84:.95+.11*fract(h*7.));
+    // Some joints are packed with dirt and others washed out. One stone in thirty is new, one in forty has lost a corner.
+    float other=trH(mod(c,512.)+71.);
+    joint*=mix(.35,1.3,trN(p*.9+31.));
+    if(other<.033)tone*=1.17;
+    else if(other<.058)joint=max(joint,.75*(1.-S(.045,.05+max(f.x,f.y),length(d)+.05*(trN(p*31.)-.5)))*step(l.x,.5*size.x)*step(.5*size.y,l.y));
   }
   return vec2(mix(tone,.99,far),joint);
 }
@@ -185,6 +202,21 @@ float paintLoss(vec2 uv,vec2 dx,vec2 dy,float wear){
   vec3 z=surfaceRead(tRoadAge,uv+.37,dx,dy).rgb-.502,w=z;
   if(uTrace>.5)w=surfaceRead(tRoadAge,uv*2.6,dx*2.6,dy*2.6).rgb-.502;
   return clamp(wear+.68*S(.06,.27,z.b*.7-z.r*.5-w.r*.55+w.b*.5),0.,.8);
+}
+// Tyres rub a crossing thin in two tracks per lane. The film goes from the tops of the stones first, so it
+// breaks into fine specks and streaks along the road, with few whole chips.
+float zebraLoss(vec2 uv,vec2 dx,vec2 dy,float tread,float grain){
+  float rough=max(0.,.08-.9*grain);
+  vec3 z=surfaceRead(tRoadAge,uv+.37,dx,dy).rgb-.502,w=z;
+  if(uTrace>.5){
+    vec2 k=vec2(3.1,.55);
+    w=surfaceRead(tRoadAge,uv*k+.11,dx*k,dy*k).rgb-.502;
+    k=vec2(13.,7.);
+    vec3 f=surfaceRead(tRoadAge,uv*k,dx*k,dy*k).rgb-.502;
+    grain=.75*grain+.5*f.b-.4*f.r;
+  }
+  float thin=.17+.38*tread+.9*z.b+.8*w.b-.6*w.r;
+  return clamp(rough+.85*S(.26,1.,thin+1.9*grain)+.10*S(-.2,.3,z.b-w.r)+.3*S(.2,.36,z.b*.7-w.r*.6),0.,.86);
 }
 // The words 버스전용, one syllable under the other, as strokes of road paint. p is metres from the middle of a
 // 1.5 x 2.1 m letter as the driver sees it, n counts letters from the top, f is the size of a pixel in metres.

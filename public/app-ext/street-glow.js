@@ -10,11 +10,12 @@
 //
 // The map travels in a spot light above the viewer. three then binds it for
 // every material without a new uniform. A negative decay marks the light.
-export const STRENGTH = 12;
+export const STRENGTH = 18;
 const LED = 9.7, SIZE = 1024, HALF = 440, UP = 1000, MAX = 1500;
 
 const INFO = /getSpotLightInfo\s*\(\s*spotLight\s*,\s*geometryPosition\s*,\s*directLight\s*\)\s*;/;
 const DIRECT = /(getSpotLightInfo\s*\([^;]*;)([\s\S]*?RE_Direct\s*\([^;]*;)/;
+const TAP = /spotColor\s*=\s*(texture2D\s*\(\s*spotLightMap\s*\[[^\]]*\]\s*,\s*spotLightCoord\s*\.\s*xy)\s*\)\s*;/;
 const MIX = /directLight\s*\.\s*color\s*=\s*inSpotLightMap\s*\?[^;]*;/;
 
 export function patchGlow(chunk) {
@@ -23,7 +24,14 @@ export function patchGlow(chunk) {
   if (!INFO.test(light) || !MIX.test(light)) return false;
   // By day the light is black. Skip the map and the material for every pixel.
   const gated = light.replace(DIRECT, (_, info, rest) => `if (any(greaterThan(spotLight.color, vec3(0.)))) {\n${info}${rest}\n}`);
-  chunk.lights_fragment_begin = gated.replace(MIX, call => `
+  // People are round and stand upright, so they show where light comes from:
+  // compare the light 5 m away on four sides (GLOW_BODY, people/materials.js).
+  const step = (5 / HALF / 2).toFixed(6), at = (tap, x, y) => `${tap} + vec2(${x}, ${y})).r`;
+  const tapped = gated.replace(TAP, (all, tap) => `${all}
+#ifdef GLOW_BODY
+  vec2 glowSide = vec2(${at(tap, step, '0.')} - ${at(tap, '-' + step, '0.')}, ${at(tap, '0.', '-' + step)} - ${at(tap, '0.', step)}) / max(2. * spotColor.r, 1e-3);
+#endif`);
+  chunk.lights_fragment_begin = tapped.replace(MIX, call => `
 if (spotLight.decay < 0.) {
   // Alpha holds brightness times lamp foot height, so overlapping lamps average.
   float glowSum = max(spotColor.r, 1e-5);
@@ -37,7 +45,15 @@ if (spotLight.decay < 0.) {
   directLight.direction = normalize(spotLight.direction * 1.2 + geometryNormal);
   // Streets with lamps close together are not lit many times brighter: masts
   // there carry weaker lamps. The placement has no wattage, so level it here.
-  directLight.color = inSpotLightMap ? spotLight.color * spotColor.rgb * (lit / (1. + .5 * glowSum) * mix(.3, 1., smoothstep(-.5, 1., up))) : vec3(0.);
+  directLight.color = inSpotLightMap ? spotLight.color * spotColor.rgb * (lit / (1. + .3 * glowSum) * mix(.3, 1., smoothstep(-.5, 1., up))) : vec3(0.);
+#ifdef GLOW_BODY
+  // Between two masts more light falls on a face than on the pavement. The rest
+  // comes back from the ground, shop windows and signs all around (estimate).
+  if (inSpotLightMap) {
+    directLight.direction = normalize(spotLight.direction * .7 + mat3(viewMatrix) * vec3(glowSide.x, 0., glowSide.y) * (.9 / max(1., length(glowSide))) + geometryNormal * .8);
+    directLight.color = spotLight.color * spotColor.rgb * (1.3 * lit / (1. + .3 * glowSum));
+  }
+#endif
   directLight.visible = true;
 } else {
   ${call}
@@ -48,8 +64,8 @@ if (spotLight.decay < 0.) {
 
 // Share of the light left r metres from the foot of a lamp at height h. Street
 // optics throw light sideways to even out the road, so it falls off more slowly
-// than from a bare bulb. The factor .4 is an estimate of that spread.
-export const falloff = (r, h) => (1 + .4 * (r / h) ** 2) ** -1.5;
+// than from a bare bulb. The factor .75 is an estimate of that spread.
+export const falloff = (r, h) => (1 + .75 * (r / h) ** 2) ** -1.5;
 
 // Most shops light their front until about ten, then close one by one (estimate).
 export const openShare = hour => {
@@ -76,12 +92,13 @@ const levelNow = tod => {
 
 // Height of the light, reach in metres, strength, white (0 lamp, 1 shop).
 // Strengths are relative to a street lamp and estimated, as are the lamp
-// positions themselves. Shop fronts come from the ground floor signs.
+// positions themselves. Shop fronts come from the ground floor signs. A ninth
+// entry in a row scales its light, a tenth its reach (floodlit landmark walls).
 export function glowSources(lamps, low, fronts = [], open = 1, out = []) {
   out.length = 0;
   for (const p of lamps) out.push({ x: p.tee ? p.x : p.hx, z: p.tee ? p.z : p.hz, y: p.y, h: 9.9, r: 50, k: p.tee ? 1.25 : 1, w: 0 });
   for (const list of low) for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * 1.3, w: 0 });
-  for (const [x, z, y, , , nx, nz, floor] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4, z: z + nz * 1.4, y: y - 2.9, h: 2.4, r: 8, k: .42 * open, w: 1 });
+  for (const [x, z, y, , , nx, nz, floor, share = 1, reach = 1] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: .42 * open * share, w: 1 });
   return out;
 }
 
@@ -168,7 +185,7 @@ void main() {
     fragmentShader: `varying vec2 vP; varying vec4 vL; varying float vW;
 void main() {
   float r2 = dot(vP, vP), h = vL.y, edge = max(0., 1. - r2 / (vL.x * vL.x));
-  float e = vL.z * edge * edge * pow(1. + .4 * r2 / (h * h), -1.5);
+  float e = vL.z * edge * edge * pow(1. + .75 * r2 / (h * h), -1.5);
   gl_FragColor = vec4(e * mix(vec3(1., .80, .58), vec3(1., .91, .78), vW), e * vL.w);
 }`,
   });
@@ -178,9 +195,11 @@ void main() {
   renderer.domElement.addEventListener?.('webglcontextrestored', () => { cx = 1e9; });
 
   function shopFronts(x, z) {
-    const near = [];
-    for (const tile of globalThis.__game?.streamer?.root?.children || []) for (const o of tile.children) for (const s of o.userData.signInfo || [])
-      if (Math.abs(s[0] - x) < 170 && Math.abs(s[1] - z) < 170) near.push(s);
+    const near = [], game = globalThis.__game;
+    const add = rows => { for (const s of rows || []) if (Math.abs(s[0] - x) < 170 && Math.abs(s[1] - z) < 170) near.push(s); };
+    for (const tile of game?.streamer?.root?.children || []) for (const o of tile.children) add(o.userData.signInfo);
+    // Lit signs and screens of street modules, in the same row form (Map of lists).
+    for (const rows of game?.streetlights?.areaFronts?.values() || []) add(rows);
     return near;
   }
 

@@ -7,11 +7,12 @@ import {
   createChunkStreamer, tracePass, cityLight, loadPbr, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
+import { work as frameWork } from './frame-work.js';
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
-import { makeSuit, setThrust, capsuleGeo } from './suit.js';
+import { makeSuit, setThrust, lendJetLight, capsuleGeo } from './suit.js';
 import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
 import { bridgeSurfaceAt } from './han-geo.js';
 import { planes, inSphere } from './shell-pool.js';
@@ -43,6 +44,7 @@ renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.set
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
+camera.userData.main = true; // the picture on screen: src/horizon.js leaves out what buildings hide from it
 const zeroHitch = createZeroHitch({ renderer, scene, camera });
 // 폰에서 입력칸 확대(핀치, 자동 줌) 중에 resize 가 오면 innerWidth 가 확대된 화면 크기라 캔버스가 왼쪽 위 일부로 줄어든 채 남았다. 배율을 곱해 레이아웃 크기로 맞추고 1초마다 어긋남을 다시 본다.
 const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -58,7 +60,11 @@ let flashB = 0, flashI = -1; // 번개(weather.flash) 전 하늘빛 세기
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5a5444, 1.3), sun = new THREE.DirectionalLight(0xfff3de, 3.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 // 폰은 mobile.js가 곧 그림자를 끈다. 처음부터 꺼 두어 그림자 켠 셰이더 수십 개를 만들었다 버리는 시작 멈춤을 없앤다.
-if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) renderer.shadowMap.enabled = sun.castShadow = false;
+if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
+  renderer.shadowMap.enabled = sun.castShadow = false;
+  // Pictures take most of a phone's graphics memory: pack them on the card once they are uploaded (?texpack=0 keeps them whole).
+  if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') { const up = globalThis.__koopTexUp = []; import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up); }, () => { globalThis.__koopTexUp = undefined; }); }
+}
 // The wide building shadow has to exist before the first shader is compiled.
 const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
 let farShadow;
@@ -216,9 +222,8 @@ const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   return k === 'fleet' || k === 'traffic' ? modelTask(load) : once(load);
 });
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
-const ensureLandmarks = once(() => Promise.all([landmarkModule(), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, renderer, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });
-  env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
+const ensureLandmarks = once(() => Promise.all([landmarkModule(), streamer.ensurePbrTextures()]).then(([{ landmarkSteps }]) => frameWork.run(landmarkSteps({ scene, renderer, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true }))).then(m => {
+  R.landmarks = m; env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 // All callers wait for the same ready manager, including during prefetch.
 // Disposing it while a request is in flight must not remove a newer one.
@@ -377,6 +382,10 @@ addEventListener('keydown', e => {
   if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); map.bigOpen ? map.searchPlaces('') : openSearch(); return; }
   if (/^Key[EFG]$/.test(e.code) && D.body.classList.contains('ui-modal') && !R.npc?.open) return void ($('ph')?.classList.contains('on') && toast('📱 폰을 닫으면 (Esc) 차와 행동 키를 쓸 수 있어요')); // 창이 열려 있으면 세상 행동 키(E, F, G)는 무시, 폰이면 폰 알림 줄에 한 줄 안내
   if (trip.goal && /^(Key[WASD]|Arrow.+|Space|Escape)$/.test(e.code)) trip.stop();
+  // 여객기 시점은 차와 같이 C. Shift(하강)를 누른 채로도 바뀐다. 승객일 때는 차고 대신 V 도 시점을 바꾼다
+  if(st.airView && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code==='KeyC' || (e.code==='KeyV' && st.airRide && !e.shiftKey))){
+    e.preventDefault();if(!e.repeat)st.airView.next();return;
+  }
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
@@ -384,7 +393,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && !e.shiftKey && map.travelTarget()) return map.travel(map.travelTarget());
   if (e.code === 'KeyZ' && st.mode !== 'drive') toggleAutoFly(e.shiftKey); else keyActions[e.code]?.(e);
   // Z: 자동 주행(지도에서 목적지 선택, 이미 고른 목적지가 있으면 바로 출발), Shift+Z: 목적지 없이 도로 따라, 다시 Z: 해제
-  if (e.code === 'KeyZ' && st.mode === 'drive' && !fleet.isAircraft) ensureTraffic().then(t => t.autopiloting || e.shiftKey || !map.pickDest ? t.autopilot() : map.dest ? t.autopilot(true, map.dest.x, map.dest.z) : map.pickDest('자동 주행 목적지').then(d => d && t.autopilot(true, d.x, d.z)));
+  if (e.code === 'KeyZ' && st.mode === 'drive' && !fleet.isAircraft && !fleet.isBoat) ensureTraffic().then(t => t.autopiloting || e.shiftKey || !map.pickDest ? t.autopilot() : map.dest ? t.autopilot(true, map.dest.x, map.dest.z) : map.pickDest('자동 주행 목적지').then(d => d && t.autopilot(true, d.x, d.z)));
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('pointerdown', () => suitCine.on && suitCine.skip(), true); // 화면 어디를 눌러도 변신 장면 건너뛰기 (터치)
@@ -452,7 +461,7 @@ function toastNext(cut) {
 
 const dock = $('keys');
 function syncDock() {
-  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : traffic.riding ? 'ride' : st.mode;
+  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : st.mode === 'drive' && fleet.isBoat ? 'boat' : traffic.riding ? 'ride' : st.mode;
   if (dock.dataset.mode !== mode) dock.dataset.mode = mode;
 }
 function setMode(m, launching = false) {
@@ -659,7 +668,7 @@ const upSun = (x, y, z) => {
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
 const upFog = h => {
-  const near = st.hallEye ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
+  const near = st.airView?.inside && !photo ? .035 : st.hallEye ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
@@ -700,7 +709,7 @@ function updateCamera(dt) {
     sky.position.set(photo.x, 0, photo.z); upSun(photo.x, y, photo.z); upFog(photo.eye); return;
   }
   const drv = st.mode === 'drive' && !fleet.isAircraft;
-  if (st.mode === 'drive' && performance.now() - st.lastMouse > 1200) {
+  if (!st.airView?.inside && st.mode === 'drive' && performance.now() - st.lastMouse > 1200) {
     const d = C.yaw - (drv ? (C.drift || 0) * .42 : 0) - st.camYaw;
     st.camYaw += Mat(Ms(d), Mc(d)) * Mn(1, dt * (drv ? 3.2 : 2.5));
     st.camPitch += (.22 + (drv ? THREE.MathUtils.clamp(-(C.pitch || 0) * .45, -.08, .1) : 0) - st.camPitch) * Mn(1, dt * 2.2);
@@ -721,8 +730,11 @@ function updateCamera(dt) {
     camera.position.copy(P);camera.position.y+=1.6;
     tgt.copy(camera.position);tgt.x-=Ms(st.camYaw)*cp;tgt.z-=Mc(st.camYaw)*cp;tgt.y-=Ms(pt);
   }
-  st.airRide?.view(camera,tgt);
-  camera.lookAt(tgt); _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
+  if(!st.airView?.inside)st.airRide?.view(camera,tgt);
+  st.airView?.apply(camera,tgt,dt);
+  camera.lookAt(tgt);
+  camera.up.set(0,1,0);
+  _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
 
@@ -805,6 +817,7 @@ stBtn.onclick = () => {
   afterStartPaint(() => enterCity(pk, bs, named, loading));
 };
 function enterCity(pk, bs, named, loading) {
+  frameWork.cover(24); // 로딩 화면이 가리는 동안은 준비 일을 더 크게 나눈다
   // 선택하지 않은 시민의 몸이나 엉뚱한 역을 먼저 그리지 않는다.
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
@@ -837,6 +850,7 @@ function enterCity(pk, bs, named, loading) {
     await zeroHitch.whenWhole();
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
+      frameWork.cover(0);
       loading.style.display = 'none';
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
@@ -933,7 +947,7 @@ function stepWorld(dt, fdt, live) {
   updateCamera(dt); flightFx?.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);
   if (live) hanRiver?.update(clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   for (const s of [R.streetlights, R.busStops, R.rooftops, R.mountainDecks, R.tunnels, R.hw, subway, weather, R.interact, R.cj]) s?.update(dt, P, env.tod);
-  env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY);
+  env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (const p of streetProps) p.update(dt, P);
   if (palaceGuide) palaceGuide.update(dt);
@@ -959,7 +973,11 @@ function resumeFrames(n) {
 }
 D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
-canvas.addEventListener('webglcontextrestored', () => { contextLost = false; resumeFrames(12); });
+canvas.addEventListener('webglcontextrestored', () => {
+  // 청크 셸은 그래픽 카드에만 있다(shell-pool.js). 모두 내려놓아 스트리머가 땅과 건물을 다시 올리게 한다. 안 그러면 땅이 사라진 채 남았다.
+  streamer.preempt(-9e6, -9e6); streamer.update(V3(-9e6, 0, -9e6), null, true); streamer.preempt(st.pos.x, st.pos.z);
+  contextLost = false; resumeFrames(12);
+});
 // Desktop high, ultra and cinematic share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
 let streetAO, createAO, loadingAO;
@@ -970,6 +988,7 @@ function drawScene() {
 // Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
 const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
 function drawWorld() {
+  lendJetLight(person, hallLight);
   if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high' || env.quality === 'cinematic')) {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
@@ -1000,8 +1019,9 @@ function loop(now) {
   stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); drawWorld();
   G.phonePreview?.(renderer.domElement);
   exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
-  pacer?.judge(performance.now() - t0);
+  const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
+  frameWork.pump(work);
 }
 
 const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, 8); };

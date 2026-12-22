@@ -1,7 +1,7 @@
 // People on bicycles. The bicycle (bicycle.js) carries nobody in its model: a rider is one of the game's own citizens
 // (npc/citizen-double.js), or the player's avatar, bent onto the saddle, grips and turning pedals with the same joint solution as the
 // scooter rider (carjack/carjack.js fitRider). Pose angles are estimates.
-import { bikeGeometry, bikeMaterial, pedalAt, detailed, zoomed, FIT, FOLD } from './bicycle.js';
+import { bikeGeometry, bikeMaterial, bikeReady, pedalAt, detailed, zoomed, FIT, FOLD } from './bicycle.js';
 import { loadCitizen, releaseCitizen } from '../npc/citizen-double.js';
 
 const { PI, min, max, abs, sqrt } = Math, TURN = 2 * PI;
@@ -45,7 +45,13 @@ export function fitCyclist(THREE, w, F) {
     for (let i = 0; i < chain.length; i++) p.add(delta(chain[i], chain[i + 1] || name).applyQuaternion(turn[chain[i]]));
     return p;
   }
-  const palmTurn = s => Q().setFromAxisAngle(V(0, 1, 0), -s * PI / 2);
+  // Hands flat over the bar. The realistic people are bound with their palms turned in, so theirs is read from the joints.
+  const flat = (f, back) => new THREE.Matrix4().makeBasis(V().crossVectors(back, f), back, f), real = w.name === 'person';
+  function palmTurn(s) {
+    if (!real) return Q().setFromAxisAngle(V(0, 1, 0), -s * PI / 2);
+    const side = s > 0 ? 'L' : 'R', f = delta('Wrist' + side, 'Middle2' + side).normalize(), back = V().crossVectors(f, delta('Index2' + side, 'Pinky2' + side)).multiplyScalar(s).normalize();
+    return Q().setFromRotationMatrix(flat(V(0, 0, 1), V(0, 1, 0)).multiply(flat(f, back).transpose()));
+  }
   const wristAt = (side, s) => local(s * G[0], G[1] + .044, G[2] + .022).sub(delta('Wrist' + side, 'Middle2' + side).applyQuaternion(palmTurn(s)));
   // Lean from the hips until the arms, a little bent, reach the bar: short riders and low bars need more.
   const arms = (delta('UpperArmL', 'LowerArmL').length() + delta('LowerArmL', 'WristL').length()) * .985;
@@ -70,13 +76,14 @@ export function fitCyclist(THREE, w, F) {
   function pose(angle) {
     for (const l of legs) {
       // Ball of the foot over the pedal axle, heel a little higher on the way up.
+      if (F.peg) { turn[l.foot] = Q(); pos[l.foot] = reach(l.thigh, l.shin, l.foot, l.hip, local(l.side * F.peg[0], F.peg[1], F.peg[2] - .225 * scale.z), V(.35 * l.side, 0, 1)); continue; }          // a footboard
       const [x, y, z] = pedalAt(F, l.side, angle), tilt = .16 - .20 * Math.cos(angle + (l.side > 0 ? 0 : PI) + PI / 2), a = turn[l.foot] = bend(tilt);
       const heel = V(0, .036, -.135).applyQuaternion(a);
       pos[l.foot] = reach(l.thigh, l.shin, l.foot, l.hip, local(x, y + heel.y, z + heel.z * scale.z), V(.12 * l.side, 0, 1));
     }
     for (const n of moving) q[n] = null;
     for (const j of joints) {
-      const p = pos[j.name];
+      const p = j.up.startsWith('LowerLeg') ? null : pos[j.name]; // feet that hang on the shin arrive with it (public/people)
       if (p) { j.b.position.copy(p); j.b.matrixAutoUpdate = true; }
       j.b.quaternion.copy(world(j.name));
       if (rest[j.up]) j.b.quaternion.premultiply(world(j.up).clone().invert());
@@ -85,6 +92,9 @@ export function fitCyclist(THREE, w, F) {
   pose.release = () => { for (const { b, q0, p0, auto } of first) { b.quaternion.copy(q0); b.position.copy(p0); b.matrixAutoUpdate = auto; } };
   return pose;
 }
+
+// False while the bicycles of a fleet are still being shaped.
+export const cyclesReady = () => bikeReady('city', 'far', 'plain');
 
 // The instanced bicycles of one pool of riders ({ i, on, v, ... }) with a citizen on each.
 export function createCycleFleet(THREE, scene, name, riders) {
@@ -120,7 +130,8 @@ export function createCycleFleet(THREE, scene, name, riders) {
       n.d.obj.position.set(0, 0, 0);
       n.d.obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
       n.pose = fitCyclist(THREE, n.d.obj, F);
-      n.pose?.(0);
+      n.pose?.(0); n.d.still?.();
+      if (n.d.away === null) n.d.away = { clip: 'sit', hips: F.saddle[0] + .08 }; // far off, where a body has no joints of its own, it still sits
     });
     return n;
   }
@@ -160,7 +171,7 @@ export function createCycleFleet(THREE, scene, name, riders) {
     mesh, place, clear, release,
     commit() {
       rich = detailed(scene); reach = zoomed();
-      if (!layers[1] && [...close.values()].includes(1)) layers[1] = mesh.detail = layer('detail', '-detail');
+      if (!layers[1] && [...close.values()].includes(1)) if (!bikeReady('city', 'detail')) for (const i of close.keys()) close.set(i, 0); else layers[1] = mesh.detail = layer('detail', '-detail');
       for (const m of layers) m.count = 0;
       for (let i = 0; i < N; i++) {
         const j = i * 2, folded = close.has(i);

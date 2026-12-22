@@ -3,7 +3,7 @@
 const STUB = '\ttoJSON() {\n\n\t\treturn { uuid: this.uuid, type: this.type };\n\n\t}';
 // 간판과 도로 안내판은 처음 보는 글자만 R8 아틀라스에 복사한다(src/sign-glyphs.js).
 // copyTextureToTexture를 비우면 이미 바인딩한 뒤에 도착한 글자가 다음 리사이즈까지 사라진다.
-const RENDERER_DROP = ['copyFramebufferToTexture', 'readRenderTargetPixels', 'readRenderTargetPixelsAsync'];
+const RENDERER_DROP = ['readRenderTargetPixels', 'readRenderTargetPixelsAsync'];
 function stubRenderer(code) {
   for (const name of RENDERER_DROP) {
     const m = new RegExp(`\\n\\t\\tthis\\.${name} = (async )?function \\(`).exec(code);
@@ -23,11 +23,20 @@ function stubRenderer(code) {
 // GLBufferAttribute already owns its buffer, so it can skip immediately.
 const EMPTY_AT = '\t\t\tif ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)\n';
 const EMPTY_SKIP = '\t\t\tif ( object.isInstancedMesh === true && object.count === 0 || object.isBatchedMesh === true && object._multiDrawCount === 0 && ( geometry.index === null || geometry.index.isGLBufferAttribute || attributes.get( geometry.index ) ) || geometry.drawRange.count === 0 || group !== null && group.count === 0 ) return;\n' +
-  '\t\t\tif ( material.wireframe !== true && ( geometry.index !== null ? geometry.index.count : geometry.attributes.position !== undefined ? geometry.attributes.position.count : - 1 ) === 0 ) return;\n';
+  '\t\t\tif ( material.wireframe !== true && ( geometry.index !== null ? geometry.index.count : geometry.attributes.position !== undefined ? geometry.attributes.position.count : - 1 ) === 0 ) return;\n' +
+  '\t\t\tif ( object.isInstancedMesh === true ) objects.instances( object, true );\n';
 function skipEmptyDraws(code) {
   const k = code.indexOf(EMPTY_AT);
   if (k < 0 || code.indexOf(EMPTY_AT, k + 1) >= 0) throw new Error('vite-three-lean: renderBufferDirect start not found, recheck the empty draw skip');
   return code.slice(0, k + EMPTY_AT.length) + EMPTY_SKIP + code.slice(k + EMPTY_AT.length);
+}
+// A mesh inside the view can still stand behind the buildings. renderer.occluded(object, camera), when set, answers that
+// (src/horizon.js). Asked here it saves the sorting and the whole draw, and the shadow map, which has its own walk, is not touched.
+const VIEW_AT = 'else if ( object.isMesh || object.isLine || object.isPoints ) {\n\n\t\t\t\t\tconst frustum = camera.isArrayCamera ? _frustumArray : _frustum;\n\n\t\t\t\t\tif ( ! object.frustumCulled || object.intersectsFrustum( frustum ) ) {\n';
+const VIEW_NEW = VIEW_AT.replace('object.intersectsFrustum( frustum )', 'object.intersectsFrustum( frustum ) && ! ( _this.occluded && _this.occluded( object, camera ) )');
+function skipHidden(code) {
+  if (code.split(VIEW_AT).length !== 2) throw new Error('vite-three-lean: projectObject changed, recheck the hidden mesh skip');
+  return code.replace(VIEW_AT, VIEW_NEW);
 }
 // Most objects stand still (39 of 1,049 moved per frame in Gangnam), yet updateMatrixWorld recomposed every local matrix and so
 // recomputed every world matrix below it each frame (0.5 ms on an M5 Pro). Recompose only when position, quaternion or scale changed,
@@ -43,10 +52,107 @@ const TRS_NEW = '\tupdateMatrixWorld( force ) {\n\n\t\tif ( this.matrixAutoUpdat
   '\t\t\t\tk[ 0 ] = p.x; k[ 1 ] = p.y; k[ 2 ] = p.z; k[ 3 ] = q._x; k[ 4 ] = q._y; k[ 5 ] = q._z; k[ 6 ] = q._w; k[ 7 ] = s.x; k[ 8 ] = s.y; k[ 9 ] = s.z; k[ 10 ] = te[ 0 ]; k[ 11 ] = te[ 5 ]; k[ 12 ] = te[ 10 ];\n' +
   '\t\t\t}\n\t\t} else if ( this._tk !== null ) this._tk[ 0 ] = NaN;\n' +
   '\t\tif ( this._tp !== this.parent ) { this._tp = this.parent; this.matrixWorldNeedsUpdate = true; }\n';
-function skipStillMatrices(code) {
+export function skipStillMatrices(code) {
   if (code.split(TRS_CTOR).length !== 2 || code.split(TRS_AT).length !== 2) throw new Error('vite-three-lean: Object3D matrix code changed, recheck the still matrix skip');
   return code.replace(TRS_CTOR, TRS_CTOR + '\t\tthis._tk = null; this._tp = undefined;\n').replace(TRS_AT, TRS_NEW);
 }
+// Finished colour pictures can be packed into compressed blocks later (public/lib/tex-pack.js, phones only). Immutable storage could not change
+// its format, so while the page keeps an upload list, plain RGBA pictures are allocated with texImage2D and noted there.
+const STORE_AT = '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n';
+const STORE_NEW = '\t\t\tconst dataReady = source.dataReady;\n\t\t\tconst levels = getMipLevels( texture, image );\n' +
+  '\t\t\tconst packs = globalThis.__koopTexUp !== undefined && textureType === _gl.TEXTURE_2D && dataReady && texture.format === 1023 && texture.type === 1009 && texture.magFilter === 1006 && texture.internalFormat === null &&\n' +
+  '\t\t\t\ttexture.mipmaps.length === 0 && image.width * image.height >= 32768 && ! ( texture.isVideoTexture || texture.isRenderTargetTexture || texture.isFramebufferTexture || texture.isHTMLTexture );\n' +
+  '\t\t\tif ( packs ) globalThis.__koopTexUp.push( [ texture, image.width, image.height, texture.generateMipmaps ? Math.floor( Math.log2( Math.max( image.width, image.height ) ) ) + 1 : 1 ] );\n' +
+  '\t\t\tconst useTexStorage = ( texture.isVideoTexture !== true && ! packs );\n\t\t\tconst allocateMemory = ( sourceProperties.__version === undefined ) || ( forceUpload === true );\n';
+function noteUploads(code) {
+  if (code.split(STORE_AT).length !== 2) throw new Error('vite-three-lean: uploadTexture changed, recheck the texture packing');
+  return code.replace(STORE_AT, STORE_NEW);
+}
+// Instanced meshes are made with room for the busiest street (32,000 street boxes for 1,158 in Gangnam), and three put the whole room on the
+// graphics card and sent all of it again at every change. Send only the instances that are drawn, with a little room to grow, and nothing
+// for a mesh without any. The buffer object stays the same when it grows, so vertex array objects remain valid. renderBufferDirect asks
+// again, because a mesh may raise its count between the scene pass and its draw.
+const INST_FN = `
+	function instances( attribute, bufferType, count, drawing ) {
+
+		const array = attribute.array;
+		let data = buffers.get( attribute );
+		if ( data === undefined ? ! ( array instanceof Float32Array ) || Object.hasOwn( attribute, 'onUploadCallback' ) : data.held === undefined ) {
+
+			if ( ! drawing || data === undefined ) update( attribute, bufferType );
+			return;
+
+		}
+
+		const size = attribute.itemSize, all = array.length / size;
+		if ( count > all ) count = all;
+		if ( data === undefined ) {
+
+			data = { buffer: gl.createBuffer(), type: gl.FLOAT, bytesPerElement: 4, version: attribute.version, room: 0, held: 0 };
+			attribute.clearUpdateRanges();
+			buffers.set( attribute, data );
+
+		} else if ( ! drawing && data.version < attribute.version ) {
+
+			data.version = attribute.version;
+			if ( attribute.updateRanges.length > 0 ) {
+
+				gl.bindBuffer( bufferType, data.buffer );
+				for ( const r of attribute.updateRanges ) {
+
+					const n = Math.min( r.start + r.count, data.held * size ) - r.start;
+					if ( n > 0 ) gl.bufferSubData( bufferType, r.start * 4, array, r.start, n );
+
+				}
+
+				attribute.clearUpdateRanges();
+
+			} else data.held = 0;
+
+		}
+
+		if ( count <= data.held ) return;
+		gl.bindBuffer( bufferType, data.buffer );
+		if ( count > data.room ) {
+
+			data.held = data.room = Math.min( all, Math.ceil( count * 1.25 ) + 8 );
+			gl.bufferData( bufferType, array.subarray( 0, data.room * size ), attribute.usage );
+
+		} else {
+
+			gl.bufferSubData( bufferType, data.held * size * 4, array, data.held * size, ( count - data.held ) * size );
+			data.held = count;
+
+		}
+
+	}
+
+	return {
+
+		instances: instances,
+		get: get,`;
+const once = (code, from, to, what) => { if (code.split(from).length !== 2) throw new Error('vite-three-lean: ' + what + ' changed, recheck the instance buffers'); return code.replace(from, () => to); };
+const INST_UP = `				attributes.update( object.instanceMatrix, gl.ARRAY_BUFFER );
+
+				if ( object.instanceColor !== null ) {
+
+					attributes.update( object.instanceColor, gl.ARRAY_BUFFER );
+
+				}
+`;
+const instanceAttributes = code => once(code, '\n\treturn {\n\n\t\tget: get,', INST_FN, 'WebGLAttributes');
+const instanceObjects = code => once(once(code, INST_UP, '\t\t\t\tinstances( object, false );\n', 'WebGLObjects.update'), '\treturn {\n\n\t\tupdate: update,', `	function instances( object, drawing ) {
+
+		if ( object.count === 0 ) return;
+		attributes.instances( object.instanceMatrix, gl.ARRAY_BUFFER, object.count, drawing );
+		if ( object.instanceColor !== null ) attributes.instances( object.instanceColor, gl.ARRAY_BUFFER, object.count, drawing );
+
+	}
+
+	return {
+
+		instances: instances,
+		update: update,`, 'WebGLObjects');
 export function threeLeanPlugin() {
   return {
     name: 'seoul-three-lean',
@@ -62,7 +168,10 @@ export function threeLeanPlugin() {
       }
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
-      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipEmptyDraws(stubRenderer(code)), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: instanceAttributes(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
       if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d ? { code, map: null } : undefined;
       let out = '', i = 0, n = 0;
       for (;;) {

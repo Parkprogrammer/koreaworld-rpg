@@ -6,6 +6,7 @@ import { CubeTexture, DataTexture, Vector2, Vector3, Vector4, WebGPUCoordinateSy
 import { ShaderChunk } from 'three/src/renderers/shaders/ShaderChunk.js';
 import { pointScale } from './sky-points.js';
 import { Shader, parse, val } from './glsl-to-tsl.js';
+import { screenShader } from '../light/display.js';
 
 const { Fn, attribute, cubeTexture, float, reference, referenceAttribute, uniformArray, varyingProperty, vec2, vec3, vec4 } = TSL;
 const SIZE = { float: 1, vec2: 2, vec3: 3, vec4: 4 }, VECTOR = { vec2: Vector2, vec3: Vector3, vec4: Vector4 };
@@ -42,7 +43,7 @@ function cubeNode(u) {
 // Three's own chunks that matter here. Tone mapping and the output colour space run once at the end of the frame.
 const include = text => text.replace(/^[ \t]*#include\s*<(\w+)>/gm, (_, k) => k.startsWith('fog_') ? ShaderChunk[k] : '');
 // Written out: a macro with an argument, and a matrix made from one number, which WGSL does not have.
-const inline = text => text.replace(/\bmat2\(1\.0?\)/g, 'mat2(1.,0.,0.,1.)').replace(/^[ \t]*#define\s+(\w+)\(x\)\s+clamp\(x,\s*0\.,\s*1\.\)\s*$/gm, '#define $1 saturate');
+const inline = text => text.replace(/\blinearToOutputTexel\b/g, 'vec4').replace(/\bmat2\(1\.0?\)/g, 'mat2(1.,0.,0.,1.)').replace(/^[ \t]*#define\s+(\w+)\(x\)\s+clamp\(x,\s*0\.,\s*1\.\)\s*$/gm, '#define $1 saturate');
 
 function camera() {
   return { cameraPosition: val(TSL.cameraPosition, 'vec3'), viewMatrix: val(TSL.cameraViewMatrix, 'mat4'), projectionMatrix: val(TSL.cameraProjectionMatrix, 'mat4') };
@@ -74,10 +75,11 @@ const macrosOf = (material, builder) => {
   return m;
 };
 
-// options.vertex replaces the vertex text by a function (builder) => clip position.
+// options.vertex replaces the vertex text by a function (builder) => clip position. options.prepare runs before a build.
 // onError(e) is told about text this cannot run. Such a material draws nothing, never something wrong.
-export function portText(material, { vertex, onError = e => { throw e; } } = {}) {
-  const guard = (body, nothing) => Fn((_, builder) => { try { return body(builder); } catch (e) { onError(e); return nothing(); } })();
+// options.light: the text writes light already, although it leaves out Three's tone mapping.
+export function portText(material, { vertex, prepare, light = false, onError = e => { throw e; } } = {}) {
+  const guard = (body, nothing) => Fn((_, builder) => { try { prepare?.(builder); return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);
     const point = builder.hasGeometryAttribute('pointAt'), position = vec4(2, 2, 2, 1).toVar(), size = float(1).toVar();
@@ -100,7 +102,8 @@ export function portText(material, { vertex, onError = e => { throw e; } } = {})
       gl_FragCoord: () => val(vec4(TSL.screenCoordinate.x, TSL.screenSize.y.sub(TSL.screenCoordinate.y), 0, 1), 'vec4'),
     });
     shader.body(main.body, shader.scope(), null);
-    return colour;
+    if (light || /#include\s*<tonemapping_fragment>/.test(material.fragmentShader)) return colour;
+    return screenShader(builder, colour, material, !/linearToOutputTexel|<colorspace_fragment>/.test(material.fragmentShader));
   }, () => vec4(0));
 }
 export { arrayNode };
