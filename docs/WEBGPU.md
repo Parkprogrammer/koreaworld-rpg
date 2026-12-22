@@ -50,7 +50,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 18. The game marks special lights by name or fields, see `light/city-lights.js`. A new light in the game needs the same care.
 19. Headless Chromium loses the software WebGPU device in the full game. Use `?gpu=gl` there, and a real GPU for speed and for the WebGPU picture.
 20. Three writes the values of an object only when that object changed. A uniform, an array included, that changes for other reasons needs `setGroup(renderGroup)`. Otherwise all but the first object of a material keep an old camera, an old shadow box or yesterday's lamps. `light/motion.js` asks for the few objects that must be written every frame.
-21. Three fills previous positions only for an output named `velocity`. Ours is named `motion`. Traffic is found by mesh name there, see `isMover`.
+21. Previous positions of Three are not used. `light/motion.js` starts from the drawn point and adds the step of the object. Traffic is found by mesh name there, see `isMover`.
 22. `#define RE_Direct X` in a patch brings its own light formula and is carried over. A batch that reads `getIndirectIndex(gl_DrawID)` itself gets its own list in `draw-lists.js`. Keep both spellings.
 23. `copyTextureToTexture` from a picture that was never uploaded copies nothing. `renderer.js` uploads it first.
 24. The frame rate sampler of the game must not touch the quality here. The renderer sets `ownsPace` and changes its own resolution.

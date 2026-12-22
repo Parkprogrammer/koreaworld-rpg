@@ -3,6 +3,8 @@
 import { PMREMGenerator, RenderTarget, WebGPURenderer } from 'three/webgpu';
 import './draw-lists.js';
 import { installVaryings } from './varyings.js';
+import { installMeasure, timed } from './measure.js';
+import { forgetBuilders, releaseUploads } from './memory.js';
 import { portPatch } from './ports.js';
 import { createPicture } from './pipeline.js';
 import { useCityLights } from './light/city-lights.js';
@@ -24,7 +26,7 @@ export class GameRenderer extends WebGPURenderer {
     // headless Chromium loses its software WebGPU device when it presents a canvas.
     const pick = globalThis.location && new URLSearchParams(location.search).get('gpu');
     // The temporal pass in pipeline.js smooths edges, so the canvas needs no samples of its own.
-    super({ ...options, antialias: false, forceWebGL: pick === 'gl' });
+    super({ ...options, antialias: false, trackTimestamp: timed, forceWebGL: pick === 'gl' });
     useCityLights();
     const library = this.library, convert = library.fromMaterial.bind(library);
     library.fromMaterial = material => {
@@ -50,10 +52,11 @@ export class GameRenderer extends WebGPURenderer {
     Object.defineProperty(this.shadowMap, 'enabled', { get: () => this.picture?.shadows ?? true, set() {} });
     ready = this.init().then(() => {
       this.picture = createPicture(this);
+      if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
     });
   }
-  async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); } return this; }
+  async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes); } return this; }
   setSun(light) { this.sun = light; this.picture?.setSun(light); }
   // The tier owns the resolution. Requests from the game are answered with the current value.
   setPixelRatio(ratio) { super.setPixelRatio(this.main ? this.picture?.pixelRatio ?? ratio : ratio); }
@@ -68,6 +71,7 @@ export class GameRenderer extends WebGPURenderer {
   getContextAttributes() { return { antialias: this.main === true || this.samples > 0 }; }
   render(scene, camera) {
     if (!this.initialized) return;
+    this.release();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
     super.render(scene, camera);
   }

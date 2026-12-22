@@ -2,6 +2,7 @@
 <script type=importmap>{"imports":{"three":"/three/three.webgpu.js","three/addons/":"/node_modules/three/examples/jsm/","three/src/":"/node_modules/three/src/","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>
 <script type=module>
 import { installVaryings } from '/src/webgpu/varyings.js';
+  import { forgetBuilders } from '/src/webgpu/memory.js';
   import * as T from 'three/webgpu';
 import { Discard, Fn, If, color, modelViewProjection, output, positionLocal, vec3, vec4 } from 'three/tsl';
 import { createPicture } from '/src/webgpu/pipeline.js';
@@ -15,7 +16,7 @@ window.start = async mode => {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const r = new T.WebGPURenderer({ canvas, forceWebGL: mode === 'webgl2' });
   r.setSize(W, H, false);
-  await r.init(); installVaryings(r.backend);
+  await r.init(); installVaryings(r.backend); forgetBuilders(r._nodes);
   if (mode === 'webgpu' && !r.backend.isWebGPUBackend) return { skipped: 'no WebGPU adapter' };
   r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .56; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
   r.applyPixelRatio = v => r.setPixelRatio(Math.min(1, v));
