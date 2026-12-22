@@ -75,6 +75,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     group, stats: () => ({ people: all.size, ...count, rows: walks.used, art: Math.round(art.bytes() / 1048576) }), clock: B.clock, people: all, art, batches: B,
     add(look, id = Symbol('person')) { if (all.has(id)) return all.get(id); if (!seats.length) return null; const p = new Person(id, look, seats.pop()); all.set(id, p); return p; },
     remove(id) { const p = all.get(id); if (!p) return; p.gone(); all.delete(id); },
+    // builds the shape of somebody before they are seen
+    prepare: p => (p.mesh || p.asking >= 0 ? null : fetchShape(p, 3)),
     get pending() { let n = busy + art.waiting; for (const p of all.values()) n += p.visible && p.seen && (!p.ready || p.level !== p.want) ? 1 : 0; return n; },
     // Call once a frame, before drawing. height: of the picture in real pixels.
     update(dt, height = renderer.domElement.height) {
