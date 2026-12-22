@@ -116,7 +116,7 @@ function streetGlazing(shader, frontage, id) {
 // Estimated slab size and runoff on vertical masonry. Retain authored colours.
 function panelFinish(shader) {
   const hook='#include <color_fragment>';
-  shader.fragmentShader=shader.fragmentShader.replace(hook,hook+`
+  shader.fragmentShader=shader.fragmentShader.replace(hook,hook+/* glsl */ `
   {
     vec3 point=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
     vec3 axis=normalize((vec4(vNormal,0.)*viewMatrix).xyz);
@@ -404,10 +404,10 @@ function courtFinish(m, site) {
           diffuseColor.rgb=mix(vec3(.014,.012,.009),vec3(.98,.88,.62),texture2D(uCourtInk,uv).a);
         }
       }`).join('') : '';
-    const courtFinish = roof ? `
+    const courtFinish = roof ? /* glsl */ `
             float wave=.5+.5*cos(u*27.8);
             float kiln=sin(p.x*13.+p.z*11.)*sin(21.*p.y);
-            diffuseColor.rgb*=.96+detail*(.09*kiln+.27*(wave*wave-.36));` : `
+            diffuseColor.rgb*=.96+detail*(.09*kiln+.27*(wave*wave-.36));` : /* glsl */ `
             float warm=albedo.r-albedo.g;
             if(warm>.062){
               float grain=sin(87.*u+1.7*sin(p.y*2.+u*5.)+sin(u*19.));
@@ -465,7 +465,7 @@ function palaceLight(m,gate) {
     if(kind===1)shader.uniforms.uPalaceInk={value:ink};
     const vary='varying vec3 vRoyal;\nvarying vec3 vRoyalNormal;\n';
     const hook='#include <emissivemap_fragment>';
-    shader.vertexShader=vary+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=vary+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.vertexShader.replace('#include <begin_vertex>',/* glsl */ `
       #include <begin_vertex>
       vRoyal=position*uPalaceFrame.w+uPalaceFrame.xyz;
       vRoyalNormal=normal;
@@ -479,7 +479,7 @@ function palaceLight(m,gate) {
           transformed.z-=.17/uPalaceFrame.w;
       }
     `);
-    shader.fragmentShader=vary+(kind===1?'uniform sampler2D uPalaceInk;\n':'')+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.fragmentShader.replace(hook,hook+`
+    shader.fragmentShader=vary+(kind===1?'uniform sampler2D uPalaceInk;\n':'')+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.fragmentShader.replace(hook,hook+/* glsl */ `
       vec3 p=vRoyal;
       vec3 n=abs(vRoyalNormal);
       float u=n.x>n.z?p.z:p.x;
@@ -533,7 +533,7 @@ function palaceLight(m,gate) {
           float rib=.5+.5*cos(21.*u);
           diffuseColor.rgb*=1.+fine*(rib*rib-.35)*.46;
         } else light+=.65+.21*pool;
-        `+(kind===1?`
+        `+(kind===1?/* glsl */ `
           vec3 board=p-(gate?vec3(0.,10.75,4.3125):vec3(0.,13.93,7.25));
           if(!gate)board.yz=mat2(.989,-.148,.148,.989)*board.yz;
           vec2 uv=board.xy/(gate?vec2(3.19,.91):vec2(3.64,1.01))+.5;
@@ -578,7 +578,7 @@ function busanConcourse(m) {
       vBusan=position*88.3+vec3(-1.3,12.03504,36.);
       vBusanNormal=normal;
     `);
-    shader.fragmentShader=vary+'uniform sampler2D uBusanSign;\n'+shader.fragmentShader.replace(hook,hook+`
+    shader.fragmentShader=vary+'uniform sampler2D uBusanSign;\n'+shader.fragmentShader.replace(hook,hook+/* glsl */ `
       vec3 p=vBusan;
       vec3 dir=abs(vBusanNormal);
       float u=dir.x>dir.z?p.z:p.x;
@@ -682,7 +682,7 @@ function lightDosan(m) {
     shader.vertexShader = varying + shader.vertexShader.replace(begin,begin + `
       vDosan = position * 51.033022 + vec3(.689916,4.931781,.301302);
     `);
-    shader.fragmentShader = varying + 'uniform sampler2D uDosanInk;\n' + shader.fragmentShader.replace(hook,hook + `
+    shader.fragmentShader = varying + 'uniform sampler2D uDosanInk;\n' + shader.fragmentShader.replace(hook,hook + /* glsl */ `
       vec2 q = vDosan.xz - vec2(6.48,-21.96);
       vec2 hall = vec2(dot(q,vec2(.99748,.07094)),dot(q,vec2(-.07094,.99748)));
       vec2 label = (vec2(hall.x,vDosan.y)-vec2(1.235,7.295))/vec2(2.67,.71);
@@ -735,19 +735,19 @@ function seowonFinish(m, porch) {
       vFace = normal;
     `);
     shader.fragmentShader = varying + 'uniform vec4 uPorch;\n' +
-      (paper ? '' : 'uniform sampler2D uInk;\nuniform float uTabletY;\nuniform vec3 uHallBoard;\n') + shader.fragmentShader.replace(hook,hook + `
+      (paper ? '' : 'uniform sampler2D uInk;\nuniform float uTabletY;\nuniform vec3 uHallBoard;\n') + shader.fragmentShader.replace(hook,hook + /* glsl */ `
       vec3 p = vAcademy;
       vec3 side = abs(vFace);
       float u = side.x > side.z ? p.z : p.x;
       float detail = 1. - smoothstep(.045,.24,fwidth(u));
-    ` + (paper ? `
+    ` + (paper ? /* glsl */ `
       vec2 bars = abs(fract(vec2(u*6.,p.y*5.))-.5);
       float frame = smoothstep(.36,.49,max(bars.x,bars.y));
       float stile = smoothstep(.44,.49,abs(fract(u*1.5)-.5));
       float grid = mix(.8,1.-.94*max(frame,stile),detail);
       diffuseColor.rgb *= grid;
       totalEmissiveRadiance *= vec3(.83,.66,.44) * grid * (.83+.17*cos(u*1.5));
-    ` : `
+    ` : /* glsl */ `
       vec3 tint = diffuseColor.rgb;
       float bay = length(vec2(abs(p.x)-uPorch.y,p.z-uPorch.x));
       float porch = 1. - smoothstep(.5,5.8,length(vec2(bay,p.y-4.)));
@@ -813,14 +813,14 @@ const ridgeLamps = {
 
 // Buyeo has a single line of guides 12 m apart along the south path.
 // Only the nearest guide reaches each point. Keep the mounds in moonlight.
-const neungsanriWash = `
+const neungsanriWash = /* glsl */ `
   float guideX = clamp(12. * floor((vRidge.x + 52.) / 12.) - 46., -46., 38.);
   vec2 delta = vec2(guideX, 18.6 - guideX * .071) - vRidge.xz;
   float wash = (1. - smoothstep(.35, 5.7, length(delta))) *
     smoothstep(-.65, .4, -delta.y) * max(0., slope.y);
 `;
 // Four low amber path lights, no floodlighting along the wall.
-const naseongWash = `
+const naseongWash = /* glsl */ `
   float guideX = clamp(9. * floor((vRidge.x + 21.5) / 9.) - 17., -17., 10.);
   vec2 delta = vec2(guideX,2.) - vRidge.xz;
   float wash = (1. - smoothstep(.3, 5., length(delta))) *
@@ -829,7 +829,7 @@ const naseongWash = `
   float lichen = sin(vRidge.z*3.7 + sin(vRidge.y*7.)) * cos(vRidge.y*5.3 + sin(vRidge.z*6.));
   diffuseColor.rgb *= 1. + .17 * face * lichen;
 `;
-const ridgeWash = `
+const ridgeWash = /* glsl */ `
         float wash = 0.;
         for (int i=0; i<4; i++) {
           vec3 lamp = vec3(uRidgeLamps[i].x, 1.36, uRidgeLamps[i].y) - vRidge;
@@ -892,7 +892,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const hook = '#include <emissivemap_fragment>';
       shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvPavilion = position * .001;');
-      shader.fragmentShader = varying + shader.fragmentShader.replace(hook,hook + `
+      shader.fragmentShader = varying + shader.fragmentShader.replace(hook,hook + /* glsl */ `
         vec3 p = vPavilion;
         vec2 span = abs(p.xz);
         float pine = step(.023,diffuseColor.r - diffuseColor.b) * step(1.35,p.y);
@@ -926,7 +926,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     m.onBeforeCompile = shader => {
       const varying = 'varying float vTempleLight;\n';
       const hook = '#include <begin_vertex>';
-      shader.vertexShader = varying + shader.vertexShader.replace(hook, hook + `
+      shader.vertexShader = varying + shader.vertexShader.replace(hook, hook + /* glsl */ `
         vec3 local = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
         float sanctuary = 1. - smoothstep(2.2,4.6,length(local - vec3(0.,3.7,-9.2)));
         float drum = 1. - smoothstep(.7,4.8,length(local - vec3(-1.55,4.8,13.)));
@@ -952,7 +952,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const point = 'varying vec3 vGranite;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvGranite = position;');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + /* glsl */ `
         vec3 nStone = inverseTransformDirection(normal, viewMatrix);
         float level = clamp(vGranite.y / 9.17, 0., 1.);
         float outside = smoothstep(.98, 1.38, length(vGranite.xz));
@@ -976,7 +976,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     else m.emissive.setRGB(.19, .115, .054);
     m.onBeforeCompile = shader => {
       const hook = '#include <emissivemap_fragment>';
-      shader.fragmentShader = shader.fragmentShader.replace(hook, hook + `
+      shader.fragmentShader = shader.fragmentShader.replace(hook, hook + /* glsl */ `
         vec3 shrineNormal = inverseTransformDirection(normal, viewMatrix);
         float bounce = max(0.0, dot(shrineNormal, normalize(vec3(-.25, -.38, .89))));
         totalEmissiveRadiance *= diffuseColor.rgb * (.24 + .76 * bounce);
@@ -998,7 +998,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const hook = '#include <emissivemap_fragment>';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvOffice = position * length(modelMatrix[0].xyz) + vec3(-3.6464,72.,0.);');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook,hook + `
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook,hook + /* glsl */ `
         float y = vOffice.y * (28. / 136.);
         float across = (vOffice.z + .23 * vOffice.x) / 1.85;
         vec2 cell = floor(vec2(across*.5, y));
@@ -1022,7 +1022,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const hook = '#include <emissivemap_fragment>';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvConcourse = position * .004;');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + /* glsl */ `
         float end = smoothstep(37.,50.,abs(vConcourse.x));
         float window = .5 + .5 * cos(vConcourse.z*.637);
         float apron = 1. - smoothstep(2.,10.,abs(vConcourse.y-5.));
@@ -1041,7 +1041,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const hook = '#include <emissivemap_fragment>';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvStation = position;');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + /* glsl */ `
         vec3 hall = abs(vStation);
         float side = smoothstep(36.,45.,hall.x);
         float edge = max(side, smoothstep(150.,153.,hall.z));
@@ -1073,7 +1073,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       // weathering to the cap, leaving the rail and paths unchanged.
       const point = 'varying vec4 vPark;\nvarying vec3 vParkNormal;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
-        `#include <begin_vertex>
+        /* glsl */ `#include <begin_vertex>
         // These parks use millimetre mesh nodes. Older cached copies
         // use metres. Keep the lights and grit local under model rotation.
         float metres = length(modelMatrix[0].xyz) < .01 ? .001 : 1.;
@@ -1085,7 +1085,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
 #endif
 `);
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + /* glsl */ `
         vec3 stoneNormal = normalize(vParkNormal) * (gl_FrontFacing ? 1. : -1.);
 #ifdef SEUNGSEONGYO
         // Low light from both banks, mirrored on the other side of the bridge.
