@@ -4,7 +4,7 @@ import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { createDriver, inSkirt, seedOf } from './actor.js';
 import { createHabits, DRAWN } from './habits.js';
 import { lookFrom } from './wardrobe.js';
-import { getStage, season } from './stage.js';
+import { getStage, air } from './stage.js';
 
 const KEEP = 30; // seconds a person out of the list keeps their shape, in case they come back
 
@@ -13,7 +13,7 @@ export function createNearAvatars({ scene, THREE, slots, ground }) {
   const ready = getStage().then(s => { stage = s; levels = s.levels; }).catch(e => console.warn('[people]', e));
 
   function enter(id, a) {
-    const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(raw, { id, age: +a.npc.age || undefined, season: season(), job: a.arch?.split('-')[1] }), body = levels.add(look, id); if (!body) return null;
+    const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), look = lookFrom(raw, { id, age: +a.npc.age || undefined, ...air(), job: a.arch?.split('-')[1] }), body = levels.add(look, id); if (!body) return null;
     const e = { body, raw, size: look.scale || 1, driver: createDriver(stage.bank, look, id), a: null, at: clock, dt: 0, hands: null, posed: false };
     e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) }); const list = () => body.info.bones;
     body.onPose = bones => {

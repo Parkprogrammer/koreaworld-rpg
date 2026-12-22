@@ -26,14 +26,38 @@ Clothes are sewn by KO-OP: panels drafted with [FreeSewing](https://freesewing.e
 
 옷은 FreeSewing(MIT)의 Titan, Sandy, Penelope, Sven, Simon, Jaeger 재단 패턴을 몸 치수에 맞춰 뽑고, 직접 만든 천 시뮬레이션으로 꿰매 입힌 뒤 원단과 박음질을 그렸습니다. 한복(저고리, 치마, 바지, 두루마기)과 멜빵, 앞치마, 배지, 신발은 직접 재단하고 만든 것으로, 치수는 추정이며 실제 휘장이나 상표를 쓰지 않습니다.
 
-Shoes are modelled and painted by KO-OP (`scripts/people/shoes.py`, `shoes_paint.py`). The first trials refitted ready-made CC BY garments. None of them is in the current packs, and `garment.py` is kept only for its measuring functions.
+Ready-made garments refitted by `scripts/people/ready.py`. Changed by KO-OP: moved onto KO-OP bodies, made finer, loosened, some lengthened or turned grey so that the game can dye them, textures reduced to 1024 px. The licence is the one written in each garment's own file, read 2026-12-22. Packs: `https://files.makehumancommunity.org/asset_packs/`.
 
-신발도 직접 모델링하고 칠했습니다. 초기 시험에서는 CC BY로 공개된 기성 옷을 고쳐 입혔지만 지금 묶음에는 하나도 없습니다.
+이미 만들어진 옷 가운데 변경과 배포를 허락한 것만 우리 몸에 맞춰 고쳤습니다. 라이선스는 각 옷 파일에 적힌 그대로입니다.
+
+| Piece | Original | Author | Licence | Source |
+|---|---|---|---|---|
+| `jacket-denim` | Denim Jacket | punkduck | CC BY 3.0 | [GitHub copy](https://github.com/k3yg4n/glamcam-makehuman-clothing-assets) |
+| `skirt-plaid` | Pleated Plaid Miniskirt | Elvaerwyn | CC BY | [GitHub copy](https://github.com/k3yg4n/glamcam-makehuman-clothing-assets) |
+| `skirt-tiered` | Tier Skirt Mini | MRT | CC0 | pack skirts01 |
+| `sweater-cable` | Knitted Sweater 01 | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `sweater-aran` | Knitted Sweater 02 | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `cardigan-nordic` | F Lusekofta | Mindfront (Sweden) | CC BY 4.0 | pack shirts02 |
+| `top-shoulder` | Off-shoulder long-sleeve top | punkduck | CC BY 3.0 | pack shirts02 |
+| `top-crop` | High neck crop top | punkduck | CC BY 4.0 | pack shirts03 |
+| `top-strap` | V-neck top | punkduck | CC BY 3.0 | pack shirts03 |
+| `blouse-tied` | Sleeveless shirt | punkduck | CC BY 3.0 | pack shirts03 |
+| `polo` | Male polo shirt | Namuhekam | CC0 | pack shirts01 |
+| `shorts-denim` | Female short jeans | punkduck | CC BY 4.0 | pack pants03 |
+| `jeans-skinny` | Female tight jeans | punkduck | CC BY 3.0 | pack pants02 |
+| `biker-boots` | Shoes Biker Boots | Mindfront (Sweden) | CC BY 4.0 | pack shoes03 |
+| `slip-ons` | Comfortable sneakers | punkduck | CC BY 3.0 | pack shoes02 |
+| `mary-janes` | MJ-Shoes | MRT | CC0 | pack shoes01 |
+
+Apart from those in the table, shoes are modelled and painted by KO-OP (`scripts/people/shoes.py`, `shoes_paint.py`). The first trials refitted other ready-made garments (Style3D, scanimate.io). None of those is in the current packs, and `garment.py` is kept only for its measuring functions.
+
+신발도 위 표에 적은 것을 빼면 직접 모델링하고 칠했습니다. 초기 시험에 쓴 다른 기성 옷(Style3D, scanimate.io)은 지금 묶음에 하나도 없습니다.
 
 | Part / 부분 | Origin / 출처 | Licence / 이용 조건 |
 | --- | --- | --- |
 | Body, skin, eyes, brows / 몸, 피부, 눈, 눈썹 | MakeHuman data 1.1.1, changed by KO-OP | CC0-1.0 |
 | Sewing patterns / 재단 패턴 | [FreeSewing](https://freesewing.eu/) 4.10.2, Joost De Cock and contributors | MIT |
+| Ready-made garments and shoes / 기성 옷과 신발 | MakeHuman community, authors in the table above | CC0, CC BY 3.0, CC BY 4.0, per piece |
 | Three layered hairstyles / 레이어드 머리 세 가지 | grown along locks modelled by Elvaerwyn, [MakeHuman asset pack hair02](https://static.makehumancommunity.org/assets/assetpacks/hair02.html), changes in [HAIR-CREDITS.md](../scripts/people/HAIR-CREDITS.md) | CC BY |
 | Other hair, clothes, shoes, teeth, props / 나머지 머리, 옷, 신발, 치아, 소품 | KO-OP | CC-BY-SA-4.0 |
 | Movement / 움직임 | 100STYLE, CMU Graphics Lab, listed in [LICENSE-DATA.md](../LICENSE-DATA.md) | CC-BY-4.0, CMU terms |

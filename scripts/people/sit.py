@@ -101,13 +101,19 @@ def body_of(q, first):
     n = len(first); f = q['weld'][q['t']]; e = np.vstack([f[:, [0, 1]], f[:, [1, 2]]]); l = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), False)[1]; return l == np.bincount(l).argmax()
 
 
-def ride(x, z, main, first, t):
-    """Carry the parts laid on a garment along: each point keeps its place over the nearest triangle."""
+def ride(x, z, main, first, t, least=.004):
+    """Carry the parts laid on a garment along: each point keeps its place over the nearest triangle. Ribbons stay even and on top."""
     loose = np.where(~main)[0]
     if not len(loose): return z
-    t = t[main[t].all(1)]; d, i = cKDTree(x[t].mean(1)).query(x[loose]); f = t[i]
+    own = t[~main[t].any(1)]; t = t[main[t].all(1)]; d, i = cKDTree(x[t].mean(1)).query(x[loose]); f = t[i]
     def frame(p): a, b, c = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]; u = sew.unit(b - a); n = sew.unit(np.cross(u, c - a)); return (a + b + c) / 3, np.stack([u, np.cross(n, u), n], 1)
-    (c0, F0), (c1, F1) = frame(x), frame(z); z = z.copy(); z[loose] = c1 + np.einsum('nji,nj->ni', F1, np.einsum('nij,nj->ni', F0, x[loose] - c0)); return z
+    (c0, F0), (c1, F1) = frame(x), frame(z); z = z.copy(); z[loose] = c1 + np.einsum('nji,nj->ni', F1, np.einsum('nij,nj->ni', F0, x[loose] - c0))
+    n = len(x); e = np.vstack([own[:, [0, 1]], own[:, [1, 2]], own[:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; c = np.maximum(np.asarray(A.sum(1)).ravel(), 1)[:, None]; up = garment.normals(z, t); T = cKDTree(z[main]); at = np.where(main)[0]; high = np.minimum(np.einsum('ni,ni->n', x[loose] - c0, F0[:, 2]), .010).clip(least)
+    for _ in range(4):
+        m = z - x
+        for _ in range(5): m[loose] = (.4 * m + .6 * (A @ m) / c)[loose]
+        z[loose] = (x + m)[loose]; r, k = T.query(z[loose], 5); k = at[k]; w = 1 / (r + .003); w /= w.sum(1, keepdims=True); f = sew.unit((up[k] * w[..., None]).sum(1)); h = (((z[loose][:, None] - z[k]) * f[:, None]).sum(2) * w).sum(1); z[loose] += (np.maximum(high - h, 0) * (r[:, 0] < .06))[:, None] * f
+    return z
 
 
 def over_knees(y, free, front, knees):
@@ -122,6 +128,48 @@ def thighs(r, M):
     return o
 
 
+def crossed(q, first):
+    """(outer, inner) welded points of two fronts that lie over each other, as they were sewn, or None."""
+    P = q['panels']
+    if 'frontL' not in P or 'frontR' not in P: return None
+    g = q['weld']; ids = [np.unique(g[q['at'][n]:q['at'][n] + len(P[n].p)]) for n in ('frontL', 'frontR')]; x = q['v'][first]; d, i = cKDTree(x[ids[1]][:, :2]).query(x[ids[0]][:, :2]); k = d < .012
+    if k.sum() < 200: return None
+    z = np.median(x[ids[0]][k, 2] - x[ids[1]][i[k], 2]); ids = ids if z > 0 else ids[::-1]; own = np.intersect1d(*ids); return [np.setdiff1d(p, own) for p in ids]
+
+
+def part(x, t, pair, S, free, gap=.006, rounds=5):
+    """Keep the outer front over the inner one after both have settled."""
+    o, i = pair; to = np.isin(t, o).all(1); T = t[to]; e = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); n = len(x); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; c = np.maximum(np.asarray(A.sum(1)).ravel(), 1); d = S.d.astype(float)
+    up = np.zeros((n, 3))
+    for k in o: v, *g = sew.sample(d, S.lo, S.h, *x[k]); up[k] = g
+    for _ in range(12): up = sew.unit(up + np.stack([A @ up[:, a] for a in range(3)], 1) / c[:, None])
+    for _ in range(rounds):
+        r, m = cKDTree(x[i]).query(x[o], 6); w = 1 / (r + .003) ** 2; h = (((x[o][:, None] - x[i][m]) * up[o][:, None]).sum(2) * w).sum(1) / w.sum(1); side = np.sqrt(np.maximum(r[:, 0] ** 2 - h ** 2, 0)); need = np.zeros(n); need[o] = np.where((r[:, 0] < .035) & (side < .015), np.clip(gap - h, 0, .02), 0)
+        soft = need.copy()
+        for _ in range(6): soft = np.maximum(need, A @ soft / c)
+        x = x + (soft * free)[:, None] * up
+    return x
+
+
+def turned(T, v, t):
+    """Normals of the seated piece, turned back so that the skinning brings them where they belong. Between two thighs the
+    mixed bones also shear, and normals measured in the bind pose would come out tilted, as dark blots on the lap."""
+    return sew.unit(np.linalg.solve(T[:, :3, :3], garment.normals(v, t)[..., None])[..., 0])
+
+
+def follow(q, i4, w4, cage, seen):
+    """{pose: difference in the bind pose} of a ready-made skirt that lies on a lap the way a sewn one of its length does."""
+    r, W, x, t = seen['rig'], w4 / 255., cage['v'], cage['t']; out, new = {}, {}
+    def frames(v):          # one turning frame per point of the sewn skirt
+        n = garment.normals(v, t); d = np.zeros((len(v), 3)); [np.add.at(d, t[:, a], sew.unit(v[t[:, b]] - v[t[:, a]]) * s) for a, b, s in edges]; d = np.vstack([np.bincount(g, d[:, k]) for k in range(3)]).T[g]; u = sew.unit(d - (d * n).sum(1, keepdims=True) * n); return np.stack([u, np.cross(n, u), n], 1)
+    g = cage['weld']; up = x[:, 1]; edges = [(a, b, np.sign(up[t[:, a]] - up[t[:, b]])[:, None]) for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2))]          # downwards along the cloth
+    d, i = cKDTree(x).query(q['v'], 10); w = 1 / (d + .008) ** 2; w /= w.sum(1, keepdims=True); A0 = frames(x); local = np.einsum('nkij,nkj->nki', A0[i], q['v'][:, None] - x[i])
+    for p, o in seen['poses'].items():
+        z = o['v']; y = np.einsum('nk,nkj->nj', w, z[i] + np.einsum('nkji,nkj->nki', frames(z)[i], local)); T = moved(q['v'], affine(r, o['M']), i4, W)[1]
+        out[p] = np.linalg.solve(T[:, :3, :3], (y - T[:, :3, 3])[..., None])[..., 0] - q['v']; new[p] = o | dict(v=y, turn=turned(T, y, q['t']))
+    return out, new
+
+
 def drape(F, q, i4, w4, poses, reach, gap, above=None, steps=520):
     """{pose: difference in the bind pose} for a finished piece, and per pose the seated piece itself.
     above: metres over the hip joint where a coat starts to give way (a skirt is held by its waistband)."""
@@ -129,7 +177,7 @@ def drape(F, q, i4, w4, poses, reach, gap, above=None, steps=520):
     legs_only = hang.max() < .5                             # shorts: each leg follows its own thigh
     if legs_only: hang = sum(W[:, k] * np.isin(i4[:, k], [r.names.index(f'UpperLeg.{s}') for s in 'LR']) for k in range(4))
     arm = sum(W[:, k] * np.isin(i4[:, k], [i for i, n in enumerate(r.names) if n[:4] in ARMS and 'Leg' not in n]) for k in range(4)); x, first, e, rest, soft = threads(q); pin = hang[first] < .04 if above is None else (q['v'][first][:, 1] > r.P['UpperLeg.L'][1] + above) | (arm[first] > .3); out, seen = {}, {}
-    main = body_of(q, first); pin |= ~main; use = (~pin)[e].any(1)          # buttons and pockets ride on the cloth below, see ride()
+    fronts = crossed(q, first); main = body_of(q, first); pin |= ~main; use = (~pin)[e].any(1)          # buttons and pockets ride on the cloth below, see ride()
     front = np.zeros(len(hang)); [np.add.at(front, np.arange(len(hang)), W[:, k] * np.isin(i4[:, k], len(r.names) + np.arange(2))) for k in range(4)]; front = (front / np.maximum(hang, 1e-6))[first]
     e, rest, soft = e[use], rest[use], soft[use]
     limbs = F.bw[:, [i for i, n in enumerate(r.names) if n[:4] in ARMS and 'Leg' not in n]].sum(1) > .4; shin = F.bw[:, [i for i, n in enumerate(r.names) if n[:8] == 'LowerLeg' or n[:4] in ('Foot', 'Toe.')]].sum(1) > .5; t = F.bt[~(limbs | shin & legs_only)[F.bt].any(1)]; bi, bw = r.top4(F.bw); bw = bw / 255.
@@ -140,7 +188,7 @@ def drape(F, q, i4, w4, poses, reach, gap, above=None, steps=520):
         L = np.linalg.norm(y[e[:, 0]] - y[e[:, 1]], axis=1); squeezed = np.minimum(rest, np.maximum(L, rest * .55))          # in the crease of the hip cloth gives way instead of standing up in rolls
         S = Scene(b, t, bn, low - 2 * gap, knee - .10); near = np.full(len(y), gap); hold = np.where(pin, -1., 0.)
         z = sew.settle(y.copy(), e, squeezed, soft, np.zeros((0, 2), int), hold, y[:, 1].copy(), near, S.d.astype(float), S.lo, S.h, steps, 1, 1.6e-5, .25, 1)
-        z = smooth(z, g[q['t']], ~pin, S, gap, 24 if above == .14 else 8); z = ride(x, z, main, first, g[q['t']]); full = z[g]; k = np.linalg.solve(T[:, :3, :3], (full - T[:, :3, 3])[..., None])[..., 0] - q['v'][first][g]
+        z = smooth(z, g[q['t']], ~pin, S, gap, 24 if above == .14 else 8); z = z if fronts is None else part(z, g[q['t']], fronts, S, ~pin); z = ride(x, z, main, first, g[q['t']]); full = z[g]; k = np.linalg.solve(T[:, :3, :3], (full - T[:, :3, 3])[..., None])[..., 0] - q['v'][first][g]
         if above is None: k *= np.clip((hang - .02) / .06, 0, 1)[:, None]
-        big = np.linalg.norm(k, axis=1); k *= np.minimum(1, .9 / np.maximum(big, 1e-9))[:, None]; out[p] = k; v2 = moved(q['v'] + k, A, i4, W)[0]; seen[p] = dict(at=thighs(r, M), v=v2, body=b, normal=bn)
+        big = np.linalg.norm(k, axis=1); k *= np.minimum(1, .9 / np.maximum(big, 1e-9))[:, None]; out[p] = k; v2 = moved(q['v'] + k, A, i4, W)[0]; seen[p] = dict(at=thighs(r, M), v=v2, body=b, normal=bn, M=M, turn=turned(T, v2, q['t']))
     return out, seen

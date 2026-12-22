@@ -80,10 +80,10 @@ class Base:
 class Proxy:
     """A garment, hair, eye or shoe mesh bound to the base mesh (.mhclo)."""
 
-    def __init__(self, base, path):
-        d = np.load(path + '.npz', allow_pickle=True)
-        self.path, self.uv = path, d['texco'].astype(np.float64)
-        self.f, self.fuv = d['fvert'].astype(int), d['fuvs'].astype(int)
+    def __init__(self, base, path, mesh=None):
+        d = np.load(path + '.npz', allow_pickle=True) if mesh is None else None
+        self.path = path
+        self.uv, self.f, self.fuv = mesh or (d['texco'].astype(np.float64), d['fvert'].astype(int), d['fuvs'].astype(int))
         self.vi, self.vw, self.off, self.scale, self.dele = [], [], [], {}, []
         mode = None
         for ln in open(path + '.mhclo'):

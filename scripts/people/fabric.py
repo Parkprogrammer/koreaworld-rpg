@@ -190,10 +190,10 @@ def pucker(S, n, p, d, long, deep, sides=(-1, 1)):
         for k in range(4): a, b = p + d * s * long * k / 4, p + d * s * long * (k + 1.3) / 4; S.line(n, np.array([a, b]), .0020 + .0014 * k, -deep * (1 - k / 4.4), soft=.0014 + .0007 * k)
 
 
-def quilted(q, base, colour=(.022, .024, .030), zip_=(.03, .03, .035), puff=.013, pixels=2048):
+def quilted(q, base, colour=(.022, .024, .030), zip_=(.03, .03, .035), puff=.013, pitch=.062, pixels=2048):
     """Down jacket: filled channels, stitched lines with small puckers, a zip in front."""
     import garment
-    tops_paint.neat(q); h, lines = channels(q); g = q['weld']; c = np.bincount(g); h = (np.bincount(g, h) / c)[g]; q['v'] = q['v'] + q['n'] * (puff * h)[:, None]; q['n'] = garment.normals(q['v'], q['t'] if isinstance(q['t'], np.ndarray) else q['t'][0])
+    tops_paint.neat(q); h, lines = channels(q, pitch); g = q['weld']; c = np.bincount(g); h = (np.bincount(g, h) / c)[g]; q['v'] = q['v'] + q['n'] * (puff * h)[:, None]; q['n'] = garment.normals(q['v'], q['t'] if isinstance(q['t'], np.ndarray) else q['t'][0])
     S = Sheet(q, colour, pixels); S.noise(.03, .03); R = S.R
     for n, P in q['panels'].items():
         lo, hi = P.p.min(0), P.p.max(0)

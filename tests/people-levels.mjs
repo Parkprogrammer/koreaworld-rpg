@@ -1,5 +1,6 @@
 // Distance levels of the realistic people: the shared stores, the rewritten shaders and, where the built packs are at hand
 // (PEOPLE_PACKS=<folder>), the triangle count of every level and the size of the closest one.
+import { keepsColour } from '../public/people/wardrobe.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -19,8 +20,8 @@ import { castLooks } from '../public/people/walkers.js';
   const rows = list => { const out = []; for (let i = 0; i < list.length; i += 3) for (let k = 0; k < list[i + 2]; k++) out.push([list[i], list[i + 1] + k]); return out; }, who = r => put[place[r * 16 + 12]], check = (list, want) => { const got = rows(list); assert.equal(new Set(got.map(g => g[1])).size, got.length, 'nobody twice'); assert.equal(got.length, all.filter(want).length); for (const [mesh, r] of got) { const w = who(r); assert(want(w)); assert(Math.abs(place[r * 16 + 4] - w.x + 5) < 1e-4); if (mesh !== square) assert.equal(mesh, !w.seen || 850 / w.d < 9 ? shapes[w.m].mesh.soft : shapes[w.m].mesh); const s = shapes[w.m]; assert(Math.abs(place[r * 16 + 10] - s.info.scale * s.look.scale) < 1e-6); } };
   check(c.farMany, w => w.seen); check(c.shadowMany, w => w.d < 110); check(c.underMany, w => w.seen && w.d < 70); assert(c.farMany.length / 3 <= members * 4, 'at most two runs a shape and size'); assert.equal(c.count.far, all.filter(w => w.seen).length);
   // the cast: every body type is there early, everybody can be dyed, and it is the same cast every time
-  const ids = ['kr-office-m', 'kr-office-f', 'kr-youth-m', 'kr-youth-f', 'kr-worker', 'kr-senior-m', 'kr-senior-f', 'kr-child-boy', 'kr-child-girl'].map(id => ({ id })), cast = castLooks(ids, 1, 'w');
-  assert.equal(new Set(cast.slice(0, ids.length).map(m => m.arch)).size, ids.length); assert.deepEqual(castLooks(ids, 1, 'w'), cast); assert(castLooks(ids, .6, 's').length < cast.length); for (const { look } of cast) { const worn = [...look.wear.map(w => w.name), look.shoes.name]; for (const k of ['top', 'bottom', 'shoes']) assert(worn.includes(look.dye[k]), k); }
+  const ids = ['kr-office-m', 'kr-office-f', 'kr-youth-m', 'kr-youth-f', 'kr-worker', 'kr-senior-m', 'kr-senior-f', 'kr-child-boy', 'kr-child-girl'].map(id => ({ id })), cast = castLooks(ids, 1, { season: 'w' });
+  assert.equal(new Set(cast.slice(0, ids.length).map(m => m.arch)).size, ids.length); assert.deepEqual(castLooks(ids, 1, { season: 'w' }), cast); assert(castLooks(ids, .6, { season: 's' }).length < cast.length); for (const { look } of cast) { const worn = [...look.wear.map(w => w.name), look.shoes.name]; for (const k of ['top', 'bottom', 'shoes']) assert(worn.includes(look.dye[k]) || k === 'shoes' && keepsColour(look.shoes.name), k); }
 }
 
 // Store: random comings and goings never overlap, and everything given back joins up again

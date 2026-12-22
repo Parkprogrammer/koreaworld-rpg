@@ -2,7 +2,7 @@
 // air, landing, sitting, swimming, fidgeting); this turns that into recorded clips and gestures. What a place wants done with
 // the hands comes from the place itself: `st.seat.doing`, or `st.doing` at the wheel, as { do: 'stir', side, arg, table, height, sit, lie, upright, still, off }.
 // Today's avatar ignores both.
-import { getStage, season } from './stage.js';
+import { getStage, air } from './stage.js';
 import { createSolo } from './actor.js';
 import { lookFrom } from './wardrobe.js';
 import { gesture } from './gestures.js';
@@ -25,7 +25,7 @@ export async function createPlayer(host) {
     const id = current(); let n = null; if (id !== 'me') for (let i = 0; i < 20 && !(n = npc()?.life?.n); i++) await wait(100);
     const key = JSON.stringify(profile), who = n ? n.streetId || n.uuid : ''; if (who !== citizen) { citizen = who; first = key; }
     const a = n && npc()?.crowd?.find?.(x => x.npc?.uuid === who), arch = n && (a?.arch || pickCitizenArchetype(n));
-    const look = lookFrom(profile, n ? { id: who, age: +n.age || undefined, ...(key === first && { season: season(), job: arch?.split('-')[1] }) } : {});
+    const look = lookFrom(profile, n ? { id: who, age: +n.age || undefined, ...(key === first && { ...air(), job: arch?.split('-')[1] }) } : {});
     if (indoors) look.shoes = { name: 'slides', tint: '#8f8a82' };          // nobody wears street shoes in a Korean home
     return { look, id: who };
   }
