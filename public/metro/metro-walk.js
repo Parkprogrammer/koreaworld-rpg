@@ -1,5 +1,6 @@
 import { connectHubs, hubPassage, publicDoor, railRoom, railDoors } from './rail-hubs.js';
-import { railNetwork, railAlignment, railLines } from './intercity.js';
+import { railNetwork, railAlignment, railLines, intercityGround } from './intercity.js';
+import { railReserve } from './rail-reserve.js';
 import { railEntrances } from './rail-entry.js';
 import { corridors } from './intercity-tracks.js';
 import { concourse, joinConcourse, entryLine, hallLine, entrySlope, levelGate } from './metro-concourse.js';
@@ -32,7 +33,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   citizens, interact, riding, stations, otherExits, services, lineInfo:metroLine, origin, streamer, ground, holes, pavement, tracePass, quality, onJourney, toast, modal, showMap }) {
   const clock=serviceClock();
   const rail=railNetwork(origin);
-  const intercity=createTimetable(rail.stations,rail.services,ground,(a,b,line)=>railAlignment(a,b,line,corridors));
+  const intercity=createTimetable(rail.stations,rail.services,intercityGround(ground),(a,b,line)=>railAlignment(a,b,line,corridors));
   connectHubs(rail.stations,stations);
   const portals=railEntrances(T,scene,boxes,rail.stations,streamer,surfaceAt,stations);
   const lineInfo=id=>railLines[id] || metroLine(id);
@@ -187,6 +188,17 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
   }
   function dockAt(t,i) {
     const deck=t.run.platforms[i];
+    if(t.run.order[i].intercity && streamer?.reserveRail) {
+      const space=streamer.rail??railReserve(surfaceAt);
+      let changed=false;
+      for(const j of [i-1,i]) {
+        const track=t.run.tracks[j];
+        if(!track) continue;
+        const pair=[t.run.order[j].id,t.run.order[j+1].id].sort().join('/');
+        if(space.add(track,t.line.id+'/'+pair)) changed=true;
+      }
+      if(changed) streamer.reserveRail(space);
+    }
     t.view.dock(deck,t.run,i);
     const host=t.view;
     const station=t.run.order[i],table=timetable(station);
@@ -1138,7 +1150,22 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     const outside=(t.outdoor || t.ride?.daylight) && !t.cross, clear=renderer.autoClear, background=view.scene.background;
     try {
       if (outside) {
-        renderer.render(scene,camera);
+        // Detailed terrain loads independently of the timetable. Keep
+        // the exterior eye above it without moving the train, passengers
+        // or platform. Ease back down after leaving a raised tile.
+        const eye=camera.position,y=eye.y,r=t.ride;
+        try {
+          if(r && t.station.intercity && r.speed>0) {
+            // Regional viaducts are separate meshes above the terrain.
+            const deck=r.bridge && scene.userData.railNear?.deck?.(eye.x,eye.z,3.5);
+            const floor=Math.max(surfaceAt(eye.x,eye.z)+2.12,deck?deck[2]+1.44:-Infinity);
+            r.exteriorLift=Math.max(0,floor-r.pose.y,(r.exteriorLift || 0)*Math.exp(-10*t.frameDt));
+            eye.y+=r.exteriorLift;
+          }
+          renderer.render(scene,camera);
+        } finally {
+          eye.y=y;
+        }
         renderer.autoClear=false;
         renderer.clearDepth();
         view.scene.background=null;

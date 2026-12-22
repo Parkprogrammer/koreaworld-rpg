@@ -371,6 +371,9 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
     let northTracks;
+    // The ride renderer supplies its own contact wire. Keep separate
+    // trackside equipment on parallel lines and on other levels.
+    const reserve=window.__game?.streamer?.rail;
     const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = []; kG.clear();
     // Han bridges are drawn by the river renderer and clipped from
     // railway tiles. Index both sources without duplicating any decks.
@@ -564,7 +567,8 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           }
         }
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
-        if (!p.kpTram && !scene.userData?.conductorRail?.(a[0],a[1])) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
+        if (!p.kpTram && !scene.userData?.conductorRail?.(a[0],a[1]) &&
+            !reserve?.blocked((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+5.45,1.15,.1)) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
       }
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
       //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
@@ -741,7 +745,15 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       masts = new THREE.InstancedMesh(mgeo, mmat, ms.length); masts.name = 'railway-masts'; masts.frustumCulled = false;
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
       // 전주 받침 높이: 지상은 땅, 고가 위는 저장된 상판 높이(땅보다 3 m 넘게 높으면)
-      ms.forEach((m, i) => { const g = gnd(m[0], m[1], m[2]), y = m.kr ? (m.br ? kNear(m[0], m[1], 5)?.[2] ?? g : g) : Math.max(m[2] - g > 3 ? m[2] : g, approachY(m[0],m[1])); masts.setMatrixAt(i, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one)); });
+      let count=0;
+      for(const m of ms) {
+        const g=gnd(m[0],m[1],m[2]);
+        const y=m.kr ? (m.br ? kNear(m[0],m[1],5)?.[2] ?? g : g) :
+          Math.max(m[2]-g>3 ? m[2] : g,approachY(m[0],m[1]));
+        if(reserve?.blocked(m[0],m[1],y,7,.35)) continue;
+        masts.setMatrixAt(count++, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one));
+      }
+      masts.count=count;
       scene.add(masts);
     }
     if (SL.length) {
@@ -841,7 +853,7 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
           dirty = 1; kick();
         } }, () => ST.delete(t));
       }
-      const k = Math.round(px / 250) + ',' + Math.round(pz / 250), now = performance.now();
+      const k = Math.round(px / 250) + ',' + Math.round(pz / 250) + ',' + (window.__game?.streamer?.rail?.version || 0), now = performance.now();
       if (k != key) { key = k; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
       // 타일이 도착하면 만들던 것을 끝낸 뒤 다시 만든다(도착할 때마다 처음부터 다시 하면 끝나지 않는다)
       if (!gen && dirty) { dirty = 0; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
