@@ -2,6 +2,8 @@ name: Quality Gate CI
 on:
   pull_request:
     branches: [main]
+  # The merge train starts it on a commit that joins several PRs onto main.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -94,7 +96,8 @@ jobs:
 
   # One required status, whatever the plan selected.
   verify:
-    if: always()
+    # A cancelled run must not wait for a runner and hold back the next one.
+    if: ${{ !cancelled() }}
     needs: [plan, build, checks]
     runs-on: ubuntu-latest
     steps:
