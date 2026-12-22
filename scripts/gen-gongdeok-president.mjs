@@ -33,7 +33,7 @@ for(const t of pair){
   const site={...t,id:'gongdeok-president-'+unit,
     name:'롯데캐슬 프레지던트 '+unit+'동',english:'Lotte Castle President '+unit,
     gu:'마포구',sign:String(unit),letters,tile:'-5_4',lobby:t.index,ry,
-    ground:heightAt,unitsPerMetre:180,r:56,panelOpacity:.26,
+    ground:heightAt,unitsPerMetre:180,r:56,
     origin:[c*u-s*v,c*v+s*u],floors:40,dem,
     base:+(43.1-dem).toFixed(3),h:+(163.5-dem).toFixed(3),
   };

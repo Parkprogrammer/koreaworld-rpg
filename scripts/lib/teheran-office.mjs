@@ -1,4 +1,5 @@
 // Facade and roof details shared by the offices, in site-local metres.
+import {signStrips} from './sign-strokes.mjs';
 import { retailMesh } from './myeong-retail.mjs';
 import { officeGlass } from './teheran-glass.mjs';
 
@@ -58,6 +59,13 @@ export function officeKit(site,facade) {
     wall.extrusion(start-.45*k,s*2-start+.45*k,y-k,y+height+k,d-.08,d,0x233647,steel);
     wall.surface(s*2-start+.45*k,start-.45*k,y-k,y+height+k,d-.08,edge);
     for(let i=0;i<text.length;i++)for(const path of (site.letters?.[text[i]]??outlines[text[i]]).split('/')) {
+      if(site.joinLetters){
+        for(const quad of signStrips(path,site.strokeRadius??.54)){
+          const x=s*2-start-11*i*k;
+          face(quad.map(([u,v])=>wall.p(x-u*k,y+height+v*k,d+.036)),uv('light'));
+        }
+        continue;
+      }
       let last;
       for(const xy of path.split(' ')) {
         const a=start+(11*i+parseInt(xy[0],16))*k,b=y+height-parseInt(xy[1],16)*k;

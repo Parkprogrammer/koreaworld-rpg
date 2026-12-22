@@ -350,7 +350,7 @@ const owners = [
   [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-2_[89]|height_-1_4)\.bin)$/, ['yongsan-central']],
   [/^(?:scripts\/(?:gen-raemian-yongsan|lib\/(?:raemian-yongsan(?:-(?:glass|arcade|bridge|shaft))?|highrise-site|retail-install|myeong-retail|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/raemian-yongsan-[ab]\.glb)$/, ['raemian-yongsan']],
   [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-2_8|height_-1_4)\.bin)$/, ['raemian-yongsan']],
-  [/^(?:scripts\/(?:gen-gongdeok-president|lib\/(?:gongdeok-(?:president|wings|crown|hotel|glass|grade)|highrise-site|retail-install|myeong-retail|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/gongdeok-president-10[12]\.glb)$/, ['gongdeok-president']],
+  [/^(?:scripts\/(?:gen-gongdeok-president|lib\/(?:gongdeok-(?:president|wings|crown|hotel|glass|grade)|sign-strokes|highrise-site|retail-install|myeong-retail|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/gongdeok-president-10[12]\.glb)$/, ['gongdeok-president']],
   [/^(?:src\/(?:streamer|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-5_4|height_-3_2)\.bin)$/, ['gongdeok-president']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_(?:19|20)_-(?:7|8)|height_(?:9|10)_-4)\.bin)$/, ['mangu-road']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-10_16|height_-5_8)\.bin)$/, ['boramae-park', 'boramae-east']],

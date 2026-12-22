@@ -4,8 +4,33 @@ import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {heightAt} from '../scripts/bake-props.mjs';
 import {checkFittedTowers} from './helpers/fitted-towers.mjs';
+import {retailMesh} from '../scripts/lib/myeong-retail.mjs';
+import {signStrips} from '../scripts/lib/sign-strokes.mjs';
 
-const pair={detail:true,meshes:3,floors:40,tile:'-5_4'};
+// At every corner of the 0, adjacent illuminated strokes share both
+// vertices. An extended square on every strip left spikes on the sign.
+const loop=signStrips('31 71 82 89 7a 3a 29 22 31',.54);
+assert.equal(loop.length,8);
+for(const [j,[a,b,c,d]] of loop.entries()){
+  const next=loop[(j+1)%loop.length];
+  assert.deepEqual(b,next[0]);
+  assert.deepEqual(c,next[3]);
+  const length=Math.hypot(b[1]-a[1],b[0]-a[0]);
+  const area=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
+  assert.ok(Math.abs(area/length-1.08)<1e-6);
+}
+assert.throws(()=>signStrips('21 21',.52),/empty sign stroke/);
+
+// A configured clear pane without any faces used to write a zero-count
+// accessor, which cannot be read by strict glTF importers.
+const blank=retailMesh('empty',0,0,{panelOpacity:.26,meshopt:false});
+const triangle=[[0,0,0],[0,1,0],[1,1,0]];
+blank.face(triangle,0xffffff);
+blank.face(triangle,[[0,0],[0,1],[1,1]]);
+await assert.rejects(blank.finish(new Uint8Array()),/empty material batch empty-panes/);
+
+
+const pair={detail:true,meshes:2,floors:40,tile:'-5_4'};
 const sites=new Map([
   ['gongdeok-president-101',{...pair,index:216,center:[-2446.048,2409.306],address:[-2446,2409],
     landing:[2.761,2.573,152.5],inward:[-1,-.013]}],

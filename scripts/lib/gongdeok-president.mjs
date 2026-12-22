@@ -35,7 +35,7 @@ function lobby(k,top){
 }
 
 export async function president(site){
-  const kit=officeKit(site,presidentGlass(site.unit));
+  const kit=officeKit({...site,joinLetters:true},presidentGlass(site.unit));
   const {x,z,ry,ground,origin,dem,axis}=site;
   const c=Math.cos(ry),s=Math.sin(ry);
   const world=(u,v)=>[x+c*u+s*v,z+c*v-s*u];
