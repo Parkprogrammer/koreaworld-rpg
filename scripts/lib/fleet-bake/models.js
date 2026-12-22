@@ -90,7 +90,8 @@ const solidRoots=new WeakSet();
 function solidPart(g,name,s,pivot=[0,0,0]){
   if(!s.p.length)return null;
   if(name==="body")s.cull(); // 문과 유리는 따로 있는 부품이라 가리는 쪽에 들지 않는다
-  const geom=s.geometry({mid:level==='~std',far:level==='~far'});geom.translate(-pivot[0],-pivot[1],-pivot[2]);solidRoots.add(g);
+  const light=level==='~far'||level&&name==="shuttle-interior"; // 버스 실내는 열린 문으로만 보인다
+  const geom=s.geometry({mid:level&&!light,far:light});geom.translate(-pivot[0],-pivot[1],-pivot[2]);solidRoots.add(g);
   const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=(name==="body");mesh.receiveShadow=true;g.add(mesh);return mesh;
 }
 const WORK={dump:Trucks.dump,excav:Trucks.excavator,container:Trucks.container,mixer:Trucks.mixer,tow:Trucks.tow,crane:Trucks.crane};
@@ -788,6 +789,8 @@ function create(id,finish,batchDoors=false){
   return model;
 }
 // detail: 트럭, 버스, 작업차의 일반("~std"), 멀리("~far") 버전
+// 부품을 나눈 채로 그린 일반("~std"), 멀리("~far") 형상. 직접 모는 트럭과 버스의 가벼운 파일(light-cars.js)에 쓴다
+function createLevel(id,detail){level=detail;try{return template(id).clone(true);}finally{level="";}}
 function parkedGeometry(id,finish,detail=""){
   if(detail){level=detail;try{return parkedLevel(id,finish);}finally{level="";}}
   return parkedLevel(id,finish);
@@ -928,5 +931,5 @@ function occupant(root,index,visible){
   }
   if(m)m.visible=!!visible;
 }
-export { specs, create, parked, parkedGeometry, enableDoorBatches, batchDoorDamage, door, doorKey, roof, thrust, occupant, seat, entry };
-export default { specs, create, parked, parkedGeometry, enableDoorBatches, batchDoorDamage, door, doorKey, roof, thrust, occupant, seat, entry };
+export { specs, create, createLevel, parked, parkedGeometry, enableDoorBatches, batchDoorDamage, door, doorKey, roof, thrust, occupant, seat, entry };
+export default { specs, create, createLevel, parked, parkedGeometry, enableDoorBatches, batchDoorDamage, door, doorKey, roof, thrust, occupant, seat, entry };

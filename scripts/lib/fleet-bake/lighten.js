@@ -71,7 +71,7 @@ export function outside(p, step = .008) {
 // 삼각형이 most개 안에 들 때까지 오차를 키운다. 60 m에서 한 픽셀은 6 cm쯤이다.
 export function farGeometry(geo, most) {
   const g = plainWheels(geo.index ? geo.toNonIndexed() : geo);
-  for (let e = .025; ; e += .0025) { const r = reduce(g, e, false); if (r.attributes.position.count <= most * 3 || e > .05) return r; }
+  for (let e = .025; ; e += .0025) { const r = reduce(g, e, false); if (r.attributes.position.count <= most * 3 || e > .07) return r; }
 }
 // 일반 형상: 문틈 선을 남기고, 삼각형이 most개 안에 들 때까지만 합친다.
 export function stdGeometry(geo, most) {
@@ -123,9 +123,9 @@ function plainWheels(g) {
   for (const [name, a, b] of [['position', P, p], ['normal', N, m], ['color', K, c]]) out.setAttribute(name, new A(new Float32Array(keep(a).concat(b)), 3));
   return out;
 }
-function reduce(geo, error, lines) {
+function reduce(geo, error, lines, visible) {
   const g = geo.index ? geo.toNonIndexed() : geo, { position, normal, color } = g.attributes;
-  const seen = outside(position.array), P = position.array;
+  const seen = visible ? visible.slice() : outside(position.array), P = position.array;
   // 문틈 같은 1 cm 안쪽의 검은 선은 멀리서 점점이 끊겨 반짝이므로 뺀다.
   if (!lines) for (let t = 0; t < seen.length; t++) if (color.array[t * 9] < .0055 && color.array[t * 9 + 2] < .0065) {
     const e = [0, 1, 2].map(k => [0, 1, 2].map(j => P[t * 9 + (k + 1) % 3 * 3 + j] - P[t * 9 + k * 3 + j])), [a, b] = e;
@@ -143,4 +143,28 @@ function reduce(geo, error, lines) {
   const out = g.clone();
   for (const [k, v] of [['position', r.p.concat(w.p, l.p)], ['normal', r.n.concat(w.n, l.n)], ['color', r.c.concat(w.c, l.c)]]) out.setAttribute(k, new position.constructor(new Float32Array(v), 3));
   return out;
+}
+
+// 플레이어가 모는 차: 문이 열리고 안이 보이므로 부품을 나눈 채로 줄이고 실내도 남긴다. 닫힌 차에서 안 보이는 면은 더 크게 줄인다.
+// parts: [{geo, world}] 로컬 좌표 형상과 차 좌표로 옮긴 꼭짓점. wheel이면 혼자 돌아가므로 차체에 가린 면도 남긴다.
+export function lightParts(parts, most) {
+  const flat = new Float32Array(parts.reduce((n, q) => n + q.world.length, 0)); let at = 0;
+  for (const q of parts) { flat.set(q.world, at); q.at = at / 9; at += q.world.length; }
+  const seen = outside(flat), join = (a, b) => { const g = a.clone(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new a.attributes[k].constructor(new Float32Array([...a.attributes[k].array, ...b[k[0]]]), 3)); return g; };
+  for (const q of parts) {
+    const { position, normal, color } = q.geo.attributes, n = position.count / 3;
+    q.seen = q.wheel ? new Uint8Array(n).fill(1) : seen.slice(q.at, q.at + n);
+    const pick = a => a.array.filter((_, i) => !q.seen[i / 9 | 0]), p = pick(position), c = pick(color);
+    q.rest = p.length ? simplify({ p, n: pick(normal), c, m: Float64Array.from({ length: p.length / 9 }, (_, i) => paintOf(c, i * 9)) }, .02, { normal: .02, color: .12, prune: true }) : { p: [], n: [], c: [] };
+  }
+  for (let e = .004; ; e += .001) {
+    const out = parts.map(q => join(reduce(q.geo, e, true, q.seen), q.rest));
+    if (out.reduce((n, g) => n + g.attributes.position.count, 0) <= most * 3 || e > .02) return out;
+  }
+}
+// 저장 형식의 8비트 색을 거치며 어긋난 타이어와 등 색을 원래 값으로 되돌린다.
+export function snapPaint(color) {
+  const byte = v => Math.round(Math.max(0, v) ** (1 / 2.2) * 255), list = [...RUBBER, ...LAMP].map(c => [c, c.map(byte).join()]);
+  for (let i = 0; i < color.length; i += 3) { const k = [0, 1, 2].map(j => byte(color[i + j])).join(), hit = list.find(q => q[1] === k); if (hit) color.set(hit[0], i); }
+  return color;
 }

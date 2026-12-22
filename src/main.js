@@ -991,16 +991,22 @@ function drawWorld() {
   }
   drawScene();
 }
+// 고른 프레임 간격 (번들 밖 lib/frame-pacer.js). 실기기에서 더 빠르고 고르다고 확인될 때까지 ?pace=1일 때만 켠다.
+let pacer = null;
+if (qP.get('pace') === '1') import(/* @vite-ignore */ new URL('lib/frame-pacer.js', D.baseURI).href).then(m => { pacer = G.pacer = m.framePacer({ phone: isCL }); }, () => {});
 function loop(now) {
   requestAnimationFrame(loop);
   if (D.hidden || contextLost || !warmFrames.ready()) return;
-  if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now)) return; }
+  else if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  const t0 = performance.now();
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
   stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); drawWorld();
   G.phonePreview?.(renderer.domElement);
   exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  pacer?.judge(performance.now() - t0);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 
@@ -1008,7 +1014,7 @@ const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt,
 const G = {
   get worldFrames() { return worldFrames; },
   settleScene: timeout => getLazy().then(lazy => lazy.settle(timeout)),
-  get snu() { return zones.get('snu'); }, get perf() { return env.perf; },
+  get snu() { return zones.get('snu'); }, pacer: null, get perf() { return env.perf; },
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,

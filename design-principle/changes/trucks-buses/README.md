@@ -42,6 +42,9 @@ Medium graphics and above draw the detailed version up close, the normal one a l
 | 이동식 크레인 / Mobile crane | 12,596 | 10,432 | 2,772 | 25 m, 60 m |
 | 굴착기 / Excavator | 6,371 | 6,371 | 2,124 | 25 m, 60 m |
 | 소방차 / Fire engine | 13,729 | 11,836 | 2,356 | 25 m, 60 m |
+| 직접 모는 1톤 탑차 / Drivable box truck | 6,504 | 5,204 | 1,659 | 25 m, 60 m |
+| 직접 모는 셔틀버스 / Drivable shuttle bus | 14,701 | 8,566 | 1,489 | 25 m, 60 m |
+| 직접 모는 소방차 / Drivable fire engine | 13,729 | 9,754 | 2,356 | 25 m, 60 m |
 | 시내버스 / City bus | 12,116 | 8,473 | 1,545 | 25 m, 60 m |
 | 고속버스 / Express coach | 9,730 | 7,836 | 1,408 | 25 m, 60 m |
 | 농가 1톤 트럭 / Farm truck | 7,454 | 5,127 | 1,667 | 44 m, 110 m |

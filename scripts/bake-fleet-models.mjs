@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import { setFleetSpecs, FLEET_ORDER } from '../src/fleet/specs.js';
 import { createPacker } from './lib/fleet-bake/packer.js';
 import { setFleetDetails } from './lib/fleet-bake/details.js';
+import { bakeLightCars } from './lib/fleet-bake/light-cars.js';
 import { farGeometry, stdGeometry } from './lib/fleet-bake/lighten.js';
 
 const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
@@ -23,12 +24,14 @@ globalThis.document = {
   createElement: () => ({
     width: 0,
     height: 0,
-    getContext: () => new Proxy({}, { get: () => () => {} }),
+    getContext: () => new Proxy({}, { get: () => () => ({ e: 0 }) }),
   }),
 };
 
 const FM = await import('./lib/fleet-bake/models.js');
 
+const LARGE = /^(truck_1t|shuttle|firetruck)$/; // 일반 형상 10,000개까지인 차
+const triangles = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); return n; };
 
 function matIdOf(m) {
   if (m.map) return 4; // patrolPrint
@@ -77,11 +80,16 @@ const fleetModels = {};
 for (const id of FLEET_ORDER) {
   if (id === 'plane_4s' || id === 'heli' || id === 'airliner') continue; // 하늘 기체는 scripts/bake-aircraft-models.mjs가 굽는다
   const root = FM.create(id);
+  // 일반 형상 한도를 넘는 차는 가벼운 형상을 따로 받는다(userData.light, public/app-ext/fleet-light.js)
+  // 트럭과 버스는 가벼운 1톤 탑차도 멀리 형상이 있어야 하므로 모두 받는다
+  if (LARGE.test(id) || triangles(root) > 5000) root.userData.light = 1;
   fleetModels[id] = packNode(root, fleetPacker);
 }
 const fleetBin = fleetPacker.serialize(fleetModels);
 const fleetOut = 'public/models/fleet-pack.fmb';
 fs.writeFileSync(fleetOut, fleetBin);
+// 직접 모는 차의 일반, 멀리 형상(차마다 한 파일, 필요할 때만 받음)
+await bakeLightCars({ fleetModels, createPacker, packNode, large: LARGE, draw: FM.createLevel });
 
 // 2) Bake traffic-pack.fmb (17 AI traffic parked geometries)
 const trafficPacker = createPacker();
@@ -133,7 +141,6 @@ for (const [id, finish, look = finish] of trafficSpecs) {
 }
 // 형상은 세 단계다(src/traffic/index.js). 원래 키: 디테일한 형상(중화질 이상, 25 m 안), "~std": 일반 형상(25 ~ 60 m, 저화질은 가까이도), "~far": 60 m 밖.
 // 일반 형상은 승용차와 이륜차 5,000개, 트럭과 버스 10,000개를 넘지 않게, 먼 형상은 그 30%로 굽는다. 이미 그 안이면 원래 형상을 같이 쓴다.
-const LARGE = /^(truck_1t|shuttle|firetruck)$/;
 for (const [id, finish, look = finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default'), near = FM.parkedGeometry(id, look), n = g => (g.index?.count ?? g.attributes.position.count) / 3;
   const most = LARGE.test(id) ? 10000 : 5000;
