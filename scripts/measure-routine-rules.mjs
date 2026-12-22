@@ -48,7 +48,7 @@ function person(c, uuid) {
   const wp = planForDay(n, false, '2027-01-06', false, Date.UTC(2027, 0, 6)), wi = wp.findIndex(r => r[2] === 'work_focus');
   const com = wi > 0 && wp[wi - 1][2] === 'commute_transit' ? (wp[wi - 1][1] - wp[wi - 1][0]) * 60 : null;
   const D = DAYS.length;
-  return { com, g: group(c.age), lei: lei / D, sport: sport / D, out: out / D, outW: outW / D, hike: hike / D, nap: nap / D, home: home / D, wake, wakes, sleep: sleep / D, week: work / 4, worker: n.planW.some(r => r[2] === 'work_focus') };
+  return { com, age: c.age, g: group(c.age), lei: lei / D, sport: sport / D, out: out / D, outW: outW / D, hike: hike / D, nap: nap / D, home: home / D, wake, wakes, sleep: sleep / D, week: work / 4, worker: n.planW.some(r => r[2] === 'work_focus') };
 }
 const stat = a => { const n = a.length, m = a.reduce((x, y) => x + y, 0) / n; return { n, m, se: Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, n - 1) / n) }; };
 const one = base.map(c => person(c, c.uuid));
@@ -63,6 +63,12 @@ for (const g of Object.keys(SURVEY)) {
 for (const [name, set] of [['125명', one], ['큰 표본', all]]) {
   const w = set.filter(o => o.worker).map(o => o.week), s = stat(w), share = f => (100 * w.filter(f).length / w.length).toFixed(1) + '%';
   console.log(`일하는 사람 (${name}, ${w.length}명): 주 ${s.m.toFixed(1)}시간 (표준편차/√인원 ${s.se.toFixed(1)}), 36시간 미만 ${share(h => h < 36)}, 52시간 초과 ${share(h => h > 52)}, 53시간 이상 ${share(h => h >= 53)}, 모든 사람 하루 평균 ${(set.reduce((x, o) => x + o.week, 0) / set.length / 7).toFixed(2)}시간`);
+}
+// 나이대별 일하는 사람 비율. 조사값: 55~64세 고용률 69.9% (2024년), 서울 65세 이상 근로 활동 44.1% (2024년 서울시 노인실태조사, 기사 한 건으로 확인한 값).
+//   사본은 난수만 다르고 직업은 원본과 같아서, 큰 표본에서 달라지는 것은 해시로 고르는 어르신 일자리 몫뿐이다.
+for (const [name, set] of [['125명', one], ['큰 표본', all]]) {
+  const band = (lo, hi) => { const g = set.filter(o => o.age >= lo && o.age < hi), k = g.filter(o => o.worker).length, q = k / g.length; return `${(100 * q).toFixed(1)}% (${k}/${g.length}, 표준편차/√인원 ${(100 * Math.sqrt(q * (1 - q) / g.length)).toFixed(1)})`; };
+  console.log(`일하는 사람 비율 (${name}): 55~64세 ${band(55, 65)} (조사 69.9%), 65세 이상 ${band(65, 200)} (조사 44.1%), 그 가운데 65~74세 ${band(65, 75)}, 75세 이상 ${band(75, 200)}`);
 }
 // 그 밖의 양 (큰 표본, 하루 평균). 조사값: 2024년 생활시간조사 여가 5시간 8분 가운데 미디어 2시간 45분, 스포츠와 레포츠 35분 (집 밖 여가는 많아야 2.4시간),
 //   국민건강영양조사 2021년 하루 1회 이상 외식률 25.5%, 산림청 2021년 등산 실태조사 매일 등산 2.2%. 낮잠과 종일 집에 있는 날의 공표값은 찾지 못했다.
