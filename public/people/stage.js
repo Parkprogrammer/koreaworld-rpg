@@ -9,10 +9,13 @@ import { createLevels } from './levels.js';
 import { createProps } from './props.js';
 import { city } from './materials.js';
 import { createHeld } from './held.js';
+import { createFarThings } from './far-things.js';
+import { createDogs } from './dogs.js';
 import { lookFrom } from './wardrobe.js';
 import { createDriver, createSolo, skeletonView } from './actor.js';
 import { reason, onGiveUp, giveUp, lacking, starting, createShaderCheck } from './switch.js';
 
+const DOGS = new URL('../avatar-assets/dogs.bin', import.meta.url).href;
 const PACKS = new URL('../people-packs/', import.meta.url).href, MOTION = new URL('../avatar-assets/motion.bin', import.meta.url).href;
 const RUSH = 20000; // ms after the first person: until then pictures start in their small version, so the world loads first
 const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
@@ -35,17 +38,17 @@ export function season() { const t = globalThis.__game?.weather?.liveData?.tempC
 async function open() {
   const { THREE, renderer, camera, scene } = globalThis.__game, bank = await loadMotion(MOTION), shelf = createShelf(PACKS), later = new Promise(ok => setTimeout(ok, RUSH)), pictures = createPictures({ THREE, renderer, base: PACKS, shelf, later }), people = createPeople({ THREE, base: PACKS, pictures, pack: createStore(PACKS, undefined, { shelf, room: 40e6, open: pictures.open }) }), props = createProps({ THREE });
   const levels = await createLevels({ THREE, renderer, camera, base: PACKS, motion: MOTION, bank, people, pictures, quality: plainView() ? 'phone' : 'high' }), extras = new Set(), shaders = createShaderCheck(renderer); let before = performance.now(), closed = false;
-  const held = createHeld({ THREE, props, group: levels.group }); scene.add(levels.group);
+  const held = createHeld({ THREE, props, group: levels.group }), dogs = createDogs({ THREE, group: levels.group, camera, url: DOGS }), far = createFarThings({ THREE, bank, props, held, levels }); scene.add(levels.group);
   const stage = {
-    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); levels.dispose(); pictures.dispose(); },
-    THREE, bank, people, props, levels, held,
+    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); },
+    THREE, bank, people, props, levels, held, dogs, far,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // once a frame, after everybody has moved
     finish() {
       if (closed) return;
       const k = ({ night: 1, sunset: .35 }[globalThis.__game?.env?.tod] || 0) * (renderer.shadowMap.enabled ? 1 : 1.8); for (let i = 0; i < 3; i++) city.value[i] = CITY[i] * k;
-      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); levels.update(dt); held.end(); shaders();
+      const now = performance.now(), dt = Math.min(.25, (now - before) / 1000); before = now; for (const e of extras) e.follow(); people.clock.value += dt; held.begin(dt); far.begin(dt); levels.update(dt); held.end(); shaders();
     },
 
     // the player and other single bodies in full detail

@@ -3,6 +3,8 @@
 import { samplePose, applyPose, makePose, mixPose } from '../avatar/motion-clips.js';
 import { skirts } from './people.js';
 import { createHands } from './hands.js';
+import { createPoser } from './poser.js';
+import { at as moment } from './gestures.js';
 import { LIVE_BONES } from './batch.js';
 import { FAR_BONES } from './parts-layout.js';
 
@@ -18,13 +20,14 @@ export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, s
   const parent = Int16Array.from(list, b => (b.parent ? list.findIndex(x => x.name === b.parent) : -1)), inverse = new Float32Array(n * 12), W = new Float32Array(n * 12), L = new Float32Array(12);
   list.forEach((b, i) => inverse.set(invert(b.bindP, b.bindQ), i * 12));
   const names = list.map(b => b.name), shared = farNames(bank, names).map(x => names.indexOf(x)), far = new Float32Array(FAR_BONES * 12); if (rig) farNames(bank, rig.bones.map(b => b.name)).forEach((x, i) => { const b = rig.bones.find(y => y.name === x); far.set(invert(b.bindP, b.bindQ).map(v => v * scale), i * 12); });
-  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt, Object.entries(seats).map(([name, at]) => ({ name, at })), knees) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }), headAt = list.findIndex(b => b.name === 'Head'), spot = [0, 0, 0]; let held = null;
+  const hang = skirt >= 0 ? skirts(THREE, bones, list, skirt, Object.entries(seats).map(([name, at]) => ({ name, at })), knees) : null, pose = makePose(bank), before = makePose(bank), hands = createHands(list, bones, { seed, age }), headAt = list.findIndex(b => b.name === 'Head'), spot = [0, 0, 0]; let held = null, poser = null;
   const body = {
     bones, hands, leg, bodyY, names,
     // clip and phase, and for a moment the clip before it
     play(clip, phase, last, lastPhase, k = 1) {
       samplePose(clip, phase, pose); if (last && k < 1) { samplePose(last, lastPhase, before); mixPose(pose, before, 1 - k); }
       if (held !== clip) { held = clip; hands.clip(bank, clip); } applyPose(bank, pose, bones, leg, bodyY);
+      if (clip.holds) (poser ||= createPoser(bank, { bones, list, leg, bodyY })).apply({}, clip.holds.map(h => moment(h.name, 1, { side: h.side })));          // far-things.js
     },
     settle() { return hang?.() || ''; },          // the name of the sitting shape that fits this pose, if any
     // joint matrices with the person standing at x, y, z and turned by yaw. size: for small children, whom the shapes alone leave too tall

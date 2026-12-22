@@ -24,7 +24,7 @@ export function createWalks({ THREE, bank, rigs, rows = 4096 }) {
   const label = (rig, name, knees, act) => rig + name + (knees < 9 ? knees : '') + (act ? '+' + act.key : '');
   function bake(rig, name, knees = 9, act = null) {
     if (bank.clips.get(name)?.kind !== 'sit') knees = 9; const key = label(rig, name, knees, act); let e = made.get(key); if (e) return e; const c = bank.clips.get(name) || bank.clips.get('stand'), n = count(c), grip = act && new Float32Array((n + 1) * 3), palm = act && gripOf(rigs[rig].bones);
-    if (next + n + 1 > rows) return made.get(rig + 'stand') || made.values().next().value;
+    if (next + n + 1 > rows) return made.get(rig + name) || made.get(rig + (c.stride ? 'plain' : 'stand')) || made.get(rig + 'stand') || made.values().next().value; // full: the nearest thing there is, and nobody glides along standing
     e = { row: next, n, once: !!c.once, clip: c, step: c.stride * rigs[rig].leg, grip }; next += n + 1; made.set(key, e); const b = knees < 9 ? body(rig, knees) : bodies[rig];
     for (let k = 0; k <= n; k++) { b.play(c, c.once ? k / n : k % n / n); act?.pose(rig, b); b.settle(); b.world(); if (act) grip.set(handAt(b, palm), k * 3); b.writeFar(line, 0); const o = (e.row + k) * W * 4; for (let i = 0; i < line.length; i++) data[o + i] = half(line[i]); }
     texture.needsUpdate = true; return e;

@@ -6,7 +6,7 @@ import { Store, dataTexture } from './batch.js';
 
 const KEEP = 20; // seconds a shape nobody holds stays in the store
 
-export function createHeld({ THREE, props, group, people = 128, vertices = 40e3 }) {
+export function createHeld({ THREE, props, group, people = 224, vertices = 40e3 }) {
   const owners = new Set(), rel = new THREE.Matrix4(), body = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), box = new THREE.Box3();
   // one draw: the shapes in one store, and a matrix for every thing that is out
   function sheet(material, first, name) {
@@ -31,11 +31,14 @@ export function createHeld({ THREE, props, group, people = 128, vertices = 40e3 
     };
   }
   let clock = 0; const solid = sheet(propMaterial(THREE), vertices, 'held'), clear = sheet(Object.assign(propMaterial(THREE, true), { opacity: .2 }), vertices / 8, 'held-clear');
+  const queue = []; let waiting = 0;
   const draw = (object, m) => { solid.put(object.geometry, m); for (const o of object.children) clear.put(o.geometry, m); };
 
   return {
     // once a frame around the poses
-    begin(dt = 0) { clock += dt; solid.begin(); clear.begin(); }, end() { solid.end(); clear.end(); }, get count() { return solid.used; }, get meshes() { return [solid.mesh, clear.mesh].filter(Boolean); },
+    begin(dt = 0) { clock += dt; solid.begin(); clear.begin(); }, end() { for (let i = 0; i < waiting; i++) { const q = queue[i]; rel.fromArray(q.m); rel.elements[12] -= group.position.x; rel.elements[13] -= group.position.y; rel.elements[14] -= group.position.z; solid.put(q.g, rel); q.g = null; } waiting = 0; solid.end(); clear.end(); }, get count() { return solid.used; }, get meshes() { return [solid.mesh, clear.mesh].filter(Boolean); },
+    // a shape at a matrix (16 numbers) in the world, drawn with the next end(): far-things.js
+    later(g, matrix) { const q = queue[waiting] ||= { g: null, m: new Float32Array(16) }; waiting++; q.g = g; q.m.set(matrix); },
     // One person. body: { bones, list, marks } as poser.js takes them, in the units of the modelled person.
     owner(b) {
       const bind = jointsOf(b), who = { bones: b.bones, bind, marks: b.marks || measure(bind) }, hands = new Map(), down = new Map(); let gone = false;
@@ -45,7 +48,7 @@ export function createHeld({ THREE, props, group, people = 128, vertices = 40e3 
         show(needs, parked, position, yaw, scale, dt = 0) {
           if (gone) return; sync(hands, new Map(needs.map(x => [`${x.name}.${x.side}.${x.colour || ''}`, x]))); sync(down, new Map(parked.map(x => [`${x[0]}.${x[1]}`, { name: x[0], colour: x[1], side: 'R', at: x }])));
           at.copy(position).sub(group.position); body.compose(at, turn.setFromAxisAngle(up, yaw), size.setScalar(scale));
-          for (const h of hands.values()) { h.update(dt); const p = h.object, f = h.to.fold || 0; if (f >= .995) continue; if (f) { const k = 1 - .86 * f; p.scale.x *= k; p.scale.z *= k; } p.updateMatrix(); draw(p, rel.multiplyMatrices(body, p.matrix)); }
+          for (const h of hands.values()) { h.update(dt); const p = h.object, f = h.to.fold || 0; if (f >= .995) continue; const k = (1 - .86 * f) * (h.to.wide || 1); if (k !== 1) { p.scale.x *= k; p.scale.z *= k; } p.updateMatrix(); draw(p, rel.multiplyMatrices(body, p.matrix)); }
           for (const h of down.values()) { const p = h.object, [, , x, z, a, y] = h.to.at, low = h.low ??= box.copy(p.geometry.boundingBox || (p.geometry.computeBoundingBox(), p.geometry.boundingBox)).min.y; at.set(position.x + Math.cos(yaw) * x + Math.sin(yaw) * z, position.y + y - low, position.z - Math.sin(yaw) * x + Math.cos(yaw) * z).sub(group.position); draw(p, rel.compose(at, turn.setFromAxisAngle(up, yaw + a), size.setScalar(1))); }
         },
         dispose() { if (gone) return; gone = true; for (const m of [hands, down]) { for (const h of m.values()) h.dispose(); m.clear(); } owners.delete(o); }, get names() { return [...hands.values()].map(h => h.name); },
