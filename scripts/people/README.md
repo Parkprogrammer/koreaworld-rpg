@@ -87,4 +87,5 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 
 - `parts-worker.js` runs `people.make()` itself and takes the pieces out of the result, so the closest level is always the same person. `parts.js` makes the lighter shapes, `batch.js` holds them in shared buffers and rewrites the shaders of `materials.js` to look up each person's settings, `art.js` keeps cloth and skin pictures in layers, `pose.js` and `crowd.js` move people.
 - `batch.js` changes shader text by exact anchors. `node tests/people-levels.mjs` fails when an anchor in `materials.js` or three is gone. With `PEOPLE_PACKS=<folder of packs>` it checks the shapes too.
+- Seated people in skirts, dresses and long coats get a second far shape, made from the sitting drape. The standing one stays, so getting up costs nothing.
 - The level follows size on the screen, so a telephoto view gets better shapes. A person changes only when the next shape and its pictures are ready.
