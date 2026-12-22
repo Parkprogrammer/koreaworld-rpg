@@ -18,11 +18,10 @@ vec3 blue=veil+rays*mix(vec3(.98,1.12,1.27),vec3(.64,.73,.8),high);
 gl_FragColor.rgb=mix(rays,blue,late*(1.-.93*smoothstep(.855,1.,f)));
 }
 if(vSunDirection.y<.045){
-float sy=vSunDirection.y,last=smoothstep(-.10,0.,sy);
+float sy=vSunDirection.y,last=smoothstep(-.16,0.,sy);
 float dim=smoothstep(-.225,.01,sy);
-dim*=sqrt(dim);
 float up=max(0.,direction.y),west=max(0.,cosTheta),clear=1.-uOvc;
-vec3 dome=mix(vec3(.150,.185,.330),vec3(.022,.070,.265),smoothstep(0.,.50,up))*(1.+2.8*last);
+vec3 dome=mix(vec3(.150,.185,.330),vec3(.022,.070,.265)+vec3(.052,.060,.024)*last,smoothstep(0.,.50,up))*(1.+2.8*last);
 dome+=(vec3(.95,.36,.10)*exp(-13.*up)+vec3(.22,.10,.13)*exp(-4.*up))*(west*west*west*clear);
 vec3 veil=vec3(.105,.110,.165)*(1.+2.2*last)+vec3(.42,.15,.09)*(west*west*clear*smoothstep(-.09,0.,sy));
 dome=mix(dome,veil,.75*cover);

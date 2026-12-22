@@ -144,9 +144,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const _fg = new THREE.Color();
   let lab;
   // After sunset the light runs on into the night preset, before sunrise out of
-  // it. Zero while the sun is up, one nearly 6 degrees below the horizon.
+  // it. One at 8.6 degrees below the horizon, in the middle of nautical twilight:
+  // until the end of civil twilight the sky outshines a lamp-lit road.
   let late = 0;
-  const lateAt = alt => THREE.MathUtils.smoothstep(-alt, 0, 5.8);
+  const lateAt = alt => THREE.MathUtils.smoothstep(-alt, 1.5, 8.6);
   const balanced = p => p.id === 'noon' && !(import.meta.env?.DEV && lab?.before);
   const d2r = THREE.MathUtils.degToRad;
   function applyTod(idx) {
@@ -256,7 +257,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function realSun(p, lat, lon, h) {
     const R = driftRange(p); if (!R || !(h >= 0)) return null;
     const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], R[1]);
-    return s && s.alt < -9 ? null : s;
+    return s && s.alt < -11 ? null : s;
   }
   // The sky keeps the real sun below the horizon, so dusk fades and dawn grows.
   const skySun = m => ({ phi: 90 - Math.min(-4, Math.max(-18, m.sunAlt)), theta: 180 - m.sunAz });
