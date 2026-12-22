@@ -125,10 +125,38 @@ assert.ok(!cockpit.inside && part('body').visible);
 cockpit.next();
 assert.ok(!part('body').visible);
 run(5, 'KeyW', 'Space'); assert.equal(car.pos.y, 0, 'no lift below flying speed'); assert.ok(part('gear').visible && part('fanL').rotation.z !== 0);
-run(20, 'KeyW', 'Space'); assert.ok(car.pos.y > 100, 'climbs, y ' + car.pos.y); assert.equal(part('gear').visible, false, 'gear up'); assert.ok(car.speed <= 128.01, '250 kt limit');
+run(20, 'KeyW', 'Space'); assert.ok(car.pos.y > 100, 'climbs, y ' + car.pos.y); assert.equal(part('gear').visible, false, 'gear up'); assert.ok(car.speed > 150 && car.speed <= 231.41, 'below cruise speed');
 { const y = car.yaw; run(6, 'KeyW', 'KeyD'); assert.ok(car.yaw < y && car.yaw > y - .5, 'right turn at a bank limited rate'); run(6, 'KeyW'); assert.ok(Math.abs(car.roll) < .02, 'levels out'); }
-run(150, 'KeyS', 'KeyC'); assert.equal(car.pos.y, 0, 'lands'); assert.ok(car.speed <= .01 && part('gear').visible, 'stops with the gear down');
-for (const id of ['plane_4s', 'heli']) { fleet.selectVehicle(id, true); car.pos.set(0, 0, 0); run(5, 'KeyW', 'Space'); assert.ok(car.pos.y > 10, id + ' still flies'); }
+run(150, 'KeyS', 'ShiftLeft'); assert.equal(car.pos.y, 0, 'lands'); assert.ok(car.speed <= .01 && part('gear').visible, 'stops with the gear down');
+// 최대 속도(km/h, 기본과 부스트)는 제원에서 온다. 조종으로 실제로 닿는지 본다
+for (const [id, kmh] of [['plane_4s', 300], ['heli', 259], ['airliner', 833]]) {
+  fleet.selectVehicle(id, true); Object.assign(car, { speed: 0, pitch: 0, roll: 0, vy: 0 }); car.pos.set(0, 900, 0);
+  run(45, 'KeyW'); near(car.speed * 3.6, kmh, 1, id + ' top speed'); run(3, 'KeyW', 'ShiftLeft'); assert.ok(car.speed * 3.6 <= kmh + 1, id + ' has no boost');
+}
+// Shift 는 하강, Space 는 상승. 손을 떼면 비행기는 고도를 지킨다. 최대 속도에서도 내려갈 수 있어야 한다
+for (const id of ['plane_4s', 'heli', 'airliner']) {
+  fleet.selectVehicle(id, true); Object.assign(car, { speed: fleet.currentSpec.maxSpeed, pitch: 0, roll: 0, vy: 0 }); car.pos.set(0, 1200, 0);
+  run(4, 'KeyW'); near(car.pos.y, 1200, 3, id + ' holds its height'); run(4, 'KeyW', 'ShiftLeft'); assert.ok(car.vy < -8, `${id} descends, ${car.vy}`);
+  run(6, 'KeyW'); assert.ok(Math.abs(car.vy) < 3, `${id} levels off, ${car.vy}`); run(4, 'KeyW', 'Space'); assert.ok(car.vy > 8, `${id} climbs, ${car.vy}`);
+}
+Object.assign(car, { speed: 0, pitch: 0, roll: 0, vy: 0 });
+const { readings, flightPanel, PANELS } = await import('../public/app-ext/flight-panel.js');
+for (const id of ['plane_4s', 'heli']) {
+  fleet.selectVehicle(id, true); car.pos.set(0, 0, 0); run(5, 'KeyW', 'Space'); assert.ok(car.pos.y > 10, id + ' still flies');
+  // 계기는 실제 비행 상태를 읽는다: 속도, 고도, 땅까지 높이, 승강 속도, 기울기 방향, 방위
+  const kind = id === 'heli' ? 'heli' : 'plane', up = readings(car, kind);
+  assert.equal(up.kmh, Math.round(car.speed * 3.6)); assert.equal(up.alt, Math.round(car.pos.y)); near(up.agl, car.pos.y, 1, id + ' height above ground'); assert.ok(up.vs > 0 && up.power > 60, id + ' climbing under power');
+  const before = up.hdg; run(1, 'KeyW', 'KeyD'); const right = readings(car, kind), turn = (right.hdg - before + 540) % 360 - 180;
+  assert.ok(right.bank > 0 && turn > 0, `${id} right turn banks right, bank ${right.bank}, heading ${turn}`);
+  assert.ok(new T.Vector3(1, 0, 0).applyQuaternion(fleet.root.quaternion).y < -.05, id + ' lowers its right side in a right turn');
+}
+assert.equal(readings({ yaw: -Math.PI / 2, pos: { y: 0 } }, 'plane').hdg, 90, 'east');
+{ // 계기판은 메시 하나, 텍스처 한 장. 값이 그대로면 다시 그리지 않는다
+  for (const kind of Object.keys(PANELS)) {
+    const p = flightPanel(T, kind), c = { pos: { y: 100 }, speed: 50, yaw: 0, agl: 80 }, step = () => { p.userData.update(c, 1); return p.material.map.version; };
+    assert.ok(p.isMesh && p.geometry.index.count < 80); const a = step(); assert.equal(step(), a, kind + ' idle panel'); c.speed = 60; assert.ok(step() > a, kind + ' redraws');
+  }
+}
 assert.ok(!st.airView && !cockpit.model.getObjectByName('flight-interior'));
 const {flightView}=await import('../public/airports/flight-view.js');
 const jet=fleet.model('airliner');

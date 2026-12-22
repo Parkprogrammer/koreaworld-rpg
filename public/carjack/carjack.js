@@ -156,8 +156,7 @@ export function createCarjack(g) {
     for (const q of tr()?.parked || []) { const m = q.motion; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, 0, q); }
     const sp = curSpec();
     if (sp && st.mode === 'walk' && !(jack && jack.swapped)) {
-      const air = sp.kind === 'plane' || sp.kind === 'heli';
-      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * (air ? 0.3 : 0.5), sp.width * (air ? 0.3 : 0.5), sp.height || 1.5, coast ? coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
+      solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
     }
     pushProps(P, 0.36, P.y);
     if (fling) {
@@ -1039,7 +1038,7 @@ export function createCarjack(g) {
     root.getWorldQuaternion(camera.quaternion);
     camera.quaternion.multiply(turnQ.setFromEuler(head.set(-pit, c.yaw, 0, 'YXZ')));
   }
-  // 조종석: 기체 모형 안의 실제 좌석(userData.pilot, 모형 좌표 앞 +Z 왼쪽 +X)에 앉는다. 계기판과 조종간은 모형에 이미 있다.
+  // 조종석: 기체 모형 안의 실제 좌석(userData.pilot, 모형 좌표 앞 +Z 왼쪽 +X)에 앉는다. 여객기는 st.airView(airports/flight-view.js)가 맡는다.
   let flying = null;
   function leaveFlightDeck() { flying?.model.userData.inside(false); flying = null; }
   function flyView(F, dt) {
@@ -1047,7 +1046,7 @@ export function createCarjack(g) {
     if (flying?.model !== model) leaveFlightDeck();
     if (!model) return false;
     if (!flying) { flying = { model, yaw: 0, prev: C.yaw }; st.camYaw = C.yaw; st.camPitch = .22; }
-    model.userData.inside(true);
+    model.userData.inside(true, C, dt);
     // 가까운 문이 화면 모서리에서 잘리지 않게 최소 거리를 줄인다. 조종석을 나가면 main 이 다음 프레임에 되돌린다.
     const [x, y, z, near] = model.userData.pilot;
     if (camera.near > near) { camera.near = near; camera.updateProjectionMatrix(); }
