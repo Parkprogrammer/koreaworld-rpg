@@ -77,7 +77,7 @@ export function fitCyclist(THREE, w, F) {
     for (const n of moving) q[n] = null;
     for (const j of joints) {
       const p = pos[j.name];
-      if (p) { j.b.position.copy(p); j.b.matrixAutoUpdate = true; }
+      if (p && !/^LowerLeg/.test(j.up)) { j.b.position.copy(p); j.b.matrixAutoUpdate = true; }
       j.b.quaternion.copy(world(j.name));
       if (rest[j.up]) j.b.quaternion.premultiply(world(j.up).clone().invert());
     }
