@@ -20,6 +20,7 @@ const run = async () => { for (let i = 0; i < 3; i++) await Promise.resolve(); }
   assert.equal(ready(), true, 'the graphics card has it now');
   const stand = copy.image;
   assert.deepEqual(stand, { width: 4, height: 4 }, 'a part drawn later shares the upload'); assert.equal(decoded, 1);
+  texture.source.card.away = true; assert.equal(ready(), true, 'drawn from another copy'); texture.source.card.away = false;
   texture.dispose(); assert.equal(texture.image, null, 'its copy on the card is gone'); await run(); assert.equal(texture.image.width, 4); assert.equal(decoded, 2); waits.shift()();
   texture.source.needsUpdate = true; assert.equal(ready(), false, 'a new upload needs the picture'); await run();
   assert.equal(texture.image.width, 4); assert.equal(decoded, 3); waits.shift()();

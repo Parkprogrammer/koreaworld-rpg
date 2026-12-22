@@ -10,7 +10,7 @@
 // globalThis.__koopBlocks.enabled = false gives every part back, to compare pictures.
 export const HIDDEN = 27;
 const KIND = { 'Window frames': 'frames', 'Recessed lights': 'frames', Masonry: 'stone', 'Sky glazing': 'glass', 'Station screens': 'screens' };
-const NAME = /^lm-near-gangnam-(?!.*street$)/, WAIT = 1500, SLICE = 1.5, AT_LEAST = 3;
+const NAME = /^lm-near-gangnam-(?!.*street$)/, WAIT = 1500, SLICE = 1.5, AT_LEAST = 3, REACH = 600;
 // Attributes only one kind has, with their size. Where a block lacks one it reads 0.
 const EXTRA = { glass: { aPane: 4 }, stone: { aSoil: 1 } };
 
@@ -132,10 +132,13 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     return m.emissive.r === m.emissive.g && m.emissive.g === m.emissive.b && m.color.getHex() === 0xffffff && m.side === THREE.FrontSide
       && typed(a.position).length > 0 && g.index.array.length > 0 && a.normal && a.uv && g.drawRange.start === 0 && g.drawRange.count === Infinity;
   }
-  const met = new WeakSet(); // models are fetched ahead of time and stay hidden until the player is near: until then they cost nothing here
+  // Models are fetched up to 270 m before they are due (landmarks-meta.json: near 586 to 688 m, less on slow machines). Until then
+  // they cost nothing here. One that has joined stays until its model leaves.
+  const met = new WeakSet();
   function find() {
-    const out = [];
-    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) if (NAME.test(near.name) && (near.visible || met.has(near))) {
+    const out = [], me = globalThis.__game?.camera?.position;
+    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) {
+      if (!NAME.test(near.name) || !near.visible && !met.has(near) && !(me && Math.hypot(near.position.x - me.x, near.position.z - me.z) < REACH * (globalThis.__game.env?.quality === 'low' ? .6 : 1))) continue;
       met.add(near);
       for (const o of near.children) if (fits(o)) out.push(o);
     }
@@ -171,7 +174,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     let fresh = 0;
     for (const [source, map] of want) {
       if (table.at.has(source) || table.bad.has(source)) continue;
-      while (source.card && !source.card.load()) yield true;
+      while (source.card && !source.card.load(true)) yield true;
       const layer = table.free()[0];
       table.used.add(layer); table.at.set(source, layer);
       if (table.pack) {
@@ -311,7 +314,12 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     mesh._multiDrawCount = n;
   }
 
-  const give = (e, on) => { if (e.on === on) return; e.on = on; e.mesh.layers.set(on ? HIDDEN : 0); };
+  const give = (e, on) => {
+    if (e.on === on) return;
+    e.on = on; e.mesh.layers.set(on ? HIDDEN : 0);
+    const card = e.mesh.material.map?.source.card;
+    if (card && !on) card.away = false; // it needs its own sheet again
+  };
   function drop(page) {
     for (const e of page.items) if (e.mesh.parent) give(e, false);
     page.mesh?.removeFromParent(); page.mesh?.geometry.dispose(); page.mesh?.material.dispose(); page.places.dispose(); page.order.dispose(); page.blank.dispose(); page.blank1.dispose();
@@ -325,7 +333,14 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     // The models no longer need their own copies on the graphics chip. They come back by themselves when one is drawn again.
     const kept = new Set(sheets.at.keys());
     for (const s of kept) if (!made.some(p => p.items.some(e => e.mesh.material.map?.source === s))) { sheets.used.delete(sheets.at.get(s)); sheets.at.delete(s); }
-    for (const p of made) for (const e of p.items) if (e.on) { e.mesh.geometry.dispose(); e.mesh.material.map.dispose(); e.mesh.material.emissiveMap?.dispose(); }
+    const all = made.flatMap(p => p.items), single = new Set(all.filter(e => !e.on).map(e => e.mesh.material.map?.source));
+    for (const { on, mesh } of all) if (on) {
+      const m = mesh.material, card = m.map.source.card;
+      mesh.geometry.dispose();
+      if (single.has(m.map.source)) continue; // another part still draws with this sheet
+      m.map.dispose(); m.emissiveMap?.dispose();
+      if (card) card.away = true;
+    }
   }
 
   // Snow and rain change the parts' materials one after another. Once all those in view have changed, so does their page.
