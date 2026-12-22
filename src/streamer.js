@@ -2284,7 +2284,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // and unpooled shells, both of which can sample the local panorama.
     const facades = [];
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
-    loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
+    loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, towers: lod === 'near' && !ARCH_ON && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
     if (ARCH_ON) archSet(k, b.arch);
@@ -2763,7 +2763,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const t=inOv(x,z)?OV:grid;
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
-    relief: { mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wall: mats.wall },
+    relief: { mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },

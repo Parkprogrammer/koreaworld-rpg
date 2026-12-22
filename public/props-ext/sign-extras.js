@@ -183,9 +183,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // lit tenant signs on upper floors (floor-signs.js)
   let fls = null;
   import('./floor-signs.js').then(m => { if (!dead) fls = m.createFloorSigns(deps, scene); }, () => {});
-  // recessed windows, frames and sills on the walls near the camera (facade-relief.js)
+  // recessed windows, shop window bars and tower mullions near the camera (wall-parts.js)
   let fr = null;
-  import('./facade-relief.js').then(m => { if (!dead) fr = m.createFacadeRelief(deps, scene); }, () => {});
+  import('./wall-parts.js').then(m => { if (!dead) fr = m.createWallParts(deps, scene); }, () => {});
   // school zone fences, signs and road markings (school-zone.js)
   let sz = null;
   import('./school-zone.js').then(m => { if (!dead) sz = m.createSchoolZone(deps, scene); }, () => {});
