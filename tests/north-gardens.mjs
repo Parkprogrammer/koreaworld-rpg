@@ -86,7 +86,7 @@ try {
     assert.ok(!hit(.807) && !hit(.993)); // both sides remain passable
     assert.ok(contact(cx+.631*r*Math.cos(t),cy,cz+.631*r*Math.sin(t)));
   }
-  const mesh=scene.children[0],[lamp,shade]=mesh.children,map=mesh.material.map;
+  const mesh=scene.children[0],[shade]=mesh.children,map=mesh.material.map;
   assert.ok(mesh.position.distanceTo(new T.Vector3(cx,0,cz))<.001);
   const clock=(k,h)=>{
     const draw=garden.watch(()=>({k,a:1}),seasonTint,h);
@@ -94,17 +94,18 @@ try {
     return draw;
   };
   await clock('summer',12);
-  assert.ok(lines>0 && !lamp.visible);
+  assert.ok(lines>0 && mesh.visible);
+  assert.equal(mesh.children.length,1);
+  const glow=shade.geometry,dayCount=glow.drawRange.count;
+  assert.ok(dayCount>0 && dayCount<glow.index.count);
   const color=mesh.geometry.attributes.color,summer=color.array.slice(),v=map.version;
   await clock('summer',22);
   assert.equal(map.version,v);
-  assert.ok(lamp.visible);
-  assert.equal(lamp.material.map,map);
-  assert.equal(lamp.material.blending,T.AdditiveBlending);
-  assert.equal(lamp.material.depthWrite,false);
-  const glow=lamp.geometry;
+  assert.equal(glow.drawRange.count,glow.index.count);
+  assert.equal(shade.material.map,map);
+  assert.equal(shade.material.depthWrite,false);
   // Two times two lenses, eight chevrons, and the yield sign share one draw.
-  assert.equal(glow.index.count/3,8+16+13);
+  assert.equal((glow.index.count-dayCount)/3,8+16+13);
   const light=glow.attributes.color;
   let red=0,lenses=0;
   for(let j=0;j<light.count;j++){
@@ -115,13 +116,15 @@ try {
   assert.equal(lenses,16);
   today++;await clock('autumn',13);
   assert.notDeepEqual(color.array,summer);
-  const before=lines,shadeInLeaf=shade.material.opacity;
+  assert.equal(glow.drawRange.count,dayCount);
+  const before=lines,shadeInLeaf=light.getW(0),bulbAlpha=light.getW(light.count-1);
   today++;await clock('bare',13);
-  assert.ok(lines>before && shade.material.opacity<shadeInLeaf);
+  assert.ok(lines>before && light.getW(0)<shadeInLeaf);
+  assert.equal(light.getW(light.count-1),bulbAlpha);
   today++;await clock('summer',13);
   assert.deepEqual(color.array,summer);
   let memory=Math.ceil(map.image.width*map.image.height*4*4/3),triangles=0;
-  for(const {geometry:g} of [mesh,lamp,shade]){
+  for(const {geometry:g} of [mesh,shade]){
     triangles+=g.index.count/3;
     const N=g.attributes.position.count;
     assert.ok(g.index.array.every(i=>i<N));
@@ -131,13 +134,13 @@ try {
     }
     for(const attr of Object.values(g.attributes))assert.equal(attr.count,N);
   }
-  assert.ok(memory<2*1024*1024 && triangles<20000);
+  assert.ok(memory<2000000 && triangles<20000);
   let freed=0;
-  for(const part of [mesh.geometry,mesh.material,lamp.geometry,lamp.material,map,shade.geometry,shade.material])part.addEventListener('dispose',()=>freed++);
+  for(const part of [mesh.geometry,mesh.material,map,shade.geometry,shade.material])part.addEventListener('dispose',()=>freed++);
   garden.dispose();garden.dispose();
   assert.equal(scene.children.length,0);
   assert.equal(collider.extra.length,0);
-  assert.equal(freed,7);
+  assert.equal(freed,5);
   console.log('Station gardens',benches,'bench approaches,',triangles,'triangles,',memory,'bytes');
 } finally {
   globalThis.__koopWork=prior;

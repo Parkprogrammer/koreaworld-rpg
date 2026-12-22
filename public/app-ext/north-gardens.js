@@ -3,7 +3,7 @@
 // Species, pruning, paint, kerbs and flower colours are estimates.
 const {PI,cos,sin,hypot,round,max,min}=Math,TAU=2*PI;
 const seed=n=>()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/4294967296;
-const size=512;
+const size=512,resolution=480;
 
 // Yield during the first visit on slower phones. A move back out of
 // range can cancel work before any mesh or contact ring reaches the scene.
@@ -27,6 +27,7 @@ function* paint(canvas,season) {
   const g=canvas.getContext('2d'),rand=seed(4812);
   const pick=a=>a[Math.floor(rand()*a.length)];
   const bare=season.k==='bare',early=season.k==='spring';
+  g.setTransform(resolution/size,0,0,resolution/size,0,0);
   g.clearRect(0,0,size,size);
   function oval(x,y,w,h,a,ink){
     g.fillStyle=ink;
@@ -319,14 +320,13 @@ function* build(T,data) {
     }
   }
 
-  // Only the lenses and reflective paint need an unlit contribution.
-  // Reuse the colour atlas and the lamp draw. Offset these faces in
-  // depth instead of raising a second copy of the sign above the plate.
+  // A night-only tail on the shade mesh carries the four lenses and
+  // reflective paint. Both layers use the same unlit material.
   const lights=[],lampUV=[],emission=[],faces=[];
-  function lightPoint(p,u,v,r,g,b){
+  function lightPoint(p,u,v,r,g,b,a=255){
     lights.push(...p);
     lampUV.push(u,v);
-    emission.push(r,g,b);
+    emission.push(r,g,b,a);
   }
   function reflector(start){
     const seen=new Map();
@@ -336,7 +336,7 @@ function* build(T,data) {
         seen.set(id,lights.length/3);
         const t=id*3;
         lightPoint(position.slice(t,t+3),uv[id*2],uv[id*2+1],
-          round(rgb[t]*.117),round(rgb[t+1]*.097),round(rgb[t+2]*.073));
+          round(rgb[t]*.76),round(rgb[t+1]*.72),round(rgb[t+2]*.63),85);
       }
       faces.push(seen.get(id));
     }
@@ -609,16 +609,22 @@ function* build(T,data) {
   geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(rgb),3,true));
   geo.setAttribute('uv',new T.BufferAttribute(new Uint16Array(uv),2,true));
   geo.setIndex(index);
-  const bulbs=new T.BufferGeometry();
-  bulbs.setAttribute('color',new T.BufferAttribute(new Uint8Array(emission),3,true));
-  bulbs.setAttribute('uv',new T.BufferAttribute(new Uint16Array(lampUV),2,true));
-  bulbs.setAttribute('position',new T.Float32BufferAttribute(lights,3));
-  bulbs.setIndex(faces);
   yield;
-  const shadow=new T.BufferGeometry();
-  shadow.setAttribute('position',new T.Float32BufferAttribute(shades,3));
-  shadow.setAttribute('color',new T.BufferAttribute(new Uint8Array(shadeColour),4,true));
-  shadow.setIndex(shadeIndex);
+  // Keep daylight indices first. Switching the clock only changes the
+  // draw range. Do not darken the road sign in winter with the leaf shade.
+  const dayCount=shadeIndex.length,base=shades.length/3;
+  const shadow=new T.BufferGeometry(),coord=new Uint16Array(2*base+lampUV.length);
+  for(let i=0;i<base;i++){
+    coord[i*2]=pack(white[0]);
+    coord[i*2+1]=65535-pack(white[1]);
+  }
+  coord.set(lampUV,2*base);
+  shadow.setAttribute('uv',new T.BufferAttribute(coord,2,true));
+  shadow.setAttribute('position',new T.Float32BufferAttribute(shades.concat(lights),3));
+  const rgba=new T.BufferAttribute(new Uint8Array(shadeColour.concat(emission)),4,true);
+  shadow.setAttribute('color',rgba);
+  shadow.setIndex(shadeIndex.concat(faces.map(i=>i+base)));
+  shadow.setDrawRange(0,dayCount);
   const colours=geo.getAttribute('color');
   function tints(ids){
     const original=new Uint8Array(ids.length*3);
@@ -630,7 +636,10 @@ function* build(T,data) {
     };
   }
   const canopy=tints(leaves),lawn=tints(turf);
-  return {geo,bulbs,hits,shadow,surface,tint(s,colour){
+  return {geo,dayCount,hits,shadow,surface,tint(s,colour){
+    const opacity=s.k==='bare' ? .32 : s.k==='spring' ? .71 : .94;
+    for(let i=3;i<shadeColour.length;i+=4)rgba.array[i]=round(opacity*shadeColour[i]);
+    rgba.needsUpdate=true;
     canopy(s.k==='bare'?[2.5,1.68,5]:colour);
     lawn(s.k==='bare'?[1.71,.81,.64]:[1,1,1]);
     colours.needsUpdate=true;
@@ -640,9 +649,9 @@ function* build(T,data) {
 export async function createScenery({T,scene,collider,data,signal}){
   const built=await finish(build(T,data),signal);
   if(!built || signal?.aborted)return;
-  const {geo,bulbs,hits,shadow,surface,tint}=built;
+  const {geo,dayCount,hits,shadow,surface,tint}=built;
   const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=size;
+  canvas.width=canvas.height=resolution;
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   const material=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.43});
@@ -651,24 +660,19 @@ export async function createScenery({T,scene,collider,data,signal}){
   mesh.position.set(data.centre[0]/100,0,data.centre[1]/100);
   mesh.receiveShadow=true;
   mesh.visible=false;
-  const glow=new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,
-    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,blending:T.AdditiveBlending});
-  const lens=new T.Mesh(bulbs,glow);
-  lens.name='KP station globes';
-  lens.visible=false;
-  const wash=new T.MeshBasicMaterial({vertexColors:true,depthWrite:false,transparent:true});
+  const wash=new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const shade=new T.Mesh(shadow,wash);
-  shade.name='KP station tree shade';
-  mesh.add(lens,shade);
+  shade.name='KP station shade and lamps';
+  mesh.add(shade);
   let day=-1,painted='',disposed=false;
   const controller=new AbortController();
   function watch(treeSeason,seasonTint,light){
-    lens.visible=light<5.5 || light>=18.5;
+    shadow.setDrawRange(0,light<5.5 || light>=18.5 ? shadow.index.count : dayCount);
     const now=Date.now(),d=Math.floor((now+32400000)/86400000);
     if(day===d || !treeSeason)return;
     day=d;
     const s=treeSeason(now,39.005,data.centre[2]/100);
-    wash.opacity=s.k==='bare' ? .32 : s.k==='spring' ? .71 : .94;
     tint(s,seasonTint(s));
     if(painted===s.k)return;
     return finish(paint(canvas,s),controller.signal).then(()=>{
@@ -688,6 +692,6 @@ export async function createScenery({T,scene,collider,data,signal}){
     controller.abort();
     mesh.removeFromParent();
     collider?.removeExtra(hits);
-    geo.dispose();bulbs.dispose();shadow.dispose();wash.dispose();map.dispose();material.dispose();glow.dispose();
+    geo.dispose();shadow.dispose();wash.dispose();map.dispose();material.dispose();
   }};
 }
