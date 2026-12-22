@@ -33,14 +33,16 @@ function api(path, ...args) {
   }
 }
 
-// May this PR board now? { go }, { wait: reason } or { out: reason }.
-export function admit(pr, run, labelled) {
+// May this PR board now? { go }, { wait: reason } or { out: reason }. `runs` are its CI runs on this commit, newest first.
+export function admit(pr, runs, labelled) {
   if (pr.draft) return { wait: 'draft' };
   if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
-  if (!run || run.status !== 'completed' || run.conclusion === 'cancelled') return { wait: 'its own checks are not finished' };
-  if (run.conclusion !== 'success') return { out: 'Its own checks failed: ' + run.html_url };
-  // Someone outside could push after a maintainer has read and labelled the PR.
-  if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(run.created_at)))
+  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
+  const run = full.find(r => r.conclusion === 'success') || full[0];
+  if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
+  if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
+  // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(runs.at(-1).created_at)))
     return { out: 'New commits arrived after the label. Read them and add the label again.' };
   return { go: true };
 }
@@ -143,10 +145,10 @@ function waiting() {
   }
   return found.map(({ number }) => {
     const pr = api('pulls/' + number);
-    const run = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=10`).workflow_runs[0];
+    const runs = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=30`).workflow_runs;
     const fork = pr.head.repo?.full_name !== pr.base.repo.full_name;
     const labelled = fork && api(`issues/${number}/events?per_page=100`).filter(e => e.event === 'labeled' && e.label.name === label).pop()?.created_at;
-    return { pr, ...admit(pr, run, labelled) };
+    return { pr, ...admit(pr, runs, labelled) };
   });
 }
 
