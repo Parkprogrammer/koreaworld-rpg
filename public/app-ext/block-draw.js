@@ -132,9 +132,13 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     return m.emissive.r === m.emissive.g && m.emissive.g === m.emissive.b && m.color.getHex() === 0xffffff && m.side === THREE.FrontSide
       && typed(a.position).length > 0 && g.index.array.length > 0 && a.normal && a.uv && g.drawRange.start === 0 && g.drawRange.count === Infinity;
   }
+  const met = new WeakSet(); // models are fetched ahead of time and stay hidden until the player is near: until then they cost nothing here
   function find() {
     const out = [];
-    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) if (NAME.test(near.name) && near.userData.near !== false) for (const o of near.children) if (fits(o)) out.push(o);
+    if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) if (NAME.test(near.name) && (near.visible || met.has(near))) {
+      met.add(near);
+      for (const o of near.children) if (fits(o)) out.push(o);
+    }
     return out;
   }
 

@@ -59,7 +59,7 @@ const run = n => { while (n-- && frames.length) frames.shift()(); };
 const scene = new THREE.Scene(), root = new THREE.Group(); root.name = 'seoul-hero-landmarks'; scene.add(root);
 const blocks = ['gangnam-crossing', 'gangnam-city', 'gangnam-kb'].map(id => block(id));
 blocks.forEach((b, i) => { b.position.set(4000 + i * 40, 20, 7000); root.add(b); });
-const ahead = block('gangnam-avenue'); ahead.userData.near = false; ahead.visible = false; root.add(ahead); // fetched ahead of time
+const ahead = block('gangnam-avenue'); ahead.visible = false; root.add(ahead); // fetched ahead of time
 scene.updateMatrixWorld(true);
 const copied = [], state = new Map();
 const renderer = { properties: { get: k => state.get(k) || (state.set(k, {}), state.get(k)) }, extensions: { has: () => true }, domElement: new EventTarget(), state: { bindTexture() {}, unbindTexture() {} },
