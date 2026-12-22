@@ -1,5 +1,6 @@
 // The picture pipeline of the WebGPU build on a small street, with both backends and every tier.
 // Software adapters: this checks looks, not speed. node tests/webgpu-pipeline.mjs [folder for pictures]
+// MODES=webgl2 or MODES=webgpu checks one backend, so both can run side by side.
 // MODE=webgl2 or MODE=webgpu checks one backend.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ const at = (a, x, y) => [...a.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
 const luma = (a, x, y, r = 3) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const p = at(a, x + i, y + j); s += .21 * p[0] + .72 * p[1] + .07 * p[2]; n++; } return s / n; };
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); return s / (a.length / 4); };
 try {
-  for (const mode of ['webgl2', 'webgpu'].filter(m => !process.env.MODE || m === process.env.MODE)) {
+  for (const mode of (process.env.MODES || 'webgl2,webgpu').split(',').filter(m => !process.env.MODE || m === process.env.MODE)) {
     const page = await browser.newPage();
     page.on('pageerror', e => console.log('PE', e.message));
     page.on('console', m => m.type() === 'error' && console.log('   ', m.text().slice(0, 1200)));
