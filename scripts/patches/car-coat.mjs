@@ -35,13 +35,14 @@ vec2 ctDrop(vec2 v){
 // ctP: the point on the car (metres, y up from the road). ctKind: 0 trim, 1 paint, 2 glass, 3 lamp cover, 4 wheel.
 // ctSeed: 0 to 1 per car. ctArch: spray around the wheels.
 const surface = `
-float ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.,ctSn=0.;
+float ctPale=0.,ctFar=length(vViewPosition),ctNear=1.-smoothstep(24.,48.,ctFar),ctRough=.05,ctSpark=0.,ctSn=0.;
 vec3 ctNm=normal,ctUp=viewMatrix[1].xyz;
 if(ctKind>.5&&ctKind<1.5){
   float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
   float solid=max(smoothstep(.62,.8,lo),smoothstep(.55,.8,(hi-lo)/max(hi,.02))*smoothstep(.2,.5,hi));
   float flake=.55*(1.-solid);
-  diffuseColor.rgb*=mix(1.,.68,smoothstep(.6,.9,lo)); // white car paint sends back about 70 per cent
+  ctPale=smoothstep(.45,.8,lo);
+  diffuseColor.rgb*=mix(1.,.62,ctPale); // white car paint sends back about 70 per cent, a little less here so that the mirror image still shows on it
   metalnessFactor=flake;
   roughnessFactor=mix(.5,.4,1.-solid);
   // single flakes, 2 mm, only while a pixel is smaller than one
@@ -74,10 +75,10 @@ if(ctNear>0.){
   float side=1.-abs(dot(normal,ctUp));
   vec2 at=abs(dot(normal,ctUp))>.7?ctP.xz:vec2(ctP.x*.6+ctP.z,ctP.y);
   float low=1.-smoothstep(.2,.86,ctP.y),n=.4*ctN(at*vec2(4.,2.)+ctSeed*40.)+.35*ctN(at*vec2(47.,19.))+.25*ctN(at*vec2(170.,90.));
-  float dirt=.1+.4*ctSeed*ctSeed;
-  ctFilm=dirt*(.6*low*low*side+.06+.3*ctArch*ctArch)*(.4+1.2*n)*(ctKind>3.5?.6:ctKind>1.5?.3:1.);
+  float dirt=.16+.4*ctSeed*ctSeed;
+  ctFilm=dirt*(.95*low*low*side+.06+.45*ctArch*ctArch)*(.4+1.2*n)*(ctKind>3.5?.6:ctKind>1.5?.3:1.);
   ctFilm=clamp(ctFilm*ctNear*(1.-.55*uWet),0.,.72);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.185,.162)*(1.-.45*uWet),ctFilm);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.19,.176)*(1.-.45*uWet),ctFilm*(ctKind<.5?.55:1.)); // dust on black plastic reads brown soon
   roughnessFactor=mix(roughnessFactor,.88,ctFilm);metalnessFactor*=1.-ctFilm;
   if(uWet>.05&&ctKind>.5&&ctKind<3.5){
     vec2 d=at*(abs(dot(normal,ctUp))>.7?vec2(58.):vec2(58.,40.));float cell=length(fwidth(d));
@@ -153,7 +154,8 @@ if(ctKind>.5&&ctKind<3.5&&ctFar<110.){
 #endif
   CT_STREET
   CT_SHADE
-  world*=mix(CT_GAIN,1.,F); // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
+  // the game exposes for the street, so its sky is dimmer against sunlit paint than a real one: by eye
+  world*=mix(CT_GAIN*mix(1.,.55,smoothstep(.02,-.06,dot(R,up))),1.,F); // the road below needs less of it than the sky
   float sun=0.;
 #if NUM_DIR_LIGHTS>0
   vec3 L=directLight.direction,H=normalize(L+V);
@@ -188,11 +190,11 @@ const street = `
     float sx=max(abs(So.x),.03),cut=(So.x>0.?vStreet.x:vStreet.y)-2.*So.y/sx;
     float sunlit=smoothstep(cut-.1,cut+.1,Ro.y/max(abs(Ro.x),.03));
     world=mix(world,st.rgb*(.9*fill+sunC*RECIPROCAL_PI*max(-sign(Ro.x)*So.x,0.)*sunlit),st.a);
-    // Asphalt (reflectance .13), then light kerb and pavement (.55) from about 4 m out, between them and the car: the pale line of the horizon on doors and shoulders.
+    // Asphalt (reflectance .13), then light kerb and pavement (.38) from about 6 m out, between them and the car: the pale line of the horizon on doors and shoulders.
     // It stays dark where the car itself keeps the sun off: a strip as wide as the shadow falls on that side, dark at the tyres
     float out1=max(ctP.y,.05)*abs(Ro.x)/max(-Ro.y,.01),wide=1.4*max(-sign(Ro.x)*So.x,0.)/max(So.y,.1);
     float open=smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))*smoothstep(wide-.12,wide+.12+.6*r,out1);
-    world=mix(world,mix(.13,.55,smoothstep(3.2,4.2+4.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
+    world=mix(world,mix(.11,.38,smoothstep(5.,6.5+6.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
     if(n>.05){
       // after dark the same fronts show lit shops up to 4 m and scattered lit windows above them (estimated, not the real shops)
       float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
@@ -277,15 +279,17 @@ if(vCoat>.5){
   if(vMod.z<-.005&&vMod.z>-.015){
     // grille bars, window frames and trim strips are bright metal on a car of any colour
   #ifndef FLEET_LED
-    diffuseColor.rgb=vec3(.93,1.,1.06)*dot(diffuseColor.rgb,vC.rgb)/max(dot(vC.rgb,vC.rgb),1e-5);
+    diffuseColor.rgb=vec3(1.05,1.,.91)*dot(diffuseColor.rgb,vC.rgb)/max(dot(vC.rgb,vC.rgb),1e-5);
   #endif
-    diffuseColor.rgb=min(diffuseColor.rgb*1.9,vec3(.72));
+    diffuseColor.rgb=min(diffuseColor.rgb*1.9,vec3(.7,.67,.615)); // warm, against a sky bluer than the one real chrome mirrors between buildings
     roughnessFactor=.27;
     metalnessFactor=.88;
   }
 }`);
 
 const include = '\n#include <lights_fragment_begin>\n';
+// by day white paint needs a stronger mirror image than dark paint to show one at all; after dark it would look like steel
+const pale = (gain, night) => `${gain}*(1.+ctPale*(1.-${night})*mix(1.9,.8,max(dot(ctNm,up),0.)))`;
 const chunks = {
   // vehicles of the traffic system: the slot number and the cabin box give a car its own random number, uA and uW are its wheels
   traffic: [`
@@ -317,7 +321,7 @@ vec4 ctBox=vec4(uCab[1],uCab[2],uCab[4],uCab[5]);float ctCab=uCab[3]==1.?1.:0.,c
 ${surface.replace('CT_NIGHT', night('n', 'step(.5,pkd)')).replace('CT_SNOW', snow).replace('CT_LAMP', lampOnSnow)}
 #endif`, `
 #ifdef CAR_CABIN
-${lacquer.replace('CT_STREET', street).replace('CT_SHADE', '').replace('CT_GAIN', 'mix(3.1,1.3,n)')}
+${lacquer.replace('CT_STREET', street).replace('CT_SHADE', '').replace('CT_GAIN', pale('mix(3.1,1.3,n)', 'n'))}
 #endif`],
   // the car the player drives (src/fleet/exterior.js): no roof lines beside it, so it mirrors the sky and the ground only
   player: [`
@@ -331,7 +335,7 @@ vec4 ctBox=vec4(.95,1.4,-1.7,1.3);float ctCab=1.,ctPark=0.,ctLat=0.; // estimate
 ${surface.replace('CT_NIGHT', night('fleetNight', '1.')).replace('CT_SNOW', snow).replace('CT_LAMP', '')}
 #endif`, `
 #ifdef CAR_COAT
-${lacquer.replace('CT_STREET', '').replace('CT_SHADE', ownShade).replace('CT_GAIN', '1.9')}
+${lacquer.replace('CT_STREET', '').replace('CT_SHADE', ownShade).replace('CT_GAIN', pale('1.9', 'fleetNight'))}
 #endif`],
 };
 // [declarations, everything that replaces #include <lights_fragment_begin>]

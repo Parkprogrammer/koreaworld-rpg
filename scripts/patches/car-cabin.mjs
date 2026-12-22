@@ -97,6 +97,9 @@ float cabFront(vec2 q,float occ){
   }
   return r;
 }
+// Only the city bus materials carry this (sign-wheel.js CAR_BUS). It is long, and the program that every other vehicle shares must stay
+// short enough for any graphics driver.
+#ifdef CAR_BUS
 float busK=0.; // 1 on the glazing of a city bus: vehGlass takes the ordinary lighting away there
 // City bus interior, ray traced against simple solids (sizes and seat plan are estimates of a low-floor bus with doors on the right).
 // Each helper keeps the nearest hit so far: t = distance, m = normal, c = surface colour.
@@ -232,6 +235,7 @@ float busRay(vec3 o,vec3 d,float slot,float crew,float r,out vec3 m,out vec3 c,o
   if(t<t0&&t!=t0&&g!=.35)g=0.;
   return t;
 }
+#endif
 // Route sign behind the top of a coach windscreen: 40 x 9 light points reading "우등고속" (premium express, a service class, no operator)
 const int cabLed[18]=int[18](254460,520224,266496,4176,266748,4492,253952,4128,1022,37886,1046528,32768,33016,33276,33028,1046532,33016,4);
 float cabInk(vec2 uv){
@@ -260,6 +264,7 @@ if(uCab[3]>1.5&&k>2.5&&k<3.5){
 if(uCab[3]<.5)pane=0.;
 // the black print around the panes and the destination signs are behind glass too
 if(uCab[3]>1.5&&uCab[3]<2.5&&(k==5.||k==6.)&&max(diffuseColor.r,diffuseColor.b)<.013&&p.y>1.24&&(abs(p.x)>1.215&&abs(p.z)<5.25?abs(p.x)<1.27&&p.y<2.58:abs(p.z)>5.2&&p.y<2.9)||uCab[3]==2.&&k==6.&&max(diffuseColor.r,diffuseColor.b)<.013&&abs(p.z)>5.2&&abs(p.x)>.5&&p.y>.57&&p.y<1.34)pane=9.; // and the lamp housings
+#ifdef CAR_BUS
 if(pane>1.5&&uCab[3]<2.5){
   // city bus: a lit interior behind tinted glass, the street and the sky mirrored in panes that never hang quite flat
   vec3 Vv=normalize(vViewPosition),Vo=cabO(Vv),amb=vec3(0.),sunO=vec3(0.,1.,0.),sunC=vec3(0.),world=vec3(0.),m,c;
@@ -308,6 +313,7 @@ if(pane>1.5&&uCab[3]<2.5){
   totalEmissiveRadiance=inside*(side?vec3(.6,.68,.65):vec3(.76,.82,.8))*(1.-F)+world*F*1.25;
   pane=0.;busK=1.;
 }
+#endif
 if(pane>0.){
   vec3 Vv=normalize(vViewPosition),Vo=cabO(Vv),No=cabO(normal);
   float rough=.105,day=1.-n;
@@ -367,8 +373,8 @@ if(pane>0.){
         float t=(zs+.43-o.z)/d.z;
         if(t>0.&&t<tb){
           vec3 h=o+t*d;vec2 q=vec2(abs(h.x-xs),h.y-yb+.06);
-          float a=length(q-vec2(.125,.12))-.036;
-          if(h.y<yr&&(a<0.||abs(length(q)-.175)<.014)){tb=t;kind=a<0.?3.:1.;who=0.;}
+          float a=length((q-vec2(.14,.1))/vec2(.8,1.))-.034,arm=cabBar(q,vec2(.15,.07),vec2(.21,-.12),.036); // a hand, and the sleeve below it
+          if(h.y<yr&&(a<0.||arm<0.||abs(length(q)-.175)<.014)){tb=t;kind=a<0.?2.92+3.*a:arm<0.?2.-.25*smoothstep(-.036,0.,arm):1.;who=0.;}
         }
       }
     }else if(lod>0.){
@@ -423,7 +429,7 @@ if(pane>0.){
       inside=a*(.75+.55*(kind-5.))*(mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.5)*2.+.6*sunC*max(dot(No,sunO),0.)+pkd*n*vec3(.1,.08,.05));glow=.3;
     }else if(kind>7.5){inside=vec3(.02)*amb;glow=.2;}
     else if(kind>.5){
-      vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?cabWear(vec2(seed,who)):kind<3.5?vec3(.46,.33,.26):vec3(.03,.025,.02);
+      vec3 a=kind<1.5?(fract(seed*3.1)<.7?vec3(.035):vec3(.2,.18,.15)):kind<2.5?cabWear(vec2(seed,who)):kind<3.5?mix(vec3(.58,.39,.29),vec3(.45,.29,.205),fract(seed*5.3+who*.37)):mix(vec3(.016,.012,.01),vec3(.06,.033,.02),step(.7,fract(seed*9.1+who*.61)));
       // daylight falls in through the windscreen and the side windows: faces and shoulders catch it, the seats behind stay dim
       float shape=clamp(1.+2.4*(fract(kind+.5)-.5),.2,1.7);
       vec3 lit=mix(amb,vec3(dot(amb,vec3(.3,.5,.2))),.7); // the cloth and trim around them take the blue out of the sky light
@@ -433,7 +439,7 @@ if(pane>0.){
         if(kind<1.5)a=mix(seed<.5?vec3(.16,.19,.32):vec3(.34,.13,.12),vec3(.4,.39,.36),smoothstep(2.02,2.06,y));
         lit=(lit*1.7+pkd*n*vec3(.13,.1,.06))*far;
       }
-      inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.5:1.)+(kind>1.5?.3:.12)*sunC*clamp(sunO.y,0.,1.))*shape;glow=.3;
+      inside=a*(lit*(.5+.7*clamp((o.y+tb*d.y-yb)/(yr-yb),0.,1.))*(kind>1.5?1.9:1.)+(kind>1.5?.4:.12)*sunC*clamp(sunO.y,0.,1.))*shape;glow=.3;
     }else{
       float tx=abs(d.x)>1e-4?((d.x>0.?hw:-hw)-o.x)/d.x:1e3,ty=abs(d.y)>1e-4?((d.y>0.?yr+.04:yb-.04)-o.y)/d.y:1e3,tz=abs(d.z)>1e-4?((d.z>0.?zf:zr)-o.z)/d.z:1e3;
       vec3 h=o+min(tx,tz)*d;
@@ -452,7 +458,7 @@ if(pane>0.){
     inside=mix(amb*.03,inside,lod);
     diffuseColor.rgb*=.2;
     if(pane>1.5){roughnessFactor=.14;metalnessFactor=0.;totalEmissiveRadiance*=mix(1.,glow,lod);}
-    totalEmissiveRadiance+=inside*vec3(.86,.95,1.)*(pane>1.5?.6:No.z>.35?.62:coach?.5:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
+    totalEmissiveRadiance+=inside*(kind>1.5&&kind<4.4?vec3(1.12,1.02,.95):vec3(.86,.95,1.))*(pane>1.5?.6:No.z>.35?.62:coach?.5:.32)*(1.-max(spec.r,max(spec.g,spec.b)));
     totalEmissiveRadiance+=vec3(1.,.42,.06)*led*(.9+1.4*n);
   }
   totalEmissiveRadiance+=mirror;
@@ -461,7 +467,7 @@ if(pane>0.){
 #endif`),
   // 4 after the lights (vehGlass): the glazing of a city bus already carries all of its light
   glsl(`
-#ifdef CAR_CABIN
+#ifdef CAR_BUS
 if(busK>.5){
   reflectedLight.directDiffuse=reflectedLight.directSpecular=vec3(0.);
   material.diffuseContribution=material.diffuseColor=material.specularColorBlended=vec3(0.);material.specularF90=0.;
