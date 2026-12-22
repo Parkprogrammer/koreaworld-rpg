@@ -27,7 +27,7 @@ function batch(T,root,material) {
     root.add(m);
     return m;
   }
-  return {quad,finish};
+  return {quad,finish,get count(){return positions.length/3;}};
 }
 
 function aggregate(T) {
@@ -86,9 +86,9 @@ export function buildAirport(T,scene,collider,field,time) {
   // A single atlas for reciprocal identifiers and the bilingual gate boards.
   const canvas=document.createElement('canvas');
   // Up to four cells per runway (two numbers and two suffixes),
-  // plus ten per terminal, including signs facing arriving passengers.
+  // plus eighteen per terminal, including signs facing arriving passengers.
   canvas.width=1024;
-  canvas.height=128*(2*field.strips.length+5*field.terminals.length);
+  canvas.height=128*(2*field.strips.length+9*field.terminals.length);
   const ctx=canvas.getContext('2d');
   const atlas=new T.CanvasTexture(canvas);
   atlas.colorSpace=T.SRGBColorSpace;
@@ -236,7 +236,6 @@ export function buildAirport(T,scene,collider,field,time) {
     const cabin=batch(T,root,mat({})),sleeve=batch(T,root,mat({}));
     const security=batch(T,root,mat({})),barrier=batch(T,root,mat({}));
     terminalInterior(stand,{box,pt,label,trim,panes,light,cabin,sleeve,security,barrier});
-    stand.security=security.finish();
     stand.barrier=barrier.finish();
     gateDisplays(T,root,stand,pt,field);
     stand.cabin=cabin.finish();
