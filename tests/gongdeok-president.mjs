@@ -9,6 +9,12 @@ import {signStrips} from '../scripts/lib/sign-strokes.mjs';
 
 // At every corner of the 0, adjacent illuminated strokes share both
 // vertices. An extended square on every strip left spikes on the sign.
+assert.deepEqual(signStrips('',.54),[]);
+assert.throws(()=>signStrips('21',.54),/invalid sign stroke/);
+assert.throws(()=>signStrips('21 zz',.54),/invalid sign stroke/);
+assert.throws(()=>signStrips('11 19',0),/invalid stroke radius/);
+assert.throws(()=>signStrips('27 87 88 28 2a 8a',.54),/fold in sign stroke/);
+assert.equal(signStrips('27 87 88 28 2a 8a',.435).length,5);
 const loop=signStrips('31 71 82 89 7a 3a 29 22 31',.54);
 assert.equal(loop.length,8);
 for(const [j,[a,b,c,d]] of loop.entries()){

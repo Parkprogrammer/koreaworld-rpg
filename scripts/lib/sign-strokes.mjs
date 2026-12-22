@@ -4,6 +4,10 @@
 import assert from 'node:assert/strict';
 
 export function signStrips(path,radius){
+  // The character advance for a space is handled by the nameplate.
+  if(path==='')return [];
+  assert.ok(/^[a-f0-9]{2}(?: [a-f0-9]{2})+$/i.test(path),'invalid sign stroke '+path);
+  assert.ok(Number.isFinite(radius)&&radius>0,'invalid stroke radius');
   const tokens=path.split(' ');
   const points=tokens.map(t=>[parseInt(t[0],16),-parseInt(t[1],16)]);
   const end=points.length-1, loop=tokens[0]===tokens[end];
