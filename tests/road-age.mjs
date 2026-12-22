@@ -2,16 +2,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { install } from '../scripts/patches/road-age.mjs';
+import { install, installGround } from '../scripts/patches/road-age.mjs';
 
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
 assert.equal(shader.ui.pbr.filter(name => name === 'road_age').length, 1);
 assert.deepEqual(install(structuredClone(shader.road)), shader.road, 'run node scripts/patches/road-age.mjs --write');
+assert.deepEqual(installGround(structuredClone(shader.terrain)), shader.terrain, 'run node scripts/patches/road-age.mjs --write');
 const part = Object.fromEntries(shader.road);
-for (const name of ['roadAge', 'paving', 'paintLoss']) assert.ok(part.color_fragment.includes(name + '('), name + ' is used');
+for (const name of ['roadAge', 'pavers', 'paintLoss']) assert.ok(part.color_fragment.includes(name + '('), name + ' is used');
 // The map can be missing after a failed download, so reads outside the helpers wait for uRoadAge.
 assert.match(part.color_fragment, /if\(uRoadAge\*uTrace>\.5\)\{[^}]*jl=/);
-assert.ok(!/uRoadAge(?!\*uTrace)/.test(part.color_fragment), 'phones and Low, where uTrace is 0, skip all of it');
+assert.ok(!/uRoadAge(?!\*uTrace)/.test(part.color_fragment + shader.terrain[1]), 'phones and Low, where uTrace is 0, skip all of it');
+// A 1.8 m pavement keeps clear of the guide line, and a 3 m one holds all of it.
+const guide = +part.color_fragment.match(/isTac=1\.-S\(\.15-ax,\.15\+ax,abs\(cw-([\d.]+)\)\)/)[1];
+assert.ok(guide - .15 > 1.8 && guide + .35 < 3, 'guide line at ' + guide);
 
 const { data, info } = await sharp(readFileSync(new URL('../public/textures/road_age.webp', import.meta.url))).raw().toBuffer({ resolveWithObject: true });
 const n = info.width, at = (x, y, c) => data[(y * n + x) * 3 + c];
