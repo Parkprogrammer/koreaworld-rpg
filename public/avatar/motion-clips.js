@@ -58,9 +58,11 @@ export function applyPose(bank, pose, bones, leg, bodyY) {
   bank.bones.forEach((n, i) => { const b = bones[n]; if (b) b.quaternion.set(pose.q[i * 4], pose.q[i * 4 + 1], pose.q[i * 4 + 2], pose.q[i * 4 + 3]); });
   bones.Body?.position.set(pose.root[0] * leg, bodyY + pose.root[1] * leg, pose.root[2] * leg);
 }
-export function applyHands(bank, bones, name = 'relaxed') {
-  for (const [n, q] of Object.entries(bank.hands[name] || {})) bones[n]?.quaternion.set(q[0], q[1], q[2], q[3]);
+export function applyHands(bank, bones, name = 'relaxed', side = '') {
+  for (const [n, q] of Object.entries(bank.hands[name] || {})) if (!side || n.endsWith(side)) bones[n]?.quaternion.set(q[0], q[1], q[2], q[3]);
 }
+// The hands that belong to a clip: relaxed, and closed around the phone on the side that holds one.
+export function clipHands(bank, bones, clip) { applyHands(bank, bones); if (clip.grip) applyHands(bank, bones, 'phone', clip.grip); }
 
 // Crowd version. `rig` is this body's own rest pose: for each bank bone its parent index, offset and the
 // inverse of its rest matrix. Fingers follow the wrist, so a crowd mesh needs only the bank's 23 bones.

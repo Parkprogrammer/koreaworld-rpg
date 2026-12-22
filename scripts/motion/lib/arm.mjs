@@ -1,4 +1,4 @@
-// The one hand-made layer: a phone held in front of the chest with the head bent to it.
+// Hand-made layers on top of recorded poses: a phone held in front of the chest, hands in side pockets.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { fk } from './pose.mjs';
 import { legIK } from './ik.mjs';
@@ -19,6 +19,26 @@ export function holdScreen(S, pose, k = 1) {
   const rest = basis(new Vector3(1, 0, 0), new Vector3(0, 1, 0)), want = basis(dir(-.45, .8, .25), dir(0, -.35, .9));
   setWorld(skel, pose, wr, want.multiply(rest.invert()).multiply(restWorld.Q[wr]));
   for (const [n, r] of [['Neck', .16], ['Head', .3]]) { W = fk(skel, pose); setWorld(skel, pose, id(n), new Quaternion().setFromAxisAngle(dir(1, 0, 0), r * k).multiply(W.Q[id(n)])); }
+}
+
+// Both hands in the side pockets: wrists at the pocket opening, elbows a little back, fingers down and inward.
+export function pocketHands(S, pose) {
+  const { skel, restWorld, leg } = S, id = n => skel.names.indexOf(n), u = leg / .822;
+  for (const [s, k] of [['L', 1], ['R', -1]]) {
+    const sh = id(`UpperArm.${s}`), el = id(`LowerArm.${s}`), wr = id(`Wrist.${s}`), bo = id('Body'), hip = id(`UpperLeg.${s}`);
+    let W = fk(skel, pose); const body = W.Q[bo].clone().multiply(restWorld.Q[bo].clone().invert()), dir = (x, y, z) => new Vector3(x * k, y, z).applyQuaternion(body);
+    legIK(skel, pose, [sh, el, wr], W.P[hip].clone().add(dir(.095, .0, .03).multiplyScalar(u))); W = fk(skel, pose);
+    const ax = W.P[wr].clone().sub(W.P[sh]).normalize(), flat = v => v.addScaledVector(ax, -v.dot(ax)).normalize();
+    const a = flat(W.P[el].clone().sub(W.P[sh])), b = flat(dir(.2, 0, -1)), ang = Math.atan2(new Vector3().crossVectors(a, b).dot(ax), a.dot(b));
+    setWorld(skel, pose, sh, new Quaternion().setFromAxisAngle(ax, ang).multiply(W.Q[sh]));
+    setWorld(skel, pose, wr, basis(dir(-.2, -.95, .3), dir(1, -.2, .25)).multiply(basis(new Vector3(k, 0, 0), new Vector3(0, 1, 0)).invert()).multiply(restWorld.Q[wr]));
+  }
+}
+
+// Eases a pose towards a quiet one, by part of the body (0 keeps the recording, 1 takes the quiet pose).
+export function easePose(skel, pose, quiet, { legs = 0, back = 0, arms = 0, elbows = 0 }) {
+  const k = n => (/Leg|Foot|Toe/.test(n) ? legs : /UpperArm|Shoulder/.test(n) ? arms : /LowerArm|Wrist/.test(n) ? elbows : n === 'Body' ? Math.max(legs, back) : back);
+  pose.root.lerp(quiet.root, legs); pose.q.forEach((q, i) => q.slerp(quiet.q[i], k(skel.names[i])));
 }
 
 // Finger curls as local rotations: each finger bone bends from its rest direction towards the palm.

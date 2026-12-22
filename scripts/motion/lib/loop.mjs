@@ -120,6 +120,23 @@ export function flatFeet(skel, clip, B) {
 }
 
 // Standing takes tip a few degrees back or forward as a whole; bring the head to `want` radians ahead of the ankles.
+// Quiet stands barely move, and nobody stands like that for long. Repeats the loop to 10 s or more and adds a slow
+// change of weight from one foot to the other with a small turn of the head. Half the frame rate is enough for it. Hand-made; the feet stay where they are.
+export function shiftWeight(skel, clip, B, { side = .04, look = .22, from = 0, seconds = 10 } = {}) {
+  const src = clip.frames.filter((_, k) => k % 2 === 0), times = Math.ceil(seconds / clip.T), n = src.length * times, id = b => skel.names.indexOf(b);
+  const spin = (p, b, axis, a) => { const i = id(b), W = fk(skel, p); p.q[i].premultiply(new Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(W.Q[skel.parent[i]].clone().invert()), a)).normalize(); };
+  const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
+  clip.frames = Array.from({ length: n }, (_, k) => {
+    const p = clone(src[k % src.length]), u = 2 * Math.PI * (k / n + from), W = fk(skel, p), feet = ['L', 'R'].map(s => [W.P[B.leg[s][2]].clone(), W.Q[B.leg[s][2]].clone()]);
+    const s = Math.tanh(2.2 * Math.sin(u)) / Math.tanh(2.2); // rests on a foot, then changes over
+    p.root.x += side * s; p.root.y -= .006 * s * s; const r = new Quaternion().setFromAxisAngle(Z, .035 * s); p.q[0].premultiply(r);
+    const turn = look * (Math.sin(u + 1.1) * .6 + Math.sin(2 * u + from * 9) * .4);
+    spin(p, 'Torso', Z, -.03 * s); spin(p, 'Torso', Y, turn * .2); spin(p, 'Neck', Y, turn * .35); spin(p, 'Head', Y, turn * .45); spin(p, 'Head', X, .05 * Math.sin(2 * u + 2));
+    feet.forEach(([at, q], i) => legIK(skel, p, B.leg[i ? 'R' : 'L'], at, q)); return p;
+  });
+  clip.T *= times;
+}
+
 // Recorded actors stand wide. Brings the feet to about hip width by a fixed shift of each foot.
 export function hipWidth(skel, clip, B, want = .19) {
   const at = clip.frames.map(p => fk(skel, p)).map(W => ['L', 'R'].map(s => W.P[B.leg[s][2]])), n = at.length;
@@ -128,7 +145,7 @@ export function hipWidth(skel, clip, B, want = .19) {
   return gap;
 }
 
-export function upright(skel, clip, B, want = .015) {
+export function upright(skel, clip, B, want = -.01) {
   const h = skel.names.indexOf('Head'), W = clip.frames.map(p => fk(skel, p)), n = W.length; let a = 0;
   W.forEach(w => { const f = w.P[B.leg.L[2]].clone().add(w.P[B.leg.R[2]]).multiplyScalar(.5), v = w.P[h].clone().sub(f); a += Math.atan2(v.z - .04, v.y) / n; });
   const r = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.max(-.15, Math.min(.15, want - a)));

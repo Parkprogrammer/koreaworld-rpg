@@ -12,7 +12,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
 const root = path.resolve('.'), rig = path.resolve(arg('rig')), bin = path.resolve(arg('bin', 'public/avatar-assets/motion.bin'));
 const html = `<!doctype html><body style="margin:0"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
 import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadMotion, makePose, samplePose, applyPose, applyHands, phaseStep, naturalSpeed } from '/public/avatar/motion-clips.js';
+import { loadMotion, makePose, samplePose, applyPose, applyHands, clipHands, phaseStep, naturalSpeed } from '/public/avatar/motion-clips.js';
 const named = root => { const b = {}; root.traverse(o => { const n = o.userData.name || o.name; b[n] = o; if (/[LR]$/.test(n) && !n.includes('.')) b[n.replace(/([LR])$/, '.$1')] = o; }); return b; };
 // A jointed figure: one capsule from each bone to the next, and a head.
 const LINKS = [['Body', 'Torso', .12], ['Torso', 'Chest', .125], ['Chest', 'Neck', .1], ['Neck', 'Head', .05], ...['.L', '.R'].flatMap(s => [['Chest', 'UpperArm', .06], ['UpperArm', 'LowerArm', .043], ['LowerArm', 'Wrist', .034], ['Wrist', 'Middle2', .032], ['Middle2', 'Middle4', .022], ['Body', 'UpperLeg', .085], ['UpperLeg', 'LowerLeg', .068], ['LowerLeg', 'Foot', .048], ['Foot', 'Toe', .038], ['Toe', 'Toe', .034]].map(([a, b, r]) => [bonesOf(a, s), b + s, r]))];
@@ -33,7 +33,7 @@ window.stage = async (names, W, H, plain) => {
     sc.add(g); list.push({ g, bones, leg, by: bones.Body.position.y, c: bank.clips.get(n), ph: i * .37 % 1, x: (i - (names.length - 1) / 2) * 1.05, z: 0, pose: makePose(bank) }); }
   const span = Math.max(3.4, names.length * 1.05 + .5), cam = new T.PerspectiveCamera(26, W / H, .1, 60), d = span / 2 / Math.tan(13 * Math.PI / 180) / (W / H); cam.position.set(d * .42, 1.5, d * .95); cam.lookAt(0, .85, 0);
   document.body.append(R.domElement);
-  window.step = dt => { for (const a of list) { const v = a.c.stride ? naturalSpeed(a.c, a.leg) : 0; a.ph += phaseStep(a.c, dt, v, a.leg); a.z += v * dt; if (a.z > 1.5) a.z -= 3; samplePose(a.c, a.ph, a.pose); applyPose(bank, a.pose, a.bones, a.leg, a.by); applyHands(bank, a.bones, a.c.hold ? 'phone' : 'relaxed'); a.g.position.set(a.x, 0, a.z); } R.render(sc, cam); return true; };
+  window.step = dt => { for (const a of list) { const v = a.c.stride ? naturalSpeed(a.c, a.leg) : 0; a.ph += phaseStep(a.c, dt, v, a.leg); a.z += v * dt; if (a.z > 1.5) a.z -= 3; samplePose(a.c, a.ph, a.pose); applyPose(bank, a.pose, a.bones, a.leg, a.by); clipHands(bank, a.bones, a.c); a.g.position.set(a.x, 0, a.z); } R.render(sc, cam); return true; };
   window.shot = dt => { window.step(dt); return R.domElement.toDataURL('image/jpeg', .9); };
 };
 const ask = new URLSearchParams(location.search).get('clips');
@@ -47,7 +47,7 @@ window.sheet = async (body, names, cols, W, H) => {
   const bones = {}; g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!o.material.map) o.material = new T.MeshStandardMaterial({ color: 0x8fa3b0, roughness: .75 }); } bones[o.userData.name || o.name] = o; if (/[LR]$/.test(o.name) && !o.name.includes('.')) bones[o.name.replace(/([LR])$/, '.$1')] = o; });
   g.scene.updateMatrixWorld(true); const p = n => bones[n].getWorldPosition(new T.Vector3()), leg = p('UpperLeg.L').distanceTo(p('LowerLeg.L')) + p('LowerLeg.L').distanceTo(p('Foot.L')), by = bones.Body.position.y;
   const cam = new T.OrthographicCamera(-.62, .62, 1.85, -.08, .1, 20), pose = makePose(bank);
-  names.forEach((n, r) => { const c = bank.clips.get(n); for (let k = 0; k < cols; k++) { samplePose(c, c.once ? k / (cols - 1) : k / cols, pose); applyPose(bank, pose, bones, leg, by); applyHands(bank, bones, c.hold ? 'phone' : 'relaxed');
+  names.forEach((n, r) => { const c = bank.clips.get(n); for (let k = 0; k < cols; k++) { samplePose(c, c.once ? k / (cols - 1) : k / cols, pose); applyPose(bank, pose, bones, leg, by); clipHands(bank, bones, c);
     for (let v = 0; v < 2; v++) { cam.position.set(v ? 0 : 5, 0, v ? 5 : 0); cam.lookAt(0, 0, 0); const x = (v * cols + k) * W, y = (names.length - 1 - r) * H; R.setViewport(x, y, W, H); R.setScissor(x, y, W, H); R.render(sc, cam); } } });
   return R.domElement.toDataURL('image/jpeg', .88);
 };

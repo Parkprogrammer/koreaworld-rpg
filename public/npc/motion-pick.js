@@ -4,7 +4,7 @@ const h = (seed, k) => { let x = Math.imul((seed ^ k) >>> 0, 0x9e3779b1); x ^= x
 const of = (list, u) => list[Math.min(list.length - 1, Math.floor(u * list.length))];
 
 // every style name of walk-style.js has a clip; plain walkers are spread over four different people's gaits
-export const WALK = { plain: ['plain', 'plain2', 'plain3', 'plain4'], reserved: ['reserved'], lively: ['lively'], brisk: ['brisk'], power: ['power'], pocket: ['pocket'], shuffle: ['shuffle'], swagger: ['swagger'],
+export const WALK = { plain: ['plain', 'plain2', 'plain3', 'plain4'], reserved: ['reserved'], lively: ['lively'], brisk: ['brisk'], power: ['power'], pocket: ['pocket'], shuffle: ['shuffle', 'shuffle', 'shuffle', 'shuffle', 'old', 'old', 'old', 'old', 'old', 'stooped'], swagger: ['swagger'],
   kid: ['kid'], call: ['call', 'callR'], screen: ['screen'], stroll: ['stroll'], low: ['low'], heavy: ['heavy'], tired: ['tired'], behind: ['behind'] };
 const STAND = { pocket: ['standPocket'], behind: ['standBehind'], call: ['standCall', 'standCallR'], screen: ['standScreen'], shuffle: ['standOld'], low: ['standLow'], tired: ['standLow', 'stand'], swagger: ['standProud', 'standHips'], reserved: ['standFolded', 'stand'] };
 
@@ -22,7 +22,8 @@ export function standClip(style, { seed = 0, slot = 0, waiting = false, talking 
   if (talking && !holds) return talking > 1 ? of(['talk', 'talk2'], h(seed, slot * 7 + 3)) : 'listen';
   const u = h(seed, slot * 13 + 5);
   if (STAND[style] && (holds || u < .7)) return of(STAND[style], h(seed, 0x51));
-  return waiting ? of(['stand', 'wait', 'waitHips', 'look', 'standPocket', 'standFolded'], u) : of(['stand', 'stand', 'wait', 'standPocket', 'standBehind'], u);
+  if (waiting && u > .96) return 'peek'; // leaning out for the bus is a rare thing to do
+  return waiting ? of(['stand', 'wait', 'standHips', 'look', 'standPocket', 'standFolded'], u / .96) : of(['stand', 'stand', 'wait', 'standPocket', 'standBehind'], u);
 }
 export function sitClip({ seed = 0, slot = 0, talking = 0, phone = false, back = false } = {}) {
   if (phone) return 'sitScreen';
