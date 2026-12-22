@@ -1,4 +1,7 @@
 """Dress a body: sewing pose, layers from the skin outwards, then back to the pose the skeleton is bound in."""
+import hashlib
+import os
+import pickle
 import numpy as np
 from scipy.spatial import cKDTree
 import cut
@@ -44,7 +47,27 @@ def follow(b, v, t, weld, near=8, rounds=12):
     return q[weld]
 
 
-def dress(b, home, wear, step=.011, shoes=()):
+def kept(store, make, panels, *inputs):
+    """Draping takes a while: keep results by what went into them."""
+    for p in panels: p.start, p.place = p.place(p.p), None
+    if not store: return make()
+    key = hashlib.md5(pickle.dumps([[(p.name, p.p.round(6), p.start.round(6)) for p in panels], *[i.round(6) if isinstance(i, np.ndarray) else i for i in inputs]]) + open(sew.__file__, 'rb').read()).hexdigest(); path = os.path.join(store, key + '.pkl')
+    if not os.path.exists(path): pickle.dump(make(), open(path, 'wb'))
+    return pickle.load(open(path, 'rb'))
+
+
+SKIRTED = ('coat', 'skirt')
+
+
+def swing(W, names, v, crotch, share=.8):
+    """Cloth that hangs around both legs follows them half way and evenly from left to right, so the hem stays level."""
+    W = W.copy(); legs = [[names.index(f'{k}.{s}') for k in ('UpperLeg', 'LowerLeg', 'Foot', 'Toe')] for s in 'LR']; all_ = W[:, legs[0] + legs[1]].sum(1); d = np.clip((crotch + .10 - v[:, 1]) / .30, 0, 1); k = np.maximum(all_, d) * share
+    side = np.clip(v[:, 0] / .18 + .5, 0, 1); side = side * side * (3 - 2 * side); rest = W.copy(); rest[:, legs[0] + legs[1]] = 0; rest[:, names.index('Hips')] += 1e-6; rest /= rest.sum(1, keepdims=True); W = rest * (1 - k)[:, None]
+    W[:, legs[0][0]] += k * side; W[:, legs[1][0]] += k * (1 - side)
+    return W
+
+
+def dress(b, home, wear, step=.011, shoes=(), store=None):
     """shoes: [(points in the bind pose, triangles, weights)], so that trousers fall on them. wear: [(name, kind, options)] from the skin outwards. Returns the sewn clothes, in both poses."""
     names = b['rig'].names; part = lambda keys: b['W'][:, [i for i, n in enumerate(names) if n[:4] in keys]].sum(1) > .6
     m, at = measure.measure(b); fingers, hand = part(HAND[1:]), part(HAND); whole = b['t'][~fingers[b['t']].any(1)]; palm = hand[whole].any(1)
@@ -53,7 +76,11 @@ def dress(b, home, wear, step=.011, shoes=()):
     for name, kind, options in wear:
         P, S, X, H = cut.GARMENTS[kind](home, b, m, at, step=step, **options); ps, ss = cut.assemble(P, S, X, step)
         k = np.ones(len(t), bool); k[:len(palm)] = ~palm if kind == 'trousers' else True         # hands never catch in trousers, but they carry a cuff
-        q = sew.sew(ps, ss, sew.Field(v, t[k], n), hold=H); q['n'] = garment.normals(q['v'], q['t']); out[name] = q
+        q = kept(store, lambda: sew.sew(ps, ss, sew.Field(v, t[k], n), hold=H), ps, ss, v, t[k], H); q['n'] = garment.normals(q['v'], q['t']); out[name] = q
+        if kind in cut.COLLARS:
+            both = lambda a, c: np.vstack([a, c]); q = cut.turned_collar(q, sew.Field(both(v, q['v']), both(t[k], q['t'] + len(v)), both(n, q['n'])), (0, at['zc'] - .02), **cut.COLLARS[kind]); q['n'] = garment.normals(q['v'], q['t'])
         t = np.vstack([t, q['t'] + len(v)]); v = np.vstack([v, q['v']]); n = np.vstack([n, q['n']])
-        q['W'] = follow(b, q['v'], q['t'], q['weld']); q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
+        q['W'] = follow(b, q['v'], q['t'], q['weld'])
+        if kind in SKIRTED: q['W'] = swing(q['W'], names, q['v'], at['crotch'])
+        q['hung'] = q['v']; q['v'] = unpose(b, q['v'], q['W']); q['n'] = garment.normals(q['v'], q['t'])
     return out

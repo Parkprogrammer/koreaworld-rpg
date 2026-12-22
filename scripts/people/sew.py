@@ -93,7 +93,7 @@ def sample(d, lo, h, x, y, z):
 @njit(cache=True)
 def settle(x, e, rest, soft, seam, hold, hy, gap, d, lo, h, steps, sewing, gravity, rub, seed):
     """Small-step position based cloth. e/rest/soft: threads and folds, seam: pairs pulled together, hold: share of height kept."""
-    v = np.zeros_like(x); np.random.seed(seed); order = np.arange(len(e))
+    v = np.zeros_like(x); start = x.copy(); np.random.seed(seed); order = np.arange(len(e))
     for s in range(steps):
         old = x.copy(); g = gravity * min(1., max(0., (s - sewing * .8) / (sewing * .4 + 1)))
         v[:, 1] -= g; x += v; pull = min(1., (s + 1) / sewing)
@@ -107,6 +107,9 @@ def settle(x, e, rest, soft, seam, hold, hy, gap, d, lo, h, steps, sewing, gravi
             for c in range(3):
                 m = (x[b, c] - x[a, c]) * .5 * min(1., .03 + pull ** 3); x[a, c] += m; x[b, c] -= m
         for i in range(len(x)):
+            if hold[i] < 0:                                       # pinned to another piece
+                for c in range(3): x[i, c] = start[i, c]
+                continue
             if hold[i] > 0: x[i, 1] += (hy[i] - x[i, 1]) * hold[i]
             q, nx, ny, nz = sample(d, lo, h, x[i, 0], x[i, 1], x[i, 2])
             if q < gap[i]:
@@ -137,7 +140,7 @@ def sew(panels, seams, field, bend=2., stiff=((.035, 3.), (.07, 8.)), gap=.006, 
     """seams: [((panel, edge), (panel, edge), flip)]. Returns the draped cloth with its flat layout."""
     at, n = {}, 0
     for q in panels: at[q.name] = n; n += len(q.p)
-    flat = np.vstack([q.p for q in panels]); x = np.vstack([q.place(q.p) for q in panels]).astype(float)
+    flat = np.vstack([q.p for q in panels]); x = np.vstack([q.place(q.p) if q.place else q.start for q in panels]).astype(float)
     t = np.vstack([q.t + at[q.name] for q in panels]); by = {q.name: q for q in panels}
     s, f = threads(flat, t); r = lambda e: np.linalg.norm(flat[e[:, 0]] - flat[e[:, 1]], axis=1)
     pairs = [np.stack([by[a[0]].edge[a[1]] + at[a[0]], (by[b[0]].edge[b[1]] + at[b[0]])[::-1 if flip else 1]], 1) for a, b, flip in seams]
@@ -174,6 +177,27 @@ def sew(panels, seams, field, bend=2., stiff=((.035, 3.), (.07, 8.)), gap=.006, 
         k = (t[:, 0] >= i) & (t[:, 0] < j)
         if (fn[k] * up[k]).sum() < 0: t[k] = t[k][:, ::-1]
     return dict(v=x, flat=flat, t=t, weld=g, at=at, panels=by)
+
+
+def fall(panel, x, fixed, field, wider, gap=.004, bend=6., steps=500, gravity=1.6e-5, rub=.35):
+    """Drape one more piece whose `fixed` points are already in place. wider: extra length of each thread (1 = as cut)."""
+    s, f = threads(panel.p, panel.t); r = lambda e: np.linalg.norm(panel.p[e[:, 0]] - panel.p[e[:, 1]], axis=1); e = np.vstack([s, f]); rest = np.r_[r(s) * wider(panel.p[s]), r(f) * wider(panel.p[f])]
+    st = stays(panel.p, .035); e = np.vstack([e, st]); rest = np.r_[rest, r(st) * .97]; soft = np.r_[np.full(len(s), .05), np.full(len(f), bend), np.full(len(st), -2.)]
+    st = np.where(fixed[e].any(1) & (soft < 0))[0]; e, rest, soft = np.delete(e, st, 0), np.delete(rest, st), np.delete(soft, st)
+    return settle(x.astype(float).copy(), e, rest, soft, np.zeros((0, 2), int), np.where(fixed, -1., 0.), x[:, 1].astype(float), np.full(len(x), gap), field.d.astype(float), field.lo, field.h, steps, 1, gravity, rub, 1)
+
+
+def press(x, t, fixed, field, rounds=25, gap=.004):
+    """Iron a small piece flat: even it out, then lift it back above what it lies on."""
+    n = len(x); e = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; c = np.asarray(A.sum(1)).ravel()[:, None]
+    k, m = np.unique(np.sort(e, 1), axis=0, return_counts=True); k = k[m == 1]; L = coo_matrix((np.ones(len(k) * 2), (np.r_[k[:, 0], k[:, 1]], np.r_[k[:, 1], k[:, 0]])), (n, n)).tocsr(); rim = np.unique(k); lc = np.maximum(np.asarray(L.sum(1)).ravel(), 1)[:, None]
+    turn = np.zeros(n, bool); d = L @ x / lc - x; turn[rim] = np.linalg.norm(d[rim], axis=1) > .003; w = np.where(fixed | turn, 0, 1)[:, None]
+    for _ in range(rounds):
+        for s in (.5, -.51): a = A @ x / c; a[rim] = (L @ x / lc)[rim]; x = x + w * s * (a - x)
+        for i in np.where(w[:, 0] > 0)[0]:
+            q, nx, ny, nz = sample(field.d, field.lo, field.h, *x[i])
+            if q < gap: g = np.array([nx, ny, nz]); x[i] += g / (np.linalg.norm(g) + 1e-9) * min(gap - q, .01)
+    return x
 
 
 def calm(y, t, seam, lines, rounds=14):

@@ -105,27 +105,36 @@ def sleeve(b, side, start, width, least=.062):
     return place
 
 
-def sweater(home, b, m, at, step=.011, rib=.055, collar=.024, **options):
-    """Knit or sweatshirt with ribbed hem and cuffs."""
-    D = draft(home, 'sven', m, options); H = at['hps']; P, S, X, hold = {}, [], {}, []
-    F = Piece(D['front'], ['cfHem', 'hem', 'armhole', 'shoulder', 'neck', 'cfNeck']).unfold('cfNeck', 'cfHem')
-    B = Piece(D['back'], ['cbHem', 'hem', 'armhole', 'shoulder', 'neck', 'cbNeck']).unfold('cbNeck', 'cbHem')
-    P['front'], P['back'] = F, B; X['front'], X['back'] = flat(0, H[1], at['zc'] + .16), flat(0, H[1], at['zc'] - .16)
-    for q in ("", "'"):
-        S += [((('front', x + q, y + q)), ('back', x + q, y + q)) for x, y in (('hem', 'armhole'), ('shoulder', 'neck'))]
+def sweater(home, b, m, at, step=.011, rib=.055, collar=.024, cuff=.055, snug=(.9, .88, 1.06), split=False, turn=0., stand=.16, **options):
+    """Knit, sweatshirt or, with split=True, a jacket or coat that opens in front.
+
+    rib, collar, cuff: heights of the bands (0 leaves one out). snug: how tight hem, neck and wrist bands are.
+    turn: height at which a collar folds over and falls outside.
+    """
+    D = draft(home, 'sven', m, options); H = at['hps']; P, S, X = {}, [], {}; half = Piece(D['front'], ['cfHem', 'hem', 'armhole', 'shoulder', 'neck', 'cfNeck'])
+    P['back'] = Piece(D['back'], ['cbHem', 'hem', 'armhole', 'shoulder', 'neck', 'cbNeck']).unfold('cbNeck', 'cbHem'); z = flat(0, H[1], at['zc'] + stand)
+    if split: P['frontL'], P['frontR'] = half, half.mirror(); X['frontL'] = X['frontR'] = z; S.append((('frontL', 'cfNeck', 'cfHem'), ('frontR', 'cfNeck', 'cfHem')))
+    else: P['front'] = half.unfold('cfNeck', 'cfHem'); X['front'] = z
+    X['back'] = flat(0, H[1], at['zc'] - stand); left = half.corner('hem')[0] > 0
+    front = {'': ('frontL', ''), "'": ('frontR', '')} if split else {'': ('front', ''), "'": ('front', "'")}
+    for q in ('', "'"):
+        f, e = front[q]; S += [((f, x + e, y + e), ('back', x + q, y + q)) for x, y in (('hem', 'armhole'), ('shoulder', 'neck'))]
     for side, q in (('L', ''), ('R', "'")):
-        A = Piece(D['sleeve'], ['wristRight', 'bicepsRight', 'bicepsLeft', 'wristLeft']).split('bicepsRight', 'bicepsLeft', 'tip', lambda p: abs(p[:, 0]))
+        A = Piece(D['sleeve'], ['wristRight', 'bicepsRight', 'bicepsLeft', 'wristLeft']).split('bicepsRight', 'bicepsLeft', 'tip', lambda p: abs(p[:, 0])); f, e = front[q]
         n = 'sleeve' + side; P[n] = A; w = np.ptp([A.corner('bicepsRight')[0], A.corner('bicepsLeft')[0]]); tip = A.corner('tip')[1]
         X[n] = sleeve(b, side, tip * .45, w)
-        S += [((n, 'tip', 'bicepsRight'), ('front', 'shoulder' + q, 'armhole' + q)), ((n, 'tip', 'bicepsLeft'), ('back', 'shoulder' + q, 'armhole' + q)), ((n, 'bicepsRight', 'wristRight'), (n, 'bicepsLeft', 'wristLeft'))]
-        c = 'cuff' + side; cw = m['wrist'] / 1000 * 1.06; P[c] = box(cw, rib); X[c] = sleeve(b, side, tip * .45 - A.corner('wristLeft')[1] + rib, cw, .045)
-        S += [((c, 'a', 'b'), (n, 'wristLeft', 'wristRight')), ((c, 'a', 'd'), (c, 'b', 'c'))]
-    strip(P, S, X, step, [('front', "hem'", 'cfHem'), ('front', 'cfHem', 'hem'), ('back', 'hem', 'cbHem'), ('back', 'cbHem', "hem'")], 'rib', rib, .9, False)
-    strip(P, S, X, step, [('front', "neck'", 'cfNeck'), ('front', 'cfNeck', 'neck'), ('back', 'neck', 'cbNeck'), ('back', 'cbNeck', "neck'")], 'neck', collar, .88, True)
-    return P, S, X, hold
+        S += [((n, 'tip', 'bicepsRight'), (f, 'shoulder' + e, 'armhole' + e)), ((n, 'tip', 'bicepsLeft'), ('back', 'shoulder' + q, 'armhole' + q)), ((n, 'bicepsRight', 'wristRight'), (n, 'bicepsLeft', 'wristLeft'))]
+        if cuff:
+            c = 'cuff' + side; cw = m['wrist'] / 1000 * snug[2]; P[c] = box(cw, cuff); X[c] = sleeve(b, side, tip * .45 - A.corner('wristLeft')[1] + cuff, cw, .045)
+            S += [((c, 'a', 'b'), (n, 'wristLeft', 'wristRight')), ((c, 'a', 'd'), (c, 'b', 'c'))]
+    (r, e), (l, _) = front["'"], front['']
+    if rib: strip(P, S, X, step, [(r, 'hem' + e, 'cfHem'), (l, 'cfHem', 'hem'), ('back', 'hem', 'cbHem'), ('back', 'cbHem', "hem'")], 'rib', rib, snug[0], False)
+    if collar and split: strip(P, S, X, step, [(l, 'cfNeck', 'neck'), ('back', 'neck', 'cbNeck'), ('back', 'cbNeck', "neck'"), (r, 'neck', 'cfNeck')], 'neck', collar, snug[1], True, bool(not turn), turn, (0, at['zc']))
+    elif collar: strip(P, S, X, step, [(r, 'neck' + e, 'cfNeck'), (l, 'cfNeck', 'neck'), ('back', 'neck', 'cbNeck'), ('back', 'cbNeck', "neck'")], 'neck', collar, snug[1], True)
+    return P, S, X, []
 
 
-def strip(P, S, X, step, chain, name, height, ratio, up, closed=True):
+def strip(P, S, X, step, chain, name, height, ratio, up, closed=True, turn=0., centre=(0, 0)):
     """A band of cloth (ribbing, waistband, neckband) sewn onto a chain of lines that runs once around the body."""
     n = len(chain)
     for i, (q, a, b) in enumerate(chain):
@@ -133,7 +142,9 @@ def strip(P, S, X, step, chain, name, height, ratio, up, closed=True):
         at = X[q](line); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; u /= u[-1]
 
         def place(p, at=at, u=u, w=w):
-            r = np.stack([np.interp(p[:, 0] / w + .5, u, at[:, c]) for c in range(3)], 1); r[:, 1] += p[:, 1] - (0 if up else height)
+            r = np.stack([np.interp(p[:, 0] / w + .5, u, at[:, c]) for c in range(3)], 1); y = p[:, 1] - (0 if up else height)
+            if turn: d = r[:, [0, 2]] - centre; d = d / np.linalg.norm(d, axis=1, keepdims=True); out = np.clip((y - turn) / .02, 0, 1) * .022; r[:, [0, 2]] += d * out[:, None]; y = np.where(y > turn, 2 * turn - y, y)
+            r[:, 1] += y
             return r
         X[k] = place; S.append(((k, 'd', 'c') if up else (k, 'a', 'b'), (q, a, b)))
         if closed or i < n - 1: S.append(((k, 'b', 'c'), (f'{name}{(i + 1) % n}', 'a', 'd')))
@@ -168,4 +179,35 @@ def trousers(home, b, m, at, step=.011, band=.038, narrow=(.96, .92), **options)
     return P, S, X, [(f'band{i}', 'c>d', .25) for i in range(4)]
 
 
-GARMENTS = dict(sweater=sweater, trousers=trousers)
+def puffer(home, b, m, at, step=.011, **options):
+    o = dict(split=True, rib=.022, collar=.075, cuff=.022, snug=(.86, .97, 1.35), chestEase=.34, hipsEase=.34, bicepsEase=.62, shoulderEase=.04, lengthBonus=.12, cuffEase=.75); o.update(options)
+    return sweater(home, b, m, at, step, **o)
+
+
+def coat(home, b, m, at, step=.012, **options):
+    o = dict(split=True, rib=0, cuff=0, collar=0, snug=(1, .99, 1), chestEase=.26, hipsEase=.34, bicepsEase=.46, shoulderEase=.03, lengthBonus=.62, cuffEase=1.0); o.update(options)
+    return sweater(home, b, m, at, step, **o)
+
+
+def turned_collar(q, field, centre, height=.105, turn=.036, spread=.20, step=.010):
+    """A coat collar: it stands on the neckline, folds over and lies on the shoulders. Joined to garment q."""
+    P = q['panels']; ids = []
+    for n, a, b in (('frontL', 'cfNeck', 'neck'), ('back', 'neck', 'cbNeck'), ('back', 'cbNeck', "neck'"), ('frontR', 'neck', 'cfNeck')):
+        e = P[n].edge; k = e[f'{a}>{b}'] if f'{a}>{b}' in e else e[f'{b}>{a}'][::-1]; ids += list((k + q['at'][n])[0 if not ids else 1:])
+    ids = np.array(ids); line = q['v'][ids]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; w = u[-1]; n = len(ids) - 1; c = box(w, height)
+    p = sew.Panel('collar', [('a>b', c.line('a', 'b'), n), ('b>c', c.line('b', 'c'), max(3, int(height / step))), ('c>d', c.line('c', 'd'), n), ('d>a', c.line('d', 'a'), max(3, int(height / step)))], None, step)
+    line = np.stack([np.convolve(np.pad(line[:, k], 4, 'edge'), np.ones(9) / 9, 'valid') for k in range(3)], 1) * .7 + line * .3
+    at = np.stack([np.interp(p.p[:, 0] + w / 2, u, line[:, k]) for k in range(3)], 1); y = p.p[:, 1]; d = at[:, [0, 2]] - centre; d /= np.linalg.norm(d, axis=1, keepdims=True); up = np.minimum(y, turn); over = np.maximum(y - turn, 0)
+    x = at.copy(); out = -.10 * up + np.minimum(over, .012) * .9 + over * .55; x[:, [0, 2]] += d * out[:, None]; x[:, 1] += up * .96 - np.maximum(over - .006, 0) * .80 + .002 * (over > 0)
+    base = p.edge['c>d']; near = ids[np.argmin(np.linalg.norm(q['v'][ids][None] - x[base][:, None], axis=2), 1)]; x[base] = q['v'][near]
+    x = sew.fall(p, x, y <= turn + .002, field, lambda e: 1 + spread * np.clip((e[..., 1].mean(1) - turn) / (height - turn), 0, 1) * (abs(e[:, 0, 0] - e[:, 1, 0]) / (np.linalg.norm(e[:, 0] - e[:, 1], axis=1) + 1e-9)))
+    x = sew.press(x, p.t, y <= turn + .002, field)
+    N = len(q['v']); g = q['weld'].max() + 1 + np.arange(len(x)); g[base] = q['weld'][near]; t = p.t; q['at']['collar'] = N; P['collar'] = p
+    c = x[t]; if_ = (np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])[p.p[t][:, :, 1].mean(1) > turn + .01] * np.array([0, 1, 0])).sum()
+    if if_ < 0: t = t[:, ::-1]
+    q.update(v=np.vstack([q['v'], x]), t=np.vstack([q['t'], t + N]), flat=np.vstack([q['flat'], p.p]), weld=np.unique(np.r_[q['weld'], g], return_inverse=True)[1])
+    return q
+
+
+COLLARS = dict(coat=dict())
+GARMENTS = dict(puffer=puffer, coat=coat, sweater=sweater, trousers=trousers)
