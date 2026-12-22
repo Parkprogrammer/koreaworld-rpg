@@ -16,8 +16,8 @@ const decal = (s, x, y, z, w, h, col, [u0, v0, u1, v1] = [0, 0, 1, 1], yaw = 0, 
 function lamp(s, pick, tee) {
   const POLE = [.33, .35, .37], CAST = [.18, .19, .2], SEAM = [.095, .106, .115], LED = [.84, .9, .97], n = pick(12, 8, 5);
   s.turn(0, 0, pick(
-    [[.24, -.3, CAST, 1], [.24, .02, CAST, 1], [.225, .05, CAST, 1], [.2, .07, CAST], [.182, .5, CAST], [.176, .585, SEAM, 1], [.186, .59, SEAM, 1], [.186, .655, SEAM, 1], [.168, .66, POLE, 1], [.074, 9.62, SEAM, 1], [.092, 9.625, SEAM, 1], [.092, 9.86, SEAM, 1], [.07, 9.9, SEAM], [.03, 9.95]],
-    [[.24, -.3, CAST, 1], [.24, .03, CAST, 1], [.2, .07, CAST], [.176, .585, SEAM, 1], [.186, .655, SEAM, 1], [.168, .66, POLE, 1], [.074, 9.62, SEAM, 1], [.09, 9.63, SEAM, 1], [.09, 9.86, SEAM, 1], [.03, 9.95]],
+    [[.24, -.3, CAST, 1], [.24, .02, CAST, 1], [.225, .05, CAST, 1], [.2, .07, CAST], [.182, .5, CAST], [.176, .585, SEAM, 1], [.186, .59, SEAM, 1], [.186, .655, SEAM, 1], [.165, .66, POLE, 1], [.074, 9.62, SEAM, 1], [.092, 9.625, SEAM, 1], [.092, 9.86, SEAM, 1], [.07, 9.9, SEAM], [.03, 9.95]],
+    [[.24, -.3, CAST, 1], [.24, .03, CAST, 1], [.2, .07, CAST], [.176, .585, SEAM, 1], [.186, .655, SEAM, 1], [.165, .66, POLE, 1], [.074, 9.62, SEAM, 1], [.09, 9.63, SEAM, 1], [.09, 9.86, SEAM, 1], [.03, 9.95]],
     [[.22, -.1, CAST, 1], [.18, .655, POLE, 1], [.07, 9.9]]), n, POLE, { capTop: s.level < 2 });
   if (s.level < 2) {
     ring(pick(8, 4), a => bolt(s, Math.sin(a) * .212, .04, Math.cos(a) * .212, .017, .035, POLE), .5);
@@ -27,7 +27,7 @@ function lamp(s, pick, tee) {
       s.box(0, .94, .012, .1, .4, .008, CAST, { skip: 'k' });
       if (!s.level) { s.turn(0, .02, [[.012, 1.3], [.012, 1.32]], 6, POLE); for (const y of [.97, 1.24]) s.box(.054, y, .012, .012, .05, .014, POLE, { skip: 'k' }); }
     });
-    for (const y of pick([1.73, 1.89, 4.2], [1.73, 1.89])) { const r = .168 - (y - .66) * .0105; s.turn(0, 0, [[r + .004, y], [r + .004, y + .036]], n, SEAM, { sharp: true, capTop: false }); }
+    for (const y of pick([1.73, 1.89, 4.2], [1.73, 1.89])) { const r = .165 - (y - .66) * .0102; s.turn(0, 0, [[r + .004, y], [r + .004, y + .036]], n, SEAM, { sharp: true, capTop: false }); }
   }
   for (const k of tee ? [1, -1] : [1]) s.at(0, 0, 0, k < 0 ? Math.PI : 0, () => {
     const X = tee ? 1.1 : 2.2, a = X - .33;
@@ -256,10 +256,15 @@ function alley(s, pick) {
     if (!far) { s.box(0, 1.22, .45, .22, .022, .045, [.7, .7, .7]); s.box(0, 1.53, .43, .66, .025, .05, [.3, .31, .32]); if (!s.level) for (const x of [-.25, .25]) s.box(x, 1.51, .445, .05, .06, .02, [.5, .5, .5]); }
     decal(s, 0, .72, .4115, .56, .62, WHITE, [1 / 3, .1, 2 / 3, 1]);
   });
-  part(3, () => { // traffic cone
-    const O = [.95, .35, .08], L = [.92, .92, .9], n = pick(14, 9, 6);
-    s.box(0, 0, 0, .4, .035, .4, BLACK, { skip: 'b', bevel: pick(.012, 0, 0) });
-    s.turn(0, 0, far ? [[.16, .035, O, 1], [.122, .36, L, 1], [.107, .45, O, 1], [.093, .53, L, 1], [.08, .61, O, 1], [.02, .72]] : [[.17, .035, O, 1], [.155, .05, O], [.122, .36, L, 1], [.107, .45, O, 1], [.093, .53, L, 1], [.08, .61, O, 1], [.03, .715, O], [.02, .72]], n, O);
+  part(3, () => { // traffic cone, 72 cm: one straight slender taper, open at the top, on a low rubber base
+    const O = [.9, .15, .02], L = [.92, .92, .9], n = pick(20, 14, 8), r = y => .138 - (y - .05) * .168, on = (y, c, d = 0) => [r(y) + d, y, c, 1];
+    // The base is 6 cm deep because markers are placed 2 cm down and pavements rise above the terrain; about 3 cm shows.
+    s.box(0, 0, 0, .4, .062, .4, BLACK, { skip: 'b', bevel: pick(.012, 0, 0), taper: pick(0, .008, .008) });
+    // Two reflective sleeves of 10 cm; close up they stand a hair off the cone and the foot has a flange.
+    s.turn(0, 0, pick(
+      [[.166, .06, BLACK, 1], [.16, .074, O, 1], [.146, .078, O], on(.1, O), on(.3, L), on(.3, L, .0025), on(.4, O, .0025), on(.4, O), on(.48, L), on(.48, L, .0025), on(.58, O, .0025), on(.58, O), on(.708, O), [.033, .708, O, 1], [.032, .72, O, 1], [.02, .72, BLACK, 1], [.018, .68, BLACK]],
+      [[.166, .06, BLACK, 1], [.158, .076, O, 1], on(.082, O), on(.3, L), on(.4, O), on(.48, L), on(.58, O), on(.72, O), [.02, .72, BLACK, 1]],
+      [[.158, .06, O, 1], on(.082, O), on(.3, L), on(.4, O), on(.48, L), on(.58, O), on(.72, O)]), n, O, { capTop: true });
   });
   part(4, () => { // no-parking plate on a weighted stand
     s.box(0, 0, 0, .42, .09, .34, [.15, .15, .16], { skip: 'b', taper: .03 });
