@@ -267,7 +267,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const { position: P, index: T } = m, n = P.length / 3, from = [], at = [];
     for (let t = 0; t < T.length; t += 3) { const [a, b, c] = [T[t], T[t + 1], T[t + 2]], side = (i, j) => { const x = P[i * 3] - P[j * 3], y = P[i * 3 + 1] - P[j * 3 + 1], z = P[i * 3 + 2] - P[j * 3 + 2]; return x * x + y * y + z * z; }, k = Math.min(12, Math.ceil(Math.sqrt(Math.max(side(a, b), side(b, c), side(c, a))) / gap)); for (let i = 0; i <= k; i++) for (let j = 0; i + j <= k; j++) if ((i || j) && i < k && j < k) { from.push(a, b, c); at.push(1 - (i + j) / k, i / k, j / k); } }
     const o = { ...m }, add = from.length / 3;
-    for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const x = o[k] = new Float32Array((n + add) * w); x.set(m[k]); for (let i = 0; i < add; i++) for (let c = 0; c < w; c++) x[(n + i) * w + c] = m[k][from[i * 3] * w + c] * at[i * 3] + m[k][from[i * 3 + 1] * w + c] * at[i * 3 + 1] + m[k][from[i * 3 + 2] * w + c] * at[i * 3 + 2]; }
+    for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['pat', 5]]) { const x = o[k] = new Float32Array((n + add) * w); x.set(m[k]); for (let i = 0; i < add; i++) for (let c = 0; c < w; c++) x[(n + i) * w + c] = m[k][from[i * 3] * w + c] * at[i * 3] + m[k][from[i * 3 + 1] * w + c] * at[i * 3 + 1] + m[k][from[i * 3 + 2] * w + c] * at[i * 3 + 2]; }
     const slot = o.slot = new Uint16Array(n + add); slot.set(m.slot); for (let i = 0; i < add; i++) slot[n + i] = m.slot[from[i * 3]]; return o;
   }
   // finger bones of a shared body with the hands at rest
