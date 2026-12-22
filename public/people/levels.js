@@ -108,8 +108,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       for (const p of order) if (p.want === 3 && p.row >= 0 && (p.seen || rows.length < 4)) p.leave();
       for (const p of order) if (p.want < 3 && p.row < 0 && p.info && rows.length) p.enter(rows.pop());
 
-      // what to build next: people without any shape first, then the closest whose shape is too plain
-      if (busy < 2) { let next = null, l = -1, later = null; for (const p of order) { if (p.asking >= 0 || p.failed > clock) continue; if (!p.mesh) { next = p; l = 3; break; } if (!next && p.want < 3 && (!p.near[p.want] || p.sat[p.want] !== p.pose) && p.full !== B.room()) { next = p; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later; l = 3; } if (next) void fetchShape(next, l); }
+      // what to build next: people without any shape first, except that nobody within a few metres waits for those behind them; then the closest whose shape is too plain
+      if (busy < 2) { let next = null, l = -1, later = null; for (const p of order) { if (p.asking >= 0 || p.failed > clock) continue; if (!p.mesh) { if (!next || next.want > 1) { next = p; l = 3; } break; } if (!next && p.want < 3 && (!p.near[p.want] || p.sat[p.want] !== p.pose) && p.full !== B.room()) { next = p; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later; l = 3; } if (next) void fetchShape(next, l); }
 
       // moving and placing
       const lists = NEAR.map(() => []), farList = [], shadow = [], under = []; let near1 = 0; count.live = count.far = count.triangles = 0; count.shown.fill(0);
