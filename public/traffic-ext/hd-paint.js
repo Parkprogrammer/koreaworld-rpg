@@ -816,6 +816,21 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     return {one,start:origin-half,lane:3.15,shift,
       count:min(laneCount(code,span,one)+max(0,floor(wide/3.15+.5)),floor((span+.5-origin)/3.15+.35))};
   }
+  // Whether a surveyed line runs past this arrow, up to one lane to its side.
+  function linedBySurvey(x,z,u,v,end) {
+    for(let i=0;i<end;i+=3) {
+      if(abs(out.detail[out.idx[i]-d.length]-3.5)>.6)continue;
+      for(let k=0;k<3;k++) {
+        const a=3*(out.idx[i+k]-d.length),b=3*(out.idx[i+(k+1)%3]-d.length);
+        const ax=out.pos[a]-x,az=out.pos[a+2]-z,bx=out.pos[b]-x,bz=out.pos[b+2]-z;
+        const s=ax*u+az*v,t=bx*u+bz*v;
+        if((s>0)===(t>0))continue;
+        const side=(ax*v-az*u)*t/(t-s)-(bx*v-bz*u)*s/(t-s);
+        if(abs(side)<3)return true;
+      }
+    }
+    return false;
+  }
   // Where the survey has no lane lines the road draws its own, up to half a lane off the city's arrows.
   // Move an arrow to the middle of its drawn lane. One on a line goes to the other side if that is taken.
   function arrowSpot([x,z,u,v],laid) {
@@ -1151,10 +1166,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     return true;
   });
   // Surveyed lane arrows, last so that they never use up the room of the lines. An arrow is laid whole or not at all.
-  const laid=[];
+  const laid=[],lines=out.idx.length;
   for(const row of hd.arrows||[]) {
-    const [,,u,v,kind]=row,[x,z]=arrowSpot(row,laid);
-    if(!Number.isFinite(x) || bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
+    const [,,u,v,kind]=row,[x,z]=linedBySurvey(...row.slice(0,4),lines)?row:arrowSpot(row,laid);
+    // Two in one lane side by side mean that a lane is missing here. Keep the first.
+    if(!Number.isFinite(x) || laid.some(([q,r])=>hypot(q-x,r-z)<1.8) || bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
     // An estimated crossing brings its own stop bar and arrows.
     if(pads.some(b=>{
       const s=(x-b.x)*b.dx+(z-b.z)*b.dz;
