@@ -48,7 +48,8 @@ export function parkIndex(parks, margin = 4) {
 
 // chunk-worker 의 Near 절차 수목(10m 격자, PROFILE[4]: cover 1 숲 칸마다 2.8그루 / 2 공원 12% / 5 5%)과 같은 해시를 재현해 수간 위치를 얻는다.
 // 도로,건물 제외 조건은 생략(상위 집합) → 소품이 수간을 관통하지 않도록 보수적으로 피한다.
-export function proceduralTrunks(grid, coverAt) {
+// clear = 나무를 심지 않는 원 [x, z, 반경²] (public/data/landmark-tree-clear.json, 워커와 같은 규칙)
+export function proceduralTrunks(grid, coverAt, clear = []) {
   if (!grid) return () => false;
   const { x0, z0, cell = 10 } = grid;
   return (x, z, r) => {
@@ -58,7 +59,7 @@ export function proceduralTrunks(grid, coverAt) {
         const gx = x0 + i * cell, gz = z0 + j * cell, cv = coverAt(gx, gz);
         for (let u = i, n = cv === 1 ? 2.8 : cv === 2 ? 0.12 : cv === 5 ? 0.05 : 0; rnd(u, j) < n; n--, u += 99) {
           const tx = gx + (rnd(j, u) - 0.5) * 14, tz = gz + (rnd(u + 7, j) - 0.5) * 14;
-          if ((tx - x) ** 2 + (tz - z) ** 2 < r * r) return true;
+          if ((tx - x) ** 2 + (tz - z) ** 2 < r * r && !clear.some(c => (tx - c[0]) ** 2 + (tz - c[1]) ** 2 < c[2])) return true;
         }
       }
     }
