@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -125,6 +125,24 @@ assert.ok(!fw || Math.abs(fw[2]) < fm[2], 'weekend morning commute flow is weake
 let plus = 0; const SN = 2000;
 for (let k = 0; k < SN; k++) plus += ((((k * 2654435761) >>> 4) % 1e3) / 1e3 < 0.5 + 0.5 * Math.max(-0.9, Math.min(0.9, fm[2]))) ? 1 : 0;
 assert.ok(plus / SN > 0.6, `aligned sidewalk: ${(plus / SN * 100).toFixed(0)}% walk toward jobs at 08:30`);
+
+// 128회차: 요일을 아는 호출자에게는 일요일 근무가 토요일의 SUN_RATIO 배 (2023년 근로환경조사 토 26.9%, 일 10.7%). 요일을 모르면 전과 같다
+{
+  const seg2 = new Float32Array(5 * 14), emp = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.WORKER || Q.role[i] === ROLE.SHOPKEEPER) emp.push(i);
+  const snap = () => emp.map(i => Array.from(seg2.subarray(0, daySchedule(Q, i, 40, true, seg2) * 5)).join(','));
+  const share = rows => rows.filter(x => x.split(',').some((v, k) => k % 5 === 2 && +v === ACT.WORK)).length / rows.length;
+  const base = snap();
+  setWeekendDow(() => 6); const sat = snap();
+  setWeekendDow(() => 0); const sun = snap();
+  setWeekendDow(() => 3); const hol = snap(); // 평일에 든 공휴일
+  setWeekendDow(null);
+  assert.deepEqual(sat, base, 'Saturday keeps the fitted weekend rule'); assert.deepEqual(hol, base, 'a weekday holiday keeps it too'); assert.deepEqual(snap(), base, 'clearing the hook restores it');
+  const b = share(base), u = share(sun);
+  assert.equal(SUN_RATIO, .4); assert.ok(b > .2 && b < .4, `weekend work share ${b.toFixed(3)}`);
+  assert.ok(Math.abs(u / b - SUN_RATIO) < .08, `Sunday to Saturday work ratio ${(u / b).toFixed(2)}`);
+  setWeekendDow(() => 0); assert.equal(daySchedule(Q, emp[0], 40, false, seg2) > 0, true); const wd = Array.from(seg2.subarray(0, 10)).join(','); setWeekendDow(null);
+  daySchedule(Q, emp[0], 40, false, seg2); assert.equal(Array.from(seg2.subarray(0, 10)).join(','), wd, 'weekdays do not read the hook');
+}
 
 console.log(`[PASS] citizen density: downtown lunch ${lunch.toFixed(0)} outdoor (est) vs 3am ${night.toFixed(0)}, mix ${crowdMix(lunch).toFixed(2)}/${crowdMix(night).toFixed(2)}, 100k lookups ${dMs.toFixed(1)} ms`);
 console.log(`[PASS] citizens:${N} agents × ${P.bytesPerAgent} B, gen ${genMs.toFixed(0)} ms, commute ${meanCommute.toFixed(1)} km, ` +

@@ -38,4 +38,15 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     }
     console.log('employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
   }
+  // 게임은 요일을 넘겨 토요일과 일요일을 가른다 (citizen-sim.js setWeekendDow, SUN_RATIO). 같은 인구를 게임처럼 잰다
+  for (const [label, dow] of [['saturday', 6], ['sunday', 0]]) {
+    CS.setWeekendDow(() => dow); let n = 0, w = 0;
+    for (let i = 0; i < N; i++) {
+      if (!EMP.has(ROLES[P.role[i]])) continue; n++;
+      const k = CS.daySchedule(P, i, 5, true, seg);
+      for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; }
+    }
+    console.log('in the game (weekday known), employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
+  }
+  CS.setWeekendDow(null);
 }

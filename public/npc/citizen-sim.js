@@ -175,6 +175,15 @@ function farDest(P, anchor, r) {
 // 학생(STUDENT)은 대학생과 고등학생이 섞여 있어 사람마다 반은 대학 달력(추정: 재학생 수가 비슷함, 대학 약 290만, 중고 약 260만).
 let TERM = null;
 export const setTerm = fn => { TERM = typeof fn === 'function' ? fn : null; };
+// 주말 근무의 요일 차이 (128회차). 2023년 근로환경조사(한국노동연구원 노동리뷰 2025년 3월호 표 4)에서 토요일 근무 26.9%, 일요일 10.7%였다.
+//   WEEKEND.work, shopWork는 생활인구 주말 곡선(토, 일 구분 없음)에 맞춘 값이고 그대로 두면 취업 역할의 28.6%가 토요일에도 일요일에도 일한다.
+//   토요일은 조사와 비슷하므로 그대로 두고, 요일을 아는 호출자(게임)에서 일요일만 두 조사값의 비(SUN_RATIO 0.40, 추정)로 줄인다.
+//   요일을 모르면(연구 층, 굽기, 평일에 든 공휴일) 배수 1로 전과 같다. 거리 인파 수를 정하는 곡선(curves.json)은 주말 한 장 그대로다 (단순화).
+export const SUN_RATIO = .4;
+let DOW = null;
+/** fn(day) → 0이면 일요일, 그 밖은 일요일 아님 또는 요일 모름 */
+export const setWeekendDow = fn => { DOW = typeof fn === 'function' ? fn : null; };
+const dowScale = day => (DOW && DOW(day) === 0 ? SUN_RATIO : 1);
 const WORK_SD = [1.5, 2.2];
 export function daySchedule(P, i, day, weekend, seg) {
   const r = mulberry32(hash2(P.seeds[i], day)), h = P.home[i], w = P.work[i], ro = P.role[i];
@@ -223,7 +232,8 @@ export function daySchedule(P, i, day, weekend, seg) {
   if (weekend && ro !== ROLE.NIGHT) {
     const Wk = WEEKEND;
     // 주말 근무: 서비스업 직장인 일부, 자영업 대부분
-    if (w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork))) {
+    const ds = dowScale(day);
+    if (w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work * ds) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork * ds))) {
       const leave = gauss(r, 9.6, 0.9), end = gauss(r, 18.6, 1.1);
       push(leave, ACT.HOME, h); go(w, ACT.WORK, Math.max(leave + 3, end));
       if (r() < 0.3) go(farDest(P, w, r), ACT.OUT, t + 0.8 + r() * 1.5);
