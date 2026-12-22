@@ -2,6 +2,7 @@
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
 import * as stripes from './street-lines.js';
+import {arrowParts} from './lane-arrows.js';
 import {crossingKey,cycleStrips,diagonalPads,diagonalPerimeter,diagonalStrips,outerPair,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
@@ -10,6 +11,7 @@ export const TRIPLE_STOP_STEP=.012;
 export const TURN_BAY_FIT=!!stripes.compactPaintEdges;
 export const KERBED_FIT=!!stripes.KERBED_STREET;
 const LIMIT = 4096; // additional vertices per chunk
+const ARROWS = 3072; // and at most this many more for lane arrows, which come last
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
 // Flag 4 alone is a roundabout. Flags 2 and 4 together mean curbside bus lane.
@@ -319,7 +321,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   const raised=hd?.survey?.raised;
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.words?.length || hd.undivided || raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
+      !(hd.words?.length || hd.arrows?.length || hd.undivided || raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
   const {edges,perimeters,duplicates}=hd.station||{};
   let {walks,sides}=hd.station||{};
   // An existing B3 band carries only its centre. Append a full fitted
@@ -350,6 +352,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         grid.set(cell(tx,tz), null);
     }
   }
+  for(const [x,z] of hd.arrows||[])
+    for(let i=floor((x-3)/16);i<=floor((x+3)/16);i++)
+      for(let j=floor((z-3)/16);j<=floor((z+3)/16);j++)grid.set(cell(i,j),null);
   const fitted=hd.undivided ? [].concat(hd.undivided) : [];
   for(const paths of [hd.survey?.paths,...fitted.map(r=>r.paths)])for(const path of paths||[])for(let i=3;i<path.length;i+=2) {
     const x=path[i-2],z=path[i-1],X=path[i],Z=path[i+1];
@@ -578,7 +583,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     out.pos.length=out.col.length=out.norm.length=start*3;
     out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false) {
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false,part) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -591,7 +596,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (s<b.sA-margin || s>b.sB+margin) continue;
       if (abs(dz*b.ux-dx*b.uz-(b.off?.[Math.round(s)]||0))<b.w/2+margin) return false;
     }
-    const stop=detail===3 && !mask;
+    const stop=detail===3 && !mask && !part;
     let planes=detail===2 && outlines && outlines.get(crossingKey([x,z,ux,uz,hw,hdp]));
     let target=4*hw*hdp;
     if(planes) {
@@ -600,6 +605,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       const area=planes.length<=12 && targetArea(hw,hdp,planes);
       if(area>=.70*target && area<=target*1.00001)target=area;
       else planes=null;
+    }
+    if(part) {
+      target=part.area;
+      if(part.planes.length)planes=part.planes;
     }
     const start = out.detail.length, startI=out.idx.length;
     vertices.clear(); touched.length=0;
@@ -730,7 +739,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     // Only recut complete planar rectangles. Keep clipped or shared
     // crossing faces and their original pedestrian clearance masks.
     const flat=hd.station?.verge?.[3]?.west && !planes && (stop || detail===2);
-    if ((mask || flat) && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4) {
+    if ((mask || flat || part && !planes) && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4) {
       planarStripe(start,startI,x,z,ux,uz,hw,hdp,detail===2);
       if(mask===4)stripes.compactStripe(out,d.length,start,startI,hw);
     }
@@ -739,11 +748,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     // A turning lane can overlap both through roads. Paint one B2 530
     // above the highest surface only if the whole bar has support on
     // one level, including its four corners and both long edges.
-    const word=detail===9;
+    const word=detail===9 || !!part;
     const triple=stop && !invalid && hw>=2 && ratio>=2.01 && ratio<3.01 && hi-lo<=TRIPLE_STOP_STEP &&
       sharedSpan(out,startI,hw,d.length,2*hdp,null,hdp,true) &&
       planarStripe(start,startI,x,z,ux,uz,hw,hdp,false,hi+.022);
-    if (invalid || ratio<(word ? .97 : pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
+    if (invalid || ratio<(word ? .97 : pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>(part ? LIMIT+ARROWS : LIMIT) ||
         !word && !triple && (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2 || measuredStop) &&
           ratio<(pending || fittedStop?3.01:2.01) &&
           sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6,planes,hdp))) {
@@ -1095,6 +1104,19 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     return true;
   });
+  // Surveyed lane arrows, last so that they never use up the room of the lines. An arrow is laid whole or not at all.
+  for(const [x,z,u,v,kind] of hd.arrows||[]) {
+    if(bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
+    // An estimated crossing brings its own stop bar and arrows.
+    if(pads.some(b=>{
+      const s=(x-b.x)*b.dx+(z-b.z)*b.dz;
+      return !remove.has(b.i) && s>-2.5 && s<b.len+2.5 && abs((x-b.x)*b.dz-(z-b.z)*b.dx)<b.hw;
+    }))continue;
+    const start=out.detail.length, startI=out.idx.length;
+    if(!arrowParts(kind).every(part=>
+      stamp(x+v*part.u+u*part.v,z-u*part.u+v*part.v,u,v,part.w,part.h,3,WHITE,0,0,undefined,false,false,part)))rewind(start,startI);
+    else if(out.detail.length>start)stats.arrows=(stats.arrows||0)+1;
+  }
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.
