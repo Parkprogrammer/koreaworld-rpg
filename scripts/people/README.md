@@ -50,6 +50,8 @@ p.hands.set('point', 'R'); // or rest, loose, flat, palm, fist, shaft (umbrella,
 
 `faceFor(seed)` mixes two of the tuned `PRESETS` and adds its own random part. Besides shape it fills `cheek: { blush, freckles, mole }` (0 to 1), `moles`, `stubble` (0 to 1), `irisSize` (-1 to 1) and `lips`; `nails` is an optional colour. `cheek.mole` overrides the person's own moles.
 
+Saved avatars and citizen profiles become looks in `public/people/wardrobe.js`. Gestures, seats, things in the hand and things worn: [GESTURES.md](GESTURES.md).
+
 ## Many people at once
 
 `public/people/levels.js` draws the same looks as a crowd. Everybody shares nine draws, near and far, on PC and phone; the quality setting changes only how many people may be close and how large the cloth pictures are.

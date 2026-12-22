@@ -9,7 +9,7 @@ const BUMP = k => `{
   normal = normalize(normal + (tt * fine.x + bb * fine.y) * inversesqrt(max(max(dot(tt, tt), dot(bb, bb)), 1e-20)) * ${k} * fineK);
 }`;
 // Draws a surface as if it were a little nearer (metres), so layers that touch never cut into each other.
-const NEARER = k => `#include <project_vertex>\n{ vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1. - min(.4, ${k} / max(.05, length(mvPosition.xyz)))), 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }`;
+export const NEARER = k => `#include <project_vertex>\n{ vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1. - min(.4, ${k} / max(.05, length(mvPosition.xyz)))), 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }`;
 const swap = (s, pairs) => { for (const [a, b] of pairs) s = s.replace(a, b); return s; };
 
 // Expressions: uMood smile, open, round, frown; uMood2 sad, brows, blink, talk; uLife gaze x, gaze y, seed, how lively.
