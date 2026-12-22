@@ -148,6 +148,7 @@ const RUBBER = ['#ecebe6', '#1c1d20', '#6d7178', '#d9d3c6'], LEATHER = ['#17181b
 const WASH = ['#9db4cf', '#7f9cc0', '#5d7ba5', '#46597a', '#33415c', '#22283a', '#1d1f25', '#8d9096'], CHECK = ['#8a7358', '#5a6478', '#6d6f73', '#7a4a4a'], SWEATS = ['#8b8d90', '#b5b6b8', '#2a2c31', '#4d5057', '#23304a', '#cfc7b8'];
 const CALM = ['#2a2c31', '#3a3c42', '#23304a', '#55585e', '#8b8d90', '#b9a88c', '#6b5a49', '#1f2126'];          // trousers and skirts that go with anything
 const loud = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), most = Math.max(r, g, b), least = Math.min(r, g, b); return most - least > .16 * most && !(r >= g && g >= b && most - least < .38 * most) && !(b >= g && g >= r && most < 130); };          // neither grey, beige, brown nor navy
+const pale = hex => [1, 3, 5].every(i => parseInt(hex.slice(i, i + 2), 16) > 185);          // white trousers are for summer
 const USUAL = { w: 1, m: 15, s: 28 };          // degrees when nobody knows the weather
 // Which pattern a garment is really sold in, and how many of the people whose profile names one wear it. The rest wear plain cloth,
 // which is what most people in a Korean street have on. The shares are estimates.
@@ -166,7 +167,7 @@ function streetWear({ sex, age, season, job, colours, trim, outer, temp, wet, ch
   low = trousers(low, bottom); const tiny = /skirt-(plaid|tiered)/.test(low);          // their folds need a short top
   const frock = f && warm && !office && !job?.match(/worker/) && !kid && !pupil && r() < .16; if (frock) low = age < 45 ? 'dress-summer' : 'dress-long';          // in one piece
   if (f && cold && /skirt-(knee|pleats|school|short|plaid)/.test(low)) wear.push(piece('leggings', '#1d1d21'));
-  const blue = /^jeans-|denim/.test(low), below = frock ? top : pupil ? one(['#3b3f47', '#23304a', '#4a4b4f']) : blue ? (denim(bottom) && r() < .5 ? bottom : one(WASH)) : low === 'sweatpants' ? one(SWEATS) : low === 'skirt-plaid' ? one(CHECK) : !kid && !/jeans|track/.test(low) && loud(bottom) && r() < (young ? .7 : .95) ? one(CALM) : bottom;
+  const blue = /^jeans-|denim/.test(low), below = frock ? top : pupil ? one(['#3b3f47', '#23304a', '#4a4b4f']) : blue ? (denim(bottom) && r() < .5 ? bottom : one(WASH)) : low === 'sweatpants' ? one(SWEATS) : low === 'skirt-plaid' ? one(CHECK) : !/jeans|track/.test(low) && (!kid && loud(bottom) || !warm && pale(bottom)) && r() < (young ? .75 : .95) ? one(CALM) : bottom;
   wear.push(PAINTED[low] ? painted(low, below) : piece(low, below));
   // above
   const layer = (name, colour, pattern) => { const w = keepsColour(name) ? painted(name) : piece(name, colour); const cloth = woven(name, pattern, chance); if (cloth) w.pattern = cloth; wear.push(w); };
