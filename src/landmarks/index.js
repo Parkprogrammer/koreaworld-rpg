@@ -1,4 +1,4 @@
-import { meshoptModule, modelTask } from '../model-module.js';
+import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
@@ -892,6 +892,9 @@ const HERO_REGIONS = {
   'seoul-forest': loadNortheast,
 };
 
+// The atlas and the game must use the same set of procedural models.
+export function heroRegionFor(id) { return HERO_REGIONS[id]; }
+
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
 const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
 function buildFarSilhouette(id, mat) {
@@ -1040,9 +1043,12 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
+const pictures = modelModule('lib/picture-release.js');
 export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
+  // 그래픽 카드에 올린 그림은 메모리에서 비운다. WebGPU 판은 올리는 방식이 달라 그대로 둔다.
+  afterRoot(r) { return globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {}); },
   loadTexture(i) {
     const t = p.json.textures[i], u = p.json.images[t.source]?.uri;
     if (!/^tex\//.test(u || '')) return null;
@@ -1073,6 +1079,8 @@ function buildLandmarkFootprints(lm, gy) {
         : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
       // The optional lower edge, like the top, is relative to the landmark.
       if (low != null) fp.low = gy + low;
+      // Straight blocks that fill their outline up to the roof hide what stands behind them (src/horizon.js).
+      else if (/^gangnam-(?!.*street)/.test(id)) fp.solid = true;
       // Wings of one complex can have separate entrances and roofs.
       // An overpass or its canopy must not call a lift from the street.
       if (lm.walkableRoof) fp.walkableRoof = true;
@@ -1345,7 +1353,7 @@ export function createLandmarkManager({
   root.name = 'seoul-hero-landmarks'; root.userData.farShadow = 1;
   scene.add(root);
 
-  // Bosingak's painted timber and tiles share one draw. Keep their own
+  // The painted timber and tiles of Bosingak and Daehanmun share one draw. Keep their own
   // colours in the night wash instead of adding flat amber to every surface.
   const bellPaint = heritageMaterial();
   bellPaint.onBeforeCompile = shader => {
@@ -1382,7 +1390,7 @@ export function createLandmarkManager({
   const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
-    const loadRegion = HERO_REGIONS[meta.id];
+    const loadRegion = heroRegionFor(meta.id);
     if (!loadRegion && !meta.glb) continue;
     const x = toX(meta.lon);
     const z = toZ(meta.lat);
@@ -1416,7 +1424,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
+      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : /^(bosingak|daehanmun)$/.test(meta.id) ? bellPaint : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1573,8 +1581,10 @@ export function createLandmarkManager({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
+    e.detailParts = null;
     e.viewBox = null;
     if (e.ride) e.carriage = null;
+    e.pics = null;
     e.fit = null;
     e.fitMs = null;
     e.nearGroup.visible = false;
@@ -1630,12 +1640,14 @@ export function createLandmarkManager({
                 m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null, e.id);
             }
           });
+          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           await warmObj(gltf.scene);
           const g = gltf.scene;
+          e.pics = gltf.pics;
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
           g.updateMatrixWorld(true);
           if (e.ry) e.nearGroup.rotation.y = e.ry;
@@ -1644,6 +1656,9 @@ export function createLandmarkManager({
           g.traverse(o => { if (o.isMesh) ms.push(o); });
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
+            const n = o.userData.standardCount;
+            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+              (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1831,6 +1846,10 @@ export function createLandmarkManager({
       //   개관 지형(macroHeightAt)에 먼저 앉히고 타일이 오면 표본 서명이 바뀌어 다시 앉힘
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
+      if (e.detailParts && isNear) {
+        const full = k >= 1 && distanceSquared < 420 ** 2;
+        for (const o of e.detailParts) o.geometry.setDrawRange(0, full ? Infinity : o.userData.standardCount);
+      }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {
@@ -1862,7 +1881,9 @@ export function createLandmarkManager({
         }
       }
 
-      e.nearGroup.visible = showNear && inView;
+      // 비워 둔 그림을 다시 푸는 몇 프레임은 먼 모습으로 둔다 (public/lib/picture-release.js)
+      const wait = !!(showNear && inView && e.pics && !e.pics());
+      e.nearGroup.visible = showNear && inView && !wait;
       // Keep street trees at either end of a long avenue when the player is
       // close to that end. Trees have their own bounds, outside the GLB box.
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
@@ -1870,7 +1891,7 @@ export function createLandmarkManager({
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
       if (e.nearGroup.visible && e.carriage) updateParkRide(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
-        e.farMesh.visible = isFar && inView;
+        e.farMesh.visible = (isFar || wait) && inView;
       }
     }
     showTrim();
