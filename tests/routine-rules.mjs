@@ -147,7 +147,7 @@ try {
   let short = 0, seen = 0;
   for (const c of cs) for (const T of [G.plans, G.plansRest]) { const p = T[c.uuid], A = { ...c.anchors, home: G.homes?.[c.uuid] || c.anchors.home }; let at = 'home', worked = false;
     for (const r of p) { if (r[2] === 'work_focus') worked = true; if (/^commute/.test(r[2])) { at = worked ? 'home' : null; continue; }
-      if (at && r[3] !== at && r[3] !== 'home' && A[at] && A[r[3]] && !/^(lunch_local|hike)$/.test(r[2]) && !STORY.test(c.uuid)) { seen++; if (leg(km(A[at], A[r[3]])) > r[1] - r[0] + 1e-6) short++; }
+      if (at && r[3] !== at && r[3] !== 'home' && A[at] && A[r[3]] && !/^(lunch_local|hike)$/.test(r[2]) && !STORY.test(c.uuid)) { seen++; let d = km(A[at], A[r[3]]); if (/^(?:park_leisure|cafe_break|social_chat|dog_walk|exercise_run)$/.test(r[2])) d = Math.min(d, (c.age >= 65 ? 1 : 2) * .9); /* 실행 단계가 당겨 오는 거리 (life-spawn.js nearLeisure) */ if (leg(d) > r[1] - r[0] + 1e-6) short++; }
       at = r[3]; } }
   assert.ok(seen > 300, `outings checked ${seen}`); assert.equal(short, 0, `${short} outings end before the citizen can arrive`); }
 console.log('[PASS] routine-rules: replica bake leaves the game file and the 125 plans as they are');

@@ -31,6 +31,8 @@ const DAYS = Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(2027, 0, 4 +
 
 // 이동 시간 어림 (추정): 출퇴근 행은 그 길이 그대로. 그 밖에 행의 장소가 바뀌면 두 앵커 사이 직선 거리로 한 번 이동한 것으로 친다
 //   (2.5 km까지 걸어서 시속 4.5 km에 굽은 길 1.3배, 더 멀면 대중교통 15분 + 시속 17 km: 출퇴근 규칙과 같은 값). 일과에는 이 이동이 행으로 없고 도착한 행 안에 들어 있다.
+//   가까운 여가(공원, 카페, 수다, 개 산책, 달리기)는 실행 단계(life-spawn.js nearLeisure)가 2 km(65세 이상 1 km) 안으로 당겨 오므로 그 거리로 센다.
+const NEAR = /^(?:park_leisure|cafe_break|social_chat|dog_walk|exercise_run)$/;
 const KM = (a, b) => (a && b ? Math.hypot((a.lon - b.lon) * 88.4, (a.lat - b.lat) * 111) : 0), LEG = d => (d <= .05 ? 0 : d <= 2.5 ? d * 1.3 / 4.5 : .25 + d / 17);
 function person(c, uuid) {
   // 사본도 원래 시민의 보정된 집과 실제 출퇴근 규칙을 쓴다.
@@ -50,7 +52,7 @@ function person(c, uuid) {
     let at = 'home', miss = 0;
     for (const r of p) {
       if (/^commute/.test(r[2])) { comH += r[1] - r[0]; at = r[3]; continue; }
-      if (r[3] !== at) { const t = LEG(KM(n.anchors[at], n.anchors[r[3]])); legH += t; if (r[3] !== 'home' && t > r[1] - r[0]) miss = 1; at = r[3]; }
+      if (r[3] !== at) { let km = KM(n.anchors[at], n.anchors[r[3]]); if (NEAR.test(r[2])) km = Math.min(km, (c.age >= 65 ? 1 : 2) * .9); const t = LEG(km); legH += t; if (r[3] !== 'home' && t > r[1] - r[0]) miss = 1; at = r[3]; }
     }
     late += miss;
   }
