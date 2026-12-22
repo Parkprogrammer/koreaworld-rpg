@@ -58,7 +58,7 @@ export function createMaterials(THREE) {
   // Vertex colour: r scalp under the hair, g blood under the skin, b how open the spot is to the sky.
   // lid: distance to the upper and lower lid edge, wet rim, place along the eye. Map alpha: lips.
   // Light bleeds around the terminator and turns red there, wider on the nose and ears than a plain surface would show.
-  const skin = ({ map, old, fine, tile, hair, tone = [1, 1, 1], age = 0, crease = .5, lips = [1, 1, 1], marks, close, cheek = {}, moles = [], stubble = 0, makeup = 0, nails, face }) => std('skin', { map, roughness: .5, vertexColors: true, envMapIntensity: 1 }, { uHair: vec(hair), uTone: vec(tone), uLips: vec(lips), uDet: { value: fine }, uOld: { value: old || map }, uTile: { value: tile }, uAge: { value: old ? age : 0 }, uCrease: { value: crease }, uMake: { value: makeup }, uMarks: { value: marks }, uClose: { value: close }, uMark: { value: [stubble, cheek.freckles || 0, Math.max(0, (old ? age : 0) * 1.5 - .5), cheek.blush || 0] }, uMole: { value: moles[0] || [0, 0, 0, 0] }, uMole2: { value: moles[1] || [0, 0, 0, 0] }, uNail: { value: [...(nails || [1, 1, 1]), nails ? 1 : 0] } }, sh => {
+  const skin = ({ map, old, fine, tile, hair, tone = [1, 1, 1], age = 0, crease = .5, lips = [1, 1, 1], marks, close, cheek = {}, moles = [], stubble = 0, makeup = 0, nails, face }) => std('skin', { map, roughness: .56, vertexColors: true, envMapIntensity: 1 }, { uHair: vec(hair), uTone: vec(tone), uLips: vec(lips), uDet: { value: fine }, uOld: { value: old || map }, uTile: { value: tile }, uAge: { value: old ? age : 0 }, uCrease: { value: crease }, uMake: { value: makeup }, uMarks: { value: marks }, uClose: { value: close }, uMark: { value: [stubble, cheek.freckles || 0, Math.max(0, (old ? age : 0) * 1.5 - .5), cheek.blush || 0] }, uMole: { value: moles[0] || [0, 0, 0, 0] }, uMole2: { value: moles[1] || [0, 0, 0, 0] }, uNail: { value: [...(nails || [1, 1, 1]), nails ? 1 : 0] } }, sh => {
     alive(sh, face); sh.vertexShader = 'attribute vec4 lid; varying vec4 vLid;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvLid = lid;');
     sh.fragmentShader = `uniform vec3 uHair, uTone, uLips; uniform sampler2D uDet, uOld; uniform float uTile, uAge, uCrease, uMake; uniform sampler2D uMarks, uClose; uniform vec4 uMark, uMole, uMole2, uNail; varying vec4 vLid; varying float vShut; float scalp = 0., open = 1., lip = 0., oil = 0.; vec3 smoothN;
       const vec4 HEAD = vec4(${[1310, 700, 738, 760].map(x => (x / 2048).toFixed(6))}), HAND = vec4(${[730, 1636, 862, 404].map(x => (x / 2048).toFixed(6))}); float inHand = 0., nail = 0., high = .5; vec2 mu; vec3 mark;
@@ -68,7 +68,7 @@ export function createMaterials(THREE) {
         vec3 off = (dFdx(p) * (d.x * uy.y - d.y * uy.x) + dFdy(p) * (ux.x * d.y - ux.y * d.x)) / det; float q = length(off) / max(m.z * .72, 1e-5); return m.w * exp(-q * q * q); }\n` + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `vec4 st = texture2D(map, vMapUv); lip = clamp((1. - st.a) * 2.2, 0., 1.);
         vec2 hu = (vMapUv - HEAD.xy) / HEAD.zw, he = smoothstep(vec2(0.), vec2(.06, .04), hu) * smoothstep(vec2(0.), vec2(.03, .04), 1. - hu); vec4 was = texture2D(uOld, clamp(hu, 0., 1.)); float aged = uAge * he.x * he.y;
-        st.rgb = mix(st.rgb, was.rgb, aged); diffuseColor.rgb *= st.rgb;
+        was.rgb = mix(was.rgb, st.rgb * dot(was.rgb, vec3(1.)) / max(dot(st.rgb, vec3(1.)), .02), .6); st.rgb = mix(st.rgb, was.rgb, aged); diffuseColor.rgb *= st.rgb;
         vec2 gu = (vMapUv - HAND.xy) / HAND.zw; inHand = step(0., min(min(gu.x, gu.y), min(1. - gu.x, 1. - gu.y))) * step(vColor.r, .1);          // a corner of the scalp lies in the same part of the texture
         mu = mix(vec2(hu.x, hu.y * .6875), vec2(gu.x, .6875 + gu.y * .3125), inHand); mark = texture2D(uMarks, mu).rgb * (inHand > .5 ? 1. : he.x * step(hu.y, 1.) * step(0., hu.y) * step(hu.x, 1.));
         fu = (vMapUv - FRONT.xy) / FRONT.zw; vec2 fe = smoothstep(vec2(0.), vec2(.08), fu) * smoothstep(vec2(0.), vec2(.08), 1. - fu); front = fe.x * fe.y; near = mix(near, texture2D(uClose, clamp(fu, 0., 1.)).rgb, front);`],
@@ -76,11 +76,11 @@ export function createMaterials(THREE) {
         float made = uMake * (1. - inHand) * front, pore = mix(near.g * mix(1.9, .7, front), .8, inHand) * (1. - .68 * made), uneven = (near.b - .5) * 2. * (1. - .6 * made); fine *= pore;
         scalp = smoothstep(.15, .75, vColor.r) * (1. - inHand); open = mix(vColor.b, max(vColor.b, .94), vShut * smoothstep(1., .7, vLid.x));
         // colour is never even: patches of blood and pigment a few millimetres to centimetres wide
-        vec3 broad = texture2D(uDet, vMapUv * uTile * .043).xyz, mid = texture2D(uDet, vMapUv.yx * uTile * .17).xyz; float patchy = (broad.z + mid.z - 1.) * (1. + aged);
+        vec3 broad = texture2D(uDet, vMapUv * uTile * .043).xyz, mid = texture2D(uDet, vMapUv.yx * uTile * .17).xyz; float patchy = (broad.z + mid.z - 1.) * (1. + .3 * aged);
         diffuseColor.rgb *= uTone * (1. + fine.z * .06 * fineK) * mix(vec3(1.), vec3(1.03, .73, .70), clamp(vColor.g * mix(mix(.62, .34, uMake), 1., inHand) + patchy * .22 * (1. - .6 * made), 0., 1.)) * pow(vec3(1.02, .73, .70), vec3(uneven * .85)) * (1. + patchy * vec3(.03, .05, .06)) * mix(vec3(.90, .86, .84), vec3(1.), smoothstep(.1, .75, open));
         { // freckles, sun spots, blush, beard shadow and moles on the face; folds, veins and spots on the hands
           float f = 1. - inHand, sun = uMark.z * mark.b * mix(1., .9, inHand);
-          diffuseColor.rgb *= mix(vec3(1.), vec3(.80, .62, .50), f * mark.g * uMark.y) * mix(vec3(1.), vec3(.80, .66, .55), clamp(sun, 0., 1.));
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.80, .62, .50), f * mark.g * uMark.y) * mix(vec3(1.), vec3(.86, .76, .68), clamp(sun, 0., 1.));
           diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, .74, .74), f * clamp(vColor.g * 1.1 * uMark.w, 0., 1.));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.52, .56, .60) + uHair * .25, f * clamp(mark.r * uMark.x * 1.5, 0., .85) * (1. - lip));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .036, .024), f * clamp(moleAt(uMole, vMapUv, vViewPosition) + moleAt(uMole2, vMapUv, vViewPosition), 0., .85));
@@ -106,7 +106,7 @@ export function createMaterials(THREE) {
           diffuseColor.rgb *= 1. - uMake * inEye * vec3(.52, .60, .62) * smoothstep(.10, .03, up) * (1. - wet) * smoothstep(.10, .45, vLid.w) * smoothstep(1., .86, vLid.w); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .018, .015), cave);
         diffuseColor.rgb = mix(diffuseColor.rgb, uHair * (1.1 + .5 * fine.z), scalp * .97);`],
-      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .10 * fine.z * fineK - .10 * oil + .10 * aged - .07 * made; roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
+      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .10 * fine.z * fineK - .05 * oil + .10 * aged - .05 * made; roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
       ['#include <normal_fragment_maps>', `fine.xy *= mix(1., 1.8, aged);
         if (front * fineK > .01) { vec2 e = vec2(1. / 1536., 0.); fine.xy += front * mix(.7 + .35 * uAge, 1.7, lip) * 12. * vec2(near.r - texture2D(uClose, fu + e).r, near.r - texture2D(uClose, fu + e.yx).r); }
         if (aged > .01) { vec2 e = vec2(.0012, 0.); float h0 = dot(was.rgb, vec3(1.)); fine.xy += aged * 9. * vec2(h0 - dot(texture2D(uOld, hu + e).rgb, vec3(1.)), h0 - dot(texture2D(uOld, hu + e.yx).rgb, vec3(1.))) / max(fineK, .3); }
@@ -123,11 +123,11 @@ export function createMaterials(THREE) {
         #define RE_Direct RE_Skin
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 a = pow(vec3(clamp(open * 1.12, 0., 1.)), vec3(1.30, 1.50, 1.58)); float form = .96 + .22 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);          // in shade the sky still comes mostly from above and from the side of the sun
+        { vec3 a = pow(vec3(clamp(open * 1.12, 0., 1.)), vec3(1.15, 1.27, 1.32)); float form = .96 + .22 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);          // in shade the sky still comes mostly from above and from the side of the sun
         #if NUM_DIR_LIGHTS > 0
           form += .26 * dot(normal, directionalLights[0].direction);
         #endif
-          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open; reflectedLight.directSpecular *= mix(.4, 1., open); }`]]);
+          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open * mix(.72, 1., lip); reflectedLight.directSpecular *= mix(.4, 1., open); }`]]);
   });
 
   // Vertex colour: light lost in the folds. Fibres catch light at the rim (fuzz).
